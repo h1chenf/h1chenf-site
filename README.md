@@ -7,3 +7,5 @@
 - `public/index.html`：生成好的网页，Cloudflare 只部署这个文件夹
 
 更新流程：改 docs → `python3 build/build.py docs public/index.html build/template.html` → 提交推送 → Cloudflare 自动部署。
+
+部署：Cloudflare Workers「h1chenf」已连接本仓库 main 分支，推送即自动部署。
