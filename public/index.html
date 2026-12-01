@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<!--
+  H1CHENF · 烛城（Taper）设定集
+  视觉参考 Antoine Wodniack「AW-2025-Portfolio」(https://github.com/AntoineW/AW-2025-Portfolio)，
+  许可 CC BY-NC 4.0 (https://creativecommons.org/licenses/by-nc/4.0/)。
+  改动：配色改为黑白；噪声波浪线、二进制分隔条、大标题字母滑动按原思路用原生 JS/CSS 重写；
+        不使用原站字体、图片和代码。非商用。
+  正文由设定文档（01–07）自动生成，改文档后重新生成即可。
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<title>H1CHENF · 烛城设定集</title>
+<meta name="description" content="《烛城》（Taper）设定集：一座终年下雨的山城。世界观、剧情、角色、美术、战斗、关卡与声音。">
+<style>
+  :root{
+    --paper:#f3f2ee; --ink:#0b0b0b; --mute:#6b6a66; --line:#0b0b0b;
+    --mono:"JetBrains Mono","Cascadia Mono",Consolas,"SFMono-Regular",monospace;
+    --serif:"Noto Serif SC","Source Han Serif SC","Songti SC","SimSun",serif;
+    --display:"Arial Black","Helvetica Neue",Impact,"Microsoft YaHei",sans-serif;
+    --ease:cubic-bezier(.19,1,.22,1);            /* expo.out */
+    --ease-io:cubic-bezier(.86,0,.07,1);         /* in-out-quint */
+  }
+  *{box-sizing:border-box}
+  ::selection{background:var(--ink);color:var(--paper)}
+  html,body{margin:0;background:var(--paper);color:var(--ink)}
+  body{font:14px/1.5 var(--mono);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+  a{color:inherit}
+  button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+
+  /* 【入场】每块从上往下用 clip-path 揭开，依次延迟 */
+  .intro .reveal{clip-path:inset(0 0 100% 0)}
+  .intro.go .reveal{clip-path:inset(0 0 0 0);transition:clip-path 1.1s var(--ease-io)}
+
+  /* 【顶栏】左右两端小字，中间一条线 */
+  .top{display:flex;justify-content:space-between;align-items:center;padding:14px 20px;font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+  .top .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ink);margin-right:8px;vertical-align:1px;animation:blink 1.6s steps(2) infinite}
+  .top .dot.off{background:transparent;border:1px solid var(--ink);animation:none}
+  @keyframes blink{50%{opacity:.15}}
+
+  /* 【分隔条】上下边线 + 两端小三角 + 不停翻转的 0/1 + 斜线纹 */
+  .sep{position:relative;display:flex;align-items:center;justify-content:space-between;gap:10px;height:34px;padding:0 30px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);font-size:9px;line-height:1;overflow:hidden;white-space:nowrap}
+  .sep:before,.sep:after{content:"";position:absolute;top:50%;transform:translateY(-50%);border-top:3px solid transparent;border-bottom:3px solid transparent}
+  .sep:before{left:12px;border-left:5px solid var(--ink)}
+  .sep:after{right:12px;border-right:5px solid var(--ink)}
+  .sep .code{flex:0 1 auto;min-width:0;overflow:hidden;letter-spacing:.02em}
+  .sep .stripes{flex:1;min-width:20px;overflow:hidden;color:var(--ink);opacity:.9}
+  .sep .stripes:before{content:"//////////////////////////////////////////////////////////////////////////////////////////////////////////"}
+
+  /* 【波浪线】一排竖线跟着噪声摆动，鼠标划过会把线推开 */
+  .waves{position:relative;height:clamp(180px,34vh,340px);overflow:hidden;cursor:none}
+  .waves svg{display:block;width:100%;height:100%}
+  .waves path{fill:none;stroke:var(--ink);stroke-width:1px;vector-effect:non-scaling-stroke}
+  .waves .cursor{position:absolute;left:0;top:0;width:8px;height:8px;border-radius:50%;background:var(--ink);transform:translate(-50%,-50%);pointer-events:none;opacity:0;transition:opacity .3s}
+  .waves:hover .cursor{opacity:1}
+
+  /* 【大标题】每个字母悬停时随机朝一个方向滑出，同一个字母从另一边接上 */
+  .title{margin:0;padding:6px 14px 0;font:900 clamp(30px,calc((100vw - 28px) / 6.5),250px)/.8 var(--display);letter-spacing:0;text-transform:uppercase;display:flex;justify-content:space-between;user-select:none}
+  .ch{position:relative;display:block;overflow:hidden;height:.82em;color:transparent}
+  .ch i{position:absolute;inset:0;font-style:normal;color:var(--ink)}
+  .ch i:before,.ch i:after{content:attr(data-l);position:absolute;color:var(--ink)}
+  .ch i:before{left:0;top:-100%}
+  .ch i:after{left:-100%;top:0}
+  .ch.u i{animation:to-u .9s var(--ease-io)} .ch.d i{animation:to-d .9s var(--ease-io)}
+  .ch.l i{animation:to-l .9s var(--ease-io)} .ch.r i{animation:to-r .9s var(--ease-io)}
+  @keyframes to-u{to{transform:translateY(100%)}} @keyframes to-d{from{transform:translateY(100%)}to{transform:translateY(0)}}
+  @keyframes to-r{to{transform:translateX(100%)}} @keyframes to-l{from{transform:translateX(100%)}to{transform:translateX(0)}}
+  .subtitle{display:flex;justify-content:space-between;padding:10px 20px 18px;font-size:11px;text-transform:uppercase;letter-spacing:.08em}
+
+  /* 【开篇】反色：黑底白字，一句话讲完烛城 */
+  .quote{background:var(--ink);color:var(--paper);padding:clamp(28px,6vw,72px) clamp(20px,5vw,64px) 28px;display:flex;flex-direction:column;gap:28px}
+  .quote ::selection{background:var(--paper);color:var(--ink)}
+  .q-head{display:flex;justify-content:space-between;font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.7}
+  .q-text{margin:0;max-width:1100px;font:400 clamp(22px,3.2vw,40px)/1.6 var(--serif);letter-spacing:.01em}
+  .q-foot{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;border-top:1px solid rgba(243,242,238,.35);padding-top:14px;font-size:12px}
+  .tag{display:inline-block;border:1px solid var(--paper);padding:2px 8px;font-size:11px;letter-spacing:.06em;margin-right:8px}
+
+  /* 【章节导航】方框按钮，悬停反色 */
+  .actions{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;background:var(--paper);border-bottom:1px solid var(--line)}
+  .btn{flex:1;min-width:120px;padding:16px 18px;text-decoration:none;font-size:12px;letter-spacing:.1em;border-right:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px;transition:background .25s,color .25s}
+  .btn:last-child{border-right:0}
+  .btn:hover,.btn:focus-visible,.btn.on{background:var(--ink);color:var(--paper);outline:none}
+  .btn kbd{font:inherit;font-size:10px;opacity:.6}
+
+  /* 【章节】分隔条 + 大号章节名，正文用宋体好读 */
+  html{scroll-padding-top:60px}
+  .chap{border-bottom:1px solid var(--line)}
+  .chead{display:grid;grid-template-columns:auto 1fr auto;align-items:end;gap:20px;padding:clamp(28px,5vw,56px) 20px 18px;border-bottom:1px solid var(--line)}
+  .chead .no{font:900 clamp(40px,7vw,96px)/.8 var(--display)}
+  .chead h2{margin:0;font:700 clamp(28px,4.4vw,52px)/1 var(--serif)}
+  .chead .en{font-size:11px;letter-spacing:.1em;text-transform:uppercase}
+  .doc{max-width:860px;padding:8px 20px clamp(40px,6vw,72px);margin-left:clamp(0px,calc((100vw - 860px) * .25),220px);font:16px/1.9 var(--serif)}
+  .doc p{margin:0 0 14px}
+  .doc strong{font-weight:700}
+  .doc .lab{display:flex;align-items:center;gap:12px;margin:44px 0 18px;font:11px/1 var(--mono);letter-spacing:.1em}
+  .doc .lab span{padding:5px 10px;border:1px solid var(--ink)}
+  .doc .lab.done span{background:var(--ink);color:var(--paper)}
+  .doc .lab.todo{color:var(--mute)}.doc .lab.todo span{border-color:var(--mute)}
+  .doc .lab:after{content:"";flex:1;height:1px;background:var(--line)}
+  .doc h4{font:700 21px/1.4 var(--serif);margin:32px 0 10px}
+  .doc h5{font:700 17px/1.4 var(--serif);margin:26px 0 8px;padding-left:10px;border-left:3px solid var(--ink)}
+  .doc ul,.doc ol{padding-left:22px;margin:0 0 16px}
+  .doc li{margin-bottom:6px}
+  .doc ul li::marker{content:"■  ";font-size:.6em}
+  .doc del{color:var(--mute)}
+  .doc code{font:13px var(--mono);border:1px solid var(--line);padding:0 4px;overflow-wrap:anywhere}
+  .scroll{overflow-x:auto;margin:8px 0 20px}
+  table{border-collapse:collapse;width:100%;font:14px/1.65 var(--serif)}
+  th{text-align:left;font:11px/1.4 var(--mono);letter-spacing:.06em;background:var(--ink);color:var(--paper);padding:10px 12px;white-space:nowrap}
+  td{padding:10px 12px;border:1px solid var(--line);vertical-align:top;min-width:5.5em}
+
+  .foot{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:16px 20px 26px;font-size:11px;color:var(--mute)}
+  .foot a{color:var(--ink)}
+
+  @media (max-width:640px){
+    .sep>span:nth-child(n+4){display:none}
+    .btn{min-width:33.33%;border-bottom:1px solid var(--line);padding:12px 12px}
+    .actions{position:static}
+    .chead{grid-template-columns:auto 1fr}.chead .en{display:none}
+    .doc{font-size:15.5px}
+    .subtitle{flex-direction:column;gap:4px}
+  }
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.intro .reveal{clip-path:none}}
+
+</style>
+</head>
+<body>
+
+<header class="top reveal">
+  <span><span class="dot"></span>in development</span>
+  <span>烛城 × Taper</span>
+  <span>h1chenf.com</span>
+</header>
+
+<div class="sep reveal" style="transition-delay:.08s" data-words="H1CHENF,烛城,TAPER"></div>
+
+<section class="waves reveal" id="waves" style="transition-delay:.16s" aria-hidden="true">
+  <svg id="wavesSvg"></svg>
+  <span class="cursor" id="cursor"></span>
+</section>
+
+<div class="sep reveal" style="transition-delay:.24s" data-words="SHADOW,THREAD,TOWER,FIRE"></div>
+
+<h1 class="title reveal" id="title" style="transition-delay:.3s" aria-label="H1CHENF"></h1>
+<div class="subtitle reveal" style="transition-delay:.36s"><span>烛城 · Taper · 设定集</span><span>2D 横版动作 · 肉鸽 · Godot 4 · 单人开发</span></div>
+
+<main class="quote reveal" style="transition-delay:.42s">
+  <div class="q-head"><span>No. 000 · 一句话</span><span>暂定</span></div>
+  <p class="q-text">一座终年下雨的山城，人死后影子贴着城中央的烛塔往上爬，被忘得越多爬得越高，走进塔顶的火才算安息。送行人死在塔里，缝影匠灯芯用自己的影子当线把他缝回来，送他走完最后一程；他每碎一次，她就少一段记忆。</p>
+  <div class="q-foot"><div><span class="tag">烛城</span><span class="tag">TAPER</span></div><span>Taper：细蜡烛；也是"逐渐变细、渐渐消失"</span></div>
+</main>
+
+<nav class="actions"><a class="btn" href="#world"><span>世界观</span><kbd>01</kbd></a><a class="btn" href="#story"><span>剧情</span><kbd>02</kbd></a><a class="btn" href="#people"><span>角色</span><kbd>03</kbd></a><a class="btn" href="#art"><span>美术</span><kbd>04</kbd></a><a class="btn" href="#combat"><span>战斗</span><kbd>05</kbd></a><a class="btn" href="#map"><span>地图与关卡</span><kbd>06</kbd></a><a class="btn" href="#sound"><span>音乐与声音</span><kbd>07</kbd></a></nav>
+
+<section class="chap" id="world"><div class="sep" data-words="WORLD,世界观"></div><header class="chead"><span class="no">01</span><h2>世界观</h2><span class="en">World</span></header><div class="doc"><h3 class="lab done"><span>已定 · DECIDED</span></h3>
+<h4>基本方向</h4>
+<ul>
+<li>完全架空，不引用真实神话。</li>
+<li>剧情尽量少和钱挂钩。</li>
+<li>暂名《烛城》，英文名 Taper（11-30 定）。</li>
+</ul>
+<h4>缝影法（2026-11-29 定）</h4>
+<p>整套设定只有一种材料：影子。缝影匠用自己的影子当线，把死者的影子缝进壳里；代价是记忆，而且看得见。没有火，没有油，缝影匠不燃烧。</p>
+<ol>
+<li><strong>影子装着记忆。</strong> 人死了变成影子，影子承载着这个人的一切。活人的影子里，也装着他记得的事。</li>
+<li><strong>影线。</strong> 缝影匠从自己的影子上抽出一缕当线。抽出一缕，就少一段记忆；那段记忆顺着影线缝进被缝的影子里。她控制不了抽出来的是哪一段。</li>
+<li><strong>壳。</strong> 死者的影子握不住刀。影线能把影子挂到实物上（护腕、胸革、长衣、面罩），影子贴住壳，就像天然贴着投下它的东西。</li>
+<li><strong>灯。</strong> 影子只在灯光下有形，所以缝影必须在油灯旁做。被缝的影子碎了，会回到缝它的那盏灯下（复活点在她屋里的理由）。灯只是工具，不烧任何东西。</li>
+<li><strong>死气。</strong> 长年从自己身上抽影子，手会从指尖开始发黑，慢慢蔓延全身。</li>
+<li><strong>看得见的代价。</strong> 油灯把缝影匠的影子投在墙上。每抽一缕，墙上的影子就薄一分、缺一块、边缘开始脱线。</li>
+<li><strong>抽尽。</strong> 最后一缕连着她脚下。抽掉之后，灯还亮着，墙上没有她的影子。没有影子的活人，就是什么都不记得的人。</li>
+</ol>
+<h4>烛塔与爬塔规则（2026-11-30 定）</h4>
+<p>城中央立着一座无主的黑石高塔，塔顶有一盏不灭的火。</p>
+<ol>
+<li><strong>爬塔。</strong> 人死后变成影子，贴在塔壁上往上爬。被活人忘得越多，爬得越高；走进塔顶的火，才算安息。</li>
+<li><strong>停在塔壁。</strong> 正常的怀念只会让影子安静地停在塔壁上，像一部无声的旧默片，并不痛苦。</li>
+<li><strong>洇影。</strong> 极端的执念，或者魂魄被撕裂，会让影子像墨落在湿纸上一样洇开，变成没有神智的异化恶兽，统称"洇影"。不用"腐烂"的说法。</li>
+<li><strong>塔顶的火。</strong> 只有一盏灯那么大，但不是凡火：<ul>
+<li><strong>火边没有影子。</strong> 世上所有的灯都会把东西照出影子，唯独这盏火照到的地方什么影子都没有。走进火里，就是走进一个影子不存在的地方。</li>
+<li><strong>全城看得见。</strong> 城里任何地方一抬头都能看到那一点，雨再大也不晃、不灭。</li>
+<li>美术上要特别表达（见 04-美术）。</li>
+</ul>
+</li>
+<li><strong>不完整的影子进不了火。</strong> 火只收一个完整的人，和活人记不记得他无关。</li>
+<li><strong>主角不走这条规则。</strong> 普通影子靠被遗忘往上爬；主角生前是活着打上去的，死后是裸影拿刀、带着壳硬杀上去。他要爬，是因为攥着净火蜡的另一半卡在火前（见 02-剧情 D）。所以零死亡真结局里灯芯一点没忘，两半合拢后他照样能入火。</li>
+</ol>
+<h3 class="lab open"><span>构思中 · IN PROGRESS</span></h3>
+<h4>B. 送行滞留之城</h4>
+<p>群山深处终年阴雨的盆地孤城。这里原本只是家属来"送行"的驿站，看完亲人影子爬塔就该回有晴天的地方。可遗忘不是想忘就能忘，人走到千里之外，只要心里还想着，影子照样卡在塔底。于是许多人退回塔下，骗自己"再看几天就走"，用油布、旧车厢、竹木在山坳里搭起层层棚屋，把驿站熬成了一座常住的城。家家门口都摆着长满青苔、却没拆封的行李箱。城里每一个活人，都是因为死人而留下来的。</p>
+<ul>
+<li>作用：主题"停滞"落成一整座城；送行人是全城唯一天天劝人放手的人。</li>
+<li>关联：灯芯家的修锁铺是祖传的，说明她家是好几代前就留下的人家。</li>
+</ul>
+<h4>C. 净火蜡</h4>
+<p>塔顶火边唯一能拔除死气的东西，主角为它而死。详见 02-剧情。</p>
+<ul>
+<li>已提出的意见：作为道具偏游戏化，以后可以打磨。</li>
+</ul>
+<h4>措辞待确认</h4>
+<ul>
+<li>缝影法开头"没有火，没有油"：Claude 建议改成"缝影法不消耗火和油，缝影匠不燃烧"，避免和第 4 条"在油灯旁做"、以及塔顶的火读起来矛盾。未确认。</li>
+</ul>
+<h3 class="lab todo"><span>还没想的 · TODO</span></h3>
+<ul>
+<li>城市的地理与区域划分（另见 06-地图与关卡）</li>
+<li>城里人的日常：怎么生活、怎么送行、怎么看待缝影匠（禁术？）</li>
+<li>塔的来历是否要解释</li>
+</ul></div></section>
+<section class="chap" id="story"><div class="sep" data-words="STORY,剧情"></div><header class="chead"><span class="no">02</span><h2>剧情</h2><span class="en">Story</span></header><div class="doc"><h3 class="lab done"><span>已定 · DECIDED</span></h3>
+<h4>主题（2026-11-28）</h4>
+<p>人年轻时会停滞不前，也会走上弯路，但最终都会走回自己原本走的路。整体要有宿命感。</p>
+<h4>故事开头（2026-11-29）</h4>
+<p>主角作为送行人，帮灯芯送走她的父母，并在这个过程中帮了她很大的忙，两人由此结识。父母被送走后，她孤身一人，主角成了她活下去的唯一理由。</p>
+<h4>开局与叙事原则（2026-11-30）</h4>
+<ul>
+<li>开局一定要吸引人。</li>
+<li>不要像大多数游戏那样一上来就给玩家打哑谜；倾向用插叙交代过去。</li>
+<li>灯芯不能冷淡地催主角上塔。</li>
+<li>主角进塔的动机要是为了她。</li>
+</ul>
+<h4>灯芯父母的死因（2026-11-30）</h4>
+<p>和塔有关的意外。具体版本待定（见下方"待讨论"）。</p>
+<h3 class="lab open"><span>构思中 · IN PROGRESS</span></h3>
+<h4>进塔动机：同一个方向，各为对方（Claude 11-30 提出，未确认）</h4>
+<ul>
+<li><strong>她要的：</strong> 主角的影子只剩半截，不完整进不了火，留在塔底迟早洇开成洇影。她缝他，是为了让他上去和另一半合拢，完完整整地走。她平静、直接地把事情讲清楚，并说自己不要药，例如"药我不要了，你上去是去走的"。</li>
+<li><strong>他要的：</strong> 塔顶那半截攥着给她治病的净火蜡。他是送行人，送到一半的东西要送到。主角不说话，用行动回答（翻窗上塔）。</li>
+<li><strong>爬到顶，两件事一起完成：</strong> 合回另一半（她要的），拿回净火蜡（他要的）。</li>
+<li><strong>随之要改的三处：</strong><ol>
+<li>落到塔底的半截是空的，没有记忆，所以药的事由她直接告诉他。原稿里她瞒着的"她在塔底认出他是为她而死"不再当秘密；她的秘密集中在代价上：手在烂、记忆在少、墙上的影子在薄。</li>
+<li>两半在火前合拢后他就完整了，按规则可以立刻入火，但药还在手里，要先送回她手上。"站在火边转身下塔"可以作为结局分支的起点。</li>
+<li>删掉原稿 D 里那句冷淡台词（已不符合 11-30 的叙事原则）。</li>
+</ol>
+</li>
+<li><strong>后面靠什么推动：</strong> 不靠世界观谜语，靠玩家一点点看见她付出的代价。</li>
+<li><strong>对比方案（更"藏"）：</strong> 他醒来不记得为什么死，她也不提药，只说另一半卡在上面、要上去才能安息；中段才揭开他是为她而死。有反转，但开头动机是为自己，不完全符合"为了她"。</li>
+</ul>
+<h4>父母之死的具体版本（Claude 11-30 提出，未确认）</h4>
+<ul>
+<li><strong>洇影下塔（Claude 倾向）：</strong> 一个暴雨夜，塔上有影子被执念泡得洇开，罕见地爬进城里的巷子。她的父母护着她没撑住；他作为送行人赶来，没救下父母，只救下了她。雨巷初遇、父母之死、第一次见到洇影合成一场戏。</li>
+<li><strong>守塔锁匠：</strong> 她家祖传的修锁手艺是世代给塔下一道老铁门看锁；父母在一次修门时碰上塔里的影子涌动出了事。能解释她为什么懂塔、为什么后来学缝影，但要多出"塔有门"这个设定。</li>
+</ul>
+<h4>插叙的安排（Claude 11-30 提出，未确认）</h4>
+<ul>
+<li>送父母那段做成可以操作的回忆（人形态），在中途解锁，例如第一个 BOSS 之后或摊牌时。玩家已经和她相处过一段时间，再看两人怎么认识的。</li>
+<li>曾讨论过"开头 1 分钟先玩他死前最后一段（人形态）再黑屏醒来"的冷开场，用户倾向插叙、不打哑谜，此项待定。</li>
+</ul>
+<h4>开头的延伸建议（Claude 11-29 提出，未确认）</h4>
+<ul>
+<li><strong>首尾呼应：</strong> 开头是他送走她的父母，结尾是她送走他。开头他在塔下对她说"送到这儿了，回去吧"；真结局里，她对他说同一句话。</li>
+<li><strong>她第一次缝影是缝父母：</strong> 她放不下，想把父母的影子从塔上揭回来，失败了，手上第一次沾上死气。拦住她、陪她把父母送上塔的，是他。所以他死后她不是要留住他，而是要好好送他走。</li>
+<li><strong>雨巷初遇合并进出殡：</strong> 父母出事那几天，她半夜独自去塔下想揭父母的影子，在雨巷里被洇影围住，被他救下。（如果采用"洇影下塔"，初遇就直接是父母出事的那一夜。）</li>
+<li><strong>结构：</strong> 曾提出"两个序章"（序章一送行、序章二他死的那一夜）。用户 11-30 表示倾向插叙，此结构可能被取代。</li>
+</ul>
+<h4>来自 11-29 总案</h4>
+<h5>D. 主角之死与影裂</h5>
+<p>灯芯常年缝影，被死气蚀透，命不久矣，唯一能治的是塔顶火边的净火蜡。一个暴雨夜，他瞒着她独自闯塔去取，在离火一步的地方力竭战死。影子裂成两半：攥着净火蜡的半截卡在火前，进不去火；空的半截落到塔底暴雨里，迟早洇开成洇影。灯芯去塔底把这半截揭回来，缝一副能握刀的壳，让它自己爬回塔顶和另一半合拢，体面地入火。</p>
+<ul>
+<li>作用：爬塔有了具体目标（拿回药、合回另一半）和期限（不爬会洇开）。</li>
+<li>与世界观对齐（11-30）：上半截进不了火，是因为"不完整的影子进不了火"（01-世界观已定）；"泡烂成恶兽"改为"洇开成洇影"。</li>
+<li>原稿台词"你的另一半还卡在上面，不想烂在塔底变成怪物，就自己拿刀爬上去走完"不符合 11-30 叙事原则（她不能冷淡催上塔），不再使用。</li>
+</ul>
+<h5>E. 三层推进与记忆剥皮</h5>
+<p>每一关对应她一层记忆：</p>
+<ul>
+<li>第一关（塔底雨檐）· 浅层：她的逞强。她半夜跪在塔底暴雨里拿指甲抠你的碎影，回屋把血肉模糊的手藏进袖子；偷偷典当了修锁铺的家当。</li>
+<li>第二关（塔腰风廊）· 中层：她的过往。底层求生，雨巷被救后攥着铁锥偷偷护你三条街。约 1/3 处她说话卡壳，摊牌代价；你想停下不爬，她发火赶你走：停下来，前面烧掉的记忆就白费了，你仍会洇开。猫碗贴出第一张纸条"螺丝"。</li>
+<li>第三关（塔身上层）· 深层：她死活瞒着的真相。她的手早已被死气蚀透，活不长；她在塔底认出你是为救她而死时的无声崩溃。（如采用"各为对方"，这一条要改）</li>
+<li>塔顶：最终战【留影】，详见 03-角色。</li>
+</ul>
+<p>已知问题：记忆是按死亡次数转移的，但这里把记忆写死在关卡里。死得少的玩家走到第三关，可能还没拿到深层记忆。需要决定：记忆跟着死亡走，还是跟着关卡走。（旧版的"死亡线 / 进度线"双轨方案可以参考。）</p>
+<h5>F. 17 段记忆</h5>
+<p>每缝上一块壳，就有一段她的记忆顺着影线漏进你身上，大多是她瞒着你的事；每段被拿走后，她和屋子都有看得见的变化。完整表格见"参考/总案原稿"第四节。</p>
+<p>需要随新设定重写的条目：</p>
+<ul>
+<li>记忆 10"雨巷你救她那晚"：和父母出事合并</li>
+<li>记忆 11"第一次试缝影失败"：改成缝父母</li>
+<li>记忆 12：原稿内容 11-30 已删除，记忆和屋子变化整条重写</li>
+<li>记忆 17"把自己的名字抵押给油灯"：改成抽出连着脚下的最后一缕影子</li>
+<li>每条加上"墙上影子"的变化</li>
+<li>1/3 摊牌放在哪段，跟上面 E 的问题一起定</li>
+</ul>
+<h5>G. 结局与隐藏尾声</h5>
+<p>所有结局里他最终都要入火。</p>
+<ol>
+<li><strong>烬满（坏结局）：</strong> 死到 17 段全部耗尽，以最强姿态杀上塔顶带回净火蜡，治好了她，然后入火。她活下来了，却彻底忘了你。（名字需改；战斗侧已将第 17 段状态定名「收针」，见 05-战斗）</li>
+<li><strong>剥壳归还（普通结局）：</strong> 没耗尽就登顶带药回来，把拿走的记忆一段段还给她，身上的壳一层层碎落。全部还完，你退回裸影入火，她清醒地记着一切，目送你走；贪留不还，两人一起卡在半路。</li>
+<li><strong>真结局（零死亡）：</strong> 只靠最脆的裸影一命通关。她一段记忆都没少，你仍要入火。两人并排坐在窄窗边说完最后几句闲话，由她亲手剪断那缕把你挂在壳上的影线，送你入火。</li>
+<li><strong>隐藏尾声 · 天亮：</strong> 真结局后游戏自动退出。重新打开时雨停天亮，屋里没人，灯灭了，锁了三年的正门半开着，门边的行李箱已经搬空，猫回头看一眼，走出门去。点"重新开始"，只弹出一句："要重新把他的影子从塔上揭下来吗？"</li>
+</ol>
+<p>已提出的意见：</p>
+<ul>
+<li><del>零死亡路线和爬塔规则冲突</del> 已解决（11-30）：入火只要求影子完整，和她记不记得无关，主角靠刀和壳硬爬，见 01-世界观"烛塔与爬塔规则"第 5、6 条。真结局里她剪线是她自己的"放手"，不是规则逼的。</li>
+<li>强退要做清楚：先有明确的结束画面再退出，并存标记保证下次进入天亮主界面，避免玩家以为崩溃；主机平台可能不允许</li>
+<li>真结局可以用开头那句"送到这儿了，回去吧"收尾</li>
+</ul>
+<h3 class="lab todo"><span>还没想的 · TODO</span></h3>
+<ul>
+<li>主角唯一第一人称记忆【火前】的具体内容</li>
+<li>城里配角的支线（如果采用"每个 BOSS 对应城里一个活人"）</li>
+</ul></div></section>
+<section class="chap" id="people"><div class="sep" data-words="CHARACTERS,角色"></div><header class="chead"><span class="no">03</span><h2>角色</h2><span class="en">Characters</span></header><div class="doc"><h3 class="lab done"><span>已定 · DECIDED</span></h3>
+<h4>主角</h4>
+<ul>
+<li><strong>身份：</strong> 生前是送行人。替城里人抬棺，护送家属走到塔下黑石地的边上，对他们说"送到这儿了，回去吧"。常年在塔边走动，熟悉塔的底层，会用刀砍从塔上爬下来的异化影子，这是他会打的理由。</li>
+<li><strong>主题：</strong> 全城只有他天天劝别人放手，最后他自己成了被送走的那一个。送行人被送行。</li>
+<li><strong>和灯芯的关系：</strong> 不点明。</li>
+<li><strong>名字：</strong> 暂无，玩家始终是"你"。</li>
+<li><strong>生前的痕迹（取自总案，可用）：</strong> 左手虎口一道旧疤；冬天拿冰凉的手贴她后颈；并排走窄巷总在左边替她挡水。</li>
+</ul>
+<h4>灯芯</h4>
+<ul>
+<li><strong>身份：</strong> 缝影匠（见 01-世界观"缝影法"），明面上开祖传的修锁铺。</li>
+<li><strong>代价：</strong> 每缝一次，从自己影子上抽一缕线，少一段记忆；双手被死气蚀黑，命不久矣。</li>
+<li><strong>她不燃烧。</strong> 关于火、余烬、"抵押给油灯"的写法已作废。</li>
+<li><strong>家庭：</strong> 父母由主角送走（见 02-剧情"故事开头"），之后孤身一人。</li>
+</ul>
+<h3 class="lab open"><span>构思中 · IN PROGRESS</span></h3>
+<h4>灯芯</h4>
+<ul>
+<li>名字"灯芯"的含义：她一辈子坐在灯旁干活？还是城里人对缝影匠的俗称？</li>
+<li>性格（取自总案）：逞强、嘴硬、什么都瞒着；底层长大，饥荒年跟野狗抢过半块冷饼；被救后嘴上骂对方多管闲事，背地里攥着铁锥护了他三条街。</li>
+<li>她瞒着的事（取自总案）：双手的死气和时日无多；她在塔底认出他是为了给她取净火蜡才死的。</li>
+</ul>
+<h4>主角</h4>
+<ul>
+<li>死后形态：影子裂成两半，见 02-剧情 D。</li>
+<li>越缝越像人，像的是谁？建议是"她记忆里的他"，因为壳是用她的影线缝的。</li>
+<li>是否要给他一张最终的脸（例如状态 17 面罩上被影线缝出她记忆里他的脸）。</li>
+</ul>
+<h4>H. BOSS（来自 11-29 总案）</h4>
+<p>四个 BOSS 都是"走不了的影子"，和主题一致。</p>
+<ol>
+<li><strong>守门犬（第一关）：</strong> 家里人日夜哭着不许他死，影子被泡烂成四足重兽。残血瘫倒时停手，用爪子把掉下来的旧门牌往胸口塞。</li>
+<li><strong>裁缝（第二关）：</strong> 怕疼，把所有执念的线都剪断了，连自己是谁也剪没了；踩着丝线滑行，投技剪断并暂时封住你一项能力，每次见面都微笑着说"初次见面"。原稿外形：冷艳温柔的女性，高开叉白袍，六条银剪臂。</li>
+<li><strong>双影（第三关）：</strong> 世上已经没人记得他们，偏偏两道影子互相死死记着对方，卡在塔顶前，互相拼合了四百多次。</li>
+<li><strong>留影（塔顶）：</strong> 你自己的另一半，护着净火蜡不肯入火。不说话，只凭护物本能交手；打败后松开手自己走进火里，留下净火蜡和唯一第一人称记忆【火前】。</li>
+</ol>
+<p>已提出的意见：</p>
+<ul>
+<li>守门犬、双影的形象容易联想到黑魂（狼骑士、洛斯里克双王子），需要调整外形或形式。双影可以考虑"一个影子背着另一个"或"两个影子缝在一起"。</li>
+<li>裁缝"冷艳御姐、高开叉"的外形和整体克制的风格不太搭，立意保留，外形再收一收。</li>
+<li>留影可以用序章里玩家自己用过的招式，让玩家认出"这是我"。</li>
+<li>每个 BOSS 对应城里一个放不下的活人：打败后回城，能看到那个人终于打开门口的行李箱。</li>
+</ul>
+<h3 class="lab todo"><span>还没想的 · TODO</span></h3>
+<ul>
+<li>猫"螺丝"的设定（总案里出现，来历待定）</li>
+<li>城里的配角 / NPC</li>
+<li>杂兵（洇影）的种类</li>
+</ul></div></section>
+<section class="chap" id="art"><div class="sep" data-words="ART,美术"></div><header class="chead"><span class="no">04</span><h2>美术</h2><span class="en">Art</span></header><div class="doc"><h3 class="lab done"><span>已定 · DECIDED</span></h3>
+<h4>画风：剪影 + 光影（2026-11-28）</h4>
+<ul>
+<li>角色以暗色剪影为主，靠边缘光和少量点缀色识别；高饱和颜色只留给少数关键元素（灯、攻击预警等）。</li>
+<li>理由：适合 AI 辅助管线（帧间细节不一致会被压暗掩盖）；Godot 2D 光照可直接当叙事工具；和"影子"世界观天然契合。</li>
+<li>场景可以比战斗区域亮、细节多，尤其是据点：墙上她的影子、纸条、碗里剩的最后一口等变化必须看得清。</li>
+</ul>
+<h4>制作管线：3D 转像素（2026-11-28，暂定）</h4>
+<ul>
+<li>参考《死亡细胞》：3D 建模、绑骨、做动画，再以低分辨率、无抗锯齿渲染成像素画。</li>
+<li>理由：帧数不受手绘工作量限制；每帧是同一个模型，不会闪；用户雕塑出身，造型能力是强项。</li>
+<li>Godot 内可实时完成：3D 角色放进低分辨率 SubViewport，最近邻采样 + 卡通着色器 + 描边。</li>
+<li>需要解决的技术点：模型移动 / 旋转时的像素抖动（相机与模型对齐像素网格）；动画按每秒 12～15 个姿势跳帧播放，打击帧单独停顿；3D 角色光照要和 2D 场景光源匹配。</li>
+<li>建模注意：屏幕上角色只有几十像素高，重在大形和剪影，比例可以夸张；低模（一两千面）即可；材质用平涂色块，不用贴图。</li>
+</ul>
+<h3 class="lab open"><span>构思中 · IN PROGRESS</span></h3>
+<h4>塔顶的火（世界观 11-30 已定，美术表现待定）</h4>
+<ul>
+<li>世界观已定：火只有一盏灯那么大；火照到的地方没有影子；全城任何地方抬头都看得见，雨中不晃、不灭。见 01-世界观"烛塔与爬塔规则"第 4 条。</li>
+<li>用户要求：美术上要特别表达，具体做法未定。</li>
+<li>要点：塔顶那一圈是全游戏唯一没有剪影的地方，和"剪影 + 光影"画风形成反差。</li>
+</ul>
+<h4>角色像素高度</h4>
+<p>11-28 用几何体占位模型渲染了预览：48px 时大形可辨，72px 时细节明显更多。倾向 56～64px，未定。</p>
+<h4>异化影子的视觉</h4>
+<p>世界观已定（11-30）：异化叫"洇开"，敌人统称"洇影"，不用"腐烂"。视觉建议：轮廓化开、四肢晕成一片、边缘滴墨，避开黑魂"活尸化"的感觉。具体视觉未定。</p>
+<h4>主角外壳的五个阶段</h4>
+<p>外观描述见 05-战斗"壳进化"。每个阶段都是一次建模任务。</p>
+<h3 class="lab open"><span>参考游戏</span></h3>
+<ul>
+<li>《死亡细胞》：3D 转像素管线</li>
+<li>《Sanabi》：叙事演出</li>
+<li>《武士零》（Katana ZERO）：霓虹、剪影、克制叙事</li>
+<li>《The Last Night》：环境光影</li>
+<li>《渎神》（Blasphemous）：处决演出</li>
+<li>《光明旅者》（Hyper Light Drifter）：少色撑起氛围</li>
+</ul>
+<h3 class="lab open"><span>下一步（未开始）</span></h3>
+<ul>
+<li>Godot 里搭 3D 转像素测试场景（几何体占位小人 + 跑、挥刀），验证抖动、跳帧、光照</li>
+<li>用户在 Blender 做主角第一版（Rigify 绑骨 + 待机 / 跑 / 挥刀）</li>
+<li>跑通后再定美术参数（像素尺寸、色阶数、边缘光颜色）</li>
+</ul></div></section>
+<section class="chap" id="combat"><div class="sep" data-words="COMBAT,战斗"></div><header class="chead"><span class="no">05</span><h2>战斗</h2><span class="en">Combat</span></header><div class="doc"><h3 class="lab done"><span>已定 · DECIDED</span></h3>
+<h4>壳进化：越死越重（2026-11-30 定）</h4>
+<p>零死亡时是"裸影"；每死一次，灯芯用一缕影线多缝一块壳（每一块壳 = 她的一段记忆）。血量、韧性、伤害、招架、战技随阶段变强。</p>
+<p><strong>机动不变</strong>：所有阶段的移动手感保持一致，只有最终的「收针」状态会小幅降低移速。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>阶段</th>
+<th>解锁区间（沿用总案，数值可调）</th>
+<th>招架</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0 · 裸影</td>
+<td>0 死</td>
+<td>没有招架（身子太轻，挡不住）</td>
+</tr>
+<tr>
+<td>1 · 缝腕</td>
+<td>第 1 段</td>
+<td>只能挡轻攻击；挡住后几乎没有先手优势；有限制，不能一直按着挡</td>
+</tr>
+<tr>
+<td>2 · 裹躯</td>
+<td>第 2～5 段</td>
+<td>仍然只能挡轻攻击（比缝腕强，具体强在哪待定）</td>
+</tr>
+<tr>
+<td>3 · 披衣</td>
+<td>第 6～11 段</td>
+<td>能挡重攻击</td>
+</tr>
+<tr>
+<td>4 · 完人壳</td>
+<td>第 12～16 段</td>
+<td>更强，但不能 360 度招架</td>
+</tr>
+<tr>
+<td>收针</td>
+<td>第 17 段</td>
+<td>360 度招架；移速小幅降低</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>第 17 段的最终状态定名为<strong>「收针」</strong>：缝纫里最后一针叫收针，表示这件活儿做完了，也是灯芯再没有线可抽、把针放下的时刻。</li>
+</ul>
+<h4>零死亡路线的回报（2026-11-30 定）</h4>
+<p>因为死亡不再拖慢机动，零死亡路线需要补回报，两种都要：</p>
+<ul>
+<li><strong>剧情回报</strong>：零死亡（她保住的记忆最多）在剧情上有对应回报，具体形式随 02-剧情定。</li>
+<li><strong>裸影独有长处</strong>：裸影有一项缝壳后会逐渐失去的长处，具体是什么待定（见下方待讨论）。</li>
+</ul>
+<h4>关卡红线（2026-11-30 暂定沿用）</h4>
+<p>地图上任何地方都不能"必须有某个能力才能过"，确保只靠裸影、零死亡也能打通。</p>
+<h3 class="lab open"><span>现有原型 · PROTOTYPE</span></h3>
+<ul>
+<li>移动：奔跑速度 195，可二段跳，短按 / 长按跳跃高度不同，有土狼时间（0.10s）和输入缓冲（0.13s）。</li>
+<li>闪避：0.22s，刀尖擦身的 0.16s 内闪过触发完美闪避：慢镜，下一刀必暴击（2.5 倍）并回满精力。</li>
+<li>招架：生效 0.18s。近战完美招架 → 无敌反击，残血直接处决；远程招架子弹 → 电弧瞬身贴到开枪者脸上。</li>
+<li>敌人：近战杂兵（刀尖金光 = 可招架）、狙击手（激光变金 = 可招架）。</li>
+<li>已有的记忆能力原型：完美招架冲击波、拆甲增伤、处决回血、连续招架叠伤、弹反加倍返回、完美闪避留影补刀。</li>
+<li>关卡：无限刷波，没有终点。</li>
+<li>注意：原型从一开始就有完整招架（含远程招架），和已定的招架梯度不一致，之后要按梯度改。</li>
+</ul>
+<h3 class="lab open"><span>构思中 · IN PROGRESS</span></h3>
+<h4>J-1. 招架梯度的细节</h4>
+<ul>
+<li>"不能一直按着挡"用哪种限制：每挡一次扣精力 / 短冷却 / 连续招架时判定窗口逐次缩短。</li>
+<li>裹躯比缝腕强在哪（例如消耗更少、冷却更短、挡住后有一点先手）。</li>
+<li>完人壳比披衣强在哪（总案原稿里有"打断蓄力"，未确认）。</li>
+<li>远程招架（弹子弹）从哪个阶段开始有。</li>
+</ul>
+<h4>J-2. 裸影的独有长处</h4>
+<p>候选（未确认）：完美闪避窗口更宽；影穿可以直接穿过敌人；落地无声 / 不易被敌人察觉。随缝壳逐段失去还是第 1 段就失去，待定。</p>
+<h4>J-3. 各阶段的数值与战技分配</h4>
+<p>总案原稿里每个阶段对应的战技（未确认）：</p>
+<ul>
+<li>裹躯：震退、碎甲、处决回血</li>
+<li>披衣：叠伤、返矢、留影重斩、连续瞬移处决</li>
+<li>完人壳：高血高攻高霸体、打断蓄力、永久叠伤</li>
+<li>收针：剑气、全招式零帧互相取消、处决线 1/3 血</li>
+</ul>
+<p>收针的移速降多少、怎么做成"沉"而不是"拖"，需要实际调。</p>
+<h4>J-4. 各阶段外观（归 04-美术定）</h4>
+<p>总案原稿：裸影纯黑人形、边缘飘散影屑；缝腕右臂肩缠粗麻绷带与黄铜护腕；裹躯胸腹缝浸蜡旧革；披衣补丁深色旧长衣与护胫；完人壳素白封蜡面罩与铁领。
+收针外观待定（可选：面罩上被影线缝出她记忆里他的脸）。</p>
+<h4>K. 17 段记忆对应的战技</h4>
+<p>完整列表见"参考/总案原稿"第四节（震骨、拆骨、噬影、叠刃、返矢、死契、留痕、急饮、落羽、重响、踏拍、惊蛰、护侧、算尽、断水）。名称和效果随剧情记忆重写一起定。原稿第 17 项"烬斩"带火的意象，已和缝影法冲突，需要按「收针」重写。</p>
+<h3 class="lab todo"><span>还没想的 · TODO</span></h3>
+<ul>
+<li>敌人种类与读招规则（洇影）</li>
+<li>BOSS 战的具体机制（见 03-角色）</li>
+<li>回复道具、资源、局内 / 局外成长的边界</li>
+</ul></div></section>
+<section class="chap" id="map"><div class="sep" data-words="MAP,地图与关卡"></div><header class="chead"><span class="no">06</span><h2>地图与关卡</h2><span class="en">Map</span></header><div class="doc"><h3 class="lab done"><span>已定 · DECIDED</span></h3>
+<p>暂无。</p>
+<h3 class="lab open"><span>构思中 · IN PROGRESS</span></h3>
+<h4>L. 塔的分层（来自 11-29 总案）</h4>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>区域</th>
+<th>名称</th>
+<th>BOSS</th>
+<th>对应记忆层</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>序章</td>
+<td>闯塔那一夜（教学关）</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>第一关</td>
+<td>塔底雨檐</td>
+<td>守门犬</td>
+<td>浅层：她的逞强</td>
+</tr>
+<tr>
+<td>第二关</td>
+<td>塔腰风廊</td>
+<td>裁缝</td>
+<td>中层：她的过往，约 1/3 处摊牌</td>
+</tr>
+<tr>
+<td>第三关</td>
+<td>塔身上层</td>
+<td>双影</td>
+<td>深层：她瞒着的真相</td>
+</tr>
+<tr>
+<td>塔顶</td>
+<td>火前</td>
+<td>留影</td>
+<td>唯一第一人称记忆【火前】</td>
+</tr>
+</tbody>
+</table></div>
+<p>已知问题：记忆按死亡次数转移，和"每关对应一层记忆"可能对不上（见 02-剧情 E）。</p>
+<h4>序章结构（Claude 11-29 提出，未确认）</h4>
+<ul>
+<li>序章一"送行"：抬着灯芯父母的棺从城里走到塔下，路上砍几个洇影，兼教学关；第一次看到影子贴塔往上爬。</li>
+<li>序章二：几年后，他死的那一夜。</li>
+</ul>
+<h4>据点</h4>
+<ul>
+<li>灯芯的修锁铺兼住处，窄窗（总案里主角翻窗进出，正门挂三道锁）。</li>
+<li>墙上她的影子是全局"进度条"，每死一次变薄一分。</li>
+<li>从据点到塔下的路线怎么走、是否每次都要走，待定。</li>
+</ul>
+<h4>城市空间（来自总案美术描述）</h4>
+<p>没有地基的歪斜木楼、窄石阶雨巷、门边生苔的行李箱；建筑在离塔百步外齐刷刷停住，留出黑石净地。</p>
+<h4>关卡红线（来自旧版，待确认）</h4>
+<p>不做能力锁，保证裸影零死亡可通关。</p>
+<h3 class="lab todo"><span>还没想的 · TODO</span></h3>
+<ul>
+<li>每关的长度、房间结构、是否肉鸽随机</li>
+<li>城市可探索范围、和 BOSS 对应的城里人（如果采用）</li>
+<li>横向推进还是纵向爬塔，2D 横版下"爬塔"怎么表现</li>
+</ul></div></section>
+<section class="chap" id="sound"><div class="sep" data-words="SOUND,音乐与声音"></div><header class="chead"><span class="no">07</span><h2>音乐与声音</h2><span class="en">Sound</span></header><div class="doc"><h3 class="lab done"><span>已定 · DECIDED</span></h3>
+<p>暂无。</p>
+<h3 class="lab open"><span>现有原型 · PROTOTYPE</span></h3>
+<p>Godot 工程里的音效是程序合成的占位音（挥刀、招架、处决、闪避等），之后会替换。</p>
+<h3 class="lab open"><span>构思中 · IN PROGRESS</span></h3>
+<h4>设定里已经出现的声音线索（来自 11-29 总案）</h4>
+<ul>
+<li><strong>塔壁上的影子"像无声旧默片"：</strong> 影子没有声音，可以作为整体的声音规则。</li>
+<li><strong>壳越重，声音越重：</strong> 裸影落地无声；缝上胸革后，受击从虚空的风声变成闷重的革响；披衣后踏水溅花，脚步越来越沉。声音本身就是成长反馈。</li>
+<li><strong>雨：</strong> 终年下雨，雨声是底噪；隐藏尾声里雨停了。</li>
+</ul>
+<h3 class="lab todo"><span>还没想的 · TODO</span></h3>
+<ul>
+<li>配乐风格与乐器</li>
+<li>是否有配音，用什么方式做</li>
+<li>据点、塔、BOSS 的音乐结构</li>
+</ul></div></section>
+
+<footer class="foot">
+  <span>© 2026 h1chenf · 所有设定都在开发中，随时可能改动</span>
+  <span>视觉改编自 <a href="https://github.com/AntoineW/AW-2025-Portfolio" target="_blank" rel="noopener">Antoine Wodniack · AW-2025-Portfolio</a>（<a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener">CC BY-NC 4.0</a>），已改为黑白并重写，非商用</span>
+</footer>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // 【入场】先把各块收起，下一帧再展开（用 transition：就算动画没跑，最终状态也一定是展开的）
+  const root = document.documentElement;
+  if (!reduced) {
+    root.classList.add('intro');
+    requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add('go')));
+    setTimeout(() => root.classList.remove('intro', 'go'), 2500);   // 兜底：2.5 秒后无论如何全部显示
+  }
+
+  // ============ 一、装饰：分隔条、大标题、波浪线 ============
+
+  // 【分隔条】每个词转成二进制，0/1 每隔一会儿随机翻转；词之间用斜线纹隔开
+  document.querySelectorAll('.sep').forEach((sep) => {
+    const words = sep.dataset.words.split(',');
+    words.forEach((w, i) => {
+      const code = document.createElement('span');
+      code.className = 'code';
+      code.textContent = [...w].map((c) => c.codePointAt(0).toString(2)).join(' ');
+      sep.appendChild(code);
+      if (i < words.length - 1) {
+        const s = document.createElement('span');
+        s.className = 'stripes';
+        sep.appendChild(s);
+      }
+    });
+  });
+  if (!reduced) setInterval(() => {
+    document.querySelectorAll('.sep .code').forEach((el) => {
+      el.textContent = el.textContent.replace(/[01]/g, (b) => (Math.random() < 0.08 ? (b === '0' ? '1' : '0') : b));
+    });
+  }, 90);
+
+  // 【大标题】把 HITOKOTO 拆成单个字母；悬停时随机挑一个方向播放滑动动画
+  const dirs = ['u', 'd', 'l', 'r'];
+  for (const letter of 'H1CHENF') {
+    const ch = document.createElement('span');
+    ch.className = 'ch';
+    ch.textContent = letter;                     // 占位撑开宽度（透明）
+    const inner = document.createElement('i');
+    inner.textContent = letter;
+    inner.dataset.l = letter;                    // :before / :after 用它画"接上来"的那个字母
+    ch.appendChild(inner);
+    ch.addEventListener('mouseenter', () => {
+      if (ch.className !== 'ch') return;          // 上一次还没播完
+      ch.classList.add(dirs[Math.floor(Math.random() * 4)]);
+    });
+    ch.addEventListener('animationend', () => (ch.className = 'ch'));
+    $('title').appendChild(ch);
+  }
+
+  // 【噪声】经典 2D Perlin 噪声：相邻位置的值连续变化，线条才会"顺滑地"摆
+  const Perlin = (() => {
+    const p = new Uint8Array(512);
+    const base = [...Array(256).keys()].sort(() => Math.random() - 0.5);
+    for (let i = 0; i < 512; i++) p[i] = base[i & 255];
+    const fade = (t) => t * t * t * (t * (t * 6 - 15) + 10);
+    const lerp = (a, b, t) => a + t * (b - a);
+    const grad = (h, x, y) => ((h & 1) ? -x : x) + ((h & 2) ? -y : y);
+    return (x, y) => {
+      const X = Math.floor(x) & 255, Y = Math.floor(y) & 255;
+      x -= Math.floor(x); y -= Math.floor(y);
+      const u = fade(x), v = fade(y);
+      const a = p[X] + Y, b = p[X + 1] + Y;
+      return lerp(lerp(grad(p[a], x, y), grad(p[b], x - 1, y), u),
+                  lerp(grad(p[a + 1], x, y - 1), grad(p[b + 1], x - 1, y - 1), u), v);
+    };
+  })();
+
+  // 【波浪线】一排竖线，每条由若干点组成：点 = 原位 + 噪声摆动 + 鼠标推力（弹簧回位）
+  const waves = $('waves'), svg = $('wavesSvg'), cursor = $('cursor');
+  let lines = [], paths = [], W = 0, H = 0, running = false, visible = true;
+  const mouse = { x: -999, y: -999, sx: -999, sy: -999, lx: 0, ly: 0, vs: 0, a: 0 };
+
+  function buildLines() {
+    W = waves.clientWidth; H = waves.clientHeight;
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.textContent = '';
+    lines = []; paths = [];
+    const xGap = W < 640 ? 12 : 10, yGap = 30;
+    const cols = Math.ceil((W + 160) / xGap), rows = Math.ceil((H + 40) / yGap);
+    const x0 = (W - xGap * cols) / 2, y0 = (H - yGap * rows) / 2;
+    for (let i = 0; i <= cols; i++) {
+      const pts = [];
+      for (let j = 0; j <= rows; j++) pts.push({ x: x0 + xGap * i, y: y0 + yGap * j, wx: 0, wy: 0, cx: 0, cy: 0, vx: 0, vy: 0 });
+      lines.push(pts);
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      svg.appendChild(path);
+      paths.push(path);
+    }
+  }
+
+  function step(t) {
+    // 鼠标平滑跟随 + 速度、方向
+    mouse.sx += (mouse.x - mouse.sx) * 0.1;
+    mouse.sy += (mouse.y - mouse.sy) * 0.1;
+    const dx = mouse.x - mouse.lx, dy = mouse.y - mouse.ly;
+    mouse.vs += (Math.min(100, Math.hypot(dx, dy)) - mouse.vs) * 0.1;
+    mouse.a = Math.atan2(dy, dx);
+    mouse.lx = mouse.x; mouse.ly = mouse.y;
+    cursor.style.transform = `translate(${mouse.sx}px, ${mouse.sy}px) translate(-50%,-50%)`;
+
+    lines.forEach((pts, li) => {
+      let d = '';
+      pts.forEach((p, pi) => {
+        const n = Perlin((p.x + t * 0.0125) * 0.002, (p.y + t * 0.005) * 0.0015) * 12;
+        p.wx = Math.cos(n) * 28; p.wy = Math.sin(n) * 14;
+        const r = Math.max(160, mouse.vs), dist = Math.hypot(p.x - mouse.sx, p.y - mouse.sy);
+        if (dist < r) {                                           // 鼠标附近：沿移动方向推一把
+          const f = (1 - dist / r) * mouse.vs * 0.0006 * r;
+          p.vx += Math.cos(mouse.a) * f; p.vy += Math.sin(mouse.a) * f;
+        }
+        p.vx += -p.cx * 0.005; p.vy += -p.cy * 0.005;             // 弹簧拉回
+        p.vx *= 0.925; p.vy *= 0.925;                             // 摩擦
+        p.cx = Math.max(-100, Math.min(100, p.cx + p.vx * 2));
+        p.cy = Math.max(-100, Math.min(100, p.cy + p.vy * 2));
+        const x = (p.x + p.wx + p.cx).toFixed(1), y = (p.y + p.wy + p.cy).toFixed(1);
+        d += (pi ? 'L' : 'M') + x + ' ' + y;
+      });
+      paths[li].setAttribute('d', d);
+    });
+  }
+
+  function loop(t) {
+    if (!visible || document.hidden) { running = false; return; }   // 看不见就停，省 CPU
+    step(t);
+    requestAnimationFrame(loop);
+  }
+  function start() { if (!running && !reduced) { running = true; requestAnimationFrame(loop); } }
+
+  waves.addEventListener('pointermove', (e) => {
+    const r = waves.getBoundingClientRect();
+    mouse.x = e.clientX - r.left; mouse.y = e.clientY - r.top;
+    if (mouse.sx < -900) { mouse.sx = mouse.x; mouse.sy = mouse.y; mouse.lx = mouse.x; mouse.ly = mouse.y; }
+  });
+  new IntersectionObserver(([e]) => { visible = e.isIntersecting; start(); }).observe(waves);
+  document.addEventListener('visibilitychange', start);
+  addEventListener('resize', () => { buildLines(); if (reduced) step(0); });
+  buildLines(); step(0); start();
+
+  // 【导航高亮】滚到哪一章，对应按钮反色
+  const navBtns = [...document.querySelectorAll('.actions .btn')];
+  const chapIO = new IntersectionObserver((es) => {
+    for (const e of es) if (e.isIntersecting) navBtns.forEach((b) => b.classList.toggle('on', b.hash === '#' + e.target.id));
+  }, { rootMargin: '-45% 0px -50% 0px' });
+  document.querySelectorAll('.chap').forEach((s) => chapIO.observe(s));
+</script>
+</body>
+</html>
