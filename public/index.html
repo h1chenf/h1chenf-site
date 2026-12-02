@@ -858,16 +858,18 @@
   // ============ 二、烛塔模型：原生 WebGL2，不依赖外部库 ============
   (() => {
     const stage = $('stage'), cv = $('towerGL'), rain = $('towerRain'), status = $('towerStatus');
-    const gl = cv.getContext('webgl2', { antialias: true, alpha: false });
-    if (!gl) { status.textContent = '这个浏览器不支持 WebGL2，看不了 3D 模型'; return; }
+    const opt = { antialias: true, alpha: false };
+    let gl = cv.getContext('webgl2', opt);
+    if (!gl) { gl = cv.getContext('webgl', opt); if (gl && !gl.getExtension('OES_element_index_uint')) gl = null; }   // 老设备退回 WebGL1
+    if (!gl) { status.textContent = '这个浏览器开不了 WebGL，看不了 3D 模型'; return; }
 
     // 着色器：白蜡质感 = 包裹漫反射 + 柔和天光 + 一点背光透出的边缘亮
-    const VS = `#version 300 es
-      in vec3 aPos; in vec3 aNor; uniform mat4 uMVP; uniform mat3 uRot;
-      out vec3 vN; out float vY;
+    const VS = `
+      attribute vec3 aPos; attribute vec3 aNor; uniform mat4 uMVP; uniform mat3 uRot;
+      varying vec3 vN; varying float vY;
       void main(){ vN = uRot * aNor; vY = aPos.y; gl_Position = uMVP * vec4(aPos,1.); }`;
-    const FS = `#version 300 es
-      precision highp float; in vec3 vN; in float vY; out vec4 o;
+    const FS = `
+      precision highp float; varying vec3 vN; varying float vY;
       void main(){
         vec3 n = normalize(vN);
         vec3 L = normalize(vec3(-.55,.6,.6));
@@ -877,7 +879,7 @@
         vec3 wax = vec3(.95,.93,.89);
         vec3 c = wax*(.16 + .62*wrap + .14*sky) + rim*.16*vec3(1.,.97,.92);
         c *= mix(.55, 1., smoothstep(0., .35, vY));   // 塔脚压暗，像泡在雨雾里
-        o = vec4(pow(c, vec3(1./1.1)), 1.);
+        gl_FragColor = vec4(pow(c, vec3(1./1.1)), 1.);
       }`;
     const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); return x; };
     const prog = gl.createProgram();
@@ -902,7 +904,6 @@
         const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
         for (const k of [a, b, c]) { nor[k] += nx; nor[k + 1] += ny; nor[k + 2] += nz; }
       }
-      const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
       const attr = (name, data) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
         const l = gl.getAttribLocation(prog, name); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 3, gl.FLOAT, false, 0, 0); };
       attr('aPos', pos); attr('aNor', nor);
