@@ -114,6 +114,15 @@
   .foot{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:16px 20px 26px;font-size:11px;color:var(--mute)}
   .foot a{color:var(--ink)}
 
+  /* 【烛塔模型】黑底上一座白塔，可拖动旋转；斜雨只是装饰 */
+  .tower{background:var(--ink);color:var(--paper);padding:22px clamp(20px,5vw,64px) 28px;display:flex;flex-direction:column;gap:14px;border-top:1px solid rgba(243,242,238,.18)}
+  .tower .q-foot{margin-top:0}
+  .stage{position:relative;height:clamp(420px,78vh,760px);cursor:grab;touch-action:pan-y;user-select:none}
+  .stage.drag{cursor:grabbing}
+  .stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+  #towerRain{pointer-events:none}
+  .t-status{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:11px;letter-spacing:.12em;opacity:.7;text-align:center}
+
   @media (max-width:640px){
     .sep>span:nth-child(n+4){display:none}
     .btn{min-width:33.33%;border-bottom:1px solid var(--line);padding:12px 12px}
@@ -151,6 +160,16 @@
   <p class="q-text">一座终年下雨的山城，人死后影子贴着城中央的烛塔往上爬，被忘得越多爬得越高，走进塔顶的火才算安息。送行人死在塔里，缝影匠灯芯用自己的影子当线把他缝回来，送他走完最后一程；他每碎一次，她就少一段记忆。</p>
   <div class="q-foot"><div><span class="tag">烛城</span><span class="tag">TAPER</span></div><span>Taper：细蜡烛；也是"逐渐变细、渐渐消失"</span></div>
 </main>
+
+<section class="tower" id="tower" aria-label="烛塔模型">
+  <div class="q-head"><span>No. 001 · 烛塔 · Model</span><span>初模 · 造型未定</span></div>
+  <div class="stage" id="stage">
+    <canvas id="towerGL"></canvas>
+    <canvas id="towerRain" aria-hidden="true"></canvas>
+    <span class="t-status" id="towerStatus">LOADING</span>
+  </div>
+  <div class="q-foot"><span>拖动旋转</span><span>Tripo3D 生成的初模，塔的具体造型还在定</span></div>
+</section>
 
 <nav class="actions">{{NAV}}</nav>
 
@@ -302,6 +321,134 @@
   document.addEventListener('visibilitychange', start);
   addEventListener('resize', () => { buildLines(); if (reduced) step(0); });
   buildLines(); step(0); start();
+
+  // ============ 二、烛塔模型：原生 WebGL2，不依赖外部库 ============
+  (() => {
+    const stage = $('stage'), cv = $('towerGL'), rain = $('towerRain'), status = $('towerStatus');
+    const gl = cv.getContext('webgl2', { antialias: true, alpha: false });
+    if (!gl) { status.textContent = '这个浏览器不支持 WebGL2，看不了 3D 模型'; return; }
+
+    // 着色器：白蜡质感 = 包裹漫反射 + 柔和天光 + 一点背光透出的边缘亮
+    const VS = `#version 300 es
+      in vec3 aPos; in vec3 aNor; uniform mat4 uMVP; uniform mat3 uRot;
+      out vec3 vN; out float vY;
+      void main(){ vN = uRot * aNor; vY = aPos.y; gl_Position = uMVP * vec4(aPos,1.); }`;
+    const FS = `#version 300 es
+      precision highp float; in vec3 vN; in float vY; out vec4 o;
+      void main(){
+        vec3 n = normalize(vN);
+        vec3 L = normalize(vec3(-.55,.6,.6));
+        float wrap = clamp((dot(n,L)+.35)/1.35,0.,1.);
+        float sky = .5 + .5*n.y;
+        float rim = pow(1. - clamp(n.z,0.,1.), 3.);
+        vec3 wax = vec3(.95,.93,.89);
+        vec3 c = wax*(.16 + .62*wrap + .14*sky) + rim*.16*vec3(1.,.97,.92);
+        c *= mix(.55, 1., smoothstep(0., .35, vY));   // 塔脚压暗，像泡在雨雾里
+        o = vec4(pow(c, vec3(1./1.1)), 1.);
+      }`;
+    const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); return x; };
+    const prog = gl.createProgram();
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
+    gl.linkProgram(prog);
+    const uMVP = gl.getUniformLocation(prog, 'uMVP'), uRot = gl.getUniformLocation(prog, 'uRot');
+    let count = 0, ready = false;
+
+    // 读 GLB：只取第一个网格的顶点和索引，法线在这里算（平滑）
+    function load(buf) {
+      const dv = new DataView(buf), jl = dv.getUint32(12, true);
+      const j = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jl)));
+      const bin = 20 + jl + 8;
+      const view = (i) => { const a = j.accessors[i], v = j.bufferViews[a.bufferView], o = bin + (v.byteOffset || 0) + (a.byteOffset || 0);
+        return a.componentType === 5126 ? new Float32Array(buf, o, a.count * 3) : new Uint32Array(buf, o, a.count); };
+      const p = j.meshes[0].primitives[0], pos = view(p.attributes.POSITION), idx = view(p.indices);
+      const nor = new Float32Array(pos.length);
+      for (let t = 0; t < idx.length; t += 3) {
+        const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3;
+        const ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2];
+        const vx = pos[c] - pos[a], vy = pos[c + 1] - pos[a + 1], vz = pos[c + 2] - pos[a + 2];
+        const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+        for (const k of [a, b, c]) { nor[k] += nx; nor[k + 1] += ny; nor[k + 2] += nz; }
+      }
+      const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+      const attr = (name, data) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+        const l = gl.getAttribLocation(prog, name); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 3, gl.FLOAT, false, 0, 0); };
+      attr('aPos', pos); attr('aNor', nor);
+      const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+      count = idx.length; ready = true; status.textContent = '';
+      kick();
+    }
+
+    // 进入视口附近才下载，边下边显示进度
+    async function fetchModel() {
+      try {
+        const r = await fetch('models/zhuta.glb');
+        if (!r.ok) throw 0;
+        const total = +r.headers.get('content-length') || 0, rd = r.body.getReader(), parts = []; let got = 0;
+        for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length;
+          if (total) status.textContent = `LOADING ${Math.round(got / total * 100)}%`; }
+        const all = new Uint8Array(got); let o = 0; for (const p of parts) { all.set(p, o); o += p.length; }
+        load(all.buffer);
+      } catch (e) { status.textContent = '模型加载失败，刷新再试一次'; }
+    }
+    const lazy = new IntersectionObserver(([e]) => { if (e.isIntersecting) { lazy.disconnect(); fetchModel(); } }, { rootMargin: '600px 0px' });
+    lazy.observe(stage);
+
+    // 拖动旋转（带惯性）；不拖的时候慢慢自转
+    let yaw = 0.6, pitch = 0.12, vy = 0, drag = null, idle = 0;
+    stage.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; stage.setPointerCapture(e.pointerId); stage.classList.add('drag'); });
+    stage.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag = { x: e.clientX, y: e.clientY };
+      vy = dx * 0.008; yaw += vy; pitch = Math.max(-0.35, Math.min(0.6, pitch + dy * 0.004)); idle = 0; kick();
+    });
+    const up = () => { drag = null; stage.classList.remove('drag'); };
+    stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+
+    // 矩阵：透视 × 相机平移 × 俯仰 × 偏航 × 把塔中心挪到原点
+    const persp = (f, a, n, fr) => { const t = 1 / Math.tan(f / 2); return [t / a,0,0,0, 0,t,0,0, 0,0,(fr + n) / (n - fr),-1, 0,0,2 * fr * n / (n - fr),0]; };
+    const mul = (a, b) => { const o = new Array(16).fill(0); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]; return o; };
+    const rotY = (t) => [Math.cos(t),0,-Math.sin(t),0, 0,1,0,0, Math.sin(t),0,Math.cos(t),0, 0,0,0,1];
+    const rotX = (t) => [1,0,0,0, 0,Math.cos(t),Math.sin(t),0, 0,-Math.sin(t),Math.cos(t),0, 0,0,0,1];
+    const tr = (x, y, z) => [1,0,0,0, 0,1,0,0, 0,0,1,0, x,y,z,1];
+
+    // 斜雨：几十条细线，纯装饰
+    const rc = rain.getContext('2d'); let drops = [];
+    function size() {
+      const d = Math.min(devicePixelRatio || 1, 2), w = stage.clientWidth, h = stage.clientHeight;
+      cv.width = w * d; cv.height = h * d; rain.width = w * d; rain.height = h * d; rc.setTransform(d, 0, 0, d, 0, 0);
+      drops = Array.from({ length: Math.round(w * h / 9000) }, () => ({ x: Math.random() * w, y: Math.random() * h, s: 6 + Math.random() * 6, l: 10 + Math.random() * 22 }));
+      kick();
+    }
+
+    let running = false, visible = false, last = 0;
+    function frame(t) {
+      const dt = Math.min(50, t - (last || t)); last = t;
+      if (!drag) { idle += dt; vy *= 0.94; yaw += vy + (reduced ? 0 : (idle > 1500 ? 0.00018 * dt : 0)); }
+      const w = cv.width, h = cv.height;
+      gl.viewport(0, 0, w, h); gl.clearColor(0.043, 0.043, 0.043, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      if (ready) {
+        gl.enable(gl.DEPTH_TEST); gl.useProgram(prog);
+        const asp = w / h, fov = 0.5, dist = Math.max(0.62 / Math.tan(fov / 2), 0.42 / Math.tan(fov / 2) / asp);
+        const model = mul(rotX(pitch), mul(rotY(yaw), tr(0, -0.48, 0)));
+        gl.uniformMatrix4fv(uMVP, false, mul(persp(fov, asp, 0.1, 20), mul(tr(0, 0, -dist), model)));
+        gl.uniformMatrix3fv(uRot, false, [model[0],model[1],model[2], model[4],model[5],model[6], model[8],model[9],model[10]]);
+        gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, 0);
+      }
+      const W = stage.clientWidth, H = stage.clientHeight;
+      rc.clearRect(0, 0, W, H); rc.strokeStyle = 'rgba(243,242,238,.22)'; rc.lineWidth = 1; rc.beginPath();
+      for (const p of drops) {
+        if (!reduced) { p.y += p.s * dt / 16; p.x -= p.s * dt / 16 * 0.18; if (p.y > H + 30) { p.y = -30; p.x = Math.random() * (W + 60); } }
+        rc.moveTo(p.x, p.y); rc.lineTo(p.x - p.l * 0.18, p.y + p.l);
+      }
+      rc.stroke();
+      if (visible && !document.hidden && !reduced) requestAnimationFrame(frame); else running = false;
+    }
+    function kick() { if (!running) { running = true; last = 0; requestAnimationFrame(frame); } }
+    new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) kick(); }).observe(stage);
+    document.addEventListener('visibilitychange', kick);
+    addEventListener('resize', size);
+    size();
+  })();
 
   // 【导航高亮】滚到哪一章，对应按钮反色
   const navBtns = [...document.querySelectorAll('.actions .btn')];
