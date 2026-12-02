@@ -123,6 +123,13 @@
   #towerRain{pointer-events:none}
   .t-status{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:11px;letter-spacing:.12em;opacity:.7;text-align:center}
 
+  /* 【角色初稿】纸色底，图放在带边框的格子里 */
+  .sketch{display:flex;flex-direction:column;gap:14px;padding:22px clamp(20px,5vw,64px) 28px;border-bottom:1px solid var(--line)}
+  .sketch .q-head{opacity:1}
+  .sketch figure{margin:0 auto;width:min(100%,640px);border:1px solid var(--line);background:#e0dcd6}
+  .sketch img{display:block;width:100%;height:auto;aspect-ratio:1/1}
+  .sketch .q-foot{border-top-color:var(--line)}
+
   @media (max-width:640px){
     .sep>span:nth-child(n+4){display:none}
     .btn{min-width:33.33%;border-bottom:1px solid var(--line);padding:12px 12px}
@@ -168,7 +175,13 @@
     <canvas id="towerRain" aria-hidden="true"></canvas>
     <span class="t-status" id="towerStatus">LOADING</span>
   </div>
-  <div class="q-foot"><span>拖动旋转</span><span>Tripo3D 生成的初模，塔的具体造型还在定</span></div>
+  <div class="q-foot"><span>拖动旋转</span><span>塔的具体造型还在定</span></div>
+</section>
+
+<section class="sketch" id="luoying" aria-label="裸影角色初稿">
+  <div class="q-head"><span>No. 002 · 裸影 · Character</span><span>初稿 · 造型未定</span></div>
+  <figure><img src="images/luoying-v1.webp" width="1024" height="1024" loading="lazy" decoding="async" alt="裸影角色初稿：纯黑人形影子，手持长刀"></figure>
+  <div class="q-foot"><span>主角 0 死时的形态</span><span>角色造型还在定</span></div>
 </section>
 
 <nav class="actions">{{NAV}}</nav>
