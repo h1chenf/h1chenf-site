@@ -5,7 +5,7 @@
   许可 CC BY-NC 4.0 (https://creativecommons.org/licenses/by-nc/4.0/)。
   改动：配色改为黑白；噪声波浪线、二进制分隔条、大标题字母滑动按原思路用原生 JS/CSS 重写；
         不使用原站字体、图片和代码。非商用。
-  正文由设定文档（01–07）自动生成，改文档后重新生成即可。
+  正文由设定文档（01–08）自动生成，改文档后重新生成即可。
 -->
 <html lang="zh-CN">
 <head>
@@ -13,7 +13,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="color-scheme" content="light">
 <title>H1CHENF · 烛城设定集</title>
-<meta name="description" content="《烛城》（Taper）设定集：一座终年下雨的山城。世界观、剧情、角色、美术、战斗、关卡与声音。">
+<meta name="description" content="《烛城》（Taper）设定集：一座终年下雨的山城。世界观、剧情、角色、美术、战斗、关卡、声音与美术统一感规范。">
 <style>
   :root{
     --paper:#f3f2ee; --ink:#0b0b0b; --mute:#6b6a66; --line:#0b0b0b;
@@ -79,7 +79,7 @@
 
   /* 【章节导航】方框按钮，悬停反色 */
   .actions{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;background:var(--paper);border-bottom:1px solid var(--line)}
-  .btn{flex:1;min-width:120px;padding:16px 18px;text-decoration:none;font-size:12px;letter-spacing:.1em;border-right:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px;transition:background .25s,color .25s}
+  .btn{flex:1;min-width:112px;padding:15px 14px;text-decoration:none;font-size:12px;letter-spacing:.08em;border-right:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:8px;transition:background .25s,color .25s}
   .btn:last-child{border-right:0}
   .btn:hover,.btn:focus-visible,.btn.on{background:var(--ink);color:var(--paper);outline:none}
   .btn kbd{font:inherit;font-size:10px;opacity:.6}
@@ -105,7 +105,13 @@
   .doc li{margin-bottom:6px}
   .doc ul li::marker{content:"■  ";font-size:.6em}
   .doc del{color:var(--mute)}
+  .doc hr{border:0;border-top:1px solid var(--line);opacity:.25;margin:28px 0}
+  .doc blockquote{margin:12px 0 18px;padding:12px 16px;border-left:3px solid var(--ink);background:rgba(11,11,11,.045);font-size:15px}
+  .doc blockquote p:last-child{margin-bottom:0}
   .doc code{font:13px var(--mono);border:1px solid var(--line);padding:0 4px;overflow-wrap:anywhere}
+  .doc pre{margin:10px 0 20px;padding:14px 16px;background:var(--ink);color:var(--paper);overflow-x:auto;font:12.5px/1.65 var(--mono);border:1px solid var(--line)}
+  .doc pre ::selection{background:var(--paper);color:var(--ink)}
+  .doc pre code{border:0;padding:0;background:none;color:inherit;font:inherit;overflow-wrap:normal;white-space:pre}
   .scroll{overflow-x:auto;margin:8px 0 20px}
   table{border-collapse:collapse;width:100%;font:14px/1.65 var(--serif)}
   th{text-align:left;font:11px/1.4 var(--mono);letter-spacing:.06em;background:var(--ink);color:var(--paper);padding:10px 12px;white-space:nowrap}
@@ -131,7 +137,7 @@
 
   @media (max-width:640px){
     .sep>span:nth-child(n+4){display:none}
-    .btn{min-width:33.33%;border-bottom:1px solid var(--line);padding:12px 12px}
+    .btn{min-width:50%;border-bottom:1px solid var(--line);padding:12px 12px}
     .actions{position:static}
     .chead{grid-template-columns:auto 1fr}.chead .en{display:none}
     .doc{font-size:15.5px}
