@@ -5,7 +5,7 @@
   许可 CC BY-NC 4.0 (https://creativecommons.org/licenses/by-nc/4.0/)。
   改动：配色改为黑白；噪声波浪线、二进制分隔条、大标题字母滑动按原思路用原生 JS/CSS 重写；
         不使用原站字体、图片和代码。非商用。
-  正文由设定文档（01–07）自动生成，改文档后重新生成即可。
+  正文由设定文档（01–08）自动生成，改文档后重新生成即可。
 -->
 <html lang="zh-CN">
 <head>
@@ -13,7 +13,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="color-scheme" content="light">
 <title>H1CHENF · 烛城设定集</title>
-<meta name="description" content="《烛城》（Taper）设定集：一座终年下雨的山城。世界观、剧情、角色、美术、战斗、关卡与声音。">
+<meta name="description" content="《烛城》（Taper）设定集：一座终年下雨的山城。世界观、剧情、角色、美术、战斗、关卡、声音与美术统一感规范。">
 <style>
   :root{
     --paper:#f3f2ee; --ink:#0b0b0b; --mute:#6b6a66; --line:#0b0b0b;
@@ -79,7 +79,7 @@
 
   /* 【章节导航】方框按钮，悬停反色 */
   .actions{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;background:var(--paper);border-bottom:1px solid var(--line)}
-  .btn{flex:1;min-width:120px;padding:16px 18px;text-decoration:none;font-size:12px;letter-spacing:.1em;border-right:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px;transition:background .25s,color .25s}
+  .btn{flex:1;min-width:112px;padding:15px 14px;text-decoration:none;font-size:12px;letter-spacing:.08em;border-right:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:8px;transition:background .25s,color .25s}
   .btn:last-child{border-right:0}
   .btn:hover,.btn:focus-visible,.btn.on{background:var(--ink);color:var(--paper);outline:none}
   .btn kbd{font:inherit;font-size:10px;opacity:.6}
@@ -105,7 +105,13 @@
   .doc li{margin-bottom:6px}
   .doc ul li::marker{content:"■  ";font-size:.6em}
   .doc del{color:var(--mute)}
+  .doc hr{border:0;border-top:1px solid var(--line);opacity:.25;margin:28px 0}
+  .doc blockquote{margin:12px 0 18px;padding:12px 16px;border-left:3px solid var(--ink);background:rgba(11,11,11,.045);font-size:15px}
+  .doc blockquote p:last-child{margin-bottom:0}
   .doc code{font:13px var(--mono);border:1px solid var(--line);padding:0 4px;overflow-wrap:anywhere}
+  .doc pre{margin:10px 0 20px;padding:14px 16px;background:var(--ink);color:var(--paper);overflow-x:auto;font:12.5px/1.65 var(--mono);border:1px solid var(--line)}
+  .doc pre ::selection{background:var(--paper);color:var(--ink)}
+  .doc pre code{border:0;padding:0;background:none;color:inherit;font:inherit;overflow-wrap:normal;white-space:pre}
   .scroll{overflow-x:auto;margin:8px 0 20px}
   table{border-collapse:collapse;width:100%;font:14px/1.65 var(--serif)}
   th{text-align:left;font:11px/1.4 var(--mono);letter-spacing:.06em;background:var(--ink);color:var(--paper);padding:10px 12px;white-space:nowrap}
@@ -131,7 +137,7 @@
 
   @media (max-width:640px){
     .sep>span:nth-child(n+4){display:none}
-    .btn{min-width:33.33%;border-bottom:1px solid var(--line);padding:12px 12px}
+    .btn{min-width:50%;border-bottom:1px solid var(--line);padding:12px 12px}
     .actions{position:static}
     .chead{grid-template-columns:auto 1fr}.chead .en{display:none}
     .doc{font-size:15.5px}
@@ -177,7 +183,7 @@
   <div class="q-foot"><span>拖动旋转</span><span>塔的具体造型还在定</span></div>
 </section>
 
-<nav class="actions"><a class="btn" href="#world"><span>世界观</span><kbd>01</kbd></a><a class="btn" href="#story"><span>剧情</span><kbd>02</kbd></a><a class="btn" href="#people"><span>角色</span><kbd>03</kbd></a><a class="btn" href="#art"><span>美术</span><kbd>04</kbd></a><a class="btn" href="#combat"><span>战斗</span><kbd>05</kbd></a><a class="btn" href="#map"><span>地图与关卡</span><kbd>06</kbd></a><a class="btn" href="#sound"><span>音乐与声音</span><kbd>07</kbd></a></nav>
+<nav class="actions"><a class="btn" href="#world"><span>世界观</span><kbd>01</kbd></a><a class="btn" href="#story"><span>剧情</span><kbd>02</kbd></a><a class="btn" href="#people"><span>角色</span><kbd>03</kbd></a><a class="btn" href="#art"><span>美术</span><kbd>04</kbd></a><a class="btn" href="#combat"><span>战斗</span><kbd>05</kbd></a><a class="btn" href="#map"><span>地图与关卡</span><kbd>06</kbd></a><a class="btn" href="#sound"><span>音乐与声音</span><kbd>07</kbd></a><a class="btn" href="#art-spec"><span>美术规范</span><kbd>08</kbd></a></nav>
 
 <section class="chap" id="world"><div class="sep" data-words="WORLD,世界观"></div><header class="chead"><span class="no">01</span><h2>世界观</h2><span class="en">World</span></header><div class="doc"><h3 class="lab done"><span>已定 · DECIDED</span></h3>
 <h4>基本方向</h4>
@@ -582,6 +588,10 @@
 <li>杂兵（洇影）的种类</li>
 </ul></div></section>
 <section class="chap" id="art"><div class="sep" data-words="ART,美术"></div><header class="chead"><span class="no">04</span><h2>美术</h2><span class="en">Art</span></header><div class="doc"><h3 class="lab done"><span>已定 · DECIDED</span></h3>
+<h4>美术统一感总规范（2026-12-06 定 · 跨 AI 强制执行）</h4>
+<ul>
+<li>完整的明度层级（0–10 灰阶标尺与暗色主角反相托底）、Notan 黑白两值测试、五大区域建筑剪影表、碰撞可读性、四阶段制作门禁，以及生图/3D/Godot 代码 AI 模板，详见 <strong><a href="#art-spec">08 · 美术统一感规范</a></strong>（<code>docs/08-美术统一感规范.md</code>）。所有 AI 与美术产出必须严格按该规范执行与验收。</li>
+</ul>
 <h4>画风：剪影 + 光影（2026-11-28）</h4>
 <ul>
 <li>角色以暗色剪影为主，靠边缘光和少量点缀色识别；高饱和颜色只留给少数关键元素（灯、攻击预警等）。</li>
@@ -927,6 +937,485 @@
 <li>是否有配音，用什么方式做</li>
 <li>据点、塔、BOSS 的音乐结构</li>
 </ul></div></section>
+<section class="chap" id="art-spec"><div class="sep" data-words="ART SPEC,美术规范"></div><header class="chead"><span class="no">08</span><h2>美术规范</h2><span class="en">Art Spec</span></header><div class="doc"><blockquote>
+<p><strong>致所有 AI 协作者（强制执行协议）</strong>
+只要任务涉及《烛城》（Taper）的<strong>任何视觉产出</strong>（场景描述、生图 Prompt、3D 资产、贴图/像素画、Godot 关卡布局、灯光、Shader、VFX、UI 配色），<strong>必须先通读并严格遵守本规范</strong>。</p>
+<p><strong>方法论来源</strong>：GDC 2024 · John Mueller《The Pillars of Hell: Achieving the Artistic Vision of Diablo IV》 &amp; Sam Gao / Justin Whitehead / Mahreen Fatima《The Art of Open World Sanctuary》，结合 <code>01-世界观</code>、<code>04-美术</code>、<code>06-地图与关卡</code> 完整本土化。</p>
+<p><strong>核心理念</strong>：统一感不是“所有地方长得一样”，而是<strong>一套贯穿全世界的取舍规则</strong>——在玩家实际游戏镜头下组织大形与明暗，让建筑、植被与地表符合当地环境与世界观，再用路径、边界与生活痕迹把空间讲清楚。不同区域可以有各自的色温、明度分布与建筑轮廓，但必须服从同一套主次逻辑。</p>
+</blockquote>
+<h3 class="lab done"><span>0. 绝对红线清单（MUST / NEVER）</span></h3>
+<p>任何 AI 在产出前先核对以下硬红线，<strong>触发任意一条 NEVER 即判不合格、必须重做</strong>：</p>
+<ul>
+<li><strong>NEVER 丢失主角可读性</strong>：主角 0 死【裸影】是<strong>纯暗墨黑剪影</strong>，严禁把主角活动层背景也做成死黑（0–1 灰阶）或堆满高频亮暗碎噪点导致人物“融进背景”。</li>
+<li><strong>NEVER 史诗进屋</strong>：灯芯的修锁铺内永远保持克制私密（仅限：一盏黄铜油灯、土墙上的灯芯影子、修锁台与半拆铜锁、猫「螺丝」、三栓正门、右侧半开窄窗、极少数随记忆掉落出现的物件）。宏大废墟、白塔威压、远古「永缀」碎壳<strong>只能留在窗外、旧城与塔中</strong>。</li>
+<li><strong>NEVER 曲解世界观材质</strong>：</li>
+<li>油灯<strong>只是投影工具</strong>，不画“烧油耗尽/灯芯燃烧自毁”的视觉隐喻。</li>
+<li>敌人【洇影】是<strong>水墨晕染、轮廓化开、边缘滴墨</strong>的异化影子，<strong>严禁</strong>画成黑魂式腐烂活尸、丧尸、血肉触手或骷髅。</li>
+<li>塔顶的火<strong>只有一盏油灯大小、风雨中绝对不晃动、照到之处没有任何影子</strong>，严禁画成冲天烈焰或飘摇火把。</li>
+<li><strong>严禁</strong>任何赛博朋克/现代工业残留（霓虹灯牌、CRT 扫描线、显示器、冰箱、电视、耳机、电线杆、青粉电光配色）。</li>
+<li><strong>NEVER 跳过灰盒直接堆细节</strong>：未经 <code>Blockout（灰盒）</code> 确认大形、明暗块面、镜头构图与碰撞通路，禁止直接生成或铺设高频细节。</li>
+<li><strong>NEVER 视觉与碰撞脱节</strong>：玩家肉眼以为能走的地方必须能走，不能走的地方必须有明确的视觉阻挡物对齐碰撞边缘。</li>
+<li><strong>NEVER 靠后期打光硬救失控底色</strong>：每个资产自身的底色（Albedo）明度必须先落在规定区间内，再叠灯光。</li>
+<li><strong>NEVER 越权写死待定项</strong>：涉及第 8 节标注为 <code>[待定]</code> 的参数（如角色精确像素高度、活扣引线颜色等），必须保留可调变量并提示拍板。</li>
+</ul>
+<h3 class="lab open"><span>1. 顶层美术支柱（方法论 × 《烛城》本土化）</span></h3>
+<p>借鉴《暗黑破坏神 IV》GDC 2024 的双层架构，将其精确翻译为《烛城》<strong>2D 横版动作肉鸽（剪影 + 光影）</strong>的执行支柱：</p>
+<h4>1.1 三大顶层方向（Art Vision Pillars）</h4>
+<ol>
+<li><strong>古典绘画感（The Old Master's Influence）</strong>：绘画感不是表面堆笔触，而是<strong>先建立几大块清晰的明暗与视线落点</strong>（如 Albert Bierstadt 风景画的雾、山、前景压暗关系），再谈局部纹理。</li>
+<li><strong>克制暗雨美学（Grounded Dark Rain）</strong>：低饱和、湿润、阴郁但<strong>不廉价脏乱</strong>。允许明亮区域存在（如塔顶火前、真结局晴天门洞），暗黑感来自“停滞、潮湿、空壳与宿命”，而非一味把画面调黑。</li>
+<li><strong>镜头优先（Camera First）</strong>：一切造型、明度、纹理尺度<strong>只以玩家实际游戏镜头距离（基准 640×360 视口 / 角色约 56–64px 高）为唯一评判标准</strong>。放大 4 倍才看得清的微纹理禁止承担主要视觉效果。</li>
+</ol>
+<h4>1.2 四大落地金标准（Gold Standards — Level &amp; Asset Art）</h4>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>支柱</th>
+<th>英文</th>
+<th>一句话标准</th>
+<th>在《烛城》里的直接落点</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>可信度</strong></td>
+<td>Believability</td>
+<td>立足现实物理与世界观因果</td>
+<td>歪斜吊脚木楼有可信木桩骨架；墙脚落地不悬空；破损必须有明确来由（雨蚀 / 停滞 / 洇蚀）。</td>
+</tr>
+<tr>
+<td><strong>可读性</strong></td>
+<td>Readability</td>
+<td>控明度（Value）与噪点（Noise），玩法空间一眼清</td>
+<td>人物周围永远留出平稳“视觉呼吸区”；前景/活动层/中景/远景四层明度拉开；攻击预警与可踩平台瞬时可辨。</td>
+</tr>
+<tr>
+<td><strong>模块化</strong></td>
+<td>Modularity</td>
+<td>共用基础构件 + 局部材质/破损变体</td>
+<td>一套寄居巷木石构件，通过木/石/油布比例与青苔破损程度拼出整条街的贫富与年代差。</td>
+</tr>
+<tr>
+<td><strong>像画家一样思考</strong></td>
+<td>Think Like a Painter</td>
+<td>用传统绘画哲学组织画面</td>
+<td>眯眼看大块明暗、Notan 黑白两值验主形、疏密留白（Rest Areas）、用建筑与水洼引导视线。</td>
+</tr>
+</tbody>
+</table></div>
+<blockquote>
+<p><strong>关键本土化提醒（禁止机械照搬《暗黑4》）</strong>
+《暗黑4》是 2.5D 俯视角 + <strong>角色相对偏亮、地面相对偏暗</strong>；
+《烛城》是 2D 横版 + <strong>主角（尤其 0 死裸影）是纯暗墨黑剪影</strong>。
+因此《烛城》必须执行<strong>“暗角压边 + 中景灰雾托底 + 纯黑主角剪影 + 锐利边缘光”</strong>的反相明度策略，让暗色主角像宣纸雨雾上的一滴浓墨一样跳出来。</p>
+</blockquote>
+<h3 class="lab open"><span>2. 铁律一：镜头优先与明度层级控制（Value Structure）</span></h3>
+<h4>2.1 0–10 灰阶标尺硬约束</h4>
+<p><code>0 = 纯黑 (#000000)</code>，<code>10 = 纯白 (#FFFFFF)</code>。</p>
+<h5>A. 常规雨夜战斗区（寄居巷 / 塔底雨檐 / 塔腰风廊 / 塔身上层）</h5>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>画面层级</th>
+<th>允许明度区间（0–10）</th>
+<th>饱和度上限</th>
+<th>职责与硬规则</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>远景天空 / 雨雾托底</strong></td>
+<td><code>3.5 – 6.0</code></td>
+<td>≤ 15%</td>
+<td><strong>核心托底层</strong>！提供平稳、低对比的冷灰雨雾，托出白色高塔与纯黑主角。</td>
+</tr>
+<tr>
+<td><strong>远景山脊 / 众塔 / 远屋</strong></td>
+<td><code>1.8 – 3.5</code>（白塔本体 <code>7.0 – 8.2</code>）</td>
+<td>≤ 12%</td>
+<td>压成大块低反差剪影；白色高塔是唯一允许突破环境上限的大体量地标。</td>
+</tr>
+<tr>
+<td><strong>中景建筑立面（主角正后方）</strong></td>
+<td><code>2.5 – 4.8</code></td>
+<td>≤ 18%</td>
+<td><strong>严禁降到 0–1.5！</strong> 必须比纯黑主角亮至少 <strong>2.0 个灰阶</strong>，且内部纹理反差极低（ΔV ≤ 1.5）。</td>
+</tr>
+<tr>
+<td><strong>可踩地面 / 飞檐平台</strong></td>
+<td>顶边受光面 <code>4.5 – 6.2</code>；本体 <code>1.2 – 2.8</code></td>
+<td>≤ 15%</td>
+<td>顶边一条清晰湿润反光线界定脚底碰撞面，下方压暗不抢眼。</td>
+</tr>
+<tr>
+<td><strong>前景压边遮挡（框景）</strong></td>
+<td><code>0.5 – 1.5</code></td>
+<td>≤ 10%</td>
+<td>仅放画面最边缘/四角做暗角围合，<strong>绝不遮挡战斗路径与敌人前摇</strong>。</td>
+</tr>
+<tr>
+<td><strong>主角 · 裸影（0 死）</strong></td>
+<td>主体 <code>0.2 – 0.8</code>；边缘光 <code>7.5 – 8.8</code></td>
+<td>≤ 8%（主体近无色）</td>
+<td>墨黑实心剪影 + 极细浅灰/暖灰边缘光；缺口处透出后方 <code>2.5 – 4.8</code> 背景形成强对比。</td>
+</tr>
+<tr>
+<td><strong>主角 · 缝壳（1–17 死）</strong></td>
+<td>暗底 <code>0.5 – 1.5</code>；麻布/蜡面 <code>5.5 – 8.2</code></td>
+<td>≤ 18%</td>
+<td>随壳变厚逐步出现浅灰麻布护腕、蜡革、白蜡面，与裸影一眼区分。</td>
+</tr>
+<tr>
+<td><strong>敌人 · 【洇影】</strong></td>
+<td>主体 <code>0.4 – 1.4</code>；晕边 <code>1.8 – 2.8</code></td>
+<td>≤ 15%</td>
+<td>轮廓比主角更毛糙、下缘洇入地面墨潭；眼/核微光 <code>6.5 – 8.0</code>。</td>
+</tr>
+<tr>
+<td><strong>VFX / 攻击预警 / 光源</strong></td>
+<td><strong><code>0.0 – 10.0</code>（独占 <code>8.8 – 10.0</code>）</strong></td>
+<td><strong>允许高饱和</strong></td>
+<td>全屏最亮值只留给：招架/闪避提示星芒、刀光核心、处决斩线、油灯火、塔顶火。</td>
+</tr>
+</tbody>
+</table></div>
+<h5>B. 特殊区域明度例外（同一套“单峰留极值”直方图原则）</h5>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>特殊区域</th>
+<th>直方图主峰位置</th>
+<th>规则要点</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>灯芯的修锁铺（据点）</strong></td>
+<td>中低暖灰 <code>2.5 – 5.8</code>（油灯辐射区 <code>4.5 – 6.8</code>）</td>
+<td><strong>比战斗区更亮、更清晰、色温更暖</strong>。土墙必须足够明亮平稳（<code>4.0 – 5.5</code>），确保<strong>灯芯的墙上影子（<code>0.6 – 1.2</code>）</strong>、纸条、猫「螺丝」、碗底最后一口、半拆铜锁<strong>一眼看清</strong>。</td>
+</tr>
+<tr>
+<td><strong>塔顶 · 火前</strong></td>
+<td>高亮素白 <code>7.0 – 9.2</code></td>
+<td><strong>全游戏唯一没有剪影、没有影子的区域</strong>。角色与建筑在此处呈现完整受光平涂色，与此前全程的“剪影 + 雨夜”形成颠覆性反差。</td>
+</tr>
+<tr>
+<td><strong>真结局 · 出城门洞</strong></td>
+<td>门洞内 <code>1.0 – 3.0</code> / 门洞外 <code>8.2 – 9.8</code></td>
+<td>一刀切开的<strong>明暗交界线</strong>，外侧是温暖晴天人间，主角暗影停在阴影侧边界。</td>
+</tr>
+</tbody>
+</table></div>
+<h4>2.2 高饱和与极亮值（Value 8.8–10）配额铁律</h4>
+<p>整张画面中，高饱和色或 <code>&gt; 8.8</code> 极亮像素的面积占比<strong>通常不超过 3%–5%</strong>，且<strong>只能</strong>分配给以下 4 类语义元素：</p>
+<ol>
+<li><strong>火与灯</strong>：修锁铺黄铜油灯暖琥珀光、远处零星门灯、塔顶那一点素白暖火。</li>
+<li><strong>战斗预警（Telegraph）</strong>：敌人出刀/远程锁定的星芒闪光（玩家生存第一优先级）。</li>
+<li><strong>动作反馈（VFX）</strong>：<code>01【影穿】</code> 完美闪避环、<code>02【缝腕】</code> 招架金光、暴击/处决斩线。</li>
+<li><strong>核心叙事提示</strong>：活扣/缝线拉紧瞬间的高亮微闪、可交互窄窗的极克制暖边。</li>
+</ol>
+<h4>2.3 角色周围“干净活动区”（Clear Playable Pocket）</h4>
+<ul>
+<li>无论背景多宏大，<strong>以地面为基准向上 <code>0 – 96px</code>（约 1.5–2 个角色身高）的横向战斗带</strong>，必须保持<strong>低对比、低噪点、无密集竖条纹或碎亮点</strong>。</li>
+<li>外围允许密（屋檐、垂布、山石、断环、暗角），<strong>中间活动空间必须平、清、透</strong>。</li>
+</ul>
+<h4>2.4 眯眼测试（Squint Test）与 Albedo 前置检查</h4>
+<ul>
+<li><strong>眯眼测试</strong>：把画面缩小到缩略图（如 <code>160×90</code>）或高斯模糊 <code>radius = 6px</code> 后，<strong>必须仍能立刻分出 3–4 块大明暗</strong>：<code>远景雾 / 建筑大块 / 可走地面带 / 主角与光源</code>。如果糊成一片均质灰或斑马纹，判不合格。</li>
+<li><strong>去灯检查（Unlit / Albedo Check）</strong>：关掉所有 <code>PointLight2D</code> 后，资产本身明度层级必须已经成立；灯光只负责<strong>聚焦视线、强化冷暖情绪、讲故事（投影）</strong>，不负责掩盖脏乱底色。</li>
+</ul>
+<h3 class="lab open"><span>3. 铁律二：大中小层级与 Notan 黑白两值测试</span></h3>
+<h4>3.1 大中小三级形体（Primary / Secondary / Tertiary Form）</h4>
+<p>按玩家实际观看距离逐级验收：</p>
+<ol>
+<li><strong>大形（Primary · 70%）</strong>：整栋屋子/整座塔/整棵树/整个角色的<strong>外部轮廓与体块比例</strong>。必须先成立。</li>
+<li><strong>中形（Secondary · 25%）</strong>：成组的瓦片块、屋檐折面、木桩群、苔藓团、衣摆大褶皱、石板大缝。承担主要质感。</li>
+<li><strong>小形（Tertiary · 5%）</strong>：单颗锁簧、裂纹、雨滴水花、砖角缺口、缝针线迹。<strong>只点缀在结构转折处与视觉焦点附近</strong>。</li>
+</ol>
+<blockquote>
+<p><strong>场景级第四层级</strong>：放回关卡后多看一级——多栋屋子/多块碎石放一起，<strong>能否组成一条连贯的边界线</strong>？有没有挡住跳跃/闪避路线？</p>
+</blockquote>
+<h4>3.2 Notan 黑白两值测试（资产入库必过）</h4>
+<p>将任意单个资产（建筑、残骸、树、道具、角色、BOSS）压成<strong>纯黑 + 纯白（阈值 50%）两值图</strong>：</p>
+<ul>
+<li><strong>PASS</strong>：一眼读出主轮廓与“是什么东西”，内部黑白块成团、有大块完整留白。</li>
+<li><strong>FAIL</strong>：内部充满均匀碎白点/碎黑斑，碎亮点比外轮廓更抢眼（高频噪点打碎整体）。</li>
+</ul>
+<h4>3.3 细节频率与休息区（Frequency of Details &amp; Rest Areas）</h4>
+<ul>
+<li><strong>禁止均匀铺满纹理</strong>：一面墙、一块石板、一棵树干，<strong>至少 50%–60% 面积必须是平稳的“眼睛休息区”</strong>，破损、苔藓、裂纹集中堆在<strong>墙根、檐下、接缝、边角</strong>。</li>
+<li>地表同理：不画常规镜头读不到的细沙粒；用<strong>成组的石板大小变化 + 中尺度湿滑反光/粗糙干面对比 + 局部苔藓/积水</strong>撑起质感。</li>
+</ul>
+<h4>3.4 像素尺度下的【裸影】特化规则</h4>
+<ul>
+<li>依据 <code>04-美术.md</code>：在 ~60px 角色高度下，小臂仅约 <code>8px</code> 长、<code>2–3px</code> 宽。</li>
+<li>裸影的<strong>心口缺口</strong>与<strong>右肘下缺失</strong>禁止使用模糊半透明渐变（缩成像素会糊成脏灰），<strong>必须使用硬边镂空（Alpha Cutout）</strong>。</li>
+<li>3D 建模时<strong>保持完整双臂与胸口网格及骨骼</strong>，缺失部位在 Godot 内通过材质镂空 + <code>1px</code> 清晰活扣引线实现。</li>
+</ul>
+<h3 class="lab open"><span>4. 铁律三：区域辨识度、建筑剪影与生活痕迹</span></h3>
+<h4>4.1 五大核心区域“摘眼镜”辨识度总表</h4>
+<blockquote>
+<p><strong>检验方法</strong>：把每个区域的建筑压成纯黑剪影排成一排，<strong>去掉所有细节与颜色后，仍必须一眼分清属于哪个区域</strong>。</p>
+</blockquote>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>区域</th>
+<th>建筑/空间主导剪影</th>
+<th>明度主峰（0–10）</th>
+<th>主色温与点缀色</th>
+<th>核心材料</th>
+<th>破损/痕迹来由</th>
+<th>情绪关键词</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>1. 灯芯修锁铺</strong></td>
+<td>封闭方正低矮木框 + 斜投高挑墙影 + 右侧竖窄窗</td>
+<td><code>2.5 – 5.8</code>（灯下暖亮）</td>
+<td>暖褐土灰 + <strong>唯一琥珀油灯光</strong> + 窗外一丝冷雨蓝</td>
+<td>老土墙、深木板、黄铜锁、旧布</td>
+<td>长期手工修锁磨损；随死亡增加纸条、残碗、薄墙影（<strong>无史诗废墟</strong>）</td>
+<td>私密、安稳、窄小、渐空</td>
+</tr>
+<tr>
+<td><strong>2. 寄居巷（老城）</strong></td>
+<td><strong>歪斜、无地基、高瘦叠搭的吊脚木屋</strong> + 窄斜雨棚</td>
+<td><code>2.0 – 5.2</code></td>
+<td>湿冷青灰/墨蓝 + 零星微弱昏黄门灯 + 深绿青苔</td>
+<td>潮湿黑木、油布、青石板、旧皮箱</td>
+<td><strong>常年落雨侵蚀 + 几代人“本来要走却没走”的临时违建感</strong></td>
+<td>拥挤、停滞、潮湿、执念</td>
+</tr>
+<tr>
+<td><strong>3. 塔前净地 &amp; 白色高塔</strong></td>
+<td><strong>水平极简空旷黑石面</strong> × <strong>垂直通天白骨塔 + 断裂悬浮灯骨环</strong></td>
+<td>地 <code>1.0 – 3.0</code> / 雾 <code>4.2 – 5.8</code> / 塔 <code>7.0 – 8.2</code></td>
+<td>极致黑白冷灰 + <strong>塔顶一点素白暖火</strong></td>
+<td>湿黑巨石板、苍白风化石骨</td>
+<td>建筑在离塔百步外<strong>齐刷刷停住</strong>；塔壁有向上攀爬的淡黑影痕；城郊塌墙下见风化裂开的「永缀」空壳</td>
+<td>肃穆、渺小、敬畏、留白</td>
+</tr>
+<tr>
+<td><strong>4. 烛塔三层</strong></td>
+<td><strong>一层雨檐</strong>：重挑石檐与滴水柱<br><strong>二层风廊</strong>：高拱镂空与斜飘长布/影线<br><strong>三层上层</strong>：陡峭窄梯与裸露白骨断环</td>
+<td><code>1.8 – 5.5</code>（随高度逐层微提亮、雨雾变稀）</td>
+<td>底层湿冷墨灰 → 中层冷银风雾 → 上层苍白微暖（近火）</td>
+<td>苍白巨石、旧铁锚、垂落影线、蜡渍</td>
+<td>高空风雨剥蚀 + <strong>塔内影子执念泡发的“洇蚀”墨痕</strong>（严禁血肉腐烂）</td>
+<td>一层压抑 / 二层凄厉 / 三层逼近真相</td>
+</tr>
+<tr>
+<td><strong>5. 塔顶 · 火前</strong></td>
+<td>极简开阔圆台 + 无遮挡天幕 + 一盏灯大小的静火</td>
+<td><code>7.0 – 9.2</code>（全游最亮）</td>
+<td>素白、象牙暖灰、纯澈微金</td>
+<td>洁净白石、净火蜡</td>
+<td><strong>无雨、无风、无影子、无剪影</strong>；极远处云海下隐见众塔极淡白线与针尖微火</td>
+<td>寂静、澄明、终点</td>
+</tr>
+</tbody>
+</table></div>
+<blockquote>
+<p><strong>造型写实度锚点（Natural vs Stylized）</strong>：《烛城》走<strong>偏克制自然比例的暗黑写实剪影（Natural Solution）</strong>，不走 Q 版 / 夸张大头粗边积木风（但 3D 转像素角色因屏幕仅 ~60px 高，允许适度强化武器长度、衣摆与缺口等<strong>关键剪影比例</strong>）。</p>
+</blockquote>
+<h4>4.2 建筑骨架可信度与“墙根落地”（Grounding）</h4>
+<ul>
+<li><strong>去掉外壳仍懂受力</strong>：哪怕是“没有地基的歪斜吊脚木楼”，也必须画得出<strong>斜撑木桩、横梁、承重石墩</strong>如何把歪楼顶住，禁止违背重力的飘浮贴片。</li>
+<li><strong>墙脚必做衔接</strong>：任何建筑/残骸/行李箱放进地面后，<strong>严禁一条硬直线干切插进地板</strong>！必须用以下至少 2 种元素接住底边：</li>
+<li>湿润接触阴影（Contact Shadow）</li>
+<li>墙根深绿青苔 / 水渍暗带</li>
+<li>碎石 / 石阶垫脚 / 积水倒影</li>
+<li>靠墙的杂物（未拆封行李箱、旧油纸伞、断木板）</li>
+</ul>
+<h4>4.3 模块化构件 × 生活痕迹（Modularity &amp; Storytelling）</h4>
+<ul>
+<li>每个大区域只做 <strong>1 套统一建造逻辑的基础构件</strong>（屋顶 / 墙段 / 门窗 / 支撑柱 / 挑檐）。</li>
+<li>像《暗黑4》碎峰岭三栋屋（<code>Standard / Middle / Poor</code>）那样，<strong>保持屋顶坡度与层高骨架一致</strong>，仅通过调整 <strong>木 / 石 / 油布比例</strong>、<strong>门窗封堵方式</strong>、<strong>青苔厚度与破损度</strong>，区分“刚留下几年的送行人”与“困了三代人的老住户”。</li>
+</ul>
+<h4>4.4 破损与杂物必须有来由（Cause of Damage）</h4>
+<p>每次在场景里放破墙、裂壳、瓦砾、杂物，AI 必须先内部回答：<strong>“它为什么变成现在这样？”</strong>《烛城》世界观只允许 <strong>3 种合理痕迹来源</strong>：</p>
+<ol>
+<li><strong>常年落雨与时间风化</strong>：墙脚发黑发霉、铁栓生锈、木檐下垂、青苔从迎雨面蔓延。</li>
+<li><strong>停滞的生活痕迹</strong>：门前几代未拆封的长苔行李箱、三道死锁的正门、窗台翻进翻出的鞋印、修锁工具与铜屑。</li>
+<li><strong>缝影与洇蚀异化</strong>：地面干涸/未干的墨黑水痕、贴在白塔壁上的淡影、城外塌墙下<strong>风化开裂、中空苍白的远古「永缀」空壳残骸</strong>。</li>
+</ol>
+<h4>4.5 地表基调与材质过渡（Biomes &amp; Transitions）</h4>
+<ul>
+<li><strong>先整体基调，再局部破面</strong>：每个区域先锁定 <strong>2–3 种平稳基础地表</strong>（例：寄居巷 = 湿黑青石板 + 碎石泥缝 + 浅积水），铺满 80% 面积；再用 1–2 种变化材质（青苔带、墨迹、落叶/碎壳片）打破连续重复感。</li>
+<li><strong>消除生硬拼接边</strong>：两种材质交界处（如寄居巷青石板 → 塔前黑石净地、石面 → 苔藓）必须有<strong>碎石/水渍/渐散过渡带</strong>，禁止出现一刀切的笔刷硬边或明显平铺接缝（Tiling Seam）。</li>
+</ul>
+<h3 class="lab open"><span>5. 铁律四：路径引导、碰撞可读性与场所叙事</span></h3>
+<h4>5.1 2D 横版四层通行可读性</h4>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>物体类型</th>
+<th>碰撞行为</th>
+<th>强制视觉编码</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>实心地面 / 墙壁</strong></td>
+<td>阻挡移动与跳跃</td>
+<td>厚实体块 + 顶边清晰湿润高光线 + 底部压暗实心。</td>
+</tr>
+<tr>
+<td><strong>单向平台（木檐/石阶/风廊板）</strong></td>
+<td>可从下跳上、<code>S+跳</code> 下穿</td>
+<td><strong>明显薄于实心地面</strong>（视觉轻巧），下方镂空可见支架/悬空，顶边有细亮雨水线。</td>
+</tr>
+<tr>
+<td><strong>背景装饰物（中景屋檐/窗框/拱门）</strong></td>
+<td>无碰撞</td>
+<td>降低对比度与明度差、<strong>不画顶边锐利高光线</strong>，避免玩家误以为能踩上去。</td>
+</tr>
+<tr>
+<td><strong>不可通行边界（墙/塌石/深渊）</strong></td>
+<td>锁死玩家活动范围</td>
+<td>边界处<strong>必须</strong>立起实体遮挡（紧闭铁门、坍塌石堆、高墙、断桩），严禁出现“平缓路面突然撞空气墙”。</td>
+</tr>
+</tbody>
+</table></div>
+<h4>5.2 碰撞边界清理（Collision Polish）</h4>
+<ul>
+<li>玩家可行走表面与墙角<strong>严禁出现微小锯齿状凸起</strong>（防跑动/影穿闪避卡脚）。</li>
+<li>验收原则：<strong>实际碰撞矩形/多边形 == 玩家肉眼预判的轮廓（误差 ≤ 2–3px）</strong>。</li>
+</ul>
+<h4>5.3 主路、小路与岔路引导（不靠大箭头 UI）</h4>
+<ul>
+<li><strong>主路（通往白塔/上层）</strong>：石板更宽更平整、雨水反光连成暗线、远处始终能瞥见<strong>白塔轮廓或塔顶那一点不动的火</strong>作为天然灯塔。</li>
+<li><strong>捷径 / 岔路 / 隐藏点</strong>：用窄木檐、磨损脚印/窗台鞋印、垂落布条或一盏微弱旧灯提示“这里有人走过”。</li>
+<li><strong>分叉路口（类比 T 字口车辙）</strong>：两条走向的地面磨损、踩踏痕或雨水流向必须<strong>同时清晰交代</strong>，不让玩家漏掉可探索路径。</li>
+</ul>
+<h4>5.4 场所用途叙事（Setdressing）</h4>
+<ul>
+<li>一条路通向某个空间，周边布景必须让人<strong>3 秒内看懂“这地方平时是干嘛的”</strong>（不靠弹窗文字说明）：</li>
+<li>修锁铺 → 钥匙挂板、半拆铜锁、小铜簧、锉刀、油灯、蜷在灯边的猫。</li>
+<li>寄居巷 → 紧闭门板 + 门外永远没拎进屋也永远没拎走的长苔行李箱。</li>
+<li>塌墙残骸 → 倾倒中空的灰白裂壳 + 散落壳片（无需旁白，留给玩家自己察觉）。</li>
+</ul>
+<h3 class="lab open"><span>6. 四阶段制作流程与跨区域验收机制</span></h3>
+<p><strong>严禁跳过前置阶段直接产出终稿！</strong> 每个场景/关卡必须按以下 4 个门禁推进：</p>
+<pre><code class="language-text">[Stage 1] Blockout（灰盒）
+  目标：验证空间尺度、镜头构图、大形剪影、0–10 明度块面、通行与跳跃/闪避手感
+  产出门禁：纯色块/简单几何体即可；必须先通过“眯眼测试”与实际试玩
+       ↓
+[Stage 2] Presentable（可展示）
+  目标：替换模块化中模/基础像素块；铺好 2–3 种基础地表；拉清主路与路肩/平台顶边
+  产出门禁：每个区域压黑剪影可独立辨识；碰撞与视觉误差 ≤ 3px
+       ↓
+[Stage 3] Shippable（可交付）
+  目标：打磨材质交界过渡（消除硬拼缝）；补齐场所用途布景（Setdressing）与生活痕迹
+  产出门禁：所有资产落地不悬空；每处破损有合理来由；无赛博/活尸违禁元素
+       ↓
+[Stage 4] Polish（打磨）
+  目标：清理碰撞锯齿；补全岔路磨损/水渍/贴花；调校局部光源与 VFX 极亮配额
+  产出门禁：玩家视角完整走查通过 + 与黄金样例同镜头并排验收通过
+</code></pre>
+<h4>6.1 黄金样例机制（Benchmark Slice）</h4>
+<ol>
+<li><strong>先做 1 块完整标杆，再扩全城</strong>：优先打磨好 <strong>① 灯芯修锁铺</strong> + <strong>② 寄居巷一段（含 1 栋屋 + 1 处残骸 + 1 处白塔远景）</strong> 作为全游黄金样例。</li>
+<li>每个关键方向（建筑、地表、敌人、光影）选定 <strong>3 张成功参考样例</strong>。</li>
+<li>所有模块化资产套组<strong>必须在 Godot 引擎实际镜头内做组合展示</strong>（不能只看 Blender / 生图单张白底图）。</li>
+<li><strong>同镜头并排对照</strong>：制作相邻新区域时，把新旧两段截屏并排放在同一张 640×360 镜头框里对比——若出现突兀感，立刻判断是“<strong>合理的地区情绪差异</strong>”还是“<strong>明度/噪点/比例失去了共同标准</strong>”。</li>
+</ol>
+<h4>6.2 愿景墙（Vision Wall）单区文档模板</h4>
+<p>每开一个新区域，先在同区域愿景墙汇总 6 样东西放同一面查看：</p>
+<ol>
+<li>区域地图 / 横版推进动线草图</li>
+<li><code>0–10</code> 目标明度直方图与 5 色主色板（Hex）</li>
+<li>3–5 个纯黑建筑/地标剪影</li>
+<li>2–3 种基础地表 + 过渡参考</li>
+<li>关键道具 / 生活痕迹 / 破损样例（附破损来由）</li>
+<li>该区出现的【洇影】敌人与 BOSS 剪影对照</li>
+</ol>
+<h3 class="lab open"><span>7. 分 AI 工种即插即用执行模板</span></h3>
+<h4>7.1 生图 AI（ComfyUI / Qwen / MOSS / Midjourney）Prompt 规范</h4>
+<p><strong>必含正词骨架（按需替换 <code>{}</code>）：</strong></p>
+<pre><code class="language-text">2D side-scrolling dark atmospheric indie game art, {区域场景描述},
+painterly value hierarchy inspired by classical landscape oil painting (Albert Bierstadt),
+clear separation of planes: muted overcast misty background (mid-grey value 35%-55% to silhouette a pure black foreground character),
+clean uncluttered horizontal playable ground strip at bottom with subtle wet rain reflection,
+low saturation slate-grey and warm muted umber palette,
+primary bold silhouettes, low-frequency detail with generous visual rest areas,
+single restrained focal light source ({光源，如 warm amber brass oil lamp / distant tiny unwavering pale flame}),
+grounded architecture with mossy wet stone bases, heavy overcast endless rain,
+moody, quiet, melancholic, zero UI, no text
+</code></pre>
+<p><strong>全局强制负词（Negative Prompt，严禁删减）：</strong></p>
+<pre><code class="language-text">cyberpunk, neon signs, cyan magenta glow, sci-fi, modern electronics, TV, wires, cables,
+CRT scanlines, zombies, rotting flesh, gore, skulls, high-frequency noise everywhere,
+over-detailed cluttered background, pure pitch-black background behind player,
+harsh high-contrast speckles, giant raging bonfire, chibi, cute cartoon, thick glossy anime shading,
+floating buildings, lens flare, bloom overload, UI, text, watermark
+</code></pre>
+<h4>7.2 3D 建模 / Tripo3D / Blender（3D 转像素管线）约束</h4>
+<ul>
+<li><strong>低模重剪影</strong>：角色/道具以 ~1,000–2,000 面为宜，重心全放<strong>大形与轮廓</strong>；放弃像素化后必糊的微小雕刻。</li>
+<li><strong>材质平涂控明度</strong>：用平涂色块 + 少量色阶（不使用高频写实 PBR 脏迹贴图），底色明度严格对照第 2.1 节。</li>
+<li><strong>裸影特殊规范</strong>：保留完整胸口与双臂网格/骨骼，缺失处留材质 ID 给 Godot 做硬边 Alpha 裁切。</li>
+<li><strong>引擎渲染要求</strong>：低分辨率 <code>SubViewport</code> + 最近邻采样（<code>Nearest</code>）+ 相机/模型对齐像素网格（防移动抖动）+ 12–15 fps 跳帧动画 + 打击帧独立停顿。</li>
+</ul>
+<h4>7.3 代码 / 关卡 / Shader AI（Godot 4.6）硬约束</h4>
+<p><strong>严禁硬编码高饱和霓虹色</strong>；所有程序化绘制与灯光从统一基准色板取色：</p>
+<pre><code class="language-gdscript"># 《烛城》基准色板参考（Value 0–10 映射，禁止擅自塞入赛博青/品红）
+const PALETTE: Dictionary = {
+    # 墨影与前景（0.2 – 1.5）
+    &quot;ink_player&quot;: Color(0.045, 0.048, 0.060),       # V ~0.5 裸影主体
+    &quot;ink_bleed&quot;: Color(0.065, 0.072, 0.088),        # V ~0.8 洇影主体
+    &quot;fg_frame&quot;: Color(0.030, 0.032, 0.038),         # V ~0.35 前景暗角框景
+    # 地面与建筑（1.2 – 4.8）
+    &quot;ground_stone&quot;: Color(0.095, 0.105, 0.120),     # V ~1.2 黑石地面本体
+    &quot;ground_wet_edge&quot;: Color(0.46, 0.49, 0.52),     # V ~5.0 地面顶边湿润反光（界定碰撞）
+    &quot;alley_mid_wall&quot;: Color(0.24, 0.26, 0.29),      # V ~2.8 寄居巷中景墙（托出纯黑主角！）
+    &quot;rain_mist_bg&quot;: Color(0.38, 0.42, 0.46),        # V ~4.4 远景雨雾托底
+    &quot;moss_dark&quot;: Color(0.16, 0.25, 0.17),           # V ~2.2 墙根/行李箱青苔
+    # 修锁铺暖调（2.5 – 6.2）
+    &quot;shop_plaster&quot;: Color(0.36, 0.32, 0.27),        # V ~3.6 土墙（清晰托出灯芯墙影）
+    &quot;shop_wood&quot;: Color(0.18, 0.145, 0.115),         # V ~1.6 深色老木
+    &quot;shop_lamp_glow&quot;: Color(0.98, 0.74, 0.38),      # V ~8.5 油灯暖琥珀光
+    # 地标与壳（5.5 – 8.6）
+    &quot;hemp_wrap&quot;: Color(0.74, 0.70, 0.62),           # V ~7.2 缝腕麻布
+    &quot;wax_husk&quot;: Color(0.78, 0.76, 0.71),            # V ~7.7 完人壳/永缀风化空壳
+    &quot;white_tower&quot;: Color(0.76, 0.78, 0.76),         # V ~7.7 无主白色高塔
+    # 极亮配额（8.8 – 10.0，全屏占比 ≤ 5%）
+    &quot;peak_flame&quot;: Color(1.0, 0.96, 0.86),           # V ~9.8 塔顶静火（严禁加 sin 抖动！）
+    &quot;vfx_parry_gold&quot;: Color(1.0, 0.86, 0.44),       # V ~9.0 攻击预警 / 招架金芒
+    &quot;vfx_blade_edge&quot;: Color(0.88, 0.87, 0.82),      # V ~8.7 送行刀光素白
+    &quot;vfx_crimson&quot;: Color(0.88, 0.34, 0.30),         # V ~5.2 重斩/破绽赤墨点缀
+}
+</code></pre>
+<ul>
+<li><strong>Shader 红线</strong>：禁止 CRT 扫描线、禁止强色差（Chromatic Aberration）常驻、禁止过度全屏泛光糊掉剪影边缘。</li>
+<li><strong>Godot 4.6 语法</strong>：所有 <code>Dictionary</code> 取值与枚举位运算禁止使用 <code>:=</code> 自动推断，必须显式标注类型。</li>
+</ul>
+<h4>7.4 AI 产出前强制自检表（玩家视角走查）</h4>
+<p>每次提交场景、图片、3D 资产或关卡代码前，AI 必须逐项核对：</p>
+<ul>
+<li>☐ <strong>1. 眯眼测试</strong>：缩到 1/4 大小后，3–4 块大明暗是否立刻成立？</li>
+<li>☐ <strong>2. 裸影可读性</strong>：纯黑主角（<code>V ≈ 0.5</code>）站在中景前，背景是否比它亮至少 <code>2.0</code> 个灰阶且无碎噪点抢戏？</li>
+<li>☐ <strong>3. Notan 两值测试</strong>：压成纯黑白后，主形轮廓是否强于内部碎细节？休息区是否占 50% 以上？</li>
+<li>☐ <strong>4. 极亮配额</strong>：<code>V &gt; 8.8</code> 或高饱和色是否只出现在火/灯、预警、招架/刀光、关键提示？</li>
+<li>☐ <strong>5. 区域剪影</strong>：去掉颜色和细节，能否 1 秒分清这是修锁铺 / 寄居巷 / 净地白塔 / 烛塔哪一层？</li>
+<li>☐ <strong>6. 可信落地</strong>：所有屋脚、箱子、残骸是否贴地并有阴影/青苔/水渍衔接？无悬空？</li>
+<li>☐ <strong>7. 破损来由</strong>：每处破墙、碎壳、杂物能否说出原因（雨蚀 / 停滞 / 洇蚀）？</li>
+<li>☐ <strong>8. 边界一致</strong>：肉眼能走的范围是否等于碰撞范围？有无锯齿卡脚或空气墙？</li>
+<li>☐ <strong>9. 方向与用途</strong>：不看 UI 箭头，玩家是否一眼知道往哪走、岔路在哪、这屋/这巷是干嘛的？</li>
+<li>☐ <strong>10. 世界观红线</strong>：是否做到“史诗不进屋”、油灯不燃尽、无活尸腐烂、无赛博残留、塔顶火绝对静止无影？</li>
+<li>☐ <strong>11. 样例对照</strong>：是否与已定稿的黄金样例在<strong>同一镜头尺度</strong>下并排比对过？</li>
+</ul>
+<h3 class="lab todo"><span>8. 现阶段待定接口（待拍板后填入）</span></h3>
+<p>以下条目源自 <code>04-美术.md</code>，在正式确认前，<strong>所有 AI 禁止私自锁死</strong>：</p>
+<ol>
+<li><strong>角色最终像素高度</strong>：倾向 <code>56 – 64px</code>（<code>48px</code> vs <code>72px</code> 已做过占位测试），<code>[待定]</code>。</li>
+<li><strong>活扣引线 / 缝影线颜色</strong>：暗红 vs 浅灰白 vs 素麻色，<code>[待定]</code>（须满足 1px 下在暗雨与暖灯两个场景都清晰可辨）。</li>
+<li><strong>3D 资产生产主力</strong>：Blender 自雕 + Rigify vs Tripo3D 辅助，<code>[待定]</code>。</li>
+<li><strong>塔顶火的“无影子”特殊 Shader 做法</strong>：2D 光照遮罩剔除 vs 独立高亮渲染层，<code>[待定]</code>。</li>
+<li><strong>【洇影】最终视觉标杆图</strong>：首批 3 张黄金样例图尚待生成并收入愿景墙，<code>[待定]</code>。</li>
+</ol></div></section>
 
 <footer class="foot">
   <span>© 2026 h1chenf · 所有设定都在开发中，随时可能改动</span>
