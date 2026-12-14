@@ -1,6 +1,6 @@
 extends RefCounted
 ## 《烛城》基准色板：原样抄自 docs/08 第 7.3 节，改色先改规范。
-## 引线候选色不在规范色板里，单独放在 THREAD_CANDIDATES，属于 08 第 8 节 [待定] 项。
+## 引线颜色不在规范色板里，单独放在 THREAD_CANDIDATES。
 
 const PALETTE: Dictionary = {
 	"ink_player": Color(0.045, 0.048, 0.060),
@@ -23,8 +23,9 @@ const PALETTE: Dictionary = {
 	"vfx_crimson": Color(0.88, 0.34, 0.30),
 }
 
-## [待定] 活扣引线候选色（08 第 8 节第 2 条：暗红 / 浅灰白 / 素麻色）。仅供对照，未拍板。
+## 活扣引线颜色（08 第 8 节第 2 条）：用户 2026-12-14 定为“黑”，其余保留作对照。
 const THREAD_CANDIDATES: Dictionary = {
+	"黑": Color(0.0, 0.0, 0.0),
 	"暗红": Color(0.58, 0.17, 0.15),
 	"浅灰白": Color(0.82, 0.82, 0.80),
 	"素麻": Color(0.74, 0.70, 0.62),

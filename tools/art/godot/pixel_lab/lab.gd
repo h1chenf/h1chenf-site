@@ -14,12 +14,13 @@ const Backdrop: GDScript = preload("res://backdrop.gd")
 const Pal: GDScript = preload("res://palette.gd")
 const Figure: GDScript = preload("res://figure.gd")
 
-@export_group("[待定] 角色像素高度（08 §8-1）")
+@export_group("角色像素高度（08 §8-1，用户 2026-12-14 定 60px；三档只用于对照）")
 @export var compare_heights: Array[int] = [56, 60, 64]
 @export var thread_test_height: int = 60
 
-@export_group("[待定] 活扣引线（08 §8-2）")
-@export var thread_names: Array[String] = ["暗红", "浅灰白", "素麻"]
+@export_group("活扣引线（08 §8-2，用户 2026-12-14 定黑色；其余仅对照）")
+@export var thread_default: String = "黑"
+@export var thread_names: Array[String] = ["黑", "暗红", "素麻"]
 @export var thread_sag_px: float = 2.0
 
 @export_group("边缘光 / 描边（像素空间按轮廓生成）")
@@ -65,6 +66,9 @@ func _ready() -> void:
 	add_child(backdrop)
 	_build_layout()
 	var args: PackedStringArray = OS.get_cmdline_user_args()
+	var ti: int = args.find("--threads")
+	if ti >= 0 and ti + 1 < args.size():
+		thread_names.assign(args[ti + 1].split(","))
 	var ci: int = args.find("--capture")
 	if ci >= 0 and ci + 1 < args.size():
 		_capture(args[ci + 1])
@@ -81,7 +85,7 @@ func _build_layout() -> void:
 		var a: Node2D = PixelActor.new(h)
 		a.yaw_deg = yaw_deg
 		a.thread_sag_px = thread_sag_px
-		var tn: String = thread_names[i] if layout == "threads" else thread_names[2]
+		var tn: String = thread_names[i] if layout == "threads" else thread_default
 		var tc: Color = Pal.THREAD_CANDIDATES[tn]
 		a.thread_color = tc
 		a.position = Vector2(xs[i], Backdrop.GROUND_Y)

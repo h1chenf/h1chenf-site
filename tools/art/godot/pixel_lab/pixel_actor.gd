@@ -7,10 +7,10 @@ extends Node2D
 const Figure: GDScript = preload("res://figure.gd")
 const SIL_SHADER: Shader = preload("res://shaders/pixel_silhouette.gdshader")
 
-var height_px: int = 60                     # [待定] 08 第 8 节第 1 条
+var height_px: int = 60                     # 08 §8-1：用户 2026-12-14 定 60px
 var yaw_deg: float = 22.0                   # 朝镜头转多少度（0 = 纯侧面）
 var thread_enabled: bool = true
-var thread_color: Color = Color(0.74, 0.70, 0.62)   # [待定] 08 第 8 节第 2 条
+var thread_color: Color = Color(0.0, 0.0, 0.0)   # 08 §8-2：用户 2026-12-14 定黑色
 var thread_sag_px: float = 2.0              # 引线下垂（像素）
 
 var vp: SubViewport

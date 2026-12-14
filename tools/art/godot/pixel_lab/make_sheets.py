@@ -16,7 +16,7 @@ OUT.mkdir(parents=True, exist_ok=True)
 XS = [170, 320, 470]           # 与 lab.gd 里三个角色的脚底 x 一致
 GROUND = 300
 HEIGHTS = [56, 60, 64]         # 与 lab.gd compare_heights 一致（[待定] 候选，不是定稿）
-THREADS = ["暗红", "浅灰白", "素麻"]
+THREADS = ["黑", "暗红", "素麻"]   # 与 lab.gd thread_names 一致
 SCENES = [("alley", "寄居巷 · 雨夜战斗区"), ("shop", "修锁铺 · 暖灯据点")]
 BG = (18, 19, 22)
 FG = (214, 210, 200)
