@@ -22,6 +22,10 @@ const Figure: GDScript = preload("res://figure.gd")
 @export var thread_default: String = "黑"
 @export var thread_names: Array[String] = ["黑", "暗红", "素麻"]
 @export var thread_sag_px: float = 2.0
+## 平时黑色，挥刀拉紧的瞬间闪亮（用户 2026-12-14 定）。哪几个挥刀姿势算“拉紧”、闪几拍都可调。
+@export var thread_flash_color: Color = Color(0.93, 0.91, 0.85)   # V≈9.1，只占几个像素
+@export var thread_flash_poses: Array[int] = [4, 5]               # 下劈后段 + 命中帧
+@export var thread_flash_max_beats: int = 3                      # 命中停顿里最多闪几拍（之后回黑）
 
 @export_group("边缘光 / 描边（像素空间按轮廓生成）")
 @export var rim_enabled: bool = true
@@ -85,6 +89,7 @@ func _build_layout() -> void:
 		var a: Node2D = PixelActor.new(h)
 		a.yaw_deg = yaw_deg
 		a.thread_sag_px = thread_sag_px
+		a.thread_flash_color = thread_flash_color
 		var tn: String = thread_names[i] if layout == "threads" else thread_default
 		var tc: Color = Pal.THREAD_CANDIDATES[tn]
 		a.thread_color = tc
@@ -141,9 +146,25 @@ func _set_anim(name: String) -> void:
 	_show(_seq[0])
 
 
+func _flash_at(seq_i: int) -> bool:
+	if anim != "swing" or _seq.is_empty():
+		return false
+	var i: int = seq_i % _seq.size()
+	if not thread_flash_poses.has(_seq[i]):
+		return false
+	# 往前数连续“拉紧”了几拍，超过上限就回黑（避免命中停顿时一直亮）
+	var beats: int = 0
+	while i >= 0 and thread_flash_poses.has(_seq[i]):
+		beats += 1
+		i -= 1
+	return beats <= thread_flash_max_beats
+
+
 func _show(t: int) -> void:
+	var flash: bool = _flash_at(_seq_i)
 	for i: int in range(actors.size()):
 		var a: Node2D = actors[i]
+		a.thread_flash = flash
 		a.pose(anim, t)
 		if anim == "run" and run_move_px != 0:
 			var x: int = _base_x[i] + ((_seq_i * run_move_px) % 120) - 60
@@ -218,7 +239,8 @@ func _capture(out: String) -> void:
 			await get_tree().process_frame
 			for st: Array in stills:
 				anim = str(st[0])
-				_seq_i = 0
+				_seq = _sequence(anim)
+				_seq_i = _seq.find(int(st[1]))
 				_show(int(st[1]))
 				await _snap(out.path_join("%s_%s_%s%d.png" % [lay, sc, anim, int(st[1])]))
 			# 动图序列：跑（整体平移，测抖动）+ 挥刀（含打击停顿）

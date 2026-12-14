@@ -12,6 +12,8 @@ var yaw_deg: float = 22.0                   # 朝镜头转多少度（0 = 纯侧
 var thread_enabled: bool = true
 var thread_color: Color = Color(0.0, 0.0, 0.0)   # 08 §8-2：用户 2026-12-14 定黑色
 var thread_sag_px: float = 2.0              # 引线下垂（像素）
+var thread_flash_color: Color = Color(0.93, 0.91, 0.85)  # 拉紧瞬间闪亮（08 §2.2 第 4 类极亮配额）
+var thread_flash: bool = false
 
 var vp: SubViewport
 var cam: Camera3D
@@ -94,7 +96,9 @@ func _draw_thread() -> void:
 	# 引线：右肘断处 → 刀柄。自己做 Bresenham 光栅化，保证严格 1px、无抗锯齿。
 	var a: Vector2i = _to_px(fig.elbow_r.global_position)
 	var b: Vector2i = _to_px(fig.hilt.global_position + fig.hilt.global_transform.basis.y * 0.07)
-	var mid: Vector2 = (Vector2(a) + Vector2(b)) * 0.5 + Vector2(0.0, thread_sag_px)
+	# 拉紧时不下垂，绷成直线
+	var sag: float = 0.0 if thread_flash else thread_sag_px
+	var mid: Vector2 = (Vector2(a) + Vector2(b)) * 0.5 + Vector2(0.0, sag)
 	var pts: Array[Vector2i] = []
 	var steps: int = 6
 	for i: int in range(steps + 1):
@@ -106,7 +110,7 @@ func _draw_thread() -> void:
 		for p: Vector2i in _bresenham(pts[i], pts[i + 1]):
 			if not seen.has(p):
 				seen[p] = true
-				_thread_layer.draw_rect(Rect2(Vector2(p), Vector2.ONE), thread_color)
+				_thread_layer.draw_rect(Rect2(Vector2(p), Vector2.ONE), thread_flash_color if thread_flash else thread_color)
 
 
 static func _bresenham(a: Vector2i, b: Vector2i) -> Array[Vector2i]:
