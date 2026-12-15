@@ -57,11 +57,11 @@ def vnoise(h, w, scale, seed, octaves=3):
     return out / tot
 
 
-def main():
-    exr, out_dir = sys.argv[1], sys.argv[2]
-    os.makedirs(out_dir, exist_ok=True)
-    rgb, depth, pos = load(exr)
+def atmosphere(rgb, depth):
+    """天、距离雾、谷雾、云、烛塔提亮。任意分辨率（行号按 360 行设计，自动缩放）。
+    返回 (sRGB 浮点图, 塔遮罩)。"""
     H, W = depth.shape
+    k = H / 360.0
     rows = np.arange(H, dtype=np.float32)[:, None] / H
     sky = depth > 1e6
 
@@ -69,8 +69,8 @@ def main():
     top = np.array([0.36, 0.385, 0.42])
     hor = np.array([0.56, 0.585, 0.61])
     grad = top + (hor - top) * np.clip(rows / 0.7, 0, 1)[..., None]
-    clouds = vnoise(H, W, 90, 3)
-    streak = vnoise(H, W // 4, 30, 5)            # 横向拉长的云
+    clouds = vnoise(H, W, 90 * k, 3)
+    streak = vnoise(H, W // 4, 30 * k, 5)            # 横向拉长的云
     streak = np.asarray(Image.fromarray((streak * 255).astype(np.uint8)).resize((W, H), Image.BICUBIC), np.float32) / 255
     cl = np.clip((clouds * 0.6 + streak * 0.4 - 0.45) * 2.2, 0, 1)
     sky_srgb = grad * (1 - 0.10 * cl[..., None]) + 0.05 * (1 - cl[..., None]) * (rows < 0.5)[..., None]
@@ -87,28 +87,39 @@ def main():
     out = to_srgb(lin)
     out[sky] = sky_srgb[sky]
     # 烛塔：唯一允许突破远景上限的大体量地标（V 7.0–8.2）
-    out[tower] = np.clip(out[tower] * 1.10 + 0.05, 0, 0.86)
+    thread = tower & (rgb.max(-1) < 0.03)                 # 断线保持黑（只被雾冲淡一点）
+    out[tower] = np.clip(out[tower] * 1.5 + 0.06, 0, 0.88)
+    out[thread] = to_srgb(fog_lin * 0.28)
     # 塔顶静火：全图最亮的一点，不受雾影响（peak_flame，V≈9.8）
     flame = tower & (rgb.max(-1) > 1.5)
     out[flame] = (1.0, 0.96, 0.86)
 
     # ---- 3. 谷雾：远村台地之间的横向雾带（只盖在活动层后面）
-    band_noise = vnoise(H, W, 60, 11)
+    band_noise = vnoise(H, W, 60 * k, 11)
     mist = np.zeros((H, W), np.float32)
     for r0, wdt, a in ((288, 10, 0.65), (270, 4, 0.3), (259, 4, 0.28), (248, 4, 0.26), (226, 7, 0.3)):
-        mist += a * np.exp(-((np.arange(H)[:, None] - r0) / wdt) ** 2)
+        mist += a * np.exp(-((np.arange(H)[:, None] / k - r0) / wdt) ** 2)
     mist = np.clip(mist * (0.55 + 0.6 * band_noise), 0, 0.9)
     behind = (D > 200) & ~tower
     m = np.where(behind, mist, 0)[..., None]
     out = out * (1 - m) + (fog_srgb + 0.03) * m
 
     # ---- 4. 云横穿塔腰（只盖远景：塔和远山）
-    waist = np.exp(-((np.arange(H)[:, None] - 150) / 9) ** 2) * (0.5 + 0.7 * vnoise(H, W, 40, 21))
-    waist2 = np.exp(-((np.arange(H)[:, None] - 196) / 7) ** 2) * (0.4 + 0.6 * vnoise(H, W, 30, 22))
+    waist = np.exp(-((np.arange(H)[:, None] / k - 150) / 9) ** 2) * (0.5 + 0.7 * vnoise(H, W, 40 * k, 21))
+    waist2 = np.exp(-((np.arange(H)[:, None] / k - 196) / 7) ** 2) * (0.4 + 0.6 * vnoise(H, W, 30 * k, 22))
     cw = np.clip(waist * 0.8 + waist2 * 0.6, 0, 0.85)
     cw = np.where(D > 3000, cw, 0)[..., None]
     out = out * (1 - cw) + (fog_srgb + 0.04) * cw
 
+    return np.clip(out, 0, 1), tower, D
+
+
+def main():
+    exr, out_dir = sys.argv[1], sys.argv[2]
+    os.makedirs(out_dir, exist_ok=True)
+    rgb, depth, pos = load(exr)
+    H, W = depth.shape
+    out, tower, D = atmosphere(rgb, depth)
     out = np.clip(out, 0, 1)
     base = (out * 255).astype(np.uint8)
 
@@ -120,6 +131,12 @@ def main():
     mx, mn = b.max(-1), b.min(-1)
     keep = ((mx - mn) / np.maximum(mx, 1e-3) > 0.3) & (mx > 0.45) | (mx > 0.93)
     px[keep] = base[keep]
+    # 烛塔单独分色（它只占很少像素，和全图一起分会被并成一个平色，丢掉影痕和受光面）
+    tb = base.copy()
+    tb[~tower] = (128, 128, 128)
+    tq = np.asarray(Image.fromarray(tb).quantize(colors=10, method=Image.Quantize.MEDIANCUT,
+                                                 dither=Image.Dither.NONE).convert("RGB"))
+    px[tower & ~keep] = tq[tower & ~keep]
 
     # ---- 5. 雨：两层 1px 雨丝（略斜），活动带里稀一些
     rng = np.random.default_rng(42)

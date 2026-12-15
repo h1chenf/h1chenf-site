@@ -211,83 +211,104 @@ def terraced_slope(B, village, rng, sp):
             n += 1
 
 
-def candle_tower(B, x, y, z0, H, rng):
-    """烛塔：巨大白烛烧穿残破纸灯罩。H = 塔高（米）。
-    剪影三段：略收分白柱 / 腰上一圈宽的残破笼环 / 顶上一圈窄沿 + 一点静火。"""
-    R = H * 0.05
-    segs = 16
-    # 烛身（略收分 + 轻微起伏）
-    rings = 24
-    verts, faces = [], []
-    for i in range(rings + 1):
-        t = i / rings
-        z = z0 + H * t
-        r = R * (1.0 - 0.18 * t) * (1 + 0.03 * math.sin(t * 17))
-        for j in range(segs):
-            th = 2 * math.pi * j / segs
-            verts.append(Vector((x + r * math.cos(th), y + r * math.sin(th), z)))
-    for i in range(rings):
-        for j in range(segs):
-            a = i * segs + j
-            b = i * segs + (j + 1) % segs
-            faces.append((a, b, b + segs, a + segs))
-    B.poly("wax", verts, faces, tint=1.0)
-    top_r = R * 0.82
-    # 烛顶：烧凹的蜡沿（不平整）
-    for j in range(segs):
-        th = 2 * math.pi * j / segs
-        hh = H * rng.uniform(0.004, 0.02)
-        B.box("wax", (top_r * 0.4, top_r * 0.3, hh), (x + top_r * math.cos(th), y + top_r * math.sin(th), z0 + H + hh / 2),
-              rot=(0, 0, th))
-    # 蜡泪：顺着塔身淌下（朝相机一侧多）
-    for k in range(22):
-        th = rng.uniform(-math.pi * 0.95, -math.pi * 0.05)  # 前半圈
-        zt = z0 + H * rng.uniform(0.55, 1.0)
-        L = H * rng.uniform(0.05, 0.3)
-        r = R * (1.0 - 0.18 * (zt - z0) / H) * 1.02
-        B.cyl("wax", (x + r * math.cos(th), y + r * math.sin(th), zt),
-              (x + r * math.cos(th) * 1.03, y + r * math.sin(th) * 1.03, zt - L), H * 0.006, seg=5, r2=H * 0.004)
-    # 残破灯罩：几圈断开的竹骨环 + 斜挂的竖骨 + 纸片
-    for (tz, rr, keep) in ((0.42, 2.3, 0.6), (0.49, 2.65, 0.5), (0.565, 2.9, 0.55), (0.64, 2.5, 0.55), (0.71, 1.9, 0.75)):
-        zc = z0 + H * tz
-        n = 28
-        for i in range(n):
-            if rng.random() > keep:
-                continue
-            a0 = 2 * math.pi * i / n
-            a1 = 2 * math.pi * (i + 1) / n
-            sag = H * 0.01 * rng.random()
-            B.cyl("bamboo", (x + R * rr * math.cos(a0), y + R * rr * math.sin(a0), zc - sag),
-                  (x + R * rr * math.cos(a1), y + R * rr * math.sin(a1), zc - sag * 1.5), H * 0.0035, seg=4)
-    for i in range(18):  # 竖骨：鼓肚灯笼形（上收、中鼓、下收），有的断了往下耷拉
-        th = 2 * math.pi * i / 18 + rng.uniform(-0.08, 0.08)
-        if rng.random() < 0.25:
+def needle_tower(B, x, y, z0, H, rng):
+    """烛塔 = 针塔（12-15 用户定）：一根扎在大地上的白蜡石巨针，略向右倾；
+    火在针眼里（塔顶圆台就架在针眼底）；黑线把它和四周群山缝在一起，有两根断了垂着；
+    断开的灯骨环被线穿着悬在针身周围。H = 塔高（米）。
+
+    尺度线索（防止读成桌上的一根针）：塔腰一列风廊小洞、塔脚往上爬的影痕（低处密、高处稀）。
+    """
+    seg = 14
+
+    def lean(t):                         # 中心线：向右倾并微弯
+        return (0.085 * t + 0.035 * t * t) * H
+
+    def radius(t):
+        if t < 0.78:
+            return (0.056 - 0.036 * (t / 0.78)) * H
+        if t < 0.94:
+            return (0.020 + 0.022 * math.sin(math.pi * (t - 0.78) / 0.16)) * H
+        return max(0.0008, 0.020 * max(0.0, 1 - (t - 0.94) / 0.06) ** 0.8) * H
+
+    def tube(mat, ts, center, rad, depth_k=1.0, tint_fn=None):
+        """沿 ts 放一串截面环连成管。center(t) → x 偏移；rad(t) → 半径。"""
+        verts, faces, tints = [], [], []
+        for t in ts:
+            cx, r = x + center(t), rad(t)
+            for j in range(seg):
+                th = 2 * math.pi * j / seg
+                verts.append(Vector((cx + r * math.cos(th), y + r * depth_k * math.sin(th), z0 + t * H)))
+        n = len(ts)
+        for i in range(n - 1):
+            for j in range(seg):
+                q = i * seg + j
+                r_ = i * seg + (j + 1) % seg
+                faces.append((q, r_, r_ + seg, q + seg))
+                tints.append(tint_fn(ts[i], j) if tint_fn else 1.0)
+        b = B._bucket(mat)
+        off = len(b[0])
+        b[0].extend(verts)
+        for f, tt in zip(faces, tints):
+            b[1].append([k + off for k in f])
+            b[2].append(tt)
+
+    def stain(t, j):
+        # 影痕：死者的影子贴着塔壁往上爬——塔脚近乎被染灰，越高越稀，成竖向条痕
+        dens = max(0.0, (0.75 - t) / 0.75) ** 1.1
+        streak = 0.5 + 0.5 * noise.noise(Vector((j * 1.7, t * 5.0, 2.0)))
+        fine = 0.5 + 0.5 * noise.noise(Vector((j * 3.1, t * 40.0, 7.0)))
+        return 1.0 - 0.72 * dens * (0.35 + 0.65 * streak) - 0.12 * fine * (1 - t)
+
+    # 针身（到针眼下沿）
+    ts = [i / 100 for i in range(0, 81)]
+    tube("wax", ts, lean, radius, tint_fn=stain)
+    # 针眼：两股细壁围出一个透天的长孔
+    e0, e1 = 0.80, 0.925
+    def eye_w(t):
+        u = (t - e0) / (e1 - e0)
+        return 0.0165 * H * math.sin(math.pi * min(max(u, 0.0), 1.0)) ** 0.55
+    leg_r = lambda t: 0.0085 * H
+    ts_e = [e0 + (e1 - e0) * i / 24 for i in range(25)]
+    for sgn in (-1, 1):
+        tube("wax", ts_e, lambda t, s=sgn: lean(t) + s * (eye_w(t) + 0.0085 * H), leg_r, depth_k=1.6)
+    # 针尖
+    ts_t = [0.92 + 0.08 * i / 16 for i in range(17)]
+    tube("wax", ts_t, lean, radius)
+    # 针眼底的圆台 + 那一点静火（只有油灯大小，不晃）
+    tp = 0.812
+    B.cyl("wax", (x + lean(tp), y, z0 + tp * H), (x + lean(tp), y, z0 + (tp + 0.006) * H), 0.019 * H, seg=10)
+    B.blob("flame", (x + lean(0.84), y - 0.02 * H, z0 + 0.842 * H), 0.0075 * H, rng, squash=(0.75, 0.75, 1.5), rough=0.0)
+    # 塔腰风廊：一列透黑的小洞（像针脚），给巨大感
+    for i in range(13):
+        t = 0.36 + i * 0.021
+        if i in (4, 9):
             continue
-        pts = [(1.9, 0.71), (2.9, 0.565), (2.3, 0.42)]
-        if rng.random() < 0.35:   # 断骨：下半截斜垂出去
-            pts[2] = (rng.uniform(3.0, 3.6), rng.uniform(0.3, 0.45))
-        for (ra, ta), (rb, tb) in zip(pts, pts[1:]):
-            B.cyl("bamboo", (x + R * ra * math.cos(th), y + R * ra * math.sin(th), z0 + H * ta),
-                  (x + R * rb * math.cos(th), y + R * rb * math.sin(th), z0 + H * tb), H * 0.003, seg=4)
-        if rng.random() < 0.8:  # 残纸：挂在骨上的大片破纸
-            t0 = rng.uniform(0.47, 0.66)
-            rp = R * (2.9 - abs(t0 - 0.565) * 6) * 1.02
-            w = H * rng.uniform(0.03, 0.07)
-            hgt = H * rng.uniform(0.05, 0.13)
-            c = Vector((x + rp * math.cos(th), y + rp * math.sin(th), z0 + H * t0))
-            tvec = Vector((-math.sin(th), math.cos(th), 0)) * w
-            B.poly("paper_lit", [c - tvec, c + tvec, c + tvec * 0.6 + Vector((0, 0, -hgt)), c - tvec + Vector((0, 0, -hgt * 1.3))],
-                   [(0, 1, 2, 3)], tint=kit.tint_of(rng, 0.2))
-    # 顶上窄沿（灯罩口的残环）
-    for i in range(20):
-        if rng.random() < 0.3:
-            continue
-        a0, a1 = 2 * math.pi * i / 20, 2 * math.pi * (i + 1) / 20
-        zr = z0 + H * 0.93
-        B.cyl("bamboo", (x + R * 1.25 * math.cos(a0), y + R * 1.25 * math.sin(a0), zr),
-              (x + R * 1.25 * math.cos(a1), y + R * 1.25 * math.sin(a1), zr), H * 0.004, seg=4)
-    # 塔顶静火：只有油灯大小（相对塔极小），不晃
-    B.blob("flame", (x, y, z0 + H * 1.035), H * 0.009, rng, squash=(0.7, 0.7, 1.4), rough=0.0)
+        r = radius(t)
+        B.box("dark_in", (r * 0.42, r * 0.3, 0.0075 * H), (x + lean(t) - r * 0.15, y - r * 0.95, z0 + t * H))
+    # 塔脚石座
+    B.cyl("wax", (x, y, z0 - 0.02 * H), (x + lean(0.07), y, z0 + 0.07 * H), 0.11 * H, seg=12, r2=0.05 * H, tint=0.45)
+
+    # 线：从针身拉向四周山头。和主角的引线是同一种东西：绷紧的发亮，断了的是黑的
+    lr = 0.0019 * H
+    def P(t):
+        return Vector((x + lean(t), y, z0 + t * H))
+    for (t, dx, dz) in ((0.80, -0.66, 0.10), (0.80, 0.50, 0.17), (0.66, -0.66, 0.20), (0.58, 0.50, 0.06), (0.905, -0.66, 0.40)):
+        B.cyl("thread_taut", P(t), (x + dx * H, y - 0.05 * H, z0 + dz * H), lr, seg=4)
+    # 断线：垂下来，线头散着
+    for (t, dx, drop) in ((0.72, 0.10, 0.30), (0.50, -0.09, 0.26)):
+        pts = [P(t) + Vector((dx * H * u, -0.03 * H, -(drop * u ** 0.6 + 0.02 * math.sin(u * 6)) * H)) for u in [i / 14 for i in range(15)]]
+        for p0, p1 in zip(pts, pts[1:]):
+            B.cyl("thread", p0, p1, lr * 1.5, seg=4)
+    # 断开的灯骨环：悬在针身周围，各缺一段、各有倾角
+    for (t, rr, a0, a1, tilt) in ((0.50, 0.150, 20, 205, 0.20), (0.385, 0.195, 185, 335, -0.12), (0.625, 0.105, -35, 150, 0.28)):
+        c = P(t)
+        prev = None
+        for a in range(a0, a1 + 1, 6):
+            th = math.radians(a)
+            p = c + Vector((rr * H * math.cos(th), rr * H * math.sin(th), rr * H * math.cos(th) * tilt))
+            if prev is not None:
+                B.cyl("wax", prev, p, 0.0042 * H, seg=5, tint=0.8)
+            prev = p
     return z0 + H
 
 
@@ -401,9 +422,9 @@ def build_alley(mats, rng):
     karst_ridge(B2, 5400, 194, mk(6, (100, 700), (6, 10), (18, 52), (3.2, 4.2)), rng, base_rows=2)
     tower = kit.Builder("tower")
     Dt = 8000
-    xt, yt, zb = sp(Dt, 470, 250)
-    _, _, ztop = sp(Dt, 470, 22)
-    candle_tower(tower, xt, yt, zb, ztop - zb, rng)
+    xt, yt, zb = sp(Dt, 452, 252)
+    _, _, ztop = sp(Dt, 452, 14)
+    needle_tower(tower, xt, yt, zb, ztop - zb, rng)
     return [B, village, B2, tower], lights
 
 
@@ -455,6 +476,13 @@ def main():
         cam.rotation_euler = (math.radians(84), 0, math.radians(36))
         point("key", (6, -6, 9), 800, (0.85, 0.88, 0.95), 3)
     setup_render(sc, out, W, H, samples)
+    crop = os.environ.get("CROP")        # "x0,y0,x1,y1"（0–1，y 从上往下）：只渲染画面的一块，用来出局部特写
+    if crop:
+        x0, y0, x1, y1 = (float(v) for v in crop.split(","))
+        sc.render.use_border = True
+        sc.render.use_crop_to_border = True
+        sc.render.border_min_x, sc.render.border_max_x = x0, x1
+        sc.render.border_min_y, sc.render.border_max_y = 1 - y1, 1 - y0
     bpy.ops.render.render(write_still=True)
     bpy.ops.wm.save_as_mainfile(filepath=out.rsplit(".", 1)[0] + ".blend")
 

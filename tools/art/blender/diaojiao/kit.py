@@ -36,6 +36,8 @@ MATS = {
     "brass":     dict(base=(0.30, 0.22, 0.10), rough=0.35, metal=1.0),
     "glow":      dict(base=(0.0, 0.0, 0.0), emit=(1.0, 0.52, 0.12), strength=0.95),  # 窗纸暖光
     "dark_in":   dict(base=(0.008, 0.008, 0.009), rough=1.0),    # 屋内黑
+    "thread":    dict(base=(0.004, 0.004, 0.005), rough=0.7),    # 断了的线（黑，同主角引线）
+    "thread_taut": dict(base=(0.11, 0.11, 0.105), rough=0.5),     # 绷紧的线（发亮）
     "paper_lit": dict(base=(0.50, 0.48, 0.42), rough=0.7),      # 塔上残纸（远看要白）
     "wax":       dict(base=(0.62, 0.62, 0.58), rough=0.5, sss=True),  # 烛塔白蜡
     "bamboo":    dict(base=(0.30, 0.27, 0.22), rough=0.6),       # 灯罩竹骨
