@@ -82,7 +82,7 @@ func _ready() -> void:
 		_drops.append(Vector3(rng.randf_range(0.0, 700.0), rng.randf_range(-20.0, 360.0), float(i % 3)))
 
 	_build_ui()
-	player.actor.set_rim(Color(0.62, 0.65, 0.69))   # 冷灰边缘光
+	player.actor.set_rim(Color(0.76, 0.78, 0.80))   # 冷灰边缘光（08 §2.1：V 7.5–8.8）
 	_place_camera(true)
 
 

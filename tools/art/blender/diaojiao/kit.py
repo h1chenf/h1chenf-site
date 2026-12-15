@@ -22,14 +22,15 @@ from mathutils import Matrix, Vector, noise
 # 底色（线性空间，未打光）。明度对照 docs/08 §2.1 / §7.3 色板：
 #   中景建筑 2.5–4.8（受光后）、湿木不能是黑、苔只成团。
 MATS = {
-    "wood":      dict(base=(0.062, 0.036, 0.020), rough=0.55),   # 湿黑木（偏褐）
-    "wood_old":  dict(base=(0.045, 0.040, 0.036), rough=0.6),    # 年久发灰的木
-    "plank":     dict(base=(0.080, 0.048, 0.027), rough=0.6),    # 板壁
-    "tile":      dict(base=(0.050, 0.055, 0.062), rough=0.32),   # 青灰小瓦（湿，带反光）
-    "stone":     dict(base=(0.075, 0.080, 0.085), rough=0.45),
-    "stone_dark": dict(base=(0.016, 0.018, 0.020), rough=0.5),   # 路基挡土墙（压暗，不抢戏）   # 石墩 / 青石
-    "path":      dict(base=(0.050, 0.055, 0.060), rough=0.18),   # 湿青石板路（强反光）
-    "moss":      dict(base=(0.030, 0.055, 0.025), rough=0.8),    # 深绿青苔
+    "wood":      dict(base=(0.080, 0.038, 0.019), rough=0.55),   # 湿黑木（偏褐）
+    "wood_old":  dict(base=(0.052, 0.041, 0.033), rough=0.6),    # 年久发灰的木
+    "plank":     dict(base=(0.094, 0.050, 0.026), rough=0.6),    # 板壁
+    "tile":      dict(base=(0.027, 0.030, 0.043), rough=0.30),   # 青灰小瓦（湿，带反光）
+    "stone":     dict(base=(0.082, 0.077, 0.072), rough=0.45),
+    "stone_dark": dict(base=(0.015, 0.017, 0.022), rough=0.5),   # 路基挡土墙（压暗，不抢戏）   # 石墩 / 青石
+    "path":      dict(base=(0.125, 0.140, 0.170), rough=0.22),   # 湿青石板路：顶面是全场最亮的一条带（08 §2.1 顶边受光面 4.5–6.2）
+    "puddle":    dict(base=(0.020, 0.024, 0.032), rough=0.10),   # 积水：镜面，映天和灯
+    "moss":      dict(base=(0.034, 0.068, 0.026), rough=0.8),    # 深绿青苔
     "paper":     dict(base=(0.20, 0.19, 0.17), rough=0.7),  # 白纸灯笼 / 封条
     "oilcloth":  dict(base=(0.040, 0.046, 0.055), rough=0.3),    # 油布
     "leather":   dict(base=(0.065, 0.040, 0.026), rough=0.5),    # 旧皮箱

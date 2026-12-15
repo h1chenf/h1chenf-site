@@ -37,29 +37,20 @@ FAR_W = 1680   # 远景层宽度（设计像素 -520 … 1160）
 
 
 def path_and_wall(B, rng, x0, x1, wall_rows=6):
-    """湿青石板路 + 路前沿的石砌挡土墙（照 scene.build_alley 的做法，长度和墙高可变）。"""
-    y = -2.6
-    while y < 1.2:
-        d = rng.uniform(0.45, 0.8)
-        x = x0
-        while x < x1:
-            w = rng.uniform(0.6, 1.3)
-            B.box("path", (w - 0.03, d - 0.03, 0.25), (x + w / 2, y + d / 2, -0.125 + kit.jit(rng, 0.008)),
-                  rot=(kit.jit(rng, 0.004), kit.jit(rng, 0.004), 0), tint=kit.tint_of(rng, 0.3))
-            x += w
-        y += d
-    B.box("dark_in", (x1 - x0, 4, 0.1), ((x0 + x1) / 2, -0.7, -0.2))
+    """湿青石板路（往镜头这边铺到 village.YF）+ 路前沿的石砌挡土墙。"""
+    village.slabs(B, rng, x0, x1, 0.0)
+    yw = village.YF - 0.25
     x = x0
     while x < x1:
         w = rng.uniform(0.7, 1.4)
         for row in range(wall_rows):
             hh = rng.uniform(0.32, 0.42)
-            B.box("stone_dark", (w - 0.04, 0.5, hh - 0.04), (x + w / 2 + (0.3 if row % 2 else 0), -2.85, -0.3 - row * 0.4),
-                  tint=kit.tint_of(rng, 0.35))
+            B.box("stone_dark", (w - 0.04, 0.5, hh - 0.04), (x + w / 2 + (0.3 if row % 2 else 0), yw, -0.3 - row * 0.4),
+                  tint=(1 + kit.jit(rng, 0.3)) * max(0.45, 1.0 - 0.1 * row))
         if rng.random() < 0.3:
-            kit.moss_clump(B, x + w / 2, -3.05, -0.35, rng, n=3, size=0.08)
+            kit.moss_clump(B, x + w / 2, yw - 0.2, -0.35, rng, n=3, size=0.08)
         x += w
-    B.box("stone_dark", (x1 - x0, 0.4, wall_rows * 0.4 + 6), ((x0 + x1) / 2, -2.6, -0.3 - (wall_rows * 0.4 + 6) / 2))
+    B.box("stone_dark", (x1 - x0, 1.6 - village.YF, wall_rows * 0.4 + 6), ((x0 + x1) / 2, (village.YF + 1.6) / 2, -0.3 - (wall_rows * 0.4 + 6) / 2))
 
 
 def low_wall(B, rng, x0, x1, gap=0.18):
@@ -334,22 +325,29 @@ def main():
         if L[0] == "back":            # 后排屋里的灯：只在渲染后排那一层时亮，别隔着（被隐藏的）墙照到街上
             pre, L = "bk_", L[1]
         if L[0] == "spill":
-            S.point(pre + "spill", L[1:], 25, (1.0, 0.55, 0.22), 0.4)
+            S.point(pre + "spill", L[1:], 22, (1.0, 0.55, 0.22), 0.4)
         elif L[0] == "dim":           # 路灯：只在脚边留一小圈暖光
-            S.point(pre + "dim", L[1:], 11, (1.0, 0.6, 0.3), 0.3)
+            S.point(pre + "dim", L[1:], 4.5, (1.0, 0.6, 0.3), 0.3)
         elif L[0] == "shop":          # 敞开铺面里的灯：比屋里的补光弱，别把土墙照成一片橙
-            S.point(pre + "shop", L[1:], 60, (1.0, 0.66, 0.38), 0.3)
+            S.point(pre + "shop", L[1:], 90, (1.0, 0.66, 0.38), 0.3)
         else:
             S.point(pre + "lamp", L, 120, (1.0, 0.6, 0.3), 0.15)
+    if mode != "far":
+        # 天光偏冷蓝紫、灯光偏暖：灰是“有颜色的灰”，不是中性灰
+        sc.world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.225, 0.26, 0.335, 1)
+        # 逆光：从画面后方右上斜着压过来的一道低天光，湿石板、瓦垄、檐口朝天的一面反光发亮（路是一条读得出来的亮带）
+        w = [float(v) for v in os.environ.get("WET", "-78,-18,2.0").split(",")]
+        if w[2] > 0:
+            S.sun("wet", (math.radians(w[0]), 0, math.radians(w[1])), w[2], (0.80, 0.86, 1.0), angle=0.5)
     if mode == "village":
         # 村子用高一点的天光（从左前上方斜下来）：屋面和路面受光发亮，檐下和廊里落进阴影，立面才有起伏；
         # 低角度的平光会把所有面照成一个灰
         k = [float(v) for v in os.environ.get("KEY", "45,-30,1.7").split(",")]
-        S.sun("key", (math.radians(k[0]), 0, math.radians(k[1])), k[2], (0.86, 0.90, 1.0), angle=0.35)
+        S.sun("key", (math.radians(k[0]), 0, math.radians(k[1])), k[2], (0.80, 0.86, 1.0), angle=0.35)
         # 再补一道从镜头这边斜进来的低角度天光：钻到檐下，把立面、铺面和村民托亮一档（规范：中景立面 V2.5–4.8）
         f = [float(v) for v in os.environ.get("FILL", "72,-35,1.4").split(",")]
         if f[2] > 0:
-            S.sun("fill", (math.radians(f[0]), 0, math.radians(f[1])), f[2], (0.92, 0.93, 1.0), angle=0.5)
+            S.sun("fill", (math.radians(f[0]), 0, math.radians(f[1])), f[2], (0.84, 0.88, 1.0), angle=0.5)
         sc.world.node_tree.nodes["Background"].inputs["Strength"].default_value = float(os.environ.get("AMB", "1.15"))
     else:
         S.sun("rim", (math.radians(-60), 0, math.radians(200)), 1.2, (0.75, 0.8, 0.9), angle=0.2)

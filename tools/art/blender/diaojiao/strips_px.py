@@ -11,12 +11,12 @@ import sys
 
 import numpy as np
 import OpenEXR
-from PIL import Image
+from PIL import Image, ImageFilter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pixelize as PZ  # noqa: E402
 
-FOG = np.array([0.52, 0.55, 0.585])
+FOG = np.array([0.505, 0.532, 0.600])
 
 
 def load(path):
@@ -56,7 +56,7 @@ def far_layer(path):
     return quantize(base, alpha, 12 if tower.any() else 24)
 
 
-def near_layer(path, ground_row, mist=True, haze=None):
+def near_layer(path, ground_row, mist=True, haze=None, glow=0.0):
     rgb, a, depth = load(path)
     alpha = a > 0.5
     rgb = np.where(alpha[..., None], rgb / np.maximum(a[..., None], 1e-4), 0)
@@ -76,9 +76,18 @@ def near_layer(path, ground_row, mist=True, haze=None):
         vn = 0.75 + 0.5 * PZ.vnoise(H, W, 60, 11)
         m = np.where(D > 72, np.clip(t * 0.55 * vn, 0, 0.8), 0)[..., None]
         out = out * (1 - m) + (FOG + 0.03) * m
+    if glow:
+        # 灯晕：亮着的灯和窗周围一圈暖光，照在后面的木头和墙上（分色以后是两三级台阶，不是糊的泛光）
+        lit = (alpha & (out[..., 0] > 0.8) & (out[..., 0] - out[..., 2] > 0.3)).astype(np.uint8) * 255
+        q = Image.fromarray(lit).resize((W // 4, H // 4), Image.BILINEAR)
+        g = np.zeros((H, W), np.float32)
+        for rad, k in ((2.0, 0.55), (5.0, 0.45)):
+            g += k * np.asarray(q.filter(ImageFilter.GaussianBlur(rad)).resize((W, H), Image.BILINEAR), np.float32) / 255
+        g = np.clip(g * glow, 0, 0.22)[..., None]
+        out = out + g * np.array([1.0, 0.58, 0.22]) * (1 - out)
     base = (np.clip(out, 0, 1) * 255).astype(np.uint8)
     base[~alpha] = (60, 62, 66)
-    return quantize(base, alpha, 48)
+    return quantize(base, alpha, 64)
 
 
 def main():
@@ -98,7 +107,8 @@ def main():
             img = far_layer(os.path.join(src, f))
         else:
             img = near_layer(os.path.join(src, f), ground[sect], mist=(grp == "back" and sect != "village"),
-                             haze=(63.5, 10.5, 0.8) if name == "village_back" else None)
+                             haze=(62.5, 9.0, 0.86) if name == "village_back" else None,
+                             glow=2.2 if grp in ("front", "over") else 0.0)
             if name == "village_fg":      # 前景压边：整体压暗（08 §2.1 前景 0.5–1.5 附近）
                 img[..., :3] = (img[..., :3].astype(np.float32) * 0.42).astype(np.uint8)
         Image.fromarray(img, "RGBA").save(os.path.join(dst, name + ".png"))

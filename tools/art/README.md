@@ -31,8 +31,8 @@ bash tools/art/setup.sh --no-test  # 只安装
 
 | 目录 | 内容 | 怎么跑 |
 |---|---|---|
-| `godot/opening_greybox/` | 开场可玩段，约 30 秒：题词 → 灯芯家亮着的窗、翻窗 → 寄居巷 → 坡地村落 → 出寨门走崖边路见针塔亮题。画面全部是 3D 建模再渲染成像素（《死亡细胞》的做法）：寄居巷、坡地村落、崖边路和六层远景都是 `blender/diaojiao/strips.py` 从 3D 场景渲染的分层长图，放在 `art/`。主角用 `protagonist_v1.glb`。A/D 走、空格跳、J 挥刀、R 重来 | `tools/art/bin/godot --path tools/art/godot/opening_greybox`；自动走一遍加 `-- --demo`，存关键截图用 `-- --capture 输出目录`；重新生成图层跑同目录 `build_art.sh` |
-| `blender/diaojiao/strips.py` / `strips_px.py` | 把 3D 场景渲染成横向卷轴用的分层长图（活动层正交、后排和远景透视，各层透明底），再加雾分色成 PNG | 见 `godot/opening_greybox/build_art.sh` |
+| `godot/opening_greybox/` | 开场可玩段，约 30 秒：灯芯家亮着的窗、翻窗 → 寄居巷 → 坡地村落 → 出寨门走崖边路见针塔亮题。画面全部是 3D 建模再渲染成像素（《死亡细胞》的做法）：寄居巷、坡地村落、崖边路和六层远景都是 `blender/diaojiao/strips.py` 从 3D 场景渲染的分层长图，放在 `art/`。主角用 `protagonist_v1.glb`。A/D 走、空格跳、J 挥刀、R 重来 | `tools/art/bin/godot --path tools/art/godot/opening_greybox`；自动走一遍加 `-- --demo`，存关键截图用 `-- --capture 输出目录`；重新生成图层跑同目录 `build_art.sh` |
+| `blender/diaojiao/strips.py` / `strips_px.py` | 把 3D 场景渲染成横向卷轴用的分层长图（活动层正交、后排和远景透视，各层透明底），再加雾分色成 PNG。光和色照 08 的明度分层来：世界光冷蓝紫、灯暖；一道从后方压过来的逆光（`WET`）让湿石板和瓦垄反光；石板路往镜头这边铺到 `village.YF`，脚下是一条约 28px 的亮带；`strips_px.py` 给灯加两级暖晕。调试开关：`ONLY`、`SKIP_LIGHTS`、`KEY`、`FILL`、`WET`、`AMB` | 见 `godot/opening_greybox/build_art.sh` |
 | `blender/diaojiao/village.py` | 据点坡地村落的 3D 场景：照「坡地村落 Fable 版」设计图建模（三级坡地、茶摊、晒坪蓝靛布、送行亭、廊桥名签、磨刀铺、灯笼铺、守箱老人、寨门、后排鼓楼）；古建构件都转译成村里自己的东西（檐角风铎、起翘檐角、斜格窗、针和线的脊刹、瓦猫、鱼梆、望柱石栏、须弥座、墀头、影壁、送行石幢、出水石嘴、土地龛） | `strips.py village 输出目录` |
 | `blender/diaojiao/villagers.py` | 村民低模：一个带姿势的人体 `person()` 加十个角色（茶嫂、过路客、老太太、送行人、孩子、记事先生、磨刀匠、背篓村民、灯笼匠、守箱老人），肤色脸手、浅麻和淡靛蓝衣服、每人一件认得出的东西 | 由 `village.py` 调用 |
 | `godot/pixel_lab/` | 第 0 阶段 3D 转像素测试场：几何体小人、60px 高度、黑色活扣引线（挥刀拉紧瞬间闪亮）、雨巷/修锁铺背景 | `tools/art/bin/godot --path tools/art/godot/pixel_lab -- --capture 输出目录`；拼对照图用同目录 `make_sheets.py` |

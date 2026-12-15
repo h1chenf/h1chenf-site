@@ -7,6 +7,11 @@ extends Node2D
 const MASK_SHADER: Shader = preload("res://shaders/figure_mask.gdshader")
 const SIL_SHADER: Shader = preload("res://shaders/pixel_silhouette.gdshader")
 
+const REFL_SHADER: Shader = preload("res://shaders/wet_reflection.gdshader")
+
+var _masks: Array[ShaderMaterial] = []
+var reflection: Sprite2D
+
 const HEIGHT_PX: int = 60           # 08 §8-1 已定
 const HEIGHT_M: float = 1.75        # 60px = 1.75 米
 const MODEL_H: float = 1.81         # glb 里模型的实际高度
@@ -69,6 +74,18 @@ func _ready() -> void:
 	sil = ShaderMaterial.new()
 	sil.shader = SIL_SHADER
 	sil.set_shader_parameter("rim_color", rim_color)
+	# 湿地面上的倒影（画在本体下面）
+	var rmat: ShaderMaterial = ShaderMaterial.new()
+	rmat.shader = REFL_SHADER
+	rmat.set_shader_parameter("foot_v", float(foot.y) / float(vp_h))
+	reflection = Sprite2D.new()
+	reflection.texture = vp.get_texture()
+	reflection.centered = false
+	reflection.offset = -Vector2(foot)
+	reflection.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	reflection.material = rmat
+	reflection.scale = Vector2(1.0, -0.45)
+	add_child(reflection)
 	sprite = Sprite2D.new()
 	sprite.texture = vp.get_texture()
 	sprite.centered = false
@@ -107,13 +124,18 @@ func _apply_masks(model: Node3D) -> void:
 			m.shader = MASK_SHADER
 			m.set_shader_parameter("kind", 1 if mname.contains("sword") else 0)
 			mi.set_surface_override_material(i, m)
+			_masks.append(m)
 
 
 func set_facing(f: int) -> void:
 	facing = f
 	sprite.scale.x = float(f)
+	reflection.scale.x = float(f)
 	# 光始终从画面右上来：贴图翻转后边缘光方向也要跟着翻
 	sil.set_shader_parameter("rim_dir", Vector2i(f, -1))
+	# 3D 遮罩里的受光方向也跟着翻：模型永远朝右渲染，朝左是贴图镜像出来的
+	for m: ShaderMaterial in _masks:
+		m.set_shader_parameter("light_world", Vector3(0.70 * float(f), 0.60, -0.40))
 
 
 func set_rim(c: Color) -> void:

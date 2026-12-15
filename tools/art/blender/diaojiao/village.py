@@ -28,6 +28,7 @@ kit.MATS.update({
     "steel":    dict(base=(0.160, 0.170, 0.180), rough=0.25),   # 刀口、砂轮轴
     "leaf":     dict(base=(0.030, 0.050, 0.034), rough=0.9),    # 老黄葛树的叶团
     "bamboo_g": dict(base=(0.034, 0.052, 0.030), rough=0.7),    # 竹
+    "deck":     dict(base=(0.110, 0.092, 0.080), rough=0.25),    # 桥面板：踩得发白的湿木
     "chili":    dict(base=(0.110, 0.035, 0.028), rough=0.7),    # 檐下的干辣椒串（压暗的褐红，面积很小）
     "corn":     dict(base=(0.200, 0.140, 0.055), rough=0.8),    # 檐下晾的苞谷（低饱和土黄）
     "water":    dict(base=(0.230, 0.250, 0.260), rough=0.2),    # 跌水的白
@@ -42,41 +43,57 @@ X_END = 39.5
 
 # ---------------------------------------------------------------- 地形
 
-def tier(B, rng, x0, x1, z, y_back=5.6):
-    """一级台地：路面石板（y -2.6…1.2）+ 屋前院坝（到 y_back）+ 正面堡坎一直砌到画面底。"""
-    y = -2.6
-    while y < 1.2:
-        d = rng.uniform(0.45, 0.8)
-        x = x0
+YF = -9.0    # 路面前沿：镜头俯 6°，路面从脚底线往镜头这边再铺 8 米，在画面上是脚下约 28px 的一条湿石板带
+
+
+def slabs(B, rng, x0, x1, z, y1=1.2):
+    """湿青石板路面：大块石板成组变化（不铺碎纹），零星积水映着天和灯。"""
+    y = YF
+    while y < y1 - 0.01:
+        d = rng.uniform(1.1, 1.9)
+        if y1 - (y + d) < 0.6:
+            d = y1 - y
+        x = x0 - rng.uniform(0.0, 0.9)
         while x < x1:
-            w = min(rng.uniform(0.6, 1.3), x1 - x)
-            B.box("path", (w - 0.03, d - 0.03, 0.25), (x + w / 2, y + d / 2, z - 0.125 + kit.jit(rng, 0.008)),
-                  rot=(kit.jit(rng, 0.004), kit.jit(rng, 0.004), 0), tint=kit.tint_of(rng, 0.3))
+            w = rng.uniform(0.9, 2.3)
+            xa, xb = max(x, x0), min(x + w, x1)
+            if xb - xa > 0.06:
+                B.box("path", (xb - xa - 0.015, d - 0.02, 0.25), ((xa + xb) / 2, y + d / 2, z - 0.125 + kit.jit(rng, 0.005)),
+                      rot=(kit.jit(rng, 0.003), kit.jit(rng, 0.003), 0), tint=1 + kit.jit(rng, 0.1))
             x += w
         y += d
-    B.box("dark_in", (x1 - x0, 3.8, 0.1), ((x0 + x1) / 2, -0.7, z - 0.2))
-    B.box("path", (x1 - x0, y_back - 1.2, 0.2), ((x0 + x1) / 2, (y_back + 1.2) / 2, z - 0.1), tint=0.7)
-    x = x0                                     # 街沿石：一条受光发亮的边，把路面和堡坎分开（08 §2.1 地面顶边最亮）
-    while x < x1:
-        w = min(rng.uniform(0.9, 1.7), x1 - x)
-        B.box("stone", (w - 0.03, 0.16, 0.13), (x + w / 2, -2.66, z - 0.055), tint=(1 + kit.jit(rng, 0.12)) * 1.75)
-        x += w
-    zz, row = z - 0.28, 0                      # 堡坎：错缝条石，一行一行砌到画面底
-    while zz > -3.2:
+    B.box("path", (x1 - x0, y1 - YF, 0.1), ((x0 + x1) / 2, (y1 + YF) / 2, z - 0.06), tint=0.5)      # 石板缝：只比板面暗一档，不留黑缝
+    for k in range(max(1, int((x1 - x0) / 4.5))):       # 积水：不规则的浅洼，贴着石板面
+        cx, cy = rng.uniform(x0 + 1.2, max(x0 + 1.3, x1 - 1.2)), rng.uniform(YF + 1.2, -0.6)
+        rx, ry, n = rng.uniform(0.7, 1.5), rng.uniform(0.6, 1.3), 9
+        if cx - rx < x0 or cx + rx > x1:
+            continue
+        vs = [Vector((cx + rx * math.cos(math.tau * i / n) * rng.uniform(0.75, 1.1), cy + ry * math.sin(math.tau * i / n) * rng.uniform(0.75, 1.1),
+                      z + 0.012)) for i in range(n)]
+        B.poly("puddle", vs, [tuple(range(n))])
+
+
+def tier(B, rng, x0, x1, z, y_back=5.6):
+    """一级台地：路面石板（YF…1.2）+ 屋前院坝（到 y_back）+ 正面堡坎一直砌到画面底。"""
+    slabs(B, rng, x0, x1, z)
+    B.box("path", (x1 - x0, y_back - 1.2, 0.2), ((x0 + x1) / 2, (y_back + 1.2) / 2, z - 0.1), tint=0.62)
+    yw = YF - 0.25
+    zz, row = z - 0.26, 0                      # 堡坎：错缝条石，越往下越湿越暗（08 §2.1 地面本体 1.2–2.8）
+    while zz > z - 3.2:
         hh = rng.uniform(0.26, 0.36)
         x = x0 - (rng.uniform(0.2, 0.5) if row % 2 else 0.0)
         while x < x1:
             w = rng.uniform(0.55, 1.15)
             xa, xb = max(x, x0), min(x + w, x1)
             if xb - xa > 0.08:
-                B.box("stone_dark", (xb - xa - 0.03, 0.5, hh - 0.03), ((xa + xb) / 2, -2.85 + kit.jit(rng, 0.03), zz - hh / 2),
-                      tint=(1 + kit.jit(rng, 0.35)) * (1.15 if row == 0 else max(0.42, 0.78 - 0.07 * row)))
+                B.box("stone_dark", (xb - xa - 0.03, 0.5, hh - 0.03), ((xa + xb) / 2, yw + kit.jit(rng, 0.03), zz - hh / 2),
+                      tint=(1 + kit.jit(rng, 0.3)) * max(0.45, 0.95 - 0.09 * row))
                 if rng.random() < (0.3 if row < 2 else 0.1):
-                    kit.moss_clump(B, (xa + xb) / 2, -3.08, zz - 0.02, rng, n=3, size=0.07)
+                    kit.moss_clump(B, (xa + xb) / 2, yw - 0.23, zz - 0.02, rng, n=3, size=0.07)
             x += w
         zz -= hh
         row += 1
-    B.box("stone_dark", (x1 - x0, y_back + 2.6, z + 9), ((x0 + x1) / 2, (y_back - 2.6) / 2, z - 0.3 - (z + 9) / 2))
+    B.box("stone_dark", (x1 - x0, y_back - YF, z + 9), ((x0 + x1) / 2, (y_back + YF) / 2, z - 0.3 - (z + 9) / 2))
 
 
 def stairs(B, rng, x0, x1, z0, z1):
@@ -84,10 +101,20 @@ def stairs(B, rng, x0, x1, z0, z1):
     run = (x1 - x0) / n
     for i in range(n):
         zt = z0 + (z1 - z0) * (i + 1) / n
-        B.box("path", (run + 0.02, 3.8, 0.14), (x0 + run * (i + 0.5), -0.7, zt - 0.07), tint=kit.tint_of(rng, 0.25))
-        B.box("stone_dark", (run + 0.02, 4.0, zt + 9), (x0 + run * (i + 0.5), -0.7, zt - 0.14 - (zt + 9) / 2))
+        B.box("path", (run + 0.02, 1.2 - YF, 0.14), (x0 + run * (i + 0.5), (1.2 + YF) / 2, zt - 0.07), tint=1 + kit.jit(rng, 0.1))
+        B.box("stone_dark", (run + 0.02, 1.4 - YF, zt + 9), (x0 + run * (i + 0.5), (1.4 + YF) / 2 - 0.1, zt - 0.14 - (zt + 9) / 2))
         if rng.random() < 0.4:
-            kit.moss_clump(B, x0 + run * i, -2.7, zt - 0.1, rng, n=2, size=0.06)
+            kit.moss_clump(B, x0 + run * i, YF - 0.1, zt - 0.1, rng, n=2, size=0.06)
+
+
+def rail_h(B, rng, x0, x1, z, y, h=0.85):
+    """横栏：扶手 + 两道横档 + 稀疏立柱。人站的那一带（脚上 96px）不放密竖棂（08 §2.3 干净活动区）。"""
+    for (zz, r) in ((h, 0.07), (h * 0.55, 0.045), (0.14, 0.055)):
+        B.beam("wood", (x0, y, z + zz), (x1, y, z + zz), r, tint=kit.tint_of(rng))
+    n = max(2, round((x1 - x0) / 1.25) + 1)
+    for i in range(n):
+        x = x0 + (x1 - x0) * i / (n - 1)
+        B.beam("wood", (x, y, z), (x, y, z + h + 0.06), 0.08, tint=kit.tint_of(rng, 0.2))
 
 
 def road_lamp(B, rng, x, z, y=1.35, lights=None):
@@ -159,11 +186,11 @@ def sumeru(B, rng, x0, x1, y0, y1, z, h=0.3, mat="stone", tint=0.95):
 
 def spout(B, rng, x, z):
     """堡坎上的出水石嘴（螭首的土办法：一块挑出去的条石，嘴下常年一道水渍和苔）。"""
-    B.box("stone", (0.3, 0.7, 0.2), (x, -3.25, z), tint=1.2)
+    B.box("stone", (0.3, 0.7, 0.2), (x, YF - 0.65, z), tint=1.2)
     B.box("stone", (0.22, 0.2, 0.12), (x, -3.62, z + 0.08), tint=1.35)
     B.box("water", (0.07, 0.02, 1.5), (x, -3.5, z - 0.85), tint=0.45)
-    B.box("moss", (0.5, 0.04, 1.1), (x, -3.12, z - 0.75), tint=0.8)
-    kit.moss_clump(B, x, -3.15, z - 0.15, rng, n=4, size=0.08)
+    B.box("moss", (0.5, 0.04, 1.1), (x, YF - 0.52, z - 0.75), tint=0.8)
+    kit.moss_clump(B, x, YF - 0.55, z - 0.15, rng, n=4, size=0.08)
 
 
 def stone_pillar(B, rng, x, y, z):
@@ -466,7 +493,7 @@ def tea_stall(B, rng, x0, z, lights):
     for k in range(3):
         B.cyl("straw", (x0 + 1.5, 1.6, z + 0.62 + 0.16 * k), (x0 + 1.5, 1.6, z + 0.76 + 0.16 * k), 0.26, seg=10, tint=0.8)
     B.box("stone", (0.6, 0.5, 0.62), (x0 + 1.5, 1.6, z + 0.31), tint=0.55)
-    lights.append(("spill", x0 + 0.8, 0.3, z + 0.5))
+    lights.append(("dim", x0 + 0.8, 0.3, z + 1.0))
     lights.append(("spill", x0 + 2.0, 1.2, z + 1.9))
     # 矮桌 + 条凳 + 茶碗
     B.box("wood_old", (0.9, 0.55, 0.06), (x0 + 2.2, 0.7, z + 0.55))
@@ -563,8 +590,8 @@ def pavilion(B, rng, x0, x1, z):
     tier_roofs(B, rng, xm, x1 - x0 + 1.0, z + 2.6, 2, y_front=yf - 1.0, y_back=(yf + yb) / 2, decay=0.3, shrink=0.42)
     for i in range(7):
         kit.lantern(B, x0 + 0.3 + (x1 - x0 - 0.6) * i / 6, yf - 0.25, z + 2.46, rng, r=0.13 + 0.03 * (i % 2), h=0.3)
-    kit.railing(B, xm + 0.2, x1 - 0.1, z + 0.14, yb - 0.1, rng, h=0.75)
-    kit.railing(B, x0 + 0.1, xm - 0.2, z + 0.14, yb - 0.1, rng, h=0.75)
+    rail_h(B, rng, xm + 0.2, x1 - 0.1, z + 0.14, yb - 0.1, h=0.75)
+    rail_h(B, rng, x0 + 0.1, xm - 0.2, z + 0.14, yb - 0.1, h=0.75)
     B.box("wood_old", (0.8, 0.3, 0.05), (x0 + 0.45, 1.1, z + 0.56))                     # 条凳
     for dx in (-0.33, 0.33):
         B.box("wood_old", (0.06, 0.26, 0.4), (x0 + 0.45 + dx, 1.1, z + 0.34))
@@ -605,8 +632,8 @@ def bridge(B, OV, BK, rng, x0, x1, z, lights):
         B.box("wood", (xb - xa, 0.26, 0.24), ((xa + xb) / 2, y, z - 0.17), tint=1.0 if y < -2 else 0.8)
     x = xa
     while x < xb:                                # 桥面板
-        w = rng.uniform(0.22, 0.32)
-        B.box("wood_old", (w - 0.02, 4.0, 0.1), (x + w / 2, -0.7, z - 0.05), tint=1 + kit.jit(rng, 0.3))
+        w = rng.uniform(0.5, 0.9)                 # 宽板：桥面和石板路一样是一条读得出来的亮带，不切成密竖纹
+        B.box("deck", (w - 0.02, 4.0, 0.1), (x + w / 2, -0.7, z - 0.05), tint=1 + kit.jit(rng, 0.12))
         x += w
     # 廊：柱、额枋、雀替、美人靠
     n = 9
@@ -624,7 +651,7 @@ def bridge(B, OV, BK, rng, x0, x1, z, lights):
     for (Bq, y) in ((B, 1.25), (OV, -2.5)):
         Bq.box("wood", (xb - xa + 0.5, 0.16, 0.2), ((xa + xb) / 2, y, z + 2.72), tint=kit.tint_of(rng))
     B.box("wood", (xb - xa, 0.12, 0.1), ((xa + xb) / 2, 1.25, z + 2.2), tint=0.9)
-    kit.railing(B, xa + 0.3, xb - 0.3, z, 1.2, rng, h=0.85)
+    rail_h(B, rng, xa + 0.3, xb - 0.3, z, 1.2, h=0.85)
     B.box("wood_old", (xb - xa - 0.6, 0.4, 0.06), ((xa + xb) / 2, 0.95, z + 0.45), tint=0.9)      # 靠里的一条长凳
     # 屋面：通檐一道，上面三座桥亭
     zr = kit.roof(B, xa - 0.9, xb + 0.9, -3.5, -0.6, z + 2.78, 0.30, rng, decay=0.35, upturn=0.75)
@@ -675,7 +702,7 @@ def bridge(B, OV, BK, rng, x0, x1, z, lights):
         B.box("glow", (0.17, 0.17, 0.2), (px, 1.1, z + 0.9))
         B.box("stone", (0.5, 0.5, 0.08), (px, 1.1, z + 1.04), tint=1.1)
         B.box("stone", (0.26, 0.26, 0.1), (px, 1.1, z + 1.13), tint=1.1)
-        lights.append(("spill", px, 0.6, z + 0.9))
+        lights.append(("dim", px, 0.6, z + 0.9))
     # 山涧两岸的乱石、涧底的水
     for xe, sgn in ((x0, 1), (x1, -1)):
         for k in range(30):
@@ -802,8 +829,6 @@ def plaster_bays(B, rng, x0, width, y0, zf1, f1, skip=(1,)):
 def build(rng):
     F, OV, BK, FG = kit.Builder("front"), kit.Builder("over"), kit.Builder("back"), kit.Builder("fg")
     lights = []
-    # 村里的瓦比雨巷压暗一档：屋面是一条条深色的带子，夹在亮的天和暖的立面中间（08 §2.1 明度分层）
-    kit.MATS["tile"] = dict(base=(0.027, 0.031, 0.038), rough=0.36)
     # 地形
     tier(F, rng, 0.4, ST1[0], Z_A)
     stairs(F, rng, ST1[0], ST1[1], Z_A, Z_B)

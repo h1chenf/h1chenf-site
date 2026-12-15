@@ -6,8 +6,8 @@ shader_type spatial;
 render_mode unshaded, cull_back, shadows_disabled, depth_draw_opaque;
 
 uniform int kind = 0; // 0 身体  1 刀  2 镂空标记  3 隐藏（缺失的右小臂：网格保留，只是不画）
-uniform vec3 light_world = vec3(0.55, 0.75, 0.35);
-uniform float toon_split = 0.25;
+uniform vec3 light_world = vec3(0.70, 0.60, -0.40); // 逆光：从画面右上、人的身后斜过来（和场景里湿石板的反光同一道光）
+uniform float toon_split = 0.30;
 
 void fragment() {
 	if (kind == 3) {

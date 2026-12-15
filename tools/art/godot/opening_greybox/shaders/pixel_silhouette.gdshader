@@ -7,6 +7,8 @@ uniform vec4 ink_shadow : source_color = vec4(0.030, 0.032, 0.040, 1.0); // 背�
 uniform vec4 ink_lit : source_color = vec4(0.060, 0.064, 0.080, 1.0);    // 受光面 V≈0.7
 uniform vec4 sword_color : source_color = vec4(0.14, 0.145, 0.16, 1.0);  // 占位，V≈1.4
 uniform vec4 rim_color : source_color = vec4(0.80, 0.79, 0.76, 1.0);     // V≈8
+uniform vec4 rim_soft : source_color = vec4(0.36, 0.38, 0.42, 1.0);      // 边缘光的第二级：只擦到光的边
+uniform bool rim_needs_lit = true;      // 只在朝着光的面上出边缘光（按 3D 法线），不再沿整条轮廓描一圈
 uniform bool rim_enabled = true;
 uniform bool rim_on_sword = false;      // 刀身也吃边缘光（细刀身会整条变亮，和引线抢眼）
 uniform ivec2 rim_dir = ivec2(1, -1);   // 光从哪边来（像素方向，x 右正，y 下正）
@@ -28,11 +30,18 @@ void fragment() {
 	if (solid(TEXTURE, UV)) {
 		vec4 col = m.b > 0.5 ? sword_color : (m.r > 0.5 ? ink_lit : ink_shadow);
 		if (rim_enabled && (rim_on_sword || m.b < 0.5)) {
-			bool edge = false;
-			if (rim_dir.x != 0 && !solid(TEXTURE, UV + vec2(float(rim_dir.x), 0.0) * px)) edge = true;
-			if (rim_dir.y != 0 && !solid(TEXTURE, UV + vec2(0.0, float(rim_dir.y)) * px)) edge = true;
-			if (rim_diagonal && !solid(TEXTURE, UV + vec2(rim_dir) * px)) edge = true;
-			if (edge) col = rim_color;
+			int open = 0;
+			if (rim_dir.x != 0 && !solid(TEXTURE, UV + vec2(float(rim_dir.x), 0.0) * px)) open += 1;
+			if (rim_dir.y != 0 && !solid(TEXTURE, UV + vec2(0.0, float(rim_dir.y)) * px)) open += 1;
+			if (rim_diagonal && open == 0 && !solid(TEXTURE, UV + vec2(rim_dir) * px)) open += 1;
+			if (open > 0) {
+				if (!rim_needs_lit) {
+					col = rim_color;
+				} else if (m.r > 0.5) {
+					// 朝光的面：迎光的凸角（两个方向都空）最亮，只有一边空的用第二级。都是硬像素，不做半透明
+					col = open >= 2 ? rim_color : rim_soft;
+				}
+			}
 		}
 		COLOR = col;
 	} else {
