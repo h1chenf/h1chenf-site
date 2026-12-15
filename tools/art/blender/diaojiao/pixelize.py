@@ -82,7 +82,7 @@ def atmosphere(rgb, depth):
     fog = np.clip(0.11 * np.log(np.maximum(D, CAM_DIST) / CAM_DIST) + 0.02, 0, 0.8)
     fog[D < 64] = 0                                       # 活动层与前景不加雾
     tower = (D > 6500) & ~sky
-    fog[tower] = 0.22
+    fog[tower] = 0.34
     lin = rgb * (1 - fog[..., None]) + fog_lin * fog[..., None]
     out = to_srgb(lin)
     out[sky] = sky_srgb[sky]
@@ -97,16 +97,26 @@ def atmosphere(rgb, depth):
     # ---- 3. 谷雾：远村台地之间的横向雾带（只盖在活动层后面）
     band_noise = vnoise(H, W, 60 * k, 11)
     mist = np.zeros((H, W), np.float32)
-    for r0, wdt, a in ((288, 10, 0.65), (270, 4, 0.3), (259, 4, 0.28), (248, 4, 0.26), (226, 7, 0.3)):
+    for r0, wdt, a in ((216, 5, 0.4), (202, 5, 0.35), (190, 5, 0.3)):
         mist += a * np.exp(-((np.arange(H)[:, None] / k - r0) / wdt) ** 2)
     mist = np.clip(mist * (0.55 + 0.6 * band_noise), 0, 0.9)
-    behind = (D > 200) & ~tower
-    m = np.where(behind, mist, 0)[..., None]
+    behind = (D > 950) & ~tower
+    m = np.where(behind, mist, 0)
+    # V 形河谷：每一面坡越往谷底雾越厚，坡顶从雾里露出来（按坡所在的距离段分别算）
+    rr = np.broadcast_to(np.arange(H, dtype=np.float32)[:, None] / k, (H, W))
+    def ramp(a, b):
+        t = np.clip((rr - a) / (b - a), 0, 1)
+        return t * t * (3 - 2 * t)
+    vn = 0.75 + 0.5 * band_noise
+    for d0, d1, a, b, amt in ((300, 500, 246, 296, 0.85), (500, 760, 240, 284, 0.85), (760, 950, 224, 244, 0.7)):
+        m = np.where((D > d0) & (D <= d1), np.clip(ramp(a, b) * amt * vn, 0, 0.92), m)
+    m = np.where((D > 75) & (D <= 300), np.clip(ramp(262, 300) * 0.55 * vn, 0, 0.8), m)   # 崖下那几栋的脚也泡在雾里
+    m = m[..., None]
     out = out * (1 - m) + (fog_srgb + 0.03) * m
 
     # ---- 4. 云横穿塔腰（只盖远景：塔和远山）
-    waist = np.exp(-((np.arange(H)[:, None] / k - 150) / 9) ** 2) * (0.5 + 0.7 * vnoise(H, W, 40 * k, 21))
-    waist2 = np.exp(-((np.arange(H)[:, None] / k - 196) / 7) ** 2) * (0.4 + 0.6 * vnoise(H, W, 30 * k, 22))
+    waist = np.exp(-((np.arange(H)[:, None] / k - 138) / 8) ** 2) * (0.5 + 0.7 * vnoise(H, W, 40 * k, 21))
+    waist2 = np.exp(-((np.arange(H)[:, None] / k - 178) / 6) ** 2) * (0.4 + 0.6 * vnoise(H, W, 30 * k, 22))
     cw = np.clip(waist * 0.8 + waist2 * 0.6, 0, 0.85)
     cw = np.where(D > 3000, cw, 0)[..., None]
     out = out * (1 - cw) + (fog_srgb + 0.04) * cw

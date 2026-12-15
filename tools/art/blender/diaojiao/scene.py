@@ -173,42 +173,59 @@ def karst_ridge(B, D, row_base, peaks, rng, base_rows=6, x_px=(-40, 700), arch_a
                [(0, 1, 2, 3)])
 
 
-def terraced_slope(B, village, rng, sp):
-    """河谷对岸：梯田坡（等高线一圈圈的田埂）+ 坡上的吊脚楼寨子。
-    真高度场量化成台阶，田面朝天受光、田坎背光 → 像素里自然出现一条条等高亮线。"""
-    x0, x1, y0, y1, g = -40.0, 142.0, 330.0, 770.0, 2.0
+def terrace_hill(B, village, D, pts, rng, clusters=(), step=3.0, bottom=314, s_rng=(0.05, 0.075)):
+    """一面梯田山坡（视差卡片，但有真台阶）：pts 是山脊线的屏幕控制点 [(px,row)…]。
+    田埂沿等高线走：靠近山脊的几级跟着山脊弯，越往下越平 → 斜坡读得出来，不再是一片平地。
+    田面朝天受光、田坎朝相机背光。clusters: [(中心px, 中心级, 栋数, px散布, 级散布)] 寨子成簇贴坡。"""
+    m = 5.3 * D / CAM_DIST / 180
+    yD = D - CAM_DIST
+    zc = CAM_Z - D * math.tan(CAM_PITCH)
+    dy = 10 * m
 
-    def zt(x, y):
-        # 在屏幕空间里设计（背景是视差卡片，不是真实地形）：坡面从第 284 行爬到第 238 行，
-        # 每 3 行一级田；田面占 45%、田坎占 55%，田坎朝相机 → 背光的暗线
-        D = y + CAM_DIST
-        t = (D - 390) / 440
-        row = 284 - 46 * t - 6 * noise.noise(Vector((x / 120.0, y / 160.0, 0.3))) \
-            - 2.5 * noise.noise(Vector((x / 35.0, y / 45.0, 1.7)))
-        rq = round(row / 3) * 3
-        rf = 0.55 * rq + 0.45 * row
-        return CAM_Z - D * math.tan(CAM_PITCH) + (180 - rf) * 5.3 * D / CAM_DIST / 180
+    def top(px):
+        for (p0, r0), (p1, r1) in zip(pts, pts[1:]):
+            if p0 <= px <= p1:
+                u = (px - p0) / (p1 - p0)
+                u = u * u * (3 - 2 * u)
+                r = r0 + (r1 - r0) * u
+                break
+        else:
+            r = pts[0][1] if px < pts[0][0] else pts[-1][1]
+        return r + 2.5 * noise.noise(Vector((px / 40.0, D * 0.01, 2))) + 0.8 * noise.noise(Vector((px / 9.0, D * 0.01, 7)))
 
-    nx, ny = int((x1 - x0) / g), int((y1 - y0) / g)
-    verts, faces = [], []
-    for j in range(ny + 1):
-        for i in range(nx + 1):
-            x, y = x0 + i * g, y0 + j * g
-            verts.append(Vector((x, y, zt(x, y))))
-    for j in range(ny):
-        for i in range(nx):
-            q = j * (nx + 1) + i
-            faces.append((q, q + 1, q + nx + 2, q + nx + 1))
-    B.poly("terrace", verts, faces, tint=1.0)
-    # 寨子：沿等高线成排，疏密不匀（三簇），每栋高矮胖瘦不同
-    n = 0
-    for (cx, cy, count, spread) in ((35, 430, 12, 30), (95, 520, 14, 38), (20, 600, 9, 28), (140, 640, 8, 30)):
+    N = max(4, int((bottom - min(r for _, r in pts)) / step))
+
+    def row(px, n):
+        t = top(px)
+        f = n / N
+        return t + (bottom - t) * (0.55 * f + 0.45 * f * f)
+
+    def P(px, n, back=0):
+        return Vector(((px - 320) * m, yD + (N - n + back) * dy, zc + (180 - row(px, n)) * m))
+
+    a, b = int(pts[0][0]), int(pts[-1][0])
+    cols = list(range(a, b + 1, 2))
+    for n in range(N):
+        tv, tf, rv, rf = [], [], [], []
+        for px in cols:
+            p = P(px, n)
+            tv += [p, P(px, n, 1)]
+            q = P(px, n + 1)
+            rv += [p, Vector((p.x, p.y, q.z))]
+        for i in range(len(cols) - 1):
+            k = 2 * i
+            tf.append((k, k + 2, k + 3, k + 1))
+            rf.append((k, k + 1, k + 3, k + 2))
+        B.poly("terrace", tv, tf, tint=rng.choice((0.8, 0.95, 1.1, 1.5)))   # 有的田蓄着水，亮一档
+        B.poly("terrace", rv, rf, tint=0.55)
+    hn = 0
+    for (cpx, cn, count, spx, sn) in clusters:
         for _ in range(count):
-            x = cx + rng.gauss(0, spread)
-            y = cy + rng.gauss(0, spread * 0.8)
-            k = (y + CAM_DIST) / CAM_DIST
-            kit.far_house(village, x, y, zt(x, y + 3), rng, s=k * rng.uniform(0.10, 0.15), lit=(n % 10 == 3))
-            n += 1
+            px = min(max(cpx + rng.gauss(0, spx), a + 4), b - 4)
+            n = min(max(int(round(cn + rng.gauss(0, sn))), 1), N - 1)
+            p = P(px, n, 0.5)
+            kit.far_house(village, p.x, p.y, p.z, rng, s=D / CAM_DIST * rng.uniform(*s_rng), lit=(hn % 9 == 4))
+            hn += 1
 
 
 def needle_tower(B, x, y, z0, H, rng):
@@ -292,7 +309,7 @@ def needle_tower(B, x, y, z0, H, rng):
     lr = 0.0019 * H
     def P(t):
         return Vector((x + lean(t), y, z0 + t * H))
-    for (t, dx, dz) in ((0.80, -0.66, 0.10), (0.80, 0.50, 0.17), (0.66, -0.66, 0.20), (0.58, 0.50, 0.06), (0.905, -0.66, 0.40)):
+    for (t, dx, dz) in ((0.80, -1.3, 0.02), (0.80, 0.9, 0.10), (0.62, -1.3, 0.12)):
         B.cyl("thread_taut", P(t), (x + dx * H, y - 0.05 * H, z0 + dz * H), lr, seg=4)
     # 断线：垂下来，线头散着
     for (t, dx, drop) in ((0.72, 0.10, 0.30), (0.50, -0.09, 0.26)):
@@ -300,14 +317,14 @@ def needle_tower(B, x, y, z0, H, rng):
         for p0, p1 in zip(pts, pts[1:]):
             B.cyl("thread", p0, p1, lr * 1.5, seg=4)
     # 断开的灯骨环：悬在针身周围，各缺一段、各有倾角
-    for (t, rr, a0, a1, tilt) in ((0.50, 0.150, 20, 205, 0.20), (0.385, 0.195, 185, 335, -0.12), (0.625, 0.105, -35, 150, 0.28)):
+    for (t, rr, a0, a1, tilt) in ((0.52, 0.085, 30, 170, 0.25), (0.40, 0.12, 200, 300, -0.15)):
         c = P(t)
         prev = None
         for a in range(a0, a1 + 1, 6):
             th = math.radians(a)
             p = c + Vector((rr * H * math.cos(th), rr * H * math.sin(th), rr * H * math.cos(th) * tilt))
             if prev is not None:
-                B.cyl("wax", prev, p, 0.0042 * H, seg=5, tint=0.8)
+                B.cyl("wax", prev, p, 0.0050 * H * (0.5 + 0.5 * math.sin(math.radians((a - a0) * 180 / max(1, a1 - a0)))) + 0.002 * H, seg=5, tint=0.8)
             prev = p
     return z0 + H
 
@@ -391,6 +408,18 @@ def build_alley(mats, rng):
     kit.house(B, 7.6, 5.0, 5.0, rng, stilt=7.0, floors=(2.2, 2.4), decay=0.6, lit=(False, False),
               ground=-10.5, props=False, door=False, balcony=False, light_out=lights)
 
+    # ---- 中景：寄居巷顺着崖往谷里跌下去的几栋（只露屋顶和上层，一栋比一栋低、远）
+    kit.house(B, 2.2, 4.6, 13.0, rng, stilt=5.0, floors=(2.2, 2.3), decay=0.7, lit=(False, False),
+              ground=-11.5, props=False, door=False, balcony=False, light_out=lights)
+    kit.house(B, -2.4, 4.2, 22.0, rng, stilt=6.0, floors=(2.1, 2.4), decay=0.5, lit=(False, False),
+              ground=-14.6, props=False, door=False, light_out=lights)
+    kit.house(B, 3.4, 4.4, 32.0, rng, stilt=6.0, floors=(2.2, 2.2), decay=0.8, lit=(False, False),
+              ground=-15.2, props=False, door=False, balcony=False, light_out=lights)
+    # ---- 前景：右下一根歪灯杆挂着没点的灯笼，压住右下角
+    B.beam("wood_old", (9.6, -6.0, -1.5), (9.2, -6.0, 3.4), 0.16)
+    B.beam("wood_old", (9.25, -6.0, 3.1), (7.9, -6.0, 3.35), 0.09)
+    kit.lantern(B, 8.0, -6.0, 3.3, rng)
+    kit.chest(B, 9.3, -6.3, -0.6, rng, w=1.0, d=0.6, h=0.6)
     # ---- 前景框（离相机更近、背光压暗）：左下一摞箱笼，右上一角檐口
     kit.chest(B, -9.0, -6.5, -0.6, rng, w=1.2, d=0.7, h=0.7)
     kit.chest(B, -8.8, -6.4, 0.1, rng, w=0.9, d=0.6, h=0.55, rot=0.2)
@@ -405,7 +434,13 @@ def build_alley(mats, rng):
 
     village = kit.Builder("village")
     B2 = kit.Builder("ridges")
-    terraced_slope(B2, village, rng, sp)
+    # 河谷是个“V”：左坡从主楼后面往右下跌，对岸的坡往右上爬，谷底坐雾；后面再垫一道缓肩
+    terrace_hill(B2, village, 880, [(180, 236), (300, 224), (400, 233), (520, 222), (700, 228)], rng,
+                 clusters=((330, 2, 8, 14, 1), (480, 2, 6, 12, 1)), s_rng=(0.03, 0.042))
+    terrace_hill(B2, village, 620, [(250, 286), (330, 268), (420, 246), (520, 226), (700, 214)], rng,
+                 clusters=((450, 4, 12, 14, 1.5), (500, 7, 7, 12, 1.5), (385, 3, 5, 9, 1)), s_rng=(0.04, 0.055))
+    terrace_hill(B2, village, 400, [(120, 204), (240, 218), (320, 246), (400, 278), (470, 300)], rng,
+                 clusters=((268, 6, 10, 11, 2), (322, 6, 6, 9, 1.5)), s_rng=(0.045, 0.065))
 
     def mk(n, px_rng, w_rng, h_rng, p_rng):
         out = []
@@ -413,17 +448,17 @@ def build_alley(mats, rng):
             out.append((rng.uniform(*px_rng), rng.uniform(*w_rng), rng.uniform(*h_rng), rng.uniform(*p_rng), rng.uniform(-0.3, 0.3)))
         return out
     # 近：梯田坡后面的缓肩；中：峰丛（连座、密）；远：峰林（孤峰、疏，谷里坐雾）
-    karst_ridge(B2, 1000, 236, mk(5, (200, 700), (40, 80), (6, 14), (1.6, 2.2)), rng, base_rows=8)
-    karst_ridge(B2, 1500, 226, mk(9, (180, 700), (11, 22), (14, 30), (2.6, 3.6)) + mk(3, (200, 700), (6, 9), (22, 34), (1.2, 1.5)),
-                rng, base_rows=7)
-    karst_ridge(B2, 2400, 214, mk(8, (150, 700), (9, 17), (18, 38), (3.0, 4.0)) + mk(3, (150, 700), (5, 8), (26, 44), (1.2, 1.5)),
-                rng, base_rows=5)
-    karst_ridge(B2, 3600, 203, mk(7, (120, 700), (7, 13), (20, 46), (3.0, 4.0)), rng, base_rows=3)
-    karst_ridge(B2, 5400, 194, mk(6, (100, 700), (6, 10), (18, 52), (3.2, 4.2)), rng, base_rows=2)
+    karst_ridge(B2, 1000, 216, mk(6, (200, 700), (40, 80), (6, 14), (1.6, 2.2)), rng, base_rows=8)
+    karst_ridge(B2, 1500, 208, mk(10, (180, 700), (12, 24), (14, 30), (2.4, 3.4)) + mk(3, (200, 700), (6, 9), (22, 34), (1.2, 1.5)),
+                rng, base_rows=14)
+    karst_ridge(B2, 2400, 198, mk(9, (150, 700), (10, 18), (20, 42), (2.8, 3.8)) + mk(3, (150, 700), (5, 8), (28, 48), (1.2, 1.5)),
+                rng, base_rows=12)
+    karst_ridge(B2, 3600, 188, mk(8, (120, 700), (8, 14), (22, 52), (3.0, 4.0)), rng, base_rows=9)
+    karst_ridge(B2, 5400, 180, mk(7, (100, 700), (7, 11), (20, 58), (3.2, 4.2)), rng, base_rows=6)
     tower = kit.Builder("tower")
     Dt = 8000
-    xt, yt, zb = sp(Dt, 452, 252)
-    _, _, ztop = sp(Dt, 452, 14)
+    xt, yt, zb = sp(Dt, 462, 218)
+    _, _, ztop = sp(Dt, 462, 52)
     needle_tower(tower, xt, yt, zb, ztop - zb, rng)
     return [B, village, B2, tower], lights
 

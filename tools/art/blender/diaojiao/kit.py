@@ -43,7 +43,7 @@ MATS = {
     "bamboo":    dict(base=(0.30, 0.27, 0.22), rough=0.6),       # 灯罩竹骨
     "flame":     dict(base=(0.0, 0.0, 0.0), emit=(1.0, 0.93, 0.80), strength=8.0),  # 塔顶静火
     "mountain":  dict(base=(0.06, 0.065, 0.075), rough=0.9),
-    "terrace":   dict(base=(0.085, 0.10, 0.085), rough=0.35),   # 梯田：田面有水，朝天反光
+    "terrace":   dict(base=(0.050, 0.056, 0.052), rough=0.3),   # 梯田：田面有水，朝天反光
     "ink":       dict(base=(0.004, 0.004, 0.005), rough=0.6),    # 主角纯黑
 }
 
@@ -572,7 +572,7 @@ def far_house(B, x, y, z, rng, s=1.0, lit=False):
     """远村屋：只保留大形（吊脚、屋身、挑檐、起翘屋顶），参数化出不同高矮胖瘦。"""
     w = rng.uniform(3.5, 7.0) * s
     h1 = rng.uniform(2.0, 2.6) * s
-    nf = rng.choice((1, 1, 2, 2, 3))
+    nf = rng.choice((1, 1, 1, 2))
     st = rng.uniform(1.0, 3.5) * s
     d = 4.0 * s
     for i in range(4):
@@ -586,14 +586,14 @@ def far_house(B, x, y, z, rng, s=1.0, lit=False):
             B.box("glow", (0.7 * s, 0.05, 0.6 * s), (x + jit(rng, w / 4), y - 0.55 * s, zz + h1 / 2))
         zz += h1
     # 屋顶：两坡 + 起翘
-    ov = 1.2 * s
-    rz = zz + rng.uniform(1.4, 2.0) * s
+    ov = 1.6 * s
+    rz = zz + rng.uniform(2.0, 2.8) * s
     x0, x1 = x - w / 2 - ov, x + w / 2 + ov
     up = rng.uniform(0.3, 0.7) * s
     xm = (x0 + x1) / 2
     verts = [Vector((x0, y - 1.2 * s, zz + up)), Vector((xm, y - 1.2 * s, zz)), Vector((x1, y - 1.2 * s, zz + up)),
              Vector((x1 - 0.6 * s, y + d / 2, rz)), Vector((xm, y + d / 2, rz)), Vector((x0 + 0.6 * s, y + d / 2, rz))]
-    B.poly("tile", verts, [(0, 1, 4, 5), (1, 2, 3, 4)], tint=tint_of(rng, 0.2))
-    B.box("tile", (w, 0.3 * s, 0.3 * s), (x, y + d / 2, rz), tint=0.9)
+    B.poly("tile", verts, [(0, 1, 4, 5), (1, 2, 3, 4)], tint=0.5 * (1 + jit(rng, 0.2)))
+    B.box("tile", (w, 0.3 * s, 0.3 * s), (x, y + d / 2, rz), tint=0.45)
     if rng.random() < 0.5:
         lantern(B, x + w / 3, y - 1.0 * s, zz, rng, r=0.25 * s, h=0.5 * s)
