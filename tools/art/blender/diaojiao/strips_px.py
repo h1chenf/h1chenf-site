@@ -16,7 +16,11 @@ from PIL import Image, ImageFilter
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pixelize as PZ  # noqa: E402
 
-FOG = np.array([0.505, 0.532, 0.600])
+FOG = np.array([0.510, 0.535, 0.596])
+PPM = 640 / 18.8                   # 约 34 px/m
+SECT_X0 = {"village": -2.0}        # 长图左边在场景里的 X（米），同 strips.SECTIONS
+# 村子三级街面（同 village.py 的 Z_A/Z_B/Z_C 和两段石阶）
+VILLAGE_TIERS = ((-2.0, 1.65, 0.0, 0.0), (1.65, 4.0, 0.0, 1.35), (4.0, 28.15, 1.35, 1.35), (28.15, 29.6, 1.35, 2.35), (29.6, 40.0, 2.35, 2.35))
 
 
 def load(path):
@@ -56,7 +60,7 @@ def far_layer(path):
     return quantize(base, alpha, 12 if tower.any() else 24)
 
 
-def near_layer(path, ground_row, mist=True, haze=None, glow=0.0):
+def near_layer(path, ground_row, mist=True, haze=None, glow=0.0, calm=None, pocket=None):
     rgb, a, depth = load(path)
     alpha = a > 0.5
     rgb = np.where(alpha[..., None], rgb / np.maximum(a[..., None], 1e-4), 0)
@@ -76,6 +80,34 @@ def near_layer(path, ground_row, mist=True, haze=None, glow=0.0):
         vn = 0.75 + 0.5 * PZ.vnoise(H, W, 60, 11)
         m = np.where(D > 72, np.clip(t * 0.55 * vn, 0, 0.8), 0)[..., None]
         out = out * (1 - m) + (FOG + 0.03) * m
+    if calm:
+        # 干净活动区（08 §2.3）：比铺面门口更靠里的东西（铺子里的货架、后墙、院坝里的杂物）往里越远越“糊成大块”：
+        # 向自己的局部平均靠拢，保留冷暖和大明暗，去掉碎纹；分色以后是平涂的色块，不是虚焦
+        pm = (np.clip(np.dstack([out * alpha[..., None], alpha.astype(np.float32)]), 0, 1) * 255).astype(np.uint8)
+        bl = np.asarray(Image.fromarray(pm, "RGBA").filter(ImageFilter.GaussianBlur(calm[2])), np.float32) / 255
+        mean = bl[..., :3] / np.maximum(bl[..., 3:4], 1e-3)
+        k = (np.clip((D - calm[0]) / calm[1], 0, 1) * calm[3])[..., None]
+        out = out * (1 - k) + mean * k
+    if pocket:
+        # 干净活动区（08 §2.3）：脚底线往上 96px、主角身后的那一带，明度向局部平均收拢（只压明度反差，冷暖和饱和度不动），
+        # 柱子、货架、铺面的明暗不再把这一带切碎；灯和亮窗不动。pocket = (台地分段 [(x0, x1, z0, z1) 米], 保留的反差比例)
+        segs, keepc = pocket
+        gx = np.arange(W, dtype=np.float32) / PPM + SECT_X0["village"]
+        gz = np.zeros(W, np.float32)
+        for (xa, xb, za, zb) in segs:
+            t = np.clip((gx - xa) / max(xb - xa, 1e-3), 0, 1)
+            gz = np.where((gx >= xa) & (gx <= xb), za + (zb - za) * t, gz)
+        feet = ground_row - gz * PPM * 0.9945
+        rr = np.arange(H, dtype=np.float32)[:, None]
+        wgt = np.clip((rr - (feet[None, :] - 110)) / 14, 0, 1) * (rr <= feet[None, :] + 2)
+        V = out.max(-1)
+        lampish = (out[..., 0] > 0.8) & (out[..., 0] - out[..., 2] > 0.3)
+        m8 = (np.clip(np.dstack([V * alpha, alpha.astype(np.float32)]), 0, 1) * 255).astype(np.uint8)
+        blv = np.asarray(Image.fromarray(m8, "LA").filter(ImageFilter.GaussianBlur(9)), np.float32) / 255
+        Vm = blv[..., 0] / np.maximum(blv[..., 1], 1e-3)
+        k = wgt * (D > 61.15) * alpha * ~lampish * (1 - keepc)
+        Vn = V + (Vm - V) * k
+        out = out * (Vn / np.maximum(V, 1e-3))[..., None]
     if glow:
         # 灯晕：亮着的灯和窗周围一圈暖光，照在后面的木头和墙上（分色以后是两三级台阶，不是糊的泛光）
         lit = (alpha & (out[..., 0] > 0.8) & (out[..., 0] - out[..., 2] > 0.3)).astype(np.uint8) * 255
@@ -108,7 +140,8 @@ def main():
         else:
             img = near_layer(os.path.join(src, f), ground[sect], mist=(grp == "back" and sect != "village"),
                              haze=(62.5, 9.0, 0.86) if name == "village_back" else None,
-                             glow=2.2 if grp in ("front", "over") else 0.0)
+                             glow=2.2 if grp in ("front", "over") else 0.0,
+                             pocket=(VILLAGE_TIERS, 0.42) if name == "village_front" else None)
             if name == "village_fg":      # 前景压边：整体压暗（08 §2.1 前景 0.5–1.5 附近）
                 img[..., :3] = (img[..., :3].astype(np.float32) * 0.42).astype(np.uint8)
         Image.fromarray(img, "RGBA").save(os.path.join(dst, name + ".png"))

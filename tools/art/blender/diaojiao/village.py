@@ -28,6 +28,7 @@ kit.MATS.update({
     "steel":    dict(base=(0.160, 0.170, 0.180), rough=0.25),   # 刀口、砂轮轴
     "leaf":     dict(base=(0.030, 0.050, 0.034), rough=0.9),    # 老黄葛树的叶团
     "bamboo_g": dict(base=(0.034, 0.052, 0.030), rough=0.7),    # 竹
+    "path_v":   dict(base=(0.205, 0.218, 0.243), rough=0.5),     # 村里的石板路：比巷子里的亮一档、少映一点身后的暗楼
     "deck":     dict(base=(0.110, 0.092, 0.080), rough=0.25),    # 桥面板：踩得发白的湿木
     "chili":    dict(base=(0.110, 0.035, 0.028), rough=0.7),    # 檐下的干辣椒串（压暗的褐红，面积很小）
     "corn":     dict(base=(0.200, 0.140, 0.055), rough=0.8),    # 檐下晾的苞谷（低饱和土黄）
@@ -46,7 +47,7 @@ X_END = 39.5
 YF = -9.0    # 路面前沿：镜头俯 6°，路面从脚底线往镜头这边再铺 8 米，在画面上是脚下约 28px 的一条湿石板带
 
 
-def slabs(B, rng, x0, x1, z, y1=1.2):
+def slabs(B, rng, x0, x1, z, y1=1.2, mat="path"):
     """湿青石板路面：大块石板成组变化（不铺碎纹），零星积水映着天和灯。"""
     y = YF
     while y < y1 - 0.01:
@@ -58,11 +59,11 @@ def slabs(B, rng, x0, x1, z, y1=1.2):
             w = rng.uniform(0.9, 2.3)
             xa, xb = max(x, x0), min(x + w, x1)
             if xb - xa > 0.06:
-                B.box("path", (xb - xa - 0.015, d - 0.02, 0.25), ((xa + xb) / 2, y + d / 2, z - 0.125 + kit.jit(rng, 0.005)),
+                B.box(mat, (xb - xa - 0.015, d - 0.02, 0.25), ((xa + xb) / 2, y + d / 2, z - 0.125 + kit.jit(rng, 0.005)),
                       rot=(kit.jit(rng, 0.003), kit.jit(rng, 0.003), 0), tint=1 + kit.jit(rng, 0.1))
             x += w
         y += d
-    B.box("path", (x1 - x0, y1 - YF, 0.1), ((x0 + x1) / 2, (y1 + YF) / 2, z - 0.06), tint=0.5)      # 石板缝：只比板面暗一档，不留黑缝
+    B.box(mat, (x1 - x0, y1 - YF, 0.1), ((x0 + x1) / 2, (y1 + YF) / 2, z - 0.06), tint=0.5)      # 石板缝：只比板面暗一档，不留黑缝
     for k in range(max(1, int((x1 - x0) / 4.5))):       # 积水：不规则的浅洼，贴着石板面
         cx, cy = rng.uniform(x0 + 1.2, max(x0 + 1.3, x1 - 1.2)), rng.uniform(YF + 1.2, -0.6)
         rx, ry, n = rng.uniform(0.7, 1.5), rng.uniform(0.6, 1.3), 9
@@ -75,7 +76,7 @@ def slabs(B, rng, x0, x1, z, y1=1.2):
 
 def tier(B, rng, x0, x1, z, y_back=5.6):
     """一级台地：路面石板（YF…1.2）+ 屋前院坝（到 y_back）+ 正面堡坎一直砌到画面底。"""
-    slabs(B, rng, x0, x1, z)
+    slabs(B, rng, x0, x1, z, mat="path_v")   # 村里两边是楼，逆光被挡、倒影偏暗：用更亮、更糙的石板，顶面才到得了 V4.5（08 §2.1）
     B.box("path", (x1 - x0, y_back - 1.2, 0.2), ((x0 + x1) / 2, (y_back + 1.2) / 2, z - 0.1), tint=0.62)
     yw = YF - 0.25
     zz, row = z - 0.26, 0                      # 堡坎：错缝条石，越往下越湿越暗（08 §2.1 地面本体 1.2–2.8）
@@ -101,20 +102,19 @@ def stairs(B, rng, x0, x1, z0, z1):
     run = (x1 - x0) / n
     for i in range(n):
         zt = z0 + (z1 - z0) * (i + 1) / n
-        B.box("path", (run + 0.02, 1.2 - YF, 0.14), (x0 + run * (i + 0.5), (1.2 + YF) / 2, zt - 0.07), tint=1 + kit.jit(rng, 0.1))
+        B.box("path_v", (run + 0.02, 1.2 - YF, 0.14), (x0 + run * (i + 0.5), (1.2 + YF) / 2, zt - 0.07), tint=1 + kit.jit(rng, 0.1))
         B.box("stone_dark", (run + 0.02, 1.4 - YF, zt + 9), (x0 + run * (i + 0.5), (1.4 + YF) / 2 - 0.1, zt - 0.14 - (zt + 9) / 2))
         if rng.random() < 0.4:
             kit.moss_clump(B, x0 + run * i, YF - 0.1, zt - 0.1, rng, n=2, size=0.06)
 
 
-def rail_h(B, rng, x0, x1, z, y, h=0.85):
-    """横栏：扶手 + 两道横档 + 稀疏立柱。人站的那一带（脚上 96px）不放密竖棂（08 §2.3 干净活动区）。"""
-    for (zz, r) in ((h, 0.07), (h * 0.55, 0.045), (0.14, 0.055)):
-        B.beam("wood", (x0, y, z + zz), (x1, y, z + zz), r, tint=kit.tint_of(rng))
-    n = max(2, round((x1 - x0) / 1.25) + 1)
-    for i in range(n):
-        x = x0 + (x1 - x0) * i / (n - 1)
-        B.beam("wood", (x, y, z), (x, y, z + h + 0.06), 0.08, tint=kit.tint_of(rng, 0.2))
+def rail_h(B, rng, x0, x1, z, y, h=0.85, posts=None):
+    """横栏：一根扶手 + 一道地栿，立柱只落在给定位置（默认两头）。人站的那一带（脚上 96px）不放密竖棂和多道横线（08 §2.3 干净活动区）。
+    用发灰的老木：衬在雨雾前面反差小。"""
+    for (zz, r) in ((h, 0.06), (0.12, 0.05)):
+        B.beam("wood_old", (x0, y, z + zz), (x1, y, z + zz), r, tint=1.5)
+    for x in (posts if posts is not None else (x0, x1)):
+        B.beam("wood_old", (x, y, z), (x, y, z + h + 0.05), 0.07, tint=1.5)
 
 
 def road_lamp(B, rng, x, z, y=1.35, lights=None):
@@ -639,19 +639,19 @@ def bridge(B, OV, BK, rng, x0, x1, z, lights):
     n = 9
     posts = [xa + 0.2 + (xb - xa - 0.4) * i / (n - 1) for i in range(n)]
     for i, px in enumerate(posts):
-        B.beam("wood", (px, 1.25, z), (px, 1.25, z + 2.75), 0.16, tint=kit.tint_of(rng))
-        if i % 2 == 0:
+        if i % 2 == 0:       # 里外两排柱子对齐：正面看只有 5 根，廊里人站的那一带留给雨雾（08 §2.3 干净活动区）
+            B.beam("wood", (px, 1.25, z), (px, 1.25, z + 2.75), 0.16, tint=kit.tint_of(rng))
             OV.beam("wood", (px, -2.5, z), (px, -2.5, z + 2.75), 0.15, tint=kit.tint_of(rng))
             for sx in (-1, 1):
                 if 0 <= i + sx < n:
                     OV.beam("wood", (px, -2.5, z + 2.2), (px + sx * 0.5, -2.5, z + 2.66), 0.06)
         for sx in (-1, 1):
-            if 0 <= i + sx < n:
+            if i % 2 == 0 and 0 <= i + sx < n:
                 B.beam("wood", (px, 1.25, z + 2.2), (px + sx * 0.5, 1.25, z + 2.66), 0.06)
     for (Bq, y) in ((B, 1.25), (OV, -2.5)):
         Bq.box("wood", (xb - xa + 0.5, 0.16, 0.2), ((xa + xb) / 2, y, z + 2.72), tint=kit.tint_of(rng))
     B.box("wood", (xb - xa, 0.12, 0.1), ((xa + xb) / 2, 1.25, z + 2.2), tint=0.9)
-    rail_h(B, rng, xa + 0.3, xb - 0.3, z, 1.2, h=0.85)
+    rail_h(B, rng, xa + 0.3, xb - 0.3, z, 1.2, h=0.85, posts=[p for i, p in enumerate(posts) if i % 2 == 0])
     B.box("wood_old", (xb - xa - 0.6, 0.4, 0.06), ((xa + xb) / 2, 0.95, z + 0.45), tint=0.9)      # 靠里的一条长凳
     # 屋面：通檐一道，上面三座桥亭
     zr = kit.roof(B, xa - 0.9, xb + 0.9, -3.5, -0.6, z + 2.78, 0.30, rng, decay=0.35, upturn=0.75)
@@ -676,12 +676,12 @@ def bridge(B, OV, BK, rng, x0, x1, z, lights):
         if edge:
             lights.append(("spill", lx, -2.2, z + 1.9))
     # 名签：一张纸一个名字，长短不齐，挂在梁下高处（不进人头以下那条干净带），越靠塔的一头越密
-    for row_y, row_z in ((1.1, z + 2.62), (0.35, z + 2.68), (-0.4, z + 2.7)):
+    for row_y, row_z in ((1.1, z + 2.62), (0.35, z + 2.68)):
         x = xa + 0.4
         while x < xb - 0.3:
-            L = rng.uniform(0.22, 0.62)
+            L = rng.uniform(0.16, 0.42)             # 短签：下沿不低于人头上方半米
             B.box("paper", (0.08, 0.01, L), (x, row_y, row_z - 0.12 - L / 2), rot=(0, kit.jit(rng, 0.06), 0), tint=rng.uniform(0.6, 1.0))
-            x += rng.uniform(0.1, 0.36) * (1.35 - 0.7 * (x - xa) / (xb - xa))
+            x += rng.uniform(0.16, 0.5) * (1.35 - 0.7 * (x - xa) / (xb - xa))
     # 记事先生：廊心靠里，矮桌、一摞册子、一盏小灯、笔架
     dx0 = xc - 1.0
     B.box("wood_old", (0.9, 0.5, 0.06), (dx0 + 0.6, 0.45, z + 0.5))

@@ -350,7 +350,7 @@ def main():
             S.sun("fill", (math.radians(f[0]), 0, math.radians(f[1])), f[2], (0.84, 0.88, 1.0), angle=0.5)
         sc.world.node_tree.nodes["Background"].inputs["Strength"].default_value = float(os.environ.get("AMB", "1.15"))
     else:
-        S.sun("rim", (math.radians(-60), 0, math.radians(200)), 1.2, (0.75, 0.8, 0.9), angle=0.2)
+        S.sun("rim", (math.radians(-60), 0, math.radians(200)), 1.7, (0.75, 0.8, 0.9), angle=0.2)
     if mode == "far":
         render_groups(sc, groups, out_dir, "far", FAR_W, 360, 0.0, 0)
     else:
