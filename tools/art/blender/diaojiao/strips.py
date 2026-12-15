@@ -132,15 +132,13 @@ def build_alley(rng):
                                           (-2.4, 4.2, 22.0, 6.0, (2.1, 2.4), 0.5, -14.6, True), (3.4, 4.4, 32.0, 6.0, (2.2, 2.2), 0.8, -15.2, False)):
         kit.house(BK, x, w, y, rng, stilt=st, floors=fl, decay=dc, lit=(False, False), ground=g, props=False, door=False,
                   balcony=bal, light_out=lights)
-    # 前景压边：歪灯杆、箱笼、一角檐口
+    # 前景压边：歪灯杆、箱笼（原来画面上沿还有一片前景檐口，底下没有房子托着，像飘在半空，已删）
     FG.beam("wood_old", (9.6, -6.0, -1.5), (9.2, -6.0, 3.4), 0.16)
     FG.beam("wood_old", (9.25, -6.0, 3.1), (7.9, -6.0, 3.35), 0.09)
     kit.lantern(FG, 8.0, -6.0, 3.3, rng)
     kit.chest(FG, 9.3, -6.3, -0.6, rng, w=1.0, d=0.6, h=0.6)
     kit.chest(FG, -9.0, -6.5, -0.6, rng, w=1.2, d=0.7, h=0.7)
     kit.chest(FG, -8.8, -6.4, 0.1, rng, w=0.9, d=0.6, h=0.55, rot=0.2)
-    kit.roof(FG, 6.5, 14.0, -9.0, -5.0, 8.1, 0.45, rng, decay=0.6)
-    kit.lantern(FG, 7.6, -9.6, 8.0, rng)
     return {"front": [F], "back": [BK], "fg": [FG]}, lights
 
 

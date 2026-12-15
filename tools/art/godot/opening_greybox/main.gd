@@ -191,6 +191,10 @@ func _process(delta: float) -> void:
 
 	if title_t < 0.0 and player.position.x > Level.TITLE_X:
 		title_t = 0.0
+	elif title_t >= 0.0 and player.position.x < Level.TITLE_X - 400.0:
+		# 往回走离开崖边路：题字收起来，别一路跟回寄居巷
+		title_t = -1.0
+		title.modulate.a = 0.0
 	if title_t >= 0.0:
 		title_t += delta
 		title.modulate.a = _step_alpha(title_t / 1.6, 6.0)
