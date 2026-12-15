@@ -1,0 +1,161 @@
+"""3D 渲染 → 640×360 像素画面（雾、天、云、雨、分色）
+
+  python pixelize.py alley.exr out_dir/
+
+输入是 scene.py 出的多层 EXR（Combined / Depth / Position，像素原生 640×360、无抗锯齿）。
+做的事都在“镜头空间”里，对应 Godot 里视差层 + 屏幕后处理能做到的：
+  1. 天空：冷灰渐变 + 大块低频云（docs/08：远景托底 V 3.5–6.0）
+  2. 距离雾：按深度分层，远山一层比一层淡（Bierstadt 式空气透视）
+  3. 谷雾：远村台地之间横向雾带
+  4. 烛塔：雾里留住白（V 7–8.2），云横穿塔腰；塔顶火保持全图最亮
+  5. 雨：远近两层 1px 雨丝 + 路面溅点（避开主角周围的干净活动区）
+  6. 分色：中位切分到有限色数，不抖动（抖动只该出现在雾和光边）
+"""
+import os
+import sys
+
+import numpy as np
+import OpenEXR
+from PIL import Image
+
+CAM_DIST = 60.0
+
+
+def load(path):
+    f = OpenEXR.File(path, separate_channels=True)
+    out = {}
+    for p in f.parts:
+        for k, v in p.channels.items():
+            out[k.split(".", 1)[1]] = np.asarray(v.pixels, dtype=np.float32)
+    rgb = np.stack([out["Combined.R"], out["Combined.G"], out["Combined.B"]], -1)
+    pos = np.stack([out["Position.X"], out["Position.Y"], out["Position.Z"]], -1)
+    return rgb, out["Depth.Z"], pos
+
+
+def to_srgb(a):
+    a = np.clip(a, 0, 1)
+    return np.where(a <= 0.0031308, a * 12.92, 1.055 * np.power(a, 1 / 2.4) - 0.055)
+
+
+def to_lin(a):
+    return np.where(a <= 0.04045, a / 12.92, ((a + 0.055) / 1.055) ** 2.4)
+
+
+def vnoise(h, w, scale, seed, octaves=3):
+    """简单值噪声（低频云、雾带用）。"""
+    rng = np.random.default_rng(seed)
+    out = np.zeros((h, w), np.float32)
+    amp, tot = 1.0, 0.0
+    for o in range(octaves):
+        gh, gw = max(2, int(h / scale) + 2), max(2, int(w / scale) + 2)
+        g = rng.random((gh, gw)).astype(np.float32)
+        im = Image.fromarray((g * 255).astype(np.uint8)).resize((w + int(scale), h + int(scale)), Image.BICUBIC)
+        out += amp * np.asarray(im, np.float32)[:h, :w] / 255
+        tot += amp
+        amp *= 0.5
+        scale /= 2
+    return out / tot
+
+
+def main():
+    exr, out_dir = sys.argv[1], sys.argv[2]
+    os.makedirs(out_dir, exist_ok=True)
+    rgb, depth, pos = load(exr)
+    H, W = depth.shape
+    rows = np.arange(H, dtype=np.float32)[:, None] / H
+    sky = depth > 1e6
+
+    # ---- 1. 天空（sRGB 里设计，再转线性合成）
+    top = np.array([0.36, 0.385, 0.42])
+    hor = np.array([0.56, 0.585, 0.61])
+    grad = top + (hor - top) * np.clip(rows / 0.7, 0, 1)[..., None]
+    clouds = vnoise(H, W, 90, 3)
+    streak = vnoise(H, W // 4, 30, 5)            # 横向拉长的云
+    streak = np.asarray(Image.fromarray((streak * 255).astype(np.uint8)).resize((W, H), Image.BICUBIC), np.float32) / 255
+    cl = np.clip((clouds * 0.6 + streak * 0.4 - 0.45) * 2.2, 0, 1)
+    sky_srgb = grad * (1 - 0.10 * cl[..., None]) + 0.05 * (1 - cl[..., None]) * (rows < 0.5)[..., None]
+    fog_srgb = np.array([0.52, 0.55, 0.585])
+    fog_lin = to_lin(fog_srgb)
+
+    # ---- 2. 距离雾（对数分层）
+    D = np.where(sky, 1e9, depth)
+    fog = np.clip(0.11 * np.log(np.maximum(D, CAM_DIST) / CAM_DIST) + 0.02, 0, 0.8)
+    fog[D < 64] = 0                                       # 活动层与前景不加雾
+    tower = (D > 6500) & ~sky
+    fog[tower] = 0.22
+    lin = rgb * (1 - fog[..., None]) + fog_lin * fog[..., None]
+    out = to_srgb(lin)
+    out[sky] = sky_srgb[sky]
+    # 烛塔：唯一允许突破远景上限的大体量地标（V 7.0–8.2）
+    out[tower] = np.clip(out[tower] * 1.10 + 0.05, 0, 0.86)
+    # 塔顶静火：全图最亮的一点，不受雾影响（peak_flame，V≈9.8）
+    flame = tower & (rgb.max(-1) > 1.5)
+    out[flame] = (1.0, 0.96, 0.86)
+
+    # ---- 3. 谷雾：远村台地之间的横向雾带（只盖在活动层后面）
+    band_noise = vnoise(H, W, 60, 11)
+    mist = np.zeros((H, W), np.float32)
+    for r0, wdt, a in ((288, 10, 0.65), (270, 4, 0.3), (259, 4, 0.28), (248, 4, 0.26), (226, 7, 0.3)):
+        mist += a * np.exp(-((np.arange(H)[:, None] - r0) / wdt) ** 2)
+    mist = np.clip(mist * (0.55 + 0.6 * band_noise), 0, 0.9)
+    behind = (D > 200) & ~tower
+    m = np.where(behind, mist, 0)[..., None]
+    out = out * (1 - m) + (fog_srgb + 0.03) * m
+
+    # ---- 4. 云横穿塔腰（只盖远景：塔和远山）
+    waist = np.exp(-((np.arange(H)[:, None] - 150) / 9) ** 2) * (0.5 + 0.7 * vnoise(H, W, 40, 21))
+    waist2 = np.exp(-((np.arange(H)[:, None] - 196) / 7) ** 2) * (0.4 + 0.6 * vnoise(H, W, 30, 22))
+    cw = np.clip(waist * 0.8 + waist2 * 0.6, 0, 0.85)
+    cw = np.where(D > 3000, cw, 0)[..., None]
+    out = out * (1 - cw) + (fog_srgb + 0.04) * cw
+
+    out = np.clip(out, 0, 1)
+    base = (out * 255).astype(np.uint8)
+
+    # ---- 6. 分色（先分色再下雨：雨是独立的一层 VFX）
+    q = Image.fromarray(base).quantize(colors=56, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+    px = np.asarray(q.convert("RGB")).copy()
+    # 火与灯（高饱和暖色、塔顶火）不参与分色，保住极亮配额里的颜色
+    b = base.astype(np.float32) / 255
+    mx, mn = b.max(-1), b.min(-1)
+    keep = ((mx - mn) / np.maximum(mx, 1e-3) > 0.3) & (mx > 0.45) | (mx > 0.93)
+    px[keep] = base[keep]
+
+    # ---- 5. 雨：两层 1px 雨丝（略斜），活动带里稀一些
+    rng = np.random.default_rng(42)
+    rain = px.astype(np.float32)
+    for n, (lo, hi), alpha, col in ((520, (4, 8), 0.11, 0.80), (110, (10, 16), 0.18, 0.86)):
+        for _ in range(n):
+            x0, y0 = rng.integers(0, W), rng.integers(-20, H)
+            L = rng.integers(lo, hi)
+            if 200 < y0 < 300 and rng.random() < 0.6:     # 活动带留干净
+                continue
+            for t in range(L):
+                y, x = y0 + t, x0 - t // 6
+                if 0 <= y < H and 0 <= x < W:
+                    rain[y, x] = rain[y, x] * (1 - alpha) + 255 * col * alpha
+    # 路面溅点：活动层顶边
+    for _ in range(70):
+        x = rng.integers(0, W)
+        col_d = depth[:, x]
+        ys = np.where((col_d < 64) & (pos[:, x, 2] > -0.05) & (pos[:, x, 2] < 0.05))[0]
+        if len(ys):
+            y = ys.min()
+            rain[y, x] = rain[y, x] * 0.5 + 255 * 0.85 * 0.5
+            if x + 1 < W and rng.random() < 0.5:
+                rain[y - 1, x + 1] = rain[y - 1, x + 1] * 0.6 + 255 * 0.8 * 0.4
+    final = np.clip(rain, 0, 255).astype(np.uint8)
+
+    Image.fromarray(final).save(os.path.join(out_dir, "native_640x360.png"))
+    Image.fromarray(final).resize((W * 3, H * 3), Image.NEAREST).save(os.path.join(out_dir, "x3.png"))
+    Image.fromarray(base).resize((W * 3, H * 3), Image.NEAREST).save(os.path.join(out_dir, "x3_no_rain.png"))
+    # 去灯检查 / 眯眼测试用的小图
+    Image.fromarray(final).resize((160, 90), Image.BOX).resize((640, 360), Image.NEAREST).save(
+        os.path.join(out_dir, "squint_160x90.png"))
+    v = np.asarray(Image.fromarray(final).convert("L"), np.float32) / 25.5
+    print("明度 V(0-10): 中位 %.1f  P5 %.1f  P95 %.1f  >8.8 占比 %.2f%%" % (
+        np.median(v), np.percentile(v, 5), np.percentile(v, 95), 100 * (v > 8.8).mean()))
+
+
+if __name__ == "__main__":
+    main()
