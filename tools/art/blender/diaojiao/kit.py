@@ -41,6 +41,7 @@ MATS = {
     "bamboo":    dict(base=(0.30, 0.27, 0.22), rough=0.6),       # 灯罩竹骨
     "flame":     dict(base=(0.0, 0.0, 0.0), emit=(1.0, 0.93, 0.80), strength=8.0),  # 塔顶静火
     "mountain":  dict(base=(0.06, 0.065, 0.075), rough=0.9),
+    "terrace":   dict(base=(0.085, 0.10, 0.085), rough=0.35),   # 梯田：田面有水，朝天反光
     "ink":       dict(base=(0.004, 0.004, 0.005), rough=0.6),    # 主角纯黑
 }
 

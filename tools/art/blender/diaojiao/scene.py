@@ -118,6 +118,99 @@ def mountain_ridge(B, y, z_base, height, x0, x1, seed, step):
     B.poly("mountain", verts, faces, tint=1.0)
 
 
+def karst_ridge(B, D, row_base, peaks, rng, base_rows=6, x_px=(-40, 700), arch_at=None):
+    """一层喀斯特山影（西南峰林 / 峰丛），按屏幕像素设计再换算到世界坐标。
+
+    不是正弦山：每座峰是“陡壁 + 圆顶”的塔形或笋形，两侧坡度不对称，带肩台；
+    峰与峰之间留出低谷让雾坐进去。peaks: [(中心px, 半宽px, 高rows, 形状指数, 偏斜)]
+      形状指数 p：3–4 = 塔形（壁陡顶圆）；1.2–1.6 = 笋形（尖）
+    arch_at: (中心px, 半宽px, 高rows) 加一座天生桥（山体上透天的洞）。
+    """
+    k = D / CAM_DIST
+    m = 5.3 * k / 180                       # 1 屏幕像素 = 多少米（该距离上）
+    y = D - CAM_DIST
+    zc = CAM_Z - D * math.tan(CAM_PITCH)
+
+    def Z(row):
+        return zc + (180 - row) * m
+
+    def X(px):
+        return (px - 320) * m
+
+    def height(px):
+        h = base_rows * (0.6 + 0.4 * noise.noise(Vector((px / 90.0, D * 0.01, 0))))
+        for (pc, pw, ph, p, skew) in peaks:
+            u = (px - pc) / (pw * (1 + skew if px > pc else 1 - skew))
+            if abs(u) < 1:
+                # 每座峰自己的起伏：壁上有凹凸、顶不是正圆
+                wob = 1 + 0.10 * noise.noise(Vector((px / 6.0, pc, 5))) + 0.08 * noise.noise(Vector((px / 2.5, pc, 9)))
+                v = ph * (1 - abs(u) ** p) * wob
+                # 肩台：半山腰一小段平台
+                if 0.45 < abs(u) < 0.62 and p > 2:
+                    v = ph * (1 - 0.45 ** p) * 0.98 - (abs(u) - 0.45) * ph * 0.25
+                h = max(h, v + base_rows * 0.5)
+        return h + 0.6 * noise.noise(Vector((px / 7.0, D * 0.02, 3)))
+
+    verts, faces = [], []
+    a, b = x_px
+    n = b - a
+    for i in range(n + 1):
+        px = a + i
+        verts.append(Vector((X(px), y, Z(row_base) - 400 * m)))
+        verts.append(Vector((X(px), y, Z(row_base - height(px)))))
+    for i in range(n):
+        q = 2 * i
+        faces.append((q, q + 2, q + 3, q + 1))
+    B.poly("mountain", verts, faces, tint=1.0)
+    if arch_at:      # 天生桥：两条石腿 + 一道拱，中间透天
+        pc, pw, ph = arch_at
+        for sgn in (-1, 1):
+            B.poly("mountain", [Vector((X(pc + sgn * pw), y - 1, Z(row_base + 4))), Vector((X(pc + sgn * pw * 0.55), y - 1, Z(row_base + 4))),
+                                Vector((X(pc + sgn * pw * 0.45), y - 1, Z(row_base - ph * 0.7))), Vector((X(pc + sgn * pw * 0.9), y - 1, Z(row_base - ph * 0.8)))],
+                   [(0, 1, 2, 3)])
+        B.poly("mountain", [Vector((X(pc - pw * 0.95), y - 1, Z(row_base - ph * 0.72))), Vector((X(pc + pw * 0.95), y - 1, Z(row_base - ph * 0.72))),
+                            Vector((X(pc + pw * 0.6), y - 1, Z(row_base - ph))), Vector((X(pc - pw * 0.3), y - 1, Z(row_base - ph * 1.08)))],
+               [(0, 1, 2, 3)])
+
+
+def terraced_slope(B, village, rng, sp):
+    """河谷对岸：梯田坡（等高线一圈圈的田埂）+ 坡上的吊脚楼寨子。
+    真高度场量化成台阶，田面朝天受光、田坎背光 → 像素里自然出现一条条等高亮线。"""
+    x0, x1, y0, y1, g = -40.0, 142.0, 330.0, 770.0, 2.0
+
+    def zt(x, y):
+        # 在屏幕空间里设计（背景是视差卡片，不是真实地形）：坡面从第 284 行爬到第 238 行，
+        # 每 3 行一级田；田面占 45%、田坎占 55%，田坎朝相机 → 背光的暗线
+        D = y + CAM_DIST
+        t = (D - 390) / 440
+        row = 284 - 46 * t - 6 * noise.noise(Vector((x / 120.0, y / 160.0, 0.3))) \
+            - 2.5 * noise.noise(Vector((x / 35.0, y / 45.0, 1.7)))
+        rq = round(row / 3) * 3
+        rf = 0.55 * rq + 0.45 * row
+        return CAM_Z - D * math.tan(CAM_PITCH) + (180 - rf) * 5.3 * D / CAM_DIST / 180
+
+    nx, ny = int((x1 - x0) / g), int((y1 - y0) / g)
+    verts, faces = [], []
+    for j in range(ny + 1):
+        for i in range(nx + 1):
+            x, y = x0 + i * g, y0 + j * g
+            verts.append(Vector((x, y, zt(x, y))))
+    for j in range(ny):
+        for i in range(nx):
+            q = j * (nx + 1) + i
+            faces.append((q, q + 1, q + nx + 2, q + nx + 1))
+    B.poly("terrace", verts, faces, tint=1.0)
+    # 寨子：沿等高线成排，疏密不匀（三簇），每栋高矮胖瘦不同
+    n = 0
+    for (cx, cy, count, spread) in ((35, 430, 12, 30), (95, 520, 14, 38), (20, 600, 9, 28), (140, 640, 8, 30)):
+        for _ in range(count):
+            x = cx + rng.gauss(0, spread)
+            y = cy + rng.gauss(0, spread * 0.8)
+            k = (y + CAM_DIST) / CAM_DIST
+            kit.far_house(village, x, y, zt(x, y + 3), rng, s=k * rng.uniform(0.10, 0.15), lit=(n % 10 == 3))
+            n += 1
+
+
 def candle_tower(B, x, y, z0, H, rng):
     """烛塔：巨大白烛烧穿残破纸灯罩。H = 塔高（米）。
     剪影三段：略收分白柱 / 腰上一圈宽的残破笼环 / 顶上一圈窄沿 + 一点静火。"""
@@ -290,30 +383,22 @@ def build_alley(mats, rng):
                 CAM_Z - D * math.tan(CAM_PITCH) + (180 - row) / 180 * 5.3 * D / CAM_DIST)
 
     village = kit.Builder("village")
-    n = 0
-    for tier in range(5):                     # 对岸坡地：五级台地，越高越远
-        D = 420 + tier * 90
-        k = D / CAM_DIST
-        row0 = 276 - tier * 9
-        px = rng.uniform(250, 300)
-        while px < 700:
-            x, y, z = sp(D, px, row0 + rng.uniform(-3, 3))
-            kit.far_house(village, x, y + rng.uniform(-20, 20), z, rng, s=k * rng.uniform(0.11, 0.17),
-                          lit=(n % 9 == 4 and tier < 3))
-            n += 1
-            px += rng.uniform(14, 30) * (1 - tier * 0.08)
-        # 台地挡土（一条暗坡，房子站在上面）
-        xa, ya, za = sp(D, 240, row0 + 2)
-        xb, _, zb = sp(D, 720, row0 + 2)
-        village.poly("mountain", [Vector((xa, ya + 30, za)), Vector((xb, ya + 30, za)),
-                                  Vector((xb, ya + 30, za - 60 * k)), Vector((xa, ya + 30, za - 60 * k))],
-                     [(0, 1, 2, 3)], tint=1.0)
     B2 = kit.Builder("ridges")
-    for i, (D, row, amp) in enumerate(((900, 246, 10), (1400, 232, 14), (2200, 218, 18), (3400, 204, 20), (5200, 190, 24))):
-        k = D / CAM_DIST
-        _, y, z = sp(D, 320, row)
-        pxm = 5.3 * D / CAM_DIST / 180       # 1 屏幕行 = 多少米
-        mountain_ridge(B2, y, z, amp * pxm, -11 * k, 11 * k, i + 1.0, 2.5 * pxm)
+    terraced_slope(B2, village, rng, sp)
+
+    def mk(n, px_rng, w_rng, h_rng, p_rng):
+        out = []
+        for _ in range(n):
+            out.append((rng.uniform(*px_rng), rng.uniform(*w_rng), rng.uniform(*h_rng), rng.uniform(*p_rng), rng.uniform(-0.3, 0.3)))
+        return out
+    # 近：梯田坡后面的缓肩；中：峰丛（连座、密）；远：峰林（孤峰、疏，谷里坐雾）
+    karst_ridge(B2, 1000, 236, mk(5, (200, 700), (40, 80), (6, 14), (1.6, 2.2)), rng, base_rows=8)
+    karst_ridge(B2, 1500, 226, mk(9, (180, 700), (11, 22), (14, 30), (2.6, 3.6)) + mk(3, (200, 700), (6, 9), (22, 34), (1.2, 1.5)),
+                rng, base_rows=7)
+    karst_ridge(B2, 2400, 214, mk(8, (150, 700), (9, 17), (18, 38), (3.0, 4.0)) + mk(3, (150, 700), (5, 8), (26, 44), (1.2, 1.5)),
+                rng, base_rows=5)
+    karst_ridge(B2, 3600, 203, mk(7, (120, 700), (7, 13), (20, 46), (3.0, 4.0)), rng, base_rows=3)
+    karst_ridge(B2, 5400, 194, mk(6, (100, 700), (6, 10), (18, 52), (3.2, 4.2)), rng, base_rows=2)
     tower = kit.Builder("tower")
     Dt = 8000
     xt, yt, zb = sp(Dt, 470, 250)
