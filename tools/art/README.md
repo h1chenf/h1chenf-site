@@ -31,7 +31,9 @@ bash tools/art/setup.sh --no-test  # 只安装
 
 | 目录 | 内容 | 怎么跑 |
 |---|---|---|
-| `godot/opening_greybox/` | 开场灰盒（08 §6 Stage 1）：题词 → 修锁铺翻窗 → 寄居巷 → 坡地村落 → 出村栈道见针塔亮题，约 35 秒能走完。色块占位，主角用 `protagonist_v1.glb`；视差系数、镜头、雨量都是可调变量。A/D 走、空格跳（窗边 = 翻窗）、J 挥刀、R 重来 | `tools/art/bin/godot --path tools/art/godot/opening_greybox`；自动走一遍加 `-- --demo`，存关键截图用 `-- --capture 输出目录` |
+| `godot/opening_greybox/` | 开场可玩段，约 30 秒：题词 → 灯芯家亮着的窗、翻窗 → 寄居巷 → 坡地村落 → 出寨门走崖边路见针塔亮题。画面全部用定稿资产拼：寄居巷、崖边路和六层远景是 `blender/diaojiao/strips.py` 从 3D 场景渲染的分层长图，村落是 `concept/hub_layers.py` 把 Fable 版据点图拆出来的层，都放在 `art/`。主角用 `protagonist_v1.glb`。A/D 走、空格跳、J 挥刀、R 重来 | `tools/art/bin/godot --path tools/art/godot/opening_greybox`；自动走一遍加 `-- --demo`，存关键截图用 `-- --capture 输出目录`；重新生成图层跑同目录 `build_art.sh` |
+| `blender/diaojiao/strips.py` / `strips_px.py` | 把 3D 场景渲染成横向卷轴用的分层长图（活动层正交、后排和远景透视，各层透明底），再加雾分色成 PNG | 见 `godot/opening_greybox/build_art.sh` |
+| `concept/hub_layers.py` + `concept/hub_src/` | 据点「坡地村落 Fable 版」的绘制脚本和拆层脚本（去掉原图的天、旧塔、画里的主角和左端的敞开铺面） | 同上 |
 | `godot/pixel_lab/` | 第 0 阶段 3D 转像素测试场：几何体小人、60px 高度、黑色活扣引线（挥刀拉紧瞬间闪亮）、雨巷/修锁铺背景 | `tools/art/bin/godot --path tools/art/godot/pixel_lab -- --capture 输出目录`；拼对照图用同目录 `make_sheets.py` |
 | `blender/diaojiao/` | 开局寄居巷：吊脚楼模块化构件 `kit.py`、开局雨巷场景 `scene.py`（V 形梯田河谷、喀斯特峰林、针塔）、`pixelize.py`（雾/雨/分色到 640×360）、`export_controls.py`（给 ComfyUI 的底图/深度/线稿） | 需要 `pip install bpy==5.3.1 OpenEXR numpy`；`python scene.py alley out.exr` → `python pixelize.py out.exr 输出目录/` |
 | `blender/protagonist/` | 主角「无面送行人」第一版模型 `protagonist_v1.glb`（约 500 面、18 骨、idle/run/swing），`scene.py` 默认把它放进雨巷；可用环境变量 `TAPER_HERO_GLB` 换别的模型 | 生成它的脚本 `protagonist_v1.py` 当时只留在一个临时会话里，没能入库；以后改主角直接在 Blender 里改或重写生成脚本 |

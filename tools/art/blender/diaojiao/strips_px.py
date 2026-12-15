@@ -1,0 +1,99 @@
+"""strips.py 渲染出的分层 EXR → 透明底像素 PNG（雾、分色），给 Godot 当视差层。
+
+  python strips_px.py <EXR 目录> <输出目录>
+
+远景层（far_*.exr）直接用 pixelize.atmosphere：和开局雨巷那张图同一套天、距离雾、谷雾、塔腰云。
+活动层 / 后排（alley_* / road_*）只做距离雾和崖下的脚雾，不动近处的颜色。
+雨不烘进图里（游戏里另下）。每层单独分色，暖光和塔顶火不参与分色。
+"""
+import os
+import sys
+
+import numpy as np
+import OpenEXR
+from PIL import Image
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import pixelize as PZ  # noqa: E402
+
+FOG = np.array([0.52, 0.55, 0.585])
+
+
+def load(path):
+    f = OpenEXR.File(path, separate_channels=True)
+    ch = {}
+    for p in f.parts:
+        for k, v in p.channels.items():
+            ch[k.split(".", 1)[1]] = np.asarray(v.pixels, dtype=np.float32)
+    rgb = np.stack([ch["Combined.R"], ch["Combined.G"], ch["Combined.B"]], -1)
+    return rgb, ch["Combined.A"], ch["Depth.Z"]
+
+
+def quantize(base, alpha, colors):
+    """分色（不抖动）；高饱和暖色和极亮像素保留原色。"""
+    q = np.asarray(Image.fromarray(base).quantize(colors=colors, method=Image.Quantize.MEDIANCUT,
+                                                  dither=Image.Dither.NONE).convert("RGB")).copy()
+    b = base.astype(np.float32) / 255
+    mx, mn = b.max(-1), b.min(-1)
+    keep = ((mx - mn) / np.maximum(mx, 1e-3) > 0.3) & (mx > 0.45) | (mx > 0.93)
+    q[keep] = base[keep]
+    return np.dstack([q, (alpha * 255).astype(np.uint8)])
+
+
+def far_layer(path):
+    rgb, a, depth = load(path)
+    alpha = a > 0.5
+    rgb = np.where(alpha[..., None], rgb / np.maximum(a[..., None], 1e-4), 0)
+    depth = np.where(alpha, depth, 1e10)
+    out, tower, _ = PZ.atmosphere(rgb, depth)
+    base = (np.clip(out, 0, 1) * 255).astype(np.uint8)
+    base[~alpha] = (133, 140, 149)
+    return quantize(base, alpha, 12 if tower.any() else 24)
+
+
+def near_layer(path, ground_row, mist=True):
+    rgb, a, depth = load(path)
+    alpha = a > 0.5
+    rgb = np.where(alpha[..., None], rgb / np.maximum(a[..., None], 1e-4), 0)
+    H, W = depth.shape
+    D = np.where(alpha, depth, PZ.CAM_DIST)
+    fog = np.clip(0.11 * np.log(np.maximum(D, PZ.CAM_DIST) / PZ.CAM_DIST) + 0.02, 0, 0.8)
+    fog[D < 64] = 0
+    lin = rgb * (1 - fog[..., None]) + PZ.to_lin(FOG) * fog[..., None]
+    out = PZ.to_srgb(lin)
+    if mist:
+        # 崖下那几栋的脚泡在雾里：从地面线往下 38 行渐浓（只管 75 米以外的）
+        rr = np.broadcast_to(np.arange(H, dtype=np.float32)[:, None], (H, W))
+        t = np.clip((rr - (ground_row - 38)) / 38, 0, 1)
+        t = t * t * (3 - 2 * t)
+        vn = 0.75 + 0.5 * PZ.vnoise(H, W, 60, 11)
+        m = np.where(D > 72, np.clip(t * 0.55 * vn, 0, 0.8), 0)[..., None]
+        out = out * (1 - m) + (FOG + 0.03) * m
+    base = (np.clip(out, 0, 1) * 255).astype(np.uint8)
+    base[~alpha] = (60, 62, 66)
+    return quantize(base, alpha, 48)
+
+
+def main():
+    src, dst = sys.argv[1], sys.argv[2]
+    os.makedirs(dst, exist_ok=True)
+    # 天：一张不动的底图（atmosphere 对“全是天”的画面的输出）
+    sky, _, _ = PZ.atmosphere(np.zeros((360, 640, 3), np.float32), np.full((360, 640), 1e10, np.float32))
+    Image.fromarray((np.clip(sky, 0, 1) * 255).astype(np.uint8)).quantize(colors=10, dither=Image.Dither.NONE).convert("RGB").save(
+        os.path.join(dst, "sky.png"))
+    ground = {"alley": 60 + 303, "road": 303}      # 主角脚底所在行（含上方多渲染的行）
+    for f in sorted(os.listdir(src)):
+        if not f.endswith(".exr"):
+            continue
+        name = f[:-4]
+        sect, grp = name.split("_", 1)
+        if sect == "far":
+            img = far_layer(os.path.join(src, f))
+        else:
+            img = near_layer(os.path.join(src, f), ground[sect], mist=(grp == "back"))
+        Image.fromarray(img, "RGBA").save(os.path.join(dst, name + ".png"))
+        print(name, img.shape[1], "x", img.shape[0], int((img[..., 3] > 0).sum()), "px")
+
+
+if __name__ == "__main__":
+    main()
