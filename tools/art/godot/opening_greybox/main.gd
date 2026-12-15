@@ -1,6 +1,6 @@
 extends Node2D
 ## 《烛城》开场可玩段：约 30 秒能走的一段，画面用已定稿的资产拼。
-##   题词 → 灯芯家亮着的窗（「我只能再救你一次。」）→ 翻窗落进寄居巷 → 进坡地村落、上两段石阶
+##   灯芯家亮着的窗（「我只能再救你一次。」）→ 翻窗落进寄居巷 → 进坡地村落、上两段石阶
 ##   → 出寨门走崖边路（没有战斗），河谷和针塔打开，亮题。
 ## 画面来源见 level.gd / backdrop.gd；这里只管流程、镜头、雨和字。没有战斗、没有声音。
 ##
@@ -28,13 +28,12 @@ var backdrop: CanvasLayer
 var rain: Node2D
 var ui: CanvasLayer
 var black: ColorRect
-var epigraph: Label
 var line_label: Label
 var hint_label: Label
 var title: Label
 
 var cam: Vector2 = Vector2(Level.CAM_MIN, 0.0)   # 镜头左上角（世界像素）
-var state: String = "intro"
+var state: String = "wake"
 var state_t: float = 0.0
 var lead: float = 0.0
 var title_t: float = -1.0
@@ -53,9 +52,9 @@ func _ready() -> void:
 	if ci >= 0 and ci + 1 < args.size():
 		capture_dir = args[ci + 1]
 		DirAccess.make_dir_recursive_absolute(capture_dir)
-		_shots = [[240.0, "01_翻窗出来"], [700.0, "02_寄居巷"], [1120.0, "03_巷口进村"], [1420.0, "04_茶摊晒坪"],
-			[1700.0, "05_送行亭廊桥"], [1960.0, "06_磨刀铺"], [2140.0, "07_上街寨门"], [2420.0, "08_出村"],
-			[2700.0, "09_崖边路"], [2960.0, "10_见塔亮题"], [3280.0, "11_路尽头"]]
+		_shots = [[240.0, "01_翻窗出来"], [700.0, "02_寄居巷"], [1120.0, "03_巷口进村"], [1400.0, "04_茶摊晒坪"],
+			[1620.0, "05_送行亭"], [1830.0, "06_风雨廊桥"], [2060.0, "07_磨刀铺"], [2300.0, "08_灯笼铺寨门"], [2590.0, "09_出村"],
+			[2870.0, "10_崖边路"], [3130.0, "11_见塔亮题"], [3450.0, "12_路尽头"]]
 
 	backdrop = Backdrop.new()
 	add_child(backdrop)
@@ -123,8 +122,6 @@ func _build_ui() -> void:
 	black.size = VIEW
 	ui.add_child(black)
 	var ink: Color = Color(0.74, 0.74, 0.71)
-	epigraph = _label("莫怪这座城终年落雨。\n人死了，影子便贴上白塔，\n活人忘去一分，它便能往上走一寸，\n直到走进塔顶那盏火里。\n\n你若来送行，看过一眼便走吧。\n留得久了，人走不了，影子也走不了。",
-		16, ink, Rect2(0, 0, 640, 360), HORIZONTAL_ALIGNMENT_CENTER)
 	line_label = _label("灯芯：「我只能再救你一次。」", 16, Color(0.90, 0.84, 0.72), Rect2(0, 318, 640, 30), HORIZONTAL_ALIGNMENT_CENTER)
 	line_label.visible = false
 	hint_label = _label("A / D 走    空格 跳    J 挥刀", 12, Color(0.62, 0.62, 0.60), Rect2(0, 338, 640, 20), HORIZONTAL_ALIGNMENT_CENTER)
@@ -152,18 +149,6 @@ func _input(e: InputEvent) -> void:
 	if k != null and k.physical_keycode == KEY_F2:
 		level.front.visible = not level.front.visible
 		return
-	if state == "intro":
-		if state_t > 0.6:
-			_set_state("wake")
-		get_viewport().set_input_as_handled()
-
-
-func _set_state(s: String) -> void:
-	state = s
-	state_t = 0.0
-	if s == "wake":
-		epigraph.visible = false
-		line_label.visible = true
 
 
 ## 翻窗：从灯芯家亮着的那扇格窗翻出来，落到巷子里（一小段演出）。
@@ -192,14 +177,11 @@ func _landed() -> void:
 func _process(delta: float) -> void:
 	state_t += delta
 	match state:
-		"intro":
-			black.modulate.a = 1.0
-			if state_t > (2.5 if demo else 14.0):
-				_set_state("wake")
 		"wake":
-			# 黑屏淡开，镜头停在她亮着的窗上；那句话说完，他翻窗出来
-			black.modulate.a = _step_alpha(1.0 - state_t / 1.2, 6.0)
-			if state_t > (2.2 if demo else 3.4):
+			# 开场没有黑场字幕：直接从她亮着的窗开始（半秒淡入），画面亮了那句话才出来，说完他翻窗出来
+			black.modulate.a = _step_alpha(1.0 - state_t / 0.5, 6.0)
+			line_label.visible = state_t > 0.7
+			if state_t > (2.4 if demo else 3.6):
 				line_label.visible = false
 				_vault()
 		"play":
@@ -224,7 +206,7 @@ func _place_camera(snap: bool, delta: float = 0.0) -> void:
 	var px: float = player.position.x
 	lead = lerpf(lead, float(player.facing) * 18.0, 1.0 - exp(-3.0 * delta))
 	var tx: float = clampf(px - hero_screen_x + lead, Level.CAM_MIN, Level.CAM_MAX)
-	var ty: float = -40.0 * smoothstep(1000.0, 1200.0, px) - 40.0 * smoothstep(2540.0, 2740.0, px)
+	var ty: float = -40.0 * smoothstep(1000.0, 1200.0, px) - 40.0 * smoothstep(2710.0, 2910.0, px)
 	var target: Vector2 = Vector2(tx, ty)
 	cam = target if snap else cam.lerp(target, 1.0 - exp(-cam_follow * delta))
 	var c: Vector2 = cam.round()
@@ -259,8 +241,8 @@ func _capture_tick(delta: float) -> void:
 	if not demo:
 		return
 	if capture_dir != "":
-		if state == "intro" and state_t > 1.0 and not FileAccess.file_exists(capture_dir.path_join("00_题词.png")):
-			_snap("00_题词")
+		if state == "wake" and state_t > 1.5 and not FileAccess.file_exists(capture_dir.path_join("00_开场_亮窗.png")):
+			_snap("00_开场_亮窗")
 		while not _shots.is_empty() and player.position.x >= float(_shots[0][0]) and state == "play":
 			var s: Array = _shots.pop_front()
 			_snap(str(s[1]))

@@ -31,7 +31,7 @@ CAM_DIST, CAM_PITCH, CAM_Z = S.CAM_DIST, S.CAM_PITCH, S.CAM_Z
 SECTIONS = {
     "alley": dict(x0=-10.5, x1=26.0, pad_top=60, pad_bottom=0),
     "road": dict(x0=-1.0, x1=38.0, pad_top=0, pad_bottom=60),
-    "village": dict(x0=-2.0, x1=33.6, pad_top=100, pad_bottom=0),
+    "village": dict(x0=-2.0, x1=38.6, pad_top=100, pad_bottom=0),
 }
 FAR_W = 1680   # 远景层宽度（设计像素 -520 … 1160）
 
@@ -289,10 +289,16 @@ def render_groups(sc, groups, out_dir, name, W, H, xc, shift_rows, ortho_groups=
         for b in builders:
             objs[g] += b.flush(MATS)
     sc.render.film_transparent = True
+    only = os.environ.get("ONLY")          # 调试用：只渲染某一层
     for g in groups:
+        if only and g != only:
+            continue
         for gg, lst in objs.items():
             for o in lst:
                 o.hide_render = gg != g
+        for o in bpy.data.objects:
+            if o.type == "LIGHT" and o.name.startswith("bk_"):
+                o.hide_render = g != "back"
         for o in list(bpy.data.objects):
             if o.type == "CAMERA":
                 bpy.data.objects.remove(o)
@@ -320,11 +326,21 @@ def main():
         groups, lights = village.build(rng)
     else:
         groups, lights = build_road(rng)
+    skip = os.environ.get("SKIP_LIGHTS", "").split(",")   # 调试用：关掉某类灯
     for L in lights:
+        pre = ""
+        if (L[1][0] if L[0] == "back" else L[0]) in skip or (L[0] == "back" and "back" in skip) or (not isinstance(L[0], str) and "lamp" in skip):
+            continue
+        if L[0] == "back":            # 后排屋里的灯：只在渲染后排那一层时亮，别隔着（被隐藏的）墙照到街上
+            pre, L = "bk_", L[1]
         if L[0] == "spill":
-            S.point("spill", L[1:], 25, (1.0, 0.55, 0.22), 0.4)
+            S.point(pre + "spill", L[1:], 25, (1.0, 0.55, 0.22), 0.4)
+        elif L[0] == "dim":           # 路灯：只在脚边留一小圈暖光
+            S.point(pre + "dim", L[1:], 7, (1.0, 0.6, 0.3), 0.3)
+        elif L[0] == "shop":          # 敞开铺面里的灯：比屋里的补光弱，别把土墙照成一片橙
+            S.point(pre + "shop", L[1:], 60, (1.0, 0.66, 0.38), 0.3)
         else:
-            S.point("lamp", L, 120, (1.0, 0.6, 0.3), 0.15)
+            S.point(pre + "lamp", L, 120, (1.0, 0.6, 0.3), 0.15)
     S.sun("rim", (math.radians(-60), 0, math.radians(200)), 1.2, (0.75, 0.8, 0.9), angle=0.2)
     if mode == "far":
         render_groups(sc, groups, out_dir, "far", FAR_W, 360, 0.0, 0)

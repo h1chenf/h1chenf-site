@@ -30,13 +30,18 @@ def load(path):
 
 
 def quantize(base, alpha, colors):
-    """分色（不抖动）；高饱和暖色和极亮像素保留原色。"""
-    q = np.asarray(Image.fromarray(base).quantize(colors=colors, method=Image.Quantize.MEDIANCUT,
-                                                  dither=Image.Dither.NONE).convert("RGB")).copy()
+    """分色（不抖动）；高饱和暖色和极亮像素保留原色。
+    色板只从“不透明、且不保留原色”的像素里取：不然灯光多的图层里，色板全被暖色占了，
+    浅灰的石面会被就近并到土黄上去。"""
     b = base.astype(np.float32) / 255
     mx, mn = b.max(-1), b.min(-1)
     keep = ((mx - mn) / np.maximum(mx, 1e-3) > 0.3) & (mx > 0.45) | (mx > 0.93)
-    q[keep] = base[keep]
+    q = base.copy()
+    sel = (alpha > 0) & ~keep
+    if sel.any():
+        px = base[sel][None, :, :]
+        q[sel] = np.asarray(Image.fromarray(px).quantize(colors=colors, method=Image.Quantize.MEDIANCUT,
+                                                         dither=Image.Dither.NONE).convert("RGB"))[0]
     return np.dstack([q, (alpha * 255).astype(np.uint8)])
 
 
@@ -94,6 +99,8 @@ def main():
         else:
             img = near_layer(os.path.join(src, f), ground[sect], mist=(grp == "back" and sect != "village"),
                              haze=(64.5, 12.0, 0.62) if name == "village_back" else None)
+            if name == "village_fg":      # 前景压边：整体压暗（08 §2.1 前景 0.5–1.5 附近）
+                img[..., :3] = (img[..., :3].astype(np.float32) * 0.6).astype(np.uint8)
         Image.fromarray(img, "RGBA").save(os.path.join(dst, name + ".png"))
         print(name, img.shape[1], "x", img.shape[0], int((img[..., 3] > 0).sum()), "px")
 

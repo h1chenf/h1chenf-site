@@ -11,7 +11,7 @@ const HeroActor: GDScript = preload("res://hero_actor.gd")
 
 var actor: Node2D
 var facing: int = 1
-var control_locked: bool = false            # 题词、翻窗等演出期间不收输入
+var control_locked: bool = false            # 翻窗等演出期间不收输入
 var demo: bool = false                      # 自动往右走（录屏 / 截图用）
 var swinging: bool = false
 var _coyote: float = 0.0

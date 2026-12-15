@@ -7,30 +7,31 @@ extends Node2D
 
 const G: float = 300.0                      # 寄居巷地面（主角脚底）
 const VIL_X: float = 1112.0                 # 村落长图左边（village.py 的 x=0 在世界 x=1180，图从 x=-2 米开始）
-const ROAD_X: float = 2196.0                # 崖边路长图左边
+const ROAD_X: float = 2366.0                # 崖边路长图左边
 const ROAD_G: float = 220.0                 # 崖边路地面 = 村子上街
 const START: Vector2 = Vector2(158, G)      # 翻窗后的落脚点
 const WINDOW: Vector2 = Vector2(125, 238)   # 灯芯家亮着的那扇格窗（窗台）
-const TITLE_X: float = 2820.0               # 走到这里亮题
-const END_X: float = 3296.0                 # 塌方挡路
+const TITLE_X: float = 2990.0               # 走到这里亮题
+const END_X: float = 3466.0                 # 塌方挡路
 const CAM_MIN: float = 37.0                 # 镜头最左：正好是开局雨巷那一屏的构图
-const CAM_MAX: float = 2884.0
+const CAM_MAX: float = 3054.0
 
 ## 地面折线 (x, y)。石阶在画里是一级一级的，碰撞用斜面（误差 3px 以内）。
 const GROUND: Array[Vector2] = [
-	Vector2(-40, 300), Vector2(1236, 300), Vector2(1316, 254), Vector2(1968, 254), Vector2(2018, 220), Vector2(3600, 220),
+	Vector2(-40, 300), Vector2(1236, 300), Vector2(1316, 254), Vector2(2138, 254), Vector2(2188, 220), Vector2(3800, 220),
 ]
 
 ## [文件, 世界 x, 世界 y, 视差系数, 对齐点 x（镜头中心在这里时和活动层对齐）, 在主角前面?]
 const LAYERS: Array[Array] = [
 	["alley_back", 0.0, G - 363.0, 0.86, 621.0, false],
 	["road_back", ROAD_X, ROAD_G - 303.0, 0.80, ROAD_X + 664.0, false],
-	["village_back", VIL_X, G - 403.0, 0.90, VIL_X + 606.0, false],
+	["village_back", VIL_X, G - 403.0, 0.90, VIL_X + 691.0, false],
 	["alley_front", 0.0, G - 363.0, 1.0, 0.0, false],
 	["village_front", VIL_X, G - 403.0, 1.0, 0.0, false],
 	["road_front", ROAD_X, ROAD_G - 303.0, 1.0, 0.0, false],
 	["alley_fg", 0.0, G - 363.0, 1.12, 621.0, true],
 	["village_over", VIL_X, G - 403.0, 1.0, 0.0, true],
+	["village_fg", VIL_X, G - 403.0, 1.10, VIL_X + 700.0, true],
 ]
 
 var back: Node2D        # 主角身后的层
@@ -58,7 +59,7 @@ func _ready() -> void:
 	var fill: ColorRect = ColorRect.new()
 	fill.color = Color(0.105, 0.11, 0.125)
 	fill.position = Vector2(-400, G + 30)
-	fill.size = Vector2(4400, 400)
+	fill.size = Vector2(4600, 400)
 	for L: Array in LAYERS:
 		var s: Sprite2D = Sprite2D.new()
 		s.texture = load_tex(str(L[0]))
