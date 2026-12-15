@@ -27,6 +27,17 @@ bash tools/art/setup.sh --no-test  # 只安装
 
 产物默认在 `/tmp/taper-smoke`。
 
+## 已有的美术脚本（12-14 / 12-15，均为暂定方向的工作稿）
+
+| 目录 | 内容 | 怎么跑 |
+|---|---|---|
+| `godot/pixel_lab/` | 第 0 阶段 3D 转像素测试场：几何体小人、60px 高度、黑色活扣引线（挥刀拉紧瞬间闪亮）、雨巷/修锁铺背景 | `tools/art/bin/godot --path tools/art/godot/pixel_lab -- --capture 输出目录`；拼对照图用同目录 `make_sheets.py` |
+| `blender/diaojiao/` | 开局寄居巷：吊脚楼模块化构件 `kit.py`、开局雨巷场景 `scene.py`（V 形梯田河谷、喀斯特峰林、针塔）、`pixelize.py`（雾/雨/分色到 640×360）、`export_controls.py`（给 ComfyUI 的底图/深度/线稿） | 需要 `pip install bpy==5.3.1 OpenEXR numpy`；`python scene.py alley out.exr` → `python pixelize.py out.exr 输出目录/` |
+| `blender/protagonist/` | 主角「无面送行人」第一版模型 `protagonist_v1.glb`（约 500 面、18 骨、idle/run/swing），`scene.py` 默认把它放进雨巷；可用环境变量 `TAPER_HERO_GLB` 换别的模型 | 生成它的脚本 `protagonist_v1.py` 当时只留在一个临时会话里，没能入库；以后改主角直接在 Blender 里改或重写生成脚本 |
+| `concept/tower_silhouettes.py` | 烛塔 8 个剪影方向（用户已选 ⑦ 针塔） | `python3 tools/art/concept/tower_silhouettes.py 输出.png` |
+
+渲染出的图不进仓库，放在项目文件 `art-tools/` 下（`3d-alley-v1/`、`pixel-lab-phase0/`、`protagonist-v1/`、`tower-design/`）。
+
 ## Tripo3D
 
 密钥只从环境变量 `TRIPO_API_KEY` 读，**不要贴进聊天或提交进仓库**。在 claude.ai 云端环境设置里配置（环境变量或网络密钥），新会话生效。云端网络还需要放行 `openapi.tripo3d.com`（以及首次下载模型时提示被拦的文件域名）。
