@@ -1,0 +1,22 @@
+; 《烛城》3D 转像素测试场（第 0 阶段，几何体小人）
+; 原生画布 640×360（docs/08 第 1.1 节基准视口），窗口整数倍放大、最近邻。
+config_version=5
+
+[application]
+config/name="Taper Pixel Lab"
+run/main_scene="res://main.tscn"
+
+[display]
+window/size/viewport_width=640
+window/size/viewport_height=360
+window/size/window_width_override=1920
+window/size/window_height_override=1080
+window/stretch/mode="viewport"
+window/stretch/scale_mode="integer"
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/canvas_textures/default_texture_filter=0
+anti_aliasing/quality/msaa_2d=0
+anti_aliasing/quality/msaa_3d=0

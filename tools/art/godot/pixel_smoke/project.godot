@@ -1,0 +1,14 @@
+; Godot 4.6 管线冒烟测试工程：运行时加载 GLB → 低分辨率 SubViewport + Nearest → 截帧存 PNG
+config_version=5
+
+[application]
+config/name="Taper Pixel Smoke"
+run/main_scene="res://smoke.tscn"
+
+[display]
+window/size/viewport_width=256
+window/size/viewport_height=256
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+textures/canvas_textures/default_texture_filter=0
