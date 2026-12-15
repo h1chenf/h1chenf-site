@@ -336,12 +336,23 @@ def main():
         if L[0] == "spill":
             S.point(pre + "spill", L[1:], 25, (1.0, 0.55, 0.22), 0.4)
         elif L[0] == "dim":           # 路灯：只在脚边留一小圈暖光
-            S.point(pre + "dim", L[1:], 7, (1.0, 0.6, 0.3), 0.3)
+            S.point(pre + "dim", L[1:], 11, (1.0, 0.6, 0.3), 0.3)
         elif L[0] == "shop":          # 敞开铺面里的灯：比屋里的补光弱，别把土墙照成一片橙
             S.point(pre + "shop", L[1:], 60, (1.0, 0.66, 0.38), 0.3)
         else:
             S.point(pre + "lamp", L, 120, (1.0, 0.6, 0.3), 0.15)
-    S.sun("rim", (math.radians(-60), 0, math.radians(200)), 1.2, (0.75, 0.8, 0.9), angle=0.2)
+    if mode == "village":
+        # 村子用高一点的天光（从左前上方斜下来）：屋面和路面受光发亮，檐下和廊里落进阴影，立面才有起伏；
+        # 低角度的平光会把所有面照成一个灰
+        k = [float(v) for v in os.environ.get("KEY", "45,-30,1.7").split(",")]
+        S.sun("key", (math.radians(k[0]), 0, math.radians(k[1])), k[2], (0.86, 0.90, 1.0), angle=0.35)
+        # 再补一道从镜头这边斜进来的低角度天光：钻到檐下，把立面、铺面和村民托亮一档（规范：中景立面 V2.5–4.8）
+        f = [float(v) for v in os.environ.get("FILL", "72,-35,1.4").split(",")]
+        if f[2] > 0:
+            S.sun("fill", (math.radians(f[0]), 0, math.radians(f[1])), f[2], (0.92, 0.93, 1.0), angle=0.5)
+        sc.world.node_tree.nodes["Background"].inputs["Strength"].default_value = float(os.environ.get("AMB", "1.15"))
+    else:
+        S.sun("rim", (math.radians(-60), 0, math.radians(200)), 1.2, (0.75, 0.8, 0.9), angle=0.2)
     if mode == "far":
         render_groups(sc, groups, out_dir, "far", FAR_W, 360, 0.0, 0)
     else:

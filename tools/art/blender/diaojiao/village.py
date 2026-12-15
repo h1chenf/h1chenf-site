@@ -4,17 +4,19 @@
   三级坡地（低街 0 / 中街 +1.35 / 上街 +2.35 米）、两段石阶、山涧上的风雨廊桥；
   ③茶摊 ⑨晒坪蓝靛布和老黄葛树 ②送行亭 ④廊桥名签和记事先生 ⑤磨刀铺 ⑥灯笼铺 ⑦守箱老人和寨门；
   每家一块不识字也看得懂的幌子；NPC 是低模小人（淡靛蓝 / 麻色，和纯黑主角拉开）。
+v3（层次 + 构件 + 村民）：高角度天光、后排泡进冷雾；从古建构件里转译了风铎、飞檐角、斜格窗棂、脊刹（一根针两根线）、
+  瓦猫（脊兽）、鱼梆、望柱栏杆、须弥座、墀头、影壁（针眼纹）、石幢、出水石嘴、土地龛；村民见 villagers.py。
 v2（美化）：风雨廊桥做成全村主景（石墩、层层挑出的伸臂木、三座重檐桥亭）；后排吊脚楼压低、
   留出天和山涧的缺口；铺面加土墙、货架、门板、檐下挂的苞谷和灯；坡下探上来的屋顶和竹子做前景。
   颜色守 docs/08 §4.1「暖褐土灰 + 琥珀灯光 + 蓝靛布」：暖色只来自灯和灯照到的土墙。
 坐标：X 向右（0 = 原图第 280 列，1 米 ≈ 34 像素），Y 朝画面里，主角走在 y = -1 这条线上。
-NPC 造型还是占位级的低模，只保证剪影和位置对。
 """
 import math
 
 from mathutils import Vector
 
 import kit
+import villagers as V
 
 # 村子专用的几种材质（线性底色；明度对照 docs/08 §2.1：NPC 比主角亮、比墙暗或接近）
 kit.MATS.update({
@@ -26,6 +28,7 @@ kit.MATS.update({
     "steel":    dict(base=(0.160, 0.170, 0.180), rough=0.25),   # 刀口、砂轮轴
     "leaf":     dict(base=(0.030, 0.050, 0.034), rough=0.9),    # 老黄葛树的叶团
     "bamboo_g": dict(base=(0.034, 0.052, 0.030), rough=0.7),    # 竹
+    "chili":    dict(base=(0.110, 0.035, 0.028), rough=0.7),    # 檐下的干辣椒串（压暗的褐红，面积很小）
     "corn":     dict(base=(0.200, 0.140, 0.055), rough=0.8),    # 檐下晾的苞谷（低饱和土黄）
     "water":    dict(base=(0.230, 0.250, 0.260), rough=0.2),    # 跌水的白
 })
@@ -53,6 +56,11 @@ def tier(B, rng, x0, x1, z, y_back=5.6):
         y += d
     B.box("dark_in", (x1 - x0, 3.8, 0.1), ((x0 + x1) / 2, -0.7, z - 0.2))
     B.box("path", (x1 - x0, y_back - 1.2, 0.2), ((x0 + x1) / 2, (y_back + 1.2) / 2, z - 0.1), tint=0.7)
+    x = x0                                     # 街沿石：一条受光发亮的边，把路面和堡坎分开（08 §2.1 地面顶边最亮）
+    while x < x1:
+        w = min(rng.uniform(0.9, 1.7), x1 - x)
+        B.box("stone", (w - 0.03, 0.16, 0.13), (x + w / 2, -2.66, z - 0.055), tint=(1 + kit.jit(rng, 0.12)) * 1.75)
+        x += w
     zz, row = z - 0.28, 0                      # 堡坎：错缝条石，一行一行砌到画面底
     while zz > -3.2:
         hh = rng.uniform(0.26, 0.36)
@@ -62,8 +70,8 @@ def tier(B, rng, x0, x1, z, y_back=5.6):
             xa, xb = max(x, x0), min(x + w, x1)
             if xb - xa > 0.08:
                 B.box("stone_dark", (xb - xa - 0.03, 0.5, hh - 0.03), ((xa + xb) / 2, -2.85 + kit.jit(rng, 0.03), zz - hh / 2),
-                      tint=(1 + kit.jit(rng, 0.4)) * (1.25 if row == 0 else 1.0))
-                if rng.random() < 0.08:
+                      tint=(1 + kit.jit(rng, 0.35)) * (1.15 if row == 0 else max(0.42, 0.78 - 0.07 * row)))
+                if rng.random() < (0.3 if row < 2 else 0.1):
                     kit.moss_clump(B, (xa + xb) / 2, -3.08, zz - 0.02, rng, n=3, size=0.07)
             x += w
         zz -= hh
@@ -92,41 +100,164 @@ def road_lamp(B, rng, x, z, y=1.35, lights=None):
         lights.append(("dim", x + 0.36, y - 0.5, z + 1.2))
 
 
-# ---------------------------------------------------------------- 人
-
-def npc(B, rng, x, y, z, robe="indigo", pose="stand", h=1.6, hat=False, face=1, legs="npc_dark"):
-    """低模小人。pose: stand / sit / bend（弓身干活）。face = 朝向（1 右，-1 左）。"""
-    s = h / 1.6
-    if pose == "sit":
-        seat = z + 0.42 * s
-        for dy in (-0.09, 0.09):
-            B.box(legs, (0.42 * s, 0.13 * s, 0.14 * s), (x + face * 0.2 * s, y + dy * s, seat))
-            B.box(legs, (0.13 * s, 0.13 * s, 0.42 * s), (x + face * 0.4 * s, y + dy * s, seat - 0.2 * s))
-        base, top = Vector((x, y, seat - 0.05 * s)), Vector((x + face * 0.05 * s, y, seat + 0.62 * s))
-    elif pose == "bend":
-        for dy in (-0.1, 0.1):
-            B.box(legs, (0.15 * s, 0.14 * s, 0.8 * s), (x - face * 0.05 * s, y + dy * s, z + 0.4 * s))
-        base, top = Vector((x - face * 0.05 * s, y, z + 0.72 * s)), Vector((x + face * 0.42 * s, y, z + 1.2 * s))
-    else:
-        for dy in (-0.09, 0.09):
-            B.box(legs, (0.14 * s, 0.14 * s, 0.5 * s), (x, y + dy * s, z + 0.25 * s))
-        base, top = Vector((x, y, z + 0.3 * s)), Vector((x, y, z + 1.32 * s))
-    B.cyl(robe, base, top, 0.25 * s, seg=7, r2=0.17 * s, tint=kit.tint_of(rng, 0.12))
-    d = (top - base).normalized()
-    sh = top - d * 0.08 * s
-    for dy in (-0.2, 0.2):                       # 手臂
-        hand = sh + Vector((face * 0.3 * s, dy * s * 0.6, -0.42 * s))
-        B.beam(robe, sh + Vector((0, dy * s, 0)), hand, 0.1 * s, tint=0.9)
-    head = top + d * 0.16 * s
-    B.blob("npc_dark", head, 0.125 * s, rng, squash=(1, 1, 1.1), rough=0.05)
-    if hat:
-        B.cyl("straw", head + Vector((0, 0, 0.05 * s)), head + Vector((0, 0, 0.24 * s)), 0.36 * s, seg=9, r2=0.03 * s)
-    else:
-        B.blob("npc_dark", head + Vector((-face * 0.06 * s, 0, 0.12 * s)), 0.06 * s, rng, rough=0.05)   # 发髻
-    return head
-
-
 # ---------------------------------------------------------------- 铺子与构筑
+
+def wind_bell(B, rng, x, y, z):
+    """风铎：檐角下一只小铜铃，铃舌上拴一条纸。"""
+    B.beam("wood_old", (x, y, z), (x, y, z - 0.14), 0.015)
+    B.cyl("brass", (x, y, z - 0.3), (x, y, z - 0.14), 0.085, seg=7, r2=0.045, tint=0.45)
+    B.box("paper", (0.035, 0.01, 0.2), (x, y, z - 0.42), rot=(0, kit.jit(rng, 0.15), 0), tint=0.9)
+
+
+def eave_horn(B, rng, x, y, z, sx):
+    """飞檐角：从檐角再挑出去、往上卷的一根角梁，梁头下挂风铎。"""
+    a, b, c = Vector((x - sx * 0.25, y, z - 0.04)), Vector((x + sx * 0.3, y, z + 0.12)), Vector((x + sx * 0.52, y, z + 0.42))
+    B.beam("wood", a, b, 0.1, tint=0.9)
+    B.beam("wood", b, c, 0.075, tint=0.9)
+    B.beam("tile", b + Vector((0, 0, 0.06)), c + Vector((sx * 0.03, 0, 0.1)), 0.05)
+    wind_bell(B, rng, x + sx * 0.3, y - 0.02, z + 0.08)
+
+
+def tile_cat(B, rng, x, y, z, face=1, s=1.0):
+    """瓦猫：蹲在脊上的陶猫（西南屋脊上的镇物；也是这座城里那只猫的远亲）。"""
+    B.blob("tile", (x, y, z + 0.13 * s), 0.14 * s, rng, squash=(0.9, 0.8, 1.15), rough=0.03, tint=1.5)
+    B.blob("tile", (x + face * 0.05 * s, y, z + 0.34 * s), 0.1 * s, rng, squash=(1, 1, 0.95), rough=0.03, tint=1.5)
+    for dy in (-0.05, 0.05):
+        B.cyl("tile", (x + face * 0.05 * s, y + dy * s, z + 0.4 * s), (x + face * 0.05 * s, y + dy * s * 1.3, z + 0.52 * s), 0.04 * s, seg=4, r2=0.005, tint=1.5)
+    B.beam("tile", (x - face * 0.1 * s, y, z + 0.05 * s), (x - face * 0.22 * s, y, z + 0.3 * s), 0.035 * s, tint=1.5)
+
+
+def lotus_post(B, rng, x, y, z, h=1.0):
+    """望柱：方石柱，柱头一朵没开的莲苞。"""
+    B.box("stone", (0.2, 0.2, h), (x, y, z + h / 2), tint=1.25)
+    B.box("stone", (0.26, 0.26, 0.06), (x, y, z + h + 0.03), tint=1.3)
+    B.blob("stone", (x, y, z + h + 0.2), 0.12, rng, squash=(1, 1, 1.45), rough=0.03, tint=1.35)
+
+
+def balustrade(B, rng, x0, x1, y, z, z1=None, hgt=0.7):
+    """石栏：望柱 + 素面栏板（z1 给了就是顺着坡走的斜栏）。"""
+    z1 = z if z1 is None else z1
+    n = max(1, round(abs(x1 - x0) / 1.25))
+    for i in range(n + 1):
+        t = i / n
+        lotus_post(B, rng, x0 + (x1 - x0) * t, y, z + (z1 - z) * t, hgt + 0.2)
+    for i in range(n):
+        ta, tb = i / n, (i + 1) / n
+        a = Vector((x0 + (x1 - x0) * ta, y, z + (z1 - z) * ta + hgt * 0.5))
+        b = Vector((x0 + (x1 - x0) * tb, y, z + (z1 - z) * tb + hgt * 0.5))
+        B.beam("stone", a, b, 0.09, hgt * 0.62, tint=1.05)
+        B.beam("stone", a + Vector((0, 0, hgt * 0.42)), b + Vector((0, 0, hgt * 0.42)), 0.13, 0.08, tint=1.3)
+
+
+def sumeru(B, rng, x0, x1, y0, y1, z, h=0.3, mat="stone", tint=0.95):
+    """须弥座：上下出涩、中间束腰。"""
+    xm, ym, w, d = (x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0
+    B.box(mat, (w, d, h * 0.3), (xm, ym, z + h * 0.15), tint=tint)
+    B.box(mat, (w - 0.2, d - 0.2, h * 0.4), (xm, ym, z + h * 0.5), tint=tint * 0.7)
+    B.box(mat, (w, d, h * 0.3), (xm, ym, z + h * 0.85), tint=tint * 1.15)
+
+
+def spout(B, rng, x, z):
+    """堡坎上的出水石嘴（螭首的土办法：一块挑出去的条石，嘴下常年一道水渍和苔）。"""
+    B.box("stone", (0.3, 0.7, 0.2), (x, -3.25, z), tint=1.2)
+    B.box("stone", (0.22, 0.2, 0.12), (x, -3.62, z + 0.08), tint=1.35)
+    B.box("water", (0.07, 0.02, 1.5), (x, -3.5, z - 0.85), tint=0.45)
+    B.box("moss", (0.5, 0.04, 1.1), (x, -3.12, z - 0.75), tint=0.8)
+    kit.moss_clump(B, x, -3.15, z - 0.15, rng, n=4, size=0.08)
+
+
+def stone_pillar(B, rng, x, y, z):
+    """送行石幢（经幢的样子）：须弥座、八棱柱身、三重收小的盘盖、莲苞顶；柱身缠着几条送行人系的布。"""
+    sumeru(B, rng, x - 0.38, x + 0.38, y - 0.38, y + 0.38, z, 0.34)
+    B.cyl("stone", (x, y, z + 0.34), (x, y, z + 2.1), 0.17, seg=8, r2=0.15, tint=1.2)
+    for k, (r, zz) in enumerate(((0.36, 2.1), (0.27, 2.32), (0.2, 2.52))):
+        B.cyl("stone", (x, y, z + zz), (x, y, z + zz + 0.1), r, seg=8, r2=r * 0.85, tint=1.25)
+        B.cyl("stone", (x, y, z + zz + 0.1), (x, y, z + zz + 0.22), 0.11, seg=8, tint=0.9)
+    B.blob("stone", (x, y, z + 2.86), 0.12, rng, squash=(1, 1, 1.5), rough=0.03, tint=1.3)
+    for k in range(3):
+        B.cyl("hemp" if k != 1 else "indigo", (x, y, z + 1.0 + 0.3 * k), (x, y, z + 1.09 + 0.3 * k), 0.19, seg=8, tint=1.3)
+        B.box("hemp" if k != 1 else "indigo", (0.05, 0.01, 0.35), (x + 0.1 - 0.1 * k, y - 0.19, z + 0.85 + 0.3 * k), tint=1.3)
+
+
+def fish_board(B, rng, x, y, z):
+    """鱼梆：廊下吊的一条木鱼，送行的日子敲它招呼全村。"""
+    for dx in (-0.25, 0.22):
+        B.beam("wood_old", (x + dx, y, z), (x + dx, y, z - 0.3), 0.015)
+    B.blob("wood_old", (x, y, z - 0.42), 0.3, rng, squash=(1.5, 0.45, 0.5), rough=0.04, tint=2.2)
+    B.poly("wood_old", [Vector((x - 0.4, y, z - 0.42)), Vector((x - 0.68, y, z - 0.25)), Vector((x - 0.68, y, z - 0.6))], [(0, 1, 2)], tint=2.0)
+    B.box("paper", (0.04, 0.32, 0.2), (x + 0.12, y, z - 0.42), tint=0.6)
+    B.box("npc_dark", (0.05, 0.3, 0.05), (x + 0.33, y, z - 0.38))
+
+
+def shrine(B, rng, x, y, z, lights):
+    """土地龛：一块整石凿的小龛，券形龛口里一盏长明的小灯。"""
+    B.box("stone", (0.8, 0.6, 0.2), (x, y, z + 0.1), tint=0.9)
+    B.box("stone", (0.66, 0.5, 0.75), (x, y, z + 0.57), tint=1.1)
+    for k in range(7):                                  # 券形龛口
+        a = math.pi * k / 6
+        B.box("dark_in", (0.1, 0.03, 0.12), (x + 0.17 * math.cos(a), y - 0.26, z + 0.62 + 0.17 * math.sin(a)))
+    B.box("dark_in", (0.36, 0.03, 0.3), (x, y - 0.26, z + 0.47))
+    B.box("glow", (0.07, 0.02, 0.1), (x, y - 0.28, z + 0.42))
+    kit.roof(B, x - 0.6, x + 0.6, y - 0.5, y, z + 0.95, 0.5, rng, decay=0.5, upturn=0.25)
+    kit.moss_clump(B, x - 0.3, y - 0.3, z + 0.02, rng, n=4, size=0.08)
+    lights.append(("dim", x, y - 0.6, z + 0.45))
+
+
+def lattice_diag(B, rng, cx, cz, y, w, h, lit=False):
+    """斜格窗棂：外框 + 两个方向的斜棂（三交六椀的简化）+ 窗纸。"""
+    f = 0.06
+    for (sz, lc) in (((w + 2 * f, 0.07, f), (cx, y - 0.02, cz + h / 2 + f / 2)), ((w + 2 * f, 0.07, f), (cx, y - 0.02, cz - h / 2 - f / 2)),
+                     ((f, 0.07, h), (cx - w / 2 - f / 2, y - 0.02, cz)), ((f, 0.07, h), (cx + w / 2 + f / 2, y - 0.02, cz))):
+        B.box("wood", sz, lc, tint=kit.tint_of(rng))
+    B.box("wood_old", (w + 0.3, 0.16, 0.05), (cx, y - 0.07, cz - h / 2 - f - 0.02))
+    st = 0.2
+    k = -h
+    while k < w:
+        for sg in (1, -1):
+            xa, xb = max(0.0, k), min(w, k + h)
+            if xb - xa > 0.03:
+                za, zb = (xa - k), (xb - k)
+                if sg < 0:
+                    za, zb = h - za, h - zb
+                B.beam("wood", (cx - w / 2 + xa, y - 0.03, cz - h / 2 + za), (cx - w / 2 + xb, y - 0.03, cz - h / 2 + zb), 0.028, 0.03, tint=0.8)
+        k += st
+    B.box("glow" if lit else "dark_in", (w, 0.01, h), (cx, y + 0.01, cz))
+
+
+def beam_ends(B, rng, x0, x1, y, z, step=0.42):
+    """檐下一排出头的梁头（耍头 / 霸王拳的朴素版）：端面的木色比梁身浅。"""
+    x = x0
+    while x <= x1 + 0.01:
+        B.box("wood", (0.13, 0.3, 0.16), (x, y + 0.1, z), tint=0.9)
+        B.box("wood_old", (0.11, 0.03, 0.14), (x, y - 0.06, z), tint=2.0)
+        x += step
+
+
+def dougong(B, rng, x, y, z):
+    """柱头一朵简化的斗拱：一斗两层拱。"""
+    B.box("wood", (0.24, 0.24, 0.1), (x, y, z + 0.05), tint=1.1)
+    B.box("wood", (0.56, 0.14, 0.1), (x, y, z + 0.16), tint=1.0)
+    B.box("wood", (0.84, 0.12, 0.09), (x, y, z + 0.27), tint=1.1)
+    for dx in (-0.36, 0.36):
+        B.box("wood", (0.13, 0.16, 0.07), (x + dx, y, z + 0.2), tint=1.3)
+
+
+def screen_wall(B, rng, x0, x1, y, z):
+    """影壁：须弥座、土墙身、小青瓦压顶；壁心一个针眼纹（一只竖着的眼形环，中间一点铜）。"""
+    xm = (x0 + x1) / 2
+    sumeru(B, rng, x0 - 0.15, x1 + 0.15, y - 0.3, y + 0.3, z, 0.36)
+    B.box("plaster", (x1 - x0, 0.3, 1.75), (xm, y, z + 0.36 + 0.875), tint=1.25)
+    for sx in (-1, 1):
+        B.box("stone", (0.22, 0.36, 1.75), (xm + sx * (x1 - x0) / 2, y, z + 0.36 + 0.875), tint=0.9)
+    B.box("stone", (x1 - x0 + 0.3, 0.4, 0.12), (xm, y, z + 2.17), tint=1.0)
+    zr = kit.roof(B, x0 - 0.4, x1 + 0.4, y - 0.55, y, z + 2.23, 0.55, rng, decay=0.4, upturn=0.35)
+    ridge_crest(B, rng, x0 - 0.2, x1 + 0.2, y, zr)
+    for k in range(16):                                 # 针眼：竖长的环
+        a = math.tau * k / 16
+        B.box("stone", (0.09, 0.04, 0.09), (xm + 0.24 * math.cos(a), y - 0.17, z + 1.25 + 0.5 * math.sin(a)), rot=(0, a, 0), tint=1.5)
+    B.box("brass", (0.08, 0.04, 0.08), (xm, y - 0.17, z + 1.25))
+    kit.moss_clump(B, x0 + 0.3, y - 0.35, z + 0.05, rng, n=5, size=0.09)
+
 
 def ridge_crest(B, rng, x0, x1, y, z):
     """屋脊：正中一撮瓦片堆的脊花，两头翘起的脊尾。"""
@@ -185,7 +316,7 @@ def bamboo(B, rng, x, y, z, n=7, h=6.0, lean=1.0):
             B.blob("bamboo_g", c, rng.uniform(0.28, 0.5), rng, squash=(1.5, 1, 0.45), tint=1 + kit.jit(rng, 0.25), rough=0.3)
 
 
-def tier_roofs(B, rng, cx, w, z, tiers, y_front=-2.6, y_back=-0.6, lit=False, decay=0.3, shrink=0.24, finial=True):
+def tier_roofs(B, rng, cx, w, z, tiers, y_front=-2.6, y_back=-0.6, lit=False, decay=0.3, shrink=0.24, finial=True, diag=False):
     """重檐亭顶：一层比一层收小的檐，层间一圈木格腰身，最上面一个宝顶。返回顶高。"""
     zt = z
     for t in range(tiers):
@@ -194,13 +325,27 @@ def tier_roofs(B, rng, cx, w, z, tiers, y_front=-2.6, y_back=-0.6, lit=False, de
         if t > 0:      # 腰身：一圈矮格窗
             B.box("plank", (ww * 0.8, 0.1, 0.62), (cx, yf + 0.75, zt + 0.25), tint=0.9)
             n = max(3, int(ww * 0.8 / 0.28))
-            for i in range(n):
-                x = cx - ww * 0.4 + ww * 0.8 * (i + 0.5) / n
-                B.box("glow" if (lit and t == 1 and 0 < i < n - 1) else "dark_in", (ww * 0.8 / n - 0.07, 0.02, 0.3), (x, yf + 0.69, zt + 0.3))
+            if diag and lit and t == 1:
+                lattice_diag(B, rng, cx, zt + 0.3, yf + 0.68, ww * 0.6, 0.34, lit=True)
+            else:
+                for i in range(n):
+                    x = cx - ww * 0.4 + ww * 0.8 * (i + 0.5) / n
+                    B.box("glow" if (lit and t == 1 and 0 < i < n - 1) else "dark_in", (ww * 0.8 / n - 0.07, 0.02, 0.3), (x, yf + 0.69, zt + 0.3))
             zt += 0.5
         zr = kit.roof(B, cx - ww / 2 - 0.5, cx + ww / 2 + 0.5, yf, y_back, zt, 0.42, rng, decay=decay, upturn=0.7)
+        for sx in (-1, 1):
+            eave_horn(B, rng, cx + sx * (ww / 2 + 0.5), yf - 0.03, zt + 0.62, sx)
         zt = zt + (zr - zt) * 0.6
-    if finial:         # 宝顶：石座 + 葫芦 + 一根针
+    if finial == "needle":   # 脊刹：宝瓶上立一根长针，针眼里穿两根线，拉到两头的脊尾（这座城的针和线）
+        B.cyl("stone", (cx, y_back, zr - 0.05), (cx, y_back, zr + 0.2), 0.24, seg=8, r2=0.16, tint=0.9)
+        B.blob("stone", (cx, y_back, zr + 0.38), 0.19, rng, squash=(1, 1, 1), rough=0.03, tint=1.0)
+        B.cyl("stone", (cx, y_back, zr + 0.5), (cx, y_back, zr + 0.62), 0.2, seg=8, r2=0.1, tint=1.0)
+        B.cyl("wax", (cx, y_back, zr + 0.6), (cx, y_back, zr + 2.0), 0.055, seg=6, r2=0.012, tint=0.2)   # 压到灰白：V7 以上的白只留给烛塔
+        B.box("dark_in", (0.03, 0.14, 0.16), (cx, y_back, zr + 1.62))
+        ww = w * (1 - shrink * (tiers - 1))
+        for sx in (-1, 1):
+            B.beam("thread_taut", (cx, y_back, zr + 1.62), (cx + sx * (ww / 2 + 0.5), y_back, zr + 0.12), 0.028, tint=1.6)
+    elif finial:       # 宝顶：石座 + 葫芦 + 一根针
         B.cyl("stone", (cx, y_back, zr - 0.05), (cx, y_back, zr + 0.18), 0.2, seg=8, r2=0.14, tint=0.7)
         B.blob("stone", (cx, y_back, zr + 0.34), 0.17, rng, squash=(1, 1, 1), rough=0.03, tint=0.75)
         B.blob("stone", (cx, y_back, zr + 0.56), 0.11, rng, squash=(1, 1, 1), rough=0.03, tint=0.75)
@@ -210,7 +355,7 @@ def tier_roofs(B, rng, cx, w, z, tiers, y_front=-2.6, y_back=-0.6, lit=False, de
     return zr
 
 
-def open_shop(B, rng, x0, w, y0, zg, lights, depth=2.8, f1=2.45, f2=2.2, decay=0.35, lit_up=(True, False), corn=True):
+def open_shop(B, rng, x0, w, y0, zg, lights, depth=2.8, f1=2.45, f2=2.2, decay=0.35, lit_up=(True, False), corn=True, attic=False, cat=True):
     """卸了门板的两层铺面：一层敞开（土墙、货架、柜台），二层板壁格窗带美人靠，青瓦坡顶带脊花。"""
     x1, xm = x0 + w, x0 + w / 2
     n = max(2, round(w / 1.9))
@@ -240,16 +385,27 @@ def open_shop(B, rng, x0, w, y0, zg, lights, depth=2.8, f1=2.45, f2=2.2, decay=0
     # 二层：板壁 + 格窗 + 美人靠
     kit.plank_wall(B, x0, x1, zc + 0.1, zt - 0.05, yf2 + 0.1, rng, decay=decay)
     B.box("dark_in", (w, 0.05, f2), (xm, yf2 + 0.2, zc + f2 / 2))
-    kit.lattice_window(B, x0 + w * 0.3, zc + f2 * 0.56, yf2 + 0.05, 1.0, 0.9, rng, lit=lit_up[0])
-    kit.lattice_window(B, x0 + w * 0.72, zc + f2 * 0.56, yf2 + 0.05, 1.0, 0.9, rng, lit=lit_up[1])
+    lattice_diag(B, rng, x0 + w * 0.3, zc + f2 * 0.56, yf2 + 0.05, 1.1, 0.95, lit=lit_up[0])
+    lattice_diag(B, rng, x0 + w * 0.72, zc + f2 * 0.56, yf2 + 0.05, 1.1, 0.95, lit=lit_up[1])
+    beam_ends(B, rng, x0 - 0.6, x1 + 0.6, yf2 - 0.85, zt - 0.1)
+    beam_ends(B, rng, x0, x1, yf2 - 0.2, zc - 0.02, step=0.5)
     kit.railing(B, x0 - 0.1, x1 + 0.1, zc + 0.08, yf2 - 0.4, rng, h=0.75)
     B.box("wood_old", (w + 0.4, 0.5, 0.06), (xm, yf2 - 0.18, zc + 0.1), tint=0.8)
     zr = kit.roof(B, x0 - 1.0, x1 + 1.0, yf2 - 1.0, y0 + depth / 2, zt, 0.48, rng, decay=decay, upturn=0.55)
-    ridge_crest(B, rng, x0 - 0.9, x1 + 0.9, y0 + depth / 2, zr)
+    if attic:        # 屋顶上再冒一层小阁：重檐灯楼，全村天际线的一个尖
+        zr = tier_roofs(B, rng, xm, w * 0.62, zt + (zr - zt) * 0.72, 2, y_front=yf2 - 0.55, y_back=y0 + depth / 2, lit=True, decay=decay,
+                        shrink=0.3, finial=False, diag=True)
+    else:
+        ridge_crest(B, rng, x0 - 0.9, x1 + 0.9, y0 + depth / 2, zr)
+        for sx, xe in ((-1, x0 - 1.0), (1, x1 + 1.0)):
+            eave_horn(B, rng, xe, yf2 - 1.02, zt + 0.42, sx)
+    if cat:
+        tile_cat(B, rng, x0 - 0.3 if not attic else x1 + 0.4, y0 + depth / 2, (zt + (zr - zt) * (1.0 if not attic else 0.0)) if not attic else zt + 1.35, face=1 if not attic else -1)
     for gx in (x0 - 0.02, x1 + 0.02):
-        kit.gable_end(B, gx, yf2 - 0.2, y0 + depth / 2, zt, zr, rng, decay)
+        kit.gable_end(B, gx, yf2 - 0.2, y0 + depth / 2, zt, zt + math.tan(0.48) * (y0 + depth / 2 - yf2 + 1.0), rng, decay)
     if corn:
         hang_string(B, rng, x0 + 0.3, x0 + w * 0.45, yf2 - 0.75, zt - 0.12, "corn", drop=0.55)
+        hang_string(B, rng, x0 + w * 0.62, x0 + w * 0.8, yf2 - 0.75, zt - 0.12, "chili", drop=0.7)
     lights.append(("shop", xm, y0 + depth * 0.5, zg + f1 * 0.7))
     lights.append(("spill", xm, y0 - 0.4, zg + 1.2))
     return dict(zc=zc, zt=zt, yf2=yf2, xs=xs)
@@ -321,9 +477,9 @@ def tea_stall(B, rng, x0, z, lights):
     B.box("wood_old", (0.8, 0.25, 0.05), (x0 + 1.6, 0.3, z + 0.4))
     for dx in (-0.33, 0.33):
         B.box("wood_old", (0.05, 0.22, 0.38), (x0 + 1.6 + dx, 0.3, z + 0.2))
-    npc(B, rng, x0 + 1.6, 0.3, z, robe="npc_dark", pose="sit", hat=True)                    # 歇脚的过路人
+    V.traveller(B, rng, x0 + 1.6, 0.3, z - 0.04)
     B.cyl("straw", (x0 + 1.15, 0.0, z), (x0 + 1.15, 0.0, z + 0.45), 0.2, seg=8, r2=0.24)    # 背篓
-    npc(B, rng, x0 + 2.85, 0.8, z, robe="hemp", face=-1, legs="indigo")                     # 茶嫂
+    V.tea_woman(B, rng, x0 + 2.95, 0.55, z)
     vat(B, rng, x1 + 0.45, 1.6, z, fill="water")
 
 
@@ -334,14 +490,14 @@ def indigo_yard(B, rng, x0, x1, z):
             B.beam("wood_old", (x, y, z), (x, y, z + top + 0.1), 0.07)
             B.beam("wood_old", (x - 0.35, y, z), (x, y, z + 1.0), 0.05)
         B.beam("wood_old", (x0 - 0.25, y, z + top), (x1 + 0.25, y, z + top), 0.05)
-        n = 6
+        n = 4
         for i in range(n):
-            x = x0 + 0.22 + (x1 - x0 - 0.44) * i / (n - 1) + kit.jit(rng, 0.04)
+            x = x0 + 0.26 + (x1 - x0 - 0.52) * i / (n - 1) + kit.jit(rng, 0.03)
             L = rng.uniform(1.6, 2.7) if y < 2 else rng.uniform(1.2, 2.0)
-            B.box("indigo", (0.3, 0.02, L), (x, y, z + top - 0.02 - L / 2), rot=(0, kit.jit(rng, 0.015), 0),
+            B.box("indigo", (0.46, 0.02, L), (x, y, z + top - 0.02 - L / 2), rot=(0, kit.jit(rng, 0.015), 0),
                   tint=rng.choice((0.75, 1.0, 1.0, 1.35, 1.8)))
         if y < 2:       # 前排夹一匹没染的白坯布
-            B.box("hemp", (0.3, 0.02, 1.5), (x0 + 0.22 + (x1 - x0 - 0.44) * 2 / (n - 1), y - 0.02, z + top - 0.77), tint=1.3)
+            B.box("hemp", (0.46, 0.02, 1.5), (x0 + 0.26 + (x1 - x0 - 0.52) * 2 / (n - 1), y - 0.02, z + top - 0.77), tint=1.3)
     for i, dx in enumerate((0.1, 0.85, 1.6)):
         vat(B, rng, x0 + dx + 0.2, 0.45, z, r=0.3 + 0.04 * (i % 2), h=0.6)
     B.beam("wood_old", (x0 + 0.3, 0.3, z + 0.6), (x0 + 0.5, 0.6, z + 1.25), 0.035)          # 搅缸的棍
@@ -359,25 +515,44 @@ def big_tree(B, rng, x, y, z):
     for k in range(10):                                 # 树下一圈石
         a = math.tau * k / 10
         B.box("stone", (0.5, 0.4, 0.4), (x + 1.5 * math.cos(a), y + 0.9 * math.sin(a), z + 0.2), rot=(0, 0, a), tint=0.7)
-    for (dx, dz, r, n) in ((-2.6, 2.0, 0.2, 30), (-0.8, 3.6, 0.2, 34), (1.1, 3.0, 0.2, 30), (2.8, 1.7, 0.17, 26), (0.4, 1.6, 0.14, 16)):
+    for (dx, dz, r, n) in ((-2.6, 2.0, 0.2, 60), (-0.8, 3.6, 0.2, 70), (1.1, 3.0, 0.2, 60), (2.8, 1.7, 0.17, 50), (0.4, 1.6, 0.14, 30)):
         tip = Vector((x + dx, y + 0.3, z + 3.2 + dz))
         B.cyl("wood_old", (x + 0.2, y, z + 3.2), tip, r, seg=6, r2=r * 0.4)
         for k in range(n):
             a, rr = rng.uniform(0, math.tau), rng.uniform(0.2, 1.6)
             c = tip + Vector((rr * 1.3 * math.cos(a), kit.jit(rng, 0.7), rr * 0.62 * math.sin(a) + 0.25))
-            B.blob("leaf", c, rng.uniform(0.3, 0.55), rng, squash=(1.35, 1, 0.6),
-                   tint=(1 + kit.jit(rng, 0.25)) * (1.35 if c.z > tip.z + 0.2 else 0.85), rough=0.3)
+            B.blob("leaf", c, rng.uniform(0.18, 0.36), rng, squash=(1.5, 1, 0.55),
+                   tint=(1 + kit.jit(rng, 0.25)) * (1.5 if c.z > tip.z + 0.25 else (1.0 if c.z > tip.z - 0.1 else 0.7)), rough=0.3)
     for k in range(7):                                  # 祈愿布条
         bx = x + rng.uniform(-2.2, 2.4)
         B.box("hemp" if k % 3 else "indigo", (0.06, 0.01, rng.uniform(0.4, 0.8)), (bx, y - 0.9, z + 3.3 + rng.uniform(0, 0.6)),
               rot=(0, kit.jit(rng, 0.15), 0), tint=1.2)
 
 
+def drum_tower(B, rng, cx, y, z, tiers=5, w=3.8):
+    """鼓楼：寨子里最高的木楼，四根通天柱，密檐一层层收上去，顶上一座小亭；送行那天全寨在楼下聚齐。"""
+    for sx in (-1, 1):
+        B.beam("wood", (cx + sx * w * 0.44, y - 1.3, z), (cx + sx * w * 0.36, y - 1.3, z + 2.3), 0.3, tint=kit.tint_of(rng))
+        B.beam("wood", (cx + sx * w * 0.15, y - 1.3, z), (cx + sx * w * 0.14, y - 1.3, z + 2.3), 0.22, tint=kit.tint_of(rng))
+    B.box("dark_in", (w * 0.8, 1.6, 2.2), (cx, y, z + 1.1))
+    B.box("wood", (w * 0.95, 0.2, 0.22), (cx, y - 1.35, z + 2.15))
+    zt = z + 2.2
+    for t in range(tiers):
+        ww = w * (1 - 0.115 * t)
+        kit.roof(B, cx - ww / 2 - 0.45, cx + ww / 2 + 0.45, y - 1.9 + 0.13 * t, y - 0.3, zt, 0.5, rng, decay=0.3, upturn=0.75)
+        for sx in (-1, 1):
+            eave_horn(B, rng, cx + sx * (ww / 2 + 0.45), y - 1.93 + 0.13 * t, zt + 0.66, sx)
+        B.box("plank", (ww * 0.7, 0.1, 0.46), (cx, y - 0.85 + 0.13 * t, zt + 0.8), tint=0.85)
+        zt += 0.74
+    ww = w * (1 - 0.115 * tiers)
+    return tier_roofs(B, rng, cx, ww * 0.62, zt + 0.25, 2, y_front=y - 1.3, y_back=y - 0.3, shrink=0.35)
+
+
 def pavilion(B, rng, x0, x1, z):
     """送行亭：石台基、重檐亭顶带宝顶，檐下一排没点的白灯笼，一家人坐着看塔。"""
     yf, yb = 0.35, 2.7
     xm = (x0 + x1) / 2
-    B.box("stone", (x1 - x0 + 0.9, yb - yf + 0.9, 0.16), (xm, (yf + yb) / 2, z + 0.08), tint=0.8)
+    sumeru(B, rng, x0 - 0.5, x1 + 0.5, yf - 0.45, yb + 0.45, z, 0.16)
     for x in (x0, xm, x1):
         for y in (yf, yb):
             kit.stone_pad(B, x, y, rng, z=z + 0.14, s=0.34)
@@ -390,15 +565,15 @@ def pavilion(B, rng, x0, x1, z):
         kit.lantern(B, x0 + 0.3 + (x1 - x0 - 0.6) * i / 6, yf - 0.25, z + 2.46, rng, r=0.13 + 0.03 * (i % 2), h=0.3)
     kit.railing(B, xm + 0.2, x1 - 0.1, z + 0.14, yb - 0.1, rng, h=0.75)
     kit.railing(B, x0 + 0.1, xm - 0.2, z + 0.14, yb - 0.1, rng, h=0.75)
-    B.box("wood_old", (1.5, 0.3, 0.05), (x0 + 1.1, 1.1, z + 0.56))                      # 条凳
-    for dx in (-0.6, 0.6):
-        B.box("wood_old", (0.06, 0.26, 0.4), (x0 + 1.1 + dx, 1.1, z + 0.34))
-    npc(B, rng, x0 + 0.9, 1.1, z + 0.14, robe="indigo", pose="sit")                     # 老太太
-    npc(B, rng, x0 + 1.9, 0.9, z + 0.14, robe="npc_dark", h=1.7)                        # 提白灯笼的男人
-    kit.lantern(B, x0 + 2.2, 0.75, z + 1.2, rng, r=0.13, h=0.3)
-    B.box("wood_old", (0.9, 0.3, 0.05), (x1 - 0.75, 1.0, z + 0.56))
-    npc(B, rng, x1 - 0.8, 1.0, z + 0.58, robe="hemp", h=1.0, legs="npc_dark")           # 踩在凳上指塔的孩子
-    B.beam("hemp", (x1 - 0.75, 1.0, z + 1.4), (x1 - 0.3, 1.0, z + 1.65), 0.06)
+    B.box("wood_old", (0.8, 0.3, 0.05), (x0 + 0.45, 1.1, z + 0.56))                     # 条凳
+    for dx in (-0.33, 0.33):
+        B.box("wood_old", (0.06, 0.26, 0.4), (x0 + 0.45 + dx, 1.1, z + 0.34))
+    V.granny(B, rng, x0 + 0.4, 1.1, z + 0.12)
+    V.mourner(B, rng, x0 + 1.62, 0.0, z + 0.14)        # 站到柱子前面、亭口的天光里
+    B.box("wood_old", (0.6, 0.3, 0.05), (x1 - 0.4, 1.0, z + 0.5))
+    for dx in (-0.25, 0.25):
+        B.box("wood_old", (0.05, 0.26, 0.36), (x1 - 0.4 + dx, 1.0, z + 0.32))
+    V.child(B, rng, x1 - 0.42, 1.0, z + 0.5)
 
 
 def bridge(B, OV, BK, rng, x0, x1, z, lights):
@@ -454,9 +629,17 @@ def bridge(B, OV, BK, rng, x0, x1, z, lights):
     # 屋面：通檐一道，上面三座桥亭
     zr = kit.roof(B, xa - 0.9, xb + 0.9, -3.5, -0.6, z + 2.78, 0.30, rng, decay=0.35, upturn=0.75)
     zt = z + 2.78 + (zr - z - 2.78) * 0.55
-    tier_roofs(B, rng, xa + 1.5, 2.3, zt, 2, decay=0.35, shrink=0.3)
-    tier_roofs(B, rng, xb - 1.5, 2.3, zt, 2, decay=0.35, shrink=0.3)
-    top = tier_roofs(B, rng, xc, 3.4, zt + 0.1, 3, lit=True, decay=0.3, shrink=0.26)
+    zl = tier_roofs(B, rng, xa + 1.5, 2.3, zt, 2, decay=0.35, shrink=0.3, finial=False)
+    zq = tier_roofs(B, rng, xb - 1.5, 2.3, zt, 2, decay=0.35, shrink=0.3, finial=False)
+    tile_cat(B, rng, xa + 1.0, -0.6, zl + 0.02, face=-1)
+    tile_cat(B, rng, xb - 1.0, -0.6, zq + 0.02, face=1)
+    top = tier_roofs(B, rng, xc, 3.4, zt + 0.1, 3, lit=True, decay=0.3, shrink=0.26, finial="needle", diag=True)
+    for sx, xe in ((-1, xa - 0.9), (1, xb + 0.9)):       # 通檐两头的飞檐角
+        eave_horn(B, rng, xe, -3.52, z + 2.78 + 0.6, sx)
+    beam_ends(B, rng, xa - 0.4, xb + 0.4, -3.2, z + 2.7, step=0.55)
+    for px in posts:
+        dougong(B, rng, px, 1.25, z + 2.42)
+    fish_board(B, rng, xa + 0.75, 0.2, z + 2.6)
     lights.append(("spill", xc, -2.2, zt + 1.3))
     # 檐下一排送行白灯笼（不点），两头桥口各一盏点着的
     for i in range(len(posts) - 1):
@@ -481,14 +664,18 @@ def bridge(B, OV, BK, rng, x0, x1, z, lights):
     B.box("paper", (0.3, 0.22, 0.02), (dx0 + 0.75, 0.4, z + 0.54), tint=0.9)
     B.box("glow", (0.05, 0.05, 0.1), (dx0 + 0.98, 0.45, z + 0.6))
     lights.append(("spill", dx0 + 0.9, 0.2, z + 1.0))
-    npc(B, rng, dx0 - 0.05, 0.5, z, robe="hemp", pose="sit", legs="hemp")
-    # 桥口两对石灯
-    for px in (xa - 0.35, xb + 0.35):
-        B.box("stone", (0.3, 0.3, 0.9), (px, 1.55, z + 0.45), tint=0.7)
-        B.box("glow", (0.16, 0.16, 0.18), (px, 1.55, z + 1.0))
-        B.box("stone", (0.44, 0.44, 0.1), (px, 1.55, z + 1.15), tint=0.7)
-        B.box("stone", (0.24, 0.24, 0.1), (px, 1.55, z + 1.25), tint=0.7)
-        lights.append(("spill", px, 1.1, z + 1.0))
+    V.clerk(B, rng, dx0 - 0.05, 0.5, z)
+    # 桥口：一头立送行石幢，两头各一段望柱石栏、一对石灯（须弥座）
+    stone_pillar(B, rng, xa - 1.15, 2.1, z)
+    balustrade(B, rng, xa - 0.95, xa - 0.1, 1.6, z, hgt=0.6)
+    balustrade(B, rng, xb + 0.1, xb + 1.6, 1.6, z, hgt=0.6)
+    for px in (xa - 0.45, xb + 0.4):
+        sumeru(B, rng, px - 0.22, px + 0.22, 0.9, 1.3, z, 0.3)
+        B.box("stone", (0.24, 0.24, 0.5), (px, 1.1, z + 0.55), tint=1.0)
+        B.box("glow", (0.17, 0.17, 0.2), (px, 1.1, z + 0.9))
+        B.box("stone", (0.5, 0.5, 0.08), (px, 1.1, z + 1.04), tint=1.1)
+        B.box("stone", (0.26, 0.26, 0.1), (px, 1.1, z + 1.13), tint=1.1)
+        lights.append(("spill", px, 0.6, z + 0.9))
     # 山涧两岸的乱石、涧底的水
     for xe, sgn in ((x0, 1), (x1, -1)):
         for k in range(30):
@@ -514,8 +701,7 @@ def knife_shop(B, rng, x0, z, lights):
     B.cyl("steel", (x0 + 2.65, 0.95, z + 0.62), (x0 + 2.65, 1.27, z + 0.62), 0.07, seg=6)
     for dx in (-0.32, 0.32):
         B.beam("wood_old", (x0 + 2.65 + dx, 1.1, z + 0.1), (x0 + 2.65, 1.1, z + 0.62), 0.07)
-    npc(B, rng, x0 + 2.05, 1.05, z + 0.1, robe="npc_dark", pose="bend", h=1.7, legs="npc_dark")
-    B.box("hemp", (0.3, 0.3, 0.55), (x0 + 2.12, 0.9, z + 0.9), tint=0.7)                   # 皮围裙
+    V.grinder(B, rng, x0 + 1.95, 1.0, z + 0.12)
     # 门外：水槽、一排磨好等取的长刀靠在架上
     B.box("stone", (1.0, 0.45, 0.3), (x0 + 0.9, 0.55, z + 0.15), tint=0.7)
     B.box("water", (0.86, 0.33, 0.02), (x0 + 0.9, 0.55, z + 0.3), tint=0.5)
@@ -524,7 +710,7 @@ def knife_shop(B, rng, x0, z, lights):
 
 def lantern_shop(B, rng, x0, z, lights):
     w = 3.0
-    s = open_shop(B, rng, x0, w, 1.4, z, lights, lit_up=(True, True), decay=0.25, corn=False)
+    s = open_shop(B, rng, x0, w, 1.4, z, lights, lit_up=(True, True), decay=0.25, corn=False, attic=True)
     sign(B, rng, x0 - 0.5, 0.85, z + 2.35, "lantern")
     shelf(B, rng, x0 + 0.3, x0 + 1.5, 4.02, z + 1.1, rows=3, goods=("paper", "straw", "paper"))
     # 全村最亮处：铺里铺外挂满灯，大小高低不一
@@ -541,8 +727,7 @@ def lantern_shop(B, rng, x0, z, lights):
         kit.lantern(B, x0 - 0.15 - 2.1 * u, 0.9, z + 2.16 - 0.64 * u, rng, lit=(i % 2 == 0), r=0.11, h=0.24)
     lights.append(("dim", x0 - 1.0, 0.3, z + 1.5))
     # 灯笼匠：坐在铺口小凳上扎一只大灯的竹骨架
-    B.box("wood_old", (0.35, 0.3, 0.3), (x0 + 1.0, 1.2, z + 0.25))
-    npc(B, rng, x0 + 1.0, 1.2, z, robe="indigo", pose="sit")
+    V.lantern_maker(B, rng, x0 + 1.35, 0.55, z, lights)
     for a in range(6):
         th = math.pi * a / 6
         for sgn in (-1, 1):
@@ -560,6 +745,9 @@ def gate(B, OV, rng, x0, x1, z, lights):
         for r in range(7):
             ww = 1.0 - 0.03 * r
             B.box("stone", (ww, 1.5, 0.33), (x + sx * 0.45, 1.6, z + 0.17 + 0.34 * r), tint=(1 + kit.jit(rng, 0.25)) * 0.8)
+        for r in range(3):          # 墀头：垛顶朝门洞一层层挑出去，最上一块浅色的雕砖
+            B.box("stone", (0.5 + 0.16 * r, 1.5, 0.14), (x + sx * 0.45 - sx * 0.08 * r, 1.6, z + 2.46 + 0.14 * r), tint=0.95 + 0.15 * r)
+        B.box("stone", (0.3, 0.06, 0.3), (x + sx * 0.2, 0.83, z + 2.1), tint=1.5)
         kit.moss_clump(B, x + sx * 0.5, 0.8, z + 0.1, rng, n=5, size=0.1)
         B.beam("wood", (x, 1.2, z + 0.1), (x, 1.2, z + 3.2), 0.24, tint=kit.tint_of(rng))
         OV.beam("wood", (x, -2.5, z), (x, -2.5, z + 3.2), 0.22, tint=kit.tint_of(rng))
@@ -578,6 +766,10 @@ def gate(B, OV, rng, x0, x1, z, lights):
     B.box("plank", ((x1 - x0) * 0.7, 0.1, 0.6), (xm, -1.9, zt + 0.2), tint=0.9)
     zr2 = kit.roof(B, xm - (x1 - x0) * 0.35 - 0.6, xm + (x1 - x0) * 0.35 + 0.6, -2.6, -0.6, zt + 0.45, 0.42, rng, decay=0.45, upturn=0.7)
     ridge_crest(B, rng, xm - (x1 - x0) * 0.35 - 0.4, xm + (x1 - x0) * 0.35 + 0.4, -0.6, zr2)
+    for sx in (-1, 1):
+        eave_horn(B, rng, xm + sx * (x1 - x0 + 3.0) / 2, -3.62, z + 3.28 + 0.66, sx)
+        eave_horn(B, rng, xm + sx * ((x1 - x0) * 0.35 + 0.6), -2.62, zt + 0.45 + 0.6, sx)
+    tile_cat(B, rng, xm + 0.6, -0.6, zr2 + 0.02, face=1)
     for x in (x0 + 0.5, x1 - 0.5):
         kit.lantern(B, x, 0.9, z + 2.66, rng, lit=True, r=0.21, h=0.44)
     lights.append(("spill", xm, 0.5, z + 1.8))
@@ -610,6 +802,8 @@ def plaster_bays(B, rng, x0, width, y0, zf1, f1, skip=(1,)):
 def build(rng):
     F, OV, BK, FG = kit.Builder("front"), kit.Builder("over"), kit.Builder("back"), kit.Builder("fg")
     lights = []
+    # 村里的瓦比雨巷压暗一档：屋面是一条条深色的带子，夹在亮的天和暖的立面中间（08 §2.1 明度分层）
+    kit.MATS["tile"] = dict(base=(0.027, 0.031, 0.038), rough=0.36)
     # 地形
     tier(F, rng, 0.4, ST1[0], Z_A)
     stairs(F, rng, ST1[0], ST1[1], Z_A, Z_B)
@@ -626,14 +820,21 @@ def build(rng):
     bridge(F, OV, BK, rng, RAV[0], RAV[1], Z_B, lights)       # ④
     knife_shop(F, rng, 23.9, Z_B, lights)                     # ⑤
     road_lamp(F, rng, 29.75, Z_C, lights=lights)
-    npc(F, rng, 28.75, 0.9, Z_B + 0.55, robe="indigo", hat=True)   # 背背篓上坡的村民
-    F.cyl("straw", (28.5, 0.9, Z_B + 1.25), (28.5, 0.9, Z_B + 1.75), 0.17, seg=8, r2=0.21)
+    V.porter(F, rng, 28.75, 0.6, Z_B + 0.5)                    # 背背篓上坡的村民
     lantern_shop(F, rng, 30.4, Z_C, lights)                   # ⑥
     # ⑦ 守箱老人：披蓑衣戴斗笠，坐在自家没拆的箱笼上
     kit.chest(F, 34.0, 1.0, Z_C, rng, w=0.85)
     kit.chest(F, 34.75, 1.05, Z_C, rng, w=0.6, h=0.4, rot=0.1)
     kit.chest(F, 34.05, 1.0, Z_C + 0.48, rng, w=0.65, h=0.4, rot=-0.08)
-    npc(F, rng, 34.1, 0.95, Z_C + 0.45, robe="straw", pose="sit", hat=True)
+    V.chest_keeper(F, rng, 34.1, 0.95, Z_C + 0.41)
+    screen_wall(F, rng, 33.2, 35.1, 2.3, Z_C)                 # 影壁：给老人垫一块浅色的底
+    # 石阶靠里一侧的斜石栏、街沿的望柱栏、堡坎上的出水石嘴、土地龛
+    balustrade(F, rng, ST1[0] + 0.2, ST1[1] - 0.1, 1.45, Z_A + 0.1, Z_B)
+    balustrade(F, rng, ST2[0] + 0.1, ST2[1] - 0.1, 1.45, Z_B + 0.1, Z_C)
+    balustrade(F, rng, 22.6, 23.6, 1.6, Z_B, hgt=0.6)
+    for (sxp, zt) in ((6.0, Z_B), (12.6, Z_B), (25.4, Z_B), (32.0, Z_C), (37.8, Z_C)):
+        spout(F, rng, sxp, zt - 0.62)
+    shrine(F, rng, 8.35, 2.0, Z_B, lights)
     gate(F, OV, rng, 35.6, 37.5, Z_C, lights)
 
     back_lights = []
@@ -672,8 +873,8 @@ def build(rng):
         for sx in (-1, 1):
             kit.moss_clump(BK, (xa + xb) / 2 + sx * wv * 0.42, yy, zt + 0.2, rng, n=6, size=0.16)
     # 第一排（挨着街）：矮、有亮窗、间着土墙
-    row1 = ((-1.6, 4.6, 0.5, (False, True), True), (4.2, 3.6, 0.35, (True, False), False), (12.2, 3.2, 0.6, (False, True), True),
-            (23.6, 4.2, 0.4, (False, True), True), (30.0, 4.0, 0.5, (True, False), False))
+    row1 = ((-1.6, 4.2, 0.5, (False, True), True), (12.4, 3.0, 0.6, (False, True), True),
+            (24.6, 3.4, 0.4, (False, True), True), (30.0, 4.0, 0.5, (True, False), False))
     for (x, w, dc, lit, bal) in row1:
         g = (Z_B if x < RAV[0] else Z_C) + 0.9
         st, fl = rng.uniform(0.7, 1.1), (2.1, rng.uniform(2.0, 2.3))
@@ -682,7 +883,8 @@ def build(rng):
         plaster_bays(BK, rng, x, w, 7.0, g + st, fl[0])
         hang_string(BK, rng, x + 0.3, x + w * 0.5, 7.0 - 0.8 - 0.75, g + st + fl[0] + fl[1] - 0.15, "corn", drop=0.5)
     # 第二排（坡上）：只有三四栋，泡在雨雾里
-    for (x, w, dc, lit) in ((4.6, 4.6, 0.6, (False, True)), (26.4, 4.4, 0.6, (False, False))):
+    drum_tower(BK, rng, 5.6, 9.2, Z_B + 0.9)
+    for (x, w, dc, lit) in ((37.2, 4.0, 0.6, (False, True)),):
         g = (Z_B if x < RAV[0] else Z_C) + 3.0
         kit.house(BK, x, w, 11.0, rng, stilt=1.0, floors=(2.0, 2.2), decay=dc, lit=lit, ground=g, props=False, door=False,
                   balcony=True, light_out=back_lights)
@@ -698,5 +900,14 @@ def build(rng):
         ridge_crest(FG, rng, xa + 0.2, xb - 0.2, -6.5, zr)
     bamboo(FG, rng, 13.4, -7.5, Z_B - 6.5, n=6, h=6.3, lean=-1)
     bamboo(FG, rng, 27.6, -7.5, Z_B - 6.6, n=5, h=6.2, lean=1)
+    # 画面上沿：左上角垂下来一枝老树（一根主枝、几根细枝，叶子一小簇一小簇往下坠）
+    FG.cyl("wood_old", (-2.2, -7.0, 11.3), (2.6, -7.0, 10.2), 0.13, seg=6, r2=0.05)
+    for (ta, tb, tc) in (((0.2, 10.75), (1.3, 9.6), 16), ((1.6, 10.43), (3.3, 9.75), 14), ((2.6, 10.2), (4.7, 10.0), 12), ((-0.9, 11.0), (-0.3, 9.9), 12)):
+        FG.cyl("wood_old", (ta[0], -7.0, ta[1]), (tb[0], -7.0, tb[1]), 0.045, seg=5, r2=0.012)
+        for k in range(tc):
+            t = rng.uniform(0.35, 1.05)
+            cxk, czk = ta[0] + (tb[0] - ta[0]) * t, ta[1] + (tb[1] - ta[1]) * t
+            FG.blob("leaf", (cxk + kit.jit(rng, 0.32), -7.0, czk - rng.uniform(0.0, 0.3)), rng.uniform(0.09, 0.17), rng,
+                    squash=(1.5, 1, 0.7), rough=0.3)
     lights += [("back", tuple(L)) for L in back_lights]
     return {"front": [F], "over": [OV], "back": [BK], "fg": [FG]}, lights

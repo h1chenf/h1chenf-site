@@ -98,9 +98,9 @@ def main():
             img = far_layer(os.path.join(src, f))
         else:
             img = near_layer(os.path.join(src, f), ground[sect], mist=(grp == "back" and sect != "village"),
-                             haze=(64.5, 12.0, 0.62) if name == "village_back" else None)
+                             haze=(63.5, 10.5, 0.8) if name == "village_back" else None)
             if name == "village_fg":      # 前景压边：整体压暗（08 §2.1 前景 0.5–1.5 附近）
-                img[..., :3] = (img[..., :3].astype(np.float32) * 0.6).astype(np.uint8)
+                img[..., :3] = (img[..., :3].astype(np.float32) * 0.42).astype(np.uint8)
         Image.fromarray(img, "RGBA").save(os.path.join(dst, name + ".png"))
         print(name, img.shape[1], "x", img.shape[0], int((img[..., 3] > 0).sum()), "px")
 
