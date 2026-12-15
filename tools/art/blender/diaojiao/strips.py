@@ -1,6 +1,7 @@
 """《烛城》开场可玩段 · 把 3D 场景渲染成横向卷轴用的分层长图
 
   python strips.py alley out_dir/     # 寄居巷：第一屏 = scene.py 的开局雨巷构图，往右接两栋楼
+  python strips.py village out_dir/   # 据点坡地村落（village.py）
   python strips.py road  out_dir/     # 出村的崖边路：矮石栏、崖下屋顶，越走越空
   python strips.py far   out_dir/     # 远景：针塔 / 峰林 / 峰丛 / 梯田坡，各一层
 
@@ -20,6 +21,7 @@ from mathutils import Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kit    # noqa: E402
 import scene as S  # noqa: E402
+import village  # noqa: E402  （会往 kit.MATS 里加村子用的材质，要在 make_materials 之前）
 
 PPM = S.PX_PER_M
 CAM_DIST, CAM_PITCH, CAM_Z = S.CAM_DIST, S.CAM_PITCH, S.CAM_Z
@@ -29,6 +31,7 @@ CAM_DIST, CAM_PITCH, CAM_Z = S.CAM_DIST, S.CAM_PITCH, S.CAM_Z
 SECTIONS = {
     "alley": dict(x0=-10.5, x1=26.0, pad_top=60, pad_bottom=0),
     "road": dict(x0=-1.0, x1=38.0, pad_top=0, pad_bottom=60),
+    "village": dict(x0=-2.0, x1=33.6, pad_top=100, pad_bottom=0),
 }
 FAR_W = 1680   # 远景层宽度（设计像素 -520 … 1160）
 
@@ -150,29 +153,73 @@ def build_alley(rng):
     return {"front": [F], "back": [BK], "fg": [FG]}, lights
 
 
+def rock(B, c, size, rng, mat="stone", tint=1.0, n=11):
+    """一块毛石：随机点的凸包（有棱有面，不是方块也不是球）。size = 三个方向的半径。"""
+    import bmesh
+    bm = bmesh.new()
+    for _ in range(n):
+        v = Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-1, 1)))
+        v = v.normalized() * rng.uniform(0.75, 1.0)
+        bm.verts.new((c[0] + v.x * size[0], c[1] + v.y * size[1], c[2] + v.z * size[2]))
+    bmesh.ops.convex_hull(bm, input=bm.verts)
+    bm.verts.ensure_lookup_table()
+    used = [v for v in bm.verts if v.link_faces]
+    idx = {v: i for i, v in enumerate(used)}
+    B.poly(mat, [v.co.copy() for v in used], [tuple(idx[v] for v in f.verts) for f in bm.faces], tint=tint)
+    bm.free()
+
+
+def rockfall(B, rng, x0):
+    """路尽头的塌方：上面的山体垮下来一个斜坡，大石在下、碎石在上，压断了石栏、引路灯和一棵树。
+    右边一直堆到画面顶，明确走不过去。"""
+    def top(x):                       # 坡面轮廓：先缓后陡
+        u = max(0.0, x - x0)
+        return 0.25 * u + 0.30 * u ** 1.75
+    # 泥土坡体：一块跟着坡面轮廓的深色底，石头之间露出来的是土
+    xs = [x0 + 0.5 + 0.4 * i for i in range(20)]
+    prof = [Vector((x, 0.7, max(0.0, top(x) - 0.25))) for x in xs]
+    B.poly("stone_dark", [Vector((xs[0], 0.7, -0.2))] + prof + [Vector((xs[-1], 0.7, -0.2))], [tuple(range(len(prof) + 2))], tint=0.9)
+    # 石头：从坡脚一层一层码上去，实打实堆满（不留悬空的），坡脚是半人高的大石，越往上越碎
+    x = x0 + 0.2
+    while x < x0 + 7.6:
+        u = (x - x0) / 7.6
+        h = top(x)
+        z = 0.0
+        while z < h + 0.1:
+            r = rng.uniform(0.3, 0.6) * (1.25 - 0.5 * z / (h + 0.5)) * (1.1 - 0.3 * u)
+            if rng.random() < 0.12 and z < h * 0.5:
+                r *= 1.7
+            for y in (-2.0, -1.0, 0.0):
+                rock(B, (x + kit.jit(rng, 0.25), y + kit.jit(rng, 0.4), z + r * 0.5 + kit.jit(rng, 0.06)),
+                     (r * rng.uniform(1.0, 1.5), r * rng.uniform(0.8, 1.2), r * rng.uniform(0.6, 0.9)), rng,
+                     tint=(1 + kit.jit(rng, 0.3)) * (1.5 if y < -1.5 else 1.15))
+            z += r * 1.05
+        x += rng.uniform(0.45, 0.7)
+    for k in range(16):               # 滚到路面上的碎石
+        r = rng.uniform(0.06, 0.2)
+        rock(B, (x0 - rng.uniform(0.0, 2.6) ** 1.0, rng.uniform(-2.2, 0.9), r * 0.5), (r * 1.3, r, r * 0.7), rng, tint=kit.tint_of(rng, 0.3), n=8)
+    # 被带下来的树：树干斜插在坡上，根盘朝外翻着
+    B.cyl("wood_old", (x0 + 0.7, -2.5, 0.45), (x0 + 4.4, -2.3, 2.6), 0.24, seg=7, r2=0.13)
+    for k in range(7):
+        a = math.tau * k / 7
+        B.cyl("wood_old", (x0 + 0.7, -2.5, 0.45), (x0 + 0.3 + 0.2 * math.cos(a), -2.5 + 0.7 * math.cos(a), 0.45 + 0.7 * math.sin(a)), 0.08, seg=5, r2=0.03)
+    # 砸倒的引路灯：灯杆横在石头上，灯灭了
+    B.beam("wood_old", (x0 - 1.3, -1.0, 0.12), (x0 + 1.5, -1.5, 1.05), 0.09)
+    kit.lantern(B, x0 - 1.45, -1.0, 0.42, rng, lit=False, r=0.15, h=0.32)
+    # 苔
+    for k in range(9):
+        x = x0 + rng.uniform(0.6, 6.0)
+        kit.moss_clump(B, x, -2.2, top(x) * rng.uniform(0.5, 0.95), rng, n=5, size=0.12)
+
+
 def build_road(rng):
     F, BK = kit.Builder("front"), kit.Builder("back")
     lights = []
     path_and_wall(F, rng, -3.0, 40.0, wall_rows=10)
-    low_wall(F, rng, 1.6, 32.0, gap=0.24)
+    low_wall(F, rng, 1.6, 29.6, gap=0.24)
     for x in (4.2, 13.0, 24.5):
         lantern_post(F, rng, x)
-    # 路尽头塌方：垮下来的毛石堆成一堆，压着几根断梁——明确挡住（不留空气墙）
-    for k in range(150):
-        u = rng.random() ** 0.7
-        x = 33.2 + 6.5 * u + kit.jit(rng, 0.5)
-        top = 0.3 + 5.2 * u ** 1.3
-        z = rng.uniform(0.0, top)
-        w = rng.uniform(0.45, 1.25) * (1.25 - 0.4 * z / 5.5)
-        F.box("stone", (w, rng.uniform(0.5, 1.1), w * rng.uniform(0.45, 0.8)), (x, rng.uniform(-1.9, 1.2), z),
-              rot=(kit.jit(rng, 0.35), kit.jit(rng, 0.5), kit.jit(rng, 0.4)), tint=kit.tint_of(rng, 0.35))
-    for k in range(10):
-        F.box("stone", (0.3, 0.3, 0.2), (31.6 + rng.uniform(0, 2.2), rng.uniform(-1.8, 0.8), 0.08),
-              rot=(0, 0, kit.jit(rng, 0.8)), tint=kit.tint_of(rng, 0.3))
-    F.beam("wood_old", (33.0, -0.6, 0.1), (35.4, -0.2, 2.3), 0.16)
-    F.beam("wood_old", (34.2, 0.6, 0.2), (36.8, 0.4, 3.6), 0.14)
-    for (x, z) in ((33.6, 0.5), (34.8, 1.3), (36.2, 2.6), (37.4, 3.9)):
-        kit.moss_clump(F, x, -1.2, z, rng, n=5, size=0.12)
+    rockfall(F, rng, 31.0)
     # 崖面 + 崖下的屋顶：越往前越少，把画面让给河谷和塔
     BK.poly("stone", [Vector((-3, 1.6, 0)), Vector((42, 1.6, 0)), Vector((42, 40, -30)), Vector((-3, 40, -30))], [(0, 1, 2, 3)], tint=0.6)
     for (x, w, y, st, fl, dc, g, bal) in ((0.6, 5.0, 5.0, 7.0, (2.2, 2.4), 0.6, -10.5, False), (7.4, 4.6, 13.0, 5.0, (2.2, 2.3), 0.7, -11.5, False),
@@ -269,6 +316,8 @@ def main():
         groups = {k: v for k, v in groups.items()}
     elif mode == "alley":
         groups, lights = build_alley(rng)
+    elif mode == "village":
+        groups, lights = village.build(rng)
     else:
         groups, lights = build_road(rng)
     for L in lights:
@@ -285,7 +334,7 @@ def main():
         H = 360 + s["pad_top"] + s["pad_bottom"]
         # 原构图的第 180 行要落在新图的 pad_top + 180 行
         shift = s["pad_top"] + 180 - H / 2
-        render_groups(sc, groups, out_dir, mode, W, H, (s["x0"] + s["x1"]) / 2, shift, ortho_groups=("front", "fg"))
+        render_groups(sc, groups, out_dir, mode, W, H, (s["x0"] + s["x1"]) / 2, shift, ortho_groups=("front", "fg", "over"))
 
 
 if __name__ == "__main__":

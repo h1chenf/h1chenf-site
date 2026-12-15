@@ -51,7 +51,7 @@ def far_layer(path):
     return quantize(base, alpha, 12 if tower.any() else 24)
 
 
-def near_layer(path, ground_row, mist=True):
+def near_layer(path, ground_row, mist=True, haze=None):
     rgb, a, depth = load(path)
     alpha = a > 0.5
     rgb = np.where(alpha[..., None], rgb / np.maximum(a[..., None], 1e-4), 0)
@@ -59,6 +59,8 @@ def near_layer(path, ground_row, mist=True):
     D = np.where(alpha, depth, PZ.CAM_DIST)
     fog = np.clip(0.11 * np.log(np.maximum(D, PZ.CAM_DIST) / PZ.CAM_DIST) + 0.02, 0, 0.8)
     fog[D < 64] = 0
+    if haze:        # 雨雾：坡上一排比一排灰（haze = 起始距离, 过渡米数, 最浓）
+        fog = np.maximum(fog, np.where(alpha, np.clip((D - haze[0]) / haze[1], 0, 1) * haze[2], 0))
     lin = rgb * (1 - fog[..., None]) + PZ.to_lin(FOG) * fog[..., None]
     out = PZ.to_srgb(lin)
     if mist:
@@ -81,7 +83,7 @@ def main():
     sky, _, _ = PZ.atmosphere(np.zeros((360, 640, 3), np.float32), np.full((360, 640), 1e10, np.float32))
     Image.fromarray((np.clip(sky, 0, 1) * 255).astype(np.uint8)).quantize(colors=10, dither=Image.Dither.NONE).convert("RGB").save(
         os.path.join(dst, "sky.png"))
-    ground = {"alley": 60 + 303, "road": 303}      # 主角脚底所在行（含上方多渲染的行）
+    ground = {"alley": 60 + 303, "road": 303, "village": 100 + 303}      # 主角脚底所在行（含上方多渲染的行）
     for f in sorted(os.listdir(src)):
         if not f.endswith(".exr"):
             continue
@@ -90,7 +92,8 @@ def main():
         if sect == "far":
             img = far_layer(os.path.join(src, f))
         else:
-            img = near_layer(os.path.join(src, f), ground[sect], mist=(grp == "back"))
+            img = near_layer(os.path.join(src, f), ground[sect], mist=(grp == "back" and sect != "village"),
+                             haze=(64.5, 12.0, 0.62) if name == "village_back" else None)
         Image.fromarray(img, "RGBA").save(os.path.join(dst, name + ".png"))
         print(name, img.shape[1], "x", img.shape[0], int((img[..., 3] > 0).sum()), "px")
 

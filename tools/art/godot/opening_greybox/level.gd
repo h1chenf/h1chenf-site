@@ -1,19 +1,18 @@
 extends Node2D
 ## 开场可玩段的画面拼装 + 碰撞。画面全部来自已有的定稿资产，不在这里画色块：
 ##   寄居巷 / 出村崖边路  = blender/diaojiao/strips.py 渲染的 3D 转像素分层长图（art/alley_*、art/road_*）
-##   坡地村落            = Fable 版据点图拆出来的层（concept/hub_layers.py → art/hub_*）
+##   坡地村落            = 3D 村落场景（blender/diaojiao/village.py → strips.py village → art/village_*）
 ## 世界坐标（像素，34px ≈ 1 米）：寄居巷地面 y=300；村子低街 300、中街 254、上街 220；崖边路 220。
 ## 层的顺序和视差系数见 LAYERS；碰撞只有一条地面折线 + 两头的挡墙。
 
 const G: float = 300.0                      # 寄居巷地面（主角脚底）
-const HUB_X: float = 900.0                  # 村落图左边在世界里的位置（图里 x=280 以左已裁掉）
-const HUB_TOP: float = G - 340.0            # 村落图低街在第 340 行
+const VIL_X: float = 1112.0                 # 村落长图左边（village.py 的 x=0 在世界 x=1180，图从 x=-2 米开始）
 const ROAD_X: float = 2196.0                # 崖边路长图左边
 const ROAD_G: float = 220.0                 # 崖边路地面 = 村子上街
 const START: Vector2 = Vector2(158, G)      # 翻窗后的落脚点
 const WINDOW: Vector2 = Vector2(125, 238)   # 灯芯家亮着的那扇格窗（窗台）
 const TITLE_X: float = 2820.0               # 走到这里亮题
-const END_X: float = 3340.0                 # 塌方挡路
+const END_X: float = 3296.0                 # 塌方挡路
 const CAM_MIN: float = 37.0                 # 镜头最左：正好是开局雨巷那一屏的构图
 const CAM_MAX: float = 2884.0
 
@@ -26,11 +25,12 @@ const GROUND: Array[Vector2] = [
 const LAYERS: Array[Array] = [
 	["alley_back", 0.0, G - 363.0, 0.86, 621.0, false],
 	["road_back", ROAD_X, ROAD_G - 303.0, 0.80, ROAD_X + 664.0, false],
+	["village_back", VIL_X, G - 403.0, 0.90, VIL_X + 606.0, false],
 	["alley_front", 0.0, G - 363.0, 1.0, 0.0, false],
-	["hub_main", HUB_X, HUB_TOP, 1.0, 0.0, false],
+	["village_front", VIL_X, G - 403.0, 1.0, 0.0, false],
 	["road_front", ROAD_X, ROAD_G - 303.0, 1.0, 0.0, false],
 	["alley_fg", 0.0, G - 363.0, 1.12, 621.0, true],
-	["hub_fg", HUB_X, HUB_TOP, 1.15, HUB_X + 690.0, true],
+	["village_over", VIL_X, G - 403.0, 1.0, 0.0, true],
 ]
 
 var back: Node2D        # 主角身后的层
