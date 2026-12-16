@@ -58,6 +58,8 @@ def make_materials():
         bsdf = nt.nodes.get("Principled BSDF")
         bsdf.inputs["Roughness"].default_value = p.get("rough", 0.5)
         bsdf.inputs["Metallic"].default_value = p.get("metal", 0.0)
+        if "spec" in p:      # 只有写了 spec 的材质才改（其余保持 Blender 默认 0.5）
+            bsdf.inputs["Specular IOR Level"].default_value = p["spec"]
         if "emit" in p:
             bsdf.inputs["Base Color"].default_value = (*p["base"], 1)
             bsdf.inputs["Emission Color"].default_value = (*p["emit"], 1)

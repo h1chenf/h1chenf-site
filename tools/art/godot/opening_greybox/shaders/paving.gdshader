@@ -19,7 +19,9 @@ void fragment(){
 	float x=p.x;
 	bool timber=x>=1711. && x<1944.;
 	vec3 base = mix(stone.rgb,wet.rgb,clamp((mask.r-.115)*2.55,0.,1.));
-	if (d>=30.) base*=.87;
+	// 12-16: down the cliff stairs, below the treads and risers the side is the same dark masonry as the road front.
+	bool stair_side = x>3330. && x<3480. && d>=16.;
+	if (d>=30. || stair_side) base*=.87;
 	if(timber)base=mix(base,wood.rgb*1.47,.44);
 	if(d>0. && d<30.){
 		// Sample only the scenery pass. The original actor reflection remains independent.
@@ -38,7 +40,7 @@ void fragment(){
 		base+=wet.rgb*mask.b*.87;
 		base=min(base,vec3(.78,.68,.59));
 	}
-	if((x>1236. && x<1316.)||(x>2138. && x<2188.)||(x>3330. && x<3480.))base=vec3(.91,.97,1.)*mask.r;
+	if((x>1236. && x<1316.)||(x>2138. && x<2188.)||(x>3330. && x<3480. && !stair_side))base=vec3(.91,.97,1.)*mask.r;
 	else if(d==0.)base=wet.rgb*clamp(mask.r*1.98,.94,1.15);
 	COLOR=vec4(base,mask.a);
 }

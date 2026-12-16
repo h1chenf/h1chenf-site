@@ -13,7 +13,11 @@ function fb(x,y){return n(x,y)*.49+n(x*2.2+11,y*2.2)*.25+n(x*4.8,y*4.8+9)*.14+n(
 let W,H,data;
 function init(w,h){W=w;H=h;data=Buffer.alloc((4*w+1)*h)}
 const hex=h=>[h>>16,h>>8&255,h&255], tint=(a,b,t)=>a.map((v,i)=>mix(v,b[i],t)), shade=(a,s)=>a.map(v=>v+s);
+// mute: run a drawing call for its random numbers only (12-16: things taken out of the scene keep the
+// stream of everything after them unchanged).
+let mute=false;
 function px(x,y,c,o=255){
+ if(mute)return;
  x=R(x);y=R(y); if(x<0||x>=W||y<0||y>=H)return;
  let i=y*(W*4+1)+1+x*4;
  data[i]=clamp(R(c[0]),0,255);data[i+1]=clamp(R(c[1]),0,255);data[i+2]=clamp(R(c[2]),0,255);data[i+3]=clamp(R(o),0,255)
@@ -117,6 +121,18 @@ const floorY=x=>R(300-46*clamp((x-1236)/80)-34*clamp((x-2138)/50)+110*clamp((x-3
 const roadY=x=>R(300-46*clamp((x-1236)/80)-34*clamp((x-2138)/50));
 init(4800,236);
 let slabs=[];
+// 12-16: dark coursed masonry of the road front, by image row (horizontal courses line up with the cliff road).
+// Left of 3330 this is exactly what the band's deep rows already draw.
+function deepAt(x,y){
+ const d=y-20, v=fb(x/35,y/19), k=n(x/9,y/2.3);
+ let row=clamp(F((d+6+(v-.5)*2)/12),0,6);
+ let p=x+d*.36+v*3+2*k;
+ let tile=slabs[row].findLast(a=>a[0]<=p)||slabs[row][0];
+ let t=(x+F(d/18)*17+R(v*5))%43;
+ let value=37+R((v-.5)*23)+R((k-.5)*8)+tile[2];
+ if(t<2||v<.32)value-=10;
+ return value;
+}
 for(let i=0;i<7;i++){
  let row=[],u=-ri(0,55);
  while(u<3850){row.push([u,ri(31,64),ri(-4,4)]);u+=ri(31,76)}
@@ -145,6 +161,7 @@ for(let x=0;x<W;x++){
    let t=(x+F(d/18)*17+R(v*5))%43;
    value=37+R((v-.5)*23)+R((k-.5)*8)+tile[2];
    if(t<2||v<.32)value-=10;
+   if(x>=3330)value=deepAt(x,y);
    wet=0;glint=0;
   }
   if(d==29||d==30){value=45+k*34;glint=0;wet=0}
@@ -165,6 +182,7 @@ for(let x=0;x<W;x++){
     value=st<0?58:st==0?147:st<3?74:st<6?38:st<11?49:31+(st>24?-5:1);
     if(st>2 && (R(r*count/span)%2))value+=7;
     if(st>12&&k>.62)value+=6;
+    if(x0==3330&&st>=11)value=deepAt(x,y);   // 12-16: down the cliff stairs the side is one wall, not 22 stripes
     if(st<0&&d<-2)continue;
     px(x,y,[value,0,0]);continue;
   }
@@ -183,6 +201,12 @@ for(let x=0;x<W;x++){
   }
   px(x,y,[value,wet*255,glint],d<0?R((d+6)*38):255);
  }
+}
+// 12-16: going down the cliff stairs the camera sinks and used to show the bottom of this band and the
+// unfinished front wall under it. Carry the masonry down to the bottom of the image from where that
+// becomes visible. At the cliff-road height the camera never sees below y=313, so the opening is unchanged.
+for(let x=2900;x<W;x++){
+ for(let y=floorY(x)-200+94;y<H;y++)px(x,y,[deepAt(x,y),0,0]);
 }
 save("paving");
 // The paving loop draws per-pixel random glints, so its length changes the sequence. Pin the seed the opening was baked with.
@@ -495,7 +519,7 @@ for(let y=0;y<H;y++)for(let x=3330;x<W;x++)data[y*(W*4+1)+1+x*4+3]=0;
  }
  // Dark fans of runoff below fissures, merging into the retaining wall.
  for(let [x,y,w,h] of [[3440,215,35,63],[3488,216,64,95],[3598,214,36,92],[3671,215,55,103],
-    [3703,54,27,97],[3774,107,25,165],[3812,146,34,129],[3877,188,23,121],[3928,237,15,80]]){
+    ]){   // 12-16: the five fans on the karst crag went with it
   for(let i=0;i<w;i++){
    let k=fb((x+i)/8,y),len=R(h*(.15+.92*k));
    for(let j=0;j<len;j++){
@@ -508,9 +532,14 @@ for(let y=0;y<H;y++)for(let x=3330;x<W;x++)data[y*(W*4+1)+1+x*4+3]=0;
  }
  // Catch plates of moss on the broken shelves, never on the open sky.
  for(let [x,y,w,h] of [[3388,214,25,14],[3459,212,45,27],[3514,216,24,41],[3626,213,50,35],
-   [3693,216,21,53],[3556,165,22,21],[3603,133,16,24],[3657,94,27,26],[3730,125,15,37],
+   [3693,216,21,53]])ivy(x,y,w,h);
+ // 12-16: the rockfall and the crag are gone; their moss and the chips spilling off the pile are
+ // only run for their random numbers.
+ mute=true;
+ for(let [x,y,w,h] of [[3556,165,22,21],[3603,133,16,24],[3657,94,27,26],[3730,125,15,37],
    [3800,188,18,36],[3867,215,21,50],[3910,243,22,30]])ivy(x,y,w,h);
  for(let [x,y,w] of [[3485,209,16],[3568,211,20],[3644,210,9],[3694,213,18]])spill(x,y,w,5);
+ mute=false;
  // Splintered end of the railing caught in the slide.
  for(let [x,y,u,v,w] of [[3505,320,3584,295,5],[3533,320,3545,276,6],[3532,309,3592,319,3]]){
   let dx=A(v-y)>A(u-x)?w:0,dy=dx?0:w;
@@ -621,7 +650,11 @@ for(let y=0;y<H;y++)for(let x=3330;x<W;x++)data[y*(W*4+1)+1+x*4+3]=0;
  }
  trunk(4515,322);
  for(let [x,r,h] of [[3494,19,6],[3544,28,8],[3594,13,4],[3706,36,12],[3819,18,5],[3904,28,11],
-   [3948,21,8],[3984,10,2],[4137,23,9],[4160,16,4],[4381,14,5],[4456,12,4],[4623,23,6],[4693,18,4]])spill(x,325,r,h);
+   [3948,21,8],[3984,10,2],[4137,23,9],[4160,16,4],[4381,14,5],[4456,12,4],[4623,23,6],[4693,18,4]]){
+  mute=x>3700&&x<3910;   // 12-16: the scree at the foot of the crag went with the crag
+  spill(x,325,r,h);
+  mute=false;
+ }
  for(let x=3331;x<4750;x++){
   let y=floorY(x),k=fb(x/31,9);
   if(A(x-4050)<26)continue;
@@ -639,6 +672,9 @@ for(let y=0;y<H;y++)for(let x=3330;x<W;x++)data[y*(W*4+1)+1+x*4+3]=0;
  // across the walkable edge and picks up the same moving sky as the road.
  ellipse(4051,328,32,3,shale);ellipse(4051,328,24,2,ash);
  line(4034,326,4054,326,rim);line(4058,327,4070,327,rim);
+ // 12-16: with the crag gone the ledge (the old road) ends at x=3704 in open air; nothing of its
+ // dressing may hang past that end.
+ for(let y=0;y<318;y++)for(let x=3705;x<3760;x++)data[y*(W*4+1)+1+x*4+3]=0;
  seed=keep;
 }
 save("trim");

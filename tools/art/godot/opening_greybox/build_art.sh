@@ -18,4 +18,8 @@ SAMPLES=48 "$PY" "$ART/blender/diaojiao/strips.py" hill "$TMP/exr" > "$TMP/hill.
 wait
 "$PY" "$ART/blender/diaojiao/strips_px.py" "$TMP/exr" "$HERE/art"
 mv -f "$HERE/art/descent_front.png" "$HERE/art/road_front.png"
+# 12-16 制作人：村落后排最右边雾里那栋灰楼删掉（只删这一栋）
+"$PY" "$HERE/village_back_fix.py" "$HERE/art/village_back.png"
+# 注：12-16 塌方和石崖删掉以后整张重渲，崖边路那段的光会有极小差别（平均 4/255）；
+#     仓里的 road_front.png 在 x<3316 保留了删之前的像素，开场逐像素不变
 ls -la "$HERE/art"

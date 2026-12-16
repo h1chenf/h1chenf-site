@@ -5,8 +5,10 @@
 
 坐标照 strips.py 的崖边路（x 单位米；Godot 里 x_px = 2366 + (x + 1.005) * 34.04，崖边路地面 y=220）：
   · 崖边路照旧铺到 X_CUT（Godot 3330），往右整条路面一级级往下（和村里的石阶同一种做法），下 3.25 米到崖脚（Godot y=330）。
-  · 原来那条路（往望塔崖去）还在：退到石阶后面成一道窄台子，塌方整堆往后挪 4 米压在台子上（塔前地图 v2：以后从背面推倒当捷径）。
-  · 崖脚往右：先是一道喀斯特石崖挡住崖边路的尽头，再往右是空寨坡入口，路后沿一面半塌的青灰残墙（落壁影贴在上面）。
+  · 原来那条路（往望塔崖去）还在：退到石阶后面成一道窄台子。
+  · 崖脚往右是空寨坡入口，路后沿一面半塌的青灰残墙（落壁影贴在上面）。
+  · 12-16 制作人：台子上那堆塌方和右边那团喀斯特石崖都删掉。代码照旧跑一遍（静音），只为了用掉同样多的随机数，
+    后面的石阶、台子、残墙、空吊脚楼才和原来一模一样。
 构件、材质、灯光全部沿用 kit.py / village.py / strips.py；随机数顺序和 strips.build_road 一样，崖边路左边那段渲出来和原图一致。
 """
 import math
@@ -30,7 +32,10 @@ X_END = 72.1
 kit.MATS.update({
     "lime": dict(base=(0.118, 0.124, 0.130), rough=0.92),     # 青灰残墙：老石灰墙皮掉成青灰，落壁影要在上面读得出来（08 中景 2.5–4.8）
     "lime_dark": dict(base=(0.060, 0.064, 0.070), rough=0.9),  # 墙皮掉了露出来的毛石芯
-    "crag": dict(base=(0.078, 0.075, 0.072), rough=0.95),      # 喀斯特石崖：和塌方的毛石同色，但更糙（大块石面不吃逆光的高光，不然整条崖边发白）
+    "crag": dict(base=(0.078, 0.075, 0.072), rough=0.95),
+    # 12-16 台子顶（原来那条路，塌方删掉后整条露出来）：没有碰撞，08 §5.1 背景物不画亮顶边。
+    # 镜头只俯 6°，看朝天的面几乎是掠射，任何有高光的材质都会把天反成一条白带，所以这里不要高光。
+    "ledge_top": dict(base=(0.060, 0.062, 0.066), rough=0.95, spec=0.0),      # 喀斯特石崖：和塌方的毛石同色，但更糙（大块石面不吃逆光的高光，不然整条崖边发白）
 })
 
 
@@ -45,6 +50,7 @@ class CutBuilder(kit.Builder):
         self.shift = None
         self.remap = {}       # 材质替换（空寨：新木头一律换成发灰的老木）
         self.drop = set()     # 不要的材质（空寨：屋檐下的白纸灯笼）
+        self.mute = False     # True：什么都不加（只用掉随机数）
 
     def box(self, mat, size, loc, rot=(0, 0, 0), tint=1.0, m=None):
         if self.cut and m is None and abs(rot[2]) < 0.05:
@@ -57,7 +63,7 @@ class CutBuilder(kit.Builder):
         super().box(mat, size, loc, rot, tint, m)
 
     def poly(self, mat, verts, faces, tint=1.0):
-        if mat in self.drop:
+        if self.mute or mat in self.drop:
             return
         mat = self.remap.get(mat, mat)
         verts = [Vector(v) for v in verts]
@@ -120,7 +126,9 @@ def ledge(B, rng, x0, x1, z, y0, y1, drop):
     while x < x1:
         w = rng.uniform(0.9, 2.0)
         xb = min(x + w, x1)
-        B.box("path", (xb - x - 0.02, y1 - y0, 0.25), ((x + xb) / 2, (y0 + y1) / 2, z - 0.125), tint=0.72 + kit.jit(rng, 0.1))
+        # 12-16：塌方删掉后台子顶整条露出来。它没有碰撞，按 08 §5.1 背景物不画湿亮的顶边：
+        # 不用湿青石板（path，顶面反天光，像一条能走的路），换成干的、不反光的毛石面
+        B.box("ledge_top", (xb - x - 0.02, y1 - y0, 0.25), ((x + xb) / 2, (y0 + y1) / 2, z - 0.125), tint=0.72 + kit.jit(rng, 0.1))
         x = xb
     retaining_rows(B, rng, x0, x1, z - 0.25, int(drop / 0.37) + 1, y=y0 - 0.25, moss=0.45)
     B.box("stone_dark", (x1 - x0, y1 - y0, drop + 6), ((x0 + x1) / 2, (y0 + y1) / 2, z - 0.25 - (drop + 6) / 2))
@@ -224,7 +232,9 @@ def build_front(rng):
     for x in (4.2, 13.0, 24.5):
         strips.lantern_post(F, rng, x)
     F.shift = Vector((0.0, ROCK_DY, 0.0))
+    F.mute = True                     # 12-16：塌方删掉
     strips.rockfall(F, rng, 31.0)
+    F.mute = False
     F.shift = None
 
     # ---- 新的一段（随机数从这里开始和原图无关）
@@ -240,11 +250,12 @@ def build_front(rng):
     def crag_top(x):     # 左边高过画面（挡住塌方和崖边路的尽头），往右落到空寨坡
         u = (x - CRAG[0]) / (CRAG[1] - CRAG[0])
         return Z_LOW + 15.0 - 13.6 * max(0.0, u - 0.22) ** 0.85 / 0.78 ** 0.85
+    F.mute = True                     # 12-16：石崖和它脚下滚落的大石删掉
     crag(F, rng, CRAG[0], CRAG[1], crag_top)
-    # 石崖脚下滚落的几块大石（只在路后沿，不进活动区）
     for k in range(5):
         r = rng.uniform(0.25, 0.5)
         strips.rock(F, (rng.uniform(CRAG[0] + 1.5, CRAG[1]), rng.uniform(0.6, 1.4), Z_LOW + r * 0.5), (r * 1.3, r, r * 0.8), rng, tint=kit.tint_of(rng, 0.3))
+    F.mute = False
 
     ruined_wall(F, rng, WALL[0], WALL[1], 1.3, Z_LOW, 2.05)
 
