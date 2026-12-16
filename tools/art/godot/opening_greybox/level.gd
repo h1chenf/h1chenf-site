@@ -4,6 +4,8 @@ extends Node2D
 ##   坡地村落            = 3D 村落场景（blender/diaojiao/village.py → strips.py village → art/village_*）
 ## 世界坐标（像素，34px ≈ 1 米）：寄居巷地面 y=300；村子低街 300、中街 254、上街 220；崖边路 220。
 ## 层的顺序和视差系数见 LAYERS；碰撞只有一条地面折线 + 两头的挡墙。
+## 12-16 灰盒：崖边路在塌方前顺台阶下到崖脚（崖脚地面 y=330），接一段空寨坡入口和落壁影那面残墙，
+## 画面是 greybox_kongzhai.gd 的平涂灰块占位。塌方留着：塔前地图 v2 里它是山影小路从背面推倒的捷径。
 
 const G: float = 300.0                      # 寄居巷地面（主角脚底）
 const VIL_X: float = 1112.0                 # 村落长图左边（village.py 的 x=0 在世界 x=1180，图从 x=-2 米开始）
@@ -11,13 +13,21 @@ const ROAD_X: float = 2366.0                # 崖边路长图左边
 const ROAD_G: float = 220.0                 # 崖边路地面 = 村子上街
 const START: Vector2 = Vector2(158, G)      # 翻窗后的落脚点
 const WINDOW: Vector2 = Vector2(125, 238)   # 灯芯家亮着的那扇格窗（窗台）
-const END_X: float = 3466.0                 # 塌方挡路
+const DEMO_END_X: float = 3300.0            # 自动走一遍到台阶口为止（不进战斗）
+const STAIR_TOP: Vector2 = Vector2(3330, 220)   # 下崖台阶：塌方前往下拐
+const STAIR_BOT: Vector2 = Vector2(3480, 330)
+const STAIR_STEPS: int = 22                 # 一级 5px 高，碰撞斜面和台阶最多差 2.5px
+const LOW_G: float = 330.0                  # 崖脚 / 空寨坡入口的地面
+const WALL_X: float = 4050.0                # 落壁影那面残墙的中线
+const RESPAWN: Vector2 = Vector2(3290, 220) # 灰盒里死了从台阶口重来
+const END_X: float = 4700.0                 # 灰盒尽头（往前是空寨坡，待做）
 const CAM_MIN: float = 37.0                 # 镜头最左：正好是开局雨巷那一屏的构图
-const CAM_MAX: float = 3054.0
+const CAM_MAX: float = 4070.0
 
 ## 地面折线 (x, y)。石阶在画里是一级一级的，碰撞用斜面（误差 3px 以内）。
 const GROUND: Array[Vector2] = [
-	Vector2(-40, 300), Vector2(1236, 300), Vector2(1316, 254), Vector2(2138, 254), Vector2(2188, 220), Vector2(3800, 220),
+	Vector2(-40, 300), Vector2(1236, 300), Vector2(1316, 254), Vector2(2138, 254), Vector2(2188, 220),
+	STAIR_TOP, STAIR_BOT, Vector2(4800, LOW_G),
 ]
 
 ## [文件, 世界 x, 世界 y, 视差系数, 对齐点 x（镜头中心在这里时和活动层对齐）, 在主角前面?]
@@ -35,6 +45,7 @@ const LAYERS: Array[Array] = [
 const Palette: GDScript = preload("res://palette.gd")
 const Facade: Shader = preload("res://shaders/architecture.gdshader")
 const Paving: Shader = preload("res://shaders/paving.gdshader")
+const Greybox: GDScript = preload("res://greybox_kongzhai.gd")
 
 static func floor_at(x: float) -> float:
 	for i: int in range(1, GROUND.size()):
@@ -42,7 +53,7 @@ static func floor_at(x: float) -> float:
 			var a: Vector2 = GROUND[i-1]
 			var b: Vector2 = GROUND[i]
 			return roundf(lerpf(a.y, b.y, inverse_lerp(a.x, b.x, x)))
-	return ROAD_G
+	return GROUND[GROUND.size() - 1].y
 
 func _grade(s: Sprite2D, spec: Array) -> void:
 	var id: String = spec[0]
@@ -128,7 +139,7 @@ func _ready() -> void:
 	var fill: ColorRect = ColorRect.new()
 	fill.color = Palette.c("ground_stone")
 	fill.position = Vector2(-400, G + 30)
-	fill.size = Vector2(4600, 400)
+	fill.size = Vector2(5400, 400)
 	for L: Array in LAYERS:
 		var s: Sprite2D = Sprite2D.new()
 		s.texture = load_tex(str(L[0]))
@@ -147,6 +158,9 @@ func _ready() -> void:
 	_light_pools()
 	_street()
 	canopy = _new_layer("canopy",Vector2(-102,-81),front)
+	var grey: Node2D = Greybox.new()
+	grey.z_index = 2            # 盖在崖边路长图上（塌方右边的断口、台阶），在主角后面
+	add_child(grey)
 	_build_collision()
 	scroll(CAM_MIN + 320.0)
 
@@ -168,7 +182,7 @@ func _build_collision() -> void:
 		var cp: CollisionPolygon2D = CollisionPolygon2D.new()
 		cp.polygon = PackedVector2Array([GROUND[i], GROUND[i + 1], GROUND[i + 1] + Vector2(0, 300), GROUND[i] + Vector2(0, 300)])
 		body.add_child(cp)
-	for r: Rect2 in [Rect2(48, -200, 20, 500), Rect2(END_X, -200, 60, 500)]:   # 左：灯芯家的山墙；右：塌方
+	for r: Rect2 in [Rect2(48, -200, 20, 500), Rect2(END_X, -200, 60, 600)]:   # 左：灯芯家的山墙；右：灰盒尽头
 		var s: RectangleShape2D = RectangleShape2D.new()
 		s.size = r.size
 		var cs: CollisionShape2D = CollisionShape2D.new()

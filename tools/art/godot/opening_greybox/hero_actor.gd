@@ -29,6 +29,7 @@ var anim: String = ""
 var pose_i: int = 0
 var facing: int = 1
 var frozen_pose: int = -1           # >=0 时停在这个姿势（跳跃用）
+var fps_scale: float = 1.0          # 战斗里挥刀放快（3D 挥刀 10 拍，原速 0.83 秒太慢）
 var _accum: float = 0.0
 var _idle_slow: int = 0
 
@@ -164,7 +165,7 @@ func _show() -> void:
 
 func _process(delta: float) -> void:
 	_accum += delta
-	var step: float = 1.0 / ANIM_FPS
+	var step: float = 1.0 / (ANIM_FPS * fps_scale)
 	while _accum >= step:
 		_accum -= step
 		if anim == "idle":

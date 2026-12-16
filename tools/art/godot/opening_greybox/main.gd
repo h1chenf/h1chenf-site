@@ -2,15 +2,20 @@ extends Node2D
 ## 《烛城》开场可玩段：约 30 秒能走的一段，画面用已定稿的资产拼。
 ##   灯芯家亮着的窗 → 翻窗落进寄居巷 → 进坡地村落、上两段石阶
 ##   → 出寨门走崖边路（没有战斗），河谷和针塔自然显露。
-## 画面来源见 level.gd / backdrop.gd；这里只管流程、镜头、雨和字。没有战斗、没有声音。
+##   → 12-16 灰盒：塌方前顺台阶下崖，空寨坡入口的残墙上，首遇洇影「落壁影」（luobiying.gd）。
+## 画面来源见 level.gd / backdrop.gd；这里只管流程、镜头、雨、字、顿帧和死了重来。没有声音。
 ##
-## 操作：A/D 或 ←/→ 走，空格 跳，J 挥刀，R 重来，F1 开关雨，F2 开关前景。
-## 命令行：godot --path . -- --demo            自动走一遍
+## 操作：A/D 或 ←/→ 走，空格 跳，J 挥刀，K / Shift 影穿，L 架刀，R 重来，F1 开关雨，F2 开关前景。
+## 命令行：godot --path . -- --demo            自动走一遍（到台阶口为止，不进战斗）
 ##         godot --path . -- --capture 目录    自动走一遍并存关键截图
+##         godot --headless --path . -- --selftest   不开窗口，自动打一遍落壁影并检查（selftest.gd）
 
 const Level: GDScript = preload("res://level.gd")
 const Player: GDScript = preload("res://player.gd")
 const Backdrop: GDScript = preload("res://backdrop.gd")
+const Luobiying: GDScript = preload("res://luobiying.gd")
+const SelfTest: GDScript = preload("res://selftest.gd")
+const Palette: GDScript = preload("res://palette.gd")
 
 const Rain: GDScript = preload("res://rain_valley.gd")
 const VIEW: Vector2 = Vector2(640, 360)
@@ -30,6 +35,20 @@ var rain: Node2D
 var ui: CanvasLayer
 var black: ColorRect
 var hint_label: Label
+var enemy: Node2D
+var hp_hud: Node2D
+var fight_label: Label
+var death_label: Label
+var end_label: Label
+var deaths: int = 0
+var _fight_shown: bool = false
+
+# 顿帧 / 慢镜 / 震屏（按真实时间算，不受 time_scale 影响）
+var _stop_until: int = 0
+var _slow_until: int = 0
+var _slow_scale: float = 1.0
+var _shake: float = 0.0
+var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
 var cam: Vector2 = Vector2(Level.CAM_MIN, 0.0)   # 镜头左上角（世界像素）
@@ -53,7 +72,7 @@ func _ready() -> void:
 		DirAccess.make_dir_recursive_absolute(capture_dir)
 		_shots = [[240.0, "01_翻窗出来"], [700.0, "02_寄居巷"], [1120.0, "03_巷口进村"], [1400.0, "04_茶摊晒坪"],
 			[1620.0, "05_送行亭"], [1830.0, "06_风雨廊桥"], [2060.0, "07_磨刀铺"], [2300.0, "08_灯笼铺寨门"], [2590.0, "09_出村"],
-			[2870.0, "10_崖边路"], [3130.0, "11_见塔"], [3450.0, "12_路尽头"]]
+			[2870.0, "10_崖边路"], [3130.0, "11_见塔"], [3290.0, "12_下崖台阶"]]
 
 	backdrop = Backdrop.new()
 	add_child(backdrop)
@@ -67,7 +86,20 @@ func _ready() -> void:
 	player.control_locked = true
 	player.demo = demo
 	player.z_index = 5              # 夹在活动层和前景压边之间
+	player.fx = self
 	world.add_child(player)
+	player.died.connect(_on_player_died)
+
+	enemy = Luobiying.new()
+	enemy.wall_x = Level.WALL_X
+	enemy.ground_y = Level.LOW_G
+	enemy.min_x = Level.STAIR_BOT.x + 20.0
+	enemy.max_x = Level.END_X - 20.0
+	enemy.player = player
+	enemy.fx = self
+	enemy.z_index = 4               # 主角后面一层；墙上的影子再往后（luobiying 里 -2）
+	world.add_child(enemy)
+	enemy.risen.connect(_on_enemy_risen)
 
 	var rain_layer: CanvasLayer = CanvasLayer.new()
 	rain_layer.layer = 5
@@ -87,6 +119,10 @@ func _ready() -> void:
 	_build_ui()
 	player.actor.set_rim(Color(0.76, 0.78, 0.80))   # 冷灰边缘光（08 §2.1：V 7.5–8.8）
 	_place_camera(true)
+	if args.has("--selftest"):
+		var st: Node = SelfTest.new()
+		st.main = self
+		add_child(st)
 
 
 func _font() -> Font:
@@ -127,6 +163,74 @@ func _build_ui() -> void:
 
 	hint_label = _label("A / D 走    空格 跳    J 挥刀", 12, Color(0.62, 0.62, 0.60), Rect2(0, 338, 640, 20), HORIZONTAL_ALIGNMENT_CENTER)
 	hint_label.visible = false
+	fight_label = _label("J 挥刀    K 影穿    L 架刀", 12, Color(0.62, 0.62, 0.60), Rect2(0, 338, 640, 20), HORIZONTAL_ALIGNMENT_CENTER)
+	fight_label.visible = false
+	death_label = _label("", 12, Color(0.70, 0.69, 0.66), Rect2(0, 150, 640, 60), HORIZONTAL_ALIGNMENT_CENTER)
+	death_label.visible = false
+	end_label = _label("灰盒到这里为止（往前是空寨坡，待做）", 12, Color(0.62, 0.62, 0.60), Rect2(0, 338, 640, 20), HORIZONTAL_ALIGNMENT_CENTER)
+	end_label.visible = false
+	# 血：左上角几个小方块，开打以后才出现
+	hp_hud = Node2D.new()
+	hp_hud.visible = false
+	hp_hud.draw.connect(_draw_hp)
+	ui.add_child(hp_hud)
+	player.hp_changed.connect(func(_h: int, _m: int) -> void: hp_hud.queue_redraw())
+
+
+func _draw_hp() -> void:
+	var full: Color = Palette.c("hemp_wrap")
+	var empty: Color = Color(0.30, 0.31, 0.33)
+	for i: int in range(Player.MAX_HP[player.stage]):
+		var r: Rect2 = Rect2(14 + i * 9, 14, 6, 6)
+		if i < player.hp:
+			hp_hud.draw_rect(r, full)
+		else:
+			hp_hud.draw_rect(r, empty, false, 1.0)
+
+
+func _on_enemy_risen() -> void:
+	hp_hud.visible = true
+	hp_hud.queue_redraw()
+	if not _fight_shown and not demo:
+		_fight_shown = true
+		hint_label.visible = false
+		fight_label.visible = true
+		get_tree().create_timer(6.0, true, false, true).timeout.connect(func() -> void: fight_label.visible = false)
+
+
+## 灰盒里死了：黑一下，说一句"回修锁铺缝了一针"，然后从台阶口重来，招架换成缝腕版。
+func _on_player_died() -> void:
+	deaths += 1
+	state = "dead"
+	state_t = 0.0
+	fight_label.visible = false
+	if deaths == 1:
+		death_label.text = "第 1 次死：回修锁铺，她给你缝上第一块护腕（缝腕）\n灰盒里直接从台阶口重来，招架换成缝腕版"
+	else:
+		death_label.text = "第 %d 次死（灰盒里壳只做到缝腕）\n从台阶口重来" % deaths
+
+
+func hitstop(t: float) -> void:
+	_stop_until = maxi(_stop_until, Time.get_ticks_msec() + int(t * 1000.0))
+
+
+func slowmo(scale: float, t: float) -> void:
+	_slow_scale = scale
+	_slow_until = maxi(_slow_until, Time.get_ticks_msec() + int(t * 1000.0))
+
+
+func shake(a: float) -> void:
+	_shake = maxf(_shake, a)
+
+
+func _update_time_scale() -> void:
+	var now: int = Time.get_ticks_msec()
+	if now < _stop_until:
+		Engine.time_scale = 0.05
+	elif now < _slow_until:
+		Engine.time_scale = _slow_scale
+	else:
+		Engine.time_scale = 1.0
 
 
 func _step_alpha(a: float, steps: float = 5.0) -> float:
@@ -174,7 +278,10 @@ func _landed() -> void:
 
 
 func _process(delta: float) -> void:
-	state_t += delta
+	var real_delta: float = delta / maxf(Engine.time_scale, 0.01)
+	_update_time_scale()
+	_shake = maxf(_shake - 18.0 * real_delta, 0.0)
+	state_t += real_delta
 	match state:
 		"wake":
 			# 窗外停留，保留原翻窗时机。
@@ -185,8 +292,25 @@ func _process(delta: float) -> void:
 			black.modulate.a = 0.0
 			if hint_label.visible and state_t > 6.0:
 				hint_label.visible = false
+			end_label.visible = player.position.x > Level.END_X - 90.0
+		"dead":
+			black.modulate.a = _step_alpha((state_t - 1.0) / 0.5, 6.0)
+			death_label.visible = state_t > 1.6
+			if state_t > 4.2:
+				player.respawn(Level.RESPAWN, mini(deaths, 1))
+				enemy.reset()
+				hp_hud.visible = false
+				death_label.visible = false
+				state = "back"
+				state_t = 0.0
+				_place_camera(true)
+		"back":
+			black.modulate.a = _step_alpha(1.0 - state_t / 0.5, 6.0)
+			if state_t > 0.5:
+				state = "play"
+				state_t = 10.0
 
-	_place_camera(false, delta)
+	_place_camera(false, real_delta)
 	_capture_tick(delta)
 
 
@@ -197,9 +321,12 @@ func _place_camera(snap: bool, delta: float = 0.0) -> void:
 	lead = lerpf(lead, float(player.facing) * 18.0, 1.0 - exp(-3.0 * delta))
 	var tx: float = clampf(px - hero_screen_x + lead, Level.CAM_MIN, Level.CAM_MAX)
 	var ty: float = -40.0 * smoothstep(1000.0, 1200.0, px) - 40.0 * smoothstep(2710.0, 2910.0, px)
+	ty += (Level.LOW_G - Level.ROAD_G) * smoothstep(Level.STAIR_TOP.x, Level.STAIR_BOT.x, px)   # 下崖：镜头跟着往下
 	var target: Vector2 = Vector2(tx, ty)
 	cam = target if snap else cam.lerp(target, 1.0 - exp(-cam_follow * delta))
 	var c: Vector2 = cam.round()
+	if _shake > 0.0:
+		c += Vector2(_rng.randf_range(-_shake, _shake), _rng.randf_range(-_shake, _shake) * 0.5).round()
 	world.position = -c
 	level.scroll(c.x + VIEW.x * 0.5)
 	backdrop.scroll(c.x, c.y)
@@ -217,7 +344,7 @@ func _capture_tick(delta: float) -> void:
 		while not _shots.is_empty() and player.position.x >= float(_shots[0][0]) and state == "play":
 			var s: Array = _shots.pop_front()
 			_snap(str(s[1]))
-	if player.position.x > Level.END_X - 30.0:
+	if player.position.x > Level.DEMO_END_X:
 		if _done_t < 0.0:
 			_done_t = 0.0
 		_done_t += delta
