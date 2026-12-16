@@ -26,6 +26,8 @@ JOINTS = [
     "uarm_f", "farm_f", "hand_f",
     "thigh_n", "shin_n", "foot_n",
     "thigh_f", "shin_f", "foot_f",
+    # 袍子下摆：前 f / 后 b / 近侧 n / 远侧 s 四片，各两节。动作表里不用写，由 add_cloth() 按腿自动算
+    "skirt_f1", "skirt_f2", "skirt_b1", "skirt_b2", "skirt_n1", "skirt_n2", "skirt_s1", "skirt_s2",
 ]
 
 # 站直时的画面角度。手默认跟前臂同向，脚 0 = 踩平，刀默认跟手同向。
@@ -56,6 +58,9 @@ def full_pose(p: dict) -> dict:
     out.setdefault("sword", out["hand_n"])
     out.setdefault("root", (0.0, 0.0))
     out.setdefault("tilt", 0.0)          # 根骨整体俯仰（度，逆时针为正 = 后仰）
+    out.setdefault("drag", 0.0)          # 布往身后拖多少度（跑、前冲时给正数）
+    out.setdefault("flare", 0.0)         # 下摆前后一起张开多少度（下落兜风时给正数）
+    out.setdefault("floor", 0.0)         # 这一帧地面相对脚底原点的高度（米），见 grounded()
     return out
 
 
@@ -107,6 +112,46 @@ def sample_keys(keys: list, n_frames: int, loop: bool) -> list[dict]:
     return frames
 
 
+def add_cloth(frames: list[dict], loop: bool, stiff: float = 1.0, lag: float = 0.55) -> list[dict]:
+    """给每帧补上袍子下摆的角度（已经手写了 skirt_* 的帧不动）。
+
+    规则是"布被腿顶着走，没被顶的地方自己垂着"：
+      前片上节 = 两条大腿里更靠前的那条（腿往前迈才顶起来，否则垂直）；后片同理取更靠后的那条；
+      近/远侧片各跟自己那条腿（打八折）；下节在上节基础上往垂直方向回一点，
+      并且慢半拍（取上一帧和这一帧之间），甩刀、落地时下摆会晚一点跟上。
+    drag = 整体往身后拖；flare = 前后一起张开。
+    """
+    n = len(frames)
+    first = []
+    for p in frames:
+        tn, tf = p["thigh_n"], p["thigh_f"]
+        drag, flare = p.get("drag", 0.0), p.get("flare", 0.0)
+        f1 = -90.0 + max(0.0, max(tn, tf) + 90.0) * stiff + flare * 0.6 - drag * 0.15
+        b1 = -90.0 + min(0.0, min(tn, tf) + 90.0) * stiff - flare * 0.6 - drag * 0.5
+        n1 = -90.0 + (tn + 90.0) * 0.95 - drag * 0.25
+        s1 = -90.0 + (tf + 90.0) * 0.95 - drag * 0.25
+        first.append({"f": f1, "b": b1, "n": n1, "s": s1})
+    out = []
+    for i, p in enumerate(frames):
+        q = dict(p)
+        prev = first[i - 1] if (i > 0 or loop) else first[i]
+        drag, flare = p.get("drag", 0.0), p.get("flare", 0.0)
+        for k in "fbns":
+            a1 = first[i][k]
+            late = prev[k] + (a1 - prev[k]) * (1.0 - lag)           # 慢半拍
+            a2 = late + (-90.0 - late) * 0.28                       # 往垂直回一点
+            if k == "f":
+                a2 += flare * 0.5 - drag * 0.2
+            elif k == "b":
+                a2 -= flare * 0.5 + drag * 0.6
+            else:
+                a2 -= drag * 0.4
+            q.setdefault(f"skirt_{k}1", a1)
+            q.setdefault(f"skirt_{k}2", a2)
+        out.append(q)
+    return out
+
+
 class PlanarPoser:
     def __init__(self, spec: RigSpec):
         self.spec = spec
@@ -125,6 +170,7 @@ class PlanarPoser:
             if b.parent is None:
                 walk(b)
         self.joint_of = {v: k for k, v in spec.bones.items()}
+        self.ground_z = min(min(b.head_local.dot(u), b.tail_local.dot(u)) for b in self.arm.data.bones if b.use_deform)
         # 脚：静止时骨头方向在画面里的角度，当成“踩平 = 0”
         for j in ("foot_n", "foot_f"):
             if j in spec.bones and j not in spec.calib:
@@ -167,7 +213,9 @@ class PlanarPoser:
         return new
 
     def grounded(self, pose: dict) -> dict:
-        """把根骨上下挪动，让最低的脚尖/脚跟正好落在静止时的地面高度上（落地帧、跑步都用）。"""
+        """把根骨上下挪动，让最低的脚尖/脚跟正好落在地面上（落地帧、跑步都用）。
+        pose 里可以写 floor（米）：这一帧"地面"相对脚底原点的高度，翻窗这种从高处落下的动作用它
+        一帧帧把脚往下放；root 里的上下位移当作"离地多高"（跑步腾空那几帧）。"""
         feet = [self.spec.bones[j] for j in ("foot_n", "foot_f", "shin_n", "shin_f") if j in self.spec.bones]
         def lowest(mats):
             zs = []
@@ -181,7 +229,23 @@ class PlanarPoser:
         cur = lowest(self.solve(pose))
         out = dict(pose)
         dx, dz = pose["root"]
-        out["root"] = (dx, dz + rest_min - cur)
+        out["root"] = (dx, dz + rest_min - cur + pose.get("floor", 0.0))
+        return out
+
+    def keep_blade_up(self, pose: dict, blade_len: float, margin: float = 0.04) -> dict:
+        """刀尖不许扎进地里：如果这一帧刀尖低于地面，就把刀往水平方向抬到刚好离地。"""
+        name = self.spec.bones.get("sword")
+        if not name or "sword" not in pose:
+            return pose
+        head = self.solve(pose)[name].translation
+        h0 = head.dot(self.up) - self.ground_z - pose.get("floor", 0.0)
+        a = math.radians(pose["sword"])
+        if h0 + blade_len * math.sin(a) >= margin:
+            return pose
+        s = max(-1.0, min(1.0, (margin - h0) / blade_len))
+        lim = math.degrees(math.asin(s))
+        out = dict(pose)
+        out["sword"] = lim if math.cos(a) >= 0 else 180.0 - lim
         return out
 
     def apply(self, pose: dict) -> None:

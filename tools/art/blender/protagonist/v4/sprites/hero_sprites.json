@@ -1,0 +1,242 @@
+{
+ "px_per_m": 34.285714285714285,
+ "height_px": 60,
+ "facing": "right",
+ "normal_convention": "R=+X right, G=+Y up, B=+Z toward camera (flip R when sprite is flipped)",
+ "mask_channels": {
+  "R": "thread_arm",
+  "G": "blade",
+  "B": "blade_edge"
+ },
+ "fps": 12,
+ "anims": {
+  "idle": {
+   "row_y": 0,
+   "frame_w": 192,
+   "frame_h": 128,
+   "origin": [
+    80,
+    118
+   ],
+   "frames": 16,
+   "loop": true,
+   "fps": 12,
+   "events": {}
+  },
+  "run": {
+   "row_y": 128,
+   "frame_w": 192,
+   "frame_h": 128,
+   "origin": [
+    80,
+    118
+   ],
+   "frames": 8,
+   "loop": true,
+   "fps": 12,
+   "events": {}
+  },
+  "jump_up": {
+   "row_y": 256,
+   "frame_w": 192,
+   "frame_h": 128,
+   "origin": [
+    80,
+    118
+   ],
+   "frames": 3,
+   "loop": false,
+   "fps": 12,
+   "events": {}
+  },
+  "jump_top": {
+   "row_y": 384,
+   "frame_w": 192,
+   "frame_h": 128,
+   "origin": [
+    80,
+    118
+   ],
+   "frames": 2,
+   "loop": false,
+   "fps": 12,
+   "events": {}
+  },
+  "fall": {
+   "row_y": 512,
+   "frame_w": 192,
+   "frame_h": 128,
+   "origin": [
+    80,
+    118
+   ],
+   "frames": 2,
+   "loop": true,
+   "fps": 12,
+   "events": {}
+  },
+  "land": {
+   "row_y": 640,
+   "frame_w": 192,
+   "frame_h": 128,
+   "origin": [
+    80,
+    118
+   ],
+   "frames": 3,
+   "loop": false,
+   "fps": 12,
+   "events": {}
+  },
+  "attack1": {
+   "row_y": 768,
+   "frame_w": 192,
+   "frame_h": 128,
+   "origin": [
+    80,
+    118
+   ],
+   "frames": 8,
+   "loop": false,
+   "fps": 12,
+   "events": {
+    "hit": [
+     2
+    ],
+    "flash": [
+     2
+    ],
+    "slash": [
+     2,
+     3
+    ]
+   }
+  },
+  "attack2": {
+   "row_y": 896,
+   "frame_w": 192,
+   "frame_h": 128,
+   "origin": [
+    80,
+    118
+   ],
+   "frames": 8,
+   "loop": false,
+   "fps": 12,
+   "events": {
+    "hit": [
+     2
+    ],
+    "flash": [
+     2
+    ],
+    "slash": [
+     2,
+     3
+    ]
+   }
+  },
+  "attack3": {
+   "row_y": 1024,
+   "frame_w": 192,
+   "frame_h": 128,
+   "origin": [
+    80,
+    118
+   ],
+   "frames": 10,
+   "loop": false,
+   "fps": 12,
+   "events": {
+    "hit": [
+     3
+    ],
+    "flash": [
+     3,
+     4
+    ],
+    "slash": [
+     3
+    ]
+   }
+  },
+  "parry": {
+   "row_y": 1152,
+   "frame_w": 192,
+   "frame_h": 128,
+   "origin": [
+    80,
+    118
+   ],
+   "frames": 6,
+   "loop": false,
+   "fps": 12,
+   "events": {
+    "parry": [
+     1,
+     2,
+     3
+    ],
+    "flash": [
+     1
+    ]
+   }
+  },
+  "parry_break": {
+   "row_y": 1280,
+   "frame_w": 192,
+   "frame_h": 128,
+   "origin": [
+    80,
+    118
+   ],
+   "frames": 8,
+   "loop": false,
+   "fps": 12,
+   "events": {
+    "break": [
+     1,
+     2
+    ]
+   }
+  },
+  "hurt": {
+   "row_y": 1408,
+   "frame_w": 192,
+   "frame_h": 128,
+   "origin": [
+    80,
+    118
+   ],
+   "frames": 5,
+   "loop": false,
+   "fps": 12,
+   "events": {
+    "break": [
+     0
+    ]
+   }
+  },
+  "window": {
+   "row_y": 1536,
+   "frame_w": 192,
+   "frame_h": 192,
+   "origin": [
+    64,
+    110
+   ],
+   "frames": 11,
+   "loop": false,
+   "fps": 12,
+   "events": {},
+   "end_offset_px": [
+    34,
+    62
+   ]
+  }
+ },
+ "sheet_size": [
+  3072,
+  1728
+ ]
+}

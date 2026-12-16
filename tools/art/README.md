@@ -36,6 +36,18 @@ bash tools/art/setup.sh --no-test  # 只安装
 | `blender/protagonist/` | 主角「无面送行人」第一版模型 `protagonist_v1.glb`（约 500 面、18 骨、idle/run/swing），`scene.py` 默认把它放进雨巷；可用环境变量 `TAPER_HERO_GLB` 换别的模型 | 生成它的脚本 `protagonist_v1.py` 当时只留在一个临时会话里，没能入库；以后改主角直接在 Blender 里改或重写生成脚本 |
 | `concept/tower_silhouettes.py` | 烛塔 8 个剪影方向（用户已选 ⑦ 针塔） | `python3 tools/art/concept/tower_silhouettes.py 输出.png` |
 
+| `blender/protagonist/v4/` | 主角现行模型（12-16，用户给的 Tripo 模型）：`debun.py` 去发髻 → `rig_hero.py` 绑骨（29 根骨头，含下摆四片布骨）、分材质、配直身环首刀 → `hero_rigged.glb`、`huanshoudao.glb`、`hero_rig.json`；`sprites/` 是烘好的 60px 精灵 | `bin/blender-py blender/protagonist/v4/rig_hero.py`（不用 Tripo、不花积分） |
+| `blender/anim/` | 侧视动作管线：`planar_pose.py`（按画面角度摆姿势、自动踩地、下摆布料规则）、`moves_hero.py`（13 个动作的关键帧表）、`softraster.py` + `bake_hero.py`（烘成颜色 / 法线 / 遮罩三张图 + 帧表）、`hero_palette.py`（色板，可调）、`hero_lighting.py`（近灯 / 远灯打光的参考实现）、`preview_hero.py` / `preview_rig.py`（静态预览图） | 先跑上一行的 `rig_hero.py`，再 `bin/blender-py blender/anim/bake_hero.py --actions`；预览：`.venv/bin/python blender/anim/preview_hero.py blender/protagonist/v4/sprites 输出目录` |
+
+### 主角精灵怎么用（给接进游戏的人）
+
+- `sprites/hero_sprites.json`：每个动作一行，`row_y` 是这一行在图里的起始 y，帧从左到右，`origin` 是脚底在帧里的像素位置，`events` 里是打击帧 / 架刀判定帧 / 引线闪亮帧。12 帧/秒，跳帧播放（不要插值）。
+- `hero_color.png` 当 diffuse，`hero_normal.png` 当法线（Godot：`CanvasTexture`）。角色朝右；朝左时水平翻转。
+- `hero_mask.png`：R = 右小臂引线（拉紧闪亮用），G = 刀身，B = 刃口。
+- 近灯 / 远灯的样子不是两套贴图，是同一张贴图 + 灯光：离灯远时整体乘一个偏冷的颜色，靠近灯时朝灯那侧出 1px 暖轮廓光。算法见 `hero_lighting.py`，数值在 `hero_palette.py` 底部，都是可调的暂定值。
+- `hero_anim.glb` 里是同一套动作的骨骼动画（想在 Godot 里直接用 3D 模型实时转像素时用）；导入后把动画插值设成 Nearest 才是跳帧。
+- 改动作只改 `moves_hero.py` 再重烘；改颜色只改 `hero_palette.py` 再重烘。
+
 渲染出的图不进仓库，放在项目文件 `art-tools/` 下（`3d-alley-v1/`、`pixel-lab-phase0/`、`protagonist-v1/`、`tower-design/`）。
 
 ## Tripo3D
