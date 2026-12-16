@@ -86,6 +86,11 @@ void fragment() {
 			float above = texture(TEXTURE, UV-vec2(0.,TEXTURE_PIXEL_SIZE.y)).g;
 			stone += mist.rgb*smoothstep(.047,.17,l-above)*mix(.28,.085,foot);
 			c = mix(c,stone,smoothstep(3330.,3390.,p.x));
+		} else if (p.x < 4156. && p.y >= 244. && p.y < 325. &&
+				(p.x < 4115. || p.y >= 294. || (p.x < 4125. && p.y >= 284.))) {
+			// Beyond the broken courses the pale strip at y=282 is the
+			// road behind the wall. Leave its original mist grade intact.
+			c = slate.rgb + vec3(.075, .085, .085)*clamp(l*2.,0.,1.);
 		} else {
 			// Quiet grey under the house, dark dry timber above the posts.
 			c = mix(c,wash,foot*.78);

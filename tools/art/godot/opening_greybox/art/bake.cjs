@@ -171,11 +171,14 @@ for(let x=0;x<W;x++){
   if(d==0){value=120+R(v*28+k*9);glint=0;wet=0}
   if(d==1){value=67+R(v*13);glint=0}
   if(x>4011&&x<4091&&d>0&&d<10){
-   let puddle=((x-4050)/36)**2+((d-2)/6)**2+.35*(k-.5);
+   let puddle=((x-4050)/34)**2+((d-2)/6.5)**2+.24*(k-.5);
    if(puddle<1){
-    wet=.95;value=joint?33:44;
-    glint=puddle>.74&&k>.36?105:(l>.56?47:0);
-    if(d==4&&x>4036&&x<4060&&k>.35)glint=99;
+    // A dark, smooth centre receives the ink. Only the broken rim
+    // and the two short arcs at the drip point catch the grey sky.
+    wet=.58;value=34;
+    glint=puddle>.78&&k>.30?135:0;
+    let ring=((x-4050)/13)**2+((d-3)/2)**2;
+    if(A(ring-1)<.32&&k>.26)glint=125;
    }
   }
   px(x,y,[value,wet*255,glint],d<0?R((d+6)*38):255);
@@ -518,31 +521,44 @@ for(let y=0;y<H;y++)for(let x=3330;x<W;x++)data[y*(W*4+1)+1+x*4+3]=0;
  cord(3548,286,3581,296,9,hex(0x534d44));
  for(let i=0;i<4;i++)line(3543,283+i*2,3550,285+i*2,hex(0x766a55));
 
- // Limewash survives under the tile cap. Keep x=4025..4075 plain for
- // the raised arm and the pale afterimage left when the shadow drains.
- for(let x=3953;x<4145;x++){
-  let topY=x<4076?255:x<4115?263:x<4125?284:295;
-  let clear=1-smooth(clamp((A(x-4050)-25)/25));
+ // The wall is opaque on trim. Cool, damp plaster sits below the mist
+ // in value, with a quiet patch behind the hand and the draining shadow.
+ const wallStone=hex(0x414b52),lime=hex(0x5c6466);
+ for(let x=3953;x<4156;x++){
+  let topY=x<4076?255:x<4086?251:x<4115?263:x<4125?284:x<4145?295:307;
+  let clear=1-smooth(clamp((A(x-4050)-25)/18));
   for(let y=topY;y<=324;y++){
-   let d=y-topY,foot=325-y, k=fb(x/19,y/23),rain=fb(x/6,y/53);
-   let loss=min(foot*.073,d*.14,(x-3952)*.06,(4145-x)*.045);
-   let peeled=loss+1.3*k+.6*rain<1.40&&clear==0;
-   let value=R(20*(k-.5)+12*(rain-.5))-max(0,9-d)-max(0,12-foot);
-   let c=shade(hex(0x5a6065),value);
-   if(peeled){
+   let d=y-topY,foot=325-y,k=fb(x/19,y/23),rain=fb(x/6,y/53);
+   let loss=min(foot*.073,d*.14,(x-3952)*.06,(4156-x)*.045);
+   let erosion=loss+1.3*k+.6*rain;
+   let value=R(17*(k-.5)+10*(rain-.5))-max(0,8-d)-max(0,10-foot);
+   let c=shade(wallStone,value);
+   if(erosion<1.46){
+    // The return of the broken end exposes staggered masonry.
     let row=F(y/8),u=(x+row*9)%19;
-    c=shade(shale,(y%8==0||u==0)?-7:y%8==1?13:R(11*hash(row,F((x+row*9)/19))));
-   }else if(loss+1.3*k+.6*rain<1.49)c=shade(c,9);
-   let pale=shade(hex(0x606870),R(10*(k-.5)+5*(rain-.5))-max(0,6-foot));
-   px(x,y,tint(c,pale,clear));
+    c=shade(wallStone,(y%8==0||u==0)?-9:y%8==1?11:R(9*hash(row,F((x+row*9)/19)))-4);
+   }else if(erosion<1.53||k>.67&&rain>.43){
+    c=shade(lime,R(8*(rain-.5)));
+   }
+   let field=shade(hex(0x48535a),R(9*(k-.5)+5*(rain-.5))-max(0,5-foot));
+   px(x,y,tint(c,field,clear));
   }
  }
- // Cracked coping, slipped tiles, exposed courses and a loose end of ivy.
+ // A few fractured courses project beyond the cut face. Keep their
+ // top planes short so the break reads as rubble, not another stair.
+ for(let [x,y,w,h] of [[4104,267,13,7],[4110,275,10,6],[4116,283,11,5],[4120,291,14,6],[4131,294,10,5]]){
+  poly([[x,y+1],[x+w-3,y],[x+w,y+3],[x+w-2,y+h],[x,y+h]],wallStone);
+  line(x,y+1,x+w-3,y,shade(wallStone,17));
+  line(x+w-3,y+1,x+w-1,y+h-1,shade(wallStone,-8));
+ }
+ // Overlapping slate ends and a continuous drip course stop at the break.
  for(let x=3952;x<4072;x+=6){
-  let y=248+R(1.4*sin(x/15))+ri(-1,1);
-  rect(x,y,6,255-y,shale);line(x,y+1,x+5,y+1,rim);
-  line(x+1,y,x-1,253,ash);line(x+3,y,x+2,253,hex(0x34363a));
-  if(rnd()<.65)line(x-1,253,x+2,253,hex(0x858783));
+  let y=245+R(1.4*sin(x/15))+ri(-1,1);
+  rect(x,y,6,255-y,hex(0x353e46));
+  line(x,y,x+5,y,hex(0x586169));
+  line(x+1,y,x-1,251,hex(0x626a70));
+  line(x+3,y,x+2,251,hex(0x303740));
+  if(rnd()<.65)line(x-1,252,x+2,252,hex(0x777e81));
  }
  for(let [x,y,w] of [[4079,263,31],[4112,284,14],[4126,296,18]]){
   for(let i=0;i<w;i+=ri(4,8))chip(x+i,y,ri(6,11),ri(3,9),shade(ash,ri(-10,8)));
@@ -680,11 +696,6 @@ for(let [x,y,w] of [[-10,412,290],[516,419,215],[850,418,340],[1560,367,251],[20
   poly([[x-32,480],[x,y+8],[x+w*.3,y],[x+w,y+9],[x+w+12,480]],deep);
   for(let u=x;u<x+w;u+=ri(6,11))grass(u,y+7,ri(7,19),true);
  }
- // Pine needles enter only from above the roof line.
- bough(4105,40,.31,54,8,4);
- bough(4106,40,2.5,49,7,4);
- bough(4935,31,2.68,75,10,4);
- bough(4934,31,.41,64,8,4);
  seed=keep;
 }
 save('canopy');
