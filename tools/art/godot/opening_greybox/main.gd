@@ -9,6 +9,7 @@ extends Node2D
 ## 命令行：godot --path . -- --demo            自动走一遍（到台阶口为止，不进战斗）
 ##         godot --path . -- --capture 目录    自动走一遍并存关键截图
 ##         godot --headless --path . -- --selftest   不开窗口，自动打一遍落壁影并检查（selftest.gd）
+## 12-16 分段：世界切成房间（rooms.gd），开场一个房间，下崖台阶往下是崖脚房间（落壁影）。走到出口黑一下换房间。
 
 const Level: GDScript = preload("res://level.gd")
 const Player: GDScript = preload("res://player.gd")
@@ -18,6 +19,8 @@ const SelfTest: GDScript = preload("res://selftest.gd")
 const Palette: GDScript = preload("res://palette.gd")
 
 const Rain: GDScript = preload("res://rain_valley.gd")
+const Rooms: GDScript = preload("res://rooms.gd")
+const ArtCache: GDScript = preload("res://art_cache.gd")
 const VIEW: Vector2 = Vector2(640, 360)
 
 @export_group("镜头（都可调）")
@@ -40,6 +43,13 @@ var hp_hud: Node2D
 var fight_label: Label
 var death_label: Label
 var end_label: Label
+var room: Node2D                    # 现在这个房间（rooms/<房间>.tscn，见 rooms.gd）；level / enemy 都指向它里面的
+var room_id: String = ""
+var _to_room: String = ""           # 黑场里要换去的房间
+var _ai_saved: Array = []           # 黑场里替玩家往出口方向走，走完还原
+const FADE_OUT: float = 0.25        # 换房间：黑下去
+const FADE_HOLD: float = 0.06       # 全黑停一下（新房间在这时候搭好）
+const FADE_IN: float = 0.30         # 亮起来；亮到一半把操作还给玩家
 var deaths: int = 0
 var _fight_shown: bool = false
 
@@ -81,8 +91,6 @@ func _ready() -> void:
 	add_child(backdrop)
 	world = Node2D.new()
 	add_child(world)
-	level = Level.new()
-	world.add_child(level)
 	player = Player.new()
 	player.position = Level.WINDOW
 	player.visible = false
@@ -93,17 +101,7 @@ func _ready() -> void:
 	world.add_child(player)
 	player.died.connect(_on_player_died)
 
-	enemy = Luobiying.new()
-	enemy.wall_x = Level.WALL_X
-	enemy.ground_y = Level.LOW_G
-	enemy.min_x = Level.STAIR_BOT.x + 20.0
-	enemy.max_x = Level.END_X - 20.0
-	enemy.player = player
-	enemy.fx = self
-	enemy.passive = capture_dir != ""
-	enemy.z_index = 4               # 主角后面一层；墙上的影子再往后（luobiying 里 -2）
-	world.add_child(enemy)
-	enemy.risen.connect(_on_enemy_risen)
+	_enter_room(Rooms.START)        # 12-16 分段：开场是第一个房间；落壁影跟着崖脚房间生（room.gd）
 
 	var rain_layer: CanvasLayer = CanvasLayer.new()
 	rain_layer.layer = 5
@@ -207,6 +205,7 @@ func _on_player_died() -> void:
 	deaths += 1
 	state = "dead"
 	state_t = 0.0
+	ArtCache.prefetch(Rooms.art_of(Rooms.RESPAWN_ROOM))     # 黑场时在后台先解台阶口那个房间的图
 	fight_label.visible = false
 	if deaths == 1:
 		death_label.text = "第 1 次死：回修锁铺，她给你缝上第一块护腕（缝腕）\n灰盒里直接从台阶口重来，招架换成缝腕版"
@@ -256,6 +255,8 @@ func _input(e: InputEvent) -> void:
 	if k != null and k.physical_keycode == KEY_F2:
 		level.front.visible = not level.front.visible
 		return
+	if state == "exit" or state == "enter":
+		get_viewport().set_input_as_handled()      # 换房间的黑场里不收跳 / 挥刀 / 影穿
 
 
 ## 翻窗：从灯芯家亮着的那扇格窗翻出来，落到巷子里（一小段演出）。
@@ -297,12 +298,29 @@ func _process(delta: float) -> void:
 			if hint_label.visible and state_t > 6.0:
 				hint_label.visible = false
 			end_label.visible = player.position.x > Level.END_X - 90.0
+			_check_exits()
+		"exit":
+			# 换房间①：黑下去，主角接着往出口方向走出画面；下一个房间的图在后台解好了就换
+			black.modulate.a = _step_alpha(state_t / FADE_OUT, 6.0)
+			if state_t >= FADE_OUT and ArtCache.is_ready(Rooms.art_of(_to_room)):
+				_enter_room(_to_room)
+				state = "enter"
+				state_t = 0.0
+				_place_camera(true)
+		"enter":
+			# 换房间②：镜头直接到新房间的取景，全黑停一下再亮，亮到一半把操作还给玩家
+			black.modulate.a = _step_alpha(1.0 - (state_t - FADE_HOLD) / FADE_IN, 6.0)
+			if not _ai_saved.is_empty() and state_t > FADE_HOLD + FADE_IN * 0.5:
+				_release_walk()
+			if state_t > FADE_HOLD + FADE_IN:
+				state = "play"
+				state_t = 10.0
 		"dead":
 			black.modulate.a = _step_alpha((state_t - 1.0) / 0.5, 6.0)
 			death_label.visible = state_t > 1.6
 			if state_t > 4.2:
+				_enter_room(Rooms.RESPAWN_ROOM)      # 回到台阶口所在的房间（开场房间）；崖脚房间下次进去重新载入，落壁影回到墙上
 				player.respawn(Level.RESPAWN, mini(deaths, 1))
-				enemy.reset()
 				hp_hud.visible = false
 				death_label.visible = false
 				state = "back"
@@ -323,9 +341,10 @@ func _process(delta: float) -> void:
 func _place_camera(snap: bool, delta: float = 0.0) -> void:
 	var px: float = player.position.x
 	lead = lerpf(lead, float(player.facing) * 18.0, 1.0 - exp(-3.0 * delta))
-	var tx: float = clampf(px - hero_screen_x + lead, Level.CAM_MIN, Level.CAM_MAX)
-	var ty: float = -40.0 * smoothstep(1000.0, 1200.0, px) - 40.0 * smoothstep(2710.0, 2910.0, px)
-	ty += (Level.LOW_G - Level.ROAD_G) * smoothstep(Level.STAIR_TOP.x, Level.STAIR_BOT.x, px)   # 下崖：镜头跟着往下
+	# 12-16 分段：镜头的左右范围和高度归房间管（rooms.gd 的 cam_min / cam_max / cam_y）。
+	# 下崖台阶上镜头不再跟着往下：主角从开场房间的画面下沿走出去，进了崖脚房间镜头就在崖脚的高度。
+	var tx: float = clampf(px - hero_screen_x + lead, room.cam_min, room.cam_max)
+	var ty: float = room.cam_y(px)
 	var target: Vector2 = Vector2(tx, ty)
 	cam = target if snap else cam.lerp(target, 1.0 - exp(-cam_follow * delta))
 	var c: Vector2 = cam.round()
@@ -335,6 +354,76 @@ func _place_camera(snap: bool, delta: float = 0.0) -> void:
 	level.scroll(c.x + VIEW.x * 0.5)
 	backdrop.scroll(c.x, c.y)
 	rain.camera = c
+
+
+# ---------------- 房间（12-16 分段，见 rooms.gd） ----------------
+
+## 换上一个房间：旧房间（近景、碰撞、敌人）整个释放，新房间从 rooms/<房间>.tscn 搭起来。
+## 远景、雨、主角、界面都在 main 里，不跟着换。
+func _enter_room(id: String) -> void:
+	var path: String = Rooms.scene_path(id)
+	var ps: PackedScene
+	if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		ps = load(path)
+	else:
+		ps = ResourceLoader.load_threaded_get(path)
+	if room != null:
+		world.remove_child(room)
+		room.queue_free()
+	room = ps.instantiate()
+	room_id = id
+	world.add_child(room)
+	world.move_child(room, 0)       # 房间在主角后面；房间里的前景压边 z 10 照旧盖在主角前面
+	level = room.level
+	enemy = room.enemy
+	if enemy != null:
+		enemy.player = player
+		enemy.fx = self
+		enemy.passive = capture_dir != ""
+		enemy.risen.connect(_on_enemy_risen)
+	if hp_hud != null:
+		hp_hud.visible = false
+	var keep: PackedStringArray = Rooms.art_of(id)
+	for entry: Array in Backdrop.LAYERS:
+		keep.append(str(entry[0]))
+	ArtCache.keep_only(keep)        # 上一个房间独有的图放掉
+
+
+## 走到出口就换房间；离出口一屏以内先在后台解下一个房间的图。
+func _check_exits() -> void:
+	var ex: Dictionary = room.exit_at(player.position.x)
+	if not ex.is_empty():
+		_begin_exit(str(ex["to"]), int(ex["dir"]))
+		return
+	var near: String = room.near_exit(player.position.x)
+	if near != "":
+		ArtCache.prefetch(Rooms.art_of(near))
+
+
+func _begin_exit(to: String, dir: int) -> void:
+	state = "exit"
+	state_t = 0.0
+	_to_room = to
+	ArtCache.prefetch(Rooms.art_of(to))
+	ResourceLoader.load_threaded_request(Rooms.scene_path(to))
+	hint_label.visible = false
+	fight_label.visible = false
+	# 黑场里不收操作，主角自己接着往出口方向走（跑着出去的就跑着进来），和空洞骑士一样
+	_ai_saved = [player.use_ai_axis, player.ai_axis, player.ai_run]
+	player.ai_run = player.running
+	player.use_ai_axis = true
+	player.ai_axis = float(dir)
+
+
+func _release_walk() -> void:
+	player.use_ai_axis = _ai_saved[0]
+	player.ai_axis = _ai_saved[1]
+	player.ai_run = _ai_saved[2]
+	_ai_saved = []
+
+
+func _exit_tree() -> void:
+	ArtCache.flush()                # 关游戏 / 按 R 重来时，等后台解图的线程收完
 
 
 # ---------------- 自动走一遍 / 截图 ----------------
