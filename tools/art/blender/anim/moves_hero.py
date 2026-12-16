@@ -152,79 +152,183 @@ def land():
 
 
 # ---- 三段连击：劈 → 撩 → 力劈 ----
+# ---- 攻击（12-16 按动作游戏的标准重排）----
+# 每一招四段：预备一拍（蓄，重心往后坐）→ 送胯一拍（脚先落地、胯和肩先走，刀还留在后面）
+# → 打击一拍（刀一拍之内甩过去，这一拍出刀光）→ 过冲一拍（刀和身子冲过头）→ 回弹一拍 → 收招。
+# 预备短（放到游戏里约 0.12 秒），收招长但可以被下一段、影穿打断。root 的 x 是这一拍身子往前送了多少米：
+# 游戏里收招时主角真的往前挪这么多（后脚跟上来），不是踏出去又缩回来。
 def attack1():
     """一段·劈：刀从肩后斜劈到身前，前脚踏出半步。第 2 帧打击。"""
-    wind = P(spine=95, chest=100, neck=93, head=88, uarm_n=118, farm_n=168, hand_n=178, sword=206,
-             uarm_f=-46, farm_f=2, thigh_n=-85, shin_n=-95, thigh_f=-104, shin_f=-114,
-             root=(-0.05, 0.0), drag=-6)
-    wind2 = P(spine=99, chest=105, neck=94, head=88, uarm_n=126, farm_n=178, hand_n=190, sword=218,
-              uarm_f=-38, farm_f=12, thigh_n=-86, shin_n=-94, thigh_f=-106, shin_f=-118,
-              root=(-0.08, 0.0), drag=-10)
-    strike = P(spine=70, chest=64, neck=76, head=82, uarm_n=-4, farm_n=-10, hand_n=-16, sword=-24,
+    coil = P(spine=97, chest=104, neck=94, head=88, uarm_n=122, farm_n=172, hand_n=186, sword=214,
+             uarm_f=-44, farm_f=6, thigh_n=-82, shin_n=-104, thigh_f=-100, shin_f=-122,
+             root=(-0.07, 0.0), drag=-10)
+    snap = P(spine=85, chest=84, neck=88, head=86, uarm_n=74, farm_n=116, hand_n=146, sword=178,
+             uarm_f=-96, farm_f=-58, thigh_n=-56, shin_n=-86, foot_n=14, thigh_f=-116, shin_f=-126, foot_f=-14,
+             root=(0.10, 0.0), drag=16)
+    strike = P(spine=70, chest=63, neck=76, head=82, uarm_n=-4, farm_n=-10, hand_n=-16, sword=-24,
                uarm_f=-152, farm_f=-128, thigh_n=-46, shin_n=-97, thigh_f=-130, shin_f=-136, foot_f=-26,
-               root=(0.24, 0.0), drag=30)
-    follow = P(spine=67, chest=60, neck=74, head=80, uarm_n=-44, farm_n=-40, hand_n=-40, sword=-37,
-               uarm_f=-158, farm_f=-136, thigh_n=-44, shin_n=-99, thigh_f=-131, shin_f=-138, foot_f=-28,
-               root=(0.27, 0.0), drag=-8)
-    hold = P(spine=68, chest=62, neck=75, head=81, uarm_n=-50, farm_n=-44, hand_n=-42, sword=-38,
-             uarm_f=-154, farm_f=-134, thigh_n=-46, shin_n=-99, thigh_f=-129, shin_f=-136, foot_f=-24,
-             root=(0.26, 0.0), drag=-14)
-    back = P(spine=82, chest=83, uarm_n=-86, farm_n=-56, hand_n=-50, sword=-42,
-             thigh_n=-66, shin_n=-98, thigh_f=-112, shin_f=-116, root=(0.12, 0.0), drag=6)
-    keys = [(0, wind, "lin"), (1, wind2, "lin"), (2, strike, "lin"), (3, follow, "lin"),
-            (4, hold, "lin"), (6, back, "lin"), (7, P(), "lin")]
+               root=(0.25, 0.0), drag=32)
+    over = P(spine=64, chest=56, neck=72, head=79, uarm_n=-46, farm_n=-44, hand_n=-46, sword=-46,
+             uarm_f=-160, farm_f=-140, thigh_n=-42, shin_n=-101, thigh_f=-132, shin_f=-140, foot_f=-30,
+             root=(0.29, 0.0), drag=-10)
+    rebound = P(spine=69, chest=63, neck=75, head=81, uarm_n=-48, farm_n=-42, hand_n=-38, sword=-34,
+                uarm_f=-152, farm_f=-132, thigh_n=-46, shin_n=-99, thigh_f=-129, shin_f=-136, foot_f=-24,
+                root=(0.27, 0.0), drag=-16)
+    back1 = P(spine=77, chest=75, uarm_n=-72, farm_n=-50, hand_n=-46, sword=-40,
+              thigh_n=-58, shin_n=-98, thigh_f=-120, shin_f=-126, root=(0.19, 0.0), drag=2)
+    back2 = P(spine=84, chest=85, uarm_n=-92, farm_n=-60, hand_n=-52, sword=-44,
+              thigh_n=-72, shin_n=-98, thigh_f=-108, shin_f=-112, root=(0.08, 0.0), drag=6)
+    keys = [(0, coil, "lin"), (1, snap, "lin"), (2, strike, "lin"), (3, over, "lin"),
+            (4, rebound, "lin"), (5, back1, "lin"), (6, back2, "lin"), (7, P(), "lin")]
     return sample_keys(keys, 8, loop=False)
 
 
 def attack2():
     """二段·撩：刀先甩到身后下方，再从下往前上方撩起来，人跟着长起来。第 2 帧打击。"""
-    low = P(spine=74, chest=68, neck=80, head=84, uarm_n=-136, farm_n=-126, hand_n=-140, sword=-152,
-            uarm_f=-40, farm_f=14, thigh_n=-52, shin_n=-106, thigh_f=-120, shin_f=-128, foot_f=-16,
-            root=(0.10, 0.0), drag=-12)
-    low2 = P(spine=72, chest=65, neck=79, head=84, uarm_n=-142, farm_n=-134, hand_n=-150, sword=-166,
-             uarm_f=-34, farm_f=22, thigh_n=-50, shin_n=-108, thigh_f=-122, shin_f=-130, foot_f=-18,
-             root=(0.08, 0.0), drag=-16)
+    low = P(spine=72, chest=65, neck=79, head=84, uarm_n=-140, farm_n=-132, hand_n=-148, sword=-164,
+            uarm_f=-36, farm_f=20, thigh_n=-50, shin_n=-108, thigh_f=-122, shin_f=-130, foot_f=-18,
+            root=(0.06, 0.0), drag=-16)
+    snap = P(spine=80, chest=79, neck=84, head=86, uarm_n=-118, farm_n=-106, hand_n=-126, sword=-150,
+             uarm_f=-70, farm_f=-30, thigh_n=-54, shin_n=-98, thigh_f=-120, shin_f=-124, foot_f=-22,
+             root=(0.15, 0.0), drag=10)
     strike = P(spine=94, chest=101, neck=96, head=96, uarm_n=28, farm_n=44, hand_n=52, sword=62,
                uarm_f=-140, farm_f=-112, thigh_n=-60, shin_n=-86, thigh_f=-116, shin_f=-118, foot_f=-12,
-               root=(0.22, 0.0), drag=22, flare=8)
-    follow = P(spine=98, chest=106, neck=98, head=100, uarm_n=64, farm_n=92, hand_n=104, sword=120,
-               uarm_f=-136, farm_f=-110, thigh_n=-64, shin_n=-86, thigh_f=-114, shin_f=-116, foot_f=-8,
-               root=(0.24, 0.0), drag=-6, flare=14)
-    hold = P(spine=97, chest=104, neck=97, head=98, uarm_n=70, farm_n=100, hand_n=112, sword=128,
-             uarm_f=-132, farm_f=-108, thigh_n=-66, shin_n=-88, thigh_f=-112, shin_f=-114,
-             root=(0.23, 0.0), drag=-10, flare=6)
-    back = P(spine=90, chest=92, uarm_n=-60, farm_n=-20, hand_n=-10, sword=4,
-             thigh_n=-72, shin_n=-96, thigh_f=-108, shin_f=-112, root=(0.10, 0.0))
-    keys = [(0, low, "lin"), (1, low2, "lin"), (2, strike, "lin"), (3, follow, "lin"),
-            (4, hold, "lin"), (6, back, "lin"), (7, P(), "lin")]
+               root=(0.23, 0.0), drag=22, flare=8)
+    over = P(spine=99, chest=108, neck=99, head=101, uarm_n=68, farm_n=98, hand_n=110, sword=126,
+             uarm_f=-134, farm_f=-108, thigh_n=-66, shin_n=-84, foot_n=-8, thigh_f=-114, shin_f=-116, foot_f=-30,
+             root=(0.26, 0.02), drag=-6, flare=16)
+    rebound = P(spine=96, chest=103, neck=97, head=98, uarm_n=62, farm_n=90, hand_n=100, sword=114,
+                uarm_f=-130, farm_f=-106, thigh_n=-66, shin_n=-88, thigh_f=-112, shin_f=-114,
+                root=(0.24, 0.0), drag=-12, flare=6)
+    back1 = P(spine=92, chest=95, uarm_n=10, farm_n=30, hand_n=40, sword=52,
+              thigh_n=-70, shin_n=-92, thigh_f=-110, shin_f=-114, root=(0.18, 0.0))
+    back2 = P(spine=89, chest=91, uarm_n=-66, farm_n=-28, hand_n=-18, sword=-8,
+              thigh_n=-76, shin_n=-96, thigh_f=-104, shin_f=-110, root=(0.08, 0.0))
+    keys = [(0, low, "lin"), (1, snap, "lin"), (2, strike, "lin"), (3, over, "lin"),
+            (4, rebound, "lin"), (5, back1, "lin"), (6, back2, "lin"), (7, P(), "lin")]
     return sample_keys(keys, 8, loop=False)
 
 
 def attack3():
-    """三段·力劈：双手举刀过头，踏一大步整个人压下去劈到底，劈完停两帧。第 3 帧打击。"""
+    """三段·力劈：双手举刀过头，垫一步整个人压下去劈到底，劈完压住两拍。第 3 帧打击。"""
     up1 = P(spine=94, chest=99, neck=94, head=92, uarm_n=96, farm_n=140, hand_n=150, sword=164,
             uarm_f=70, farm_f=122, thigh_n=-82, shin_n=-96, thigh_f=-102, shin_f=-110,
             root=(-0.02, 0.0), flare=4)
-    up2 = P(spine=100, chest=107, neck=96, head=92, uarm_n=108, farm_n=160, hand_n=174, sword=196,
-            uarm_f=82, farm_f=140, thigh_n=-80, shin_n=-100, thigh_f=-104, shin_f=-114,
-            root=(-0.06, 0.02), flare=8, drag=-8)
-    up3 = P(spine=103, chest=111, neck=97, head=92, uarm_n=112, farm_n=168, hand_n=184, sword=212,
-            uarm_f=86, farm_f=146, thigh_n=-74, shin_n=-104, foot_n=-10, thigh_f=-106, shin_f=-118,
-            root=(-0.08, 0.05), flare=10, drag=-12)
+    up2 = P(spine=101, chest=109, neck=96, head=92, uarm_n=110, farm_n=164, hand_n=180, sword=204,
+            uarm_f=84, farm_f=142, thigh_n=-78, shin_n=-102, foot_n=-14, thigh_f=-104, shin_f=-116,
+            root=(-0.07, 0.04), flare=8, drag=-10)
+    hop = P(spine=96, chest=102, neck=94, head=90, uarm_n=104, farm_n=150, hand_n=168, sword=196,
+            uarm_f=78, farm_f=132, thigh_n=-52, shin_n=-104, foot_n=-10, thigh_f=-112, shin_f=-130, foot_f=-40,
+            root=(0.12, 0.07), flare=12, drag=14)
     chop = P(spine=58, chest=50, neck=66, head=76, uarm_n=-34, farm_n=-30, hand_n=-30, sword=-33,
              uarm_f=-30, farm_f=-22, thigh_n=-34, shin_n=-100, thigh_f=-138, shin_f=-146, foot_f=-34,
-             root=(0.36, 0.0), drag=36)
-    hold = P(spine=56, chest=47, neck=64, head=74, uarm_n=-42, farm_n=-34, hand_n=-30, sword=-29,
-             uarm_f=-38, farm_f=-26, thigh_n=-32, shin_n=-102, thigh_f=-139, shin_f=-148, foot_f=-36,
-             root=(0.38, 0.0), drag=-16)
-    hold2 = P(spine=58, chest=50, neck=66, head=76, uarm_n=-44, farm_n=-36, hand_n=-32, sword=-30,
-              uarm_f=-60, farm_f=-40, thigh_n=-34, shin_n=-102, thigh_f=-137, shin_f=-146, foot_f=-32,
-              root=(0.37, 0.0), drag=-10)
-    back = P(spine=78, chest=78, uarm_n=-84, farm_n=-54, hand_n=-48, sword=-40,
-             thigh_n=-60, shin_n=-100, thigh_f=-116, shin_f=-120, root=(0.18, 0.0), drag=8)
-    keys = [(0, up1, "lin"), (1, up2, "lin"), (2, up3, "lin"), (3, chop, "lin"), (4, hold, "lin"),
-            (6, hold2, "lin"), (8, back, "lin"), (9, P(), "lin")]
+             root=(0.38, 0.0), drag=38)
+    over = P(spine=52, chest=43, neck=61, head=72, uarm_n=-50, farm_n=-42, hand_n=-36, sword=-30,
+             uarm_f=-44, farm_f=-30, thigh_n=-30, shin_n=-104, thigh_f=-140, shin_f=-150, foot_f=-38,
+             root=(0.41, 0.0), drag=-18)
+    hold = P(spine=56, chest=48, neck=64, head=74, uarm_n=-46, farm_n=-38, hand_n=-32, sword=-28,
+             uarm_f=-52, farm_f=-36, thigh_n=-33, shin_n=-102, thigh_f=-138, shin_f=-147, foot_f=-34,
+             root=(0.40, 0.0), drag=-12)
+    back = P(spine=76, chest=76, uarm_n=-82, farm_n=-54, hand_n=-48, sword=-40,
+             thigh_n=-58, shin_n=-100, thigh_f=-118, shin_f=-122, root=(0.26, 0.0), drag=8)
+    back2 = P(spine=85, chest=86, thigh_n=-72, shin_n=-98, thigh_f=-106, shin_f=-110, root=(0.10, 0.0))
+    keys = [(0, up1, "lin"), (1, up2, "lin"), (2, hop, "lin"), (3, chop, "lin"), (4, over, "lin"),
+            (5, hold, "lin"), (6, hold, "lin"), (7, back, "lin"), (8, back2, "lin"), (9, P(), "lin")]
     return sample_keys(keys, 10, loop=False)
+
+
+def thrust():
+    """扎（突刺）：刀收在腰侧放平，整个人弓步送出去，手臂和刀成一条线。第 1 帧打击。
+    用在：影穿（蹬地突进）后接 J、连段里停半拍再按 J、架住之后的反击。"""
+    chamber = P(spine=93, chest=98, neck=93, head=88, uarm_n=-152, farm_n=-18, hand_n=0, sword=3,
+                uarm_f=-48, farm_f=4, thigh_n=-78, shin_n=-102, thigh_f=-102, shin_f=-120,
+                root=(-0.07, 0.0), drag=-10)
+    hit = P(spine=62, chest=55, neck=72, head=84, uarm_n=-8, farm_n=-2, hand_n=0, sword=0,
+            uarm_f=-168, farm_f=-176, thigh_n=-38, shin_n=-98, thigh_f=-140, shin_f=-146, foot_f=-40,
+            root=(0.36, 0.0), drag=36)
+    over = P(spine=57, chest=50, neck=69, head=82, uarm_n=-4, farm_n=0, hand_n=1, sword=1,
+             uarm_f=-172, farm_f=-180, thigh_n=-33, shin_n=-101, thigh_f=-142, shin_f=-150, foot_f=-46,
+             root=(0.41, 0.0), drag=-12)
+    hold = P(spine=60, chest=54, neck=71, head=83, uarm_n=-8, farm_n=-3, hand_n=0, sword=0,
+             uarm_f=-164, farm_f=-170, thigh_n=-36, shin_n=-100, thigh_f=-140, shin_f=-147, foot_f=-40,
+             root=(0.40, 0.0), drag=-14)
+    back1 = P(spine=74, chest=72, uarm_n=-72, farm_n=-22, hand_n=-10, sword=-8,
+              uarm_f=-120, farm_f=-90, thigh_n=-56, shin_n=-100, thigh_f=-122, shin_f=-128,
+              root=(0.27, 0.0), drag=4)
+    back2 = P(spine=84, chest=85, uarm_n=-94, farm_n=-50, hand_n=-40, sword=-32,
+              thigh_n=-72, shin_n=-98, thigh_f=-106, shin_f=-112, root=(0.11, 0.0))
+    keys = [(0, chamber, "lin"), (1, hit, "lin"), (2, over, "lin"), (3, hold, "lin"),
+            (4, back1, "lin"), (5, back2, "lin"), (6, P(), "lin")]
+    return sample_keys(keys, 7, loop=False)
+
+
+def dash():
+    """影穿的身体动作：蹬地突进。不是残影，是后腿一蹬把整个人射出去：
+    0 蓄（重心压到后腿，上身前压）→ 1 蹬（后腿髋、膝、踝全伸直，前膝顶出去，身子压到 40 度）
+    → 2 滑（前腿伸出去找地）→ 3 刹（前脚落地屈膝吃住冲力，后腿拖在后面，下摆往前甩）→ 4、5 起身。
+    位移由游戏给（约 66px），这里 root 不动。"""
+    load = P(spine=62, chest=56, neck=70, head=80, uarm_n=-128, farm_n=-150, hand_n=-166, sword=186,
+             uarm_f=-42, farm_f=28, thigh_n=-50, shin_n=-112, thigh_f=-98, shin_f=-140, foot_f=-34,
+             drag=-10)
+    drive = P(spine=44, chest=38, neck=56, head=72, uarm_n=-150, farm_n=-166, hand_n=-176, sword=182,
+              uarm_f=-18, farm_f=-8, thigh_n=-22, shin_n=-104, foot_n=-10,
+              thigh_f=-146, shin_f=-150, foot_f=-72, drag=42)
+    glide = P(spine=47, chest=41, neck=58, head=74, uarm_n=-152, farm_n=-168, hand_n=-178, sword=180,
+              uarm_f=-24, farm_f=-14, thigh_n=-28, shin_n=-62, foot_n=22,
+              thigh_f=-150, shin_f=-128, foot_f=-62, root=(0.0, 0.03), drag=46)
+    brake = P(spine=60, chest=55, neck=68, head=80, uarm_n=-116, farm_n=-136, hand_n=-152, sword=198,
+              uarm_f=-62, farm_f=-34, thigh_n=-30, shin_n=-100, thigh_f=-138, shin_f=-162, foot_f=-82,
+              drag=-22, flare=10)
+    rise = P(spine=76, chest=76, neck=84, head=86, uarm_n=-110, farm_n=-98, hand_n=-92, sword=252,
+             uarm_f=-78, farm_f=-52, thigh_n=-62, shin_n=-100, thigh_f=-114, shin_f=-126, foot_f=-20,
+             drag=-8)
+    ready = P(spine=85, chest=86, uarm_n=-103, farm_n=-70, hand_n=-62, sword=306,
+              thigh_n=-76, shin_n=-98, thigh_f=-103, shin_f=-108)
+    keys = [(0, load, "lin"), (1, drive, "lin"), (2, glide, "lin"), (3, brake, "lin"),
+            (4, rise, "lin"), (5, ready, "lin")]
+    return sample_keys(keys, 6, loop=False)
+
+
+def air_slash():
+    """空中斩：滞空时刀从肩后劈到身前下方，腿一前一后剪开。第 2 帧打击，劈完保持到落地。"""
+    w1 = P(spine=96, chest=102, neck=94, head=90, uarm_n=110, farm_n=160, hand_n=176, sword=200,
+           uarm_f=-40, farm_f=10, thigh_n=-58, shin_n=-124, foot_n=-28, thigh_f=-40, shin_f=-112, foot_f=-20,
+           flare=8)
+    w2 = P(spine=100, chest=107, neck=95, head=90, uarm_n=118, farm_n=170, hand_n=188, sword=216,
+           uarm_f=-34, farm_f=18, thigh_n=-54, shin_n=-128, foot_n=-30, thigh_f=-36, shin_f=-114, foot_f=-20,
+           flare=4, drag=-8)
+    hit = P(spine=72, chest=64, neck=76, head=80, uarm_n=-20, farm_n=-30, hand_n=-40, sword=-50,
+            uarm_f=-150, farm_f=-120, thigh_n=-104, shin_n=-134, foot_n=-50, thigh_f=-48, shin_f=-94, foot_f=-10,
+            flare=22, drag=22)
+    over = P(spine=68, chest=59, neck=73, head=78, uarm_n=-54, farm_n=-62, hand_n=-72, sword=-80,
+             uarm_f=-156, farm_f=-128, thigh_n=-108, shin_n=-138, foot_n=-52, thigh_f=-52, shin_f=-92, foot_f=-8,
+             flare=28, drag=-6)
+    hold = P(spine=72, chest=65, neck=76, head=80, uarm_n=-58, farm_n=-62, hand_n=-68, sword=-74,
+             uarm_f=-140, farm_f=-110, thigh_n=-96, shin_n=-124, foot_n=-40, thigh_f=-60, shin_f=-96, foot_f=-12,
+             flare=34)
+    fall_ = P(spine=82, chest=80, neck=86, head=84, uarm_n=-78, farm_n=-64, hand_n=-64, sword=-66,
+              uarm_f=-70, farm_f=-20, thigh_n=-80, shin_n=-104, foot_n=-24, thigh_f=-62, shin_f=-98, foot_f=-16,
+              flare=38)
+    keys = [(0, w1, "lin"), (1, w2, "lin"), (2, hit, "lin"), (3, over, "lin"), (4, hold, "lin"), (5, fall_, "lin")]
+    return sample_keys(keys, 6, loop=False)
+
+
+def plunge():
+    """坠刺：空中按 下 + J，刀尖朝下双手握住直坠（0、1 两帧下落时循环），落地一拍扎进地面，再起身。"""
+    d0 = P(spine=58, chest=50, neck=62, head=66, uarm_n=-66, farm_n=-40, hand_n=-70, sword=-76,
+           uarm_f=-60, farm_f=-30, thigh_n=-112, shin_n=-152, foot_n=-70, thigh_f=-92, shin_f=-162, foot_f=-80,
+           flare=30, drag=-20)
+    d1 = P(spine=57, chest=49, neck=62, head=66, uarm_n=-68, farm_n=-42, hand_n=-70, sword=-74,
+           uarm_f=-62, farm_f=-32, thigh_n=-115, shin_n=-156, foot_n=-70, thigh_f=-95, shin_f=-166, foot_f=-80,
+           flare=42, drag=-26)
+    hit = P(spine=64, chest=56, neck=68, head=70, uarm_n=-72, farm_n=-52, hand_n=-78, sword=-82,
+            uarm_f=-66, farm_f=-44, thigh_n=-26, shin_n=-112, thigh_f=-112, shin_f=-172, foot_f=-84,
+            drag=-22, flare=34)
+    up = P(spine=76, chest=74, neck=82, head=84, uarm_n=-90, farm_n=-62, hand_n=-60, sword=-56,
+           uarm_f=-80, farm_f=-56, thigh_n=-56, shin_n=-104, thigh_f=-112, shin_f=-132, foot_f=-30,
+           drag=-6, flare=10)
+    keys = [(0, d0, "lin"), (1, d1, "lin"), (2, hit, "lin"), (3, up, "lin")]
+    return sample_keys(keys, 4, loop=False)
 
 
 # ---- 架刀（0 死很弱）：刀竖在身前，远侧手托着刀背 ----
@@ -316,6 +420,10 @@ ANIMS = {
                         events={"hit": [2], "flash": [2], "slash": [2, 3]}),
     "attack3":     dict(frames=attack3, loop=False, ground=True, frame=BIG,
                         events={"hit": [3], "flash": [3, 4], "slash": [3]}),
+    "thrust":      dict(frames=thrust, loop=False, ground=True, frame=BIG, events={"hit": [1], "flash": [1]}),
+    "dash":        dict(frames=dash, loop=False, ground=True, frame=BIG, events={}),
+    "air_slash":   dict(frames=air_slash, loop=False, ground=True, frame=BIG, events={"hit": [2], "slash": [2]}),
+    "plunge":      dict(frames=plunge, loop=False, ground=True, frame=BIG, events={"hit": [2]}),
     "parry":       dict(frames=parry, loop=False, ground=True, frame=BIG, events={"parry": [1, 2, 3], "flash": [1]}),
     "parry_break": dict(frames=parry_break, loop=False, ground=True, frame=BIG, events={"break": [1, 2]}),
     "hurt":        dict(frames=hurt, loop=False, ground=True, frame=BIG, events={"break": [0]}),

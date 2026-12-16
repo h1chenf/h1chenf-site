@@ -37,11 +37,11 @@ bash tools/art/setup.sh --no-test  # 只安装
 | `concept/tower_silhouettes.py` | 烛塔 8 个剪影方向（用户已选 ⑦ 针塔） | `python3 tools/art/concept/tower_silhouettes.py 输出.png` |
 
 | `blender/protagonist/v4/` | 主角现行模型（12-16，用户给的 Tripo 模型）：`debun.py` 去发髻 → `rig_hero.py` 绑骨（29 根骨头，含下摆四片布骨）、分材质、配直身环首刀 → `hero_rigged.glb`、`huanshoudao.glb`、`hero_rig.json`；`sprites/` 是烘好的 60px 精灵 | `bin/blender-py blender/protagonist/v4/rig_hero.py`（不用 Tripo、不花积分） |
-| `blender/anim/` | 侧视动作管线：`planar_pose.py`（按画面角度摆姿势、自动踩地、下摆布料规则）、`moves_hero.py`（14 个动作的关键帧表）、`softraster.py` + `bake_hero.py`（烘成颜色 / 法线 / 遮罩三张图 + 帧表）、`hero_palette.py`（色板，可调）、`hero_lighting.py`（近灯 / 远灯打光的参考实现）、`preview_hero.py` / `preview_rig.py`（静态预览图） | 先跑上一行的 `rig_hero.py`，再 `bin/blender-py blender/anim/bake_hero.py --actions`；预览：`.venv/bin/python blender/anim/preview_hero.py blender/protagonist/v4/sprites 输出目录` |
+| `blender/anim/` | 侧视动作管线：`planar_pose.py`（按画面角度摆姿势、自动踩地、下摆布料规则）、`moves_hero.py`（18 个动作的关键帧表：待机、走、跑、跳三段、落地、劈 / 撩 / 力劈 / 扎、蹬地突进、空中斩、坠刺、架刀、架崩、受击、翻窗）、`softraster.py` + `bake_hero.py`（烘成颜色 / 法线 / 遮罩 / 刀光四张图 + 帧表）、`hero_palette.py`（色板，可调）、`hero_lighting.py`（近灯 / 远灯打光的参考实现）、`preview_hero.py` / `preview_rig.py`（静态预览图） | 先跑上一行的 `rig_hero.py`，再 `bin/blender-py blender/anim/bake_hero.py --actions`；预览：`.venv/bin/python blender/anim/preview_hero.py blender/protagonist/v4/sprites 输出目录` |
 
 ### 主角精灵怎么用（给接进游戏的人）
 
-- `sprites/hero_sprites.json`：每个动作一行，`row_y` 是这一行在图里的起始 y，帧从左到右，`origin` 是脚底在帧里的像素位置，`events` 里是打击帧 / 架刀判定帧 / 引线闪亮帧。12 帧/秒，跳帧播放（不要插值）。
+- `sprites/hero_sprites.json`：每个动作一行，`row_y` 是这一行在图里的起始 y，帧从左到右，`origin` 是脚底在帧里的像素位置，`events` 里是打击帧 / 架刀判定帧 / 引线闪亮帧。`root_px` 是每一帧身子相对脚底原点往前送了多少像素（攻击的前踏；游戏里收招时按它把角色节点往前补，人就不会退回原地）。`sprites/hero_fx.png` 是刀光，和本体同一套格子，R 通道三级（255 刃口 / 170 中 / 85 尾），`events.slash` 标的第一帧出新刀光、下一帧留一个暗一级的残痕。12 帧/秒，跳帧播放（不要插值）。
 - `hero_color.png` 当 diffuse，`hero_normal.png` 当法线（Godot：`CanvasTexture`）。角色朝右；朝左时水平翻转。
 - `hero_mask.png`：R = 右小臂引线（拉紧闪亮用），G = 刀身，B = 刃口。
 - 近灯 / 远灯的样子不是两套贴图，是同一张贴图 + 灯光：离灯远时整体乘一个偏冷的颜色，靠近灯时朝灯那侧出 1px 暖轮廓光。算法见 `hero_lighting.py`，数值在 `hero_palette.py` 底部，都是可调的暂定值。

@@ -18,12 +18,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import sys
 
 import bpy
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -130,12 +131,51 @@ def encode_mask(ids):
     return out
 
 
+SWORD_BONE = spec_j["sword"]["bone"]
+
+
+def sword_px(pose, origin):
+    """当前姿势下刀柄（握的地方）在格子里的像素位置，和刀的画面角度（按动作表里写的数，不折返）。"""
+    pb = rig.pose.bones[SWORD_BONE]
+    h = np.array(rig.matrix_world @ pb.head)
+    return (origin[0] + h @ np.array(RIGHT) * PPM, origin[1] - h @ np.array(UP) * PPM), float(pose["sword"])
+
+
+def slash_fx(prev, cur, fw, fh):
+    """刀光：上一拍到这一拍，刀身扫过的那一片。只在出刀那一拍画，三档硬边亮度（R = 85 / 170 / 255）：
+    贴着现在刀身的那一条最亮，往回两档变暗；靠刀尖宽、靠后收窄成月牙。不做渐变和半透明。"""
+    (h0, a0), (h1, a1) = prev, cur
+    L = BLADE_LEN * PPM
+    steps = max(8, int(abs(a1 - a0) / 4))
+    img = Image.new("L", (fw, fh), 0)
+    dr = ImageDraw.Draw(img)
+
+    def pt(t, r):
+        a = math.radians(a0 + (a1 - a0) * t)
+        hx = h0[0] + (h1[0] - h0[0]) * t
+        hy = h0[1] + (h1[1] - h0[1]) * t
+        return (hx + math.cos(a) * r, hy - math.sin(a) * r)
+
+    for lvl, (ta, tb) in ((85, (0.15, 0.58)), (170, (0.54, 0.86)), (255, (0.83, 1.0))):
+        k0, k1 = int(ta * steps), int(tb * steps)
+        for k in range(k0, k1):
+            t0, t1 = k / steps, (k + 1) / steps
+            in0, in1 = L * (1.0 - 0.30 * t0 ** 1.5), L * (1.0 - 0.30 * t1 ** 1.5)   # 月牙：越靠后越窄
+            dr.polygon([pt(t0, in0), pt(t0, L), pt(t1, L), pt(t1, in1)], fill=lvl)
+    lv = np.asarray(img)
+    out = np.zeros((fh, fw, 4), np.uint8)
+    out[..., 0] = lv
+    out[..., 3] = np.where(lv > 0, 255, 0)
+    return out
+
+
 only = [s for s in args.only.split(",") if s]
 names = [n for n in MV.ANIMS if not only or n in only]
 rows = []
 meta = {"px_per_m": PPM, "height_px": 60, "facing": "right",
         "normal_convention": "R=+X right, G=+Y up, B=+Z toward camera (flip R when sprite is flipped)",
         "mask_channels": {"R": "thread_arm", "G": "blade", "B": "blade_edge"},
+        "fx": "hero_fx.png：刀光，和颜色图同一套格子；R = 85 / 170 / 255 三档亮度，A = 有没有",
         "fps": MV.FPS, "anims": {}}
 y_cursor = 0
 for name in names:
@@ -145,19 +185,37 @@ for name in names:
     frames = add_cloth(frames, a["loop"])
     if a["ground"]:
         frames = [poser.keep_blade_up(poser.grounded(p), BLADE_LEN) for p in frames]
-    strip_c, strip_n, strip_m = [], [], []
-    for p in frames:
+    strip_c, strip_n, strip_m, strip_f = [], [], [], []
+    slash_at = a["events"].get("slash", [])[:1]            # 只在出刀的第一拍画刀光
+    prev_sw = None
+    for fi, p in enumerate(frames):
         poser.apply(p)
         bpy.context.view_layer.update()
+        sw = sword_px(p, (ox, oy))
+        if fi in slash_at and prev_sw:
+            arc = slash_fx(prev_sw, sw, fw, fh)
+        elif (fi - 1) in slash_at and fi >= 2:
+            # 下一拍留一道余光：同一片月牙整体降一档（最暗那档消失）
+            arc = strip_f[-1].copy()
+            lv = arc[..., 0].astype(int) - 85
+            arc[..., 0] = np.clip(lv, 0, 255)
+            arc[..., 3] = np.where(lv > 0, 255, 0)
+        else:
+            arc = np.zeros((fh, fw, 4), np.uint8)
+        strip_f.append(arc)
+        prev_sw = sw
         V, T, N, ID = grab()
         ids, nrm, dep = rasterize(V, T, ID, N, RIGHT, UP, TOWARD, PPM, fw, fh, (ox, oy), ss=args.ss)
         ids, nrm, dep, cov = downsample(ids, nrm, dep, args.ss, NID, thin_ids=THIN)
         ids = clean(ids)
         strip_c.append(shade(ids, nrm)); strip_n.append(encode_normal(ids, nrm)); strip_m.append(encode_mask(ids))
-    rows.append((np.concatenate(strip_c, 1), np.concatenate(strip_n, 1), np.concatenate(strip_m, 1)))
+    rows.append((np.concatenate(strip_c, 1), np.concatenate(strip_n, 1), np.concatenate(strip_m, 1),
+                 np.concatenate(strip_f, 1)))
     meta["anims"][name] = {
         "row_y": y_cursor, "frame_w": fw, "frame_h": fh, "origin": [ox, oy], "frames": len(frames),
         "loop": a["loop"], "fps": a.get("fps", MV.FPS), "events": a["events"],
+        # 每一拍身子相对脚底原点往前送了多少像素（攻击时游戏用它让主角真的往前挪）
+        "root_px": [round(float(p["root"][0]) * PPM) for p in frames],
     }
     if "end_offset_m" in a:
         ex, ez = a["end_offset_m"]
@@ -166,7 +224,7 @@ for name in names:
     print("baked", name, len(frames), "frames")
 
 W = max(r[0].shape[1] for r in rows)
-for k, fn in enumerate(("hero_color.png", "hero_normal.png", "hero_mask.png")):
+for k, fn in enumerate(("hero_color.png", "hero_normal.png", "hero_mask.png", "hero_fx.png")):
     sheet = np.zeros((y_cursor, W, 4), np.uint8)
     if k == 1:
         sheet[..., :3] = (128, 128, 255)
