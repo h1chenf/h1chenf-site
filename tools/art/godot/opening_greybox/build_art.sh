@@ -12,6 +12,10 @@ mkdir -p "$TMP" "$HERE/art"
 for mode in far alley village road; do
   SAMPLES=$([ "$mode" = village ] && echo 128 || echo 48) "$PY" "$ART/blender/diaojiao/strips.py" "$mode" "$TMP/exr" > "$TMP/$mode.log" 2>&1 &
 done
+# 12-16：崖边路活动层改由 descent 渲（同一个相机，多了下崖石阶、崖脚、石崖、残墙、空寨坡入口），后排加空寨坡台地
+ONLY=front SAMPLES=48 "$PY" "$ART/blender/diaojiao/strips.py" descent "$TMP/exr" > "$TMP/descent.log" 2>&1 &
+SAMPLES=48 "$PY" "$ART/blender/diaojiao/strips.py" hill "$TMP/exr" > "$TMP/hill.log" 2>&1 &
 wait
 "$PY" "$ART/blender/diaojiao/strips_px.py" "$TMP/exr" "$HERE/art"
+mv -f "$HERE/art/descent_front.png" "$HERE/art/road_front.png"
 ls -la "$HERE/art"

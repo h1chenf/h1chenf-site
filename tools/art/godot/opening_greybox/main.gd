@@ -72,7 +72,10 @@ func _ready() -> void:
 		DirAccess.make_dir_recursive_absolute(capture_dir)
 		_shots = [[240.0, "01_翻窗出来"], [700.0, "02_寄居巷"], [1120.0, "03_巷口进村"], [1400.0, "04_茶摊晒坪"],
 			[1620.0, "05_送行亭"], [1830.0, "06_风雨廊桥"], [2060.0, "07_磨刀铺"], [2300.0, "08_灯笼铺寨门"], [2590.0, "09_出村"],
-			[2870.0, "10_崖边路"], [3130.0, "11_见塔"], [3290.0, "12_下崖台阶"]]
+			[2870.0, "10_崖边路"], [3130.0, "11_见塔"], [3290.0, "12_下崖台阶"],
+			# 12-16 下崖这一段（截图时落壁影只贴在墙上，不下来）
+			[3420.0, "13_下崖石阶"], [3560.0, "14_崖脚塌方"], [3800.0, "15_石崖"], [3990.0, "16_残墙贴墙影"],
+			[4300.0, "17_空寨坡入口"], [4560.0, "18_这一段尽头"]]
 
 	backdrop = Backdrop.new()
 	add_child(backdrop)
@@ -97,6 +100,7 @@ func _ready() -> void:
 	enemy.max_x = Level.END_X - 20.0
 	enemy.player = player
 	enemy.fx = self
+	enemy.passive = capture_dir != ""
 	enemy.z_index = 4               # 主角后面一层；墙上的影子再往后（luobiying 里 -2）
 	world.add_child(enemy)
 	enemy.risen.connect(_on_enemy_risen)
@@ -344,7 +348,7 @@ func _capture_tick(delta: float) -> void:
 		while not _shots.is_empty() and player.position.x >= float(_shots[0][0]) and state == "play":
 			var s: Array = _shots.pop_front()
 			_snap(str(s[1]))
-	if player.position.x > Level.DEMO_END_X:
+	if player.position.x > (Level.END_X - 120.0 if capture_dir != "" else Level.DEMO_END_X):
 		if _done_t < 0.0:
 			_done_t = 0.0
 		_done_t += delta

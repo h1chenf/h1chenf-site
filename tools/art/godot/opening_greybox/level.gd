@@ -4,13 +4,16 @@ extends Node2D
 ##   坡地村落            = 3D 村落场景（blender/diaojiao/village.py → strips.py village → art/village_*）
 ## 世界坐标（像素，34px ≈ 1 米）：寄居巷地面 y=300；村子低街 300、中街 254、上街 220；崖边路 220。
 ## 层的顺序和视差系数见 LAYERS；碰撞只有一条地面折线 + 两头的挡墙。
-## 12-16 灰盒：崖边路在塌方前顺台阶下到崖脚（崖脚地面 y=330），接一段空寨坡入口和落壁影那面残墙，
-## 画面是 greybox_kongzhai.gd 的平涂灰块占位。塌方留着：塔前地图 v2 里它是山影小路从背面推倒的捷径。
+## 12-16：崖边路在塌方前整条路面一级级下到崖脚（崖脚地面 y=330），接一段空寨坡入口和落壁影那面残墙。
+##   这一段和崖边路是同一张 3D 转像素长图（blender/diaojiao/descent.py → art/road_front，2486×490），
+##   后排的空寨坡台地和空吊脚楼是 art/hill_back（透视渲染）。塌方往后挪到石阶后面那道旧路台子上：
+##   塔前地图 v2 里它是山影小路从背面推倒的捷径。
 
 const G: float = 300.0                      # 寄居巷地面（主角脚底）
 const VIL_X: float = 1112.0                 # 村落长图左边（village.py 的 x=0 在世界 x=1180，图从 x=-2 米开始）
 const ROAD_X: float = 2366.0                # 崖边路长图左边
 const ROAD_G: float = 220.0                 # 崖边路地面 = 村子上街
+const HILL_X: float = 3660.0                # 空寨坡后排长图左边（descent.py 的 x=37 米）
 const START: Vector2 = Vector2(158, G)      # 翻窗后的落脚点
 const WINDOW: Vector2 = Vector2(125, 238)   # 灯芯家亮着的那扇格窗（窗台）
 const DEMO_END_X: float = 3300.0            # 自动走一遍到台阶口为止（不进战斗）
@@ -20,7 +23,7 @@ const STAIR_STEPS: int = 22                 # 一级 5px 高，碰撞斜面和�
 const LOW_G: float = 330.0                  # 崖脚 / 空寨坡入口的地面
 const WALL_X: float = 4050.0                # 落壁影那面残墙的中线
 const RESPAWN: Vector2 = Vector2(3290, 220) # 灰盒里死了从台阶口重来
-const END_X: float = 4700.0                 # 灰盒尽头（往前是空寨坡，待做）
+const END_X: float = 4700.0                 # 这一段的尽头（再往前是空寨坡里面，待做）
 const CAM_MIN: float = 37.0                 # 镜头最左：正好是开局雨巷那一屏的构图
 const CAM_MAX: float = 4070.0
 
@@ -35,6 +38,7 @@ const LAYERS: Array[Array] = [
 	["alley_back", 0.0, G - 363.0, 0.86, 621.0, false],
 	["road_back", ROAD_X, ROAD_G - 256.0, 0.80, ROAD_X + 664.0, false],
 	["village_back", VIL_X, G - 403.0, 0.90, VIL_X + 691.0, false],
+	["hill_back", HILL_X, ROAD_G - 363.0, 0.85, HILL_X + 596.0, false],   # 空寨坡后排（图心 x=54.5 米）
 	["alley_front", 0.0, G - 363.0, 1.0, 0.0, false],
 	["village_front", VIL_X, G - 403.0, 1.0, 0.0, false],
 	["road_front", ROAD_X, ROAD_G - 303.0, 1.0, 0.0, false],
@@ -45,7 +49,6 @@ const LAYERS: Array[Array] = [
 const Palette: GDScript = preload("res://palette.gd")
 const Facade: Shader = preload("res://shaders/architecture.gdshader")
 const Paving: Shader = preload("res://shaders/paving.gdshader")
-const Greybox: GDScript = preload("res://greybox_kongzhai.gd")
 
 static func floor_at(x: float) -> float:
 	for i: int in range(1, GROUND.size()):
@@ -158,9 +161,6 @@ func _ready() -> void:
 	_light_pools()
 	_street()
 	canopy = _new_layer("canopy",Vector2(-102,-81),front)
-	var grey: Node2D = Greybox.new()
-	grey.z_index = 2            # 盖在崖边路长图上（塌方右边的断口、台阶），在主角后面
-	add_child(grey)
 	_build_collision()
 	scroll(CAM_MIN + 320.0)
 

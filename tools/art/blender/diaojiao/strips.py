@@ -32,6 +32,10 @@ SECTIONS = {
     "alley": dict(x0=-10.5, x1=26.0, pad_top=60, pad_bottom=0),
     "road": dict(x0=-1.0, x1=38.0, pad_top=0, pad_bottom=60),
     "village": dict(x0=-2.0, x1=38.6, pad_top=100, pad_bottom=0),
+    # 12-16：崖边路 + 下崖石阶 + 崖脚空寨坡入口（descent.py）。左边和 road 同一个相机（正交），x1 取得让图的左边和 road 那张对齐到 0.01 像素；
+    # 下面多渲染 130 行（崖脚低 110px）
+    "descent": dict(x0=-1.0, x1=72.016, pad_top=0, pad_bottom=130),
+    "hill": dict(x0=37.0, x1=72.0, pad_top=60, pad_bottom=130),
 }
 FAR_W = 1680   # 远景层宽度（设计像素 -520 … 1160）
 
@@ -301,9 +305,13 @@ def render_groups(sc, groups, out_dir, name, W, H, xc, shift_rows, ortho_groups=
 
 def main():
     global MATS
-    mode, out_dir = sys.argv[1], os.path.abspath(sys.argv[2])
+    # bpy 模块：python strips.py mode out；Blender 本体：blender -b --python strips.py -- mode out
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
+    mode, out_dir = argv[0], os.path.abspath(argv[1])
     os.makedirs(out_dir, exist_ok=True)
     sc = S.reset()
+    if mode in ("descent", "hill"):
+        import descent  # noqa: E402,F401  （往 kit.MATS 里加青灰墙、石崖的材质，要在 make_materials 之前）
     MATS = kit.make_materials()
     rng = random.Random(7)
     if mode == "far":
@@ -313,6 +321,9 @@ def main():
         groups, lights = build_alley(rng)
     elif mode == "village":
         groups, lights = village.build(rng)
+    elif mode in ("descent", "hill"):
+        import descent  # noqa: E402
+        groups, lights = descent.build_front(rng) if mode == "descent" else descent.build_hill(rng)
     else:
         groups, lights = build_road(rng)
     skip = os.environ.get("SKIP_LIGHTS", "").split(",")   # 调试用：关掉某类灯

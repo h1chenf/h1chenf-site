@@ -18,7 +18,7 @@ void fragment() {
 	vec4 s=texture(TEXTURE, UV);
 	vec2 uvpx=floor(UV / TEXTURE_PIXEL_SIZE);
 	vec2 p = uvpx+origin;
-	float ground = 300.0-46.0*clamp((p.x-1236.)/80.,0.,1.)-34.0*clamp((p.x-2138.)/50.,0.,1.);
+	float ground = 300.0-46.0*clamp((p.x-1236.)/80.,0.,1.)-34.0*clamp((p.x-2138.)/50.,0.,1.)+110.0*clamp((p.x-3330.)/150.,0.,1.);
 	float h=ground-p.y;
 	float band=1.-smoothstep(69.,107.,h);
 	float l=dot(s.rgb,vec3(.28,.57,.15));

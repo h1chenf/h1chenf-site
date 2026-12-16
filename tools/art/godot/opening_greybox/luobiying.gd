@@ -32,6 +32,7 @@ const COMBAT: Array[int] = [S.IDLE, S.APPROACH, S.SWEEP_WIND, S.SWEEP, S.PUSH_WI
 @export var stagger_by_stage: Array[float] = [0.25, 0.30]   # 被架开后的硬直：0 死 / 缝腕（都不给多少先手）
 @export var reveal_time: float = 0.25       # 架开时露出生前人形的时长
 
+const WALL_LIFT: float = 5.0                         # 墙根比路面上的脚底线高几像素
 const C_SHADOW: Color = Color(0.20, 0.205, 0.215)   # 墙上的薄影 V≈2.2
 const C_WETMARK: Color = Color(0.43, 0.44, 0.45)    # 淌走后墙上的淡白湿痕
 const C_INK: Color = Color(0.068, 0.074, 0.090)     # 落壁态主体 V≈0.9
@@ -40,6 +41,7 @@ const C_CORE: Color = Color(0.03, 0.03, 0.036)      # 墨散开时露出的生�
 const C_FLASH: Color = Color(0.42, 0.44, 0.48)
 
 var player: Node2D = null
+var passive: bool = false           # 截图用：只贴在墙上挥手，不下来
 var fx: Node = null
 var state: int = S.WALL
 var hp: float = 5.0
@@ -164,7 +166,7 @@ func _physics_process(delta: float) -> void:
 	var pdead: bool = p == null or bool(p.call("is_dead"))
 	match state:
 		S.WALL:
-			if p != null and not pdead and p.position.x >= wall_x:
+			if p != null and not pdead and not passive and p.position.x >= wall_x:
 				_go(S.STOP)
 		S.STOP:
 			if _t >= 0.3:
@@ -320,7 +322,8 @@ func _person(ci: CanvasItem, base: Vector2, f: int, wave: float, col: Color, sx:
 
 ## 墙上那一层：贴墙的薄影、往下淌、留下的湿痕。
 func _draw_wall() -> void:
-	var base: Vector2 = Vector2(wall_x - position.x, 0.0)
+	# 残墙立在路的后沿：墙根在画面上比主角脚底高 WALL_LIFT 像素（3D 图层 descent.py，墙面 y=1.3 米）
+	var base: Vector2 = Vector2(wall_x - position.x, -WALL_LIFT)
 	if _wet > 0.0:
 		var wm: Color = C_WETMARK
 		wm.a = 0.55 * _wet
@@ -339,7 +342,7 @@ func _draw_wall() -> void:
 			for i: int in range(5):
 				var dx: float = -8.0 + float(i) * 4.0 + (1.0 if i % 2 == 0 else 0.0)
 				var top: float = -50.0 * (1.0 - kq) + float(i % 3) * 4.0
-				var len: float = clampf(kq * 70.0 - float(i) * 6.0, 0.0, -top)
+				var len: float = clampf(kq * 70.0 - float(i) * 6.0, 0.0, -top + WALL_LIFT)   # 一直淌到路面上的水洼
 				if len > 0.0:
 					_wall_layer.draw_rect(Rect2((base + Vector2(dx, top)).round(), Vector2(1, len)), C_INK)
 

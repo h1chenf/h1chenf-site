@@ -129,7 +129,8 @@ def main():
     sky, _, _ = PZ.atmosphere(np.zeros((360, 640, 3), np.float32), np.full((360, 640), 1e10, np.float32))
     Image.fromarray((np.clip(sky, 0, 1) * 255).astype(np.uint8)).quantize(colors=10, dither=Image.Dither.NONE).convert("RGB").save(
         os.path.join(dst, "sky.png"))
-    ground = {"alley": 60 + 303, "road": 303, "village": 100 + 303}      # 主角脚底所在行（含上方多渲染的行）
+    # 主角脚底所在行（含上方多渲染的行）；hill 是空寨坡后排，按崖脚（低 110px）算
+    ground = {"alley": 60 + 303, "road": 303, "village": 100 + 303, "descent": 303, "hill": 60 + 303 + 110}
     for f in sorted(os.listdir(src)):
         if not f.endswith(".exr"):
             continue
@@ -139,7 +140,7 @@ def main():
             img = far_layer(os.path.join(src, f))
         else:
             img = near_layer(os.path.join(src, f), ground[sect], mist=(grp == "back" and sect != "village"),
-                             haze=(62.5, 9.0, 0.86) if name == "village_back" else None,
+                             haze=(62.5, 9.0, 0.86) if name == "village_back" else ((66.0, 16.0, 0.7) if name == "hill_back" else None),
                              glow=2.2 if grp in ("front", "over") else 0.0,
                              pocket=(VILLAGE_TIERS, 0.42) if name == "village_front" else None)
             if name == "village_fg":      # 前景压边：整体压暗（08 §2.1 前景 0.5–1.5 附近）

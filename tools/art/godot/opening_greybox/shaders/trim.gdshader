@@ -3,7 +3,7 @@ render_mode unshaded;
 void fragment() {
 	vec4 stamp = texture(TEXTURE,UV);
 	vec2 p = floor(UV/TEXTURE_PIXEL_SIZE);
-	float ground = 300.0-46.0*clamp((p.x-1236.)/80.,0.,1.)-34.0*clamp((p.x-2138.)/50.,0.,1.);
+	float ground = 300.0-46.0*clamp((p.x-1236.)/80.,0.,1.)-34.0*clamp((p.x-2138.)/50.,0.,1.)+110.0*clamp((p.x-3330.)/150.,0.,1.);
 	float y = ground-p.y;
 	float v = dot(stamp.rgb,vec3(.28,.57,.15));
 	float band = 1.-smoothstep(78.,112.,y);

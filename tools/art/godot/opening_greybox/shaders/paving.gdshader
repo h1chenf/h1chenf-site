@@ -14,7 +14,7 @@ float bounce(float x, float pos, float radius, float depth) {
 void fragment(){
 	vec4 mask=texture(TEXTURE,UV);
 	vec2 p=floor(UV/TEXTURE_PIXEL_SIZE)+vec2(0,200.);
-	float surface = round(300.0-46.0*clamp((p.x-1236.)/80.,0.,1.)-34.0*clamp((p.x-2138.)/50.,0.,1.));
+	float surface = round(300.0-46.0*clamp((p.x-1236.)/80.,0.,1.)-34.0*clamp((p.x-2138.)/50.,0.,1.)+110.0*clamp((p.x-3330.)/150.,0.,1.));
 	float d=p.y-surface;
 	float x=p.x;
 	bool timber=x>=1711. && x<1944.;
@@ -38,7 +38,7 @@ void fragment(){
 		base+=wet.rgb*mask.b*.87;
 		base=min(base,vec3(.78,.68,.59));
 	}
-	if((x>1236. && x<1316.)||(x>2138. && x<2188.))base=vec3(.91,.97,1.)*mask.r;
+	if((x>1236. && x<1316.)||(x>2138. && x<2188.)||(x>3330. && x<3480.))base=vec3(.91,.97,1.)*mask.r;
 	else if(d==0.)base=wet.rgb*clamp(mask.r*1.98,.94,1.15);
 	COLOR=vec4(base,mask.a);
 }

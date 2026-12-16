@@ -108,16 +108,26 @@ hills(5,1190,[[0,184],[109,202],[201,229],[257,222],[352,254],[460,262],[545,223
 
 
 // Walkable slate. R: value, G: puddle coverage, B: broken specular, A: cutout.
-const floorY=x=>R(300-46*clamp((x-1236)/80)-34*clamp((x-2138)/50));
-init(3712,196);
+// 12-16: the cliff road now steps down at 3330 to the cliff-foot street (y=330), see blender/diaojiao/descent.py.
+// STAIRS: [x0, span, fall (positive = going up to the right), step count]. Same profile as the collision in level.gd.
+const STAIRS=[[1236,80,46,10],[2138,50,34,8],[3330,150,-110,22]];
+const stairAt=x=>STAIRS.find(s=>x>s[0]&&x<s[0]+s[1]);
+const floorY=x=>R(300-46*clamp((x-1236)/80)-34*clamp((x-2138)/50)+110*clamp((x-3330)/150));
+// The upper street only (no descent). The trim pass walks it to 3460 with random draws; keeping it fixed keeps the opening identical.
+const roadY=x=>R(300-46*clamp((x-1236)/80)-34*clamp((x-2138)/50));
+init(4800,236);
 let slabs=[];
 for(let i=0;i<7;i++){
  let row=[],u=-ri(0,55);
  while(u<3850){row.push([u,ri(31,64),ri(-4,4)]);u+=ri(31,76)}
  slabs.push(row)
 }
+// 12-16: carry the slab rows on to the end of the cliff-foot street with a separate seed, so the opening stays pixel-identical.
+{let keep=seed;seed=1216;
+ for(const row of slabs){let u=row[row.length-1][0]+ri(31,76);while(u<4950){row.push([u,ri(31,64),ri(-4,4)]);u+=ri(31,76)}}
+ seed=keep}
 for(let x=0;x<W;x++){
- let h=floorY(x), steps=h!=300&&h!=254&&h!=220,bridge=x>=1711&&x<1944;
+ let h=floorY(x), steps=!!stairAt(x),bridge=x>=1711&&x<1944;
  for(let d=-5;d<94;d++){
   let y=h-200+d;
   const deep=d>29, v=fb(x/35,y/19),k=n(x/9,y/2.3),l=fb(x/51,y/5.1);
@@ -143,13 +153,13 @@ for(let x=0;x<W;x++){
    value=39+v*27+(x%14==0?-18:0);wet*=.29;glint=0
   }
   if(steps){
-    let t=(x<1600?x-1236:x-2138)%7;
+    let t=(x-stairAt(x)[0])%7;
     value=R(39+v*23)+(t==0?20:0);
     wet*=.17;glint=0;
   }
   if(d<0){value=40+v*28;wet=0;glint=0}
   if(steps){
-    let r=x<1600?x-1236:x-2138, span=x<1600?80:50,fall=x<1600?46:34, count=x<1600?10:8;
+    let [x0,span,fall,count]=stairAt(x), r=x-x0;
     let dy=R(r*fall/span)-R(R(r*count/span)*fall/count);
     let st=d-dy;
     value=st<0?58:st==0?147:st<3?74:st<6?38:st<11?49:31+(st>24?-5:1);
@@ -160,11 +170,12 @@ for(let x=0;x<W;x++){
   }
   if(d==0){value=120+R(v*28+k*9);glint=0;wet=0}
   if(d==1){value=67+R(v*13);glint=0}
-  if(x>3412&&d<max(-5,(x-3412)*.3-14+(v-.5)*25))continue;
   px(x,y,[value,wet*255,glint],d<0?R((d+6)*38):255);
  }
 }
 save("paving");
+// The paving loop draws per-pixel random glints, so its length changes the sequence. Pin the seed the opening was baked with.
+seed=2442602479;
 
 // Dressed timber and slate. World coordinates, in front of architecture but behind the actor.
 init(3712,420);
@@ -269,7 +280,7 @@ for(let x of [94,158,213,733,793,900,960,1057,1130]){
 }
 // Dark stains run down the back lip of the street. Moss collects at wet joints.
 for(let x=0;x<3460;x++){
- let y=floorY(x);
+ let y=roadY(x);
  if(y!=220&&y!=254&&y!=300||x>1710&&x<1944)continue;
  let k=fb(x/28,50);
  line(x,y-2,x,y-2-R(k*6),hex(0x242729),70+R(k*61));
@@ -292,9 +303,9 @@ function trunk(x,y){
  for(let i of [-1,1]){let u=x+14;for(let k=0;k<2;k++)line(u-6*i+k,y-17,u+6*i+k,y-4,hex(0x9a9281))}
  moss(x+2,y-17,9,.35)
 }
-for(let x of [42,97,171,207,249,742,814,884,968,979,1095,2318])trunk(x,floorY(x)-5);
+for(let x of [42,97,171,207,249,742,814,884,968,979,1095,2318])trunk(x,roadY(x)-5);
 for(let [x,w] of [[60,39],[181,40],[236,20],[381,24],[531,42],[613,68],[744,25],[839,41],[946,57],[1115,42],[1200,21],[1469,26],[1604,29],[2000,19],[2302,32],[2444,49],[2519,69],[2632,63],[2743,60],[2881,41],[2986,37],[3034,51],[3142,30],[3272,46],[3381,52],[3450,106]]){
- let y=floorY(x);
+ let y=roadY(x);
  moss(x,y-5,w,.22);
  for(let j=0;j<w/16;j++)grass(x+ri(0,w),y-6,ri(6,17));
 }
@@ -410,6 +421,7 @@ for(let x of [2541,2841,3231]){
 }
 // Break down the regular parapet with slate joints.
 for(let x=2510;x<3410;x+=ri(22,44)){
+ if(x>3300)continue;   // 12-16: the road turns down the cliff stairs at 3330
  let y=ri(193,206);
  if(rnd()<.35)continue;
  let w=ri(10,34);
@@ -418,6 +430,8 @@ for(let x=2510;x<3410;x+=ri(22,44)){
  for(let i=0;i<5;i++)rect(x+ri(2,w-4),y+ri(2,7),ri(1,4),2,hex(0x505256));
  if(rnd()<.6)moss(x+2,y+1,w-5,.35)
 }
+// 12-16: nothing from the old road dressing may hang over the cliff stairs and the cliff-foot street.
+for(let y=0;y<H;y++)for(let x=3330;x<W;x++)data[y*(W*4+1)+1+x*4+3]=0;
 save("trim");
 seed=739;
 
@@ -448,7 +462,7 @@ bough(2635,-30,.37,107,12,5);
 bough(2777,0,.47,62,6,4);
 bough(3980,-24,2.71,48,8,4);
 bough(3980,12,3.05,37,6,4);
-for(let [x,y,w] of [[-10,412,290],[516,419,215],[850,418,340],[1560,367,251],[2004,367,220],[2480,333,280],[2915,337,209],[3325,337,312],[3710,345,300]]){
+for(let [x,y,w] of [[-10,412,290],[516,419,215],[850,418,340],[1560,367,251],[2004,367,220],[2480,333,280],[2915,337,209],[3325,337,312],[3710,455,300]]){
  poly([[x,y+73],[x+w,y+73],[x+w,y],[x+w*.61,y-14],[x+w*.36,y-8],[x,y]],deep);
  for(let i=x;i<x+w;i+=ri(3,9)){
   let v=R(y+12+9*sin(i/34)+sin(i/6)*3);
