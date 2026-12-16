@@ -37,7 +37,7 @@ bash tools/art/setup.sh --no-test  # 只安装
 | `concept/tower_silhouettes.py` | 烛塔 8 个剪影方向（用户已选 ⑦ 针塔） | `python3 tools/art/concept/tower_silhouettes.py 输出.png` |
 
 | `blender/protagonist/v4/` | 主角现行模型（12-16，用户给的 Tripo 模型）：`debun.py` 去发髻 → `rig_hero.py` 绑骨（29 根骨头，含下摆四片布骨）、分材质、配直身环首刀 → `hero_rigged.glb`、`huanshoudao.glb`、`hero_rig.json`；`sprites/` 是烘好的 60px 精灵 | `bin/blender-py blender/protagonist/v4/rig_hero.py`（不用 Tripo、不花积分） |
-| `blender/anim/` | 侧视动作管线：`planar_pose.py`（按画面角度摆姿势、自动踩地、下摆布料规则）、`moves_hero.py`（13 个动作的关键帧表）、`softraster.py` + `bake_hero.py`（烘成颜色 / 法线 / 遮罩三张图 + 帧表）、`hero_palette.py`（色板，可调）、`hero_lighting.py`（近灯 / 远灯打光的参考实现）、`preview_hero.py` / `preview_rig.py`（静态预览图） | 先跑上一行的 `rig_hero.py`，再 `bin/blender-py blender/anim/bake_hero.py --actions`；预览：`.venv/bin/python blender/anim/preview_hero.py blender/protagonist/v4/sprites 输出目录` |
+| `blender/anim/` | 侧视动作管线：`planar_pose.py`（按画面角度摆姿势、自动踩地、下摆布料规则）、`moves_hero.py`（14 个动作的关键帧表）、`softraster.py` + `bake_hero.py`（烘成颜色 / 法线 / 遮罩三张图 + 帧表）、`hero_palette.py`（色板，可调）、`hero_lighting.py`（近灯 / 远灯打光的参考实现）、`preview_hero.py` / `preview_rig.py`（静态预览图） | 先跑上一行的 `rig_hero.py`，再 `bin/blender-py blender/anim/bake_hero.py --actions`；预览：`.venv/bin/python blender/anim/preview_hero.py blender/protagonist/v4/sprites 输出目录` |
 
 ### 主角精灵怎么用（给接进游戏的人）
 

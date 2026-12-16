@@ -47,6 +47,38 @@ def idle():
     return sample_keys([(0, a, "smooth"), (8, b, "smooth")], 16, loop=True)
 
 
+def walk():
+    """走：身子基本直着，刀还是待机那样斜垂在身前，远侧手小幅摆臂。10 帧两步，一步约 0.8 米（约 2 米/秒）。"""
+    frames = []
+    n = 10
+    for i in range(n):
+        ph = 2 * math.pi * i / n
+
+        def leg(phi):
+            c, sn_ = math.cos(phi), math.sin(phi)
+            thigh = -90 + 27 * sn_
+            # 支撑腿几乎伸直；摆动腿过中点时膝盖折一下
+            bend = 5 + 46 * max(0.0, c) ** 1.2
+            # 脚跟先着地（脚尖翘一点），蹬离时脚尖点地
+            foot = 12 * max(0.0, sn_) ** 2 - 28 * max(0.0, -sn_) ** 2 - 12 * max(0.0, c)
+            return thigh, thigh - bend, foot
+
+        tn, sn, fn = leg(ph)
+        tf, sf, ff = leg(ph + math.pi)
+        uf = -88 + 15 * math.sin(ph)
+        bob = 1.0 * math.cos(2 * ph)
+        frames.append({
+            "spine": 86 + bob, "chest": 87.5 + bob, "neck": 90, "head": 88,
+            "thigh_n": tn, "shin_n": sn, "foot_n": fn,
+            "thigh_f": tf, "shin_f": sf, "foot_f": ff,
+            "uarm_f": uf, "farm_f": uf + 20 + 7 * math.sin(ph),
+            "uarm_n": -101 - 4 * math.sin(ph), "farm_n": -64 - 3 * math.sin(ph), "hand_n": -56,
+            "sword": -46 + 3 * math.sin(2 * ph + 0.6),
+            "drag": 7 + 3 * math.sin(2 * ph),
+        })
+    return frames
+
+
 def run():
     """跑：身子前压，刀拖在身后几乎放平（跑起来剪影里刀最显眼），远侧手摆臂。8 帧两步。"""
     frames = []
@@ -272,6 +304,7 @@ BIG = (192, 128, 80, 118)       # 帧宽、帧高、脚底原点 x、y（像素�
 
 ANIMS = {
     "idle":        dict(frames=idle, loop=True, ground=True, frame=BIG, events={}),
+    "walk":        dict(frames=walk, loop=True, ground=True, frame=BIG, events={}),
     "run":         dict(frames=run, loop=True, ground=True, frame=BIG, events={}),
     "jump_up":     dict(frames=jump_up, loop=False, ground=True, frame=BIG, events={}),
     "jump_top":    dict(frames=jump_top, loop=False, ground=True, frame=BIG, events={}),

@@ -23,8 +23,21 @@
    "fps": 12,
    "events": {}
   },
-  "run": {
+  "walk": {
    "row_y": 128,
+   "frame_w": 192,
+   "frame_h": 128,
+   "origin": [
+    80,
+    118
+   ],
+   "frames": 10,
+   "loop": true,
+   "fps": 12,
+   "events": {}
+  },
+  "run": {
+   "row_y": 256,
    "frame_w": 192,
    "frame_h": 128,
    "origin": [
@@ -37,7 +50,7 @@
    "events": {}
   },
   "jump_up": {
-   "row_y": 256,
+   "row_y": 384,
    "frame_w": 192,
    "frame_h": 128,
    "origin": [
@@ -50,7 +63,7 @@
    "events": {}
   },
   "jump_top": {
-   "row_y": 384,
+   "row_y": 512,
    "frame_w": 192,
    "frame_h": 128,
    "origin": [
@@ -63,7 +76,7 @@
    "events": {}
   },
   "fall": {
-   "row_y": 512,
+   "row_y": 640,
    "frame_w": 192,
    "frame_h": 128,
    "origin": [
@@ -76,7 +89,7 @@
    "events": {}
   },
   "land": {
-   "row_y": 640,
+   "row_y": 768,
    "frame_w": 192,
    "frame_h": 128,
    "origin": [
@@ -89,30 +102,6 @@
    "events": {}
   },
   "attack1": {
-   "row_y": 768,
-   "frame_w": 192,
-   "frame_h": 128,
-   "origin": [
-    80,
-    118
-   ],
-   "frames": 8,
-   "loop": false,
-   "fps": 12,
-   "events": {
-    "hit": [
-     2
-    ],
-    "flash": [
-     2
-    ],
-    "slash": [
-     2,
-     3
-    ]
-   }
-  },
-  "attack2": {
    "row_y": 896,
    "frame_w": 192,
    "frame_h": 128,
@@ -136,8 +125,32 @@
     ]
    }
   },
-  "attack3": {
+  "attack2": {
    "row_y": 1024,
+   "frame_w": 192,
+   "frame_h": 128,
+   "origin": [
+    80,
+    118
+   ],
+   "frames": 8,
+   "loop": false,
+   "fps": 12,
+   "events": {
+    "hit": [
+     2
+    ],
+    "flash": [
+     2
+    ],
+    "slash": [
+     2,
+     3
+    ]
+   }
+  },
+  "attack3": {
+   "row_y": 1152,
    "frame_w": 192,
    "frame_h": 128,
    "origin": [
@@ -161,7 +174,7 @@
    }
   },
   "parry": {
-   "row_y": 1152,
+   "row_y": 1280,
    "frame_w": 192,
    "frame_h": 128,
    "origin": [
@@ -183,7 +196,7 @@
    }
   },
   "parry_break": {
-   "row_y": 1280,
+   "row_y": 1408,
    "frame_w": 192,
    "frame_h": 128,
    "origin": [
@@ -201,7 +214,7 @@
    }
   },
   "hurt": {
-   "row_y": 1408,
+   "row_y": 1536,
    "frame_w": 192,
    "frame_h": 128,
    "origin": [
@@ -218,7 +231,7 @@
    }
   },
   "window": {
-   "row_y": 1536,
+   "row_y": 1664,
    "frame_w": 192,
    "frame_h": 192,
    "origin": [
@@ -237,6 +250,6 @@
  },
  "sheet_size": [
   3072,
-  1728
+  1856
  ]
 }
