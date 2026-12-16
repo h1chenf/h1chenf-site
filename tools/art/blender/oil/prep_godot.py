@@ -49,8 +49,9 @@ def shift(im, dx, dy):
     return Image.fromarray(arr[ys][:, xs])
 
 
-def inner_distance(alpha_u8, steps=EDGE_PX):
+def inner_distance(alpha_u8, steps=None):
     """往里离轮廓的距离（像素，封顶 steps），用反复 3x3 腐蚀近似。"""
+    steps = steps or EDGE_PX
     cur = Image.fromarray(alpha_u8).point(lambda v: 255 if v >= 128 else 0)
     dist = np.zeros(alpha_u8.shape, np.float32)
     for _ in range(steps):
@@ -128,13 +129,13 @@ def pack_hero(hero_dir: Path, out: Path):
     meta = json.loads((hero_dir / "hero_hd.json").read_text())
     shape = Image.open(hero_dir / "hero_hd_shape.png")
     mask = Image.open(hero_dir / "hero_hd_mask.png")
-    res = {"px_per_m": meta["px_per_m"], "height_px": meta["height_px"], "anims": {}}
+    res = {"px_per_m": meta["px_per_m"], "height_px": meta["height_px"], "edge_px": meta.get("edge_px", 12), "anims": {}}
     for name in ANIMS:
         a = meta["anims"].get(name)
         if not a:
             continue
         fw, fh, n = a["frame_w"], a["frame_h"], a["frames"]
-        cols = min(COLS, n)
+        cols = max(1, min(COLS, n, 4608 // fw))
         rows = (n + cols - 1) // cols
         for src, suffix in ((shape, ""), (mask, "_mask")):
             sheet = Image.new("RGBA", (cols * fw, rows * fh), (0, 0, 0, 0))
