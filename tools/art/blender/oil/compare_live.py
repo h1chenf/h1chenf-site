@@ -49,7 +49,7 @@ def main():
     font = ImageFont.truetype("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc", 26)
     cw = 1280
     top = [cmp.label(b1.resize((cw, cw // 2), Image.LANCZOS), "参考图 B1（Qwen 文生图，一张静态图）", font),
-           cmp.label(duel_c.resize((cw, cw // 2), Image.LANCZOS), "活的 3D · 推近机位（Godot 实时渲染截图，没有任何画好的背景图）", font)]
+           cmp.label(duel_c.resize((cw, cw // 2), Image.LANCZOS), "活的 3D · 推近机位（Godot 里 3D 模型加 shader 渲染的截图，没有任何画好的背景图）", font)]
     bh = cw * 9 // 16
     bot = [cmp.label(painted.resize((cw, bh), Image.LANCZOS), "上一版：AI 画的背景 + 剪影主角（游戏镜头）", font),
            cmp.label(game.resize((cw, bh), Image.LANCZOS), "活的 3D · 游戏镜头（同一个场景、同一套 shader，只是镜头拉远）", font)]
