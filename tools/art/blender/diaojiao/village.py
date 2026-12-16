@@ -12,8 +12,9 @@ v2（美化）：风雨廊桥做成全村主景（石墩、层层挑出的伸臂
 坐标：X 向右（0 = 原图第 280 列，1 米 ≈ 34 像素），Y 朝画面里，主角走在 y = -1 这条线上。
 """
 import math
+import random
 
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 import kit
 import villagers as V
@@ -254,9 +255,10 @@ def lattice_diag(B, rng, cx, cz, y, w, h, lit=False):
 def beam_ends(B, rng, x0, x1, y, z, step=0.42):
     """檐下一排出头的梁头（耍头 / 霸王拳的朴素版）：端面的木色比梁身浅。"""
     x = x0
+    z -= 0.2      # 12-16：梁头落到椽头下面一排，不再藏在连檐后面只露一条暗边
     while x <= x1 + 0.01:
         B.box("wood", (0.13, 0.3, 0.16), (x, y + 0.1, z), tint=0.9)
-        B.box("wood_old", (0.11, 0.03, 0.14), (x, y - 0.06, z), tint=2.0)
+        B.box("wood_old", (0.075, 0.012, 0.09), (x, y - 0.056, z + 0.01), tint=(1.6, 1.7, 1.8))   # 木口缩进倒角里，四周留一圈暗棱
         x += step
 
 
@@ -352,6 +354,12 @@ def tier_roofs(B, rng, cx, w, z, tiers, y_front=-2.6, y_back=-0.6, lit=False, de
         if t > 0:      # 腰身：一圈矮格窗
             B.box("plank", (ww * 0.8, 0.1, 0.62), (cx, yf + 0.75, zt + 0.25), tint=0.9)
             n = max(3, int(ww * 0.8 / 0.28))
+            # 12-16：窗上下一道槛、一道额，窗间立短柱，都比窗面凸出来（不再是一块平板上开黑洞）
+            for zz in (zt + 0.085, zt + 0.53):        # 槛、额压在窗框外沿，不挡亮窗
+                B.box("wood", (ww * 0.8 + 0.12, 0.12, 0.08), (cx, yf + 0.66, zz), tint=1.0)
+            if not (diag and lit and t == 1):
+                for i in range(n + 1):
+                    B.box("wood", (0.09, 0.12, 0.42), (cx - ww * 0.4 + ww * 0.8 * i / n, yf + 0.655, zt + 0.3), tint=0.95)
             if diag and lit and t == 1:
                 lattice_diag(B, rng, cx, zt + 0.3, yf + 0.68, ww * 0.6, 0.34, lit=True)
             else:
@@ -404,8 +412,8 @@ def open_shop(B, rng, x0, w, y0, zg, lights, depth=2.8, f1=2.45, f2=2.2, decay=0
     for gx in (x0 + 0.04, x1 - 0.04):
         kit.plank_wall(B, y0 + 0.15, y0 + depth, zg + 0.08, zc - 0.1, gx, rng, decay=decay, side=True)
         kit.plank_wall(B, yf2 + 0.1, y0 + depth, zc + 0.1, zt - 0.05, gx, rng, decay=decay, side=True)
-    B.box("wood", (w + 0.5, 0.2, 0.22), (xm, y0 - 0.02, zc), tint=kit.tint_of(rng))
-    B.box("wood", (w + 0.4, 0.18, 0.2), (xm, yf2, zc + 0.02), tint=kit.tint_of(rng))
+    kit.bay_beam(B, xs, x0 - 0.25, x1 + 0.25, y0 - 0.02, zc, 0.2, 0.22, kit.tint_of(rng), post_w=0.2)      # 12-16：按柱分间
+    kit.bay_beam(B, xs, x0 - 0.2, x1 + 0.2, yf2, zc + 0.02, 0.18, 0.2, kit.tint_of(rng), post_w=0.18)
     # 卸下来的门板靠在一头
     for k in range(4):
         B.box("plank", (0.3, 0.05, 1.9), (x1 - 0.25 - 0.07 * k, y0 + 0.3 + 0.07 * k, zg + 1.1), rot=(0.1, 0, 0), tint=0.8 + 0.08 * k)
@@ -584,9 +592,10 @@ def pavilion(B, rng, x0, x1, z):
         for y in (yf, yb):
             kit.stone_pad(B, x, y, rng, z=z + 0.14, s=0.34)
             B.beam("wood", (x, y, z + 0.35), (x, y, z + 2.6), 0.16, tint=kit.tint_of(rng))
-            B.beam("wood", (x - 0.02, y, z + 2.0), (x + (0.5 if x < x1 else -0.5), y, z + 2.5), 0.07)   # 雀替
+            for sx in ((1,) if x == x0 else (-1,) if x == x1 else (-1, 1)):    # 雀替（12-16：卷云弧的木托，不是一根斜棍）
+                kit.bracket(B, x + sx * 0.08, y, z + 2.46, sx, L=0.5, H=0.36, t=0.09)
     for y in (yf, yb):
-        B.box("wood", (x1 - x0 + 0.5, 0.16, 0.18), (xm, y, z + 2.55), tint=kit.tint_of(rng))
+        kit.bay_beam(B, (x0, xm, x1), x0 - 0.25, x1 + 0.25, y, z + 2.55, 0.16, 0.18, kit.tint_of(rng), post_w=0.18)
     tier_roofs(B, rng, xm, x1 - x0 + 1.0, z + 2.6, 2, y_front=yf - 1.0, y_back=(yf + yb) / 2, decay=0.3, shrink=0.42)
     for i in range(7):
         kit.lantern(B, x0 + 0.3 + (x1 - x0 - 0.6) * i / 6, yf - 0.25, z + 2.46, rng, r=0.13 + 0.03 * (i % 2), h=0.3)
@@ -612,7 +621,24 @@ def bridge(B, OV, BK, rng, x0, x1, z, lights):
     zz, k = z - 1.05, 0
     while zz > z - 6.0:
         hw = 0.8 + 0.035 * k
-        B.box("stone", (hw * 2, 3.9, 0.36), (xc + kit.jit(rng, 0.02), -0.7, zz - 0.19), tint=(1 + kit.jit(rng, 0.2)) * 0.8)
+        # 12-16：原来每层一整块条石（正面一块平的浅灰）。随机数照旧取，正面拆成两三块错缝的料石，
+        # 块块起棱、越往下越湿越暗；最上一层是挑出来的盖石，托着伸臂木
+        cxk, tk = xc + kit.jit(rng, 0.02), (1 + kit.jit(rng, 0.2)) * 0.8
+        B._plain("stone", (hw * 2 - 0.1, 3.6, 0.36), Matrix.Translation((cxk, -0.55, zz - 0.19)), tk * 0.8)
+        if k == 0:
+            B._block("stone", (hw * 2 + 0.24, 4.1, 0.3), Matrix.Translation((cxk, -0.7, zz - 0.15)), tk * 1.05, e=0.045, stone=True)
+        else:
+            rk = random.Random(9100 + k)
+            xx = cxk - hw + (rk.uniform(0.15, 0.45) if k % 2 else 0.0)
+            edges = [cxk - hw]
+            while xx < cxk + hw - 0.35:
+                if xx > cxk - hw + 0.3:
+                    edges.append(xx)
+                xx += rk.uniform(0.55, 0.95)
+            edges.append(cxk + hw)
+            for ea, eb in zip(edges, edges[1:]):
+                B.box("stone", (eb - ea - 0.025, 0.5, 0.35), ((ea + eb) / 2, -2.4 + rk.uniform(-0.015, 0.015), zz - 0.19),
+                      tint=tk * (1 + rk.uniform(-0.13, 0.13)) * max(0.62, 1 - 0.045 * k))
         if rng.random() < 0.4:
             kit.moss_clump(B, xc + kit.jit(rng, hw), -2.7, zz, rng, n=3, size=0.09)
         zz -= 0.38
@@ -623,9 +649,16 @@ def bridge(B, OV, BK, rng, x0, x1, z, lights):
         reach = 0.55 + 0.6 * layer
         for (cx, half) in ((xc, 0.85 + reach), (x0 - 0.3, 0.3 + reach), (x1 + 0.3, 0.3 + reach)):
             for y in (-2.45, -1.2, 0.05, 1.15):
-                B.box("wood", (half * 2, 0.24, 0.22), (cx, y, zl), tint=(1 + kit.jit(rng, 0.15)) * (1.15 if y < -2 else 0.9))
-            for sx in (-1, 1):       # 梁头
-                B.box("wood_old", (0.06, 0.28, 0.26), (cx + sx * half, -2.47, zl), tint=1.4)
+                t = (1 + kit.jit(rng, 0.15)) * (1.15 if y < -2 else 0.9)
+                if y < -2:   # 12-16：朝镜头这一根，两头做成斜切的梁头（上半截是浅木口，下半截斜着收回去）
+                    B.box("wood", (half * 2 - 0.4, 0.24, 0.22), (cx, y, zl), tint=t)
+                    for sx in (-1, 1):
+                        kit.profile_prism(B, "wood", [(0.0, 0.11), (0.2, 0.11), (0.2, 0.0), (0.07, -0.11), (0.0, -0.11)],
+                                          cx + sx * (half - 0.2), y, zl, sx, 0.24, tint=t)
+                        for dz in (-0.045, 0.045):         # 上下两层伸臂木之间穿的木销
+                            kit.peg(B, cx + sx * (half - 0.32), y - 0.13, zl + dz)
+                else:
+                    B.box("wood", (half * 2, 0.24, 0.22), (cx, y, zl), tint=t)
         for xq in (xc - 0.5, xc + 0.5, x0 + 0.1, x1 - 0.1):   # 横垫木
             B.box("wood_old", (0.2, 4.0, 0.06), (xq, -0.7, zl + 0.13), tint=0.8)
     for y in (-2.45, -1.2, 0.05, 1.15):          # 通长大梁
@@ -644,12 +677,13 @@ def bridge(B, OV, BK, rng, x0, x1, z, lights):
             OV.beam("wood", (px, -2.5, z), (px, -2.5, z + 2.75), 0.15, tint=kit.tint_of(rng))
             for sx in (-1, 1):
                 if 0 <= i + sx < n:
-                    OV.beam("wood", (px, -2.5, z + 2.2), (px + sx * 0.5, -2.5, z + 2.66), 0.06)
+                    kit.bracket(OV, px + sx * 0.075, -2.5, z + 2.62, sx, L=0.5, H=0.4, t=0.09)   # 12-16：雀替
         for sx in (-1, 1):
             if i % 2 == 0 and 0 <= i + sx < n:
-                B.beam("wood", (px, 1.25, z + 2.2), (px + sx * 0.5, 1.25, z + 2.66), 0.06)
-    for (Bq, y) in ((B, 1.25), (OV, -2.5)):
-        Bq.box("wood", (xb - xa + 0.5, 0.16, 0.2), ((xa + xb) / 2, y, z + 2.72), tint=kit.tint_of(rng))
+                kit.bracket(B, px + sx * 0.08, 1.25, z + 2.62, sx, L=0.5, H=0.4, t=0.09)
+    for (Bq, y) in ((B, 1.25), (OV, -2.5)):           # 12-16：额枋按柱分间，柱从前面穿过、两头出头、柱上销头
+        kit.bay_beam(Bq, [p for i, p in enumerate(posts) if i % 2 == 0], xa - 0.25, xb + 0.25, y, z + 2.72, 0.16, 0.2,
+                     kit.tint_of(rng), post_w=0.17)
     B.box("wood", (xb - xa, 0.12, 0.1), ((xa + xb) / 2, 1.25, z + 2.2), tint=0.9)
     rail_h(B, rng, xa + 0.3, xb - 0.3, z, 1.2, h=0.85, posts=[p for i, p in enumerate(posts) if i % 2 == 0])
     B.box("wood_old", (xb - xa - 0.6, 0.4, 0.06), ((xa + xb) / 2, 0.95, z + 0.45), tint=0.9)      # 靠里的一条长凳
@@ -703,6 +737,25 @@ def bridge(B, OV, BK, rng, x0, x1, z, lights):
         B.box("stone", (0.5, 0.5, 0.08), (px, 1.1, z + 1.04), tint=1.1)
         B.box("stone", (0.26, 0.26, 0.1), (px, 1.1, z + 1.13), tint=1.1)
         lights.append(("dim", px, 0.6, z + 0.9))
+    # 12-16：桥底下。原来从石墩两边的缝直接看到远处雾里的涧，是一块浅灰的空。
+    # 补上背阴的涧壁（错缝毛石，起棱，越往下越暗）和石墩左边一线跌水
+    rg = random.Random(1612)
+    B._plain("stone_dark", (x1 - x0 + 1.4, 0.1, 5.8), Matrix.Translation((xc, 2.85, z - 3.4)), 1.0)   # 石缝后面不透空
+    zz, row = z - 0.45, 0
+    while zz > z - 6.0:
+        hh = rg.uniform(0.26, 0.6)
+        xx = x0 - 0.6 - rg.uniform(0.0, 0.5)
+        while xx < x1 + 0.6:
+            ww = rg.uniform(0.45, 1.5)
+            hk = hh * rg.uniform(0.7, 1.0)
+            B.box("stone", (ww - 0.05, 0.6, hk - 0.04), (xx + ww / 2, 2.35 + rg.uniform(-0.12, 0.12), zz - hh / 2 + rg.uniform(-0.05, 0.05)),
+                  rot=(rg.uniform(-0.06, 0.06), rg.uniform(-0.09, 0.09), rg.uniform(-0.1, 0.1)),
+                  tint=rg.uniform(0.85, 1.3) * max(0.55, 1 - 0.05 * row))
+            if rg.random() < 0.2:
+                kit.moss_clump(B, xx + ww / 2, 2.0, zz - 0.02, rg, n=3, size=0.08)
+            xx += ww
+        zz -= hh
+        row += 1
     # 山涧两岸的乱石、涧底的水
     for xe, sgn in ((x0, 1), (x1, -1)):
         for k in range(30):

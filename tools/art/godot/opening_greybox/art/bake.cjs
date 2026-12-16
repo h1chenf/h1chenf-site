@@ -121,6 +121,34 @@ const floorY=x=>R(300-46*clamp((x-1236)/80)-34*clamp((x-2138)/50)+110*clamp((x-3
 const roadY=x=>R(300-46*clamp((x-1236)/80)-34*clamp((x-2138)/50));
 init(4800,236);
 let slabs=[];
+// 12-16: the covered bridge's deck edge, x 1711..1943, rows d=1..12 under the wet line.
+const BRIDGE_BOARDS=[], BRIDGE_JOINTS=[];
+{let u=1711;while(u<1944){BRIDGE_BOARDS.push(u);u+=15+F(hash(u,77)*13)}
+ u=1711+40+F(hash(3,91)*30);while(u<1930){BRIDGE_JOINTS.push([u,hash(u,5)<.5]);u+=72+F(hash(u,19)*40)}}
+function bridgeDeck(x,d,v,k){
+ if(d<=3){                                   // board ends: light end grain on top, then mid, then the lower edge
+  let b=BRIDGE_BOARDS.findLast(a=>a<=x)??1711, r=x-b, shade=F(hash(b,13)*13)-6;
+  if(r==0)return 22;                         // the gap between two boards
+  if(r==1&&d>1)return 34;
+  let base=[0,80,62,49][d]+shade+R((k-.5)*6);
+  if(d==2&&(r==3||(b+r)%23==0)&&hash(b,29)<.6)base=88;   // a nail head
+  return base;
+ }
+ if(d==4)return 23;                          // shadow under the overhanging boards
+ if(d==12)return 26;                         // shadow under the edge beam
+ let j=BRIDGE_JOINTS.find(a=>x>=a[0]-1&&x<=a[0]+2);
+ if(j&&j[1]){                                // iron strap round the beam
+  return d==5?71:d==11?20:x==j[0]+2?40:29;
+ }
+ let face=[0,0,0,0,0,76,60,57,49,47,41,28][d]+R((v-.5)*8)+R((k-.5)*5);
+ let jj=BRIDGE_JOINTS.find(a=>!a[1]&&A(x-a[0])<=4);
+ if(jj){
+  if(x==jj[0])return d==5?52:30;              // butt joint: dark seam
+  if(x==jj[0]-1&&d>5&&d<11)face+=8;           // its lit lip
+  if((x==jj[0]-3||x==jj[0]+3)&&(d==7||d==9))return 84;  // pair of peg heads
+ }
+ return face;
+}
 // 12-16: dark coursed masonry of the road front, by image row (horizontal courses line up with the cliff road).
 // Left of 3330 this is exactly what the band's deep rows already draw.
 function deepAt(x,y){
@@ -167,7 +195,11 @@ for(let x=0;x<W;x++){
   if(d==29||d==30){value=45+k*34;glint=0;wet=0}
   if(bridge){
    if(d>12)continue;
-   value=39+v*27+(x%14==0?-18:0);wet*=.29;glint=0
+   value=39+v*27+(x%14==0?-18:0);wet*=.29;glint=0;
+   // 12-16 制作人：不要长方形色块。桥面这条带分成上面一排板头（木口浅、板缝暗）、
+   // 板下一道阴影、下面一根边梁（顶棱亮、正面两档灰、底棱暗，分段处铁箍或一对木销）。
+   // 只用 hash()，不动 rnd 的序列（开场其余部分不受影响）。
+   if(d>0){value=bridgeDeck(x,d,v,k)}
   }
   if(steps){
     let t=(x-stairAt(x)[0])%7;
@@ -450,7 +482,17 @@ for(let i=0;i<6;i++)line(59,244+i,206,244+i,shade(bark,i*2));
 line(60,244,206,244,edge);
 porch(1141,88,96,24);
 post(1136,94,296,10,false);
-for(let x of [1690,1944]){rect(x,231,7,17,hex(0x484346));line(x,231,x+6,231,hex(0x74716b))}
+// 12-16: the two bridge-end posts were flat 7x17 blocks. Chamfered shaft (lit left arris, dark right one),
+// a cap with its own shadow line, a peg, and a wet, darker foot.
+for(let x of [1690,1944]){
+ const col=[0x2c292c,0x6c6762,0x524d4f,0x484346,0x433e41,0x363235,0x262326];
+ for(let a=0;a<7;a++)for(let b=0;b<17;b++){
+  let c=hex(col[a]); if(b>=14)c=shade(c,-9);
+  px(x+a,231+b,c);
+ }
+ line(x,231,x+6,231,hex(0x7a766f)); line(x,232,x+6,232,hex(0x5c5856)); line(x,233,x+6,233,hex(0x2e2b2e));
+ px(x+3,238,hex(0x8a847c)); px(x+3,243,hex(0x8a847c));
+}
 for(let x of [2541,2841,3231]){
  rect(x-4,204,10,10,hex(0x44474a));line(x-3,204,x+4,204,hex(0x656667));moss(x-2,205,5,.2);
 }
@@ -683,21 +725,80 @@ seed=739;
 // Near silhouettes: wind-pruned pine and weathered corners. Keep out of the play band.
 init(5184,508);
 const deep=hex(0x111318),leaf=hex(0x181a1b),top=hex(0x242829);
-function bough(x,y,a,len,w,depth){
- let u=R(x+cos(a)*len),v=R(y+sin(a)*len),s=sin(a)*w,t=cos(a)*w;
- poly([[x-s,y+t],[x+s,y-t],[u+s*.6,v-t*.6],[u-s*.6,v+t*.6]],deep);
- line(x,y,u,v,deep);
- if(w>3)line(x+s,y-t,u+s*.55,v-t*.56,top);
- if(depth){
-  bough(u,v,a+ri(-26,30)*.012,len*(.61+.25*rnd()),max(.4,w*.63),depth-1);
-  bough(u,v,a+(rnd()>.5?1:-1)*(.32+.46*rnd()),len*(.54+.23*rnd()),max(.4,w*.46),depth-1);
- }else{
-  for(let j=0;j<4;j++){
-   let h=u+ri(-12,12),k=v+ri(-5,5);
-   ellipse(h,k,8,3,deep);cluster(h,k,ri(6,11),rnd()<.45?leaf:deep,top);
-   for(let i=0;i<7;i++)line(h+ri(-7,7),k,h+ri(-13,13),k-ri(2,7),leaf);
+// 12-16: pines. A limb is a run of short steps that sag and then lift at the tip, tapering as it goes;
+// pBark gets a lit upper edge, plates and a dark underside. Needles grow in flat layered pads (cloud
+// pads), lit along the top, spiky at the rim, dark and dripping underneath. It used to be straight
+// quads with ellipse blobs.
+const pBark=hex(0x1b1e20),pBarkLit=hex(0x292d2f),pCrack=hex(0x0b0d10),pNeedle=hex(0x191c1c),pNeedleLit=hex(0x272c2b);
+function stroke(x,y,u,v,w,a){
+ let s=sin(a)*w,t=cos(a)*w;
+ if(w<1){line(x,y,u,v,deep);return}
+ poly([[x-s,y+t],[x+s,y-t],[u+s,v-t],[u-s,v+t]],deep);
+ ellipse(u,v,max(1,R(w)),max(1,R(w*.8)),deep);
+ let up=t>0?1:-1;                                   // the side facing up
+ if(w>=2)line(x+up*s*.8,y-up*t*.8,u+up*s*.8,v-up*t*.8,pBarkLit);
+ if(w>=3.5)line(x-up*s*.55,y+up*t*.55,u-up*s*.55,v+up*t*.55,pCrack);
+}
+function limb(x,y,a,len,w0,w1,g){
+ let steps=max(3,R(len/6)),sl=len/steps;
+ for(let i=0;i<steps;i++){
+  let f=i/steps;
+  a+=(rnd()-.5)*.14+(f<.68?g:-1.7*g)*cos(a);       // sag, then the tip lifts
+  let u=x+cos(a)*sl,v=y+sin(a)*sl,w=mix(w0,w1,f);
+  stroke(x,y,u,v,w,a);
+  if(w>=4&&rnd()<.55){                              // pBark plates and cracks along the top half
+   let q=rnd(),h=mix(x,u,q),k=mix(y,v,q)-w*.35;
+   line(h,k,h+cos(a)*ri(2,4),k+sin(a)*ri(2,4),rnd()<.6?pBarkLit:pBark);
   }
+  if(w>=2.5&&rnd()<.12)ellipse(R(u),R(v),R(w*.7)+1,R(w*.55)+1,pCrack);  // knot
+  x=u;y=v;
  }
+ return [x,y,a];
+}
+function pad(cx,cy,wd,ht){
+ cx=R(cx);cy=R(cy);
+ for(let i=-wd;i<=wd;i++){
+  let t=i/wd,dome=1-t*t;
+  let top=cy-R(ht*dome*(.55+.7*n(i/4+cx,cy))),bot=cy+R(ht*.4*dome+1.6*n(i/3+cx,cy+5));
+  if(top>bot)continue;
+  line(cx+i,top,cx+i,bot,pNeedle);
+  if(n(i/2+cx,cy+9)>.35)px(cx+i,bot,deep);
+  if(n(i/3+cx*.1,cy)>.42)px(cx+i,top,pNeedleLit);   // the lit crown, broken
+  if(rnd()<.18)line(cx+i,bot,cx+i+ri(-1,1),bot+ri(1,3),deep);       // needles hanging off the underside
+ }
+ for(let j=0;j<wd*.45;j++){                         // needle texture inside: short slanted strokes
+  let i=ri(-wd+2,wd-2),k=cy-ri(0,max(0,ht-1));
+  line(cx+i,k,cx+i+(i<0?-1:1),k-1,rnd()<.5?pNeedleLit:deep);
+ }
+ for(let j=0;j<wd*.55;j++){                         // ragged rim: needle tufts fanning up and out
+  let i=ri(-wd,wd),t=i/wd,top=cy-R(ht*(1-t*t)*.8);
+  let k=ri(1,3),s=i<0?-1:1;
+  line(cx+i,top,cx+i+s*ri(0,k+1),top-ri(1,k),rnd()<.4?pNeedleLit:pNeedle);
+ }
+ if(rnd()<.6){let e=rnd()<.5?-1:1,k=ri(2,4);line(cx+e*wd,cy,cx+e*(wd+k),cy-ri(0,2),pNeedle)}
+}
+function foliage(x,y,a){
+ // one clump: a broad pad nearest the tip, then 1–3 smaller tiers stacked on it, overlapping
+ let n0=ri(1,3),dir=cos(a)>=0?1:-1;
+ let h=x+dir*ri(0,6),k=y+ri(-1,1),wd=ri(11,17);
+ pad(h,k,wd,ri(3,5));
+ for(let j=1;j<=n0;j++){
+  let hh=h+ri(-wd*.5,wd*.5),kk=k-j*ri(3,5);
+  line(x,y,hh,kk+1,pBark);
+  pad(hh,kk,max(5,R(wd*(.75-.15*j))+ri(-2,2)),ri(2,4));
+ }
+}
+function bough(x,y,a,len,w,depth){
+ let [u,v,b]=limb(x,y,a,len,w,max(.5,w*.72),.035);
+ if(depth){
+  bough(u,v,b+ri(-26,30)*.012,len*(.61+.25*rnd()),max(.5,w*.66),depth-1);
+  bough(u,v,b+(rnd()>.5?1:-1)*(.32+.46*rnd()),len*(.54+.23*rnd()),max(.5,w*.48),depth-1);
+  if(depth<=2&&rnd()<.6){                           // a side spray partway along
+   let q=.4+.4*rnd(),h=mix(x,u,q),k=mix(y,v,q);
+   let [p,r]=limb(h,k,b+(rnd()<.5?-1:1)*(.5+.4*rnd()),len*.35,max(.5,w*.4),.5,.02);
+   foliage(p,r,b);
+  }
+ }else foliage(u,v,b);
 }
 bough(107,65,.18,86,12,5);
 bough(102,50,.44,61,7,4);
@@ -707,12 +808,70 @@ bough(2635,-30,.37,107,12,5);
 bough(2777,0,.47,62,6,4);
 bough(3980,-24,2.71,48,8,4);
 bough(3980,12,3.05,37,6,4);
-for(let [x,y,w] of [[-10,412,290],[516,419,215],[850,418,340],[1560,367,251],[2004,367,220],[2480,333,280],[2915,337,209],[3325,337,312],[3710,455,300]]){
- poly([[x,y+73],[x+w,y+73],[x+w,y],[x+w*.61,y-14],[x+w*.36,y-8],[x,y]],deep);
- for(let i=x;i<x+w;i+=ri(3,9)){
-  let v=R(y+12+9*sin(i/34)+sin(i/6)*3);
-  ellipse(i,v+14,ri(6,14),16,leaf);
-  if(rnd()<.36)grass(i,v+4,ri(8,23),true)
+
+// 12-16: the near bank under the road edge. It used to be a flat box under a row of ellipse blobs.
+// Now: a turf lip with a ragged top, overhanging sods and hanging roots, then rough stones laid in
+// courses (lit top edge, dark joints, the odd stone missing), going darker towards the frame edge,
+// and the ends crumble away in a slope instead of a square cut. Values stay 0.5–1.5 (08 §2.1 前景压边).
+seed=741;
+{
+ const jnt=hex(0x0b0d10),faceA=hex(0x15171a),faceB=hex(0x1a1d1f),stoneTop=hex(0x23272a),soil=hex(0x111316),
+       turf=hex(0x161a19),turfLit=hex(0x262b28),root=hex(0x1f2222);
+ for(let [x,y,w] of [[-10,412,290],[516,419,215],[850,418,340],[1560,367,251],[2004,367,220],[2480,333,280],[2915,337,209],[3325,337,312],[3710,455,300]]){
+  const base=t=>t<.36?mix(y,y-8,t/.36):t<.61?mix(y-8,y-14,(t-.36)/.25):mix(y-14,y,(t-.61)/.39);
+  const eL=ri(16,30),eR=ri(16,30),bottom=y+96;
+  const tops=[],rows=[];
+  for(let yy=y-22;yy<bottom;){                                // courses at fixed heights, each its own stones
+   let h=ri(8,13),st=[],u=x-30-ri(0,20);
+   while(u<x+w+30){let sw=ri(8,32);st.push([u,sw,rnd(),ri(0,2)]);u+=sw}
+   rows.push([yy,h,st]);yy+=h;
+  }
+  for(let c=x-6;c<x+w+6;c++){
+   let t=clamp((c-x)/w),top=base(t)+R(5*fb(c/21,x*.13)+2*n(c/4,y));
+   if(c<x+eL)top+=R(((x+eL-c)/eL)**2*34+5*n(c/3,x));       // crumbling ends
+   if(c>x+w-eR)top+=R(((c-(x+w-eR))/eR)**2*34+5*n(c/3,x+1));
+   tops.push([c,top]);
+   const tH=3+R(3*n(c/7,y+3));
+   for(let yy=top;yy<bottom;yy++){
+    let d=yy-top,col;
+    if(d<tH)col=d==0&&n(c/3,y)>.4?turfLit:turf;
+    else{
+     let dd=d-tH,r=0;
+     while(r<rows.length-1&&rows[r+1][0]<=yy)r++;
+     let [ry,rh,st]=rows[r],q=0;
+     while(q<st.length-1&&st[q+1][0]<=c)q++;
+     let [sx,sw,h,off]=st[q],jx=c-sx,tr=yy-ry-off;
+     if(h<.15)col=soil;                                   // a stone fallen out: bare earth
+     else{
+      col=h<.58?faceA:faceB;
+      col=shade(col,R((h-.5)*5));
+      let cor=min(jx,sw-1-jx)+min(max(tr,0),rh-1-tr);      // distance to the nearest corner
+      if(tr<0||tr>=rh-1||jx==0||cor<2)col=jnt;           // joints, corners knocked off
+      else if(tr==0)col=hash(c,yy)<.12?turf:stoneTop;     // lit top edge, a little moss on it
+      else{                                               // each stone: lit upper-left, grey middle, dark lower-right
+       let g=(tr/rh)*.6+(jx/sw)*.4;
+       col=shade(col,g<.3?3:g>.7?-3:0);
+      }
+     }
+     col=shade(col,-R(min(8,dd*.09)));                    // darker towards the bottom of the frame
+    }
+    px(c,yy,col);
+   }
+  }
+  // overhanging sods and hanging roots under the turf lip
+  for(let [c,top] of tops){
+   if(rnd()<.07){
+    let k=ri(5,17),u=c;
+    for(let j=0;j<k;j++){u+=(rnd()-.5)*.9;px(u,top+4+j,root)}
+    px(u,top+4+k,pCrack);
+   }
+   if(rnd()<.05)ellipse(c,top+1,ri(2,4),1,turf);
+   if(rnd()<.1)grass(c,top+2,ri(5,14),true);
+  }
+  for(let i=0;i<w/40;i++){                                  // a few low shrubs on the lip
+   let [c,top]=tops[ri(eL,max(eL,tops.length-eR-1))];
+   pad(c,top-2,ri(4,8),ri(2,3));
+  }
  }
 }
 

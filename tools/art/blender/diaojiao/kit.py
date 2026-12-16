@@ -12,6 +12,7 @@
 让每块板、每片瓦的深浅略有不同（但都落在 docs/08 第 2.1 节的明度区间内）。
 """
 import math
+import os
 import random
 
 import bpy
@@ -46,7 +47,30 @@ MATS = {
     "mountain":  dict(base=(0.06, 0.065, 0.075), rough=0.9),
     "terrace":   dict(base=(0.050, 0.056, 0.052), rough=0.3),   # 梯田：田面有水，朝天反光
     "ink":       dict(base=(0.004, 0.004, 0.005), rough=0.6),    # 主角纯黑
+    "iron":      dict(base=(0.026, 0.026, 0.030), rough=0.42),   # 梁上的铁箍、扒钉（12-16 细分构件）
 }
+
+# ---------------------------------------------------------------- 细分构件（12-16 制作人：不要长方形色块）
+# 像素化以后一个平面就是一块单色长方形。木料和石块一律做出棱：
+#   木料：顺长边四条倒角（顶棱亮、底棱暗），正面再分上下两档灰，梁头端面是浅的木口；
+#         沿 X 的长梁分段，段与段之间一道铁箍或一对木销，每段色差一点。
+#   石块：十二条棱全倒角，顶棱亮、底缝暗。
+# 这些细节只用按坐标取的局部随机数，不碰场景的主随机数流（否则整村布局会变）。
+# DETAIL=0 可关掉做对比。
+TIMBER_MATS = {"wood", "wood_old", "plank"}       # 桥面板（deck）不倒角：顶面一倒角就反出一道道白线
+STONE_MATS = {"stone", "stone_dark"}
+DETAIL = os.environ.get("DETAIL", "1") != "0"
+
+
+def _drng(M, size):
+    t = M.to_translation()
+    return random.Random(hash((round(t.x, 3), round(t.y, 3), round(t.z, 3)) + tuple(round(v, 3) for v in size)))
+
+
+def _mul(tint, k):
+    t = tint if isinstance(tint, tuple) else (tint, tint, tint)
+    kk = k if isinstance(k, tuple) else (k, k, k)
+    return tuple(a * b for a, b in zip(t, kk))
 
 
 def make_materials():
@@ -95,22 +119,198 @@ class Builder:
         return self.parts.setdefault(mat, [[], [], []])
 
     def poly(self, mat, verts, faces, tint=1.0):
+        """tint 可以是一个值，也可以是每个面一个（list，和 faces 一一对应）。"""
         b = self._bucket(mat)
         off = len(b[0])
         b[0].extend(verts)
-        for f in faces:
+        for q, f in enumerate(faces):
             b[1].append([i + off for i in f])
-            b[2].append(tint)
+            b[2].append(tint[q] if isinstance(tint, list) else tint)
 
     def box(self, mat, size, loc, rot=(0, 0, 0), tint=1.0, m=None):
+        M = m if m is not None else (Matrix.Translation(loc) @ Matrix.Rotation(rot[2], 4, "Z")
+                                      @ Matrix.Rotation(rot[1], 4, "Y") @ Matrix.Rotation(rot[0], 4, "X"))
+        if DETAIL:
+            s0 = min(size)
+            if mat in TIMBER_MATS and s0 >= 0.085:
+                return self._timber(mat, size, M, tint)
+            if mat in STONE_MATS and s0 >= 0.18 and max(size) <= 3.0:
+                # 倒棱往缝里长（长、高各放大 2e，正面平面和原来一样大）：棱面把石缝填成一道 V 形浅槽，
+                # 不再让缝里透出死黑的空隙（那样整面墙的缝变粗、中景整体发沉）
+                e = min(0.035, 0.12 * s0)
+                return self._block(mat, (size[0] + 2 * e, size[1], size[2] + 2 * e), M, tint, e=e, stone=True)
+        self._plain(mat, size, M, tint)
+
+    def _plain(self, mat, size, M, tint):
         sx, sy, sz = (s / 2 for s in size)
         local = [(-sx, -sy, -sz), (sx, -sy, -sz), (sx, sy, -sz), (-sx, sy, -sz),
                  (-sx, -sy, sz), (sx, -sy, sz), (sx, sy, sz), (-sx, sy, sz)]
-        M = m if m is not None else (Matrix.Translation(loc) @ Matrix.Rotation(rot[2], 4, "Z")
-                                      @ Matrix.Rotation(rot[1], 4, "Y") @ Matrix.Rotation(rot[0], 4, "X"))
         verts = [M @ Vector(v) for v in local]
         faces = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
         self.poly(mat, verts, faces, tint)
+
+    # ---- 细分构件
+    def _emit(self, mat, verts, faces, tint, center, axis=None, stone=False):
+        """按每个面朝向给 tint 乘一档：顶亮、底暗、朝镜头的面分上下（或左右）两档、木口浅。
+        最后走 self.poly（子类的裁切、平移、静音、换材质照样生效）。"""
+        tints = []
+        for f in faces:
+            P = [verts[i] for i in f]
+            fc = sum(P, Vector()) / len(P)
+            n = (P[1] - P[0]).cross(P[2] - P[0])
+            if n.length < 1e-12:
+                n = fc - center
+            n.normalize()
+            if n.dot(fc - center) < 0:
+                n = -n
+            d = fc - center
+            # 档差要拉得开：像素化时每层只留 64 色，差不到一成的两档会被并成一个色（08 §2.1 立面内部 ΔV ≤ 1.5 以内）
+            if axis is not None and abs(n.dot(axis)) > 0.9:
+                k = (1.3, 1.42, 1.52)          # 木口（端面）：浅、偏灰
+            elif n.z > 0.35:
+                k = 1.35 if stone else (1.3, 1.45, 1.62)   # 朝天的棱和面：雨水洗得发白发灰
+            elif n.z < -0.35:
+                k = 0.75 if stone else 0.5     # 朝下的棱和底面：潮、暗
+            elif n.y < -0.6:                   # 朝镜头的大面
+                if stone:
+                    k = 1.0
+                elif abs(d.z) >= abs(d.x):
+                    k = 1.1 if d.z > 0 else 0.84
+                else:
+                    k = 1.08 if d.x < 0 else 0.86
+            else:
+                k = 0.88 if stone else 0.8
+            tints.append(_mul(tint, k))
+        self.poly(mat, verts, faces, tints)
+
+    def _block(self, mat, size, M, tint, e, stone=False):
+        """十二条棱都倒角的方块（24 个顶点：每个角三个）。"""
+        a, b, c = (v / 2 for v in size)
+        e = min(e, 0.45 * min(a, b, c))
+        idx, verts = {}, []
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                for sz in (-1, 1):
+                    for ax, p in (("x", (sx * a, sy * (b - e), sz * (c - e))), ("y", (sx * (a - e), sy * b, sz * (c - e))),
+                                  ("z", (sx * (a - e), sy * (b - e), sz * c))):
+                        idx[(ax, sx, sy, sz)] = len(verts)
+                        verts.append(M @ Vector(p))
+        cyc = ((-1, -1), (1, -1), (1, 1), (-1, 1))
+        faces = []
+        for s1 in (-1, 1):
+            faces.append([idx[("x", s1, u, v)] for (u, v) in cyc])
+            faces.append([idx[("y", u, s1, v)] for (u, v) in cyc])
+            faces.append([idx[("z", u, v, s1)] for (u, v) in cyc])
+        for u in (-1, 1):
+            for v in (-1, 1):
+                faces.append([idx[("y", -1, u, v)], idx[("y", 1, u, v)], idx[("z", 1, u, v)], idx[("z", -1, u, v)]])
+                faces.append([idx[("x", u, -1, v)], idx[("x", u, 1, v)], idx[("z", u, 1, v)], idx[("z", u, -1, v)]])
+                faces.append([idx[("x", u, v, -1)], idx[("x", u, v, 1)], idx[("y", u, v, 1)], idx[("y", u, v, -1)]])
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                for sz in (-1, 1):
+                    faces.append([idx[("x", sx, sy, sz)], idx[("y", sx, sy, sz)], idx[("z", sx, sy, sz)]])
+        self._emit(mat, verts, faces, tint, M.to_translation(), stone=stone)
+
+    def _prism(self, mat, hi, hj, e, k0, k1, ax, M, tint):
+        """顺长边倒角的方木（截面 12 边：四条倒角 + 四个大面各从中间分成两块，好分上下两档灰）。
+        两个方向的倒角各自封顶（薄板也能在看得见的那个方向留够一像素的棱）。"""
+        ei, ej = min(e, 0.45 * hi), min(e, 0.45 * hj)
+        sec = [(hi, -(hj - ej)), (hi, 0.0), (hi, hj - ej), (hi - ei, hj), (0.0, hj), (-(hi - ei), hj), (-hi, hj - ej), (-hi, 0.0),
+               (-hi, -(hj - ej)), (-(hi - ei), -hj), (0.0, -hj), (hi - ei, -hj)]
+        i_ax, j_ax = [q for q in range(3) if q != ax]
+
+        def P(pi, pj, pk):
+            v = [0.0, 0.0, 0.0]
+            v[i_ax], v[j_ax], v[ax] = pi, pj, pk
+            return M @ Vector(v)
+        n = len(sec)
+        verts = [P(pi, pj, k0) for (pi, pj) in sec] + [P(pi, pj, k1) for (pi, pj) in sec]
+        faces = [[q, (q + 1) % n, n + (q + 1) % n, n + q] for q in range(n)]
+        faces.append(list(reversed(range(n))))
+        faces.append(list(range(n, 2 * n)))
+        axis = (M.to_3x3() @ Vector([1.0 if q == ax else 0.0 for q in range(3)])).normalized()
+        self._emit(mat, verts, faces, tint, P(0, 0, (k0 + k1) / 2), axis=axis)
+        return i_ax, j_ax, axis
+
+    def _cracks(self, mat, hi, hj, e, k0, k1, ax, M, tint, r):
+        """朝镜头那一面上的几道顺纹干裂：一像素高、长短不一的暗短线（木纹，不是平涂）。"""
+        R3 = M.to_3x3()
+        i_ax, j_ax = [q for q in range(3) if q != ax]
+        best = None
+        for (q, h) in ((i_ax, hi), (j_ax, hj)):
+            for sg in (-1, 1):
+                v = [0.0, 0.0, 0.0]
+                v[q] = sg
+                ny = (R3 @ Vector(v)).normalized().y
+                if best is None or ny < best[0]:
+                    best = (ny, q, sg, h)
+        ny, fq, fs, fh = best
+        if ny > -0.6:
+            return
+        oq = j_ax if fq == i_ax else i_ax
+        oh = hj if fq == i_ax else hi
+        span = k1 - k0
+        for _ in range(max(1, int(span / 1.1)) + (1 if r.random() < 0.5 else 0)):
+            ln = min(span * 0.8, r.uniform(0.25, 0.9))
+            kc = r.uniform(k0 + ln / 2, k1 - ln / 2)
+            oc = r.uniform(-(oh - e - 0.02), oh - e - 0.02) if oh - e > 0.03 else 0.0
+            sz = [0.0, 0.0, 0.0]
+            sz[ax], sz[fq], sz[oq] = ln, 0.008, 0.026
+            c = [0.0, 0.0, 0.0]
+            c[ax], c[fq], c[oq] = kc, fs * (fh + 0.003), oc
+            self._plain(mat, tuple(sz), M @ Matrix.Translation(Vector(c)), _mul(tint, 0.5))
+
+    def _timber(self, mat, size, M, tint):
+        order = sorted(range(3), key=lambda q: size[q])
+        s0, s1, s2 = (size[q] for q in order)
+        if s2 < 1.25 * s1:                              # 方墩、斗、垫块：当方块倒角
+            return self._block(mat, size, M, tint, e=min(0.035, 0.2 * s0))
+        ax = order[2]
+        L = size[ax]
+        hi, hj = (size[q] / 2 for q in range(3) if q != ax)
+        e = 0.042
+        axis = (M.to_3x3() @ Vector([1.0 if q == ax else 0.0 for q in range(3)])).normalized()
+        if not (abs(axis.x) > 0.85 and L > 2.4 and s0 >= 0.11):
+            self._prism(mat, hi, hj, e, -L / 2, L / 2, ax, M, tint)
+            if s0 >= 0.11 and L > 0.9 and abs(axis.y) < 0.5:
+                self._cracks(mat, hi, hj, e, -L / 2, L / 2, ax, M, tint, _drng(M, size))
+            return
+        # 长梁：分段，接头处一道铁箍或一对木销
+        r = _drng(M, size)
+        cuts, k = [-L / 2], -L / 2
+        while True:
+            k += r.uniform(1.5, 2.6)
+            if k > L / 2 - 0.8:
+                break
+            cuts.append(k)
+        cuts.append(L / 2)
+        for q in range(len(cuts) - 1):
+            ks = 1 + r.uniform(-0.15, 0.15)
+            kq = (ks * 1.12, ks * 1.2, ks * 1.32) if r.random() < 0.2 else ks     # 五段里约有一段是后换的料：浅、发灰
+            i_ax, j_ax, _ = self._prism(mat, hi, hj, e, cuts[q], cuts[q + 1], ax, M, _mul(tint, kq))
+        self._cracks(mat, hi, hj, e, -L / 2, L / 2, ax, M, tint, r)
+        # 朝镜头的那一面（局部 ±i / ±j 里世界法线最朝 -Y 的）
+        R3 = M.to_3x3()
+        best = None
+        for (q, h) in ((i_ax, hi), (j_ax, hj)):
+            for sg in (-1, 1):
+                v = [0.0, 0.0, 0.0]
+                v[q] = sg
+                ny = (R3 @ Vector(v)).normalized().y
+                if best is None or ny < best[0]:
+                    best = (ny, q, sg, h)
+        _, fq, fs, fh = best
+        for kc in cuts[1:-1]:
+            if r.random() < 0.5:                        # 铁箍：比梁粗一圈，自己也带倒角
+                self._prism("iron", hi + 0.014, hj + 0.014, 0.012, kc - 0.03, kc + 0.03, ax, M, 1.0)
+            else:                                       # 一对木销：浅色的销头
+                for dk in (-0.08, 0.08):
+                    v = [0.0, 0.0, 0.0]
+                    v[fq] = fs * (fh + 0.008)
+                    v[ax] = kc + dk
+                    c = M @ Vector(v)
+                    self._plain("wood_old", (0.042, 0.02, 0.042), Matrix.Translation(c), 1.6)
 
     def beam(self, mat, a, b, w, h=None, tint=1.0, roll=0.0):
         """从点 a 到点 b 的方木（截面 w×h）。"""
@@ -198,6 +398,65 @@ def tint_of(rng, spread=0.18, warm=0.0):
     return (k * (1 + warm), k, k * (1 - warm))
 
 
+def peg(B, x, y, z, s=0.045, tint=1.55):
+    """木销头：柱梁交接处钉穿的方销，销头是浅色木口（贴在构件正面，y 取正面再往前一点）。"""
+    B._plain("wood_old", (s, 0.022, s), Matrix.Translation((x, y, z)), tint)
+
+
+def profile_prism(B, mat, prof, x, y, z, sx, t, tint=1.0, center=None):
+    """把 XZ 平面里的一条轮廓（u 沿 sx 方向、w 向上）沿 Y 挤出厚 t：雀替、斜切梁头这类有弧有斜的木件。"""
+    verts = []
+    for yy in (y - t / 2, y + t / 2):
+        for (u, w) in prof:
+            verts.append(Vector((x + sx * u, yy, z + w)))
+    n = len(prof)
+    faces = [list(range(n)), list(reversed(range(n, 2 * n)))] + [[q, (q + 1) % n, n + (q + 1) % n, n + q] for q in range(n)]
+    if center is None:
+        center = sum(verts, Vector()) / len(verts)
+    B._emit(mat, verts, faces, tint, center, axis=Vector((sx, 0, 0)))
+
+
+def bracket(B, x, y, z_top, sx, L=0.5, H=0.34, t=0.09, mat="wood", tint=1.0):
+    """雀替：柱头一侧托在枋下的木托，下沿一道卷云弧收回柱身，外端一个浅木口。"""
+    prof = [(0.0, 0.0), (L, 0.0), (L, -0.2 * H), (0.9 * L, -0.26 * H), (0.78 * L, -0.27 * H), (0.66 * L, -0.38 * H),
+            (0.5 * L, -0.45 * H), (0.36 * L, -0.6 * H), (0.22 * L, -0.74 * H), (0.1 * L, -0.92 * H), (0.0, -H)]
+    profile_prism(B, mat, prof, x, y, z_top, sx, t, tint, center=Vector((x + sx * 0.3 * L, y, z_top - 0.45 * H)))
+
+
+def beam_tip(B, x, y, z, sx, L, w, h, mat="wood", tint=1.0):
+    """出头的枋头（霸王拳的朴素版）：顶面平，端面上半截立直是浅木口，下半截一道弧收回去。"""
+    prof = [(0.0, h / 2), (L, h / 2), (L, 0.08 * h), (0.93 * L, -0.12 * h), (0.82 * L, -0.3 * h), (0.66 * L, -0.43 * h),
+            (0.45 * L, -h / 2), (0.0, -h / 2)]
+    profile_prism(B, mat, prof, x, y, z, sx, w, tint, center=Vector((x + sx * 0.4 * L, y, z)))
+
+
+def bay_beam(B, posts, xa, xb, y, z, w, h, tint, post_w=0.16, mat="wood", pegs=True):
+    """一根横枋按柱子分成一间一间：柱子从枋前面穿过去（枋在柱间断开），两头出头做成枋头，
+    柱上一对销头。原来是一整根从头到尾的长方条。每间的木色差一点（按位置取，不碰主随机数）。"""
+    ps = sorted(posts)
+    edges = [xa] + [v for p in ps for v in (p - post_w / 2 - 0.004, p + post_w / 2 + 0.004)] + [xb]
+    for q in range(0, len(edges), 2):
+        a, b = edges[q], edges[q + 1]
+        if b - a < 0.03:
+            continue
+        r = random.Random(hash((round(a, 3), round(y, 3), round(z, 3))))
+        t = _mul(tint, 1 + r.uniform(-0.12, 0.12))
+        if q == 0 or q == len(edges) - 2:          # 出头
+            sx = -1 if q == 0 else 1
+            root = b if q == 0 else a
+            Lt = min(0.24, b - a)
+            if b - a - Lt > 0.02:
+                mid = (a + b - sx * Lt) / 2
+                B.box(mat, (b - a - Lt, w, h), (mid, y, z), tint=t)
+            beam_tip(B, (a + Lt) if q == 0 else (b - Lt), y, z, sx, Lt, w, h, mat=mat, tint=t)
+        else:
+            B.box(mat, (b - a, w, h), ((a + b) / 2, y, z), tint=t)
+    if pegs:
+        for p in ps:
+            for dz in (-0.045, 0.045):
+                peg(B, p, y - max(w, post_w) / 2 - 0.012, z + dz)
+
+
 # ---------------------------------------------------------------- 构件
 
 def stone_pad(B, x, y, rng, z=0.0, s=0.42):
@@ -236,7 +495,8 @@ def plank_wall(B, x0, x1, z0, z1, y, rng, decay=0.3, gaps=None, pw=0.2, thick=0.
               rot=(0, jit(rng, 0.008), 0), tint=t)
         x += w
     # 板壁底部的水渍暗带
-    B.box("wood_old", (x1 - x0, thick + 0.01, 0.18), ((x0 + x1) / 2, y - 0.005, z0 + 0.09), tint=0.55)
+    # 12-16：原来是一条平的暗带，改成一根带倒角的地栿（压在板脚前面，顶棱受光、底下潮）
+    B.box("wood_old", (x1 - x0, 0.1, 0.17), ((x0 + x1) / 2, y - 0.035, z0 + 0.085), tint=0.6)
 
 
 class _SwapXY:
@@ -371,11 +631,29 @@ def roof(B, x0, x1, y_front, y_back, z_eave, pitch, rng, decay=0.3, upturn=0.45,
                     Vector((x1, y_back + run, z_eave)), Vector((x0, y_back + run, z_eave))],
            [(3, 2, 1, 0)], tint=0.7)
     # 封檐板 + 檐下椽子（相机在下方，看得到）
-    B.box("wood", (W + 0.1, 0.05, 0.16), ((x0 + x1) / 2, y_front + 0.04, z_eave - 0.04), tint=tint_of(rng))
+    # 12-16：连檐改成有厚度的方木（倒角、分段）；椽子改圆椽，椽头露在连檐下面，端面一圈浅木口，
+    # 椽头之间是背阴的望板：檐口读得出一排椽头，不再是一条平的褐带
+    # 连檐分几段（两头每段短），跟着檐口下垂走，两头只微微翘起一点（大翘由飞檐角那根角梁交代）
+    tf = tint_of(rng)
+    xm = (x0 + x1) / 2
+
+    def zf(x):
+        return z_eave - 0.04 + min(lift(x), 0.07) - sag * (1 - abs((x - xm) / (W / 2)))
+    xs_f = [x0 - 0.05]
+    while xs_f[-1] < x1 + 0.05 - 1e-6:
+        xx = xs_f[-1]
+        near_end = min(xx - x0, x1 - xx) < 1.3
+        xs_f.append(min(x1 + 0.05, xx + (0.3 if near_end else max(0.3, min(1.8, (x1 - 1.3) - xx)))))
+    for xa_, xb_ in zip(xs_f, xs_f[1:]):
+        r = random.Random(hash((round(xa_, 3), round(y_front, 3), round(z_eave, 3))))
+        B.beam("wood", (xa_, y_front + 0.075, zf(xa_)), (xb_ + 0.01, y_front + 0.075, zf(xb_)), 0.12, 0.17,
+               tint=_mul(tf, 1 + r.uniform(-0.1, 0.1)))
     x = x0 + 0.1
     while x < x1:
-        B.beam("wood", (x, y_front + 0.06, z_eave - 0.12 + lift(x)), (x, y_front + 1.4, z_eave - 0.12 + rise * 1.4 / run),
-               0.07, tint=tint_of(rng, 0.25))
+        t = tint_of(rng, 0.25)
+        za, zb = zf(x) - 0.1, z_eave - 0.18 + rise * 1.4 / run      # 椽头贴着连檐底下走，只露出一线圆头
+        B.cyl("wood", (x, y_front + 0.04, za), (x, y_front + 1.4, zb), 0.05, seg=6, tint=t)
+        B.cyl("wood_old", (x, y_front + 0.024, za), (x, y_front + 0.041, za), 0.038, seg=6, tint=(1.5, 1.6, 1.7))
         x += 0.32
     return z_ridge
 
@@ -504,14 +782,15 @@ def house(B, x0, width, y0, rng, stilt=1.3, floors=(2.1, 2.5), cantilever=0.8, d
             B.beam("wood_old", (a, y0 + 0.12, ground + 0.35), (b, y0 + 0.12, z_floor1 - 0.1), 0.09, tint=tint_of(rng))
     # 楼面：地栿梁 + 穿枋（梁头穿出立面）
     for z in (z_floor1, z_floor2):
-        B.box("wood", (width + 0.5, 0.2, 0.22), ((x0 + x1) / 2, y0 - 0.02, z), tint=tint_of(rng))
+        # 12-16：地栿梁按柱分间（柱从梁前穿过、两头出头、柱上销头），不再是一根通长的方条
+        bay_beam(B, xs, x0 - 0.25, x1 + 0.25, y0 - 0.02, z, 0.2, 0.22, tint_of(rng), post_w=0.2)
         for x in xs:
             B.box("wood", (0.12, 0.45, 0.14), (x, y0 - 0.2, z + 0.28), tint=tint_of(rng, 0.25))  # 梁头
     # 挑枋：从下层立面挑出托住上层
     for x in xs:
         B.beam("wood", (x, y0 + 0.3, z_floor2 - 0.05), (x, yf2 - 0.25, z_floor2 - 0.05), 0.14, 0.18, tint=tint_of(rng))
         B.beam("wood", (x, y0 - 0.02, z_floor2 - 0.9), (x, yf2 + 0.08, z_floor2 - 0.12), 0.09, tint=tint_of(rng))  # 斜撑
-    B.box("wood", (width + 0.4, 0.18, 0.2), ((x0 + x1) / 2, yf2, z_floor2), tint=tint_of(rng))
+    bay_beam(B, xs, x0 - 0.2, x1 + 0.2, yf2, z_floor2, 0.18, 0.2, tint_of(rng), post_w=0.18)
     B.box("wood_old", (width + 0.3, cantilever + 0.2, 0.08), ((x0 + x1) / 2, (y0 + yf2) / 2, z_floor2 + 0.05), tint=0.8)
 
     # 下层：吊脚间是空的（放箱笼），下层板壁 + 门 + 窗
