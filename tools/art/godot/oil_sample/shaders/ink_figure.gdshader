@@ -18,6 +18,7 @@ uniform float rim_amount = 0.22;
 uniform vec2 light_dir = vec2(0.35, 0.6); // 亮雾方向（画面空间，y 向上）
 uniform float blade_lift = 0.05;
 uniform float boil = 0.0;              // 每隔几帧换一次噪声偏移（0 = 不抖）
+uniform float body_shade = 0.035;      // 剪影内部很弱的明暗和笔触起伏（不影响剪影可读）
 
 varying vec4 mod_color;
 
@@ -46,6 +47,8 @@ void fragment() {
 	vec2 nrm = rgb_is_normal ? (t.rg * 2.0 - 1.0) : vec2(0.0, 1.0);
 	float facing = rgb_is_normal ? clamp(0.45 + 0.55 * dot(normalize(nrm + 1e-4), normalize(light_dir)), 0.0, 1.0) : 0.7;
 	float rim = (1.0 - smoothstep(0.0, rim_px, d)) * rim_amount * facing;
+	col += body_shade * ((facing - 0.6) + (n - 0.5) * 0.8) * (1.0 - keep);
+	col = max(col, vec3(0.0));
 	col = mix(col, mist, rim);
 	col += blade_lift * m.g * vec3(0.9, 0.95, 1.05);
 	COLOR = vec4(col, a) * mod_color;

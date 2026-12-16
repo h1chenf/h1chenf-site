@@ -23,6 +23,7 @@ var kuwa: ColorRect
 var grade: ColorRect
 var rains: Array[ColorRect] = []
 var drop: Polygon2D
+var hero_refl: Sprite2D
 var drop_t := 0.0
 
 
@@ -70,6 +71,16 @@ func _ready() -> void:
 	kuwa = full_rect("res://shaders/kuwahara.gdshader")
 	add_child(kuwa)
 
+	# 倒影（画在角色后面）
+	var floor_front: float = layout["floor_front"][1]
+	hero_refl = Sprite2D.new()
+	hero_refl.centered = false
+	hero_refl.region_enabled = true
+	hero_refl.flip_v = true
+	hero_refl.position = Vector2(layout["hero_feet"][0], layout["hero_feet"][1])
+	hero_refl.material = refl_mat(noise, floor_front)
+	add_child(hero_refl)
+
 	# 濡墨鹤：渲染图 + 同一个墨 shader（保留一点渲染明暗）
 	var cs: Dictionary = layout["crane_sprite"]
 	var crane := Sprite2D.new()
@@ -85,6 +96,16 @@ func _ready() -> void:
 	cm.set_shader_parameter("edge_eat", 1.6)
 	cm.set_shader_parameter("rim_amount", 0.16)
 	crane.material = cm
+	var crane_refl := Sprite2D.new()
+	crane_refl.texture = crane.texture
+	crane_refl.centered = false
+	crane_refl.flip_v = true
+	# 翻转后脚底行要落在 crane_feet.y：贴图里脚底在 feet_y - pos.y，翻过来是 size.y - 那个数
+	var fy: float = float(cs["feet"][1]) - float(cs["pos"][1])
+	crane_refl.position = Vector2(cs["pos"][0], cs["feet"][1])
+	crane_refl.offset = Vector2(0, -(float(cs["size"][1]) - fy))
+	crane_refl.material = refl_mat(noise, floor_front)
+	add_child(crane_refl)
 	add_child(crane)
 
 	# 黑雨线：檐下一根墨线、一粒墨珠，末端往下滴
@@ -148,6 +169,14 @@ func _ready() -> void:
 		demo_left = demo_seq[0][1]
 
 
+func refl_mat(noise: Texture2D, clip_y: float) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/reflect.gdshader")
+	m.set_shader_parameter("noise_tex", noise)
+	m.set_shader_parameter("clip_y", clip_y)
+	return m
+
+
 func blob(c: Vector2, rx: float, ry: float) -> Polygon2D:
 	var p := Polygon2D.new()
 	var pts := PackedVector2Array()
@@ -172,6 +201,9 @@ func set_hero(anim: String, frame: int) -> void:
 	var cols: int = a["cols"]
 	hero.region_rect = Rect2((hero_frame % cols) * fw, (hero_frame / cols) * fh, fw, fh)
 	hero.offset = -Vector2(a["origin"][0], a["origin"][1])
+	hero_refl.texture = hero.texture
+	hero_refl.region_rect = hero.region_rect
+	hero_refl.offset = Vector2(-float(a["origin"][0]), -(fh - float(a["origin"][1])))
 	# 干笔边每 3 帧换一次噪声偏移（轻微“沸腾”），同一帧内不动
 	(hero.material as ShaderMaterial).set_shader_parameter("boil", float(hero_frame / 3))
 

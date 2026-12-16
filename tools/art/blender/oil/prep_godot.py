@@ -38,6 +38,17 @@ def to_1080(im):
     return im if im.size == (W, H) else im.resize((W, H), Image.LANCZOS)
 
 
+def shift(im, dx, dy):
+    """整体平移，空出来的边用最近一行/列补。"""
+    if dx == 0 and dy == 0:
+        return im
+    arr = np.asarray(im)
+    h, w = arr.shape[:2]
+    ys = np.clip(np.arange(h) - dy, 0, h - 1)
+    xs = np.clip(np.arange(w) - dx, 0, w - 1)
+    return Image.fromarray(arr[ys][:, xs])
+
+
 def inner_distance(alpha_u8, steps=EDGE_PX):
     """往里离轮廓的距离（像素，封顶 steps），用反复 3x3 腐蚀近似。"""
     cur = Image.fromarray(alpha_u8).point(lambda v: 255 if v >= 128 else 0)
@@ -161,6 +172,7 @@ def main():
     ap.add_argument("--struct", default="/tmp/oil/struct")
     ap.add_argument("--hero", default="/tmp/oil/hero_hd")
     ap.add_argument("--out", required=True)
+    ap.add_argument("--shift", default="0,0", help="画好的整景整体平移 dx,dy（1920 像素），对齐 Blender 遮罩；可用 compare.py --align 量")
     ap.add_argument("--fg-grow", type=int, default=2, help="前景遮罩外扩像素（画面和结构图有一点错位时用）")
     a = ap.parse_args()
     out = Path(a.out)
@@ -168,7 +180,7 @@ def main():
     r1080, struct = Path(a.r1080), Path(a.struct)
     layout = json.loads((r1080 / "layout.json").read_text())
 
-    scene = to_1080(load_rgba(a.scene)).convert("RGB")
+    scene = shift(to_1080(load_rgba(a.scene)).convert("RGB"), *(int(t) for t in a.shift.split(",")))
     scene.save(out / "scene.png")
     fgm = Image.open(struct / "mask_fg.png").convert("L")
     if a.fg_grow > 0:
