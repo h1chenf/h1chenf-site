@@ -1,0 +1,34 @@
+{
+ "armature": "hero_rig",
+ "bones": {
+  "root": "root",
+  "spine": "spine",
+  "chest": "chest",
+  "neck": "neck",
+  "head": "head",
+  "uarm_n": "uarm_n",
+  "farm_n": "farm_n",
+  "hand_n": "hand_n",
+  "sword": "sword",
+  "uarm_f": "uarm_f",
+  "farm_f": "farm_f",
+  "hand_f": "hand_f",
+  "thigh_n": "thigh_n",
+  "shin_n": "shin_n",
+  "foot_n": "foot_n",
+  "thigh_f": "thigh_f",
+  "shin_f": "shin_f",
+  "foot_f": "foot_f"
+ },
+ "forward": [
+  1,
+  0,
+  0
+ ],
+ "up": [
+  0,
+  0,
+  1
+ ],
+ "说明": "n = 靠镜头的右侧（握刀手，在 -Y），f = 远侧。身高 1.75 m = 60 px。网格：hero_body（身体）、sword（刀）。"
+}
