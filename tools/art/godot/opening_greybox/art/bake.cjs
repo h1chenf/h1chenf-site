@@ -170,6 +170,14 @@ for(let x=0;x<W;x++){
   }
   if(d==0){value=120+R(v*28+k*9);glint=0;wet=0}
   if(d==1){value=67+R(v*13);glint=0}
+  if(x>4011&&x<4091&&d>0&&d<10){
+   let puddle=((x-4050)/36)**2+((d-2)/6)**2+.35*(k-.5);
+   if(puddle<1){
+    wet=.95;value=joint?33:44;
+    glint=puddle>.74&&k>.36?105:(l>.56?47:0);
+    if(d==4&&x>4036&&x<4060&&k>.35)glint=99;
+   }
+  }
   px(x,y,[value,wet*255,glint],d<0?R((d+6)*38):255);
  }
 }
@@ -178,7 +186,7 @@ save("paving");
 seed=2442602479;
 
 // Dressed timber and slate. World coordinates, in front of architecture but behind the actor.
-init(3712,420);
+init(4800,420);
 const bark=hex(0x332a26),oak=hex(0x604437),edge=hex(0x906048), iron=hex(0x393a3a);
 function cluster(x,y,r,c,lit,alpha=255){
  for(let i=0;i<r*2;i++){
@@ -432,11 +440,196 @@ for(let x=2510;x<3410;x+=ri(22,44)){
 }
 // 12-16: nothing from the old road dressing may hang over the cliff stairs and the cliff-foot street.
 for(let y=0;y<H;y++)for(let x=3330;x<W;x++)data[y*(W*4+1)+1+x*4+3]=0;
+
+// Cliff foot. Keep the opening's random stream and the rain path independent.
+{
+ const keep=seed;seed=4050;
+ const ash=hex(0x595d60), shale=hex(0x44484d), rim=hex(0x767c80);
+ function chip(x,y,w,h,c){
+  let a=ri(1,max(1,F(w*.35))),b=ri(1,max(1,F(w*.28)));
+  poly([[x,y],[x+a,y-h+1],[x+w-b,y-h],[x+w,y-2],[x+w-1,y+1]],c);
+  line(x+a,y-h+1,x+w-b,y-h,shade(c,ri(13,27)));
+  line(x+w-b,y-h+1,x+w-1,y,shade(c,-10));
+ }
+ function spill(x,y,r,h){
+  ellipse(x,y,r+6,2,shale,175);
+  for(let i=0;i<r;i++){
+   let u=ri(-r,r),k=R(h*(1-A(u/r)));
+   chip(x+u,y-ri(0,k),ri(3,11),ri(2,6),shade(ash,ri(-22,1)));
+  }
+ }
+ function ivy(x,y,w,h){
+  moss(x,y,w,.45);
+  for(let i=0;i<w;i+=ri(3,7)){
+   let u=x+i,k=R(h*(.3+.7*n(u/9,y)));
+   for(let j=0;j<k;j++){
+    u+=ri(-1,1)*.6;px(u,y+j,hex(0x333932));
+    if(rnd()<.36){
+     let s=rnd()<.5?1:-1,v=y+j;
+     line(u,v,u+s*3,v+2,hex(0x52563e));
+     line(u+s,v+1,u+s*2,v+3,hex(0x404433));
+     if(rnd()<.25)px(u+s*3,v+2,hex(0x787851));
+    }
+   }
+  }
+ }
+ // Missing mortar and damp blooms under the old road. The runoff
+ // spreads at the base, leaving the central courses mostly intact.
+ for(let x=3380;x<3703;x++){
+  let wet=fb(x/32,4),drip=fb(x/9,12);
+  for(let y=220;y<floorY(x)-5;y++){
+   let d=y-220,b=floorY(x)-y,k=fb(x/37,y/23);
+   let wash=clamp(1-d/(8+wet*47))+clamp(1-b/(9+wet*36));
+   let stain=clamp((k-.4)*3+wash*.58+(drip-.5)*.73);
+   if(stain>.17)px(x,y,hex(0x3b403f),R(125*stain));
+  }
+ }
+ for(let [x,y] of [[3455,241],[3513,257],[3590,286],[3632,231],[3673,270]]){
+  for(let j=0;j<24;j++){
+   let u=x+R(31*hash(x,j)),v=y+R(11*hash(y,j));
+   rect(u,v,1+F(5*hash(j,x)),1,hash(u,j)<.5?ash:rim,91);
+  }
+ }
+ // Dark fans of runoff below fissures, merging into the retaining wall.
+ for(let [x,y,w,h] of [[3440,215,35,63],[3488,216,64,95],[3598,214,36,92],[3671,215,55,103],
+    [3703,54,27,97],[3774,107,25,165],[3812,146,34,129],[3877,188,23,121],[3928,237,15,80]]){
+  for(let i=0;i<w;i++){
+   let k=fb((x+i)/8,y),len=R(h*(.15+.92*k));
+   for(let j=0;j<len;j++){
+    let u=x+i+R(3*n((x+i)/22,j/27)),v=y+j;
+    if(v>=floorY(u)-3)break;
+    let a=clamp(k*2-.37)*(1-j/len);
+    px(u,v,k>.64?rim:hex(0x242b2c),R(a*83));
+   }
+  }
+ }
+ // Catch plates of moss on the broken shelves, never on the open sky.
+ for(let [x,y,w,h] of [[3388,214,25,14],[3459,212,45,27],[3514,216,24,41],[3626,213,50,35],
+   [3693,216,21,53],[3556,165,22,21],[3603,133,16,24],[3657,94,27,26],[3730,125,15,37],
+   [3800,188,18,36],[3867,215,21,50],[3910,243,22,30]])ivy(x,y,w,h);
+ for(let [x,y,w] of [[3485,209,16],[3568,211,20],[3644,210,9],[3694,213,18]])spill(x,y,w,5);
+ // Splintered end of the railing caught in the slide.
+ for(let [x,y,u,v,w] of [[3505,320,3584,295,5],[3533,320,3545,276,6],[3532,309,3592,319,3]]){
+  let dx=A(v-y)>A(u-x)?w:0,dy=dx?0:w;
+  poly([[x,y],[u,v],[u+dx,v+dy],[x+dx,y+dy]],hex(0x544a41));
+  line(x,y,u,v,hex(0x736454));
+  line(x+dx,y+dy,u+dx,v+dy,hex(0x453e39));
+ }
+ cord(3548,286,3581,296,9,hex(0x534d44));
+ for(let i=0;i<4;i++)line(3543,283+i*2,3550,285+i*2,hex(0x766a55));
+
+ // Limewash survives under the tile cap. Keep x=4025..4075 plain for
+ // the raised arm and the pale afterimage left when the shadow drains.
+ for(let x=3953;x<4145;x++){
+  let topY=x<4076?255:x<4115?263:x<4125?284:295;
+  let clear=1-smooth(clamp((A(x-4050)-25)/25));
+  for(let y=topY;y<=324;y++){
+   let d=y-topY,foot=325-y, k=fb(x/19,y/23),rain=fb(x/6,y/53);
+   let loss=min(foot*.073,d*.14,(x-3952)*.06,(4145-x)*.045);
+   let peeled=loss+1.3*k+.6*rain<1.40&&clear==0;
+   let value=R(20*(k-.5)+12*(rain-.5))-max(0,9-d)-max(0,12-foot);
+   let c=shade(hex(0x5a6065),value);
+   if(peeled){
+    let row=F(y/8),u=(x+row*9)%19;
+    c=shade(shale,(y%8==0||u==0)?-7:y%8==1?13:R(11*hash(row,F((x+row*9)/19))));
+   }else if(loss+1.3*k+.6*rain<1.49)c=shade(c,9);
+   let pale=shade(hex(0x606870),R(10*(k-.5)+5*(rain-.5))-max(0,6-foot));
+   px(x,y,tint(c,pale,clear));
+  }
+ }
+ // Cracked coping, slipped tiles, exposed courses and a loose end of ivy.
+ for(let x=3952;x<4072;x+=6){
+  let y=248+R(1.4*sin(x/15))+ri(-1,1);
+  rect(x,y,6,255-y,shale);line(x,y+1,x+5,y+1,rim);
+  line(x+1,y,x-1,253,ash);line(x+3,y,x+2,253,hex(0x34363a));
+  if(rnd()<.65)line(x-1,253,x+2,253,hex(0x858783));
+ }
+ for(let [x,y,w] of [[4079,263,31],[4112,284,14],[4126,296,18]]){
+  for(let i=0;i<w;i+=ri(4,8))chip(x+i,y,ri(6,11),ri(3,9),shade(ash,ri(-10,8)));
+ }
+ for(let [x,y,dx] of [[3979,255,1],[4101,265,-1],[4116,286,-1]]){
+  for(let i=0;i<26;i++){
+   let u=x+ri(-1,1)+dx*(i%4==0?2:0);
+   line(x,y+i,u,y+i+1,shale,153);
+   if(i==12)line(u,y+i,u+dx*7,y+i+4,ash);
+   x=u;
+  }
+ }
+ ivy(3953,249,22,41);ivy(3999,249,13,17);ivy(4084,262,13,29);
+ // Eroded tops of the low roadside stones break up the exposed
+ // horizontal strip between the distant bank and the street.
+ for(let [x,w] of [[4150,68],[4280,81],[4386,62],[4634,92]]){
+  for(let i=0;i<w;i+=ri(16,27)){
+   let u=x+i,h=ri(6,19),v=301-h,l=ri(21,32);
+   poly([[u,304],[u,v+4],[u+3,v],[u+l-5,v-1],[u+l,v+3],[u+l,304]],shade(ash,ri(-12,1)));
+   line(u+3,v,u+l-6,v-1,hex(0x696e70));
+   line(u+l,v+4,u+l-1,299,shale);
+   for(let j=0;j<7;j++){
+    let a=u+R(hash(u,j)*(l-5)),b=v+R(hash(j,u)*(h-2))+1;
+    rect(a,b,2+F(hash(a,b)*4),2,hash(j,a)>.45?ash:shale,148);
+   }
+   if(rnd()<.68)moss(u+2,v+1,l-8,.44);
+  }
+ }
+ // The empty house: weathered horizontal beams, a sagging drying line,
+ // torn indigo and one still-sealed travel chest under the floor.
+ for(let [x,y,w] of [[4424,98,234],[4448,168,183],[4449,238,178]]){
+  eave(x,y,w);
+  for(let u=x+3;u<x+w-9;u+=ri(9,23))line(u,y+1,u+ri(3,9),y+1,hex(0x675748),171);
+ }
+ // Follow the four rendered posts down to their stone shoes. Only the
+ // outer bays retain braces; the abandoned luggage sits in the gap.
+ const beam=hex(0x474343),grain=hex(0x60564d);
+ for(let [x,s] of [[4456,1],[4513,0],[4570,1],[4626,-1]]){
+  if(s){
+   for(let j=0;j<4;j++)line(x,274+j,x+s*39,243+j,j==0?grain:beam);
+  }
+  rect(x-3,242,7,42,beam);
+  line(x+2,244,x+2,280,grain);
+  rect(x-5,247,11,4,hex(0x514b47));
+  line(x-4,247,x+4,247,grain);
+  ellipse(x,300,15,2,shale,211);
+  poly([[x-9,300],[x-6,282],[x+6,282],[x+9,300]],shale);
+  rect(x-7,281,15,4,ash);
+  line(x-6,281,x+6,281,hex(0x6b706f));
+  line(x+5,286,x+7,297,ash);
+ }
+ ivy(4429,97,41,42);ivy(4610,99,25,29);ivy(4566,167,25,18);ivy(4449,238,20,22);
+ cord(4458,170,4622,171,18,hex(0x463d38));
+ for(let [x,w,h] of [[4481,14,31],[4498,7,17],[4596,6,12]]){
+  for(let i=0;i<w;i++){
+   let t=(x+i-4458)/164,y=170+t+72*t*(1-t),end=y+h+ri(-3,1);
+   line(x+i,y,x+i-2,end,shade(hex(0x384552),R(sin(i*1.4)*7)));
+   px(x+i-2,end-4,hex(0x687072));
+  }
+ }
+ trunk(4515,322);
+ for(let [x,r,h] of [[3494,19,6],[3544,28,8],[3594,13,4],[3706,36,12],[3819,18,5],[3904,28,11],
+   [3948,21,8],[3984,10,2],[4137,23,9],[4160,16,4],[4381,14,5],[4456,12,4],[4623,23,6],[4693,18,4]])spill(x,325,r,h);
+ for(let x=3331;x<4750;x++){
+  let y=floorY(x),k=fb(x/31,9);
+  if(A(x-4050)<26)continue;
+  line(x,y-1,x,y-3-R(k*8),shale,111+R(76*k));
+  if(hash(x,4)<.13)line(x,y-6,x+2,y-6,ash,183);
+ }
+ for(let [x,w] of [[3341,12],[3405,17],[3463,34],[3553,22],[3638,40],[3730,54],[3846,24],[3926,34],
+    [3990,18],[4100,22],[4175,43],[4284,27],[4358,31],[4420,48],[4540,24],[4612,43],[4684,35]]){
+  for(let i=x;i<x+w;i+=ri(6,11)){
+   moss(i,floorY(i)-5,7,.22);
+   if(rnd()<.5)grass(i,floorY(i)-6,ri(6,17));
+  }
+ }
+ // Pool at the foot of the waving figure. The paving mask continues it
+ // across the walkable edge and picks up the same moving sky as the road.
+ ellipse(4051,328,32,3,shale);ellipse(4051,328,24,2,ash);
+ line(4034,326,4054,326,rim);line(4058,327,4070,327,rim);
+ seed=keep;
+}
 save("trim");
 seed=739;
 
 // Near silhouettes: wind-pruned pine and weathered corners. Keep out of the play band.
-init(3980,508);
+init(5184,508);
 const deep=hex(0x111318),leaf=hex(0x181a1b),top=hex(0x242829);
 function bough(x,y,a,len,w,depth){
  let u=R(x+cos(a)*len),v=R(y+sin(a)*len),s=sin(a)*w,t=cos(a)*w;
@@ -470,4 +663,92 @@ for(let [x,y,w] of [[-10,412,290],[516,419,215],[850,418,340],[1560,367,251],[20
   if(rnd()<.36)grass(i,v+4,ri(8,23),true)
  }
 }
+
+// At the foot the camera bottom is world y=390, i.e. canopy row 471.
+// Keep all lower silhouettes below the wet edge even at maximum parallax.
+{
+ const keep=seed;seed=4710;
+ for(let [x,y,w] of [[3731,451,150],[3933,444,211],[4197,460,120],[4417,450,213],[4698,445,177],[4938,451,183]]){
+  for(let i=0;i<w;i++){
+   let t=i/w,v=y+R(26*(2*t-1)**2+12*(fb(i/28,x)-.5));
+   line(x+i,v,x+i,490,deep);
+   line(x+i,v+6+R(14*n(i/24,y)),x+i,490,leaf);
+   if(rnd()<.09)grass(x+i,v+5,ri(8,19),true);
+  }
+ }
+ for(let [x,y,w] of [[3830,441,91],[4068,448,75],[4331,447,62],[4543,439,82],[4832,447,62]]){
+  poly([[x-32,480],[x,y+8],[x+w*.3,y],[x+w,y+9],[x+w+12,480]],deep);
+  for(let u=x;u<x+w;u+=ri(6,11))grass(u,y+7,ri(7,19),true);
+ }
+ // Pine needles enter only from above the roof line.
+ bough(4105,40,.31,54,8,4);
+ bough(4106,40,2.5,49,7,4);
+ bough(4935,31,2.68,75,10,4);
+ bough(4934,31,.41,64,8,4);
+ seed=keep;
+}
 save('canopy');
+
+// In hill_back's local pixels. Rain has eaten through the two banks
+// below the high houses. Leave a mist-filled cut between them.
+{
+ const keep=seed;seed=8051;
+ init(1192,480);
+ const fogStone=hex(0x656b72), seam=hex(0x4a5058), wet=hex(0x767c81);
+ // The rear terrace: old capstones, weeds, and runoff beneath the parapet.
+ for(let x=265;x<1188;x+=ri(19,41)){
+  if(x>408&&x<558||x>845&&x<1025)continue;
+  let y=ri(268,272),w=ri(12,33);
+  rect(x,y,w,3,seam,140);line(x+1,y,x+w-2,y,wet,145);
+  if(rnd()<.7)cluster(x,y-2,ri(4,10),hex(0x555b56),hex(0x676d62),165);
+  for(let i=0;i<5;i++)rect(x+ri(1,w),y+3,ri(1,3),ri(3,23),seam,ri(46,96));
+ }
+ const bankLip=x=>350+R(10*fb(x/86,23))+clamp(F((x-557)/14),0,9)*5-clamp(F((x-770)/14),0,9)*5;
+ // Slabs slope away in short flights. Vertical joints break across courses.
+ for(let x=205;x<W;x++){
+  let bank=fb(x/86,23),drip=fb(x/11,7);
+  let lip=bankLip(x);
+  for(let y=lip;y<H;y++){
+   let d=y-lip, k=fb(x/45,y/28), j=n(x/5,y/29);
+   let row=F((y+R(k*3))/13), t=(y+R(k*3))%13;
+   let u=x+R(n(x/18,y/13)*4)+row*17;
+   let block=F(u/33),joint=u%33;
+   let v=R((hash(block,row)-.5)*11+(k-.5)*17+(j-.5)*7);
+   if(t==0||joint==0||joint+t<3)v-=10;
+   if(t==1&&joint>2)v+=6;
+   if(d<6)v-=14;
+   if(d<2)v+=15;
+   let rock=shade(fogStone,v-11-R(max(0,drip-.48)*33*clamp(1-d/69)));
+   px(x,y,tint(rock,wet,.54*smooth(d/135)+.24*smooth(clamp((d-28)/62))),235);
+  }
+  if(x%3==0&&bank>.44){
+   cluster(x,lip-2,ri(2,8),hex(0x484f50),hex(0x666d65),212);
+   if(drip>.53)line(x,lip,x+1,lip+ri(4,29),seam,131);
+  }
+ }
+ // Broken rails of the uphill yard, with no continuous walkable edge.
+ for(let [x,y,w] of [[300,353,96],[574,358,64],[857,356,96],[1051,352,64]]){
+  for(let i=0;i<=w;i+=32){
+   let u=x+i;
+   rect(u,y-29,4,bankLip(u)-y+31,seam);rect(u-2,y-30,8,2,fogStone);
+   line(u+3,y-28,u+3,bankLip(u)-3,fogStone);
+   rect(u-2,bankLip(u)-4,8,5,seam);
+   if(i+32>w)break;
+   for(let h of [23,9])rect(u,y-h,32,3,seam);
+   line(u,y-22,u+31,y-7,seam);
+  }
+ }
+ for(let [x,y,r] of [[404,167,32],[535,170,20],[431,230,24],[869,175,28],[995,231,25],[342,350,16],[807,359,29],[1050,352,52]]){
+  for(let i=0;i<r;i+=3){
+   let h=ri(2,9)+R(21*n(i/10,x)),u=x+i;
+   if(y>340)y=bankLip(u);
+   cluster(u,y-1,4,hex(0x434948),hex(0x5e6458),186);
+   if(rnd()<.46)for(let j=0;j<h;j++){
+    u+=ri(-1,1)*.55;px(u,y+j,seam,218);
+    if(rnd()<.32)rect(u-1,y+j,3,2,hex(0x555b4e),206);
+   }
+  }
+ }
+ save("terrace");
+ seed=keep;
+}

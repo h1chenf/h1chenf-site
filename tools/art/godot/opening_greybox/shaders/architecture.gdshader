@@ -5,6 +5,7 @@ uniform int layer_kind;
 uniform bool open_slope;
 uniform bool gate;
 uniform bool low_street;
+uniform bool cliff_foot;
 uniform vec4 mist : source_color = vec4(0.38,0.42,0.46,1.);
 uniform vec4 amber : source_color = vec4(0.98,0.74,0.38,1.);
 uniform vec4 slate : source_color = vec4(0.24,0.26,0.29,1.);
@@ -65,6 +66,30 @@ void fragment() {
 		vec3 flame = mix(amber.rgb,vec3(1.,.91,.71),.16+exposure*.63);
 		c=mix(c,flame,lamp*.90);
 		if (lamp<.1) c=mix(c, vec3(dot(c,vec3(.28,.57,.15))),warm*.30*lantern_row);
+	}
+	// The terrace is already rendered through mist. Keep its two rows of
+	// stilt houses separate; let the fog gather below the stone shoes.
+	if (cliff_foot) {
+		vec3 timber = mix(slate.rgb,wood.rgb,.18);
+		c = mix(timber*.73, mist.rgb*1.24, smoothstep(.13,.53,l));
+		c = mix(c, mist.rgb, .09 + .38*smoothstep(290.,388.,uvpx.y));
+	} else if (p.x >= 3330. && layer_kind == 1 && h >= 0.) {
+		// Keep the original facets and mortar. The opening's value floor
+		// otherwise maps almost every dark face to the same grey.
+		float foot = 1.-smoothstep(66.,142.,h);
+		vec3 face = slate.rgb*.35 + vec3(l*1.04);
+		face += clamp(s.rgb-vec3(l),vec3(-.04),vec3(.04))*.55;
+		vec3 wash = mix(slate.rgb*.97,mist.rgb*1.07,clamp(l*2.75,0.,1.));
+		vec3 stone = mix(face,wash,foot);
+		if (p.x < 3952.) {
+			// Wet shelves catch the sky on their broken upper lip.
+			float above = texture(TEXTURE, UV-vec2(0.,TEXTURE_PIXEL_SIZE.y)).g;
+			stone += mist.rgb*smoothstep(.047,.17,l-above)*mix(.28,.085,foot);
+			c = mix(c,stone,smoothstep(3330.,3390.,p.x));
+		} else {
+			// Quiet grey under the house, dark dry timber above the posts.
+			c = mix(c,wash,foot*.78);
+		}
 	}
 	COLOR=vec4(c,s.a);
 }

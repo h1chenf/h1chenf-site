@@ -66,6 +66,7 @@ func _grade(s: Sprite2D, spec: Array) -> void:
 	m.set_shader_parameter("origin",Vector2(spec[1],spec[2]))
 	m.set_shader_parameter("open_slope",id=="road_back")
 	m.set_shader_parameter("low_street",id=="alley_back")
+	m.set_shader_parameter("cliff_foot",id=="hill_back")
 	m.set_shader_parameter("gate",id=="village_over")
 	m.set_shader_parameter("wood",Palette.c("shop_wood"))
 	m.set_shader_parameter("mist",Palette.c("rain_mist_bg"))
@@ -152,6 +153,9 @@ func _ready() -> void:
 			back.add_child(fill)
 		(front if bool(L[5]) else back).add_child(s)
 		_grade(s, L)
+		if str(L[0]) == "hill_back":
+			# 台地石坎与垂藤跟随后排楼一起移动，避免镜头滑动时错位。
+			_new_layer("terrace", Vector2.ZERO, s)
 		_sprites.append(s)
 		_meta.append(L)
 	var dressing: Sprite2D = _new_layer("trim",Vector2.ZERO,back)
