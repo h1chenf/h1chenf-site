@@ -7,7 +7,7 @@
   - 边缘保留覆盖率当透明度（抗锯齿），不投票成硬边像素；
   - 不上色，只出给剪影 shader 用的数据：
       hero_hd_shape.png  RGB = 画面空间法线（R 右 G 上 B 朝镜头），A = 覆盖率
-      hero_hd_mask.png   R = 右小臂引线  G = 刀身  B = 往里离轮廓的距离（0–12px → 0–255，干笔边用）  A = 覆盖率
+      hero_hd_mask.png   R = 右小臂引线  G = 刀身  B = 往里离轮廓的距离（0–edge_px → 0–255，干笔边用；edge_px = 4×scale）  A = 覆盖率
       hero_hd.json       帧表（和 hero_sprites.json 同结构）
 """
 from __future__ import annotations
@@ -50,7 +50,7 @@ S = args.scale
 PPM = spec_j["px_per_m"] * S
 RIGHT, UP, TOWARD = (1, 0, 0), (0, 0, 1), (0, -1, 0)
 BLADE_LEN = spec_j["sword"]["tip_m"]
-EDGE_PX = 12.0
+EDGE_PX = 4.0 * S          # 距离通道的量程：180px 主角 12px，按比例放大
 
 
 def grab():
@@ -117,7 +117,7 @@ def frame(fw, fh, origin):
 
 
 names = [s for s in args.only.split(",") if s]
-rows, meta, y = [], {"px_per_m": PPM, "height_px": 60 * S, "facing": "right", "fps": MV.FPS, "anims": {}}, 0
+rows, meta, y = [], {"px_per_m": PPM, "height_px": 60 * S, "edge_px": EDGE_PX, "facing": "right", "fps": MV.FPS, "anims": {}}, 0
 for name in names:
     a = MV.ANIMS[name]
     fw, fh, ox, oy = (v * S for v in a["frame"])
