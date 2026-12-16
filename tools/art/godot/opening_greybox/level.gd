@@ -34,10 +34,35 @@ const LAYERS: Array[Array] = [
 	["village_fg", VIL_X, G - 403.0, 1.10, VIL_X + 700.0, true],
 ]
 
+const WET_SHADER: Shader = preload("res://shaders/wet_ground.gdshader")
+## 湿地面的倒影层：[反光图, 世界 x, 世界 y]，和对应的活动层长图同位置同大小
+const WET: Array[Array] = [
+	["alley_wet", 0.0, G - 363.0], ["village_wet", VIL_X, G - 403.0], ["road_wet", ROAD_X, ROAD_G - 303.0],
+]
+
+@export var wet_squash: float = 3.0       # 一行地面映多少行画面
+@export var wet_strength: float = 1.0
+@export var glow_strength: float = 1.0    # 灯晕强弱（0 = 关）
+
+## 贴地的雾（夹在后排和活动层之间，托住主角的剪影）：[世界 x0, x1, 那一段的地面 y]
+const POCKET_MIST: Array[Array] = [[-60.0, 1300.0, 300.0], [1240.0, 2210.0, 254.0], [2120.0, 3900.0, 220.0]]
+
+var _mists: Array[Sprite2D] = []
+var _mist_t: float = 0.0
+
 var back: Node2D        # 主角身后的层
 var front: Node2D       # 主角身前的层（前景压边）
 var _sprites: Array[Sprite2D] = []
 var _meta: Array[Array] = []
+
+
+## 世界 x 处的地面高度（主角脚底线）。
+static func ground_y(x: float) -> float:
+	for i: int in range(GROUND.size() - 1):
+		if x <= GROUND[i + 1].x:
+			var t: float = clampf((x - GROUND[i].x) / (GROUND[i + 1].x - GROUND[i].x), 0.0, 1.0)
+			return lerpf(GROUND[i].y, GROUND[i + 1].y, t)
+	return GROUND[GROUND.size() - 1].y
 
 
 static func load_tex(name: String) -> Texture2D:
@@ -66,12 +91,71 @@ func _ready() -> void:
 		s.centered = false
 		s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		if str(L[0]) == "alley_front":
+			_add_pocket_mist()
 			back.add_child(fill)
 		(front if bool(L[5]) else back).add_child(s)
 		_sprites.append(s)
 		_meta.append(L)
+	# 倒影：先把已经画好的画面（天、远山、后排、活动层）拷一份，再让地面去映它；主角的倒影在 hero_actor 里单画
+	var bb: BackBufferCopy = BackBufferCopy.new()
+	bb.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT
+	back.add_child(bb)
+	for Wt: Array in WET:
+		var tex: Texture2D = load_tex(str(Wt[0]))
+		if tex == null:
+			continue
+		var ws: Sprite2D = Sprite2D.new()
+		ws.texture = tex
+		ws.centered = false
+		ws.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		ws.position = Vector2(float(Wt[1]), float(Wt[2]))
+		var wm: ShaderMaterial = ShaderMaterial.new()
+		wm.shader = WET_SHADER
+		wm.set_shader_parameter("squash", wet_squash)
+		wm.set_shader_parameter("strength", wet_strength)
+		ws.material = wm
+		back.add_child(ws)
+	# 灯晕：相加混合，叠在活动层上、主角后面（paint/grade_near.py 出的 *_glow.png）
+	var add_mat: CanvasItemMaterial = CanvasItemMaterial.new()
+	add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	for Gl: Array in [["alley_glow", 0.0, G - 363.0], ["village_glow", VIL_X, G - 403.0], ["road_glow", ROAD_X, ROAD_G - 303.0]]:
+		var gp: String = ProjectSettings.globalize_path("res://art/" + str(Gl[0]) + ".png")
+		if not FileAccess.file_exists(gp):
+			continue
+		var gs: Sprite2D = Sprite2D.new()
+		gs.texture = load_tex(str(Gl[0]))
+		gs.centered = false
+		gs.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		gs.position = Vector2(float(Gl[1]), float(Gl[2]))
+		gs.material = add_mat
+		gs.modulate = Color(glow_strength, glow_strength, glow_strength)
+		back.add_child(gs)
 	_build_collision()
 	scroll(CAM_MIN + 320.0)
+
+
+func _add_pocket_mist() -> void:
+	var tex: Texture2D = load_tex("far2_mist_low")
+	if tex == null:
+		return
+	for M: Array in POCKET_MIST:
+		var m: Sprite2D = Sprite2D.new()
+		m.texture = tex
+		m.centered = false
+		m.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		m.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+		m.region_enabled = true
+		m.region_rect = Rect2(float(M[0]), 0, float(M[1]) - float(M[0]), 120)
+		m.position = Vector2(float(M[0]), float(M[2]) - 84.0)
+		m.set_meta("x0", float(M[0]))
+		back.add_child(m)
+		_mists.append(m)
+
+
+func _process(delta: float) -> void:
+	_mist_t += delta
+	for m: Sprite2D in _mists:
+		m.region_rect.position.x = float(m.get_meta("x0")) + roundf(_mist_t * 4.0)
 
 
 ## 按镜头中心 x 摆好各层（视差）。活动层系数 1 = 不动。

@@ -53,8 +53,8 @@ def path_and_wall(B, rng, x0, x1, wall_rows=6):
     B.box("stone_dark", (x1 - x0, 1.6 - village.YF, wall_rows * 0.4 + 6), ((x0 + x1) / 2, (village.YF + 1.6) / 2, -0.3 - (wall_rows * 0.4 + 6) / 2))
 
 
-def low_wall(B, rng, x0, x1, gap=0.18):
-    """路后沿的矮石栏，带断口，后面是河谷。"""
+def _low_wall_blocks(B, rng, x0, x1, gap=0.18):
+    """旧版矮石栏（一排方块）。不再画出来，只留着按原样消耗随机数，免得后面的楼跟着全变。"""
     x = x0
     while x < x1:
         if rng.random() < gap:
@@ -66,6 +66,67 @@ def low_wall(B, rng, x0, x1, gap=0.18):
         if rng.random() < 0.5:
             kit.moss_clump(B, x + w / 2, 1.3, h, rng, n=3, size=0.07)
         x += w
+
+
+def low_wall(B, rng, x0, x1, gap=0.18):
+    """路后沿的矮石栏，后面是河谷。干垒的毛石两层、顶上压一条长石，隔两三米一根望柱（方柱、收顶）；
+    年久失修：有几段塌了，只剩一层残石，滚下来的石头在路边长了苔（08 §4.4：常年落雨 + 没人修）。"""
+    _low_wall_blocks(kit.Builder("null"), rng, x0, x1, gap)
+    r = random.Random(int(x0 * 100) + 4177)
+    Y = 1.35
+    x = x0
+    while x < x1:
+        if r.random() < gap:                       # 塌掉的一段
+            w = r.uniform(1.0, 2.0)
+            xx = x
+            while xx < x + w:
+                ww = r.uniform(0.3, 0.55)
+                if r.random() < 0.6:
+                    hh = r.uniform(0.12, 0.22)
+                    B.box("stone", (ww - 0.03, 0.32, hh), (xx + ww / 2, Y, hh / 2), rot=(0, 0, kit.jit(r, 0.12)), tint=kit.tint_of(r, 0.3))
+                xx += ww
+            for _ in range(r.randint(1, 3)):       # 滚到路上的
+                B.blob("stone", (x + r.uniform(0.1, w), Y - r.uniform(0.35, 0.8), 0.08), r.uniform(0.10, 0.17), r,
+                       squash=(1.25, 1.0, 0.7), tint=kit.tint_of(r, 0.3), rough=0.25)
+            if r.random() < 0.7:
+                kit.moss_clump(B, x + w / 2, Y - 0.3, 0.05, r, n=4, size=0.08)
+            x += w
+            continue
+        seg = min(r.uniform(1.9, 3.3), x1 - x)
+        # 望柱
+        ph = r.uniform(0.80, 0.92)
+        lean = kit.jit(r, 0.035)
+        B.box("stone", (0.24, 0.26, ph), (x + 0.12, Y, ph / 2), rot=(0, lean, 0), tint=kit.tint_of(r, 0.2))
+        B.box("stone", (0.30, 0.32, 0.06), (x + 0.12 + lean * ph, Y, ph + 0.03), rot=(0, lean, 0), tint=1.15)
+        B.box("stone", (0.17, 0.19, 0.11), (x + 0.12 + lean * ph, Y, ph + 0.11), rot=(0, lean, 0), tint=1.05)
+        # 两层毛石
+        xx = x + 0.25
+        top = []
+        while xx < x + seg - 0.05:
+            ww = min(r.uniform(0.30, 0.62), x + seg - xx)
+            h1 = r.uniform(0.20, 0.28)
+            B.box("stone", (ww - 0.03, 0.34, h1), (xx + ww / 2, Y, h1 / 2), rot=(0, 0, kit.jit(r, 0.05)), tint=kit.tint_of(r, 0.32))
+            h2 = 0.0
+            if r.random() < 0.9:
+                h2 = r.uniform(0.15, 0.22)
+                B.box("stone", (ww * r.uniform(0.72, 1.0), 0.30, h2), (xx + ww / 2 + kit.jit(r, 0.05), Y, h1 + h2 / 2),
+                      rot=(kit.jit(r, 0.03), kit.jit(r, 0.04), kit.jit(r, 0.06)), tint=kit.tint_of(r, 0.32))
+            top.append(h1 + h2)
+            if r.random() < 0.22:
+                kit.moss_clump(B, xx + ww / 2, Y - 0.2, 0.03, r, n=3, size=0.06)
+            xx += ww
+        # 压顶长石（有的缺了）
+        xx = x + 0.25
+        zt = (sum(top) / max(len(top), 1)) if top else 0.4
+        while xx < x + seg - 0.2:
+            ww = min(r.uniform(0.7, 1.25), x + seg - xx)
+            if r.random() < 0.82:
+                B.box("stone", (ww - 0.03, 0.42, 0.085), (xx + ww / 2, Y, zt + 0.05 + kit.jit(r, 0.015)),
+                      rot=(0, kit.jit(r, 0.02), kit.jit(r, 0.03)), tint=1.12 + kit.jit(r, 0.12))
+                if r.random() < 0.35:
+                    kit.moss_clump(B, xx + ww * r.uniform(0.2, 0.8), Y - 0.1, zt + 0.1, r, n=3, size=0.055)
+            xx += ww
+        x += seg
 
 
 def terraces(B, rng, levels):
