@@ -1,0 +1,22 @@
+; 《烛城》开场灰盒（docs/08 第 6 节 Stage 1 Blockout）：修锁铺翻窗 → 寄居巷 → 坡地村落 → 出村栈道看塔。
+; 原生画布 640×360，窗口整数倍放大、最近邻。占位色块，不是场景美术。
+config_version=5
+
+[application]
+config/name="Taper Opening Greybox"
+run/main_scene="res://main.tscn"
+
+[display]
+window/size/viewport_width=640
+window/size/viewport_height=360
+window/size/window_width_override=1920
+window/size/window_height_override=1080
+window/stretch/mode="viewport"
+window/stretch/scale_mode="integer"
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/canvas_textures/default_texture_filter=0
+anti_aliasing/quality/msaa_2d=0
+anti_aliasing/quality/msaa_3d=0
