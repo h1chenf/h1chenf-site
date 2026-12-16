@@ -1,5 +1,5 @@
 extends Node2D
-## 开场可玩段的画面拼装 + 碰撞。画面全部来自已有的定稿资产，不在这里画色块：
+## 开场可玩段的画面拼装 + 碰撞。原分层资产 + 独立的山谷、湿石和生活细节：
 ##   寄居巷 / 出村崖边路  = blender/diaojiao/strips.py 渲染的 3D 转像素分层长图（art/alley_*、art/road_*）
 ##   坡地村落            = 3D 村落场景（blender/diaojiao/village.py → strips.py village → art/village_*）
 ## 世界坐标（像素，34px ≈ 1 米）：寄居巷地面 y=300；村子低街 300、中街 254、上街 220；崖边路 220。
@@ -11,7 +11,6 @@ const ROAD_X: float = 2366.0                # 崖边路长图左边
 const ROAD_G: float = 220.0                 # 崖边路地面 = 村子上街
 const START: Vector2 = Vector2(158, G)      # 翻窗后的落脚点
 const WINDOW: Vector2 = Vector2(125, 238)   # 灯芯家亮着的那扇格窗（窗台）
-const TITLE_X: float = 2990.0               # 走到这里亮题
 const END_X: float = 3466.0                 # 塌方挡路
 const CAM_MIN: float = 37.0                 # 镜头最左：正好是开局雨巷那一屏的构图
 const CAM_MAX: float = 3054.0
@@ -24,16 +23,86 @@ const GROUND: Array[Vector2] = [
 ## [文件, 世界 x, 世界 y, 视差系数, 对齐点 x（镜头中心在这里时和活动层对齐）, 在主角前面?]
 const LAYERS: Array[Array] = [
 	["alley_back", 0.0, G - 363.0, 0.86, 621.0, false],
-	["road_back", ROAD_X, ROAD_G - 303.0, 0.80, ROAD_X + 664.0, false],
+	["road_back", ROAD_X, ROAD_G - 256.0, 0.80, ROAD_X + 664.0, false],
 	["village_back", VIL_X, G - 403.0, 0.90, VIL_X + 691.0, false],
 	["alley_front", 0.0, G - 363.0, 1.0, 0.0, false],
 	["village_front", VIL_X, G - 403.0, 1.0, 0.0, false],
 	["road_front", ROAD_X, ROAD_G - 303.0, 1.0, 0.0, false],
-	["alley_fg", 0.0, G - 363.0, 1.12, 621.0, true],
-	["village_over", VIL_X, G - 403.0, 1.0, 0.0, true],
+	["village_over", VIL_X, G - 403.0, 1.0, 0.0, false],
 	["village_fg", VIL_X, G - 403.0, 1.10, VIL_X + 700.0, true],
 ]
 
+const Palette: GDScript = preload("res://palette.gd")
+const Facade: Shader = preload("res://shaders/architecture.gdshader")
+const Paving: Shader = preload("res://shaders/paving.gdshader")
+
+static func floor_at(x: float) -> float:
+	for i: int in range(1, GROUND.size()):
+		if x <= GROUND[i].x:
+			var a: Vector2 = GROUND[i-1]
+			var b: Vector2 = GROUND[i]
+			return roundf(lerpf(a.y, b.y, inverse_lerp(a.x, b.x, x)))
+	return ROAD_G
+
+func _grade(s: Sprite2D, spec: Array) -> void:
+	var id: String = spec[0]
+	var m: ShaderMaterial = ShaderMaterial.new()
+	m.shader = Facade
+	m.set_shader_parameter("layer_kind", 0 if id.ends_with("_back") else (2 if id.ends_with("_fg") else 1))
+	m.set_shader_parameter("origin",Vector2(spec[1],spec[2]))
+	m.set_shader_parameter("open_slope",id=="road_back")
+	m.set_shader_parameter("low_street",id=="alley_back")
+	m.set_shader_parameter("gate",id=="village_over")
+	m.set_shader_parameter("wood",Palette.c("shop_wood"))
+	m.set_shader_parameter("mist",Palette.c("rain_mist_bg"))
+	m.set_shader_parameter("slate",Palette.c("alley_mid_wall"))
+	m.set_shader_parameter("amber",Palette.c("shop_lamp_glow"))
+	s.material = m
+
+func _new_layer(id: String, at: Vector2, parent: Node2D) -> Sprite2D:
+	var s: Sprite2D = Sprite2D.new()
+	s.texture = load_tex(id)
+	s.position = at
+	s.centered = false
+	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	parent.add_child(s)
+	return s
+
+const LAMPS: Array[Array] = [
+	[131,216,117,101,.35],[131,216,52,46,.26],[1011,137,139,115,.24],
+	[1337,208,52,61,.21],[1356,195,75,77,.24],[1444,194,64,64,.23],
+	[1662,217,61,60,.17],[1702,185,71,80,.29],[1825,117,108,72,.23],
+	[1952,185,68,83,.28],[2072,122,133,122,.25],[1989,217,65,50,.20],
+	[2200,160,95,93,.22],[2264,96,157,124,.19],[2264,154,181,128,.21],
+	[2425,141,105,97,.23],
+]
+
+func _light_pools() -> void:
+	for spec: Array in LAMPS:
+		var bulb: ColorRect = ColorRect.new()
+		bulb.size = Vector2(spec[2],spec[3])
+		bulb.position = (Vector2(spec[0],spec[1]) - bulb.size * 0.5).round()
+		var light: ShaderMaterial = ShaderMaterial.new()
+		light.shader = preload("res://shaders/lamplight.gdshader")
+		light.set_shader_parameter("source", Palette.c("shop_lamp_glow"))
+		light.set_shader_parameter("energy", float(spec[4]) * (0.58 if spec[0] > 1950 else 1.0))
+		light.set_shader_parameter("phase", float(spec[0]))
+		light.set_shader_parameter("flicker", 0.038)
+		bulb.material = light
+		bulb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		back.add_child(bulb)
+
+func _street() -> void:
+	var s: Sprite2D = _new_layer("paving",Vector2(0,200),back)
+	var m: ShaderMaterial = ShaderMaterial.new()
+	m.shader = Paving
+	m.set_shader_parameter("stone",Palette.c("ground_stone"))
+	m.set_shader_parameter("wet",Palette.c("ground_wet_edge"))
+	m.set_shader_parameter("wood",Palette.c("shop_wood"))
+	m.set_shader_parameter("reflection_strength", 0.72)
+	s.material = m
+
+var canopy: Sprite2D
 var back: Node2D        # 主角身后的层
 var front: Node2D       # 主角身前的层（前景压边）
 var _sprites: Array[Sprite2D] = []
@@ -42,9 +111,9 @@ var _meta: Array[Array] = []
 
 static func load_tex(name: String) -> Texture2D:
 	# 运行时直接读 PNG：art/ 下有 .gdignore，不走编辑器导入，命令行和编辑器里都能跑
-	var img: Image = Image.load_from_file(ProjectSettings.globalize_path("res://art/" + name + ".png"))
+	var img: Image = Image.load_from_file("res://art/" + name + ".png")
 	if img == null:
-		push_error("缺图 art/%s.png（先跑 tools/art/godot/opening_greybox/build_art.sh）" % name)
+		push_error("缺图 art/%s.png，请检查工程是否完整解压" % name)
 		return null
 	return ImageTexture.create_from_image(img)
 
@@ -57,7 +126,7 @@ func _ready() -> void:
 	add_child(front)
 	# 所有活动层下面垫一块暗石色，镜头上下挪动时底边不露天
 	var fill: ColorRect = ColorRect.new()
-	fill.color = Color(0.105, 0.11, 0.125)
+	fill.color = Palette.c("ground_stone")
 	fill.position = Vector2(-400, G + 30)
 	fill.size = Vector2(4600, 400)
 	for L: Array in LAYERS:
@@ -68,14 +137,23 @@ func _ready() -> void:
 		if str(L[0]) == "alley_front":
 			back.add_child(fill)
 		(front if bool(L[5]) else back).add_child(s)
+		_grade(s, L)
 		_sprites.append(s)
 		_meta.append(L)
+	var dressing: Sprite2D = _new_layer("trim",Vector2.ZERO,back)
+	var trim: ShaderMaterial = ShaderMaterial.new()
+	trim.shader = preload("res://shaders/trim.gdshader")
+	dressing.material = trim
+	_light_pools()
+	_street()
+	canopy = _new_layer("canopy",Vector2(-102,-81),front)
 	_build_collision()
 	scroll(CAM_MIN + 320.0)
 
 
 ## 按镜头中心 x 摆好各层（视差）。活动层系数 1 = 不动。
 func scroll(cam_cx: float) -> void:
+	canopy.position.x = -102.0 - roundf((cam_cx-357.0)*0.055)
 	for i: int in range(_sprites.size()):
 		var L: Array = _meta[i]
 		var f: float = float(L[3])
