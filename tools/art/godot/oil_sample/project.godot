@@ -1,0 +1,14 @@
+; 油画样片：濡墨鹤残亭一屏，1920x1080 原生。独立测试工程，不是可玩版。
+config_version=5
+
+[application]
+config/name="Taper Oil Sample"
+run/main_scene="res://main.tscn"
+
+[display]
+window/size/viewport_width=1920
+window/size/viewport_height=1080
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+textures/canvas_textures/default_texture_filter=1
