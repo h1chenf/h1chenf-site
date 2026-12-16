@@ -9,7 +9,9 @@ Godot 里按各自的视差系数横移（backdrop.gd 的 FAR 表要和这里的
 明度全部按 docs/08 §2.1 A 表落位（V = HSV 明度 × 10）：
   天 / 雨雾托底 3.5–6.0（S ≤ 15%）· 远山 1.8–3.5（S ≤ 12%）· 白塔 7.0–8.2 · 塔顶火是全图唯一的极亮点。
 画法（08 §1.1 古典绘画感）：先定大块 —— 上暗下亮的天、塔后那一片薄云透出来的亮、一层比一层深的山、
-谷里坐着的雾；山体内部几乎平涂，只在脊线朝天的一侧和近处两层加一点中形。抖动只用在云和雾的过渡上。
+谷里坐着的雾；脊线上长着树（锯齿的树尖），山体里面是一道一道的林带和雨水冲出来的竖纹。
+12-16 用户：过渡要柔、有空气感 —— 天、雾、山脚一律连续过渡，不再抖动分级；塔周围的山要疏（保留）。
+明度和饱和度比 08 §2.1 的远山区间亮一点、蓝一点（远山 V 3–4.4、S 13–16%），以用户对照 GPT 版的意见为准。
 """
 import os
 import sys
@@ -48,14 +50,16 @@ def paint_sky():
     W = VIEW_W
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
     g = P.smooth(yy / 235.0)
-    v = 4.02 + (5.55 - 4.02) * g ** 1.1
+    v = 4.60 + (5.85 - 4.60) * g ** 1.1
     # 云：横向拉长的大块，越往上越重；每一团的底比顶暗（光从云上面漫下来）
     big = P.noise(H + 16, W, 150, 3, 5, stretch=3.0)
     mid = P.noise(H + 16, W, 46, 9, 4, stretch=2.6)
     d = 0.68 * big + 0.32 * mid
     top = 1.0 - P.smooth((yy - 30) / 190.0)
-    v += (d[:H] - 0.5) * 1.9 * (0.30 + 0.70 * top)
-    v -= np.clip(d[:H] - d[10:H + 10], -0.2, 0.2) * 3.2 * (0.35 + 0.65 * top)
+    v += (d[:H] - 0.5) * 1.35 * (0.30 + 0.70 * top)
+    v -= np.clip(d[:H] - d[10:H + 10], -0.2, 0.2) * 2.2 * (0.35 + 0.65 * top)
+    # 细一级的絮（云不是一块平的灰）：很淡，只让天有空气里的颗粒感
+    v += (P.noise(H, W, 14, 13, 3, stretch=2.0) - 0.5) * 0.22
     # 塔后那一片：云层最薄的地方，一片横向的亮（Bierstadt 式的视线落点），把塔从天里托出来
     bx, by = TOWER_X - 22, 78.0
     brk = np.exp(-(((xx - bx) / 215.0) ** 2 + ((yy - by) / 74.0) ** 2))
@@ -72,11 +76,10 @@ def paint_sky():
     # 画面两侧和顶上压一点（暗角围合），最低不低于 3.5
     edge = np.clip(np.abs(xx - 300) / 380.0, 0, 1) ** 2.2
     v -= 0.45 * edge * (1 - g)
-    v = np.clip(v, 3.68, 5.95)
-    v = P.band(v, 0.21, 0.95)
-    v = np.clip(v, 3.5, 6.0)
-    t = np.clip((v - 3.5) / 2.5, 0, 1)
-    cool = P.hsv_field(v, 226 - 8 * t, 0.145 - 0.06 * t)
+    # 12-16 用户：过渡要柔、有空气感，不要抖动出来的硬台阶 —— 天和雾一律连续过渡，不再分级抖动
+    v = np.clip(ndi.gaussian_filter(v, 0.7), 4.1, 6.2)
+    t = np.clip((v - 4.1) / 2.1, 0, 1)
+    cool = P.hsv_field(v, 217 - 3 * t, 0.185 - 0.065 * t)
     warm = P.hsv_field(v, 40, 0.03)
     k = (np.clip(brk * 0.9, 0, 1) * t)[..., None]
     return np.clip(cool * (1 - k) + warm * k, 0, 1)
@@ -131,7 +134,34 @@ def ridge(W, seed, base, groups, roll=(160, 9), rough=(0, 0), crag=0.0):
     return base - hgt
 
 
-def mountain(W, ytop, body, fog, fog_y, seed, rim=0.0, streak=0.0, wisp=10.0, step=0.2, trees=None, glow_x=None):
+def treeline(ytop, seed, size=1.0, density=0.8, bare=0.3):
+    """山脊上长出来的林子：一棵一棵高矮不齐的树尖把脊线顶成锯齿（12-16 用户：边缘太规矩流畅，要像山上长了树）。
+    陡崖上树少；成片地长，隔一段有一截秃的石脊（bare）。"""
+    rng = np.random.default_rng(seed)
+    W = len(ytop)
+    spikes = np.zeros(W, np.float32)
+    slope = np.abs(np.gradient(ndi.gaussian_filter1d(ytop.astype(np.float32), 3.0)))
+    x = 0
+    while x < W:
+        w = int(rng.integers(2, 6) * size) + 1
+        steep = P.smooth((slope[min(x, W - 1)] - 0.9) / 1.4)
+        if rng.random() < density * (1.0 - 0.7 * steep):
+            h = rng.uniform(2.5, 8.0) * size * (1.0 if rng.random() > 0.12 else 1.6)
+            conifer = rng.random() < 0.62
+            for i in range(w):
+                if x + i < W:
+                    t = (i + 0.5) / w
+                    prof = 1.0 - abs(2 * t - 1) if conifer else 0.72 * np.sqrt(max(0.0, 1.0 - (2 * t - 1) ** 2))
+                    spikes[x + i] = max(spikes[x + i], h * prof)
+            x += max(1, int(w * rng.uniform(0.45, 1.0)))
+        else:
+            x += int(rng.integers(1, 5) * size) + 1
+    clump = P.smooth(((P.noise1(W, 46 * size + 24, seed + 9, 2) * 0.5 + 0.5) - bare) / 0.25)
+    return np.round(ytop - spikes * clump)
+
+
+def mountain(W, ytop, body, fog, fog_y, seed, rim=0.0, streak=0.0, wisp=10.0, step=0.2, trees=None, glow_x=None,
+             inner=(), tree_size=0.0):
     """一层山。body / fog = (V, 色相, 饱和度)；fog_y = (雾开始的 y, 全是雾的 y)。
     山脚泡在雾里（雾的上沿用横向噪声扰成一缕一缕的），山体内部平涂。"""
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
@@ -141,8 +171,16 @@ def mountain(W, ytop, body, fog, fog_y, seed, rim=0.0, streak=0.0, wisp=10.0, st
     # 峰越高，脚下的雾显得越低：每一列按自己的峰高再让一点
     v = np.full((H, W), body[0], np.float32)
     if streak:
-        st = P.noise(H, W, 30, seed + 7, 3, stretch=0.22)
-        v += np.where(st > 0.62, streak, np.where(st < 0.3, -streak * 0.6, 0.0))
+        # 石壁上雨水冲出来的竖纹：柔的、成片的，从峰顶往下淡出去
+        st = 0.6 * P.noise(H, W, 34, seed + 7, 3, stretch=0.22) + 0.4 * P.noise(H, W, 60, seed + 8, 3, stretch=0.7)
+        v += (st - 0.5) * 1.5 * streak * (1.0 - P.smooth((yy - ytop[None, :]) / 90.0) * 0.6)
+    # 山体里面一道一道的林带：每往下一道暗一点（近处的矮丘压在高峰脚前），各自的上沿也是树尖
+    for i, (dy, dv) in enumerate(inner):
+        sub = ytop + dy + (P.noise1(W, 70, seed + 31 + i, 3) * 0.5 + 0.5) * dy * 0.9
+        if tree_size:
+            sub = treeline(sub, seed + 41 + i, tree_size, 0.85, 0.22)
+        k = np.clip(yy - sub[None, :] + 1.0, 0, 1)
+        v -= dv * k * (0.75 + 0.5 * P.noise(H, W, 60, seed + 51 + i, 2, stretch=3.0))
     if rim:
         dy = yy - ytop[None, :]
         slope = np.gradient(ytop)[None, :]          # >0 = 往右下走（朝右的坡）
@@ -156,11 +194,11 @@ def mountain(W, ytop, body, fog, fog_y, seed, rim=0.0, streak=0.0, wisp=10.0, st
     else:
         fogv = fog[0]
     v = v + (fogv - v) * f
-    v = P.band(v, step, 0.9)
     hue = body[1] + (fog[1] - body[1]) * f
     sat = body[2] + (fog[2] - body[2]) * f
     img = P.hsv_field(np.clip(v, 0, 10), hue, sat)
-    return np.dstack([img, mask.astype(np.float32)]), f
+    # 山脚不画实：越泡在雾里越透明，让后面的天和会飘的雾带透过来（不然没有峰的地方会露出一条平平的雾台）
+    return np.dstack([img, mask.astype(np.float32) * (1.0 - 0.9 * f ** 1.5)]), f
 
 
 # ------------------------------------------------------------------ 针塔 + 最远的孤峰 + 缝山的线
@@ -179,7 +217,7 @@ def paint_tower():
               (tx + 170, 3, 30, (40, 72), (14, 22)), (tx - 470, 2, 50, (45, 70), (16, 26)),
               (tx + 250, 2, 30, (30, 52), (13, 20))]
     yt = ridge(W, 41, 182.0, groups, roll=(220, 6), crag=0.05)
-    far, _ = mountain(W, yt, (3.5, 226, 0.105), (5.40, 220, 0.075), (150.0, 188.0), 41, wisp=7.0, glow_x=tx - 10)
+    far, _ = mountain(W, yt, (4.35, 217, 0.13), (5.55, 215, 0.10), (146.0, 190.0), 41, wisp=7.0, glow_x=tx - 10, streak=0.10)
 
     # ---- 针塔：一根扎进大地的白蜡石巨针，略往右倾；针眼里一点不晃的火
     tip = np.array([tx + 9.0, 27.0])
@@ -210,8 +248,9 @@ def paint_tower():
     tv = np.where(holes, tv - 1.7, tv)
     tower = body & ~hole
     fade = P.smooth((s - 0.60) / 0.30)                 # 针脚溶进雾里：抖动着消失，不画硬底
-    keep = tower & ((P.bayer(H, W) + 0.5) > fade * 1.02)
-    tcol = P.hsv_field(np.clip(tv, 6.4, 8.2), 222, 0.035)
+    keep = tower & (fade < 0.985)
+    keep_a = (1.0 - fade) ** 1.3                         # 针脚慢慢化进雾里（连续淡出）
+    tcol = P.hsv_field(np.clip(tv, 6.4, 8.2), 218, 0.05)
 
     rings = np.zeros((H, W), bool)
     for (rs, half, cut0, cut1) in ((0.40, 9.0, -0.15, 0.55), (0.53, 13.0, -1.0, 0.2), (0.67, 12.0, 0.1, 1.0)):
@@ -251,18 +290,20 @@ def paint_tower():
     out[..., :3] = np.where((thread > 0)[..., None], tcol_thr, out[..., :3])
     out[..., 3] = np.maximum(out[..., 3], (thread > 0) * 1.0)
     a = far[..., 3:4]
-    out[..., :3] = out[..., :3] * (1 - a) + far[..., :3] * a
+    out[..., :3] = np.where(out[..., 3:4] > 0, out[..., :3] * (1 - a) + far[..., :3] * a, far[..., :3])
     out[..., 3] = np.maximum(out[..., 3], far[..., 3])
     for b in (land_l1, land_r):
         x, y = int(b[0]), int(b[1])
         for dx, dy in ((0, 0), (0, 1), (0, 2)):       # 线从峰顶扎进去的那一针
             if 0 <= y + dy < H and 0 <= x + dx < W:
                 out[y + dy, x + dx, :3] = P.rgb(5.9, 220, 0.04)
-    out[..., :3] = np.where(keep[..., None], tcol, out[..., :3])
-    out[..., 3] = np.maximum(out[..., 3], keep * 1.0)
-    rk = rings & ((P.bayer(H, W) + 0.5) > fade)
-    out[..., :3] = np.where(rk[..., None], P.rgb(7.0, 222, 0.04), out[..., :3])
-    out[..., 3] = np.maximum(out[..., 3], rk * 1.0)
+    ka = (keep * keep_a)[..., None]
+    solid = out[..., 3:4] > 0
+    out[..., :3] = np.where(solid, out[..., :3] * (1 - ka) + tcol * ka, tcol)
+    out[..., 3] = np.maximum(out[..., 3], keep * keep_a)
+    rk = rings & (fade < 0.9)
+    out[..., :3] = np.where(rk[..., None], P.rgb(7.0, 218, 0.05), out[..., :3])
+    out[..., 3] = np.maximum(out[..., 3], rk * np.maximum(keep_a, 0.25))
     # 火：针眼底那一点（塔顶圆台），一盏灯大小，不晃、没有光晕动画；周围只给一圈极淡的静止暖晕
     fc = tip + ax * L * 0.142
     fx, fy = int(round(fc[0])), int(round(fc[1]))
@@ -285,7 +326,9 @@ def paint_kfar():
               (c + 215, 4, 40, (46, 76), (17, 28)), (c + 330, 2, 30, (30, 50), (15, 22)),
               (c - 600, 3, 60, (40, 66), (18, 28)), (c + 470, 3, 50, (40, 70), (18, 28))]
     yt = ridge(W, 52, 205.0, groups, roll=(200, 8), rough=(18, 1.2), crag=0.07)
-    img, _ = mountain(W, yt, (3.12, 224, 0.11), (5.30, 219, 0.075), (172.0, 212.0), 52, wisp=9.0, glow_x=sx(name, TOWER_X - 30))
+    yt = treeline(yt, 53, 0.45, 0.55, 0.45)
+    img, _ = mountain(W, yt, (3.95, 216, 0.14), (5.45, 214, 0.105), (166.0, 214.0), 52, wisp=9.0, glow_x=sx(name, TOWER_X - 30),
+                      streak=0.16, inner=((16, 0.16),), tree_size=0.45)
     return img
 
 
@@ -298,8 +341,9 @@ def paint_kmid():
               (c + 355, 3, 34, (52, 86), (24, 40)), (c - 560, 3, 50, (40, 70), (24, 38)),
               (c + 520, 3, 50, (40, 70), (24, 38)), (c + 700, 3, 50, (40, 76), (24, 38))]
     yt = ridge(W, 63, 228.0, groups, roll=(180, 10), rough=(14, 1.6), crag=0.09)
-    img, _ = mountain(W, yt, (2.62, 221, 0.115), (5.10, 218, 0.08), (196.0, 236.0), 63, rim=0.22, wisp=10.0,
-                      glow_x=sx(name, TOWER_X - 30))
+    yt = treeline(yt, 64, 0.7, 0.7, 0.36)
+    img, _ = mountain(W, yt, (3.50, 215, 0.15), (5.30, 214, 0.11), (188.0, 238.0), 63, rim=0.14, wisp=10.0,
+                      glow_x=sx(name, TOWER_X - 30), streak=0.20, inner=((14, 0.18), (34, 0.20)), tree_size=0.7)
     return img
 
 
@@ -314,9 +358,9 @@ def paint_knear():
               (c - 840, 2, 50, (50, 80), (30, 46))]
     # 近一层：脊线上有林子（成团的小起伏），石壁上有几道竖向的淡纹（中形，只占一小部分）
     yt = ridge(W, 74, 252.0, groups, roll=(160, 12), rough=(9, 2.2), crag=0.11)
-    yt = np.round(yt + np.round(P.noise1(W, 5, 75, 2) * 1.4))
-    img, _ = mountain(W, yt, (2.08, 214, 0.12), (4.95, 216, 0.085), (222.0, 262.0), 74, rim=0.32, streak=0.2,
-                      wisp=12.0)
+    yt = treeline(yt, 75, 1.0, 0.8, 0.30)
+    img, _ = mountain(W, yt, (3.05, 212, 0.16), (5.15, 213, 0.115), (214.0, 264.0), 74, rim=0.16, streak=0.24,
+                      wisp=12.0, inner=((12, 0.20), (30, 0.22), (52, 0.18)), tree_size=1.0)
     return img
 
 
@@ -348,14 +392,15 @@ def houses(img, rng, cx, cy, n, spread, body_v, hue, lit=0.25, scale=1.0):
             img[y + hwall // 2, wx, :3] = (0.93, 0.70, 0.36)
 
 
-def terrace(name, seed, base, amp, body, water, fog, fog_y, K, hamlets, rim=0.3, lit=0.25, hscale=1.0):
+def terrace(name, seed, base, amp, body, water, fog, fog_y, K, hamlets, rim=0.3, lit=0.25, hscale=1.0, tsize=1.0):
     """梯田坡：等高线一圈一圈，灌了水的田映着天（亮一级的横线成组出现），田埂和林子是暗的。"""
     W = width(name)
     rng = np.random.default_rng(seed)
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
     xs = np.arange(W, dtype=np.float32)
     top = base - (P.noise1(W, 420, seed, 2) * 0.5 + 0.5) * amp - (P.noise1(W, 130, seed + 1, 3) * 0.5 + 0.5) * amp * 0.35
-    top = np.round(top + P.noise1(W, 7, seed + 2, 2) * 1.2)
+    top0 = np.round(top + P.noise1(W, 7, seed + 2, 2) * 1.2)
+    top = treeline(top0, seed + 12, tsize, 0.8, 0.34)     # 坡顶一排树
     mask = yy >= top[None, :]
     # “高程”：从坡顶往下 0→1，用低频噪声把等高线扰弯（凸出来的田坎、凹进去的冲沟）
     depth = (yy - top[None, :]) / 150.0
@@ -364,24 +409,29 @@ def terrace(name, seed, base, amp, body, water, fog, fog_y, K, hamlets, rim=0.3,
     edge = kidx != np.roll(kidx, 1, axis=0)                       # 一层田的水面：侧着看只是一条细线
     patch = P.noise(H, W, 90, seed + 4, 3, stretch=2.6)           # 哪一片灌了水、映着天（成片地亮，不是每条都亮）
     lit_line = body[0] + 0.12 + (water - body[0]) * P.smooth((patch - 0.38) / 0.34)
-    gn = P.noise(H, W, 13, seed + 5, 3, stretch=1.7)
+    gn = P.noise(H, W, 8, seed + 5, 3, stretch=2.4)
     crest = np.exp(-((yy - top[None, :]) / 9.0) ** 2)             # 林子多长在坡顶和田坎之间
-    grove = gn + 0.22 * crest > 0.74
+    grove = gn + 0.20 * crest > 0.80                              # 小簇小簇的，不要大块迷彩
     v = np.full((H, W), body[0], np.float32)
     v = np.where(edge, lit_line, v)
-    v = np.where(grove, body[0] - 0.34, v)
-    dy = yy - top[None, :]
-    v = np.where(dy < 1.5, body[0] + rim, v)                      # 坡顶一线朝天
+    v = np.where(grove, body[0] - 0.30, v)
+    dy = yy - top0[None, :]
+    v = np.where(dy < 0, body[0] - 0.22, v)                       # 坡顶那排树：比坡暗一点的剪影
+    v = np.where((dy >= 0) & (dy < 1.5), body[0] + rim, v)        # 树脚下坡顶一线朝天
+    v = v + (P.noise(H, W, 70, seed + 8, 3, stretch=2.4) - 0.5) * 0.30   # 坡面大块的深浅（草坡 / 林子 / 田）
     wz = P.noise(H, W, 40, seed + 6, 4, stretch=5.0) - 0.5
     f = P.smooth((yy - fog_y[0] + wz * 22) / (fog_y[1] - fog_y[0]))
     v = v + (fog[0] - v) * f
-    v = P.band(v, 0.2, 0.9)
-    img = P.hsv_field(np.clip(v, 0, 10), body[1] + (fog[1] - body[1]) * f, body[2] + (fog[2] - body[2]) * f)
+    sat = np.where(grove | (dy < 0), body[2] * 1.25, body[2])    # 林子比田更绿一点
+    sat = sat + (fog[2] - sat) * f
+    rgb_body = P.hsv_field(np.clip(v, 0, 10), body[1], sat)
+    rgb_fog = P.hsv_field(np.clip(v, 0, 10), fog[1], fog[2])
+    img = rgb_body * (1 - f[..., None]) + rgb_fog * f[..., None]  # 雾在 RGB 里混（绿到蓝按色相插值会发青）
     out = np.dstack([img, mask.astype(np.float32)])
     for (hx, n, spread) in hamlets:
         x = int(hx)
         if 0 <= x < W:
-            houses(out, rng, x, top[x] + rng.integers(10, 26), n, spread, body[0], body[1], lit=lit, scale=hscale)
+            houses(out, rng, x, top0[x] + rng.integers(10, 26), n, spread, body[0], 206, lit=lit, scale=hscale)
     # 寨子画完再罩一次雾，别让远处的屋子比坡还清楚
     fogc = P.hsv_field(fog[0], fog[1], fog[2])
     k = (f * 0.85)[..., None]
@@ -392,17 +442,17 @@ def terrace(name, seed, base, amp, body, water, fog, fog_y, K, hamlets, rim=0.3,
 def paint_tfar():
     name = "tfar"
     c = sx(name, 320)
-    return terrace(name, 85, 262.0, 44.0, (2.12, 196, 0.10), 3.35, (4.75, 214, 0.08), (250.0, 300.0), 30,
+    return terrace(name, 85, 262.0, 44.0, (2.95, 190, 0.15), 3.95, (5.0, 212, 0.115), (246.0, 302.0), 30,
                    [(c - 250, 6, 16), (c + 40, 4, 12), (c + 260, 7, 18), (c - 520, 5, 15), (c + 560, 6, 16)],
-                   rim=0.3, lit=0.3, hscale=0.8)
+                   rim=0.22, lit=0.3, hscale=0.8, tsize=0.8)
 
 
 def paint_tnear():
     name = "tnear"
     c = sx(name, 320)
-    return terrace(name, 96, 300.0, 50.0, (1.82, 180, 0.11), 3.0, (4.45, 212, 0.08), (292.0, 350.0), 21,
+    return terrace(name, 96, 300.0, 50.0, (2.55, 170, 0.17), 3.6, (4.8, 211, 0.12), (288.0, 352.0), 21,
                    [(c - 330, 5, 20), (c + 180, 6, 22), (c - 700, 5, 20), (c + 640, 5, 20), (c + 980, 5, 20)],
-                   rim=0.35, lit=0.35, hscale=1.0)
+                   rim=0.25, lit=0.35, hscale=1.0, tsize=1.15)
 
 
 # ------------------------------------------------------------------ 会飘的云带 / 谷雾（横向可无缝平铺）
@@ -429,22 +479,22 @@ def mist_strip(Wt, Ht, seed, v, hue, sat, y_mid, thick, dens, scale=70, stretch=
     a = np.clip((d - 0.42) * 3.2, 0, 1) * prof * dens
     if floor:
         a = np.maximum(a, floor * P.smooth((yy - y_mid) / (thick * 1.2)))
-    a = np.clip(P.band(a, 1 / 7.0, 0.95), 0, 1)
+    a = np.clip(ndi.gaussian_filter(a, (1.0, 2.0)), 0, 1)        # 连续的雾（不再抖动分级）
     img = np.broadcast_to(P.rgb(v, hue, sat), (Ht, Wt, 3))
     return np.dstack([img, a])
 
 
 def paint_cloud():
     """横穿塔腰的那一层云（04：云从塔腰横穿）。"""
-    return mist_strip(512, 120, 5, 5.55, 222, 0.06, 62.0, 17.0, 0.92, scale=64, stretch=5.0)
+    return mist_strip(512, 120, 5, 5.75, 216, 0.085, 62.0, 17.0, 0.85, scale=64, stretch=5.0)
 
 
 def paint_mists():
     return {
-        "mist_a": mist_strip(512, 120, 31, 5.30, 220, 0.07, 66.0, 26.0, 0.80, scale=70, stretch=4.2),   # 峰丛脚下
-        "mist_b": mist_strip(512, 140, 47, 4.95, 216, 0.08, 86.0, 34.0, 0.72, scale=84, stretch=3.8),   # 梯田谷里
+        "mist_a": mist_strip(512, 120, 31, 5.50, 215, 0.10, 66.0, 28.0, 0.85, scale=70, stretch=4.2),   # 峰丛脚下
+        "mist_b": mist_strip(512, 140, 47, 5.20, 214, 0.11, 86.0, 36.0, 0.80, scale=84, stretch=3.8),   # 梯田谷里
         # 活动层身后、贴着地的一层雾（08 §1.2：中景灰雾托底）：上沿一缕一缕，往下越来越实
-        "mist_low": mist_strip(512, 120, 59, 4.85, 220, 0.08, 46.0, 20.0, 0.55, scale=60, stretch=4.0, floor=0.80),
+        "mist_low": mist_strip(512, 120, 59, 5.05, 215, 0.115, 46.0, 20.0, 0.55, scale=60, stretch=4.0, floor=0.80),
     }
 
 

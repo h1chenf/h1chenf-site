@@ -5,16 +5,18 @@
 输入还是 blender/diaojiao/strips.py 渲染的分层 EXR（Combined + Depth）；建筑是 3D 的，这里不改造型，
 只做“画面上的事”（对应 08 §1.1 古典绘画感、§2 明度层级）：
 
-  1. 压暗、去饱和、统一到冷蓝紫的灰里；木头留一点暖褐，瓦留一点蓝紫，苔留一点绿（S ≤ 18%）。
-     暖色只留给亮着的窗和灯，以及灯下很小一圈。
-  2. 用深度图做体积：凹进去的地方（檐下、门洞、柱间）暗一级，凸出来的梁头柱头亮一级。
-  3. 瓦面是湿的：屋脊下面一段映着天光，往下暗下去；檐口一条亮线。
-  4. 后排按距离一层比一层淡，脚泡在雾里（不再露出台地的大方块）。
+  1. 渲染图自己的明暗层次原样留着，只过一条很缓的曲线：暗部抬起来、亮部拉开，暗 / 灰 / 亮三档都在。
+     颜色往四个方向收拢：瓦和石是蓝灰、木是暖褐、苔是黄绿、灯是琥珀。不重画瓦垄，不分色，不抖动。
+  2. 用深度图做一点体积：凹进去的地方（檐下、门洞、柱间）暗一点，凸出来的梁头柱头亮一点。
+  3. 瓦面是湿的：每片屋面最上面十来行映着天，柔和地亮一点。
+  4. 后排按距离一层比一层淡，脚泡在雾里（不再露出台地的大方块）；活动层自己也按纵深带一点雾。
   5. 活动层的地面重画成湿青石板：按深度图还原每个像素在地上的位置来铺石板，所以透视是对的、
      路上的箱笼和柱脚原样留着。路面本身是暗的中灰，亮度主要来自倒影（Godot 里的 wet_ground.gdshader，
      用这里出的 *_wet.png）。路沿一条断续的湿亮线，挡墙往下压暗。
-  6. 分色成有限的颜色（不抖动）。
+  6. 雨后的绿：瓦面下半截和挡墙顶上的苔、石缝里的苔、檐口垂下来的藤、屋脚和路沿的草。
 
+12-16 用户看了 v7：太灰、没有颜色倾向（村子和安全屋不合适，战斗区可以）；飞檐瓦面只有暗和亮、没有中间调，生硬；
+要雨后的绿苔绿植。和 docs/08 的饱和度上限有出入的地方以用户为准（见 PR 说明里的量数）。
 用户 12-15 晚定：路面用中灰就行，不必是全画面最亮（太亮会和雾分不开），标准是黑色主角在哪儿都读得清。
 """
 import json
@@ -34,8 +36,11 @@ FEET = {"alley": 60 + 303, "road": 303, "village": 100 + 303}     # 主角脚底
 GROUND_SLOPE = -0.2793         # 水平地面在深度图里每往下一行近多少米（镜头俯 6°）
 HERO_D = 59.45                 # 主角站的那条线的深度
 
-FOG = (4.75, 219, 0.085)       # 近景用的雾色（比天边暗一点、蓝一点）
-MIST = (5.15, 218, 0.075)      # 脚下的谷雾
+FOG = (4.95, 216, 0.15)        # 近景用的雾色（比天边暗一点、蓝一点）
+MIST = (5.30, 215, 0.125)      # 脚下的谷雾
+COOL_HUE = 221.0               # 瓦、石、阴影统一的冷色相
+MOSS = (2.8, 90.0, 0.27)      # 雨后的苔 / 藤 / 草：V、色相、饱和度
+TONE = {"front": (0.80, 2.5), "over": (0.80, 2.5), "back": (0.80, 2.7)}     # (暗部抬多少, 拐点)
 
 
 def load(path):
@@ -164,14 +169,94 @@ def paint_ground(D, top, alpha, seed, x_off=0.0):
     refl = np.where(joint_v | joint_h, refl * 0.35, refl)
     moss_n = ndi.map_coordinates(rng.random((64, 256)).astype(np.float32),
                                  [np.clip(wy * 1.1, 0, 62), (wx * 0.5) % 254], order=3, mode="reflect")
-    moss = (joint_v | joint_h | np.roll(joint_h, 1, axis=0)) & (moss_n > 0.56) & ((depth_t < 0.22) | (depth_t > 0.8))
-    hue = np.full(D.shape, 222.0, np.float32)
-    sat = np.full(D.shape, 0.12, np.float32)
-    hue = np.where(moss, 128.0, hue)
-    sat = np.where(moss, 0.15, sat)
-    v = np.where(moss, v - 0.1, v)
+    moss = (joint_v | joint_h | np.roll(joint_h, 1, axis=0)) & (moss_n > 0.50) & ((depth_t < 0.30) | (depth_t > 0.72) | (moss_n > 0.66))
+    hue = np.full(D.shape, COOL_HUE, np.float32)
+    sat = np.full(D.shape, 0.165, np.float32) + (r_slab2 - 0.5) * 0.04
+    hue = np.where(moss, MOSS[1] + 8.0, hue)
+    sat = np.where(moss, MOSS[2] - 0.04, sat)
+    v = np.where(moss, v + 0.25, v)
     refl = np.where(moss, 0.08, refl)
     return v, hue, sat, refl, r_slab
+
+
+# ------------------------------------------------------------------ 雨后的绿：垂藤、墙根的草
+
+def hash2(a, b):
+    return (np.sin(a * 12.9898 + b * 78.233) * 43758.5453) % 1.0
+
+
+def greens(out, alpha_f, alpha, D, roof, sect, name, ground=None, fog=None, fogc=None):
+    """12-16 用户：GPT 版有雨后发绿的绿植苔藓，画面更有意思。这里加两样（苔在调色里已经长在瓦上、缝里、挡墙上）：
+      · 垂藤：从檐口、梁底垂下来的几丛，长短不齐，叶子两三个像素一撮；只长在头顶以上（不进 08 §2.3 的活动带）
+      · 草：屋脚和路沿石缝里钻出来的几撮，一两个像素高
+    都是成丛的（08 §3.1 中形），不是到处撒。"""
+    Hh, W = alpha.shape
+    seed = 401 + sum(ord(c) for c in name)
+    rng = np.random.default_rng(seed)
+    out = out.copy()
+    alpha_f = alpha_f.copy()
+    feet = FEET[sect]
+    cols = np.arange(W, dtype=np.float32)
+    leaf_d = P.rgb(MOSS[0] - 0.75, MOSS[1] + 14, MOSS[2] + 0.02)
+    leaf_m = P.rgb(MOSS[0], MOSS[1], MOSS[2] + 0.03)
+    leaf_l = P.rgb(MOSS[0] + 0.85, MOSS[1] - 8, MOSS[2])
+
+    def put(y, x, col, k=1.0):
+        if 0 <= y < Hh and 0 <= x < W:
+            f = float(fog[min(max(y - 1, 0), Hh - 1), x]) if fog is not None and alpha[min(max(y - 1, 0), Hh - 1), x] else 0.0
+            c = col * (1 - f) + fogc[y, x] * f if fogc is not None else col
+            out[y, x] = out[y, x] * (1 - k) + c * k if alpha_f[y, x] > 0.5 else c
+            alpha_f[y, x] = max(alpha_f[y, x], k)
+
+    # ---- 垂藤：檐口（屋面最下一行、下面是空的或者远得多）成丛地垂
+    below_a = np.roll(alpha, -3, axis=0)
+    below_d = np.roll(D, -3, axis=0)
+    eave = roof & ~np.roll(roof, -1, axis=0) & ((~below_a) | (below_d > D + 0.4))
+    eave &= (np.arange(Hh)[:, None] < feet - 104)
+    clump = P.noise1(W, 54, seed, 2)                       # 哪几段檐口长藤
+    for c in range(1, W - 1):
+        if clump[c] < 0.08:
+            continue
+        rows = np.nonzero(eave[:, c])[0]
+        if len(rows) == 0:
+            continue
+        dens = min(1.0, (clump[c] - 0.08) / 0.25)
+        for r in rows:
+            h = hash2(float(c), float(r))
+            if h > 0.62 * dens:
+                continue
+            L = int(2 + 19 * (hash2(c * 1.7, r * 0.3) ** 2.0) * dens + 3 * dens)
+            x = c
+            for i in range(1, L + 1):
+                if i > 2 and hash2(x + i * 3.1, r + 0.5) > 0.82:
+                    x += 1 if hash2(x * 0.7, i * 1.3) > 0.5 else -1      # 藤稍微拐一下
+                hh = hash2(x * 2.3, (r + i) * 1.9)
+                put(r + i, x, leaf_l if hh > 0.80 else (leaf_d if hh < 0.30 else leaf_m))
+                if hh > 0.58 and i > 1:                                   # 旁边带一片叶
+                    put(r + i, x + (1 if hh > 0.79 else -1), leaf_m if hh < 0.9 else leaf_l)
+    # ---- 草：屋脚（地面最靠里的一行）和路沿
+    if ground is not None:
+        back = ground & ~np.roll(ground, 1, axis=0) & (D > 58.0)          # 地面和屋脚相接的那一行
+        front = ground & ~np.roll(ground, -1, axis=0) & (D < 52.8)        # 路沿
+        gcl = P.noise1(W, 38, seed + 5, 2)
+        for c in range(1, W - 1):
+            if gcl[c] > 0.10:
+                for r in np.nonzero(back[:, c])[0]:
+                    h = hash2(c * 3.3, r * 0.7)
+                    if h < 0.55:
+                        n = 1 + int(h * 5.5)                              # 1–3 px 高
+                        for i in range(n):
+                            put(r - i, c, leaf_l if (i == n - 1 and h > 0.3) else leaf_m)
+            if gcl[(c + 97) % W] > 0.18:
+                for r in np.nonzero(front[:, c])[0]:
+                    h = hash2(c * 1.3, r * 2.7)
+                    if h < 0.5:
+                        put(r, c, leaf_m, 0.85)
+                        for i in range(1, 1 + int(h * 9)):                # 从路沿垂下来 1–4 px
+                            put(r + i, c, leaf_d if i > 1 else leaf_m)
+                    elif h > 0.93:
+                        put(r - 1, c, leaf_l)
+    return out, alpha_f
 
 
 # ------------------------------------------------------------------ 一层的调色
@@ -190,52 +275,59 @@ def grade(name, src, sect, grp):
     wood = wood | ((hue >= 55) & (hue <= 80) & (sat > 0.2) & ~lamp)        # 被灯照黄的木头也算木头
     top, roof = (surfaces(D, alpha) if grp in ("front", "over", "back") else (np.zeros_like(alpha), np.zeros_like(alpha)))
 
-    # ---- 1. 明度：整体压到 08 中景立面 2.5–4.8 的下半段；反差收一点
+    # ---- 1. 明度：渲染图自己的明暗层次原样留着（暗部、中间调、受光面三档都在），只做一条很缓的曲线：
+    #         暗部抬起来一点（雨天空气里没有死黑），亮部不动。12-16 用户：v7 把中间调压没了，只剩暗和亮。
     v = val * 10.0
-    v = (0.80 if grp == "front" else 0.74) * v + 0.15
+    if grp in TONE:
+        # 暗部抬起来（斜率 0.65）、亮部拉开（斜率约 1.15），拐点在 V≈2.5：暗、灰、亮三档各自站得住
+        lift, knee = TONE[grp]
+        v = lift + 0.65 * v + 0.51 * np.log1p(np.exp(3.0 * (v - knee))) / 3.0
+        v = np.where(wood, v * 0.92, v)
     if grp == "front":
-        # 2. 深度体积：比周围凹进去的暗，比周围凸出来的亮（只看 8px 范围，不吃大形）
+        # 2. 深度体积：比周围凹进去的暗一点，比周围凸出来的亮一点（只看 8px 范围，不吃大形）
         Dm = blur_masked(D, alpha, 5.0)
-        cav = np.clip((Dm - D) * 0.55, -0.42, 0.26)
+        cav = np.clip((Dm - D) * 0.40, -0.22, 0.16)
         cav = np.where(top, 0, cav)
         v = v * (1.0 + cav)
-    # 3. 湿瓦：从每片屋面的上沿往下，头十几行映着天，往下暗下去
-    # 屋面 = 斜面 + 瓦的颜色（偏蓝）。石堆、油布棚也是斜的，但不是瓦，不画瓦垄
+    # 3. 屋面 = 斜面 + 瓦的颜色（偏蓝）。石堆、油布棚也是斜的，但不是瓦
     tileish = (hue > 195) & (hue < 265) & (sat > 0.16)
     roof = roof & ndi.binary_dilation(ndi.binary_opening(tileish & alpha, np.ones((3, 3))), np.ones((5, 5)))
-    # 只补瓦面里的小洞；瓦面之间的木构（斗拱、梁头、翘角）不许被吞掉，它们是屋顶剪影里最要紧的骨头
     roof_f = ndi.binary_closing(roof, np.ones((5, 3)), iterations=1) & alpha & ~top & ~wood & tileish
     run = run_down(roof_f)
-    sheen = np.exp(-np.maximum(run - 1, 0) / 9.0) * roof_f
-    if roof_f.any():
-        # 瓦面重画（中形，08 §3.1）：一垄一垄的小青瓦 —— 盖瓦的脊朝天亮一级、底瓦的沟暗一级，每四行一道瓦口；
-        # 不满铺：只有一片一片的地方瓦垄清楚，其余收成平的（留出休息区）。渲染图里的大明暗和苔、缺瓦只留低频。
-        run_up = run_down(roof_f[::-1])[::-1]
-        col = np.broadcast_to(np.arange(W)[None, :], D.shape)
-        stripe = col % 5
-        tone = np.choose(stripe, [0.50, 0.05, -0.42, -0.42, 0.05]).astype(np.float32)
-        tick = (((run.astype(np.int32) + (col // 5) * 2) % 4) == 0) & ((stripe == 0) | (stripe == 1) | (stripe == 4))
-        cm = 0.22 + 0.78 * P.smooth((P.noise(Hh, W, 44, 17 + len(name), 3, stretch=2.4) - 0.40) / 0.22)
-        if grp != "front":
-            cm = cm * 0.55
-        rel = blur_masked(v, roof_f, 2.5) - blur_masked(v, roof_f, 22.0)
-        rv = 2.22 + 0.70 * sheen + np.clip(rel, -0.7, 0.5) * 0.75 + cm * tone * 0.85 - 0.28 * tick * cm
-        # 檐口：最下面一行是一排瓦当滴水（亮点和暗沟相间），它上面一行压暗，把檐口线托出来
-        rv = np.where(run_up <= 1, np.where((stripe == 2) | (stripe == 3), 1.7, 4.15), rv)
-        rv = np.where(run_up == 2, rv - 0.45, rv)
-        v = np.where(roof_f, rv, v)
+    run_up = run_down(roof_f[::-1])[::-1]
+    # 湿瓦映着天：每片屋面最上面十来行亮一点、淡一点，往下回到瓦自己的颜色（柔的渐变，不重画瓦垄）
+    sheen = np.exp(-np.maximum(run - 1, 0) / 10.0) * roof_f
+    v = v + 0.55 * sheen
     roof = roof_f
-    # 颜色：冷灰里留各自一点倾向
-    h2 = np.where(wood, 23.0, np.where(moss, 118.0, 226.0))
-    # 苔是画面里除了灯以外唯一带点颜色的小东西（色板 moss_dark），面积很小，饱和度给到 0.28
-    s2 = np.where(wood, np.clip(sat * 0.55, 0.14, 0.18), np.where(moss, 0.28, np.clip(sat * 0.7 + 0.05, 0.11, 0.15)))
-    # 被灯照到的木头：Blender 里渲出来的暖光留着（亮、暖），这是画面里唯一成片的暖色（08 §2.2 第 1 类：火与灯）
-    warm_lit = np.where(wood, P.smooth((val - 0.40) / 0.30) * P.smooth((sat - 0.30) / 0.25), 0.0)
-    s2 = s2 + (np.clip(sat * 0.7, 0.18, 0.33) - s2) * warm_lit
-    h2 = np.where(wood, 23.0 + 9.0 * warm_lit, h2)
-    v = v + warm_lit * 0.9
-    h2 = np.where(roof, 232.0, h2)
-    s2 = np.where(roof, 0.155 - 0.04 * sheen, s2)
+    # ---- 颜色：渲染图里各样材质自己的色相留着，往四个方向收拢 —— 瓦和石是蓝灰，木是暖褐，苔是黄绿，灯是琥珀。
+    #      饱和度比 v7 高一截（用户：村子、安全屋要有颜色倾向，纯灰只适合战斗区）。
+    blueish = (hue > 170) & (hue < 290)
+    h2 = np.where(blueish, COOL_HUE + (hue - COOL_HUE) * 0.25, hue)
+    s2 = np.where(blueish, np.clip(sat * 0.80 + 0.045, 0.13, 0.27), np.clip(sat, 0.10, 0.30))
+    h2 = np.where(~blueish & ~wood & ~moss & (sat < 0.14), COOL_HUE, h2)          # 发灰的石头、白灰墙：归到冷的一边
+    s2 = np.where(~blueish & ~wood & ~moss & (sat < 0.14), 0.12, s2)
+    h2 = np.where(wood, 21.0 + (np.clip(hue, 0, 60) - 21.0) * 0.45, h2)
+    s2 = np.where(wood, np.clip(sat * 0.90 + 0.03, 0.22, 0.36), s2)
+    # 苔：雨后发绿（黄绿，比蓝灰的瓦暖一级），提亮到看得见
+    h2 = np.where(moss, MOSS[1], h2)
+    s2 = np.where(moss, MOSS[2], s2)
+    v = np.where(moss, np.maximum(v, MOSS[0] - 0.5) * 0.6 + MOSS[0] * 0.4, v)
+    s2 = np.where(roof, s2 - 0.05 * sheen, s2)
+    if grp in ("front", "over", "back"):
+        # 另外长一些苔：瓦面的下半截和檐口上一片一片的，边是柔的
+        mn = P.noise(Hh, W, 11, 301 + len(name), 3, stretch=2.0)
+        where = P.noise(Hh, W, 70, 303 + len(name), 2, stretch=2.0)                 # 哪几片屋面长得多
+        low = np.exp(-run_up / 6.0) * roof_f
+        mk = P.smooth((mn + 0.30 * low + 0.10 * (where - 0.5) - 0.775) / 0.08) * roof_f * (1.0 - sheen)
+        if grp == "back":
+            mk = mk * 0.5
+        mk = mk * (0.45 + 0.55 * (P.noise(Hh, W, 3, 311, 1) > 0.42))                 # 苔面里有细碎的缺口
+        mossy = mk > 0.3
+        # 蓝到黄绿中间隔着青，按色相转会发青；直接在“苔多不多”上二选一，过渡靠明度和饱和度
+        h2 = np.where(mossy, MOSS[1], h2)
+        s2 = np.where(mossy, MOSS[2] * (0.6 + 0.4 * mk), s2 * (1 - 0.5 * mk))
+        v = np.where(roof_f, v + (MOSS[0] - 0.1 - v) * mk * 0.75, v)
+        moss = moss | mossy
     refl = np.zeros(D.shape, np.float32)
     mirror = np.zeros(D.shape, np.float32)
     wall = np.zeros_like(alpha)
@@ -260,9 +352,17 @@ def grade(name, src, sect, grp):
         wv = (v - 2.6) * 0.38 + 2.25 - 1.25 * P.smooth(depth_px / 56.0)
         wv = np.where(depth_px <= 1, 1.35, wv)             # 路沿下一线压暗，把亮线托出来
         v = np.where(wall, np.maximum(wv, 0.85), v)
-        s2 = np.where(wall, 0.11, s2)
-        h2 = np.where((wall & ~moss) | lip, 226.0, h2)
-        s2 = np.where(lip, 0.08, s2)
+        s2 = np.where(wall & ~moss, 0.16, s2)
+        h2 = np.where((wall & ~moss) | lip, COOL_HUE, h2)
+        s2 = np.where(lip, 0.10, s2)
+        # 挡墙顶上那一截长苔（雨水顺着路沿淌下来的地方），一片一片，往下淡出
+        wn = P.noise(Hh, W, 26, 331 + len(name), 3, stretch=2.6)
+        wm = P.smooth((wn - 0.50) / 0.14) * wall * (1.0 - P.smooth((depth_px - 3.0) / 16.0)) * (depth_px > 1)
+        wm = wm * (0.5 + 0.5 * (P.noise(Hh, W, 3, 337, 1) > 0.40))
+        h2 = np.where(wm > 0.3, MOSS[1] + 6.0, h2)
+        s2 = np.where(wm > 0.3, MOSS[2] * (0.55 + 0.45 * wm), s2)
+        v = v + (MOSS[0] - 0.55 - v) * wm * 0.8
+        moss = moss | (wm > 0.3)
         # 屋脚的接触阴影：地面最靠里那两行压暗（08 §4.2 墙根落地）
         v = np.where(ground & (mirror <= 2) & (D > 58.0), v - 0.55, v)
         # 活动区托底：主角身后、脚底往上 96px 这一带，立面往雾色靠一点、反差收一点（08 §2.3）
@@ -274,14 +374,14 @@ def grade(name, src, sect, grp):
         vm = blur_masked(v, behind, 7.0)
         v = np.where(lift, v + (vm - v) * 0.45 * (w / 0.30), v)
         v = v + (MIST[0] - 0.9 - v) * w * (~lamp)
-        s2 = s2 * (1 - 0.5 * w)
+        s2 = s2 * (1 - 0.3 * w)
 
     # ---- 4. 距离雾（后排）和脚雾
     fog = np.zeros(D.shape, np.float32)
     if grp == "back":
         # 村子的后排离活动层只有几米，光靠距离雾分不开前后两排，所以起步的雾量给足：
         # 前排压暗、后排浅一档、天再浅一档（08 §2.1 的次序）
-        fog = np.clip(FOG_BASE.get(sect, 0.24) + (D - 62.0) * 0.040, 0, 0.88)
+        fog = np.clip(FOG_BASE.get(sect, 0.24) + (D - 62.0) * 0.040, 0, 0.80)
         # 脚雾：每栋楼自己的下半截泡在雾里。用“这一列往下还有多少不透明的行”近似离地高度
         hgt = run_down(alpha[::-1])[::-1]
         ft = P.noise(Hh, W, 60, 7, 4, stretch=4.0)
@@ -330,7 +430,8 @@ def grade(name, src, sect, grp):
         dissolve = np.maximum(np.where(low_keep[None, :] < 0, 1.0, P.smooth((below - 2.0) / 16.0)), big * 1.0)
         dissolve = np.clip(ndi.gaussian_filter(dissolve, (1.2, 3.5)), 0, 1)
     elif grp == "front":
-        fog = np.clip((D - 63.0) * 0.07, 0, 0.5) * ~lamp
+        # 活动层自己也有一点纵深的空气：离镜头每远一米淡一点（屋脊后坡、里排柱子、对面的檐口）
+        fog = np.clip((D - 61.5) * 0.04, 0, 0.35) * ~lamp
     fv = FOG[0] + (MIST[0] - FOG[0]) * P.smooth((yy - (feet - 110)) / 110.0)
 
     alpha_f = alpha.astype(np.float32)
@@ -341,7 +442,6 @@ def grade(name, src, sect, grp):
             # 崖边路：越往前走越空，寨门外第三栋以后的屋顶不要了，把河谷让出来
             xs = np.arange(W, dtype=np.float32)[None, :]
             alpha_f = alpha_f * (1.0 - P.smooth((xs - 330.0) / 120.0))
-        alpha_f = np.round(alpha_f * 8) / 8
     out = P.hsv_field(np.clip(v, 0, 10), h2, s2)
     fogc = P.hsv_field(fv, FOG[1], FOG[2])
     out = out * (1 - fog[..., None]) + fogc * fog[..., None]      # 雾在 RGB 里混（按色相插值会从褐经过绿）
@@ -360,7 +460,7 @@ def grade(name, src, sect, grp):
     if grp in ("front", "over", "back") and lamp.any():
         lit = (lamp & (fog < 0.6)).astype(np.float32)
         g = 1.1 * ndi.gaussian_filter(lit, 4.0) + 1.3 * ndi.gaussian_filter(lit, 13.0) + 1.2 * ndi.gaussian_filter(lit, 30.0)
-        g = np.clip(g * 1.5, 0, 0.5) * alpha * ~lamp * (1 - fog)
+        g = np.clip(g * 1.3, 0, 0.40) * alpha * ~lamp * (1 - fog)
         warm = np.array([1.0, 0.64, 0.32])
         out = out + g[..., None] * warm * (0.62 - out * 0.35)
     if name == "alley_fg":
@@ -372,11 +472,14 @@ def grade(name, src, sect, grp):
     if grp == "fg":
         # 前景压边：墨色剪影（08 §2.1：V 0.5–1.5，S ≤ 10%），只留一点点形体
         fv2 = np.clip(val * 10 * 0.30 + 0.45, 0.5, 1.5)
-        out = P.hsv_field(fv2, 222, 0.09)
+        out = P.hsv_field(fv2, 218, 0.14)
 
+    if grp in ("front", "over", "back"):
+        out, alpha_f = greens(out, alpha_f, alpha, D, roof, sect, name,
+                              ground=(top & (D < 67.5) & (D > 51.5)) if grp == "front" else None, fog=fog, fogc=fogc)
+    # 12-16：不再分色。渲染图的中间调是连续的，分成几十个颜色会把它们并成两三档
     base = (np.clip(out, 0, 1) * 255 + 0.5).astype(np.uint8)
-    q = quantize(base, alpha, 72 if grp == "front" else 40, keep=lamp)
-    rgba = np.dstack([q, (alpha_f * 255 + 0.5).astype(np.uint8)])
+    rgba = np.dstack([base, (np.clip(alpha_f, 0, 1) * 255 + 0.5).astype(np.uint8)])
     wet = None
     if grp == "front":
         # 反光图：R = 反光强度，G = 离镜面线的行数（/128），B = 每块石板的随机数（给倒影横向错位用）
@@ -391,7 +494,7 @@ def grade(name, src, sect, grp):
         gl = 0.75 * ndi.gaussian_filter(lit, 5.0) + 1.5 * ndi.gaussian_filter(lit, 13.0) + 1.6 * ndi.gaussian_filter(lit, 28.0)
         gl = np.clip(gl * 0.34, 0, 0.15)
         gl = np.where(lamp, 0.0, gl)
-        gl = np.clip(P.band(gl, 1 / 24.0, 0.9), 0, 0.15)
+        gl = np.clip(gl, 0, 0.15)                          # 连续的晕（不再抖动分级）
         gcol = np.array([1.0, 0.62, 0.30], np.float32)[None, None, :] * gl[..., None]
         glow_png = (np.clip(np.dstack([gcol, (gl > 0).astype(np.float32)]), 0, 1) * 255 + 0.5).astype(np.uint8)
     drips = []
