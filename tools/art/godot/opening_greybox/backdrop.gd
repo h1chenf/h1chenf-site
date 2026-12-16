@@ -1,36 +1,52 @@
 extends CanvasLayer
-## 远景视差：天 + 针塔 / 峰林 / 峰丛 / 缓肩与远梯田 / 对岸梯田 / 近梯田坡，六层都是
-## blender/diaojiao/strips.py far 从 3D 场景渲染、strips_px.py 加雾分色出来的（art/far_*.png）。
-## 视差系数 = 相机距离 60 米 ÷ 该层距离，是场景里的真实比例：塔在 8000 米外，全程只挪二十几个像素。
-
+## 远景每层以世界像素对齐。保留原针塔模型和 8 km 视差，云只穿塔腰。
 const Level: GDScript = preload("res://level.gd")
-
-## [文件, 视差系数]（从远到近）
-const FAR: Array[Array] = [
-	["far_tower", 0.0075], ["far_kfar", 0.014], ["far_kmid", 0.033], ["far_knear", 0.065], ["far_t620", 0.097], ["far_t400", 0.15],
+const LAYERS: Array[Array] = [
+	["cloudlight", 0.003, -54, 0],
+	["far_tower", 0.0075, -770, -35],
+	["veil", 0.011, -124, -6],
+	["karst1", 0.014, 0, 0],
+	["karst2", 0.033, 0, 0],
+	["karst3", 0.065, 0, 0],
+	["veil", 0.082, -35, 80],
+	["karst4", 0.097, 0, 0],
+	["karst5", 0.150, 0, 0],
 ]
-const DESIGN_X: float = 520.0     # 远景图里第 520 列 = 起点那一屏的最左边
-
 var _sprites: Array[Sprite2D] = []
-
+var _time: float = 0.0
 
 func _ready() -> void:
 	layer = -10
-	var sky: Sprite2D = Sprite2D.new()
-	sky.texture = Level.load_tex("sky")
-	sky.centered = false
-	add_child(sky)
-	for L: Array in FAR:
+	var textures: Dictionary = {}
+	for entry: Array in LAYERS:
 		var s: Sprite2D = Sprite2D.new()
-		s.texture = Level.load_tex(str(L[0]))
+		var id: String = entry[0]
+		if not textures.has(id):
+			textures[id] = Level.load_tex(id)
+		s.texture = textures[id]
 		s.centered = false
 		s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		if id == "far_tower":
+			s.scale = Vector2(1.25, 1.25)
+			var mat: ShaderMaterial = ShaderMaterial.new()
+			mat.shader = preload("res://shaders/needle.gdshader")
+			mat.set_shader_parameter("ivory",preload("res://palette.gd").c("white_tower"))
+			mat.set_shader_parameter("fire",preload("res://palette.gd").c("peak_flame"))
+			s.material = mat
+		if id == "veil" and entry[3] > 0:
+			s.modulate.a = 0.44
 		add_child(s)
 		_sprites.append(s)
 
+func _process(delta: float) -> void:
+	_time += delta
 
-## cam_left / cam_top = 镜头左上角（世界像素）。起点 cam_left = Level.CAM_MIN、cam_top = 0。
 func scroll(cam_left: float, cam_top: float) -> void:
+	var origin: Vector2 = Vector2(cam_left - Level.CAM_MIN, cam_top)
 	for i: int in range(_sprites.size()):
-		var f: float = float(FAR[i][1])
-		_sprites[i].position = Vector2(-DESIGN_X - roundf((cam_left - Level.CAM_MIN) * f), -roundf(cam_top * f))
+		var entry: Array = LAYERS[i]
+		var drift: float = 0.0
+		if entry[0] == "veil":
+			drift = 26.0 * sin(_time * 0.046 + float(i))
+		var offset: Vector2 = Vector2(float(entry[2])+drift, float(entry[3]))
+		_sprites[i].position = (offset - origin * float(entry[1])).round()

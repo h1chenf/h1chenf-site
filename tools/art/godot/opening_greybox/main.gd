@@ -1,7 +1,7 @@
 extends Node2D
 ## 《烛城》开场可玩段：约 30 秒能走的一段，画面用已定稿的资产拼。
-##   灯芯家亮着的窗（「我只能再救你一次。」）→ 翻窗落进寄居巷 → 进坡地村落、上两段石阶
-##   → 出寨门走崖边路（没有战斗），河谷和针塔打开，亮题。
+##   灯芯家亮着的窗 → 翻窗落进寄居巷 → 进坡地村落、上两段石阶
+##   → 出寨门走崖边路（没有战斗），河谷和针塔自然显露。
 ## 画面来源见 level.gd / backdrop.gd；这里只管流程、镜头、雨和字。没有战斗、没有声音。
 ##
 ## 操作：A/D 或 ←/→ 走，空格 跳，J 挥刀，R 重来，F1 开关雨，F2 开关前景。
@@ -12,14 +12,15 @@ const Level: GDScript = preload("res://level.gd")
 const Player: GDScript = preload("res://player.gd")
 const Backdrop: GDScript = preload("res://backdrop.gd")
 
+const Rain: GDScript = preload("res://rain_valley.gd")
 const VIEW: Vector2 = Vector2(640, 360)
 
 @export_group("镜头（都可调）")
 @export var hero_screen_x: float = 262.0        # 主角在画面里的横向位置（偏左，把前路让出来）
 @export var cam_follow: float = 5.0
 @export_group("雨")
-@export var rain_count: int = 150
-@export var rain_color: Color = Color(0.67, 0.69, 0.72, 0.30)   # 同据点图：浅灰雨丝，三成不透明
+@export var rain_count: int = 568
+@export_range(0.1,2.0) var rain_speed: float = 1.0
 
 var world: Node2D
 var level: Node2D
@@ -28,18 +29,16 @@ var backdrop: CanvasLayer
 var rain: Node2D
 var ui: CanvasLayer
 var black: ColorRect
-var line_label: Label
 var hint_label: Label
-var title: Label
+
 
 var cam: Vector2 = Vector2(Level.CAM_MIN, 0.0)   # 镜头左上角（世界像素）
 var state: String = "wake"
 var state_t: float = 0.0
 var lead: float = 0.0
-var title_t: float = -1.0
+
 var demo: bool = false
 var capture_dir: String = ""
-var _drops: Array[Vector3] = []     # x, y, 速度档
 var _shots: Array[Array] = []
 var _done_t: float = -1.0
 
@@ -54,7 +53,7 @@ func _ready() -> void:
 		DirAccess.make_dir_recursive_absolute(capture_dir)
 		_shots = [[240.0, "01_翻窗出来"], [700.0, "02_寄居巷"], [1120.0, "03_巷口进村"], [1400.0, "04_茶摊晒坪"],
 			[1620.0, "05_送行亭"], [1830.0, "06_风雨廊桥"], [2060.0, "07_磨刀铺"], [2300.0, "08_灯笼铺寨门"], [2590.0, "09_出村"],
-			[2870.0, "10_崖边路"], [3130.0, "11_见塔亮题"], [3450.0, "12_路尽头"]]
+			[2870.0, "10_崖边路"], [3130.0, "11_见塔"], [3450.0, "12_路尽头"]]
 
 	backdrop = Backdrop.new()
 	add_child(backdrop)
@@ -73,14 +72,18 @@ func _ready() -> void:
 	var rain_layer: CanvasLayer = CanvasLayer.new()
 	rain_layer.layer = 5
 	add_child(rain_layer)
-	rain = Node2D.new()
-	rain.draw.connect(_draw_rain)
+	rain = Rain.new()
+	rain.count = rain_count
+	rain.speed = rain_speed
 	rain_layer.add_child(rain)
-	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	rng.seed = 7
-	for i: int in range(rain_count):
-		_drops.append(Vector3(rng.randf_range(0.0, 700.0), rng.randf_range(-20.0, 360.0), float(i % 3)))
-
+	var frame: ColorRect = ColorRect.new()
+	frame.size = VIEW
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var frame_mat: ShaderMaterial = ShaderMaterial.new()
+	frame_mat.shader = preload("res://shaders/framing.gdshader")
+	frame_mat.set_shader_parameter("ink", preload("res://palette.gd").c("fg_frame"))
+	frame.material = frame_mat
+	rain_layer.add_child(frame)
 	_build_ui()
 	player.actor.set_rim(Color(0.76, 0.78, 0.80))   # 冷灰边缘光（08 §2.1：V 7.5–8.8）
 	_place_camera(true)
@@ -121,13 +124,9 @@ func _build_ui() -> void:
 	black.color = Color.BLACK
 	black.size = VIEW
 	ui.add_child(black)
-	var ink: Color = Color(0.74, 0.74, 0.71)
-	line_label = _label("灯芯：「我只能再救你一次。」", 16, Color(0.90, 0.84, 0.72), Rect2(0, 318, 640, 30), HORIZONTAL_ALIGNMENT_CENTER)
-	line_label.visible = false
+
 	hint_label = _label("A / D 走    空格 跳    J 挥刀", 12, Color(0.62, 0.62, 0.60), Rect2(0, 338, 640, 20), HORIZONTAL_ALIGNMENT_CENTER)
 	hint_label.visible = false
-	title = _label("烛  城", 48, Color(0.84, 0.85, 0.83), Rect2(40, 56, 300, 80), HORIZONTAL_ALIGNMENT_CENTER)
-	title.modulate.a = 0.0
 
 
 func _step_alpha(a: float, steps: float = 5.0) -> float:
@@ -178,28 +177,15 @@ func _process(delta: float) -> void:
 	state_t += delta
 	match state:
 		"wake":
-			# 开场没有黑场字幕：直接从她亮着的窗开始（半秒淡入），画面亮了那句话才出来，说完他翻窗出来
+			# 窗外停留，保留原翻窗时机。
 			black.modulate.a = _step_alpha(1.0 - state_t / 0.5, 6.0)
-			line_label.visible = state_t > 0.7
 			if state_t > (2.4 if demo else 3.6):
-				line_label.visible = false
 				_vault()
 		"play":
 			black.modulate.a = 0.0
 			if hint_label.visible and state_t > 6.0:
 				hint_label.visible = false
 
-	if title_t < 0.0 and player.position.x > Level.TITLE_X:
-		title_t = 0.0
-	elif title_t >= 0.0 and player.position.x < Level.TITLE_X - 400.0:
-		# 往回走离开崖边路：题字收起来，别一路跟回寄居巷
-		title_t = -1.0
-		title.modulate.a = 0.0
-	if title_t >= 0.0:
-		title_t += delta
-		title.modulate.a = _step_alpha(title_t / 1.6, 6.0)
-
-	_update_rain(delta)
 	_place_camera(false, delta)
 	_capture_tick(delta)
 
@@ -217,26 +203,7 @@ func _place_camera(snap: bool, delta: float = 0.0) -> void:
 	world.position = -c
 	level.scroll(c.x + VIEW.x * 0.5)
 	backdrop.scroll(c.x, c.y)
-
-
-func _update_rain(delta: float) -> void:
-	for i: int in range(_drops.size()):
-		var d: Vector3 = _drops[i]
-		var sp: float = 300.0 + d.z * 70.0
-		d.y += sp * delta
-		d.x -= sp * delta * 0.18
-		if d.y > 366.0:
-			d.y -= 390.0
-			d.x += 70.0
-		if d.x < -10.0:
-			d.x += 700.0
-		_drops[i] = d
-	rain.queue_redraw()
-
-
-func _draw_rain() -> void:
-	for d: Vector3 in _drops:
-		rain.draw_rect(Rect2(floorf(d.x), floorf(d.y), 1, 4.0 + d.z * 2.0), rain_color)
+	rain.camera = c
 
 
 # ---------------- 自动走一遍 / 截图 ----------------
