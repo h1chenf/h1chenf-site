@@ -66,15 +66,15 @@ def atmosphere(rgb, depth):
     sky = depth > 1e6
 
     # ---- 1. 天空（sRGB 里设计，再转线性合成）
-    top = np.array([0.36, 0.385, 0.42])
-    hor = np.array([0.56, 0.585, 0.61])
+    top = np.array([0.360, 0.377, 0.421])
+    hor = np.array([0.553, 0.575, 0.632])
     grad = top + (hor - top) * np.clip(rows / 0.7, 0, 1)[..., None]
     clouds = vnoise(H, W, 90 * k, 3)
     streak = vnoise(H, W // 4, 30 * k, 5)            # 横向拉长的云
     streak = np.asarray(Image.fromarray((streak * 255).astype(np.uint8)).resize((W, H), Image.BICUBIC), np.float32) / 255
     cl = np.clip((clouds * 0.6 + streak * 0.4 - 0.45) * 2.2, 0, 1)
     sky_srgb = grad * (1 - 0.10 * cl[..., None]) + 0.05 * (1 - cl[..., None]) * (rows < 0.5)[..., None]
-    fog_srgb = np.array([0.52, 0.55, 0.585])
+    fog_srgb = np.array([0.510, 0.535, 0.596])
     fog_lin = to_lin(fog_srgb)
 
     # ---- 2. 距离雾（对数分层）
