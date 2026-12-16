@@ -804,73 +804,73 @@ bough(107,65,.18,86,12,5);
 bough(102,50,.44,61,7,4);
 bough(1033,0,.39,98,14,5);
 bough(1322,20,2.92,76,8,4);
-bough(2635,-30,.37,107,12,5);
-bough(2777,0,.47,62,6,4);
+// 12-16: the pine that hung over the lantern-shop gate (2635, 2777) is gone at the producer's request.
 bough(3980,-24,2.71,48,8,4);
 bough(3980,12,3.05,37,6,4);
 
-// 12-16: the near bank under the road edge. It used to be a flat box under a row of ellipse blobs.
-// Now: a turf lip with a ragged top, overhanging sods and hanging roots, then rough stones laid in
-// courses (lit top edge, dark joints, the odd stone missing), going darker towards the frame edge,
-// and the ends crumble away in a slope instead of a square cut. Values stay 0.5–1.5 (08 §2.1 前景压边).
+// 12-16: the near ground at the bottom of the frame, in front of the road's own retaining wall.
+// It is natural ground, never masonry (a coursed stone version read as a second wall or a house):
+// a dark earth slope with half-buried rocks (each with a lit top edge, a lighter facet, a dark crevice
+// underneath), ferns, grass and a few hanging roots; ragged top, the ends running out in a slope,
+// darker towards the frame edge. Values stay 0.5–1.5 (08 §2.1 前景压边).
 seed=741;
 {
- const jnt=hex(0x0b0d10),faceA=hex(0x15171a),faceB=hex(0x1a1d1f),stoneTop=hex(0x23272a),soil=hex(0x111316),
-       turf=hex(0x161a19),turfLit=hex(0x262b28),root=hex(0x1f2222);
+ const soil=hex(0x101215),soilB=hex(0x14161a),rockA=hex(0x191c1f),rockB=hex(0x1e2124),rockTop=hex(0x25292c),
+       crev=hex(0x0a0c0e),frond=hex(0x171b1a),frondLit=hex(0x232826),root=hex(0x1c1f20);
+ function rock(cx,cy,rx,ry){
+  // a boulder bedded in the crest of the slope: a lumpy dome above the soil line, nothing below it
+  let pts=[],k=ri(9,12),ph=rnd()*.6;
+  for(let i=0;i<=k;i++){
+   let t=3.1416+ph*.2+i/k*3.1416*(1-ph*.07),r=.8+.3*rnd();      // upper half only
+   pts.push([cx+cos(t)*rx*r,cy+sin(t)*ry*r]);
+  }
+  pts.push([cx+rx*.9,cy+2],[cx-rx*.9,cy+2]);
+  poly(pts,rnd()<.5?rockA:rockB);
+  for(let i=0;i<k;i++){                                         // lit crown on the upper-left, shadow side darker
+   let [u,v]=pts[i],[u2,v2]=pts[i+1];
+   if(u2<cx+rx*.35&&rnd()<.85)line(u,v,u2,v2,rockTop);
+   else if(u>cx+rx*.3)line(u,v+1,u2,v2+1,crev);
+  }
+  if(rnd()<.6){let u=cx+ri(-rx*.4,rx*.4);line(u,cy-ry*.7,u+ri(-2,2),cy+1,crev)}             // a crack
+  line(cx-rx*.9,cy+2,cx+rx*.9,cy+2,crev);                       // where it sinks into the soil
+ }
+ function fern(x,y,h,dir){
+  // one arching frond: a curved rib with leaflets, tip drooping
+  let a=-1.57+dir*(.35+.5*rnd()),u=x,v=y;
+  for(let i=0;i<h;i++){
+   a+=dir*.07;let nu=u+cos(a),nv=v+sin(a);
+   px(nu,nv,i<h*.5?frond:frondLit);
+   if(i%2==0&&i>1){let l=max(1,R((h-i)*.35));line(nu,nv,nu-dir*l*.4,nv-l*.6,frond);line(nu,nv,nu+dir*l*.8,nv-l*.2,i<h*.6?frond:frondLit)}
+   u=nu;v=nv;
+  }
+ }
  for(let [x,y,w] of [[-10,412,290],[516,419,215],[850,418,340],[1560,367,251],[2004,367,220],[2480,333,280],[2915,337,209],[3325,337,312],[3710,455,300]]){
-  const base=t=>t<.36?mix(y,y-8,t/.36):t<.61?mix(y-8,y-14,(t-.36)/.25):mix(y-14,y,(t-.61)/.39);
-  const eL=ri(16,30),eR=ri(16,30),bottom=y+96;
-  const tops=[],rows=[];
-  for(let yy=y-22;yy<bottom;){                                // courses at fixed heights, each its own stones
-   let h=ri(8,13),st=[],u=x-30-ri(0,20);
-   while(u<x+w+30){let sw=ri(8,32);st.push([u,sw,rnd(),ri(0,2)]);u+=sw}
-   rows.push([yy,h,st]);yy+=h;
-  }
-  for(let c=x-6;c<x+w+6;c++){
-   let t=clamp((c-x)/w),top=base(t)+R(5*fb(c/21,x*.13)+2*n(c/4,y));
-   if(c<x+eL)top+=R(((x+eL-c)/eL)**2*34+5*n(c/3,x));       // crumbling ends
-   if(c>x+w-eR)top+=R(((c-(x+w-eR))/eR)**2*34+5*n(c/3,x+1));
+  const base=t=>t<.36?mix(y,y-6,t/.36):t<.61?mix(y-6,y-10,(t-.36)/.25):mix(y-10,y,(t-.61)/.39);
+  const eL=ri(38,60),eR=ri(38,60),bottom=y+96,tops=[];
+  for(let c=x-8;c<x+w+8;c++){
+   let t=clamp((c-x)/w),top=base(t)+6+R(7*fb(c/17,x*.13)+3*n(c/5,y));
+   // the ends run all the way down to the frame edge in a slope (a mound, not a block)
+   if(c<x+eL)top+=R(((x+eL-c)/(eL+8))**1.5*(bottom-top)+4*n(c/3,x));
+   if(c>x+w-eR)top+=R(((c-(x+w-eR))/(eR+8))**1.5*(bottom-top)+4*n(c/3,x+1));
    tops.push([c,top]);
-   const tH=3+R(3*n(c/7,y+3));
    for(let yy=top;yy<bottom;yy++){
-    let d=yy-top,col;
-    if(d<tH)col=d==0&&n(c/3,y)>.4?turfLit:turf;
-    else{
-     let dd=d-tH,r=0;
-     while(r<rows.length-1&&rows[r+1][0]<=yy)r++;
-     let [ry,rh,st]=rows[r],q=0;
-     while(q<st.length-1&&st[q+1][0]<=c)q++;
-     let [sx,sw,h,off]=st[q],jx=c-sx,tr=yy-ry-off;
-     if(h<.15)col=soil;                                   // a stone fallen out: bare earth
-     else{
-      col=h<.58?faceA:faceB;
-      col=shade(col,R((h-.5)*5));
-      let cor=min(jx,sw-1-jx)+min(max(tr,0),rh-1-tr);      // distance to the nearest corner
-      if(tr<0||tr>=rh-1||jx==0||cor<2)col=jnt;           // joints, corners knocked off
-      else if(tr==0)col=hash(c,yy)<.12?turf:stoneTop;     // lit top edge, a little moss on it
-      else{                                               // each stone: lit upper-left, grey middle, dark lower-right
-       let g=(tr/rh)*.6+(jx/sw)*.4;
-       col=shade(col,g<.3?3:g>.7?-3:0);
-      }
-     }
-     col=shade(col,-R(min(8,dd*.09)));                    // darker towards the bottom of the frame
-    }
-    px(c,yy,col);
+    let d=yy-top,g=fb(c/13,yy/9);
+    let col=g>.55?soilB:soil;
+    if(d<2&&n(c/3,y)>.45)col=frondLit;                       // wet grass catching light on the rim
+    px(c,yy,shade(col,-R(min(6,d*.07))));                     // darker towards the frame edge
    }
   }
-  // overhanging sods and hanging roots under the turf lip
+  // roots hanging out of the turf, ferns and grass on the rim
   for(let [c,top] of tops){
-   if(rnd()<.07){
-    let k=ri(5,17),u=c;
-    for(let j=0;j<k;j++){u+=(rnd()-.5)*.9;px(u,top+4+j,root)}
-    px(u,top+4+k,pCrack);
-   }
-   if(rnd()<.05)ellipse(c,top+1,ri(2,4),1,turf);
-   if(rnd()<.1)grass(c,top+2,ri(5,14),true);
+   if(rnd()<.05){let k=ri(5,15),u=c;for(let j=0;j<k;j++){u+=(rnd()-.5)*.9;px(u,top+3+j,root)}px(u,top+3+k,crev)}
+   if(rnd()<.045)fern(c,top+2,ri(7,14),rnd()<.5?-1:1);
+   if(rnd()<.12)grass(c,top+2,ri(5,13),true);
   }
-  for(let i=0;i<w/40;i++){                                  // a few low shrubs on the lip
+  // a few boulders bedded in the crest, breaking the skyline of the slope (after the grass: they sit in front of it)
+  const nr=max(2,R(w/45));
+  for(let i=0;i<nr;i++){
    let [c,top]=tops[ri(eL,max(eL,tops.length-eR-1))];
-   pad(c,top-2,ri(4,8),ri(2,3));
+   rock(c,top+ri(1,3),ri(9,20),ri(8,13));
   }
  }
 }

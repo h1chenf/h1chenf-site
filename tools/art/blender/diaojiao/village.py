@@ -107,6 +107,24 @@ def stairs(B, rng, x0, x1, z0, z1):
         B.box("stone_dark", (run + 0.02, 1.4 - YF, zt + 9), (x0 + run * (i + 0.5), (1.4 + YF) / 2 - 0.1, zt - 0.14 - (zt + 9) / 2))
         if rng.random() < 0.4:
             kit.moss_clump(B, x0 + run * i, YF - 0.1, zt - 0.1, rng, n=2, size=0.06)
+    # 12-16：石阶底下原来只有每级一根一直插到画面底的方柱，像素化后两道堡坎中间夹出一根「带帽的柱子」
+    # （制作人问「到底是石头还是房子」）。这里接着两边堡坎的错缝条石砌下去，石阶只露出上面一级级的踏步。
+    # 用局部随机数，不碰主 rng（村子布局不变）。
+    r = random.Random(int(x0 * 1000) + 77)
+    yw = YF - 0.25
+    zz, row = z0 - 0.26, 0
+    while zz > z0 - 3.2:
+        hh = r.uniform(0.26, 0.36)
+        x = x0 - 0.3 - (r.uniform(0.2, 0.5) if row % 2 else 0.0)
+        while x < x1 + 0.3:
+            w = r.uniform(0.55, 1.15)
+            xa, xb = max(x, x0 - 0.3), min(x + w, x1 + 0.3)
+            if xb - xa > 0.08:
+                B.box("stone_dark", (xb - xa - 0.03, 0.5, hh - 0.03), ((xa + xb) / 2, yw + (r.random() - 0.5) * 0.06, zz - hh / 2),
+                      tint=(1 + (r.random() - 0.5) * 0.6) * max(0.45, 0.95 - 0.09 * row))
+            x += w
+        zz -= hh
+        row += 1
 
 
 def rail_h(B, rng, x0, x1, z, y, h=0.85, posts=None):
@@ -187,10 +205,12 @@ def sumeru(B, rng, x0, x1, y0, y1, z, h=0.3, mat="stone", tint=0.95):
 
 def spout(B, rng, x, z):
     """堡坎上的出水石嘴（螭首的土办法：一块挑出去的条石，嘴下常年一道水渍和苔）。"""
-    B.box("stone", (0.3, 0.7, 0.2), (x, YF - 0.65, z), tint=1.2)
-    B.box("stone", (0.22, 0.2, 0.12), (x, -3.62, z + 0.08), tint=1.35)
-    B.box("water", (0.07, 0.02, 1.5), (x, -3.5, z - 0.85), tint=0.45)
-    B.box("moss", (0.5, 0.04, 1.1), (x, YF - 0.52, z - 0.75), tint=0.8)
+    # 12-16：原来嘴下一条 0.5 宽、1.1 高的苔带加一道 1.5 米水痕，像素化后读成一根带帽的小柱子（像房子）。
+    # 改成：挑出去的石嘴压薄，嘴上一个黑洞，嘴下一道细水痕和一小片湿苔，一看就是墙上的出水口。
+    B.box("stone", (0.26, 0.6, 0.13), (x, YF - 0.65, z), tint=1.1)
+    B.box("dark_in", (0.1, 0.02, 0.05), (x, YF - 0.96, z + 0.0))
+    B.box("water", (0.035, 0.02, 0.9), (x, YF - 0.56, z - 0.52), tint=0.4)
+    B.box("moss", (0.28, 0.04, 0.42), (x, YF - 0.52, z - 0.3), tint=0.6)
     kit.moss_clump(B, x, YF - 0.55, z - 0.15, rng, n=4, size=0.08)
 
 
@@ -972,10 +992,14 @@ def build(rng):
     for (x, zt) in ((0.6, Z_B), (34.8, Z_C), (38.8, Z_C)):
         bamboo(BK, rng, x, 9.9, zt + 3.0, n=6, h=4.2, lean=rng.choice((-1, 1)))
 
-    # ---- 前景：坡下人家探上来的屋顶和竹梢（压在街面以下，不挡路）
+    # ---- 前景：竹梢（压在街面以下，不挡路）
+    # 12-16：原来这里还有三片「坡下人家探上来的屋顶」。只露一截黑屋面、一排瓦当和一个脊花，
+    # 压在路基堡坎前面，看着像半截没盖完的房子（制作人：「到底是石头还是房子」）。屋顶拿掉了。
+    # 照样在一个不出图的 Builder 里搭一遍，只为把主 rng 消耗掉，后面的竹子、树枝位置一点不变。
+    gone = kit.Builder("gone")
     for (xa, xb, zt, dc) in ((6.2, 11.8, Z_B, 0.5), (23.3, 26.6, Z_B, 0.7), (33.2, 38.6, Z_C, 0.4)):
-        zr = kit.roof(FG, xa, xb, -9.5, -6.5, zt - 2.1, 0.45, rng, decay=dc, upturn=0.6)
-        ridge_crest(FG, rng, xa + 0.2, xb - 0.2, -6.5, zr)
+        zr = kit.roof(gone, xa, xb, -9.5, -6.5, zt - 2.1, 0.45, rng, decay=dc, upturn=0.6)
+        ridge_crest(gone, rng, xa + 0.2, xb - 0.2, -6.5, zr)
     bamboo(FG, rng, 13.4, -7.5, Z_B - 6.5, n=6, h=6.3, lean=-1)
     bamboo(FG, rng, 27.6, -7.5, Z_B - 6.6, n=5, h=6.2, lean=1)
     # 画面上沿：左上角垂下来一枝老树（一根主枝、几根细枝，叶子一小簇一小簇往下坠）
