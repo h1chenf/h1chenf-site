@@ -130,10 +130,13 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--band", type=int, default=24, help="遮罩边界两侧各多少像素按明度重新描边（整屏的画）")
     ap.add_argument("--band-center", type=int, default=32, help="同上，B1 那块")
+    ap.add_argument("--in-gap", type=float, default=0.45, help="遮罩里侧：比身后的雾暗不到这么多档的，算漏出来的远景")
+    ap.add_argument("--far-match", type=float, default=40.0, help="被挡住的远景，多大尺度以上的明暗跟着看得见的远景走（像素）")
     ap.add_argument("--junk", type=float, default=99.0, help="远景板上被近层盖住的地方，比周围暗多少档算暗渣（默认不清）")
     ap.add_argument("--v-near", type=float, default=2.3, help="比这暗的算近处")
     ap.add_argument("--v-far", type=float, default=3.5, help="比这亮的算远景")
     ap.add_argument("--seam", type=int, default=28, help="B1 那块贴进整屏时边上羽化多少像素")
+    ap.add_argument("--seam-reach", type=float, default=140.0, help="四周往中间那块的明暗上靠，影响到多远（像素）")
     ap.add_argument("--tower", help="可选：画好的针塔（Qwen 在整幅画里重画的那张，B1 取景；或者只画了塔周围一块，配 --tower-box）")
     ap.add_argument("--tower-box", default="0,0,1536,768", help="--tower 那张画盖住 B1 取景里的哪一块：x0,y0,x1,y1")
     ap.add_argument("--tower-in", help="送去画塔的那张输入图（和 --tower 同一块），用来把明暗对齐")
@@ -149,10 +152,24 @@ def main():
     box = (B1_X0, B1_Y0, B1_X0 + 1536, B1_Y0 + 768)
     if a.center:
         c = np.asarray(Image.open(a.center).convert("RGB").resize((1536, 768), Image.LANCZOS)).astype(np.float32)
+        # 四周是 Qwen 另画的，明暗和中间那块不会正好一样（比如下面的挡墙比 B1 的亮）：
+        # 按中间那块边上的大块明暗给四周乘一个渐变的系数，离得越远改得越少，接缝处就不会有一条明暗的坎
+        lo = lambda im: np.asarray(Image.fromarray(np.clip(im, 0, 255).astype(np.uint8)).resize((96, 48), Image.BILINEAR).filter(ImageFilter.GaussianBlur(2))).astype(np.float32)
+        g = (lo(c) + 6.0) / (lo(paint[box[1]:box[3], box[0]:box[2]]) + 6.0)
+        g = np.asarray(Image.fromarray(np.clip(g * 100, 0, 255).astype(np.uint8)).resize((1536, 768), Image.BILINEAR)).astype(np.float32) / 100.0
+        gf = np.ones((CH, CW, 3), np.float32)
+        gf[box[1]:box[3], box[0]:box[2]] = g
+        inb0 = np.zeros((CH, CW), bool)
+        inb0[box[1]:box[3], box[0]:box[2]] = True
+        gf = fill_holes(gf * 100.0, inb0) / 100.0
+        yy, xx = np.mgrid[0:CH, 0:CW]
+        dist = np.hypot(np.maximum(np.maximum(box[0] - xx, xx - box[2]), 0), np.maximum(np.maximum(box[1] - yy, yy - box[3]), 0))
+        paint *= 1.0 + (gf - 1.0) * np.exp(-dist / a.seam_reach)[..., None]
         w = feather_rect(768, 1536, a.seam)[..., None]
         paint[box[1]:box[3], box[0]:box[2]] = paint[box[1]:box[3], box[0]:box[2]] * (1 - w) + c * w
         n3, _, _ = load_mask(masks / "遮罩_推近.png", (1536, 768), (0, 60, 1920, 1020))
         near3d[box[1]:box[3], box[0]:box[2]] = n3
+    Image.fromarray(np.clip(paint, 0, 255).astype(np.uint8), "RGB").save(out / "whole.png")      # 拼好的整幅画（没切层），留着出“只有远景”的输入和对照
     v = value(paint)
     # 边界两侧多宽算“说不准”：Qwen 照结构图画的地方偏差小；B1 那块是先有画、后搭的 3D，偏差大一点
     sure_near = grow(near3d, -a.band)
@@ -162,14 +179,14 @@ def main():
         inb[box[1]:box[3], box[0]:box[2]] = True
         sure_near = np.where(inb, grow(near3d, -a.band_center), sure_near)
         sure_far = np.where(inb, ~grow(near3d, a.band_center), sure_far)
-    alpha = np.clip((a.v_far - v) / (a.v_far - a.v_near), 0, 1)
+    # 遮罩外侧的这一圈：够暗才算近处（远山再暗也比近处亮一截）。
+    # 遮罩里侧的这一圈：湿瓦、水面会反天光，不能按“亮就是远景”切；只有亮到和身后那片雾差不多的才算漏出来的远景。
+    bg_v = value(np.clip(fill_holes(paint, sure_far), 0, 255))
+    a_out = np.clip((a.v_far - v) / (a.v_far - a.v_near), 0, 1)
+    a_in = np.clip((bg_v - a.in_gap - v) / 0.8, 0, 1)
+    alpha = np.where(near3d, a_in, a_out)
     alpha = np.where(sure_near, 1.0, np.where(sure_far, 0.0, alpha)).astype(np.float32)
     alpha = np.asarray(Image.fromarray((alpha * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.8))).astype(np.float32) / 255.0
-    # 近层的颜色：透明的地方也填上近处的颜色（防止缩放时边上渗进亮色）
-    near_rgb = fill_holes(paint, alpha > 0.6)
-    near = np.dstack([np.where(alpha[..., None] > 0.6, paint, near_rgb), alpha * 255.0])
-    Image.fromarray(np.clip(near, 0, 255).astype(np.uint8), "RGBA").save(out / "near.png")
-
     # 远景板。看得见的远景以整屏的画为准（原样保留）；近层盖住的地方用“只有远景”的那张画，没有就用周围颜色抹平。
     # 看得见的范围往里收 8 像素再算，免得近处东西的暗边留在远景板上（镜头一平移就是一圈鬼影）。
     seen = grow(alpha < 0.02, -8)
@@ -186,21 +203,35 @@ def main():
     if a.far or a.farc:
         # 两张画的明暗不会完全一样：把“只有远景”那张的大块明暗往整屏的画上靠（只动低频，不动笔触）
         small = (CW // 8, CH // 8)
-        d = np.asarray(Image.fromarray(np.clip(fill_holes(paint - far + 128.0, seen), 0, 255).astype(np.uint8)).resize(small, Image.BILINEAR)
-                       .filter(ImageFilter.GaussianBlur(6)).resize((CW, CH), Image.BILINEAR)).astype(np.float32) - 128.0
+        # （被挡住的地方没有原画可比，就和“周围颜色抹平”的那张比：大块明暗跟着看得见的远景走，细节留“只有远景”那张的）
+        d = np.asarray(Image.fromarray(np.clip(flat - far + 128.0, 0, 255).astype(np.uint8)).resize(small, Image.BILINEAR)
+                       .filter(ImageFilter.GaussianBlur(a.far_match / 8.0)).resize((CW, CH), Image.BILINEAR)).astype(np.float32) - 128.0
         far = far + d
         # “只有远景”的画在近处东西原来的位置偶尔会留一点暗渣：比周围抹平的颜色暗很多的，换成抹平的颜色
         junk = (~seen) & (value(np.clip(far, 0, 255)) < value(np.clip(flat, 0, 255)) - a.junk)
         jw = np.asarray(Image.fromarray((junk * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(4))).astype(np.float32)[..., None] / 255.0
         far = far * (1 - jw) + flat * jw
-    far = far * (1 - vis) + paint * vis
-    Image.fromarray(np.clip(far, 0, 255).astype(np.uint8), "RGB").save(out / "far.png")
+    far = np.clip(far * (1 - vis) + paint * vis, 0, 255)
+
+    # 近层的颜色：解出来，使“近层叠在远景板上”正好等于原画（镜头不动时和画一模一样；一平移，露出来的是干净的远景）。
+    # 透明度不够就解不出来（近层的颜色得比纯黑更黑、或比纯白更白才凑得上）：这种像素把透明度提到刚好够
+    need = np.max(np.where(paint < far, (far - paint) / np.maximum(far, 1.0), (paint - far) / np.maximum(255.0 - far, 1.0)), axis=-1)
+    alpha = np.where((alpha < 0.15) & (need < 0.15), 0.0, np.maximum(alpha, np.minimum(need + 0.01, 1.0)))
+    al = alpha[..., None]
+    near_rgb = np.clip((paint - (1 - al) * far) / np.maximum(al, 1e-3), 0, 255)
+    # 近层全透明的像素，远景板就该是原画那个颜色
+    far = np.where(al < 0.02, paint, far)
+    # 全透明的地方也填上近处的颜色（防止缩放时边上渗进别的颜色）
+    near_rgb = np.where(al > 0.02, near_rgb, fill_holes(near_rgb, alpha > 0.6))
+    Image.fromarray(np.clip(np.dstack([near_rgb, alpha * 255.0]), 0, 255).astype(np.uint8), "RGBA").save(out / "near.png")
+    Image.fromarray(far.astype(np.uint8), "RGB").save(out / "far.png")
+    err = np.abs(paint - (al * near_rgb + (1 - al) * far)).mean()
     meta = {"canvas": [CW, CH], "px_per_m": PXM, "view_w_m": VIEW_W, "b1_box": list(box), "game_feet_row": game_feet_row(),
-            "near_cover": float((alpha > 0.5).mean())}
+            "near_cover": float((alpha > 0.5).mean()), "recompose_err": float(err)}
     if a.tower and a.tower_mask:
         meta["tower"] = cut_tower(a, out)
     json.dump(meta, open(out / "layers.json", "w"), indent=1)
-    print("near.png far.png ->", out, "| B1 在画布上", box, "| 近层占", round(float((alpha > 0.5).mean()) * 100, 1), "%")
+    print("near.png far.png ->", out, "| B1 在画布上", box, "| 近层占", round(float((alpha > 0.5).mean()) * 100, 1), "% | 两层叠回去和原画平均差", round(float(err), 2), "/255")
 
 
 if __name__ == "__main__":

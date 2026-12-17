@@ -560,10 +560,15 @@ func _process(delta: float) -> void:
 	if auto_play:
 		if demo_cam:
 			zoom_t = smoothstep(0.0, 1.0, clamp(0.5 - 0.75 * cos(clock * TAU / 12.0), 0.0, 1.0))
-			cam_x = 0.7 * sin(clock * TAU / 6.0) * (1.0 - zoom_t)      # 拉远时左右晃一下，看得出远近层的视差
+			# 左右晃一下，看得出远近层的视差。画层模式下这一屏只画了游戏镜头那么宽，所以推近了才晃
+			cam_x = 0.7 * sin(clock * TAU / 6.0) * (zoom_t if painted else 1.0 - zoom_t)
 		else:
 			cam_x += (Input.get_axis("ui_left", "ui_right")) * 4.0 * delta
 			zoom_t = clamp(zoom_t + Input.get_axis("ui_down", "ui_up") * delta, 0.0, 1.0)
+		if painted:      # 镜头不能平移出画好的范围
+			var vw: float = lerp(float(S["cam"]["view_w_game"]), float(S["cam"]["view_w_duel"]), zoom_t)
+			var lim: float = (float(S["cam"]["view_w_game"]) - vw) * 0.5
+			cam_x = clampf(cam_x, -lim, lim)
 		var a: Dictionary = hero_meta["anims"][hero_anim]
 		hero_t += delta
 		var step := 1.0 / float(a["fps"])
@@ -687,7 +692,8 @@ func capture(dir: String) -> void:
 		["L6_游戏镜头_不过后期", 0.0, 0.0, "idle", 4, false],
 	]
 	if painted:
-		shots[5] = ["L6_推近_镜头右移0.3米", 1.0, 0.3, "idle", 4, true]
+		shots[4] = ["L5_推近_镜头左移0.6米", 1.0, -0.6, "idle", 4, true]
+		shots[5] = ["L6_推近_镜头右移0.6米", 1.0, 0.6, "idle", 4, true]
 		shots.append(["L7_推近_只有画层", 1.0, 0.0, "idle", 4, true])
 	for s in shots:
 		if s[0].begins_with("L7"):       # 只留画层：不画角色、雨、雾、塔，用来和参考图逐像素比
