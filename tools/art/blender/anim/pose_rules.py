@@ -7,6 +7,7 @@
 m 是量出来的数（前倾、拧转、沉胯、手腕离额头多远、副手、刀和地面的夹角……），fails 是没过的条目。
 kind：pre 蓄势 / hit 爆发 / over 过冲 / rest 收刀或衔接 / land 下劈落地 / fall 空中下坠（刀还藏着）。
 free：这一招有意不守的条目（用户在逐招规格里点名的），目前只有 "shoulder"。
+姿势里写 back=True = 这一拍敌人在身后（回马回身出刀），前倾改按“朝出刀的方向压”来量。
 shot：这一拍渲出来的图（hero_render.render 的 ids、info）和地面在第几行，查“刀被身子挡住”要用。
 
 第二版之后（用户 13:33Z 的第三版手术单）加的红线：
@@ -59,6 +60,8 @@ def check(R, pose: dict, kind: str, on_ground: bool, free=(), shot=None):
 
     m = {}
     m["lean"] = 90.0 - (pose["spine"] + pose["chest"]) / 2.0 - pose.get("tilt", 0.0)
+    if pose.get("back"):            # 这一拍敌人在身后（回马）：前倾按“朝出刀的方向压”算
+        m["lean"] = -m["lean"]
     m["twist"] = pose.get("twist", 0.0)
     forehead = head("head") + (tail("head") - head("head")) * 0.62
     m["wrist_below_forehead"] = (forehead - head("hand_n")).dot(up)

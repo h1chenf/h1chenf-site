@@ -1,6 +1,7 @@
 """主角刀谱的关键姿势 · 第六版（12-17）。第三版按用户 13:33Z 的手术单返工，第四版对照九格参考图收尾，
 第六版并进 Gemini 第五版（分支 gemini/blade-poses-v5）里更好的五处：惊鸿爆发、穿林蓄势、掠影爆发、
-回马压低上身、踏云二爆发；其余仍是第四版，折竹和断岳锁版不动，副手摆法不变。
+踏云二爆发；其余仍是第四版，折竹和断岳锁版不动，副手摆法不变。
+第七版重摆回马前三拍（用户说第六版“像站着”）：两脚踩住不动只换重心，刹住是前弓步、出刀是朝身后的侧弓步。
 
 每一招只写几拍“极致姿势”：蓄势 → 爆发（判定那一拍）→ 过冲 → 收刀。中间不补匀速过渡帧。
 角度约定见 planar_pose.py 和 moves_hero.py 文件头。
@@ -201,29 +202,31 @@ LUEYING = [
 ]
 
 # ---------------------------------------------------------------- 8 回马（滑步反击 · 反手快削）
-# 刹步：重心坐在弯着的后腿（左）上，前腿（右）蹬直当刹车。和穿林的弓步正好反过来。
+# 两只脚从头到尾踩在同一处（顺着滑步一起往前蹭），只换重心：
+# 刹住 = 左脚在前的低弓步，重心压在前腿上吃住冲势，上身拧紧；
+# 出刀 = 整个人朝握刀一侧转开（胸口转向镜头），重心甩回右腿压成侧弓步、左腿蹬直，上身跟着刀压向身后。
+# back=True = 这一拍敌人在身后，前倾按“朝出刀的方向压”算。
 HUIMA = [
-    # 滑步刹住：胯横过来朝着镜头、两膝外撑，后背转向敌人，右手横到左胸前，刀斜指身前
-    ("刹住", P(spine=60, chest=52, neck=65, head=80, twist=40, hip_twist=-30, support="f",
-               uarm_n=-46, farm_n=4, sword=24, uarm_n_z=-25, farm_n_z=-30, sword_z=-6,
-               uarm_f=-92, farm_f=-24, uarm_f_z=-6,
-               thigh_f=-156, shin_f=-98, foot_f=0, thigh_n=-32, shin_n=-58,
-               root=(0.0, 0.0), drag=-24, flare=8), "pre"),
-    # 反手抽斩一整圈：刀从身前贴着镜头这一侧抽到身后，胸口整个拧开，
-    # 手臂和刀在肩的高度拉成一条长线探出后背外沿（参考图第 7 格）
-    # （第六版：上身从倾 23° 压到 33°，取自 Gemini 第五版）
-    ("爆发", P(spine=60, chest=54, neck=66, head=80, twist=-50, hip_twist=-34, support="f", head_yaw=-50,
+    # 滑步刹住：左腿在前屈膝吃住冲势，右腿在后蹬直；右肩拧到前面，右手横到左肋前，刀平指身前
+    ("刹住", P(spine=56, chest=48, neck=62, head=80, twist=44, hip_twist=10, support="f",
+               uarm_n=-50, farm_n=-4, sword=12, uarm_n_z=-25, farm_n_z=-30, sword_z=-6,
+               uarm_f=-96, farm_f=-30, uarm_f_z=-6,
+               thigh_f=-22, shin_f=-98, foot_f=0, thigh_n=-138, shin_n=-142, foot_n=-30,
+               root=(0.20, 0.0), drag=-24, flare=8), "pre"),
+    # 反手抽斩：重心甩回右腿，右膝朝身后打开压成侧弓步（小腿上端往后倒），左腿蹬直；
+    # 胸口转向镜头，上身和头都压向身后，手臂和刀在肩的高度拉成一条长线（参考图第 8 格）
+    ("爆发", P(spine=108, chest=114, neck=108, head=100, twist=-50, hip_twist=-60, head_yaw=-60, back=True,
                uarm_n=174, farm_n=176, sword=178, uarm_n_z=12, farm_n_z=14, sword_z=16, sword_roll=70,
-               uarm_f=-72, farm_f=-84, uarm_f_z=-10,
-               thigh_f=-158, shin_f=-100, foot_f=0, thigh_n=-28, shin_n=-54,
-               root=(0.10, 0.0), drag=20, flare=10), "hit"),
-    # 顺势带肩收腕：肘弯回来，刀还在肩的高度往后上方扬着，不往屁股后面掉
-    ("过冲", P(spine=64, chest=58, neck=70, head=82, twist=-50, hip_twist=-36, support="f", head_yaw=-30,
+               uarm_f=-52, farm_f=-118, uarm_f_z=-10,
+               thigh_n=-160, shin_n=-72, foot_n=180, thigh_f=-36, shin_f=-40, foot_f=0,
+               root=(-0.10, 0.0), drag=20, flare=10), "hit"),
+    # 顺势带肩收腕：肘弯回来，刀还在肩的高度往后上方扬着，不往屁股后面掉；下盘不动
+    ("过冲", P(spine=104, chest=108, neck=104, head=98, twist=-50, hip_twist=-62, head_yaw=-40, back=True,
                uarm_n=-168, farm_n=156, sword=162, uarm_n_z=14, farm_n_z=16, sword_z=18, sword_roll=70,
-               uarm_f=-76, farm_f=-88, uarm_f_z=-10,
-               thigh_f=-156, shin_f=-100, foot_f=0, thigh_n=-30, shin_n=-56,
-               root=(0.12, 0.0), drag=-10, flare=8), "over"),
-    ("收刀", LOW(root=(0.12, 0.0), thigh_n=-44, shin_n=-104, thigh_f=-104, shin_f=-140), "rest"),
+               uarm_f=-56, farm_f=-120, uarm_f_z=-10,
+               thigh_n=-158, shin_n=-74, foot_n=180, thigh_f=-38, shin_f=-42, foot_f=0,
+               root=(-0.08, 0.0), drag=-10, flare=8), "over"),
+    ("收刀", LOW(root=(0.10, 0.0), thigh_n=-44, shin_n=-104, thigh_f=-104, shin_f=-140), "rest"),
 ]
 
 # ---------------------------------------------------------------- 9 踏云二连（空中攻击 ×2）
