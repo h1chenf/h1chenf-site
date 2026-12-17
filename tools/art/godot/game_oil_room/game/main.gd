@@ -145,6 +145,12 @@ func _ready() -> void:
 		var st: Node = SelfTest.new()
 		st.main = self
 		add_child(st)
+	var li: int = args.find("--lighttest")     # 12-17 云端量跟着主角的那团光（oil/light_test.gd）
+	if li >= 0:
+		var lt: Node = load("res://oil/light_test.gd").new()
+		lt.main = self
+		lt.dir = args[li + 1] if li + 1 < args.size() else "user://lighttest"
+		add_child(lt)
 	var oi: int = args.find("--oiltest")       # 12-17 云端看残亭过场用（oil/oil_test.gd）
 	if oi >= 0:
 		var ot: Node = load("res://oil/oil_test.gd").new()

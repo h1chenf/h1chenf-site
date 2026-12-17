@@ -10,6 +10,9 @@ extends Node3D
 ##         （oil/art/hero，tools/art/blender/oil/bake_hero_hd.py + pack_hero_game.py），刀光也是同一个月牙。
 ##   镜头：进门是游戏镜头（屏宽 18.8 米，主角 1/6 屏高，和像素房间里一样大）；走近鹤，慢慢推到参考图 B1 的取景（9.33 米宽）。
 ##   鹤：只会站着，挨刀抖一下（crane_target.gd），还没有招式和血。
+##   跟着主角的光（12-17）：从主角背后照亮他身后的雾和墙（shaders/hero_light），剪影描一圈细边光（ink_figure 的 rim_light）。
+##         亮多少按他背后有多暗自动算（painted/value.png 是画层的明度小图）：规范 docs/08 §2.1 要求主角背后比主角亮 2 档以上，
+##         亮雾前只留一点点，黑石墙前加到够为止，有封顶。
 ## 坐标：像素世界 34.29px = 1 米；这一屏的左边（游戏镜头时）在像素世界 x = X0_PX，地面 y = GROUND_PX。
 
 const ArtCache: GDScript = preload("res://art_cache.gd")
@@ -27,6 +30,21 @@ const CRANE_GAP: float = 1.3               # 主角最多走到离鹤这么近�
 const CAM_FOLLOW: float = 0.2              # 推近后镜头跟主角走多少
 const EDGE_KEEP: float = 1.5              # 推近时主角离画面左右边至少留这么多米
 const PAN_MAX: float = 0.6                 # 推近后镜头最多左右平移多少米：再多，远景板被挡住的地方会露出 Qwen 没去干净的淡影
+# 跟着主角的光（明度 V = CIE L*/10，同规范 docs/08 §2.1 的 0–10 灰阶）
+const LIGHT_TARGET_V: float = 3.1          # 主角背后（贴着剪影那一圈）至少要到的明度：裸影 V≈0.3，规范要亮 2 档以上；量的是偏暗那三成，再留 0.8 给更暗的缝
+const LIGHT_BASE_DV: float = 0.25          # 背后本来就够亮时也留这么一点（“始终有一团很淡的光”）
+const LIGHT_MAX_DV: float = 2.6            # 最多提亮几档（封顶，不变成打手电）
+const LIGHT_CHEST_M: float = 0.95          # 光心在离地多高（胸口）
+const LIGHT_INNER_M: Vector2 = Vector2(0.42, 1.0)   # 满强度的竖椭圆（米）：正好包住一个人，剪影边上那一圈都照到
+const LIGHT_SPREAD: float = 2.4            # 往外到几倍收到 0（横 1 米、竖 2.4 米）
+const LIGHT_FLOOR_M: float = 0.35          # 脚底往下这么深收到一半，地面不照出亮斑
+const LIGHT_TINT: Color = Color(0.88, 0.93, 1.0)    # 冷灰雨雾色（色板 rain_mist_bg 的色相，饱和压低）
+const LIGHT_HAZE: float = 0.75             # 要补的那几档里，多少交给“加一层淡光”（雾里的散射，会让石头发灰），其余交给石面接光
+const SURF_GAIN: float = 2.6               # 石面接光：正对着光、离光不远的石面在线性空间里最多乘 1 + 2.6（背后越亮越少，跟着 light_dv）
+const SURF_R_M: float = 2.2                # 离光多远石面收到不受光（米）
+const SURF_BACK_M: float = 0.3             # 光心在主角身后多少米（往墙那边一点，前面的地面少照）
+const INK_PLAYER: Color = Color(0.045, 0.048, 0.060)    # 色板 ink_player，裸影主体 V≈0.3（规范 0.2–0.8）
+const RIM_LIGHT: float = 1.0               # 剪影边缘光强度（ink_figure 的 rim_light）；颜色 V≈8.2，规范 7.5–8.8
 
 var X0_PX: float = 4700.0                  # 这一屏左边在像素世界的 x（room.gd 按 rooms.gd 的 oil_x0 给）
 var GROUND_PX: float = 330.0
@@ -67,12 +85,20 @@ var hero_mats: Dictionary = {}
 var _anim: String = ""
 var _noise: Texture2D
 var _slash_mat: ShaderMaterial
+var light: ColorRect
+var _light_mat: ShaderMaterial
+var _near_mat: ShaderMaterial              # 近层画（石面接光在它的 shader 里）
+var _vmap: Image                           # 画层明度小图（游戏镜头取景，每格 L*）
+var _game_inv: Transform3D                 # 游戏镜头（不推近、不平移）的世界 → 镜头
+var _t0: float = 0.1
+var bg_v: float = 5.0                      # 主角背后现在有多亮（V）
+var light_dv: float = LIGHT_BASE_DV        # 光现在提亮几档（平滑过的）
 
 
 ## 这一屏要用的全部图（rooms.gd 的 art_of 用它：走近门口时 art_cache 在后台先解好）。
 static func art_list() -> PackedStringArray:
 	var names: PackedStringArray = PackedStringArray([
-		"oil/art/painted/far", "oil/art/painted/near", "oil/art/painted/tower",
+		"oil/art/painted/far", "oil/art/painted/near", "oil/art/painted/tower", "oil/art/painted/geo",
 		"oil/art/brush_albedo", "oil/art/brush_noise", "oil/art/rain_far", "oil/art/rain_near",
 		"oil/art/crane", "oil/art/crane_mask"])
 	var meta: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://oil/art/hero/hero.json"))
@@ -152,6 +178,10 @@ func _ready() -> void:
 	hero_meta = _json("hero/hero.json")
 	crane_meta = _json("crane.json")
 	_noise = tex("brush_noise")
+	_vmap = Image.load_from_file(ArtCache.path_of(ART + "painted/value"))
+	var gc: Dictionary = S["cam"]
+	_t0 = float(gc["view_w_game"]) / (2.0 * float(gc["dist"])) * SH / SW
+	_game_inv = Transform3D(Basis.from_euler(Vector3(deg_to_rad(-float(gc["pitch_deg"])), 0, 0)), B(0, -gc["dist"], gc["z"])).affine_inverse()
 
 	cam = Camera3D.new()
 	add_child(cam)
@@ -190,11 +220,17 @@ func _build_cards() -> void:
 	var order: int = 0
 	for cfg: Array in cards:
 		var m: ShaderMaterial = ShaderMaterial.new()
-		m.shader = preload("res://oil/shaders/paint_card.gdshader")
+		m.shader = preload("res://oil/shaders/paint_card_lit.gdshader") if cfg[0] == "near" else preload("res://oil/shaders/paint_card.gdshader")
 		m.set_shader_parameter("tex", tex("painted/" + str(cfg[0])))
-		m.set_shader_parameter("use_alpha", cfg[2])
+		if cfg[0] != "near":
+			m.set_shader_parameter("use_alpha", cfg[2])
 		m.render_priority = order
 		order += 1
+		if cfg[0] == "near":                   # 近层带透明边，石面接光
+			m.set_shader_parameter("geo_tex", tex("painted/geo"))
+			m.set_shader_parameter("tan_xy", Vector2(_t0 * SW / SH, _t0))
+			m.set_shader_parameter("light_r", SURF_R_M)
+			_near_mat = m
 		var d: float = cfg[1]
 		var r: Rect2 = cfg[3]
 		add_child(quad(screen_to_world(r.position.x, r.position.y, d), screen_to_world(r.end.x, r.position.y, d),
@@ -301,6 +337,10 @@ func _build_2d() -> void:
 	root2d = Node2D.new()
 	root2d.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	ui.add_child(root2d)
+	light = _full_rect(preload("res://oil/shaders/hero_light.gdshader"))
+	_light_mat = light.material
+	_light_mat.set_shader_parameter("noise_tex", _noise)
+	root2d.add_child(light)                # 最先画：在雨、鹤、主角下面，只照他身后的东西
 	var rain_shader: Shader = preload("res://oil/shaders/rain.gdshader")
 	var rain_far: ColorRect = _full_rect(rain_shader)
 	var rm: ShaderMaterial = rain_far.material
@@ -332,7 +372,7 @@ func _build_2d() -> void:
 	cm.set_shader_parameter("rgb_is_normal", false)
 	cm.set_shader_parameter("keep_shading", 0.30)
 	cm.set_shader_parameter("edge_range", 24.0)
-	cm.set_shader_parameter("edge_eat", 3.0)
+	cm.set_shader_parameter("edge_eat", 1.0)          # 12-17 新鹤（濡墨鹤线程换的）：边少吃一点
 	cm.set_shader_parameter("rim_px", 6.0)
 	cm.set_shader_parameter("rim_amount", 0.14)
 	cm.set_shader_parameter("noise_scale", 0.005)
@@ -401,6 +441,8 @@ func _hero_mat(anim: String) -> ShaderMaterial:
 	m.set_shader_parameter("edge_eat", 4.8)
 	m.set_shader_parameter("rim_px", 6.0)
 	m.set_shader_parameter("noise_scale", 0.005)
+	m.set_shader_parameter("rim_light", RIM_LIGHT)
+	m.set_shader_parameter("ink", Vector3(INK_PLAYER.r, INK_PLAYER.g, INK_PLAYER.b))
 	hero_mats[anim] = m
 	return m
 
@@ -467,6 +509,16 @@ func layout_overlay() -> void:
 	for n: Sprite2D in [hero, slash]:
 		n.position = hf
 		n.scale = Vector2(s * face, s)
+	_light_mat.set_shader_parameter("center", project(B(hero_x, py, hero_z + LIGHT_CHEST_M)))
+	_light_mat.set_shader_parameter("inner", LIGHT_INNER_M * ppm)
+	_light_mat.set_shader_parameter("spread", LIGHT_SPREAD)
+	_light_mat.set_shader_parameter("floor_y", hf.y)
+	_light_mat.set_shader_parameter("floor_px", LIGHT_FLOOR_M * ppm)
+	var add: float = _srgb_of_v(bg_v + maxf(light_dv * LIGHT_HAZE, LIGHT_BASE_DV)) - _srgb_of_v(bg_v)
+	_light_mat.set_shader_parameter("add_color", Vector3(LIGHT_TINT.r, LIGHT_TINT.g, LIGHT_TINT.b) * add)
+	_near_mat.set_shader_parameter("light_v", _game_inv * B(hero_x, py + SURF_BACK_M, hero_z + LIGHT_CHEST_M))
+	_near_mat.set_shader_parameter("light_gain", SURF_GAIN * light_dv / LIGHT_MAX_DV if player != null else 0.0)
+	light.visible = player != null
 	hero_refl.position = hr
 	hero_refl.scale = Vector2(s * face, s)
 	var cs: float = ppm / float(crane_meta["px_per_m"])
@@ -529,12 +581,57 @@ func _process(delta: float) -> void:
 	drop_t = fmod(drop_t + delta, 1.4)
 	crane_hit = maxf(crane_hit - delta * 3.5, 0.0)
 	_sync_hero()
+	_measure_bg(delta)
 	step_camera(delta)
 	layout_overlay()
+
+
+## 明度 V（0–10，= L*/10）→ sRGB 灰度
+static func _srgb_of_v(v: float) -> float:
+	var l: float = clampf(v * 10.0, 0.0, 100.0)
+	var y: float = pow((l + 16.0) / 116.0, 3.0) if l > 8.0 else l / 903.3
+	return 12.92 * y if y <= 0.0031308 else 1.055 * pow(y, 1.0 / 2.4) - 0.055
+
+
+## 世界坐标 → 游戏镜头（不推近、不平移）下的屏幕像素；画层就是按这个取景画的，明度小图也是。
+func _game_px(p: Vector3) -> Vector2:
+	var v: Vector3 = _game_inv * p
+	return Vector2((1.0 + (v.x / -v.z) / (_t0 * SW / SH)) * 0.5 * SW, (1.0 - (v.y / -v.z) / _t0) * 0.5 * SH)
+
+
+## 主角背后有多暗：沿光的满强度椭圆（正好包住人）和它外面一点的两圈，查画层明度小图，
+## 脚底以下的点不算（那是地面，不是“背后”），取偏暗的那三成（最暗的一侧也要看得清）。
+## 然后算光要提亮几档：背后不到 LIGHT_TARGET_V 就补到够，最少 LIGHT_BASE_DV，最多 LIGHT_MAX_DV；慢慢跟，不跳。
+func _measure_bg(delta: float, snap: bool = false) -> void:
+	if _vmap == null:
+		return
+	var py: float = S["play_y"]
+	var vals: PackedFloat32Array = PackedFloat32Array()
+	var w: int = _vmap.get_width()
+	var h: int = _vmap.get_height()
+	for k_r: float in [0.9, 1.2]:
+		var r: Vector2 = LIGHT_INNER_M * k_r
+		for k: int in 16:
+			var a: float = TAU * float(k) / 16.0
+			var up: float = LIGHT_CHEST_M + sin(a) * r.y
+			if up < 0.05:
+				continue
+			var g: Vector2 = _game_px(B(hero_x + cos(a) * r.x, py, hero_z + up))
+			var ix: int = int(g.x / SW * float(w))
+			var iy: int = int(g.y / SH * float(h))
+			if ix >= 0 and iy >= 0 and ix < w and iy < h:
+				vals.append(_vmap.get_pixel(ix, iy).r * 10.0)
+	if vals.is_empty():
+		return
+	vals.sort()
+	bg_v = vals[int(float(vals.size()) * 0.3)]
+	var need: float = clampf(LIGHT_TARGET_V - bg_v, LIGHT_BASE_DV, LIGHT_MAX_DV)
+	light_dv = need if snap else lerpf(light_dv, need, 1.0 - exp(-delta * 3.0))
 
 
 ## main.gd 换进这个房间时调：镜头直接到主角现在的位置该有的取景，不滑过去。
 func snap_to_player() -> void:
 	_sync_hero()
+	_measure_bg(0.0, true)
 	step_camera(0.0, true)
 	layout_overlay()

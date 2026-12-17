@@ -413,7 +413,11 @@ func _ready() -> void:
 	var j := args.find("--structure")
 	var jt := args.find("--tower")
 	var jp := args.find("--playtest")
-	if jp >= 0:
+	var jg := args.find("--geo")
+	if jg >= 0:
+		auto_play = false
+		capture_geo(args[jg + 1] if jg + 1 < args.size() else "user://geo")
+	elif jp >= 0:
 		start_play(ui, false)
 		playtest(args[jp + 1] if jp + 1 < args.size() else "user://playtest")
 	elif jt >= 0:
@@ -834,6 +838,39 @@ func capture_structure(dir: String) -> void:
 			var img := get_viewport().get_texture().get_image()
 			img.save_png(dir.path_join("%s_%s.png" % [kind, v[0]]))
 			print("captured ", kind, "_", v[0])
+	get_tree().quit()
+
+
+func capture_geo(dir: String) -> void:
+	## 近处结构（亭子、石台、石堆）的朝向图和纵深图，游戏镜头取景，给正式游戏里“石面接光”用（配 --shader 跑）。
+	## 校准_游戏镜头.png 是整片写 (0.25, 0.5, 0.75)，用来确认写出去的数没被换算。
+	DirAccess.make_dir_recursive_absolute(dir)
+	clean = true
+	for n in [hero, hero_refl, crane, crane_refl, line, bead, drop]:
+		n.visible = false
+	for r in rains:
+		r.visible = false
+	for n in fx_nodes:
+		n.visible = false
+	set_post(false)
+	post.visible = false
+	grade.visible = false
+	RenderingServer.set_default_clear_color(Color.BLACK)
+	var gm := ShaderMaterial.new()
+	gm.shader = load("res://shaders/geo_capture.gdshader")
+	for e in mesh_nodes:
+		e[0].visible = e[1] not in ["tower", "far"] and not ("puddle" in e[2])
+		e[0].material_override = gm
+		e[0].layers = 1
+	zoom_t = 0.0
+	cam_x = 0.0
+	for v in [["校准", 2], ["法线", 0], ["纵深", 1]]:
+		gm.set_shader_parameter("mode", v[1])
+		for k in 4:
+			await RenderingServer.frame_post_draw
+		var img := get_viewport().get_texture().get_image()
+		img.save_png(dir.path_join("%s_游戏镜头.png" % v[0]))
+		print("captured ", v[0])
 	get_tree().quit()
 
 

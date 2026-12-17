@@ -3,6 +3,10 @@
 // 鹤：TEXTURE.rgb = 渲染的颜色；mask_tex 只有 B 和 A。
 // 干笔边：离轮廓 edge_eat 像素以内，按固定在格子里的竖向笔触噪声吃掉一部分（刀和引线不吃）。
 // 雾边：离轮廓 rim_px 以内往雾色提一点，朝亮雾那侧多一点（逆光），这是参考图里人物边缘发软的来源。
+// 边缘光（12-17，只有主角开）：规范 §2.1 裸影要“极细浅灰边缘光，明度 7.5–8.8”。贴着被干笔吃过的那条边描 rim_light_px 宽，
+// 满强度那段从边一直到不透明处里面一点（半透明的那 1.6 像素会掺背景，只描它会显暗）；
+// 朝上（天光、背后那团光）那侧满、竖边约七成、朝下（脚底、下巴底）不描，脚踩地那条边不发亮；
+// 刀不描（整把刀会发亮）。剪影里面不受光，还是墨黑。
 shader_type canvas_item;
 
 uniform sampler2D mask_tex : filter_linear;
@@ -22,6 +26,10 @@ uniform float boil = 0.0;              // 每隔几帧换一次噪声偏移（0 
 uniform float body_shade = 0.035;      // 剪影内部很弱的明暗和笔触起伏（不影响剪影可读）
 uniform float flash = 0.0;             // 12-17 正式游戏：架住时引线绷亮（只亮引线缠的右小臂和刀，同像素版 hero_sprite）
 uniform vec4 flash_color : source_color = vec4(1.0, 0.86, 0.44, 1.0);
+uniform float rim_light = 0.0;           // 边缘光强度，0 = 不描（鹤）
+uniform float rim_light_px = 2.6;        // 宽几像素（图上的像素，接在半透明那 1.6 像素后面；游戏镜头里主角缩一半，屏幕上约 2 像素）
+uniform vec4 rim_light_color : source_color = vec4(0.80, 0.80, 0.81, 1.0);   // V≈8.2（规范 7.5–8.8）
+uniform vec2 rim_light_dir = vec2(0.0, 1.0);   // 光从哪边来最亮（画面空间，y 向上）
 
 varying vec4 mod_color;
 
@@ -53,6 +61,17 @@ void fragment() {
 	col += body_shade * ((facing - 0.6) + (n - 0.5) * 0.8) * (1.0 - keep);
 	col = max(col, vec3(0.0));
 	col = mix(col, mist, rim);
+	if (rim_light > 0.0) {
+		float de = d + 1.0 - eat;                                   // 离“吃过以后”的边多远
+		float band = 1.0 - smoothstep(1.6 + rim_light_px * 0.5, 1.6 + rim_light_px, de);
+		// 轮廓朝哪边：用 mask.b（离轮廓距离）的梯度，不用法线图（法线图有四分之一的边是空的 0,0，会被当成斜上方）
+		vec2 o = TEXTURE_PIXEL_SIZE * 2.0;
+		vec2 gin = vec2(texture(mask_tex, UV + vec2(o.x, 0.0)).b - texture(mask_tex, UV - vec2(o.x, 0.0)).b,
+				texture(mask_tex, UV + vec2(0.0, o.y)).b - texture(mask_tex, UV - vec2(0.0, o.y)).b);
+		vec2 out_n = vec2(-gin.x, gin.y);                           // 往外、y 向上（图上 y 向下）
+		float side = smoothstep(-0.9, 0.5, dot(normalize(out_n + vec2(0.0, 1e-5)), normalize(rim_light_dir)));
+		col = mix(col, rim_light_color.rgb, clamp(band * side * rim_light * (1.0 - m.g), 0.0, 1.0));
+	}
 	col += blade_lift * m.g * vec3(0.9, 0.95, 1.05);
 	if (flash > 0.5) {
 		col = mix(col, flash_color.rgb, smoothstep(0.35, 0.75, keep));
