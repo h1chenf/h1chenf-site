@@ -218,13 +218,13 @@ HUIMA = [
     ("爆发", P(spine=108, chest=114, neck=108, head=100, twist=-50, hip_twist=-60, head_yaw=-60, back=True,
                uarm_n=174, farm_n=176, sword=178, uarm_n_z=12, farm_n_z=14, sword_z=16, sword_roll=70,
                uarm_f=-52, farm_f=-118, uarm_f_z=-10,
-               thigh_n=-160, shin_n=-72, foot_n=180, thigh_f=-36, shin_f=-40, foot_f=0,
+               thigh_n=-168, shin_n=-64, foot_n=180, thigh_f=-36, shin_f=-40, foot_f=0,
                root=(-0.30, 0.0), drag=20, flare=10), "hit"),
     # 顺势带肩收腕：肘弯回来，刀还在肩的高度往后上方扬着，不往屁股后面掉；下盘不动
     ("过冲", P(spine=104, chest=108, neck=104, head=98, twist=-50, hip_twist=-62, head_yaw=-40, back=True,
                uarm_n=-168, farm_n=156, sword=162, uarm_n_z=14, farm_n_z=16, sword_z=18, sword_roll=70,
                uarm_f=-56, farm_f=-120, uarm_f_z=-10,
-               thigh_n=-158, shin_n=-74, foot_n=180, thigh_f=-38, shin_f=-42, foot_f=0,
+               thigh_n=-166, shin_n=-66, foot_n=180, thigh_f=-38, shin_f=-42, foot_f=0,
                root=(-0.28, 0.0), drag=-10, flare=8), "over"),
     ("收刀", LOW(root=(-0.10, 0.0), thigh_n=-44, shin_n=-104, thigh_f=-104, shin_f=-140), "rest"),
 ]

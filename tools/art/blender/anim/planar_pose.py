@@ -268,11 +268,30 @@ class PlanarPoser:
                 cur_dir = rest_rot.col[1].normalized()
                 target = pose.get("_dir_" + j)
                 if target is None:
-                    target = self.dir_of(pose[j] + self.spec.calib.get(j, 0.0), pose.get(j + "_z", 0.0))
+                    cal = self.spec.calib.get(j, 0.0)
+                    back_foot = j in ("foot_n", "foot_f") and math.cos(math.radians(pose[j])) < -0.5
+                    if back_foot:
+                        cal = -cal                  # 脚尖朝身后（写 180 上下 60° 以内）：“踩平”的角度也镜像，180 = 朝后踩平
+                    target = self.dir_of(pose[j] + cal, pose.get(j + "_z", 0.0))
                 # 在静止方向的基础上，先绕“朝镜头轴”把骨头放回侧视平面里再转到目标角度：
                 # 用最小旋转，扭转保持静止时的样子
-                q = cur_dir.rotation_difference(target)
-                rot3 = q.to_matrix() @ rest_rot
+                pre = None
+                if target is not None and pose.get("_dir_" + j) is None and j in ("foot_n", "foot_f") \
+                        and math.cos(math.radians(pose[j])) < -0.5:
+                    # 脚尖朝身后（和静止时反向）：最小旋转会把脚翻成脚底朝天，
+                    # 所以先绕竖轴把脚掉个头（脚底还朝下），再补剩下的俯仰
+                    ch = cur_dir - self.up * cur_dir.dot(self.up)
+                    th = target - self.up * target.dot(self.up)
+                    if ch.length > 1e-4 and th.length > 1e-4 and ch.dot(th) < 0.0:
+                        ch.normalize(); th.normalize()
+                        yaw = math.atan2(ch.cross(th).dot(self.up), ch.dot(th))
+                        pre = Matrix.Rotation(yaw, 3, self.up)
+                if pre is not None:
+                    q = (pre @ cur_dir).rotation_difference(target)
+                    rot3 = q.to_matrix() @ pre @ rest_rot
+                else:
+                    q = cur_dir.rotation_difference(target)
+                    rot3 = q.to_matrix() @ rest_rot
                 tw = 0.0
                 if j == "chest":
                     tw = pose.get("twist", 0.0)
