@@ -7,6 +7,8 @@ extends Node3D
 ##   godot --path . -- --demo            镜头在两个机位之间来回推拉，主角循环出招（录屏用）
 ##   godot --path .                      自己操作：A / D 走，Shift 跑，J 出刀（连按三段），K 架刀，Tab 拉远 / 推近，Esc 退出
 ##   godot --path . --fixed-fps 10 -- --playtest 目录    自测：照固定的时间表代替键盘走一遍，沿途存图
+##   godot --path . [--shader] -- --at 目录 -9.4,9.4     游戏镜头平移到这几处各出一张：纯 shader 版出结构图和遮罩，画层模式出“画层”
+##   godot --path . -- --scroll 目录                     画层模式：游戏镜头从最左卷到最右，沿途存图（三屏卷动验证）
 
 const ART := "res://art/"
 const SW := 1920.0
@@ -33,12 +35,14 @@ const MAT := {
 	"wax": {"wet": 0.0, "brush": 0.18, "streak": 0.5, "fog_max": 0.14, "tint": 0.25},
 	"flame": {"sky": 0.0, "wet": 0.0, "brush": 0.0, "streak": 0.0, "fog_max": 0.0, "emit": Vector3(1.6, 1.4, 1.1)},
 	"puddle": {"wet": 0.35, "brush": 0.5, "streak": 0.3},
+	"ink": {"wet": 0.0, "brush": 0.55, "streak": 0.85, "key": 0.25, "sky": 0.5, "fog_max": 0.3, "ambient": 0.02},
+	"pile": {"wet": 0.12, "brush": 0.45, "streak": 0.15, "key": 0.45, "win": 0.25, "moss": 0.6, "tone": 4.0, "crack": 0.55, "near_fog": 0.06},
 }
 # 组别增益和暗面底光：亭子（roof）是压暗的框；石台石堆（mid）是中间调
 const GROUP_GAIN := {"roof": 1.0, "mid": 1.0, "far": 1.0, "tower": 1.5}
 const GROUP_AMB := {"mid": 0.06, "roof": 0.14}
 const GROUP_NEAR_DARK := {"mid": 0.55}
-const FRONT_GROUPS := ["front"]          # 要叠在角色前面的组（这一屏没有）
+const FRONT_GROUPS := ["front", "fg"]    # 要叠在角色前面的组（fg：左屏前景的枯树剪影，实时画，不进 Qwen 的画）
 
 var S: Dictionary
 var hero_meta: Dictionary
@@ -163,7 +167,7 @@ func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, mat: Material) -> Mesh
 
 
 func surface_mat(group: String, mat_name: String, brush: Texture2D) -> ShaderMaterial:
-	var key := mat_name if MAT.has(mat_name) else ("puddle" if "ink" in mat_name else "rock")
+	var key := mat_name if MAT.has(mat_name) else ("puddle" if "puddle" in mat_name else "rock")
 	var p: Dictionary = MAT[key]
 	var base: Array = S["mats"].get(mat_name, {"base": [0.012, 0.012, 0.014]})["base"]
 	var c: Dictionary = S["cam"]
@@ -249,6 +253,9 @@ func _ready() -> void:
 	fm3.set_shader_parameter("noise_tex", noise)
 	var fx0 := -10.6
 	var fx1 := 10.6
+	if S.get("ext", false):
+		fx0 = -31.0
+		fx1 = 31.0
 	var fy0: float = S["floor_front_y"]
 	var fy1: float = S["floor_back_y"]
 	fm3.set_shader_parameter("size_m", Vector2(fx1 - fx0, fy1 - fy0))
@@ -389,6 +396,9 @@ func _ready() -> void:
 	var fm := ShaderMaterial.new()
 	fm.shader = load("res://shaders/front_layer.gdshader")
 	fm.set_shader_parameter("noise_tex", noise)
+	if S.get("ext", false):          # 前景枯树：边上挖成干笔的破边
+		fm.set_shader_parameter("eat", 7.0)
+		fm.set_shader_parameter("eat_amount", 0.6)
 	front_rect.material = fm
 	front_rect.visible = front_vp.render_target_update_mode != SubViewport.UPDATE_DISABLED
 	ui.add_child(front_rect)
@@ -413,7 +423,18 @@ func _ready() -> void:
 	var j := args.find("--structure")
 	var jt := args.find("--tower")
 	var jp := args.find("--playtest")
-	if jp >= 0:
+	var ja := args.find("--at")
+	var js := args.find("--scroll")
+	if ja >= 0:
+		auto_play = false
+		var xs := []
+		for t in args[ja + 2].split(","):
+			xs.append(float(t))
+		capture_at(args[ja + 1], xs)
+	elif js >= 0:
+		auto_play = false
+		capture_scroll(args[js + 1] if js + 1 < args.size() else "user://scroll")
+	elif jp >= 0:
 		start_play(ui, false)
 		playtest(args[jp + 1] if jp + 1 < args.size() else "user://playtest")
 	elif jt >= 0:
@@ -454,8 +475,10 @@ func setup_painted() -> void:
 	var xf := Transform3D(Basis.from_euler(Vector3(deg_to_rad(-float(S["cam"]["pitch_deg"])), 0, 0)), B(0, -S["cam"]["dist"], S["cam"]["z"]))
 	var z0: float = -(xf.affine_inverse() * B(0, S["play_y"], 0)).z
 	# 每块板：[图, 纵深, 带不带透明, 在游戏镜头屏幕上的框]。从后往前排。
-	var cards := [["far.png", z0 + 9000.0, false, Rect2(0, 0, SW, SH)]]
 	var L: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ART + "painted/layers.json"))
+	# 远景板几乎在无穷远：镜头卷过两屏它只挪十几个像素，所以三屏共用一块，四边放宽一点免得露边
+	var fpad: float = float(L.get("far_pad", 0.0))
+	var cards := [[L.get("far_file", "far.png"), z0 + 9000.0, false, Rect2(-SW * fpad, -SH * fpad, SW * (1.0 + 2.0 * fpad), SH * (1.0 + 2.0 * fpad))]]
 	if L.has("tower") and not ("--tower" in OS.get_cmdline_user_args()):
 		# 针塔也有画好的一层：立在 3D 针塔原来的纵深上（视差不变），3D 的那座藏起来
 		var ks: float = float(L["canvas"][0]) / SW
@@ -464,6 +487,10 @@ func setup_painted() -> void:
 		for e in mesh_nodes:
 			if e[1] == "tower":
 				e[0].visible = false
+	# 近层：中间这屏一张，左右新画的屏各一张（都立在活动层的纵深上，屏幕框按世界 x 换算）
+	var mpx := SW / (float(S["cam"]["view_w_game"]) * z0 / float(S["cam"]["dist"]))     # 近层卡片上每米多少像素（卡片在 z0 处，比 60 米近一点）
+	for nc in L.get("near_cards", []):
+		cards.append([nc["file"], z0, true, Rect2(SW * 0.5 + float(nc["x0"]) * mpx, 0, (float(nc["x1"]) - float(nc["x0"])) * mpx, SH)])
 	cards.append(["near.png", z0, true, Rect2(0, 0, SW, SH)])
 	var order := 0
 	for cfg in cards:
@@ -479,6 +506,21 @@ func setup_painted() -> void:
 				screen_to_world(r.end.x, r.end.y, d), screen_to_world(r.position.x, r.end.y, d), m)
 		card_nodes.append(q)
 		add_child(q)
+
+
+func pan_limits(vw: float) -> Vector2:
+	## 画层模式下镜头 x 能走的范围：画到哪儿就到哪儿（只有中间一屏时 = 原来的 ±PAN_MAX）
+	var r: Array = S.get("x_range", [-9.4, 9.4])
+	var painted_r := Vector2(-9.4, 9.4)
+	if FileAccess.file_exists(ART + "painted/layers.json"):
+		var L: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ART + "painted/layers.json"))
+		painted_r = Vector2(L.get("x_range", [-9.4, 9.4])[0], L.get("x_range", [-9.4, 9.4])[1])
+	if not painted:
+		painted_r = Vector2(r[0], r[1])
+	if painted_r.y - painted_r.x <= 18.81:
+		var lim: float = minf((float(S["cam"]["view_w_game"]) - vw) * 0.5, PAN_MAX if painted else 1.0e9)
+		return Vector2(-lim, lim)
+	return Vector2(painted_r.x + vw * 0.5, painted_r.y - vw * 0.5)
 
 
 func tower_depth() -> float:
@@ -691,7 +733,9 @@ func play_step(delta: float) -> void:
 		if ax != 0.0:
 			hero_face = signf(ax)
 			st = "run" if running else "walk"
-			hero_x = clampf(hero_x + ax * (RUN_SPEED if running else WALK_SPEED) * delta, PLAY_X0, crane_x - CRANE_GAP)
+			var xr: Array = S.get("x_range", [-9.4, 9.4])
+			var x_lo := PLAY_X0 if not S.get("ext", false) else float(xr[0]) + 1.0
+			hero_x = clampf(hero_x + ax * (RUN_SPEED if running else WALK_SPEED) * delta, x_lo, crane_x - CRANE_GAP)
 		if st != hero_state:
 			hero_state = st
 			hero_t = 0.0
@@ -721,11 +765,10 @@ func play_step(delta: float) -> void:
 	# 镜头：推拉慢慢靠过去；推近时跟着主角走一部分（开场正好是参考图的取景），但不出画好的范围
 	zoom_t = lerpf(zoom_t, zoom_target, 1.0 - exp(-delta * 5.0))
 	var vw: float = lerp(float(S["cam"]["view_w_game"]), float(S["cam"]["view_w_duel"]), zoom_t)
-	var lim: float = (float(S["cam"]["view_w_game"]) - vw) * 0.5
-	if painted:
-		lim = minf(lim, PAN_MAX)
-	var want_x := (hero_x - float(S["hero_x"])) * CAM_FOLLOW
-	cam_x = clampf(lerpf(cam_x, want_x, 1.0 - exp(-delta * 4.0)), -lim, lim)
+	var lims := pan_limits(vw)
+	var follow := CAM_FOLLOW if lims.y - lims.x < 2.0 else 1.0       # 能卷动的话镜头跟着主角走
+	var want_x := (hero_x - float(S["hero_x"])) * follow + (float(S["hero_x"]) if follow == 1.0 else 0.0)
+	cam_x = clampf(lerpf(cam_x, want_x, 1.0 - exp(-delta * 4.0)), lims.x, lims.y)
 	hint_left -= delta
 	hint.modulate.a = clampf(hint_left, 0.0, 1.0)
 	if hint_left > 0.0:
@@ -805,8 +848,8 @@ func capture_structure(dir: String) -> void:
 	set_post(false)
 	for m in timed_mats:
 		m.set_shader_parameter("t_override", 20.0)
-	for e in mesh_nodes:               # 针塔是活的 3D，不让它进画；山上的树冠团子也不给（让 Qwen 自己长树，免得被认成塔楼）
-		if e[1] == "tower" or e[2] == "canopy":
+	for e in mesh_nodes:               # 针塔是活的 3D，不让它进画；山上的树冠团子也不给（让 Qwen 自己长树，免得被认成塔楼）；前景剪影实时画，也不给
+		if e[1] == "tower" or e[2] == "canopy" or e[1] == "fg":
 			e[0].visible = false
 	for kind in ["结构", "远景结构", "遮罩"]:
 		if kind == "远景结构":
@@ -816,7 +859,7 @@ func capture_structure(dir: String) -> void:
 			fx_nodes[1].visible = false      # 水膜
 		if kind == "遮罩":
 			for e in mesh_nodes:
-				e[0].visible = e[1] != "tower" and e[2] != "puddle"
+				e[0].visible = e[1] != "tower" and e[2] != "puddle" and e[1] != "fg"
 			if puddle_node:
 				puddle_node.visible = false
 			RenderingServer.set_default_clear_color(Color.BLACK)
@@ -910,4 +953,79 @@ func capture(dir: String) -> void:
 		var img := get_viewport().get_texture().get_image()
 		img.save_png(dir.path_join(s[0] + ".png"))
 		print("captured ", s[0], " ", img.get_size())
+	get_tree().quit()
+
+
+func hide_for_capture() -> void:
+	clean = true
+	for n in [hero, hero_refl, crane, crane_refl, line, bead, drop]:
+		n.visible = false
+	for r in rains:
+		r.visible = false
+	if puddle_node:
+		puddle_node.visible = false
+	set_post(false)
+	for m in timed_mats:
+		m.set_shader_parameter("t_override", 20.0)
+
+
+func capture_at(dir: String, xs: Array) -> void:
+	## 游戏镜头平移到 xs 这几处，各出一张。纯 shader 版（--shader）：结构图（不带角色、雨、后期、针塔、前景剪影）+ 遮罩；
+	## 画层模式：只有画层（远景板 + 近层 + 针塔层），拿来当 Qwen 接着往外画的“已经画好的那一半”。
+	DirAccess.make_dir_recursive_absolute(dir)
+	hide_for_capture()
+	for e in mesh_nodes:
+		if e[1] == "tower" or e[2] == "canopy" or e[1] == "fg":
+			e[0].visible = false
+	var kinds := ["画层"] if painted else ["结构", "遮罩"]
+	if painted:
+		for n in fx_nodes:
+			n.visible = false
+		front_rect.visible = false
+	for kind in kinds:
+		if kind == "遮罩":
+			for e in mesh_nodes:
+				e[0].visible = e[1] != "tower" and e[2] != "puddle" and e[1] != "fg"
+			RenderingServer.set_default_clear_color(Color.BLACK)
+			for n in fx_nodes:
+				n.visible = false
+			for e in id_mats:
+				(e[0] as ShaderMaterial).set_shader_parameter("id_color", e[1])
+			post.visible = false
+			grade.visible = false
+		for x in xs:
+			zoom_t = 0.0
+			cam_x = x
+			for k in 4:
+				await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(dir.path_join("%s_x%+.1f.png" % [kind, x]))
+			print("captured ", kind, " x=", x)
+	get_tree().quit()
+
+
+func capture_scroll(dir: String) -> void:
+	## 三屏卷动：游戏镜头从能到的最左走到最右（主角跟着站在画面中间，待机），沿途存图；再在每道接缝上推近各存一张
+	DirAccess.make_dir_recursive_absolute(dir)
+	for r in rains:
+		(r.material as ShaderMaterial).set_shader_parameter("t_override", 3.25)
+	for m in timed_mats:
+		m.set_shader_parameter("t_override", 20.0)
+	set_post(true)
+	drop_t = 1.1
+	var shots := []
+	var lim0 := pan_limits(float(S["cam"]["view_w_game"]))
+	var n := 9
+	for i in n:
+		shots.append(["S%d_游戏镜头_x%+.1f" % [i + 1, lerpf(lim0.x, lim0.y, float(i) / (n - 1))], 0.0, lerpf(lim0.x, lim0.y, float(i) / (n - 1))])
+	for sx in [-9.4, 9.4]:
+		shots.append(["Z_接缝x%+.1f_推近" % sx, 1.0, sx])
+	for s in shots:
+		zoom_t = s[1]
+		cam_x = s[2]
+		hero_x = cam_x + (-1.2 if s[1] == 0.0 else -0.8)
+		set_hero("idle", 4)
+		for k in 4:
+			await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(dir.path_join(s[0] + ".png"))
+		print("captured ", s[0])
 	get_tree().quit()

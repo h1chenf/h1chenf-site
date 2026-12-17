@@ -3,8 +3,10 @@
 场景在 stage.py 里（返工版：亭子是唯一的框、垒石、高度场远山），针塔沿用 ruomohe/scene.py 的。
 这里只管：建场景 → 给每个顶点 / 面烘“能照到多少天光” → 导出。
 
-用法：blender-py export_scene.py 输出目录/
-出：scene.glb（对象名 = 组_材质，组：mid 石台和石堆 / roof 亭子 / tower 针塔 / far 远山）
+用法：blender-py export_scene.py 输出目录/ [--ext] [--pile 石堆.glb]
+  --ext   残亭左右各接一屏（stage_ext.py：地面、残墙、土地龛、前景枯树），镜头可以在三屏里卷动
+  --pile  验证 2 的石堆模型（Tripo 出的 GLB），按 stage_ext.PILE_X 摆在右屏的台沿后面，进 mid 组
+出：scene.glb（对象名 = 组_材质，组：mid 石台和石堆 / roof 亭子 / tower 针塔 / far 远山 / fg 前景剪影）
     scene.json（相机、主角和鹤的站位、黑雨线、材质底色表）
 """
 import importlib.util
@@ -31,6 +33,7 @@ def _load(name, path):
 
 rl = _load("oil_render_layers", os.path.join(HERE, "render_layers.py"))
 stage = _load("oil_stage", os.path.join(HERE, "stage.py"))
+stage_ext = _load("oil_stage_ext", os.path.join(HERE, "stage_ext.py"))
 rs, kit, alley, crane = rl.rs, rl.kit, rl.alley, rl.crane
 
 # 这一版新加的材质底色（线性）。木头偏暖褐、石头中性灰、苔是偏黄的橄榄绿（照参考图 B1 取）
@@ -44,6 +47,8 @@ EXTRA_MATS = {
     "moss_y": (0.105, 0.095, 0.030),
     "grass": (0.120, 0.110, 0.045),
     "canopy": (0.030, 0.036, 0.034),     # 远山上的树
+    "ink": (0.012, 0.012, 0.013),        # 前景剪影（枯树）：不是平涂纯黑，shader 里还有笔触和一点天光
+    "pile": (0.050, 0.050, 0.048),       # 验证 2 的石堆模型（Tripo）
 }
 
 
@@ -103,8 +108,57 @@ def set_sky(objs, value):
             d.uv = (value, 0.0)
 
 
+def load_pile(path, x0, x1, rng):
+    """Tripo 出的石堆：摆平、缩到 x0..x1 宽，放在台沿后面；顶点色给一层轻微的每面明暗（和垒石一样）"""
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=path)
+    objs = [o for o in bpy.data.objects if o not in before and o.type == "MESH"]
+    for o in bpy.data.objects:
+        if o not in before and o.type != "MESH":
+            bpy.data.objects.remove(o)
+    bpy.context.view_layer.update()
+    pts = [o.matrix_world @ v.co for o in objs for v in o.data.vertices]
+    lo = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
+    hi = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
+    k = (x1 - x0) / max(hi.x - lo.x, 1e-6)
+    import bmesh
+    bm = bmesh.new()
+    for o in objs:
+        tmp = bmesh.new()
+        tmp.from_mesh(o.data)
+        tmp.transform(o.matrix_world)
+        me_t = bpy.data.meshes.new("t")
+        tmp.to_mesh(me_t)
+        bm.from_mesh(me_t)
+        bpy.data.meshes.remove(me_t)
+        tmp.free()
+        bpy.data.objects.remove(o)
+    cx, cy = (lo.x + hi.x) / 2, (lo.y + hi.y) / 2
+    for v in bm.verts:
+        v.co = Vector(((v.co.x - cx) * k + (x0 + x1) / 2, (v.co.y - cy) * k + stage_ext.PILE_Y, (v.co.z - lo.z) * k - 0.04))
+    me = bpy.data.meshes.new("mid_pile")
+    bm.to_mesh(me)
+    bm.free()
+    for p in me.polygons:
+        p.use_smooth = False
+    attr = me.color_attributes.new("tint", "FLOAT_COLOR", "CORNER")
+    for p in me.polygons:
+        t = rng.uniform(0.8, 1.2)
+        for li in p.loop_indices:
+            attr.data[li].color = (t, t, t, 1.0)
+    me.materials.clear()
+    me.materials.append(bpy.data.materials.get("pile") or bpy.data.materials.new("pile"))
+    ob = bpy.data.objects.new("mid_pile", me)
+    bpy.context.scene.collection.objects.link(ob)
+    print("pile: %d tris, %.2f x %.2f x %.2f m" % (sum(len(p.vertices) - 2 for p in me.polygons), (hi.x - lo.x) * k, (hi.y - lo.y) * k, (hi.z - lo.z) * k))
+    return ob
+
+
 def main():
-    out = os.path.abspath(sys.argv[1])
+    args = sys.argv[1:]
+    out = os.path.abspath(args[0])
+    ext = "--ext" in args
+    pile = args[args.index("--pile") + 1] if "--pile" in args else None
     os.makedirs(out, exist_ok=True)
     sc = alley.reset()
     for k, v in EXTRA_MATS.items():
@@ -115,7 +169,16 @@ def main():
     Bm, Sm = kit.Builder("mid"), stage.SB("mid")
     stage.build_ground(Bm, Sm, random.Random(7))
     stage.build_stones(Bm, Sm, random.Random(19))
+    if ext:
+        stage_ext.build_ext_ground(Bm, Sm, random.Random(71))
+        stage_ext.build_ext_stones(Bm, Sm, random.Random(73))
     groups["mid"] = Bm.flush(mats) + Sm.flush()
+    if pile:
+        groups["mid"].append(load_pile(pile, stage_ext.PILE_X[0], stage_ext.PILE_X[1], random.Random(5)))
+    if ext:
+        Bf = kit.Builder("fg")
+        stage_ext.build_fg_tree(Bf, random.Random(5))
+        groups["fg"] = Bf.flush(mats)
     Br, Sr = kit.Builder("roof"), stage.SB("roof")
     stage.build_pavilion(Br, Sr, random.Random(21))
     groups["roof"] = Br.flush(mats) + Sr.flush()
@@ -135,6 +198,8 @@ def main():
     bake_sky(near, near)
     stage.shade_by_normal(groups["far"])
     set_sky(groups["tower"] + [puddle], 1.0)
+    if "fg" in groups:
+        set_sky(groups["fg"], 0.35)
     print("sky bake %.1fs" % (time.time() - t0), flush=True)
 
     # 塔上的线太细（实时渲染会闪），不导
@@ -168,6 +233,7 @@ def main():
         "film_x": [stage.bx(258) + 0.1, stage.bx(1262) - 0.1],
         "mats": {k: {"base": list(v.get("base", (0, 0, 0)))} for k, v in kit.MATS.items()},
         "layer_d": list(stage.LAYER_D),
+        "ext": ext, "x_range": [-28.2, 28.2] if ext else [-9.4, 9.4], "film_x_ext": [-31.0, 31.0] if ext else None,
         "tris": {ob.name: sum(len(p.vertices) - 2 for p in ob.data.polygons) for ob in keep},
     }, open(os.path.join(out, "scene.json"), "w"), indent=1)
     print("exported", len(keep), "objects", sum(sum(len(p.vertices) - 2 for p in ob.data.polygons) for ob in keep), "tris")
