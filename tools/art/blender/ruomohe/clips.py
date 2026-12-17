@@ -88,7 +88,7 @@ CLIPS = {
         dict(t=2.25, label="站回", pose=REST, ease="io", lift={"F": 0.14, "B": 0.0},
              off=dict(legB=-0.12, neck=0.05, beak=0.08)),
     ], events=[(0.75, "glint")],
-        hits=[dict(t0=1.12, t1=1.42, part="beak", dmg=1, heavy=False, id="dianmo")]),
+        hits=[dict(t0=1.12, t1=1.42, part="thrust", dmg=1, heavy=False, id="dianmo")]),
     # 点墨被架住：喙被磕下去斜插进地（钉住），卡着拔三下，第三下拔出来带起一蓬墨，往后一仰再站回
     "dianmo_stuck": dict(fps=12, neck_wave=0.03, keys=[
         dict(t=0.0, pose="dianmo_2"),
@@ -149,8 +149,8 @@ CLIPS = {
              set=dict(hips=(-0.10, 1.60), torso=125, neck=[150, 130, 115, 105], stretch=1.4, beak=190, wind=0)),
         dict(t=2.95, label="站回", pose=REST, ease="io", lift={"F": 0.12, "B": 0.0}, off=dict(legB=-0.1)),
     ], events=[(0.29, "kick"), (0.58, "kick"), (1.12, "slide"), (1.89, "burst")],
-        hits=[dict(t0=0.22, t1=0.36, part="footF", dmg=1, heavy=False, id="kick1"),
-              dict(t0=0.52, t1=0.66, part="footF", dmg=1, heavy=False, id="kick2"),
+        hits=[dict(t0=0.22, t1=0.36, part="footF", dmg=1, heavy=True, id="kick1"),     # 不亮金芒的都架不住（金芒 = 能架）
+              dict(t0=0.52, t1=0.66, part="footF", dmg=1, heavy=True, id="kick2"),
               dict(t0=1.80, t1=2.12, part="beak", dmg=2, heavy=True, id="luomo"),
               dict(t0=1.89, t1=2.05, part="burst", dmg=1, heavy=True, id="luomo_burst")]),
 

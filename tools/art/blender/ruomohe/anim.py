@@ -35,7 +35,10 @@ G = 9.8
 REST_HIPS = (-0.12, 1.85)
 REST_TORSO = 92.97
 GROUND_Z = 0.2          # 脚踝低于这个高度算踩在地上
-BEAM_MIN = 4.45         # 脚踝高于这个高度算抓在挑梁上（倒挂）
+BEAM_MIN = 4.45                    # 脚踝高于这个高度算抓在挑梁上（倒挂）
+BAKE_PAD = 0.12                    # 烘游戏帧：bbox 外再留多少米（墨丝甩出 bbox 的余量）
+BAKE_Z0 = -0.10                    # 地面以下不渲（喙插地、墨丝落地的部分游戏里裁掉）
+BAKE_Z1 = poses.EAVE_Z + 0.25      # 檐口以上不渲（藏进檐影；游戏里在檐口线再裁一次）
 
 
 # ---------------------------------------------------------------- 缓动
@@ -470,7 +473,7 @@ def setup(ppm, light="pose"):
     return sc, ob, P, Rest(P)
 
 
-def run(out, name, fps=None, ppm=None, render=True, ctx=None):
+def run(out, name, fps=None, ppm=None, render=True, ctx=None, bake=False):
     from clips import CLIPS
     clip = dict(CLIPS[name])
     fps = fps or clip.get("fps", 12)
@@ -523,6 +526,15 @@ def run(out, name, fps=None, ppm=None, render=True, ctx=None):
         meta["frames"].append({"i": fi, "t": round(t, 4), "key": bool(near), "label": label, "keypoints": kp, "bbox": box,
                                "pin": [round(prm["pin"][0], 3), round(prm["pin"][1], 3)] if prm.get("pin") and prm["pin_w"] > 0.5 else None})
         if render:
+            if bake:
+                # 烘游戏帧：只渲 bbox 那一块（画布大小不变，坐标好对），地面以下和檐口以上游戏里看不见，不渲
+                x0, z0, x1, z1 = poses.VIEW[0], poses.VIEW[2], poses.VIEW[1], poses.VIEW[3]
+                bx0, bz0 = max(box[0] - BAKE_PAD, x0), max(box[1] - BAKE_PAD, BAKE_Z0, z0)
+                bx1, bz1 = min(box[2] + BAKE_PAD, x1), min(box[3] + BAKE_PAD, BAKE_Z1, z1)
+                r = sc.render
+                r.use_border, r.use_crop_to_border = True, False
+                r.border_min_x, r.border_max_x = (bx0 - x0) / (x1 - x0), (bx1 - x0) / (x1 - x0)
+                r.border_min_y, r.border_max_y = (bz0 - z0) / (z1 - z0), (bz1 - z0) / (z1 - z0)
             crane._render(sc, os.path.join(out, "%s_%03d.png" % (name, fi)))
         print(name, fi, "t=%.3f" % t, "hips", kp["hips"], "tip", kp["tip"], flush=True)
     json.dump(meta, open(os.path.join(out, name + ".json"), "w"), ensure_ascii=False, indent=1)
@@ -547,7 +559,7 @@ def main():
     ctx = setup(ppm or poses.PX_PER_M, opts.get("light", "pose"))
     from clips import CLIPS
     for name in names or list(CLIPS):
-        run(out, name, fps, ppm, render=opts.get("render", "1") != "0", ctx=ctx)
+        run(out, name, fps, ppm, render=opts.get("render", "1") != "0", ctx=ctx, bake=opts.get("bake", "0") != "0")
 
 
 if __name__ == "__main__":
