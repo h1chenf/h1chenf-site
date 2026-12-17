@@ -5,7 +5,8 @@ extends Node3D
 ##               → 3D 前景（檐顶、近景框，单独一个视口）→ 近雨 → 调色。
 ##   godot --path . -- --capture 目录    存静帧：游戏镜头 / 推近成参考图取景，各两张，外加一张不过后期的
 ##   godot --path . -- --demo            镜头在两个机位之间来回推拉，主角循环出招（录屏用）
-##   godot --path .                      同上；左右键平移镜头，上下键推拉
+##   godot --path .                      自己操作：A / D 走，Shift 跑，J 出刀（连按三段），K 架刀，Tab 拉远 / 推近，Esc 退出
+##   godot --path . --fixed-fps 10 -- --playtest 目录    自测：照固定的时间表代替键盘走一遍，沿途存图
 
 const ART := "res://art/"
 const SW := 1920.0
@@ -84,6 +85,29 @@ var auto_play := true
 var demo_cam := false
 var clock := 0.0
 var drop_t := 0.0
+
+# ---- 自己操作（直接运行，不带 --demo / --capture 时）
+const WALK_SPEED := 1.45      # 米 / 秒
+const RUN_SPEED := 3.6
+const PLAY_X0 := -2.85        # 石台左头（再往左是台阶和柱子）
+const CRANE_GAP := 1.3        # 走到离鹤多近就停
+const HIT_REACH := 2.4        # 刀够得着鹤的距离
+const CAM_FOLLOW := 0.2       # 推近时镜头跟主角走多少
+const PAN_MAX := 0.6          # 画层模式下镜头最多平移多少米：再多，远景板被挡住的部分会露出檐和格栅的淡影（Qwen 没去干净）
+const HINT_TEXT := "A / D 走    Shift 跑    J 出刀（连按三段）    K 架刀    Tab 拉远 / 推近    H 收起提示    F11 窗口 / 全屏    Esc 退出"
+var play := false
+var hero_x := 0.0
+var hero_face := 1.0
+var hero_state := "idle"      # idle / walk / run / attack / parry
+var attack_i := 0
+var chain := false
+var want_attack := false
+var want_parry := false
+var zoom_target := 1.0
+var crane_hit := 0.0
+var hint: Label
+var hint_left := 14.0
+var sim := {}                 # 自测时代替键盘：{"axis": -1..1, "run": bool}
 
 
 func B(x: float, y: float, z: float) -> Vector3:
@@ -179,6 +203,7 @@ func _ready() -> void:
 	S = JSON.parse_string(FileAccess.get_file_as_string(ART + "scene.json"))
 	hero_meta = JSON.parse_string(FileAccess.get_file_as_string(ART + "hero.json"))
 	crane_meta = JSON.parse_string(FileAccess.get_file_as_string(ART + "crane.json"))
+	hero_x = S["hero_x"]
 	RenderingServer.set_default_clear_color(MIST)
 	var brush := tex("brush_albedo.png", true)
 	var noise := tex("brush_noise.png", true)
@@ -387,7 +412,11 @@ func _ready() -> void:
 	var i := args.find("--capture")
 	var j := args.find("--structure")
 	var jt := args.find("--tower")
-	if jt >= 0:
+	var jp := args.find("--playtest")
+	if jp >= 0:
+		start_play(ui, false)
+		playtest(args[jp + 1] if jp + 1 < args.size() else "user://playtest")
+	elif jt >= 0:
 		auto_play = false
 		capture_tower(args[jt + 1] if jt + 1 < args.size() else "user://tower")
 	elif j >= 0:
@@ -396,8 +425,10 @@ func _ready() -> void:
 	elif i >= 0:
 		auto_play = false
 		capture(args[i + 1] if i + 1 < args.size() else "user://cap")
-	else:
+	elif demo_cam:
 		demo_left = demo_seq[0][1]
+	else:
+		start_play(ui, true)
 	layout_overlay()
 
 
@@ -524,12 +555,12 @@ func layout_overlay() -> void:
 	var o := project(B(0, py, 0))
 	var ppm := project(B(1, py, 0)).x - o.x
 	var s := ppm / float(hero_meta["px_per_m"])
-	var hf := project(B(S["hero_x"], py, 0))
-	var cf := project(B(S["crane_x"], py, 0))
+	var hf := project(B(hero_x, py, 0))
+	var cf := project(B(S["crane_x"], py, 0)) + Vector2(sin(clock * 75.0) * 7.0 * crane_hit * s, 0)     # 挨刀时抖一下
 	var clip_y := project(B(0, S["floor_front_y"], 0)).y
 	for n in [hero, hero_refl]:
 		n.position = hf
-		n.scale = Vector2(s, s)
+		n.scale = Vector2(s * hero_face, s)
 	var cs := ppm / float(crane_meta["px_per_m"])
 	for n in [crane, crane_refl]:
 		n.position = cf
@@ -557,14 +588,12 @@ func layout_overlay() -> void:
 func _process(delta: float) -> void:
 	clock += delta
 	drop_t = fmod(drop_t + delta, 1.4)
-	if auto_play:
-		if demo_cam:
-			zoom_t = smoothstep(0.0, 1.0, clamp(0.5 - 0.75 * cos(clock * TAU / 12.0), 0.0, 1.0))
-			# 左右晃一下，看得出远近层的视差。画层模式下这一屏只画了游戏镜头那么宽，所以推近了才晃
-			cam_x = 0.7 * sin(clock * TAU / 6.0) * (zoom_t if painted else 1.0 - zoom_t)
-		else:
-			cam_x += (Input.get_axis("ui_left", "ui_right")) * 4.0 * delta
-			zoom_t = clamp(zoom_t + Input.get_axis("ui_down", "ui_up") * delta, 0.0, 1.0)
+	if play:
+		play_step(delta)
+	elif auto_play:
+		zoom_t = smoothstep(0.0, 1.0, clamp(0.5 - 0.75 * cos(clock * TAU / 12.0), 0.0, 1.0))
+		# 左右晃一下，看得出远近层的视差。画层模式下这一屏只画了游戏镜头那么宽，所以推近了才晃
+		cam_x = 0.7 * sin(clock * TAU / 6.0) * (zoom_t if painted else 1.0 - zoom_t)
 		if painted:      # 镜头不能平移出画好的范围
 			var vw: float = lerp(float(S["cam"]["view_w_game"]), float(S["cam"]["view_w_duel"]), zoom_t)
 			var lim: float = (float(S["cam"]["view_w_game"]) - vw) * 0.5
@@ -584,6 +613,167 @@ func _process(delta: float) -> void:
 			if demo_left <= 0.0:
 				next_demo()
 	layout_overlay()
+
+
+func start_play(ui: CanvasLayer, fullscreen: bool) -> void:
+	## 自己操作：从参考图的取景（推近机位）开场
+	play = true
+	auto_play = false
+	zoom_t = 1.0
+	zoom_target = 1.0
+	hint = Label.new()
+	var f := SystemFont.new()
+	f.font_names = PackedStringArray(["Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "WenQuanYi Zen Hei", "Noto Sans CJK SC", "sans-serif"])
+	hint.add_theme_font_override("font", f)
+	hint.add_theme_font_size_override("font_size", 24)
+	hint.add_theme_color_override("font_color", Color(0.86, 0.86, 0.84))
+	hint.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+	hint.add_theme_constant_override("shadow_offset_x", 2)
+	hint.add_theme_constant_override("shadow_offset_y", 2)
+	hint.text = HINT_TEXT
+	hint.position = Vector2(40, SH - 62)
+	ui.add_child(hint)
+	if fullscreen:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+
+
+func _unhandled_input(e: InputEvent) -> void:
+	if not play or not (e is InputEventKey) or not e.pressed or e.echo:
+		return
+	match (e as InputEventKey).physical_keycode:
+		KEY_J:
+			want_attack = true
+		KEY_K:
+			want_parry = true
+		KEY_TAB:
+			zoom_target = 0.0 if zoom_target > 0.5 else 1.0
+		KEY_H:
+			hint_left = 0.0 if hint_left > 0.0 else 1.0e9
+		KEY_F11:
+			var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
+		KEY_ESCAPE:
+			get_tree().quit()
+
+
+func key(a: Key, b: Key) -> float:
+	return 1.0 if Input.is_physical_key_pressed(a) or Input.is_physical_key_pressed(b) else 0.0
+
+
+func start_action(state: String, n: int) -> void:
+	hero_state = state
+	attack_i = n
+	chain = false
+	hero_t = 0.0
+	set_hero("attack%d" % n if state == "attack" else state, 0)
+
+
+func play_step(delta: float) -> void:
+	var ax: float = sim.get("axis", 0.0)
+	var running: bool = sim.get("run", false)
+	if sim.is_empty():
+		ax = key(KEY_D, KEY_RIGHT) - key(KEY_A, KEY_LEFT)
+		running = Input.is_physical_key_pressed(KEY_SHIFT)
+		zoom_target = clampf(zoom_target + (key(KEY_W, KEY_UP) - key(KEY_S, KEY_DOWN)) * delta * 0.9, 0.0, 1.0)
+	var busy := hero_state == "attack" or hero_state == "parry"
+	if want_attack:
+		if not busy:
+			start_action("attack", 1)
+		elif hero_state == "attack":
+			chain = true
+	elif want_parry and not busy:
+		start_action("parry", 0)
+	want_attack = false
+	want_parry = false
+	var crane_x: float = S["crane_x"]
+	if hero_state != "attack" and hero_state != "parry":
+		var st := "idle"
+		if ax != 0.0:
+			hero_face = signf(ax)
+			st = "run" if running else "walk"
+			hero_x = clampf(hero_x + ax * (RUN_SPEED if running else WALK_SPEED) * delta, PLAY_X0, crane_x - CRANE_GAP)
+		if st != hero_state:
+			hero_state = st
+			hero_t = 0.0
+			set_hero(st, 0)
+	(hero.material as ShaderMaterial).set_shader_parameter("light_dir", Vector2(0.35 * hero_face, 0.6))     # 精灵左右翻了，光还是从同一边来
+	# 动画往前走；出刀打到的那一帧看够不够得着鹤；连按的话在收招前接下一刀
+	var a: Dictionary = hero_meta["anims"][hero_anim]
+	hero_t += delta
+	var step := 1.0 / float(a["fps"])
+	while hero_t >= step:
+		hero_t -= step
+		var nf := hero_frame + 1
+		if hero_state == "attack":
+			var hit_f := int(a["events"]["hit"][0])
+			if nf == hit_f and hero_face > 0.0 and crane_x - hero_x < HIT_REACH:
+				crane_hit = 1.0
+			if chain and attack_i < 3 and nf >= hit_f + 3:
+				start_action("attack", attack_i + 1)
+				break
+		if nf >= int(a["frames"]) and not a["loop"]:
+			hero_state = "idle"
+			hero_t = 0.0
+			set_hero("idle", 0)
+			break
+		set_hero(hero_anim, nf)
+	crane_hit = maxf(crane_hit - delta * 3.5, 0.0)
+	# 镜头：推拉慢慢靠过去；推近时跟着主角走一部分（开场正好是参考图的取景），但不出画好的范围
+	zoom_t = lerpf(zoom_t, zoom_target, 1.0 - exp(-delta * 5.0))
+	var vw: float = lerp(float(S["cam"]["view_w_game"]), float(S["cam"]["view_w_duel"]), zoom_t)
+	var lim: float = (float(S["cam"]["view_w_game"]) - vw) * 0.5
+	if painted:
+		lim = minf(lim, PAN_MAX)
+	var want_x := (hero_x - float(S["hero_x"])) * CAM_FOLLOW
+	cam_x = clampf(lerpf(cam_x, want_x, 1.0 - exp(-delta * 4.0)), -lim, lim)
+	hint_left -= delta
+	hint.modulate.a = clampf(hint_left, 0.0, 1.0)
+	if hint_left > 0.0:
+		hint.text = HINT_TEXT + "    %d 帧/秒" % int(Engine.get_frames_per_second())
+
+
+func playtest(dir: String) -> void:
+	## 自测（配 --fixed-fps 10 跑）：照时间表代替键盘走一遍，沿途存图，最后打印主角位置
+	DirAccess.make_dir_recursive_absolute(dir)
+	sim = {"axis": 0.0, "run": false}
+	var plan := [      # [做什么, 然后等几秒, 存图名（空 = 不存）]
+		["", 0.5, "P1_开场_推近"],
+		["right", 1.2, "P2_往右走"],
+		["", 1.6, ""],
+		["stop", 1.0, "P3_走到鹤跟前_镜头跟到最右"],
+		["attack", 0.3, "P4_第一刀"],
+		["attack", 0.5, "P5_第二刀"],
+		["attack", 0.5, "P6_第三刀"],
+		["", 1.0, ""],
+		["parry", 0.25, "P7_架刀"],
+		["", 0.6, ""],
+		["runleft", 0.7, "P8_往左跑"],
+		["", 0.8, ""],
+		["stop", 0.3, ""],
+		["zoomout", 1.6, "P9_拉远"],
+	]
+	for st in plan:
+		match st[0]:
+			"right":
+				sim["axis"] = 1.0
+			"runleft":
+				sim["axis"] = -1.0
+				sim["run"] = true
+			"stop":
+				sim["axis"] = 0.0
+				sim["run"] = false
+			"attack":
+				want_attack = true
+			"parry":
+				want_parry = true
+			"zoomout":
+				zoom_target = 0.0
+		await get_tree().create_timer(st[1], false).timeout
+		if st[2] != "":
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(dir.path_join(st[2] + ".png"))
+			print("playtest ", st[2], " hero_x=%.2f cam_x=%.2f zoom=%.2f state=%s/%s f%d fps=%d" % [hero_x, cam_x, zoom_t, hero_state, hero_anim, hero_frame, int(Engine.get_frames_per_second())])
+	get_tree().quit()
 
 
 func next_demo() -> void:
