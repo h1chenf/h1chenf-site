@@ -161,7 +161,7 @@ def load_qwen(path, flip=False):
     return out[:, ::-1].copy() if flip else out
 
 
-def follow_check(paint, mask, cam_x, edge_m, side):
+def follow_check(paint, mask, cam_x, edge_m, side, src=None):
     """自动筛废图：新画那半边，画上的“深色实体”（明度低于远景）和 3D 遮罩的近处对不对得上。
     返回 交并比 和 画出遮罩外的面积占比（画得比结构高/挪了位）。只是筛子，最后看图。"""
     m = np.asarray(Image.open(mask).convert("RGB")).astype(np.float32) / 255.0
@@ -170,6 +170,10 @@ def follow_check(paint, mask, cam_x, edge_m, side):
     xw = cam_x + (col - SW / 2) / MPX
     new = np.broadcast_to((xw > edge_m + 0.5) if side > 0 else (xw < edge_m - 0.5), (SH, SW)).copy()
     new[880:] = False                                  # 地面线以下（地面、挡墙）不比，只比墙头、石堆这些立着的
+    far3d = (m[..., 2] > 0.5) & (m[..., 0] < 0.5)       # 遮罩蓝的是远山：远山本来就暗，不算“画出界”
+    new &= ~cl.grow(far3d & ~near3d, -6)
+    if src is not None:                                # 送去的窗口图里本来就暗、又不在近处的（远景板上画的山），也不算
+        new &= ~cl.grow((cl.value(src) < 3.0) & ~near3d, 6)
     solid = cl.value(paint) < 3.0
     a, b = solid & new, near3d & new
     iou = float((a & b).sum() / max((a | b).sum(), 1))
@@ -202,10 +206,38 @@ def window(a):
     print("window", a.out, "新的一半里近处占", round(float(take.sum()) / max(float(new.sum()), 1) * 100, 1), "%")
 
 
+def top_by_paint(paint, near3d, alpha, a):
+    """地面线以上（墙头、石堆）按画切、不按 3D 遮罩切：Qwen 画的墙头常常比结构低一截或高一点，按遮罩+明度切会在墙头
+    留下一个个透明的“窗洞”和斑点。这里在遮罩外扩 grow 像素的范围里取“画上是暗的实体”，去掉零碎小块、补上被围住的小洞，
+    边缘略软。地面线以下照旧按遮罩（湿地面亮也是地面）。要 scipy。"""
+    from scipy import ndimage as ndi
+    vb = cl.value(np.asarray(Image.fromarray(paint.astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.5))).astype(np.float32))
+    top = np.zeros(near3d.shape, bool)
+    top[:a.value_rows] = True
+    zone = cl.grow(near3d, a.paint_grow) & top
+    # 双阈值：够暗（墙身）的当种子，稍亮的（墙头苔、受光边）只在种子旁 10 像素内才算——雾里的远山也不太亮，单阈值会把它们一片片带进来
+    seeds = (vb < a.v_seed) & zone
+    solid = ndi.binary_dilation(seeds, iterations=10, mask=(vb < a.v_far - 0.2) & zone) | seeds
+    solid = ndi.binary_opening(solid, iterations=2)
+    lab, n = ndi.label(solid)
+    if n:
+        size = ndi.sum(solid, lab, np.arange(1, n + 1))
+        solid &= np.isin(lab, 1 + np.where(size >= 600)[0])
+    holes = ndi.binary_fill_holes(solid) & ~solid
+    lab, n = ndi.label(holes)
+    if n:
+        size = ndi.sum(holes, lab, np.arange(1, n + 1))
+        solid |= np.isin(lab, 1 + np.where(size < 2500)[0])
+    a_top = np.clip(ndi.gaussian_filter(solid.astype(np.float32), 1.0) * 1.15, 0, 1)
+    # 和地面线以下的切法在 24 行里过渡
+    w = np.clip((np.arange(near3d.shape[0]) - (a.value_rows - 24)) / 24.0, 0, 1)[:, None]
+    return (a_top * (1 - w) + alpha * w).astype(np.float32)
+
+
 def cut(a):
     """Qwen 画回来的接画窗口 → 近层卡片（只留新的一半 + 交叠带）"""
     paint = load_qwen(a.qwen, a.flip)
-    iou, out_of = follow_check(paint, a.mask, a.cam_x, a.edge_m, a.side)
+    iou, out_of = follow_check(paint, a.mask, a.cam_x, a.edge_m, a.side, load_rgb(a.qwen_in) if a.qwen_in else None)
     print(f"跟结构：交并比 {iou}，画出遮罩外 {out_of}", file=sys.stderr)
     if a.qwen_in:
         # Qwen 每次都会把整张重画，明暗整体会飘：按已经画好的那一半（上下文）把低频拉回输入图
@@ -239,6 +271,9 @@ def cut(a):
     alpha = np.asarray(Image.fromarray((alpha * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.8))).astype(np.float32) / 255.0
     need = np.max(np.where(paint < far, (far - paint) / np.maximum(far, 1.0), (paint - far) / np.maximum(255.0 - far, 1.0)), axis=-1)
     alpha = np.where((alpha < 0.15) & (need < 0.15), 0.0, np.maximum(alpha, np.minimum(need + 0.01, 1.0) * (alpha > 0.02)))
+    if a.cut_by == "paint":
+        # 墙头以上按画切，而且不再按“和远景板差多少”抬透明度——Qwen 自己画的远山和远景板对不上，抬了就把它的远山糊在近层上
+        alpha = top_by_paint(paint, near3d, alpha, a)
     # 只留新的一半 + 往已画那边多留 overlap 米，交叠带里透明度从 0 渐到 1
     col = np.arange(SW)[None, :].astype(np.float32)
     xw = a.cam_x + (col - SW / 2) / MPX
@@ -257,7 +292,8 @@ def cut(a):
     Image.fromarray(np.clip(rgba, 0, 255).astype(np.uint8), "RGBA").save(a.out)
     x0 = a.cam_x + (c0 - SW / 2) / MPX
     x1 = a.cam_x + (c1 - SW / 2) / MPX
-    meta = {"file": Path(a.out).name, "cam_x": a.cam_x, "box": [c0, 0, c1, SH], "x0": round(x0, 4), "x1": round(x1, 4)}
+    meta = {"file": Path(a.out).name, "cam_x": a.cam_x, "box": [c0, 0, c1, SH], "x0": round(x0, 4), "x1": round(x1, 4),
+            "edge_m": a.edge_m, "side": a.side, "overlap": a.overlap}
     print(json.dumps(meta, ensure_ascii=False))
     return meta
 
@@ -350,11 +386,62 @@ def check(a):
     """一批窗口图先过筛：每张算“跟结构”的交并比和画出遮罩外的面积，交并比 < 0.75 或出界 > 0.25 的标废。"""
     rows = []
     for q in a.qwen:
-        iou, out_of = follow_check(load_qwen(q, a.flip), a.mask, a.cam_x, a.edge_m, a.side)
+        iou, out_of = follow_check(load_qwen(q, a.flip), a.mask, a.cam_x, a.edge_m, a.side, load_rgb(a.qwen_in) if a.qwen_in else None)
         rows.append({"图": Path(q).name, "交并比": iou, "画出遮罩外": out_of, "过筛": iou >= 0.75 and out_of <= 0.25})
     for r in rows:
         print(json.dumps(r, ensure_ascii=False))
     return rows
+
+
+def seam_fix(a):
+    """接缝处让底下那张卡跟着上面那张一起渐变：上面的卡（后接的屏）在交叠带里透明度 = 自己的 α × 渐变 r，
+    底下的卡（中间屏或前一张）原样不透明的话，上面那张画成天的地方，底下的墙会一直实到它的边上、在屏边齐刷刷断掉。
+    所以底下那张在交叠带里乘 (1 - r·(1 - α上))：两张都是墙 → 正常交叉渐变、不漏远景；上面是天、底下是墙 → 墙渐渐淡掉。
+    原图备份成 *_raw.png（已有就从备份重做，可以反复跑）。"""
+    painted = Path(a.layers).parent
+    L = json.load(open(a.layers, encoding="utf-8"))
+    cards = [c for c in L.get("near_cards", []) if c.get("kind", "") == "" and "edge_m" in c]
+    k = float(L["canvas"][0]) / SW
+
+    def raw(name):
+        src, bak = painted / name, painted / (Path(name).stem + "_raw.png")
+        if not bak.exists():
+            Image.open(src).save(bak)
+        return np.asarray(Image.open(bak).convert("RGBA")).astype(np.float32)
+
+    unders = {"near.png": {"cam_x": 0.0, "box": [0, 0, SW, SH], "scale": k}}
+    for c in cards:
+        unders[c["file"]] = {"cam_x": float(c["cam_x"]), "box": c["box"], "scale": 1.0}
+    out = {n: raw(n) for n in unders}
+    for ov in cards:
+        o = raw(ov["file"])
+        oc0 = ov["box"][0]
+        s, e, w = int(ov["side"]), float(ov["edge_m"]), float(ov["overlap"])
+        # 底下是哪张：交叠带中点落在谁的框里
+        xm = e - s * w / 2
+        for name, u in unders.items():
+            if name == ov["file"]:
+                continue
+            ux0 = u["cam_x"] + (u["box"][0] - SW / 2) / MPX
+            ux1 = u["cam_x"] + (u["box"][2] - SW / 2) / MPX
+            if not (ux0 <= xm <= ux1):
+                continue
+            img = out[name]
+            hh, ww = img.shape[:2]
+            cols = np.arange(ww, dtype=np.float32) / u["scale"] + u["box"][0]        # 底下这张的屏幕列（它自己的镜头）
+            xw = u["cam_x"] + (cols - SW / 2) / MPX
+            r = np.clip((xw - (e - s * w)) * s / w, 0, 1)
+            r = r * r * (3 - 2 * r)
+            oc = np.round((xw - ov["cam_x"]) * MPX + SW / 2 - oc0).astype(int)        # 同一世界 x 在上面那张里的列
+            ok = (r > 0) & (oc >= 0) & (oc < o.shape[1])
+            rows = np.clip((np.arange(hh) / u["scale"]).astype(int), 0, o.shape[0] - 1)
+            a_o = np.zeros((hh, ww), np.float32)
+            a_o[:, ok] = o[rows][:, oc[ok], 3] / 255.0
+            a_s = np.where(r[None, :] > 0.02, np.clip(a_o / np.maximum(r[None, :], 1e-3), 0, 1), 1.0)
+            img[..., 3] *= 1 - r[None, :] * (1 - a_s)
+            print(f"{name} 被 {ov['file']} 的交叠带改了 {int(ok.sum())} 列")
+    for name, img in out.items():
+        Image.fromarray(np.clip(img, 0, 255).astype(np.uint8), "RGBA").save(painted / name)
 
 
 def main():
@@ -394,6 +481,9 @@ def main():
     p.add_argument("--in-gap", type=float, default=0.45)
     p.add_argument("--v-near", type=float, default=2.3)
     p.add_argument("--v-far", type=float, default=3.5)
+    p.add_argument("--cut-by", choices=["paint", "mask"], default="paint", help="地面线以上按画切（默认）还是按 3D 遮罩+明度切（旧）")
+    p.add_argument("--paint-grow", type=int, default=24, help="按画切时，画出遮罩外多少像素以内的墙头还算")
+    p.add_argument("--v-seed", type=float, default=2.5, help="按画切时，明度低于它的一定是实体")
     p = sub.add_parser("cut-asset")
     for k in ("--qwen", "--mask", "--out"):
         p.add_argument(k, required=True)
@@ -401,8 +491,11 @@ def main():
     p.add_argument("--depth-y", type=float, required=True, help="单件立在哪个纵深（世界 y）")
     p.add_argument("--foot", type=int, default=16, help="脚下多留多少像素渐隐的带")
     p.add_argument("--flip", action="store_true")
+    p = sub.add_parser("seam-fix")
+    p.add_argument("--layers", required=True, help="画层目录里的 layers.json（near_cards 要带 edge_m/side/overlap）")
     p = sub.add_parser("check")
     p.add_argument("--qwen", nargs="+", required=True)
+    p.add_argument("--qwen-in", help="送去的窗口图（里面远景板上本来就暗的山不算出界）")
     p.add_argument("--mask", required=True)
     p.add_argument("--cam-x", type=float, required=True)
     p.add_argument("--edge-m", type=float, required=True)
@@ -418,7 +511,7 @@ def main():
     p.add_argument("--margin", type=int, default=240, help="复制段两头各去掉多少画布像素")
     p.add_argument("--overlap", type=int, default=360, help="相邻两段交叠多少画布像素")
     a = ap.parse_args()
-    {"ground-strip": ground_strip, "far-in": far_in, "far-out": far_out, "window": window, "cut": cut, "cut-asset": cut_asset, "check": check}[a.cmd](a)
+    {"ground-strip": ground_strip, "far-in": far_in, "far-out": far_out, "window": window, "cut": cut, "cut-asset": cut_asset, "check": check, "seam-fix": seam_fix}[a.cmd](a)
 
 
 if __name__ == "__main__":
