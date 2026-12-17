@@ -13,27 +13,31 @@ const SH := 1080.0
 const MIST := Color(0.515, 0.515, 0.508)
 const NEAR := 10.0
 
-# 每种材质只有几个数，不贴图：ambient 逆光暗面、top 顶面受光、wet 顶面湿反光、brush 笔触强度
+# 每种材质只有几个数，不贴图：wet 顶面湿反光、brush 笔触强度、streak 干笔丝占比、key 主光（左前上方来的天光，让石头的各个面分出明暗）、
+# win 窗光（画面中间的亮雾）、moss 顶面长苔、tone 明暗收成几档、crack 石面裂纹
 const MAT := {
-	"wood": {"wet": 0.08, "brush": 0.60},
-	"wood_old": {"wet": 0.08, "brush": 0.60},
-	"plank": {"wet": 0.06, "brush": 0.60},
-	"tile": {"wet": 0.22, "brush": 0.55},
-	"stone": {"wet": 0.16, "brush": 0.65},
-	"stone_dark": {"wet": 0.12, "brush": 0.65},
-	"path": {"wet": 0.30, "brush": 0.70},
-	"moss": {"wet": 0.0, "brush": 0.80},
-	"dark_in": {"wet": 0.0, "brush": 0.3},
-	"mountain": {"sky": 0.9, "wet": 0.0, "brush": 0.75},
-	"wax": {"wet": 0.0, "brush": 0.18, "fog_max": 0.14, "tint": 0.25},
-	"flame": {"sky": 0.0, "wet": 0.0, "brush": 0.0, "fog_max": 0.0, "emit": Vector3(1.6, 1.4, 1.1)},
-	"puddle": {"wet": 0.35, "brush": 0.5},
+	"wood_old": {"wet": 0.05, "brush": 0.50, "streak": 0.75, "key": 0.3},
+	"deck": {"wet": 0.0, "brush": 0.40, "streak": 0.7},
+	"rafter": {"wet": 0.05, "brush": 0.50, "streak": 0.75, "win": 0.5, "key": 0.2},
+	"post": {"wet": 0.0, "brush": 0.50, "streak": 0.9, "key": 1.3, "sky": 0.7},
+	"tile": {"wet": 0.15, "brush": 0.55, "streak": 0.3},
+	"rock": {"wet": 0.12, "brush": 0.45, "streak": 0.15, "key": 0.45, "win": 0.25, "moss": 0.6, "tone": 4.0, "crack": 0.55, "near_fog": 0.06},
+	"rock_dark": {"wet": 0.10, "brush": 0.45, "streak": 0.15, "key": 0.3, "moss": 0.25, "tone": 4.0, "crack": 0.5},
+	"flag": {"wet": 0.30, "brush": 0.45, "streak": 0.35, "crack": 0.3},
+	"moss_y": {"wet": 0.0, "brush": 0.55, "streak": 0.0, "key": 0.4, "near_fog": 0.06},
+	"grass": {"wet": 0.0, "brush": 0.25, "streak": 0.5, "key": 0.4},
+	"dark_in": {"wet": 0.0, "brush": 0.3, "streak": 0.3},
+	"mountain": {"sky": 0.95, "wet": 0.0, "brush": 0.50, "streak": 0.75},
+	"canopy": {"sky": 0.9, "wet": 0.0, "brush": 0.7, "streak": 0.0},
+	"wax": {"wet": 0.0, "brush": 0.18, "streak": 0.5, "fog_max": 0.14, "tint": 0.25},
+	"flame": {"sky": 0.0, "wet": 0.0, "brush": 0.0, "streak": 0.0, "fog_max": 0.0, "emit": Vector3(1.6, 1.4, 1.1)},
+	"puddle": {"wet": 0.35, "brush": 0.5, "streak": 0.3},
 }
-# 组别增益：檐顶是压在画面上方的暗框，整体压一档
-const GROUP_GAIN := {"roof": 1.0, "near": 1.6, "mid": 1.55, "far": 1.0, "tower": 1.5}
-# 组别暗面底光：近景框几乎照不到天，留一点底光才不至于死黑一片（参考图里框是 V0.5–0.9，看得出木头石头）
-const GROUP_AMB := {"near": 1.30, "mid": 0.07, "roof": 0.16}
-const GROUP_NEAR_DARK := {"near": 0.20, "mid": 0.55}
+# 组别增益和暗面底光：亭子（roof）是压暗的框；石台石堆（mid）是中间调
+const GROUP_GAIN := {"roof": 1.0, "mid": 1.0, "far": 1.0, "tower": 1.5}
+const GROUP_AMB := {"mid": 0.06, "roof": 0.14}
+const GROUP_NEAR_DARK := {"mid": 0.55}
+const FRONT_GROUPS := ["front"]          # 要叠在角色前面的组（这一屏没有）
 
 var S: Dictionary
 var hero_meta: Dictionary
@@ -47,6 +51,14 @@ var duel_shift := 0.0      # 推近时画幅往下移多少（tan 单位）
 var shift_now := 0.0
 var tan_v := 0.1
 var surf_mats: Array[ShaderMaterial] = []
+var id_mats := []             # [材质, 遮罩色]：出分层遮罩时每组一个纯色
+var fx_nodes: Array[Node3D] = []   # 天、谷雾、水膜：出遮罩时藏掉
+var puddle_node: Node3D
+var mesh_nodes := []          # [节点, 组, 材质名]
+var clean := false            # 出结构图 / 遮罩时不画角色
+var painted := false          # 画层模式：近处和远景用画好的图层（art/painted/），不用笔触 shader 现算
+var card_nodes: Array[Node3D] = []
+var mist_mats: Array[ShaderMaterial] = []
 var timed_mats: Array[ShaderMaterial] = []
 
 var post: ColorRect
@@ -127,7 +139,7 @@ func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, mat: Material) -> Mesh
 
 
 func surface_mat(group: String, mat_name: String, brush: Texture2D) -> ShaderMaterial:
-	var key := mat_name if MAT.has(mat_name) else ("puddle" if "ink" in mat_name else "stone")
+	var key := mat_name if MAT.has(mat_name) else ("puddle" if "ink" in mat_name else "rock")
 	var p: Dictionary = MAT[key]
 	var base: Array = S["mats"].get(mat_name, {"base": [0.012, 0.012, 0.014]})["base"]
 	var c: Dictionary = S["cam"]
@@ -138,12 +150,19 @@ func surface_mat(group: String, mat_name: String, brush: Texture2D) -> ShaderMat
 	m.set_shader_parameter("base_color", Vector3(pow(base[0], 1.0 / 2.2), pow(base[1], 1.0 / 2.2), pow(base[2], 1.0 / 2.2)))
 	m.set_shader_parameter("mist_color", MIST)
 	m.set_shader_parameter("ambient", p.get("ambient", GROUP_AMB.get(group, 0.02)))
-	m.set_shader_parameter("sky_gain", p.get("sky", 1.5))
+	m.set_shader_parameter("sky_gain", p.get("sky", 1.3))
+	m.set_shader_parameter("win_gain", p.get("win", 0.0))
+	m.set_shader_parameter("key_gain", p.get("key", 0.0))
+	m.set_shader_parameter("crack", p.get("crack", 0.0))
 	m.set_shader_parameter("near_dark", GROUP_NEAR_DARK.get(group, 0.72))
+	m.set_shader_parameter("near_fog", p.get("near_fog", 0.0))
 	m.set_shader_parameter("tint_amount", p.get("tint", 1.0))
+	m.set_shader_parameter("tone_steps", p.get("tone", 0.0))
 	m.set_shader_parameter("value_gain", GROUP_GAIN.get(group, 1.0))
 	m.set_shader_parameter("wet", p["wet"])
+	m.set_shader_parameter("moss", p.get("moss", 0.0))
 	m.set_shader_parameter("brush_amount", p["brush"])
+	m.set_shader_parameter("streak", p.get("streak", 0.3))
 	m.set_shader_parameter("fog_max", p.get("fog_max", 1.0))
 	m.set_shader_parameter("emit", p.get("emit", Vector3.ZERO))
 	m.set_shader_parameter("play_dist", float(c["dist"]) / cos(deg_to_rad(c["pitch_deg"])))
@@ -172,12 +191,18 @@ func _ready() -> void:
 	var world := doc.generate_scene(st)
 	add_child(world)
 	var tris := 0
+	var has_front := false
 	for mi in world.find_children("*", "MeshInstance3D", true, false):
 		var nm: String = mi.name
 		var group := nm.get_slice("_", 0)
 		var mat_name := nm.substr(group.length() + 1)
 		mi.material_override = surface_mat(group, mat_name, brush)
-		mi.layers = 2 if group in ["roof", "near"] else 1
+		id_mats.append([mi.material_override, {"mid": Color(1, 0, 0), "roof": Color(1, 0, 0), "tower": Color(0, 1, 0), "far": Color(0, 0, 1)}.get(group, Color(1, 0, 0))])
+		if "puddle" in nm:
+			puddle_node = mi
+		mesh_nodes.append([mi, group, mat_name])
+		mi.layers = 2 if group in FRONT_GROUPS else 1
+		has_front = has_front or group in FRONT_GROUPS
 		mi.extra_cull_margin = 16000.0
 		tris += int(S["tris"].get(nm, 0))
 	print("scene: ", world.find_children("*", "MeshInstance3D", true, false).size(), " meshes, ", tris, " tris")
@@ -190,19 +215,21 @@ func _ready() -> void:
 	sky.set_shader_parameter("mist_color", MIST)
 	sky.set_shader_parameter("glow_uv", Vector2(0.519, 0.55))      # 针塔在天板上的位置：塔后面的雾最亮
 	timed_mats.append(sky)
-	add_child(quad(sp(9500, -500, -160), sp(9500, 1140, -160), sp(9500, 1140, 520), sp(9500, -500, 520), sky))
+	fx_nodes.append(quad(sp(9500, -500, -160), sp(9500, 1140, -160), sp(9500, 1140, 520), sp(9500, -500, 520), sky))
+	add_child(fx_nodes[-1])
 	# 湿地面：石台顶面上一层水膜（映的是当前画面）
 	var fm3 := ShaderMaterial.new()
 	fm3.shader = load("res://shaders/wet_film.gdshader")
 	fm3.set_shader_parameter("brush_tex", brush)
 	fm3.set_shader_parameter("noise_tex", noise)
-	var fx0 := -6.3
-	var fx1 := 6.8
+	var fx0 := -10.6
+	var fx1 := 10.6
 	var fy0: float = S["floor_front_y"]
 	var fy1: float = S["floor_back_y"]
 	fm3.set_shader_parameter("size_m", Vector2(fx1 - fx0, fy1 - fy0))
 	fm3.set_shader_parameter("backdrop_z", -(fy1 + 3.0))
-	add_child(quad(B(fx0, fy1, 0.012), B(fx1, fy1, 0.012), B(fx1, fy0, 0.012), B(fx0, fy0, 0.012), fm3))
+	fx_nodes.append(quad(B(fx0, fy1, 0.012), B(fx1, fy1, 0.012), B(fx1, fy0, 0.012), B(fx0, fy0, 0.012), fm3))
+	add_child(fx_nodes[-1])
 	# 谷雾：夹在几层远山之间，慢慢飘
 	var k := 0
 	for cfg in [[900.0, 236.0, 0.50], [2200.0, 226.0, 0.55], [4200.0, 214.0, 0.55], [6400.0, 204.0, 0.45]]:
@@ -214,7 +241,9 @@ func _ready() -> void:
 		mm.set_shader_parameter("density", cfg[2])
 		mm.set_shader_parameter("seed", 0.37 * k)
 		timed_mats.append(mm)
-		add_child(quad(sp(cfg[0], -400, cfg[1]), sp(cfg[0], 1040, cfg[1]), sp(cfg[0], 1040, 310), sp(cfg[0], -400, 310), mm))
+		mist_mats.append(mm)
+		fx_nodes.append(quad(sp(cfg[0], -400, cfg[1]), sp(cfg[0], 1040, cfg[1]), sp(cfg[0], 1040, 310), sp(cfg[0], -400, 310), mm))
+		add_child(fx_nodes[-1])
 		k += 1
 
 	# 两台相机：主相机画后景（第 1 层），前景相机在单独视口里画檐顶和近景框（第 2 层），好叠在角色前面
@@ -225,7 +254,7 @@ func _ready() -> void:
 	front_vp.size = Vector2i(int(SW), int(SH))
 	front_vp.transparent_bg = true
 	front_vp.msaa_3d = Viewport.MSAA_4X
-	front_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	front_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if has_front else SubViewport.UPDATE_DISABLED
 	add_child(front_vp)
 	cam_front = Camera3D.new()
 	cam_front.cull_mask = 2
@@ -240,6 +269,11 @@ func _ready() -> void:
 	duel_shift = g.y / -g.z - tan_v * (1.0 - 2.0 * float(S["cam"]["duel_ground_row"]) / SH)
 	zoom_t = 0.0
 	place_camera()
+
+	# ---- 画层模式：有 art/painted/ 就用画好的图层（加 --shader 可以切回纯 shader 版对比）
+	painted = FileAccess.file_exists(ART + "painted/layers.json") and not ("--shader" in OS.get_cmdline_user_args())
+	if painted:
+		setup_painted()
 
 	# ---- 2D：叠在 3D 上面
 	var ui := CanvasLayer.new()
@@ -331,6 +365,7 @@ func _ready() -> void:
 	fm.shader = load("res://shaders/front_layer.gdshader")
 	fm.set_shader_parameter("noise_tex", noise)
 	front_rect.material = fm
+	front_rect.visible = front_vp.render_target_update_mode != SubViewport.UPDATE_DISABLED
 	ui.add_child(front_rect)
 
 	var rain_near := full_rect("res://shaders/rain.gdshader")
@@ -350,12 +385,83 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	demo_cam = "--demo" in args
 	var i := args.find("--capture")
-	if i >= 0:
+	var j := args.find("--structure")
+	var jt := args.find("--tower")
+	if jt >= 0:
+		auto_play = false
+		capture_tower(args[jt + 1] if jt + 1 < args.size() else "user://tower")
+	elif j >= 0:
+		auto_play = false
+		capture_structure(args[j + 1] if j + 1 < args.size() else "user://structure")
+	elif i >= 0:
 		auto_play = false
 		capture(args[i + 1] if i + 1 < args.size() else "user://cap")
 	else:
 		demo_left = demo_seq[0][1]
 	layout_overlay()
+
+
+func screen_to_world(sx: float, sy: float, depth: float) -> Vector3:
+	## 游戏镜头（不推近、不平移）屏幕上的一点 + 视线纵深 → 世界坐标
+	var c: Dictionary = S["cam"]
+	var t0: float = float(c["view_w_game"]) / (2.0 * float(c["dist"])) * SH / SW
+	var v := Vector3((sx / SW * 2.0 - 1.0) * t0 * SW / SH * depth, (1.0 - sy / SH * 2.0) * t0 * depth, -depth)
+	var xf := Transform3D(Basis.from_euler(Vector3(deg_to_rad(-float(c["pitch_deg"])), 0, 0)), B(0, -c["dist"], c["z"]))
+	return xf * v
+
+
+func setup_painted() -> void:
+	## 两块对着镜头的板：远景板在最后面；近层（亭子、石堆、石台，带透明边）立在活动层的纵深上，所以镜头平移时
+	## 近层跟着角色一起走、远景几乎不动（视差是真的）。针塔还是 3D 模型，夹在两层中间。雾、雨、角色照旧实时画。
+	for e in mesh_nodes:
+		if e[1] in ["mid", "roof", "far"] and not ("puddle" in e[2]):
+			e[0].visible = false
+	fx_nodes[0].visible = false          # 天
+	fx_nodes[1].visible = false          # 水膜（画上已经有湿反光）
+	for m in mist_mats:
+		m.set_shader_parameter("density", 0.10)
+	var xf := Transform3D(Basis.from_euler(Vector3(deg_to_rad(-float(S["cam"]["pitch_deg"])), 0, 0)), B(0, -S["cam"]["dist"], S["cam"]["z"]))
+	var z0: float = -(xf.affine_inverse() * B(0, S["play_y"], 0)).z
+	# 每块板：[图, 纵深, 带不带透明, 在游戏镜头屏幕上的框]。从后往前排。
+	var cards := [["far.png", z0 + 9000.0, false, Rect2(0, 0, SW, SH)]]
+	var L: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ART + "painted/layers.json"))
+	if L.has("tower") and not ("--tower" in OS.get_cmdline_user_args()):
+		# 针塔也有画好的一层：立在 3D 针塔原来的纵深上（视差不变），3D 的那座藏起来
+		var ks: float = float(L["canvas"][0]) / SW
+		var tb: Array = L["tower"]["box"]
+		cards.append([L["tower"]["file"], tower_depth(), true, Rect2(tb[0] / ks, tb[1] / ks, (tb[2] - tb[0]) / ks, (tb[3] - tb[1]) / ks)])
+		for e in mesh_nodes:
+			if e[1] == "tower":
+				e[0].visible = false
+	cards.append(["near.png", z0, true, Rect2(0, 0, SW, SH)])
+	var order := 0
+	for cfg in cards:
+		var m := ShaderMaterial.new()
+		m.shader = load("res://shaders/paint_card.gdshader")
+		m.set_shader_parameter("tex", tex("painted/" + cfg[0], true))
+		m.set_shader_parameter("use_alpha", cfg[2])
+		m.render_priority = order            # 带透明的板按从后往前的顺序画
+		order += 1
+		var d: float = cfg[1]
+		var r: Rect2 = cfg[3]
+		var q := quad(screen_to_world(r.position.x, r.position.y, d), screen_to_world(r.end.x, r.position.y, d),
+				screen_to_world(r.end.x, r.end.y, d), screen_to_world(r.position.x, r.end.y, d), m)
+		card_nodes.append(q)
+		add_child(q)
+
+
+func tower_depth() -> float:
+	## 针塔离镜头多远（沿视线）
+	var c: Dictionary = S["cam"]
+	var inv := Transform3D(Basis.from_euler(Vector3(deg_to_rad(-float(c["pitch_deg"])), 0, 0)), B(0, -c["dist"], c["z"])).affine_inverse()
+	var z := 0.0
+	var n := 0
+	for e in mesh_nodes:
+		if e[1] == "tower":
+			var mi: MeshInstance3D = e[0]
+			z += -(inv * (mi.global_transform * mi.get_aabb().get_center())).z
+			n += 1
+	return z / maxf(n, 1.0)
 
 
 func full_rect(shader_path: String) -> ColorRect:
@@ -440,7 +546,7 @@ func layout_overlay() -> void:
 	var fall: float = clamp((drop_t - 0.9) / 0.5, 0.0, 1.0)
 	drop.position = endp + Vector2(0, fall * fall * (o.y - endp.y))
 	drop.scale = Vector2(s, s) * 2.0
-	drop.visible = fall < 0.98
+	drop.visible = fall < 0.98 and not clean
 	var zoom := ppm / (SW / float(S["cam"]["view_w_game"]))
 	for r in [post, front_rect]:
 		var m: ShaderMaterial = r.material
@@ -483,10 +589,91 @@ func next_demo() -> void:
 
 
 func set_post(on: bool) -> void:
+	on = on and not painted
 	(post.material as ShaderMaterial).set_shader_parameter("amount", 1.0 if on else 0.0)
 	(post.material as ShaderMaterial).set_shader_parameter("warp_px", 2.2 if on else 0.0)
 	(front_rect.material as ShaderMaterial).set_shader_parameter("warp_px", 2.6 if on else 0.0)
 	(grade.material as ShaderMaterial).set_shader_parameter("enabled", on)
+
+
+func capture_structure(dir: String) -> void:
+	## 给 Qwen 的结构图和切层用的遮罩，两个机位各一张。结构图：场景本身（带雾，不带角色、雨、后期）。
+	## 遮罩：每组一个纯色——红 = 近处（亭子、石台、石堆），绿 = 针塔，蓝 = 远山，黑 = 天。
+	DirAccess.make_dir_recursive_absolute(dir)
+	clean = true
+	for n in [hero, hero_refl, crane, crane_refl, line, bead, drop]:
+		n.visible = false
+	for r in rains:
+		r.visible = false
+	if puddle_node:
+		puddle_node.visible = false
+	set_post(false)
+	for m in timed_mats:
+		m.set_shader_parameter("t_override", 20.0)
+	for e in mesh_nodes:               # 针塔是活的 3D，不让它进画；山上的树冠团子也不给（让 Qwen 自己长树，免得被认成塔楼）
+		if e[1] == "tower" or e[2] == "canopy":
+			e[0].visible = false
+	for kind in ["结构", "远景结构", "遮罩"]:
+		if kind == "远景结构":
+			for e in mesh_nodes:
+				if e[1] in ["mid", "roof"]:
+					e[0].visible = false
+			fx_nodes[1].visible = false      # 水膜
+		if kind == "遮罩":
+			for e in mesh_nodes:
+				e[0].visible = e[1] != "tower" and e[2] != "puddle"
+			if puddle_node:
+				puddle_node.visible = false
+			RenderingServer.set_default_clear_color(Color.BLACK)
+			for n in fx_nodes:
+				n.visible = false
+			for e in id_mats:
+				(e[0] as ShaderMaterial).set_shader_parameter("id_color", e[1])
+			post.visible = false
+			grade.visible = false
+		for v in [["游戏镜头", 0.0], ["推近", 1.0]]:
+			zoom_t = v[1]
+			cam_x = 0.0
+			for k in 4:
+				await RenderingServer.frame_post_draw
+			var img := get_viewport().get_texture().get_image()
+			img.save_png(dir.path_join("%s_%s.png" % [kind, v[0]]))
+			print("captured ", kind, "_", v[0])
+	get_tree().quit()
+
+
+func capture_tower(dir: String) -> void:
+	## 给 Qwen 画针塔用（画层模式下跑）：推近机位，画好的远近两层 + 3D 针塔原位，不带角色、雨、雾；再出一张只有塔的遮罩。
+	DirAccess.make_dir_recursive_absolute(dir)
+	clean = true
+	for n in [hero, hero_refl, crane, crane_refl, line, bead, drop]:
+		n.visible = false
+	for r in rains:
+		r.visible = false
+	set_post(false)
+	for m in timed_mats:
+		m.set_shader_parameter("t_override", 20.0)
+	for n in fx_nodes:
+		n.visible = false
+	for e in mesh_nodes:
+		e[0].visible = e[1] == "tower"
+	zoom_t = 1.0
+	cam_x = 0.0
+	for kind in ["塔_上画", "塔_遮罩"]:
+		if kind == "塔_遮罩":
+			for q in card_nodes:
+				q.visible = false
+			RenderingServer.set_default_clear_color(Color.BLACK)
+			for e in id_mats:
+				(e[0] as ShaderMaterial).set_shader_parameter("id_color", e[1])
+			post.visible = false
+			grade.visible = false
+		for i in 4:
+			await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(dir.path_join(kind + "_推近.png"))
+		print("captured ", kind)
+	print("tower depth ", tower_depth())
+	get_tree().quit()
 
 
 func capture(dir: String) -> void:
@@ -499,7 +686,20 @@ func capture(dir: String) -> void:
 		["L5_游戏镜头_镜头右移0.8米", 0.0, 0.8, "idle", 4, true],
 		["L6_游戏镜头_不过后期", 0.0, 0.0, "idle", 4, false],
 	]
+	if painted:
+		shots[5] = ["L6_推近_镜头右移0.3米", 1.0, 0.3, "idle", 4, true]
+		shots.append(["L7_推近_只有画层", 1.0, 0.0, "idle", 4, true])
 	for s in shots:
+		if s[0].begins_with("L7"):       # 只留画层：不画角色、雨、雾、塔，用来和参考图逐像素比
+			clean = true
+			for n in [hero, hero_refl, crane, crane_refl, line, bead, drop]:
+				n.visible = false
+			for r in rains:
+				r.visible = false
+			for e in mesh_nodes:
+				e[0].visible = false
+			for n in fx_nodes:
+				n.visible = false
 		zoom_t = s[1]
 		cam_x = s[2]
 		set_hero(s[3], s[4])
