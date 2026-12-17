@@ -5,7 +5,10 @@
 输出：
     <目录>/单招/<招>.png          每招一条（自己挑姿势时看这个）
     <目录>/关键姿势_第N页.png      每页 --pages 招，给人看
-    <目录>/poses.json             每拍刀柄、刀尖的位置和“刀露出来多少”
+    <目录>/关键姿势_第4页_实际大小180px.png   判定帧按 1080p 绘画管线的真实大小（主角约 180px 高）
+    <目录>/poses.json             每拍量出来的数和硬约束检查结果（pose_rules.py）
+每格底下第二行是量出来的数：倾 = 脊柱前倾，拧 = 水平拧转（+ 是握刀肩在前），沉 = 骨盆比站直低多少，
+腕 = 手腕在额头下方多少。没过硬约束的会用红字写出来，脚本最后也会列一遍。
 
 图怎么读：深色人形 = 这一拍；浅灰影子 = 上一拍（看得出这一拍甩了多远）；
 金色短杠标的是判定爆发那一拍，这一拍要过“刀、手臂、躯干分得开”的红线。
@@ -25,6 +28,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from hero_render import HeroRenderer      # noqa: E402
 import moves_blade as MB                  # noqa: E402
+from pose_rules import check              # noqa: E402
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--out", default=os.path.join(HERE, "..", "protagonist", "v4", "pose_sheet"))
@@ -60,12 +64,12 @@ only = [s for s in args.only.split(",") if s]
 moves = [m for m in MB.MOVES if not only or m["key"] in only]
 report = {}
 strips = []
-pixel_cells = []          # 判定爆发帧按游戏里真实大小（60px 高）的样子
-WALL = np.array([72, 78, 86], np.uint8)            # 中景墙 V≈3.1（08 §2.1：2.5–4.8）
-FLOOR = np.array([30, 33, 38], np.uint8)
-PX_W, PX_H, PX_OX, PX_OY, PX_UP = 160, 176, 56, 160, 3
+real_cells = []           # 判定爆发帧按 1080p 绘画管线的真实大小（主角约 180px 高，1:1）
+REAL_PPM = 180.0 / 1.75
+RW, RH, ROX, ROY, RSS = 470, 330, 165, 292, 3
+all_fails = []
 for m in moves:
-    poses = R.prepare([b[1] for b in m["beats"]], ground=m["ground"])
+    poses = R.prepare([b[1] for b in m["beats"]], ground=m["ground"], plant=True)
     # 先在一张足够大的画布上画，再按这一招所有拍的并集裁边（保留真实位移）
     cw, ch = int(7.0 * PPM), int(4.6 * PPM)
     ox, oy = int(2.2 * PPM), int(4.2 * PPM)
@@ -97,24 +101,36 @@ for m in moves:
             cell[g] = GHOST
         a = img[y0:y1, x0:x1, 3] > 0
         cell[a] = img[y0:y1, x0:x1, :3][a]
+        cell[gy + 2:] = UNDER                      # 地面盖在最上面：扎进地里的刀尖看不见
+        cell[gy:gy + 2] = GROUND
         cells.append(cell)
         blade_px = int(np.isin(ids, BLADE_IDS).sum())
         rep.append({"beat": m["beats"][i][0], "hilt": [round(v - o, 1) for v, o in zip(info["hilt"], (x0, y0))],
                     "tip": [round(v - o, 1) for v, o in zip(info["tip"], (x0, y0))],
                     "blade_px": blade_px, "root_m": [round(float(v), 3) for v in poses[i]["root"]]})
+        g = m["ground"][i] if isinstance(m["ground"], (list, tuple)) else m["ground"]
+        meas, fails = check(R, poses[i], m["beats"][i][2], g, m["free"])
+        rep[-1]["measure"] = {k: round(float(v), 3) for k, v in meas.items()}
+        rep[-1]["fails"] = fails
+        for f_ in fails:
+            all_fails.append(f"{m['name']} · {m['beats'][i][0]}：{f_}")
     report[m["key"]] = rep
     for i in m["hit"]:
         q = dict(poses[i])
-        q["root"] = (0.0, q["root"][1])            # 小图里不画前移，免得冲出格子
-        px = R.render_pixel(q, (PX_W, PX_H), (PX_OX, PX_OY))
-        cell = np.empty((PX_H, PX_W, 3), np.uint8)
-        cell[:] = WALL
-        cell[PX_OY:] = FLOOR
-        a = px[..., 3] > 0
-        cell[a] = px[..., :3][a]
+        q["root"] = (0.0, q["root"][1])            # 这张图里不画前移，免得冲出格子
+        big, _, _ = R.render(q, REAL_PPM * RSS, (RW * RSS, RH * RSS), (ROX * RSS, ROY * RSS))
+        prem = big.astype(np.float32)
+        prem[..., :3] *= prem[..., 3:4] / 255.0
+        sm = prem.reshape(RH, RSS, RW, RSS, 4).mean(axis=(1, 3))          # 3×3 平均 = 抗锯齿
+        yy = np.linspace(0.0, 1.0, RH)[:, None, None]
+        cell = (np.array([172, 176, 180.0]) * (1 - yy) + np.array([138, 143, 149.0]) * yy) * np.ones((RH, RW, 1))
+        a = sm[..., 3:4] / 255.0
+        cell = cell * (1 - a) + sm[..., :3]
+        cell[ROY:] = np.array([58, 62, 68.0])
+        cell[ROY:ROY + 2] = np.array([40, 43, 48.0])
         name = m["name"] + ("" if len(m["hit"]) == 1 else " · " + m["beats"][i][0].replace("爆发", "").strip("·"))
-        pixel_cells.append((name, cell))
-    head_h, foot_h, gap = 58, 34, 10
+        real_cells.append((name, np.clip(cell + 0.5, 0, 255).astype(np.uint8)))
+    head_h, foot_h, gap = 58, 58, 10
     W = w * len(cells) + gap * (len(cells) - 1) + 24
     strip = Image.new("RGB", (W, head_h + h + foot_h + 14), PAPER)
     d = ImageDraw.Draw(strip)
@@ -133,6 +149,14 @@ for m in moves:
         extra = f"　前移 {dx:.2f} 米" if abs(dx) > 0.04 else ""
         d.text((x + 2, head_h + h + 12), label + ("（判定）" if hit else "") + extra, font=font(16),
                fill=INK if hit else (80, 84, 92))
+        ms, fl = rep[i]["measure"], rep[i]["fails"]
+        line = f"倾 {ms['lean']:.0f}°　拧 {ms['twist']:+.0f}°"
+        if "pelvis_drop" in ms:
+            line += f"　沉 {ms['pelvis_drop'] * 100:.0f}cm"
+        line += f"　腕在额下 {ms['wrist_below_forehead'] * 100:.0f}cm"
+        d.text((x + 2, head_h + h + 34), line, font=font(13), fill=(110, 114, 122))
+        if fl:
+            d.text((x + 2, head_h + h + 52), "没过：" + "；".join(fl), font=font(13), fill=(190, 60, 50))
     strip.save(os.path.join(OUT, "单招", m["key"] + ".png"))
     strips.append(strip)
     print("sheet", m["key"], strip.size)
@@ -153,22 +177,24 @@ if not only:
             page.paste(s, (0, y))
             y += s.height + 12
         page.save(os.path.join(OUT, f"关键姿势_第{pi // n + 1}页.png"))
-if not only and pixel_cells:
+if not only and real_cells:
     cols = 4
-    rows_n = (len(pixel_cells) + cols - 1) // cols
-    cw_, ch_ = PX_W * PX_UP, PX_H * PX_UP
-    page = Image.new("RGB", (cols * (cw_ + 10) + 14, 62 + rows_n * (ch_ + 40)), PAPER)
+    rows_n = (len(real_cells) + cols - 1) // cols
+    page = Image.new("RGB", (cols * (RW + 10) + 14, 66 + rows_n * (RH + 36)), PAPER)
     d = ImageDraw.Draw(page)
-    d.text((12, 8), "判定爆发帧 · 游戏里的真实大小（主角 60 像素高，这里放大 3 倍）", font=font(22), fill=INK)
-    d.text((12, 36), "背景是像素房间中景墙的明度。看的是：缩到这么小以后，刀、手臂、躯干还分不分得开。",
+    d.text((12, 8), "主角刀谱 · 关键姿势（第 4 页）判定爆发帧 · 1080p 绘画管线的实际大小（主角约 180 像素高，1:1 不放大）",
+           font=font(22), fill=INK)
+    d.text((12, 38), "看的是：按游戏里真实大小摆在雨雾底上，刀、手臂、躯干还分不分得开。请按 100% 看这张图。",
            font=font(14), fill=(96, 100, 108))
-    for k, (name, cell) in enumerate(pixel_cells):
-        x = 12 + (k % cols) * (cw_ + 10)
-        y = 62 + (k // cols) * (ch_ + 40)
-        big = Image.fromarray(cell).resize((cw_, ch_), Image.NEAREST)
-        page.paste(big, (x, y))
-        d.text((x + 2, y + ch_ + 6), name, font=font(18), fill=INK)
-    page.save(os.path.join(OUT, "判定帧_游戏实际大小.png"))
+    for k, (name, cell) in enumerate(real_cells):
+        x = 12 + (k % cols) * (RW + 10)
+        y = 66 + (k // cols) * (RH + 36)
+        page.paste(Image.fromarray(cell), (x, y))
+        d.text((x + 2, y + RH + 6), name, font=font(17), fill=INK)
+    page.save(os.path.join(OUT, "关键姿势_第4页_实际大小180px.png"))
 with open(os.path.join(OUT, "poses.json"), "w", encoding="utf-8") as f:
     json.dump(report, f, ensure_ascii=False, indent=1)
 print("done", OUT)
+print("硬约束没过的：" + ("无" if not all_fails else ""))
+for f_ in all_fails:
+    print("  没过：", f_)

@@ -303,6 +303,65 @@ class PlanarPoser:
         out["root"] = (dx, dz + rest_min - cur + pose.get("floor", 0.0))
         return out
 
+    def _foot_low(self, mats: dict, side: str) -> float:
+        """这条腿（n 近侧 / f 远侧）的脚踝、脚尖里最低的那个点离脚底原点多高。"""
+        zs = []
+        for j in ("foot_" + side, "shin_" + side):
+            name = self.spec.bones[j]
+            m = mats[name]
+            zs.append((m @ Vector((0.0, self.arm.data.bones[name].length, 0.0))).dot(self.up))
+            if j.startswith("foot"):
+                zs.append(m.translation.dot(self.up))
+        return min(zs)
+
+    def planted(self, pose: dict, support: str = "n") -> dict:
+        """两只脚都踩实（grounded() 只保证最低的那只脚着地，另一只可能悬着几厘米）。
+
+        身子的高度由支撑腿（默认近侧 = 前腿）决定：前腿怎么弯是摆姿势的人写死的，骨盆沉多少看它。
+        另一条腿整条绕胯转（大腿、小腿加同一个角度，膝盖弯多少不变，蹬直的还是蹬直的），
+        转到脚刚好落地：往后蹬的腿会顺势再往后滑出去一点。"""
+        other = "f" if support == "n" else "n"
+        feet = [self.spec.bones[j] for j in ("foot_n", "foot_f", "shin_n", "shin_f")]
+
+        def rest_low():
+            zs = []
+            for name in feet:
+                bn = self.arm.data.bones[name]
+                m = self.rest[name]
+                zs.append(m.translation.dot(self.up))
+                zs.append((m @ Vector((0.0, bn.length, 0.0))).dot(self.up))
+            return min(zs)
+        base = rest_low()
+        out = dict(pose)
+        dx, dz = out["root"]
+        cur = self._foot_low(self.solve(out), support)
+        out["root"] = (dx, dz + base - cur + out.get("floor", 0.0))
+        floor = base + out.get("floor", 0.0)
+
+        def gap(delta):
+            q = dict(out)
+            q["thigh_" + other] = out["thigh_" + other] + delta
+            q["shin_" + other] = out["shin_" + other] + delta
+            return self._foot_low(self.solve(q), other) - floor, q
+        g0, _ = gap(0.0)
+        if abs(g0) < 0.004:
+            return out
+        # 腿在身后（角度 < -90）：角度再减 = 更平 = 脚更高。腿在身前则相反。
+        back = out["thigh_" + other] + out["shin_" + other] < -180.0
+        lo, hi = (-45.0, 0.0) if (g0 < 0) == back else (0.0, 45.0)
+        glo, _ = gap(lo)
+        ghi, _ = gap(hi)
+        if glo * ghi > 0:                      # 转到头也够不着 / 抬不起来：保持原样
+            return out
+        for _ in range(18):
+            mid = (lo + hi) / 2.0
+            gm, q = gap(mid)
+            if gm * glo <= 0:
+                hi = mid
+            else:
+                lo, glo = mid, gm
+        return gap((lo + hi) / 2.0)[1]
+
     def keep_blade_up(self, pose: dict, blade_len: float, margin: float = 0.04) -> dict:
         """刀尖不许扎进地里：如果这一帧刀尖低于地面，就把刀往水平方向抬到刚好离地。"""
         name = self.spec.bones.get("sword")
