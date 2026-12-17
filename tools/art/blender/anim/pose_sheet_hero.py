@@ -132,14 +132,15 @@ for m in moves:
     for i in m["hit"]:
         q = dict(poses[i])
         q["root"] = (0.0, q["root"][1])            # 这张图里不画前移，免得冲出格子
-        big, bids, _ = R.render(q, REAL_PPM * RSS, (RW * RSS, RH * RSS), (ROX * RSS, ROY * RSS))
+        rox = RW - ROX - 70 if q.get("back") else ROX   # 往身后出刀的招，人往右挪，刀才不出格
+        big, bids, _ = R.render(q, REAL_PPM * RSS, (RW * RSS, RH * RSS), (rox * RSS, ROY * RSS))
         prem = big.astype(np.float32)
         prem[..., :3] *= prem[..., 3:4] / 255.0
         sm = prem.reshape(RH, RSS, RW, RSS, 4).mean(axis=(1, 3))          # 3×3 平均 = 抗锯齿
         yy = np.linspace(0.0, 1.0, RH)[:, None, None]
         cell = (np.array([172, 176, 180.0]) * (1 - yy) + np.array([138, 143, 149.0]) * yy) * np.ones((RH, RW, 1))
         spec = m["fx"].get(m["beats"][i][0])
-        fxl = trail_layers(R, q, spec, REAL_PPM, (RW, RH), (ROX, ROY), ss=4) if spec else None
+        fxl = trail_layers(R, q, spec, REAL_PPM, (RW, RH), (rox, ROY), ss=4) if spec else None
         if fxl:
             cell = fx_over(cell, fxl[0])
         a = sm[..., 3:4] / 255.0
@@ -154,7 +155,12 @@ for m in moves:
         g = m["ground"][i] if isinstance(m["ground"], (list, tuple)) else m["ground"]
         legs = (small > 0) & ~np.isin(small, BLADE_IDS)
         legs[:max(0, int(ROY - rep[i]["measure"]["pelvis_h"] * REAL_PPM))] = False
-        hits.append({"name": name, "move": m["key"], "mask": small > 0, "legs": legs, "ground": bool(g),
+        mask = small > 0
+        if rox != ROX:                              # 比撞脸时原点要对齐：把挪过的格子挪回去
+            mask, legs = (np.roll(v, ROX - rox, axis=1) for v in (mask, legs))
+            mask[:, ROX - rox:] = False
+            legs[:, ROX - rox:] = False
+        hits.append({"name": name, "move": m["key"], "mask": mask, "legs": legs, "ground": bool(g),
                      "stride": rep[i]["measure"]["stride"], "lead": rep[i]["measure"]["lead"]})
     head_h, foot_h, gap = 58, 58, 10
     W = w * len(cells) + gap * (len(cells) - 1) + 24
