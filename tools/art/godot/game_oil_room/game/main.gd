@@ -145,7 +145,7 @@ func _ready() -> void:
 		var st: Node = SelfTest.new()
 		st.main = self
 		add_child(st)
-	var li: int = args.find("--lighttest")     # 12-17 云端量跟着主角的那团光（oil/light_test.gd）
+	var li: int = args.find("--lighttest")     # 12-17 云端量残烛的烛光（oil/light_test.gd）
 	if li >= 0:
 		var lt: Node = load("res://oil/light_test.gd").new()
 		lt.main = self

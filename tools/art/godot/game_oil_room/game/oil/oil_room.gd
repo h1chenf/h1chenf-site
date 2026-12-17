@@ -10,9 +10,10 @@ extends Node3D
 ##         （oil/art/hero，tools/art/blender/oil/bake_hero_hd.py + pack_hero_game.py），刀光也是同一个月牙。
 ##   镜头：进门是游戏镜头（屏宽 18.8 米，主角 1/6 屏高，和像素房间里一样大）；走近鹤，慢慢推到参考图 B1 的取景（9.33 米宽）。
 ##   鹤：只会站着，挨刀抖一下（crane_target.gd），还没有招式和血。
-##   跟着主角的光（12-17）：从主角背后照亮他身后的雾和墙（shaders/hero_light），剪影描一圈细边光（ink_figure 的 rim_light）。
-##         亮多少按他背后有多暗自动算（painted/value.png 是画层的明度小图）：规范 docs/08 §2.1 要求主角背后比主角亮 2 档以上，
-##         亮雾前只留一点点，黑石墙前加到够为止，有封顶。
+##   残烛（12-17）：偏黑的石墙脚下、墙洞里放几支粗矮的白蜡残烛（Blender 建模渲染的小图，tools/art/blender/oil/candle.py），
+##         火苗是实时画的，会很慢很小地晃（塔顶那盏火绝对不晃，路边的残烛会晃）。烛光是真的点光：按 3D 结构的朝向和纵深
+##         （painted/geo.png）照到近层画的石头上，平方反比衰减，只照得到墙脚往上一米左右。主角不受光、不描边，
+##         还是一个墨黑的剪影，衬在照暖了的石墙前面。用处：进门这段石墙几乎全黑，主角站在前面分不出来（docs/08 §2.1 要背后比主角亮）。
 ## 坐标：像素世界 34.29px = 1 米；这一屏的左边（游戏镜头时）在像素世界 x = X0_PX，地面 y = GROUND_PX。
 
 const ArtCache: GDScript = preload("res://art_cache.gd")
@@ -30,21 +31,21 @@ const CRANE_GAP: float = 1.3               # 主角最多走到离鹤这么近�
 const CAM_FOLLOW: float = 0.2              # 推近后镜头跟主角走多少
 const EDGE_KEEP: float = 1.5              # 推近时主角离画面左右边至少留这么多米
 const PAN_MAX: float = 0.6                 # 推近后镜头最多左右平移多少米：再多，远景板被挡住的地方会露出 Qwen 没去干净的淡影
-# 跟着主角的光（明度 V = CIE L*/10，同规范 docs/08 §2.1 的 0–10 灰阶）
-const LIGHT_TARGET_V: float = 3.1          # 主角背后（贴着剪影那一圈）至少要到的明度：裸影 V≈0.3，规范要亮 2 档以上；量的是偏暗那三成，再留 0.8 给更暗的缝
-const LIGHT_BASE_DV: float = 0.25          # 背后本来就够亮时也留这么一点（“始终有一团很淡的光”）
-const LIGHT_MAX_DV: float = 2.6            # 最多提亮几档（封顶，不变成打手电）
-const LIGHT_CHEST_M: float = 0.95          # 光心在离地多高（胸口）
-const LIGHT_INNER_M: Vector2 = Vector2(0.42, 1.0)   # 满强度的竖椭圆（米）：正好包住一个人，剪影边上那一圈都照到
-const LIGHT_SPREAD: float = 2.4            # 往外到几倍收到 0（横 1 米、竖 2.4 米）
-const LIGHT_FLOOR_M: float = 0.35          # 脚底往下这么深收到一半，地面不照出亮斑
-const LIGHT_TINT: Color = Color(0.88, 0.93, 1.0)    # 冷灰雨雾色（色板 rain_mist_bg 的色相，饱和压低）
-const LIGHT_HAZE: float = 0.75             # 要补的那几档里，多少交给“加一层淡光”（雾里的散射，会让石头发灰），其余交给石面接光
-const SURF_GAIN: float = 2.6               # 石面接光：正对着光、离光不远的石面在线性空间里最多乘 1 + 2.6（背后越亮越少，跟着 light_dv）
-const SURF_R_M: float = 2.2                # 离光多远石面收到不受光（米）
-const SURF_BACK_M: float = 0.3             # 光心在主角身后多少米（往墙那边一点，前面的地面少照）
-const INK_PLAYER: Color = Color(0.045, 0.048, 0.060)    # 色板 ink_player，裸影主体 V≈0.3（规范 0.2–0.8）
-const RIM_LIGHT: float = 1.0               # 剪影边缘光强度（ink_figure 的 rim_light）；颜色 V≈8.2，规范 7.5–8.8
+
+# 残烛：[组名（painted/candles/ 下的图）, x（米，和主角同一把尺）, y（往里，主角站在 play_y = -1.0，墙面在 -0.56）, z（离地）, 强度]
+# 位置都是 3D 里的真位置：地上的三组贴着墙脚（墙背雨的那一条），一组在左边墙洞的台面上。
+const CANDLES: Array = [
+	["floor2", -8.50, -0.84, 0.006, 4.0],
+	["niche2", -7.70, -0.30, 1.666, 2.0],
+	["floor3", -6.40, -0.84, 0.006, 5.0],
+	["floor2", -5.20, -0.86, 0.006, 3.6],      # 再往右就进了参考图那个取景，所以最右一组停在这里
+]
+const CANDLE_TINT: Vector3 = Vector3(1.0, 0.66, 0.36)     # 烛火照到石头上的暖色（线性空间三个通道的比例）
+const CANDLE_GLOW: Color = Color(1.0, 0.72, 0.38)         # 火苗外面加的那点光（色板 shop_lamp_glow 的色相）
+const CANDLE_HALO: float = 0.30            # 火苗外一小圈光晕，中心加多少（屏幕上的数）
+const CANDLE_HAZE: float = 0.030           # 雨雾里很淡的一团
+const CANDLE_WET: float = 0.085            # 湿石地上那道倒影
+const CANDLE_FLICKER: float = 0.05         # 烛光强弱晃多少（±5%）
 
 var X0_PX: float = 4700.0                  # 这一屏左边在像素世界的 x（room.gd 按 rooms.gd 的 oil_x0 给）
 var GROUND_PX: float = 330.0
@@ -85,20 +86,21 @@ var hero_mats: Dictionary = {}
 var _anim: String = ""
 var _noise: Texture2D
 var _slash_mat: ShaderMaterial
-var light: ColorRect
-var _light_mat: ShaderMaterial
-var _near_mat: ShaderMaterial              # 近层画（石面接光在它的 shader 里）
-var _vmap: Image                           # 画层明度小图（游戏镜头取景，每格 L*）
+var _near_mat: ShaderMaterial              # 近层画（烛光照石头在它的 shader 里）
 var _game_inv: Transform3D                 # 游戏镜头（不推近、不平移）的世界 → 镜头
+var _game_xf: Transform3D
 var _t0: float = 0.1
-var bg_v: float = 5.0                      # 主角背后现在有多亮（V）
-var light_dv: float = LIGHT_BASE_DV        # 光现在提亮几档（平滑过的）
+var _z0: float = 59.7                      # 近层画立在多深
+var candles_on: bool = true
+var _flames: Array = []                    # 每支点着的烛火：{view 镜头空间位置, i 强度, seed, mats}
+var _candle_nodes: Array[MeshInstance3D] = []
 
 
 ## 这一屏要用的全部图（rooms.gd 的 art_of 用它：走近门口时 art_cache 在后台先解好）。
 static func art_list() -> PackedStringArray:
 	var names: PackedStringArray = PackedStringArray([
 		"oil/art/painted/far", "oil/art/painted/near", "oil/art/painted/tower", "oil/art/painted/geo",
+		"oil/art/painted/candles/floor3", "oil/art/painted/candles/floor2", "oil/art/painted/candles/niche2",
 		"oil/art/brush_albedo", "oil/art/brush_noise", "oil/art/rain_far", "oil/art/rain_near",
 		"oil/art/crane", "oil/art/crane_mask"])
 	var meta: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://oil/art/hero/hero.json"))
@@ -178,10 +180,11 @@ func _ready() -> void:
 	hero_meta = _json("hero/hero.json")
 	crane_meta = _json("crane.json")
 	_noise = tex("brush_noise")
-	_vmap = Image.load_from_file(ArtCache.path_of(ART + "painted/value"))
 	var gc: Dictionary = S["cam"]
 	_t0 = float(gc["view_w_game"]) / (2.0 * float(gc["dist"])) * SH / SW
-	_game_inv = Transform3D(Basis.from_euler(Vector3(deg_to_rad(-float(gc["pitch_deg"])), 0, 0)), B(0, -gc["dist"], gc["z"])).affine_inverse()
+	_game_xf = Transform3D(Basis.from_euler(Vector3(deg_to_rad(-float(gc["pitch_deg"])), 0, 0)), B(0, -gc["dist"], gc["z"]))
+	_game_inv = _game_xf.affine_inverse()
+	_z0 = -(_game_inv * B(0, S["play_y"], 0)).z
 
 	cam = Camera3D.new()
 	add_child(cam)
@@ -196,6 +199,7 @@ func _ready() -> void:
 	place_camera()
 
 	_build_cards()
+	_build_candles()
 	_build_mist()
 	_build_puddle()
 	_build_2d()
@@ -220,21 +224,137 @@ func _build_cards() -> void:
 	var order: int = 0
 	for cfg: Array in cards:
 		var m: ShaderMaterial = ShaderMaterial.new()
-		m.shader = preload("res://oil/shaders/paint_card_lit.gdshader") if cfg[0] == "near" else preload("res://oil/shaders/paint_card.gdshader")
-		m.set_shader_parameter("tex", tex("painted/" + str(cfg[0])))
-		if cfg[0] != "near":
-			m.set_shader_parameter("use_alpha", cfg[2])
-		m.render_priority = order
-		order += 1
-		if cfg[0] == "near":                   # 近层带透明边，石面接光
+		if cfg[0] == "near":                   # 近层带透明边，烛光照得到
+			m.shader = preload("res://oil/shaders/paint_card_lit.gdshader")
 			m.set_shader_parameter("geo_tex", tex("painted/geo"))
 			m.set_shader_parameter("tan_xy", Vector2(_t0 * SW / SH, _t0))
-			m.set_shader_parameter("light_r", SURF_R_M)
+			m.set_shader_parameter("light_tint", CANDLE_TINT)
 			_near_mat = m
+		else:
+			m.shader = preload("res://oil/shaders/paint_card.gdshader")
+			m.set_shader_parameter("use_alpha", cfg[2])
+		m.set_shader_parameter("tex", tex("painted/" + str(cfg[0])))
+		m.render_priority = order
+		order += 1
 		var d: float = cfg[1]
 		var r: Rect2 = cfg[3]
 		add_child(quad(screen_to_world(r.position.x, r.position.y, d), screen_to_world(r.end.x, r.position.y, d),
 				screen_to_world(r.end.x, r.end.y, d), screen_to_world(r.position.x, r.end.y, d), m))
+
+
+## 世界坐标 → 游戏镜头（不推近、不平移）下的屏幕像素；画层就是按这个取景画的。
+func _game_px(p: Vector3) -> Vector2:
+	var v: Vector3 = _game_inv * p
+	return Vector2((1.0 + (v.x / -v.z) / (_t0 * SW / SH)) * 0.5 * SW, (1.0 - (v.y / -v.z) / _t0) * 0.5 * SH)
+
+
+## 贴在近层画板前面一点的一块小板：中心在游戏镜头屏幕的 c，宽高 size（都是游戏镜头的屏幕像素）。
+## 近层画是一张平板，蜡烛在 3D 里其实比它靠里；所以先把真位置投到游戏镜头的屏幕上，再贴回画板这一层，镜头推拉时跟着画一起动。
+func _card_quad(c: Vector2, size: Vector2, mat: ShaderMaterial, prio: int) -> MeshInstance3D:
+	var d: float = _z0 - 0.02
+	var h: Vector2 = size * 0.5
+	mat.render_priority = prio
+	var mi: MeshInstance3D = quad(screen_to_world(c.x - h.x, c.y - h.y, d), screen_to_world(c.x + h.x, c.y - h.y, d),
+			screen_to_world(c.x + h.x, c.y + h.y, d), screen_to_world(c.x - h.x, c.y + h.y, d), mat)
+	add_child(mi)
+	_candle_nodes.append(mi)
+	return mi
+
+
+func _glow_mat(strength: float, power: float, breakup: float, seed: float) -> ShaderMaterial:
+	var m: ShaderMaterial = ShaderMaterial.new()
+	m.shader = preload("res://oil/shaders/candle_glow.gdshader")
+	m.set_shader_parameter("noise_tex", _noise)
+	m.set_shader_parameter("color", Vector3(CANDLE_GLOW.r, CANDLE_GLOW.g, CANDLE_GLOW.b))
+	m.set_shader_parameter("strength", strength)
+	m.set_shader_parameter("power", power)
+	m.set_shader_parameter("breakup", breakup)
+	m.set_shader_parameter("seed", seed)
+	return m
+
+
+## 残烛：蜡烛本体是一张小图，火苗、光晕、湿地上的倒影各是一块小板；每组最高的那支当点光照石头。
+func _build_candles() -> void:
+	var meta: Dictionary = _json("painted/candles/candles.json")
+	var k: int = 0
+	for cfg: Array in CANDLES:
+		var info: Dictionary = meta[cfg[0]]
+		var base: Vector3 = B(cfg[1], cfg[2], cfg[3])
+		var bpx: Vector2 = _game_px(base)
+		var depth: float = -(_game_inv * base).z
+		var ppm: float = SW / (2.0 * _t0 * SW / SH * depth)            # 游戏镜头里这个纵深上 1 米多少像素
+		var s: float = ppm / float(info["px_per_m"])
+		var size: Vector2 = Vector2(float(info["size"][0]), float(info["size"][1]))
+		var anchor: Vector2 = Vector2(float(info["base"][0]), float(info["base"][1]))
+		var bm: ShaderMaterial = ShaderMaterial.new()
+		bm.shader = preload("res://oil/shaders/paint_card.gdshader")
+		bm.set_shader_parameter("tex", tex("painted/candles/" + str(cfg[0])))
+		bm.set_shader_parameter("use_alpha", true)
+		_card_quad(bpx + (size * 0.5 - anchor) * s, size * s, bm, 3)
+		var first: bool = true
+		for f: Dictionary in info["flames"]:
+			var fm_m: Array = f["m"]
+			var tip: Vector3 = B(float(cfg[1]) + float(fm_m[0]), float(cfg[2]) + float(fm_m[1]), float(cfg[3]) + float(fm_m[2]))
+			var tpx: Vector2 = bpx + (Vector2(float(f["px"][0]), float(f["px"][1])) - anchor) * s
+			var seed: float = 1.7 + 2.39 * float(k)
+			k += 1
+			var mats: Dictionary = {}
+			var on_floor: bool = float(cfg[3]) < 0.1
+			if on_floor:                                                 # 湿石地上的倒影：火苗离地多高，就在落地点下面多远
+				var up: float = tpx.y - bpx.y
+				mats["wet"] = _glow_mat(CANDLE_WET, 1.6, 0.55, seed)
+				_card_quad(Vector2(tpx.x, bpx.y - up * 0.9 + 0.012 * ppm), Vector2(0.07, 0.24) * ppm, mats["wet"], 4)
+			mats["haze"] = _glow_mat(CANDLE_HAZE, 2.2, 0.0, seed)
+			_card_quad(tpx - Vector2(0, 0.02 * ppm), Vector2(0.9, 0.9) * ppm, mats["haze"], 4)
+			mats["halo"] = _glow_mat(CANDLE_HALO, 2.6, 0.0, seed)
+			_card_quad(tpx - Vector2(0, 0.022 * ppm), Vector2(0.15, 0.15) * ppm, mats["halo"], 5)
+			var flame: ShaderMaterial = ShaderMaterial.new()
+			flame.shader = preload("res://oil/shaders/candle_flame.gdshader")
+			mats["flame"] = flame
+			_card_quad(tpx - Vector2(0, 0.024 * ppm), Vector2(0.034, 0.056) * ppm, flame, 6)
+			_flames.append({
+				"view": _game_inv * (tip + Vector3(0, 0.016, 0)),        # 点光的位置（镜头空间，米）：烛芯尖上面 1.6 厘米
+				"i": float(cfg[4]) if first else 0.0,                    # 每组只让最高的那支照石头，矮的只有火苗和光晕
+				"seed": seed,
+				"mats": mats,
+			})
+			first = false
+	_step_candles()
+
+
+## 烛火的微晃：几条不成倍数的慢正弦叠起来，在 -1..1 之间
+static func _waver(t: float, seed: float) -> float:
+	return 0.5 * sin(t * 4.7 + seed) + 0.3 * sin(t * 9.1 + seed * 2.3) + 0.2 * sin(t * 15.7 + seed * 4.1)
+
+
+## 每帧：火苗晃一点，烛光强弱跟着晃一点，把点光给近层画。
+func _step_candles() -> void:
+	var pos: PackedVector3Array = PackedVector3Array()
+	var inten: PackedFloat32Array = PackedFloat32Array()
+	for f: Dictionary in _flames:
+		var w: float = _waver(clock, f["seed"])
+		var mats: Dictionary = f["mats"]
+		(mats["flame"] as ShaderMaterial).set_shader_parameter("sway", 0.55 * sin(clock * 2.3 + float(f["seed"]) * 1.7) + 0.35 * sin(clock * 5.9 + float(f["seed"]) * 0.6))
+		(mats["flame"] as ShaderMaterial).set_shader_parameter("stretch", 1.0 + 0.07 * w)
+		(mats["halo"] as ShaderMaterial).set_shader_parameter("strength", CANDLE_HALO * (1.0 + CANDLE_FLICKER * 1.6 * w))
+		if float(f["i"]) > 0.0 and candles_on:
+			pos.append(f["view"])
+			inten.append(float(f["i"]) * (1.0 + CANDLE_FLICKER * w))
+	_near_mat.set_shader_parameter("light_count", pos.size())
+	if pos.size() > 0:
+		while pos.size() < 6:                  # shader 里数组是定长的
+			pos.append(Vector3.ZERO)
+			inten.append(0.0)
+		_near_mat.set_shader_parameter("light_pos", pos)
+		_near_mat.set_shader_parameter("light_i", inten)
+
+
+## 关掉 / 点上全部残烛（云端量前后对比用）
+func set_candles(on: bool, sprites: bool = true) -> void:
+	candles_on = on
+	for n: MeshInstance3D in _candle_nodes:
+		n.visible = on and sprites
+	_step_candles()
 
 
 ## 谷雾：夹在几层远山之间的薄雾板，慢慢飘（画层版只留一层薄的，山和雾大多已经画在远景板里）。
@@ -337,10 +457,6 @@ func _build_2d() -> void:
 	root2d = Node2D.new()
 	root2d.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	ui.add_child(root2d)
-	light = _full_rect(preload("res://oil/shaders/hero_light.gdshader"))
-	_light_mat = light.material
-	_light_mat.set_shader_parameter("noise_tex", _noise)
-	root2d.add_child(light)                # 最先画：在雨、鹤、主角下面，只照他身后的东西
 	var rain_shader: Shader = preload("res://oil/shaders/rain.gdshader")
 	var rain_far: ColorRect = _full_rect(rain_shader)
 	var rm: ShaderMaterial = rain_far.material
@@ -441,8 +557,6 @@ func _hero_mat(anim: String) -> ShaderMaterial:
 	m.set_shader_parameter("edge_eat", 4.8)
 	m.set_shader_parameter("rim_px", 6.0)
 	m.set_shader_parameter("noise_scale", 0.005)
-	m.set_shader_parameter("rim_light", RIM_LIGHT)
-	m.set_shader_parameter("ink", Vector3(INK_PLAYER.r, INK_PLAYER.g, INK_PLAYER.b))
 	hero_mats[anim] = m
 	return m
 
@@ -509,16 +623,6 @@ func layout_overlay() -> void:
 	for n: Sprite2D in [hero, slash]:
 		n.position = hf
 		n.scale = Vector2(s * face, s)
-	_light_mat.set_shader_parameter("center", project(B(hero_x, py, hero_z + LIGHT_CHEST_M)))
-	_light_mat.set_shader_parameter("inner", LIGHT_INNER_M * ppm)
-	_light_mat.set_shader_parameter("spread", LIGHT_SPREAD)
-	_light_mat.set_shader_parameter("floor_y", hf.y)
-	_light_mat.set_shader_parameter("floor_px", LIGHT_FLOOR_M * ppm)
-	var add: float = _srgb_of_v(bg_v + maxf(light_dv * LIGHT_HAZE, LIGHT_BASE_DV)) - _srgb_of_v(bg_v)
-	_light_mat.set_shader_parameter("add_color", Vector3(LIGHT_TINT.r, LIGHT_TINT.g, LIGHT_TINT.b) * add)
-	_near_mat.set_shader_parameter("light_v", _game_inv * B(hero_x, py + SURF_BACK_M, hero_z + LIGHT_CHEST_M))
-	_near_mat.set_shader_parameter("light_gain", SURF_GAIN * light_dv / LIGHT_MAX_DV if player != null else 0.0)
-	light.visible = player != null
 	hero_refl.position = hr
 	hero_refl.scale = Vector2(s * face, s)
 	var cs: float = ppm / float(crane_meta["px_per_m"])
@@ -581,57 +685,13 @@ func _process(delta: float) -> void:
 	drop_t = fmod(drop_t + delta, 1.4)
 	crane_hit = maxf(crane_hit - delta * 3.5, 0.0)
 	_sync_hero()
-	_measure_bg(delta)
+	_step_candles()
 	step_camera(delta)
 	layout_overlay()
-
-
-## 明度 V（0–10，= L*/10）→ sRGB 灰度
-static func _srgb_of_v(v: float) -> float:
-	var l: float = clampf(v * 10.0, 0.0, 100.0)
-	var y: float = pow((l + 16.0) / 116.0, 3.0) if l > 8.0 else l / 903.3
-	return 12.92 * y if y <= 0.0031308 else 1.055 * pow(y, 1.0 / 2.4) - 0.055
-
-
-## 世界坐标 → 游戏镜头（不推近、不平移）下的屏幕像素；画层就是按这个取景画的，明度小图也是。
-func _game_px(p: Vector3) -> Vector2:
-	var v: Vector3 = _game_inv * p
-	return Vector2((1.0 + (v.x / -v.z) / (_t0 * SW / SH)) * 0.5 * SW, (1.0 - (v.y / -v.z) / _t0) * 0.5 * SH)
-
-
-## 主角背后有多暗：沿光的满强度椭圆（正好包住人）和它外面一点的两圈，查画层明度小图，
-## 脚底以下的点不算（那是地面，不是“背后”），取偏暗的那三成（最暗的一侧也要看得清）。
-## 然后算光要提亮几档：背后不到 LIGHT_TARGET_V 就补到够，最少 LIGHT_BASE_DV，最多 LIGHT_MAX_DV；慢慢跟，不跳。
-func _measure_bg(delta: float, snap: bool = false) -> void:
-	if _vmap == null:
-		return
-	var py: float = S["play_y"]
-	var vals: PackedFloat32Array = PackedFloat32Array()
-	var w: int = _vmap.get_width()
-	var h: int = _vmap.get_height()
-	for k_r: float in [0.9, 1.2]:
-		var r: Vector2 = LIGHT_INNER_M * k_r
-		for k: int in 16:
-			var a: float = TAU * float(k) / 16.0
-			var up: float = LIGHT_CHEST_M + sin(a) * r.y
-			if up < 0.05:
-				continue
-			var g: Vector2 = _game_px(B(hero_x + cos(a) * r.x, py, hero_z + up))
-			var ix: int = int(g.x / SW * float(w))
-			var iy: int = int(g.y / SH * float(h))
-			if ix >= 0 and iy >= 0 and ix < w and iy < h:
-				vals.append(_vmap.get_pixel(ix, iy).r * 10.0)
-	if vals.is_empty():
-		return
-	vals.sort()
-	bg_v = vals[int(float(vals.size()) * 0.3)]
-	var need: float = clampf(LIGHT_TARGET_V - bg_v, LIGHT_BASE_DV, LIGHT_MAX_DV)
-	light_dv = need if snap else lerpf(light_dv, need, 1.0 - exp(-delta * 3.0))
 
 
 ## main.gd 换进这个房间时调：镜头直接到主角现在的位置该有的取景，不滑过去。
 func snap_to_player() -> void:
 	_sync_hero()
-	_measure_bg(0.0, true)
 	step_camera(0.0, true)
 	layout_overlay()

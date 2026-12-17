@@ -1,19 +1,20 @@
 extends Node
-## 云端量“跟着主角的光”用（要真渲染：xvfb + --fixed-fps 30）：
+## 云端量残烛的烛光用（要真渲染：xvfb + --fixed-fps 30）：
 ##   godot --path . --rendering-driver opengl3 --fixed-fps 30 -- --lighttest 目录
 ## 直接进残亭，把主角放到几个固定位置站好，每处存：
 ##   <位置>.png             正常画面（带雨）
 ##   <位置>_量_全.png        关雨（量数用，免得雨丝搅进来）
-##   <位置>_量_无人.png      关雨、不画主角，光照旧（量主角背后的明度）
-##   <位置>_量_只石面.png    关雨、不画主角、只留石面接光（身后那团加上去的光关掉）
-##   <位置>_量_无光.png      关雨、不画主角、关光（应该和加光以前的画面一模一样）
-## 正式玩的时候不会加载这个脚本。
+##   <位置>_量_无人.png      关雨、不画主角，残烛照旧（量主角背后的明度）
+##   <位置>_量_无烛.png      关雨、不画主角、残烛全关（应该和放蜡烛以前的画面一模一样）
+##   <位置>_量_只烛光.png    关雨、不画主角、不画蜡烛和火苗，只留照到石头上的光
+## 正式玩的时候不会加载这个脚本。放蜡烛以前的版本也能用同一份脚本跑（没有残烛就五张都一样）。
 
 const SPOTS: Array = [
-	["1_进门黑墙前", -8.6],
-	["2_左柱前", -7.4],
-	["3_亮雾前", -5.2],
-	["4_参考图取景", -2.0],
+	["1_刚进门", -9.0],
+	["2_墙洞前", -7.9],
+	["3_破檐下", -6.9],
+	["4_走到亮处前", -5.5],
+	["5_参考图取景", -2.0],
 ]
 
 var main: Node = null
@@ -32,44 +33,33 @@ func _snap(name: String) -> void:
 	get_viewport().get_texture().get_image().save_png(dir.path_join(name + ".png"))
 
 
-func _set_vis(oil: Node, hero_on: bool, rain_on: bool, light_on: bool, surf_on: bool = true) -> void:
+func _set_vis(oil: Node, hero_on: bool, rain_on: bool, candles: bool, sprites: bool = true) -> void:
 	for n: CanvasItem in [oil.hero, oil.hero_refl, oil.slash]:
 		n.visible = hero_on and (n != oil.slash)
 	oil.set_rain(rain_on)
-	if "light" in oil and oil.light != null:
-		oil.light.visible = light_on
-	if "_near_mat" in oil and oil._near_mat != null:
-		if _gain < 0.0:
-			_gain = float(oil._near_mat.get_shader_parameter("light_gain"))
-		oil._near_mat.set_shader_parameter("light_gain", _gain if surf_on else 0.0)
-
-
-var _gain: float = -1.0                   # 石面接光现在的强度（关之前记下，拍完放回）
+	if oil.has_method("set_candles"):
+		oil.set_candles(candles, sprites)
 
 
 func _shoot(oil: Node, name: String) -> void:
 	_busy = true
-	_gain = -1.0
 	await _snap(name)
-	oil.process_mode = Node.PROCESS_MODE_DISABLED          # 停住摆位，下面几张只改显隐
+	oil.process_mode = Node.PROCESS_MODE_DISABLED          # 停住摆位和烛火的晃动，下面几张只改显隐
 	_set_vis(oil, true, false, true)
 	await get_tree().process_frame
 	await _snap(name + "_量_全")
 	_set_vis(oil, false, false, true)
 	await get_tree().process_frame
 	await _snap(name + "_量_无人")
-	_set_vis(oil, false, false, false, false)
+	_set_vis(oil, false, false, false)
 	await get_tree().process_frame
-	await _snap(name + "_量_无光")             # 先拍这张：雾板跟着时间飘，第几帧拍要和改前那版一样才能逐像素比
-	_set_vis(oil, false, false, false, true)
+	await _snap(name + "_量_无烛")             # 雾板跟着时间飘，第几帧拍要和放蜡烛以前那版一样才能逐像素比
+	_set_vis(oil, false, false, true, false)
 	await get_tree().process_frame
-	await _snap(name + "_量_只石面")
-	_set_vis(oil, true, true, true, true)
+	await _snap(name + "_量_只烛光")
+	_set_vis(oil, true, true, true)
 	oil.process_mode = Node.PROCESS_MODE_INHERIT
-	var line: String = "%s  主角 x=%.2f 米  推近 %.2f" % [name, oil.hero_x, oil.zoom_t]
-	if "bg_v" in oil:
-		line += "  背后 V %.2f  提亮 %.2f 档" % [oil.bg_v, oil.light_dv]
-	print("[lighttest] ", line)
+	print("[lighttest] %s  主角 x=%.2f 米  推近 %.2f" % [name, oil.hero_x, oil.zoom_t])
 	_busy = false
 
 
