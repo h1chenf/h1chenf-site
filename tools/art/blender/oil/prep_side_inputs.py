@@ -16,6 +16,7 @@
 """
 import argparse
 import json
+import sys
 import math
 from pathlib import Path
 
@@ -138,6 +139,44 @@ def far_out(a):
     print("far_clean ->", a.out, "| 逐行改了", np.round(rows.mean(0), 1), "/255")
 
 
+def load_qwen(path, flip=False):
+    """Qwen 出的图换回 1920x1080 输入的画幅。ComfyUI 把输入按“盖满目标尺寸再居中裁”缩放（1920x1088 = 上下各多 4 行，
+    1664x928 = 缩 0.867 再上下各裁 4 行），这里反过来：缩回去、居中放，裁掉的边行用最近的行补。
+    flip：送去的是左右翻过的窗口（左屏照右屏的摆法画），画回来再翻回去。"""
+    q = Image.open(path).convert("RGB")
+    w, h = q.size
+    s = max(w / SW, h / SH)
+    nw, nh = w / s, h / s
+    q = q.resize((int(round(nw)), int(round(nh))), Image.LANCZOS)
+    a = np.asarray(q).astype(np.float32)
+    out = np.zeros((SH, SW, 3), np.float32)
+    x0, y0 = (SW - a.shape[1]) // 2, (SH - a.shape[0]) // 2
+    out[max(y0, 0):y0 + a.shape[0], max(x0, 0):x0 + a.shape[1]] = a[max(-y0, 0):SH - y0, max(-x0, 0):SW - x0]
+    if y0 > 0:
+        out[:y0] = out[y0]
+        out[y0 + a.shape[0]:] = out[y0 + a.shape[0] - 1]
+    if x0 > 0:
+        out[:, :x0] = out[:, x0:x0 + 1]
+        out[:, x0 + a.shape[1]:] = out[:, x0 + a.shape[1] - 1:x0 + a.shape[1]]
+    return out[:, ::-1].copy() if flip else out
+
+
+def follow_check(paint, mask, cam_x, edge_m, side):
+    """自动筛废图：新画那半边，画上的“深色实体”（明度低于远景）和 3D 遮罩的近处对不对得上。
+    返回 交并比 和 画出遮罩外的面积占比（画得比结构高/挪了位）。只是筛子，最后看图。"""
+    m = np.asarray(Image.open(mask).convert("RGB")).astype(np.float32) / 255.0
+    near3d = (m[..., 0] > 0.5) & (m[..., 2] < 0.5)
+    col = np.arange(SW)[None, :]
+    xw = cam_x + (col - SW / 2) / MPX
+    new = np.broadcast_to((xw > edge_m + 0.5) if side > 0 else (xw < edge_m - 0.5), (SH, SW)).copy()
+    new[880:] = False                                  # 地面线以下（地面、挡墙）不比，只比墙头、石堆这些立着的
+    solid = cl.value(paint) < 3.0
+    a, b = solid & new, near3d & new
+    iou = float((a & b).sum() / max((a | b).sum(), 1))
+    out_of = float((a & ~cl.grow(near3d, 12)).sum() / max(b.sum(), 1))
+    return round(iou, 3), round(out_of, 3)
+
+
 def load_rgb_img(im, size):
     if im.size != size:
         im = im.resize(size, Image.LANCZOS)
@@ -165,10 +204,9 @@ def window(a):
 
 def cut(a):
     """Qwen 画回来的接画窗口 → 近层卡片（只留新的一半 + 交叠带）"""
-    q = Image.open(a.qwen).convert("RGB")
-    if q.size[1] == 1088:
-        q = q.crop((0, 4, 1920, 1084))
-    paint = load_rgb_img(q, (SW, SH))
+    paint = load_qwen(a.qwen, a.flip)
+    iou, out_of = follow_check(paint, a.mask, a.cam_x, a.edge_m, a.side)
+    print(f"跟结构：交并比 {iou}，画出遮罩外 {out_of}", file=sys.stderr)
     if a.qwen_in:
         # Qwen 每次都会把整张重画，明暗整体会飘：按已经画好的那一半（上下文）把低频拉回输入图
         src = load_rgb(a.qwen_in)
@@ -227,10 +265,7 @@ def cut(a):
 def cut_asset(a):
     """单件（验证 2 的石堆）：Qwen 在整屏里画好的那张，按 3D 遮罩里的黄色（石堆）抠出来，脚下多留一条渐隐的带
     （画上的接触阴影和苔藓在这条带里，抠完还贴着地）。出 RGBA 和它在窗口图上的框。"""
-    q = Image.open(a.qwen).convert("RGB")
-    if q.size[1] == 1088:
-        q = q.crop((0, 4, 1920, 1084))
-    paint = load_rgb_img(q, (SW, SH))
+    paint = load_qwen(a.qwen, a.flip)
     m = np.asarray(Image.open(a.mask).convert("RGB")).astype(np.float32) / 255.0
     obj = (m[..., 0] > 0.5) & (m[..., 1] > 0.5) & (m[..., 2] < 0.5)
     al = soft(cl.grow(obj, 4), 1.5)
@@ -239,7 +274,7 @@ def cut_asset(a):
     has = obj.any(0)
     bot = np.where(has, SH - 1 - np.argmax(obj[::-1], 0), -1)
     t = (ys - bot[None, :]) / float(a.foot)
-    foot = np.where(has[None, :] & (t > 0) & (t < 1), (1 - t) ** 1.5, 0.0)
+    foot = np.where(has[None, :] & (t > 0) & (t < 1), (1 - np.clip(t, 0, 1)) ** 1.5, 0.0)
     # 脚这条带往左右也化开一点（石堆边上的苔和阴影）
     foot = np.asarray(Image.fromarray((np.clip(foot, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(3))).astype(np.float32) / 255.0
     al = np.maximum(al, foot * 0.9)
@@ -311,6 +346,17 @@ def ground_strip(a):
     print(json.dumps(meta, ensure_ascii=False))
 
 
+def check(a):
+    """一批窗口图先过筛：每张算“跟结构”的交并比和画出遮罩外的面积，交并比 < 0.75 或出界 > 0.25 的标废。"""
+    rows = []
+    for q in a.qwen:
+        iou, out_of = follow_check(load_qwen(q, a.flip), a.mask, a.cam_x, a.edge_m, a.side)
+        rows.append({"图": Path(q).name, "交并比": iou, "画出遮罩外": out_of, "过筛": iou >= 0.75 and out_of <= 0.25})
+    for r in rows:
+        print(json.dumps(r, ensure_ascii=False))
+    return rows
+
+
 def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -340,6 +386,7 @@ def main():
     p.add_argument("--edge-m", type=float, required=True)
     p.add_argument("--side", type=int, required=True)
     p.add_argument("--overlap", type=float, default=1.0)
+    p.add_argument("--flip", action="store_true", help="送去的窗口是左右翻过的，画回来翻回去")
     p.add_argument("--far-pad", type=float, default=0.01)
     p.add_argument("--far-shift-px-per-m", type=float, default=SW / (VIEW_W * (Z0 + 9000.0) / cl.CAM_DIST), help="远景板随镜头平移在屏上挪多少像素/米（立在 Z0+9000 米处约 0.68）")
     p.add_argument("--band", type=int, default=14)
@@ -353,6 +400,14 @@ def main():
     p.add_argument("--cam-x", type=float, required=True)
     p.add_argument("--depth-y", type=float, required=True, help="单件立在哪个纵深（世界 y）")
     p.add_argument("--foot", type=int, default=16, help="脚下多留多少像素渐隐的带")
+    p.add_argument("--flip", action="store_true")
+    p = sub.add_parser("check")
+    p.add_argument("--qwen", nargs="+", required=True)
+    p.add_argument("--mask", required=True)
+    p.add_argument("--cam-x", type=float, required=True)
+    p.add_argument("--edge-m", type=float, required=True)
+    p.add_argument("--side", type=int, required=True)
+    p.add_argument("--flip", action="store_true")
     p = sub.add_parser("ground-strip")
     p.add_argument("--near", required=True, help="残亭的 near.png（画布大小）")
     p.add_argument("--out", required=True)
@@ -363,7 +418,7 @@ def main():
     p.add_argument("--margin", type=int, default=240, help="复制段两头各去掉多少画布像素")
     p.add_argument("--overlap", type=int, default=360, help="相邻两段交叠多少画布像素")
     a = ap.parse_args()
-    {"ground-strip": ground_strip, "far-in": far_in, "far-out": far_out, "window": window, "cut": cut, "cut-asset": cut_asset}[a.cmd](a)
+    {"ground-strip": ground_strip, "far-in": far_in, "far-out": far_out, "window": window, "cut": cut, "cut-asset": cut_asset, "check": check}[a.cmd](a)
 
 
 if __name__ == "__main__":
