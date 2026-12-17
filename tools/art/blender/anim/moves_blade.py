@@ -1,4 +1,6 @@
-"""主角刀谱的关键姿势 · 第三版（12-17，按用户 13:33Z 的手术单在第二版上返工）。
+"""主角刀谱的关键姿势 · 第六版（12-17）。第三版按用户 13:33Z 的手术单返工，第四版对照九格参考图收尾，
+第六版并进 Gemini 第五版（分支 gemini/blade-poses-v5）里更好的五处：惊鸿爆发、穿林蓄势、掠影爆发、
+回马压低上身、踏云二爆发；其余仍是第四版，折竹和断岳锁版不动，副手摆法不变。
 
 每一招只写几拍“极致姿势”：蓄势 → 爆发（判定那一拍）→ 过冲 → 收刀。中间不补匀速过渡帧。
 角度约定见 planar_pose.py 和 moves_hero.py 文件头。
@@ -126,12 +128,12 @@ JINGHONG = [
                uarm_n=-128, farm_n=-62, sword=-28, sword_z=6,
                thigh_n=-22, shin_n=-124, thigh_f=-42, shin_f=-140, foot_f=-50,
                root=(0.0, 0.0), **OFF_GUARD), "pre"),
-    # 箭矢形：整个人前倾 35° 斜着往上冲，前膝高提、后腿往后拉直；
-    # 屈肘贴身把刀往斜上挑，前臂和刀一条线，手腕到额前即止
-    ("爆发", P(spine=57, chest=53, neck=62, head=80, twist=36, hip_twist=10,
-               uarm_n=-28, farm_n=50, sword=58,
-               thigh_n=-4, shin_n=-104, foot_n=-34, thigh_f=-128, shin_f=-142, foot_f=-72,
-               root=(0.38, 0.50), drag=24, **OFF_LOW), "hit"),
+    # 箭矢形：整个人前倾近 40° 斜着往上冲，前膝高提、后腿往后拉直；
+    # 手臂伸开，臂和刀拉成斜上 38° 的一条长线，手腕压在额头以下（取自 Gemini 第五版）
+    ("爆发", P(spine=54, chest=48, neck=60, head=78, twist=38, hip_twist=12,
+               uarm_n=18, farm_n=30, sword=38,
+               thigh_n=-4, shin_n=-112, foot_n=-40, thigh_f=-132, shin_f=-148, foot_f=-76,
+               root=(0.38, 0.50), drag=26, **OFF_LOW), "hit"),
     # 顺势拧腰收刀：刀带过右肩，前膝还提着，后腿开始收
     ("过冲", P(spine=64, chest=60, neck=68, head=82, twist=-36,
                uarm_n=-146, farm_n=96, sword=124, sword_z=12,
@@ -148,13 +150,13 @@ JINGHONG_GROUND = [True, False, False, False]
 
 # ---------------------------------------------------------------- 5 穿林（下 + 攻击 · 低身寸劲刺）
 CHUANLIN = [
-    # 极低蹲伏、重心坐在后腿上，上身往后收（拉弓）：右肘往后拽透，握刀手落到后腰外面，
-    # 刀身贴着右腰，只有前半截露在身前
-    ("蓄势", P(spine=60, chest=52, neck=64, head=82, twist=-50, hip_twist=-24, carry=True, support="f",
-               uarm_n=-176, farm_n=-84, sword=-9, uarm_n_z=6,
-               uarm_f=-76, farm_f=-20, uarm_f_z=-12,
-               thigh_f=-36, shin_f=-146, foot_f=-50, thigh_n=-18, shin_n=-102,
-               root=(-0.24, 0.0), drag=-12), "pre"),
+    # 拉开的低伏步（拉弓）：右肘往后拽透，握刀手落到后腰外面，刀身贴着右腰，只有前半截露在身前；
+    # 两脚前后拉开 77cm（第四版是并脚蹲，取自 Gemini 第五版）
+    ("蓄势", P(spine=58, chest=50, neck=62, head=80, twist=-50, hip_twist=-24, carry=True,
+               uarm_n=-170, farm_n=-106, sword=-12, uarm_n_z=14, farm_n_z=14, sword_z=14,
+               uarm_f=-82, farm_f=-26, uarm_f_z=-12,
+               thigh_n=-28, shin_n=-104, thigh_f=-116, shin_f=-148, foot_f=-36,
+               root=(-0.26, 0.0), drag=-14), "pre"),
     # 第二版的低伏利箭弓步平刺原样保留（全套地面动作的标尺）
     ("爆发", P(spine=30, chest=22, neck=34, head=58, twist=50, hip_twist=30,
                uarm_n=2, farm_n=2, hand_n=1, sword=1,
@@ -181,11 +183,12 @@ LUEYING = [
                thigh_n=-40, shin_n=-112, thigh_f=-116, shin_f=-176, foot_f=-80,
                root=(0.0, 0.0), drag=26), "pre"),
     # 低身大弧度横掠：刀从身后高处斜着掠过身前，手臂和刀一条线探到身前低位（参考图第 6 格）
-    ("爆发", P(spine=44, chest=36, neck=50, head=72, twist=42, hip_twist=14,
-               uarm_n=-34, farm_n=-28, sword=-22, uarm_n_z=-6, farm_n_z=-8, sword_z=-12, sword_roll=40,
+    # （第六版：后脚蹬离地面、上身再压一点、刀更平，取自 Gemini 第五版）
+    ("爆发", P(spine=42, chest=34, neck=48, head=70, twist=46, hip_twist=18, lift=True,
+               uarm_n=-24, farm_n=-20, sword=-16, uarm_n_z=8, farm_n_z=10, sword_z=12, sword_roll=55,
                uarm_f=-142, farm_f=-128, uarm_f_z=-12,
-               thigh_n=-22, shin_n=-100, thigh_f=-150, shin_f=-160, foot_f=-70,
-               root=(0.70, 0.0), drag=46), "hit"),
+               thigh_n=-26, shin_n=-104, thigh_f=-134, shin_f=-176, foot_f=-84,
+               root=(0.72, 0.0), drag=50), "hit"),
     # 顺惯性往身体前下方甩透：刀扫过中线继续往左前下方走（背离镜头所以变短），右肩卷过去，脚底滑着收
     ("过冲", P(spine=48, chest=40, neck=54, head=74, twist=50, hip_twist=26,
                uarm_n=-38, farm_n=-37, sword=-36, uarm_n_z=-34, farm_n_z=-54, sword_z=-62, sword_roll=40,
@@ -201,24 +204,25 @@ LUEYING = [
 # 刹步：重心坐在弯着的后腿（左）上，前腿（右）蹬直当刹车。和穿林的弓步正好反过来。
 HUIMA = [
     # 滑步刹住：胯横过来朝着镜头、两膝外撑，后背转向敌人，右手横到左胸前，刀斜指身前
-    ("刹住", P(spine=66, chest=59, neck=70, head=83, twist=40, hip_twist=-30, support="f",
-               uarm_n=-46, farm_n=6, sword=28, uarm_n_z=-25, farm_n_z=-30, sword_z=-6,
+    ("刹住", P(spine=60, chest=52, neck=65, head=80, twist=40, hip_twist=-30, support="f",
+               uarm_n=-46, farm_n=4, sword=24, uarm_n_z=-25, farm_n_z=-30, sword_z=-6,
                uarm_f=-92, farm_f=-24, uarm_f_z=-6,
-               thigh_f=-158, shin_f=-96, foot_f=0, thigh_n=-36, shin_n=-62,
+               thigh_f=-156, shin_f=-98, foot_f=0, thigh_n=-32, shin_n=-58,
                root=(0.0, 0.0), drag=-24, flare=8), "pre"),
     # 反手抽斩一整圈：刀从身前贴着镜头这一侧抽到身后，胸口整个拧开，
     # 手臂和刀在肩的高度拉成一条长线探出后背外沿（参考图第 7 格）
-    ("爆发", P(spine=70, chest=64, neck=74, head=84, twist=-50, hip_twist=-34, support="f", head_yaw=-50,
-               uarm_n=174, farm_n=177, sword=180, uarm_n_z=12, farm_n_z=14, sword_z=16, sword_roll=70,
+    # （第六版：上身从倾 23° 压到 33°，取自 Gemini 第五版）
+    ("爆发", P(spine=60, chest=54, neck=66, head=80, twist=-50, hip_twist=-34, support="f", head_yaw=-50,
+               uarm_n=174, farm_n=176, sword=178, uarm_n_z=12, farm_n_z=14, sword_z=16, sword_roll=70,
                uarm_f=-72, farm_f=-84, uarm_f_z=-10,
-               thigh_f=-162, shin_f=-98, foot_f=0, thigh_n=-34, shin_n=-58,
-               root=(0.10, 0.0), drag=18), "hit"),
+               thigh_f=-158, shin_f=-100, foot_f=0, thigh_n=-28, shin_n=-54,
+               root=(0.10, 0.0), drag=20, flare=10), "hit"),
     # 顺势带肩收腕：肘弯回来，刀还在肩的高度往后上方扬着，不往屁股后面掉
-    ("过冲", P(spine=72, chest=67, neck=76, head=85, twist=-50, hip_twist=-36, support="f", head_yaw=-30,
-               uarm_n=-168, farm_n=154, sword=160, uarm_n_z=14, farm_n_z=16, sword_z=18, sword_roll=70,
+    ("过冲", P(spine=64, chest=58, neck=70, head=82, twist=-50, hip_twist=-36, support="f", head_yaw=-30,
+               uarm_n=-168, farm_n=156, sword=162, uarm_n_z=14, farm_n_z=16, sword_z=18, sword_roll=70,
                uarm_f=-76, farm_f=-88, uarm_f_z=-10,
-               thigh_f=-160, shin_f=-98, foot_f=0, thigh_n=-36, shin_n=-60,
-               root=(0.12, 0.0), drag=-10), "over"),
+               thigh_f=-156, shin_f=-100, foot_f=0, thigh_n=-30, shin_n=-56,
+               root=(0.12, 0.0), drag=-10, flare=8), "over"),
     ("收刀", LOW(root=(0.12, 0.0), thigh_n=-44, shin_n=-104, thigh_f=-104, shin_f=-140), "rest"),
 ]
 
@@ -242,10 +246,11 @@ TAYUN = [
                 thigh_n=-36, shin_n=-122, foot_n=-30, thigh_f=-100, shin_f=-160, foot_f=-56,
                 root=(0.10, 0.98), flare=14), "pre"),
     # 空中前倾横抹：躯干压低，头埋在出刀肩后，手臂甩直把刀平着抹出去（参考图第 8 格）
-    ("二·爆发", P(spine=52, chest=46, neck=56, head=72, twist=42, hip_twist=14,
+    # （第六版：前倾 41° 压到 45°、前膝更高、后腿更开，取自 Gemini 第五版）
+    ("二·爆发", P(spine=48, chest=42, neck=54, head=70, twist=44, hip_twist=16,
                   uarm_n=-4, farm_n=-2, sword=0, uarm_n_z=10, farm_n_z=12, sword_z=16, sword_roll=70,
-                  thigh_n=-34, shin_n=-118, foot_n=-28, thigh_f=-112, shin_f=-170, foot_f=-70,
-                  root=(0.16, 0.96), flare=18, drag=22, **OFF_LOW), "hit"),
+                  thigh_n=-18, shin_n=-124, foot_n=-34, thigh_f=-122, shin_f=-168, foot_f=-74,
+                  root=(0.16, 0.96), flare=20, drag=26, **OFF_LOW), "hit"),
     ("落下", P(spine=78, chest=73, neck=80, head=84, twist=12,
                uarm_n=-86, farm_n=-60, sword=-48,
                uarm_f=-84, farm_f=-48,
