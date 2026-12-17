@@ -50,14 +50,16 @@ class HeroRenderer:
                 plant: bool = False) -> list[dict]:
         """一串姿势（同一招的几拍）：补默认值、按腿算下摆（带慢半拍）、踩地、刀尖不入地。
         ground 可以是一个布尔，也可以每拍一个（空中那几拍给 False）。
-        plant=True：两只脚都踩实（身高由前腿定，后腿整条转到落地），刀谱的姿势都用这个。"""
+        plant=True：两只脚都踩实（身高由支撑腿定，另一条腿整条转到落地），刀谱的姿势都用这个。
+        姿势里可以写 support="f"（支撑腿换成远侧/左腿）、lift=True（另一只脚有意离地，不去按它）。"""
         frames = add_cloth([full_pose(p) for p in poses], loop)
         out = []
         for i, p in enumerate(frames):
             g = ground[i] if isinstance(ground, (list, tuple)) else ground
             if g:
                 # stab（米）：这一拍刀尖要扎进地里这么深（下劈落地帧），其余时候刀尖不许入地
-                p = self.poser.keep_blade_up(self.poser.planted(p) if plant else self.poser.grounded(p),
+                p = self.poser.keep_blade_up(self.poser.planted(p, p.get("support", "n"), bool(p.get("lift")))
+                                             if plant else self.poser.grounded(p),
                                              self.blade_len,
                                              margin=-p["stab"] if p.get("stab", 0.0) > 0 else 0.04)
             out.append(p)

@@ -28,7 +28,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from hero_render import HeroRenderer      # noqa: E402
 import moves_blade as MB                  # noqa: E402
-from pose_rules import check              # noqa: E402
+from pose_rules import check, clones      # noqa: E402
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--out", default=os.path.join(HERE, "..", "protagonist", "v4", "pose_sheet"))
@@ -64,6 +64,7 @@ only = [s for s in args.only.split(",") if s]
 moves = [m for m in MB.MOVES if not only or m["key"] in only]
 report = {}
 strips = []
+hits = []                 # 判定爆发帧的剪影，两两比撞不撞脸
 real_cells = []           # 判定爆发帧按 1080p 绘画管线的真实大小（主角约 180px 高，1:1）
 REAL_PPM = 180.0 / 1.75
 RW, RH, ROX, ROY, RSS = 470, 330, 165, 292, 3
@@ -109,7 +110,7 @@ for m in moves:
                     "tip": [round(v - o, 1) for v, o in zip(info["tip"], (x0, y0))],
                     "blade_px": blade_px, "root_m": [round(float(v), 3) for v in poses[i]["root"]]})
         g = m["ground"][i] if isinstance(m["ground"], (list, tuple)) else m["ground"]
-        meas, fails = check(R, poses[i], m["beats"][i][2], g, m["free"])
+        meas, fails = check(R, poses[i], m["beats"][i][2], g, m["free"], shot=(ids, info, oy))
         rep[-1]["measure"] = {k: round(float(v), 3) for k, v in meas.items()}
         rep[-1]["fails"] = fails
         for f_ in fails:
@@ -118,7 +119,7 @@ for m in moves:
     for i in m["hit"]:
         q = dict(poses[i])
         q["root"] = (0.0, q["root"][1])            # 这张图里不画前移，免得冲出格子
-        big, _, _ = R.render(q, REAL_PPM * RSS, (RW * RSS, RH * RSS), (ROX * RSS, ROY * RSS))
+        big, bids, _ = R.render(q, REAL_PPM * RSS, (RW * RSS, RH * RSS), (ROX * RSS, ROY * RSS))
         prem = big.astype(np.float32)
         prem[..., :3] *= prem[..., 3:4] / 255.0
         sm = prem.reshape(RH, RSS, RW, RSS, 4).mean(axis=(1, 3))          # 3×3 平均 = 抗锯齿
@@ -130,6 +131,12 @@ for m in moves:
         cell[ROY:ROY + 2] = np.array([40, 43, 48.0])
         name = m["name"] + ("" if len(m["hit"]) == 1 else " · " + m["beats"][i][0].replace("爆发", "").strip("·"))
         real_cells.append((name, np.clip(cell + 0.5, 0, 255).astype(np.uint8)))
+        small = bids[RSS // 2::RSS, RSS // 2::RSS]
+        g = m["ground"][i] if isinstance(m["ground"], (list, tuple)) else m["ground"]
+        legs = (small > 0) & ~np.isin(small, BLADE_IDS)
+        legs[:max(0, int(ROY - rep[i]["measure"]["pelvis_h"] * REAL_PPM))] = False
+        hits.append({"name": name, "move": m["key"], "mask": small > 0, "legs": legs, "ground": bool(g),
+                     "stride": rep[i]["measure"]["stride"], "lead": rep[i]["measure"]["lead"]})
     head_h, foot_h, gap = 58, 58, 10
     W = w * len(cells) + gap * (len(cells) - 1) + 24
     strip = Image.new("RGB", (W, head_h + h + foot_h + 14), PAPER)
@@ -180,17 +187,24 @@ if not only:
 if not only and real_cells:
     cols = 4
     rows_n = (len(real_cells) + cols - 1) // cols
-    page = Image.new("RGB", (cols * (RW + 10) + 14, 66 + rows_n * (RH + 36)), PAPER)
+    page = Image.new("RGB", (cols * (RW + 10) + 14, 66 + rows_n * (RH + 54)), PAPER)
+    best, bad = clones(hits)
+    all_fails.extend(bad)
     d = ImageDraw.Draw(page)
     d.text((12, 8), "主角刀谱 · 关键姿势（第 4 页）判定爆发帧 · 1080p 绘画管线的实际大小（主角约 180 像素高，1:1 不放大）",
            font=font(22), fill=INK)
-    d.text((12, 38), "看的是：按游戏里真实大小摆在雨雾底上，刀、手臂、躯干还分不分得开。请按 100% 看这张图。",
+    d.text((12, 38), "看的是：按游戏里真实大小摆在雨雾底上，刀、手臂、躯干分不分得开，招和招之间撞不撞脸。请按 100% 看这张图。",
            font=font(14), fill=(96, 100, 108))
     for k, (name, cell) in enumerate(real_cells):
         x = 12 + (k % cols) * (RW + 10)
-        y = 66 + (k // cols) * (RH + 36)
+        y = 66 + (k // cols) * (RH + 54)
         page.paste(Image.fromarray(cell), (x, y))
         d.text((x + 2, y + RH + 6), name, font=font(17), fill=INK)
+        h_ = hits[k]
+        who, w_, _ = best[name]
+        note = (f"{'右' if h_['lead'] > 0 else '左'}脚在前 · 步幅 {h_['stride'] * 100:.0f}cm　" if h_["ground"] else "空中　")
+        note += f"最像「{who}」，剪影重合 {w_ * 100:.0f}%"
+        d.text((x + 2, y + RH + 30), note, font=font(13), fill=(110, 114, 122))
     page.save(os.path.join(OUT, "关键姿势_第4页_实际大小180px.png"))
 with open(os.path.join(OUT, "poses.json"), "w", encoding="utf-8") as f:
     json.dump(report, f, ensure_ascii=False, indent=1)

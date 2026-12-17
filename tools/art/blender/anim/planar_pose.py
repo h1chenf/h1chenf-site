@@ -41,7 +41,7 @@ JOINTS = [
 
 # 可以写 <关节>_z 的关节
 Z_JOINTS = ["head", "uarm_n", "farm_n", "hand_n", "sword", "uarm_f", "farm_f", "hand_f",
-            "thigh_n", "shin_n", "thigh_f", "shin_f"]
+            "thigh_n", "shin_n", "foot_n", "thigh_f", "shin_f", "foot_f"]
 
 # 站直时的画面角度。手默认跟前臂同向，脚 0 = 踩平，刀默认跟手同向。
 NEUTRAL = {
@@ -96,6 +96,8 @@ def lerp_pose(a: dict, b: dict, t: float) -> dict:
         va, vb = a[k], b[k]
         if isinstance(va, tuple):
             out[k] = tuple(x + (y - x) * t for x, y in zip(va, vb))
+        elif isinstance(va, (str, bool)):           # support / lift 这类开关：不插值，过半再换
+            out[k] = va if t < 0.5 else vb
         else:
             d = (vb - va + 180.0) % 360.0 - 180.0   # 走最短的角度
             out[k] = va + d * t
@@ -314,12 +316,14 @@ class PlanarPoser:
                 zs.append(m.translation.dot(self.up))
         return min(zs)
 
-    def planted(self, pose: dict, support: str = "n") -> dict:
+    def planted(self, pose: dict, support: str = "n", lift: bool = False) -> dict:
         """两只脚都踩实（grounded() 只保证最低的那只脚着地，另一只可能悬着几厘米）。
 
         身子的高度由支撑腿（默认近侧 = 前腿）决定：前腿怎么弯是摆姿势的人写死的，骨盆沉多少看它。
         另一条腿整条绕胯转（大腿、小腿加同一个角度，膝盖弯多少不变，蹬直的还是蹬直的），
-        转到脚刚好落地：往后蹬的腿会顺势再往后滑出去一点。"""
+        转到脚刚好落地：往后蹬的腿会顺势再往后滑出去一点。
+        support="f" = 远侧腿（左腿）是支撑腿：上步换了前脚、或者重心坐在后腿上的姿势用。
+        lift=True = 另一只脚是有意离地的（跑动中的后脚），只按支撑腿定身高，不去转另一条腿。"""
         other = "f" if support == "n" else "n"
         feet = [self.spec.bones[j] for j in ("foot_n", "foot_f", "shin_n", "shin_f")]
 
@@ -337,6 +341,8 @@ class PlanarPoser:
         cur = self._foot_low(self.solve(out), support)
         out["root"] = (dx, dz + base - cur + out.get("floor", 0.0))
         floor = base + out.get("floor", 0.0)
+        if lift:
+            return out
 
         def gap(delta):
             q = dict(out)
