@@ -504,10 +504,16 @@ func setup_painted() -> void:
 			d = -(xf.affine_inverse() * B(0, float(nc["depth_y"]), 0)).z
 		var bx: Array = nc["box"]
 		extra.append([nc["file"], d, true, Rect2(bx[0], bx[1], bx[2] - bx[0], bx[3] - bx[1]), float(nc["cam_x"]), nc.get("kind", "")])
-	extra.sort_custom(func(p, q): return p[1] > q[1])           # 从后往前
+	# 画的顺序：中间这屏先画，左右新屏后画（它们的接缝渐变带要盖在中间这屏上才有渐变），再画单件（石堆），
+	# 最后画贯穿三屏的挡墙条（kind=ground，盖住各屏之间对不上的挡墙纹理）。同一类里从后往前。
+	var rank := {"": 0, "pile": 1, "ground": 2}
+	extra.sort_custom(func(p, q):
+		var a: int = rank.get(p[5], 0)
+		var b: int = rank.get(q[5], 0)
+		return a < b if a != b else p[1] > q[1])
+	cards.append(["near.png", z0, true, Rect2(0, 0, SW, SH)])
 	for e in extra:
 		cards.append(e)
-	cards.append(["near.png", z0, true, Rect2(0, 0, SW, SH)])
 	var order := 0
 	var wide := float(L.get("x_range", [-9.4, 9.4])[1]) - float(L.get("x_range", [-9.4, 9.4])[0]) > 19.0
 	for cfg in cards:

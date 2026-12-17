@@ -3,7 +3,7 @@
 场景在 stage.py 里（返工版：亭子是唯一的框、垒石、高度场远山），针塔沿用 ruomohe/scene.py 的。
 这里只管：建场景 → 给每个顶点 / 面烘“能照到多少天光” → 导出。
 
-用法：blender-py export_scene.py 输出目录/ [--ext] [--pile 石堆.glb]
+用法：blender-py export_scene.py 输出目录/ [--ext] [--pile 石堆.glb [--pile-rot 度] [--pile-depth 倍]]
   --ext   残亭左右各接一屏（stage_ext.py：地面、残墙、土地龛、前景枯树），镜头可以在三屏里卷动
   --pile  验证 2 的石堆模型（Tripo 出的 GLB），按 stage_ext.PILE_X 摆在右屏的台沿后面，进 mid 组
 出：scene.glb（对象名 = 组_材质，组：mid 石台和石堆 / roof 亭子 / tower 针塔 / far 远山 / fg 前景剪影）
@@ -108,14 +108,19 @@ def set_sky(objs, value):
             d.uv = (value, 0.0)
 
 
-def load_pile(path, x0, x1, rng):
-    """Tripo 出的石堆：摆平、缩到 x0..x1 宽，放在台沿后面；顶点色给一层轻微的每面明暗（和垒石一样）"""
+def load_pile(path, x0, x1, rng, rot_z=0.0, depth_k=1.0):
+    """Tripo 出的石堆：绕竖轴转 rot_z 度（让长边朝镜头）、纵深压到 depth_k 倍、缩到 x0..x1 宽，放在台沿后面；
+    顶点色给一层轻微的每面明暗（和垒石一样）"""
+    from mathutils import Matrix
     before = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=path)
     objs = [o for o in bpy.data.objects if o not in before and o.type == "MESH"]
     for o in bpy.data.objects:
         if o not in before and o.type != "MESH":
             bpy.data.objects.remove(o)
+    bpy.context.view_layer.update()
+    for o in objs:
+        o.matrix_world = Matrix.Diagonal((1.0, depth_k, 1.0, 1.0)) @ Matrix.Rotation(math.radians(rot_z), 4, "Z") @ o.matrix_world
     bpy.context.view_layer.update()
     pts = [o.matrix_world @ v.co for o in objs for v in o.data.vertices]
     lo = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
@@ -159,6 +164,8 @@ def main():
     out = os.path.abspath(args[0])
     ext = "--ext" in args
     pile = args[args.index("--pile") + 1] if "--pile" in args else None
+    pile_rot = float(args[args.index("--pile-rot") + 1]) if "--pile-rot" in args else 0.0
+    pile_k = float(args[args.index("--pile-depth") + 1]) if "--pile-depth" in args else 1.0
     os.makedirs(out, exist_ok=True)
     sc = alley.reset()
     for k, v in EXTRA_MATS.items():
@@ -174,7 +181,7 @@ def main():
         stage_ext.build_ext_stones(Bm, Sm, random.Random(73))
     groups["mid"] = Bm.flush(mats) + Sm.flush()
     if pile:
-        groups["mid"].append(load_pile(pile, stage_ext.PILE_X[0], stage_ext.PILE_X[1], random.Random(5)))
+        groups["mid"].append(load_pile(pile, stage_ext.PILE_X[0], stage_ext.PILE_X[1], random.Random(5), pile_rot, pile_k))
     if ext:
         Bf = kit.Builder("fg")
         stage_ext.build_fg_tree(Bf, random.Random(5))
