@@ -24,7 +24,9 @@ ROWS = [
     ("点墨", ["喙尖金芒＝能架", "架住：喙插地卡 1 秒"], ["dianmo_1", "dianmo_2", "dianmo_3"]),
     ("拖笔", ["贴地扫，不能架", "跳过去或跳劈"], ["tuobi_1", "tuobi_2", "tuobi_3"]),
     ("鹤步折返", ["腿上连挨两刀", "以上才出"], ["hebu_1", "hebu_2", "hebu_3"]),
-    ("悬针", ["半血二阶段，只能闪", "滴墨→0.4 秒→啄", "连三下，第三下卡住"], ["xuanzhen_1", "xuanzhen_2", "xuanzhen_3", "xuanzhen_4"]),
+    ("悬针·上檐", ["半血二阶段开场", "起跳拆成四拍：", "先沉后起、头领身随，", "空中翻身走弧线，", "勾住荡一下再收", "节奏：慢蓄、快蹬、", "顶上一顿、勾住回荡", "", "淡影＝上一拍"],
+     ["xuanzhen_1a", "xuanzhen_1b", "xuanzhen_1c", "xuanzhen_1d"]),
+    ("悬针·啄", ["只能闪", "滴墨→0.4 秒→啄", "连三下，第三下卡住"], ["xuanzhen_2", "xuanzhen_3", "xuanzhen_4"]),
     ("修脚失衡", ["砍腿攒暗的失衡", "攒满跪折＝重击", "血到红线＝斩颈处决"], ["shiheng_0", "shiheng_1", "shiheng_2"]),
 ]
 LOW_TOP = 3.55                        # 不带檐的行只画到这个高度
@@ -198,8 +200,8 @@ def fx_layer(pn, rng):
             R = 1.25 * ppm_ss(pn)
             do.arc([cx - R, cy - R, cx + R, cy + R], 160, 205, fill=soft, width=2 * SS)
         elif f == "kick":
-            a, b = S(-0.30, 0.15), S(kp["ankF"][0], kp["ankF"][1])
-            ctrl = S(-1.25, 0.15)
+            a, b = S(-0.22, 0.12), S(kp["ankF"][0], kp["ankF"][1])
+            ctrl = S(-0.62, 1.55)
             pts = []
             for i in range(21):
                 t = i / 20
@@ -209,7 +211,7 @@ def fx_layer(pn, rng):
                 do.line([pts[i], pts[i + 1]], fill=soft, width=2 * SS)
             arrow(do, pts[17], pts[20], soft, 2 * SS)
             fnt = font(32 * SS)
-            do.text((b[0] - 40 * SS, b[1] - 60 * SS), "×2", font=fnt, fill=TEXT + (255,))
+            do.text(S(kp["ankF"][0] + 0.40, kp["ankF"][1] + 0.80), "×2", font=fnt, fill=TEXT + (255,))
         elif f == "slide_back":
             for (ax, _) in (kp["ankF"], kp["ankB"]):
                 gx, gy = S(ax, 0.0)
@@ -228,13 +230,43 @@ def fx_layer(pn, rng):
                 r = rng.uniform(0.25, 0.62)
                 c = S(tip[0] + math.cos(math.radians(a)) * r, 0.03 + math.sin(math.radians(a)) * r * 0.85)
                 drop(do, c, rng.uniform(2.4, 4.6) * SS, a, ink)
-        elif f == "leap":
-            arrow(do, S(head[0] - 0.55, 2.4), S(head[0] - 0.55, 3.55), soft, 3 * SS)
-            for k in range(8):
-                a = rng.uniform(20, 160)
-                r = rng.uniform(0.15, 0.4)
-                c = S(-0.05 + math.cos(math.radians(a)) * r, 0.02 + math.sin(math.radians(a)) * r * 0.6)
+        elif f == "coil":                     # 往下沉
+            ax = hips[0] + 0.62
+            arrow(do, S(ax, hips[1] + 0.55), S(ax, hips[1] - 0.05), soft, 3 * SS)
+        elif f == "launch":                   # 蹬地：脚尖蹬出一圈墨点，身子顺着一条线往上冲
+            gx = (kp["toeF"][0] + kp["toeB"][0]) / 2
+            cx, cy = S(gx, 0.0)
+            for k in (1, 2):
+                r = 0.16 * k * ppm_ss(pn)
+                du.ellipse([cx - r, cy - r * 0.16, cx + r, cy + r * 0.16], outline=(60, 66, 76, 255), width=SS + (k == 1) * SS)
+            for k in range(11):
+                a = rng.uniform(15, 165)
+                r = rng.uniform(0.12, 0.45)
+                c = S(gx + math.cos(math.radians(a)) * r, 0.02 + math.sin(math.radians(a)) * r * 0.55)
                 drop(do, c, rng.uniform(1.8, 3.2) * SS, a, ink)
+            u = (math.cos(math.radians(104)), math.sin(math.radians(104)))
+            b0 = (hips[0] - 0.62, hips[1] + 0.1)
+            arrow(do, S(*b0), S(b0[0] + u[0] * 1.35, b0[1] + u[1] * 1.35), soft, 3 * SS)
+        elif f == "flip":                     # 空中翻身：头往前下栽、脚往后上甩（逆时针）
+            cx, cy = S(*hips)
+            R = 1.15 * ppm_ss(pn)
+            for a0, a1 in ((150, 228), (-35, 22)):
+                pts = [(cx + R * math.cos(math.radians(a)), cy - R * math.sin(math.radians(a))) for a in range(a0, a1 + 1, 3)]
+                do.line(pts, fill=soft, width=2 * SS)
+                arrow(do, pts[-3], pts[-1], soft, 2 * SS)
+        elif f == "hook":                     # 勾住：身子往回摆、收进檐影；颈喙像鞭梢还在晃
+            cx, cy = S(*kp["shoulder"])
+            R = math.dist(kp["shoulder"], tip) * ppm_ss(pn)
+            a_tip = math.degrees(math.atan2(tip[1] - kp["shoulder"][1], tip[0] - kp["shoulder"][0]))
+            for k, dr_ in enumerate((0.0, 0.18)):
+                rr = R * (1 - dr_)
+                pts = [(cx + rr * math.cos(math.radians(a)), cy - rr * math.sin(math.radians(a)))
+                       for a in range(int(a_tip) - 34, int(a_tip) - 8, 2)]
+                do.line(pts, fill=soft, width=2 * SS)
+            hx, hy = hips
+            pts = [S(hx + 0.55 * math.cos(math.radians(a)), hy + 0.55 * math.sin(math.radians(a))) for a in range(228, 291, 3)]
+            do.line(pts, fill=soft, width=2 * SS)
+            arrow(do, pts[-3], pts[-1], soft, 2 * SS)
         elif f == "drop":
             x = tip[0]
             dashed(do, S(x, tip[1] - 0.12), S(x, 0.06), soft, 2 * SS)
@@ -332,6 +364,20 @@ def panel(meta, name, d, hdir, hj, top, rng):
         dr.line([(xx, gy), (xx, gy + 7)], fill=GROUND + (255,), width=1)
     under, over = fx_layer(pn, rng)
     img.alpha_composite(under.resize((W, H), Image.LANCZOS))
+    off = round((meta["view"][3] - top) * pn.ppm)
+    ghost = pn.p.get("ghost")
+    if ghost:                                         # 上一拍的姿势：淡影
+        g = np.asarray(Image.open(os.path.join(d, ghost + ".png")).convert("RGBA").crop((0, off, W, off + H))).copy()
+        al = g[:, :, 3].astype(np.float32)
+        g[:, :, :3] = INK
+        al *= 0.26
+        if eave:
+            ey = int(round(pn.Y(meta["eave_z"])))
+            g[:ey, :, :3] = GHOST
+            al[:ey] = g[:ey, :, 3] * 0.38
+        al[int(round(gy)) + 1:] = 0
+        g[:, :, 3] = al.astype(np.uint8)
+        img.alpha_composite(Image.fromarray(g))
     hero = pn.p.get("hero")
     if hero:
         hx, anim, frame = hero[:3]
@@ -340,7 +386,6 @@ def panel(meta, name, d, hdir, hj, top, rng):
         img.alpha_composite(spr, (round(pn.X(hx) - org[0]), round(pn.Y(lift) - org[1])))
     cr = Image.open(os.path.join(d, name + ".png")).convert("RGBA")
     # 渲染图画的是整个 VIEW，上沿按 top 裁；地面以下（插进地里的喙尖、垂进地的墨丝）不画
-    off = round((meta["view"][3] - top) * pn.ppm)
     cr = cr.crop((0, off, cr.width, off + H))
     a = np.asarray(cr).copy()
     a[int(round(gy)) + 1:, :, 3] = 0
@@ -386,9 +431,9 @@ def main():
     H = TOP + sum(TITLE_H + h + CAP_H + ROW_GAP for h in row_h) + 20
     sheet = Image.new("RGB", (W, H), (232, 233, 235))
     dr = ImageDraw.Draw(sheet)
-    dr.text((GAP + 6, 22), "濡墨鹤 · 四招关键姿势（Gemini 招式表 → 第一版剪影，还没做成动作）", font=font(48), fill=TEXT)
+    dr.text((GAP + 6, 22), "濡墨鹤 · 四招关键姿势（Gemini 招式表 → 第二版剪影：改了连踢，起跳拆成四拍）", font=font(48), fill=TEXT)
     dr.text((GAP + 6, 88), "灰色小人＝主角（1.75 米）　金色星芒＝能架的预警（08 规范的招架金）　地面刻度 1 米　"
-            "示意记号只为读招，不是游戏特效", font=font(24), fill=NOTE)
+            "示意记号只为读招，不是游戏特效　淡影＝上一拍的姿势", font=font(24), fill=NOTE)
     y = TOP
     for (title, lines, names), h in zip(ROWS, row_h):
         dr.text((GAP + 6, y + TITLE_H + 6), title, font=font(48), fill=TEXT)

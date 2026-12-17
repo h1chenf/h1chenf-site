@@ -201,10 +201,11 @@ POSES = {
                     ankF=(-1.40, 0.08), ankB=(-0.80, 0.08), bendB=-1, wind=-15, hero=(-3.6, "idle", 0), fx=["flick"]),
 
     # ---- 鹤步折返：腿上连挨超过两刀 → 单腿连踢两下 → 倒滑拉开 → 45° 斜啄「落墨」炸一圈墨点
+    # 连踢：支撑腿直立；踢的那条腿膝在前、往前斜下蹬出去（两膝分开，不能往里并成内八）
     "hebu_1": dict(title="鹤步折返 · 连踢", note="单腿站，往前连踢两下",
-                   hips=(0.02, 1.76), torso=80, neck=[106, 101, 96, 92], stretch=1.0, beak=174,
-                   ankF=(-1.05, 1.15), footF=-10, bendF=-1, ankB=(0.22, 0.08),
-                   hero=(-2.05, "idle", 0), fx=["kick"]),
+                   hips=(0.08, 1.80), torso=72, neck=[104, 100, 96, 92], stretch=1.0, beak=176,
+                   ankF=(-1.60, 1.05), footF=-2, ankB=(0.20, 0.08),
+                   hero=(-1.95, "idle", 0), fx=["kick"]),
     "hebu_2": dict(title="鹤步折返 · 倒滑", note="两脚贴地往后滑开，低头盯人",
                    hips=(0.60, 1.42), torso=115, neck=[140, 150, 162, 172], stretch=1.2, beak=196,
                    ankF=(0.30, 0.08), ankB=(0.90, 0.08), bendB=-1, wind=-25, hero=(-2.4, "idle", 0), fx=["slide_back"]),
@@ -214,21 +215,41 @@ POSES = {
 
     # ---- 悬针（半血二阶段）：跳上残檐倒挂，身子隐进檐影只垂喙（像那根黑雨线）；檐下先落一滴墨预告落点，0.4 秒后垂直急啄，
     #      三下；第三下喙扎进石里拔不出来，倒挂着挣扎 = 大输出窗口
-    "xuanzhen_1": dict(title="悬针 · 起跳", note="半血：蹬地跳上残檐",
-                       hips=(-0.10, 2.70), torso=82, neck=[80, 84, 88, 90], stretch=1.3, beak=72,
-                       ankF=(-0.30, 0.95), ankB=(0.12, 0.92), footF=-55, footB=-40, splash=False,
-                       wind=-20, hero=(-3.0, "idle", 0), fx=["leap"], eave=True),
+    # 上檐四拍（起跳最怕僵：先沉后起、头领身随、空中走弧线翻身、勾住了还要荡一下才停）
+    #   蓄力：髋沉下去、两腿像鸟一样往后折（膝都朝后，不往里并），颈盘起来，喙尖先指着檐口
+    #   蹬地：一下全伸直，从脚尖到喙尖一条线；脚尖最后离地，喙领头先进檐影，墨丝长绦被拽在后面
+    #   翻身：空中整只鹤像一支笔转过去：头往前下栽，两腿拖在后面往上甩
+    #   勾檐：脚勾住挑梁，身子惯性往前荡过头，颈和喙像鞭梢甩出去；之后收腿把身子提进檐影＝倒挂
+    "xuanzhen_0": dict(title="悬针 · 站定", note="只给蓄力那一格当残影：看它沉下去多少",
+                       hips=(0.35, 1.85), ankF=(0.208, 0.08), ankB=(0.744, 0.08), hero=None, fx=[], eave=True),
+    "xuanzhen_1a": dict(title="悬针 · 蓄力", note="先往下沉：两腿往后折，颈盘起来，喙尖先指着檐口",
+                        hips=(0.35, 1.38), torso=135, neck=[172, 125, 90, 76], stretch=1.5, beak=78,
+                        ankF=(0.05, 0.08), ankB=(0.62, 0.08), bendF=-1, bendB=-1,
+                        hero=(-3.0, "idle", 0), fx=["coil"], eave=True, ghost="xuanzhen_0"),
+    "xuanzhen_1b": dict(title="悬针 · 蹬地", note="一下全伸直，脚尖最后离地；喙领头先进檐影，墨丝被拽在后面",
+                        hips=(0.18, 1.96), torso=118, neck=[108, 100, 95, 92], stretch=1.5, beak=94,
+                        ankF=(0.50, 0.17), ankB=(0.66, 0.22), footF=55, footB=48, splash=False, rag=0.9,
+                        hero=(-3.0, "idle", 0), fx=["launch"], eave=True, ghost="xuanzhen_1a"),
+    "xuanzhen_1c": dict(title="悬针 · 翻身", note="空中像一支笔转过去：头往前下栽，两腿拖在后面往上甩",
+                        hips=(-0.25, 3.35), torso=225, neck=[240, 252, 262, 268], stretch=1.4, beak=262,
+                        ankF=(0.30, 4.00), ankB=(1.01, 4.61), footF=-120, footB=-160, splash=False, rag=0.4,
+                        wind=-30, hero=(-3.0, "idle", 0), fx=["flip"], eave=True, ghost="xuanzhen_1b"),
+    "xuanzhen_1d": dict(title="悬针 · 勾檐", note="脚勾住挑梁，身子荡过头，颈和喙甩出去；再收腿提进檐影",
+                        hips=(-0.10, 4.05), torso=205, neck=[215, 235, 255, 268], stretch=1.6, beak=275,
+                        ankF=(-0.30, 4.52), ankB=(0.20, 4.40), footF=160, footB=140, splash=False, rag=1.0,
+                        wind=-35, hero=(-3.0, "idle", 0), fx=["hook"], eave=True, ghost="xuanzhen_1c"),
     "xuanzhen_2": dict(title="悬针 · 倒挂", note="身子藏进檐影，只垂下颈和喙，像那根黑雨线；先滴一滴墨",
                        hips=(-0.05, 4.18), torso=180, neck=[262, 266, 270, 270], stretch=1.6, beak=270,
                        ankF=(-0.30, 4.52), ankB=(0.10, 4.52), footF=160, footB=160, splash=False, rag=1.0,
                        hero=(-3.0, "idle", 0), fx=["drop"], eave=True),
+    # 急啄两腿并拢成一根针；挣扎时一腿勾梁、一腿往后下乱蹬，膝朝下——两种都不许两膝并、两脚分（倒过来的内八）
     "xuanzhen_3": dict(title="悬针 · 急啄", note="墨点落地 0.4 秒后，腿一松颈一拉，整只鹤成一根竖针扎下",
                        hips=(-0.70, 2.86), torso=270, neck=[270, 270, 270, 270], stretch=2.6, beak=270,
-                       ankF=(-0.30, 4.52), ankB=(0.10, 4.52), footF=160, footB=160, splash=False, rag=1.0,
+                       ankF=(-0.66, 4.52), ankB=(-0.56, 4.52), footF=160, footB=160, splash=False, rag=1.0,
                        hero=(-2.45, "dash", 2), fx=["strike"], eave=True),
     "xuanzhen_4": dict(title="悬针 · 卡住挣扎", note="第三下扎进石里拔不出，倒吊着挣：大输出窗口",
                        hips=(-0.45, 2.78), torso=255, neck=[250, 258, 268, 278], stretch=2.6, beak=272,
-                       ankF=(-0.30, 4.52), ankB=(0.62, 3.25), footF=160, footB=60, bendB=-1, splash=False, rag=1.0,
+                       ankF=(-0.30, 4.52), ankB=(0.62, 3.25), footF=160, footB=60, splash=False, rag=1.0,
                        wind=12, hero=(-2.0, "attack1", 2), fx=["struggle"], eave=True),
 
     # ---- 修脚：腿上攒满（暗的）失衡 → 两腿像折断的伞骨一样跪折，头垂到面前 = 一次重击；血到红线时 = 斩颈处决
@@ -262,7 +283,7 @@ def render(sc, out, names):
         box = [round(min(xs), 2), round(min(zs), 2), round(max(xs), 2), round(max(zs), 2)]
         ob.evaluated_get(dg).to_mesh_clear()
         kp = P.keypoints()
-        meta["poses"][name] = {k: v for k, v in spec.items() if k in ("title", "note", "hero", "fx", "eave")}
+        meta["poses"][name] = {k: v for k, v in spec.items() if k in ("title", "note", "hero", "fx", "eave", "ghost")}
         meta["poses"][name].update(keypoints=kp, bbox=box)
         print(name, "tip", kp["tip"], "head", kp["head"], "knees", kp["kneeF"], kp["kneeB"], "bbox", box, flush=True)
         crane._render(sc, os.path.join(out, name + ".png"))
