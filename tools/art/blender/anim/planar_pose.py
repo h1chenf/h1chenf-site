@@ -10,6 +10,15 @@
   - 没写的骨头：保持和父骨头的静止相对关系（手指、辅助骨都跟着走）；
   - 根骨：静止位置 + 位移。
 最后换算成 pose_bone.matrix_basis 并打关键帧，导出 glb 时就是普通骨骼动画。
+
+12-17 加：刀法要拧腰、横斩，光有侧面角度摆不出来，所以多了几样“出画面”的量（都可以不写，默认 0）：
+  twist       胸口绕脊柱拧多少度。> 0 = 握刀那侧（近侧）的肩往前送、后背转向镜头；
+              < 0 = 近侧肩往后拉、胸口亮给镜头。腰那节跟四成，头和脖子不跟（脸始终看着前面）。
+  hip_twist   胯绕竖轴拧多少度，方向同上（> 0 = 近侧胯往前）。
+  <关节>_z     这根骨头往镜头方向翘多少度（> 0 朝镜头，< 0 背离镜头）。横斩时刀和手臂要从身后
+              经过“指向镜头”扫到身前，只在侧视平面里转的话会变成竖着抡。
+  sword_roll  刀绕自己的轴滚多少度（横斩时让刃口领着走）。
+  grip2       > 0 = 远侧手也握到刀柄上：数值是远侧手握在近侧手后面多少米（两骨 IK，肘朝下朝外）。
 """
 from __future__ import annotations
 
@@ -29,6 +38,10 @@ JOINTS = [
     # 袍子下摆：前 f / 后 b / 近侧 n / 远侧 s 四片，各两节。动作表里不用写，由 add_cloth() 按腿自动算
     "skirt_f1", "skirt_f2", "skirt_b1", "skirt_b2", "skirt_n1", "skirt_n2", "skirt_s1", "skirt_s2",
 ]
+
+# 可以写 <关节>_z 的关节
+Z_JOINTS = ["head", "uarm_n", "farm_n", "hand_n", "sword", "uarm_f", "farm_f", "hand_f",
+            "thigh_n", "shin_n", "thigh_f", "shin_f"]
 
 # 站直时的画面角度。手默认跟前臂同向，脚 0 = 踩平，刀默认跟手同向。
 NEUTRAL = {
@@ -61,6 +74,19 @@ def full_pose(p: dict) -> dict:
     out.setdefault("drag", 0.0)          # 布往身后拖多少度（跑、前冲时给正数）
     out.setdefault("flare", 0.0)         # 下摆前后一起张开多少度（下落兜风时给正数）
     out.setdefault("floor", 0.0)         # 这一帧地面相对脚底原点的高度（米），见 grounded()
+    out.setdefault("twist", 0.0)         # 胸口拧身（度），见文件头
+    out.setdefault("hip_twist", 0.0)
+    out.setdefault("sword_roll", 0.0)
+    out.setdefault("grip2", 0.0)
+    for j in Z_JOINTS:
+        if j == "hand_n":
+            out.setdefault("hand_n_z", out.get("farm_n_z", 0.0))
+        elif j == "hand_f":
+            out.setdefault("hand_f_z", out.get("farm_f_z", 0.0))
+        elif j == "sword":
+            out.setdefault("sword_z", out.get("hand_n_z", out.get("farm_n_z", 0.0)))
+        else:
+            out.setdefault(j + "_z", 0.0)
     return out
 
 
@@ -179,11 +205,43 @@ class PlanarPoser:
     def screen_angle(self, v: Vector) -> float:
         return math.degrees(math.atan2(v.dot(self.up), v.dot(self.fwd)))
 
-    def dir_of(self, deg: float) -> Vector:
+    def dir_of(self, deg: float, z: float = 0.0) -> Vector:
         r = math.radians(deg)
-        return (self.fwd * math.cos(r) + self.up * math.sin(r)).normalized()
+        d = (self.fwd * math.cos(r) + self.up * math.sin(r)).normalized()
+        if z:
+            zr = math.radians(z)
+            d = (d * math.cos(zr) + self.right * math.sin(zr)).normalized()
+        return d
 
     def solve(self, pose: dict) -> dict[str, Matrix]:
+        new = self._fk(pose)
+        g = pose.get("grip2", 0.0)
+        need = ("sword", "uarm_f", "farm_f", "hand_f")
+        if g > 0.0 and all(k in self.spec.bones for k in need):
+            # 远侧手握刀柄：先正常摆一遍拿到刀的位置，再给远侧手臂解两骨 IK，带着方向重摆一遍
+            sw = new[self.spec.bones["sword"]]
+            target = sw.translation - sw.to_3x3().col[1].normalized() * g
+            ua, fa = self.spec.bones["uarm_f"], self.spec.bones["farm_f"]
+            S = new[ua].translation
+            l1 = self.arm.data.bones[ua].length
+            l2 = self.arm.data.bones[fa].length
+            v = target - S
+            d = max(abs(l1 - l2) + 1e-4, min(l1 + l2 - 1e-4, v.length))
+            n = v.normalized()
+            a = (l1 * l1 - l2 * l2 + d * d) / (2.0 * d)
+            h = math.sqrt(max(0.0, l1 * l1 - a * a))
+            pole = -self.up * 0.8 - self.right * 0.45 - self.fwd * 0.25
+            pole = pole - n * pole.dot(n)
+            pole = pole.normalized() if pole.length > 1e-6 else -self.up
+            elbow = S + n * a + pole * h
+            p2 = dict(pose)
+            p2["_dir_uarm_f"] = (elbow - S).normalized()
+            p2["_dir_farm_f"] = (S + n * d - elbow).normalized()
+            p2["_dir_hand_f"] = p2["_dir_farm_f"]
+            new = self._fk(p2)
+        return new
+
+    def _fk(self, pose: dict) -> dict[str, Matrix]:
         new: dict[str, Matrix] = {}
         root_bone = self.spec.bones.get("root")
         for b in self.order:
@@ -195,7 +253,8 @@ class PlanarPoser:
                 m = new[b.parent.name] @ pr.inverted() @ rest
             if b.name == root_bone:
                 dx, dz = pose["root"]
-                rot = Matrix.Rotation(math.radians(pose["tilt"]), 4, self.right)
+                rot = Matrix.Rotation(math.radians(pose.get("hip_twist", 0.0)), 4, self.up) \
+                    @ Matrix.Rotation(math.radians(pose["tilt"]), 4, self.right)
                 head = rest.translation + self.fwd * dx + self.up * dz
                 m = Matrix.Translation(head) @ rot @ Matrix.Translation(-rest.translation) @ rest
                 m.translation = head
@@ -204,11 +263,23 @@ class PlanarPoser:
                 head = m.translation.copy()
                 rest_rot = rest.to_3x3()
                 cur_dir = rest_rot.col[1].normalized()
-                target = self.dir_of(pose[j] + self.spec.calib.get(j, 0.0))
+                target = pose.get("_dir_" + j)
+                if target is None:
+                    target = self.dir_of(pose[j] + self.spec.calib.get(j, 0.0), pose.get(j + "_z", 0.0))
                 # 在静止方向的基础上，先绕“朝镜头轴”把骨头放回侧视平面里再转到目标角度：
                 # 用最小旋转，扭转保持静止时的样子
                 q = cur_dir.rotation_difference(target)
-                m = Matrix.Translation(head) @ (q.to_matrix() @ rest_rot).to_4x4()
+                rot3 = q.to_matrix() @ rest_rot
+                tw = 0.0
+                if j == "chest":
+                    tw = pose.get("twist", 0.0)
+                elif j == "spine":
+                    tw = pose.get("twist", 0.0) * 0.4
+                elif j == "sword":
+                    tw = pose.get("sword_roll", 0.0)
+                if tw:
+                    rot3 = Matrix.Rotation(math.radians(tw), 3, target) @ rot3
+                m = Matrix.Translation(head) @ rot3.to_4x4()
             new[b.name] = m
         return new
 
