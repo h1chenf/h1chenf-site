@@ -1,0 +1,9 @@
+e7940fbfc5453ad7d6685115476efc08  ./main.gd
+210a16a65e49b69b97664b93bd677404  ./project.godot
+a1eb2ef208296b916cad53a667580a55  ./screen.gd
+79b808e2e779dc2a835f89a557e7aad8  ./screen.gd.uid
+1368c332b03a6c0e2bc3353c333565b9  ./screen.tscn
+a8888c44d7f13815ddcd7b0d1edc084b  ./selftest.gd
+a73a9c31900acdfcb47e567331b37566  ./shaders/screen_fit.gdshader
+afbc42bf578bc2201d9d8dc706e64fa6  ./shaders/screen_fit.gdshader.uid
+92bfd2ba2b4009b53dd169420eff5c20  ./怎么玩.txt
