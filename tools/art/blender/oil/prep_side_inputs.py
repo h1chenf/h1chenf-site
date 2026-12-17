@@ -206,7 +206,7 @@ def window(a):
     print("window", a.out, "新的一半里近处占", round(float(take.sum()) / max(float(new.sum()), 1) * 100, 1), "%")
 
 
-def top_by_paint(paint, near3d, alpha, a):
+def top_by_paint(paint, near3d, alpha, a, far=None):
     """地面线以上（墙头、石堆）按画切、不按 3D 遮罩切：Qwen 画的墙头常常比结构低一截或高一点，按遮罩+明度切会在墙头
     留下一个个透明的“窗洞”和斑点。这里在遮罩外扩 grow 像素的范围里取“画上是暗的实体”，去掉零碎小块、补上被围住的小洞，
     边缘略软。地面线以下照旧按遮罩（湿地面亮也是地面）。要 scipy。"""
@@ -215,6 +215,14 @@ def top_by_paint(paint, near3d, alpha, a):
     top = np.zeros(near3d.shape, bool)
     top[:a.value_rows] = True
     zone = cl.grow(near3d, a.paint_grow) & top
+    if far is not None and a.far_same > 0:
+        # 画上和远景板几乎一样的（以 0.95 起点重画时 Qwen 基本照抄送去的远景）：那是远景板自己的山，留在远景板上，
+        # 不往近层卡片上拉——拉上来镜头一挪就和远景板错开，石堆/墙头上冒出一圈山的残边（12-17 石堆 A 版）。
+        # 3D 遮罩里面也一样：遮罩比画上的墙/石堆高出来的那截，画的是后面的山，不是实体。墙身偶尔和远景一样暗的小块，
+        # 后面“补被围住的小洞”会补回来。
+        d = np.abs(paint - far).max(-1)
+        d = ndi.gaussian_filter(d, 1.5)
+        zone &= ~(d < a.far_same)
     # 双阈值：够暗（墙身）的当种子，稍亮的（墙头苔、受光边）只在种子旁 10 像素内才算——雾里的远山也不太亮，单阈值会把它们一片片带进来
     seeds = (vb < a.v_seed) & zone
     solid = ndi.binary_dilation(seeds, iterations=10, mask=(vb < a.v_far - 0.2) & zone) | seeds
@@ -232,6 +240,33 @@ def top_by_paint(paint, near3d, alpha, a):
     # 和地面线以下的切法在 24 行里过渡
     w = np.clip((np.arange(near3d.shape[0]) - (a.value_rows - 24)) / 24.0, 0, 1)[:, None]
     return (a_top * (1 - w) + alpha * w).astype(np.float32)
+
+
+def fill_ground_holes(rgb, alpha, row0, max_px=2500):
+    """地面线附近的小透明洞补实：结构图里地上有个小亮块（标记、积水高光）时，Qwen 照着画成亮斑，按遮罩+明度切会在
+    湿地面上留一个方的“窗洞”，平移时透出后面的远景板（12-17 左一屏水边那块）。只补 row0 行以下、四周被实体围住、
+    小于 max_px 的洞；颜色用四周实体的颜色补。要 scipy。返回 (rgb, alpha, 补了多少像素)。"""
+    from scipy import ndimage as ndi
+    solid = alpha > 0.25
+    zone = np.zeros_like(solid)
+    zone[row0:] = True
+    holes = ndi.binary_fill_holes(solid) & ~solid & zone
+    lab, n = ndi.label(holes)
+    if not n:
+        return rgb, alpha, 0
+    size = ndi.sum(holes, lab, np.arange(1, n + 1))
+    holes = np.isin(lab, 1 + np.where(size < max_px)[0])
+    if not holes.any():
+        return rgb, alpha, 0
+    # 洞边一圈常是半透明的湿地面（透着雾），补成不透明会是一块黑补丁：透明度和颜色都按四周（预乘）补，叠上去和四周一样亮
+    h2 = cl.grow(holes, 4)                     # cl.grow 按 4 像素一档
+    ring = cl.grow(holes, 16) & ~h2 & solid
+    al3 = np.repeat(alpha[..., None] * 255.0, 3, -1)   # fill 中间过 uint8，透明度要按 0–255 给
+    a_f = fill(al3, ring)[..., 0] / 255.0
+    pm_f = fill(rgb * alpha[..., None], ring)
+    rgb = np.where(h2[..., None], pm_f / np.maximum(a_f, 1e-3)[..., None], rgb)
+    alpha = np.where(h2, np.maximum(alpha, a_f), alpha)
+    return np.clip(rgb, 0, 255), alpha.astype(np.float32), int(holes.sum())
 
 
 def cut(a):
@@ -273,7 +308,7 @@ def cut(a):
     alpha = np.where((alpha < 0.15) & (need < 0.15), 0.0, np.maximum(alpha, np.minimum(need + 0.01, 1.0) * (alpha > 0.02)))
     if a.cut_by == "paint":
         # 墙头以上按画切，而且不再按“和远景板差多少”抬透明度——Qwen 自己画的远山和远景板对不上，抬了就把它的远山糊在近层上
-        alpha = top_by_paint(paint, near3d, alpha, a)
+        alpha = top_by_paint(paint, near3d, alpha, a, far)
     # 只留新的一半 + 往已画那边多留 overlap 米，交叠带里透明度从 0 渐到 1
     col = np.arange(SW)[None, :].astype(np.float32)
     xw = a.cam_x + (col - SW / 2) / MPX
@@ -285,6 +320,9 @@ def cut(a):
     al = alpha[..., None]
     near_rgb = np.clip((paint - (1 - al) * far) / np.maximum(al, 1e-3), 0, 255)
     near_rgb = np.where(al > 0.02, near_rgb, fill(near_rgb, alpha > 0.6))
+    near_rgb, alpha, n_fill = fill_ground_holes(near_rgb, alpha, a.value_rows - 24)
+    if n_fill:
+        print(f"地面小洞补实 {n_fill} 像素", file=sys.stderr)
     alpha = alpha * np.broadcast_to(ramp, alpha.shape)
     keep = np.where(np.broadcast_to(ramp, alpha.shape)[0] > 0)[0]
     c0, c1 = int(keep.min()), int(keep.max()) + 1
@@ -322,6 +360,15 @@ def cut_asset(a):
     meta = {"file": Path(a.out).name, "cam_x": a.cam_x, "box": box, "depth_y": a.depth_y, "kind": "pile"}
     print(json.dumps(meta, ensure_ascii=False))
     return meta
+
+
+def fill_holes_card(a):
+    """已经切好的卡片补地面小洞（cut 里也会做；这是给 cut 加这一步之前切的卡片补的）。直接改 *_raw.png，再跑 seam-fix。"""
+    img = np.asarray(Image.open(a.card).convert("RGBA")).astype(np.float32)
+    rgb, al, n = fill_ground_holes(img[..., :3], img[..., 3] / 255.0, a.row0)
+    print(f"{Path(a.card).name}: 补了 {n} 像素")
+    if n:
+        Image.fromarray(np.clip(np.dstack([rgb, al * 255.0]), 0, 255).astype(np.uint8), "RGBA").save(a.card)
 
 
 def ground_strip(a):
@@ -484,6 +531,7 @@ def main():
     p.add_argument("--cut-by", choices=["paint", "mask"], default="paint", help="地面线以上按画切（默认）还是按 3D 遮罩+明度切（旧）")
     p.add_argument("--paint-grow", type=int, default=24, help="按画切时，画出遮罩外多少像素以内的墙头还算")
     p.add_argument("--v-seed", type=float, default=2.5, help="按画切时，明度低于它的一定是实体")
+    p.add_argument("--far-same", type=float, default=12.0, help="按画切时，遮罩外和远景板差不到这么多（0–255）的当远景，不上近层；0 关掉")
     p = sub.add_parser("cut-asset")
     for k in ("--qwen", "--mask", "--out"):
         p.add_argument(k, required=True)
@@ -491,6 +539,9 @@ def main():
     p.add_argument("--depth-y", type=float, required=True, help="单件立在哪个纵深（世界 y）")
     p.add_argument("--foot", type=int, default=16, help="脚下多留多少像素渐隐的带")
     p.add_argument("--flip", action="store_true")
+    p = sub.add_parser("fill-holes")
+    p.add_argument("--card", required=True, help="近层卡片（改 *_raw.png）")
+    p.add_argument("--row0", type=int, default=856, help="这一行以下才补（默认 地面线 880 − 24）")
     p = sub.add_parser("seam-fix")
     p.add_argument("--layers", required=True, help="画层目录里的 layers.json（near_cards 要带 edge_m/side/overlap）")
     p = sub.add_parser("check")
@@ -511,7 +562,7 @@ def main():
     p.add_argument("--margin", type=int, default=240, help="复制段两头各去掉多少画布像素")
     p.add_argument("--overlap", type=int, default=360, help="相邻两段交叠多少画布像素")
     a = ap.parse_args()
-    {"ground-strip": ground_strip, "far-in": far_in, "far-out": far_out, "window": window, "cut": cut, "cut-asset": cut_asset, "check": check, "seam-fix": seam_fix}[a.cmd](a)
+    {"ground-strip": ground_strip, "far-in": far_in, "far-out": far_out, "window": window, "cut": cut, "cut-asset": cut_asset, "check": check, "seam-fix": seam_fix, "fill-holes": fill_holes_card}[a.cmd](a)
 
 
 if __name__ == "__main__":

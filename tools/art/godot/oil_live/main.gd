@@ -594,6 +594,8 @@ func add_ground_mist(L: Dictionary) -> void:
 	mm.set_shader_parameter("mist_color", MIST)
 	mm.set_shader_parameter("density", float(L.get("ground_mist", 0.3)))
 	mm.set_shader_parameter("len_m", x1 - x0)
+	# 噪声锚在世界坐标上：锚点取四屏半那版雾带的左端（-19.7539 米），那版逐像素不变；再往外接屏，已有那段的雾也不变
+	mm.set_shader_parameter("x0_m", x0 - (-19.7539))
 	mm.render_priority = 100
 	timed_mats.append(mm)
 	var y := -1.35
@@ -1123,8 +1125,9 @@ func capture_scroll(dir: String) -> void:
 	var n := 9
 	for i in n:
 		shots.append(["S%d_游戏镜头_x%+.1f" % [i + 1, lerpf(lim0.x, lim0.y, float(i) / (n - 1))], 0.0, lerpf(lim0.x, lim0.y, float(i) / (n - 1))])
-	for sx in [-9.4, 9.4]:
-		shots.append(["Z_接缝x%+.1f_推近" % sx, 1.0, sx])
+	for sx in [-18.8, -9.4, 9.4, 18.8]:
+		if sx >= lim0.x - 0.1 and sx <= lim0.y + 0.1:
+			shots.append(["Z_接缝x%+.1f_推近" % sx, 1.0, sx])
 	for s in shots:
 		zoom_t = s[1]
 		cam_x = s[2]

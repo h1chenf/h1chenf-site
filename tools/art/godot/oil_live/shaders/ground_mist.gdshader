@@ -8,13 +8,14 @@ uniform sampler2D brush_tex : filter_linear_mipmap, repeat_enable;
 uniform vec3 mist_color : source_color = vec3(0.53, 0.54, 0.56);
 uniform float density = 0.3;
 uniform float len_m = 60.0;        // 板有多长（米），噪声按米铺，不跟着板拉长
+uniform float x0_m = 0.0;          // 板左端在世界里的位置（米，相对固定锚点）：噪声按世界坐标铺，往外接屏加长雾带时已有那段不变
 uniform float peak = 0.62;         // 最浓的那一行（0 上沿，1 下沿）
 uniform float drift = 0.05;        // 米 / 秒
 uniform float t_override = -1.0;
 
 void fragment() {
 	float t = t_override >= 0.0 ? t_override : TIME;
-	float xm = UV.x * len_m;
+	float xm = x0_m + UV.x * len_m;
 	float n = texture(noise_tex, vec2(xm / 9.0 + t * drift / 9.0, UV.y * 0.6 + 0.13)).r;
 	float n2 = texture(brush_tex, vec2(xm / 3.1 - t * drift / 6.0, UV.y * 1.7 + 0.41)).r;
 	float patch = texture(noise_tex, vec2(xm / 23.0 + 0.71, 0.37)).r;      // 有的地方浓、有的地方几乎没有
