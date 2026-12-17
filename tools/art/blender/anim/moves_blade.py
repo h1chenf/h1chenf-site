@@ -61,7 +61,7 @@ DUANSHUI = [
                root=(-0.04, 0.0), drag=-6, **OFF_GUARD), "pre"),
     # 拧腰平斜掠出：右肩顶前，手臂和刀一条线；步子不大
     ("爆发", P(spine=66, chest=60, neck=70, head=83, twist=42, hip_twist=16,
-               uarm_n=-12, farm_n=-9, sword=-7, sword_roll=70,
+               uarm_n=-6, farm_n=-4, sword=-3, sword_roll=70,
                thigh_n=-48, shin_n=-112, thigh_f=-110, shin_f=-132, foot_f=-22,
                root=(0.20, 0.0), drag=24, **OFF_LOW), "hit"),
     # 顺着刀走：刀扫过中线往左前甩出去（背离镜头，所以看着变短），右肩跟着卷过去
@@ -76,25 +76,26 @@ DUANSHUI = [
 # ---------------------------------------------------------------- 2 逆鳞（轻 2 · 回身斜撩）
 # 上步换前脚：左脚（远侧）迈到前面，胯往左拧、肩往右送，身子是拧着的。
 NILIN_PRE = P(spine=62, chest=54, neck=66, head=82, twist=46, hip_twist=-18, support="f",
-              uarm_n=-74, farm_n=-58, sword=-46, uarm_n_z=-10, farm_n_z=-14, sword_z=-8,
+              uarm_n=-74, farm_n=-62, sword=-52, uarm_n_z=-10, farm_n_z=-14, sword_z=-8,
               uarm_f=-88, farm_f=-22, uarm_f_z=-8,
-              thigh_f=-36, shin_f=-112, thigh_n=-70, shin_n=-158, foot_n=-50,
+              thigh_f=-46, shin_f=-106, thigh_n=-112, shin_n=-146, foot_n=-36,
               root=(0.0, 0.0), drag=-10)
 NILIN = [
-    # 承接断水的低位：左脚上步落在右脚前，右膝跟到左腿后面（拧步），沉胯含胸，刀尖垂在身前
+    # 承接断水的低位：左脚上步换到前面，沉胯含胸，刀尖垂在身前膝盖高度
     ("蓄势", NILIN_PRE, "pre"),
-    # 手臂和刀连成一条斜线由低往上撩，腕到额前硬刹；两脚一前一后收得很窄，右脚跟提起，胯拧着
-    ("爆发", P(spine=66, chest=61, neck=70, head=84, twist=38, hip_twist=-26, support="f",
-               uarm_n=22, farm_n=27, sword=33,
-               thigh_f=-30, shin_f=-112, thigh_n=-66, shin_n=-162, foot_n=-50,
-               root=(0.30, 0.0), drag=16, flare=6, **OFF_LOW), "hit"),
+    # 上臂、前臂、刀拉成一条顺直的斜线，靠腰胯拧转把弧线从膝盖高度带到额前；
+    # 左脚在前踏实、右腿在后蹬着、脚跟提起（参考图第 2 格）
+    ("爆发", P(spine=58, chest=54, neck=66, head=84, twist=40, hip_twist=-24, support="f",
+               uarm_n=27, farm_n=28, sword=29,
+               thigh_f=-40, shin_f=-102, thigh_n=-134, shin_n=-152, foot_n=-50,
+               root=(0.34, 0.0), drag=22, flare=6, **OFF_LOW), "hit"),
     # 顺着撩的弧线带过右肩：收腕，手落到右肩侧后，刀甩到肩后斜上方，胸口顺势转开
-    ("过冲", P(spine=69, chest=64, neck=72, head=84, twist=-28, hip_twist=-16, support="f",
+    ("过冲", P(spine=67, chest=62, neck=72, head=84, twist=-28, hip_twist=-16, support="f",
                uarm_n=-140, farm_n=126, sword=150, uarm_n_z=8, sword_z=14,
-               thigh_f=-32, shin_f=-110, thigh_n=-68, shin_n=-160, foot_n=-50,
-               root=(0.33, 0.0), drag=-8, flare=10, **OFF_LOW), "over"),
-    ("收刀", LOW(support="f", thigh_f=-42, shin_f=-110, thigh_n=-74, shin_n=-154, foot_n=-48,
-                 foot_f=0, root=(0.33, 0.0)), "rest"),
+               thigh_f=-42, shin_f=-104, thigh_n=-124, shin_n=-148, foot_n=-42,
+               root=(0.37, 0.0), drag=-8, flare=10, **OFF_LOW), "over"),
+    ("收刀", LOW(support="f", thigh_f=-50, shin_f=-106, thigh_n=-112, shin_n=-142, foot_n=-30,
+                 foot_f=0, root=(0.37, 0.0)), "rest"),
 ]
 
 # ---------------------------------------------------------------- 3 折竹（轻 3 · 踏步断劈）
@@ -147,12 +148,13 @@ JINGHONG_GROUND = [True, False, False, False]
 
 # ---------------------------------------------------------------- 5 穿林（下 + 攻击 · 低身寸劲刺）
 CHUANLIN = [
-    # 极低蹲伏、重心坐后：右肘猛往后顶，刀柄和半截刀身拉到右腰后侧，刀尖只露出半截指着前面
-    ("蓄势", P(spine=52, chest=44, neck=58, head=80, twist=-50, hip_twist=-22, carry=True,
-               uarm_n=-172, farm_n=-78, sword=-3, uarm_n_z=6,
-               uarm_f=-70, farm_f=-14, uarm_f_z=-12,
-               thigh_n=-22, shin_n=-118, thigh_f=-72, shin_f=-152, foot_f=-46,
-               root=(-0.16, 0.0), drag=-12), "pre"),
+    # 极低蹲伏、重心坐在后腿上，上身往后收（拉弓）：右肘往后拽透，握刀手落到后腰外面，
+    # 刀身贴着右腰，只有前半截露在身前
+    ("蓄势", P(spine=60, chest=52, neck=64, head=82, twist=-50, hip_twist=-24, carry=True, support="f",
+               uarm_n=-176, farm_n=-84, sword=-9, uarm_n_z=6,
+               uarm_f=-76, farm_f=-20, uarm_f_z=-12,
+               thigh_f=-36, shin_f=-146, foot_f=-50, thigh_n=-18, shin_n=-102,
+               root=(-0.24, 0.0), drag=-12), "pre"),
     # 第二版的低伏利箭弓步平刺原样保留（全套地面动作的标尺）
     ("爆发", P(spine=30, chest=22, neck=34, head=58, twist=50, hip_twist=30,
                uarm_n=2, farm_n=2, hand_n=1, sword=1,
@@ -170,50 +172,51 @@ CHUANLIN = [
 ]
 
 # ---------------------------------------------------------------- 7 掠影（跑动攻击 · 居合斜掠斩）
-# 反手：刀从左胯前的低位往右上斜着掠出去，过了中线再顺惯性甩到身体右后下方。
+# 正手大弧：刀从右肩后的高处斜着往前下方横掠一大圈，过了中线继续往身前下方甩透。
 LUEYING = [
-    # 跑着前倾压低，右肩领前，右手横过身前按在左胯前，刀尖斜垂在身前低位
-    ("跑中", P(spine=56, chest=48, neck=62, head=80, twist=44, hip_twist=10, lift=True,
-               uarm_n=-72, farm_n=-44, sword=-38, uarm_n_z=-22, farm_n_z=-34, sword_z=-12,
-               uarm_f=-92, farm_f=-20, uarm_f_z=-6,
+    # 跑着前倾压低，刀扛在右肩后斜上方（正手大弧横掠之前先把刀带到身后高处）
+    ("跑中", P(spine=54, chest=46, neck=60, head=80, twist=-40, hip_twist=-8, lift=True,
+               uarm_n=-126, farm_n=70, sword=152, sword_z=12,
+               uarm_f=-70, farm_f=-10, uarm_f_z=-6,
                thigh_n=-40, shin_n=-112, thigh_f=-116, shin_f=-176, foot_f=-80,
                root=(0.0, 0.0), drag=26), "pre"),
-    # 刀已经斜着掠过身前中线：手臂和刀一条线往前上方甩出去（朝镜头这边，略短）；
-    # 左脚大步在前、右脚拖在身后
-    ("爆发", P(spine=50, chest=43, neck=56, head=78, twist=36, hip_twist=-12, support="f",
-               uarm_n=10, farm_n=14, sword=20, uarm_n_z=14, farm_n_z=20, sword_z=30, sword_roll=70,
-               thigh_f=-28, shin_f=-100, thigh_n=-150, shin_n=-162, foot_n=-76,
-               root=(0.70, 0.0), drag=44, **OFF_LOW), "hit"),
-    # 顺惯性甩透：刀甩到身体右后下方，胸口整个转开，脚底滑着收
-    ("过冲", P(spine=58, chest=52, neck=64, head=82, twist=-46, hip_twist=-22, support="f",
-               uarm_n=-146, farm_n=-152, sword=-156, uarm_n_z=20, farm_n_z=22, sword_z=24,
-               thigh_f=-24, shin_f=-102, thigh_n=-146, shin_n=-164, foot_n=-70,
-               root=(0.98, 0.0), drag=-10, **OFF_LOW), "over"),
-    ("滑步收势", LOW(support="f", spine=66, chest=60, twist=-16, uarm_n=-82, farm_n=-52, sword=-36,
-                    thigh_f=-40, shin_f=-106, thigh_n=-122, shin_n=-148, foot_n=-40, foot_f=0,
+    # 低身大弧度横掠：刀从身后高处斜着掠过身前，手臂和刀一条线探到身前低位（参考图第 6 格）
+    ("爆发", P(spine=44, chest=36, neck=50, head=72, twist=42, hip_twist=14,
+               uarm_n=-34, farm_n=-28, sword=-22, uarm_n_z=-6, farm_n_z=-8, sword_z=-12, sword_roll=40,
+               uarm_f=-142, farm_f=-128, uarm_f_z=-12,
+               thigh_n=-22, shin_n=-100, thigh_f=-150, shin_f=-160, foot_f=-70,
+               root=(0.70, 0.0), drag=46), "hit"),
+    # 顺惯性往身体前下方甩透：刀扫过中线继续往左前下方走（背离镜头所以变短），右肩卷过去，脚底滑着收
+    ("过冲", P(spine=48, chest=40, neck=54, head=74, twist=50, hip_twist=26,
+               uarm_n=-38, farm_n=-37, sword=-36, uarm_n_z=-34, farm_n_z=-54, sword_z=-62, sword_roll=40,
+               uarm_f=-138, farm_f=-124, uarm_f_z=-12,
+               thigh_n=-18, shin_n=-102, thigh_f=-148, shin_f=-162, foot_f=-74,
+               root=(0.98, 0.0), drag=-10), "over"),
+    ("滑步收势", LOW(spine=64, chest=58, uarm_n=-82, farm_n=-52, sword=-36,
+                    thigh_n=-34, shin_n=-106, thigh_f=-122, shin_f=-146, foot_f=-32,
                     root=(1.14, 0.0)), "rest"),
 ]
 
 # ---------------------------------------------------------------- 8 回马（滑步反击 · 反手快削）
 # 刹步：重心坐在弯着的后腿（左）上，前腿（右）蹬直当刹车。和穿林的弓步正好反过来。
 HUIMA = [
-    # 滑步刹住：胯横过来朝着镜头、两膝外撑（前腿蹬直当刹车，后腿屈膝坐住），
-    # 后背转向敌人，右手横到左胸前，刀斜前 45° 提在身前
-    ("刹住", P(spine=64, chest=57, neck=68, head=82, twist=40, hip_twist=-30, support="f",
-               uarm_n=-50, farm_n=14, sword=46, uarm_n_z=-25, farm_n_z=-30, sword_z=-6,
+    # 滑步刹住：胯横过来朝着镜头、两膝外撑，后背转向敌人，右手横到左胸前，刀斜指身前
+    ("刹住", P(spine=66, chest=59, neck=70, head=83, twist=40, hip_twist=-30, support="f",
+               uarm_n=-46, farm_n=6, sword=28, uarm_n_z=-25, farm_n_z=-30, sword_z=-6,
                uarm_f=-92, farm_f=-24, uarm_f_z=-6,
                thigh_f=-158, shin_f=-96, foot_f=0, thigh_n=-36, shin_n=-62,
                root=(0.0, 0.0), drag=-24, flare=8), "pre"),
-    # 上身大幅反拧，单臂甩直往身前斜下方反手横抽：手臂和刀拉成一条长线，探出身子外沿
-    ("爆发", P(spine=60, chest=54, neck=66, head=82, twist=-42, hip_twist=-30, support="f",
-               uarm_n=-18, farm_n=-17, sword=-15, uarm_n_z=10, farm_n_z=12, sword_z=14, sword_roll=70,
-               uarm_f=-118, farm_f=-100, uarm_f_z=-10,
+    # 反手抽斩一整圈：刀从身前贴着镜头这一侧抽到身后，胸口整个拧开，
+    # 手臂和刀在肩的高度拉成一条长线探出后背外沿（参考图第 7 格）
+    ("爆发", P(spine=70, chest=64, neck=74, head=84, twist=-50, hip_twist=-34, support="f", head_yaw=-50,
+               uarm_n=174, farm_n=177, sword=180, uarm_n_z=12, farm_n_z=14, sword_z=16, sword_roll=70,
+               uarm_f=-72, farm_f=-84, uarm_f_z=-10,
                thigh_f=-162, shin_f=-98, foot_f=0, thigh_n=-34, shin_n=-58,
                root=(0.10, 0.0), drag=18), "hit"),
-    # 甩到另一侧：刀抽过去指向身后斜下（朝镜头这边），探出后背外沿，胸口整个转开
-    ("过冲", P(spine=64, chest=60, neck=70, head=84, twist=-50, hip_twist=-34, support="f",
-               uarm_n=-140, farm_n=-148, sword=-153, uarm_n_z=26, farm_n_z=28, sword_z=30, sword_roll=70,
-               uarm_f=-112, farm_f=-96, uarm_f_z=-10,
+    # 顺势带肩收腕：肘弯回来，刀还在肩的高度往后上方扬着，不往屁股后面掉
+    ("过冲", P(spine=72, chest=67, neck=76, head=85, twist=-50, hip_twist=-36, support="f", head_yaw=-30,
+               uarm_n=-168, farm_n=154, sword=160, uarm_n_z=14, farm_n_z=16, sword_z=18, sword_roll=70,
+               uarm_f=-76, farm_f=-88, uarm_f_z=-10,
                thigh_f=-160, shin_f=-98, foot_f=0, thigh_n=-36, shin_n=-60,
                root=(0.12, 0.0), drag=-10), "over"),
     ("收刀", LOW(root=(0.12, 0.0), thigh_n=-44, shin_n=-104, thigh_f=-104, shin_f=-140), "rest"),
@@ -232,17 +235,17 @@ TAYUN = [
                   uarm_n=-40, farm_n=-44, sword=-48,
                   thigh_n=-28, shin_n=-118, foot_n=-30, thigh_f=-72, shin_f=-146, foot_f=-50,
                   root=(0.06, 0.95), flare=18, drag=22, **OFF_LOW), "hit"),
-    # 借第一刀的势拧过去：后背转向镜头，右手收到左肩前，刀斜垂在身前（不藏到身后）
-    ("二·拧", P(spine=62, chest=54, neck=68, head=82, twist=50, hip_twist=22,
-                uarm_n=-40, farm_n=40, sword=-58, uarm_n_z=-24, farm_n_z=-34, sword_z=-10,
-                uarm_f=-90, farm_f=30, uarm_f_z=-6,
-                thigh_n=-34, shin_n=-124, foot_n=-30, thigh_f=-92, shin_f=-146, foot_f=-44,
+    # 借第一刀的势把刀带回右肩外侧：前倾不变，刀平着收在肩后（体侧外沿），握刀手在肩前看得见
+    ("二·拧", P(spine=60, chest=52, neck=64, head=78, twist=-45, hip_twist=-10,
+                uarm_n=-150, farm_n=60, sword=164, sword_z=18,
+                uarm_f=-106, farm_f=46, uarm_f_z=-8,
+                thigh_n=-36, shin_n=-122, foot_n=-30, thigh_f=-100, shin_f=-160, foot_f=-56,
                 root=(0.10, 0.98), flare=14), "pre"),
-    # 躯干前倾压低，头埋在出刀肩后，手臂甩直横抹出去
+    # 空中前倾横抹：躯干压低，头埋在出刀肩后，手臂甩直把刀平着抹出去（参考图第 8 格）
     ("二·爆发", P(spine=52, chest=46, neck=56, head=72, twist=42, hip_twist=14,
                   uarm_n=-4, farm_n=-2, sword=0, uarm_n_z=10, farm_n_z=12, sword_z=16, sword_roll=70,
-                  thigh_n=-44, shin_n=-112, foot_n=-28, thigh_f=-120, shin_f=-152, foot_f=-60,
-                  root=(0.16, 0.96), flare=18, drag=14, **OFF_LOW), "hit"),
+                  thigh_n=-34, shin_n=-118, foot_n=-28, thigh_f=-112, shin_f=-170, foot_f=-70,
+                  root=(0.16, 0.96), flare=18, drag=22, **OFF_LOW), "hit"),
     ("落下", P(spine=78, chest=73, neck=80, head=84, twist=12,
                uarm_n=-86, farm_n=-60, sword=-48,
                uarm_f=-84, farm_f=-48,
@@ -276,26 +279,34 @@ DUANYUE = [
 DUANYUE_GROUND = [False, False, True, True]
 
 
-def _m(key, name, how, old, beats, timing, ground=True, free=()):
+def _m(key, name, how, old, beats, timing, ground=True, free=(), fx=None):
     """free = 这一招有意不守的规则（用户在逐招规格里点名要这么做的），检查时跳过并在图上注明。"""
     hit = [i for i, b in enumerate(beats) if b[2] in ("hit", "land")]
     return dict(key=key, name=name, how=how, old=old, beats=beats, hit=hit, timing=timing,
-                ground=ground, free=tuple(free))
+                ground=ground, free=tuple(free), fx=fx or {})
 
 
 # timing 抄自设计稿（60fps）。
 MOVES = [
-    _m("duanshui", "1 断水", "攻击", "轻 1 · 瞬平斩", DUANSHUI, "前摇 4f｜判定 3f｜取消窗 14f｜顿帧 3f"),
-    _m("nilin", "2 逆鳞", "断水后再按攻击", "轻 2 · 回身斜撩", NILIN, "前摇 3f｜判定 3f｜取消窗 14f｜顿帧 3f"),
-    _m("zhezhu", "3 折竹", "逆鳞后再按攻击", "轻 3 · 踏步断劈", ZHEZHU, "前摇 6f｜判定 4f｜后摇 18f 可取消｜顿帧 5f"),
+    _m("duanshui", "1 断水", "攻击", "轻 1 · 瞬平斩", DUANSHUI, "前摇 4f｜判定 3f｜取消窗 14f｜顿帧 3f",
+       fx={"爆发": dict(mode="round", sweep=200)}),                    # 平线
+    _m("nilin", "2 逆鳞", "断水后再按攻击", "轻 2 · 回身斜撩", NILIN, "前摇 3f｜判定 3f｜取消窗 14f｜顿帧 3f",
+       fx={"爆发": dict(mode="plane", sweep=-95)}),                   # 上扬月牙：从膝盖高度带到额前
+    _m("zhezhu", "3 折竹", "逆鳞后再按攻击", "轻 3 · 踏步断劈", ZHEZHU, "前摇 6f｜判定 4f｜后摇 18f 可取消｜顿帧 5f",
+       fx={"爆发": dict(mode="plane", sweep=105, width=0.16, ink=True)}),   # 泼墨重劈
     _m("jinghong", "4 惊鸿", "上 + 攻击", "升挑斩", JINGHONG, "前摇 5f｜判定 4f｜空中衔接窗 10f｜顿帧 4f",
-       ground=JINGHONG_GROUND),
-    _m("chuanlin", "5 穿林", "下 + 攻击", "低身寸劲刺", CHUANLIN, "前摇 5f｜判定 4f 带前冲｜后摇 15f 可取消｜顿帧 5f"),
-    _m("lueying", "7 掠影", "跑动中攻击", "居合斜掠斩", LUEYING, "前摇 4f｜判定 5f 带滑行｜顿帧 4f"),
+       ground=JINGHONG_GROUND, fx={"爆发": dict(mode="plane", sweep=-95)}),
+    _m("chuanlin", "5 穿林", "下 + 攻击", "低身寸劲刺", CHUANLIN, "前摇 5f｜判定 4f 带前冲｜后摇 15f 可取消｜顿帧 5f",
+       fx={"爆发": dict(mode="thrust")}),                              # 穿刺气环
+    _m("lueying", "7 掠影", "跑动中攻击", "居合斜掠斩", LUEYING, "前摇 4f｜判定 5f 带滑行｜顿帧 4f",
+       fx={"爆发": dict(mode="round", sweep=205, rise=48, width=0.13)}),    # 大弧掠斩：从身后高处掠到身前低位
     _m("huima", "8 回马", "影穿收尾 0.15 秒内攻击", "反手快削", HUIMA, "前摇 3f｜判定 3f｜顿帧 3f",
-       free=("shoulder",)),          # 规格点名“上身大幅反向拧腰”：爆发时是胸口拧开，不是握刀肩顶前
+       free=("shoulder",), fx={"爆发": dict(mode="round", sweep=-250)}),   # 反手一整圈
+       # free：规格点名“上身大幅反向拧腰”：爆发时是胸口拧开，不是握刀肩顶前
     _m("tayun", "9 踏云二连", "空中攻击 ×2", "斜下斩 + 水平横抹", TAYUN,
-       "每刀 前摇 4f｜判定 3f｜顿帧 3f｜命中滞空 0.12 秒", ground=TAYUN_GROUND),
+       "每刀 前摇 4f｜判定 3f｜顿帧 3f｜命中滞空 0.12 秒", ground=TAYUN_GROUND,
+       fx={"一·爆发": dict(mode="plane", sweep=105), "二·爆发": dict(mode="round", sweep=200)}),
     _m("duanyue", "10 断岳", "空中 下 + 攻击", "俯冲抡劈", DUANYUE,
-       "悬停 5f｜落地那一帧抡劈判定｜落地 12f，第 6f 起可影穿", ground=DUANYUE_GROUND),
+       "悬停 5f｜落地那一帧抡劈判定｜落地 12f，第 6f 起可影穿", ground=DUANYUE_GROUND,
+       fx={"落地": dict(mode="plane", sweep=110, width=0.16, ink=True, splash=True)}),   # 砸地墨溅
 ]

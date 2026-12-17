@@ -29,6 +29,7 @@ sys.path.insert(0, HERE)
 from hero_render import HeroRenderer      # noqa: E402
 import moves_blade as MB                  # noqa: E402
 from pose_rules import check, clones      # noqa: E402
+from blade_fx import trail_layers, over as fx_over   # noqa: E402
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--out", default=os.path.join(HERE, "..", "protagonist", "v4", "pose_sheet"))
@@ -75,9 +76,15 @@ for m in moves:
     cw, ch = int(7.0 * PPM), int(4.6 * PPM)
     ox, oy = int(2.2 * PPM), int(4.2 * PPM)
     rend = [R.render(p, PPM, (cw, ch), (ox, oy)) for p in poses]
+    fxs = []
+    for i, p in enumerate(poses):
+        spec = m["fx"].get(m["beats"][i][0])
+        fxs.append(trail_layers(R, p, spec, PPM, (cw, ch), (ox, oy), ss=2) if spec else None)
     union = np.zeros((ch, cw), bool)
-    for img, ids, _ in rend:
+    for (img, ids, _), fl in zip(rend, fxs):
         union |= ids > 0
+        if fl:
+            union |= (fl[0][..., 3] > 40) | (fl[1][..., 3] > 40)      # 刀光也算进裁边范围
     xs = np.where(union.any(0))[0]
     ys = np.where(union.any(1))[0]
     pad = int(0.22 * PPM)
@@ -88,6 +95,7 @@ for m in moves:
         x0, x1 = max(0, x0 - grow), min(cw, x1 + grow)
     y0 = max(0, ys[0] - pad)
     y1 = min(ch, oy + int(0.16 * PPM))
+    x0 = max(x0, x1 - int(4.6 * PPM))                # 回马那一圈刀光很宽，别把格子撑得太大
     w, h = x1 - x0, y1 - y0
     gy = oy - y0
     cells = []
@@ -100,8 +108,13 @@ for m in moves:
         if i > 0:
             g = rend[i - 1][1][y0:y1, x0:x1] > 0
             cell[g] = GHOST
+        fxl = fxs[i]
+        if fxl:
+            cell = fx_over(cell.astype(np.float32), fxl[0][y0:y1, x0:x1])
         a = img[y0:y1, x0:x1, 3] > 0
         cell[a] = img[y0:y1, x0:x1, :3][a]
+        if fxl:
+            cell = np.clip(fx_over(cell.astype(np.float32), fxl[1][y0:y1, x0:x1]) + 0.5, 0, 255).astype(np.uint8)
         cell[gy + 2:] = UNDER                      # 地面盖在最上面：扎进地里的刀尖看不见
         cell[gy:gy + 2] = GROUND
         cells.append(cell)
@@ -125,8 +138,14 @@ for m in moves:
         sm = prem.reshape(RH, RSS, RW, RSS, 4).mean(axis=(1, 3))          # 3×3 平均 = 抗锯齿
         yy = np.linspace(0.0, 1.0, RH)[:, None, None]
         cell = (np.array([172, 176, 180.0]) * (1 - yy) + np.array([138, 143, 149.0]) * yy) * np.ones((RH, RW, 1))
+        spec = m["fx"].get(m["beats"][i][0])
+        fxl = trail_layers(R, q, spec, REAL_PPM, (RW, RH), (ROX, ROY), ss=4) if spec else None
+        if fxl:
+            cell = fx_over(cell, fxl[0])
         a = sm[..., 3:4] / 255.0
         cell = cell * (1 - a) + sm[..., :3]
+        if fxl:
+            cell = fx_over(cell, fxl[1])
         cell[ROY:] = np.array([58, 62, 68.0])
         cell[ROY:ROY + 2] = np.array([40, 43, 48.0])
         name = m["name"] + ("" if len(m["hit"]) == 1 else " · " + m["beats"][i][0].replace("爆发", "").strip("·"))
@@ -177,7 +196,7 @@ if not only:
         page = Image.new("RGB", (W, H), PAPER)
         d = ImageDraw.Draw(page)
         d.text((12, 8), f"主角刀谱 · 关键姿势（第 {pi // n + 1} 页）", font=font(22), fill=INK)
-        d.text((12, 36), "深色 = 这一拍　浅影 = 上一拍　金杠 = 判定爆发帧（要过“刀、手臂、躯干分得开”）　位移按真实距离画",
+        d.text((12, 36), "深色 = 这一拍　浅影 = 上一拍　金杠 = 判定爆发帧，带刀光（素白）　位移按真实距离画",
                font=font(14), fill=(96, 100, 108))
         y = 62
         for s in part:

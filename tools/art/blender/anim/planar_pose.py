@@ -18,6 +18,7 @@
   <关节>_z     这根骨头往镜头方向翘多少度（> 0 朝镜头，< 0 背离镜头）。横斩时刀和手臂要从身后
               经过“指向镜头”扫到身前，只在侧视平面里转的话会变成竖着抡。
   sword_roll  刀绕自己的轴滚多少度（横斩时让刃口领着走）。
+  head_yaw    头绕脖子转多少度，方向同 twist（< 0 = 脸转向镜头，再大就是回头看身后）。
   grip2       > 0 = 远侧手也握到刀柄上：数值是远侧手握在近侧手后面多少米（两骨 IK，肘朝下朝外）。
 """
 from __future__ import annotations
@@ -279,6 +280,8 @@ class PlanarPoser:
                     tw = pose.get("twist", 0.0) * 0.4
                 elif j == "sword":
                     tw = pose.get("sword_roll", 0.0)
+                elif j == "head":
+                    tw = pose.get("head_yaw", 0.0)
                 if tw:
                     rot3 = Matrix.Rotation(math.radians(tw), 3, target) @ rot3
                 m = Matrix.Translation(head) @ rot3.to_4x4()
