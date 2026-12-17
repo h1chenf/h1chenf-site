@@ -31,11 +31,6 @@ var _flag: bool = false
 var _pressed: bool = false
 var _drop_x: Array = []
 var _strike_x: Array = []
-var _wk_moves: Dictionary = {}   # 12-17 刀痕：哪几招的哪一帧留过刀痕（"招/帧" → 几条带子）
-var _wk_pix: int = 0             # 像素房间那一层最多同时画过几条
-var _wk_oil: int = 0             # 残亭那一层最多同时画过几条
-var _wk_pix_in_oil: int = 0      # 人在残亭里时像素那一层画了几条（应该是 0）
-var _wk_old: float = 0.0         # 见过的刀痕里最久的一道留了多久（秒）
 var _fx_k: int = 0               # 鹤的特效事件看到第几个了（一个物理帧里可能看到同一批两次）
 var _dummy: Dummy = null         # 12-17 刀谱九招用的木桩
 var _fr: int = 0                 # 这一步过了几个物理帧（顿帧时物理帧不走，所以它就是招式的 tick）
@@ -131,18 +126,6 @@ func _physics_process(delta: float) -> void:
 	_fr += 1
 	if main.room_id == "canting" and main.room != null and main.room.oil != null:
 		_oil_anims[String(main.room.oil._anim)] = true
-	# 12-17 刀痕：每个物理帧看一眼主角留着哪些刀痕、两层各画了几条（最后一步一起查）
-	if p != null and p.wake_view != null:
-		for w: Dictionary in p.wakes:
-			var ribbons: Array = w["ribbons"]
-			_wk_moves["%s/%d" % [String(w["move"]), int(w["frame"])]] = ribbons.size()
-			_wk_old = maxf(_wk_old, float(w["age"]))
-		if main.room_id == "canting":
-			_wk_pix_in_oil = maxi(_wk_pix_in_oil, p.wake_view.live())
-			if main.room != null and main.room.oil != null and main.room.oil.wake != null:
-				_wk_oil = maxi(_wk_oil, main.room.oil.wake.live())
-		else:
-			_wk_pix = maxi(_wk_pix, p.wake_view.live())
 	match _step:
 		0:  # 等翻窗落地
 			if main.state == "play":
@@ -662,18 +645,6 @@ func _physics_process(delta: float) -> void:
 					p._unhandled_input(ev2)
 				elif _fr == _k0 + 8:
 					_check(_flag and not p.is_on_floor(), "W 不再是跳，空格才是")
-					# 12-17 刀痕（透明的空间波动，不出白光）
-					var want: Array[String] = ["duanshui/1", "nilin/1", "zhezhu/1", "jinghong/1", "chuanlin/1", "lueying/1", "huima/1", "tayun/1", "tayun/4", "duanyue/3"]
-					var miss: Array[String] = []
-					for k: String in want:
-						if not _wk_moves.has(k):
-							miss.append(k)
-					var slam: int = int(_wk_moves.get("duanyue/3", 0))
-					_check(miss.is_empty() and slam == 3, "九招出刀那一帧都留了刀痕（踏云两刀各一道；断岳落地 = 一道弧 + 贴地两圈，共 %d 条）%s" % [slam, "" if miss.is_empty() else "，缺 " + str(miss)])
-					_check(_wk_pix > 0 and _wk_pix_in_oil == 0 and p.wake_view.get_parent() == p.get_parent() and p.wake_view.get_index() < p.get_index(),
-						"像素房间的刀痕画出来了、画在主角下面；人在残亭时这一层不画（最多同时 %d 条，残亭里 %d 条）" % [_wk_pix, _wk_pix_in_oil])
-					_check(_wk_oil > 0, "残亭里砍鹤的刀痕由油画那一层画（最多同时 %d 条）" % _wk_oil)
-					_check(_wk_old > 0.3 and _wk_old <= p.wake_keep + 0.05, "刀痕到时间就收掉（最久的一道留了 %.2f 秒，上限 %.1f 秒）" % [_wk_old, p.wake_keep])
 					_dummy.queue_free()
 					_dummy = null
 					e.passive = false

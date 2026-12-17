@@ -20,7 +20,6 @@ signal hp_changed(hp: int, max_hp: int)
 
 const HeroActor: GDScript = preload("res://hero_actor.gd")
 const Palette: GDScript = preload("res://palette.gd")
-const BladeWake: GDScript = preload("res://blade_wake.gd")
 const Level: GDScript = preload("res://level.gd")
 
 @export var walk_speed: float = 68.0        # px/s，约 2 米/秒（走的动作 10 拍两步，一步约 0.8 米）
@@ -137,13 +136,6 @@ var _air_t: float = 0.0                     # 离地多久了
 var _land_t: float = 0.0                    # 落地缓冲的姿势还剩多久
 var _hurt_anim: String = "hurt"
 var _fx_node: Node2D
-## 刀痕（12-17）：挥刀不出白光，出刀那一帧在刀扫过的地方留一道透明的波动（blade_wake.gd 照这张表画）。
-## 每条 {id, move, frame, pos 像素世界里的位置（= 主角的 position，不是屏幕位置：镜头会动）, face, age 秒, gain 强弱, ribbons 帧表里的 wake, follow}
-var wakes: Array[Dictionary] = []
-@export var wake_keep: float = 0.6          ## 一道刀痕在表里留多久（秒，游戏时间）；要比 blade_wake 的 sweep + life 长
-@export var wake_crit: float = 1.4          ## 暴击 / 架刀反击那一刀的刀痕强多少倍
-var wake_view: Node2D                       # 像素房间里画刀痕的那一层
-var wake_count: int = 0                     # 一共出过几道刀痕（自检用）
 
 ## 自检用的计数
 var stats: Dictionary = {"parry_ok": 0, "parry_late": 0, "perfect": 0, "hits_taken": 0, "hits_dealt": 0}
@@ -171,12 +163,6 @@ func _ready() -> void:
 	_fx_node.top_level = false
 	add_child(_fx_node)
 	_fx_node.draw.connect(_draw_fx)
-	# 刀痕画在像素世界里（留在出刀的地方，不跟着主角走）：盖在敌人和背景上面、主角下面，主角自己不被折
-	wake_view = BladeWake.new()
-	wake_view.player = self
-	wake_view.pixel = true
-	wake_view.z_index = z_index
-	_mount_wake_view.call_deferred()
 	hp = MAX_HP[stage]
 
 
@@ -377,11 +363,10 @@ func _start_move(move: String, mult: float = 1.0, from_frame: int = 0) -> void:
 	move_log.append(move)
 	if move_log.size() > 32:
 		move_log.pop_front()
-	# 不出白刀光（12-17 制作人）：出刀那一帧留一道透明的刀痕，见 _wake_at。颜色照旧设好，哪天要接刀光直接能用
+	# 刀光这次不做（12-17 制作人：后面他自己做）。颜色先照旧设好，以后接刀光时直接能用
 	actor.set_slash_color(Palette.c("vfx_parry_gold") if (crit_ready or mult > 1.0) else Palette.c("vfx_blade_edge"))
 	actor.fps_scale = 1.0
 	actor.show_frame(move, from_frame)
-	_wake_at(from_frame)
 
 
 func _end_move() -> void:
@@ -391,46 +376,6 @@ func _end_move() -> void:
 	_hang_t = 0.0
 	_combo_queued = false
 	actor.frozen_pose = -1
-
-
-## 画刀痕的那一层挂在主角旁边、排在主角前面（同一层里先画的在下面）。
-func _mount_wake_view() -> void:
-	var p: Node = get_parent()
-	p.add_child(wake_view)
-	p.move_child(wake_view, get_index())
-
-
-## 这一招放到第 frame 帧：帧表里这一帧有 wake（刀扫过的那片空间）就留一道刀痕。
-func _wake_at(frame: int) -> void:
-	var a: Dictionary = actor.anims.get(_move, {})
-	var table: Dictionary = a.get("wake", {})
-	var key: String = str(frame)
-	if not table.has(key):
-		return
-	wake_count += 1
-	wakes.append({"id": wake_count, "move": _move, "frame": frame, "pos": position, "face": _mv_face, "age": 0.0,
-		"gain": wake_crit if (crit_ready or _move_mult > 1.0) else 1.0, "ribbons": table[key], "follow": true})
-
-
-## 刀痕按游戏时间变老（顿帧时跟着停住），到时候拿掉。
-func _age_wakes(delta: float) -> void:
-	var i: int = wakes.size() - 1
-	while i >= 0:
-		wakes[i]["age"] = float(wakes[i]["age"]) + delta
-		if float(wakes[i]["age"]) > wake_keep:
-			wakes.remove_at(i)
-		i -= 1
-
-
-## 出刀那一帧人还在往前送，刀痕跟着人走；这一帧一过就留在原地（空气不跟人走）。
-func _follow_wakes() -> void:
-	for w: Dictionary in wakes:
-		if not bool(w["follow"]):
-			continue
-		if swinging and _move == String(w["move"]) and _mv_frame == int(w["frame"]):
-			w["pos"] = position
-		else:
-			w["follow"] = false
 
 
 ## 断岳还没到能动的时候（悬停、贯落、落地头 6 个 tick）：这时候影穿也打断不了。
@@ -474,7 +419,6 @@ func _step_move(delta: float) -> void:
 	if f != _mv_frame:
 		_mv_frame = f
 		actor.show_frame(_move, f)
-		_wake_at(f)
 		if _move == "jinghong" and f == 1:
 			velocity.y = -rise_speed        # 惊鸿：出刀这一帧人跟着挑起来
 	if int(m["turn"]) >= 0 and f >= int(m["turn"]) and facing == _mv_face:
@@ -607,7 +551,6 @@ func _physics_process(delta: float) -> void:
 			_mv_t = float(_mv_tick) / TICK
 			_mv_frame = 3
 			actor.show_frame("duanyue", 3)
-			_wake_at(3)
 			velocity = Vector2.ZERO
 			_burst(position + Vector2(float(_mv_face) * 14.0, -1.0), Palette.c("ground_wet_edge"), 8, 70.0)
 			if fx:
@@ -625,7 +568,6 @@ func _physics_process(delta: float) -> void:
 		do_attack()
 	_check_enemy_attacks()
 	_pose(a)
-	_follow_wakes()
 
 
 func _tick(delta: float) -> void:
@@ -650,7 +592,6 @@ func _tick(delta: float) -> void:
 		if _parry_t > PARRY_WINDOW[stage]:
 			_parry_t = -1.0
 	_update_sparks(delta)
-	_age_wakes(delta)
 	# 受伤后的无敌时间里一明一暗。影穿不再半透明、不留残影：它现在是一个真的蹬地突进动作
 	var alpha: float = 1.0
 	if _invuln > 0.0 and int(_invuln * 16.0) % 2 == 0:
@@ -960,7 +901,6 @@ func respawn(at: Vector2, new_stage: int) -> void:
 	_push_v = 0.0
 	crit_ready = false
 	_end_move()
-	wakes.clear()
 	_dash_out = 0.0
 	_atk_buffer = 0.0
 	actor.frozen_pose = -1

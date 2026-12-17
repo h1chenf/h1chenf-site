@@ -44,6 +44,9 @@ ap.add_argument("--out", required=True)
 ap.add_argument("--only", default="")
 ap.add_argument("--no-hd", action="store_true")
 ap.add_argument("--fx", action="store_true", help="把刀光也烘进去（默认不烘：12-17 用户说刀光他后面自己做）")
+ap.add_argument("--wake", action="store_true",
+                help="帧表里写每招出刀那一帧刀扫过的空间（给游戏里透明的折射刀痕用，见 godot/hero_blade_game/wake/）。"
+                     "默认不写：12-17 用户看过刀痕后说“保留这个特效的方法，先去掉这个特效”")
 ap.add_argument("--scale", type=int, default=6)
 ap.add_argument("--ss", type=int, default=6)
 ap.add_argument("--ss-hd", type=int, default=3)
@@ -350,7 +353,7 @@ for name in names:
                    "labels": a["labels"], "blade_box": box}
     if "turn_at" in a:
         table[name]["turn_at"] = a["turn_at"]
-    # 出刀那一帧刀扫过的空间（折射刀痕用，和烘不烘白刀光无关）：像素，相对节点，x 往前、y 往下
+    # 出刀那一帧刀扫过的空间（折射刀痕用，和烘不烘白刀光无关；加 --wake 才写）：像素，相对节点，x 往前、y 往下
     wake = {}
     for i, (spec, ref, dim) in sorted(MBA.ANIMS[name]["fx"].items()):
         if dim:
@@ -359,7 +362,8 @@ for name in names:
                          "pts": [[round(xo * PPM, 1), round(-yo * PPM, 1), round(xi * PPM, 1), round(-yi * PPM, 1), round(w, 2)]
                                  for xo, yo, xi, yi, w in rb["pts"]]}
                         for rb in wake_ribbons(R, poses[ref], spec, floor=0.0 if a["ground"][ref] else None)]
-    table[name]["wake"] = wake
+    if args.wake:
+        table[name]["wake"] = wake
     print("像素", name, n, "帧  位移(px)", table[name]["adv_px"], " 刀光范围", box, flush=True)
     if args.no_hd:
         continue
@@ -412,10 +416,11 @@ meta["anims"] = anims
 meta["sheet_size"] = [W, y_old + FH * len(order)]
 meta["fx"] = "hero_fx.png：刀光，和颜色图同一套格子；R = 85 / 170 / 255 三档亮度，B = 255 是墨（刀谱九招才有），A = 有没有"
 meta["blade"] = ("刀谱九招（moves_blade_anim.py）：ticks = 每帧停几个 1/60 秒；adv_px = 每帧身子相对起手位置往前多少像素"
-                 "（图里不带位移，游戏推节点）；blade_box = 判定帧刀光和刀身占的范围 [x0, y0, x1, y1]（相对节点）；"
-                 "wake = 出刀那一帧刀扫过的空间（blade_fx.wake_ribbons），游戏里的折射刀痕照它铺网格："
-                 "每条带子 pts = [外缘 x, 外缘 y, 内缘 x, 内缘 y, 强弱]（像素，相对节点），prof = 带子的样子（0 立着抡的弧 1 刺 2 贴地荡开 3 横扫），"
-                 "t0 = 晚多少秒开始")
+                 "（图里不带位移，游戏推节点）；blade_box = 判定帧刀光和刀身占的范围 [x0, y0, x1, y1]（相对节点）")
+if args.wake:
+    meta["blade"] += ("；wake = 出刀那一帧刀扫过的空间（blade_fx.wake_ribbons），游戏里的折射刀痕照它铺网格："
+                      "每条带子 pts = [外缘 x, 外缘 y, 内缘 x, 内缘 y, 强弱]（像素，相对节点），prof = 带子的样子（0 立着抡的弧 1 刺 2 贴地荡开 3 横扫），"
+                      "t0 = 晚多少秒开始")
 with open(os.path.join(OUT, "hero", "hero_sprites.json"), "w", encoding="utf-8") as f:
     json.dump(meta, f, ensure_ascii=False, indent=1)
 preview_pixel(prev_pix, os.path.join(OUT, "预览_像素.png"))
