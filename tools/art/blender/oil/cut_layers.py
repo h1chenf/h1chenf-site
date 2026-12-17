@@ -130,8 +130,10 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--band", type=int, default=24, help="遮罩边界两侧各多少像素按明度重新描边（整屏的画）")
     ap.add_argument("--band-center", type=int, default=32, help="同上，B1 那块")
+    ap.add_argument("--reach", type=int, default=96, help="遮罩外多远以内，很暗的像素仍算近处")
     ap.add_argument("--in-gap", type=float, default=0.45, help="遮罩里侧：比身后的雾暗不到这么多档的，算漏出来的远景")
     ap.add_argument("--far-match", type=float, default=40.0, help="被挡住的远景，多大尺度以上的明暗跟着看得见的远景走（像素）")
+    ap.add_argument("--far-keep", type=float, default=200.0, help="离看得见的远景多远以内做上面这件事（像素；镜头平移最多露出这么宽）")
     ap.add_argument("--junk", type=float, default=99.0, help="远景板上被近层盖住的地方，比周围暗多少档算暗渣（默认不清）")
     ap.add_argument("--v-near", type=float, default=2.3, help="比这暗的算近处")
     ap.add_argument("--v-far", type=float, default=3.5, help="比这亮的算远景")
@@ -186,6 +188,9 @@ def main():
     a_in = np.clip((bg_v - a.in_gap - v) / 0.8, 0, 1)
     alpha = np.where(near3d, a_in, a_out)
     alpha = np.where(sure_near, 1.0, np.where(sure_far, 0.0, alpha)).astype(np.float32)
+    # 再往外一圈（画出来的东西比 3D 多伸出去一截：脊兽、翘起的椽头）：只收很暗的，远山再暗也到不了这个数
+    outer = grow(near3d, a.reach) & sure_far
+    alpha = np.where(outer, np.clip((a.v_near + 0.3 - v) / 0.8, 0, 1), alpha).astype(np.float32)
     alpha = np.asarray(Image.fromarray((alpha * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.8))).astype(np.float32) / 255.0
     # 远景板。看得见的远景以整屏的画为准（原样保留）；近层盖住的地方用“只有远景”的那张画，没有就用周围颜色抹平。
     # 看得见的范围往里收 8 像素再算，免得近处东西的暗边留在远景板上（镜头一平移就是一圈鬼影）。
@@ -206,7 +211,12 @@ def main():
         # （被挡住的地方没有原画可比，就和“周围颜色抹平”的那张比：大块明暗跟着看得见的远景走，细节留“只有远景”那张的）
         d = np.asarray(Image.fromarray(np.clip(flat - far + 128.0, 0, 255).astype(np.uint8)).resize(small, Image.BILINEAR)
                        .filter(ImageFilter.GaussianBlur(a.far_match / 8.0)).resize((CW, CH), Image.BILINEAR)).astype(np.float32) - 128.0
-        far = far + d
+        # 只在看得见的远景附近这样靠（镜头平移会露出来的就是这一圈）；离得远的地方没有可靠的参照，保持那张画自己的明暗
+        sm = Image.fromarray((seen * 255).astype(np.uint8)).resize(small, Image.BILINEAR)
+        for _ in range(int(a.far_keep / 8 / 4)):
+            sm = sm.filter(ImageFilter.MaxFilter(9))
+        nearby = np.asarray(sm.filter(ImageFilter.GaussianBlur(a.far_keep / 8 / 3)).resize((CW, CH), Image.BILINEAR)).astype(np.float32)[..., None] / 255.0
+        far = far + d * nearby
         # “只有远景”的画在近处东西原来的位置偶尔会留一点暗渣：比周围抹平的颜色暗很多的，换成抹平的颜色
         junk = (~seen) & (value(np.clip(far, 0, 255)) < value(np.clip(flat, 0, 255)) - a.junk)
         jw = np.asarray(Image.fromarray((junk * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(4))).astype(np.float32)[..., None] / 255.0

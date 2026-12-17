@@ -44,6 +44,32 @@ def despeck(img, box, dv=0.28, r=7):
     return img
 
 
+def clone_patch(img, box, dx, dy, feather=3.0):
+    """box 里没去干净的一块（比如腿留下的暗影），用旁边 (dx, dy) 处同样材质的画盖掉，边上羽化，明暗按四周对齐"""
+    x0, y0, x1, y1 = box
+    p = 12
+    X0, Y0, X1, Y1 = x0 - p, y0 - p, x1 + p, y1 + p
+    dst = img[Y0:Y1, X0:X1].copy()
+    src = img[Y0 + dy:Y1 + dy, X0 + dx:X1 + dx].copy()
+    m = np.zeros(dst.shape[:2], bool)
+    m[p:-p, p:-p] = True
+    low = C.fill_holes(np.clip(dst - src + 128.0, 0, 255), ~m) - 128.0      # 四周的明暗差往里抹平
+    w = np.asarray(Image.fromarray((m * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(feather))).astype(np.float32)[..., None] / 255.0
+    img[Y0:Y1, X0:X1] = dst * (1 - w) + np.clip(src + low, 0, 255) * w
+    return img
+
+
+# 去人之后还留着的暗渣：（左上右下），从右/下多少像素处借画。每张画自己看着填，没有就留空
+B1_PATCHES = (
+    ((378, 655, 401, 692), 24, 0),       # 主角后腿在矮墙上留下的一条暗影
+    ((1088, 365, 1106, 428), 26, 0),     # 鹤身上滴下来的两截墨线
+    ((1050, 432, 1070, 472), -28, 0),
+    ((1070, 523, 1077, 530), -10, 0),    # 一粒暖色的点
+    ((958, 612, 976, 634), 30, 0),       # 白塔底座剩下的两块
+    ((802, 622, 848, 638), 0, -22),
+)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--b1", required=True)
@@ -63,6 +89,8 @@ def main():
         q = np.where(bad, med, q)
     clean, w = clean_plate(b1, q, B1_OBJECTS)
     clean = despeck(clean, (800, 100, 850, 285))          # 黑雨线：Qwen 常留一截细线
+    for box, dx, dy in B1_PATCHES:
+        clean = clone_patch(clean, box, dx, dy)
     Image.fromarray(clean.astype(np.uint8)).save(out / "b1_clean.png")
     Image.fromarray((w * 255).astype(np.uint8)).save(out / "b1_clean_用了Qwen的地方.png")
     print("b1_clean.png：用了 Qwen 结果的面积 %.1f%%" % (w.mean() * 100))
