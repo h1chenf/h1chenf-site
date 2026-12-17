@@ -1,9 +1,12 @@
 extends Node
 ## 不开窗口的自检：godot --headless --path . -- --selftest
-## 自动走一遍：下崖台阶 → 走过残墙触发落壁影 → 0 死架刀 → 完美影穿 → 砍死它 → 再让它打死一次 → 看重来后是不是缝腕。
+## 自动走一遍：下崖台阶（换到崖脚房间）→ 走回开场房间再下来 → 走过残墙触发落壁影 → 0 死架刀 → 完美影穿 → 砍死它 → 再让它打死一次 → 看重来后是不是缝腕。
 ## 每一步打印 [selftest] 行；全部通过退出码 0，否则 1。
 
 const L: GDScript = preload("res://luobiying.gd")
+const ArtCache: GDScript = preload("res://art_cache.gd")
+const Rooms: GDScript = preload("res://rooms.gd")
+const Lv: GDScript = preload("res://level.gd")
 
 var main: Node = null
 var _step: int = 0
@@ -12,6 +15,8 @@ var _total: float = 0.0
 var _fails: Array[String] = []
 var _attack_seen: int = -1
 var _did: bool = false
+var _fade: float = 0.0           # 这次换房间从黑下去到亮起来用了多久
+var _black: float = 0.0          # 其中全黑多久
 
 
 func _log(s: String) -> void:
@@ -43,24 +48,47 @@ func _physics_process(delta: float) -> void:
 	match _step:
 		0:  # 等翻窗落地
 			if main.state == "play":
+				var orphan: Array[String] = []
+				for layer: Array in Lv.LAYERS:
+					var used: bool = false
+					for id: String in Rooms.ROOMS:
+						used = used or (Rooms.ROOMS[id]["layers"] as Array).has(layer[0])
+					if not used:
+						orphan.append(str(layer[0]))
+				_check(orphan.is_empty(), "level.gd 的图层都分到了房间（rooms.gd）%s" % ("" if orphan.is_empty() else "：没分到的 " + "、".join(orphan)))
 				p.use_ai_axis = true
 				p.position = Vector2(3250, 219)
 				p.velocity = Vector2.ZERO
 				_next()
-		1:  # 往右走下台阶
+		1:  # 往右走下台阶：从开场房间的画面下沿走出去 → 黑一下 → 崖脚房间，接着走到崖脚
 			p.ai_axis = 1.0
-			if p.position.x > 3540.0:
+			_watch_fade(real)
+			if p.position.x > 3540.0 and main.state == "play":
+				_check(main.room_id == "luobiying", "下台阶换到崖脚房间（现在在 %s）" % main.room_id)
+				_check(_fade > 0.3 and _fade < 1.0, "换房间黑一下：%.2f 秒（全黑 %.2f 秒）" % [_fade, _black])
 				_check(absf(p.position.y - 330.0) < 3.0, "走下崖边台阶到崖脚（y=%.1f）" % p.position.y)
+				var held: PackedStringArray = ArtCache.loaded()
+				_check(not held.has("village_front") and not held.has("alley_back"), "开场独有的图（寄居巷、村子）已经放掉，现在留着 %d 张" % held.size())
 				p.ai_axis = -1.0
 				_next()
-		2:  # 再走回台阶上去
-			p.ai_axis = -1.0
-			if p.position.x < 3300.0 or _t > 4.0:
-				_check(p.position.x < 3300.0 and absf(p.position.y - 220.0) < 3.0, "台阶能走回去（x=%.0f y=%.1f）" % [p.position.x, p.position.y])
-				p.position = Vector2(3940, 329)
-				p.velocity = Vector2.ZERO
-				p.ai_axis = 1.0
+			elif _t > 10.0:
+				_check(false, "下台阶 10 秒没到崖脚（x=%.0f，房间 %s）" % [p.position.x, main.room_id])
 				_next()
+		2:  # 再走回台阶上去（回到开场房间的崖边路），再下来（崖脚房间重新载入）
+			if not _did:
+				p.ai_axis = -1.0
+				if (p.position.x < 3200.0 and main.state == "play") or _t > 8.0:
+					_check(main.room_id == "kaichang" and absf(p.position.y - 220.0) < 3.0, "台阶能走回去：回到开场房间的崖边路（%s x=%.0f y=%.1f）" % [main.room_id, p.position.x, p.position.y])
+					_did = true
+					_t = 0.0
+			else:
+				p.ai_axis = 1.0
+				if (main.room_id == "luobiying" and main.state == "play") or _t > 8.0:
+					_check(main.room_id == "luobiying" and main.enemy != null and main.enemy.state == L.S.WALL, "再下台阶回到崖脚房间，落壁影在墙上")
+					p.position = Vector2(3940, 329)
+					p.velocity = Vector2.ZERO
+					p.ai_axis = 1.0
+					_next()
 		3:  # 走过墙中线，触发
 			if e.state != L.S.WALL:
 				p.ai_axis = 0.0
@@ -144,12 +172,25 @@ func _physics_process(delta: float) -> void:
 			elif _t > 40.0:
 				_check(false, "40 秒没被打死")
 				_next()
-		11:  # 重来后是缝腕
-			if main.state == "play" and _t > 1.0:
-				_check(p.stage == 1 and p.hp == 4, "死后从台阶口重来，换成缝腕（血 %d/4）" % p.hp)
-				_check(p.position.x < 3295.0, "重来的位置在台阶口")
-				_check(e.state == L.S.WALL, "落壁影回到墙上")
-				_finish()
+		11:  # 重来后是缝腕；台阶口在开场房间（崖边路上），再走下台阶进崖脚房间，落壁影回到墙上
+			if not _did:
+				if main.state == "play" and _t > 1.0:
+					_check(p.stage == 1 and p.hp == 4, "死后从台阶口重来，换成缝腕（血 %d/4）" % p.hp)
+					_check(p.position.x < 3295.0 and main.room_id == "kaichang", "重来的位置在台阶口（开场房间，现在在 %s）" % main.room_id)
+					_did = true
+					_t = 0.0
+			else:
+				p.ai_axis = 1.0
+				if (main.room_id == "luobiying" and main.state == "play") or _t > 8.0:
+					_check(main.room_id == "luobiying" and main.enemy != null and main.enemy.state == L.S.WALL, "走下台阶回到崖脚房间，落壁影回到墙上")
+					_finish()
+
+
+func _watch_fade(real: float) -> void:
+	if main.state == "exit" or main.state == "enter":
+		_fade += real
+		if main.black.modulate.a >= 1.0:
+			_black += real
 
 
 func _approach(p: CharacterBody2D, e: Node2D, gap: float) -> void:

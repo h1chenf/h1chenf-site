@@ -49,6 +49,7 @@ const LAYERS: Array[Array] = [
 const Palette: GDScript = preload("res://palette.gd")
 const Facade: Shader = preload("res://shaders/architecture.gdshader")
 const Paving: Shader = preload("res://shaders/paving.gdshader")
+const ArtCache: GDScript = preload("res://art_cache.gd")
 
 static func floor_at(x: float) -> float:
 	for i: int in range(1, GROUND.size()):
@@ -94,6 +95,8 @@ const LAMPS: Array[Array] = [
 
 func _light_pools() -> void:
 	for spec: Array in LAMPS:
+		if not room.is_empty() and (float(spec[0]) < float(room["x0"]) - 320.0 or float(spec[0]) > float(room["x1"]) + 320.0):
+			continue        # 别的房间的灯
 		var bulb: ColorRect = ColorRect.new()
 		bulb.size = Vector2(spec[2],spec[3])
 		bulb.position = (Vector2(spec[0],spec[1]) - bulb.size * 0.5).round()
@@ -122,15 +125,14 @@ var back: Node2D        # 主角身后的层
 var front: Node2D       # 主角身前的层（前景压边）
 var _sprites: Array[Sprite2D] = []
 var _meta: Array[Array] = []
+## 12-16 分段：这一份只搭哪个房间（rooms.gd 里的一项）：只搭这个房间用到的层、灯和地面。空 = 整张图都搭（老用法）。
+var room: Dictionary = {}
 
 
 static func load_tex(name: String) -> Texture2D:
-	# 运行时直接读 PNG：art/ 下有 .gdignore，不走编辑器导入，命令行和编辑器里都能跑
-	var img: Image = Image.load_from_file("res://art/" + name + ".png")
-	if img == null:
-		push_error("缺图 art/%s.png，请检查工程是否完整解压" % name)
-		return null
-	return ImageTexture.create_from_image(img)
+	# 运行时直接读 PNG：art/ 下有 .gdignore，不走编辑器导入，命令行和编辑器里都能跑。
+	# 12-16 分段：经过 art_cache.gd——房间之间共用同一张图，换房间前在后台先解好
+	return ArtCache.tex(name)
 
 
 func _ready() -> void:
@@ -145,11 +147,13 @@ func _ready() -> void:
 	fill.position = Vector2(-400, G + 30)
 	fill.size = Vector2(5400, 400)
 	for L: Array in LAYERS:
+		if not room.is_empty() and not (room["layers"] as Array).has(L[0]):
+			continue        # 不是这个房间的层
 		var s: Sprite2D = Sprite2D.new()
 		s.texture = load_tex(str(L[0]))
 		s.centered = false
 		s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		if str(L[0]) == "alley_front":
+		if fill.get_parent() == null and not str(L[0]).ends_with("_back"):   # 垫在第一张活动层（原来是 alley_front）下面
 			back.add_child(fill)
 		(front if bool(L[5]) else back).add_child(s)
 		_grade(s, L)
@@ -158,20 +162,24 @@ func _ready() -> void:
 			_new_layer("terrace", Vector2.ZERO, s)
 		_sprites.append(s)
 		_meta.append(L)
-	var dressing: Sprite2D = _new_layer("trim",Vector2.ZERO,back)
-	var trim: ShaderMaterial = ShaderMaterial.new()
-	trim.shader = preload("res://shaders/trim.gdshader")
-	dressing.material = trim
+	var strips: bool = room.is_empty() or bool(room.get("strips", false))   # 三张通长图：苔草檐灯 / 路面倒影 / 前景松枝
+	if strips:
+		var dressing: Sprite2D = _new_layer("trim",Vector2.ZERO,back)
+		var trim: ShaderMaterial = ShaderMaterial.new()
+		trim.shader = preload("res://shaders/trim.gdshader")
+		dressing.material = trim
 	_light_pools()
-	_street()
-	canopy = _new_layer("canopy",Vector2(-102,-81),front)
+	if strips:
+		_street()
+		canopy = _new_layer("canopy",Vector2(-102,-81),front)
 	_build_collision()
 	scroll(CAM_MIN + 320.0)
 
 
 ## 按镜头中心 x 摆好各层（视差）。活动层系数 1 = 不动。
 func scroll(cam_cx: float) -> void:
-	canopy.position.x = -102.0 - roundf((cam_cx-357.0)*0.055)
+	if canopy != null:
+		canopy.position.x = -102.0 - roundf((cam_cx-357.0)*0.055)
 	for i: int in range(_sprites.size()):
 		var L: Array = _meta[i]
 		var f: float = float(L[3])
@@ -182,11 +190,16 @@ func _build_collision() -> void:
 	var body: StaticBody2D = StaticBody2D.new()
 	body.collision_layer = 1
 	add_child(body)
+	var x0: float = float(room.get("x0", 48.0))     # 房间左右两头（不设房间 = 整张图：灯芯家山墙 48 到灰盒尽头）
+	var x1: float = float(room.get("x1", END_X))
 	for i: int in range(GROUND.size() - 1):
+		if GROUND[i + 1].x < x0 - 40.0 or GROUND[i].x > x1 + 60.0:
+			continue
 		var cp: CollisionPolygon2D = CollisionPolygon2D.new()
 		cp.polygon = PackedVector2Array([GROUND[i], GROUND[i + 1], GROUND[i + 1] + Vector2(0, 300), GROUND[i] + Vector2(0, 300)])
 		body.add_child(cp)
-	for r: Rect2 in [Rect2(48, -200, 20, 500), Rect2(END_X, -200, 60, 600)]:   # 左：灯芯家的山墙；右：灰盒尽头
+	# 左：灯芯家的山墙 / 房间左头；右：灰盒尽头 / 房间右头（有出口的那头，墙在出口外面，平时碰不到）
+	for r: Rect2 in [Rect2(x0, -200, 20, 500), Rect2(x1, -200, 60, 600)]:
 		var s: RectangleShape2D = RectangleShape2D.new()
 		s.size = r.size
 		var cs: CollisionShape2D = CollisionShape2D.new()
