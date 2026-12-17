@@ -8,6 +8,8 @@
   - 不上色，只出给剪影 shader 用的数据：
       hero_hd_shape.png  RGB = 画面空间法线（R 右 G 上 B 朝镜头），A = 覆盖率
       hero_hd_mask.png   R = 右小臂引线  G = 刀身  B = 往里离轮廓的距离（0–edge_px → 0–255，干笔边用；edge_px = 4×scale）  A = 覆盖率
+      hero_hd_fx.png     刀光（12-17 加，给正式游戏的油画房间用）：和 anim/bake_hero.py 的 hero_fx 同一个月牙、同样在出刀那一拍和下一拍，
+                         只是按 ×scale 画、边缘抗锯齿；R = 85 / 170 / 255 三档，A = 覆盖率
       hero_hd.json       帧表（和 hero_sprites.json 同结构）
 """
 from __future__ import annotations
@@ -17,9 +19,11 @@ import json
 import os
 import sys
 
+import math
+
 import bpy
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ANIM = os.path.join(HERE, "..", "anim")
@@ -45,6 +49,8 @@ spec = RigSpec(armature=spec_j["armature"], bones=spec_j["bones"],
                forward=tuple(spec_j["forward"]), up=tuple(spec_j["up"]))
 poser = PlanarPoser(spec)
 objs = [bpy.data.objects[spec_j["objects"]["body"]], bpy.data.objects[spec_j["objects"]["sword"]]]
+rig = bpy.data.objects[spec_j["armature"]]
+SWORD_BONE = spec_j["sword"]["bone"]
 MID = spec_j["materials"]
 S = args.scale
 PPM = spec_j["px_per_m"] * S
@@ -76,6 +82,40 @@ def grab():
         off += len(V)
         e.to_mesh_clear()
     return np.concatenate(Vs), np.concatenate(Ts), np.concatenate(Ns), np.concatenate(IDs)
+
+
+def sword_px(pose, origin):
+    """刀柄在格子里的像素位置和刀的画面角度（同 anim/bake_hero.py）。"""
+    pb = rig.pose.bones[SWORD_BONE]
+    h = np.array(rig.matrix_world @ pb.head)
+    return (origin[0] + h @ np.array(RIGHT) * PPM, origin[1] - h @ np.array(UP) * PPM), float(pose["sword"])
+
+
+def slash_fx(prev, cur, fw, fh, ss=4):
+    """刀光月牙（同 anim/bake_hero.py 的 slash_fx），按 ss 倍画再缩小，边缘抗锯齿。"""
+    (h0, a0), (h1, a1) = prev, cur
+    L = BLADE_LEN * PPM * ss
+    steps = max(8, int(abs(a1 - a0) / 4))
+    img = Image.new("L", (fw * ss, fh * ss), 0)
+    dr = ImageDraw.Draw(img)
+
+    def pt(t, r):
+        a = math.radians(a0 + (a1 - a0) * t)
+        hx = (h0[0] + (h1[0] - h0[0]) * t) * ss
+        hy = (h0[1] + (h1[1] - h0[1]) * t) * ss
+        return (hx + math.cos(a) * r, hy - math.sin(a) * r)
+
+    for lvl, (ta, tb) in ((85, (0.15, 0.58)), (170, (0.54, 0.86)), (255, (0.83, 1.0))):
+        k0, k1 = int(ta * steps), int(tb * steps)
+        for k in range(k0, k1):
+            t0, t1 = k / steps, (k + 1) / steps
+            in0, in1 = L * (1.0 - 0.30 * t0 ** 1.5), L * (1.0 - 0.30 * t1 ** 1.5)
+            dr.polygon([pt(t0, in0), pt(t0, L), pt(t1, L), pt(t1, in1)], fill=lvl)
+    lv = np.asarray(img).reshape(fh, ss, fw, ss)
+    out = np.zeros((fh, fw, 4), np.uint8)
+    out[..., 0] = lv.max((1, 3))
+    out[..., 3] = np.clip((lv > 0).mean((1, 3)) * 255 + 0.5, 0, 255).astype(np.uint8)
+    return out
 
 
 def inner_distance(alpha):
@@ -124,13 +164,27 @@ for name in names:
     frames = add_cloth([full_pose(p) for p in a["frames"]()], a["loop"])
     if a["ground"]:
         frames = [poser.keep_blade_up(poser.grounded(p), BLADE_LEN) for p in frames]
-    sh, mk = [], []
-    for p in frames:
+    sh, mk, fx = [], [], []
+    slash_at = a["events"].get("slash", [])[:1]            # 只在出刀的第一拍画刀光（同 bake_hero.py）
+    prev_sw = None
+    for fi, p in enumerate(frames):
         poser.apply(p)
         bpy.context.view_layer.update()
+        sw = sword_px(p, (ox, oy))
+        if fi in slash_at and prev_sw:
+            arc = slash_fx(prev_sw, sw, fw, fh)
+        elif (fi - 1) in slash_at and fi >= 2:
+            arc = fx[-1].copy()                            # 下一拍留一道余光：整体降一档
+            lv = arc[..., 0].astype(int) - 85
+            arc[..., 0] = np.clip(lv, 0, 255)
+            arc[..., 3] = np.where(lv > 0, arc[..., 3], 0)
+        else:
+            arc = np.zeros((fh, fw, 4), np.uint8)
+        fx.append(arc)
+        prev_sw = sw
         s, m = frame(fw, fh, (ox, oy))
         sh.append(s); mk.append(m)
-    rows.append((np.concatenate(sh, 1), np.concatenate(mk, 1)))
+    rows.append((np.concatenate(sh, 1), np.concatenate(mk, 1), np.concatenate(fx, 1)))
     meta["anims"][name] = {"row_y": y, "frame_w": fw, "frame_h": fh, "origin": [ox, oy], "frames": len(frames),
                            "loop": a["loop"], "fps": a.get("fps", MV.FPS), "events": a["events"],
                            "root_px": [round(float(p["root"][0]) * PPM) for p in frames]}
@@ -138,7 +192,7 @@ for name in names:
     print("baked", name, len(frames), flush=True)
 
 Wd = max(r[0].shape[1] for r in rows)
-for k, fn in enumerate(("hero_hd_shape.png", "hero_hd_mask.png")):
+for k, fn in enumerate(("hero_hd_shape.png", "hero_hd_mask.png", "hero_hd_fx.png")):
     sheet = np.zeros((y, Wd, 4), np.uint8)
     yy = 0
     for r in rows:
