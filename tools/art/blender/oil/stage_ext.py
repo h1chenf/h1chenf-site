@@ -145,36 +145,46 @@ def build_ext_stones(B, S, rng):
     stage.moss_clump(S, cx + 0.6, cy - 0.35, 0.3, rng, r=0.15, n=5)
 
 
-def build_fg_tree(B, rng, root=(-23.6, -3.6, -4.5)):
-    """前景枯树：从崖下长上来，主干往右斜着探到路的上空，枝杈在左屏上方撑开一片暗剪影。
-    只做形（暗色剪影 + 破边），不让 Qwen 画；实时画在角色前面。"""
-    def branch(a, d, length, r, depth):
-        b = a + d * length
-        B.cyl("ink", a, b, r, seg=7, r2=r * 0.72)
-        if depth == 0 or r < 0.018:
-            return
-        n = 2 if depth > 1 else rng.choice((2, 3))
+def build_fg_tree(B, rng, root=(-27.6, -3.4, -5.2)):
+    """前景枯树：从崖下长上来的一棵老树，贴着左屏的左边往上、往右探出几根枝，压在画面左上角（08 §2.1：前景压边只放画面边角，
+    不挡活动线）。只做形（暗色剪影），边由前景层的 shader 挖成干笔破边；实时画在角色前面，不进 Qwen 的画。"""
+    def limb(a, d, length, r, depth, side):
+        """一根枝：分三段弯着长，越往外越往下垂；沿途长几根短杈，末梢分叉"""
+        p, dd = a, d.normalized()
+        n = 3
         for i in range(n):
-            ax = Vector((rng.uniform(-1, 1), rng.uniform(-0.25, 0.25), rng.uniform(-0.2, 0.6)))
-            nd = (d + ax * rng.uniform(0.45, 0.9)).normalized()
-            if nd.z < -0.2:
-                nd.z = -0.2
-                nd.normalize()
-            branch(b, nd, length * rng.uniform(0.58, 0.8), r * rng.uniform(0.55, 0.72), depth - 1)
-        if rng.random() < 0.5:                       # 断茬
-            B.cyl("ink", b, b + d * length * 0.18, r * 0.7, seg=6, r2=r * 0.3)
+            bend = Vector((rng.uniform(-0.18, 0.18) + 0.12 * side, 0.0, rng.uniform(-0.15, 0.12) - 0.10 * (3 - depth) * (i + 1) / n))
+            dd = (dd + bend).normalized()
+            q = p + dd * (length / n) * rng.uniform(0.85, 1.15)
+            r0, r1 = r * (1 - 0.22 * i / n), r * (1 - 0.22 * (i + 1) / n)
+            B.cyl("ink", p, q, r0, seg=6 if r0 > 0.03 else 4, r2=r1)
+            if depth > 0 and i < n - 1 and rng.random() < 0.55:      # 沿途的短杈
+                sd = (dd + Vector((rng.uniform(-0.8, 0.8), 0, rng.uniform(-0.2, 0.7)))).normalized()
+                limb(q, sd, length * rng.uniform(0.25, 0.45), r1 * 0.55, depth - 1, -side)
+            p = q
+        if depth > 0:
+            for k in range(2 if depth > 1 else rng.choice((2, 3))):
+                sd = (dd + Vector((rng.uniform(-0.7, 0.7), 0, rng.uniform(-0.25, 0.6)))).normalized()
+                limb(p, sd, length * rng.uniform(0.5, 0.72), r * 0.55, depth - 1, side if k == 0 else -side)
+        elif rng.random() < 0.4:                                   # 断茬
+            B.cyl("ink", p, p + dd * 0.12, r * 0.5, seg=4, r2=r * 0.15)
+
+    # 主干：从崖下斜着长上来，先往左歪、再往右拧，越往上越细
     a = Vector(root)
-    d = Vector((0.18, 0.02, 1.0)).normalized()
-    pts = [a]
-    for k in range(5):                                # 主干：分五段，越往上越往右倒
-        d = (d + Vector((0.16 + 0.05 * k, 0.0, 0.0)) + Vector((rng.uniform(-0.06, 0.06), 0, 0))).normalized()
-        ln = 2.2 - 0.2 * k
-        r0 = 0.42 * (1 - 0.13 * k)
-        b = pts[-1] + d * ln
-        B.cyl("ink", pts[-1], b, r0, seg=9, r2=r0 * 0.86)
-        if k >= 2:
-            side = Vector((rng.uniform(-0.6, 0.2), 0.0, rng.uniform(0.6, 1.0))).normalized()
-            branch(b, (side + d * 0.5).normalized(), rng.uniform(1.4, 2.2), r0 * 0.45, 3)
+    d = Vector((0.05, 0.0, 1.0)).normalized()
+    pts, rad = [a], 0.38
+    for k in range(6):
+        d = (d + Vector(((-0.10 if k < 2 else 0.17), 0.0, 0.0)) + Vector((rng.uniform(-0.04, 0.04), 0, 0))).normalized()
+        b = pts[-1] + d * (1.75 - 0.12 * k)
+        r1 = rad * 0.86
+        B.cyl("ink", pts[-1], b, rad, seg=9, r2=r1)
+        # 树皮上的疙瘩，轮廓不是一根光管子
+        if rng.random() < 0.6:
+            m = pts[-1].lerp(b, rng.uniform(0.3, 0.7))
+            B.cyl("ink", m - d * 0.18, m + d * 0.18, r1 * 1.22, seg=7, r2=r1 * 1.05)
         pts.append(b)
-    branch(pts[-1], (d + Vector((0.3, 0, 0.2))).normalized(), 2.0, 0.16, 4)
-    branch(pts[-1], (d + Vector((-0.4, 0, 0.5))).normalized(), 1.6, 0.13, 3)
+        rad = r1
+    # 三根大枝：两根往右探到路的上空（高过人头很多），一根往上
+    limb(pts[4], Vector((0.75, 0.0, 0.9)), 3.4, rad * 1.1, 3, 1)
+    limb(pts[5], Vector((1.0, 0.0, 0.75)), 4.0, rad * 0.95, 3, 1)
+    limb(pts[6], Vector((0.2, 0.0, 1.0)), 2.4, rad * 0.8, 3, -1)

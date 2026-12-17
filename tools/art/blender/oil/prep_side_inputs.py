@@ -165,7 +165,36 @@ def cut(a):
     Image.fromarray(np.clip(rgba, 0, 255).astype(np.uint8), "RGBA").save(a.out)
     x0 = a.cam_x + (c0 - SW / 2) / MPX
     x1 = a.cam_x + (c1 - SW / 2) / MPX
-    meta = {"file": Path(a.out).name, "x0": round(x0, 4), "x1": round(x1, 4)}
+    meta = {"file": Path(a.out).name, "cam_x": a.cam_x, "box": [c0, 0, c1, SH], "x0": round(x0, 4), "x1": round(x1, 4)}
+    print(json.dumps(meta, ensure_ascii=False))
+    return meta
+
+
+def cut_asset(a):
+    """单件（验证 2 的石堆）：Qwen 在整屏里画好的那张，按 3D 遮罩里的黄色（石堆）抠出来，脚下多留一条渐隐的带
+    （画上的接触阴影和苔藓在这条带里，抠完还贴着地）。出 RGBA 和它在窗口图上的框。"""
+    q = Image.open(a.qwen).convert("RGB")
+    if q.size[1] == 1088:
+        q = q.crop((0, 4, 1920, 1084))
+    paint = load_rgb_img(q, (SW, SH))
+    m = np.asarray(Image.open(a.mask).convert("RGB")).astype(np.float32) / 255.0
+    obj = (m[..., 0] > 0.5) & (m[..., 1] > 0.5) & (m[..., 2] < 0.5)
+    al = soft(cl.grow(obj, 4), 1.5)
+    # 脚：每一列遮罩最下面那个像素往下 foot 像素，透明度从 1 渐到 0
+    ys = np.arange(SH)[:, None]
+    has = obj.any(0)
+    bot = np.where(has, SH - 1 - np.argmax(obj[::-1], 0), -1)
+    t = (ys - bot[None, :]) / float(a.foot)
+    foot = np.where(has[None, :] & (t > 0) & (t < 1), (1 - t) ** 1.5, 0.0)
+    # 脚这条带往左右也化开一点（石堆边上的苔和阴影）
+    foot = np.asarray(Image.fromarray((np.clip(foot, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(3))).astype(np.float32) / 255.0
+    al = np.maximum(al, foot * 0.9)
+    ys_, xs_ = np.where(al > 0.01)
+    pad = 6
+    box = [max(int(xs_.min()) - pad, 0), max(int(ys_.min()) - pad, 0), min(int(xs_.max()) + pad + 1, SW), min(int(ys_.max()) + pad + 1, SH)]
+    rgba = np.dstack([paint, al * 255.0])[box[1]:box[3], box[0]:box[2]]
+    Image.fromarray(np.clip(rgba, 0, 255).astype(np.uint8), "RGBA").save(a.out)
+    meta = {"file": Path(a.out).name, "cam_x": a.cam_x, "box": box, "depth_y": a.depth_y, "kind": "pile"}
     print(json.dumps(meta, ensure_ascii=False))
     return meta
 
@@ -202,8 +231,14 @@ def main():
     p.add_argument("--in-gap", type=float, default=0.45)
     p.add_argument("--v-near", type=float, default=2.3)
     p.add_argument("--v-far", type=float, default=3.5)
+    p = sub.add_parser("cut-asset")
+    for k in ("--qwen", "--mask", "--out"):
+        p.add_argument(k, required=True)
+    p.add_argument("--cam-x", type=float, required=True)
+    p.add_argument("--depth-y", type=float, required=True, help="单件立在哪个纵深（世界 y）")
+    p.add_argument("--foot", type=int, default=16, help="脚下多留多少像素渐隐的带")
     a = ap.parse_args()
-    {"far-in": far_in, "far-out": far_out, "window": window, "cut": cut}[a.cmd](a)
+    {"far-in": far_in, "far-out": far_out, "window": window, "cut": cut, "cut-asset": cut_asset}[a.cmd](a)
 
 
 if __name__ == "__main__":

@@ -35,13 +35,13 @@ const MAT := {
 	"wax": {"wet": 0.0, "brush": 0.18, "streak": 0.5, "fog_max": 0.14, "tint": 0.25},
 	"flame": {"sky": 0.0, "wet": 0.0, "brush": 0.0, "streak": 0.0, "fog_max": 0.0, "emit": Vector3(1.6, 1.4, 1.1)},
 	"puddle": {"wet": 0.35, "brush": 0.5, "streak": 0.3},
-	"ink": {"wet": 0.0, "brush": 0.55, "streak": 0.85, "key": 0.25, "sky": 0.5, "fog_max": 0.3, "ambient": 0.02},
+	"ink": {"wet": 0.0, "brush": 0.55, "streak": 0.85, "key": 0.25, "sky": 0.5, "fog_max": 0.3, "ambient": 0.25},
 	"pile": {"wet": 0.12, "brush": 0.45, "streak": 0.15, "key": 0.45, "win": 0.25, "moss": 0.6, "tone": 4.0, "crack": 0.55, "near_fog": 0.06},
 }
 # 组别增益和暗面底光：亭子（roof）是压暗的框；石台石堆（mid）是中间调
 const GROUP_GAIN := {"roof": 1.0, "mid": 1.0, "far": 1.0, "tower": 1.5}
 const GROUP_AMB := {"mid": 0.06, "roof": 0.14}
-const GROUP_NEAR_DARK := {"mid": 0.55}
+const GROUP_NEAR_DARK := {"mid": 0.55, "fg": 0.15}      # fg：前景剪影要在 08 §2.1 的 0.5–1.5 档，不能压成纯黑
 const FRONT_GROUPS := ["front", "fg"]    # 要叠在角色前面的组（fg：左屏前景的枯树剪影，实时画，不进 Qwen 的画）
 
 var S: Dictionary
@@ -63,6 +63,8 @@ var mesh_nodes := []          # [节点, 组, 材质名]
 var clean := false            # 出结构图 / 遮罩时不画角色
 var painted := false          # 画层模式：近处和远景用画好的图层（art/painted/），不用笔触 shader 现算
 var card_nodes: Array[Node3D] = []
+var pile_node: MeshInstance3D       # 验证 2：Tripo 石堆模型（只有导出时带了 --pile 才有）
+var pile_card: Node3D
 var mist_mats: Array[ShaderMaterial] = []
 var timed_mats: Array[ShaderMaterial] = []
 
@@ -226,7 +228,11 @@ func _ready() -> void:
 		var group := nm.get_slice("_", 0)
 		var mat_name := nm.substr(group.length() + 1)
 		mi.material_override = surface_mat(group, mat_name, brush)
-		id_mats.append([mi.material_override, {"mid": Color(1, 0, 0), "roof": Color(1, 0, 0), "tower": Color(0, 1, 0), "far": Color(0, 0, 1)}.get(group, Color(1, 0, 0))])
+		var idc: Color = {"mid": Color(1, 0, 0), "roof": Color(1, 0, 0), "tower": Color(0, 1, 0), "far": Color(0, 0, 1)}.get(group, Color(1, 0, 0))
+		if mat_name == "pile":
+			idc = Color(1, 1, 0)          # 验证 2 的石堆：黄（切单件用）
+			pile_node = mi
+		id_mats.append([mi.material_override, idc])
 		if "puddle" in nm:
 			puddle_node = mi
 		mesh_nodes.append([mi, group, mat_name])
@@ -489,10 +495,21 @@ func setup_painted() -> void:
 				e[0].visible = false
 	# 近层：中间这屏一张，左右新画的屏各一张（都立在活动层的纵深上，屏幕框按世界 x 换算）
 	var mpx := SW / (float(S["cam"]["view_w_game"]) * z0 / float(S["cam"]["dist"]))     # 近层卡片上每米多少像素（卡片在 z0 处，比 60 米近一点）
+	var extra := []
 	for nc in L.get("near_cards", []):
-		cards.append([nc["file"], z0, true, Rect2(SW * 0.5 + float(nc["x0"]) * mpx, 0, (float(nc["x1"]) - float(nc["x0"])) * mpx, SH)])
+		# 从接画窗口里切出来的卡片：画它的镜头在 cam_x，框是窗口图（1920x1080）上的像素框；默认立在活动层纵深上，
+		# 单件（石堆）可以给 depth_y，立在它自己的纵深上（镜头在 cam_x 时和画完全对上，平移时有自己的视差）
+		var d := z0
+		if nc.has("depth_y"):
+			d = -(xf.affine_inverse() * B(0, float(nc["depth_y"]), 0)).z
+		var bx: Array = nc["box"]
+		extra.append([nc["file"], d, true, Rect2(bx[0], bx[1], bx[2] - bx[0], bx[3] - bx[1]), float(nc["cam_x"]), nc.get("kind", "")])
+	extra.sort_custom(func(p, q): return p[1] > q[1])           # 从后往前
+	for e in extra:
+		cards.append(e)
 	cards.append(["near.png", z0, true, Rect2(0, 0, SW, SH)])
 	var order := 0
+	var wide := float(L.get("x_range", [-9.4, 9.4])[1]) - float(L.get("x_range", [-9.4, 9.4])[0]) > 19.0
 	for cfg in cards:
 		var m := ShaderMaterial.new()
 		m.shader = load("res://shaders/paint_card.gdshader")
@@ -502,10 +519,93 @@ func setup_painted() -> void:
 		order += 1
 		var d: float = cfg[1]
 		var r: Rect2 = cfg[3]
-		var q := quad(screen_to_world(r.position.x, r.position.y, d), screen_to_world(r.end.x, r.position.y, d),
-				screen_to_world(r.end.x, r.end.y, d), screen_to_world(r.position.x, r.end.y, d), m)
+		var off := Vector3(cfg[4], 0, 0) if cfg.size() > 4 else Vector3.ZERO
+		var q := quad(screen_to_world(r.position.x, r.position.y, d) + off, screen_to_world(r.end.x, r.position.y, d) + off,
+				screen_to_world(r.end.x, r.end.y, d) + off, screen_to_world(r.position.x, r.end.y, d) + off, m)
 		card_nodes.append(q)
 		add_child(q)
+		if cfg.size() > 5 and cfg[5] == "pile":
+			pile_card = q
+	if wide:
+		add_ground_mist(L)
+	setup_pile(L)
+
+
+func setup_pile(L: Dictionary) -> void:
+	## 验证 2 石堆的几个版本（-- --pile-mode a|b|c）：
+	##   a 画的单件：Qwen 在整屏里画、按 3D 遮罩抠出来的一张卡，立在石堆自己的纵深上（默认）
+	##   b Tripo 模型 + 把同一张画从画它的镜头方向投回去（侧面补暗）
+	##   c Tripo 模型 + 笔触 shader（剥掉贴图、统一材质，Gemini 原方案）
+	if pile_node == null:
+		return
+	var args := OS.get_cmdline_user_args()
+	var mode := "a"
+	if "--pile-mode" in args:
+		mode = args[args.find("--pile-mode") + 1]
+	pile_node.visible = mode != "a"
+	if pile_card:
+		pile_card.visible = mode == "a"
+	if mode == "a":
+		return
+	var ab := pile_node.global_transform * pile_node.get_aabb()
+	# 接触阴影：平放在石堆脚下，比石堆底面宽一圈
+	contact_shadow(ab.position.x - 0.35, ab.end.x + 0.35, -ab.end.z - 0.3, -ab.position.z + 0.25, 0.6)
+	if mode == "b":
+		var pc: Dictionary = L["pile_projection"]
+		var keep := [cam_x, zoom_t]
+		cam_x = float(pc["cam_x"])
+		zoom_t = 0.0
+		place_camera()
+		var vp := cam.get_camera_projection() * Projection(cam.global_transform.affine_inverse())
+		var m := ShaderMaterial.new()
+		m.shader = load("res://shaders/project_paint.gdshader")
+		m.set_shader_parameter("tex", tex("painted/" + pc["file"], true))
+		m.set_shader_parameter("proj_vp", vp)
+		m.set_shader_parameter("proj_dir", -cam.global_transform.basis.z)
+		m.render_priority = 60
+		pile_node.material_override = m
+		cam_x = keep[0]
+		zoom_t = keep[1]
+		place_camera()
+	else:
+		# 笔触 shader 本来走不透明队列（会被立在活动层上的近层卡片盖住）：复制一份改成透明队列、自己写深度
+		var src: ShaderMaterial = pile_node.material_override
+		var sh := Shader.new()
+		sh.code = src.shader.code.replace("render_mode unshaded;", "render_mode unshaded, depth_draw_always;").replace("void fragment() {", "void fragment() {\n\tALPHA = 1.0;")
+		src.shader = sh
+		src.render_priority = 60
+
+
+func add_ground_mist(L: Dictionary) -> void:
+	## 贴地薄雾带：三屏共用一条，立在活动线前面一点，盖住墙脚和地面的交界
+	var xr: Array = L.get("x_range", [-9.4, 9.4])
+	var x0: float = float(xr[0]) - 1.0
+	var x1: float = float(xr[1]) + 1.0
+	var mm := ShaderMaterial.new()
+	mm.shader = load("res://shaders/ground_mist.gdshader")
+	mm.set_shader_parameter("noise_tex", tex("brush_noise.png", true))
+	mm.set_shader_parameter("brush_tex", tex("brush_albedo.png", true))
+	mm.set_shader_parameter("mist_color", MIST)
+	mm.set_shader_parameter("density", float(L.get("ground_mist", 0.3)))
+	mm.set_shader_parameter("len_m", x1 - x0)
+	mm.render_priority = 100
+	timed_mats.append(mm)
+	var y := -1.35
+	var q := quad(B(x0, y, 0.75), B(x1, y, 0.75), B(x1, y, -0.25), B(x0, y, -0.25), mm)
+	fx_nodes.append(q)
+	add_child(q)
+
+
+func contact_shadow(x0: float, x1: float, y0: float, y1: float, strength := 0.55) -> MeshInstance3D:
+	## 平放在地面上的接触阴影（实时 3D 物件落地用）
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/contact_shadow.gdshader")
+	m.set_shader_parameter("noise_tex", tex("brush_noise.png", true))
+	m.set_shader_parameter("strength", strength)
+	m.render_priority = 50
+	var q := quad(B(x0, y1, 0.015), B(x1, y1, 0.015), B(x1, y0, 0.015), B(x0, y0, 0.015), m)
+	add_child(q)
+	return q
 
 
 func pan_limits(vw: float) -> Vector2:
