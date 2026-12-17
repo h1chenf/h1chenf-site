@@ -28,12 +28,17 @@ HEIGHT_M = 3.07                    # 头顶离地（概念图量得：主角的 
 YF, YB = -0.075, 0.075
 BONES = {
     "root":     ((0.0, 0, 0.0), (0.0, 0, 0.25), None),
+    # 地上的墨点不跟身子走：单独一根不认父的骨，做动作时按住在地上（提腿、起跳时也不会被带起来）
+    "ground":   ((0.0, 0.3, 0.0), (0.0, 0.3, 0.1), None),
     "hips":     ((-0.12, 0, 1.85), (-0.097, 0, 2.08), "root"),
     "spine":    ((-0.097, 0, 2.08), (-0.110, 0, 2.36), "hips"),
-    "chest":    ((-0.110, 0, 2.36), (-0.150, 0, 2.66), "spine"),
-    "neck1":    ((-0.190, 0, 2.665), (-0.212, 0, 2.80), "chest"),
-    "neck2":    ((-0.212, 0, 2.80), (-0.238, 0, 2.95), "neck1"),
-    "head":     ((-0.238, 0, 2.975), (-0.60, 0, 2.925), "neck2"),
+    "chest":    ((-0.110, 0, 2.36), (-0.160, 0, 2.62), "spine"),
+    # 颈 4 节（12-17 为招式加：能折成 Z 字、能拉长；拉长时只拉自己那一节，头和喙不跟着变形，见 STRETCH）
+    "neck1":    ((-0.160, 0, 2.62), (-0.200, 0, 2.70), "chest"),
+    "neck2":    ((-0.200, 0, 2.70), (-0.210, 0, 2.79), "neck1"),
+    "neck3":    ((-0.210, 0, 2.79), (-0.222, 0, 2.88), "neck2"),
+    "neck4":    ((-0.222, 0, 2.88), (-0.240, 0, 2.965), "neck3"),
+    "head":     ((-0.240, 0, 2.965), (-0.60, 0, 2.925), "neck4"),
     "beak1":    ((-0.60, 0, 2.925), (-1.00, 0, 2.860), "head"),
     "beak2":    ((-1.00, 0, 2.860), (-1.415, 0, 2.81), "beak1"),
     "thigh.F":  ((-0.205, YF, 1.84), (-0.380, YF, 0.99), "hips"),
@@ -49,6 +54,7 @@ BONES = {
     "rag.F1":   ((-0.222, 0, 2.56), (-0.224, 0, 2.22), "chest"),
     "rag.F2":   ((-0.224, 0, 2.22), (-0.222, 0, 1.92), "rag.F1"),
 }
+STRETCH = ("neck1", "neck2", "neck3", "neck4")     # 可以沿骨长拉长的骨；它们的子骨不继承缩放
 
 
 def catmull(ctrl, n):
@@ -71,6 +77,7 @@ class Mesh:
 
     def __init__(self):
         self.v, self.f, self.fm, self.w = [], [], [], []
+        self.drips = []     # 每缕墨丝自己挂一根小骨：(名, 头, 尾, 父骨)。做动作时让它们按重力垂下来，倒挂、前倾时不会翘起来
 
     def tube(self, pts, seg=8, mat="ink", weights=None, rough=0.0, seed=0.0, cap=(True, True), groove=0.0):
         """pts: [(x, y, z, rn, rs)]，rn = 侧视平面内的半径，rs = 纵深方向半径。
@@ -132,7 +139,9 @@ class Mesh:
                 r = r0 * 0.75
             pts.append((x + lean * t * length + sway * math.sin(ph + t * 3.3) * t, y + sway * 0.5 * math.cos(ph + t * 2.1) * t,
                         z - length * t, r, r * 0.8))
-        self.tube(pts, seg=seg, mat=mat, weights={bone: 1.0})
+        name = "drip%02d" % len(self.drips)
+        self.drips.append((name, (x, y, z), (x + lean * length, y, z - length), bone))
+        self.tube(pts, seg=seg, mat=mat, weights={name: 1.0})
 
     def blob(self, c, r, bone, rng, mat="ink", squash=(1, 1, 1), rough=0.25):
         rings, seg = 4, 6
@@ -201,7 +210,8 @@ def model(rng):
     # 12-17 按背景相对阈值重量（原来只量了最黑的芯，颈、喙、腿都细了 1.3–1.8 倍）
     neck = [(-0.165, 0, 2.600, 0.050, 0.042), (-0.190, 0, 2.660, 0.044, 0.038), (-0.204, 0, 2.72, 0.034, 0.029), (-0.210, 0, 2.80, 0.028, 0.024),
             (-0.219, 0, 2.86, 0.027, 0.023), (-0.230, 0, 2.93, 0.030, 0.025), (-0.250, 0, 2.975, 0.034, 0.028)]
-    M.path(neck, 16, seg=7, chain=[("chest", 1.4), ("neck1", 3), ("neck2", 5.4), ("head", 6)], rough=0.14, seed=2.0)
+    M.path(neck, 24, seg=7, chain=[("chest", 0.4), ("neck1", 1.7), ("neck2", 2.9), ("neck3", 4.3), ("neck4", 5.8), ("head", 6)],
+           rough=0.14, seed=2.0)
     # ---- 头 + 喙：一根整体。头只是喙根上一团乱墨，没有脸；喙直、细、略往下指，尖端像笔锋
     hb = [(x, 0, z, r, r * 0.85) for (x, z, r) in (
         (-0.236, 2.985, 0.024),
@@ -285,7 +295,7 @@ def model(rng):
                    seg=5, weights={"foot" + sfx: 1.0}, rough=0.25, seed=dx + dy)
         for _ in range(9):
             r = rng.uniform(0.012, 0.035)
-            M.blob((ax + rng.uniform(-0.18, 0.13), y + rng.uniform(-0.06, 0.06), 0.004), r, "root", rng,
+            M.blob((ax + rng.uniform(-0.18, 0.13), y + rng.uniform(-0.06, 0.06), 0.004), r, "ground", rng,
                    squash=(1.5, 1.0, 0.18), rough=0.4, mat="ink_wet")
         # 胫上挂下来的墨丝，靠近脚踝的几缕一直拖到地（概念图脚边那层“网”）
         shin = ctrl[kn:]
@@ -413,8 +423,14 @@ def build(collection=None, seed=11, with_puddle=True):
         if parent:
             eb.parent = ad.edit_bones[parent]
             eb.use_connect = (Vector(h) - Vector(BONES[parent][1])).length < 1e-4
+            if parent in STRETCH:
+                eb.inherit_scale = "NONE"
+    for name, h, t, parent in M.drips:
+        eb = ad.edit_bones.new(name)
+        eb.head, eb.tail = h, t
+        eb.parent = ad.edit_bones[parent]
     bpy.ops.object.mode_set(mode="OBJECT")
-    groups = {n: ob.vertex_groups.new(name=n) for n in BONES}
+    groups = {n: ob.vertex_groups.new(name=n) for n in list(BONES) + [d[0] for d in M.drips]}
     for i, w in enumerate(M.w):
         tot = sum(w.values())
         for n, val in w.items():
@@ -500,7 +516,7 @@ def _render(sc, path, transparent=True):
 
 def pose_test(arm):
     """绑骨检查用的姿势：压颈探喙、前腿提起、长绦后摆。"""
-    R = {"neck1": (0, 0, 16), "neck2": (0, 0, 12), "head": (0, 0, -20), "chest": (0, 0, 10), "spine": (0, 0, 6),
+    R = {"neck1": (0, 0, 8), "neck2": (0, 0, 8), "neck3": (0, 0, 6), "neck4": (0, 0, 6), "head": (0, 0, -20), "chest": (0, 0, 10), "spine": (0, 0, 6),
          "thigh.F": (0, 0, 34), "shin.F": (0, 0, -62), "foot.F": (0, 0, 18), "thigh.B": (0, 0, -8), "shin.B": (0, 0, 6),
          "rag.B1": (0, 0, -14), "rag.B2": (0, 0, -16), "rag.B3": (0, 0, -14), "rag.F1": (0, 0, -10), "rag.F2": (0, 0, -12)}
     from mathutils import Matrix
@@ -526,6 +542,7 @@ def main():
         bpy.ops.export_scene.gltf(filepath=os.path.join(out, "ruomohe.glb"), export_yup=True)
         json.dump({"name": "濡墨鹤", "height_m": HEIGHT_M, "facing": "left(-X)", "tris": tris, "verts": len(ob.data.vertices),
                    "bones": {k: {"head": v[0], "tail": v[1], "parent": v[2]} for k, v in BONES.items()},
+                   "drip_bones": len([b for b in arm.data.bones if b.name.startswith("drip")]),
                    "materials": Mesh.MATS, "px_per_m_game": 640 / 18.8,
                    "height_px_game": round(HEIGHT_M * 640 / 18.8)},
                   open(os.path.join(out, "ruomohe_rig.json"), "w"), ensure_ascii=False, indent=1)
