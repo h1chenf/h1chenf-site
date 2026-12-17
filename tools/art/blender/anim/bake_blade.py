@@ -240,7 +240,8 @@ def hd_fx(pose, spec, cov, dim, dxy):
 
 # ---------------------------------------------------------------- 预览
 def font(size):
-    for p in ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
+    for p in ("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc", "C:/Windows/Fonts/msyh.ttc",
+              "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
               "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf"):
         if os.path.exists(p):
             return ImageFont.truetype(p, size)
