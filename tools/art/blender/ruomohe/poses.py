@@ -46,9 +46,14 @@ class Poser:
     """骨的转角都在侧视平面里（绕纵深 Y 轴）。Blender 绕 Y 正转 = 画面上顺时针，所以画面角差要取负。"""
 
     def __init__(self, arm):
+        self.obj = arm
         self.pb = arm.pose.bones
         self.rest = {b.name: (b.head_local.copy(), b.tail_local.copy()) for b in arm.data.bones}
         self.theta = {}
+        # 腿在侧视里可以“缩短”（膝转出画面时的透视），胫、脚不跟着大腿缩
+        for sfx in (".F", ".B"):
+            for n in ("shin", "foot"):
+                arm.data.bones[n + sfx].inherit_scale = "NONE"
 
     def rest_a(self, name):
         h, t = self.rest[name]
@@ -116,18 +121,24 @@ class Poser:
 
     def leg(self, sfx, ankle, foot=0.0, bend=None):
         """两骨 IK：髋（已摆好）→ 膝 → 踝落在 ankle。bend=+1 膝在髋踝连线的顺时针一侧（和原画站姿同侧），-1 反折。
-        foot：脚掌比静止时多转的角度（逆时针为正）。"""
+        bend 在 -1..1 之间 = 膝绕“髋—踝”轴转出画面：侧视里膝离连线的距离按 bend 缩，大腿、胫按投影变短，脚踝不动
+        （动作里膝从前折换到后折就这样过去，脚不会扎进地里）。foot：脚掌比静止时多转的角度（逆时针为正）。"""
         H = self.pos("thigh" + sfx)
         L1, L2 = self.length("thigh" + sfx), self.length("shin" + sfx)
         dx, dz = ankle[0] - H.x, ankle[1] - H.y          # pos() 给的是 (x, z)
         d = min(max(math.hypot(dx, dz), abs(L1 - L2) + 1e-3), L1 + L2 - 1e-4)
-        al = math.degrees(math.acos((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d)))
-        if bend is None:
-            bend = 1
-        ak = ascr(dx, dz) - bend * al
-        K = Vector((H.x + L1 * math.cos(math.radians(ak)), H.y + L1 * math.sin(math.radians(ak))))
-        self.aim("thigh" + sfx, ak)
-        self.aim("shin" + sfx, ascr(ankle[0] - K.x, ankle[1] - K.y))
+        al = math.acos((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d))
+        b = 1.0 if bend is None else max(-1.0, min(1.0, float(bend)))
+        la = math.atan2(dz, dx)
+        ul = Vector((math.cos(la), math.sin(la)))
+        nl = Vector((-math.sin(la), math.cos(la)))
+        A = H + ul * d
+        K = H + ul * (L1 * math.cos(al)) - nl * (b * L1 * math.sin(al))
+        self.aim("thigh" + sfx, ascr(K.x - H.x, K.y - H.y))
+        self.aim("shin" + sfx, ascr(A.x - K.x, A.y - K.y))
+        if abs(b) < 0.9999:
+            self.pb["thigh" + sfx].scale = (1, (K - H).length / L1, 1)
+            self.pb["shin" + sfx].scale = (1, (A - K).length / L2, 1)
         self.rot("foot" + sfx, 0.0)
         self.aim("foot" + sfx, self.rest_a("foot" + sfx) + foot)
 

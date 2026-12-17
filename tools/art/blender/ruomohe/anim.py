@@ -1,15 +1,20 @@
-"""《烛城》城外精英「濡墨鹤」· 动作：关键姿势之间补帧，出逐帧图
+"""《烛城》城外精英「濡墨鹤」· 动作：关键姿势之间补帧，出逐帧图（动作表在 clips.py）
 
-关键姿势在 poses.py（POSES）。这里把它们排成一段段动作（CLIPS），在中间补帧：
+关键姿势在 poses.py（POSES）。clips.py 把它们排成一段段动作，这里在中间补帧：
   - 每一段从上一个关键到下一个关键按缓动曲线走（慢入慢出、快出、回弹……），不是匀速直线；
   - 身子、颈、喙、两腿各自的关键时间可以错开（off）：喙先到 = 眼睛领路；颈和喙晚到 = 惯性甩出去再落下（跟随动作）；
-  - 髋走的路可以是样条（spline）或带弧（arc），落地的脚在两拍都踩地时原地不动、换位置时抬脚走弧（lift），
+    只给某几个部位加的拍（only），比如走路时头一顿一顿往前送，只加在颈和喙上；
+  - 髋走的路可以是样条（spline）或带弧（arc），落地的脚在两拍都踩地时原地不动、换位置时抬脚走弧（lift）或贴地滑（slide），
     离地的脚按“相对髋的角度 + 距离”插值，所以腿是扫过去的弧，不是直线滑；
-  - 墨丝和长绦是弹簧：朝“重力 + 惯性”合成的方向垂，身子一快一停它们就甩、就晃，慢半拍才落定。
+  - 喙尖可以钉住（pin）：插进地里、拖着地走、走路时头稳在空中，颈自己弯折伸缩去够；
+  - 墨丝和长绦是弹簧：朝“重力 + 惯性”合成的方向垂，身子一快一停它们就甩、就晃，慢半拍才落定；
+  - 循环的动作（loop）先空跑一圈让弹簧进入稳态，再出一圈，首尾接得上；
+  - 整段可以带位移（move，米，负数 = 往鹤面朝的方向走），游戏里放完一段把鹤挪过去。
 角度、坐标规矩同 poses.py：画面逆时针度数，0 = 朝右（鹤背后），180 = 朝左（鹤面朝的方向）；米，x 以静止两脚中点为 0。
 
 用法：
-  blender-py anim.py 输出目录/ 动作名 [--fps 12] [--ppm 110]      # 每帧一张透明图 + <动作名>.json（每帧关键点、外框、事件）
+  blender-py anim.py 输出目录/ 动作名 [动作名 ...] [--fps 12] [--ppm 110] [--light duel]
+      每帧一张透明图 <动作名>_000.png… + <动作名>.json（每帧关键点、外框；事件、出招时段、位移）
   python3 anim_strip.py 输出目录/ 动作名 逐帧图.png                 # 拼成逐帧胶片图（看节奏和弧线）
 """
 import json
@@ -30,6 +35,7 @@ G = 9.8
 REST_HIPS = (-0.12, 1.85)
 REST_TORSO = 92.97
 GROUND_Z = 0.2          # 脚踝低于这个高度算踩在地上
+BEAM_MIN = 4.45         # 脚踝高于这个高度算抓在挑梁上（倒挂）
 
 
 # ---------------------------------------------------------------- 缓动
@@ -86,6 +92,7 @@ class Rest:
         h, _ = P.rest["head"]
         _, t = P.rest["beak2"]
         self.beak = ascr(t.x - h.x, t.z - h.z)
+        self.beak_len = math.hypot(t.x - h.x, t.z - h.z)
 
 
 def resolve(spec, R):
@@ -99,6 +106,7 @@ def resolve(spec, R):
     beak = spec["beak"] if "beak" in spec else R.beak + (neck[3] - R.neck[3])
     ankF, ankB = tuple(spec.get("ankF", ANK_F)), tuple(spec.get("ankB", ANK_B))
     on_ground = ankF[1] < GROUND_Z and ankB[1] < GROUND_Z
+    pin = spec.get("pin")
     return {
         "hips": hips, "torso": torso, "spine": spec.get("spine", 0.0), "chest": spec.get("chest", 0.0),
         "neck": neck, "stretch": st, "beak": beak,
@@ -106,6 +114,7 @@ def resolve(spec, R):
         "bendF": float(spec.get("bendF") or 1), "bendB": float(spec.get("bendB") or 1),
         "rag": spec.get("rag", 0.5), "wind": spec.get("wind", 0.0),
         "splash": 1.0 if spec.get("splash", on_ground) else 0.0,
+        "pin": tuple(pin) if pin else None, "yaw": spec.get("yaw", 0.0),
     }
 
 
@@ -114,6 +123,16 @@ def key_spec(k):
     base = dict(POSES[k["pose"]]) if isinstance(k["pose"], str) else dict(k["pose"])
     base.update(k.get("set", {}))
     return base
+
+
+def shifted(R, dx):
+    """整个姿势往旁边平移 dx 米（走路、滑步之后接着用同一个姿势）。"""
+    R = dict(R)
+    for n in ("hips", "ankF", "ankB"):
+        R[n] = (R[n][0] + dx, R[n][1])
+    if R["pin"]:
+        R["pin"] = (R["pin"][0] + dx, R["pin"][1])
+    return R
 
 
 # ---------------------------------------------------------------- 插值
@@ -129,13 +148,16 @@ def lerp(a, b, e):
 
 
 class Track:
-    """一个部位的一串（时间, 值, 缓动）。值是 resolve() 的字典（只取这个部位要的项）。"""
+    """一个部位的一串（时间, 拍）。拍里的 R 是 resolve() 的字典（只取这个部位要的项）。"""
 
     def __init__(self, keys, part):
         self.part = part
         self.keys = []
         last = -1e9
         for k in keys:
+            only = k.get("only")
+            if only and part not in only:
+                continue
             t = k["t"] + k.get("off", {}).get(part, 0.0)
             t = max(t, last + 1e-4)            # 错开后不能倒过来
             last = t
@@ -156,9 +178,15 @@ class Track:
                 return i, i + 1, EASE[ease](u)
         return len(ks) - 1, len(ks) - 1, 0.0
 
+    def pair(self, t):
+        i, j, e = self.seg(t)
+        return self.keys[i][1], self.keys[j][1], e
 
-def hips_at(keys, i, j, e):
+
+def hips_at(tr, t):
     """髋：直线、带弧（arc：往行进方向左侧鼓多少米，负数往右）或样条（两头的拍都写 spline）。"""
+    i, j, e = tr.seg(t)
+    keys = [k for _, k in tr.keys]
     a, b = keys[i]["R"]["hips"], keys[j]["R"]["hips"]
     if i == j:
         return a
@@ -168,8 +196,7 @@ def hips_at(keys, i, j, e):
         p3 = keys[j + 1]["R"]["hips"] if j + 1 < len(keys) else b
         m1 = ((b[0] - p0[0]) * 0.5, (b[1] - p0[1]) * 0.5)
         m2 = ((p3[0] - a[0]) * 0.5, (p3[1] - a[1]) * 0.5)
-        t = e
-        h00, h10, h01, h11 = 2 * t ** 3 - 3 * t ** 2 + 1, t ** 3 - 2 * t ** 2 + t, -2 * t ** 3 + 3 * t ** 2, t ** 3 - t ** 2
+        h00, h10, h01, h11 = 2 * e ** 3 - 3 * e ** 2 + 1, e ** 3 - 2 * e ** 2 + e, -2 * e ** 3 + 3 * e ** 2, e ** 3 - e ** 2
         return tuple(h00 * a[c] + h10 * m1[c] + h01 * b[c] + h11 * m2[c] for c in (0, 1))
     x, z = lerp(a[0], b[0], e), lerp(a[1], b[1], e)
     arc = kb.get("arc", 0.0)
@@ -181,62 +208,75 @@ def hips_at(keys, i, j, e):
     return (x, z)
 
 
-def foot_at(keys, i, j, e, sfx, hips_now):
+def foot_at(ka, kb, e, s, hips_now):
     """脚踝：两拍都踩地且没挪 = 不动；都踩地但挪了 = 抬脚走一道弧（lift）或贴地滑（slide）；有一拍离地 = 相对髋按角度 + 距离扫过去。"""
-    ka, kb = keys[i], keys[j]
-    a, b = ka["R"]["ank" + sfx[-1]], kb["R"]["ank" + sfx[-1]]
-    if i == j:
+    a, b = ka["R"]["ank" + s], kb["R"]["ank" + s]
+    if ka is kb:
         return a
     ga, gb = a[1] < GROUND_Z, b[1] < GROUND_Z
     if ga and gb:
         if math.dist(a, b) < 0.02:
             return a
-        lift = kb.get("lift", {}).get(sfx[-1], 0.0 if kb.get("slide") else 0.22)
+        lift = kb.get("lift", {}).get(s, 0.0 if kb.get("slide") else 0.22)
+        return (lerp(a[0], b[0], e), lerp(a[1], b[1], e) + lift * math.sin(math.pi * e))
+    if a[1] > BEAM_MIN and b[1] > BEAM_MIN:     # 倒挂时两拍都抓着梁：不动，或贴着梁挪（往下让一点）
+        if math.dist(a, b) < 0.02:
+            return a
+        lift = kb.get("lift", {}).get(s, -0.12)
         return (lerp(a[0], b[0], e), lerp(a[1], b[1], e) + lift * math.sin(math.pi * e))
     ha, hb = ka["R"]["hips"], kb["R"]["hips"]
     ra = (a[0] - ha[0], a[1] - ha[1])
     rb = (b[0] - hb[0], b[1] - hb[1])
     aa, ab = ascr(*ra), ascr(*rb)
-    ab = aa + wrap(ab - aa) if not kb.get("spin_" + sfx[-1]) else aa + kb["spin_" + sfx[-1]]
+    ab = aa + wrap(ab - aa) if not kb.get("spin_" + s) else aa + kb["spin_" + s]
     ang = math.radians(lerp(aa, ab, e))
     r = lerp(math.hypot(*ra), math.hypot(*rb), e)
     return (hips_now[0] + math.cos(ang) * r, hips_now[1] + math.sin(ang) * r)
 
 
+def _rnd(q, salt):
+    """确定的伪随机 0..1（抖腿：同一帧每次算都一样，循环首尾也一样）。"""
+    v = math.sin(q * 12.9898 + salt * 78.233) * 43758.5453
+    return v - math.floor(v)
+
+
 def sample(clip, t):
     """动作在 t 秒时的全部参数（墨丝、长绦的弹簧另算）。"""
-    keys = clip["_keys"]
-    out = {}
     tr = clip["_tracks"]
-    # 身子：位置和转向分开走
-    out["hips"] = hips_at(keys, *tr["pos"].seg(t))
-    i, j, e = tr["rot"].seg(t)
-    a, b = keys[i]["R"], keys[j]["R"]
-    out["torso"] = lerp(a["torso"], unwrap_to(b["torso"], a["torso"]) if not keys[j].get("spin") else a["torso"] + keys[j]["spin"], e)
+    out = {}
+    out["hips"] = hips_at(tr["pos"], t)
+    ka, kb, e = tr["rot"].pair(t)
+    a, b = ka["R"], kb["R"]
+    out["torso"] = lerp(a["torso"], unwrap_to(b["torso"], a["torso"]) if not kb.get("spin") else a["torso"] + kb["spin"], e)
     out["spine"] = lerp(a["spine"], b["spine"], e)
     out["chest"] = lerp(a["chest"], b["chest"], e)
-    # 颈：每一节比上一节再晚一点（off["neck"] 是第四节的错开量，前面几节按比例）
+    out["yaw"] = lerp(a["yaw"], b["yaw"], e)
+    # 颈：每一节比上一节再晚一点（neck_wave 秒）
+    nw = clip.get("neck_wave", 0.0)
     out["neck"], out["stretch"] = [], []
     for n in range(4):
-        tn = t - clip.get("neck_wave", 0.0) * n
-        i2, j2, e2 = tr["neck"].seg(tn)
-        a2, b2 = keys[i2]["R"], keys[j2]["R"]
-        out["neck"].append(lerp(a2["neck"][n], unwrap_to(b2["neck"][n], a2["neck"][n]), e2))
-        out["stretch"].append(lerp(a2["stretch"][n], b2["stretch"][n], e2))
-    i3, j3, e3 = tr["beak"].seg(t)
-    a3, b3 = keys[i3]["R"], keys[j3]["R"]
-    out["beak"] = lerp(a3["beak"], unwrap_to(b3["beak"], a3["beak"]), e3)
-    for sfx in ("F", "B"):
-        i4, j4, e4 = tr["leg" + sfx].seg(t)
-        hips_now = out["hips"]
-        out["ank" + sfx] = foot_at(keys, i4, j4, e4, "." + sfx, hips_now)
-        a4, b4 = keys[i4]["R"], keys[j4]["R"]
-        out["foot" + sfx] = lerp(a4["foot" + sfx], unwrap_to(b4["foot" + sfx], a4["foot" + sfx]), e4)
-        out["bend" + sfx] = lerp(a4["bend" + sfx], b4["bend" + sfx], e4)
-    i5, j5, e5 = tr["fx"].seg(t)
-    a5, b5 = keys[i5]["R"], keys[j5]["R"]
+        ka, kb, e = tr["neck"].pair(t - nw * n)
+        a, b = ka["R"], kb["R"]
+        out["neck"].append(lerp(a["neck"][n], unwrap_to(b["neck"][n], a["neck"][n]), e))
+        out["stretch"].append(lerp(a["stretch"][n], b["stretch"][n], e))
+    # 喙尖钉住：两拍都钉 = 钉点之间插值；一拍钉一拍不钉 = 慢慢放开 / 慢慢钉上（按颈根的时间走，不跟颈梢慢半拍：
+    # 拔出来那一下要干脆，不然颈先甩了、喙还钉着，会扭成一个圈）
+    ka, kb, e = tr["neck"].pair(t)
+    pa, pb = ka["R"]["pin"], kb["R"]["pin"]
+    out["pin_w"] = lerp(1.0 if pa else 0.0, 1.0 if pb else 0.0, e)
+    out["pin"] = (lerp(pa[0], pb[0], e), lerp(pa[1], pb[1], e)) if (pa and pb) else (pa or pb)
+    ka, kb, e = tr["beak"].pair(t)
+    out["beak"] = lerp(ka["R"]["beak"], unwrap_to(kb["R"]["beak"], ka["R"]["beak"]), e)
+    for s in ("F", "B"):
+        ka, kb, e = tr["leg" + s].pair(t)
+        ax, az = foot_at(ka, kb, e, s, out["hips"])
+        out["ank" + s] = (ax, max(az, 0.07))          # 脚踝不往地里钻（扫过去的弧在落地前会往下兜一点）
+        a, b = ka["R"], kb["R"]
+        out["foot" + s] = lerp(a["foot" + s], unwrap_to(b["foot" + s], a["foot" + s]), e)
+        out["bend" + s] = lerp(a["bend" + s], b["bend" + s], e)
+    ka, kb, e = tr["fx"].pair(t)
     for k in ("rag", "wind", "splash"):
-        out[k] = lerp(a5[k], b5[k], e5)
+        out[k] = lerp(ka["R"][k], kb["R"][k], e)
     # 呼吸：整段叠一点很慢的起伏（只在写了 breath 的动作里）
     br = clip.get("breath", 0.0)
     if br:
@@ -244,6 +284,13 @@ def sample(clip, t):
         out["hips"] = (out["hips"][0], out["hips"][1] + br * 0.02 * math.sin(ph))
         out["neck"] = [a_ + br * 2.0 * math.sin(ph - 0.6 - k * 0.35) for k, a_ in enumerate(out["neck"])]
         out["beak"] += br * 2.5 * math.sin(ph - 2.0)
+    # 抖：腿发软时髋一帧一个小抖动，膝跟着一屈一伸（按出图的帧号取随机，循环首尾接得上）
+    for t0, t1, amp in clip.get("shake", ()):
+        if t0 <= t <= t1:
+            q = int(t * clip["fps"] + 1e-6)
+            out["hips"] = (out["hips"][0] + amp * 0.5 * (2 * _rnd(q, 1) - 1), out["hips"][1] + amp * (2 * _rnd(q, 2) - 1))
+            out["neck"] = [a_ + amp / 0.02 * 1.5 * (2 * _rnd(q, 3 + k) - 1) for k, a_ in enumerate(out["neck"])]
+            out["beak"] += amp / 0.02 * 2.0 * (2 * _rnd(q, 9) - 1)
     return out
 
 
@@ -252,6 +299,8 @@ def prepare(clip, R):
     for k in clip["keys"]:
         k = dict(k)
         k["R"] = resolve(key_spec(k), R)
+        if k.get("shift"):
+            k["R"] = shifted(k["R"], k["shift"])
         keys.append(k)
     clip["_keys"] = keys
     clip["_tracks"] = {p: Track(keys, p) for p in PARTS}
@@ -278,6 +327,11 @@ class Springs:
                 self.w[n] = (2 * math.pi * rag_hz * (1.0 - 0.12 * i), rag_zeta)
         self.phi, self.vel = {}, {}
         self.hist = {}            # 挂点位置的最近三帧（算加速度）
+
+    def shift(self, dx):
+        """循环动作带位移：回到开头时整只鹤往回跳 dx，记下的挂点位置跟着挪，不当成一下猛加速。"""
+        for n, h in self.hist.items():
+            self.hist[n] = [(x + dx, z) for x, z in h]
 
     def _accel_tilt(self, name, dt):
         h = self.hist.get(name, [])
@@ -328,15 +382,35 @@ class Springs:
             self.phi[n] += self.vel[n] * h
 
 
-def pose_frame(P, prm):
+def pin_neck(P, R, prm):
+    """喙尖钉在 pin 上：把整条颈（保持弯法）绕颈根转、按比例伸缩，让头落到“钉点减去喙”的位置。"""
+    a, s = list(prm["neck"]), list(prm["stretch"])
+    w = prm.get("pin_w", 0.0)
+    if not prm.get("pin") or w <= 1e-4:
+        return a, s
+    B = P.pos("neck1")
+    L = [P.length(n) for n in NECK]
+    vx = sum(L[i] * s[i] * math.cos(math.radians(a[i])) for i in range(4))
+    vz = sum(L[i] * s[i] * math.sin(math.radians(a[i])) for i in range(4))
+    hx = prm["pin"][0] - R.beak_len * math.cos(math.radians(prm["beak"]))
+    hz = prm["pin"][1] - R.beak_len * math.sin(math.radians(prm["beak"]))
+    wx, wz = hx - B.x, hz - B.y
+    d = wrap(ascr(wx, wz) - ascr(vx, vz))
+    k = min(max(math.hypot(wx, wz) / max(math.hypot(vx, vz), 1e-4), 0.55), 3.4)
+    return [ai + w * d for ai in a], [si * (1.0 + w * (k - 1.0)) for si in s]
+
+
+def pose_frame(P, R, prm):
     """把 sample() 的参数摆到骨架上（墨丝、长绦之外）。"""
     P.reset()
+    P.obj.rotation_euler = (0.0, 0.0, math.radians(prm.get("yaw", 0.0)))
     P.body(prm["hips"], prm["torso"])
     if prm["spine"]:
         P.rot("spine", prm["spine"])
     if prm["chest"]:
         P.rot("chest", prm["chest"])
-    P.neck(prm["neck"], prm["stretch"])
+    neck, st = pin_neck(P, R, prm)
+    P.neck(neck, st)
     P.beak(prm["beak"])
     P.leg(".F", prm["ankF"], prm["footF"], prm["bendF"])
     P.leg(".B", prm["ankB"], prm["footB"], prm["bendB"])
@@ -348,73 +422,106 @@ def pose_frame(P, prm):
     p.scale = (s, s, s)
 
 
-# ---------------------------------------------------------------- 动作表
-# 每拍：t 秒、pose（POSES 的名字或字典）、set（在它上面改几项）、
-#       ease（从上一拍到这一拍的缓动；可以按部位给 {"pos": .., "rot": .., "*": 其余}）、
-#       off（这一拍各部位提前 / 推后多少秒：pos rot neck beak legF legB fx）、arc / spline（髋走的路）、lift / slide（脚怎么挪）
-CLIPS = {
-    # 悬针 · 上檐：站定 → 蓄力（眼睛先到：喙先抬起来指檐口，身子再沉）→ 蹬地（爆发）→ 空中翻身（越来越慢到顶）
-    #              → 勾檐（颈和喙晚到，甩出去）→ 回荡落成倒挂
-    "xuanzhen_up": dict(fps=12, neck_wave=0.025, keys=[
-        dict(t=0.00, label="站定", pose="xuanzhen_0"),
-        dict(t=0.50, label="蓄力", pose="xuanzhen_1a", ease="io", off=dict(beak=-0.14, neck=-0.08)),
-        dict(t=0.667, label="沉到底", pose="xuanzhen_1a", ease="io", set=dict(hips=(0.36, 1.32))),
-        dict(t=0.75, label="蹬地", pose="xuanzhen_1b", ease="snap", off=dict(beak=-0.02, legF=0.02, legB=0.03), spline=True),
-        # 往上冲：身子还没翻，腿往后下拖，头先往前探（领着翻）
-        dict(t=0.917, label="往上冲", pose="xuanzhen_1b", spline=True, ease={"pos": "out", "rot": "in", "*": "io"},
-             set=dict(hips=(0.06, 2.72), torso=130, neck=[122, 128, 135, 142], stretch=1.45, beak=140,
-                      ankF=(0.36, 1.47), ankB=(0.58, 1.10), footF=40, footB=30)),
-        dict(t=1.167, label="翻身", pose="xuanzhen_1c", ease={"pos": "out", "rot": "io", "*": "io"},
-             off=dict(neck=0.03, beak=0.05, legF=0.02, legB=0.05), spline=True),
-        dict(t=1.33, label="勾檐", pose="xuanzhen_1d", ease="io", off=dict(neck=0.06, beak=0.10), spline=True),
-        # 勾住后颈和喙像钟摆回荡一下：往左过头一点，再垂直
-        dict(t=1.583, label="回荡", pose="xuanzhen_2", ease="io", set=dict(neck=[256, 259, 263, 266], beak=262), off=dict(neck=0.04, beak=0.07)),
-        dict(t=1.833, label="停稳", pose="xuanzhen_2", ease="io", off=dict(neck=0.03, beak=0.05)),
-        dict(t=2.083, label="倒挂", pose="xuanzhen_2"),
-    ]),
-}
+def keypoints_world(P):
+    """关键点（画面 x, z）：和 Poser.keypoints 同名，但按整只鹤的转向（转身时）算到世界里。"""
+    mw = P.obj.matrix_world
+    pts = {"tip": ("beak2", "tail"), "beak_root": ("beak1", "head"), "head": ("head", "head"), "neck_base": ("neck1", "head"),
+           "shoulder": ("chest", "tail"), "hips": ("hips", "head"),
+           "kneeF": ("shin.F", "head"), "ankF": ("shin.F", "tail"), "toeF": ("foot.F", "tail"),
+           "kneeB": ("shin.B", "head"), "ankB": ("shin.B", "tail"), "toeB": ("foot.B", "tail")}
+    out = {}
+    for k, (b, end) in pts.items():
+        v = mw @ getattr(P.pb[b], end)
+        out[k] = [round(v.x, 3), round(v.z, 3)]
+    return out
+
+
+# ---------------------------------------------------------------- 灯光
+def duel_light(sc):
+    """油画残亭决斗镜头的灯（oil/render_layers.py 同款）：雨天灰天光 + 背后冷边光 + 顶上漫光。"""
+    w = sc.world.node_tree.nodes["Background"]
+    w.inputs["Color"].default_value = (0.26, 0.28, 0.31, 1)
+    w.inputs["Strength"].default_value = 0.85
+    for name, rot, e, col, ang in (("rim", (math.radians(-60), 0, math.radians(200)), 1.2, (0.75, 0.8, 0.9), 0.2),
+                                   ("top", (math.radians(18), math.radians(-10), 0), 2.6, (0.8, 0.86, 0.95), 0.6)):
+        ld = bpy.data.lights.new(name, "SUN")
+        ld.energy, ld.color, ld.angle = e, col, ang
+        o = bpy.data.objects.new(name, ld)
+        o.rotation_euler = rot
+        sc.collection.objects.link(o)
+    sc.cycles.use_denoising = True
+    sc.cycles.max_bounces = 4
+    sc.cycles.filter_width = 1.5
+    sc.render.image_settings.color_depth = "16"
 
 
 # ---------------------------------------------------------------- 出图
-def run(out, name, fps=None, ppm=None, render=True):
-    clip = dict(CLIPS[name])
-    fps = fps or clip.get("fps", 12)
-    ppm = ppm or poses.PX_PER_M
+def setup(ppm, light="pose"):
     sc = crane._scene()
-    crane._rim(sc)
+    if light == "duel":
+        duel_light(sc)
+    else:
+        crane._rim(sc)
     x0, x1, z0, z1 = poses.VIEW
     w, h = x1 - x0, z1 - z0
     crane._ortho(sc, ((x0 + x1) / 2, 0, (z0 + z1) / 2), max(w, h), (round(w * ppm), round(h * ppm)))
     ob, arm, _ = crane.build(with_puddle=False)
     P = Poser(arm)
-    R = Rest(P)
+    return sc, ob, P, Rest(P)
+
+
+def run(out, name, fps=None, ppm=None, render=True, ctx=None):
+    from clips import CLIPS
+    clip = dict(CLIPS[name])
+    fps = fps or clip.get("fps", 12)
+    clip["fps"] = fps
+    ppm = ppm or poses.PX_PER_M
+    sc, ob, P, R = ctx
     prepare(clip, R)
     spr = Springs(P)
     dt = 1.0 / SIM_FPS
     every = max(1, round(SIM_FPS / fps))
-    n_sim = int(math.ceil(clip["_len"] * SIM_FPS + 1e-6)) + 1
+    L = clip["_len"]
+    loop = clip.get("loop", False)
+    move = clip.get("move", 0.0)
+    n_cycle = int(round(L * SIM_FPS))
+    if loop:
+        pre, n_out = n_cycle, int(round(L * fps))
+    else:
+        pre, n_out = 0, int(math.floor(L * fps + 1e-6)) + 1
     meta = {"name": name, "fps": fps, "px_per_m": ppm, "view": poses.VIEW, "eave_z": poses.EAVE_Z, "beam_z": poses.BEAM_Z,
-            "keys": [round(k["t"], 3) for k in clip["_keys"]], "frames": []}
+            "loop": loop, "move": move, "len": round(L, 4),
+            "keys": [{"t": round(k["t"], 3), "label": k.get("label", "")} for k in clip["_keys"] if k.get("label")],
+            "events": [{"t": t, "name": n, "frame": int(round(t * fps))} for t, n in clip.get("events", ())],
+            "hits": clip.get("hits", []), "frames": []}
     os.makedirs(out, exist_ok=True)
-    for s in range(n_sim):
-        t = s * dt
+    for s in range(pre + (n_out - 1) * every + 1):
+        if loop:
+            t = (s % n_cycle) * dt
+            if s and s % n_cycle == 0 and move:
+                spr.shift(-move)
+        else:
+            t = s * dt
         prm = sample(clip, t)
-        pose_frame(P, prm)
+        pose_frame(P, R, prm)
         spr.step(prm, dt, settle=(s == 0))
-        if s % every:
+        if s < pre or (s - pre) % every:
             continue
-        fi = s // every
+        fi = (s - pre) // every
         bpy.context.view_layer.update()
-        kp = P.keypoints()
+        kp = keypoints_world(P)
         dg = bpy.context.evaluated_depsgraph_get()
-        me = ob.evaluated_get(dg).to_mesh()
-        xs = [v.co.x for v in me.vertices]
-        zs = [v.co.z for v in me.vertices]
-        box = [round(min(xs), 3), round(min(zs), 3), round(max(xs), 3), round(max(zs), 3)]
-        ob.evaluated_get(dg).to_mesh_clear()
-        near = [k for k in clip["_keys"] if abs(t - k["t"]) < 0.5 / fps]
-        label = near[0].get("label", "") if near else ""
-        meta["frames"].append({"i": fi, "t": round(t, 4), "key": bool(near), "label": label, "keypoints": kp, "bbox": box})
+        ev = ob.evaluated_get(dg)
+        me = ev.to_mesh()
+        mw = ob.matrix_world
+        pts = [mw @ v.co for v in me.vertices]
+        box = [round(min(p.x for p in pts), 3), round(min(p.z for p in pts), 3),
+               round(max(p.x for p in pts), 3), round(max(p.z for p in pts), 3)]
+        ev.to_mesh_clear()
+        near = [k for k in clip["_keys"] if k.get("label") and abs(t - k["t"]) < 0.5 / fps]
+        label = near[0]["label"] if near else ""
+        meta["frames"].append({"i": fi, "t": round(t, 4), "key": bool(near), "label": label, "keypoints": kp, "bbox": box,
+                               "pin": [round(prm["pin"][0], 3), round(prm["pin"][1], 3)] if prm.get("pin") and prm["pin_w"] > 0.5 else None})
         if render:
             crane._render(sc, os.path.join(out, "%s_%03d.png" % (name, fi)))
         print(name, fi, "t=%.3f" % t, "hips", kp["hips"], "tip", kp["tip"], flush=True)
@@ -425,10 +532,22 @@ def run(out, name, fps=None, ppm=None, render=True):
 def main():
     args = sys.argv[1:]
     out = os.path.abspath(args[0])
-    name = args[1]
-    fps = int(args[args.index("--fps") + 1]) if "--fps" in args else None
-    ppm = float(args[args.index("--ppm") + 1]) if "--ppm" in args else None
-    run(out, name, fps, ppm)
+    opts = {}
+    names = []
+    i = 1
+    while i < len(args):
+        if args[i].startswith("--"):
+            opts[args[i][2:]] = args[i + 1]
+            i += 2
+        else:
+            names.append(args[i])
+            i += 1
+    fps = int(opts["fps"]) if "fps" in opts else None
+    ppm = float(opts["ppm"]) if "ppm" in opts else None
+    ctx = setup(ppm or poses.PX_PER_M, opts.get("light", "pose"))
+    from clips import CLIPS
+    for name in names or list(CLIPS):
+        run(out, name, fps, ppm, render=opts.get("render", "1") != "0", ctx=ctx)
 
 
 if __name__ == "__main__":
