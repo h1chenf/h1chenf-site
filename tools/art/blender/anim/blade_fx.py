@@ -148,6 +148,86 @@ def trail_layers(R, pose, spec, ppm, size, origin, ss=3):
     return out[0], out[1]
 
 
+def wake_ribbons(R, pose, spec, n=32, floor=None):
+    """这一刀扫过的那片空间，给游戏里的“空间波动”刀痕用（12-17 用户：刀痕不要白光，要透明的、让空间轻微波动的效果）。
+
+    返回几条带子，每条 {"prof", "t0", "pts"}：
+      pts   一串 [外缘 x, 外缘 y, 内缘 x, 内缘 y, 强弱]，单位米，x 往前、y 往上，相对根节点；
+            顺着刀走的方向排：第一行 = 这一刀最早扫到的地方，最后一行 = 刀现在的位置。
+      prof  带子的样子：0 = 立着抡的弧（外缘 = 刀尖那一侧最强），1 = 刺（正中最强），2 = 贴地往外荡的那一圈（内缘最强），
+            3 = 横扫（外缘最强；起头那一段在身后，游戏里前半画得弱、越到刀跟前越清楚）。
+      t0    比出刀晚多少秒才开始（砸地那一圈在刀落地之后）。
+    floor 踩地的帧给地面高度（米，一般 0）：弧线低于地面的那一段压到地面上并淡掉（刀没有从地底下过）。
+    形状和 trail_layers 用的是同一套（moves_blade.MOVES 每招的 fx）：外缘 = 刀尖绕握刀肩走的弧，内缘 = 护手走的弧。
+    """
+    P, S, hilt, bd = _geo(R, pose)
+    fwd, up, right = P.fwd, P.up, P.right
+    tip = hilt + bd * R.blade_len
+
+    def xy(v, drop=0.0):
+        return v.dot(fwd), v.dot(up) - drop
+
+    mode = spec.get("mode", "plane")
+    out = []
+    if mode == "thrust":
+        nrm = (up - bd * up.dot(bd)).normalized()
+        pts = []
+        for i in range(n + 1):
+            t = i / n
+            c = hilt + bd * R.blade_len * (-1.15 + t * 2.40)      # 从手后面（冲过来的那一段）到刀尖前面一点
+            hw = 0.09 + 0.22 * math.sin(math.pi * t ** 1.25)      # 中段最宽约 0.3 米：太窄的话缩到像素房间只剩两三个像素，看不出来
+            xo, yo = xy(c + nrm * hw)
+            xi, yi = xy(c - nrm * hw)
+            pts.append([xo, yo, xi, yi, 1.0])
+        out.append({"prof": 1, "t0": 0.0, "pts": pts})
+        return out
+
+    v = tip - S
+    r = v.length
+    rin = min(max((hilt - S).length, 0.30 * r), 0.62 * r)
+    fx, uy, rz = v.dot(fwd), v.dot(up), v.dot(right)
+    sweep = math.radians(spec.get("sweep", 120.0))
+    pts = []
+    for i in range(n + 1):
+        t = i / n
+        if mode == "round":
+            yaw = math.atan2(rz, fx) + sweep * (1 - t)
+            el = math.asin(max(-1, min(1, uy / r))) + math.radians(spec.get("rise", 0.0)) * (1 - t)
+            d = (fwd * math.cos(yaw) + right * math.sin(yaw)) * math.cos(el) + up * math.sin(el)
+        else:
+            rr = math.hypot(fx, uy)
+            a = math.atan2(uy, fx) + sweep * (1 - t)
+            d = (fwd * math.cos(a) + up * math.sin(a)) * (rr / r) + right * (rz / r)
+        near = d.dot(right)
+        k = 0.30 * near if mode == "round" else 0.0               # 镜头略高，近处的弧画得略低（比 trail_layers 的 0.20 再立起来一点：横扫从侧面看太薄）
+        xo, yo = xy(S + d * r, k * r)
+        xi, yi = xy(S + d * rin, k * rin)
+        w = 1.0
+        if mode == "round":                                        # 绕到身子后面的那一段淡掉（那里隔着人）
+            w = min(1.0, max(0.0, (near + 0.60) / 0.55))
+        if floor is not None and yo < floor:
+            w *= max(0.0, 1.0 - (floor - yo) / 0.12)
+        pts.append([xo, yo, xi, yi, w])
+    out.append({"prof": 3 if mode == "round" else 0, "t0": 0.0, "pts": pts})
+    if spec.get("splash"):
+        # 砸地：从刀尖入地的那一点贴着地面往两边荡开
+        base = hilt + bd * (R.blade_len - pose.get("stab", 0.0) - 0.02)
+        bx, by = xy(base)
+        for side in (1.0, -1.0):
+            pts = []
+            for i in range(n // 2 + 1):
+                t = i / (n // 2)
+                x = bx + side * (0.06 + 1.20 * t)
+                pts.append([x, by + 0.07 + 0.36 * (1 - t) ** 0.7, x, by - 0.03, 1.0])
+            out.append({"prof": 2, "t0": 0.035, "pts": pts})
+    if floor is not None:
+        for rb in out:
+            for q in rb["pts"]:
+                q[1] = max(q[1], floor)
+                q[3] = max(q[3], floor)
+    return out
+
+
 def over(dst: np.ndarray, layer: np.ndarray) -> np.ndarray:
     """把 trail_layers 的一层（预乘 RGBA）盖到 RGB 图上。"""
     a = layer[..., 3:4] / 255.0
