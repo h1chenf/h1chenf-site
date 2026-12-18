@@ -67,7 +67,9 @@ func _ready() -> void:
 	m.set_shader_parameter("tint", Vector3(tint[0], tint[1], tint[2]))
 	m.set_shader_parameter("edge_range", float(crane.D.get("edge_px", 24)))
 	m.set_shader_parameter("keep_shading", 0.30)
-	m.set_shader_parameter("edge_eat", 1.0)          # 鹤的腿只有 6–8px 粗，吃 3px 会瘦一半（同原来那张）
+	# 鹤的腿只有 6–8px 粗，吃 3px 会瘦一半（同原来那张）；12-18 起图集打包时已经过笔锋化（inkify：飞白、毛边、拖笔淡墨），
+	# 边不用再吃，吃了淡墨会被吃没
+	m.set_shader_parameter("edge_eat", 0.0 if bool(crane.D.get("ink", false)) else 1.0)
 	m.set_shader_parameter("rim_px", 6.0)
 	m.set_shader_parameter("rim_amount", 0.14)
 	m.set_shader_parameter("noise_scale", 0.005)

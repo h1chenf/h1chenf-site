@@ -82,10 +82,16 @@ xvfb-run -a -s "-screen 0 1920x1080x24" godot --path 工程 --rendering-driver o
 在 `tools/art/blender/ruomohe/`：
 
 ```
-SAMPLES=16 ../../bin/blender-py anim.py 帧目录 --ppm 205.714 --light duel --bake 1     # 21 段 418 帧
-python3 pack_game.py 帧目录 工程/oil/art/crane                                        # 约 5 分钟
+SAMPLES=16 ../../bin/blender-py anim.py 帧目录 --ppm 205.714 --light duel --bake 1     # 21 段 418 帧，约 15 分钟
+python3 pack_game.py 帧目录 工程/oil/art/crane --ink                                  # 笔锋化 + 打图集，4 进程约 8 分钟
 python3 pack_game.py --rehit 工程/oil/art/crane                                       # 只改了 clips.py 的 hits：几秒，不重打图集
 ```
+
+`--ink`（12-18 起游戏里用这一版）：每帧打图集前过一遍 `inkify.py`，把 3D 渲出来干干净净的几何边改成毛笔画的样子，
+对着原画 B1 调的：飞白（顺笔一道道细亮丝，靠边的毛更干，粗笔芯里墨足）、毛边（轮廓外顺笔伸出的细毛）、笔压起伏、
+拖笔淡墨（腿两侧、脚下半透明的灰丝）、细墨丝时浓时淡、脚下贴地横着洇开的墨；喙和头（喙尖—头这条线 7.5cm 内）保持实墨。
+噪声钉在髋上，粗细起伏每帧同一套，细毛和飞白三套轮换（12 fps 下像一帧一帧重画的）。crane_anim.json 里记 `"ink": true`，
+crane_view.gd 见到它就把 shader 的 edge_eat 关掉（不然淡墨会被再吃一遍）。不加 `--ink` 打出来和 12-17 那版一样。
 
 ## 装机记录
 

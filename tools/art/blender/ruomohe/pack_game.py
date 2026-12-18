@@ -11,13 +11,17 @@
                    挨打的框（腿 / 身子 / 颈 / 头，米，鹤脚下为原点、朝左）、出手的框、几个关键点（喙尖等，给特效用）。
 地面以下裁掉（喙插地就是插进去了）；檐口以上渲的时候就没渲（游戏里还按檐口线再裁一次）。
 
-python3 pack_game.py 帧目录 输出目录
+python3 pack_game.py 帧目录 输出目录 [--ink]
 python3 pack_game.py --rehit 输出目录      只按 clips.py 现在的 hits 重算判定（伤害时段、出手框），不重打图集（几秒）
+--ink：打图集前每帧先过一遍 inkify.py（毛笔的笔锋：飞白、毛边、拖笔淡墨、脚下洇墨，12-18 起游戏里用的是这一版）。
+       四个进程并行，418 帧约 8 分钟。
 """
 import json
 import math
 import os
 import sys
+
+from multiprocessing import Pool
 
 import numpy as np
 from PIL import Image, ImageFilter
@@ -44,16 +48,34 @@ def inner_distance(mask):
     return dist
 
 
-def encode(rgba, ground_row):
-    """rgba：H×W×4（0..1）。返回 (LA 图 uint8 H×W×2, 不透明的范围 bbox)。"""
+def encode(rgba, ground_row, ink=None):
+    """rgba：H×W×4（0..1）。ink：给了就先笔锋化（dict：anchor 髋的像素位置、kp 关键点像素位置、ppm、frame_i）。
+    返回 (LA 图 uint8 H×W×2, 不透明的范围 bbox)。"""
     h, w = rgba.shape[:2]
     a = rgba[..., 3].copy()
     # 地面以下裁掉：像素上沿在地面线以下的不要，跨地面线的那一行按覆盖算
     rows = np.arange(h, dtype=np.float32)[:, None]
-    a *= np.clip(ground_row - rows, 0.0, 1.0)
+    ground = np.clip(ground_row - rows, 0.0, 1.0)
+    a *= ground
     a[a < 0.004] = 0.0
     rgb = rgba[..., :3]
-    lum = (0.2126 * rgb[..., 0] + 0.7152 * rgb[..., 1] + 0.0722 * rgb[..., 2]) * LUMA_K
+    lum = 0.2126 * rgb[..., 0] + 0.7152 * rgb[..., 1] + 0.0722 * rgb[..., 2]
+    if ink is not None and (a > 0).any():
+        import inkify
+        ys, xs = np.nonzero(a > 0)
+        m = 16
+        x0, x1 = max(xs.min() - m, 0), min(xs.max() + m + 1, w)
+        y0, y1 = max(ys.min() - m, 0), min(ys.max() + m + 1, h)
+        kp = {k: (v[0] - x0, v[1] - y0) for k, v in ink["kp"].items()}
+        a2, l2 = inkify.inkify(a[y0:y1, x0:x1], lum[y0:y1, x0:x1], (ink["anchor"][0] - x0, ink["anchor"][1] - y0),
+                               ink["ppm"], ground_row - y0, ink["frame_i"], kp=kp)
+        a = np.zeros_like(a)
+        a[y0:y1, x0:x1] = a2
+        lum = lum.copy()
+        lum[y0:y1, x0:x1] = l2
+        a *= ground
+        a[a < 0.004] = 0.0
+    lum = lum * LUMA_K
     solid = a >= 0.5
     # 透明处的明度往外补几圈（双线性取样时边上不发黑也不发亮）
     lum = np.where(a > 0.0, lum, 0.0)
@@ -160,14 +182,34 @@ def rehit(out):
     print("重算判定：%d 段" % len(meta["clips"]))
 
 
+def frame_job(job):
+    path, ox, oy, ppm, fr, ink = job
+    im = np.asarray(Image.open(path)).astype(np.float32)
+    im /= 65535.0 if im.max() > 255.0 else 255.0
+    opt = None
+    if ink:
+        kp = {k: (ox + v[0] * ppm, oy - v[1] * ppm) for k, v in fr["keypoints"].items()}
+        opt = {"anchor": kp["hips"], "kp": kp, "ppm": ppm, "frame_i": fr["i"]}
+    la, bb = encode(im, oy, opt)
+    if bb is None:
+        bb = (int(ox), int(oy) - 1, int(ox) + 1, int(oy))
+    x0, y0 = max(bb[0] - PAD, 0), max(bb[1] - PAD, 0)
+    x1, y1 = min(bb[2] + PAD, la.shape[1]), min(bb[3] + PAD, la.shape[0])
+    return la[y0:y1, x0:x1].copy(), (x0, y0)
+
+
 def main():
     if sys.argv[1] == "--rehit":
         rehit(sys.argv[2])
         return
-    src, out = sys.argv[1], sys.argv[2]
+    args = [x for x in sys.argv[1:] if not x.startswith("--")]
+    ink = "--ink" in sys.argv
+    src, out = args[0], args[1]
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    pool = Pool(4) if ink else None
     os.makedirs(out, exist_ok=True)
     names = sorted(f[:-5] for f in os.listdir(src) if f.endswith(".json"))
-    allmeta = {"px_per_m": None, "edge_px": EDGE, "luma_k": LUMA_K, "tint": TINT, "clips": {}}
+    allmeta = {"px_per_m": None, "edge_px": EDGE, "luma_k": LUMA_K, "tint": TINT, "ink": ink, "clips": {}}
     total = 0
     for name in names:
         d = json.load(open(os.path.join(src, name + ".json")))
@@ -179,16 +221,10 @@ def main():
         ox, oy = (0.0 - vx0) * ppm, (vz1 - 0.0) * ppm        # 世界原点（鹤脚下、地面）在整张帧里的像素位置
         fps = d["fps"]
         crops, rects = [], []
-        for fr in d["frames"]:
-            im = np.asarray(Image.open(os.path.join(src, "%s_%03d.png" % (name, fr["i"])))).astype(np.float32)
-            im /= 65535.0 if im.max() > 255.0 else 255.0
-            la, bb = encode(im, oy)
-            if bb is None:
-                bb = (int(ox), int(oy) - 1, int(ox) + 1, int(oy))
-            x0, y0 = max(bb[0] - PAD, 0), max(bb[1] - PAD, 0)
-            x1, y1 = min(bb[2] + PAD, la.shape[1]), min(bb[3] + PAD, la.shape[0])
-            crops.append((la[y0:y1, x0:x1], (x0, y0)))
-            rects.append((fr["i"], x1 - x0, y1 - y0))
+        jobs = [(os.path.join(src, "%s_%03d.png" % (name, fr["i"])), ox, oy, ppm, fr, ink) for fr in d["frames"]]
+        for fr, (crop, (x0, y0)) in zip(d["frames"], pool.map(frame_job, jobs) if pool else map(frame_job, jobs)):
+            crops.append((crop, (x0, y0)))
+            rects.append((fr["i"], crop.shape[1], crop.shape[0]))
         pos, aw, ah = pack(rects)
         atlas = np.zeros((ah, aw, 2), np.uint8)
         frames = []
