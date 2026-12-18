@@ -5,7 +5,8 @@ extends Node
 ##   跪着砍头翻倍、半血悬针（滴墨标落点、架不住、第三下扎地、挣扎时能砍）、血到红线斩颈处决化墨 → 走回崖脚（切回 640×360）。
 ## 12-17 画面外框（screen.gd）：残亭和像素房间在窗口里的框要一样大。
 ## 12-17 刀谱九招（最后几步，在崖脚房间对着木桩打）：J J J 出的是断水 → 逆鳞 → 折竹、出刀在第几帧、冲刺不冲进敌人身子；
-##   下 + J 穿林和跑动中 J 掠影各往前冲多远；上 + J 惊鸿把人挑起来、空中接踏云两刀、砍中滞空；影穿后 J 回马打的是身后、收招转身；
+##   下 + J 穿林和跑动中 J 掠影各往前冲多远；上 + J 惊鸿把人挑起来、空中接踏云两刀、砍中滞空；影穿穿过敌人后 J 回马打的是身后、收招转身；
+##   12-18：影穿没穿过敌人时 J 照常往前出断水（不回马）、收招时按方向能直接走开；
 ##   空中 下 + J 断岳先悬停、下落途中没有判定、落地才砍中；W 不再是跳、空格才是。
 ## 每一步打印 [selftest] 行；全部通过退出码 0，否则 1。
 
@@ -507,7 +508,9 @@ func _physics_process(delta: float) -> void:
 					for h: Array in _dummy.hits:
 						dmg.append(h[0])
 					_check(dmg == [1.0, 1.0, 1.5], "三刀都砍中，折竹 ×1.5（伤害 %s）" % str(dmg))
-					_check(_k1 - _k0 >= 4 and _k1 - _k0 <= 7, "断水前摇 4 帧：按下后第 %d 个物理帧砍中" % (_k1 - _k0))
+					var t_hit: int = int(p._mv["duanshui"]["hit"][0][0])
+					_check(_k1 - _k0 >= t_hit and _k1 - _k0 <= t_hit + 3,
+						"断水起手 %d 个 tick（预备、蓄势、两张半路）：按下后第 %d 个物理帧砍中" % [t_hit, _k1 - _k0])
 					_check(p.position.x > _x0 + 4.0 and p.position.x <= _dummy.rect.position.x - p.body_gap + 0.6,
 						"出刀带着人往前走，但不冲进敌人身子（走了 %.1f px，离木桩 %.1f px）" % [p.position.x - _x0, _dummy.rect.position.x - p.position.x])
 					_next()
@@ -563,7 +566,7 @@ func _physics_process(delta: float) -> void:
 					p.ai_up = true
 					p.do_attack()
 					p.ai_up = false
-				elif p.move_log == ["jinghong"] and p.swinging and p._mv_frame >= 2:
+				elif p.move_log == ["jinghong"] and p.swinging and p._mv_frame >= p._at("jinghong", "过冲"):
 					p.do_attack()                   # 腾空衔接窗里按 J：踏云第一刀
 				elif p.move_log == ["jinghong", "tayun"] and p.swinging and p._mv_seg == 0 and p._mv_frame >= 1 and _cnt2 == 0:
 					_cnt2 = 1
@@ -600,7 +603,34 @@ func _physics_process(delta: float) -> void:
 				elif _t > 3.0:
 					_check(false, "回马那一步超时（出过 %s）" % str(p.move_log))
 					_next()
-		26:  # 跳起来 下 + J：断岳。先悬停，下落途中没有判定，落地那一下才砍中
+		26:  # 12-18 影穿没穿过敌人（木桩在前面 150px，一下穿不过去）：收尾马上 J 往前出断水，不回马；收招时按方向直接走开
+			if not _did:
+				_did = true
+				_stage(p, 4300.0, 150.0, 16.0, 60.0)
+			elif _t > 0.4:
+				if _k0 < 0:
+					_k0 = _fr
+					p.do_dodge()
+				elif p.move_log.is_empty():
+					p.do_attack()                   # 影穿里一直按着：收尾那一刻出
+				elif _k1 < 0 and p.swinging:
+					if p._mv_frame >= int(p._mv[p._move]["free"]):
+						_k1 = _fr
+						p.ai_axis = -1.0            # 收招那几帧往回走
+				elif _k1 >= 0 and _fr >= _k1 + 3:
+					var back: bool = false
+					for h: Array in p.hit_log:
+						back = back or int(h[2]) < 0
+					_check(p.move_log == ["duanshui"] and p._mv_face == 1 and not back,
+						"影穿没穿过敌人：收尾按 J 往前出断水，不回马（出过 %s，朝向 %d）" % [str(p.move_log), p._mv_face])
+					_check(not p.swinging and p.velocity.x < 0.0, "收招时按方向：不等收完直接走开（速度 %.0f）" % p.velocity.x)
+					p.ai_axis = 0.0
+					_next()
+				elif _t > 3.0:
+					_check(false, "影穿没穿过敌人那一步超时（出过 %s）" % str(p.move_log))
+					p.ai_axis = 0.0
+					_next()
+		27:  # 跳起来 下 + J：断岳。先悬停，下落途中没有判定，落地那一下才砍中
 			if not _did:
 				_did = true
 				_stage(p, 4300.0, 20.0, 24.0, 130.0)
@@ -626,7 +656,7 @@ func _physics_process(delta: float) -> void:
 				if _t > 4.0:
 					_check(false, "断岳那一步超时（出过 %s）" % str(p.move_log))
 					_next()
-		27:  # 按键：W 不再是跳（留给惊鸿），空格才是
+		28:  # 按键：W 不再是跳（留给惊鸿），空格才是
 			if not _did:
 				_did = true
 				_stage(p, 4300.0, 300.0, 20.0, 80.0)

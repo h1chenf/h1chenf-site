@@ -8,12 +8,14 @@ extends CharacterBody2D
 ##   W / ↑ + J        惊鸿：升挑，人跟着挑起来离地；腾空后再按 J 接踏云
 ##   S / ↓ + J        穿林：低身贯刺，往前冲一大步（断水、逆鳞收招时也能这样接）
 ##   跑动中 J          掠影：低身大弧掠斩，带一段滑步
-##   K 收尾 0.15 秒内 J  回马：刹住回身横抽，打的是身后（影穿穿过敌人之后用），收招时人转过来面对敌人
+##   K 收尾 0.15 秒内 J  影穿真从敌人身边穿过、它到了身后：回马，刹住回身横抽打它，收招时人转过来面对它；
+##                    没穿过谁：照常往前出断水（12-18 用户定“穿过敌人才回马”）
 ##   空中 J J          踏云二连：斜下斩 + 横抹，砍中会在空中顿一下
 ##   空中 S / ↓ + J    断岳：悬停一下再贯落，落地那一下才有判定
 ##   L 架住后马上 J    反击 = 穿林（伤害高）
-## 每一招的帧都按 1/60 秒的 tick 走（不是 12 fps 匀速放）：蓄势停几帧、出刀几帧、收招几帧照设计稿的帧数表，
-## 位移在出刀那一两帧里走掉大半。任何一招都能被影穿打断（断岳要等落地第 6 帧以后）。
+## 每一招的帧都按 1/60 秒的 tick 走（不是 12 fps 匀速放），每帧停几个 tick 在帧表里。
+## 12-18 补了过程图（预备、蓄势到出刀之间的半路），节奏放慢，位移分到几帧里走；代码按帧名找帧（_at），不按序号。
+## 任何一招都能被影穿打断（断岳要等刀插进地里以后）；过冲之后的收招那几帧，按方向、空格、J 都能直接打断。
 
 signal died
 signal hp_changed(hp: int, max_hp: int)
@@ -32,7 +34,8 @@ const Level: GDScript = preload("res://level.gd")
 @export var coyote_time: float = 0.09
 
 @export_group("挥刀")
-@export var dash_attack_window: float = 0.15    # 影穿收尾这么久内按 J = 回马（设计稿：0.15 秒）
+@export var dash_attack_window: float = 0.15    # 影穿收尾这么久内按 J：刚穿过的敌人到了身后 = 回马（设计稿：0.15 秒）
+@export var huima_reach: float = 96.0       # 12-18 回马：穿过去的敌人在身后这么多像素以内才回身打它，否则照常往前砍
 @export var riposte_window: float = 0.45    # 架住后这么久内按 J = 反击（穿林）
 @export var plunge_speed: float = 460.0     # 断岳贯落的下坠速度 px/s
 @export var plunge_forward: float = 60.0    # 断岳贯落时往前带的速度 px/s
@@ -59,11 +62,11 @@ const PARRY_CHAIN_CD: Array[float] = [-1.0, 0.12]   # 架住后多久能再架�
 ##   rect2  踏云第二刀的判定框
 ##   dmg    伤害倍数（暂定，待 05 讨论：折竹、断岳 ×1.5，其余 ×1）
 ##   stop   砍中时顿帧几个 tick（设计稿：轻击 3、重击 5）
-##   chain  判定结束后过几个 tick 才能接下一招；-1 = 收尾招，等收完才出下一刀
+##   chain  判定结束后过几个 tick 才能接下一招（12-18：等过冲露出来再接）；-1 = 收尾招，到收招那几帧再按才出下一刀
 ##   next   这一招收招时再按 J 接哪一招
 const BLADE: Dictionary = {
-	"duanshui": {"rect": [0, -50, 64, -8], "dmg": 1.0, "stop": 3, "chain": 3, "next": "nilin"},
-	"nilin": {"rect": [0, -68, 60, -8], "dmg": 1.0, "stop": 3, "chain": 3, "next": "zhezhu"},
+	"duanshui": {"rect": [0, -50, 64, -8], "dmg": 1.0, "stop": 3, "chain": 5, "next": "nilin"},
+	"nilin": {"rect": [0, -68, 60, -8], "dmg": 1.0, "stop": 3, "chain": 5, "next": "zhezhu"},
 	"zhezhu": {"rect": [0, -72, 60, 0], "dmg": 1.5, "stop": 5, "chain": -1},
 	"jinghong": {"rect": [0, -76, 58, -8], "dmg": 1.0, "stop": 4, "chain": -1},
 	"chuanlin": {"rect": [4, -38, 72, -12], "dmg": 1.0, "stop": 5, "chain": -1},
@@ -73,8 +76,8 @@ const BLADE: Dictionary = {
 	"duanyue": {"rect": [-4, -62, 60, 4], "dmg": 1.5, "stop": 5, "chain": -1},
 }
 const TICK: float = 60.0                    # 设计稿的帧数表按 60 fps 写
-## 位移曲线：一帧里的位移在头 1–3 个 tick 走完，第一个 tick 就走掉大半（极致姿势 + 陡峭曲线）
-const ADV_CURVE: Array = [[1.0], [0.7, 1.0], [0.6, 0.9, 1.0]]
+## 位移：12-18 起每帧的位移摊到这一帧的每个 tick 上，先快后慢（1 - (1 - k/n)²）；
+## 补了过程图以后，一大步本来就分到了几帧里（12-17 是头一个 tick 走掉六七成，看着像瞬移）
 const RIPOSTE_MULT: float = 1.5             # 架住后的反击（穿林）
 const PLUNGE_MULT: float = 1.0              # 断岳的倍数已经写在 BLADE 里
 const MAX_HP: Array[int] = [3, 4]
@@ -116,7 +119,8 @@ var _sparks: Array = []                     # {p 世界坐标, v, life, max, col
 var _flash_t: float = 0.0                   # 引线绷亮
 var _move: String = ""                      # 现在这一招（BLADE 的键）
 var _move_mult: float = 1.0                 # 这一招额外的伤害倍数（反击）
-var _mv: Dictionary = {}                    # 每招的时间表：{start 每帧从第几 tick 起, ticks, adv, total, hit [[从, 到]], turn}
+var _mv: Dictionary = {}                    # 每招的时间表：{start 每帧从第几 tick 起, ticks, adv, total, hit [[从, 到]], turn,
+                                            #   at 帧名 → 第几帧, lead 连段接过来时从第几帧放起, free 从第几帧起收招能被走 / 跳 / 再按 J 打断}
 var _mv_t: float = 0.0                      # 这一招打了多久（秒，游戏时间：顿帧、慢镜时跟着慢）
 var _mv_tick: int = 0                       # 这一物理帧是这一招的第几个 tick
 var _mv_frame: int = -1                     # 现在放到第几帧
@@ -127,6 +131,8 @@ var _mv_seg: int = 0                        # 踏云：0 = 第一刀，1 = 第�
 var _hang_t: float = 0.0                    # 踏云砍中后的滞空还剩多久
 var _dash_out: float = 0.0                  # 蹬地突进后的刹车起身还剩多久
 var _dash_atk_t: float = 0.0                # 影穿收尾后还能接回马的时间
+var _dodge_dir: int = 1                     # 12-18 这次影穿往哪边穿
+var _dodge_seen: Dictionary = {}            # 12-18 影穿起步时附近每个敌人在哪边：实例 id → +1 前面 / -1 后面（按影穿方向）
 var _riposte_t: float = 0.0                 # 架住后还能反击的时间
 var _atk_buffer: float = 0.0                # 突进 / 受击硬直里提前按的 J，记这么久
 var _air_used: bool = false                 # 这次腾空已经出过踏云
@@ -175,8 +181,11 @@ func _load_moves() -> void:
 		var a: Dictionary = actor.anims[name]
 		var ticks: Array = a["ticks"]
 		var kinds: Array = a.get("kinds", [])
+		var labels: Array = a.get("labels", [])
 		var start: Array[int] = []
 		var hit: Array = []
+		var at: Dictionary = {}
+		var free: int = ticks.size()
 		var t: int = 0
 		for i: int in range(ticks.size()):
 			start.append(t)
@@ -185,9 +194,21 @@ func _load_moves() -> void:
 				hit.append([t, t + int(ticks[i])])
 			elif k == "land":
 				hit.append([t, t + 2])          # 断岳：只有落地那一下
+			if k == "hit" or k == "land" or k == "over":
+				free = i + 1                    # 判定、过冲都放完了：后面是收招
+			if i < labels.size():
+				at[String(labels[i])] = i
 			t += int(ticks[i])
+		# 12-18 起手多了一张“预备”（从待战走向蓄势）：连段接过来的人已经在动了，从蓄势放起
+		var lead: int = int(at.get("蓄势", 0)) if at.has("预备") else 0
 		_mv[name] = {"start": start, "ticks": ticks, "adv": a.get("adv_px", []), "total": t, "hit": hit,
-			"turn": int(a.get("turn_at", -1))}
+			"turn": int(a.get("turn_at", -1)), "at": at, "lead": lead, "free": free}
+
+
+## 12-18 招里某一帧（按帧名找，帧表里补了过程图以后序号会变）。
+func _at(move: String, label: String) -> int:
+	var at: Dictionary = _mv[move]["at"]
+	return int(at.get(label, -1))
 
 
 ## 旧动作（12-16 的劈 / 撩 / 力劈）收招时身子往回收了几像素，主角就往前挪几像素。九招不走这里（位移写在帧表里）。
@@ -287,6 +308,8 @@ func _busy() -> bool:
 
 
 func do_jump() -> void:
+	if _in_recovery():
+		_end_move()                     # 12-18 收招那几帧可以直接跳走
 	if _busy() or swinging or _parry_pose > 0.0:
 		return
 	if is_on_floor() or _coyote > 0.0:
@@ -311,15 +334,32 @@ func do_attack() -> void:
 			_start_move("tayun")
 		return
 	if _riposte_t > 0.0:
-		# 架住之后：反击。身子已经蓄好了，跳过蓄势那一帧直接贯出去
-		_start_move("chuanlin", RIPOSTE_MULT, 1)
+		# 架住之后：反击。身子已经蓄好了，跳过预备、蓄势，从扑出去那一帧直接贯出去
+		_start_move("chuanlin", RIPOSTE_MULT, _at("chuanlin", "刺·出"))
 		return
 	if _parry_pose > 0.0:
 		return
-	if _dash_atk_t > 0.0:
-		_start_move("huima")            # 影穿收尾：回身横抽，打身后
+	if _dash_atk_t > 0.0 and _passed_enemy():
+		_start_move("huima")            # 影穿真从敌人身边穿过去了：回身横抽，打身后
 		return
-	_start_move(_ground_move("duanshui"))
+	_start_move(_ground_move("duanshui"))   # 没穿过谁（或者穿过的离得太远）：照常往前砍
+
+
+## 12-18 回马的条件（用户定“穿过敌人才回马”）：影穿起步时在前面的敌人，现在到了身后、离得够近。
+func _passed_enemy() -> bool:
+	for e: Node in get_tree().get_nodes_in_group("enemy"):
+		if not e.has_method("hurt_rect") or not e.is_hittable():
+			continue
+		var id: int = e.get_instance_id()
+		if not _dodge_seen.has(id) or int(_dodge_seen[id]) <= 0:
+			continue
+		var r: Rect2 = e.hurt_rect()
+		if r.size.x <= 0.0:
+			continue
+		var behind: float = (position.x - r.get_center().x) * float(_dodge_dir)
+		if behind > 0.0 and behind <= huima_reach:
+			return true
+	return false
 
 
 ## 地面上这一下 J 出哪一招：按住上 = 惊鸿，按住下 = 穿林，跑着 = 掠影，否则是 normal（连段里该出的那一招）。
@@ -334,7 +374,7 @@ func _ground_move(normal: String) -> String:
 
 
 func _start_move(move: String, mult: float = 1.0, from_frame: int = 0) -> void:
-	if not _mv.has(move):
+	if not _mv.has(move) or from_frame < 0:
 		return
 	var a: float = _axis()
 	if a != 0.0 and move != "huima":
@@ -378,9 +418,16 @@ func _end_move() -> void:
 	actor.frozen_pose = -1
 
 
-## 断岳还没到能动的时候（悬停、贯落、落地头 6 个 tick）：这时候影穿也打断不了。
+## 断岳还没到能动的时候（悬停、贯落、落地抡刀、刀插进地里那几个 tick）：这时候影穿也打断不了。
 func _locked_in_move() -> bool:
-	return swinging and _move == "duanyue" and _mv_frame < 4
+	return swinging and _move == "duanyue" and _mv_frame < _at("duanyue", "抽身")
+
+
+## 12-18 收招（过冲之后那几帧）：站在地上时可以被走、跳打断，再按 J 也直接出下一刀，不用干等收完。
+func _in_recovery() -> bool:
+	if not swinging or not is_on_floor():
+		return false
+	return _mv_frame >= int(_mv[_move]["free"])       # 断岳的 free 就是抽身那一帧
 
 
 ## 每个物理帧走一步招式：现在是第几个 tick、该放哪一帧、这一帧把人往前推多少。
@@ -392,19 +439,21 @@ func _step_move(delta: float) -> void:
 	var start: Array = m["start"]
 	var tick: int = int(floor(_mv_t * TICK + 0.001))
 	if _move == "tayun" and _mv_seg == 0:
-		if tick >= int(start[2]) + 1 and tick < int(start[3]) and _combo_queued:
+		var t_rest: int = int(start[_at("tayun", "一·收")])
+		var t_two: int = int(start[_at("tayun", "二·拧")])
+		if tick >= t_rest + 1 and tick < t_two and _combo_queued:
 			# 第一刀收招时又按了一下：接第二刀
 			_combo_queued = false
 			_mv_seg = 1
 			_swing_hit.clear()
-			tick = int(start[3])
+			tick = t_two
 			_mv_t = float(tick) / TICK
-		elif tick >= int(start[3]):
-			tick = int(start[6])            # 没再按：跳过第二刀，直接落下
+		elif tick >= t_two:
+			tick = int(start[_at("tayun", "落下")])   # 没再按：跳过第二刀，直接落下
 			_mv_t = float(tick) / TICK
 			_mv_seg = 1
-	elif _move == "duanyue" and tick >= int(start[3]) and _mv_frame <= 2:
-		tick = int(start[1])                # 还没落地：贯落那两帧来回放
+	elif _move == "duanyue" and _mv_frame < _at("duanyue", "抡") and tick >= int(start[_at("duanyue", "抡")]):
+		tick = int(start[_at("duanyue", "贯落")])   # 还没落地：贯落那两帧来回放
 		_mv_t = float(tick) / TICK
 	if tick >= int(m["total"]):
 		var again: bool = _combo_queued
@@ -419,17 +468,18 @@ func _step_move(delta: float) -> void:
 	if f != _mv_frame:
 		_mv_frame = f
 		actor.show_frame(_move, f)
-		if _move == "jinghong" and f == 1:
+		if _move == "jinghong" and f == _at("jinghong", "爆发"):
 			velocity.y = -rise_speed        # 惊鸿：出刀这一帧人跟着挑起来
 	if int(m["turn"]) >= 0 and f >= int(m["turn"]) and facing == _mv_face:
 		_set_facing(-_mv_face)              # 回马收刀：人转过来面对身后的敌人
 	if _move == "duanyue":
 		return                              # 断岳的位移归悬停 / 贯落的速度管
 	var adv: Array = m["adv"]
-	var n: int = clampi(int(m["ticks"][f]), 1, 3)
+	var n: int = maxi(int(m["ticks"][f]), 1)
 	var k: int = clampi(tick - int(start[f]) + 1, 1, n)
 	var prev: float = float(adv[f - 1]) if f > 0 else 0.0
-	var target: float = lerpf(prev, float(adv[f]), float(ADV_CURVE[n - 1][k - 1]))
+	var u: float = 1.0 - float(k) / float(n)
+	var target: float = lerpf(prev, float(adv[f]), 1.0 - u * u)
 	var dx: float = target - _mv_adv
 	_mv_adv = target
 	if dx > 0.0:
@@ -461,6 +511,15 @@ func do_dodge() -> void:
 	var a: float = _axis()
 	if a != 0.0:
 		_set_facing(int(signf(a)))
+	# 12-18 记下起步时附近的敌人在哪边：收尾时它到了身后，J 才是回马
+	_dodge_dir = facing
+	_dodge_seen.clear()
+	for e: Node in get_tree().get_nodes_in_group("enemy"):
+		if e.has_method("hurt_rect") and e.is_hittable():
+			var r: Rect2 = e.hurt_rect()
+			var dx: float = r.get_center().x - position.x
+			if r.size.x > 0.0 and absf(dx) < 160.0:
+				_dodge_seen[e.get_instance_id()] = 1 if dx * float(facing) > 0.0 else -1
 	_parry_pose = 0.0
 	_parry_out = 0.0
 	_parry_t = -1.0
@@ -499,6 +558,8 @@ func _physics_process(delta: float) -> void:
 	_tick(delta)
 	if control_locked or _dead:
 		return
+	if _in_recovery() and _axis() != 0.0:
+		_end_move()                         # 12-18 收招那几帧按方向：直接走开
 	_step_move(delta)
 	var a: float = _axis()
 	# 出招时不能走（踏云在空中还能左右带一点）
@@ -519,9 +580,9 @@ func _physics_process(delta: float) -> void:
 			_dash_out = 0.2
 			_dash_atk_t = dash_attack_window
 			velocity.x = float(facing) * dodge_speed * 0.3
-	elif swinging and _move == "duanyue" and _mv_frame <= 2:
+	elif swinging and _move == "duanyue" and _mv_frame < _at("duanyue", "抡"):
 		# 断岳：先在空中悬停几帧（猛禽收翼），再斜着贯落
-		velocity = Vector2.ZERO if _mv_frame == 0 else Vector2(float(_mv_face) * plunge_forward, plunge_speed)
+		velocity = Vector2.ZERO if _mv_frame < _at("duanyue", "贯落") else Vector2(float(_mv_face) * plunge_forward, plunge_speed)
 	elif _hurt_t > 0.0 or _dash_out > 0.0:
 		# 硬直 / 突进后前脚刹住：只剩惯性
 		velocity.x = move_toward(velocity.x, 0.0, (900.0 if _dash_out > 0.0 else 500.0) * delta)
@@ -545,12 +606,13 @@ func _physics_process(delta: float) -> void:
 		_set_facing(int(signf(a)))
 	if is_on_floor():
 		_air_used = false
-		if swinging and _move == "duanyue" and _mv_frame <= 2:
-			# 断岳落地：这一下才把刀抡下来（判定只在这一帧）
-			_mv_tick = int(_mv["duanyue"]["start"][3])
+		if swinging and _move == "duanyue" and _mv_frame < _at("duanyue", "抡"):
+			# 断岳落地：这一下才把刀抡下来（先放抡刀那一张，判定只在刀插进地里那一帧）
+			var f_land: int = _at("duanyue", "抡")
+			_mv_tick = int(_mv["duanyue"]["start"][f_land])
 			_mv_t = float(_mv_tick) / TICK
-			_mv_frame = 3
-			actor.show_frame("duanyue", 3)
+			_mv_frame = f_land
+			actor.show_frame("duanyue", f_land)
 			velocity = Vector2.ZERO
 			_burst(position + Vector2(float(_mv_face) * 14.0, -1.0), Palette.c("ground_wet_edge"), 8, 70.0)
 			if fx:
@@ -558,7 +620,7 @@ func _physics_process(delta: float) -> void:
 		elif swinging and _move == "tayun":
 			_end_move()                 # 踏云落地：收招
 			_land_t = 0.2
-		elif swinging and _move == "jinghong" and _mv_frame >= 2:
+		elif swinging and _move == "jinghong" and _mv_frame >= _at("jinghong", "过冲"):
 			_end_move()
 	if swinging:
 		_move_hits()
@@ -683,7 +745,8 @@ func _pose(a: float) -> void:
 func attack_rect() -> Rect2:
 	if BLADE.has(_move):
 		var b: Dictionary = BLADE[_move]
-		return _rect_of(b["rect2"] if (_move == "tayun" and _mv_seg == 1 and _mv_frame >= 3 and _mv_frame <= 5) else b["rect"])
+		var two: bool = _move == "tayun" and _mv_seg == 1 and _mv_frame >= _at("tayun", "二·拧") and _mv_frame < _at("tayun", "落下")
+		return _rect_of(b["rect2"] if two else b["rect"])
 	return _rect_of([0, -50, 64, -8])
 
 
@@ -723,9 +786,17 @@ func _chain_moves() -> void:
 				_air_used = true
 				_start_move("tayun")
 		return
-	if int(b["chain"]) < 0 or after < int(b["chain"]) or not is_on_floor():
+	if not is_on_floor():
 		return
-	_start_move(_ground_move(String(b.get("next", "duanshui"))))
+	if int(b["chain"]) < 0:
+		if _in_recovery():
+			_end_move()                     # 12-18 收尾招收招时再按：不等收完，直接从头起一套
+			do_attack()
+		return
+	if after < int(b["chain"]):
+		return
+	var nxt: String = _ground_move(String(b.get("next", "duanshui")))
+	_start_move(nxt, 1.0, int(_mv[nxt]["lead"]) if _mv.has(nxt) else 0)
 
 
 func _hit_in(r: Rect2, base_dmg: float, stop_ticks: int = 3) -> void:
