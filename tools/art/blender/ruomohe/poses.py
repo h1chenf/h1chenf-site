@@ -169,6 +169,7 @@ class Poser:
 
 def apply(P, spec):
     P.reset()
+    P.obj.rotation_euler = (0.0, 0.0, math.radians(spec.get("yaw", 0.0)))     # 真 3D 转身（绕竖轴），回身扫腿用
     P.body(spec.get("hips", (-0.12, 1.85)), spec.get("torso", 92.97))
     for n in ("spine", "chest"):
         if n in spec:
@@ -277,7 +278,8 @@ POSES = {
 }
 
 
-def render(sc, out, names):
+def render(sc, out, names, table=None):
+    POSES = table or globals()["POSES"]
     x0, x1, z0, z1 = VIEW
     w, h = x1 - x0, z1 - z0
     crane._ortho(sc, ((x0 + x1) / 2, 0, (z0 + z1) / 2), max(w, h), (round(w * PX_PER_M), round(h * PX_PER_M)))
@@ -294,7 +296,8 @@ def render(sc, out, names):
         box = [round(min(xs), 2), round(min(zs), 2), round(max(xs), 2), round(max(zs), 2)]
         ob.evaluated_get(dg).to_mesh_clear()
         kp = P.keypoints()
-        meta["poses"][name] = {k: v for k, v in spec.items() if k in ("title", "note", "hero", "fx", "eave", "ghost")}
+        meta["poses"][name] = {k: v for k, v in spec.items()
+                               if k in ("title", "note", "hero", "fx", "eave", "ghost", "mirror", "hide", "fade", "top", "pan")}
         meta["poses"][name].update(keypoints=kp, bbox=box)
         print(name, "tip", kp["tip"], "head", kp["head"], "knees", kp["kneeF"], kp["kneeB"], "bbox", box, flush=True)
         crane._render(sc, os.path.join(out, name + ".png"))
@@ -302,6 +305,14 @@ def render(sc, out, names):
 
 
 def main():
+    """blender-py poses.py 输出目录 [--table poses2] [姿势名 ...]   --table：姿势表换成另一个模块里的 POSES（鹤舞版在 poses2.py）"""
+    args = sys.argv[1:]
+    POSES = globals()["POSES"]
+    if "--table" in args:
+        i = args.index("--table")
+        POSES = __import__(args[i + 1]).POSES
+        del args[i:i + 2]
+    sys.argv = sys.argv[:1] + args
     out = os.path.abspath(sys.argv[1])
     names = sys.argv[2:] or list(POSES)
     os.makedirs(out, exist_ok=True)
@@ -311,7 +322,7 @@ def main():
         old = json.load(open(os.path.join(out, "poses.json")))["poses"]
     else:
         old = {}
-    render(sc, out, names)
+    render(sc, out, names, POSES)
     if old:                       # 只重出了几个姿势：把其它姿势的记录并回去
         meta = json.load(open(os.path.join(out, "poses.json")))
         for k, v in old.items():
