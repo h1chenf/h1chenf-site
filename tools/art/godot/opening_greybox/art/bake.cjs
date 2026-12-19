@@ -1,0 +1,459 @@
+// 烛城 | Procedural pixel layers. Run "node art/bake.cjs" to rebuild, no npm modules.
+// All painting is in 640-wide camera pixels. Positive Y points down.
+const fs=require('node:fs'), zlib=require('node:zlib'), path=require('node:path');
+const {sin,cos,floor:F,round:R,abs:A,min,max,pow,exp,sqrt}=Math;
+const clamp=(n,a=0,b=1)=>min(b,max(a,n)), mix=(a,b,t)=>a+(b-a)*t;
+let seed=15921;
+const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+const ri=(a,b)=>F(a+rnd()*(b-a+1));
+function hash(x,y){let k=Math.imul(x,374761393)+Math.imul(y,668265263);k=Math.imul(k^(k>>>13),1274126177);return ((k^(k>>>16))>>>0)/4294967296;}
+const smooth=t=>t*t*(3-2*t);
+function n(x,y){let a=F(x),b=F(y),u=smooth(x-a),v=smooth(y-b);return mix(mix(hash(a,b),hash(a+1,b),u),mix(hash(a,b+1),hash(a+1,b+1),u),v)}
+function fb(x,y){return n(x,y)*.49+n(x*2.2+11,y*2.2)*.25+n(x*4.8,y*4.8+9)*.14+n(x*11,y*11)*.08+n(x*24,y*24)*.04}
+let W,H,data;
+function init(w,h){W=w;H=h;data=Buffer.alloc((4*w+1)*h)}
+const hex=h=>[h>>16,h>>8&255,h&255], tint=(a,b,t)=>a.map((v,i)=>mix(v,b[i],t)), shade=(a,s)=>a.map(v=>v+s);
+function px(x,y,c,o=255){
+ x=R(x);y=R(y); if(x<0||x>=W||y<0||y>=H)return;
+ let i=y*(W*4+1)+1+x*4;
+ data[i]=clamp(R(c[0]),0,255);data[i+1]=clamp(R(c[1]),0,255);data[i+2]=clamp(R(c[2]),0,255);data[i+3]=clamp(R(o),0,255)
+}
+function rect(x,y,w,h,c,o){for(let a=0;a<w;a++)for(let b=0;b<h;b++)px(x+a,y+b,c,o)}
+function line(x,y,u,v,c,o){let l=max(1,A(R(x)-R(u)),A(R(y)-R(v)));for(let i=0;i<=l;i++)px(mix(x,u,i/l),mix(y,v,i/l),c,o)}
+function poly(p,c,o){
+ let yy=p.map(q=>q[1]);
+ for(let y=F(min(...yy));y<=max(...yy);y++){
+  let cuts=[];
+  for(let i=0;i<p.length;i++){
+   let [u,v]=p[i],[x1,y1]=p[(i+1)%p.length];
+   if((v>y)!=(y1>y))cuts.push(R(mix(u,x1,(y-v)/(y1-v))))
+  }
+  cuts.sort((a,b)=>a-b);for(let i=0;i<cuts.length;i+=2)line(cuts[i],y,cuts[i+1],y,c,o);
+ }
+}
+function ellipse(x,y,w,h,c,o){for(let i=-h;i<=h;i++){let l=R(w*sqrt(1-i*i/h/h));line(x-l,y+i,x+l,y+i,c,o)}}
+function u32(a){let b=Buffer.alloc(4);b.writeUInt32BE(a>>>0);return b}
+function chunk(id,b){let d=Buffer.concat([Buffer.from(id),b]);let c=-1;for(let v of d){c^=v;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0)}return Buffer.concat([u32(b.length),d,u32(~c)])}
+function save(name){
+ let h=Buffer.concat([u32(W),u32(H),Buffer.from([8,6,0,0,0])]);
+ fs.writeFileSync(path.join(__dirname,name+'.png'),Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),chunk("IHDR",h),chunk("IDAT",zlib.deflateSync(data,{level:9})),chunk("IEND",Buffer.alloc(0))]));
+}
+const mist=hex(0x88939b), slate=hex(0x50545b), ink=hex(0x22252b), warm=hex(0xfabe61);
+init(800,360);
+for(let x=0;x<W;x++)for(let y=0;y<H;y++){
+ let v=fb(x/155+12,y/81+19),g=fb(x/110+49,(y+x*.09)/36+4);
+ let light=exp(-(((x-536)/208)**2+((y-100)/110)**2));
+ let strata=clamp((v-.52)*3.3+.47+light*.52+y/205);
+ let z=clamp(.06+.37*strata+.36*light+.28*y/145+.72*(g-.53)-.46*(1-strata)+.1*(n(x/5,y/80)-.5),0,1);
+ z=clamp(z+.19*(fb((x+y*.51)/69,32)-.43));
+ px(x,y,tint(hex(0x515868),hex(0x8b9399),R(z*14)/14))
+}
+save('cloudlight');
+init(1000,256);
+for(let x=0;x<W;x++)for(let y=0;y<H;y++){
+ const v=fb(x/166+71,y/30+8),k=fb(x/51+9,y/14+12);
+ const mask=1-A(y-129+34*(v-.48)+14*(k-.48))/21;
+ let alpha=clamp((mask+.8*(v-.61)+.5*(k-.55))*1.1)*.76;
+ if(alpha>.05)px(x,y,[153,155,159],R(alpha*14)*16);
+}
+save('veil');
+function fir(x,y,h,c){line(x,y,x,y-h,c);for(let i=1;i<h;i++){let w=R(i*(.05+rnd()*.14));line(x-w,y-h+i+1,x+w,y-h+i,c)}}
+function hamlet(x,y,s=1){
+ const dark=hex(0x41464d),face=hex(0x656973);
+ for(let j=0;j<8;j++){
+ let u=R(x+ri(-23,23)*s),v=y+ri(-2,4),k=R(ri(3,7)*s);
+ rect(u-k+1,v,k*2-1,5*s,face);
+ poly([[u-k-2,v],[u-k+2,v-3*s],[u+k-2,v-3*s],[u+k+2,v],[u+k,v+1],[u-k,v+1]],dark);
+ rect(u-k+1,v+1,2,5*s,dark);
+ if(rnd()<.45)px(u+1,v+2,hex(0xb6a083));
+ }
+}
+function hills(id,w,profile,base,rough,trees,terraces){
+ init(w,360);
+ let heights=[],a=1;
+ for(let x=0;x<w;x++){
+  while(profile[a][0]<x)a++;
+  let [x0,h0]=profile[a-1],[x1,h1]=profile[a];
+  let t=(x-x0)/(x1-x0);
+  let top=mix(h0,h1,mix(t,smooth(t),.46))+rough*(fb(x/48,20+id)-.5)+rough*.35*(n(x/4,id)-.5);
+  heights.push(R(top));
+  const b=hex(base);
+  let tree=rnd()<.52?ri(2,trees):0;
+  let trunkTone=tree?ri(-5,4):0;
+  let fv=fb(x/96+23*id,(top+x*.16)/26),fu=fb(x/62,top/9);
+  let air=(y,d)=>clamp((id==1?.40:(id==2?.15:.09))+(id<4?(y-150-id*15)/99:d/100)+.82*(fv-.5)+.15*(fu-.5),id==1?.31:.04,.88);
+  if(tree)fir(x,top+2,tree,tint(shade(b,trunkTone),mist,air(top,0)));
+  for(let y=R(top);y<H;y++){
+   let d=y-top, v=fb(x/29+id*11,(y+x*.24)/74),a1=fb(x/96+23*id,(y+x*.16)/26);
+   let fog=clamp(air(y,d)+.97*(a1-fv)+.17*(fb(x/62,y/9)-fu),id==1?.29:.04,.90);
+   let rock=R(3*(v-.5)+.7*(n(x/3,y/26)-.5))*4;
+   let c=shade(b,rock+R((a1-.5)*4)*3);
+   if(terraces){
+     let ledge=(y-3*sin(x/48+id)-.12*x+10*n(x/85,y/83))%8;
+     if(ledge>=0&&ledge<1.4&&d>6&&v>.34)c=shade(c,8+5*R(v));
+     if(ledge>=2&&ledge<3&&d>5)c=shade(c,-5);
+   }
+   px(x,y,tint(c,mist,R(fog*17)/17))
+  }
+ }
+ if(terraces)for(let x of (id==4?[117,334,392,676,857,939]:[213,278,535,692,721,1041,1104]))hamlet(x,heights[x]+2,id==4?.74:1);
+ save('karst'+id)
+}
+// Hand-placed negative space behind the eye of the needle and the exit view.
+hills(1,760,[[0,125],[33,98],[47,103],[65,131],[80,108],[89,112],[103,157],[138,175],[152,137],[170,110],[182,112],[197,142],[213,130],[228,165],[247,158],[254,123],[267,98],[281,96],[285,112],[298,151],[326,163],[338,119],[348,121],[357,145],[383,137],[399,176],[423,172],[433,146],[445,143],[464,168],[487,151],[497,155],[520,165],[544,170],[565,135],[581,140],[589,162],[601,123],[611,109],[626,103],[652,152],[710,70],[760,88]],0x555962,19,3,false);
+hills(2,830,[[0,112],[62,100],[94,154],[127,171],[151,193],[192,172],[212,133],[235,126],[253,160],[272,158],[304,195],[332,196],[357,175],[377,181],[399,153],[417,174],[438,175],[470,202],[515,208],[547,189],[587,201],[623,172],[645,163],[658,143],[666,144],[678,124],[702,135],[720,170],[742,151],[777,100],[830,140]],0x4b5159,22,6,false);
+hills(3,920,[[0,130],[54,149],[100,172],[162,184],[192,203],[271,167],[308,174],[340,202],[360,191],[422,217],[476,222],[543,222],[568,180],[587,188],[622,213],[659,230],[711,213],[743,196],[775,198],[850,155],[920,103]],0x454a51,17,8,false);
+hills(4,1020,[[0,219],[92,192],[177,207],[222,216],[297,191],[368,217],[432,231],[504,222],[598,243],[659,238],[731,249],[809,231],[848,207],[922,236],[1020,166]],0x494e55,11,5,true);
+hills(5,1190,[[0,184],[109,202],[201,229],[257,222],[352,254],[460,262],[545,223],[642,246],[704,254],[802,282],[884,293],[945,283],[1013,231],[1066,209],[1180,185],[1190,188]],0x42484e,12,9,true);
+
+
+// Walkable slate. R: value, G: puddle coverage, B: broken specular, A: cutout.
+const floorY=x=>R(300-46*clamp((x-1236)/80)-34*clamp((x-2138)/50));
+init(3712,196);
+let slabs=[];
+for(let i=0;i<7;i++){
+ let row=[],u=-ri(0,55);
+ while(u<3850){row.push([u,ri(31,64),ri(-4,4)]);u+=ri(31,76)}
+ slabs.push(row)
+}
+for(let x=0;x<W;x++){
+ let h=floorY(x), steps=h!=300&&h!=254&&h!=220,bridge=x>=1711&&x<1944;
+ for(let d=-5;d<94;d++){
+  let y=h-200+d;
+  const deep=d>29, v=fb(x/35,y/19),k=n(x/9,y/2.3),l=fb(x/51,y/5.1);
+  let row=clamp(F((d+6+(v-.5)*2)/12),0,6);
+  let p=x+d*.36+v*3+2*k;
+  let tile=slabs[row].findLast(a=>a[0]<=p)||slabs[row][0];
+  let dx=p-tile[0],dy=(d+6+(v-.5)*2)%12;
+  let joint=dx<1.4||dy<1.3||dx+dy<4.2;
+  let value=tile[1]+6+(v-.5)*20+R((k-.5)*2)*5;
+  let wet=clamp((l*.55+v*.45-.4)*4),glint=0;
+  if(joint){value=29;wet*=.16}
+  if(!joint&&(dx<2.2||dy<2.4))value+=15;
+  if(l>.62&&k>.45)glint=ri(55,129);
+  if(deep){
+   let t=(x+F(d/18)*17+R(v*5))%43;
+   value=37+R((v-.5)*23)+R((k-.5)*8)+tile[2];
+   if(t<2||v<.32)value-=10;
+   wet=0;glint=0;
+  }
+  if(d==29||d==30){value=45+k*34;glint=0;wet=0}
+  if(bridge){
+   if(d>12)continue;
+   value=39+v*27+(x%14==0?-18:0);wet*=.29;glint=0
+  }
+  if(steps){
+    let t=(x<1600?x-1236:x-2138)%7;
+    value=R(39+v*23)+(t==0?20:0);
+    wet*=.17;glint=0;
+  }
+  if(d<0){value=40+v*28;wet=0;glint=0}
+  if(steps){
+    let r=x<1600?x-1236:x-2138, span=x<1600?80:50,fall=x<1600?46:34, count=x<1600?10:8;
+    let dy=R(r*fall/span)-R(R(r*count/span)*fall/count);
+    let st=d-dy;
+    value=st<0?58:st==0?147:st<3?74:st<6?38:st<11?49:31+(st>24?-5:1);
+    if(st>2 && (R(r*count/span)%2))value+=7;
+    if(st>12&&k>.62)value+=6;
+    if(st<0&&d<-2)continue;
+    px(x,y,[value,0,0]);continue;
+  }
+  if(d==0){value=120+R(v*28+k*9);glint=0;wet=0}
+  if(d==1){value=67+R(v*13);glint=0}
+  if(x>3412&&d<max(-5,(x-3412)*.3-14+(v-.5)*25))continue;
+  px(x,y,[value,wet*255,glint],d<0?R((d+6)*38):255);
+ }
+}
+save("paving");
+
+// Dressed timber and slate. World coordinates, in front of architecture but behind the actor.
+init(3712,420);
+const bark=hex(0x332a26),oak=hex(0x604437),edge=hex(0x906048), iron=hex(0x393a3a);
+function cluster(x,y,r,c,lit,alpha=255){
+ for(let i=0;i<r*2;i++){
+  let u=x+ri(-r,r),v=y+ri(-.36*r,.36*r);
+  let k=ri(1,4);rect(u,v,k,ri(1,3),shade(c,ri(-4,3)),alpha);
+  if(rnd()<.4)line(u,v-1,u+ri(0,k-1),v-1,lit,alpha);
+ }
+}
+function moss(x,y,l,amt=1){
+ for(let i=0;i<l;i+=ri(2,6)){
+  let k=n((x+i)/14,y/16);
+  if(k<.32)continue;
+  let v=R(y-k*2);
+  cluster(x+i,v,ri(2,6),hex(0x434837),hex(0x626345));
+  if(rnd()<.22*amt){
+   let u=x+i;
+   for(let j=0;j<k*ri(7,24)*amt;j++){
+    u+=ri(-1,1);px(u,v+j,hex(0x343b33));
+    if(rnd()<.42)rect(u-1,v+j,ri(1,4),2,hex(0x4a503a));
+   }
+  }
+ }
+}
+function grass(x,y,h,dark=false){
+ let c=hex(dark?0x141719:0x3e463d),hi=hex(dark?0x323737:0x686d56);
+ for(let i=0;i<14;i++){
+  let s=ri(-7,7),u=x+ri(-4,4),k=ri(2,h),v=y+ri(-2,2);
+  let tip=u+s+R(k*.25);
+  line(u,v,u+s*.4,v-k*.7,c);line(u+s*.4,v-k*.7,tip,v-k,rnd()<.27?hi:c);
+  if(rnd()<.1)line(tip,v-k,tip+1,v-k-3,hi)
+ }
+}
+function cord(x,y,u,v,d,c){
+ for(let i=x;i<=u;i++){let t=(i-x)/(u-x);px(i,mix(y,v,t)+4*t*(1-t)*d,c)}
+}
+function lamp(x,y,s=1){
+ const paper=hex(0x9a978b);
+ if(x>2500){line(x-26,211,x-26,y-18,iron);line(x-26,y-17,x+2,y-20,iron);line(x,y-20,x,y-8,iron)}
+ line(x,y-13,x,y-7,iron);rect(x-4,y-8,9,2,bark);
+ ellipse(x,y,7,7,hex(0x484342));
+ for(let i=-6;i<7;i++){
+  let k=R(6*sqrt(1-i*i/55));
+  line(x-k,y+i,x+k,y+i,shade(paper,-24-A(i)*3));
+  line(x+1,y+i,x+k-1,y+i,shade(paper,-A(i)*3));
+  if(i%3==0)line(x-k,y+i,x+k,y+i,hex(0x656160));
+ }
+ rect(x-3,y+7,7,2,bark);line(x,y+9,x,y+13,hex(0x8b7760));rect(x-1,y+12,3,4,hex(0x695c4f));
+}
+function eave(x,y,w){
+ rect(x,y,w,3,hex(0x1b1a1d));line(x,y,x+w,y,hex(0x453c37));
+ for(let i=x;i<x+w-3;i+=ri(6,11)){
+  let k=ri(2,5);rect(i,y+1,k,ri(2,4),hex(0x242124));
+  if(rnd()<.38)line(i,y,i+k,y,hex(0x62574d));
+  if(rnd()<.18)line(i,y+4,i,y+ri(6,10),hex(0x81817b),152)
+ }
+}
+for(const [x,y,w] of [[4,97,249],[698,94,240],[936,101,231],[1331,174,137],[1555,138,75],[1663,166,323],[1972,94,179],[2189,54,141],[2340,111,134]]){
+ eave(x,y,w);
+ for(let j=0;j<w/40;j++){
+  let u=x+ri(3,w-22);
+  let h=ri(4,22);
+  for(let k=0;k<h;k++){
+   if(rnd()<.48)line(u+R(k*.14),y-k-1,u+ri(1,4)+R(k*.14),y-k-1,hex(0x687079),ri(38,97));
+  }
+ }
+ moss(x+ri(5,18),y-2,R(w*.29));moss(x+R(w*.72),y-2,R(w*.19));
+}
+for(let [x,y] of [[187,115],[877,112],[1106,116],[1195,214],[2567,133],[2867,133],[3257,133]])lamp(x,y);
+for(let [x,y,w] of [[26,175,203],[730,168,176],[945,184,200],[1987,158,139]]){
+ rect(x,y-2,w,5,bark);
+ line(x,y-2,x+w,y-2,hex(0x796557));line(x,y+3,x+w,y+3,ink);
+ for(let i=x+2;i<x+w;i+=ri(22,32)){
+  rect(i,y-4,6,9,iron);rect(i,y-3,5,6,hex(0x483c31));px(i+2,y-1,edge)
+ }
+ moss(x+R(w*.65),y-2,34,.5);
+}
+// Brass oil lamp in the open half of the lattice window.
+rect(104,190,43,42,bark);rect(108,193,35,33,hex(0x432c20));
+for(let j=0;j<32;j++)for(let i=0;i<33;i++){
+ let glow=clamp(1-Math.hypot(i-20,j-19)/26);
+ px(109+i,194+j,tint(hex(0x754223),hex(0xffc567),F(glow*10)/10))
+}
+for(let i=0;i<3;i++){
+ rect(109+i*6,194,2,33,bark);rect(109,199+i*10,13,2,bark);
+}
+rect(103,227,46,4,oak);line(104,227,148,227,hex(0xc48646));
+rect(125,224,12,3,bark);ellipse(131,222,5,2,hex(0x8a5324));
+line(128,221,134,221,warm);rect(129,218,5,3,oak);
+for(let i of [-1,1]){line(131+i*4,217,131+i*3,212,warm);line(131+i*3,212,131+i*2,208,warm)}
+ellipse(131,216,2,3,hex(0xffe596));line(131,212,131,217,hex(0xfff6d9));
+poly([[144,193],[155,187],[155,229],[144,226]],bark);
+for(let i=145;i<155;i+=4)line(i,194,i,226,oak);
+line(144,192,144,227,edge);line(105,189,146,189,edge);
+for(let x of [94,158,213,733,793,900,960,1057,1130]){
+ let v=x<230?180:x<919?172:188;
+ rect(x,v,6,62,hex(0x312824),206);line(x+5,v,x+5,v+60,x<195?edge:hex(0x5d5146));
+ for(let i=0;i<6;i++){let h=ri(v,v+49);line(x+ri(1,4),h,x+3,h+ri(2,9),oak,164)}
+ rect(x-1,v-2,8,6,iron);px(x+2,v,edge);
+}
+// Dark stains run down the back lip of the street. Moss collects at wet joints.
+for(let x=0;x<3460;x++){
+ let y=floorY(x);
+ if(y!=220&&y!=254&&y!=300||x>1710&&x<1944)continue;
+ let k=fb(x/28,50);
+ line(x,y-2,x,y-2-R(k*6),hex(0x242729),70+R(k*61));
+ if(x>320&&x<693||x>2496&&x<3400){
+  let top=y-8-R(k*15);
+  if(n(x/27,2)>.4){
+   line(x,top,x,y-6,shade(hex(0x43474b),R(n(x/7,22)*9-4)),241);
+   if(rnd()<.62)px(x,top,hex(0x656969));
+   if(rnd()<.06)cluster(x,top,ri(2,5),hex(0x45493d),hex(0x585c48))
+  }
+ }
+}
+function trunk(x,y){
+ ellipse(x+14,y-1,20,2,hex(0x313336),180);
+ rect(x,y-18,29,18,hex(0x3a3531));
+ rect(x+1,y-17,26,15,hex(0x614e3c));rect(x+2,y-17,24,3,hex(0x7b654b));
+ for(let u=2;u<26;u+=3)line(x+u,y-13,x+u,y-3,hex(0x493e34));
+ for(let v=2;v<13;v+=3)line(x+1,y-v,x+26,y-v,hex(0x57483b));
+ rect(x+4,y-18,2,18,iron);rect(x+22,y-18,2,18,iron);
+ for(let i of [-1,1]){let u=x+14;for(let k=0;k<2;k++)line(u-6*i+k,y-17,u+6*i+k,y-4,hex(0x9a9281))}
+ moss(x+2,y-17,9,.35)
+}
+for(let x of [42,97,171,207,249,742,814,884,968,979,1095,2318])trunk(x,floorY(x)-5);
+for(let [x,w] of [[60,39],[181,40],[236,20],[381,24],[531,42],[613,68],[744,25],[839,41],[946,57],[1115,42],[1200,21],[1469,26],[1604,29],[2000,19],[2302,32],[2444,49],[2519,69],[2632,63],[2743,60],[2881,41],[2986,37],[3034,51],[3142,30],[3272,46],[3381,52],[3450,106]]){
+ let y=floorY(x);
+ moss(x,y-5,w,.22);
+ for(let j=0;j<w/16;j++)grass(x+ri(0,w),y-6,ri(6,17));
+}
+// Indigo dye cloth on the drying beam, and memorial slips hanging in the covered bridge.
+cord(1454,103,1547,117,7,iron);
+for(let [x,y,k] of [[1476,112,77],[1503,116,61]]){
+ poly([[x,y],[x+19,y+3],[x+18,y+k],[x+1,y+k-1]],hex(0x354353));
+ for(let i=0;i<19;i++){
+  let u=x+i,v=y+k+R(sin(i*.45)*2);
+  line(u,y+R(i*.17),u,v,shade(hex(0x354153),R(8*sin(i*.79))));
+  px(u,v-6,hex(0x686c70));px(u,v-3,hex(0x686c70))
+ }
+}
+for(let x=1719;x<=1938;x+=ri(4,8)){
+ let v=ri(170,181);
+ line(x,168,x,v,hex(0x39322e));rect(x-1,v,3,ri(5,12),shade(hex(0x837463),ri(-17,11)));
+ line(x,v+2,x,v+4,hex(0x504036))
+}
+// Broken up runoff marks and creepers on the projections.
+seed=55160;
+for(let [x,y,h] of [[53,95,55],[203,96,33],[709,94,57],[732,94,30],[1155,101,45],[1341,172,30],[1635,140,35],[1958,167,40],[2112,92,49],[2320,54,46],[2449,108,35]]){
+ for(let j=0;j<8;j++){
+  let u=x+ri(-12,11),l=ri(5,h);
+  for(let i=0;i<l;i++){
+   u+=ri(-1,1)*.62;
+   px(u,y+i,hex(0x2a302b));
+   if(rnd()<.3){
+    let s=rnd()<.5?-1:1;
+    line(u,y+i,u+3*s,y+i+2,hex(0x4d5236));
+    line(u+s,y+i+1,u+2*s,y+i+3,hex(0x393d2c));
+    if(rnd()<.18)px(u+s*3,y+i+2,hex(0x7c7e53));
+   }
+  }
+ }
+}
+for(let [x,y,w,h] of [[32,17,189,72],[730,12,172,76],[975,27,130,69],[1351,132,88,37],[2008,29,104,57],[2362,67,69,39]]){
+ for(let i=0;i<w;i+=ri(12,22)){
+  let u=x+i,v=y+ri(2,h-7);
+  for(let k=0;k<ri(3,8);k++){
+   let p=u+ri(-5,9),q=v+ri(-4,5);
+   line(p,q,p+ri(1,5),q,hex(0x666e70),ri(45,110));
+  }
+ }
+}
+// Rain-soaked side braces beneath the lowest balconies.
+for(let [x,w] of [[29,175],[732,166],[954,176]]){
+ let y=245;
+ rect(x,y,w,4,hex(0x473e37));
+ for(let p of [x,x+R(w/2),x+w]){
+  rect(p-3,y,7,43,hex(0x414142));rect(p+2,y,2,36,hex(0x5c5249));
+  rect(p-6,286,13,7,hex(0x484949));
+  line(p-6,286,p+5,286,hex(0x6b6b61));
+  for(let s of [-1,1])if(p+s>x&&p+s<x+w){
+   for(let k=0;k<4;k++)line(p,y+28+k,p+38*s,y+k,hex(0x484643))
+  }
+ }
+}
+// High rain porches. Posts terminate on stone shoes. The timber jamb at 68 is the left collision stop.
+function post(x,y,b,w,glow){
+ const wood=hex(0x322928);
+ rect(x,y,w,b-y,wood);
+ for(let i=0;i<w;i++)line(x+i,y,x+i,b,shade(wood,ri(-8,13)));
+ for(let i=0;i<w*4;i++){
+  let u=x+ri(1,w-1),v=ri(y,b-11);
+  line(u,v,u,v+ri(1,10),glow?edge:oak,ri(51,151));
+ }
+ line(x+w-1,y,x+w-1,b,glow?edge:oak);
+ for(let v of [y+8,b-51,b-14]){
+  rect(x-3,v,w+6,8,hex(0x513b2d));rect(x-2,v+2,w+4,5,hex(0x634839));
+  line(x-3,v,x+w+2,v,glow?edge:oak);
+  for(let u of [x,x+w-2]){rect(u,v+3,2,2,bark);px(u,v+3,hex(0x9b7250))}
+ }
+ poly([[x-4,b-12],[x+w+3,b-12],[x+w+6,b],[x-6,b]],hex(0x353536));
+ rect(x-4,b-12,w+6,3,hex(0x585453));
+ moss(x-4,b-11,w+6,.25)
+}
+function porch(x,y,len,fall){
+ let tip=x+len, by=y+fall;
+ poly([[x,y+2],[tip-4,by+1],[tip-8,by+10],[x,y+48]],hex(0x211e20));
+ for(let t=0;t<len-2;t+=12){
+  let v=y+fall*t/len;
+  rect(x+t,v+1,6,ri(10,15),hex(0x302828));line(x+t,v+3,x+t,v+10,oak)
+ }
+ for(let i=0;i<10;i++)line(x,y+95+i,x+len*.52,y+20+i,shade(bark,i*1.1));
+ line(x,y+95,x+len*.52,y+20,edge);
+ for(let j=0;j<=7;j++)line(x,y+43+j,tip-14,by+6+j,shade(bark,-j));
+ for(let j=-4;j<=4;j++)line(x,y+j,tip,by+j,shade(oak,-13+j));
+ for(let j=0;j<3;j++){
+  let v=y-29+j*10,k=fall/len;
+  for(let i=0;i<len-4;i+=ri(10,16)){
+   let u=x+i,l=ri(10,18),b=v+i*k;
+   let c=shade(hex(0x343640),ri(-8,7));
+   poly([[u,b],[u+l,b+k*l],[u+l+7,b+k*l+10],[u+6,b+10]],c);
+   line(u+6,b+10,u+l+8,b+10+k*l,hex(0x22232b));
+   if(rnd()<.65)line(u+6,b+9,u+ri(8,16),b+10,hex(0x636570));
+  }
+ }
+ for(let i=6;i<len;i+=ri(2,6)){
+  let u=x+i,v=y+i*fall/len-2;
+  if(n(i/20,6)>.47)cluster(u,v,4,hex(0x474731),hex(0x676541));
+  if(rnd()<.3)px(u,v+5,hex(0x9f9d8a))
+ }
+}
+porch(204,66,158,38);
+post(198,70,298,12,true);post(50,33,298,14,true);
+for(let i=0;i<6;i++)line(59,244+i,206,244+i,shade(bark,i*2));
+line(60,244,206,244,edge);
+porch(1141,88,96,24);
+post(1136,94,296,10,false);
+for(let x of [1690,1944]){rect(x,231,7,17,hex(0x484346));line(x,231,x+6,231,hex(0x74716b))}
+for(let x of [2541,2841,3231]){
+ rect(x-4,204,10,10,hex(0x44474a));line(x-3,204,x+4,204,hex(0x656667));moss(x-2,205,5,.2);
+}
+// Break down the regular parapet with slate joints.
+for(let x=2510;x<3410;x+=ri(22,44)){
+ let y=ri(193,206);
+ if(rnd()<.35)continue;
+ let w=ri(10,34);
+ poly([[x,y+4],[x+2,y],[x+w-3,y-1],[x+w,y+2],[x+w,214],[x,214]],hex(0x46494d));
+ line(x+2,y,x+w-4,y-1,hex(0x626366));line(x+w-1,y+1,x+w,212,hex(0x36393d));
+ for(let i=0;i<5;i++)rect(x+ri(2,w-4),y+ri(2,7),ri(1,4),2,hex(0x505256));
+ if(rnd()<.6)moss(x+2,y+1,w-5,.35)
+}
+save("trim");
+seed=739;
+
+// Near silhouettes: wind-pruned pine and weathered corners. Keep out of the play band.
+init(3980,508);
+const deep=hex(0x111318),leaf=hex(0x181a1b),top=hex(0x242829);
+function bough(x,y,a,len,w,depth){
+ let u=R(x+cos(a)*len),v=R(y+sin(a)*len),s=sin(a)*w,t=cos(a)*w;
+ poly([[x-s,y+t],[x+s,y-t],[u+s*.6,v-t*.6],[u-s*.6,v+t*.6]],deep);
+ line(x,y,u,v,deep);
+ if(w>3)line(x+s,y-t,u+s*.55,v-t*.56,top);
+ if(depth){
+  bough(u,v,a+ri(-26,30)*.012,len*(.61+.25*rnd()),max(.4,w*.63),depth-1);
+  bough(u,v,a+(rnd()>.5?1:-1)*(.32+.46*rnd()),len*(.54+.23*rnd()),max(.4,w*.46),depth-1);
+ }else{
+  for(let j=0;j<4;j++){
+   let h=u+ri(-12,12),k=v+ri(-5,5);
+   ellipse(h,k,8,3,deep);cluster(h,k,ri(6,11),rnd()<.45?leaf:deep,top);
+   for(let i=0;i<7;i++)line(h+ri(-7,7),k,h+ri(-13,13),k-ri(2,7),leaf);
+  }
+ }
+}
+bough(107,65,.18,86,12,5);
+bough(102,50,.44,61,7,4);
+bough(1033,0,.39,98,14,5);
+bough(1322,20,2.92,76,8,4);
+bough(2635,-30,.37,107,12,5);
+bough(2777,0,.47,62,6,4);
+bough(3980,-24,2.71,48,8,4);
+bough(3980,12,3.05,37,6,4);
+for(let [x,y,w] of [[-10,412,290],[516,419,215],[850,418,340],[1560,367,251],[2004,367,220],[2480,333,280],[2915,337,209],[3325,337,312],[3710,345,300]]){
+ poly([[x,y+73],[x+w,y+73],[x+w,y],[x+w*.61,y-14],[x+w*.36,y-8],[x,y]],deep);
+ for(let i=x;i<x+w;i+=ri(3,9)){
+  let v=R(y+12+9*sin(i/34)+sin(i/6)*3);
+  ellipse(i,v+14,ri(6,14),16,leaf);
+  if(rnd()<.36)grass(i,v+4,ri(8,23),true)
+ }
+}
+save('canopy');
