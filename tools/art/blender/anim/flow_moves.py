@@ -40,13 +40,13 @@ HF_SPIN = P(spine=62, chest=54, neck=66, head=82, twist=20, hip_twist=0, support
             thigh_f=-36, shin_f=-126, thigh_n=-150, shin_n=-160, foot_n=-60,
             root=(0.0, 0.0), **OFF_GUARD)
 # 斩：右脚落成弓步，握刀肩顶在最前，反手把刀从左边抽到正前方，臂和刀一条线、略往上
-HF_HIT = P(spine=58, chest=50, neck=62, head=80, twist=46, hip_twist=16,
-           uarm_n=10, farm_n=12, sword=13, sword_roll=-70,
+HF_HIT = P(spine=58, chest=50, neck=62, head=80, twist=38, hip_twist=12,
+           uarm_n=-26, uarm_n_z=-26, farm_n=42, sword=12, sword_roll=-70,
            thigh_n=-20, shin_n=-98, thigh_f=-140, shin_f=-150, foot_f=-40,
            root=(0.40, 0.0), drag=30, **OFF_LOW)
 # 过冲：刀顺着往右（朝镜头）甩开，胸口跟着转开；刀停在身前右侧朝外，不拖到身后
 HF_OVER = P(spine=56, chest=50, neck=62, head=80, twist=-18, hip_twist=6,
-            uarm_n=-36, uarm_n_z=42, farm_n=-24, farm_n_z=58, sword=-22, sword_z=66, sword_roll=-70,
+            uarm_n=-50, uarm_n_z=0, farm_n=-20, farm_n_z=35, sword=-20, sword_z=64, sword_roll=-70,
             thigh_n=-18, shin_n=-99, thigh_f=-141, shin_f=-151, foot_f=-44,
             root=(0.43, 0.0), drag=-14, **OFF_LOW)
 HF_REST = LOW(thigh_n=-34, shin_n=-106, thigh_f=-122, shin_f=-144, foot_f=-26, root=(0.40, 0.0), drag=4)
@@ -83,6 +83,9 @@ def build_huifeng(R):
         F.sword_via(t_hit, t_hit + 9.0, (-4.0, 38.0), ("out", 2.2))
         F.sword_via(t_hit + 9.0, 74.0, (-40.0, 40.0), "io")
         F.scale_knots = [(0, 1.0), (40, 1.0), (47, 1.3), (62, 1.3), (76, 1.0)]
+        # 双手：逆鳞砍完、人开始转的时候左手握上刀柄，一直握到收刀
+        F.grip_len, F.fist, F.grip_pull = 0.12, 0.55, True
+        F.grip_knots = [(0, 0.0), (33.0, 0.0), (40.0, 1.0), (68.0, 1.0), (76.0, 0.0)]
         # 旋身：逆鳞一砍中就开始往右转（右脚跟本来就提着，顺势离地），右脚落地时正好转满
         F.yaw([(0.0, 0.0), (31.0, 0.0), (35.5, -42.0), (47.0, -300.0), (51.0, -360.0), (end, -360.0)],
               about=[(0.0, "f")])
@@ -111,22 +114,22 @@ def build_huifeng(R):
 # ================================================================ 裂碑（蓄力技：沉身拖刀蓄住 → 大步踏进去横斩）
 # 蓄：右脚撤到身后，重心坐在左腿上，上身压低拧开，刀拖在身后右下方
 LB_PRE = P(spine=66, chest=60, neck=70, head=84, twist=-40, hip_twist=-16, support="f",
-           uarm_n=-132, farm_n=-112, sword=-146, sword_z=10,
+           uarm_n=-112, farm_n=-102, sword=-148, sword_z=10,
            thigh_f=-52, shin_f=-106, thigh_n=-120, shin_n=-142, foot_n=-30,
            root=(0.0, 0.0), drag=-6, **OFF_TUCK)
 # 蓄满：再沉一大截、再拧一截，握刀的肘往后上方拉开，刀从拖在地上抬到右肩后面斜指身后（弓拉满）
 LB_FULL = P(spine=54, chest=45, neck=60, head=80, twist=-54, hip_twist=-26, support="f",
-            uarm_n=-150, farm_n=112, sword=158, sword_z=14,
+            uarm_n=-104, farm_n=98, sword=152, sword_z=12,
             thigh_f=-24, shin_f=-114, thigh_n=-126, shin_n=-146, foot_n=-38,
             root=(-0.04, 0.0), drag=-10, **OFF_TUCK)
 # 斩：右脚一大步踏成极限弓步，握刀肩顶到最前，臂和刀一条线贴着腰的高度横扫到正前
-LB_HIT = P(spine=52, chest=44, neck=58, head=78, twist=46, hip_twist=24,
-           uarm_n=-12, farm_n=-9, sword=-7, sword_roll=70,
+LB_HIT = P(spine=52, chest=44, neck=58, head=78, twist=36, hip_twist=20,
+           uarm_n=-38, uarm_n_z=-30, farm_n=28, sword=-6, sword_roll=70,
            thigh_n=-10, shin_n=-97, thigh_f=-150, shin_f=-154, foot_f=-48,
            root=(0.6, 0.0), drag=44, **OFF_LOW)
 # 过冲：刀扫过中线往左前甩透（背离镜头，看着变短），整个上身被带着卷过去
-LB_OVER = P(spine=46, chest=37, neck=54, head=76, twist=58, hip_twist=30,
-            uarm_n=-30, uarm_n_z=-38, farm_n=-28, farm_n_z=-60, sword=-22, sword_z=-66, sword_roll=70,
+LB_OVER = P(spine=46, chest=37, neck=54, head=76, twist=50, hip_twist=28,
+            uarm_n=-48, uarm_n_z=-30, farm_n=-22, farm_n_z=-86, sword=-22, sword_z=-66, sword_roll=70,
             thigh_n=-7, shin_n=-99, thigh_f=-151, shin_f=-156, foot_f=-52,
             root=(0.64, 0.0), drag=-16, **OFF_LOW)
 LB_REST = LOW(spine=64, chest=58, neck=70, sword=-30, thigh_n=-30, shin_n=-106,
@@ -164,6 +167,8 @@ def build_liebei(R):
     F.sword_via(0.0, 11.0, (-100.0, 70.0), "io")                 # 刀从身前绕体侧带到身后
     F.sword_via(32.0, t_hit, (-30.0, 80.0), ("in", 2.4))         # 贴着腰的高度从身后横扫到正前
     F.scale_knots = [(0, 1.0), (30, 1.0), (36, 1.35), (52, 1.35), (66, 1.0)]
+    F.grip_len, F.fist, F.grip_pull = 0.12, 0.55, True
+    F.grip_knots = [(0, 0.0), (3.0, 0.0), (11.0, 1.0), (60.0, 1.0), (68.0, 0.0)]      # 双手：一沉下去左手就握上刀柄
     F.feet["n"] = Foot(R0).plant(2.0).step(10.0, R1, lift=0.04, dip=10.0).plant(33.0) \
         .step(41.5, R2, lift=0.11, dip=24.0, bias=1.12).plant(end)
     F.feet["f"] = Foot(L0).plant(52.0).step(61.0, L1, lift=0.04, dip=14.0).plant(70.0) \
@@ -181,25 +186,25 @@ def build_liebei(R):
 
 # ================================================================ 一闪（处决技：压低蓄势 → 一步掠过去 → 残心）
 # 蓄：起跑一样的低伏，右脚在前，刀拖在身后右下方贴着地
-YS_PRE = P(spine=46, chest=38, neck=52, head=76, twist=-48, hip_twist=-20,
-           uarm_n=-150, farm_n=-132, sword=-166, sword_z=10,
+YS_PRE = P(spine=46, chest=38, neck=52, head=76, twist=-42, hip_twist=-20,
+           uarm_n=-116, farm_n=-106, sword=-162, sword_z=10,
            uarm_f=-78, farm_f=-20, uarm_f_z=-10,
            thigh_n=-22, shin_n=-108, thigh_f=-120, shin_f=-152, foot_f=-44,
            root=(0.0, 0.0), drag=-10)
-# 掠：人放平成一支箭贴着地过去，前膝顶着、后腿甩直，刀正从身后往前带
+# 掠：人放平成一支箭贴着地过去，前膝顶着、后腿甩直；两手把刀柄收在右胯边，刀斜拖在身后（不放到腿底下）
 YS_DASH = P(spine=24, chest=17, neck=36, head=68, twist=-10, hip_twist=0, lift=True,
-            uarm_n=-158, farm_n=-166, sword=-174, sword_z=8, sword_roll=50,
+            uarm_n=-170, farm_n=-150, sword=-166, sword_z=8, sword_roll=50,
             uarm_f=-150, farm_f=-140, uarm_f_z=-14,
             thigh_n=-18, shin_n=-112, thigh_f=-164, shin_f=-170, foot_f=-80,
             root=(0.0, 0.0), drag=50)
 # 残心：刹在低弓步上（后膝几乎贴地），握刀肩在前，臂和刀一条线斜指前上方，人已经在敌人身后
-YS_END = P(spine=66, chest=60, neck=70, head=84, twist=42, hip_twist=14,
-           uarm_n=16, farm_n=20, sword=25, sword_roll=40,
+YS_END = P(spine=66, chest=60, neck=70, head=84, twist=34, hip_twist=14,
+           uarm_n=-14, uarm_n_z=-30, farm_n=52, sword=26, sword_roll=40,
            thigh_n=-14, shin_n=-100, thigh_f=-126, shin_f=-170, foot_f=-84,
            root=(0.0, 0.0), drag=36, **OFF_LOW)
 # 残心沉住：刀慢慢落到平指，身子再坐下去一点
 YS_HOLD = P(spine=68, chest=63, neck=72, head=85, twist=30, hip_twist=10,
-            uarm_n=-8, farm_n=-4, sword=-2, sword_roll=20,
+            uarm_n=-40, uarm_n_z=-30, farm_n=26, sword=-2, sword_roll=20,
             thigh_n=-16, shin_n=-101, thigh_f=-124, shin_f=-170, foot_f=-84,
             root=(0.0, 0.0), drag=0, **OFF_LOW)
 YS_REST = LOW(thigh_n=-34, shin_n=-106, thigh_f=-120, shin_f=-146, foot_f=-30, root=(0.0, 0.0), drag=4)
@@ -227,7 +232,7 @@ def build_yishan(R):
     F.plan = dict(R=[R0, R2], L=[L0, L1, L2, L3], root=dict(pre=x_pre, land=x_land, end=x_end))
     F.key(0.0, READY)
     F.key(9.0, YS_PRE, {"*": "out", "arm": "io"})
-    F.key(19.0, dict(YS_PRE, spine=43, chest=35, twist=-52), "io")
+    F.key(19.0, dict(YS_PRE, spine=43, chest=35, twist=-46), "io")
     F.key(22.5, YS_DASH, {"*": "in", "arm": "io"})
     F.key(26.0, dict(YS_DASH, twist=4), "io")
     F.key(29.5, YS_END, {"*": "out", "arm": ("in", 1.6)})
@@ -236,6 +241,8 @@ def build_yishan(R):
     F.key(102.0, READY, "io")
     F.sword_via(0.0, 9.0, (-100.0, 70.0), "io")
     F.sword_via(26.0, 29.5, (-30.0, 72.0), ("in", 1.6))
+    F.grip_len, F.fist, F.grip_pull = 0.12, 0.55, True
+    F.grip_knots = [(0, 0.0), (3.0, 0.0), (9.0, 1.0), (76.0, 1.0), (84.0, 0.0)]       # 双手：蓄势起左手就握在刀柄上
     # 脚：右脚先离地往前带、落地后贴着地滑一段刹住；左脚最后蹬，拖在后面跟过来
     F.feet["n"] = Foot(R0).plant(20.5).step(28.0, R2 - SLIDE, lift=0.06, dip=8.0, bias=0.85) \
         .step(35.0, R2, lift=0.0, dip=0.0, bias=0.6).plant(end)
@@ -268,8 +275,24 @@ def run(args):
     ser = [{k: (tuple(v) if k.startswith("_dir_") else v) for k, v in p.items()} for p in frames]
     pickle.dump(dict(frames=ser, probe=pr, plan=getattr(F, "plan", {}), hits=meta["hits"], meta=meta),
                 open(os.path.join(args.out, "frames.pkl"), "wb"))
+    from mathutils import Vector
+    b, Pz = R.spec.bones, R.poser
+    gap = {}
+    for i, p in enumerate(frames):
+        if F.grip(float(i)) < 0.999:
+            continue
+        mats = Pz.solve(p)
+        sw = mats[b["sword"]]
+        tgt = sw.translation - sw.to_3x3().col[1].normalized() * F.grip_len
+        fb = Pz.arm.data.bones[b["farm_f"]]
+        wrist = mats[fb.name] @ Vector((0.0, fb.length, 0.0))
+        g = (wrist - tgt).length
+        if g > 0.03:
+            gap[i] = round(g * 100, 1)
+    rep["左手够不着刀柄的tick_cm"] = gap
+    json.dump(rep, open(os.path.join(args.out, "自检.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     brief = {k: rep[k] for k in ("脚", "够不着的帧", "总共往前_m", "完全静止的tick", "被地面顶起来的刀", "手腕高过额头的tick",
-                                 "刀竖过62度的tick", "判定那一tick硬约束没过的", "判定那一tick小动作的值")}
+                                 "刀竖过62度的tick", "判定那一tick硬约束没过的", "左手够不着刀柄的tick_cm")}
     print(json.dumps(brief, ensure_ascii=False))
     if args.sheet:
         from PIL import Image, ImageDraw

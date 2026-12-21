@@ -328,6 +328,9 @@ class PlanarPoser:
                 if j == "chest" and pose.get("roll", 0.0):
                     rot3 = Matrix.Rotation(math.radians(pose["roll"]), 3, self.fwd) @ rot3
                 m = Matrix.Translation(head) @ rot3.to_4x4()
+                k = pose.get("_size_" + j)
+                if k and abs(k - 1.0) > 1e-4:
+                    m = m @ Matrix.Scale(k, 4)      # 握拳：手没有指骨，握住东西时整只手缩小一些代替张开的五指
             new[b.name] = m
         return new
 

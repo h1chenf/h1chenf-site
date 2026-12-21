@@ -204,6 +204,8 @@ class Flow:
         self.scale_knots = [(0.0, 1.0)]
         self.grip_knots = [(0.0, 0.0)]
         self.grip_len = 0.15
+        self.grip_pull = False                      # True = 远侧手够不着刀柄时，握刀的手连刀一起让过去（折竹锁版不开）
+        self.fist = 1.0                             # <1 = 双手握刀时两只手缩到这个比例（握拳的剪影）
         self.sword_paths: list[dict] = []
         self.acc_keys: dict[str, list[tuple[float, float]]] = {k: [] for k in ACCENTS}
         self._acc_fn = None
@@ -336,6 +338,36 @@ class Flow:
         be = math.acos(max(-1.0, min(1.0, (l2 * l2 + d * d - l1 * l1) / (2 * l2 * d))))
         return math.degrees(a + al), math.degrees(a - be)       # 膝盖朝前
 
+    def _pull_near(self, pose: dict, g: float) -> dict:
+        """双手握刀时远侧手够不着刀柄：握刀的手（连刀一起）朝远侧肩让过去一点，刚好让远侧手握得上。
+        只挪手的位置，刀的指向不变；握刀臂按原来肘的朝向重解两骨 IK。"""
+        P, b = self.P, self.R.spec.bones
+        m = P.solve(pose)
+        sw = m[b["sword"]]
+        tgt = sw.translation - sw.to_3x3().col[1].normalized() * self.grip_len
+        sf = m[b["uarm_f"]].translation
+        bones = P.arm.data.bones
+        reach = (bones[b["uarm_f"]].length + bones[b["farm_f"]].length) * 0.985
+        v = tgt - sf
+        if v.length <= reach:
+            return pose
+        shift = -v.normalized() * (v.length - reach) * g
+        S, E, W = m[b["uarm_n"]].translation, m[b["farm_n"]].translation, m[b["hand_n"]].translation
+        l1, l2 = (E - S).length, (W - E).length
+        w = W + shift - S
+        d = max(abs(l1 - l2) + 1e-4, min(l1 + l2 - 1e-4, w.length))
+        n = w.normalized()
+        a = (l1 * l1 - l2 * l2 + d * d) / (2.0 * d)
+        h = math.sqrt(max(0.0, l1 * l1 - a * a))
+        pole = (E - S) - n * (E - S).dot(n)
+        pole = pole.normalized() if pole.length > 1e-5 else -P.up
+        elbow = S + n * a + pole * h
+        out = dict(pose)
+        out["_dir_hand_n"] = m[b["hand_n"]].to_3x3().col[1].normalized()
+        out["_dir_uarm_n"] = (elbow - S).normalized()
+        out["_dir_farm_n"] = (S + n * d - elbow).normalized()
+        return out
+
     def frame(self, t: float) -> dict:
         P, b = self.P, self.R.spec.bones
         sc = self.scale(t)
@@ -354,6 +386,10 @@ class Flow:
         # 远侧手握刀柄：按 g 在“自己摆的位置”和“握到柄上”之间过渡，免得一下子吸过去
         g = self.grip(t)
         if g > 0.0:
+            if self.fist < 1.0:                     # 握拳：两只手握上刀柄时缩成拳头大小（模型的手是张开的五指，没有指骨）
+                pose["_size_hand_n"] = pose["_size_hand_f"] = 1.0 - (1.0 - self.fist) * g
+            if self.grip_pull:
+                pose = self._pull_near(pose, g)
             q = dict(pose)
             q["grip2"] = self.grip_len
             mi = P.solve(q)
