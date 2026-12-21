@@ -50,9 +50,13 @@ ap.add_argument("--wake", action="store_true",
 ap.add_argument("--scale", type=int, default=6)
 ap.add_argument("--ss", type=int, default=6)
 ap.add_argument("--ss-hd", type=int, default=3)
-args = ap.parse_args([a for a in sys.argv[1:] if a != "--"])
-OUT = os.path.abspath(args.out)
-os.makedirs(os.path.join(OUT, "hero"), exist_ok=True)
+if __name__ == "__main__":
+    args = ap.parse_args([a for a in sys.argv[1:] if a != "--"])
+    OUT = os.path.abspath(args.out)
+    os.makedirs(os.path.join(OUT, "hero"), exist_ok=True)
+else:                                   # 被别的脚本 import（bake_flow.py）：只借用下面的出图函数，参数用默认值
+    args = ap.parse_args(["--base-pixel", "-", "--out", "-"])
+    OUT = ""
 
 R = HeroRenderer()
 MID = R.mid
@@ -318,147 +322,154 @@ def preview_hd(rows, path, zoom=0.5):
 
 
 # ---------------------------------------------------------------- 主流程
-only = [s for s in args.only.split(",") if s]
-names = [n for n in MBA.ANIMS if not only or n in only]
-pix_rows, hd_rows, prev_pix, prev_hd = {}, {}, [], []
-table = {}
-for name in names:
-    a = dict(MBA.ANIMS[name])
-    if not args.fx:
-        a["fx"] = {}
-        a["events"] = dict(a["events"], slash=[])
-    poses, adv, lift = prepare(a)
-    n = len(poses)
-    cols, nms, mks, fxs = [], [], [], []
-    for p, g in zip(poses, a["ground"]):
-        c, nm, mk = pixel_frame(p, g)
-        cols.append(c); nms.append(nm); mks.append(mk)
-    for i in range(n):
-        if i in a["fx"]:
-            spec, ref, dim = a["fx"][i]
-            dxy = (int(round(-(adv[i] - adv[ref]) * PPM)), int(round((lift[i] - lift[ref]) * PPM)))
-            fxs.append(pixel_fx(poses[ref], spec, cols[i][..., 3] > 0, dim, dxy))
-        else:
-            fxs.append(np.zeros((FH, FW, 4), np.uint8))
-    pix_rows[name] = tuple(np.concatenate(x, 1) for x in (cols, nms, mks, fxs))
-    prev_pix.append((name, a, cols, fxs))
-    # 判定那一帧刀光 + 刀身占的范围（相对节点，像素；x 往前为正，y 往上为负）：给 player.gd 定判定框时参考
-    box = {}
-    for i in a["events"]["hit"]:
-        m = (fxs[i][..., 3] > 0) | (mks[i][..., 1] > 0) | (mks[i][..., 2] > 0)
-        ys, xs = np.nonzero(m)
-        box[str(i)] = [int(xs.min() - OX), int(ys.min() - OY), int(xs.max() + 1 - OX), int(ys.max() + 1 - OY)]
-    table[name] = {"frames": n, "loop": False, "fps": 12, "events": a["events"], "root_px": [0] * n,
-                   "ticks": a["ticks"], "adv_px": [round(v * PPM, 2) for v in adv], "kinds": a["kinds"],
-                   "labels": a["labels"], "blade_box": box}
-    if "turn_at" in a:
-        table[name]["turn_at"] = a["turn_at"]
-    # 出刀那一帧刀扫过的空间（折射刀痕用，和烘不烘白刀光无关；加 --wake 才写）：像素，相对节点，x 往前、y 往下
-    wake = {}
-    for i, (spec, ref, dim) in sorted(MBA.ANIMS[name]["fx"].items()):
-        if dim:
-            continue
-        wake[str(i)] = [{"prof": rb["prof"], "t0": rb["t0"],
-                         "pts": [[round(xo * PPM, 1), round(-yo * PPM, 1), round(xi * PPM, 1), round(-yi * PPM, 1), round(w, 2)]
-                                 for xo, yo, xi, yi, w in rb["pts"]]}
-                        for rb in wake_ribbons(R, poses[ref], spec, floor=0.0 if a["ground"][ref] else None)]
-    if args.wake:
-        table[name]["wake"] = wake
-    print("像素", name, n, "帧  位移(px)", table[name]["adv_px"], " 刀光范围", box, flush=True)
-    if args.no_hd:
-        continue
-    shapes, masks, covs, hfx = [], [], [], []
-    for p, g in zip(poses, a["ground"]):
-        s_, m_, c_ = hd_frame(p, g)
-        shapes.append(s_); masks.append(m_); covs.append(c_)
-    for i in range(n):
-        if i in a["fx"]:
-            spec, ref, dim = a["fx"][i]
-            dxy = (int(round(-(adv[i] - adv[ref]) * PPM * S)), int(round((lift[i] - lift[ref]) * PPM * S)))
-            hfx.append(hd_fx(poses[ref], spec, covs[i], dim, dxy))
-        else:
-            hfx.append(np.zeros((FH * S, FW * S, 4), np.uint8))
-    hd_rows[name] = (shapes, masks, hfx)
-    prev_hd.append((name, a, shapes, hfx))
-    print("油画", name, n, "帧", flush=True)
-
-# ---- 像素：接在原图集下面
-base = os.path.abspath(args.base_pixel)
-meta = json.load(open(os.path.join(base, "hero_sprites.json"), encoding="utf-8"))
-old = {k: v for k, v in meta["anims"].items() if k not in MBA.ANIMS}
-y_old = max(v["row_y"] + v["frame_h"] for v in old.values())
-W = max(meta["sheet_size"][0], max(r[0].shape[1] for r in pix_rows.values()))
-keep = {k: v for k, v in meta["anims"].items() if k in MBA.ANIMS and k not in pix_rows}   # --only 时没重烘的招：从原图里留着
-order = [k for k in MBA.ANIMS if k in pix_rows or k in keep]
-sheets = []
-for k, fn in enumerate(("hero_color.png", "hero_normal.png", "hero_mask.png", "hero_fx.png")):
-    src = np.asarray(Image.open(os.path.join(base, fn)).convert("RGBA"))
-    sheet = np.zeros((y_old + FH * len(order), W, 4), np.uint8)
-    if k == 1:
-        sheet[..., :3] = (128, 128, 255)
-    sheet[:y_old, :src.shape[1]] = src[:y_old]
-    for j, name in enumerate(order):
-        y = y_old + j * FH
-        if name in pix_rows:
-            r = pix_rows[name][k]
-            sheet[y:y + FH, :r.shape[1]] = r
-        else:
-            y0 = keep[name]["row_y"]
-            sheet[y:y + FH, :src.shape[1]] = src[y0:y0 + FH]
-    Image.fromarray(sheet).save(os.path.join(OUT, "hero", fn))
-    sheets.append(sheet)
-anims = dict(old)
-for j, name in enumerate(order):
-    e = dict(table[name]) if name in table else {k: v for k, v in keep[name].items()}
-    e.update({"row_y": y_old + j * FH, "frame_w": FW, "frame_h": FH, "origin": [OX, OY]})
-    anims[name] = e
-meta["anims"] = anims
-meta["sheet_size"] = [W, y_old + FH * len(order)]
-meta["fx"] = "hero_fx.png：刀光，和颜色图同一套格子；R = 85 / 170 / 255 三档亮度，B = 255 是墨（刀谱九招才有），A = 有没有"
-meta["blade"] = ("刀谱九招（moves_blade_anim.py）：ticks = 每帧停几个 1/60 秒；adv_px = 每帧身子相对起手位置往前多少像素"
-                 "（图里不带位移，游戏推节点）；blade_box = 判定帧刀光和刀身占的范围 [x0, y0, x1, y1]（相对节点）")
-if args.wake:
-    meta["blade"] += ("；wake = 出刀那一帧刀扫过的空间（blade_fx.wake_ribbons），游戏里的折射刀痕照它铺网格："
-                      "每条带子 pts = [外缘 x, 外缘 y, 内缘 x, 内缘 y, 强弱]（像素，相对节点），prof = 带子的样子（0 立着抡的弧 1 刺 2 贴地荡开 3 横扫），"
-                      "t0 = 晚多少秒开始")
-with open(os.path.join(OUT, "hero", "hero_sprites.json"), "w", encoding="utf-8") as f:
-    json.dump(meta, f, ensure_ascii=False, indent=1)
-preview_pixel(prev_pix, os.path.join(OUT, "预览_像素.png"))
-print("像素图集", meta["sheet_size"])
-
-# ---- 油画：每招一组图，帧表并进原来的 hero.json
-if not args.no_hd:
-    hd_out = os.path.join(OUT, "oil_hero")
-    os.makedirs(hd_out, exist_ok=True)
-    res = {"px_per_m": PPM * S, "height_px": 60 * S, "edge_px": EDGE_PX, "anims": {}}
-    if args.base_hd:
-        res = json.load(open(os.path.join(os.path.abspath(args.base_hd), "hero.json"), encoding="utf-8"))
-    for name, (shapes, masks, hfx) in hd_rows.items():
-        n = len(shapes)
-        used = np.zeros(shapes[0].shape[:2], bool)
-        for c in shapes + hfx:
-            used |= c[..., 3] > 0
-        ys, xs = np.nonzero(used)
-        x0, y0 = int(max(0, xs.min() - PAD)), int(max(0, ys.min() - PAD))
-        x1, y1 = int(min(FW * S, xs.max() + 1 + PAD)), int(min(FH * S, ys.max() + 1 + PAD))
-        cw, ch = x1 - x0, y1 - y0
-        cols_n = max(1, min(n, MAX_W // cw))
-        rows_n = (n + cols_n - 1) // cols_n
-        has_fx = any(c[..., 3].any() for c in hfx)
-        for cells, suffix in ((shapes, ""), (masks, "_mask"), (hfx, "_fx")):
-            if suffix == "_fx" and not has_fx:
+def main():
+    global OUT
+    only = [s for s in args.only.split(",") if s]
+    names = [n for n in MBA.ANIMS if not only or n in only]
+    pix_rows, hd_rows, prev_pix, prev_hd = {}, {}, [], []
+    table = {}
+    for name in names:
+        a = dict(MBA.ANIMS[name])
+        if not args.fx:
+            a["fx"] = {}
+            a["events"] = dict(a["events"], slash=[])
+        poses, adv, lift = prepare(a)
+        n = len(poses)
+        cols, nms, mks, fxs = [], [], [], []
+        for p, g in zip(poses, a["ground"]):
+            c, nm, mk = pixel_frame(p, g)
+            cols.append(c); nms.append(nm); mks.append(mk)
+        for i in range(n):
+            if i in a["fx"]:
+                spec, ref, dim = a["fx"][i]
+                dxy = (int(round(-(adv[i] - adv[ref]) * PPM)), int(round((lift[i] - lift[ref]) * PPM)))
+                fxs.append(pixel_fx(poses[ref], spec, cols[i][..., 3] > 0, dim, dxy))
+            else:
+                fxs.append(np.zeros((FH, FW, 4), np.uint8))
+        pix_rows[name] = tuple(np.concatenate(x, 1) for x in (cols, nms, mks, fxs))
+        prev_pix.append((name, a, cols, fxs))
+        # 判定那一帧刀光 + 刀身占的范围（相对节点，像素；x 往前为正，y 往上为负）：给 player.gd 定判定框时参考
+        box = {}
+        for i in a["events"]["hit"]:
+            m = (fxs[i][..., 3] > 0) | (mks[i][..., 1] > 0) | (mks[i][..., 2] > 0)
+            ys, xs = np.nonzero(m)
+            box[str(i)] = [int(xs.min() - OX), int(ys.min() - OY), int(xs.max() + 1 - OX), int(ys.max() + 1 - OY)]
+        table[name] = {"frames": n, "loop": False, "fps": 12, "events": a["events"], "root_px": [0] * n,
+                       "ticks": a["ticks"], "adv_px": [round(v * PPM, 2) for v in adv], "kinds": a["kinds"],
+                       "labels": a["labels"], "blade_box": box}
+        if "turn_at" in a:
+            table[name]["turn_at"] = a["turn_at"]
+        # 出刀那一帧刀扫过的空间（折射刀痕用，和烘不烘白刀光无关；加 --wake 才写）：像素，相对节点，x 往前、y 往下
+        wake = {}
+        for i, (spec, ref, dim) in sorted(MBA.ANIMS[name]["fx"].items()):
+            if dim:
                 continue
-            sheet = np.zeros((rows_n * ch, cols_n * cw, 4), np.uint8)
-            for i, c in enumerate(cells):
-                r, q = divmod(i, cols_n)
-                sheet[r * ch:(r + 1) * ch, q * cw:(q + 1) * cw] = c[y0:y1, x0:x1]
-            Image.fromarray(sheet).save(os.path.join(hd_out, f"{name}{suffix}.png"))
-        t = table[name]
-        res["anims"][name] = {"frame_w": cw, "frame_h": ch, "cols": cols_n, "frames": n,
-                              "origin": [OX * S - x0, OY * S - y0], "fps": 12, "loop": False,
-                              "events": t["events"], "fx": bool(has_fx), "ticks": t["ticks"]}
-        print("油画 %-9s %d 帧  格子 %dx%d  %d 列" % (name, n, cw, ch, cols_n))
-    with open(os.path.join(hd_out, "hero.json"), "w", encoding="utf-8") as f:
-        json.dump(res, f, ensure_ascii=False, indent=1)
-    preview_hd(prev_hd, os.path.join(OUT, "预览_油画.png"))
-print("done", OUT)
+            wake[str(i)] = [{"prof": rb["prof"], "t0": rb["t0"],
+                             "pts": [[round(xo * PPM, 1), round(-yo * PPM, 1), round(xi * PPM, 1), round(-yi * PPM, 1), round(w, 2)]
+                                     for xo, yo, xi, yi, w in rb["pts"]]}
+                            for rb in wake_ribbons(R, poses[ref], spec, floor=0.0 if a["ground"][ref] else None)]
+        if args.wake:
+            table[name]["wake"] = wake
+        print("像素", name, n, "帧  位移(px)", table[name]["adv_px"], " 刀光范围", box, flush=True)
+        if args.no_hd:
+            continue
+        shapes, masks, covs, hfx = [], [], [], []
+        for p, g in zip(poses, a["ground"]):
+            s_, m_, c_ = hd_frame(p, g)
+            shapes.append(s_); masks.append(m_); covs.append(c_)
+        for i in range(n):
+            if i in a["fx"]:
+                spec, ref, dim = a["fx"][i]
+                dxy = (int(round(-(adv[i] - adv[ref]) * PPM * S)), int(round((lift[i] - lift[ref]) * PPM * S)))
+                hfx.append(hd_fx(poses[ref], spec, covs[i], dim, dxy))
+            else:
+                hfx.append(np.zeros((FH * S, FW * S, 4), np.uint8))
+        hd_rows[name] = (shapes, masks, hfx)
+        prev_hd.append((name, a, shapes, hfx))
+        print("油画", name, n, "帧", flush=True)
+
+    # ---- 像素：接在原图集下面
+    base = os.path.abspath(args.base_pixel)
+    meta = json.load(open(os.path.join(base, "hero_sprites.json"), encoding="utf-8"))
+    old = {k: v for k, v in meta["anims"].items() if k not in MBA.ANIMS}
+    y_old = max(v["row_y"] + v["frame_h"] for v in old.values())
+    W = max(meta["sheet_size"][0], max(r[0].shape[1] for r in pix_rows.values()))
+    keep = {k: v for k, v in meta["anims"].items() if k in MBA.ANIMS and k not in pix_rows}   # --only 时没重烘的招：从原图里留着
+    order = [k for k in MBA.ANIMS if k in pix_rows or k in keep]
+    sheets = []
+    for k, fn in enumerate(("hero_color.png", "hero_normal.png", "hero_mask.png", "hero_fx.png")):
+        src = np.asarray(Image.open(os.path.join(base, fn)).convert("RGBA"))
+        sheet = np.zeros((y_old + FH * len(order), W, 4), np.uint8)
+        if k == 1:
+            sheet[..., :3] = (128, 128, 255)
+        sheet[:y_old, :src.shape[1]] = src[:y_old]
+        for j, name in enumerate(order):
+            y = y_old + j * FH
+            if name in pix_rows:
+                r = pix_rows[name][k]
+                sheet[y:y + FH, :r.shape[1]] = r
+            else:
+                y0 = keep[name]["row_y"]
+                sheet[y:y + FH, :src.shape[1]] = src[y0:y0 + FH]
+        Image.fromarray(sheet).save(os.path.join(OUT, "hero", fn))
+        sheets.append(sheet)
+    anims = dict(old)
+    for j, name in enumerate(order):
+        e = dict(table[name]) if name in table else {k: v for k, v in keep[name].items()}
+        e.update({"row_y": y_old + j * FH, "frame_w": FW, "frame_h": FH, "origin": [OX, OY]})
+        anims[name] = e
+    meta["anims"] = anims
+    meta["sheet_size"] = [W, y_old + FH * len(order)]
+    meta["fx"] = "hero_fx.png：刀光，和颜色图同一套格子；R = 85 / 170 / 255 三档亮度，B = 255 是墨（刀谱九招才有），A = 有没有"
+    meta["blade"] = ("刀谱九招（moves_blade_anim.py）：ticks = 每帧停几个 1/60 秒；adv_px = 每帧身子相对起手位置往前多少像素"
+                     "（图里不带位移，游戏推节点）；blade_box = 判定帧刀光和刀身占的范围 [x0, y0, x1, y1]（相对节点）")
+    if args.wake:
+        meta["blade"] += ("；wake = 出刀那一帧刀扫过的空间（blade_fx.wake_ribbons），游戏里的折射刀痕照它铺网格："
+                          "每条带子 pts = [外缘 x, 外缘 y, 内缘 x, 内缘 y, 强弱]（像素，相对节点），prof = 带子的样子（0 立着抡的弧 1 刺 2 贴地荡开 3 横扫），"
+                          "t0 = 晚多少秒开始")
+    with open(os.path.join(OUT, "hero", "hero_sprites.json"), "w", encoding="utf-8") as f:
+        json.dump(meta, f, ensure_ascii=False, indent=1)
+    preview_pixel(prev_pix, os.path.join(OUT, "预览_像素.png"))
+    print("像素图集", meta["sheet_size"])
+
+    # ---- 油画：每招一组图，帧表并进原来的 hero.json
+    if not args.no_hd:
+        hd_out = os.path.join(OUT, "oil_hero")
+        os.makedirs(hd_out, exist_ok=True)
+        res = {"px_per_m": PPM * S, "height_px": 60 * S, "edge_px": EDGE_PX, "anims": {}}
+        if args.base_hd:
+            res = json.load(open(os.path.join(os.path.abspath(args.base_hd), "hero.json"), encoding="utf-8"))
+        for name, (shapes, masks, hfx) in hd_rows.items():
+            n = len(shapes)
+            used = np.zeros(shapes[0].shape[:2], bool)
+            for c in shapes + hfx:
+                used |= c[..., 3] > 0
+            ys, xs = np.nonzero(used)
+            x0, y0 = int(max(0, xs.min() - PAD)), int(max(0, ys.min() - PAD))
+            x1, y1 = int(min(FW * S, xs.max() + 1 + PAD)), int(min(FH * S, ys.max() + 1 + PAD))
+            cw, ch = x1 - x0, y1 - y0
+            cols_n = max(1, min(n, MAX_W // cw))
+            rows_n = (n + cols_n - 1) // cols_n
+            has_fx = any(c[..., 3].any() for c in hfx)
+            for cells, suffix in ((shapes, ""), (masks, "_mask"), (hfx, "_fx")):
+                if suffix == "_fx" and not has_fx:
+                    continue
+                sheet = np.zeros((rows_n * ch, cols_n * cw, 4), np.uint8)
+                for i, c in enumerate(cells):
+                    r, q = divmod(i, cols_n)
+                    sheet[r * ch:(r + 1) * ch, q * cw:(q + 1) * cw] = c[y0:y1, x0:x1]
+                Image.fromarray(sheet).save(os.path.join(hd_out, f"{name}{suffix}.png"))
+            t = table[name]
+            res["anims"][name] = {"frame_w": cw, "frame_h": ch, "cols": cols_n, "frames": n,
+                                  "origin": [OX * S - x0, OY * S - y0], "fps": 12, "loop": False,
+                                  "events": t["events"], "fx": bool(has_fx), "ticks": t["ticks"]}
+            print("油画 %-9s %d 帧  格子 %dx%d  %d 列" % (name, n, cw, ch, cols_n))
+        with open(os.path.join(hd_out, "hero.json"), "w", encoding="utf-8") as f:
+            json.dump(res, f, ensure_ascii=False, indent=1)
+        preview_hd(prev_hd, os.path.join(OUT, "预览_油画.png"))
+    print("done", OUT)
+
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,763 @@
+{
+ "px_per_m": 205.71428571428572,
+ "height_px": 360,
+ "edge_px": 24.0,
+ "anims": {
+  "idle": {
+   "frame_w": 251,
+   "frame_h": 376,
+   "cols": 16,
+   "frames": 16,
+   "origin": [
+    59,
+    368
+   ],
+   "fps": 12,
+   "loop": true,
+   "events": {},
+   "fx": false
+  },
+  "walk": {
+   "frame_w": 316,
+   "frame_h": 381,
+   "cols": 10,
+   "frames": 10,
+   "origin": [
+    112,
+    369
+   ],
+   "fps": 12,
+   "loop": true,
+   "events": {},
+   "fx": false
+  },
+  "run": {
+   "frame_w": 467,
+   "frame_h": 353,
+   "cols": 8,
+   "frames": 8,
+   "origin": [
+    293,
+    345
+   ],
+   "fps": 12,
+   "loop": true,
+   "events": {},
+   "fx": false
+  },
+  "jump_up": {
+   "frame_w": 429,
+   "frame_h": 399,
+   "cols": 3,
+   "frames": 3,
+   "origin": [
+    293,
+    391
+   ],
+   "fps": 12,
+   "loop": false,
+   "events": {},
+   "fx": false
+  },
+  "jump_top": {
+   "frame_w": 442,
+   "frame_h": 372,
+   "cols": 2,
+   "frames": 2,
+   "origin": [
+    306,
+    365
+   ],
+   "fps": 12,
+   "loop": false,
+   "events": {},
+   "fx": false
+  },
+  "fall": {
+   "frame_w": 416,
+   "frame_h": 404,
+   "cols": 2,
+   "frames": 2,
+   "origin": [
+    283,
+    397
+   ],
+   "fps": 12,
+   "loop": true,
+   "events": {},
+   "fx": false
+  },
+  "land": {
+   "frame_w": 366,
+   "frame_h": 375,
+   "cols": 3,
+   "frames": 3,
+   "origin": [
+    59,
+    367
+   ],
+   "fps": 12,
+   "loop": false,
+   "events": {},
+   "fx": false
+  },
+  "attack1": {
+   "frame_w": 731,
+   "frame_h": 564,
+   "cols": 5,
+   "frames": 8,
+   "origin": [
+    314,
+    555
+   ],
+   "fps": 12,
+   "loop": false,
+   "events": {
+    "hit": [
+     2
+    ],
+    "flash": [
+     2
+    ],
+    "slash": [
+     2,
+     3
+    ]
+   },
+   "fx": true
+  },
+  "attack2": {
+   "frame_w": 595,
+   "frame_h": 622,
+   "cols": 6,
+   "frames": 8,
+   "origin": [
+    268,
+    605
+   ],
+   "fps": 12,
+   "loop": false,
+   "events": {
+    "hit": [
+     2
+    ],
+    "flash": [
+     2
+    ],
+    "slash": [
+     2,
+     3
+    ]
+   },
+   "fx": true
+  },
+  "attack3": {
+   "frame_w": 756,
+   "frame_h": 519,
+   "cols": 5,
+   "frames": 10,
+   "origin": [
+    327,
+    511
+   ],
+   "fps": 12,
+   "loop": false,
+   "events": {
+    "hit": [
+     3
+    ],
+    "flash": [
+     3,
+     4
+    ],
+    "slash": [
+     3
+    ]
+   },
+   "fx": true
+  },
+  "thrust": {
+   "frame_w": 568,
+   "frame_h": 376,
+   "cols": 7,
+   "frames": 7,
+   "origin": [
+    86,
+    368
+   ],
+   "fps": 12,
+   "loop": false,
+   "events": {
+    "hit": [
+     1
+    ],
+    "flash": [
+     1
+    ]
+   },
+   "fx": false
+  },
+  "dash": {
+   "frame_w": 496,
+   "frame_h": 374,
+   "cols": 6,
+   "frames": 6,
+   "origin": [
+    290,
+    366
+   ],
+   "fps": 12,
+   "loop": false,
+   "events": {},
+   "fx": false
+  },
+  "air_slash": {
+   "frame_w": 638,
+   "frame_h": 517,
+   "cols": 6,
+   "frames": 6,
+   "origin": [
+    310,
+    510
+   ],
+   "fps": 12,
+   "loop": false,
+   "events": {
+    "hit": [
+     2
+    ],
+    "slash": [
+     2
+    ]
+   },
+   "fx": true
+  },
+  "plunge": {
+   "frame_w": 438,
+   "frame_h": 365,
+   "cols": 4,
+   "frames": 4,
+   "origin": [
+    136,
+    358
+   ],
+   "fps": 12,
+   "loop": false,
+   "events": {
+    "hit": [
+     2
+    ]
+   },
+   "fx": false
+  },
+  "parry": {
+   "frame_w": 372,
+   "frame_h": 507,
+   "cols": 6,
+   "frames": 6,
+   "origin": [
+    80,
+    499
+   ],
+   "fps": 12,
+   "loop": false,
+   "events": {
+    "parry": [
+     1,
+     2,
+     3
+    ],
+    "flash": [
+     1
+    ]
+   },
+   "fx": false
+  },
+  "parry_break": {
+   "frame_w": 468,
+   "frame_h": 517,
+   "cols": 8,
+   "frames": 8,
+   "origin": [
+    334,
+    499
+   ],
+   "fps": 12,
+   "loop": false,
+   "events": {
+    "break": [
+     1,
+     2
+    ]
+   },
+   "fx": false
+  },
+  "hurt": {
+   "frame_w": 355,
+   "frame_h": 376,
+   "cols": 5,
+   "frames": 5,
+   "origin": [
+    91,
+    368
+   ],
+   "fps": 12,
+   "loop": false,
+   "events": {
+    "break": [
+     0
+    ]
+   },
+   "fx": false
+  },
+  "duanshui": {
+   "frame_w": 666,
+   "frame_h": 376,
+   "cols": 6,
+   "frames": 45,
+   "origin": [
+    256,
+    368
+   ],
+   "fps": 12,
+   "loop": false,
+   "events": {
+    "hit": [
+     12
+    ],
+    "flash": [
+     12
+    ],
+    "slash": []
+   },
+   "fx": false,
+   "ticks": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    2,
+    1,
+    1
+   ],
+   "boil_every": 12
+  },
+  "nilin": {
+   "frame_w": 681,
+   "frame_h": 462,
+   "cols": 6,
+   "frames": 46,
+   "origin": [
+    270,
+    454
+   ],
+   "fps": 12,
+   "loop": false,
+   "events": {
+    "hit": [
+     13
+    ],
+    "flash": [
+     13
+    ],
+    "slash": []
+   },
+   "fx": false,
+   "ticks": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    2,
+    1
+   ],
+   "boil_every": 12
+  },
+  "zhezhu": {
+   "frame_w": 644,
+   "frame_h": 449,
+   "cols": 6,
+   "frames": 58,
+   "origin": [
+    281,
+    441
+   ],
+   "fps": 12,
+   "loop": false,
+   "events": {
+    "hit": [
+     18
+    ],
+    "flash": [
+     18
+    ],
+    "slash": []
+   },
+   "fx": false,
+   "ticks": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    2,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    2,
+    2,
+    1
+   ],
+   "boil_every": 12
+  },
+  "jinghong": {
+   "frame_w": 570,
+   "frame_h": 478,
+   "cols": 7,
+   "frames": 11,
+   "origin": [
+    191,
+    470
+   ],
+   "fps": 12,
+   "loop": false,
+   "events": {
+    "hit": [
+     5
+    ],
+    "flash": [
+     5
+    ],
+    "slash": []
+   },
+   "fx": false,
+   "ticks": [
+    3,
+    3,
+    2,
+    1,
+    2,
+    5,
+    1,
+    1,
+    4,
+    1,
+    5
+   ]
+  },
+  "chuanlin": {
+   "frame_w": 621,
+   "frame_h": 369,
+   "cols": 6,
+   "frames": 13,
+   "origin": [
+    188,
+    361
+   ],
+   "fps": 12,
+   "loop": false,
+   "events": {
+    "hit": [
+     6
+    ],
+    "flash": [
+     6
+    ],
+    "slash": []
+   },
+   "fx": false,
+   "ticks": [
+    1,
+    2,
+    1,
+    5,
+    1,
+    2,
+    5,
+    1,
+    6,
+    1,
+    4,
+    1,
+    5
+   ]
+  },
+  "lueying": {
+   "frame_w": 692,
+   "frame_h": 388,
+   "cols": 5,
+   "frames": 14,
+   "origin": [
+    291,
+    380
+   ],
+   "fps": 12,
+   "loop": false,
+   "events": {
+    "hit": [
+     7
+    ],
+    "flash": [
+     7
+    ],
+    "slash": []
+   },
+   "fx": false,
+   "ticks": [
+    2,
+    2,
+    2,
+    1,
+    1,
+    1,
+    1,
+    6,
+    1,
+    6,
+    1,
+    3,
+    1,
+    5
+   ]
+  },
+  "huima": {
+   "frame_w": 778,
+   "frame_h": 343,
+   "cols": 5,
+   "frames": 11,
+   "origin": [
+    397,
+    335
+   ],
+   "fps": 12,
+   "loop": false,
+   "events": {
+    "hit": [
+     5
+    ],
+    "flash": [
+     5
+    ],
+    "slash": []
+   },
+   "fx": false,
+   "ticks": [
+    2,
+    3,
+    1,
+    1,
+    1,
+    5,
+    1,
+    5,
+    1,
+    1,
+    6
+   ]
+  },
+  "tayun": {
+   "frame_w": 621,
+   "frame_h": 445,
+   "cols": 6,
+   "frames": 16,
+   "origin": [
+    206,
+    438
+   ],
+   "fps": 12,
+   "loop": false,
+   "events": {
+    "hit": [
+     4,
+     12
+    ],
+    "flash": [
+     4,
+     12
+    ],
+    "slash": []
+   },
+   "fx": false,
+   "ticks": [
+    3,
+    2,
+    1,
+    1,
+    4,
+    1,
+    9,
+    1,
+    1,
+    2,
+    1,
+    1,
+    4,
+    1,
+    4,
+    4
+   ]
+  },
+  "duanyue": {
+   "frame_w": 618,
+   "frame_h": 448,
+   "cols": 6,
+   "frames": 14,
+   "origin": [
+    239,
+    440
+   ],
+   "fps": 12,
+   "loop": false,
+   "events": {
+    "hit": [
+     9
+    ],
+    "flash": [
+     9
+    ],
+    "slash": []
+   },
+   "fx": false,
+   "ticks": [
+    3,
+    3,
+    1,
+    4,
+    3,
+    2,
+    1,
+    1,
+    1,
+    1,
+    1,
+    4,
+    2,
+    4
+   ]
+  }
+ }
+}

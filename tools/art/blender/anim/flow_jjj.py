@@ -42,12 +42,18 @@ def beats(key):
     return {b[0]: b[1] for b in m["beats"]}
 
 
-def build(R):
+def build(R, variant: str = "jjj"):
+    """variant：
+      jjj  三连（短片用）：断水 → 逆鳞 → 折竹，收势以后停住呼吸；
+      d    只按一下：断水砍完、过冲，收刀，左脚跟上回到待战站姿（游戏里接 idle）；
+      n    按两下：逆鳞砍完、过冲，收刀，右脚上步回到待战站姿；
+      z    按三下：折竹收刀以后左脚跟上回到待战站姿（游戏里接 idle）。
+    d / n / z 在分岔之前的关键姿势、脚步、胯线和 jjj 一模一样，游戏里接得上。"""
     F = Flow(R)
     D, N, Z = beats("duanshui"), beats("nilin"), beats("zhezhu")
     M = {k: F.measure(p) for k, p in [
-        ("ready", READY), ("d_pre", D["蓄势"]), ("d_hit", D["爆发"]), ("d_over", D["过冲"]),
-        ("n_pre", N["蓄势"]), ("n_hit", N["爆发"]), ("n_over", N["过冲"]),
+        ("ready", READY), ("d_pre", D["蓄势"]), ("d_hit", D["爆发"]), ("d_over", D["过冲"]), ("d_rest", D["收刀"]),
+        ("n_pre", N["蓄势"]), ("n_hit", N["爆发"]), ("n_over", N["过冲"]), ("n_rest", N["收刀"]),
         ("z_pre", Z["蓄势"]), ("z_hit", Z["爆发"]), ("z_over", Z["过冲"]), ("z_rest", Z["收刀"])]}
 
     # ---- 脚踩在哪（世界里的前后位置，米）：每一步都是“一只脚踩住，另一只迈”推出来的 ----
@@ -65,72 +71,122 @@ def build(R):
     x_zover = x_zhit + 0.03
     x_rest = R2 - M["z_rest"]["toe_n"]                   # 收：右脚不动，左脚跟上
     L3 = x_rest + M["z_rest"]["toe_f"]
+    rn, rf = M["ready"]["toe_n"], M["ready"]["toe_f"]
     F.plan = dict(R=[R0, R1, R2], L=[L0, L1, L2, L3],
                   root=dict(d_pre=x_dpre, d_hit=x_dhit, n_hit=x_nhit, z_hit=x_zhit, rest=x_rest))
 
-    # ---- 关键姿势什么时候到（胯的时间；刀晚 3 个 tick，折竹晚 3.9）----
     t_dhit, t_nhit = HITS[0] - SWORD_DELAY, HITS[1] - SWORD_DELAY
     t_zhit = HITS[2] - SWORD_DELAY * 1.3
-    F.scale_knots = [(0, 1.0), (36, 1.0), (44, 1.3), (60, 1.3), (74, 1.0)]
+    h1, h2, h3 = (float(h) for h in HITS)
+    n_ticks = {"jjj": N_TICKS, "d": 46, "n": 64, "z": 96}[variant]
+    F.n_ticks = n_ticks
+    end = float(n_ticks)
+
+    # ---- 断水（四种都一样）----
     F.key(0.0, READY)
     F.key(4.5, D["蓄势"], {"*": "out", "arm": "io"})
     F.key(t_dhit, D["爆发"], {"*": "in", "arm": ("in", 1.7)})
     F.key(t_dhit + 6.0, D["过冲"], {"*": "io", "arm": ("out", 2.2)})
+    F.sword_via(0.0, 4.5, (-95.0, 72.0), "io")                 # 断水蓄势：刀从身前绕体侧带到身后
+    F.sword_via(4.5, t_dhit, (-80.0, 74.0), ("in", 1.7))       # 断水出刀：横着从身后扫到身前
+    feet_f = Foot(L0).plant(1.0).step(5.0, L1, lift=0.03, dip=8.0)
+    feet_n = Foot(R0).plant(7.0).step(10.0, R1, lift=0.045, dip=6.0, bias=0.8)
+    acc = {   # 躯干和头的小动作，见下面 jjj 那段的说明；断水这一段四种都一样
+        "curl": [(0, 0), (6.0, 5), (h1, 0), (15.5, -8)],
+        "lean": [(0, 0), (h1, 0)],
+        "nod": [(0, 0), (5.0, 2), (h1, 0), (14.5, -7)],
+        "roll": [(0, 0), (6.0, 7), (h1, 0), (15.5, -5)],
+        "dz": [(0, 0), (h1, 0), (14.5, -0.015)],
+    }
+    root = [(0.0, 0.0), (4.5, x_dpre), (t_dhit, x_dhit), (t_dhit + 6.0, x_dover)]
+
+    if variant == "d":
+        # 只按一下：过冲以后身子沉一下收刀，左脚跟上半步，站回待战（和 idle 第一帧同一个站姿）
+        x_rest_d = ((R1 - M["d_rest"]["toe_n"]) + (L1 - M["d_rest"]["toe_f"])) / 2
+        x_ready = R1 - rn
+        F.key(25.0, D["收刀"], "io")
+        F.key(41.0, READY, "io")
+        F.feet["f"] = feet_f.plant(28.0).step(38.0, x_ready + rf, lift=0.05, dip=16.0).plant(end)
+        F.feet["n"] = feet_n.plant(end)
+        F.root_x = pchip(root + [(25.0, x_rest_d), (41.0, x_ready), (end, x_ready)])
+        for k, tail in {"curl": [(21.0, 3), (30.0, 0)], "lean": [(30.0, 0)], "nod": [(20.0, 2), (28.0, 0)],
+                        "roll": [(21.0, 0)], "dz": [(18.0, 0)]}.items():
+            F.accent(k, acc[k] + tail)
+        return F
+
+    # ---- 逆鳞 ----
     F.key(20.0, {"dz": -0.095}, "io", only=["dz"])          # 上步的半路胯略起一点（两腿交错要地方），落脚再沉回去
     F.key(22.5, N["蓄势"], "io")
     F.key(t_nhit, N["爆发"], {"*": "in", "arm": ("in", 1.8)})
     # 逆鳞过冲：手先落回肩侧，刀后翻过去——刀经过竖直的那一下手已经放低了，不是举着
     F.key(t_nhit + 8.0, N["过冲"], {"*": "io", "arm": ("out", 3.0), "sword": ("out", 1.7), "sword_z": ("out", 1.7)})
+    F.sword_via(t_nhit, t_nhit + 8.0, (96.0, 38.0), ("out", 1.7))   # 逆鳞过冲：斜着翻过右肩
+    feet_f.plant(16.5).step(26.5, L2, lift=0.10, dip=30.0)
+    feet_n.plant(35.0)
+    acc["curl"] += [(19.5, 4), (24.0, -8), (h2, 0), (33.5, 10)]
+    acc["lean"] += [(19.5, 9), (23.5, 0), (h2, 0)]
+    acc["nod"] += [(19.0, 3), (24.5, -5), (h2, 0), (33.5, 6)]
+    acc["roll"] += [(20.0, 0), (24.5, 10), (h2, 0), (33.5, -10)]
+    acc["dz"] += [(18.0, 0), (h2, 0), (33.0, 0.015)]
+    root += [(16.5, x_dover + 0.006), (t_nhit, x_nhit), (t_nhit + 6.0, x_nover)]
+
+    if variant == "n":
+        # 按两下：逆鳞过冲以后收刀，右脚从后面上一步，站回待战
+        x_rest_n = ((R1 - M["n_rest"]["toe_n"]) + (L2 - M["n_rest"]["toe_f"])) / 2
+        x_ready = L2 - rf
+        F.key(44.0, N["收刀"], "io")
+        F.key(60.0, READY, "io")
+        # 刀从右肩后面落回身前：手从身后往下走，刀不能跟着竖着扎进身后的地里，从朝镜头那侧绕下来
+        F.sword_via(t_nhit + 8.0, 44.0, (-125.0, 58.0), "io")
+        F.feet["f"] = feet_f.plant(end)
+        F.feet["n"] = feet_n.plant(47.0).step(58.0, x_ready + rn, lift=0.08, dip=22.0).plant(end)
+        F.root_x = pchip(root + [(44.0, x_rest_n), (60.0, x_ready), (end, x_ready)])
+        for k, tail in {"curl": [(40.0, -2), (48.0, 0)], "lean": [(37.5, 5), (44.0, 0)], "nod": [(39.5, 0)],
+                        "roll": [(39.5, 0)], "dz": [(37.0, 0)]}.items():
+            F.accent(k, acc[k] + tail)
+        return F
+
+    # ---- 折竹 ----
     F.key(41.5, Z["蓄势"], "io")
     F.key(45.0, {"dz": -0.105}, "io", only=["dz"])          # 踏出去之前提一口气，再整个人砸下去
     F.key(t_zhit, Z["爆发"], ("in", 2.6))
     F.key(t_zhit + 9.0, Z["过冲"], {"*": "io", "arm": ("out", 2.0)})
     F.key(71.0, Z["收刀"], "io")
-    # 刀在空间里绕的弧（都从朝镜头的体侧过，不从脚下、不从头顶正上方）
-    F.sword_via(0.0, 4.5, (-95.0, 72.0), "io")                 # 断水蓄势：刀从身前绕体侧带到身后
-    F.sword_via(4.5, t_dhit, (-80.0, 74.0), ("in", 1.7))       # 断水出刀：横着从身后扫到身前
-    F.sword_via(t_nhit, t_nhit + 8.0, (96.0, 38.0), ("out", 1.7))   # 逆鳞过冲：斜着翻过右肩
+    F.scale_knots = [(0, 1.0), (36, 1.0), (44, 1.3), (60, 1.3), (74, 1.0)]
     # 远侧手什么时候握到刀柄上（折竹是双手劈）
     F.grip_knots = [(0, 0.0), (36.0, 0.0), (43.0, 1.0), (60.0, 1.0), (67.0, 0.0)]
-
-    # ---- 躯干和头自己的戏（第二版加）：都是加在关键姿势上面的小动作，三个判定 tick 上全是 0 ----
-    h1, h2, h3 = (float(h) for h in HITS)
+    feet_f.plant(60.5).step(68.0, L3, lift=0.04, dip=14.0)
+    feet_n.step(49.5, R2, lift=0.12, dip=26.0, bias=1.12)
     # 原则：蓄势时往“出刀的反方向”走一点，出刀就有一段从反方向打过来的路——跟关键姿势自己的变化同向相加，
     #       不许反着排（第一次把断水蓄势排成含胸，正好把关键姿势那 5 度前压抵消掉，蓄势到砍中上身一动不动）。
     # 背：断水蓄势胸口张着、砍过去以后上身被刀带着卷一下；逆鳞蹲着卷住、撩上去以后整个胸口张开；
     #     折竹举刀时挺胸吸一口气、劈到底含胸吃住这一下，再松开
-    F.accent("curl", [(0, 0), (6.0, 5), (h1, 0), (15.5, -8), (19.5, 4), (24.0, -8), (h2, 0), (33.5, 10),
-                      (43.5, 0), (47.0, 8), (h3, 0), (56.0, -8), (61.0, 0), (67.0, 5), (T_REST, 0)])
     # 整个上身：两刀之间迈步的半路直起来一点（提气），落脚出刀再压回去
-    F.accent("lean", [(0, 0), (h1, 0), (19.5, 9), (23.5, 0), (h2, 0), (37.5, 9), (42.5, 0), (h3, 0),
-                      (59.0, 0), (67.0, 6), (T_REST, 0)])
     # 头：砍中以后头被带着点一下再弹回来；逆鳞蹲着时收下巴、撩上去时跟着刀抬一下头；折竹举刀时下巴收住盯着目标
-    F.accent("nod", [(0, 0), (5.0, 2), (h1, 0), (14.5, -7), (19.0, 3), (24.5, -5), (h2, 0), (33.5, 6),
-                     (39.5, 0), (47.0, -4), (h3, 0), (55.5, -8), (61.0, 0), (67.0, 4), (T_REST, 0)])
     # 肩线：蓄势时握刀的肩沉在后面；撩上去提肩；举刀提肩、劈下去沉肩
-    F.accent("roll", [(0, 0), (6.0, 7), (h1, 0), (15.5, -5), (20.0, 0), (24.5, 10), (h2, 0), (33.5, -10),
-                      (39.5, 0), (47.0, -8), (h3, 0), (56.0, 10), (62.0, 0), (68.0, -3), (T_REST, 0)])
     # 胯的缓冲：砍中以后往下坐一下再回来（逆鳞是往上撩，胯跟着起一下）
-    F.accent("dz", [(0, 0), (h1, 0), (14.5, -0.015), (18.0, 0), (h2, 0), (33.0, 0.015), (37.0, 0),
-                    (h3, 0), (56.0, -0.022), (60.5, 0), (T_REST, 0)])
+    acc["curl"] += [(43.5, 0), (47.0, 8), (h3, 0), (56.0, -8), (61.0, 0), (67.0, 5), (T_REST, 0)]
+    acc["lean"] += [(37.5, 9), (42.5, 0), (h3, 0), (59.0, 0), (67.0, 6), (T_REST, 0)]
+    acc["nod"] += [(39.5, 0), (47.0, -4), (h3, 0), (55.5, -8), (61.0, 0), (67.0, 4), (T_REST, 0)]
+    acc["roll"] += [(39.5, 0), (47.0, -8), (h3, 0), (56.0, 10), (62.0, 0), (68.0, -3), (T_REST, 0)]
+    acc["dz"] += [(37.0, 0), (h3, 0), (56.0, -0.022), (60.5, 0), (T_REST, 0)]
+    for k, ks in acc.items():
+        F.accent(k, ks)
+    root += [(35.5, x_nover + 0.012), (t_zhit, x_zhit), (t_zhit + 9.0, x_zover), (62.0, x_zover + 0.004), (71.0, x_rest)]
+
+    if variant == "z":
+        # 游戏里：收刀停一下，左脚再跟上，站回待战（接 idle）
+        x_ready = R2 - rn
+        F.key(90.0, READY, "io")
+        F.feet["f"] = feet_f.plant(80.0).step(89.0, x_ready + rf, lift=0.05, dip=16.0).plant(end)
+        F.feet["n"] = feet_n.plant(end)
+        F.root_x = pchip(root + [(78.0, x_rest + 0.01), (90.0, x_ready), (end, x_ready)])
+        return F
+
     F.breathe(T_REST - 4.0, period=84.0, chest=3.2, dz=0.010)
-
-    # ---- 胯前后走的线 ----
-    F.root_x = pchip([
-        (0.0, 0.0), (4.5, x_dpre), (t_dhit, x_dhit), (t_dhit + 6.0, x_dover), (16.5, x_dover + 0.006),
-        (t_nhit, x_nhit), (t_nhit + 6.0, x_nover), (35.5, x_nover + 0.012),
-        (t_zhit, x_zhit), (t_zhit + 9.0, x_zover), (62.0, x_zover + 0.004),
-        (71.0, x_rest), (float(N_TICKS), x_rest)])
-
-    # ---- 两只脚 ----
-    F.feet["f"] = Foot(L0)
-    F.feet["f"].plant(1.0).step(5.0, L1, lift=0.03, dip=8.0) \
-        .plant(16.5).step(26.5, L2, lift=0.10, dip=30.0) \
-        .plant(60.5).step(68.0, L3, lift=0.04, dip=14.0).plant(float(N_TICKS))
-    F.feet["n"] = Foot(R0)
-    F.feet["n"].plant(7.0).step(10.0, R1, lift=0.045, dip=6.0, bias=0.8) \
-        .plant(35.0).step(49.5, R2, lift=0.12, dip=26.0, bias=1.12) \
-        .plant(float(N_TICKS))
+    F.root_x = pchip(root + [(end, x_rest)])
+    F.feet["f"] = feet_f.plant(end)
+    F.feet["n"] = feet_n.plant(end)
     return F
 
 
@@ -181,7 +237,8 @@ def check(F, frames):
             wrist.append((i, round(-m["wrist_below_forehead"] * 100, 1)))
         if m["blade_ground"] > PR.BLADE_MAX:
             vert.append(i)
-    rep["判定那一tick刀和地面的夹角"] = {h: round(PR.check(F.R, frames[h], "mid", True)[0]["blade_ground"]) for h in HITS}
+    hits = [h for h in HITS if h < len(frames)]
+    rep["判定那一tick刀和地面的夹角"] = {h: round(PR.check(F.R, frames[h], "mid", True)[0]["blade_ground"]) for h in hits}
     rep["被地面顶起来的刀"] = [i for i, p in enumerate(frames) if p.get("_lifted")]
     rep["手腕高过额头的tick"] = wrist
     rep["刀竖过62度的tick"] = vert
@@ -191,9 +248,9 @@ def check(F, frames):
         if F.grip(float(h)) > 0.5:
             q["grip2"] = F.grip_len
         return PR.check(F.R, q, "hit", True)[1]
-    rep["判定那一tick硬约束没过的"] = {h: as_hit(h) for h in HITS}
-    rep["判定那一tick小动作的值"] = {h: {k: round(v, 4) for k, v in F._accents(float(h)).items()} for h in HITS}
-    rep["躯干和头"] = trunk_report(F.R, frames, T_REST, HITS)
+    rep["判定那一tick硬约束没过的"] = {h: as_hit(h) for h in hits}
+    rep["判定那一tick小动作的值"] = {h: {k: round(v, 4) for k, v in F._accents(float(h)).items()} for h in hits}
+    rep["躯干和头"] = trunk_report(F.R, frames, min(T_REST, len(frames) - 1), hits)
     rep["落点"] = {k: [round(v, 3) for v in vs] if isinstance(vs, list) else {a: round(b, 3) for a, b in vs.items()}
                  for k, vs in F.plan.items()}
     return rep, pr
