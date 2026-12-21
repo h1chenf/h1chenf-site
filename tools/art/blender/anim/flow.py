@@ -13,6 +13,12 @@
 
 关键姿势本身不改：还是 moves_blade.py 里用户验收过的那些，角度原样拿来当锚点。
 
+12-21 第二版加（用户看完第一版说“躯干、脖子、头完全不动”）：
+  4. 躯干和头有自己的戏。关键姿势里三刀的躯干姿态本来就差不多（硬约束把前倾、拧转框死了），光靠在关键姿势
+     之间插值，躯干就是一块不动的板。所以多了一层“加在上面的小动作”（accent）：背的弯曲、整个上身的起伏、
+     肩线侧倾、点头 / 抬头、胯的缓冲。它们在判定那一 tick 都是 0（砍中那一下还是验收过的姿势），
+     只在关键姿势之间和前后起作用。头比胯还早一点到（先看，身子再跟上）。停住以后有呼吸。
+
 用法见 flow_jjj.py（断水 → 逆鳞 → 折竹 三连）。
 """
 from __future__ import annotations
@@ -35,11 +41,29 @@ CHANNELS = ANGLE + LINEAR
 # 每个部分比胯晚几个 tick 到（“胯先动，刀最后到”）。scale() 可以整体放大（重招拖得更开）
 DELAY = {
     "dz": 0.0, "hip_twist": 0.0, "tilt": 0.0, "foot_n": 0.0, "foot_f": 0.0,
-    "spine": 0.5, "twist": 1.0, "chest": 1.0, "neck": 0.6, "head": 0.4, "head_yaw": 0.4, "head_z": 0.4,
+    # 腰、胸一节比一节晚：胯先走，背就会自己弯一下再跟上。头反过来，比胯还早（先看过去，身子再跟上）
+    "spine": 0.8, "twist": 1.4, "chest": 1.6, "neck": -0.3, "head": -1.0, "head_yaw": -1.0, "head_z": -1.0,
     # 握刀的手臂整条比身子晚 2 个多 tick，手臂里面只错开一点点：出刀到位那一下上臂、前臂、刀要是一条线
     "uarm_n": 2.3, "uarm_n_z": 2.3, "farm_n": 2.6, "farm_n_z": 2.6, "hand_n": 2.8, "hand_n_z": 2.8,
     "sword": 3.0, "sword_z": 3.0, "sword_roll": 3.0,
     "uarm_f": 1.4, "uarm_f_z": 1.4, "farm_f": 2.0, "farm_f_z": 2.0, "hand_f": 2.4, "hand_f_z": 2.4,
+}
+
+
+# 加在关键姿势上面的小动作（度；dz 是米）。每一种会按比例加到几个部分上：
+#   lean  整个上身的起伏（> 0 = 直起来一点，< 0 = 再压下去一点）
+#   curl  背的弯曲（> 0 = 挺胸、背往后张开，< 0 = 含胸、往前卷）
+#   nod   头（> 0 = 抬头，< 0 = 收下巴、点头）
+#   roll  肩线侧倾（> 0 = 握刀那侧的肩往下沉）
+#   dz    胯上下的缓冲（米）
+#   yaw   头转向（< 0 = 脸转向镜头）
+ACCENTS = {
+    "lean": {"spine": 1.0, "chest": 1.0, "neck": 0.5},
+    "curl": {"chest": 1.0, "neck": 0.5},
+    "nod": {"head": 1.0, "neck": 0.4},
+    "roll": {"roll": 1.0},
+    "dz": {"dz": 1.0},
+    "yaw": {"head_yaw": 1.0},
 }
 
 
@@ -181,6 +205,9 @@ class Flow:
         self.grip_knots = [(0.0, 0.0)]
         self.grip_len = 0.15
         self.sword_paths: list[dict] = []
+        self.acc_keys: dict[str, list[tuple[float, float]]] = {k: [] for k in ACCENTS}
+        self._acc_fn = None
+        self.breath = None
         self.log: list[str] = []
 
     # ---- 关键姿势 ----
@@ -217,6 +244,34 @@ class Flow:
         横斩、把刀从身前带到身后都要用它：这类动作刀是绕着身子在水平面里扫的，侧面看应该是“变短再变长”，
         按画面角度直着插会变成刀尖朝下从脚边捅过去。"""
         self.sword_paths.append(dict(t0=t0, t1=t1, via=via, kind=kind))
+
+    def accent(self, name: str, keys: list[tuple[float, float]]):
+        """给一种小动作（见 ACCENTS）排时间线：[(tick, 值), ...]，这里的 tick 是真实时间（不再按 DELAY 晚到）。
+        中间用不来回晃的平滑曲线连起来：到了最大的地方自然慢下来，经过 0 的地方不停。
+        规矩：判定那一 tick 一定写成 0——砍中那一下的姿势不许被它改掉。"""
+        self.acc_keys[name] = sorted(self.acc_keys[name] + [(float(t), float(v)) for t, v in keys])
+        self._acc_fn = None
+
+    def breathe(self, t0: float, period: float = 84.0, chest: float = 2.0, dz: float = 0.006, fade: float = 18.0):
+        """从 t0 起有呼吸：胸口一张一合（度）、胯跟着微微起伏（米），period 是一口气多少个 tick。"""
+        self.breath = dict(t0=t0, period=period, chest=chest, dz=dz, fade=fade)
+
+    def _accents(self, t: float) -> dict:
+        if self._acc_fn is None:
+            self._acc_fn = {}
+            for k, ks in self.acc_keys.items():
+                if len(ks) >= 2:
+                    self._acc_fn[k] = pchip(ks)
+        out = {k: f(t) for k, f in self._acc_fn.items()}
+        br = self.breath
+        if br and t > br["t0"]:
+            w = ease((t - br["t0"]) / br["fade"], "io")
+            ph = 2.0 * math.pi * (t - br["t0"]) / br["period"]
+            out["curl"] = out.get("curl", 0.0) + w * br["chest"] * math.sin(ph)
+            out["roll"] = out.get("roll", 0.0) - w * br["chest"] * 0.35 * math.sin(ph - 0.5)
+            out["dz"] = out.get("dz", 0.0) + w * br["dz"] * math.sin(ph - 0.9)
+            out["nod"] = out.get("nod", 0.0) - w * br["chest"] * 0.3 * math.sin(ph - 0.6)
+        return out
 
     @staticmethod
     def _dir3(a: float, z: float) -> tuple[float, float, float]:
@@ -281,6 +336,9 @@ class Flow:
         sv = self._sword_dir(t - DELAY["sword"] * sc)
         if sv is not None:
             pose["sword"], pose["sword_z"] = sv
+        for name, v in self._accents(t).items():
+            for c, k in ACCENTS[name].items():
+                pose[c] = pose.get(c, 0.0) + k * v
         dz = pose.pop("dz")
         pose["root"] = (self.root_x(t), dz)
         pose = full_pose(pose)
@@ -405,3 +463,62 @@ def _spring(state: dict, key: str, target: float, w: float, z: float, dt: float)
         x += v * h
     state[key] = [x, v]
     return x
+
+
+def trunk_report(R, frames: list[dict], t_end: int, hits=()) -> dict:
+    """躯干和头动了多少（自检用）。只看“相对胯”的运动：人整体往前走不算。
+    用户看第一版时指出躯干、脖子、头完全不动——以后每做一招都量这个。"""
+    P, b = R.poser, R.spec.bones
+    bones = P.arm.data.bones
+
+    def xz(v):
+        return v.dot(P.fwd), v.dot(P.up)
+
+    rows = []
+    for p in frames:
+        q = dict(p)
+        for k in list(q):
+            if k.startswith("_dir_") and not isinstance(q[k], Vector):
+                q[k] = Vector(q[k])
+        m = P.solve(q)
+        root = xz(m[b["root"]].translation)
+        hb = bones[b["head"]]
+        top = xz(m[hb.name] @ Vector((0.0, hb.length, 0.0)))
+        sn, sf = xz(m[b["uarm_n"]].translation), xz(m[b["uarm_f"]].translation)
+        hd = m[b["head"]].to_3x3().col[1]
+        rows.append(dict(
+            lean=90.0 - p["spine"], curl=p["chest"] - p["spine"],
+            head=math.degrees(math.atan2(hd.dot(P.up), hd.dot(P.fwd))),
+            head_rel=(top[0] - root[0], top[1] - root[1]),
+            sh_rel=((sn[0] + sf[0]) / 2 - root[0], (sn[1] + sf[1]) / 2 - root[1]),
+            sh_slope=sn[1] - sf[1]))
+
+    def rng(key, a, c):
+        vs = [r[key] for r in rows[a:c]]
+        return max(vs) - min(vs)
+
+    def path(key, a, c):
+        return round(sum(math.dist(rows[i][key], rows[i - 1][key]) for i in range(a + 1, c)) * 100, 1)
+
+    def span(a, c):
+        return {"上身前倾变化_度": round(rng("lean", a, c), 1), "背的弯曲变化_度": round(rng("curl", a, c), 1),
+                "头俯仰变化_度": round(rng("head", a, c), 1), "肩线高低变化_cm": round(rng("sh_slope", a, c) * 100, 1),
+                "头相对胯走过_cm": path("head_rel", a, c), "肩相对胯走过_cm": path("sh_rel", a, c)}
+
+    out = {"整段（到收势前）": span(0, t_end)}
+    cuts = [0] + list(hits) + [t_end]
+    for i in range(len(cuts) - 1):
+        out[f"tick {cuts[i]}–{cuts[i + 1]}"] = span(cuts[i], cuts[i + 1] + 1)
+    frozen, run, worst = 0, 0, 0
+    for i in range(1, t_end):
+        still = math.dist(rows[i]["head_rel"], rows[i - 1]["head_rel"]) < 0.002 and \
+            math.dist(rows[i]["sh_rel"], rows[i - 1]["sh_rel"]) < 0.002
+        run = run + 1 if still else 0
+        frozen += still
+        worst = max(worst, run)
+    out["头和肩相对胯几乎没动的tick（每tick不到2毫米）"] = frozen
+    out["其中最长连续"] = worst
+    tail = rows[t_end:]
+    if len(tail) > 2:
+        out["收势以后头相对胯走过_cm"] = path("head_rel", t_end, len(rows))
+    return out

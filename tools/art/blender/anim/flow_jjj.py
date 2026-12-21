@@ -27,12 +27,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 import moves_blade as MB                       # noqa: E402
-from flow import Flow, Foot, pchip                   # noqa: E402
+from flow import Flow, Foot, pchip, trunk_report     # noqa: E402
 from hero_render import HeroRenderer           # noqa: E402
 from moves_hero import READY                   # noqa: E402
 
 HITS = (12, 30, 53)          # 刀到位（判定）的 tick，和游戏里现行三连一致
-N_TICKS = 92
+T_REST = 76                  # 从这里起算收势（停住，只剩呼吸）
+N_TICKS = 150                # 后面多留 1 秒多，看停住以后的呼吸
 SWORD_DELAY = 3.0
 
 
@@ -92,6 +93,28 @@ def build(R):
     # 远侧手什么时候握到刀柄上（折竹是双手劈）
     F.grip_knots = [(0, 0.0), (36.0, 0.0), (43.0, 1.0), (60.0, 1.0), (67.0, 0.0)]
 
+    # ---- 躯干和头自己的戏（第二版加）：都是加在关键姿势上面的小动作，三个判定 tick 上全是 0 ----
+    h1, h2, h3 = (float(h) for h in HITS)
+    # 原则：蓄势时往“出刀的反方向”走一点，出刀就有一段从反方向打过来的路——跟关键姿势自己的变化同向相加，
+    #       不许反着排（第一次把断水蓄势排成含胸，正好把关键姿势那 5 度前压抵消掉，蓄势到砍中上身一动不动）。
+    # 背：断水蓄势胸口张着、砍过去以后上身被刀带着卷一下；逆鳞蹲着卷住、撩上去以后整个胸口张开；
+    #     折竹举刀时挺胸吸一口气、劈到底含胸吃住这一下，再松开
+    F.accent("curl", [(0, 0), (6.0, 5), (h1, 0), (15.5, -8), (19.5, 4), (24.0, -8), (h2, 0), (33.5, 10),
+                      (43.5, 0), (47.0, 8), (h3, 0), (56.0, -8), (61.0, 0), (67.0, 5), (T_REST, 0)])
+    # 整个上身：两刀之间迈步的半路直起来一点（提气），落脚出刀再压回去
+    F.accent("lean", [(0, 0), (h1, 0), (19.5, 9), (23.5, 0), (h2, 0), (37.5, 9), (42.5, 0), (h3, 0),
+                      (59.0, 0), (67.0, 6), (T_REST, 0)])
+    # 头：砍中以后头被带着点一下再弹回来；逆鳞蹲着时收下巴、撩上去时跟着刀抬一下头；折竹举刀时下巴收住盯着目标
+    F.accent("nod", [(0, 0), (5.0, 2), (h1, 0), (14.5, -7), (19.0, 3), (24.5, -5), (h2, 0), (33.5, 6),
+                     (39.5, 0), (47.0, -4), (h3, 0), (55.5, -8), (61.0, 0), (67.0, 4), (T_REST, 0)])
+    # 肩线：蓄势时握刀的肩沉在后面；撩上去提肩；举刀提肩、劈下去沉肩
+    F.accent("roll", [(0, 0), (6.0, 7), (h1, 0), (15.5, -5), (20.0, 0), (24.5, 10), (h2, 0), (33.5, -10),
+                      (39.5, 0), (47.0, -8), (h3, 0), (56.0, 10), (62.0, 0), (68.0, -3), (T_REST, 0)])
+    # 胯的缓冲：砍中以后往下坐一下再回来（逆鳞是往上撩，胯跟着起一下）
+    F.accent("dz", [(0, 0), (h1, 0), (14.5, -0.015), (18.0, 0), (h2, 0), (33.0, 0.015), (37.0, 0),
+                    (h3, 0), (56.0, -0.022), (60.5, 0), (T_REST, 0)])
+    F.breathe(T_REST - 4.0, period=84.0, chest=3.2, dz=0.010)
+
     # ---- 胯前后走的线 ----
     F.root_x = pchip([
         (0.0, 0.0), (4.5, x_dpre), (t_dhit, x_dhit), (t_dhit + 6.0, x_dover), (16.5, x_dover + 0.006),
@@ -109,6 +132,13 @@ def build(R):
         .plant(35.0).step(49.5, R2, lift=0.12, dip=26.0, bias=1.12) \
         .plant(float(N_TICKS))
     return F
+
+
+def trunk_head(F, p):
+    P = F.P
+    hb = P.arm.data.bones[F.R.spec.bones["head"]]
+    v = P.solve(p)[hb.name] @ __import__("mathutils").Vector((0.0, hb.length, 0.0))
+    return v.dot(P.fwd), v.dot(P.up)
 
 
 def check(F, frames):
@@ -139,7 +169,9 @@ def check(F, frames):
         xs = [q["toe_" + s][0] for q in pr]
         rep[name + "每tick最多走_cm"] = round(max(abs(xs[i] - xs[i - 1]) for i in range(1, len(xs))) * 100)
     rep["总共往前_m"] = round(hips[-1] - hips[0], 2)
-    still = sum(1 for i in range(1, len(frames)) if sp[i - 1] < 0.004 and abs(hips[i] - hips[i - 1]) < 0.001)
+    head = [trunk_head(F, p) for p in frames]
+    still = sum(1 for i in range(1, len(frames)) if sp[i - 1] < 0.004 and abs(hips[i] - hips[i - 1]) < 0.001
+                and ((head[i][0] - head[i - 1][0]) ** 2 + (head[i][1] - head[i - 1][1]) ** 2) ** 0.5 < 0.0002)
     rep["完全静止的tick"] = still
     import pose_rules as PR
     wrist, vert = [], []
@@ -153,6 +185,15 @@ def check(F, frames):
     rep["被地面顶起来的刀"] = [i for i, p in enumerate(frames) if p.get("_lifted")]
     rep["手腕高过额头的tick"] = wrist
     rep["刀竖过62度的tick"] = vert
+    # 判定那一 tick 按“爆发帧”的硬约束再量一遍（前倾、拧转、沉胯、副手、握刀肩在前……）
+    def as_hit(h):                 # 双手握刀的那一刀（折竹）按双手握来量：副手、拗腕两条不适用
+        q = dict(frames[h])
+        if F.grip(float(h)) > 0.5:
+            q["grip2"] = F.grip_len
+        return PR.check(F.R, q, "hit", True)[1]
+    rep["判定那一tick硬约束没过的"] = {h: as_hit(h) for h in HITS}
+    rep["判定那一tick小动作的值"] = {h: {k: round(v, 4) for k, v in F._accents(float(h)).items()} for h in HITS}
+    rep["躯干和头"] = trunk_report(F.R, frames, T_REST, HITS)
     rep["落点"] = {k: [round(v, 3) for v in vs] if isinstance(vs, list) else {a: round(b, 3) for a, b in vs.items()}
                  for k, vs in F.plan.items()}
     return rep, pr

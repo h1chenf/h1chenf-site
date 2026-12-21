@@ -19,6 +19,8 @@
               经过“指向镜头”扫到身前，只在侧视平面里转的话会变成竖着抡。
   sword_roll  刀绕自己的轴滚多少度（横斩时让刃口领着走）。
   head_yaw    头绕脖子转多少度，方向同 twist（< 0 = 脸转向镜头，再大就是回头看身后）。
+  roll        肩线侧倾多少度（胸口绕“朝前”的轴转）。> 0 = 握刀那侧（近侧）的肩往下沉、远侧肩抬起来；
+              < 0 反过来。劈下去沉肩、撩上去提肩用它：拧着身子时两个肩在画面里一前一后，侧倾在剪影上看得见。
   grip2       > 0 = 远侧手也握到刀柄上：数值是远侧手握在近侧手后面多少米（两骨 IK，肘朝下朝外）。
 """
 from __future__ import annotations
@@ -303,6 +305,8 @@ class PlanarPoser:
                     tw = pose.get("head_yaw", 0.0)
                 if tw:
                     rot3 = Matrix.Rotation(math.radians(tw), 3, target) @ rot3
+                if j == "chest" and pose.get("roll", 0.0):
+                    rot3 = Matrix.Rotation(math.radians(pose["roll"]), 3, self.fwd) @ rot3
                 m = Matrix.Translation(head) @ rot3.to_4x4()
             new[b.name] = m
         return new

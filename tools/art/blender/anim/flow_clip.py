@@ -5,6 +5,10 @@
 两排同一个时间轴（同一 tick 按下、三刀在同样的 tick 砍中）、同一个比例（主角 360px 高）、同一把地面刻度尺
 （每 25 厘米一小格、每米一大格），脚下的小竖线标的是“这只脚现在踩在哪”：踩住不动的脚，竖线就该不动。
 先按原速放三遍，再放一遍四分之一速。
+
+也可以拿两版连续运动互相比（上面一排换成上一版的输出目录），另外出一张两版叠在一起的图（红 = 上一版）：
+
+    blender-py flow_clip.py --flow <这一版> --prev <上一版> --out 输出目录 --labels "上一版说明|这一版说明"
 """
 from __future__ import annotations
 
@@ -25,7 +29,11 @@ from mathutils import Vector                    # noqa: E402  （bpy 之后才�
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--flow", required=True)
-ap.add_argument("--old", required=True)
+ap.add_argument("--old", default="")
+ap.add_argument("--prev", default="", help="上一版 flow 的输出目录：上面一排放它，不放游戏里的图集")
+ap.add_argument("--labels", default="", help="两排的标题，用 | 隔开（各自还可以用 ; 带一行小字）")
+ap.add_argument("--name", default="", help="输出文件名的前缀")
+ap.add_argument("--ghost", default="", help="叠影图取哪些 tick，逗号隔开")
 ap.add_argument("--old-table", default=os.path.join(HERE, "flow_old_jjj.json"))
 ap.add_argument("--out", required=True)
 ap.add_argument("--aa", type=int, default=2)
@@ -60,36 +68,47 @@ def flat(im):
 
 
 # ---------------------------------------------------------------- 新的
-D = pickle.load(open(os.path.join(args.flow, "frames.pkl"), "rb"))
-frames, probe, hits = D["frames"], D["probe"], D["hits"]
-for p in frames:
-    for k in list(p):
-        if k.startswith("_dir_"):
-            p[k] = Vector(p[k])
-N = len(frames)
 R = HeroRenderer()
-new_img, new_feet = [], []
-for i, p in enumerate(frames):
-    a = args.aa
-    rgba, ids, info = R.render(p, PPM * a, (W * a, ROW * a), (OX * a, OY * a))
-    im = Image.fromarray(rgba)
-    if a > 1:
-        im = im.resize((W, ROW), Image.LANCZOS)
-    new_img.append(flat(im))
-    marks = []
-    for s, col in (("n", COL_N), ("f", COL_F)):
-        x, z = probe[i]["toe_" + s]
-        if z < 0.012:
-            marks.append((OX + x * PPM, col))
-    new_feet.append(marks)
-    if i % 10 == 0:
-        print("新", i, "/", N, flush=True)
+
+
+def load_flow(path, tag):
+    D = pickle.load(open(os.path.join(path, "frames.pkl"), "rb"))
+    frames, probe = D["frames"], D["probe"]
+    for p in frames:
+        for k in list(p):
+            if k.startswith("_dir_"):
+                p[k] = Vector(p[k])
+    imgs, feet = [], []
+    for i, p in enumerate(frames):
+        a = args.aa
+        rgba, ids, info = R.render(p, PPM * a, (W * a, ROW * a), (OX * a, OY * a))
+        im = Image.fromarray(rgba)
+        if a > 1:
+            im = im.resize((W, ROW), Image.LANCZOS)
+        imgs.append(flat(im))
+        marks = []
+        for s, col in (("n", COL_N), ("f", COL_F)):
+            x, z = probe[i]["toe_" + s]
+            if z < 0.012:
+                marks.append((OX + x * PPM, col))
+        feet.append(marks)
+        if i % 10 == 0:
+            print(tag, i, "/", len(frames), flush=True)
+    return frames, imgs, feet, list(D["hits"])
+
+
+frames, new_img, new_feet, hits = load_flow(args.flow, "新")
+N = len(frames)
 
 # ---------------------------------------------------------------- 旧的（照 player.gd：每帧停 ticks 个 tick，位移按 1-(1-k/n)² 摊）
-T = json.load(open(args.old_table, encoding="utf-8"))
-meta = json.load(open(os.path.join(args.old, "hero.json"), encoding="utf-8"))["anims"]
-atlas = {k: Image.open(os.path.join(args.old, k + ".png")).convert("RGBA") for k in T["moves"]}
-OLD_K = PPM / T["px_per_m"]
+PREV = bool(args.prev)
+if PREV:
+    prev_frames, prev_img, prev_feet, prev_hits = load_flow(args.prev, "上一版")
+else:
+    T = json.load(open(args.old_table, encoding="utf-8"))
+    meta = json.load(open(os.path.join(args.old, "hero.json"), encoding="utf-8"))["anims"]
+    atlas = {k: Image.open(os.path.join(args.old, k + ".png")).convert("RGBA") for k in T["moves"]}
+    OLD_K = PPM / T["px_per_m"]
 
 
 def old_local(move, lt):
@@ -143,9 +162,13 @@ def old_frame(tick):
     return im, marks, (move, f)
 
 
-OLD_END = T["end"]
-old = [old_frame(min(t, OLD_END - 1)) for t in range(N)]
-OLD_HITS = T["hits"]
+if PREV:                       # 上一版比这一版短的话，放完就停在最后一张上（它本来就是停住不动）
+    old = [(prev_img[min(t, len(prev_img) - 1)], prev_feet[min(t, len(prev_img) - 1)], None) for t in range(N)]
+    OLD_HITS = prev_hits
+else:
+    OLD_END = T["end"]
+    old = [old_frame(min(t, OLD_END - 1)) for t in range(N)]
+    OLD_HITS = T["hits"]
 
 
 # ---------------------------------------------------------------- 拼
@@ -164,8 +187,13 @@ def backdrop(label, sub):
     return im
 
 
-BG_OLD = backdrop("现在游戏里的三连", "逐张图 + 停顿；人往前走靠位移表推")
-BG_NEW = backdrop("新做法（同样的关键姿势、同样的节奏）", "每个 tick 都在动；脚踩住就不动，要挪就迈步；胯先动、刀最后到")
+LAB = [("现在游戏里的三连", "逐张图 + 停顿；人往前走靠位移表推"),
+       ("新做法（同样的关键姿势、同样的节奏）", "每个 tick 都在动；脚踩住就不动，要挪就迈步；胯先动、刀最后到")]
+if args.labels:
+    LAB = [tuple((v.split(";") + [""])[:2]) for v in args.labels.split("|")]
+BG_OLD = backdrop(*LAB[0])
+BG_NEW = backdrop(*LAB[1])
+NAME = args.name or ("三连_两版" if PREV else "三连_新旧")
 
 
 def compose(tick, slow):
@@ -191,7 +219,7 @@ order = []
 for _ in range(3):
     order += [(t, False) for t in range(N)] + [(N - 1, False)] * 24
 order += [(t, True) for t in range(N) for _ in range(4)] + [(N - 1, True)] * 30
-mp4 = os.path.join(args.out, "三连_新旧并排.mp4")
+mp4 = os.path.join(args.out, NAME + "并排.mp4")
 ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{ROW * 2}",
                        "-r", "60", "-i", "-", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "17", "-preset", "medium",
                        "-movflags", "+faststart", mp4], stdin=subprocess.PIPE)
@@ -205,13 +233,39 @@ ff.wait()
 print("写了", mp4, len(order), "帧")
 
 # 同一时刻的静图对照（每 3 个 tick 一格），不方便看视频时用
-pick = list(range(0, min(N, 81), 3))
+pick = list(range(0, min(N, 81), 3)) + ([t for t in (96, 117, 138) if t < N] if PREV else [])
 cols = 4
 cw, ch = W // 2, ROW
 sheet = Image.new("RGB", (cw * cols, ch * ((len(pick) + cols - 1) // cols)), FOG)
 for k, t in enumerate(pick):
     c = compose(t, True).resize((cw, ch), Image.LANCZOS)
     sheet.paste(c, ((k % cols) * cw, (k // cols) * ch))
-sheet.save(os.path.join(args.out, "三连_新旧同刻对照.png"))
+sheet.save(os.path.join(args.out, NAME + "同刻对照.png"))
 for t in [int(v) for v in os.environ.get("FLOW_DUMP", "").split(",") if v]:
     compose(t, True).save(os.path.join(args.out, f"tick_{t:02d}.png"))
+
+# 两版叠在一起（红 = 上一版，黑 = 这一版），按胯对齐裁出上半身附近：哪里多了动作一眼能看出来
+if PREV and args.ghost:
+    ticks = [int(v) for v in args.ghost.split(",")]
+    gp, GW, GH, gc = 210.0, 520, 470, 5
+    rows = (len(ticks) + gc - 1) // gc
+    sheet = Image.new("RGB", (GW * gc, GH * rows + 40), FOG)
+    d = ImageDraw.Draw(sheet)
+    d.text((14, 8), "红 = " + LAB[0][0] + "    黑 = " + LAB[1][0] + "    （砍中的那一格两版应该完全重合）", font=F_SM, fill=INK)
+    for k, t in enumerate(ticks):
+        pa, pb = prev_frames[min(t, len(prev_frames) - 1)], frames[t]
+        org = (int(GW * 0.40 - pb["root"][0] * gp), GH - 26)
+        ra = R.render(pa, gp, (GW, GH), org)[0]
+        rb = R.render(pb, gp, (GW, GH), org)[0]
+        ox, oy = (k % gc) * GW, 40 + (k // gc) * GH
+        ia = Image.new("RGBA", (GW, GH), (196, 70, 48, 0))
+        ia.putalpha(Image.fromarray((ra[..., 3] * 0.62).astype("uint8")))
+        ib = Image.new("RGBA", (GW, GH), INK + (0,))
+        ib.putalpha(Image.fromarray((rb[..., 3] * 0.86).astype("uint8")))
+        sheet.paste(ia, (ox, oy), ia)
+        sheet.paste(ib, (ox, oy), ib)
+        d.line([(ox, oy + GH - 26), (ox + GW, oy + GH - 26)], fill=(100, 103, 110))
+        d.line([(ox, oy), (ox, oy + GH)], fill=(132, 135, 142))
+        lab = f"tick {t}" + (f"   第 {hits.index(t) + 1} 刀砍中" if t in hits else "")
+        d.text((ox + 10, oy + 6), lab, font=F_BIG if t in hits else F_SM, fill=INK)
+    sheet.save(os.path.join(args.out, NAME + "叠影.png"))
