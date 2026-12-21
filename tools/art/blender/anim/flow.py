@@ -208,6 +208,8 @@ class Flow:
         self.acc_keys: dict[str, list[tuple[float, float]]] = {k: [] for k in ACCENTS}
         self._acc_fn = None
         self.breath = None
+        self.yaw_fn = None                  # 整个人绕竖轴转（旋身）：tick → 度
+        self.yaw_about: list[tuple[float, str]] = []    # [(从哪个 tick 起, 绕哪只脚 "n"/"f"/"" = 胯)]
         self.log: list[str] = []
 
     # ---- 关键姿势 ----
@@ -251,6 +253,13 @@ class Flow:
         规矩：判定那一 tick 一定写成 0——砍中那一下的姿势不许被它改掉。"""
         self.acc_keys[name] = sorted(self.acc_keys[name] + [(float(t), float(v)) for t, v in keys])
         self._acc_fn = None
+
+    def yaw(self, keys: list[tuple[float, float]], about: list[tuple[float, str]] | None = None):
+        """旋身：整个人绕竖轴转的时间线 [(tick, 度)]（真实时间，平滑曲线连；> 0 = 近侧往前、后背转向镜头）。
+        about = [(从哪个 tick 起, "n"/"f"/"")]：绕哪只脚的脚尖拧（那只脚要正踩着），"" = 绕胯（腾空时）。
+        转的那只脚不挪地方；另一只脚照 Foot 的时间线迈，被身子带着划一个圈。转满 360 的整数倍就回到正常。"""
+        self.yaw_fn = pchip([(float(t), float(v)) for t, v in keys])
+        self.yaw_about = sorted(about or [(0.0, "")])
 
     def breathe(self, t0: float, period: float = 84.0, chest: float = 2.0, dz: float = 0.006, fade: float = 18.0):
         """从 t0 起有呼吸：胸口一张一合（度）、胯跟着微微起伏（米），period 是一口气多少个 tick。"""
@@ -396,6 +405,16 @@ class Flow:
             th, sh = self._ik(s, hip, ank)
             pose["thigh_" + s], pose["shin_" + s], pose["foot_" + s] = th, sh, pitch
         pose["_slip"] = slip
+        if self.yaw_fn is not None:
+            y = self.yaw_fn(t)
+            if abs(y) > 1e-4:
+                pose["yaw"] = y
+                ab = ""
+                for t0, a in self.yaw_about:
+                    if t >= t0:
+                        ab = a
+                if ab:
+                    pose["yaw_about"] = ab
         return pose
 
     def build(self, n_ticks: int) -> list[dict]:
@@ -439,9 +458,12 @@ def cloth(frames: list[dict]) -> None:
         vx = (xs[min(i + 1, n - 1)] - xs[max(i - 1, 0)]) / (dt * (min(i + 1, n - 1) - max(i - 1, 0)) or dt)
         drag = max(-30.0, min(45.0, vx * 6.5))
         tn, tf = p["thigh_n"], p["thigh_f"]
+        # 旋身：转得越快下摆甩得越开（前后两片一起张开）
+        ya, yb = frames[max(i - 1, 0)].get("yaw", 0.0), frames[min(i + 1, n - 1)].get("yaw", 0.0)
+        spin = min(26.0, abs(yb - ya) / (min(i + 1, n - 1) - max(i - 1, 0) or 1) * 1.1)
         tgt1 = {
-            "f": -90.0 + max(0.0, max(tn, tf) + 90.0) - drag * 0.15,
-            "b": -90.0 + min(0.0, min(tn, tf) + 90.0) - drag * 0.5,
+            "f": -90.0 + max(0.0, max(tn, tf) + 90.0) - drag * 0.15 + spin,
+            "b": -90.0 + min(0.0, min(tn, tf) + 90.0) - drag * 0.5 - spin,
             "n": -90.0 + (tn + 90.0) * 0.95 - drag * 0.25,
             "s": -90.0 + (tf + 90.0) * 0.95 - drag * 0.25,
         }

@@ -42,13 +42,15 @@ def beats(key):
     return {b[0]: b[1] for b in m["beats"]}
 
 
-def build(R, variant: str = "jjj"):
+def build(R, variant: str = "jjj", branch=None):
     """variant：
       jjj  三连（短片用）：断水 → 逆鳞 → 折竹，收势以后停住呼吸；
       d    只按一下：断水砍完、过冲，收刀，左脚跟上回到待战站姿（游戏里接 idle）；
       n    按两下：逆鳞砍完、过冲，收刀，右脚上步回到待战站姿；
       z    按三下：折竹收刀以后左脚跟上回到待战站姿（游戏里接 idle）。
-    d / n / z 在分岔之前的关键姿势、脚步、胯线和 jjj 一模一样，游戏里接得上。"""
+    d / n / z 在分岔之前的关键姿势、脚步、胯线和 jjj 一模一样，游戏里接得上。
+    branch：逆鳞砍完以后不走折竹、改接别的（flow_moves.py 的回风）：branch(ctx) 自己把后面排完并返回 F，
+    ctx 里是到逆鳞过冲为止排好的东西（F、M 量出来的姿势、两只脚、小动作、胯线、落点）。"""
     F = Flow(R)
     D, N, Z = beats("duanshui"), beats("nilin"), beats("zhezhu")
     M = {k: F.measure(p) for k, p in [
@@ -79,6 +81,8 @@ def build(R, variant: str = "jjj"):
     t_zhit = HITS[2] - SWORD_DELAY * 1.3
     h1, h2, h3 = (float(h) for h in HITS)
     n_ticks = {"jjj": N_TICKS, "d": 46, "n": 64, "z": 96}[variant]
+    if branch is not None:
+        variant = "branch"
     F.n_ticks = n_ticks
     end = float(n_ticks)
 
@@ -129,6 +133,10 @@ def build(R, variant: str = "jjj"):
     acc["roll"] += [(20.0, 0), (24.5, 10), (h2, 0), (33.5, -10)]
     acc["dz"] += [(18.0, 0), (h2, 0), (33.0, 0.015)]
     root += [(16.5, x_dover + 0.006), (t_nhit, x_nhit), (t_nhit + 6.0, x_nover)]
+
+    if branch is not None:
+        return branch(dict(F=F, M=M, feet_f=feet_f, feet_n=feet_n, acc=acc, root=root, t_nhit=t_nhit,
+                           R0=R0, R1=R1, L2=L2, x_nhit=x_nhit, x_nover=x_nover, rn=rn, rf=rf))
 
     if variant == "n":
         # 按两下：逆鳞过冲以后收刀，右脚从后面上一步，站回待战
@@ -197,7 +205,7 @@ def trunk_head(F, p):
     return v.dot(P.fwd), v.dot(P.up)
 
 
-def check(F, frames):
+def check(F, frames, HITS=HITS, T_REST=T_REST):
     """自检：踩住的脚动没动、脚有没有陷进地里或悬空、够不着的帧、刀尖每个 tick 走多远。"""
     rep = {"ticks": len(frames), "hits": list(HITS)}
     pr = [F.probe(p) for p in frames]
@@ -252,7 +260,7 @@ def check(F, frames):
     rep["判定那一tick小动作的值"] = {h: {k: round(v, 4) for k, v in F._accents(float(h)).items()} for h in hits}
     rep["躯干和头"] = trunk_report(F.R, frames, min(T_REST, len(frames) - 1), hits)
     rep["落点"] = {k: [round(v, 3) for v in vs] if isinstance(vs, list) else {a: round(b, 3) for a, b in vs.items()}
-                 for k, vs in F.plan.items()}
+                 for k, vs in getattr(F, "plan", {}).items()}
     return rep, pr
 
 

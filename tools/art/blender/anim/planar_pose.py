@@ -22,6 +22,12 @@
   roll        肩线侧倾多少度（胸口绕“朝前”的轴转）。> 0 = 握刀那侧（近侧）的肩往下沉、远侧肩抬起来；
               < 0 反过来。劈下去沉肩、撩上去提肩用它：拧着身子时两个肩在画面里一前一后，侧倾在剪影上看得见。
   grip2       > 0 = 远侧手也握到刀柄上：数值是远侧手握在近侧手后面多少米（两骨 IK，肘朝下朝外）。
+
+12-21 加（旋身、回身用）：
+  yaw         整个人绕竖轴转多少度，方向同 twist（> 0 = 近侧往前送、后背转向镜头；-180 / 180 = 脸朝身后）。
+              别的角度照旧按“人自己朝前”写，摆完以后整个人一起转。
+  yaw_about   绕着谁转："n" / "f" = 绕那只脚的脚尖（踩在地上拧的那只脚，转的时候它不挪地方），
+              不写 = 绕胯。
 """
 from __future__ import annotations
 
@@ -219,6 +225,20 @@ class PlanarPoser:
         return d
 
     def solve(self, pose: dict) -> dict[str, Matrix]:
+        new = self._solve(pose)
+        yaw = pose.get("yaw", 0.0)
+        if abs(yaw) > 1e-6:
+            about = pose.get("yaw_about")
+            if about in ("n", "f"):
+                fb = self.arm.data.bones[self.spec.bones["foot_" + about]]
+                piv = new[fb.name] @ Vector((0.0, fb.length, 0.0))
+            else:
+                piv = new[self.spec.bones["root"]].translation.copy()
+            M = Matrix.Translation(piv) @ Matrix.Rotation(math.radians(yaw), 4, self.up) @ Matrix.Translation(-piv)
+            new = {k: M @ m for k, m in new.items()}
+        return new
+
+    def _solve(self, pose: dict) -> dict[str, Matrix]:
         new = self._fk(pose)
         g = pose.get("grip2", 0.0)
         need = ("sword", "uarm_f", "farm_f", "hand_f")
