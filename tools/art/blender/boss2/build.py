@@ -36,15 +36,16 @@ def body(h):
     f=base(arms=False); st,bo=armor(f.copy(),np.random.default_rng(3)); s2,b2=legs(f.copy(),np.random.default_rng(8)); s3,b3=hips(f.copy(),np.random.default_rng(9)); s5,b5=back(f.copy(),np.random.default_rng(11))
     for x,y in ((st,s2),(bo,b2),(st,s3),(bo,b3),(st,s5),(bo,b5)): x.add(*y.get())
     py=lambda V: GZ-V[:,2]; C=Bag(); v,q,u=st.get(); C.add(v,q,u); n1=len(v); v,q,u=bo.get(); C.add(v,q,u); bm=np.r_[np.full(n1,1),np.full(len(v),2)]
-    finish('body',f,h,[(SKIN,'bd','comb',.72,None)],lo=(-125,-70,0.02),hi=(125,70,fz(150)),sm=0,ns=8,bag=C,bagmat=bm)
+    finish('body',f,h,[(SKIN,'bd','comb',.72,None)],lo=(-125,-90,0.02),hi=(125,70,fz(150)),sm=0,ns=8,bag=C,bagmat=bm)
 def half(bag,s):
     """左右都在一个 Bag 里时取一侧。"""
     v,q,u=bag.get(); q=q[(v[q[:,0],0]>0)==(s>0)]; k,r=np.unique(q,return_inverse=True); return v[k],r.reshape(-1,4).astype(np.int32),u[k]
 def arms(h):
-    from hands import hand, sheaths; from gaunt import gauntlet; from shards import Bag
-    ST,BO=gauntlet(np.random.default_rng(31))
+    from hands import hand; from gaunt import gauntlet; from shards import Bag
+    ST,BO=gauntlet(np.random.default_rng(31)); py=lambda V: GZ-V[:,2]
     for s,n in ((1,'arm_L'),(-1,'arm_R')):
-        f=Field(); arm_base(f,s<0,0); f.mark(); rng=np.random.default_rng(21+s); hand(f,s,rng); lo,hi=f.bounds(); C=Bag(); a=half(ST,s); C.add(*a); C.add(*half(BO,s)); C.add(*sheaths(s,rng).get()); v=C.n; finish(n,f,h,[(['arm'],'arm','comb',.75,lambda V,M: ramp(GZ-V[:,2],490,480))],bag=C,bagmat=np.r_[np.full(len(a[0]),1),np.full(v-len(a[0]),2)])
+        f=Field(); arm_base(f,s<0,0); f.mark(); hand(f,s); C=Bag(); a=half(ST,s); C.add(*a); C.add(*half(BO,s)); v=C.n
+        finish(n,f,h,[(['arm'],'arm','comb',.75,lambda V,M: ramp(py(V),488,480)),(['hand'],'hand','comb',.30,lambda V,M: ramp(py(V),484,492))],ns=5,bag=C,bagmat=np.r_[np.full(len(a[0]),1),np.full(v-len(a[0]),2)])
 def param(n,bag,mat,extra=(),L=None):
     """纯参数网格的部件；extra=[(V,Q,材质号),...]。"""
     v,q,u=bag.get(); Vs,Qs,Ms,o=[v],[q],[np.full(len(v),mat)],len(v)

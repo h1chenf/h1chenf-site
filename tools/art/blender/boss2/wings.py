@@ -114,7 +114,7 @@ def webs(rng):
 def tone(V,N):
     """每个顶点在图上对应那一处的明暗（正、侧、背按朝向混），上色用。"""
     X,Y,py=V[:,0],V[:,1],GZ-V[:,2]; st=lambda x,a,b: np.clip((x-a)/(b-a),0,1); f,b=st(-N[:,1],.25,.6),st(N[:,1],.25,.6); s=np.clip(1-f-b,0,1)*st(N[:,0],.2,.5); T=np.zeros(len(V)); bx,bp=back_px(X,py)
-    for w,v,px,p in ((f,'front',X+508.5,py),(s,'side',Y+450,warp_side(py)),(b,'back',bx,bp)): T+=w*at(ndi.gaussian_filter(img(v)[0],.25*S),v,px,p)
+    for w,v,px,p in ((f,'front',X+508.5,py),(s,'side',Y+450,warp_side(py)),(b,'back',bx,bp)): I_=img(v)[0]; T+=w*np.clip(at(ndi.gaussian_filter(I_,.25*S)*1.8-.8*ndi.gaussian_filter(I_,2.6*S),v,px,p),0,1)
     w=f+b+s; return np.where(w>.35,T/np.maximum(w,1e-3),-1).astype(np.float32)
 def wing(s,rng,h=.5):
     """一侧整个肩甲 + 骨翼：返回 (V, Q, 洞的深浅, 图上的明暗)。"""

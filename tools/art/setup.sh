@@ -46,6 +46,8 @@ if ! "$VENV/bin/python" -c "import bpy,sys; sys.exit(bpy.app.version_string!='$B
   "$VENV/bin/pip" install -q --upgrade pip
   "$VENV/bin/pip" install -q "bpy==$BPY_VERSION"
 fi
+# 手工建模和出成品用的 Python 包（tools/art/blender/boss2）
+"$VENV/bin/python" -c "import scipy,skimage,PIL,fast_simplification,xatlas" 2>/dev/null || "$VENV/bin/pip" install -q scipy scikit-image pillow "fast-simplification==0.2.0" "xatlas==0.0.11"
 cat > "$BIN/blender-py" <<EOF
 #!/usr/bin/env bash
 # 用无界面 Blender 跑 Python 脚本：blender-py 脚本.py [参数...]

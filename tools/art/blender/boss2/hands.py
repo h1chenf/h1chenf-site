@@ -1,59 +1,47 @@
-"""细长骨爪手：手背斜朝外前方，四指张开、爪尖长，拇指贴身子一侧垂下。关节位置直接在正视图和侧视图上描（两张图对不上的地方取中）。左手，右手镜像。"""
+"""手：掌背朝外、四指自然垂着往里收一点，拇指贴身前垂下；腕口两道斜箍。关节在正、侧、后三张图上描（两张图对不上的地方取中），
+筋纹和明暗由 build.arms 从图上取。左手，右手镜像。绑骨时每根手指是单独的一串，可以直接弯。"""
 import numpy as np
+from scipy import ndimage as ndi
 from sdfkit import *
 from body import *
-STEEL=1; DARK=0
-#   (X, Y, py, 半径)：腕根、掌指关节、第一节、第二节、爪尖
-FJ={'i':[(163.5,11.5,498,2.6),(174.5,-4.5,531,3.0),(177.8,-9.0,548,2.7),(177.6,-10.4,558,2.45),(168.0,-9.0,577,.16)],
-    'm':[(167.0,14.5,497,2.7),(179.0,4.5,534,3.2),(183.6,1.0,552,2.9),(184.4,-.6,563,2.6),(179.0,.6,584,.16)],
-    'r':[(170.5,18.0,497,2.6),(184.0,13.5,532,3.05),(188.4,11.6,549.5,2.75),(190.4,10.6,560,2.45),(188.0,11.6,582,.16)],
-    'p':[(173.0,21.5,498,2.3),(188.4,21.5,528,2.7),(193.4,22.6,543.5,2.45),(196.6,23.2,553,2.2),(200.0,22.0,574,.16)]}
-TH=[(161.0,8.0,499,4.2),(158.4,2.6,517,3.9),(160.2,-1.0,533,3.3),(161.4,-1.6,553.5,.16)]
-P3=lambda r: np.array([r[0],r[1],fz(r[2])],float)
-AC=unit(P3(FJ['i'][1])-P3(FJ['p'][1])); DN=unit(np.array([181.5,8.8,fz(531)])-np.array([167.5,16.5,fz(496)])); AC=unit(AC-(AC@DN)*DN); OUT=np.cross(AC,DN); OUT*=np.sign(OUT[0])      # 横过手背（朝食指）、顺手往下、手背朝外
+BONE=2; STEEL=1; DARK=0; DX,DP=-4.0,3.0      # 正视图上的手比后视图靠外、靠上，取中
+#   (X, Y, py, 半径)：掌根、掌指关节、第一节、第二节、指尖
+FJ={'i':[(170.0,5.0,500,4.6),(187.0,-7.5,531,4.7),(195.4,-12.0,550,4.0),(198.6,-13.2,563.5,3.4),(200.6,-13.0,580,.5)],
+    'm':[(171.5,10.0,499,4.7),(189.0,-.5,530,4.9),(195.0,-4.2,551,4.15),(193.8,-4.4,567,3.5),(188.4,-2.6,585,.5)],
+    'r':[(172.0,15.0,499,4.7),(189.0,8.6,531.5,4.7),(193.0,6.8,551,4.0),(190.2,7.4,566,3.4),(183.6,9.6,581.5,.5)],
+    'p':[(171.0,20.0,500,4.3),(186.4,17.6,534,4.2),(188.6,19.2,550,3.5),(185.2,20.2,562.5,3.0),(177.4,20.8,575,.45)]}
+TH=[(165.0,3.0,501,5.6),(165.8,-4.4,518,5.0),(166.4,-7.8,534,4.6),(166.0,-8.6,553,1.4)]
+P3=lambda r: np.array([r[0]+DX,r[1],fz(r[2]+DP)],float)
+AC=unit(P3(FJ['i'][1])-P3(FJ['p'][1])); DN=unit(P3(FJ['m'][1])-np.array([169.0+DX,13.0,fz(499+DP)])); AC=unit(AC-(AC@DN)*DN); OUT=np.cross(AC,DN); OUT*=np.sign(OUT[0])      # 横过手背（朝食指）、顺手往下、手背朝外
 def bones(n):
-    """一根手指的四段关节点和半径。"""
-    R=np.array(FJ[n],float); return np.array([P3(r) for r in R]),R[:,3]
+    """一根手指的五个关节点和半径。"""
+    R=np.array(FJ[n] if n!='t' else TH,float); return np.array([P3(r) for r in R]),R[:,3]
 def nrm(d): v=OUT-d*(OUT@d); return unit(v)
-def finger(f,m,J,r,mat,claw=3):
-    """一条连续的链从掌根走到爪尖：骨节只微微鼓、带棱，不做成一颗颗圆球。"""
-    for i in range(1,claw):
-        a,b=J[i],J[i+1]; u=np.linspace(0,1,17); l=np.linalg.norm(b-a); d=(b-a)/l; C=a+(b-a)*u[:,None]+nrm(d)*(np.sin(u*np.pi)*.5)[:,None]; w=(r[i]*(1-u)+r[i+1]*u)*(.90+.10*np.exp(-(u*l/3.2)**2)+.12*np.exp(-((1-u)*l/3.2)**2)); f.chain(m(C),w,w*.94,side=m(AC),k=.9,e=1.3,mat=mat,tag='phalanx')
-    a,b=J[claw],J[claw+1]; d=unit(b-a); p=unit(J[claw]-J[claw-1]); l=np.linalg.norm(b-a); C=curve(np.array([a-p*1.0,a+p*l*.22+nrm(p)*.7,a*.45+b*.55+nrm(d)*1.5,b]),step=.7); u=np.linspace(0,1,len(C)); w=r[claw]*1.04*(1-u**1.35)**.95+.12; f.chain(m(C),w*.86,w,side=m(AC),k=.6,e=1.35,mat=mat,tag='claw')
+def finger(f,m,J,r,k0=1.6):
+    """掌骨到指尖一条连续的链：节节之间收一点、关节处鼓一点，最后一节收成尖。"""
+    s=np.r_[0,np.cumsum(np.linalg.norm(np.diff(J,axis=0),axis=1))]; C=curve(J,step=.7); d=np.linalg.norm(C[:,None]-J[None],axis=2); i=[int(np.argmin(d[:,j])) for j in range(len(J))]; t=np.interp(np.arange(len(C)),i,s)
+    w=np.interp(t,s[:-1],r[:-1]); a=np.zeros(len(C))
+    for j in range(1,len(J)-1): a+=np.exp(-((t-s[j])/(r[j]*.95))**2)
+    w=w*(.93+.08*np.minimum(a,1)); u=np.clip((t-s[-2])/(s[-1]-s[-2]),0,1); w=np.where(t>s[-2],r[-2]*1.02*(1-u**1.9)**.72*(1-.22*u)+.25*u,w); f.chain(m(C),w*.96,w*.92,side=m(AC),k=k0,e=2.0,mat=DARK,tag='finger')
+    for j in range(1,len(J)-1):      # 关节背上顶出来的骨头
+        d=unit(J[j+1]-J[j-1]); f.ellipsoid(m(J[j]+nrm(d)*r[j]*.42),(r[j]*.62,r[j]*.62,r[j]*(1.15 if j==1 else .95)),axis=m(d),side=m(AC),k=2.2,mat=DARK,n=11,tag='knuckle')
 def palm(f,m,k=2.4):
-    """掌：从腕口扁扁地铺到指根。护腕描线时也拿它当底。"""
-    X=lambda x,y,p: np.array([x,y,fz(p)],float); C=curve(np.array([X(165.5,17,490),X(168.6,15.6,500),X(173.4,12.6,514),X(179.0,9.4,526),X(181.6,8.4,532)]),step=1.0); u=np.linspace(0,1,len(C)); f.chain(m(C-OUT*.9),lerpk(u,[(0,9.6),(.2,10.6),(.55,13.6),(.85,15.2),(1,14.6)]),lerpk(u,[(0,9.4),(.2,7.6),(.55,5.0),(.85,3.2),(1,2.2)]),side=m(AC),k=k,e=2.2,mat=DARK,tag='palm')
-    f.ellipsoid(m(X(163.4,7.6,511)),(5.0,4.6,13),axis=m(unit(X(159,2,520)-X(164,11,500))),side=m(AC),k=2.6,mat=DARK,tag='thenar')
-def hand(f,s,rng):
-    m=(lambda P: P) if s>0 else mirror; palm(f,m)
-    for n in FJ:
-        J,r=bones(n); a,b=J[0],J[1]; C=curve(np.array([a+OUT*2.6,a*.5+b*.5+OUT*2.2,b+OUT*.2]),step=1.0); u=np.linspace(0,1,len(C)); f.chain(m(C),lerpk(u,[(0,r[0]*.8),(.5,r[1]*.62),(.86,r[1]*.86),(1,r[1]*1.0)]),k=1.5,e=1.4,side=m(AC),mat=STEEL,tag='metacarpal')
-        f.ellipsoid(m(b+OUT*.4),(r[1]*1.02,r[1]*1.02,r[1]*1.7),axis=m(DN),side=m(AC),k=1.6,mat=STEEL,n=13,tag='knuckle'); finger(f,m,J,r,STEEL)
-    T=np.array([P3(t) for t in TH]); r=np.array([t[3] for t in TH]); C=curve(T[:3],step=1.0); u=np.linspace(0,1,len(C)); f.chain(m(C),lerpk(u,[(0,4.4),(.45,3.5),(.58,3.9),(.8,3.0),(1,3.3)]),lerpk(u,[(0,4.0),(.45,3.2),(.58,3.6),(.8,2.8),(1,3.0)]),side=m(unit(AC*.3+np.array([1,0,0]))),k=1.4,e=1.6,mat=STEEL,tag='thumb')
-    a,b=T[2],T[3]; C=curve(np.array([a+[0,0,1.0],a*.72+b*.28+[-.4,-.8,0],a*.35+b*.65+[-.3,-.9,0],b]),step=.7); u=np.linspace(0,1,len(C)); w=3.35*(1-u**1.5)**.9+.12; f.chain(m(C),w,w*.86,side=m(np.array([1.,0,0])),k=.7,e=1.4,mat=STEEL,tag='claw')
-    # 指根之间的骨膜，中间往上凹
-    K=[bones(n)[0] for n in 'imrp']
-    for p,q in zip(K[:-1],K[1:]):
-        for t,o,w in ((.02,.2,1.5),(-.42,1.2,.9)): a,b=p[1]+(p[1]-p[0])*t+OUT*o,q[1]+(q[1]-q[0])*t+OUT*o; C=curve([m(a),m((a+b)/2-DN*2.4),m(b)],step=1.0); u=np.linspace(0,1,len(C)); f.chain(C,w*(.55+.45*(2*u-1)**2),k=1.3,mat=STEEL,tag='webbing')
-def sheaths(s,rng):
-    """手背和指节上的骨片：掌背每根掌骨压一片长的、之间塞一片窄的；每节指骨一片，前一片的尖压住后一节的关节。"""
-    from shards import feather, Bag
-    G=Bag(); m=(lambda P: np.asarray(P,float)) if s>0 else mirror; k=dict(step=.6,res=.32,lam=(1.7,.85,.45),amp=(.40,.24,.12),fray=(6,.20),under=.5)
-    def put(P,N,w,t,curl,rd=.55): V,Q,U,_=feather(m(P),m(N),w,w,t,np.array(t)*.5,rng,curl=curl,lower=m(AC),ridge=rd,**k); G.add(V,Q,U)
-    B={n:bones(n) for n in FJ}
-    for n,(J,r) in B.items():
-        a,b=J[0],J[1]; h=rng.uniform(-.03,.03); c=r[1]; put([a*(.86+h)+b*(.14-h)+OUT*4.4,a*.5+b*.5+OUT*3.6,a*.12+b*.88+OUT*c*1.0,b+DN*1.0+OUT*c*.95,b+unit(J[2]-b)*6.0+nrm(unit(J[2]-b))*c*.62],OUT,[.5,c*.92,c*1.22,c*1.16,.2],[.4,1.2,1.3,1.1,.2],.34)
-        for i in (1,2):
-            a,b=J[i],J[i+1]; ra,rb=r[i],r[i+1]; d=unit(b-a); no=nrm(d); l=np.linalg.norm(b-a); put([a+d*l*.20+no*ra*.72,a+d*l*.55+no*ra*.70,b-d*1.2+no*rb*.90,b+unit(J[i+2]-b)*l*.26+nrm(unit(J[i+2]-b))*rb*.62],no,[ra*.5,ra*.98,rb*1.18,.2],[.4,.8,1.05,.2],.42)
-        a,b=J[3],J[4]; d=unit(b-a); no=nrm(d); q=r[3]; put([a+d*3.0+no*q*.86,a*.62+b*.38+no*(q*.62+1.0),a*.30+b*.70+no*1.3],no,[q*.6,q*.56,.15],[.5,.6,.1],.3)
-    for p,q in zip('imr','mrp'):      # 掌骨缝里的窄片
-        a=(B[p][0][0]+B[q][0][0])/2; b=(B[p][0][1]+B[q][0][1])/2; t0,t1=rng.uniform(.16,.34),rng.uniform(.78,.9); put([a*(1-t0)+b*t0+OUT*3.8,(a+b)/2+OUT*2.6,a*(1-t1)+b*t1+OUT*1.2],OUT,[.3,1.35,.2],[.3,.8,.2],.2)
-    T=np.array([P3(t) for t in TH]); no=unit(np.array([-.25,-1.0,.1])*.8+OUT*.45)
-    put([T[0]*.8+T[1]*.2+no*3.2,T[0]*.4+T[1]*.6+no*3.0,T[1]+no*3.0,T[1]*.66+T[2]*.34+no*2.2],no,[1.0,3.1,3.6,.3],[.5,1.2,1.2,.2],.35); put([T[1]*.72+T[2]*.28+no*2.4,T[1]*.35+T[2]*.65+no*2.3,T[2]+no*2.7,T[2]*.70+T[3]*.30+no*1.9],no,[1.5,2.7,3.2,.3],[.5,.9,1.1,.2],.4)
-    return G
+    """掌：四根掌骨并排，中间填平。护腕描线时也拿它当底。"""
+    X=lambda x,y,p: P3((x,y,p)); C=curve(np.array([X(167.5,15,488),X(169.4,13.5,500),X(177,9.5,514),X(184,6.2,526),X(187.4,5.0,532)]),step=1.0); u=np.linspace(0,1,len(C)); f.chain(m(C-OUT*.8),lerpk(u,[(0,11.0),(.25,11.8),(.6,14.2),(.88,15.6),(1,14.8)]),lerpk(u,[(0,8.8),(.25,7.6),(.6,5.6),(.88,4.2),(1,3.0)]),side=m(AC),k=k,e=2.3,mat=DARK,tag='palm')
+    f.ellipsoid(m(X(166.5,1.5,511)),(5.6,5.2,14),axis=m(unit(X(166.0,-4,522)-X(167,7,500))),side=m(AC),k=4,mat=DARK,tag='thenar'); f.ellipsoid(m(X(174.5,19.5,514)),(4.6,4.4,13),axis=m(DN),side=m(AC),k=3.5,mat=DARK,tag='hypo')
+def cuff(f,m):
+    """腕口两道箍：上面一道是小臂骨甲的边，外侧偏前拖下来一个尖舌；下面一道细一些，斜着绕过去。"""
+    c=np.array([170.8+DX,15.0]); a=np.radians(np.linspace(-180,180,73)); g=lambda K: ndi.gaussian_filter1d(np.interp(np.degrees(a),*zip(*K))[:-1],1.7,mode='wrap')[np.r_[0:72,0]]
+    for lo,rx,ry,hz,th,mat,fl in ((g([(-180,494),(-135,492.5),(-90,493),(-62,499),(-38,507),(-16,500.5),(0,498),(45,494.5),(90,494),(135,494),(180,494)]),11.2,14.6,g([(-180,4.4),(-90,4.6),(-38,7.4),(0,5.4),(90,4.6),(180,4.4)]),1.6,BONE,1.0),(g([(-180,500),(-90,501),(-38,511),(0,507.5),(90,503),(180,500)]),10.2,13.4,2.3*np.ones(73),1.5,STEEL,.6)):
+        P=np.stack([c[0]+(rx+fl)*np.cos(a),c[1]+(ry+fl)*np.sin(a),fz(lo+1.0-hz)],1); f.chain(m(P),hz,np.full(73,th),side=(0,0,1),k=1.0,e=1.7,mat=mat,tag='cuff')
+        Q=P.copy(); Q[:,2]-=hz*.86; Q[:,:2]=c+(Q[:,:2]-c)*1.05; f.chain(m(Q),np.full(73,1.05),k=.8,mat=mat,tag='cuff')
+def hand(f,s,rng=None):
+    m=(lambda P: P) if s>0 else mirror; palm(f,m); cuff(f,m)
+    for n in FJ: finger(f,m,*bones(n))
+    finger(f,m,*bones('t'),k0=2.4)
 if __name__=='__main__':
-    import time; from PIL import Image; t=time.time(); rng=np.random.default_rng(5); f=Field(); arm_base(f,False,0); f.mark(); hand(f,1,rng); V,Q=f.mesh(.35,lo=(130,-30,fz(605)),hi=(215,50,fz(455))); v,q,_=sheaths(1,rng).get(); Q=np.vstack([Q,q+len(V)]); V=np.vstack([V,v]); print(len(V),time.time()-t); N=normals(V,Q); A=ao(V,Q,N,64,1000,bias=.25)
+    import time; from PIL import Image; t=time.time(); f=Field(); arm_base(f,False,0); f.mark(); hand(f,1); V,Q=f.mesh(.35,lo=(130,-30,fz(605)),hi=(215,50,fz(455))); print(len(V),time.time()-t); N=normals(V,Q); A=ao(V,Q,N,64,1000,bias=.25)
     ims=[]
     for y in (0,45,90,180,-90):
-        a=np.radians(y); cx=np.array([176,12,0])@np.array([np.cos(a),np.sin(a),0]); s=Shot(V,Q,yaw=y,W=400,H=700,cx=cx,cz=fz(540),scale=6); ims.append(s.image(clay(s,N,A)))
+        a=np.radians(y); cx=np.array([176,8,0])@np.array([np.cos(a),np.sin(a),0]); s=Shot(V,Q,yaw=y,W=400,H=700,cx=cx,cz=fz(540),scale=6); ims.append(s.image(clay(s,N,A)))
     Image.fromarray(strip(ims)).save('/home/user/work/b2/hand.png'); print(time.time()-t)
