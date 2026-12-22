@@ -36,7 +36,7 @@ def thin(me):
     """面太多的件抽掉一些：四万面以内不动，多出来的只留三分之一。远近都看不出差别，文件小一半。"""
     n = int(np.sum(loops(me) - 2)); r = (4e4 + (n - 4e4) / 3) / n
     if n <= 4e4: return n, n
-    s = bpy.context.scene; o = bpy.data.objects.new('减面', me); s.collection.objects.link(o); m = o.modifiers.new('减面', 'DECIMATE'); m.ratio = r; g = bpy.context.evaluated_depsgraph_get(); new = bpy.data.meshes.new_from_object(o.evaluated_get(g), preserve_all_data_layers=True, depsgraph=g); bpy.data.objects.remove(o); name = me.name
+    s = bpy.context.scene; o = bpy.data.objects.new('减面', me); s.collection.objects.link(o); m = o.modifiers.new('减面', 'DECIMATE'); m.ratio = r; g = bpy.context.evaluated_depsgraph_get(); new = bpy.data.meshes.new_from_object(o.evaluated_get(g), preserve_all_data_layers=True, depsgraph=g); bpy.data.objects.remove(o); name = me.name; new.validate(clean_customdata=False)      # 减面会留下几个缩成一条线的面，清掉
     for q in [q for q in s.objects if q.data == me]: q.data = new
     bpy.data.meshes.remove(me); new.name = name; return n, int(np.sum(loops(new) - 2))
 

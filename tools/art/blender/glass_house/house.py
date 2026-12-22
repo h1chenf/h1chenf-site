@@ -158,7 +158,7 @@ def dome_rib():
     m = M(); P, Nn, L = profile(90); B = np.r_[0, 0]; to = lambda q: np.c_[0 * q[:, 0], q[:, 0], q[:, 1]]; I, O = P, P + Nn * RIBH
     m.put(sweep(to(I), rect(.34, .20, .06, 2), up=(0, 0, 1))); m.put(sweep(to(I - Nn * .13), circle(.085, 8), up=(0, 0, 1))); m.put(sweep(to(O), rect(.26, .16, .04, 1), up=(0, 0, 1)))
     s = np.linspace(0, 1, 90); n = ROWS * 2; f = lambda t, X: A(np.interp(t, s, X[:, 0]), np.interp(t, s, X[:, 1]))
-    for i in range(1, n): c, e = f(i / n, P), unit(f(i / n, Nn)); m.put(tube(to(np.stack([c + e * .02, c + e * (RIBH - .02)])), .046 if i % 2 == 0 else .032, 6, up=(1, 0, 0)))
+    for i in range(1, n): c, e = f(i / n, P), unit(f(i / n, Nn)); m.put(tube(to(np.stack([c + e * .08, c + e * (RIBH - .06)])), .046 if i % 2 == 0 else .032, 6, up=(1, 0, 0)))
     return m
 
 

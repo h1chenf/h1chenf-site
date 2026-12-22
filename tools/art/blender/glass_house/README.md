@@ -37,6 +37,7 @@
 | `tone.py` | 缝里压暗、棱上提亮，存进顶点色 `tone` |
 | `view.py` | 出图 |
 | `package.py` | 打包成 .blend 和 .glb |
+| `check.py` | 查错：有没有挡人、悬空、戳进屋里的；量成图的明暗；问某个像素是哪一件 |
 
 攒网格的工具（`kit.py`、`sdfkit.py`、`wax.py`、`stage_view.py`、`figures.py`）用的是隔壁 `tailor_stage/` 那一份，没有另抄。
 
@@ -47,9 +48,10 @@
 ```
 cd tools/art/blender/glass_house
 PY=../../.venv/bin/python
-$PY bake.py                                         # 攒网格，只重做改过的；全部重做约一分半，多半花在蜡上
+$PY bake.py                                         # 攒网格，只重做改过的；全部重做约两分钟，多半花在蜡上
 $PY tone.py                                         # 算深浅，只算网格改过的；全部重算约一分四十秒
 $PY view.py 正 /tmp/正.png 1344 768 14 暗 人        # 约一分钟
+$PY check.py                                        # 查错，约一分钟；后面跟“图 某.png”就量成图
 $PY package.py /tmp/出                              # 打包，约两分钟
 ```
 

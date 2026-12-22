@@ -173,7 +173,7 @@ def fallen(name):
     """掉下来的花瓣：坛面上几片，坛脚边几片，平躺着，边上还翘着。"""
     q = BIG if name == '中' else SML; big = name == '中'; g = rng(61 if big else 62); m = M()
     for i in range(16 if big else 14):
-        a = g.uniform(0, math.tau) if i % 3 else g.uniform(-2.4, -.8); on = i < 8; s = q['r'] * (g.uniform(.62, .96) if on else 1) + (0 if on else g.uniform(.75, 1.9)); o = A(q['c'][0] + s * math.cos(a), q['c'][1] + s * math.sin(a), (q['h'] + .035 * (1 if big else .56)) if on else .03); L = (1.0 if big else .52) * g.uniform(.6, 1.05); y = g.uniform(0, math.tau); f = -1 if g.random() < .35 else 1; X, *_ = lily.petal(L, L * g.uniform(.38, .50), 78, 104, .26, 900 + i, 20, 13, 10); T = k.move((0, 0, 0), 1, y, .10 * g.normal()); V = T(np.vstack(X.V)); m.put(X, lambda W, T=T, o=o, f=f, z=float(V[:, 2].min() if f > 0 else -V[:, 2].max()): T(W) * A(1, f, f) + o - A(0, 0, z))
+        a = g.uniform(0, math.tau) if i % 3 else g.uniform(-2.4, -.8); on = i < 8; s = q['r'] * (g.uniform(.62, .96) if on else 1) + (0 if on else g.uniform(.75, 1.9)); o = A(q['c'][0] + s * math.cos(a), q['c'][1] + s * math.sin(a), (q['h'] + .035 * (1 if big else .56)) if on else .003); L = (1.0 if big else .52) * g.uniform(.6, 1.05); y = g.uniform(0, math.tau); f = -1 if g.random() < .35 else 1; X, *_ = lily.petal(L, L * g.uniform(.38, .50), 78, 104, .26, 900 + i, 20, 13, 10); T = k.move((0, 0, 0), 1, y, .10 * g.normal()); V = T(np.vstack(X.V)); m.put(X, lambda W, T=T, o=o, f=f, z=float(V[:, 2].min() if f > 0 else -V[:, 2].max()): T(W) * A(1, f, f) + o - A(0, 0, z))
     return m
 
 
