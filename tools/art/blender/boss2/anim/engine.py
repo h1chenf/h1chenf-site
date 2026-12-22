@@ -345,7 +345,7 @@ class Move:
 
     LAG = dict(torso=0.8, look=-1.0)
     SIG = dict(pel=1.6, turn=1.3, torso=1.3, grip=0.8, blade=0.55)
-    LOOK3 = 14.0  # 脸往镜头这边让多少度：露出骨冠和面纱的宽面
+    LOOK3 = 22.0  # 脸往镜头这边让多少度：露出骨冠和面纱的宽面
 
     def __init__(self, body, name, n, hits=()):
         self.b, self.r = body, body.r
