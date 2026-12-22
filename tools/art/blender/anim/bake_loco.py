@@ -1,7 +1,7 @@
 """把走、跑、停、转身、影穿整套（loco_lib.py）烘成游戏用的图和表（12-22）。
 
     python bake_loco.py --out 输出目录            烘图 + 写表（约一分钟，四个进程）
-    python bake_loco.py --out 输出目录 --table    图不动，只重算“怎么接”的表
+    python bake_loco.py --out 输出目录 --table    图不动，只重算“怎么接”的表（加了新招以后跑这个，输出目录填 game/loco）
 
 输出：
   loco.json             全部数据（格式见下）
@@ -360,7 +360,7 @@ def rows(d):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
-    ap.add_argument("--game", default="/home/user/game_new", help="游戏工程（拿别的动作的剪影来对）")
+    ap.add_argument("--game", default=os.path.join(HERE, *[".."] * 4, "game"), help="游戏工程（拿别的动作的剪影来对），默认是仓库里的 game/")
     ap.add_argument("--table", action="store_true")
     ap.add_argument("--no-oil", action="store_true")
     ap.add_argument("--log", action="store_true")

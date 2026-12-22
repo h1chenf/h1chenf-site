@@ -27,6 +27,7 @@ var fps_scale: float = 1.0
 var finished: bool = false          # 不循环的动作播完了（停在最后一帧）
 var packs: Dictionary = {}          # 12-22 招名 → 动作包（act_pack.gd）：这些招不在大图集里，有自己的图
 var pack: RefCounted = null         # 现在放的是哪个动作包；null = 放的是大图集里的动作
+var loco: RefCounted = null         # 12-22 现在画的是基础动作（hero_loco.gd 自己的图）；null = 不是
 var _base: Array = []               # 大图集的四张图 [颜色, 法线, 遮罩, 刀光] 和高
 var _base_h: float = 1.0
 var _accum: float = 0.0
@@ -135,7 +136,7 @@ func set_flash(on: bool, c: Color = Color(1.0, 0.86, 0.44)) -> void:
 func play(name: String, restart: bool = false) -> void:
 	if not anims.has(name):
 		return
-	if name == anim and not restart:
+	if name == anim and not restart and loco == null:
 		return
 	anim = name
 	pose_i = 0
@@ -169,6 +170,7 @@ func place(rect: Rect2, org: Vector2) -> void:
 ## 放动作包里的第 i 帧（绑到键上的技能；别的动作烘成同一种包也用它）。
 func show_pack(a: RefCounted, i: int) -> void:
 	pack = a
+	loco = null
 	anim = "act:" + a.name
 	finished = false
 	frozen_pose = i
@@ -176,11 +178,23 @@ func show_pack(a: RefCounted, i: int) -> void:
 	a.show_px(self, i)
 
 
+## 12-22 走、跑、停、转身、影穿：画基础动作现在这一格。anim 还是报 idle / walk / run / dash 这几个老名字。
+func show_loco(l: RefCounted) -> void:
+	loco = l
+	pack = null
+	anim = l.kind()
+	finished = false
+	frozen_pose = 0
+	pose_i = 0
+	l.show_px(self)
+
+
 func _show() -> void:
 	if sprite == null or not anims.has(anim):
 		return
-	if pack != null:                        # 从动作包回到大图集
+	if pack != null or loco != null:        # 从动作包、基础动作回到大图集
 		pack = null
+		loco = null
 		use_sheet(_base, _base_h)
 	var a: Dictionary = anims[anim]
 	var n: int = int(a["frames"])
@@ -207,7 +221,7 @@ func show_frame(name: String, i: int) -> void:
 		return
 	if not anims.has(name):
 		return
-	if anim != name:
+	if anim != name or loco != null:
 		anim = name
 		_accum = 0.0
 		finished = false

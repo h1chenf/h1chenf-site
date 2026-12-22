@@ -648,13 +648,16 @@ func _physics_process(delta: float) -> void:
 					if p._mv_frame >= int(p._mv[p._move]["free"]):
 						_k1 = _fr
 						p.ai_axis = -1.0            # 收招那几帧往回走
-				elif _k1 >= 0 and _fr >= _k1 + 3:
+				elif _k1 >= 0 and _fr < _k1 + 16:
+					if _fr >= _k1 + 2 and not p.swinging:
+						_cnt = 1                    # 12-22 一按方向招就断了；身子先转过去再迈步，所以多等十来帧再看走没走
+				elif _k1 >= 0:
 					var back: bool = false
 					for h: Array in p.hit_log:
 						back = back or int(h[2]) < 0
 					_check(p.move_log == ["duanshui"] and p._mv_face == 1 and not back,
 						"影穿没穿过敌人：收尾按 J 往前出断水，不回马（出过 %s，朝向 %d）" % [str(p.move_log), p._mv_face])
-					_check(not p.swinging and p.velocity.x < 0.0, "收招时按方向：不等收完直接走开（速度 %.0f）" % p.velocity.x)
+					_check(_cnt == 1 and not p.swinging and p.velocity.x < 0.0, "收招时按方向：不等收完直接走开（速度 %.0f）" % p.velocity.x)
 					p.ai_axis = 0.0
 					_next()
 				elif _t > 3.0:

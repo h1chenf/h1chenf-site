@@ -28,10 +28,9 @@ Tripo 的密钥只从环境变量 `TRIPO_API_KEY` 读，不要贴进聊天，也
 | `tripo/` | Tripo 命令行 | |
 
 | `blender/protagonist/v4/` | 主角现行模型和骨架（`rig_hero.py` 从模型绑骨、配刀） | `game/hero/` |
-| `blender/anim/` | 主角的动作：招式、技能、出图、出短片，见它的 `README.md` | `game/hero/`、`game/oil/art/hero/`、`game/acts/` |
-| `godot/hero_blade_game/` | 主角动作进游戏的做法和坑；没装的刀痕特效也在这儿 | |
-
-走、跑、闪避正在 `claude/project-thread-5rp70z` 上重做，做完再合进来。
+| `blender/anim/` | 主角的动作：走跑闪避、招式、技能、出图、出短片，见它的 `README.md` | `game/hero/`、`game/oil/art/hero/`、`game/acts/`、`game/loco/` |
+| `godot/hero_blade_game/` | 主角招式、技能进游戏的做法和坑；没装的刀痕特效也在这儿 | |
+| `godot/hero_locomotion/` | 走、跑、停、转身、闪避进游戏的做法和坑；在云端截游戏真画面的 `look.py` | |
 
 濡墨鹤、小怪、油画房间各自的跑法和坑写在它们目录的 `README.md` 里。
 

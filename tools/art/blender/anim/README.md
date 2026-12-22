@@ -3,11 +3,11 @@
 骨架和模型在 `../protagonist/v4/`。图烘好以后进 `game/`，这里是做动作和出图的脚本。
 摆姿势之前先看 `pose_rules.py` 开头：那是制作人定的硬约束（前倾、拧转、手腕不过额头、刀不竖在身前这些）。
 
-三代做法都在用，新招用第三代：
+三代做法都在用，新招用第三代。走、跑、停、转身、闪避另有一套（见下面）：
 
 | 做法 | 文件 | 现在用在 |
 |---|---|---|
-| 关键姿势 + 停帧（侧面平面里摆） | `planar_pose.py`、`moves_hero.py`、`moves_blade.py`、`moves_blade_anim.py` → `bake_hero.py`、`bake_blade.py` | 待机、走跑跳、架刀、受击，惊鸿等六招 |
+| 关键姿势 + 停帧（侧面平面里摆） | `planar_pose.py`、`moves_hero.py`、`moves_blade.py`、`moves_blade_anim.py` → `bake_hero.py`、`bake_blade.py` | 跳、架刀、受击、开场翻窗，惊鸿等六招 |
 | 连续运动（每个 tick 一张，身子一直在动） | `flow.py`、`flow_jjj.py`、`flow_moves.py` → `bake_flow.py`；短片 `flow_clip.py`、`flow_show.py` | 断水、逆鳞、折竹、回风、裂碑 |
 | 三维身子（能转身、腾空、脚拧地，两手去够刀） | `body3.py`、`skills3.py`、`skills4.py` → `acts_lib.py` + `bake3.py` | 缠丝、翻鹞、穿针、一闪、飞梭、剪烛、回针 |
 
@@ -26,6 +26,18 @@ $bin bake3.py --out ../../../../game/acts --retune 招名     # 只改伤害、�
 动作包的格式写在 `bake3.py` 开头，登记的写法在 `acts_lib.py` 开头，为什么这样查见 `../../godot/hero_blade_game/acts/README.md`。
 
 第一次用 `body3.py` 会用 bpy 从 `../protagonist/v4/hero_rigged.blend` 导一份骨架缓存到 `~/.cache/`，之后只要 numpy。
+
+## 走、跑、停、转身、闪避
+
+| 文件 | 做什么 |
+|---|---|
+| `loco.py` | 动作本身：步态（胯、上身、胳膊、刀各摆各的，错开时间）、起步、刹停、转身、影穿。用 `body3.py` 的身子和下摆 |
+| `loco_lib.py` | 把所有动作摊成一格一格的库，再算“现在这一格，换去做别的接哪一格”；`Player` 就是游戏里那套规则 |
+| `loco_check.py` | 自检：滑脚、够不着、脚陷地、刀入地、刀穿身子、哪个关节一跳 |
+| `loco_view.py`、`loco_show.py` | 灰模逐格图；新旧上下对比的短片 |
+| `bake_loco.py` | 烘成 `game/loco/` 的图和表 |
+
+怎么改、怎么烘、怎么进游戏见 `../../godot/hero_locomotion/README.md`。
 
 ## 别的
 

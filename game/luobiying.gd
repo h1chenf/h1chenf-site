@@ -116,10 +116,10 @@ func active_attacks() -> Array:
 	if state == S.SWEEP and _t <= sweep_active:
 		var w: float = sweep_range - 2.0
 		var x: float = px + 4.0 if facing > 0 else px - 4.0 - w
-		return [{"id": "lby:%d" % _attack_id, "rect": Rect2(x, ground_y - 52.0, w, 44.0), "dmg": 1, "heavy": false}]
+		return [{"id": "lby:%d" % _attack_id, "rect": Rect2(x, ground_y - 52.0, w, 44.0), "dmg": 1, "heavy": false, "from_x": px}]     # 12-22 from_x：贴着它站也算正面
 	if state == S.PUSH and _t <= push_active:
 		var x2: float = px + 2.0 if facing > 0 else px - 2.0 - push_range
-		return [{"id": "lby:%d" % _attack_id, "rect": Rect2(x2, ground_y - 42.0, push_range, 30.0), "dmg": 1, "heavy": false}]
+		return [{"id": "lby:%d" % _attack_id, "rect": Rect2(x2, ground_y - 42.0, push_range, 30.0), "dmg": 1, "heavy": false, "from_x": px}]
 	if f == 0.0:
 		return []
 	return []

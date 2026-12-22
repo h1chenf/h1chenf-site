@@ -12,8 +12,8 @@ static var _lock: Mutex = Mutex.new()
 
 
 static func path_of(name: String) -> String:
-	if name.begins_with("oil/") or name.begins_with("acts/"):
-		return "res://" + name + ".png"     # 12-17 残亭（油画房间）的图在 oil/art/ 下，名字带路径；12-22 动作包的图在 acts/ 下
+	if name.begins_with("oil/") or name.begins_with("acts/") or name.begins_with("loco/"):
+		return "res://" + name + ".png"     # 12-17 残亭（油画房间）的图在 oil/art/ 下，名字带路径；12-22 动作包的图在 acts/ 下，走跑影穿的在 loco/ 下
 	return "res://art/" + name + ".png"
 
 
