@@ -1,0 +1,67 @@
+{
+ "armature": "hero_rig",
+ "forward": [
+  1,
+  0,
+  0
+ ],
+ "up": [
+  0,
+  0,
+  1
+ ],
+ "px_per_m": 34.285714285714285,
+ "height_m": 1.75,
+ "bones": {
+  "root": "hips",
+  "spine": "spine",
+  "chest": "chest",
+  "neck": "neck",
+  "head": "head",
+  "uarm_n": "uarm_R",
+  "farm_n": "farm_R",
+  "hand_n": "hand_R",
+  "sword": "sword",
+  "uarm_f": "uarm_L",
+  "farm_f": "farm_L",
+  "hand_f": "hand_L",
+  "thigh_n": "thigh_R",
+  "shin_n": "shin_R",
+  "foot_n": "foot_R",
+  "thigh_f": "thigh_L",
+  "shin_f": "shin_L",
+  "foot_f": "foot_L",
+  "skirt_f1": "skirt_F1",
+  "skirt_f2": "skirt_F2",
+  "skirt_b1": "skirt_B1",
+  "skirt_b2": "skirt_B2",
+  "skirt_n1": "skirt_R1",
+  "skirt_n2": "skirt_R2",
+  "skirt_s1": "skirt_L1",
+  "skirt_s2": "skirt_L2"
+ },
+ "materials": {
+  "hair": 1,
+  "face": 2,
+  "skin": 3,
+  "vest": 4,
+  "robe": 5,
+  "belt": 6,
+  "sleeve": 7,
+  "guard": 8,
+  "thread_arm": 9,
+  "boot": 10,
+  "blade": 11,
+  "blade_edge": 12,
+  "hilt": 13
+ },
+ "objects": {
+  "body": "hero_body",
+  "sword": "huanshoudao"
+ },
+ "sword": {
+  "bone": "sword",
+  "tip_m": 1.068,
+  "blade_from_m": 0.088
+ }
+}

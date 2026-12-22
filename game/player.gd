@@ -494,12 +494,12 @@ func _step_move(delta: float) -> void:
 	var dx: float = target - _mv_adv
 	_mv_adv = target
 	if dx > 0.0 and not skills.through():
-		dx = minf(dx, _room_ahead(_mv_face))
+		dx = minf(dx, _room_ahead(_mv_face, skills.gap()))
 	_mv_vx = float(_mv_face) * dx / maxf(delta, 0.0001)
 
 
 ## 往 dir 那边冲的时候，离最近的敌人身子还有多少像素的空当（已经贴着或者已经在它身子里的不算）。
-func _room_ahead(dir: int) -> float:
+func _room_ahead(dir: int, keep: float = body_gap) -> float:
 	var room: float = 9999.0
 	var me: Rect2 = Rect2(position + Vector2(-7, -54), Vector2(14, 54))
 	for e: Node in get_tree().get_nodes_in_group("enemy"):
@@ -510,7 +510,7 @@ func _room_ahead(dir: int) -> float:
 			continue
 		var gap: float = (r.position.x - position.x) if dir > 0 else (position.x - r.end.x)
 		if gap > 0.0:
-			room = minf(room, maxf(gap - body_gap, 0.0))
+			room = minf(room, maxf(gap - keep, 0.0))
 	return room
 
 
@@ -841,7 +841,8 @@ func _land_hit(e: Node, base_dmg: float, stop_ticks: int, dir: int) -> void:
 	if crit:
 		dmg *= crit_mult
 		crit_ready = false
-	e.take_hit(dmg, dir, crit)
+	e.take_hit(skills.temper(e, dmg), dir, crit)      # 12-22 大招前面几下不致死
+	skills.cut(e)                       # 12-22 砍死了：断在这一刻，不慢半拍
 	stats["hits_dealt"] += 1
 	hit_log.append([_move, _mv_tick, dir * _mv_face])
 	if hit_log.size() > 32:
@@ -884,7 +885,9 @@ func _check_enemy_attacks() -> void:
 			if _parry_t >= 0.0 and from_front and not a["heavy"]:
 				_parry_ok(e, r)
 				continue
-			var broke: bool = _parry_t >= 0.0 and a["heavy"]
+			if skills.soak(e, a, from_front):
+				continue                    # 12-22 技能里架住了（回针），或者这一刻打不着
+			var broke: bool = (_parry_t >= 0.0 or skills.guarding()) and a["heavy"]
 			if broke:
 				_flash_t = 0.1          # 硬挡重劈：引线崩一下，照样挨满
 			if _parry_cd > 0.0 and _parry_t < 0.0:
