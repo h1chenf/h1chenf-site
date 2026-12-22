@@ -3,7 +3,7 @@
 #
 #   try.sh build                                  拼副本：游戏工程 + 烘好的数据 + 试打房间
 #   try.sh sync                                   只把这里改过的脚本拷进副本
-#   try.sh bot   假人 [几局] [种子] [log pop jia p2 tu]  不开窗口打一遍（假人有哪几种见 game/zz_test/tailor_bot.gd）
+#   try.sh bot   假人 [几局] [种子] [log pop jiao jia p2 tu]  不开窗口打一遍（假人有哪几种见 game/zz_test/tailor_bot.gd）
 #   try.sh shots 目录 招:tick,tick:距离:阶段 …      把某一招的某几格渲出来
 #   try.sh film  目录 从 到 假人 [种子] [0,3,6,10] [p2 jia]
 #                                                 从第几次到第几次换动作（号照 bot … log 印的），换完隔这么多格各存一张
@@ -12,7 +12,7 @@
 #
 # 环境变量：TAILOR_OUT（烘好的数据，见 bake_game.py）、GODOT、PLAY（副本放哪）、
 #           SFX=1（带上她的临时声音；用户说先不用出声音，默认不带）、
-#           BASE（拿哪份游戏工程当底，不写就是仓库的 game/；要和用户电脑上的一样，12-22 是 PR 16 的 game/）
+#           BASE（拿哪份游戏工程当底，不写就是仓库的 game/；要和用户电脑上的一样）
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$HERE/../../../.." && pwd)"
