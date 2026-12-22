@@ -12,7 +12,7 @@ DIRS = shade.sphere(64)
 
 def refine(P):
     """大平面和长柱子先切细，才有点可以存深浅。"""
-    return {n: ([(m if x in FINE else k.refine(m, .45 if n.startswith('琴') or n.startswith('祭台') else .9), x) for m, x in L], at) for n, (L, at) in P.items()}
+    return {n: ([(m if x in FINE else k.refine(m, .22 if n.startswith(('祭台', '灯座', '落地', '琴_华盖', '琴_门', '琴_石墩')) else .45 if n.startswith('琴') else .9), x) for m, x in L], at) for n, (L, at) in P.items()}
 
 
 def world(V, at): return V @ np.asarray(at[0], float).T + np.asarray(at[1], float)
