@@ -5,7 +5,7 @@
   许可 CC BY-NC 4.0 (https://creativecommons.org/licenses/by-nc/4.0/)。
   改动：配色改为黑白；噪声波浪线、二进制分隔条、大标题字母滑动按原思路用原生 JS/CSS 重写；
         不使用原站字体、图片和代码。非商用。
-  正文由设定文档（01–08）自动生成，改文档后重新生成即可。
+  正文由设定文档（docs/01–07）自动生成，改文档后重新生成即可；开头几块（一句话、实机画面、烛塔模型）写在这个文件里。
 -->
 <html lang="zh-CN">
 <head>
@@ -13,7 +13,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="color-scheme" content="light">
 <title>H1CHENF · 烛城设定集</title>
-<meta name="description" content="《烛城》（Taper）设定集：一座终年下雨的山城。世界观、剧情、角色、美术、战斗、关卡、声音与美术统一感规范。">
+<meta name="description" content="《烛城》（Taper）设定集：一座终年下雨的山城。世界观、剧情、角色、美术、战斗、关卡与声音。">
 <style>
   :root{
     --paper:#f3f2ee; --ink:#0b0b0b; --mute:#6b6a66; --line:#0b0b0b;
@@ -96,10 +96,9 @@
   .doc strong{font-weight:700}
   .doc .lab{display:flex;align-items:center;gap:12px;margin:44px 0 18px;font:11px/1 var(--mono);letter-spacing:.1em}
   .doc .lab span{padding:5px 10px;border:1px solid var(--ink)}
-  .doc .lab.done span{background:var(--ink);color:var(--paper)}
-  .doc .lab.todo{color:var(--mute)}.doc .lab.todo span{border-color:var(--mute)}
   .doc .lab:after{content:"";flex:1;height:1px;background:var(--line)}
   .doc h4{font:700 21px/1.4 var(--serif);margin:32px 0 10px}
+  .doc .tmp{display:inline-block;margin-left:10px;padding:3px 7px;border:1px solid var(--mute);color:var(--mute);font:11px/1 var(--mono);letter-spacing:.06em;vertical-align:3px}
   .doc h5{font:700 17px/1.4 var(--serif);margin:26px 0 8px;padding-left:10px;border-left:3px solid var(--ink)}
   .doc ul,.doc ol{padding-left:22px;margin:0 0 16px}
   .doc li{margin-bottom:6px}
@@ -120,6 +119,14 @@
   .foot{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:16px 20px 26px;font-size:11px;color:var(--mute)}
   .foot a{color:var(--ink)}
 
+  /* 【实机画面】黑底，第一张通栏，其余两张一排 */
+  .shots{background:var(--ink);color:var(--paper);padding:22px clamp(20px,5vw,64px) 28px;display:flex;flex-direction:column;gap:14px;border-top:1px solid rgba(243,242,238,.18)}
+  .shots .grid{display:grid;grid-template-columns:1fr 1fr;gap:clamp(14px,1.8vw,26px)}
+  .shots figure{margin:0;min-width:0}
+  .shots .full{grid-column:1/-1}
+  .shots img{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#1b1d20}
+  .shots figcaption{padding-top:8px;font-size:12px;opacity:.8}
+
   /* 【烛塔模型】黑底上一座白塔，可拖动旋转；斜雨只是装饰 */
   .tower{background:var(--ink);color:var(--paper);padding:22px clamp(20px,5vw,64px) 28px;display:flex;flex-direction:column;gap:14px;border-top:1px solid rgba(243,242,238,.18)}
   .tower .q-foot{margin-top:0}
@@ -132,7 +139,10 @@
   /* 【章节配图】放在章节正文里的图，带细边框和一行小字说明 */
   .doc .fig{margin:8px 0 8px;max-width:560px}
   .doc .fig .box{border:1px solid var(--line);background:#e0dcd6}
-  .doc .fig img{display:block;width:100%;height:auto;aspect-ratio:1/1}
+  .doc .fig img{display:block;width:100%;height:auto}
+  .doc .fig.wide{max-width:none;margin:14px 0 18px}
+  .doc .fig.wide .box{overflow-x:auto;background:var(--ink)}
+  .doc .fig.wide img{min-width:760px}
   .doc .fig figcaption{display:flex;justify-content:space-between;gap:12px;padding-top:8px;font:11px/1.4 var(--mono);letter-spacing:.06em;color:var(--mute)}
 
   @media (max-width:640px){
@@ -142,6 +152,10 @@
     .chead{grid-template-columns:auto 1fr}.chead .en{display:none}
     .doc{font-size:15.5px}
     .subtitle{flex-direction:column;gap:4px}
+    .shots .grid{grid-template-columns:1fr}
+    /* 四列以上的表在手机上左右滑着看，不把字挤成一竖条 */
+    th{white-space:normal}
+    td:first-child:nth-last-child(n+4)~td{min-width:10em}
   }
   @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.intro .reveal{clip-path:none}}
 
@@ -169,18 +183,31 @@
 
 <main class="quote reveal" style="transition-delay:.42s">
   <div class="q-head"><span>No. 000 · 一句话</span><span>暂定</span></div>
-  <p class="q-text">一座终年下雨的山城，人死后影子贴着城中央的烛塔往上爬，被忘得越多爬得越高，走进塔顶的火才算安息。送行人死在塔里，缝影匠灯芯用自己的影子当线把他缝回来，送他走完最后一程；他每碎一次，她就少一段记忆。</p>
+  <p class="q-text">一座终年下雨的山城，人死后影子贴着城中心的烛塔往上爬，被忘得越多爬得越高，走进塔顶的火才算安息。送行人死在塔里，缝影匠灯芯用自己的影子当线把他缝回来，送他走完最后一程；他每碎一次，她就少一段记忆。</p>
   <div class="q-foot"><div><span class="tag">烛城</span><span class="tag">TAPER</span></div><span>Taper：细蜡烛；也是"逐渐变细、渐渐消失"</span></div>
 </main>
 
+<section class="shots" id="shots" aria-label="实机画面">
+  <div class="q-head"><span>No. 001 · 实机画面 · In-game</span><span>开发中 · 画风还在对比</span></div>
+  <div class="grid">
+    <figure class="full"><img src="images/game-cliff.webp" width="1920" height="1080" loading="lazy" decoding="async" alt="雨中的崖边路，远处群山后立着白色的针塔"><figcaption>出村以后，第一次看见针塔</figcaption></figure>
+    <figure><img src="images/game-window.webp" width="1920" height="1080" loading="lazy" decoding="async" alt="主角从亮着灯的窗下跑过"><figcaption>从修锁铺翻窗出来</figcaption></figure>
+    <figure><img src="images/game-bridge.webp" width="1920" height="1080" loading="lazy" decoding="async" alt="主角跑过村里的风雨廊桥"><figcaption>村里的风雨廊桥</figcaption></figure>
+    <figure><img src="images/game-lanterns.webp" width="1920" height="1080" loading="lazy" decoding="async" alt="挂满灯笼的铺子和寨门"><figcaption>灯笼铺和寨门</figcaption></figure>
+    <figure><img src="images/game-wall.webp" width="1920" height="1080" loading="lazy" decoding="async" alt="残墙上贴着一道挥手的薄影"><figcaption>残墙上一直在挥手的薄影</figcaption></figure>
+    <figure><img src="images/game-pavilion.webp" width="1920" height="1080" loading="lazy" decoding="async" alt="残破的亭子里站着一只无头的长喙墨兽"><figcaption>城外残亭，濡墨鹤</figcaption></figure>
+    <figure><img src="images/game-crane.webp" width="1920" height="1080" loading="lazy" decoding="async" alt="主角弓步出刀，刀尖指向濡墨鹤的腿"><figcaption>对着它的腿出刀</figcaption></figure>
+  </div>
+</section>
+
 <section class="tower" id="tower" aria-label="烛塔模型">
-  <div class="q-head"><span>No. 001 · 烛塔 · Model</span><span>初模 · 造型未定</span></div>
+  <div class="q-head"><span>No. 002 · 烛塔 · Model</span><span>早期概念模型</span></div>
   <div class="stage" id="stage">
     <canvas id="towerGL"></canvas>
     <canvas id="towerRain" aria-hidden="true"></canvas>
     <span class="t-status" id="towerStatus">LOADING</span>
   </div>
-  <div class="q-foot"><span>拖动旋转</span><span>塔的具体造型还在定</span></div>
+  <div class="q-foot"><span>拖动旋转</span><span>游戏里城中的主塔是针塔，见上面的实机画面</span></div>
 </section>
 
 <nav class="actions">{{NAV}}</nav>
@@ -227,7 +254,7 @@
     });
   }, 90);
 
-  // 【大标题】把 HITOKOTO 拆成单个字母；悬停时随机挑一个方向播放滑动动画
+  // 【大标题】把 H1CHENF 拆成单个字母；悬停时随机挑一个方向播放滑动动画
   const dirs = ['u', 'd', 'l', 'r'];
   for (const letter of 'H1CHENF') {
     const ch = document.createElement('span');
