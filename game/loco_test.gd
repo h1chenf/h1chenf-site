@@ -450,8 +450,7 @@ func _fall(k: int = 90) -> Array:
 func _jump() -> void:
 	for run: bool in [false, true]:
 		await _stage(3900.0)
-		if run:
-			await _hold(1.0, true, 50)
+		var pre: Array = await _hold(1.0, true, 50) if run else []
 		var nm: String = "跑着跳" if run else "原地跳"
 		var y0: float = p.position.y
 		p.do_jump()
@@ -460,6 +459,8 @@ func _jump() -> void:
 		var top: float = 0.0
 		var low: int = 0
 		var on: int = 0
+		for l: Dictionary in pre.slice(-3):                    # 按跳的前 3 帧也算：后脚正要离地的那一刻按的跳，蹬的就是跑的这一步
+			on += int(not is_nan(l["col"]))
 		for i: int in range(log.size() - 1):
 			var t: float = float(i + 1)
 			off = maxf(off, absf(y0 - log[i]["y"] - (5.6667 * t - 0.27222 * t * (t - 1.0) / 2.0)))
@@ -471,7 +472,7 @@ func _jump() -> void:
 				low = maxi(low, absi(q[3] - q[5] - roundi(5.6667 * t - 0.27222 * t * (t - 1.0) / 2.0)))
 		_check(off < 0.6 and absf(top - 62.0) < 1.5 and log.size() == 43, "%s：跳 %.0f 像素高，第 %d 帧落地，和原来一样" % [nm, top, log.size()])
 		if run:
-			_check(on >= 2 and low <= 1, "蹬地那 %d 帧，脚底就在地面上（差 %d 像素）" % [on, low])
+			_check(on >= 2 and low <= 1, "起跳前后脚踩着地 %d 帧，蹬地时脚底就在地面上（差 %d 像素）" % [on, low])
 		_check(log[-2]["s"] > 40.0 and log[-1]["clip"].contains("落"), "%s：落地前腿伸好了（带子第 %.0f 格），接 %s" % [nm, log[-2]["s"], log[-1]["clip"]])
 		if run:
 			var out: Array = await _hold(1.0, true, 30)
