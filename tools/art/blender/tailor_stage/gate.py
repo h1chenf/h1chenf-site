@@ -43,28 +43,34 @@ def crockets(P, every=.30, lo=.25):
     """拱背上隔多远放一颗焰芽：给出位置、走向、朝外的方向。P 是 (u,z) 折线。"""
     s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; T = unit(np.gradient(P, axis=0))
     for q in np.arange(every * lo, s[-1], every): p = A(np.interp(q, s, P[:, 0]), np.interp(q, s, P[:, 1])); t = unit(A(np.interp(q, s, T[:, 0]), np.interp(q, s, T[:, 1]))); n = A(t[1], -t[0]); yield p, t, n
-def ironwork():
-    """双扇铁花门：外框、横档、竖棂、上头的卷花、下半截的焰格、两只长拉手、锁。"""
-    fr, sc, hd = M(), M(), M(); y = .46; In = flame_arch(GWD - .07, .03, ZS, ZT - .05, 22, C); follow(In, y, rect(.07, .09, .015, 1), fr); xs, zs = archx(GWD - .07, ZS, ZT - .05); top = lambda u: np.interp(np.abs(u), xs, zs)
-    for q in (-1, 1): fr.put(box((C + q * .012, y - .045, .03), (C + q * .085, y + .045, float(top(.05)) - .02), .012))
+def ironwork(q):
+    """铁花门的一扇（q=-1 靠里，+1 靠观众）：外框、横档、竖棂、上头的卷花、下半截的焰格、长拉手、合页；锁长在 +1 那扇上。"""
+    fr, sc, hd = M(), M(), M(); y = .46; P = open_path(flame_arch(GWD - .07, .03, ZS, ZT - .05, 22, C)); P = P[(P[:, 0] - C) * q > -1e-6]; fr.put(sweep(np.c_[P[:, 0], np.full(len(P), y), P[:, 1]], rect(.07, .09, .015, 1), up=(0, -1, 0))); xs, zs = archx(GWD - .07, ZS, ZT - .05); top = lambda u: np.interp(np.abs(u), xs, zs)
+    fr.put(box((C + q * .012, y - .045, .03), (C + q * .085, y + .045, float(top(.05)) - .02), .012))
     H = (.06, .98, 1.10, 2.36, 2.50)
-    for z in H: h = float(archw(z, GWD - .07, ZS, ZT - .05)); fr.put(box((C - h, y - .035, z - .03), (C + h, y + .035, z + .03), .01))
-    for q in (-1, 1):
-        us = np.linspace(.085, GWD / 2 - .05, 8)
-        for i, u in enumerate(us[1:-1]):
-            x = C + q * u; fr.put(tube([(x, y, 1.10), (x, y, 2.36)], .0165, 8)); fr.put(lathe([(.0165, -.05), (.036, -.03), (.028, -.012), (.044, 0), (.028, .012), (.036, .03), (.0165, .05)], 8), k.move((x, y, 1.72 + (.14 if i % 2 else -.14))))
-        for a, b in zip(us[:-1:1], us[1::1]): m = (a + b) / 2; f = curve(A((a, 2.08), (a + .01, 2.18), (m, 2.33), (b - .01, 2.18), (b, 2.08)), 12); f[:, 0] = C + q * f[:, 0]; wire(f, .012, y, sc)
-        # 上头：从门缝往外卷的三道卷花，中间一朵焰
-        for st, c, R, a0, tn in (((.10, 2.56), (.80, 2.80), .235, 250, 1.35), ((.10, 2.72), (.46, 3.06), .175, 240, 1.3), ((.10, 3.02), (.225, 3.32), .10, 230, 1.15), ((.62, 2.56), (.985, 2.63), .085, 210, 1.0)):
-            P = volute(A(*st), A(*c), R, a0, tn, 1); P[:, 0] = C + q * P[:, 0]; wire(P, .019, y, sc); e = P[-1]; sc.put(lathe([(0, -.03), (.034, -.012), (.034, .012), (0, .03)], 8), lambda V, e=e: np.asarray(V)[:, [0, 2, 1]] + [e[0], y, e[1]])
-        # 下半截：一朵大焰套小焰，四角卷花
-        cx = GWD / 4 + .02; F1 = flame(.66, .80, 16, (C + q * cx, .10)); F2 = flame(.34, .46, 12, (C + q * cx, .16)); sc.put(rim(resample(F1, .05), .020, y, 6)); sc.put(rim(resample(F2, .05), .014, y, 6)); sc.put(M().put(plate(flame(.13, .22, 10, (C + q * cx, .24)), (), .03), k.move((0, y, 0))))
-        for sx in (-1, 1):
-            for (sx0, z0), (cx1, cz), R, a0, tn, sg in (((.50, .12), (.335, .24), .095, 270, 1.15, -1), ((.50, .92), (.33, .77), .11, 90, 1.15, 1), ((.20, .92), (.12, .70), .06, 90, 1.0, 1)):
-                P = volute(A(sx0, z0), A(cx1, cz), R, a0, tn, sg); P[:, 0] = C + q * cx + sx * P[:, 0]; wire(P, .0145, y, sc)
-        hd.put(box((C + q * .10 - .035, y - .075, 1.22), (C + q * .10 + .035, y - .045, 1.80), .012)); hd.put(tube(curve(A((C + q * .10, y - .075, 1.27), (C + q * .10, y - .135, 1.33), (C + q * .10, y - .145, 1.51), (C + q * .10, y - .135, 1.69), (C + q * .10, y - .075, 1.75)), 14), .016, 8, up=(1, 0, 0)))
-        for z in (.52, 1.72, 2.43): x = C + q * (GWD / 2 - .02); hd.put(box((x - .06, y - .07, z - .05), (x + .06, y + .05, z + .05), .015)); hd.put(tube([(x, y - .07, z - .09), (x, y - .07, z + .09)], .026, 8)); P = curve(A((x - q * .04, z), (x - q * .22, z + .015), (x - q * .36, z)), 8); wire(P, .017, y - .05, hd)
-    lk = flame(.24, .40, 14, (C, .93)); hd.put(M().put(plate(resample(lk, .04), [flame(.05, .13, 8, (C, 1.06))], .05), k.move((0, y - .085, 0)))); hd.put(rim(resample(lk, .05), .014, y - .11, 6)); return fr, sc, hd
+    for z in H: h = float(archw(z, GWD - .07, ZS, ZT - .05)); fr.put(box((C + q * .012, y - .035, z - .03), (C + q * h, y + .035, z + .03), .01))
+    us = np.linspace(.085, GWD / 2 - .05, 8)
+    for i, u in enumerate(us[1:-1]):
+        x = C + q * u; fr.put(tube([(x, y, 1.10), (x, y, 2.36)], .0165, 8)); fr.put(lathe([(.0165, -.05), (.036, -.03), (.028, -.012), (.044, 0), (.028, .012), (.036, .03), (.0165, .05)], 8), k.move((x, y, 1.72 + (.14 if i % 2 else -.14))))
+    for a, b in zip(us[:-1:1], us[1::1]): m = (a + b) / 2; f = curve(A((a, 2.08), (a + .01, 2.18), (m, 2.33), (b - .01, 2.18), (b, 2.08)), 12); f[:, 0] = C + q * f[:, 0]; wire(f, .012, y, sc)
+    # 上头：从门缝往外卷的三道卷花，中间一朵焰
+    for st, c, R, a0, tn in (((.10, 2.56), (.80, 2.80), .235, 250, 1.35), ((.10, 2.72), (.46, 3.06), .175, 240, 1.3), ((.10, 3.02), (.225, 3.32), .10, 230, 1.15), ((.62, 2.56), (.985, 2.63), .085, 210, 1.0)):
+        P = volute(A(*st), A(*c), R, a0, tn, 1); P[:, 0] = C + q * P[:, 0]; wire(P, .019, y, sc); e = P[-1]; sc.put(lathe([(0, -.03), (.034, -.012), (.034, .012), (0, .03)], 8), lambda V, e=e: np.asarray(V)[:, [0, 2, 1]] + [e[0], y, e[1]])
+    # 下半截：一朵大焰套小焰，四角卷花
+    cx = GWD / 4 + .02; F1 = flame(.66, .80, 16, (C + q * cx, .10)); F2 = flame(.34, .46, 12, (C + q * cx, .16)); sc.put(rim(resample(F1, .05), .020, y, 6)); sc.put(rim(resample(F2, .05), .014, y, 6)); sc.put(M().put(plate(flame(.13, .22, 10, (C + q * cx, .24)), (), .03), k.move((0, y, 0))))
+    for sx in (-1, 1):
+        for (sx0, z0), (cx1, cz), R, a0, tn, sg in (((.50, .12), (.335, .24), .095, 270, 1.15, -1), ((.50, .92), (.33, .77), .11, 90, 1.15, 1), ((.20, .92), (.12, .70), .06, 90, 1.0, 1)):
+            P = volute(A(sx0, z0), A(cx1, cz), R, a0, tn, sg); P[:, 0] = C + q * cx + sx * P[:, 0]; wire(P, .0145, y, sc)
+    hd.put(box((C + q * .10 - .035, y - .075, 1.22), (C + q * .10 + .035, y - .045, 1.80), .012)); hd.put(tube(curve(A((C + q * .10, y - .075, 1.27), (C + q * .10, y - .135, 1.33), (C + q * .10, y - .145, 1.51), (C + q * .10, y - .135, 1.69), (C + q * .10, y - .075, 1.75)), 14), .016, 8, up=(1, 0, 0)))
+    for z in (.52, 1.72, 2.43): x = C + q * (GWD / 2 - .02); hd.put(box((x - .06, y - .07, z - .05), (x + .06, y + .05, z + .05), .015)); hd.put(tube([(x, y - .07, z - .09), (x, y - .07, z + .09)], .026, 8)); P = curve(A((x - q * .04, z), (x - q * .22, z + .015), (x - q * .36, z)), 8); wire(P, .017, y - .05, hd)
+    if q > 0: lk = flame(.24, .40, 14, (C, .93)); hd.put(M().put(plate(resample(lk, .04), [flame(.05, .13, 8, (C, 1.06))], .05), k.move((0, y - .085, 0)))); hd.put(rim(resample(lk, .05), .014, y - .11, 6))
+    return fr, sc, hd
+def leaves():
+    """四扇能开的门：{名字: ([(网格, 材质)], 合页在地上的点, 门扇从合页往外的方向)}，都已经摆在台上。"""
+    P = {}; flip = A(-1, 1, 1)
+    for q, n in ((-1, '里'), (1, '外')):
+        h = XF(A([C + q * (GWD / 2 - .02), .39, 0]))[0]; e = -q * ES; L = [(M().put(m, XF), x) for m, x in zip(ironwork(q), ('窗棂', '窗棂', '旧银'))]; P['侧门扇_右' + n] = (L, h, e); P['侧门扇_左' + n] = ([(k.mirrored(m), x) for m, x in L], h * flip, e * flip)
+    return P
 def portal():
     """门洞：四层往里收的门拱，每层一对小柱；背后是黑的过道。"""
     w, tr, dk = M(), M(), M(); O = [(.74, -.34), (.50, -.16), (.27, .04), (.05, .24)]; L, R = C - 1.42, C + 1.42; top = 4.08; Gb = open_path(arch(.93), .10); Gb = Gb[(Gb[:, 1] > top) & (np.abs(Gb[:, 0] - C) < 1.4)]
@@ -146,7 +152,7 @@ def shell():
     u = C + 2.50; h = flame_arch(.62, 5.95, 7.85, 8.85, 10, u); tr.put(rim(resample(h, .15), .035, -.01, 7)); w.put(rim(resample(offset(h, .12), .2), .05, .0, 8)); w.put(box((u - .46, -.16, 5.70), (u + .46, .05, 5.84), .03)); wx.put(candle_spire(1.15, .085, 31), k.move((u, -.10, 5.80)))        # 上层靠外那一格：盲龛里立一支粗蜡烛
     return w, tr, wx
 def parts():
-    P = {}; g = lambda m: M().put(m, XF); a, b, c = portal(); P['侧门_门拱'] = (g(a), '墙骨'); P['侧门_门拱线脚'] = (g(b), '旧银'); P['侧门_过道'] = (g(c), '门后'); a, b, c = ironwork(); P['侧门_门扇'] = (g(a), '窗棂'); P['侧门_铁花'] = (g(b), '窗棂'); P['侧门_拉手和锁'] = (g(c), '旧银')
+    P = {}; g = lambda m: M().put(m, XF); a, b, c = portal(); P['侧门_门拱'] = (g(a), '墙骨'); P['侧门_门拱线脚'] = (g(b), '旧银'); P['侧门_过道'] = (g(c), '门后')
     a, b = big_columns(); P['侧门_大柱'] = (g(a), '墙骨'); P['侧门_柱上绕线'] = (g(b), '旧银'); a, b, c = bands(); P['侧墙_腰檐'] = (g(a), '墙骨'); P['侧墙_腰檐线脚'] = (g(b), '旧银'); P['侧墙_花板'] = (g(c), '旧银')
     a, b, c, d = gallery(); P['侧墙_上层'] = (g(a), '墙骨'); P['侧墙_上层线脚'] = (g(b), '旧银'); P['侧墙_包厢暗处'] = (g(c), '暗处'); a, b, e = shell(); P['侧墙_蜡烛尖塔'] = (g(M().put(d).put(e)), '蜡'); P['侧墙_墙身'] = (g(a), '墙骨'); P['侧墙_墙身线脚'] = (g(b), '旧银'); return P
 if __name__ == '__main__':

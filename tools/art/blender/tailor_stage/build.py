@@ -7,9 +7,17 @@ CLOTH = dict(黑幕_左='黑幕', 黑幕_右='黑幕', 白幕_左='白幕', 白�
 SOFT = {'黑幕', '白幕', '灰幕', '白布', '灰布', '黑布', '蜡', '花边', '拉绳'}      # 整件都抹平，不留硬边的
 
 
+KEEP = {'灯骨蜡': .20, '开间蜡': .35, '尽头蜡': .35, '侧门蜡': .45, '台口柱蜡': .45, '台沿蜡': .55, '地上的蜡堆': .5, **{f'裙子_{n}': .38 for n in 'FGHIJKLMN'}}      # 化开的蜡和远处的裙子减面，留几成
+
+
 class Part:
     """一件：meshes 是 [(网格, 材质)]；at 是平移列表（一份网格摆好几处）；frame 是 (3×3 行向量基, 原点)，网格是它的局部坐标。"""
     def __init__(s, group, meshes, at=None, frame=None): s.group, s.meshes, s.at, s.frame = group, meshes, at, frame
+
+
+def movable(group, meshes, o, ex=(1, 0, 0), ez=(0, 0, 1)):
+    """能动的一件：原点落在转轴上 o，局部 X 朝 ex、Z 沿转轴 ez。meshes 是已经摆在台上的。"""
+    ex, ez = A(*ex), A(*ez); B = np.stack([ex, np.cross(ez, ex), ez]); o = A(*o); return Part(group, [(M().put(m, lambda V: (np.asarray(V, float) - o) @ B.T), x) for m, x in meshes], frame=(B, o))
 
 
 def house():
@@ -18,6 +26,8 @@ def house():
     for n, (m, x, at) in hall.parts().items(): P[n] = Part('后厅', [(m, look.HALL.get(x, x))], at)
     side = dict(zip(('台口柱_骨', '台口柱_线脚'), zip(arch.prosc(), ('墙骨', '旧银')))); side.update(gate.parts())
     for n, (m, x) in side.items(): P[n + '_右'] = one('台前', m, x); P[n + '_左'] = one('台前', k.mirrored(m), x)
+    for g, L in (('台前', gate.leaves()), ('后厅', hall.doors())):
+        for n, (ms, o, e) in L.items(): P[n] = movable(g, ms, o, e)
     for n, (m, x, at) in wax.parts().items(): P[n] = Part('蜡', [(m, x)], at)
     return P
 
@@ -36,7 +46,7 @@ def cloth_dirt(V):
 
 
 def musicbox():
-    P = {n: Part('八音盒', [(m, x)]) for n, (m, x) in {**mb.parts(), **mb.wax_parts()}.items()}; o = mb.W(A([0, 0, mb.WHEEL_Z]))[0]; B = mb.W(A([1, 0, mb.WHEEL_Z], [0, 1, mb.WHEEL_Z], [0, 0, mb.WHEEL_Z + 1])) - o
+    Q = {**mb.parts(), **mb.wax_parts()}; box = ('盒身', '线脚', '浮雕', '梳齿', '坠子', '蜡'); P = {'八音盒': movable('八音盒', [Q['八音盒_' + q] for q in box], mb.W(A([0, 0, mb.LZ / 2]))[0], mb.SIDE, mb.AX), '音筒': movable('八音盒', [Q['八音盒_音筒']], mb.W(A([0, 0, mb.LZ / 2]))[0], mb.SIDE, mb.AX)}; P.update({'八音盒_' + q: Part('八音盒', [Q['八音盒_' + q]]) for q in ('吊具', '吊索')}); o = mb.W(A([0, 0, mb.WHEEL_Z]))[0]; B = mb.W(A([1, 0, mb.WHEEL_Z], [0, 1, mb.WHEEL_Z], [0, 0, mb.WHEEL_Z + 1])) - o
     P['弦轮'] = Part('八音盒', [(m, x) for m, x in mb.wheel_parts().values()], frame=(B, o)); return P
 
 
@@ -47,9 +57,16 @@ def dresses():
     P['拖地的线'] = Part('线', [(floor, '线')]); P['滑轮'] = Part('线', [(iron, '旧银深')]); return P
 
 
-def table(): return {n: Part('裁衣台', [(m, x)]) for n, (m, x) in worktable.parts().items()}
+def table():
+    Q = worktable.parts(); P = {'油灯': movable('裁衣台', [Q.pop('油灯_' + n) for n in ('铜', '玻璃', '芯', '火')], (-6.28, -4.06, worktable.ZT)), '剪子': movable('裁衣台', [Q.pop('剪子')], (-4.99, -4.33, worktable.ZT))}
+    for n, (m, x) in Q.items(): P[n] = Part('裁衣台', [(m, x)])
+    return P
 def parts(shaded=True):
-    P = shade.refine({**house(), **curtains(), **musicbox(), **dresses(), **table()}); return shade.apply(P) if shaded else P
+    P = {**house(), **curtains(), **musicbox(), **dresses(), **table()}
+    for n, p in P.items():
+        q = next((v for a, v in KEEP.items() if n.startswith(a)), None)
+        if q: p.meshes = [(k.simplify(m, q) if m.n > 1500 else m, x) for m, x in p.meshes]
+    P = shade.refine(P); return shade.apply(P) if shaded else P
 
 
 def place(P, ma, hide=()):

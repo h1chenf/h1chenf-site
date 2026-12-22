@@ -236,11 +236,17 @@ def to_mesh(name, m, smooth=35):
             mi = np.empty(len(me.polygons), np.int32); me.polygons.foreach_get('material_index', mi); tot = np.empty(len(me.polygons), np.int32); me.polygons.foreach_get('loop_total', tot); e = np.empty(len(me.loops), np.int32); me.loops.foreach_get('edge_index', e); soft = ~np.isin(np.repeat(mi, tot), list(hard)); s = me.attributes.get('sharp_edge')
             if s: q = np.empty(len(me.edges), bool); s.data.foreach_get('value', q); q[e[soft]] = False; s.data.foreach_set('value', q)
     return me
-def refine(m, L):
-    """把长过 L 米的边对半切，直到都不长过它：大平面上有了点，才存得下缝里的暗和棱上的亮。形状不变。"""
+def simplify(m, keep):
+    """减面，留 keep 成；深浅从最近的原来的点抄过来。远处的东西和化开的蜡用。"""
+    import fast_simplification as fs
+    from scipy.spatial import cKDTree
+    V, Q, T, K = m.arrays(); F = np.vstack([T, Q[:, [0, 1, 2]], Q[:, [0, 2, 3]]]).astype(np.int32); P, G = fs.simplify(V.astype(np.float32), F, 1 - keep); return M().add(P, G, K[cKDTree(V).query(P)[1]])
+def refine(m, L, where=None):
+    """把长过 L 米的边对半切，直到都不长过它：大平面上有了点，才存得下缝里的暗和棱上的亮。形状不变。where(边的中点) 说哪里才切。"""
     V, Q, T, K = m.arrays(); F = np.vstack([T, Q[:, [0, 1, 2]], Q[:, [0, 2, 3]]]).astype(np.int64)
     for _ in range(14):
         n = len(V); E = np.sort(np.stack([F, np.roll(F, -1, 1)], -1), -1); long = np.linalg.norm(V[E[..., 0]] - V[E[..., 1]], axis=-1) > L
+        if where: long &= where((V[E[..., 0]] + V[E[..., 1]]) / 2)
         if not long.any(): break
         key, inv = np.unique(E[long] @ np.array([n, 1]), return_inverse=True); a, b = key // n, key % n; V = np.vstack([V, (V[a] + V[b]) / 2]); K = np.r_[K, (K[a] + K[b]) / 2]; N = np.full(F.shape, -1); N[long] = n + inv.reshape(-1); c = long.sum(1); out = [F[c == 0]]
         for k in range(3):                                                                                              # 转一转，让被切的边落到固定的位置

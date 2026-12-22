@@ -4,7 +4,7 @@
 import multiprocessing as mp, os, sys, time, numpy as np
 import kit as k
 FILE = f'{k.WORK}/shade.npz'
-SPLIT = dict(台前=.2, 后厅=.5, 八音盒=.12, 裁衣台=.12)                  # 各处把长边切到多长（米），平面上才有点可以存深浅
+SPLIT = dict(台前=.26, 后厅=.5, 八音盒=.12, 裁衣台=.12)                  # 各处把长边切到多长（米），平面上才有点可以存深浅
 WHOLE = ('乐池_地', '地面_底')                                         # 看不见的底，不切
 # 缝里压多少、大凹处压多少、棱上提多少
 AMOUNT = {'蜡': (.34, .22, .10), '布': (.42, .40, .10), '地': (.55, .30, .25), '银': (.60, .25, .45), '骨': (.62, .42, .55)}
@@ -16,7 +16,7 @@ NEAR, FAR, LIFT = .10, .70, .022                                       # 近处�
 def refine(P):
     """给大平面加点。P 是 build 的 {名字: Part}。"""
     for n, p in P.items():
-        if p.group in SPLIT and n not in WHOLE: p.meshes = [(k.refine(m, .32 if n.startswith('地砖') else SPLIT[p.group]), x) for m, x in p.meshes]
+        if p.group in SPLIT and n not in WHOLE: p.meshes = [(k.refine(m, .32, lambda c: c[..., 1] < 9) if n.startswith('地砖') else k.refine(m, SPLIT[p.group]), x) for m, x in p.meshes]
     return P
 
 
