@@ -86,6 +86,18 @@ func let_go(dmg: int, from_x: float) -> void:
 	control_locked = false
 	actor.frozen_pose = -1
 	take_damage(dmg, from_x)
+
+
+## 一口气抡过来的几刀，头一刀架住了，后面几刀接着磕在刀上：火星，人往后蹭半步，不掉血。
+func clash(e: Node) -> void:
+	_push_v = -float(facing) * PARRY_PUSH[0] * 0.7
+	_parry_pose = 0.16
+	_flash_t = 0.12
+	var at: Vector2 = Vector2(position.x + float(facing) * 12.0, position.y - randf_range(28.0, 44.0))
+	_burst(at, Palette.c("vfx_parry_gold"), 7, 85.0)
+	if Feel.on:
+		Strike.parried(self, e, at)
+		_stop = minf(_stop, 0.05)
 """
 
 ROOM = [

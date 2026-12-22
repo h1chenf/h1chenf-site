@@ -1,13 +1,20 @@
 extends Node2D
-## 裁缝（BOSS 3，银发版）怎么打架：站位、出招、伤害框、被架住、失衡、投技、封能力、转阶段、落败。
-## 她长什么样不归这里管（tailor_view.gd 照这里的“哪段动作、第几格、朝向、位置”去画），画风换了这里一个字不用动。
+## 裁缝（BOSS 3，银发版）怎么打架：脚下走位、出招、伤害框、挡刀、被架开、失衡、投技、封能力、转阶段、落败。
+## 什么时候出手、下一刀接什么在 tailor_mind.gd；她长什么样归 tailor_view.gd 照这里的“哪段动作、第几格、朝向、位置”去画，
+## 画风换了这里一个字不用动。
 ##
-## 拍子：她踩着自己那首曲子打。动作按一拍 40 格编，放的时候照曲子一分钟多少拍（fight 的 bpm）整体放快放慢；
-##   每一招都从拍子上起，歇也歇整拍，一句的头一招落在小节头上。砍中的停顿会让她慢几格，停顿一过她自己赶上拍子。
+## 打法（制作人 12-22：“行动逻辑和动作都太呆了，参考影之刃零的行动逻辑和战斗逻辑”）：
+##   一招接一招：每招走到“能接”的那一格（flow 的 link）就看上一刀的结果接下一招，不先回去站好；
+##   攻防一体：踱着步、收势的时候，正面来的刀她都挡得开（只攒失衡，不掉血），挡两三下就粘住反斩。
+##     背后、暴击、她起手的时候、使完收不住的时候、被架开三次露出的空子、瘫倒，才真伤得到她；
+##   快慢刀：碰到人之前那 8 格永远一样快，起手能拉长。躲和架认的都是最后那一下，不会被骗。
 ## 规矩（制作人定的）：
 ##   台词一句没有；普攻打不断、推不动、打不飞她，只会颤；她的伤害出在刃碰到人的那一格，不停下来摆姿势。
-##   金芒架得住，红光架不住、要闪；每一招都躲得开，0 死也打得赢。
+##   金芒架得住，红光架不住、要闪；每一招都躲得开，0 死也打得赢：
+##     一口气抡出来的几刀算一组，架住头一刀，后面几刀只磕火星；闪过头一刀，后面几刀也不追；
+##     下一组碰到人之前，主角的架刀和影穿一定都已经能再用了（不够就把起手拉长）。
 ##   挨刀、被架住、失衡用全游戏共用的 feel/body.gd（级别 BOSS），她自己不另写一套。
+## 拍子：主题曲一拍分三份（13.3 格），差得不多的时候，头一刀落在“份”上。
 ## 数字都在 data/tailor.json 的 fight 和 clips 里（仓库 fight_table.py 烘出来的），全是起步值。
 ##
 ## 坐标：像素世界 34.29px = 1 米；px 是她的胯，ground_y 是地面。动作数据里 x 朝她面前为正。
@@ -17,14 +24,15 @@ signal defeated
 
 const PX_PER_M: float = 34.285714
 const Data: GDScript = preload("res://boss/tailor/tailor_data.gd")
+const Mind: GDScript = preload("res://boss/tailor/tailor_mind.gd")
 const Feel = preload("res://feel/feel.gd")
 const Body: GDScript = preload("res://feel/body.gd")
-const STANCE: Array[String] = ["", "zhan1", "zhan2"]
-const GLIDE: Array[String] = ["", "huaxing", "huaxing2"]
+const Palette: GDScript = preload("res://palette.gd")
 const RECOIL: Array[String] = ["", "jia", "jia2"]
 const BROKEN: Array[String] = ["", "tan", "tan2"]
 const SEALS: Array[String] = ["dodge", "parry", "skill"]      # 影穿、架刀、技能
-const NEAR: float = 2.2                      # 她喜欢离主角这么近（米）
+const CLOSE: float = 0.75                    # 往前走时最多贴到离主角这么近（米），不从他身子里穿过去
+const FAST: float = 8.0                      # 碰到人之前这么多格不拉长
 
 @export var wake_dist: float = 6.5           # 主角走到这么近开打（米）
 @export var arena_min_m: float = -8.0
@@ -37,10 +45,11 @@ var X0_PX: float = 4700.0
 var ground_y: float = 330.0
 
 var fight: Dictionary = {}
-var max_hp: float = 84.0
-var hp: float = 84.0
+var mind: RefCounted = null
+var max_hp: float = 60.0
+var hp: float = 60.0
 var phase: int = 1
-var state: String = "wait"                   # wait 等人来 / idle 站架 / glide 踩线滑 / act 出招 / hold 抓着人 / open 被架开 / tan 瘫 / turn 剪尽 / bai 落败 / gone
+var state: String = "wait"                   # wait 等人来 / step 踱步 / act 出招 / guard 挡刀、转身 / hold 抓着人 / open 露空子 / tan 瘫 / turn 剪尽 / bai 落败 / gone
 var clip: Dictionary = {}
 var tf: float = 0.0                          # 这段动作放到第几格
 var px: float = 0.0
@@ -50,25 +59,28 @@ var flash: float = 0.0
 var melt: float = 0.0
 var fxq: Array = []                          # 给画面的事件，画面取走
 var cuts: Array = []                         # 换动作：[左右翻不翻, 几格接过去]，画面取走
+var went: float = 0.0                        # 画面上次画过以后，动作又走了几格；画面取走
 var since: float = 0.0                       # 换到这段动作以后过了几格
-var nudge: float = 0.0                       # 被架住晃一下，1 → 0
+var nudge: float = 0.0                       # 被架住、挨刀时晃一下，1 → 0
 var sealed: String = ""                      # 现在封着主角哪一项
-var stats: Dictionary = {"strikes": {}, "parried": 0, "hits": 0, "grabs": 0, "breaks": 0, "seals": 0}
+var aim: float = 0.0                         # 粉线和飞着的剪子往前挪了多少米（见 fight_table.py 的 aim）
+var stats: Dictionary = {"strikes": {}, "parried": 0, "hits": 0, "warded": 0, "clash": 0, "grabs": 0, "breaks": 0, "seals": 0, "opens": 0}
 
 var _x0: float = 0.0                         # 这段动作的起点（像素）
-var _k: float = 1.0                          # 根位移放大几倍
+var _k: float = 1.0                          # 根位移放大几倍（旧招）
+var _s: float = -1.0                         # 根位移放大几倍（连打的招，每格照主角在哪重算）；-1 = 还没算
+var _gait_k: float = 1.0                     # 踱步放快几倍
+var _draw_k: float = 1.0                     # 起手放慢几倍，到第 _draw_to 格为止
+var _draw_to: float = 0.0
+var _linked: bool = false
+var _clash: bool = false                     # 头一刀被架住了，后面几刀接着抡完，只磕火星
+var _last_front: bool = false                # 刚才那一刀砍在她架起来的刃上（feel/impact.gd 照它放闷响）
+var _his_hp: int = 0
 var _serial: int = 0
 var _beat: float = 0.0                       # 曲子走到第几格（一拍 40 格），停顿里照走
-var _from: float = 0.0                       # 这段动作该从曲子的第几格起，差了多少就是她慢了多少
 var _t_from: int = 0                         # 这一帧从动作的第几格走到现在这一格：放快了会一次走两格，两格的刃都要算
-var _rest: int = 0                           # 还要歇几拍
-var _wait: float = 0.0                       # 被架开以后多久不出招（格）
-var _done: Dictionary = {}                   # 这一招里已经被架掉的那几刀
-var aim: float = 0.0                         # 粉线和飞着的剪子往前挪了多少米（见 fight_table.py 的 aim）
-var _cd: Dictionary = {}
-var _last: int = -1                          # 刚打过的是哪一句
-var _phrase: Array = []                      # 这一句还剩哪几招 [[招, 打完歇几拍], …]
-var _pester: Array[float] = []
+var _done: Dictionary = {}                   # 这一招里已经了结的那几组
+var _sore: Array[float] = []                 # 最近几刀真挨上的时刻
 var _clock: float = 0.0
 var _seal_t: float = 0.0
 var _seal_hits: int = 0
@@ -84,7 +96,9 @@ func setup(x0_px: float, gy: float, at_m: float) -> void:
 	fight = Data.J["fight"]
 	max_hp = float(fight["hp"])
 	hp = max_hp
-	clip = Data.J["clips"]["zhan1"]
+	mind = Mind.new(self, _rng)
+	mind.phase(fight["mind"][0])
+	clip = Data.J["clips"][mind.T["stand"]]
 	_x0 = px
 
 
@@ -121,11 +135,9 @@ func oil_x() -> float:
 	return _px2m(px)
 
 
-## 这一格里会伤人的框。几个框共用一个 id：先碰到哪个算哪个，同一刀只伤一次。
+## 这一格里会伤人的框。几个框共用一个 id：先碰到哪个算哪个，同一组只伤一次。
 func active_attacks() -> Array:
 	var out: Array = []
-	if state != "act":
-		return out
 	var h: Dictionary = _live()
 	if h.is_empty():
 		return out
@@ -146,14 +158,20 @@ func take_hit(dmg: float, dir: int, crit: bool) -> void:
 	var old: bool = Feel.hit.is_empty()
 	if old:                                      # F3 切回旧手感时没人填这张单子，自己按伤害填
 		Feel.hit = {"heavy": crit or dmg >= 1.5, "crit": crit, "kind": "重" if dmg >= 1.5 else "轻"}
-	stats["hits"] += 1
-	hp -= dmg * body.mult()
-	flash = 0.055
-	_pester.append(_clock)
-	if sealed != "":
-		_seal_hits += 1
-		if _seal_hits >= int(fight["seal"]["hits"]):
-			_unseal()
+	_last_front = not crit and _guarding() and _front()
+	if _last_front:
+		_ward()
+	else:
+		stats["hits"] += 1
+		hp -= dmg * body.mult()
+		flash = 0.055
+		nudge = maxf(nudge, 0.55)
+		_sore.append(_clock)
+		mind.edge = maxf(mind.edge - 0.08, -1.0)
+		if sealed != "":
+			_seal_hits += 1
+			if _seal_hits >= int(fight["seal"]["hits"]):
+				_unseal()
 	var r: int = body.struck(dir, state == "act")
 	if old:
 		Feel.hit = {}
@@ -176,20 +194,39 @@ func on_parried(by: Node) -> void:
 	if body.parried(by, 1 if px >= (by as Node2D).position.x else -1) == Body.BREAK:
 		_collapse()
 		return
-	var shell: float = clampf(float(body.t) / maxf(float(Feel.rules("BOSS").get("被架住", 0.3)), 0.01), 0.0, 1.0)
-	match str(h.get("parry", "go")):
+	nudge = 1.0
+	var more: bool = float(clip["hits"][-1]["win"][0]) > tf
+	match str(h.get("parry", "flow")):
+		"flow":
+			var m: String = mind.foil(more, str(clip["flow"]["b"]) if clip.has("flow") else "N")
+			if bool(clip.get("flip", false)) and m != "open":
+				m = "go"                         # 正拧着身子，先把这一圈拧完
+			match m:
+				"go":
+					_clash = more
+				"open":
+					_reel()
+				_:
+					strike(m, false, 6.0)
 		"go":
-			nudge = 1.0                         # 晃一下，拍子照走
-		"drop":                                  # 飞着的刃被打落：这一招完了，等线把它拽回来才能再出手
-			_phrase = []
-			_cd["fangxian"] = 420.0              # 刚被打落过：换个路子，别接着又飞
+			pass                                 # 晃一下，拍子照走
+		"drop":                                  # 飞着的刃被打落：等线把它拽回来才能再出手
+			mind.note(str(clip["name"]))
 			_fxq("drop", 0.0, 0.0)
 			_idle()
-			_wait = 66.0
-		"open", "spin":
-			_phrase = []
-			_go(RECOIL[phase], "open", "jia", _turned())
-			_wait = float(fight["parry_open"]) * lerpf(0.45, 1.0, shell)
+			mind.fresh(66.0)
+		_:                                       # open、spin：这一招就断了
+			mind.foil(false, "N")
+			_reel()
+
+
+## 刀光擦着他过去：这一组不算他的了。
+func on_perfect_dodged() -> void:
+	mind.edge = maxf(mind.edge - 0.15, -1.0)
+	mind.got = "dodge"
+	for h: Dictionary in clip["hits"]:
+		if tf >= float(h["win"][0]) - 6.0 and tf < float(h["win"][1]):
+			_done[h["id"]] = true
 
 
 ## 投技抓着人了（player.gd 碰到 grab 的框时调）。
@@ -199,7 +236,7 @@ func on_grab(p: Node2D) -> void:
 		return
 	stats["grabs"] += 1
 	facing = 1 if p.position.x >= px else -1
-	_go("yaowu_zhong", "hold", "default")
+	_go("yaowu_zhong", "hold", 8.0)
 	p.held_by(self)
 
 
@@ -210,25 +247,16 @@ func _physics_process(delta: float) -> void:
 		return
 	var real: float = delta * 60.0
 	var rate: float = real * float(fight["bpm"]) * float(fight["beat"]) / 3600.0
-	var beat0: int = int(_beat) / int(fight["beat"])
 	_beat += rate
-	var on_beat: bool = int(_beat) / int(fight["beat"]) != beat0
 	if state == "open" or state == "tan":
-		rate = real                              # 弹开 0.3 秒、瘫 3 秒是全游戏一张表定的，不跟曲子走
+		rate = real                              # 瘫多久是全游戏一张表定的，不跟曲子走
 	if body.tick(delta):
 		rate *= Body.crawl()                     # 停顿里动作还慢慢往前走，不定格
-	elif state != "open" and state != "tan":
-		rate *= 1.0 + clampf(_late() * 0.05, -0.12, 0.0 if _mid_cuts() else 0.2)     # 刚才停顿慢了几格，赶上拍子
 	if body.phase != "":
 		body.step(delta)
 	flash = maxf(flash - delta, 0.0)
 	nudge = maxf(nudge - rate / 14.0, 0.0)
 	_clock += real
-	if on_beat and _rest > 0 and state == "idle":
-		_rest -= 1
-	_wait = maxf(_wait - rate, 0.0)
-	for k: String in _cd:
-		_cd[k] = float(_cd[k]) - rate
 	if sealed != "":
 		_seal_t -= real
 		if _seal_t <= 0.0 or player == null or player.is_dead():
@@ -236,342 +264,363 @@ func _physics_process(delta: float) -> void:
 	if state == "wait":
 		if player != null and not passive and not player.is_dead() and absf(player.position.x - px) < wake_dist * PX_PER_M:
 			_wake()
-	since += rate
+	mind.tick(rate)
 	_walk(rate)
-	if state == "idle" and not passive:
-		_think(on_beat)
+	if player != null and not passive:
+		_look(rate)
+		if state == "step":
+			mind.step(rate)
 	position = Vector2(px, ground_y)
 
 
-## 比曲子慢了几格。
-func _late() -> float:
-	if state == "idle":
-		return maxf(fposmod(_beat - tf + 60.0, float(clip["n"])) - 60.0, 0.0)
-	return _beat - _from - tf
-
-
-## 一串刀打到一半，这中间不赶拍子：两刀挨得比架刀的冷却（0.55 秒）还近，主角按了也架不出来。
-func _mid_cuts() -> bool:
-	var h: Array = clip["hits"]
-	return h.size() > 1 and tf >= float(h[0]["win"][0]) and tf < float(h[-1]["win"][0])
-
-
-## 动作往前放：脚下跟着走、到点亮预警、放完接下一段。
+## 动作往前放：脚下跟着走、到点亮预警、到能接的那一格挑下一招、放完回去踱步。
 func _walk(rate: float) -> void:
+	var f0: float = tf
 	var t0: int = _tick()
 	_t_from = t0
-	tf += rate
+	var go: float = rate * _gait_k * (_draw_k if tf < _draw_to else 1.0)
+	tf += go
+	went += go
+	since += rate
 	var n: int = int(clip["n"])
 	if bool(clip["loop"]):
+		_shift(_root(tf) - _root(f0))
 		tf = fposmod(tf, float(n))
 		return
 	var t1: int = _tick()
 	_t_from = mini(t0 + 1, t1)
-	if clip.has("track") and t1 >= int(clip["track"][0]) and t1 < int(clip["track"][1]) and player != null and not passive:
-		var land: float = _x0 + float(facing) * _root(float(clip["hits"][0]["win"][0])) * _k * PX_PER_M
-		_x0 += move_toward(land, player.position.x, float(clip["track"][2]) * PX_PER_M * rate) - land
-	var want: float = _x0 + float(facing) * _root(minf(tf, float(n - 1))) * _k * PX_PER_M
-	px = clampf(want, _m2px(arena_min_m), _m2px(arena_max_m))
-	_x0 += px - want                             # 到边上了：原地把动作做完，不穿墙
+	if clip.has("flow") and not bool(clip["flow"].get("fixed", false)):
+		_shift((_root(tf) - _root(f0)) * _stretch(f0), bool(clip["flow"].get("pass", false)))
+	else:
+		if clip.has("track") and t1 >= int(clip["track"][0]) and t1 < int(clip["track"][1]) and player != null and not passive:
+			var land: float = _x0 + float(facing) * _root(float(clip["hits"][0]["win"][0])) * _k * PX_PER_M
+			_x0 += move_toward(land, player.position.x, float(clip["track"][2]) * PX_PER_M * rate) - land
+		var want: float = _x0 + float(facing) * _root(tf) * _k * PX_PER_M
+		px = clampf(want, _m2px(arena_min_m), _m2px(arena_max_m))
+		_x0 += px - want                         # 到边上了：原地把动作做完，不穿墙
+	var id: int = _serial
 	for t: int in range(t0 + 1, t1 + 1):
 		_on_tick(t)
-	if tf >= float(n):
+		if _serial != id:
+			return
+	if clip.has("flow") and not _linked and tf >= float(clip["flow"]["link"]):
+		_linked = true
+		if _link():
+			return
+	if tf >= float(clip.get("out", n)):
 		_end()
+
+
+## 往面前走 m 米（负的 = 往后），不出场地；除了滑过去的那一招（through），也不从主角身子里穿过去。
+func _shift(m: float, through: bool = false) -> void:
+	if player != null and not player.is_dead() and not through:
+		var d: float = ahead()
+		if m > 0.0 and d > 0.0:
+			m = clampf(d - CLOSE, 0.0, m)
+		elif m < 0.0 and d < 0.0:
+			m = clampf(d + CLOSE, m, 0.0)
+	px = clampf(px + float(facing) * m * PX_PER_M, _m2px(arena_min_m), _m2px(arena_max_m))
+
+
+## 连打的招，脚下跨多大步：照主角这会儿在哪，让刃到跟前那一格他正好在刃底下。最后 6 格、他正影穿的时候不追。
+func _stretch(f0: float) -> float:
+	var q: Dictionary = clip["flow"]
+	var c: float = -1.0
+	for t: float in q["c"]:
+		if t > f0:
+			c = t
+			break
+	var g: Array = q.get("glide", [0, 9999])
+	if c < 0.0 or player == null or passive:
+		_s = 1.0 if _s < 0.0 else lerpf(_s, 1.0, 0.25)
+	elif _s < 0.0 or (c - f0 > 6.0 and player._dodge_t < 0.0):
+		var a: float = clampf(f0, float(g[0]), float(g[1]))
+		var b: float = minf(c, float(g[1]))
+		var can: float = _root(b) - _root(a)
+		if absf(can) > 0.04:
+			var fix: float = _root(c) - _root(f0) - can
+			var want: float = clampf((ahead() - float(q["arm"]) - fix) / can, float(q["lo"]), float(q["hi"]))
+			_s = want if _s < 0.0 else lerpf(_s, want, 0.3)
+		elif _s < 0.0:
+			_s = 1.0
+	return _s if f0 >= float(g[0]) and f0 < float(g[1]) else 1.0
 
 
 func _on_tick(t: int) -> void:
 	if clip.has("aim") and t == int(clip["aim"][0]) and player != null and not passive:
 		aim = clampf((player.position.x - _x0) * float(facing) / PX_PER_M - float(clip["aim"][1]), float(clip["aim"][2]), float(clip["aim"][3]))
-	if clip.has("follow") and t == int(clip["follow"][0]) and player != null and not passive:
-		_spot()
 	for h: Dictionary in clip["hits"]:
-		if t == int(h["glint"][0]):
+		if h["glint"] != null and t == int(h["glint"][0]):
 			_fxat("glint", h)
 		if t == int(h["win"][0]) and state == "act":
 			var key: String = "%s-%s" % [clip["name"], h["id"]]
 			stats["strikes"][key] = int(stats["strikes"].get(key, 0)) + 1
+	if _clash and (clip["flow"]["c"] as Array).has(float(t)):
+		_ring()
 	if state == "hold":
 		_holding(t)
 
 
-func _end() -> void:
-	match state:
-		"bai":
-			state = "gone"
-			tf = float(int(clip["n"]) - 1)
-			return
-		"gone":
-			tf = float(int(clip["n"]) - 1)
-			return
-	var after: String = state
-	_idle(bool(clip.get("flip", false)))
-	if after == "turn":
-		_rest = 1
-
-
-# ---------------- 想 ----------------
-
-func _think(on_beat: bool) -> void:
-	if player == null or player.is_dead():
-		return
-	var d: float = _ahead()
-	if d < -0.25:
-		if phase == 1 and d > -float(fight["behind"]["beici"]["max"]) and _ok("beici") and _rest <= 0 and _wait <= 0.0 and _rng.randf() < 0.6:
-			_act("beici", float(fight["behind"]["beici"]["cd"]))
-			return
-		_face_about()
-		return
-	d = maxf(d, 0.0)                             # 差一点点站在她身子里：当他就在跟前
-	if _pestered():                              # 被按着砍了好几刀：抽身，退开了再杀回来；刚抽过身、没地方退就顶着刀接着打
-		_pester.clear()
-		if _can("zhuanli" if phase == 1 else "tuo", d):
-			if phase == 1:
-				_phrase = [["fangxian|hejian", 1]]
-				_act("zhuanli")
-			else:
-				_phrase = [["fangchui|zhuicai", 0], ["hejian3", 2]]
-				_slip_away()
-			return
-		if _wait <= 0.0:
-			_rest = 0
-			_phrase = [["sanbu" if phase == 1 else "hejian3", 2]]
-	if not on_beat or _rest > 0 or _wait > 0.0:
-		return
-	if phase == 1 and not player.is_on_floor() and (ground_y - player.position.y) > 20.0 and d < float(fight["air"]["tiaokong"]["max"]) and _ok("tiaokong"):
-		_act("tiaokong", float(fight["air"]["tiaokong"]["cd"]))
-		return
-	if _phrase.is_empty():
-		if (int(_beat) / int(fight["beat"])) % int(fight["bar"]) != 0:
-			return                               # 新的一句从小节头上起
-		_phrase = _pick(d)
-	while not _phrase.is_empty():
-		var q: Array = _phrase.pop_front()
-		for m: String in str(q[0]).split("|"):
-			if _can(m, d):
-				match m:
-					"tuo":
-						_slip_away()
-					"jin":
-						_glide(_gap(d))
-					_:
-						_act(m)
-				_rest = int(q[1])
-				return
-	if d > NEAR + 0.5 and _gap(d) > 0.5:
-		_glide(_gap(d))
-	elif _room(1) < 3.4:
-		_slip_away()
-	else:
-		_glide(minf(_room(1) - 0.5, 4.0))        # 这会儿什么都出不了：从他身边滑过去，不站着发呆
-
-
-## 挑一句：头一招够得着的里面按份量挑，刚打过的那句少挑。
-func _pick(d: float) -> Array:
-	var list: Array = fight["p%d" % phase]
-	var w: PackedFloat32Array = PackedFloat32Array()
-	var all: float = 0.0
-	for i: int in range(list.size()):
-		var can: bool = false
-		for m: String in str(list[i]["seq"][0][0]).split("|"):
-			can = can or _can(m, d)
-		w.append(float(list[i]["w"]) * (0.3 if i == _last else 1.0) if can else 0.0)
-		all += w[i]
-	if all <= 0.0:
-		return []
-	var x: float = _rng.randf() * all
-	for i: int in range(list.size()):
-		x -= w[i]
-		if x <= 0.0 and w[i] > 0.0:
-			_last = i
-			return (list[i]["seq"] as Array).duplicate()
-	return []
-
-
-## 这一招现在能不能出：远近、前后有没有地方、主角这会儿应付得来应付不来。
-func _can(m: String, d: float) -> bool:
-	var r: Dictionary = fight["moves"][m]
-	if d < float(r["min"]) or d > float(r["max"]) or not _ok(m) or _room(-1) < float(r.get("back", 0.0)):
+## 到了能接下一招的那一格。
+func _link() -> bool:
+	var at: String = clip["flow"]["b"]
+	if player == null or passive:
 		return false
-	if m == "tuo":
-		return true
-	if m == "jin":
-		return _gap(d) > 0.6
-	if not _fair(m):
+	var m: String = mind.after_ward(at) if state == "guard" else (mind.pressed() if _beaten() else mind.link(at))
+	if m == "":
 		return false
-	var c: Dictionary = Data.J["clips"][m]
-	if c.has("near"):
-		return _form(m, d) != ""
-	if c.has("scale"):                           # 步子会照远近放大缩小的招，按这一次真要走多远算
-		return _room(1) >= _far(c) * _reach(m) + 0.3
-	return _room(1) >= float(r.get("room", 0.0))
-
-
-## 滑到主角跟前要滑多远。他缩在墙角的话少滑一点，给自己留出迈步的地方。
-func _gap(d: float) -> float:
-	return minf(d - NEAR, _room(1) - 1.4)
-
-
-## 有小步版的招，这会儿该用哪一版：离得远、前面也空就迈大步，不然走小步；都不合适就是空的。
-func _form(m: String, d: float, t: int = 0) -> String:
-	var near: Array = Data.J["clips"][m]["near"]
-	if d >= float(near[2 if t > 0 else 1]) and _room(1) >= _left(m, t) + 0.1:
-		return m
-	return str(near[0]) if d <= float(near[3]) and _room(1) >= _left(str(near[0]), t) + 0.1 else ""
-
-
-## 这段动作从第 t 格往后还要往前走多少米（负的 = 往后）。
-func _left(name: String, t: int) -> float:
-	var r: PackedFloat32Array = Data.J["clips"][name]["root"]
-	return r[r.size() - 1] - r[t]
-
-
-func _ok(m: String) -> bool:
-	return float(_cd.get(m, 0.0)) <= 0.0
-
-
-## 影穿被封着的时候，不出只能靠影穿躲的招。
-func _fair(m: String) -> bool:
-	if sealed != "dodge":
-		return true
-	for h: Dictionary in Data.J["clips"][m]["hits"]:
-		if h["kind"] != "gold":
-			return false
+	mind.note(m)
+	strike(m, bool(clip.get("flip", false)))
 	return true
 
 
-func _pestered() -> bool:
-	var p: Dictionary = fight["pester"]
-	while not _pester.is_empty() and _clock - _pester[0] > float(p["within"]):
-		_pester.pop_front()
-	return _pester.size() >= int(p["hits"])
+func _end() -> void:
+	match state:
+		"bai", "gone":
+			state = "gone"
+			tf = float(int(clip["n"]) - 1)
+			return
+	var after: String = state
+	if (after == "open" or after == "tan") and player != null and not player.is_dead() and not passive:
+		var m: String = mind.pressed()           # 缓过来了：先抢回主动
+		if m != "":
+			mind.note(m)
+			strike(m)
+			return
+	_idle(bool(clip.get("flip", false)))
+	if after == "turn":
+		mind.fresh(20.0)
+	elif after != "guard":
+		mind.fresh()
 
 
-## 主角在她面前多远（米，负 = 在背后）。
-func _ahead() -> float:
-	return (player.position.x - px) * float(facing) / PX_PER_M
+# ---------------- 看着他 ----------------
+
+func _look(rate: float) -> void:
+	if player.hp < _his_hp and state == "act":
+		mind.hit_him()
+	_his_hp = player.hp
+	if state == "act":
+		if player._dodge_t >= 0.0:               # 他从刃底下闪过去了：这一组后面的刀不再算他的
+			for a: Dictionary in active_attacks():
+				if (a["rect"] as Rect2).grow(4.0).intersects(player.hurt_rect()):
+					_done[str(a["id"]).get_slice("-", 2)] = true
+					mind.got = "dodge"
+					break
+		if clip.has("flow") and not bool(clip.get("flip", false)) and not _linked and not (clip["flow"]["c"] as Array).is_empty():
+			var m: String = mind.behind(rate, str(clip["flow"]["b"])) if tf >= float(clip["flow"]["c"][0]) + 4.0 and not _stuck() else ""
+			if m != "":
+				mind.note(m)
+				strike(m)
+				return
+	if _guarding() and _front() and absf(ahead()) < 2.4:
+		var eta: float = _his_cut()
+		if eta >= 0.0 and eta <= 5.0 and not (state == "guard" and tf < 6.0):
+			_raise(4.0 - eta)
 
 
-## 往前（1）或往后（-1）还有多少空地（米）。
-func _room(s: int) -> float:
-	return ((_m2px(arena_max_m) - px) if facing * s > 0 else (px - _m2px(arena_min_m))) / PX_PER_M
+## 他手里这一刀还有几格砍到人；-1 = 没在砍，或者已经砍过了。她只看得见刀举起来了。
+func _his_cut() -> float:
+	if not player.swinging or self in player._swing_hit or not player._mv.has(player._move):
+		return -1.0
+	if (px - player.position.x) * float(player.facing) < 0.0:
+		return -1.0
+	for w: Array in player._mv[player._move]["hit"]:
+		if int(w[0]) > int(player._mv_tick):
+			return maxf(float(int(w[0]) - int(player._mv_tick)) - 1.0, 0.0)
+	return -1.0
+
+
+## 她这会儿抬得起手来挡：踱着步、正挡着、一招收完势。
+func _guarding() -> bool:
+	if body.broken > 0.0 or passive:
+		return false
+	match state:
+		"step", "guard":
+			return true
+		"act":
+			return clip.has("flow") and tf >= float(clip["flow"].get("free", 9999))
+	return false
+
+
+## 两秒里真挨了三刀以上。
+func _beaten() -> bool:
+	_sore = _sore.filter(func(t: float) -> bool: return _clock - t < 120.0)
+	return _sore.size() >= 3
+
+
+func _stuck() -> bool:
+	return clip.has("stuck") and tf >= float(clip["stuck"][0]) and tf < float(clip["stuck"][1])
+
+
+## 他在她正面（转身转到一半，看身子已经朝了哪边）。
+func _front() -> bool:
+	return player != null and (player.position.x - px) * float(-facing if _turned() else facing) > -4.0
+
+
+## 抬手：从第 from 格放起，第 4 格两把刀碰上。
+func _raise(from: float) -> void:
+	var list: Array = mind.T["guard"]["N"]
+	var m: String = list[0]
+	if str(clip["name"]) == m or (str(clip["name"]) != str(list[-1]) and _rng.randf() < 0.5):
+		m = list[-1]
+	_go(m, "guard", 4.0, _turned(), clampf(from, 0.0, 3.0))
+
+
+## 挡开了：火星、主角的刀弹回去一点；她不掉血，只攒失衡。
+func _ward() -> void:
+	stats["warded"] += 1
+	if state != "guard" or tf > 8.0:
+		_raise(3.0)                              # 没来得及抬手：当场合上
+	mind.warded()
+	var at: Vector2 = Vector2(px + signf(player.position.x - px) * clampf(absf(ahead()) - 0.45, 0.4, 1.0) * PX_PER_M, player.position.y - 1.2 * PX_PER_M)
+	player._burst(at, Palette.c("vfx_parry_gold"), 7, 85.0)
+	player._push_v = -float(player.facing) * 80.0
+
+
+## 头一刀被架住以后，后面几刀接着抡在他刀上：火星，人往后蹭。
+func _ring() -> void:
+	var d: float = ahead()
+	if d < -0.1 or d > 2.3 or player._dodge_t >= 0.0 or player.swinging or not player.is_on_floor() or not player.has_method("clash"):
+		return
+	stats["clash"] += 1
+	body.freeze(3.0, 0.03)
+	nudge = maxf(nudge, 0.6)
+	player.clash(self)
 
 
 # ---------------- 换动作 ----------------
 
-func _go(name: String, st: String, blend: String, flip: bool = false, k: float = 1.0) -> void:
+func _go(m: String, st: String, blend: float, flip: bool = false, from: float = 0.0) -> void:
 	if flip:
 		facing = -facing
-	clip = Data.J["clips"][name]
+	clip = Data.J["clips"][m]
 	state = st
-	tf = 0.0
-	_t_from = 0
-	_from = _beat + float(fight["lean"].get(name, 0.0))
+	tf = from
+	_t_from = _tick()
 	_serial += 1
 	_done.clear()
+	_linked = false
+	_clash = false
 	aim = 0.0
-	_k = k
-	_x0 = px
-	since = 0.0
-	cuts.append([flip, int(fight["blend"].get(blend, fight["blend"]["default"]))])
-
-
-func _act(m: String, cd: float = -1.0) -> void:
-	_cd[m] = cd if cd >= 0.0 else float(fight["moves"][m].get("cd", 0.0))
-	var form: String = _form(m, maxf(_ahead(), 0.0)) if Data.J["clips"][m].has("near") else m
-	_go(form if form != "" else m, "act", "default", false, _reach(m))
-
-
-## 圆舞起转那一格看一眼他在哪（跳舞的人转圈都要找准一个点）：他闪到背后去了，就只转半圈、面朝他接着打；
-## 远近变了，后两步就换个大小。几个版本到这一格为止一模一样，换过去看不出来。
-func _spot() -> void:
-	var t: int = _tick()
-	var d: float = _ahead()
-	var form: String = ""
-	if d < -0.25:
-		var about: String = str(clip["follow"][1])
-		if d > -3.0 and _room(-1) >= -_left(about, t) + 0.1:
-			form = about
-	else:
-		form = _form(str(clip["name"]).trim_suffix("_jin"), maxf(d, 0.0), t)
-	if form == "" or form == str(clip["name"]):
-		return
-	clip = Data.J["clips"][form]
-	_t_from = t
+	_k = 1.0
+	_s = -1.0
+	_gait_k = 1.0
+	_draw_k = 1.0
+	_draw_to = 0.0
 	_x0 = px - float(facing) * _root(tf) * PX_PER_M
 	since = 0.0
-	cuts.append([false, 8])
+	cuts.append([flip, blend])
 
 
-## 会往前走的招，照出招那一刻主角站在哪，把步子放大缩小一点，刃正好从那儿过。之后主角挪开了，她不追。
-func _reach(m: String) -> float:
-	var c: Dictionary = Data.J["clips"][m]
-	if not c.has("scale"):
-		return 1.0
-	var w: Array = c["hits"][0]["win"]
-	var arm: float = {"yaowu": 0.65, "zhuicai": 0.0}.get(m, 0.3)
-	var mid: int = int(w[1]) - 3 if m == "zhuicai" else (int(w[0]) + int(w[1])) / 2
-	return clampf((_ahead() - arm) / maxf(float(c["root"][mid]), 0.1), float(c["scale"][0]), float(c["scale"][1]))
+## 出一招（mind 挑好了叫它）。
+func strike(m: String, flip: bool = false, blend: float = 9.0) -> void:
+	_go(m, "act", blend, flip or _turned(), float(Data.J["clips"][m].get("skip", 0)))
+	mind.got = "hop" if m == str(mind.T.get("hop", "")) or m == str(mind.T.get("flee", "")) else "miss"
+	if clip.has("scale"):
+		_k = _reach()
+		_x0 = px - float(facing) * _root(tf) * _k * PX_PER_M
+	_time_it()
 
 
-func _glide(far: float) -> void:
-	var c: Dictionary = Data.J["clips"][GLIDE[phase]]
-	_go(GLIDE[phase], "glide", "default", false, clampf(far / _far(c), float(c["scale"][0]), float(c["scale"][1])))
-
-
-## 前面是墙、主角又贴着，施展不开：抽身换个地方。
-func _slip_away() -> void:
-	var far: float = _room(-1) - 0.5
-	if far < 1.0:
+## 起手该拉多长：等到主角的架刀、影穿都能再用了，再凑到曲子的一份上。碰到人之前那几格不动。
+func _time_it() -> void:
+	if (clip["hits"] as Array).is_empty() or passive:
 		return
-	if phase == 1:
-		_act("zhuanli")
+	var c: float = float(clip["hits"][0]["win"][0])
+	if clip.has("flow") and not (clip["flow"]["c"] as Array).is_empty():
+		c = float(clip["flow"]["c"][0])
+	var all: float = c - tf
+	var span: float = all - FAST
+	if span < 4.0:
 		return
-	var c: Dictionary = Data.J["clips"][GLIDE[2]]
-	_go(GLIDE[2], "glide", "flip", true, clampf(minf(far, 4.6) / _far(c), float(c["scale"][0]), float(c["scale"][1])))
+	var need: float = _his_ready() + 8.0
+	var t: float = maxf(all, need)
+	var hold: Array = clip.get("hold", [])       # 这一招可以憋一会儿再放
+	if not hold.is_empty() and _rng.randf() < 0.4:
+		t += _rng.randf_range(float(hold[0]), float(hold[1]))
+	var g: float = float(fight["beat"]) / 3.0
+	var late: float = fposmod(_beat + t, g)
+	if g - late <= 7.0:
+		t += g - late
+	elif t - late >= need and late <= 3.0:
+		t -= late
+	_draw_k = clampf(span / maxf(t - FAST, 1.0), 0.35, 1.25)
+	_draw_to = c - FAST
+
+
+## 他要再过几格才又能架、又能闪；刚挨过打的，等他缓过来。
+func _his_ready() -> float:
+	if player == null:
+		return 0.0
+	var t: float = maxf(maxf(player._parry_cd, player._dodge_cd), player._invuln)
+	if player._dodge_t >= 0.0:
+		t = maxf(t, player.dodge_time - player._dodge_t + player.dodge_cd)
+	return t * 60.0
+
+
+## 踱步换个走法。脚没踩回架子上之前不换。
+func pace(m: String, k: float) -> void:
+	if str(clip["name"]) != m:
+		if not settled():
+			return
+		_go(m, "step", 16.0)
+	_gait_k = k
+
+
+## 脚正踩在架子上，可以起手、换步。
+func settled() -> bool:
+	return float(clip.get("pace", 0.0)) == 0.0 or tf < 8.0 or tf > float(clip["n"]) - 12.0
+
+
+## 不出手，只转过来。
+func turn_round(m: String) -> void:
+	_go(m, "guard", 9.0)
 
 
 func _idle(flip: bool = false) -> void:
-	_go(STANCE[phase], "idle", "flip" if flip else "idle", flip)
-	tf = fposmod(_beat, float(clip["n"]))        # 站着也踩在拍子上
-
-
-func _face_about() -> void:
-	_idle(true)
-	_rest = maxi(_rest, 1)
+	_go(mind.T["stand"], "step", 16.0, flip)
 
 
 func _wake() -> void:
-	state = "idle"
-	_rest = 2
+	state = "step"
+	mind.fresh(46.0)
 	_beat = 0.0
 	risen.emit()
 
 
+## 被架开了，露空子。
+func _reel() -> void:
+	stats["opens"] += 1
+	_go(RECOIL[phase], "open", 5.0, _turned())
+
+
 func _collapse() -> void:
 	stats["breaks"] += 1
-	_phrase = []
-	_go(BROKEN[phase], "tan", "tan", _turned())
-	_rest = 1
+	_go(BROKEN[phase], "tan", 6.0, _turned())
 
 
 func _second() -> void:
-	_go("jinjin", "turn", "default", _turned())
-	phase = 2
+	_go("jinjin", "turn", 8.0, _turned())
+	enter(2)
 	body.new_phase()
 	body.broken = 0.0
 	_unseal()
-	_cd.clear()
-	_phrase = []
-	_last = -1
+
+
+## 换到第几阶段的打法。
+func enter(n: int) -> void:
+	phase = n
+	mind.phase(fight["mind"][n - 1])
 
 
 func _fall() -> void:
 	_unseal()
-	_go("bai", "bai", "default", _turned())
+	_go("bai", "bai", 8.0, _turned())
 	defeated.emit()
 
 
-## 走完会背过身去的招（踩线滑斩、纺锤），半路被打断时人是不是已经转过去了：是的话接下一段要先把左右翻过来。
+## 走完会背过身去的招，半路被打断时人是不是已经转过去了：是的话接下一段要先把左右翻过来。
 func _turned() -> bool:
 	if not bool(clip.get("flip", false)):
 		return false
@@ -613,6 +662,16 @@ func _unseal() -> void:
 	_fxq("return", 0.3, 1.4)
 
 
+## 影穿被封着的时候，不出只能靠影穿躲的招。
+func fair(m: String) -> bool:
+	if sealed != "dodge":
+		return true
+	for h: Dictionary in Data.J["clips"][m]["hits"]:
+		if h["kind"] != "gold":
+			return false
+	return true
+
+
 # ---------------- 给画面看的 ----------------
 
 ## 她的胯在哪（油画米）。
@@ -642,27 +701,46 @@ func warned() -> Dictionary:
 	if state != "act":
 		return {}
 	for h: Dictionary in clip["hits"]:
-		if tf >= float(h["glint"][0]) and tf < float(h["win"][1]) and not _done.has(h["id"]):
+		if h["glint"] != null and tf >= float(h["glint"][0]) and tf < float(h["win"][1]) and not _done.has(h["id"]):
 			return h
 	return {}
 
 
-# ---------------- 杂 ----------------
+# ---------------- 量 ----------------
 
-## 这段动作一共往前走多少米。
-func _far(c: Dictionary) -> float:
-	var r: PackedFloat32Array = c["root"]
-	return maxf(r[r.size() - 1], 0.1)
+## 主角在她面前多远（米，负 = 在背后）。
+func ahead() -> float:
+	return (player.position.x - px) * float(facing) / PX_PER_M
+
+
+## 往前（1）或往后（-1）还有多少空地（米）。
+func room(s: int) -> float:
+	return ((_m2px(arena_max_m) - px) if facing * s > 0 else (px - _m2px(arena_min_m))) / PX_PER_M
+
+
+## 会往前走的旧招，照出招那一刻主角站在哪，把步子放大缩小一点，刃正好从那儿过。之后主角挪开了，她不追。
+func _reach() -> float:
+	var w: Array = clip["hits"][0]["win"]
+	var arm: float = {"yao1": 0.65, "zhuicai": 0.0}.get(clip["name"], 0.3)
+	var mid: int = int(w[1]) - 3 if clip["name"] == "zhuicai" else (int(w[0]) + int(w[1])) / 2
+	return clampf((ahead() - arm) / maxf(float(clip["root"][mid]), 0.1), float(clip["scale"][0]), float(clip["scale"][1]))
 
 
 func _tick() -> int:
 	return clampi(int(tf + 0.0001), 0, int(clip["n"]) - 1)
 
 
+## 第 f 格她离这段动作的起点多远（米）。循环的走步，过了一圈接着往前算。
 func _root(f: float) -> float:
 	var r: PackedFloat32Array = clip["root"]
-	var i: int = clampi(int(f), 0, r.size() - 1)
-	return lerpf(r[i], r[mini(i + 1, r.size() - 1)], f - float(i))
+	var n: int = r.size()
+	if bool(clip["loop"]):
+		var lap: float = float(clip.get("pace", 0.0))
+		var g: float = fposmod(f, float(n))
+		var j: int = mini(int(g), n - 1)
+		return floorf(f / float(n)) * lap + lerpf(r[j], r[j + 1] if j + 1 < n else lap, g - float(j))
+	var i: int = clampi(int(f), 0, n - 1)
+	return lerpf(r[i], r[mini(i + 1, n - 1)], clampf(f - float(i), 0.0, 1.0))
 
 
 ## 这一格正活着的那一刀。

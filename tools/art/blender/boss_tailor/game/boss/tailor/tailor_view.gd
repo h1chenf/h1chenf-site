@@ -95,10 +95,12 @@ func layout(clip_y: float) -> void:
 	back.queue_redraw()
 
 
-## 摆好现在这一格的姿势：换过动作就从刚才的样子接过去；被架住晃一下；飞出去的刃自己掉。
+## 摆好现在这一格的姿势：换过动作就带着原来的劲接过去；被架住、挨刀晃一下；踩实的脚钉在地上；飞出去的刃自己掉。
 func _pose_now() -> void:
 	var f: float = foe.tf
 	var gone: float = foe.gone()
+	var step: float = foe.went
+	foe.went = 0.0
 	if not foe.cuts.is_empty():
 		var flips: int = 0
 		for q: Array in foe.cuts:
@@ -109,15 +111,15 @@ func _pose_now() -> void:
 			if flips % 2 == 1:
 				pose.flip()
 			pose.hand_over(foe.clip, f, gone)
-			_blend = clampf(pose.far / 0.15, _blend, maxf(_blend * 1.9, 9.0))
+			_blend = clampf(pose.far / 0.13, _blend, maxf(_blend * 1.8, 9.0))
 			if foe.clip.has("let"):
 				_blend = minf(_blend, float(foe.clip["let"]))
 	_fresh = false
-	var u: float = clampf(foe.since / maxf(_blend, 1.0), 0.0, 1.0)
-	pose.take(foe.clip, f, gone, 1.0 - u * u * (3.0 - 2.0 * u), foe.aim)
+	pose.keep()
+	pose.take(foe.clip, f, gone, foe.since, _blend, foe.aim)
 	if foe.nudge > 0.0:
-		var k: float = sin(foe.nudge * PI)
-		pose.press(Data.J["clips"][foe.RECOIL[foe.phase]], 10.0, k * 0.30)
+		pose.press(Data.J["clips"][foe.RECOIL[foe.phase]], 10.0, sin(foe.nudge * PI) * 0.26)
+	pose.pin(foe.clip, foe._tick(), foe.shown_x(), float(foe.facing), step, foe.state == "step" and float(foe.clip.get("pace", 0.0)) == 0.0)
 	if not _fall.is_empty():
 		_falling()
 
@@ -177,6 +179,9 @@ func _spawn(e: Dictionary) -> void:
 			var y: Vector3 = pose.blade[0].basis.y
 			_fall = {"t": 0.0, "x": foe.shown_x() + o.x * float(foe.facing), "z": maxf(o.y, 0.3), "a": atan2(-y.x, y.y), "vx": -1.2 * float(foe.facing), "vz": 2.6, "w": 16.0}
 			_burst(float(_fall["x"]), float(_fall["z"]), 10, 2.4, false, 0.0, 0.8, 0.012)
+		"slice":                                     # 砍在她架起来的刃上：没有墨，火星由主角那边画
+			if not foe._last_front:
+				super(e)
 		"snip":
 			_burst(float(e["x"]), float(e["z"]), 10, 1.4, true, 0.0, 0.8, 0.012)
 		"return":

@@ -18,34 +18,6 @@ HITS 每一条：
 """
 
 HITS = {
-    "sanbu": [
-        dict(id="1", win=(35, 45), src="R", kind="gold", dmg=1, lim=(0.0, 2.8), glint=(18, "R"), parry="go"),
-        dict(id="2", win=(74, 84), src="L", kind="gold", dmg=1, lim=(0.0, 2.8), glint=(61, "L"), parry="go"),
-        dict(id="3", win=(114, 124), src="RL", kind="gold", dmg=1, lim=(0.0, 2.8), glint=(100, "L"), parry="open"),
-    ],
-    "huaxian": [
-        dict(
-            id="1",
-            win=(46, 68),
-            src="R",
-            kind="gold",
-            dmg=1,
-            lim=(-0.2, 2.8),
-            glint=(28, "R"),
-            parry="open",
-            side="start",
-        )
-    ],
-    "fangxian": [
-        dict(id="1", win=(47, 63), src="R", kind="gold", dmg=1, abs=True, glint=(24, "R"), parry="drop", side="blade"),
-        dict(id="2", win=(95, 111), src="R", kind="gold", dmg=1, abs=True, glint=(80, "R"), parry="drop", side="blade"),
-    ],
-    "hejian": [dict(id="1", win=(53, 60), src="RL", kind="red", dmg=2, lim=(0.0, 2.6), glint=(24, "O"))],
-    "yaowu": [dict(id="1", win=(90, 107), src="hands", kind="grab", dmg=1, rect=(0.0, 0.2, 1.0, 1.9), glint=(30, "H"))],
-    "beici": [dict(id="1", win=(24, 34), src="R", kind="gold", dmg=1, lim=(-2.6, 0.0), glint=(11, "R"), parry="open")],
-    "tiaokong": [
-        dict(id="1", win=(24, 34), src="RL", kind="gold", dmg=1, lim=(-0.2, 2.8), glint=(8, "R"), parry="open")
-    ],
     "hejian3": [
         dict(id="1", win=(33, 43), src="RL", kind="gold", dmg=1, lim=(0.0, 3.2), glint=(18, "R"), parry="go"),
         dict(id="2", win=(72, 83), src="RL", kind="gold", dmg=1, lim=(0.0, 3.2), glint=(60, "R"), parry="go"),
@@ -63,10 +35,10 @@ HITS = {
 }
 
 
-def _cuts(*q, glint, lim=(-0.2, 2.9), kind="gold", dmg=1):
+def _cuts(*q, glint, lim=(-0.2, 2.9), kind="gold", dmg=1, **more):
     """连打里的一组刀：q 是一串 (从第几格, 到第几格, 哪片刃)。"""
     return [
-        dict(id="1", win=(a, b), src=src, kind=kind, dmg=dmg, lim=lim, glint=glint if k == 0 else None)
+        dict(id="1", win=(a, b), src=src, kind=kind, dmg=dmg, lim=lim, glint=glint if k == 0 else None, **more)
         for k, (a, b, src) in enumerate(q)
     ]
 
@@ -82,8 +54,19 @@ HITS.update(
     hui2=_cuts((21, 30, "L"), glint=(4, "L"), lim=(-2.9, 0.2)),
     fan1=_cuts((23, 31, "R"), glint=(5, "R")),
     jie1=_cuts((37, 46, "L"), glint=(17, "L")),
+    jie2=_cuts((33, 43, "L"), glint=(14, "L"), lim=(-0.2, 3.2)),
+    ti2=_cuts((14, 23, "footL"), glint=(1, "F"), lim=(-2.9, 0.2)),
+    sao1=_cuts((23, 31, "R"), glint=(6, "R")),
+    kong1=_cuts((16, 26, "RL"), glint=(3, "L")),
+    jian1=_cuts((39, 47, "RL"), glint=(14, "O"), lim=(0.0, 2.7), kind="red", dmg=2),
+    hua1=_cuts((24, 42, "R"), glint=(8, "R"), side="start"),
+    fei1=[
+        dict(id="1", win=(25, 41), src="R", kind="gold", dmg=1, abs=True, glint=(8, "R"), parry="drop", side="blade"),
+        dict(id="2", win=(71, 87), src="R", kind="gold", dmg=1, abs=True, glint=(56, "R"), parry="drop", side="blade"),
+    ],
+    yao1=[dict(id="1", win=(50, 66), src="hands", kind="grab", dmg=1, rect=(0.0, 0.2, 1.0, 1.9), glint=(24, "H"))],
 )
-for _m in ("sanbu", "hejian3"):
+for _m in ("hejian3",):
     HITS[_m + "_jin"] = HITS[_m]  # 小步版：拍子一样，框照它自己的步子算
     # 转半圈回身的版本：第一下在身前，后两下在（原来的）身后
     HITS[_m + "_hui"] = [HITS[_m][0]] + [dict(h, lim=(-h["lim"][1], 0.0)) for h in HITS[_m][1:]]
@@ -103,7 +86,9 @@ for _m in ("sanbu", "hejian3"):
 #            c       哪几格刃到人跟前；arm 那时候人在她胯前多远最合适（负 = 背后）。脚下走多远照这个放大缩小，lo–hi 倍
 #            glide   只有这几格能放大缩小（腾空、踩线滑的时候），不写就是整段
 #            link    从这一格起可以接下一招；free 没有下一招时，从这一格起又挡得住刀了
-#   skip   从第几格放起（旧招开头那几格是从站直的架子起的，连打里用不上）
+#            pass    会从主角身上穿过去；fixed 脚下不照主角放大缩小（刃飞在外头、或者用 scale 的那几招）
+#   hold   (最少, 最多)：起手有时候多憋这么多格再放
+#   skip   从第几格放起；out 放到第几格就算完（旧招头尾是从站直的架子起、收的，连打里用不上）
 CLIPS = {
     "zhan1": {},
     "zou1": {},
@@ -112,10 +97,12 @@ CLIPS = {
     "hou1": dict(flow=dict(a="N", b="N", c=[], link=26, free=22)),
     "kuai1": dict(flow=dict(a="N", b="A", c=[28, 41, 54], arm=1.40, lo=0.0, hi=1.5, link=62, free=74)),
     "chong1": dict(flow=dict(a="N", b="A", c=[32], arm=1.40, glide=(11, 29), lo=0.12, hi=2.0, link=42, free=54)),
-    "ci1": dict(flow=dict(a="N", b="A", c=[30], arm=1.85, lo=0.1, hi=1.5, link=43, free=56)),
+    "ci1": dict(flow=dict(a="N", b="A", c=[30], arm=1.85, lo=0.1, hi=1.5, link=43, free=56), hold=(8, 18)),
     "xuan1": dict(flow=dict(a="A", b="N", c=[21, 32], arm=1.45, lo=0.0, hi=1.6, link=43, free=52)),
     "ti1": dict(flow=dict(a="A", b="N", c=[18], arm=1.15, lo=0.0, hi=2.0, link=35, free=40)),
-    "yue1": dict(flow=dict(a="A", b="N", c=[37], arm=1.40, glide=(13, 35), lo=0.10, hi=1.5, link=96, free=94), stuck=(42, 94)),
+    "yue1": dict(
+        flow=dict(a="A", b="N", c=[37], arm=1.40, glide=(13, 35), lo=0.10, hi=1.5, link=96, free=94), stuck=(42, 94)
+    ),
     "hui1": dict(flip=True, flow=dict(a="N", b="N", c=[26], arm=-1.45, lo=0.0, hi=1.6, link=42, free=52)),
     "hui2": dict(flip=True, flow=dict(a="A", b="A", c=[25], arm=-1.45, lo=0.0, hi=1.6, link=40, free=52)),
     "bo1": dict(flow=dict(a="N", b="N", c=[], link=14, free=0)),
@@ -123,20 +110,25 @@ CLIPS = {
     "bo3": dict(flow=dict(a="N", b="N", c=[], link=14, free=0)),
     "fan1": dict(flow=dict(a="N", b="A", c=[26], arm=1.40, lo=0.0, hi=1.7, link=38, free=50)),
     "jie1": dict(flow=dict(a="A", b="N", c=[41], arm=1.40, lo=0.0, hi=1.9, link=54, free=60)),
+    "jie2": dict(flow=dict(a="A", b="N", c=[37], arm=1.80, lo=0.0, hi=1.7, link=54, free=58)),
+    "ti2": dict(flip=True, flow=dict(a="A", b="A", c=[17], arm=-1.35, lo=0.0, hi=1.8, link=38, free=46)),
+    "tuo1": dict(flip=True, flow=dict(a="N", b="N", c=[], link=31, free=26)),
+    "sao1": dict(flow=dict(a="N", b="A", c=[26], arm=1.40, lo=0.0, hi=1.9, link=42, free=56)),
+    "kong1": dict(flow=dict(a="N", b="N", c=[19], arm=0.90, lo=0.0, hi=3.0, link=44, free=48)),
+    "jian1": dict(
+        flow=dict(a="N", b="N", c=[44], arm=1.45, glide=(37, 50), lo=0.15, hi=1.5, link=96, free=92), stuck=(50, 90)
+    ),
+    "hua1": dict(
+        flip=True,
+        flow=dict(a="N", b="N", c=[33], arm=0.30, glide=(14, 50), lo=0.30, hi=1.6, link=66, free=70, **{"pass": True}),
+    ),
+    "fei1": dict(flow=dict(a="N", b="N", c=[], link=102, free=100, fixed=True)),
+    "yao1": dict(
+        scale=(0.35, 1.3), ref="root", stuck=(70, 104), flow=dict(a="N", b="N", c=[], link=114, free=112, fixed=True)
+    ),
     "zhan2": {},
-    "huaxing": dict(scale=(0.12, 1.4)),
     "huaxing2": dict(scale=(0.12, 1.4)),
-    "sanbu": dict(stuck=(126, 172), near=("sanbu_jin", 1.9, 1.4, 2.5), follow=(50, "sanbu_hui")),
-    "sanbu_jin": dict(stuck=(126, 172), follow=(50, "sanbu_hui")),
-    "sanbu_hui": dict(stuck=(126, 172), flip=True),
-    "huaxian": dict(scale=(0.8, 1.15), flip=True, stuck=(84, 116)),
-    "fangxian": {},
-    "hejian": dict(stuck=(62, 112)),
-    "yaowu": dict(scale=(0.35, 1.3), ref="root", stuck=(108, 160)),
     "yaowu_zhong": {},
-    "zhuanli": {},
-    "beici": dict(stuck=(38, 70)),
-    "tiaokong": dict(stuck=(44, 84)),
     "jia": {},
     "tan": {},
     "jinjin": {},
@@ -154,17 +146,8 @@ CLIPS = {
 # 每段动作的哪一格响什么：(最响的是哪一格, 声音, 多少 dB)。声音是 make_sfx.py 滤出来的，临时的，默认不放；架住、砍中、瘫下去那几声是全游戏共用的，不在这儿。
 _WALTZ = [(38, "heel", -17), (62, "cloth", -15), (80, "heel", -17), (122, "stab", -13), (150, "cloth", -17)]
 SOUNDS = {
-    "huaxing": [(8, "thread", -17), (16, "cloth", -13), (74, "cloth", -16)],
     "huaxing2": [(8, "thread", -17), (16, "cloth", -13), (74, "cloth", -16)],
-    "sanbu": [(37, "sweep", -9), (80, "sweep", -9), (116, "sweep", -6), *_WALTZ],
-    "huaxian": [(6, "thread", -14), (24, "cloth", -14), (47, "sweep", -7), (83, "sweep", -14), (92, "heel", -15)],
-    "fangxian": [(41, "sweep", -9), (54, "thread", -14), (88, "thread", -15), (101, "sweep", -9), (112, "grip", -10)],
-    "hejian": [(36, "cloth", -16), (57, "snip", -4), (63, "stab", -9), (107, "grip", -16)],
-    "yaowu": [(9, "grip", -16), (17, "thread", -16), (90, "cloth", -10), (153, "grip", -14)],
     "yaowu_zhong": [(44, "snip", -3), (46, "snap", -5)],
-    "zhuanli": [(12, "cloth", -10), (17, "sweep", -15), (50, "heel", -15)],
-    "beici": [(26, "sweep", -8), (63, "sweep", -16)],
-    "tiaokong": [(27, "sweep", -6), (36, "cloth", -14)],
     "jia": [(9, "cloth", -15)],
     "tan": [(20, "stab", -12), (31, "knee", -8), (150, "grip", -16)],
     "jinjin": [
@@ -217,60 +200,109 @@ SOUNDS = {
     "tan2": [(20, "stab", -9), (31, "knee", -8), (150, "grip", -16)],
     "bai": [(3, "grip", -8), (10, "knee", -8), (16, "grip", -13)],
 }
-for _m in ("sanbu", "hejian3"):
+for _m in ("hejian3",):
     SOUNDS[_m + "_jin"] = SOUNDS[_m + "_hui"] = SOUNDS[_m]
 SOUND_LEAD = dict(sweep=10, cloth=12, snip=5, thread=9)  # 声音自己要这么多格才到最响，提前放
 
+# 她怎么想（game/boss/tailor/tailor_mind.gd 照这张表挑招）。一个阶段一张。
+#   stand / walk / back / hop / turn  站、逼近、后撤（循环）、往后跃开、只转身不出手
+#   guard   两种挡刀的动作；ward = [挡几刀以后反斩：最少, 最多]；riposte 反斩那一招
+#   foil    刀被架开以后借着那股劲接哪一招（从 N、A 两个架子各能用哪几招）；give = 一串里被架开几次就露空子
+#   flee    主角贴在背后时往前掠开的那一招；behind 主角闪到背后：从 N、A 两个架子各能用哪几招
+#   string  一串接几招（最少, 最多）；calm = 两串之间踱几格（占上风时, 被压着时）；band = 踱步想离主角多近到多远（米）
+#   start   起手的招；leap 往后跃开以后扑回来的招；A、N 到了那个架子能接的招；air 他在跟前跳起来时用的
+#     每一条：m 招名，d 主角在多远（米）才出，w 份量，cd 隔多少格才再出，room / back 身前、身后要有多少空地，end 收尾的大招
+_BACK = (-2.7, -0.3)
+MIND = [
+    dict(
+        stand="zhan1",
+        walk="zou1",
+        back="tui1",
+        hop="hou1",
+        flee="tuo1",
+        turn="zhuan1",
+        guard=dict(N=["bo1", "bo3"], A=["bo2"]),
+        ward=(2, 3),
+        riposte="fan1",
+        foil=dict(
+            A=[
+                dict(m="jie1", d=(-0.3, 3.2), w=4),
+                dict(m="jie2", d=(0.0, 3.6), w=4),
+                dict(m="hou1", d=(-0.3, 2.6), w=2, back=2.2),
+            ],
+            N=[dict(m="hou1", d=(-0.3, 2.6), w=3, back=2.2), dict(m="kuai1", d=(0.0, 2.4), w=2)],
+        ),
+        give=3,
+        behind=dict(
+            N=[dict(m="hui1", d=_BACK, w=4), dict(m="tuo1", d=_BACK, w=2, room=2.6)],
+            A=[dict(m="hui2", d=_BACK, w=3), dict(m="ti2", d=_BACK, w=3)],
+        ),
+        air=dict(m="kong1", d=(-0.2, 2.4), cd=300),
+        string=(2, 4),
+        calm=(18, 52),
+        band=(1.7, 3.3),
+        start=[
+            dict(m="kuai1", d=(0.0, 2.8), w=5),
+            dict(m="ci1", d=(1.2, 3.7), w=3),
+            dict(m="chong1", d=(2.5, 6.8), w=4),
+            dict(m="sao1", d=(0.3, 3.0), w=2),
+            dict(m="hou1", d=(0.0, 1.8), w=1.5, cd=300, back=3.2),
+            dict(m="hua1", d=(1.8, 5.8), w=1.5, cd=300, room=5.0),
+            dict(m="jian1", d=(0.8, 4.2), w=1.5, cd=420, room=2.0),
+            dict(m="yao1", d=(1.4, 4.4), w=1.2, cd=1200, room=3.2),
+            dict(m="fei1", d=(3.2, 6.6), w=2, cd=420, room=2.0),
+        ],
+        leap=[
+            dict(m="ci1", d=(1.2, 3.9), w=4),
+            dict(m="chong1", d=(2.5, 6.8), w=5),
+            dict(m="hua1", d=(1.8, 5.8), w=2, cd=300, room=5.0),
+            dict(m="fei1", d=(3.2, 6.6), w=2, cd=420, room=2.0),
+        ],
+        A=[
+            dict(m="xuan1", d=(0.0, 2.7), w=5),
+            dict(m="ti1", d=(0.0, 2.0), w=3),
+            dict(m="yue1", d=(1.7, 5.4), w=3, end=True),
+        ],
+        N=[
+            dict(m="kuai1", d=(0.0, 2.8), w=4),
+            dict(m="ci1", d=(1.2, 3.8), w=3),
+            dict(m="chong1", d=(2.6, 6.6), w=4),
+            dict(m="sao1", d=(0.3, 3.0), w=2.5),
+            dict(m="hua1", d=(1.8, 5.8), w=1.5, cd=300, room=5.0),
+            dict(m="jian1", d=(0.8, 4.2), w=2, cd=420, room=2.0, end=True),
+        ],
+    ),
+    dict(
+        stand="zhan2",
+        walk="zhan2",
+        back="zhan2",
+        turn="zhan2",
+        guard=dict(N=["zhan2"], A=["zhan2"]),
+        ward=(9, 9),
+        riposte="hejian3",
+        give=3,
+        behind=dict(),
+        string=(1, 1),
+        calm=(18, 52),
+        band=(0.0, 9.0),
+        start=[
+            dict(m="hejian3", d=(0.0, 3.4), w=4),
+            dict(m="fangchui", d=(2.2, 7.6), w=3, room=8.6),
+            dict(m="fenxian", d=(0.6, 6.4), w=3, cd=600, room=3.0),
+            dict(m="zhuicai", d=(0.8, 6.2), w=3, room=1.5),
+        ],
+        leap=[],
+        A=[],
+        N=[],
+    ),
+]
+
 FIGHT = dict(
     beat=40,  # 一拍几格（编动作时定的，别改）
-    bpm=90.0,  # 曲子一分钟多少拍，动作整体照它放快放慢；90 = 原速。试过 98（两首主题曲现在的速度）：两刀之间不到 0.6 秒，
-    #            0 死的架刀和影穿都来不及冷却，圆舞三刀架不全。所以是曲子迁就她：放慢到 90 再配
-    bar=2,  # 新的一句从第几拍的倍数上起
-    # 两首曲子都是一拍分三份（一份 13.3 格）。圆舞每一刀本来就在拍子上，下面这几招的刀落在“份”上，
-    # 差的几格在起手那段匀掉：正 = 起手放慢一点，晚这么多格碰到人；负 = 快一点
-    lean=dict(huaxian=4, fangxian=3, fenxian=4, zhuicai=2, hejian=-3, fangchui=-4),
-    hp=84.0,
+    bpm=90.0,  # 曲子一分钟多少拍，动作整体照它放快放慢；90 = 原速（两首主题曲放慢到 90 配她）
+    hp=60.0,
     phase2=0.5,  # 血剩这么多转阶段
-    # 失衡攒多少会瘫、瘫多久、架住弹开多久不写在这儿：全游戏一张表，在 game/feel/分级表.json 的 BOSS 那一级
-    parry_open=54,  # 被弹开以后多久不出招
+    # 失衡攒多少会瘫、瘫多久不写在这儿：全游戏一张表，在 game/feel/分级表.json 的 BOSS 那一级
     seal=dict(time=600, hits=3),  # 封住一项能力多久；砍中她几下就抢回来
-    blend=dict(default=8, flip=14, jia=4, tan=6, idle=12),
-    # 每一招：min / max 主角在多远（米，她面前为正）才出；room 身前要有多少空地（back = 身后）；cd 隔多久才再出
-    moves=dict(
-        sanbu=dict(min=0.0, max=3.0),
-        huaxian=dict(min=2.6, max=7.0, room=7.4),
-        fangxian=dict(min=3.0, max=6.6, room=2.0),
-        hejian=dict(min=0.4, max=3.4, room=2.0),
-        yaowu=dict(min=1.2, max=4.6, room=3.2, cd=900),
-        zhuanli=dict(min=-0.2, max=2.4, back=3.0, cd=240),
-        hejian3=dict(min=0.0, max=3.4),
-        fangchui=dict(min=2.2, max=7.6, room=8.6),
-        fenxian=dict(min=0.6, max=6.4, room=3.0, cd=600),
-        zhuicai=dict(min=0.8, max=6.2, room=1.5),
-        # 下面两个不是招，是挪地方
-        tuo=dict(min=-0.2, max=2.4, back=3.4),  # 二阶段转身滑开，腾出地方
-        jin=dict(min=3.2, max=12.0),  # 踩着线滑到主角跟前
-    ),
-    # 一句一句地打，不是一招一招随便挑：每句几招连着来（在拍子上接），打完整句才歇，歇的时候是还手的时候。
-    # seq 里每一条是 [招, 打完歇几拍]；写成 "甲|乙" 的，甲够不着就换乙，都不行就跳过去。w 是份量，刚打过的那一句少挑。
-    p1=[
-        dict(w=5, seq=[["sanbu", 2]]),  # 圆舞三步
-        dict(w=4, seq=[["sanbu", 0], ["hejian", 2]]),  # 三步跳完，接一把合剪
-        dict(w=5, seq=[["zhuanli", 0], ["fangxian|hejian", 0], ["huaxian|sanbu", 2]]),  # 退开、飞刃、踩着线滑回来
-        dict(w=4, seq=[["fangxian", 0], ["huaxian|sanbu", 2]]),  # 本来就离得远：直接飞刃
-        dict(w=3, seq=[["huaxian", 0], ["sanbu", 2]]),
-        dict(w=4, seq=[["jin", 0], ["sanbu", 0], ["hejian", 2]]),  # 离得远：滑到跟前，跳三步
-        dict(w=2, seq=[["yaowu", 2]]),  # 邀舞
-    ],
-    p2=[
-        dict(w=5, seq=[["hejian3", 2]]),  # 圆舞合剪
-        dict(w=6, seq=[["fenxian", 0], ["zhuicai", 2]]),  # 先弹粉线，再下剪
-        dict(w=5, seq=[["tuo", 0], ["fangchui|zhuicai", 0], ["hejian3|zhuicai", 2]]),  # 滑开，打着转刺回来
-        dict(w=3, seq=[["fangchui", 0], ["fangchui|hejian3", 2]]),  # 纺锤一来一回
-        dict(w=3, seq=[["zhuicai", 2]]),
-        dict(w=3, seq=[["jin", 0], ["hejian3", 2]]),
-    ],
-    behind=dict(beici=dict(max=2.2, cd=240)),
-    air=dict(tiaokong=dict(max=2.4, cd=240)),
-    pester=dict(hits=5, within=150),  # 这么久里挨了这么多刀就抽身：一阶段转离，二阶段滑开再杀回来
+    mind=MIND,
 )

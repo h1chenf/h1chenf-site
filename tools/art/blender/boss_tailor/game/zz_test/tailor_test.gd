@@ -75,14 +75,14 @@ func _shots() -> void:
 	for k: int in range(2, _args.size()):
 		var q: PackedStringArray = _args[k].split(":")          # 招:tick,tick:她离主角几米:第几阶段
 		var gap: float = float(q[2]) if q.size() > 2 else 2.2
-		b.phase = int(q[3]) if q.size() > 3 else 1
+		b.enter(int(q[3]) if q.size() > 3 else 1)
 		b.facing = -1
 		b.px = p.position.x + gap * 34.285714
 		b._idle()
 		main.room.oil.snap_to_player()
 		for i: int in range(3):
 			await get_tree().physics_frame
-		b._go(q[0], "act", "default", false, b._reach(q[0]))
+		b.strike(q[0])
 		for s: String in q[1].split(","):
 			while b.tf < float(s) - 0.01 and str(b.clip["name"]) == q[0]:
 				await get_tree().physics_frame

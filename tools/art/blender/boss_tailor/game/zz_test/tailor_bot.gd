@@ -63,7 +63,7 @@ func _start() -> void:
 	var b: Node2D = boss()
 	b._rng.seed = _seed * 100 + _round
 	if args.has("p2"):                       # 直接从二阶段打起
-		b.phase = 2
+		b.enter(2)
 		b.hp = b.max_hp * 0.5
 		b._idle()
 		b.state = "wait"
@@ -102,17 +102,16 @@ func _physics_process(_d: float) -> void:
 		_ser = b._serial
 		_side = b.facing
 		_no += 1
-		_line.append("%d) %.1f %s%s d%.1f x%.1f r%d" % [_no, _t / 60.0, _was, "<" if b.facing < 0 else ">", b._ahead(), b.oil_x(), b._rest])
+		_line.append("%d) %.1f %s%s d%.1f x%.1f %s" % [_no, _t / 60.0, _was, "<" if b.facing < 0 else ">", b.ahead(), b.oil_x(), b.mind.got])
 	if args.has("kong"):
 		_near(b, p)
-	_still = _still + 1 if b.state == "idle" else 0
+	_still = _still + 1 if b.state == "step" else 0
 	if _still > int(_dull[0]):
-		_dull = [_still, "第 %.0f 秒 主角在她面前 %.1f 米，她在 %.1f" % [_t / 60.0, b._ahead(), b.oil_x()]]
+		_dull = [_still, "第 %.0f 秒 主角在她面前 %.1f 米，她在 %.1f" % [_t / 60.0, b.ahead(), b.oil_x()]]
 	if b.sealed != "":
 		_sealed_at = _t
-	if kind == "seal" and b.sealed == "" and b.state == "idle" and b.phase == 1 and _t - _sealed_at > 300:
-		b._phrase = [["yaowu", 2]]               # 逼她邀舞
-		b._cd.erase("yaowu")
+	if kind == "seal" and b.sealed == "" and b.state == "step" and b.phase == 1 and _t - _sealed_at > 300 and b.ahead() > 1.4 and b.ahead() < 4.0 and b.room(1) > 3.2:
+		b.strike("yao1")                        # 逼她邀舞
 	_play(b, p)
 	if (b.is_dead() or p.is_dead() or _t > _limit) and not args.has("lu"):      # 录像时要把倒下那段也录完
 		_log.append("%s 第%d局：%s，用时 %.0f 秒，她剩 %.0f / %.0f 血、第 %d 阶段，主角剩 %d 滴" % [kind, _round + 1,
@@ -137,7 +136,7 @@ func _near(b: Node2D, p: CharacterBody2D) -> void:
 	if id == "":
 		return
 	if _live.is_empty():
-		_live = {"id": id, "gap": 99.0, "d": b._ahead(), "why": ""}
+		_live = {"id": id, "gap": 99.0, "d": b.ahead(), "why": ""}
 	var me: Rect2 = p.hurt_rect()
 	for a: Dictionary in now:
 		var r: Rect2 = a["rect"]
@@ -358,13 +357,39 @@ func _eta(b: Node2D, p: CharacterBody2D) -> Array:
 			var t: int = a + i
 			if t < int(b.tf):
 				continue
-			var at: float = b._x0 + float(b.facing) * b.aim * 34.285714 if bool(h.get("abs", false)) else b._x0 + float(b.facing) * b._root(float(t)) * b._k * 34.285714
-			if not bool(h.get("abs", false)):
-				at = clampf(at, b._m2px(b.arena_min_m), b._m2px(b.arena_max_m))
+			var at: float = _hip_at(b, p, float(t))
+			if bool(h.get("abs", false)):
+				at = b._x0 + float(b.facing) * b.aim * 34.285714
 			for q: Array in h["box"][i]:
 				if me.intersects(b._rect(q, at)):
-					return [t - int(b.tf), h, t]
+					return [_ticks_to(b, float(t)), h, t]
 	return []
+
+
+## 她放到第 t 格的时候胯在哪（像素）。
+func _hip_at(b: Node2D, p: CharacterBody2D, t: float) -> float:
+	var x: float = b._x0 + float(b.facing) * b._root(t) * b._k * 34.285714
+	if b.clip.has("flow"):
+		x = b.px
+		var s: float = b._s
+		for c: float in b.clip["flow"]["c"]:
+			if c > b.tf:
+				var can: float = b._root(c) - b._root(b.tf)
+				if absf(can) > 0.05 and c - b.tf > 6.0:      # 她会照着我站的地方放大缩小步子
+					s = clampf((b.ahead() - float(b.clip["flow"]["arm"])) / can, float(b.clip["flow"]["lo"]), float(b.clip["flow"]["hi"]))
+				break
+		var go: float = (b._root(t) - b._root(b.tf)) * maxf(s, 0.0)
+		var d: float = b.ahead()
+		if go > 0.0 and d > 0.0:
+			go = clampf(d - b.CLOSE, 0.0, go)
+		x += float(b.facing) * go * 34.285714
+	return clampf(x, b._m2px(b.arena_min_m), b._m2px(b.arena_max_m))
+
+
+## 从现在到第 t 格，真要过几格（起手那一段会放慢）。
+func _ticks_to(b: Node2D, t: float) -> int:
+	var slow: float = clampf(minf(t, b._draw_to) - b.tf, 0.0, 9999.0)
+	return int(slow / maxf(b._draw_k, 0.1) + (t - b.tf - slow))
 
 
 func _defend(b: Node2D, p: CharacterBody2D) -> void:

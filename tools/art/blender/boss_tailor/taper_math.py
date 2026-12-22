@@ -150,8 +150,9 @@ class Feet:
     def plant(self, t1, yaw=None, heel=None):
         return self._add("plant", t1, self.x, self.y, yaw, heel=heel)
 
-    def slide(self, t1, x, y=None, yaw=None, heel=None, p=2.4):
-        return self._add("slide", t1, x, self.y if y is None else y, yaw, heel=heel, p=p)
+    def slide(self, t1, x, y=None, yaw=None, heel=None, p=2.4, along=None):
+        """along = 跟着谁滑（函数，给那一格的前后位置）：踩着线被带着走，就跟着胯滑；不写就先快后慢。"""
+        return self._add("slide", t1, x, self.y if y is None else y, yaw, heel=heel, p=p, along=along)
 
     def step(self, t1, x, y=None, yaw=None, lift=0.07, via=None, toe=18.0, land=0.0, bias=1.0, off=28.0):
         return self._add(
@@ -222,6 +223,9 @@ class Feet:
             o["grounded"] = False
         elif k == "slide":
             e = 1 - (1 - u) ** sg["p"]
+            if sg.get("along") is not None:
+                q = [float(sg["along"](z)) for z in (sg["t0"], min(max(t, sg["t0"]), sg["t1"]), sg["t1"])]
+                e = min(1.0, max(0.0, (q[1] - q[0]) / (q[2] - q[0])))
             o["pos"] = tuple((a + (b - a) * e)[:2])
             o["yaw"] = a[2] + (b[2] - a[2]) * smooth(min(1, u * 1.4))
         elif k == "step":
