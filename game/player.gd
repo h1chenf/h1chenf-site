@@ -16,6 +16,9 @@ extends CharacterBody2D
 ## 每一招的帧都按 1/60 秒的 tick 走（不是 12 fps 匀速放），每帧停几个 tick 在帧表里。
 ## 12-18 补了过程图（预备、蓄势到出刀之间的半路），节奏放慢，位移分到几帧里走；代码按帧名找帧（_at），不按序号。
 ## 任何一招都能被影穿打断（断岳要等刀插进地里以后）；过冲之后的收招那几帧，按方向、空格、J 都能直接打断。
+## 12-22 走、跑、停、转身、影穿换成一整套连续运动（hero_loco.gd + loco/）：起步要蹬、停下要刹、回头要转过去，
+##   往前走多少跟着动作走，踩着地的脚不滑。刹车、转身、影穿落地随时能被 J、影穿、跳、架刀打断；
+##   玩法上的朝向（facing）还是按下就换，画出来的朝向（actor.facing）转到一半才翻。
 
 signal died
 signal hp_changed(hp: int, max_hp: int)
@@ -24,10 +27,13 @@ const HeroActor: GDScript = preload("res://hero_actor.gd")
 const Palette: GDScript = preload("res://palette.gd")
 const Level: GDScript = preload("res://level.gd")
 const SkillBook: GDScript = preload("res://skill_book.gd")
+const Feel = preload("res://feel/feel.gd")        # 12-22 新手感：开关（F3）和分级表
+const Strike: GDScript = preload("res://feel/strike.gd")    # 12-22 砍中、架住、挨打的停顿和反馈
+const Blade = preload("res://feel/blade.gd")      # 12-22 刀刃碰到身子的那一格就出伤害
+const HeroLoco: GDScript = preload("res://hero_loco.gd")
 
-@export var walk_speed: float = 68.0        # px/s，约 2 米/秒（走的动作 10 拍两步，一步约 0.8 米）
-@export var run_speed: float = 150.0        # px/s，约 4.4 米/秒（12-16 加跑步前只有一档 108）
-@export var run_anim_scale: float = 1.25    # 跑的动作放到 15 fps，步子才跟得上速度
+@export var walk_speed: float = 68.0        # px/s，约 2 米/秒。12-22 起地上走多快写在动作里（同样是 68），这个数只管半空
+@export var run_speed: float = 150.0        # px/s，约 4.4 米/秒。同上，地上跑多快写在动作里（同样是 150）
 @export var run_by_default: bool = false    # false = 平时走，按住 Ctrl / C 或连点两下方向才跑；true = 反过来，平时跑，按住才走
 @export var double_tap_time: float = 0.28   # 这么久内连点两下同一个方向 = 一直跑到停下
 @export var gravity: float = 980.0
@@ -47,8 +53,7 @@ const SkillBook: GDScript = preload("res://skill_book.gd")
 @export var body_gap: float = 10.0          # 出刀往前冲时，离敌人身子至少留这么多像素，不冲进它身子里
 
 @export_group("影穿")
-@export var dodge_time: float = 0.22
-@export var dodge_speed: float = 300.0      # 一次约 66px，能从落壁影身子里穿过去
+@export var dodge_time: float = 0.22        # 这么久里刀砍不到、也不能干别的。位移写在动作里：一次约 69px，能从落壁影身子里穿过去
 @export var dodge_cd: float = 0.35
 @export var perfect_window: float = 0.16    # 影穿开头这么久里刀光擦身 = 完美闪避（慢镜 + 下一刀暴击）
 
@@ -83,10 +88,13 @@ const TICK: float = 60.0                    # 设计稿的帧数表按 60 fps �
 ## 补了过程图以后，一大步本来就分到了几帧里（12-17 是头一个 tick 走掉六七成，看着像瞬移）
 const RIPOSTE_MULT: float = 1.5             # 架住后的反击（穿林）
 const PLUNGE_MULT: float = 1.0              # 断岳的倍数已经写在 BLADE 里
+const JUMP_EARLY: float = 0.1               # 12-22 落地前多久按的跳也算数（秒）
+const LOOK: int = 14                        # 12-22 往下掉的时候往前看几个 tick：地快到了，腿先伸下去
 const MAX_HP: Array[int] = [3, 4]
 const STAGE_NAMES: Array[String] = ["裸影", "缝腕"]
 
 var actor: Node2D
+var loco: RefCounted                        # 12-22 基础动作（hero_loco.gd）
 var facing: int = 1
 var control_locked: bool = false            # 翻窗等演出期间不收输入
 var demo: bool = false                      # 自动往右走（录屏 / 截图用）
@@ -103,6 +111,9 @@ var ai_up: bool = false                     # 自检用：代替“按住上”
 
 var running: bool = false                   # 这一帧是不是在跑（给动作和速度用）
 var _run_lock: bool = false                 # 连点两下方向后锁住跑，松开方向才解
+const RUN_KEEP := 11                        # 12-22 松开方向以后这么多个物理帧（0.18 秒）里又按下，不管哪一边，都接着跑：往回转身不用重新连点
+var _run_off: int = 0                       # 连点跑着的时候，方向键从第几个物理帧起是松着的（0 = 按着）
+var _side: int = 0                          # 12-22 左右键先按的是哪一边
 var _tap_dir: int = 0
 var _tap_ms: int = -100000
 var _coyote: float = 0.0
@@ -134,7 +145,9 @@ var _mv_vx: float = 0.0                     # 这一物理帧招式带来的水�
 var _mv_face: int = 1                       # 出招时的朝向（回马收招时人会转身，位移和判定框还按出招时的朝向算）
 var _mv_seg: int = 0                        # 踏云：0 = 第一刀，1 = 第二刀
 var _hang_t: float = 0.0                    # 踏云砍中后的滞空还剩多久
-var _dash_out: float = 0.0                  # 蹬地突进后的刹车起身还剩多久
+var _dash_out: float = 0.0                  # 半空里影穿完，惯性还收多久（地上的刹车起身在动作里）
+var _jumping: bool = false                  # 起跳了还没落地
+var _jump_buf: float = 0.0                  # 12-22 落地前提前按的跳，记这么久
 var _dash_atk_t: float = 0.0                # 影穿收尾后还能接回马的时间
 var _dodge_dir: int = 1                     # 12-18 这次影穿往哪边穿
 var _dodge_seen: Dictionary = {}            # 12-18 影穿起步时附近每个敌人在哪边：实例 id → +1 前面 / -1 后面（按影穿方向）
@@ -144,8 +157,14 @@ var _air_used: bool = false                 # 这次腾空已经出过踏云
 var _combo_queued: bool = false             # 这一招里又按过 J
 var _parry_out: float = 0.0                 # 收刀那两拍
 var _air_t: float = 0.0                     # 离地多久了
-var _land_t: float = 0.0                    # 落地缓冲的姿势还剩多久
+var _land_t: float = 0.0                    # >0：空中的招（踏云）刚落到地上，下一帧从落地那几段接起
 var _hurt_anim: String = "hurt"
+var _stop: float = 0.0                      # 12-22 新手感：停顿还剩多久（只停主角自己，敌人那边自己停）
+var _dodge_buf: float = 0.0                 # 12-22 影穿、架刀提前按的也记一会儿
+var _parry_buf: float = 0.0
+var _hit_by: Node = null                    # 12-22 这一下是谁打的
+var _swish: int = -1                        # 12-22 第几刀的挥刀声放过了
+var _early: bool = false                    # 12-22 这一格还没到判定窗口，但是刀刃已经在扫了：碰到谁算谁
 var _fx_node: Node2D
 
 ## 自检用的计数
@@ -165,8 +184,14 @@ func _ready() -> void:
 	cs.shape = shape
 	cs.position = Vector2(0.0, -27.0)
 	add_child(cs)
+	loco = HeroLoco.new()
+	loco.load_px()
 	actor = HeroActor.new()
 	add_child(actor)
+	if OS.get_cmdline_user_args().has("--locotest"):
+		var t: Node = load("res://loco_test.gd").new()      # 不开窗口的走跑影穿自检，正式玩的时候不会加载
+		t.p = self
+		add_child(t)
 	actor.root_pulled.connect(_on_root_pulled)
 	_load_moves()
 	_fx_node = Node2D.new()
@@ -246,10 +271,15 @@ func _axis() -> float:
 	if use_ai_axis:
 		return ai_axis
 	var a: float = 0.0
-	if Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT):
-		a += 1.0
-	if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT):
-		a -= 1.0
+	var r: bool = Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)
+	var l: bool = Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT)
+	if r and l:
+		a = float(-_side if _side != 0 else _tap_dir)     # 12-22 两边都按着，听后按的。换方向时两根手指总有一小段是叠着的，以前这一小段会先刹住
+	elif r or l:
+		_side = 1 if r else -1
+		a = float(_side)
+	else:
+		_side = 0
 	var joy: float = Input.get_joy_axis(0, JOY_AXIS_LEFT_X)
 	if absf(joy) > 0.3:
 		a = signf(joy)
@@ -289,19 +319,25 @@ func _unhandled_input(e: InputEvent) -> void:
 				do_parry()
 
 
-## 连点两下同一个方向：跑起来，一直到松开方向为止。
+## 连点两下同一个方向：跑起来，一直到松开方向为止（松开马上又按下的不算，见 RUN_KEEP）。
 func _tap(dir: int) -> void:
 	var now: int = Time.get_ticks_msec()
 	if dir == _tap_dir and float(now - _tap_ms) <= double_tap_time * 1000.0:
 		_run_lock = true
+		_run_off = 0
 	_tap_dir = dir
 	_tap_ms = now
 
 
 func _wants_run(a: float) -> bool:
-	if a == 0.0:
+	var t: int = Engine.get_physics_frames()
+	if _run_off > 0 and t - _run_off > RUN_KEEP:
 		_run_lock = false
+	if a == 0.0:
+		if _run_off == 0:
+			_run_off = t
 		return false
+	_run_off = 0
 	if demo or use_ai_axis:
 		return ai_run               # 自动走一遍 / 自检：默认跑
 	var held: bool = Input.is_physical_key_pressed(KEY_CTRL) or Input.is_physical_key_pressed(KEY_C) \
@@ -325,6 +361,15 @@ func do_jump() -> void:
 	if is_on_floor() or _coyote > 0.0:
 		velocity.y = -jump_speed
 		_coyote = 0.0
+		_jump_buf = 0.0
+		_jumping = true
+		var a: float = _axis()
+		var drawn: int = actor.facing
+		if a != 0.0:
+			_set_facing(int(signf(a)))
+		loco.jump(a != 0.0 and _wants_run(a), facing, actor.anim, actor.pose_i, drawn)     # 12-22 脚蹬在地上推出去，不是凭空弹起来
+	else:
+		_jump_buf = JUMP_EARLY          # 12-22 落地前一点点就按了：记住，脚一沾地就跳
 
 
 func do_attack() -> void:
@@ -389,6 +434,7 @@ func _start_move(move: String, mult: float = 1.0, from_frame: int = 0) -> void:
 	var a: float = _axis()
 	if a != 0.0 and move != "huima":
 		_set_facing(int(signf(a)))      # 回马不许转向：它打的就是身后
+	_leave_loco()                       # 刹车、转身做到一半也直接出招
 	var m: Dictionary = _mv[move]
 	_move = move
 	_move_mult = mult
@@ -403,6 +449,7 @@ func _start_move(move: String, mult: float = 1.0, from_frame: int = 0) -> void:
 	_hang_t = 0.0
 	swinging = true
 	_swing_hit.clear()
+	_swish = -1
 	_mv_face = facing
 	_mv_seg = 0
 	_mv_t = float(m["start"][from_frame]) / TICK
@@ -494,12 +541,12 @@ func _step_move(delta: float) -> void:
 	var dx: float = target - _mv_adv
 	_mv_adv = target
 	if dx > 0.0 and not skills.through():
-		dx = minf(dx, _room_ahead(_mv_face))
+		dx = minf(dx, _room_ahead(_mv_face, skills.gap()))
 	_mv_vx = float(_mv_face) * dx / maxf(delta, 0.0001)
 
 
 ## 往 dir 那边冲的时候，离最近的敌人身子还有多少像素的空当（已经贴着或者已经在它身子里的不算）。
-func _room_ahead(dir: int) -> float:
+func _room_ahead(dir: int, keep: float = body_gap) -> float:
 	var room: float = 9999.0
 	var me: Rect2 = Rect2(position + Vector2(-7, -54), Vector2(14, 54))
 	for e: Node in get_tree().get_nodes_in_group("enemy"):
@@ -510,18 +557,29 @@ func _room_ahead(dir: int) -> float:
 			continue
 		var gap: float = (r.position.x - position.x) if dir > 0 else (position.x - r.end.x)
 		if gap > 0.0:
-			room = minf(room, maxf(gap - body_gap, 0.0))
+			room = minf(room, maxf(gap - keep, 0.0))
 	return room
 
 
-func do_dodge() -> void:
+func do_dodge(again: bool = false) -> void:
 	if _busy() or _dodge_cd > 0.0 or _locked_in_move():
+		if Feel.on and not again and not _dead and not control_locked:
+			_dodge_buf = Feel.num("提前按", 0.15)      # 12-22 早按了一点：记住，能动了马上出
 		return
+	_dodge_buf = 0.0
+	_parry_buf = 0.0
+	_stop = 0.0                     # 12-22 停顿里按影穿：主角马上能动
 	if swinging:
 		_end_move()                 # 任何一招都能被影穿打断（回马收招时人已经转过身，按现在的朝向穿）
 	var a: float = _axis()
 	if a != 0.0:
-		_set_facing(int(signf(a)))
+		facing = int(signf(a))      # 往身后闪：身子由动作转过去，不当场翻过来
+	if loco.planted():              # 12-22 刚按了跳、脚还没离地就影穿：贴着地闪出去
+		floor_snap_length = 20.0
+		apply_floor_snap()
+		floor_snap_length = 6.0
+		_jumping = false
+	loco.dodge(facing)
 	# 12-18 记下起步时附近的敌人在哪边：收尾时它到了身后，J 才是回马
 	_dodge_dir = facing
 	_dodge_seen.clear()
@@ -543,8 +601,19 @@ func do_dodge() -> void:
 		_burst(position + Vector2(-float(facing) * 7.0, -1.0), Palette.c("ground_wet_edge"), 5, 46.0)
 
 
-func do_parry() -> void:
-	if _busy() or swinging or _parry_cd > 0.0 or not is_on_floor():
+func do_parry(again: bool = false) -> void:
+	if Feel.on:
+		# 12-22 挥刀时也能架刀：刀还没砍出去、已经砍完，都直接收刀架起来；正砍着的那几格先让它砍完（记住，砍完马上架）
+		if _busy() or _parry_cd > 0.0 or not is_on_floor() or _mid_cut():
+			if not again and not _dead and not control_locked:
+				_parry_buf = Feel.num("提前按", 0.15)
+			return
+		if swinging:
+			_end_move()
+		_dodge_buf = 0.0
+		_parry_buf = 0.0
+		_stop = 0.0
+	elif _busy() or swinging or _parry_cd > 0.0 or not is_on_floor():
 		return
 	_parry_t = 0.0
 	_parry_cd = PARRY_CD[stage]
@@ -552,45 +621,168 @@ func do_parry() -> void:
 	_parry_out = 0.0
 	_dash_out = 0.0
 	_dash_atk_t = 0.0
+	_leave_loco()
 	actor.frozen_pose = -1
 	actor.fps_scale = 2.0           # 抬刀要快：第 2 拍（0.04 秒）刀已经竖在身前
 	actor.play("parry", true)
 
 
+## 12-22 刀正在砍（判定开着、还没砍到东西），或者技能把人带在半空、断岳还没落地：这几格不能收刀。
+func _mid_cut() -> bool:
+	if not swinging:
+		return false
+	if _locked_in_move() or skills.lift() > 4.0:
+		return true
+	if not _swing_hit.is_empty():
+		return false
+	for w: Array in _mv[_move]["hit"]:
+		if _mv_tick >= int(w[0]) - Blade.EARLY and _mv_tick < int(w[1]):
+			return true
+	return false
+
+
 func _set_facing(f: int) -> void:
-	if f != facing:
-		facing = f
-		actor.set_facing(facing)
+	facing = f
+	if not loco.active and actor.facing != f:
+		actor.set_facing(f)                 # 归基础动作管的时候，画出来的朝向由它转
+
+
+# ---------------- 走、跑、停、转身、影穿（12-22） ----------------
+
+## 现在身子归基础动作管：站在地上，没在出招、架刀、受击；影穿（半空里也算）全归它。跳起来、往下掉的时候见 _aloft。
+func _on_foot(a: float) -> bool:
+	if swinging or _parry_pose > 0.0 or _hurt_t > 0.0 or _dash_out > 0.0 or (_parry_out > 0.0 and a == 0.0):
+		return false
+	return _dodge_t >= 0.0 or not (_jumping or (not is_on_floor() and _air_t >= 0.06))
+
+
+## 12-22 人在半空，没在出招、受击、影穿：起跳、腾空、下落也归基础动作管（走多快、掉多快还在下面算）。
+func _aloft() -> bool:
+	if swinging or _parry_pose > 0.0 or _hurt_t > 0.0 or _dodge_t >= 0.0:
+		return false
+	return _jumping or (not is_on_floor() and _air_t >= 0.06)
+
+
+## 这一个物理帧往前走多快（px/s）。归基础动作管：动作里这一格走了多少就是多少；不归它管：左右键直接给速度。
+func _walk(a: float, delta: float) -> float:
+	if _hurt_t <= 0.0 and (a != 0.0 or _dodge_t < 0.0):     # 影穿半路松一下方向键，连点出来的“跑”还留着
+		running = _wants_run(a)
+	if not _on_foot(a):
+		if not _aloft():
+			_leave_loco()
+		return a * (run_speed if running else walk_speed)
+	var dir: int = int(signf(a))
+	if _dodge_t < 0.0 and dir != 0 and _wall_ahead(dir):
+		dir = 0                                 # 顶着墙：站住，不在原地蹬腿
+	var air: bool = _dodge_t >= 0.0 and not test_move(global_transform, Vector2(0.0, 4.0))
+	if not loco.active:
+		loco.enter(actor.anim, actor.pose_i, actor.facing, dir, running, facing, _land_t > 0.0, air)
+		_land_t = 0.0
+	if dir == 0 and loco.ask == 0:
+		loco.look = facing                      # 点一下反方向：身子也转过去
+	var dx: float = loco.step(dir, running, delta, not air)
+	if actor.facing != loco.face:
+		actor.set_facing(loco.face)
+	var up: float = -get_floor_normal().y if is_on_floor() else 1.0
+	return dx / maxf(delta, 0.0001) / maxf(up, 0.5)     # 石阶上（斜面）：横着挪的还是动作里那么多，脚不滑
+
+
+## 12-22 半空里每个物理帧（挪完以后）：放哪一格；脚沾地的那一帧接上落地。
+func _fly(delta: float) -> void:
+	if _aloft():
+		if not loco.active:
+			loco.fall(actor.anim, actor.pose_i, actor.facing)
+		loco.fly(velocity.y, jump_speed, _ground_in(), facing, delta)
+	elif loco.active and loco.flying and is_on_floor():
+		var a: float = 0.0 if _hurt_t > 0.0 else _axis()
+		_dash_out = 0.0                     # 半空里闪完落到地上：马上能动
+		if a != 0.0:
+			facing = int(signf(a))
+			running = _wants_run(a)
+		loco.touch(int(signf(a)), running, facing)
+	else:
+		return
+	if actor.facing != loco.face:
+		actor.set_facing(loco.face)
+	actor.position.x = loco.draw_x(position.x) - position.x
+
+
+## 照现在这样掉下去，再过几个 tick 脚沾地。最多往前看 LOOK 个 tick，看不到 = -1。
+func _ground_in() -> float:
+	if velocity.y < -140.0:
+		return -1.0
+	var space: PhysicsDirectSpaceState2D = get_world_2d().direct_space_state
+	var ray: PhysicsRayQueryParameters2D = PhysicsRayQueryParameters2D.create(Vector2.ZERO, Vector2.ZERO, collision_mask, [get_rid()])
+	var q: Vector2 = global_position
+	var v: Vector2 = velocity
+	for i: int in range(LOOK):
+		v.y = minf(v.y + gravity / TICK, 520.0)
+		ray.from = q - Vector2(0.0, 8.0)
+		ray.to = q + v / TICK
+		var hit: Dictionary = space.intersect_ray(ray)
+		if not hit.is_empty():
+			return float(i) + clampf((hit["position"].y - q.y) / maxf(ray.to.y - q.y, 0.1), 0.0, 1.0)
+		q = ray.to
+	return -1.0
+
+
+## 离脚下的地多高（像素）；40 以上都算 99。
+func _height() -> float:
+	var ray: PhysicsRayQueryParameters2D = PhysicsRayQueryParameters2D.create(global_position - Vector2(0.0, 8.0), global_position + Vector2(0.0, 40.0), collision_mask, [get_rid()])
+	var hit: Dictionary = get_world_2d().direct_space_state.intersect_ray(ray)
+	return 99.0 if hit.is_empty() else maxf(hit["position"].y - global_position.y, 0.0)
+
+
+func _wall_ahead(dir: int) -> bool:
+	var hit: KinematicCollision2D = KinematicCollision2D.new()
+	return test_move(global_transform, Vector2(1.5 * float(dir), 0.0), hit) and absf(hit.get_normal().x) > 0.8
+
+
+## 身子交给别的动作（出招、架刀、跳、受击）：朝向马上对齐。
+func _leave_loco() -> void:
+	if loco.active:
+		loco.active = false
+		if actor.facing != facing:
+			actor.set_facing(facing)
 
 
 # ---------------- 主循环 ----------------
 
 func _physics_process(delta: float) -> void:
+	if _stop > 0.0:
+		Strike.hold(self, delta)            # 12-22 新手感：砍中的停顿，只停自己
+		return
+	if not actor.is_processing():
+		actor.set_process(true)
 	_tick(delta)
 	if control_locked or _dead:
 		return
+	if _parry_buf > 0.0:
+		_parry_buf -= delta
+		do_parry(true)
+	if _dodge_buf > 0.0:
+		_dodge_buf -= delta
+		do_dodge(true)
 	if _in_recovery() and _axis() != 0.0:
 		_end_move()                         # 12-18 收招那几帧按方向：直接走开
+	if _jump_buf > 0.0 and is_on_floor():
+		do_jump()
 	_step_move(delta)
 	var a: float = _axis()
 	# 出招时不能走（踏云在空中还能左右带一点）
 	if (swinging and _move != "tayun") or _parry_pose > 0.0 or _hurt_t > 0.0 or _dash_out > 0.0:
 		a = 0.0
+	var vx: float = _walk(a, delta)
 	if _dodge_t >= 0.0:
-		# 蹬地突进：先蓄 0.04 秒几乎不动，然后一下蹬出去，越往后越慢（连刹车一共约 66px，和原来一样远）
+		# 影穿：蹬地、贴着地掠出去、前脚落地，每个物理帧走多少跟着动作；不往下掉
 		_dodge_t += delta
-		var load_t: float = 0.04
-		var v: float = dodge_speed * 0.15
-		if _dodge_t > load_t:
-			var k: float = clampf((_dodge_t - load_t) / maxf(dodge_time - load_t, 0.001), 0.0, 1.0)
-			v = lerpf(dodge_speed * 1.62, dodge_speed * 0.5, k)
-		velocity = Vector2(float(facing) * v, 0.0)
+		velocity = Vector2(vx, 0.0)
 		if _dodge_t >= dodge_time:
 			_dodge_t = -1.0
 			_dodge_cd = dodge_cd
-			_dash_out = 0.2
 			_dash_atk_t = dash_attack_window
-			velocity.x = float(facing) * dodge_speed * 0.3
+			if not is_on_floor():
+				_dash_out = 0.2             # 半空里闪完：惯性慢慢收掉，人往下落
 	elif swinging and _move == "duanyue" and _mv_frame < _at("duanyue", "抡"):
 		# 断岳：先在空中悬停几帧（猛禽收翼），再斜着贯落
 		velocity = Vector2.ZERO if _mv_frame < _at("duanyue", "贯落") else Vector2(float(_mv_face) * plunge_forward, plunge_speed)
@@ -599,10 +791,9 @@ func _physics_process(delta: float) -> void:
 		velocity.x = move_toward(velocity.x, 0.0, (900.0 if _dash_out > 0.0 else 500.0) * delta)
 		velocity.y = minf(velocity.y + gravity * delta, 520.0)
 	else:
-		running = _wants_run(a)
-		velocity.x = a * (run_speed if running else walk_speed) + _push_v + _mv_vx
+		velocity.x = vx + _push_v + _mv_vx
 		if is_on_floor():
-			_coyote = coyote_time
+			_coyote = 0.0 if _jumping else coyote_time      # 12-22 起跳那一帧脚还算在地上：不清掉的话，0.09 秒里再按一下会在半空又跳一次
 			velocity.y = maxf(velocity.y, 0.0) if velocity.y > 0.0 else velocity.y
 		else:
 			_coyote -= delta
@@ -611,10 +802,17 @@ func _physics_process(delta: float) -> void:
 			else:
 				velocity.y = minf(velocity.y + gravity * delta, 520.0)
 	move_and_slide()
+	if _dodge_t >= 0.0 and not is_on_floor() and not loco.aloft():
+		apply_floor_snap()                  # 12-22 离地三四个像素就影穿：也当贴着地闪，脚落回地上
 	# 节点位置保持浮点（物理要用），只有画出来的角色贴整数像素
 	actor.position = position.round() - position
+	if loco.active and not loco.flying:
+		actor.position.x = loco.draw_x(position.x) - position.x     # 踩着地的脚钉在同一列像素上
+	if is_on_floor() and velocity.y >= 0.0:
+		_jumping = false
 	if a != 0.0 and _dodge_t < 0.0 and not swinging:
 		_set_facing(int(signf(a)))
+	_fly(delta)
 	if is_on_floor():
 		_air_used = false
 		if swinging and _move == "duanyue" and _mv_frame < _at("duanyue", "抡"):
@@ -659,6 +857,7 @@ func _tick(delta: float) -> void:
 	_dash_atk_t = maxf(_dash_atk_t - delta, 0.0)
 	_riposte_t = maxf(_riposte_t - delta, 0.0)
 	_atk_buffer = maxf(_atk_buffer - delta, 0.0)
+	_jump_buf = maxf(_jump_buf - delta, 0.0)
 	_hurt_t = maxf(_hurt_t - delta, 0.0)
 	_invuln = maxf(_invuln - delta, 0.0)
 	_flash_t = maxf(_flash_t - delta, 0.0)
@@ -700,7 +899,7 @@ func _update_lamp() -> void:
 func _pose(a: float) -> void:
 	var on_floor: bool = is_on_floor()
 	_air_t = 0.0 if on_floor else _air_t + get_physics_process_delta_time()
-	actor.reflection.visible = on_floor or _air_t < 0.06
+	actor.set_height(0.0 if on_floor else _height())
 	actor.fx.visible = swinging
 	if swinging:
 		return                          # 九招的帧由 _step_move 按 tick 翻
@@ -720,38 +919,11 @@ func _pose(a: float) -> void:
 		actor.play("parry")
 		actor._show()
 		return
-	if _dodge_t >= 0.0:
-		# 蹬地突进：蓄 → 蹬 → 滑
-		actor.show_frame("dash", 0 if _dodge_t < 0.04 else (1 if _dodge_t < 0.13 else 2))
+	if loco.active:
+		actor.show_loco(loco)               # 走、跑、停、转身、影穿、起跳、腾空、落地
 		return
-	if _dash_out > 0.0:
-		# 前脚落地刹住 → 起身
-		actor.show_frame("dash", 3 if _dash_out > 0.11 else (4 if _dash_out > 0.05 else 5))
-		return
-	actor.frozen_pose = -1
 	actor.fps_scale = 1.0
-	if not on_floor and _air_t >= 0.06:
-		# 起跳 / 滞空 / 下落（台阶上一两帧的离地不算）
-		if velocity.y < -140.0:
-			actor.play("jump_up")
-		elif velocity.y < 120.0:
-			actor.play("jump_top")
-		else:
-			actor.play("fall")
-		_land_t = 0.2 if _air_t > 0.22 else 0.0
-		return
-	if _land_t > 0.0 and a == 0.0:
-		actor.fps_scale = 1.3
-		actor.play("land")
-		return
-	_land_t = 0.0
-	if a == 0.0:
-		actor.play("idle")
-	elif running:
-		actor.fps_scale = run_anim_scale
-		actor.play("run")
-	else:
-		actor.play("walk")
+	actor.frozen_pose = actor.pose_i        # 刚收招的这一帧：先停在这一张，下一个物理帧由 _walk 或 _fly 接过去
 
 
 # ---------------- 打人 ----------------
@@ -784,12 +956,40 @@ func _move_hits() -> void:
 	var ws: Array = _mv[_move]["hit"]
 	for i: int in range(ws.size()):
 		var w: Array = ws[i]
-		if _mv_tick >= int(w[0]) and _mv_tick < int(w[1]):
-			if skills.running():
-				skills.hit(i)               # 技能一招好几段，每段有自己的判定框、伤害、顿帧
-				return
-			_hit_in(attack_rect(), swing_damage * float(b["dmg"]) * _move_mult, int(b["stop"]))
+		if Feel.on and _mv_tick >= int(w[0]) - Blade.EARLY and _mv_tick < int(w[0]):
+			_swing_begins(i)
+			if skills.running() and (str(b["hits"][i].get("who", "")) == "threaded" or bool(b["hits"][i].get("body", false))):
+				return                      # 拽线、拿身子撞的那一下不是刀砍的，照旧等到那一格
+			_early = Blade.cutting(self)    # 12-22 新手感：刀刃碰到身子就出伤害，不等砍到底
+			if _early:
+				_cut(i, b)
+			_early = false
 			return
+		if _mv_tick >= int(w[0]) and _mv_tick < int(w[1]):
+			_swing_begins(i)
+			_cut(i, b)
+			return
+
+
+## 第 i 刀在这一格打一下。
+func _cut(i: int, b: Dictionary) -> void:
+	if skills.running():
+		skills.hit(i)                       # 技能一招好几段，每段有自己的判定框、伤害、顿帧
+		return
+	_hit_in(attack_rect(), swing_damage * float(b["dmg"]) * _move_mult, int(b["stop"]))
+
+
+## 12-22 第 i 刀开始挥了：放一次挥刀声（新手感）。
+func _swing_begins(i: int) -> void:
+	var ws: Array = _mv[_move]["hit"]
+	var cut: int = 0                        # 第几刀：九招的判定窗口一格一段，前后接着的是同一刀
+	for j: int in range(1, i + 1):
+		cut += int(skills.running() or int(ws[j][0]) > int(ws[j - 1][1]))
+	if cut == _swish:
+		return
+	_swish = cut
+	if Feel.on and fx != null and fx.get("feel") != null:
+		fx.feel.swing(float(moves[_move].get("dmg", 1.0)) > 1.0)
 
 
 ## 收招时又按过 J：断水 → 逆鳞 → 折竹；按着上 / 下就改接惊鸿 / 穿林；惊鸿腾空后接踏云（按着下 = 断岳）。
@@ -827,7 +1027,7 @@ func _hit_in(r: Rect2, base_dmg: float, stop_ticks: int = 3) -> void:
 		if e in _swing_hit or not e.has_method("hurt_rect") or not e.is_hittable():
 			continue
 		var er: Rect2 = e.hurt_rect()
-		if r.intersects(er):
+		if r.intersects(er) and (not _early or Blade.touches(e)):
 			_swing_hit.append(e)
 			# 这一刀把它往哪边打：按它在我的哪一边算（回马打的是身后）
 			var side: float = er.get_center().x - position.x
@@ -836,12 +1036,16 @@ func _hit_in(r: Rect2, base_dmg: float, stop_ticks: int = 3) -> void:
 
 ## 砍中一个敌人：伤害（暴击）、往哪边打、顿帧、震屏。
 func _land_hit(e: Node, base_dmg: float, stop_ticks: int, dir: int) -> void:
+	if Feel.on:
+		Strike.land(self, e, base_dmg, stop_ticks, dir)      # 12-22 新手感
+		return
 	var dmg: float = base_dmg
 	var crit: bool = crit_ready
 	if crit:
 		dmg *= crit_mult
 		crit_ready = false
-	e.take_hit(dmg, dir, crit)
+	e.take_hit(skills.temper(e, dmg), dir, crit)      # 12-22 大招前面几下不致死
+	skills.cut(e)                       # 12-22 砍死了：断在这一刻，不慢半拍
 	stats["hits_dealt"] += 1
 	hit_log.append([_move, _mv_tick, dir * _mv_face])
 	if hit_log.size() > 32:
@@ -884,13 +1088,16 @@ func _check_enemy_attacks() -> void:
 			if _parry_t >= 0.0 and from_front and not a["heavy"]:
 				_parry_ok(e, r)
 				continue
-			var broke: bool = _parry_t >= 0.0 and a["heavy"]
+			if skills.soak(e, a, from_front):
+				continue                    # 12-22 技能里架住了（回针），或者这一刻打不着
+			var broke: bool = (_parry_t >= 0.0 or skills.guarding()) and a["heavy"]
 			if broke:
 				_flash_t = 0.1          # 硬挡重劈：引线崩一下，照样挨满
 			if _parry_cd > 0.0 and _parry_t < 0.0:
 				stats["parry_late"] += 1
 			if _invuln > 0.0:
 				continue
+			_hit_by = e
 			take_damage(int(a["dmg"]), src_x, broke)
 
 
@@ -916,7 +1123,9 @@ func _parry_ok(e: Node, r: Rect2) -> void:
 	_flash_t = 0.18
 	var hit_p: Vector2 = Vector2(position.x + float(facing) * 12.0, clampf(r.get_center().y, position.y - 46.0, position.y - 20.0))
 	_burst(hit_p, Palette.c("vfx_parry_gold"), 10, 90.0)
-	if fx:
+	if Feel.on:
+		Strike.parried(self, e, hit_p)      # 12-22 新手感
+	elif fx:
 		fx.hitstop(0.06)
 		fx.shake(1.5)
 	if e.has_method("on_parried"):
@@ -930,6 +1139,8 @@ func take_damage(dmg: int, from_x: float, guard_broken: bool = false) -> void:
 	_invuln = 0.8
 	_hurt_t = 0.3
 	_end_move()
+	_leave_loco()
+	loco.ask = 0
 	_dash_out = 0.0
 	_dash_atk_t = 0.0
 	_riposte_t = 0.0
@@ -944,7 +1155,9 @@ func take_damage(dmg: int, from_x: float, guard_broken: bool = false) -> void:
 	var dir: float = 1.0 if position.x >= from_x else -1.0
 	velocity = Vector2(dir * 150.0, -120.0)
 	_burst(position + Vector2(0, -34), Palette.c("ink_player"), 8, 60.0)
-	if fx:
+	if Feel.on:
+		Strike.hurt(self, _hit_by, from_x)  # 12-22 新手感
+	elif fx:
 		fx.hitstop(0.08)
 		fx.shake(3.5)
 	if hp <= 0:
@@ -965,6 +1178,7 @@ func _die() -> void:
 
 ## 翻窗演出（main.gd 调）：节点留在窗台不动，11 拍动作自己带位移，播完再把节点挪到落脚点。
 func vault_begin() -> void:
+	_leave_loco()
 	actor.frozen_pose = -1
 	actor.fps_scale = 1.0
 	actor.reflection.visible = false
@@ -998,7 +1212,14 @@ func respawn(at: Vector2, new_stage: int) -> void:
 	_parry_out = 0.0
 	_push_v = 0.0
 	crit_ready = false
+	_stop = 0.0
+	_dodge_buf = 0.0
+	_parry_buf = 0.0
 	_end_move()
+	_leave_loco()
+	loco.ask = 0
+	_jumping = false
+	_jump_buf = 0.0
 	_dash_out = 0.0
 	_atk_buffer = 0.0
 	actor.frozen_pose = -1

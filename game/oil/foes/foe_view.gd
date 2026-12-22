@@ -26,6 +26,7 @@ var _stains: Array = []
 var _glints: Array = []
 var _pool: Dictionary = {}
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var ink: RefCounted = preload("res://feel/ink.gd").new()      # 12-22 新手感：顺着刀甩出去的墨丝
 
 
 func _ready() -> void:
@@ -101,13 +102,21 @@ func layout(clip_y: float) -> void:
 	var sx: float = -float(foe.facing)
 	var xm: float = (foe.position.x - foe.X0_PX) / foe.PX_PER_M - 9.4
 	var root: Vector2 = _s(xm, 0.0) + Vector2(sin(room.clock * 75.0) * 0.03 * _ppm * foe.wobble, 0.0)
+	# 12-22 新手感：砍中时左右颤（jolt）、被打歪、飞起来、翻倒（feel_pose：转多少、抬多高、绕哪儿转）
+	var fp: Array = foe.feel_pose()
+	root.x += float(foe.body.jolt) * _ppm
+	var ang: float = float(fp[0])
+	var up: Vector2 = Vector2(0.0, float(fp[1]) * _ppm)
+	var piv: Vector2 = Vector2(0.0, float(fp[2]) * _ppm)
 	body.region_rect = rect
 	body.offset = Vector2(-float(o[0]), -float(o[1]))
-	body.position = root
+	body.position = root - up - piv + piv.rotated(ang)
+	body.rotation = ang
 	body.scale = Vector2(cs * sx, cs)
 	refl.region_rect = rect
 	refl.offset = Vector2(-float(o[0]), -(rect.size.y - float(o[1])))
-	refl.position = root
+	refl.position = root + up + piv - piv.rotated(-ang)
+	refl.rotation = -ang
 	refl.scale = Vector2(cs * sx, cs)
 	var m: ShaderMaterial = body.material
 	m.set_shader_parameter("flash", clampf(foe.flash / 0.09, 0.0, 1.0))
@@ -127,6 +136,7 @@ func _process(delta: float) -> void:
 	for e: Dictionary in foe.fxq:
 		_spawn(e)
 	foe.fxq.clear()
+	_dots(ink.tick(delta))
 	for p: Dictionary in _parts:
 		p["life"] -= delta
 		p["vz"] -= 9.8 * delta
@@ -174,6 +184,12 @@ func _spawn(e: Dictionary) -> void:
 			_burst(x, z, 8, 2.0, true, d * 0.8, 0.7, 0.016)
 		"die":
 			_burst(x, z, 16, 2.6, true, d * 0.5, 0.8, 0.02)
+		"slice":
+			_slice(e)                         # 12-22 新手感：墨顺着刀走的方向甩
+		"thud":
+			_burst(x, 0.02, 14, 2.2, false, 0.0, 0.7, 0.015)
+			_burst(x, 0.05, 10, 2.0, true, 0.0, 0.6, 0.018)
+			_stain(x, 0.45, 0.2, 0.85, 5.0)
 		"land", "stamp":
 			_burst(x, 0.02, 10, 1.6, false, 0.0, 0.6, 0.014)
 		"slam":
@@ -191,6 +207,19 @@ func _spawn(e: Dictionary) -> void:
 		"sweep":
 			_stain(x, 0.3, 0.1, 0.8, 2.6)
 			_burst(x, 0.02, 8, 1.6, false, d, 0.5, 0.014)
+
+
+## 12-22 新手感：一刀甩出去的墨（feel/ink.gd）。p = 1 轻刀、2 重刀、3 砍死；(vx, vz) 是刀走的方向。
+func _slice(e: Dictionary) -> void:
+	_dots(ink.throw(Vector2(float(e["x"]), float(e["z"])), Vector2(float(e["vx"]), float(e["vz"])), int(e["p"])))
+	if int(e["p"]) >= 2:                  # 重刀：地上再甩一道
+		for i: int in range(3 if int(e["p"]) == 2 else 5):
+			_stain(float(e["x"]) + signf(float(e["vx"])) * (0.4 + 0.42 * i + _rng.randf_range(-0.1, 0.1)), 0.24 - 0.03 * i, 0.07, 0.8, 4.0)
+
+
+func _dots(list: Array) -> void:
+	for q: Array in list:
+		_parts.append({"x": q[0].x, "z": maxf(q[0].y, 0.02), "vx": q[1].x, "vz": q[1].y, "life": q[3], "r": q[2], "ink": true})
 
 
 func _draw_stains() -> void:
@@ -233,6 +262,7 @@ func _bead(p: Vector2, v: Vector2, r: float, col: Color) -> void:
 func _draw_front() -> void:
 	if foe.has_method("draw_extra"):
 		foe.call("draw_extra", self)          # 子类自己画的东西（飞出去的墨弹、绷直的缆绳……），用 _s / _bead / front 画
+	ink.draw(front, func(q: Vector2) -> Vector2: return _s(q.x, q.y), _ppm, Color(INK, 0.95))
 	for p: Dictionary in _parts:
 		var col: Color = INK if p["ink"] else WATER
 		col.a = 0.95 if p["ink"] else 0.6

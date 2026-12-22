@@ -509,7 +509,7 @@ func _physics_process(delta: float) -> void:
 				if _k1 < 0 and _dummy.hits.size() >= 1:
 					_k1 = _fr
 				if p.swinging and p._move != "zhezhu":
-					_seq.append([p._move, p._mv_tick, Engine.time_scale])
+					_seq.append([p._move, p._mv_tick, 0.05 if p._stop > 0.0 else Engine.time_scale])      # 12-22 新手感的停顿只停主角自己
 				if p.move_log.size() >= 3 and not p.swinging:
 					# 12-21 断水 → 逆鳞 → 折竹 是从一整段连续运动切开的：不顿帧的时候每个物理帧正好往前走一个 tick，
 					# 换招那一下接在上一招判定刚结束的地方、从下一招第 0 帧放（不停一帧、不跳帧）
@@ -648,13 +648,16 @@ func _physics_process(delta: float) -> void:
 					if p._mv_frame >= int(p._mv[p._move]["free"]):
 						_k1 = _fr
 						p.ai_axis = -1.0            # 收招那几帧往回走
-				elif _k1 >= 0 and _fr >= _k1 + 3:
+				elif _k1 >= 0 and _fr < _k1 + 16:
+					if _fr >= _k1 + 2 and not p.swinging:
+						_cnt = 1                    # 12-22 一按方向招就断了；身子先转过去再迈步，所以多等十来帧再看走没走
+				elif _k1 >= 0:
 					var back: bool = false
 					for h: Array in p.hit_log:
 						back = back or int(h[2]) < 0
 					_check(p.move_log == ["duanshui"] and p._mv_face == 1 and not back,
 						"影穿没穿过敌人：收尾按 J 往前出断水，不回马（出过 %s，朝向 %d）" % [str(p.move_log), p._mv_face])
-					_check(not p.swinging and p.velocity.x < 0.0, "收招时按方向：不等收完直接走开（速度 %.0f）" % p.velocity.x)
+					_check(_cnt == 1 and not p.swinging and p.velocity.x < 0.0, "收招时按方向：不等收完直接走开（速度 %.0f）" % p.velocity.x)
 					p.ai_axis = 0.0
 					_next()
 				elif _t > 3.0:

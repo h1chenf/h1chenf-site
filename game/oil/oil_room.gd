@@ -18,6 +18,7 @@ const CraneView: GDScript = preload("res://oil/crane_view.gd")
 const FoeView: GDScript = preload("res://oil/foes/foe_view.gd")     # FOES_BATCH_12_17 洇影批量
 const FoeRoster: GDScript = preload("res://oil/foes/roster.gd")
 const SkillBook: GDScript = preload("res://skill_book.gd")        # 12-22 绑在键上的技能要用哪些图
+const HeroLoco: GDScript = preload("res://hero_loco.gd")
 
 const ART: String = "oil/art/"
 const SW: float = 1920.0
@@ -69,6 +70,8 @@ var root2d: Node2D
 var rains: Array[ColorRect] = []
 var hero: Sprite2D
 var hero_refl: Sprite2D
+var _refl_sheet: ShaderMaterial
+var _refl_loco: ShaderMaterial              # 12-22 走、跑、影穿那套图的倒影
 var slash: Sprite2D
 var crane_view: Node2D                     # 鹤的画面：倒影、地上的墨、鹤本身（front 那层特效另挂在主角后面）
 var line: Line2D
@@ -91,10 +94,13 @@ static func art_list() -> PackedStringArray:
 		names.append("oil/art/crane/" + c)
 	names.append_array(FoeRoster.art_list())
 	names.append_array(SkillBook.oil_art())       # 12-22 绑了键的技能（acts/）
+	names.append_array(HeroLoco.oil_names())      # 12-22 走、跑、停、转身、影穿（loco/）
 	names.append_array(PackedStringArray(["oil/art/painted/far_clean", "oil/art/painted/near_R1", "oil/art/painted/near_R2", "oil/art/painted/ground_strip_R"]))
 	var meta: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://oil/art/hero/hero.json"))
 	if meta is Dictionary:
 		for a: String in (meta as Dictionary)["anims"]:
+			if a in ["walk", "run", "dash"]:
+				continue                          # 12-22 换成 loco/ 里那套了
 			names.append("oil/art/hero/" + a)
 			names.append("oil/art/hero/" + a + "_mask")
 			if bool((meta as Dictionary)["anims"][a].get("fx", false)):
@@ -364,7 +370,10 @@ func _build_2d() -> void:
 	hero_refl.centered = false
 	hero_refl.region_enabled = true
 	hero_refl.flip_v = true
-	hero_refl.material = _refl_mat()
+	_refl_sheet = _refl_mat()
+	_refl_loco = _refl_mat()
+	_refl_loco.shader = preload("res://oil/shaders/loco_reflect.gdshader")
+	hero_refl.material = _refl_sheet
 	root2d.add_child(hero_refl)
 
 	crane_view = CraneView.new()
@@ -446,13 +455,17 @@ func _sync_hero() -> void:
 	if player == null:
 		return
 	var act: Node2D = player.actor
-	if act.pack != null:
+	if act.loco != null:
+		_anim = "loco:" + act.anim
+		act.loco.show_oil(self)                   # 12-22 走、跑、停、转身、影穿（hero_loco.gd）
+	elif act.pack != null:
 		_anim = act.anim
 		act.pack.show_oil(self, act.pose_i)       # 12-22 动作包里的招有自己的图集（act_pack.gd）
 	else:
 		_show_sheet(act)
+	hero_refl.material = _refl_loco if act.loco != null else _refl_sheet
 	var m: ShaderMaterial = hero.material
-	m.set_shader_parameter("light_dir", Vector2(0.35 * float(player.facing), 0.6))    # 精灵左右翻了，光还是从同一边来
+	m.set_shader_parameter("light_dir", Vector2(0.35 * float(act.facing), 0.6))    # 精灵左右翻了，光还是从同一边来
 	var fl: Variant = act.sil.get_shader_parameter("flash")
 	m.set_shader_parameter("flash", float(fl) if fl != null else 0.0)
 	var fc: Variant = act.sil.get_shader_parameter("flash_color")
@@ -505,7 +518,7 @@ func layout_overlay() -> void:
 	var ppm: float = project(B(1, py, 0)).x - o.x
 	_ppm = ppm
 	var s: float = ppm / float(hero_meta["px_per_m"])
-	var face: float = float(player.facing) if player != null else 1.0
+	var face: float = float(player.actor.facing) if player != null else 1.0      # 12-22 画出来的朝向：转身转到一半才翻
 	var hf: Vector2 = project(B(hero_x, py, hero_z))
 	var hr: Vector2 = project(B(hero_x, py, -hero_z))
 	var clip_y: float = project(B(0, S["floor_front_y"], 0)).y

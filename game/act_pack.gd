@@ -4,6 +4,7 @@ extends RefCounted
 ##   像素房间   show_px(actor, i)    actor = hero_actor.gd（平时用 actor.show_pack(包, i)）
 ##   油画房间   show_oil(room, i)    room = oil/oil_room.gd（照抄像素主角时自己会调）
 ## 每帧有自己大小的格子（腾空、横着飞也不浪费显存），所以不放进 hero_sprites.json 那张大图集。
+## 刀脱手的招（飞梭）：飞在外面的刀是同一张图集里的另一格（act.json 的 fly），挂在主角精灵下面跟着放。
 ## 循环动作（act.json 里 loop = true）：frame_at() / adv_at() 直接给“从头到现在一共几个 tick”，圈数在里面算。
 
 const ArtCache: GDScript = preload("res://art_cache.gd")
@@ -68,6 +69,30 @@ func pt(what: String, i: int) -> Vector2:
 	return Vector2(float(a[0]), float(a[1]))
 
 
+## 飞在外面的那把刀：这一帧有就摆上（和主角同一张图、同一个材质），刀在手里就收起来。
+## 招被打断时由技能册统一收（组 act_fly）。
+func _show_fly(host: Sprite2D, s: Dictionary, i: int) -> void:
+	var f: Variant = s["fly"][clampi(i, 0, n - 1)] if s.has("fly") else null
+	var b: Sprite2D = host.get_node_or_null("fly")
+	if f == null:
+		if b != null:
+			b.visible = false
+		return
+	if b == null:
+		b = Sprite2D.new()
+		b.name = "fly"
+		b.centered = false
+		b.region_enabled = true
+		b.use_parent_material = true
+		b.add_to_group("act_fly")
+		host.add_child(b)
+	b.texture = host.texture
+	b.region_rect = Rect2(f[0], f[1], f[2], f[3])
+	b.offset = -Vector2(f[4], f[5])
+	b.show_behind_parent = int(f[6]) == 0
+	b.visible = true
+
+
 func _cell(s: Dictionary, i: int) -> Array:
 	var r: Array = s["rects"][clampi(i, 0, n - 1)]
 	return [Rect2(r[0], r[1], r[2], r[3]), Vector2(r[4], r[5])]
@@ -91,6 +116,7 @@ func show_px(act: Node2D, i: int) -> void:
 		act.use_sheet(_px, float(d["px"]["sheet"][1]))
 	var c: Array = _cell(d["px"], i)
 	act.place(c[0], c[1])
+	_show_fly(act.sprite, d["px"], i)
 
 
 # ---------------- 油画房间 ----------------
@@ -118,6 +144,7 @@ func show_oil(room: Node, i: int) -> void:
 	var m: ShaderMaterial = room.hero.material
 	m.set_shader_parameter("foot_px", r.position + org)
 	m.set_shader_parameter("boil", float(start[clampi(i, 0, n - 1)] / BOIL_TICKS))
+	_show_fly(room.hero, d["oil"], i)
 
 
 func _oil_mat(room: Node) -> ShaderMaterial:

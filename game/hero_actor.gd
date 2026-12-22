@@ -12,6 +12,7 @@ const FX_SHADER: Shader = preload("res://shaders/hero_fx.gdshader")
 
 const HEIGHT_PX: int = 60           # 08 §8-1 已定
 const ANIM_FPS: float = 12.0        # 08 §7.2：12–15 fps 跳帧（暂定）
+const REFL_TOP: float = 24.0        # 12-22 人离地多少像素以后就没有倒影了
 
 var anims: Dictionary = {}          # 动作名 → {row_y, frame_w, frame_h, origin, frames, loop, events...}
 var sprite: Sprite2D
@@ -27,10 +28,12 @@ var fps_scale: float = 1.0
 var finished: bool = false          # 不循环的动作播完了（停在最后一帧）
 var packs: Dictionary = {}          # 12-22 招名 → 动作包（act_pack.gd）：这些招不在大图集里，有自己的图
 var pack: RefCounted = null         # 现在放的是哪个动作包；null = 放的是大图集里的动作
+var loco: RefCounted = null         # 12-22 现在画的是基础动作（hero_loco.gd 自己的图）；null = 不是
 var _base: Array = []               # 大图集的四张图 [颜色, 法线, 遮罩, 刀光] 和高
 var _base_h: float = 1.0
 var _accum: float = 0.0
 var _refl: ShaderMaterial
+var _up: float = 0.0                # 12-22 现在离地多少像素
 var _sheet_h: float = 1.0
 var _lamp_dir: Vector2 = Vector2.ZERO
 var _lamp_strength: float = 0.0
@@ -135,7 +138,7 @@ func set_flash(on: bool, c: Color = Color(1.0, 0.86, 0.44)) -> void:
 func play(name: String, restart: bool = false) -> void:
 	if not anims.has(name):
 		return
-	if name == anim and not restart:
+	if name == anim and not restart and loco == null:
 		return
 	anim = name
 	pose_i = 0
@@ -163,12 +166,21 @@ func place(rect: Rect2, org: Vector2) -> void:
 	reflection.offset = -org
 	fx.region_rect = rect
 	fx.offset = -org
-	_refl.set_shader_parameter("foot_v", (rect.position.y + org.y) / _sheet_h)
+	_refl.set_shader_parameter("foot_v", (rect.position.y + org.y + _up) / _sheet_h)
+
+
+## 12-22 离地 h 像素：倒影照着地面翻过来，人越高它越往下、越淡（三级硬台阶），够高了就没有。
+func set_height(h: float) -> void:
+	_up = h
+	reflection.visible = h < REFL_TOP
+	reflection.position.y = h * 1.45
+	reflection.modulate.a = ceilf(3.0 * (1.0 - minf(h / REFL_TOP, 0.99))) / 3.0
 
 
 ## 放动作包里的第 i 帧（绑到键上的技能；别的动作烘成同一种包也用它）。
 func show_pack(a: RefCounted, i: int) -> void:
 	pack = a
+	loco = null
 	anim = "act:" + a.name
 	finished = false
 	frozen_pose = i
@@ -176,11 +188,23 @@ func show_pack(a: RefCounted, i: int) -> void:
 	a.show_px(self, i)
 
 
+## 12-22 走、跑、停、转身、影穿、起跳落地：画基础动作现在这一格。anim 还是报 idle / walk / run / dash / jump_up / jump_top / fall / land 这几个老名字。
+func show_loco(l: RefCounted) -> void:
+	loco = l
+	pack = null
+	anim = l.kind()
+	finished = false
+	frozen_pose = 0
+	pose_i = 0
+	l.show_px(self)
+
+
 func _show() -> void:
 	if sprite == null or not anims.has(anim):
 		return
-	if pack != null:                        # 从动作包回到大图集
+	if pack != null or loco != null:        # 从动作包、基础动作回到大图集
 		pack = null
+		loco = null
 		use_sheet(_base, _base_h)
 	var a: Dictionary = anims[anim]
 	var n: int = int(a["frames"])
@@ -207,7 +231,7 @@ func show_frame(name: String, i: int) -> void:
 		return
 	if not anims.has(name):
 		return
-	if anim != name:
+	if anim != name or loco != null:
 		anim = name
 		_accum = 0.0
 		finished = false

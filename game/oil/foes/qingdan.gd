@@ -116,6 +116,23 @@ func take_hit(dmg: float, dir: int, crit: bool) -> void:
 		since_swap = 99                      # 进二阶段：下一个动作先换秤，以后每招都换
 
 
+## 12-22 新手感：砍中中脊照旧打断换秤；失衡攒满也是歪担倒地
+func _react(dir: int, front: bool = false) -> void:
+	if _break_pending:
+		body.struck(dir, true)
+		_on_hit(dir, false)
+		body.broken = 1.8
+		return
+	super._react(dir, front)
+
+
+func _on_break() -> void:
+	stats["breaks"] += 1
+	_hold_t = 0.0
+	_play("break", "break")
+	body.broken = 2.4                        # 图里第 29 帧才直起腰
+
+
 func _on_hit(dir: int, crit: bool) -> void:
 	if _break_pending:
 		_break_pending = false
