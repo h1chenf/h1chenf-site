@@ -294,6 +294,87 @@ class Land(Air):
         return self.gap * max(0.0, 1.0 - t)
 
 
+# ================================================================ 半空掉头
+class Spin(Air):
+    """腾空的带子放到第 k0 格时掉头：人绕着自己转半圈，n 个 tick 转完，这中间带子照样往下放。sg = 往哪边转（1 = 背对镜头转过去，-1 = 正对镜头）。
+    转完以后剪影和“镜像的带子第 k0 + n 格”一模一样（只是刀从身子这边到了那边），所以游戏里转完就换成镜像，看不出来。
+    头先看过去，肩膀跟上，再到胯；转到一半手脚往里收一点，收着才转得快。
+    strip 也可以是别的半空的段（往身后影穿：一边掠出去一边转）：src = (它是从哪一段, 第几格接进来的)，vel = 根怎么走（朝原来那边为正）。"""
+
+    LEAD, TUCK = dict(look=42.0, twist=16.0), 0.30
+
+    def __init__(self, man, name, strip, k0, n, sg, src=None, vel=None):
+        self.strip, self.k0, self.sg = strip, float(k0), sg
+        a, pa = src or (strip, float(k0))
+        v = a.speed(pa) / PX
+        Seq.__init__(self, man, name, n, a, pa, strip, float(k0 + n), vel or [(0, v), (n * 0.5, 0.0), (n, -v)], yaw=[(0, 0, 0), (n * 0.5, 96 * sg), (n, 180 * sg, 0)])
+        self.world = False
+        self.off_z = strip.rise(self.k0)
+
+    def rise(self, t):
+        return self.strip.rise(self.k0 + t) - self.off_z
+
+    def ground(self, t):
+        return -99.0
+
+    def w(self, t, at=0.5):
+        """转到一半最大、两头是 0 的一个包。at = 最大的时候在哪。"""
+        u = min(max(t / self.n, 0.0), 1.0)
+        u = u ** (math.log(0.5) / math.log(at))
+        return math.sin(math.pi * u) ** 2
+
+    def pose(self, t):
+        key = round(t, 4)
+        if key in self.pose_c:
+            return self.pose_c[key]
+        p = {k: np.array(v, float) for k, v in self.strip.pose(self.k0 + t).items()}
+        p["look"][0] += self.sg * self.LEAD["look"] * self.w(t, 0.36)
+        p["tor"][2] += self.sg * self.LEAD["twist"] * self.w(t, 0.42)
+        w = self.w(t)
+        p["armL"][0] += (20.0 - p["armL"][0]) * 0.35 * w         # 左手收到身前
+        p["armL"][1] *= 1 - 0.35 * w
+        p["armL"][2] += 22.0 * w
+        self.pose_c[key] = p
+        return p
+
+    def foot_at(self, sd, t):
+        k, a = self.m.k, np.array(self.strip.leg(sd, self.k0 + t)["ang"], float)
+        w = self.w(t) * self.TUCK
+        m = np.mean([self.strip.leg(q, self.k0 + t)["ang"][0] for q in "RL"])
+        kn = a[2] + 14.0 * w
+        a = np.array([a[0] + (m - a[0]) * w, a[1], kn, a[3] + (a[0] + (m - a[0]) * w - kn) - (a[0] - a[2])])      # 绷脚的角度不变
+        yw = self.yaw(t) + TOE * SIDE[sd]
+        F, H = LO.rz(self.yaw(t)), self._hip(sd, t)
+        A, pole = k.leg_pos(sd, H, F, *a[:3])
+        return dict(ank=A, foot=k.foot_rot(np.eye(3), yw, a[3]), pole=pole, on=False, ball=A[:2].copy(), ang=a, over=0.0, yaw=yw)
+
+    def raw(self, t):
+        legs = {sd: self.foot_at(sd, t) for sd in "RL"}
+        c = self.m.control(self.pose(t), legs, self.at_root(t), self.yaw(t), False, -99.0)
+        c["st"] = {q: dict(on=False, ball=legs[q]["ball"], pitch=float(legs[q]["ang"][3])) for q in "RL"}
+        c["root"], c["phi"], c["over"] = self.root(t), t, {q: 0.0 for q in "RL"}
+        return self.m.solve(c)
+
+    def zw(self, t):
+        return float(self.strip.pose(self.k0 + t)["pel"][2]) + self.rise(t)
+
+    def build(self, settle=4):
+        ts = range(self.n + 1)
+        sts = [self.raw(float(t)) for t in ts]
+        roots = [self.at_root(float(t)) for t in ts]
+        s, k = self.a, self.pa
+        back = -X * s.speed(k) - Z * climb(s, k)
+        drift = [self.drift(-1.0)] + [self.drift(float(t)) for t in ts]
+        nd = LO.simulate(self.m, sts, roots, init=(s.cloth(k - 1), roots[0] + back, s.cloth(k)), drift=drift, **{q: v for q, v in self.strip.cloth_kw.items() if q != "drift"})
+        end = self.strip.cloth(self.k0 + self.n) * np.array([-1.0, -1.0, 1.0])      # 转了半圈
+        for j, (st, x) in enumerate(zip(sts, roots)):
+            w = LO.smooth((j - (self.n - settle)) / settle)
+            nd[j] = nd[j] + (end - nd[-1]) * w if j < self.n else end
+            LO.orient(self.m, st, nd[j], x)
+        self.frames, self.roots, self.nodes = sts, [self.root(float(t)) for t in ts], nd
+        return self
+
+
 class Jumps:
     """全套起跳、腾空、落地。S = loco.Set。"""
 
@@ -467,11 +548,18 @@ class Jumps:
     leap_stand, hop_walk, hop_run, leap_run, leap_walk = (
         (lambda f: lambda self: self.once(f, getattr(self, "_" + f)))(f) for f in ("leap_stand", "hop_walk", "hop_run", "leap_run", "leap_walk"))
 
+    # ---- 半空掉头 ----
+    SPIN_K = (6, 9, 12, 18, 24, 30, 36)                         # 带子放到第几格的时候掉头：隔六格做一个，差的那两三格看不出来；刚离地时腿收得快，密一点
+
+    def spins(self):
+        """往哪边转看刀：跳的刀在身前，正对镜头转；跨的刀拖在身后，背对镜头转。这样刀一直从镜头这一侧扫过去，看得见。"""
+        return [Spin(self.m, "%s转%d" % (st.name, k), st, k, n, sg).build() for st, n, sg in ((self.hop, 8, -1), (self.leap, 9, 1)) for k in self.SPIN_K]
+
     # ---- 半空的影穿：闪进去、闪完接着往下落 ----
-    def dash_in(self, strip, k):
+    def dash_in(self, strip, k, n=4):
         """腾空的第 k 格按了影穿：人放平，四个 tick 接进掠出去的那一格。半空里影穿不往下掉，根的高度不变。"""
         D = self.S.dodge_s
-        n, T1 = 4, self.DASH_AT + 4.0
+        T1 = self.DASH_AT + n
         s = Air(self.m, "%s闪%d" % (strip.name, k), n, strip, float(k), D, T1, [(0, max(strip.speed(k) / PX, 0.6)), (1, 5.4), (2, 7.4), (n, 7.0)], inert={"*": n}, turn_bl=under(self.S, strip, float(k), D, T1))
         e = 0.25
         z = lambda t: float(strip.pose(k + t)["pel"][2])
@@ -488,6 +576,14 @@ class Jumps:
         return s
 
     DASH_AT = 4.0                                               # 接进影穿的第 4 + 4 = 8 格：人已经掠出去、放平了
+
+    def dash_back(self, strip, k):
+        """半空里往身后影穿：一边往回掠，一边把身子拧过去（背对镜头转，刀顺势甩到身后），拧完人也放平了。"""
+        n = 5
+        s = Spin(self.m, "%s反闪%d" % (strip.name, k), self.dash_in(strip, k, n), 0, n, 1, (strip, float(k)), [(0, strip.speed(k) / PX), (1, -3.4), (2, -6.8), (3, -7.4), (n, -7.0)])
+        s.build()
+        s.into = self.DASH_AT + n
+        return s
 
     def dash_out(self):
         """半空影穿掠完：人从放平的样子直起来，右脚往下伸，接进跨的下落那半。"""
@@ -535,9 +631,17 @@ class Jumps:
         # 刚落地又跳、刚起步就跳、转过来还没跑开就跳
         add("落站跳", self.hop_stand(), 5.0, self.hop, both=True)
         add("落站跳1", self.hop_stand(), 1.0, self.hop, both=True)
+        add("落站跨1", self.hop_stand(), 1.0, self.leap, vx=2.5, lead="L")
+        add("落站跨", self.hop_stand(), 5.0, self.leap, vx=2.5, lead="L")
         add("重落站跳1", self.hop_stand(True), 1.0, self.hop, both=True)
+        add("重落站跨", self.hop_stand(True), 7.0, self.leap, vx=2.5, lead="L")
+        add("跨落站跳1", self.leap_stand(), 1.0, self.hop, both=True)
+        add("跨落站跳", self.leap_stand(), 9.0, self.hop, both=True)
+        add("跨落站跨", self.leap_stand(), 9.0, self.leap, vx=2.5, lead="L")
+        add("跨落跑跨1", self.leap_run(), 1.0, self.leap, vx=2.5)
         add("跨落跑跨", self.leap_run(), 4.0, self.leap, vx=2.5)
         add("跳落跑跨", self.hop_run(), 5.0, self.leap, vx=2.5, lead="L")
+        add("跳落走跳", self.hop_walk(), 5.0, self.hop, vx=S.walk.v / PX)
         add("起步跑跨", B(S.start_run()), 6.0, self.leap, vx=2.5)
         add("影穿接跑跨", B(S.dodge_run()), 6.0, self.leap, vx=2.5)
         for N in "RL":

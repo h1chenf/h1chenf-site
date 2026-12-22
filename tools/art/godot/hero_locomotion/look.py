@@ -2,6 +2,7 @@
 
     python look.py 输出目录 房间 "剧本" [--x 起点] [--range 40-60] [--every 4] [--cols 6] [--scale 1]
     python look.py 输出目录 --again --range 40-60 --every 1        # 截过了，只换个拼法
+    加 --only：只截 --range、--every 点到的那几格，别的 tick 照走但不画，油画房间快好几倍（之后换拼法要重截）
 
   房间：luobiying、kaichang（像素房间） / canting（油画房间）。
   剧本：逗号隔开的“几个 tick 方向 跑不跑 按键”，按键在这一段开头按：k 影穿、j 刀、w 跳、l 架刀、- 没有。
@@ -35,7 +36,9 @@ def godot():
 
 def shoot(a):
     cmd = ["xvfb-run", "-a", "-s", "-screen 0 1920x1080x24", godot(), "--path", a.game, "--rendering-driver", "opengl3", "--audio-driver", "Dummy",
-           "--fixed-fps", "60", "--script", os.path.join(HERE, "shoot.gd"), "--", os.path.abspath(a.out), a.room, a.script] + ([str(a.x)] if a.x is not None else [])
+           "--fixed-fps", "60", "--script", os.path.join(HERE, "shoot.gd"), "--", os.path.abspath(a.out), a.room, a.script, str(a.x) if a.x is not None else "-"]
+    if a.only:
+        cmd += (a.range or "0-100000").split("-") + [str(a.every)]
     r = subprocess.run(cmd, capture_output=True, text=True, errors="replace")
     bad = [s for s in (r.stdout + r.stderr).split("\n") if "SCRIPT ERROR" in s or "Parse Error" in s or "SHADER ERROR" in s]
     if bad or not os.path.exists(os.path.join(a.out, "log.txt")):
@@ -50,7 +53,8 @@ def sheet(a):
         q = line.split()
         if len(q) >= 3:
             what[int(q[0])] = "%s %s %s" % tuple(q[:3])
-    ticks = [t for t in sorted(what) if lo <= t <= hi][::a.every]
+    ticks = [t for t in sorted(what) if lo <= t <= hi]
+    ticks = ticks if a.only else ticks[::a.every]
     font = ImageFont.truetype(FONT, 12) if os.path.exists(FONT) else ImageFont.load_default()
     cells = []
     for t in ticks:
@@ -77,6 +81,7 @@ if __name__ == "__main__":
     ap.add_argument("--again", action="store_true", help="不重新截，只重新拼")
     ap.add_argument("--range", default="", help="只要第几到第几个 tick，如 40-60")
     ap.add_argument("--every", type=int, default=4)
+    ap.add_argument("--only", action="store_true", help="只截要看的那几格")
     ap.add_argument("--cols", type=int, default=6)
     ap.add_argument("--scale", type=float, default=1.0)
     a = ap.parse_args()

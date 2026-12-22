@@ -85,6 +85,8 @@ const TICK: float = 60.0                    # 设计稿的帧数表按 60 fps �
 ## 补了过程图以后，一大步本来就分到了几帧里（12-17 是头一个 tick 走掉六七成，看着像瞬移）
 const RIPOSTE_MULT: float = 1.5             # 架住后的反击（穿林）
 const PLUNGE_MULT: float = 1.0              # 断岳的倍数已经写在 BLADE 里
+const JUMP_EARLY: float = 0.1               # 12-22 落地前多久按的跳也算数（秒）
+const LOOK: int = 14                        # 12-22 往下掉的时候往前看几个 tick：地快到了，腿先伸下去
 const MAX_HP: Array[int] = [3, 4]
 const STAGE_NAMES: Array[String] = ["裸影", "缝腕"]
 
@@ -139,6 +141,7 @@ var _mv_seg: int = 0                        # 踏云：0 = 第一刀，1 = 第�
 var _hang_t: float = 0.0                    # 踏云砍中后的滞空还剩多久
 var _dash_out: float = 0.0                  # 半空里影穿完，惯性还收多久（地上的刹车起身在动作里）
 var _jumping: bool = false                  # 起跳了还没落地
+var _jump_buf: float = 0.0                  # 12-22 落地前提前按的跳，记这么久
 var _dash_atk_t: float = 0.0                # 影穿收尾后还能接回马的时间
 var _dodge_dir: int = 1                     # 12-18 这次影穿往哪边穿
 var _dodge_seen: Dictionary = {}            # 12-18 影穿起步时附近每个敌人在哪边：实例 id → +1 前面 / -1 后面（按影穿方向）
@@ -148,7 +151,7 @@ var _air_used: bool = false                 # 这次腾空已经出过踏云
 var _combo_queued: bool = false             # 这一招里又按过 J
 var _parry_out: float = 0.0                 # 收刀那两拍
 var _air_t: float = 0.0                     # 离地多久了
-var _land_t: float = 0.0                    # 落地缓冲的姿势还剩多久
+var _land_t: float = 0.0                    # >0：空中的招（踏云）刚落到地上，下一帧从落地那几段接起
 var _hurt_anim: String = "hurt"
 var _fx_node: Node2D
 
@@ -335,8 +338,15 @@ func do_jump() -> void:
 	if is_on_floor() or _coyote > 0.0:
 		velocity.y = -jump_speed
 		_coyote = 0.0
+		_jump_buf = 0.0
 		_jumping = true
-		_leave_loco()
+		var a: float = _axis()
+		var drawn: int = actor.facing
+		if a != 0.0:
+			_set_facing(int(signf(a)))
+		loco.jump(a != 0.0 and _wants_run(a), facing, actor.anim, actor.pose_i, drawn)     # 12-22 脚蹬在地上推出去，不是凭空弹起来
+	else:
+		_jump_buf = JUMP_EARLY          # 12-22 落地前一点点就按了：记住，脚一沾地就跳
 
 
 func do_attack() -> void:
@@ -535,6 +545,11 @@ func do_dodge() -> void:
 	var a: float = _axis()
 	if a != 0.0:
 		facing = int(signf(a))      # 往身后闪：身子由动作转过去，不当场翻过来
+	if loco.planted():              # 12-22 刚按了跳、脚还没离地就影穿：贴着地闪出去
+		floor_snap_length = 20.0
+		apply_floor_snap()
+		floor_snap_length = 6.0
+		_jumping = false
 	loco.dodge(facing)
 	# 12-18 记下起步时附近的敌人在哪边：收尾时它到了身后，J 才是回马
 	_dodge_dir = facing
@@ -580,15 +595,18 @@ func _set_facing(f: int) -> void:
 
 # ---------------- 走、跑、停、转身、影穿（12-22） ----------------
 
-## 现在身子归基础动作管：站在地上，没在出招、架刀、受击；影穿（半空里也算）全归它。
+## 现在身子归基础动作管：站在地上，没在出招、架刀、受击；影穿（半空里也算）全归它。跳起来、往下掉的时候见 _aloft。
 func _on_foot(a: float) -> bool:
 	if swinging or _parry_pose > 0.0 or _hurt_t > 0.0 or _dash_out > 0.0 or (_parry_out > 0.0 and a == 0.0):
 		return false
-	if _dodge_t >= 0.0:
-		return true
-	if _jumping or (not is_on_floor() and _air_t >= 0.06):
+	return _dodge_t >= 0.0 or not (_jumping or (not is_on_floor() and _air_t >= 0.06))
+
+
+## 12-22 人在半空，没在出招、受击、影穿：起跳、腾空、下落也归基础动作管（走多快、掉多快还在下面算）。
+func _aloft() -> bool:
+	if swinging or _parry_pose > 0.0 or _hurt_t > 0.0 or _dodge_t >= 0.0:
 		return false
-	return not (_land_t > 0.0 and a == 0.0)     # 落地缓冲还是原来那几张
+	return _jumping or (not is_on_floor() and _air_t >= 0.06)
 
 
 ## 这一个物理帧往前走多快（px/s）。归基础动作管：动作里这一格走了多少就是多少；不归它管：左右键直接给速度。
@@ -596,16 +614,16 @@ func _walk(a: float, delta: float) -> float:
 	if _hurt_t <= 0.0 and (a != 0.0 or _dodge_t < 0.0):     # 影穿半路松一下方向键，连点出来的“跑”还留着
 		running = _wants_run(a)
 	if not _on_foot(a):
-		_leave_loco()
+		if not _aloft():
+			_leave_loco()
 		return a * (run_speed if running else walk_speed)
 	var dir: int = int(signf(a))
 	if _dodge_t < 0.0 and dir != 0 and _wall_ahead(dir):
 		dir = 0                                 # 顶着墙：站住，不在原地蹬腿
 	var air: bool = _dodge_t >= 0.0 and not test_move(global_transform, Vector2(0.0, 4.0))
 	if not loco.active:
-		var landing: bool = actor.anim in ["jump_up", "jump_top", "fall", "land"] and absf(velocity.x) > 40.0 and velocity.x * a > 0.0
+		loco.enter(actor.anim, actor.pose_i, actor.facing, dir, running, facing, _land_t > 0.0, air)
 		_land_t = 0.0
-		loco.enter(actor.anim, actor.pose_i, actor.facing, dir, running, facing, landing, air)
 	if dir == 0 and loco.ask == 0:
 		loco.look = facing                      # 点一下反方向：身子也转过去
 	var dx: float = loco.step(dir, running, delta, not air)
@@ -613,6 +631,52 @@ func _walk(a: float, delta: float) -> float:
 		actor.set_facing(loco.face)
 	var up: float = -get_floor_normal().y if is_on_floor() else 1.0
 	return dx / maxf(delta, 0.0001) / maxf(up, 0.5)     # 石阶上（斜面）：横着挪的还是动作里那么多，脚不滑
+
+
+## 12-22 半空里每个物理帧（挪完以后）：放哪一格；脚沾地的那一帧接上落地。
+func _fly(delta: float) -> void:
+	if _aloft():
+		if not loco.active:
+			loco.fall(actor.anim, actor.pose_i, actor.facing)
+		loco.fly(velocity.y, jump_speed, _ground_in(), facing, delta)
+	elif loco.active and loco.flying and is_on_floor():
+		var a: float = 0.0 if _hurt_t > 0.0 else _axis()
+		_dash_out = 0.0                     # 半空里闪完落到地上：马上能动
+		if a != 0.0:
+			facing = int(signf(a))
+			running = _wants_run(a)
+		loco.touch(int(signf(a)), running, facing)
+	else:
+		return
+	if actor.facing != loco.face:
+		actor.set_facing(loco.face)
+	actor.position.x = loco.draw_x(position.x) - position.x
+
+
+## 照现在这样掉下去，再过几个 tick 脚沾地。最多往前看 LOOK 个 tick，看不到 = -1。
+func _ground_in() -> float:
+	if velocity.y < -140.0:
+		return -1.0
+	var space: PhysicsDirectSpaceState2D = get_world_2d().direct_space_state
+	var ray: PhysicsRayQueryParameters2D = PhysicsRayQueryParameters2D.create(Vector2.ZERO, Vector2.ZERO, collision_mask, [get_rid()])
+	var q: Vector2 = global_position
+	var v: Vector2 = velocity
+	for i: int in range(LOOK):
+		v.y = minf(v.y + gravity / TICK, 520.0)
+		ray.from = q - Vector2(0.0, 8.0)
+		ray.to = q + v / TICK
+		var hit: Dictionary = space.intersect_ray(ray)
+		if not hit.is_empty():
+			return float(i) + clampf((hit["position"].y - q.y) / maxf(ray.to.y - q.y, 0.1), 0.0, 1.0)
+		q = ray.to
+	return -1.0
+
+
+## 离脚下的地多高（像素）；40 以上都算 99。
+func _height() -> float:
+	var ray: PhysicsRayQueryParameters2D = PhysicsRayQueryParameters2D.create(global_position - Vector2(0.0, 8.0), global_position + Vector2(0.0, 40.0), collision_mask, [get_rid()])
+	var hit: Dictionary = get_world_2d().direct_space_state.intersect_ray(ray)
+	return 99.0 if hit.is_empty() else maxf(hit["position"].y - global_position.y, 0.0)
 
 
 func _wall_ahead(dir: int) -> bool:
@@ -636,6 +700,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if _in_recovery() and _axis() != 0.0:
 		_end_move()                         # 12-18 收招那几帧按方向：直接走开
+	if _jump_buf > 0.0 and is_on_floor():
+		do_jump()
 	_step_move(delta)
 	var a: float = _axis()
 	# 出招时不能走（踏云在空中还能左右带一点）
@@ -662,7 +728,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity.x = vx + _push_v + _mv_vx
 		if is_on_floor():
-			_coyote = coyote_time
+			_coyote = 0.0 if _jumping else coyote_time      # 12-22 起跳那一帧脚还算在地上：不清掉的话，0.09 秒里再按一下会在半空又跳一次
 			velocity.y = maxf(velocity.y, 0.0) if velocity.y > 0.0 else velocity.y
 		else:
 			_coyote -= delta
@@ -671,14 +737,17 @@ func _physics_process(delta: float) -> void:
 			else:
 				velocity.y = minf(velocity.y + gravity * delta, 520.0)
 	move_and_slide()
+	if _dodge_t >= 0.0 and not is_on_floor() and not loco.aloft():
+		apply_floor_snap()                  # 12-22 离地三四个像素就影穿：也当贴着地闪，脚落回地上
 	# 节点位置保持浮点（物理要用），只有画出来的角色贴整数像素
 	actor.position = position.round() - position
-	if loco.active:
+	if loco.active and not loco.flying:
 		actor.position.x = loco.draw_x(position.x) - position.x     # 踩着地的脚钉在同一列像素上
 	if is_on_floor() and velocity.y >= 0.0:
 		_jumping = false
 	if a != 0.0 and _dodge_t < 0.0 and not swinging:
 		_set_facing(int(signf(a)))
+	_fly(delta)
 	if is_on_floor():
 		_air_used = false
 		if swinging and _move == "duanyue" and _mv_frame < _at("duanyue", "抡"):
@@ -723,6 +792,7 @@ func _tick(delta: float) -> void:
 	_dash_atk_t = maxf(_dash_atk_t - delta, 0.0)
 	_riposte_t = maxf(_riposte_t - delta, 0.0)
 	_atk_buffer = maxf(_atk_buffer - delta, 0.0)
+	_jump_buf = maxf(_jump_buf - delta, 0.0)
 	_hurt_t = maxf(_hurt_t - delta, 0.0)
 	_invuln = maxf(_invuln - delta, 0.0)
 	_flash_t = maxf(_flash_t - delta, 0.0)
@@ -764,7 +834,7 @@ func _update_lamp() -> void:
 func _pose(a: float) -> void:
 	var on_floor: bool = is_on_floor()
 	_air_t = 0.0 if on_floor else _air_t + get_physics_process_delta_time()
-	actor.reflection.visible = on_floor or _air_t < 0.06
+	actor.set_height(0.0 if on_floor else _height())
 	actor.fx.visible = swinging
 	if swinging:
 		return                          # 九招的帧由 _step_move 按 tick 翻
@@ -785,26 +855,10 @@ func _pose(a: float) -> void:
 		actor._show()
 		return
 	if loco.active:
-		actor.show_loco(loco)               # 走、跑、停、转身、影穿
+		actor.show_loco(loco)               # 走、跑、停、转身、影穿、起跳、腾空、落地
 		return
-	actor.frozen_pose = -1
 	actor.fps_scale = 1.0
-	if not on_floor and (_air_t >= 0.06 or _jumping):
-		# 起跳 / 滞空 / 下落（台阶上一两帧的离地不算）
-		if velocity.y < -140.0:
-			actor.play("jump_up")
-		elif velocity.y < 120.0:
-			actor.play("jump_top")
-		else:
-			actor.play("fall")
-		_land_t = 0.2 if _air_t > 0.22 else 0.0
-		return
-	if _land_t > 0.0 and a == 0.0:
-		actor.fps_scale = 1.3
-		actor.play("land")
-		return
-	_land_t = 0.0
-	actor.frozen_pose = actor.pose_i        # 刚收招、刚落地的这一帧：先停在这一张，下一个物理帧由 _walk 接过去
+	actor.frozen_pose = actor.pose_i        # 刚收招的这一帧：先停在这一张，下一个物理帧由 _walk 或 _fly 接过去
 
 
 # ---------------- 打人 ----------------
@@ -1061,6 +1115,7 @@ func respawn(at: Vector2, new_stage: int) -> void:
 	_leave_loco()
 	loco.ask = 0
 	_jumping = false
+	_jump_buf = 0.0
 	_dash_out = 0.0
 	_atk_buffer = 0.0
 	actor.frozen_pose = -1

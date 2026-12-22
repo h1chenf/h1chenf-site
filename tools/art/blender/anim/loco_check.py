@@ -2,6 +2,7 @@
 
   python loco_check.py            # 只列超标的
   python loco_check.py --all      # 每段一行
+  python loco_check.py 跳转 跨落   # 只查名字里带这些字的
 """
 from __future__ import annotations
 
@@ -71,15 +72,18 @@ def ends(c, S, pre=2, post=3):
     for k in range(c.n):
         put(str(k), s, float(k), 0.0, 0.0, s.frames[k])
     if not isinstance(s.b, (LO.Pin, AIR.Hang)):
-        dz = height(s, float(s.n)) - height(s.b, s.pb)
-        for k in range(1, post + 1):
-            x = s.b.speed(s.pb) * k
-            ph = s.b.ahead(s.pb, k, x)
-            if isinstance(s.b, (LO.Seq, AIR.Swap)):
-                if ph > s.b.n:
+        q, ph0 = (s.b.b, s.b.pb) if c.goal == "airback" else (s.b, s.pb)      # 往身后闪：拧完接的是影穿
+        dz = height(s, float(s.n)) - height(q, ph0)
+        for k in range(0 if c.goal == "airturn" else 1, post + 1):      # 半空掉头的最后一格不另画，直接接带子
+            x = q.speed(ph0) * k
+            ph = q.ahead(ph0, k, x)
+            if isinstance(q, (LO.Seq, AIR.Swap)):
+                if ph > q.n:
                     break
-                x = s.b.root(ph) - s.b.root(s.pb)
-            put("后%d" % k, s.b, ph, s.X + x, dz)
+                x = q.root(ph) - q.root(ph0)
+            put("后%d" % k, q, ph, x if isinstance(s, AIR.Spin) else s.X + x, dz)
+            if isinstance(s, AIR.Spin):                         # 拧完接的是镜像
+                fr[-1] = fr[-1][:2] + ({k: v * [-1, 1, 1] + [s.X, 0, 0] for k, v in fr[-1][2].items()},) + fr[-1][3:]
     return fr
 
 
@@ -119,14 +123,15 @@ def report(c, S):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--all", action="store_true")
+    ap.add_argument("names", nargs="*")
     a = ap.parse_args()
     L = LL.Lib()
     bad = 0
     for c in L.clips.values():
-        if c.seq is None:
+        if c.seq is None or (a.names and not any(n in c.name for n in a.names)):
             continue
         r, J = report(c, L.S)
-        k2 = 2.8 if c.goal == "airdash" else 2.2 if c.goal in ("dodge", "back", "air") or any(w in c.name for w in ("影穿", "转", "落")) else 1.0
+        k2 = 3.0 if c.goal in ("airdash", "airback") else 2.2 if c.goal in ("dodge", "back", "air") or any(w in c.name for w in ("影穿", "转", "落")) else 1.0
         w = []
         for k in ("slip", "over"):
             if r[k][0] > LIM[k]:

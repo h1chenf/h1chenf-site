@@ -1,6 +1,6 @@
 extends SceneTree
 ## 云端看游戏里的真画面用（不进游戏）。平时用 look.py 叫它，截完顺手拼成逐格图。单独跑：
-##   xvfb-run -a -s "-screen 0 1920x1080x24" godot --path 工程 --rendering-driver opengl3 --audio-driver Dummy --fixed-fps 60 --script shoot.gd -- 输出目录 房间 剧本 [起点 x]
+##   xvfb-run -a -s "-screen 0 1920x1080x24" godot --path 工程 --rendering-driver opengl3 --audio-driver Dummy --fixed-fps 60 --script shoot.gd -- 输出目录 房间 剧本 [起点 x 或 -] [从第几个 tick 到第几个 隔几个截一张]
 ## 房间：luobiying（像素） / kaichang（像素） / canting（油画）。
 ## 剧本：逗号隔开的“tick 数 方向 跑不跑 按键”，按键在这一段开头按：k 影穿、j 刀、w 跳、l 架刀、- 没有。例：10 0 0 -,50 1 1 -,40 0 0 -,30 1 1 k
 ## 每个 tick 存一张主角周围的画面（像素房间 200×112，油画房间 720×420），文件名 = 第几个 tick；同时记下放的是哪一段第几格。
@@ -48,7 +48,7 @@ func _process(_d: float) -> bool:
 			main.enemy.passive = true
 		for f: Node2D in main.room.foes:
 			f.passive = true
-		p.position = Vector2(float(a[3]) if a.size() > 3 else {"luobiying": 3700.0, "canting": 4860.0, "kaichang": 1000.0}[a[1]], 299.0 if a[1] == "kaichang" else 329.0)
+		p.position = Vector2(float(a[3]) if a.size() > 3 and a[3] != "-" else {"luobiying": 3700.0, "canting": 4860.0, "kaichang": 1000.0}[a[1]], 299.0 if a[1] == "kaichang" else 329.0)
 		p.velocity = Vector2.ZERO
 		main._place_camera(true)
 		step = 1
@@ -81,6 +81,8 @@ func _process(_d: float) -> bool:
 
 
 func _snap(t: int) -> void:
+	if a.size() > 6 and (t < int(a[4]) or t > int(a[5]) or (t - int(a[4])) % int(a[6]) != 0):
+		return
 	RenderingServer.force_draw(false, 1.0 / 60.0)
 	var img: Image = main.view_canvas().get_texture().get_image()
 	var at: Vector2

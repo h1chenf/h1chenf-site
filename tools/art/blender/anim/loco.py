@@ -1672,6 +1672,21 @@ class Set:
         s.build()
         return s
 
+    def turn_from(self, A, t0, name, n=8):
+        """刚落地、人还蹲着就往回按：不等站直，腿往上撑的同时就拧过去，到共用的“转到一半”。A = 落地站住的那几段（右脚已经踩住了）。"""
+        ref, F = self.turn_idle(), IDLE_FEET["R"]["ball"]
+        g, o, tb = A.leg("R", t0), A.leg("L", t0), self._down(ref.pose(ref.n)["bl"][0]) - self._down(A.pose(t0)["bl"][0]) + A.pose(t0)["bl"][0] - ref.pose(ref.n)["bl"][0]
+        X0 = g["ball"][0] - F[0]                                # 右脚钉着不动：转到一半时根在它后面多远，和站着转身一样
+        s = Seq(self.m, name, n, A, t0, ref, float(ref.n), [(0, A.speed(t0) / PX), (n, 0.0)], dist=X0 / PX, turn_bl=tb, yaw=[(0, 0, 0), (n - 4.8, 15), (n, 90, self.SPIN)],
+                inert={"*": n, "look": n * 0.6})
+        s.foot["R"].on_a(n, [(2.5, -9), (n, -10, 0)], yaw=[(2, 6), (n, 68, 12)])
+        if o["on"]:
+            s.foot["L"].on_a(1.2, [(1.2, min(o["ang"][3], -8) - 6, -7)])
+        s.foot["L"].arc(n - 1.0, [(n * 0.52, -0.12, 0.045, -22, 0.0)]).on(n, (X0 - F[0], F[1]), [(n - 1.0, -8, 4), (n, -5, 3)], yaw=[(n - 1.0, 104, 6), (n, 110, 6)])
+        s.cloth_kw = self.SPUN
+        s.build()
+        return s
+
     def stop_from(self, A, t0, name):
         """刚起跑就松手：蹬着的脚把人送出去一点，另一只脚往前短短一落、把人接住，后面那只再上来站到前面。"""
         I, F = self.idle, IDLE_FEET

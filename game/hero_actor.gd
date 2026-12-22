@@ -12,6 +12,7 @@ const FX_SHADER: Shader = preload("res://shaders/hero_fx.gdshader")
 
 const HEIGHT_PX: int = 60           # 08 §8-1 已定
 const ANIM_FPS: float = 12.0        # 08 §7.2：12–15 fps 跳帧（暂定）
+const REFL_TOP: float = 24.0        # 12-22 人离地多少像素以后就没有倒影了
 
 var anims: Dictionary = {}          # 动作名 → {row_y, frame_w, frame_h, origin, frames, loop, events...}
 var sprite: Sprite2D
@@ -32,6 +33,7 @@ var _base: Array = []               # 大图集的四张图 [颜色, 法线, 遮
 var _base_h: float = 1.0
 var _accum: float = 0.0
 var _refl: ShaderMaterial
+var _up: float = 0.0                # 12-22 现在离地多少像素
 var _sheet_h: float = 1.0
 var _lamp_dir: Vector2 = Vector2.ZERO
 var _lamp_strength: float = 0.0
@@ -164,7 +166,15 @@ func place(rect: Rect2, org: Vector2) -> void:
 	reflection.offset = -org
 	fx.region_rect = rect
 	fx.offset = -org
-	_refl.set_shader_parameter("foot_v", (rect.position.y + org.y) / _sheet_h)
+	_refl.set_shader_parameter("foot_v", (rect.position.y + org.y + _up) / _sheet_h)
+
+
+## 12-22 离地 h 像素：倒影照着地面翻过来，人越高它越往下、越淡（三级硬台阶），够高了就没有。
+func set_height(h: float) -> void:
+	_up = h
+	reflection.visible = h < REFL_TOP
+	reflection.position.y = h * 1.45
+	reflection.modulate.a = ceilf(3.0 * (1.0 - minf(h / REFL_TOP, 0.99))) / 3.0
 
 
 ## 放动作包里的第 i 帧（绑到键上的技能；别的动作烘成同一种包也用它）。
@@ -178,7 +188,7 @@ func show_pack(a: RefCounted, i: int) -> void:
 	a.show_px(self, i)
 
 
-## 12-22 走、跑、停、转身、影穿：画基础动作现在这一格。anim 还是报 idle / walk / run / dash 这几个老名字。
+## 12-22 走、跑、停、转身、影穿、起跳落地：画基础动作现在这一格。anim 还是报 idle / walk / run / dash / jump_up / jump_top / fall / land 这几个老名字。
 func show_loco(l: RefCounted) -> void:
 	loco = l
 	pack = null

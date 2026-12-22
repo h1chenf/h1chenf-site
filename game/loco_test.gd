@@ -1,7 +1,7 @@
 extends Node
-## 走、跑、停、转身、影穿的自检（12-22，不开窗口）：godot --headless --path . -- --locotest [只跑哪几段，用逗号隔开]
+## 走、跑、停、转身、影穿、起跳落地的自检（12-22，不开窗口）：godot --headless --path . -- --locotest [只跑哪几段，用逗号隔开]
 ## 规则和烘图那边逐格对一遍；再在关卡里真按键：起步、停下、回头、影穿各要多久、走多远，能不能随时被打断，
-## 踩着地的脚动没动，慢镜、台阶、顶墙、半空里影穿，残亭（油画房间）里用的是不是这一套的图。
+## 踩着地的脚动没动，跳多高多久变没变，半空里掉头、影穿、出招，慢镜、台阶、顶墙，残亭（油画房间）里用的是不是这一套的图。
 ## 每条打印 [locotest]，全过退出码 0。
 
 const HeroLoco: GDScript = preload("res://hero_loco.gd")
@@ -82,8 +82,8 @@ func _now() -> Dictionary:
 	var col: float = NAN
 	if not is_nan(f):
 		col = p.position.x + p.actor.position.x + float(p.loco.face) * floorf(f + 0.5)
-	return {"x": p.position.x, "face": p.actor.facing, "clip": p.loco.clip() if p.loco.active else "", "id": p.loco.id, "col": col,
-		"foot": p.position.x + float(p.loco.face) * f, "anim": p.actor.anim}
+	return {"x": p.position.x, "y": p.position.y, "face": p.actor.facing, "clip": p.loco.clip() if p.loco.active else "", "id": p.loco.id, "col": col,
+		"foot": p.position.x + float(p.loco.face) * f, "anim": p.actor.anim, "floor": p.is_on_floor(), "s": p.loco._s}
 
 
 ## 从第几帧起满足 f；没有 = -1
@@ -108,7 +108,7 @@ func _run() -> void:
 	_dummy.add_to_group("enemy")
 	main.add_child(_dummy)
 	var parts: Dictionary = {"规则": _trace, "走跑": _walk_run, "回头": _turns, "影穿": _dodge, "打断": _cut_in, "接回": _back_to,
-		"慢镜": _slow, "半空": _air, "台阶": _wall_stairs, "残亭": _oil}
+		"慢镜": _slow, "起跳": _jump, "掉头": _air_turn, "半空": _air, "台阶": _wall_stairs, "残亭": _oil}
 	for nm: String in parts:
 		if only.is_empty() or nm in only:
 			await (parts[nm] as Callable).call()
@@ -307,7 +307,7 @@ func _back_to() -> void:
 			p.ai_axis = dir
 			p.ai_run = true
 			var k: int = 0
-			while k < 120 and (k < 3 or not p.loco.active):
+			while k < 120 and (k < 3 or not p.loco.active or p.loco.flying):
 				await get_tree().physics_frame
 				k += 1
 			var from: String = p.loco.clip()
@@ -350,29 +350,180 @@ func _slow() -> void:
 		await get_tree().process_frame
 
 
-## 跳起来影穿：半空里没有蹬地、落地那几格，掠完往下掉。
-func _air() -> void:
+## 一直按着现在的键，等到脚沾地（最多 k 帧），记下每一帧。
+func _fall(k: int = 90) -> Array:
+	var out: Array = []
+	while out.size() < k and (out.size() < 2 or not p.is_on_floor()):
+		await get_tree().physics_frame
+		out.append(_now())
+	return out
+
+
+## 起跳、腾空、落地：跳多高、多久和原来一样；蹬地的时候脚在地上；落地前腿已经伸好；不会在半空又跳一次，落地前一点点按的跳算数。
+func _jump() -> void:
+	for run: bool in [false, true]:
+		await _stage(3900.0)
+		if run:
+			await _hold(1.0, true, 50)
+		var nm: String = "跑着跳" if run else "原地跳"
+		var y0: float = p.position.y
+		p.do_jump()
+		var log: Array = await _fall()
+		var off: float = 0.0
+		var top: float = 0.0
+		var low: int = 0
+		var on: int = 0
+		for i: int in range(log.size() - 1):
+			var t: float = float(i + 1)
+			off = maxf(off, absf(y0 - log[i]["y"] - (5.6667 * t - 0.27222 * t * (t - 1.0) / 2.0)))
+			top = maxf(top, y0 - log[i]["y"])
+			var im: int = p.loco._img[log[i]["id"]]
+			if run and not is_nan(p.loco._foot[im]):       # 蹬地：图里最低那一行就是脚底（原地跳的刀尖比脚还低，不看）
+				on += 1
+				var q: PackedInt32Array = p.loco._px_r.slice(im * 6, im * 6 + 6)
+				low = maxi(low, absi(q[3] - q[5] - roundi(5.6667 * t - 0.27222 * t * (t - 1.0) / 2.0)))
+		_check(off < 0.6 and absf(top - 62.0) < 1.5 and log.size() == 43, "%s：跳 %.0f 像素高，第 %d 帧落地，和原来一样" % [nm, top, log.size()])
+		if run:
+			_check(on >= 2 and low <= 1, "蹬地那 %d 帧，脚底就在地面上（差 %d 像素）" % [on, low])
+		_check(log[-2]["s"] > 40.0 and log[-1]["clip"].contains("落"), "%s：落地前腿伸好了（带子第 %.0f 格），接 %s" % [nm, log[-2]["s"], log[-1]["clip"]])
+		if run:
+			var out: Array = await _hold(1.0, true, 30)
+			_check(_feet(out) and p.velocity.x > 145.0, "落地接着跑：不停、脚不滑")
+	# 按得快不会在半空又跳一次
 	await _stage(3900.0)
 	p.do_jump()
-	await _frames(14)
-	var y: float = p.position.y
+	for i: int in range(6):
+		await _frames(1)
+		p.do_jump()
+	_check(p.velocity.y > -340.0 + 16.0 * 5.0, "起跳以后马上又按：不会在半空再跳一次")
+	await _fall()
+	await _frames(20)
+	# 落地前提前按
+	for early: int in [3, 10]:
+		await _stage(3900.0)
+		p.do_jump()
+		await _frames(42 - early)
+		p.do_jump()
+		await _frames(early + 4)
+		_check((p.velocity.y < -200.0) == (early == 3), "落地前 %d 帧按了跳：%s" % [early, "脚一沾地就跳" if early == 3 else "太早了，不算"])
+		await _fall()
+	# 落地还蹲着的时候：接着跳、闪、往回走都能马上动
+	for act: String in ["跳", "闪", "回头"]:
+		await _stage(3900.0)
+		p.do_jump()
+		await _fall()
+		await _frames(4)
+		match act:
+			"跳":
+				p.do_jump()
+				await _frames(2)
+				_check(not p.is_on_floor(), "落地蹲着又跳：马上起来（接 %s）" % p.loco.clip())
+				await _fall()
+			"闪":
+				p.do_dodge()
+				await _frames(4)
+				_check(p.position.x > 3903.0 and p.actor.anim == "dash", "落地蹲着又闪：马上掠出去（接 %s）" % p.loco.clip())
+			"回头":
+				var log: Array = await _hold(-1.0, true, 30)
+				var t: int = _first(log, func(a: Dictionary, _b: Dictionary) -> bool: return a["face"] < 0)
+				_check(t > 0 and t <= 13 and p.velocity.x < -90.0, "落地蹲着往回按：边起身边转，第 %d 帧转过来，接着就跑" % t)
+
+
+## 半空掉头：出招的方向按下就变，画出来的身子是拧过去的；拧到一半反悔就拧回来；快落地才按也来得及。
+func _air_turn() -> void:
+	await _stage(4000.0)
+	await _hold(1.0, true, 50)
+	p.do_jump()
+	await _hold(1.0, true, 12)
 	var x0: float = p.position.x
+	var log: Array = await _hold(-1.0, true, 1)
+	_check(p.facing == -1 and p.actor.facing == 1 and p.position.x < x0, "跨到半空往回按：马上往回飞，身子还没转")
+	await _hold(-1.0, true, 24, log)
+	var flip: int = _first(log, func(a: Dictionary, _b: Dictionary) -> bool: return a["face"] < 0)
+	var spun: int = 0
+	for q: Dictionary in log:
+		spun += int(q["clip"].contains("转"))
+	_check(flip >= 7 and flip <= 14 and spun >= 7, "身子拧过去：第 %d 帧转过来，中间 %d 帧是侧着、背着的" % [flip, spun])
+	var down: Array = await _fall()
+	_check(down[-1]["face"] == -1 and down[-1]["clip"].ends_with("跑"), "落地接着往回跑（%s）" % down[-1]["clip"])
+	# 反悔
+	await _stage(4000.0)
+	await _hold(1.0, true, 50)
+	p.do_jump()
+	await _hold(1.0, true, 14)
+	log = await _hold(-1.0, true, 7)
+	var half: String = p.loco.clip()
+	await _hold(1.0, true, 14, log)
+	var turned: int = _first(log, func(a: Dictionary, _b: Dictionary) -> bool: return a["face"] < 0)
+	_check(half.contains("转") and turned < 0 and not p.loco.clip().contains("转"), "拧到一半又按回来：倒着拧回去，没翻面")
+	await _fall()
+	# 快落地才按
+	await _stage(4000.0)
+	await _hold(1.0, true, 50)
+	p.do_jump()
+	await _hold(1.0, true, 37)
+	await _hold(-1.0, true, 1)
+	down = await _fall(20)
+	await _hold(-1.0, true, 6)
+	_check(down[-1]["floor"] and p.actor.facing == -1 and p.velocity.x < -100.0, "落地前 5 帧才往回按：落地就朝新的那边跑")
+
+
+## 半空影穿：往前、往身后都没有蹬地、落地那几格，高度不变，掠完往下掉；脚还没离地就按的，贴着地闪；半空里出招、出完接着落。
+func _air() -> void:
+	for back: bool in [false, true]:
+		await _stage(3900.0)
+		p.do_jump()
+		await _frames(14)
+		var y: float = p.position.y
+		var x0: float = p.position.x
+		p.ai_axis = -1.0 if back else 0.0
+		p.do_dodge()
+		var clean: bool = true
+		var lift: bool = true
+		var flip: int = 0
+		var k: int = 0
+		while p._dodge_t >= 0.0:
+			await get_tree().physics_frame
+			k += 1
+			if p.actor.facing < 0 and flip == 0:
+				flip = k
+			if p._dodge_t >= 0.0:
+				clean = clean and is_nan(p.loco._foot[p.loco._img[p.loco.id]]) and (p.loco.clip() == "影穿" or p.loco.clip().contains("闪"))
+				lift = lift and absf(p.position.y - y) < 0.5
+		p.ai_axis = 0.0
+		var gone: float = (p.position.x - x0) * (-1.0 if back else 1.0)
+		_check(clean and lift and gone > 50.0 and gone < 66.0, "半空%s影穿：平着掠 %.0f 像素，放的全是腾空那几格%s" % ["往身后" if back else "", gone, "，第 %d 帧拧过来" % flip if back else ""])
+		if back:
+			_check(flip >= 4 and flip <= 8, "往身后影穿是边掠边拧，不是一下子翻面")
+		await _fall()
+		await _frames(40)
+		_check(p.is_on_floor() and p.actor.anim == "idle", "掠完落回地上站好")
+	await _stage(3900.0)
+	var g: float = p.position.y
+	p.do_jump()
+	await _frames(2)
 	p.do_dodge()
-	var clean: bool = true
-	var lift: bool = true
-	while p._dodge_t >= 0.0:
-		await get_tree().physics_frame
-		if p._dodge_t >= 0.0:
-			clean = clean and is_nan(p.loco._foot[p.loco._img[p.loco.id]]) and p.loco.clip() == "影穿"
-			lift = lift and absf(p.position.y - y) < 0.5
-	var gone: float = p.position.x - x0
-	_check(clean and lift and gone > 50.0 and gone < 66.0, "半空影穿：平着掠 %.0f 像素，放的全是腾空那几格" % gone)
-	var k: int = 0
-	while not p.is_on_floor() and k < 90:
-		await get_tree().physics_frame
-		k += 1
-	await _frames(30)
-	_check(p.is_on_floor() and p.actor.anim == "idle", "掠完落回地上站好")
+	await _frames(3)
+	_check(p.is_on_floor() and absf(p.position.y - g) < 0.5 and p.actor.anim == "dash", "刚按跳、脚还没离地就影穿：贴着地闪")
+	await _frames(60)
+	# 半空出招
+	for act: String in ["踏云", "断岳"]:
+		await _stage(3900.0)
+		p.do_jump()
+		await _frames(16)
+		p.ai_down = act == "断岳"
+		p.do_attack()
+		await _frames(1)
+		var begun: bool = p.swinging and p._move == ("duanyue" if act == "断岳" else "tayun")
+		p.ai_down = false
+		var k: int = 0
+		var fell: bool = false
+		while k < 200 and (p.swinging or not p.is_on_floor()):
+			await get_tree().physics_frame
+			fell = fell or (not p.swinging and p.loco.active and p.loco.flying)
+			k += 1
+		await _frames(40)
+		_check(begun and p.is_on_floor() and p.actor.anim == "idle" and p.loco.active, "半空出%s：马上出，完了落地站好%s" % [act, "，中间接回下落" if fell else ""])
 
 
 func _wall_stairs() -> void:
@@ -394,6 +545,14 @@ func _wall_stairs() -> void:
 	_check(stuck < 0.01 and p.actor.anim == "idle" and p.actor.facing == -1, "顶着墙：站住，不在原地蹬腿（停在 %.0f）" % p.position.x)
 	log = await _hold(1.0, true, 40)
 	_check(p.velocity.x > 145.0, "离开墙照常跑起来")
+	# 跳上、跳下石阶：地比平时来得早、来得晚，腿都是伸好的
+	for up: bool in [true, false]:
+		await _stage(1140.0 if up else 1420.0)
+		p.position = Vector2(1140.0 if up else 1420.0, 299.0 if up else 253.0)
+		await _hold(1.0 if up else -1.0, true, 40)
+		p.do_jump()
+		log = await _fall(120)
+		_check(log[-1]["floor"] and log[-2]["s"] > 38.0 and log[-1]["clip"] == "跨落跑", "跳%s石阶：第 %d 帧落地，腿伸好了（带子第 %.0f 格）" % ["上" if up else "下", log.size(), log[-2]["s"]])
 
 
 ## 残亭：油画主角用这一套的图，格子、脚底、倒影对得上。
@@ -407,23 +566,26 @@ func _oil() -> void:
 	var ok: bool = true
 	var seen: int = 0
 	var pages: Dictionary = {}
-	for step: Array in [[1.0, true, 40, false], [0.0, true, 24, false], [-1.0, false, 50, false], [1.0, true, 30, false], [1.0, true, 30, true], [-1.0, true, 30, true], [0.0, false, 40, false]]:
+	for step: Array in [[1.0, true, 40, ""], [0.0, true, 24, ""], [-1.0, false, 50, ""], [1.0, true, 30, ""], [1.0, true, 30, "闪"], [-1.0, true, 30, "闪"], [1.0, true, 16, "跳"], [-1.0, true, 40, ""],
+			[0.0, true, 14, "跳"], [1.0, true, 60, "闪"], [0.0, false, 40, ""]]:
 		p.ai_axis = step[0]
 		p.ai_run = step[1]
-		if step[3]:
+		if step[3] == "闪":
 			p._dodge_cd = 0.0
 			p.do_dodge()
+		elif step[3] == "跳":
+			p.do_jump()
 		for i: int in range(step[2]):
 			await get_tree().physics_frame
 			oil._sync_hero()
 			var j: int = p.loco._img[p.loco.id] * 7
 			var r: PackedInt32Array = p.loco._oil_r.slice(j, j + 7)
 			pages[r[0]] = true
-			ok = ok and oil.hero.region_rect == Rect2(r[1], r[2], r[3], r[4]) and oil.hero.offset == -Vector2(r[5], r[6]) \
+			ok = ok and oil.hero.region_rect == Rect2(r[1], r[2], r[3], r[4]) and oil.hero.offset.is_equal_approx(-Vector2(r[5], r[6] + p.loco.lift * p.loco._oil_k)) \
 				and oil.hero.texture == load("res://art_cache.gd").tex("loco/oil_%d" % r[0]) and oil.hero_refl.material == oil._refl_loco \
 				and oil.hero.texture.get_width() >= r[1] + r[3] and oil.hero.texture.get_height() >= r[2] + r[4]
 			seen += 1
-	_check(ok and seen > 200, "残亭里走、跑、停、转、闪：油画主角用的是这一套的图（看了 %d 帧，用到 %d 页）" % [seen, pages.size()])
+	_check(ok and seen > 200, "残亭里走、跑、停、转、闪、跳：油画主角用的是这一套的图（看了 %d 帧，用到 %d 页）" % [seen, pages.size()])
 	p.do_attack()
 	await _frames(2)
 	oil._sync_hero()
