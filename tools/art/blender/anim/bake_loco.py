@@ -1,4 +1,4 @@
-"""把走、跑、停、转身、影穿整套（loco_lib.py）烘成游戏用的图和表（12-22）。
+"""把走、跑、停、转身、影穿、起跳落地整套（loco_lib.py）烘成游戏用的图和表（12-22）。
 
     python bake_loco.py --out 输出目录            烘图 + 写表（约一分钟，四个进程）
     python bake_loco.py --out 输出目录 --table    图不动，只重算“怎么接”的表（加了新招以后跑这个，输出目录填 game/loco）
@@ -14,11 +14,18 @@
 loco.json（长度是像素世界的像素，60 像素 = 1.75 米，x 朝前为正；tick = 1/60 秒）：
   “格”= 某一段的某个 tick，全部排成一列编号；“图”= 真烘出来的一张。差不到 MERGE_CM 的格共用一张图。
   img    [每格用哪张图]                adv  [每格身子比上一格往前走了多少]
-  clips  [[名字, 从第几格起, 几格, 循环?, 归哪类, 闪避落地是第几格（没有 = -1）]]      归哪类：idle / walk / run / dash（给别的脚本认）
+  clips  [[名字, 从第几格起, 几格, 循环?, 归哪类, 闪避落地是第几格（没有 = -1）]]      归哪类：idle / walk / run / dash / land / air（给别的脚本认）
   after  [每段播完接哪一格 × 5 种想法]   想法 = 站 / 走 / 跑 / 往回走 / 往回跑；数 = 格 * 2 + 朝向翻不翻
   go     {想法: [每格]}                现在画着这一格、想换去做别的：-1 = 本来就在做；否则 = 格 * 32 + 再等几个 tick * 2 + 朝向翻不翻
                                        七种想法：idle walk run backwalk backrun dodge backdodge（back = 往身后）
-  enter  {别的动作: {想法: [它的每一帧]}}  从招式、落地、受击出来时从哪一格接起（按剪影最像挑的）
+  jump   [跳, 跨, 往回跳, 往回跨][每格]   按了跳从哪一格接起 * 2 + 朝向翻不翻（往回：多半是照现在的朝向先蹬起来，到半空再掉头；正在转身的才当场翻）
+  land   [站, 走, 跑][每格]            半空的这一格脚沾地了接哪一格；贴着地的格 = -1
+  dash   [往前, 往身后][每格]           半空的这一格按了影穿接哪一格 * 2 + 朝向翻不翻；贴着地的格 = -1
+  turn   [每格]                        半空的这一格想掉头：从哪段掉头的第 0 格接起 * 16 + 再等几个 tick；贴着地的格 = -1
+  sky    {段: [哪条带子, 差几格, 掉头?]}  半空的段：这一段的第 k 格 = 带子的第 k + 差 格。带子（跳、跨）的第 k 格 = 起跳后第 k 个 tick 该有的样子。
+                                       掉头 = 1：放完一整段正好转过来，接着放镜像的带子
+  enter  {别的动作: {想法: [它的每一帧]}}  从招式、受击出来时从哪一格接起（按剪影最像挑的）。除了上面七种想法还有：
+                                       walking running 带着走跑的速度；hop leap 起跳；land_idle land_walk land_run 刚落地；fall 半空往下掉；airdash 半空影穿
   px     {sheet: [宽, 高], rects: [[x, y, w, h, ox, oy], ...]}
   oil    {pages: [[宽, 高], ...], rects: [[第几页, x, y, w, h, ox, oy], ...], px_per_m, edge_px}
   foot   [每张图踩着的那只脚在身子前面多远，没踩着 = null]   像素房间用它把踩住的脚钉在同一列像素上
@@ -51,9 +58,13 @@ PPM = B.PPM
 _G = {}
 
 
-def kind_of(c):
-    if c.goal == "dodge":
+def kind_of(c, L):
+    if c.goal in ("dodge", "airdash", "airback"):
         return "dash"
+    if c.goal in ("air", "airturn"):
+        return "air"
+    if c.name in L.lands and c.goal == "idle":
+        return "land"
     if c.goal in ("run", "stop") or c.name.startswith("跑"):
         return "run"
     return "walk" if c.goal in ("walk", "back") else "idle"
@@ -73,6 +84,7 @@ def _skin(i):
     a, b = L.m.r.skin(st, st["c"]["fist"])
     V = np.concatenate([a, b]).astype(np.float32)
     V[:, 0] -= 0.0 if c.loop else c.root[k] * LL.PX
+    V[:, 2] -= c.lift[k]
     return V if pick is None else V[pick][:, [0, 2]]
 
 
@@ -113,6 +125,11 @@ def merge(L, pool_n=4):
 
 
 # ================================================================ 出图
+def near(cl, k):
+    """刚起跳、离地面还近的那几格。"""
+    return cl.goal == "air" and cl.name != "掠落" and k <= 8
+
+
 def anchor(st, x0):
     """踩着的脚（两只都踩着就用前面那只）离身子多远（像素）。"""
     on = [float(q["ball"][0]) for q in st["c"]["st"].values() if q["on"]]
@@ -129,17 +146,32 @@ def _cells(i):
     V = _skin(i)
     c.V = [V]
     r = L.m.r
-    c.pts = dict(blade0=[st["G"] + st["d"] * r.blade_from - np.array([x0, 0, 0])], tip=[st["G"] + st["d"] * r.blade_tip - np.array([x0, 0, 0])])
+    o = np.array([x0, 0, cl.lift[k]])
+    c.pts = dict(blade0=[st["G"] + st["d"] * r.blade_from - o], tip=[st["G"] + st["d"] * r.blade_tip - o])
     N = c.normals(0)
     f = anchor(st, x0)
     s = 0.0 if f is None else math.floor(f + 0.5) - f           # 像素那套：整个人挪不到半格，让踩着的脚正好落在整格上
     if f is not None and math.floor(round(f, 2) + 0.5) != math.floor(f + 0.5):
         f += 0.01 if round(f, 2) < f else -0.01                 # 表里只留两位小数：别让它进到另一格去
+    # bake3 把根以下的都当成地底下切掉。人在半空时根不在地上：整个人先抬高几像素再画，画完把脚底的位置挪回去。
+    # 起跳还没走远的那几格正好抬到地面那条线（游戏里根的高度取整，这里也取整，踩着的脚才正好在地上）；再往后随便抬高一点，只要不切到脚
+    up, n = cl.lift[k] * PPM, 0
+    if cl.goal[:3] == "air":
+        n = math.floor(up + 0.5) if near(cl, k) else 64
+    pts = c.pts
+
+    def lifted(dz):
+        c.V, c.pts = [V + np.array([0, 0, dz], np.float32)], {q: [v[0] + np.array([0, 0, dz])] for q, v in pts.items()}
+    lifted(up / PPM if near(cl, k) and f is not None else n / PPM)
     c.root = np.array([-s / PPM])
-    px = B.pixel_cell(c, 0, N, lut, sky)
+    px, (ox, oy) = B.pixel_cell(c, 0, N, lut, sky)
     c.root = np.array([0.0])
-    oil = squeeze(*B.oil_cell(c, 0, N)) if _G["oil"] else None
-    return px, oil, f
+    oil = None
+    if _G["oil"]:
+        lifted(n / PPM)
+        cell, (a, b) = B.oil_cell(c, 0, N)
+        oil = squeeze(cell, (a, b - n * B.S))
+    return (px, (ox, oy - n)), oil, f
 
 
 def squeeze(cell, org):
@@ -237,9 +269,16 @@ def tables(L):
             t = L.clips[n]
             row.append((t.base + (k + 1) % t.n) * 2 + int(fl))
         after.append(row)
-    clips = [[c.name, c.base, c.n, int(c.loop), kind_of(c), LL.LAND.get(c.name, -1)] for c in L.clips.values()]
+    clips = [[c.name, c.base, c.n, int(c.loop), kind_of(c, L), LL.LAND.get(c.name, -1)] for c in L.clips.values()]
     adv = np.concatenate([c.adv for c in L.clips.values()])
-    return dict(clips=clips, adv=[round(float(a), 4) for a in adv], after=after, go=go), R
+    jump = [[(lambda j, d, fl: j * 2 + int(fl))(*R.jump(nm, k, run, back)) for nm, k in L.ids] for back in (False, True) for run in (False, True)]
+    of = lambda *g: [L.clips[nm].goal in g for nm, k in L.ids]
+    land = [[R.land(nm, k, g)[0] if up else -1 for (nm, k), up in zip(L.ids, of("air", "airdash", "airturn"))] for g in ("idle", "walk", "run")]
+    dash = [[(lambda j, d, fl: j * 2 + int(fl))(*R.dash(nm, k, back)) if up else -1 for (nm, k), up in zip(L.ids, of("air", "airturn"))] for back in (False, True)]
+    turn = [(lambda w, j, d: j * 16 + w)(*R.turn(nm, k)) if up else -1 for (nm, k), up in zip(L.ids, of("air"))]
+    sky = {c.name: [c.end[0], c.end[1] - c.n, 1] if c.goal == "airturn" else [c.end[0], 0 if c.end[0] == c.name else c.end[1] - (c.n - 1), 0]
+           for c in L.clips.values() if c.goal in ("air", "airturn")}
+    return dict(clips=clips, adv=[round(float(a), 4) for a in adv], after=after, go=go, jump=jump, land=land, dash=dash, turn=turn, sky=sky), R
 
 
 # ---------------------------------------------------------------- 从别的动作接进来：比剪影
@@ -269,7 +308,7 @@ def others(game):
     d = json.load(open(os.path.join(game, "hero", "hero_sprites.json"), encoding="utf-8"))
     A = np.asarray(Image.open(os.path.join(game, "hero", "hero_color.png")).convert("RGBA"))[..., 3] > 0
     for nm, a in d["anims"].items():
-        if nm in ("idle", "walk", "run", "dash", "attack1", "attack2", "attack3", "thrust", "air_slash", "plunge"):
+        if nm in ("idle", "walk", "run", "dash", "jump_up", "jump_top", "fall", "land", "attack1", "attack2", "attack3", "thrust", "air_slash", "plunge"):
             continue                                            # 被这一套换掉的、早就不用的
         w, h, cols = a["frame_w"], a["frame_h"], a.get("cols") or 10 ** 6
         fr = []
@@ -290,8 +329,13 @@ def others(game):
 def enter_table(L, R, act, px_png, game, log=False):
     """招式收到一半、落地、受击完：接哪一格最像。人那时候基本站着（落地例外：带着走跑的速度），所以挑的时候也看快慢。"""
     A = np.asarray(Image.open(px_png).convert("RGBA"))[..., 3] > 0
-    M = np.array([_put(A[y:y + h, x:x + w], ox, oy) for x, y, w, h, ox, oy in act["px"]["rects"]])
     img, adv = np.array(act["img"]), np.array(act["adv"])
+    up = np.zeros(len(act["px"]["rects"]), int)                 # 起跳那几格的图是跟着根画的，根已经离地了：比的时候放回地上
+    for c in L.clips.values():
+        if c.goal == "air" and c.name != "掠落":
+            for k in range(1, 4):
+                up[img[c.base + k]] = int(math.floor(c.lift[k] * PPM + 0.5))
+    M = np.array([_put(A[y:y + h, x:x + w], ox, oy + u) for (x, y, w, h, ox, oy), u in zip(act["px"]["rects"], up)])
     first = lambda names, ks: np.array([L.clips[n].base + k for n in names for k in ks if k < L.clips[n].n - 1])
     walk0 = [n for n in L.clips if n == "起步走" or "改走" in n or n.endswith("晚走") or n.startswith("转后走")]
     run0 = [n for n in L.clips if n == "起步跑" or "又跑" in n or n.endswith("晚跑") or n.startswith("转后跑")]
@@ -303,7 +347,10 @@ def enter_table(L, R, act, px_png, game, log=False):
         dodge=R.sets["dodge"], backdodge=R.sets["backdodge"],
         walking=np.arange(L.clips["walk"].base, L.clips["walk"].base + L.clips["walk"].n), running=np.arange(L.clips["run"].base, L.clips["run"].base + L.clips["run"].n))
     sets["backrun"] = sets["backwalk"]
-    want_v = dict(idle=0.0, walk=0.0, run=0.0, backwalk=0.0, backrun=0.0, dodge=None, backdodge=None, walking=None, running=None)
+    air = {q: [n for n, c in L.clips.items() if c.goal == "air" and (n == q or c.end[0] == q) and n != "掠落"] for q in ("跳", "跨")}
+    sets.update(hop=first(air["跳"], range(1, 4)), leap=first(air["跨"], range(1, 4)), fall=first(["跳", "跨"], range(20, 46)), airdash=np.array([c.base + 1 for c in L.clips.values() if c.goal == "airdash"]))
+    sets.update({"land_" + g: first([n for n in L.lands if L.clips[n].goal == g], range(1, 6)) for g in ("idle", "walk", "run")})
+    want_v = {**dict.fromkeys(sets), **dict.fromkeys(("idle", "walk", "run", "backwalk", "backrun"), 0.0)}
     out, worst = {}, []
     area = (M * M).sum(1)
     for nm, fr in others(game).items():
@@ -320,7 +367,7 @@ def enter_table(L, R, act, px_png, game, log=False):
         out[nm] = row
     if log:
         for nm, g, d in worst:
-            if g in ("idle", "walk", "run", "dodge"):
+            if g in ("idle", "walk", "run", "dodge", "hop", "leap", "fall", "land_idle"):
                 print("  %-14s %-6s" % (nm, g), " ".join("%.2f" % v for v in d))
     return out
 
@@ -350,7 +397,7 @@ def rows(d):
     j = lambda v: json.dumps(v, ensure_ascii=False, separators=(",", ":"))
     out = []
     for k, v in d.items():
-        if k in ("go", "enter"):
+        if k in ("go", "enter", "sky"):
             out.append(" %s: {\n%s\n }" % (j(k), ",\n".join("  %s: %s" % (j(a), j(b)) for a, b in v.items())))
         else:
             out.append(" %s: %s" % (j(k), j(v)))
@@ -390,7 +437,7 @@ def main():
         with mp.get_context("fork").Pool(4) as pool:
             res = pool.map(_cells, reps, chunksize=8)
         say("画完")
-        act = dict(格式=1, title="走、跑、停、转身、影穿", tick="1/60 秒", img=[int(v) for v in img], **tb)
+        act = dict(格式=2, title="走、跑、停、转身、影穿、起跳落地", tick="1/60 秒", img=[int(v) for v in img], **tb)
         act["foot"] = [None if q[2] is None else round(q[2], 2) for q in res]
         act["px"] = B.write_sheets([q[0][0] for q in res], [q[0][1] for q in res], ("px_color", "px_normal", "px_mask"), (None, (128, 128, 255, 0), None), a.out)
         if not a.no_oil:
