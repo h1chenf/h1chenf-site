@@ -165,12 +165,13 @@ class Man:
         self.b = Body(self.r)
         self.k = Kin(self.r)
 
-    def trunk(self, p, root, yaw0=0.0):
+    def trunk(self, p, root, yaw0=0.0, world=False):
+        """world = 胯相对根的位置按画面坐标写（转身时用），不跟着人转。"""
         r, i = self.r, self.r.i
         F0 = rz(yaw0)
         F = F0 @ rz(p["rot"][0])
         R = F @ ry(p["rot"][1]) @ rx(p["rot"][2])
-        pel = np.asarray(root, float) + F0 @ p["pel"]
+        pel = np.asarray(root, float) + (p["pel"] if world else F0 @ p["pel"])
         b, s, t = p["tor"]
         Rs = R @ rz(t * 0.4) @ ry(b * 0.45) @ rx(s * 0.45)
         hs = pel + R @ (r.rh[i["spine"]] - r.rh[i["hips"]])
@@ -178,9 +179,9 @@ class Man:
         hc = hs + Rs @ (r.rh[i["chest"]] - r.rh[i["spine"]])
         return F0, F, R, pel, hc, Rc
 
-    def control(self, p, legs, root=(0.0, 0.0, 0.0), yaw0=0.0):
+    def control(self, p, legs, root=(0.0, 0.0, 0.0), yaw0=0.0, world=False):
         """legs[sd] = dict(ank, foot, pole)（世界坐标）。yaw0 = 人朝哪（转身用）。"""
-        F0, F, R, pel, hc, Rc = self.trunk(p, root, yaw0)
+        F0, F, R, pel, hc, Rc = self.trunk(p, root, yaw0, world)
         c = dict(pel=pel, R=R, bend=p["tor"][0], side=p["tor"][1], twist=p["tor"][2],
                  look=(yaw0 + p["look"][0], p["look"][1], 1.0), neck=float(p["neck"][0]), lw=0.0, rw=1.0,
                  fist=(float(p["fist"][0]), float(p["fist"][1])))
@@ -314,7 +315,7 @@ class Gait:
         else:
             a, over = self.swing[sd](s), 0.0
             A, pole = self.m.k.leg_pos(sd, H, F, *a[:3])
-        return dict(ank=A, foot=self.m.k.foot_rot(F, yw, a[3]), pole=pole, on=on, ball=self.ball(sd, s), ang=a, over=over, s=s)
+        return dict(ank=A, foot=self.m.k.foot_rot(F, yw, a[3]), pole=pole, on=on, ball=self.ball(sd, s), ang=a, over=over, s=s, yaw=yw)
 
     def frame(self, phi, x=0.0):
         """整个身子（根在 x）。"""
@@ -472,7 +473,7 @@ class Stand:
         fl, ab, k, over = self.m.k.leg_angles(sd, H, A, I3)
         _, pole = self.m.k.leg_pos(sd, H, I3, fl, ab, k)
         return dict(ank=A, foot=self.m.k.foot_rot(I3, f["yaw"], f["pitch"]), pole=pole, on=True, ball=np.array(f["ball"], float),
-                    ang=np.array([fl, ab, k, f["pitch"]]), over=over, s=0.0)
+                    ang=np.array([fl, ab, k, f["pitch"]]), over=over, s=0.0, yaw=f["yaw"])
 
     def _raw(self, phi, x=0.0):
         legs = {}
@@ -530,8 +531,9 @@ class Seq:
         self.a, self.pa, self.b, self.pb = a, phi_a, b, phi_b
         self.blend, self.accent = blend or {"*": (0, n)}, [(k, j, Curve(q)) for k, j, q in accent]
         self.turn_bl = turn_bl
-        self.yaw = Curve(yaw) if yaw else (lambda t: 0.0)
-        v = Curve([(t, x * PX) for t, x in vel])
+        self.world = yaw is not None                            # 转身：胯的偏移按画面坐标写
+        self.yaw = Curve(yaw) if yaw is not None else (lambda t: 0.0)
+        v = Curve([(q[0],) + tuple(x * PX for x in q[1:]) for q in vel])
         self.dt = 0.05
         ts = np.arange(0, n + self.dt / 2, self.dt)
         vs = np.array([v(t) for t in ts])
@@ -609,13 +611,13 @@ class Seq:
         return out
 
     def _hip(self, sd, t):
-        F0, F, R, pel, hc, Rc = self.m.trunk(self.pose(t), (self.root(t), 0, 0), self.yaw(t))
+        F0, F, R, pel, hc, Rc = self.m.trunk(self.pose(t), (self.root(t), 0, 0), self.yaw(t), self.world)
         return self.m.hip(sd, R, pel)
 
     # ---- 出整段 ----
     def raw(self, t):
         legs = {sd: self.foot[sd].at(t) for sd in "RL"}
-        c = self.m.control(self.pose(t), legs, (self.root(t), 0, 0), self.yaw(t))
+        c = self.m.control(self.pose(t), legs, (self.root(t), 0, 0), self.yaw(t), self.world)
         c["st"] = {s: dict(on=legs[s]["on"], ball=legs[s]["ball"], pitch=float(legs[s]["ang"][3])) for s in "RL"}
         c["root"], c["phi"], c["over"] = self.root(t), t, {s: legs[s]["over"] for s in "RL"}
         return self.m.solve(c)
@@ -626,6 +628,7 @@ class Seq:
         for sd in "RL":
             self.foot[sd].finish()
         ts = list(range(self.n + 1))
+        settle = min(settle, self.n)
         sts = [self.raw(float(t)) for t in ts]
         roots = [X * self.root(t) for t in ts]
         back = X * (-self.a.speed(self.pa))                     # 布接着 a 里的位置和速度往下推
@@ -633,7 +636,8 @@ class Seq:
         nd = simulate(self.m, sts, roots, init=init, **self.cloth_kw)
         for k, (st, x) in enumerate(zip(sts, roots)):           # 最后几格把布慢慢交给下一个动作，接上去不会一跳
             w = smooth((k - (self.n - settle)) / settle)
-            nd[k] = nd[k] * (1 - w) + self.b.cloth(self.phi_b(k)) * w
+            q = self.b.cloth(self.phi_b(k)) if w > 0 else None
+            nd[k] = nd[k] if q is None else nd[k] * (1 - w) + q * w
             orient(self.m, st, nd[k], x)
         self.frames, self.roots, self.nodes = sts, np.array([r[0] for r in roots]), np.array(nd)
         return sts
@@ -672,7 +676,8 @@ class Seq:
 class Steps:
     """一只脚在一段过渡里的安排，一段接一段：
       on(到第几个 tick, 脚掌踩在哪, [(tick, 脚底俯仰[, 速度])...])   踩住。脚底俯仰：负 = 提脚跟，正 = 翘脚尖
-      off(到第几个 tick, [(tick, 大腿, 屈膝, 绷脚)...])               离地。开头结尾的角度和速度自动从前后两段取
+      off(到第几个 tick, [(tick, 大腿, 屈膝, 绷脚)...])               离地，按关节角度走（迈大步）。开头结尾的角度和速度自动从前后两段取
+      arc(到第几个 tick, [(tick, 脚掌离胯往前多少, 鞋底离地多高, 脚底俯仰[, 往里])...])   离地，按位置走（贴着地收脚、转身挪脚，离地多高好控制）
     第一段如果接着 a 里踩着的脚：on_a(到, ...)；最后一段如果落在 b 里踩着的脚：on_b()。
     slide = [(tick, (往前, 往里))...]：踩着的时候还在地上蹭（刹车时的一小段滑步）"""
 
@@ -680,13 +685,19 @@ class Steps:
         self.q, self.sd, self.segs, self.t = seq, sd, [], 0.0
 
     def on(self, t1, ball, keys, yaw=None, slide=None):
+        """yaw = 脚尖朝哪（度，画面坐标）；写成 [(tick, 度)...] 就是绕着脚掌碾。"""
         self.segs.append(dict(on=True, t0=self.t, t1=float(t1), ball=np.asarray(ball, float), pitch=Curve(keys),
-                              yaw=self._toe() if yaw is None else yaw, slide=Curve(slide) if slide else None))
+                              yaw=self._toe() if yaw is None else Curve(yaw) if isinstance(yaw, list) else yaw, slide=Curve(slide) if slide else None))
         self.t = float(t1)
         return self
 
     def off(self, t1, keys=(), out=2.0, yaw=None):
         self.segs.append(dict(on=False, t0=self.t, t1=float(t1), keys=list(keys), out=out, yaw=yaw))
+        self.t = float(t1)
+        return self
+
+    def arc(self, t1, keys=(), yaw=None):
+        self.segs.append(dict(on=False, arc=True, t0=self.t, t1=float(t1), keys=list(keys), yaw=yaw))
         self.t = float(t1)
         return self
 
@@ -699,13 +710,21 @@ class Steps:
         f = lambda t: L.leg(self.sd, L.ahead(phi, t, t * L.speed(phi)))
         return f(0.0), (f(e)["ang"][3] - f(-e)["ang"][3]) / (2 * e)
 
-    def on_a(self, t1, keys):
-        """接着 a 里踩着的这只脚，踩到 t1。keys 只写后面的俯仰，开头自动接上。"""
+    def _yw(self, sg, t):
+        y = sg["yaw"]
+        if y is None:                                           # 半空：从上一段的朝向慢慢转到下一段的
+            y0, y1 = sg["y01"]
+            return y0 + (y1 - y0) * smooth((t - sg["t0"]) / max(sg["t1"] - sg["t0"], 1e-6))
+        return float(y(t)) if callable(y) else y
+
+    def on_a(self, t1, keys, yaw=None, slide=None):
+        """接着 a 里踩着的这只脚，踩到 t1。keys 只写后面的俯仰，开头自动接上；yaw 同理。"""
         g, sl = self._loop_foot(self.q.a, self.q.pa)
         assert g["on"], "a 里这只脚此刻不在地上"
-        return self.on(t1, g["ball"], [(0.0, g["ang"][3], sl)] + list(keys))
+        return self.on(t1, g["ball"], [(0.0, g["ang"][3], sl)] + list(keys), slide=slide,
+                       yaw=g["yaw"] if yaw is None else [(0.0, g["yaw"], yaw[0])] + yaw[1:] if not isinstance(yaw[0], tuple) else [(0.0, g["yaw"], 0.0)] + yaw)
 
-    def on_b(self, keys, y0=None):
+    def on_b(self, keys, y0=None, yaw=None):
         """踩到最后，正好是 b 里踩着的这只脚。keys 写落地那几下的俯仰，结尾自动接上。
         y0 = 开头这只脚偏里 / 偏外多少（站着比走着脚分得开，慢慢收过去；镜头从侧面看不见）。"""
         q = self.q
@@ -713,7 +732,7 @@ class Steps:
         assert g["on"], "b 里这只脚此刻不在地上"
         ks = [k for k in keys if k[0] < q.n - 0.01]
         dy = None if y0 is None else [(self.t, (0.0, y0 - g["ball"][1])), (q.n, (0.0, 0.0))]
-        return self.on(q.n, g["ball"] + np.array([q.X, 0.0]), ks + [(q.n, g["ang"][3], sl)], slide=dy)
+        return self.on(q.n, g["ball"] + np.array([q.X, 0.0]), ks + [(q.n, g["ang"][3], sl)], slide=dy, yaw=g["yaw"] if yaw is None else yaw)
 
     def ball_b(self):
         """b 里这只脚踩在世界里哪儿。"""
@@ -726,7 +745,7 @@ class Steps:
         H = q._hip(self.sd, t)
         p = float(sg["pitch"](t))
         ball = sg["ball"] + (sg["slide"](t) if sg["slide"] is not None else 0.0)
-        A = k.ankle_on(self.sd, ball, np.eye(3), sg["yaw"], p)
+        A = k.ankle_on(self.sd, ball, np.eye(3), self._yw(sg, t), p)
         fl, ab, kn, over = k.leg_angles(self.sd, H, A, F)
         return np.array([fl, ab, kn, p]), over, A, ball
 
@@ -735,6 +754,12 @@ class Steps:
         d = 0.5
         for j, sg in enumerate(self.segs):
             if sg["on"]:
+                continue
+            if sg["yaw"] is None:
+                sg["y01"] = (self._yw(self.segs[j - 1], sg["t0"]) if j else q.a.leg(self.sd, q.phi_a(0.0))["yaw"],
+                             self._yw(self.segs[j + 1], sg["t1"]) if j + 1 < len(self.segs) else q.b.leg(self.sd, q.phi_b(sg["t1"]))["yaw"])
+            if sg.get("arc"):
+                self._finish_arc(j, sg, d)
                 continue
             T, V = [], []
             for e in (3, 2, 1, 0):
@@ -752,20 +777,138 @@ class Steps:
             sg["f"] = spline(T, V)
         return self
 
+    def _finish_arc(self, j, sg, d):
+        q, k = self.q, self.q.m.k
+
+        def side(L, phi, t):                                    # 循环 / 别的过渡里这只脚：脚踝位置 + 俯仰
+            g = L.leg(self.sd, phi(t))
+            return np.append(g["ank"] + X * q.root(t), g["ang"][3])
+
+        def stance(p, t):
+            a, over, A, ball = self._stance(p, t)
+            return np.append(A, a[3])
+        T, V = [], []
+        for e in (3, 2, 1, 0):
+            t = sg["t0"] - e * d
+            T.append(t)
+            V.append(stance(self.segs[j - 1], t) if j else side(q.a, q.phi_a, t))
+        for key in sg["keys"]:
+            t, x, z, pitch = key[:4]
+            h = q._hip(self.sd, t)
+            pel = q.pose(t)["pel"]
+            y = key[4] if len(key) > 4 else 0.045 * SIDE[self.sd] + pel[1]
+            T.append(float(t))
+            V.append(np.append(k.ankle_on(self.sd, (q.root(t) + pel[0] + x, y), np.eye(3), self._yw(sg, t), pitch, z), pitch))
+        for e in (0, 1, 2, 3):
+            t = sg["t1"] + e * d
+            T.append(t)
+            V.append(stance(self.segs[j + 1], t) if j + 1 < len(self.segs) else side(q.b, q.phi_b, t))
+        sg["f"] = spline(T, V)
+
+    def _floor(self, A, foot, edge):
+        """半空的脚离地太低就往上让多少（米）。edge 0–1：两头（刚离地 / 快落地）不让，免得接不上。"""
+        ge = self.q.m.k.geom[self.sd]
+        z = min(A[2] + float((foot @ (ge[p] - ge["ank"]))[2]) for p in ("toe", "heel"))
+        e = 0.012 * edge
+        return 0.5 * (math.sqrt(z * z + e * e) - z) if z < 0.05 else 0.0
+
     def at(self, t):
         q, k = self.q, self.q.m.k
         for sg in self.segs:
             if t < sg["t1"] or sg is self.segs[-1]:
                 break
-        F, H = rz(q.yaw(t)), q._hip(self.sd, t)
+        F, H, yw, I3 = rz(q.yaw(t)), q._hip(self.sd, t), self._yw(sg, t), np.eye(3)
         if sg["on"]:
             a, over, A, ball = self._stance(sg, t)
             _, pole = k.leg_pos(self.sd, H, F, *a[:3])
-            return dict(ank=A, foot=k.foot_rot(np.eye(3), sg["yaw"], a[3]), pole=pole, on=True, ball=ball, ang=a, over=over)
+            return dict(ank=A, foot=k.foot_rot(I3, yw, a[3]), pole=pole, on=True, ball=ball, ang=a, over=over, yaw=yw)
+        edge = min(1.0, max(0.0, t - sg["t0"]) / 1.5, max(0.0, sg["t1"] - t) / 1.5)
+        if sg.get("arc"):
+            v = sg["f"](t)
+            foot = k.foot_rot(I3, yw, v[3])
+            A = v[:3] + Z * self._floor(v[:3], foot, edge)
+            fl, ab, kn, over = k.leg_angles(self.sd, H, A, F)
+            _, pole = k.leg_pos(self.sd, H, F, fl, ab, kn)
+            return dict(ank=A, foot=foot, pole=pole, on=False, ball=A[:2].copy(), ang=np.array([fl, ab, kn, v[3]]), over=over, yaw=yw)
         a = sg["f"](t)
         A, pole = k.leg_pos(self.sd, H, F, *a[:3])
-        yw = sg["yaw"] if sg["yaw"] is not None else self._toe()
-        return dict(ank=A, foot=k.foot_rot(F, yw, a[3]), pole=pole, on=False, ball=np.array([A[0], A[1]]), ang=a, over=0.0)
+        foot = k.foot_rot(I3, yw, a[3])
+        up = self._floor(A, foot, edge)
+        if up > 1e-4:                                           # 快蹭到地了：脚抬一点，膝盖跟着弯
+            A = A + Z * up
+            fl, ab, kn, _ = k.leg_angles(self.sd, H, A, F)
+            _, pole = k.leg_pos(self.sd, H, F, fl, ab, kn)
+            a = np.array([fl, ab, kn, a[3]])
+        return dict(ank=A, foot=foot, pole=pole, on=False, ball=np.array([A[0], A[1]]), ang=a, over=0.0, yaw=yw)
+
+
+class Pin:
+    """转身转到一半的那一格：姿势、两只脚踩在哪直接写。phi = 离这一格几个 tick。rate = {通道: 每 tick 变多少}。"""
+    C = math.inf
+
+    def __init__(self, man, pose, feet, v=0.0, rate=None):
+        self.m, self.p, self.feet, self.v, self.rate = man, pose, feet, v, rate or {}
+
+    def speed(self, phi):
+        return self.v
+
+    def ahead(self, phi, dt, dx):
+        return phi + dt
+
+    def pose(self, phi):
+        p = {k: np.array(v, float) for k, v in self.p.items()}
+        for k, r in self.rate.items():
+            p[k] = p[k] + np.asarray(r, float) * phi
+        return p
+
+    def cloth(self, phi):
+        return None                                             # 布飘到哪算哪
+
+    def leg(self, sd, phi):
+        f = self.feet[sd]
+        return dict(ball=np.array(f["ball"], float) - np.array([self.v * phi, 0.0]), ang=np.array([0.0, 0.0, 0.0, f.get("pitch", 0.0)]), on=True, yaw=f["yaw"], over=0.0)
+
+
+class Mirror:
+    """转身的后半段：画出来是镜像的，所以从前半段的最后一格左右对调着接。右脚变左脚，右手变左手。"""
+    C = math.inf
+
+    def __init__(self, seq: Seq):
+        self.s, self.m = seq, seq.m
+
+    def speed(self, t):
+        return -self.s.speed(t)
+
+    def ahead(self, phi, dt, dx):
+        return phi + dt
+
+    def yaw(self, t):
+        y = self.s.yaw(t)
+        return (180.0 if y > 0 else -180.0) - y
+
+    def pose(self, t):
+        p = self.s.pose(t)
+        o = {k: np.array(v, float) for k, v in p.items()}
+        o["pel"][0] *= -1
+        o["rot"][0] *= -1
+        o["rot"][2] *= -1
+        o["tor"][1:] *= -1
+        o["look"][0] *= -1
+        o["bl"][1] *= -1
+        o["armR"], o["armL"] = np.array(p["armL"], float), np.array(p["armR"], float)
+        return o
+
+    def leg(self, sd, t):
+        q = dict(self.s.leg("L" if sd == "R" else "R", t))
+        M = np.array([-1.0, 1.0, 1.0])
+        q["ank"], q["ball"], q["pole"] = q["ank"] * M, q["ball"] * M[:2], q["pole"] * M
+        q["foot"] = np.diag(M) @ q["foot"] @ np.diag([1.0, -1.0, 1.0]) @ np.diag([1.0, 1.0, 1.0])
+        q["yaw"] = (180.0 if self.s.yaw(t) > 0 else -180.0) - q["yaw"]
+        return q
+
+    def cloth(self, t):
+        n = self.s.cloth(t) * np.array([-1.0, 1.0, 1.0])
+        return n[[0, 1, 2, 3, 6, 7, 4, 5]]
 
 
 # ================================================================ 走、跑
@@ -811,7 +954,7 @@ class Set:
         self.walk = Loop(Gait(self.m, **WALK))
         self.run = Loop(Gait(self.m, **RUN))
         self.idle = Stand(self.m, IDLE, IDLE_FEET, 160, IDLE_BREATH)
-        self._d = None
+        self._d, self._b = None, {}
 
     @property
     def dodge_s(self):
@@ -884,59 +1027,275 @@ class Set:
         return s
 
     # ---- 刹停 ----
-    def stop_run(self, phi):
-        """跑 → 站住：不管跑到哪一步都能刹。下一只要落地的脚伸到身前先蹬住，人往后坐、往下沉，刀被惯性甩到前面，另一只脚跟上来站稳。"""
-        L, q = self.run, phi % 1.0
-        P, N = ("R", "L") if q < 0.5 else ("L", "R")             # P 刚才那只脚，N 下一只落地的脚（刹车靠它）
-        sg = q % 0.5
-        tl = 1.6 + (0.5 - sg) / 0.5 * 7.0                       # N 几个 tick 后落地
-        n = int(math.ceil(tl + 17))
+    BRAKE = dict(R=(0.76, 6), L=(0.26, 6))                      # 两种刹法的样板从跑的哪一格切出来、几个 tick 后刹车脚落地
+
+    def brake(self, N):
+        """跑 → 站住。N 脚伸到身前先落地蹬住、蹭一小段，人往后坐、往下沉，后脚脚尖拖着地，刀被惯性从身后贴着地甩到前面，后脚再跟上来站稳。
+        别的相位都先接到这一段落地那一格（brake_in），所以后半段只有左右两份。"""
+        if N in self._b:
+            return self._b[N]
+        L, (q, tl) = self.run, self.BRAKE[N]
+        P = "L" if N == "R" else "R"
+        k = 1.0 if N == "R" else 1.22                           # 左脚刹：身子要多往前走一截、右脚再迈到前面，长一点
+        n = int(math.ceil(tl + (16 if N == "R" else 20)))
         vl = 1.75
-        v = [(0, L.v / PX), (tl, vl), (tl + 4, vl * 0.62), (tl + 8, vl * 0.24), (tl + 12, 0.0), (n, 0.0)]
-        s = Seq(self.m, "跑刹停%.2f" % q, n, L, q, self.idle, 0.0, v, turn_bl=360.0, keys=dict(
-            pel=[(tl, (-0.09, 0, 0.800)), (tl + 4, (-0.11, 0, 0.765)), (tl + 9, (-0.03, 0, 0.835)), (tl + 13, (0.012, 0, 0.885))],
-            rot=[(tl, (0, 4, 0)), (tl + 3, (2, -7, 0)), (tl + 8, (1, -2, 0)), (tl + 12, (0, 3, 0))],
-            tor=[(tl, (15, 0, 0)), (tl + 3, (15, 0, 4)), (tl + 8, (6, 0, 2)), (tl + 12, (-1, 0, 0))],
-            look=[(tl, (0, 2)), (tl + 8, (0, 2))], neck=[(tl, (0,)), (tl + 4, (3,)), (tl + 10, (0,))],
-            armR=[(tl, (-24, 20, 34, 8)), (tl + 5, (0, 24, 36, 24)), (tl + 9, (8, 25, 42, 34)), (tl + 13, (-5, 23, 50, 43))],
-            armL=[(tl + 1, (22, 28, 62, 30)), (tl + 5, (30, 26, 56, 36)), (tl + 11, (6, 17, 46, 42))],
-            bl=[(tl, (202, 10)), (tl + 4, (244, 12)), (tl + 7, (292, 10)), (tl + 10, (323, 6)), (tl + 13, (320, 2))],
-            wl=[(tl + 4, (-6, 0)), (tl + 11, (0, 0))], fist=[(tl + 4, (1, 0.7)), (tl + 11, (1, 1))]))
+        t = lambda x: tl + x * k
+        v = [(0, L.v / PX), (tl, vl), (t(3), vl * 0.80), (t(6), vl * 0.52), (t(9), vl * 0.22), (t(12), 0.0), (n, 0.0)]
+        s = Seq(self.m, "跑刹停" + N, n, L, q, self.idle, 0.0, v, turn_bl=360.0, keys=dict(
+            pel=[(tl, (-0.17, 0, 0.785)), (t(3.5), (-0.215, 0, 0.725)), (t(6.5), (-0.17, 0, 0.735)), (t(10), (-0.06, 0, 0.82)), (t(13.5), (0.010, 0, 0.885))],
+            rot=[(tl, (0, 3, 0)), (t(3.5), (4, -15, 0)), (t(6.5), (4, -13, 0)), (t(10), (2, -2, 0)), (t(13.5), (0, 3, 0))],
+            tor=[(tl, (12, 0, 2)), (t(3.5), (14, 0, 8)), (t(6.5), (13, 0, 6)), (t(10), (4, 0, 0)), (t(13.5), (-2, 0, 0))],
+            look=[(tl, (0, 0)), (t(4), (0, -4)), (t(11), (0, 0))], neck=[(tl, (0,)), (t(4), (7,)), (t(9), (2,))],
+            armR=[(tl, (-32, 18, 30, 0)), (t(4), (-8, 22, 26, 10)), (t(8), (18, 24, 34, 28)), (t(12.5), (-2, 23, 49, 42))],
+            armL=[(tl, (12, 18, 82, 20)), (t(4), (20, 24, 78, 26)), (t(8), (14, 20, 62, 36)), (t(12.5), (2, 16, 46, 43))],
+            bl=[(tl, (200, 10)), (t(3), (212, 12)), (t(6), (246, 14)), (t(9), (304, 10)), (t(11.5), (326, 4)), (t(14), (318, 1))],
+            wl=[(t(4), (-10, 0)), (t(10), (0, 0))], fist=[(tl, (1, 0.9)), (t(4), (1, 0.5)), (t(10), (1, 1))]))
         E, F = X[:2] * s.X, IDLE_FEET
-        # 刹车的那只脚
-        s.foot[N].off(tl, self._reach(L, N, q, tl)).on(n, E + F[N]["ball"], [(tl, 16, -9), (tl + 3, 0, 0)],
-                                                       slide=[(tl, (-0.07, 0), (0.028, 0)), (tl + 5, (0, 0), (0, 0))])
-        # 另一只跟上来
-        tp = tl + (9.5 if N == "L" else 10.5)
-        self._follow(s, L, P, q, tl, tp, E + F[P]["ball"], n)
+        s.foot[N].off(tl, self._swing_keys(L, N, q, tl)).on(n, E + F[N]["ball"], [(tl, 19, -7), (tl + 3.5, 0, 0)], slide=[(tl, (-0.10, 0), (0.040, 0)), (tl + 5, (0, 0), (0, 0))])
+        to = 1.4
+        s.foot[P].on_a(to, [(to, -57, -8)]) if L.leg(P, q)["on"] else None
+        if P == "L":
+            tp = t(12.0)
+            s.foot[P].arc(tp, [(tl - 1, -0.50, 0.110, -62), (t(3.5), -0.47, 0.012, -56), (t(6.5), -0.36, 0.010, -48), (t(9.5), -0.17, 0.030, -24)])
+            s.foot[P].on(n, E + F[P]["ball"], [(tp, -8, 3), (tp + 3, 0, 0)])
+        else:
+            tp = t(12.0)
+            s.foot[P].arc(tp, [(tl - 1, -0.50, 0.110, -62), (t(3.5), -0.47, 0.012, -56), (t(6.0), -0.34, 0.020, -46), (t(9.0), -0.03, 0.060, -12)])
+            s.foot[P].on(n, E + F[P]["ball"], [(tp, 7, -3), (tp + 3, 0, 0)])
+        s.land = tl
+        s.build()
+        self._b[N] = s
         return s
 
-    def _reach(self, L, sd, phi, tl):
-        """离地的这只脚往前伸出去、准备落地：半路的大腿 / 膝。离落地越近，路上写得越少。"""
-        a = L.leg(sd, phi)["ang"]
+    def _swing_keys(self, L, sd, phi, n, up=5.0):
+        """离地的脚提前落地：还是跑（走）那条腿的路子，只是走得快一点、最后伸得高一点（人在往下坐，不抬高会蹭地）。"""
+        end = math.floor(phi) + (1.0 if sd == "R" else 0.5)
+        end += 1.0 if end <= phi else 0.0
         ks = []
-        if tl > 5:
-            ks.append((tl * 0.42, max(a[0], 0) * 0.35 + 30, max(60, min(a[2], 96)), 2))
-        if tl > 2.6:
-            ks.append((tl * 0.74, 42, 42 if tl > 5 else 34, -4))
+        for f in ((0.30, 0.56, 0.80) if n > 6.5 else (0.40, 0.74) if n > 3.4 else (0.55,)):
+            a = L.leg(sd, phi + (end - phi) * f)["ang"]
+            u = up * smooth((f - 0.3) / 0.4)
+            ks.append((n * f, a[0] + u, a[2] + u * 0.7, a[0] - a[2] - a[3]))
         return ks
 
-    def _follow(self, s, L, sd, phi, tl, tp, end, n):
-        """后面那只脚：踩着就先蹬到够不着，再贴着地收到最后的位置。"""
-        g = L.leg(sd, phi)
-        ft = s.foot[sd]
+    def brake_in(self, phi):
+        """跑到 phi 这一格松了键：接到上面两种刹法的落地那一格。"""
+        L, q = self.run, phi % 1.0
+        N = "R" if q >= 0.5 else "L"
+        P = "L" if N == "R" else "R"
+        T, sg = self.brake(N), q % 0.5
+        n = int(np.clip(round(1.8 + (0.5 - sg) * L.n * 0.42), 3, 10))
+        s = Seq(self.m, "跑刹停接%.2f" % q, n, L, q, T, T.land, [(0, L.v / PX), (n * 0.5, 2.1), (n, T.speed(T.land) / PX)], inert={"*": n})
+        s.foot[N].off(n, self._swing_keys(L, N, q, n))
+        g = L.leg(P, q)
         if g["on"]:
-            reach = s.when(g["ball"][0] + 0.50)                 # 身子走出去这么远就够不着了
-            to = min(max(1.2, reach), tl + 2.0)
-            back = (s.root(to) - g["ball"][0]) / 0.50           # 0–1：脚落在身后多远
-            p = -12 - 40 * smooth(back)
-            ft.on_a(to, [(to, p, -6.0)])
+            to = min(max(1.0, s.when(g["ball"][0] + 0.44)), n - 1.2)
+            if T.leg(P, T.land)["ball"][0] + s.X < g["ball"][0] - 0.05:      # 样板里这只脚还要再靠后：早点离地，慢慢挪过去
+                to = min(to, max(1.0, n - 5.0))
+            back = np.clip((s.root(to) - g["ball"][0]) / 0.50, 0, 1)
+            s.foot[P].on_a(to, [(to, min(g["ang"][3], -14) if to < 1.6 else -10 - 46 * smooth(back * 1.1), -7)])
+            s.foot[P].arc(n, [])
         else:
-            to = 0.0
-        T = tp - to
-        ks = []
-        if T > 6:
-            ks = [(to + T * 0.36, -8, 66, 16), (to + T * 0.70, 12 if sd == "L" else 24, 54, 2)]
+            s.foot[P].arc(n, [])
+        s.build()
+        return s
+
+    # ---- 转身 ----
+    # 人真的转过去：前半段转到侧面看是背影（或正面），刀和两只手收在身子中线上；后半段画出来左右镜像，接着转到另一边。
+    # 中间那一格两半的剪影是一样的，所以右手刀换到“另一边”看不出来。
+    MID = dict(pel=(0.0, -0.06, 0.862), rot=(0.0, 5.0, 0.0), tor=(4.0, 0.0, 12.0), look=(36.0, 0.0), neck=(0.0,),
+               armR=(14.0, 10.0, 62.0, 45.0), armL=(14.0, 10.0, 62.0, 69.0), bl=(-49.0, 0.0), wl=(0.0, 0.0), fist=(1.0, 1.0))
+    SPIN = 15.0                                                 # 转到一半时一个 tick 转多少度
+
+    def _all(self, **keys):
+        """没写的通道也按“开头结尾接上”走（不和 b 混）。"""
+        return {**{k: [] for k in CHANNELS}, **keys}
+
+    def turn_idle(self):
+        """站着转身的前半：头先转，左脚往后让开半步，右脚绕着脚掌碾过去。"""
+        if "ti" in self._b:
+            return self._b["ti"]
+        n, W, R, L = 7, self.SPIN, IDLE_FEET["R"]["ball"], IDLE_FEET["L"]["ball"]
+        mid = Pin(self.m, self.MID, dict(R=dict(ball=R, yaw=68.0), L=dict(ball=(-R[0], R[1]), yaw=112.0)))
+        s = Seq(self.m, "站着转身前", n, self.idle, 0.0, mid, 0.0, [(0, 0), (n, 0)], yaw=[(0, 0, 0), (2.5, 16), (n, 90, W)], keys=self._all(
+            pel=[(3, (-0.005, 0.0, 0.858))], look=[(2.5, (34, 0))], tor=[(3, (3, 0, 13))], bl=[(3, (-52, 0))]))
+        s.foot["R"].on_a(n, [(2.5, -9), (n, -10, 0)], yaw=[(2, 6), (n, 68, 12)])
+        s.foot["L"].on_a(1.2, [(1.2, -16, -9)]).arc(6.0, [(3.4, -0.10, 0.045, -22, 0.0)]).on(n, (-R[0], R[1]), [(6.0, -8, 4), (n, -5, 3)], yaw=[(6.0, 104, 6), (n, 110, 6)])
+        s.cloth_kw = self.SPUN
+        s.build()
+        self._b["ti"] = s
+        return s
+
+    def turned_idle(self):
+        """站着转身的后半：转正、站稳。"""
+        A, n, W = self.turn_idle(), 11, self.SPIN
+        M = Mirror(A)
+        s = Seq(self.m, "站着转身后", n, M, A.n, self.idle, 0.0, [(0, 0), (n, 0)], yaw=[(0, M.yaw(A.n), -W), (5, 14), (8.5, 0, 0), (n, 0, 0)], keys=self._all(
+            pel=[(4, (0.0, -0.01, 0.868)), (8, (0.006, 0, 0.886))], look=[(3, (-22, 0)), (6.5, (0, 0))], tor=[(4, (4, 0, -9)), (8, (0, 0, 1))],
+            armR=[(5, (0, 19, 55, 48))], armL=[(5, (6, 14, 50, 48))], bl=[(5, (-50, 0))]))
+        s.foot["R"].on_b([(0, -5, 3), (3, 0, 0)], yaw=[(0, M.leg("R", A.n)["yaw"], -6), (5, 2), (7, -TOE, 0), (n, -TOE, 0)])
+        s.foot["L"].on_a(1.0, [(1.0, -16, -5)]).arc(7.0, [(4, -0.08, 0.040, -18, 0.0)]).on(n, IDLE_FEET["L"]["ball"], [(7.0, -5, 3), (9, 0, 0)])
+        s.cloth_kw = self.SPUN
+        s.build()
+        return s
+
+    def _mid(self, sg):
+        """转到一半的姿势。sg = +1：往左转（背影），右脚在前；−1：往右转（正面），左脚在前。"""
+        p = {k: list(v) for k, v in self.MID.items()}
+        if sg < 0:
+            p["tor"][2] *= -1
+            p["look"][0] *= -1
+            p["armR"][3], p["armL"][3] = p["armL"][3], p["armR"][3]
+        return p
+
+    SPUN = dict(stiff=0.030, drag=0.030)                        # 转身时下摆硬一点，不然会被甩得翻起来
+    HALF = 0.164                                                # 转到一半时两只脚各离根多远（和待战时前脚一样）
+
+    def turn_walk(self, phi):
+        """走着转身的前半。踩着的那只脚钉住，人绕着它拧；右脚在前往左转（背影），左脚在前往右转（正面），腿才不会绞在一起。
+        返回接到共用的“转到一半”那一格的过渡。"""
+        q = phi % 1.0
+        W, C, h = self.walk, self.walk.C, self.HALF
+        A = "R" if q < 0.5 else "L"                             # 正踩着的脚
+        B = "L" if A == "R" else "R"
+        u = q % 0.5
+        at = W.g.ball(A, u)[0]                                  # 它现在在根前面多远
+        front = u <= 0.19                                       # 它还在身前：它就是转身时的前脚；不然让另一只脚先落到前面
+        sg = 1 if (A == "R") == front else -1
+        if front:
+            X0 = at - h
+        else:                                                   # 半空那只脚顺势往前落，落得越晚伸得越远
+            now = W.leg(B, q)
+            now = now["ank"][0] + 0.115
+            X0 = max(at + h, float(np.clip(now + 0.10, 0.0, 0.42)) - h)
+        slip = 0.0 if front else (X0 - h) - at                  # 后脚要往前挪多少
+        n = int(np.clip(round(8 + max(0.0, X0 / PX - 3.0) * 0.45), 8, 12))
+        ref = self.turn_idle() if sg > 0 else self._ref_toward() if not (q == 0.66) else None
+        W0 = self.SPIN * sg
+        yaw = [(0, 0, 0), (n - 4.6, 15 * sg), (n, 90 * sg, W0)]
+        kw = dict(yaw=yaw, dist=X0 / PX)
+        vel = [(0, W.v / PX), (n * 0.5, 0.75 * X0 / PX / n), (n, 0.0)]
+        if ref is None:                                         # 正面那一种的样板：自己写姿势
+            s = Seq(self.m, "走转身%.2f" % q, n, W, q, Pin(self.m, self._mid(sg), dict(R=dict(ball=(-h, -0.10), yaw=-112.0), L=dict(ball=(h, -0.10), yaw=-68.0))), 0.0, vel,
+                    keys=self._all(pel=[(n * 0.5, (0.0, 0.0, 0.852))], look=[(3, (34 * sg, 0))], tor=[(3.5, (3, 0, 11 * sg))], bl=[(n * 0.5, (-46, 0))]), **kw)
         else:
-            ks = [(to + T * 0.55, 8, 60, 8)]
-        ft.off(tp, ks).on(n, end, [(tp, -8 if sd == "L" else 6, 2 if sd == "L" else -2), (tp + 3, 0, 0)])
+            s = Seq(self.m, "走转身%.2f" % q, n, W, q, ref, float(ref.n), vel, inert={"*": n, "look": n * 0.6}, **kw)
+        ya, yb = 68.0 * sg, 112.0 * sg                          # 转到一半时：前脚、后脚朝哪
+        FR, BK = (A, B) if front else (B, A)
+        E = np.array([s.X, 0.0])
+        yF, yB = 0.10 * SIDE[FR], 0.10 * SIDE[FR]
+        toe = lambda sd: TOE * SIDE[sd]
+        if front:
+            s.foot[A].on_a(n, [(n * 0.4, 0, 0), (n - 2, -9), (n, -10, 0)], yaw=[(n * 0.35, toe(A) + 5 * sg), (n, ya, 12 * sg)],
+                           slide=[(0, (0.0, 0.0)), (n, (0.0, yF - W.leg(A, q)["ball"][1]))])
+            g = W.leg(B, q)
+            f = s.foot[B]
+            t0 = 0.0
+            if g["on"]:
+                t0 = 1.2
+                f.on_a(t0, [(t0, min(g["ang"][3], -20) - 6, -8)])
+            f.arc(n - 1.2, [(t0 + (n - 1.2 - t0) * 0.55, -0.12, 0.060, -26, yB * 0.4)])
+            f.on(n, E + np.array([-h, yB]), [(n - 1.2, -9, 4), (n, -5, 3)], yaw=[(n - 1.2, 104 * sg, 6 * sg), (n, 110 * sg, 6 * sg)])
+        else:
+            tl = 3.6 if u > 0.38 else 4.6 if u > 0.30 else 5.4
+            g = W.leg(B, q)
+            s.foot[B].arc(tl, [(tl * 0.55, 0.02, 0.050, 4, yF * 0.5)] if u < 0.30 else [])
+            s.foot[B].on(n, E + np.array([h, yF]), [(tl, 7, -4), (tl + 1.8, 0, 0), (n - 1.5, -7), (n, -10, 0)], yaw=[(tl, 14 * sg), (n, ya, 12 * sg)])
+            if abs(slip) < 0.012:
+                s.foot[A].on_a(n, [(tl, -14), (n - 1.5, -9), (n, -5, 3)], yaw=[(2.5, 10 * sg), (n, yb - 2 * sg, 10 * sg)],
+                               slide=[(0, (0.0, 0.0)), (n, (slip, yB - g["ball"][1] * 0 - W.leg(A, q)["ball"][1]))])
+            else:
+                s.foot[A].on_a(tl - 1.0, [(tl - 1.0, -30, -5)], yaw=[(tl - 1.0, 14 * sg, 9 * sg)])
+                s.foot[A].arc(n - 0.6, []).on(n, E + np.array([-h, yB]), [(n - 0.6, -8, 4), (n, -5, 3)], yaw=[(n - 0.6, 106 * sg, 6 * sg), (n, 110 * sg, 6 * sg)])
+        s.cloth_kw = self.SPUN
+        s.build()
+        s.sg = sg
+        return s
+
+    def _ref_toward(self):
+        if "tw" not in self._b:
+            self._b["tw"] = self.turn_walk(0.66)
+        return self._b["tw"]
+
+    def turned_walk(self, sg):
+        """转身的后半，接着就走：钉着的脚在身后蹬，另一只迈出去，落地正好接上走路。sg 同上。"""
+        A = self.turn_idle() if sg > 0 else self._ref_toward()
+        M, W, n = Mirror(A), self.walk, 20
+        P, O, pb = ("R", "L", 0.5) if sg > 0 else ("L", "R", 1.0)       # 镜像以后哪只脚踩在前面
+        r0 = M.leg(P, A.n)["ball"][0]
+        v = W.v / PX
+        s = Seq(self.m, "转身接走" + ("左" if sg > 0 else "右"), n, M, float(A.n), W, pb, [(0, 0), (4, 0.62), (9, v), (n, v)],
+                yaw=[(0, M.yaw(A.n), -self.SPIN * sg), (4.6, 17 * sg), (8.5, 0, 0), (n, 0, 0)], inert={"*": 13, "look": 8, "tor": 9, "rot": 12},
+                accent=[("rot", 1, [(0, 0), (6, 2.5), (17, 0)])], dist=(r0 - W.g.ball(P, 0.5)[0]) / PX)
+        s.foot[P].on_b([(0, M.leg(P, A.n)["ang"][3], 3), (3, 0, 0), (9, 0, 0)], y0=M.leg(P, A.n)["ball"][1], yaw=[(0, M.leg(P, A.n)["yaw"], -8 * sg), (6, 4 * sg), (9, TOE * SIDE[P], 0), (n, TOE * SIDE[P], 0)])
+        s.foot[O].on_a(3.0, [(3.0, -34, -9)], yaw=[(3.0, M.leg(O, A.n)["yaw"] - 34 * sg, -14 * sg)]).off(n, [(7, 8, 60, 0), (11.5, 29, 62, -12), (16, 34, 22, -7)])
+        s.cloth_kw = self.SPUN
+        s.build()
+        return s
+
+    def turned_run(self, sg):
+        """转身的后半，接着就跑（站着 / 走着时按反方向跑）。"""
+        A = self.turn_idle() if sg > 0 else self._ref_toward()
+        M, L, n = Mirror(A), self.run, 24
+        P, O, pb = ("R", "L", 0.5) if sg > 0 else ("L", "R", 1.0)
+        g, r = M.leg(P, A.n), M.leg(O, A.n)
+        v = L.v / PX
+        s = Seq(self.m, "转身接跑" + ("左" if sg > 0 else "右"), n, M, float(A.n), L, pb, [(0, 0), (4, 1.3), (9, 2.3), (13, v), (n, v)],
+                {"*": (0, 14), "rot": (0, 13), "tor": (0, 14), "armR": (1, 16), "armL": (0, 13), "bl": (3, 19), "look": (0, 8), "fist": (0, 8)},
+                yaw=[(0, M.yaw(A.n), -self.SPIN * sg), (4.6, 17 * sg), (8.5, 0, 0), (n, 0, 0)],
+                accent=[("rot", 1, [(0, 0), (6, 13.0), (12, 11.0), (n, 0)]), ("tor", 0, [(0, 0), (4.5, 7.0), (12, 3.0), (n, 0)]),
+                        ("pel", 2, [(0, 0), (4.5, -0.060), (11, -0.045), (n, 0)]), ("bl", 1, [(0, 0), (6, 30.0), (10, 46.0), (19, 0)]), ("armR", 2, [(0, 0), (6, 16.0), (15, 0)])],
+                turn_bl=-360.0, dist=(g["ball"][0] - L.g.ball(P, 0.5)[0]) / PX)
+        to = s.when(g["ball"][0] - L.g.ball(P, L.g.duty)[0])
+        s.foot[P].on_a(to, [(3, 0, 0), (6, 0, 0), (to, -58.0, -7.5)], yaw=[(5, 6 * sg, -4 * sg), (8, TOE * SIDE[P], 0), (to, TOE * SIDE[P], 0)]).off(n, [(to + 3.5, -17, 45, 20)])
+        s.foot[O].on_a(2.2, [(2.2, -24, -11)], yaw=[(2.2, r["yaw"] - 26 * sg, -14 * sg)]).off(n, [(7, 16, 84, 6), (10.5, 46, 92, 2), (15.5, 60, 76, 0), (20, 49, 40, 2)])
+        s.cloth_kw = self.SPUN
+        s.build()
+        return s
+
+    # ---- 跑着转身 ----
+    MID_RUN = dict(MID, pel=(-0.10, -0.06, 0.742), rot=(0.0, 9.0, -11.0), tor=(9.0, -4.0, 14.0), look=(40.0, 0.0), bl=(-41.0, 0.0))
+
+    def turn_run(self, N):
+        """跑着转身的前半：从刹停落地那一格岔出来。N 脚在前面蹬死，人压低、往新方向歪过去，另一只脚跟到身下。
+        右脚蹬往左转（背影），左脚蹬往右转（正面）。"""
+        k = "tr" + N
+        if k in self._b:
+            return self._b[k]
+        T, n, sg, W0 = self.brake(N), 7, (1 if N == "R" else -1), self.SPIN
+        O = "L" if N == "R" else "R"
+        p = {c: list(v) for c, v in self.MID_RUN.items()}
+        if sg < 0:
+            p["tor"][1] *= -1
+            p["tor"][2] *= -1
+            p["rot"][2] *= -1
+            p["look"][0] *= -1
+            p["armR"][3], p["armL"][3] = p["armL"][3], p["armR"][3]
+        s = Seq(self.m, "跑转身" + N, n, T, float(T.land), Pin(self.m, p, dict(R=dict(ball=(0, 0), yaw=0.0), L=dict(ball=(0, 0), yaw=0.0)), rate=dict(rot=(0, 0, 0))), 0.0,
+                [(0, T.speed(T.land) / PX), (3.5, 1.0), (n, 0.0, -0.32)], turn_bl=360.0, yaw=[(0, 0, 0), (2.6, 17 * sg), (n, 90 * sg, W0 * sg)], keys=self._all(
+                    pel=[(3.5, (-0.17, 0.0, 0.728))], rot=[(3.5, (0, -4, -5 * sg))], tor=[(3.5, (12, -1.0 * sg, 14 * sg))], look=[(2.5, (32 * sg, 0))],
+                    armR=[(3.5, (2, 16, 44, 26))], armL=[(3.5, (16, 18, 70, 40))], bl=[(3.5, (252, 14))]))
+        s.foot[N].on_a(n, [(2.5, 0, 0), (n - 2, -6), (n, -14, -4)], yaw=[(2.6, 12 * sg), (n, 62 * sg, 10 * sg)], slide=[(0, (0, 0), (0.040, 0)), (4.5, (0.10, 0), (0, 0)), (n, (0.10, 0), (0, 0))])
+        s.foot[O].arc(n - 0.6, [(3.4, -0.36, 0.05, -44)]).on(n, (s.X - 0.30, -0.10), [(n - 0.6, -10, 5), (n, -7, 5)], yaw=[(n - 0.6, 96 * sg, 8 * sg), (n, 100 * sg, 8 * sg)])
+        s.cloth_kw = self.SPUN
+        s.build()
+        s.sg = sg
+        self._b[k] = s
+        return s
+
+    def turned_run2(self, N):
+        """跑着转身的后半：身下那只脚接着就是跑的第一步，前面蹬死的脚把人推出去再从后面提上来。"""
+        A, L, n = self.turn_run(N), self.run, 15
+        M, sg = Mirror(A), A.sg
+        P, O = ("L", "R") if N == "R" else ("R", "L")           # 镜像以后：P 蹬的脚，O 跑的第一步
+        pb = 0.25 if O == "R" else 0.75
+        g, r = M.leg(O, A.n), M.leg(P, A.n)
+        s = Seq(self.m, "跑转身接跑" + N, n, M, float(A.n), L, pb, [(0, 0, 0.32), (4, 1.35), (8, 2.2), (11, 2.48), (n, L.v / PX)],
+                yaw=[(0, M.yaw(A.n), -self.SPIN * sg), (4.4, 18 * sg), (8, 0, 0), (n, 0, 0)],
+                inert={"*": 13, "rot": 12, "tor": 11, "look": 8, "bl": 14, "pel": 13},
+                accent=[("rot", 1, [(0, 0), (5, 7.0), (n, 0)]), ("bl", 1, [(0, 0), (4, 22.0), (8, 30.0), (13, 0)])], dist=(g["ball"][0] - L.leg(O, pb)["ball"][0]) / PX)
+        s.foot[O].on_b([(0, g["ang"][3], 5), (2, 0, 0), (7, 0, 0)], y0=g["ball"][1], yaw=[(0, g["yaw"], -8 * sg), (5.5, 4 * sg), (8, TOE * SIDE[O], 0), (n, TOE * SIDE[O], 0)])
+        s.foot[P].on_a(3.6, [(3.6, -58, -9)], yaw=[(3.6, r["yaw"] - 40 * sg, -14 * sg)]).off(n, [(6.5, -12, 62, 18), (10, 22, 98, 8)])
+        s.cloth_kw = self.SPUN
+        s.build()
+        return s
