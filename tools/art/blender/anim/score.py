@@ -115,9 +115,9 @@ class FootLine:
             if k.get(q) is not None:
                 k[q] = self._xy(*k[q])
         if k.get("lift") is not None:
-            k["lift"] *= self.s.kleg
+            k["lift"] = self.s.fl(k["lift"])
         if k.get("r_mid") is not None:
-            k["r_mid"] *= self.s.kleg
+            k["r_mid"] = self.s.fl(k["r_mid"])
         x, y = self._xy(x, y)
         a = [] if kind in ("plant", "pivot") else [x if x is not None else self.f.x]
         if y is not None:
@@ -201,6 +201,10 @@ class Stage:
     def fx(self, x):
         return x * self.kleg
 
+    def fl(self, v):
+        """离地多高、推出去多远这类长短。"""
+        return v * self.kleg
+
     def fy(self, y):
         """脚的左右：站着的宽窄照抄（胯一样宽），绕出去的那部分才按腿长放大。"""
         a = abs(y)
@@ -268,7 +272,7 @@ class Stage:
         return self.lines[sd]
 
     def fly(self, t0, t1, h, hang=2.0):
-        self.m.fly(t0, t1, h * self.kleg, hang)
+        self.m.fly(t0, t1, self.fl(h), hang)
         return self
 
     def pin(self, sd, t0, t1, at, blend=(4.0, 5.0)):
@@ -289,7 +293,7 @@ class Stage:
         """第 t tick 打中。part：A / B 刃，foot_R、knee_L、elbow_R… 身上哪里，hilt 刀柄尾。
         at：打在对方身高的几成；写 (低, 高) = 这个范围里都行，高个子就挑离自己最近的（裁缝的肘到主角那儿就是脸）；
         group：BOSS 用的时候同一组算一次架；react：对方怎么挨；push：把对方推多远；reach：刃上哪一截压着人（0 护手，1 刃尖）。"""
-        q = dict(t=t, part=part, at=at, group=len(self.hits) + 1 if group is None else group, react=react, push=push * self.kleg, stop=stop, reach=reach, aim=aim, **k)
+        q = dict(t=t, part=part, at=at, group=len(self.hits) + 1 if group is None else group, react=react, push=self.fl(push), stop=stop, reach=reach, aim=aim, **k)
         self.hits.append(q)
         self.m.hits.append(t)
         if stop and not self.quiet:
@@ -325,12 +329,26 @@ class Stage:
             f = Force(self, self.power)
             f.apply()
             self.force = f
+            self.carry()
         if aim and self.boss:
             self.aim()
         self.flat = False
         fr = self.m.build()
         self.real = {q["t"]: self.m.real(q["t"]) for q in self.hits}
         return fr
+
+    def carry(self):
+        """发力会让身子早转一点，跟着身子拧的脚（pivot）也早转了。把每一段脚尖的朝向重新接一遍，不然两段交接那一格会弹一下。"""
+        for f in self.m.feet.values():
+            w = f.segs[0]["a"][2] if f.segs else 0.0
+            for q in f.segs:
+                a, b = q["a"], q["b"]
+                if q.get("yawf") is not None and "o1" in q:
+                    q["o0"] = w - q["yawf"](q["t0"])
+                    end = q["yawf"](q["t1"]) + q["o1"]
+                else:
+                    end = w if b[2] == a[2] else b[2]           # 没写新朝向 = 一直保持着
+                q["a"], q["b"], w = (*a[:2], w), (*b[:2], end), end
 
     def where(self, st, part):
         """这一格里 part 在哪：一串世界坐标的点。"""
@@ -361,10 +379,11 @@ class Stage:
     def aim(self, rounds=3):
         """把每一下送到对方身上该挨的地方：先照原样算一遍，看打人的那一截比该打的地方高多少，
         再把胯、上身、手、兵器尖（踢的话是那条腿）各挪一点凑上，谁挪着省事谁多挪。只在那一下前后十来个 tick 里生效。"""
-        todo = [q for q in self.hits if q["aim"]]
+        m = self.m
+        low = lambda q: q["part"].startswith("foot") and m.feet[q["part"][-1]].at(q["t"])["kind"] != "air"    # 贴着地扫过去的腿，高低不归胯管
+        todo = [q for q in self.hits if q["aim"] and not low(q)]
         if not todo:
             return
-        m = self.m
         lean0, keys0 = m.c["lean"], {sd: list(m.keys.get("leg" + sd, [])) for sd in "RL"}
         V = [dict.fromkeys(("sink", "lean", "hand", "dip", "leg"), 0.0) for _ in todo]
         W = []

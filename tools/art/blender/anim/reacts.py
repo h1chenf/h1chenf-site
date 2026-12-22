@@ -243,7 +243,80 @@ def tiaodeng(v):
     v.fall(a(29.3, 3), a(29.3, 26), X(29.3) - 0.16, X(29.3) - 1.25 * v.big, up=0.42)
 
 
-REACTS = dict(cuzhu=cuzhu, zouzhen=zouzhen, fuxian=fuxian, pankou=pankou, tiaodeng=tiaodeng)
+# ---------------------------------------------------------------- 裁缝自己的三招（skills_tailor.py）
+def yuangui(v):
+    X, a = v.X, v.a
+    v.still(0).still(37.6)
+    # 小腿被扫：人往下一坐，两手乱甩
+    v.p(a(38, 2.5), 0.74, dx=0.05, yaw=-14, lean=20, roll=8, tor=(10, 8, -12), look=(0, 20, 1), arm="wide", hand=FLING)
+    v.p(a(38, 8), 0.68, dx=0.05, yaw=-10, lean=24, roll=5, tor=(14, 4, -6), look=(0, 0, 1), arm="low", hand=DROOP)
+    v.p(55.6, 0.76, yaw=-4, lean=14, roll=0, tor=(10, 0, 0), look=(0, -6, 1), arm="low", hand=DROOP)
+    # 腰上挨一刃：对折，跟着刃拧过去
+    v.p(a(56, 2.5), 0.76, dx=-0.08, yaw=-24, lean=30, roll=4, tor=(28, 0, -16), look=(0, 20, 1), arm="fold", hand=CLUTCH)
+    v.p(63.6, 0.78, dx=-0.04, yaw=-20, lean=20, roll=2, tor=(20, 0, -10), look=(0, -10, 1), arm="fold", hand=CLUTCH)
+    # 靴跟扫在头上：甩向远处那边，转着退开
+    v.p(a(64, 2.5), 0.80, dx=-0.10, yaw=-50, lean=-4, roll=20, tor=(-6, 20, -30), look=(-40, 0, 1), arm="wide", hand=FLING)
+    v.p(a(64, 8), 0.74, dx=-0.10, yaw=-66, lean=4, roll=16, tor=(8, 14, -22), look=(-30, 10, 1), arm="wide", hand=FLING)
+    v.p(82, 0.72, yaw=-34, lean=16, roll=4, tor=(16, 4, -8), look=(0, 10, 1), arm="low", hand=DROOP)
+    v.p(98.6, 0.82, yaw=-6, lean=4, roll=0, tor=(4, 0, 0), look=(0, -14, 1), arm="low", hand=DROOP)
+    # 斜着甩下来的一刀：仰面倒
+    v.p(a(99, 2), 0.76, dx=-0.08, yaw=-10, lean=-10, roll=4, tor=(-10, 6, -10), look=(0, -20, 1), arm="wide", hand=SPREAD)
+    v.drag(("R", a(38, 0.5), a(38, 5), -0.10), ("L", a(38, 1), a(38, 6), 0.08))
+    v.walk(("R", 47, 51, 0.12), ("L", a(56, 1), a(56, 5), -0.26), ("R", a(64, 1), a(64, 6), 0.04), ("L", a(64, 6), a(64, 12), -0.30), ("R", 80, 86, 0.10), ("L", 87, 93, -0.22))
+    v.fall(a(99, 3), a(99, 20), X(99) - 0.08, X(99) - 0.95 * v.big, yaw=-14)
+
+
+def kaijian(v):
+    X, a = v.X, v.a
+    v.still(0).still(40)
+    # 看见大剪过来，往后让了半步，没让开
+    v.p(47.6, 0.84, dx=-0.04, yaw=0, lean=-4, tor=(2, 0, 0), look=(0, -10, 1), arm="low", hand=FLING)
+    # 拦腰剪住：对折在剪子上
+    v.p(a(48, 2.5), 0.78, dx=-0.04, lean=34, tor=(30, 0, 0), look=(0, 30, 1), arm="fold", hand=FLING)
+    v.p(a(48, 8), 0.76, dx=-0.06, lean=28, tor=(26, 0, 0), look=(0, 20, 1), arm="fold", hand=CLUTCH)
+    v.p(58, 0.76, dx=-0.06, lean=20, tor=(22, 0, 0), look=(0, 8, 1), arm="fold", hand=CLUTCH)
+    v.p(69.6, 0.74, dx=-0.02, lean=18, tor=(20, 0, 0), look=(0, 0, 1), arm="fold", hand=CLUTCH)
+    # 撕开：胸口往上掀，两手甩开，仰面飞出去
+    v.p(a(70, 2.5), 0.86, dx=-0.10, yaw=8, lean=-16, tor=(-16, 0, 6), look=(0, -34, 1), arm="wide", hand=SPREAD)
+    v.walk(("L", 42, 46, -0.20))
+    v.drag(("R", a(48, 1), 66, 0.20), ("L", a(48, 1), 66, -0.20))
+    v.fall(a(70, 3), a(70, 22), X(70) - 0.12, X(70) - 1.0 * v.big, up=0.10, yaw=16)
+
+
+def xiemu(v):
+    X, a = v.X, v.a
+    v.still(0).still(42.6)
+    # 左刃从腰上撩过去：弯腰，往镜头这边拧
+    v.p(a(43, 2.5), 0.76, dx=-0.06, yaw=22, lean=28, tor=(26, 0, 14), look=(0, 24, 1), arm="fold", hand=FLING)
+    v.p(52.6, 0.80, dx=-0.02, yaw=14, lean=16, tor=(16, 0, 8), look=(0, 0, 1), arm="low", hand=CLUTCH)
+    # 右刃从胸口往上撩：挺起来，往后仰
+    v.p(a(53, 2.5), 0.86, dx=-0.08, yaw=26, lean=-14, roll=-4, tor=(-14, -4, 14), look=(0, -30, 1), arm="wide", hand=SPREAD)
+    v.p(a(53, 9), 0.78, dx=-0.04, yaw=20, lean=0, tor=(6, 0, 8), look=(0, 0, 1), arm="low", hand=DROOP)
+    # 捂着肚子往后退，抬头看见那条腿
+    v.p(70, 0.76, yaw=10, lean=16, tor=(20, 0, 4), look=(0, 4, 1), arm="low", hand=CLUTCH)
+    v.p(82, 0.79, yaw=4, lean=8, tor=(12, 0, 0), look=(0, -34, 1), arm="low", hand=CLUTCH)
+    v.p(90, 0.78, yaw=2, lean=4, tor=(8, 0, 0), look=(0, -30, 1), arm="low", hand=CLUTCH)
+    v.p(92, 0.87, dx=-0.02, yaw=2, lean=1, tor=(5, 0, 0), look=(0, -20, 1), arm="low", hand=CLUTCH)
+    # 靴跟砸在头顶上：人被靴底一路压着往下，膝盖先着地，脸朝下拍在地上
+    x = X(92)
+    v.p(92.6, 0.78, x=x - 0.08, yaw=1, lean=10, tor=(14, 0, 0), look=(0, 0, 1), arm="low", hand=CLUTCH)
+    v.p(a(92, 2), 0.54, x=x - 0.30, yaw=0, lean=38, tor=(28, 0, 0), look=(0, 34, 1), arm="low", hand=DROOP)
+    v.p(a(92, 4.2), 0.31, x=x - 0.50, lean=70, tor=(18, 0, 0), look=(0, 20, 1), arm="low", hand=FLING)
+    v.p(a(92, 6.6), 0.165, x=x - 0.62, lean=92, tor=(0, 0, 0), look=(0, 0, 1), A=((0.10, -0.40, 0.30), plane(0, 0), -30), hand=((0.12, 0.40, 0.24), (0.1, 0.4, 0.9), (1.0, 0.0, 0.0)))
+    v.p(a(92, 11), 0.19, x=x - 0.66, lean=88, tor=(-7, 0, 0), look=(0, -8, 1))
+    v.p(a(92, 20), 0.135, x=x - 0.68, lean=90, tor=(0, 0, 0), look=(20, 0, 1), A=((0.12, -0.40, 0.28), plane(0, 0), -26), hand=((0.12, 0.42, 0.20), (0.1, 0.5, 0.9), (1.0, 0.0, 0.0)))
+    v.walk(("L", a(43, 1), a(43, 6), -0.26), ("R", a(53, 1), a(53, 6), 0.02), ("L", a(53, 5), 66, -0.30), ("R", 68, 75, 0.12))
+    for sd, y in (("R", -0.13), ("L", 0.13)):
+        v.foot(sd).plant(a(92, 1.5)).air(v.n0 + 40, x - 1.52, y)
+    for sd, o in (("R", 1), ("L", -1)):
+        leg = "leg" + sd
+        v.k(a(92, 4.2), **{leg: (36 + 12 * o, 8, 70, 34)})
+        v.k(a(92, 7), **{leg: (0 + 8 * o, 10, 36 + 10 * o, 56)})
+        v.k(a(92, 12), **{leg: (-8 + 6 * o, 11, 26 + 8 * o, 62)})
+        v.k(a(92, 22), **{leg: (0, 10, 8 + 8 * (o > 0), 70)})
+
+
+REACTS = dict(cuzhu=cuzhu, zouzhen=zouzhen, fuxian=fuxian, pankou=pankou, tiaodeng=tiaodeng, yuangui=yuangui, kaijian=kaijian, xiemu=xiemu)
 
 
 def react(move, s):

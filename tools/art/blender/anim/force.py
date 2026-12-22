@@ -126,6 +126,7 @@ class Force:
             return w * ends * min(1.0, self.amount)
         w_hip, w_arm = gap(3.0, 4.0), gap(3.4, 5.0)
         t_hip, t_hand, t_blade = T + LEAD["hip"] * w_hip, T + LEAD["hand"] * w_arm, T + LEAD["blade"] * w_arm
+        self.w_arm = Sampled(T, w_arm)
         at = lambda name, tt: np.array([base[name](t) for t in tt])
 
         def shift(name, tt, top):                       # 转得飞快时差得别太多：最多差 top 度
@@ -239,6 +240,12 @@ class Force:
             self.heels[back].append(ramp((t - min(6.0, 0.6 * h["a"]), 0.0), (t - 0.8, HEEL * pw), (t + 3.0, HEEL * 0.8 * pw), (t + min(12.0, of), 0.0)))
 
     # ---- 出骨头时用 ----
+    def late(self, t, turn=0.0, top=55.0):
+        """这一刻刃晚几个 tick（直接按方向走的刃用）；turn = 它这会儿每 tick 转几度，最多落后 top 度。"""
+        dt = LEAD["blade"] * self.w_arm(t)
+        a = abs(dt) * turn
+        return dt * (top * math.tanh(a / top) / a if a > 1e-6 else 1.0)
+
     def heel(self, sd, t):
         return max([f(t) for f in self.heels[sd]] + [0.0])
 
@@ -273,6 +280,6 @@ class Force:
         def f(t):
             a, b = lag(t)
             u, v = np.asarray(c(t + a)), np.asarray(c(t + b))
-            return np.array([u[0], u[1], v[2], v[3]])
+            return np.array([u[0], u[1], v[2], v[3], *u[4:]])
         f.scalar = False
         return f
