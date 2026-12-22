@@ -1,10 +1,50 @@
-# h1chenf.com
+# 烛城 Taper
 
-《烛城》（Taper）设定集网站，部署在 Cloudflare Workers（静态资源），域名 h1chenf.com。
+2D 横版动作游戏《烛城》的设定、可玩工程和美术工具。设定集网页：<https://h1chenf.com>
 
-- `docs/`：设定文档快照（01–07 分区设定 + `08-美术统一感规范.md` 跨 AI 强制美术规范）
-- `CLAUDE.md` / `AGENTS.md`：供 AI 协作者自动加载的规范入口
-- `build/build.py`、`build/template.html`：把 docs 生成网页（支持表格、代码块与勾选框）
-- `public/index.html`：生成好的网页，Cloudflare 只部署这个文件夹
+| 目录 | 里面是什么 |
+| --- | --- |
+| `docs/` | 设定文档 01–07，加上 `08-美术统一感规范.md` |
+| `game/` | 能玩的 Godot 工程 |
+| `tools/art/` | 做图用的脚本，说明在 `tools/art/README.md` |
+| `build/`、`public/` | 把 `docs/` 变成网页的脚本，和生成好的网页 |
+| `CLAUDE.md`、`AGENTS.md` | 给 AI 协作者的规矩，两份内容一样，改的时候一起改 |
 
-更新流程：改 `docs/` 或 `build/` 并推送到 `main` → GitHub Actions 自动执行 `python3 build/build.py docs public/index.html build/template.html` 并提交 `public/index.html` → Cloudflare Workers「h1chenf」自动部署。
+## 玩
+
+用 Godot 4.7.2 导入 `game/project.godot`，按 F5。按键、招式和每个敌人的打法在 `game/怎么玩.txt`。
+
+现在能走到的地方：灯芯家窗下 → 寄居巷 → 村子 → 崖边路 → 崖脚（落壁影）→ 残亭（濡墨鹤）→ 残亭往右两屏（六只洇影）。
+
+不开窗口的自检，两条都要“全部通过”：
+
+```bash
+godot --headless --path game -- --selftest      # 从头走一遍，每个敌人打一遍
+godot --headless --path game -- --skilltest     # 每个技能放一遍
+```
+
+`game/` 和用户电脑上的 `game\烛城开场灰盒_落壁影` 是同一份。改了哪一边，另一边也要跟上。电脑上多出来的 `build_art.sh` 和 `hero/protagonist_v1.glb` 游戏用不到，没放进来。
+
+## 改设定，更新网页
+
+1. 改 `docs/`。
+2. 推到 `main`。GitHub Actions 重新生成 `public/index.html`，Cloudflare 自动部署到 h1chenf.com。
+
+哪些内容上网页，由行尾的标记决定。标记在 GitHub 上看不见：
+
+| 标记 | 意思 |
+| --- | --- |
+| `<!-- 剧透 -->` | 结局、净火蜡、主角怎么死的这类，不上网页 |
+| `<!-- 内部 -->` | 制作备注和只给协作者看的规则，不上网页 |
+| `<!-- 上网页 -->` | 「待讨论」默认不上网页，标了这个的小节才上，显示在“构思中” |
+
+标在标题上管整节，标在别的行上只管那一行和它下面缩进的内容。08 整篇不上网页。
+
+本地看效果：
+
+```bash
+pip install markdown
+python3 build/build.py docs public/index.html build/template.html
+```
+
+网页的视觉改编自 [Antoine Wodniack 的 AW-2025-Portfolio](https://github.com/AntoineW/AW-2025-Portfolio)（CC BY-NC 4.0，不能商用），卖游戏之前要换掉。

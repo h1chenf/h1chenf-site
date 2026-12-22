@@ -1,0 +1,17 @@
+; 油画样片 · 活的 3D 版：残亭场景的 3D 模型直接实时渲染，油画感全靠 shader 和几张共用笔触贴图。独立测试工程，不是可玩版。直接运行可以用键盘操作主角（按键见屏幕下方提示）。
+config_version=5
+
+[application]
+config/name="Taper Oil Live3D"
+run/main_scene="res://main.tscn"
+
+[display]
+window/size/viewport_width=1920
+window/size/viewport_height=1080
+window/stretch/mode="viewport"
+window/stretch/aspect="keep"
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+textures/canvas_textures/default_texture_filter=1
+anti_aliasing/quality/msaa_3d=2
