@@ -19,7 +19,7 @@ act.json（长度都是像素世界的像素，60 像素 = 1.75 米；x 朝前�
   loop    循环动作：放完最后一帧接第一帧，adv 接着往上加 cycle（一圈走多远）
   hits    [{t, n, rect: [x0, y0, x1, y1], dmg, stop, name, who}]    第几个 tick 起、几个 tick 内有判定
   free    从第几个 tick 起是收招，能被走、跳、下一招打断
-  through [[从, 到]]  这几个 tick 能从敌人身子里穿过去      turn_end 收招以后人朝反方向
+  through [[从, 到]]  这几个 tick 能从敌人身子里穿过去      turn 从第几个 tick 起身子已经朝反方向（收招、被打断时主角跟着转身）
   lead    从别的招接过来时从第几个 tick 放起                enter {别的招: [它放到第几个 tick 起能接, 这边从第几个 tick 放]}
   pts     {名字: [[x, y], ...]}  每帧的几个点（刀柄、刀尖、右肩），给拽线这类特效用
   thread  拽线（穿针）：{from: 砍中第几下以后出现, tight: [从, 到] 绷紧, cut: 第几个 tick 断}
@@ -185,10 +185,10 @@ def pixel_cell(c: Clip, k, N, lut, sky):
     line = {tuple(np.floor(p + (q - p) * u).astype(int)) for u in np.linspace(0, 1, int(np.abs(q - p).max() * 2) + 2)}
     line = [(x, y) for x, y in line if 0 <= x < w and 0 <= y < min(h, -t) and ids[y, x] in (0, m["blade"], m["blade_edge"])]
     metal = (ids == m["blade"]) | (ids == m["blade_edge"])
-    if metal.sum() < 1.5 * len(line):                         # 整条都是细线：统一成刀刃的中灰，不要一格深一格浅
-        ids[metal], nrm[metal] = m["blade_edge"], (0.0, 0.0, 1.0)
+    if metal.sum() < 1.5 * len(line):                         # 整条都是细线：统一成刀身的深色（用刀刃的中灰，贴在灰墙前面就看不见了）
+        ids[metal], nrm[metal] = m["blade"], (0.0, 0.0, 1.0)
         for x, y in line:
-            ids[y, x], nrm[y, x] = m["blade_edge"], (0.0, 0.0, 1.0)
+            ids[y, x], nrm[y, x] = m["blade"], (0.0, 0.0, 1.0)
     ids = _clean(ids)
     q = nrm @ sky
     band = np.where(q < PAL.BANDS[0], 0, np.where(q > PAL.BANDS[1], 2, 1))
@@ -362,7 +362,7 @@ def bake(c: Clip, out, meta=None, merge_cm=1.2, hold=2, oil=True, procs=None):
                         name=h.get("name", ""), **({"who": h["who"]} if "who" in h else {})) for h in hits]
     last = max([h["t"] + h["n"] for h in act["hits"]], default=0)
     act["free"] = meta.get("free", min(last + 8, act["total"]))
-    for k, dflt in (("through", []), ("turn_end", False), ("lead", 0), ("enter", {}), ("thread", None)):
+    for k, dflt in (("through", []), ("turn", 0), ("lead", 0), ("enter", {}), ("thread", None)):
         v = meta.get(k, dflt)
         if v:
             act[k] = v

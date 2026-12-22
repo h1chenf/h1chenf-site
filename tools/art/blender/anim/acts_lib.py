@@ -33,7 +33,7 @@ LIB = {
         desc="平身刺穿过去、按地急停、拧身钻回来，背对着敌人把引线往前一拽，三下",
         hits=[dict(t=14, n=9, dmg=1.0, stop=2, name="刺穿"), dict(t=39, n=10, dmg=1.0, stop=3, name="钻回"),
               dict(t=75, n=1, dmg=2.5, stop=7, name="拽线", who="threaded")],
-        free=90, lead=4, through=[[13, 56]], turn_end=True,
+        free=90, lead=4, through=[[13, 56]], turn=29,
         thread=dict(**{"from": 2}, show=51, tight=[71.5, 74.5], cut=75)),
     "huifeng": dict(
         title="回风", src="flow:huifeng",
