@@ -499,7 +499,7 @@ class Body:
 # ================================================================ 下摆
 class Skirt:
     """四片下摆（前 F / 后 B / 右 R / 左 L），每片两节，挂在胯上。按世界坐标里的重力、惯性、空气阻力推进，
-    再被大腿和小腿顶开。"""
+    再被大腿和小腿顶开。drag 可以写成 {片: 值}：迎着风的前片贴腿、背着风的后片少飘一点。"""
 
     def __init__(self, rig: Rig3, stiff=0.055, drag=0.040, sub=4, grav=9.8):
         self.r, self.stiff, self.drag, self.sub, self.g = rig, stiff, drag, sub, grav
@@ -568,7 +568,7 @@ class Skirt:
                     A = st0["head"][i["foot_" + sd]] * (1 - u) + st1["head"][i["foot_" + sd]] * u
                     legs.append((H, K, 0.120, 0.095))
                     legs.append((K, A, 0.090, 0.060))
-                k = 1.0 - self.drag
+                k = 1.0 - (self.drag[s] if isinstance(self.drag, dict) else self.drag)
                 v1, v2 = (p1 - q1) * k, (p2 - q2) * k
                 n1 = p1 + v1 - Z * self.g * dt * dt
                 n2 = p2 + v2 - Z * self.g * dt * dt

@@ -50,7 +50,7 @@ import hero_palette as PAL                                      # noqa: E402
 import loco_lib as LL                                           # noqa: E402
 
 MERGE_CM = 0.45                                                 # 整个人没有一处差过这么多就算同一张图
-PAGE = 8192                                                     # 油画图一页最大多宽多高
+PAGE = 4096                                                     # 油画图一页最大多宽多高：一张太大，传进显存那一下会顿
 DEEP = 12                                                       # 油画图里“离轮廓多远”记到几像素（干笔边和边光只用得到 6）
 WANTS = ("idle", "walk", "run", "backwalk", "backrun")
 PPM = B.PPM
