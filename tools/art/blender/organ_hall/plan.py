@@ -8,6 +8,7 @@ sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '
 import kit as k
 from kit import A, curve
 
+HALL = ('穹顶', '窗墙', '柱', '肋', '圆孔', '屋脊')                            # 名字这样开头的件是殿的墙、柱、顶；其余是琴、蜡、烛、灯
 W, H, F, PITCH, CAM = 1344, 768, 595.0, math.radians(20.3), A(0, -9.34, 1.45)
 FWD, UP3 = A(0, math.cos(PITCH), math.sin(PITCH)), A(0, -math.sin(PITCH), math.cos(PITCH))
 

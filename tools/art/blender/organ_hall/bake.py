@@ -5,7 +5,8 @@ import plan as p, kit as k, shade
 FILE = f'{k.WORK}/bake.npz'
 SKIP = {'窗光', '光柱', '火', '丝', '芯', '暗', '主角', '缝', '银线'}
 FINE = {'蜡', '烛', '管', '管口', '火', '丝', '芯', '光柱', '窗光', '银线', '缝'}                                   # 点够密，或者不用切
-AMOUNT = {'蜡': (.46, .40, .10), '烛': (.44, .36, .10), '纸': (.35, .30, 0), '管': (.55, .30, .25), '银': (.45, .30, .30), '石阶': (.50, .25, .25), '地深': (.45, .22, 0), '地浅': (.45, .22, 0)}
+SOFT = {'石': (.30, .22, .12), '骨': (.30, .22, .10), '窗棂': (.20, .15, .05)}                                  # 殿的墙、柱、顶压轻一点，不跟琴抢眼
+AMOUNT = {'蜡': (.46, .40, .10), '烛': (.44, .36, .10), '纸': (.35, .30, 0), '管': (.55, .30, .25), '银': (.45, .30, .30), '石阶': (.30, .18, .14), '地深': (.45, .22, 0), '地浅': (.45, .22, 0)}
 NEAR, FAR, LIFT, OPEN = .32, 2.0, .06, .45
 DIRS = shade.sphere(64)
 
@@ -42,7 +43,7 @@ def tone(ray, V, N, amt):
 
 
 def job(a):
-    n, i, s, e = a; L, at = PARTS[n]; m, x = L[i]; V, Q, T, _ = m.arrays(); B = at[len(at) // 2]; W = world(V, B); N = shade.normals(W, Q, T); return n, i, s, tone(RAY, W[s:e], N[s:e], AMOUNT.get(x, (.50, .42, .22)))
+    n, i, s, e = a; L, at = PARTS[n]; m, x = L[i]; V, Q, T, _ = m.arrays(); B = at[len(at) // 2]; W = world(V, B); N = shade.normals(W, Q, T); return n, i, s, tone(RAY, W[s:e], N[s:e], SOFT[x] if x in SOFT and n.startswith(p.HALL) else AMOUNT.get(x, (.50, .42, .22)))
 
 
 def apply(P):

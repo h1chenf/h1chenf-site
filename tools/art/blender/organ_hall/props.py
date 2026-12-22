@@ -111,6 +111,9 @@ def finials():
     return [(sv, '银'), (tri(ch, 3.0, 4.5), '烛'), (wk, '芯')]
 
 
+MIST = .22                                                                                             # 台阶前头那层薄雾多浓
+
+
 def shafts():
     """从长窗斜着打下来的光：每扇窗三片，正对着镜头；上下边化开，顺着光有深浅不一的细纹。只加亮，不挡东西。"""
     m = M(); g = rng(9); u, t = np.meshgrid(np.linspace(0, 1, 61), np.linspace(0, 1, 15))
@@ -121,6 +124,9 @@ def shafts():
         for i in (-1, 0, 1):
             top, bot = 31.5 - g.uniform(0, 1.2), 9.0 + g.uniform(-1.5, 1.5); L = g.uniform(20, 25); X = (b.o + b.ey * .5 + b.ex * i * w)[None, None] + A(0, 0, 1) * (top + (bot - top) * u)[..., None] + dn * (L * t)[..., None]
             e = k.ss(0, .16, u) * k.ss(0, .45, 1 - u); a = e * (.72 + .20 * noise1(u * 9 + i * 3.7, 5) + .10 * noise1(u * 27 + i * 9.1, 8)) * k.ss(0, .12, t) * (1 - t) ** 1.6 * k_; f = k.grid(X); f.C = [np.clip(a, 0, 1).ravel()]; m.put(f)
+    x, t = np.meshgrid(np.linspace(-15, 15, 121), np.linspace(0, 1, 19))                                # 台阶前头贴地的一层薄雾：把祭台那一带往后推，人在前头打才清楚。底边和两头都化开
+    for i, (y, h) in enumerate(((7.4, 2.3), (8.4, 3.0), (9.3, 3.8))):
+        a = k.ss(0, .22, t) * k.ss(0, .75, 1 - t) * k.ss(0, .22, 1 - abs(x) / 15) * (.78 + .30 * noise1(x * .22 + i * 5.1 + t * .8, 21) + .14 * noise1(x * .7 + i * 2.3 - t * 1.7, 22)); f = k.grid(np.stack([x, np.full_like(x, y), t * h], -1)); f.C = [np.clip(a * MIST, 0, 1).ravel()]; m.put(f)
     return [(m, '光柱')]
 
 

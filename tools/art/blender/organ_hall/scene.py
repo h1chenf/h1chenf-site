@@ -9,11 +9,11 @@ import bpy, look, stage_view as v
 COOL, NEUT, WARM, WAX = (.972, .984, 1.065), (1, 1, 1), (1.04, .996, .962), (1.020, .996, .985)              # 偏一点点蓝紫，照概念图量的：红绿几乎一样多，蓝多半成
 SKY = (.925, .980, 1.12)
 # 名字: (明度, 偏色, 粗糙, 金属, 自发光倍数)
-MATS = dict(石=(8.0, COOL, .62, 0, 0), 石阶=(8.2, COOL, .34, 0, 0), 骨=(6.9, COOL, .5, 0, 0), 纸=(8.1, COOL, .85, 0, .22), 银=(6.2, (.978, .985, 1.05), .30, .8, 0), 银线=(6.6, NEUT, .3, .6, 0), 窗棂=(5.6, COOL, .5, .2, 0), 窗光=(8.55, SKY, .9, 0, 1.0), 暗=(6.0, COOL, .9, 0, 0), 缝=(5.7, COOL, .8, 0, 0),
+MATS = dict(石=(7.35, COOL, .62, 0, .12), 石阶=(8.2, COOL, .34, 0, 0), 骨=(6.8, COOL, .5, 0, .10), 纸=(7.8, COOL, .85, 0, .22), 银=(6.2, (.978, .985, 1.05), .30, .8, 0), 银线=(6.6, NEUT, .3, .6, 0), 窗棂=(6.5, COOL, .5, .2, 0), 窗光=(8.55, SKY, .9, 0, 1.0), 暗=(6.0, COOL, .9, 0, 0), 缝=(5.7, COOL, .8, 0, 0),
             地深=(6.5, (.945, .975, 1.11), .14, 0, 0), 地浅=(8.0, COOL, .16, 0, 0), 管=(7.4, (.972, .985, 1.06), .20, .9, 0), 管口=(1.6, COOL, .7, 0, 0), 管后=(2.6, COOL, .9, 0, 0), 架=(7.4, COOL, .5, 0, 0), 门=(3.6, (.955, .975, 1.085), .55, 0, 0), 龛=(6.9, COOL, .7, 0, 0),
             蜡=(7.9, WAX, .38, 0, 0), 烛=(7.7, WARM, .42, 0, 0), 芯=(1.0, NEUT, .9, 0, 0), 火=(9.7, (1.14, .98, .80), .5, 0, 1.0), 丝=(8.9, (.97, 1, 1.05), .22, .5, .65), 针=(5.0, NEUT, .22, .9, 0), 主角=(.5, NEUT, .8, 0, 0))
 GRAIN = {n: ([((.8, .8, .22), .90, 1.07), ((5, 5, 1.4), .95, 1.04)], .06, 0) for n in ('石', '骨', '架', '龛')} | {'石阶': ([((.7, .7, .7), .93, 1.05)], .08, 0), '地深': ([((.55, 1.5, .5), .86, 1.14), ((3, 7, 3), .94, 1.06)], .05, 0), '地浅': ([((.55, 1.5, .5), .90, 1.05), ((3, 7, 3), .96, 1.03)], .05, 0), '纸': ([((1.2, 1.2, .2), .94, 1.05)], 0, 0), '管': ([((2.2, 2.2, .35), .88, 1.08)], .08, 0), '蜡': ([((1.1, 1.1, .35), .955, 1.03)], .08, 0)}
-FOG = dict(color=(8.5, (.965, .984, 1.075)), start=13.0, half=41.0)
+FOG = dict(color=(8.25, (.965, .984, 1.075)), start=20.0, half=24.0)
 # 亮度有两档：默认压暗一档，人和出招的亮光都看得清；环境变量 HALL_TONE=全白 换成接近概念图的白
 WHITE = dict(石=9.2, 石阶=9.3, 骨=8.6, 纸=9.3, 架=8.9, 龛=8.5, 门=6.0, 管=8.2, 蜡=9.05, 烛=8.95, 地深=7.6, 地浅=9.3, 暗=7.6, 缝=7.0, 窗棂=7.0, 银=7.4, 窗光=9.6)
 if os.environ.get('HALL_TONE') == '全白': MATS |= {n: (x, *MATS[n][1:]) for n, x in WHITE.items()}; FOG |= dict(color=(9.4, (.970, .982, 1.07)), start=11.0, half=34.0)
@@ -51,9 +51,9 @@ def rect_light(n, loc, at, sx, sy, power, col=(1, 1, 1), spread=170, glossy=True
     o = v.area(loc, at, sx, power, col, n); o.data.shape = 'RECTANGLE'; o.data.size_y = sy; o.data.spread = math.radians(spread); o.visible_glossy = glossy; o.visible_camera = False; return o
 
 
-def shine_on(light, names):
-    """这盏灯只照名字这样开头的东西。"""
-    c = bpy.data.collections.new('只照这些_' + light.name); [c.objects.link(o) for o in bpy.data.objects if o.type == 'MESH' and o.name.startswith(names)]; light.light_linking.receiver_collection = c
+def shine_on(light, names, rest=False):
+    """这盏灯只照名字这样开头的东西；rest=True 反过来，照剩下的。"""
+    c = bpy.data.collections.new('只照这些_' + light.name); [c.objects.link(o) for o in bpy.data.objects if o.type == 'MESH' and o.name.startswith(names) != rest]; light.light_linking.receiver_collection = c
 
 
 def lights(e=1.0):
@@ -67,7 +67,10 @@ def lights(e=1.0):
     rect_light('正面补光', (-9, -7, 21), (0, 18, 15), 7, 7, 230 * e, white, 75, False)
     rect_light('祭台补光', (-2.5, 3.0, 10.5), (0, 16.5, 3.5), 5, 3, 130 * e, white, 80, False)
     o = rect_light('管子的高光', (-7, -13, 20), (0, 18, 20), 5, 26, 2400 * e, white, 170, True); o.visible_diffuse = False; shine_on(o, ('琴', '吊灯', '祭台', '塔尖'))                      # 只在银管和琴上的蜡上映出一条亮边，不照地砖，不然砖缝会闪白线
-    for n, at, w in (('左', (-19, 13, 14), 1500), ('右', (19, 13, 14), 1150), ('上', (0, 17, 42), 700)): rect_light('殿心补光_' + n, (0, 3.5, 13 if n != '上' else 19), at, 9, 9, w * e, white, 130, False)              # 把两边的柱子和穹顶托亮，不然发灰
+    for q, n in ((-1, '左'), (1, '右')):                                                             # 殿心两盏分开照：墙和柱子那盏往里挪，近处的柱子暗一点、远处亮，才显得深；琴和蜡那盏留在前头
+        shine_on(rect_light('墙柱补光_' + n, (0, 8.5, 13), (q * 19, 19, 14), 9, 9, (1400 if q < 0 else 1080) * e, white, 130, False), p.HALL)
+        shine_on(rect_light('琴前补光_' + n, (0, 3.5, 13), (q * 19, 13, 14), 9, 9, (1500 if q < 0 else 1150) * e, white, 130, False), p.HALL, True)
+    rect_light('殿心补光_上', (0, 3.5, 19), (0, 17, 42), 9, 9, 700 * e, white, 130, False)                                        # 把穹顶托亮，不然发灰
     rect_light('地面补光', (0, -6, 16), (0, 2, 0), 8, 5, 240 * e, white, 100, False)
     for q in (-1, 1): rect_light('墙角补光_' + ('左' if q < 0 else '右'), (q * 4.5, -5.5, 7.5), (q * 10.5, 3.2, 2.2), 3, 3, (140 if q < 0 else 110) * e, white, 80, False)
     def dot(n, loc, w, r=.12): l = bpy.data.lights.new(n, 'POINT'); l.energy = w * e; l.color = warm; l.shadow_soft_size = r; l.use_shadow = False; o = bpy.data.objects.new(n, l); bpy.context.scene.collection.objects.link(o); o.location = loc; o.visible_glossy = False
