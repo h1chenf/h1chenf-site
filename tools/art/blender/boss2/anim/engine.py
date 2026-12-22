@@ -153,9 +153,11 @@ class Body:
             mv = np.zeros(3)
             for s in "RL":
                 h = c["hand"][s]
-                arm[s] = self._arm(c, s, base[s], Rc, O + d * h["s"], h)
+                arm[s] = self._arm(c, s, base[s], Rc, h["at"] if h.get("at") is not None else O + d * h["s"], h)
                 if s in hold and arm[s]["over"] > 1e-4:
                     pull[s] = max(pull[s], arm[s]["over"])
+                    if h.get("at") is not None:
+                        continue
                     mv = mv + arm[s]["pull"] * arm[s]["over"] * (1.05 if len(hold) == 1 else 0.75)
             if L["free"] <= 0 or np.linalg.norm(mv) < 1e-4:
                 break
@@ -205,6 +207,7 @@ class Body:
             lance=dict(o=O, M=M, show=L["show"]), ring=O + d * RING, tip=O + d * TIP,
             roll={s: (arm[s]["twist"], unit(arm[s]["W"] - arm[s]["E"])) for s in "RL"},
             pole={s: arm[s]["pole"] for s in "RL"}, fp={s: arm[s]["fp"] for s in "RL"},
+            fist={s: head[i["hand_" + s]] + Rw[i["hand_" + s]] @ r.hf[s] @ np.array([PALM[0] * (1.0 if s == "L" else -1.0), PALM[1], 0.0]) for s in "RL"},
         )
 
     def _arm(self, c, sd, base, Rc, Gs, h):
@@ -348,7 +351,7 @@ class Move:
         self.b, self.r = body, body.r
         self.name, self.n, self.hits = name, int(n), list(hits)
         self.c, self.keys, self.feet, self.airc, self.free, self.wfree = {}, {}, {}, {}, {}, {}
-        self.flights, self.stops, self.br, self.hangs, self.ropes, self.notes = [], [], [], [], [], []
+        self.flights, self.stops, self.br, self.hangs, self.lhangs, self.ropes, self.grabs, self.pins, self.notes = [], [], [], [], [], [], [], [], []
         self.drag = self.wind = None
         D = dict(
             yaw=0.0, lean=0.0, roll=0.0, flip=0.0, tilt=0.0, spin=0.0, pel=(0.0, 0.0, 1.93), torso=(0.0, 0.0, 0.0),
@@ -390,16 +393,31 @@ class Move:
         self.flights.append((float(t0), float(t1), float(h), float(hang)))
         return self
 
-    def hang(self, t0, t1, anchor, L, th, off, blend=(4.0, 4.0)):
+    def hang(self, t0, t1, anchor, L, th, off, blend=(4.0, 4.0), lance=True):
         """t0 到 t1 尾环挂在绳上：anchor 挂点 (x, y, z)；L 绳长；th 荡到多少度（往 +x 为正）；off 胯离尾环多远（绳子的坐标系，z 往下为负）。
-        L、th、off 都写成 [(tick, 值), …]。这一段里 flip、th（枪）、look 都是相对绳子写的。"""
-        self.hangs.append(dict(t0=float(t0), t1=float(t1), A=np.array(anchor, float), L=Curve(L), th=Curve(th), off=Curve(off), b=blend))
-        self.ropes.append((float(t0), float(t1), tuple(anchor), "taut"))
+        L、th、off 都写成 [(tick, 值), …]。这一段里 flip、th（枪）都是相对绳子写的。
+        lance=False：绳头不系着枪（它自己拽着绳子挂着，手用 grab 去抓）。"""
+        self.hangs.append(dict(t0=float(t0), t1=float(t1), A=np.array(anchor, float), L=Curve(L), th=Curve(th), off=Curve(off), b=blend, lance=lance))
         return self
 
-    def rope(self, t0, t1, anchor, mode="slack"):
-        """只画一根绳（不参与受力）：slack 松着垂、taut 绷直。anchor 可以是函数 t → 位置（甩出去、收回来的绳头）。"""
-        self.ropes.append((float(t0), float(t1), anchor, mode))
+    def lhang(self, t0, t1, anchor, L, th, lag=((0, 0.0),), blend=(4.0, 4.0)):
+        """t0 到 t1 枪自己挂在绳上荡（人松了手）：th 绳子荡到多少度，lag 枪身比绳子再歪多少度（枪沉，起荡时总要慢半拍）。"""
+        self.lhangs.append(dict(t0=float(t0), t1=float(t1), A=np.array(anchor, float), L=Curve(list(L)), th=Curve(list(th)), lag=Curve(list(lag)), b=blend))
+        return self
+
+    def grab(self, sd, t0, t1, at, blend=(4.0, 4.0)):
+        """t0 到 t1 这只手去抓别的东西（绳子、柱子）：at(t) 回 (抓哪一点, 那根东西朝哪)。前后要留几个 tick 让手松开枪再抓过去。"""
+        self.grabs.append((sd, float(t0), float(t1), at, blend))
+        return self
+
+    def pin(self, sd, t0, t1, at, blend=(4.0, 5.0)):
+        """腾空的那段里，把这只脚按在世界里的某处（蹬柱子、点在绳上）：at(t) 回 (前脚掌在哪, 脚尖朝哪, 脚底背对的方向[, 膝盖朝哪])。"""
+        self.pins.append((sd, float(t0), float(t1), at, blend))
+        return self
+
+    def rope(self, t0, t1, pts, slack=0.0):
+        """画一根绳：pts 是一串点，可以写坐标、函数 t → 坐标，或者 "ring"（枪尾铁环）、"R"/"L"（拳心）、"waist"（后腰）。slack 每一段往下垂多少（段长的几成）。"""
+        self.ropes.append((float(t0), float(t1), list(pts), slack))
         return self
 
     def _hang(self, t):
@@ -410,8 +428,16 @@ class Move:
                 a = float(soften(q["th"], t, 1.0))
                 Rr = ry(-a)
                 ring = q["A"] + Rr @ (-Z * float(soften(q["L"], t, 1.0)))
-                return w, a, ring, ring + Rr @ np.asarray(soften(q["off"], t, 1.4))
-        return 0.0, 0.0, None, None
+                return w, a, ring, ring + Rr @ np.asarray(soften(q["off"], t, 1.4)), q["lance"]
+        return 0.0, 0.0, None, None, True
+
+    def _lhang(self, t):
+        for q in self.lhangs:
+            if q["t0"] <= t <= q["t1"]:
+                w = min(smooth((t - q["t0"]) / q["b"][0]) if q["b"][0] else 1.0, smooth((q["t1"] - t) / q["b"][1]) if q["b"][1] else 1.0)
+                a, g = float(soften(q["th"], t, 1.0)), float(soften(q["lag"], t, 1.0))
+                return w, q["A"] + ry(-a) @ (-Z * float(soften(q["L"], t, 1.0))), ry(-a - g) @ -Z
+        return 0.0, None, None
 
     def _breath(self, t):
         b, z = 0.0, 0.0
@@ -490,7 +516,7 @@ class Move:
         """把所有时间线在第 t tick 取出来，换成 Body.solve() 要的一帧控制量。"""
         c, S, r = self.c, self.SIG, self.r
         g = lambda k, sg=0.0, lag=0.0: soften(c[k], t - lag, sg)
-        hw, ha, ring, hp = self._hang(t)
+        hw, ha, ring, hp, tied = self._hang(t)
         pel = np.asarray(g("pel", S["pel"])) + dpel
         if hw > 0:
             pel = pel * (1 - hw) + hp * hw
@@ -502,7 +528,7 @@ class Move:
         pel = pel + Z * br[1]
         hc, Rc = self._trunk(pel, R, bst)
         d, n = self._dir(t)
-        if hw > 0:
+        if hw > 0 and tied:
             q = ry(-ha * hw)
             d, n = q @ d, q @ n
         e = np.cross(-Y, d)
@@ -513,13 +539,19 @@ class Move:
         if lw > 0:
             K = K * (1 - lw) + np.asarray(g("lpos", 0.8)) * lw
         O = K - d * S0
-        if hw > 0:
+        if hw > 0 and tied:
             O = O * (1 - hw) + (ring - d * RING) * hw
+        qw, qr, qd = self._lhang(t)
+        if qw > 0:
+            d = unit(slerp_m(np.eye(3), between(d, qd), qw) @ d)
+            O = O * (1 - qw) + (qr - d * RING) * qw
+            e = np.cross(-Y, d)
+            e = rot(d, float(g("edge", 1.0))) @ (unit(e) if np.linalg.norm(e) > 0.12 else unit(np.cross(n, d)))
         out = dict(
             pel=pel, R=R, bend=bst[0], side=bst[1], twist=bst[2], neck=float(g("neck", 1.0)), tiltH=float(g("tiltH", 1.0)),
             look=(look[0] - self.LOOK3 * math.cos(math.radians(look[0])), look[1], look[2]), hand={},
             wing=np.asarray(g("wing", 2.0)), blades=float(c["blades"](t)), hang=(hw, ha, ring),
-            lance=dict(O=O, d=d, e=e, free=(1 - lw) * (1 - hw), show=self._pick(self.show, t)),
+            lance=dict(O=O, d=d, e=e, free=(1 - lw) * (1 - hw * tied) * (1 - qw), show=self._pick(self.show, t)),
         )
         for sd in "RL":
             rv = float(g("rv" + sd, 0.7))
@@ -534,6 +566,11 @@ class Move:
                 if w > 0:
                     a_ = h["free"] or (p(t), unit(f(t)), unit(q(t)))
                     h["free"] = (a_[0] * (1 - w) + p(t) * w, unit(a_[1] * (1 - w) + unit(f(t)) * w), unit(a_[2] * (1 - w) + unit(q(t)) * w))
+            for q_, t0, t1, at, bl in self.grabs:
+                if q_ == sd and t0 <= t <= t1:
+                    p_, d_ = at(t)
+                    h["at"], h["d"] = np.asarray(p_, float), unit(np.asarray(d_, float))
+                    h["w"] = min(smooth((t - t0) / bl[0]) if bl[0] else 1.0, smooth((t1 - t) / bl[1]) if bl[1] else 1.0)
             if h["free"] is None:
                 h["w"] = 1.0
             out["hand"][sd] = h
@@ -573,6 +610,17 @@ class Move:
                 pole = unit(pole * (1 - w_) + (Q @ X) * w_)
                 Rf2 = Q @ ry(kf) @ ry(pf)
                 Rf, toe = slerp_m(Rf, Rf2, w_), slerp_m(toe, Rf2, w_)
+            for q_, t0, t1, at, bl in self.pins:
+                if q_ == sd and t0 <= t <= t1:
+                    p_, x_, z_, *kn = at(t)
+                    z_ = unit(np.asarray(z_, float))
+                    x_ = unit(np.asarray(x_, float) - z_ * (np.asarray(x_, float) @ z_))
+                    R2 = np.stack([x_, np.cross(z_, x_), z_], 1)
+                    w_ = min(smooth((t - t0) / bl[0]) if bl[0] else 1.0, smooth((t1 - t) / bl[1]) if bl[1] else 1.0)
+                    A = A * (1 - w_) + (np.asarray(p_, float) + R2 @ ge["ank"]) * w_
+                    Rf, toe = slerp_m(Rf, R2, w_), slerp_m(toe, R2, w_)
+                    if kn:
+                        pole = unit(pole * (1 - w_) + unit(np.asarray(kn[0], float)) * w_)
             out["ank_" + sd], out["foot_" + sd], out["toe_" + sd], out["knee_" + sd], out["st_" + sd] = A, Rf, toe, pole, f
         return out
 
@@ -661,7 +709,7 @@ class Move:
                 if en not in ("both", "end"):
                     a1 = self._leg_angles(t1, sd)
                     K = K + [(t1, tuple(a1), tuple(np.clip(self._leg_angles(t1 + 1.0, sd, a1) - a1, -16, 16)))]
-                self.airc[(sd, t0)] = Curve(K)
+                self.airc[(sd, t0)] = Curve(K or [(t0, tuple(self.c["leg" + sd](t0)))])
 
     def build(self, cloth=True):
         """算出整招：重心抛物线、提跟、手肘方向揉匀、逐 tick 解全身、最后算布。"""
@@ -708,7 +756,7 @@ class Move:
             hc, Rc = self._trunk(c["pel"], c["R"], (c["bend"], c["side"], c["twist"]))
             for sd in "RL":
                 h = c["hand"][sd]
-                poles[sd].append(self.b._arm(c, sd, hc + Rc @ (r.H[i["shoulder_" + sd]] - r.CH), Rc, c["lance"]["O"] + c["lance"]["d"] * h["s"], h)["pole"])
+                poles[sd].append(self.b._arm(c, sd, hc + Rc @ (r.H[i["shoulder_" + sd]] - r.CH), Rc, h["at"] if h.get("at") is not None else c["lance"]["O"] + c["lance"]["d"] * h["s"], h)["pole"])
         ker = np.exp(-0.5 * (np.arange(-5, 6) / 1.7) ** 2)
         ker /= ker.sum()
         for sd in "RL":
@@ -738,10 +786,16 @@ class Move:
         return out
 
     def _rope(self, t, st):
-        o = []
-        for t0, t1, A, mode in self.ropes:
-            if t0 <= t <= t1:
-                o.append((np.array(A(t) if callable(A) else A, float), st["ring"].copy(), mode))
+        i, o = self.r.i, []
+        for t0, t1, pts, slack in self.ropes:
+            if not t0 <= t <= t1:
+                continue
+            P = []
+            for p in pts:
+                if isinstance(p, str):
+                    p = {"ring": lambda: st["ring"], "R": lambda: st["fist"]["R"], "L": lambda: st["fist"]["L"], "waist": lambda: st["h"][i["hips"]] + st["R"][i["hips"]] @ np.array([-0.17, 0.0, 0.12])}[p]()
+                P.append(np.array(p(t) if callable(p) else p, float))
+            o.append((P, float(slack(t)) if callable(slack) else float(slack)))
         return o
 
     def _unroll(self, sd, out):
