@@ -28,6 +28,31 @@ $bin bake3.py --out ../../../../game/acts --retune 招名     # 只改伤害、�
 第一次用 `body3.py` 会用 bpy 从 `../protagonist/v4/hero_rigged.blend` 导一份骨架缓存到 `~/.cache/`，之后只要 numpy。
 这个 `.blend` 不进仓库，没有就先跑一遍 `../protagonist/v4/rig_hero.py`（几秒钟）。
 
+## 主角和人形 BOSS 通用的招
+
+一招只编一次，主角、裁缝，以后别的人形角色都能打。招谱按主角的身材写，换谁来打就按谁的腿长、胳膊长换算。
+
+| 文件 | 做什么 |
+|---|---|
+| `score.py` | 通用层：每个角色一个台子（`HeroStage`、`TailorStage`），换算身材、分配主刃副刃、快慢表、够到对方身上该挨的地方 |
+| `force.py` | 发力：脚蹬地、胯先走、腰拧开、肩送出去、手和刀最后甩，自动加在每一下上；`power=0` 关掉 |
+| `skills5.py` | 五套招谱（蹴烛、走针、伏线、盘扣、挑灯）和每个角色的快慢表 `TIMING` |
+| `reacts.py` | 挨打的人怎么反应，只给看动作用，不进游戏 |
+| `score_view.py`、`score_film.py` | 灰模逐格图和自检；灰模短片 |
+
+```bash
+python score_view.py cuzhu hero 看.png --r 0,60,2     # 逐格看，--check 只打印自检
+python score_film.py cuzhu tailor 出片.mp4            # 原速两遍、1/3 慢放一遍
+```
+
+裁缝的引擎在 `../boss_tailor/`（分支 `claude/project-thread-mm1if1`），跑她之前设好 `TAILOR_ENGINE`（那个目录）和 `TAILOR_DATA`（她的骨架缓存）。
+
+**接一个新的人形角色**：照 `TailorStage` 写一个台子（腿长、胳膊长、胯高、站架、主刃副刃在它的引擎里叫什么），加进 `skills5.py` 的 `STAGES`，每招填一行 `TIMING`。
+BOSS 的快慢：头一下出手前至少半秒，同一组里和主角一样快，两组之间至少 33 tick；憋住的时候人还在慢慢往下沉，不是停住。
+
+**摆蓄力和打中**：两张要拉开。蓄的时候胯往后坐、往下沉，上身拧到反方向，刀拖在最后；打中的时候后腿蹬直，胯和肩都送到前面。
+`force.py` 只管先后顺序和多出来的那点甩劲，两张摆得太近，它救不回来。
+
 ## 图怎么存
 
 | | 存法 | 谁来做 |

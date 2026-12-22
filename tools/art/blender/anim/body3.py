@@ -434,7 +434,7 @@ class Body:
             v = Rc.T @ (Wt - S)
             ratio = np.linalg.norm(v) / (L1 + L2)
             amt = 0.018 + 0.062 * smooth((ratio - 0.66) / 0.42)
-            c1 = c0 + unit(v) * amt * np.array([1.0, 0.75, 1.0])
+            c1 = c0 + unit(v) * amt * np.array([1.0, 0.75, 1.0]) + c.get("clav_" + sd, 0.0)      # clav：发力时肩头自己往后收、往前送（force.py）
             Rcl = Rc @ between(c0, c1)
             S = base + Rcl @ c0
             v = Wt - S
@@ -1096,7 +1096,7 @@ class Move:
                 self.airc[(sd, t0)] = Curve([(t0, tuple(a0), tuple(np.clip(a0 - a0b, -16, 16)))] + mid + [(t1, tuple(a1), tuple(np.clip(a1b - a1, -16, 16)))])
 
     # ---- 出整段 ----
-    def build(self):
+    def build(self, cloth=True):
         W = self.W = self.warp()
         N = len(W)
         dp = {}                                                 # 编排整 tick 上的胯位修正（腾空时让重心走抛物线）
@@ -1153,17 +1153,18 @@ class Move:
             a = np.stack([np.convolve(np.pad(a[:, j], 5, mode="edge"), ker, mode="valid") for j in range(3)], axis=1)
             for c, v in zip(cs, a):
                 c["pole_" + sd] = unit(v)
-        sk = Skirt(self.r)
+        sk = Skirt(self.r) if cloth else None                   # cloth=False：只量骨头，不算布
         out = []
         prev = None
         for k, t in enumerate(W):
             c = cs[k]
             st = self.b.solve(c)
             st["c"], st["t"] = c, float(t)
-            if prev is None:                                    # 开头让布先垂稳
-                for _ in range(40):
-                    sk.step(st, st)
-            sk.step(prev if prev is not None else st, st)
+            if sk is not None:
+                if prev is None:                                # 开头让布先垂稳
+                    for _ in range(40):
+                        sk.step(st, st)
+                sk.step(prev if prev is not None else st, st)
             out.append(st)
             prev = st
         self.frames = out
