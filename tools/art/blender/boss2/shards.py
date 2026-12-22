@@ -19,7 +19,13 @@ def jag(t,rng,every=16.0,depth=.22,start=.12):
 def grid_quads(nt,nr,o=0):
     """nt 圈、每圈 nr 点（首尾相接）。"""
     i=np.arange(nt-1)[:,None]*nr; j=np.arange(nr)[None]; a=i+j; b=i+(j+1)%nr; return (np.stack([a,b,b+nr,a+nr],-1).reshape(-1,4)+o).astype(np.int32)
-def feather(P,N,wl,wr,ht,hb,rng,step=.9,res=.55,ridge=1.0,lam=(6.5,3.1,1.5),amp=(1.15,.75,.34),curl=.10,fray=(18.0,.20),lower=None,twist=0.0,seed=None,under=.55,holes=(),flat=None):
+def punch(cell,n,nr,m,Qd):
+    """从正反两层网格里删掉 cell 标出的格子，孔沿补上侧壁。"""
+    ct=np.zeros((n-1,nr),bool); ct[:,:m]=cell; ct[:,m+1:2*m+1]=cell[:,::-1]; Qd=Qd[~ct.ravel()]; tp=lambda i,j: i*nr+j; bt=lambda i,j: i*nr+(2*m+1-j); W=[]
+    for (di,dj,e0,e1) in ((0,1,(0,1),(1,1)),(0,-1,(1,0),(0,0)),(1,0,(1,1),(1,0)),(-1,0,(0,0),(0,1))):
+        i,j=np.nonzero(cell); i2,j2=i+di,j+dj; ok=(i2>=0)&(i2<n-1)&(j2>=0)&(j2<m); i,j,i2,j2=i[ok],j[ok],i2[ok],j2[ok]; k=~cell[i2,j2]; i,j=i[k],j[k]; A=(i+e0[0],j+e0[1]); B=(i+e1[0],j+e1[1]); W.append(np.stack([tp(*A),tp(*B),bt(*B),bt(*A)],1))
+    return np.vstack([Qd]+W) if W else Qd
+def feather(P,N,wl,wr,ht,hb,rng,step=.9,res=.55,ridge=1.0,lam=(6.5,3.1,1.5),amp=(1.15,.75,.34),curl=.10,fray=(18.0,.20),lower=None,twist=0.0,seed=None,under=.55,holes=(),flat=None,cap=None):
     """骨片：P 脊线关键点(x,y,z)，N 正面朝向；wl/wr 上缘/下缘半宽，ht/hb 正/反面厚（都按脊线等分给，或给 (u,值) 列表）。
     holes=[(沿 u, 横 q, 半长, 半宽),...] 挖叶形孔。返回 V,Q,uv(沿,横,是否正面),info。"""
     seed=int(rng.integers(1,1<<20)) if seed is None else seed; C=curve(np.asarray(P,float),step=step); t=arclen(C); n=len(C); u=t/t[-1]
@@ -30,6 +36,11 @@ def feather(P,N,wl,wr,ht,hb,rng,step=.9,res=.55,ridge=1.0,lam=(6.5,3.1,1.5),amp=
     if (S@lo).mean()<0: S=-S
     if twist: a=twist*(u-.3); N,S=N*np.cos(a)[:,None]+S*np.sin(a)[:,None],S*np.cos(a)[:,None]-N*np.sin(a)[:,None]
     if fray: wl=wl*jag(t,rng,fray[0]*1.3,fray[1]*.8); wr=wr*jag(t,rng,fray[0],fray[1]*1.15)
+    if cap:      # 两头不留平口：在一小段里收成尖
+        c=np.ones(n)
+        for a,x in ((cap[0]*max(wl[0],wr[0]),t),(cap[1]*max(wl[-1],wr[-1]),t[-1]-t)):
+            if a>.6: c=np.minimum(c,np.clip(x/a,.02,1)**.8)
+        wl,wr=wl*c,wr*c; ht,hb=ht*c**.6,hb*c**.6
     m=int(np.clip(np.ceil((wl+wr).max()/res),10,100)); q=np.linspace(-1,1,m+1); q=np.sign(q)*np.abs(q)**.92; X=np.where(q[None]<0,q[None]*wl[:,None],q[None]*wr[:,None]); tt=np.repeat(t[:,None],m+1,1); aq=np.abs(q)[None]
     sub=.20*(1-np.abs(((q[None]*1.6+.35*np.sin(tt/47+seed%7))%1.0)*2-1))*(1-aq); prof=(1-aq**(1.0+.35*ridge))**.82*(.86+sub) if flat is None else (1-aq**flat)**.75; fade=np.clip((wl+wr)/9.0,0,1)[:,None]; edge=np.clip((1-aq)*3.2,0,1)**.7; hd=np.full((n,m+1),9.0); wob=(vnoise(X/3.1,tt/6.0,seed+7)-.5)*1.6
     for hu,hq,hl,hw in holes:
@@ -40,10 +51,7 @@ def feather(P,N,wl,wr,ht,hb,rng,step=.9,res=.55,ridge=1.0,lam=(6.5,3.1,1.5),amp=
     cv=-curl*(X*X)/np.maximum((wl+wr)[:,None]*.5,1.0); R=.16+.10*np.clip((wl+wr)/8,0,1)[:,None]; base=C[:,None]+S[:,None]*X[...,None]; top=base+N[:,None]*(cv+np.maximum(hT,0)+R)[...,None]; bot=base+N[:,None]*(cv-np.maximum(hB,0)-R)[...,None]
     nr=2*(m+1); ring=np.concatenate([top,bot[:,::-1]],1); V=ring.reshape(-1,3); Qd=grid_quads(n,nr); U=np.concatenate([np.stack([np.repeat(u[:,None],m+1,1),np.repeat(q[None],n,0),np.ones((n,m+1))],-1),np.stack([np.repeat(u[:,None],m+1,1),np.repeat(q[None,::-1],n,0),np.zeros((n,m+1))],-1)],1).reshape(-1,3)
     if gone.any():      # 挖孔：正反两面同一格一起删，孔沿补上侧壁
-        cell=gone[:-1,:-1]&gone[1:,:-1]&gone[:-1,1:]&gone[1:,1:]; ct=np.zeros((n-1,nr),bool); ct[:,:m]=cell; ct[:,m+1:2*m+1]=cell[:,::-1]; Qd=Qd[~ct.ravel()]; tp=lambda i,j: i*nr+j; bt=lambda i,j: i*nr+(2*m+1-j); W=[]
-        for (di,dj,e0,e1) in ((0,1,(0,1),(1,1)),(0,-1,(1,0),(0,0)),(1,0,(1,1),(1,0)),(-1,0,(0,0),(0,1))):
-            nb=np.ones_like(cell); i,j=np.nonzero(cell); i2,j2=i+di,j+dj; ok=(i2>=0)&(i2<n-1)&(j2>=0)&(j2<m); i,j,i2,j2=i[ok],j[ok],i2[ok],j2[ok]; k=~cell[i2,j2]; i,j=i[k],j[k]; A=(i+e0[0],j+e0[1]); B=(i+e1[0],j+e1[1]); W.append(np.stack([tp(*A),tp(*B),bt(*B),bt(*A)],1))
-        if W: Qd=np.vstack([Qd]+W)
+        Qd=punch(gone[:-1,:-1]&gone[1:,:-1]&gone[:-1,1:]&gone[1:,1:],n,nr,m,Qd)
     k=len(V); V=np.vstack([V,ring[0].mean(0),ring[-1].mean(0)+T[-1]*.35]); U=np.vstack([U,[0,0,1],[1,0,1]]); j=np.arange(nr); a=j; b=(j+1)%nr; Qd=np.vstack([Qd,np.stack([b,a,np.full(nr,k),np.full(nr,k)],1),np.stack([a+(n-1)*nr,b+(n-1)*nr,np.full(nr,k+1),np.full(nr,k+1)],1)]).astype(np.int32)
     if np.einsum('ij,ij->i',np.cross(N,S),T).mean()<0: Qd=Qd[:,::-1].copy()
     return V,Qd,U,dict(C=C,N=N,S=S,T=T,wl=wl,wr=wr,ht=ht,t=t,u=u)
@@ -52,6 +60,32 @@ def drop(a,d,ln,r,rng,S=None,flat=.7,nr=10,flare=.9,bend=.05,step=.9):
     d=unit(np.asarray(d,float)); a=np.asarray(a,float); side=unit(np.cross(d,[.31,.9,.12]) if S is None else np.asarray(S,float)-d*(np.asarray(S,float)@d)); b=np.cross(d,side); w=rng.uniform(-1,1,2)*bend*ln; n=max(7,int(ln/step)+4); u=np.linspace(0,1,n); C=a+d*((u*1.16-.16)*ln)[:,None]+side*(w[0]*np.sin(u*2.6))[:,None]+b*(w[1]*np.sin(u*2.2))[:,None]
     R=r*(np.clip(1-u,0,1)**1.05*(1+.12*np.sin(u*9+w[0]))+flare*np.exp(-(u/.10)**1.2)*.55)+.10; th=np.linspace(0,2*np.pi,nr,endpoint=False); V=(C[:,None]+side*(np.cos(th)[None]*(R*(1+flare*.6*np.exp(-(u/.12)**1.2)))[:,None])[...,None]+b*(np.sin(th)[None]*(R*flat)[:,None])[...,None]).reshape(-1,3); Q=grid_quads(n,nr); k=len(V); V=np.vstack([V,C[-1]+d*.3]); j=np.arange(nr); Q=np.vstack([Q,np.stack([j+(n-1)*nr,(j+1)%nr+(n-1)*nr,np.full(nr,k),np.full(nr,k)],1)]).astype(np.int32)
     uv=np.zeros((len(V),3)); uv[:-1,0]=np.repeat(u,nr); uv[-1,0]=1; uv[:,2]=1; return V,Q,uv
+def patch(A,B,lift,rng,off=.6,h=1.5,prof=((-1,.0),(0,1),(1,.0)),th=1.4,rim=.35,step=.9,res=.6,lam=(3.2,1.6,.8),amp=(.45,.26,.12),seed=None,sm=1.6,cut=(0,0),ruled=0.0,holes=()):
+    """两条边线之间的甲片：A、B 是视图上描出来的两条边（可以在两头碰成尖），lift 把 2D 点放到身体表面。
+    prof=横向折面 [(v,高度比),...]，rim=边上起的细棱，cut=两头往外鼓出的尖（像素），ruled=1 时横截面拉直、折面是真平面，holes=[(cx,cy,rx,ry,转角度),...] 按视图像素挖孔。返回 V,Q,uv。"""
+    from scipy import ndimage as ndi
+    seed=int(rng.integers(1,1<<20)) if seed is None else seed; A,B=np.asarray(A,float),np.asarray(B,float); ln=max(arclen(np.c_[curve(A,step=2.0),np.zeros(len(curve(A,step=2.0)))])[-1],arclen(np.c_[curve(B,step=2.0),np.zeros(len(curve(B,step=2.0)))])[-1]); n=max(8,int(ln/step)+1); u=np.linspace(0,1,n)
+    def rs(P): C=curve(P,step=.5); t=arclen(np.c_[C,np.zeros(len(C))]); t/=t[-1]; return np.stack([np.interp(u,t,C[:,0]),np.interp(u,t,C[:,1])],1)
+    a,b=rs(A),rs(B); wd=np.linalg.norm(a-b,axis=1); m=int(np.clip(np.ceil(wd.max()/res),8,110)); v=np.linspace(-1,1,m+1); s=(v+1)/2; P=a[:,None]*(1-s[None,:,None])+b[:,None]*s[None,:,None]
+    for c,k,uu in ((cut[0],0,1-u),(cut[1],-1,u)):
+        if c: c0=(a+b)/2; d=(c0[k]-c0[-6 if k else 5]); d=d/max(np.linalg.norm(d),1e-6); P=P+d[None,None]*(c*(1-np.abs(v))[None]*(uu[:,None]**5))[...,None]
+    X,N=lift(P.reshape(-1,2)); X=X.reshape(n,m+1,3); N=N.reshape(n,m+1,3)
+    if sm: X=np.stack([ndi.gaussian_filter(X[...,k],(sm/step*.8,sm/max(wd.max()/m,.2)*.6),mode='nearest') for k in range(3)],-1); N=unit(np.stack([ndi.gaussian_filter(N[...,k],(2*sm/step,2*sm/max(wd.max()/m,.2)*.6),mode='nearest') for k in range(3)],-1).reshape(-1,3)).reshape(N.shape)
+    if ruled:
+        E=X[:,:1]*(1-s[None,:,None])+X[:,-1:]*s[None,:,None]; X=X*(1-ruled)+E*ruled; Nm=unit(N.mean(1)); N=unit((N*(1-ruled)+Nm[:,None]*ruled).reshape(-1,3)).reshape(N.shape)
+    g=lambda a: np.interp(u,np.linspace(0,1,len(a)),a) if np.ndim(a) else np.full(n,float(a))
+    of,hh,tt=g(off),g(h),g(th); pv=np.interp(v,[p[0] for p in prof],[p[1] for p in prof]); full=np.clip(wd/4,0,1)[:,None]; x=(v[None]*wd[:,None]*.5); t=np.repeat((u*ln)[:,None],m+1,1); ed=np.clip((1-np.abs(v))[None]*wd[:,None]*.5/1.4,0,1); fb=sum(q*fibre(x,t,l,seed+i*17) for i,(l,q) in enumerate(zip(lam,amp))); r=vnoise(x/8,t/50,seed+91)-.5
+    H=of[:,None]+hh[:,None]*pv[None]*(1+.35*r)*(.35+.65*full)-fb*ed*np.clip(hh[:,None]/1.6,.3,1)+rim*np.exp(-((1-np.abs(v))[None]*wd[:,None]*.5/.75)**2)*full
+    Hb=np.repeat((of-tt)[:,None],m+1,1); hd=np.full((n,m+1),9.0)
+    for cx,cy,rx,ry,an in holes:
+        an=np.radians(an); dx,dy=P[...,0]-cx,P[...,1]-cy; p,q=dx*np.cos(an)+dy*np.sin(an),dy*np.cos(an)-dx*np.sin(an); hd=np.minimum(hd,(np.sqrt((p/rx)**2+(q/ry)**2)-1)*min(rx,ry)+(vnoise(P[...,0]/1.7,P[...,1]/1.7,seed+int(cx*7))-.5)*.9)
+    if len(holes): th_=np.clip(hd/2.4,0,1)**.5; md=(H*.45+Hb*.55); H=md+(H-md)*(.12+.88*th_); Hb=md+(Hb-md)*(.12+.88*th_)
+    top=X+N*H[...,None]; bot=X+N*Hb[...,None]; nr=2*(m+1); ring=np.concatenate([top,bot[:,::-1]],1); V=ring.reshape(-1,3); Q=grid_quads(n,nr); U=np.concatenate([np.stack([np.repeat(u[:,None],m+1,1),np.repeat(v[None],n,0),np.ones((n,m+1))],-1),np.stack([np.repeat(u[:,None],m+1,1),np.repeat(v[None,::-1],n,0),np.zeros((n,m+1))],-1)],1).reshape(-1,3)
+    if len(holes): gone=hd<0; Q=punch(gone[:-1,:-1]&gone[1:,:-1]&gone[:-1,1:]&gone[1:,1:],n,nr,m,Q)
+    j=np.arange(m); e0=np.stack([j+1,j,nr-1-j,nr-2-j],1); e1=np.stack([j,j+1,nr-2-j,nr-1-j],1)+(n-1)*nr; Q=np.vstack([Q,e0,e1]).astype(np.int32); i=n//2; k=m//2; fn=np.cross(top[i+1,k]-top[i,k],top[i,k+1]-top[i,k])
+    # grid_quads 的绕向：a(i,j) b(i,j+1) c(i+1,j+1) d(i+1,j)
+    if np.cross(top[i,k+1]-top[i,k],top[i+1,k+1]-top[i,k])@N[i,k]<0: Q=Q[:,::-1].copy()
+    return V,Q,U
 class Bag:
     """把许多小网格攒成一个。"""
     def __init__(s): s.V=[];s.Q=[];s.U=[];s.n=0
