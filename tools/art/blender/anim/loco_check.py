@@ -1,4 +1,4 @@
-"""走、跑、影穿、起跳落地全套动作自检：每一段（连同前后接缝）查滑脚、够不着、脚陷地、刀尖入地、刀穿身子、哪个关节一跳。
+"""走、跑、影穿、起跳落地全套动作自检：每一段（连同前后接缝）查滑脚、够不着、脚陷地、刀尖入地、刀穿身子、哪个关节一跳；最后查每段播完接的那一格对不对得上。
 
   python loco_check.py            # 只列超标的
   python loco_check.py --all      # 每段一行
@@ -15,6 +15,7 @@ import loco_air as AIR
 import loco_lib as LL
 
 LIM = dict(slip=0.4, over=2.5, low=-0.6, tip=1.0)            # 厘米
+SEAM = (5, 10, 35)                                           # 接头两边最远的关节差几厘米以内算同一个姿势：直接接；翻了朝向的（刀柄对手腕，本来就差 8）；衣摆
 JERK = dict(hip=6, chest=8, head=12, hand=26, foot=30)       # 每 tick² 几厘米；影穿、转身、起跳是爆发动作，放宽一倍；半空的影穿没地可蹬，四个 tick 就要掠出去，再宽一点
 
 
@@ -120,17 +121,35 @@ def report(c, S):
     return r, J
 
 
+def joints(L):
+    """每一段播完，表里写的下一格和这一段的最后一格是不是同一个姿势（登记错了相位，游戏里接过去那一格手脚会一跳）。返回 [(段, 接到哪, 最远的关节差几厘米, 是不是对不上)]。"""
+    R, out = LL.Rules(L), {}
+    for c in L.clips.values():
+        if c.loop:
+            continue
+        P, air = L.F[c.base + c.n - 1], c.goal in ("airturn", "airback")
+        for want in ("idle", "walk", "run"):
+            nm, k, flip = R.after(c.name, want)
+            flip = flip or c.goal == "airturn"                  # 半空掉头的朝向由游戏在交接那一格翻；最后一格没画，差着一个 tick
+            A = P if not flip else P * [-1, 1] if air else P[LL.TURNED] * [-1, 1]      # 贴着地转身是转到一半换镜像，两只手也对调
+            d = [np.linalg.norm(L.F[L.fid(nm, k)] - A[o], axis=1) * 100 for o in (np.arange(len(A)), LL.LEGSWAP)]
+            d = min(d, key=lambda q: q[:14].max())
+            out[c.name, nm, k] = (float(d[:14].max()), bool(d[:14].max() > (SEAM[1] if flip else SEAM[0]) or d[14:].max() > SEAM[2]))
+    return [(a, "%s 第 %d 格" % (b, k), d, bad) for (a, b, k), (d, bad) in out.items()]
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--all", action="store_true")
     ap.add_argument("names", nargs="*")
     a = ap.parse_args()
-    L = LL.Lib()
+    want = lambda c: not a.names or any(n in c.name for n in a.names)
+    L = LL.Lib(note=lambda c, S: report(c, S) if want(c) else None)
     bad = 0
     for c in L.clips.values():
-        if c.seq is None or (a.names and not any(n in c.name for n in a.names)):
+        if c.loop or c.note is None:
             continue
-        r, J = report(c, L.S)
+        r, J = c.note
         k2 = 3.0 if c.goal in ("airdash", "airback") else 2.2 if c.goal in ("dodge", "back", "air") or any(w in c.name for w in ("影穿", "转", "落")) else 1.0
         w = []
         for k in ("slip", "over"):
@@ -150,7 +169,11 @@ def main():
         bad += bool(w)
         if w or a.all:
             print("%-10s %2d 格 蹭地 %.1f | %s" % (c.name, c.n - 1, r["skid"][0], "；".join(w) if w else "过（头 %.0f 手 %.0f 脚 %.0f）" % (J["head"][0], max(J["handR"][0], J["handL"][0]), max(J["footR"][0], J["footL"][0]))))
-    print("一共 %d 段，要看的 %d 段" % (sum(c.seq is not None for c in L.clips.values()), bad))
+    J = [j for j in joints(L) if not a.names or any(n in j[0] for n in a.names)]
+    for nm, to, d, off in J:
+        if off or a.all:
+            print("%-10s 播完接 %s：最远的关节差 %.1f 厘米%s" % (nm, to, d, "，对不上" if off else ""))
+    print("一共 %d 段，要看的 %d 段；%d 个接头，对不上的 %d 个" % (sum(not c.loop for c in L.clips.values()), bad, len(J), sum(j[3] for j in J)))
 
 
 if __name__ == "__main__":

@@ -108,6 +108,9 @@ var ai_up: bool = false                     # 自检用：代替“按住上”
 
 var running: bool = false                   # 这一帧是不是在跑（给动作和速度用）
 var _run_lock: bool = false                 # 连点两下方向后锁住跑，松开方向才解
+const RUN_KEEP := 11                        # 12-22 松开方向以后这么多个物理帧（0.18 秒）里又按下，不管哪一边，都接着跑：往回转身不用重新连点
+var _run_off: int = 0                       # 连点跑着的时候，方向键从第几个物理帧起是松着的（0 = 按着）
+var _side: int = 0                          # 12-22 左右键先按的是哪一边
 var _tap_dir: int = 0
 var _tap_ms: int = -100000
 var _coyote: float = 0.0
@@ -259,10 +262,15 @@ func _axis() -> float:
 	if use_ai_axis:
 		return ai_axis
 	var a: float = 0.0
-	if Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT):
-		a += 1.0
-	if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT):
-		a -= 1.0
+	var r: bool = Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)
+	var l: bool = Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT)
+	if r and l:
+		a = float(-_side if _side != 0 else _tap_dir)     # 12-22 两边都按着，听后按的。换方向时两根手指总有一小段是叠着的，以前这一小段会先刹住
+	elif r or l:
+		_side = 1 if r else -1
+		a = float(_side)
+	else:
+		_side = 0
 	var joy: float = Input.get_joy_axis(0, JOY_AXIS_LEFT_X)
 	if absf(joy) > 0.3:
 		a = signf(joy)
@@ -302,19 +310,25 @@ func _unhandled_input(e: InputEvent) -> void:
 				do_parry()
 
 
-## 连点两下同一个方向：跑起来，一直到松开方向为止。
+## 连点两下同一个方向：跑起来，一直到松开方向为止（松开马上又按下的不算，见 RUN_KEEP）。
 func _tap(dir: int) -> void:
 	var now: int = Time.get_ticks_msec()
 	if dir == _tap_dir and float(now - _tap_ms) <= double_tap_time * 1000.0:
 		_run_lock = true
+		_run_off = 0
 	_tap_dir = dir
 	_tap_ms = now
 
 
 func _wants_run(a: float) -> bool:
-	if a == 0.0:
+	var t: int = Engine.get_physics_frames()
+	if _run_off > 0 and t - _run_off > RUN_KEEP:
 		_run_lock = false
+	if a == 0.0:
+		if _run_off == 0:
+			_run_off = t
 		return false
+	_run_off = 0
 	if demo or use_ai_axis:
 		return ai_run               # 自动走一遍 / 自检：默认跑
 	var held: bool = Input.is_physical_key_pressed(KEY_CTRL) or Input.is_physical_key_pressed(KEY_C) \

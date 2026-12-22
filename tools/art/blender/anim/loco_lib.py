@@ -20,6 +20,7 @@ import loco_air as AIR
 
 PX = LO.PX
 RUN_Q = [0.02, 0.10, 0.18, 0.26, 0.34, 0.42]                    # 从跑的哪几格能刹（另一半圈对称，加 0.5）
+PIVOT_J = range(0, 42, 2)                                       # 从跑的哪几格能直接拧过去往回跑：隔一格一份，按下最多等一格
 WALK_STOP_Q = [0.0, 0.08, 0.16, 0.26, 0.36, 0.46, 0.52, 0.60, 0.70, 0.80, 0.90]
 WALK_TURN_Q = [0.02, 0.10, 0.18, 0.26, 0.34, 0.42]
 SWITCH_Q = [0.0, 0.1, 0.2, 0.3, 0.4]
@@ -63,13 +64,54 @@ WEIGHT = np.array([3, 3, 3, 1.2, 0.8, 0.5, 0.5, 0.7] + [1.6, 2.2, 1.6] * 2 + [0.
 class Lib:
     """全部动作。clips[名字]；frame(名字, 第几格)。"""
 
-    def __init__(self, S=None, log=False):
+    def __init__(self, S=None, note=None):
+        """note(这一段, 整套) = 每段刚算完、还带着 Seq 的时候顺手查点什么，结果记在 clip.note 里（loco_check.py 用）。"""
         S = S or LO.Set()
-        self.S, self.m, self.clips = S, S.m, {}
+        self.S, self.m, self.clips, self.note = S, S.m, {}, note
         self._loops()
-        self._shots()
-        self._air()
+        self._parallel([self._shots, self._turns, self._dodges, self._air])
         self._index()
+
+    def _parallel(self, parts):
+        """几摊互不相干，各开一个进程同时算（一个个来要一分钟）。每摊只往 clips 里加东西，按这里的先后并回来。"""
+        base = dict(self.clips)
+        pipes = []
+        for f in parts:
+            r, w = os.pipe()
+            pid = os.fork()
+            if pid == 0:
+                code = 1
+                try:
+                    os.close(r)
+                    self.clips, self.lands, self.mind = {}, [], []
+                    f()
+                    for c in self.clips.values():               # 过渡本身带着一堆函数，传不回去：要用的先算好
+                        c.v0 = self._v0(c.seq, feats(self.m, c.sts[0], c.root[0] * PX, c.lift[0]))
+                        c.note = self.note(c, self.S) if self.note else None
+                        c.seq = None
+                    with os.fdopen(w, "wb") as o:
+                        pickle.dump((self.clips, self.lands, self.mind), o, 4)
+                    code = 0
+                except BaseException:
+                    import traceback
+                    traceback.print_exc()
+                finally:
+                    os._exit(code)
+            os.close(w)
+            pipes.append((pid, os.fdopen(r, "rb"), f.__name__))
+        bad = []
+        for pid, r, nm in pipes:
+            data = r.read()
+            if os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]) != 0:
+                bad.append(nm)
+                continue
+            part, lands, mind = pickle.loads(data)
+            if lands:
+                self.ground, self.lands, self.mind = list(base), lands, mind      # 腾空落地排在最后：前面的都是贴着地的
+            base.update(part)
+        if bad:
+            raise RuntimeError("这几摊没算出来：" + "、".join(bad))
+        self.clips = base
 
     @classmethod
     def cached(cls):
@@ -86,7 +128,7 @@ class Lib:
                 L.m = LO.Man()
                 return L
         L = cls()
-        d = {k: v for k, v in L.__dict__.items() if k not in ("S", "m")}
+        d = {k: v for k, v in L.__dict__.items() if k not in ("S", "m", "note")}
         for c in L.clips.values():
             c.seq = None
         os.makedirs(os.path.dirname(p), exist_ok=True)
@@ -127,19 +169,47 @@ class Lib:
             add("走跑%.2f" % q, s, "run", ("run", s.pb % 1.0))
             s = S.run_walk(q)
             add("跑走%.2f" % q, s, "walk", ("walk", s.pb % 1.0))
+
+    def _turns(self):
+        S, add = self.S, self.add
+        B = lambda s: s if hasattr(s, "frames") else (s.build(), s)[1]
         add("站转", S.turn_idle(), "back", ("half", +1))
         for q in half(WALK_TURN_Q):
             s = S.turn_walk(q)
             add("走转%.2f" % q, s, "back", ("half", s.sg))
         for N in "RL":
             add("跑转" + N, S.turn_run(N), "back", ("half", N))
-            add("跑转接跑" + N, S.turned_run2(N), "run", ("run", 0.25 if N == "R" else 0.75))
+            for at in (1, 5):                                   # 松了方向键、刹到一半才往回按
+                add("刹%s转%d" % (N, at), S.pivot_brake(N, at), "back", ("half", N))
+            for at in (2, 5):                                   # 刚拧过来又往回拧（左右来回按）；再往后和跑起来一样，用上面那些
+                add("跑转接跑%s转%d" % (N, at), S.pivot(N, S.turned_run2(N), float(at), "跑转接跑%s转%d" % (N, at)), "back", ("half", N))
+            s = S.turned_run2(N)
+            add("跑转接跑" + N, s, "run", ("run", s.pb % 1.0))
             add("跑转接走" + N, S.turned_run_walk(N), "walk", ("walk", 0.5 if N == "R" else 0.0))
             add("跑转接站" + N, S.turned_run_stop(N), "idle", ("idle", 0.0))
+        for q in half(RUN_Q):                                   # 键盘上往回跑，多半是先松开这边、隔几格才按下那边：刚开始刹就能拧
+            N, s = "R" if q >= 0.5 else "L", S.brake_in(q)
+            add("刹入%.2f转" % q, S.pivot(N, s, 3.0, "刹入%.2f转" % q), "back", ("half", N))
+        for at in (4, 8, 12):                                   # 刚起跑就往回按
+            add("起步跑转%d" % at, S.pivot("L", B(S.start_run()), float(at), "起步跑转%d" % at), "back", ("half", "L"))
+        for nm, N, A, t0 in (("影穿", "R", S.dodge_s, 13), ("影穿左", "L", S.dodge_left(), 11)):      # 闪过去一落地就往回按：前面那只脚正蹬着，直接拧
+            for at in (0, 3, 7):
+                add("%s转%d" % (nm, at), S.pivot(N, A, float(t0 + at), "%s转%d" % (nm, at)), "back", ("half", N))
+        for nm, A, ats in (("影穿接跑", B(S.dodge_run()), ((1, "R"), (6, "L"), (10, "L"))), ("影穿左接跑", B(S.dodge_left_run()), ((1, "L"), (6, "R"), (10, "R")))):      # 落地接着跑了几格才往回按
+            for at, N in ats:
+                add("%s转%d" % (nm, at), S.pivot(N, A, float(at), "%s转%d" % (nm, at)), "back", ("half", N))
+        for j in PIVOT_J:
+            if j not in S.PIVOT_REF.values():
+                s = S.pivot_run(j)
+                add("跑拧%d" % j, s, "back", ("half", s.N))
         add("转后站", S.turned_idle(), "idle", ("idle", 0.0))
         for sg, k in ((1, "左"), (-1, "右")):
             add("转后走" + k, S.turned_walk(sg), "walk", ("walk", 0.5 if sg > 0 else 0.0))
             add("转后跑" + k, S.turned_run(sg), "run", ("run", 0.5 if sg > 0 else 0.0))
+
+    def _dodges(self):
+        S, add = self.S, self.add
+        B = lambda s: s if hasattr(s, "frames") else (s.build(), s)[1]
         add("影穿", S.dodge_s, "dodge", ("idle", 0.0))
         add("影穿左", S.dodge_left(), "dodge", ("刹L", S.brake("L").land + 5))
         add("影穿接跑", B(S.dodge_run()), "run", ("run", 0.5))
@@ -158,7 +228,7 @@ class Lib:
         for nm, A, sg in (("转后闪左", S.turn_idle(), 1), ("转后闪右", S._ref_toward(), -1), ("跑转接闪R", S.turn_run("R"), 1), ("跑转接闪L", S.turn_run("L"), -1)):
             s = S.dodge_turned(A, sg, nm)
             add(nm, s, "dodge", ("影穿" if s.lead == "R" else "影穿左", int(s.into)))
-        for nm, A, at in (("起步跑", S.start_run(), 3), ("起步跑", S.start_run(), 7), ("跑转接跑R", S.turned_run2("R"), 5), ("转后跑右", S.turned_run(-1), 7)):
+        for nm, A, at in (("起步跑", S.start_run(), 3), ("起步跑", S.start_run(), 7), ("跑转接跑R", S.turned_run2("R"), 3), ("转后跑右", S.turned_run(-1), 7)):
             s = S.dodge_from(A, float(at), "%s闪%d" % (nm, at))
             add("%s闪%d" % (nm, at), s, "dodge", ("影穿" if s.lead == "R" else "影穿左", int(s.into)))
         for N in "RL":                                          # 半路改主意：刹到一半又跑 / 改成走
@@ -182,7 +252,6 @@ class Lib:
     # ---- 起跳、腾空、落地 ----
     def _air(self):
         J, add = AIR.Jumps(self.S), self.add
-        self.ground = list(self.clips)                          # 到这里为止都是贴着地的
         top = AIR.K_CAP + 1                                     # 带子做到按最快速度往下落为止
         for s in (J.hop, J.leap):
             add(s.name, s, "air", (s.name, top - 1), upto=top - 1)
@@ -219,6 +288,10 @@ class Lib:
             for at in ats:
                 add("%s转%d" % (nm, at), S.turn_from(A, float(at), "%s转%d" % (nm, at), n), "back", ("half", +1))
                 self.mind.append("%s转%d" % (nm, at))
+        for nm, A, ats in (("跨落跑", J.leap_run(), ((1, "R"), (5, "L"), (8, "L"))), ("跳落跑", J.hop_run(), ((3, "L"), (8, "L"), (12, "L")))):      # 落地正接着跑，又往回按
+            for at, N in ats:
+                add("%s转%d" % (nm, at), S.pivot(N, A, float(at), "%s转%d" % (nm, at)), "back", ("half", N))
+                self.mind.append("%s转%d" % (nm, at))
 
     # ---- 特征和跳转表 ----
     def _index(self):
@@ -237,7 +310,7 @@ class Lib:
                 d = np.diff(c.root) * PX
                 v[1:] = f[1:] - f[:-1]
                 v[1:, :, 0] += d[:, None]
-                v[0] = self._v0(c.seq, f[0])
+                v[0] = c.v0
                 c.adv = np.concatenate([[d[0] / PX], d / PX])
             c.base = len(self.ids)
             self.ids += [(c.name, k) for k in range(c.n)]
@@ -319,7 +392,7 @@ class Rules:
             c, r = self.L.clips[nm], None
             if c.goal == g:
                 r = range(c.n - (0 if c.loop else 1))
-            if c.goal == "stop" and g in ("idle", "back"):      # 往回跑也是先刹住
+            if c.goal == "stop" and g == "idle":
                 r = range(c.n - 1)
             if g == "idle" and c.name in LAND:
                 r = range(LAND[c.name], c.n - 1)
@@ -346,15 +419,13 @@ class Rules:
         if want == "dodge-new":
             return True
         if c.goal == "stop":
-            return want == "idle" or want[:4] == "back"
+            return want == "idle"
         return c.goal == want or c.goal == "back"               # 开始转身了就转完
 
     def after(self, name, want):
         """一段播完接哪：(名字, 第几格, 朝向翻不翻)。want = 播完时想做什么（转身以后按新朝向算）。"""
         c = self.L.clips[name]
         e, flip = c.end, False
-        if c.goal == "stop" and want[:4] == "back":
-            e = ("跑转" + e[0][-1], 0)
         if e[0] == "half":
             flip, h = True, e[1]
             if h in ("R", "L"):
@@ -382,7 +453,7 @@ class Rules:
         fresh = lambda js, g: np.concatenate([js, self.lsets[g]]) if (name in L.lands or name in L.mind) and g in self.lsets else js      # 刚落地、人还蹲着，又改了主意
         low = self.low.get(c0.base + k)
         most = 0 if low else 4 if want == "backdodge" and c0.goal in ("back", "stop") else 2 if dodge else MAXWAIT
-        wait = WAIT * (2.5 if dodge else 2.0 if c0.goal == "run" and (want == "idle" or want[:4] == "back") or name in L.lands and want[:4] == "back" else 1.0)     # 跑着松手、回头：多等一格就多滑 7 厘米
+        wait = WAIT * (2.5 if dodge else 5.0 if want[:4] == "back" else 2.0 if c0.goal == "run" and want == "idle" else 1.0)     # 回头：宁可接得糙一点也别等，多等一格就多冲 7 厘米；跑着松手也别拖
         for w in range(most + 1):
             c = L.clips[name]
             if not (c.goal == "dodge" and k < LAND.get(name, 999)):
@@ -459,6 +530,8 @@ class Rules:
             js, T = np.concatenate([js, self.jsets["leap"]]), np.concatenate([T, self.jx["leap"]])
             late = np.concatenate([late, 0.06 + 0.006 * np.array([L.ids[j][1] for j in self.jsets["leap"]])])
         A, B = (L.Xm[i], L.Xms[i]) if flip else (L.X[i], L.Xs[i])
+        if flip and L.clips[name].goal == "back" and k >= L.clips[name].n - 4:      # 贴着地转身，人已经侧过来了：和转到一半一样，两只手也对调
+            A = L.Xt[i]
         d = np.minimum(np.sqrt(((T - A) ** 2).sum(1)), np.sqrt(((T - B) ** 2).sum(1)) + 0.012) + late
         j = int(d.argmin())
         return int(js[j]), float(d[j]), flip

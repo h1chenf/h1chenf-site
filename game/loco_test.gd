@@ -107,7 +107,7 @@ func _run() -> void:
 	_dummy.rect = Rect2(9000, 0, 1, 1)
 	_dummy.add_to_group("enemy")
 	main.add_child(_dummy)
-	var parts: Dictionary = {"规则": _trace, "走跑": _walk_run, "回头": _turns, "影穿": _dodge, "打断": _cut_in, "接回": _back_to,
+	var parts: Dictionary = {"规则": _trace, "走跑": _walk_run, "回头": _turns, "键盘": _keys, "影穿": _dodge, "打断": _cut_in, "接回": _back_to,
 		"慢镜": _slow, "起跳": _jump, "掉头": _air_turn, "半空": _air, "台阶": _wall_stairs, "残亭": _oil}
 	for nm: String in parts:
 		if only.is_empty() or nm in only:
@@ -186,23 +186,110 @@ func _feet(log: Array) -> bool:
 
 
 func _turns() -> void:
-	for run: bool in [false, true]:
-		await _stage(4000.0)
-		await _hold(1.0, run, 60)
-		var x0: float = p.position.x
-		var log: Array = await _hold(-1.0, run, 70)
-		var flip: int = _first(log, func(a: Dictionary, _b: Dictionary) -> bool: return a["face"] < 0)
-		var back: int = _first(log, func(a: Dictionary, b: Dictionary) -> bool: return a["x"] < b["x"])
+	var back_from := func(log: Array, x0: float) -> Array:      # [第几帧转过来, 第几帧往回走, 多冲几米, 第几帧回到按下的地方]
 		var top: float = 0.0
-		for q: Dictionary in log:
-			top = maxf(top, q["x"] - x0)
-		_check(flip > 3 and flip < 26 and back > 0 and back < 30 and p.velocity.x < -(140.0 if run else 60.0),
-			"%s着回头：先刹 %.2f 米，第 %d 帧转过来，第 %d 帧往回走" % ["跑" if run else "走", top / M, flip, back])
-		_check(_feet(log), "回头的时候脚不滑")
+		var home: int = -1
+		for i: int in log.size():
+			top = maxf(top, log[i]["x"] - x0)
+			if home < 0 and i > 2 and log[i]["x"] <= x0:
+				home = i + 1
+		return [_first(log, func(a: Dictionary, _b: Dictionary) -> bool: return a["face"] < 0),
+			_first(log, func(a: Dictionary, b: Dictionary) -> bool: return a["x"] < b["x"]), top / M, home]
+	await _stage(4000.0)
+	await _hold(1.0, false, 60)
+	var log: Array = await _hold(-1.0, false, 70)
+	var r: Array = back_from.call(log, 4000.0 + 60.0)
+	_check(r[0] > 3 and r[0] < 20 and r[1] > 0 and r[1] < 20 and p.velocity.x < -60.0, "走着回头：第 %d 帧转过来，第 %d 帧往回走" % [r[0], r[1]])
+	_check(_feet(log), "走着回头的时候脚不滑")
+	# 跑着：随便哪一步往回按，都是马上拧过去，冲出去的距离也差不多
+	var worst: Array = [0, 0, 0.0, 0]
+	var feet: bool = true
+	for j: int in 7:
+		await _stage(3900.0)
+		await _hold(1.0, true, 40 + j * 6)
+		var x0: float = p.position.x
+		log = await _hold(-1.0, true, 30)
+		r = back_from.call(log, x0)
+		for i: int in 4:
+			worst[i] = maxf(worst[i], r[i] if r[i] > 0 else 99.0)
+		feet = _feet(log) and feet
+	_check(worst[0] <= 7 and worst[1] <= 7 and worst[2] <= 0.32 and worst[3] <= 13 and p.velocity.x < -148.0,
+		"跑着往回按，七个步点里最慢的：第 %d 帧转过来，第 %d 帧往回走，多冲 %.2f 米，第 %d 帧回到按下的地方" % worst)
+	_check(feet, "跑着回头的时候脚不滑")
+	await _stage(4000.0)                                        # 左右来回快按：每次都跟得上，最后朝哪边按就往哪边跑
+	await _hold(1.0, true, 40)
+	var span: Array = [p.position.x, p.position.x]
+	for j: int in 8:
+		for q: Dictionary in await _hold(-1.0 if j % 2 == 0 else 1.0, true, 14):
+			span = [minf(span[0], q["x"]), maxf(span[1], q["x"])]
+	log = await _hold(-1.0, true, 16)
+	_check(p.actor.facing == -1 and p.velocity.x < -148.0 and span[1] - span[0] < 2.2 * M, "左右来回快按 8 次：都在 %.1f 米里来回，最后往左跑" % ((span[1] - span[0]) / M))
 	await _stage(4000.0)
 	var y: Array = await _hold(-1.0, false, 2)
 	y = await _hold(0.0, false, 50, y)
 	_check(p.facing == -1 and p.actor.facing == -1 and p.actor.anim == "idle", "站着点一下反方向：身子转过去站好（第 %d 帧转过来）" % _first(y, func(a: Dictionary, _b: Dictionary) -> bool: return a["face"] < 0))
+
+
+func _key(code: Key, down: bool) -> void:
+	var e: InputEventKey = InputEventKey.new()
+	e.physical_keycode = code
+	e.keycode = code
+	e.pressed = down
+	Input.parse_input_event(e)
+
+
+## 真按键盘往回跑（上面那些是直接给方向的）：手指叠着换键、松开再按、连点出来的跑，都不许先刹住、不许变成走。
+func _keys() -> void:
+	var stops: Callable = func(log: Array) -> bool: return log.any(func(q: Dictionary) -> bool: return String(q["clip"]).begins_with("刹"))
+	var left: Callable = func(a: Dictionary, _b: Dictionary) -> bool: return a["face"] < 0
+	await _stage(3800)
+	p.use_ai_axis = false
+	_key(KEY_CTRL, true)
+	_key(KEY_D, true)
+	await _frames(40)
+	_key(KEY_A, true)                                       # 右边还没松，左边先按下了
+	var log: Array = await _watch(6)
+	_key(KEY_D, false)
+	log = await _watch(30, log)
+	var f: int = _first(log, left)
+	_check(f >= 0 and f <= 8 and not stops.call(log) and p.velocity.x < -145.0, "两个方向键叠着换：第 %d 帧转过脸，没先刹住，接着往回跑" % f)
+	_key(KEY_D, true)
+	await _frames(4)
+	_key(KEY_D, false)                                      # 后按的那个松开了，先按的还按着
+	await _frames(40)
+	_check(p.actor.facing < 0 and p.velocity.x < -145.0, "点一下反方向又松开：还照先按着的那边跑")
+	_key(KEY_CTRL, false)
+	_key(KEY_A, false)
+	await _frames(50)
+	_key(KEY_D, true)                                       # 连点两下跑起来，不按 Ctrl
+	await _frames(4)
+	_key(KEY_D, false)
+	await _frames(9)
+	_key(KEY_D, true)
+	await _frames(40)
+	var run: bool = p.velocity.x > 145.0
+	_key(KEY_D, false)
+	await _frames(4)
+	_key(KEY_A, true)
+	log = await _watch(34)
+	f = _first(log, left)
+	_check(run and f >= 0 and f <= 10 and p.velocity.x < -145.0, "连点跑起来，松开 4 帧再往回按：第 %d 帧转过脸，还是跑，不用重新连点" % f)
+	_key(KEY_A, false)
+	await _frames(30)
+	_key(KEY_A, true)
+	await _frames(40)
+	_check(p.velocity.x < -60.0 and p.velocity.x > -75.0, "松开半秒再按：是走（%.0f 像素/秒）" % p.velocity.x)
+	_key(KEY_A, false)
+	await _frames(4)
+	p.use_ai_axis = true
+
+
+## 什么都不按，只记 k 帧。
+func _watch(k: int, out: Array = []) -> Array:
+	for i: int in range(k):
+		await get_tree().physics_frame
+		out.append(_now())
+	return out
 
 
 func _dodge() -> void:
