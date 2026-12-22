@@ -216,16 +216,25 @@ def cut(outline, holes=(), h=.05, edge=1.0):
     O = resample(outline, h * edge); return tri2d(O, [resample(q, h) for q in holes], area=h * h * .5, minang=28)
 
 # ---------- 出 Blender 物体 ----------
+TONE_K = .8                                     # 深浅存进顶点色时乘的数，材质里再除回来（顶点色最多到 1）
 def to_mesh(name, m, smooth=35):
+    """m：一个网格，或 [(网格, 材质号, 平滑角)]，拼成一个物体。深浅存成顶点色 tone。"""
     import bpy
-    V, Q, T, K = m.arrays(); me = bpy.data.meshes.new(name); nq, nt = len(Q), len(T)
-    me.vertices.add(len(V)); me.vertices.foreach_set('co', V.astype(np.float32).ravel()); me.loops.add(nq * 4 + nt * 3); me.polygons.add(nq + nt)
-    me.loops.foreach_set('vertex_index', np.r_[Q.ravel(), T.ravel()].astype(np.int32)); me.polygons.foreach_set('loop_start', np.r_[np.arange(nq) * 4, nq * 4 + np.arange(nt) * 3].astype(np.int32))
-    me.update(calc_edges=True); me.validate(clean_customdata=False)
-    a = me.attributes.new('tone', 'FLOAT', 'POINT')
-    if len(me.vertices) == len(K): a.data.foreach_set('value', K.astype(np.float32))
-    me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), bool))
-    if smooth and smooth < 180: me.set_sharp_from_angle(angle=math.radians(smooth))
+    L = m if isinstance(m, list) else [(m, 0, smooth)]; W = [(x.arrays(), i, a) for x, i, a in L]; o = np.r_[0, np.cumsum([len(w[0][0]) for w in W])]; V = np.vstack([w[0][0] for w in W]); K = np.concatenate([w[0][3] for w in W]); idx, start, mat, ang = [], [], [], []; at = 0
+    for (v, Q, T, _), i, a in W:
+        b = o[len(ang)]
+        for F, n in ((Q, 4), (T, 3)):
+            if len(F): idx.append((np.asarray(F) + b).ravel()); start.append(at + np.arange(len(F)) * n); at += len(F) * n; mat.append(np.full(len(F), i))
+        ang.append(a)
+    me = bpy.data.meshes.new(name); np_ = sum(map(len, start)); me.vertices.add(len(V)); me.vertices.foreach_set('co', V.astype(np.float32).ravel()); me.loops.add(at); me.polygons.add(np_); me.loops.foreach_set('vertex_index', np.concatenate(idx).astype(np.int32)); me.polygons.foreach_set('loop_start', np.concatenate(start).astype(np.int32)); me.polygons.foreach_set('material_index', np.concatenate(mat).astype(np.int32)); me.update(calc_edges=True); me.validate(clean_customdata=False)
+    c = me.color_attributes.new('tone', 'BYTE_COLOR', 'POINT')
+    if len(me.vertices) == len(K): q = np.clip(K * TONE_K, 0, 1).astype(np.float32); c.data.foreach_set('color', np.stack([q, q, q, np.ones_like(q)], 1).ravel())
+    me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), bool)); hard = {i: a for _, i, a in L if a and a < 180}
+    if hard:
+        me.set_sharp_from_angle(angle=math.radians(min(hard.values())))
+        if len(hard) < len(L):                                                                                       # 布和蜡不留硬边
+            mi = np.empty(len(me.polygons), np.int32); me.polygons.foreach_get('material_index', mi); tot = np.empty(len(me.polygons), np.int32); me.polygons.foreach_get('loop_total', tot); e = np.empty(len(me.loops), np.int32); me.loops.foreach_get('edge_index', e); soft = ~np.isin(np.repeat(mi, tot), list(hard)); s = me.attributes.get('sharp_edge')
+            if s: q = np.empty(len(me.edges), bool); s.data.foreach_get('value', q); q[e[soft]] = False; s.data.foreach_set('value', q)
     return me
 def weld(m, d=1e-4):
     """把重合的点并掉（倒角前用）。"""

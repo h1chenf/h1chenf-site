@@ -11,19 +11,14 @@ def cam(loc, at, lens=50, name='看'):
     c = bpy.data.cameras.new(name); o = bpy.data.objects.new(name, c); bpy.context.scene.collection.objects.link(o); c.lens = lens; c.clip_end = 200; o.location = loc; o.rotation_euler = (Vector(at) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler(); return o
 def px(p):
     p = np.asarray(p, float); d = p[..., 1] + D; return np.stack([672 + p[..., 0] / d * F, HY - (p[..., 2] - HC) / d * F], -1)
-FOG = None                                      # (颜色, 从几米开始, 多少米淡到 63%)；只为看纵深，不进交付的材质
 def mat(name, col, rough=.7, metal=0, tone=True, emit=0):
-    m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; b = nt.nodes['Principled BSDF'] if 'Principled BSDF' in nt.nodes else [n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'][0]
-    b.inputs['Roughness'].default_value = rough; b.inputs['Metallic'].default_value = metal; c = (*col, 1)
+    """纯色材质；tone：乘上顶点色里存的深浅。"""
+    m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; b = [n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'][0]; b.inputs['Roughness'].default_value = rough; b.inputs['Metallic'].default_value = metal
     if tone:
-        a = nt.nodes.new('ShaderNodeAttribute'); a.attribute_name = 'tone'; x = nt.nodes.new('ShaderNodeVectorMath'); x.operation = 'SCALE'; x.inputs[0].default_value = col; nt.links.new(a.outputs['Fac'], x.inputs['Scale']); nt.links.new(x.outputs[0], b.inputs['Base Color'])
-    else: b.inputs['Base Color'].default_value = c
-    if emit: b.inputs['Emission Color'].default_value = c; b.inputs['Emission Strength'].default_value = emit
-    if FOG:                                      # 镜头看出去越远越淡
-        fc, d0, dk = FOG; o = [n for n in nt.nodes if n.type == 'OUTPUT_MATERIAL'][0]; cd = nt.nodes.new('ShaderNodeCameraData'); lp = nt.nodes.new('ShaderNodeLightPath'); em = nt.nodes.new('ShaderNodeEmission'); em.inputs[0].default_value = (*fc, 1); mx = nt.nodes.new('ShaderNodeMixShader')
-        def op(kind, a, b): x = nt.nodes.new('ShaderNodeMath'); x.operation = kind; [nt.links.new(q, x.inputs[i]) if hasattr(q, 'node') else setattr(x.inputs[i], 'default_value', q) for i, q in enumerate((a, b))]; return x.outputs[0]
-        f = op('SUBTRACT', 1, op('EXPONENT', op('DIVIDE', op('MAXIMUM', op('SUBTRACT', cd.outputs['View Z Depth'], d0), 0), -dk), 0)); f = op('MULTIPLY', f, lp.outputs['Is Camera Ray']); nt.links.new(f, mx.inputs[0]); nt.links.new(b.outputs[0], mx.inputs[1]); nt.links.new(em.outputs[0], mx.inputs[2]); nt.links.new(mx.outputs[0], o.inputs[0])
-    m.diffuse_color = c; return m
+        a = nt.nodes.new('ShaderNodeVertexColor'); a.layer_name = 'tone'; x = nt.nodes.new('ShaderNodeMix'); x.data_type = 'RGBA'; x.blend_type = 'MULTIPLY'; x.inputs[0].default_value = 1; x.inputs[7].default_value = (*(min(1, c / k.TONE_K) for c in col), 1); nt.links.new(a.outputs['Color'], x.inputs[6]); nt.links.new(x.outputs[2], b.inputs['Base Color'])
+    else: b.inputs['Base Color'].default_value = (*col, 1)
+    if emit: b.inputs['Emission Color'].default_value = (*col, 1); b.inputs['Emission Strength'].default_value = emit
+    m.diffuse_color = (*col, 1); return m
 def obj(name, m, ma, smooth=35, coll=None):
     me = m if isinstance(m, bpy.types.Mesh) else k.to_mesh(name, m, smooth); me.materials.append(ma) if ma else None; o = bpy.data.objects.new(name, me); (coll or bpy.context.scene.collection).objects.link(o); return o
 def area(loc, at, size, power, col=(1, 1, 1), name='灯'):
