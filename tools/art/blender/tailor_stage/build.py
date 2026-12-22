@@ -9,6 +9,8 @@ SOFT = {'黑幕', '白幕', '灰幕', '白布', '灰布', '黑布', '蜡', '花�
 
 KEEP = {'灯骨蜡': .20, '开间蜡': .35, '尽头蜡': .35, '侧门蜡': .45, '台口柱蜡': .45, '台沿蜡': .55, '地上的蜡堆': .5, **{f'裙子_{n}': .38 for n in 'FGHIJKLMN'}}      # 化开的蜡和远处的裙子减面，留几成
 
+DIM = {'侧门蜡': .56, '裙子_A': .78, '裙子_D': .84}      # 离灯近、会亮过 8.8 的几件压一压：最亮的留给火和出招提示
+
 
 class Part:
     """一件：meshes 是 [(网格, 材质)]；at 是平移列表（一份网格摆好几处）；frame 是 (3×3 行向量基, 原点)，网格是它的局部坐标。"""
@@ -66,6 +68,8 @@ def parts(shaded=True):
     for n, p in P.items():
         q = next((v for a, v in KEEP.items() if n.startswith(a)), None)
         if q: p.meshes = [(k.simplify(m, q) if m.n > 1500 else m, x) for m, x in p.meshes]
+        c = next((v for a, v in DIM.items() if n.startswith(a)), None)
+        if c: p.meshes = [(M().put(m, c=c), x) for m, x in p.meshes]
     P = shade.refine(P); return shade.apply(P) if shaded else P
 
 
