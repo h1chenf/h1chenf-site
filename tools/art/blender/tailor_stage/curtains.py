@@ -33,11 +33,11 @@ def swag(name, p0, p1, drop, seed=1, folds=7, h=.06, full=1.35, frames=130, y=No
     t = time.time(); R = c.run(frames=frames, thick=.045, self_every=3, damp=2.0)[0]; print(name, len(UV), '点', round(time.time() - t, 1), 's', flush=True); np.savez(f'{k.WORK}/cloth_{name}.npz', X=R, T=T, UV=UV, W=Wb, H=np.array([Hh, Hh]))
 SET = {
     '黑幕_左': lambda n: drape(n, -9.3, -4.75, 3.55, 11.8, (4.85, 4.95), [((-8.3, 3.45, 4.75), 7.2, 8.9, .30, 5, 85)], ratio=2.2, pitch=.38, seed=3, train=(-9.3, -7.35, 3.2, 60, 110), hem=dict(big=.12, notch=4, dep=.5)),
-    '白幕_左': lambda n: drape(n, -9.4, -4.0, 4.5, 11.8, (3.9, 4.35), [((-7.55, 4.45, 3.7), 8.3, 9.3, .62, 5, 85)], ratio=1.9, pitch=.34, seed=5, bend=2.5e-4, train=(-8.5, -5.5, 4.1, 60, 112), hem=dict(big=.2, notch=6, dep=.6)),
-    '后幕_左': lambda n: drape(n, -8.4, -3.0, 6.6, 12.6, (5.9, 6.0), [((-6.9, 6.6, 5.7), 7.2, 9.7, .32, 5, 85)], ratio=1.9, pitch=.38, seed=8, train=(-8.3, -5.7, 6.4, 60, 110), hem=dict(big=.3, notch=8, dep=.8)),
+    '白幕_左': lambda n: drape(n, -9.4, -4.0, 4.5, 11.8, (3.9, 4.35), [((-7.55, 4.45, 3.7), 8.3, 9.3, .62, 5, 85)], ratio=1.9, pitch=.34, seed=5, bend=2.5e-4, train=(-9.3, -7.3, 4.1, 60, 112), hem=dict(big=.2, notch=6, dep=.6)),
+    '后幕_左': lambda n: drape(n, -8.4, -3.0, 6.6, 12.6, (5.9, 6.0), [((-7.0, 6.6, 5.7), 7.2, 9.7, .32, 5, 85)], ratio=1.9, pitch=.38, seed=8, train=(-10.4, -8.8, 6.4, 60, 110), hem=dict(big=.3, notch=8, dep=.8)),
     '黑幕_右': lambda n: drape(n, 9.3, 5.25, 3.55, 11.8, (4.65, 4.75), [((8.3, 3.45, 4.55), 7.4, 9.0, .30, 5, 85)], ratio=2.25, pitch=.38, seed=13, train=(9.3, 7.3, 3.2, 60, 110), hem=dict(big=.12, notch=4, dep=.5)),
-    '白幕_右': lambda n: drape(n, 9.0, 2.7, 4.7, 11.8, (6.4, 6.5), [((6.55, 4.6, 6.05), 6.3, 8.5, .28, 5, 85)], ratio=1.9, pitch=.34, seed=15, bend=2.5e-4, train=(8.6, 5.7, 4.2, 60, 112), hem=dict(big=.2, notch=6, dep=.7)),
-    '后幕_右': lambda n: drape(n, 8.8, 4.6, 7.2, 12.6, (4.9, 5.1), [((8.0, 7.2, 4.6), 8.1, 9.0, .40, 5, 85)], ratio=1.9, pitch=.38, seed=18, train=(8.9, 6.4, 7.0, 60, 110), hem=dict(big=.3, notch=8, dep=.8)),
+    '白幕_右': lambda n: drape(n, 9.0, 2.7, 4.7, 11.8, (6.4, 6.5), [((6.55, 4.6, 6.05), 6.3, 8.5, .28, 5, 85)], ratio=1.9, pitch=.34, seed=15, bend=2.5e-4, train=(9.7, 7.7, 4.2, 60, 112), hem=dict(big=.2, notch=6, dep=.7)),
+    '后幕_右': lambda n: drape(n, 8.8, 4.6, 7.2, 12.6, (4.9, 5.1), [((8.3, 7.2, 4.6), 8.1, 9.0, .40, 5, 85)], ratio=1.9, pitch=.38, seed=18, train=(10.0, 8.1, 7.0, 60, 110), hem=dict(big=.3, notch=8, dep=.8)),
     '楣幕_左1': lambda n: swag(n, (-6.5, 3.15, 10.9), (-3.0, 3.15, 11.5), 1.35, seed=21), '楣幕_左2': lambda n: swag(n, (-8.3, 3.15, 9.7), (-6.5, 3.15, 10.7), .75, seed=22),
     '楣幕_右1': lambda n: swag(n, (3.4, 3.15, 11.5), (6.5, 3.15, 10.8), 1.45, seed=23), '楣幕_右2': lambda n: swag(n, (6.5, 3.15, 10.6), (8.3, 3.15, 9.7), .75, seed=24),
 }
