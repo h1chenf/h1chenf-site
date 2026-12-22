@@ -203,7 +203,8 @@ class Man:
             nx = F0 @ X
             along = float(x @ nx)
             y = math.sqrt(max(0.0, 1.0 - along * along - z * z))
-            d = unit(nx * along - (F0 @ Y) * y + Z * z)
+            y = y if float(d @ (F0 @ Y)) > 0.30 else -y          # 平时往镜头这边撇；人侧过去、刀本来就在里侧时顺着它
+            d = unit(nx * along + (F0 @ Y) * y + Z * z)
             fp = fw - d * (fw @ d)
             fp = fp + (ref - d * (ref @ d)) * 0.25
         c["d"], c["e"], c["pole_R"] = d, unit(fp), pole
@@ -866,6 +867,10 @@ class Pin:
 
     def leg(self, sd, phi):
         f = self.feet[sd]
+        if "lift" in f:                                         # 这只脚在半空：离地多高、相对根每 tick 挪多少
+            b = np.array(f["ball"], float) + np.array([f.get("dx", 0.0) * phi, 0.0])
+            return dict(ank=self.m.k.ankle_on(sd, b, np.eye(3), f["yaw"], f.get("pitch", 0.0), f["lift"] + f.get("dz", 0.0) * phi),
+                        ang=np.array([0.0, 0.0, 0.0, f.get("pitch", 0.0)]), on=False, yaw=f["yaw"], over=0.0, ball=b)
         return dict(ball=np.array(f["ball"], float) - np.array([self.v * phi, 0.0]), ang=np.array([0.0, 0.0, 0.0, f.get("pitch", 0.0)]), on=True, yaw=f["yaw"], over=0.0)
 
 
@@ -1515,8 +1520,8 @@ class Set:
                 accent=[("pel", 2, [(0, 0), (n * 0.45, -0.035), (n, 0)])] if n > 3 else [])
         s.cloth_kw = T.cloth_kw
         if g["on"]:
-            to = float(np.clip(s.when(g["ball"][0] + 0.58), 1.4, n - 0.8))
-            s.foot[P].on_a(to, [(to, -60, -14)]).off(n, [])
+            to = float(np.clip(s.when(g["ball"][0] + 0.55), 1.2, n - 1.7 if n > 3 else 1.5))
+            s.foot[P].on_a(to, [(to, -58, -12)]).off(n, [])
         else:
             s.foot[P].off(n, [])
         o = L.leg(lead, q)
@@ -1525,5 +1530,102 @@ class Set:
         else:
             s.foot[lead].off(n, [])
         s.lead, s.into = lead, te
+        s.build()
+        return s
+
+    # ---- 影穿落地接着走 ----
+    def dodge_walk(self, lead):
+        """闪完按着方向走：落地那只脚蹬住，速度从一瞬间的快落回走路，人直起来，后面那条腿迈出去正好是走路的下一步。"""
+        d, t0 = (self.dodge_s, 13.0) if lead == "R" else (self.dodge_left(), 11.0)
+        W, n = self.walk, 18
+        pb, O = (0.5, "L") if lead == "R" else (1.0, "R")
+        R0 = d.leg(lead, t0)["ball"]
+        s = Seq(self.m, "影穿接走" + lead, n, d, t0, W, pb, [(0, d.speed(t0) / PX), (3.5, 1.45), (8, W.v / PX * 0.95), (n, W.v / PX)],
+                inert={"*": 16, "bl": 17, "pel": 14, "rot": 14}, turn_bl=0.0 if lead == "R" else 360.0, dist=(R0[0] - W.leg(lead, pb)["ball"][0]) / PX,
+                accent=[("pel", 2, [(0, 0), (3.5, -0.035), (11, 0)]), ("rot", 1, [(0, 0), (4, -8.0), (11, 0), (n, 0)]), ("bl", 1, [(0, 0), (5, 16.0), (11, 14.0), (n, 0)])])
+        s.foot[lead].on(n, R0, [(0, 14, -8), (2.5, 0, 0), (9, 0, 0), (n, W.leg(lead, pb)["ang"][3], self._slope(W, lead, pb))],
+                        slide=[(0, (0, 0)), (n, (0.0, W.leg(lead, pb)["ball"][1] - R0[1]))])
+        s.foot[O].off(n, [(4.5, -20, 60, 18), (9.0, 12, 70, 0), (13.5, 33, 34, -9)])
+        s.build()
+        return s
+
+    # ---- 往身后闪 ----
+    BACK_V = [(0, -0.8), (1, -1.9), (2, -3.6), (3, -5.2, -1.3)]
+
+    def _back_mid(self, front="R"):
+        """反身闪拧到侧过去的那一格。front = 蹬地的是哪只脚（纯黑剪影里左右腿分不出来，后半段都当右脚接）。"""
+        push, fly = dict(ball=(0.409, -0.108), yaw=60.0, pitch=-26.0), dict(ball=(-0.13, 0.02), lift=0.09, yaw=118.0, pitch=-20.0, dx=-0.085)
+        return Pin(self.m, dict(pel=(0.03, -0.03, 0.735), rot=(0.0, 14.0, -20.0), tor=(14.0, -6.0, 8.0), look=(48.0, 0.0), neck=(0.0,),
+                                armR=(14.0, 10.0, 62.0, 45.0), armL=(20.0, 10.0, 74.0, 69.0), bl=(-90.0, 46.0), wl=(0.0, 0.0), fist=(1.0, 1.0)),
+                   dict(R=push, L=fly) if front == "R" else dict(L=push, R=fly), v=self.BACK_V[-1][1] * PX)
+
+    def dodge_back(self):
+        """按着反方向闪的前半：前脚一蹬，人已经往身后走了，身子在三个 tick 里拧到侧过去；刀留在原地指着对手，是人绕着刀转。
+        后半段（dodge_back2）画出来左右镜像，拧完正好是影穿“掠出去”那一格。"""
+        if "db" in self._b:
+            return self._b["db"]
+        n, mid = 3, self._back_mid()
+        s = Seq(self.m, "反身影穿前", n, self.idle, 0.0, mid, 0.0, self.BACK_V, yaw=[(0, 0, 9), (1.6, 34), (n, 90, 33)], keys=self._all(
+            bl=[(1.6, (-54, 24))], look=[(1.2, (40, 0))]))
+        s.foot["R"].on_a(n, [(1.5, -8), (n, -26, -14)], yaw=[(1.4, 12), (n, 60, 24)])
+        s.foot["L"].on_a(0.7, [(0.7, -14, -16)]).arc(n, [])
+        s.cloth_kw = self.DASH
+        s.build()
+        self._b["db"] = s
+        return s
+
+    def dodge_back2(self):
+        """往身后闪的后半：转过来、前脚（现在在身后）蹬到底，接“掠出去”。"""
+        A, D, n = self.dodge_back(), self.dodge_s, 4
+        M, te = Mirror(A), float(self.GLIDE)
+        s = Seq(self.m, "反身影穿后", n, M, float(A.n), D, te, [(0, M.speed(A.n) / PX, 1.2), (1.5, 6.6), (n, D.speed(te) / PX)],
+                yaw=[(0, 90, -33), (2.0, 27), (n, 0, 0)], inert={"*": n}, keys=dict(bl=[(1, (-118, -38)), (2, (-138, -20)), (3, (-147, -2))]))
+        g = M.leg("L", A.n)
+        to = float(np.clip(s.when(g["ball"][0] + 0.60), 0.8, 2.4))
+        s.foot["L"].on_a(to, [(to, -62, -14)], yaw=[(to, 30, -26)]).off(n, [])
+        s.foot["R"].arc(n, [])
+        s.cloth_kw = self.DASH
+        s.build()
+        return s
+
+    def dodge_back_in(self, kind, phi):
+        """走 / 跑着往身后闪：在前面的那只脚一撑，人顶着惯性往回蹬，三四个 tick 拧到侧过去，接后半段。"""
+        L, q = getattr(self, kind), phi % 1.0
+        F = ("R" if 0.42 <= q < 0.92 else "L") if kind == "run" else ("L" if 0.22 <= q < 0.72 else "R")
+        B, n = "L" if F == "R" else "R", 4 if kind == "run" else 3
+        mid, v0, v1 = self._back_mid(F), L.v / PX, self.BACK_V[-1][1]
+        vel = [(0, v0), (1, 0.9), (2, -1.5), (3, -3.8), (n, v1, -1.2)] if kind == "run" else [(0, v0), (1, -0.6), (2, -3.0), (n, v1, -1.4)]
+        s = Seq(self.m, ("跑" if kind == "run" else "走") + "反身%.2f" % q, n, L, q, mid, 0.0, vel, yaw=[(0, 0, 6), (n * 0.53, 34), (n, 90, 33)],
+                turn_bl=360.0 if kind == "run" else 0.0,
+                keys=self._all(bl=[(n * 0.5, (236, 30) if kind == "run" else (-56, 24))], look=[(1.2, (38, 0))], pel=[(n * 0.5, (-0.05, -0.01, 0.76))]))
+        E = np.array([s.X + 0.409, -0.108])
+        g, f = L.leg(F, q), s.foot[F]
+        if g["on"] and abs(g["ball"][0] - E[0]) < 0.30:         # 正踩着：就用它，差的那点让它蹭过去
+            d = E - g["ball"]
+            f.on_a(n, [(n * 0.5, 0), (n, -26, -14)], yaw=[(n * 0.47, 12), (n, 60, 24)], slide=[(0, (0.0, 0.0)), (n * 0.7, tuple(d))])
+        else:
+            tl = 1.5 if kind == "run" else 1.2
+            f = f.on_a(0.5, [(0.5, min(g["ang"][3], -10))]) if g["on"] else f
+            f.arc(tl, []).on(n, E, [(tl, 6, -8), (tl + 0.9, 0, 0), (n, -26, -14)], yaw=[(tl, 10), (n, 60, 24)], slide=[(tl, (-0.10, 0.0), (0.08, 0.0)), (n - 0.6, (0.0, 0.0), (0.0, 0.0))])
+        o = s.foot[B]
+        if L.leg(B, q)["on"]:
+            o.on_a(0.7, [(0.7, min(L.leg(B, q)["ang"][3], -10) - 8, -10)])
+        o.arc(n, [])
+        s.cloth_kw = self.DASH
+        s.build()
+        return s
+
+    # ---- 刹到一半又闪 ----
+    def dodge_brake(self, N, at):
+        """刹停刹到一半（落地后第 at 个 tick）又按了闪：人正坐在后面那条腿上，后脚尖一蹬，前脚提起来往前掠。"""
+        A, P = self.brake(N), "L" if N == "R" else "R"
+        T, te = (self.dodge_s, float(self.GLIDE)) if N == "R" else (self.dodge_left(), 5.0)
+        t0, n, v1 = float(A.land + at), 5, T.speed(te) / PX
+        s = Seq(self.m, "刹%s闪%d" % (N, at), n, A, t0, T, te, [(0, A.speed(t0) / PX), (1.5, 2.6), (3.2, 5.8), (n, v1)], inert={"*": n},
+                turn_bl=360.0 if N == "R" else 0.0, accent=[("pel", 2, [(0, 0), (2, -0.035), (n, 0)])])
+        s.cloth_kw = T.cloth_kw
+        s.foot[N].on_a(0.9, [(0.9, -18, -16)]).off(n, []) if A.leg(N, t0)["on"] else s.foot[N].off(n, [])
+        s.foot[P].on_a(1.6, [(1.6, -58, -12)]).arc(n, []) if A.leg(P, t0)["on"] else s.foot[P].arc(n, [])
+        s.lead, s.into = N, te
         s.build()
         return s
