@@ -22,18 +22,18 @@ def finish(n,f,h,rel=None,lo=None,hi=None,sm=1,ns=10,bag=None,bagmat=None):
     save(n,V,Q,M,dict(L=L)); return V,Q
 def ramp(x,a,b): return np.clip((x-a)/(b-a),0,1)
 def body(h):
-    from armor import armor; from legs import legs; from hips import hips; from shards import Bag
-    f=base(arms=False); st,bo=armor(f.copy(),np.random.default_rng(3)); s2,b2=legs(f.copy(),np.random.default_rng(8)); s3,b3=hips(f.copy(),np.random.default_rng(9))
-    for x,y in ((st,s2),(bo,b2),(st,s3),(bo,b3)): x.add(*y.get())
+    from armor import armor; from legs import legs; from hips import hips; from chest import chest; from back import back; from shards import Bag
+    f=base(arms=False); st,bo=armor(f.copy(),np.random.default_rng(3)); s2,b2=legs(f.copy(),np.random.default_rng(8)); s3,b3=hips(f.copy(),np.random.default_rng(9)); s4,b4=chest(f.copy(),np.random.default_rng(10)); s5,b5=back(f.copy(),np.random.default_rng(11))
+    for x,y in ((st,s2),(bo,b2),(st,s3),(bo,b3),(st,s4),(bo,b4),(st,s5),(bo,b5)): x.add(*y.get())
     py=lambda V: GZ-V[:,2]; C=Bag(); v,q,u=st.get(); C.add(v,q,u); n1=len(v); v,q,u=bo.get(); C.add(v,q,u); bm=np.r_[np.full(n1,1),np.full(len(v),2)]
     hip=lambda V: ramp(py(V),384,394)*ramp(py(V),470,458)
     spn=lambda V: ramp(py(V),232,240)*ramp(py(V),380,350)*ramp(V[:,1],10,18)*ramp(np.abs(V[:,0]),46-.18*(py(V)-240),36-.18*(py(V)-240))
-    finish('body',f,h,[(['torso'],'body','line',.8,lambda V,M:ramp(py(V),296,306)*(1-hip(V))*(1-spn(V))),(['web'],'web','web',1.0,lambda V,M:ramp(py(V),214,222)*ramp(py(V),306,292)*(V[:,1]<14)),(['spine'],'spine','web',.6,lambda V,M:spn(V)),(['neck'],'neck','web',.9,lambda V,M:ramp(py(V),166,172)*ramp(py(V),244,234))],lo=(-125,-70,0.02),hi=(125,70,fz(150)),bag=C,bagmat=bm)
+    finish('body',f,h,[(['torso'],'body','line',.8,lambda V,M:ramp(py(V),296,306)*(1-hip(V))*(1-spn(V)))],lo=(-125,-70,0.02),hi=(125,70,fz(150)),bag=C,bagmat=bm)
 def arms(h):
-    from hands import hand; from gaunt import gauntlet; from shards import Bag
+    from hands import hand, sheaths; from gaunt import gauntlet; from shards import Bag
     for s,n in ((1,'arm_L'),(-1,'arm_R')):
         f=Field(); arm_base(f,s<0,0); b=f.copy(); f.mark(); rng=np.random.default_rng(21+s)
-        hand(f,s,rng); lo,hi=f.bounds(); B,BB=gauntlet(s,rng); C=Bag(); v,q,u=B.get(); C.add(v,q,u); n1=len(v); v,q,u=BB.get(); C.add(v,q,u); finish(n,f,h,[(['arm'],'arm','line',1.0,lambda V,M:np.clip((V[:,2]-fz(490))/10,0,1))],bag=C,bagmat=np.r_[np.full(n1,1),np.full(len(v),2)])
+        hand(f,s,rng); lo,hi=f.bounds(); B,BB=gauntlet(s,rng); BB.add(*sheaths(s,rng).get()); C=Bag(); v,q,u=B.get(); C.add(v,q,u); n1=len(v); v,q,u=BB.get(); C.add(v,q,u); finish(n,f,h,[(['arm'],'arm','line',1.0,lambda V,M:np.clip((V[:,2]-fz(490))/10,0,1))],bag=C,bagmat=np.r_[np.full(n1,1),np.full(len(v),2)])
 def param(n,bag,mat,extra=()):
     """纯参数网格的部件；extra=[(V,Q,材质号),...]。"""
     v,q,u=bag.get(); Vs,Qs,Ms,o=[v],[q],[np.full(len(v),mat)],len(v)
@@ -46,9 +46,9 @@ def veil_(h):
     from veil import veil
     param('veil',veil(np.random.default_rng(7)),5)
 def wings(h):
-    from wings import core,feathers
+    from wings import core,feathers,net
     for s,n in ((1,'wing_L'),(-1,'wing_R')):
-        f=Field(); rng=np.random.default_rng(5+(s<0)); core(f,s,rng); B,_=feathers(s,rng); finish(n,f,h,bag=B)
+        f=Field(); rng=np.random.default_rng(5+(s<0)); core(f,s,rng); B,_=feathers(s,rng); B.add(*net(s,rng,min(h,.55))); finish(n,f,h,bag=B)
 def cape_(h):
     from cape import panel,tails
     for (V,Q),n in zip([panel(1,seed=0.),panel(-1,seed=1.3)]+tails(),('cape_L','cape_R','tail_a','tail_b')): M=np.zeros((len(V),7)); M[:,6]=1; save(n,V,Q,M,dict(L=np.zeros(len(V))))

@@ -36,7 +36,7 @@ def base(arms=True, boots=True, mat=0):
         m=(lambda P: mirror(P)) if fl else (lambda P: np.array(P,float))
         # 臀、胸廓、斜方、三角肌底座
         f.ellipsoid(m([33,21,fz(452)]),(32,17,36),axis=m([.12,.1,1]),k=14,mat=mat,tag='glute')
-        f.ellipsoid(m([28,-19,fz(280)]),(30,18,44),axis=m([.20,.05,1]),k=18,mat=mat,tag='chest')
+        f.ellipsoid(m([27,-18,fz(278)]),(31,17,50),axis=m([.20,.05,1]),k=20,mat=mat,tag='chest')
         f.ellipsoid(m([32,20,fz(282)]),(27,15,36),axis=m([-.15,.1,1]),k=10,mat=mat,tag='scap')
         P=curve([m([10,20,fz(222)]),m([36,20,fz(240)]),m([60,24,fz(254)]),m([74,29,fz(262)])],step=2.5); f.chain(P,lerpk(np.linspace(0,1,len(P)),[(0,13),(.5,14),(1,17)]),k=9,mat=mat,tag='trap')
         # 小腿肚、大腿前束

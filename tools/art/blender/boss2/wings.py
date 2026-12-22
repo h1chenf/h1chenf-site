@@ -30,7 +30,7 @@ def feathers(s,rng):
     B=Bag(); info={}
     for name,d in BL.items():
         j=lambda a: rng.uniform(-a,a); P=np.array(d['p'],float); P[1:-1]+=rng.normal(0,.7,P[1:-1].shape); P[-1]+=rng.normal(0,1.2,3)*[1,1,1]; P=sgn(xyz(P),s); n=sgn(np.array(d['n'],float),s); w=np.array(d['w'],float)*rng.uniform(.95,1.05,len(d['w'])); lo=None if 'lower' not in d else sgn(np.array(d['lower'],float),s)
-        V,Q,U,I=feather(P,n,w*d['up'],w*d['lo'],np.array(d['t'])*1.05,np.array(d['t'])*.55,rng,holes=[(a+j(.02),b+j(.06),c*rng.uniform(.85,1.2),e*rng.uniform(.85,1.15)) for a,b,c,e in d['holes']],lower=lo,twist=j(.12)); B.add(V,Q,U); info[name]=I; C,Nn,S,T,L=I['C'],I['N'],I['S'],I['T'],I['t'][-1]; m=len(C)
+        V,Q,U,I=feather(P,n,w*d['up'],w*d['lo'],np.array(d['t'])*1.15,np.array(d['t'])*.55,rng,lam=(8.0,3.6,1.6),amp=(.95,.46,.20),fray=(26,.17),ridge=1.5,holes=[(a+j(.02),b+j(.06),c*rng.uniform(.85,1.2),e*rng.uniform(.85,1.15)) for a,b,c,e in d['holes']],lower=lo,twist=j(.12)); B.add(V,Q,U); info[name]=I; C,Nn,S,T,L=I['C'],I['N'],I['S'],I['T'],I['t'][-1]; m=len(C)
         # 劈裂的长刺：沿主片贴着走，末端从边上岔出去
         for k in range(d['sl']):
             u0=rng.uniform(.10,.55); u1=min(u0+rng.uniform(.26,.46),.97); i0,i1=int(u0*(m-1)),int(u1*(m-1)); side=1 if rng.random()<.66 else -1; W=I['wr'] if side>0 else I['wl']; a=np.linspace(0,1,5); idx=(i0+(i1-i0)*a).astype(int); x0=rng.uniform(.05,.6); x=side*W[idx]*(x0+(1.18+rng.uniform(0,.35)-x0)*a**1.5)+side*a**3*rng.uniform(1.5,4.5); hh=I['ht'][idx]*np.array([.35,.62,.5,.3,.1])*rng.uniform(.8,1.1); p=C[idx]+S[idx]*x[:,None]+Nn[idx]*hh[:,None]; ww=max(1.3,min(W[i0]*.30,4.4))*np.array([.35,1,.9,.55,.06])
@@ -43,14 +43,29 @@ def feathers(s,rng):
         for k in range({'S2':6,'S2u':7,'S3':3,'S4':3,'S1':3,'B3':4,'F2':2}.get(name,1)):
             i=int(rng.uniform(.12,.62)*(m-1)); e=C[i]-S[i]*I['wl'][i]*.9; dr=unit(-S[i]*rng.uniform(.5,1)+T[i]*rng.uniform(.3,1.0)+rng.normal(0,.15,3)); B.add(*drop(e,dr,rng.uniform(5,12),rng.uniform(.7,1.1),rng,S=T[i],flat=.7))
     return B,info
+HUB=dict(A=(81,-3,248),B=(67,-11,264),C=(61,-5,235),D=(43,-14,240),E=(79,16,221),F=(61,38,209),G=(89,30,214),H=(57,-10,247),I=(74,-6,241),J=(92,10,256),K1=(47,44,247),K2=(62,51,229),K4=(80,52,224),K5=(86,58,249),K6=(67,58,263),K7=(43,46,265),L=(96,34,232))
+#      从      到      中间点(可多个)            半径(起,中,止)
+NET=[('A','I',[(76,-7,244)],(3.4,2.7,2.7)),('I','C',[(67,-8,237.6)],(2.7,2.6,3.0)),('C','D',[(56,-9,234.6),(50,-12,236)],(3.0,2.6,2.0)),('A','B',[(74,-10,257)],(3.4,2.9,3.4)),('B',(47,-24,285),[(58,-17,269)],(3.4,3.0,2.2)),('A','E',[(82,5,235)],(3.0,2.1,2.6)),('E','G',[(86,24,217)],(2.6,2.2,2.4)),('E','F',[(71,28,213)],(2.5,2.0,2.6)),('C','E',[(70,4,227)],(2.6,1.9,2.3)),('C','F',[(59,14,222),(58,28,214)],(2.4,1.9,2.4)),('H','C',[(58,-9,241)],(2.0,1.8,2.2)),('H','B',[(62,-13,255)],(2.0,1.9,2.6)),('H','D',[(50,-14,245)],(1.9,1.6,1.8)),('I','H',[(66,-9,245)],(1.9,1.5,1.8)),('A','J',[(87,2,251)],(3.2,2.4,2.4)),('J','L',[(96,22,244)],(2.4,2.0,2.2)),('L','G',[(94,34,222)],(2.2,1.9,2.2)),('E','L',[(89,24,226)],(2.0,1.6,2.0)),
+     ('A',(128,50,232),[(92,8,242),(108,30,236.6)],(3.2,2.7,.3)),('G',(116,58,226),[(102,44,219)],(2.4,2.0,.3)),('J',(112,40,284),[(98,20,264),(106,31,274)],(2.4,2.0,.3)),('B',(65.6,-8,306),[(66,-10,278),(65.8,-9,292)],(3.0,2.2,.2)),('A',(85.6,-1,275),[(84,-3,260)],(3.0,2.0,.2)),((79,0,268),(79.4,1,296),[(79.2,0,282)],(1.6,2.0,.2)),('J',(89,9,311),[(89,7,274),(89,8,292)],(2.4,2.1,.2)),('B',(79,0,268),[(73,-8,268)],(2.6,1.7,1.8)),('J',(79,0,268),[(86,2,264)],(2.2,1.6,1.8)),((79,0,268),(84,18,290),[(82,8,280)],(1.8,1.6,.3)),
+     ('K1','K2',[(54,49,238)],(2.8,2.4,2.8)),('K2','F',[(62,46,219)],(2.8,2.6,3.0)),('K2','K4',[(71,53,225)],(2.8,2.3,2.7)),('K4','G',[(87,43,217)],(2.6,2.1,2.4)),('K4','K5',[(85,57,236)],(2.6,2.2,2.6)),('K5','K6',[(77,60,258)],(2.6,2.2,2.6)),('K6','K1',[(56,53,257)],(2.6,2.2,2.6)),('K1','K7',[(44,46,256)],(2.6,2.3,2.4)),('K7','K6',[(54,53,266)],(2.4,1.8,2.2)),('K2','K6',[(66,57,246)],(2.2,1.7,2.0)),('K5','L',[(94,47,240)],(2.4,1.9,2.2)),('K5',(108,74,282),[(97,66,264)],(2.6,2.1,.3)),('K7',(37,40,286),[(39,44,276)],(2.6,2.1,.2)),('K6',(70,66,300),[(68,63,282)],(2.6,2.0,.2)),('K7',(50,54,296),[(47,51,281)],(2.4,1.8,.2)),('F',(48,55,186),[(56,46,198)],(3.0,2.4,.4))]
 def core(f,s,rng):
-    """肩头骨团和骨筋。"""
-    for c,r,ax in (((66,28,256),(15,12,17),(.65,.1,-.35)),((55,42,252),(11,8,15),(.5,.4,-.4)),((55,6,250),(9,7,12),(.6,.35,-.3))): f.ellipsoid(sgn(xyz(c),s),r,axis=np.array(ax)*[s,1,1],k=6,mat=BONE,tag='cap')
-    H=dict(a=(75,14,223),b=(60,-6,264),c=(47,-9,244),d=(52,48,240),e=(66,34,206),g=(92,30,240))
-    E=[('a','b',(66,-2,243)),('a','c',(60,-2,230)),('a','e',(72,24,212)),('a','g',(84,20,230)),('b','c',(52,-9,256)),('b','g',(78,8,260)),('g','d',(84,50,238)),('e','d',(58,44,222)),('c','e',(50,8,222)),('a',(104,36,262),(92,20,238)),('b',(92,22,284),(76,4,274)),('g',(108,52,282),(102,40,258)),('c',(46,-14,282),(46,-13,262)),('b',(58,-10,290),(60,-9,276)),('d',(58,62,280),(54,56,258)),('d',(74,64,268),(64,60,248)),('a',(88,10,262),(82,8,242)),('b',(74,2,244),(68,-4,256)),('c',(38,-20,262),(42,-15,252)),('c',(34,-14,236),(40,-12,238))]
-    P=lambda q: np.array(H[q] if isinstance(q,str) else q,float)
-    for a,b,m in E:
-        p=np.array([P(a),np.array(m,float)+rng.normal(0,1.4,3),P(b)]); C=curve(sgn(xyz(p),s),step=1.2); u=np.linspace(0,1,len(C)); fl=not isinstance(b,str); r=rng.uniform(1.5,2.3); R=r*((.62+.6*np.abs(2*u-1)**2.2) if not fl else (1.25*(1-u)**.7+.12)); cn=sgn(xyz((66,24,250)),s); N=unit(C-cn); f.shard(C,N,np.cross(tangents(C),N),R*1.15,R*1.15,R*1.1,R*.8,k=2.6,e=1.35,mat=BONE,tag='web')
+    """肩头里面的暗色垫底。"""
+    for c,r,ax in (((66,27,255),(14,10,16),(.65,.1,-.35)),((56,40,250),(10,6,13),(.5,.4,-.4)),((56,6,250),(8,5.5,11),(.6,.35,-.3))): f.ellipsoid(sgn(xyz(c),s),r,axis=np.array(ax)*[s,1,1],k=6,mat=0,tag='cap')
+def net(s,rng,h=.5):
+    """肩头的骨网：从几个结往外放射，交叉处长成一片，中间再补细筋。返回网格。"""
+    f=Field(); cn=sgn(xyz((66,24,250)),s); P=lambda q: np.array(HUB[q] if isinstance(q,str) else q,float); pts=[]; idn=[]
+    def rod(C,r,sd): C=sgn(xyz(C),s); u=np.linspace(0,1,len(C)); R=np.interp(u,np.linspace(0,1,len(r)),r)*jag(arclen(C),rng,8,.18); N=unit(C-cn); f.shard(C,N,np.cross(tangents(C),N),R,R,R*.95,R*.8,k=1.9,e=1.25,mat=BONE,fib=(5,.2),seed=sd,rnd=.12,tag='net'); return C
+    for i,(a,b,m,r) in enumerate(NET):
+        C=curve(np.array([P(a)]+[np.array(q,float)+rng.normal(0,.7,3) for q in m]+[P(b)]),step=1.1); W=rod(C,np.array(r)*rng.uniform(.94,1.08),int(rng.integers(1,9999))); k=np.arange(0,len(W),3); pts.append(W[k]); idn.append(np.full(len(k),i))
+    pts=np.vstack(pts); idn=np.concatenate(idn); used=[]; c=0
+    for _ in range(4000):
+        if c>=95: break
+        a=rng.integers(len(pts)); d=np.linalg.norm(pts-pts[a],axis=1); k=np.flatnonzero((d>5)&(d<15)&(idn!=idn[a])&((unit(pts-cn)@unit(pts[a]-cn))>.75))
+        if not len(k): continue
+        e=k[rng.integers(len(k))]; md=(pts[a]+pts[e])/2
+        if used and np.min(np.linalg.norm(np.array(used)-md,axis=1))<3.0: continue
+        o=unit(md-cn); sd=np.cross(unit(pts[e]-pts[a]),o); C=curve(np.array([pts[a],pts[a]*.62+pts[e]*.38+o*.05*d[e]+sd*rng.uniform(-.2,.2)*d[e],pts[a]*.34+pts[e]*.66+o*.05*d[e]+sd*rng.uniform(-.12,.12)*d[e],pts[e]]),step=1.0); w=rng.uniform(.6,1.25); u=np.linspace(0,1,len(C)); R=w*(.85+.8*np.abs(2*u-1)**2.5); N=unit(C-cn); f.shard(C,N,np.cross(tangents(C),N),R,R,R*.95,R*.8,k=1.6,e=1.3,mat=BONE,fib=(3,.12),seed=c+1,rnd=.12,tag='net'); used.append(md); c+=1
+    V,Q=f.mesh(h); return smooth(V,Q,1,.35),Q
 def pauldron(f,rng,sides=(1,-1)):
     out=[]
     for s in sides: core(f,s,rng); out.append(feathers(s,rng)[0])

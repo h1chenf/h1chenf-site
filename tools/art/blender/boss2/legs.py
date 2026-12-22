@@ -13,9 +13,9 @@ def _sm(x,k=9): k=min(k,max(1,len(x)//2*2-1)); return np.convolve(np.pad(x,k//2,
 class Lift:
     """把视图上的 2D 点放到左腿表面，返回 (点, 法线)。没打中（在剪影外）的点沿用最近点的深度。"""
     def __init__(s,b): s.b=b; s.wrap=False      # wrap: 出了剪影的点绕到背面去，不往外戳
-    def go(s,O,D,far,C=None):
+    def go(s,O,D,far,C=None,t0=0.0):
         """O 沿 D 打线。C=同一高度的腿心：打空的点先往腿心挪到剪影边上，再决定绕到背面（wrap）还是照原位伸出去。"""
-        t=s.b.trace(O,D,far); X=O+D*np.maximum(t,0)[:,None]; bad=np.flatnonzero(t<=0)
+        t=s.b.trace(O,D,far); X=O+D*np.where(t>0,t,t0)[:,None]; bad=np.flatnonzero(t<=0)
         if len(bad) and C is not None:
             o,d=O[bad],D[bad]; w=C[bad]-o; w=unit(w-(w*d).sum(1,keepdims=True)*d); K=52; sh=np.linspace(.5,26,K); P=(o[:,None]+w[:,None]*sh[None,:,None]).reshape(-1,3); tt=s.b.trace(P,np.repeat(d,K,0),far).reshape(-1,K); hit=tt>0; k=np.where(hit.any(1),np.minimum(hit.argmax(1)+1,K-1),K-1); k=np.where(np.take_along_axis(hit,k[:,None],1)[:,0],k,np.maximum(k-1,0)); r=np.arange(len(bad)); dd=sh[k]; E=P.reshape(-1,K,3)[r,k]+d*np.maximum(tt[r,k],0)[:,None]; X[bad]=E+(d*(dd*1.2)[:,None] if s.wrap else -w*dd[:,None])
         N=np.zeros_like(X); q=X.copy()
@@ -35,7 +35,7 @@ class Lift:
         p=np.asarray(p,float); g=lambda k: np.interp(p[:,0],_L[:,0],_L[:,k]); a=np.radians(p[:,1]); d=np.stack([np.cos(a),np.sin(a),0*a],-1); C=np.stack([g(1),(g(3)+g(4))/2,fz(p[:,0])],-1); return s.go(C+d*70,-d,70)
     def vamp(s,p):
         """鞋面：(沿鞋面中线 0~VS，横向)。从鞋面正上前方往下打线。"""
-        p=np.asarray(p,float)/[VS,1]; C=curve(np.array([(6.5,113),(8.5,104),(13,95),(16.5,87),(20,79),(25.5,67),(34,51),(44,37),(58,24),(78,12),(98,4.5),(107,2)],float),step=1.0); u=arclen(np.c_[C,np.zeros(len(C))]); u/=u[-1]; T=np.gradient(C,axis=0); T/=np.linalg.norm(T,axis=1,keepdims=True); g=lambda a: np.interp(p[:,0],u,a); f,z,nf,nz=g(C[:,0]),g(C[:,1]),g(-T[:,1]),g(T[:,0]); O=foot(np.stack([f+nf*40,p[:,1],z+nz*40],1)); D=foot(np.stack([f,p[:,1],z],1))-O; return s.go(O,unit(D),75)
+        p=np.asarray(p,float)/[VS,1]; C=curve(np.array([(6.5,113),(8.5,104),(13,95),(16.5,87),(20,79),(25.5,67),(34,51),(44,37),(58,24),(78,12),(98,4.5),(107,2)],float),step=1.0); u=arclen(np.c_[C,np.zeros(len(C))]); u/=u[-1]; T=np.gradient(C,axis=0); T/=np.linalg.norm(T,axis=1,keepdims=True); g=lambda a: np.interp(p[:,0],u,a); f,z,nf,nz=g(C[:,0]),g(C[:,1]),g(-T[:,1]),g(T[:,0]); O=foot(np.stack([f+nf*40,p[:,1],z+nz*40],1)); D=foot(np.stack([f,p[:,1],z],1))-O; return s.go(O,unit(D),75,t0=40.)
     def heel(s,p):
         """(py, 角度)：绕靴子后半截，角度 90 朝正后，0/180 朝两侧。"""
         p=np.asarray(p,float); a=np.radians(p[:,1]); z=fz(p[:,0]); f0=sf(np.interp(p[:,0],[880,894,900,912],[466.,468.,474.,478.4])); d=np.stack([-np.sin(a),np.cos(a)],1); O=foot(np.stack([f0+d[:,0]*60,d[:,1]*60,z],1)); D=foot(np.stack([f0,0*f0,z],1))-O; return s.go(O,unit(D),60)
@@ -44,6 +44,21 @@ class Kit:
     def line(s,pts,lift,w,t=None,off=.6,mat=BONE,wl=None,web=False,**kw):
         """沿描线的骨条。w 半宽、t 厚（省略=0.8w）。web=True 时进隐式曲面，交叉处长成一片（骨网），否则是独立的利片。"""
         C=curve(np.asarray(pts,float),step=1.6); s.L.wrap=True; X,N=lift(C); s.L.wrap=False; u=arclen(X); u=u/max(u[-1],1e-6); of=np.interp(u,np.linspace(0,1,len(off)),off) if np.ndim(off) else off; X=np.stack([_sm(X[:,i],5) for i in range(3)],1); N=unit(np.stack([_sm(N[:,i],9) for i in range(3)],1)); w=np.atleast_1d(np.array(w,float)); t=w*.8 if t is None else np.array(t,float); s.todo.append(('w' if web else 'l',X+N*np.broadcast_to(of,(len(X),))[:,None],N,w,t,wl,mat,kw))
+    def fill(s,b,rng,n,lo=6.0,hi=16.0,r=(.55,1.0),box=None,off=.45):
+        """在已有骨网的笔画之间补细筋：随机挑两点，贴着身体连过去。让孔洞大小不匀，像长出来的。"""
+        P=[]; I=[]; N=[]
+        for i,it in enumerate(s.todo):
+            if it[0]=='w' and it[3].max()>=1.2: P.append(it[1]); N.append(it[2]); I.append(np.full(len(it[1]),i))
+        P,N,I=np.vstack(P),np.vstack(N),np.concatenate(I)
+        if box is not None: k=((P>=box[0])&(P<=box[1])).all(1); P,N,I=P[k],N[k],I[k]
+        c=0; used=[]
+        for _ in range(n*30):
+            if c>=n: break
+            a=rng.integers(len(P)); d=np.linalg.norm(P-P[a],axis=1); k=np.flatnonzero((d>lo)&(d<hi)&(I!=I[a])&((N@N[a])>.35))
+            if not len(k): continue
+            e=k[rng.integers(len(k))]; md=(P[a]+P[e])/2
+            if used and np.min(np.linalg.norm(np.array(used)-md,axis=1))<3.2: continue
+            t=unit(P[e]-P[a]); sd=np.cross(t,N[a]); bow=rng.uniform(-.22,.22)*d[e]; C=curve(np.array([P[a],P[a]*.66+P[e]*.34+sd*bow,P[a]*.34+P[e]*.66+sd*bow*rng.uniform(.3,1),P[e]]),step=1.2); X=b.stick(C,off,20); X=X[0] if isinstance(X,tuple) else X; M=unit(b.grad(X,.7)); w=rng.uniform(*r); s.todo.append(('w',X,M,np.array([w*1.5,w,w*.85,w,w*1.5]),np.array([w*1.2,w*.9,w*.8,w*.9,w*1.2]),None,BONE,{})); used.append(md); c+=1
     def plate(s,A,B,lift,mat=BONE,**kw): s.todo.append(('p',A,B,lift,mat,kw))
     def bake(s,rng):
         st,bo=Bag(),Bag(); web=[it for it in s.todo if it[0]=='w']
@@ -59,8 +74,13 @@ class Kit:
                 _,X,N,w,t,wl,mat,kw=it; k=dict(fray=(12,.12),lam=(1.9,.9),amp=(.30,.16),curl=.16,cap=(1.1,1.1),ridge=0.0); k.update(kw); w=w*(.84 if mat==BONE else 1.0); hb=k.pop('hb',.55); j=np.linspace(0,len(X)-1,max(4,len(X)//2)).astype(int); P0=X[j]
                 for sg in (1,-1): W=w*rng.uniform(.95,1.05,len(w)); m=(lambda a:a) if sg>0 else mirror; V,Q,U,_=feather(m(P0),m(N),W if wl is None else np.array(wl,float),W,t,t*hb,rng,step=.8,**k); (st if mat==STEEL else bo).add(V,Q,U)
             else:
-                _,A,B,lift,mat,kw=it; V,Q,U=patch(A,B,lift,rng,**kw)
-                for sg in (1,-1): (st if mat==STEEL else bo).add(V if sg>0 else mirror(V),Q if sg>0 else Q[:,::-1],U)
+                _,A,B,lift,mat,kw=it; kw=dict(kw); sp=kw.pop('split',None); V,Q,U=patch(A,B,lift,rng,**kw)
+                for sg in (1,-1):
+                    v,q=(V,Q) if sg>0 else (mirror(V),Q[:,::-1])
+                    if sp is None: (st if mat==STEEL else bo).add(v,q,U)
+                    else:      # 沿长度分两种材质：前段骨、后段铁
+                        up=U[Q[:,0],0]<sp
+                        for b_,k in ((bo,up),(st,~up)): i,r=np.unique(q[k],return_inverse=True); b_.add(v[i],r.reshape(-1,4),U[i])
         return st,bo
 def both(fn): 
     for q in (1,-1): fn(q)
@@ -75,8 +95,8 @@ def legs(b,rng):
     for p,w in (([(411,488),(414.5,502),(420.5,513),(428.5,520.5),(437,524)],[.8,1.5,1.7,1.5,.2]),([(424,467),(426.5,477),(421.5,487),(415,495)],[.2,1.3,1.4,1.0]),([(412,492),(417.5,480),(421.5,469)],[1.2,1.1,.2]),([(428,476),(437.5,486),(447,497),(455,508)],[.2,1.2,1.2,.2]),([(416,512),(421,525),(431,537),(445,548)],[.2,1.0,1.1,.2]),([(470,585),(473,598),(472,612)],[.2,.9,.2]),([(461,580),(450,589),(442,603),(436,615),(432,620)],[.2,1.2,1.3,1.1,.2]),([(467,603),(457,615),(448,629),(445,634)],[.2,1.2,1.1,.2])): both(lambda q: ln(p,S(q),w,off=.2,mat=STEEL,fray=(10,.12),lam=(1.5,.8),amp=(.2,.1)))
     for p,w in (([(556,468),(549,488),(541,504),(533,521),(528,540)],[.2,1.5,1.7,1.4,.2]),([(567,493),(557,509),(546,525),(538,541),(533,560)],[.2,1.6,1.8,1.5,.2]),([(570,545),(561,560),(551,574),(543,592)],[.2,1.3,1.4,.2]),([(578,572),(574.5,588),(566.5,601),(559.5,613),(552.5,629)],[.2,1.9,2.2,2.0,.4]),([(585,583),(579,601),(570.5,615),(563,628)],[.2,1.7,1.9,.4]),([(585,602),(575,619),(567,632)],[.2,1.6,.3]),([(547,586),(554,598),(559,608)],[.2,1.0,.2])): ln(p,B,w,off=.2,mat=STEEL,fray=(12,.12),lam=(1.6,.8),amp=(.25,.12))
     # ==== 膝 ====
-    pl([(431,645),(431.8,660),(433.2,678),(435.2,696),(437.4,718)],[(457,645),(452.4,660),(447,678),(441.8,696),(437.4,718)],F,mat=STEEL,off=[.6,1.0,.9,.7,.4],h=[5.6,6.0,4.6,2.8,.5],prof=((-1,0),(-.52,.72),(-.30,.50),(-.05,1),(.28,.62),(.52,.74),(1,0)),th=3.4,ruled=1.0,lam=(3.0,1.5,.8),amp=(.55,.32,.15),rim=.35)
-    pl([(449,578),(446.4,593),(443.4,606),(439.5,618),(434.4,630),(431,641),(432.4,649)],[(449,578),(452,595),(454.8,610),(457.2,625),(459,638),(457.6,650)],F,off=[.4,.8,1.1,1.5,2.0,2.4],h=[.5,3.0,4.6,6.4,8.0,8.6],prof=((-1,0),(-.62,.58),(-.22,1),(.12,.90),(.45,.52),(1,0)),th=4.4,ruled=1.0,cut=(0,4.0),lam=(4.0,2.0,1.0),amp=(.45,.28,.14),rim=.35)
+    # 膝甲：一整片菱形，中间一道横棱往前顶成尖；上半是骨、下半是铁
+    pl([(449,574),(446.6,590),(443.6,604),(439.8,617),(434.6,630),(431,641),(430.6,651),(431.6,664),(433,680),(435,697),(437.4,720)],[(449,574),(451.8,590),(454.6,604),(457,617),(459,630),(459.6,641),(457.4,651),(452.8,664),(447.4,680),(442,697),(437.4,720)],F,off=[.2,.5,.7,.9,1.1,1.2,1.2,1.0,.8,.6,.3],h=[.3,1.6,2.7,3.9,6.2,9.4,13.2,8.6,5.0,2.8,.3],prof=((-1,0),(-.66,.50),(-.16,1),(.10,.92),(.52,.50),(1,0)),th=5,ruled=1.0,lam=(4.2,2.1,1.0),amp=(.42,.28,.14),rim=.3,sm=1.2,split=.507)
     ln([(474,617),(469.5,623.5),(463.5,629.5),(460.4,636),(461,643),(465,649.5)],F,[.2,1.3,1.7,1.9,1.7,.3],off=1.2); ln([(459,640),(462,648),(467,650.5),(472,648)],F,[1.6,2.3,1.6,.2],off=1.4)
     for p,w in (([(464,649),(458,662),(451,676),(444.6,692),(439.6,708),(437,722)],[.8,2.0,1.9,1.6,1.4,.3]),([(471,652),(464,668),(456.4,682),(448.6,695),(442.4,709),(439,726)],[.6,1.8,1.9,1.7,1.4,.3]),([(452.4,697),(449,692),(445,694.4),(441.4,701)],[.2,1.4,1.5,.8])): ln(p,F,w,off=1.0)
     pl([(463,640),(454,660),(447.6,680),(441,700)],[(463,640),(465,660),(456.6,682),(441,700)],F,mat=STEEL,off=[.2,.5,.5,.2],h=[.8,1.2,1.0,.4],prof=((-1,.4),(-.3,1),(.2,.35),(1,.9)),th=1.6,lam=(2.6,1.3,.7),amp=(.6,.35,.15))
