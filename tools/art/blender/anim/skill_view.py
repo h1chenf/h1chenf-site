@@ -1,4 +1,4 @@
-"""摆 skills3.py 的动作时用的看图工具：灰模逐格图，外加自检和姿势数。只给做动作的人看，不是交付画面。
+"""摆 skills3.py、skills4.py 的动作时用的看图工具：灰模逐格图，外加自检和姿势数。只给做动作的人看，不是交付画面。
 
   python skill_view.py chansi out.png --r 20,44,1 --cols 13                 # 编排 tick 20–44，每 1 tick 一格
   python skill_view.py fanyao out.png --t 35,38,41 --ppm 170 --w 420 --h 560 # 只看这几格，放大
@@ -17,7 +17,10 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 from body3 import Body, Rig3
-from skills3 import MOVES
+from skills3 import MOVES as M3
+from skills4 import MOVES as M4
+
+MOVES = {**M3, **M4}
 
 SS = 2
 GREY = [120, 60, 170, 200, 90, 110, 150, 120, 150, 80, 70, 190, 235, 140]            # 各材质的灰度，只为分得清衣服、脸、刀
@@ -32,7 +35,7 @@ def camera(yaw, pitch):
     return r, np.cross(t, r), t
 
 
-def cell(rig, st, view, a, tris, mats, text, hit):
+def cell(rig, st, view, a, tris, mats, text, hit, rope=None):
     r, u, t = camera(*view)
     im = Image.new("RGB", (a.w * SS, a.h * SS), (150, 154, 160) if a.ink else (60, 62, 70))
     d = ImageDraw.Draw(im)
@@ -52,6 +55,9 @@ def cell(rig, st, view, a, tris, mats, text, hit):
     for q in np.argsort((V @ t)[tris].mean(1)):
         g = 24 if a.ink else int(min(255, lit[q]))
         d.polygon([tuple(v) for v in P[q]], fill=(g, g, g + 4), outline=(g, g, g + 4))
+    if rope is not None:
+        q = rope - hip
+        d.line([(x, y) for x, y in zip(q @ r * k + a.w * SS / 2, gy - q @ u * k)], fill=(230, 120, 60), width=3)
     im = im.resize((a.w, a.h), Image.LANCZOS)
     d = ImageDraw.Draw(im)
     d.text((5, 3), text, fill=(240, 200, 90))
@@ -101,7 +107,7 @@ if __name__ == "__main__":
         cells = []
         for t in ts:
             k = min(m.real(t), len(m.frames) - 1)
-            cells += [cell(rig, m.frames[k], v, a, tris, mats, f"{t:g}  #{k}", any(abs(t - h) < 0.01 for h in m.hits)) for v in views]
+            cells += [cell(rig, m.frames[k], v, a, tris, mats, f"{t:g}  #{k}", any(abs(t - h) < 0.01 for h in m.hits), m.rope[k]) for v in views]
         sheet = Image.new("RGB", (a.cols * a.w, math.ceil(len(cells) / a.cols) * a.h), (30, 30, 34))
         for j, c in enumerate(cells):
             sheet.paste(c, (j % a.cols * a.w, j // a.cols * a.h))
