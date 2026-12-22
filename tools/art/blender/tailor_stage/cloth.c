@@ -20,7 +20,7 @@ static float sdf(const P*p,const float*D,const float*x,float*g){
   float d=(a0+w*(a1-a0))*(1-t)+(a2+w*(a3-a2))*t;
   g[0]=((v[1]-v[0])*(1-w)+(v[3]-v[2])*w)*(1-t)+((v[5]-v[4])*(1-w)+(v[7]-v[6])*w)*t; g[1]=(a1-a0)*(1-t)+(a3-a2)*t; g[2]=(a2+w*(a3-a2))-(a0+w*(a1-a0));
   float l=sqrtf(g[0]*g[0]+g[1]*g[1]+g[2]*g[2])+1e-9f; g[0]/=l;g[1]/=l;g[2]/=l; return d; }
-// x:n*3 位置  w:n 质量倒数  uv:n*2 裁片上的坐标（判断是不是邻居）  ci/rest/comp:m 约束
+// x:n*3 位置  w:n 质量倒数  uv:n*3 布本来的样子（平的裁片第三个数是 0），判断两点本来离多远  ci/rest/comp:m 约束
 // pin: 下标、起点、终点、起止帧(2)；松开帧<0 表示一直钉着
 // ring: 起始下标 ro[nring+1], ri[], 中心起点终点(6) 半径起终(2) 起止帧(2)
 int cloth_run(const P*p,int n,float*x,const float*w0,const float*uv,const int*layer,int m,const int*ci,const float*rest,const float*comp,
@@ -48,7 +48,7 @@ int cloth_run(const P*p,int n,float*x,const float*w0,const float*uv,const int*la
         for(int i=0;i<n;i++){ int a=(int)floorf(x[3*i]*ih),b=(int)floorf(x[3*i+1]*ih),c=(int)floorf(x[3*i+2]*ih);
           for(int A=a-1;A<=a+1;A++)for(int B=b-1;B<=b+1;B++)for(int C=c-1;C<=c+1;C++){ uint32_t k=((uint32_t)A*92837111u)^((uint32_t)B*689287499u)^((uint32_t)C*283923481u); k%=H;
             for(int e=hs[k];e<hs[k+1];e++){ int j=he[e]; if(j<=i) continue; float W=w[i]+w[j]; if(W==0) continue; float dx=x[3*i]-x[3*j],dy=x[3*i+1]-x[3*j+1],dz=x[3*i+2]-x[3*j+2]; float d2=dx*dx+dy*dy+dz*dz; if(d2>=h*h||d2==0) continue; float md=h;
-              if(layer[i]==layer[j]){ float du=uv[2*i]-uv[2*j],dv=uv[2*i+1]-uv[2*j+1]; float r2=du*du+dv*dv; if(d2>=r2) continue; if(r2<h*h) md=sqrtf(r2); }
+              if(layer[i]==layer[j]){ float du=uv[3*i]-uv[3*j],dv=uv[3*i+1]-uv[3*j+1],dw=uv[3*i+2]-uv[3*j+2]; float r2=du*du+dv*dv+dw*dw; if(d2>=r2) continue; if(r2<h*h) md=sqrtf(r2); }
               float d=sqrtf(d2),s=(md-d)/d/W; if(s>0){ s*=.8f; x[3*i]+=w[i]*s*dx;x[3*i+1]+=w[i]*s*dy;x[3*i+2]+=w[i]*s*dz; x[3*j]-=w[j]*s*dx;x[3*j+1]-=w[j]*s*dy;x[3*j+2]-=w[j]*s*dz;
                 float mu=p->self_mu; for(int z=0;z<3;z++){ float vi=x[3*i+z]-q[3*i+z],vj=x[3*j+z]-q[3*j+z],av=.5f*(vi+vj); if(w[i]>0) x[3*i+z]+=mu*(av-vi); if(w[j]>0) x[3*j+z]+=mu*(av-vj); } } } } } }
       for(int i=0;i<n;i++){ if(w[i]==0) continue; float*X=x+3*i,*Q=q+3*i;

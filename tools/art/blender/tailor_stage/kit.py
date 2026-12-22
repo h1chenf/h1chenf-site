@@ -192,17 +192,17 @@ def _lib():
     return _so
 class Cloth:
     """一场布的模拟：先 add 几片裁片，再 pin / ring / sew，最后 run。"""
-    def __init__(s): s.X = []; s.UV = []; s.L = []; s.T = []; s.E = []; s.R = []; s.K = []; s.n = 0; s.pins = []; s.rings = []; s.m = []; s.nl = 0
-    def add(s, UV, T, X, stretch=1e-7, bend=3e-4, dens=.25, bend_dir=None):
-        """UV 裁片平面坐标（米），T 三角，X 起始位置。返回点号起点。"""
-        UV = np.asarray(UV, float); T = np.asarray(T, int); o = s.n; E = np.sort(np.vstack([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]), 1); E, inv = np.unique(E, axis=0, return_inverse=True); inv = inv.reshape(-1)
-        s.E.append(E + o); s.R.append(np.linalg.norm(UV[E[:, 0]] - UV[E[:, 1]], axis=1)); s.K.append(np.full(len(E), stretch))
+    def __init__(s): s.X = []; s.UV = []; s.rest = []; s.L = []; s.T = []; s.E = []; s.R = []; s.K = []; s.n = 0; s.pins = []; s.rings = []; s.m = []; s.nl = 0
+    def add(s, UV, T, X, stretch=1e-7, bend=3e-4, dens=.25, shape=False):
+        """UV 裁片平面坐标（米），T 三角，X 起始位置。shape=True：起始的样子就是布本来的样子；shape='褶'：长短照裁片，弯折记住起始时折好的褶。返回点号起点。"""
+        UV = np.asarray(UV, float); T = np.asarray(T, int); X = np.asarray(X, float); W = X if shape is True else UV; W2 = X if shape else UV; o = s.n; E = np.sort(np.vstack([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]), 1); E, inv = np.unique(E, axis=0, return_inverse=True); inv = inv.reshape(-1)
+        s.E.append(E + o); s.R.append(np.linalg.norm(W[E[:, 0]] - W[E[:, 1]], axis=1)); s.K.append(np.full(len(E), stretch))
         # 隔一条边对着的两个点：管弯
         opp = np.concatenate([T[:, 2], T[:, 0], T[:, 1]]); od = np.argsort(inv, kind='stable'); si = inv[od]; same = np.flatnonzero(si[1:] == si[:-1]); B = np.stack([opp[od[same]], opp[od[same + 1]]], 1)
-        s.E.append(B + o); s.R.append(np.linalg.norm(UV[B[:, 0]] - UV[B[:, 1]], axis=1)); s.K.append(np.full(len(B), bend))
-        a = UV[T[:, 1]] - UV[T[:, 0]]; b = UV[T[:, 2]] - UV[T[:, 0]]; ar = np.abs(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]) / 2; m = np.zeros(len(UV))
+        s.E.append(B + o); s.R.append(np.linalg.norm(W2[B[:, 0]] - W2[B[:, 1]], axis=1)); s.K.append(np.full(len(B), bend))
+        a = W[T[:, 1]] - W[T[:, 0]]; b = W[T[:, 2]] - W[T[:, 0]]; ar = (np.linalg.norm(np.cross(a, b), axis=1) if shape is True else np.abs(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0])) / 2; m = np.zeros(len(UV))
         for k in range(3): m += np.bincount(T[:, k], ar / 3, len(UV))
-        s.m.append(np.maximum(m * dens, 1e-6)); s.X.append(np.asarray(X, float)); s.UV.append(UV); s.L.append(np.full(len(UV), s.nl)); s.T.append(T + o); s.nl += 1; s.n += len(UV); return o
+        s.m.append(np.maximum(m * dens, 1e-6)); s.X.append(X); s.UV.append(UV); s.rest.append(X if shape is True else np.c_[UV, 0 * UV[:, 0]]); s.L.append(np.full(len(UV), s.nl)); s.T.append(T + o); s.nl += 1; s.n += len(UV); return o
     def pin(s, idx, a=None, b=None, t0=0, t1=0, off=-1):
         """把点钉住：从 a 走到 b（第 t0 到 t1 帧），第 off 帧松手（-1 不松）。"""
         idx = np.asarray(idx, int); X = np.vstack(s.X); a = X[idx] if a is None else np.broadcast_to(np.asarray(a, float), (len(idx), 3)); b = a if b is None else np.broadcast_to(np.asarray(b, float), (len(idx), 3)); s.pins.append((idx, a, b, np.tile([t0, t1, off], (len(idx), 1))))
@@ -212,7 +212,7 @@ class Cloth:
         s.E.append(np.stack([np.asarray(i, int), np.asarray(j, int)], 1)); s.R.append(np.asarray(rest, float)); s.K.append(np.full(len(i), -k))
     def sew(s, i, j, k=1e-7): i = np.asarray(i, int); j = np.asarray(j, int); s.E.append(np.stack([i, j], 1)); s.R.append(np.full(len(i), .002)); s.K.append(np.full(len(i), k))
     def run(s, frames=160, sub=16, dt=1 / 30, g=9.8, damp=1.2, floor=-1e3, floor_mu=.5, thick=.03, self_every=4, self_mu=.12, wind=(0, 0, 0), gust=0, gust_len=1.5, drag=.6, sdf=None, col=.02, col_mu=.4, boxes=()):
-        X = np.ascontiguousarray(np.vstack(s.X), np.float32).copy(); n = len(X); w = np.ascontiguousarray(1 / np.concatenate(s.m), np.float32); UV = np.ascontiguousarray(np.vstack(s.UV), np.float32); L = np.ascontiguousarray(np.concatenate(s.L), np.int32)
+        X = np.ascontiguousarray(np.vstack(s.X), np.float32).copy(); n = len(X); w = np.ascontiguousarray(1 / np.concatenate(s.m), np.float32); UV = np.ascontiguousarray(np.vstack(s.rest), np.float32); L = np.ascontiguousarray(np.concatenate(s.L), np.int32)
         E = np.vstack(s.E); R = np.concatenate(s.R); K = np.concatenate(s.K); o = rng(1).permutation(len(E)); E = np.ascontiguousarray(E[o], np.int32); R = np.ascontiguousarray(R[o], np.float32); K = np.ascontiguousarray(K[o], np.float32); T = np.ascontiguousarray(np.vstack(s.T), np.int32)
         cat = lambda q, d: np.ascontiguousarray(np.vstack(q) if q else np.zeros((1, d)), np.float32)
         pi = np.ascontiguousarray(np.concatenate([p[0] for p in s.pins]) if s.pins else np.zeros(1), np.int32); pa = cat([p[1] for p in s.pins], 3); pb = cat([p[2] for p in s.pins], 3); pf = cat([p[3] for p in s.pins], 3)
@@ -224,9 +224,9 @@ class Cloth:
         out = []; o = 0
         for u in s.UV: out.append(X[o:o + len(u)].astype(float)); o += len(u)
         return out
-def cut(outline, holes=(), h=.05, wob=.35):
-    """把裁片切成大小均匀的三角。outline/holes 是裁片平面里的轮廓（米）。"""
-    O = resample(outline, h); return tri2d(O, [resample(q, h) for q in holes], area=h * h * .5, minang=28)
+def cut(outline, holes=(), h=.05, edge=1.0):
+    """把裁片切成大小均匀的三角。outline/holes 是裁片平面里的轮廓（米）。edge<1：边上切得更细，撕口才看得清。"""
+    O = resample(outline, h * edge); return tri2d(O, [resample(q, h) for q in holes], area=h * h * .5, minang=28)
 
 # ---------- 出 Blender 物体 ----------
 def to_mesh(name, m, smooth=35):
