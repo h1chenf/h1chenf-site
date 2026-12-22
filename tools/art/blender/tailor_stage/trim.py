@@ -31,7 +31,7 @@ def ruffle(e, w=.13, wave=.125, amp=.036, seed=1, head=.03):
     """荷叶边：缝在边上，往外越张越开；缝线里侧还露一小圈。"""
     t, P, T, N, O = along(*e); ph = 2 * np.pi * (t / wave + .55 * noise1(t * 2.3, seed)); a = amp * (1 + .45 * noise1(t * 3.1, seed + 1)); wd = w * (1 + .14 * noise1(t * 1.7, seed + 2)); R, C = [], []
     for q in (-head / w, 0, .18, .42, .70, 1.0): z = abs(q) ** .8; R.append(P + N * (.010 + a * z * np.sin(ph + .5 * q))[:, None] + O * (wd * q)[:, None] + T * (a * .55 * z * np.cos(ph * 1.0 + 1.1))[:, None] - A(0, 0, .02) * q * q); C.append(1 + .10 * np.sin(ph) * z)
-    g = k.grid(np.stack(R, 1)[:, ::-1]); g.C = [np.stack(C, 1)[:, ::-1].ravel()]; return g
+    G = np.stack(R, 1)[:, ::-1]; G[..., 2] = np.maximum(G[..., 2], .004); g = k.grid(G); g.C = [np.stack(C, 1)[:, ::-1].ravel()]; return g
 
 
 def frayed(e, w=.07, seed=1):

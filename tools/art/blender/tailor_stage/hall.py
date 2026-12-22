@@ -59,6 +59,9 @@ def rib():
 def ridge():
     """脊上的灯花：每道骨收头处挂下来一个坠子。"""
     return M().put(lathe([(0, -2.6), (.10, -2.4), (.22, -2.0), (.12, -1.7), (.20, -1.5), (.50, -1.1), (.62, -.7), (.42, -.4), (.55, -.2), (.55, .1), (.3, .3)], 12), k.move((0, 0, 37.6)))
+def spine():
+    """屋脊：一根通长的脊骨，两边的灯罩纸都收在它上头。"""
+    m = M(); m.put(box((-.46, Y0 - .4, 37.72), (.46, YE + .1, 38.55), .07)); [m.put(tube([(x, Y0 - .4, z), (x, YE + .1, z)], r, 10)) for x, z, r in ((0, 37.70, .19), (-.40, 37.70, .09), (.40, 37.70, .09))]; return m
 def bay_parts():
     """一个开间（右边，y 从 0 到 BAY）：墙裙、灯罩纸、长窗、环箍。"""
     w, tr, pa, br, pn, gl, dk = (M() for _ in range(7)); e = .46; sc = float(at_z(CORN)); a = lambda z: float(at_z(z)); L = LAN; lan = flame_arch(L['w'], a(L['z0']), a(L['zs']), a(L['zt']), 14, BAY / 2)
@@ -71,7 +74,8 @@ def bay_parts():
     H = [resample(lan, .5)] + holes(e, 1.75, a(6.4), a(16.2), seed=1) + holes(BAY - 1.75, BAY - e, a(6.4), a(16.2), seed=2) + holes(e, BAY - e, a(H2) + .7, a(H3) - .3, seed=3) + holes(e, BAY - e, a(H3) + .7, a(H4) - .3, seed=4); pa.put(plate(resample(A([e, sc], [BAY - e, sc], [BAY - e, SMAX - .3], [e, SMAX - .3]), .9), H, .10, 1.2, 20), bay)
     for d, r, yy, m in ((.0, .13, -.06, w), (.34, .085, -.09, tr), (.62, .11, -.06, w)): Q = offset(lan, d); m.put(M().put(rim(resample(Q, .45), r, yy, 8)), bay)
     br.put(M().put(bars(L['w'], a(L['z0']), a(L['zs']), a(L['zt']), 3, 1.25, .035, BAY / 2, .12)), bay); pn.put(M().put(panes(-L['w'] / 2, L['w'] / 2, a(L['z0']), a(L['zt']), L['w'], a(L['zs']), 4, 1.25, 5, BAY / 2), k.move((0, .24, 0))), bay)
-    S = np.linspace(a(5.2), a(H4), 12); gl.put(k.grid(np.stack([on(q, S, -.8) for q in (BAY - e, e)], 1))); return w, tr, pa, br, pn, gl, dk
+    S = np.linspace(sc - .1, SMAX, 18); gl.put(k.grid(np.stack([on(q, S, -.55) for q in (BAY, 0)], 1)))                                                      # 整面墙背后一层光：斜着看，窗边和焰孔里也不会漏出黑
+    return w, tr, pa, br, pn, gl, dk
 # ---------- 尽头的墙 ----------
 GW = dict(w=5.7, z0=.42, zs=21.6, zt=30.6)     # 大窗：落地，高是宽的五倍多，底下当中一对门扇
 SW = dict(w=1.75, z0=5.7, zs=20.2, zt=23.8, x=7.95)     # 两边的长窗：高是宽的十倍
@@ -108,6 +112,7 @@ def end_wall():
     for x, r, zc, z2 in ((0, .14, 13.6, 18.9), (-1.42, .10, 12.4, 16.9), (1.42, .10, 12.4, 16.9)): w.put(tube([(x, y1 - .21, G['z0']), (x, y1 - .21, z2 - .1)], r, 10)); cup(x, zc, r); cup(x, z2, r)
     for c, b, zs, zt in lights: br.put(bars(b, DTOP + .16 if abs(c) < 1 else G['z0'] + .3, zs, zt, 3, 1.9, .035, c, y1 + .05))
     for a, b, z0, n, s in ((-G['w'] / 2, -1.36, G['z0'], 3, 3), (1.36, G['w'] / 2, G['z0'], 3, 4), (-1.36, 1.36, DTOP + .08, 4, 5)): pn.put(panes(a, b, z0, G['zt'], G['w'], G['zs'], n, .95, s), k.move((0, y1 + .26, 0)))
+    for x0, x1, z0, z1, yy in ((-3.7, 3.7, .2, 31.6, YE + 2.7), (-9.2, -6.7, 5.0, 24.6, YE + 1.35), (6.7, 9.2, 5.0, 24.6, YE + 1.35)): gl.put(k.grid(A([[x0, yy, z0], [x1, yy, z0]], [[x0, yy, z1], [x1, yy, z1]])))      # 窗外的光
     # 两边长窗：两扇格，顶上一朵焰
     for q in (-1, 1):
         x = q * S['x']; L2 = [flame_arch(.72, S['z0'] + .25, 18.6, 20.5, 10, x + e * .42) for e in (-1, 1)]; f = [flame(.58, 2.0, 12, (x, 20.4))]; st.put(plate(resample(offset(flame_arch(S['w'], S['z0'], S['zs'], S['zt'], 14, x), .05), .4), [resample(h, .25) for h in L2 + f], .20), k.move((0, YE + .62, 0)))
@@ -134,7 +139,7 @@ def parts():
     for sd, f in (('右', lambda m: m), ('左', k.mirrored)):
         P['后厅_灯骨_' + sd] = (f(a), '墙骨', TE); P['后厅_灯骨线脚_' + sd] = (f(b), '旧银', TE); P['后厅_台后墙_' + sd] = (f(wings()), '灯罩纸', None)
         for n, m, x in zip(names, B, mats): P[f'后厅_{n}_{sd}'] = (f(m), x, TB)
-    P['后厅_脊坠'] = (ridge(), '旧银', TE)
+    P['后厅_脊坠'] = (ridge(), '旧银', TE); P['后厅_脊骨'] = (spine(), '墙骨', None)
     for n, m, x in zip(('墙骨', '线脚', '窗花格', '窗棂', '窗纸', '孔后光', '门洞', '墙面'), end_wall(), ('墙骨', '旧银', '墙骨', '窗棂', '窗纸', '光', '暗处', '灯罩纸')): P['尽头_' + n] = (m, x, None)
     return P
 if __name__ == '__main__':

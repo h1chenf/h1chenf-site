@@ -86,7 +86,9 @@ def portal():
     w.put(finial(.58, .105), k.move((C, -.37, 4.98)))
     for q in (-1, 1): x, z = C + q * 1.27, float(P[0, 1]); w.put(box((x - .12, -.50, z - .17), (x + .12, -.20, z + .05), .025)); w.put(M().put(lathe([(0, -.30), (.035, -.24), (.075, -.15), (.055, -.07), (.10, -.02), (.10, 0)], 10), k.move((x, -.37, z - .17))))         # 山花两只脚：一块托石，底下挂一滴
     a = open_path(arch(.02), .2); n = len(a); w.put(M().add(np.vstack([np.c_[a[:, 0], np.full(n, .3), a[:, 1]], np.c_[a[:, 0], np.full(n, .85), a[:, 1]]]), np.stack([np.arange(n - 1), np.arange(n - 1) + n, np.arange(n - 1) + n + 1, np.arange(n - 1) + 1], 1)))
-    dk.add(np.vstack([np.c_[a[:, 0], np.full(n, .85), a[:, 1]], np.c_[a[:, 0], np.full(n, 3.4), a[:, 1]]]), np.stack([np.arange(n - 1), np.arange(n - 1) + n, np.arange(n - 1) + n + 1, np.arange(n - 1) + 1], 1)); V, T = k.tri2d(resample(arch(.02), .3)); dk.add(np.c_[V[:, 0], np.full(len(V), 3.4), V[:, 1]], T); dk.put(box((C - 1.2, .5, -.06), (C + 1.2, 3.4, -.002))); return w, tr, dk
+    dk.add(np.vstack([np.c_[a[:, 0], np.full(n, .85), a[:, 1]], np.c_[a[:, 0], np.full(n, 3.4), a[:, 1]]]), np.stack([np.arange(n - 1), np.arange(n - 1) + n, np.arange(n - 1) + n + 1, np.arange(n - 1) + 1], 1)); V, T = k.tri2d(resample(arch(.02), .3)); dk.add(np.c_[V[:, 0], np.full(len(V), 3.4), V[:, 1]], T); dk.put(box((C - 1.2, .5, -.06), (C + 1.2, 3.4, -.002)))
+    for y in (1.55, 2.45): follow(arch(-.03), y, rect(.13, .16, .03, 1), w)                                                                  # 过道里两道骨，尽头一扇关着的门
+    e = arch(-.42, .9); w.put(M().put(rim(resample(e, .12), .06, 3.33, 8))); w.put(box((C - .02, 3.30, .02), (C + .02, 3.38, ZT - .55), .01)); [w.put(box((C - .72, 3.31, z), (C + .72, 3.37, z + .10), .01)) for z in (.62, 1.75)]; return w, tr, dk
 def jamb(outer, inner, th):
     """开到地面的门洞板。outer：外轮廓从右脚绕到左脚；inner：里头那道拱。"""
     return plate(np.vstack([np.maximum(outer, [-9, 0]), np.maximum(open_path(inner, .12), [-9, 0])[::-1]]), (), th)
