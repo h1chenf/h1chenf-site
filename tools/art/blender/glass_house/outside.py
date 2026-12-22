@@ -26,11 +26,21 @@ def tier(H, seed):
     m.put(lathe([(H * .02, 0), (H * .012, H)], 6)); m.put(lathe([(H * .13, .05 * H), (H * .17, .16 * H), (H * .10, .48 * H), (H * .045, .80 * H), (0, .97 * H)], 14)); return m                                  # 里头再套一个实心的锥，裙边的缝里不漏黑
 
 
+def clear(m, T):
+    """枝子伸进屋里的树，顺着朝外的方向往后挪，直到一根都不碰屋子：过道那一圈玻璃墙，和它里头的穹顶。"""
+    V = m.arrays()[0]; T = np.array(T, float); d = unit(T[:2, 3] - np.asarray(p.C[:2]))
+    for _ in range(60):
+        Q = V @ T[:3, :3].T + T[:3, 3]; r = np.hypot(*(Q[:, :2] - p.C[:2]).T)
+        if not np.any((r < p.RG + .8) & (Q[:, 2] < np.where(r < p.R, p.dome(r) + 1.3, p.ZR + 1.5))): return T
+        T[:2, 3] += d * .5
+    return T
+
+
 def parts():
     g = rng(8); P = {}; T = {i: [] for i in range(5)}; F = {i: [] for i in range(3)}
     for i in range(46):
         a = math.radians(-128 + 256 * (i + g.uniform(-.4, .4)) / 45); r = g.uniform(32, 60) if i % 3 else g.uniform(29, 37); x, y, _ = p.at(a, r); T[i % 5].append(here(x, y, -.4, g.uniform(0, 6.3), g.uniform(.82, 1.30)))
     for i in range(64): a = math.radians(-124 + 248 * (i + g.uniform(-.4, .4)) / 63); r = g.uniform(28, 39); x, y, _ = p.at(a, r); F[i % 3].append(here(x, y, -.3, g.uniform(0, 6.3), g.uniform(.7, 1.5)))
-    for i, L in T.items(): P[f'外树_{i + 1}'] = Part('墙外', [(bare(29 + 2.2 * i, 20 + i), '外树')], L)
+    for i, L in T.items(): m = bare(29 + 2.2 * i, 20 + i); P[f'外树_{i + 1}'] = Part('墙外', [(m, '外树')], [clear(m, q) for q in L])
     for i, L in F.items(): P[f'塔树_{i + 1}'] = Part('墙外', [(tier(9.0 + 1.6 * i, 40 + i), '雪地')], L)
     r = np.linspace(0, 1, 24) ** 1.6 * 170; a = np.linspace(0, math.tau, 73); X = np.stack([np.stack([p.C[0] + q * np.cos(a), p.C[1] + q * np.sin(a), -.35 + 0 * a + np.minimum(1, max(0, q - 30) / 40) * (1.6 * np.sin(a * 5 + q * .05) + 1.2 * np.sin(a * 3 - q * .09) + q * .02)], 1) for q in r]); P['外地'] = Part('墙外', [(k.grid(X), '雪地')]); return P

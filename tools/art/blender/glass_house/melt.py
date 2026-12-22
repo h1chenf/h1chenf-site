@@ -73,7 +73,7 @@ def on_limbs(name, seed=0):
             if not on[j]: j += 1; continue
             e = j
             while e < len(P) and on[e]: e += 1
-            if e - j > 3: w = np.arange(j, e); t = np.linspace(-.97, .97, e - j); f = (1 - t ** 4) ** .5 * (1 + .16 * noise1(s[w] / (.22 * u), seed * 3 + i)); ch.append((P[w] + UP * (R[w] * .34)[:, None], 100 * R[w] * 1.04 * f + .8 * u, 100 * R[w] * .84 * f + .8 * u, np.cross(T[w], UP) + 1e-6))
+            if e - j > 3: w = np.arange(j, e); t = np.linspace(-.97, .97, e - j); f = (1 - t ** 4) ** .5 * (1 + .16 * noise1(s[w] / (.22 * u), seed * 3 + i)) * np.clip((L - s[w]) / (9 * R[-1]), .10, 1) ** .6; ch.append((P[w] + UP * (R[w] * .34)[:, None], 100 * R[w] * 1.04 * f + .8 * u, 100 * R[w] * .84 * f + .8 * u, np.cross(T[w], UP) + 1e-6))
             j = e
         x = .15 * L if i else .5 * L
         while x < L:

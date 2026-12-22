@@ -43,8 +43,8 @@ def on_tree(x, y, name='中'): P = np.vstack([q for q, _, _ in garden.bones(name
 
 
 # (一股几根, 粗细, 起头在骨(r)还是树(t), 收尾在骨还是树, 图上的折线)
-STRINGS = [(3, .034, 'r', 't', [(215, 35), (285, 105), (330, 150), (400, 205), (460, 232), (530, 243), (640, 255)]), (3, .032, 'r', 'r', [(240, 153), (320, 145), (400, 130), (460, 115), (510, 85), (550, 45), (580, 4)]), (2, .024, 'r', 'r', [(222, 185), (250, 185), (320, 150), (352, 122)]),
-    (3, .032, 'r', 'r', [(742, 2), (780, 60), (820, 120), (880, 165), (920, 190), (1000, 212)]), (4, .034, 'r', 't', [(1092, 3), (1050, 40), (1000, 100), (950, 150), (880, 215), (830, 245), (760, 262), (680, 258)]), (2, .024, 'r', 'r', [(700, 20), (740, 130), (780, 180), (850, 225)]), (2, .022, 'r', 't', [(1010, 3), (1035, 60), (1062, 118), (1096, 160)])]
+STRINGS = [(5, .025, 'r', 't', [(215, 35), (285, 105), (330, 150), (400, 205), (460, 232), (530, 243), (640, 255)]), (4, .023, 'r', 'r', [(240, 153), (320, 145), (400, 130), (460, 115), (510, 85), (550, 45), (580, 4)]), (3, .018, 'r', 'r', [(222, 185), (250, 185), (320, 150), (352, 122)]),
+    (4, .023, 'r', 'r', [(742, 2), (780, 60), (820, 120), (880, 165), (920, 190), (1000, 212)]), (6, .025, 'r', 't', [(1092, 3), (1050, 40), (1000, 100), (950, 150), (880, 215), (830, 245), (760, 262), (680, 258)]), (3, .018, 'r', 'r', [(700, 20), (740, 130), (780, 180), (850, 225)]), (3, .017, 'r', 't', [(1010, 3), (1035, 60), (1062, 118), (1096, 160)])]
 
 
 def strings():
@@ -53,12 +53,13 @@ def strings():
     for i, (n, r, a, b, Q) in enumerate(STRINGS):
         m = out[f'银线_{i + 1}'] = M()
         e0 = on_rib(*Q[0]) if a == 'r' else on_tree(*Q[0]); e1 = on_rib(*Q[-1]) if b == 'r' else on_tree(*Q[-1], '右' if i == 6 else '中'); Q = np.asarray(Q, float); u = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))]; u /= u[-1]; d0, d1 = e0[1] + p.D, e1[1] + p.D; d = 1 / (1 / d0 + (1 / d1 - 1 / d0) * u)          # 图上走一半，进深也走一半
-        X = np.stack([p.world(x, y, q - p.D) for (x, y), q in zip(Q, d)]); X[0], X[-1] = e0, e1; C = curve(X, 60); t = np.linspace(0, 1, 60); T = unit(np.gradient(C, axis=0)); U = unit(np.cross(T, (0, 0, 1))); W = np.cross(U, T); w = .055 + .085 * np.sin(math.pi * t) ** .7
+        X = np.stack([p.world(x, y, q - p.D) for (x, y), q in zip(Q, d)]); X[0], X[-1] = e0, e1; C = curve(X, 60); t = np.linspace(0, 1, 60); T = unit(np.gradient(C, axis=0)); U = unit(np.cross(T, (0, 0, 1))); W = np.cross(U, T); w = .07 + .12 * np.sin(math.pi * t) ** .7
         for j in range(n): h = math.tau * j / n + 1.3 * t * (1 if i % 2 else -1); s = w * g.uniform(.8, 1.2); m.put(tube(C + U * (np.cos(h) * s)[:, None] + W * (np.sin(h) * s)[:, None] - np.c_[0 * t, 0 * t, .14 * g.uniform(0, 1) * np.sin(math.pi * t)], r, 6))
         for q in (e0, e1): m.put(lathe([(0, -.10), (.09, -.06), (.11, 0), (.09, .06), (0, .10)], 8), k.move(q))                                  # 两头的结
     return out
 
 
 def parts():
-    a = [here(*p.at(x, p.R)[:2], 0, -x) for x in p.PIER]; at = [T @ here(0, -REACH, ZH) for T in a]; L = [M().put(m, k.move((0, 0, ZL - ZH))) for m in lantern()]; f = L[2]; f.C = [np.clip((f.arrays()[0][:, 2] - (ZL - ZH) + .07) / .34, 0, 1)]
+    a = [here(*p.at(x, p.R)[:2], 0, -x) for i, x in enumerate(p.PIER) if i not in (1, len(p.PIER) - 2)]                      # 从前往后数第二根柱子上不挂：主镜头里它正好躲在第一盏后头，两盏看着像一盏
+    at = [T @ here(0, -REACH, ZH) for T in a]; L = [M().put(m, k.move((0, 0, ZL - ZH))) for m in lantern()]; f = L[2]; f.C = [np.clip((f.arrays()[0][:, 2] - (ZL - ZH) + .07) / .34, 0, 1)]
     return {'吊灯_铁': Part('吊灯', [(L[0].put(chain()), '白铁')], at), '吊灯_琉璃': Part('玻璃', [(L[1], '灯玻璃')], at), '吊灯_火': Part('吊灯', [(f, '火')], at), '吊灯_弯钩': Part('吊灯', [(bracket(), '白铁')], a), **{n: Part('银线', [(m, '银')]) for n, m in strings().items()}}

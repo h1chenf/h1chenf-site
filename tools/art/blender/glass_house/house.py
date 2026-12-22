@@ -102,7 +102,7 @@ def outer(W=None):
     for i in range(n):
         u = -W + (i + .5) * w; a = w / 2; h = math.sqrt(2 * w * a - a * a)
         for q in (-1, 1): fe.put(bar(arc(u + q * a, w, -q, zs, zs + h, 10), .05, y))
-        fe.put(tube([(u, y, zs + h), (u, y, ZG)], .045, 6)); fe.put(tube([(u, y, ZT), (u, y, zs)], .026, 5))
+        fe.put(tube([(u, y, zs + h), (u, y, ZG)], .045, 6)); fe.put(tube([(u, y, ZT), (u, y, 12.5)], .026, 5))                 # 中间的细棂到最上头那道横棂为止，不悬空
     for z in (ZT + .1, 5.6, 7.9, 10.2, 12.5, 15.3, ZG): fe.put(tube([(-W, y, z), (W, y, z)], .13 if z in (ZT + .1, ZG) else .036, 6))
     for z0, z1 in ((ZT, 5.6), (5.6, 7.9), (7.9, 10.2), (10.2, 12.5), (12.5, 15.3), (15.3, ZG)):
         for i in range(n): u = -W + i * w; gl.add(A([u, y, z0], [u + w, y, z0], [u + w, y, z1], [u, y, z1]), [[0, 1, 2, 3]], .55 + .45 * ((i * 7 + int(z0 * 13)) % 5) / 4)
@@ -133,7 +133,7 @@ def gable():
     for i in range(1, n + 1): fe.put(tube([(i * w, 0, ZT), (i * w, 0, ZG)], .055 if i < n else .11, 6))
     for z in (ZT + .1, 5.6, 7.9, 10.2, 12.5, 15.3, ZG): fe.put(tube([(0, 0, z), (W, 0, z)], .12 if z in (ZT + .1, ZG) else .036, 6))
     for i in range(n):                                                                                                       # 和外圈的玻璃墙一样，每一格上头收成尖拱
-        u = (i + .5) * w; a = w / 2; h = math.sqrt(2 * w * a - a * a); [fe.put(bar(arc(u + q * a, w, -q, 13.2, 13.2 + h, 10), .05)) for q in (-1, 1)]; fe.put(tube([(u, 0, 13.2 + h), (u, 0, ZG)], .045, 6)); fe.put(tube([(u, 0, ZT), (u, 0, 13.2)], .026, 5))
+        u = (i + .5) * w; a = w / 2; h = math.sqrt(2 * w * a - a * a); [fe.put(bar(arc(u + q * a, w, -q, 13.2, 13.2 + h, 10), .05)) for q in (-1, 1)]; fe.put(tube([(u, 0, 13.2 + h), (u, 0, ZG)], .045, 6)); fe.put(tube([(u, 0, ZT), (u, 0, 12.5)], .026, 5))
     for z0, z1 in ((ZT, 5.6), (5.6, 7.9), (7.9, 10.2), (10.2, 12.5), (12.5, 15.3), (15.3, ZG)):
         for i in range(n): gl.add(A([i * w, 0, z0], [(i + 1) * w, 0, z0], [(i + 1) * w, 0, z1], [i * w, 0, z1]), [[0, 1, 2, 3]], .55 + .1 * (i + int(z0)) % 4)
     return fe, gl
@@ -154,14 +154,11 @@ def profile(n=200):
 
 
 def dome_rib():
-    """一根穹顶骨：里外两根弦，中间一串卷花撑着。局部坐标：原点在圆心的地面，骨朝 +y。"""
+    """一根穹顶骨：里外两根弦，中间一根根短柱撑着，横棂正好搁在柱上（跟腰上那圈花格梁一个做法）。局部坐标：原点在圆心的地面，骨朝 +y。"""
     m = M(); P, Nn, L = profile(90); B = np.r_[0, 0]; to = lambda q: np.c_[0 * q[:, 0], q[:, 0], q[:, 1]]; I, O = P, P + Nn * RIBH
     m.put(sweep(to(I), rect(.34, .20, .06, 2), up=(0, 0, 1))); m.put(sweep(to(I - Nn * .13), circle(.085, 8), up=(0, 0, 1))); m.put(sweep(to(O), rect(.26, .16, .04, 1), up=(0, 0, 1)))
-    n = int(L / .92); s = np.linspace(0, 1, 90)
-    for i in range(n):
-        a, b = (i + .06) / n, (i + .94) / n; f = lambda t: A(np.interp(t, s, P[:, 0]), np.interp(t, s, P[:, 1])); g = lambda t: unit(A(np.interp(t, s, Nn[:, 0]), np.interp(t, s, Nn[:, 1])))
-        q = 1 if i % 2 else -1; t = np.linspace(0, 1, 13); u = a + (b - a) * (.5 + q * .5 * np.cos(math.pi * t)); h = RIBH * (.08 + .84 * t); W = np.stack([f(x) + g(x) * y for x, y in zip(u, h)]); m.put(tube(to(W), .042, 6, up=(1, 0, 0)))
-        c = f((a + b) / 2) + g((a + b) / 2) * RIBH * .5; e = np.linspace(0, math.tau, 13)[:-1]; m.put(tube(np.c_[0 * e, c[0] + .15 * np.cos(e), c[1] + .15 * np.sin(e)], .030, 5, up=(1, 0, 0), closed=True))
+    s = np.linspace(0, 1, 90); n = ROWS * 2; f = lambda t, X: A(np.interp(t, s, X[:, 0]), np.interp(t, s, X[:, 1]))
+    for i in range(1, n): c, e = f(i / n, P), unit(f(i / n, Nn)); m.put(tube(to(np.stack([c + e * .02, c + e * (RIBH - .02)])), .046 if i % 2 == 0 else .032, 6, up=(1, 0, 0)))
     return m
 
 
@@ -300,7 +297,7 @@ def floor(seed=3):
             if not inside.contains_points(q).any(): continue
             e = .0045; near = c[1] < 12; m = box((x0 + e, y0 + e, -.08), (x0 + SLAB - e, y0 + SLAB - e, 0), .007 if near else 0, 2); V = m.arrays()[0].copy(); r = g.normal(0, .0007, 2); top = V[:, 2] > -.03; V[top, 2] += (V[top, :2] - c) @ r + g.uniform(-.0010, .0004); m.V = [V]; a.put(m, c=1 + float(np.clip(g.normal(0, .035), -.08, .06)))
     bed.put(box((-16.5, 1.2, -.20), (16.5, 43.2, -.014))); bed.put(box((p.EL - .55, -12.05, -.20), (p.ER + .55, 1.2, -.014)))          # 缝做浅：深了，顺着镜头的那一道会黑成一条线
-    kerb = sweep(A([p.EL - .62, 1.1, -.02], [p.EL - .62, -12.12, -.02], [p.ER + .62, -12.12, -.02], [p.ER + .62, 1.1, -.02]), [(-.16, -.5), (.16, -.5), (.16, .06), (.12, .10), (-.12, .10), (-.16, .06)], up=(0, 0, 1)); return a, bed, kerb
+    kerb = sweep(A([p.EL - .62, 1.1, -.02], [p.EL - .62, -12.12, -.02], [p.ER + .62, -12.12, -.02], [p.ER + .62, 1.1, -.02]), [(-.16, -.5), (.16, -.5), (.16, 0), (.135, .024), (-.135, .024), (-.16, 0)], up=(0, 0, 1)); return a, bed, kerb
 
 
 def inlay():

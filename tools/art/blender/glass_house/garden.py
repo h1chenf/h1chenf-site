@@ -92,11 +92,14 @@ def knobby(P, seed=0, amp=.06, step=.35):
     P = curve(np.asarray(P, float), step=step); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; w = ss(0, .8, s) ; N = np.stack([noise1(s / (step * 2.1), seed * 5 + a) for a in range(3)], 1); return curve(P + N * amp * w[:, None] * min(1.6, s[-1] / 3 + .4), step=step * .45)
 
 
-def twig(p0, d, L, r, seed, m, tips, level=2):
-    """枝梢：拐两三下，岔开。"""
+def twig(p0, d, L, r, seed, m, tips, level=2, root=None):
+    """枝梢：拐两三下，岔开。root：从母枝里头哪一点长出来，不给就从 p0 起头。"""
     g = rng(seed); n = 5; X = [np.asarray(p0, float)]; d = unit(np.asarray(d, float))
     for i in range(n): d = unit(d + g.normal(0, .34, 3) + [0, 0, .06]); X.append(X[-1] + d * L / n * g.uniform(.7, 1.25))
-    X = np.array(X); P = curve(X, 14); R = r * np.linspace(1, .30, 14); m.put(tube(P, R, 6, up=(0, 1, 0))); tips.append((P, R))
+    X = np.array(X); n1 = 14
+    if root is not None: X = np.r_[[root], X]; n1 = 18
+    P = curve(X, n1); R = r * np.linspace(1, .30, n1); m.put(tube(P, R, 6, up=(0, 1, 0))); tips.append((P, R))
+    if root is not None: X = X[1:]
     if level:
         for j in range(g.integers(1, 4)): i = g.integers(1, n); e = unit(d + g.normal(0, .8, 3)); twig(X[i], e, L * g.uniform(.35, .62), r * .62 * (1 - .10 * i), seed * 7 + j + 1, m, tips, level - 1)
 
@@ -134,6 +137,7 @@ def tree(name):
     m = M(); tips = []; g = rng(5 if name == '中' else 6); big = name == '中'; u = 1.0 if big else .56
     for i, (P, R, n) in enumerate(bones(name)):
         L = np.linalg.norm(np.diff(P, axis=0), axis=1).sum(); D = curve(P, step=(.16 if big else .075)); s0 = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; s1 = np.r_[0, np.cumsum(np.linalg.norm(np.diff(D, axis=0), axis=1))]; RD = np.interp(s1 / s1[-1], s0 / s0[-1], R)
+        if i and n > 1: RD = RD * (1 - .55 * ss(L - 8 * R[-1], L, s1))                                                       # 到头上一股股收拢，裹住里头伸出来的枝梢，不留一刀切平的断口
         if i == 0: m.put(rope(D, RD, n + 2, .55, 1, 12, .56, .42, 90, 1.15, .55 / u, .15 * u)); [m.put(wrap(D, RD, q, g.uniform(4, 7), .030 * u, i * 10 + j)) for j, q in enumerate((.43, .62, .80))]
         elif n > 1:
             m.put(rope(D, RD, max(3, n), g.uniform(.4, 1.1) * g.choice([-1, 1]), 10 + i, 7, .66, 0, 5 + 2 * n, .55, .8 / u, .15 * u)); r1 = .30 * RD.max()
@@ -141,7 +145,7 @@ def tree(name):
         else: m.put(tube(P, R, 7, up=(0, 1, 0)))
         T = tangents(P)
         for j in range(3 if i else 5): a = g.uniform(.50, .98); q = min(len(P) - 1, int(a * len(P))); d = unit(T[q] * .7 + g.normal(0, .55, 3) + [0, 0, .35]); twig(P[q], d, g.uniform(.5, 1.25) * (1.35 if big else .72), max(R[q] * .42, .03 if big else .016), 100 * i + j, m, tips, 2)
-        if i: twig(P[-1], T[-1], (1.0 if big else .55), R[-1], 900 + i, m, tips, 1 if big else 2)
+        if i: q = s0[-1] - min(6 * R[-1], .3 * s0[-1]); twig(P[-1], T[-1], (1.0 if big else .55), R[-1] * .92, 900 + i, m, tips, 1 if big else 2, np.array([np.interp(q, s0, P[:, a]) for a in range(3)]))
         if i and n > 2:                                                                                                      # 折断的茬子：一小截，断口上露着芯
             for j in range(g.integers(0, 3)): q = int(g.uniform(.25, .75) * len(P)); d = unit(np.cross(T[q], g.normal(0, 1, 3)) + T[q] * .4); r = R[q] * g.uniform(.26, .42); X = np.stack([P[q], P[q] + d * R[q] * 1.1, P[q] + d * (R[q] * 1.3 + r * g.uniform(1.2, 3.0))]); X = curve(X, 7); m.put(rope(X, r * np.linspace(1.15, .82, 7), 4, .3, 500 + i * 5 + j, 6, .7, 0, 4))
     P, R, _ = bones(name)[0]; h = (BIG if big else SML)['h']; i = int(np.argmin(np.abs(P[:, 2] - h))); c = A(*P[i, :2], h); R = R[i:]; n = 30                                                                              # 露出来的根
