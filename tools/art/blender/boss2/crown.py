@@ -5,6 +5,7 @@ import numpy as np
 from sdfkit import *
 from body import *
 from shards import *
+from chisel import chisel
 from comb import comb, strand
 from scipy import ndimage as ndi
 BONE=2
@@ -70,7 +71,7 @@ def press(f,rng,h):
     """把图上的骨肋压到底形上。返回 (V, Q, 洞的深浅)。"""
     V,Q=f.mesh(h); V=smoothc(V,Q,3,.5); N=normals(smoothc(V,Q,int(12*(.5/h)**2),.5),Q); H=np.zeros(len(V)); G=np.zeros(len(V)); E=np.zeros(len(V)); py=GZ-V[:,2]
     for w,v,px,p in views(V,N):
-        M,fb=img(v); a1,a2,a3=[ndi.gaussian_filter(M,q*RS) for q in (.3,1.3,4.6)]; g=np.clip((.47-a1)/.20,0,1); g=g*g*(3-2*g); di=ndi.distance_transform_edt(g<.35)/RS; near=np.exp(-(di/4.0)**2); R=.95*np.tanh((a1-a2)/.07)+1.35*np.tanh((a2-a3)/.13)*(1-.5*near)+.26*fb+near*(1.1*np.minimum(di,2.0)**.8-1.1); H+=w*at(R,v,px,p); G+=w*at(g,v,px,p); E+=w*at(np.clip((.26-a1)/.12,0,1),v,px,p)
+        M,fb=img(v); a1=ndi.gaussian_filter(M,.3*RS); g=np.clip((.47-a1)/.20,0,1); g=g*g*(3-2*g); di=ndi.distance_transform_edt(g<.35)/RS; near=np.exp(-(di/4.0)**2); R=chisel(M,RS,big=(1.35,.13,1.3,4.6),amp=1.05,sc=.8,slope=(.7,1.0),minlen=3,soft=.10)+.14*fb+near*(.55*np.minimum(di,1.6)-.8); H+=w*at(R,v,px,p); G+=w*at(g,v,px,p); E+=w*at(np.clip((.26-a1)/.12,0,1),v,px,p)
     a=np.degrees(np.arctan2(V[:,0],-(V[:,1]+12))); lo=low(a)+2.2*(noise3(np.stack([a/7,0*a,0*a],1),5)-.5)*2; cut=np.clip((py-lo+.6)/1.8,0,1); cut=cut*cut*(3-2*cut); G=np.clip(G,0,1)*(1-cut)      # 下沿以下往里收，塞在面纱和鬓片后面
     V=V+N*((H*(1-G)-(1.7+4.0*E)*G)*(1-cut)-4.2*cut)[:,None]; V=smoothc(V,Q,1,.3); return grain(V,normals(V,Q),.12,7),Q,np.maximum(np.clip(E*1.2,0,1)*(1-cut),cut)
 # ---- 刺：(根,尖,半宽,半厚,正面朝向,弯) 参数骨片；根部在场里先铺好喇叭口 ----

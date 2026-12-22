@@ -8,6 +8,7 @@ from sdfkit import *
 from body import *
 from shards import *
 from comb import comb, strand
+from chisel import chisel
 BONE=2
 def xyz(p): a=np.asarray(p,float); return np.stack([a[...,0],a[...,1],GZ-a[...,2]],-1)     # (X,Y,py) → 世界
 BOX={'front':(530,170,745,500),'back':(286,170,500,506),'side':(436,170,600,500)}; S=6
@@ -20,10 +21,10 @@ def at(M,v,px,py): b=BOX[v]; return ndi.map_coordinates(M,[(np.asarray(py)-b[1])
 def rs(P,u):
     """折线按弧长取 u 处的点。"""
     C=curve(np.asarray(P,float),step=.5); t=np.r_[0,np.cumsum(np.linalg.norm(np.diff(C,axis=0),axis=1))]; t/=t[-1]; return np.stack([np.interp(u,t,C[:,k]) for k in range(C.shape[1])],1)
-def comb_h(v,A,B,thin,amp=1.0,lo=.05,hi=.93,run=6.0):
+def comb_h(v,A,B,thin,amp=1.0,lo=.05,hi=.93,run=15.0):
     """骨刃一面坡的起伏：图上 A（脊）、B（下缘）两条边线之间的明暗，顺刃再捋一遍，只留横向的沟脊。"""
     def f(u,q,w):
-        a,b=rs(A,u),rs(B,u); t=lo+(hi-lo)*q; P=a[:,None]*(1-t[None,:,None])+b[:,None]*t[None,:,None]; L=at(img(v)[0],v,P[...,0],P[...,1]); st=max(np.linalg.norm(np.diff(a,axis=0),axis=1).mean(),.3); L=ndi.gaussian_filter1d(L,run/st,axis=0,mode='nearest'); r=max(len(q)/max(w.mean(),2),.5); m=ndi.gaussian_filter1d(L,1.7*r,axis=1,mode='nearest'); M=ndi.gaussian_filter1d(L,5*r,axis=1,mode='nearest'); return amp*(.95*np.tanh((L-m)/.040)+1.7*np.tanh((m-M)/.075))*np.clip(thin(u),.12,1)[:,None]
+        a,b=rs(A,u),rs(B,u); t=lo+(hi-lo)*q; P=a[:,None]*(1-t[None,:,None])+b[:,None]*t[None,:,None]; L=at(img(v)[0],v,P[...,0],P[...,1]); st=max(np.linalg.norm(np.diff(a,axis=0),axis=1).mean(),.3); L=ndi.gaussian_filter1d(L,run/st,axis=0,mode='nearest'); r=max(len(q)/max(w.mean(),2),.5); m=ndi.gaussian_filter1d(L,1.7*r,axis=1,mode='nearest'); M=ndi.gaussian_filter1d(L,5*r,axis=1,mode='nearest'); return amp*(.95*np.tanh((L-m)/.040)+1.0*np.tanh((m-M)/.075))*np.clip(thin(u),.12,1)[:,None]
     return f
 # 四片大骨刃。R 脊线、F 前坡下缘、G 后坡下缘（三维）；b0/b1 背视图里的上缘、下缘（正视图的就是 R、F 的投影）
 fr=lambda L,Y: [(x-508.5,y,p) for (x,p),y in zip(L,Y)]
@@ -81,24 +82,69 @@ def shell():
     return f
 def warp_side(py): return py-19*np.clip((py-190)/38,0,1)      # 侧视图的肩甲比正视图高一截
 def back_px(X,py): return 517.5-X, py+np.interp(X,[70,100,165],[0,3,8.5])
+# 主筋：在哪张图上描的、(图上 x, y) 一串、棱高、两边的坡度、两头收不收
+STR=[('front',[(551.5,184),(556,189),(561,195),(567.5,201),(575,208),(581,214),(585,219.5)],3.0,.50,(0,1)),
+ ('front',[(585,219.5),(582,226),(577.5,233),(574,241),(571.5,250),(569,261)],3.6,.62,(1,1)),
+ ('front',[(569,261),(575,257.5),(580,253),(586,250),(592.5,247),(599,243),(605,240),(611,237.7),(617.5,236),(624,234.6)],3.4,.50,(1,1)),
+ ('front',[(585,219.5),(587,213),(590,207.6),(595,207.6),(600,210.4),(608,215.6),(617.5,220.6),(626,225)],2.6,.42,(1,1)),
+ ('front',[(597,227),(601,222.4),(606,220.6),(613,223),(620,228.4),(627,232)],1.7,.50,(0,1)),
+ ('front',[(585,219.5),(580,226),(574,230.6),(567.5,232),(558.7,234.6),(548,234),(539,231)],2.6,.55,(1,0)),
+ ('front',[(571.5,250),(564,246.6),(557,245),(553,250),(549.4,258),(546.4,266)],2.2,.62,(1,0)),
+ ('front',[(569,261),(563,265.4),(555,270),(548,274),(541,278)],3.0,.62,(1,0)),
+ ('front',[(569,261),(564.4,269),(559,275.6),(555,282)],2.4,.62,(1,0)),
+ ('front',[(592.5,247),(597,251),(599,258),(602,264.5),(605,271)],2.4,.62,(1,0)),
+ ('front',[(569,261),(575,264),(582.5,268.5),(588,273.5)],2.6,.62,(1,1)),
+ ('front',[(577.5,233),(583,240),(588,244),(593,247)],1.5,.60,(1,1)),
+ ('side',[(480,187.5),(470,193),(461.5,203.5),(454.5,213.5),(450,223.5),(446.8,232.5)],2.6,.50,(0,1)),
+ ('side',[(446.8,232.5),(457.5,228.7),(470,221.5),(482.5,217.4),(495,215.2),(506,215.6)],3.4,.46,(1,1)),
+ ('side',[(467.5,195.5),(476,199.5),(486,205),(496,210),(505,214.5)],2.2,.42,(0,1)),
+ ('side',[(459,216),(468,213.6),(478,215),(487,216.4)],1.4,.50,(0,1)),
+ ('back',[(470,202),(463,211.6),(455,215.4),(449,221),(451,230),(458,238),(463,245),(466,254),(472,264)],3.2,.55,(0,1)),
+ ('back',[(470,202),(456,204),(443,210),(430,217),(418,222.4),(409,226)],2.6,.42,(1,1)),
+ ('back',[(394,238),(410,233),(420,234.4),(428,238),(438,247),(448,253)],2.6,.50,(1,1)),
+ ('back',[(431,275),(444,268.6),(458,263),(472,264),(478,271)],3.0,.60,(1,0)),
+ ('back',[(458,263),(460,254),(456,246),(447,243)],1.8,.55,(1,0)),
+ ('back',[(472,264),(476,256),(478,247),(476,239)],1.8,.55,(1,0))]
+def side_inv(p): return np.where(p>=209,p+19,np.where(p>190,2*p-190,p))      # 侧视图的高度 → 正视图的高度
+def ribs(f):
+    """把描的主筋投到底形表面。返回 [(点, 棱高, 坡度)]。"""
+    o=[]
+    for v,P,hh,s,(e0,e1) in STR:
+        C=curve(np.asarray(P,float),step=.35); u=np.linspace(0,1,len(C)); px,py=C[:,0],C[:,1]; n=len(C); far=140.0
+        if v=='front': O=np.stack([px-508.5,np.full(n,-far),GZ-py],1); D=(0,1.,0)
+        elif v=='back':
+            X=517.5-px; 
+            for _ in range(3): X=517.5-px; p2=py-np.interp(X,[70,100,165],[0,3,8.5])
+            O=np.stack([X,np.full(n,far),GZ-p2],1); D=(0,-1.,0)
+        else: O=np.stack([np.full(n,far),px-450,GZ-side_inv(py)],1); D=(-1.,0,0)
+        D=np.repeat(np.array([D]),n,0); t=f.trace(O.astype(np.float32),D.astype(np.float32),160); X=O+D*np.asarray(t)[:,None]; ok=np.abs(f.eval(X.astype(np.float32)))<.8
+        if ok.sum()<4: continue
+        i=np.arange(n); X=np.stack([np.interp(i,i[ok],X[ok,k]) for k in range(3)],1); X=np.stack([ndi.gaussian_filter1d(X[:,k],3.0,mode='nearest') for k in range(3)],1); w=np.minimum(1,.25+.75*u/.22) if not e0 else np.ones(n); w=w*(np.minimum(1,.15+.85*(1-u)/.30) if not e1 else 1); o.append((X,hh*w,s))
+    return o
+def tent(V,R):
+    """离主筋越远越低，按固定坡度落成平面；两条筋的坡面相交就是一道谷。"""
+    from scipy.spatial import cKDTree
+    h=np.full(len(V),-9.,np.float32)
+    for X,hh,s in R:
+        d,i=cKDTree(X).query(V,distance_upper_bound=hh.max()/s+4); k=np.isfinite(d); h[k]=np.maximum(h[k],hh[i[k]]-s*d[k])
+    return h
 def cap(rng,h=.5):
-    f=shell(); V,Q=f.mesh(h); V=smoothc(V,Q,4,.5); N0=normals(smoothc(V,Q,int(14*(.5/h)**2),.5),Q); X,Y,py=V[:,0],V[:,1],GZ-V[:,2]; H=np.zeros(len(V),np.float32); GAP=np.zeros(len(V),np.float32); W=np.zeros(len(V),np.float32)
-    n=N0*np.array([1,1,1.]); fw=np.clip(-n[:,1],0,1); bw=np.clip(n[:,1],0,1); sw=np.clip(n[:,0],0,1); st=lambda x,a,b: np.clip((x-a)/(b-a),0,1)**2*(3-2*np.clip((x-a)/(b-a),0,1)); up=np.clip(n[:,2],0,1)
-    a=np.arctan2(n[:,0],-n[:,1]); fr_=st(np.cos(a),.55,.75); bk=st(-np.cos(a),.40,.62); sd=np.clip(1-fr_-bk,0,1)*(n[:,0]>0); s=np.stack([fr_,sd,bk],1); hz=np.hypot(n[:,0],n[:,1]); s=s*st(hz,.10,.35)[:,None]
+    f=shell(); h=h*.84; V,Q=f.mesh(h); V=smoothc(V,Q,6,.5); N0=normals(smoothc(V,Q,int(14*(.5/h)**2),.5),Q); X,Y,py=V[:,0],V[:,1],GZ-V[:,2]; H=np.zeros(len(V),np.float32); GAP=np.zeros(len(V),np.float32)
+    n=N0; st=lambda x,a,b: np.clip((x-a)/(b-a),0,1)**2*(3-2*np.clip((x-a)/(b-a),0,1)); a=np.arctan2(n[:,0],-n[:,1]); fr_=st(np.cos(a),.55,.75); bk=st(-np.cos(a),.40,.62); sd=np.clip(1-fr_-bk,0,1)*(n[:,0]>0); s=np.stack([fr_,sd,bk],1); hz=np.hypot(n[:,0],n[:,1]); s=s*st(hz,.10,.35)[:,None]
     for i,v in enumerate(('front','side','back')):
-        k=s[:,i]>.01; M,fb=img(v); a1,a2,a3=[ndi.gaussian_filter(M,q*S) for q in (.3,1.4,5.0)]; G=np.clip((.60-a1)/.24,0,1); G=G*G*(3-2*G); di=ndi.distance_transform_edt(G<.35)/S; near=np.exp(-(di/5.0)**2); R=.85*np.tanh((a1-a2)/.08)+1.35*np.tanh((a2-a3)/.16)*(1-.6*near)+.34*fb+near*(1.35*np.minimum(di,2.2)**.8-1.5)
+        k=s[:,i]>.01; M,fb=img(v); a1=ndi.gaussian_filter(M,.35*S); G=np.clip((.50-a1)/.12,0,1); G=G*G*(3-2*G); R=chisel(M,S,big=(.5,.16,1.6,6),amp=.62,sc=.80,slope=(.45,.8),minlen=4,soft=.10)+.10*fb
         if v=='front': px,p=X[k]+508.5,py[k]
         elif v=='side': px,p=Y[k]+450,warp_side(py[k])
         else: px,p=back_px(X[k],py[k])
         H[k]+=s[k,i]*at(R,v,px,p); GAP[k]+=s[k,i]*at(G,v,px,p)
-    O=(V+N0*.6).astype(np.float32); t=f.trace(V-N0*1.2,-N0,60); inside=f.eval(V-N0*4.6)<0; dp=np.where(inside,5.5,1.6); V=V+N0*(H*(1-GAP)-dp*GAP)[:,None]; V=smoothc(V,Q,1,.35); return grain(V,normals(V,Q),.16,int(rng.integers(1,999))),Q,GAP
+    T=tent(V,ribs(f)); F=np.maximum(T,-.7); GAP=GAP*(1-st(T,.6,1.6)); inside=f.eval(V-N0*4.6)<0; dp=np.where(inside,5.5,1.6); dive=st(X+rng.uniform(-1,1)+4*(noise3(V/7.0,5)-.5),92,108)*(py<262); V=V+N0*((F+H)*(1-dive)*(1-GAP)-dp*GAP*(1-dive))[:,None]+dive[:,None]*np.array([0,3.6,-1.4]); return grain(V,normals(V,Q),.10,int(rng.integers(1,999))),Q,GAP
 def spikes(rng,S0):
     """尖角、小刺、垂齿：起点、中途、尖端，根部粗细。S0 是已经做好的骨面，根部找最近的骨面长出来。"""
     from scipy.spatial import cKDTree
     B=Bag(); tr=cKDTree(S0)
     def root(P):
         P=xyz(P); d,i=tr.query(P[0]*1.0,k=400); c=S0[i]; k=np.argmin(np.hypot(c[:,0]-P[0,0],c[:,1]-P[0,1])*1.6+np.abs(c[:,2]-P[0,2])*.5+(c[:,2]<P[0,2]-1)*4); a=c[k]; o=unit(a-P[1]); return np.vstack([a+o*4.5,a-o*.6,(a+P[1])/2,P[1:]])
-    sp=lambda P,w,flat=.62,n=None: B.add(*feather(root(P),n if n is not None else (.2,-.9,.3),[(0,.15*w),(.10,1.0*w),(.2,1.25*w),(.4,.92*w),(.7,.5*w),(1,.05*w)],[(0,.15*w),(.10,1.0*w),(.2,1.25*w),(.4,.92*w),(.7,.5*w),(1,.05*w)],[(0,.1*w*flat),(.12,1.1*w*flat),(.4,.95*w*flat),(.7,.55*w*flat),(1,.06*w*flat)],[(0,.1*w*flat),(.12,1.1*w*flat),(.4,.95*w*flat),(.7,.55*w*flat),(1,.06*w*flat)],rng,step=.6,res=.35,fray=(14,.10),lam=(1.8,.9),amp=(.28,.14),flat=2.0)[:3])
+    sp=lambda P,w,flat=.62,n=None: B.add(*feather(root(P),n if n is not None else (.2,-.9,.3),[(0,.15*w),(.10,1.0*w),(.2,1.25*w),(.4,.92*w),(.7,.5*w),(1,.05*w)],[(0,.15*w),(.10,1.0*w),(.2,1.25*w),(.4,.92*w),(.7,.5*w),(1,.05*w)],[(0,.1*w*flat),(.12,1.1*w*flat),(.4,.95*w*flat),(.7,.55*w*flat),(1,.06*w*flat)],[(0,.1*w*flat),(.12,1.1*w*flat),(.4,.95*w*flat),(.7,.55*w*flat),(1,.06*w*flat)],rng,step=.6,res=.30,ridge=.4,fray=(14,.10),lam=(1.8,.9),amp=(.22,.10))[:3])
     sp([(56,44,207),(50,49,202),(47.2,52,196),(45,55,189),(43,58,180.5)],2.9); sp([(46,32,194),(43.8,31.5,189),(42,31,184),(40.6,31,178)],1.7,.8); sp([(63,38,204),(61.5,38.5,199),(60,39,192.5)],1.5,.8); sp([(81,40,211),(84,42,207),(80,43,204)],1.1,.8); sp([(100,46,218),(106,50,214),(114,55,209.6)],.9,.9); sp([(64,5,222),(55,4,219),(47,3,215.6),(43,2,213.6)],.8,.9)
     sp([(74,47,208),(92,60,212),(108,76,218),(122,92,224),(134,106,230)],3.0,.6,(.5,-.2,.85)); sp([(84,60,240),(97,76,247),(108,92,256),(118,106,267),(127,118,278)],2.8,.55,(.6,.1,.8))
     for P,w in (([(62,-16,274),(64,-16.5,286),(64.6,-16,303),(64.4,-15.6,322)],2.1),([(74,-10.5,270),(76,-11,279),(76.6,-10.6,296)],1.7),([(80,-6,281),(81.4,-6,292),(81.8,-6,313)],1.5),([(84,-3,284),(85.4,-3,294),(85.8,-3,308)],1.2),([(84,-3,251),(90.5,1,261),(97,4,271),(100.6,6,290)],2.1),([(89,8,287),(94.5,10,300),(97.4,11,316),(97.8,11,338)],2.2),([(47,-20,277),(48,-21,287),(46,-21.6,299)],1.3),
@@ -107,10 +153,10 @@ def spikes(rng,S0):
     return B
 def webs(rng):
     """肩头伸到领口、胸口的细骨丝。"""
-    f=Field(); 
+    B=Bag(); 
     for P,w in (([(60,-10,252),(50,-15,250),(40,-20,247),(31,-25,243)],1.3),([(62,-11,260),(51,-17,260),(41,-22,262),(32,-27,266)],1.4),([(58,-9,243),(47,-12,239),(38,-15,234),(30,-19,229)],1.1),([(56,-6,234),(46,-8,230),(37,-9,224),(30,-11,217)],.9),([(62,-14,268),(54,-19,271),(46,-23,279),(38,-27,292),(33,-30,307)],1.5),([(62,-14,266),(52,-19,267),(42,-24,272),(33,-28,281)],1.1),([(46,-8.5,230),(43,-15,238),(41,-21,248),(42,-23,260)],.8),([(50,-15,250),(47,-18.6,257),(45,-22,266),(46,-23,279)],.8),([(38,-15,234),(35,-19,241),(34,-23.6,250),(33,-27,264)],.7),([(52,-19,267),(49,-20.6,274),(44,-24.6,285),(42,-27,296)],.8),([(64,54,226),(54,50,234),(44,46,236),(33,42,232)],1.0),([(54,60,247),(44,57,243),(34,52,238),(24,47,232)],1.2),([(47,58,252),(38,55,254),(28,52,262),(20,51,272)],1.3)):
-        C=curve(xyz(P),step=1.0); n=len(C); u=np.linspace(0,1,n); r=w*(1.25-.75*u)*(1+.45*(vnoise(u*n/5,0*u,int(rng.integers(1,9999)))-.5)); N=unit(C-xyz((30,24,262))); f.shard(C,N,np.cross(tangents(C),N),r,r,r*.95,r*.8,k=1.8,e=1.25,mat=BONE,fib=(3,.2),seed=int(rng.integers(1,9999)),rnd=.1)
-    V,Q=f.mesh(.4); V=smoothc(V,Q,1,.3); return V,Q
+        C=curve(xyz(P),step=1.6); n=len(C); u=np.linspace(0,1,n); r=w*(1.55-.85*u)*(1+.45*(vnoise(u*n/4,0*u,int(rng.integers(1,9999)))-.5)); r[0]*=1.5; r[-1]*=1.25; N=unit(C-xyz((30,24,262))); W=list(zip(u,r)); B.add(*feather(C,N,W,W,[(a_,q*1.05) for a_,q in W],[(a_,q*.6) for a_,q in W],rng,step=.6,res=.30,ridge=.4,fray=(11,.16),lam=(1.6,.8),amp=(.16,.08),curl=0)[:3])      # 截面是菱形，起一道利棱
+    return B.get()[:2]
 def tone(V,N):
     """每个顶点在图上对应那一处的明暗（正、侧、背按朝向混），上色用。"""
     X,Y,py=V[:,0],V[:,1],GZ-V[:,2]; st=lambda x,a,b: np.clip((x-a)/(b-a),0,1); f,b=st(-N[:,1],.25,.6),st(N[:,1],.25,.6); s=np.clip(1-f-b,0,1)*st(N[:,0],.2,.5); T=np.zeros(len(V)); bx,bp=back_px(X,py)

@@ -13,7 +13,7 @@ def tone(v,q,rel):
     for parts,tag,mode,amp,msk in rel or ():
         m=relief(v,parts,tag,mode,0,N)[1]; k=1.0 if msk is None else msk(v,None); L=np.where((np.asarray(k)>.5)&(m>0),m,L)
     return L.astype(np.float32)
-def finish(n,f,h,rel=None,lo=None,hi=None,sm=1,ns=10,bag=None,bagmat=None):
+def finish(n,f,h,rel=None,lo=None,hi=None,sm=1,ns=10,bag=None,bagmat=None,calm=None):
     """出网格 → 抹掉体素台阶 → 按图压浮雕（rel=[(区域,名字,模式,强度,遮罩函数)]）→ 并上参数网格 bag。"""
     from relief import relief
     V,Q=f.mesh(h,lo=lo,hi=hi); M,cid,T,PH,R=f.attr(V,7)
@@ -21,22 +21,25 @@ def finish(n,f,h,rel=None,lo=None,hi=None,sm=1,ns=10,bag=None,bagmat=None):
     if rel:
         Ns=normals(smoothc(V,Q,int(ns*(.6/h)**2)),Q); d=np.zeros(len(V),np.float32); lm=np.full(len(V),-1,np.float32)
         for parts,tag,mode,amp,msk in rel:
-            a,m=relief(V,parts,tag,mode,amp,Ns); k=1.0 if msk is None else msk(V,M); d+=a*k; lm=np.where(k>.5,m,lm)
+            a,m=relief(V,parts,tag,mode,1.0,Ns); a0=a; a=a*(amp(V) if callable(amp) else amp); k=1.0 if msk is None else msk(V,M); d+=a*k; m=m if calm is None else calm(V,m,a0*.4); lm=np.where(k>.5,m,lm)
             if mode=='comb':      # 图上亮的地方是骨，中等的是磨亮的铁，暗的是黑甲
                 st=lambda a,b: (lambda t: t*t*(3-2*t))(np.clip((m-a)/(b-a),0,1)); bo=st(.44,.64)*k; ir=st(.17,.36)*k*(1-bo); q=M[:,0].copy(); M[:,2]+=q*bo; M[:,1]+=q*ir; M[:,0]=q*(1-bo-ir)
         V=V+Ns*d[:,None]; L=np.clip(lm,-1,1)
     else: L=np.full(len(V),-1,np.float32)
     if bag is not None:
-        v,q,u=bag.get(); m=np.zeros((len(v),7),np.float32); m[np.arange(len(v)),2 if bagmat is None else bagmat]=1; Q=np.vstack([Q,q+len(V)]); V=np.vstack([V,v]); M=np.vstack([M,m]); L=np.r_[L,tone(v,q,rel)]
+        v,q,u=bag.get(); m=np.zeros((len(v),7),np.float32); m[np.arange(len(v)),2 if bagmat is None else bagmat]=1; t=tone(v,q,rel); t=np.where((m[:,2]>.5)&(t>0),np.clip(t,.50,1),t); Q=np.vstack([Q,q+len(V)]); V=np.vstack([V,v]); M=np.vstack([M,m]); L=np.r_[L,t]      # 立起来的骨筋自己就是亮的，不跟着底下的暗处走
     save(n,V,Q,M,dict(L=L)); return V,Q
 def ramp(x,a,b): return np.clip((x-a)/(b-a),0,1)
 SKIN=['torso','neck','hip','thigh','shin','boot','web','spine']      # 身上从图里取筋纹的区域
+def calm_(V,m,a):
+    """胸、背、胯：骨色只留给立起来的骨筋和起了棱的地方，中间的甲面压回暗灰，不把图上的明暗原样印上去。"""
+    py=GZ-V[:,2]; z=ramp(py,222,236)*(1-ramp(py,356,384))+.62*ramp(py,356,384)*(1-ramp(py,440,474)); r=np.clip((a-.30)/.3,0,1); mid=.25+.13*r; return np.where(m>0,m+(mid-m)*z*(.86-.30*r),m)
 def body(h):
     from armor import armor; from legs import legs; from hips import hips; from back import back; from shards import Bag
     f=base(arms=False); st,bo=armor(f.copy(),np.random.default_rng(3)); s2,b2=legs(f.copy(),np.random.default_rng(8)); s3,b3=hips(f.copy(),np.random.default_rng(9)); s5,b5=back(f.copy(),np.random.default_rng(11))
     for x,y in ((st,s2),(bo,b2),(st,s3),(bo,b3),(st,s5),(bo,b5)): x.add(*y.get())
     py=lambda V: GZ-V[:,2]; C=Bag(); v,q,u=st.get(); C.add(v,q,u); n1=len(v); v,q,u=bo.get(); C.add(v,q,u); bm=np.r_[np.full(n1,1),np.full(len(v),2)]
-    finish('body',f,h,[(SKIN,'bd','comb',.72,None)],lo=(-125,-90,0.02),hi=(125,70,fz(150)),sm=0,ns=8,bag=C,bagmat=bm)
+    finish('body',f,h,[(SKIN,'bd','comb',lambda V: .16+.50*ramp(py(V),362,398)+.40*ramp(py(V),232,215),None)],lo=(-125,-90,0.02),hi=(125,70,fz(150)),sm=0,ns=8,bag=C,bagmat=bm,calm=calm_)
 def half(bag,s):
     """左右都在一个 Bag 里时取一侧。"""
     v,q,u=bag.get(); q=q[(v[q[:,0],0]>0)==(s>0)]; k,r=np.unique(q,return_inverse=True); return v[k],r.reshape(-1,4).astype(np.int32),u[k]

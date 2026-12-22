@@ -47,12 +47,12 @@ class Kit:
         """沿描线的骨条。w 半宽、t 厚（省略=0.8w）。web=True 时进隐式曲面，交叉处长成一片（骨网），否则是独立的利片。"""
         if not keep: return
         C=curve(np.asarray(pts,float),step=1.6); s.L.wrap=True; X,N=lift(C); s.L.wrap=False; u=arclen(X); u=u/max(u[-1],1e-6); of=np.interp(u,np.linspace(0,1,len(off)),off) if np.ndim(off) else off; X=np.stack([_sm(X[:,i],5) for i in range(3)],1); N=unit(np.stack([_sm(N[:,i],9) for i in range(3)],1)); w=np.atleast_1d(np.array(w,float)); t=w*.8 if t is None else np.array(t,float); s.todo.append(('w' if web else 'l',X+N*np.broadcast_to(of,(len(X),))[:,None],N,w,t,wl,mat,kw))
-    def fill(s,b,rng,n,lo=6.0,hi=16.0,r=(.55,1.0),box=None,off=.45):
+    def fill(s,b,rng,n,lo=6.0,hi=16.0,r=(.55,1.0),box=None,off=.45,kind='w'):
         """在已有骨网的笔画之间补细筋：随机挑两点，贴着身体连过去。让孔洞大小不匀，像长出来的。"""
         P=[]; I=[]; N=[]
-        if not any(it[0]=='w' for it in s.todo): return
+        if not any(it[0]==kind for it in s.todo): return
         for i,it in enumerate(s.todo):
-            if it[0]=='w' and it[3].max()>=1.2: P.append(it[1]); N.append(it[2]); I.append(np.full(len(it[1]),i))
+            if it[0]==kind and it[3].max()>=(1.2 if kind=='w' else .8): P.append(it[1]); N.append(it[2]); I.append(np.full(len(it[1]),i))
         P,N,I=np.vstack(P),np.vstack(N),np.concatenate(I)
         if box is not None: k=((P>=box[0])&(P<=box[1])).all(1); P,N,I=P[k],N[k],I[k]
         c=0; used=[]
@@ -62,7 +62,7 @@ class Kit:
             if not len(k): continue
             e=k[rng.integers(len(k))]; md=(P[a]+P[e])/2
             if used and np.min(np.linalg.norm(np.array(used)-md,axis=1))<3.2: continue
-            t=unit(P[e]-P[a]); sd=np.cross(t,N[a]); bow=rng.uniform(-.22,.22)*d[e]; C=curve(np.array([P[a],P[a]*.66+P[e]*.34+sd*bow,P[a]*.34+P[e]*.66+sd*bow*rng.uniform(.3,1),P[e]]),step=1.2); X=b.stick(C,off,20); X=X[0] if isinstance(X,tuple) else X; M=unit(b.grad(X,.7)); w=rng.uniform(*r); s.todo.append(('w',X,M,np.array([w*1.5,w,w*.85,w,w*1.5]),np.array([w*1.2,w*.9,w*.8,w*.9,w*1.2]),None,BONE,{})); used.append(md); c+=1
+            t=unit(P[e]-P[a]); sd=np.cross(t,N[a]); bow=rng.uniform(-.22,.22)*d[e]; C=curve(np.array([P[a],P[a]*.66+P[e]*.34+sd*bow,P[a]*.34+P[e]*.66+sd*bow*rng.uniform(.3,1),P[e]]),step=1.2); X=b.stick(C,off,20); X=X[0] if isinstance(X,tuple) else X; M=unit(b.grad(X,.7)); w=rng.uniform(*r); q=dict(ridge=.45,fray=(6,.2),lam=(1.6,.8),amp=(.14,.07),curl=.05,cap=(0,0),hb=.8) if kind=='l' else {}; s.todo.append((kind,X,M,np.array([w*1.9,w*1.1,w*.85,w*1.1,w*1.9]),np.array([w*1.3,w,w*.9,w,w*1.3]),None,BONE,q)); used.append(md); c+=1
     def plate(s,A,B,lift,mat=BONE,**kw): s.todo.append(('p',A,B,lift,mat,kw))
     def roof(s,R,F,G,mat=BONE,off=.5,**kw):
         """正面的屋脊形硬面：R=[(正视图 px, py, 侧视图 px),...] 脊线直接给三维位置；F、G=[(px,py),...] 左右下沿贴着底面。"""
@@ -93,6 +93,12 @@ class Kit:
                         up=U[Q[:,0],0]<sp
                         for b_,k in ((bo,up),(st,~up)): i,r=np.unique(q[k],return_inverse=True); b_.add(v[i],r.reshape(-1,4),U[i])
         return st,bo
+def crisp(K,p,lift,w,off=.8,k=.85,**kw):
+    """立在甲面上的骨筋：截面是屋脊形，中间一道利棱。宽头是接在别的筋上的，往外多伸一点、不收；细头收成尖。"""
+    w=np.array(w,float); p=np.array(p,float); d0,d1=p[0]-p[1],p[-1]-p[-2]; g=[1.6 if v<1.05 else 0 for v in (w[0],w[-1])]
+    if not g[0]: p[0]+=d0/max(np.hypot(*d0),1e-6)*1.1; w[0]*=1.18
+    if not g[1]: p[-1]+=d1/max(np.hypot(*d1),1e-6)*1.1; w[-1]*=1.18
+    K.line(p,lift,w*k,np.maximum(w*.92,.5),off=off,keep=True,**{**dict(ridge=.45,fray=(8,.18),lam=(1.7,.8),amp=(.18,.08),curl=.05,cap=tuple(g),hb=.8),**kw})
 def both(fn): 
     for q in (1,-1): fn(q)
 def legs(b,rng):
