@@ -129,20 +129,16 @@ func link(stance: String) -> String:
 	return _pick(T[stance], d)
 
 
-## 被架开了。more：这一组后面还有刀。返回 go 接着抡完 / open 露空子 / 招名。
-func foil(more: bool, stance: String) -> String:
+## 被架开了。返回 go 刀一磕接着往下走 / open 露空子 / 招名（借着弹开的那股劲换一招）。
+func foil(stance: String) -> String:
 	foiled += 1
 	edge = maxf(edge - 0.22, -1.0)
 	got = "parry"
 	if foiled >= int(T["give"]):
 		return "open"
-	if more and rng.randf() < (0.40 if foiled == 1 else 0.15):
-		return "go"
-	var m: String = _pick(T["foil"].get(stance, []), f.ahead())
-	if m == "":
-		return "go"
 	left = maxi(left, 2)
-	return m
+	var m: String = _pick(T["foil"].get(stance, []), f.ahead())
+	return "go" if m == "" or rng.randf() < (0.50 if foiled == 1 else 0.30) else m
 
 
 ## 他闪到背后去了，刀还没抡完：过几格反应过来，回身就劈。返回招名，空的 = 先不管。

@@ -199,7 +199,7 @@ func on_parried(by: Node) -> void:
 	var more: bool = float(clip["hits"][-1]["win"][0]) > tf
 	match str(h.get("parry", "flow")):
 		"flow":
-			var m: String = mind.foil(more, str(clip["flow"]["b"]) if clip.has("flow") else "N")
+			var m: String = mind.foil(str(clip["flow"]["b"]) if clip.has("flow") else "N")
 			if bool(clip.get("flip", false)) and m != "open":
 				m = "go"                         # 正拧着身子，先把这一圈拧完
 			match m:
@@ -217,7 +217,7 @@ func on_parried(by: Node) -> void:
 			_idle()
 			mind.fresh(66.0)
 		_:                                       # open、spin：这一招就断了
-			mind.foil(false, "N")
+			mind.foil("N")
 			_reel()
 
 
