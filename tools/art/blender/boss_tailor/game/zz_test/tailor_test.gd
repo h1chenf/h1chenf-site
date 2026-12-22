@@ -73,7 +73,7 @@ func _shots() -> void:
 	b.passive = true
 	RenderingServer.render_loop_enabled = false
 	for k: int in range(2, _args.size()):
-		var q: PackedStringArray = _args[k].split(":")          # 招:tick,tick:她离主角几米:第几阶段
+		var q: PackedStringArray = _args[k].split(":")          # 招:tick,tick:她离主角几米:第几阶段:主角这段时间里走几米（正 = 往右）
 		var gap: float = float(q[2]) if q.size() > 2 else 2.2
 		b.enter(int(q[3]) if q.size() > 3 else 1)
 		b.facing = -1
@@ -83,9 +83,12 @@ func _shots() -> void:
 		for i: int in range(3):
 			await get_tree().physics_frame
 		b.strike(q[0])
+		var home: float = p.position.x
+		var far: float = float(q[4]) * 34.285714 if q.size() > 4 else 0.0
 		for s: String in q[1].split(","):
 			while b.tf < float(s) - 0.01 and str(b.clip["name"]) == q[0]:
 				await get_tree().physics_frame
+				p.position.x = home + far * clampf(b.tf / 34.0, 0.0, 1.0)
 			RenderingServer.render_loop_enabled = true
 			await RenderingServer.frame_post_draw
 			await RenderingServer.frame_post_draw
@@ -93,4 +96,5 @@ func _shots() -> void:
 			RenderingServer.render_loop_enabled = false      # 不存图的那些格不渲，快很多
 			img.save_png(dir.path_join("%s_%s.png" % [q[0], s.pad_zeros(3)]))
 			print("[tailor] ", q[0], " ", s, " px ", snappedf(b.oil_x(), 0.01), " 主角 ", snappedf(main.room.oil.hero_x, 0.01))
+		p.position.x = home
 	get_tree().quit()
