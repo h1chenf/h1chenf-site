@@ -29,9 +29,10 @@ def shape():
 def holes(n=60000):
     """站在殿里往四面八方看，有没有哪里没堵上、漏出外头的黑。镜头背后那一面本来就是敞开的，不算。"""
     import bake, scene
-    P = bake.refine(scene.everything()); S = bake.scene({n_: ([(m, x) for m, x in L if x not in ('光柱', '丝', '火')], at) for n_, (L, at) in P.items()}); D = bake.shade.sphere(n).astype(np.float32); lo, hi, front = np.array([-22., -60., -1.]), np.array([22., 46., 43.]), p.STRAIGHT[-1] + 2.5; out = []
+    P = bake.refine(scene.everything()); S = bake.scene({n_: ([(m, x) for m, x in L if x not in ('光柱', '丝', '火') and (n_, x) != ('圆孔', '窗光')], at) for n_, (L, at) in P.items()}); D = bake.shade.sphere(n).astype(np.float32); lo, hi, front = np.array([-22., -60., -1.]), np.array([22., 46., 43.]), p.STRAIGHT[-1] + 2.5; out = []
     for e in ((0, 0, 1.6), (0, -8, 20), (-12, 5, 3), (12, 5, 3), (0, 8, 32), (-9, 12, 24), (9, 12, 24), (0, 9, 3), (-14, 17, 4), (14, 17, 4)):
         O = np.broadcast_to(np.float32(e), D.shape).copy(); miss = D[S.run(O, D.copy(), query='DISTANCE') > 1e3].astype(float)
+        if len(miss): up = np.where(miss[:, 2] > .01, (p.ZRING - e[2]) / np.maximum(miss[:, 2], .01), 1e9); miss = miss[np.hypot(e[0] + miss[:, 0] * up, e[1] + miss[:, 1] * up - p.YC) > p.RRING + .15]                # 从圆孔里看见天光是应该的
         if len(miss): t = np.min(np.where(miss > 0, (hi - e) / np.where(miss > 0, miss, 1), np.where(miss < 0, (lo - e) / np.where(miss < 0, miss, -1), 1e9)), 1); X = np.array(e) + miss * t[:, None]; X = X[X[:, 1] > front]; out += [(e, tuple(q.round(0).astype(int).tolist())) for q in X]
     seen = {}
     for e, q in out: seen.setdefault(e, []).append(q)
