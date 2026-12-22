@@ -3,6 +3,7 @@ extends RefCounted
 ## 只算数、不画图，所以打架的脚本、画面、自检都能用。
 ##
 ## 存的是每根骨头相对父骨的转动，接动作时胳膊腿不会缩短；裙摆挂在胯上、头发挂在头上。
+## 接动作时，胳膊每一节按“相对胸口”、腿每一节按“相对胯”的朝向各走各的近路：要是一节一节相对父骨去转，几节叠起来手会抡一大圈。
 ## 朝左时整个人左右翻过来画（和游戏里别的角色一样）。转身那一下，用 flip() 把现在的姿势换算到翻过来的那边，
 ## 画面一点不跳，再从那个姿势拧到新动作。
 ##
@@ -16,11 +17,15 @@ var nc: int
 var stride: int
 var hips: int
 var hand: Array[int] = [0, 0]                   # 右手、左手
+var foot: Array[int] = [0, 0]                   # 右脚、左脚
 var par: PackedInt32Array
 var car: PackedInt32Array
 var mirror: PackedInt32Array
 var rest: PackedVector3Array
 var _arm: PackedVector3Array                    # 每根身子骨头离父骨多远（不动时）
+var _limb: PackedInt32Array                     # 胳膊腿的骨头：接动作时相对哪根骨头（胸口 / 胯）转；别的 -1
+var _raw: Array[Quaternion] = []
+var _mix: Array[Quaternion] = []
 
 var q: Array[Quaternion] = []                   # 相对父骨（布骨头：相对挂点）
 var p: PackedVector3Array                       # 布骨头相对挂点的位置
@@ -53,15 +58,27 @@ func _init() -> void:
 	var names: Array = j["names"]
 	hips = names.find("hips")
 	hand = [names.find("hand_R"), names.find("hand_L")]
+	foot = [names.find("foot_R"), names.find("foot_L")]
 	for a: Array in j["rest"]:
 		rest.append(Vector3(a[0], a[1], a[2]))
 	_arm.resize(nb)
 	for b: int in range(nb):
 		_arm[b] = rest[b] - rest[maxi(par[b], 0)]
+	_limb.resize(nb)
+	_limb.fill(-1)
+	for b: int in range(nb):
+		for k: String in ["shoulder_", "uarm_", "farm_", "hand_"]:
+			if str(names[b]).begins_with(k):
+				_limb[b] = names.find("chest")
+		for k: String in ["thigh_", "shin_", "foot_", "toe_"]:
+			if str(names[b]).begins_with(k):
+				_limb[b] = hips
 	var n: int = nb + nc
 	q.resize(n)
 	gq.resize(n)
 	_oq.resize(n)
+	_raw.resize(nb)
+	_mix.resize(nb)
 	p.resize(nc)
 	_op.resize(nc)
 	gp.resize(n)
@@ -108,7 +125,14 @@ func _solve(c: Dictionary, f: float, gone: float, w: float, aim: float) -> void:
 	for b: int in range(nb):
 		var r: Quaternion = Quaternion(_row[k], _row[k + 1], _row[k + 2], _row[k + 3]).normalized()
 		if w > 0.0:
-			r = Quaternion.IDENTITY.slerp(_oq[b], w) * r
+			var a: int = _limb[b]
+			if a < 0:
+				r = Quaternion.IDENTITY.slerp(_oq[b], w) * r
+			else:
+				var top: bool = par[b] == a
+				_raw[b] = r if top else _raw[par[b]] * r
+				_mix[b] = Quaternion.IDENTITY.slerp(_oq[b], w) * _raw[b]
+				r = _mix[b] if top else _mix[par[b]].inverse() * _mix[b]
 		q[b] = r
 		k += 4
 	for i: int in range(nc):
@@ -158,6 +182,15 @@ func _fk() -> void:
 		gp[nb + i] = gp[a] + gq[a] * p[i]
 
 
+## 系在身上的线头这会儿在哪（见 tailor_data.gd 的 lines()）。
+func tied(to: int, spot: Vector3) -> Vector3:
+	if to >= 5:
+		var t: Transform3D = blade[to - 5]
+		return t.origin + Basis(t.basis.get_rotation_quaternion()) * spot * blade_size[to - 5]
+	var b: int = hand[to - 1] if to <= 2 else foot[to - 3]
+	return gp[b] + gq[b] * spot
+
+
 ## 离她 x 米远的东西跟着 aim 挪几成。
 static func drift(x: float) -> float:
 	return smoothstep(0.7, 2.2, x)
@@ -176,7 +209,13 @@ func hand_over(c: Dictionary, f: float, gone: float) -> void:
 	var p1: PackedVector3Array = gp.duplicate()
 	var b1: Array[Transform3D] = blade.duplicate()
 	for b: int in range(nb + nc):
-		_oq[b] = q0[b] * q[b].inverse()
+		if b < nb and _limb[b] >= 0:
+			var top: bool = par[b] == _limb[b]
+			_mix[b] = q0[b] if top else _mix[par[b]] * q0[b]
+			_raw[b] = q[b] if top else _raw[par[b]] * q[b]
+			_oq[b] = _mix[b] * _raw[b].inverse()
+		else:
+			_oq[b] = q0[b] * q[b].inverse()
 	for i: int in range(nc):
 		_op[i] = p0[i] - p[i]
 	_ohip = h0 - hip
@@ -232,19 +271,22 @@ func flip() -> void:
 	_fk()
 
 
-## 在现在的姿势上再压一点别的动作（被架住时晃一下）：身子的骨头往 c 的第 f 格偏 w 成，裙摆头发不动。
+## 在现在的姿势上再加一点别的动作（被架住时晃一下）：c 从第 0 格到第 f 格动了多少，就按 w 成加到身上；裙摆头发不动。
 func press(c: Dictionary, f: float, w: float) -> void:
 	if w <= 0.0:
 		return
-	var a: int = (int(c["at"]) + clampi(int(f), 0, int(c["n"]) - 1)) * stride + 2
+	var a0: int = int(c["at"]) * stride + 2
+	var a1: int = (int(c["at"]) + clampi(int(f), 0, int(c["n"]) - 1)) * stride + 2
 	var src: PackedFloat32Array = Data.P
 	var held: Array[Transform3D] = []
 	for i: int in range(2):
 		var h: int = hand[i]
 		held.append(Transform3D(Basis(gq[h]), gp[h]).affine_inverse() * blade[i])
-	for b: int in range(nb):
-		if b != 0:
-			q[b] = q[b].slerp(Quaternion(src[a + b * 4], src[a + b * 4 + 1], src[a + b * 4 + 2], src[a + b * 4 + 3]).normalized(), w)
+	for b: int in range(1, nb):
+		var k: int = b * 4
+		var q0: Quaternion = Quaternion(src[a0 + k], src[a0 + k + 1], src[a0 + k + 2], src[a0 + k + 3]).normalized()
+		var q1: Quaternion = Quaternion(src[a1 + k], src[a1 + k + 1], src[a1 + k + 2], src[a1 + k + 3]).normalized()
+		q[b] = Quaternion.IDENTITY.slerp(q1 * q0.inverse(), w) * q[b]
 	_fk()
 	for i: int in range(2):
 		if blade_held[i]:

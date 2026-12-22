@@ -179,6 +179,7 @@ func on_parried(by: Node) -> void:
 			nudge = 1.0                         # 晃一下，拍子照走
 		"drop":                                  # 飞着的刃被打落：这一招完了，等线把它拽回来才能再出手
 			_phrase = []
+			_cd["fangxian"] = 420.0              # 刚被打落过：换个路子，别接着又飞
 			_fxq("drop", 0.0, 0.0)
 			_idle()
 			_wait = 66.0
@@ -243,6 +244,9 @@ func _walk(rate: float) -> void:
 		tf = fposmod(tf, float(n))
 		return
 	var t1: int = _tick()
+	if clip.has("track") and t1 >= int(clip["track"][0]) and t1 < int(clip["track"][1]) and player != null and not passive:
+		var land: float = _x0 + float(facing) * _root(float(clip["hits"][0]["win"][0])) * _k * PX_PER_M
+		_x0 += move_toward(land, player.position.x, float(clip["track"][2]) * PX_PER_M * rate) - land
 	var want: float = _x0 + float(facing) * _root(minf(tf, float(n - 1))) * _k * PX_PER_M
 	px = clampf(want, _m2px(arena_min_m), _m2px(arena_max_m))
 	_x0 += px - want                             # 到边上了：原地把动作做完，不穿墙
@@ -255,6 +259,8 @@ func _walk(rate: float) -> void:
 func _on_tick(t: int) -> void:
 	if clip.has("aim") and t == int(clip["aim"][0]) and player != null and not passive:
 		aim = clampf((player.position.x - _x0) * float(facing) / PX_PER_M - float(clip["aim"][1]), float(clip["aim"][2]), float(clip["aim"][3]))
+	if clip.has("follow") and t == int(clip["follow"][0]) and player != null and not passive:
+		_spot()
 	for h: Dictionary in clip["hits"]:
 		if t == int(h["glint"][0]):
 			_fxat("glint", h)
@@ -287,23 +293,28 @@ func _think(on_beat: bool) -> void:
 		return
 	var d: float = _ahead()
 	if d < -0.25:
-		if d > -float(fight["behind"]["beici"]["max"]) and _ok("beici") and _rest <= 0 and _wait <= 0.0 and _rng.randf() < 0.6:
+		if phase == 1 and d > -float(fight["behind"]["beici"]["max"]) and _ok("beici") and _rest <= 0 and _wait <= 0.0 and _rng.randf() < 0.6:
 			_act("beici", float(fight["behind"]["beici"]["cd"]))
 			return
 		_face_about()
 		return
-	if phase == 1 and _pestered():
-		_pester.clear()                          # 被按着砍了好几刀：抽身，退开了接着飞刃；刚抽过身就顶着刀跳三步
-		if _can("zhuanli", d):
-			_phrase = [["fangxian|hejian", 1]]
-			_act("zhuanli")
+	d = maxf(d, 0.0)                             # 差一点点站在她身子里：当他就在跟前
+	if _pestered():                              # 被按着砍了好几刀：抽身，退开了再杀回来；刚抽过身、没地方退就顶着刀接着打
+		_pester.clear()
+		if _can("zhuanli" if phase == 1 else "tuo", d):
+			if phase == 1:
+				_phrase = [["fangxian|hejian", 1]]
+				_act("zhuanli")
+			else:
+				_phrase = [["fangchui|zhuicai", 0], ["hejian3", 2]]
+				_slip_away()
 			return
 		if _wait <= 0.0:
 			_rest = 0
-			_phrase = [["sanbu", 2]]
+			_phrase = [["sanbu" if phase == 1 else "hejian3", 2]]
 	if not on_beat or _rest > 0 or _wait > 0.0:
 		return
-	if not player.is_on_floor() and (ground_y - player.position.y) > 20.0 and d < float(fight["air"]["tiaokong"]["max"]) and _ok("tiaokong"):
+	if phase == 1 and not player.is_on_floor() and (ground_y - player.position.y) > 20.0 and d < float(fight["air"]["tiaokong"]["max"]) and _ok("tiaokong"):
 		_act("tiaokong", float(fight["air"]["tiaokong"]["cd"]))
 		return
 	if _phrase.is_empty():
@@ -312,13 +323,21 @@ func _think(on_beat: bool) -> void:
 		var q: Array = _phrase.pop_front()
 		for m: String in str(q[0]).split("|"):
 			if _can(m, d):
-				_act(m)
+				match m:
+					"tuo":
+						_slip_away()
+					"jin":
+						_glide(_gap(d))
+					_:
+						_act(m)
 				_rest = int(q[1])
 				return
-	if d > NEAR + 0.5:
-		_glide(d - NEAR)
+	if d > NEAR + 0.5 and _gap(d) > 0.5:
+		_glide(_gap(d))
 	elif _room(1) < 3.4:
 		_slip_away()
+	else:
+		_glide(minf(_room(1) - 0.5, 4.0))        # 这会儿什么都出不了：从他身边滑过去，不站着发呆
 
 
 ## 挑一句：头一招够得着的里面按份量挑，刚打过的那句少挑。
@@ -346,8 +365,39 @@ func _pick(d: float) -> Array:
 ## 这一招现在能不能出：远近、前后有没有地方、主角这会儿应付得来应付不来。
 func _can(m: String, d: float) -> bool:
 	var r: Dictionary = fight["moves"][m]
-	return d >= float(r["min"]) and d <= float(r["max"]) and _ok(m) and _fair(m) \
-		and _room(1) >= float(r.get("room", 0.0)) and _room(-1) >= float(r.get("back", 0.0))
+	if d < float(r["min"]) or d > float(r["max"]) or not _ok(m) or _room(-1) < float(r.get("back", 0.0)):
+		return false
+	if m == "tuo":
+		return true
+	if m == "jin":
+		return _gap(d) > 0.6
+	if not _fair(m):
+		return false
+	var c: Dictionary = Data.J["clips"][m]
+	if c.has("near"):
+		return _form(m, d) != ""
+	if c.has("scale"):                           # 步子会照远近放大缩小的招，按这一次真要走多远算
+		return _room(1) >= _far(c) * _reach(m) + 0.3
+	return _room(1) >= float(r.get("room", 0.0))
+
+
+## 滑到主角跟前要滑多远。他缩在墙角的话少滑一点，给自己留出迈步的地方。
+func _gap(d: float) -> float:
+	return minf(d - NEAR, _room(1) - 1.4)
+
+
+## 有小步版的招，这会儿该用哪一版：离得远、前面也空就迈大步，不然走小步；都不合适就是空的。
+func _form(m: String, d: float, t: int = 0) -> String:
+	var near: Array = Data.J["clips"][m]["near"]
+	if d >= float(near[2 if t > 0 else 1]) and _room(1) >= _left(m, t) + 0.1:
+		return m
+	return str(near[0]) if d <= float(near[3]) and _room(1) >= _left(str(near[0]), t) + 0.1 else ""
+
+
+## 这段动作从第 t 格往后还要往前走多少米（负的 = 往后）。
+func _left(name: String, t: int) -> float:
+	var r: PackedFloat32Array = Data.J["clips"][name]["root"]
+	return r[r.size() - 1] - r[t]
 
 
 func _ok(m: String) -> bool:
@@ -400,7 +450,28 @@ func _go(name: String, st: String, blend: String, flip: bool = false, k: float =
 
 func _act(m: String, cd: float = -1.0) -> void:
 	_cd[m] = cd if cd >= 0.0 else float(fight["moves"][m].get("cd", 0.0))
-	_go(m, "act", "default", false, _reach(m))
+	var form: String = _form(m, maxf(_ahead(), 0.0)) if Data.J["clips"][m].has("near") else m
+	_go(form if form != "" else m, "act", "default", false, _reach(m))
+
+
+## 圆舞起转那一格看一眼他在哪（跳舞的人转圈都要找准一个点）：他闪到背后去了，就只转半圈、面朝他接着打；
+## 远近变了，后两步就换个大小。几个版本到这一格为止一模一样，换过去看不出来。
+func _spot() -> void:
+	var t: int = _tick()
+	var d: float = _ahead()
+	var form: String = ""
+	if d < -0.25:
+		var about: String = str(clip["follow"][1])
+		if d > -3.0 and _room(-1) >= -_left(about, t) + 0.1:
+			form = about
+	else:
+		form = _form(str(clip["name"]).trim_suffix("_jin"), maxf(d, 0.0), t)
+	if form == "" or form == str(clip["name"]):
+		return
+	clip = Data.J["clips"][form]
+	_x0 = px - float(facing) * _root(tf) * PX_PER_M
+	since = 0.0
+	cuts.append([false, 8])
 
 
 ## 会往前走的招，照出招那一刻主角站在哪，把步子放大缩小一点，刃正好从那儿过。之后主角挪开了，她不追。
@@ -556,7 +627,6 @@ func _far(c: Dictionary) -> float:
 	return maxf(r[r.size() - 1], 0.1)
 
 
-
 func _tick() -> int:
 	return clampi(int(tf + 0.0001), 0, int(clip["n"]) - 1)
 
@@ -608,4 +678,5 @@ func _fxq(n: String, dx: float, z: float, more: Dictionary = {}) -> void:
 
 
 func _fxat(n: String, h: Dictionary) -> void:
-	_fxq(n, float(h["glint"][1]) + (aim if bool(h.get("abs", false)) else 0.0), float(h["glint"][2]), {"red": h["kind"] != "gold"})
+	_fxq(n, float(h["glint"][1]) + (aim if bool(h.get("abs", false)) else 0.0), float(h["glint"][2]),
+		{"red": h["kind"] != "gold", "on": str(h["glint"][3])})

@@ -4,8 +4,12 @@ extends Node
 ##   dodge   只靠影穿躲（看见预警、刃快到了就按），不还手；看每一招挨不挨打
 ##   parry   能架的架，不能架的影穿；不还手
 ##   fight   又架又躲又还手，打到有人死
+##   jump    和 dodge 一样，但没事就在她跟前跳（逼她挑空）
 ##   far     和 dodge 一样，但老想离她四五米远（逼她出远的招）
 ##   seal    故意让她抓一次，看封着的时候她公不公平、砍三下抢不抢得回来
+##   后面再写：
+##   film 目录 从第几次 到第几次 [0,3,6,10]   换动作以后隔这么多格各存一张图（要 xvfb 真渲染；第几次照 log 印的号）
+##   p2 直接从二阶段打起；jia 能架的都架；log 印出招流水；pop 印哪一格身子一跳；kong 印哪几刀砍空了、差多少
 ##   idle    站着不动：每一招都该打得到人（不然那一招是空的）
 ##   greedy  只管贴脸乱砍，不躲：应该打不过
 
@@ -23,8 +27,15 @@ var _act: float = 0.0
 var _limit: int = 60 * 60 * 3
 var _seed: int = 1
 var _was: String = ""
-var _before: String = ""
 var _ser: int = 0
+var _side: int = 0
+var _no: int = 0                             # 第几次换动作（转圈半路转过来、换大小步也算一次）
+var _before: String = ""
+var _sealed_at: int = -300
+var _still: int = 0                          # 她站着没动静多少格了
+var _dull: Array = [0, ""]                   # 最久一次，和当时的情形
+var _live: Dictionary = {}                   # 正在过的这一刀：离他最近差多少米、当时他在哪、是不是还在无敌
+var _miss: Array = []
 var _line: Array = []                        # 她换动作的流水账（第几秒 哪段 朝向 主角在她面前几米 她在哪 还歇几拍）
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
@@ -48,6 +59,12 @@ func _start() -> void:
 	var p: CharacterBody2D = main.player
 	var b: Node2D = boss()
 	b._rng.seed = _seed * 100 + _round
+	if args.has("p2"):                       # 直接从二阶段打起
+		b.phase = 2
+		b.hp = b.max_hp * 0.5
+		b._idle()
+		b.state = "wait"
+	_sealed_at = -300
 	p.position = Vector2(main.room.oil.X0_PX + 8.0 * 34.285714, 329.0)
 	p.stage = 0
 	p.hp = 3
@@ -76,12 +93,21 @@ func _physics_process(_d: float) -> void:
 		if kind != "fight" and kind != "greedy":
 			p.hp = 3                         # 只数挨了几下，不让他死
 	_hp0 = p.hp
-	if b.clip["name"] != _was or b._serial != _ser:
+	if b._serial != _ser or b.clip["name"] != _was or b.facing != _side:
 		_before = _was
 		_was = b.clip["name"]
 		_ser = b._serial
-		_line.append("%.1f %s%s d%.1f x%.1f r%d" % [_t / 60.0, _was, "<" if b.facing < 0 else ">", b._ahead(), b.oil_x(), b._rest])
-	if kind == "seal" and b.sealed == "" and b.state == "idle" and b.phase == 1:
+		_side = b.facing
+		_no += 1
+		_line.append("%d) %.1f %s%s d%.1f x%.1f r%d" % [_no, _t / 60.0, _was, "<" if b.facing < 0 else ">", b._ahead(), b.oil_x(), b._rest])
+	if args.has("kong"):
+		_near(b, p)
+	_still = _still + 1 if b.state == "idle" else 0
+	if _still > int(_dull[0]):
+		_dull = [_still, "第 %.0f 秒 主角在她面前 %.1f 米，她在 %.1f" % [_t / 60.0, b._ahead(), b.oil_x()]]
+	if b.sealed != "":
+		_sealed_at = _t
+	if kind == "seal" and b.sealed == "" and b.state == "idle" and b.phase == 1 and _t - _sealed_at > 300:
 		b._phrase = [["yaowu", 2]]               # 逼她邀舞
 		b._cd.erase("yaowu")
 	_play(b, p)
@@ -98,6 +124,29 @@ func _physics_process(_d: float) -> void:
 			_again()
 
 
+## 每一刀过去的时候离他最近差多少（0 = 碰着了；挨过打还在无敌、或者正影穿的，另外标出来）。
+func _near(b: Node2D, p: CharacterBody2D) -> void:
+	var now: Array = b.active_attacks()
+	var id: String = "%s-%s" % [b.clip["name"], str(now[0]["id"]).get_slice("-", 2)] if not now.is_empty() else ""
+	if not _live.is_empty() and id != _live["id"]:
+		_miss.append("%s d%.1f 差%.2f%s" % [_live["id"], _live["d"], _live["gap"], _live["why"]])
+		_live = {}
+	if id == "":
+		return
+	if _live.is_empty():
+		_live = {"id": id, "gap": 99.0, "d": b._ahead(), "why": ""}
+	var me: Rect2 = p.hurt_rect()
+	for a: Dictionary in now:
+		var r: Rect2 = a["rect"]
+		var dx: float = maxf(maxf(r.position.x - me.end.x, me.position.x - r.end.x), 0.0)
+		var dy: float = maxf(maxf(r.position.y - me.end.y, me.position.y - r.end.y), 0.0)
+		_live["gap"] = minf(float(_live["gap"]), Vector2(dx, dy).length() / 34.285714)
+	if p._dodge_t >= 0.0:
+		_live["why"] = " 影穿"
+	elif p._invuln > 0.0:
+		_live["why"] = " 无敌"
+
+
 ## 画面上身子有没有一跳：头、胸、胯、手、脚、刃尖，这一格走的比前后两格都多出一大截就记下来。
 const WATCH: Array[String] = ["head", "chest", "hips", "hand_R", "hand_L", "foot_R", "foot_L"]
 var _p1: Array = []
@@ -109,6 +158,8 @@ var _pops: Dictionary = {}
 
 
 func _process(_d: float) -> void:
+	if boss() != null:
+		_filming(boss())
 	var v: Node2D = main.room.oil.crane_view if main.room != null and main.room.oil != null else null
 	if v == null or v.pose == null or Engine.time_scale < 1.0:
 		_p1 = []
@@ -147,6 +198,41 @@ func _process(_d: float) -> void:
 	_tag1 = tag
 
 
+var _film: Array = []                        # [第几格存, 文件名]
+var _cuts: int = 0
+
+
+## 换动作的那几格存图，看接得顺不顺。
+func _filming(b: Node2D) -> void:
+	var i: int = args.find("film")
+	if i < 0:
+		return
+	RenderingServer.render_loop_enabled = false
+	if _t > 1 and _film.is_empty() and _cuts != _no:
+		_cuts = _no
+		if _no >= int(args[i + 2]) and _no <= int(args[i + 3]):
+			var steps: String = str(args[i + 4]) if args.size() > i + 4 and str(args[i + 4]).contains(",") else "0,3,6,10"
+			for k: String in steps.split(","):
+				_film.append([_t + int(k), "%03d_%s_%s_%03d" % [_no, _before, _was, int(k)]])
+	if _film.is_empty() and _no > int(args[i + 3]):          # 要的都拍完了
+		get_tree().quit()
+	if not _film.is_empty() and _t >= int(_film[0][0]):
+		_snap.call_deferred(str(args[i + 1]).path_join(str(_film.pop_front()[1]) + ".jpg"))
+
+
+func _snap(path: String) -> void:
+	for n: Node in main.room.oil.crane_view.figure.find_children("*", "Node3D", true, false):
+		(n as Node3D).force_update_transform()        # 抢在引擎自己更新之前截图，不推一把 3D 那边还是上一格的
+	RenderingServer.force_draw(false)
+	RenderingServer.force_draw(false)
+	var img: Image = get_viewport().get_texture().get_image()
+	var v: Node2D = main.room.oil.crane_view
+	var c: Vector2 = v._s(boss().shown_x(), 1.5)
+	var w: Vector2i = Vector2i(860, 660)
+	var at: Vector2i = Vector2i(clampi(int(c.x) - w.x / 2, 0, img.get_width() - w.x), clampi(int(c.y) - w.y / 2, 0, img.get_height() - w.y))
+	img.get_region(Rect2i(at, w)).save_jpg(path, 0.9)
+
+
 func _strike(b: Node2D) -> String:
 	for h: Dictionary in b.clip["hits"]:
 		if b.tf >= float(h["win"][0]) and b.tf < float(h["win"][1]) + 2.0:
@@ -162,6 +248,9 @@ func _report() -> void:
 			print("[bot] 一跳 ", k, " ", _pops[k])
 	if args.has("log"):
 		print("[bot] 流水 ", " | ".join(_line))
+	if args.has("kong"):
+		print("[bot] 每一刀 ", " | ".join(_miss))
+	print("[bot] 她站着最久 %.1f 秒（%s）%s" % [int(_dull[0]) / 60.0, _dull[1], "  ← 太久，有漏洞" if int(_dull[0]) > 260 else ""])
 	print("[bot] 出过的刀 ", _seen)
 	print("[bot] 打中人的 ", _hurt)
 	get_tree().quit()
@@ -238,6 +327,12 @@ func _defend(b: Node2D, p: CharacterBody2D) -> void:
 				p.ai_axis = signf(d)
 		elif kind == "seal":
 			_close(b, p, 2.0)
+			if absf(b.px - p.position.x) < 1.5 * 34.285714:
+				p.ai_axis = -signf(b.px - p.position.x)
+		elif kind == "jump":
+			_close(b, p, 1.6)
+			if p.is_on_floor() and _t % 50 == 0:
+				p.do_jump()
 		elif kind != "fight":
 			_close(b, p, 1.6)
 		return
@@ -245,7 +340,7 @@ func _defend(b: Node2D, p: CharacterBody2D) -> void:
 	var eta: int = int(e[0])
 	if kind == "seal" and h["kind"] == "grab" and b.sealed == "":
 		return                                   # 送上去给她抓
-	var can_parry: bool = (kind == "parry" or kind == "fight" or kind == "seal") and h["kind"] == "gold" and b.sealed != "parry"
+	var can_parry: bool = (kind == "parry" or kind == "fight" or kind == "seal" or args.has("jia")) and h["kind"] == "gold" and b.sealed != "parry"
 	if can_parry:
 		if eta <= 4 and not p.swinging:
 			p._set_facing(1 if b._side_of(h) >= p.position.x else -1)

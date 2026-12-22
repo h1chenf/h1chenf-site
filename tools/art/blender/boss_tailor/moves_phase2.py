@@ -154,6 +154,7 @@ def hejian3(b):
     )
     m.key(134, open=3, yaw=346, lean=30, pel=(4.46, 0, 1.04), torso=(18, 0, 4), gripR=(0.74, -0.04, -0.15), thR=-8)
     m.key(152, open=3, yaw=344, lean=26, pel=(4.42, 0, 1.08), torso=(16, 0, 2), gripR=(0.74, -0.04, -0.17), thR=-10)
+    m.key(152, nR=wheel(4)).key(169, nR=wheel(-32))  # 大剪从身前拖到身后：往镜头这边歪着拖过去，尖不扎地、不穿腿
     m.key(
         186,
         yaw=330,
@@ -179,7 +180,8 @@ def hejian3(b):
         .step(108, 1.42, -0.20, 300, lift=0.05)
         .plant(117)
         .step(125, 5.04, -0.12, 360, lift=0.14)
-        .plant(190)
+        .plant(171)
+        .step(186, 4.70, -0.08, 330, lift=0.05)
     )
     m.feet["L"] = (
         Feet(*LF)
@@ -188,8 +190,8 @@ def hejian3(b):
         .orbit(78, 2.52, 0.10, (1.56, -0.12), 180, y, 346, lift=0.06, r_mid=0.62)
         .plant(118)
         .slide(136, 3.42, 0.12, 350)
-        .plant(160)
-        .step(182, 4.40, 0.10, 380, lift=0.05)
+        .plant(154)
+        .step(170, 4.40, 0.10, 380, lift=0.05)
     )
     m.props = lambda t: dict(threads=[held(m, t)] if t < 9 else [])
     m.stop(40, 4).stop(80, 3).stop(126, 7)

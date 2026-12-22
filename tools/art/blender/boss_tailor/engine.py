@@ -211,6 +211,7 @@ class Body:
         st["wrist"] = {sd: head[i["hand_" + sd]].copy() for sd in "RL"}
         st["roll"] = {sd: (out_arm[sd]["twist"], unit(out_arm[sd]["W"] - out_arm[sd]["E"])) for sd in "RL"}
         st["pole"] = {sd: out_arm[sd]["pole"] for sd in "RL"}
+        st["fp"] = {sd: out_arm[sd]["fp"] for sd in "RL"}
         return st
 
     def _arm(self, c, sd, base, Rc, Gs, h):
@@ -235,6 +236,16 @@ class Body:
             fp = (
                 unit(fp + bias * 0.42 * smooth((abs(cc) - 0.45) / 0.4)) if np.linalg.norm(fp) + abs(cc) > 0.05 else fp
             )  # 刃顺着小臂时，掌心朝里（人手自然的样子），免得手翻过去
+            f0 = c.get("palm0_" + sd)
+            if (
+                f0 is not None and np.linalg.norm(fp) > 1e-6
+            ):  # 刃和小臂快成一条线时手掌朝哪定不准：接着上一格，一格最多翻 30 度
+                q0 = Rc @ f0
+                q0 = q0 - d * (q0 @ d)
+                if np.linalg.norm(q0) > 0.05:
+                    q0, fp = unit(q0), unit(fp - d * (fp @ d))
+                    g = math.degrees(math.atan2(np.cross(q0, fp) @ d, q0 @ fp))
+                    fp = rot(d, float(np.clip(g, -30, 30))) @ q0
             tl = float(np.clip(math.degrees(math.asin(cc)) * 0.80, -26, 58))
             f = unit(fp * math.cos(math.radians(tl)) + d * math.sin(math.radians(tl)))
             zz = unit(d - f * (d @ f))
@@ -304,6 +315,7 @@ class Body:
         F = rot(ax, math.degrees(tw) * 0.5) @ F
         return dict(
             pole=Rc.T @ pole,
+            fp=Rc.T @ fp,
             Rcl=Rcl,
             uarm_=U,
             farm_=F,
@@ -381,6 +393,7 @@ class Move:
         self.geom = self.r.geom
         self.notes = []
         self.props = None
+        self.turn = None  # about() 用：(第 t 格多转多少度, 绕着哪一点)
         D = dict(
             yaw=0.0,
             lean=0.0,
@@ -435,7 +448,7 @@ class Move:
         return self
 
     def yawf(self, t):
-        return float(soften(self.c["yaw"], t, self.SIG["turn"]))
+        return float(soften(self.c["yaw"], t, self.SIG["turn"])) + (self.turn[0](t) if self.turn else 0.0)
 
     def stop(self, t, hold, slope=0.10):
         """砍中顿一下：第 t tick 停 hold 个 tick，停的时候仍以 slope 的速度往前蹭，衣摆照飘。"""
@@ -444,6 +457,65 @@ class Move:
 
     def breath(self, t0, t1, bend=1.2, dz=0.006, period=72.0):
         self.br.append((float(t0), float(t1), bend, dz, period))
+        return self
+
+    def shorter(self, k):
+        """同一招走小步：胯往前走的路缩到 k 倍，每只脚踩下去的地方跟着往回挪，脚照样踩实不打滑。
+        主角贴着她、或者前面没地方了，用这个版本，她就不会从人身上穿过去。排完招、build() 之前调。"""
+        go = self.c["pel"]
+        lose = lambda t: (1 - k) * float(go(t)[0])
+        for f in self.feet.values():
+            still = ("plant", "slide")
+            at = [0.0] * (len(f.segs) + 1)  # 每个落脚点：踩着的那一段的正中间，少走了多少
+            for j in range(len(at)):
+                t0 = (
+                    f.segs[j - 1]["t0"] if j and f.segs[j - 1]["kind"] in still else (f.segs[j - 1]["t1"] if j else 0.0)
+                )
+                t1 = (
+                    f.segs[j]["t1"]
+                    if j < len(f.segs) and f.segs[j]["kind"] in still
+                    else (f.segs[j - 1]["t1"] if j else 0.0)
+                )
+                at[j] = lose((t0 + min(t1, self.n)) / 2)
+            for j in range(1, len(f.segs)):  # 连着踩住不动的几段算同一个落脚点
+                if f.segs[j - 1]["kind"] == "plant":
+                    at[j] = at[j - 1]
+            for j, sg in enumerate(f.segs):
+                x, y, w = sg["a"]
+                sg["a"] = (x - at[j], y, w)
+                x, y, w = sg["b"]
+                sg["b"] = (x - (at[j] if sg["kind"] == "plant" else at[j + 1]), y, w)
+                mid = (at[j] + at[j + 1]) / 2
+                for q in ("via", "center"):
+                    if sg.get(q) is not None:
+                        sg[q] = (sg[q][0] - mid, sg[q][1])
+        self.keys["pel"] = [(q[0], (q[1][0] * k, *q[1][1:]), *q[2:]) for q in self.keys["pel"]]
+        self.c["pel"] = Curve(self.keys["pel"])
+        return self
+
+    def about(self, t0, t1):
+        """中间转整圈的招，改成只转半圈：从第 t0 格起慢下来，到第 t1 格正好面朝原来的身后，后面的全部跟着掉头。
+        绕着那会儿踩实的轴脚转。排完招、build() 之前调（要走小步的，先 shorter）。"""
+        half = lambda t: -180.0 * smooth((t - t0) / (t1 - t0))
+        axis = next(
+            q for f in self.feet.values() for q in f.segs if q["kind"] == "plant" and q.get("yawf") and q["t1"] > t0
+        )
+        px, py = axis["a"][:2]
+        back = lambda q: (2 * px - q[0], 2 * py - q[1], q[2] - 180.0)
+        mid = (t0 + t1) / 2
+        for f in self.feet.values():
+            for j, sg in enumerate(f.segs):
+                if sg is axis:
+                    continue
+                if j and f.segs[j - 1] is axis:  # 轴脚拧到头，从那个朝向接着迈
+                    sg["a"] = (px, py, sg["a"][2] + half(sg["t0"]))
+                elif sg["t0"] >= mid:
+                    sg["a"] = back(sg["a"])
+                if sg["t1"] >= mid:
+                    sg["b"] = back(sg["b"])
+                if sg["kind"] == "orbit":
+                    sg["center"], sg["turn"] = (px, py), sg["turn"] - 180.0
+        self.turn = (half, np.array([px, py, 0.0]))
         return self
 
     LOOK3 = 26.0  # 脸往镜头这边让多少度：侧视图里不让就只看得见头发
@@ -520,6 +592,9 @@ class Move:
         d = u * math.cos(a) + v * math.sin(a)
         w = float(np.interp(t, np.arange(len(self.edg[sd])), self.edg[sd]))
         e = rot(d, 180 * w + g("edge" + sd, 1.0)) @ np.cross(n, d)
+        if self.turn:
+            q = rz(self.turn[0](t))
+            d, e, n = q @ d, q @ e, q @ n
         return d, e, n
 
     def _edges(self):
@@ -565,6 +640,11 @@ class Move:
         g = lambda k, sg=0.0, lag=0.0: soften(c[k], t - lag, sg)
         pel = np.asarray(g("pel", S["pel"])) + dpel
         R = self._R(lambda k: g(k, S["turn"]))
+        look = np.array(g("look", 1.0, self.LAG["look"]), float)
+        if self.turn:
+            q, P = rz(self.turn[0](t)), self.turn[1]
+            pel, R = P + q @ (pel - P), q @ R
+            look[0] += self.turn[0](t)
         bst = np.array(g("torso", S["torso"], self.LAG["torso"]), float)
         br = self._breath(t)
         bst[0] += br[0]
@@ -577,7 +657,7 @@ class Move:
             bend=bst[0],
             side=bst[1],
             twist=bst[2],
-            look=self._look(g("look", 1.0, self.LAG["look"])),
+            look=self._look(look),
             neck=g("neck", 1.0),
             tiltH=g("tiltH", 1.0),
             hand={},
@@ -855,7 +935,8 @@ class Move:
         for k, t in enumerate(W):
             c = cs[k]
             if out:
-                c["pole0_R"], c["pole0_L"] = out[-1]["pole"]["R"], out[-1]["pole"]["L"]
+                for sd in "RL":
+                    c["pole0_" + sd], c["palm0_" + sd] = out[-1]["pole"][sd], out[-1]["fp"][sd]
             st = self.b.solve(c)
             st["c"], st["t"] = c, float(t)
             if cl:

@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# 在云端试打裁缝：拼一份工程副本，用假人自检，或者真渲染存图。不碰 game/，也不装到用户电脑。
+#
+#   try.sh build                                  拼副本：游戏工程 + 烘好的数据 + 试打房间
+#   try.sh sync                                   只把这里改过的脚本拷进副本
+#   try.sh bot   假人 [几局] [种子] [log pop jia p2]  不开窗口打一遍（假人有哪几种见 game/zz_test/tailor_bot.gd）
+#   try.sh shots 目录 招:tick,tick:距离:阶段 …      把某一招的某几格渲出来
+#   try.sh film  目录 从 到 假人 [种子] [0,3,6,10] [p2 jia]
+#                                                 从第几次到第几次换动作（号照 bot … log 印的），换完隔这么多格各存一张
+#   try.sh test                                   游戏原有的几条自检，一起跑
+#
+# 环境变量：TAILOR_OUT（烘好的数据，见 bake_game.py）、GODOT、PLAY（副本放哪）、
+#           BASE（拿哪份游戏工程当底，不写就是仓库的 game/；要带新手感 feel/ 的那一版，也就是和用户电脑上一样的）
+set -euo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"
+REPO="$(cd "$HERE/../../../.." && pwd)"
+BASE="${BASE:-$REPO/game}"
+PLAY="${PLAY:-/tmp/taper_play}"
+GODOT="${GODOT:-godot}"
+
+sync_scripts() {
+  cp "$HERE"/game/boss/tailor/*.gd "$HERE"/game/boss/tailor/*.gdshader "$PLAY/boss/tailor/"
+  cp "$HERE"/game/zz_test/*.gd "$PLAY/zz_test/"
+  cp "$TAILOR_OUT"/game/tailor* "$PLAY/boss/tailor/data/"
+}
+
+quiet() { grep -v 'Godot Engine\|OpenGL\|V-Sync\|^$' || true; }
+
+headless() { (cd "$PLAY" && timeout 170 "$GODOT" --headless --path . --fixed-fps 60 -- "$@" 2>&1 | quiet); }
+
+screen() {
+  (cd "$PLAY" && timeout 170 xvfb-run -a -s "-screen 0 1920x1080x24" "$GODOT" --path . --audio-driver Dummy \
+    --rendering-driver opengl3 --fixed-fps 60 -- "$@" 2>&1 | quiet)
+}
+
+cmd="${1:-}"
+shift || true
+case "$cmd" in
+  build)
+    [ -f "$BASE/feel/body.gd" ] || { echo "$BASE 里没有新手感（feel/），裁缝靠它挨打，换一份底"; exit 1; }
+    mkdir -p "$PLAY"
+    cp -r "$BASE/." "$PLAY/"
+    python3 "$HERE/patch_game.py" "$PLAY" --test
+    mkdir -p "$PLAY/boss/tailor/data"
+    touch "$PLAY/boss/tailor/data/.gdignore"
+    sync_scripts
+    (cd "$PLAY" && "$GODOT" --headless --path . --import 2>&1 | quiet | tail -3)
+    ;;
+  sync) sync_scripts ;;
+  bot) headless --tailor "$@" ;;
+  shots) mkdir -p "$1"; screen --tailor shots "$@" ;;
+  film)
+    mkdir -p "$1"
+    screen --tailor "$4" 1 "${5:-1}" film "$1" "$2" "$3" "${@:6}"
+    ;;
+  test)
+    for t in selftest skilltest feeltest locotest; do
+      (cd "$PLAY" && "$GODOT" --headless --path . $([ $t = feeltest ] && echo --fixed-fps 60) -- "--$t" 2>&1 | quiet | tail -1 | sed "s/^/$t：/") &
+    done
+    wait
+    ;;
+  *) sed -n '2,14p' "$0" ;;
+esac

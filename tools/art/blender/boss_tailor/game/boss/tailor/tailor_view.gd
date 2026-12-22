@@ -77,6 +77,7 @@ func layout(clip_y: float) -> void:
 	m.set_shader_parameter("dissolve", foe.melt)
 	m.set_shader_parameter("top_y", foot.y - 2.7 * _ppm)
 	m.set_shader_parameter("bot_y", foot.y)
+	m.set_shader_parameter("ground_y", foot.y + 0.03 * _ppm)
 	var r: ShaderMaterial = refl.material
 	r.set_shader_parameter("foot_y", foot.y)
 	r.set_shader_parameter("clip_y", clip_y)
@@ -102,6 +103,8 @@ func _pose_now() -> void:
 				pose.flip()
 			pose.hand_over(foe.clip, f, gone)
 			_blend = clampf(pose.far / 0.15, _blend, maxf(_blend * 1.9, 9.0))
+			if foe.clip.has("let"):
+				_blend = minf(_blend, float(foe.clip["let"]))
 	_fresh = false
 	var u: float = clampf(foe.since / maxf(_blend, 1.0), 0.0, 1.0)
 	pose.take(foe.clip, f, gone, 1.0 - u * u * (3.0 - 2.0 * u), foe.aim)
@@ -134,7 +137,7 @@ func _shine() -> void:
 	var c: Color = GOLD if str(h.get("kind", "gold")) == "gold" else RED
 	var src: String = {"body": "RL", "hands": ""}.get(h.get("src", ""), h.get("src", ""))
 	for i: int in range(2):
-		figure.glint(i, foe.warn() * 0.45 if src.contains("RL"[i]) else 0.0, c)
+		figure.glint(i, foe.warn() * 0.30 if src.contains("RL"[i]) else 0.0, c)
 
 
 func _process(delta: float) -> void:
@@ -146,23 +149,26 @@ func _process(delta: float) -> void:
 	_marks = _marks.filter(func(g: Dictionary) -> bool: return float(g["age"]) < 0.42)
 	if not _fall.is_empty():
 		_fall["t"] += delta * 60.0
-		if float(_fall["t"]) < FALL and float(_fall["z"]) > 0.04:
+		if float(_fall["z"]) <= 0.04:                 # 落地：顺势躺平
+			var flat: float = PI * (roundf(float(_fall["a"]) / PI - 0.5) + 0.5)
+			_fall["a"] = lerpf(float(_fall["a"]), flat, 1.0 - exp(-delta * 26.0))
+		elif float(_fall["t"]) < FALL:
 			_fall["vz"] -= 14.0 * delta
 			_fall["x"] += float(_fall["vx"]) * delta
 			_fall["z"] = maxf(float(_fall["z"]) + float(_fall["vz"]) * delta, 0.04)
 			_fall["a"] += float(_fall["w"]) * delta
 			if float(_fall["z"]) <= 0.04:
-				_fall["a"] = -PI * 0.5 + 0.06          # 落地躺平
 				_burst(float(_fall["x"]), 0.03, 8, 1.6, false, 0.0, 0.6, 0.013)
 
 
 func _spawn(e: Dictionary) -> void:
 	match str(e["n"]):
 		"glint":
-			_marks.append({"x": float(e["x"]), "z": float(e["z"]), "age": 0.0, "c": RED if bool(e.get("red", false)) else GOLD})
+			_marks.append({"x": float(e["x"]), "z": float(e["z"]), "age": 0.0, "c": RED if bool(e.get("red", false)) else GOLD, "on": e.get("on", "")})
 		"drop":
 			var o: Vector3 = pose.blade[0].origin
-			_fall = {"t": 0.0, "x": foe.shown_x() + o.x * float(foe.facing), "z": maxf(o.y, 0.3), "a": 0.0, "vx": -1.2 * float(foe.facing), "vz": 2.6, "w": 16.0}
+			var y: Vector3 = pose.blade[0].basis.y
+			_fall = {"t": 0.0, "x": foe.shown_x() + o.x * float(foe.facing), "z": maxf(o.y, 0.3), "a": atan2(-y.x, y.y), "vx": -1.2 * float(foe.facing), "vz": 2.6, "w": 16.0}
 			_burst(float(_fall["x"]), float(_fall["z"]), 10, 2.4, false, 0.0, 0.8, 0.012)
 		"snip":
 			_burst(float(e["x"]), float(e["z"]), 10, 1.4, true, 0.0, 0.8, 0.012)
@@ -184,7 +190,12 @@ func _draw_back() -> void:
 		from = foe.shown_x() - face * float(c["root"][clampi(int(foe.tf), 0, int(c["n"]) - 1)])
 	for l: Dictionary in Data.lines(c, int(foe.tf)):
 		var pts: PackedVector2Array = PackedVector2Array()
-		for q: Vector2 in l["pts"]:
+		for i: int in range(l["pts"].size()):
+			var q: Vector2 = l["pts"][i]
+			if int(l["tie"][i]) > 0:                 # 系在手上、刃上的线头，手和刃这会儿真在哪就画到哪
+				var at: Vector3 = pose.tied(int(l["tie"][i]), l["spot"][i])
+				pts.append(_s(foe.shown_x() + face * at.x, at.y))
+				continue
 			var x: float = q.x
 			if foe.aim != 0.0:
 				x += foe.aim * (1.0 if bool(l["chalk"]) else Pose.drift(q.x - foe.gone()))
@@ -212,6 +223,11 @@ func _draw_front() -> void:
 		var c: Color = g["c"]
 		c.a = clampf(e * 1.3, 0.0, 1.0)
 		var p: Vector2 = _s(float(g["x"]), float(g["z"]))
+		var k: int = "RLO".find(str(g["on"])) if str(g["on"]) != "" else -1
+		if k >= 0:                                   # 亮在刃尖（合剪亮在铆钉）上，跟着刃走
+			var t: Transform3D = pose.blade[k % 2]
+			var q: Vector3 = t.origin + (t.basis.y.normalized() * 0.95 * pose.blade_size[k % 2] if k < 2 else Vector3.ZERO)
+			p = _s(foe.shown_x() + float(foe.facing) * q.x, q.y)
 		var r: float = (0.12 + 0.26 * e) * _ppm
 		var w: float = maxf(0.014 * _ppm, 1.3)
 		front.draw_colored_polygon(PackedVector2Array([p + Vector2(-r, 0), p + Vector2(0, -w), p + Vector2(r, 0), p + Vector2(0, w)]), c)

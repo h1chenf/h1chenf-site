@@ -42,7 +42,7 @@ PLAYER = [
         "				continue\n",
     ),
     (
-        "	_stop = 0.0\n	_dodge_buf = 0.0\n	_parry_buf = 0.0\n	_end_move()\n	_dash_out = 0.0\n	_atk_buffer = 0.0\n",
+        "	crit_ready = false\n	_stop = 0.0\n",
         "before",
         '	sealed = ""                                 # 12-22 裁缝\n',
     ),
@@ -62,9 +62,12 @@ func _cut_off(what: String, again: bool) -> bool:
 
 
 ## 她碰到手了：自己动不了，由她摆位置，直到 let_go。
-func held_by(_by: Node) -> void:
+func held_by(by: Node) -> void:
+	_hit_by = by                               # 剪下去的时候，“是谁打的”要认她，不能还记着上一局那个
 	control_locked = true
 	_end_move()
+	_leave_loco()
+	loco.ask = 0
 	_dodge_t = -1.0
 	_parry_t = -1.0
 	_dodge_buf = 0.0
@@ -98,7 +101,7 @@ ROOMS_TEST = [
         '	"canting": {\n',
         "before",
         '	"tailor_test": {                             # 12-22 裁缝：云端试打用，不给用户装\n'
-        '		"name": "试打裁缝", "x0": 4640.0, "x1": 5420.0, "cap_x": 5040.0,\n'
+        '		"name": "试打裁缝", "x0": 4707.0, "x1": 5375.0, "cap_x": 5040.0,\n'
         '		"cam_min": 4700.0, "cam_max": 4700.0, "cam_y": [30.0], "layers": [], "strips": false, "exits": [], "want": [],\n'
         '		"oil": true, "oil_x0": 4700.0, "oil_script": "res://zz_test/tailor_arena.gd",\n'
         "	},\n",

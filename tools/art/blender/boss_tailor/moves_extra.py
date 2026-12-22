@@ -1,11 +1,11 @@
-"""进游戏才用得上的几段：两套站架的循环、二阶段的滑行、二阶段被架开和瘫。
+"""进游戏才用得上的几段：两套站架的循环、二阶段的滑行、二阶段被架开和瘫，还有两套圆舞的小步版。
 
 姿势沿用已经发给用户看过的那几张（站架、被架开、瘫），这里只补成能循环、能接上的动作。
 """
 
 from engine import Move
-from moves_phase1 import LF, OPEN, RF, ready
-from moves_phase2 import CL, P1, RING, carry, held
+from moves_phase1 import LF, OPEN, RF, ready, sanbu
+from moves_phase2 import CL, P1, RING, carry, hejian3, held
 from taper_math import Curve, Feet, wheel
 
 BAR = 120  # 一小节三拍，两秒
@@ -248,4 +248,26 @@ def tan2(b):
     return m
 
 
-MOVES = dict(zhan1=zhan1, zhan2=zhan2, huaxing2=huaxing2, jia2=jia2, tan2=tan2)
+def near(move, name, k, about=None):
+    """同一招的小步版：主角贴着她、或者前面没地方时用，拍子和姿势一模一样，只是走得少。
+    about = (从第几格, 到第几格)：中间那一整圈只转半圈，后面两下打身后（主角闪到她背后去了）。"""
+
+    def f(b):
+        m = move(b).shorter(k)
+        m.name = name
+        return m.about(*about) if about else m
+
+    return f
+
+
+MOVES = dict(
+    zhan1=zhan1,
+    zhan2=zhan2,
+    huaxing2=huaxing2,
+    jia2=jia2,
+    tan2=tan2,
+    sanbu_jin=near(sanbu, "sanbu_jin", 0.30),
+    sanbu_hui=near(sanbu, "sanbu_hui", 0.30, (50, 80)),
+    hejian3_jin=near(hejian3, "hejian3_jin", 0.35),
+    hejian3_hui=near(hejian3, "hejian3_hui", 0.35, (50, 80)),
+)

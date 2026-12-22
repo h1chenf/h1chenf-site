@@ -87,10 +87,17 @@ static func lines(c: Dictionary, tick: int) -> Array:
 	k += 1
 	for i: int in range(n):
 		var pts: PackedVector2Array = PackedVector2Array()
+		var tie: PackedInt32Array = PackedInt32Array()      # 线头系在哪：0 没系着，1、2 右左手，3、4 右左脚，5、6 第一、二片刃
+		var spot: PackedVector3Array = PackedVector3Array()  # 在它自己的坐标里是哪一点
 		var m: int = int(L[k + 1])
 		pts.resize(m)
+		tie.resize(m)
+		spot.resize(m)
+		k += 2
 		for j: int in range(m):
-			pts[j] = Vector2(L[k + 2 + j * 2], L[k + 3 + j * 2])
-		out.append({"chalk": L[k] > 0.5, "pts": pts})
-		k += 2 + m * 2
+			pts[j] = Vector2(L[k], L[k + 1])
+			tie[j] = int(L[k + 2])
+			spot[j] = Vector3(L[k + 3], L[k + 4], L[k + 5])
+			k += 6
+		out.append({"chalk": L[k - 6 * m - 2] > 0.5, "pts": pts, "tie": tie, "spot": spot})
 	return out

@@ -20,8 +20,8 @@ func _ready() -> void:
 	foe_views = []
 	var t: Node2D = Tailor.new()
 	t.setup(X0_PX, GROUND_PX, 4.0)
-	t.arena_min_m = -8.6
-	t.arena_max_m = 9.6
+	t.arena_min_m = -8.2                     # 主角能走到的边再往里收 0.8 米：缩在墙角的人她也够得着
+	t.arena_max_m = 9.3
 	crane_target = t
 	crane_view = TailorView.new()
 	crane_view.foe = t
@@ -38,7 +38,8 @@ func step_camera(delta: float, snap: bool = false) -> void:
 	var gw: float = float(S["cam"]["view_w_game"])
 	var dw: float = float(S["cam"]["view_w_duel"])
 	var bx: float = crane_target.oil_x()
-	var vw: float = clampf(absf(hero_x - bx) + 7.0, VIEW_MIN, VIEW_MAX)
+	var top: float = (GROUND_PX - crane_target.hurt_rect().position.y) / PX_PER_M
+	var vw: float = clampf(maxf(absf(hero_x - bx) + 7.0, (top + 0.7) / 0.85 * 16.0 / 9.0), VIEW_MIN, VIEW_MAX)
 	var want: float = (gw - vw) / (gw - dw)
 	zoom_t = want if snap else lerpf(zoom_t, want, 1.0 - exp(-delta * 2.2))
 	vw = lerpf(gw, dw, zoom_t)

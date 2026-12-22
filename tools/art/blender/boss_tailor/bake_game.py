@@ -178,6 +178,23 @@ def settle(BL, wrist):
     return log
 
 
+def tied(p, body, blades, near=0.14):
+    """线头系在哪：离哪只手、哪只脚、哪片剪刃最近，就记在它身上（接动作时手挪到哪，线头跟到哪）。
+    返回 [系在哪, 在它自己坐标里的 x, y, z]：0 没系着，1、2 右左手，3、4 右左脚，5、6 第一、二片刃。"""
+    best = [near, [0, 0.0, 0.0, 0.0]]
+    for k, (at, R, tips) in enumerate(body):
+        d = min(np.linalg.norm(p - q) for q in tips)
+        if d < best[0]:
+            best = [d, [k + 1, *((C @ R @ C.T).T @ (C @ (p - at)))]]
+    for k, (at, o, M, s) in enumerate(blades):
+        if at >= 0:
+            v = M.T @ (p - o) / s
+            d = np.linalg.norm(v - [0, np.clip(v[1], -0.75, 1.0), 0]) * s
+            if d < best[0]:
+                best = [d, [k + 5, *v]]
+    return best[1]
+
+
 def clip(nm):
     from engine import Body, Rig, TIP_Y
     from fight_table import HITS
@@ -228,8 +245,15 @@ def clip(nm):
     lines = []
     for t in range(n):
         pr = m.props(t) if m.props else {}
-        L = [(0, q) for q in pr.get("threads", [])] + [(1, q) for q in pr.get("chalk", [])]
-        lines.append([(k, np.array([[p[0] - x0, p[2]] for p in q])) for k, q in L])
+        parts = [
+            (h[t, i[a + sd]], R[t, i[a + sd]], [h[t, i[b + sd]] for b in (a, *more)])
+            for a, more in (("hand_", ("idx3_", "thb3_", "mid2_")), ("foot_", ("toe_",)))
+            for sd in "RL"
+        ]
+        out = [
+            (0, [[p[0] - x0, p[2], *tied(np.array(p, float), parts, BL[t])] for p in q]) for q in pr.get("threads", [])
+        ]
+        lines.append(out + [(1, [[p[0] - x0, p[2], 0, 0, 0, 0] for p in q]) for q in pr.get("chalk", [])])
     # 挨打的框：身子、头、膝盖围出来的那一块，相对胯
     hurt = []
     for t in range(n):
@@ -253,6 +277,9 @@ def clip(nm):
                     at, o, M, s = BL[t]["RL".index(sd)]
                     if at >= 0:
                         out.append((o + M[:, 1] * 0.06 * s, o + M[:, 1] * TIP_Y * s))
+                    if at > 0 and not abs_:  # 抡过来的是整条小臂带着剪子：贴在她身上的人也躲不进刃的里圈
+                        arm = "RL"[at - 1]
+                        out.append((h[t, i["farm_" + arm]], o + M[:, 1] * 0.06 * s))
             elif src == "body":  # 人就是刀：从脚到剪尖一整条
                 pts = [h[t, i[k]] for k in ("foot_R", "hips", "chest", "head")]
                 out = list(zip(pts[:-1], pts[1:]))
@@ -286,7 +313,7 @@ def clip(nm):
         else:
             _, o, M, s = BL[t]["RL".index(at) if at in "RL" else 0]
             g = o + (M[:, 1] * 0.95 * s if at in "RL" else 0)
-        q["glint"] = [t, round(float(g[0] - root[t]), 3), round(float(g[2]), 3)]
+        q["glint"] = [t, round(float(g[0] - root[t]), 3), round(float(g[2]), 3), at[0]]
         hits.append(q)
     tip = np.array([[b[1] + b[2][:, 1] * TIP_Y * b[3] - [x0, 0, 0] for b in q] for q in BL])
     os.makedirs(GAME / "clips", exist_ok=True)
@@ -355,6 +382,10 @@ def pack():
         meta["lines"] = idx if any(L[k] for k in idx) else []
         meta["at"] = at
         meta["loop"] = bool(meta["loop"])
+        # 头一回有剪刃脱手是第几格：从上一段接过来必须在这之前接完
+        own = pose[:, [-18, -9]]
+        out = np.nonzero(((own[1:] == 0) & (own[:-1] > 0)).any(1))[0]
+        meta["let"] = int(out[0]) + 1 if len(out) else meta["n"]
         meta.update(CLIPS[nm])
         at += meta["n"]
         P.append(np.round(pose * 16384) / 16384)
@@ -383,6 +414,23 @@ def pack():
     print("pack", P.shape, {k: v["n"] for k, v in K.items()})
     for q in ("tailor.json", "tailor_pose.bin.gz", "tailor_lines.bin.gz"):
         print(q, os.path.getsize(GAME / q) // 1024, "KB")
+
+
+def reach():
+    """每一刀，主角站在她面前（背刺是背后）多远会挨着：# 挨得着，. 挨不着。一格 10 厘米，从贴身数到 3 米。"""
+    J = json.load(open(GAME / "tailor.json"))
+    w, tall = 7 / PX_PER_M, 54 / PX_PER_M  # 主角挨打的框（player.gd 的 hurt_rect）
+    for nm, c in J["clips"].items():
+        for q in c["hits"]:
+            if q.get("abs"):
+                continue
+            a, back = q["win"][0], q.get("lim", [0, 1])[1] <= 0
+            row = ""
+            for k in range(31):
+                d = c["root"][a] + (-0.1 if back else 0.1) * k
+                at = [(b, c["root"][a + t]) for t, bs in enumerate(q["box"]) for b in bs]
+                row += "#" if any(b[0] + r < d + w and b[2] + r > d - w and b[1] < tall for b, r in at) else "."
+            print("%-12s %s %-4s %s" % (nm, q["id"], q["kind"], row))
 
 
 def mesh():
@@ -450,6 +498,8 @@ def main():
         mesh()
     if what in ("pack", "clips", "all"):
         pack()
+    if what in ("reach", "clips", "all"):
+        reach()
 
 
 if __name__ == "__main__":

@@ -9,6 +9,7 @@ uniform float flash = 0.0;
 uniform float dissolve = 0.0;
 uniform float top_y = 0.0;
 uniform float bot_y = 1.0;
+uniform float ground_y = 1e6;      // 扎进地里的那一截刃不画
 
 varying float wy;
 
@@ -20,6 +21,9 @@ void fragment() {
 	vec4 t = texture(TEXTURE, UV);
 	vec3 c = mix(t.rgb, mist * t.a, 0.30 * flash);
 	float a = t.a;
+	float up = step(wy, ground_y);
+	c *= up;
+	a *= up;
 	if (dissolve > 0.0) {
 		c = mix(c, ink * a, clamp(dissolve * 2.0, 0.0, 0.9));
 		float n = texture(noise_tex, UV * vec2(9.0, 4.0)).r;
