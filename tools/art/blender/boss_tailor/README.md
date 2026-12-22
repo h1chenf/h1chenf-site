@@ -10,7 +10,7 @@
 
 | 文件 | 是什么 | 谁生成 |
 |---|---|---|
-| `src.glb` | Tripo 出的原模型 | 用户批准过的那一次，别再跑 |
+| `src.glb` | Tripo 出的原模型（项目文件里叫 `模型_第1次/model.glb`） | 用户批准过的那一次，别再跑 |
 | `half_blade_prop.png` | 半片剪刃单物图（`tailor_silver_04_half_blade_prop.png`） | 用户的图 |
 | `tex0.jpeg` `tex2.png` | 底色、法线 | `model/s1_import_glb.py` |
 | `tailor_rig.npz` `ao.npy` | 骨架、权重、布点；遮挡 | `model/s2` 到 `s5` |

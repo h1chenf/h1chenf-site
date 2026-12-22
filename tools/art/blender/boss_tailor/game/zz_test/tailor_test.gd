@@ -1,0 +1,80 @@
+extends Node
+## 云端试打裁缝（不给用户装）。 godot --headless --path . --fixed-fps 60 -- --tailor <做什么> [参数…]
+##   shots 目录 招 tick,tick…  [朝向]   主角站着不动，把这一招放一遍，在这些格上存图（要 xvfb 真渲染）
+
+var main: Node = null
+var _go: bool = false
+var _args: PackedStringArray
+var _t: int = 0
+var _bot: Node = null
+
+
+func _ready() -> void:
+	var a: PackedStringArray = OS.get_cmdline_user_args()
+	_args = a.slice(a.find("--tailor") + 1)
+
+
+func boss() -> Node2D:
+	return main.enemy
+
+
+func _physics_process(_d: float) -> void:
+	if not _go:
+		if main.state != "play":
+			main.state_t += 0.2
+			return
+		_go = true
+		_enter()
+		return
+	_t += 1
+
+
+func _enter() -> void:
+	main._enter_room("tailor_test")
+	var p: CharacterBody2D = main.player
+	p.position = Vector2(main.room.oil.X0_PX + 9.4 * 34.285714, 330.0)
+	p.velocity = Vector2.ZERO
+	p.use_ai_axis = true
+	p.ai_axis = 0.0
+	main._place_camera(true)
+	match _args[0]:
+		"shots":
+			_shots()
+		_:
+			_bot = load("res://zz_test/tailor_bot.gd").new()
+			_bot.main = main
+			_bot.args = _args
+			add_child(_bot)
+
+
+func _shots() -> void:
+	var dir: String = _args[1]
+	DirAccess.make_dir_recursive_absolute(dir)
+	var b: Node2D = boss()
+	var p: CharacterBody2D = main.player
+	b.passive = true
+	RenderingServer.render_loop_enabled = false
+	for k: int in range(2, _args.size()):
+		var q: PackedStringArray = _args[k].split(":")          # 招:tick,tick:她离主角几米:第几阶段
+		var gap: float = float(q[2]) if q.size() > 2 else 2.2
+		b.phase = int(q[3]) if q.size() > 3 else 1
+		b.facing = -1
+		b.px = p.position.x + gap * 34.285714
+		b._idle()
+		main.room.oil.snap_to_player()
+		for i: int in range(3):
+			await get_tree().physics_frame
+		p._invuln = 999.0
+		p.actor.modulate.a = 1.0
+		b._go(q[0], "act", "default", false, b._reach(q[0]))
+		for s: String in q[1].split(","):
+			while b.tf < float(s) - 0.01 and str(b.clip["name"]) == q[0]:
+				await get_tree().physics_frame
+			RenderingServer.render_loop_enabled = true
+			await RenderingServer.frame_post_draw
+			await RenderingServer.frame_post_draw
+			var img: Image = get_viewport().get_texture().get_image()
+			RenderingServer.render_loop_enabled = false      # 不存图的那些格不渲，快很多
+			img.save_png(dir.path_join("%s_%s.png" % [q[0], s.pad_zeros(3)]))
+			print("[tailor] ", q[0], " ", s, " px ", snappedf(b.oil_x(), 0.01), " 主角 ", snappedf(main.room.oil.hero_x, 0.01))
+	get_tree().quit()

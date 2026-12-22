@@ -1,0 +1,228 @@
+extends "res://oil/foes/foe_view.gd"
+## 裁缝的画面：照 tailor.gd 现在的“哪段动作、第几格、朝向、位置”，把 3D 身子摆好、渲出来，贴在画面里。
+## 墨点、地上的墨渍、顺着刀甩出去的墨丝沿用 foe_view.gd（别的敌人也是它）；这里多画的是她的线、粉线、预警、被架飞的刃。
+## 房间要给的东西和别的敌人一样：project()、B()、_ppm、S["play_y"]、tex()、clock。
+
+const Data: GDScript = preload("res://boss/tailor/tailor_data.gd")
+const Pose: GDScript = preload("res://boss/tailor/tailor_pose.gd")
+const Figure: GDScript = preload("res://boss/tailor/tailor_body.gd")
+const RED: Color = Color(0.88, 0.34, 0.30)          # docs/08 vfx_crimson：架不住、要闪
+const CHALK: Color = Color(0.80, 0.80, 0.78)
+const FALL: float = 40.0                            # 被架飞的刃在地上躺多久（格），之后顺着线飞回手里
+const BACK: float = 14.0
+
+var pose: RefCounted
+var figure: Node
+var back: Node2D                                    # 线和粉线，画在她身后
+var _blend: float = 8.0
+var _marks: Array = []
+var _fall: Dictionary = {}
+var _fresh: bool = true
+
+
+func _ready() -> void:
+	_rng.seed = 7
+	if not Data.ready():
+		return
+	pose = Pose.new()
+	figure = Figure.new()
+	add_child(figure)
+	var noise: Texture2D = room.tex("brush_noise")
+	refl = Sprite2D.new()
+	refl.material = _mat("res://boss/tailor/tailor_reflect.gdshader", noise)
+	add_child(refl)
+	stains = Node2D.new()
+	stains.material = _mat("res://oil/shaders/ink_stain.gdshader", noise)
+	stains.draw.connect(_draw_stains)
+	add_child(stains)
+	back = Node2D.new()
+	back.draw.connect(_draw_back)
+	add_child(back)
+	body = Sprite2D.new()
+	body.material = _mat("res://boss/tailor/tailor_figure.gdshader", noise)
+	add_child(body)
+	front = Node2D.new()
+	front.draw.connect(_draw_front)
+	for s: Sprite2D in [refl, body]:
+		s.texture = figure.texture()
+
+
+func _mat(path: String, noise: Texture2D) -> ShaderMaterial:
+	var m: ShaderMaterial = ShaderMaterial.new()
+	m.shader = load(path)
+	m.set_shader_parameter("noise_tex", noise)
+	return m
+
+
+func layout(clip_y: float) -> void:
+	if pose == null:
+		return
+	_py = float(room.S["play_y"])
+	_ppm = room._ppm
+	_pose_now()
+	var size: Vector2 = Vector2(get_viewport().size)
+	figure.size_to(Vector2i(size))
+	var foot: Vector2 = _s(foe.shown_x(), 0.0) + Vector2(float(foe.body.jolt) * _ppm, 0.0)
+	figure.aim(foot, _ppm, foe.facing)
+	figure.show_pose(pose)
+	_shine()
+	var mid: Vector2 = size * 0.5
+	body.position = foot + (mid - foot).rotated(float(foe.body.lean) * 0.35)
+	body.rotation = float(foe.body.lean) * 0.35
+	body.scale = Vector2(float(foe.facing), 1.0)
+	refl.position = Vector2(mid.x, 2.0 * foot.y - mid.y)
+	refl.scale = Vector2(float(foe.facing), -1.0)
+	var m: ShaderMaterial = body.material
+	m.set_shader_parameter("flash", clampf(foe.flash / 0.055, 0.0, 1.0))
+	m.set_shader_parameter("dissolve", foe.melt)
+	m.set_shader_parameter("top_y", foot.y - 2.7 * _ppm)
+	m.set_shader_parameter("bot_y", foot.y)
+	var r: ShaderMaterial = refl.material
+	r.set_shader_parameter("foot_y", foot.y)
+	r.set_shader_parameter("clip_y", clip_y)
+	r.set_shader_parameter("fade_px", 0.55 * _ppm)
+	r.set_shader_parameter("strength", 0.40 * (1.0 - foe.melt))
+	stains.queue_redraw()
+	front.queue_redraw()
+	back.queue_redraw()
+
+
+## 摆好现在这一格的姿势：换过动作就从刚才的样子接过去；被架住晃一下；飞出去的刃自己掉。
+func _pose_now() -> void:
+	var f: float = foe.shown_tick()
+	var gone: float = foe.gone()
+	if not foe.cuts.is_empty():
+		var flips: int = 0
+		for q: Array in foe.cuts:
+			flips += int(q[0])
+			_blend = float(q[1])
+		foe.cuts.clear()
+		if not _fresh:
+			if flips % 2 == 1:
+				pose.flip()
+			pose.hand_over(foe.clip, f, gone)
+	_fresh = false
+	var u: float = clampf(foe.since / maxf(_blend, 1.0), 0.0, 1.0)
+	pose.take(foe.clip, f, gone, 1.0 - u * u * (3.0 - 2.0 * u))
+	if foe.nudge > 0.0:
+		var k: float = sin(foe.nudge * PI)
+		pose.press(Data.J["clips"][foe.RECOIL[foe.phase]], 10.0, k * 0.30)
+	if not _fall.is_empty():
+		_falling()
+
+
+## 被架飞的刃：翻着跟头掉在地上，躺一会儿，再顺着线飞回手里。
+func _falling() -> void:
+	var t: float = float(_fall["t"])
+	var hold: Transform3D = pose.blade[0]
+	var x: float = (float(_fall["x"]) - foe.shown_x()) * float(foe.facing)
+	var at: Transform3D = Transform3D(Basis(Vector3(0, 0, 1), float(_fall["a"])), Vector3(x, float(_fall["z"]), 0.0))
+	if t > FALL:
+		var u: float = clampf((t - FALL) / BACK, 0.0, 1.0)
+		u = u * u
+		at = Transform3D(Basis(at.basis.get_rotation_quaternion().slerp(hold.basis.get_rotation_quaternion(), u)), at.origin.lerp(hold.origin, u))
+	pose.blade[0] = at
+	pose.blade_on[0] = true
+	if t > FALL + BACK:
+		_fall = {}
+
+
+## 刃上的光：出这一刀之前慢慢亮起来，刃一过去就灭。
+func _shine() -> void:
+	var k: float = foe.warn()
+	var c: Color = RED if foe.warn_red() else GOLD
+	for i: int in range(2):
+		figure.glint(i, k * 0.45, c)
+
+
+func _process(delta: float) -> void:
+	super(delta)
+	if pose == null:
+		return
+	for g: Dictionary in _marks:
+		g["age"] += delta
+	_marks = _marks.filter(func(g: Dictionary) -> bool: return float(g["age"]) < 0.42)
+	if not _fall.is_empty():
+		_fall["t"] += delta * 60.0
+		if float(_fall["t"]) < FALL and float(_fall["z"]) > 0.04:
+			_fall["vz"] -= 14.0 * delta
+			_fall["x"] += float(_fall["vx"]) * delta
+			_fall["z"] = maxf(float(_fall["z"]) + float(_fall["vz"]) * delta, 0.04)
+			_fall["a"] += float(_fall["w"]) * delta
+			if float(_fall["z"]) <= 0.04:
+				_fall["a"] = -PI * 0.5 + 0.06          # 落地躺平
+				_burst(float(_fall["x"]), 0.03, 8, 1.6, false, 0.0, 0.6, 0.013)
+
+
+func _spawn(e: Dictionary) -> void:
+	match str(e["n"]):
+		"glint":
+			_marks.append({"x": float(e["x"]), "z": float(e["z"]), "age": 0.0, "c": RED if bool(e.get("red", false)) else GOLD})
+		"drop":
+			var o: Vector3 = pose.blade[0].origin
+			_fall = {"t": 0.0, "x": foe.shown_x() + o.x * float(foe.facing), "z": maxf(o.y, 0.3), "a": 0.0, "vx": -1.2 * float(foe.facing), "vz": 2.6, "w": 16.0}
+			_burst(float(_fall["x"]), float(_fall["z"]), 10, 2.4, false, 0.0, 0.8, 0.012)
+		"snip":
+			_burst(float(e["x"]), float(e["z"]), 10, 1.4, true, 0.0, 0.8, 0.012)
+		"return":
+			_burst(float(e["x"]), float(e["z"]), 6, 1.0, true, 0.0, 0.8, 0.010)
+		_:
+			super(e)
+
+
+# ---------------- 线、粉线、预警 ----------------
+
+func _draw_back() -> void:
+	if pose == null or foe.clip.is_empty():
+		return
+	var c: Dictionary = foe.clip
+	var from: float = foe.origin_x()
+	var face: float = float(foe.facing)
+	if str(c.get("ref", "")) == "root":
+		from = foe.shown_x() - face * float(c["root"][clampi(int(foe.tf), 0, int(c["n"]) - 1)])
+	for l: Dictionary in Data.lines(c, int(foe.tf)):
+		var pts: PackedVector2Array = PackedVector2Array()
+		for q: Vector2 in l["pts"]:
+			pts.append(_s(from + face * q.x, q.y))
+		if pts.size() < 2:
+			continue
+		if bool(l["chalk"]):
+			back.draw_polyline(pts, Color(CHALK, 0.16), maxf(0.075 * _ppm, 3.0), true)
+			back.draw_polyline(pts, Color(CHALK, 0.85), maxf(0.013 * _ppm, 1.4), true)
+		else:
+			back.draw_polyline(pts, Color(INK, 0.92), maxf(0.009 * _ppm, 1.2), true)
+	if not _fall.is_empty():
+		var h: Vector3 = pose.gp[pose.hand[0]]
+		back.draw_line(_s(foe.shown_x() + face * h.x, h.y), _s(float(_fall["x"]), float(_fall["z"])), Color(INK, 0.9), maxf(0.008 * _ppm, 1.1), true)
+
+
+func _draw_front() -> void:
+	super()
+	if pose == null:
+		return
+	if foe.sealed != "":
+		_draw_cut_threads()
+	for g: Dictionary in _marks:
+		var e: float = sin(clampf(float(g["age"]) / 0.42, 0.0, 1.0) * PI)
+		var c: Color = g["c"]
+		c.a = clampf(e * 1.3, 0.0, 1.0)
+		var p: Vector2 = _s(float(g["x"]), float(g["z"]))
+		var r: float = (0.12 + 0.26 * e) * _ppm
+		var w: float = maxf(0.014 * _ppm, 1.3)
+		front.draw_colored_polygon(PackedVector2Array([p + Vector2(-r, 0), p + Vector2(0, -w), p + Vector2(r, 0), p + Vector2(0, w)]), c)
+		front.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -r * 0.7), p + Vector2(w, 0), p + Vector2(0, r * 0.7), p + Vector2(-w, 0)]), c)
+		front.draw_circle(p, w * 1.6, c)
+
+
+## 从主角腕上剪下来的黑线，挂在她右手那片刃的护手上。
+func _draw_cut_threads() -> void:
+	var t: Transform3D = pose.blade[0]
+	var o: Vector3 = t.origin - t.basis.y.normalized() * 0.30
+	var face: float = float(foe.facing)
+	for k: int in range(3):
+		var pts: PackedVector2Array = PackedVector2Array()
+		for i: int in range(9):
+			var u: float = float(i) / 8.0
+			var sway: float = sin(room.clock * 2.1 + k * 1.7 + u * 2.6) * 0.05 * u
+			pts.append(_s(foe.shown_x() + face * (o.x + (k - 1) * 0.03 + sway - 0.08 * u), o.y - u * (0.34 + 0.09 * k)))
+		front.draw_polyline(pts, Color(INK, 0.95), maxf(0.010 * _ppm, 1.2), true)

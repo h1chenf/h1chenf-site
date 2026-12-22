@@ -692,8 +692,8 @@ def jinjin(b):
 def jia(b):
     """被架开（0.3 秒，一阶段的刀都能接）：两臂被震开，上身往后一仰，后脚一撑又站住。"""
     m = Move(b, "jia", 60)
-    ready(m, 0)
-    m.key(
+    ready(
+        m,
         0,
         yaw=-14,
         lean=16,

@@ -1,0 +1,146 @@
+"""把裁缝接进游戏工程：在别人也在改的几个脚本里按“锚点”插几行，不整份覆盖。
+
+用法：patch_game.py 工程目录 [--test]
+  不带 --test  只改 player.gd（投技抓人、封能力）和 room.gd（房间可以指定自己的油画场地）
+  --test       再加一个云端试打用的房间（借残亭那一屏），不给用户装
+重复跑没事：已经插过的跳过。找不到锚点就停下来报错，不乱改。
+"""
+
+import shutil, sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent / "game"
+MARK = "12-22 裁缝"
+
+PLAYER = [
+    (
+        "var _early: bool = false ",
+        "before",
+        'var sealed: String = ""                     # 12-22 裁缝剪断了腕上哪根线：dodge 影穿 / parry 架刀 / skill 技能；空 = 没有\n',
+    ),
+    (
+        "func do_dodge(again: bool = false) -> void:\n",
+        "after",
+        '	if _cut_off("dodge", again):                # 12-22 裁缝\n		return\n',
+    ),
+    (
+        "func do_parry(again: bool = false) -> void:\n",
+        "after",
+        '	if _cut_off("parry", again):                # 12-22 裁缝\n		return\n',
+    ),
+    (
+        "	if _in_recovery() and _axis() != 0.0:\n		_end_move()                         # 12-18 收招那几帧按方向：直接走开\n",
+        "before",
+        '	if skills.want != "" and _cut_off("skill", false):      # 12-22 裁缝\n		skills.want = ""\n',
+    ),
+    (
+        "			var from_front: bool = (src_x - position.x) * float(facing) > 0.0\n",
+        "before",
+        '			if bool(a.get("grab", false)):          # 12-22 裁缝的投技：架不住，碰到手就被请走\n'
+        "				if _invuln <= 0.0:\n"
+        "					e.on_grab(self)\n"
+        "				continue\n",
+    ),
+    (
+        "	_stop = 0.0\n	_dodge_buf = 0.0\n	_parry_buf = 0.0\n	_end_move()\n	_dash_out = 0.0\n	_atk_buffer = 0.0\n",
+        "before",
+        '	sealed = ""                                 # 12-22 裁缝\n',
+    ),
+]
+
+PLAYER_END = """
+
+# ---------------- 12-22 裁缝（boss/tailor）：被请住、被剪断一项能力 ----------------
+
+## 这一项被她剪断了：按了没反应，腕上的断线头抖一下。
+func _cut_off(what: String, again: bool) -> bool:
+	if sealed != what:
+		return false
+	if not again and not _dead and not control_locked:
+		_burst(position + Vector2(float(facing) * 6.0, -30.0), Palette.c("ink_player"), 4, 30.0)
+	return true
+
+
+## 她碰到手了：自己动不了，由她摆位置，直到 let_go。
+func held_by(_by: Node) -> void:
+	control_locked = true
+	_end_move()
+	_dodge_t = -1.0
+	_parry_t = -1.0
+	_dodge_buf = 0.0
+	_parry_buf = 0.0
+	velocity = Vector2.ZERO
+	actor.play("hurt", true)
+	actor.frozen_pose = 1
+
+
+func held_at(at: Vector2, face: int) -> void:
+	position = position.lerp(at, 0.3)
+	_set_facing(face)
+
+
+func let_go(dmg: int, from_x: float) -> void:
+	control_locked = false
+	actor.frozen_pose = -1
+	take_damage(dmg, from_x)
+"""
+
+ROOM = [
+    (
+        "		oil = OilRoom.new()\n",
+        "replace",
+        '		oil = (load(str(def["oil_script"])) as GDScript).new() if def.has("oil_script") else OilRoom.new()      # 12-22 裁缝：场地可以自己指定\n',
+    ),
+]
+
+ROOMS_TEST = [
+    (
+        '	"canting": {\n',
+        "before",
+        '	"tailor_test": {                             # 12-22 裁缝：云端试打用，不给用户装\n'
+        '		"name": "试打裁缝", "x0": 4640.0, "x1": 5420.0, "cap_x": 5040.0,\n'
+        '		"cam_min": 4700.0, "cam_max": 4700.0, "cam_y": [30.0], "layers": [], "strips": false, "exits": [], "want": [],\n'
+        '		"oil": true, "oil_x0": 4700.0, "oil_script": "res://zz_test/tailor_arena.gd",\n'
+        "	},\n",
+    ),
+]
+
+MAIN_TEST = [
+    (
+        '	var oi: int = args.find("--oiltest")',
+        "before",
+        '	if args.has("--tailor"):                    # 12-22 裁缝：云端试打（zz_test/tailor_test.gd）\n'
+        '		var tt: Node = load("res://zz_test/tailor_test.gd").new()\n'
+        "		tt.main = self\n"
+        "		add_child(tt)\n",
+    ),
+]
+
+
+def patch(p, edits, end=""):
+    s = p.read_text(encoding="utf-8")
+    if MARK in s:
+        print("已经接过", p.name)
+        return
+    for a, how, b in edits:
+        if s.count(a) != 1:
+            sys.exit(f"{p.name}：锚点出现 {s.count(a)} 次，要正好 1 次，没改。\n{a}")
+        s = s.replace(a, {"before": b + a, "after": a + b, "replace": b}[how])
+    p.write_text(s + end, encoding="utf-8")
+    print("改好", p.name)
+
+
+def main():
+    P = Path(sys.argv[1])
+    patch(P / "player.gd", PLAYER, PLAYER_END)
+    patch(P / "room.gd", ROOM)
+    shutil.copytree(HERE / "boss", P / "boss", dirs_exist_ok=True)
+    if "--test" in sys.argv:
+        patch(P / "rooms.gd", ROOMS_TEST)
+        patch(P / "main.gd", MAIN_TEST)
+        shutil.copytree(HERE / "zz_test", P / "zz_test", dirs_exist_ok=True)
+        t = (P / "rooms/canting.tscn").read_text(encoding="utf-8")
+        (P / "rooms/tailor_test.tscn").write_text(t.replace("canting", "tailor_test"), encoding="utf-8")
+
+
+main()

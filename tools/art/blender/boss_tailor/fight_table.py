@@ -1,0 +1,121 @@
+"""裁缝打架用的表：哪一招、第几个 tick 到第几个 tick 有伤害、能不能架，还有出招的远近、轮换和数值。
+
+数字都是起步值，跑完自检、用户试玩后再调。时间单位是 tick（1/60 秒），距离是米（从她的胯量起，正 = 她面朝的那边）。
+
+HITS 每一条：
+  win   从哪个 tick 到哪个 tick 刃是活的。人碰到刃的那一个 tick 就掉血，不等动作停住
+  src   哪片刃：R / L / RL，body = 整个人连剪子都是（纺锤），hands = 投技伸出来的手
+  kind  gold = 金芒，架得住；red = 红光，架不住要闪；grab = 投技，架不住要闪
+  dmg   掉几滴血（主角 0 死 3 滴）
+  lim   只算身前这一段（米），背后收回来的刃不伤人
+  abs   框相对这段动作的起点（飞出去的刃），不写就相对她的胯
+  rect  不照刃算，直接给一个框 (x0, z0, x1, z1)：投技伸手的地方比主角头顶还高，照手算会抓不着人
+  glint 哪个 tick 在哪里亮预警：R / L 刃尖附近，O 合剪的铆钉，H 伸出来的手，C0–C2 第几道粉线中间
+  side  主角该朝哪边架：self = 她现在站的地方（不写就是它），start = 她出招时站的地方（会从主角身上穿过去的招），
+        blade = 刃飞来的那一边
+  parry 架住以后：go = 晃一下，拍子照走；open = 被弹开，这一招就断了；drop = 飞着的刃被打落；spin = 打着转摔出去
+"""
+
+HITS = {
+    "sanbu": [
+        dict(id="1", win=(35, 45), src="R", kind="gold", dmg=1, lim=(0.0, 2.8), glint=(18, "R"), parry="go"),
+        dict(id="2", win=(74, 84), src="L", kind="gold", dmg=1, lim=(0.0, 2.8), glint=(61, "L"), parry="go"),
+        dict(id="3", win=(114, 124), src="RL", kind="gold", dmg=1, lim=(0.0, 2.8), glint=(100, "L"), parry="open"),
+    ],
+    "huaxian": [
+        dict(
+            id="1",
+            win=(46, 68),
+            src="R",
+            kind="gold",
+            dmg=1,
+            lim=(-0.2, 2.8),
+            glint=(28, "R"),
+            parry="open",
+            side="start",
+        )
+    ],
+    "fangxian": [
+        dict(id="1", win=(47, 63), src="R", kind="gold", dmg=1, abs=True, glint=(24, "R"), parry="drop", side="blade"),
+        dict(id="2", win=(95, 111), src="R", kind="gold", dmg=1, abs=True, glint=(80, "R"), parry="drop", side="blade"),
+    ],
+    "hejian": [dict(id="1", win=(53, 60), src="RL", kind="red", dmg=2, lim=(0.0, 2.6), glint=(24, "O"))],
+    "yaowu": [dict(id="1", win=(90, 107), src="hands", kind="grab", dmg=1, rect=(0.0, 0.2, 1.0, 1.9), glint=(30, "H"))],
+    "beici": [dict(id="1", win=(24, 34), src="R", kind="gold", dmg=1, lim=(-2.6, 0.0), glint=(8, "R"), parry="open")],
+    "tiaokong": [
+        dict(id="1", win=(24, 34), src="RL", kind="gold", dmg=1, lim=(-0.2, 2.8), glint=(8, "R"), parry="open")
+    ],
+    "hejian3": [
+        dict(id="1", win=(33, 43), src="RL", kind="gold", dmg=1, lim=(0.0, 3.2), glint=(18, "R"), parry="go"),
+        dict(id="2", win=(72, 83), src="RL", kind="gold", dmg=1, lim=(0.0, 3.2), glint=(60, "R"), parry="go"),
+        dict(id="3", win=(119, 128), src="RL", kind="red", dmg=2, lim=(0.0, 3.2), glint=(100, "O")),
+    ],
+    "fangchui": [
+        dict(id="1", win=(41, 66), src="body", kind="gold", dmg=1, glint=(20, "R"), parry="spin", side="start")
+    ],
+    "fenxian": [
+        dict(id="1", win=(86, 100), src="RL", kind="red", dmg=1, abs=True, glint=(40, "C0")),
+        dict(id="2", win=(116, 130), src="RL", kind="red", dmg=1, abs=True, glint=(52, "C1")),
+        dict(id="3", win=(146, 157), src="RL", kind="red", dmg=1, abs=True, glint=(64, "C2")),
+    ],
+    "zhuicai": [dict(id="1", win=(48, 57), src="RL", kind="red", dmg=2, glint=(20, "C0"), fat=0.12)],
+}
+
+# 每段动作进游戏时的说明。
+#   scale  根位移可以按离主角多远缩放到几倍（踩线滑、腾空的才行，踩实了脚的不行）
+#   ref    线、粉线、飞着的刃相对什么：origin = 这段动作的起点，root = 她的胯
+#   flip   走完以后人是背对原来方向的：接下一段之前把朝向翻过来
+#   stuck  这几个 tick 里她收不了招，是还手的时候
+CLIPS = {
+    "zhan1": {},
+    "zhan2": {},
+    "huaxing": dict(scale=(0.12, 1.4)),
+    "huaxing2": dict(scale=(0.12, 1.4)),
+    "sanbu": dict(stuck=(126, 172)),
+    "huaxian": dict(scale=(0.8, 1.15), flip=True, stuck=(84, 116)),
+    "fangxian": {},
+    "hejian": dict(stuck=(62, 112)),
+    "yaowu": dict(scale=(0.35, 1.3), stuck=(108, 150)),
+    "yaowu_zhong": {},
+    "zhuanli": {},
+    "beici": dict(stuck=(38, 70)),
+    "tiaokong": dict(stuck=(44, 84)),
+    "jia": {},
+    "tan": {},
+    "jinjin": {},
+    "hejian3": dict(stuck=(130, 176)),
+    "fangchui": dict(scale=(0.6, 1.1), flip=True, stuck=(76, 122)),
+    "fenxian": {},
+    "zhuicai": dict(scale=(0.3, 1.9), ref="root", stuck=(58, 112)),
+    "jia2": {},
+    "tan2": {},
+    "bai": {},
+}
+
+FIGHT = dict(
+    beat=40,  # 一拍
+    hp=84.0,
+    phase2=0.5,  # 血剩这么多转阶段
+    # 失衡：手感那边给的 BOSS 级起步值
+    poise=dict(full=40.0, light=1.0, heavy=3.0, parry=5.0, crit=5.0, decay_after=180, decay=0.12, grow=0.25, down=180),
+    parry_open=54,  # 被弹开以后多久不出招
+    seal=dict(time=600, hits=3),  # 封住一项能力多久；砍中她几下就抢回来
+    blend=dict(default=8, flip=14, jia=4, tan=6, idle=12),
+    # 每一招：min / max 主角在多远（米，她面前为正）才出；room 身前要有多少空地；w 份量；cd 隔多久才再出；rest 打完歇几拍
+    p1=dict(
+        sanbu=dict(min=0.0, max=3.0, room=3.4, w=5, cd=0, rest=2),
+        huaxian=dict(min=2.6, max=7.0, room=7.4, w=4, cd=360, rest=2),
+        fangxian=dict(min=3.4, max=6.6, room=2.0, w=3, cd=420, rest=1),
+        hejian=dict(min=0.8, max=3.4, room=2.4, w=3, cd=480, rest=2),
+        yaowu=dict(min=1.2, max=4.6, room=3.2, w=2, cd=900, rest=2),
+    ),
+    p2=dict(
+        hejian3=dict(min=0.0, max=3.4, room=4.8, w=5, cd=0, rest=2),
+        fangchui=dict(min=2.6, max=7.6, room=8.6, w=4, cd=420, rest=2),
+        fenxian=dict(min=1.5, max=6.4, room=5.6, w=3, cd=780, rest=2),
+        zhuicai=dict(min=1.2, max=6.2, room=1.5, w=3, cd=540, rest=2),
+    ),
+    behind=dict(beici=dict(max=2.2, cd=240)),
+    air=dict(tiaokong=dict(max=2.4, cd=240)),
+    pester=dict(hits=5, within=150),  # 一阶段：这么久里挨了这么多刀就转离
+)
