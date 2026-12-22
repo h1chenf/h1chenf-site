@@ -2,6 +2,8 @@
 
     python bake3.py --out 输出目录 chansi fanyao huifeng ...      烘 acts_lib.py 里登记的招（不写名字 = 全部）
     python bake3.py --out 输出目录 --check chansi                 另外出一张逐帧图，自己看
+    python bake3.py --out 游戏的 acts 目录 --retune chansi        不重烘，只改伤害、顿帧、推力这些数
+    python bake3.py --rule chansi                                 不烘，只查守不守“砍中当场出伤害”的规矩（烘的时候也会查）
 
 一个动作包 = <输出目录>/<招>/：
   act.json                                        这一招的全部数据（格式见下）
@@ -18,11 +20,20 @@ act.json（长度都是像素世界的像素，60 像素 = 1.75 米；x 朝前�
             （每帧按人自己的大小裁，不是等大的格子：腾空、横着飞也不浪费显存）
   loop    循环动作：放完最后一帧接第一帧，adv 接着往上加 cycle（一圈走多远）
   hits    [{t, n, rect: [x0, y0, x1, y1], dmg, stop, name, who}]    第几个 tick 起、几个 tick 内有判定
+          rects: [[x0, y0, x1, y1] 或 null, ...]  判定框跟着飞出去的刀走：窗口里每个 tick 一个（null = 这一刻打不到）
+          who = "threaded"  不看框，打这一招里前面砍中过的、线还连着的，往主角这边拽
+          spare = 这一下砍不死      push = 砍中推开多少米（threaded 是拽过来多少）      fin = 收尾的重击，小怪会被打飞
+          body = 拿身子撞的      line = 绷直的线带着刀抡过来，线扫到也算（这两个只给自检看：该拿什么去碰敌人）
   free    从第几个 tick 起是收招，能被走、跳、下一招打断
   through [[从, 到]]  这几个 tick 能从敌人身子里穿过去      turn 从第几个 tick 起身子已经朝反方向（收招、被打断时主角跟着转身）
   lead    从别的招接过来时从第几个 tick 放起                enter {别的招: [它放到第几个 tick 起能接, 这边从第几个 tick 放]}
   pts     {名字: [[x, y], ...]}  每帧的几个点（刀柄、刀尖、右肩），给拽线这类特效用
   thread  拽线（穿针）：{from: 砍中第几下以后出现, tight: [从, 到] 绷紧, cut: 第几个 tick 断}
+  fly     （在 px / oil 里）刀脱手的招（飞梭）：[null 或 [x, y, w, h, ox, oy, 1 = 在身子前面], ...]  飞在外面的刀单独一格，同一张图集
+  rope    刀环到手里那根线：[null 或 [x, y, x, y, ...], ...]  每帧一串点
+  guard   架刀反击（回针）：{from, to: 这几个 tick 里架得住正面的轻攻击, end: 没人打就在这个 tick 收完, free: 没人打时从哪起能走开, go: 架住了跳到第几个 tick}
+  safe    [[从, 到]]  这几个 tick 挨不着打
+  gap     往前冲时离敌人身子留几个像素（不写 = 10；撞肩要贴近就写小）
 
 别的线程也能用：自己写的 body3 动作直接 bake(clip_from_move(mv), 目录)，循环动作先多跑几圈让下摆稳下来，
 再 clip_from_move(mv, t0=最后一圈开头, t1=结尾, loop=True)。
@@ -99,10 +110,13 @@ def raster(V, T, I, N, scale, W, H, ox, oy):
 class Clip:
     """每个 tick 一份顶点 + 胯在哪 + 几个点。所有来源都先变成它，后面的步骤就不管是哪个引擎做的了。"""
 
-    def __init__(self, name, V, T, I, nbody, root, pts, mid, loop=False, cycle=0.0):
+    def __init__(self, name, V, T, I, nbody, root, pts, mid, loop=False, cycle=0.0, rope=None):
         self.name, self.V, self.T, self.I, self.nbody = name, V, np.asarray(T), np.asarray(I), nbody
         self.root, self.pts, self.mid, self.loop, self.cycle = np.asarray(root, float), pts, mid, loop, cycle
         self.n = len(V)
+        self.rope = rope if rope is not None else [None] * self.n      # 每个 tick 一串点（刀环 → 手），没有就是 None
+        body = (self.T < nbody).all(1)
+        self.parts = dict(all=(slice(None), slice(None)), body=(slice(0, nbody), body), blade=(slice(nbody, None), ~body))
         # 法线用“位置相同的顶点并在一起”算，接缝处不会断
         _, self.weld = np.unique(np.round(V[0][:nbody], 5), axis=0, return_inverse=True)
         self.weld = self.weld.ravel()
@@ -142,8 +156,28 @@ def clip_from_move(mv, t0=0, t1=None, loop=False, period_m=None):
     if loop:
         nxt = mv.frames[t1] if t1 is not None and t1 < len(mv.frames) else None
         cyc = period_m if period_m is not None else float(nxt["head"][i["hips"]][0] - root[0]) if nxt is not None else 0.0
+    rope = getattr(mv, "rope", None)
     return Clip(mv.name, V, np.concatenate([r.T, r.ST + len(r.V)]), np.concatenate([r.I, r.SI]), len(r.V), root,
-                {k: np.array(v) for k, v in pts.items()}, r.mid, loop, cyc)
+                {k: np.array(v) for k, v in pts.items()}, r.mid, loop, cyc, rope[t0:t1] if rope is not None else None)
+
+
+def join(name, clips):
+    """几段接成一段（回针：架刀 + 反击，游戏里架住了才跳到后一段）。"""
+    a = clips[0]
+    return Clip(name, [v for c in clips for v in c.V], a.T, a.I, a.nbody, np.concatenate([c.root for c in clips]),
+                {k: np.concatenate([c.pts[k] for c in clips]) for k in a.pts}, a.mid, rope=[r for c in clips for r in c.rope])
+
+
+def flying(c, k):
+    """这一格刀是不是在外面（线放出去了，而且离身子够远，和身子裁在一格里太浪费）：是就单独裁一格。返回 None 或者在不在身子前面。"""
+    if c.rope[k] is None:
+        return None
+    box = lambda p: (c.V[k][c.parts[p][0]][:, [0, 2]].min(0), c.V[k][c.parts[p][0]][:, [0, 2]].max(0))
+    (a0, a1), (b0, b1) = box("body"), box("blade")
+    area = lambda lo, hi: float(np.prod(hi - lo + 0.03))
+    if area(np.minimum(a0, b0), np.maximum(a1, b1)) < 1.25 * (area(a0, a1) + area(b0, b1)):
+        return None
+    return int(c.V[k][c.nbody:, 1].mean() < c.pts["hips"][k][1])
 
 
 # ================================================================ 一帧
@@ -170,11 +204,12 @@ def _trim(on):
     return (0, 0, 1, 1) if len(ys) == 0 else (int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1)
 
 
-def pixel_cell(c: Clip, k, N, lut, sky):
+def pixel_cell(c: Clip, k, N, lut, sky, part="all"):
     V, x0 = c.V[k], c.root[k]
-    l, t, w, h = _window(V, x0, PPM, 2)
+    vs, fs = c.parts[part]
+    l, t, w, h = _window(V[vs], x0, PPM, 2)
     s = SS_PX
-    ids, nrm, dep = raster(V - np.array([x0, 0, 0]), c.T, c.I, N, PPM * s, w * s, h * s, -l * s, -t * s)
+    ids, nrm, dep = raster(V - np.array([x0, 0, 0]), c.T[fs], c.I[fs], N[fs], PPM * s, w * s, h * s, -l * s, -t * s)
     if -t * s < h * s:
         ids[-t * s:] = 0                                      # 地面以下不画
     m = c.mid
@@ -182,10 +217,10 @@ def pixel_cell(c: Clip, k, N, lut, sky):
     # 刀刃正对镜头时不到一个像素宽，会断成虚线：沿刀身补一条一像素宽的线（被身子挡住的地方不补）
     p, q = c.pts["blade0"][k], c.pts["tip"][k]
     p, q = (np.array([(v[0] - x0) * PPM - l, -v[2] * PPM - t]) for v in (p, q))
-    line = {tuple(np.floor(p + (q - p) * u).astype(int)) for u in np.linspace(0, 1, int(np.abs(q - p).max() * 2) + 2)}
+    line = {tuple(np.floor(p + (q - p) * u).astype(int)) for u in np.linspace(0, 1, int(np.abs(q - p).max() * 2) + 2)} if part != "body" else ()
     line = [(x, y) for x, y in line if 0 <= x < w and 0 <= y < min(h, -t) and ids[y, x] in (0, m["blade"], m["blade_edge"])]
     metal = (ids == m["blade"]) | (ids == m["blade_edge"])
-    if metal.sum() < 1.5 * len(line):                         # 整条都是细线：统一成刀身的深色（用刀刃的中灰，贴在灰墙前面就看不见了）
+    if line and metal.sum() < 1.5 * len(line):                         # 整条都是细线：统一成刀身的深色（用刀刃的中灰，贴在灰墙前面就看不见了）
         ids[metal], nrm[metal] = m["blade"], (0.0, 0.0, 1.0)
         for x, y in line:
             ids[y, x], nrm[y, x] = m["blade"], (0.0, 0.0, 1.0)
@@ -209,11 +244,12 @@ def pixel_cell(c: Clip, k, N, lut, sky):
     return [x[b:e, a:d] for x in (col, nm, mk)], (-l - a, -t - b)
 
 
-def oil_cell(c: Clip, k, N):
+def oil_cell(c: Clip, k, N, part="all"):
     V, x0 = c.V[k], c.root[k]
+    vs, fs = c.parts[part]
     ppm, s = PPM * S, SS_OIL
-    l, t, w, h = _window(V, x0, ppm, 3)
-    ids, nrm, _ = raster(V - np.array([x0, 0, 0]), c.T, c.I, N, ppm * s, w * s, h * s, -l * s, -t * s)
+    l, t, w, h = _window(V[vs], x0, ppm, 3)
+    ids, nrm, _ = raster(V - np.array([x0, 0, 0]), c.T[fs], c.I[fs], N[fs], ppm * s, w * s, h * s, -l * s, -t * s)
     if -t * s < h * s:
         ids[-t * s:] = 0
     kind = np.zeros(max(c.mid.values()) + 1, np.uint8)
@@ -304,9 +340,10 @@ _C = None
 
 
 def _one(k):
+    """一帧的格子：[(像素, 油画)]；刀在外面的那几帧是两份，先身子后刀。"""
     lut, sky, oil = _ARGS
     N = _C.normals(k)
-    return pixel_cell(_C, k, N, lut, sky), (oil_cell(_C, k, N) if oil else None)
+    return [(pixel_cell(_C, k, N, lut, sky, p), oil_cell(_C, k, N, p) if oil else None) for p in (("all",) if flying(_C, k) is None else ("body", "blade"))]
 
 
 def blade_rect(c: Clip, t, n, spec=None):
@@ -321,16 +358,47 @@ def blade_rect(c: Clip, t, n, spec=None):
     return [int(min(0, math.floor(x.min()) - 2)), int(-math.ceil(max(z.max(), 44)) - 2), int(max(0, math.ceil(x.max()) + 2)), -8]
 
 
+def honest(c: Clip, hits):
+    """用户 12-22 定的规矩：刀碰到身上的那一刻就出伤害；杜绝一刀过去、停下来摆姿势、再出伤害。不合规矩的返回一条条毛病：
+      1. 出伤害的那一刻，出力的那样东西正在动：刀尖快过 8 米每秒；拿身子撞的（body）看胯，拽线的（threaded）看手里的刀柄，快过 2 米每秒。
+      2. 头一下到最后一下之间，不许有“人和刀都停住”的一段（刀尖慢过 1.5、胯慢过 0.4 米每秒，连着 4 个 tick）。
+      3. 不隔空补刀：除了线还连着的，不许不看框就出伤害。
+    游戏里的顿帧不算在内（那是砍中以后的事）。"""
+    if not hits:
+        return []
+    v = {k: np.concatenate([[0.0], np.linalg.norm(np.diff(c.pts[k], axis=0), axis=1) * 60]) for k in ("tip", "hilt", "hips")}
+    bad = []
+    for h in hits:
+        t, who = h["t"], h.get("who")
+        k, least = ("hips", 2.0) if h.get("body") else ("hilt", 2.0) if who == "threaded" else ("tip", 8.0)
+        got = float(v[k][max(t - 1, 0):t + 2].max())
+        if got < least:
+            bad.append("%s（第 %d 个 tick）出伤害时没在动：%.1f 米每秒，至少要 %g" % (h.get("name", ""), t, got, least))
+        if who not in (None, "threaded"):
+            bad.append("%s（第 %d 个 tick）隔空出伤害：who = %s" % (h.get("name", ""), t, who))
+    run = 0
+    for t in range(hits[0]["t"], hits[-1]["t"]):
+        run = run + 1 if v["tip"][t] < 1.5 and v["hips"][t] < 0.4 else 0
+        if run == 4:
+            bad.append("第 %d–%d 个 tick 人和刀都停住了，后面还有伤害" % (t - 3, t))
+    return bad
+
+
 def bake(c: Clip, out, meta=None, merge_cm=1.2, hold=2, oil=True, procs=None):
     """把一段 Clip 烘成动作包，写进 out/<名字>/。meta = acts_lib 里登记的那一条（没有也行：循环动作、走跑）。"""
     global _C, _ARGS
     meta = dict(meta or {})
     d = os.path.join(out, c.name)
-    os.makedirs(d, exist_ok=True)
     hits = [dict(h) for h in meta.get("hits", [])]
+    bad = honest(c, hits)
+    if bad:
+        raise SystemExit("%s 不合“砍中当场出伤害”的规矩，不烘：\n  %s" % (c.name, "\n  ".join(bad)))
+    os.makedirs(d, exist_ok=True)
     marks = set()
     for h in hits:
         marks |= set(range(h["t"], h["t"] + h.get("n", 5)))
+    if meta.get("guard"):
+        marks |= {meta["guard"]["go"], meta["guard"]["end"] - 1}      # 架刀反击：两段的接口不并帧
     fr = frames_of(c, marks, merge_cm, hold)
     lut = np.zeros((max(c.mid.values()) + 1, 3, 3))
     for n, i in c.mid.items():
@@ -353,21 +421,40 @@ def bake(c: Clip, out, meta=None, merge_cm=1.2, hold=2, oil=True, procs=None):
     if c.loop:
         act["cycle"] = round(c.cycle * PPM, 3)
     act["lift"] = [round(float(c.lift[i]) * PPM, 1) if c.lift[i] > 0.02 else 0.0 for i, _ in fr]
-    act["px"] = write_sheets([r[0][0] for r in res], [r[0][1] for r in res], ("px_color", "px_normal", "px_mask"),
-                             (None, (128, 128, 255, 0), None), d)
+    out_ = [j for j, r in enumerate(res) if len(r) > 1]               # 刀在外面的那几帧：刀那一格排在图集最后
+    flat = [r[0] for r in res] + [res[j][1] for j in out_]
+
+    def sheet(q, names, fills):
+        m = write_sheets([r[q][0] for r in flat], [r[q][1] for r in flat], names, fills, d)
+        if out_:
+            m["fly"] = [None] * len(res)
+            for j, r in zip(out_, m["rects"][len(res):]):
+                m["fly"][j] = r + [flying(c, ks[j])]
+            m["rects"] = m["rects"][:len(res)]
+        return m
+    act["px"] = sheet(0, ("px_color", "px_normal", "px_mask"), (None, (128, 128, 255, 0), None))
     if oil:
-        act["oil"] = write_sheets([r[1][0] for r in res], [r[1][1] for r in res], ("oil", "oil_keep"), (None, None), d)
+        act["oil"] = sheet(1, ("oil", "oil_keep"), (None, None))
         act["oil"]["px_per_m"], act["oil"]["edge_px"] = PPM * S, EDGE_PX
-    act["hits"] = [dict(t=h["t"], n=h.get("n", 5), rect=blade_rect(c, h["t"], h.get("n", 5), h.get("rect")), dmg=h["dmg"], stop=h["stop"],
-                        name=h.get("name", ""), **({"who": h["who"]} if "who" in h else {})) for h in hits]
+    act["hits"] = []
+    for h in hits:
+        q = dict(t=h["t"], n=h.get("n", 5), rect=blade_rect(c, h["t"], h.get("n", 5), h.get("rect")), dmg=h["dmg"], stop=h["stop"], name=h.get("name", ""))
+        if "rects" in h:                                      # 跟着飞出去的刀走的框：每个 tick 一个，rect 写成它们合起来的范围
+            q["rects"] = [None if b is None else [round(b[0] * PPM), round(-b[3] * PPM), round(b[2] * PPM), round(-b[1] * PPM)] for b in h["rects"](c, h["t"], q["n"])]
+            on = np.array([b for b in q["rects"] if b is not None])
+            q["rect"] = [int(on[:, 0].min()), int(on[:, 1].min()), int(on[:, 2].max()), int(on[:, 3].max())]
+        q.update({k: h[k] for k in ("who", "spare", "push", "fin", "body", "line") if k in h})
+        act["hits"].append(q)
     last = max([h["t"] + h["n"] for h in act["hits"]], default=0)
     act["free"] = meta.get("free", min(last + 8, act["total"]))
-    for k, dflt in (("through", []), ("turn", 0), ("lead", 0), ("enter", {}), ("thread", None)):
+    for k, dflt in (("through", []), ("turn", 0), ("lead", 0), ("enter", {}), ("thread", None), ("guard", None), ("safe", []), ("gap", 0)):
         v = meta.get(k, dflt)
         if v:
             act[k] = v
     act["pts"] = {n: [[round(float(c.pts[n][i][0] - c.root[i]) * PPM, 1), round(-float(c.pts[n][i][2]) * PPM, 1)] for i, _ in fr]
                   for n in ("hilt", "tip", "shoulder")}
+    if any(c.rope[i] is not None for i, _ in fr):
+        act["rope"] = [None if c.rope[i] is None else [round(float(v), 1) for p in c.rope[i] for v in ((p[0] - c.root[i]) * PPM, min(-p[2] * PPM, -0.5))] for i, _ in fr]
     with open(os.path.join(d, "act.json"), "w", encoding="utf-8") as f:
         f.write(dumps(act))
     a = act.get("oil", dict(sheet=[0, 0]))["sheet"]
@@ -375,6 +462,25 @@ def bake(c: Clip, out, meta=None, merge_cm=1.2, hold=2, oil=True, procs=None):
     print("%-10s %s  %d tick / %d 帧  往前 %.2f 米  最高离地 %.2f 米  像素图集 %dx%d（%.0f MB）  油画图集 %dx%d（%.0f MB）" % (
         c.name, act["title"], act["total"], len(fr), (c.root[-1] - x0), c.lift.max(), *act["px"]["sheet"], vram[0], *a, vram[1]), flush=True)
     return act
+
+
+def retune(out, name, meta):
+    """只改数、不重烘：把 acts_lib 里的伤害、顿帧、推力、free 这些写回已经烘好的 act.json。砍中的 tick、判定框、帧表都不动。"""
+    path = os.path.join(out, name, "act.json")
+    act = json.load(open(path, encoding="utf-8"))
+    if [h["t"] for h in act["hits"]] != [h["t"] for h in meta["hits"]]:
+        raise SystemExit("%s：砍中的 tick 变了，要重烘" % name)
+    for q, h in zip(act["hits"], meta["hits"]):
+        for k in ("dmg", "stop", "name", "who", "spare", "push", "fin", "body", "line"):
+            q.pop(k, None)
+            if k in h:
+                q[k] = h[k]
+    for k in ("title", "desc", "free", "through", "turn", "lead", "enter", "thread", "guard", "safe", "gap"):
+        if k in meta:
+            act[k] = meta[k]
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(dumps(act))
+    print(name, "只改了数")
 
 
 def dumps(act):
@@ -396,19 +502,25 @@ def sheet_preview(out, name, path, cols=12, every=1, zoom=0.5):
     act = json.load(open(os.path.join(out, name, "act.json"), encoding="utf-8"))
     im = Image.open(os.path.join(out, name, "oil.png"))
     R = act["oil"]["rects"][::every]
-    up = max(r[5] for r in R) + 8
-    lf, rt = max(r[4] for r in R) + 6, max(r[2] - r[4] for r in R) + 6
+    fly = act["oil"].get("fly", [None] * act["total"])[::every]
+    rope = act.get("rope", [None] * act["total"])[::every]
+    Q = R + [f for f in fly if f]
+    up = max(r[5] for r in Q) + 8
+    lf, rt = max(r[4] for r in Q) + 6, max(r[2] - r[4] for r in Q) + 6
     cw, ch = int((lf + rt) * zoom), int((up + 14) * zoom)
     n = len(R)
     sh = Image.new("RGB", (cw * cols, ch * ((n + cols - 1) // cols)), (150, 154, 160))
     dr = ImageDraw.Draw(sh)
     t = np.cumsum([0] + act["ticks"])[:-1][::every]
-    for j, (x, y, w, h, ox, oy) in enumerate(R):
-        c = im.crop((x, y, x + w, y + h)).getchannel("A").resize((max(1, int(w * zoom)), max(1, int(h * zoom))), Image.BOX)
+    for j, main in enumerate(R):
         X0, Y0 = (j % cols) * cw, (j // cols) * ch
         gy = Y0 + int(up * zoom)
         dr.line([(X0, gy), (X0 + cw, gy)], fill=(120, 123, 129))
-        sh.paste((26, 28, 32), (X0 + int((lf - ox) * zoom), gy - int(oy * zoom)), c)
+        for x, y, w, h, ox, oy in ([main] if not fly[j] else [main, fly[j][:6]]):
+            c = im.crop((x, y, x + w, y + h)).getchannel("A").resize((max(1, int(w * zoom)), max(1, int(h * zoom))), Image.BOX)
+            sh.paste((26, 28, 32), (X0 + int((lf - ox) * zoom), gy - int(oy * zoom)), c)
+        if rope[j]:
+            dr.line([(X0 + (lf + x * S) * zoom, gy + y * S * zoom) for x, y in zip(rope[j][::2], rope[j][1::2])], fill=(26, 28, 32))
         hit = [h_ for h_ in act["hits"] if h_["t"] <= t[j] < h_["t"] + h_["n"]]
         dr.text((X0 + 3, Y0 + 2), "%d%s" % (t[j], " " + hit[0]["name"] if hit else ""), fill=(150, 40, 20) if hit else (30, 30, 30), font=ft)
     sh.save(path)
@@ -418,12 +530,26 @@ if __name__ == "__main__":
     import acts_lib
     ap = argparse.ArgumentParser()
     ap.add_argument("names", nargs="*")
-    ap.add_argument("--out", required=True)
+    ap.add_argument("--out")
     ap.add_argument("--check", action="store_true", help="每招另外出一张逐帧图（<输出目录>/_看/）")
     ap.add_argument("--no-oil", action="store_true")
+    ap.add_argument("--retune", action="store_true", help="不重烘，只把 acts_lib 里的伤害、顿帧、推力这些写回 <输出目录>/<招名>/act.json")
+    ap.add_argument("--rule", action="store_true", help="不烘，只查“砍中当场出伤害”的规矩")
     a = ap.parse_args()
+    if not a.rule and not a.out:
+        ap.error("要写 --out")
+    wrong = 0
     for nm in a.names or list(acts_lib.LIB):
+        if a.rule:
+            bad = honest(acts_lib.clip(nm), acts_lib.LIB[nm]["hits"])
+            wrong += bool(bad)
+            print(nm, "；".join(bad) or "守规矩", flush=True)
+            continue
+        if a.retune:
+            retune(a.out, nm, acts_lib.LIB[nm])
+            continue
         bake(acts_lib.clip(nm), a.out, acts_lib.LIB[nm], oil=not a.no_oil)
         if a.check and not a.no_oil:
             os.makedirs(os.path.join(a.out, "_看"), exist_ok=True)
             sheet_preview(a.out, nm, os.path.join(a.out, "_看", nm + ".png"))
+    raise SystemExit(1 if wrong else 0)
