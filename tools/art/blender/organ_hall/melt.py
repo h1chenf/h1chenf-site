@@ -136,7 +136,7 @@ def cascade(side, seed):
             ch.append((P, r0 * g.uniform(.78, 1.25) * (1.02 - .36 * ss(.05, .5, t) + .46 * ss(.74, 1, t)) * (1 + .13 * noise1(z * .7, seed + 7 * i + lay)), None, None))
     for i, (x, L, w, r, f) in enumerate(((8.55, 4.6, 1.0, 20, .12), (9.45, 6.4, 1.3, 24, .22), (10.45, 8.6, 1.5, 26, .52), (11.35, 5.6, 1.4, 25, .62), (12.25, 9.0, 1.3, 27, .52), (10.95, 3.6, 1.6, 22, .74), (12.0, 3.0, 1.4, 21, .74), (9.0, 2.8, 1.2, 18, .34))): ch += veil(x + g.uniform(-.12, .12), LEDGE - .1, L * g.uniform(.9, 1.12), seed + 80 + i, side, w, 6 if w < 1.35 else 7, r, f)
     for i in range(6): y = 19.6 + .62 * i; z = np.linspace(LEDGE + .3, DAIS if i % 2 == 0 else g.uniform(3, 7), 18); ch.append(tongue(np.c_[side * (12.7 + .55 * np.linspace(0, 1, 18) ** 1.4), np.full(18, y), z], g.uniform(44, 62), 1.1))
-    return ch + heap((side * 11.0, 17.5), 2.3, 1.1, DAIS, seed + 5, 1.0) + heap((side * 9.5, 17.3), 1.3, .55, DAIS, seed + 6, .9)
+    return ch + heap((side * 11.0, 17.5), 2.3, .5, DAIS, seed + 5, 1.0) + heap((side * 9.5, 17.3), 1.3, .4, DAIS, seed + 6, .9)
 
 
 def heap(c, R, h, z, seed, squash=.8):
@@ -225,7 +225,7 @@ def bank(side, seed):
 
 # 两角的大蜡烛，照图上的位置抄：(蜡烛顶在第几列, 第几行, 图上多宽, 立在多深)
 LEFT = [(10, 342, 46, 5.4), (42, 357, 30, 5.8), (58, 396, 35, 4.9), (17, 433, 45, 4.4), (77, 428, 21, 5.3), (52, 466, 35, 4.2), (24, 494, 60, 3.4), (76, 498, 25, 4.5), (97, 515, 39, 3.6), (117, 531, 20, 4.3), (131, 546, 35, 3.5), (53, 564, 63, 2.3), (3, 582, 26, 2.1), (97, 583, 28, 2.6), (131, 577, 43, 2.7), (131, 604, 30, 2.0), (21, 631, 42, 1.35), (102, 629, 31, 1.5), (179, 625, 21, 3.0), (158, 638, 30, 1.9), (190, 642, 26, 2.2), (215, 657, 17, 1.8),
-        (48, 655, 16, 1.2), (74, 648, 18, 1.35), (88, 672, 21, .98), (147, 657, 15, 1.5), (171, 662, 13, 1.6), (205, 665, 12, 1.9), (234, 668, 11, 2.2), (121, 664, 13, 1.25)]
+        (48, 655, 16, 1.2), (74, 648, 18, 1.35), (80, 670, 21, 1.2), (147, 657, 15, 1.5), (171, 662, 13, 1.6), (205, 665, 12, 1.9), (234, 668, 11, 2.2), (121, 664, 13, 1.25)]
 RIGHT = [(1334, 409, 38, 5.6), (1319, 430, 44, 4.7), (1297, 463, 34, 4.4), (1332, 506, 40, 3.6), (1277, 499, 27, 4.9), (1268, 529, 40, 3.7), (1336, 540, 40, 2.7), (1309, 569, 66, 2.2), (1246, 566, 29, 3.9), (1229, 599, 31, 3.0), (1263, 612, 36, 2.6), (1194, 631, 33, 2.0), (1173, 610, 20, 3.6), (1268, 642, 33, 1.5), (1236, 653, 36, 1.6), (1336, 649, 42, 1.3), (1150, 642, 17, 2.7), (1213, 610, 22, 3.8), (1194, 676, 19, 1.3),
          (1270, 595, 22, 3.4), (1288, 628, 13, 2.6), (1213, 627, 12, 2.9), (1304, 452, 15, 5.0), (1164, 655, 14, 2.1), (1139, 663, 12, 2.4), (1126, 669, 12, 2.2), (1209, 669, 14, 1.6)]
 
@@ -299,14 +299,18 @@ def organ_wax(part):
 
 
 def capital(seed):
-    """柱头上的蜡：顶上浇蜡的时候顺着肋淌下来，在柱头积一圈，漫过边，贴着柱身往下走，长短不一。局部坐标同 nave.column，x 朝殿心。"""
-    g = rng(seed); ch = []; z1 = p.ZCAP - .1; at = lambda a, r, z: A(r * math.cos(a), r * math.sin(a), z); a = np.linspace(-1.9, 1.9, 60); am = w0.amounts(60, 5.6, seed, .62, .8); on = np.flatnonzero(am > .05)
-    for w in np.split(on, np.flatnonzero(np.diff(on) > 1) + 1):
-        if len(w) < 4: continue
-        q = np.sin(np.pi * np.linspace(.04, .96, len(w))) ** .5; R_ = np.stack([at(x, 1.42, z1 + .38) for x in a[w]]); ch.append((R_, (4 + 7 * am[w]) * q, None, None)); ch += fringe(R_ + UP * -.03, 1.5, 6.2, seed + int(w[0]), .15, .7, .07, .12, .5)
-    for i in range(9):
-        b = g.uniform(-1.5, 1.5) if i else g.uniform(-.2, .2); L = g.uniform(1.0, 4.5) if i > 2 else g.uniform(5.5, 10.5); r = g.uniform(6.5, 11) * (1.15 if i < 3 else 1); m = 22; b2 = b + g.uniform(-.06, .06); P = curve(np.array([at(b, .95, z1 + .72), at(b, 1.40, z1 + .46), at(b, 1.49, z1 + .20), at(b2, 1.30, z1 - .55), at(b2, 1.05, z1 - 1.5), at(b2, 1.02, z1 - 1.6 - L * .5), at(b2, 1.02, z1 - 1.6 - L)]), m); P[:, 1] += .035 * noise1(P[:, 2] * .9, seed + i); ch.append((P, r * np.interp(np.linspace(0, 1, m), [0, .15, .35, .8, .95, 1], [.7, 1.1, .85, .62, .80, .5]) * (1 + .12 * noise1(P[:, 2] * 1.7, seed + 3 * i)), None, None))
-    return dict(蜡=tri(ch, 3.0, 4.6, .4))
+    """柱头上的蜡：顶上浇蜡的时候顺着肋淌下来，在柱头积一圈，从两三处漫过边。每一处先是扁扁一片贴着柱头下来，
+    到柱身分成几道，长短不一，梢头收尖。局部坐标同 nave.column，x 朝殿心。"""
+    g = rng(seed); ch = []; z1 = p.ZCAP - .1; at = lambda a, r, z: A(r * math.cos(a), r * math.sin(a), z); a = np.linspace(-1.9, 1.9, 60); tan = lambda b: A(-math.sin(b), math.cos(b), 0)
+    P = np.stack([at(x, 1.24, z1 + .44) for x in a]); ch.append((P, 22 * (1 + .25 * noise1(a * 2.3, seed)), 6 * (1 + .3 * noise1(a * 3.1, seed + 1)), np.stack([at(x, 1, 0) for x in a])))
+    down = lambda b, L, e=0.0: np.array([at(b, 1.08, z1 + .50), at(b, 1.42, z1 + .42), at(b, 1.50 + e, z1 + .16), at(b, 1.36 + e, z1 - .45), at(b, 1.12 + e, z1 - 1.35)] + ([at(b, 1.04 + e, z1 - 1.5 - (L - 1.9) * t) for t in (.4, .75, 1.0)] if L > 2.2 else []))
+    for b, W, L in ((g.uniform(-.25, .25), g.uniform(.26, .36), g.uniform(6, 9.5)), (g.uniform(.85, 1.25), g.uniform(.16, .28), g.uniform(3, 6)), (g.uniform(-1.25, -.85), g.uniform(.16, .28), g.uniform(2, 5))):
+        m = 16; u = np.linspace(0, 1, m); C = curve(down(b, 2.0, -.02), m); ch.append((C, 100 * W * 1.25 * np.interp(u, [0, .25, .6, 1], [.9, 1.0, .74, .30]), 6.5 * np.interp(u, [0, .3, 1], [1, 1.1, .7]), np.broadcast_to(tan(b), C.shape)))
+        n = 3 + int(W > .24) * 2
+        for i in range(n):
+            q = (i + .5) / n * 2 - 1 + g.uniform(-.14, .14); l = L * (1 - .62 * abs(q)) * g.uniform(.62, 1.1) + 1.2; m = 24; C = curve(down(b + q * W * .92, l), m); z = C[:, 2]; k_ = ss(.15, .6, np.linspace(0, 1, m)); C = C + tan(b) * (-q * W * .35 * k_ + .05 * noise1(z * .8, seed + i))[:, None]; ch.append((C, g.uniform(7.5, 11.5) * (1 - .30 * abs(q)) * np.interp(np.linspace(0, 1, m), [0, .2, .45, .8, .95, 1], [.8, 1.1, .92, .58, .42, .16]) * (1 + .13 * noise1(z * 1.5, seed + 3 * i)), None, None))
+        R_ = np.stack([at(x, 1.47, z1 + .30) for x in np.linspace(b - W * 1.6, b + W * 1.6, 12)]); ch += fringe(R_, 1.3, 6.0, seed + int(b * 50) % 97, .13, .5, .08, .14, .45)
+    return dict(蜡=tri(rivulets(ch, seed + 9, .5), 2.8, 5.2, .4))
 
 
 def puddles(seed=4):

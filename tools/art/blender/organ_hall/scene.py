@@ -11,7 +11,7 @@ SKY = (.925, .980, 1.12)
 # 名字: (明度, 偏色, 粗糙, 金属, 自发光倍数)
 MATS = dict(石=(8.0, COOL, .62, 0, 0), 石阶=(8.2, COOL, .34, 0, 0), 骨=(6.9, COOL, .5, 0, 0), 纸=(8.1, COOL, .85, 0, .22), 银=(6.2, (.978, .985, 1.05), .30, .8, 0), 银线=(6.6, NEUT, .3, .6, 0), 窗棂=(5.6, COOL, .5, .2, 0), 窗光=(8.7, SKY, .9, 0, 1.0), 暗=(6.0, COOL, .9, 0, 0), 缝=(3.4, COOL, .8, 0, 0),
             地深=(6.5, (.945, .975, 1.11), .14, 0, 0), 地浅=(8.0, COOL, .16, 0, 0), 管=(7.4, (.972, .985, 1.06), .20, .9, 0), 管口=(1.6, COOL, .7, 0, 0), 管后=(2.6, COOL, .9, 0, 0), 架=(7.4, COOL, .5, 0, 0), 门=(3.6, (.955, .975, 1.085), .55, 0, 0), 龛=(6.9, COOL, .7, 0, 0),
-            蜡=(8.0, WAX, .38, 0, 0), 烛=(7.8, WARM, .42, 0, 0), 芯=(1.0, NEUT, .9, 0, 0), 火=(9.7, (1.14, .98, .80), .5, 0, 1.0), 丝=(8.6, (.97, 1, 1.05), .22, .7, .45), 针=(5.0, NEUT, .22, .9, 0), 主角=(.5, NEUT, .8, 0, 0))
+            蜡=(8.0, WAX, .38, 0, 0), 烛=(7.8, WARM, .42, 0, 0), 芯=(1.0, NEUT, .9, 0, 0), 火=(9.7, (1.14, .98, .80), .5, 0, 1.0), 丝=(8.9, (.97, 1, 1.05), .22, .5, .65), 针=(5.0, NEUT, .22, .9, 0), 主角=(.5, NEUT, .8, 0, 0))
 GRAIN = {n: ([((.8, .8, .22), .90, 1.07), ((5, 5, 1.4), .95, 1.04)], .06, 0) for n in ('石', '骨', '架', '龛')} | {'石阶': ([((.7, .7, .7), .93, 1.05)], .08, 0), '地深': ([((.55, 1.5, .5), .86, 1.14), ((3, 7, 3), .94, 1.06)], .05, 0), '地浅': ([((.55, 1.5, .5), .90, 1.05), ((3, 7, 3), .96, 1.03)], .05, 0), '纸': ([((1.2, 1.2, .2), .94, 1.05)], 0, 0), '管': ([((2.2, 2.2, .35), .88, 1.08)], .08, 0), '蜡': ([((1.1, 1.1, .35), .955, 1.03)], .08, 0)}
 FOG = dict(color=(8.5, (.965, .984, 1.075)), start=13.0, half=41.0)
 # 亮度有两档：默认压暗一档，人和出招的亮光都看得清；环境变量 HALL_TONE=全白 换成接近概念图的白
@@ -27,6 +27,7 @@ def materials():
     look.MATS.clear(); look.MATS.update(MATS); look.GRAIN.clear(); look.GRAIN.update(GRAIN); m = look.materials()
     b = next(x for x in m['窗光'].node_tree.nodes if x.type == 'BSDF_PRINCIPLED'); [m['窗光'].node_tree.links.remove(q) for q in list(b.inputs['Base Color'].links)]; b.inputs['Base Color'].default_value = (0, 0, 0, 1); b.inputs['Specular IOR Level'].default_value = 0
     for n in ('蜡', '烛'): b = next(x for x in m[n].node_tree.nodes if x.type == 'BSDF_PRINCIPLED'); b.inputs['Subsurface Weight'].default_value = .22; b.inputs['Subsurface Radius'].default_value = (1, .80, .60); b.inputs['Subsurface Scale'].default_value = .10
+    x = next(q for q in m['火'].node_tree.nodes if q.type == 'MIX'); x.inputs[6].default_value, x.inputs[7].default_value = (1, .94, .78, 1), (1, .66, .30, 1)                  # 火：芯子是暖白，边上才发橙，照概念图压着暖色
     veins(m['地深'], .55, .020, 1.12, .035); veins(m['地浅'], .50, .022, .90, .025); veins(m['石阶'], .60, .016, .93, .02); m['光柱'] = shaft_material(); return m
 
 
@@ -41,7 +42,7 @@ def veins(ma, scale, width, k_, vary):
     fac = math_('MULTIPLY', fac, map_(g, 0, 1, 1 - vary, 1 + vary)); x = N.new('ShaderNodeMix'); x.data_type = 'RGBA'; x.blend_type = 'MULTIPLY'; x.inputs[0].default_value = 1; K.new(src, x.inputs[6]); K.new(fac, x.inputs[7]); K.new(x.outputs[2], b.inputs['Base Color'])
 
 
-def shaft_material(name='光柱', k_=.30):
+def shaft_material(name='光柱', k_=.46):
     """光柱：薄薄一层，顶点色有多亮就加多少光，不挡后头的东西。"""
     m = bpy.data.materials.new(name); m.use_nodes = True; N, K = m.node_tree.nodes, m.node_tree.links; N.clear(); a = N.new('ShaderNodeVertexColor'); a.layer_name = 'tone'; f = N.new('ShaderNodeMath'); f.operation = 'MULTIPLY'; f.inputs[1].default_value = k_ / k.TONE_K; K.new(a.outputs['Color'], f.inputs[0]); t = N.new('ShaderNodeBsdfTransparent'); e = N.new('ShaderNodeEmission'); e.inputs[0].default_value = (*look.tint(9.3, SKY), 1); x = N.new('ShaderNodeMixShader'); K.new(f.outputs[0], x.inputs[0]); K.new(t.outputs[0], x.inputs[1]); K.new(e.outputs[0], x.inputs[2]); o = N.new('ShaderNodeOutputMaterial'); K.new(x.outputs[0], o.inputs[0]); return m
 

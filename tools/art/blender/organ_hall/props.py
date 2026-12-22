@@ -96,7 +96,7 @@ def threads():
     for n, (x, y, _, z0, z1, zt, w) in TOWERS.items():
         for q in ((0,) if n == '中' else (-1, 1)):
             e = A(q * x, y + 1.0, zt + 1.1); K = 4 if n == '中' else 2; m = M(); S = [A((RRING - .2) * math.cos(a), YC + (RRING - .2) * math.sin(a), ZRING - .2) for a in [g.uniform(0, 2 * math.pi) if n == '中' else math.atan2(-1.5, q) + g.uniform(-.5, .5) for _ in range(K)]]; o = np.mean(S, 0)
-            for a in S: m.put(tube([a - o, e + [0, 0, .3] - o], .026, 6, up=(1, 0, 0)))
+            for a in S: m.put(tube([a - o, e + [0, 0, .3] - o], .031, 6, up=(1, 0, 0)))
             P['引线_' + n + {0: '', -1: '左', 1: '右'}[q]] = ([(m, '丝')], [(np.eye(3), o)])
     return P
 

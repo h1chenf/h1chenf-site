@@ -73,6 +73,7 @@ def tracery(w, z0, zs, zt, n):
     """一扇窗的花格：两层长格，每格收成焰尖；窗头一朵大焰，两边一朵朵小的把空处填满。返回一个个洞，前 2n 个是长格。"""
     m = .17; lw = (w - m * (n + 1)) / n; X = [(-w / 2 + m + lw / 2 + i * (lw + m)) for i in range(n)]; mid = z0 + (zs - z0) * .47; H = []
     for x in X: q = abs(x) / (w / 2); top = zs - .2 - 2.1 * q ** 1.5; H.append(flame_arch(lw, z0 + .18, mid - 1.5, mid - .05, 9, x)); H.append(flame_arch(lw, mid + .30, top - 1.5, top, 9, x))
+    H += [flame(.25, .76, 11, ((a + b) / 2, mid - .90)) for a, b in zip(X[:-1], X[1:])]                 # 下层两格之间的三角里也开一朵小的
     for x, z, a, h, l in HEAD[n]:
         for q in ((-1, 1) if x else (1,)): F = flame(a, h, 15, (0, z), l) + [x, 0]; H.append(F if q > 0 else (F * [-1, 1])[::-1])
     return H
@@ -97,6 +98,7 @@ def wall(b):
     for h in H[:2 * n]:                                                                                # 每格里头一串往上叠的烛焰，一朵的尖顶着上一朵的底，当中各垂一滴；焰里的窗纸比外头亮
         x = float(h[:, 0].mean()); a, e_ = float(h[:, 1].min()), float(h[:, 1].max()); m = max(2, round((e_ - a) / 2.0)); e = (e_ - a - .25) / m
         for i in range(m): F = flame(lw * .80, e * 1.02, 12, (x, a + .08 + e * i)); bs.put(rim(resample(F, .15), .030, yt - .05, 6)); glow(F); bs.put(rim(resample(flame(lw * .34, e * .50, 10, (x, a + .08 + e * (i + .16))), .1), .017, yt - .05, 5)); bs.put(c.ball(.055, 7), k.move((x, yt - .06, a + .08 + e * i)))
+    mid = z0 + (zs - z0) * .47; bs.put(box((-ww / 2 - .05, yt - .22, mid + .05), (ww / 2 + .05, yt - .06, mid + .21), .04)); bs.put(c.crest(A([-ww / 2 + .1, yt - .15, mid + .20], [ww / 2 - .1, yt - .15, mid + .20]), lw / 4 + .04, .26, .10))                 # 两层之间的横档，上头立一排小焰
     for h in H[2 * n:]:
         f = h.mean(0); q = (h - f) * .60 + f - [0, .06 * np.ptp(h[:, 1])]; glow(h)
         if np.ptp(h[:, 1]) > 1.7: bs.put(rim(resample(q, .15), .030, yt - .04, 6)); bs.put(c.spike(np.ptp(q[:, 0]) * .30, np.ptp(q[:, 1]) * .42), k.move((float(q[0, 0]), yt - .04, float(q[:, 1].min()) + .2 * np.ptp(q[:, 1]))))
@@ -105,7 +107,7 @@ def wall(b):
     st.put(box((-L / 2, WALL - .34, WAIN - .05), (L / 2, WALL + .1, WAIN + .34), .08)); st.put(box((-L / 2, WALL - .24, WAIN - .20), (L / 2, WALL + .1, WAIN - .06), .04)); sv.put(tube([(-L / 2, WALL - .36, WAIN + .02), (L / 2, WALL - .36, WAIN + .02)], .045, 8)); B = A([-L / 2 + .9, WALL - .20, WAIN - .18], [L / 2 - .9, WALL - .20, WAIN - .18]); st.put(c.lace(B, .29, .27, .013))
     st.put(box((-L / 2, WALL - .20, PLAT), (L / 2, WALL + .1, PLAT + .42), .05)); st.put(box((-L / 2, WALL - .15, PLAT + .40), (L / 2, WALL + .1, PLAT + .54), .05)); st.put(box((-L / 2, WALL - .32, -.05), (L / 2, WALL + .2, PLAT + .03), .05))      # 墙裙的线脚，檐下一圈倒焰
     for x in {'直': (-2.62, -.875, .875, 2.62), '弯': (-4.4, -2.2, 0, 2.2, 4.4)}[b.kind]: st.put(c.colonnette(WAIN - .2 - PLAT - .5, .085, 10, 6), k.move((x, WALL - .11, PLAT + .52)))
-    st.put(box((-ww / 2 - .9, WALL - .30, z0 - .42), (ww / 2 + .9, WALL + 1.2, z0 - .12), .06)); st.put(c.crest(A([-ww / 2 - .8, WALL - .20, z0 - .13], [ww / 2 + .8, WALL - .20, z0 - .13]), .37, .40)); return [(st, '石'), (sv, '银'), (bs, '窗棂'), (gl, '窗光'), (dk, '石')]
+    st.put(box((-ww / 2 - .9, WALL - .30, z0 - .42), (ww / 2 + .9, WALL + 1.2, z0 - .12), .06)); st.put(c.crest(A([-ww / 2 - .8, WALL - .20, z0 - .13], [ww / 2 + .8, WALL - .20, z0 - .13]), .36, .50, .15)); return [(st, '石'), (sv, '银'), (bs, '窗棂'), (gl, '窗光'), (dk, '石')]
 
 
 def _ccw(V, T): a, b, d = V[T[0, 0]], V[T[0, 1]], V[T[0, 2]]; return (b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0]) > 0
