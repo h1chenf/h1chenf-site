@@ -46,7 +46,7 @@ def threads(seed=3):
         z0 = np.load(f'{k.WORK}/dress_{n}.npz'); at = X(z0['线头']) if len(z0['线头']) else np.zeros((0, 3))
         for p in at: q = p + A(0, 0, 0); f.put(tube([q, top + A(np.sign(p[0] - x) * .16, 0, .0)], r * .55, 5))                                           # 手腕上的细线，像提线木偶
         for i in range(2): a = g.uniform(0, 2 * np.pi); f.put(tube([X([[.17 * math.cos(a) , .02, -.20]])[0] * [1, 1, 1], top + A(.10 * math.cos(a), .05, 0)], r * .5, 5))
-        for p in (X(z0['牵线'][1:3]) if len(z0['牵线']) else ()): f.put(tube([p, A(-9.4, 3.4, 13.4)], r * .62, 5)); iron.put(pulley(A(-9.4, 3.4, 13.46)))              # 拉开黑拖裙的线：往左上走
+        for p in (X(z0['牵线'][1:3]) if len(z0['牵线']) else ()): f.put(tube([p, A(-9.4, 3.4, 13.4)], r * .40, 5)); iron.put(pulley(A(-9.4, 3.4, 13.46)))              # 拉开黑拖裙的线：往左上走
         j = int(np.argmin(np.linalg.norm(R - top, axis=1) + g.uniform(0, .25, len(R)))); m.put(tube([top + [0, 0, .02], R[j]], r * .8, 6)) if y < 20 else None
         main[n], fine[n] = m, f
         if y < 6:                                                                                                                                       # 拖到地上的断线，梢头在地上打个卷

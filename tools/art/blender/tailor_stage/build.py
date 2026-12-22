@@ -1,10 +1,10 @@
 """把各部分拼成一整台：parts() 给出每一件（在哪个集合、网格、材质、摆在哪），place() 放进 Blender 场景。
 能单独动的都是单独的物体，原点就在转轴上：裙子在脖子断口，吊线在滑轮，弦轮在轮心，幕布在挂杆。"""
 import math, numpy as np, bpy
-import arch, dress, gate, hall, kit as k, look, musicbox as mb, rigging, wax, worktable
+import arch, dress, gate, hall, kit as k, look, musicbox as mb, rigging, shade, trim, wax, worktable
 from kit import M, A
 CLOTH = dict(黑幕_左='黑幕', 黑幕_右='黑幕', 白幕_左='白幕', 白幕_右='白幕', 后幕_左='灰幕', 后幕_右='黑幕', 楣幕_左1='黑幕', 楣幕_左2='黑幕', 楣幕_右1='黑幕', 楣幕_右2='黑幕')
-SOFT = {'黑幕', '白幕', '灰幕', '白布', '灰布', '黑布', '蜡'}      # 整件都抹平，不留硬边的
+SOFT = {'黑幕', '白幕', '灰幕', '白布', '灰布', '黑布', '蜡', '花边', '拉绳'}      # 整件都抹平，不留硬边的
 
 
 class Part:
@@ -23,9 +23,16 @@ def house():
 
 
 def curtains():
-    P = {}
-    for n, x in CLOTH.items(): z = np.load(f'{k.WORK}/cloth_{n}.npz'); V = z['X'].astype(float); o = A((V[:, 0].min() + V[:, 0].max()) / 2, V[:, 1].mean(), V[:, 2].max()); P[n] = Part('幕布', [(M().add(V - o, z['T']), x)], frame=(np.eye(3), o))
+    """一幅幕连同它的花边、毛边、束带是一个物体；拉绳、杆、环另外放。"""
+    P = {}; Z = trim.parts()
+    for n, x in CLOTH.items(): z = np.load(f'{k.WORK}/cloth_{n}.npz'); V = z['X'].astype(float); o = A((V[:, 0].min() + V[:, 0].max()) / 2, V[:, 1].mean(), V[:, 2].max()); P[n] = Part('幕布', [(M().add(V - o, z['T'], cloth_dirt(V)), x)] + [(M().put(Z.pop(q)[0], k.move(-o)), y) for q, (_, y) in list(Z.items()) if q.startswith(n + '_')], frame=(np.eye(3), o))
+    for n, (m, x) in Z.items(): P[n] = Part('幕布', [(m, x)])
     return P
+
+
+def cloth_dirt(V):
+    """拖在地上的那一截蹭脏了：离地一米以内越往下越灰，灰得不匀。"""
+    n = k.noise1(V[:, 0] * 3.1 + V[:, 1] * 2.3, 7) * .6 + k.noise1(V[:, 0] * 9.7 - V[:, 1] * 7.1, 8) * .4; return 1 - .34 * (1 - k.ss(.05, 1.25 + .5 * n, V[:, 2]))
 
 
 def musicbox():
@@ -41,7 +48,8 @@ def dresses():
 
 
 def table(): return {n: Part('裁衣台', [(m, x)]) for n, (m, x) in worktable.parts().items()}
-def parts(): return {**house(), **curtains(), **musicbox(), **dresses(), **table()}
+def parts(shaded=True):
+    P = shade.refine({**house(), **curtains(), **musicbox(), **dresses(), **table()}); return shade.apply(P) if shaded else P
 
 
 def place(P, ma, hide=()):

@@ -216,7 +216,7 @@ def cut(outline, holes=(), h=.05, edge=1.0):
     O = resample(outline, h * edge); return tri2d(O, [resample(q, h) for q in holes], area=h * h * .5, minang=28)
 
 # ---------- 出 Blender 物体 ----------
-TONE_K = .8                                     # 深浅存进顶点色时乘的数，材质里再除回来（顶点色最多到 1）
+TONE_K = .6                                     # 深浅存进顶点色时乘的数，材质里再除回来（顶点色最多到 1）
 def to_mesh(name, m, smooth=35):
     """m：一个网格，或 [(网格, 材质号, 平滑角)]，拼成一个物体。深浅存成顶点色 tone。"""
     import bpy
@@ -236,6 +236,18 @@ def to_mesh(name, m, smooth=35):
             mi = np.empty(len(me.polygons), np.int32); me.polygons.foreach_get('material_index', mi); tot = np.empty(len(me.polygons), np.int32); me.polygons.foreach_get('loop_total', tot); e = np.empty(len(me.loops), np.int32); me.loops.foreach_get('edge_index', e); soft = ~np.isin(np.repeat(mi, tot), list(hard)); s = me.attributes.get('sharp_edge')
             if s: q = np.empty(len(me.edges), bool); s.data.foreach_get('value', q); q[e[soft]] = False; s.data.foreach_set('value', q)
     return me
+def refine(m, L):
+    """把长过 L 米的边对半切，直到都不长过它：大平面上有了点，才存得下缝里的暗和棱上的亮。形状不变。"""
+    V, Q, T, K = m.arrays(); F = np.vstack([T, Q[:, [0, 1, 2]], Q[:, [0, 2, 3]]]).astype(np.int64)
+    for _ in range(14):
+        n = len(V); E = np.sort(np.stack([F, np.roll(F, -1, 1)], -1), -1); long = np.linalg.norm(V[E[..., 0]] - V[E[..., 1]], axis=-1) > L
+        if not long.any(): break
+        key, inv = np.unique(E[long] @ np.array([n, 1]), return_inverse=True); a, b = key // n, key % n; V = np.vstack([V, (V[a] + V[b]) / 2]); K = np.r_[K, (K[a] + K[b]) / 2]; N = np.full(F.shape, -1); N[long] = n + inv.reshape(-1); c = long.sum(1); out = [F[c == 0]]
+        for k in range(3):                                                                                              # 转一转，让被切的边落到固定的位置
+            f, q, w = np.roll(F, -k, 1), np.roll(N, -k, 1), np.roll(long, -k, 1); s = (c == 1) & w[:, 0]; f1, q1 = f[s], q[s]; out += [np.c_[f1[:, 0], q1[:, 0], f1[:, 2]], np.c_[q1[:, 0], f1[:, 1], f1[:, 2]]]
+            s = (c == 2) & ~w[:, 2]; f1, q1 = f[s], q[s]; out += [np.c_[q1[:, 0], f1[:, 1], q1[:, 1]], np.c_[f1[:, 0], q1[:, 0], q1[:, 1]], np.c_[f1[:, 0], q1[:, 1], f1[:, 2]]]
+        s = c == 3; f1, q1 = F[s], N[s]; out += [np.c_[f1[:, 0], q1[:, 0], q1[:, 2]], np.c_[q1[:, 0], f1[:, 1], q1[:, 1]], np.c_[q1[:, 2], q1[:, 1], f1[:, 2]], q1]; F = np.vstack(out)
+    g = M(); g.V = [V]; g.T = [F]; g.C = [K]; g.n = len(V); return g
 def weld(m, d=1e-4):
     """把重合的点并掉（倒角前用）。"""
     from scipy.spatial import cKDTree
