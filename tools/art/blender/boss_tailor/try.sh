@@ -62,8 +62,9 @@ case "$cmd" in
     LIMIT=3000 screen --tailor "$4" 1 "${5:-1}" lu "$1" "$2" "$3" "${@:6}"
     ;;
   test)
-    for t in selftest skilltest feeltest locotest; do
+    for t in feeltest locotest selftest skilltest; do      # 一次两条：四条挤在一起会抢处理器，locotest 的慢镜那条按真时间算，会误报
       (cd "$PLAY" && "$GODOT" --headless --path . $([ $t = feeltest ] && echo --fixed-fps 60) -- "--$t" 2>&1 | quiet | grep -v 'ObjectDB\|at: cleanup' | tail -1 | sed "s/^/$t：/") &
+      [ $t != locotest ] || wait
     done
     wait
     ;;
