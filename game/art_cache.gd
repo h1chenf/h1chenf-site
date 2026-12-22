@@ -74,6 +74,11 @@ static func feed(hurry: bool = false) -> void:
 		_task[n] = [WorkerThreadPool.add_task(func() -> void: box[0] = _decode(n), hurry, "解图 " + n), box]
 
 
+## 后台还有图没解完。
+static func busy() -> bool:
+	return not (_queue.is_empty() and _task.is_empty())
+
+
 ## 收一个任务（没解完就等它解完）。
 static func _reap(n: String) -> void:
 	WorkerThreadPool.wait_for_task_completion(_task[n][0])
