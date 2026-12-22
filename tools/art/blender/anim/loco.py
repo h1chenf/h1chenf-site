@@ -365,9 +365,16 @@ def orient(man, st, nodes, root):
             st["Rw"][q] = between(hp @ unit(r.rt[q] - r.rh[q]), unit(B - A)) @ hp
 
 
-def simulate(man, sts, roots, warm=0, init=None, **kw):
+def simulate(man, sts, roots, warm=0, init=None, carry=0.0, **kw):
     """按顺序推一遍下摆，返回每一格的节点（相对根）。warm = 先在第一格原地垂多少下；
-    init = (上一 tick 的节点, 上一 tick 的根, 这一 tick 的节点)：接着别的动作里布的位置和速度往下推。"""
+    init = (上一 tick 的节点, 上一 tick 的根, 这一 tick 的节点)：接着别的动作里布的位置和速度往下推；
+    carry = 身边的空气跟着人走几成（影穿一瞬间 12 米/秒，风全算上布会翻到背上去）。"""
+    if carry:
+        roots = [np.asarray(x, float) for x in roots]
+        sts = [dict(st, head=st["head"] - x * carry, Rw=st["Rw"].copy()) for st, x in zip(sts, roots)]
+        roots = [x * (1 - carry) for x in roots]
+        if init is not None:
+            init = (init[0], init[1] * (1 - carry), init[2])
     sk = Skirt(man.r, **dict(CLOTH, **kw))
     if init is not None:
         sk.reset(sts[0])
@@ -485,17 +492,40 @@ class Stand:
 
 
 # ================================================================ 过渡：从一个循环 / 站姿到另一个
+def fade(x0, v0, T):
+    """带着 v0 的速度从 x0 出发，T 个 tick 里平顺地归零（位置、速度、加速度都到 0，不来回晃）。"""
+    if abs(x0) < 1e-9 and abs(v0) < 1e-9:
+        return lambda t: 0.0
+    if x0 * v0 < 0:                                             # 本来就在往回走：别冲过头
+        T = min(T, max(2.0, -5.0 * x0 / v0))
+    elif abs(v0) * T > 2.5 * abs(x0) + 1e-9:
+        v0 = math.copysign(2.5 * abs(x0) / T, v0)
+    a0 = 0.0
+    A = -(a0 * T * T + 6 * v0 * T + 12 * x0) / (2 * T ** 5)
+    B = (3 * a0 * T * T + 16 * v0 * T + 30 * x0) / (2 * T ** 4)
+    C = -(3 * a0 * T * T + 12 * v0 * T + 20 * x0) / (2 * T ** 3)
+
+    def f(t):
+        if t <= 0:
+            return x0 + v0 * t
+        if t >= T:
+            return 0.0
+        return A * t ** 5 + B * t ** 4 + C * t ** 3 + a0 / 2 * t * t + v0 * t + x0
+    return f
+
+
 class Seq:
     """一段过渡（起步、刹停、影穿……），一共 n 个 tick，第 0 格 = 从 a 的 phi_a 接过来，第 n 格 = 正好是 b 的 phi_b。
 
     vel      根的速度（像素/tick）随时间：[(tick, 速度), ...]，积分就是走了多远
     dist     一共要走多远（像素）：踩住的脚要正好接上 b，就按这个数把中间的速度匀一匀
     blend    哪组通道在哪几个 tick 里从 a 换到 b：{通道名: (从, 到)}，"*" = 其余的
+    inert    另一种接法：一上来就按 b 走，把 a 和 b 的差（连同速度）在几个 tick 里化掉：{通道名: 几个 tick, "*": …}
     accent   加在上面的动作：[(通道名, 第几个数, [(tick, 值), ...])]，两头写 0
     keys     动作大的（影穿、刹车）直接写姿势：{通道名: [(tick, (数, ...)), ...]}，开头结尾自动接 a 和 b 的位置和速度
     脚       foot["R"].on(...).off(...).on(...)：见 Steps"""
 
-    def __init__(self, man: Man, name, n, a, phi_a, b, phi_b, vel, blend=None, accent=(), turn_bl=0.0, yaw=None, dist=None, keys=None):
+    def __init__(self, man: Man, name, n, a, phi_a, b, phi_b, vel, blend=None, accent=(), turn_bl=0.0, yaw=None, dist=None, keys=None, inert=None):
         self.m, self.name, self.n = man, name, int(n)
         self.a, self.pa, self.b, self.pb = a, phi_a, b, phi_b
         self.blend, self.accent = blend or {"*": (0, n)}, [(k, j, Curve(q)) for k, j, q in accent]
@@ -524,6 +554,15 @@ class Seq:
             if k == "bl":
                 vb[0] += turn_bl
             self.keys[k] = Curve([(0.0, va, ma)] + [(t, tuple(v)) + tuple(q) for t, v, *q in ks] + [(float(n), vb, mb)])
+        self.off = {}
+        for k in CHANNELS if inert else ():
+            pa = [np.asarray(a.pose(self.phi_a(t))[k], float) for t in (-e, 0.0, e)]
+            pb = [np.array(b.pose(self.phi_b(t))[k], float) for t in (-e, 0.0, e)]
+            if k == "bl":
+                for q in pb:
+                    q[0] += turn_bl
+            x0, v0 = pa[1] - pb[1], (pa[2] - pa[0] - pb[2] + pb[0]) / (2 * e)
+            self.off[k] = [fade(x, v, inert.get(k, inert["*"])) for x, v in zip(x0, v0)]
 
     # ---- 根、相位、姿势 ----
     def root(self, t):
@@ -560,6 +599,8 @@ class Seq:
             if k in self.keys:                                  # 揉一下，折角不生硬；两头不揉，免得接不上
                 sg = 0.7 * min(1.0, max(0.0, t) / 1.5, max(0.0, self.n - t) / 1.5)
                 out[k] = np.array(soften(self.keys[k], t, sg), float)
+            elif k in self.off:
+                out[k] = b + np.array([f(t) for f in self.off[k]])
             else:
                 out[k] = np.asarray(A[k], float) * (1 - w) + b * w
         for k, j, c in self.accent:
@@ -770,6 +811,14 @@ class Set:
         self.walk = Loop(Gait(self.m, **WALK))
         self.run = Loop(Gait(self.m, **RUN))
         self.idle = Stand(self.m, IDLE, IDLE_FEET, 160, IDLE_BREATH)
+        self._d = None
+
+    @property
+    def dodge_s(self):
+        if self._d is None:
+            self._d = self.dodge()
+            self._d.build()
+        return self._d
 
     # ---- 起步 ----
     def start_walk(self):
@@ -799,24 +848,95 @@ class Set:
         return s
 
     # ---- 影穿 ----
+    DODGE_V = [(0, 0.6), (1, 1.2), (2, 2.6), (3, 5.0), (4, 6.6), (5, 7.0), (6, 6.9), (8, 5.8), (10, 4.6), (12, 3.45), (14, 2.4), (16, 1.35), (18, 0.55), (20, 0.0), (30, 0.0)]
+
     def dodge(self):
         """影穿：沉身收住 → 左脚（后脚）一蹬到底 → 人放平贴着地掠出去，左小臂护在脸前、刀留在身后 → 右脚前面落地刹住，左脚尖拖着地收回来 → 站回来。"""
         n = 30
-        v = [(0, 0.6), (1, 1.2), (2, 2.6), (3, 5.0), (4, 6.6), (5, 7.0), (6, 6.9), (8, 5.8), (10, 4.6), (12, 3.4), (14, 2.3), (16, 1.3), (18, 0.55), (20, 0.0), (n, 0.0)]
-        s = Seq(self.m, "影穿", n, self.idle, 0.0, self.idle, 0.0, v, keys=dict(
-            pel=[(2.3, (-0.02, 0, 0.715)), (4.5, (0.05, 0, 0.690)), (7, (0.04, 0, 0.700)), (10, (0.0, 0, 0.690)), (13, (-0.06, 0, 0.655)), (16, (-0.09, 0, 0.625)), (20, (-0.05, 0, 0.70)), (25, (0.0, 0, 0.86))],
-            rot=[(2.3, (-10, 24, 0)), (4.5, (-14, 40, 0)), (7, (-16, 46, 2)), (10, (-14, 44, 2)), (13, (-4, 32, 0)), (16, (6, 16, 0)), (20, (5, 6, 0)), (25, (1, 2, 0))],
-            tor=[(2.3, (24, 0, -10)), (4.5, (16, 0, -6)), (7, (10, 0, -8)), (10, (14, 0, -6)), (13, (24, 0, 4)), (16, (26, 0, 8)), (20, (14, 0, 4)), (25, (3, 0, 0))],
+        s = Seq(self.m, "影穿", n, self.idle, 0.0, self.idle, 0.0, self.DODGE_V, keys=dict(
+            pel=[(2.3, (-0.02, 0, 0.715)), (4.5, (0.05, 0, 0.690)), (7, (0.04, 0, 0.700)), (10, (0.0, 0, 0.690)), (13, (-0.07, 0, 0.660)), (16, (-0.10, 0, 0.640)), (20, (-0.05, 0, 0.73)), (25, (0.0, 0, 0.865))],
+            rot=[(2.3, (-4, 24, 0)), (4.5, (2, 40, 0)), (7, (7, 46, 2)), (10, (8, 43, 2)), (13, (8, 26, 0)), (15.5, (6, 5, 0)), (19, (3, -1, 0)), (25, (1, 2, 0))],
+            tor=[(2.3, (24, 0, -16)), (4.5, (16, 0, -24)), (7, (10, 0, -30)), (10, (14, 0, -28)), (13, (25, 0, -14)), (15.5, (28, 0, 4)), (19, (15, 0, 6)), (25, (2, 0, 0))],
             look=[(2.3, (0, 4)), (8, (0, 6)), (16, (0, 4)), (25, (0, 0))],
             neck=[(2.3, (0,)), (25, (0,))],
-            armR=[(2.3, (-10, 24, 40, 20)), (5, (-6, 22, 24, 6)), (8, (2, 20, 14, 0)), (12, (-2, 20, 18, 0)), (16, (-10, 24, 38, 14)), (20, (8, 24, 46, 34)), (25, (-3, 23, 50, 42))],
+            armR=[(2.3, (-10, 24, 40, 20)), (5, (-6, 22, 24, 6)), (8, (2, 20, 14, 0)), (12, (-2, 20, 18, 0)), (16, (-10, 24, 38, 14)), (20, (10, 24, 44, 34)), (25, (-3, 23, 50, 42))],
             armL=[(2.3, (40, 18, 80, 40)), (5, (84, 12, 104, 54)), (8, (96, 10, 112, 58)), (12, (82, 12, 104, 56)), (16, (40, 20, 74, 48)), (21, (4, 18, 50, 44))],
             bl=[(2.3, (-58, 10)), (5, (-104, 20)), (8, (-160, 12)), (11, (-172, 6)), (14, (-166, 8)), (17.5, (-112, 20)), (21, (-52, 10)), (24, (-38, 4))],
             wl=[(5, (0, 0)), (25, (0, 0))], fist=[(5, (1, 1)), (25, (1, 1))]))
-        s.cloth_kw = dict(stiff=0.030, drag=0.018)
+        s.cloth_kw = dict(stiff=0.022, drag=0.030, carry=0.55)
         R, L, E = IDLE_FEET["R"], IDLE_FEET["L"], X[:2] * s.X
         s.foot["L"].on(5.6, L["ball"], [(0, 0, 0), (1.5, -8), (3, -26), (5.6, -62, -14)]).off(14, [(8, -38, 42, 25), (11, -30, 56, 28)])
         s.foot["L"].on(n, E + L["ball"], [(14, -72, 0), (19, -40), (23, 0, 0)], slide=[(14, (-0.66, 0)), (17, (-0.40, 0)), (22, (0.0, 0))])
-        s.foot["R"].on(1.8, R["ball"], [(0, 0, 0), (1.8, -14, -10)]).off(13, [(4.2, 62, 96, 0), (7, 72, 80, -2), (10, 63, 54, -4)])
-        s.foot["R"].on(n, E + R["ball"], [(13, 10, -8), (15.5, 0, 0)], slide=[(13, (-0.14, 0), (0.045, 0)), (18, (0, 0), (0, 0))])
+        s.foot["R"].on(1.8, R["ball"], [(0, 0, 0), (1.8, -14, -10)]).off(13, [(4, 70, 106, -8), (7, 74, 80, -4), (10, 66, 50, -6)])
+        s.foot["R"].on(n, E + R["ball"], [(13, 14, -8), (15.5, 0, 0)], slide=[(13, (-0.12, 0), (0.045, 0)), (18, (0, 0), (0, 0))])
         return s
+
+    def dodge_run(self):
+        """影穿落地不刹，右脚一沾地就接着跑。"""
+        d, t0, L, n = self.dodge_s, 13.0, self.run, 19
+        R0 = d.leg("R", t0)["ball"]
+        s = Seq(self.m, "影穿接跑", n, d, t0, L, 0.5, [(0, d.speed(t0) / PX), (5, 2.7), (n, L.v / PX)],
+                inert={"*": 14, "rot": 16, "tor": 16, "pel": 14, "bl": 12, "armL": 13}, turn_bl=-360.0,
+                accent=[("pel", 2, [(0, 0), (4, -0.02), (13, 0)])], dist=(R0[0] - L.g.ball("R", 0.5)[0]) / PX)
+        to = s.when(R0[0] - L.g.ball("R", L.g.duty)[0])
+        s.foot["R"].on(to, R0, [(0, 14, -8), (2.5, 0, 0), (5, 0, 0), (to, -58, -8)]).off(n, [(to + 3.5, -17, 45, 20)])
+        s.foot["L"].off(n, [(4, -4, 92, 14), (7.5, 34, 106, 6), (11.5, 57, 82, 0), (15.5, 49, 42, 0)])
+        return s
+
+    # ---- 刹停 ----
+    def stop_run(self, phi):
+        """跑 → 站住：不管跑到哪一步都能刹。下一只要落地的脚伸到身前先蹬住，人往后坐、往下沉，刀被惯性甩到前面，另一只脚跟上来站稳。"""
+        L, q = self.run, phi % 1.0
+        P, N = ("R", "L") if q < 0.5 else ("L", "R")             # P 刚才那只脚，N 下一只落地的脚（刹车靠它）
+        sg = q % 0.5
+        tl = 1.6 + (0.5 - sg) / 0.5 * 7.0                       # N 几个 tick 后落地
+        n = int(math.ceil(tl + 17))
+        vl = 1.75
+        v = [(0, L.v / PX), (tl, vl), (tl + 4, vl * 0.62), (tl + 8, vl * 0.24), (tl + 12, 0.0), (n, 0.0)]
+        s = Seq(self.m, "跑刹停%.2f" % q, n, L, q, self.idle, 0.0, v, turn_bl=360.0, keys=dict(
+            pel=[(tl, (-0.09, 0, 0.800)), (tl + 4, (-0.11, 0, 0.765)), (tl + 9, (-0.03, 0, 0.835)), (tl + 13, (0.012, 0, 0.885))],
+            rot=[(tl, (0, 4, 0)), (tl + 3, (2, -7, 0)), (tl + 8, (1, -2, 0)), (tl + 12, (0, 3, 0))],
+            tor=[(tl, (15, 0, 0)), (tl + 3, (15, 0, 4)), (tl + 8, (6, 0, 2)), (tl + 12, (-1, 0, 0))],
+            look=[(tl, (0, 2)), (tl + 8, (0, 2))], neck=[(tl, (0,)), (tl + 4, (3,)), (tl + 10, (0,))],
+            armR=[(tl, (-24, 20, 34, 8)), (tl + 5, (0, 24, 36, 24)), (tl + 9, (8, 25, 42, 34)), (tl + 13, (-5, 23, 50, 43))],
+            armL=[(tl + 1, (22, 28, 62, 30)), (tl + 5, (30, 26, 56, 36)), (tl + 11, (6, 17, 46, 42))],
+            bl=[(tl, (202, 10)), (tl + 4, (244, 12)), (tl + 7, (292, 10)), (tl + 10, (323, 6)), (tl + 13, (320, 2))],
+            wl=[(tl + 4, (-6, 0)), (tl + 11, (0, 0))], fist=[(tl + 4, (1, 0.7)), (tl + 11, (1, 1))]))
+        E, F = X[:2] * s.X, IDLE_FEET
+        # 刹车的那只脚
+        s.foot[N].off(tl, self._reach(L, N, q, tl)).on(n, E + F[N]["ball"], [(tl, 16, -9), (tl + 3, 0, 0)],
+                                                       slide=[(tl, (-0.07, 0), (0.028, 0)), (tl + 5, (0, 0), (0, 0))])
+        # 另一只跟上来
+        tp = tl + (9.5 if N == "L" else 10.5)
+        self._follow(s, L, P, q, tl, tp, E + F[P]["ball"], n)
+        return s
+
+    def _reach(self, L, sd, phi, tl):
+        """离地的这只脚往前伸出去、准备落地：半路的大腿 / 膝。离落地越近，路上写得越少。"""
+        a = L.leg(sd, phi)["ang"]
+        ks = []
+        if tl > 5:
+            ks.append((tl * 0.42, max(a[0], 0) * 0.35 + 30, max(60, min(a[2], 96)), 2))
+        if tl > 2.6:
+            ks.append((tl * 0.74, 42, 42 if tl > 5 else 34, -4))
+        return ks
+
+    def _follow(self, s, L, sd, phi, tl, tp, end, n):
+        """后面那只脚：踩着就先蹬到够不着，再贴着地收到最后的位置。"""
+        g = L.leg(sd, phi)
+        ft = s.foot[sd]
+        if g["on"]:
+            reach = s.when(g["ball"][0] + 0.50)                 # 身子走出去这么远就够不着了
+            to = min(max(1.2, reach), tl + 2.0)
+            back = (s.root(to) - g["ball"][0]) / 0.50           # 0–1：脚落在身后多远
+            p = -12 - 40 * smooth(back)
+            ft.on_a(to, [(to, p, -6.0)])
+        else:
+            to = 0.0
+        T = tp - to
+        ks = []
+        if T > 6:
+            ks = [(to + T * 0.36, -8, 66, 16), (to + T * 0.70, 12 if sd == "L" else 24, 54, 2)]
+        else:
+            ks = [(to + T * 0.55, 8, 60, 8)]
+        ft.off(tp, ks).on(n, end, [(tp, -8 if sd == "L" else 6, 2 if sd == "L" else -2), (tp + 3, 0, 0)])
