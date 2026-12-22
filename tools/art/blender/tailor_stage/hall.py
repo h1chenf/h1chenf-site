@@ -73,7 +73,7 @@ def bay_parts():
     br.put(M().put(bars(L['w'], a(L['z0']), a(L['zs']), a(L['zt']), 3, 1.25, .035, BAY / 2, .12)), bay); pn.put(M().put(panes(-L['w'] / 2, L['w'] / 2, a(L['z0']), a(L['zt']), L['w'], a(L['zs']), 4, 1.25, 5, BAY / 2), k.move((0, .24, 0))), bay)
     S = np.linspace(a(5.2), a(H4), 12); gl.put(k.grid(np.stack([on(q, S, -.8) for q in (BAY - e, e)], 1))); return w, tr, pa, br, pn, gl, dk
 # ---------- 尽头的墙 ----------
-GW = dict(w=5.7, z0=.42, zs=21.6, zt=30.6)     # 大窗：落地，高是宽的五倍多，底下当中两扇能开
+GW = dict(w=5.7, z0=.42, zs=21.6, zt=30.6)     # 大窗：落地，高是宽的五倍多，底下当中一对门扇
 SW = dict(w=1.75, z0=5.7, zs=20.2, zt=23.8, x=7.95)     # 两边的长窗：高是宽的十倍
 def end_wall():
     """尽头：一扇通高大窗，两边各一扇长窗；底下一圈墙裙和两个门洞。"""
