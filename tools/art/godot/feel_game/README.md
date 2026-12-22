@@ -72,7 +72,7 @@ godot --headless --path game -- --locotest                    # 走、跑、停�
 
 后三条加 `--old-feel`（写在前面）就是在旧手感下跑，结果要和没有这一层时一样；不要加 `--fixed-fps`，旧手感的顿帧按真实时钟算。改了这一层，新旧两种都要过：`工具/suite.sh 工程目录 记录目录 [--old-feel]` 分三路一起跑，约 3 分钟一遍。
 
-看画面（云端，要 xvfb）：`. 工具/shot.sh; shot 名字 残亭 jiansan JJJ --from 50 --to 80; wait`，再用 `crops.py` 拼图；`clip.py` 拼成带声音的短片（渲短片要用 `sync_clip.py` 做出来的那份工程，它的计时按格走）。
+看画面（云端，要 xvfb）：`. 工具/shot.sh; shot 名字 残亭 jiansan JJJ --from 50 --to 80; wait`，再用 `crops.py` 拼图；`clip.py` 拼成带声音的短片（渲短片要用 `sync_clip.py` 做出来的那份工程，它的计时按格走）。`check08.py` 照 docs/08 第 7.4 节量前四条：主角比身后亮多少、黑白各占多少、极亮的点在哪。
 脚本里写死了云端的工作目录 `/home/user/feel`：`new/` 是改着的工程，`base/` 是用户电脑上现在的那份，`clip/` 只给渲片用；换地方要改脚本开头那几行。
 装进用户电脑：`pack.py` 比着电脑上现在的文件打包，里面的 `装.sh` 先核对、再备份、再写、再逐个核对。
 
