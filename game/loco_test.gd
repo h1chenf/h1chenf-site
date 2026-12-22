@@ -1,0 +1,431 @@
+extends Node
+## 走、跑、停、转身、影穿的自检（12-22，不开窗口）：godot --headless --path . -- --locotest [只跑哪几段，用逗号隔开]
+## 规则和烘图那边逐格对一遍；再在关卡里真按键：起步、停下、回头、影穿各要多久、走多远，能不能随时被打断，
+## 踩着地的脚动没动，慢镜、台阶、顶墙、半空里影穿，残亭（油画房间）里用的是不是这一套的图。
+## 每条打印 [locotest]，全过退出码 0。
+
+const HeroLoco: GDScript = preload("res://hero_loco.gd")
+const M: float = 34.2857                    # 一米几像素
+
+class Dummy extends Node2D:
+	var rect: Rect2
+	var hits: Array = []
+	func hurt_rect() -> Rect2:
+		return rect
+	func is_hittable() -> bool:
+		return true
+	func take_hit(dmg: float, dir: int, _crit: bool) -> void:
+		hits.append([dmg, dir])
+	func active_attacks() -> Array:
+		return []
+
+var p: CharacterBody2D
+var main: Node
+var _fails: Array[String] = []
+var _n: int = 0
+var _dummy: Dummy
+
+
+func _ready() -> void:
+	_run.call_deferred()
+
+
+func _check(ok: bool, what: String) -> void:
+	_n += 1
+	print("[locotest] ", "通过  " if ok else "没过  ", what)
+	if not ok:
+		_fails.append(what)
+
+
+func _frames(k: int) -> void:
+	for i: int in range(k):
+		await get_tree().physics_frame
+
+
+## 站到 x 那里，朝 f，等到真站住。
+func _stage(x: float, f: int = 1) -> void:
+	p.use_ai_axis = true
+	p.ai_axis = 0.0
+	p.ai_run = true
+	p.ai_up = false
+	p.ai_down = false
+	p._end_move()
+	p._leave_loco()
+	p._dodge_t = -1.0
+	p._dodge_cd = 0.0
+	p._dash_atk_t = 0.0
+	p._land_t = 0.0
+	p.hp = 4
+	p.loco.ask = 0
+	p.position = Vector2(x, 329)
+	p.velocity = Vector2.ZERO
+	p._set_facing(f)
+	p.actor.set_facing(f)
+	p.actor.play("idle", true)
+	p.move_log.clear()
+	_dummy.hits.clear()
+	await _frames(12)
+
+
+## 按住 dir 过 k 个物理帧，记下每一帧在哪、放的哪一格、脚钉在哪一列。
+func _hold(dir: float, run: bool, k: int, out: Array = []) -> Array:
+	p.ai_axis = dir
+	p.ai_run = run
+	for i: int in range(k):
+		await get_tree().physics_frame
+		out.append(_now())
+	return out
+
+
+func _now() -> Dictionary:
+	var f: float = p.loco._foot[p.loco._img[p.loco.id]] if p.loco.active else NAN
+	var col: float = NAN
+	if not is_nan(f):
+		col = p.position.x + p.actor.position.x + float(p.loco.face) * floorf(f + 0.5)
+	return {"x": p.position.x, "face": p.actor.facing, "clip": p.loco.clip() if p.loco.active else "", "id": p.loco.id, "col": col,
+		"foot": p.position.x + float(p.loco.face) * f, "anim": p.actor.anim}
+
+
+## 从第几帧起满足 f；没有 = -1
+func _first(log: Array, f: Callable) -> int:
+	for i: int in range(1, log.size()):
+		if f.call(log[i], log[i - 1]):
+			return i
+	return -1
+
+
+func _run() -> void:
+	main = p.fx
+	while main.state != "play":
+		await get_tree().process_frame
+	var args: PackedStringArray = OS.get_cmdline_user_args()
+	var at: int = args.find("--locotest") + 1
+	var only: PackedStringArray = args[at].split(",") if at < args.size() else PackedStringArray()
+	main._enter_room("luobiying")
+	main.enemy.passive = true
+	_dummy = Dummy.new()
+	_dummy.rect = Rect2(9000, 0, 1, 1)
+	_dummy.add_to_group("enemy")
+	main.add_child(_dummy)
+	var parts: Dictionary = {"规则": _trace, "走跑": _walk_run, "回头": _turns, "影穿": _dodge, "打断": _cut_in, "接回": _back_to,
+		"慢镜": _slow, "半空": _air, "台阶": _wall_stairs, "残亭": _oil}
+	for nm: String in parts:
+		if only.is_empty() or nm in only:
+			await (parts[nm] as Callable).call()
+	print("[locotest] ", "全部通过（%d 条）" % _n if _fails.is_empty() else "没过 %d / %d：%s" % [_fails.size(), _n, "；".join(_fails)])
+	get_tree().quit(0 if _fails.is_empty() else 1)
+
+
+## 乱按 100 秒，和烘图那边的规则一格一格对。
+func _trace() -> void:
+	var l: RefCounted = HeroLoco.new()
+	l.enter("idle", 0, 1, 0, false, 1, false, false)
+	_check(l.ready and l.clips.size() > 150, "动作表读进来 %d 段、%d 格" % [l.clips.size(), l._img.size()])
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://loco/trace.json"))
+	var t: int = 0
+	var x: float = 0.0
+	var bad: int = -1
+	var off: float = 0.0
+	for k: Array in d["keys"]:
+		if int(k[3]) != 0:
+			l.dodge(int(k[3]))
+		for q: int in range(int(k[0])):
+			x += l.tick(int(k[1]), bool(int(k[2])))
+			if bad < 0 and l.id * 2 + (1 if l.face < 0 else 0) != int(d["at"][t]):
+				bad = t
+			t += 1
+			if t % 60 == 0:
+				off = maxf(off, absf(x - float(d["x"][t / 60 - 1])))
+	_check(bad < 0 and off < 0.2, "乱按 %d 个 tick：放哪一格、朝哪边、走到哪，和烘图那边一样" % t if bad < 0 else "乱按到第 %d 个 tick 就和烘图那边不一样了" % bad)
+
+
+func _walk_run() -> void:
+	for run: bool in [false, true]:
+		var nm: String = "跑" if run else "走"
+		var full: float = 150.0 if run else 68.0
+		await _stage(3900.0)
+		var log: Array = await _hold(1.0, run, 90)
+		var v: Callable = func(a: Dictionary, b: Dictionary) -> bool: return (a["x"] - b["x"]) * 60.0 > full * 0.95
+		var t0: int = _first(log, v)
+		var sp: float = (log[89]["x"] - log[59]["x"]) * 2.0
+		_check(absf(sp - full) < full * 0.03, "%s起来每秒 %.0f 像素（和原来一样 %.0f）" % [nm, sp, full])
+		_check(t0 > 0 and t0 <= 18, "站着起步%s：第 %d 帧到全速" % [nm, t0])
+		_check(_feet(log), "%s的时候踩着地的脚钉在同一列像素上" % nm)
+		var x0: float = p.position.x
+		var out: Array = await _hold(0.0, run, 60)
+		var still: int = _first(out, func(a: Dictionary, b: Dictionary) -> bool: return absf(a["x"] - b["x"]) < 0.01)
+		var gone: float = (out[59]["x"] - x0) / M
+		_check(gone > 0.03 and gone < (1.3 if run else 0.6) and still < 34, "松开%s：滑 %.2f 米、第 %d 帧站住" % [nm, gone, still])
+		_check(_feet(out), "刹停的时候脚不滑")
+		_check(out[59]["anim"] == "idle", "停下后回到待机")
+	# 点一下就松
+	await _stage(3900.0)
+	var y: Array = await _hold(1.0, false, 3)
+	y = await _hold(0.0, false, 50, y)
+	_check(p.actor.anim == "idle" and absf(y[-1]["x"] - 3900.0) < 0.8 * M, "点一下方向：挪 %.2f 米就站回去" % ((y[-1]["x"] - 3900.0) / M))
+
+
+## 踩着的脚：动作里这只脚没动，画出来就得在同一列像素上。动作里自己往前蹭的（刹车头几格蹭十来厘米）、换了一只脚的不算；
+## 换动作的那一格差 1 个像素以内也不算。
+func _feet(log: Array) -> bool:
+	var ok: bool = true
+	for i: int in range(1, log.size()):
+		var a: Dictionary = log[i - 1]
+		var b: Dictionary = log[i]
+		if is_nan(a["col"]) or is_nan(b["col"]):
+			continue
+		var d: float = absf(a["col"] - b["col"])
+		var own: float = absf(a["foot"] - b["foot"])
+		if d > (1.01 if a["clip"] != b["clip"] else 0.01) and own < 0.05:
+			ok = false
+			print("[locotest]   脚从 %.2f 挪到 %.2f，%s 接 %s 第 %d 格" % [a["col"], b["col"], a["clip"], b["clip"], i])
+		if absf(b["col"] - b["foot"]) > 0.76:
+			ok = false
+			print("[locotest]   画的脚离真正的位置 %.2f 像素，%s 第 %d 格" % [b["col"] - b["foot"], b["clip"], i])
+	return ok
+
+
+func _turns() -> void:
+	for run: bool in [false, true]:
+		await _stage(4000.0)
+		await _hold(1.0, run, 60)
+		var x0: float = p.position.x
+		var log: Array = await _hold(-1.0, run, 70)
+		var flip: int = _first(log, func(a: Dictionary, _b: Dictionary) -> bool: return a["face"] < 0)
+		var back: int = _first(log, func(a: Dictionary, b: Dictionary) -> bool: return a["x"] < b["x"])
+		var top: float = 0.0
+		for q: Dictionary in log:
+			top = maxf(top, q["x"] - x0)
+		_check(flip > 3 and flip < 26 and back > 0 and back < 30 and p.velocity.x < -(140.0 if run else 60.0),
+			"%s着回头：先刹 %.2f 米，第 %d 帧转过来，第 %d 帧往回走" % ["跑" if run else "走", top / M, flip, back])
+		_check(_feet(log), "回头的时候脚不滑")
+	await _stage(4000.0)
+	var y: Array = await _hold(-1.0, false, 2)
+	y = await _hold(0.0, false, 50, y)
+	_check(p.facing == -1 and p.actor.facing == -1 and p.actor.anim == "idle", "站着点一下反方向：身子转过去站好（第 %d 帧转过来）" % _first(y, func(a: Dictionary, _b: Dictionary) -> bool: return a["face"] < 0))
+
+
+func _dodge() -> void:
+	await _stage(3900.0)
+	p.do_dodge()
+	var log: Array = []
+	var guard: int = 0
+	for i: int in range(60):
+		await get_tree().physics_frame
+		log.append(_now())
+		if p._dodge_t >= 0.0:
+			guard += 1
+	var gone: float = log[59]["x"] - 3900.0
+	_check(absf(gone - 69.0) < 5.0, "站着影穿：掠出去 %.0f 像素（%.2f 米）" % [gone, gone / M])
+	_check(guard >= 13 and guard <= 15, "影穿里 %d 帧刀砍不到（0.22 秒，和原来一样）" % guard)
+	_check(log[2]["anim"] == "dash" and p.actor.anim == "idle" and _feet(log), "影穿从蹬地到站住脚不滑，完了回到待机")
+	# 穿过敌人
+	await _stage(3900.0)
+	_dummy.rect = Rect2(3925, 270, 16, 60)
+	p.do_dodge()
+	await _frames(16)
+	_check(p.position.x > 3941.0 and p._passed_enemy(), "影穿能从敌人身子里穿过去")
+	p.do_attack()
+	_check(p._move == "huima" and p.swinging, "穿过去马上按 J：还是回马")
+	p._end_move()
+	_dummy.rect = Rect2(9000, 0, 1, 1)
+	# 跑着往前闪、往后闪、闪完接着跑
+	for back: bool in [false, true]:
+		await _stage(4000.0)
+		await _hold(1.0, true, 50)
+		var x0: float = p.position.x
+		p.ai_axis = -1.0 if back else 1.0
+		p.do_dodge()
+		log = []
+		await _hold(p.ai_axis, true, 50, log)
+		var d: float = (log[23]["x"] - x0) * p.ai_axis
+		var flip: int = _first(log, func(a: Dictionary, _b: Dictionary) -> bool: return a["face"] < 0)
+		_check(d > (45.0 if back else 75.0) and p.velocity.x * p.ai_axis > 145.0, "跑着%s闪：24 帧掠 %.0f 像素，闪完接着跑%s" % ["往后" if back else "往前", d, "，第 %d 帧转过身" % flip if back else ""])
+		_check(_feet(log), "跑、闪、跑连起来脚不滑")
+	# 冷却：闪完没歇够不能再闪
+	await _stage(3900.0)
+	p.do_dodge()
+	await _frames(20)
+	p.do_dodge()
+	var early: bool = p._dodge_t >= 0.0
+	await _frames(18)
+	p.do_dodge()
+	_check(not early and p._dodge_t >= 0.0, "冷却和原来一样：隔 38 帧能再闪")
+	await _frames(60)
+
+
+## 起步、刹车、转身、影穿落地，随便哪一刻都能出刀、跳、架刀、再闪。
+func _cut_in() -> void:
+	var how: Dictionary = {"起步": [1.0, 5, 1.0, 0], "刹车": [1.0, 40, 0.0, 4], "回头": [1.0, 40, -1.0, 6], "影穿落地": [0.0, 0, 0.0, 17]}
+	for nm: String in how:
+		var h: Array = how[nm]
+		var ok: Array = []
+		for act: String in ["刀", "跳", "架", "闪"]:
+			await _stage(4000.0)
+			if nm == "影穿落地":
+				p.do_dodge()
+			else:
+				await _hold(h[0], true, h[1])
+			await _hold(h[2], true, h[3])
+			p._dodge_cd = 0.0
+			match act:
+				"刀":
+					p.do_attack()
+					await _frames(1)
+					ok.append(p.swinging and p.actor.loco == null and p.actor.facing == p.facing)
+				"跳":
+					p.do_jump()
+					await _frames(3)
+					ok.append(not p.is_on_floor() and p.actor.anim == "jump_up")
+				"架":
+					p.do_parry()
+					await _frames(1)
+					ok.append(p._parry_pose > 0.0 and p.actor.anim == "parry" and absf(p.velocity.x) < 1.0)
+				"闪":
+					p.do_dodge()
+					var safe: bool = p._dodge_t >= 0.0      # 刀从按下那一刻就砍不到了；身子最多等几格，等脚踩稳
+					await _frames(6)
+					ok.append(safe and p.actor.anim == "dash")
+		_check(ok == [true, true, true, true], "%s到一半：出刀、跳、架刀、闪都马上出（%s）" % [nm, str(ok)])
+
+
+## 从招式、架刀、受击、落地接回走、跑、站。
+func _back_to() -> void:
+	for act: String in ["刀", "架", "挨打", "跳"]:
+		var said: Array = []
+		for dir: float in [0.0, 1.0]:
+			await _stage(4000.0)
+			match act:
+				"刀":
+					p.do_attack()
+				"架":
+					p.do_parry()
+				"挨打":
+					p.take_damage(0, p.position.x + 20.0)
+				"跳":
+					p.do_jump()
+			p.ai_axis = dir
+			p.ai_run = true
+			var k: int = 0
+			while k < 120 and (k < 3 or not p.loco.active):
+				await get_tree().physics_frame
+				k += 1
+			var from: String = p.loco.clip()
+			await _frames(40)
+			said.append("%s 第 %d 帧接 %s" % ["松手" if dir == 0.0 else "按着跑", k, from])
+			_check(p.loco.active and (p.actor.anim == "idle" if dir == 0.0 else absf(p.velocity.x - 150.0) < 3.0), "%s完了：%s" % [act, said[-1]])
+
+
+## 完美影穿的慢镜：身子按比例慢下来，不会一帧一格照跑。
+func _slow() -> void:
+	await _stage(3900.0)
+	await _hold(1.0, true, 60)
+	var x0: float = p.position.x
+	main.slowmo(0.3, 20.0)
+	await _frames(3)
+	var x1: float = p.position.x
+	await _frames(20)
+	var v: float = (p.position.x - x1) / 20.0
+	_check(v > 0.55 and v < 0.95 and x0 < x1, "慢镜里跑：每帧 %.2f 像素（平时 2.5 的三成）" % v)
+	main._slow_until = 0
+	while Engine.time_scale < 1.0:
+		await get_tree().process_frame
+	await _stage(3900.0)
+	p.do_dodge()
+	await _frames(5)
+	main.slowmo(0.3, 20.0)
+	await _frames(3)
+	var xs: Array = []
+	for i: int in range(12):
+		await get_tree().physics_frame
+		xs.append(p.position.x)
+	var lo: float = 99.0
+	var hi: float = 0.0
+	for i: int in range(1, 12):
+		lo = minf(lo, xs[i] - xs[i - 1])
+		hi = maxf(hi, xs[i] - xs[i - 1])
+	_check(lo > 0.8 and hi < 3.2, "慢镜里影穿：每帧挪 %.1f–%.1f 像素，匀着掠过去" % [lo, hi])
+	main._slow_until = 0
+	while Engine.time_scale < 1.0:
+		await get_tree().process_frame
+
+
+## 跳起来影穿：半空里没有蹬地、落地那几格，掠完往下掉。
+func _air() -> void:
+	await _stage(3900.0)
+	p.do_jump()
+	await _frames(14)
+	var y: float = p.position.y
+	var x0: float = p.position.x
+	p.do_dodge()
+	var clean: bool = true
+	var lift: bool = true
+	while p._dodge_t >= 0.0:
+		await get_tree().physics_frame
+		if p._dodge_t >= 0.0:
+			clean = clean and is_nan(p.loco._foot[p.loco._img[p.loco.id]]) and p.loco.clip() == "影穿"
+			lift = lift and absf(p.position.y - y) < 0.5
+	var gone: float = p.position.x - x0
+	_check(clean and lift and gone > 50.0 and gone < 66.0, "半空影穿：平着掠 %.0f 像素，放的全是腾空那几格" % gone)
+	var k: int = 0
+	while not p.is_on_floor() and k < 90:
+		await get_tree().physics_frame
+		k += 1
+	await _frames(30)
+	_check(p.is_on_floor() and p.actor.anim == "idle", "掠完落回地上站好")
+
+
+func _wall_stairs() -> void:
+	# 台阶：斜面上每帧横着挪的还是动作里那么多
+	main._enter_room("kaichang")
+	await _stage(1180.0)
+	p.position = Vector2(1180.0, 299.0)
+	await _frames(10)
+	var log: Array = await _hold(1.0, true, 100)
+	var worst: float = 0.0
+	for i: int in range(40, 70):
+		worst = maxf(worst, absf(log[i]["x"] - log[i - 1]["x"] - 2.5))
+	_check(p.position.y < 290.0 and worst < 0.35 and _feet(log), "跑上石阶：每帧横着还是 2.5 像素（最多差 %.2f），脚不滑" % worst)
+	# 顶墙：站住
+	p.position = Vector2(70.0, 299.0)
+	p.velocity = Vector2.ZERO
+	log = await _hold(-1.0, true, 90)
+	var stuck: float = absf(log[89]["x"] - log[70]["x"])
+	_check(stuck < 0.01 and p.actor.anim == "idle" and p.actor.facing == -1, "顶着墙：站住，不在原地蹬腿（停在 %.0f）" % p.position.x)
+	log = await _hold(1.0, true, 40)
+	_check(p.velocity.x > 145.0, "离开墙照常跑起来")
+
+
+## 残亭：油画主角用这一套的图，格子、脚底、倒影对得上。
+func _oil() -> void:
+	main._enter_room("canting")
+	main.enemy.passive = true
+	await _stage(4800.0)
+	main._place_camera(true)
+	await _frames(20)
+	var oil: Node = main.room.oil
+	var ok: bool = true
+	var seen: int = 0
+	var pages: Dictionary = {}
+	for step: Array in [[1.0, true, 40, false], [0.0, true, 24, false], [-1.0, false, 50, false], [1.0, true, 30, false], [1.0, true, 30, true], [-1.0, true, 30, true], [0.0, false, 40, false]]:
+		p.ai_axis = step[0]
+		p.ai_run = step[1]
+		if step[3]:
+			p._dodge_cd = 0.0
+			p.do_dodge()
+		for i: int in range(step[2]):
+			await get_tree().physics_frame
+			oil._sync_hero()
+			var j: int = p.loco._img[p.loco.id] * 7
+			var r: PackedInt32Array = p.loco._oil_r.slice(j, j + 7)
+			pages[r[0]] = true
+			ok = ok and oil.hero.region_rect == Rect2(r[1], r[2], r[3], r[4]) and oil.hero.offset == -Vector2(r[5], r[6]) \
+				and oil.hero.texture == load("res://art_cache.gd").tex("loco/oil_%d" % r[0]) and oil.hero_refl.material == oil._refl_loco \
+				and oil.hero.texture.get_width() >= r[1] + r[3] and oil.hero.texture.get_height() >= r[2] + r[4]
+			seen += 1
+	_check(ok and seen > 200, "残亭里走、跑、停、转、闪：油画主角用的是这一套的图（看了 %d 帧，用到 %d 页）" % [seen, pages.size()])
+	p.do_attack()
+	await _frames(2)
+	oil._sync_hero()
+	_check(oil.hero.texture == oil.tex("hero/duanshui") and oil.hero_refl.material == oil._refl_sheet, "残亭里一出刀就换回九招的图")
+	p._end_move()

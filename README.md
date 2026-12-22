@@ -16,12 +16,13 @@
 
 现在能走到的地方：灯芯家窗下 → 寄居巷 → 村子 → 崖边路 → 崖脚（落壁影）→ 残亭（濡墨鹤）→ 残亭往右两屏（六只洇影）。
 
-不开窗口的自检，三条都要“全部通过”：
+不开窗口的自检，四条都要“全部通过”：
 
 ```bash
 godot --headless --path game -- --selftest      # 从头走一遍，每个敌人打一遍
 godot --headless --path game -- --skilltest     # 每个技能放一遍
-godot --headless --path game --fixed-fps 60 -- --feeltest     # 打击手感：敌人分级、僵直、击飞、失衡、停顿
+godot --headless --path game -- --locotest      # 走、跑、停、转身、闪避
+godot --headless --path game --fixed-fps 60 -- --feeltest     # 打击手感：敌人分级、僵直、击飞、失衡（只有这条带 --fixed-fps）
 ```
 
 `game/` 和用户电脑上的 `game\烛城开场灰盒_落壁影` 是同一份。改了哪一边，另一边也要跟上。电脑上多出来的 `build_art.sh` 和 `hero/protagonist_v1.glb` 游戏用不到，没放进来。

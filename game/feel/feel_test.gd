@@ -3,6 +3,7 @@ extends Node
 ## 照 分级表.json 查：每一级吃轻刀、重刀、被架住各是什么反应，谁会飞谁不会，一套三连砍不砍得死，失衡几下瘫；
 ## 主角这边查：伤害是不是在刀刃碰到的那一格出、停顿多长、停的时候刀还走不走、挥刀时能不能架刀、F3 切不切得回旧的。
 ## 每条打印 [feeltest]，全过退出码 0。改了表里的数不用改这里（按表里现在的数查）。
+## 只跑几份：--feeltest 小怪,连贯（名字见 PARTS），不写就全跑。
 
 const Feel = preload("res://feel/feel.gd")
 const Body: GDScript = preload("res://feel/body.gd")
@@ -10,6 +11,8 @@ const Blade = preload("res://feel/blade.gd")
 const PPM: float = 34.285714
 const SMALL: Array = ["fushuan", "xuanwei", "jiansan"]
 const ELITE: Array = ["qingdan", "zhidu"]
+
+const PARTS: Array = ["小怪", "重甲", "精英", "鹤", "BOSS", "主角", "砍中", "连贯", "大招", "像素房间", "切换"]
 
 var main: Node
 var p: CharacterBody2D
@@ -44,22 +47,31 @@ func _run() -> void:
 	p.position = Vector2(5000, 329)
 	main._enter_room("canting")
 	await _ticks(3)
-	await _tiers()
-	await _armour()
-	await _elites()
-	await _crane()
-	_boss()
-	await _hero()
-	await _contact()
+	for q: Array in [["小怪", _tiers], ["重甲", _armour], ["精英", _elites], ["鹤", _crane], ["BOSS", _boss], ["主角", _hero],
+			["砍中", _contact], ["连贯", _smooth], ["大招", _last_cut]]:
+		if _wanted(q[0]):
+			p._invuln = 0.0 if q[0] in ["主角", "砍中", "大招"] else 9999.0      # 主角只是站在旁边的那几份：它们真会出招，别把他砍死换了房间
+			await (q[1] as Callable).call()
+	p._invuln = 0.0
 	p._end_move()
 	p._swing_hit.clear()
 	p.position = Vector2(3700, 329)
 	main._enter_room("luobiying")
 	await _ticks(3)
-	await _pixel()
-	await _switch()
+	if _wanted("像素房间"):
+		await _pixel()
+	if _wanted("切换"):
+		await _switch()
 	print("[feeltest] ", "全部通过（%d 条）" % _n if _fails.is_empty() else "没过 %d 项：%s" % [_fails.size(), "；".join(_fails)])
 	get_tree().quit(0 if _fails.is_empty() else 1)
+
+
+func _wanted(part: String) -> bool:
+	var a: PackedStringArray = OS.get_cmdline_user_args()
+	var i: int = a.find("--feeltest")
+	if i < 0 or i + 1 >= a.size() or a[i + 1].begins_with("--"):
+		return true
+	return part in a[i + 1].split(",")
 
 
 # ---------------- 摆场 ----------------
@@ -506,6 +518,86 @@ func _skill(f: Node2D, id: String) -> Array:
 			d0 = absf(f.px - p.position.x)
 	await _until_free(f)
 	return [seen, (f.px - x0) / PPM, (absf(f.px - p.position.x) - d0) / PPM]
+
+
+# ---------------- 画面连不连贯 ----------------
+
+## 挨打、飞、落地、爬起来、死：身子不许一格从这儿跳到那儿。砍中的那一格换成受击图，可以跳得多一点。
+func _smooth() -> void:
+	for id: String in ["fushuan", "xuanwei", "jiansan", "fulong", "qingdan", "zhidu"]:
+		var f: Node2D = _foe(id)
+		var worst: Array = [0.0, "", 0.0, ""]
+		for c: String in f.D["clips"]:
+			if c != "idle" and (f.D["clips"][c]["hits"] as Array).is_empty():
+				continue
+			for how: String in ["轻", "重", "架住", "砍死", "飞着砍死", "躺着再挨"]:
+				var got: Array = await _jumps(f, c, how)
+				for k: int in [0, 2]:
+					if float(got[k]) > float(worst[k]):
+						worst[k] = got[k]
+						worst[k + 1] = got[k + 1]
+		_check(float(worst[0]) < 0.5 and float(worst[2]) < 0.35, "%s 砍中那一格最多挪 %.2f 米（%s），之后每格最多 %.2f 米（%s）" %
+			[Feel.cn(id), worst[0], worst[1], worst[2], worst[3]])
+
+
+## 身子在哪：挨打的框的正中；悬帷的布一直在甩，看它的竿子。
+func _spot(f: Node2D) -> Vector2:
+	return Vector2(f.px, f.ground_y - f._hang_now() * PPM) if f._hovers() else f.hurt_rect().get_center()
+
+
+## 它出招 c 走到一多半时这样打它，之后身子一格最多挪多远：[砍中的那一格, 说明, 之后各格, 说明]（米）。
+## 它自己接着出招的、死法那段图自己带的动作不算。
+func _jumps(f: Node2D, c: String, how: String) -> Array:
+	var out: Array = [0.0, "", 0.0, ""]
+	await _alone(f)
+	f.hp = 1000.0
+	if c != "idle":
+		f._attack(c)
+		await _ticks(int(0.55 * float(f.D["clips"][c]["n"]) / float(f.D["clips"][c]["fps"]) * 60.0))
+	var last: Vector2 = _spot(f)
+	var again: int = 14 if how == "飞着砍死" else 40 if how == "躺着再挨" else -1
+	if how == "架住":
+		f.on_parried(p)
+	else:
+		_hit(f, "轻" if how == "轻" else "重", 5000.0 if how == "砍死" else 0.1)
+	var was: bool = true
+	for i: int in range(150):
+		if i == again:
+			_hit(f, "轻" if how == "飞着砍死" else "重", 5000.0 if how == "飞着砍死" else 0.1)
+		var now: Vector2 = _spot(f)
+		var k: int = 0 if i == 0 or i == again else 2
+		var d: float = now.distance_to(last) / PPM
+		var mine: bool = not f.is_dead() and f.body.phase != ""
+		if d > float(out[k]) and (mine or was or k == 0):
+			out[k] = d
+			out[k + 1] = "%s 时%s，第 %d 格，往右 %.2f、往上 %.2f" % [c, how, i, (now.x - last.x) / PPM, (last.y - now.y) / PPM]
+		was = mine
+		last = now
+		if i > again + 2 and not mine:
+			break
+		await get_tree().physics_frame
+	return out
+
+
+## 剪烛前八下砍不死：不管哪种小怪，都撑到最后一刀才断。
+func _last_cut() -> void:
+	for id: String in SMALL + ["fulong"]:
+		var f: Node2D = _foe(id)
+		await _stage(f, 42.0)
+		f.hp = f.max_hp if id != "fulong" else 2.0      # 负笼正面硬，满血砍不死，只看剩一点血的时候
+		p.skills.press("jianzhu")
+		var hs: Array = p.skills.packs["jianzhu"].d["hits"]
+		var died: int = -1
+		var n: int = 0
+		for i: int in range(400):
+			await get_tree().physics_frame
+			if died < 0 and f.is_dead():
+				died = p._mv_tick
+				n = p.hit_log.size()
+			if i > 30 and not p.swinging:
+				break
+		var t: int = int(hs[-1]["t"])
+		_check(died >= t - 3 and died <= t + 1, "%s 吃一整套剪烛：第 %d 下、第 %d 格断（最后一刀在第 %d 格）" % [Feel.cn(id), n, died, t])
 
 
 func _pixel() -> void:

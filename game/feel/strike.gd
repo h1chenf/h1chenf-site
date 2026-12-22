@@ -45,7 +45,9 @@ static func land(p: CharacterBody2D, e: Node, base: float, stop: int, dir: int) 
 	var was_dead: bool = _is_dead(e)
 	var was_broken: bool = b != null and float(b.broken) > 0.0
 	Feel.hit = h
-	e.take_hit(p.skills.temper(e, dmg), dir, crit)      # 大招前面几下不致死（act.json 的 spare）
+	var full: Variant = e.get("max_hp")
+	var more: float = 1.0 if b == null else float(b.mult()) * (float(b.toughness(float(full))) if full != null else 1.0)      # 杂兵的血按“挨几点伤害死”折算过，瘫着的更疼
+	e.take_hit(p.skills.temper(e, dmg * more) / more, dir, crit)      # 大招前面几下不致死（act.json 的 spare），要按真掉多少血来算
 	Feel.hit = {}
 	var kill: bool = not was_dead and _is_dead(e)
 	var broke: bool = b != null and not was_broken and float(b.broken) > 0.0 and not kill

@@ -58,6 +58,8 @@ var _clock: float = 0.0
 var body: RefCounted = Body.new()            # 12-22 新手感
 var _pose: Dictionary = {}                   # feel/poses.gd 里这只怪那一条
 var _wait_keep: float = 0.0                  # 精英被打僵之前还要等多久出招：僵完接着等，不从头等
+var _hang: float = 0.0                       # 浮在空中的怪（悬帷）：挨刀那一刻竿子离地多高（米）；死的时候是比图里高出多少
+var _grounded: bool = false                  # 浮在空中的怪：是在地上挨的这一刀，僵完再浮回去
 
 
 func setup(name_: String, x0_px: float, gy: float, at_m: float) -> void:
@@ -135,7 +137,7 @@ func hurt_rect() -> Rect2:
 		var rr: Rect2 = _box_rect(fr["hurt"][k])
 		r = rr if first else r.merge(rr)
 		first = false
-	if body.tilt != 0.0 or body.lift != 0.0:         # 12-22 被打飞、躺倒：框跟着转、跟着抬
+	if body.tilt != 0.0 or body.lift != 0.0 or _hang_off() != 0.0:      # 12-22 被打飞、躺倒：框跟着转、跟着抬
 		var fp: Array = feel_pose()
 		var c: Vector2 = Vector2(px, ground_y - float(fp[2]) * PX_PER_M)
 		var out: Rect2 = Rect2(c + (r.position - c).rotated(float(fp[0])), Vector2.ZERO)
@@ -243,16 +245,26 @@ func feel_body() -> RefCounted:
 func _react(dir: int, front: bool = false) -> void:
 	var calm: bool = state == "idle" or state == "walk" or state == "back"
 	var wait: float = _wait_t if state == "idle" else 0.2
+	var z: float = _hang_now()
 	match int(body.struck(dir, not calm, front)):
 		Body.STAGGER:
+			_hang = z
+			_grounded = _hovers() and z < _mid(_pose["air"][0]) - _low(_pose["air"][0])
 			_stagger(front, wait)
 		Body.LAUNCH:
-			_feel_commit()
-			_play("hit", "fei")
-			_picture()
+			_fall_from(z)
 		Body.BREAK:
 			_feel_commit()
 			_on_break()
+
+
+## 从 z 这么高（米，只有浮在空中的怪用得上）打落 / 打飞。
+func _fall_from(z: float) -> void:
+	_hang = z - body.lift
+	_grounded = false
+	_feel_commit()
+	_play("hit", "fei")
+	_picture()
 
 
 func _stagger(front: bool, wait: float) -> void:
@@ -316,10 +328,14 @@ func _feel_step(delta: float) -> bool:
 			if fx and fx.get("feel") != null:
 				fx.feel.thud(self)
 		"end":
-			var s: int = _serial
-			_on_end()
-			if body.big() and state == "idle" and _serial != s:
-				_wait_t = minf(_wait_t, _wait_keep)
+			if _grounded:
+				_grounded = false
+				body.get_up()
+			else:
+				var s: int = _serial
+				_on_end()
+				if body.big() and state == "idle" and _serial != s:
+					_wait_t = minf(_wait_t, _wait_keep)
 	if body.phase != "":
 		_picture()
 	_keep_in(delta)
@@ -330,13 +346,18 @@ func _feel_step(delta: float) -> bool:
 ## 照 body 现在这一段（僵直 / 飞 / 倒地 / 爬起来）走到几成，挑一张图。
 func _picture() -> void:
 	var u: float = body.k()
-	if body.phase == "stun":
+	if body.phase == "stun" and not _grounded:
 		var n: int = int(_clip().get("n", 1))
 		var from: int = mini(Poses.HIT_FRONT if clip == "hit_front" else int(_pose.get("hit", 1)), n - 1)
 		frame = from + int(u * float(n - from))
 	else:
-		var list: Array = _pose.get(body.phase, [["hit", 1]])
+		var list: Array = _pose.get("down" if _grounded else str(body.phase), [["hit", 1]])
 		var one: Array = list[int(u * float(list.size()))]
+		if body.phase == "air":
+			for low: Array in _pose.get("near", []):
+				if _hang_z(one) >= _mid(one) - _low(one):
+					break
+				one = low
 		if has_clip(str(one[0])):
 			clip = str(one[0])
 			frame = mini(int(one[1]), int(_clip()["n"]) - 1)
@@ -360,8 +381,8 @@ func _keep_in(delta: float) -> void:
 func feel_pose() -> Array:
 	var a: float = float(body.tilt) + float(body.lean)
 	var piv: float = float(_pose.get("pivot", 0.0))
-	if bool(_pose.get("hover", false)):
-		return [a, 0.0, 1.2]
+	if _hovers():
+		return [a, _hang_off(), 1.2]
 	if absf(a) < 0.001:
 		return [0.0, body.lift, piv]
 	return [a, float(body.lift) + _ground_fix(a, piv), piv]
@@ -381,6 +402,46 @@ func _ground_fix(a: float, piv: float) -> float:
 			low0 = minf(low0, piv - v.y)
 			low1 = minf(low1, piv - v.rotated(a).y)
 	return low0 - low1 if low0 < INF else 0.0
+
+
+# ---- 浮在空中的怪（悬帷）：高低画死在图里，自己算竿子这一刻该在多高，再把图挪过去，不会一格从半空跳到地上 ----
+
+func _hovers() -> bool:
+	return bool(_pose.get("hover", false))
+
+
+## 这张图里竿子画在多高（米）
+func _mid(one: Array) -> float:
+	return float(D["clips"][str(one[0])]["frames"][int(one[1])]["kp"]["mid"][1])
+
+
+## 这张图里身子最低的地方离地多高（米）
+func _low(one: Array) -> float:
+	var z: float = INF
+	var h: Dictionary = D["clips"][str(one[0])]["frames"][int(one[1])]["hurt"]
+	for k: String in h:
+		z = minf(z, float(h[k][1]))
+	return z
+
+
+## 竿子这一刻画在多高（米）
+func _hang_now() -> float:
+	return _mid([clip, frame]) + _hang_off() if _hovers() else 0.0
+
+
+## 竿子这一刻该在多高（米）：打落时一路掉到躺着那么高，被打僵时慢慢回到图里那么高
+func _hang_z(one: Array) -> float:
+	if body.phase == "air":
+		return lerpf(_hang, _mid(_pose["down"][0]), body.fall()) + body.lift
+	return lerpf(_hang, _mid(one), smoothstep(0.0, 1.0, body.k()))
+
+
+func _hang_off() -> float:
+	if not _hovers() or (body.phase != "air" and body.phase != "stun" and state != "death"):
+		return 0.0
+	var one: Array = [clip, frame]
+	var off: float = _hang * (1.0 - smoothstep(0.0, 0.4, _state_t)) if state == "death" else _hang_z(one) - _mid(one)
+	return maxf(off, -_low(one))
 
 
 # ---------------- 位置 / 关键点 ----------------
@@ -406,7 +467,7 @@ func kp_or(name: String, dflt: Vector2) -> Vector2:
 	if fr.is_empty() or not fr["kp"].has(name):
 		return dflt
 	var a: Array = fr["kp"][name]
-	return Vector2(oil_x() + float(a[0]) * _sx(), float(a[1]))
+	return Vector2(oil_x() + float(a[0]) * _sx(), float(a[1]) + _hang_off())
 
 
 func frame_data() -> Dictionary:

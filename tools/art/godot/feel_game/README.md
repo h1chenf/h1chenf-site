@@ -12,6 +12,7 @@
      刀在哪：`feel/刀刃.json`（`工具/blade_trace.py` 从主角图集量的）。身子在哪：`feel/身影.json`（`工具/body_mask.py` 从敌人图集量的；换了图集或加了新敌人重跑一遍，没量过的用挨打的框）。
    - 停顿最多 7 格（0.12 秒），停的时候招式还按三成多的速度往前走，刀是从身子里拖过去的；被砍飞的只顿 2 格。
    - 砍中发白只亮两三格，停顿里也接着暗下去。
+   - 砍死当场断开：死亡动作从已经断开的那一格放起（小怪第 2 格，精英第 1 格），击飞的时候也一样。
 3. 刀上不加任何刀光。溅出来的是敌人身上的墨（`feel/ink.gd`）。
 
 ## 数都在 `feel/分级表.json`
@@ -50,19 +51,30 @@ func _physics_process(delta: float) -> void:
 ## 技能怎么接
 
 `acts/<招>/act.json` 的 `hits` 里可以多写两样：`"fin": true` = 收尾重击（小怪会飞），`"push": 米` = 力道（小怪退多远、至少飞多远；精英和 BOSS 不理）。
-都不写就看分级表里“招式”那一栏（轻 / 重 / 挑 / 拽），再没有就按伤害 1.5 倍以上算重。
+都不写就看分级表里“招式”那一栏（轻 / 重 / 挑 / 拽，一下写一个；拽 = 往回扯，不是往外推），再没有就按伤害 1.5 倍以上算重。
+
+拿身子撞的（`"body": true`）和线连着往回拽的（`"who": "threaded"`）不看刀刃，照 `act.json` 写的那一格出伤害，肩膀、线到了才算。
+
+## 新杂兵怎么接
+
+照 `oil/foes/foe.gd` 写的，级别写进分级表的「敌人」，飞、倒地、爬起来放哪几张图写进 `feel/poses.gd`，再跑一遍 `工具/body_mask.py`。
+飞出去的那几张还没有专门画，现在是拿受击、死亡的图整张转过去；画了专门的动作，只改 `poses.gd`。
+浮在空中的（悬帷）写 `hover` 和 `near`，每帧要有 `mid` 这个关键点（竿子中间）：受击图画在半空、躺着的图画在地上，中间那段靠它算高低，不然会一格从半空跳到地上。
 
 ## 自检（都不开窗口）
 
 ```bash
-godot --headless --path game --fixed-fps 60 -- --feeltest     # 新手感：照分级表查，约 20 秒
-godot --headless --path game -- --selftest                    # 原有的，约 4 分钟
-godot --headless --path game -- --skilltest                   # 原有的，约 1 分钟
+godot --headless --path game --fixed-fps 60 -- --feeltest     # 新手感：照分级表查，约 40 秒；只跑几份：--feeltest 小怪,连贯（份名见 feel_test.gd 的 PARTS）
+godot --headless --path game -- --selftest                    # 原有的，约 2 分半
+godot --headless --path game -- --skilltest                   # 原有的，约 4 分钟；只跑几份：--skilltest 通用、残亭、招名,招名
+godot --headless --path game -- --locotest                    # 走、跑、停、转身、影穿
 ```
 
-后两条加 `--old-feel` 就是在旧手感下跑，结果要和没有这一层时一样。
+后三条加 `--old-feel`（写在前面）就是在旧手感下跑，结果要和没有这一层时一样；不要加 `--fixed-fps`，旧手感的顿帧按真实时钟算。改了这一层，新旧两种都要过：`工具/suite.sh 工程目录 记录目录 [--old-feel]` 分三路一起跑，约 3 分钟一遍。
 
-看画面（云端，要 xvfb）：`. 工具/shot.sh; shot 名字 残亭 jiansan JJJ --from 50 --to 80; wait`，再用 `crops.py` 拼图；`clip.py` 拼成带声音的短片。
+看画面（云端，要 xvfb）：`. 工具/shot.sh; shot 名字 残亭 jiansan JJJ --from 50 --to 80; wait`，再用 `crops.py` 拼图；`clip.py` 拼成带声音的短片（渲短片要用 `sync_clip.py` 做出来的那份工程，它的计时按格走）。
+脚本里写死了云端的工作目录 `/home/user/feel`：`new/` 是改着的工程，`base/` 是用户电脑上现在的那份，`clip/` 只给渲片用；换地方要改脚本开头那几行。
+装进用户电脑：`pack.py` 比着电脑上现在的文件打包，里面的 `装.sh` 先核对、再备份、再写、再逐个核对。
 
 ## 改了哪些原有文件
 
@@ -74,5 +86,5 @@ godot --headless --path game -- --skilltest                   # 原有的，约 
 | `oil/foes/fulong / qingdan / xuanwei / zhidu.gd` | 各自特别的反应：正面箱子硬、失衡瘫倒用哪段动作 |
 | `oil/crane.gd`、`crane_view.gd` | 濡墨鹤：颤、重刀僵直；失衡仍用它自己的砍腿那套 |
 | `luobiying.gd` | 像素的落壁影也接上 |
-| `skill_book.gd` | 只把 F3、F4 列进“已经有用处的键” |
+| `skill_book.gd` | F3、F4 列进“已经有用处的键”；新手感开着、敌人又有 `feel_body()` 时，它自己的推开和当场断开让给这一层，切回旧手感照旧 |
 | `selftest.gd` | 一条检查跳过停顿那几格 |

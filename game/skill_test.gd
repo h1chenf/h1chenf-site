@@ -417,7 +417,9 @@ func _cancel() -> void:
 		await get_tree().physics_frame
 	p.ai_axis = -1.0
 	await _frames(2)
-	_check(not p.swinging and p.velocity.x < 0.0 and p.actor.pack == null, "收招时按方向：不等收完直接走开")
+	var off: bool = not p.swinging and p.actor.pack == null
+	await _frames(14)                           # 12-22 身子先转过去再迈步
+	_check(off and p.velocity.x < 0.0, "收招时按方向：不等收完直接走开")
 	p.ai_axis = 0.0
 	await _stage(4000.0, 600.0)
 	p.skills.press("fanyao")
@@ -557,7 +559,7 @@ func _oil() -> void:
 		_check(ok and seen > 30, "残亭里放%s：油画主角用的是它自己的图（看了 %d 帧%s）" % [a.d["title"], seen, "，其中 %d 帧刀飞在外面" % out if out > 0 else ""])
 	await _frames(5)
 	oil._sync_hero()
-	_check(oil.hero.texture == oil.tex("hero/idle"), "残亭里放完技能：换回待机的图")
+	_check(p.actor.loco != null and oil.hero.texture != null and oil.hero_refl.material == oil._refl_loco, "残亭里放完技能：换回待机的图")      # 12-22 待机在 loco/ 里
 	await _foes()
 
 

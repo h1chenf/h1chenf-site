@@ -73,6 +73,8 @@ var _vx: float = 0.0
 var _ax: float = 0.0
 var _vz: float = 0.0
 var _air: bool = false
+var _air_t: float = 0.0       # 这一次飞了多久、一共要飞多久
+var _air_all: float = 1.0
 var _slide: float = 0.0       # 落地以后还往前滑多远
 var _down_t: float = 0.8
 var _tilt_v: float = 0.0
@@ -253,6 +255,8 @@ func _launch(dir: int, far: float, down: float, air: float, roll: float) -> void
 	phase = "air"
 	pt = 0.0
 	_air = true
+	_air_t = 0.0
+	_air_all = maxf(air, 0.001)
 	_down_t = down
 	_slide = far * 0.18
 	_vx = float(dir) * (far - _slide) / air
@@ -290,6 +294,7 @@ func tick(delta: float) -> bool:
 func move(delta: float) -> float:
 	var dx: float = _vx * delta
 	if _air:
+		_air_t += delta
 		lift += _vz * delta - 0.5 * G * delta * delta
 		_vz -= G * delta
 		tilt += _tilt_v * delta
@@ -307,6 +312,19 @@ func move(delta: float) -> float:
 
 func airborne() -> bool:
 	return _air
+
+
+## 从打飞到落地走了几成（在空中又被颠起来的，走满以后停在 1）。
+func fall() -> float:
+	return clampf(_air_t / _air_all, 0.0, 1.0)
+
+
+## 原地缓过来以后接着爬起来（浮在空中的怪在地上挨了一刀）。
+func get_up() -> void:
+	phase = "rise"
+	pt = 0.0
+	_tilt_from = tilt
+	_tilt_to = 0.0
 
 
 ## 现在这一段（僵直 / 飞 / 倒地 / 爬起来）走到几成了，画面按它挑第几张图。
