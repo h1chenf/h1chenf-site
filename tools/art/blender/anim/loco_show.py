@@ -3,7 +3,7 @@
   python loco_show.py --out 目录 --art /mnt/project-files/art-tools --old 工程/oil/art [--take 0,2] [--still 100,200] [--slow 3]
 
   * 新的一排：每格用 bake3.oil_cell 烘成和游戏里一样的剪影图；旧的一排：直接读游戏里的图集。
-    两排用同一份墨剪影着色（照抄 oil/shaders/ink_figure.gdshader），所以画风、光、大小完全一样，只差动作。
+    两排用同一份墨剪影着色（干笔边和边光照抄 game/oil/shaders/hero_figure.gdshader），所以画风、光、大小完全一样，只差动作。
   * 背景是残亭的画层。没有刀光、没有拖影。
 """
 from __future__ import annotations
