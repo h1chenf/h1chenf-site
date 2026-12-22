@@ -4,6 +4,8 @@
   * 段和段之间：正常播完就接到指定的下一段；半路上按了别的键，就查一张事先算好的表（Lib.table），
     表里写着“现在这一格，最像哪一段的哪一格，要不要再等一两格”。等不了几格，所以手感是跟手的，也不会一跳。
   * 朝左走不另做：整个人左右镜像。转身是真的转过去，在正好背对 / 正对镜头的那一格换成镜像。
+  * 起跳、腾空、落地（loco_air.py）排在最后面：按了跳查 Rules.jump，脚沾地查 Rules.land，半空按影穿查 Rules.dash；
+    腾空那两条带子不按 tick 走，按正往上 / 往下多快取格。
 """
 from __future__ import annotations
 
@@ -14,12 +16,14 @@ import pickle
 import numpy as np
 
 import loco as LO
+import loco_air as AIR
 
 PX = LO.PX
 RUN_Q = [0.02, 0.10, 0.18, 0.26, 0.34, 0.42]                    # 从跑的哪几格能刹（另一半圈对称，加 0.5）
 WALK_STOP_Q = [0.0, 0.08, 0.16, 0.26, 0.36, 0.46, 0.52, 0.60, 0.70, 0.80, 0.90]
 WALK_TURN_Q = [0.02, 0.10, 0.18, 0.26, 0.34, 0.42]
 SWITCH_Q = [0.0, 0.1, 0.2, 0.3, 0.4]
+DASH_K = [10, 22, 36]                                           # 腾空到第几格按了影穿：一条带子做三种
 DODGE_Q = [0.0, 0.1, 0.2, 0.3, 0.4]
 half = lambda qs: list(qs) + [q + 0.5 for q in qs]
 
@@ -29,9 +33,10 @@ class Clip:
         self.name, self.sts, self.goal, self.loop, self.end, self.seq = name, sts, goal, loop, end, seq
         self.root = np.asarray(root, float) / PX                # 每一格根走到哪（像素）
         self.n = len(sts)
+        self.lift = np.array([seq.rise(k) for k in range(self.n)]) if seq is not None else np.zeros(self.n)      # 根离地多高（米）
 
 
-def feats(man, st, x0):
+def feats(man, st, x0, z0=0.0):
     """一格的特征点：相对根的位置（画面里的 x、z）。"""
     i, H, R = man.r.i, st["head"], st["Rw"]
     P = [H[i["hips"]], H[i["chest"]], H[i["head"]] + R[i["head"]] @ np.array([0, 0, 0.12]), st["G"], st["wrist"]["L"],
@@ -45,6 +50,7 @@ def feats(man, st, x0):
         P.append(H[k] + R[k] @ (man.r.rt[k] - man.r.rh[k]))
     P = np.array(P)
     P[:, 0] -= x0
+    P[:, 2] -= z0
     return P[:, [0, 2]]
 
 
@@ -61,13 +67,14 @@ class Lib:
         self.S, self.m, self.clips = S, S.m, {}
         self._loops()
         self._shots()
+        self._air()
         self._index()
 
     @classmethod
     def cached(cls):
         """算一遍要十几秒：脚本没改过就直接读上次的。"""
         here = os.path.dirname(os.path.abspath(__file__))
-        key = tuple(os.path.getmtime(os.path.join(here, f)) for f in ("loco.py", "loco_lib.py", "body3.py"))
+        key = tuple(os.path.getmtime(os.path.join(here, f)) for f in ("loco.py", "loco_air.py", "loco_lib.py", "body3.py"))
         p = os.path.join(os.path.expanduser("~"), ".cache", "taper_loco_lib.pkl")
         if os.path.exists(p):
             with open(p, "rb") as f:
@@ -171,12 +178,39 @@ class Lib:
                 s = S.dodge_in(kind, q)
                 add("%s闪%.1f" % (nm, q), s, "dodge", ("影穿" if s.lead == "R" else "影穿左", int(s.into)))
 
+    # ---- 起跳、腾空、落地 ----
+    def _air(self):
+        J, add = AIR.Jumps(self.S), self.add
+        self.ground = list(self.clips)                          # 到这里为止都是贴着地的
+        top = AIR.K_CAP + 1                                     # 带子做到按最快速度往下落为止
+        for s in (J.hop, J.leap):
+            add(s.name, s, "air", (s.name, top - 1), upto=top - 1)
+        for s in J.takeoffs():
+            add(s.name, s, "air", ((s.b.s if isinstance(s.b, AIR.Swap) else s.b).name, s.n))
+        s = J.dash_out()
+        add(s.name, s, "air", ("跨", int(round(s.pb))))
+        for st in (J.hop, J.leap):
+            for k in DASH_K:
+                s = J.dash_in(st, k)
+                add(s.name, s, "airdash", ("影穿", int(s.into)))
+        for g, ss in (("idle", (J.hop_stand(), J.hop_stand(True), J.leap_stand())), ("walk", (J.hop_walk(), J.leap_walk())), ("run", (J.hop_run(), J.leap_run()))):
+            for s in ss:
+                add(s.name, s, g, (g, s.pb % 1.0))
+        self.lands = [n for n in self.clips if "落" in n and self.clips[n].goal != "air"]
+        B, S, self.mind = len(self.clips), self.S, []           # 落住了还蹲着，又想走、想跑：从蹲着的样子直接蹬出去
+        for A, ats in ((J.hop_stand(), (3, 7)), (J.hop_stand(True), (4, 9))):
+            for at in ats:
+                for f, g, w in ((S.walk_from, "walk", "改走"), (S.run_from, "run", "又跑")):
+                    nm = "%s%s%d" % (A.name, w, at)
+                    add(nm, f(A, float(at), nm), g, (g, 0.5))
+        self.mind = list(self.clips)[B:]
+
     # ---- 特征和跳转表 ----
     def _index(self):
         self.ids, self.F, self.V, self.goal = [], [], [], []
         man = self.m
         for c in self.clips.values():
-            f = np.array([feats(man, st, r * PX if not c.loop else 0.0) for st, r in zip(c.sts, c.root)])
+            f = np.array([feats(man, st, r * PX if not c.loop else 0.0, z) for st, r, z in zip(c.sts, c.root, c.lift)])
             if c.loop:
                 p = np.roll(f, 1, axis=0)
                 step = c.cycle / c.n * PX
@@ -219,7 +253,7 @@ class Lib:
             return v[TURNED]
         d = a.speed(s.pa)
         ph = a.ahead(s.pa, -1.0, -d)
-        v = f0 - feats(m, a.frame(ph, 0.0), 0.0)
+        v = f0 - feats(m, a.frame(ph, 0.0), 0.0, a.rise(ph) if hasattr(a, "rise") else 0.0)
         v[:, 0] += d
         return v
 
@@ -242,6 +276,7 @@ WAIT = 0.0045                                                   # 多等一个 t
 MAXWAIT = 8
 LAND = {"影穿": 13, "影穿左": 11}                               # 闪避落地是第几格：落地前不许改
 DODGE_CD = 34                                                   # 蹬出去到能再闪隔几个 tick（和现行版本一样：0.22 秒 + 冷却 0.35 秒）
+HEAVY = 49                                                      # 带子的第几格以后算从高处落（往下 440 像素/秒）
 GOALS = ("idle", "walk", "run", "backwalk", "backrun", "dodge", "backdodge")
 
 
@@ -252,13 +287,15 @@ class Rules:
         self.L, self.memo = lib, {}
         self.sets = {g: self._set(g) for g in ("idle", "walk", "run", "back", "dodge", "backdodge")}
         half = [(c.name, "run" if "跑" in n[2:] else "walk") for n, c in lib.clips.items() if n[:3] in ("转后走", "转后跑") or n[:4] in ("跑转接跑", "跑转接走")]
+        self.lsets = {g: np.array([lib.clips[n].base + k for ns, k0 in ((lib.lands, 3), (lib.mind, 0)) for n in ns if lib.clips[n].goal == g for k in range(k0, lib.clips[n].n - 1)]) for g in ("idle", "walk", "run")}
+        self._air_sets()
         self.sets.update({"half" + g: np.array([lib.clips[n].base + k for n, w in half if w == g for k in range(3)]) for g in ("walk", "run")})
 
     def _set(self, g):
         """想做 g 的话，可以从哪些格子接进去。"""
         js = []
-        for c in self.L.clips.values():
-            r = None
+        for nm in self.L.ground:                                # 落地那几段只给落地的时候用：走着停下来不会变成“刚跳下来”
+            c, r = self.L.clips[nm], None
             if c.goal == g:
                 r = range(c.n - (0 if c.loop else 1))
             if c.goal == "stop" and g in ("idle", "back"):      # 往回跑也是先刹住
@@ -330,7 +367,10 @@ class Rules:
                 elif want[:4] == "back":                        # 刚转过来又往回按：人还侧着，换成镜像就是往回转的后半
                     sets = ((self.sets["back"], False, 0.0), (self.sets["half" + want[4:]], True, 0.02))
                 else:
-                    sets = ((self.sets[want], False, 0.0),)
+                    js = self.sets[want]
+                    if (name in L.lands or name in L.mind) and want in self.lsets:  # 刚落地、人还蹲着，又改了主意
+                        js = np.concatenate([js, self.lsets[want]])
+                    sets = ((js, False, 0.0),)
                 for js, fl, more in sets:
                     d = L.dist(c.base + k, js, fl, half and fl)
                     j = int(d.argmin())
@@ -350,6 +390,56 @@ class Rules:
                     k = (k + 1) % L.clips[name].n
         self.memo[q] = b[1:]
         return self.memo[q]
+
+
+    # ---- 起跳、落地 ----
+    def _air_sets(self):
+        """起跳：头两三格都能接（按世界里的高度比：脚还踩着地）。落地：头三格。"""
+        L, F = self.L, np.array([1.0, 1.0])
+        self.jsets, self.jx, self.lands = {}, {}, {}
+        fast = [n for n, c in L.clips.items() if c.goal == "air" and c.end[0] == "跨" and n not in ("跨", "掠落")]
+        slow = ["跳"] + [n for n, c in L.clips.items() if c.goal == "air" and c.end[0] == "跳" and n != "跳"]
+        for m, ns in (("hop", slow), ("leap", fast)):
+            js = np.array([L.clips[n].base + k for n in ns for k in range(3)])
+            z = np.array([L.clips[n].lift[k] for n in ns for k in range(3)])
+            dz = np.array([L.clips[n].lift[k] - L.clips[n].lift[max(k - 1, 0)] for n in ns for k in range(3)])
+            f, v = L.F[js].copy(), L.V[js].copy()
+            f[:, :, 1] += z[:, None]
+            v[:, :, 1] += dz[:, None]
+            self.jsets[m], self.jx[m] = js, L._x(f, v)
+        for g in ("idle", "walk", "run"):
+            self.lands[g] = np.array([L.clips[n].base + k for n in L.lands if L.clips[n].goal == g and n != "重落站" for k in range(3)])
+        self.heavy = np.array([L.clips["重落站"].base + k for k in range(3)])
+
+    def jump(self, name, k, run):
+        """贴着地的这一格按了跳：从哪一格接起（返回的那一格 = 现在这一格的样子，下一个 tick 放它的后一格），差多少米。"""
+        L, m = self.L, "leap" if run else "hop"
+        i = L.fid(name, k)
+        js, T = self.jsets[m], self.jx[m]
+        late = 0.006 * np.array([L.ids[j][1] for j in js])      # 从第一格接最好：越往后，身子和根差得越多
+        if not run:                                             # 跑着刚松手就跳：身子还在跑，直接跨起来比硬收成站姿顺
+            js, T = np.concatenate([js, self.jsets["leap"]]), np.concatenate([T, self.jx["leap"]])
+            late = np.concatenate([late, 0.06 + 0.006 * np.array([L.ids[j][1] for j in self.jsets["leap"]])])
+        d = np.minimum(np.sqrt(((T - L.X[i]) ** 2).sum(1)), np.sqrt(((T - L.Xs[i]) ** 2).sum(1)) + 0.012) + late
+        j = int(d.argmin())
+        return int(js[j]), float(d[j])
+
+    def land(self, name, k, want):
+        """半空的这一格脚沾地了：接哪一格。"""
+        L = self.L
+        heavy = want == "idle" and L.clips[name].name in ("跳", "跨") and k >= HEAVY
+        js = self.heavy if heavy else self.lands[want]
+        d = L.dist(L.fid(name, k), js)
+        j = int(d.argmin())
+        return int(js[j]), float(d[j])
+
+    def dash(self, name, k):
+        """半空的这一格按了影穿。"""
+        L = self.L
+        js = np.array([c.base for c in L.clips.values() if c.goal == "airdash"])
+        d = L.dist(L.fid(name, k), js)
+        j = int(d.argmin())
+        return int(js[j]), float(d[j])
 
 
 class Player:

@@ -179,8 +179,8 @@ class Man:
         hc = hs + Rs @ (r.rh[i["chest"]] - r.rh[i["spine"]])
         return F0, F, R, pel, hc, Rc
 
-    def control(self, p, legs, root=(0.0, 0.0, 0.0), yaw0=0.0, world=False):
-        """legs[sd] = dict(ank, foot, pole)（世界坐标）。yaw0 = 人朝哪（转身用）。"""
+    def control(self, p, legs, root=(0.0, 0.0, 0.0), yaw0=0.0, world=False, ground=0.0):
+        """legs[sd] = dict(ank, foot, pole)（世界坐标）。yaw0 = 人朝哪（转身用）。ground = 地面多高（腾空时很低）。"""
         F0, F, R, pel, hc, Rc = self.trunk(p, root, yaw0, world)
         c = dict(pel=pel, R=R, bend=p["tor"][0], side=p["tor"][1], twist=p["tor"][2],
                  look=(yaw0 + p["look"][0], p["look"][1], 1.0), neck=float(p["neck"][0]), lw=0.0, rw=1.0,
@@ -195,7 +195,7 @@ class Man:
         fp = fp + (ref - d * (ref @ d)) * 0.25                  # 刃朝小臂伸出去的那一侧（正常握法），小臂和刀快成一条线时朝下
         c["G"] = G = hc + Rc @ W + unit(fw * 0.8 + unit(fp) * 0.35) * PALM
         # 刀尖快碰到地就往镜头这边撇开：画面里看是刀尖贴着地面扫过去，不会插进地里
-        m = max(0.0, (G[2] - 0.035) / self.r.blade_tip)
+        m = max(0.0, (G[2] - ground - 0.035) / self.r.blade_tip)
         q = -d[2] - m
         if q > -0.03:
             z = -m + (0.0 if q > 0.03 else (0.03 - q) ** 2 / 0.12)
@@ -367,10 +367,17 @@ def orient(man, st, nodes, root):
             st["Rw"][q] = between(hp @ unit(r.rt[q] - r.rh[q]), unit(B - A)) @ hp
 
 
-def simulate(man, sts, roots, warm=0, init=None, carry=0.0, **kw):
+def simulate(man, sts, roots, warm=0, init=None, carry=0.0, drift=None, **kw):
     """按顺序推一遍下摆，返回每一格的节点（相对根）。warm = 先在第一格原地垂多少下；
     init = (上一 tick 的节点, 上一 tick 的根, 这一 tick 的节点)：接着别的动作里布的位置和速度往下推；
-    carry = 身边的空气跟着人走几成（影穿一瞬间 12 米/秒，风全算上布会翻到背上去）。"""
+    carry = 身边的空气跟着人走几成（影穿一瞬间 12 米/秒，风全算上布会翻到背上去）；
+    drift = 直接给空气每一格挪到哪儿（最前面多一格：上一 tick 的），跳起来、落下去用。"""
+    if drift is not None:
+        d0, drift = drift[0], drift[1:]
+        sts = [dict(st, head=st["head"] - d, Rw=st["Rw"].copy()) for st, d in zip(sts, drift)]
+        roots = [np.asarray(x, float) - d for x, d in zip(roots, drift)]
+        if init is not None:
+            init = (init[0], init[1] - d0, init[2])
     if carry:
         roots = [np.asarray(x, float) for x in roots]
         sts = [dict(st, head=st["head"] - x * carry, Rw=st["Rw"].copy()) for st, x in zip(sts, roots)]
@@ -494,6 +501,11 @@ class Stand:
 
 
 # ================================================================ 过渡：从一个循环 / 站姿到另一个
+def climb(a, phi):
+    """这一刻根每 tick 往上走多少米（贴着地的都是 0）。"""
+    return a.rise(phi + 0.5) - a.rise(phi - 0.5) if hasattr(a, "rise") else 0.0
+
+
 def fade(x0, v0, T):
     """带着 v0 的速度从 x0 出发，T 个 tick 里平顺地归零（位置、速度、加速度都到 0，不来回晃）。"""
     if abs(x0) < 1e-9 and abs(v0) < 1e-9:
@@ -577,6 +589,17 @@ class Seq:
         k = int(q)
         return float(self.xs[k] + (self.xs[min(k + 1, len(self.xs) - 1)] - self.xs[k]) * (q - k))
 
+    def rise(self, t):
+        """根离地多高（米）。走跑停转闪都贴着地；起跳、落地见 loco_air.py。"""
+        return 0.0
+
+    def ground(self, t):
+        """脚和刀尖不能低过哪儿（世界里多高）。"""
+        return 0.0
+
+    def at_root(self, t):
+        return np.array([self.root(t), 0.0, self.rise(t)])
+
     def when(self, x):
         """根走到 x 米是第几个 tick。"""
         return float(np.interp(x, self.xs, np.arange(len(self.xs)) * self.dt))
@@ -612,13 +635,13 @@ class Seq:
         return out
 
     def _hip(self, sd, t):
-        F0, F, R, pel, hc, Rc = self.m.trunk(self.pose(t), (self.root(t), 0, 0), self.yaw(t), self.world)
+        F0, F, R, pel, hc, Rc = self.m.trunk(self.pose(t), self.at_root(t), self.yaw(t), self.world)
         return self.m.hip(sd, R, pel)
 
     # ---- 出整段 ----
     def raw(self, t):
         legs = {sd: self.foot[sd].at(t) for sd in "RL"}
-        c = self.m.control(self.pose(t), legs, (self.root(t), 0, 0), self.yaw(t), self.world)
+        c = self.m.control(self.pose(t), legs, self.at_root(t), self.yaw(t), self.world, self.ground(t))
         c["st"] = {s: dict(on=legs[s]["on"], ball=legs[s]["ball"], pitch=float(legs[s]["ang"][3])) for s in "RL"}
         c["root"], c["phi"], c["over"] = self.root(t), t, {s: legs[s]["over"] for s in "RL"}
         return self.m.solve(c)
@@ -631,9 +654,9 @@ class Seq:
         ts = list(range(self.n + 1))
         settle = min(settle, self.n)
         sts = [self.raw(float(t)) for t in ts]
-        roots = [X * self.root(t) for t in ts]
-        back = X * (-self.a.speed(self.pa))                     # 布接着 a 里的位置和速度往下推
-        init = (self.a.cloth(self.a.ahead(self.pa, -1.0, back[0])), back, self.a.cloth(self.pa))
+        roots = [self.at_root(t) for t in ts]
+        back = X * (-self.a.speed(self.pa)) - Z * climb(self.a, self.pa)     # 布接着 a 里的位置和速度往下推
+        init = (self.a.cloth(self.a.ahead(self.pa, -1.0, back[0])), roots[0] + back, self.a.cloth(self.pa))
         nd = simulate(self.m, sts, roots, init=init, **self.cloth_kw)
         for k, (st, x) in enumerate(zip(sts, roots)):           # 最后几格把布慢慢交给下一个动作，接上去不会一跳
             w = smooth((k - (self.n - settle)) / settle)
@@ -659,7 +682,7 @@ class Seq:
 
     def leg(self, sd, t):
         q = dict(self.foot[sd].at(t))
-        x = X * self.root(t)
+        x = self.at_root(t)
         q["ank"], q["ball"] = q["ank"] - x, q["ball"] - x[:2]
         return q
 
@@ -670,7 +693,7 @@ class Seq:
         c = dict(c, pel=c["pel"] + d, G=c["G"] + d, ank_R=c["ank_R"] + d, ank_L=c["ank_L"] + d, root=x,
                  Lfree=(c["Lfree"][0] + d,) + tuple(c["Lfree"][1:]), st={s: dict(q, ball=q["ball"] + d[:2]) for s, q in c["st"].items()})
         st = self.m.solve(c)
-        orient(self.m, st, self.cloth(t), X * x)
+        orient(self.m, st, self.cloth(t), X * x + Z * self.rise(t))
         return st
 
 
@@ -783,7 +806,7 @@ class Steps:
 
         def side(L, phi, t):                                    # 循环 / 别的过渡里这只脚：脚踝位置 + 俯仰
             g = L.leg(self.sd, phi(t))
-            return np.append(g["ank"] + X * q.root(t), g["ang"][3])
+            return np.append(g["ank"] + q.at_root(t), g["ang"][3])
 
         def stance(p, t):
             a, over, A, ball = self._stance(p, t)
@@ -806,10 +829,10 @@ class Steps:
             V.append(stance(self.segs[j + 1], t) if j + 1 < len(self.segs) else side(q.b, q.phi_b, t))
         sg["f"] = spline(T, V)
 
-    def _floor(self, A, foot, edge):
+    def _floor(self, A, foot, edge, ground=0.0):
         """半空的脚离地太低就往上让多少（米）。edge 0–1：两头（刚离地 / 快落地）不让，免得接不上。"""
         ge = self.q.m.k.geom[self.sd]
-        z = min(A[2] + float((foot @ (ge[p] - ge["ank"]))[2]) for p in ("toe", "heel"))
+        z = min(A[2] + float((foot @ (ge[p] - ge["ank"]))[2]) for p in ("toe", "heel")) - ground
         e = 0.012 * edge
         return 0.5 * (math.sqrt(z * z + e * e) - z) if z < 0.05 else 0.0
 
@@ -827,14 +850,14 @@ class Steps:
         if sg.get("arc"):
             v = sg["f"](t)
             foot = k.foot_rot(I3, yw, v[3])
-            A = v[:3] + Z * self._floor(v[:3], foot, edge)
+            A = v[:3] + Z * self._floor(v[:3], foot, edge, q.ground(t))
             fl, ab, kn, over = k.leg_angles(self.sd, H, A, F)
             _, pole = k.leg_pos(self.sd, H, F, fl, ab, kn)
             return dict(ank=A, foot=foot, pole=pole, on=False, ball=A[:2].copy(), ang=np.array([fl, ab, kn, v[3]]), over=over, yaw=yw)
         a = sg["f"](t)
         A, pole = k.leg_pos(self.sd, H, F, *a[:3])
         foot = k.foot_rot(I3, yw, a[3])
-        up = self._floor(A, foot, edge)
+        up = self._floor(A, foot, edge, q.ground(t))
         if up > 1e-4:                                           # 快蹭到地了：脚抬一点，膝盖跟着弯
             A = A + Z * up
             fl, ab, kn, _ = k.leg_angles(self.sd, H, A, F)
