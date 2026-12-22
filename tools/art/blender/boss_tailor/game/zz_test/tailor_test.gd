@@ -7,6 +7,8 @@ var _go: bool = false
 var _args: PackedStringArray
 var _t: int = 0
 var _bot: Node = null
+var _slow: float = 0.0                       # 慢镜、顿帧在 main 里按真实时间算；不开窗口时跑得比真实快很多，这里换成按格子数算
+var _slow_k: float = 1.0
 
 
 func _ready() -> void:
@@ -27,6 +29,21 @@ func _physics_process(_d: float) -> void:
 		_enter()
 		return
 	_t += 1
+	_time()
+	if _args[0] == "shots":
+		main.player._invuln = 999.09                 # 站着当靶子：打不着，也不一明一暗
+
+
+func _time() -> void:
+	var now: int = Time.get_ticks_msec()
+	if main._slow_until > now and main._slow_until < now + 50000:
+		_slow = float(main._slow_until - now) / 1000.0 * 60.0
+		_slow_k = main._slow_scale
+	if main._stop_until > now and main._stop_until < now + 50000:
+		main._stop_until = 0
+	_slow -= 1.0
+	main._slow_until = now + 100000 if _slow > 0.0 else 0
+	main._slow_scale = _slow_k
 
 
 func _enter() -> void:
@@ -37,6 +54,7 @@ func _enter() -> void:
 	p.use_ai_axis = true
 	p.ai_axis = 0.0
 	main._place_camera(true)
+	main.hint_label.visible = false
 	match _args[0]:
 		"shots":
 			_shots()
@@ -64,8 +82,6 @@ func _shots() -> void:
 		main.room.oil.snap_to_player()
 		for i: int in range(3):
 			await get_tree().physics_frame
-		p._invuln = 999.0
-		p.actor.modulate.a = 1.0
 		b._go(q[0], "act", "default", false, b._reach(q[0]))
 		for s: String in q[1].split(","):
 			while b.tf < float(s) - 0.01 and str(b.clip["name"]) == q[0]:

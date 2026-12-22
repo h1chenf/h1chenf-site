@@ -89,7 +89,7 @@ func layout(clip_y: float) -> void:
 
 ## 摆好现在这一格的姿势：换过动作就从刚才的样子接过去；被架住晃一下；飞出去的刃自己掉。
 func _pose_now() -> void:
-	var f: float = foe.shown_tick()
+	var f: float = foe.tf
 	var gone: float = foe.gone()
 	if not foe.cuts.is_empty():
 		var flips: int = 0
@@ -101,9 +101,10 @@ func _pose_now() -> void:
 			if flips % 2 == 1:
 				pose.flip()
 			pose.hand_over(foe.clip, f, gone)
+			_blend = clampf(pose.far / 0.15, _blend, maxf(_blend * 1.9, 9.0))
 	_fresh = false
 	var u: float = clampf(foe.since / maxf(_blend, 1.0), 0.0, 1.0)
-	pose.take(foe.clip, f, gone, 1.0 - u * u * (3.0 - 2.0 * u))
+	pose.take(foe.clip, f, gone, 1.0 - u * u * (3.0 - 2.0 * u), foe.aim)
 	if foe.nudge > 0.0:
 		var k: float = sin(foe.nudge * PI)
 		pose.press(Data.J["clips"][foe.RECOIL[foe.phase]], 10.0, k * 0.30)
@@ -129,10 +130,11 @@ func _falling() -> void:
 
 ## 刃上的光：出这一刀之前慢慢亮起来，刃一过去就灭。
 func _shine() -> void:
-	var k: float = foe.warn()
-	var c: Color = RED if foe.warn_red() else GOLD
+	var h: Dictionary = foe.warned()
+	var c: Color = GOLD if str(h.get("kind", "gold")) == "gold" else RED
+	var src: String = {"body": "RL", "hands": ""}.get(h.get("src", ""), h.get("src", ""))
 	for i: int in range(2):
-		figure.glint(i, k * 0.45, c)
+		figure.glint(i, foe.warn() * 0.45 if src.contains("RL"[i]) else 0.0, c)
 
 
 func _process(delta: float) -> void:
@@ -183,7 +185,10 @@ func _draw_back() -> void:
 	for l: Dictionary in Data.lines(c, int(foe.tf)):
 		var pts: PackedVector2Array = PackedVector2Array()
 		for q: Vector2 in l["pts"]:
-			pts.append(_s(from + face * q.x, q.y))
+			var x: float = q.x
+			if foe.aim != 0.0:
+				x += foe.aim * (1.0 if bool(l["chalk"]) else Pose.drift(q.x - foe.gone()))
+			pts.append(_s(from + face * x, q.y))
 		if pts.size() < 2:
 			continue
 		if bool(l["chalk"]):

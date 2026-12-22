@@ -61,14 +61,14 @@ var _beat: float = 0.0
 var _rest: int = 0                           # 还要歇几拍
 var _wait: float = 0.0                       # 被架开以后多久不出招（格）
 var _done: Dictionary = {}                   # 这一招里已经被架掉的那几刀
+var aim: float = 0.0                         # 粉线和飞着的剪子往前挪了多少米（见 fight_table.py 的 aim）
 var _cd: Dictionary = {}
-var _last: String = ""
+var _last: int = -1                          # 刚打过的是哪一句
+var _phrase: Array = []                      # 这一句还剩哪几招 [[招, 打完歇几拍], …]
 var _pester: Array[float] = []
 var _clock: float = 0.0
 var _seal_t: float = 0.0
 var _seal_hits: int = 0
-var _tf0: float = 0.0                        # 上一格的 tf、px（慢镜里画面取两格之间）
-var _px0: float = 0.0
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
@@ -128,7 +128,7 @@ func active_attacks() -> Array:
 		return out
 	var i: int = _tick() - int(h["win"][0])
 	var id: String = "caifeng-%d-%s" % [_serial, h["id"]]
-	var at: float = _x0 if bool(h.get("abs", false)) else px
+	var at: float = _x0 + float(facing) * aim * PX_PER_M if bool(h.get("abs", false)) else px
 	for b: Array in h["box"][i]:
 		out.append({"id": id, "rect": _rect(b, at), "heavy": h["kind"] != "gold", "grab": h["kind"] == "grab",
 			"dmg": int(h["dmg"]), "from_x": _side_of(h)})
@@ -178,10 +178,12 @@ func on_parried(by: Node) -> void:
 		"go":
 			nudge = 1.0                         # 晃一下，拍子照走
 		"drop":                                  # 飞着的刃被打落：这一招完了，等线把它拽回来才能再出手
+			_phrase = []
 			_fxq("drop", 0.0, 0.0)
 			_idle()
 			_wait = 66.0
 		"open", "spin":
+			_phrase = []
 			_go(RECOIL[phase], "open", "jia", _turned())
 			_wait = float(fight["parry_open"]) * lerpf(0.45, 1.0, shell)
 
@@ -213,7 +215,7 @@ func _physics_process(delta: float) -> void:
 	var beat0: int = int(_beat) / int(fight["beat"])
 	_beat += rate
 	var on_beat: bool = int(_beat) / int(fight["beat"]) != beat0
-	if on_beat and _rest > 0:
+	if on_beat and _rest > 0 and state == "idle":
 		_rest -= 1
 	_wait = maxf(_wait - rate, 0.0)
 	for k: String in _cd:
@@ -225,8 +227,6 @@ func _physics_process(delta: float) -> void:
 	if state == "wait":
 		if player != null and not passive and not player.is_dead() and absf(player.position.x - px) < wake_dist * PX_PER_M:
 			_wake()
-	_tf0 = tf
-	_px0 = px
 	since += rate
 	_walk(rate)
 	if state == "idle" and not passive:
@@ -253,6 +253,8 @@ func _walk(rate: float) -> void:
 
 
 func _on_tick(t: int) -> void:
+	if clip.has("aim") and t == int(clip["aim"][0]) and player != null and not passive:
+		aim = clampf((player.position.x - _x0) * float(facing) / PX_PER_M - float(clip["aim"][1]), float(clip["aim"][2]), float(clip["aim"][3]))
 	for h: Dictionary in clip["hits"]:
 		if t == int(h["glint"][0]):
 			_fxat("glint", h)
@@ -285,49 +287,67 @@ func _think(on_beat: bool) -> void:
 		return
 	var d: float = _ahead()
 	if d < -0.25:
-		if d > -float(fight["behind"]["beici"]["max"]) and _ok("beici") and _rest <= 0 and _wait <= 0.0:
+		if d > -float(fight["behind"]["beici"]["max"]) and _ok("beici") and _rest <= 0 and _wait <= 0.0 and _rng.randf() < 0.6:
 			_act("beici", float(fight["behind"]["beici"]["cd"]))
 			return
 		_face_about()
 		return
 	if phase == 1 and _pestered():
-		_pester.clear()
-		if _room(-1) > 2.0:
-			_go("zhuanli", "act", "default")
-			_rest = 1
+		_pester.clear()                          # 被按着砍了好几刀：抽身，退开了接着飞刃；刚抽过身就顶着刀跳三步
+		if _can("zhuanli", d):
+			_phrase = [["fangxian|hejian", 1]]
+			_act("zhuanli")
 			return
+		if _wait <= 0.0:
+			_rest = 0
+			_phrase = [["sanbu", 2]]
 	if not on_beat or _rest > 0 or _wait > 0.0:
 		return
 	if not player.is_on_floor() and (ground_y - player.position.y) > 20.0 and d < float(fight["air"]["tiaokong"]["max"]) and _ok("tiaokong"):
 		_act("tiaokong", float(fight["air"]["tiaokong"]["cd"]))
 		return
-	var m: String = _choose(d)
-	if m != "":
-		var r: Dictionary = fight["p%d" % phase][m]
-		_act(m, float(r["cd"]))
-		_rest = int(r["rest"])
-	elif d > NEAR + 0.5:
+	if _phrase.is_empty():
+		_phrase = _pick(d)
+	while not _phrase.is_empty():
+		var q: Array = _phrase.pop_front()
+		for m: String in str(q[0]).split("|"):
+			if _can(m, d):
+				_act(m)
+				_rest = int(q[1])
+				return
+	if d > NEAR + 0.5:
 		_glide(d - NEAR)
+	elif _room(1) < 3.4:
+		_slip_away()
 
 
-## 从够得着的招里按份量挑一个；刚出过的少挑，主角这会儿没法应付的不挑。
-func _choose(d: float) -> String:
-	var t: Dictionary = fight["p%d" % phase]
+## 挑一句：头一招够得着的里面按份量挑，刚打过的那句少挑。
+func _pick(d: float) -> Array:
+	var list: Array = fight["p%d" % phase]
+	var w: PackedFloat32Array = PackedFloat32Array()
 	var all: float = 0.0
-	var pool: Array = []
-	for m: String in t:
-		var r: Dictionary = t[m]
-		if d < float(r["min"]) or d > float(r["max"]) or not _ok(m) or _room(1) < float(r["room"]) or not _fair(m):
-			continue
-		var w: float = float(r["w"]) * (0.35 if m == _last else 1.0)
-		all += w
-		pool.append([m, w])
+	for i: int in range(list.size()):
+		var can: bool = false
+		for m: String in str(list[i]["seq"][0][0]).split("|"):
+			can = can or _can(m, d)
+		w.append(float(list[i]["w"]) * (0.3 if i == _last else 1.0) if can else 0.0)
+		all += w[i]
+	if all <= 0.0:
+		return []
 	var x: float = _rng.randf() * all
-	for q: Array in pool:
-		x -= float(q[1])
-		if x <= 0.0:
-			return q[0]
-	return ""
+	for i: int in range(list.size()):
+		x -= w[i]
+		if x <= 0.0 and w[i] > 0.0:
+			_last = i
+			return (list[i]["seq"] as Array).duplicate()
+	return []
+
+
+## 这一招现在能不能出：远近、前后有没有地方、主角这会儿应付得来应付不来。
+func _can(m: String, d: float) -> bool:
+	var r: Dictionary = fight["moves"][m]
+	return d >= float(r["min"]) and d <= float(r["max"]) and _ok(m) and _fair(m) \
+		and _room(1) >= float(r.get("room", 0.0)) and _room(-1) >= float(r.get("back", 0.0))
 
 
 func _ok(m: String) -> bool:
@@ -371,16 +391,15 @@ func _go(name: String, st: String, blend: String, flip: bool = false, k: float =
 	tf = 0.0
 	_serial += 1
 	_done.clear()
+	aim = 0.0
 	_k = k
 	_x0 = px
-	_tf0 = 0.0
 	since = 0.0
 	cuts.append([flip, int(fight["blend"].get(blend, fight["blend"]["default"]))])
 
 
-func _act(m: String, cd: float) -> void:
-	_last = m
-	_cd[m] = cd
+func _act(m: String, cd: float = -1.0) -> void:
+	_cd[m] = cd if cd >= 0.0 else float(fight["moves"][m].get("cd", 0.0))
 	_go(m, "act", "default", false, _reach(m))
 
 
@@ -400,10 +419,21 @@ func _glide(far: float) -> void:
 	_go(GLIDE[phase], "glide", "default", false, clampf(far / _far(c), float(c["scale"][0]), float(c["scale"][1])))
 
 
+## 前面是墙、主角又贴着，施展不开：抽身换个地方。
+func _slip_away() -> void:
+	var far: float = _room(-1) - 0.5
+	if far < 1.0:
+		return
+	if phase == 1:
+		_act("zhuanli")
+		return
+	var c: Dictionary = Data.J["clips"][GLIDE[2]]
+	_go(GLIDE[2], "glide", "flip", true, clampf(minf(far, 4.6) / _far(c), float(c["scale"][0]), float(c["scale"][1])))
+
+
 func _idle(flip: bool = false) -> void:
 	_go(STANCE[phase], "idle", "flip" if flip else "idle", flip)
 	tf = fposmod(_beat, float(clip["n"]))        # 站着也踩在拍子上
-	_tf0 = tf
 
 
 func _face_about() -> void:
@@ -420,6 +450,7 @@ func _wake() -> void:
 
 func _collapse() -> void:
 	stats["breaks"] += 1
+	_phrase = []
 	_go(BROKEN[phase], "tan", "tan", _turned())
 	_rest = 1
 
@@ -431,7 +462,8 @@ func _second() -> void:
 	body.broken = 0.0
 	_unseal()
 	_cd.clear()
-	_last = ""
+	_phrase = []
+	_last = -1
 
 
 func _fall() -> void:
@@ -484,18 +516,9 @@ func _unseal() -> void:
 
 # ---------------- 给画面看的 ----------------
 
-## 平时照物理那一格画（和主角对得齐）；慢镜里取两格之间，不一顿一顿的。
-func _between() -> float:
-	return 1.0 if Engine.time_scale > 0.9 else Engine.get_physics_interpolation_fraction()
-
-
-func shown_tick() -> float:
-	return tf if tf < _tf0 else lerpf(_tf0, tf, _between())
-
-
 ## 她的胯在哪（油画米）。
 func shown_x() -> float:
-	return _px2m(lerpf(_px0, px, _between()))
+	return _px2m(px)
 
 
 ## 这段动作从哪儿开始的（油画米）、从那儿往前走了多少米。
@@ -509,17 +532,14 @@ func gone() -> float:
 
 ## 下一刀还有多久到：0 没事，慢慢亮到 1，刃过去就灭。
 func warn() -> float:
-	var h: Dictionary = _next()
+	var h: Dictionary = warned()
 	if h.is_empty():
 		return 0.0
 	return clampf((tf - float(h["glint"][0])) / maxf(float(h["win"][0]) - float(h["glint"][0]), 1.0), 0.0, 1.0)
 
 
-func warn_red() -> bool:
-	return str(_next().get("kind", "gold")) != "gold"
-
-
-func _next() -> Dictionary:
+## 正在预警的那一刀。
+func warned() -> Dictionary:
 	if state != "act":
 		return {}
 	for h: Dictionary in clip["hits"]:
@@ -588,4 +608,4 @@ func _fxq(n: String, dx: float, z: float, more: Dictionary = {}) -> void:
 
 
 func _fxat(n: String, h: Dictionary) -> void:
-	_fxq(n, float(h["glint"][1]), float(h["glint"][2]), {"red": h["kind"] != "gold"})
+	_fxq(n, float(h["glint"][1]) + (aim if bool(h.get("abs", false)) else 0.0), float(h["glint"][2]), {"red": h["kind"] != "gold"})

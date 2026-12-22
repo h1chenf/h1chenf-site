@@ -39,6 +39,7 @@ var _ohip: Vector2 = Vector2.ZERO
 var _ob: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY]
 var _os: PackedFloat32Array = PackedFloat32Array([0.0, 0.0])
 var _has_off: bool = false
+var far: float = 0.0                            # 上一次 hand_over() 量到的：手、刃尖要挪多远
 
 
 func _init() -> void:
@@ -74,9 +75,10 @@ func bone(name: String) -> int:
 
 
 ## 取某段动作的第 f 格（小数 = 两格之间）。gone 是从这段动作的起点往前走了多少米。w 是上一段剩下的差还留几成。
-func take(c: Dictionary, f: float, gone: float, w: float = 0.0) -> void:
+## aim：手里放出去的剪子往前挪多少米（弹粉线三裁，粉线弹在主角站的地方）；离她越远挪得越足，刚脱手时不跳。
+func take(c: Dictionary, f: float, gone: float, w: float = 0.0, aim: float = 0.0) -> void:
 	_read_row(c, f)
-	_solve(c, f, gone, w if _has_off else 0.0)
+	_solve(c, f, gone, w if _has_off else 0.0, aim)
 
 
 func _read_row(c: Dictionary, f: float) -> void:
@@ -100,7 +102,7 @@ func _read_row(c: Dictionary, f: float) -> void:
 					_row[k] += (src[b + k] - _row[k]) * u
 
 
-func _solve(c: Dictionary, f: float, gone: float, w: float) -> void:
+func _solve(c: Dictionary, f: float, gone: float, w: float, aim: float) -> void:
 	hip = Vector2(_row[0], _row[1]) + _ohip * w
 	var k: int = 2
 	for b: int in range(nb):
@@ -130,7 +132,7 @@ func _solve(c: Dictionary, f: float, gone: float, w: float) -> void:
 			var h: int = hand[at - 1]
 			t = Transform3D(Basis(gq[h]), gp[h]) * t
 		else:
-			t.origin.x -= away
+			t.origin.x += drift(t.origin.x - away) * aim - away
 		blade_size[i] = _row[k + 8]
 		if w > 0.0:
 			t = Transform3D(Basis(Quaternion.IDENTITY.slerp(_ob[i].basis.get_rotation_quaternion(), w)) * t.basis, t.origin + _ob[i].origin * w)
@@ -156,6 +158,11 @@ func _fk() -> void:
 		gp[nb + i] = gp[a] + gq[a] * p[i]
 
 
+## 离她 x 米远的东西跟着 aim 挪几成。
+static func drift(x: float) -> float:
+	return smoothstep(0.7, 2.2, x)
+
+
 ## 换动作：记下现在这个姿势和新动作第 f 格差多少，之后 take() 按 w（1 → 0）慢慢消掉。
 func hand_over(c: Dictionary, f: float, gone: float) -> void:
 	var q0: Array[Quaternion] = q.duplicate()
@@ -166,6 +173,8 @@ func hand_over(c: Dictionary, f: float, gone: float) -> void:
 	var on0: Array[bool] = blade_on.duplicate()
 	_has_off = false
 	take(c, f, gone)
+	var p1: PackedVector3Array = gp.duplicate()
+	var b1: Array[Transform3D] = blade.duplicate()
 	for b: int in range(nb + nc):
 		_oq[b] = q0[b] * q[b].inverse()
 	for i: int in range(nc):
@@ -191,6 +200,12 @@ func hand_over(c: Dictionary, f: float, gone: float) -> void:
 			_ob[i] = Transform3D.IDENTITY
 			_os[i] = 0.0
 		k += 9
+	# 两头差多远（米）：手和刃尖要走的路，差得远就得多接几格，不然胳膊一抽
+	far = 0.0
+	for i: int in range(2):
+		far = maxf(far, p1[hand[i]].distance_to(gp[hand[i]]) * 1.3)
+		if on0[i] and roundi(_row[stride - 18 + 9 * i]) >= 0:
+			far = maxf(far, (b1[i] * Vector3(0, 1.1, 0)).distance_to(b0[i] * Vector3(0, 1.1, 0)))
 	_has_off = true
 
 

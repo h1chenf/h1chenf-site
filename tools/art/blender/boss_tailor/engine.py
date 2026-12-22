@@ -209,6 +209,8 @@ class Body:
             o = h["O"] if h["jw"] > 0.999 else G - M[:, 1] * h["gy"]  # 合成一把以后，剪子跟着铆钉走，哪只手松开都不散
             st["blade"][sd] = dict(o=o, M=M, G=G, show=h["show"], s=h["sz"])
         st["wrist"] = {sd: head[i["hand_" + sd]].copy() for sd in "RL"}
+        st["roll"] = {sd: (out_arm[sd]["twist"], unit(out_arm[sd]["W"] - out_arm[sd]["E"])) for sd in "RL"}
+        st["pole"] = {sd: out_arm[sd]["pole"] for sd in "RL"}
         return st
 
     def _arm(self, c, sd, base, Rc, Gs, h):
@@ -271,7 +273,16 @@ class Body:
             pv = c.get("pole_" + sd)
             if pv is not None:
                 pole = Rc @ pv
-                pole = unit(pole - nv * (pole @ nv))
+                pole = pole - nv * (pole @ nv)
+                pole = unit(pole) if np.linalg.norm(pole) > 0.05 else unit(alt)
+                p0 = c.get("pole0_" + sd)
+                if p0 is not None:  # 胳膊顺着肘的方向时方向定不准：接着上一格的来，一格最多转 26 度
+                    q0 = Rc @ p0
+                    q0 = q0 - nv * (q0 @ nv)
+                    if np.linalg.norm(q0) > 0.05:
+                        q0 = unit(q0)
+                        g = math.degrees(math.atan2(np.cross(q0, pole) @ nv, q0 @ pole))
+                        pole = rot(nv, float(np.clip(g, -26, 26))) @ q0
             tw = h["elb"]
             if tw and pv is None:
                 pole = rot(nv, tw * -sg) @ pole
@@ -313,11 +324,13 @@ class Body:
         r, i = self.r, self.r.i
         A = r.hf[sd]
         p = 1.0 if sd == "L" else -1.0
-        mix = dict(h["shape"])
-        if h["w"] > 0.5:  # 握得越顺着小臂，食指越往前伸
-            k = smooth((a["tl"] - 18) / 34)
-            mix = {"grip": 1 - k, "fine": k}
-        tot = sum(mix.values()) or 1.0
+        tot = sum(h["shape"].values()) or 1.0
+        g = smooth(h["w"])
+        k = smooth((a["tl"] - 18) / 34)  # 握得越顺着小臂，食指越往前伸
+        mix = {n: w / tot * (1 - g) for n, w in h["shape"].items()}
+        for n, w in (("grip", g * (1 - k)), ("fine", g * k)):
+            mix[n] = mix.get(n, 0.0) + w
+        tot = 1.0
         for f in ("idx", "mid", "rng", "pky", "thb"):
             v = sum(np.array(HANDS[n][f], float) * w for n, w in mix.items()) / tot
             if f == "thb":
@@ -414,12 +427,10 @@ class Move:
         self.show = {"R": [(0, 1)], "L": [(0, 1)]}
 
     def key(self, t, **kw):
-        """在第 t tick 写一组姿势；没写的那几项由前后的 key 接过去。"""
+        """在第 t tick 写一组姿势；没写的那几项由前后的 key 接过去。同一个 tick 又写一遍 = 改掉前面写的。"""
         for k, v in kw.items():
-            if isinstance(v, tuple) and len(v) == 3 and v[0] == "v":
-                self.keys.setdefault(k, []).append((t, v[1], v[2]))
-            else:
-                self.keys.setdefault(k, []).append((t, v))
+            q = (t, v[1], v[2]) if isinstance(v, tuple) and len(v) == 3 and v[0] == "v" else (t, v)
+            self.keys[k] = [p for p in self.keys.get(k, []) if p[0] != t] + [q]
             self.c[k] = Curve(self.keys[k])
         return self
 
@@ -633,8 +644,8 @@ class Move:
             sg = f["sg"]
             if sg.get("heel") is not None:
                 p = min(p, -sg["heel"])
-            if pitch is not None and f["kind"] in ("plant", "slide"):
-                p = min(p, pitch[sd])
+            if pitch is not None and (pitch.get("done") or f["kind"] in ("plant", "slide")):
+                p = pitch[sd] if pitch.get("done") else min(p, pitch[sd])
             Rz = rz(f["yaw"])
             lift = f["lift"]
             hz = float(g("fz" + sd, 1.0))
@@ -717,6 +728,32 @@ class Move:
             out[sd] = best
         return out
 
+    def _heel(self, sd, W, need, down):
+        """每个 tick 脚跟提多高：踩着的时候按腿够不够长，迈出去、落下来时从这头揉到那头，不会猛地一抬。"""
+        n = len(W)
+        out = np.zeros(n)
+        for k, t in enumerate(W):
+            f = self.feet[sd].at(float(t))
+            sg, p = f["sg"], f["pitch"]
+            if sg.get("heel") is not None:
+                p = min(p, -sg["heel"])
+            if down[k]:
+                p = min(p, need[k])
+            else:
+                a, b = k, k
+                while a > 0 and not down[a]:
+                    a -= 1
+                while b < n - 1 and not down[b]:
+                    b += 1
+                u = (k - a) / max(b - a, 1)
+                if down[a]:
+                    p = min(p, need[a] * (1 - smooth(u / 0.4)))
+                if down[b]:
+                    p = min(p, need[b] * smooth((u - 0.55) / 0.45))
+            out[k] = p
+        ker = np.array([1, 2, 3, 2, 1.0]) / 9
+        return np.convolve(np.pad(out, 2, mode="edge"), ker, mode="valid")
+
     def _leg_angles(self, t, sd, prev=None):
         r = self.r
         c = self.control(t, self.dpc(t), ground_only=True)
@@ -793,9 +830,12 @@ class Move:
                 b[k] = min(w) if w else 0.0
             ker = np.array([1, 2, 3, 2, 1.0])
             ker /= ker.sum()
-            pit[sd] = np.convolve(np.pad(b, 2, mode="edge"), ker, mode="valid")
+            pit[sd] = self._heel(sd, W, np.convolve(np.pad(b, 2, mode="edge"), ker, mode="valid"), kinds)
         self.pitch = pit
-        cs = [self.control(float(t), self.dpc(t), {q: pit[q][k] for q in "RL"}) for k, t in enumerate(W)]
+        cs = [
+            self.control(float(t), self.dpc(t), {"done": True, "R": pit["R"][k], "L": pit["L"][k]})
+            for k, t in enumerate(W)
+        ]
         poles = {sd: [] for sd in "RL"}
         for c in cs:
             for sd in "RL":
@@ -814,6 +854,8 @@ class Move:
         out = []
         for k, t in enumerate(W):
             c = cs[k]
+            if out:
+                c["pole0_R"], c["pole0_L"] = out[-1]["pole"]["R"], out[-1]["pole"]["L"]
             st = self.b.solve(c)
             st["c"], st["t"] = c, float(t)
             if cl:
@@ -822,8 +864,33 @@ class Move:
                         cl.step(st["h"], st["R"])
                 cl.step(st["h"], st["R"], drag=self.drag(t) if self.drag else 1.1)
             out.append(st)
+        for sd in "RL":
+            self._unroll(sd, out)
         self.frames = out
         return out
+
+    def _unroll(self, sd, out):
+        """小臂跟着手腕拧一半。手腕拧过 180 度时“一半”会从 +90 跳到 -90：先把整条线接顺，拧过头了再挑一段慢慢转回来。"""
+        q = self.r.i["farm_" + sd]
+        tw = np.array([st["roll"][sd][0] for st in out])
+        u = np.degrees(np.unwrap(np.radians(tw)))
+        n = len(u)
+        K = np.arange(-2, 3)
+        cost = np.maximum(np.abs(u[:, None] + 360 * K) - 100, 0) ** 2 / 3600
+        best, frm = cost[0].copy(), np.zeros((n, len(K)), int)
+        for t in range(1, n):
+            step = best[None, :] + 6.0 * np.abs(K[:, None] - K[None, :])
+            frm[t] = step.argmin(1)
+            best = cost[t] + step.min(1)
+        k = np.zeros(n)
+        j = int(best.argmin())
+        for t in range(n - 1, -1, -1):
+            k[t] = K[j]
+            j = frm[t, j]
+        ker = np.exp(-0.5 * (np.arange(-9, 10) / 3.2) ** 2)
+        k = np.convolve(np.pad(k, 9, mode="edge"), ker / ker.sum(), mode="valid")
+        for t, st in enumerate(out):
+            st["R"][q] = rot(st["roll"][sd][1], (u[t] + 360 * k[t] - tw[t]) * 0.5) @ st["R"][q]
 
     # ---- 自检 ----
     def check(self):

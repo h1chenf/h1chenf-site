@@ -14,10 +14,11 @@
   两片剪刃各 9 个数：挂在哪（-1 看不见，0 世界，1 右手，2 左手）、位置、四元数、大小。挂世界的，位置相对这段动作的起点。
 """
 
-import gzip, json, math, os, sys
+import gzip, json, os, sys
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 from paths import DATA, OUT
+from taper_math import rot
 
 GAME = OUT / "game"
 C = np.array([[1.0, 0, 0], [0, 0, 1.0], [0, -1.0, 0]])  # 引擎 → Godot
@@ -106,6 +107,77 @@ def blades_of(m, t):
     return out
 
 
+def square(BL):
+    """剪刃的三个轴理成右手系的正交架（刃尖方向不动），不然转不成四元数；刃口方向没了的那一格沿用上一格的。"""
+    for t, two in enumerate(BL):
+        for k, (at, o, M, s) in enumerate(two):
+            if at < 0:
+                continue
+            d = M[:, 1] / np.linalg.norm(M[:, 1])
+            for e in [M[:, 0]] + [BL[j][k][2][:, 0] for j in (t - 1, t + 1) if 0 <= j < len(BL)]:
+                e = e - d * (e @ d)
+                if np.linalg.norm(e) > 0.2:
+                    break
+            e = e / np.linalg.norm(e)
+            two[k] = (at, o, np.stack([e, d, np.cross(e, d)], 1), s)
+    return BL
+
+
+def mixed(A, B, w, last=None):
+    """从 A 的朝向往 B 转 w 成，返回 (朝向, 差多少)。last 是上一格的差：差到快 180 度时照上一格那边转，不来回翻。"""
+    d = quat(B @ A.T)
+    if d[3] < 0 if last is None else d @ last < 0:
+        d = -d
+    ax, g = d[:3], 2 * np.arctan2(np.linalg.norm(d[:3]), d[3])
+    return (rot(ax, np.degrees(g) * w) if np.linalg.norm(ax) > 1e-6 else np.eye(3)) @ A, d
+
+
+def settle(BL, wrist):
+    """剪刃一格之内换了手、换了握法、脱了手，画面上会瞬移一下：把它揉进前后几格。
+    前半段照原来的挂法往后延，后半段照新的挂法往前延，从这头慢慢转到那头。wrist(t, 1右 / 2左) → 手的 (位置, 朝向)。"""
+    n = len(BL)
+    log = []
+    for k in (0, 1):
+        q = [BL[t][k] for t in range(n)]
+        v, a = np.zeros(n + 1), np.zeros(n + 1)
+        for t in range(1, n):
+            if q[t - 1][0] >= 0 and q[t][0] >= 0:
+                (_, o0, M0, s0), (_, o1, M1, s1) = q[t - 1], q[t]
+                v[t] = np.linalg.norm(o1 + M1[:, 1] * 1.1 * s1 - o0 - M0[:, 1] * 1.1 * s0)
+                a[t] = np.degrees(np.arccos(np.clip((np.trace(M0.T @ M1) - 1) / 2, -1, 1)))
+        bad = [
+            t
+            for t in range(1, n)
+            if a[t] > 70 or a[t] > 25 + 2.5 * max(a[t - 1], a[t + 1]) or v[t] > 0.12 + 2.5 * max(v[t - 1], v[t + 1])
+        ]
+        while bad:
+            t0 = t1 = bad.pop(0)
+            while bad and bad[0] <= t1 + 3:
+                t1 = bad.pop(0)
+            far = np.linalg.norm(q[t1][1] - q[t0 - 1][1]) + 0.55 * np.linalg.norm(q[t1][2][:, 1] - q[t0 - 1][2][:, 1])
+            w = int(np.clip(round(4 + 3 * far), 5, 10))
+            lo, hi = max(t0 - w, 0), min(t1 + w, n)
+
+            def hung(src, t):  # src 那一格的挂法，放到第 t 格
+                at, o, M, s = q[src]
+                if at == 0:
+                    return o, M, s
+                (p0, R0), (p1, R1) = wrist(src, at), wrist(t, at)
+                return p1 + R1 @ R0.T @ (o - p0), R1 @ R0.T @ M, s
+
+            d = None
+            for t in range(lo, hi):
+                u = (t - lo + 1) / (hi - lo + 1)
+                u = u * u * (3 - 2 * u)
+                A = q[t][1:] if t < t0 else hung(t0 - 1, t)
+                B = q[t][1:] if t >= t1 else hung(t1, t)
+                at = q[min(t, t0 - 1)][0] if u < 0.5 else q[max(t, t1)][0]
+                M, d = mixed(A[1], B[1], u, d)
+                BL[t][k] = (at, A[0] * (1 - u) + B[0] * u, M, A[2] * (1 - u) + B[2] * u)
+            log.append(("RL"[k], t0, t1, w))
+    return log
+
+
 def clip(nm):
     from engine import Body, Rig, TIP_Y
     from fight_table import HITS
@@ -134,7 +206,9 @@ def clip(nm):
     qc = steady(quat(np.einsum("tnji,tnjk->tnik", Rc, RG[:, nb:])))
     pc = np.einsum("tnji,tnj->tni", Rc, (h[:, nb:] - h[:, car]) @ C.T)
     hp = np.stack([h[:, hips, 2], -h[:, hips, 1]], 1)
-    BL = [blades_of(m, t) for t in range(n)]
+    BL = square([blades_of(m, t) for t in range(n)])
+    hw = [None, i["hand_R"], i["hand_L"]]
+    soft = settle(BL, lambda t, at: (h[t, hw[at]], R[t, hw[at]]))
     B = np.zeros((n, 2, 9))
     for t in range(n):
         for k, (at, o, M, s) in enumerate(BL[t]):
@@ -226,7 +300,7 @@ def clip(nm):
         tip=[[[round(float(p[0]), 3), round(float(p[2]), 3)] for p in q] for q in tip],
     )
     np.savez(GAME / "clips" / (nm + ".npz"), pose=pose.astype(np.float32), meta=json.dumps(meta, ensure_ascii=False))
-    return nm, n
+    return nm, n, soft
 
 
 def loopify(pose, meta, nb, nc):
@@ -370,8 +444,8 @@ def main():
     names = sys.argv[2:] or list(CLIPS)
     if what in ("clips", "all"):
         with ProcessPoolExecutor(4) as ex:
-            for nm, n in ex.map(clip, names):
-                print(nm, n, flush=True)
+            for nm, n, soft in ex.map(clip, names):
+                print(nm, n, " ".join("%s%d-%d±%d" % q for q in soft), flush=True)
     if what in ("mesh", "all"):
         mesh()
     if what in ("pack", "clips", "all"):

@@ -5,8 +5,8 @@
 
 from engine import Move
 from moves_phase1 import LF, OPEN, RF, ready
-from moves_phase2 import CL, P1, RING, S2, carry, held
-from taper_math import Curve, Feet, plane, wheel
+from moves_phase2 import CL, P1, RING, carry, held
+from taper_math import Curve, Feet, wheel
 
 BAR = 120  # 一小节三拍，两秒
 

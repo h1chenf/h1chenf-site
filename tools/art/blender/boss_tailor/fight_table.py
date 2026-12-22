@@ -55,8 +55,8 @@ HITS = {
     ],
     "fenxian": [
         dict(id="1", win=(86, 100), src="RL", kind="red", dmg=1, abs=True, glint=(40, "C0")),
-        dict(id="2", win=(116, 130), src="RL", kind="red", dmg=1, abs=True, glint=(52, "C1")),
-        dict(id="3", win=(146, 157), src="RL", kind="red", dmg=1, abs=True, glint=(64, "C2")),
+        dict(id="2", win=(126, 140), src="RL", kind="red", dmg=1, abs=True, glint=(52, "C1")),
+        dict(id="3", win=(166, 177), src="RL", kind="red", dmg=1, abs=True, glint=(64, "C2")),
     ],
     "zhuicai": [dict(id="1", win=(48, 57), src="RL", kind="red", dmg=2, glint=(20, "C0"), fat=0.12)],
 }
@@ -66,6 +66,7 @@ HITS = {
 #   ref    线、粉线、飞着的刃相对什么：origin = 这段动作的起点，root = 她的胯
 #   flip   走完以后人是背对原来方向的：接下一段之前把朝向翻过来
 #   stuck  这几个 tick 里她收不了招，是还手的时候
+#   aim    [哪个 tick 看主角站在哪, 表里原来对着多远, 最多往回挪, 最多往前挪]：粉线和飞着的剪子整个挪到他那儿，之后不再动
 CLIPS = {
     "zhan1": {},
     "zhan2": {},
@@ -85,8 +86,8 @@ CLIPS = {
     "jinjin": {},
     "hejian3": dict(stuck=(130, 176)),
     "fangchui": dict(scale=(0.6, 1.1), flip=True, stuck=(76, 122)),
-    "fenxian": {},
-    "zhuicai": dict(scale=(0.3, 1.9), ref="root", stuck=(58, 112)),
+    "fenxian": dict(aim=(38, 3.55, -2.6, 2.4)),
+    "zhuicai": dict(scale=(0.3, 1.9), ref="root", stuck=(58, 158)),
     "jia2": {},
     "tan2": {},
     "bai": {},
@@ -101,20 +102,35 @@ FIGHT = dict(
     parry_open=54,  # 被弹开以后多久不出招
     seal=dict(time=600, hits=3),  # 封住一项能力多久；砍中她几下就抢回来
     blend=dict(default=8, flip=14, jia=4, tan=6, idle=12),
-    # 每一招：min / max 主角在多远（米，她面前为正）才出；room 身前要有多少空地；w 份量；cd 隔多久才再出；rest 打完歇几拍
-    p1=dict(
-        sanbu=dict(min=0.0, max=3.0, room=3.4, w=5, cd=0, rest=2),
-        huaxian=dict(min=2.6, max=7.0, room=7.4, w=4, cd=360, rest=2),
-        fangxian=dict(min=3.4, max=6.6, room=2.0, w=3, cd=420, rest=1),
-        hejian=dict(min=0.8, max=3.4, room=2.4, w=3, cd=480, rest=2),
-        yaowu=dict(min=1.2, max=4.6, room=3.2, w=2, cd=900, rest=2),
+    # 每一招：min / max 主角在多远（米，她面前为正）才出；room 身前要有多少空地（back = 身后）；cd 隔多久才再出
+    moves=dict(
+        sanbu=dict(min=0.0, max=3.0, room=2.6),
+        huaxian=dict(min=2.6, max=7.0, room=7.4),
+        fangxian=dict(min=3.0, max=6.6, room=2.0),
+        hejian=dict(min=0.4, max=3.4, room=2.0),
+        yaowu=dict(min=1.2, max=4.6, room=3.2, cd=900),
+        zhuanli=dict(min=-0.2, max=2.4, back=3.0, cd=240),
+        hejian3=dict(min=0.0, max=3.4, room=4.4),
+        fangchui=dict(min=2.2, max=7.6, room=8.6),
+        fenxian=dict(min=0.6, max=6.4, room=3.0, cd=600),
+        zhuicai=dict(min=0.8, max=6.2, room=1.5),
     ),
-    p2=dict(
-        hejian3=dict(min=0.0, max=3.4, room=4.8, w=5, cd=0, rest=2),
-        fangchui=dict(min=2.6, max=7.6, room=8.6, w=4, cd=420, rest=2),
-        fenxian=dict(min=1.5, max=6.4, room=5.6, w=3, cd=780, rest=2),
-        zhuicai=dict(min=1.2, max=6.2, room=1.5, w=3, cd=540, rest=2),
-    ),
+    # 一句一句地打，不是一招一招随便挑：每句几招连着来（在拍子上接），打完整句才歇，歇的时候是还手的时候。
+    # seq 里每一条是 [招, 打完歇几拍]；写成 "甲|乙" 的，甲够不着就换乙，都不行就跳过去。w 是份量，刚打过的那一句少挑。
+    p1=[
+        dict(w=5, seq=[["sanbu", 2]]),  # 圆舞三步
+        dict(w=4, seq=[["sanbu", 0], ["hejian", 2]]),  # 三步跳完，接一把合剪
+        dict(w=5, seq=[["zhuanli", 0], ["fangxian|hejian", 0], ["huaxian|sanbu", 2]]),  # 退开、飞刃、踩着线滑回来
+        dict(w=3, seq=[["huaxian", 0], ["sanbu", 2]]),
+        dict(w=2, seq=[["yaowu", 2]]),  # 邀舞
+    ],
+    p2=[
+        dict(w=5, seq=[["hejian3", 2]]),  # 圆舞合剪
+        dict(w=6, seq=[["fenxian", 0], ["zhuicai", 2]]),  # 先弹粉线，再下剪
+        dict(w=4, seq=[["fangchui|zhuicai", 0], ["hejian3", 2]]),
+        dict(w=3, seq=[["fangchui", 0], ["fangchui|hejian3", 2]]),  # 纺锤一来一回
+        dict(w=3, seq=[["zhuicai", 1], ["hejian3", 2]]),
+    ],
     behind=dict(beici=dict(max=2.2, cd=240)),
     air=dict(tiaokong=dict(max=2.4, cd=240)),
     pester=dict(hits=5, within=150),  # 一阶段：这么久里挨了这么多刀就转离

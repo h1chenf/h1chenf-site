@@ -142,6 +142,8 @@ class Feet:
     def _add(self, kind, t1, x, y, yaw, **k):
         yaw = self.w if yaw is None else yaw
         self.segs.append(dict(kind=kind, t0=self.t, t1=float(t1), a=(self.x, self.y, self.w), b=(x, y, yaw), **k))
+        if len(self.segs) > 1:
+            self.segs[-2]["next"] = self.segs[-1]
         self.t, self.x, self.y, self.w = float(t1), x, y, yaw
         return self
 
@@ -246,6 +248,11 @@ class Feet:
             o["air"] = w
             o["pitch"] = -45.0 * (1 - smooth((t - sg["t0"]) / b0)) if first else -30.0 * smooth((sg["t1"] - t) / b1)
             o["grounded"] = False
+        if k in ("plant", "slide") and "next" in sg:  # 要迈步、要起跳了：脚跟先慢慢提起来，再离地
+            nx = sg["next"]
+            up = {"step": nx.get("off", 0.0), "air": 45.0}.get(nx["kind"], 0.0)
+            w = min(7.0, (sg["t1"] - sg["t0"]) * 0.6)
+            o["pitch"] = -up * smooth((t - (sg["t1"] - w)) / max(w, 1e-6))
         return o
 
 
