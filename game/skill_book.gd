@@ -5,17 +5,26 @@ extends Node
 ##   调手感 每招的伤害、顿帧、判定框、从哪起能打断，在它自己的 act.json 开头和 hits 里。
 ##   代码里直接放招：player.skills.press("chansi")
 ## 招式跑在 player.gd 原来那条轨道上（_start_move / _step_move / _move_hits），和九招一样能被影穿、挨打打断，收招能走开。
-## 这里只管那条轨道上没有的：一招多段判定、腾空时挨打的框跟着人、从敌人身子里穿过去、拽线、半空被打断时把人接下来。
+## 这里只管那条轨道上没有的：一招多段判定、腾空时挨打的框跟着人、从敌人身子里穿过去、拽线、半空被打断时把人接下来，
+## 还有架刀反击（回针）、刀飞在外面时跟着刀走的判定框（飞梭）、砍中把小怪推开 / 拽过来（精英、BOSS 推不动）。
+## 规矩（12-22 用户定）：刀碰到身上的那一刻就出伤害，敌人当场有反应；不许一刀过去、停下来摆姿势、再出伤害。
 
 const ActPack: GDScript = preload("res://act_pack.gd")
+const ArtCache: GDScript = preload("res://art_cache.gd")
 const Palette: GDScript = preload("res://palette.gd")
 const BIND_PATH: String = "res://acts/技能按键.json"
 const BUFFER: float = 0.25                  # 提前按的键记多久（秒）
+const Feel = preload("res://feel/feel.gd")      # 新旧手感的开关（F3）；不写类型，写了引擎会把 Feel.on 当常数
+const PX_PER_M: float = 34.285714
+const HEAVY_HP: float = 10.0                # 血比这厚的（精英、BOSS）推不动
 const PAD: Dictionary = {"手柄Y": JOY_BUTTON_Y, "手柄LB": JOY_BUTTON_LEFT_SHOULDER, "手柄L3": JOY_BUTTON_LEFT_STICK, "手柄R3": JOY_BUTTON_RIGHT_STICK,
 	"手柄上": JOY_BUTTON_DPAD_UP, "手柄下": JOY_BUTTON_DPAD_DOWN, "手柄左": JOY_BUTTON_DPAD_LEFT, "手柄右": JOY_BUTTON_DPAD_RIGHT}
 ## 已经有用处的键，绑上去会一键两用：不许绑
 const TAKEN: Array = [KEY_A, KEY_D, KEY_W, KEY_S, KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_SPACE, KEY_J, KEY_X, KEY_K, KEY_SHIFT, KEY_L, KEY_Q,
-	KEY_CTRL, KEY_C, KEY_R, KEY_F1, KEY_F2]
+	KEY_CTRL, KEY_C, KEY_R, KEY_F1, KEY_F2, KEY_F3, KEY_F4]
+
+static var rev: int = 0                     # 按键表每变一次加一：油画房间要备哪些图跟着变（oil_room.art_list）
+static var _binds: Dictionary = {}          # 现在的按键表 {键名: 招的文件夹名}
 
 var p: CharacterBody2D                      # 主角（player.gd）
 var packs: Dictionary = {}                  # 招名 → 动作包
@@ -26,6 +35,7 @@ var marked: Array = []                      # 这一招里砍中过的敌人（�
 var _want_t: float = 0.0
 var _seg: int = -1                          # 放到第几段判定
 var _skip: int = -1                         # 从半路接进来的：到第几段为止已经算过了
+var _shoves: Array = []                     # 正在被推开 / 拽过来的敌人：[敌人, 还剩多少像素（带方向）]
 
 
 func _ready() -> void:
@@ -43,6 +53,16 @@ func _notification(what: int) -> void:
 
 # ---------------- 按键表 ----------------
 
+## 重读按键表；和上次的不一样返回 true。
+static func refresh(quiet: bool = false) -> bool:
+	var t: Dictionary = read_binds(quiet)
+	if rev > 0 and t == _binds:
+		return false
+	_binds = t
+	rev += 1
+	return true
+
+
 ## 按键表：{键名: 招的文件夹名}。写错的行跳过并在控制台说明；整个文件坏了返回空表。
 static func read_binds(quiet: bool = false) -> Dictionary:
 	var out: Dictionary = {}
@@ -53,10 +73,11 @@ static func read_binds(quiet: bool = false) -> Dictionary:
 		if not quiet:
 			push_error("acts/技能按键.json 第 %d 行附近写错了（%s），这次先不绑技能" % [js.get_error_line() + 1, js.get_error_message()])
 		return out
+	var all: Dictionary = names()
 	for k: String in js.data:
 		if k.begins_with("_") or str(js.data[k]).strip_edges() == "":
 			continue                            # 说明、空着的键
-		var id: String = find(str(js.data[k]).strip_edges())
+		var id: String = str(all.get(str(js.data[k]).strip_edges(), ""))
 		if id == "":
 			if not quiet:
 				push_warning("acts/ 里没有「%s」这一招（技能按键.json 的 %s）" % [js.data[k], k])
@@ -65,32 +86,54 @@ static func read_binds(quiet: bool = false) -> Dictionary:
 	return out
 
 
-## 文件夹名或中文名 → 文件夹名；没有返回空。
-static func find(who: String) -> String:
-	if FileAccess.file_exists("res://acts/%s/act.json" % who):
-		return who
-	for f: String in DirAccess.get_directories_at("res://acts"):
-		var v: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://acts/%s/act.json" % f)) if FileAccess.file_exists("res://acts/%s/act.json" % f) else null
-		if v is Dictionary and str(v.get("title", "")) == who:
-			return f
-	return ""
+## acts/ 里现在有哪些招：{中文名: 文件夹名, 文件夹名: 文件夹名}。
+static func names() -> Dictionary:
+	var dirs: PackedStringArray = PackedStringArray()
+	var out: Dictionary = {}
+	for f: String in DirAccess.get_directories_at("res://" + ActPack.DIR):
+		var d: Dictionary = ActPack.read(f)
+		if not d.is_empty():
+			dirs.append(f)
+			out[str(d.get("title", f))] = f
+	for f: String in dirs:
+		out[f] = f
+	return out
 
 
-## 残亭那种油画房间进门前要先解好的图：绑了键的招才算。
+## 绑了键的招（一招绑几个键也只算一次）。
+static func bound() -> PackedStringArray:
+	if rev == 0:
+		refresh(true)
+	var out: PackedStringArray = PackedStringArray()
+	for id: String in _binds.values():
+		if not out.has(id):
+			out.append(id)
+	return out
+
+
+## 绑了键的招要用的图：像素房间那套 / 油画房间那套。
+static func px_art() -> PackedStringArray:
+	var out: PackedStringArray = PackedStringArray()
+	for id: String in bound():
+		out.append_array(ActPack.px_names(id))
+	return out
+
+
 static func oil_art() -> PackedStringArray:
 	var out: PackedStringArray = PackedStringArray()
-	var ids: Dictionary = {}
-	for id: String in read_binds(true).values():
-		ids[id] = true
-	for id: String in ids:
+	for id: String in bound():
 		out.append_array(ActPack.oil_names(id))
 	return out
 
 
 func reload() -> void:
+	if not refresh() and not packs.is_empty():
+		return                                  # 按键表没动过
+	if not packs.is_empty():
+		ArtCache.prefetch(px_art() + oil_art())     # 玩到一半换了招：图在后台先解着
 	keys.clear()
 	pads.clear()
-	var t: Dictionary = read_binds()
+	var t: Dictionary = _binds
 	for k: String in t:
 		if learn(t[k]) == null:
 			continue
@@ -113,7 +156,7 @@ func learn(id: String) -> RefCounted:
 	var a: RefCounted = ActPack.open(id)
 	if a == null:
 		return null
-	a.load_px()                                 # 像素那套不大，先读好，头一次放不卡
+	a.load_px()                                 # 像素那套不大，先上好显存，头一次放不卡
 	var hit: Array = []
 	for h: Dictionary in a.d["hits"]:
 		hit.append([int(h["t"]), int(h["t"]) + int(h["n"])])
@@ -190,7 +233,15 @@ func _try() -> bool:
 		if int(hs[i]["t"]) < from:
 			_skip = i                           # 接进来之前那几刀，上一招已经砍过了
 	p._start_move(id, 1.0, a.frame_at(from))
+	if a.d.has("guard"):
+		_branch(id, int(a.d["guard"]["end"]), int(a.d["guard"]["free"]))     # 架刀反击：先只放架刀那一段，架住了才往后放
 	return true
+
+
+## 这一招放到第几个 tick 为止、从哪起能走开（架刀反击有两条路：没人打 / 架住了）。
+func _branch(id: String, end: int, free: int) -> void:
+	p._mv[id]["total"] = end
+	p._mv[id]["free"] = packs[id].frame_at(free)
 
 
 func running() -> bool:
@@ -209,15 +260,25 @@ func hit(i: int) -> void:
 		p._swing_hit.clear()                    # 每一段都能再砍中同一个敌人
 	var dmg: float = p.swing_damage * float(h["dmg"]) * p._move_mult
 	if str(h.get("who", "")) == "threaded":
-		for e: Node in marked:
+		for e: Variant in marked:                  # 线还连着的（穿针、飞梭往回拽）：不看框，前面砍中过的都算，往主角这边来
 			if is_instance_valid(e) and e.is_hittable() and not p._swing_hit.has(e):
 				p._swing_hit.append(e)
-				p._land_hit(e, dmg, int(h["stop"]), -1 if e.hurt_rect().get_center().x > p.position.x else 1)      # 往主角这边拽
+				var back: int = -1 if e.hurt_rect().get_center().x > p.position.x else 1
+				p._land_hit(e, dmg, int(h["stop"]), back)
+				_shove(e, float(h.get("push", 0.0)) * float(back))
 		return
-	p._hit_in(p._rect_of(h["rect"]), dmg, int(h["stop"]))
-	for e: Node in p._swing_hit:
+	var box: Variant = h["rect"]
+	if h.has("rects"):                          # 刀飞在外面：每个 tick 一个框，null = 这一刻刀不在这条线上
+		box = h["rects"][clampi(p._mv_tick - int(h["t"]), 0, h["rects"].size() - 1)]
+		if box == null:
+			return
+	var was: int = p._swing_hit.size()
+	p._hit_in(p._rect_of(box), dmg, int(h["stop"]))
+	for k: int in range(was, p._swing_hit.size()):
+		var e: Node = p._swing_hit[k]
 		if not marked.has(e):
 			marked.append(e)
+		_shove(e, float(h.get("push", 0.0)) * (1.0 if e.hurt_rect().get_center().x > p.position.x else -1.0))
 
 
 ## 现在（或下一段）的判定框。
@@ -243,8 +304,109 @@ func through() -> bool:
 	return false
 
 
+## 砍中把小怪推开 m 米（带方向）：先快后慢，十来个 tick 停住。敌人自己的活动范围照样管着它，推不出去。精英、BOSS 推不动。
+func _shove(e: Node, m: float) -> void:
+	if Feel.on and e.has_method("feel_body"):
+		return                                  # 战斗手感那套（feel/）装上了：击退、击飞由它管，两边不叠
+	var hp_max: Variant = e.get("max_hp")
+	if m == 0.0 or e.get("px") == null or (hp_max != null and float(hp_max) > HEAVY_HP):
+		return
+	_shoves.append([e, m * PX_PER_M])
+
+
+## 断在刀砍上的那一刻（player._land_hit 里，每一刀打完都问）：洇影的死亡动作 12 帧每秒，开头一两格身子还是整的，
+## 照放会慢一两拍才断开，所以直接从断开的那一格放起。
+func cut(e: Node) -> void:
+	if (Feel.on and e.has_method("feel_body")) or str(e.get("clip")) != "death" or int(e.get("frame")) > 0:
+		return
+	var i: int = 2 if float(e.max_hp) <= HEAVY_HP else 1
+	e.t = float(i) / float(e.D["clips"]["death"]["fps"])
+	e.frame = i
+
+
+func _physics_process(_delta: float) -> void:
+	for s: Array in _shoves:                    # 砍死的也接着推：断开的身子顺着刀飞出去，不赖在原地
+		if not is_instance_valid(s[0]) or absf(s[1]) < 0.4:
+			s[1] = 0.0
+			continue
+		var d: float = float(s[1]) * 0.2
+		var r: Rect2 = s[0].hurt_rect()
+		if signf(d) != signf(r.get_center().x - p.position.x):
+			var room: float = maxf(r.position.x - p.position.x, p.position.x - r.end.x) - 14.0     # 往主角这边拽：到身前就停
+			if room <= absf(d):
+				s[1] = 0.0
+				continue
+		s[0].px += d
+		s[1] = float(s[1]) - d
+	_shoves = _shoves.filter(func(s: Array) -> bool: return float(s[1]) != 0.0)
+
+
+## 往前冲时离敌人身子留多少像素（撞肩那种要贴得近）。
+func gap() -> float:
+	return float(packs[p._move].d.get("gap", p.body_gap)) if running() else p.body_gap
+
+
+## 大招前面几下照样掉血、照样把它砍得一晃，但不致死：最后那一刀砍上去才断。
+func temper(e: Node, dmg: float) -> float:
+	if not running() or _seg < 0 or not bool(p.moves[p._move]["hits"][_seg].get("spare", false)):
+		return dmg
+	var left: Variant = e.get("hp")
+	if left == null:
+		return dmg
+	var mult: float = float(e.call("_damage_mult")) if e.has_method("_damage_mult") else 1.0
+	return minf(dmg, maxf(float(left) - 0.05, 0.0) / maxf(mult, 0.01))
+
+
+# ---------------- 架刀反击（回针） ----------------
+
+func _in(w: Array) -> bool:
+	return p._mv_tick >= int(w[0]) and p._mv_tick < int(w[1])
+
+
+## 正架着刀等人打过来。
+func guarding() -> bool:
+	if not running() or not packs[p._move].d.has("guard"):
+		return false
+	var g: Dictionary = packs[p._move].d["guard"]
+	return _in([g["from"], g["to"]])
+
+
+## 打到主角身上的一下，技能接不接得住（player._check_enemy_attacks 里问）：true = 不用挨。
+func soak(e: Node, a: Dictionary, from_front: bool) -> bool:
+	if not running():
+		return false
+	for w: Array in packs[p._move].d.get("safe", []):
+		if _in(w):
+			return true
+	if not guarding() or not from_front or bool(a["heavy"]):
+		return false                            # 05：早期只挡得住正面的轻攻击
+	_catch(e, a["rect"])
+	return true
+
+
+## 架住了：金芒、顿帧、把对方弹开都和平时架刀一样（player._parry_ok），然后跳到反击那一段接着放。
+func _catch(e: Node, r: Rect2) -> void:
+	p._parry_ok(e, r)
+	p._parry_pose = 0.0                         # 反击自己有动作：不摆架刀那个姿势，不往后退，也不再另给一次反击
+	p._push_v = 0.0
+	p._riposte_t = 0.0
+	var a: RefCounted = packs[p._move]
+	var go: int = int(a.d["guard"]["go"])
+	var f: int = a.frame_at(go)
+	_branch(p._move, a.total, int(a.d["free"]))
+	p._mv_tick = go
+	p._mv_t = float(go) / p.TICK
+	p._mv_frame = f
+	p._mv_adv = float(a.d["adv"][f])
+	p._mv_vx = 0.0
+	p._swing_hit.clear()
+	_seg = -1
+	p.actor.show_frame(p._move, f)
+
+
 ## 一招结束或者被打断（player._end_move 里调）：该转身的转过来；还在半空就从那个高度往下落。
 func ended() -> void:
+	get_tree().call_group("act_fly", "hide")    # 刀还飞在外面就断了：收起来，下一个动作里刀在手上
 	if not running():
 		return
 	var d: Dictionary = packs[p._move].d
@@ -256,15 +418,23 @@ func ended() -> void:
 		p.velocity.y = 0.0
 
 
-# ---------------- 拽线（穿针） ----------------
+# ---------------- 引线（穿针拽线、飞梭牵刀） ----------------
 
 ## 线从砍中的敌人身上过来，搭过右肩、缠在刀柄上：松的时候往下垂，拽紧那一下绷直，断了以后落下去淡掉。
 ## 返回 [[一串点（像素世界坐标）, 不透明度], ...]，没有就是空的。
 func threads() -> Array:
-	if not running() or marked.is_empty():
+	if not running():
 		return []
 	var a: RefCounted = packs[p._move]
-	if not a.d.has("thread"):
+	if a.d.has("rope"):                         # 飞梭：刀环到手里那根，每帧的形状烘好了
+		var q: Variant = a.d["rope"][clampi(p._mv_frame, 0, a.n - 1)]
+		if q == null:
+			return []
+		var line: PackedVector2Array = PackedVector2Array()
+		for k: int in range(0, q.size(), 2):
+			line.append(p.position + Vector2(float(q[k]) * float(p._mv_face), float(q[k + 1])))
+		return [[line, 1.0]]
+	if marked.is_empty() or not a.d.has("thread"):
 		return []
 	var th: Dictionary = a.d["thread"]
 	var t: float = p._mv_t * 60.0
@@ -279,7 +449,7 @@ func threads() -> Array:
 	var tight: float = smoothstep(float(th["tight"][0]), float(th["tight"][1]), t)
 	var gone: float = clampf((t - cut - 10.0) / 14.0, 0.0, 1.0)
 	var out: Array = []
-	for e: Node in marked:
+	for e: Variant in marked:
 		if not is_instance_valid(e) or not e.has_method("hurt_rect"):
 			continue
 		var r: Rect2 = e.hurt_rect()
@@ -314,7 +484,7 @@ func draw_px(on: Node2D) -> void:
 		c.a = float(s[1])
 		var q: PackedVector2Array = PackedVector2Array()
 		for v: Vector2 in s[0]:
-			q.append((v - p.position).round() + Vector2(0.5, 0.5))
+			q.append((v - p.position).round() + Vector2(0.5, 0.5) + p.actor.position)      # 和精灵一样贴整数像素
 		on.draw_polyline(q, c, 1.0)
 
 

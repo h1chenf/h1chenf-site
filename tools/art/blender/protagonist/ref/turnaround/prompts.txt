@@ -1,0 +1,15 @@
+Protagonist turnaround sheets (for Tripo 3D modeling)
+
+Model: Qwen Image 2.1 (UNET qwen_image_2.1_int8_convrot + QwenImage21Cache, CLIP qwen3vl_8b_int8_convrot type qwen_image, VAE qwen_image_2.1_vae_bf16)
+Workflow: pure text-to-image via ComfyUI HTTP API. TextEncodeQwenImage21 (resolution 1024, negative empty) -> EmptyLatentImage 1536x1024 -> KSampler 25 steps, cfg 1.0, euler / simple, denoise 1.0 -> VAEDecode. No reference image.
+Seed: 20261216 for all six (no rerolls needed). Files here are downscaled to width 1280; originals 1536x1024.
+
+Prompt template ({HAIR} and {DIRECTION} substituted):
+Professional character turnaround model sheet for 3D modeling: the same character shown three times side by side at identical scale — front view, right side view facing right, back view — all standing on one shared ground line, orthographic, full body head to feet. Neutral A-pose, arms held about 30 degrees away from the body, feet shoulder width apart, empty hands. Even soft studio lighting, almost no shadows, no rim light, plain light grey background, no text, no labels. A tall lean young man, about 8 heads tall, broad straight shoulders, narrow waist, long legs. His face is smooth and featureless with no eyes, no nose, no mouth, dark grey skin. {HAIR} His right forearm has no sleeve: it is formed by many tight coils of thin black thread wound from the elbow to the hand. Clothing in muted low-saturation real fabrics — ink black, charcoal grey, deep indigo, aged hemp — with clearly readable folds, seams and layers, modern stylized Chinese martial-arts fashion, elegant and cool. {DIRECTION} No armor, no mask, no hood, no ninja, no Japanese clothing, no kimono, no hakama, no samurai, no straw hat, no weapon.
+
+DIRECTION A: A long fitted outer robe with a tall stiff mandarin collar rising to the jaw, cross-collar closing to his right, a wide sash cinching the waist; below the knee the hem is cut into four long separate panels; thin pale stitched seams along the panel edges and collar; right sleeve missing entirely, left sleeve long and narrow; a short half cape over the left shoulder only.
+DIRECTION B: A cropped fitted martial-arts jacket with a stand collar and frog buttons, a wide cloth waist wrap, loose trousers tucked into tall tightly bound leg wraps up to the knee, and a very long narrow sash tail tied at the back of the waist hanging down to the ankles; left forearm bound with cloth wraps.
+DIRECTION C: A long robe whose right half is pulled down off the shoulder and tied around the waist, leaving the right shoulder and arm uncovered, the left side covered by a long fitted sleeve and a high-collared inner layer; robe skirt to the ankles with a high side slit; wide sash.
+
+HAIR long (A_long, B_long, C_long): He has long thick black hair tied into a high ponytail that falls to the middle of his back, a few loose strands at the temples.
+HAIR short (A_short, B_short, C_short): He has short messy black hair, slightly longer on top, swept back, the sides short.

@@ -1,4 +1,4 @@
-// 鹤在湿石台上的倒影：同 reflect.gdshader，只是鹤的图集把覆盖率编在 G 里（见 crane_figure.gdshader），要先拆出来。
+// 鹤在湿石台上的倒影：同主角的 hero_reflect.gdshader，只是鹤的图集把覆盖率编在 G 里（见 crane_figure.gdshader），要先拆出来。
 shader_type canvas_item;
 
 uniform sampler2D noise_tex : filter_linear, repeat_enable;

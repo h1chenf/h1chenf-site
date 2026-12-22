@@ -11,9 +11,12 @@ signal risen       # 立起来、要开打了
 signal defeated
 
 const Palette: GDScript = preload("res://palette.gd")
+const Feel = preload("res://feel/feel.gd")       # 12-22 新手感：开关和分级表
+const Body: GDScript = preload("res://feel/body.gd")       # 12-22 挨打的身体（僵直、击飞、倒地）
+const PX_PER_M: float = 34.285714
 
-enum S { WALL, STOP, DRIP, SLIDE, RISE, IDLE, APPROACH, SWEEP_WIND, SWEEP, PUSH_WIND, PUSH, RECOVER, HURT, STAGGER, DEAD, GONE }
-const COMBAT: Array[int] = [S.IDLE, S.APPROACH, S.SWEEP_WIND, S.SWEEP, S.PUSH_WIND, S.PUSH, S.RECOVER, S.HURT, S.STAGGER]
+enum S { WALL, STOP, DRIP, SLIDE, RISE, IDLE, APPROACH, SWEEP_WIND, SWEEP, PUSH_WIND, PUSH, RECOVER, HURT, STAGGER, DEAD, GONE, FLY }
+const COMBAT: Array[int] = [S.IDLE, S.APPROACH, S.SWEEP_WIND, S.SWEEP, S.PUSH_WIND, S.PUSH, S.RECOVER, S.HURT, S.STAGGER, S.FLY]
 
 @export var wall_x: float = 4050.0          # 墙上影子站的位置（墙中线）
 @export var ground_y: float = 330.0
@@ -60,10 +63,16 @@ var _slide_dir: float = 1.0
 var _wet: float = 0.0               # 墙上湿痕的浓淡
 var _parts: Array = []              # 墨点：{p 本地, v, life, max, s}
 var _wall_layer: Node2D
+var _float: bool = false
+var ink: RefCounted = preload("res://feel/ink.gd").new()       # 12-22 新手感：顺着刀甩出去的墨丝
+var body: RefCounted = Body.new(Feel.tier_of("luobiying"))     # 12-22 新手感：小怪
 
 
 func _ready() -> void:
 	add_to_group("enemy")
+	body.spin = deg_to_rad(82.0)
+	body.up_time = 0.36
+	body.lean_max = deg_to_rad(8.0)
 	_wall_layer = Node2D.new()
 	_wall_layer.z_index = -2          # 贴在墙上：在主角和地上的墨后面
 	add_child(_wall_layer)
@@ -81,6 +90,7 @@ func reset() -> void:
 	_reveal = 0.0
 	_flash = 0.0
 	_parts.clear()
+	body.reset()
 	visible = true
 	_sync()
 
@@ -107,7 +117,16 @@ func is_dead() -> bool:
 
 
 func hurt_rect() -> Rect2:
+	if state == S.FLY:                  # 12-22 飞着、躺着：框跟着放倒
+		var k: float = clampf(absf(body.tilt) / 1.43, 0.0, 1.0)
+		var w: float = lerpf(20.0, 60.0, k)
+		var h: float = lerpf(60.0, 22.0, k)
+		return Rect2(px - w * 0.5, ground_y - h - float(body.lift) * PX_PER_M, w, h)
 	return Rect2(px - 10.0, ground_y - 60.0, 20.0, 60.0)
+
+
+func feel_body() -> RefCounted:
+	return body
 
 
 ## 只有出手那一下有判定；都是轻击（0 死架得住）
@@ -116,10 +135,10 @@ func active_attacks() -> Array:
 	if state == S.SWEEP and _t <= sweep_active:
 		var w: float = sweep_range - 2.0
 		var x: float = px + 4.0 if facing > 0 else px - 4.0 - w
-		return [{"id": "lby:%d" % _attack_id, "rect": Rect2(x, ground_y - 52.0, w, 44.0), "dmg": 1, "heavy": false}]
+		return [{"id": "lby:%d" % _attack_id, "rect": Rect2(x, ground_y - 52.0, w, 44.0), "dmg": 1, "heavy": false, "from_x": px}]     # 12-22 from_x：贴着它站也算正面
 	if state == S.PUSH and _t <= push_active:
 		var x2: float = px + 2.0 if facing > 0 else px - 2.0 - push_range
-		return [{"id": "lby:%d" % _attack_id, "rect": Rect2(x2, ground_y - 42.0, push_range, 30.0), "dmg": 1, "heavy": false}]
+		return [{"id": "lby:%d" % _attack_id, "rect": Rect2(x2, ground_y - 42.0, push_range, 30.0), "dmg": 1, "heavy": false, "from_x": px}]
 	if f == 0.0:
 		return []
 	return []
@@ -127,6 +146,9 @@ func active_attacks() -> Array:
 
 func take_hit(dmg: float, dir: int, crit: bool) -> void:
 	if not is_hittable():
+		return
+	if Feel.on:
+		_struck(dmg, dir)
 		return
 	hp -= dmg
 	_flash = 0.08
@@ -140,8 +162,74 @@ func take_hit(dmg: float, dir: int, crit: bool) -> void:
 		px = clampf(px + float(dir) * 6.0, min_x, max_x)
 
 
+## 12-22 新手感：轻刀僵直、断招、退一小步；重刀飞出去、摊在地上、再从墨里立起来；死的那一刀只有墨飞出去，人留在原地挥手。
+func _struck(dmg: float, dir: int) -> void:
+	hp -= dmg * float(body.toughness(max_hp))
+	_flash = 0.034                          # 只亮两格
+	if hp < 0.01:
+		hp = 0.0
+		body.reset()
+		_go(S.DEAD)
+		return
+	match int(body.struck(dir, false)):
+		Body.STAGGER:
+			_go(S.HURT)
+		Body.LAUNCH:
+			_go(S.FLY)
+
+
+## 12-22 墨顺着刀走的方向甩（feel/impact.gd 调）。at 是像素世界里砍中的地方，power：1 轻刀、2 重刀、3 砍死。
+func slice(at: Vector2, v: Vector2, power: int) -> void:
+	_dots(ink.throw(Vector2(at.x, ground_y - at.y) / PX_PER_M, v, power))
+
+
+## ink.gd 里的墨点（米，高朝上）换成这里的（像素，相对脚底）。
+func _dots(list: Array) -> void:
+	for q: Array in list:
+		_parts.append({"p": Vector2(q[0].x * PX_PER_M - px, -q[0].y * PX_PER_M), "v": Vector2(q[1].x, -q[1].y) * PX_PER_M, "life": q[3], "max": q[3],
+			"s": 2.0 if float(q[2]) > 0.012 else 1.0})
+
+
+## 12-22 停顿、僵直、飞、倒地的时候由 body 推着走。返回 true = 这一帧到此为止。
+func _feel_step(delta: float) -> bool:
+	var slow: bool = body.tick(delta)
+	if not slow and body.phase == "" and not body.airborne() and state != S.FLY and state != S.HURT and state != S.STAGGER:
+		return false
+	var x0: float = px
+	px = clampf(px + float(body.move(delta * Body.crawl() if slow else delta)) * PX_PER_M, min_x, max_x)
+	for d: Dictionary in _parts:
+		d["p"].x -= px - x0                 # 墨点甩出去以后不跟着它走
+	_update_parts(delta)
+	_dots(ink.tick(delta))
+	_flash = maxf(_flash - delta, 0.0)
+	if not slow:
+		_anim += delta
+		_t += delta
+		_reveal = maxf(_reveal - delta, 0.0)
+		match str(body.step(delta)):
+			"land":
+				_spatter(Vector2(0, -3), 0.0, 10)
+				if fx != null and fx.get("feel") != null:
+					fx.feel.thud(self)
+			"end":
+				_idle_time = 0.15 if state == S.HURT else 0.25
+				_go(S.IDLE)
+		if body.phase == "" and (state == S.HURT or state == S.STAGGER or state == S.FLY):
+			_go(S.IDLE)
+	_sync()
+	queue_redraw()
+	_wall_layer.queue_redraw()
+	return true
+
+
 func on_parried(by: Node) -> void:
 	if state != S.SWEEP and state != S.PUSH:
+		return
+	if Feel.on:
+		_reveal = reveal_time
+		_spatter(Vector2(float(facing) * 10.0, -36), float(-facing), 12)
+		body.parried(by, -facing)
+		_go(S.STAGGER)
 		return
 	var st: int = int(by.get("stage")) if by != null else 0
 	_stagger = stagger_by_stage[clampi(st, 0, stagger_by_stage.size() - 1)]
@@ -157,6 +245,9 @@ func on_perfect_dodged() -> void:
 # ---------------- 行为 ----------------
 
 func _physics_process(delta: float) -> void:
+	if Feel.on and _feel_step(delta):
+		return
+	_dots(ink.tick(delta))
 	_anim += delta
 	_t += delta
 	_flash = maxf(_flash - delta, 0.0)
@@ -373,12 +464,45 @@ func _draw() -> void:
 				var c: Color = C_CORE
 				c.a = 1.0 - ka
 				_person(self, Vector2.ZERO, facing, sin(_q(_t, 8.0) * 3.0), c)
+		S.FLY:
+			_fly_pose()
 		_:
+			if Feel.on and (body.jolt != 0.0 or body.lean != 0.0):      # 12-22 停顿里左右颤、被打歪
+				draw_set_transform(Vector2(roundf(float(body.jolt) * PX_PER_M), 0.0), float(body.lean))
 			_combat_pose()
+			draw_set_transform(Vector2.ZERO, 0.0)
+	ink.draw(self, func(q: Vector2) -> Vector2: return Vector2(q.x * PX_PER_M - px, -q.y * PX_PER_M), PX_PER_M, C_INK, 1.0)
 	for d: Dictionary in _parts:
 		var c2: Color = C_INK
 		c2.a = clampf(float(d["life"]) / float(d["max"]) * 1.4, 0.0, 1.0)
-		draw_rect(Rect2(Vector2(d["p"]).round(), Vector2(d["s"], d["s"])), c2)
+		var v2: Vector2 = d["v"]
+		if Feel.on and v2.length() > 110.0:                          # 12-22 飞得快的拖成一小截墨线
+			draw_line(Vector2(d["p"]).round(), (Vector2(d["p"]) - v2 * 0.022).round(), c2, float(d["s"]))
+		else:
+			draw_rect(Rect2(Vector2(d["p"]).round(), Vector2(d["s"], d["s"])), c2)
+
+
+## 12-22 被重刀打飞：整个往后仰着离地，落地摊成一摊墨，再从墨里立起来。
+func _fly_pose() -> void:
+	var off: Vector2 = Vector2(roundf(float(body.jolt) * PX_PER_M), 0.0)
+	if body.phase == "down":
+		var k: float = _q(clampf(body.pt / 0.16, 0.0, 1.0), 12.0)      # 落地：摊开，高度一格格塌下去
+		_pool(off, lerpf(34.0, 56.0, k), lerpf(13.0, 5.0, k))
+		_pool(off + Vector2(float(facing) * -10.0, 0.0), lerpf(24.0, 22.0, k), lerpf(16.0, 8.0, k))
+		return
+	if body.phase == "rise":
+		var u: float = _q(clampf(body.pt / body.up_time, 0.0, 1.0), 12.0)
+		_pool(Vector2.ZERO, lerpf(56.0, 46.0, u), 5.0)
+		_ink_body(lerpf(60.0, 20.0, u), lerpf(0.0, -35.0, u), maxf(u, 0.12), 0.0)
+		return
+	var piv: Vector2 = Vector2(0.0, -30.0)
+	var a: float = float(body.tilt)
+	var low: float = 30.0 - lerpf(30.0, 11.0, clampf(absf(a) / 1.43, 0.0, 1.0))      # 放倒以后身子最低处还贴着原来的高度
+	draw_set_transform(off + piv + Vector2(0.0, low - float(body.lift) * PX_PER_M).round() - piv.rotated(a), a)
+	_float = true
+	_ink_body(-20.0, 20.0, 1.0, 0.0)
+	_float = false
+	draw_set_transform(Vector2.ZERO, 0.0)
 
 
 func _combat_pose() -> void:
@@ -522,7 +646,8 @@ func _ink_body(arm: float, fore: float, rise: float, glint: float, alpha: float 
 	draw_line(tp.call(sh), tp.call(el), body, 4.0)
 	draw_line(tp.call(el), tp.call(hd), body, 3.0)
 	# 墨摆下缘和贴地的墨团
-	_pool(Vector2.ZERO, 46.0, 5.0 * ry)
+	if not _float:                          # 12-22 飞着的时候脚下没有
+		_pool(Vector2.ZERO, 46.0, 5.0 * ry)
 	# 袖口往下滴墨
 	for i: int in range(3):
 		var tt: float = fmod(_anim * 0.9 + float(i) * 0.33, 1.0)

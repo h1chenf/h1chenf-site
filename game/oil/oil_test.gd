@@ -4,6 +4,8 @@ extends Node
 ## 从崖脚右头走出画面 → 雨雾过场 → 残亭（游戏镜头 → 推近）→ 砍三刀、架刀、影穿、跳 → 走回崖脚，沿途按时间存图（文件名带秒数）。
 ## 不改游戏状态以外的东西；正式玩的时候不会加载这个脚本。
 
+const ArtCache: GDScript = preload("res://art_cache.gd")
+
 var main: Node = null
 var dir: String = ""
 var _t: float = 0.0
@@ -53,7 +55,7 @@ func _physics_process(delta: float) -> void:
 				p.velocity = Vector2.ZERO
 				p.ai_axis = 1.0
 				main._place_camera(true)
-				_step = 2
+				_step = 3
 				_next([[0.3, "油画_进门"], [2.0, "油画_往里走"], [3.3, "油画_推近中"]])
 			elif main.state == "play":
 				p.use_ai_axis = true
@@ -65,26 +67,31 @@ func _physics_process(delta: float) -> void:
 		1:
 			if main.room_id == "luobiying" and main.state == "play":
 				main.enemy.passive = true
-				p.position = Vector2(4520, 329)
-				p.velocity = Vector2.ZERO
-				p.ai_run = false
-				p.ai_axis = 1.0
-				_next([[0.5, "像素_崖脚右头"]])
+				p.ai_axis = 0.0
+				if not ArtCache.busy():      # 走过来要十来秒，残亭的图早在后台解好了；这里是一下子挪过去的，等它解完再走
+					p.position = Vector2(4520, 329)
+					p.velocity = Vector2.ZERO
+					p.ai_run = false
+					p.ai_axis = 1.0
+					_next([[0.5, "像素_崖脚右头"]])
 		2:
 			# 走到出口（4702）大约 2.7 秒；过场前后密一点存
 			if main.state == "exit" and _shots.is_empty() and _st < 20.0:
-				_next([[0.0, "出_遮罩开始"], [0.15, "出_遮罩一半"], [0.3, "出_快全雾"], [0.5, "全雾"], [0.75, "进_油画从雾里出来"],
-					[1.0, "进_油画一半"], [1.3, "进_快清楚"], [1.8, "油画_进门"], [3.0, "油画_往里走"], [4.5, "油画_推近中"]])
+				_next([[0.0, "出_遮罩开始"], [0.15, "出_遮罩一半"], [0.3, "出_快全雾"], [0.45, "全雾"]])
 		3:
-			if main.room_id == "canting" and _st > (3.4 if quick else 4.6) and p.position.x > float(main.room.def.get("cap_x", main.room.def["x1"] - 12.0)):
+			# 全雾里要把图送上显存，送完才换房间，多久看机器，所以从换过去那一刻重新计时
+			if main.room_id == "canting" and _shots.is_empty():
+				_next([[0.2, "进_油画从雾里出来"], [0.45, "进_油画一半"], [0.75, "进_快清楚"], [1.25, "油画_进门"], [2.45, "油画_往里走"], [3.95, "油画_推近中"]])
+		4:
+			if main.room_id == "canting" and _st > (3.4 if quick else 4.05) and p.position.x > float(main.room.def.get("cap_x", main.room.def["x1"] - 12.0)):
 				p.ai_axis = 0.0
 				_next([[1.5, "油画_推到参考图取景"]])
-		4:
+		5:
 			if _st > 1.6:
 				p._set_facing(1)
 				p.do_attack()
 				_next([[0.12, "出刀_劈"]])
-		5:
+		6:
 			if _st > 0.25 and _st < 1.6:
 				p.do_attack()
 			if _st > 0.3 and not _did_combo:
@@ -93,25 +100,25 @@ func _physics_process(delta: float) -> void:
 			if _st > 2.2:
 				p.do_parry()
 				_next([[0.06, "架刀"]])
-		6:
+		7:
 			if _st > 0.8:
 				p.ai_axis = -1.0
 				p.do_dodge()
 				_next([[0.08, "影穿"]])
-		7:
+		8:
 			if _st > 0.6:
 				p.ai_axis = 0.0
 				p.do_jump()
 				_next([[0.28, "跳"]])
-		8:
+		9:
 			if _st > 1.2:
 				p.ai_axis = -1.0
 				p.ai_run = true
 				_next([[0.6, "往回跑_拉开"]])
-		9:
+		10:
 			if main.state == "exit" and _shots.is_empty() and _st < 20.0:
 				_next([[0.0, "回_遮罩开始"], [0.25, "回_遮罩一半"], [0.5, "回_全雾"], [0.75, "回_像素从雾里出来"], [1.0, "回_像素"], [1.6, "回_崖脚"]])
-		10:
+		11:
 			if _st > 2.0:
 				_log("完")
 				get_tree().quit(0)

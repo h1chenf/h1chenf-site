@@ -24,9 +24,13 @@ const Luobiying: GDScript = preload("res://luobiying.gd")
 const SelfTest: GDScript = preload("res://selftest.gd")
 const Palette: GDScript = preload("res://palette.gd")
 
+const Impact: GDScript = preload("res://feel/impact.gd")    # 12-22 新手感：镜头、墨、打击声、手柄震动，F3 / F4
 const Rain: GDScript = preload("res://rain_valley.gd")
 const Rooms: GDScript = preload("res://rooms.gd")
 const ArtCache: GDScript = preload("res://art_cache.gd")
+const HeroActor: GDScript = preload("res://hero_actor.gd")
+const HeroLoco: GDScript = preload("res://hero_loco.gd")
+const SkillBook: GDScript = preload("res://skill_book.gd")
 const VIEW: Vector2 = Vector2(640, 360)
 
 @export_group("镜头（都可调）")
@@ -43,6 +47,8 @@ var backdrop: CanvasLayer
 var rain: Node2D
 var ui: CanvasLayer
 var black: ColorRect
+var _warm: Node2D                   # 垫在黑场后面，见 _draw_warm
+var _font_res: SystemFont = null
 var hint_label: Label
 var enemy: Node2D
 var hp_hud: Node2D
@@ -62,6 +68,7 @@ const OIL_FOG: Color = Color(0.515, 0.515, 0.508)
 const OIL_FADE_OUT: float = 0.45
 const OIL_FADE_HOLD: float = 0.15
 const OIL_FADE_IN: float = 0.85
+const UPLOAD_MS: float = 24.0       # 全黑（全雾）的时候每帧最多花多少毫秒往显存里送图
 var _fade_out: float = FADE_OUT     # 这次换房间用的三个时长（普通房间 / 换画面规格时不一样）
 var _fade_hold: float = FADE_HOLD
 var _fade_in: float = FADE_IN
@@ -79,6 +86,7 @@ var _slow_until: int = 0
 var _slow_scale: float = 1.0
 var _shake: float = 0.0
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var feel: Node = null                # 12-22 feel/impact.gd
 
 
 var cam: Vector2 = Vector2(Level.CAM_MIN, 0.0)   # 镜头左上角（世界像素）
@@ -102,6 +110,7 @@ func _ready() -> void:
 		get_tree().change_scene_to_file.call_deferred("res://screen.tscn")
 		return
 	RenderingServer.set_default_clear_color(Color.BLACK)
+	ArtCache.prefetch(_always() + Rooms.art_of(Rooms.START), true)     # 后台一起解着，下面搭场景用到时多半已经好了
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	demo = args.has("--demo") or args.has("--capture")
 	var ci: int = args.find("--capture")
@@ -126,6 +135,9 @@ func _ready() -> void:
 	player.demo = demo
 	player.z_index = 5              # 夹在活动层和前景压边之间
 	player.fx = self
+	feel = Impact.new()             # 12-22 新手感
+	feel.main = self
+	add_child(feel)
 	world.add_child(player)
 	player.died.connect(_on_player_died)
 
@@ -164,8 +176,12 @@ func _ready() -> void:
 		add_child(ot)
 
 
+## 所有字共用一份字体：系统字体文件十几兆，一行字读一遍的话，头一次冒出提示那一下会卡。
 func _font() -> Font:
+	if _font_res != null:
+		return _font_res
 	var f: SystemFont = SystemFont.new()
+	_font_res = f
 	f.font_names = PackedStringArray(["SimSun", "NSimSun", "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC",
 		"WenQuanYi Zen Hei Sharp", "WenQuanYi Zen Hei", "Microsoft YaHei", "PingFang SC"])
 	f.antialiasing = TextServer.FONT_ANTIALIASING_NONE
@@ -195,6 +211,9 @@ func _build_ui() -> void:
 	ui = CanvasLayer.new()
 	ui.layer = 10
 	add_child(ui)
+	_warm = Node2D.new()
+	_warm.draw.connect(_draw_warm)
+	ui.add_child(_warm)
 	black = ColorRect.new()
 	black.color = Color.BLACK
 	black.size = VIEW
@@ -214,6 +233,20 @@ func _build_ui() -> void:
 	hp_hud.draw.connect(_draw_hp)
 	ui.add_child(hp_hud)
 	player.hp_changed.connect(func(_h: int, _m: int) -> void: hp_hud.queue_redraw())
+
+
+## 显卡头一次碰到一张图要现搬、头一次画某种图形要现编译，都会顿一下。趁全黑（全雾）的时候在黑场后面各画一个点，打起来就不会了。
+func _draw_warm() -> void:
+	for t: Texture2D in ArtCache.fresh:
+		_warm.draw_texture_rect(t, Rect2(0, 0, 1, 1), false)
+	ArtCache.fresh.clear()
+	var c: Color = Color.BLACK
+	var tri: PackedVector2Array = PackedVector2Array([Vector2.ZERO, Vector2(1, 0), Vector2(0, 1)])
+	_warm.draw_line(Vector2.ZERO, Vector2.ONE, c)
+	_warm.draw_line(Vector2.ZERO, Vector2.ONE, c, 1.0)
+	_warm.draw_colored_polygon(tri, c)
+	_warm.draw_polyline(tri, c, 1.0)
+	_warm.draw_circle(Vector2.ONE, 1.0, c)
 
 
 func _draw_hp() -> void:
@@ -242,7 +275,7 @@ func _on_player_died() -> void:
 	deaths += 1
 	state = "dead"
 	state_t = 0.0
-	ArtCache.prefetch(Rooms.art_of(Rooms.RESPAWN_ROOM))     # 黑场时在后台先解台阶口那个房间的图
+	ArtCache.prefetch(Rooms.art_of(Rooms.RESPAWN_ROOM), true)     # 台阶口那个房间的图要是放掉了，现在就开始解
 	fight_label.visible = false
 	if deaths == 1:
 		death_label.text = "第 1 次死：回修锁铺，她给你缝上第一块护腕（缝腕）\n灰盒里直接从台阶口重来，招架换成缝腕版"
@@ -280,6 +313,9 @@ func _step_alpha(a: float, steps: float = 5.0) -> float:
 func _input(e: InputEvent) -> void:
 	var k: InputEventKey = e as InputEventKey
 	var jb: InputEventJoypadButton = e as InputEventJoypadButton
+	if feel != null and feel.key(e):
+		get_viewport().set_input_as_handled()      # 12-22 F3 新旧手感、F4 打击声
+		return
 	var any_press: bool = (k != null and k.pressed and not k.echo) or (jb != null and jb.pressed)
 	if not any_press:
 		return
@@ -323,7 +359,8 @@ func _process(delta: float) -> void:
 	var real_delta: float = delta / maxf(Engine.time_scale, 0.01)
 	_update_time_scale()
 	_shake = maxf(_shake - 18.0 * real_delta, 0.0)
-	state_t += real_delta
+	state_t += minf(real_delta, 0.05)      # 换房间那一帧长，不能让它把后面“亮起来”那一段跳过去
+	ArtCache.feed()
 	match state:
 		"wake":
 			# 窗外停留，保留原翻窗时机。
@@ -337,9 +374,9 @@ func _process(delta: float) -> void:
 			end_label.visible = false   # 12-17 崖脚右头不再是尽头：往右走出画面就是残亭
 			_check_exits()
 		"exit":
-			# 换房间①：黑下去（进出油画房间是变成雨雾），主角接着往出口方向走出画面；下一个房间的图在后台解好了就换
+			# 换房间①：黑下去（进出油画房间是变成雨雾），主角接着往出口方向走出画面；全黑以后把下一个房间的图送上显存，送完就换
 			black.modulate.a = _fade_alpha(state_t / _fade_out, _smooth_out)
-			if state_t >= _fade_out and ArtCache.is_ready(Rooms.art_of(_to_room)):
+			if state_t >= _fade_out and ArtCache.pump(Rooms.art_of(_to_room), UPLOAD_MS):
 				_enter_room(_to_room)
 				state = "enter"
 				state_t = 0.0
@@ -356,7 +393,7 @@ func _process(delta: float) -> void:
 		"dead":
 			black.modulate.a = _step_alpha((state_t - 1.0) / 0.5, 6.0)
 			death_label.visible = state_t > 1.6
-			if state_t > 4.2:
+			if state_t > 1.6 and ArtCache.pump(Rooms.art_of(Rooms.RESPAWN_ROOM), UPLOAD_MS) and state_t > 4.2:
 				_enter_room(Rooms.RESPAWN_ROOM)      # 回到台阶口所在的房间（开场房间）；崖脚房间下次进去重新载入，落壁影回到墙上
 				player.respawn(Level.RESPAWN, mini(deaths, 1))
 				hp_hud.visible = false
@@ -370,6 +407,9 @@ func _process(delta: float) -> void:
 				state = "play"
 				state_t = 10.0
 
+	_warm.visible = black.modulate.a >= 1.0
+	if _warm.visible:
+		_warm.queue_redraw()
 	_place_camera(false, real_delta)
 	_capture_tick(delta)
 
@@ -388,6 +428,8 @@ func _place_camera(snap: bool, delta: float = 0.0) -> void:
 	var c: Vector2 = cam.round()
 	if _shake > 0.0:
 		c += Vector2(_rng.randf_range(-_shake, _shake), _rng.randf_range(-_shake, _shake) * 0.5).round()
+	var push: Vector2 = feel.kick if feel != null else Vector2.ZERO
+	c += push.round()                    # 12-22 新手感：镜头顺着刀顶一下再弹回来
 	world.position = -c
 	level.scroll(c.x + VIEW.x * 0.5)
 	backdrop.scroll(c.x, c.y)
@@ -395,6 +437,8 @@ func _place_camera(snap: bool, delta: float = 0.0) -> void:
 	if room.oil != null:
 		# 油画房间有自己的镜头（oil_room.gd）；震屏换成米交给它（像素 1px = 1/34.29 米，推近时按比例缩，屏幕上抖的幅度不变）
 		var sh: Vector2 = (c - cam.round()) if _shake > 0.0 else Vector2.ZERO
+		if push != Vector2.ZERO:
+			sh += push - (push.round() if _shake > 0.0 else Vector2.ZERO)      # 油画不用对齐像素格，照原来的小数顶
 		room.oil.shake_m = Vector2(sh.x, -sh.y) / 34.285714 * (1.0 - 0.5 * room.oil.zoom_t)
 		if snap:
 			room.oil.snap_to_player()
@@ -405,16 +449,10 @@ func _place_camera(snap: bool, delta: float = 0.0) -> void:
 ## 换上一个房间：旧房间（近景、碰撞、敌人）整个释放，新房间从 rooms/<房间>.tscn 搭起来。
 ## 远景、雨、主角、界面都在 main 里，不跟着换。
 func _enter_room(id: String) -> void:
-	var path: String = Rooms.scene_path(id)
-	var ps: PackedScene
-	if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-		ps = load(path)
-	else:
-		ps = ResourceLoader.load_threaded_get(path)
 	if room != null:
 		world.remove_child(room)
 		room.queue_free()
-	room = ps.instantiate()
+	room = (load(Rooms.scene_path(id)) as PackedScene).instantiate()
 	room_id = id
 	world.add_child(room)
 	world.move_child(room, 0)       # 房间在主角后面；房间里的前景压边 z 10 照旧盖在主角前面
@@ -436,21 +474,28 @@ func _enter_room(id: String) -> void:
 		f.risen.connect(_on_enemy_risen)
 	if hp_hud != null:
 		hp_hud.visible = false
-	var keep: PackedStringArray = Rooms.art_of(id)
+	# 隔壁几间的图这就在后台慢慢解，走到门口时早就好了；再远的房间，图太多了才放掉
+	var keep: PackedStringArray = _always() + Rooms.art_of(id)
+	for ex: Dictionary in room.def["exits"]:
+		var next: PackedStringArray = Rooms.art_of(str(ex["to"]))
+		ArtCache.prefetch(next)
+		keep.append_array(next)
+	ArtCache.settle(keep)
+
+
+## 不管在哪个房间都要用的图：主角的像素图（大图集、走跑影穿、绑了键的技能）和远景。
+func _always() -> PackedStringArray:
+	var out: PackedStringArray = HeroActor.SHEETS + HeroLoco.PX + SkillBook.px_art()
 	for entry: Array in Backdrop.LAYERS:
-		keep.append(str(entry[0]))
-	ArtCache.keep_only(keep)        # 上一个房间独有的图放掉
+		out.append(str(entry[0]))
+	return out
 
 
-## 走到出口就换房间；离出口一屏以内先在后台解下一个房间的图。
+## 走到出口就换房间。
 func _check_exits() -> void:
 	var ex: Dictionary = room.exit_at(player.position.x)
 	if not ex.is_empty():
 		_begin_exit(str(ex["to"]), int(ex["dir"]))
-		return
-	var near: String = room.near_exit(player.position.x)
-	if near != "":
-		ArtCache.prefetch(Rooms.art_of(near))
 
 
 func _begin_exit(to: String, dir: int) -> void:
@@ -473,8 +518,7 @@ func _begin_exit(to: String, dir: int) -> void:
 		_fade_in = FADE_IN
 		_smooth_out = oil_mode
 		_smooth_in = oil_mode
-	ArtCache.prefetch(Rooms.art_of(to))
-	ResourceLoader.load_threaded_request(Rooms.scene_path(to))
+	ArtCache.prefetch(Rooms.art_of(to), true)
 	hint_label.visible = false
 	fight_label.visible = false
 	# 黑场里不收操作，主角自己接着往出口方向走（跑着出去的就跑着进来），和空洞骑士一样

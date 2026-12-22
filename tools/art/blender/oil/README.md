@@ -13,7 +13,7 @@
 7. `compare_painted.py`、`check_side.py`：和参考图并排，量明度和饱和度。
 8. 放进游戏：残亭这一屏的画层拷到 `game/oil/art/painted/`，右边两屏用 `side_to_game.py`。
 
-主角在这几屏里是高清剪影：`bake_hero_hd.py` 烘、`pack_hero_game.py` 打包进 `game/oil/art/hero/`。这两个要等主角的工具合进来才能跑（见上一级 `README.md`）。
+主角在这几屏里是高清剪影：`bake_hero_hd.py` 烘待机、受击、架刀，`pack_hero_game.py` 排成宽格子，九招由 `../anim/bake_blade.py`、`bake_flow.py` 接在后面，最后过 `../anim/pack_hero.py` 才进 `game/oil/art/hero/`（见 `../anim/README.md`「图怎么存」）。
 
 `candle.py` 是墙脚残烛的暖光，做好了还没装进游戏，等用户定。游戏那一侧的改动在分支 `claude/project-thread-nqzlid`。
 
