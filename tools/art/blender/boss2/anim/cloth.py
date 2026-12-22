@@ -86,7 +86,7 @@ SPEC["cape_R"], SPEC["tail_b"] = SPEC["cape_L"], SPEC["tail_a"]
 
 class Cloth:
     def __init__(self, rig):
-        self.r, i = rig, rig.i
+        self.r = rig
         self.g = {k: rig.grid[k] for k in SPEC}
         self.ids = np.concatenate([g.ravel() for g in self.g.values()])
         self.n = len(self.ids)
@@ -98,11 +98,12 @@ class Cloth:
         self.stf = np.zeros(self.n)
         self.drag = np.ones(self.n)
         self.floor = np.full(self.n, 0.015)
-        e, ew = [], []
+        e, ew, bend = [], [], []
 
-        def add(a, b, k):
+        def add(a, b, k, far=False):
             e.append((a, b))
             ew.append(k)
+            bend.append(far)
 
         for k, (stf, side, drag) in SPEC.items():
             g = self.loc[k]
@@ -115,7 +116,7 @@ class Cloth:
                     if j + 1 < a:
                         add(g[j, q], g[j + 1, q], 1.0)
                     if j + 2 < a:
-                        add(g[j, q], g[j + 2, q], 0.35 if k != "tail_a" else 0.2)  # 隔一格也拉着：蜡条和硬披风不爱折
+                        add(g[j, q], g[j + 2, q], 0.35 if k != "tail_a" else 0.2, True)  # 隔一格也拉着：蜡条和硬披风不爱折
                     if side and q + 1 < b:
                         add(g[j, q], g[j, q + 1], side[j])
                         if j + 1 < a:
@@ -123,7 +124,7 @@ class Cloth:
                             add(g[j, q + 1], g[j + 1, q], side[j] * 0.35)
         self.e = np.array(e)
         self.el = np.linalg.norm(self.rest[self.e[:, 0]] - self.rest[self.e[:, 1]], axis=1)
-        self.ew = np.array(ew, float)
+        self.ew, self.bend = np.array(ew, float), np.array(bend)
         # 挡布的胶囊：骨头 a 头 → 骨头 b 头，两头粗细，挡哪些布（v 面纱 c 披风 t 布尾）
         C = []
         for s in "LR":
@@ -156,12 +157,13 @@ class Cloth:
         i = self.r.i
         return np.array([[*h[i[a]], *h[i[b]], ra, rb] for a, b, ra, rb, _ in self.C])
 
-    def step(self, h, R, nsub=8, iters=6, g=9.8, drag=1.0, wind=(0.0, 0.0, 0.0), dt=1 / 60):
+    def step(self, h, R, nsub=8, iters=6, g=9.8, drag=1.0, wind=(0.0, 0.0, 0.0), stiff=1.0, dt=1 / 60):
+        """stiff 是布有多硬挺：1 = 平常，越小越塌（落败时整片披风垂下来）。"""
         t, c = self.tgt(h, R), self.caps(h)
         if self.p is None:
             self.p, self.q, self.t0, self.c0 = t.copy(), t.copy(), t, c
         self.p, self.q = simulate(
-            self.p, self.q, self.w, self.t0, t, self.stf / (nsub / 4), self.e, self.el, self.ew,
+            self.p, self.q, self.w, self.t0, t, self.stf * stiff / (nsub / 4), self.e, self.el, np.where(self.bend, self.ew * stiff * stiff, self.ew),
             self.c0, c, self.capm, 0.25, nsub, dt / nsub, g, self.drag * drag, np.array(wind, float), iters, self.floor,
         )
         self.t0, self.c0 = t, c

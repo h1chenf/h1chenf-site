@@ -352,7 +352,7 @@ class Move:
         self.name, self.n, self.hits = name, int(n), list(hits)
         self.c, self.keys, self.feet, self.airc, self.free, self.wfree = {}, {}, {}, {}, {}, {}
         self.flights, self.stops, self.br, self.hangs, self.lhangs, self.ropes, self.grabs, self.pins, self.notes = [], [], [], [], [], [], [], [], []
-        self.drag = self.wind = None
+        self.drag = self.wind = self.limp = None
         D = dict(
             yaw=0.0, lean=0.0, roll=0.0, flip=0.0, tilt=0.0, spin=0.0, pel=(0.0, 0.0, 1.93), torso=(0.0, 0.0, 0.0),
             look=(0.0, 0.0, 1.0), neck=0.0, tiltH=0.0, elbR=0.0, elbL=0.0, legR=(0.0, 0.0, 0.0, 0.0), legL=(0.0, 0.0, 0.0, 0.0),
@@ -778,7 +778,7 @@ class Move:
                 if k == 0:
                     for _ in range(80):
                         cl.step(st["h"], st["R"])
-                cl.step(st["h"], st["R"], drag=self.drag(t) if self.drag else 1.0, wind=self.wind(t) if self.wind else (0.0, 0.0, 0.0))
+                cl.step(st["h"], st["R"], drag=self.drag(t) if self.drag else 1.0, wind=self.wind(t) if self.wind else (0.0, 0.0, 0.0), stiff=self.limp(t) if self.limp else 1.0)
             out.append(st)
         for sd in "RL":
             self._unroll(sd, out)

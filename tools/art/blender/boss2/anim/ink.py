@@ -7,7 +7,6 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as nd, sparse
 import view
-from engine import *  # noqa: F401,F403  （scene 里的脚本要用 Rig、Body、Move）
 from sdfkit import Shot, normals
 
 ARMOR, BONE, CLOTH, LANCE, ROPE, WAX, PROP0 = 0, 1, 2, 3, 4, 9, 10
@@ -40,8 +39,8 @@ def _texture(name, S):
     return _tex[(name, S)]
 
 
-def ink(r, st, w, h, cx, cz, ppm, ss=3, extra=(), rope=0.014, it=14):
-    """画一帧，回 RGBA。extra 是 view.prop() 摆好的道具。"""
+def ink(r, st, w, h, cx, cz, ppm, ss=3, extra=(), rope=0.014, it=14, body=True):
+    """画一帧，回 RGBA。extra 是 view.prop() 摆好的道具；body=False 只画枪、绳子和道具。"""
     V, F, U, M, G, n = [], [], [], [], [], 0
 
     def add(v, f, uv, m, key=None):
@@ -49,7 +48,8 @@ def ink(r, st, w, h, cx, cz, ppm, ss=3, extra=(), rope=0.014, it=14):
         V.append(v), F.append(f + n), U.append(uv), M.append(np.asarray(m) if np.ndim(m) else np.full(len(f), m)), G.append((key, n, n + len(v), f))
         n += len(v)
 
-    add(r.skin(st), r.F, r.UV, r.mat.astype(int), "身子")
+    if body:
+        add(r.skin(st), r.F, r.UV, r.mat.astype(int), "身子")
     names = {ARMOR: "身体", BONE: "骨", CLOTH: "蜡布", LANCE: "长枪"}
     if st["lance"]["show"]:
         add(r.lance(st), r.LF, r.LUV, LANCE, "长枪")

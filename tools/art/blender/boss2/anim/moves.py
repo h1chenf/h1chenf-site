@@ -5,8 +5,8 @@
 from __future__ import annotations
 import math
 import numpy as np
-from engine import RING, S0, TIP, Move, X, Y, Z, ry, rz, soften, unit
-from taper_math import Curve, Feet, cwheel, plane, wheel
+from engine import S0, TIP, Move, soften
+from taper_math import Curve, Feet, plane, wheel
 
 H1, H2 = np.array([-4.4, 0.0, 7.45]), np.array([4.4, 0.0, 7.45])  # 左右两个滑轮
 S = lambda s: int(round(s * 60))
