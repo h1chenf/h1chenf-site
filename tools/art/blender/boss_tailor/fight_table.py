@@ -105,8 +105,84 @@ CLIPS = {
     "bai": {},
 }
 
+# 每段动作的哪一格响什么：(最响的是哪一格, 声音, 多少 dB)。声音是 make_sfx.py 滤出来的，临时的；架住、砍中、瘫下去那几声是全游戏共用的，不在这儿。
+_WALTZ = [(38, "heel", -17), (62, "cloth", -15), (80, "heel", -17), (122, "stab", -13), (150, "cloth", -17)]
+SOUNDS = {
+    "huaxing": [(8, "thread", -17), (16, "cloth", -13), (74, "cloth", -16)],
+    "huaxing2": [(8, "thread", -17), (16, "cloth", -13), (74, "cloth", -16)],
+    "sanbu": [(37, "sweep", -9), (80, "sweep", -9), (116, "sweep", -6), *_WALTZ],
+    "huaxian": [(6, "thread", -14), (24, "cloth", -14), (47, "sweep", -7), (83, "sweep", -14), (92, "heel", -15)],
+    "fangxian": [(41, "sweep", -9), (54, "thread", -14), (88, "thread", -15), (101, "sweep", -9), (112, "grip", -10)],
+    "hejian": [(36, "cloth", -16), (57, "snip", -4), (63, "stab", -9), (107, "grip", -16)],
+    "yaowu": [(9, "grip", -16), (17, "thread", -16), (90, "cloth", -10), (153, "grip", -14)],
+    "yaowu_zhong": [(44, "snip", -3), (46, "snap", -5)],
+    "zhuanli": [(12, "cloth", -10), (17, "sweep", -15), (50, "heel", -15)],
+    "beici": [(26, "sweep", -8), (63, "sweep", -16)],
+    "tiaokong": [(27, "sweep", -6), (36, "cloth", -14)],
+    "jia": [(9, "cloth", -15)],
+    "tan": [(20, "stab", -12), (31, "knee", -8), (150, "grip", -16)],
+    "jinjin": [
+        (27, "knee", -10),
+        (74, "snap", -2),
+        (105, "grip", -14),
+        (118, "grip", -6),
+        (127, "snip", -9),
+        (166, "sweep", -13),
+    ],
+    "hejian3": [
+        (35, "sweep", -7),
+        (58, "cloth", -15),
+        (75, "sweep", -7),
+        (122, "snip", -3),
+        (128, "stab", -10),
+        (170, "sweep", -17),
+    ],
+    "fangchui": [
+        (22, "thread", -16),
+        (40, "sweep", -9),
+        (47, "cloth", -12),
+        (54, "sweep", -9),
+        (66, "sweep", -12),
+        (86, "heel", -14),
+    ],
+    "fenxian": [
+        (14, "thread", -15),
+        (40, "thread", -9),
+        (52, "thread", -9),
+        (64, "thread", -9),
+        (89, "snip", -6),
+        (129, "snip", -6),
+        (169, "snip", -6),
+        (112, "sweep", -17),
+        (151, "sweep", -16),
+        (222, "heel", -13),
+        (229, "grip", -11),
+    ],
+    "zhuicai": [
+        (11, "cloth", -11),
+        (22, "thread", -13),
+        (52, "sweep", -8),
+        (56, "stab", -1),
+        (104, "heel", -14),
+        (155, "grip", -11),
+        (164, "sweep", -16),
+    ],
+    "jia2": [(9, "cloth", -15)],
+    "tan2": [(20, "stab", -9), (31, "knee", -8), (150, "grip", -16)],
+    "bai": [(3, "grip", -8), (10, "knee", -8), (16, "grip", -13)],
+}
+for _m in ("sanbu", "hejian3"):
+    SOUNDS[_m + "_jin"] = SOUNDS[_m + "_hui"] = SOUNDS[_m]
+SOUND_LEAD = dict(sweep=10, cloth=12, snip=5, thread=9)  # 声音自己要这么多格才到最响，提前放
+
 FIGHT = dict(
-    beat=40,  # 一拍
+    beat=40,  # 一拍几格（编动作时定的，别改）
+    bpm=90.0,  # 曲子一分钟多少拍，动作整体照它放快放慢；90 = 原速。试过 98（两首主题曲现在的速度）：两刀之间不到 0.6 秒，
+    #            0 死的架刀和影穿都来不及冷却，圆舞三刀架不全。所以是曲子迁就她：放慢到 90 再配
+    bar=2,  # 新的一句从第几拍的倍数上起
+    # 两首曲子都是一拍分三份（一份 13.3 格）。圆舞每一刀本来就在拍子上，下面这几招的刀落在“份”上，
+    # 差的几格在起手那段匀掉：正 = 起手放慢一点，晚这么多格碰到人；负 = 快一点
+    lean=dict(huaxian=4, fangxian=3, fenxian=4, zhuicai=2, hejian=-3, fangchui=-4),
     hp=84.0,
     phase2=0.5,  # 血剩这么多转阶段
     # 失衡攒多少会瘫、瘫多久、架住弹开多久不写在这儿：全游戏一张表，在 game/feel/分级表.json 的 BOSS 那一级

@@ -43,11 +43,11 @@ static func _read() -> void:
 	for k: String in t:
 		var s: PackedByteArray = b.slice(int(t[k][0]), int(t[k][0]) + int(t[k][1]))
 		match k:
-			"idx", "s_idx", "bone":
+			"idx", "s_idx", "c_idx", "bone", "c_bone":
 				G[k] = s.to_int32_array()
 			"uv", "s_uv":
 				G[k] = _v2(s.to_float32_array())
-			"ao", "weight":
+			"ao", "weight", "c_weight":
 				G[k] = s.to_float32_array()
 			_:
 				G[k] = _v3(s.to_float32_array())

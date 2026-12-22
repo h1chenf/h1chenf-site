@@ -4,11 +4,13 @@ extends Node
 ##   dodge   只靠影穿躲（看见预警、刃快到了就按），不还手；看每一招挨不挨打
 ##   parry   能架的架，不能架的影穿；不还手
 ##   fight   又架又躲又还手，打到有人死
+##   show    和 fight 一样，但每十四秒里有六秒退到远处（逼她出远的招），招出得最全，录短片用
 ##   jump    和 dodge 一样，但没事就在她跟前跳（逼她挑空）
 ##   far     和 dodge 一样，但老想离她四五米远（逼她出远的招）
 ##   seal    故意让她抓一次，看封着的时候她公不公平、砍三下抢不抢得回来
 ##   后面再写：
 ##   film 目录 从第几次 到第几次 [0,3,6,10]   换动作以后隔这么多格各存一张图（要 xvfb 真渲染；第几次照 log 印的号）
+##   lu 目录 从第几格 到第几格 [隔几格]   把整个画面一格一张录下来（720p，要 xvfb 真渲染），响过的声音和她的拍子记在 lu_<从>.txt 里，剪短片用
 ##   p2 直接从二阶段打起；jia 能架的都架；log 印出招流水；pop 印哪一格身子一跳；kong 印哪几刀砍空了、差多少
 ##   idle    站着不动：每一招都该打得到人（不然那一招是空的）
 ##   greedy  只管贴脸乱砍，不躲：应该打不过
@@ -44,7 +46,7 @@ func _ready() -> void:
 	kind = args[0]
 	rounds = int(args[1]) if args.size() > 1 else 1
 	_seed = int(args[2]) if args.size() > 2 else 1
-	if kind != "fight" and kind != "greedy":
+	if kind not in ["fight", "show", "greedy"]:
 		_limit = 60 * 60 * 2
 	_start()
 
@@ -55,6 +57,7 @@ func boss() -> Node2D:
 
 func _start() -> void:
 	_t = 0
+	seed(_seed + _round)
 	_rng.seed = _seed + _round
 	var p: CharacterBody2D = main.player
 	var b: Node2D = boss()
@@ -65,7 +68,7 @@ func _start() -> void:
 		b._idle()
 		b.state = "wait"
 	_sealed_at = -300
-	p.position = Vector2(main.room.oil.X0_PX + 8.0 * 34.285714, 329.0)
+	p.position = Vector2(main.room.oil.X0_PX + 6.6 * 34.285714 + 20.0, 329.0)
 	p.stage = 0
 	p.hp = 3
 	_hp0 = 3
@@ -74,7 +77,7 @@ func _start() -> void:
 
 func _again() -> void:
 	main._enter_room("tailor_test")
-	main.player.respawn(Vector2(main.room.oil.X0_PX + 8.0 * 34.285714, 329.0), 0)
+	main.player.respawn(Vector2(main.room.oil.X0_PX + 6.6 * 34.285714 + 20.0, 329.0), 0)
 	main.player.use_ai_axis = true
 	_start()
 
@@ -90,7 +93,7 @@ func _physics_process(_d: float) -> void:
 	if p.hp < _hp0:
 		var who: String = "%s-%s@%d" % [str(b.clip["name"]), _strike(b), int(b.tf)]
 		_hurt[who] = int(_hurt.get(who, 0)) + 1
-		if kind != "fight" and kind != "greedy":
+		if kind not in ["fight", "show", "greedy"]:
 			p.hp = 3                         # 只数挨了几下，不让他死
 	_hp0 = p.hp
 	if b._serial != _ser or b.clip["name"] != _was or b.facing != _side:
@@ -111,7 +114,7 @@ func _physics_process(_d: float) -> void:
 		b._phrase = [["yaowu", 2]]               # 逼她邀舞
 		b._cd.erase("yaowu")
 	_play(b, p)
-	if b.is_dead() or p.is_dead() or _t > _limit:
+	if (b.is_dead() or p.is_dead() or _t > _limit) and not args.has("lu"):      # 录像时要把倒下那段也录完
 		_log.append("%s 第%d局：%s，用时 %.0f 秒，她剩 %.0f / %.0f 血、第 %d 阶段，主角剩 %d 滴" % [kind, _round + 1,
 			"赢了" if b.is_dead() else ("死了" if p.is_dead() else "时间到"), _t / 60.0, b.hp, b.max_hp, b.phase, p.hp])
 		for k: String in b.stats["strikes"]:
@@ -160,6 +163,7 @@ var _pops: Dictionary = {}
 func _process(_d: float) -> void:
 	if boss() != null:
 		_filming(boss())
+		_recording(boss())
 	var v: Node2D = main.room.oil.crane_view if main.room != null and main.room.oil != null else null
 	if v == null or v.pose == null or Engine.time_scale < 1.0:
 		_p1 = []
@@ -200,6 +204,53 @@ func _process(_d: float) -> void:
 
 var _film: Array = []                        # [第几格存, 文件名]
 var _cuts: int = 0
+
+
+var _rec: FileAccess = null
+var _pi0: int = 0
+var _pi1: int = 0
+
+
+## 录一段：画面一格一张；这一格响了哪些声音、她在第几拍、放的哪段动作，记成一行一行。
+func _recording(b: Node2D) -> void:
+	var i: int = args.find("lu")
+	if i < 0:
+		return
+	var a: int = int(args[i + 2])
+	var z: int = int(args[i + 3])
+	var step: int = maxi(int(args[i + 4]), 1) if args.size() > i + 4 and str(args[i + 4]).is_valid_int() else 1
+	RenderingServer.render_loop_enabled = _t >= a - 2 and _t <= z and (_t - a + 1) % step <= 1
+	main.hint_label.visible = false
+	main.fight_label.visible = false
+	if _rec == null:
+		var cv: SubViewport = main.view_canvas()
+		cv.size_2d_override = cv.size                 # 坐标照旧，少渲一半多的像素
+		cv.size_2d_override_stretch = true
+		cv.size = Vector2i(1280, 720)
+		_rec = FileAccess.open(str(args[i + 1]).path_join("lu_%05d.txt" % a), FileAccess.WRITE)
+	var feel: Node = main.feel
+	while _pi0 != feel._pi:
+		var q: AudioStreamPlayer = feel._players[_pi0]
+		_pi0 = (_pi0 + 1) % feel._players.size()
+		for n: String in feel._snd:
+			var k: int = (feel._snd[n] as Array).find(q.stream)
+			if k >= 0:
+				_rec.store_line("声 %d %s_%d %.2f %.3f" % [_t, n, k + 1, q.volume_db, q.pitch_scale])
+	var hers: Node = main.room.oil.crane_view.sound
+	while _pi1 != hers.pi:
+		var q: AudioStreamPlayer = hers.players[_pi1]
+		_pi1 = (_pi1 + 1) % hers.players.size()
+		for n: String in hers.snd:
+			var k: int = (hers.snd[n] as Array).find(q.stream)
+			if k >= 0:
+				_rec.store_line("她 %d %s_%d %.2f %.3f" % [_t, n, k + 1, q.volume_db, q.pitch_scale])
+	_rec.store_line("格 %d %.2f %s %.2f %s %d %d" % [_t, b._beat, b.clip["name"], b.tf, b.state, b.phase, main.player.hp])
+	if _t >= a and _t <= z and (_t - a) % step == 0:
+		var path: String = str(args[i + 1]).path_join("%05d.jpg" % _t)
+		RenderingServer.frame_post_draw.connect(func() -> void: get_viewport().get_texture().get_image().save_jpg(path, 0.92), CONNECT_ONE_SHOT)
+	if _t > z + 1:
+		_rec.close()
+		get_tree().quit()
 
 
 ## 换动作的那几格存图，看接得顺不顺。
@@ -261,7 +312,7 @@ func _report() -> void:
 func _play(b: Node2D, p: CharacterBody2D) -> void:
 	p.ai_axis = 0.0
 	p.ai_run = false
-	if p.is_dead() or p.control_locked:
+	if p.is_dead() or b.is_dead() or p.control_locked:
 		return
 	match kind:
 		"idle":
@@ -311,15 +362,16 @@ func _eta(b: Node2D, p: CharacterBody2D) -> Array:
 
 func _defend(b: Node2D, p: CharacterBody2D) -> void:
 	var e: Array = _eta(b, p)
+	var away: bool = kind == "show" and (_t / 60) % 14 >= 8 and b.state != "tan" and b.state != "open"
 	if e.is_empty():
 		_face(b, p)
-		if (kind == "fight" or (kind == "seal" and b.sealed != "")) and b.is_hittable():
+		if (kind == "fight" or (kind == "show" and not away) or (kind == "seal" and b.sealed != "")) and b.is_hittable():
 			_close(b, p, 1.0)
 			if absf(b.px - p.position.x) < 52.0 and b.hurt_rect().end.y > 280.0 and _t % 6 == 0:
 				p.do_attack()
-		elif kind == "far":
+		elif kind == "far" or away:
 			var d: float = b.px - p.position.x
-			var wall: bool = p.position.x < 4760.0 or p.position.x > 5330.0
+			var wall: bool = p.position.x < b._m2px(b.arena_min_m) or p.position.x > b._m2px(b.arena_max_m)
 			if absf(d) < 4.6 * 34.285714 and not wall:
 				p.ai_axis = -signf(d)
 				p.ai_run = true
@@ -333,14 +385,14 @@ func _defend(b: Node2D, p: CharacterBody2D) -> void:
 			_close(b, p, 1.6)
 			if p.is_on_floor() and _t % 50 == 0:
 				p.do_jump()
-		elif kind != "fight":
+		elif kind != "fight" and kind != "show":
 			_close(b, p, 1.6)
 		return
 	var h: Dictionary = e[1]
 	var eta: int = int(e[0])
 	if kind == "seal" and h["kind"] == "grab" and b.sealed == "":
 		return                                   # 送上去给她抓
-	var can_parry: bool = (kind == "parry" or kind == "fight" or kind == "seal" or args.has("jia")) and h["kind"] == "gold" and b.sealed != "parry"
+	var can_parry: bool = (kind in ["parry", "fight", "show", "seal"] or args.has("jia")) and h["kind"] == "gold" and b.sealed != "parry"
 	if can_parry:
 		if eta <= 4 and not p.swinging:
 			p._set_facing(1 if b._side_of(h) >= p.position.x else -1)

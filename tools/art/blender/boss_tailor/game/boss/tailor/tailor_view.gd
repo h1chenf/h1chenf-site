@@ -6,6 +6,7 @@ extends "res://oil/foes/foe_view.gd"
 const Data: GDScript = preload("res://boss/tailor/tailor_data.gd")
 const Pose: GDScript = preload("res://boss/tailor/tailor_pose.gd")
 const Figure: GDScript = preload("res://boss/tailor/tailor_body.gd")
+const Sound: GDScript = preload("res://boss/tailor/tailor_sound.gd")
 const RED: Color = Color(0.88, 0.34, 0.30)          # docs/08 vfx_crimson：架不住、要闪
 const CHALK: Color = Color(0.80, 0.80, 0.78)
 const FALL: float = 40.0                            # 被架飞的刃在地上躺多久（格），之后顺着线飞回手里
@@ -13,6 +14,7 @@ const BACK: float = 14.0
 
 var pose: RefCounted
 var figure: Node
+var sound: Node
 var back: Node2D                                    # 线和粉线，画在她身后
 var _blend: float = 8.0
 var _marks: Array = []
@@ -27,6 +29,9 @@ func _ready() -> void:
 	pose = Pose.new()
 	figure = Figure.new()
 	add_child(figure)
+	sound = Sound.new()
+	sound.foe = foe
+	add_child(sound)
 	var noise: Texture2D = room.tex("brush_noise")
 	refl = Sprite2D.new()
 	refl.material = _mat("res://boss/tailor/tailor_reflect.gdshader", noise)
@@ -60,19 +65,21 @@ func layout(clip_y: float) -> void:
 	_py = float(room.S["play_y"])
 	_ppm = room._ppm
 	_pose_now()
-	var size: Vector2 = Vector2(get_viewport().size)
-	figure.size_to(Vector2i(size))
+	var size: Vector2 = get_viewport().get_visible_rect().size
+	var fine: float = float(get_viewport().get_texture().get_width()) / size.x   # 画布比坐标小的时候（录短片），她也跟着少渲
+	figure.size_to(Vector2i((size * fine).round()))
 	var foot: Vector2 = _s(foe.shown_x(), 0.0) + Vector2(float(foe.body.jolt) * _ppm, 0.0)
-	figure.aim(foot, _ppm, foe.facing)
+	figure.aim(foot * fine, _ppm * fine, foe.facing)
 	figure.show_pose(pose)
 	_shine()
 	var mid: Vector2 = size * 0.5
 	body.position = foot + (mid - foot).rotated(float(foe.body.lean) * 0.35)
 	body.rotation = float(foe.body.lean) * 0.35
-	body.scale = Vector2(float(foe.facing), 1.0)
+	body.scale = Vector2(float(foe.facing), 1.0) / fine
 	refl.position = Vector2(mid.x, 2.0 * foot.y - mid.y)
-	refl.scale = Vector2(float(foe.facing), -1.0)
+	refl.scale = Vector2(float(foe.facing), -1.0) / fine
 	var m: ShaderMaterial = body.material
+	m.set_shader_parameter("fine", fine)
 	m.set_shader_parameter("flash", clampf(foe.flash / 0.055, 0.0, 1.0))
 	m.set_shader_parameter("dissolve", foe.melt)
 	m.set_shader_parameter("top_y", foot.y - 2.7 * _ppm)

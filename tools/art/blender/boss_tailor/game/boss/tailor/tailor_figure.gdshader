@@ -10,6 +10,14 @@ uniform float dissolve = 0.0;
 uniform float top_y = 0.0;
 uniform float bot_y = 1.0;
 uniform float ground_y = 1e6;      // 扎进地里的那一截刃不画
+// 压平：明暗不渐变，切成四块平的（墨、暗、亮、刃光），看着是画出来的一层一层，不是打了光的模型。临时的，画风定了再换
+uniform float fine = 1.0;          // 画布比 1080 小几成，抹匀的圈跟着缩
+uniform float flat_look : hint_range(0.0, 1.0) = 1.0;
+uniform vec3 cut_at = vec3(0.085, 0.27, 0.60);
+uniform vec3 tone0 = vec3(0.040, 0.043, 0.052);
+uniform vec3 tone1 = vec3(0.115, 0.124, 0.150);
+uniform vec3 tone2 = vec3(0.330, 0.350, 0.390);
+uniform vec3 tone3 = vec3(0.700, 0.715, 0.735);
 
 varying float wy;
 
@@ -19,6 +27,20 @@ void vertex() {
 
 void fragment() {
 	vec4 t = texture(TEXTURE, UV);
+	if (flat_look > 0.0 && t.a > 0.0) {
+		// 先把周围两个像素抹匀再切，碎点子并成整块，块和块的边也不起锯齿
+		vec4 m = t * 2.0;
+		for (int i = 0; i < 8; i++) {
+			float a8 = float(i) * 0.7853982;
+			m += textureLod(TEXTURE, UV + vec2(cos(a8), sin(a8)) * TEXTURE_PIXEL_SIZE * (i % 2 == 0 ? 2.0 : 1.2) * fine, 0.0);
+		}
+		float l = dot(m.rgb / max(m.a, 0.001), vec3(0.2126, 0.7152, 0.0722));
+		float w = max(fwidth(l) * 0.8, 0.008);
+		vec3 q = mix(tone0, tone1, smoothstep(cut_at.x - w, cut_at.x + w, l));
+		q = mix(q, tone2, smoothstep(cut_at.y - w, cut_at.y + w, l));
+		q = mix(q, tone3, smoothstep(cut_at.z - w, cut_at.z + w, l));
+		t.rgb = mix(t.rgb, q * t.a, flat_look);
+	}
 	vec3 c = mix(t.rgb, mist * t.a, 0.30 * flash);
 	float a = t.a;
 	float up = step(wy, ground_y);

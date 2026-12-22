@@ -17,6 +17,7 @@ const LIGHTS: Array = [
 
 static var _mesh: ArrayMesh = null
 static var _shear: ArrayMesh = null
+static var _rough: ArrayMesh = null
 static var _tex: Dictionary = {}
 
 var vp: SubViewport
@@ -74,7 +75,14 @@ func _ready() -> void:
 	skin.set_shader_parameter("nrm", _tex["bump"])
 	_body.material_override = skin
 	vp.add_child(_body)
+	_body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	RenderingServer.instance_attach_skeleton(_body.get_instance(), _skel)
+	var rough: MeshInstance3D = MeshInstance3D.new()          # 影子由一个粗身子来投，十二万面不用为影子多画两遍
+	rough.mesh = _rough
+	rough.custom_aabb = _body.custom_aabb
+	rough.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	vp.add_child(rough)
+	RenderingServer.instance_attach_skeleton(rough.get_instance(), _skel)
 	for i: int in range(2):
 		var s: MeshInstance3D = MeshInstance3D.new()
 		s.mesh = _shear
@@ -82,6 +90,7 @@ func _ready() -> void:
 		m.shader = load(DIR + "shears.gdshader")
 		m.set_shader_parameter("tex", _tex["shear"])
 		s.material_override = m
+		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		vp.add_child(s)
 		shears.append(s)
 		steel.append(m)
@@ -114,6 +123,14 @@ static func _load() -> void:
 	a[Mesh.ARRAY_INDEX] = g["idx"]
 	_mesh = ArrayMesh.new()
 	_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	a = []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = g["c_pos"]
+	a[Mesh.ARRAY_BONES] = g["c_bone"]
+	a[Mesh.ARRAY_WEIGHTS] = g["c_weight"]
+	a[Mesh.ARRAY_INDEX] = g["c_idx"]
+	_rough = ArrayMesh.new()
+	_rough.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 	a = []
 	a.resize(Mesh.ARRAY_MAX)
 	a[Mesh.ARRAY_VERTEX] = g["s_pos"]

@@ -2,7 +2,8 @@ extends Node2D
 ## 裁缝（BOSS 3，银发版）怎么打架：站位、出招、伤害框、被架住、失衡、投技、封能力、转阶段、落败。
 ## 她长什么样不归这里管（tailor_view.gd 照这里的“哪段动作、第几格、朝向、位置”去画），画风换了这里一个字不用动。
 ##
-## 拍子：她按 3/4 拍打，一拍 40 格，一小节正好 2 秒。每一招都从拍子上起，歇也歇整拍。
+## 拍子：她踩着自己那首曲子打。动作按一拍 40 格编，放的时候照曲子一分钟多少拍（fight 的 bpm）整体放快放慢；
+##   每一招都从拍子上起，歇也歇整拍，一句的头一招落在小节头上。砍中的停顿会让她慢几格，停顿一过她自己赶上拍子。
 ## 规矩（制作人定的）：
 ##   台词一句没有；普攻打不断、推不动、打不飞她，只会颤；她的伤害出在刃碰到人的那一格，不停下来摆姿势。
 ##   金芒架得住，红光架不住、要闪；每一招都躲得开，0 死也打得赢。
@@ -57,7 +58,9 @@ var stats: Dictionary = {"strikes": {}, "parried": 0, "hits": 0, "grabs": 0, "br
 var _x0: float = 0.0                         # 这段动作的起点（像素）
 var _k: float = 1.0                          # 根位移放大几倍
 var _serial: int = 0
-var _beat: float = 0.0
+var _beat: float = 0.0                       # 曲子走到第几格（一拍 40 格），停顿里照走
+var _from: float = 0.0                       # 这段动作该从曲子的第几格起，差了多少就是她慢了多少
+var _t_from: int = 0                         # 这一帧从动作的第几格走到现在这一格：放快了会一次走两格，两格的刃都要算
 var _rest: int = 0                           # 还要歇几拍
 var _wait: float = 0.0                       # 被架开以后多久不出招（格）
 var _done: Dictionary = {}                   # 这一招里已经被架掉的那几刀
@@ -126,12 +129,12 @@ func active_attacks() -> Array:
 	var h: Dictionary = _live()
 	if h.is_empty():
 		return out
-	var i: int = _tick() - int(h["win"][0])
 	var id: String = "caifeng-%d-%s" % [_serial, h["id"]]
 	var at: float = _x0 + float(facing) * aim * PX_PER_M if bool(h.get("abs", false)) else px
-	for b: Array in h["box"][i]:
-		out.append({"id": id, "rect": _rect(b, at), "heavy": h["kind"] != "gold", "grab": h["kind"] == "grab",
-			"dmg": int(h["dmg"]), "from_x": _side_of(h)})
+	for t: int in range(maxi(_t_from, int(h["win"][0])), _tick() + 1):
+		for b: Array in h["box"][t - int(h["win"][0])]:
+			out.append({"id": id, "rect": _rect(b, at), "heavy": h["kind"] != "gold", "grab": h["kind"] == "grab",
+				"dmg": int(h["dmg"]), "from_x": _side_of(h)})
 	return out
 
 
@@ -205,24 +208,29 @@ func on_grab(p: Node2D) -> void:
 func _physics_process(delta: float) -> void:
 	if clip.is_empty() or fight.is_empty():
 		return
-	var rate: float = delta * 60.0
+	var real: float = delta * 60.0
+	var rate: float = real * float(fight["bpm"]) * float(fight["beat"]) / 3600.0
+	var beat0: int = int(_beat) / int(fight["beat"])
+	_beat += rate
+	var on_beat: bool = int(_beat) / int(fight["beat"]) != beat0
+	if state == "open" or state == "tan":
+		rate = real                              # 弹开 0.3 秒、瘫 3 秒是全游戏一张表定的，不跟曲子走
 	if body.tick(delta):
 		rate *= Body.crawl()                     # 停顿里动作还慢慢往前走，不定格
+	elif state != "open" and state != "tan":
+		rate *= 1.0 + clampf(_late() * 0.05, -0.12, 0.2)     # 刚才停顿慢了几格，赶上拍子
 	if body.phase != "":
 		body.step(delta)
 	flash = maxf(flash - delta, 0.0)
 	nudge = maxf(nudge - rate / 14.0, 0.0)
-	_clock += rate
-	var beat0: int = int(_beat) / int(fight["beat"])
-	_beat += rate
-	var on_beat: bool = int(_beat) / int(fight["beat"]) != beat0
+	_clock += real
 	if on_beat and _rest > 0 and state == "idle":
 		_rest -= 1
 	_wait = maxf(_wait - rate, 0.0)
 	for k: String in _cd:
 		_cd[k] = float(_cd[k]) - rate
 	if sealed != "":
-		_seal_t -= rate
+		_seal_t -= real
 		if _seal_t <= 0.0 or player == null or player.is_dead():
 			_unseal()
 	if state == "wait":
@@ -235,15 +243,24 @@ func _physics_process(delta: float) -> void:
 	position = Vector2(px, ground_y)
 
 
+## 比曲子慢了几格。
+func _late() -> float:
+	if state == "idle":
+		return maxf(fposmod(_beat - tf + 60.0, float(clip["n"])) - 60.0, 0.0)
+	return _beat - _from - tf
+
+
 ## 动作往前放：脚下跟着走、到点亮预警、放完接下一段。
 func _walk(rate: float) -> void:
 	var t0: int = _tick()
+	_t_from = t0
 	tf += rate
 	var n: int = int(clip["n"])
 	if bool(clip["loop"]):
 		tf = fposmod(tf, float(n))
 		return
 	var t1: int = _tick()
+	_t_from = mini(t0 + 1, t1)
 	if clip.has("track") and t1 >= int(clip["track"][0]) and t1 < int(clip["track"][1]) and player != null and not passive:
 		var land: float = _x0 + float(facing) * _root(float(clip["hits"][0]["win"][0])) * _k * PX_PER_M
 		_x0 += move_toward(land, player.position.x, float(clip["track"][2]) * PX_PER_M * rate) - land
@@ -318,6 +335,8 @@ func _think(on_beat: bool) -> void:
 		_act("tiaokong", float(fight["air"]["tiaokong"]["cd"]))
 		return
 	if _phrase.is_empty():
+		if (int(_beat) / int(fight["beat"])) % int(fight["bar"]) != 0:
+			return                               # 新的一句从小节头上起
 		_phrase = _pick(d)
 	while not _phrase.is_empty():
 		var q: Array = _phrase.pop_front()
@@ -439,6 +458,8 @@ func _go(name: String, st: String, blend: String, flip: bool = false, k: float =
 	clip = Data.J["clips"][name]
 	state = st
 	tf = 0.0
+	_t_from = 0
+	_from = _beat + float(fight["lean"].get(name, 0.0))
 	_serial += 1
 	_done.clear()
 	aim = 0.0
@@ -469,6 +490,7 @@ func _spot() -> void:
 	if form == "" or form == str(clip["name"]):
 		return
 	clip = Data.J["clips"][form]
+	_t_from = t
 	_x0 = px - float(facing) * _root(tf) * PX_PER_M
 	since = 0.0
 	cuts.append([false, 8])

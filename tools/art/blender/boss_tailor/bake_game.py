@@ -17,6 +17,7 @@
 import gzip, json, os, sys
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
+from make_sfx import write as sfx
 from paths import DATA, OUT
 from taper_math import rot
 
@@ -359,7 +360,7 @@ def gz(p, b):
 
 def pack():
     from engine import Rig
-    from fight_table import CLIPS, FIGHT
+    from fight_table import CLIPS, FIGHT, SOUND_LEAD, SOUNDS
 
     rig = Rig()
     nb = int(rig.nbody)
@@ -386,6 +387,7 @@ def pack():
         own = pose[:, [-18, -9]]
         out = np.nonzero(((own[1:] == 0) & (own[:-1] > 0)).any(1))[0]
         meta["let"] = int(out[0]) + 1 if len(out) else meta["n"]
+        meta["snd"] = sorted([max(t - SOUND_LEAD.get(s, 0), 0), s, db] for t, s, db in SOUNDS.get(nm, []))
         meta.update(CLIPS[nm])
         at += meta["n"]
         P.append(np.round(pose * 16384) / 16384)
@@ -411,6 +413,7 @@ def pack():
     json.dump(J, open(GAME / "tailor.json", "w"), ensure_ascii=False, separators=(",", ":"))
     gz(GAME / "tailor_pose.bin.gz", P.tobytes())
     gz(GAME / "tailor_lines.bin.gz", np.array(L, "<f4").tobytes())
+    sfx(GAME / "sfx")
     print("pack", P.shape, {k: v["n"] for k, v in K.items()})
     for q in ("tailor.json", "tailor_pose.bin.gz", "tailor_lines.bin.gz"):
         print(q, os.path.getsize(GAME / q) // 1024, "KB")
@@ -436,7 +439,9 @@ def reach():
 def mesh():
     from engine import Rig
     from export_godot import crease, vnorm
+    from fast_simplification import simplify
     from PIL import Image
+    from scipy.spatial import cKDTree
 
     os.makedirs(GAME, exist_ok=True)
     rig = Rig()
@@ -458,6 +463,15 @@ def mesh():
         ("bone", rig.wi[vid], "<i4"),
         ("weight", ww[vid], "<f4"),
         ("idx", idx, "<i4"),
+    ]
+    # 影子用的粗身子：一万二千面，外形对就行，省得十二万面为了影子再画两遍
+    RP, RF = simplify(rig.P.astype(np.float32), F.astype(np.int32), target_count=12000)
+    near = cKDTree(rig.P).query(RP)[1]
+    part += [
+        ("c_pos", RP @ C.T, "<f4"),
+        ("c_bone", rig.wi[near], "<i4"),
+        ("c_weight", ww[near], "<f4"),
+        ("c_idx", RF[:, [0, 2, 1]], "<i4"),
     ]
     SN = (
         np.load(DATA / "shear_nor.npy")
@@ -482,7 +496,17 @@ def mesh():
     im.save(GAME / "tailor_skin.jpg", quality=93)
     Image.open(DATA / "tex2.png").convert("RGB").resize((2048, 2048), Image.LANCZOS).save(GAME / "tailor_bump.png")
     Image.open(DATA / "half_shear_tex.png").convert("RGB").save(GAME / "tailor_shear.png")
-    print("mesh", len(vid), "点", len(F), "面;", os.path.getsize(GAME / "tailor_mesh.bin.gz") // 1024, "KB")
+    print(
+        "mesh",
+        len(vid),
+        "点",
+        len(F),
+        "面，影子用",
+        len(RF),
+        "面;",
+        os.path.getsize(GAME / "tailor_mesh.bin.gz") // 1024,
+        "KB",
+    )
 
 
 def main():
