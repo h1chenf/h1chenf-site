@@ -45,6 +45,12 @@ def rib(pt, d, n=44):
 
 
 # ---------- 一间：灯罩纸、墙、窗 ----------
+def fine(w, h, n=24, c=(0, 0), lean=0.0):
+    """和 kit.flame 一样的烛焰轮廓，底下圆的那一段点更密，大的窗花凑近看也没有折角。"""
+    t = np.linspace(0, 1, n) ** 1.7; f = t ** .5 * (1 - t) ** 1.12; f = f / f.max() * w / 2; x = lean * h * t ** 2
+    return np.vstack([np.stack([x + f, t * h], 1), np.stack([x - f, t * h], 1)[1:-1][::-1]]) + np.asarray(c, float)
+
+
 def vault(b):
     """两根肋之间的灯罩纸。b.local 坐标。纸在肋边上亮一点（光从骨缝里漏）。"""
     r, z = prof(44); w = OPEN[b.kind]; L = b.L / 2; rr = (p.R * math.cos(math.radians(15)) + WALL if b.kind == '弯' else R + WALL); ridge = RRING + (p.ridge_r(z) - RRING) * (rr - RRING) / (R + WALL - RRING); d = b.local(np.array([*(b.d0), 0]) + b.o); pa, tr, sv = M(), M(), M()
@@ -56,7 +62,7 @@ def vault(b):
     for i, z0 in zip(lv[1:-1], HOOPS): sv.put(tube(X[i] - [0, .10, .10], .05, 6))                                                          # 一圈圈的箍
     for n_, (i0, i1) in enumerate(zip(lv[:-1], lv[1:])):                                               # 箍和箍之间，每格灯罩纸上一朵焰形的骨，里头再一朵小的，尖上一颗珠
         if n_ < 1 or i1 - i0 < 2: continue
-        for w_, u0, u1, r_ in ((.76, .03, .985, .050), (.40, .12, .66, .030)): F = resample(flame(w_, u1 - u0, 13, (.52, u0)), .07); P = on(F[:, 0], i0 + (i1 - i0) * F[:, 1]); wd_ = float(np.linalg.norm(X[i0, -1] - X[i0, 0])); tr.put(sweep(P, circle(r_ * min(1, .45 + wd_ / 7), 6), up=(0, -.6, -.8), closed=True))
+        for w_, u0, u1, r_ in ((.76, .03, .985, .050), (.40, .12, .66, .030)): F = resample(fine(w_, u1 - u0, 24, (.52, u0)), .07); P = on(F[:, 0], i0 + (i1 - i0) * F[:, 1]); wd_ = float(np.linalg.norm(X[i0, -1] - X[i0, 0])); tr.put(sweep(P, circle(r_ * min(1, .45 + wd_ / 7), 6), up=(0, -.6, -.8), closed=True))
         tr.put(ball(.085, 8), k.move(on(.52, i0 + (i1 - i0) * .985)))
     pa, tr, sv = (M().put(x).put(x, k.mirror_x) for x in (pa, tr, sv)); tr.put(lathe([(.02, -1.0), (.14, -.86), (.10, -.70), (.30, -.42), (.42, -.12), (.40, .16), (.20, .40)], 12), k.move((0, WALL - .10, ZWALL - .02)))                                  # 墙拱尖上的坠子，盖住几条肋碰头的地方
     return [(pa, '纸'), (tr, '骨'), (sv, '银')]
@@ -72,10 +78,10 @@ HEAD = {3: [(0, 25.32, 1.36, 5.65, 0), (1.27, 24.18, .98, 4.1, -.05), (.72, 23.7
 def tracery(w, z0, zs, zt, n):
     """一扇窗的花格：两层长格，每格收成焰尖；窗头一朵大焰，两边一朵朵小的把空处填满。返回一个个洞，前 2n 个是长格。"""
     m = .17; lw = (w - m * (n + 1)) / n; X = [(-w / 2 + m + lw / 2 + i * (lw + m)) for i in range(n)]; mid = z0 + (zs - z0) * .47; H = []
-    for x in X: q = abs(x) / (w / 2); top = zs - .2 - 2.1 * q ** 1.5; H.append(flame_arch(lw, z0 + .18, mid - 1.5, mid - .05, 9, x)); H.append(flame_arch(lw, mid + .30, top - 1.5, top, 9, x))
-    H += [flame(.25, .76, 11, ((a + b) / 2, mid - .90)) for a, b in zip(X[:-1], X[1:])]                 # 下层两格之间的三角里也开一朵小的
+    for x in X: q = abs(x) / (w / 2); top = zs - .2 - 2.1 * q ** 1.5; H.append(flame_arch(lw, z0 + .18, mid - 1.5, mid - .05, 18, x)); H.append(flame_arch(lw, mid + .30, top - 1.5, top, 18, x))
+    H += [fine(.25, .76, 16, ((a + b) / 2, mid - .90)) for a, b in zip(X[:-1], X[1:])]                 # 下层两格之间的三角里也开一朵小的
     for x, z, a, h, l in HEAD[n]:
-        for q in ((-1, 1) if x else (1,)): F = flame(a, h, 15, (0, z), l) + [x, 0]; H.append(F if q > 0 else (F * [-1, 1])[::-1])
+        for q in ((-1, 1) if x else (1,)): F = fine(a, h, 30 if h > 3 else 20, (0, z), l) + [x, 0]; H.append(F if q > 0 else (F * [-1, 1])[::-1])
     return H
 
 
@@ -97,7 +103,7 @@ def wall(b):
     lw = (ww - .17 * (n + 1)) / n; yy = yt + .22; glow = lambda P: (lambda V, T: gl.add(np.c_[V[:, 0], np.full(len(V), yy - .015), V[:, 1]], T if _ccw(V, T) else T[:, ::-1], 1.07))(*tri2d(resample(P, .3)))
     for h in H[:2 * n]:                                                                                # 每格里头一串往上叠的烛焰，一朵的尖顶着上一朵的底，当中各垂一滴；焰里的窗纸比外头亮
         x = float(h[:, 0].mean()); a, e_ = float(h[:, 1].min()), float(h[:, 1].max()); m = max(2, round((e_ - a) / 2.0)); e = (e_ - a - .25) / m
-        for i in range(m): F = flame(lw * .80, e * 1.02, 12, (x, a + .08 + e * i)); bs.put(rim(resample(F, .15), .030, yt - .05, 6)); glow(F); bs.put(rim(resample(flame(lw * .34, e * .50, 10, (x, a + .08 + e * (i + .16))), .1), .017, yt - .05, 5)); bs.put(c.ball(.055, 7), k.move((x, yt - .06, a + .08 + e * i)))
+        for i in range(m): F = fine(lw * .80, e * 1.02, 22, (x, a + .08 + e * i)); bs.put(rim(resample(F, .15), .030, yt - .05, 6)); glow(F); bs.put(rim(resample(fine(lw * .34, e * .50, 16, (x, a + .08 + e * (i + .16))), .1), .017, yt - .05, 5)); bs.put(c.ball(.055, 7), k.move((x, yt - .06, a + .08 + e * i)))
     mid = z0 + (zs - z0) * .47; bs.put(box((-ww / 2 - .05, yt - .22, mid + .05), (ww / 2 + .05, yt - .06, mid + .21), .04)); bs.put(c.crest(A([-ww / 2 + .1, yt - .15, mid + .20], [ww / 2 - .1, yt - .15, mid + .20]), lw / 4 + .04, .26, .10))                 # 两层之间的横档，上头立一排小焰
     for h in H[2 * n:]:
         f = h.mean(0); q = (h - f) * .60 + f - [0, .06 * np.ptp(h[:, 1])]; glow(h)
