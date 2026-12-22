@@ -17,22 +17,7 @@ HITS 每一条：
   parry 架住以后：go = 晃一下，拍子照走；open = 被弹开，这一招就断了；drop = 飞着的刃被打落；spin = 打着转摔出去
 """
 
-HITS = {
-    "hejian3": [
-        dict(id="1", win=(33, 43), src="RL", kind="gold", dmg=1, lim=(0.0, 3.2), glint=(18, "R"), parry="go"),
-        dict(id="2", win=(72, 83), src="RL", kind="gold", dmg=1, lim=(0.0, 3.2), glint=(60, "R"), parry="go"),
-        dict(id="3", win=(119, 128), src="RL", kind="red", dmg=2, lim=(0.0, 3.2), glint=(100, "O")),
-    ],
-    "fangchui": [
-        dict(id="1", win=(41, 66), src="body", kind="gold", dmg=1, glint=(20, "R"), parry="spin", side="start")
-    ],
-    "fenxian": [
-        dict(id="1", win=(86, 100), src="RL", kind="red", dmg=1, abs=True, glint=(40, "C0")),
-        dict(id="2", win=(126, 140), src="RL", kind="red", dmg=1, abs=True, glint=(52, "C1")),
-        dict(id="3", win=(166, 177), src="RL", kind="red", dmg=1, abs=True, glint=(64, "C2")),
-    ],
-    "zhuicai": [dict(id="1", win=(48, 57), src="RL", kind="red", dmg=2, glint=(20, "C0"), fat=0.12)],
-}
+HITS = {}
 
 
 def _cuts(*q, glint, lim=(-0.2, 2.9), kind="gold", dmg=1, **more):
@@ -66,21 +51,30 @@ HITS.update(
     ],
     yao1=[dict(id="1", win=(50, 66), src="hands", kind="grab", dmg=1, rect=(0.0, 0.2, 1.0, 1.9), glint=(24, "H"))],
 )
-for _m in ("hejian3",):
-    HITS[_m + "_jin"] = HITS[_m]  # 小步版：拍子一样，框照它自己的步子算
-    # 转半圈回身的版本：第一下在身前，后两下在（原来的）身后
-    HITS[_m + "_hui"] = [HITS[_m][0]] + [dict(h, lim=(-h["lim"][1], 0.0)) for h in HITS[_m][1:]]
+HITS.update(
+    liao2=_cuts((17, 27, "RL"), glint=(3, "R"), lim=(-0.2, 3.3)),
+    heng2=_cuts((28, 36, "RL"), glint=(9, "R"), lim=(-0.2, 3.4)),
+    lun2=_cuts((25, 33, "RL"), (50, 58, "RL"), glint=(7, "R"), lim=(-0.2, 3.4)),
+    ka2=_cuts((25, 30, "RL"), (38, 43, "RL"), (52, 57, "RL"), glint=(8, "O"), lim=(0.0, 3.4)),
+    chong2=_cuts((32, 40, "RL"), glint=(12, "R"), lim=(-0.2, 3.3)),
+    jian2=_cuts((44, 51, "RL"), glint=(18, "O"), lim=(0.0, 3.4), kind="red", dmg=2),
+    xie2=_cuts((21, 29, "RL"), glint=(5, "R"), lim=(-0.2, 3.3)),
+    pi2=_cuts((29, 37, "RL"), glint=(9, "R"), lim=(-0.2, 3.3)),
+    hui3=_cuts((15, 24, "RL"), glint=(2, "R"), lim=(-3.3, 0.2)),
+    hui4=_cuts((18, 26, "RL"), glint=(4, "R"), lim=(-3.3, 0.2)),
+    tuo2=_cuts((35, 43, "RL"), glint=(20, "R"), lim=(-3.4, 0.2)),
+    jie3=_cuts((38, 47, "RL"), glint=(17, "R"), lim=(-0.2, 3.3)),
+    jie4=_cuts((24, 31, "RL"), glint=(9, "O"), lim=(0.0, 3.4)),
+    chuan2=[dict(id="1", win=(28, 48), src="body", kind="gold", dmg=1, glint=(9, "R"), parry="spin", side="start")],
+    zhui2=[dict(id="1", win=(46, 55), src="RL", kind="red", dmg=2, glint=(18, "C0"), fat=0.12)],
+)
 
 # 每段动作进游戏时的说明。
 #   scale  根位移可以按离主角多远缩放到几倍（踩线滑、腾空的才行，踩实了脚的不行）
 #   ref    线、粉线、飞着的刃相对什么：origin = 这段动作的起点，root = 她的胯
 #   flip   走完以后人是背对原来方向的：接下一段之前把朝向翻过来
 #   stuck  这几个 tick 里她收不了招，是还手的时候
-#   near   [小步版叫什么, 起手时主角在多近以内用它, 转圈那会儿在多近以内用它, 它最远够得着多远]：
-#          近了、前面没地方了，就用小步版，不从人身上穿过去
-#   follow [哪个 tick, 回身版叫什么]：转圈的时候看一眼主角在哪，到她背后去了就只转半圈、面朝他接着打，远近变了就换步子大小
 #   track  [从哪个 tick, 到哪个 tick, 每个 tick 最多挪几米]：人在天上、还没扎下来的这一段，跟着主角挪落点；过了就锁死
-#   aim    [哪个 tick 看主角站在哪, 表里原来对着多远, 最多往回挪, 最多往前挪]：粉线和飞着的剪子整个挪到他那儿，之后不再动
 #   flow   连打用的那几招（moves_flow1.py）：
 #            a / b   从哪个架子起、落到哪个架子（N 左脚在前，A 右脚在前）
 #            c       哪几格刃到人跟前；arm 那时候人在她胯前多远最合适（负 = 背后）。脚下走多远照这个放大缩小，lo–hi 倍
@@ -126,27 +120,54 @@ CLIPS = {
     "yao1": dict(
         scale=(0.35, 1.3), ref="root", stuck=(70, 104), flow=dict(a="N", b="N", c=[], link=114, free=112, fixed=True)
     ),
-    "zhan2": {},
-    "huaxing2": dict(scale=(0.12, 1.4)),
     "yaowu_zhong": {},
     "jia": {},
     "tan": {},
     "jinjin": {},
-    "hejian3": dict(stuck=(130, 176), near=("hejian3_jin", 1.9, 1.4, 2.7), follow=(50, "hejian3_hui")),
-    "hejian3_jin": dict(stuck=(130, 176), follow=(50, "hejian3_hui")),
-    "hejian3_hui": dict(stuck=(130, 176), flip=True),
-    "fangchui": dict(scale=(0.6, 1.1), flip=True, stuck=(76, 122)),
-    "fenxian": dict(aim=(38, 3.55, -2.6, 2.4)),
-    "zhuicai": dict(scale=(0.3, 1.9), ref="root", stuck=(58, 158), track=(24, 40, 0.05)),
+    "zhan2": {},
+    "zou2": {},
+    "tui2": {},
+    "zhuan2": dict(flip=True, flow=dict(a="N", b="N", c=[], link=33, free=0)),
+    "hou2": dict(flow=dict(a="N", b="N", c=[], link=31, free=26)),
+    "liao2": dict(flow=dict(a="N", b="A", c=[20], arm=1.70, lo=0.0, hi=1.6, link=40, free=80)),
+    "heng2": dict(flow=dict(a="N", b="A", c=[31], arm=1.80, lo=0.0, hi=1.5, link=50, free=88), hold=(8, 18)),
+    "lun2": dict(flow=dict(a="N", b="A", c=[28, 53], arm=1.70, lo=0.0, hi=1.6, link=72, free=110)),
+    "ka2": dict(flow=dict(a="N", b="A", c=[27, 40, 54], arm=1.65, lo=0.0, hi=1.6, link=76, free=104)),
+    "chong2": dict(flow=dict(a="N", b="A", c=[35], arm=1.70, glide=(11, 33), lo=0.12, hi=1.5, link=54, free=92)),
+    "jian2": dict(
+        flow=dict(a="N", b="N", c=[47], arm=1.80, glide=(41, 53), lo=0.15, hi=1.3, link=104, free=102), stuck=(54, 94)
+    ),
+    "xie2": dict(flow=dict(a="A", b="N", c=[24], arm=1.70, lo=0.0, hi=1.6, link=42, free=44)),
+    "pi2": dict(flow=dict(a="A", b="N", c=[33], arm=1.70, lo=0.0, hi=1.5, link=65, free=66), hold=(8, 18)),
+    "hui3": dict(flip=True, flow=dict(a="N", b="N", c=[18], arm=-1.70, lo=0.0, hi=3.0, link=42, free=44)),
+    "hui4": dict(flip=True, flow=dict(a="A", b="N", c=[21], arm=-1.70, lo=0.0, hi=2.0, link=44, free=46)),
+    "tuo2": dict(
+        flip=True, flow=dict(a="N", b="N", c=[38], arm=-1.80, glide=(5, 20), lo=0.15, hi=1.1, link=68, free=66)
+    ),
+    "bo4": dict(flow=dict(a="N", b="N", c=[], link=14, free=0)),
+    "bo5": dict(flow=dict(a="N", b="N", c=[], link=14, free=0)),
+    "jie3": dict(flow=dict(a="A", b="A", c=[41], arm=1.70, lo=0.0, hi=1.6, link=56, free=90)),
+    "jie4": dict(flow=dict(a="A", b="A", c=[27], arm=1.70, lo=0.0, hi=1.6, link=50, free=81)),
+    "hou3": dict(flow=dict(a="A", b="N", c=[], link=32, free=27)),
+    "hou4": dict(flow=dict(a="N", b="N", c=[], link=32, free=27)),
+    "chuan2": dict(
+        flip=True,
+        flow=dict(a="N", b="N", c=[34], arm=1.60, glide=(26, 52), lo=0.5, hi=1.25, link=68, free=66, **{"pass": True}),
+    ),
+    "zhui2": dict(
+        scale=(0.3, 1.9),
+        ref="root",
+        stuck=(56, 104),
+        track=(22, 38, 0.05),
+        flow=dict(a="N", b="N", c=[], link=118, free=112, fixed=True),
+    ),
     "jia2": {},
     "tan2": {},
     "bai": {},
 }
 
 # 每段动作的哪一格响什么：(最响的是哪一格, 声音, 多少 dB)。声音是 make_sfx.py 滤出来的，临时的，默认不放；架住、砍中、瘫下去那几声是全游戏共用的，不在这儿。
-_WALTZ = [(38, "heel", -17), (62, "cloth", -15), (80, "heel", -17), (122, "stab", -13), (150, "cloth", -17)]
 SOUNDS = {
-    "huaxing2": [(8, "thread", -17), (16, "cloth", -13), (74, "cloth", -16)],
     "yaowu_zhong": [(44, "snip", -3), (46, "snap", -5)],
     "jia": [(9, "cloth", -15)],
     "tan": [(20, "stab", -12), (31, "knee", -8), (150, "grip", -16)],
@@ -158,61 +179,27 @@ SOUNDS = {
         (127, "snip", -9),
         (166, "sweep", -13),
     ],
-    "hejian3": [
-        (35, "sweep", -7),
-        (58, "cloth", -15),
-        (75, "sweep", -7),
-        (122, "snip", -3),
-        (128, "stab", -10),
-        (170, "sweep", -17),
-    ],
-    "fangchui": [
-        (22, "thread", -16),
-        (40, "sweep", -9),
-        (47, "cloth", -12),
-        (54, "sweep", -9),
-        (66, "sweep", -12),
-        (86, "heel", -14),
-    ],
-    "fenxian": [
-        (14, "thread", -15),
-        (40, "thread", -9),
-        (52, "thread", -9),
-        (64, "thread", -9),
-        (89, "snip", -6),
-        (129, "snip", -6),
-        (169, "snip", -6),
-        (112, "sweep", -17),
-        (151, "sweep", -16),
-        (222, "heel", -13),
-        (229, "grip", -11),
-    ],
-    "zhuicai": [
-        (11, "cloth", -11),
-        (22, "thread", -13),
-        (52, "sweep", -8),
-        (56, "stab", -1),
-        (104, "heel", -14),
-        (155, "grip", -11),
-        (164, "sweep", -16),
-    ],
     "jia2": [(9, "cloth", -15)],
     "tan2": [(20, "stab", -9), (31, "knee", -8), (150, "grip", -16)],
     "bai": [(3, "grip", -8), (10, "knee", -8), (16, "grip", -13)],
 }
-for _m in ("hejian3",):
-    SOUNDS[_m + "_jin"] = SOUNDS[_m + "_hui"] = SOUNDS[_m]
 SOUND_LEAD = dict(sweep=10, cloth=12, snip=5, thread=9)  # 声音自己要这么多格才到最响，提前放
 
 # 她怎么想（game/boss/tailor/tailor_mind.gd 照这张表挑招）。一个阶段一张。
 #   stand / walk / back / hop / turn  站、逼近、后撤（循环）、往后跃开、只转身不出手
 #   guard   两种挡刀的动作；ward = [挡几刀以后反斩：最少, 最多]；riposte 反斩那一招
 #   foil    刀被架开以后借着那股劲接哪一招（从 N、A 两个架子各能用哪几招）；give = 一串里被架开几次就露空子
+#   press   两秒里挨了三刀，或者刚从瘫倒、露空子里缓过来：抢回主动用哪几招
 #   flee    主角贴在背后时往前掠开的那一招；behind 主角闪到背后：从 N、A 两个架子各能用哪几招
 #   string  一串接几招（最少, 最多）；calm = 两串之间踱几格（占上风时, 被压着时）；band = 踱步想离主角多近到多远（米）
 #   start   起手的招；leap 往后跃开以后扑回来的招；A、N 到了那个架子能接的招；air 他在跟前跳起来时用的
 #     每一条：m 招名，d 主角在多远（米）才出，w 份量，cd 隔多少格才再出，room / back 身前、身后要有多少空地，end 收尾的大招
 _BACK = (-2.7, 0.0)
+_PRESS = [
+    dict(m="jie1", d=(-0.3, 3.2), w=4),
+    dict(m="jie2", d=(0.0, 3.6), w=4),
+    dict(m="hou1", d=(-0.3, 2.6), w=2, back=2.2),
+]
 MIND = [
     dict(
         stand="zhan1",
@@ -232,6 +219,7 @@ MIND = [
             ],
             N=[dict(m="hou1", d=(-0.3, 2.6), w=3, back=2.2), dict(m="kuai1", d=(0.0, 2.4), w=2)],
         ),
+        press=dict(A=_PRESS, N=_PRESS),
         give=3,
         behind=dict(
             N=[dict(m="hui1", d=_BACK, w=4), dict(m="tuo1", d=_BACK, w=2, room=2.6)],
@@ -274,26 +262,71 @@ MIND = [
     ),
     dict(
         stand="zhan2",
-        walk="zhan2",
-        back="zhan2",
-        turn="zhan2",
-        guard=dict(N=["zhan2"], A=["zhan2"]),
-        ward=(9, 9),
-        riposte="hejian3",
+        walk="zou2",
+        back="tui2",
+        hop="hou2",
+        flee="hou2",
+        turn="zhuan2",
+        guard=dict(N=["bo4", "bo5"], A=["bo4", "bo5"]),
+        ward=(2, 3),
+        riposte="liao2",
+        foil=dict(
+            A=[
+                dict(m="jie3", d=(-0.3, 3.6), w=4),
+                dict(m="jie4", d=(-0.2, 3.4), w=4),
+                dict(m="hou3", d=(-0.3, 3.2), w=3, back=2.8),
+            ],
+            N=[dict(m="hou4", d=(-0.3, 3.2), w=3, back=2.8)],
+        ),
+        press=dict(
+            A=[dict(m="xie2", d=(-0.2, 3.4), w=3), dict(m="pi2", d=(0.0, 4.0), w=2)],
+            N=[
+                dict(m="hou2", d=(-0.2, 2.8), w=4, back=2.8),
+                dict(m="liao2", d=(-0.2, 3.3), w=3),
+                dict(m="heng2", d=(0.3, 4.0), w=2),
+            ],
+        ),
         give=3,
-        behind=dict(),
-        string=(1, 1),
-        calm=(18, 52),
-        band=(0.0, 9.0),
+        behind=dict(
+            N=[
+                dict(m="hui3", d=(-3.0, 0.0), w=4),
+                dict(m="tuo2", d=(-3.4, 0.0), w=5, room=3.2),
+                dict(m="zhuan2", d=(-9.0, 0.0), w=1.5),
+            ],
+            A=[dict(m="hui4", d=(-3.0, 0.0), w=4)],
+        ),
+        air=dict(m="liao2", d=(-0.2, 2.9), cd=300),
+        string=(3, 5),
+        calm=(14, 44),
+        band=(2.2, 3.9),
         start=[
-            dict(m="hejian3", d=(0.0, 3.4), w=4),
-            dict(m="fangchui", d=(2.2, 7.6), w=3, room=8.6),
-            dict(m="fenxian", d=(0.6, 6.4), w=3, cd=600, room=3.0),
-            dict(m="zhuicai", d=(0.8, 6.2), w=3, room=1.5),
+            dict(m="liao2", d=(0.0, 3.3), w=3),
+            dict(m="heng2", d=(0.6, 4.2), w=3),
+            dict(m="lun2", d=(0.0, 3.6), w=3),
+            dict(m="ka2", d=(0.2, 3.4), w=3),
+            dict(m="chong2", d=(2.8, 8.2), w=5),
+            dict(m="hou2", d=(0.0, 2.0), w=1.5, cd=300, back=3.4),
+            dict(m="chuan2", d=(2.2, 5.6), w=2, cd=420, room=6.0),
+            dict(m="jian2", d=(0.8, 4.8), w=1.5, cd=420, room=2.6),
+            dict(m="zhui2", d=(1.0, 6.2), w=1.5, cd=700, room=1.5),
         ],
-        leap=[],
-        A=[],
-        N=[],
+        leap=[
+            dict(m="chong2", d=(2.8, 8.2), w=5),
+            dict(m="heng2", d=(1.2, 4.2), w=3),
+            dict(m="chuan2", d=(2.2, 5.6), w=2, cd=420, room=6.0),
+            dict(m="zhui2", d=(1.0, 6.2), w=2, cd=700, room=1.5),
+        ],
+        A=[dict(m="xie2", d=(0.0, 3.4), w=5), dict(m="pi2", d=(0.3, 4.1), w=4)],
+        N=[
+            dict(m="liao2", d=(0.0, 3.3), w=3),
+            dict(m="heng2", d=(0.6, 4.2), w=3),
+            dict(m="lun2", d=(0.0, 3.6), w=3),
+            dict(m="ka2", d=(0.2, 3.4), w=3),
+            dict(m="chong2", d=(2.8, 8.2), w=4),
+            dict(m="chuan2", d=(2.2, 5.6), w=1.5, cd=420, room=6.0),
+            dict(m="jian2", d=(0.8, 4.8), w=2, cd=420, room=2.6, end=True),
+            dict(m="zhui2", d=(1.0, 6.2), w=2, cd=700, room=1.5, end=True),
+        ],
     ),
 ]
 

@@ -188,17 +188,17 @@ func after_ward(stance: String) -> String:
 	return T["riposte"]
 
 
-## 连着挨了好几刀，或者刚从瘫倒里缓过来：不站着挨打，往后跃开再扑回来；后面没地方就转着圈反劈。
-func pressed() -> String:
+## 连着挨了好几刀，或者刚从瘫倒、露空子里缓过来：不站着挨打，往后跃开再扑回来，或者当场抢一刀。
+func pressed(stance: String) -> String:
 	edge = maxf(edge - 0.3, -1.0)
 	left = maxi(left, 2)
 	foiled = 0
 	var d: float = f.ahead()
 	if d < 0.0:
-		return _turn_cut("N", d)
-	if d > 2.6:
+		return _turn_cut(stance, d)
+	if d > 3.4:
 		return ""
-	return _pick(T["foil"].get("A", []), d)
+	return _pick(T["press"].get(stance, []), d)
 
 
 func hit_him() -> void:

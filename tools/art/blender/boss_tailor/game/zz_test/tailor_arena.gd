@@ -71,7 +71,7 @@ func step_camera(delta: float, snap: bool = false) -> void:
 	var dw: float = float(S["cam"]["view_w_duel"])
 	var bx: float = crane_target.oil_x()
 	var top: float = (GROUND_PX - crane_target.hurt_rect().position.y) / PX_PER_M
-	if crane_target.clip["name"] == "zhuicai":        # 坠裁要跳到六米多高，镜头先让开，不等她跳
+	if crane_target.clip["name"] == "zhui2":        # 坠裁要跳到六米多高，镜头先让开，不等她跳
 		top = maxf(top, 6.8)
 	var vw: float = clampf(maxf(absf(hero_x - bx) + 7.0, (top + 0.7) / 0.85 * 16.0 / 9.0), VIEW_MIN, VIEW_MAX)
 	var want: float = (gw - vw) / (gw - dw)

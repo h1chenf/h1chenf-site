@@ -368,7 +368,7 @@ func _link() -> bool:
 	if player == null or passive:
 		return false
 	_eyes = -1 if bool(clip.get("flip", false)) else 1      # 这一招走完人已经转过来了，远近前后都照转过来以后算
-	var m: String = mind.after_ward(at) if state == "guard" else (mind.pressed() if _beaten() else mind.link(at))
+	var m: String = mind.after_ward(at) if state == "guard" else (mind.pressed(at) if _beaten() else mind.link(at))
 	_eyes = 1
 	if m == "":
 		return false
@@ -385,7 +385,7 @@ func _end() -> void:
 			return
 	var after: String = state
 	if (after == "open" or after == "tan") and player != null and not player.is_dead() and not passive:
-		var m: String = mind.pressed()           # 缓过来了：先抢回主动
+		var m: String = mind.pressed("N")        # 缓过来了：先抢回主动
 		if m != "":
 			mind.note(m)
 			strike(m)
@@ -724,8 +724,8 @@ func room(s: int) -> float:
 ## 会往前走的旧招，照出招那一刻主角站在哪，把步子放大缩小一点，刃正好从那儿过。之后主角挪开了，她不追。
 func _reach() -> float:
 	var w: Array = clip["hits"][0]["win"]
-	var arm: float = {"yao1": 0.65, "zhuicai": 0.0}.get(clip["name"], 0.3)
-	var mid: int = int(w[1]) - 3 if clip["name"] == "zhuicai" else (int(w[0]) + int(w[1])) / 2
+	var arm: float = {"yao1": 0.65, "zhui2": 0.0}.get(clip["name"], 0.3)
+	var mid: int = int(w[1]) - 3 if clip["name"] == "zhui2" else (int(w[0]) + int(w[1])) / 2
 	return clampf((ahead() - arm) / maxf(float(clip["root"][mid]), 0.1), float(clip["scale"][0]), float(clip["scale"][1]))
 
 
