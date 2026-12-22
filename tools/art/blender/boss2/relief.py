@@ -9,7 +9,8 @@ from sdfkit import *
 from body import *
 from strands import REG, mx, back_xz, BK
 from scipy.interpolate import RBFInterpolator
-S=4; REF='/home/user/work/b2/ref/'; CACHE='/home/user/work/b2/cache/'
+from comb import comb, strand
+S=4; VER='b'; REF='/home/user/work/b2/ref/'; CACHE='/home/user/work/b2/cache/'
 _fw=RBFInterpolator(BK[:,2:],BK[:,:2],smoothing=2.0,kernel='thin_plate_spline')
 def poly_mask(polys,shape=(1024*S,1024*S)):
     im=Image.new('L',shape[::-1],0); d=ImageDraw.Draw(im)
@@ -23,22 +24,29 @@ def view_mask(v,parts):
         if v=='front' and n not in ('crown','veil'): P.append(mx(REG[v][n]))
         if v=='back' and n not in ('torso','crown','neck','hip','spine'): P.append(mx(REG[v][n],2*CXB))
     return poly_mask(P)
-def reflect_fill(D,m,reach=70*S):
+def soft_edge(o,m,dist,k):
+    """遮罩外面反射过来的内容带锯齿，离边越远抹得越匀；高度（第 0 层）再往外渐弱。"""
+    a=ndi.gaussian_filter(o,.7*S); b=ndi.gaussian_filter(o,1.8*S); t=np.clip(dist/(1.2*S),0,1); u=np.clip((dist-1.2*S)/(8*S),0,1); r=np.where(m,o,o*(1-t)+(a*(1-u)+b*u)*t); return (r*np.where(m,1,np.exp(-np.maximum(dist-3*S,0)/(9*S))) if k==0 else r).astype(np.float32)
+def reflect_fill(D,m,reach=70*S,fade=True,fade_edge=False):
     """遮罩外按最近边界反射取值（逐次往外折返）。D 可以是多层。"""
     dist,(iy,ix)=ndi.distance_transform_edt(~m,return_indices=True); H,W=m.shape; need=(~m)&(dist<reach); y,x=np.nonzero(need); qy,qx=iy[need],ix[need]; done=np.zeros(len(y),bool); sy_=np.zeros(len(y),int); sx_=np.zeros(len(y),int)
     for f in (1.0,0.6,0.3,0.12,0.0):
         ry=np.clip(np.round(qy+(qy-y)*f).astype(int),0,H-1); rx=np.clip(np.round(qx+(qx-x)*f).astype(int),0,W-1); ok=m[ry,rx]&~done; sy_[ok]=ry[ok]; sx_[ok]=rx[ok]; done|=ok
     out=[]
-    att=np.exp(-np.maximum(dist[need][done]-4*S,0)/(16*S)).astype(np.float32)
-    for d in D: o=d.copy(); o[~m]=0; o[y[done],x[done]]=d[sy_[done],sx_[done]]*att; out.append(o)
+    k=0; att=np.exp(-np.maximum(dist[need][done]-4*S,0)/(16*S)).astype(np.float32)
+    for d in D: o=d.copy(); o[~m]=0; o[y[done],x[done]]=d[sy_[done],sx_[done]]*(att if fade else 1); out.append(o if not fade_edge else soft_edge(o,m,dist,k)); k+=1
     return out
+def G_(l,m,s): return ndi.gaussian_filter(np.where(m,l,0).astype(np.float32),s*S,truncate=3)/np.maximum(ndi.gaussian_filter(m.astype(np.float32),s*S,truncate=3),1e-3)
 def detail(view,parts,tag,mode):
-    fn=CACHE+f'relief4_{view}_{tag}_{mode}.npz'
+    fn=CACHE+f'relief4_{view}_{tag}_{mode}{VER if mode=="comb" else ""}.npz'
     if os.path.exists(fn): z=np.load(fn); return z['h'].astype(np.float32),z['m'].astype(np.float32),z['box']
     im=Image.open(REF+view+'.png').convert('L'); m0=view_mask(view,parts); ys,xs=np.where(m0); pad=72*S; y0,y1,x0,x1=max(ys.min()-pad,0),min(ys.max()+pad,m0.shape[0]),max(xs.min()-pad,0),min(xs.max()+pad,m0.shape[1])
     L=np.asarray(im.resize((im.width*S,im.height*S),Image.BICUBIC),np.float32)[y0:y1,x0:x1]; m=m0[y0:y1,x0:x1]; l=np.log(np.clip(L,0,255)+14); fm=m.astype(np.float32)
     def G(s): return ndi.gaussian_filter(np.where(m,l,0),s*S,truncate=3)/np.maximum(ndi.gaussian_filter(fm,s*S,truncate=3),1e-3)
     g0,g1,g2,g3=G(.42),G(1.7),G(3.6),G(9.0); fine=np.tanh((g0-g1)/.30)
+    if mode=='comb':     # 梳清楚的整张图：细脊 + 中等起伏 + 亮骨筋整条抬起来；第二张图是明暗本身，上材质用
+        M=comb(view,(0,0,1024,1024),S,it=2,run=1.8,sharp=.55)[0][y0:y1,x0:x1]; fb=strand(view,(0,0,1024,1024),S)[y0:y1,x0:x1]; l=np.log(np.clip(M*255,0,255)+14); a0,a1,a4=G_(l,m,.3),G_(l,m,1.35),G_(l,m,4.8); B=(M>.47)&m; B=remove_small_objects(B,max_size=int(5*S*S)); B=remove_small_holes(B,max_size=int(1.5*S*S)); di=ndi.distance_transform_edt(B)/S
+        sf=lambda x: x/(1+.45*np.abs(x)); h=.52*sf((a0-a1)/.20)+.62*sf((a1-a4)/.36)+1.25*np.minimum(di,2.2)**.75+.15*fb; h=ndi.gaussian_filter(h.astype(np.float32),.10*S); h,mm=reflect_fill([h,np.clip(M,0,1).astype(np.float32)],m,fade=False,fade_edge=True); box=np.array([x0,y0,x1,y1]); np.savez(fn,h=h.astype(np.float16),m=mm.astype(np.float16),box=box); return h,mm,box
     if mode=='lat':      # 骨格子：描线起脊，线之间的暗格往里挖
         h,M=strokes(view,parts,m,(x0,y0)); v=l[m]; lo,hi=np.percentile(v,(12,90)); D=(G(.6)<.5*(lo+(hi-lo)*.42)+.5*(g3-.12))&m&(h<.45); D=remove_small_objects(D,max_size=int(4*S*S)); do=ndi.distance_transform_edt(D)/S; h=1.45*h-1.15*np.minimum(do,2.6)**.7; h+=.22*np.where(M>.2,fine,0)
     elif mode=='web':

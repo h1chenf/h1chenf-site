@@ -101,9 +101,9 @@ class Bag:
     def __init__(s): s.V=[];s.Q=[];s.U=[];s.n=0
     def add(s,V,Q,uv=None): s.V.append(np.asarray(V,np.float32)); s.Q.append(np.asarray(Q)+s.n); s.U.append(np.zeros((len(V),3)) if uv is None else uv); s.n+=len(V)
     def get(s): return np.vstack(s.V),np.vstack(s.Q).astype(np.int32),np.vstack(s.U).astype(np.float32)
-def gable(R,F,G,rng,step=.9,res=.55,bulge=(.10,.10),th=1.3,lam=(7.5,3.4,1.5),amp=(.55,.32,.16),jg=(20,.14),streak=3,holes=(),rid=.9,up=None,seed=None):
+def gable(R,F,G,rng,step=.9,res=.55,bulge=(.10,.10),th=1.3,lam=(7.5,3.4,1.5),amp=(.55,.32,.16),jg=(20,.14),streak=3,holes=(),rid=.9,up=None,seed=None,rel=(None,None)):
     """屋脊形的骨刃：R 脊线、F 前坡下缘、G 后坡下缘（三条同长的三维折线，末端并成尖）。两面坡都朝上，前后看都受光。
-    holes=[(u, 坡位 v（负=后坡）, 半长, 半宽),...]。返回 V,Q,uv,info。"""
+    holes=[(u, 坡位 v（负=后坡）, 半长, 半宽),...]。rel=(前坡, 后坡) 各是 f(u, q, 宽)→起伏高度，从造型图取的沟脊走这里。返回 V,Q,uv,info。"""
     seed=int(rng.integers(1,1<<20)) if seed is None else seed; R,F,G=[np.asarray(a,float) for a in (R,F,G)]; n=max(12,int(arclen(curve(R,step=1.0))[-1]/step)); 
     def rs(P): C=curve(P,step=.6); t=arclen(C); return np.stack([np.interp(np.linspace(0,t[-1],n),t,C[:,k]) for k in range(3)],1)
     R,F,G=rs(R),rs(F),rs(G); t=arclen(R); u=t/t[-1]; T=tangents(R); wf=np.linalg.norm(F-R,axis=1); wg=np.linalg.norm(G-R,axis=1)
@@ -114,12 +114,12 @@ def gable(R,F,G,rng,step=.9,res=.55,bulge=(.10,.10),th=1.3,lam=(7.5,3.4,1.5),amp
         ed=np.clip((1-q)[None]*w[:,None]/1.6,0,1); fb=sum(A*fibre(X,tt,l,seed+sd+i*17,run=34,warp=.18) for i,(l,A) in enumerate(zip(lam,amp))); st=np.zeros_like(X)
         for k in range(streak):      # 几条顺长的脊，像拉丝
             q0=rng.uniform(.15,.85); u0=rng.uniform(-.1,.45); ln=rng.uniform(.3,.7); c=q0+.10*np.sin(u*5+k); a=np.clip((u-u0)/.08,0,1)*np.clip((u0+ln-u)/.2,0,1); st+=a[:,None]*.75*np.exp(-((q[None]-c[:,None])*w[:,None]/.75)**2)
-        hh=(st-fb*ed+(vnoise(X/8,tt/40,seed+sd+5)-.5)*1.0*np.clip(w/8,0,1)[:,None]); ridge=rid*np.exp(-(X/1.1)**2)*np.clip(w/5,.2,1)[:,None]; tk=(th*(1-.72*q)[None]+.12)*np.clip(w/6,.25,1)[:,None]; hd=np.full_like(X,9.)
+        hh=(st-fb*ed+(vnoise(X/8,tt/40,seed+sd+5)-.5)*1.0*np.clip(w/8,0,1)[:,None]); rf=rel[1 if sd else 0]; hh=hh if rf is None else hh+rf(u,q,w)*np.clip((1-q)[None]*w[:,None]/1.1,0,1)**.7*np.clip(w/5,.12,1)[:,None]; ridge=rid*np.exp(-(X/1.1)**2)*np.clip(w/5,.2,1)[:,None]; tk=((th(u) if callable(th) else np.full(n,th))[:,None]*(1-.72*q)[None]+.12)*np.clip(w/6,.25,1)[:,None]; hd=np.full_like(X,9.)
         for hu,hv,hl,hw in holes:
             if (hv<0)!=(sd>0): continue
             k=np.argmin(np.abs(u-hu)); a=(tt-t[k])/hl; b=(X-abs(hv)*w[k])/np.maximum(hw*np.sqrt(np.clip(1-a*a,.04,1)),.2); hd=np.minimum(hd,(np.sqrt(a*a*.6+b*b)-1)*hw*.9+(vnoise(X/2.6,tt/4,seed+9)-.5)*.7)
-        k=np.clip(hd/2,0,1)**.55; return P+nn[:,None]*((hh*.9+ridge)*k)[...,None],P-nn[:,None]*(tk*(.15+.85*k))[...,None],hd<0
-    Fo,Fi,hf=slope(F,wf,0,bulge[0],ja); Go,Gi,hg=slope(G,wg,500,bulge[1],jb); O=np.concatenate([Go[:,::-1],Fo[:,1:]],1); I=np.concatenate([Gi[:,::-1],Fi[:,1:]],1); O[:,m]=(Go[:,0]+Fo[:,0])/2; I[:,m]=(Gi[:,0]+Fi[:,0])/2-up*th*.4; M=2*m; ring=np.concatenate([O,I[:,::-1]],1); nr=2*(M+1); V=ring.reshape(-1,3); Q=grid_quads(n,nr); gone=np.concatenate([hg[:,::-1],hf[:,1:]],1)
+        k=np.clip(hd/2,0,1)**.55; o=(hh*.9+ridge)*k; return P+nn[:,None]*o[...,None],P+nn[:,None]*(np.minimum(o,0)-tk*(.15+.85*k))[...,None],hd<0
+    Fo,Fi,hf=slope(F,wf,0,bulge[0],ja); Go,Gi,hg=slope(G,wg,500,bulge[1],jb); O=np.concatenate([Go[:,::-1],Fo[:,1:]],1); I=np.concatenate([Gi[:,::-1],Fi[:,1:]],1); O[:,m]=(Go[:,0]+Fo[:,0])/2; I[:,m]=(Gi[:,0]+Fi[:,0])/2-up*((th(u) if callable(th) else np.full(n,th))*.4)[:,None]; M=2*m; ring=np.concatenate([O,I[:,::-1]],1); nr=2*(M+1); V=ring.reshape(-1,3); Q=grid_quads(n,nr); gone=np.concatenate([hg[:,::-1],hf[:,1:]],1)
     if gone.any(): Q=punch(gone[:-1,:-1]&gone[1:,:-1]&gone[:-1,1:]&gone[1:,1:],n,nr,M,Q)
     k=len(V); V=np.vstack([V,ring[0].mean(0),ring[-1].mean(0)+T[-1]*.6]); j=np.arange(nr); b=(j+1)%nr; Q=np.vstack([Q,np.stack([b,j,np.full(nr,k),np.full(nr,k)],1),np.stack([j+(n-1)*nr,b+(n-1)*nr,np.full(nr,k+1),np.full(nr,k+1)],1)]).astype(np.int32)
     c=V.mean(0); p=[V[Q[:,i]]-c for i in range(4)]

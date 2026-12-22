@@ -156,6 +156,9 @@ def smooth(V,Q,it=1,lam=0.5,w=None):
         S=np.stack([np.bincount(E[:,0],V[E[:,1],k],n)+np.bincount(E[:,1],V[E[:,0],k],n) for k in range(3)],1)/deg[:,None]; d=(S-V)*lam
         V+= d if w is None else d*w[:,None]
     return V.astype(np.float32)
+def smoothc(V,Q,it=1,lam=0.5):
+    """smooth 的 C 版，几百万点的整只用。"""
+    V=np.array(V,np.float32,order='C'); Q=np.ascontiguousarray(Q,np.int32); L.lap_smooth(_p(V),len(V),_p(Q),len(Q),int(it),C.c_float(lam)); return V
 def fib_dirs(n,seed=0):
     i=np.arange(n)+.5; z=1-2*i/n; ph=np.pi*(1+5**.5)*i+seed; r=np.sqrt(1-z*z); return np.stack([r*np.cos(ph),r*np.sin(ph),z],1).astype(np.float32)
 def ao(V,Q,N=None,dirs=64,res=1400,bias=0.8):

@@ -255,3 +255,14 @@ void soft_shadow(const float*V,int nv,const int*Q,int nq,const float*P,int np,co
       for(int j=0;j<2;j++)for(int g=0;g<2;g++){ int X=ix+g,Y=iy+j; if(X<0)X=0; if(X>=R)X=R-1; if(Y<0)Y=0; if(Y>=R)Y=R-1; if(z<Z[(long)Y*R+X])s+=(g?fx:1-fx)*(j?fy:1-fy); }
       out[i]+=s/nd; } }
   free(S);free(Z); }
+
+// 拉普拉斯平滑：x、y、z 各占一个线程
+void lap_smooth(float*V,int nv,const int*Q,int nq,int it,float lam){
+  float*dg=calloc(nv,4); for(long i=0;i<4L*nq;i++) dg[Q[i]]+=2;
+  #pragma omp parallel for num_threads(3)
+  for(int k=0;k<3;k++){ float*S=malloc(4L*nv);
+    for(int t=0;t<it;t++){ memset(S,0,4L*nv);
+      for(long f=0;f<nq;f++){ const int*q=Q+4*f; float a=V[3L*q[0]+k],b=V[3L*q[1]+k],c=V[3L*q[2]+k],d=V[3L*q[3]+k]; S[q[0]]+=b+d; S[q[1]]+=a+c; S[q[2]]+=b+d; S[q[3]]+=a+c; }
+      for(int i=0;i<nv;i++) if(dg[i]>0) V[3L*i+k]+=(S[i]/dg[i]-V[3L*i+k])*lam; }
+    free(S); }
+  free(dg); }
