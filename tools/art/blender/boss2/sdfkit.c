@@ -238,3 +238,20 @@ void vertex_ao(const float*V,const float*Nn,int nv,const int*Q,int nq,const floa
       float ox=(Nn[3*i]*ux+Nn[3*i+1]*uy+Nn[3*i+2]*uz)*bias*sc,oy=(Nn[3*i]*vx+Nn[3*i+1]*vy+Nn[3*i+2]*vz)*bias*sc; float zz=S[3*i+2]-cs*bias-bias*0.5f; int ix=(int)(px+ox),iy=(int)(py+oy); if(ix<0||iy<0||ix>=R||iy>=R){sw[i]+=cs;sv[i]+=cs;continue;}
       sw[i]+=cs; if(zz<=Z[(long)iy*R+ix]+1.0f/sc)sv[i]+=cs; } }
   for(int i=0;i<nv;i++)out[i]=sw[i]>0?(float)(sv[i]/sw[i]):0; free(S);free(Z);free(sw);free(sv); }
+
+// 面光软阴影：对 nd 个抖动过的方向各打一张深度图（只盖住要着色的点，分辨率跟着机位走），P 各点双线性比深度后取平均
+void soft_shadow(const float*V,int nv,const int*Q,int nq,const float*P,int np,const float*D,int nd,int R,float kmax,float bias,float*out){
+  float*S=malloc(12L*nv),*Z=malloc(4L*R*R); for(int i=0;i<np;i++)out[i]=0;
+  for(int d=0;d<nd;d++){ float dx=D[3*d],dy=D[3*d+1],dz=D[3*d+2]; float ux,uy,uz; if(fabsf(dz)<0.9f){ux=-dy;uy=dx;uz=0;}else{ux=0;uy=-dz;uz=dy;} float l=sqrtf(ux*ux+uy*uy+uz*uz);ux/=l;uy/=l;uz/=l; float vx=dy*uz-dz*uy,vy=dz*ux-dx*uz,vz=dx*uy-dy*ux;
+    float x0=1e30f,x1=-1e30f,y0=1e30f,y1=-1e30f;
+    #pragma omp parallel for reduction(min:x0,y0) reduction(max:x1,y1)
+    for(int i=0;i<np;i++){ const float*p=P+3*i; float a=p[0]*ux+p[1]*uy+p[2]*uz,b=p[0]*vx+p[1]*vy+p[2]*vz; if(a<x0)x0=a; if(a>x1)x1=a; if(b<y0)y0=b; if(b>y1)y1=b; }
+    float ext=fmaxf(x1-x0,y1-y0)+4; float k=(R-4)/ext; if(k>kmax)k=kmax; float cx=(x0+x1)/2,cy=(y0+y1)/2;
+    #pragma omp parallel for
+    for(int i=0;i<nv;i++){ float x=V[3*i],y=V[3*i+1],z=V[3*i+2]; S[3*i]=(x*ux+y*uy+z*uz-cx)*k+R/2.0f; S[3*i+1]=(x*vx+y*vy+z*vz-cy)*k+R/2.0f; S[3*i+2]=-(x*dx+y*dy+z*dz); }
+    raster(S,nv,Q,nq,R,R,Z,0,0);
+    #pragma omp parallel for
+    for(int i=0;i<np;i++){ const float*p=P+3*i; float a=(p[0]*ux+p[1]*uy+p[2]*uz-cx)*k+R/2.0f-.5f,b=(p[0]*vx+p[1]*vy+p[2]*vz-cy)*k+R/2.0f-.5f,z=-(p[0]*dx+p[1]*dy+p[2]*dz)-bias; int ix=(int)floorf(a),iy=(int)floorf(b); float fx=a-ix,fy=b-iy,s=0;
+      for(int j=0;j<2;j++)for(int g=0;g<2;g++){ int X=ix+g,Y=iy+j; if(X<0)X=0; if(X>=R)X=R-1; if(Y<0)Y=0; if(Y>=R)Y=R-1; if(z<Z[(long)Y*R+X])s+=(g?fx:1-fx)*(j?fy:1-fy); }
+      out[i]+=s/nd; } }
+  free(S);free(Z); }

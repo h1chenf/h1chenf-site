@@ -29,26 +29,29 @@ def body(h):
     hip=lambda V: ramp(py(V),384,394)*ramp(py(V),470,458)
     spn=lambda V: ramp(py(V),232,240)*ramp(py(V),380,350)*ramp(V[:,1],10,18)*ramp(np.abs(V[:,0]),46-.18*(py(V)-240),36-.18*(py(V)-240))
     finish('body',f,h,[(['torso'],'body','line',.8,lambda V,M:ramp(py(V),296,306)*(1-hip(V))*(1-spn(V)))],lo=(-125,-70,0.02),hi=(125,70,fz(150)),bag=C,bagmat=bm)
+def half(bag,s):
+    """左右都在一个 Bag 里时取一侧。"""
+    v,q,u=bag.get(); q=q[(v[q[:,0],0]>0)==(s>0)]; k,r=np.unique(q,return_inverse=True); return v[k],r.reshape(-1,4).astype(np.int32),u[k]
 def arms(h):
     from hands import hand, sheaths; from gaunt import gauntlet; from shards import Bag
+    ST,BO=gauntlet(np.random.default_rng(31))
     for s,n in ((1,'arm_L'),(-1,'arm_R')):
-        f=Field(); arm_base(f,s<0,0); b=f.copy(); f.mark(); rng=np.random.default_rng(21+s)
-        hand(f,s,rng); lo,hi=f.bounds(); B,BB=gauntlet(s,rng); BB.add(*sheaths(s,rng).get()); C=Bag(); v,q,u=B.get(); C.add(v,q,u); n1=len(v); v,q,u=BB.get(); C.add(v,q,u); finish(n,f,h,[(['arm'],'arm','line',1.0,lambda V,M:np.clip((V[:,2]-fz(490))/10,0,1))],bag=C,bagmat=np.r_[np.full(n1,1),np.full(len(v),2)])
+        f=Field(); arm_base(f,s<0,0); f.mark(); rng=np.random.default_rng(21+s); hand(f,s,rng); lo,hi=f.bounds(); C=Bag(); a=half(ST,s); C.add(*a); C.add(*half(BO,s)); C.add(*sheaths(s,rng).get()); v=C.n; finish(n,f,h,None,bag=C,bagmat=np.r_[np.full(len(a[0]),1),np.full(v-len(a[0]),2)])
 def param(n,bag,mat,extra=()):
     """纯参数网格的部件；extra=[(V,Q,材质号),...]。"""
     v,q,u=bag.get(); Vs,Qs,Ms,o=[v],[q],[np.full(len(v),mat)],len(v)
     for a,b,m in extra: Vs.append(np.asarray(a,np.float32)); Qs.append(b+o); Ms.append(np.full(len(a),m)); o+=len(a)
     V,Q,m=np.vstack(Vs),np.vstack(Qs).astype(np.int32),np.concatenate(Ms); M=np.zeros((len(V),7),np.float32); M[np.arange(len(V)),m]=1; save(n,V,Q,M,dict(L=np.zeros(len(V),np.float32)))
 def crown_(h):
-    from crown import shell,spikes,skull; from veil import temple
-    rng=np.random.default_rng(11); B=spikes(rng); B.add(*shell(rng)); B.add(*temple(np.random.default_rng(9)).get()); a,b=skull().mesh(.9); param('crown',B,2,[(a,b,4)])
+    from crown import crown,skull; from veil import temple
+    V,Q,B=crown(np.random.default_rng(11),min(h,.45)); B.add(V,Q); B.add(*temple(np.random.default_rng(9)).get()); a,b=skull().mesh(.9); param('crown',B,2,[(a,b,4)])
 def veil_(h):
     from veil import veil
     param('veil',veil(np.random.default_rng(7)),5)
 def wings(h):
-    from wings import core,feathers,net
+    from wings import core,wing; from shards import Bag
     for s,n in ((1,'wing_L'),(-1,'wing_R')):
-        f=Field(); rng=np.random.default_rng(5+(s<0)); core(f,s,rng); B,_=feathers(s,rng); B.add(*net(s,rng,min(h,.55))); finish(n,f,h,bag=B)
+        f=Field(); core(f,s,None); V,Q=wing(s,np.random.default_rng(5+(s<0)),min(h,.5)); a,b=f.mesh(.9); B=Bag(); B.add(V,Q); param(n,B,2,[(a,b,4)])
 def cape_(h):
     from cape import panel,tails
     for (V,Q),n in zip([panel(1,seed=0.),panel(-1,seed=1.3)]+tails(),('cape_L','cape_R','tail_a','tail_b')): M=np.zeros((len(V),7)); M[:,6]=1; save(n,V,Q,M,dict(L=np.zeros(len(V))))

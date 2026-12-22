@@ -163,6 +163,13 @@ def ao(V,Q,N=None,dirs=64,res=1400,bias=0.8):
     L.vertex_ao(_p(V),_p(N),len(V),_p(Q),len(Q),_p(D),dirs,res,C.c_float(bias),_p(out)); return out
 
 # ---------- 预览 ----------
+def soft_shadow(V,Q,P,dirs,res=1400,kmax=4.0,bias=1.4):
+    """P 各点朝 dirs 各方向（从物体指向灯）的平均可见度。"""
+    V=np.ascontiguousarray(V,np.float32); P=np.ascontiguousarray(P,np.float32); Q=np.ascontiguousarray(Q,np.int32); D=np.ascontiguousarray(dirs,np.float32); out=np.empty(len(P),np.float32)
+    L.soft_shadow(_p(V),len(V),_p(Q),len(Q),_p(P),len(P),_p(D),len(D),res,C.c_float(kmax),C.c_float(bias),_p(out)); return out
+def raster(S,Q,Z,T,B):
+    """S 屏幕坐标 (x,y,深度)；写入深度、三角号、重心坐标。"""
+    h,w=Z.shape; L.raster(_p(np.ascontiguousarray(S,np.float32)),len(S),_p(np.ascontiguousarray(Q,np.int32)),len(Q),w,h,_p(Z),_p(T),_p(B))
 VIEWS={'front':0,'side':90,'back':180,'q':38,'bq':142}  # yaw：side=从角色左侧看（脸朝画面左）
 class Shot:
     """yaw=0 正面，90=从角色左侧看（脸朝画面左）。cx,cz 画面中心（世界坐标），scale=每单位像素。"""
