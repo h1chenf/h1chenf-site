@@ -18,14 +18,12 @@ extends RefCounted
 ##   exits          出口：主角往 dir 方向（1 右、-1 左）走过 x → 换到 to 房间
 ##   want           房间里要生的东西（现在只有落壁影）
 ##   oil            12-17：这个房间是油画画面（1920×1080 原生，oil/oil_room.gd），不是像素画面；oil_x0 = 那一屏左边在世界的 x
-##   prefetch       出口离多远就开始在后台解下一个房间的图（不写 = PREFETCH_DIST）；油画房间的图大，提早解
 ## 灯（level.gd LAMPS）和地面折线（GROUND）按房间的 x 范围自动分，不用在这里写。
 
 const OilRoom: GDScript = preload("res://oil/oil_room.gd")
 
 const START: String = "kaichang"
 const RESPAWN_ROOM: String = "kaichang"      # 灰盒里死了从台阶口（Level.RESPAWN，崖边路上）重来 = 回到开场房间，再走下台阶进崖脚房间
-const PREFETCH_DIST: float = 240.0           # 离出口这么近（约三分之一屏）就在后台先解下一个房间的图
 
 const ROOMS: Dictionary = {
 	"kaichang": {
@@ -47,7 +45,7 @@ const ROOMS: Dictionary = {
 		"layers": ["road_back", "hill_back", "road_front"],
 		"strips": true,
 		"exits": [{"x": 3335.0, "dir": -1, "to": "kaichang"},     # 走回台阶顶、从画面左边出去
-			{"x": 4702.0, "dir": 1, "to": "canting", "prefetch": 700.0}],   # 12-17 往右走出画面 → 残亭（油画）
+			{"x": 4702.0, "dir": 1, "to": "canting"}],   # 12-17 往右走出画面 → 残亭（油画）
 		"want": ["luobiying"],
 	},
 	# 12-17：残亭（崖边路破檐下，濡墨鹤）。这一屏是油画画面（参考图 B1），画面全在 oil/oil_room.gd；
@@ -74,7 +72,7 @@ static func scene_path(id: String) -> String:
 	return "res://rooms/%s.tscn" % id
 
 
-## 这个房间要用到的全部图（给 art_cache.gd 预读和清理用）。
+## 这个房间要用到的全部图。图都要登记在这里：main.gd 照着它在黑场里一次送上显存，漏掉的会在头一次画的时候现读，画面顿一下。
 static func art_of(id: String) -> PackedStringArray:
 	var d: Dictionary = ROOMS[id]
 	if bool(d.get("oil", false)):

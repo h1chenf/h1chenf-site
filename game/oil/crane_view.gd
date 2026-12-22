@@ -2,7 +2,7 @@ extends Node2D
 ## 濡墨鹤的画面（12-17）：照 oil/crane.gd 现在的动作、第几帧、朝向、位置，把烘好的图集画到油画那层。
 ##   本体：crane_figure.gdshader（墨剪影 + 干笔吃边 + 雾边，和原来那张静止的鹤同一套参数）；挨刀提亮一下；
 ##         檐口线以上不画（悬针倒挂时身子藏进檐影，只垂下颈和喙）；死后从上往下化成墨，脚下洇开一摊。
-##   倒影：crane_reflect.gdshader（同 reflect.gdshader，只是透明度要从图集的编码里拆出来）。
+##   倒影：crane_reflect.gdshader（同主角的 hero_reflect.gdshader，只是透明度要从图集的编码里拆出来）。
 ##   地上的墨：ink_stain.gdshader（贴地的四边形，边是笔触噪声，不是正圆）：滴墨落点、急啄扎地、落墨炸开、拖笔的墨痕、死后那一摊。
 ##   飞起来的墨点、水花：一粒粒带拖尾的墨珠（顺着速度拉长），落地变成小墨渍。
 ##   金芒（点墨出手前喙尖一点，能架的预警，docs/08 vfx_parry_gold）、斩颈刀光（一道月牙，vfx_blade_edge）。
@@ -35,6 +35,7 @@ var _trail_on: bool = false
 var _trail_last: float = 0.0
 var _pool: Dictionary = {}                  # 死后那一摊
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var ink: RefCounted = preload("res://feel/ink.gd").new()      # 12-22 新手感：顺着刀甩出去的墨丝
 
 
 func _ready() -> void:
@@ -77,9 +78,6 @@ func _ready() -> void:
 	add_child(body)
 	front = Node2D.new()
 	front.draw.connect(_draw_front)
-	# 21 段的图集在进门的雨雾里一次传上显存（art_cache 在门口已经在后台解好），打起来换动作不卡
-	for c: String in crane.D.get("clips", {}):
-		ArtCache.tex("oil/art/crane/" + c)
 
 
 ## 油画米 → 屏幕
@@ -111,6 +109,9 @@ func layout(clip_y: float) -> void:
 	var cs: float = _ppm / float(crane.D["px_per_m"])
 	var sx: float = -float(crane.facing)
 	var root: Vector2 = _s(crane.oil_x(), 0.0) + Vector2(sin(room.clock * 75.0) * 0.03 * _ppm * crane.wobble, 0.0)     # 挨刀抖一下
+	root.x += float(crane.body.jolt) * _ppm      # 12-22 新手感：停顿里左右颤、被打歪
+	body.rotation = float(crane.body.lean)
+	refl.rotation = -float(crane.body.lean)
 	body.region_rect = rect
 	body.offset = Vector2(-float(o[0]), -float(o[1]))
 	body.position = root
@@ -140,6 +141,7 @@ func _process(delta: float) -> void:
 	for e: Dictionary in crane.fxq:
 		_spawn(e)
 	crane.fxq.clear()
+	_dots(ink.tick(delta))
 	# 拖笔：喙尖贴地划过的地方一段段留下墨痕（每走 0.12 米一块拉长的墨渍）
 	if _trail_on:
 		var tx: float = crane.kp("tip").x
@@ -236,6 +238,8 @@ func _spawn(e: Dictionary) -> void:
 			_burst(x, 0.02, 10, 1.6, false, 0.0, 0.6, 0.014)
 		"hit":
 			_burst(x, z, 9, 2.2, true, d * 0.8, 0.7, 0.016)
+		"slice":
+			_slice(e)                         # 12-22 新手感：墨顺着刀走的方向甩
 		"cut":
 			_cuts.append({"x": x, "z": z, "d": d if d != 0.0 else 1.0, "age": 0.0})
 			_burst(x, z, 22, 3.4, true, d * 0.7, 0.8, 0.02)
@@ -243,8 +247,26 @@ func _spawn(e: Dictionary) -> void:
 
 # ---------------- 画 ----------------
 
+## 12-22 新手感：一刀甩出去的墨（feel/ink.gd）。p = 1 轻刀、2 重刀、3 砍死；(vx, vz) 是刀走的方向。
+func _slice(e: Dictionary) -> void:
+	_dots(ink.throw(Vector2(float(e["x"]), float(e["z"])), Vector2(float(e["vx"]), float(e["vz"])), int(e["p"])))
+	if int(e["p"]) >= 2:                  # 重刀：地上再甩一道
+		for i: int in range(3 if int(e["p"]) == 2 else 5):
+			_stain(float(e["x"]) + signf(float(e["vx"])) * (0.4 + 0.42 * i + _rng.randf_range(-0.1, 0.1)), 0.24 - 0.03 * i, 0.07, 0.8, 4.0)
+
+
+func _dots(list: Array) -> void:
+	for q: Array in list:
+		_parts.append({"x": q[0].x, "z": maxf(q[0].y, 0.02), "vx": q[1].x, "vz": q[1].y, "life": q[3], "r": q[2], "ink": true})
+
+
 ## 地上的墨：每块一个贴地的四边形（四角按地面投影），参数借顶点颜色传给 ink_stain.gdshader。
 func _draw_stains() -> void:
+	if _stains.is_empty():
+		# 还没有墨的时候画一粒看不见的：显卡头一次用一个着色器要现编译，让它在进门的雨雾里编好，不等到见血那一下
+		var no: Color = Color(0.0, 0.0, 0.0, 0.0)
+		stains.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(2, 0), Vector2(2, 2), Vector2(0, 2)]), PackedColorArray([no, no, no, no]),
+			PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]))
 	for s: Dictionary in _stains:
 		var x: float = float(s["x"])
 		var w: float = float(s["w"])
@@ -284,6 +306,7 @@ func _bead(p: Vector2, v: Vector2, r: float, col: Color) -> void:
 
 
 func _draw_front() -> void:
+	ink.draw(front, func(q: Vector2) -> Vector2: return _s(q.x, q.y), _ppm, Color(INK, 0.95))
 	for p: Dictionary in _parts:
 		var col: Color = INK if p["ink"] else WATER
 		col.a = 0.95 if p["ink"] else 0.6

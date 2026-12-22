@@ -12,8 +12,8 @@ const OilRoom: GDScript = preload("res://oil/oil_room.gd")
 var def: Dictionary
 var level: Node2D
 var enemy: Node2D = null
-var oil: Node3D = null
-var foes: Array = []                # 12-17 除了 enemy 以外，这个房间里别的敌人（油画房间的洇影批量）              # 12-17：油画房间（残亭）的画面；像素房间是 null
+var oil: Node3D = null              # 12-17：油画房间（残亭）的画面；像素房间是 null
+var foes: Array = []                # 12-17 除了 enemy 以外，这个房间里别的敌人（油画房间的洇影批量）
 var cam_min: float
 var cam_max: float
 
@@ -63,11 +63,3 @@ func exit_at(px: float) -> Dictionary:
 		if (d > 0 and px >= float(ex["x"])) or (d < 0 and px <= float(ex["x"])):
 			return ex
 	return {}
-
-
-## 离哪个出口够近（rooms.gd PREFETCH_DIST，预读用）：返回目标房间名，没有就是 ""。
-func near_exit(px: float) -> String:
-	for ex: Dictionary in def["exits"]:
-		if absf(px - float(ex["x"])) < float(ex.get("prefetch", Rooms.PREFETCH_DIST)):
-			return str(ex["to"])
-	return ""

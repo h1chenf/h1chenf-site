@@ -79,7 +79,7 @@ func _event(n: String) -> void:
 # ---------------- 挨打 ----------------
 
 func _damage_mult() -> float:
-	return fan_mult if state == "fan" or state == "fan_hold" else 1.0
+	return fan_mult if (state == "fan" or state == "fan_hold") and not (Feel.on and body.broken > 0.0) else 1.0
 
 
 ## 精英：出招、冲、转场、侧翻时霸体；只在待机 / 划水时挨刀才颠一下（还有冷却）
@@ -91,6 +91,19 @@ func _on_hit(_dir: int, _crit: bool) -> void:
 	_flinch_cd = flinch_cd_time
 	_commit_partial()
 	_play("hit", "hit")
+
+
+## 12-22 新手感：失衡攒满，船也是侧翻瘫在墨里（和断缆同一段动作）
+func _on_break() -> void:
+	taut_t = -1.0
+	_fan_t = 0.0
+	_play("fan", "fan")
+	body.broken = fan_time
+
+
+func _feel_parried(by: Node) -> void:
+	taut_t = -1.0
+	super._feel_parried(by)
 
 
 func _die(dir: int) -> void:

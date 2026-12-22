@@ -19,6 +19,9 @@ signal defeated
 
 const PX_PER_M: float = 34.285714
 const ANIM_PATH: String = "res://oil/art/crane/crane_anim.json"
+const Feel = preload("res://feel/feel.gd")       # 12-22 新手感
+const Body: GDScript = preload("res://feel/body.gd")
+const ArtCache: GDScript = preload("res://art_cache.gd")
 const PARTS: Array[String] = ["head", "neck", "leg", "body"]     # 一刀同时碰到几块时，先算前面的
 const EAVE_TIP_X: float = -0.84              # 倒挂时喙尖在鹤脚下往前多远（米，动作图朝左，poses.EAVE_TIP）
 const DROP_FALL: float = 0.72                # 悬针滴墨从檐口甩下到落地的秒数（第 1 帧甩出，约 0.81 秒落地；竖针约 1.10 秒到地）
@@ -84,6 +87,7 @@ var _xz_ready: bool = false
 var _xz_cd: float = 0.0
 var _strikes: int = 0
 var _hang_moves: int = 0
+var _wait_keep: float = 0.0                  # 12-22 被打僵之前还要等多久出招
 var _aim_px0: float = 0.0                    # 这一啄开始时鹤脚下在哪（像素）
 var _aim_dx: float = 0.0                     # 这一啄要在缩进檐影时挪多少（像素）：喙尖正对着滴墨落点
 var _fx_serial: int = 0
@@ -92,6 +96,7 @@ var _stagger_immune: float = 0.0
 var _last_pick: String = ""
 var _repeat: int = 0
 var _walk_goal: int = 0                      # 还要走几步（一步 = walk 一个循环）
+var body: RefCounted = Body.new(Feel.tier_of("crane"))     # 12-22 挨打的身体：精英，轻刀只颤，重刀在它待机时才僵一下
 
 
 class Part extends Node2D:
@@ -120,13 +125,16 @@ class Part extends Node2D:
 	func is_dead() -> bool:
 		return crane.is_dead()
 
+	func feel_body() -> RefCounted:
+		return crane.body
+
 
 func _init() -> void:
+	body.own_break = true                    # 失衡用它自己的（砍腿 → 跪折 → 斩颈）
+	body.lean_max = deg_to_rad(1.6)
 	# 动作表在 new() 时就读好：oil_room 搭画面（crane_view）时要用，那时鹤还没进场景树
-	var v: Variant = JSON.parse_string(FileAccess.get_file_as_string(ANIM_PATH))
-	if v is Dictionary:
-		D = v
-	else:
+	D = ArtCache.table(ANIM_PATH)
+	if D.is_empty():
 		push_error("缺 %s，请检查工程是否完整" % ANIM_PATH)
 
 
@@ -145,12 +153,7 @@ func _ready() -> void:
 
 
 static func clip_names() -> PackedStringArray:
-	var v: Variant = JSON.parse_string(FileAccess.get_file_as_string(ANIM_PATH))
-	var out: PackedStringArray = PackedStringArray()
-	if v is Dictionary:
-		for k: String in (v as Dictionary)["clips"]:
-			out.append(k)
-	return out
+	return PackedStringArray((ArtCache.table(ANIM_PATH).get("clips", {}) as Dictionary).keys())
 
 
 # ---------------- 接口（player.gd / main.gd / selftest 用） ----------------
@@ -331,7 +334,28 @@ func _event(n: String) -> void:
 
 # ---------------- 主循环 ----------------
 
+## 12-22 新手感：重刀把待机的鹤打僵 0.3 秒。返回 true = 这一帧到此为止（停顿、僵直里动作和想法都不走）
+func _feel_step(delta: float) -> bool:
+	if body.tick(delta):
+		flash = maxf(flash - delta, 0.0)
+		return true
+	if body.phase != "stun":
+		return false
+	_clock += delta
+	flash = maxf(flash - delta, 0.0)
+	var n: int = int(_clip().get("n", 1))
+	frame = mini(1 + int(body.k() * float(n - 1)), n - 1)
+	t = float(frame) / float(_clip().get("fps", 12.0))
+	if str(body.step(delta)) == "end":
+		_on_end()
+		_wait_t = minf(_wait_t, _wait_keep)
+	position = Vector2(px, ground_y)
+	return true
+
+
 func _physics_process(delta: float) -> void:
+	if Feel.on and _feel_step(delta):
+		return
 	_clock += delta
 	flash = maxf(flash - delta, 0.0)
 	wobble = maxf(wobble - delta * 3.5, 0.0)
@@ -649,11 +673,12 @@ func _hit_part(part: String, dmg: float, dir: int, crit: bool) -> void:
 		mult = kneel_mult
 	hp -= dmg * mult
 	last_hit = {"part": part, "dmg": dmg, "mult": mult}
-	flash = 0.09
-	wobble = 1.0
+	flash = 0.055 if Feel.on else 0.09
+	wobble = 0.0 if Feel.on else 1.0         # 12-22 新手感的颤在 body.jolt 里
 	var r: Rect2 = _part_rect(part)
 	var c: Vector2 = r.get_center()
-	_fx("hit", Vector2((c.x - X0_PX) / PX_PER_M - 9.4, (ground_y - c.y) / PX_PER_M), float(dir))
+	if not Feel.on:                          # 12-22 新手感的墨顺着刀甩（feel/impact.gd 发 slice）
+		_fx("hit", Vector2((c.x - X0_PX) / PX_PER_M - 9.4, (ground_y - c.y) / PX_PER_M), float(dir))
 	if phase == 1 and hp <= max_hp * phase2_at:
 		phase = 2
 		_xz_ready = true
@@ -679,6 +704,13 @@ func _hit_part(part: String, dmg: float, dir: int, crit: bool) -> void:
 	if state == "idle" and (_pend_kneel or _pend_hebu):
 		_try_pending()
 		return
+	if Feel.on:
+		var wait: float = _wait_t if state == "idle" else 0.2
+		wobble = 0.0
+		if int(body.struck(dir, state != "idle" and state != "wait")) == Body.STAGGER and not _pend_kneel:
+			_play("hit", "hit")
+			_wait_keep = maxf(wait, 0.0)
+		return
 	if (state == "idle" or state == "wait") and _flinch_cd <= 0.0 and not _pend_kneel:
 		_flinch_cd = 1.1
 		_play("hit", "hit")
@@ -691,7 +723,10 @@ func _execute(dir: int) -> void:
 	executable = false
 	_play("death", "death")
 	_fx("cut", (kp("neck_base") + kp("head")) * 0.5, float(dir))
+	if Feel.on:
+		body.phase = ""
 	if fx:
-		fx.hitstop(0.16)
+		if not Feel.on:
+			fx.hitstop(0.16)                 # 12-22 新手感里停顿归 feel/strike.gd
 		fx.slowmo(0.3, 0.7)
 		fx.shake(5.0)

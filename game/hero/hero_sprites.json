@@ -8,16 +8,15 @@
   "G": "blade",
   "B": "blade_edge"
  },
- "fx": "hero_fx.png：刀光，和颜色图同一套格子；R = 85 / 170 / 255 三档亮度，B = 255 是墨（刀谱九招才有），A = 有没有",
  "fps": 12,
  "anims": {
   "idle": {
    "row_y": 0,
-   "frame_w": 192,
-   "frame_h": 128,
+   "frame_w": 43,
+   "frame_h": 64,
    "origin": [
-    80,
-    118
+    10,
+    62
    ],
    "frames": 16,
    "loop": true,
@@ -40,338 +39,16 @@
     0,
     0,
     0
-   ]
-  },
-  "walk": {
-   "row_y": 128,
-   "frame_w": 192,
-   "frame_h": 128,
-   "origin": [
-    80,
-    118
    ],
-   "frames": 10,
-   "loop": true,
-   "fps": 12,
-   "events": {},
-   "root_px": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
-   ]
-  },
-  "run": {
-   "row_y": 256,
-   "frame_w": 192,
-   "frame_h": 128,
-   "origin": [
-    80,
-    118
-   ],
-   "frames": 8,
-   "loop": true,
-   "fps": 12,
-   "events": {},
-   "root_px": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
-   ]
-  },
-  "jump_up": {
-   "row_y": 384,
-   "frame_w": 192,
-   "frame_h": 128,
-   "origin": [
-    80,
-    118
-   ],
-   "frames": 3,
-   "loop": false,
-   "fps": 12,
-   "events": {},
-   "root_px": [
-    0,
-    0,
-    0
-   ]
-  },
-  "jump_top": {
-   "row_y": 512,
-   "frame_w": 192,
-   "frame_h": 128,
-   "origin": [
-    80,
-    118
-   ],
-   "frames": 2,
-   "loop": false,
-   "fps": 12,
-   "events": {},
-   "root_px": [
-    0,
-    0
-   ]
-  },
-  "fall": {
-   "row_y": 640,
-   "frame_w": 192,
-   "frame_h": 128,
-   "origin": [
-    80,
-    118
-   ],
-   "frames": 2,
-   "loop": true,
-   "fps": 12,
-   "events": {},
-   "root_px": [
-    0,
-    0
-   ]
-  },
-  "land": {
-   "row_y": 768,
-   "frame_w": 192,
-   "frame_h": 128,
-   "origin": [
-    80,
-    118
-   ],
-   "frames": 3,
-   "loop": false,
-   "fps": 12,
-   "events": {},
-   "root_px": [
-    0,
-    0,
-    0
-   ]
-  },
-  "attack1": {
-   "row_y": 896,
-   "frame_w": 192,
-   "frame_h": 128,
-   "origin": [
-    80,
-    118
-   ],
-   "frames": 8,
-   "loop": false,
-   "fps": 12,
-   "events": {
-    "hit": [
-     2
-    ],
-    "flash": [
-     2
-    ],
-    "slash": [
-     2,
-     3
-    ]
-   },
-   "root_px": [
-    -2,
-    3,
-    9,
-    10,
-    9,
-    7,
-    3,
-    0
-   ]
-  },
-  "attack2": {
-   "row_y": 1024,
-   "frame_w": 192,
-   "frame_h": 128,
-   "origin": [
-    80,
-    118
-   ],
-   "frames": 8,
-   "loop": false,
-   "fps": 12,
-   "events": {
-    "hit": [
-     2
-    ],
-    "flash": [
-     2
-    ],
-    "slash": [
-     2,
-     3
-    ]
-   },
-   "root_px": [
-    2,
-    5,
-    8,
-    9,
-    8,
-    6,
-    3,
-    0
-   ]
-  },
-  "attack3": {
-   "row_y": 1152,
-   "frame_w": 192,
-   "frame_h": 128,
-   "origin": [
-    80,
-    118
-   ],
-   "frames": 10,
-   "loop": false,
-   "fps": 12,
-   "events": {
-    "hit": [
-     3
-    ],
-    "flash": [
-     3,
-     4
-    ],
-    "slash": [
-     3
-    ]
-   },
-   "root_px": [
-    -1,
-    -2,
-    4,
-    13,
-    14,
-    14,
-    14,
-    9,
-    3,
-    0
-   ]
-  },
-  "thrust": {
-   "row_y": 1280,
-   "frame_w": 192,
-   "frame_h": 128,
-   "origin": [
-    80,
-    118
-   ],
-   "frames": 7,
-   "loop": false,
-   "fps": 12,
-   "events": {
-    "hit": [
-     1
-    ],
-    "flash": [
-     1
-    ]
-   },
-   "root_px": [
-    -2,
-    12,
-    14,
-    14,
-    9,
-    4,
-    0
-   ]
-  },
-  "dash": {
-   "row_y": 1408,
-   "frame_w": 192,
-   "frame_h": 128,
-   "origin": [
-    80,
-    118
-   ],
-   "frames": 6,
-   "loop": false,
-   "fps": 12,
-   "events": {},
-   "root_px": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
-   ]
-  },
-  "air_slash": {
-   "row_y": 1536,
-   "frame_w": 192,
-   "frame_h": 128,
-   "origin": [
-    80,
-    118
-   ],
-   "frames": 6,
-   "loop": false,
-   "fps": 12,
-   "events": {
-    "hit": [
-     2
-    ],
-    "slash": [
-     2
-    ]
-   },
-   "root_px": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
-   ]
-  },
-  "plunge": {
-   "row_y": 1664,
-   "frame_w": 192,
-   "frame_h": 128,
-   "origin": [
-    80,
-    118
-   ],
-   "frames": 4,
-   "loop": false,
-   "fps": 12,
-   "events": {
-    "hit": [
-     2
-    ]
-   },
-   "root_px": [
-    0,
-    0,
-    0,
-    0
-   ]
+   "cols": 16
   },
   "parry": {
-   "row_y": 1792,
-   "frame_w": 192,
-   "frame_h": 128,
+   "row_y": 64,
+   "frame_w": 63,
+   "frame_h": 85,
    "origin": [
-    80,
-    118
+    14,
+    83
    ],
    "frames": 6,
    "loop": false,
@@ -393,15 +70,16 @@
     -2,
     0,
     0
-   ]
+   ],
+   "cols": 6
   },
   "parry_break": {
-   "row_y": 1920,
-   "frame_w": 192,
-   "frame_h": 128,
+   "row_y": 149,
+   "frame_w": 79,
+   "frame_h": 87,
    "origin": [
-    80,
-    118
+    56,
+    83
    ],
    "frames": 8,
    "loop": false,
@@ -421,15 +99,16 @@
     -8,
     -9,
     -9
-   ]
+   ],
+   "cols": 8
   },
   "hurt": {
-   "row_y": 2048,
-   "frame_w": 192,
-   "frame_h": 128,
+   "row_y": 236,
+   "frame_w": 60,
+   "frame_h": 64,
    "origin": [
-    80,
-    118
+    16,
+    62
    ],
    "frames": 5,
    "loop": false,
@@ -445,15 +124,16 @@
     -3,
     -3,
     -3
-   ]
+   ],
+   "cols": 5
   },
   "window": {
-   "row_y": 2176,
-   "frame_w": 192,
-   "frame_h": 192,
+   "row_y": 300,
+   "frame_w": 121,
+   "frame_h": 127,
    "origin": [
-    64,
-    110
+    36,
+    63
    ],
    "frames": 11,
    "loop": false,
@@ -475,7 +155,8 @@
    "end_offset_px": [
     34,
     62
-   ]
+   ],
+   "cols": 8
   },
   "duanshui": {
    "frames": 45,
@@ -733,14 +414,14 @@
      -35
     ]
    },
-   "row_y": 2368,
-   "frame_w": 192,
-   "frame_h": 128,
+   "row_y": 554,
+   "frame_w": 112,
+   "frame_h": 64,
    "origin": [
-    80,
-    118
+    43,
+    62
    ],
-   "cols": 16,
+   "cols": 9,
    "flow": "12-21 连续运动层（bake_flow.py）：每帧 1–2 个 tick"
   },
   "nilin": {
@@ -1004,14 +685,14 @@
      -45
     ]
    },
-   "row_y": 2752,
-   "frame_w": 192,
-   "frame_h": 128,
+   "row_y": 874,
+   "frame_w": 114,
+   "frame_h": 78,
    "origin": [
-    80,
-    118
+    45,
+    76
    ],
-   "cols": 16,
+   "cols": 8,
    "flow": "12-21 连续运动层（bake_flow.py）：每帧 1–2 个 tick"
   },
   "zhezhu": {
@@ -1335,14 +1016,14 @@
      -1
     ]
    },
-   "row_y": 3136,
-   "frame_w": 192,
-   "frame_h": 128,
+   "row_y": 1342,
+   "frame_w": 108,
+   "frame_h": 76,
    "origin": [
-    80,
-    118
+    47,
+    74
    ],
-   "cols": 16,
+   "cols": 9,
    "flow": "12-21 连续运动层（bake_flow.py）：每帧 1–2 个 tick"
   },
   "jinghong": {
@@ -1431,13 +1112,14 @@
      -47
     ]
    },
-   "row_y": 3648,
-   "frame_w": 192,
-   "frame_h": 128,
+   "row_y": 1874,
+   "frame_w": 96,
+   "frame_h": 81,
    "origin": [
-    80,
-    118
-   ]
+    32,
+    79
+   ],
+   "cols": 10
   },
   "chuanlin": {
    "frames": 13,
@@ -1535,13 +1217,14 @@
      -24
     ]
    },
-   "row_y": 3776,
-   "frame_w": 192,
-   "frame_h": 128,
+   "row_y": 2036,
+   "frame_w": 105,
+   "frame_h": 63,
    "origin": [
-    80,
-    118
-   ]
+    32,
+    61
+   ],
+   "cols": 9
   },
   "lueying": {
    "frames": 14,
@@ -1644,13 +1327,14 @@
      -14
     ]
    },
-   "row_y": 3904,
-   "frame_w": 192,
-   "frame_h": 128,
+   "row_y": 2162,
+   "frame_w": 116,
+   "frame_h": 66,
    "origin": [
-    80,
-    118
-   ]
+    49,
+    64
+   ],
+   "cols": 8
   },
   "huima": {
    "frames": 11,
@@ -1739,13 +1423,14 @@
     ]
    },
    "turn_at": 8,
-   "row_y": 4032,
-   "frame_w": 192,
-   "frame_h": 128,
+   "row_y": 2294,
+   "frame_w": 131,
+   "frame_h": 59,
    "origin": [
-    80,
-    118
-   ]
+    67,
+    57
+   ],
+   "cols": 7
   },
   "tayun": {
    "frames": 16,
@@ -1866,13 +1551,14 @@
      -29
     ]
    },
-   "row_y": 4160,
-   "frame_w": 192,
-   "frame_h": 128,
+   "row_y": 2412,
+   "frame_w": 105,
+   "frame_h": 76,
    "origin": [
-    80,
-    118
-   ]
+    35,
+    74
+   ],
+   "cols": 9
   },
   "duanyue": {
    "frames": 14,
@@ -1975,18 +1661,19 @@
      0
     ]
    },
-   "row_y": 4288,
-   "frame_w": 192,
-   "frame_h": 128,
+   "row_y": 2564,
+   "frame_w": 104,
+   "frame_h": 76,
    "origin": [
-    80,
-    118
-   ]
+    40,
+    74
+   ],
+   "cols": 9
   }
  },
  "sheet_size": [
-  3072,
-  4416
+  1008,
+  2716
  ],
  "blade": "刀谱九招（moves_blade_anim.py）：ticks = 每帧停几个 1/60 秒；adv_px = 每帧身子相对起手位置往前多少像素（图里不带位移，游戏推节点）；blade_box = 判定帧刀光和刀身占的范围 [x0, y0, x1, y1]（相对节点）；12-21 起断水 / 逆鳞 / 折竹换成连续运动层（bake_flow.py）：每个 tick 一张图，一招占好几行，cols = 一行几帧（第 i 帧在第 i // cols 行、第 i % cols 列）"
 }

@@ -87,6 +87,28 @@ func _on_parried() -> void:
 		_flinch_cd = 1.0
 
 
+## 12-22 新手感：被架住照旧震落在地（设计稿），落地、躺着、浮回去和被重刀打落用同一套
+func _feel_parried(by: Node) -> void:
+	var dir: int = 1 if by == null or px >= (by as Node2D).position.x else -1
+	var z: float = _hang_now()
+	body.parried(by, dir)
+	body._launch(dir, 0.3, 0.9, body.air_time, 0.0)
+	_fall_from(z)
+
+
+## 12-22 新手感：死法从竿子和现在差不多高的那一张接着放（都已经断开了），已经掉在地上的不会先弹回半空
+func _die(dir: int) -> void:
+	var z: float = _hang_now()
+	super._die(dir)
+	_hang = 0.0
+	if Feel.on and state == "death":
+		for i: int in range(3, 10):
+			if absf(_mid(["death", i]) - z) < absf(_mid(["death", frame]) - z):
+				frame = i
+		t = (float(frame) + 0.5) / float(_clip()["fps"])
+		_hang = z - _mid(["death", frame])
+
+
 func _on_event(n: String, _at: String) -> void:
 	if n == "rain":
 		_rain_t = 0.0

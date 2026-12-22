@@ -19,13 +19,11 @@ const WINDOW: Vector2 = Vector2(125, 238)   # 灯芯家亮着的那扇格窗（�
 const DEMO_END_X: float = 3300.0            # 自动走一遍到台阶口为止（不进战斗）
 const STAIR_TOP: Vector2 = Vector2(3330, 220)   # 下崖台阶：塌方前往下拐
 const STAIR_BOT: Vector2 = Vector2(3480, 330)
-const STAIR_STEPS: int = 22                 # 一级 5px 高，碰撞斜面和台阶最多差 2.5px
 const LOW_G: float = 330.0                  # 崖脚 / 空寨坡入口的地面
 const WALL_X: float = 4050.0                # 落壁影那面残墙的中线
 const RESPAWN: Vector2 = Vector2(3290, 220) # 灰盒里死了从台阶口重来
 const END_X: float = 4700.0                 # 这一段的尽头（再往前是空寨坡里面，待做）
 const CAM_MIN: float = 37.0                 # 镜头最左：正好是开局雨巷那一屏的构图
-const CAM_MAX: float = 4070.0
 
 ## 地面折线 (x, y)。石阶在画里是一级一级的，碰撞用斜面（误差 3px 以内）。
 const GROUND: Array[Vector2] = [

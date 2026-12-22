@@ -42,11 +42,13 @@ kit.MATS.update({
 class CutBuilder(kit.Builder):
     """按开关裁掉 / 平移几何：
       cut   = (x_cut, y_max)：x > x_cut 且 y < y_max 的东西不要（跨过 x_cut 的方块截到 x_cut 为止）
+      left  = x_left：x < x_left 的东西不要（跨过 x_left 的方块从 x_left 开始）
       shift = Vector：之后加进来的几何整体平移"""
 
     def __init__(self, name):
         super().__init__(name)
         self.cut = None
+        self.left = None
         self.shift = None
         self.remap = {}       # 材质替换（空寨：新木头一律换成发灰的老木）
         self.drop = set()     # 不要的材质（空寨：屋檐下的白纸灯笼）
@@ -60,6 +62,11 @@ class CutBuilder(kit.Builder):
             if x1 > xc and x0 < xc and y0 < ym:
                 size = (xc - x0, size[1], size[2])
                 loc = ((x0 + xc) / 2, loc[1], loc[2])
+        if self.left is not None and m is None:
+            x0, x1 = loc[0] - size[0] / 2, loc[0] + size[0] / 2
+            if x0 < self.left < x1:
+                size = (x1 - self.left, size[1], size[2])
+                loc = ((self.left + x1) / 2, loc[1], loc[2])
         super().box(mat, size, loc, rot, tint, m)
 
     def poly(self, mat, verts, faces, tint=1.0):
@@ -73,6 +80,8 @@ class CutBuilder(kit.Builder):
             c = sum(verts, Vector()) / len(verts)
             if c.x > self.cut[0] + 1e-4 and c.y < self.cut[1]:
                 return
+        if self.left is not None and sum(v.x for v in verts) / len(verts) < self.left - 1e-4:
+            return
         super().poly(mat, verts, faces, tint)
 
 
@@ -271,8 +280,10 @@ def build_front(rng):
               props=True, door=True, balcony=True, light_out=lights)
     F.remap, F.drop = {}, set()
     kit.chest(F, 61.0, 0.95, Z_LOW, rng, w=0.8, h=0.45, rot=-0.05)
-    # 坡脚往上的土坎（台地第一级的正面），在房子后面
+    # 坡脚往上的土坎（台地第一级的正面），在房子后面。左头藏在残墙背后：以前挡着它的石崖删掉了，不裁就从墙边露出一截光板
+    F.left = WALL[0] + 0.1
     strips.terraces(F, rng, ((44.8, X_END + 1, Y_LEDGE + 0.6, 7.0, Z_LOW + 0.6),))
+    F.left = None
     return {"front": [F]}, lights
 
 

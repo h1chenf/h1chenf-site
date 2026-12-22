@@ -26,7 +26,6 @@ var _sf: Vector2 = Vector2.ZERO                       # 这一帧木桩画在哪
 var _sh: Vector2 = Vector2.ZERO
 var _stump: bool = false
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
-var _cut_end: Vector2 = Vector2.ZERO                  # 断缆那一刻绳头在哪（油画米）
 
 # ---- 一阶段缆绳 + 木桩模拟（油画米） ----
 const SEG: float = 0.27

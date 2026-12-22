@@ -11,6 +11,11 @@ signal risen
 signal defeated
 
 const PX_PER_M: float = 34.285714
+const Feel = preload("res://feel/feel.gd")       # 12-22 新手感：开关和分级表
+const Body: GDScript = preload("res://feel/body.gd")       # 12-22 挨打的身体（僵直、击飞、倒地、失衡）
+const Poses: GDScript = preload("res://feel/poses.gd")
+const ArtCache: GDScript = preload("res://art_cache.gd")
+const OUT_M: float = 1.2                     # 12-22 能被打出自己的地盘多远（米），之后自己慢慢回来
 
 @export_group("通用")
 @export var max_hp: float = 6.0
@@ -51,6 +56,11 @@ var _state_t: float = 0.0
 var _wait_t: float = 0.0
 var _poise_hits: int = 0
 var _clock: float = 0.0
+var body: RefCounted = Body.new()            # 12-22 新手感
+var _pose: Dictionary = {}                   # feel/poses.gd 里这只怪那一条
+var _wait_keep: float = 0.0                  # 精英被打僵之前还要等多久出招：僵完接着等，不从头等
+var _hang: float = 0.0                       # 浮在空中的怪（悬帷）：挨刀那一刻竿子离地多高（米）；死的时候是比图里高出多少
+var _grounded: bool = false                  # 浮在空中的怪：是在地上挨的这一刀，僵完再浮回去
 
 
 func setup(name_: String, x0_px: float, gy: float, at_m: float) -> void:
@@ -59,21 +69,24 @@ func setup(name_: String, x0_px: float, gy: float, at_m: float) -> void:
 	ground_y = gy
 	px = _m2px(at_m)
 	position = Vector2(px, ground_y)
-	var path: String = "res://oil/art/foes/%s/%s_anim.json" % [name_, name_]
-	var v: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
-	if v is Dictionary:
-		D = v
-	else:
-		push_error("缺 %s，请检查工程是否完整" % path)
+	D = _table(name_)
+	if D.is_empty():
+		push_error("缺 oil/art/foes/%s/%s_anim.json，请检查工程是否完整" % [name_, name_])
+	body = Body.new(Feel.tier_of(name_))
+	_pose = Poses.of(name_)
+	body.air_time = float(_pose.get("time", body.air_time))
+	body.up_time = float(_pose.get("up", body.up_time))
+	body.spin = deg_to_rad(float(_pose.get("spin", 0.0)))
+	body.roll_up = bool(_pose.get("roll", false))
+	body.lean_max = deg_to_rad(float(_pose.get("lean", 5.0)))
+
+
+static func _table(name_: String) -> Dictionary:
+	return ArtCache.table("res://oil/art/foes/%s/%s_anim.json" % [name_, name_])
 
 
 static func clip_names_of(name_: String) -> PackedStringArray:
-	var out: PackedStringArray = PackedStringArray()
-	var v: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://oil/art/foes/%s/%s_anim.json" % [name_, name_]))
-	if v is Dictionary:
-		for k: String in (v as Dictionary)["clips"]:
-			out.append(k)
-	return out
+	return PackedStringArray((_table(name_).get("clips", {}) as Dictionary).keys())
 
 
 func _ready() -> void:
@@ -121,6 +134,14 @@ func hurt_rect() -> Rect2:
 		var rr: Rect2 = _box_rect(fr["hurt"][k])
 		r = rr if first else r.merge(rr)
 		first = false
+	if body.tilt != 0.0 or body.lift != 0.0 or _hang_off() != 0.0:      # 12-22 被打飞、躺倒：框跟着转、跟着抬
+		var fp: Array = feel_pose()
+		var c: Vector2 = Vector2(px, ground_y - float(fp[2]) * PX_PER_M)
+		var out: Rect2 = Rect2(c + (r.position - c).rotated(float(fp[0])), Vector2.ZERO)
+		for q: Vector2 in [Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]:
+			out = out.expand(c + (q - c).rotated(float(fp[0])))
+		out.position.y -= float(fp[1]) * PX_PER_M
+		return out
 	return r
 
 
@@ -140,8 +161,11 @@ func active_attacks() -> Array:
 	return out
 
 
-func on_parried(_by: Node) -> void:
+func on_parried(by: Node) -> void:
 	stats["parried"] += 1
+	if Feel.on:
+		_feel_parried(by)
+		return
 	_on_parried()
 
 
@@ -159,14 +183,20 @@ func take_hit(dmg: float, dir: int, crit: bool) -> void:
 	stats["hits"] += 1
 	if state == "wait" and not passive:
 		_wake()
-	hp -= _damage_mult() * dmg
-	flash = 0.09
-	wobble = 1.0
+	hp -= _damage_mult() * dmg * (body.mult() * body.toughness(max_hp) if Feel.on else 1.0)
+	if Feel.on and hp < 0.01:
+		hp = 0.0                             # 折算出来的小数差一点点也算砍死
+	flash = 0.055 if Feel.on else 0.09       # 12-22 新手感只亮两三格，停顿里也接着暗下去，不会整个人白着定在那儿
+	wobble = 0.0 if Feel.on else 1.0         # 12-22 新手感的颤在 body.jolt 里
 	var c: Vector2 = hurt_rect().get_center()
-	_fx("hit", Vector2(_px2m(c.x), (ground_y - c.y) / PX_PER_M), float(dir))
+	if not Feel.on:                          # 12-22 新手感的墨顺着刀甩（feel/impact.gd 发 slice）
+		_fx("hit", Vector2(_px2m(c.x), (ground_y - c.y) / PX_PER_M), float(dir))
 	if hp <= 0.0:
 		hp = 0.0
 		_die(dir)
+		return
+	if Feel.on:
+		_react(dir)
 		return
 	_on_hit(dir, crit)
 
@@ -190,11 +220,225 @@ func _on_hit(_dir: int, _crit: bool) -> void:
 
 func _die(dir: int) -> void:
 	_commit_partial()
+	if Feel.on:
+		body.knock_dead(dir, bool(Feel.hit.get("heavy", false)))      # 12-22 死的那一刀带着它飞出去
 	_fx("die", kp_or("core", Vector2(oil_x(), 0.6)), float(dir))
 	if D["clips"].has("death"):
 		_play("death", "death")
+		if Feel.on:                          # 12-22 头一两张身子还是整的：从断开的那张放起，砍上去的那一刻就断
+			frame = 1 if body.big() else 2
+			t = (float(frame) + 0.5) / float(_clip()["fps"])
 	else:
 		state = "melt"
+
+
+# ---------------- 新手感（12-22，规则在 feel/body.gd，数在 feel/分级表.json） ----------------
+
+func feel_body() -> RefCounted:
+	return body
+
+
+## 这一刀它怎么反应：颤 / 僵直 / 击飞 / 瘫。front：砍在硬的那一面（负笼的箱面）。
+func _react(dir: int, front: bool = false) -> void:
+	var calm: bool = state == "idle" or state == "walk" or state == "back"
+	var wait: float = _wait_t if state == "idle" else 0.2
+	var z: float = _hang_now()
+	match int(body.struck(dir, not calm, front)):
+		Body.STAGGER:
+			_hang = z
+			_grounded = _hovers() and z < _mid(_pose["air"][0]) - _low(_pose["air"][0])
+			_stagger(front, wait)
+		Body.LAUNCH:
+			_fall_from(z)
+		Body.BREAK:
+			_feel_commit()
+			_on_break()
+
+
+## 从 z 这么高（米，只有浮在空中的怪用得上）打落 / 打飞。
+func _fall_from(z: float) -> void:
+	_hang = z - body.lift
+	_grounded = false
+	_feel_commit()
+	_play("hit", "fei")
+	_picture()
+
+
+func _stagger(front: bool, wait: float) -> void:
+	_feel_commit()
+	_wait_keep = maxf(wait, 0.0)
+	var c: String = "hit_front" if front and has_clip("hit_front") else "hit"
+	_play(c, c)
+	_picture()
+
+
+## 金芒招被架住：断招、僵一会儿（僵多久看级别和主角的壳）。自己有一套架住反应的（悬帷震落在地）照旧用自己的。
+func _feel_parried(by: Node) -> void:
+	var dir: int = 1 if by == null or px >= (by as Node2D).position.x else -1
+	var r: int = body.parried(by, dir)
+	if r == Body.BREAK:
+		_feel_commit()
+		_on_break()
+		return
+	_stagger(has_clip("hit_front"), 0.3)
+
+
+## 失衡攒满：瘫。有专门瘫倒动作的精英自己改这个。
+func _on_break() -> void:
+	body.phase = "stun"
+	body.pt = 0.0
+	_play("hit", "hit")
+	_picture()
+
+
+## 断招之前：图里已经走出去的那段先落到脚下，不然会跳回起点（各怪自己的 _commit_baked / _root_now / _commit_partial 照旧用）。
+func _feel_commit() -> void:
+	var c: Dictionary = _clip()
+	if not c.is_empty() and not bool(c["loop"]):
+		if has_method("_commit_baked"):
+			call("_commit_baked")
+			return
+		if has_method("_root_now"):
+			_commit(float(call("_root_now")))
+			return
+	_commit_partial()
+
+
+## 停顿、僵直、飞、倒地的时候，动作和想法都不走，由 body 推着。返回 true = 这一帧到此为止。
+func _feel_step(delta: float) -> bool:
+	if body.tick(delta):
+		flash = maxf(flash - delta, 0.0)
+		px += float(body.move(delta * Body.crawl())) * PX_PER_M      # 刀还卡在身上：慢慢被带着走，不定格
+		_keep_in(delta)
+		position = Vector2(draw_px(), ground_y)
+		return true
+	px += float(body.move(delta)) * PX_PER_M
+	if body.phase == "":
+		return false
+	_clock += delta
+	flash = maxf(flash - delta, 0.0)
+	_state_t += delta
+	match str(body.step(delta)):
+		"land":
+			body._sway(int(signf(body.tilt)) if body.tilt != 0.0 else facing, false)
+			_fx("thud", Vector2(oil_x(), 0.0), 0.0)
+			if fx and fx.get("feel") != null:
+				fx.feel.thud(self)
+		"end":
+			if _grounded:
+				_grounded = false
+				body.get_up()
+			else:
+				var s: int = _serial
+				_on_end()
+				if body.big() and state == "idle" and _serial != s:
+					_wait_t = minf(_wait_t, _wait_keep)
+	if body.phase != "":
+		_picture()
+	_keep_in(delta)
+	position = Vector2(px, ground_y)
+	return true
+
+
+## 照 body 现在这一段（僵直 / 飞 / 倒地 / 爬起来）走到几成，挑一张图。
+func _picture() -> void:
+	var u: float = body.k()
+	if body.phase == "stun" and not _grounded:
+		var n: int = int(_clip().get("n", 1))
+		var from: int = mini(Poses.HIT_FRONT if clip == "hit_front" else int(_pose.get("hit", 1)), n - 1)
+		frame = from + int(u * float(n - from))
+	else:
+		var list: Array = _pose.get("down" if _grounded else str(body.phase), [["hit", 1]])
+		var one: Array = list[int(u * float(list.size()))]
+		if body.phase == "air":
+			for low: Array in _pose.get("near", []):
+				if _hang_z(one) >= _mid(one) - _low(one):
+					break
+				one = low
+		if has_clip(str(one[0])):
+			clip = str(one[0])
+			frame = mini(int(one[1]), int(_clip()["n"]) - 1)
+	t = float(frame) / float(_clip().get("fps", 12.0))
+
+
+## 不许走出自己的地盘；新手感里能被打出去一点，缓过来自己慢慢回来。
+func _keep_in(delta: float) -> void:
+	var lo: float = _m2px(arena_min_m)
+	var hi: float = _m2px(arena_max_m)
+	if Feel.on and (px < lo or px > hi):
+		if body.phase != "" or body.airborne() or is_dead():
+			px = clampf(px, lo - OUT_M * PX_PER_M, hi + OUT_M * PX_PER_M)
+		else:
+			px = move_toward(px, clampf(px, lo, hi), 1.6 * PX_PER_M * delta)
+		return
+	px = clampf(px, lo, hi)
+
+
+## 画面和挨打的框照着偏：[整个身子转几弧度（顺时针为正）, 抬高多少米, 绕离脚底多高的地方转（米）]
+func feel_pose() -> Array:
+	var a: float = float(body.tilt) + float(body.lean)
+	var piv: float = float(_pose.get("pivot", 0.0))
+	if _hovers():
+		return [a, _hang_off(), 1.2]
+	if absf(a) < 0.001:
+		return [0.0, body.lift, piv]
+	return [a, float(body.lift) + _ground_fix(a, piv), piv]
+
+
+## 转过去以后，身子最低的地方还贴着原来那么高（躺倒的伞不会悬着，翻身的木头不会扎进地里）。
+func _ground_fix(a: float, piv: float) -> float:
+	var fr: Dictionary = frame_data()
+	if fr.is_empty():
+		return 0.0
+	var low0: float = INF
+	var low1: float = INF
+	for n: String in fr["hurt"]:
+		var b: Array = fr["hurt"][n]
+		for i: int in range(4):
+			var v: Vector2 = Vector2(float(b[0] if i % 2 == 0 else b[2]) * _sx(), -(float(b[1] if i < 2 else b[3]) - piv))
+			low0 = minf(low0, piv - v.y)
+			low1 = minf(low1, piv - v.rotated(a).y)
+	return low0 - low1 if low0 < INF else 0.0
+
+
+# ---- 浮在空中的怪（悬帷）：高低画死在图里，自己算竿子这一刻该在多高，再把图挪过去，不会一格从半空跳到地上 ----
+
+func _hovers() -> bool:
+	return bool(_pose.get("hover", false))
+
+
+## 这张图里竿子画在多高（米）
+func _mid(one: Array) -> float:
+	return float(D["clips"][str(one[0])]["frames"][int(one[1])]["kp"]["mid"][1])
+
+
+## 这张图里身子最低的地方离地多高（米）
+func _low(one: Array) -> float:
+	var z: float = INF
+	var h: Dictionary = D["clips"][str(one[0])]["frames"][int(one[1])]["hurt"]
+	for k: String in h:
+		z = minf(z, float(h[k][1]))
+	return z
+
+
+## 竿子这一刻画在多高（米）
+func _hang_now() -> float:
+	return _mid([clip, frame]) + _hang_off() if _hovers() else 0.0
+
+
+## 竿子这一刻该在多高（米）：打落时一路掉到躺着那么高，被打僵时慢慢回到图里那么高
+func _hang_z(one: Array) -> float:
+	if body.phase == "air":
+		return lerpf(_hang, _mid(_pose["down"][0]), body.fall()) + body.lift
+	return lerpf(_hang, _mid(one), smoothstep(0.0, 1.0, body.k()))
+
+
+func _hang_off() -> float:
+	if not _hovers() or (body.phase != "air" and body.phase != "stun" and state != "death"):
+		return 0.0
+	var one: Array = [clip, frame]
+	var off: float = _hang * (1.0 - smoothstep(0.0, 0.4, _state_t)) if state == "death" else _hang_z(one) - _mid(one)
+	return maxf(off, -_low(one))
 
 
 # ---------------- 位置 / 关键点 ----------------
@@ -220,7 +464,7 @@ func kp_or(name: String, dflt: Vector2) -> Vector2:
 	if fr.is_empty() or not fr["kp"].has(name):
 		return dflt
 	var a: Array = fr["kp"][name]
-	return Vector2(oil_x() + float(a[0]) * _sx(), float(a[1]))
+	return Vector2(oil_x() + float(a[0]) * _sx(), float(a[1]) + _hang_off())
 
 
 func frame_data() -> Dictionary:
@@ -352,6 +596,8 @@ func _on_event(_n: String, _at: String) -> void:
 # ---------------- 主循环 ----------------
 
 func _physics_process(delta: float) -> void:
+	if (Feel.on or body.phase != "") and _feel_step(delta):
+		return
 	_clock += delta
 	flash = maxf(flash - delta, 0.0)
 	wobble = maxf(wobble - delta * 3.5, 0.0)
@@ -374,7 +620,7 @@ func _physics_process(delta: float) -> void:
 			_wake()
 	else:
 		_think(delta)
-	px = clampf(px, _m2px(arena_min_m), _m2px(arena_max_m))
+	_keep_in(delta)
 	position = Vector2(draw_px(), ground_y)
 
 
