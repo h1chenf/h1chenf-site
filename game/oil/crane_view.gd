@@ -35,6 +35,7 @@ var _trail_on: bool = false
 var _trail_last: float = 0.0
 var _pool: Dictionary = {}                  # 死后那一摊
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var ink: RefCounted = preload("res://feel/ink.gd").new()      # 12-22 新手感：顺着刀甩出去的墨丝
 
 
 func _ready() -> void:
@@ -111,6 +112,9 @@ func layout(clip_y: float) -> void:
 	var cs: float = _ppm / float(crane.D["px_per_m"])
 	var sx: float = -float(crane.facing)
 	var root: Vector2 = _s(crane.oil_x(), 0.0) + Vector2(sin(room.clock * 75.0) * 0.03 * _ppm * crane.wobble, 0.0)     # 挨刀抖一下
+	root.x += float(crane.body.jolt) * _ppm      # 12-22 新手感：停顿里左右颤、被打歪
+	body.rotation = float(crane.body.lean)
+	refl.rotation = -float(crane.body.lean)
 	body.region_rect = rect
 	body.offset = Vector2(-float(o[0]), -float(o[1]))
 	body.position = root
@@ -140,6 +144,7 @@ func _process(delta: float) -> void:
 	for e: Dictionary in crane.fxq:
 		_spawn(e)
 	crane.fxq.clear()
+	_dots(ink.tick(delta))
 	# 拖笔：喙尖贴地划过的地方一段段留下墨痕（每走 0.12 米一块拉长的墨渍）
 	if _trail_on:
 		var tx: float = crane.kp("tip").x
@@ -236,12 +241,27 @@ func _spawn(e: Dictionary) -> void:
 			_burst(x, 0.02, 10, 1.6, false, 0.0, 0.6, 0.014)
 		"hit":
 			_burst(x, z, 9, 2.2, true, d * 0.8, 0.7, 0.016)
+		"slice":
+			_slice(e)                         # 12-22 新手感：墨顺着刀走的方向甩
 		"cut":
 			_cuts.append({"x": x, "z": z, "d": d if d != 0.0 else 1.0, "age": 0.0})
 			_burst(x, z, 22, 3.4, true, d * 0.7, 0.8, 0.02)
 
 
 # ---------------- 画 ----------------
+
+## 12-22 新手感：一刀甩出去的墨（feel/ink.gd）。p = 1 轻刀、2 重刀、3 砍死；(vx, vz) 是刀走的方向。
+func _slice(e: Dictionary) -> void:
+	_dots(ink.throw(Vector2(float(e["x"]), float(e["z"])), Vector2(float(e["vx"]), float(e["vz"])), int(e["p"])))
+	if int(e["p"]) >= 2:                  # 重刀：地上再甩一道
+		for i: int in range(3 if int(e["p"]) == 2 else 5):
+			_stain(float(e["x"]) + signf(float(e["vx"])) * (0.4 + 0.42 * i + _rng.randf_range(-0.1, 0.1)), 0.24 - 0.03 * i, 0.07, 0.8, 4.0)
+
+
+func _dots(list: Array) -> void:
+	for q: Array in list:
+		_parts.append({"x": q[0].x, "z": maxf(q[0].y, 0.02), "vx": q[1].x, "vz": q[1].y, "life": q[3], "r": q[2], "ink": true})
+
 
 ## 地上的墨：每块一个贴地的四边形（四角按地面投影），参数借顶点颜色传给 ink_stain.gdshader。
 func _draw_stains() -> void:
@@ -284,6 +304,7 @@ func _bead(p: Vector2, v: Vector2, r: float, col: Color) -> void:
 
 
 func _draw_front() -> void:
+	ink.draw(front, func(q: Vector2) -> Vector2: return _s(q.x, q.y), _ppm, Color(INK, 0.95))
 	for p: Dictionary in _parts:
 		var col: Color = INK if p["ink"] else WATER
 		col.a = 0.95 if p["ink"] else 0.6

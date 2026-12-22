@@ -87,6 +87,25 @@ func _on_parried() -> void:
 		_flinch_cd = 1.0
 
 
+## 12-22 新手感：被架住照旧震落在地（设计稿），落地、躺着、浮回去和被重刀打落用同一套
+func _feel_parried(by: Node) -> void:
+	var dir: int = 1 if by == null or px >= (by as Node2D).position.x else -1
+	body.parried(by, dir)
+	_feel_commit()
+	body._launch(dir, 0.3, 0.9, body.air_time, 0.0)
+	_play("hit", "fei")
+	_picture()
+
+
+## 12-22 已经掉在地上的时候被砍死：死法从竿子落地那一帧接着放，不先弹回半空
+func _die(dir: int) -> void:
+	var low: bool = Feel.on and hurt_rect().position.y > ground_y - 1.6 * PX_PER_M
+	super._die(dir)
+	if low and state == "death":
+		frame = 8
+		t = 8.0 / float(_clip()["fps"])
+
+
 func _on_event(n: String, _at: String) -> void:
 	if n == "rain":
 		_rain_t = 0.0

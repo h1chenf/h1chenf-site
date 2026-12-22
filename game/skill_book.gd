@@ -13,13 +13,14 @@ const ActPack: GDScript = preload("res://act_pack.gd")
 const Palette: GDScript = preload("res://palette.gd")
 const BIND_PATH: String = "res://acts/技能按键.json"
 const BUFFER: float = 0.25                  # 提前按的键记多久（秒）
+const Feel = preload("res://feel/feel.gd")      # 新旧手感的开关（F3）；不写类型，写了引擎会把 Feel.on 当常数
 const PX_PER_M: float = 34.285714
 const HEAVY_HP: float = 10.0                # 血比这厚的（精英、BOSS）推不动
 const PAD: Dictionary = {"手柄Y": JOY_BUTTON_Y, "手柄LB": JOY_BUTTON_LEFT_SHOULDER, "手柄L3": JOY_BUTTON_LEFT_STICK, "手柄R3": JOY_BUTTON_RIGHT_STICK,
 	"手柄上": JOY_BUTTON_DPAD_UP, "手柄下": JOY_BUTTON_DPAD_DOWN, "手柄左": JOY_BUTTON_DPAD_LEFT, "手柄右": JOY_BUTTON_DPAD_RIGHT}
 ## 已经有用处的键，绑上去会一键两用：不许绑
 const TAKEN: Array = [KEY_A, KEY_D, KEY_W, KEY_S, KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_SPACE, KEY_J, KEY_X, KEY_K, KEY_SHIFT, KEY_L, KEY_Q,
-	KEY_CTRL, KEY_C, KEY_R, KEY_F1, KEY_F2]
+	KEY_CTRL, KEY_C, KEY_R, KEY_F1, KEY_F2, KEY_F3, KEY_F4]
 
 var p: CharacterBody2D                      # 主角（player.gd）
 var packs: Dictionary = {}                  # 招名 → 动作包
@@ -268,7 +269,7 @@ func through() -> bool:
 
 ## 砍中把小怪推开 m 米（带方向）：先快后慢，十来个 tick 停住。敌人自己的活动范围照样管着它，推不出去。精英、BOSS 推不动。
 func _shove(e: Node, m: float) -> void:
-	if e.has_method("feel_body"):
+	if Feel.on and e.has_method("feel_body"):
 		return                                  # 战斗手感那套（feel/）装上了：击退、击飞由它管，两边不叠
 	var hp_max: Variant = e.get("max_hp")
 	if m == 0.0 or e.get("px") == null or (hp_max != null and float(hp_max) > HEAVY_HP):
@@ -279,7 +280,7 @@ func _shove(e: Node, m: float) -> void:
 ## 断在刀砍上的那一刻（player._land_hit 里，每一刀打完都问）：洇影的死亡动作 12 帧每秒，开头一两格身子还是整的，
 ## 照放会慢一两拍才断开，所以直接从断开的那一格放起。
 func cut(e: Node) -> void:
-	if e.has_method("feel_body") or str(e.get("clip")) != "death" or int(e.get("frame")) > 0:
+	if (Feel.on and e.has_method("feel_body")) or str(e.get("clip")) != "death" or int(e.get("frame")) > 0:
 		return
 	var i: int = 2 if float(e.max_hp) <= HEAVY_HP else 1
 	e.t = float(i) / float(e.D["clips"]["death"]["fps"])

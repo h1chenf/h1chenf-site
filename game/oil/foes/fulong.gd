@@ -54,7 +54,7 @@ func _damage_mult() -> float:
 func take_hit(dmg: float, dir: int, crit: bool) -> void:
 	if is_dead():
 		return
-	_last_front = _hit_from_front()
+	_last_front = _hit_from_front() and not (body.phase in ["air", "down", "rise"])      # 12-22 翻倒的时候箱面护不住
 	if not _last_front:
 		super.take_hit(dmg, dir, crit)
 		return
@@ -64,11 +64,14 @@ func take_hit(dmg: float, dir: int, crit: bool) -> void:
 		_wake()
 	hp -= front_mult * dmg
 	flash = 0.05
-	wobble = 0.5
+	wobble = 0.0 if Feel.on else 0.5
 	_front_hits.append(_clock)
 	if hp <= 0.0:
 		hp = 0.0
 		_die(dir)
+		return
+	if Feel.on:
+		_react(dir, true)                    # 12-22 箱面：轻刀只晃一下，重刀僵半秒退半步
 		return
 	if (state == "idle" or state == "walk") and has_clip("hit_front"):
 		_commit_partial()

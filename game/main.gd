@@ -24,6 +24,7 @@ const Luobiying: GDScript = preload("res://luobiying.gd")
 const SelfTest: GDScript = preload("res://selftest.gd")
 const Palette: GDScript = preload("res://palette.gd")
 
+const Impact: GDScript = preload("res://feel/impact.gd")    # 12-22 新手感：镜头、墨、打击声、手柄震动，F3 / F4
 const Rain: GDScript = preload("res://rain_valley.gd")
 const Rooms: GDScript = preload("res://rooms.gd")
 const ArtCache: GDScript = preload("res://art_cache.gd")
@@ -79,6 +80,7 @@ var _slow_until: int = 0
 var _slow_scale: float = 1.0
 var _shake: float = 0.0
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var feel: Node = null                # 12-22 feel/impact.gd
 
 
 var cam: Vector2 = Vector2(Level.CAM_MIN, 0.0)   # 镜头左上角（世界像素）
@@ -126,6 +128,9 @@ func _ready() -> void:
 	player.demo = demo
 	player.z_index = 5              # 夹在活动层和前景压边之间
 	player.fx = self
+	feel = Impact.new()             # 12-22 新手感
+	feel.main = self
+	add_child(feel)
 	world.add_child(player)
 	player.died.connect(_on_player_died)
 
@@ -280,6 +285,9 @@ func _step_alpha(a: float, steps: float = 5.0) -> float:
 func _input(e: InputEvent) -> void:
 	var k: InputEventKey = e as InputEventKey
 	var jb: InputEventJoypadButton = e as InputEventJoypadButton
+	if feel != null and feel.key(e):
+		get_viewport().set_input_as_handled()      # 12-22 F3 新旧手感、F4 打击声
+		return
 	var any_press: bool = (k != null and k.pressed and not k.echo) or (jb != null and jb.pressed)
 	if not any_press:
 		return
@@ -388,6 +396,8 @@ func _place_camera(snap: bool, delta: float = 0.0) -> void:
 	var c: Vector2 = cam.round()
 	if _shake > 0.0:
 		c += Vector2(_rng.randf_range(-_shake, _shake), _rng.randf_range(-_shake, _shake) * 0.5).round()
+	var push: Vector2 = feel.kick if feel != null else Vector2.ZERO
+	c += push.round()                    # 12-22 新手感：镜头顺着刀顶一下再弹回来
 	world.position = -c
 	level.scroll(c.x + VIEW.x * 0.5)
 	backdrop.scroll(c.x, c.y)
@@ -395,6 +405,8 @@ func _place_camera(snap: bool, delta: float = 0.0) -> void:
 	if room.oil != null:
 		# 油画房间有自己的镜头（oil_room.gd）；震屏换成米交给它（像素 1px = 1/34.29 米，推近时按比例缩，屏幕上抖的幅度不变）
 		var sh: Vector2 = (c - cam.round()) if _shake > 0.0 else Vector2.ZERO
+		if push != Vector2.ZERO:
+			sh += push - (push.round() if _shake > 0.0 else Vector2.ZERO)      # 油画不用对齐像素格，照原来的小数顶
 		room.oil.shake_m = Vector2(sh.x, -sh.y) / 34.285714 * (1.0 - 0.5 * room.oil.zoom_t)
 		if snap:
 			room.oil.snap_to_player()

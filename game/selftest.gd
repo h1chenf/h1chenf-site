@@ -509,7 +509,7 @@ func _physics_process(delta: float) -> void:
 				if _k1 < 0 and _dummy.hits.size() >= 1:
 					_k1 = _fr
 				if p.swinging and p._move != "zhezhu":
-					_seq.append([p._move, p._mv_tick, Engine.time_scale])
+					_seq.append([p._move, p._mv_tick, 0.05 if p._stop > 0.0 else Engine.time_scale])      # 12-22 新手感的停顿只停主角自己
 				if p.move_log.size() >= 3 and not p.swinging:
 					# 12-21 断水 → 逆鳞 → 折竹 是从一整段连续运动切开的：不顿帧的时候每个物理帧正好往前走一个 tick，
 					# 换招那一下接在上一招判定刚结束的地方、从下一招第 0 帧放（不停一帧、不跳帧）

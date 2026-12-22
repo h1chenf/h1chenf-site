@@ -24,6 +24,9 @@ const HeroActor: GDScript = preload("res://hero_actor.gd")
 const Palette: GDScript = preload("res://palette.gd")
 const Level: GDScript = preload("res://level.gd")
 const SkillBook: GDScript = preload("res://skill_book.gd")
+const Feel = preload("res://feel/feel.gd")        # 12-22 新手感：开关（F3）和分级表
+const Strike: GDScript = preload("res://feel/strike.gd")    # 12-22 砍中、架住、挨打的停顿和反馈
+const Blade = preload("res://feel/blade.gd")      # 12-22 刀刃碰到身子的那一格就出伤害
 
 @export var walk_speed: float = 68.0        # px/s，约 2 米/秒（走的动作 10 拍两步，一步约 0.8 米）
 @export var run_speed: float = 150.0        # px/s，约 4.4 米/秒（12-16 加跑步前只有一档 108）
@@ -146,6 +149,12 @@ var _parry_out: float = 0.0                 # 收刀那两拍
 var _air_t: float = 0.0                     # 离地多久了
 var _land_t: float = 0.0                    # 落地缓冲的姿势还剩多久
 var _hurt_anim: String = "hurt"
+var _stop: float = 0.0                      # 12-22 新手感：停顿还剩多久（只停主角自己，敌人那边自己停）
+var _dodge_buf: float = 0.0                 # 12-22 影穿、架刀提前按的也记一会儿
+var _parry_buf: float = 0.0
+var _hit_by: Node = null                    # 12-22 这一下是谁打的
+var _swish: int = -1                        # 12-22 第几刀的挥刀声放过了
+var _early: bool = false                    # 12-22 这一格还没到判定窗口，但是刀刃已经在扫了：碰到谁算谁
 var _fx_node: Node2D
 
 ## 自检用的计数
@@ -403,6 +412,7 @@ func _start_move(move: String, mult: float = 1.0, from_frame: int = 0) -> void:
 	_hang_t = 0.0
 	swinging = true
 	_swing_hit.clear()
+	_swish = -1
 	_mv_face = facing
 	_mv_seg = 0
 	_mv_t = float(m["start"][from_frame]) / TICK
@@ -514,9 +524,14 @@ func _room_ahead(dir: int, keep: float = body_gap) -> float:
 	return room
 
 
-func do_dodge() -> void:
+func do_dodge(again: bool = false) -> void:
 	if _busy() or _dodge_cd > 0.0 or _locked_in_move():
+		if Feel.on and not again and not _dead and not control_locked:
+			_dodge_buf = Feel.num("提前按", 0.15)      # 12-22 早按了一点：记住，能动了马上出
 		return
+	_dodge_buf = 0.0
+	_parry_buf = 0.0
+	_stop = 0.0                     # 12-22 停顿里按影穿：主角马上能动
 	if swinging:
 		_end_move()                 # 任何一招都能被影穿打断（回马收招时人已经转过身，按现在的朝向穿）
 	var a: float = _axis()
@@ -543,8 +558,19 @@ func do_dodge() -> void:
 		_burst(position + Vector2(-float(facing) * 7.0, -1.0), Palette.c("ground_wet_edge"), 5, 46.0)
 
 
-func do_parry() -> void:
-	if _busy() or swinging or _parry_cd > 0.0 or not is_on_floor():
+func do_parry(again: bool = false) -> void:
+	if Feel.on:
+		# 12-22 挥刀时也能架刀：刀还没砍出去、已经砍完，都直接收刀架起来；正砍着的那几格先让它砍完（记住，砍完马上架）
+		if _busy() or _parry_cd > 0.0 or not is_on_floor() or _mid_cut():
+			if not again and not _dead and not control_locked:
+				_parry_buf = Feel.num("提前按", 0.15)
+			return
+		if swinging:
+			_end_move()
+		_dodge_buf = 0.0
+		_parry_buf = 0.0
+		_stop = 0.0
+	elif _busy() or swinging or _parry_cd > 0.0 or not is_on_floor():
 		return
 	_parry_t = 0.0
 	_parry_cd = PARRY_CD[stage]
@@ -557,6 +583,20 @@ func do_parry() -> void:
 	actor.play("parry", true)
 
 
+## 12-22 刀正在砍（判定开着、还没砍到东西），或者技能把人带在半空、断岳还没落地：这几格不能收刀。
+func _mid_cut() -> bool:
+	if not swinging:
+		return false
+	if _locked_in_move() or skills.lift() > 4.0:
+		return true
+	if not _swing_hit.is_empty():
+		return false
+	for w: Array in _mv[_move]["hit"]:
+		if _mv_tick >= int(w[0]) - Blade.EARLY and _mv_tick < int(w[1]):
+			return true
+	return false
+
+
 func _set_facing(f: int) -> void:
 	if f != facing:
 		facing = f
@@ -566,9 +606,20 @@ func _set_facing(f: int) -> void:
 # ---------------- 主循环 ----------------
 
 func _physics_process(delta: float) -> void:
+	if _stop > 0.0:
+		Strike.hold(self, delta)            # 12-22 新手感：砍中的停顿，只停自己
+		return
+	if not actor.is_processing():
+		actor.set_process(true)
 	_tick(delta)
 	if control_locked or _dead:
 		return
+	if _parry_buf > 0.0:
+		_parry_buf -= delta
+		do_parry(true)
+	if _dodge_buf > 0.0:
+		_dodge_buf -= delta
+		do_dodge(true)
 	if _in_recovery() and _axis() != 0.0:
 		_end_move()                         # 12-18 收招那几帧按方向：直接走开
 	_step_move(delta)
@@ -784,12 +835,40 @@ func _move_hits() -> void:
 	var ws: Array = _mv[_move]["hit"]
 	for i: int in range(ws.size()):
 		var w: Array = ws[i]
-		if _mv_tick >= int(w[0]) and _mv_tick < int(w[1]):
-			if skills.running():
-				skills.hit(i)               # 技能一招好几段，每段有自己的判定框、伤害、顿帧
-				return
-			_hit_in(attack_rect(), swing_damage * float(b["dmg"]) * _move_mult, int(b["stop"]))
+		if Feel.on and _mv_tick >= int(w[0]) - Blade.EARLY and _mv_tick < int(w[0]):
+			_swing_begins(i)
+			if skills.running() and (str(b["hits"][i].get("who", "")) == "threaded" or bool(b["hits"][i].get("body", false))):
+				return                      # 拽线、拿身子撞的那一下不是刀砍的，照旧等到那一格
+			_early = Blade.cutting(self)    # 12-22 新手感：刀刃碰到身子就出伤害，不等砍到底
+			if _early:
+				_cut(i, b)
+			_early = false
 			return
+		if _mv_tick >= int(w[0]) and _mv_tick < int(w[1]):
+			_swing_begins(i)
+			_cut(i, b)
+			return
+
+
+## 第 i 刀在这一格打一下。
+func _cut(i: int, b: Dictionary) -> void:
+	if skills.running():
+		skills.hit(i)                       # 技能一招好几段，每段有自己的判定框、伤害、顿帧
+		return
+	_hit_in(attack_rect(), swing_damage * float(b["dmg"]) * _move_mult, int(b["stop"]))
+
+
+## 12-22 第 i 刀开始挥了：放一次挥刀声（新手感）。
+func _swing_begins(i: int) -> void:
+	var ws: Array = _mv[_move]["hit"]
+	var cut: int = 0                        # 第几刀：九招的判定窗口一格一段，前后接着的是同一刀
+	for j: int in range(1, i + 1):
+		cut += int(skills.running() or int(ws[j][0]) > int(ws[j - 1][1]))
+	if cut == _swish:
+		return
+	_swish = cut
+	if Feel.on and fx != null and fx.get("feel") != null:
+		fx.feel.swing(float(moves[_move].get("dmg", 1.0)) > 1.0)
 
 
 ## 收招时又按过 J：断水 → 逆鳞 → 折竹；按着上 / 下就改接惊鸿 / 穿林；惊鸿腾空后接踏云（按着下 = 断岳）。
@@ -827,7 +906,7 @@ func _hit_in(r: Rect2, base_dmg: float, stop_ticks: int = 3) -> void:
 		if e in _swing_hit or not e.has_method("hurt_rect") or not e.is_hittable():
 			continue
 		var er: Rect2 = e.hurt_rect()
-		if r.intersects(er):
+		if r.intersects(er) and (not _early or Blade.touches(e)):
 			_swing_hit.append(e)
 			# 这一刀把它往哪边打：按它在我的哪一边算（回马打的是身后）
 			var side: float = er.get_center().x - position.x
@@ -836,6 +915,9 @@ func _hit_in(r: Rect2, base_dmg: float, stop_ticks: int = 3) -> void:
 
 ## 砍中一个敌人：伤害（暴击）、往哪边打、顿帧、震屏。
 func _land_hit(e: Node, base_dmg: float, stop_ticks: int, dir: int) -> void:
+	if Feel.on:
+		Strike.land(self, e, base_dmg, stop_ticks, dir)      # 12-22 新手感
+		return
 	var dmg: float = base_dmg
 	var crit: bool = crit_ready
 	if crit:
@@ -894,6 +976,7 @@ func _check_enemy_attacks() -> void:
 				stats["parry_late"] += 1
 			if _invuln > 0.0:
 				continue
+			_hit_by = e
 			take_damage(int(a["dmg"]), src_x, broke)
 
 
@@ -919,7 +1002,9 @@ func _parry_ok(e: Node, r: Rect2) -> void:
 	_flash_t = 0.18
 	var hit_p: Vector2 = Vector2(position.x + float(facing) * 12.0, clampf(r.get_center().y, position.y - 46.0, position.y - 20.0))
 	_burst(hit_p, Palette.c("vfx_parry_gold"), 10, 90.0)
-	if fx:
+	if Feel.on:
+		Strike.parried(self, e, hit_p)      # 12-22 新手感
+	elif fx:
 		fx.hitstop(0.06)
 		fx.shake(1.5)
 	if e.has_method("on_parried"):
@@ -947,7 +1032,9 @@ func take_damage(dmg: int, from_x: float, guard_broken: bool = false) -> void:
 	var dir: float = 1.0 if position.x >= from_x else -1.0
 	velocity = Vector2(dir * 150.0, -120.0)
 	_burst(position + Vector2(0, -34), Palette.c("ink_player"), 8, 60.0)
-	if fx:
+	if Feel.on:
+		Strike.hurt(self, _hit_by, from_x)  # 12-22 新手感
+	elif fx:
 		fx.hitstop(0.08)
 		fx.shake(3.5)
 	if hp <= 0:
@@ -1001,6 +1088,9 @@ func respawn(at: Vector2, new_stage: int) -> void:
 	_parry_out = 0.0
 	_push_v = 0.0
 	crit_ready = false
+	_stop = 0.0
+	_dodge_buf = 0.0
+	_parry_buf = 0.0
 	_end_move()
 	_dash_out = 0.0
 	_atk_buffer = 0.0
