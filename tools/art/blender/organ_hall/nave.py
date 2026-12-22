@@ -124,7 +124,9 @@ def ring():
 
 def crown():
     """直的那一段，屋脊正当中一条通长的脊：两边的灯罩纸收在它上头。"""
-    y0, y1 = p.STRAIGHT[-1] - .4, YC - RRING - .1; m = M(); m.put(box((-RRING - .15, y0, ZRING + .1), (RRING + .15, y1, ZRING + .5), .1)); [m.put(tube([(x, y0, ZRING), (x, y1, ZRING)], r, 9)) for x, r in ((0, .28), (-RRING, .20), (RRING, .20), (-1.3, .12), (1.3, .12))]; [m.put(lathe([(.02, -1.5), (.16, -1.32), (.09, -1.12), (.34, -.74), (.55, -.30), (.50, .0), (.62, .10), (.62, .24), (.30, .34)], 14), k.move((0, y, ZRING - .05))) for y in p.STRAIGHT if y0 < y < y1]; return [(m, '骨')]
+    y0, y1 = p.STRAIGHT[-1] - .4, YC - RRING - .1; m = M(); w, r_ = RRING + .15, RRING + .30; m.put(box((-w, y0, ZRING + .1), (w, y1, ZRING + .5), .1)); on = lambda x: YC - math.sqrt(r_ ** 2 - x ** 2)
+    O = np.vstack([[[-w, y1 - .2], [w, y1 - .2]], [[x, on(x)] for x in np.linspace(w, -w, 33)]]); m.put(plate(O, th=.36), lambda V: np.stack([V[:, 0], V[:, 2], -V[:, 1]], 1) + [0, 0, ZRING + .3])                               # 接到圆孔的箍上，两个角不漏天光
+    [m.put(tube([(x, y0, ZRING), (x, max(y1, on(x)), ZRING)], r, 9)) for x, r in ((0, .28), (-RRING, .20), (RRING, .20), (-1.3, .12), (1.3, .12))]; [m.put(lathe([(.02, -1.5), (.16, -1.32), (.09, -1.12), (.34, -.74), (.55, -.30), (.50, .0), (.62, .10), (.62, .24), (.30, .34)], 14), k.move((0, y, ZRING - .05))) for y in p.STRAIGHT if y0 < y < y1]; return [(m, '骨')]
 
 
 # ---------- 地 ----------

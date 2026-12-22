@@ -1,5 +1,6 @@
 """出图前后的两样自检（docs/08 第 7.4 节里能量的那几条）。
 check.py                    查形状：打斗范围里有没有东西、有没有沉到地板下、有没有挡住人，数三角面
+check.py 漏                 站在殿里往四面八方看，有没有没堵上的洞
 check.py 图.png [另一张...]    查画面：明度、大于 8.8 的占多少、花不花。概念图也一起量，两边比"""
 import sys, numpy as np
 import plan as p
@@ -25,6 +26,18 @@ def shape():
     print('打斗范围里的件数', hit, ' 沉到地板下的', low or '没有', ' 挡住人的点', int((t < d - .05).sum()), '/', len(T), ' 三角面', round(tri / 1e4), '万')
 
 
+def holes(n=60000):
+    """站在殿里往四面八方看，有没有哪里没堵上、漏出外头的黑。镜头背后那一面本来就是敞开的，不算。"""
+    import bake, scene
+    P = bake.refine(scene.everything()); S = bake.scene({n_: ([(m, x) for m, x in L if x not in ('光柱', '丝', '火')], at) for n_, (L, at) in P.items()}); D = bake.shade.sphere(n).astype(np.float32); lo, hi, front = np.array([-22., -60., -1.]), np.array([22., 46., 43.]), p.STRAIGHT[-1] + 2.5; out = []
+    for e in ((0, 0, 1.6), (0, -8, 20), (-12, 5, 3), (12, 5, 3), (0, 8, 32), (-9, 12, 24), (9, 12, 24), (0, 9, 3), (-14, 17, 4), (14, 17, 4)):
+        O = np.broadcast_to(np.float32(e), D.shape).copy(); miss = D[S.run(O, D.copy(), query='DISTANCE') > 1e3].astype(float)
+        if len(miss): t = np.min(np.where(miss > 0, (hi - e) / np.where(miss > 0, miss, 1), np.where(miss < 0, (lo - e) / np.where(miss < 0, miss, -1), 1e9)), 1); X = np.array(e) + miss * t[:, None]; X = X[X[:, 1] > front]; out += [(e, tuple(q.round(0).astype(int).tolist())) for q in X]
+    seen = {}
+    for e, q in out: seen.setdefault(e, []).append(q)
+    print('漏的方向', len(out), '/', n * 10); [print('  站在', e, '看出去漏在', len(q), '处，比如', q[:4]) for e, q in seen.items()]
+
+
 def lightness(path):
     from PIL import Image
     a = np.asarray(Image.open(path).convert('RGB').resize((p.W, p.H), Image.BOX)).astype(np.float32) / 255; y = np.where(a <= .04045, a / 12.92, ((a + .055) / 1.055) ** 2.4) @ np.array([.2126, .7152, .0722]); return np.where(y <= .0031308, y * 12.92, 1.055 * np.maximum(y, 1e-9) ** (1 / 2.4) - .055) * 10
@@ -38,4 +51,4 @@ def picture(path):
     for n, (x0, y0, x1, y1) in AREAS.items(): c = a[y0:y1, x0:x1]; print('  ', n, '暗/中/亮', *np.percentile(c, [10, 50, 90]).round(1), ' 花', round(float(np.median(noise(c))), 2))
 
 
-if __name__ == '__main__': [picture(q) for q in sys.argv[1:]] if len(sys.argv) > 1 else shape()
+if __name__ == '__main__': holes() if sys.argv[1:] == ['漏'] else [picture(q) for q in sys.argv[1:]] if len(sys.argv) > 1 else shape()

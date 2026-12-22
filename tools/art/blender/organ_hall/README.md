@@ -18,6 +18,7 @@ HALL_TONE=全白 $PY scene.py 图.png 1344 20        # 更白的那一档，接�
 $PY package.py 输出目录                   # 打包成 .blend 和 .glb
 $PY package.py 查 某.glb 查.png           # 把 glb 读回来数一遍，再出一张图
 $PY check.py                            # 查形状：有没有东西伸进打斗范围、挡住人、沉到地板下
+$PY check.py 漏                         # 站在殿里往四面八方看，有没有没堵上的洞
 $PY check.py 图.png 概念图.png            # 查画面：多亮、亮点占多少、花不花，和概念图比
 ```
 
