@@ -6,13 +6,14 @@ COOL, NEUT, WAX, PETAL = (.945, .99, 1.085), (1, 1, 1), (1.045, 1.0, .93), (1.04
 # 名字: (明度, 偏色, 粗糙, 金属, 自发光倍数)
 MATS = dict(
     白石=(8.5, COOL, .62, 0, 0), 白铁=(8.6, COOL, .42, 0, 0), 细铁=(8.2, COOL, .45, 0, 0), 地砖=(8.8, (.945, .99, 1.09), .13, 0, 0), 暗缝=(5.6, COOL, .9, 0, 0), 台阶=(9.6, COOL, .5, 0, 0), 雕花=(8.1, COOL, .6, 0, 0), 凹底=(6.6, COOL, .8, 0, 0),
-    蜡=(9.45, WAX, .34, 0, .05), 枯木=(7.0, (.965, .985, 1.055), .7, 0, 0), 花瓣=(9.75, PETAL, .5, 0, .09), 花蕊=(9.0, (1.05, 1.0, .74), .6, 0, 0), 银=(6.8, (.97, 1, 1.04), .24, .8, 0), 芯=(3.0, NEUT, .9, 0, 0),
+    蜡=(9.45, WAX, .34, 0, .05), 枯木=(7.5, (.975, .985, 1.045), .7, 0, 0), 花瓣=(9.75, PETAL, .5, 0, .10), 花蕊=(8.8, (1.13, 1.0, .74), .6, 0, .12), 银=(6.8, (.97, 1, 1.04), .24, .8, 0), 芯=(3.0, NEUT, .9, 0, 0),
     玻璃=(9.4, (.93, .985, 1.10), .5, 0, 0), 灯玻璃=(9.4, NEUT, .4, 0, .5), 火=(9.8, (1.25, .98, .62), .5, 0, 3.0), 雪地=(9.0, COOL, .9, 0, 0), 外树=(8.5, (.93, .985, 1.09), .9, 0, 0),
     主角=(.5, NEUT, .8, 0, 0))
 SOFT = {'蜡', '枯木', '花瓣', '花蕊', '外树', '主角'}                      # 整件抹平，不留硬边
 SHADE = (.80, .925, 1.16)                                                # 缝里偏冷：深浅系数越低，越往这个颜色偏
 # 每套光：背景天色（明度、偏色）、天光多亮、太阳多亮、雾（颜色明度、偏色、从几米起、再走多远淡掉一半）、曝光、缝里的深浅留几成（1 全留，越小越平）
-LIGHT = {'白': dict(sky=(9.7, (.90, .985, 1.17)), amb=1.75, sun=3.4, fog=(9.45, (.91, .988, 1.145), 5.0, 32.0), ev=0.0, ease=.5), '暗': dict(sky=(8.0, (.90, .982, 1.125)), amb=.88, sun=2.5, fog=(7.35, (.90, .982, 1.125), 26.0, 28.0), ev=0.0, ease=.85)}
+# 太阳 sun、窗外冷光 rim：(方向, 多亮, 影子多软（度）, 颜色)
+LIGHT = {'白': dict(sky=(9.7, (.90, .985, 1.17)), amb=1.75, sun=((.46, -.34, -.82), 3.4, 20, (1.0, .985, .95)), rim=None, fog=(9.45, (.91, .988, 1.145), 5.0, 32.0), ev=0.0, ease=.5), '暗': dict(sky=(8.0, (.90, .982, 1.125)), amb=.68, sun=((.50, .62, -.60), 3.0, 9, (1.0, .97, .915)), rim=((.35, -.75, -.55), 1.2, 25, (.86, .94, 1.0)), fog=(7.35, (.90, .982, 1.125), 26.0, 28.0), ev=0.0, ease=.85)}
 
 
 def lin(V): s = V / 10; return ((s + .055) / 1.055) ** 2.4 if s > .04045 else s / 12.92
@@ -26,8 +27,14 @@ def materials():
         if e: b.inputs['Emission Color'].default_value = (*tint(V, h), 1); b.inputs['Emission Strength'].default_value = e
         if n == '玻璃': pane(ma, b)
         elif n not in ('火', '主角', '灯玻璃'): cold(ma, b)
+        if n == '花瓣': glow(ma, b, .22)
         if n in ('蜡', '花瓣'): b.inputs['Subsurface Weight'].default_value = .22; b.inputs['Subsurface Radius'].default_value = (1, .92, .80); b.inputs['Subsurface Scale'].default_value = .05
     return out
+
+
+def glow(ma, b, f):
+    """花瓣薄，背后来的光透得过来。"""
+    N, K = ma.node_tree.nodes, ma.node_tree.links; o = next(x for x in N if x.type == 'OUTPUT_MATERIAL'); t = N.new('ShaderNodeBsdfTranslucent'); m = N.new('ShaderNodeMixShader'); m.inputs[0].default_value = f; K.new(b.inputs['Base Color'].links[0].from_socket, t.inputs[0]); K.new(b.outputs[0], m.inputs[1]); K.new(t.outputs[0], m.inputs[2]); K.new(m.outputs[0], o.inputs[0])
 
 
 def cold(ma, b):
@@ -43,11 +50,12 @@ def pane(ma, b):
 
 
 def lights(kind='白'):
-    """天光从四面八方透过玻璃进来，太阳在左后上方，隔着云，影子很软。镜头直接看到的天色和照亮屋里的天光分开给。"""
+    """天光从四面八方透过玻璃进来；冬日从左前上方斜着照，把花和蜡的起伏打出来；窗外再来一道冷光勾边。镜头直接看到的天色和照亮屋里的天光分开给。"""
     from mathutils import Vector
     q = LIGHT[kind]; v.sky(1.0, tint(*q['sky'])); w = bpy.context.scene.world.node_tree; N, K = w.nodes, w.links; bg = N['Background']; lp = N.new('ShaderNodeLightPath'); m = N.new('ShaderNodeMapRange'); m.inputs[3].default_value, m.inputs[4].default_value = q['amb'], 1.0; K.new(lp.outputs['Is Camera Ray'], m.inputs[0]); K.new(m.outputs[0], bg.inputs[1])
     bpy.data.materials['玻璃'].node_tree.nodes['琉璃的亮'].inputs[0].default_value = (*tint(q['sky'][0] - .30, q['sky'][1]), 1)
-    l = bpy.data.lights.new('冬日', 'SUN'); l.energy = q['sun']; l.angle = math.radians(20); l.color = (1.0, .985, .95); o = bpy.data.objects.new('冬日', l); bpy.context.scene.collection.objects.link(o); o.rotation_euler = Vector((.46, -.34, -.82)).to_track_quat('-Z', 'Y').to_euler()
+    for n, x in (('冬日', q['sun']), ('窗外', q['rim'])):
+        if x: l = bpy.data.lights.new(n, 'SUN'); l.energy, l.angle, l.color = x[1], math.radians(x[2]), x[3]; o = bpy.data.objects.new(n, l); bpy.context.scene.collection.objects.link(o); o.rotation_euler = Vector(x[0]).to_track_quat('-Z', 'Y').to_euler()
 
 
 def fog(kind='白', far=220.0, back=0.0):

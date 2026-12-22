@@ -1,4 +1,4 @@
-"""出图。用法：view.py 视角[,视角...] 输出.png 宽 高 采样 [白|暗] [只=模块,模块] [人 或 人=x,y] [裁=左,上,右,下]      裁：只渲画面里的一块，按 1344×768 数像素
+"""出图。用法：view.py 视角[,视角...] 输出.png 宽 高 采样 [白|暗] [只=模块,模块] [人 或 人=x,y] [裁=左,上,右,下] [镜=站在 x,y,z,看着 x,y,z,焦距]      裁：只渲画面里的一块，按 1344×768 数像素；镜：给“近”这个视角用
 视角：正 = 和概念图同一个镜头；仰 = 站在厅里抬头看穹顶；斜 = 前面高处斜着看整间；梯 = 左边的阶梯；右 = 右边的花坛和枯树；台 = 站在台地上往厅里看；外 = 从外头高处看整座"""
 import faulthandler, sys, math; faulthandler.enable()
 import bpy
@@ -24,5 +24,6 @@ if __name__ == '__main__':
         for x, y in who: o = bpy.data.objects.new('主角_比大小', me); bpy.context.scene.collection.objects.link(o); o.location = (x, y, 0)
     paint.lights(kind); paint.fog(kind, back=max(BACK.get(n, 0) for n in views))
     cut = next((list(map(float, x[2:].split(','))) for x in X if x.startswith('裁=')), None)
+    near = next((list(map(float, x[2:].split(','))) for x in X if x.startswith('镜=')), None); CAMERA['近'] = lambda: v.cam(near[:3], near[3:6], near[6])
     if cut: r = s.render; r.use_border = r.use_crop_to_border = True; r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = cut[0] / 1344, cut[2] / 1344, 1 - cut[3] / 768, 1 - cut[1] / 768
     for n in views: v.shot(out if len(views) == 1 else out.replace('.png', f'_{n}.png'), CAMERA[n](), w, h, spp, paint.LIGHT[kind]['ev'])

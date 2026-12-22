@@ -1,44 +1,84 @@
-"""两只大花坛、两棵枯树、幽灵百合。
+"""两只大花坛、两棵枯树。花在 lily.py。
 枯树照概念图里枝子的走向搭：图上量到的折线反投影到花坛那个进深，再往前后岔开，转过去看也是一棵树。
 树身是一束拧在一起的旧烛芯：一股一股的，根上散开，越往上越细，枝梢开叉。"""
-import math, numpy as np
-import plan as p, kit as k
+import functools, math, numpy as np
+import plan as p, kit as k, lily
 from plan import A, Part, here
 from kit import M, ss, rng, unit, curve, noise1, sweep, tube, lathe, box, rect, circle, flame, plate, rim, resample
 from sdfkit import transport, tangents
+UP = A(0, 0, 1)
 BIG = dict(c=A(-1.0, 27.5), r=6.0, h=2.45, n=24)         # 中间那只：圆心、半径、高、几格花板
 SML = dict(c=A(9.19, 7.06), r=2.72, h=1.83, n=16)        # 右边那只
 
 
 # ---------- 花坛 ----------
+def pillow(L, h, y=0.0, seg=(1, .93, .78, .55, .28)):
+    """一片鼓起来的浮雕：轮廓 L 是 (x, z)，朝 -y 鼓 h 高。"""
+    L = np.asarray(L, float); c = L.mean(0); n = len(L); V = [np.c_[c[0] + (L[:, 0] - c[0]) * s, np.full(n, y - h * math.sqrt(1 - s * s)), c[1] + (L[:, 1] - c[1]) * s] for s in seg]; V = np.vstack([*V, [[c[0], y - h, c[1]]]]); i = np.arange(len(seg) - 1)[:, None]; j = np.arange(n)[None]; j2 = (j + 1) % n; m = M().add(V, np.stack([i * n + j, i * n + j2, (i + 1) * n + j2, (i + 1) * n + j], -1).reshape(-1, 4)); k0 = (len(seg) - 1) * n; m.T.append(np.stack([k0 + np.arange(n), k0 + (np.arange(n) + 1) % n, np.full(n, len(V) - 1)], 1)); return m
+
+
+def turn(L, a, c=(0, 0)): L = np.asarray(L, float); s, t = math.sin(a), math.cos(a); return np.c_[c[0] + L[:, 0] * t - L[:, 1] * s, c[1] + L[:, 0] * s + L[:, 1] * t]
+
+
 def planter(q):
-    """八面、十二面都不如圆的顺：底座、上口是整圈车出来的，坛身一格一格的镂花板。返回 (石头, 花板, 凹底, 每格的摆放)。"""
+    """底座、上口是整圈车出来的，中间夹两道绞绳；坛身一格一格：圆花板镂空，正中一朵浮雕百合，四角卷叶，檐下一排倒挂的小焰，格与格之间一根小烛柱。返回 (石头, 花板, 凹底, 每格的摆放)。"""
     r, h, n = q['r'], q['h'], q['n']; s = h / 2.45; m = M(); sides = n if n < 20 else 24; ph = math.pi / sides; o = here(*q['c'])
-    m.put(lathe([(r + .52 * s, 0), (r + .52 * s, .20 * s), (r + .46 * s, .25 * s), (r + .30 * s, .26 * s), (r + .30 * s, .40 * s), (r + .24 * s, .48 * s), (r + .12 * s, .56 * s), (r + .10 * s, .64 * s), (r - .20 * s, .64 * s)], sides * 3, ph))
-    m.put(lathe([(r - .20 * s, 1.84 * s), (r + .06 * s, 1.84 * s), (r + .09 * s, 1.92 * s), (r + .09 * s, 1.97 * s), (r + .16 * s, 2.06 * s), (r + .24 * s, 2.12 * s), (r + .32 * s, 2.14 * s), (r + .37 * s, 2.20 * s), (r + .37 * s, 2.36 * s), (r + .32 * s, 2.44 * s), (r + .20 * s, 2.45 * s), (r - .5 * s, 2.45 * s)], sides * 3, ph))
-    w = 2 * r * math.tan(math.pi / n); a = w / 2; z0, z1 = .62 * s, 1.86 * s; zc = (z0 + z1) / 2; pan, bk = M(), M(); H = []; rr = min(a, (z1 - z0) / 2) * .66
-    for j in range(4): b = math.pi / 2 * j; f = flame(rr * .78, rr * .92, 12, (0, rr * .06)); H.append(np.c_[f[:, 0] * math.cos(b) - f[:, 1] * math.sin(b), zc + f[:, 0] * math.sin(b) + f[:, 1] * math.cos(b)])          # 圆花里四朵焰
+    m.put(lathe([(r + .52 * s, 0), (r + .52 * s, .14 * s), (r + .50 * s, .19 * s), (r + .45 * s, .22 * s), (r + .30 * s, .235 * s), (r + .30 * s, .33 * s), (r + .285 * s, .36 * s), (r + .30 * s, .40 * s), (r + .27 * s, .455 * s), (r + .19 * s, .50 * s), (r + .15 * s, .52 * s), (r + .14 * s, .60 * s), (r + .10 * s, .64 * s), (r - .20 * s, .64 * s)], sides * 4, ph))
+    m.put(lathe([(r - .20 * s, 1.84 * s), (r + .07 * s, 1.84 * s), (r + .09 * s, 1.87 * s), (r + .09 * s, 1.93 * s), (r + .06 * s, 1.95 * s), (r + .06 * s, 2.08 * s), (r + .13 * s, 2.10 * s), (r + .20 * s, 2.13 * s), (r + .29 * s, 2.145 * s), (r + .35 * s, 2.19 * s), (r + .37 * s, 2.25 * s), (r + .36 * s, 2.32 * s), (r + .31 * s, 2.36 * s), (r + .31 * s, 2.40 * s), (r + .27 * s, 2.445 * s), (r + .20 * s, 2.45 * s), (r - .5 * s, 2.45 * s)], sides * 4, ph))
+    for rr, z, c in ((r + .19 * s, .575 * s, .050 * s), (r + .33 * s, 2.375 * s, .034 * s)): N = int(math.tau * rr / (.045 * max(s, .8))); a = np.linspace(0, math.tau, N + 1)[:-1]; m.put(cord(np.c_[rr * np.cos(a), rr * np.sin(a), 0 * a + z], np.full(N, c), 3, round(math.tau * rr / (.30 * s)), .20, 9, closed=True))
+    w = 2 * r * math.tan(math.pi / n); a = w / 2; z0, z1 = .62 * s, 1.86 * s; zc = (z0 + z1) / 2; pan, bk = M(), M(); H = []; rr = min(a, (z1 - z0) / 2) * .66; y = -r
+    for j in range(4): b = math.pi / 2 * j; H.append(turn(flame(rr * .78, rr * .92, 14, (0, rr * .06)), b, (0, zc)))                          # 圆花里四朵焰
     for j in range(4): b = math.pi / 4 + math.pi / 2 * j; e = np.arange(8) * math.tau / 8; H.append(np.c_[rr * .62 * math.cos(b) + rr * .13 * np.cos(e), zc + rr * .62 * math.sin(b) + rr * .13 * np.sin(e)])
     for qx in (-1, 1):
-        for qz in (-1, 1):                                                                                                  # 四角的卷草
-            c0 = A(qx * (a - .14 * s), zc + qz * (z1 - z0) / 2 * .78); f = flame(.16 * s, .40 * s, 9, (0, 0)); b = math.atan2(-c0[0] * .25, (zc - c0[1])) ; H.append(np.c_[c0[0] + f[:, 0] * math.cos(b) + f[:, 1] * math.sin(b), c0[1] - f[:, 0] * math.sin(b) + f[:, 1] * math.cos(b)])
-            c1 = A(qx * a * .42, zc + qz * (z1 - z0) / 2 * .80); f = flame(.13 * s, .30 * s, 8, (0, 0)); b = math.atan2(-c1[0], (zc - c1[1]) * -.12); H.append(np.c_[c1[0] - f[:, 0] * math.cos(b) + f[:, 1] * math.sin(b), c1[1] + f[:, 0] * math.sin(b) + f[:, 1] * math.cos(b)])
-    y = r * 1.0; pan.put(plate(A([-a, z0], [a, z0], [a, z1], [-a, z1]), H, .10 * s), k.move((0, -y + .10 * s, 0))); e = np.arange(28) * math.tau / 28; pan.put(rim(np.c_[rr * 1.10 * np.cos(e), zc + rr * 1.10 * np.sin(e)], .034 * s, -y + .045 * s, 6)); pan.put(rim(A([-a + .09 * s, z0 + .08 * s], [a - .09 * s, z0 + .08 * s], [a - .09 * s, z1 - .08 * s], [-a + .09 * s, z1 - .08 * s]), .028 * s, -y + .045 * s, 6))
-    m2 = M(); m2.put(box((a - .075 * s, -y - .06 * s, z0 - .02), (a + .075 * s, -y + .12 * s, z1 + .02), .025 * s, 1)); m2.put(box((a - .11 * s, -y - .09 * s, z0 - .02), (a + .11 * s, -y + .12 * s, z0 + .12 * s), .02 * s, 1)); m2.put(box((a - .11 * s, -y - .09 * s, z1 - .12 * s), (a + .11 * s, -y + .12 * s, z1 + .02), .02 * s, 1)); pan.put(m2)
+        for qz in (-1, 1): c1 = A(qx * a * .42, zc + qz * (z1 - z0) / 2 * .80); H.append(turn(flame(.13 * s, .30 * s, 10, (0, 0)), -math.atan2(c1[0], (zc - c1[1]) * .12) + math.pi, c1))
+    pan.put(plate(A([-a, z0], [a, z0], [a, z1], [-a, z1]), H, .10 * s), k.move((0, y + .10 * s, 0)))
+    e = np.arange(36) * math.tau / 36; ring = lambda q: np.c_[q * np.cos(e), zc + q * np.sin(e)]; pan.put(rim(ring(rr * 1.10), .034 * s, y + .045 * s, 8)); P = np.arange(90) * math.tau / 90; pan.put(cord(np.c_[rr * 1.23 * np.cos(P), 0 * P + y + .042 * s, zc + rr * 1.23 * np.sin(P)], np.full(90, .020 * s), 3, 22, .22, 7, closed=True))
+    F = A([-a + .09 * s, z0 + .08 * s], [a - .09 * s, z0 + .08 * s], [a - .09 * s, z1 - .08 * s], [-a + .09 * s, z1 - .08 * s]); pan.put(rim(F, .028 * s, y + .045 * s, 6)); pan.put(rim(A([-a + .15 * s, z0 + .14 * s], [a - .15 * s, z0 + .14 * s], [a - .15 * s, z1 - .14 * s], [-a + .15 * s, z1 - .14 * s]), .012 * s, y + .048 * s, 5))
+    for j in range(6): b = math.tau * j / 6; pan.put(pillow(turn(flame(rr * (.24 if j % 2 else .30), rr * .44, 12, (0, rr * .03)), b, (0, zc)), (.045 if j % 2 else .060) * s, y + (.055 if j % 2 else .045) * s))       # 正中一朵浮雕百合
+    pan.put(lathe([(rr * .105, 0), (rr * .10, .03 * s), (rr * .06, .055 * s), (0, .062 * s)], 10), k.move((0, y - .010 * s, zc), 1, 0, math.pi / 2))
+    for qx in (-1, 1):                                                                                                      # 四角的卷叶：三片一簇，尖朝里
+        for qz in (-1, 1):
+            c0 = A(qx * (a - .13 * s), zc + qz * ((z1 - z0) / 2 - .13 * s)); b = math.atan2(-(zc - c0[1]) * 0 - qx * -1, -qz)
+            for d, L in ((0, .30), (.62, .21), (-.62, .21)): t = math.atan2(qx, -qz) + d; pan.put(pillow(turn(flame(.085 * s, L * s, 10, (0, .01 * s)), t, c0), .030 * s, y + .052 * s))
+    nd = max(4, int(round(w / (.21 * s))))
+    for j in range(nd): pan.put(lathe([(0, -.150 * s), (.016 * s, -.120 * s), (.040 * s, -.068 * s), (.046 * s, -.040 * s), (.034 * s, -.014 * s), (.018 * s, 0)], 8), k.move((-a + (j + .5) * w / nd, y - .072 * s, 2.092 * s)))                    # 檐下倒挂的小焰
+    st = M(); st.put(box((a - .085 * s, y - .02 * s, z0 - .02), (a + .085 * s, y + .12 * s, z1 + .02), .02 * s, 1))                          # 格与格之间：一支小烛
+    st.put(lathe([(.090 * s, 0), (.090 * s, .05 * s), (.070 * s, .075 * s), (.078 * s, .105 * s), (.056 * s, .13 * s), (.052 * s, .50 * s), (.060 * s, .52 * s), (.060 * s, .55 * s), (.052 * s, .57 * s), (.050 * s, .90 * s), (.066 * s, .93 * s), (.092 * s, .985 * s), (.092 * s, 1.02 * s), (.045 * s, 1.03 * s)], 12), k.move((a, y - .045 * s, z0))); f = np.linspace(0, 1, 9); st.put(lathe(np.c_[np.maximum(1e-4, f ** .5 * (1 - f) * .125 * s), f * .19 * s], 9), k.move((a, y - .045 * s, z0 + 1.03 * s))); pan.put(st)
     bk.put(lathe([(r - .10 * s, z0 - .05), (r - .10 * s, z1 + .05)], sides * 3, ph)); return m, pan, bk, [o @ here(0, 0, 0, math.tau * i / n) for i in range(n)]
 
 
 # ---------- 枯树 ----------
-def rope(P, R, n, turns=.5, seed=0, sides=7, core=.62, loose=0.0, fine=0, fall=.55):
-    """一束拧着的芯：沿 P 走 n 股粗的，缝里再嵌 fine 股细的；半径 R 是整束的粗细。loose：根部散开多少，fall：往上走多远收拢。"""
-    g = rng(seed); m = M(); P = np.asarray(P, float); T = tangents(P); U = transport(T, np.cross(T[0], [0, 1, .2])); W = np.cross(T, U); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; L = s[-1]; R = np.asarray(R, float); m0 = float(R.max())
-    if core: m.put(tube(P, R * core, 8, up=(0, 1, 0)))
-    def strand(i, th, rho, r, sd): c = P + (rho * np.cos(th))[:, None] * U + (rho * np.sin(th))[:, None] * W; m.put(tube(c, r, sd, up=(0, 1, 0)))
-    for i in range(n):
-        th = math.tau * (i + g.uniform(-.25, .25)) / n + math.tau * turns * s / L + .55 * noise1(s / m0 * .55, seed * 7 + i); rho = R * (.66 + .16 * noise1(s / m0 * .8 + 9, seed * 3 + i) + loose * np.exp(-s / (m0 * fall))); strand(i, th, rho, R * min(.50, .92 * math.sin(math.pi / max(n, 3)) * g.uniform(.70, 1.25)) * (1 + .22 * noise1(s / m0 * 1.7, seed * 11 + i)), sides)
-    for i in range(fine):                                                                                                    # 细股拧得更急，浮在粗股上头
-        th = math.tau * (i + g.uniform(-.4, .4)) / fine + math.tau * turns * g.uniform(.6, 2.2) * s / L + .8 * noise1(s / m0 * .8, seed * 13 + i); rho = R * (.90 + .13 * noise1(s / m0 * 1.1 + 5, seed * 17 + i) + loose * np.exp(-s / (m0 * fall))); strand(i, th, rho, R * g.uniform(.07, .17) * (1 + .3 * noise1(s / m0 * 2.1, seed * 19 + i)), 6)
+def cord(P, r, lobes=3, turns=4.0, amp=.17, sides=None, closed=False, seed=0):
+    """一股绞着的芯：截面有几道棱，一路拧着走。P 中线，r 每点的半径，turns 一共拧几圈（closed 时要整数）。"""
+    P = np.asarray(P, float); n = len(P); r = np.broadcast_to(np.asarray(r, float), (n,)); sides = sides or lobes * 6
+    if closed: T = unit(np.roll(P, -1, 0) - np.roll(P, 1, 0)); up = unit(np.cross(P[n // 3] - P[0], P[2 * n // 3] - P[0])); U = np.broadcast_to(up, (n, 3)); s = np.linspace(0, 1, n + 1)[:-1]
+    else: T = tangents(P); U = transport(T, np.cross(T[0], [.13, 1, .2])); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; s = s / s[-1]
+    W = np.cross(T, U); a = np.arange(sides) * math.tau / sides; ph = math.tau * turns * s; f = np.abs(np.cos(lobes * (a[None] - ph[:, None] / 1.0) / 2)) ** .62; q = r[:, None] * (1 - amp + amp * 1.25 * f); V = P[:, None] + U[:, None] * (q * np.cos(a))[..., None] + W[:, None] * (q * np.sin(a))[..., None]; c = .80 + .22 * f
+    i = np.arange(n if closed else n - 1)[:, None]; j = np.arange(sides)[None]; i2, j2 = (i + 1) % n, (j + 1) % sides; m = M().add(V.reshape(-1, 3), np.stack([i * sides + j, i * sides + j2, i2 * sides + j2, i2 * sides + j], -1).reshape(-1, 4), c.ravel())
+    if not closed:
+        for e, rev in ((0, True), (n - 1, False)): t = np.stack([np.arange(sides), (np.arange(sides) + 1) % sides, np.full(sides, sides)], 1); m.add(np.vstack([V[e], P[e][None]]), t[:, ::-1] if rev else t, .8)
     return m
+
+
+def frames(P): P = np.asarray(P, float); T = tangents(P); U = transport(T, np.cross(T[0], [0, 1, .2])); return T, U, np.cross(T, U)
+
+
+def rope(P, R, n, turns=.5, seed=0, sides=7, core=.62, loose=0.0, fine=0, fall=.55, twist=0.0):
+    """一束拧着的芯：沿 P 走 n 股粗的，缝里再嵌 fine 股细的；半径 R 是整束的粗细。loose：根部散开多少，fall：往上走多远收拢。twist：粗的每米自己拧几圈，0 就是光滑的圆股。"""
+    g = rng(seed); m = M(); P = np.asarray(P, float); T, U, W = frames(P); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; L = s[-1]; R = np.asarray(R, float); m0 = float(R.max())
+    if core: m.put(tube(P, R * core, 8, up=(0, 1, 0)))
+    def strand(i, th, rho, r, sd, lobes=0): c = P + (rho * np.cos(th))[:, None] * U + (rho * np.sin(th))[:, None] * W; m.put(cord(c, r, lobes, twist * L * g.choice([-1, 1]), .26, lobes * 5, seed=i) if lobes else tube(c, r, sd, up=(0, 1, 0)))
+    for i in range(n):
+        th = math.tau * (i + g.uniform(-.25, .25)) / n + math.tau * turns * s / L + .55 * noise1(s / m0 * .55, seed * 7 + i); rho = R * (.66 + .16 * noise1(s / m0 * .8 + 9, seed * 3 + i) + loose * np.exp(-s / (m0 * fall))); strand(i, th, rho, R * min(.50, .92 * math.sin(math.pi / max(n, 3)) * g.uniform(.70, 1.25)) * (1 + .22 * noise1(s / m0 * 1.7, seed * 11 + i)), sides, int(g.integers(4, 7)) if twist else 0)
+    for i in range(fine):                                                                                                    # 细股拧得更急，浮在粗股上头
+        th = math.tau * (i + g.uniform(-.4, .4)) / fine + math.tau * turns * g.uniform(.6, 2.2) * s / L + .8 * noise1(s / m0 * .8, seed * 13 + i); rho = R * (.90 + .13 * noise1(s / m0 * 1.1 + 5, seed * 17 + i) + loose * np.exp(-s / (m0 * fall))); strand(i, th, rho, R * g.uniform(.05, .15) * (1 + .3 * noise1(s / m0 * 2.1, seed * 19 + i)), 6)
+    return m
+
+
+def wrap(P, R, a, turns, r, seed=0):
+    """拿一根细芯把整束缠住几圈，像捆扎：从 P 的第 a 成处起，两头掖进缝里。"""
+    P = np.asarray(P, float); T, U, W = frames(P); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; n = int(turns * 18); t = np.linspace(0, 1, n); L = turns * r * 2.05; q = np.clip(s[-1] * a + L * (t - .5), 0, s[-1]); at = lambda Q: np.stack([np.interp(q, s, Q[:, i]) for i in range(3)], -1); rr = np.interp(q, s, R); th = math.tau * turns * t + seed; dip = np.minimum(1, np.minimum(t, 1 - t) * turns * 2.5); g = rng(seed); off = (rr * (.80 + .24 * dip) + r * .8 * dip)[:, None] * (1 + .03 * noise1(t * turns * 3, seed)[:, None])
+    return cord(at(P) + off * (np.cos(th)[:, None] * at(U) + np.sin(th)[:, None] * at(W)), np.full(n, r), 3, turns * 5, .2, 9)
 
 
 def knobby(P, seed=0, amp=.06, step=.35):
@@ -72,6 +112,7 @@ def limbs(name):
         ([(1112, 585), (1098, 500), (1050, 452), (1000, 466), (944, 482)], [18, 18, 14, 9, 3], -1.0, 4), ([(1020, 462), (985, 455), (966, 440)], [6, 4, 1.5], -1.2, 2), ([(1110, 440), (1140, 400), (1165, 372), (1180, 372)], [17, 13, 9, 4], 1.5, 3), ([(1104, 420), (1078, 380), (1060, 340), (1040, 325)], [17, 13, 8, 3], 1.5, 3), ([(1100, 360), (1070, 322), (1046, 310), (1030, 316)], [13, 9, 6, 2.5], .9, 3), ([(1122, 585), (1132, 522), (1175, 480), (1205, 490), (1240, 502)], [16, 16, 12, 8, 3], -.2, 3)]
 
 
+@functools.lru_cache(None)
 def bones(name):
     """枝子的中线和半径，世界坐标：[(P, R, 股数)]。melt.py 挂蜡也用它。"""
     Y0, kr, L = limbs(name); out = []; sc = (Y0 + p.D) / p.F
@@ -81,55 +122,57 @@ def bones(name):
     return out
 
 
+@functools.lru_cache(None)
 def tree(name):
-    m = M(); tips = []; g = rng(5 if name == '中' else 6); sc = (limbs(name)[0] + p.D) / p.F
+    """返回 (树, 梢头们)：梢头给 melt.py 挂蜡珠。"""
+    m = M(); tips = []; g = rng(5 if name == '中' else 6); big = name == '中'; u = 1.0 if big else .56
     for i, (P, R, n) in enumerate(bones(name)):
-        if i == 0: m.put(rope(P, R, n, .55, 1, 12, .56, .42, 34, 1.15))
-        else: m.put(rope(P, R, max(3, n), g.uniform(.4, 1.1) * g.choice([-1, 1]), 10 + i, 7, .66, 0, 4 + 2 * n)) if n > 1 else m.put(tube(P, R, 7, up=(0, 1, 0)))
-        T = tangents(P); L = np.linalg.norm(np.diff(P, axis=0), axis=1).sum()
-        for j in range(2 if i else 3): a = g.uniform(.55, .98); q = min(len(P) - 1, int(a * len(P))); d = unit(T[q] * .7 + g.normal(0, .55, 3) + [0, 0, .35]); twig(P[q], d, g.uniform(.5, 1.25) * (1.35 if name == '中' else .72), max(R[q] * .42, .016 if name == '右' else .03), 100 * i + j, m, tips, 1 if name == '中' else 2)
-        if i: twig(P[-1], T[-1], (1.0 if name == '中' else .55), R[-1], 900 + i, m, tips, 1)
-    P, R, _ = bones(name)[0]; h = (BIG if name == '中' else SML)['h']; i = int(np.argmin(np.abs(P[:, 2] - h))); c = A(*P[i, :2], h); R = R[i:]; n = 19                                                                              # 露出来的根
+        L = np.linalg.norm(np.diff(P, axis=0), axis=1).sum(); D = curve(P, step=(.16 if big else .075)); s0 = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; s1 = np.r_[0, np.cumsum(np.linalg.norm(np.diff(D, axis=0), axis=1))]; RD = np.interp(s1 / s1[-1], s0 / s0[-1], R)
+        if i == 0: m.put(rope(D, RD, n + 2, .55, 1, 12, .56, .42, 70, 1.15, .55 / u)); [m.put(wrap(D, RD, q, g.uniform(4, 7), .030 * u, i * 10 + j)) for j, q in enumerate((.43, .62, .80))]
+        elif n > 1:
+            m.put(rope(D, RD, max(3, n), g.uniform(.4, 1.1) * g.choice([-1, 1]), 10 + i, 7, .66, 0, 5 + 2 * n, .55, .8 / u)); r1 = .30 * RD.max()
+            if L > 2.2 * u and n > 2: m.put(wrap(D, RD, g.uniform(.34, .62), g.uniform(3, 6), max(.012, min(.026 * u, r1)), 200 + i))
+        else: m.put(tube(P, R, 7, up=(0, 1, 0)))
+        T = tangents(P)
+        for j in range(3 if i else 5): a = g.uniform(.50, .98); q = min(len(P) - 1, int(a * len(P))); d = unit(T[q] * .7 + g.normal(0, .55, 3) + [0, 0, .35]); twig(P[q], d, g.uniform(.5, 1.25) * (1.35 if big else .72), max(R[q] * .42, .03 if big else .016), 100 * i + j, m, tips, 2)
+        if i: twig(P[-1], T[-1], (1.0 if big else .55), R[-1], 900 + i, m, tips, 1 if big else 2)
+        if i and n > 2:                                                                                                      # 折断的茬子：一小截，断口上露着芯
+            for j in range(g.integers(0, 3)): q = int(g.uniform(.25, .75) * len(P)); d = unit(np.cross(T[q], g.normal(0, 1, 3)) + T[q] * .4); r = R[q] * g.uniform(.26, .42); X = np.stack([P[q], P[q] + d * R[q] * 1.1, P[q] + d * (R[q] * 1.3 + r * g.uniform(1.2, 3.0))]); X = curve(X, 7); m.put(rope(X, r * np.linspace(1.15, .82, 7), 4, .3, 500 + i * 5 + j, 6, .7, 0, 4))
+    P, R, _ = bones(name)[0]; h = (BIG if big else SML)['h']; i = int(np.argmin(np.abs(P[:, 2] - h))); c = A(*P[i, :2], h); R = R[i:]; n = 23                                                                              # 露出来的根
     for i in range(n):
-        a = math.tau * (i + g.uniform(-.3, .3)) / n; L = R[0] * g.uniform(1.15, 1.7); e = A(math.cos(a), math.sin(a), 0); w = A(-e[1], e[0], 0) * R[0] * g.uniform(-.25, .25); X = curve(np.stack([c + e * R[0] * .20 + [0, 0, R[0] * g.uniform(1.2, 2.1)], c + e * R[0] * .62 + [0, 0, R[0] * .72], c + e * R[0] * .90 + [0, 0, R[0] * .30], c + e * R[0] * 1.12 + w + [0, 0, R[0] * .05], c + e * L + w * 1.6 + [0, 0, -.22 * R[0]]]), 16); m.put(rope(X, R[0] * np.linspace(.20, .05, 16), 3, .6, 70 + i, 7, .6, 0, 4))
+        a = math.tau * (i + g.uniform(-.3, .3)) / n; L = R[0] * g.uniform(1.15, 1.85); e = A(math.cos(a), math.sin(a), 0); w = A(-e[1], e[0], 0) * R[0] * g.uniform(-.25, .25); X = curve(np.stack([c + e * R[0] * .20 + [0, 0, R[0] * g.uniform(1.2, 2.1)], c + e * R[0] * .62 + [0, 0, R[0] * .72], c + e * R[0] * .90 + [0, 0, R[0] * .30], c + e * R[0] * 1.12 + w + [0, 0, R[0] * .05], c + e * L + w * 1.6 + [0, 0, -.22 * R[0]]]), 40); m.put(rope(X, R[0] * np.linspace(.20, .05, 40), 3, .8, 70 + i, 7, .6, 0, 5, .55, 1.4 / u))
+    return m, tips
+
+
+def bow(p0, m0, p1, m1, n=30): t = np.linspace(0, 1, n)[:, None]; return (2 * t ** 3 - 3 * t ** 2 + 1) * p0 + (t ** 3 - 2 * t ** 2 + t) * m0 + (-2 * t ** 3 + 3 * t ** 2) * p1 + (t ** 3 - t ** 2) * m1
+
+
+def stems(name):
+    """花梗：一团花共一根粗梗，从最近的枝子上拐出来；小花和花苞从粗梗上分岔。"""
+    st = M(); allp = np.vstack([x[0] for x in bones(name)]); Y0 = limbs(name)[0]; F = lily.flowers(name, Y0); nb = len(lily.FLOWERS[name]); main = []; g = rng(77)
+    for i, (c, E, D, o, _) in enumerate(F[:nb]):
+        d = E[2]; a = c - d * D * .15; q = c - d * D * .42 - UP * D * .10; e = allp[np.argmin(np.linalg.norm(allp - q - UP * .30 * D, axis=1))]; L = np.linalg.norm(e - a); X = bow(a, -d * L * 1.5 - UP * L * .35, e, unit(e - a) * L * .8 + UP * L * .55, 40); main.append(X); st.put(rope(X, np.interp(np.linspace(0, 1, 40), [0, .12, 1], [.030, .036, .058]) * D, 4, .8, 300 + i, 6, .6, 0, 5, .55, 1.3 / D))
+    near = np.vstack([X[4:] for X in main]); tan = np.vstack([np.gradient(X, axis=0)[4:] for X in main])
+    def fork(a, d, D, r, i): j = np.argmin(np.linalg.norm(near - (a - d * D * .5 - UP * D * .1), axis=1)); e = near[j]; L = max(np.linalg.norm(e - a), .05); st.put(rope(bow(a, -d * L * 1.3, e, unit(tan[j]) * L * .8 - UP * L * .2, 22), np.linspace(.028, .040, 22) * r, 3, .7, 400 + i, 6, .6, 0, 3, .55, 1.4 / D))
+    for i, (c, E, D, o, _) in enumerate(F[nb:]): fork(c - E[2] * D * .15, E[2], D, D * 1.05, i)
+    for i, (q, d, L) in enumerate(lily.buds(name, Y0)): fork(q + d * L * .05, d, L * 1.4, L * 1.0, 90 + i); st.put(lathe([(.02 * L, -.05 * L), (.075 * L, -.01 * L), (.082 * L, .04 * L), (.05 * L, .07 * L)], 9), k.frame(q, *lily.along(d)))
+    return st
+
+
+def fallen(name):
+    """掉下来的花瓣：坛面上几片，坛脚边几片，平躺着，边上还翘着。"""
+    q = BIG if name == '中' else SML; big = name == '中'; g = rng(61 if big else 62); m = M()
+    for i in range(16 if big else 14):
+        a = g.uniform(0, math.tau) if i % 3 else g.uniform(-2.4, -.8); on = i < 8; s = q['r'] * (g.uniform(.62, .96) if on else 1) + (0 if on else g.uniform(.75, 1.9)); o = A(q['c'][0] + s * math.cos(a), q['c'][1] + s * math.sin(a), (q['h'] + .10 * (1 if big else .56)) if on else .03); L = (1.0 if big else .52) * g.uniform(.6, 1.05); y = g.uniform(0, math.tau); f = -1 if g.random() < .35 else 1; X, *_ = lily.petal(L, L * g.uniform(.38, .50), 78, 104, .26, 900 + i, 20, 13, 10); T = k.move((0, 0, 0), 1, y, .10 * g.normal()); V = T(np.vstack(X.V)); m.put(X, lambda W, T=T, o=o, f=f, z=float(V[:, 2].min() if f > 0 else -V[:, 2].max()): T(W) * A(1, f, f) + o - A(0, 0, z))
     return m
-
-
-# ---------- 幽灵百合 ----------
-def petal(L, W, b0, b1, cup, seed=0, nu=15, nv=9):
-    """一片瓣：从花心出去，角度从 b0（贴着花轴）弯到 b1（往后翻），两边兜起来。局部：花轴 +z，瓣朝 +x。"""
-    g = rng(seed); u = np.linspace(0, 1, nu); b = np.radians(b0 + (b1 - b0) * u ** 1.25); d = L / (nu - 1); x = np.r_[0, np.cumsum(np.sin((b[1:] + b[:-1]) / 2) * d)] + L * .03; z = np.r_[0, np.cumsum(np.cos((b[1:] + b[:-1]) / 2) * d)]; w = W * 1.62 * (u + .02) ** .66 * np.clip(1 - u, 0, 1) ** .66 * (1 - .15 * u) + .012 * L * (1 - u); v = np.linspace(-1, 1, nv)
-    N = np.c_[-np.cos(b), np.sin(b)]; ph = g.uniform(0, 6); off = cup * (v[None] ** 2) * w[:, None] * (1 - .55 * u[:, None]) - .055 * W * np.exp(-(v[None] / .16) ** 2) * np.sin(np.pi * np.clip(u, 0, 1))[:, None] + .045 * W * np.sin(u[:, None] * 9 + ph) * v[None] ** 3
-    X = np.stack([x[:, None] + N[:, 0:1] * off, w[:, None] * v[None], z[:, None] + N[:, 1:2] * off], -1); return k.grid(X[:, ::-1])
-
-
-def lily(D, open_=1.0, seed=0):
-    """一朵：外三片窄、里三片宽，六根花丝顶着花药，中间一根花柱。返回 (瓣, 蕊)。D 花盘直径（米）。"""
-    g = rng(seed); m, s = M(), M(); L = D * .60
-    for i in range(6): wide = i % 2 == 0; a = math.tau * i / 6 + g.normal(0, .07); m.put(petal(L * (1.0 if wide else .96) * g.uniform(.94, 1.05), L * (.47 if wide else .34), 24 + 8 * (1 - open_), (112 if wide else 122) * open_ + 40 * (1 - open_) + g.normal(0, 7), .30, seed * 6 + i), k.move((0, 0, 0 if wide else -.012 * D), 1, a))
-    for i in range(6): a = math.tau * (i + .5) / 6 + g.normal(0, .1); e = A(math.cos(a), math.sin(a), 0); X = curve(np.stack([[0, 0, .0], e * L * .10 + [0, 0, L * .28], e * L * .26 + [0, 0, L * .50 * g.uniform(.9, 1.1)]]), 8); s.put(tube(X, D * .0075, 5, up=(e[1], -e[0], .01))); s.put(lathe([(0, -.036 * D), (.014 * D, -.020 * D), (.014 * D, .020 * D), (0, .036 * D)], 6), k.move(X[-1], 1, a, 1.1))
-    X = curve(A((0, 0, 0), (.02 * D, 0, .20 * D), (.05 * D, .01 * D, .37 * D)), 8); s.put(tube(X, D * .010, 6, up=(0, 1, 0))); s.put(lathe([(0, 0), (.022 * D, .006 * D), (.026 * D, .018 * D), (0, .030 * D)], 6), k.move(X[-1])); m.put(lathe([(.012 * D, -.34 * D), (.028 * D, -.20 * D), (.060 * D, -.04 * D), (.075 * D, .03 * D)], 10)); return m, s
-
-
-# 图上的花：(x, y, 直径像素, 离树心多远（负是朝镜头）, 朝向：往右偏几度、往上抬几度, 开了几成)
-FLOWERS = {'中': [(672, 385, 78, -3.6, 8, 14, 1), (598, 412, 66, -4.0, -14, 6, 1), (546, 398, 60, -3.4, -24, 22, 1), (512, 374, 46, -3.0, -34, 36, .9), (692, 284, 58, -1.8, 10, 18, 1), (560, 288, 46, -1.6, -20, -46, .8), (750, 414, 54, -3.4, 24, 18, 1), (574, 500, 62, -5.0, -16, 38, 1), (704, 470, 44, -4.4, 30, 8, .9), (628, 470, 40, -4.6, -4, -8, .8), (640, 330, 44, 2.6, 160, 20, 1), (560, 380, 60, 3.2, 200, 24, 1), (735, 400, 62, 3.4, 150, 20, 1), (655, 440, 70, 3.8, 180, 8, 1)],
-           '右': [(1095, 418, 104, -1.75, -4, 6, 1), (1146, 184, 74, -.55, 16, 30, 1), (1036, 214, 66, -.75, -22, 30, 1), (980, 290, 62, -.95, -20, 36, 1), (926, 344, 52, -1.25, -34, 26, 1), (1186, 468, 68, -1.35, 30, 12, 1), (1044, 474, 58, -1.45, -30, 14, 1), (1192, 418, 54, -.8, 36, 32, 1), (1014, 530, 56, -1.9, -38, 34, 1), (1126, 248, 34, -.5, 10, -30, .55), (1140, 330, 62, 1.0, 150, 25, 1), (1060, 400, 80, 1.5, 190, 15, 1), (1150, 470, 60, 1.7, 160, 20, 1)]}
-
-
-def flowers(name):
-    """每朵的位置、朝向、大小（世界坐标）：[(中心, 朝向基 3×3 行向量, 直径, 开几成)]。"""
-    Y0 = limbs(name)[0]; out = []
-    for x, y, d, dy, yaw, pit, o in FLOWERS[name]: q = p.world(x, y, Y0 + dy); a, b = math.radians(yaw), math.radians(pit); f = A(math.sin(a) * math.cos(b), -math.cos(a) * math.cos(b), math.sin(b)); ex = unit(np.cross((0, 0, 1), f)); out.append((q, np.stack([ex, np.cross(f, ex), f]), 1.12 * d * (Y0 + dy + p.D) / p.F, o))
-    return out
 
 
 def parts():
     P = {}
     for n, q in (('中', BIG), ('右', SML)):
-        m, pan, bk, at = planter(q); P[f'花坛_{n}_石'] = Part('花坛', [(m, '雕花')], [here(*q['c'])]); P[f'花坛_{n}_花板'] = Part('花坛', [(pan, '雕花')], at); P[f'花坛_{n}_凹底'] = Part('花坛', [(bk, '凹底')], [here(*q['c'])]); P[f'枯树_{n}'] = Part('枯树', [(tree(n), '枯木')]); a, b, st = M(), M(), M(); g = rng(9); B = bones(n)
-        allp = np.vstack([x[0] for x in B]); allr = np.concatenate([x[1] for x in B])
-        for i, (c, E, D, o) in enumerate(flowers(n)):
-            u, v = lily(D, o, i + (0 if n == '中' else 50)); sp = g.uniform(0, 1); cs, sn = math.cos(sp), math.sin(sp); X = np.stack([E[0] * cs + E[1] * sn, -E[0] * sn + E[1] * cs, E[2]]); f = k.frame(c, *X); a.put(u, f); b.put(v, f)
-            tail = c - E[2] * D * .30; j = np.argmin(np.linalg.norm(allp - tail - [0, 0, -.6 * D], axis=1)); e = allp[j]; mid = (tail + e) / 2 - E[2] * D * .12 + [0, 0, -.10 * D]; X = curve(np.stack([c - E[2] * D * .16, tail, mid, e]), 16); st.put(rope(X, np.linspace(.030, .045, 16) * D, 3, .7, 300 + i, 6, .6))
-        P[f'百合_{n}'] = Part('百合', [(a, '花瓣'), (b, '花蕊')]); P[f'花梗_{n}'] = Part('百合', [(st, '枯木')])
+        m, pan, bk, at = planter(q); P[f'花坛_{n}_石'] = Part('花坛', [(m, '雕花')], [here(*q['c'])]); P[f'花坛_{n}_花板'] = Part('花坛', [(pan, '雕花')], at); P[f'花坛_{n}_凹底'] = Part('花坛', [(bk, '凹底')], [here(*q['c'])]); P[f'枯树_{n}'] = Part('枯树', [(tree(n)[0], '枯木')]); Y0 = limbs(n)[0]
+        for i, f in enumerate(lily.flowers(n, Y0)): u, v, xf, _ = lily.place(i + (0 if n == '中' else 50), *f); a, b = M(), M(); a.put(u, xf); b.put(v, xf); P[f'百合_{n}_{i + 1:02d}'] = Part('百合', [(a, '花瓣'), *([(b, '花蕊')] if b.V else [])])
+        m = M()
+        for i, (o, d, L) in enumerate(lily.buds(n, Y0)): m.put(lily.bud(round(L, 2), i % 7)[0], k.frame(o, *lily.along(d)))
+        P[f'花苞_{n}'] = Part('百合', [(m, '花瓣')]); P[f'落瓣_{n}'] = Part('百合', [(fallen(n), '花瓣')]); P[f'花梗_{n}'] = Part('百合', [(stems(n), '枯木')])
     return P

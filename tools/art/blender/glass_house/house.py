@@ -2,7 +2,7 @@
 这间温室是一只放大了的灯罩：骨是白铁和白石，皮是磨砂琉璃；每面窗正中那根细柱是一支蜡烛，两道窗花往上一合，正好围出它的烛焰。
 一面墙的局部坐标 (u, y, z)：u 从左到右，原点在正中；y 朝外（厅里看到的一面朝 -y）；z 向上。"""
 import math, numpy as np
-import plan as p, kit as k
+import plan as p, kit as k, carve
 from plan import A, Part, here
 from kit import M, ss, rng, unit, curve, sweep, tube, lathe, box, rect, circle, flame, plate, rim, resample
 from matplotlib.path import Path
@@ -44,8 +44,7 @@ def arcade():
     st.put(follow(out, rolls([(.07, 0, .075), (.21, .17, .085), (.38, .34, .10), (.56, .46, .09)])))
     # 起拱处的小柱头、窗脚的座
     for q in (-1, 1):
-        for n, y, r in ((.21, .17, .085), (.38, .34, .10)):
-            for z, h, s in ((ZS - .16, .30, 1.55), (ZT + .02, .55, 1.6)): st.put(lathe([(r * .9, -h / 2), (r * s, -h * .28), (r * s, -h * .10), (r * 1.15, 0), (r * s * 1.1, h * .30), (r * s * 1.1, h * .42), (r * .9, h / 2)], 10), k.move((q * (HW + n), -y, z)))
+        for n, y, r in ((.21, .17, .085), (.38, .34, .10)): st.put(carve.cup(r, .46), k.move((q * (HW + n), -y, ZS - .30))); st.put(carve.foot(r, .58, 12), k.move((q * (HW + n), -y, ZT))); st.put(carve.collar(r, .24), k.move((q * (HW + n), -y, 7.0)))
     # 窗棂：正中一支蜡烛（座、身、口沿的托盘），上头分成两股弯进拱里；两边再各分一次，细一号
     ir.put(tube([(0, 0, ZT), (0, 0, ZS)], .115, 10)); ir.put(lathe([(.26, 0), (.26, .30), (.18, .38), (.20, .50), (.125, .62)], 8, math.pi / 8), k.move((0, 0, ZT))); ir.put(lathe([(.12, -.42), (.20, -.30), (.17, -.22), (.27, -.05), (.27, .02), (.13, .10)], 10), k.move((0, 0, ZS)))
     h1, h2 = math.sqrt(RA * HW - HW ** 2 / 4), math.sqrt(RA * HW / 2 - HW ** 2 / 16)
@@ -72,10 +71,9 @@ def pier():
     m = M(); m.put(lathe([(.62, 0), (.62, ZR - ZT)], 8, math.pi / 8), k.move((0, .10, ZT)))
     m.put(lathe([(1.02, 0), (1.02, .42), (.95, .50), (.90, .52), (.90, .95), (.97, 1.02), (.97, 1.10), (.84, 1.22), (.86, 1.32), (.70, 1.46)], 8, math.pi / 8), k.move((0, 0, ZT)))
     for a, d, r in ((0, .66, .20), (32, .63, .105), (-32, .63, .105), (58, .66, .13), (-58, .66, .13), (84, .70, .09), (-84, .70, .09), (17, .67, .06), (-17, .67, .06)):
-        x, y = d * math.sin(math.radians(a)), -d * math.cos(math.radians(a)); m.put(tube([(x, y, ZT + 1.3), (x, y, ZR - .9)], r, 10))
+        x, y = d * math.sin(math.radians(a)), -d * math.cos(math.radians(a)); m.put(tube([(x, y, ZT + 1.3), (x, y, ZR - 1.5)], r, 10))
         for z in (ZS - .15, 7.0): m.put(lathe([(r, -.13), (r * 1.6, -.08), (r * 1.35, -.02), (r * 1.7, .06), (r * 1.7, .10), (r, .15)], 10), k.move((x, y, z)))
-        m.put(lathe([(r, 0), (r * 1.3, .05), (r * 1.1, .12), (r * 1.4, .50), (r * 2.0, .86), (r * 2.0, .94), (r * 1.6, 1.0)], 10), k.move((x, y, ZR - 1.0)))
-    m.put(lathe([(.80, 0), (1.02, .16), (1.02, .30), (.90, .36), (1.10, .52), (1.10, .72), (.8, .80)], 8, math.pi / 8), k.move((0, 0, ZR - .28))); return m
+    m.put(carve.capital(.87, 1.42, 14, top=.90), k.move((0, 0, ZR - 1.62))); m.put(lathe([(1.0, 0), (1.10, .05), (1.10, .30), (1.02, .36), (1.12, .46), (1.12, .70), (.8, .72)], 8, math.pi / 8), k.move((0, 0, ZR - .20))); return m
 
 
 def band(n=6):
@@ -162,24 +160,43 @@ def dome_rib():
 
 
 ROWS = 13                                      # 玻璃分几圈
+# 穹顶上碎掉的几处：(角度，从正后方往右量；第几圈；多大（米）)。左前方那两处正对着太阳，光柱从那里下来
+HOLES = [(-31, 5.2, 2.3), (43, 3.6, 1.9), (9, 9.3, 1.7), (-118, 5.0, 3.0), (-152, 7.6, 2.6), (118, 6.4, 1.8), (-72, 8.6, 1.5)]
+COLS = lambda Q: [9 if Q[j * 4, 0] > 8.6 else 3 for j in range(ROWS)]
 
 
-def dome_bay(seed=0, broken=.05):
-    """两根骨之间的一片：竖着的细棂，一圈圈横棂，磨砂琉璃，碎掉几块。局部坐标同上，片子朝 +y。返回 (铁棂, 玻璃)。"""
-    g = rng(seed); fe, gl = M(), M(); P, Nn, L = profile(ROWS * 4 + 1); off = RIBH * .55; Q = P + Nn * off; h = p.STEP / 2; pt = lambda a, i: np.c_[Q[i, 0] * np.sin(a), Q[i, 0] * np.cos(a), Q[i, 1] + 0 * a] if np.ndim(a) else np.array([Q[i, 0] * math.sin(a), Q[i, 0] * math.cos(a), Q[i, 1]])
-    cols = [9 if Q[j * 4, 0] > 8.6 else 3 for j in range(ROWS)]
-    for c in (9, 3):
-        J = [j for j in range(ROWS) if cols[j] == c]; i0, i1 = J[0] * 4, (J[-1] + 1) * 4
-        for i in range(1, c):
-            a = -h + 2 * h * i / c; top = ROWS * 4 if c == 9 and i % 3 == 0 else i1
-            if c == 3: continue
-            X = np.stack([pt(a, j) for j in range(i0, top + 1)]); fe.put(sweep(X, rect(.050, .10), up=(0, 0, 1)))
-    for j in range(ROWS + 1): i = j * 4; a = np.linspace(-h, h, 9); fe.put(tube(pt(a, i), .055 if j % 3 == 0 else .036, 6))
-    for j in range(ROWS):
-        for i in range(cols[j]):
-            if g.random() < broken: continue
-            a0, a1 = -h + 2 * h * i / cols[j], -h + 2 * h * (i + 1) / cols[j]; X = np.stack([pt(np.linspace(a0, a1, 3 if cols[j] == 9 else 5), q) for q in range(j * 4, j * 4 + 5, 2)]); gl.put(k.grid(X, float(np.clip(g.normal(.62, .17), .25, 1))))
-    return fe, gl
+def skin():
+    """玻璃所在的那层壳：给角度和第几圈（可以是小数），返回世界坐标里相对圆心的点。"""
+    P, Nn, L = profile(ROWS * 4 + 1); Q = P + Nn * RIBH * .55; S = np.arange(len(Q)) / 4; return Q, L, lambda a, s: np.stack(np.broadcast_arrays(np.interp(s, S, Q[:, 0]) * np.sin(a), np.interp(s, S, Q[:, 0]) * np.cos(a), np.interp(s, S, Q[:, 1])), -1)
+
+
+def dome_bay():
+    """两根骨之间的铁棂：竖着的细棂，一圈圈横棂。局部坐标同上，片子朝 +y。"""
+    fe = M(); Q, L, pt = skin(); h = p.STEP / 2; cols = COLS(Q); J = [j for j in range(ROWS) if cols[j] == 9]; i1 = J[-1] + 1
+    for i in range(1, 9): a = -h + 2 * h * i / 9; top = ROWS if i % 3 == 0 else i1; fe.put(sweep(pt(a, np.linspace(0, top, top * 4 + 1)), rect(.050, .10), up=(0, 0, 1)))
+    for j in range(ROWS + 1): fe.put(tube(pt(np.linspace(-h, h, 9), j), .055 if j % 3 == 0 else .036, 6))
+    return fe
+
+
+def shatter(g, big):
+    """一块碎玻璃：中间一个带尖角的豁口，边上还插着碎片。返回单位方格里的 (点, 三角)。big 豁口多大（0 到 1）。"""
+    n = int(g.integers(8, 14)); a = np.sort((np.arange(n) + g.uniform(-.35, .35, n)) * math.tau / n); c = .5 + g.uniform(-.14, .14, 2) * (1 - big); r = (.16 + .46 * big) * g.uniform(.55, 1.25, n) * np.where(np.arange(n) % 2, .62, 1.15); H = np.clip(c + r[:, None] * np.c_[np.cos(a), np.sin(a)], .025, .975); O = resample(A([0, 0], [1, 0], [1, 1], [0, 1]), .25)
+    keep = np.r_[True, np.linalg.norm(np.diff(H, axis=0), axis=1) > .02]; return k.tri2d(O, [H[keep]])
+
+
+def dome_glass(seed=5):
+    """穹顶的磨砂琉璃，整圈一块网格：大多数完整，七处碎了，碎的地方当中是空的，往外一圈是插着的残片。每块的磨砂厚薄不一样，边上厚、当中薄。返回 (玻璃, 断掉的细棂)。"""
+    g = rng(seed); gl, fe = M(), M(); Q, L, pt = skin(); h = p.STEP / 2; cols = COLS(Q)
+    for b in range(p.N):
+        for j in range(ROWS):
+            for i in range(cols[j]):
+                a0 = b * p.STEP - h + 2 * h * i / cols[j]; a1 = a0 + 2 * h / cols[j]; ac, sc = (a0 + a1) / 2, j + .5; r = np.interp(sc * 4, np.arange(len(Q)), Q[:, 0]); f = max(math.exp(-((((ac - math.radians(q[0]) + math.pi) % math.tau - math.pi) * r) ** 2 + ((sc - q[1]) * L / ROWS) ** 2) / q[2] ** 2) for q in HOLES); x = g.random(); c = float(np.clip(g.normal(.56, .17), .22, .95))
+                if f > .55 + .3 * (x - .5) or x < .010: continue
+                if f > .16 + .2 * (x - .5) or x < .030: V, T = shatter(g, float(np.clip(f * 1.5, .1, 1))); gl.add(pt(a0 + (a1 - a0) * V[:, 0], j + V[:, 1]), T, .92); continue
+                u, v = np.linspace(0, 1, 5 if cols[j] == 3 else 4), np.linspace(0, 1, 4); U, W = np.meshgrid(u, v); e = np.minimum(np.minimum(U, 1 - U), np.minimum(W, 1 - W)); gl.put(k.grid(pt(a0 + (a1 - a0) * U, j + W), np.where(e < .01, min(1, c + .22), c).ravel()))
+    for a, s, w in HOLES[:3] + HOLES[5:]:                                                                                    # 豁口边上断了、往下耷拉的细棂
+        for _ in range(4): b = math.radians(a) + g.normal(0, .55) * w / np.interp(s * 4, np.arange(len(Q)), Q[:, 0]); t = s + g.normal(0, .5) * w * ROWS / L; o = pt(b, min(ROWS - .5, max(.5, t))); d = unit(o * [1, 1, 0]); n = 9; q = np.linspace(0, 1, n)[:, None]; ln = g.uniform(.5, 1.3); fe.put(tube(o - d * .10 * q + A(0, 0, -1) * ln * q ** 1.2 - d * g.uniform(.05, .5) * q ** 2.2, np.linspace(.026, .018, n), 5))
+    return gl, fe
 
 
 def ring_beam():
@@ -200,6 +217,8 @@ def front_pier():
     for i in range(n):
         a = math.tau * i / n; r = .150 if i % 2 else .095; d = .86 if i % 2 else .88; x, y = d * math.cos(a), d * math.sin(a); m.put(tube([(x, y, 1.6), (x, y, 18.2)], r, 10))
         for z in ((4.6, 9.2, 14.0) if i % 2 else (6.2, 11.6)): m.put(lathe([(r, -.16), (r * 1.5, -.10), (r * 1.25, -.03), (r * 1.6, .07), (r * 1.6, .12), (r, .18)], 10), k.move((x, y, z)))
+    m.put(carve.capital(1.02, 1.55, 16, top=.88), k.move((0, 0, 14.9)))
+    for z in (1.72, 7.6, 12.6): m.put(carve.collar(1.0, .34, 40), k.move((0, 0, z)))
     return m
 
 
@@ -216,7 +235,7 @@ def front():
     """最前面的大拱：两边从柱身上的托座起，四心拱，拱肩是镂花板；上头一道圆线脚和花板跟圆厅的接平。"""
     st, ir = M(), M(); (xl, z), (xr, _) = p.SPRING[-1], p.SPRING[1]; c, a = (xl + xr) / 2, (xr - xl) / 2; Y = 4.0; apex = 15.75
     r1 = 3.1; t = np.radians(np.linspace(0, 62, 26)); X1 = a - r1 + r1 * np.cos(t); Z1 = z + r1 * np.sin(t); d = A(-math.sin(t[-1]), math.cos(t[-1])); e = A(X1[-1], Z1[-1]); q = np.linspace(0, 1, 40)[1:, None]; m = A(0, apex); b = e + d * np.linalg.norm(m - e) * .52; H = np.vstack([np.c_[X1, Z1], (1 - q) ** 2 * e + 2 * (1 - q) * q * b + q * q * m]); P = np.vstack([H, H[:-1][::-1] * [-1, 1]]) + [c, 0]
-    ir.put(truss_arch(np.c_[P[:, 0], np.full(len(P), Y), P[:, 1]], .72, .62, .055, .95))
+    ir.put(truss_arch(np.c_[P[:, 0], np.full(len(P), Y), P[:, 1]], .72, .62, .055, .95)); [ir.put(carve.beads(np.c_[P[:, 0], np.full(len(P), Y + q * .36), P[:, 1]], .042, .17)) for q in (-1, 1)]
     out = P + np.c_[unit(np.gradient(P, axis=0))[:, 1], -unit(np.gradient(P, axis=0))[:, 0]] * .84; zt = ZR - .22; x0, x1 = p.SIDE[-1][1][0] + .7, p.SIDE[1][1][0] - .7
     for q in (-1, 1):
         w = [o for o in out if (o[0] - c) * q > .9 and o[1] < zt - .05 and x0 < o[0] < x1]; w = sorted(w, key=lambda o: -o[1]) if q > 0 else sorted(w, key=lambda o: o[1]); e = x1 if q > 0 else x0; w = np.array(w); E = np.vstack([[[e, zt]], [[w[0, 0], zt]], w, [[e, w[-1, 1]]]]) if q > 0 else np.vstack([[[w[-1, 0], zt]], [[e, zt]], [[e, w[0, 1]]], w])
@@ -224,7 +243,7 @@ def front():
     for q in (-1, 1):                                                                                                       # 拱脚的托座：贴着大柱一根细柱，柱头，几道箍
         x, z0 = p.SPRING[q]; x -= q * .12 * -1; st.put(tube([(x + q * .10, Y, 1.5), (x + q * .10, Y, z0 - .7)], .17, 12)); st.put(tube([(x + q * .34, Y - .22, 1.5), (x + q * .34, Y - .22, z0 + 6)], .11, 10)); st.put(tube([(x + q * .34, Y + .22, 1.5), (x + q * .34, Y + .22, z0 + 6)], .11, 10))
         for zz, s in ((z0 - .75, 1.3), (z0 - 2.9, 1.1), (3.2, 1.1)): st.put(lathe([(.17, -.14), (.17 * 1.5 * s, -.08), (.17 * 1.2 * s, 0), (.17 * 1.55 * s, .08), (.17, .16)], 12), k.move((x + q * .10, Y, zz)))
-        st.put(lathe([(.17, -.62), (.22, -.55), (.19, -.45), (.26, -.18), (.44, .0), (.44, .12), (.50, .16), (.50, .30), (.38, .34)], 14), k.move((x + q * .10, Y, z0)))
+        st.put(lathe([(.17, -1.02), (.27, -.96), (.27, -.90), (.23, -.86)], 14), k.move((x + q * .10, Y, z0))); st.put(carve.capital(.24, 1.02, 9, top=1.42), k.move((x + q * .10, Y, z0 - .88))); st.put(lathe([(.50, 0), (.56, .04), (.56, .16), (.46, .22)], 16), k.move((x + q * .10, Y, z0 + .12)))
     return st, ir
 
 
@@ -281,7 +300,7 @@ def parts():
         o, a, b = p.at(p.PIER[0 if q < 0 else -1], p.R)[:2], *p.SIDE[q]; t = unit(b - o); n = A(-t[1], t[0]) * q; side.append(here(*a, 0, math.atan2(-n[0], n[1])))      # 侧柱：正面朝厅里
     P['柱'] = Part('墙', [(pier(), '白石')], piers + side); P['过道拱'] = Part('墙外', [(rib(), '细铁')], piers + side)
     P['穹顶_骨'] = Part('穹顶', [(dome_rib(), '白铁')], [here(*p.C, 0, -(i + .5) * p.STEP) for i in range(p.N)])
-    for s in range(4): fe, gl = dome_bay(s + 1); L = [here(*p.C, 0, -i * p.STEP) for i in range(p.N) if i % 4 == s]; P[f'穹顶_棂_{s + 1}'] = Part('穹顶', [(fe, '细铁')], L); P[f'穹顶_玻璃_{s + 1}'] = Part('玻璃', [(gl, '玻璃')], L)
+    P['穹顶_棂'] = Part('穹顶', [(dome_bay(), '细铁')], [here(*p.C, 0, -i * p.STEP) for i in range(p.N)]); gl, fe = dome_glass(); P['穹顶_玻璃'] = Part('玻璃', [(gl, '玻璃')], [base]); P['穹顶_断棂'] = Part('穹顶', [(fe, '细铁')], [base])
     P['穹顶_圆口'] = Part('穹顶', [(ring_beam(), '白铁')], [base]); P['前柱'] = Part('前拱', [(front_pier(), '白石')], [here(*p.SIDE[q][1], 0) for q in (-1, 1)])
     st, ir = front(); P['前拱_石'] = Part('前拱', [(st, '白石')]); P['前拱_花格'] = Part('前拱', [(ir, '白铁')])
     x0, x1 = p.SIDE[-1][1][0], p.SIDE[1][1][0]; X = np.linspace(x1, x0, 4); L = [p.frame(A(a, 4.0), A(b, 4.0), p.BAYW) for a, b in [*zip(X[:-1], X[1:]), *zip(X[1:], X[:-1])]]; L = [L[i] for i in (0, 3, 2, 1, 4, 5)]      # 前墙和敞开的五面，里外两面都看得见
