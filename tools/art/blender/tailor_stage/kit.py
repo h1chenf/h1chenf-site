@@ -163,22 +163,9 @@ def wax(chains, h=1.4, k=3.0):
         P = np.asarray(P, float) * 100; f.chain(P, r, r2, side=side, k=k)
     V, Q = f.mesh(h=h); return M().add(V / 100, Q)
 def drip(p, L, r, seed=0, sway=.01, n=14, drop=1.25):
-    """一根往下挂的蜡。上粗、中间细、末端坠一滴。r 厘米。"""
+    """一根往下挂的蜡。上粗、中间略细、末端坠着圆圆一滴（收成尖就像冰凌了）。r 厘米。"""
     u = np.linspace(0, 1, n); P = np.asarray(p, float) + np.c_[sway * L * noise1(u * 2.3, seed), sway * L * noise1(u * 2.1, seed + 9), -L * u]
-    R = r * (1 - .62 * ss(0, .75, u)) * (1 + .10 * noise1(u * 6, seed + 3)); R = np.maximum(R, r * .30); R[-3:] = [r * .36, r * .30 * drop * 1.5, r * .30 * drop]; return P, R, None, None
-def wax_edge(P, out, amount=1.0, seed=0, r=3.2, lmax=.9, every=.16, sheet=True, h=1.6):
-    """沿一条水平边 P（米）挂下来的蜡：边上一条厚棱，几大片，边缘留几根粗滴。out：往外的方向（逐点或一个）。"""
-    g = rng(seed); P = np.asarray(P, float); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; Lt = s[-1]; at = lambda q: np.stack([np.interp(q, s, P[:, a]) for a in range(3)], -1)
-    O = np.broadcast_to(np.asarray(out, float), P.shape); oa = lambda q: unit(np.stack([np.interp(q, s, O[:, a]) for a in range(3)], -1)); q = np.linspace(0, Lt, max(6, int(Lt / .06))); ch = [(at(q) + oa(q) * .004, r * (.85 + .35 * noise1(q * 5, seed)), r * (.7 + .25 * noise1(q * 4, seed + 1)), None)]
-    dens = .5 + .5 * noise1(np.linspace(0, Lt, 200) * 1.1, seed + 5); x = 0
-    while x < Lt:
-        d = np.interp(x, np.linspace(0, Lt, 200), dens); step = every * (.6 + g.random() * .9)
-        if g.random() < amount * (.35 + .75 * d):
-            L = lmax * (.12 + .88 * d * g.random() ** .8); rr = r * (.75 + .7 * g.random()); p = at(x) + oa(x) * (.6 * r / 100); D = drip(p, L, rr, seed * 91 + int(x * 100)); ch.append(D)
-            if sheet and d > .45: w = r * (2.4 + 3.2 * g.random()); u = np.linspace(0, 1, 7); Ls = L * (.35 + .3 * g.random()); Q = p + np.c_[0 * u, 0 * u, -Ls * u]; tang = unit(np.cross(oa(x), [0, 0, 1])); ch.append((Q, w * (1 - .55 * u ** 1.6), r * (.75 - .25 * u), tang))
-        x += step
-    return wax(ch, h=h, k=3.2)
-
+    R = r * (1 - .46 * ss(0, .55, u)) * (1 + .08 * noise1(u * 6, seed + 3)); R[-4:] = np.array([.60, .78, .90, .74]) * r * drop * .82; return P, R, None, None
 # ---------- 布 ----------
 class _P(C.Structure):
     _fields_ = [(k, C.c_int) for k in ('frames', 'sub', 'npin', 'nring', 'ntri', 'self_every', 'nbox', 'grab')] + [('dt', C.c_float), ('g', C.c_float * 3)] + [(k, C.c_float) for k in ('damp', 'floor_z', 'floor_mu', 'thick', 'self_mu', 'col_mu')] + [('wind', C.c_float * 3)] + [(k, C.c_float) for k in ('gust', 'gust_len', 'drag')] + [('sd', C.c_int * 3), ('so', C.c_float * 3), ('sh', C.c_float), ('cloth_col', C.c_float)]

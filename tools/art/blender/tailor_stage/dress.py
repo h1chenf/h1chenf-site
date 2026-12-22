@@ -25,6 +25,7 @@ def hole(F, s, age):
     """袖笼：中心、朝外的方向、两根轴（厘米）。"""
     n = unit(A(s * 1.0, -.04, -.10)); e1 = unit(np.cross(n, [0, 0, 1])) * s; e2 = np.cross(n, e1) * -1; e2 = e2 * np.sign(e2[2]); c = A(s * 14, 1.2, -26.4); a = np.arange(24) * 2 * np.pi / 24; rx, rz = 5.6, 7.6
     P = c + e1 * (rx * np.cos(a))[:, None] + e2 * (rz * np.sin(a))[:, None]; t = F.trace(P + n * 60, -n); d = np.where(t < 80, 60 - t, 0); return c + n * (np.percentile(d, 70) + .5), n, e1, e2, rx, rz
+def wrist(F, s, age): c, n, *_ = hole(F, s, age); d1 = unit(n * .16 + [0, -.05, -1]); d2 = unit(n * -.02 + [0, -.16, -1]); return (c + n * 2.2 + d1 * 31 + d2 * 27) / 100      # 木手腕在哪（米）
 def rigid(age, arms=(), glove=None, h=1.1, collar=False, neck='v', seed=0, seams=True, belt=None, straps=()):
     """人台、缝线、袖笼、木胳膊、脖子上的蜡。返回 {材质: M}（米）。"""
     F = torso(age); g = rng(seed); P = {n: M() for n in ('人台', '滚边', '暗处', '蜡', '木', '黑布', '芯', '白布', '灰布')}; V, Q = F.mesh(h=h); P['人台'].add(V / 100, Q); cm = lambda m: M().put(m, lambda V: np.asarray(V) / 100)
@@ -189,7 +190,7 @@ def make(name, h=None, hr=1.1):
     for i, (x, T, m) in enumerate(R): out[f'布_{i:02d}_{m}_V'], out[f'布_{i:02d}_{m}_T'] = x.astype(np.float32), T.astype(np.int32)
     for m, q in P.items():
         if q.V: V, Q, T, K = q.arrays(); out[f'硬_{m}_V'], out[f'硬_{m}_Q'], out[f'硬_{m}_T'], out[f'硬_{m}_K'] = V.astype(np.float32), Q.astype(np.int32), T.astype(np.int32), K.astype(np.float32)
-    out['牵线'] = np.array(d.ties, float).reshape(-1, 3); np.savez_compressed(f'{k.WORK}/dress_{name}.npz', **out); print(name, sum(len(x) for x, _, _ in R), '点布', sum(q.n for q in P.values()), '点硬件', round(time.time() - t, 1), 's', flush=True)
+    out['线头'] = np.array([wrist(d.F, s, S['age']) for s in S['rigid'].get('arms', ())], float).reshape(-1, 3); out['牵线'] = np.array(d.ties, float).reshape(-1, 3); np.savez_compressed(f'{k.WORK}/dress_{name}.npz', **out); print(name, sum(len(x) for x, _, _ in R), '点布', sum(q.n for q in P.values()), '点硬件', round(time.time() - t, 1), 's', flush=True)
 def dirt(x, T, seed=0):
     """布的深浅：越往下摆越旧，撕口边上最脏，褶沟里压一点暗。"""
     z = x[:, 2]; u = ss(-.9, -2.6, z) if z.min() < -.9 else 0 * z; n = noise1(x[:, 0] * 9 + z * 3, seed) * .5 + noise1(z * 7 + x[:, 1] * 5, seed + 3) * .5; E = np.sort(np.vstack([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]), 1); uq, c = np.unique(E, axis=0, return_counts=True); b = np.unique(uq[c == 1]); dist = cKDTree(x[b]).query(x)[0] if len(b) else 0 * z + 1

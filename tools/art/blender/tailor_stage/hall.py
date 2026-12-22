@@ -112,11 +112,6 @@ def end_wall():
         P = A([q * 5.7, YE - .20, CORN], [q * 11.7, YE - .20, CORN]); w.put(sweep(P, rect(.62, .42, .06), up=(0, -1, 0))); tr.put(tube(P + [0, -.25, 0], .09, 8)); tr.put(tube(P + [0, 0, -.42], .10, 8))
         zz = np.linspace(23.8, 32.4, 8); gl.put(k.grid(np.stack([np.c_[q * (archw(zz, G['w'] + 3.0, G['zs'], G['zt'] + 2.0) + .1), 0 * zz + YE + .5, zz], np.c_[q * (half(zz) - .2), 0 * zz + YE + .5, zz]][::q], 1)))   # 墙上焰孔后头的光
     return w, tr, st, br, pn, gl, dk, pa
-def candles(seed=4):
-    """灯骨脚下一丛没点的粗蜡烛（右边一份）。"""
-    g = rng(seed); m = M()
-    for x, y, r, hh in ((9.35, -.75, .20, 1.95), (9.0, -.28, .15, 1.25), (9.55, .55, .17, 1.55), (8.95, .30, .12, .75), (9.2, .95, .13, .95)): m.put(lathe([(r * 1.7, 0), (r * 1.5, .05), (r * 1.08, .12), (r, .3), (r * .97, hh * .8), (r * 1.04, hh * .94), (r * .85, hh), (r * .3, hh - .03)], 12), k.move((x, y, 0))); m.put(tube([(x, y, hh - .04), (x + .01, y, hh + .10)], .012, 5))
-    return m
 def wings():
     """台口后面到第一道骨之间的侧墙，给幕布背后一个底。"""
     w = M(); z = np.linspace(0, 24, 9)
@@ -126,7 +121,7 @@ def parts():
     """{名字: (网格, 材质, 平移列表或 None)}。右边一份，左边镜像，开间重复。"""
     P = {}; T = [(0, y, 0) for y in RIBS]; TB = [(0, y, 0) for y in RIBS]; a, b = rib(); names = ('墙裙', '线脚', '灯罩纸', '窗棂', '窗纸', '孔后光', '暗龛'); mats = ('墙骨', '旧银', '灯罩纸', '窗棂', '窗纸', '光', '暗处'); B = bay_parts(); TE = T + [(0, YE - .1, 0)]
     for sd, f in (('右', lambda m: m), ('左', k.mirrored)):
-        P['后厅_灯骨_' + sd] = (f(a), '墙骨', TE); P['后厅_灯骨线脚_' + sd] = (f(b), '旧银', TE); P['后厅_台后墙_' + sd] = (f(wings()), '灯罩纸', None); P['后厅_粗蜡烛_' + sd] = (f(candles()), '蜡', T)
+        P['后厅_灯骨_' + sd] = (f(a), '墙骨', TE); P['后厅_灯骨线脚_' + sd] = (f(b), '旧银', TE); P['后厅_台后墙_' + sd] = (f(wings()), '灯罩纸', None)
         for n, m, x in zip(names, B, mats): P[f'后厅_{n}_{sd}'] = (f(m), x, TB)
     P['后厅_脊坠'] = (ridge(), '旧银', TE)
     for n, m, x in zip(('墙骨', '线脚', '窗花格', '窗棂', '窗纸', '孔后光', '门洞', '墙面'), end_wall(), ('墙骨', '旧银', '墙骨', '窗棂', '窗纸', '光', '暗处', '灯罩纸')): P['尽头_' + n] = (m, x, None)
