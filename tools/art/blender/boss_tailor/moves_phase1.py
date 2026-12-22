@@ -692,12 +692,12 @@ def _hang(m, t0=8):
     def f(t):
         if t < t0:
             return {}
-        u = smooth((t - t0) / 20)
+        u = smooth((t - t0 + 1) / 20)
         hp = m.frames[min(m.real(t), len(m.frames) - 1)]["h"][m.r.i["hips"]]
         out = []
         th = []
         for k, (dx, dy, z, a) in enumerate(((-0.78, 0.55, 1.98, -8), (-1.16, 0.75, 2.22, 7))):
-            s = m.frames[m.real(t0)]["blade"]["RL"[k]]
+            s = m.frames[m.real(t0) - 1]["blade"]["RL"[k]]
             q = np.array([hp[0] + dx, dy, z + 0.03 * math.sin(t / 17 + k)])
             M = rot(Y, a + 3 * math.sin(t / 23 + k * 2)) @ np.stack([X, -Z, Y], 1)
             o = s["o"] * (1 - u) + q * u

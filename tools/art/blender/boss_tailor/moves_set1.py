@@ -341,8 +341,8 @@ def yao1(b):
     m.show["L"] = [(0, 1), (9, 0), (104, 1)]
     m.shape["R"] = [(0, OPEN), (11, OPEN), (20, P1), (44, P1), (54, OPEN), (102, OPEN), (108, {"grip": 1.0})]
     m.shape["L"] = [(0, OPEN), (11, OPEN), (22, INV), (84, INV), (94, OPEN), (108, {"grip": 1.0})]
-    m.key(6, wR=1, wL=1)
-    m.key(12, wR=0, wL=0)
+    m.key(3, wR=1, wL=1)
+    m.key(14, wR=0, wL=0)
     m.hand_free(
         "L",
         [
@@ -372,6 +372,7 @@ def yao1(b):
         ],
     )
     K(m, 9, yaw=-60, lean=-4, p=(-0.10, 1.36), tor=(-10, 0, -4), look=(0, 4, 1), tiltH=0)
+    m.key(10, gripR=(-0.10, -0.60, 0.26), nR=wheel(10), thR=70, gripL=(0.02, 0.60, 0.30), nL=wheel(-10), thL=100)
     K(m, 22, yaw=-76, lean=12, roll=-4, p=(0.12, 1.12), tor=(12, -6, 6), look=(0, 6, 1), tiltH=10)
     K(m, 34, yaw=-56, lean=8, roll=-3, p=(0.62, 1.22), tor=(6, -4, 10), look=(0, 6, 1), tiltH=12)
     K(m, 46, yaw=-74, lean=10, roll=-6, p=(0.98, 1.08), tor=(12, -8, 4), look=(0, 4, 1), tiltH=12, ptR=0, ptL=0)

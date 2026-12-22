@@ -212,7 +212,7 @@ SOUND_LEAD = dict(sweep=10, cloth=12, snip=5, thread=9)  # 声音自己要这么
 #   string  一串接几招（最少, 最多）；calm = 两串之间踱几格（占上风时, 被压着时）；band = 踱步想离主角多近到多远（米）
 #   start   起手的招；leap 往后跃开以后扑回来的招；A、N 到了那个架子能接的招；air 他在跟前跳起来时用的
 #     每一条：m 招名，d 主角在多远（米）才出，w 份量，cd 隔多少格才再出，room / back 身前、身后要有多少空地，end 收尾的大招
-_BACK = (-2.7, -0.3)
+_BACK = (-2.7, 0.0)
 MIND = [
     dict(
         stand="zhan1",

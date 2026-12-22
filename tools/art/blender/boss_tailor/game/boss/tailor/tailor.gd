@@ -73,6 +73,7 @@ var _gait_k: float = 1.0                     # 踱步放快几倍
 var _draw_k: float = 1.0                     # 起手放慢几倍，到第 _draw_to 格为止
 var _draw_to: float = 0.0
 var _linked: bool = false
+var _eyes: int = 1                           # -1 = 正转着身，眼睛已经看着后面了
 var _clash: bool = false                     # 头一刀被架住了，后面几刀接着抡完，只磕火星
 var _last_front: bool = false                # 刚才那一刀砍在她架起来的刃上（feel/impact.gd 照它放闷响）
 var _his_hp: int = 0
@@ -366,7 +367,9 @@ func _link() -> bool:
 	var at: String = clip["flow"]["b"]
 	if player == null or passive:
 		return false
+	_eyes = -1 if bool(clip.get("flip", false)) else 1      # 这一招走完人已经转过来了，远近前后都照转过来以后算
 	var m: String = mind.after_ward(at) if state == "guard" else (mind.pressed() if _beaten() else mind.link(at))
+	_eyes = 1
 	if m == "":
 		return false
 	mind.note(m)
@@ -710,12 +713,12 @@ func warned() -> Dictionary:
 
 ## 主角在她面前多远（米，负 = 在背后）。
 func ahead() -> float:
-	return (player.position.x - px) * float(facing) / PX_PER_M
+	return (player.position.x - px) * float(facing * _eyes) / PX_PER_M
 
 
 ## 往前（1）或往后（-1）还有多少空地（米）。
 func room(s: int) -> float:
-	return ((_m2px(arena_max_m) - px) if facing * s > 0 else (px - _m2px(arena_min_m))) / PX_PER_M
+	return ((_m2px(arena_max_m) - px) if facing * _eyes * s > 0 else (px - _m2px(arena_min_m))) / PX_PER_M
 
 
 ## 会往前走的旧招，照出招那一刻主角站在哪，把步子放大缩小一点，刃正好从那儿过。之后主角挪开了，她不追。

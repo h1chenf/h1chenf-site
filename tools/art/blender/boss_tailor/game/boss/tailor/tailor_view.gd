@@ -120,6 +120,7 @@ func _pose_now() -> void:
 	if foe.nudge > 0.0:
 		pose.press(Data.J["clips"][foe.RECOIL[foe.phase]], 10.0, sin(foe.nudge * PI) * 0.26)
 	pose.pin(foe.clip, foe._tick(), foe.shown_x(), float(foe.facing), step, foe.state == "step" and float(foe.clip.get("pace", 0.0)) == 0.0)
+	pose.grip(foe.shown_x(), float(foe.facing), step)
 	if not _fall.is_empty():
 		_falling()
 

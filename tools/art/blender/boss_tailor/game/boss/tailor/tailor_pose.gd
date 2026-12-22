@@ -52,6 +52,11 @@ var _was: Dictionary = {}                       # 上一格画出来的样子，
 var _pins: Array = [[false, 0.0, Vector2.ZERO, 0.0], [false, 0.0, Vector2.ZERO, 0.0]]      # 右脚、左脚：钉着没有、钉在世界哪儿、挪了多少、正在调步（格）
 var _ob: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY]
 var _os: PackedFloat32Array = PackedFloat32Array([0.0, 0.0])
+var _slot: Array[int] = [-9, -9]                # 两片刃上一格挂在哪只手上（0 = 飞着、吊着；-9 = 不管）
+var _last: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY]    # 上一格画在哪
+var _last_at: float = 0.0
+var _jb: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY]      # 脱手、接回手里那一下差多少，慢慢收掉
+var _jt: Array[float] = [99.0, 99.0]
 var _has_off: bool = false
 var far: float = 0.0                            # 上一次 hand_over() 量到的：手、刃尖要挪多远
 
@@ -306,6 +311,10 @@ func hand_over(c: Dictionary, f: float, gone: float) -> void:
 			far = maxf(far, (b1[i] * Vector3(0, 1.1, 0)).distance_to(b0[i] * Vector3(0, 1.1, 0)))
 	blade = b0
 	_has_off = true
+	for pinned: Array in _pins:                  # 钉脚挪的那一段已经算在这个姿势里了，别再挪一遍
+		pinned[2] = Vector2.ZERO
+		pinned[3] = 0.0
+	_slot = [-9, -9]
 
 
 ## 朝向翻过来的那一刻：把现在这个姿势换算成翻过来以后的左右手，画面不变。之后接 hand_over()。
@@ -324,6 +333,8 @@ func flip() -> void:
 		var m: Basis = Basis.from_scale(Vector3(-1, 1, 1)) * b.basis.orthonormalized() * Basis.from_scale(Vector3(1, 1, -1))
 		t.append(Transform3D(m, Vector3(-b.origin.x, b.origin.y, b.origin.z)))
 	blade = [t[1], t[0]]
+	_slot = [-9, -9]
+	_jt = [99.0, 99.0]
 	blade_on = [blade_on[1], blade_on[0]]
 	blade_held = [blade_held[1], blade_held[0]]
 	blade_size = PackedFloat32Array([blade_size[1], blade_size[0]])
@@ -415,6 +426,24 @@ func _leg(f: int, o: Vector2) -> void:
 	q[t] = gq[par[t]].inverse() * gq[t]
 	q[s] = gq[t].inverse() * gq[s]
 	q[f] = gq[s].inverse() * gq[f]
+
+
+## 刃脱手、接回手里的那一格不许跳：上一格画在哪就从哪接着走，差的那点几格里收掉。at、face、step 同 pin()。
+func grip(at: float, face: float, step: float) -> void:
+	for i: int in range(2):
+		var now: int = roundi(_row[stride - 18 + 9 * i])
+		var t: Transform3D = blade[i]
+		if _slot[i] >= 0 and now >= 0 and signi(_slot[i]) != signi(now):
+			var was: Vector3 = _last[i].origin - Vector3((at - _last_at) * face, 0.0, 0.0)
+			_jb[i] = Transform3D(Basis(_last[i].basis.get_rotation_quaternion() * t.basis.get_rotation_quaternion().inverse()), was - t.origin)
+			_jt[i] = 0.0
+		if _jt[i] < 24.0:
+			var w: float = _spring(_jt[i], 9.0).x
+			blade[i] = Transform3D(Basis(Quaternion.IDENTITY.slerp(_jb[i].basis.get_rotation_quaternion(), w)) * t.basis, t.origin + _jb[i].origin * w)
+			_jt[i] += step
+		_slot[i] = now if blade_on[i] else -9
+		_last[i] = blade[i]
+	_last_at = at
 
 
 ## 在现在的姿势上再加一点别的动作（被架住时晃一下）：c 从第 0 格到第 f 格动了多少，就按 w 成加到身上；裙摆头发不动。

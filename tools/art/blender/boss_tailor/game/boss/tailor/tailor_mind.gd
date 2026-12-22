@@ -65,7 +65,7 @@ func step(rate: float) -> void:
 	if p == null or p.is_dead():
 		return
 	var d: float = f.ahead()
-	if d < -0.3:
+	if d < 0.0:
 		_behind += rate
 		if _behind >= _react:
 			_about(d)
@@ -122,7 +122,7 @@ func link(stance: String) -> String:
 		return _pick(T["leap"], d)
 	if left <= 0:
 		return ""
-	if d < -0.3:
+	if d < 0.0:
 		return _turn_cut(stance, d)
 	if got == "hit" and rng.randf() < 0.35:      # 砍中了：有时候不急着追，压着步子逼过去
 		return ""
@@ -198,7 +198,7 @@ func pressed() -> String:
 	left = maxi(left, 2)
 	foiled = 0
 	var d: float = f.ahead()
-	if d < -0.3:
+	if d < 0.0:
 		return _turn_cut("N", d)
 	if d > 2.6:
 		return ""

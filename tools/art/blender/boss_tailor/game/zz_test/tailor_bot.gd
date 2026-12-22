@@ -369,7 +369,7 @@ func _eta(b: Node2D, p: CharacterBody2D) -> Array:
 ## 她放到第 t 格的时候胯在哪（像素）。
 func _hip_at(b: Node2D, p: CharacterBody2D, t: float) -> float:
 	var x: float = b._x0 + float(b.facing) * b._root(t) * b._k * 34.285714
-	if b.clip.has("flow"):
+	if b.clip.has("flow") and not bool(b.clip["flow"].get("fixed", false)):
 		x = b.px
 		var s: float = b._s
 		for c: float in b.clip["flow"]["c"]:
@@ -380,7 +380,7 @@ func _hip_at(b: Node2D, p: CharacterBody2D, t: float) -> float:
 				break
 		var go: float = (b._root(t) - b._root(b.tf)) * maxf(s, 0.0)
 		var d: float = b.ahead()
-		if go > 0.0 and d > 0.0:
+		if go > 0.0 and d > 0.0 and not bool(b.clip["flow"].get("pass", false)):
 			go = clampf(d - b.CLOSE, 0.0, go)
 		x += float(b.facing) * go * 34.285714
 	return clampf(x, b._m2px(b.arena_min_m), b._m2px(b.arena_max_m))
