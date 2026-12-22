@@ -148,7 +148,7 @@ def ground():
             if not (-22 < x < 22 and -9.5 < y < 13.4): continue
             q = s / 2 - .007; b = .012; sq = lambda e, z: A([0, -e * math.sqrt(2), z], [e * math.sqrt(2), 0, z], [0, e * math.sqrt(2), z], [-e * math.sqrt(2), 0, z]) + [x, y, 0]; V = np.vstack([sq(q, -.03), sq(q, -b), sq(q - b, 0)]); F = np.array([[a * 4 + c, a * 4 + (c + 1) % 4, (a + 1) * 4 + (c + 1) % 4, (a + 1) * 4 + c] for a in range(2) for c in range(4)] + [[8, 9, 10, 11]]); (dk if (i + j) % 2 else lt).add(V, F, np.repeat([.52, .68, 1.0], 4))
             if (i + j) % 2: e = q - .24; P = sq(e, .0015); sv.put(sweep(P, rect(.028, .004), closed=True))
-    bs.put(box((-24, -9.5, -.2), (24, 13.5, -.025))); wall_ = R + 1.6
+    bs.put(box((-24, -9.5, -.2), (24, 13.5, -.009))); wall_ = R + 1.6
     for i in range(5): st.put(slab(A([-wall_, Y2 + TREAD * i], [wall_, Y2 + TREAD * i], [wall_, Y2 + TREAD * i + .9 if i < 4 else YC + R + 2], [-wall_, Y2 + TREAD * i + .9 if i < 4 else YC + R + 2]), 0, STEP * (i + 1)))
     for i in range(8): st.put(slab(rrect(7.75 - .27 * i, Y1 + TREAD * i, 14.0, 1.15), 0, STEP * (i + 1)))
     for i in range(8): a = np.linspace(0, np.pi / 2, 12); x, y, r = 7.75 - .27 * i - .13, Y1 + TREAD * i + .13, 1.02; R_ = np.c_[x - r + r * np.sin(a), y + r - r * np.cos(a)]; L = np.vstack([[[x, y + r + .5]], R_[::-1], (R_ * [-1, 1]), [[-x, y + r + .5]]]); sv.put(sweep(np.c_[L, np.full(len(L), STEP * (i + 1) + .0015)], rect(.022, .004)))                    # 每级踏面嵌一道细银线
