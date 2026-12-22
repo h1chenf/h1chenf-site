@@ -27,6 +27,7 @@ def cap(name, side, seed):
     x, y, _, z0, z1, zt, w = TOWERS[name]; x *= side; g = rng(seed); ch = []; hw = w / 2; cy = y + 1.0; u = np.linspace(0, 1, 16); H = zt - z1
     ch.append((np.c_[0 * u + x, 0 * u + cy, z1 - .30 + (H + .30) * u], 100 * (hw + .26) * np.interp(u, [0, .10, .25, .42, .62, .80, .93, 1], [.45, .92, 1.02, .93, .70, .46, .27, .12]), 100 * (hw + .10) * np.interp(u, [0, .10, .25, .42, .62, .80, .93, 1], [.45, .92, 1.02, .93, .70, .46, .27, .12]), A(1, 0, 0)))
     at = lambda a, e, z: A(x + (hw + e) * math.cos(a), cy + (hw - .02 + e) * math.sin(a), z); n = int(9 + 4 * w); big = min(1.0, w / 3.2)
+    ch.append((A(*[at(a, .06, z1 + .32) for a in np.linspace(-1.04 * math.pi, .04 * math.pi, 26)]), 27 * (.6 + .4 * big), None, None))                                  # 塔顶那圈银檐整圈包住，别从蜡里露出两道缝
     for i in range(n):
         a = -math.pi * (i + .5 + g.uniform(-.25, .25)) / n; q = abs(math.cos(a)); L = (.55 + 2.6 * q ** 2.2 + g.uniform(-.2, .75)) * (.55 + .45 * big) * H / 2.6; r = g.uniform(24, 36) * (.62 + .38 * big); P = curve(A(at(a, -.62 * hw, z1 + H * .72), at(a, -.18, z1 + H * .36), at(a, .16, z1 + .16), at(a, .17, z1 - L * .5), at(a, .13, z1 - L)), 16); ch.append(tongue(P, r, 1.12))
         for j in range(g.integers(2, 5)): b = a + g.uniform(-.16, .16); ch.append(icicle(at(b, .15, z1 - L * g.uniform(.1, .85)), g.uniform(.5, 1.9) * (.55 + .45 * big), r * g.uniform(.30, .50), seed * 31 + i * 7 + j))
