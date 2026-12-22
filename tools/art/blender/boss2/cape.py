@@ -10,15 +10,18 @@ def surf(n=400):
     a=curve(xyz(INNER),n=n); b=curve(xyz(OUTER),n=n); return a,b
 def xyz(p): a=np.asarray(p,float); return np.stack([a[...,0],a[...,1],GZ-a[...,2]],-1)
 def smst(x,a,b): t=np.clip((x-a)/(b-a),0,1); return t*t*(3-2*t)
-def pleat(u,t,rng_s=0.0):
-    """刀褶：三片宽而平的布面，每片缓缓抬起、到折线处陡落叠进去；肩头再收几道细褶，越往下越舒展。"""
-    s=rng_s; h=np.zeros_like(u); e=[0.0,.30,.74,1.0]; A=[4.2,6.4,3.4]
-    lines=[np.full_like(u,-.02)]+[c0+(c1-c0)*t+.016*np.sin(4.2*t+c0*20+s) for c0,c1 in ((.36,.28),(.70,.77))]+[np.full_like(u,1.02)]
-    for i in range(3):
-        q=np.clip((u-lines[i])/np.maximum(lines[i+1]-lines[i],1e-3),0,1); m=(u>=lines[i])&(u<lines[i+1]); r=np.where(q<.90,(q/.90)**1.25,1-smst(q,.90,1.0)); h+=np.where(m,A[i]*(.42+.75*smst(t,.04,.7))*r,0)
-    h+=1.5*np.sin(u*30+2.0*np.sin(t*6+s))*np.exp(-(t/.17)**2)+.55*np.sin(u*7.5+t*5+s)*smst(t,.15,.5)
-    return h
-def panel(sg=1,nu=230,nv=520,thick=0.95,seed=0.0):
+#      起点u 终点u 宽0 宽1 高0  高1  生  灭  偏    （沿披风从上到下；生灭是这道褶出现和化开的位置）
+FOLD=[(.15,.11,.034,.066,2.8,5.6,-1,2,.35),(.37,.31,.040,.082,3.4,7.6,-1,2,.45),(.61,.55,.038,.060,3.0,4.6,-1,2,-.30),(.83,.79,.040,.078,3.2,6.6,-1,2,.40),
+ (.07,.12,.018,.030,1.9,1.0,-1,.40,0),(.255,.21,.020,.034,2.2,1.3,-1,.52,.2),(.49,.45,.020,.030,2.3,1.4,-1,.36,-.2),(.72,.71,.020,.036,2.1,1.4,-1,.48,.2),(.93,.90,.018,.030,1.8,1.2,-1,.58,0),
+ (.24,.20,.026,.034,1.8,2.6,.44,2,-.3),(.44,.43,.024,.040,1.6,3.0,.30,.86,.3),(.70,.67,.026,.036,1.6,2.8,.52,2,.3),(.93,.93,.02,.030,1.2,2.2,.60,2,-.3)]
+def pleat(u,t,s=0.0):
+    """褶子：肩头收得又细又密，往下几道并成一道、越来越宽；每道的脊线都会左右游一点，褶背缓、褶腹陡。"""
+    h=np.zeros_like(u)
+    for k,(c0,c1,w0,w1,a0,a1,b,d,sk) in enumerate(FOLD):
+        ph=k*2.1+s*3.7; c=c0+(c1-c0)*t**.8+(.010+.020*t)*np.sin(t*(5.2+.7*(k%3))+ph)+.010*np.sin(t*13+ph*1.7)*t; w=(w0+(w1-w0)*smst(t,0,.8))*(1+.22*np.sin(t*7+ph)); a=(a0+(a1-a0)*smst(t,.02,.75))*smst(t,b,b+.16)*(1-smst(t,d-.18,d))*(1+.18*np.sin(t*9+ph*.6)); x=(u-c)/w; x=np.where(x>0,x*(1+sk),x*(1-sk)); h+=a*np.exp(-np.abs(x)**1.7)
+    h+=.45*np.sin(u*9+t*6+s)*smst(t,.1,.4)+.22*np.sin(u*23-t*17+s*2)*smst(t,.05,.3)
+    return h-1.4*np.exp(-(u/.03)**2)-1.8*np.exp(-((1-u)/.03)**2)      # 两条布边往里卷一点
+def panel(sg=1,nu=260,nv=560,thick=0.95,seed=0.0):
     a,b=surf(); tt=np.linspace(0,1,len(a)); 
     # 把量来的下摆点反查成 (u,t)
     U,Tt=np.meshgrid(np.linspace(0,1,241),tt,indexing='ij'); G=a[None]*(1-U[...,None])+b[None]*U[...,None]; pts=[]
@@ -29,10 +32,10 @@ def panel(sg=1,nu=230,nv=520,thick=0.95,seed=0.0):
     # 尖角稍微内弯，不是直线锯齿
     for k in range(len(o)-1):
         m=(us>o[k])&(us<o[k+1]); q=(us[m]-o[k])/(o[k+1]-o[k]); te[m]+=(-.016 if pts[k+1,1]>pts[k,1] else .006)*np.sin(q*np.pi)*min(1,(o[k+1]-o[k])/.12)
-    te+=.0012*np.sin(us*41+seed)
+    rg=np.random.default_rng(int(seed*10)+3); te+=.0011*np.sin(us*41+seed)-.0042*np.interp(us,np.linspace(0,1,90),np.abs(rg.normal(0,1,90))**1.6*.5)      # 撕口上细碎的毛边
     v=np.linspace(0,1,nv); T=v[None]*te[:,None]; Uu=np.repeat(us[:,None],nv,1); ia=np.stack([np.interp(T,tt,a[:,k]) for k in range(3)],-1); ib=np.stack([np.interp(T,tt,b[:,k]) for k in range(3)],-1); P=ia*(1-Uu[...,None])+ib*Uu[...,None]
     dt=np.gradient(P,axis=1); du=np.gradient(P,axis=0); N=unit(np.cross(du,dt)); N*=np.sign((N*np.array([-.6,.8,0])).sum(-1,keepdims=True)+1e-9)   # 朝后内侧
-    bow=5.0*np.sin(np.pi*Uu)*smst(T,.05,.5); H=pleat(Uu,T,seed); H=ndi.gaussian_filter1d(H,nu*.008,axis=0,mode='nearest'); P=P+N*(H-3.0+bow)[...,None]
+    bow=5.0*np.sin(np.pi*Uu)*smst(T,.05,.5); H=pleat(Uu,T,seed); P=P+N*(H-4.0+bow)[...,None]
     dt=np.gradient(P,axis=1); du=np.gradient(P,axis=0); N2=unit(np.cross(du,dt)); N2*=np.sign((N2*N).sum(-1,keepdims=True)+1e-9)
     return shell(P,N2,thick*(1+.5*np.exp(-((1-v)[None]*te[:,None]*40)**2)),sg)
 def shell(P,N,th,sg=1):

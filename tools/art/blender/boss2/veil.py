@@ -18,7 +18,7 @@ def mid(a,py,lay=0.0):
     return np.stack([X,Y,fz(py)],-1)
 def lock(B,rng,a0,a1,e,lay=0.0,th=.95,tail=.32,seam=.40,start=None,lift=0.0,res=.42,sway=1.0,lam=(2.7,1.3),amp=(.5,.28)):
     """一缕蜡：占脸上 a0–a1 这一段，和左右两缕严丝合缝，往下到自己的 tail 段才收窄、分开、拉成尖。"""
-    ac=(a0+a1)/2; p0=float(vtop(ac)) if start is None else start; py=np.r_[np.arange(p0,e-1,1.7),e]; n=len(py); u=(py-p0)/(e-p0); r=np.clip((1-u)/tail,0,1); tp=np.maximum(r**.80,.02); da=(a1-a0)/2; w0=np.linalg.norm(mid(a1,205.)-mid(a0,205.)); m=int(np.clip(np.ceil(w0/res),7,40)); q=np.linspace(-1,1,m+1)
+    ac=(a0+a1)/2; p0=float(vtop(ac)) if start is None else start; py=np.r_[np.arange(p0,e-1,1.7),e]; n=len(py); u=(py-p0)/(e-p0); r=np.clip((1-u)/tail,0,1); tp=np.maximum(r**.80,.02)*(1 if start is None or start<190 else np.clip((py-p0)/26,.03,1)**.7); da=(a1-a0)/2; w0=np.linalg.norm(mid(a1,205.)-mid(a0,205.)); m=int(np.clip(np.ceil(w0/res),7,40)); q=np.linspace(-1,1,m+1)
     top0=vtop(ac+q*da)-vtop(ac) if start is None else 0*q; A=ac+q[None]*da*tp[:,None]; PY=py[:,None]+top0[None]*np.exp(-(py-p0)/14)[:,None]; M=mid(A,PY,lay+2.3*np.exp(-np.maximum(PY-PY[:1],0)/2.6)); d=.4; Du=mid(A+d,PY,lay)-mid(A-d,PY,lay); Dv=mid(A,PY+1,lay)-mid(A,PY-1,lay); N=unit(np.cross(Dv,Du)); N=np.where((N*np.array([0,-1.0,0])).sum(-1,keepdims=True)<-.3,-N,N)
     X=q[None]*(np.linalg.norm(mid(ac+da,py)-mid(ac-da,py),axis=-1)/2*tp)[:,None]; tt=np.repeat((py-p0)[:,None],m+1,1); sd=int(rng.integers(1,1<<20)); aq=np.abs(q)[None]; free=(1-ss(r,.55,1.0))[:,None]; prof=1-(1-(seam*(1-free)))*aq**(7-4*free); fib=sum(k*fibre(X,tt,l,sd+i*13,run=26) for i,(l,k) in enumerate(zip(lam,amp))); bow=.35*(1-aq**2)*(vnoise(tt/60,0*tt+ac,sd)-.3)
     T_=th*np.clip(r*1.6,0,1)**.6; hT=np.maximum(T_[:,None]*prof*(1+bow)-np.minimum(fib*np.clip((1-aq)*4,0,1),.6*T_[:,None]*prof),0)+.13+lift*np.clip(r*2,0,1)[:,None]; hB=T_[:,None]*prof*.6+.13; sw=(rng.normal(0,1,2)*sway*np.array([1.7,.9]))[None]*(np.clip((u-(1-tail))/tail,0,1)**1.7)[:,None]; M=M+np.concatenate([sw,0*sw[:,:1]],1)[:,None]
@@ -51,7 +51,7 @@ def temple(rng):
                 i=int(rng.uniform(.4,.7)*m); sd=1 if k%2 else -1; e=C[i]+I['S'][i]*sd*I['wr'][i]*.6; B.add(*drop(e,I['T'][i]+I['S'][i]*sd*rng.uniform(.1,.3)+np.array([s*.1,0,0]),rng.uniform(16,34),rng.uniform(.9,1.5),rng,S=I['S'][i],flat=.6))
         # 披到肩甲上的骨丝：从面纱外侧和鬓边一路散到锁骨
         for i in range(8):
-            q=i/7; a=np.array([s*(28.6+j(.8)),-31+9*q+j(1),208+24*q]); b=np.array([s*(45+15*np.sin(q*2.2)+j(2.5)),-13+7*q+j(2),236+26*(1-q)+j(4)]); m1=np.array([s*(30+2*q),-30+10*q,a[2]+11]); m2=a*.32+b*.68+np.array([s*-3.5,-2.5,5.0]); w=rng.choice([1.0,1.6,2.3]); V,Q,U,I=feather(np.array(fzz([a,m1,m2,b])),(s*.55,-.8,.25),[w*.5,w,w*.9,w*.8,.12],[w*.5,w,w*.9,w*.8,.12],[w*.6,w*.6,w*.55,w*.5,.1],w*.35,rng,lam=(1.8,.9),amp=(.4,.2),fray=(16,.10),lower=(0,0,-1)); B.add(V,Q,U)
+            q=i/7; a=np.array([s*(27.2+j(.8)),-31+9*q+j(1),200+22*q]); b=np.array([s*(45+15*np.sin(q*2.2)+j(2.5)),-13+7*q+j(2),236+26*(1-q)+j(4)]); m1=np.array([s*(30+2*q),-30+10*q,a[2]+11]); m2=a*.32+b*.68+np.array([s*-3.5,-2.5,5.0]); w=rng.choice([1.0,1.6,2.3]); V,Q,U,I=feather(np.array(fzz([a,m1,m2,b])),(s*.55,-.8,.25),[.12,w*.8,w,w*.8,.12],[.12,w*.8,w,w*.8,.12],[.1,w*.5,w*.6,w*.5,.1],w*.35,rng,lam=(1.8,.9),amp=(.4,.2),fray=(16,.10),lower=(0,0,-1)); B.add(V,Q,U)
     return B
 if __name__=='__main__':
     import time; from PIL import Image; from crown import shell,spikes,skull; t=time.time(); rng=np.random.default_rng(11); W='/home/user/work/b2/'; Vs=[];Qs=[];o=0

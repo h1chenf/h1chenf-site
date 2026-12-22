@@ -70,7 +70,7 @@ class Kit:
         if web:
             f=Field()
             for _,X,N,w,t,wl,mat,kw in web:
-                n=len(X); g=lambda a: np.interp(np.linspace(0,1,n),np.linspace(0,1,len(a)),a); J=jag(arclen(X),rng,5.5,kw.get('jg',.20)); W,T=g(w)*1.06*J,g(np.broadcast_to(t,(len(t),))); WL=W if wl is None else g(np.array(wl,float))*J; S=np.cross(tangents(X),N); sd=int(rng.integers(1,9999))
+                n=len(X); sd=int(rng.integers(1,9999)); g=lambda a: np.interp(np.linspace(0,1,n),np.linspace(0,1,len(a)),a); sq=arclen(X)/5.0; J=1+kw.get('jg',.22)*(vnoise(sq,0*sq,sd)*2-1); W,T=g(w)*1.06*J,g(np.broadcast_to(t,(len(t),))); WL=W if wl is None else g(np.array(wl,float))*J; S=np.cross(tangents(X),N)
                 for m,j in ((lambda a:a,sd),(mirror,sd+77)): f.shard(m(X),m(N),m(S),W,WL,T,T*kw.get('hb',.9),k=kw.get('k',1.2),e=max(kw.get('e',1.1),float(np.clip(1.55-.13*W.max(),1.08,1.38))),mat=2,fib=kw.get('fib',(4,.24)),seed=j,rnd=.2)
             V,Q=f.mesh(WEBH); V=smooth(V,Q,2,.4); bo.add(V,Q); print('骨网',len(web),'条',len(V),'顶点',flush=True)
         for it in s.todo:
