@@ -1044,9 +1044,9 @@ class Set:
         P = "L" if N == "R" else "R"
         k = 1.0 if N == "R" else 1.22                           # 左脚刹：身子要多往前走一截、右脚再迈到前面，长一点
         n = int(math.ceil(tl + (16 if N == "R" else 20)))
-        vl = 1.75
+        vl = 1.40                                               # 松了键就得马上慢下来：滑远了打架时站不准
         t = lambda x: tl + x * k
-        v = [(0, L.v / PX), (tl, vl), (t(3), vl * 0.80), (t(6), vl * 0.52), (t(9), vl * 0.22), (t(12), 0.0), (n, 0.0)]
+        v = [(0, L.v / PX), (tl, vl), (t(3), vl * 0.76), (t(6), vl * 0.44), (t(9), vl * 0.13), (t(11), 0.0), (n, 0.0)]
         s = Seq(self.m, "跑刹停" + N, n, L, q, self.idle, 0.0, v, turn_bl=360.0, keys=dict(
             pel=[(tl, (-0.17, 0, 0.785)), (t(3.5), (-0.215, 0, 0.725)), (t(6.5), (-0.17, 0, 0.735)), (t(10), (-0.06, 0, 0.82)), (t(13.5), (0.010, 0, 0.885))],
             rot=[(tl, (0, 3, 0)), (t(3.5), (4, -15, 0)), (t(6.5), (4, -13, 0)), (t(10), (2, -2, 0)), (t(13.5), (0, 3, 0))],
@@ -1090,8 +1090,8 @@ class Set:
         N = "R" if q >= 0.5 else "L"
         P = "L" if N == "R" else "R"
         T, sg = self.brake(N), q % 0.5
-        n = int(np.clip(round(1.8 + (0.5 - sg) * L.n * 0.42), 3, 10))
-        s = Seq(self.m, "跑刹停接%.2f" % q, n, L, q, T, T.land, [(0, L.v / PX), (n * 0.5, 2.1), (n, T.speed(T.land) / PX)], inert={"*": n})
+        n = int(np.clip(math.ceil(2.0 + (0.5 - sg) * L.n * 0.31), 4, 8))
+        s = Seq(self.m, "跑刹停接%.2f" % q, n, L, q, T, T.land, [(0, L.v / PX), (n * 0.5, 1.82), (n, T.speed(T.land) / PX)], inert={"*": n})
         s.foot[N].off(n, self._swing_keys(L, N, q, n))
         g = L.leg(P, q)
         if g["on"]:

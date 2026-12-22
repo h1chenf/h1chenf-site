@@ -318,6 +318,7 @@ class Rules:
         L, c0, b = self.L, self.L.clips[name], (9e9, 0, 0, 0.0, False)
         dodge = want in ("dodge", "backdodge")
         most = 4 if want == "backdodge" and c0.goal in ("back", "stop") else 2 if dodge else MAXWAIT
+        wait = WAIT * (2.5 if dodge else 2.0 if c0.goal == "run" and (want == "idle" or want[:4] == "back") else 1.0)     # 跑着松手、回头：多等一格就多滑 7 厘米
         for w in range(most + 1):
             c = L.clips[name]
             if not (c.goal == "dodge" and k < LAND.get(name, 999)):
@@ -333,7 +334,7 @@ class Rules:
                 for js, fl, more in sets:
                     d = L.dist(c.base + k, js, fl, half and fl)
                     j = int(d.argmin())
-                    v = float(d[j]) + (2.5 if dodge else 1.0) * WAIT * w + more
+                    v = float(d[j]) + wait * w + more
                     if v < b[0]:
                         b = (v, w, int(js[j]), float(d[j]), fl)
                 if half:                                        # 再往后就是转过来以后的事了
@@ -352,20 +353,27 @@ class Rules:
 
 
 class Player:
-    """和游戏里同一套规则：每个 tick 给方向、跑不跑、闪不闪，告诉你画哪一格、根在哪、要不要镜像。"""
+    """和游戏里（hero_loco.gd）同一套规则：每个 tick 给方向、跑不跑、闪不闪，告诉你画哪一格、根在哪、要不要镜像。
+    face = 画出来朝哪边；look = 想朝哪边（按下就变，点一下反方向也会把身子转过去）。"""
 
     def __init__(self, lib: Lib, x=0.0, face=1):
-        self.L, self.R, self.x, self.face = lib, Rules(lib), x, face
+        self.L, self.R, self.x, self.face, self.look = lib, Rules(lib), x, face, face
         self.name, self.k, self.ask, self.cd = "idle", 0, None, 0
         self.log = []
 
+    def want(self, dir, run, face):
+        if dir == 0:
+            return "idle" if self.look == face else "backwalk"
+        return ("" if dir == face else "back") + ("run" if run else "walk")
+
     def tick(self, dir=0, run=False, dodge=False):
         L, R = self.L, self.R
-        want = "idle" if dir == 0 else ("" if dir == self.face else "back") + ("run" if run else "walk")
-        c = L.clips[self.name]
+        if dir:
+            self.look = dir
         self.cd = max(self.cd - 1, 0)
         if dodge and self.cd == 0 and R.ok(self.name, self.k, "dodge-new"):
-            self.ask, self.cd = dir if dir else self.face, DODGE_CD   # 记住要往哪边闪
+            self.ask, self.cd = self.look, DODGE_CD             # 记住要往哪边闪
+        want = self.want(dir, run, self.face)
         if self.ask is not None:
             want = "dodge" if self.ask == self.face else "backdodge"
         jumped = None
@@ -374,19 +382,22 @@ class Player:
             if w == 0:
                 jumped = (self.name, self.k, L.ids[j], d, want + ("翻" if fl else ""))
                 self.name, self.k = L.ids[j]
-                c = L.clips[self.name]
                 self.log.append(jumped)
                 self.ask = None
                 if fl:
                     self.face = -self.face
         # 往前走一格
+        c = L.clips[self.name]
         self.k += 1
         if self.k >= c.n:
             if c.loop:
                 self.k = 0
             else:                                               # 落点是下一段的“这一格 + 1”（最后一格和下一段的起点是同一个姿势）
-                if c.end[0] == "half":                          # 转过来以后按新朝向算
-                    want = ("run" if run else "walk") if dir == -self.face else "idle"
+                if c.end[0] == "half":                          # 转过来以后按新朝向算；还得再转回去的，先站住
+                    want = self.want(dir, run, -self.face)
+                    want = "idle" if want[:4] == "back" else want
+                else:
+                    want = "idle" if self.ask is not None else want
                 self.name, k, fl = R.after(self.name, want)
                 if fl:
                     self.face = -self.face
