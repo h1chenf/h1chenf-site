@@ -13,7 +13,7 @@
  "hits": [
   {"t": 14, "n": 9, "rect": [-6, -46, 62, -8], "dmg": 1.0, "stop": 2, "name": "刺穿"},
   {"t": 39, "n": 10, "rect": [-59, -57, 0, -8], "dmg": 1.0, "stop": 3, "name": "钻回"},
-  {"t": 75, "n": 1, "rect": [-59, -46, 0, -8], "dmg": 2.5, "stop": 7, "name": "拽线", "who": "threaded"}
+  {"t": 75, "n": 1, "rect": [-59, -46, 0, -8], "dmg": 2.5, "stop": 7, "name": "拽线", "who": "threaded", "push": 0.45, "fin": true}
  ],
  "free": 90,
  "through": [[13, 56]],

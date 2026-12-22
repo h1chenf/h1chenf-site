@@ -2,7 +2,10 @@ extends Node
 ## 技能自检（12-22，不开窗口）：godot --headless --path . -- --skilltest
 ## 把 acts/ 里每一招都绑到键上放一遍：按键出不出得来、每段砍没砍中、走多远、腾空时挨打的框有没有跟着抬、
 ## 穿不穿得过敌人、收招朝向、收招能不能走开、半空被影穿打断会不会接得住；再看按键表改了生不生效、九招有没有受影响、
-## 残亭（油画房间）里放的是不是这一招自己的图。每条打印 [skilltest]，全过退出码 0。
+## 残亭（油画房间）里放的是不是这一招自己的图。招里有特别的（刀飞出去、架刀反击、前面几下不致死）再单独试。
+## 每一招都查规矩（12-22 用户定）：掉血的那一刻，画里的刀（撞上去的身子、绷着的线）真的在敌人身上，不许砍完摆个姿势再出伤害。
+## 每条打印 [skilltest]，全过退出码 0。全套约 3 分钟；后面跟名字就只测那几样，可以分几份同时跑：
+##   -- --skilltest chansi,jianzhu     只测这两招      -- --skilltest 通用     接招、换键、九招、分级      -- --skilltest 残亭     油画房间和真的洇影
 ## 加了新招不用改这里：它照每招自己的 act.json 检查。
 
 const ActPack: GDScript = preload("res://act_pack.gd")
@@ -10,14 +13,28 @@ const ActPack: GDScript = preload("res://act_pack.gd")
 class Dummy extends Node2D:
 	var rect: Rect2
 	var hits: Array = []
+	var hp: float = 999.0
+	var max_hp: float = 6.0                     # 杂兵的血量：推得动
+	var px: float = 0.0:                        # 真敌人的位置也叫 px：推它、拽它就是改这个
+		set(v):
+			rect.position.x += v - px
+			px = v
+	var atk: Array = []                         # 它这会儿正打出来的（和真敌人一个格式）
+	var parried: int = 0
+	var by: CharacterBody2D
+	var log: Array = []                         # 每次挨刀的那一刻：[招式放到第几个 tick, 主角在哪, 自己的框]
 	func hurt_rect() -> Rect2:
 		return rect
 	func is_hittable() -> bool:
-		return true
+		return hp > 0.0
 	func take_hit(dmg: float, dir: int, _crit: bool) -> void:
 		hits.append([dmg, dir])
+		log.append([by._mv_tick, by.position, rect])
+		hp -= dmg
 	func active_attacks() -> Array:
-		return []
+		return atk
+	func on_parried(_by: Node) -> void:
+		parried += 1
 
 var p: CharacterBody2D
 var main: Node
@@ -53,8 +70,15 @@ func _stage(x: float, ahead: float, w: float = 16.0, h: float = 60.0) -> void:
 	p._set_facing(1)
 	p.crit_ready = false
 	p.skills.want = ""
+	p.skills._shoves.clear()
+	_dummy.px = x + ahead
 	_dummy.rect = Rect2(x + ahead, 330.0 - h, w, h)
 	_dummy.hits.clear()
+	_dummy.log.clear()
+	_dummy.hp = 999.0
+	_dummy.max_hp = 6.0
+	_dummy.atk = []
+	_dummy.parried = 0
 	await _frames(30)
 	p.move_log.clear()
 	p.hit_log.clear()
@@ -93,6 +117,7 @@ func _run() -> void:
 	main._enter_room("luobiying")
 	main.enemy.passive = true
 	_dummy = Dummy.new()
+	_dummy.by = p
 	_dummy.add_to_group("enemy")
 	main.add_child(_dummy)
 
@@ -103,18 +128,36 @@ func _run() -> void:
 	for c: int in p.skills.keys:
 		codes[p.skills.keys[c]] = c
 
+	var arg: PackedStringArray = OS.get_cmdline_user_args()
+	var at: int = arg.find("--skilltest") + 1
+	var only: PackedStringArray = arg[at].split(",") if at < arg.size() and not arg[at].begins_with("--") else PackedStringArray()
+
 	for id: String in DirAccess.get_directories_at("res://acts"):
 		var a: RefCounted = p.skills.learn(id)
+		if not only.is_empty() and not only.has(id):
+			continue
 		if a == null:
 			_check(false, "acts/%s 读不出来" % id)
 			continue
-		if not a.loops():
+		if a.loops():
+			continue
+		if a.d.has("guard"):
+			await _guard(id, a, codes)
+		else:
 			await _one(id, a, codes)
-	await _cancel()
-	await _links()
-	await _rebind()
-	await _nine()
-	await _oil()
+		await _honest(id, a)
+		if a.d["px"].has("fly"):
+			await _fly(id, a)
+		if (a.d["hits"] as Array).any(func(h: Dictionary) -> bool: return bool(h.get("spare", false))):
+			await _spare(id, a)
+	if only.is_empty() or only.has("通用"):
+		await _elite()
+		await _cancel()
+		await _links()
+		await _rebind()
+		await _nine()
+	if only.is_empty() or only.has("残亭"):
+		await _oil()
 	print("[skilltest] ", "全部通过（%d 条）" % _n if _fails.is_empty() else "没过 %d / %d：%s" % [_fails.size(), _n, "；".join(_fails)])
 	get_tree().quit(0 if _fails.is_empty() else 1)
 
@@ -163,6 +206,206 @@ func _one(id: String, a: RefCounted, codes: Dictionary) -> void:
 		_check(p.position.x < _dummy.rect.position.x, "%s：没冲进敌人身子（停在它前面 %.0f 像素）" % [title, _dummy.rect.position.x - p.position.x])
 	if d.has("thread"):
 		_check(w["thread"] > 20 and _dummy.hits.size() == need and int(_dummy.hits[-1][1]) == (1 if _dummy.rect.get_center().x < p.position.x else -1), "%s：线搭在敌人身上 %d 帧，最后一下是往主角这边拽" % [title, w["thread"]])
+
+
+## 架刀反击：没人打自己收；正面轻攻击架住、跳到反击两下都砍中、不掉血；重攻击、背后、架势没起来都照样挨
+func _guard(id: String, a: RefCounted, codes: Dictionary) -> void:
+	var title: String = str(a.d["title"])
+	var g: Dictionary = a.d["guard"]
+	await _stage(4000.0, 600.0)
+	var x0: float = p.position.x
+	if codes.has(id):
+		_press(codes[id])
+	else:
+		p.skills.press(id)
+	_check(p.swinging and p._move == id, "%s：%s架起来" % [title, ("按 %s " % OS.get_keycode_string(codes[id])) if codes.has(id) else "代码里"])
+	var w: Dictionary = await _watch()
+	_check(absf(w["ticks"].size() - int(g["end"])) <= 2 and absf(p.position.x - x0) < 3.0 and p.hit_log.is_empty(), "%s：没人打，%d 帧自己收回来，人在原地" % [title, w["ticks"].size()])
+	var full: int = p.hp
+	var got: Array = await _struck(id, int(g["from"]) + 6, 1.0, false)
+	_check(got[0] == 0 and _dummy.parried == 1 and got[1] == int(g["go"]), "%s：正面轻攻击架住了，不掉血，直接转反击（第 %d 个 tick）" % [title, got[1]])
+	w = await _watch()
+	_check(_dummy.hits.size() == (a.d["hits"] as Array).size() and p.position.x < _dummy.rect.position.x, "%s：反击 %d 段全砍中，没冲进敌人身子（停在它前面 %.0f 像素）" % [title, _dummy.hits.size(), _dummy.rect.position.x - p.position.x])
+	_check(p.actor.anim == "idle", "%s：反击放完回到待机" % title)
+	got = await _struck(id, int(g["from"]) + 6, 1.0, true)
+	_check(got[0] == 1 and _dummy.parried == 0 and not p.swinging and p.actor.anim == "parry_break", "%s：重攻击架不住，架势被打破" % title)
+	await _frames(70)
+	p.hp = full
+	got = await _struck(id, int(g["from"]) + 6, -1.0, false)
+	_check(got[0] == 1 and _dummy.parried == 0, "%s：背后打来的架不住" % title)
+	await _frames(70)
+	p.hp = full
+	got = await _struck(id, 1, 1.0, false)
+	_check(got[0] == 1 and _dummy.parried == 0, "%s：刀还没架起来就挨打：照样挨" % title)
+	await _frames(70)
+	p.hp = full
+
+
+## 第 at 个 tick 时敌人打过来一下。返回 [掉了几格血, 这一下之后招式放到第几个 tick]
+func _struck(id: String, at: int, side: float, heavy: bool) -> Array:
+	await _stage(4000.0, 40.0)
+	var before: int = p.hp
+	p._invuln = 0.0
+	p.skills.press(id)
+	while p.swinging and p._mv_tick < at:
+		await get_tree().physics_frame
+	_dummy.atk = [{"id": "t%d" % Time.get_ticks_usec(), "rect": Rect2(p.position.x + (0.0 if side > 0.0 else -50.0), 290.0, 50.0, 30.0), "dmg": 1, "heavy": heavy,
+		"from_x": p.position.x + 40.0 * side}]
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	_dummy.atk = []
+	return [before - p.hp, p._mv_tick if p.swinging else -1]
+
+
+## 刀飞出去的招：远处、身后都打得到；飞着的刀和线每一帧都在；半路被影穿打断，刀不会留在天上
+func _fly(id: String, a: RefCounted) -> void:
+	var title: String = str(a.d["title"])
+	var need: int = (a.d["hits"] as Array).size()
+	await _stage(4000.0, 150.0)
+	p.skills.press(id)
+	var seen: int = 0
+	var line: int = 0
+	var ok: bool = true
+	while p.swinging:
+		var b: Sprite2D = p.actor.sprite.get_node_or_null("fly")
+		var f: Variant = a.d["px"]["fly"][p._mv_frame]
+		var on: bool = b != null and b.visible
+		ok = ok and on == (f != null) and (f == null or (b.region_rect == Rect2(f[0], f[1], f[2], f[3]) and b.texture == p.actor.sprite.texture))
+		seen += int(on)
+		line += int(not p.skills.threads().is_empty())
+		await get_tree().physics_frame
+	_check(_dummy.hits.size() == need and int(_dummy.hits[-1][1]) == -1, "%s：4.4 米外的敌人 %d 段全砍中，最后一下往回拽" % [title, _dummy.hits.size()])
+	_check(ok and seen > 30 and line > seen, "%s：刀在外面 %d 帧、线牵着 %d 帧，都对得上" % [title, seen, line])
+	await _stage(4000.0, -110.0)
+	p.skills.press(id)
+	await _watch()
+	_check(_dummy.hits.size() >= 1, "%s：抡的时候打得到身后 3 米的敌人（%d 下）" % [title, _dummy.hits.size()])
+	await _stage(4000.0, 600.0)
+	p.skills.press(id)
+	while p.swinging and p._mv_tick < 25:
+		await get_tree().physics_frame
+	var was: bool = p.actor.sprite.get_node("fly").visible
+	p.do_dodge()
+	await get_tree().physics_frame
+	_check(was and not p.actor.sprite.get_node("fly").visible and p.skills.threads().is_empty(), "%s：刀飞在外面时影穿：刀和线马上收掉" % title)
+	await _frames(60)
+
+
+## 规矩：敌人站得近一点、远一点，每一下掉血的那一刻，刀都要真的在它身上。差一个 tick（1/60 秒）以内算当场。
+func _honest(id: String, a: RefCounted) -> void:
+	var title: String = str(a.d["title"])
+	var pass_by: bool = not (a.d.get("through", []) as Array).is_empty()
+	var said: Array = []
+	var bad: Array = []
+	for far: float in ([34.0, 90.0, 150.0] if a.d["px"].has("fly") else [44.0, 58.0, 72.0] if pass_by else [24.0, 34.0, 46.0]):
+		await _stage(4000.0, far)
+		p.skills.press(id)
+		if a.d.has("guard"):
+			while p._mv_tick < int(a.d["guard"]["from"]) + 6:
+				await get_tree().physics_frame
+			_dummy.atk = [{"id": "h%d" % Time.get_ticks_usec(), "rect": Rect2(p.position.x, 290.0, 50.0, 30.0), "dmg": 1, "heavy": false, "from_x": p.position.x + 40.0}]
+			await _frames(2)
+			_dummy.atk = []
+		await _watch()
+		var late: Array = []
+		for l: Array in _dummy.log:
+			var off: int = _off(a, l)
+			late.append(off)
+			if absi(off) > 1:
+				bad.append("离 %.0f 像素、第 %d 个 tick 差 %d" % [far, l[0], off])
+		said.append("离 %.1f 米 %d 下" % [far / 34.2857, late.size()])
+	_check(bad.is_empty(), "%s：掉血的那一刻刀都在敌人身上（%s）" % [title, "，".join(said)] if bad.is_empty() else "%s：掉血时刀不在敌人身上：%s" % [title, "；".join(bad)])
+
+
+## 这一下掉血和“刀真的碰着它”差几个 tick：0 = 就在这一刻，正数 = 刀后来才到（出早了），负数 = 刀早就过去了（出晚了），99 = 前后都没碰着。
+func _off(a: RefCounted, l: Array) -> int:
+	var h: Dictionary = {}
+	for q: Dictionary in a.d["hits"]:
+		if int(l[0]) >= int(q["t"]):
+			h = q
+	if str(h.get("who", "")) == "threaded":
+		return 0 if _speed(a, "hilt", int(l[0])) > 2.0 else 99      # 拽线：线还连着，手里的刀正在猛拽
+	if bool(h.get("body", false)):
+		var box: Array = h["rects"][clampi(int(l[0]) - int(h["t"]), 0, h["rects"].size() - 1)]
+		return 0 if (l[2] as Rect2).position.x - (l[1] as Vector2).x <= float(box[2]) and _speed(a, "shoulder", int(l[0])) > 2.0 else 99      # 拿身子撞的：框的前沿就是肩膀
+	for k: int in [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6]:
+		if _touch(a, l, int(l[0]) + k, bool(h.get("line", false))):
+			return k
+	return 99
+
+
+## 第 t 个 tick 那一下，刀从上一个 tick 的位置扫到这个 tick 的位置，扫没扫到敌人的框。line = 牵刀的线绷直了，线扫到也算。
+func _touch(a: RefCounted, l: Array, t: int, line: bool) -> bool:
+	if t < 1 or t >= a.total:
+		return false
+	var q: PackedVector2Array = PackedVector2Array()
+	for k: int in [t - 1, t]:
+		var f: int = a.frame_at(k)
+		var at: Vector2 = l[1] + Vector2(float(a.d["adv"][f]) - float(a.d["adv"][a.frame_at(int(l[0]))]), 0.0)
+		var c: Variant = a.d["px"]["fly"][f] if a.d["px"].has("fly") else null
+		if c != null:                               # 刀飞在外面：就是那一格图占的地方
+			q.append_array([at + Vector2(-float(c[4]), -float(c[5])), at + Vector2(float(c[2]) - float(c[4]), float(c[3]) - float(c[5]))])
+			if line and a.d["rope"][f] != null:
+				q.append(at + Vector2(float(a.d["rope"][f][-2]), float(a.d["rope"][f][-1])))
+				q.append(at + Vector2(float(a.d["rope"][f][0]), float(a.d["rope"][f][1])))
+		else:
+			q.append_array([at + a.pt("hilt", f), at + a.pt("tip", f)])
+	var r: Rect2 = (l[2] as Rect2).grow(1.5)
+	var box: PackedVector2Array = PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
+	return not Geometry2D.intersect_polygons(Geometry2D.convex_hull(q), box).is_empty()
+
+
+func _speed(a: RefCounted, what: String, t: int) -> float:
+	var top: float = 0.0
+	for k: int in [t - 1, t, t + 1]:
+		var f0: int = a.frame_at(k - 1)
+		var f1: int = a.frame_at(k)
+		top = maxf(top, (a.pt(what, f1) - a.pt(what, f0) + Vector2(float(a.d["adv"][f1]) - float(a.d["adv"][f0]), 0.0)).length() * 60.0 / 34.2857)
+	return top
+
+
+## 大招：前面几下照样掉血，但残血的也撑到最后一刀砍上去才断；带护身的那一段挨不着打，影穿照样能走开。
+func _spare(id: String, a: RefCounted) -> void:
+	var title: String = str(a.d["title"])
+	var hs: Array = a.d["hits"]
+	await _stage(4000.0, 34.0)
+	_dummy.hp = 2.0
+	p.skills.press(id)
+	var died: int = -1
+	while p.swinging:
+		if died < 0 and _dummy.hp <= 0.0:
+			died = p._mv_tick
+		await get_tree().physics_frame
+	var last: int = int(hs[-1]["t"])
+	_check(_dummy.hits.size() == hs.size() and died >= last - 3 and died <= last + 1, "%s：只剩 2 点血的敌人也撑到最后一刀，刀砍上去（第 %d 个 tick）当场断" % [title, died])
+	for w: Array in a.d.get("safe", []):
+		await _stage(4000.0, 34.0)
+		p.skills.press(id)
+		while p.swinging and p._mv_tick < int(w[0]) + 4:
+			await get_tree().physics_frame
+		var hp0: int = p.hp
+		p._invuln = 0.0
+		_dummy.atk = [{"id": "safe", "rect": p.hurt_rect(), "dmg": 1, "heavy": true}]
+		await _frames(2)
+		_dummy.atk = []
+		_check(p.hp == hp0 and p.swinging, "%s：第 %d–%d 个 tick 收尾那两刀挨打不断" % [title, int(w[0]), int(w[1])])
+		p.do_dodge()
+		_check(not p.swinging and p._dodge_t >= 0.0, "%s：收尾时照样能影穿走开" % title)
+		await _frames(60)
+
+
+## 分级：小怪砍中会被推开，精英、BOSS 推不动（12-22 用户定）
+func _elite() -> void:
+	var moved: Array = []
+	for hp: float in [6.0, 26.0]:
+		await _stage(4000.0, 34.0)
+		_dummy.max_hp = hp
+		var x0: float = _dummy.px
+		p.skills.press("liebei")
+		await _watch()
+		await _frames(20)
+		moved.append(_dummy.px - x0)
+	_check(moved[0] > 20.0 and moved[1] == 0.0, "裂碑砍中：小怪推开 %.1f 米，精英和 BOSS 一步不动" % (moved[0] / 34.2857))
 
 
 ## 收招能走开；半空被影穿打断：人从那个高度落下来，不是瞬间贴回地面
@@ -298,15 +541,58 @@ func _oil() -> void:
 		p.skills.press(id)
 		var ok: bool = true
 		var seen: int = 0
+		var out: int = 0
 		while p.swinging:
 			await get_tree().process_frame
 			if p.swinging and p.actor.pack != null:
 				oil._sync_hero()
+				var b: Sprite2D = oil.hero.get_node_or_null("fly")
+				var f: Variant = a.d["oil"]["fly"][p.actor.pose_i] if a.d["oil"].has("fly") else null
+				ok = ok and (b != null and b.visible) == (f != null) and (f == null or b.region_rect == Rect2(f[0], f[1], f[2], f[3]))
+				out += int(f != null)
 				var r: Array = a.d["oil"]["rects"][p.actor.pose_i]
 				ok = ok and oil.hero.region_rect == Rect2(r[0], r[1], r[2], r[3]) and oil.hero.offset == -Vector2(r[4], r[5]) \
 					and oil.hero.texture != null and oil.hero.texture.get_width() == int(a.d["oil"]["sheet"][0])
 				seen += 1
-		_check(ok and seen > 30, "残亭里放%s：油画主角用的是它自己的图（看了 %d 帧）" % [a.d["title"], seen])
+		_check(ok and seen > 30, "残亭里放%s：油画主角用的是它自己的图（看了 %d 帧%s）" % [a.d["title"], seen, "，其中 %d 帧刀飞在外面" % out if out > 0 else ""])
 	await _frames(5)
 	oil._sync_hero()
 	_check(oil.hero.texture == oil.tex("hero/idle"), "残亭里放完技能：换回待机的图")
+	await _foes()
+
+
+## 真的洇影：砍死的那一刻就断开（不慢半拍），小怪断开的身子顺着刀飞出去，精英不挪窝
+func _foes() -> void:
+	var got: Dictionary = {}
+	for fo: Node2D in main.room.foes:
+		fo.passive = true
+		fo.arena_min_m = -50.0
+		fo.arena_max_m = 90.0
+	for fo: Node2D in main.room.foes:
+		if got.has(fo.foe_name):
+			continue
+		var small: bool = fo.max_hp <= 10.0
+		var others: Array = main.room.foes.filter(func(f: Node2D) -> bool: return f != fo)
+		for f: Node2D in others:
+			f.px = 9000.0                       # 别的都请到远处，免得挡刀
+		fo.hidden_until_risen = false
+		fo.px = 5300.0
+		fo.hp = 1.0
+		p.position = Vector2(5300.0 - 40.0, 329)
+		p.velocity = Vector2.ZERO
+		p._end_move()
+		p._set_facing(1)
+		await _frames(12)
+		p.position.x = fo.hurt_rect().position.x - 24.0
+		var x0: float = fo.px
+		p.skills.press("liebei")
+		var at: Array = []
+		while p.swinging:
+			if at.is_empty() and fo.is_dead():
+				at = [p._mv_tick, fo.clip, fo.frame]
+			await get_tree().physics_frame
+		await _frames(10)
+		got[fo.foe_name] = [at, fo.px - x0]
+		var ok: bool = not at.is_empty() and int(at[0]) <= 48 and at[1] == "death" and int(at[2]) >= (2 if small else 1)
+		_check(ok and (fo.px - x0 > 20.0 if small else absf(fo.px - x0) < 1.0), "%s（%s）：裂碑砍上去当场断开（第 %s 个 tick 已经放到断开那一格），%s" % [fo.foe_name, "小怪" if small else "精英",
+			str(at[0]) if not at.is_empty() else "没死", "飞出去 %.1f 米" % ((fo.px - x0) / 34.2857) if small else "原地没动"])
