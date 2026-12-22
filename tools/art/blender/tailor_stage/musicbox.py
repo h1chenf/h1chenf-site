@@ -5,7 +5,7 @@ import kit as k
 from kit import M, A, unit, rng, noise1, ss, sweep, tube, lathe, rect, circle, flame, plate, rim, curve, resample, offset
 R, LZ, N = .62, 2.05, 8                       # 边心距、盒长、几面
 T8 = math.tan(math.pi / 8)
-AX = unit(A(.655, -.70, .30)); POS = A(-.62, 4.75, 8.28)          # 长轴方向（朝镜头右前、略抬头）、尾端中心
+AX = unit(A(.655, -.70, .10)); POS = A(-.72, 4.75, 8.93)          # 长轴方向（朝镜头右前、略抬头）、尾端中心
 UPV = unit(np.array([0, 0, 1.0]) - AX[2] * AX); SIDE = np.cross(UPV, AX)
 W = k.frame(POS, SIDE, UPV, AX)                # 局部 (x 横, y 上, z 长轴) → 世界
 OPEN = 6                                       # 哪一面开着（正对镜头左下方的那面）

@@ -6,7 +6,7 @@ import hall, stage_view as v
 COOL, NEUT, WARM, WAX = (.905, .982, 1.09), (1, 1, 1), (1.04, 1.0, .93), (1.045, .985, .86)
 # 名字: (明度, 偏色, 粗糙, 金属, 自发光倍数)
 MATS = dict(
-    墙骨=(2.6, COOL, .44, 0, 0), 旧银=(5.2, NEUT, .36, .55, 0), 窗棂=(2.0, COOL, .42, .5, 0), 暗处=(.9, COOL, .9, 0, 0), 门后=(3.3, COOL, .9, 0, .55), 台木=(2.3, NEUT, .42, 0, 0), 台线脚=(3.6, WARM, .38, .45, 0),
+    墙骨=(2.6, COOL, .44, 0, 0), 旧银=(5.2, NEUT, .36, .55, 0), 窗棂=(2.0, COOL, .42, .5, 0), 暗处=(.9, COOL, .9, 0, 0), 门后=(3.7, COOL, .9, 0, 1.2), 台木=(2.3, NEUT, .42, 0, 0), 台线脚=(3.6, WARM, .38, .45, 0),
     厅骨=(3.1, COOL, .55, 0, 0), 厅纸=(4.7, COOL, .85, 0, .10), 厅线脚=(5.0, COOL, .42, .35, 0), 窗纸=(7.0, (.84, .98, 1.16), .9, 0, 1.35), 光=(5.8, (.84, .98, 1.16), .9, 0, .8),
     地砖深=(2.6, COOL, .30, 0, 0), 地砖浅=(4.6, COOL, .32, 0, 0),
     黑幕=(1.25, (.94, .97, 1.14), .85, 0, 0), 灰幕=(2.5, (.95, .98, 1.10), .85, 0, 0), 白幕=(6.7, (1.025, .99, .985), .82, 0, 0),
@@ -38,7 +38,7 @@ def materials(only=None, plain=False):
         ma = out[n] = v.mat(n, tint(V, h), r, m, n not in ('玻璃', '火'), 0); b = next(x for x in ma.node_tree.nodes if x.type == 'BSDF_PRINCIPLED')
         if e: b.inputs['Emission Color'].default_value = (*tint(V, h), 1); b.inputs['Emission Strength'].default_value = e
         if n == '蜡': b.inputs['Subsurface Weight'].default_value = .18; b.inputs['Subsurface Radius'].default_value = (1, .72, .45); b.inputs['Subsurface Scale'].default_value = .03
-        if n in ('黑幕', '灰幕', '黑布'): b.inputs['Sheen Weight'].default_value = .35; b.inputs['Sheen Roughness'].default_value = .45
+        if n in ('黑幕', '灰幕', '黑布') and not plain: b.inputs['Sheen Weight'].default_value = .35; b.inputs['Sheen Roughness'].default_value = .45
         if n in GRAIN and not plain: grain(ma, *GRAIN[n])
         if n == '玻璃': b.inputs['Transmission Weight'].default_value = 1; b.inputs['IOR'].default_value = 1.12
     return out
@@ -67,16 +67,20 @@ def lights(k=1.0):
         for q, s in ((-1, '左'), (1, '右')): L(f'后厅侧_{s}{i + 1}', (q * 10.4, y, 11), (-q * 2, y - 2, 1), 2.4, 120 + 65 * i, blue)
     L('台顶', (0, 1.2, 15.5), (0, 4.4, 0), 4.5, 640 * k, white, 74)                                                                                                                  # 台心地面、裙子的肩
     for q, s in ((-1, '左'), (1, '右')):
-        L('裙灯_' + s, (q * 1.5, -4.5, 11.5), (q * 3.4, 3.6, 4.2), 1.6, 120 * k, white, 50); L('后排裙灯_' + s, (q * 1.0, 8.5, 17), (q * 4.4, 17, 5.2), 2.0, 420, blue, 55); L('幕脚光_' + s, (q * 3.4, -2.6, 4.4), (q * 6.9, 3.2, 1.6), 2.2, 165 * k, white, 100)
-        L('门前光_' + s, (q * 5.6, -5.4, 3.9), (q * 8.9, .2, 1.4), 1.8, 135 * k, white, 90); L('门楼微光_' + s, (q * 4.8, -5.0, 8.8), (q * 9.0, .0, 6.4), 2.0, 22 * k, blue, 90)
-    L('八音盒灯', (2.6, -.6, 10.6), (-.4, 4.6, 8.3), 1.2, 60 * k, white, 60); L('台沿补光', (1.5, -13, -.2), (.5, -2.4, -.6), 5, 70 * k); a = L('油灯光', (-6.28, -4.10, .16), (-6.2, -5.2, -.1), .06, 1.6, (1, .62, .27)); a.data.use_shadow = False
+        L('裙灯_' + s, (q * 1.5, -4.5, 11.5), (q * 3.4, 3.6, 4.2), 1.6, 88 * k, white, 50); L('后排裙灯_' + s, (q * 1.0, 8.5, 17), (q * 4.4, 17, 5.2), 2.0, 420, blue, 55); L('幕脚光_' + s, (q * 3.4, -2.6, 4.4), (q * 6.9, 3.2, 1.6), 2.2, (165 if q < 0 else 115) * k, white, 100)
+        L('门前光_' + s, (q * 5.6, -5.4, 3.9), (q * 8.8, .2, 1.1), 1.8, 190 * k, white, 84); L('门楼微光_' + s, (q * 4.8, -5.0, 8.8), (q * 9.0, .0, 6.4), 2.0, 22 * k, blue, 90)
+    L('八音盒灯', (2.6, -.6, 10.6), (-.4, 4.6, 8.3), 1.2, 44 * k, white, 60); L('台沿补光', (1.5, -13, -.2), (.5, -2.4, -.6), 5, 70 * k); a = L('油灯光', (-6.28, -4.10, .16), (-6.2, -5.2, -.1), .06, 1.6, (1, .62, .27)); a.data.use_shadow = False
     p = bpy.data.lights.new('油灯光_四周', 'POINT'); p.energy = 5; p.color = (1, .62, .27); p.shadow_soft_size = .03; p.use_shadow = False; o = bpy.data.objects.new('油灯光_四周', p); bpy.context.scene.collection.objects.link(o); o.location = (-6.28, -4.06, .20)
 
 
 def fog(on=True):
-    """雾做在合成里（按离镜头多远混一层冷灰），材质本身是干净的。"""
-    s = bpy.context.scene; w = s.world; vl = s.view_layers[0]; vl.use_pass_mist = True; far = 90.0; w.mist_settings.start = 0; w.mist_settings.depth = far; w.mist_settings.falloff = 'LINEAR'
-    t = bpy.data.node_groups.new('雾', 'CompositorNodeTree'); t.interface.new_socket('Image', in_out='OUTPUT', socket_type='NodeSocketColor'); N, K = t.nodes, t.links; r = N.new('CompositorNodeRLayers'); o = N.new('NodeGroupOutput')
+    """雾做在合成里（按离镜头多远混一层冷灰），材质本身是干净的。背景透明：没有东西的地方不上雾，存成 RGB 就是黑的。"""
+    s = bpy.context.scene; w = s.world; vl = s.view_layers[0]; vl.use_pass_mist = True; far = 90.0; w.mist_settings.start = 0; w.mist_settings.depth = far; w.mist_settings.falloff = 'LINEAR'; s.render.film_transparent = True; s.render.image_settings.color_mode = 'RGB'
+    t = bpy.data.node_groups.new('雾', 'CompositorNodeTree'); t.interface.new_socket('Image', in_out='OUTPUT', socket_type='NodeSocketColor'); N, K = t.nodes, t.links; r = N.new('CompositorNodeRLayers'); o = N.new('NodeGroupOutput'); al = r.outputs['Alpha']
     def math_(op, a, b): x = N.new('ShaderNodeMath'); x.operation = op; [K.new(q, x.inputs[i]) if hasattr(q, 'node') else setattr(x.inputs[i], 'default_value', q) for i, q in enumerate((a, b))]; return x.outputs[0]
-    d = math_('MULTIPLY', r.outputs['Mist'], far); f = math_('SUBTRACT', 1.0, math_('POWER', .5, math_('DIVIDE', math_('MAXIMUM', math_('SUBTRACT', d, FOG['start']), 0.0), FOG['half'])))
-    m = N.new('ShaderNodeMix'); m.data_type = 'RGBA'; K.new(f, m.inputs[0]); K.new(r.outputs['Image'], m.inputs[6]); m.inputs[7].default_value = (*tint(*FOG['color']), 1); K.new(m.outputs[2] if on else r.outputs['Image'], o.inputs[0]); s.compositing_node_group = t; s.render.use_compositing = True; s.render.compositor_device = 'CPU'
+    def mix(f, a, b):
+        m = N.new('ShaderNodeMix'); m.data_type = 'RGBA'; K.new(f, m.inputs[0])
+        for i, q in ((6, a), (7, b)): K.new(q, m.inputs[i]) if hasattr(q, 'node') else setattr(m.inputs[i], 'default_value', q)
+        return m.outputs[2]
+    d = math_('MULTIPLY', math_('DIVIDE', math_('SUBTRACT', r.outputs['Mist'], math_('SUBTRACT', 1.0, al)), math_('MAXIMUM', al, .05)), far)               # 边上半透明的点，只算有东西的那一半有多远
+    f = math_('SUBTRACT', 1.0, math_('POWER', .5, math_('DIVIDE', math_('MAXIMUM', math_('SUBTRACT', d, FOG['start']), 0.0), FOG['half']))); K.new(mix(f, r.outputs['Image'], mix(al, (0, 0, 0, 1), (*tint(*FOG['color']), 1))) if on else r.outputs['Image'], o.inputs[0]); s.compositing_node_group = t; s.render.compositor_device = 'CPU'
