@@ -189,6 +189,7 @@ SIDE = {"R": -1.0, "L": 1.0}                    # 右手边是 -y（镜头这边
 CHEST_REF = np.array([0.0, 0.0, 1.30])          # 手的位置都从这里量：两肩中间往下一掌（胸口坐标系）
 GRIP_L = -0.115                                 # 左拳在右拳后面多远（沿刀身）
 PALM = 0.088                                    # 手腕到拳心
+RING = 0.195                                    # 刀环在右拳后面多远（线拴在环上）
 
 
 class Rig3:
@@ -382,12 +383,16 @@ class Body:
                 Rw[i[nm + sd]] = r._basis(vec, hinge) @ r.frame0[nm + sd].T
             head[i["thigh_" + sd]], head[i["shin_" + sd]], head[i["foot_" + sd]] = H, K, A2
             Rw[i["foot_" + sd]] = c["foot_" + sd]
-        # 刀
+        # 刀（甩出去的时候不在手里：手里握的是线，刀按自己的位置和朝向画）
+        fly = c.get("fly")
+        Gh, dh = G, d
+        if fly is not None:
+            G, d, e = fly
         e = unit(e - d * (e @ d))
         SR = np.stack([d, e, np.cross(d, e)], axis=1) @ r.sB0.T
         q = i["sword"]
         head[q], Rw[q] = G, SR
-        return dict(head=head, Rw=Rw, sword_o=G - d * 0.0, sword_R=SR, G=G, d=d, e=e, over_leg=over_leg,
+        return dict(head=head, Rw=Rw, sword_o=G - d * 0.0, sword_R=SR, G=G, d=d, e=e, Gh=Gh, dh=dh, fly=fly is not None, over_leg=over_leg,
                     pole={s: res[s]["pole"] for s in "RL"}, pull=slack.get("pull", 0.0), chest=(head[i["chest"]], Rc),
                     wrist={s: head[i["hand_" + s]].copy() for s in "RL"},
                     elbow={s: head[i["farm_" + s]].copy() for s in "RL"})
@@ -422,6 +427,9 @@ class Body:
                 Rf = np.stack([xx, ff, np.cross(xx, ff)], axis=1)
                 Wt = Wg * w + Wf * (1 - w)
                 Rht = slerp_m(Rf, Rh, w)
+            ck = c.get("crook") if sd == "L" else None          # 左臂弯夹着刀：肘和小臂按给的方向摆
+            if ck is not None:
+                Wt = Wt * (1 - ck[2]) + (ck[0] + ck[1] * L2) * ck[2]
             # 锁骨：手往哪边够，肩膀就往哪边送一点
             v = Rc.T @ (Wt - S)
             ratio = np.linalg.norm(v) / (L1 + L2)
@@ -443,6 +451,9 @@ class Body:
             if m < 0.45:                                        # 手往斜后下方伸：肘的方向换个基准，免得突然翻
                 pole = pole + alt * (0.45 - m) * 2.0
             pole = unit(pole)
+            if ck is not None:
+                q = ck[0] - S
+                pole = unit(pole * (1 - ck[2]) + unit(q - nv * (q @ nv)) * ck[2])
             pv = c.get("pole_" + sd)
             if pv is not None:
                 pole = Rc @ pv
@@ -479,6 +490,8 @@ class Body:
             acc += p * m
             tot += m
         m, u = SWORD_MASS
+        if st["fly"]:
+            return acc / tot
         acc += (st["G"] + st["d"] * u) * m
         return acc / (tot + m)
 
@@ -619,9 +632,9 @@ class Feet:
         w0, w1 = yawf(self.t), yawf(t1)
         return self._add("plant", t1, self.x, self.y, w1 + off, heel=heel, yawf=yawf, o0=self.w - w0, o1=off)
 
-    def orbit(self, t1, x, y, center, turn, yawf=None, yaw=None, lift=0.02, r_mid=None, heel=None, toe=0.0, lag=0.0):
-        """turn：一共绕过多少度（往左为正）；r_mid：半路离 center 多远（不写就两头平均）。"""
-        return self._add("orbit", t1, x, y, yaw, center=center, turn=turn, yawf=yawf, lift=lift, r_mid=r_mid, heel=heel, toe=toe, lag=lag)
+    def orbit(self, t1, x, y, center, turn, yawf=None, yaw=None, lift=0.02, r_mid=None, heel=None, toe=0.0, lag=0.0, ease=0.0):
+        """turn：一共绕过多少度（往左为正）；r_mid：半路离 center 多远（不写就两头平均）；ease：0 = 匀速绕，1 = 两头慢中间快。"""
+        return self._add("orbit", t1, x, y, yaw, center=center, turn=turn, yawf=yawf, lift=lift, r_mid=r_mid, heel=heel, toe=toe, lag=lag, ease=ease)
 
     def air(self, t1, x, y=None, yaw=None, blend=(5.0, 6.0)):
         return self._add("air", t1, x, self.y if y is None else y, yaw, blend=blend)
@@ -648,6 +661,7 @@ class Feet:
             if sg["yawf"] is not None:
                 q = [sg["yawf"](min(max(z, sg["t0"]), sg["t1"])) for z in (sg["t0"], t - sg["lag"] * math.sin(math.pi * u), sg["t1"])]
                 f = float(np.clip((q[1] - q[0]) / (q[2] - q[0]), 0, 1)) if abs(q[2] - q[0]) > 1e-6 else u
+            f += (smooth(f) - f) * sg["ease"]
             pa = math.degrees(math.atan2(va[1], va[0]))
             pb = math.degrees(math.atan2(vb[1], vb[0]))
             tot = sg["turn"] + ((pb - pa - sg["turn"] + 180) % 360 - 180)
@@ -657,7 +671,7 @@ class Feet:
             o["pos"] = (c[0] + rad * math.cos(ang), c[1] + rad * math.sin(ang))
             o["yaw"] = a[2] + (b[2] - a[2]) * f
             o["lift"] = sg["lift"] * min(1.0, 4 * u * (1 - u) * 1.6)
-            o["pitch"] = -sg["toe"] * math.sin(math.pi * u)
+            o["pitch"] = -sg["toe"] * math.sin(math.pi * u) - sg.get("off", 0.0) * (1 - smooth(u / 0.4)) + sg.get("land", 0.0) * smooth((u - 0.6) / 0.4)
             o["grounded"] = False
         elif k == "slide":
             e = 1 - (1 - u) ** sg["p"]
@@ -745,6 +759,10 @@ class Move:
         self.wfree = {}
         self.palm = {}
         self.airc = {}
+        self.loose = None
+        self.rope = None
+        self.crook = None
+        self.peel = False                                       # True：抬脚从踩着时脚跟的角度接着抬、落脚接上落地后的角度（新招都开）
 
     def set(self, **kw):
         for k, v in kw.items():
@@ -814,6 +832,87 @@ class Move:
         """空着的手按在刀背上（离握刀手 s 米）：w = [(tick, 0..1)]。"""
         self.palm[side] = (Curve(w), s)
 
+    def wipe(self, t0, t1, s, up, fore, blend=(5.0, 3.0)):
+        """拿左臂弯夹着刀往外抽（拭刀）：s = [(tick, 握刀手离臂弯几米)]；up / fore = [(tick, 方向)]，左大臂、左小臂各朝哪（胸口坐标系）。
+        刀的方向照样由 th / n 定，握刀点自动摆到“刀正好从臂弯里过”的地方；blend = 搭上去、松开各用几个 tick。"""
+        self.crook = dict(t0=float(t0), t1=float(t1), s=Curve(list(s)), up=Curve(list(up)), fore=Curve(list(fore)), blend=blend)
+        return self
+
+    def throw(self, t0, t1, knots, slack=((0, 1.0),), tail=(1.3, 18.0), flat=0.75):
+        """刀脱手：t0 离手、t1 接回手里，中间刀柄（右拳那一点）在世界里走 knots = [(tick, (x, y, z)[, 速度])]，两头自己接上手。
+        刀环上拴着线：刀尖永远背着手；手里握的换成线，所以 grip 照样写（两只拳头在胸前哪里拽着线）。
+        slack = [(tick, 倍数)]：线比两头的直线长多少（1 = 绷直）；tail = (接回来那一刻手边还剩几米线, 几个 tick 收完)；
+        flat：刀面朝镜头的程度（0 = 刃顺着走的方向，侧面看只剩一条线）。"""
+        self.loose = dict(t0=float(t0), t1=float(t1), knots=list(knots), slack=Curve(list(slack)), tail=tail, flat=flat, path=None)
+        return self
+
+    def _fly(self, t, G, d, e):
+        """这一刻刀在外面：返回 (手里那根线的方向, (刀柄位置, 刀的方向, 刃的方向))；没甩出去返回 None。"""
+        L = self.loose
+        if L is None or not L["t0"] < t < L["t1"]:
+            return None
+        if L["path"] is None:
+            L["path"] = True                                    # 先占住：算两头的手在哪时别再绕回来
+            keep, self.loose = self.loose, None
+            a, b = self.control(L["t0"]), self.control(L["t1"])
+            a1, b1 = self.control(L["t0"] - 0.5), self.control(L["t1"] + 0.5)
+            self.loose = keep
+            L["ends"] = (a, b)
+            L["path"] = Curve([(L["t0"], tuple(a["G"]))] + L["knots"] + [(L["t1"], tuple(b["G"]), tuple((b1["G"] - b["G"]) / 0.5))])
+        P = np.asarray(L["path"](t))
+        v = np.asarray(L["path"](t + 0.4)) - np.asarray(L["path"](t - 0.4))
+        a, b = L["ends"]
+        near = a if t < (L["t0"] + L["t1"]) / 2 else b          # 刚离手 / 快接到手的时候，朝向跟着手里那一下
+        far = np.linalg.norm(P - G)
+        w = smooth((far - 0.15) / 0.9)
+        out = unit(P - G) if far > 0.05 else near["d"]
+        D = unit(near["d"] * (1 - w) + out * w)
+        edge = unit(unit(v - D * (v @ D)) * (1 - L["flat"]) - Z * L["flat"]) if np.linalg.norm(v) > 1e-6 else -Z
+        edge = unit(near["e"] * (1 - w) + edge * w)
+        k = min(smooth((t - L["t0"]) / 4.0), smooth((L["t1"] - t) / 4.0))
+        return unit(d * (1 - k) + out * k), (P, D, edge)
+
+    def _ropes(self):
+        """线：从右拳到刀环，一串点，按重力和惯性推进（两头钉住，只许弯不许拉长）。"""
+        L = self.loose
+        out = [None] * len(self.frames)
+        if L is None:
+            return out
+        n, p, q = 26, None, None
+        t_end = L["t1"] + L["tail"][1]
+        for k, st in enumerate(self.frames):
+            t = st["t"]
+            if not L["t0"] < t < t_end:
+                continue
+            A, B = st["Gh"], st["G"] - st["d"] * RING
+            dist = np.linalg.norm(B - A)
+            if t <= L["t1"]:
+                length = max(0.02, dist * L["slack"](t))
+            else:
+                length = dist + L["tail"][0] * (1 - smooth((t - L["t1"]) / L["tail"][1]))
+            if t <= L["t1"] and t > L["t1"] - 8:                # 刀飞回来比收线快：线松下来，接到手时还剩一段
+                length = max(length, dist + L["tail"][0] * smooth((t - L["t1"] + 8) / 8.0))
+            u = np.linspace(0, 1, n)[:, None]
+            if p is None:
+                p = A + (B - A) * u
+                q = p.copy()
+            seg = length / (n - 1)
+            for _ in range(4):
+                v = (p - q) * 0.975
+                q = p.copy()
+                p = p + v - Z * 9.8 * (TICK / 4) ** 2
+                p[0], p[-1] = A, B
+                for _ in range(24):
+                    d = p[1:] - p[:-1]
+                    m = np.linalg.norm(d, axis=1, keepdims=True)
+                    ex = np.where(m > seg, (m - seg) / np.maximum(m, 1e-9), 0.0) * d * 0.5
+                    p[:-1] += ex
+                    p[1:] -= ex
+                    p[0], p[-1] = A, B
+                p[:, 2] = np.maximum(p[:, 2], 0.015)
+            out[k] = p.copy()
+        return out
+
     def hands_at(self, t, x, y, z):
         """把 t 这一张的握刀点直接按“离胯多远（世界坐标）”来摆，自动换算成胸口坐标系里的 grip。躯干的 key 要先写好。"""
         pel, R = np.asarray(self.c["pel"](t)), None
@@ -863,6 +962,17 @@ class Move:
         out = dict(pel=pel, R=R, bend=bst[0], side=bst[1], twist=bst[2], look=tuple(g("look", 1.0, self.LAG["look"])),
                    G=G, d=d, e=e, lw=g("lw", 0.8), rw=g("rw", 0.8), neck=g("neck", 1.0), elb_R=g("elbR", 1.0), elb_L=g("elbL", 1.0),
                    fist=(g("fistR"), g("fistL")), theta=th)
+        cr = self.crook
+        if cr is not None and cr["t0"] - cr["blend"][0] < t < cr["t1"] + cr["blend"][1]:
+            w = smooth((t - cr["t0"] + cr["blend"][0]) / cr["blend"][0]) * smooth((cr["t1"] + cr["blend"][1] - t) / cr["blend"][1])
+            uu, vv = Rc @ unit(cr["up"](t)), Rc @ unit(cr["fore"](t))
+            E = hc + Rc @ (r.rh[r.i["uarm_L"]] - r.rh[r.i["chest"]]) + uu * r.L["uL"]
+            C = E + unit(vv - uu) * 0.05
+            G = G * (1 - w) + (C - d * cr["s"](t)) * w
+            out["G"], out["crook"] = G, (E, vv, w)
+        fl = self._fly(t, G, d, e)
+        if fl is not None:
+            out["d"], out["fly"] = fl
         for sd, key in (("R", "Rfree"), ("L", "Lfree")):
             if sd in self.free:
                 p, f, q = self.free[sd]
@@ -910,6 +1020,10 @@ class Move:
                 w_ = min(smooth((t - sg["t0"]) / 4.0), smooth((sg["t1"] - t) / 5.0))
                 pole = unit(pole * (1 - w_) + (Q @ X) * w_)
                 Rf = slerp_m(Rf, Q @ ry(kf) @ ry(pf), w_)
+                if self.peel:                                   # 腾空时脚也别陷进地里：低了就提，膝盖自己多弯一点
+                    low = min(float((A + Rf @ (ge[q_] - ge["ank"]))[2]) for q_ in ("toe", "heel"))
+                    if low < 0.012:
+                        A = A + Z * (0.012 - low)
             out["ank_" + sd], out["foot_" + sd], out["knee_" + sd] = A, Rf, pole
             out["st_" + sd] = f
         return out
@@ -1020,6 +1134,16 @@ class Move:
             ker /= ker.sum()
             pit[sd] = np.convolve(np.pad(b, 2, mode="edge"), ker, mode="valid")
         self.pitch = pit
+        if self.peel:
+            for sd in "RL":
+                sgs = self.feet[sd].segs
+                for q, sg in enumerate(sgs):
+                    if sg["kind"] not in ("step", "orbit"):
+                        continue
+                    if q and sgs[q - 1]["kind"] in ("plant", "slide"):
+                        sg["off"] = -float(pit[sd][max(0, int(np.searchsorted(W, sg["t0"], side="right")) - 1)])
+                    if q + 1 < len(sgs) and sgs[q + 1]["kind"] in ("plant", "slide") and not sg.get("land"):
+                        sg["land"] = float(pit[sd][min(N - 1, int(np.searchsorted(W, sg["t1"])))])
         cs = [self.control(float(t), self.dpc(t), {s: pit[s][k] for s in "RL"}) for k, t in enumerate(W)]
         raw = [self.b.solve(c)["pole"] for c in cs]
         ker = np.exp(-0.5 * (np.arange(-5, 6) / 1.7) ** 2)
@@ -1043,6 +1167,7 @@ class Move:
             out.append(st)
             prev = st
         self.frames = out
+        self.rope = self._ropes()
         return out
 
     # ---- 自检 ----
@@ -1086,6 +1211,8 @@ class Move:
         for k, st in enumerate(fr):
             a, bb = st["G"] + st["d"] * 0.14, st["G"] + st["d"] * r.blade_tip
             worst = 0.0
+            if st["fly"] and np.linalg.norm((st["G"] - st["Gh"])[:2]) > 0.5 and abs(st["G"][1] - st["Gh"][1]) > 0.3:
+                continue                                        # 刀在外面绕：画面里从身子前后过去是正常的
             segs = [(st["head"][i[p]], st["head"][i[q]], rad) for p, q, rad in caps]
             hd = i["head"]
             segs.append((st["head"][hd], st["head"][hd] + st["Rw"][hd] @ (r.rt[hd] - r.rh[hd]), 0.085))

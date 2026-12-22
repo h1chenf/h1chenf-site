@@ -1,4 +1,4 @@
-"""把 skills3.py 里的一招放进残亭那一屏出短片（不进游戏，只给人看动作）：
+"""把 skills3.py / skills4.py 里的一招放进残亭那一屏出短片（不进游戏，只给人看动作）：
 
     python skill_show.py --move chansi --out 目录 --art /mnt/project-files/art-tools --foes 解开的怪物图集目录
 
@@ -19,7 +19,10 @@ from PIL import Image, ImageDraw, ImageFont
 
 import hero_palette as PAL
 from body3 import Body, Rig3, smooth, Z
-from skills3 import MOVES
+import skills3
+import skills4
+
+MOVES = {**skills3.MOVES, **skills4.MOVES}
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--move", required=True)
@@ -32,7 +35,7 @@ ap.add_argument("--still", default="", help="只出这几个成片 tick 的静�
 args = ap.parse_args()
 os.makedirs(args.out, exist_ok=True)
 
-TITLE = dict(chansi="缠丝", fanyao="翻鹞", chuanzhen="穿针")[args.move]
+TITLE = dict(chansi="缠丝", fanyao="翻鹞", chuanzhen="穿针", feisuo="飞梭", jianzhu="剪烛", yishan="一闪", huizhen="回针")[args.move]
 W, H = 1920, 1080
 CANVAS_PPM, FEET = 164.5714, 1469.6                        # 画层每米多少像素、脚踩的那一行
 GAP = 1563.0                                                # 亭子两根柱子中间
@@ -71,16 +74,43 @@ class Cam:
 
 # ------------------------------------------------------------------ 主角
 rig = Rig3()
-mv = MOVES[args.move](Body(rig))
-mv.build()
+KB = -1                                                     # 回针：第几个成片 tick 架住
+
+
+class Joined:
+    """回针分前后两半（架刀 / 反击）：前面站着等一会儿，架刀，刀来的那一刻接后半。"""
+    def __init__(self, wait, held):
+        a, b = MOVES["huizhen_a"](Body(rig)), MOVES["huizhen_b"](Body(rig))
+        a.build()
+        b.build()
+        self.frames = [a.frames[0]] * wait + a.frames[:held] + b.frames
+        self.at = wait + held
+        self.hits = [self.at + b.real(h) for h in b.hits]
+        self.W = np.arange(len(self.frames), dtype=float)
+        self.rope = None
+        self.rep = dict(前半=a.check(), 后半=b.check())
+
+    def real(self, h):
+        return h
+
+    def check(self):
+        return self.rep
+
+
+if args.move == "huizhen":
+    mv = Joined(24, 12)
+    KB = mv.at
+else:
+    mv = MOVES[args.move](Body(rig))
+    mv.build()
 rep = mv.check()
 F = mv.frames
 N = len(F)
 HIT = [mv.real(h) for h in mv.hits]
 xs = np.concatenate([[st["head"][rig.i["hips"]][0], (st["G"] + st["d"] * rig.blade_tip)[0]] for st in F])
-FOE = dict(chansi=1.95, fanyao=2.95, chuanzhen=2.05)[args.move]
-lo, hi = min(xs.min(), 0), max(xs.max(), FOE + (3.2 if args.move == "chansi" else 1.6))
-OX = GAP - ((lo + hi) / 2 + dict(chansi=0.45, fanyao=0.35, chuanzhen=0.0)[args.move]) * CANVAS_PPM
+FOE = dict(chansi=1.95, fanyao=2.95, chuanzhen=2.05, feisuo=3.45, jianzhu=1.72, yishan=2.05, huizhen=2.45)[args.move]
+lo, hi = min(xs.min(), 0), max(xs.max(), FOE + (3.2 if args.move in ("chansi", "jianzhu") else 1.6))
+OX = GAP - ((lo + hi) / 2 + dict(chansi=0.45, fanyao=0.35).get(args.move, 0.0)) * CANVAS_PPM
 
 T = np.concatenate([rig.T, rig.ST + len(rig.V)])
 I = np.concatenate([rig.I, rig.SI])
@@ -117,7 +147,7 @@ def hero(im, dr, cam, st, ss):
 fd = os.path.join(args.foes, "jiansan")
 FJ = json.load(open(os.path.join(fd, "jiansan_anim.json")))
 FP = FJ["px_per_m"]
-SHEET = {k: Image.open(os.path.join(fd, k + ".png")).convert("RGBA") for k in ("idle", "hit", "death")}
+SHEET = {k: Image.open(os.path.join(fd, k + ".png")).convert("RGBA") for k in ("idle", "hit", "death", "jingcheng")}
 
 
 def dark(im):
@@ -139,6 +169,10 @@ def foe_at(k):
     """第 k 个成片 tick：脚底 x、z、歪多少度、哪段动画第几帧。"""
     x, z, r = FOE, 0.0, 0.0
     clip, t0 = "idle", 0
+    if KB >= 0:
+        clip = "jingcheng"                                  # 缄伞的“惊撑”：伞尖顶过来，第 35 个 tick 前后打到人
+        if k >= KB + 5:
+            clip, t0 = "hit", KB + 5                        # 被架住：伞一抖，往后弹开
     for j, h in enumerate(HIT):
         if k >= h:
             clip, t0 = ("death" if j == len(HIT) - 1 else "hit"), h
@@ -163,6 +197,37 @@ def foe_at(k):
             x += 0.95 * ease((k - c - 2) / 16.0)
             z = 0.28 * (1 - u ** 1.6)
             r = 34 * (1 - u)
+    elif args.move == "feisuo":
+        x += 0.50 * q(0, 14) + 0.10 * q(1, 14)
+        if k >= HIT[2]:
+            x -= 0.75 * ease((k - HIT[2] - 6) / 14)         # 往回一拔，敌人被带着往前扑
+    elif args.move == "jianzhu":
+        for j, dx in enumerate((0.14, 0.10, 0.24, 0.10, 0.12, 0.16, 0.30, 0.18)):
+            x += dx * q(j, 7)
+        a, b = HIT[-2:]
+        if a <= k < b:                                      # 劈下来那一刀把它压得往前一栽
+            r = 12.0 * ease((k - a) / 7.0)
+            z = -0.05 * ease((k - a) / 7.0)
+        if k >= b:                                          # 撩穿的那一格就断开、离地，往后飞出去再摔下来
+            u = min(1.0, (k - b) / 34.0)
+            x += 2.0 * (1 - (1 - u) ** 1.5)
+            z = 2.6 * u * (1 - u) ** 1.15
+            r = 12.0 - 46.0 * math.sin(math.pi * min(1.0, u * 1.02)) ** 0.8 - 12.0 * min(1.0, 3 * u)
+    elif args.move == "yishan":
+        if k >= HIT[0]:                                     # 刀压着它拖过去：当场断开，被带着往前一扯，转着摔下来
+            u = min(1.0, (k - HIT[0]) / 26.0)
+            x += 0.32 * (1 - (1 - u) ** 2.2)
+            z = 1.5 * u * (1 - u) ** 1.2
+            r = 24.0 * math.sin(math.pi * u) ** 0.8
+    elif args.move == "huizhen":
+        x -= 0.55 * smooth((k - 4.0) / (KB - 14.0))         # 先挪近，最后 10 个 tick 猛地顶过来，伞尖正好顶在刀身上
+        x -= 0.94 * min(1.0, max(0.0, (k - KB + 10) / 10.0)) ** 2
+        x += 0.56 * ease((k - KB - 5) / 9.0)
+        x += 1.28 * q(0, 13) + 1.05 * q(1, 14)
+        if k > KB + 5:
+            r = -9.0 * math.sin(math.pi * min(1.0, (k - KB - 5) / 12.0))
+        if k > HIT[0]:
+            r = min(r, -13.0 * math.sin(math.pi * min(1.0, (k - HIT[0]) / 15.0)))
     else:
         x += 0.16 * q(0, 12) - 0.16 * q(1, 12)
         if k >= HIT[2]:
@@ -171,6 +236,10 @@ def foe_at(k):
     f = int((k - t0) / 60.0 * c["fps"])
     if clip != "idle":
         f = max(1, f)                                       # 第 0 帧还是站着的样子，挨打当下就该变形
+    if clip == "jingcheng":
+        f = min(f, 7)                                       # 顶在刀上，僵住
+    if clip == "death" and args.move in ("jianzhu", "yishan"):
+        f = max(f, 2)                                       # 碰到就断，不慢半拍
     if clip == "hit":
         if f >= c["n"]:
             clip, c, f = "idle", FJ["clips"]["idle"], int((k - t0) / 60.0 * 12)
@@ -205,6 +274,25 @@ def foe(im, cam, k):
 def core(k):
     x, z, r, clip, f = foe_at(k)
     return np.array([x, 0.0, z + 0.86])
+
+
+def contact(cam):
+    """砍中的那一格，刀（撞人那一下是整个人）真的压在敌人身上多少厘米。规矩：出伤害那一刻必须碰着，不许隔着空气、不许事后补。"""
+    out = {}
+    for j, h in enumerate(HIT):
+        im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        foe(im, cam, h)
+        a = np.asarray(im)[..., 3] > 110
+        st = F[h]
+        if args.move == "huizhen" and j == 0:               # 肩膀撞上去
+            P = np.concatenate(rig.skin(st, st["c"]["fist"]))[:, [0, 2]]
+        else:
+            P = np.stack([(st["G"] + st["d"] * u)[[0, 2]] for u in np.arange(0.12, rig.blade_tip, 0.01)])
+        q = np.array([cam.px(x, z) for x, z in P]).round().astype(int)
+        ok = (q[:, 0] >= 0) & (q[:, 0] < W) & (q[:, 1] >= 0) & (q[:, 1] < H)
+        on = a[q[ok, 1], q[ok, 0]]
+        out[f"第{j + 1}下 tick {h}"] = round(float(np.ptp(P[ok][on][:, 0])) * 100 if len(P) > 200 and on.any() else float(on.sum()), 1)
+    return out
 
 
 # ------------------------------------------------------------------ 墨点、线
@@ -280,6 +368,42 @@ def thread(dr, cam, k, ss):
             dr.arc([(x - rx_) * ss, (y - ry_) * ss, (x + rx_) * ss, (y + ry_) * ss], 0, 180, fill=(16, 16, 18, 255), width=max(1, int(round(w * ss))))
 
 
+def rope(dr, cam, k, ss):
+    """飞梭：刀环上拴着的那根线，一路连到手里。"""
+    if mv.rope is None or mv.rope[k] is None:
+        return
+    pts = [cam.px(p[0], max(0.02, p[2])) for p in mv.rope[k]]
+    w = 1.9 if cam.k > 0.9 else 1.35
+    dr.line([(x * ss, y * ss) for x, y in pts], fill=(16, 16, 18, 255), width=max(1, int(round(w * ss))), joint="curve")
+
+
+GOLD = (255, 219, 112)                                      # docs/08 vfx_parry_gold：只有架住这一下用
+
+
+def spark(im, dr, cam, k, ss):
+    """架住的金芒：四角星亮一下就收，溅几点金屑。"""
+    if KB < 0 or not 0 <= k - KB < 14:
+        return
+    st = F[KB]
+    p = st["G"] + st["d"] * 0.57                            # 伞尖顶住刀身的地方
+    x, y = cam.px(p[0], p[2])
+    t = (k - KB) / 14.0
+    u = min(1.0, (k - KB) / 9.0)                            # 星先收，金屑多飞一会儿
+    r = (0.21 * (1 - u) ** 1.3) * cam.ppm
+    q = r * 0.09
+    a = int(255 * min(1.0, 1.4 * (1 - t)))
+    if u < 1:
+        dr.polygon([((x + dx) * ss, (y + dy) * ss) for dx, dy in ((r, 0), (q, q), (0, r), (-q, q), (-r, 0), (-q, -q), (0, -r), (q, -q))], fill=GOLD + (a,))
+    g = np.random.default_rng(3)
+    for _ in range(12):
+        an, v = g.uniform(-2.6, 0.9), g.uniform(1.6, 4.6)
+        s0 = (k - KB) / 60.0
+        dx, dy = math.cos(an) * v * s0, math.sin(an) * v * s0 + 4.9 * s0 * s0
+        e = 0.012 * v * (1 - t)
+        a0 = (x + dx * cam.ppm, y + dy * cam.ppm)
+        dr.line([(a0[0] * ss, a0[1] * ss), ((a0[0] - math.cos(an) * e * cam.ppm) * ss, (a0[1] - math.sin(an) * e * cam.ppm) * ss)], fill=GOLD + (a,), width=max(1, int(0.010 * cam.ppm * ss)))
+
+
 # ------------------------------------------------------------------ 一帧
 def font(sz):
     for p in ("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc", "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"):
@@ -298,6 +422,8 @@ def frame(cam, k):
     foe(im, cam, k)
     st = F[k]
     pts = np.concatenate([st["head"][:, [0, 2]], [(st["G"] + st["d"] * rig.blade_tip)[[0, 2]], (st["G"] - st["d"] * 0.25)[[0, 2]]], [core(k)[[0, 2]]]])
+    if mv.rope is not None and mv.rope[k] is not None:
+        pts = np.concatenate([pts, mv.rope[k][:, [0, 2]]])
     q = np.array([cam.px(a, b) for a, b in pts])
     pad = 0.75 * cam.ppm
     x0, y0 = np.floor(np.maximum(q.min(0) - pad, 0)).astype(int)
@@ -314,7 +440,13 @@ def frame(cam, k):
             return a - x0, b - y0
     if mv.W[k] > 50:
         thread(dr, Off, k, ss)
+    back = mv.rope is not None and mv.rope[k] is not None and mv.rope[k][:, 1].mean() > st["head"][rig.i["chest"]][1]
+    if back:                                                # 线在身子后面绕
+        rope(dr, Off, k, ss)
     hero(lay, dr, Off, st, ss)
+    if not back:
+        rope(dr, Off, k, ss)
+    spark(lay, dr, Off, k, ss)
     if mv.W[k] <= 50:
         thread(dr, Off, k, ss)
     drops(dr, Off, k, ss)
@@ -355,6 +487,8 @@ if __name__ == "__main__":
     near = Cam(base, 1.0, GAP, 905)
     game = Cam(base, 1920 / 3094.0, 3094 / 2, 912)
     name = args.name or TITLE
+    rep["砍中那一格压在敌人身上_cm"] = contact(near)
+    print(rep["砍中那一格压在敌人身上_cm"])
     json.dump(rep, open(os.path.join(args.out, name + "_自检.json"), "w"), ensure_ascii=False, indent=1)
     if args.still:
         for t in args.still.split(","):

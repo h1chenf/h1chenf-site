@@ -17,7 +17,7 @@ from mathutils import Vector, noise
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kit  # noqa: E402
 
-GLB = os.environ.get("TAPER_HERO_GLB", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "protagonist", "protagonist_v1.glb"))
+GLB = os.environ.get("TAPER_HERO_GLB", "")     # 想在雨巷里摆一个主角比大小，就把模型路径给它；不给就不摆
 PX_PER_M = 640 / 18.8          # 约 34 px/m（尺度表）
 CAM_DIST = 60.0                # 相机离活动层距离（长焦近似正交，远景自然缩小 → 视差）
 CAM_PITCH = math.radians(6)    # 略俯视：看得到湿路面和瓦面
@@ -500,7 +500,8 @@ def main():
     sc.collection.objects.link(cam)
     sc.camera = cam
     if mode == "alley":
-        hero(mats, -0.6, -1.0, facing=1)
+        if GLB:
+            hero(mats, -0.6, -1.0, facing=1)
         cam_d.lens = 36 * CAM_DIST / 18.8   # 活动层（y≈0）画面宽 18.8 m = 640 px
         cam_d.clip_end = 20000
         cam.location = (0.0, -CAM_DIST, CAM_Z)
