@@ -312,7 +312,14 @@ func _report() -> void:
 func _play(b: Node2D, p: CharacterBody2D) -> void:
 	p.ai_axis = 0.0
 	p.ai_run = false
-	if p.is_dead() or b.is_dead() or p.control_locked:
+	if p.is_dead() or p.control_locked:
+		return
+	if b.is_dead():                              # 她跪下了：退开两步，看着她
+		var gap: float = p.position.x - b.px
+		if absf(gap) < 1.9 * 34.285714:
+			p.ai_axis = signf(gap) if absf(gap) > 1.0 else -float(p.facing)
+		else:
+			_face(b, p)
 		return
 	match kind:
 		"idle":

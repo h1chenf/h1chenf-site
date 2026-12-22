@@ -218,7 +218,7 @@ func _physics_process(delta: float) -> void:
 	if body.tick(delta):
 		rate *= Body.crawl()                     # 停顿里动作还慢慢往前走，不定格
 	elif state != "open" and state != "tan":
-		rate *= 1.0 + clampf(_late() * 0.05, -0.12, 0.2)     # 刚才停顿慢了几格，赶上拍子
+		rate *= 1.0 + clampf(_late() * 0.05, -0.12, 0.0 if _mid_cuts() else 0.2)     # 刚才停顿慢了几格，赶上拍子
 	if body.phase != "":
 		body.step(delta)
 	flash = maxf(flash - delta, 0.0)
@@ -248,6 +248,12 @@ func _late() -> float:
 	if state == "idle":
 		return maxf(fposmod(_beat - tf + 60.0, float(clip["n"])) - 60.0, 0.0)
 	return _beat - _from - tf
+
+
+## 一串刀打到一半，这中间不赶拍子：两刀挨得比架刀的冷却（0.55 秒）还近，主角按了也架不出来。
+func _mid_cuts() -> bool:
+	var h: Array = clip["hits"]
+	return h.size() > 1 and tf >= float(h[0]["win"][0]) and tf < float(h[-1]["win"][0])
 
 
 ## 动作往前放：脚下跟着走、到点亮预警、放完接下一段。

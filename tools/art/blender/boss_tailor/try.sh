@@ -11,6 +11,7 @@
 #   try.sh test                                   游戏原有的几条自检，一起跑
 #
 # 环境变量：TAILOR_OUT（烘好的数据，见 bake_game.py）、GODOT、PLAY（副本放哪）、
+#           SFX=1（带上她的临时声音；用户说先不用出声音，默认不带）、
 #           BASE（拿哪份游戏工程当底，不写就是仓库的 game/；要带新手感 feel/ 的那一版，也就是和用户电脑上一样的）
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -22,7 +23,9 @@ GODOT="${GODOT:-godot}"
 sync_scripts() {
   cp "$HERE"/game/boss/tailor/*.gd "$HERE"/game/boss/tailor/*.gdshader "$PLAY/boss/tailor/"
   cp "$HERE"/game/zz_test/*.gd "$PLAY/zz_test/"
-  cp -r "$TAILOR_OUT"/game/tailor* "$TAILOR_OUT/game/sfx" "$PLAY/boss/tailor/data/"
+  cp -r "$TAILOR_OUT"/game/tailor* "$PLAY/boss/tailor/data/"
+  rm -rf "$PLAY/boss/tailor/data/sfx"                # 她的临时声音默认不放
+  [ -z "${SFX:-}" ] || cp -r "$TAILOR_OUT/game/sfx" "$PLAY/boss/tailor/data/"
 }
 
 quiet() { grep -v 'Godot Engine\|OpenGL\|V-Sync\|^$' || true; }
@@ -60,7 +63,7 @@ case "$cmd" in
     ;;
   test)
     for t in selftest skilltest feeltest locotest; do
-      (cd "$PLAY" && "$GODOT" --headless --path . $([ $t = feeltest ] && echo --fixed-fps 60) -- "--$t" 2>&1 | quiet | tail -1 | sed "s/^/$t：/") &
+      (cd "$PLAY" && "$GODOT" --headless --path . $([ $t = feeltest ] && echo --fixed-fps 60) -- "--$t" 2>&1 | quiet | grep -v 'ObjectDB\|at: cleanup' | tail -1 | sed "s/^/$t：/") &
     done
     wait
     ;;

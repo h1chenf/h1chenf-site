@@ -1,6 +1,6 @@
 extends Node
 ## 她自己的声音：每段动作第几格响什么，写在动作表里（fight_table.py 的 SOUNDS），走到那一格就放。
-## 现在的声音全是噪声滤出来的，临时用（make_sfx.py）；以后换成录的，换 wav 就行。F4 和全游戏的打击声一起关。
+## 用户说先不用出声音，所以默认没有 wav，她不出声；等他开口再做，做好放进 DIR 就会响。F4 和全游戏的打击声一起关。
 
 const Feel = preload("res://feel/feel.gd")       # 别给它写类型：写了，F4 那个开关会被当成常数
 const DIR: String = "res://boss/tailor/data/sfx"
@@ -15,6 +15,9 @@ var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
 func _ready() -> void:
+	if not DirAccess.dir_exists_absolute(DIR):
+		set_process(false)
+		return
 	for f: String in DirAccess.get_files_at(DIR):
 		if f.ends_with(".wav"):
 			var n: String = f.get_slice("_", 0)
