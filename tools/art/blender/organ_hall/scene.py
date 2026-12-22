@@ -1,0 +1,92 @@
+"""材质、灯光、雾、镜头，把各处的件搭进 Blender。画风还没定，这里只做到分得清：石头、灯骨、灯罩纸、银、蜡。
+深浅按 docs/08 的 0–10 明度标尺写，要改颜色只改 MATS。
+用法：scene.py 图.png [宽] [采样] [只要哪些件,逗号隔开|全] [x0,y0,x1,y1]
+最后一项是只渲图上的一块，按 1344×768 的像素写；宽是整张图的宽，所以放大看局部时把宽写大。"""
+import math, sys, time, numpy as np
+import plan as p, kit as k
+from kit import A
+import bpy, look, stage_view as v
+COOL, NEUT, WARM, WAX = (.945, .987, 1.06), (1, 1, 1), (1.03, 1.0, .945), (1.012, 1.0, .965)
+SKY = (.88, .985, 1.12)
+# 名字: (明度, 偏色, 粗糙, 金属, 自发光倍数)
+MATS = dict(石=(8.0, COOL, .62, 0, 0), 石阶=(8.2, COOL, .34, 0, 0), 骨=(6.9, COOL, .5, 0, 0), 纸=(8.1, COOL, .85, 0, .22), 银=(6.2, (.96, .99, 1.05), .30, .8, 0), 银线=(6.6, NEUT, .3, .6, 0), 窗棂=(5.6, COOL, .5, .2, 0), 窗光=(8.7, SKY, .9, 0, 1.0), 暗=(6.0, COOL, .9, 0, 0), 缝=(3.4, COOL, .8, 0, 0),
+            地深=(6.5, (.92, .98, 1.10), .14, 0, 0), 地浅=(8.0, COOL, .16, 0, 0), 管=(7.4, (.95, .99, 1.06), .20, .9, 0), 管口=(1.6, COOL, .7, 0, 0), 管后=(2.6, COOL, .9, 0, 0), 架=(7.4, COOL, .5, 0, 0), 门=(3.6, (.93, .98, 1.08), .55, 0, 0), 龛=(6.9, COOL, .7, 0, 0),
+            蜡=(8.0, WAX, .38, 0, 0), 烛=(7.8, WARM, .42, 0, 0), 芯=(1.0, NEUT, .9, 0, 0), 火=(9.7, (1.14, .98, .80), .5, 0, 1.0), 丝=(8.9, (.97, 1, 1.05), .25, .3, .85), 针=(5.0, NEUT, .22, .9, 0), 主角=(.5, NEUT, .8, 0, 0))
+GRAIN = {n: ([((.8, .8, .22), .90, 1.07), ((5, 5, 1.4), .95, 1.04)], .06, 0) for n in ('石', '骨', '架', '龛')} | {'石阶': ([((.7, .7, .7), .93, 1.05)], .08, 0), '地深': ([((.55, 1.5, .5), .86, 1.14), ((3, 7, 3), .94, 1.06)], .05, 0), '地浅': ([((.55, 1.5, .5), .90, 1.05), ((3, 7, 3), .96, 1.03)], .05, 0), '纸': ([((1.2, 1.2, .2), .94, 1.05)], 0, 0), '管': ([((2.2, 2.2, .35), .88, 1.08)], .08, 0), '蜡': ([((1.1, 1.1, .35), .955, 1.03)], .08, 0)}
+FOG = dict(color=(8.4, (.94, .99, 1.07)), start=14.0, half=44.0)
+
+
+def camera(name='主镜头'):
+    c = bpy.data.cameras.new(name); o = bpy.data.objects.new(name, c); bpy.context.scene.collection.objects.link(o); c.sensor_width = 36; c.lens = p.F / p.W * 36; c.clip_end = 250; o.location = p.CAM; o.rotation_euler = (math.pi / 2 + p.PITCH, 0, 0); return o
+
+
+def materials():
+    look.MATS.clear(); look.MATS.update(MATS); look.GRAIN.clear(); look.GRAIN.update(GRAIN); m = look.materials()
+    b = next(x for x in m['窗光'].node_tree.nodes if x.type == 'BSDF_PRINCIPLED'); [m['窗光'].node_tree.links.remove(q) for q in list(b.inputs['Base Color'].links)]; b.inputs['Base Color'].default_value = (0, 0, 0, 1); b.inputs['Specular IOR Level'].default_value = 0
+    for n in ('蜡', '烛'): b = next(x for x in m[n].node_tree.nodes if x.type == 'BSDF_PRINCIPLED'); b.inputs['Subsurface Weight'].default_value = .22; b.inputs['Subsurface Radius'].default_value = (1, .80, .60); b.inputs['Subsurface Scale'].default_value = .10
+    m['光柱'] = shaft_material(); return m
+
+
+def shaft_material(name='光柱', k_=.30):
+    """光柱：薄薄一层，顶点色有多亮就加多少光，不挡后头的东西。"""
+    m = bpy.data.materials.new(name); m.use_nodes = True; N, K = m.node_tree.nodes, m.node_tree.links; N.clear(); a = N.new('ShaderNodeVertexColor'); a.layer_name = 'tone'; f = N.new('ShaderNodeMath'); f.operation = 'MULTIPLY'; f.inputs[1].default_value = k_ / k.TONE_K; K.new(a.outputs['Color'], f.inputs[0]); t = N.new('ShaderNodeBsdfTransparent'); e = N.new('ShaderNodeEmission'); e.inputs[0].default_value = (*look.tint(9.3, SKY), 1); x = N.new('ShaderNodeMixShader'); K.new(f.outputs[0], x.inputs[0]); K.new(t.outputs[0], x.inputs[1]); K.new(e.outputs[0], x.inputs[2]); o = N.new('ShaderNodeOutputMaterial'); K.new(x.outputs[0], o.inputs[0]); return m
+
+
+def rect_light(n, loc, at, sx, sy, power, col=(1, 1, 1), spread=170, glossy=True):
+    o = v.area(loc, at, sx, power, col, n); o.data.shape = 'RECTANGLE'; o.data.size_y = sy; o.data.spread = math.radians(spread); o.visible_glossy = glossy; o.visible_camera = False; return o
+
+
+def lights(e=1.0):
+    """光从高处的长窗和顶上的圆孔下来，左边比右边强，形体才有明暗两面；祭台、台阶、两角各补一点，免得发脏。"""
+    cold, white, warm = (.88, .945, 1.0), (.965, .985, 1.0), (1, .84, .64); v.sky(.86 * e, (.92, .965, 1))
+    for b in p.bays():
+        o, z = b.o, 20.0
+        if b.kind == '直' and o[1] < 0: continue
+        w = (2600 if b.kind == '直' else 2300) * (.50 if o[0] < 0 else .26) * (.36 if o[1] < 9 else 1); c = b.o + b.ey * .3; rect_light('窗光_%d_%d' % (round(o[0]), round(o[1])), (c[0], c[1], z), (0, 13.0, 5.0), 3.6, 17, w * e, cold, 150, True)
+    rect_light('圆孔光', (0, p.YC, 41.2), (0, 17.5, 10), 3.6, 3.6, 330 * e, white, 60, False)
+    rect_light('正面补光', (-9, -7, 21), (0, 18, 15), 7, 7, 230 * e, white, 75, False)
+    rect_light('祭台补光', (-2.5, 3.0, 10.5), (0, 16.5, 3.5), 5, 3, 130 * e, white, 80, False)
+    o = rect_light('管子的高光', (-7, -13, 20), (0, 18, 20), 5, 26, 2400 * e, white, 170, True); o.visible_diffuse = False                                             # 只在银管上映出一条亮边
+    for n, at, w in (('左', (-19, 13, 14), 1500), ('右', (19, 13, 14), 1150), ('上', (0, 17, 42), 700)): rect_light('殿心补光_' + n, (0, 3.5, 13 if n != '上' else 19), at, 9, 9, w * e, white, 130, False)              # 把两边的柱子和穹顶托亮，不然发灰
+    rect_light('地面补光', (0, -6, 16), (0, 2, 0), 8, 5, 240 * e, white, 100, False)
+    for q in (-1, 1): rect_light('墙角补光_' + ('左' if q < 0 else '右'), (q * 4.5, -5.5, 7.5), (q * 10.5, 3.2, 2.2), 3, 3, (140 if q < 0 else 110) * e, white, 80, False)
+    def dot(n, loc, w, r=.12): l = bpy.data.lights.new(n, 'POINT'); l.energy = w * e; l.color = warm; l.shadow_soft_size = r; l.use_shadow = False; o = bpy.data.objects.new(n, l); bpy.context.scene.collection.objects.link(o); o.location = loc; o.visible_glossy = False
+    dot('针眼里的火', (0, 15.7, 6.0), 60); [dot('墙角烛光_%d' % i, q, 9, .5) for i, q in enumerate(((-9.4, 1.6, 2.6), (-11.0, 2.6, 4.6), (9.4, 1.6, 2.4), (11.0, 2.8, 4.2)))]; [dot('台上烛光_%d' % i, (q * 8.0, 13.4, 3.6), 16, .5) for i, q in enumerate((-1, 1))]
+
+
+def add(P, mats, only=None):
+    n = 0
+    for name, (L, at) in P.items():
+        if only and not any(name.startswith(x) for x in only): continue
+        for m, ma in L:
+            sm = 60 if ma in ('蜡', '烛', '火') else 35; me = k.to_mesh(f'{name}_{ma}', m, 180 if ma in ('蜡', '烛') else sm); me.materials.append(mats[ma]); n += len(me.polygons) * len(at)
+            for i, (B, o) in enumerate(at):
+                from mathutils import Matrix
+                q = bpy.data.objects.new(f'{name}_{ma}' + (f'_{i + 1}' if len(at) > 1 else ''), me); bpy.context.scene.collection.objects.link(q); T = np.eye(4); T[:3, :3] = B; T[:3, 3] = o; q.matrix_world = Matrix(T.tolist())
+                if ma == '光柱': q.visible_shadow = q.visible_diffuse = q.visible_glossy = False
+    return n
+
+
+def everything():
+    import nave
+    P = nave.parts()
+    for n in ('organ', 'melt', 'props'):
+        try: P |= __import__(n).parts()
+        except ModuleNotFoundError as e:
+            if e.name != n: raise
+    return P
+
+
+def setup(only=None, fog=True, e=1.0):
+    import bake
+    t = time.time(); s = v.reset(); s.cycles.max_bounces = 6; s.cycles.diffuse_bounces = 3; s.cycles.glossy_bounces = 2; s.cycles.transmission_bounces = 2; s.cycles.transparent_max_bounces = 12; s.cycles.min_transparent_bounces = 12; s.render.use_persistent_data = False
+    ma = materials(); P = everything(); P = {n: q for n, q in P.items() if not only or any(n.startswith(x) for x in only)}; n = add(bake.apply(bake.refine(P)), ma); lights(e)
+    if fog: look.FOG.update(FOG); look.fog()
+    print('搭好', n, '面', round(time.time() - t, 1), 's', flush=True); return ma
+
+
+if __name__ == '__main__':
+    a = sys.argv[1:]; out = a[0]; w = int(a[1]) if len(a) > 1 else 672; spp = int(a[2]) if len(a) > 2 else 16; only = None if len(a) < 4 or a[3] == '全' else a[3].split(',')
+    setup(only); r = bpy.context.scene.render
+    if len(a) > 4: x0, y0, x1, y1 = map(float, a[4].split(',')); r.use_border = r.use_crop_to_border = True; r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = x0 / p.W, x1 / p.W, 1 - y1 / p.H, 1 - y0 / p.H
+    v.shot(out, camera(), w, round(w * p.H / p.W), spp)
