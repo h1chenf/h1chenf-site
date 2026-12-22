@@ -1,0 +1,59 @@
+"""参数化骨片：顺着脊线直接铺网格，纹理线和网格线同向，所以沟和刃都是利的（体素做不到）。骨翼、面纱、蜡滴都用它。"""
+import numpy as np
+from sdfkit import curve, tangents, unit, arclen, transport
+def _h(i,s): 
+    n=(np.asarray(i,np.int64)*374761393+int(s)*668265263)&0xffffffff; n=((n^(n>>13))*1274126177)&0xffffffff; return ((n^(n>>16))&0xffffff)/16777215.0
+def vnoise(x,y,s=0):
+    """二维值噪声 0..1。"""
+    x,y=np.broadcast_arrays(np.asarray(x,float),np.asarray(y,float)); xi,yi=np.floor(x),np.floor(y); fx,fy=x-xi,y-yi; fx=fx*fx*(3-2*fx); fy=fy*fy*(3-2*fy); k=lambda a,b: _h((xi+a)*7919+(yi+b)*104729,s)
+    return (k(0,0)*(1-fx)+k(1,0)*fx)*(1-fy)+(k(0,1)*(1-fx)+k(1,1)*fx)*fy
+def fibre(x,t,lam,s,run=16.0,warp=.35):
+    """顺 t 走的纤维起伏 0..1：谷窄而深、脊圆而宽；每条谷自己忽深忽浅。x、t 是实际长度。"""
+    w=(vnoise(x/(lam*5),t/(lam*run*.9),s+5)-.5)*2*warp*3; f=x/lam+w; i=np.round(f); a=vnoise(i*3.7,t/(lam*run),s+11); a=np.clip(a*1.7-.35,0,1); g=1-np.abs(np.sin(np.pi*f))**.62; return g*a
+def jag(t,rng,every=16.0,depth=.22,start=.12):
+    """朝尖端倒的锯齿：慢慢鼓出去，再一下收回来。返回沿 t 的宽度倍数。"""
+    L=t[-1]; m=np.zeros_like(t); x=L*start+rng.uniform(0,every)
+    while x<L*.97:
+        ln=every*rng.uniform(.45,1.5)*(1-.45*x/L); d=depth*rng.uniform(.3,1.15); k=(t>=x)&(t<x+ln); q=(t[k]-x)/ln; m[k]=np.maximum(m[k],d*np.where(q<.86,(q/.86)**1.6,(1-q)/.14)); x+=ln*rng.uniform(.75,1.5)
+    return 1+m-depth*.30
+def grid_quads(nt,nr,o=0):
+    """nt 圈、每圈 nr 点（首尾相接）。"""
+    i=np.arange(nt-1)[:,None]*nr; j=np.arange(nr)[None]; a=i+j; b=i+(j+1)%nr; return (np.stack([a,b,b+nr,a+nr],-1).reshape(-1,4)+o).astype(np.int32)
+def feather(P,N,wl,wr,ht,hb,rng,step=.9,res=.55,ridge=1.0,lam=(6.5,3.1,1.5),amp=(1.15,.75,.34),curl=.10,fray=(18.0,.20),lower=None,twist=0.0,seed=None,under=.55,holes=(),flat=None):
+    """骨片：P 脊线关键点(x,y,z)，N 正面朝向；wl/wr 上缘/下缘半宽，ht/hb 正/反面厚（都按脊线等分给，或给 (u,值) 列表）。
+    holes=[(沿 u, 横 q, 半长, 半宽),...] 挖叶形孔。返回 V,Q,uv(沿,横,是否正面),info。"""
+    seed=int(rng.integers(1,1<<20)) if seed is None else seed; C=curve(np.asarray(P,float),step=step); t=arclen(C); n=len(C); u=t/t[-1]
+    def g(a):
+        if not np.ndim(a): return np.full(n,float(a))
+        a=np.asarray(a,float); return np.interp(u,a[:,0],a[:,1]) if a.ndim==2 else np.interp(u,np.linspace(0,1,len(a)),a)
+    wl,wr,ht,hb=map(g,(wl,wr,ht,hb)); T=tangents(C); N=np.asarray(N,float); N=np.stack([np.interp(u,np.linspace(0,1,len(N)),N[:,k]) for k in range(3)],1) if N.ndim==2 else np.repeat(N[None],n,0); N=unit(N-(N*T).sum(1,keepdims=True)*T); S=np.cross(T,N); lo=np.array([0,0,-1.0]) if lower is None else np.asarray(lower,float)
+    if (S@lo).mean()<0: S=-S
+    if twist: a=twist*(u-.3); N,S=N*np.cos(a)[:,None]+S*np.sin(a)[:,None],S*np.cos(a)[:,None]-N*np.sin(a)[:,None]
+    if fray: wl=wl*jag(t,rng,fray[0]*1.3,fray[1]*.8); wr=wr*jag(t,rng,fray[0],fray[1]*1.15)
+    m=int(np.clip(np.ceil((wl+wr).max()/res),10,100)); q=np.linspace(-1,1,m+1); q=np.sign(q)*np.abs(q)**.92; X=np.where(q[None]<0,q[None]*wl[:,None],q[None]*wr[:,None]); tt=np.repeat(t[:,None],m+1,1); aq=np.abs(q)[None]
+    sub=.20*(1-np.abs(((q[None]*1.6+.35*np.sin(tt/47+seed%7))%1.0)*2-1))*(1-aq); prof=(1-aq**(1.0+.35*ridge))**.82*(.86+sub) if flat is None else (1-aq**flat)**.75; fade=np.clip((wl+wr)/9.0,0,1)[:,None]; edge=np.clip((1-aq)*3.2,0,1)**.7; hd=np.full((n,m+1),9.0); wob=(vnoise(X/3.1,tt/6.0,seed+7)-.5)*1.6
+    for hu,hq,hl,hw in holes:
+        c=t[-1]*hu; k=np.argmin(np.abs(u-hu)); x0=hq*(wl[k] if hq<0 else wr[k]); a=(tt-c)/hl; b=(X-x0-.12*hw*np.sin(tt/3.0+seed))/np.maximum(hw*np.sqrt(np.clip(1-a*a,.04,1)),.2); r=np.sqrt(a*a*.6+b*b); hd=np.minimum(hd,(r-1)*hw*.9+wob*.35)
+    thin=np.clip(hd/2.2,0,1)**.55; gone=hd<0
+    def face(sd): return sum(A*fibre(X,tt,l,seed+sd+i*17) for i,(l,A) in enumerate(zip(lam,amp))),vnoise(X/9.0,tt/70.0,seed+sd+91)-.5
+    d1,r1=face(0); d2,r2=face(500); hT=(ht[:,None]*prof*(1+.45*r1)-np.minimum(d1*edge*(.35+.65*fade),.62*ht[:,None]*prof+.05))*thin; hB=(hb[:,None]*prof**under*(1+.4*r2)-np.minimum(d2*edge*(.35+.65*fade),.5*hb[:,None]*prof+.05))*thin
+    cv=-curl*(X*X)/np.maximum((wl+wr)[:,None]*.5,1.0); R=.16+.10*np.clip((wl+wr)/8,0,1)[:,None]; base=C[:,None]+S[:,None]*X[...,None]; top=base+N[:,None]*(cv+np.maximum(hT,0)+R)[...,None]; bot=base+N[:,None]*(cv-np.maximum(hB,0)-R)[...,None]
+    nr=2*(m+1); ring=np.concatenate([top,bot[:,::-1]],1); V=ring.reshape(-1,3); Qd=grid_quads(n,nr); U=np.concatenate([np.stack([np.repeat(u[:,None],m+1,1),np.repeat(q[None],n,0),np.ones((n,m+1))],-1),np.stack([np.repeat(u[:,None],m+1,1),np.repeat(q[None,::-1],n,0),np.zeros((n,m+1))],-1)],1).reshape(-1,3)
+    if gone.any():      # 挖孔：正反两面同一格一起删，孔沿补上侧壁
+        cell=gone[:-1,:-1]&gone[1:,:-1]&gone[:-1,1:]&gone[1:,1:]; ct=np.zeros((n-1,nr),bool); ct[:,:m]=cell; ct[:,m+1:2*m+1]=cell[:,::-1]; Qd=Qd[~ct.ravel()]; tp=lambda i,j: i*nr+j; bt=lambda i,j: i*nr+(2*m+1-j); W=[]
+        for (di,dj,e0,e1) in ((0,1,(0,1),(1,1)),(0,-1,(1,0),(0,0)),(1,0,(1,1),(1,0)),(-1,0,(0,0),(0,1))):
+            nb=np.ones_like(cell); i,j=np.nonzero(cell); i2,j2=i+di,j+dj; ok=(i2>=0)&(i2<n-1)&(j2>=0)&(j2<m); i,j,i2,j2=i[ok],j[ok],i2[ok],j2[ok]; k=~cell[i2,j2]; i,j=i[k],j[k]; A=(i+e0[0],j+e0[1]); B=(i+e1[0],j+e1[1]); W.append(np.stack([tp(*A),tp(*B),bt(*B),bt(*A)],1))
+        if W: Qd=np.vstack([Qd]+W)
+    k=len(V); V=np.vstack([V,ring[0].mean(0),ring[-1].mean(0)+T[-1]*.35]); U=np.vstack([U,[0,0,1],[1,0,1]]); j=np.arange(nr); a=j; b=(j+1)%nr; Qd=np.vstack([Qd,np.stack([b,a,np.full(nr,k),np.full(nr,k)],1),np.stack([a+(n-1)*nr,b+(n-1)*nr,np.full(nr,k+1),np.full(nr,k+1)],1)]).astype(np.int32)
+    if np.einsum('ij,ij->i',np.cross(N,S),T).mean()<0: Qd=Qd[:,::-1].copy()
+    return V,Qd,U,dict(C=C,N=N,S=S,T=T,wl=wl,wr=wr,ht=ht,t=t,u=u)
+def drop(a,d,ln,r,rng,S=None,flat=.7,nr=10,flare=.9,bend=.05,step=.9):
+    """蜡滴/倒刺：根部张开贴住母体，往下收成利尖。a 起点 d 方向。"""
+    d=unit(np.asarray(d,float)); a=np.asarray(a,float); side=unit(np.cross(d,[.31,.9,.12]) if S is None else np.asarray(S,float)-d*(np.asarray(S,float)@d)); b=np.cross(d,side); w=rng.uniform(-1,1,2)*bend*ln; n=max(7,int(ln/step)+4); u=np.linspace(0,1,n); C=a+d*((u*1.16-.16)*ln)[:,None]+side*(w[0]*np.sin(u*2.6))[:,None]+b*(w[1]*np.sin(u*2.2))[:,None]
+    R=r*(np.clip(1-u,0,1)**1.05*(1+.12*np.sin(u*9+w[0]))+flare*np.exp(-(u/.10)**1.2)*.55)+.10; th=np.linspace(0,2*np.pi,nr,endpoint=False); V=(C[:,None]+side*(np.cos(th)[None]*(R*(1+flare*.6*np.exp(-(u/.12)**1.2)))[:,None])[...,None]+b*(np.sin(th)[None]*(R*flat)[:,None])[...,None]).reshape(-1,3); Q=grid_quads(n,nr); k=len(V); V=np.vstack([V,C[-1]+d*.3]); j=np.arange(nr); Q=np.vstack([Q,np.stack([j+(n-1)*nr,(j+1)%nr+(n-1)*nr,np.full(nr,k),np.full(nr,k)],1)]).astype(np.int32)
+    uv=np.zeros((len(V),3)); uv[:-1,0]=np.repeat(u,nr); uv[-1,0]=1; uv[:,2]=1; return V,Q,uv
+class Bag:
+    """把许多小网格攒成一个。"""
+    def __init__(s): s.V=[];s.Q=[];s.U=[];s.n=0
+    def add(s,V,Q,uv=None): s.V.append(np.asarray(V,np.float32)); s.Q.append(np.asarray(Q)+s.n); s.U.append(np.zeros((len(V),3)) if uv is None else uv); s.n+=len(V)
+    def get(s): return np.vstack(s.V),np.vstack(s.Q).astype(np.int32),np.vstack(s.U).astype(np.float32)

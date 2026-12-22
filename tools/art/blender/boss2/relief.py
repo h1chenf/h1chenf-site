@@ -1,0 +1,88 @@
+"""浮雕层：从三张造型图里把“骨筋/骨网”抠成遮罩，按到边缘的距离堆成有脊线的高度（不是拿明暗当高度，那样会糊成泥）。
+两种模式：line = 深色甲面上的细骨筋；web = 骨网，亮处起脊、暗处挖洞。被面纱、披风、手臂挡住的地方按边界反射补齐。"""
+import numpy as np, os
+from PIL import Image, ImageDraw
+from scipy import ndimage as ndi
+from skimage.filters import apply_hysteresis_threshold
+from skimage.morphology import remove_small_objects, remove_small_holes
+from sdfkit import *
+from body import *
+from strands import REG, mx, back_xz, BK
+from scipy.interpolate import RBFInterpolator
+S=4; REF='/home/user/work/b2/ref/'; CACHE='/home/user/work/b2/cache/'
+_fw=RBFInterpolator(BK[:,2:],BK[:,:2],smoothing=2.0,kernel='thin_plate_spline')
+def poly_mask(polys,shape=(1024*S,1024*S)):
+    im=Image.new('L',shape[::-1],0); d=ImageDraw.Draw(im)
+    for p in polys: d.polygon([(x*S,y*S) for x,y in p],fill=1)
+    return np.asarray(im)>0
+def view_mask(v,parts):
+    P=[]
+    for n in parts:
+        if n not in REG[v]: continue
+        P.append(REG[v][n])
+        if v=='front' and n not in ('crown','veil'): P.append(mx(REG[v][n]))
+        if v=='back' and n not in ('torso','crown','neck','hip','spine'): P.append(mx(REG[v][n],2*CXB))
+    return poly_mask(P)
+def reflect_fill(D,m,reach=70*S):
+    """遮罩外按最近边界反射取值（逐次往外折返）。D 可以是多层。"""
+    dist,(iy,ix)=ndi.distance_transform_edt(~m,return_indices=True); H,W=m.shape; need=(~m)&(dist<reach); y,x=np.nonzero(need); qy,qx=iy[need],ix[need]; done=np.zeros(len(y),bool); sy_=np.zeros(len(y),int); sx_=np.zeros(len(y),int)
+    for f in (1.0,0.6,0.3,0.12,0.0):
+        ry=np.clip(np.round(qy+(qy-y)*f).astype(int),0,H-1); rx=np.clip(np.round(qx+(qx-x)*f).astype(int),0,W-1); ok=m[ry,rx]&~done; sy_[ok]=ry[ok]; sx_[ok]=rx[ok]; done|=ok
+    out=[]
+    att=np.exp(-np.maximum(dist[need][done]-4*S,0)/(16*S)).astype(np.float32)
+    for d in D: o=d.copy(); o[~m]=0; o[y[done],x[done]]=d[sy_[done],sx_[done]]*att; out.append(o)
+    return out
+def detail(view,parts,tag,mode):
+    fn=CACHE+f'relief4_{view}_{tag}_{mode}.npz'
+    if os.path.exists(fn): z=np.load(fn); return z['h'].astype(np.float32),z['m'].astype(np.float32),z['box']
+    im=Image.open(REF+view+'.png').convert('L'); m0=view_mask(view,parts); ys,xs=np.where(m0); pad=72*S; y0,y1,x0,x1=max(ys.min()-pad,0),min(ys.max()+pad,m0.shape[0]),max(xs.min()-pad,0),min(xs.max()+pad,m0.shape[1])
+    L=np.asarray(im.resize((im.width*S,im.height*S),Image.BICUBIC),np.float32)[y0:y1,x0:x1]; m=m0[y0:y1,x0:x1]; l=np.log(np.clip(L,0,255)+14); fm=m.astype(np.float32)
+    def G(s): return ndi.gaussian_filter(np.where(m,l,0),s*S,truncate=3)/np.maximum(ndi.gaussian_filter(fm,s*S,truncate=3),1e-3)
+    g0,g1,g2,g3=G(.42),G(1.7),G(3.6),G(9.0); fine=np.tanh((g0-g1)/.30)
+    if mode=='lat':      # 骨格子：描线起脊，线之间的暗格往里挖
+        h,M=strokes(view,parts,m,(x0,y0)); v=l[m]; lo,hi=np.percentile(v,(12,90)); D=(G(.6)<.5*(lo+(hi-lo)*.42)+.5*(g3-.12))&m&(h<.45); D=remove_small_objects(D,max_size=int(4*S*S)); do=ndi.distance_transform_edt(D)/S; h=1.45*h-1.15*np.minimum(do,2.6)**.7; h+=.22*np.where(M>.2,fine,0)
+    elif mode=='web':
+        v=l[m]; lo,hi=np.percentile(v,(12,90)); T=.55*(lo+(hi-lo)*.60)+.45*(g3+.05); M=(G(.55)>T)&m; M=remove_small_objects(M,max_size=int(7*S*S)); M=remove_small_holes(M,max_size=int(2.5*S*S)); di=ndi.distance_transform_edt(M)/S; do=ndi.distance_transform_edt(~M)/S; h=np.where(M,1.25*np.minimum(di,4.0)**.72+.42*fine,-1.35*np.minimum(do,3.0)**.75+.15*fine)
+    else: h,M=strokes(view,parts,m,(x0,y0)); fine=np.where(M>.2,fine,0)
+    h=ndi.gaussian_filter(h.astype(np.float32),.16*S); mm=ndi.gaussian_filter(M.astype(np.float32),.25*S); h,mm=reflect_fill([h,mm],m); box=np.array([x0,y0,x1,y1]); np.savez(fn,h=h.astype(np.float16),m=mm.astype(np.float16),box=box); return h,mm,box
+def strokes(view,parts,m,org):
+    """描出来的骨筋线画成高度：每条线两头收尖、截面是帐篷形的利脊；线与线之间的甲面微微鼓起，像一块块贴合的甲片。"""
+    from strands import lines
+    H,W=m.shape; h=np.zeros((H,W),np.float32); edge=ndi.distance_transform_edt(m)/S; L=[]
+    for n in parts:
+        if n not in REG[view]: continue
+        ps=[REG[view][n]]
+        if view=='front': ps.append(mx(ps[0]))
+        if view=='back' and n not in ('torso','hip','spine','neck','crown'): ps.append(mx(ps[0],2*CXB))
+        for p in ps:
+            bb=(int(min(q[0] for q in p)-2),int(min(q[1] for q in p)-2),int(max(q[0] for q in p)+3),int(max(q[1] for q in p)+3)); L+=lines(view,bb,poly=[[list(q) for q in p]])
+    for t in L:
+        if t['len']<9 or (t['len']<15 and np.mean(t['r'])<.9): continue
+        P=t['p']*S-np.array(org); iy=np.clip(P[:,1].astype(int),0,H-1); ix=np.clip(P[:,0].astype(int),0,W-1)
+        if np.median(edge[iy,ix])<2.6: continue                     # 贴着轮廓走的是剪影边，不是骨筋
+        s=np.r_[0,np.cumsum(np.hypot(*np.diff(P,axis=0).T))]; n=max(4,int(s[-1])+1); u=np.linspace(0,s[-1],n); X=np.interp(u,s,P[:,0]); Y=np.interp(u,s,P[:,1]); X=ndi.gaussian_filter1d(X,2.2*S,mode='nearest'); Y=ndi.gaussian_filter1d(Y,2.2*S,mode='nearest'); v=u/s[-1]; tp=np.minimum(1,np.minimum(v/.22,(1-v)/.38))**.75; w=np.interp(u,s,t['w']); st=np.clip(np.interp(u,s,t['r']),.5,2.0); rr=np.clip(.62+.62*w,.8,2.6)*tp*S; hh=np.clip(.42+.55*rr/S,0,1.7)*np.clip(.7+.25*st,.7,1.15)
+        for k in range(0,n):
+            if rr[k]<.8: continue
+            R=int(rr[k]+1.5); cx,cy=int(X[k]),int(Y[k]); y0,y1,x0,x1=max(cy-R,0),min(cy+R+1,H),max(cx-R,0),min(cx+R+1,W)
+            if y0>=y1 or x0>=x1: continue
+            yy,xx=np.ogrid[y0:y1,x0:x1]; d=np.sqrt((yy-Y[k])**2+(xx-X[k])**2)/rr[k]; np.maximum(h[y0:y1,x0:x1],hh[k]*np.clip(1-d,0,1)**1.15,out=h[y0:y1,x0:x1])
+    M=h>.12; d=ndi.distance_transform_edt(~M)/S; return h+.55*(1-np.exp(-d/3.2))-.30, np.clip(h/.55,0,1)
+def sample(M,box,px,py):
+    return ndi.map_coordinates(M,[np.clip(py*S-box[1],0,M.shape[0]-1),np.clip(px*S-box[0],0,M.shape[1]-1)],order=1)
+def vproj(view,V):
+    """世界坐标 → 该视图的参考图像素。"""
+    if view=='front': return V[:,0]+CXF, GZ-V[:,2]
+    if view=='side': return V[:,1]+CYS, GZ-V[:,2]
+    q=_fw(np.stack([V[:,0],GZ-V[:,2]],1).astype(float)); return q[:,0],q[:,1]
+def weights(N,p=(.42,.66)):
+    """正、侧、后三个视图的混合权（侧视两边都用）。交界窄一点，免得两张图的线叠在一起。"""
+    f=np.clip(-N[:,1],0,1); b=np.clip(N[:,1],0,1); s=np.abs(N[:,0]); st=lambda x: np.clip((x-p[0])/(p[1]-p[0]),0,1)**2*(3-2*np.clip((x-p[0])/(p[1]-p[0]),0,1)); w=np.stack([st(f),st(s)*.9,st(b)],1); return w/np.maximum(w.sum(1,keepdims=True),1.0)
+def relief(V,parts,tag,mode='line',amp=1.0,wn=None,views=('front','side','back')):
+    """返回每个顶点沿法线的推量和“这里是骨筋”的权。"""
+    w=weights(wn); h=np.zeros(len(V),np.float32); m=np.zeros(len(V),np.float32)
+    for i,v in enumerate(('front','side','back')):
+        if v not in views or not any(q in REG[v] for q in parts): continue
+        k=w[:,i]>.01
+        if not k.any(): continue
+        H,M,box=detail(v,parts,tag,mode); px,py=vproj(v,V[k]); h[k]+=w[k,i]*amp*sample(H,box,px,py); m[k]+=w[k,i]*sample(M,box,px,py)
+    return h,m
