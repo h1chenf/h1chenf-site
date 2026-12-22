@@ -73,3 +73,4 @@ cd game && node art/bake.cjs                          # 重画 2D 图层：远�
 - `bpy` 模块里只有 Cycles 的 CPU 渲染能用，EEVEE 要显卡。
 - Blender 导 GLB 用 `export_anim_slide_to_zero=True`，第 1 帧才对得上 t=0。
 - Godot 用的是兼容渲染器（gl_compatibility）。灰度加透明的 PNG 在不同显卡上通道排法不一样，`game/art_cache.gd` 把它当 RG8 读。
+- 新图装进 `game/` 要登记到 `game/rooms.gd` 的 `art_of()`（残亭是 `game/oil/oil_room.gd` 的 `art_list()`），漏了就会在打的时候现读，画面猛地一顿；`--selftest` 会报漏了哪张。一张图别超过 4096×4096，动作表用 `ArtCache.table()` 读。

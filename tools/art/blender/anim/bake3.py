@@ -8,16 +8,15 @@
 一个动作包 = <输出目录>/<招>/：
   act.json                                        这一招的全部数据（格式见下）
   px_color.png / px_normal.png / px_mask.png      像素房间用（主角 60 像素高），三张同一套格子
-  oil.png / oil_keep.png                          油画房间用（360 像素高的剪影），两张同一套格子
-                                                  oil：R G = 法线 x y，B = 往里离轮廓多远（量程 24 像素），A = 覆盖率
-                                                  oil_keep：0 普通，128 引线，255 刀（刀和引线不吃干笔边）
+  oil_N.png / oil_N_n.png                         油画房间用（360 像素高的剪影），一页放不下就分几页，存法见 oil_pages.py
 
 act.json（长度都是像素世界的像素，60 像素 = 1.75 米；x 朝前为正，y 往上为负；tick = 1/60 秒）：
   name / title / desc    代号、中文名、一句话
   ticks   [每帧停几个 tick]          adv  [到这一帧为止身子往前走了多少]（图里不带位移，游戏推节点）
   lift    [每帧脚离地多高]           total 一共几个 tick
-  px / oil  {sheet: [宽, 高], rects: [[x, y, w, h, ox, oy], ...]}   每帧在图集里的格子、节点（脚底中心）在格子里的位置
+  px      {sheet: [宽, 高], rects: [[x, y, w, h, ox, oy], ...]}   每帧在图集里的格子、节点（脚底中心）在格子里的位置
             （每帧按人自己的大小裁，不是等大的格子：腾空、横着飞也不浪费显存）
+  oil     {pages: [[宽, 高], ...], rects: [[第几页, x, y, w, h, ox, oy], ...], px_per_m, edge_px}
   loop    循环动作：放完最后一帧接第一帧，adv 接着往上加 cycle（一圈走多远）
   hits    [{t, n, rect: [x0, y0, x1, y1], dmg, stop, name, who}]    第几个 tick 起、几个 tick 内有判定
           rects: [[x0, y0, x1, y1] 或 null, ...]  判定框跟着飞出去的刀走：窗口里每个 tick 一个（null = 这一刻打不到）
@@ -29,7 +28,7 @@ act.json（长度都是像素世界的像素，60 像素 = 1.75 米；x 朝前�
   lead    从别的招接过来时从第几个 tick 放起                enter {别的招: [它放到第几个 tick 起能接, 这边从第几个 tick 放]}
   pts     {名字: [[x, y], ...]}  每帧的几个点（刀柄、刀尖、右肩），给拽线这类特效用
   thread  拽线（穿针）：{from: 砍中第几下以后出现, tight: [从, 到] 绷紧, cut: 第几个 tick 断}
-  fly     （在 px / oil 里）刀脱手的招（飞梭）：[null 或 [x, y, w, h, ox, oy, 1 = 在身子前面], ...]  飞在外面的刀单独一格，同一张图集
+  fly     （在 px / oil 里）刀脱手的招（飞梭）：[null 或 [和 rects 一样的几个数, 1 = 在身子前面], ...]  飞在外面的刀单独一格，同一套图集
   rope    刀环到手里那根线：[null 或 [x, y, x, y, ...], ...]  每帧一串点
   guard   架刀反击（回针）：{from, to: 这几个 tick 里架得住正面的轻攻击, end: 没人打就在这个 tick 收完, free: 没人打时从哪起能走开, go: 架住了跳到第几个 tick}
   safe    [[从, 到]]  这几个 tick 挨不着打
@@ -55,12 +54,13 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import hero_palette as PAL                                   # noqa: E402
+import oil_pages as OP                                       # noqa: E402
 from softraster import downsample, rasterize                 # noqa: E402
 
 PPM = 60.0 / 1.75                                            # 像素世界：60 像素 = 1.75 米
 S = 6                                                        # 油画那套是像素的几倍（360 像素高）
 SS_PX, SS_OIL = 6, 3                                         # 各自的超采样
-EDGE_PX = 4 * S                                              # 离轮廓多远的量程（同 hero.json 的 edge_px）
+EDGE_PX = OP.FAR                                             # 离轮廓多远的量程
 MAX_W = 4096
 GAP = 2                                                      # 图集里格子之间空几个像素（油画那套是线性取样）
 
@@ -343,7 +343,11 @@ def _one(k):
     """一帧的格子：[(像素, 油画)]；刀在外面的那几帧是两份，先身子后刀。"""
     lut, sky, oil = _ARGS
     N = _C.normals(k)
-    return [(pixel_cell(_C, k, N, lut, sky, p), oil_cell(_C, k, N, p) if oil else None) for p in (("all",) if flying(_C, k) is None else ("body", "blade"))]
+    out = []
+    for p in ("all",) if flying(_C, k) is None else ("body", "blade"):
+        cell, org = oil_cell(_C, k, N, p) if oil else (None, None)
+        out.append((pixel_cell(_C, k, N, lut, sky, p), (OP.squeeze(*cell), org) if oil else None))
+    return out
 
 
 def blade_rect(c: Clip, t, n, spec=None):
@@ -413,7 +417,7 @@ def bake(c: Clip, out, meta=None, merge_cm=1.2, hold=2, oil=True, procs=None):
             res = pool.map(_one, ks, chunksize=4)
     else:
         res = [_one(k) for k in ks]
-    act = dict(格式=1, name=c.name, title=meta.get("title", c.name), desc=meta.get("desc", ""), loop=c.loop)
+    act = dict(格式=2, name=c.name, title=meta.get("title", c.name), desc=meta.get("desc", ""), loop=c.loop)
     act["ticks"] = [n for _, n in fr]
     act["total"] = int(sum(act["ticks"]))
     x0 = c.root[0]
@@ -424,18 +428,18 @@ def bake(c: Clip, out, meta=None, merge_cm=1.2, hold=2, oil=True, procs=None):
     out_ = [j for j, r in enumerate(res) if len(r) > 1]               # 刀在外面的那几帧：刀那一格排在图集最后
     flat = [r[0] for r in res] + [res[j][1] for j in out_]
 
-    def sheet(q, names, fills):
-        m = write_sheets([r[q][0] for r in flat], [r[q][1] for r in flat], names, fills, d)
+    def fly(m):
         if out_:
             m["fly"] = [None] * len(res)
             for j, r in zip(out_, m["rects"][len(res):]):
                 m["fly"][j] = r + [flying(c, ks[j])]
             m["rects"] = m["rects"][:len(res)]
         return m
-    act["px"] = sheet(0, ("px_color", "px_normal", "px_mask"), (None, (128, 128, 255, 0), None))
+    act["px"] = fly(write_sheets([r[0][0] for r in flat], [r[0][1] for r in flat], ("px_color", "px_normal", "px_mask"), (None, (128, 128, 255, 0), None), d))
     if oil:
-        act["oil"] = sheet(1, ("oil", "oil_keep"), (None, None))
-        act["oil"]["px_per_m"], act["oil"]["edge_px"] = PPM * S, EDGE_PX
+        table, sheets = OP.pages([r[1][0] for r in flat], [r[1][1] for r in flat], PPM * S, {len(res) + a: j for a, j in enumerate(out_)})
+        act["oil"] = fly(table)
+        OP.save(sheets, os.path.join(d, "oil"))
     act["hits"] = []
     for h in hits:
         q = dict(t=h["t"], n=h.get("n", 5), rect=blade_rect(c, h["t"], h.get("n", 5), h.get("rect")), dmg=h["dmg"], stop=h["stop"], name=h.get("name", ""))
@@ -457,10 +461,10 @@ def bake(c: Clip, out, meta=None, merge_cm=1.2, hold=2, oil=True, procs=None):
         act["rope"] = [None if c.rope[i] is None else [round(float(v), 1) for p in c.rope[i] for v in ((p[0] - c.root[i]) * PPM, min(-p[2] * PPM, -0.5))] for i, _ in fr]
     with open(os.path.join(d, "act.json"), "w", encoding="utf-8") as f:
         f.write(dumps(act))
-    a = act.get("oil", dict(sheet=[0, 0]))["sheet"]
-    vram = (act["px"]["sheet"][0] * act["px"]["sheet"][1] * 12 / 1e6, a[0] * a[1] * 5 / 1e6)
-    print("%-10s %s  %d tick / %d 帧  往前 %.2f 米  最高离地 %.2f 米  像素图集 %dx%d（%.0f MB）  油画图集 %dx%d（%.0f MB）" % (
-        c.name, act["title"], act["total"], len(fr), (c.root[-1] - x0), c.lift.max(), *act["px"]["sheet"], vram[0], *a, vram[1]), flush=True)
+    a = act.get("oil", dict(pages=[]))["pages"]
+    print("%-10s %s  %d tick / %d 帧  往前 %.2f 米  最高离地 %.2f 米  像素图集 %dx%d（%.0f MB）  油画图集 %s（%.0f MB）" % (
+        c.name, act["title"], act["total"], len(fr), (c.root[-1] - x0), c.lift.max(), *act["px"]["sheet"], act["px"]["sheet"][0] * act["px"]["sheet"][1] * 12 / 1e6,
+        " ".join("%dx%d" % tuple(q) for q in a), sum(w * h for w, h in a) * 2 / 1e6), flush=True)
     return act
 
 
@@ -500,13 +504,13 @@ def sheet_preview(out, name, path, cols=12, every=1, zoom=0.5):
     from PIL import ImageDraw, ImageFont
     ft = next((ImageFont.truetype(p, 13) for p in ("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc", "C:/Windows/Fonts/msyh.ttc") if os.path.exists(p)), None)
     act = json.load(open(os.path.join(out, name, "act.json"), encoding="utf-8"))
-    im = Image.open(os.path.join(out, name, "oil.png"))
+    im = [Image.open(os.path.join(out, name, "oil_%d.png" % q)).point(lambda v: min(v * 4, 255)) for q in range(len(act["oil"]["pages"]))]
     R = act["oil"]["rects"][::every]
     fly = act["oil"].get("fly", [None] * act["total"])[::every]
     rope = act.get("rope", [None] * act["total"])[::every]
     Q = R + [f for f in fly if f]
-    up = max(r[5] for r in Q) + 8
-    lf, rt = max(r[4] for r in Q) + 6, max(r[2] - r[4] for r in Q) + 6
+    up = max(r[6] for r in Q) + 8
+    lf, rt = max(r[5] for r in Q) + 6, max(r[3] - r[5] for r in Q) + 6
     cw, ch = int((lf + rt) * zoom), int((up + 14) * zoom)
     n = len(R)
     sh = Image.new("RGB", (cw * cols, ch * ((n + cols - 1) // cols)), (150, 154, 160))
@@ -516,8 +520,8 @@ def sheet_preview(out, name, path, cols=12, every=1, zoom=0.5):
         X0, Y0 = (j % cols) * cw, (j // cols) * ch
         gy = Y0 + int(up * zoom)
         dr.line([(X0, gy), (X0 + cw, gy)], fill=(120, 123, 129))
-        for x, y, w, h, ox, oy in ([main] if not fly[j] else [main, fly[j][:6]]):
-            c = im.crop((x, y, x + w, y + h)).getchannel("A").resize((max(1, int(w * zoom)), max(1, int(h * zoom))), Image.BOX)
+        for q, x, y, w, h, ox, oy in ([main] if not fly[j] else [main, fly[j][:7]]):
+            c = im[q].crop((x, y, x + w, y + h)).resize((max(1, int(w * zoom)), max(1, int(h * zoom))), Image.BOX)
             sh.paste((26, 28, 32), (X0 + int((lf - ox) * zoom), gy - int(oy * zoom)), c)
         if rope[j]:
             dr.line([(X0 + (lf + x * S) * zoom, gy + y * S * zoom) for x, y in zip(rope[j][::2], rope[j][1::2])], fill=(26, 28, 32))

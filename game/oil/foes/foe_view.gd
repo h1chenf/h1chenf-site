@@ -69,8 +69,6 @@ func _ready() -> void:
 	add_child(body)
 	front = Node2D.new()
 	front.draw.connect(_draw_front)
-	for c: String in foe.D.get("clips", {}):
-		ArtCache.tex("oil/art/foes/%s/%s" % [foe.foe_name, c])
 
 
 func _s(x: float, z: float) -> Vector2:

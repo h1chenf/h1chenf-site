@@ -9,6 +9,7 @@ extends Node
 ## 加了新招不用改这里：它照每招自己的 act.json 检查。
 
 const ActPack: GDScript = preload("res://act_pack.gd")
+const ArtCache: GDScript = preload("res://art_cache.gd")
 
 class Dummy extends Node2D:
 	var rect: Rect2
@@ -550,16 +551,17 @@ func _oil() -> void:
 				oil._sync_hero()
 				var b: Sprite2D = oil.hero.get_node_or_null("fly")
 				var f: Variant = a.d["oil"]["fly"][p.actor.pose_i] if a.d["oil"].has("fly") else null
-				ok = ok and (b != null and b.visible) == (f != null) and (f == null or b.region_rect == Rect2(f[0], f[1], f[2], f[3]))
-				out += int(f != null)
 				var r: Array = a.d["oil"]["rects"][p.actor.pose_i]
-				ok = ok and oil.hero.region_rect == Rect2(r[0], r[1], r[2], r[3]) and oil.hero.offset == -Vector2(r[4], r[5]) \
-					and oil.hero.texture != null and oil.hero.texture.get_width() == int(a.d["oil"]["sheet"][0])
+				ok = ok and (b != null and b.visible) == (f != null) and (f == null or (f[0] == r[0] and b.region_rect == Rect2(f[1], f[2], f[3], f[4])))
+				out += int(f != null)
+				ok = ok and oil.hero.region_rect == Rect2(r[1], r[2], r[3], r[4]) and oil.hero.offset == -Vector2(r[5], r[6]) \
+					and oil.hero.texture != null and oil.hero.texture == ArtCache.tex("acts/%s/oil_%d" % [id, r[0]]) \
+					and Vector2i(oil.hero.texture.get_size()) == Vector2i(a.d["oil"]["pages"][r[0]][0], a.d["oil"]["pages"][r[0]][1])
 				seen += 1
 		_check(ok and seen > 30, "残亭里放%s：油画主角用的是它自己的图（看了 %d 帧%s）" % [a.d["title"], seen, "，其中 %d 帧刀飞在外面" % out if out > 0 else ""])
 	await _frames(5)
 	oil._sync_hero()
-	_check(p.actor.loco != null and oil.hero.texture != null and oil.hero_refl.material == oil._refl_loco, "残亭里放完技能：换回待机的图")      # 12-22 待机在 loco/ 里
+	_check(p.actor.loco != null and oil.hero.texture != null and oil._sheet == "loco/oil", "残亭里放完技能：换回待机的图")      # 12-22 待机在 loco/ 里
 	await _foes()
 
 

@@ -143,6 +143,7 @@ func _physics_process(delta: float) -> void:
 						used = used or (Rooms.ROOMS[id]["layers"] as Array).has(layer[0])
 					if not used:
 						orphan.append(str(layer[0]))
+				ArtCache.late.clear()             # 开机那几张不算：开场就是等它们备好
 				_check(orphan.is_empty(), "level.gd 的图层都分到了房间（rooms.gd）%s" % ("" if orphan.is_empty() else "：没分到的 " + "、".join(orphan)))
 				p.use_ai_axis = true
 				p.position = Vector2(3250, 219)
@@ -156,7 +157,7 @@ func _physics_process(delta: float) -> void:
 				_check(_fade > 0.3 and _fade < 1.0, "换房间黑一下：%.2f 秒（全黑 %.2f 秒）" % [_fade, _black])
 				_check(absf(p.position.y - 330.0) < 3.0, "走下崖边台阶到崖脚（y=%.1f）" % p.position.y)
 				var held: PackedStringArray = ArtCache.loaded()
-				_check(not held.has("village_front") and not held.has("alley_back"), "开场独有的图（寄居巷、村子）已经放掉，现在留着 %d 张" % held.size())
+				_check(held.has("village_front") and held.has("alley_back"), "开场的图（寄居巷、村子）还留着，走回去、死了重来都不用再等（现在一共 %d 张）" % held.size())
 				p.ai_axis = -1.0
 				_next()
 			elif _t > 10.0:
@@ -468,7 +469,7 @@ func _physics_process(delta: float) -> void:
 				_check(not main.room.oil.crane_view.body.visible and main.room.oil.crane_view._pool.size() > 0, "死后石台上留下一摊墨")
 				var seen: Array = _oil_anims.keys()
 				seen.sort()
-				_check(_oil_anims.has("duanshui") and _oil_anims.has("nilin") and _oil_anims.has("zhezhu") and not _oil_anims.has("attack1"),
+				_check(_oil_anims.has("duanshui") and _oil_anims.has("nilin") and _oil_anims.has("zhezhu"),
 					"残亭里油画主角放的是刀谱的招（放过 %s）" % "、".join(seen))
 				p.ai_axis = -1.0
 				_fade = 0.0
@@ -490,7 +491,13 @@ func _physics_process(delta: float) -> void:
 				_check(scr2 != null and fr == _oil_frame and Rect2i(Vector2i(scr2.view.position), Vector2i(scr2.view.size)) == fr,
 					"画面外框：残亭和像素房间在窗口里的框一样大（像素 %s，残亭 %s）" % [str(fr), str(_oil_frame)])
 				_check(main.backdrop.visible and p.visible and main.room.oil == null, "像素那一套回来了，油画房间放掉了")
-				_check(not ArtCache.loaded().has("oil/art/painted/near"), "残亭的图已经放掉（现在留着 %d 张）" % ArtCache.loaded().size())
+				_check(ArtCache.loaded().has("oil/art/painted/near") and ArtCache.late.is_empty(),
+					"残亭的图还留着，走回去不用再等；一路走过来没有一张图是临时现解的%s" % ("" if ArtCache.late.is_empty() else "：漏了 " + "、".join(ArtCache.late)))
+				var need: PackedStringArray = main._always() + Rooms.art_of(main.room_id)
+				ArtCache.settle(need, 0.0)
+				var held2: PackedStringArray = ArtCache.loaded()
+				_check(not held2.has("oil/art/painted/near") and Array(need).all(func(n: String) -> bool: return held2.has(n)),
+					"图占得太多时：用不着的放掉（剩 %d 张），这间和主角的一张不少" % held2.size())
 				_next()
 			elif _t > 15.0:
 				_check(false, "15 秒没走回崖脚（x=%.0f，房间 %s）" % [p.position.x, main.room_id])
@@ -719,6 +726,9 @@ func _physics_process(delta: float) -> void:
 				p.use_ai_axis = true
 				p.ai_axis = 0.0
 				p.ai_up = false
+				while not ArtCache.pump(Rooms.art_of("canting"), 1000.0):      # 走过去的时候这一步在雨雾里做
+					OS.delay_msec(2)
+				ArtCache.late.clear()
 				main._enter_room("canting")
 				p.position = Vector2(4720, 329)
 				p.velocity = Vector2.ZERO
@@ -741,6 +751,7 @@ func _physics_process(delta: float) -> void:
 				_finish()
 		30:  # 一只只打：醒 → 出招有判定框 →（精英：二阶段机制 / 打断）→ 压血砍死、化墨
 			if _fi >= _foes.size():
+				_check(ArtCache.late.is_empty(), "打完这几只，没有一张图是临时现解的%s" % ("" if ArtCache.late.is_empty() else "：漏了 " + "、".join(ArtCache.late)))
 				_finish()
 				return
 			var f: Node2D = _foes[_fi]

@@ -14,6 +14,7 @@ const PX_PER_M: float = 34.285714
 const Feel = preload("res://feel/feel.gd")       # 12-22 新手感：开关和分级表
 const Body: GDScript = preload("res://feel/body.gd")       # 12-22 挨打的身体（僵直、击飞、倒地、失衡）
 const Poses: GDScript = preload("res://feel/poses.gd")
+const ArtCache: GDScript = preload("res://art_cache.gd")
 const OUT_M: float = 1.2                     # 12-22 能被打出自己的地盘多远（米），之后自己慢慢回来
 
 @export_group("通用")
@@ -68,12 +69,9 @@ func setup(name_: String, x0_px: float, gy: float, at_m: float) -> void:
 	ground_y = gy
 	px = _m2px(at_m)
 	position = Vector2(px, ground_y)
-	var path: String = "res://oil/art/foes/%s/%s_anim.json" % [name_, name_]
-	var v: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
-	if v is Dictionary:
-		D = v
-	else:
-		push_error("缺 %s，请检查工程是否完整" % path)
+	D = _table(name_)
+	if D.is_empty():
+		push_error("缺 oil/art/foes/%s/%s_anim.json，请检查工程是否完整" % [name_, name_])
 	body = Body.new(Feel.tier_of(name_))
 	_pose = Poses.of(name_)
 	body.air_time = float(_pose.get("time", body.air_time))
@@ -83,13 +81,12 @@ func setup(name_: String, x0_px: float, gy: float, at_m: float) -> void:
 	body.lean_max = deg_to_rad(float(_pose.get("lean", 5.0)))
 
 
+static func _table(name_: String) -> Dictionary:
+	return ArtCache.table("res://oil/art/foes/%s/%s_anim.json" % [name_, name_])
+
+
 static func clip_names_of(name_: String) -> PackedStringArray:
-	var out: PackedStringArray = PackedStringArray()
-	var v: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://oil/art/foes/%s/%s_anim.json" % [name_, name_]))
-	if v is Dictionary:
-		for k: String in (v as Dictionary)["clips"]:
-			out.append(k)
-	return out
+	return PackedStringArray((_table(name_).get("clips", {}) as Dictionary).keys())
 
 
 func _ready() -> void:

@@ -21,6 +21,7 @@ const PX_PER_M: float = 34.285714
 const ANIM_PATH: String = "res://oil/art/crane/crane_anim.json"
 const Feel = preload("res://feel/feel.gd")       # 12-22 新手感
 const Body: GDScript = preload("res://feel/body.gd")
+const ArtCache: GDScript = preload("res://art_cache.gd")
 const PARTS: Array[String] = ["head", "neck", "leg", "body"]     # 一刀同时碰到几块时，先算前面的
 const EAVE_TIP_X: float = -0.84              # 倒挂时喙尖在鹤脚下往前多远（米，动作图朝左，poses.EAVE_TIP）
 const DROP_FALL: float = 0.72                # 悬针滴墨从檐口甩下到落地的秒数（第 1 帧甩出，约 0.81 秒落地；竖针约 1.10 秒到地）
@@ -132,10 +133,8 @@ func _init() -> void:
 	body.own_break = true                    # 失衡用它自己的（砍腿 → 跪折 → 斩颈）
 	body.lean_max = deg_to_rad(1.6)
 	# 动作表在 new() 时就读好：oil_room 搭画面（crane_view）时要用，那时鹤还没进场景树
-	var v: Variant = JSON.parse_string(FileAccess.get_file_as_string(ANIM_PATH))
-	if v is Dictionary:
-		D = v
-	else:
+	D = ArtCache.table(ANIM_PATH)
+	if D.is_empty():
 		push_error("缺 %s，请检查工程是否完整" % ANIM_PATH)
 
 
@@ -154,12 +153,7 @@ func _ready() -> void:
 
 
 static func clip_names() -> PackedStringArray:
-	var v: Variant = JSON.parse_string(FileAccess.get_file_as_string(ANIM_PATH))
-	var out: PackedStringArray = PackedStringArray()
-	if v is Dictionary:
-		for k: String in (v as Dictionary)["clips"]:
-			out.append(k)
-	return out
+	return PackedStringArray((ArtCache.table(ANIM_PATH).get("clips", {}) as Dictionary).keys())
 
 
 # ---------------- 接口（player.gd / main.gd / selftest 用） ----------------

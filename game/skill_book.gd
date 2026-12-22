@@ -10,6 +10,7 @@ extends Node
 ## 规矩（12-22 用户定）：刀碰到身上的那一刻就出伤害，敌人当场有反应；不许一刀过去、停下来摆姿势、再出伤害。
 
 const ActPack: GDScript = preload("res://act_pack.gd")
+const ArtCache: GDScript = preload("res://art_cache.gd")
 const Palette: GDScript = preload("res://palette.gd")
 const BIND_PATH: String = "res://acts/技能按键.json"
 const BUFFER: float = 0.25                  # 提前按的键记多久（秒）
@@ -21,6 +22,9 @@ const PAD: Dictionary = {"手柄Y": JOY_BUTTON_Y, "手柄LB": JOY_BUTTON_LEFT_SH
 ## 已经有用处的键，绑上去会一键两用：不许绑
 const TAKEN: Array = [KEY_A, KEY_D, KEY_W, KEY_S, KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_SPACE, KEY_J, KEY_X, KEY_K, KEY_SHIFT, KEY_L, KEY_Q,
 	KEY_CTRL, KEY_C, KEY_R, KEY_F1, KEY_F2, KEY_F3, KEY_F4]
+
+static var rev: int = 0                     # 按键表每变一次加一：油画房间要备哪些图跟着变（oil_room.art_list）
+static var _binds: Dictionary = {}          # 现在的按键表 {键名: 招的文件夹名}
 
 var p: CharacterBody2D                      # 主角（player.gd）
 var packs: Dictionary = {}                  # 招名 → 动作包
@@ -49,6 +53,16 @@ func _notification(what: int) -> void:
 
 # ---------------- 按键表 ----------------
 
+## 重读按键表；和上次的不一样返回 true。
+static func refresh(quiet: bool = false) -> bool:
+	var t: Dictionary = read_binds(quiet)
+	if rev > 0 and t == _binds:
+		return false
+	_binds = t
+	rev += 1
+	return true
+
+
 ## 按键表：{键名: 招的文件夹名}。写错的行跳过并在控制台说明；整个文件坏了返回空表。
 static func read_binds(quiet: bool = false) -> Dictionary:
 	var out: Dictionary = {}
@@ -59,10 +73,11 @@ static func read_binds(quiet: bool = false) -> Dictionary:
 		if not quiet:
 			push_error("acts/技能按键.json 第 %d 行附近写错了（%s），这次先不绑技能" % [js.get_error_line() + 1, js.get_error_message()])
 		return out
+	var all: Dictionary = names()
 	for k: String in js.data:
 		if k.begins_with("_") or str(js.data[k]).strip_edges() == "":
 			continue                            # 说明、空着的键
-		var id: String = find(str(js.data[k]).strip_edges())
+		var id: String = str(all.get(str(js.data[k]).strip_edges(), ""))
 		if id == "":
 			if not quiet:
 				push_warning("acts/ 里没有「%s」这一招（技能按键.json 的 %s）" % [js.data[k], k])
@@ -71,32 +86,54 @@ static func read_binds(quiet: bool = false) -> Dictionary:
 	return out
 
 
-## 文件夹名或中文名 → 文件夹名；没有返回空。
-static func find(who: String) -> String:
-	if FileAccess.file_exists("res://acts/%s/act.json" % who):
-		return who
-	for f: String in DirAccess.get_directories_at("res://acts"):
-		var v: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://acts/%s/act.json" % f)) if FileAccess.file_exists("res://acts/%s/act.json" % f) else null
-		if v is Dictionary and str(v.get("title", "")) == who:
-			return f
-	return ""
+## acts/ 里现在有哪些招：{中文名: 文件夹名, 文件夹名: 文件夹名}。
+static func names() -> Dictionary:
+	var dirs: PackedStringArray = PackedStringArray()
+	var out: Dictionary = {}
+	for f: String in DirAccess.get_directories_at("res://" + ActPack.DIR):
+		var d: Dictionary = ActPack.read(f)
+		if not d.is_empty():
+			dirs.append(f)
+			out[str(d.get("title", f))] = f
+	for f: String in dirs:
+		out[f] = f
+	return out
 
 
-## 残亭那种油画房间进门前要先解好的图：绑了键的招才算。
+## 绑了键的招（一招绑几个键也只算一次）。
+static func bound() -> PackedStringArray:
+	if rev == 0:
+		refresh(true)
+	var out: PackedStringArray = PackedStringArray()
+	for id: String in _binds.values():
+		if not out.has(id):
+			out.append(id)
+	return out
+
+
+## 绑了键的招要用的图：像素房间那套 / 油画房间那套。
+static func px_art() -> PackedStringArray:
+	var out: PackedStringArray = PackedStringArray()
+	for id: String in bound():
+		out.append_array(ActPack.px_names(id))
+	return out
+
+
 static func oil_art() -> PackedStringArray:
 	var out: PackedStringArray = PackedStringArray()
-	var ids: Dictionary = {}
-	for id: String in read_binds(true).values():
-		ids[id] = true
-	for id: String in ids:
+	for id: String in bound():
 		out.append_array(ActPack.oil_names(id))
 	return out
 
 
 func reload() -> void:
+	if not refresh() and not packs.is_empty():
+		return                                  # 按键表没动过
+	if not packs.is_empty():
+		ArtCache.prefetch(px_art() + oil_art())     # 玩到一半换了招：图在后台先解着
 	keys.clear()
 	pads.clear()
-	var t: Dictionary = read_binds()
+	var t: Dictionary = _binds
 	for k: String in t:
 		if learn(t[k]) == null:
 			continue
@@ -119,7 +156,7 @@ func learn(id: String) -> RefCounted:
 	var a: RefCounted = ActPack.open(id)
 	if a == null:
 		return null
-	a.load_px()                                 # 像素那套不大，先读好，头一次放不卡
+	a.load_px()                                 # 像素那套不大，先上好显存，头一次放不卡
 	var hit: Array = []
 	for h: Dictionary in a.d["hits"]:
 		hit.append([int(h["t"]), int(h["t"]) + int(h["n"])])

@@ -1,8 +1,8 @@
 """把连续运动层（flow.py + flow_jjj.py）做的断水、逆鳞、折竹烘成游戏用的图，换掉现有图集里这三招（12-21 第二版落地）。
 
-    blender-py bake_flow.py --base-pixel <游戏工程 hero/ 目录> --base-hd <游戏工程 oil/art/hero/ 目录> --out <输出目录>
+    blender-py bake_flow.py --base-pixel <宽格子的 hero/ 目录> --base-hd <宽格子的 oil/art/hero/ 目录> --out <输出目录>
 
-和 bake_blade.py 一样输出“可以直接盖进游戏工程”的整套文件：
+和 bake_blade.py 一样输出宽格子的整套文件，放进 game/ 之前再过一遍 pack_hero.py（宽格子的底图怎么取也写在那里）：
   <out>/hero/       hero_color / hero_normal / hero_mask / hero_fx.png + hero_sprites.json（别的动作原样照抄）
   <out>/oil_hero/   duanshui / nilin / zhezhu 各一张 .png（法线）+ _mask.png，hero.json（别的动作原样照抄）
   <out>/预览_*.png   逐帧图，自己检查用；<out>/烘焙记录.json  每招多少帧、多少 tick、判定框参考

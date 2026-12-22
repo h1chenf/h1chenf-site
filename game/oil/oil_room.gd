@@ -7,7 +7,7 @@ extends Node3D
 ##         立在各自的纵深上，镜头推拉、平移时视差是真的；谷雾、雨、黑雨线、墨潭、濡墨鹤、主角和倒影是实时画的。
 ##   主角：操作、物理、招式、受击全是 player.gd 那一套（同一个节点，人还在像素世界的地面上走，只是不画），
 ##         这里每帧照抄它现在的动作、第几帧、朝向、离地多高，按油画的尺寸画出来：同一个模型、同一套姿势烘成 360px 的墨剪影
-##         （oil/art/hero，tools/art/blender/oil/bake_hero_hd.py + pack_hero_game.py），刀光也是同一个月牙。
+##         （oil/art/hero、acts/、loco/，都由 show_cell 画；图怎么存见仓库 tools/art/blender/anim/oil_pages.py）。
 ##   镜头：进门是游戏镜头（屏宽 18.8 米，主角 1/6 屏高，和像素房间里一样大）；走近鹤，慢慢推到参考图 B1 的取景（9.33 米宽）。
 ##   鹤：12-17 起是会打的濡墨鹤（oil/crane.gd 管招式、血、判定，像素世界里算；oil/crane_view.gd 照它画动作帧和墨点、金芒）。
 ## 坐标：像素世界 34.29px = 1 米；这一屏的左边（游戏镜头时）在像素世界 x = X0_PX，地面 y = GROUND_PX。
@@ -28,7 +28,6 @@ const NEAR: float = 10.0
 const PX_PER_M: float = 34.285714          # 像素世界：60px = 1.75 米（hero_sprites.json）
 const ZOOM_FROM: float = -7.0              # 主角走到这里（米，0 = 画面正中）开始往参考图取景推
 const ZOOM_TO: float = -3.0                # 走到这里推到底
-const CRANE_GAP: float = 1.3               # 截图（--capture）时主角停在离鹤这么近（rooms.gd 里 canting 的 cap_x 按这个算）
 const CAM_FOLLOW: float = 0.2              # 推近后镜头跟主角走多少
 const EDGE_KEEP: float = 1.5              # 推近时主角离画面左右边至少留这么多米
 const SCROLL_FROM: float = 3.2             # 12-17 走过鹤身后（鹤最多退到 2.3 米）：镜头拉回游戏镜头，跟着往右卷进接出来的两屏
@@ -70,46 +69,46 @@ var root2d: Node2D
 var rains: Array[ColorRect] = []
 var hero: Sprite2D
 var hero_refl: Sprite2D
-var _refl_sheet: ShaderMaterial
-var _refl_loco: ShaderMaterial              # 12-22 走、跑、影穿那套图的倒影
-var slash: Sprite2D
 var crane_view: Node2D                     # 鹤的画面：倒影、地上的墨、鹤本身（front 那层特效另挂在主角后面）
 var line: Line2D
 var bead: Polygon2D
 var drop: Polygon2D
 var sparks: Node2D                         # 主角的水花、火星、架住的金屑（player.gd 的 _sparks，像素那边算，这里按油画尺寸画）
 var _ppm: float = 102.0                    # 现在屏幕上 1 米多少像素
-var hero_mats: Dictionary = {}
-var _anim: String = ""
+var _anim: String = ""                     # 主角现在画的是哪个动作（自检看）
+var _sheet: String = ""                    # 主角现在用的是哪张图、第几页
+var _page: int = -1
 var _noise: Texture2D
-var _slash_mat: ShaderMaterial
+
+static var _art: PackedStringArray = PackedStringArray()      # art_list 上一次排好的
+static var _art_rev: int = 0
 
 
-## 这一屏要用的全部图（rooms.gd 的 art_of 用它：走近门口时 art_cache 在后台先解好）。
+## 这一屏要用的全部图（rooms.gd 的 art_of 用它：提前在后台解好，进门的雨雾里一次送上显存）。
+## 换房间时一帧要问好几回，所以排一次就记着；绑的技能换了才重排。
 static func art_list() -> PackedStringArray:
+	var skills: PackedStringArray = SkillBook.oil_art()       # 12-22 绑了键的技能（acts/）
+	if _art_rev == SkillBook.rev:
+		return _art
 	var names: PackedStringArray = PackedStringArray([
 		"oil/art/painted/far", "oil/art/painted/near", "oil/art/painted/tower",
 		"oil/art/brush_albedo", "oil/art/brush_noise", "oil/art/rain_far", "oil/art/rain_near"])
 	for c: String in Crane.clip_names():
 		names.append("oil/art/crane/" + c)
 	names.append_array(FoeRoster.art_list())
-	names.append_array(SkillBook.oil_art())       # 12-22 绑了键的技能（acts/）
+	names.append_array(skills)
 	names.append_array(HeroLoco.oil_names())      # 12-22 走、跑、停、转身、影穿（loco/）
 	names.append_array(PackedStringArray(["oil/art/painted/far_clean", "oil/art/painted/near_R1", "oil/art/painted/near_R2", "oil/art/painted/ground_strip_R"]))
-	var meta: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://oil/art/hero/hero.json"))
-	if meta is Dictionary:
-		for a: String in (meta as Dictionary)["anims"]:
-			if a in ["walk", "run", "dash"]:
-				continue                          # 12-22 换成 loco/ 里那套了
-			names.append("oil/art/hero/" + a)
-			names.append("oil/art/hero/" + a + "_mask")
-			if bool((meta as Dictionary)["anims"][a].get("fx", false)):
-				names.append("oil/art/hero/" + a + "_fx")
-	return names
+	var anims: Dictionary = _json("hero/hero.json")["anims"]
+	for a: String in anims:
+		names.append_array(ArtCache.paged(ART + "hero/" + a, anims[a]))      # 待机、受击、架刀、九招
+	_art = names
+	_art_rev = SkillBook.rev
+	return _art
 
 
 static func _json(name: String) -> Dictionary:
-	return JSON.parse_string(FileAccess.get_file_as_string("res://" + ART + name))
+	return ArtCache.table("res://" + ART + name)
 
 
 func tex(name: String) -> Texture2D:
@@ -315,14 +314,6 @@ func _full_rect(shader: Shader) -> ColorRect:
 	return r
 
 
-func _refl_mat() -> ShaderMaterial:
-	var m: ShaderMaterial = ShaderMaterial.new()
-	m.shader = preload("res://oil/shaders/reflect.gdshader")
-	m.set_shader_parameter("noise_tex", _noise)
-	m.set_shader_parameter("fade_px", 80.0)
-	return m
-
-
 func _blob(rx: float, ry: float) -> Polygon2D:
 	var p: Polygon2D = Polygon2D.new()
 	var pts: PackedVector2Array = PackedVector2Array()
@@ -335,7 +326,7 @@ func _blob(rx: float, ry: float) -> Polygon2D:
 	return p
 
 
-## 2D 的东西叠在 3D 画面上：远雨 → 主角倒影 → 鹤（倒影、地上的墨、鹤）→ 黑雨线 → 主角 → 刀光 → 火花 → 鹤的金芒和墨点 → 近雨。
+## 2D 的东西叠在 3D 画面上：远雨 → 主角倒影 → 鹤（倒影、地上的墨、鹤）→ 黑雨线 → 主角 → 火花 → 鹤的金芒和墨点 → 近雨。
 ## 这个工程默认的贴图过滤是“最近点”（像素画面用），这里的东西都要平滑过滤，挂在一个设了线性过滤的节点下面。
 func _build_2d() -> void:
 	ui = CanvasLayer.new()
@@ -370,10 +361,11 @@ func _build_2d() -> void:
 	hero_refl.centered = false
 	hero_refl.region_enabled = true
 	hero_refl.flip_v = true
-	_refl_sheet = _refl_mat()
-	_refl_loco = _refl_mat()
-	_refl_loco.shader = preload("res://oil/shaders/loco_reflect.gdshader")
-	hero_refl.material = _refl_sheet
+	var hr: ShaderMaterial = ShaderMaterial.new()
+	hr.shader = preload("res://oil/shaders/hero_reflect.gdshader")
+	hr.set_shader_parameter("noise_tex", _noise)
+	hr.set_shader_parameter("fade_px", 80.0)
+	hero_refl.material = hr
 	root2d.add_child(hero_refl)
 
 	crane_view = CraneView.new()
@@ -404,15 +396,14 @@ func _build_2d() -> void:
 	hero = Sprite2D.new()
 	hero.centered = false
 	hero.region_enabled = true
+	var hm: ShaderMaterial = ShaderMaterial.new()
+	hm.shader = preload("res://oil/shaders/hero_figure.gdshader")
+	hm.set_shader_parameter("noise_tex", _noise)
+	hm.set_shader_parameter("edge_eat", 4.8)
+	hm.set_shader_parameter("rim_px", 6.0)
+	hm.set_shader_parameter("noise_scale", 0.005)
+	hero.material = hm
 	root2d.add_child(hero)
-	slash = Sprite2D.new()
-	slash.centered = false
-	slash.region_enabled = true
-	_slash_mat = ShaderMaterial.new()
-	_slash_mat.shader = preload("res://oil/shaders/slash.gdshader")
-	_slash_mat.set_shader_parameter("noise_tex", _noise)
-	slash.material = _slash_mat
-	root2d.add_child(slash)
 	sparks = Node2D.new()
 	sparks.draw.connect(_draw_sparks)
 	root2d.add_child(sparks)
@@ -435,22 +426,7 @@ func set_rain(on: bool) -> void:
 		r.visible = on
 
 
-func _hero_mat(anim: String) -> ShaderMaterial:
-	if hero_mats.has(anim):
-		return hero_mats[anim]
-	var m: ShaderMaterial = ShaderMaterial.new()
-	m.shader = preload("res://oil/shaders/ink_figure.gdshader")
-	m.set_shader_parameter("mask_tex", tex("hero/" + anim + "_mask"))
-	m.set_shader_parameter("noise_tex", _noise)
-	m.set_shader_parameter("edge_range", float(hero_meta["edge_px"]))
-	m.set_shader_parameter("edge_eat", 4.8)
-	m.set_shader_parameter("rim_px", 6.0)
-	m.set_shader_parameter("noise_scale", 0.005)
-	hero_mats[anim] = m
-	return m
-
-
-## 照抄像素主角：动作、第几帧、朝向、无敌闪烁、架住时引线绷亮、刀光。
+## 照抄像素主角：动作、第几帧、朝向、无敌闪烁、架住时引线绷亮。
 func _sync_hero() -> void:
 	if player == null:
 		return
@@ -463,7 +439,6 @@ func _sync_hero() -> void:
 		act.pack.show_oil(self, act.pose_i)       # 12-22 动作包里的招有自己的图集（act_pack.gd）
 	else:
 		_show_sheet(act)
-	hero_refl.material = _refl_loco if act.loco != null else _refl_sheet
 	var m: ShaderMaterial = hero.material
 	m.set_shader_parameter("light_dir", Vector2(0.35 * float(act.facing), 0.6))    # 精灵左右翻了，光还是从同一边来
 	var fl: Variant = act.sil.get_shader_parameter("flash")
@@ -471,43 +446,41 @@ func _sync_hero() -> void:
 	var fc: Variant = act.sil.get_shader_parameter("flash_color")
 	if fc != null:
 		m.set_shader_parameter("flash_color", fc)
-	var edge: Variant = act.fx_mat.get_shader_parameter("edge")
-	if edge != null:
-		_slash_mat.set_shader_parameter("edge", edge)
 	hero.modulate.a = act.modulate.a
 	hero_refl.visible = act.reflection.visible
 	hero_x = (player.position.x - X0_PX) / PX_PER_M - float(S["cam"]["view_w_game"]) * 0.5
 	hero_z = maxf((GROUND_PX - player.position.y) / PX_PER_M, 0.0)
 
 
-## 大图集里的动作（待机、走、跑、九招…）：oil/art/hero/<动作>.png，一个动作一张、等大的格子。
+## 大图集里的动作（待机、受击、架刀、九招）：图和帧表在 oil/art/hero/。
 func _show_sheet(act: Node2D) -> void:
-	var anim: String = act.anim
-	if not hero_meta["anims"].has(anim):
-		anim = "idle"
-	var a: Dictionary = hero_meta["anims"][anim]
-	var n: int = int(a["frames"])
-	var i: int = clampi(act.frozen_pose if act.frozen_pose >= 0 else act.pose_i, 0, n - 1)
-	if anim != _anim:
-		_anim = anim
-		hero.texture = tex("hero/" + anim)
-		hero.material = _hero_mat(anim)
-		hero_refl.texture = hero.texture
-		slash.texture = tex("hero/" + anim + "_fx") if bool(a.get("fx", false)) else null
-	var fw: float = a["frame_w"]
-	var fh: float = a["frame_h"]
-	var cols: int = a["cols"]
-	var rect: Rect2 = Rect2((i % cols) * fw, (i / cols) * fh, fw, fh)
-	var org: Vector2 = Vector2(a["origin"][0], a["origin"][1])
-	hero.region_rect = rect
-	hero.offset = -org
-	hero_refl.region_rect = rect
-	hero_refl.offset = Vector2(-org.x, -(fh - org.y))
-	slash.region_rect = rect
-	slash.offset = -org
-	slash.visible = slash.texture != null and act.fx.visible
+	_anim = act.anim if hero_meta["anims"].has(act.anim) else "idle"
+	var a: Dictionary = hero_meta["anims"][_anim]
+	var rects: Array = a["rects"]
+	var i: int = clampi(act.frozen_pose if act.frozen_pose >= 0 else act.pose_i, 0, rects.size() - 1)
+	var r: Array = rects[i]
+	show_cell(ART + "hero/" + _anim, int(r[0]), Rect2(r[1], r[2], r[3], r[4]), Vector2(r[5], r[6]), float(hero_meta["edge_px"]),
+			float(i / int(a["boil_every"])))      # 12-21 连续运动每 tick 一帧：笔触隔 12 帧才换，和原来差不多快
+
+
+## 画主角的一格。大图集、技能（act_pack.gd）、走跑影穿（hero_loco.gd）都走这里。
+##   sheet 图名（后面还有 _第几页、_第几页_n）   cell 在图里的格子   org 脚底在格子里的位置
+##   deep  图里离轮廓最远记到几像素              boil 干笔边现在是第几种   up 整个人再抬高几像素（图里的像素）
+func show_cell(sheet: String, page: int, cell: Rect2, org: Vector2, deep: float, boil: float, up: float = 0.0) -> void:
 	var m: ShaderMaterial = hero.material
-	m.set_shader_parameter("boil", float(i / int(a.get("boil_every", 3))))   # 12-21 连续运动每 tick 一帧：笔触隔 12 帧才换，和原来差不多快
+	if sheet != _sheet or page != _page:
+		_sheet = sheet
+		_page = page
+		hero.texture = ArtCache.tex("%s_%d" % [sheet, page])
+		hero_refl.texture = hero.texture
+		m.set_shader_parameter("nrm_tex", ArtCache.tex("%s_%d_n" % [sheet, page]))
+		m.set_shader_parameter("deep", deep)
+	hero.region_rect = cell
+	hero.offset = -org - Vector2(0.0, up)
+	hero_refl.region_rect = cell
+	hero_refl.offset = Vector2(-org.x, -(cell.size.y - org.y) + up)
+	m.set_shader_parameter("foot_px", cell.position + org)
+	m.set_shader_parameter("boil", boil)
 
 
 ## 2D 的东西每帧按当前镜头重新摆：位置用世界坐标投到屏幕，大小跟镜头推拉走。
@@ -522,9 +495,8 @@ func layout_overlay() -> void:
 	var hf: Vector2 = project(B(hero_x, py, hero_z))
 	var hr: Vector2 = project(B(hero_x, py, -hero_z))
 	var clip_y: float = project(B(0, S["floor_front_y"], 0)).y
-	for n: Sprite2D in [hero, slash]:
-		n.position = hf
-		n.scale = Vector2(s * face, s)
+	hero.position = hf
+	hero.scale = Vector2(s * face, s)
 	hero_refl.position = hr
 	hero_refl.scale = Vector2(s * face, s)
 	(hero_refl.material as ShaderMaterial).set_shader_parameter("clip_y", clip_y)

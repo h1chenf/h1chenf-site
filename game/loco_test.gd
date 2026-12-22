@@ -669,12 +669,12 @@ func _oil() -> void:
 			var r: PackedInt32Array = p.loco._oil_r.slice(j, j + 7)
 			pages[r[0]] = true
 			ok = ok and oil.hero.region_rect == Rect2(r[1], r[2], r[3], r[4]) and oil.hero.offset.is_equal_approx(-Vector2(r[5], r[6] + p.loco.lift * p.loco._oil_k)) \
-				and oil.hero.texture == load("res://art_cache.gd").tex("loco/oil_%d" % r[0]) and oil.hero_refl.material == oil._refl_loco \
+				and oil.hero.texture == load("res://art_cache.gd").tex("loco/oil_%d" % r[0]) and oil.hero_refl.texture == oil.hero.texture \
 				and oil.hero.texture.get_width() >= r[1] + r[3] and oil.hero.texture.get_height() >= r[2] + r[4]
 			seen += 1
 	_check(ok and seen > 200, "残亭里走、跑、停、转、闪、跳：油画主角用的是这一套的图（看了 %d 帧，用到 %d 页）" % [seen, pages.size()])
 	p.do_attack()
 	await _frames(2)
 	oil._sync_hero()
-	_check(oil.hero.texture == oil.tex("hero/duanshui") and oil.hero_refl.material == oil._refl_sheet, "残亭里一出刀就换回九招的图")
+	_check(oil.hero.texture == oil.tex("hero/duanshui_0") and oil.hero_refl.texture == oil.hero.texture, "残亭里一出刀就换回九招的图")
 	p._end_move()

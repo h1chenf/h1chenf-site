@@ -1,16 +1,15 @@
 """把主角刀谱的九招（moves_blade_anim.py）烘成游戏用的图，接在现有主角图集后面。
 
-    blender-py bake_blade.py --base-pixel <现有 hero/ 目录> --base-hd <现有 oil/art/hero 目录> --out <输出目录>
+    blender-py bake_blade.py --base-pixel <宽格子的 hero/ 目录> --base-hd <宽格子的 oil/art/hero 目录> --out <输出目录>
                              [--only duanshui,nilin] [--no-hd] [--scale 6]
 
-输出（都是“可以直接盖进游戏工程”的整套文件）：
+输出的是宽格子（每帧一样大），放进 game/ 之前再过一遍 pack_hero.py；宽格子的底图怎么取也写在那里：
   <out>/hero/           像素房间用（60px）：hero_color / hero_normal / hero_mask / hero_fx.png + hero_sprites.json
                         原来的行原封不动（从 --base-pixel 抄过来），九招接在下面，一招一行。
   <out>/oil_hero/       油画房间用（360px）：每招 <名字>.png / _mask.png / _fx.png + hero.json（原来的动作条目照抄）
   <out>/预览_像素.png、预览_油画.png   逐帧对照图，自己检查用
 
-像素和油画两套的做法分别照 bake_hero.py 和 oil 线程的 bake_hero_hd.py + pack_hero_game.py，格式一致，
-所以 hero_actor.gd 和 oil_room.gd 不用改就能放。和它们不同的只有三处：
+像素和油画两套的做法分别照 bake_hero.py 和 oil 线程的 bake_hero_hd.py + pack_hero_game.py，格式一致。和它们不同的只有三处：
   1. 身子不带位移：每帧烘在格子原点上，位移写进帧表的 adv_px（每帧相对起手位置往前多少像素），游戏推节点；
   2. 帧表多一项 ticks：每帧停几个 1/60 秒，player.gd 按它翻帧（不是 12 fps 匀速放）；
   3. 刀光默认不烘（12-17 用户：刀光效果他后面再做），九招在 hero_fx 里的格子是空的、油画那套不出 _fx 图。

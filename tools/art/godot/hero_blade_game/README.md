@@ -28,6 +28,7 @@
    cd tools/art
    .venv/bin/python blender/anim/bake_blade.py --base-pixel <工程>/hero --base-hd <工程>/oil/art/hero --out <输出目录>
    ```
+   - 烘出来的是宽格子，放进 `game/` 之前再过一遍 `pack_hero.py`；`--base-pixel`、`--base-hd` 要的宽格子底图怎么取，也在 `tools/art/blender/anim/README.md`「图怎么存」。
    - 像素 60px：九招接在原图集下面，一招一行；原来的行从 `--base-pixel` 原样抄过来（逐像素不变）。
    - 油画 360px：每招一组 `<招>.png` / `<招>_mask.png`，帧表并进原来的 `hero.json`。
    - 身子不带位移：每帧都烘在格子原点上，位移写在帧表的 `adv_px`，游戏推节点。空中的帧按“最低的脚尖贴着节点”烘。

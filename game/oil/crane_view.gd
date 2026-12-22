@@ -2,7 +2,7 @@ extends Node2D
 ## 濡墨鹤的画面（12-17）：照 oil/crane.gd 现在的动作、第几帧、朝向、位置，把烘好的图集画到油画那层。
 ##   本体：crane_figure.gdshader（墨剪影 + 干笔吃边 + 雾边，和原来那张静止的鹤同一套参数）；挨刀提亮一下；
 ##         檐口线以上不画（悬针倒挂时身子藏进檐影，只垂下颈和喙）；死后从上往下化成墨，脚下洇开一摊。
-##   倒影：crane_reflect.gdshader（同 reflect.gdshader，只是透明度要从图集的编码里拆出来）。
+##   倒影：crane_reflect.gdshader（同主角的 hero_reflect.gdshader，只是透明度要从图集的编码里拆出来）。
 ##   地上的墨：ink_stain.gdshader（贴地的四边形，边是笔触噪声，不是正圆）：滴墨落点、急啄扎地、落墨炸开、拖笔的墨痕、死后那一摊。
 ##   飞起来的墨点、水花：一粒粒带拖尾的墨珠（顺着速度拉长），落地变成小墨渍。
 ##   金芒（点墨出手前喙尖一点，能架的预警，docs/08 vfx_parry_gold）、斩颈刀光（一道月牙，vfx_blade_edge）。
@@ -78,9 +78,6 @@ func _ready() -> void:
 	add_child(body)
 	front = Node2D.new()
 	front.draw.connect(_draw_front)
-	# 21 段的图集在进门的雨雾里一次传上显存（art_cache 在门口已经在后台解好），打起来换动作不卡
-	for c: String in crane.D.get("clips", {}):
-		ArtCache.tex("oil/art/crane/" + c)
 
 
 ## 油画米 → 屏幕
@@ -265,6 +262,11 @@ func _dots(list: Array) -> void:
 
 ## 地上的墨：每块一个贴地的四边形（四角按地面投影），参数借顶点颜色传给 ink_stain.gdshader。
 func _draw_stains() -> void:
+	if _stains.is_empty():
+		# 还没有墨的时候画一粒看不见的：显卡头一次用一个着色器要现编译，让它在进门的雨雾里编好，不等到见血那一下
+		var no: Color = Color(0.0, 0.0, 0.0, 0.0)
+		stains.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(2, 0), Vector2(2, 2), Vector2(0, 2)]), PackedColorArray([no, no, no, no]),
+			PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]))
 	for s: Dictionary in _stains:
 		var x: float = float(s["x"])
 		var w: float = float(s["w"])

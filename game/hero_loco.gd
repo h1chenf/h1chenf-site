@@ -14,8 +14,8 @@ extends RefCounted
 ## 规则和仓库 loco_lib.py 的 Player 一样，loco_test.gd 拿那边的记录逐格对过。
 
 const ArtCache: GDScript = preload("res://art_cache.gd")
-const FigureShader: Shader = preload("res://oil/shaders/loco_figure.gdshader")
 const DIR: String = "loco/"
+const PX: PackedStringArray = [DIR + "px_color", DIR + "px_normal", DIR + "px_mask"]      # 像素房间用的三张图
 const BOIL_TICKS: int = 12           # 油画的干笔边隔几个 tick 换一次
 const TICK: float = 60.0
 const GLIDE: PackedFloat32Array = [6.6, 5.9, 5.2, 4.5, 3.7, 3.0, 2.2, 1.5, 1.0, 0.6]    # 半空里影穿：前四个 tick 把人放平（走多少写在动作里），后面十个每个走几像素（一共 58）
@@ -74,12 +74,11 @@ var _plant: float = NAN              # 像素房间：踩着的脚钉在哪一�
 
 
 func _init() -> void:
-	var v: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://" + DIR + "loco.json"))
-	if not v is Dictionary:
+	var d: Dictionary = ArtCache.table("res://" + DIR + "loco.json")
+	if d.is_empty():
 		push_error("缺 loco/loco.json（主角走、跑、影穿的动作表），请检查工程是否完整")
 		return
-	var d: Dictionary = v
-	clips = d["clips"]
+	clips = (d["clips"] as Array).duplicate(true)      # 下面要改成整数，表是共用的，不能改在它身上
 	_img = PackedInt32Array(d["img"])
 	_adv = PackedFloat32Array(d["adv"])
 	for g: String in GOALS:
@@ -421,13 +420,9 @@ func draw_x(x: float) -> float:
 
 
 func load_px() -> void:
-	if not _px.is_empty():
-		return
-	for f: String in ["px_color", "px_normal", "px_mask"]:
-		var img: Image = Image.load_from_file("res://" + DIR + f + ".png")
-		if img == null:
-			push_error("缺图 loco/%s.png，请检查工程是否完整" % f)
-		_px.append(ImageTexture.create_from_image(img) if img != null else null)
+	if _px.is_empty():
+		for f: String in PX:
+			_px.append(ArtCache.tex(f))
 
 
 func show_px(act: Node2D) -> void:
@@ -438,48 +433,12 @@ func show_px(act: Node2D) -> void:
 	act.place(Rect2(_px_r[i], _px_r[i + 1], _px_r[i + 2], _px_r[i + 3]), Vector2(_px_r[i + 4], _px_r[i + 5] + _px_up))
 
 
-## 油画房间进门前要先在后台解好的图（oil_room.art_list 用）。
+## 油画房间进门前要先备好的图（oil_room.art_list 用）。
 static func oil_names() -> PackedStringArray:
-	var out: PackedStringArray = PackedStringArray()
-	var p: int = 0
-	while FileAccess.file_exists("res://" + DIR + "oil_%d.png" % p):
-		out.append(DIR + "oil_%d" % p)
-		out.append(DIR + "oil_%d_n" % p)
-		p += 1
-	return out
+	return ArtCache.paged(DIR + "oil", ArtCache.table("res://" + DIR + "loco.json").get("oil", {}))
 
 
 func show_oil(room: Node) -> void:
 	var i: int = _img[id] * 7
-	var page: int = _oil_r[i]
-	var t: Texture2D = ArtCache.tex(DIR + "oil_%d" % page)
-	if room.hero.texture != t:
-		room.hero.texture = t
-		room.hero_refl.texture = t
-		room.hero.material = _oil_mat(room, page)
-		room.slash.texture = null
-	room.slash.visible = false
-	var r: Rect2 = Rect2(_oil_r[i + 1], _oil_r[i + 2], _oil_r[i + 3], _oil_r[i + 4])
-	var org: Vector2 = Vector2(_oil_r[i + 5], _oil_r[i + 6])
-	room.hero.region_rect = r
-	room.hero.offset = -org - Vector2(0.0, lift * _oil_k)
-	room.hero_refl.region_rect = r
-	room.hero_refl.offset = Vector2(-org.x, -(r.size.y - org.y) + lift * _oil_k)
-	var m: ShaderMaterial = room.hero.material
-	m.set_shader_parameter("foot_px", r.position + org)
-	m.set_shader_parameter("boil", float((Engine.get_physics_frames() / BOIL_TICKS) % 97))
-
-
-func _oil_mat(room: Node, page: int) -> ShaderMaterial:
-	var key: String = "loco:%d" % page
-	if not room.hero_mats.has(key):
-		var m: ShaderMaterial = ShaderMaterial.new()
-		m.shader = FigureShader
-		m.set_shader_parameter("nrm_tex", ArtCache.tex(DIR + "oil_%d_n" % page))
-		m.set_shader_parameter("noise_tex", room._noise)
-		m.set_shader_parameter("deep", _deep)
-		m.set_shader_parameter("edge_eat", 4.8)
-		m.set_shader_parameter("rim_px", 6.0)
-		m.set_shader_parameter("noise_scale", 0.005)
-		room.hero_mats[key] = m
-	return room.hero_mats[key]
+	room.show_cell(DIR + "oil", _oil_r[i], Rect2(_oil_r[i + 1], _oil_r[i + 2], _oil_r[i + 3], _oil_r[i + 4]), Vector2(_oil_r[i + 5], _oil_r[i + 6]),
+			_deep, float((Engine.get_physics_frames() / BOIL_TICKS) % 97), lift * _oil_k)

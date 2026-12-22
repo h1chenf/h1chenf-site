@@ -6,9 +6,10 @@ extends Node2D
 ## 60px = 1.75 米。精灵画的是朝右；朝左时整张镜像，灯的方向在 set_lamp 里跟着翻。
 ## 不平涂纯黑：离灯远是偏冷的深墨色；靠近灯时朝灯的面变实、朝灯那侧出 1px 暖轮廓光（shaders/hero_sprite）。
 
+const ArtCache: GDScript = preload("res://art_cache.gd")
 const SPRITE_SHADER: Shader = preload("res://shaders/hero_sprite.gdshader")
 const REFL_SHADER: Shader = preload("res://shaders/hero_reflection.gdshader")
-const FX_SHADER: Shader = preload("res://shaders/hero_fx.gdshader")
+const SHEETS: PackedStringArray = ["hero/hero_color", "hero/hero_normal", "hero/hero_mask"]
 
 const HEIGHT_PX: int = 60           # 08 §8-1 已定
 const ANIM_FPS: float = 12.0        # 08 §7.2：12–15 fps 跳帧（暂定）
@@ -17,8 +18,6 @@ const REFL_TOP: float = 24.0        # 12-22 人离地多少像素以后就没有
 var anims: Dictionary = {}          # 动作名 → {row_y, frame_w, frame_h, origin, frames, loop, events...}
 var sprite: Sprite2D
 var reflection: Sprite2D
-var fx: Sprite2D                    # 刀光（hero_fx.png，和本体同一套格子，画在本体上面）
-var fx_mat: ShaderMaterial
 var sil: ShaderMaterial             # 本体材质（影穿残影共用）
 var anim: String = ""
 var pose_i: int = 0
@@ -29,7 +28,7 @@ var finished: bool = false          # 不循环的动作播完了（停在最后
 var packs: Dictionary = {}          # 12-22 招名 → 动作包（act_pack.gd）：这些招不在大图集里，有自己的图
 var pack: RefCounted = null         # 现在放的是哪个动作包；null = 放的是大图集里的动作
 var loco: RefCounted = null         # 12-22 现在画的是基础动作（hero_loco.gd 自己的图）；null = 不是
-var _base: Array = []               # 大图集的四张图 [颜色, 法线, 遮罩, 刀光] 和高
+var _base: Array = []               # 大图集的三张图 [颜色, 法线, 遮罩] 和高
 var _base_h: float = 1.0
 var _accum: float = 0.0
 var _refl: ShaderMaterial
@@ -45,59 +44,36 @@ signal root_pulled(px: float)
 var _root_shown: float = 0.0
 
 
-static func _tex(name: String) -> Texture2D:
-	# hero/ 下有 .gdignore，不走编辑器导入，运行时直接读 PNG（和 level.load_tex 一样）
-	var img: Image = Image.load_from_file("res://hero/" + name + ".png")
-	if img == null:
-		push_error("缺图 hero/%s.png，请检查工程是否完整" % name)
-		return null
-	return ImageTexture.create_from_image(img)
-
-
 func _ready() -> void:
-	var f: FileAccess = FileAccess.open("res://hero/hero_sprites.json", FileAccess.READ)
-	if f == null:
+	var table: Dictionary = ArtCache.table("res://hero/hero_sprites.json")
+	if table.is_empty():
 		push_error("缺 hero/hero_sprites.json")
 		return
-	var table: Dictionary = JSON.parse_string(f.get_as_text())
 	anims = table["anims"]
-	_sheet_h = float(table["sheet_size"][1])
-	var color: Texture2D = _tex("hero_color")
+	_base_h = float(table["sheet_size"][1])
+	for n: String in SHEETS:
+		_base.append(ArtCache.tex(n))
 
 	sil = ShaderMaterial.new()
 	sil.shader = SPRITE_SHADER
-	sil.set_shader_parameter("normal_tex", _tex("hero_normal"))
-	sil.set_shader_parameter("mask_tex", _tex("hero_mask"))
 	_refl = ShaderMaterial.new()
 	_refl.shader = REFL_SHADER
-	_refl.set_shader_parameter("body_v", float(HEIGHT_PX) / _sheet_h)
-
-	# 湿地面上的倒影（画在本体下面）
-	reflection = _new_sprite(color, _refl)
+	reflection = _new_sprite(_refl)     # 湿地面上的倒影（画在本体下面）
 	reflection.scale = Vector2(1.0, -0.45)
-	sprite = _new_sprite(color, sil)
-	fx_mat = ShaderMaterial.new()
-	fx_mat.shader = FX_SHADER
-	fx = _new_sprite(_tex("hero_fx"), fx_mat)
-	_base = [color, sil.get_shader_parameter("normal_tex"), sil.get_shader_parameter("mask_tex"), fx.texture]
-	_base_h = _sheet_h
+	sprite = _new_sprite(sil)
+	use_sheet(_base, _base_h)
 	play("idle")
 	set_facing(1)
 
 
-func _new_sprite(tex: Texture2D, mat: ShaderMaterial) -> Sprite2D:
+func _new_sprite(mat: ShaderMaterial) -> Sprite2D:
 	var s: Sprite2D = Sprite2D.new()
-	s.texture = tex
 	s.centered = false
 	s.region_enabled = true
 	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	s.material = mat
 	add_child(s)
 	return s
-
-
-func has_anim(name: String) -> bool:
-	return anims.has(name)
 
 
 func frame_count(name: String) -> int:
@@ -110,7 +86,6 @@ func set_facing(f: int) -> void:
 		return
 	sprite.scale.x = float(f)
 	reflection.scale.x = float(f)
-	fx.scale.x = float(f)
 	_push_lamp()
 
 
@@ -147,14 +122,13 @@ func play(name: String, restart: bool = false) -> void:
 	_show()
 
 
-## 12-22 换一套图：动作包放自己的图集（没有刀光那张），放完换回大图集。
+## 12-22 换一套图 [颜色, 法线, 遮罩]：动作包放自己的图集，放完换回大图集。
 func use_sheet(t: Array, h: float) -> void:
 	_sheet_h = h
 	sprite.texture = t[0]
 	reflection.texture = t[0]
 	sil.set_shader_parameter("normal_tex", t[1])
 	sil.set_shader_parameter("mask_tex", t[2])
-	fx.texture = t[3] if t.size() > 3 else null
 	_refl.set_shader_parameter("body_v", float(HEIGHT_PX) / _sheet_h)
 
 
@@ -164,8 +138,6 @@ func place(rect: Rect2, org: Vector2) -> void:
 	sprite.offset = -org
 	reflection.region_rect = rect
 	reflection.offset = -org
-	fx.region_rect = rect
-	fx.offset = -org
 	_refl.set_shader_parameter("foot_v", (rect.position.y + org.y + _up) / _sheet_h)
 
 
@@ -238,11 +210,6 @@ func show_frame(name: String, i: int) -> void:
 	frozen_pose = i
 	pose_i = i
 	_show()
-
-
-## 刀光颜色（平时 = 刀刃色，暴击那一刀换成金色）。
-func set_slash_color(c: Color) -> void:
-	fx_mat.set_shader_parameter("edge", c)
 
 
 func _process(delta: float) -> void:

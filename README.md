@@ -25,7 +25,7 @@ godot --headless --path game -- --locotest      # 走、跑、停、转身、闪
 godot --headless --path game --fixed-fps 60 -- --feeltest     # 打击手感：敌人分级、僵直、击飞、失衡（只有这条带 --fixed-fps）
 ```
 
-`game/` 和用户电脑上的 `game\烛城开场灰盒_落壁影` 是同一份。改了哪一边，另一边也要跟上。电脑上多出来的 `build_art.sh` 和 `hero/protagonist_v1.glb` 游戏用不到，没放进来。
+`game/` 和用户电脑上的 `game\烛城开场灰盒_落壁影` 是同一份。改了哪一边，另一边也要跟上。
 
 ## 改设定，更新网页
 

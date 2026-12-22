@@ -26,6 +26,23 @@ $bin bake3.py --out ../../../../game/acts --retune 招名     # 只改伤害、�
 动作包的格式写在 `bake3.py` 开头，登记的写法在 `acts_lib.py` 开头，为什么这样查见 `../../godot/hero_blade_game/acts/README.md`。
 
 第一次用 `body3.py` 会用 bpy 从 `../protagonist/v4/hero_rigged.blend` 导一份骨架缓存到 `~/.cache/`，之后只要 numpy。
+这个 `.blend` 不进仓库，没有就先跑一遍 `../protagonist/v4/rig_hero.py`（几秒钟）。
+
+## 图怎么存
+
+| | 存法 | 谁来做 |
+|---|---|---|
+| 像素房间（60px） | 一张颜色、一张法线、一张遮罩，每帧裁到有东西的地方 | 技能 `bake3.py`、走跑 `bake_loco.py`，烘出来就是；待机和九招 `pack_hero.py` |
+| 油画房间（360px） | 分页，每像素两字节：`<名>_<第几页>.png` 存轮廓和离轮廓多远，`<名>_<第几页>_n.png` 一半大小，存法线和“刀、引线、普通” | `oil_pages.py`，上面三个脚本都调它 |
+
+`bake_hero.py`、`bake_blade.py`、`bake_flow.py` 烘出来的是宽格子（每帧一样大，油画那套八字节一像素），**不能直接放进 `game/`**，再过一遍 `pack_hero.py`：
+
+```bash
+python pack_hero.py --pixel <烘出来的 hero 目录> --oil <烘出来的 oil_hero 目录> --game ../../../../game
+```
+
+这三个脚本要一份宽格子的底图（`--base-pixel`、`--base-hd`）。现在 `game/` 里的是裁过的，底图从提交记录里取：`git archive 86f9da8 game/hero game/oil/art/hero | tar x -C 目录`。
+重烘别的招不会动到没烘的：`pack_hero.py` 只收游戏在用的动作（开头的 `LIVE`）。
 
 ## 走、跑、停、转身、闪避
 

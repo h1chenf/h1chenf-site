@@ -460,8 +460,6 @@ func _start_move(move: String, mult: float = 1.0, from_frame: int = 0) -> void:
 	move_log.append(move)
 	if move_log.size() > 32:
 		move_log.pop_front()
-	# 刀光这次不做（12-17 制作人：后面他自己做）。颜色先照旧设好，以后接刀光时直接能用
-	actor.set_slash_color(Palette.c("vfx_parry_gold") if (crit_ready or mult > 1.0) else Palette.c("vfx_blade_edge"))
 	actor.fps_scale = 1.0
 	actor.show_frame(move, from_frame)
 
@@ -900,7 +898,6 @@ func _pose(a: float) -> void:
 	var on_floor: bool = is_on_floor()
 	_air_t = 0.0 if on_floor else _air_t + get_physics_process_delta_time()
 	actor.set_height(0.0 if on_floor else _height())
-	actor.fx.visible = swinging
 	if swinging:
 		return                          # 九招的帧由 _step_move 按 tick 翻
 	if _hurt_t > 0.0:

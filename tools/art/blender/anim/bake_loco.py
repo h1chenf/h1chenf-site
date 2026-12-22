@@ -7,9 +7,7 @@
   loco.json             全部数据（格式见下）
   trace.json            乱按 100 秒的记录：每个 tick 按了什么、该放哪一格、身子在哪。游戏里的 loco_test.gd 拿它逐格对规则
   px_color / px_normal / px_mask.png      像素房间用（主角 60 像素高），三张同一套格子
-  oil_N.png / oil_N_n.png                 油画房间用（360 像素高），分几页。图多，压成两字节一像素（动作包是五字节），画法见 loco_figure.gdshader：
-                                          oil_N    灰度：0–64 = 边上那一像素盖住了多少，64–255 = 往里离轮廓多远（量程 DEEP 像素）
-                                          oil_N_n  一半大小：R G = 法线 x y，B = 0 普通 / 128 引线 / 255 刀
+  oil_N.png / oil_N_n.png                 油画房间用（360 像素高），分几页，存法见 oil_pages.py
 
 loco.json（长度是像素世界的像素，60 像素 = 1.75 米，x 朝前为正；tick = 1/60 秒）：
   “格”= 某一段的某个 tick，全部排成一列编号；“图”= 真烘出来的一张。差不到 MERGE_CM 的格共用一张图。
@@ -48,10 +46,9 @@ sys.path.insert(0, HERE)
 import bake3 as B                                               # noqa: E402
 import hero_palette as PAL                                      # noqa: E402
 import loco_lib as LL                                           # noqa: E402
+import oil_pages as OP                                          # noqa: E402
 
 MERGE_CM = 0.45                                                 # 整个人没有一处差过这么多就算同一张图
-PAGE = 8192                                                     # 油画图一页最大多宽多高
-DEEP = 12                                                       # 油画图里“离轮廓多远”记到几像素（干笔边和边光只用得到 6）
 WANTS = ("idle", "walk", "run", "backwalk", "backrun")
 PPM = B.PPM
 
@@ -170,80 +167,8 @@ def _cells(i):
     if _G["oil"]:
         lifted(n / PPM)
         cell, (a, b) = B.oil_cell(c, 0, N)
-        oil = squeeze(cell, (a, b - n * B.S))
+        oil = OP.squeeze(*cell), (a, b - n * B.S)
     return (px, (ox, oy - n)), oil, f
-
-
-def squeeze(cell, org):
-    """五字节一像素压成两字节：轮廓合成一路，法线和“这是刀 / 引线”只留一半大小（往外多铺一圈，边上取样不会掉）。"""
-    A, keep = cell
-    h, w = A.shape[:2]
-    h2, w2 = (h + 1) // 2, (w + 1) // 2
-    pad = lambda a: np.pad(a, [(0, h2 * 2 - h), (0, w2 * 2 - w)] + [(0, 0)] * (a.ndim - 2))
-    cov, d = A[..., 3].astype(np.float32) / 255, A[..., 2].astype(np.float32) / 255 * B.EDGE_PX
-    s = np.maximum(np.round(d) - 1, 0) + cov
-    v = np.where(s <= 1, s * 0.25, 0.25 + 0.75 * np.minimum((s - 1) / (DEEP - 1), 1))
-    blk = lambda a: pad(a).reshape((h2, 2, w2, 2) + a.shape[2:])
-    c4 = blk(cov)
-    n = (blk((A[..., :2].astype(np.float32) - 127.5) * cov[..., None])).sum((1, 3)) / np.maximum(c4.sum((1, 3)), 1e-3)[..., None]
-    k = blk(keep).max((1, 3))
-    on = c4.sum((1, 3)) > 0
-    for _ in range(2):
-        q = np.pad(on, 1)
-        cnt, sn, sk = np.zeros((h2, w2), np.float32), np.zeros((h2, w2, 2), np.float32), np.zeros((h2, w2), np.uint8)
-        pn, pk = np.pad(n, ((1, 1), (1, 1), (0, 0))), np.pad(k, 1)
-        for a in (0, 1, 2):
-            for b in (0, 1, 2):
-                m = q[a:a + h2, b:b + w2]
-                cnt += m
-                sn += pn[a:a + h2, b:b + w2] * m[..., None]
-                sk = np.maximum(sk, pk[a:a + h2, b:b + w2] * m)
-        new = ~on & (cnt > 0)
-        n[new], k[new] = sn[new] / cnt[new][:, None], sk[new]
-        on = on | new
-    H = np.full((h2, w2, 4), 255, np.uint8)
-    H[..., :2] = np.clip(n + 128, 0, 255)
-    H[..., 2] = k
-    return [np.clip(v * 255 + 0.5, 0, 255).astype(np.uint8), H], org
-
-
-def pages(cells, orgs, out):
-    """油画那套：一页放不下就分几页。"""
-    todo = sorted(range(len(cells)), key=lambda i: (-cells[i][0].shape[0], -cells[i][0].shape[1], i))
-    even = lambda v: (v + 1) // 2 * 2                           # 格子对齐到偶数：一半大小的那张才不会串格
-    G, at, size = B.GAP, [None] * len(cells), []
-    p, x, y, row, mx = 0, G, G, 0, 0
-    for i in todo:
-        h, w = map(even, cells[i][0].shape[:2])
-        if x + w + G > PAGE:
-            x, y, row = G, y + row + G, 0
-        if y + h + G > PAGE:
-            size.append((mx, y + row + G))
-            p, x, y, row, mx = p + 1, G, G, 0, 0
-        at[i] = (p, x, y)
-        x += w + G
-        row, mx = max(row, h), max(mx, x)
-    size.append((mx, y + row + G))
-    size = [((w + 3) // 4 * 4, (h + 3) // 4 * 4) for w, h in size]
-    for q, (W, H) in enumerate(size):
-        for j, nm in enumerate(("oil_%d" % q, "oil_%d_n" % q)):
-            f = 2 if j else 1
-            sh = np.zeros((H // f, W // f) + cells[0][j].shape[2:], np.uint8)
-            if j:
-                sh[..., :2] = 128
-                sh[..., 3] = 255
-            for i, (p, x, y) in enumerate(at):
-                if p == q:
-                    a = cells[i][j]
-                    sh[y // f:y // f + a.shape[0], x // f:x // f + a.shape[1]] = a
-            _G.setdefault("save", []).append((sh, os.path.join(out, nm + ".png")))
-    return dict(pages=[list(s) for s in size], rects=[[p, x, y, c[0].shape[1], c[0].shape[0], int(o[0]), int(o[1])] for (p, x, y), c, o in zip(at, cells, orgs)])
-
-
-def _save(j):
-    a, p = _G["save"][j]
-    Image.fromarray(a).save(p, compress_level=6)
-    return p
 
 
 # ================================================================ 怎么接
@@ -308,8 +233,8 @@ def others(game):
     d = json.load(open(os.path.join(game, "hero", "hero_sprites.json"), encoding="utf-8"))
     A = np.asarray(Image.open(os.path.join(game, "hero", "hero_color.png")).convert("RGBA"))[..., 3] > 0
     for nm, a in d["anims"].items():
-        if nm in ("idle", "walk", "run", "dash", "jump_up", "jump_top", "fall", "land", "attack1", "attack2", "attack3", "thrust", "air_slash", "plunge"):
-            continue                                            # 被这一套换掉的、早就不用的
+        if nm == "idle":
+            continue                                            # 待机换成这一套了
         w, h, cols = a["frame_w"], a["frame_h"], a.get("cols") or 10 ** 6
         fr = []
         for i in range(a["frames"]):
@@ -441,10 +366,8 @@ def main():
         act["foot"] = [None if q[2] is None else round(q[2], 2) for q in res]
         act["px"] = B.write_sheets([q[0][0] for q in res], [q[0][1] for q in res], ("px_color", "px_normal", "px_mask"), (None, (128, 128, 255, 0), None), a.out)
         if not a.no_oil:
-            act["oil"] = pages([q[1][0] for q in res], [q[1][1] for q in res], a.out)
-            act["oil"]["px_per_m"], act["oil"]["edge_px"] = PPM * B.S, DEEP
-            with mp.get_context("fork").Pool(4) as pool:
-                pool.map(_save, range(len(_G["save"])), chunksize=1)
+            act["oil"], sheets = OP.pages([q[1][0] for q in res], [q[1][1] for q in res], PPM * B.S)
+            OP.save(sheets, os.path.join(a.out, "oil"), procs=4)
         say("存好图")
     act["enter"] = enter_table(L, R, act, os.path.join(a.out, "px_color.png"), a.game, a.log)
     with open(path, "w", encoding="utf-8") as f:
