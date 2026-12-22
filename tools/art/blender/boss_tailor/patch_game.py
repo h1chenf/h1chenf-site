@@ -1,7 +1,7 @@
 """把裁缝接进游戏工程：在别人也在改的几个脚本里按“锚点”插几行，不整份覆盖。
 
 用法：patch_game.py 工程目录 [--test]
-  不带 --test  只改 player.gd（投技抓人、封能力）和 room.gd（房间可以指定自己的油画场地）
+  不带 --test  改 player.gd（投技抓人、封能力），room.gd、rooms.gd（房间可以指定自己的油画场地、自己的图清单），art_cache.gd（认得 boss/ 里的图）
   --test       再加一个云端试打用的房间（借残亭那一屏），不给用户装
 重复跑没事：已经插过的跳过。找不到锚点就停下来报错，不乱改。
 """
@@ -108,6 +108,27 @@ ROOM = [
     ),
 ]
 
+ROOMS = [
+    (
+        "		return OilRoom.art_list()\n",
+        "replace",
+        '		return (load(str(d["oil_script"])) as GDScript).call("art_list") if d.has("oil_script") else OilRoom.art_list()      # 12-22 裁缝：场地自己报要用哪些图\n',
+    ),
+]
+
+CACHE = [
+    (
+        'const DIRS: PackedStringArray = ["oil/", "acts/", "loco/", "hero/"]',
+        "replace",
+        'const DIRS: PackedStringArray = ["oil/", "acts/", "loco/", "hero/", "boss/"]',
+    ),
+    (
+        '	return n.begins_with("oil/art/painted/") or n.begins_with("oil/art/brush")\n',
+        "replace",
+        '	return n.begins_with("oil/art/painted/") or n.begins_with("oil/art/brush") or n.begins_with("boss/")      # 12-22 裁缝的贴图贴在 3D 身子上，也是缩小着看\n',
+    ),
+]
+
 ROOMS_TEST = [
     (
         '	"canting": {\n',
@@ -149,9 +170,10 @@ def main():
     P = Path(sys.argv[1])
     patch(P / "player.gd", PLAYER, PLAYER_END)
     patch(P / "room.gd", ROOM)
+    patch(P / "rooms.gd", ROOMS + (ROOMS_TEST if "--test" in sys.argv else []))
+    patch(P / "art_cache.gd", CACHE)
     shutil.copytree(HERE / "boss", P / "boss", dirs_exist_ok=True)
     if "--test" in sys.argv:
-        patch(P / "rooms.gd", ROOMS_TEST)
         patch(P / "main.gd", MAIN_TEST)
         shutil.copytree(HERE / "zz_test", P / "zz_test", dirs_exist_ok=True)
         t = (P / "rooms/canting.tscn").read_text(encoding="utf-8")

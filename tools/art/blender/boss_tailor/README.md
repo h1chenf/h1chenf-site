@@ -39,15 +39,17 @@ $PYTHON preview.py kuai1 t=0,16,28,41,54,62 cols=6
 ```bash
 $PYTHON bake_game.py all          # 动作、伤害框、模型烘成游戏读的数据，约一分钟；只改了几招就 clips 招名 …，只改了数就 pack
 $PYTHON bake_game.py reach        # 每一刀在她面前多远挨得着，看有没有贴身的死角
-./try.sh build                    # 拼一份试打副本（底要带 feel/ 新手感，用 BASE 指过去）
+./try.sh build                    # 拼一份试打副本（底要和用户电脑上的一样，用 BASE 指过去；12-22 是 PR 16 的 game/）
 ./try.sh bot fight 3 60 log       # 假人打一遍，不开窗口；假人有哪几种、能加什么选项，见 game/zz_test/tailor_bot.gd 开头
+./try.sh bot dodge 1 11 tu        # 查图：有没有哪张图漏了登记、打的时候才现读（要报“没有”）
 ./try.sh shots 目录 kuai1:28,41,54:2.0:1      # 某一招某几格的画面；再加一个 :-1.7 就是主角这段时间里往左走 1.7 米（看绕背、穿身）
 ./try.sh film 目录 9 11 dodge 41              # 第 9 到 11 次换动作的衔接画面，号照 log 印的
 ./try.sh lu 目录 200 800 show 25   # 把整场画面一格一张录下来（720p），响过的声音和她的拍子记在 lu_*.txt 里，剪短片用
 ./try.sh test                     # 装了她以后，游戏原有的四条自检
 ```
 
-- 她不改别的敌人，只在 `player.gd`、`room.gd` 里按锚点插几行（`patch_game.py`）：投技抓人、封一项能力、房间自己指定场地。锚点对不上会停下来报错，不乱改。
+- 她不改别的敌人，只在 `player.gd`、`room.gd`、`rooms.gd`、`art_cache.gd` 里按锚点插几行（`patch_game.py`）：投技抓人、封一项能力、房间自己指定场地和图清单、认得 `boss/` 里的图。锚点对不上会停下来报错，不乱改。
+- **不顿的规矩**（全游戏一样）：她的三张贴图走 `ArtCache.tex()`，名字在 `tailor_data.gd` 的 `ART`；她在哪个房间，那间的场地脚本就写一个 `static func art_list()`，把 `TailorData.art_list()` 带上（照 `game/zz_test/tailor_arena.gd` 抄）。人还在隔壁，贴图和动作表就在后台读好了。加了新图要写进 `ART`，一张最多 4096 见方；别在每格里开文件。
 - **怎么打和怎么画是分开的**：`tailor.gd` 只管打，`tailor_view.gd` + `tailor_body.gd` + 着色器只管画。最后要什么画风还没定（用户：画面里不能像一个 3D 人物），现在是活的 3D 直接渲，再压成墨、暗、亮、刃光四块平色（`tailor_figure.gdshader` 的 `flat_look`、`cut_at`、`tone0`–`tone3`，关掉就是原来带渐变的样子），算临时的；换画法不用动打架的部分。
 - 投影子用的是另一个 1.2 万面的粗身子（数据里 `c_` 开头的那几组），画面上看到的那个不投影，省一半多时间。
 - 挨打、失衡、被架开用全游戏共用的 `feel/body.gd`，数在 `feel/分级表.json` 的 BOSS 那一级，这里不另写。她自己的数（血量、远近、一串几招、踱几格、封多久）全在 `fight_table.py` 的 `FIGHT` 和 `MIND`。

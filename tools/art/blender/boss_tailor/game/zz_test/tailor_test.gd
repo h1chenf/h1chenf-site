@@ -1,6 +1,10 @@
 extends Node
 ## 云端试打裁缝（不给用户装）。 godot --headless --path . --fixed-fps 60 -- --tailor <做什么> [参数…]
 ##   shots 目录 招 tick,tick…  [朝向]   主角站着不动，把这一招放一遍，在这些格上存图（要 xvfb 真渲染）
+##   后面加 tu：照房间的图清单先备齐再进门，退出时报有没有哪张图漏了登记（漏了的会在打的时候现读，画面顿一下）
+
+const ArtCache: GDScript = preload("res://art_cache.gd")
+const Rooms: GDScript = preload("res://rooms.gd")
 
 var main: Node = null
 var _go: bool = false
@@ -47,7 +51,13 @@ func _time() -> void:
 
 
 func _enter() -> void:
+	if _args.has("tu"):                          # 查图：照房间的清单先备齐再进门，退出时看有没有哪张漏了登记、临时现解
+		while not ArtCache.pump(Rooms.art_of("tailor_test"), 1000.0):
+			OS.delay_msec(5)
+		ArtCache.late.clear()
+	var t0: int = Time.get_ticks_msec()
 	main._enter_room("tailor_test")
+	print("[tailor] 进门花了 %d 毫秒" % (Time.get_ticks_msec() - t0))
 	var p: CharacterBody2D = main.player
 	p.position = Vector2(main.room.oil.X0_PX + 9.4 * 34.285714, 330.0)
 	p.velocity = Vector2.ZERO
@@ -73,6 +83,8 @@ func _shots() -> void:
 	b.passive = true
 	RenderingServer.render_loop_enabled = false
 	for k: int in range(2, _args.size()):
+		if _args[k] == "tu":
+			continue
 		var q: PackedStringArray = _args[k].split(":")          # 招:tick,tick:她离主角几米:第几阶段:主角这段时间里走几米（正 = 往右）
 		var gap: float = float(q[2]) if q.size() > 2 else 2.2
 		b.enter(int(q[3]) if q.size() > 3 else 1)
@@ -98,3 +110,8 @@ func _shots() -> void:
 			print("[tailor] ", q[0], " ", s, " px ", snappedf(b.oil_x(), 0.01), " 主角 ", snappedf(main.room.oil.hero_x, 0.01))
 		p.position.x = home
 	get_tree().quit()
+
+
+func _exit_tree() -> void:
+	if _args.has("tu"):
+		print("[tailor] 漏了登记、临时现解的图：", "没有" if ArtCache.late.is_empty() else "、".join(ArtCache.late))

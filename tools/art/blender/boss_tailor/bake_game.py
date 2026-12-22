@@ -509,7 +509,7 @@ def mesh():
     gz(GAME / "tailor_mesh.bin.gz", b)
     json.dump(T, open(GAME / "tailor_mesh.json", "w"))
     im = Image.open(DATA / "tex0.jpeg").convert("RGB").resize((2048, 2048), Image.LANCZOS)
-    im.save(GAME / "tailor_skin.jpg", quality=93)
+    im.save(GAME / "tailor_skin.png")
     Image.open(DATA / "tex2.png").convert("RGB").resize((2048, 2048), Image.LANCZOS).save(GAME / "tailor_bump.png")
     Image.open(DATA / "half_shear_tex.png").convert("RGB").save(GAME / "tailor_shear.png")
     print(

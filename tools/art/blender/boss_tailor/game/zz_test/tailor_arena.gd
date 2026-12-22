@@ -1,7 +1,9 @@
 extends "res://oil/oil_room.gd"
 ## 云端试打裁缝用的场地：借残亭那一屏，把鹤和杂兵换成她。真正的场地（针塔二层风廊）以后另做，不会用这个。
 
+const OilRoom: GDScript = preload("res://oil/oil_room.gd")
 const Tailor: GDScript = preload("res://boss/tailor/tailor.gd")
+const TailorData: GDScript = preload("res://boss/tailor/tailor_data.gd")
 const TailorView: GDScript = preload("res://boss/tailor/tailor_view.gd")
 const VIEW_MIN: float = 10.6               # 两个人挨得近时画面多宽（米）
 const VIEW_MAX: float = 15.5
@@ -10,6 +12,11 @@ const FOG_TOP: float = 4.4
 const SHIFT: float = 20.0 / 34.285714               # 整场往右挪一点，左边让开画的尽头
 
 var _fogs: Array[Node2D] = []
+
+
+## 进门前要备好的图：借来的那一屏和主角，加上她的。
+static func art_list() -> PackedStringArray:
+	return OilRoom.art_list() + TailorData.art_list()
 
 
 func _ready() -> void:

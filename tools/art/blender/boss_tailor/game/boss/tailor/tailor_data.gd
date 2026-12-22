@@ -1,9 +1,10 @@
 extends RefCounted
 ## 裁缝的数据：骨头、每段动作每个 tick 的姿势、伤害框、线、网格。
 ## 都在 data/ 里，由仓库 tools/art/blender/boss_tailor/bake_game.py 烘出来；这里只管读，全游戏共用一份。
-## 压缩包解开有十几兆，走近她的门口时 prefetch() 先在后台读好，进门不卡。
+## 动作表解开有几十兆，贴图也不小：她那个房间的图清单里带上 art_list()，人还在隔壁就在后台读好了，进门不卡。
 
 const DIR: String = "res://boss/tailor/data/"
+const ART: PackedStringArray = ["boss/tailor/data/tailor_skin", "boss/tailor/data/tailor_bump", "boss/tailor/data/tailor_shear"]      # 她的贴图：身子的颜色、凹凸，剪刃（art_cache.gd 里的名字）
 
 static var J: Dictionary = {}                       # tailor.json：骨头表、动作表、打架的数值
 static var P: PackedFloat32Array                    # 所有动作首尾相接，一个 tick 一行
@@ -12,8 +13,14 @@ static var G: Dictionary = {}                       # 网格的各个数组
 static var _task: int = -1
 
 
+## 她用到的图。她在哪个房间，那个房间的 art_list() 就要带上（rooms.gd 的 art_of 会问它）。顺手让动作表也在后台读起来。
+static func art_list() -> PackedStringArray:
+	prefetch()
+	return ART
+
+
 static func prefetch() -> void:
-	if J.is_empty() and _task < 0:
+	if _task < 0 and J.is_empty():                 # 先看任务：后台正在写 J 的时候不去碰它
 		_task = WorkerThreadPool.add_task(_read, false, "读裁缝的数据")
 
 

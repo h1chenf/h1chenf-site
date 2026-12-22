@@ -8,6 +8,7 @@ extends Node
 ##   texture()                      朝左时外面要把这张图左右翻过来贴
 
 const Data: GDScript = preload("res://boss/tailor/tailor_data.gd")
+const ArtCache: GDScript = preload("res://art_cache.gd")
 const DIR: String = "res://boss/tailor/"
 ## 灯：背后上方的窗光，前侧一点天光。[从哪来, 多亮, 颜色]
 const LIGHTS: Array = [
@@ -18,7 +19,6 @@ const LIGHTS: Array = [
 static var _mesh: ArrayMesh = null
 static var _shear: ArrayMesh = null
 static var _rough: ArrayMesh = null
-static var _tex: Dictionary = {}
 
 var vp: SubViewport
 var cam: Camera3D
@@ -71,8 +71,8 @@ func _ready() -> void:
 	_body.custom_aabb = AABB(Vector3(-4, -1, -4), Vector3(8, 6, 8))
 	skin = ShaderMaterial.new()
 	skin.shader = load(DIR + "tailor_skin.gdshader")
-	skin.set_shader_parameter("tex", _tex["skin"])
-	skin.set_shader_parameter("nrm", _tex["bump"])
+	skin.set_shader_parameter("tex", ArtCache.tex(Data.ART[0]))
+	skin.set_shader_parameter("nrm", ArtCache.tex(Data.ART[1]))
 	_body.material_override = skin
 	vp.add_child(_body)
 	_body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -88,7 +88,7 @@ func _ready() -> void:
 		s.mesh = _shear
 		var m: ShaderMaterial = ShaderMaterial.new()
 		m.shader = load(DIR + "shears.gdshader")
-		m.set_shader_parameter("tex", _tex["shear"])
+		m.set_shader_parameter("tex", ArtCache.tex(Data.ART[2]))
 		s.material_override = m
 		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		vp.add_child(s)
@@ -139,15 +139,6 @@ static func _load() -> void:
 	a[Mesh.ARRAY_INDEX] = g["s_idx"]
 	_shear = ArrayMesh.new()
 	_shear.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-	for q: Array in [["skin", "tailor_skin.jpg"], ["bump", "tailor_bump.png"], ["shear", "tailor_shear.png"]]:
-		var im: Image = Image.new()
-		var b: PackedByteArray = FileAccess.get_file_as_bytes(Data.DIR + str(q[1]))
-		if str(q[1]).ends_with("jpg"):
-			im.load_jpg_from_buffer(b)
-		else:
-			im.load_png_from_buffer(b)
-		im.generate_mipmaps()
-		_tex[q[0]] = ImageTexture.create_from_image(im)
 
 
 func texture() -> ViewportTexture:
