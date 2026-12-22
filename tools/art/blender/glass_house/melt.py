@@ -38,6 +38,17 @@ def mesh(ch, h, kk=3.0):
     return k.simplify(k.wax([(P, tame(np.asarray(P, float), r), None if r2 is None else tame(np.asarray(P, float), r2), s) for P, r, r2, s in ch], h=q, k=kk), .34)
 
 
+def only(m, near=None, tol=.05, crumb=.32):
+    """去掉飘着的零碎。隐式体化成网格后会剩几粒小岛：不到 crumb 米、又不在地上的都不要。给了 near（一堆点），就只留挨着它们的那几块。"""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    from scipy.spatial import cKDTree
+    V, _, F, C = m.arrays(); n, l = connected_components(coo_matrix((np.ones(2 * len(F)), (np.r_[F[:, 0], F[:, 1]], np.r_[F[:, 1], F[:, 2]])), shape=(len(V), len(V))), directed=False); ok = np.zeros(n, bool)
+    if near is None: lo, hi = np.full((n, 3), 9e9), np.full((n, 3), -9e9); np.minimum.at(lo, l, V); np.maximum.at(hi, l, V); ok = (np.linalg.norm(hi - lo, axis=1) > crumb) | (lo[:, 2] < .05)
+    else: ok[l[cKDTree(near).query(V, distance_upper_bound=tol)[0] < tol]] = True
+    q = ok[l]; return M().add(V[q], (np.cumsum(q) - 1)[F[q[F[:, 0]]]], C[q])
+
+
 # 蜡丘：(圆心, [一支支大烛：(偏右, 偏里, 半径, 高)], 网格多细, 蜡指排多密)。几支高矮不一的挤在一起，烧化了连成一堆
 MOUNDS = {'左前': ((-10.45, 4.55), [(0, 0, 1.08, 3.15), (.66, -.34, .62, 1.62), (-.72, .20, .70, 2.20), (.22, .70, .62, 2.45)], .0135, .82), '坛左': ((-7.55, 25.0), [(0, 0, 1.30, 4.25), (.98, -.45, .80, 2.35), (-.95, -.10, .88, 3.05)], .020, .85), '坛右': ((5.75, 25.0), [(0, 0, 1.35, 4.35), (-1.0, -.42, .82, 2.20), (.98, .05, .90, 3.15)], .020, .85),
           '右后': ((12.0, 9.4), [(0, 0, 1.12, 3.3), (-.75, -.42, .70, 1.95)], .0155, .85), '里右': ((10.2, 34.0), [(0, 0, 1.0, 2.8), (-.7, -.2, .62, 1.7)], .022, 1.0), '里左': ((-12.0, 33.0), [(0, 0, .88, 2.2), (.62, -.2, .55, 1.3)], .022, 1.0), '右前': ((6.55, -6.5), [(0, 0, 1.46, 3.75), (-.98, .42, .80, 2.30), (.7, -.7, .8, 2.7)], .0135, .68)}
@@ -47,7 +58,7 @@ def mound(name, seed):
     """一堆蜡丘：每支大烛单独做，再拼到一起；网格各算各的，省内存。返回 (蜡, 芯)。"""
     c, L, h, pitch = MOUNDS[name]; m, wk = M(), M(); ch = []
     for i, (dx, dy, R, H) in enumerate(L): a, w = heap((c[0] + dx, c[1] + dy), R, H, seed * 5 + i, max(4, int(round(H * 2.35))), foot=1.30, pitch=pitch); ch += a; wk.put(w)
-    return mesh(ch, h, (1.6 + 1.1 * L[0][2]) * pitch), wk
+    return only(mesh(ch, h, (1.6 + 1.1 * L[0][2]) * pitch)), wk
 
 
 # ---------- 树和花 ----------
@@ -56,7 +67,7 @@ def on_limbs(name, seed=0):
     g = rng(seed + 3); big = name == '中'; out = M(); u = 1.0 if big else .56; floor = garden.BIG['h'] if big else garden.SML['h']; c, rim = (garden.BIG['c'], garden.BIG['r']) if big else (garden.SML['c'], garden.SML['r'])
     for i, (P, R, n) in enumerate(garden.bones(name)):
         if n < 2: continue
-        s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; L = s[-1]; ch = []; a = noise1(s / (1.5 * u), seed * 9 + i) * .7 + noise1(s / (.5 * u), seed * 5 + i) * .3; on = a > (-.42 if i else .25); on &= s > (.16 if i else .45) * L; T = unit(np.gradient(P, axis=0)); flat = 1 - np.abs(T[:, 2])
+        s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; L = s[-1]; ch = []; a = noise1(s / (1.5 * u), seed * 9 + i) * .7 + noise1(s / (.5 * u), seed * 5 + i) * .3; on = a > (-.42 if i else .25); on &= s > (.30 if i else .45) * L; T = unit(np.gradient(P, axis=0)); flat = 1 - np.abs(T[:, 2])
         j = 0
         while j < len(P):
             if not on[j]: j += 1; continue
@@ -79,8 +90,8 @@ def on_trunk(name, seed=0):
     g = rng(seed + 17); big = name == '中'; u = 1.0 if big else .56; P, R, _ = garden.bones(name)[0]; T, U, W = garden.frames(P); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; m0 = R.max(); h = (garden.BIG if big else garden.SML)['h']; s0 = np.interp(h, P[:, 2], s); at = lambda q, X: np.stack([np.interp(q, s, X[:, i]) for i in range(3)], -1); out = M(); fr = math.atan2(-W[4, 1], -U[4, 1])      # fr：朝镜头那一面在哪个角
     skin = lambda q: np.interp(q, s, R) * 1.0 + R[0] * .40 * np.exp(-q / (m0 * 1.15))
     def S(p0, t, off): q = np.maximum(s0 - .05, np.asarray(-np.asarray(t, float))); r = skin(q); p0, q, r, off = np.broadcast_arrays(np.asarray(p0, float), q, r, off); a = fr + p0 / R[0] + .30 * (q - s0) / m0; return at(q, P) + ((r + off) * np.cos(a))[..., None] * at(q, U) + ((r + off) * np.sin(a))[..., None] * at(q, W)
-    for j in range(15): p0 = R[0] * (g.uniform(-1.25, 1.25) if j < 11 else g.uniform(1.6, 4.4)); top = s0 + u * g.uniform(1.6, 4.4) * (1 if j < 11 else .8); L = (top - s0) * (g.uniform(.45, .85) if g.random() < .4 else 1.04); out.put(mesh(wax.flow(S, p0, int(g.integers(3, 8)), -top, L, u * g.uniform(3.6, 5.8), seed * 31 + j, 1.15, .5), .026 if big else .0125, 3.0 if big else 1.7))
-    return out
+    for j in range(15): p0 = R[0] * (g.uniform(-1.25, 1.25) if j < 11 else g.uniform(1.6, 4.4)); top = s0 + u * g.uniform(1.6, 4.4) * (1 if j < 11 else .8); L = (top - s0) * (g.uniform(.45, .85) if g.random() < .4 else 1.04); out.put(mesh([(P2, np.r_[np.broadcast_to(w, len(P2))[:5] * [.30, .55, .78, .92, .98], np.broadcast_to(w, len(P2))[5:]], r2, sd) for P2, w, r2, sd in wax.flow(S, p0, int(g.integers(3, 8)), -top, L, u * g.uniform(3.2, 5.2), seed * 31 + j, 1.15, .4)], .026 if big else .0125, 2.4 if big else 1.4))      # 起头收细，像从缝里渗出来的，不是一根平头的棍
+    return only(out, garden.tree(name)[0].arrays()[0], .07 * u)                                                                # 树身后头有几处贴不上，去掉
 
 
 def on_flowers(name, seed=0):
@@ -95,13 +106,14 @@ def on_flowers(name, seed=0):
                 r = D * g.uniform(1.0, 1.9); L = min(room(q[j]), D * (.06 + .50 * g.random() ** 2.4)); x = np.linspace(-.96, .96, 7); w = np.stack([np.interp(np.clip(s[-1] * j / (2 * n) + x * D * .085, 0, s[-1]), s, e[:, a]) for a in range(3)], 1); ch.append((w - UP * r * .002, r * .62 * np.sqrt(1 - x * x), None, None))
                 ch.append(k.drip(q[j] - UP * r * .002, L, r, seed * 57 + i * 40 + j, sway=.012, n=11))
         if E[2][1] < 0 and o > .85 and main:
-            back = c - E[2] * D * .20 - UP * D * .10; nn = g.integers(6, 10)
+            back = c - E[2] * D * .20 - UP * D * .10; nn = g.integers(8, 13)
             for j in range(9): x = (j - 4) / 4 + g.normal(0, .08); t = np.linspace(-.96, .96, 6); w = np.sqrt(1 - t * t); b = g.normal(0, .5); o2 = back + E[0] * x * D * .30 + A(0, g.normal(0, .03) * D, D * (.03 - .10 * x * x + g.normal(0, .03))); ch.append((o2 + (E[0] * math.cos(b) + UP * math.sin(b)) * (t * D * g.uniform(.07, .13))[:, None], 100 * D * g.uniform(.050, .085) * w, 100 * D * .045 * w, E[1]))      # 一团化掉的蜡，高高低低，两头收薄
             for j in range(nn):
-                x = (j - (nn - 1) / 2) / nn * 2; q = back + E[0] * x * D * .36 + A(0, g.normal(0, .06) * D, -.06 * D); L = min(room(q), u * g.uniform(1.0, 3.7) * (1 - .45 * abs(x))); v = np.linspace(0, 1, 16); w = u * g.uniform(6.0, 13.5); sway = np.c_[.05 * u * noise1(v * 2.2, seed + j + i * 13), .04 * u * noise1(v * 2.2 + 7, seed + j + i * 17), 0 * v]; ch.append((q - UP * (L * v)[:, None] + sway, w * np.interp(v, [0, .25, .6, .88, 1], [1.15, 1.0, .74, .62, .42]) * (1 + .12 * noise1(v * 7, i * 9 + j)), w * .72 * np.interp(v, [0, .6, 1], [1, .8, .5]), E[0]))
-                for s2 in range(g.integers(3, 6)): y = g.uniform(.25, .95); q2 = q - UP * L * y + E[0] * w * .009 * g.choice([-1, 1]) * g.uniform(.4, 1.1) + A(0, g.uniform(-1, .3) * w * .006, 0); ch.append(k.drip(q2, min(room(q2), u * g.uniform(.25, 1.5)), u * g.uniform(2.6, 5.6), seed * 61 + i * 50 + j * 6 + s2, sway=.012, n=11))
-        for j in range(5 if main else 2): x = (j - 2) / 2 if main else j - .5; q = c - E[2] * D * (.36 if main else .24) + E[0] * x * D * .22 - UP * D * .06; ch.append(k.drip(q, min(room(q), D * g.uniform(.4, 1.5) * (1 - .4 * abs(x))), u * g.uniform(3.6, 7.5), seed * 59 + i * 40 + j, sway=.012, n=12))
-        if ch: out.put(mesh(ch, .024 if big else (.0115 if main else .010), 3.2 if big else 1.7))
+                x = (j - (nn - 1) / 2) / nn * 2; q = back + E[0] * x * D * .33 + A(0, g.normal(0, .03) * D, -.03 * D); L = min(room(q), u * g.uniform(1.0, 3.7) * (1 - .45 * abs(x))); v = np.linspace(0, 1, 16); w = u * g.uniform(4.2, 9.5); sway = np.c_[.05 * u * noise1(v * 2.2, seed + j + i * 13), .04 * u * noise1(v * 2.2 + 7, seed + j + i * 17), 0 * v]; ch.append((q - UP * (L * v)[:, None] + sway, w * np.interp(v, [0, .07, .25, .6, .88, 1], [.55, .92, 1.0, .74, .62, .42]) * (1 + .12 * noise1(v * 7, i * 9 + j)), w * .72 * np.interp(v, [0, .6, 1], [1, .8, .5]), E[0]))
+                for s2 in range(g.integers(3, 6)): y = g.uniform(.2, .85); q2 = q - UP * L * y + sway[int(round(y * 15))] + E[0] * w * .01 * np.interp(y, [0, .25, .6, .88], [.95, 1.0, .74, .62]) * g.choice([-1, 1]) * g.uniform(.35, .85); ch.append(k.drip(q2, min(room(q2), u * g.uniform(.25, 1.5)), u * g.uniform(2.6, 5.6), seed * 61 + i * 50 + j * 6 + s2, sway=.012, n=11))
+        for j in range(5 if main else 2): x = (j - 2) / 2 if main else j - .5; q = c - E[2] * D * .22 + E[0] * x * D * (.20 if main else .12) - UP * D * .05; ch.append(k.drip(q, min(room(q), D * g.uniform(.4, 1.5) * (1 - .4 * abs(x))), u * g.uniform(3.6, 7.5), seed * 59 + i * 40 + j, sway=.012, n=12))
+        u1, _, T, _ = lily.place(i + (0 if big else 50), c, E, D, o, lod)                                                          # 只留挨着这朵花的
+        if ch: out.put(only(mesh(ch, .024 if big else (.0115 if main else .010), 3.2 if big else 1.7), u1.arrays()[0] @ T[:3, :3].T + T[:3, 3], max(.04, .035 * D)))
     return out
 
 
@@ -118,7 +130,7 @@ def fringe(P, O, u, drop, seed=0, gap=1.5):
     g = rng(seed * 17 + 3); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; at = lambda x, Q: np.stack([np.interp(x, s, Q[:, i]) for i in range(3)], -1); ch = []; x = g.uniform(.1, gap) * u
     def strand(y, L, r, sd): y = float(np.clip(y, 0, s[-1])); q, o = at(y, P), unit(at(y, O)); v = np.linspace(0, 1, 14); X = q + o * u * (.040 + r / u * .0022 + .016 * noise1(v * 3, sd))[:, None] - UP * (L * v)[:, None] + np.cross(UP, o) * (u * .035 * noise1(v * 2.2, sd + 7) * v)[:, None]; b = g.uniform(.95, 1.30); ch.append((X, r * np.interp(v, [0, .10, .35, .75, .92, 1], [1.7, 1.25, .95, .70, .82 * b, .70 * b]) * (1 + .10 * noise1(v * 6, sd + 3)), None, None))
     while x < s[-1] - .2 * u:
-        half = u * float(g.choice([.10, .16, .24, .34, .5, .75])) * g.uniform(.8, 1.2); L0 = drop * (g.uniform(.22, .7) if g.random() < .55 else g.uniform(.7, 1.10)); e = np.clip(np.linspace(x - half * 1.1, x + half * 1.1, max(7, int(half / u * 26))), 0, s[-1]); q, o = at(e, P), unit(at(e, O)); hump = np.sin(np.linspace(.12, math.pi - .12, len(e))) ** .6; ch.append((q - o * u * .16 + UP * u * .02, u * 17 * hump, u * 5.5 * hump, o)); ch.append((q + o * u * .02 - UP * u * (.03 + .05 * hump * (1 + noise1(e / u * 5, seed + 5)))[:, None], u * (5.4 + 2.2 * noise1(e / u * 6, seed + 9)) * hump + 1, None, None))
+        half = u * float(g.choice([.10, .16, .24, .34, .5, .75])) * g.uniform(.8, 1.2); x = min(max(x, half * 1.12), s[-1] - half * 1.12); L0 = drop * (g.uniform(.22, .7) if g.random() < .55 else g.uniform(.7, 1.10)); e = np.clip(np.linspace(x - half * 1.1, x + half * 1.1, max(7, int(half / u * 26))), 0, s[-1]); q, o = at(e, P), unit(at(e, O)); hump = np.sin(np.linspace(.12, math.pi - .12, len(e))) ** .6; ch.append((q - o * u * .16 + UP * u * .02, u * 17 * hump, u * 5.5 * hump, o)); ch.append((q + o * u * .02 - UP * u * (.03 + .05 * hump * (1 + noise1(e / u * 5, seed + 5)))[:, None], u * (5.4 + 2.2 * noise1(e / u * 6, seed + 9)) * hump + 1, None, None))
         for i in range(1 + int(half / u > .3) + int(half / u > .6)): y = x + half * g.uniform(-.65, .65); strand(y, L0 * g.uniform(.75, 1.0), u * g.uniform(6.0, 9.5), seed * 13 + i + int(x * 100))                                            # 主的
         y = x - half
         while y < x + half: f = (y - x) / half; strand(y, L0 * max(.10, (1 - .6 * f * f) * g.choice([.18, .3, .45, .7, .95], p=[.22, .26, .24, .18, .10]) * g.uniform(.8, 1.25)), u * float(np.clip(3.6 * math.exp(g.normal(0, .42)), 1.9, 8)), seed * 19 + int(y * 1000)); y += u * float(np.clip(.105 * math.exp(g.normal(0, .5)), .04, .30))
@@ -138,7 +150,7 @@ def bed(name, seed=0):
     for i in range(130 if big else 105):                                                                                    # 坛沿里侧堆起来的一圈，高高低低
         a = g.uniform(0, math.tau); q = r * (g.uniform(.90, 1.04) if big else g.uniform(.88, 1.06)); lift = max(0, noise1(np.array([a * 2.1]), seed + 5)[0]); blob(A(c[0] + q * math.cos(a), c[1] + q * math.sin(a), h + u * (.02 + .20 * lift * g.random())), a + math.pi / 2 + g.normal(0, .5), u * g.uniform(.05, .34), u * g.uniform(12, 26), g.uniform(.40, .70))
     e = np.linspace(0, math.tau, 60); ch += [((np.c_[c[0] + (r + .05) * np.cos(e), c[1] + (r + .05) * np.sin(e), 0 * e + h + .01]), u * 22, u * 5, np.c_[np.cos(e), np.sin(e), 0 * e])]
-    out = M().put(mesh(ch, .030 if big else .015, 8.5 if big else 5.0)); s = h / 2.45; R = r + .39 * s; e = np.linspace(0, math.tau, 240 if big else 160); P = np.c_[c[0] + R * np.cos(e), c[1] + R * np.sin(e), 0 * e + h - .06 * s]; O = np.c_[np.cos(e), np.sin(e), 0 * e]
+    out = M().put(only(mesh(ch, .030 if big else .015, 8.5 if big else 5.0), crumb=.45 * u)); s = h / 2.45; R = r + .39 * s; e = np.linspace(0, math.tau, 240 if big else 160); P = np.c_[c[0] + R * np.cos(e), c[1] + R * np.sin(e), 0 * e + h - .06 * s]; O = np.c_[np.cos(e), np.sin(e), 0 * e]
     for a, b in zip(range(0, len(P), 40), range(41, len(P) + 41, 40)): out.put(mesh(fringe(P[a:b], O[a:b], u, h * (.72 if big else .92), seed + a, 1.0 if big else .62), .022 if big else .011, 2.8 if big else 1.6))
     return out
 

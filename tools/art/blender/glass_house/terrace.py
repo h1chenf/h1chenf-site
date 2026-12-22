@@ -81,7 +81,7 @@ def panel():
 
 def finial(s=1.0):
     """矮墙柱头上的顶花：座、六根弯骨围成一只笼，顶上一朵没点的焰。原点在底，高约 0.95 米。"""
-    m = M(); m.put(lathe([(.17, 0), (.17, .05), (.09, .10), (.075, .17), (.15, .24), (.17, .27), (.17, .31), (.10, .35)], 12)); m.put(lathe([(.03, .30), (.045, .40), (.03, .52)], 8))
+    m = M(); m.put(lathe([(.17, 0), (.17, .05), (.09, .10), (.075, .17), (.15, .24), (.17, .27), (.17, .31), (.10, .35), (0, .36)], 12)); m.put(lathe([(.05, .34), (.045, .40), (.03, .52)], 8))
     for i in range(6): a = math.tau * i / 6; P = curve(A((.09, .33), (.20, .42), (.21, .52), (.10, .61)), 8); m.put(tube(np.c_[P[:, 0] * math.cos(a), P[:, 0] * math.sin(a), P[:, 1]], .022, 5, up=(math.sin(a), -math.cos(a), 0)))
     m.put(lathe([(.10, .58), (.19, .62), (.20, .66), (.12, .70), (.05, .72), (.085, .77), (.095, .83), (.065, .90), (.025, .98), (0, 1.05)], 12)); return M().put(m, k.move((0, 0, 0), s))
 
@@ -133,6 +133,7 @@ def parts():
     P = {}; a, b = stations(); segs = a + b; F = [p.frame(pos(x), pos(y), ML) for x, y in segs]; back = [f for f, (x, y) in zip(F, segs)]
     split = lambda x0, x1, n: [p.frame(A(a, 2.4), A(b, 2.4), ML) for a, b in zip(np.linspace(x0, x1, n + 1)[:-1], np.linspace(x0, x1, n + 1)[1:])]                                                # 台地最前头的断面，也做成一样的龛和矮墙
     w, d = niche(); P['台地_龛'] = Part('台地', [(w, '白石'), (d, '龛底')], back + split(-15.79, p.EL, 2) + split(p.ER, 15.20, 1)); P['台地_矮墙板'] = Part('台地', [(panel(), '白铁')], F + split(-16.35, p.EL, 2) + split(p.ER, 15.78, 2))
+    c = outer(0.0, .06); z = LOW * RISE; plinth = M().put(lathe([(.52, 0), (.52, z - .13), (.49, z - .10), (.49, z - .05), (.45, z), (.45, z + .012), (0, z + .012)], 8, math.pi / 8), k.move((c[0], c[1] - .30, 0)))          # 扶手起头那根柱子的墩：从地面一直顶到柱脚，柱子不悬在台阶外头
     P['台地_圆墩'] = Part('台地', [(drum(.70), '白石')], [here(*q) for q in (HEAD, TAIL)])
     m = M(); s0, s1 = a[0][0], S[-1]; y1 = b[0][0]
     for i in range(3): t = .46 * (3 - i); z0 = i * .16 - (.02 if i else .42); [m.put(ring_step(t, z0, (i + 1) * .16 - .003), k.move((*q, 0))) for q in (HEAD, TAIL)]; runs(m, s0, s1, [(-.1, z0), (t - .02, z0), (t - .02, (i + 1) * .16 - .04), (t, (i + 1) * .16 - .03), (t, (i + 1) * .16 - .008), (t - .01, (i + 1) * .16), (-.1, (i + 1) * .16)])
@@ -144,8 +145,8 @@ def parts():
     q = [x for x, _ in a] + [a[-1][1]] + [x for x, _ in b][::2] + [b[-1][1]]; at = []
     for s in q: t = unit(pos(min(S[-1], s + .2)) - pos(max(0, s - .2))); at.append(here(*pos(s), p.ZT, math.atan2(t[1], t[0])))
     at += [here(x, 2.4, p.ZT) for x in (-14.50, 14.34)]; P['台地_矮墙柱'] = Part('台地', [(newel(), '白石')], at); fin = [T @ here(0, 0, 1.15) for T in at]
-    st, wall, pan = stair(); P['阶梯_台阶'] = Part('台地', [(st, '台阶')]); P['阶梯_扶手墙'] = Part('台地', [(wall, '白石')]); P['阶梯_镂花板'] = Part('台地', [(pan, '白铁')])
-    c = outer(0.0, .06); foot = here(c[0], c[1] - .30, LOW * RISE, 0, (1.12, 1.12, 1.22)); P['阶梯_柱'] = Part('台地', [(newel(), '白石')], [foot]); fin.append(here(c[0], c[1] - .30, LOW * RISE + 1.15 * 1.22, 0, 1.12)); P['顶花'] = Part('台地', [(finial(), '白铁')], fin)
+    st, wall, pan = stair(); P['阶梯_台阶'] = Part('台地', [(st, '台阶')]); P['阶梯_扶手墙'] = Part('台地', [(wall.put(plinth), '白石')]); P['阶梯_镂花板'] = Part('台地', [(pan, '白铁')])
+    foot = here(c[0], c[1] - .30, LOW * RISE, 0, (1.12, 1.12, 1.22)); P['阶梯_柱'] = Part('台地', [(newel(), '白石')], [foot]); fin.append(here(c[0], c[1] - .30, LOW * RISE + 1.15 * 1.22, 0, 1.12)); P['顶花'] = Part('台地', [(finial(), '白铁')], fin)
     P['阶梯_里墩'] = Part('台地', [(drum(.68, 3.42), '白石')], [here(p.EL, 8.06)])                                                          # 阶梯绕着它往上转，每一级的里头都插进它身子里
     # 台面
     out = [p.walls()[0][0] + A(-p.AISLE - .6, -1.6)] + [p.SIDE[-1][0] + A(-p.AISLE - .5, -1.0)] + [p.at(x, p.RG + .5)[:2] for x in p.PIER] + [p.SIDE[1][0] + A(p.AISLE + .5, -1.0), p.SIDE[1][1] + A(p.AISLE + .6, -1.6)]; edge = Path - 0.0; poly = np.vstack([edge, np.array(out)[::-1]]); V, T = k.tri2d(poly); u, v, w = V[T[:, 0]], V[T[:, 1]], V[T[:, 2]]; s = (v[:, 0] - u[:, 0]) * (w[:, 1] - u[:, 1]) - (v[:, 1] - u[:, 1]) * (w[:, 0] - u[:, 0])

@@ -185,9 +185,14 @@ def dome_bay():
 
 
 def shatter(g, big):
-    """一块碎玻璃：中间一个带尖角的豁口，边上还插着碎片。返回单位方格里的 (点, 三角)。big 豁口多大（0 到 1）。"""
-    n = int(g.integers(8, 14)); a = np.sort((np.arange(n) + g.uniform(-.35, .35, n)) * math.tau / n); c = .5 + g.uniform(-.14, .14, 2) * (1 - big); r = (.16 + .46 * big) * g.uniform(.55, 1.25, n) * np.where(np.arange(n) % 2, .62, 1.15); H = np.clip(c + r[:, None] * np.c_[np.cos(a), np.sin(a)], .025, .975); O = resample(A([0, 0], [1, 0], [1, 1], [0, 1]), .25)
-    keep = np.r_[True, np.linalg.norm(np.diff(H, axis=0), axis=1) > .02]; return k.tri2d(O, [H[keep]])
+    """一块碎玻璃，返回单位方格里的 (点, 三角)。big 碎得多厉害（0 到 1）：轻的当中一个不规则的洞；重的只剩几片尖的插在铁棂上，尖头朝着当中。"""
+    if big < .42:
+        n = int(g.integers(6, 10)); a = np.sort((np.arange(n) + g.uniform(-.38, .38, n)) * math.tau / n); c = .5 + g.uniform(-.2, .2, 2); r = g.uniform(.12, .26) * g.uniform(.45, 1.5, n); H = np.clip(c + r[:, None] * np.c_[np.cos(a), np.sin(a)], .03, .97); O = resample(A([0, 0], [1, 0], [1, 1], [0, 1]), .25); return k.tri2d(O, [H[np.r_[True, np.linalg.norm(np.diff(H, axis=0), axis=1) > .02]]])
+    side = lambda u: (lambda q, t: A([t, 0], [1, t], [1 - t, 1], [0, 1 - t])[q])(int(u % 4), u % 1); n = int(g.integers(5, 9)); e = np.sort((np.arange(n) + g.uniform(-.36, .36, n)) * 4 / n); c = .5 + g.uniform(-.16, .16, 2); V, T = [], []
+    for u0, u1 in zip(e, np.r_[e[1:], e[0] + 4]):
+        if g.random() < .30 * big: continue
+        u1 = u0 + (u1 - u0) * g.uniform(.72, 1.0); L = [side(u0), *[side(q) for q in range(math.ceil(u0 + 1e-6), math.ceil(u1 - 1e-6))], side(u1)]; m = side(g.uniform(u0 + .2 * (u1 - u0), u1 - .2 * (u1 - u0))); tip = m + (c - m) * float(np.clip(g.normal(.95 - .45 * big, .20), .18, .96)); b = len(V); V += [tip, *L]; T += [[b, b + 1 + q, b + 2 + q] for q in range(len(L) - 1)]
+    return (np.array(V), np.array(T)) if T else (A([0, 0], [.2, 0], [0, .3]), np.array([[0, 1, 2]]))
 
 
 def dome_glass(seed=5):
@@ -201,7 +206,7 @@ def dome_glass(seed=5):
                 if f > .13 + .16 * (x - .5) or x < .030: V, T = shatter(g, float(np.clip(f * 1.5, .1, 1))); gl.add(pt(a0 + (a1 - a0) * V[:, 0], j + V[:, 1]), T, .92); continue
                 u, v = np.linspace(0, 1, 5 if cols[j] == 3 else 4), np.linspace(0, 1, 4); U, W = np.meshgrid(u, v); e = np.minimum(np.minimum(U, 1 - U), np.minimum(W, 1 - W)); gl.put(k.grid(pt(a0 + (a1 - a0) * U, j + W), np.where(e < .01, min(1, c + .22), c).ravel()))
     for a, s, w in HOLES[:3] + HOLES[6:]:                                                                                    # 豁口边上断了、往下耷拉的细棂
-        for _ in range(4): b = math.radians(a) + g.normal(0, .55) * w / np.interp(s * 4, np.arange(len(Q)), Q[:, 0]); t = s + g.normal(0, .5) * w * ROWS / L; o = pt(b, min(ROWS - .5, max(.5, t))); d = unit(o * [1, 1, 0]); n = 9; q = np.linspace(0, 1, n)[:, None]; ln = g.uniform(.5, 1.3); fe.put(tube(o - d * .10 * q + A(0, 0, -1) * ln * q ** 1.2 - d * g.uniform(.05, .5) * q ** 2.2, np.linspace(.026, .018, n), 5))
+        for _ in range(4): b = math.radians(a) + g.normal(0, .55) * w / np.interp(s * 4, np.arange(len(Q)), Q[:, 0]); t = s + g.normal(0, .5) * w * ROWS / L; o = pt(b, float(np.clip(round(t), 1, ROWS - 1))); d = unit(o * [1, 1, 0]); n = 9; q = np.linspace(0, 1, n)[:, None]; ln = g.uniform(.5, 1.3); fe.put(tube(o - d * .10 * q + A(0, 0, -1) * ln * q ** 1.2 - d * g.uniform(.05, .5) * q ** 2.2, np.linspace(.026, .018, n), 5))
     return gl, fe
 
 
@@ -293,8 +298,8 @@ def floor(seed=3):
         for i in range(20):
             x0, y0 = X0 + i * SLAB, -12 + j * SLAB; c = A(x0 + SLAB / 2, y0 + SLAB / 2); q = c + np.array([[u, v] for u in (-1, 0, 1) for v in (-1, 0, 1)]) * SLAB / 2
             if not inside.contains_points(q).any(): continue
-            e = .0045; near = c[1] < 12; m = box((x0 + e, y0 + e, -.08), (x0 + SLAB - e, y0 + SLAB - e, 0), .012 if near else 0, 2); V = m.arrays()[0].copy(); r = g.normal(0, .0007, 2); top = V[:, 2] > -.03; V[top, 2] += (V[top, :2] - c) @ r + g.uniform(-.0010, .0004); m.V = [V]; a.put(m, c=1 + float(np.clip(g.normal(0, .035), -.08, .06)))
-    bed.put(box((-16.5, 1.2, -.20), (16.5, 43.2, -.055))); bed.put(box((p.EL - .55, -12.05, -.20), (p.ER + .55, 1.3, -.055)))
+            e = .0045; near = c[1] < 12; m = box((x0 + e, y0 + e, -.08), (x0 + SLAB - e, y0 + SLAB - e, 0), .007 if near else 0, 2); V = m.arrays()[0].copy(); r = g.normal(0, .0007, 2); top = V[:, 2] > -.03; V[top, 2] += (V[top, :2] - c) @ r + g.uniform(-.0010, .0004); m.V = [V]; a.put(m, c=1 + float(np.clip(g.normal(0, .035), -.08, .06)))
+    bed.put(box((-16.5, 1.2, -.20), (16.5, 43.2, -.014))); bed.put(box((p.EL - .55, -12.05, -.20), (p.ER + .55, 1.2, -.014)))          # 缝做浅：深了，顺着镜头的那一道会黑成一条线
     kerb = sweep(A([p.EL - .62, 1.1, -.02], [p.EL - .62, -12.12, -.02], [p.ER + .62, -12.12, -.02], [p.ER + .62, 1.1, -.02]), [(-.16, -.5), (.16, -.5), (.16, .06), (.12, .10), (-.12, .10), (-.16, .06)], up=(0, 0, 1)); return a, bed, kerb
 
 
@@ -311,9 +316,9 @@ def inlay():
 def debris(seed=7):
     """穹顶掉下来的碎琉璃：躺在地砖上，平的、尖的，越靠近豁口底下越密。"""
     g = rng(seed); gl = M(); E = Path(p.terrace())
-    for x, y, r, n in ((-8.2, 19.6, 2.4, 26), (-3.2, 16.8, 2.2, 18), (3.6, 17.6, 2.0, 16), (9.2, 21.5, 1.8, 12), (-6.6, 10.2, 1.8, 10), (2.0, 11.8, 1.6, 8)):
+    for x, y, r, n in ((-8.2, 19.6, 2.4, 15), (-3.2, 16.8, 2.2, 9), (3.6, 17.6, 2.0, 8), (9.2, 21.5, 1.8, 8), (-6.6, 10.2, 1.8, 6), (2.0, 11.8, 1.6, 5)):
         for _ in range(n):
-            q = A(x, y) + g.normal(0, r * .5, 2); s = float(np.clip(.16 * math.exp(g.normal(0, .55)), .05, .55)); m = int(g.integers(3, 6)); a = np.sort(g.uniform(0, math.tau, m) * .5 + np.arange(m) * math.tau / m * .5 + np.arange(m) * .9)[:m]; a = np.arange(m) * math.tau / m + g.uniform(-.5, .5, m); L = np.c_[np.cos(a), np.sin(a)] * (s * g.uniform(.45, 1.1, m))[:, None]
+            q = A(x, y) + g.normal(0, r * .5, 2); s = float(np.clip(.24 * math.exp(g.normal(0, .45)), .12, .60)); m = int(g.integers(3, 6)); a = np.sort(g.uniform(0, math.tau, m) * .5 + np.arange(m) * math.tau / m * .5 + np.arange(m) * .9)[:m]; a = np.arange(m) * math.tau / m + g.uniform(-.5, .5, m); L = np.c_[np.cos(a), np.sin(a)] * (s * g.uniform(.45, 1.1, m))[:, None]
             if np.hypot(*(q - [-1, 27.5])) < 7 or not E.contains_point(q): continue
             tl = g.normal(0, .05, 2); t = .012; V = np.vstack([np.c_[L, np.full(m, t)], np.c_[L, np.zeros(m)]]); V[:, 2] += V[:, :2] @ tl; V[:, 2] += .004 - V[:, 2].min(); i = np.arange(m); j = (i + 1) % m; gl.add(V + [*q, 0], np.stack([i + m, j + m, j, i], 1), .95); gl.T.append(np.array([[0, u, u + 1] for u in range(1, m - 1)]) + gl.n - 2 * m)
     return gl
@@ -343,4 +348,4 @@ def parts():
     x0, x1 = p.SIDE[-1][1][0], p.SIDE[1][1][0]; X = np.linspace(x1, x0, 4); L = [p.frame(A(a, 4.0), A(b, 4.0), p.BAYW) for a, b in [*zip(X[:-1], X[1:]), *zip(X[1:], X[:-1])]]; L = [L[i] for i in (0, 3, 2, 1, 4, 5)]      # 前墙和敞开的五面，里外两面都看得见
     m, f = band(); P['檐前_线脚'] = Part('墙', [(m, '白石')], L); P['檐前_花板'] = Part('墙', [(f, '白铁')], L);
     m, gl = porch(); P['前厅顶_骨'] = Part('前拱', [(m, '白铁')]); P['前厅顶_玻璃'] = Part('玻璃', [(gl, '玻璃')]); st, ir = ring_front(); P['圆环过梁_石'] = Part('前拱', [(st, '白石')], openF); P['圆环过梁_花板'] = Part('前拱', [(ir, '白铁')], openF); P['圆环_吊花'] = Part('前拱', [(boss(), '白石')], [here(*p.at((i + .5) * p.STEP, p.R)[:2], 0, -(i + .5) * p.STEP) for i in range(6, 10)])
-    a, bed, kerb = floor(); P['地砖'] = Part('地面', [(a, '地砖')]); P['地面_底'] = Part('地面', [(bed, '暗缝')]); P['地面_边'] = Part('地面', [(kerb, '白石')]); P['地面_嵌线'] = Part('地面', [(inlay(), '银')], [here(-1, 27.5)]); P['碎琉璃'] = Part('地面', [(debris(), '碎玻璃')]); return P
+    a, bed, kerb = floor(); P['地砖'] = Part('地面', [(a, '地砖')]); P['地面_底'] = Part('地面', [(bed, '暗缝')]); P['地面_边'] = Part('地面', [(kerb, '白石')]); P['地面_嵌线'] = Part('地面', [(inlay(), '嵌银')], [here(-1, 27.5)]); P['碎琉璃'] = Part('地面', [(debris(), '碎玻璃')]); return P

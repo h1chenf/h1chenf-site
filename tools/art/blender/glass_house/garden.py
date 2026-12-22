@@ -63,15 +63,21 @@ def cord(P, r, lobes=3, turns=4.0, amp=.17, sides=None, closed=False, seed=0):
 def frames(P): P = np.asarray(P, float); T = tangents(P); U = transport(T, np.cross(T[0], [0, 1, .2])); return T, U, np.cross(T, U)
 
 
-def rope(P, R, n, turns=.5, seed=0, sides=7, core=.62, loose=0.0, fine=0, fall=.55, twist=0.0):
-    """一束拧着的芯：沿 P 走 n 股粗的，缝里再嵌 fine 股细的；半径 R 是整束的粗细。loose：根部散开多少，fall：往上走多远收拢。twist：粗的每米自己拧几圈，0 就是光滑的圆股。"""
+def rope(P, R, n, turns=.5, seed=0, sides=7, core=.62, loose=0.0, fine=0, fall=.55, twist=0.0, split=0.0):
+    """一束拧着的芯：沿 P 走 n 股粗的，缝里再嵌 fine 股细的；半径 R 是整束的粗细。loose：根部散开多少，fall：往上走多远收拢。twist：粗的每米自己拧几圈，0 就是光滑的圆股。split：比这还粗的股（米）再拆成七根细芯拧在一起，细股也不许粗过它，不然树根像一条条光溜溜的腿。"""
     g = rng(seed); m = M(); P = np.asarray(P, float); T, U, W = frames(P); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; L = s[-1]; R = np.asarray(R, float); m0 = float(R.max())
     if core: m.put(tube(P, R * core, 8, up=(0, 1, 0)))
-    def strand(i, th, rho, r, sd, lobes=0): c = P + (rho * np.cos(th))[:, None] * U + (rho * np.sin(th))[:, None] * W; m.put(cord(c, r, lobes, twist * L * g.choice([-1, 1]), .26, lobes * 5, seed=i) if lobes else tube(c, r, sd, up=(0, 1, 0)))
+    def strand(i, th, rho, r, sd, lobes=0):
+        c = P + (rho * np.cos(th))[:, None] * U + (rho * np.sin(th))[:, None] * W
+        if not lobes: m.put(tube(c, r, sd, up=(0, 1, 0))); return
+        way = g.choice([-1, 1])
+        if not split or r.max() < split: m.put(cord(c, r, lobes, twist * L * way, .26, lobes * 5, seed=i)); return
+        t, a, b = frames(c); m.put(tube(c, r * .5, 6, up=(0, 1, 0)))
+        for j in range(7): ph = math.tau * (j + g.uniform(-.2, .2)) / 7 + way * math.tau * .16 * s / max(r.max(), .1) * .4 + .5 * noise1(s / m0 * .9, seed * 23 + i * 7 + j); q = r * (.64 + .10 * noise1(s / m0 * 1.3 + 3, seed * 29 + i * 7 + j)); m.put(cord(c + (q * np.cos(ph))[:, None] * a + (q * np.sin(ph))[:, None] * b, r * .43 * g.uniform(.82, 1.18), 3, twist * L * 1.5 * way, .24, 12, seed=j))
     for i in range(n):
         th = math.tau * (i + g.uniform(-.25, .25)) / n + math.tau * turns * s / L + .55 * noise1(s / m0 * .55, seed * 7 + i); rho = R * (.66 + .16 * noise1(s / m0 * .8 + 9, seed * 3 + i) + loose * np.exp(-s / (m0 * fall))); strand(i, th, rho, R * min(.50, .92 * math.sin(math.pi / max(n, 3)) * g.uniform(.70, 1.25)) * (1 + .22 * noise1(s / m0 * 1.7, seed * 11 + i)), sides, int(g.integers(4, 7)) if twist else 0)
     for i in range(fine):                                                                                                    # 细股拧得更急，浮在粗股上头
-        th = math.tau * (i + g.uniform(-.4, .4)) / fine + math.tau * turns * g.uniform(.6, 2.2) * s / L + .8 * noise1(s / m0 * .8, seed * 13 + i); rho = R * (.90 + .13 * noise1(s / m0 * 1.1 + 5, seed * 17 + i) + loose * np.exp(-s / (m0 * fall))); strand(i, th, rho, R * g.uniform(.05, .15) * (1 + .3 * noise1(s / m0 * 2.1, seed * 19 + i)), 6)
+        th = math.tau * (i + g.uniform(-.4, .4)) / fine + math.tau * turns * g.uniform(.6, 2.2) * s / L + .8 * noise1(s / m0 * .8, seed * 13 + i); rho = R * (.90 + .13 * noise1(s / m0 * 1.1 + 5, seed * 17 + i) + loose * np.exp(-s / (m0 * fall))); strand(i, th, rho, np.minimum(R * g.uniform(.05, .15), split * g.uniform(.35, .75) if split else 9) * (1 + .3 * noise1(s / m0 * 2.1, seed * 19 + i)), 6)
     return m
 
 
@@ -128,9 +134,9 @@ def tree(name):
     m = M(); tips = []; g = rng(5 if name == '中' else 6); big = name == '中'; u = 1.0 if big else .56
     for i, (P, R, n) in enumerate(bones(name)):
         L = np.linalg.norm(np.diff(P, axis=0), axis=1).sum(); D = curve(P, step=(.16 if big else .075)); s0 = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; s1 = np.r_[0, np.cumsum(np.linalg.norm(np.diff(D, axis=0), axis=1))]; RD = np.interp(s1 / s1[-1], s0 / s0[-1], R)
-        if i == 0: m.put(rope(D, RD, n + 2, .55, 1, 12, .56, .42, 70, 1.15, .55 / u)); [m.put(wrap(D, RD, q, g.uniform(4, 7), .030 * u, i * 10 + j)) for j, q in enumerate((.43, .62, .80))]
+        if i == 0: m.put(rope(D, RD, n + 2, .55, 1, 12, .56, .42, 90, 1.15, .55 / u, .15 * u)); [m.put(wrap(D, RD, q, g.uniform(4, 7), .030 * u, i * 10 + j)) for j, q in enumerate((.43, .62, .80))]
         elif n > 1:
-            m.put(rope(D, RD, max(3, n), g.uniform(.4, 1.1) * g.choice([-1, 1]), 10 + i, 7, .66, 0, 5 + 2 * n, .55, .8 / u)); r1 = .30 * RD.max()
+            m.put(rope(D, RD, max(3, n), g.uniform(.4, 1.1) * g.choice([-1, 1]), 10 + i, 7, .66, 0, 5 + 2 * n, .55, .8 / u, .15 * u)); r1 = .30 * RD.max()
             if L > 2.2 * u and n > 2: m.put(wrap(D, RD, g.uniform(.34, .62), g.uniform(3, 6), max(.012, min(.026 * u, r1)), 200 + i))
         else: m.put(tube(P, R, 7, up=(0, 1, 0)))
         T = tangents(P)
@@ -138,9 +144,9 @@ def tree(name):
         if i: twig(P[-1], T[-1], (1.0 if big else .55), R[-1], 900 + i, m, tips, 1 if big else 2)
         if i and n > 2:                                                                                                      # 折断的茬子：一小截，断口上露着芯
             for j in range(g.integers(0, 3)): q = int(g.uniform(.25, .75) * len(P)); d = unit(np.cross(T[q], g.normal(0, 1, 3)) + T[q] * .4); r = R[q] * g.uniform(.26, .42); X = np.stack([P[q], P[q] + d * R[q] * 1.1, P[q] + d * (R[q] * 1.3 + r * g.uniform(1.2, 3.0))]); X = curve(X, 7); m.put(rope(X, r * np.linspace(1.15, .82, 7), 4, .3, 500 + i * 5 + j, 6, .7, 0, 4))
-    P, R, _ = bones(name)[0]; h = (BIG if big else SML)['h']; i = int(np.argmin(np.abs(P[:, 2] - h))); c = A(*P[i, :2], h); R = R[i:]; n = 23                                                                              # 露出来的根
+    P, R, _ = bones(name)[0]; h = (BIG if big else SML)['h']; i = int(np.argmin(np.abs(P[:, 2] - h))); c = A(*P[i, :2], h); R = R[i:]; n = 30                                                                              # 露出来的根
     for i in range(n):
-        a = math.tau * (i + g.uniform(-.3, .3)) / n; L = R[0] * g.uniform(1.15, 1.85); e = A(math.cos(a), math.sin(a), 0); w = A(-e[1], e[0], 0) * R[0] * g.uniform(-.25, .25); X = curve(np.stack([c + e * R[0] * .20 + [0, 0, R[0] * g.uniform(1.2, 2.1)], c + e * R[0] * .62 + [0, 0, R[0] * .72], c + e * R[0] * .90 + [0, 0, R[0] * .30], c + e * R[0] * 1.12 + w + [0, 0, R[0] * .05], c + e * L + w * 1.6 + [0, 0, -.22 * R[0]]]), 40); m.put(rope(X, R[0] * np.linspace(.20, .05, 40), 3, .8, 70 + i, 7, .6, 0, 5, .55, 1.4 / u))
+        a = math.tau * (i + g.uniform(-.3, .3)) / n; L = R[0] * g.uniform(1.15, 1.85); e = A(math.cos(a), math.sin(a), 0); w = A(-e[1], e[0], 0) * R[0] * g.uniform(-.25, .25); X = curve(np.stack([c + e * R[0] * .20 + [0, 0, R[0] * g.uniform(1.2, 2.1)], c + e * R[0] * .62 + [0, 0, R[0] * .72], c + e * R[0] * .90 + [0, 0, R[0] * .30], c + e * R[0] * 1.12 + w + [0, 0, R[0] * .05], c + e * L + w * 1.6 + [0, 0, -.22 * R[0]]]), 30); m.put(rope(X, R[0] * np.linspace(.17, .045, 30) * g.uniform(.75, 1.2), 6, .9, 70 + i, 6, .6, 0, 8, .55, 1.6 / u))
     return m, tips
 
 
@@ -163,7 +169,7 @@ def fallen(name):
     """掉下来的花瓣：坛面上几片，坛脚边几片，平躺着，边上还翘着。"""
     q = BIG if name == '中' else SML; big = name == '中'; g = rng(61 if big else 62); m = M()
     for i in range(16 if big else 14):
-        a = g.uniform(0, math.tau) if i % 3 else g.uniform(-2.4, -.8); on = i < 8; s = q['r'] * (g.uniform(.62, .96) if on else 1) + (0 if on else g.uniform(.75, 1.9)); o = A(q['c'][0] + s * math.cos(a), q['c'][1] + s * math.sin(a), (q['h'] + .10 * (1 if big else .56)) if on else .03); L = (1.0 if big else .52) * g.uniform(.6, 1.05); y = g.uniform(0, math.tau); f = -1 if g.random() < .35 else 1; X, *_ = lily.petal(L, L * g.uniform(.38, .50), 78, 104, .26, 900 + i, 20, 13, 10); T = k.move((0, 0, 0), 1, y, .10 * g.normal()); V = T(np.vstack(X.V)); m.put(X, lambda W, T=T, o=o, f=f, z=float(V[:, 2].min() if f > 0 else -V[:, 2].max()): T(W) * A(1, f, f) + o - A(0, 0, z))
+        a = g.uniform(0, math.tau) if i % 3 else g.uniform(-2.4, -.8); on = i < 8; s = q['r'] * (g.uniform(.62, .96) if on else 1) + (0 if on else g.uniform(.75, 1.9)); o = A(q['c'][0] + s * math.cos(a), q['c'][1] + s * math.sin(a), (q['h'] + .035 * (1 if big else .56)) if on else .03); L = (1.0 if big else .52) * g.uniform(.6, 1.05); y = g.uniform(0, math.tau); f = -1 if g.random() < .35 else 1; X, *_ = lily.petal(L, L * g.uniform(.38, .50), 78, 104, .26, 900 + i, 20, 13, 10); T = k.move((0, 0, 0), 1, y, .10 * g.normal()); V = T(np.vstack(X.V)); m.put(X, lambda W, T=T, o=o, f=f, z=float(V[:, 2].min() if f > 0 else -V[:, 2].max()): T(W) * A(1, f, f) + o - A(0, 0, z))
     return m
 
 

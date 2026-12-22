@@ -44,7 +44,8 @@ def scene(P):
     S.run(np.zeros((1, 3), np.float32), np.ones((1, 3), np.float32), query='DISTANCE'); return S
 
 
-def job(a): n, i = a; q = PARTS[n]; m, x = q.meshes[i]; V, F = tris(m); W = world(V, q.at[len(q.at) // 2] if q.at else None); return f'{n}|{i}', shade(RAY, W, normals(W, F), AMT.get(x, STONE))
+CHUNK = 120000                                 # 一件的点太多就切成几段分给几个进程，不然全在等最大的那一件
+def job(a): n, i, u = a; q = PARTS[n]; m, x = q.meshes[i]; V, F = tris(m); W = world(V, q.at[len(q.at) // 2] if q.at else None); N = normals(W, F); s = slice(u, u + CHUNK); return (n, i, u), shade(RAY, W[s], N[s], AMT.get(x, STONE))
 def key(m): return zlib.crc32(np.round(m.arrays()[0], 4).astype(np.float32).tobytes())
 
 
@@ -57,7 +58,8 @@ def run():
     K = {(n, i): key(m) for n, q in PARTS.items() for i, (m, x) in enumerate(q.meshes) if x not in SKIP and m.n}; J = [a for a, h in K.items() if f'{a[0]}|{a[1]}|{h}' not in old]; J.sort(key=lambda a: -PARTS[a[0]].meshes[a[1]][0].n)
     if J:
         RAY = scene(PARTS)
-        with mp.get_context('fork').Pool(4) as pool: new = dict(pool.imap_unordered(job, J, chunksize=1))
+        with mp.get_context('fork').Pool(4) as pool: got = dict(pool.imap_unordered(job, [(n, i, u) for n, i in J for u in range(0, PARTS[n].meshes[i][0].n, CHUNK)], chunksize=1))
+        new = {f'{n}|{i}': np.concatenate([got[n, i, u] for u in range(0, PARTS[n].meshes[i][0].n, CHUNK)]) for n, i in J}
         old = {s: v for s, v in old.items() if s in {f'{a[0]}|{a[1]}|{h}' for a, h in K.items()}} | {f'{n}|{K[tuple([n.split("|")[0], int(n.split("|")[1])])]}': v for n, v in new.items()}; np.savez(CACHE, **old)
     for (n, i), h in K.items(): m = PARTS[n].meshes[i][0]; m.C = [np.concatenate(m.C) * old[f'{n}|{i}|{h}']]
     tmp = f'{OUT}.{os.getpid()}'; pickle.dump(PARTS, open(tmp, 'wb'), 4); os.replace(tmp, OUT); print('深浅', len(J), '件重算', sum(PARTS[n].meshes[i][0].n for n, i in K), '点', round(time.time() - t, 1), 's', flush=True)

@@ -2,7 +2,7 @@
 用法：package.py 输出目录 [blend|glb]      默认两个都出，约两分钟
       package.py 查 某.glb 输出.png        把 glb 读回空场景，数一遍，换上同一套灯从主镜头出一张"""
 import faulthandler, math, os, sys; faulthandler.enable()
-import bpy
+import bpy, numpy as np
 import plan as p, kit as k, paint, stage_view as v, tone, view
 NAME, KIND = '白玻璃温室', '暗'
 
@@ -32,12 +32,26 @@ def scene(plain=False):
 def blend(path): scene(); bpy.data.orphans_purge(do_recursive=True); bpy.ops.wm.save_as_mainfile(filepath=path, compress=True)
 
 
+def thin(me):
+    """面太多的件抽掉一些：四万面以内不动，多出来的只留三分之一。远近都看不出差别，文件小一半。"""
+    n = int(np.sum(loops(me) - 2)); r = (4e4 + (n - 4e4) / 3) / n
+    if n <= 4e4: return n, n
+    s = bpy.context.scene; o = bpy.data.objects.new('减面', me); s.collection.objects.link(o); m = o.modifiers.new('减面', 'DECIMATE'); m.ratio = r; g = bpy.context.evaluated_depsgraph_get(); new = bpy.data.meshes.new_from_object(o.evaluated_get(g), preserve_all_data_layers=True, depsgraph=g); bpy.data.objects.remove(o); name = me.name
+    for q in [q for q in s.objects if q.data == me]: q.data = new
+    bpy.data.meshes.remove(me); new.name = name; return n, int(np.sum(loops(new) - 2))
+
+
+def loops(me): c = np.empty(len(me.polygons), np.int32); me.polygons.foreach_get('loop_total', c); return c
+
+
 def glb(path):
     """石纹和霜花出不去，用只有底色乘顶点色的材质，名字不变。"""
-    scene(plain=True)
+    scene(plain=True); n = np.array([thin(me) for me in list(bpy.data.meshes)]).sum(0); print('三角面（重复的件只算一份）', *n, flush=True)
     for me in bpy.data.meshes:
         a = me.color_attributes.get('tone')
-        if a: me.color_attributes.active_color = a; me.color_attributes.render_color_index = me.color_attributes.active_color_index
+        if not a: continue
+        me.color_attributes.active_color = a; me.color_attributes.render_color_index = me.color_attributes.active_color_index
+        if me.materials[0].name == '玻璃': c = np.empty(4 * len(a.data), np.float32); a.data.foreach_get('color', c); c = c.reshape(-1, 4); c[:, 3] = np.clip(.45 + .55 * c[:, 0] / k.TONE_K, 0, 1); c[:, :3] = k.TONE_K; a.data.foreach_set('color', c.ravel())      # 琉璃的厚薄改存在透明度里
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=False, export_apply=False, export_texcoords=False, export_tangents=False, export_animations=False, export_skins=False, export_morph=False, export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_cameras=False, export_lights=False)
 
 
