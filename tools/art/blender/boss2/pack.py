@@ -11,7 +11,7 @@ TOP=GZ-66.0                                     # 冠尖
 SC=3.5/TOP                                      # 参考图像素 → 米
 G={'身体':dict(size=4096,parts={'body':('身体',112000),'arm_L':('手臂_左',15000),'arm_R':('手臂_右',15000)}),
    '骨':dict(size=4096,parts={'crown':('骨冠',34000),'wing_L':('肩甲骨翼_左',30000),'wing_R':('肩甲骨翼_右',30000)}),
-   '蜡布':dict(size=2048,parts={'veil':('蜡面纱',26000),'cape_L':('披风_左',8000),'cape_R':('披风_右',8000),'tail_a':('飘带_一',1200),'tail_b':('飘带_二',1200)})}
+   '蜡布':dict(size=4096,along=.28,parts={'veil':('蜡面纱',26000),'cape_L':('披风_左',8000),'cape_R':('披风_右',8000),'tail_a':('飘带_一',1200),'tail_b':('飘带_二',1200)})}
 # 道具：props.py 里的名字、物件名、面数、每像素多少米、原点在图上的高度（长枪在握把，檐钩在绳口，蜡刺在地面）、在 .blend 里摆在哪
 PROPS={'长枪':('lance','垂坠针锤长枪',14000,.9*SC,(160,2.45)),'飞羽':('wing','飞羽',8000,1.0/952,(490,3.15)),'檐钩':('hook','檐钩',16000,1.6/1000,(4,3.95)),'蜡刺':('trap','地上蜡刺',26000,1.7/805,(840,5.4))}
 def tris(Q): return np.vstack([Q[:,[0,1,2]],Q[:,[0,2,3]]])
@@ -60,7 +60,8 @@ def bake(name,size=None):
     np.savez(W+name+'.npz',V=v2,F=F,UV=uv,N=n2,part=lp)
     T=tangents_of(v2,F,uv,n2); say('切线')
     s=Shot(np.stack([uv[:,0]*size,0*uv[:,0],uv[:,1]*size],1),np.c_[F,F[:,2]].astype(np.int32),W=size,H=size,cx=size/2,cz=size/2,scale=1.0,ss=1); pos=s.attr(v2).astype(np.float32); nl=unit(s.attr(n2)); tl=s.attr(T[:,:3]); tl=unit(tl-(tl*nl).sum(1,keepdims=True)*nl); sg=np.sign(s.attr(T[:,3])); say('贴图像素',len(pos))
-    tr=cKDTree(V[hi]); d,i=tr.query(pos,k=6,workers=4); I=hi[i]; say('找最近点',round(float(np.percentile(d[:,0],95)),2))
+    zs=np.array([1,1,g.get('along',1.)],np.float32); tr=cKDTree(V[hi]*zs); d,i=tr.query(pos*zs,k=6 if zs[2]==1 else 14,workers=4);      # along：竖着的蜡条和布褶顺着条子抹匀，沟底才不会一点一点地黑
+    I=hi[i]; say('找最近点',round(float(np.percentile(d[:,0],95)),2))
     ag=np.einsum('ijk,ik->ij',N[I],nl); w=np.exp(-(d/ .42)**2*.5)*np.clip(ag-.05,0,1)+1e-9*np.exp(-d); w/=w.sum(1,keepdims=True); w=w.astype(np.float32); mix=lambda X: np.einsum('ij,ijk->ik',w,X[I]) if X.ndim==2 else (w*X[I]).sum(1)
     np.savez(W+f'{name}_投影.npz',I=I.astype(np.int32),w=w,hit=s.hit)
     nh=unit(mix(N)); bt=np.cross(nl,tl)*sg[:,None]; nt=np.stack([(nh*tl).sum(1),(nh*bt).sum(1),np.clip((nh*nl).sum(1),.05,1)],1); nt=unit(nt)

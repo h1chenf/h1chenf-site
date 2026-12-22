@@ -24,6 +24,7 @@ def fields(S):
     J=dict(rad=(np.stack([dx/r*13,dy/r*13,dz/r*13+r/70],1),5),ver=(np.stack([x/2.6,y/2.6,z/34],1),6),big=(V/17,7),fine=(V/1.3,8),stp=(np.stack([x/1.5,y/2.5,z/90],1),9),weave=(np.stack([(x+y)/.9,z/5,(x-y)/.9],1),12),mid=(V/5.5,13))
     with ThreadPoolExecutor(4) as ex: fc=ex.submit(curv,V,Q,N); F={k:f.result().astype(np.float32) for k,f in [(k,ex.submit(noise3,*v)) for k,v in J.items()]}; F['c1'],F['c2']=fc.result()
     np.savez(fn,**F); return F
+PROP={'lance':(.80,.70,(1,1,1)),'wing':(.74,.82,(.99,1,1.03)),'hook':(.70,.68,(.95,1.0,1.09))}      # 道具：骨蜡的压亮系数，铁的压亮系数，骨蜡偏色
 def paint(S):
     V,Q,N,M,P,A=S; n=len(V); F=fields(S); z=V[:,2]; py=GZ-z; x,y=V[:,0],V[:,1]; ax=np.abs(x); c1,c2=F['c1'],F['c2']; big,fine,mid,ver=F['big'],F['fine'],F['mid'],F['ver']
     part=np.zeros(n,np.int8); names=[p[0] for p in P]
@@ -40,7 +41,7 @@ def paint(S):
     wax=mix(L_((226,216,204)),L_((194,178,162)),ramp(F['stp'],.42,.9)*.7); wax=mix(wax,wax*np.array([.84,.79,.72],np.float32),ramp(py,420,700)); wax=mix(wax,L_((247,243,236)),np.clip(edge*.8,0,.8)); wax=mix(wax,L_((120,101,84)),np.clip(groove*.85+cav*.70,0,.92))
     tr=is_('trap')      # 地上的蜡刺：一整滩新化开的蜡，奶白，根里和缝里是灰黑的烟灰
     if tr.any():
-        zz=z-(GZ-840); q=np.sqrt(((V[:,0]-10)/235)**2+((V[:,1]-40)/190)**2); ash=np.clip(cav*1.9+groove*.6,0,1)*(1-ramp(zz,90,240)*.7)+(1-ramp(q,.45,1.15))*(1-ramp(zz,30,75))*np.clip(fine*1.1-.05,0,1)*.85; w1=mix(mix(L_((194,189,174)),L_((221,216,202)),big*.6+edge*.4),L_((238,234,222)),ramp(zz,150,420)*.6+edge*.3); wax=np.where(tr[:,None],mix(w1,L_((58,58,62)),np.clip(ash,0,.92)),wax).astype(np.float32)
+        zz=z-(GZ-840); q=np.sqrt(((V[:,0]-10)/235)**2+((V[:,1]-40)/190)**2); ash=np.clip(cav*.95+groove*.45,0,1)*(1-ramp(zz,90,240)*.7)*.75+(1-ramp(q,.45,1.15))*(1-ramp(zz,30,75))*np.clip(fine*1.1-.05,0,1)*.85; w1=mix(mix(L_((194,189,174)),L_((221,216,202)),big*.6+edge*.4),L_((238,234,222)),ramp(zz,150,420)*.6+edge*.3); wax=np.where(tr[:,None],mix(mix(w1,L_((150,142,124)),np.clip(cav*.8,0,.5)),L_((66,65,66)),np.clip(ash,0,.90)),wax).astype(np.float32)
     # 铁片和黑甲：棱上磨亮，面上有一块块不匀的灰
     steel=mix(L_((36,35,37)),L_((66,63,61)),ramp(big,.25,.8)*.6+ramp(mid,.55,1)*.4); steel=mix(steel,L_((150,144,136)),np.clip(edge*.70,0,.75)); steel=mix(steel,L_((15,15,17)),np.clip(groove*.7+cav*.85,0,.95))
     dark=mix(L_((25,25,28)),L_((40,40,43)),ramp(big,.2,.85)*.7+ramp(st,.55,.95)*.3); dark=mix(dark,L_((92,90,89)),np.clip(edge*.60,0,.6)); dark=mix(dark,L_((10,10,12)),np.clip(groove*.7+cav*.85,0,.95))
@@ -48,8 +49,11 @@ def paint(S):
     hole=np.broadcast_to(L_((13,12,13)),(n,3))
     for k,(c,ro,sp_,wr) in {0:(dark,.62,.10,0),1:(steel,.50,.13,0),2:(bone,.58,.10,.25),3:(dark,.7,.1,0),4:(hole,.9,.02,0),5:(wax,.44,.16,.40),6:(cloth,.88,.03,.10)}.items(): m=M[:,k]; C+=c*m[:,None]; R+=ro*m; K+=sp_*m; W+=wr*m
     if M.shape[1]>7:      # 图上那一处有多亮，就把固有色往那边拉一半：骨缝更深、磨亮的地方更亮
-        T=M[:,7]; k=T>1e-4; Y=C@np.array([.2126,.7152,.0722],np.float32); tg=np.clip(np.where(T<=.04045,T/12.92,((np.maximum(T,0)+.055)/1.055)**2.4),.004,.9); mt=np.interp(T,[.14,.24,.40,.62],[2.1,1.55,1.0,.62]); gn=1.15*(M[:,2]+M[:,5]+M[:,6])+mt*(M[:,0]+M[:,1]+M[:,3])+1.15*M[:,4]; gn=gn*np.where(is_('lance','wing','hook'),.82,1); q=np.where(k,np.clip(tg/np.maximum(Y*np.maximum(gn,.6),.004),.10,3.2+7*(M[:,0]+M[:,1]+M[:,3]))**TONE,1);      # 铁和黑甲自己还会反光，目标要压低
+        T=M[:,7]; k=T>1e-4; Y=C@np.array([.2126,.7152,.0722],np.float32); tg=np.clip(np.where(T<=.04045,T/12.92,((np.maximum(T,0)+.055)/1.055)**2.4),.004,.9); mt=np.interp(T,[.14,.24,.40,.62],[2.1,1.55,1.0,.62]); gn=1.15*(M[:,2]+M[:,5]+M[:,6])+mt*(M[:,0]+M[:,1]+M[:,3])+1.15*M[:,4]; pg=np.ones(n,np.float32)
+        for k_,(gb,gi,_) in PROP.items(): m_=is_(k_); pg[m_]=(gb*(1-M[:,0]-M[:,1]-M[:,3])+gi*(M[:,0]+M[:,1]+M[:,3]))[m_]      # 单件道具各自再提一点亮
+        gn=gn*pg; q=np.where(k,np.clip(tg/np.maximum(Y*np.maximum(gn,.6),.004),.10,3.2+7*(M[:,0]+M[:,1]+M[:,3]))**TONE,1);      # 铁和黑甲自己还会反光，目标要压低
         C=C*q[:,None]; soft=np.clip(M[:,2]+M[:,5],0,1)*k; C=mix(C,L_((104,84,66))*.62,np.clip((.60-T)/.34,0,1)*.62*soft)      # 骨和蜡的暗处偏褐
+        for k_,(_,_,tint) in PROP.items(): m_=is_(k_); C[m_]*=1+(np.array(tint,np.float32)-1)*soft[m_][:,None]      # 道具上的蜡和骨刃比身上的更白
     K=K*(1-.85*np.clip(cav+groove*.5,0,1)); R=np.clip(R+(fine-.5)*.14+(mid-.5)*.12+groove*.15-edge*.05,.22,.95); K=np.where((M[:,2]>.5)&(w<.6),K+.12*(1-w),K)
     return C,R.astype(np.float32),K.astype(np.float32),W
 SOFT=[(render.ldir(-22,50),(1.0,.985,.965),2.35,13,True),(render.ldir(40,24),(.86,.92,1.0),.55,0,False),(render.ldir(150,36),(.95,.97,1.0),1.05,9,True),(render.ldir(-146,30),(1.0,.97,.93),.70,0,False)]
