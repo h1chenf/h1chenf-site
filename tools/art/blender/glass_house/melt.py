@@ -8,22 +8,23 @@ from kit import M, ss, rng, unit, curve, noise1, tube, flame
 UP = A(0, 0, 1)
 
 
-def mound(c, R, H, seed=0, tiers=5, h=None, squash=1.0, foot=1.35, tight=1.0, pitch=1.0):
-    """一堆烧塌的大烛：一层层帽子叠着，每层边上一圈圆头的蜡指，越往下越宽，最底下像根一样散开。pitch：蜡指排多密，越小越细（离镜头近的要细）。返回 (蜡, 芯)。"""
+def heap(c, R, H, seed=0, tiers=5, squash=1.0, foot=1.35, tight=1.0, pitch=1.0):
+    """一支烧塌的大烛：一层层帽子叠着，每层边上一圈圆头的蜡指，越往下越宽，最底下像根一样散开。pitch：蜡指排多密，越小越细（离镜头近的要细）。返回 (蜡的链, 芯)。"""
     g = rng(seed * 31 + 7); ch = []; c = A(c[0], c[1], c[2] if len(c) > 2 else 0); f = lambda a, r, z: c + np.stack(np.broadcast_arrays(r * np.cos(a), r * np.sin(a) * squash, z), -1); n12 = np.linspace(0, 1, 12)
     zt = H * np.interp(np.linspace(0, 1, tiers), [0, .25, .5, .75, 1], [1.0, .87, .69, .48, .27]); rt = R * np.interp(np.linspace(0, 1, tiers), [0, .25, .5, .75, 1], [.25, .43, .62, .81, .97]); z = np.linspace(-.05, H * .95, 16); ch.append((c + np.c_[0 * z, 0 * z, z], 86 * np.interp(z, zt[::-1] - .06 * H, rt[::-1]), None, None))
     for j in range(tiers):
-        r, z1 = rt[j], zt[j]; gap = z1 - (zt[j + 1] if j < tiers - 1 else 0); n = max(9, int(round(math.tau * r / (.135 + .045 * R) / pitch))); w0 = 100 * math.pi * r / n
+        r, z1 = rt[j], zt[j]; gap = z1 - (zt[j + 1] if j < tiers - 1 else 0); n = max(9, int(round(math.tau * r / (.115 + .035 * R) / pitch))); w0 = 100 * math.pi * r / n
         ch.append((np.stack([c + [0, 0, z1 - .16 * H], c + [0, 0, z1 - .055 * H]]), np.array([r * 88, r * 66]), None, None))                       # 这一层的帽子
         for i in range(n):
-            a = math.tau * (i + .5 * (j % 2) + g.uniform(-.20, .20)) / n; L = gap * (g.choice([g.uniform(.45, 1.1), g.uniform(1.1, 1.9)], p=[.7, .3]) if j < tiers - 1 else g.uniform(.80, 1.0)); q = g.uniform(.93, 1.10); w = w0 * g.uniform(.92, 1.55) * tight; bot = max(.03, z1 - .11 * H - L); b = a + g.normal(0, .035)
-            P = curve(np.stack([f(a, r * .50, z1 - .02 * H), f(a, r * q * .84, z1 - .045 * H), f(a, r * q, z1 - .10 * H), f(b, r * q * 1.035, (z1 - .10 * H + bot) / 2), f(b, r * q * 1.06, bot)]), 12); ch.append((P, w * np.interp(n12, [0, .35, .62, .90, 1], [.80, 1.0, .84, 1.04, .80]), None, None))
-            if g.random() < .38: q2 = P[g.integers(7, 12)] + (f(b, 1, 0) - c) * w * .004; ch.append(k.drip(q2, max(.05, min(L * g.uniform(.3, .8), q2[2] - c[2] - .02)), w * .42, seed * 91 + i + j * 40, sway=.01))
-    n = int(math.tau * R / (.15 + .06 * R))                                                                                 # 脚下散开的蜡根
-    for i in range(n):
-        a = math.tau * (i + g.uniform(-.3, .3)) / n; L = R * foot * g.uniform(.88, 1.20); P = curve(np.stack([f(a, R * .84, zt[-1] * .62), f(a, R * .99, zt[-1] * .24), f(a + g.uniform(-.08, .08), R * 1.10, .06), f(a + g.uniform(-.14, .14), L, .012)]), 12); ch.append((P, 100 * R * g.uniform(.062, .10) * np.linspace(1.15, .60, 12), None, None))
-    for i in range(int(n * 1.4)): a, q = g.uniform(0, math.tau), R * foot * g.uniform(.92, 1.28); rr = R ** .6 * g.uniform(2.4, 6.0); ch.append((np.stack([f(a, q, .0), f(a, q + .01, .012)]), rr, rr * .62, A(math.cos(a), math.sin(a), 0)))                                    # 溅出来的蜡疙瘩
-    wk = tube(curve(np.stack([c + [0, 0, H * .97], c + [.01, 0, H + .05 * R ** .5 + .03], c + [.05, .01, H + .12 * R ** .5 + .06]]), 7), np.linspace(.024, .013, 7) * (.7 + .3 * R), 6); return mesh(ch, h or max(.018, .016 * R), (2.2 + 1.6 * R) * tight ** 2 * pitch), wk
+            a = math.tau * (i + .5 * (j % 2) + g.uniform(-.20, .20)) / n; L = gap * (g.choice([g.uniform(.45, 1.1), g.uniform(1.1, 1.9)], p=[.7, .3]) if j < tiers - 1 else g.uniform(.80, 1.0)); q = g.uniform(.93, 1.10); w = w0 * float(np.clip(1.12 * math.exp(g.normal(0, .30)), .55, 1.75)) * tight; bot = max(.03, z1 - .11 * H - L); b = a + g.normal(0, .035)
+            P = curve(np.stack([f(a, r * .50, z1 - .02 * H), f(a, r * q * .84, z1 - .045 * H), f(a, r * q, z1 - .10 * H), f(b, r * q * 1.035, (z1 - .10 * H + bot) / 2), f(b, r * q * 1.06, bot)]), 12); ch.append((P, w * np.interp(n12, [0, .30, .60, .88, 1], [.95, 1.0, .74, .80, .52]), None, None))
+            for _ in range(g.integers(1, 4)): t0 = int(g.integers(1, 7)); q3 = P[t0:] + (f(b, 1, 0) - c) * (w * np.interp(n12[t0:], [0, .35, .62, .90, 1], [.80, 1.0, .84, 1.04, .80]) * .0088)[:, None] + A(-math.sin(b), math.cos(b), 0) * w * .0055 * g.uniform(-1, 1); m3 = len(q3); ch.append((q3[:max(3, int(m3 * g.uniform(.45, 1)))], w * g.uniform(.16, .30), None, None))          # 蜡指上又淌过几道细的
+            if g.random() < .55: q2 = P[g.integers(7, 12)] + (f(b, 1, 0) - c) * w * .004; ch.append(k.drip(q2, max(.05, min(L * g.uniform(.3, .8), q2[2] - c[2] - .02)), w * .42, seed * 91 + i + j * 40, sway=.01))
+    for q, m1 in ((foot * 1.02, 15), (foot * .84, 13)): ch += wax.pool(c, R * q, seed * 3 + m1, m1, R * 4.6 + 1.2, squash, c[2] + .012 + (.03 * R if m1 == 13 else 0), m1 == 15, 1)                   # 脚下摊开的两层
+    wk = tube(curve(np.stack([c + [0, 0, H * .97], c + [.01, 0, H + .05 * R ** .5 + .03], c + [.05, .01, H + .12 * R ** .5 + .06]]), 7), np.linspace(.024, .013, 7) * (.7 + .3 * R), 6); wk = M().put(wk)
+    for i in range(int(3 + 4 * R)):                                                                                         # 陷在蜡里的残烛，露半截
+        j = int(g.integers(0, tiers - 1)); a = g.uniform(0, math.tau); q = f(a, rt[j] * g.uniform(.80, 1.02), zt[j] - .10 * H); w0 = g.uniform(3.4, 6.5) * (.55 + .45 * R) * (.6 + .4 * pitch); h0 = g.uniform(.12, .34) * (.5 + .5 * R); a1, w1 = wax.candle((0, 0), w0, h0 + .06 * H, seed * 7 + i, base=0); T = k.move(q); ch += [(T(np.asarray(X, float)), r, r2, sd) for X, r, r2, sd in a1]; wk.put(w1, T)
+    return ch, wk
 
 
 def mesh(ch, h, kk=3.0):
@@ -37,8 +38,16 @@ def mesh(ch, h, kk=3.0):
     return k.simplify(k.wax([(P, tame(np.asarray(P, float), r), None if r2 is None else tame(np.asarray(P, float), r2), s) for P, r, r2, s in ch], h=q, k=kk), .34)
 
 
-# 蜡丘：(圆心, 半径, 高, 层数)
-MOUNDS = {'左前': ((-10.45, 4.55), 1.22, 3.15, 7), '坛左': ((-7.55, 25.0), 1.55, 4.25, 7), '坛右': ((5.75, 25.0), 1.60, 4.35, 7), '右后': ((12.0, 9.4), 1.25, 3.3, 7), '里右': ((10.2, 34.0), 1.10, 2.8, 4), '里左': ((-12.0, 33.0), .95, 2.2, 4)}
+# 蜡丘：(圆心, [一支支大烛：(偏右, 偏里, 半径, 高)], 网格多细, 蜡指排多密)。几支高矮不一的挤在一起，烧化了连成一堆
+MOUNDS = {'左前': ((-10.45, 4.55), [(0, 0, 1.08, 3.15), (.66, -.34, .62, 1.62), (-.72, .20, .70, 2.20), (.22, .70, .62, 2.45)], .0135, .82), '坛左': ((-7.55, 25.0), [(0, 0, 1.30, 4.25), (.98, -.45, .80, 2.35), (-.95, -.10, .88, 3.05)], .020, .85), '坛右': ((5.75, 25.0), [(0, 0, 1.35, 4.35), (-1.0, -.42, .82, 2.20), (.98, .05, .90, 3.15)], .020, .85),
+          '右后': ((12.0, 9.4), [(0, 0, 1.12, 3.3), (-.75, -.42, .70, 1.95)], .0155, .85), '里右': ((10.2, 34.0), [(0, 0, 1.0, 2.8), (-.7, -.2, .62, 1.7)], .022, 1.0), '里左': ((-12.0, 33.0), [(0, 0, .88, 2.2), (.62, -.2, .55, 1.3)], .022, 1.0), '右前': ((6.55, -6.5), [(0, 0, 1.46, 3.75), (-.98, .42, .80, 2.30), (.7, -.7, .8, 2.7)], .0135, .68)}
+
+
+def mound(name, seed):
+    """一堆蜡丘：每支大烛单独做，再拼到一起；网格各算各的，省内存。返回 (蜡, 芯)。"""
+    c, L, h, pitch = MOUNDS[name]; m, wk = M(), M(); ch = []
+    for i, (dx, dy, R, H) in enumerate(L): a, w = heap((c[0] + dx, c[1] + dy), R, H, seed * 5 + i, max(4, int(round(H * 2.35))), foot=1.30, pitch=pitch); ch += a; wk.put(w)
+    return mesh(ch, h, (1.6 + 1.1 * L[0][2]) * pitch), wk
 
 
 # ---------- 树和花 ----------
@@ -91,7 +100,7 @@ def on_flowers(name, seed=0):
             for j in range(nn):
                 x = (j - (nn - 1) / 2) / nn * 2; q = back + E[0] * x * D * .36 + A(0, g.normal(0, .06) * D, -.06 * D); L = min(room(q), u * g.uniform(1.0, 3.7) * (1 - .45 * abs(x))); v = np.linspace(0, 1, 16); w = u * g.uniform(6.0, 13.5); sway = np.c_[.05 * u * noise1(v * 2.2, seed + j + i * 13), .04 * u * noise1(v * 2.2 + 7, seed + j + i * 17), 0 * v]; ch.append((q - UP * (L * v)[:, None] + sway, w * np.interp(v, [0, .25, .6, .88, 1], [1.15, 1.0, .74, .62, .42]) * (1 + .12 * noise1(v * 7, i * 9 + j)), w * .72 * np.interp(v, [0, .6, 1], [1, .8, .5]), E[0]))
                 for s2 in range(g.integers(3, 6)): y = g.uniform(.25, .95); q2 = q - UP * L * y + E[0] * w * .009 * g.choice([-1, 1]) * g.uniform(.4, 1.1) + A(0, g.uniform(-1, .3) * w * .006, 0); ch.append(k.drip(q2, min(room(q2), u * g.uniform(.25, 1.5)), u * g.uniform(2.6, 5.6), seed * 61 + i * 50 + j * 6 + s2, sway=.012, n=11))
-        for j in range(5 if main else 2): x = (j - 2) / 2 if main else j - .5; q = c - E[2] * D * .16 + E[0] * x * D * .22 - UP * D * .06; ch.append(k.drip(q, min(room(q), D * g.uniform(.4, 1.5) * (1 - .4 * abs(x))), u * g.uniform(3.6, 7.5), seed * 59 + i * 40 + j, sway=.012, n=12))
+        for j in range(5 if main else 2): x = (j - 2) / 2 if main else j - .5; q = c - E[2] * D * (.36 if main else .24) + E[0] * x * D * .22 - UP * D * .06; ch.append(k.drip(q, min(room(q), D * g.uniform(.4, 1.5) * (1 - .4 * abs(x))), u * g.uniform(3.6, 7.5), seed * 59 + i * 40 + j, sway=.012, n=12))
         if ch: out.put(mesh(ch, .024 if big else (.0115 if main else .010), 3.2 if big else 1.7))
     return out
 
@@ -135,47 +144,46 @@ def bed(name, seed=0):
 
 
 def spill(name, seed=0):
-    """坛脚下一圈：漫下来的蜡在这里堆成一堆一堆，堆与堆之间只剩薄薄一层。"""
-    big = name == '中'; q = garden.BIG if big else garden.SML; u = 1.0 if big else .56; g = rng(seed + 31); ch = []; c, r = q['c'], q['r'] + .50 * q['h'] / 2.45; e = lambda a: A(math.cos(a), math.sin(a), 0)
-    def lump(o, a, L, rr, rz): x = np.linspace(-.97, .97, 6); w = np.sqrt(1 - x * x); ch.append((o + e(a) * (x * L)[:, None], rr * w, rz * w, A(-math.sin(a), math.cos(a), 0)))
-    for i in range(300 if big else 240): a = g.uniform(0, math.tau); s = abs(g.normal(0, .42)) * u; rr = u * g.uniform(9, 26) * math.exp(-s / u * .7); lump(A(c[0], c[1], .012) + e(a) * (r + s), a + g.normal(0, .5), u * g.uniform(.05, .26), rr, rr * g.uniform(.20, .42))
-    for j in range(17 if big else 15):                                                                                     # 一堆
-        a0 = math.tau * (j + g.uniform(-.35, .35)) / (17 if big else 15); H = u * g.uniform(.22, .85); wd = u * g.uniform(.45, 1.1)
-        for i in range(26): f = g.uniform(0, 1) ** .7; b = a0 + g.normal(0, .42) * wd / r; z = H * (1 - f) * g.uniform(.5, 1) * math.exp(-((b - a0) * r / wd) ** 2); rr = u * g.uniform(8, 17); lump(A(c[0], c[1], z + .01) + e(b) * (r - .06 * u + f * wd * .75), b + g.normal(0, .6), u * g.uniform(.05, .20), rr, rr * g.uniform(.62, .95))
-    return mesh(ch, .028 if big else .015, 7.0 if big else 4.4)
+    """坛脚下一圈：漫下来的蜡在这里一滩压着一滩，边上是圆头的舌头；大滩中间鼓起来，是上头一直往下滴垫高的。"""
+    big = name == '中'; q = garden.BIG if big else garden.SML; u = 1.0 if big else .56; g = rng(seed + 31); out = M(); c, r = q['c'], q['r'] + .50 * q['h'] / 2.45; e = lambda a: A(math.cos(a), math.sin(a), 0); n = 19 if big else 17
+    for j in range(n):
+        a = math.tau * (j + g.uniform(-.35, .35)) / n; R = u * g.uniform(.45, 1.25); o = A(c[0], c[1], 0) + e(a) * (r + R * g.uniform(-.05, .28)); th = u * g.uniform(3.4, 6.0); ch = wax.pool(o, R, seed * 40 + j, int(g.integers(9, 15)), th, g.uniform(.72, 1.0), .004, True, int(g.integers(2, 4)))
+        for i in range(g.integers(1, 5)): h = u * g.uniform(.10, .42); w = u * g.uniform(5, 11); t = np.linspace(0, 1, 7); p0 = o + e(g.uniform(0, math.tau)) * R * g.uniform(0, .42); ch.append((p0 + UP * (h * t)[:, None], w * np.interp(t, [0, .25, .7, 1], [2.0, 1.15, .8, .62]), None, None))                             # 滴出来的蜡笋
+        out.put(mesh(ch, .024 if big else .013, 3.4 if big else 2.2))
+    return out
 
 
 # ---------- 近处 ----------
 def cluster(seed=0):
     """右前角一丛点着的蜡烛，站在一大滩蜡上；身后是一堆高过人的蜡丘，只露半边。返回 (蜡, 芯, 火)。"""
-    g = rng(seed + 41); ch = []; wk, fire = M(), M(); Y = -7.45; d = Y + p.D; L = [(1262, 652, 10.5, 0), (1318, 650, 10.5, .25), (1240, 678, 9.5, -.15), (1212, 692, 7, -.05), (1181, 712, 6, .05), (1300, 716, 7.5, -.55), (1286, 672, 8, .6), (1201, 707, 6, .35), (1226, 706, 6, .45), (1335, 690, 8, -.35), (1214, 716, 5.5, -.35), (1276, 700, 6, -.4), (1250, 716, 5, -.5)]
+    g = rng(seed + 41); ch = []; wk, fire = M(), []; Y = -7.45; d = Y + p.D; L = [(1262, 652, 10.5, 0), (1318, 650, 10.5, .25), (1240, 678, 9.5, -.15), (1212, 692, 7, -.05), (1181, 712, 6, .05), (1300, 716, 7.5, -.55), (1286, 672, 8, .6), (1201, 707, 6, .35), (1226, 706, 6, .45), (1335, 690, 8, -.35), (1214, 716, 5.5, -.35), (1276, 700, 6, -.4), (1250, 716, 5, -.5)]
     for i, (x, y, r, dy) in enumerate(L):
         q = p.world(x, y, Y + dy); rr = r * (d + dy) / p.F * 100; a, w = wax.candle((q[0], q[1]), rr, max(.06, q[2]), seed + i, base=1.7); ch += a; wk.put(w)
-        if i in (0, 1, 2, 3, 4, 5, 7): put_flame(fire, A(q[0], q[1], q[2] + .035), .105 + .07 * rr / 9)
-    for i in range(150): a = g.uniform(0, math.tau); s = g.uniform(0, 1) ** .6; o = A(5.05 + 1.95 * s * math.cos(a), Y + .05 + 1.05 * s * math.sin(a), .0); rr = g.uniform(4, 11) * (1.15 - .75 * s); e = A(math.cos(a), math.sin(a), 0) * rr * .02; ch.append((np.stack([o - e, o + e]), rr * 1.5, rr * .75, A(-math.sin(a), math.cos(a), 0)))
+        if i in (0, 1, 2, 3, 4, 5, 7): fire.append(here(q[0], q[1], q[2] + .035, 0, .082 + .055 * rr / 9))
+    for i, (x, y, R) in enumerate(((5.45, Y + .10, .95), (4.55, Y - .10, .70), (4.0, Y + .28, .50), (5.2, Y - .55, .62), (3.55, Y - .05, .34), (4.75, Y + .55, .60), (6.1, Y - .55, .70))): ch += wax.pool((x, y), R, seed + 60 + i, 11, 2.6, .80, .002 * i, True, 2)                                        # 脚下一滩压一滩
     return mesh(ch, .012, 1.8), wk, fire
 
 
-def put_flame(m, o, h):
-    """一朵烛焰：立体的，不是片。"""
-    t = np.linspace(0, 1, 14); f = t ** .5 * (1 - t) ** 1.0; f = f / f.max() * h * .17; m.put(k.lathe(np.c_[np.maximum(f, 1e-4), t * h], 10), k.move(o))
+def flame_mesh():
+    """一朵烛焰，高一米，原点在根上：立体的，不是片。深浅系数从根到尖由 0 到 1，材质照它上色：根上发蓝，当中白亮，尖上暖。"""
+    t = np.linspace(0, 1, 16); f = t ** .5 * (1 - t); m = k.lathe(np.c_[np.maximum(f / f.max() * .16, 1e-4), t], 10); m.C = [np.clip(m.arrays()[0][:, 2], 0, 1)]; return m
 
 
 CANDLES = [(-8.85, 4.75, 6, 1.0, 2, 0), (-11.75, 5.6, 3, 1.1, 0, 0), (6.35, 6.0, 6, 1.0, 2, 0), (-5.6, 8.6, 5, 1.0, 1, 0), (-8.9, 23.2, 5, 1.8, 1, 0), (7.4, 23.4, 5, 1.8, 1, 0), (11.0, 32.0, 5, 1.9, 0, 0), (-13.6, 26.5, 6, 1.8, 1, 0), (13.2, 25.0, 5, 1.8, 0, 0),
-           (10.55, 5.25, 5, .72, 2, 1.80), (7.15, 5.75, 3, .62, 1, 1.80), (8.7, 4.20, 4, .85, 1, 0)]                               # (x, y, 几支, 多大, 点着几支, 站在多高)
+           (10.55, 5.25, 5, .72, 2, 1.80), (7.15, 5.75, 3, .62, 1, 1.80), (8.35, 3.45, 4, .85, 1, 0)]                               # (x, y, 几支, 多大, 点着几支, 站在多高)
 
 
 def small(seed=0):
     """细蜡烛群：左前蜡丘脚边、阶梯根上、花坛边和坛面上、台地脚下，三五支一伙。返回 (蜡, 芯, 火)。"""
-    g = rng(seed + 51); out, wk, fire = M(), M(), M()
+    g = rng(seed + 51); out, wk, fire = M(), M(), []
     for x, y, n, s, lit, z in CANDLES:
-        ch = []; up = k.move((0, 0, z)); w0, f0 = M(), M()
-        for i in range(n): r = g.uniform(2.6, 5.2) * s; h = g.uniform(.16, .75) * s; q = A(x + g.normal(0, .26) * s, y + g.normal(0, .22) * s); a, w = wax.candle(q, r, h, seed + i + int(abs(x) * 10), base=2.0); ch += a; w0.put(w); put_flame(f0, A(*q, h + .03 * s), .13 * s) if i < lit else None
-        out.put(mesh(ch, .010 * s + .004, 1.6 * s), up); wk.put(w0, up); fire.put(f0, up)
+        ch = []; up = k.move((0, 0, z)); w0 = M()
+        for i in range(n): r = g.uniform(2.6, 5.2) * s; h = g.uniform(.16, .75) * s; q = A(x + g.normal(0, .26) * s, y + g.normal(0, .22) * s); a, w = wax.candle(q, r, h, seed + i + int(abs(x) * 10), base=2.0); ch += a; w0.put(w); fire.append(here(*q, z + h + .03 * s, 0, .105 * s)) if i < lit else None
+        out.put(mesh(ch, .010 * s + .004, 1.6 * s), up); wk.put(w0, up)
     return out, wk, fire
 
 
-JOBS = {**{'蜡丘_' + n: (lambda n=n, q=q, i=i: mound(q[0], q[1], q[2], i + 1, q[3])) for i, (n, q) in enumerate(MOUNDS.items())}, '蜡丘_右前': lambda: mound((6.55, -6.5), 1.55, 3.75, 9, 8, .017, tight=.95, pitch=.60), '枝蜡_中': lambda: (on_limbs('中', 1),), '枝蜡_右': lambda: (on_limbs('右', 2),), '花蜡_中': lambda: (on_flowers('中', 1),), '花蜡_右': lambda: (on_flowers('右', 2),), '蜡珠_中': lambda: (beads('中'),), '蜡珠_右': lambda: (beads('右'),),
+JOBS = {**{'蜡丘_' + n: (lambda n=n, i=i: mound(n, i + 1)) for i, n in enumerate(MOUNDS)}, '枝蜡_中': lambda: (on_limbs('中', 1),), '枝蜡_右': lambda: (on_limbs('右', 2),), '花蜡_中': lambda: (on_flowers('中', 1),), '花蜡_右': lambda: (on_flowers('右', 2),), '蜡珠_中': lambda: (beads('中'),), '蜡珠_右': lambda: (beads('右'),),
         '坛蜡_中': lambda: (bed('中', 1),), '坛蜡_右': lambda: (bed('右', 2),), '坛脚蜡_中': lambda: (spill('中', 1),), '坛脚蜡_右': lambda: (spill('右', 2),), '干蜡_中': lambda: (on_trunk('中', 1),), '干蜡_右': lambda: (on_trunk('右', 2),), '近处蜡烛': cluster, '细蜡烛': small}
 
 
@@ -184,7 +192,7 @@ def job(n): return n, JOBS[n]()
 
 def parts():
     import multiprocessing as mp, os
-    os.environ['OMP_NUM_THREADS'] = '1'; P = {}
+    os.environ['OMP_NUM_THREADS'] = '1'; P = {}; fire = []
     with mp.get_context('spawn').Pool(4) as pool:
-        for n, r in pool.imap_unordered(job, sorted(JOBS, key=lambda n: -('中' in n) - ('枝' in n)), chunksize=1): P[n] = Part('蜡', [(m, x) for m, x in zip(r, ('蜡', '芯', '火')) if m.V])
-    return P
+        for n, r in pool.imap_unordered(job, sorted(JOBS, key=lambda n: -('中' in n) - ('枝' in n)), chunksize=1): P[n] = Part('蜡', [(m, x) for m, x in zip(r, ('蜡', '芯')) if m.V]); fire += r[2] if len(r) > 2 else []
+    P['烛焰'] = Part('蜡', [(flame_mesh(), '火')], fire); return P

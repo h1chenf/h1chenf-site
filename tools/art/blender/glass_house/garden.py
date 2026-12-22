@@ -171,7 +171,7 @@ def parts():
     P = {}
     for n, q in (('中', BIG), ('右', SML)):
         m, pan, bk, at = planter(q); P[f'花坛_{n}_石'] = Part('花坛', [(m, '雕花')], [here(*q['c'])]); P[f'花坛_{n}_花板'] = Part('花坛', [(pan, '雕花')], at); P[f'花坛_{n}_凹底'] = Part('花坛', [(bk, '凹底')], [here(*q['c'])]); P[f'枯树_{n}'] = Part('枯树', [(tree(n)[0], '枯木')]); Y0 = limbs(n)[0]
-        for i, f in enumerate(lily.flowers(n, Y0)): u, v, xf, _ = lily.place(i + (0 if n == '中' else 50), *f); a, b = M(), M(); a.put(u, xf); b.put(v, xf); P[f'百合_{n}_{i + 1:02d}'] = Part('百合', [(a, '花瓣'), *([(b, '花蕊')] if b.V else [])])
+        for i, f in enumerate(lily.flowers(n, Y0)): u, v, T, _ = lily.place(i + (0 if n == '中' else 50), *f); P[f'百合_{n}_{i + 1:02d}'] = Part('百合', [(M().put(u), '花瓣'), *([(M().put(v), '花蕊')] if v.V else [])], [T])
         m = M()
         for i, (o, d, L) in enumerate(lily.buds(n, Y0)): m.put(lily.bud(round(L, 2), i % 7)[0], k.frame(o, *lily.along(d)))
         P[f'花苞_{n}'] = Part('百合', [(m, '花瓣')]); P[f'落瓣_{n}'] = Part('百合', [(fallen(n), '花瓣')]); P[f'花梗_{n}'] = Part('百合', [(stems(n), '枯木')])

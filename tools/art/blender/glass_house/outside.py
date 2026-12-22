@@ -23,7 +23,7 @@ def tier(H, seed):
     g = rng(seed); m = M(); n = 9; K = 44; a = np.linspace(0, math.tau, K + 1)[:-1]
     for i in range(n):
         z1 = H * (1 - (i / n) ** .92 * .92); R = H * .24 * ((i + 1) / n) ** .85; drop = H * (.13 + .04 * i / n); j = 1 + .10 * np.sin(np.arange(K) * math.pi) + .12 * g.normal(0, 1, K); j[::2] += g.uniform(0, .55, K // 2); X = [np.c_[R * f * np.cos(a) * w, R * f * np.sin(a) * w, z1 - drop * h * v * np.ones(K)] for f, h, w, v in ((.06, 0, 1, 1), (.45, .30, 1, 1), (.86, .68, j ** .5, 1), (1.0, 1.0, j ** .25, j), (.62, .86, 1, 1), (.10, .62, 1, 1))]; X = np.stack(X); X = np.concatenate([X, X[:, :1]], 1); m.put(k.grid(X[::-1]))
-    m.put(lathe([(H * .02, 0), (H * .012, H)], 6)); return m
+    m.put(lathe([(H * .02, 0), (H * .012, H)], 6)); m.put(lathe([(H * .13, .05 * H), (H * .17, .16 * H), (H * .10, .48 * H), (H * .045, .80 * H), (0, .97 * H)], 14)); return m                                  # 里头再套一个实心的锥，裙边的缝里不漏黑
 
 
 def parts():

@@ -78,8 +78,8 @@ def buds(name, Y0):
 
 
 def place(i, c, E, D, o, lod):
-    """第 i 朵：返回 (瓣, 蕊, 瓣边折线们)，都在世界坐标里。每朵绕花轴转一个随机的角。"""
-    g = rng(i * 13 + 5); u, v, rims = lily(round(D, 3), o, i, lod); sp = g.uniform(0, 1.0); cs, sn = math.cos(sp), math.sin(sp); X = np.stack([E[0] * cs + E[1] * sn, -E[0] * sn + E[1] * cs, E[2]]); f = k.frame(c, *X); return u, v, f, [f(r) for r in rims]
+    """第 i 朵：返回 (瓣, 蕊, 摆放的 4×4, 世界坐标里的瓣边折线们)。每朵绕花轴转一个随机的角。"""
+    g = rng(i * 13 + 5); u, v, rims = lily(round(D, 3), o, i, lod); sp = g.uniform(0, 1.0); cs, sn = math.cos(sp), math.sin(sp); X = np.stack([E[0] * cs + E[1] * sn, -E[0] * sn + E[1] * cs, E[2]]); f = k.frame(c, *X); T = np.eye(4); T[:3, :3] = X.T; T[:3, 3] = c; return u, v, T, [f(r) for r in rims]
 
 
 def rims(name, Y0): """给 melt.py：每朵花的瓣边（世界坐标）。"""; return [place(i + (0 if name == '中' else 50), *q)[3] for i, q in enumerate(flowers(name, Y0))]

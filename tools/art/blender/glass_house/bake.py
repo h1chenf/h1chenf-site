@@ -2,14 +2,14 @@
 用法：bake.py [模块 ...]      不给名字就只重做改过的，四个一起跑"""
 import importlib, os, pickle, subprocess, sys, time
 import plan as p, kit as k
-MODULES = ('house', 'terrace', 'garden', 'melt', 'hang', 'outside')
+MODULES = ('house', 'terrace', 'garden', 'melt', 'hang', 'outside', 'air')
 have = lambda: [n for n in MODULES if os.path.exists(f'{p.HERE}/{n}.py')]
 file = lambda n: f'{k.WORK}/{n}.pkl'
 
 
 def stale(n):
     """自己、尺寸表、或它用到的别的模块改过，就要重做。"""
-    src = open(f'{p.HERE}/{n}.py').read(); dep = [f'{p.HERE}/{m}.py' for m in (*MODULES, 'plan', 'lily') if m in (n, 'plan') or (m == 'lily' and n in ('garden', 'melt', 'hang')) or f'import {m}' in src or f'from {m} ' in src or f', {m}' in src]
+    src = open(f'{p.HERE}/{n}.py').read(); dep = [f'{p.HERE}/{m}.py' for m in (*MODULES, 'plan', 'lily', 'carve') if m in (n, 'plan') or (m == 'lily' and n in ('garden', 'melt', 'hang')) or f'import {m}' in src or f'from {m} ' in src or f', {m}' in src]
     return not os.path.exists(file(n)) or os.path.getmtime(file(n)) < max(os.path.getmtime(d) for d in dep if os.path.exists(d))
 
 

@@ -107,6 +107,10 @@ def outer(W=None):
     for z0, z1 in ((ZT, 5.6), (5.6, 7.9), (7.9, 10.2), (10.2, 12.5), (12.5, 15.3), (15.3, ZG)):
         for i in range(n): u = -W + i * w; gl.add(A([u, y, z0], [u + w, y, z0], [u + w, y, z1], [u, y, z1]), [[0, 1, 2, 3]], .55 + .45 * ((i * 7 + int(z0 * 13)) % 5) / 4)
     st = M(); st.put(k.box((-W, y - .12, -.6), (W, y + .28, ZT + .06), .04, 1)); st.put(k.box((-W, y - .02, ZT - .22), (W, y + .40, ZT + .02), .05, 1)); st.put(k.box((-W, y - .02, -.6), (W, y + .46, .55), .05, 1))
+    for i in range(n + 1):                                                                                                   # 墙脚外侧：每根铁骨底下一道扶壁，头上斜着收进墙里
+        u = float(np.clip(-W + i * w, -W + .14, W - .14)); st.put(sweep(A([u - .13, y + .25, 0], [u + .13, y + .25, 0]), [(.25 - a, z) for a, z in ((.10, -.6), (.10, 2.98), (.27, 2.98), (.41, 2.52), (.41, -.6))]))
+    for i in range(n):                                                                                                       # 扶壁之间刻一圈框、一朵长焰
+        c = A([-W + (i + .5) * w, 0]); [st.put(rim(resample(L, .10) + c, r, y + .285, 6)) for L, r in ((A([-.36, .74], [.36, .74], [.36, 3.02], [-.36, 3.02]), .022), (flame(.29, 1.80, 18, (0, .92)), .026), (flame(.12, .80, 12, (0, 1.12)), .016))]
     # 过道顶：从柱廊顶斜着搭到玻璃墙头，也是玻璃的
     B = p.BAYW / 2
     for i in range(n + 1): t = 2 * i / n - 1; fe.put(tube([(t * B, .25, ZR + .1), (t * W, y, ZG)], .05, 6))
@@ -128,6 +132,8 @@ def gable():
     fe, gl = M(), M(); W = p.AISLE; n = 4; w = W / n
     for i in range(1, n + 1): fe.put(tube([(i * w, 0, ZT), (i * w, 0, ZG)], .055 if i < n else .11, 6))
     for z in (ZT + .1, 5.6, 7.9, 10.2, 12.5, 15.3, ZG): fe.put(tube([(0, 0, z), (W, 0, z)], .12 if z in (ZT + .1, ZG) else .036, 6))
+    for i in range(n):                                                                                                       # 和外圈的玻璃墙一样，每一格上头收成尖拱
+        u = (i + .5) * w; a = w / 2; h = math.sqrt(2 * w * a - a * a); [fe.put(bar(arc(u + q * a, w, -q, 13.2, 13.2 + h, 10), .05)) for q in (-1, 1)]; fe.put(tube([(u, 0, 13.2 + h), (u, 0, ZG)], .045, 6)); fe.put(tube([(u, 0, ZT), (u, 0, 13.2)], .026, 5))
     for z0, z1 in ((ZT, 5.6), (5.6, 7.9), (7.9, 10.2), (10.2, 12.5), (12.5, 15.3), (15.3, ZG)):
         for i in range(n): gl.add(A([i * w, 0, z0], [(i + 1) * w, 0, z0], [(i + 1) * w, 0, z1], [i * w, 0, z1]), [[0, 1, 2, 3]], .55 + .1 * (i + int(z0)) % 4)
     return fe, gl
@@ -160,8 +166,8 @@ def dome_rib():
 
 
 ROWS = 13                                      # 玻璃分几圈
-# 穹顶上碎掉的几处：(角度，从正后方往右量；第几圈；多大（米）)。左前方那两处正对着太阳，光柱从那里下来
-HOLES = [(-31, 5.2, 2.3), (43, 3.6, 1.9), (9, 9.3, 1.7), (-118, 5.0, 3.0), (-152, 7.6, 2.6), (118, 6.4, 1.8), (-72, 8.6, 1.5)]
+# 穹顶上碎掉的几处：(角度，从正后方往右量；第几圈；多大（米）)。左前方最大的那处正对着太阳，漏下来的光正好落在当中那棵树上
+HOLES = [(-31, 5.2, 3.1), (43, 3.6, 2.7), (9, 9.3, 2.0), (-145, 4.0, 5.2), (-174, 6.6, 2.2), (-108, 5.4, 2.3), (118, 6.4, 1.8), (-72, 8.6, 1.6)]
 COLS = lambda Q: [9 if Q[j * 4, 0] > 8.6 else 3 for j in range(ROWS)]
 
 
@@ -191,10 +197,10 @@ def dome_glass(seed=5):
         for j in range(ROWS):
             for i in range(cols[j]):
                 a0 = b * p.STEP - h + 2 * h * i / cols[j]; a1 = a0 + 2 * h / cols[j]; ac, sc = (a0 + a1) / 2, j + .5; r = np.interp(sc * 4, np.arange(len(Q)), Q[:, 0]); f = max(math.exp(-((((ac - math.radians(q[0]) + math.pi) % math.tau - math.pi) * r) ** 2 + ((sc - q[1]) * L / ROWS) ** 2) / q[2] ** 2) for q in HOLES); x = g.random(); c = float(np.clip(g.normal(.56, .17), .22, .95))
-                if f > .55 + .3 * (x - .5) or x < .010: continue
-                if f > .16 + .2 * (x - .5) or x < .030: V, T = shatter(g, float(np.clip(f * 1.5, .1, 1))); gl.add(pt(a0 + (a1 - a0) * V[:, 0], j + V[:, 1]), T, .92); continue
+                if f > .46 + .26 * (x - .5) or x < .010: continue
+                if f > .13 + .16 * (x - .5) or x < .030: V, T = shatter(g, float(np.clip(f * 1.5, .1, 1))); gl.add(pt(a0 + (a1 - a0) * V[:, 0], j + V[:, 1]), T, .92); continue
                 u, v = np.linspace(0, 1, 5 if cols[j] == 3 else 4), np.linspace(0, 1, 4); U, W = np.meshgrid(u, v); e = np.minimum(np.minimum(U, 1 - U), np.minimum(W, 1 - W)); gl.put(k.grid(pt(a0 + (a1 - a0) * U, j + W), np.where(e < .01, min(1, c + .22), c).ravel()))
-    for a, s, w in HOLES[:3] + HOLES[5:]:                                                                                    # 豁口边上断了、往下耷拉的细棂
+    for a, s, w in HOLES[:3] + HOLES[6:]:                                                                                    # 豁口边上断了、往下耷拉的细棂
         for _ in range(4): b = math.radians(a) + g.normal(0, .55) * w / np.interp(s * 4, np.arange(len(Q)), Q[:, 0]); t = s + g.normal(0, .5) * w * ROWS / L; o = pt(b, min(ROWS - .5, max(.5, t))); d = unit(o * [1, 1, 0]); n = 9; q = np.linspace(0, 1, n)[:, None]; ln = g.uniform(.5, 1.3); fe.put(tube(o - d * .10 * q + A(0, 0, -1) * ln * q ** 1.2 - d * g.uniform(.05, .5) * q ** 2.2, np.linspace(.026, .018, n), 5))
     return gl, fe
 
@@ -249,12 +255,17 @@ def front():
 
 def porch():
     """大拱和穹顶之间那一截的顶：几根花格梁从墙头搭到穹顶的圆环上，中间是玻璃。圆环在前面没有柱子，靠这几根梁接到两侧的墙头和大拱上。"""
-    m, gl = M(), M(); ring = [p.at((i + .5) * p.STEP, p.R)[:2] for i in range(5, 11)]; L = [p.SIDE[1][0], p.SIDE[1][1], A(5.2, 4.0), A(-5.8, 4.0), p.SIDE[-1][1], p.SIDE[-1][0]]; z = ZR + .15
+    g = rng(17); m, gl = M(), M(); ring = [p.at((i + .5) * p.STEP, p.R)[:2] for i in range(5, 11)]; L = [p.SIDE[1][0], p.SIDE[1][1], A(5.2, 4.0), A(-5.8, 4.0), p.SIDE[-1][1], p.SIDE[-1][0]]; z = ZR + .15
     for a, b in zip(ring, L): m.put(truss_arch(A([*a, z], [*(a + b) / 2, z + .02], [*b, z]), .55, .30, .04, .8, up=unit(np.cross(A(*(b - a), 0), (0, 0, 1)))))
     for (a, b), (c, d) in zip(zip(ring[:-1], ring[1:]), zip(L[:-1], L[1:])):
         for i in range(1, 6): t = i / 6; m.put(tube([[*(a + (b - a) * t), z + .4], [*(c + (d - c) * t), z + .4]], .045, 6))
         for t in (.34, .67): m.put(tube([[*(a + (c - a) * t), z + .42], [*(b + (d - b) * t), z + .42]], .04, 6))
-        gl.add(np.array([[*a, z + .4], [*b, z + .4], [*d, z + .4], [*c, z + .4]]), [[0, 1, 2, 3]], .7)
+        for i in range(6):                                                                                                   # 顶上的琉璃，也碎了几块
+            for t0, t1 in ((0, .34), (.34, .67), (.67, 1)):
+                q = lambda V, i=i, t0=t0, t1=t1: (lambda s, t: np.c_[(a + (b - a) * s) * (1 - t) + (c + (d - c) * s) * t, np.full(len(s), z + .4)])((i + V[:, :1]) / 6, t0 + (t1 - t0) * V[:, 1:]); x = g.random(); f = float(np.clip(g.normal(.56, .17), .22, .95))
+                if x < .10: continue
+                if x < .22: V, T = shatter(g, float(g.uniform(.4, 1))); gl.add(q(V), T, .92)
+                else: gl.add(q(A([0, 0], [1, 0], [1, 1], [0, 1])), [[0, 1, 2, 3]], f)
     return m, gl
 
 
@@ -264,6 +275,11 @@ def ring_front():
     for q in (-1, 1): st.put(follow(P, rolls([(.04, .06, .06), (.17, .15, .075)]), q * .02))
     st.put(sweep(A([-W, 0, ZP - .02], [W, 0, ZP - .02]), rect(.40, .20, .06, 2))); [st.put(sweep(A([-W, q * .20, ZP - .16], [W, q * .20, ZP - .16]), circle(.055, 8))) for q in (-1, 1)]
     E = np.vstack([P + [0, .10], [[-W, zt], [W, zt]]]); E = E[np.r_[True, np.linalg.norm(np.diff(E, axis=0), axis=1) > 1e-3]]; H = lace(E, .40, .27, lambda c: flame(.27, .47, 9, c - [0, .23]), .035); ir.put(plate(E, H, .12)); return st, ir
+
+
+def boss():
+    """敞开的那几面，两道浅拱在半空里碰头的地方：一截短柱把梁头和拱脚都包住，底下倒挂一朵花。原点在地面。"""
+    z = ZR - 1.28; m = M(); m.put(lathe([(.20, z - .02), (.29, z), (.31, z + .05), (.29, z + .10), (.235, z + .15), (.235, ZP - .42), (.29, ZP - .37), (.31, ZP - .32), (.29, ZP - .27), (.26, ZP - .22), (.26, ZP + .12), (0, ZP + .12)], 20)); m.put(carve.pendant(.21, 1.05, 8), k.move((0, 0, z))); return m
 
 
 # ---------- 地面 ----------
@@ -280,6 +296,27 @@ def floor(seed=3):
             e = .0045; near = c[1] < 12; m = box((x0 + e, y0 + e, -.08), (x0 + SLAB - e, y0 + SLAB - e, 0), .012 if near else 0, 2); V = m.arrays()[0].copy(); r = g.normal(0, .0007, 2); top = V[:, 2] > -.03; V[top, 2] += (V[top, :2] - c) @ r + g.uniform(-.0010, .0004); m.V = [V]; a.put(m, c=1 + float(np.clip(g.normal(0, .035), -.08, .06)))
     bed.put(box((-16.5, 1.2, -.20), (16.5, 43.2, -.055))); bed.put(box((p.EL - .55, -12.05, -.20), (p.ER + .55, 1.3, -.055)))
     kerb = sweep(A([p.EL - .62, 1.1, -.02], [p.EL - .62, -12.12, -.02], [p.ER + .62, -12.12, -.02], [p.ER + .62, 1.1, -.02]), [(-.16, -.5), (.16, -.5), (.16, .06), (.12, .10), (-.12, .10), (-.16, .06)], up=(0, 0, 1)); return a, bed, kerb
+
+
+def inlay():
+    """地砖里嵌的银线：绕着正中的花坛两道圆，圆与圆之间十六朵大焰，朝着花坛烧；隔一朵套一朵小的。贴着砖面，只高出两毫米。"""
+    m = M(); sec = lambda w: [(-w, -.004), (w, -.004), (w * .8, .0025), (-w * .8, .0025)]; ring = lambda r, w: m.put(sweep(np.c_[r * np.cos(np.arange(160) * math.tau / 160), r * np.sin(np.arange(160) * math.tau / 160), np.full(160, .002)], sec(w), up=(0, 0, 1), closed=True))
+    for r, w in ((7.55, .035), (7.75, .016), (12.05, .016), (12.25, .035)): ring(r, w)
+    for i in range(32):
+        a = math.tau * i / 32; big = i % 2 == 0; f = resample(flame(2.05 if big else .92, 3.95 if big else 1.9, 30, (0, 0)), .16); T = k.move((0, 0, 0), 1, a + math.pi / 2)
+        for s, w in (((1, .022), (.72, .012)) if big else ((1, .016),)): q = f * s + [0, (1 - s) * 1.2]; m.put(sweep(T(np.c_[q[:, 0], (11.95 - q[:, 1]) * -1, np.full(len(q), .002)]), sec(w), up=(0, 0, 1), closed=True))
+    return m
+
+
+def debris(seed=7):
+    """穹顶掉下来的碎琉璃：躺在地砖上，平的、尖的，越靠近豁口底下越密。"""
+    g = rng(seed); gl = M(); E = Path(p.terrace())
+    for x, y, r, n in ((-8.2, 19.6, 2.4, 26), (-3.2, 16.8, 2.2, 18), (3.6, 17.6, 2.0, 16), (9.2, 21.5, 1.8, 12), (-6.6, 10.2, 1.8, 10), (2.0, 11.8, 1.6, 8)):
+        for _ in range(n):
+            q = A(x, y) + g.normal(0, r * .5, 2); s = float(np.clip(.16 * math.exp(g.normal(0, .55)), .05, .55)); m = int(g.integers(3, 6)); a = np.sort(g.uniform(0, math.tau, m) * .5 + np.arange(m) * math.tau / m * .5 + np.arange(m) * .9)[:m]; a = np.arange(m) * math.tau / m + g.uniform(-.5, .5, m); L = np.c_[np.cos(a), np.sin(a)] * (s * g.uniform(.45, 1.1, m))[:, None]
+            if np.hypot(*(q - [-1, 27.5])) < 7 or not E.contains_point(q): continue
+            tl = g.normal(0, .05, 2); t = .012; V = np.vstack([np.c_[L, np.full(m, t)], np.c_[L, np.zeros(m)]]); V[:, 2] += V[:, :2] @ tl; V[:, 2] += .004 - V[:, 2].min(); i = np.arange(m); j = (i + 1) % m; gl.add(V + [*q, 0], np.stack([i + m, j + m, j, i], 1), .95); gl.T.append(np.array([[0, u, u + 1] for u in range(1, m - 1)]) + gl.n - 2 * m)
+    return gl
 
 
 # ---------- 汇总 ----------
@@ -305,5 +342,5 @@ def parts():
     st, ir = front(); P['前拱_石'] = Part('前拱', [(st, '白石')]); P['前拱_花格'] = Part('前拱', [(ir, '白铁')])
     x0, x1 = p.SIDE[-1][1][0], p.SIDE[1][1][0]; X = np.linspace(x1, x0, 4); L = [p.frame(A(a, 4.0), A(b, 4.0), p.BAYW) for a, b in [*zip(X[:-1], X[1:]), *zip(X[1:], X[:-1])]]; L = [L[i] for i in (0, 3, 2, 1, 4, 5)]      # 前墙和敞开的五面，里外两面都看得见
     m, f = band(); P['檐前_线脚'] = Part('墙', [(m, '白石')], L); P['檐前_花板'] = Part('墙', [(f, '白铁')], L);
-    m, gl = porch(); P['前厅顶_骨'] = Part('前拱', [(m, '白铁')]); P['前厅顶_玻璃'] = Part('玻璃', [(gl, '玻璃')]); st, ir = ring_front(); P['圆环过梁_石'] = Part('前拱', [(st, '白石')], openF); P['圆环过梁_花板'] = Part('前拱', [(ir, '白铁')], openF)
-    a, bed, kerb = floor(); P['地砖'] = Part('地面', [(a, '地砖')]); P['地面_底'] = Part('地面', [(bed, '暗缝')]); P['地面_边'] = Part('地面', [(kerb, '白石')]); return P
+    m, gl = porch(); P['前厅顶_骨'] = Part('前拱', [(m, '白铁')]); P['前厅顶_玻璃'] = Part('玻璃', [(gl, '玻璃')]); st, ir = ring_front(); P['圆环过梁_石'] = Part('前拱', [(st, '白石')], openF); P['圆环过梁_花板'] = Part('前拱', [(ir, '白铁')], openF); P['圆环_吊花'] = Part('前拱', [(boss(), '白石')], [here(*p.at((i + .5) * p.STEP, p.R)[:2], 0, -(i + .5) * p.STEP) for i in range(6, 10)])
+    a, bed, kerb = floor(); P['地砖'] = Part('地面', [(a, '地砖')]); P['地面_底'] = Part('地面', [(bed, '暗缝')]); P['地面_边'] = Part('地面', [(kerb, '白石')]); P['地面_嵌线'] = Part('地面', [(inlay(), '银')], [here(-1, 27.5)]); P['碎琉璃'] = Part('地面', [(debris(), '碎玻璃')]); return P
