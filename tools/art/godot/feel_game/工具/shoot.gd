@@ -12,13 +12,15 @@ var n: int = 0
 var t0: int = -1
 var step: int = 0
 var log_: Array = []
+var snd_i: int = 0
+var snd_: Array = []                     # 每一声：第几格、哪个文件、音量、音高（给 clip.py 合声音用）
 
 
 func _initialize() -> void:
 	a = OS.get_cmdline_user_args()
 	out = a[0]
 	DirAccess.make_dir_recursive_absolute(out)
-	root.size = Vector2i(1920, 1080)
+	root.size = Vector2i(320, 180) if OS.has_environment("SMALL") else Vector2i(1920, 1080)      # 外框窗口开小一点，省一遍贴屏；画布不变
 	change_scene_to_file("res://screen.tscn")
 
 
@@ -34,7 +36,7 @@ func _find() -> bool:
 
 func _process(_d: float) -> bool:
 	n += 1
-	if Time.get_ticks_msec() > 100000 or (step > 0 and not is_instance_valid(foe)):
+	if Time.get_ticks_msec() > int(OS.get_environment("SHOT_SEC") if OS.has_environment("SHOT_SEC") else "100") * 1000 or (step > 0 and not is_instance_valid(foe)):
 		print("停：", "超时" if is_instance_valid(foe) else "敌人没了", " step ", step, " n ", n)
 		_save_log()
 		quit(1)
@@ -68,8 +70,13 @@ func _process(_d: float) -> bool:
 							f.remove_from_group("enemy")
 							f.visible = false
 							f.set_physics_process(false)
+							for fv: Node2D in main.room.oil.foe_views:
+								if fv.foe == f:
+									fv.visible = false
+									fv.process_mode = Node.PROCESS_MODE_DISABLED
 					if a[2] == "crane":
 						foe = main.enemy
+						foe.passive = true
 					elif main.enemy != null:
 						main.enemy.passive = true
 				step = 1
@@ -115,10 +122,14 @@ func _opt(k: String, d: String) -> String:
 
 
 func _begin() -> void:
+	if main.feel != null:
+		snd_i = main.feel._pi
 	p.move_log.clear()
 	p.hit_log.clear()
 	if _opt("--posture", "") != "":
 		foe.feel_body().posture = float(_opt("--posture", "0"))
+	if a.has("--toast"):
+		main.feel.switch(true)
 	if a[3].begins_with("kill"):
 		foe.hp = 0.6 if a[1] != "落壁影" else foe.hp
 
@@ -165,6 +176,13 @@ func _act() -> void:
 	log_.append("%d 主角 %s:%d stop=%.0f x=%.1f | 敌 %s x=%.2f hp=%.2f %s" % [t, p._move, p._mv_tick, p._stop * 60.0 if p.get("_stop") != null else 0.0, p.position.x,
 		("%s:%d" % [foe.clip, foe.frame]) if foe.get("clip") != null else str(foe.state), foe.px, foe.hp,
 		("相=%s lift=%.2f tilt=%.0f jolt=%.3f lean=%.3f 失衡=%.0f 瘫=%.2f" % [b.phase, b.lift, rad_to_deg(b.tilt), b.jolt, b.lean, b.posture, b.broken]) if b != null else ""])
+	while main.feel != null and snd_i != main.feel._pi:
+		var pl: AudioStreamPlayer = main.feel._players[snd_i]
+		for k: String in main.feel._snd:
+			var i: int = (main.feel._snd[k] as Array).find(pl.stream)
+			if i >= 0:
+				snd_.append("%d %s_%d %.2f %.4f" % [t, k, i + 1, pl.volume_db, pl.pitch_scale])
+		snd_i = (snd_i + 1) % main.feel._players.size()
 	if t >= hi:
 		_save_log()
 		quit()
@@ -173,4 +191,7 @@ func _act() -> void:
 func _save_log() -> void:
 	var fa: FileAccess = FileAccess.open(out + "/log.txt", FileAccess.WRITE)
 	fa.store_string("\n".join(log_))
+	fa.close()
+	fa = FileAccess.open(out + "/sound.txt", FileAccess.WRITE)
+	fa.store_string("\n".join(snd_))
 	fa.close()

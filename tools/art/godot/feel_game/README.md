@@ -1,17 +1,15 @@
-# 新手感试玩版（12-22）
+# 新手感（试玩版）
 
-在可玩版（`game\烛城开场灰盒_落壁影`，12-22 03:01Z 那一版）上加的一层，按 F3 随时切回旧的。
-**现在只在云端和仓库里，还没装进用户电脑。** 装之前要先问用户、先备份，并且以电脑上当时的文件为底合并（技能、走跑闪避两个串也在改 `player.gd`）。
+加在 `game/` 上的一层，新代码都在 `game/feel/`，按 F3 随时切回旧的。这里的 `工具/` 是云端看画面、量刀刃和身子、合成声音用的脚本，不进游戏。
 
-- `game/`：改过的和新加的文件，路径和工程里一样
-- `改前/`：改过的那些文件原来的样子
-- `工具/`：云端看画面、量刀刃、合成声音用的脚本，不进游戏
+**还没装进用户电脑。** 装之前要先问用户、先备份，并且以电脑上当时的文件为底合并（技能、走跑闪避两个串也在改 `player.gd`）。
 
 ## 规矩（制作人定的）
 
 1. 小怪：轻刀快斩把它钉住，重刀砍飞。精英和 BOSS：普攻永远打不飞，也不后退。
 2. 不许“一刀过去、停下摆姿势、然后才出伤害”。所以：
-   - 刀刃碰到身子的那一格就掉血、溅墨、变形、开始飞（`feel/blade.gd`）。原来的判定窗口从“砍到底”才开，逆鳞晚 2 格、折竹晚 3 格。
+   - 刀刃砍进画出来的身子的那一格就掉血、溅墨、变形、开始飞（`feel/blade.gd`）。原来的判定窗口从“砍到底”才开，晚 1–3 格。
+     刀在哪：`feel/刀刃.json`（`工具/blade_trace.py` 从主角图集量的）。身子在哪：`feel/身影.json`（`工具/body_mask.py` 从敌人图集量的；换了图集或加了新敌人重跑一遍，没量过的用挨打的框）。
    - 停顿最多 7 格（0.12 秒），停的时候招式还按三成多的速度往前走，刀是从身子里拖过去的；被砍飞的只顿 2 格。
    - 砍中发白只亮两三格，停顿里也接着暗下去。
 3. 刀上不加任何刀光。溅出来的是敌人身上的墨（`feel/ink.gd`）。
@@ -20,7 +18,7 @@
 
 级别、僵直、击退、击飞、倒地、失衡、停顿、镜头、音量全在这一张表里，存盘切回游戏就生效；写错了画面下面会提示，先用上一次对的。
 
-## 新敌人 / BOSS 怎么接 `feel/body.gd`
+## 新敌人 / BOSS 怎么接 `game/feel/body.gd`
 
 原来那几个接口（`enemy` 组、`is_hittable`、`hurt_rect`、`take_hit(dmg, dir, crit)`、`active_attacks`、`on_parried(by)`、`on_perfect_dodged`）都没变，另外接上这个组件：
 
@@ -56,15 +54,15 @@ func _physics_process(delta: float) -> void:
 
 ## 自检（都不开窗口）
 
-```
-godot --headless --path . --fixed-fps 60 -- --feeltest        新手感：照分级表查，约 15 秒
-godot --headless --path . -- --selftest                       原有的，约 2 分钟
-godot --headless --path . -- --skilltest                      原有的，约 1 分钟
+```bash
+godot --headless --path game --fixed-fps 60 -- --feeltest     # 新手感：照分级表查，约 20 秒
+godot --headless --path game -- --selftest                    # 原有的，约 4 分钟
+godot --headless --path game -- --skilltest                   # 原有的，约 1 分钟
 ```
 
-后两条加 `--old-feel` 就是在旧手感下跑，结果要和装之前一样。
+后两条加 `--old-feel` 就是在旧手感下跑，结果要和没有这一层时一样。
 
-看画面（云端，要 xvfb）：`. 工具/shot.sh; shot 名字 残亭 jiansan JJJ --from 50 --to 80; wait`，再用 `crops.py` 拼图。
+看画面（云端，要 xvfb）：`. 工具/shot.sh; shot 名字 残亭 jiansan JJJ --from 50 --to 80; wait`，再用 `crops.py` 拼图；`clip.py` 拼成带声音的短片。
 
 ## 改了哪些原有文件
 
