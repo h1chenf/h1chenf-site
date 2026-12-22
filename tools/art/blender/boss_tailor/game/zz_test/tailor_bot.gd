@@ -11,7 +11,7 @@ extends Node
 ##   后面再写：
 ##   film 目录 从第几次 到第几次 [0,3,6,10]   换动作以后隔这么多格各存一张图（要 xvfb 真渲染；第几次照 log 印的号）
 ##   lu 目录 从第几格 到第几格 [隔几格]   把整个画面一格一张录下来（720p，要 xvfb 真渲染），响过的声音和她的拍子记在 lu_<从>.txt 里，剪短片用
-##   p2 直接从二阶段打起；jia 能架的都架；log 印出招流水；pop 印哪一格身子一跳；kong 印哪几刀砍空了、差多少
+##   p2 直接从二阶段打起；jia 能架的都架；log 印出招流水；pop 印哪一格身子一跳；kong 印哪几刀砍空了、差多少；jiao 量脚踝折没折、鞋底扎没扎地
 ##   idle    站着不动：每一招都该打得到人（不然那一招是空的）
 ##   greedy  只管贴脸乱砍，不躲：应该打不过
 
@@ -157,6 +157,8 @@ var _v2: Array = []
 var _tag1: String = ""
 var _face1: int = 0
 var _pops: Dictionary = {}
+var _pace: Array = [0.0, 0.0, 0.0]
+var _since1: float = 0.0
 
 
 func _process(_d: float) -> void:
@@ -166,8 +168,11 @@ func _process(_d: float) -> void:
 	var v: Node2D = main.room.oil.crane_view if main.room != null and main.room.oil != null else null
 	if v == null or v.pose == null or Engine.time_scale < 1.0:
 		_p1 = []
+		_toe_x = [INF, INF]
 		return
 	var b: Node2D = boss()
+	if args.has("jiao"):
+		_watch_boots(b, v.pose)
 	var pt: Array = []
 	for n: String in WATCH:
 		var q: Vector3 = v.pose.gp[v.pose.bone(n)]
@@ -185,11 +190,14 @@ func _process(_d: float) -> void:
 					a[i + 1] = x
 	_face1 = b.facing
 	var tag: String = "%s<%s@%d" % [b.clip["name"], _before, int(b.tf)]
+	_pace = [b.since - _since1 if b.since >= _since1 else b.since, _pace[0], _pace[1]]       # 砍中顿的那几格走得慢，夹在中间的一格常速不算跳
+	_since1 = b.since
+	var even: bool = _pace.min() > _pace.max() * 0.7
 	var vv: Array = []
 	if _p1.size() == pt.size():
 		for i: int in range(pt.size()):
 			vv.append((pt[i] as Vector3).distance_to(_p1[i]) if pt[i] != Vector3.ZERO and _p1[i] != Vector3.ZERO else 0.0)
-		if _v1.size() == vv.size() and _v2.size() == vv.size():
+		if even and _v1.size() == vv.size() and _v2.size() == vv.size():
 			for i: int in range(vv.size()):
 				var near: float = maxf(vv[i], _v2[i])
 				if _v1[i] > 0.10 and _v1[i] > near * 2.2 + 0.05:
@@ -199,6 +207,76 @@ func _process(_d: float) -> void:
 	_v1 = vv
 	_p1 = pt
 	_tag1 = tag
+
+
+## 脚踝和靴子：每一格量小腿和靴子错开多少度（超过离线定的度数就算折了）、鞋底扎进地里多深、踩实的脚悬着或漂了多远。
+const BENDS: Array[String] = ["往前压 度", "往后绷 度", "往边上歪 度", "拧 度"]
+var _boots: RefCounted = null
+var _feet_seen: int = 0
+var _feet_bent: int = 0
+var _worst: Dictionary = {}                  # 哪一项: [最多多少, 当时在哪]
+var _bent_at: Dictionary = {}
+var _off_ground: Dictionary = {}
+var _toe_x: Array = [INF, INF]
+var _toe_face: int = 0
+
+
+func _watch_boots(b: Node2D, pose: RefCounted) -> void:
+	if _boots == null:
+		var up: Array[Vector3] = []
+		for f: int in pose.foot:
+			up.append((pose.rest[pose.par[f]] - pose.rest[f]).normalized())
+		_boots = load("res://boss/tailor/tailor_boots.gd").new(pose.Data.J["boots"], up)
+	var most: Array = pose.Data.J["boots"]["most"]
+	var tag: String = "%s<%s@%d" % [b.clip["name"], _before, int(b.tf)]
+	for i: int in range(2):
+		var f: int = pose.foot[i]
+		var a: Vector3 = _boots.split(i, pose.gq[pose.par[f]], pose.gq[f]) * (180.0 / PI)
+		var bent: Array = [a.x, -a.x, absf(a.y), absf(a.z)]
+		var over: float = 0.0
+		for n: int in range(4):
+			_top(BENDS[n], bent[n], tag)
+			over = maxf(over, bent[n] - float(most[n]) - 0.5)
+		_feet_seen += 1
+		if over > 0.0:
+			_feet_bent += 1
+			_bent_at[b.clip["name"]] = maxf(float(_bent_at.get(b.clip["name"], 0.0)), snappedf(over, 0.1))
+		var low: float = _boots.lowest(i, pose.gp[f], pose.gq[f], pose.gp[f + 1], pose.gq[f + 1])
+		_top("鞋底扎进地里 厘米", -low * 100.0, tag)
+		var pinned: bool = pose._feet[i].pinned
+		var x: float = b.shown_x() + b.facing * pose.gp[f + 1].x
+		if pinned:
+			_top("踩实了却悬着 厘米", (low - float(b.clip["foot"][b._tick()][i * 2 + 1])) * 100.0, tag)
+			if _toe_x[i] != INF and _toe_face == b.facing:
+				_top("踩实的脚一格漂了 厘米", absf(x - float(_toe_x[i])) * 100.0, tag)
+		_toe_x[i] = x if pinned else INF
+	_toe_face = b.facing
+
+
+func _top(what: String, v: float, tag: String) -> void:
+	if v > float((_worst.get(what, [0.0]) as Array)[0]):
+		_worst[what] = [snappedf(v, 0.1), tag]
+	if what.ends_with("厘米") and v > 6.0:       # 这几样一处一处都记下来，好挨个去看
+		var k: String = what.get_slice(" ", 0) + " " + tag.get_slice("@", 0)
+		var was: Array = _off_ground.get(k, [0.0, ""])
+		if v > float(was[0]):
+			_off_ground[k] = [snappedf(v, 0.1), tag.get_slice("@", 1)]
+
+
+func _report_boots() -> void:
+	print("[bot] 脚踝 折过头的 %d / %d = %.1f%%" % [_feet_bent, _feet_seen, 100.0 * _feet_bent / maxi(_feet_seen, 1)])
+	for k: String in _worst:
+		print("[bot] 脚踝 最多 ", k, " ", _worst[k])
+	if not _bent_at.is_empty():
+		print("[bot] 脚踝 各段多弯了几度 ", _bent_at)
+	for k: String in _off_ground:
+		print("[bot] 脚踝 6 厘米以上 ", k, " ", _off_ground[k])
+	var b: Node2D = boss()
+	var pose: RefCounted = main.room.oil.crane_view.pose
+	var t0: int = Time.get_ticks_usec()
+	for n: int in range(400):
+		pose.pin(b.clip, b._tick(), b.shown_x(), float(b.facing), 0.0, false)
+	print("[bot] 脚踝 放两只脚一次 %.0f 微秒" % ((Time.get_ticks_usec() - t0) / 400.0))
 
 
 var _film: Array = []                        # [第几格存, 文件名]
@@ -293,6 +371,8 @@ func _strike(b: Node2D) -> String:
 func _report() -> void:
 	for s: String in _log:
 		print("[bot] ", s)
+	if args.has("jiao"):
+		_report_boots()
 	if args.has("pop"):
 		for k: String in _pops:
 			print("[bot] 一跳 ", k, " ", _pops[k])

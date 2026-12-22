@@ -196,6 +196,12 @@ def tied(p, body, blades, near=0.14):
     return best[1]
 
 
+def tread(m, sd, t):
+    """这只脚这一格怎么放着：0 抬着，1 踩实，2 贴着地自己滑，3 踩着线、跟着胯一起滑。"""
+    f = m.feet[sd].at(t)
+    return {"plant": 1, "slide": 3 if f["sg"].get("along") else 2}.get(f["kind"], 0)
+
+
 def clip(nm):
     from engine import Body, Rig, TIP_Y
     from fight_table import HITS
@@ -325,10 +331,8 @@ def clip(nm):
         q["glint"] = [t, round(float(g[0] - root[t]), 3), round(float(g[2]), 3), at[0]]
         hits.append(q)
     tip = np.array([[b[1] + b[2][:, 1] * TIP_Y * b[3] - [x0, 0, 0] for b in q] for q in BL])
-    foot = [
-        [v for sd in "RL" for v in (int(m.feet[sd].at(t)["kind"] == "plant"), round(float(h[t, i["toe_" + sd], 2]), 3))]
-        for t in range(n)
-    ]
+    low = lambda t, sd: m.boots.lowest(sd, h[t, i["foot_" + sd]], R[t, i["foot_" + sd]], R[t, i["toe_" + sd]])
+    foot = [[v for sd in "RL" for v in (tread(m, sd, t), round(max(float(low(t, sd)), 0.0), 3))] for t in range(n)]
     os.makedirs(GAME / "clips", exist_ok=True)
     meta = dict(
         n=n,
@@ -372,6 +376,20 @@ def loopify(pose, meta, nb, nc):
 def gz(p, b):
     with gzip.GzipFile(p, "wb", 6, mtime=0) as f:
         f.write(b)
+
+
+def boots(rig):
+    """靴子能弯多少、鞋底什么轮廓，给 tailor_boots.gd 用。"""
+    from boots import BACK, BALL, Boots, FWD, TILT, TWIST
+
+    k = Boots(rig).k
+    at = lambda P: [[round(float(v), 4) for v in C @ p] for p in P]
+    return dict(
+        most=[FWD[1], BACK[1], TILT[1], TWIST[1]],
+        ball=BALL,
+        sole=[at(k[sd]["foot"] - k[sd]["ank"]) for sd in "RL"],
+        tip=[at(k[sd]["tip"] - k[sd]["joint"]) for sd in "RL"],
+    )
 
 
 def pack():
@@ -423,6 +441,7 @@ def pack():
         car=[int(v) for v in carriers(rig)],
         mirror=mir,
         rest=[[round(float(v), 6) for v in C @ p] for p in H],
+        boots=boots(rig),
         clips=K,
         fight=FIGHT,
     )

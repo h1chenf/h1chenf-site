@@ -61,7 +61,8 @@ var fxq: Array = []                          # 给画面的事件，画面取走
 var cuts: Array = []                         # 换动作：[左右翻不翻, 几格接过去]，画面取走
 var went: float = 0.0                        # 画面上次画过以后，动作又走了几格；画面取走
 var since: float = 0.0                       # 换到这段动作以后过了几格
-var nudge: float = 0.0                       # 被架住、挨刀时晃一下，1 → 0
+var nudge: float = 0.0                       # 刃被架住，整个人往回一晃，1 → 0
+var flinch: float = 0.0                      # 挨了刀，身子一缩（手和刃不动），1 → 0
 var sealed: String = ""                      # 现在封着主角哪一项
 var aim: float = 0.0                         # 粉线和飞着的剪子往前挪了多少米（见 fight_table.py 的 aim）
 var stats: Dictionary = {"strikes": {}, "parried": 0, "hits": 0, "warded": 0, "clash": 0, "grabs": 0, "breaks": 0, "seals": 0, "opens": 0}
@@ -166,7 +167,7 @@ func take_hit(dmg: float, dir: int, crit: bool) -> void:
 		stats["hits"] += 1
 		hp -= dmg * body.mult()
 		flash = 0.055
-		nudge = maxf(nudge, 0.55)
+		flinch = maxf(flinch, 0.55)
 		_sore.append(_clock)
 		mind.edge = maxf(mind.edge - 0.08, -1.0)
 		if sealed != "":
@@ -257,6 +258,7 @@ func _physics_process(delta: float) -> void:
 		body.step(delta)
 	flash = maxf(flash - delta, 0.0)
 	nudge = maxf(nudge - rate / 14.0, 0.0)
+	flinch = maxf(flinch - rate / 14.0, 0.0)
 	_clock += real
 	if sealed != "":
 		_seal_t -= real
@@ -488,7 +490,7 @@ func _ring() -> void:
 		return
 	stats["clash"] += 1
 	body.freeze(3.0, 0.03)
-	nudge = maxf(nudge, 0.6)
+	flinch = maxf(flinch, 0.6)
 	player.clash(self)
 
 

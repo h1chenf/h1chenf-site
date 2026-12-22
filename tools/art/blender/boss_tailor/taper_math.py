@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import functools
 import math
 
 import numpy as np
@@ -125,6 +126,23 @@ def soften(f, t, sigma):
     return sum(a * np.asarray(f(t + o)) for a, o in zip(w, off))
 
 
+LEAD = 2.5  # 贴地滑比写的时刻早动几格
+
+
+@functools.lru_cache(maxsize=None)
+def _glide(T, p):
+    q = np.linspace(0.0, 1.0, 241)
+    v = (1 - q) ** (p - 1) * np.array([smooth(a * T / min(5.0, T * 0.4)) for a in q])
+    e = np.concatenate([[0.0], np.cumsum(v[1:] + v[:-1])])
+    return q, e / e[-1]
+
+
+def glide(t, T, p):
+    """贴地滑到第 t 格走了几成：头几格带起来，然后先快后慢。"""
+    q, e = _glide(float(T), float(p))
+    return float(np.interp(t / max(T, 1e-6), q, e))
+
+
 class Feet:
     """一只脚的时间线。每一段都是接着上一段来的：
       plant(到)                     踩住不动（可以写 yaw=，在脚掌上拧到新的朝向；heel= 脚跟提多高，度）
@@ -151,7 +169,11 @@ class Feet:
         return self._add("plant", t1, self.x, self.y, yaw, heel=heel)
 
     def slide(self, t1, x, y=None, yaw=None, heel=None, p=2.4, along=None):
-        """along = 跟着谁滑（函数，给那一格的前后位置）：踩着线被带着走，就跟着胯滑；不写就先快后慢。"""
+        """along = 跟着谁滑（函数，给那一格的前后位置）：踩着线被带着走，就跟着胯滑；不写就先快后慢。
+        头几格慢慢带起来，所以比写的时刻早动两三格：脚不会一格就窜出去，膝盖也就不会猛地一弹。"""
+        if along is None and self.segs and self.segs[-1]["kind"] == "plant" and self.segs[-1].get("yawf") is None:
+            sg = self.segs[-1]
+            self.t = sg["t1"] = sg["t1"] - min(LEAD, (sg["t1"] - sg["t0"]) * 0.4)
         return self._add("slide", t1, x, self.y if y is None else y, yaw, heel=heel, p=p, along=along)
 
     def step(self, t1, x, y=None, yaw=None, lift=0.07, via=None, toe=18.0, land=0.0, bias=1.0, off=28.0):
@@ -222,7 +244,7 @@ class Feet:
             o["pitch"] = -sg["toe"] * math.sin(math.pi * u)
             o["grounded"] = False
         elif k == "slide":
-            e = 1 - (1 - u) ** sg["p"]
+            e = glide(t - sg["t0"], sg["t1"] - sg["t0"], sg["p"])
             if sg.get("along") is not None:
                 q = [float(sg["along"](z)) for z in (sg["t0"], min(max(t, sg["t0"]), sg["t1"]), sg["t1"])]
                 e = min(1.0, max(0.0, (q[1] - q[0]) / (q[2] - q[0])))

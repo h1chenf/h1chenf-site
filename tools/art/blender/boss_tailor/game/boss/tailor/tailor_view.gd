@@ -117,8 +117,9 @@ func _pose_now() -> void:
 	_fresh = false
 	pose.keep()
 	pose.take(foe.clip, f, gone, foe.since, _blend, foe.aim)
-	if foe.nudge > 0.0:
-		pose.press(Data.J["clips"][foe.RECOIL[foe.phase]], 10.0, sin(foe.nudge * PI) * 0.26)
+	var recoil: Dictionary = Data.J["clips"][foe.RECOIL[foe.phase]]
+	pose.press(recoil, 10.0, sin(foe.nudge * PI) * 0.26)
+	pose.press(recoil, 10.0, sin(foe.flinch * PI) * 0.18, false)
 	pose.pin(foe.clip, foe._tick(), foe.shown_x(), float(foe.facing), step, foe.state == "step" and float(foe.clip.get("pace", 0.0)) == 0.0)
 	pose.grip(foe.shown_x(), float(foe.facing), step)
 	if not _fall.is_empty():

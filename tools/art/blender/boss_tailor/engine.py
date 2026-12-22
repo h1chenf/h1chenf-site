@@ -10,6 +10,7 @@
 from __future__ import annotations
 import math
 import numpy as np
+from boots import BALL, Boots
 from cloth import Cloth
 from paths import DATA
 from skeleton import Skel
@@ -173,22 +174,7 @@ class Body:
             q = i["thigh_" + sd]
             H = head[i["hips"]] + c["R"] @ (r.H[q] - r.H[i["hips"]])
             A = np.array(c["ank_" + sd], float)
-            L1, L2 = r.L_["t" + sd], r.L_["s" + sd]
-            v = A - H
-            D = np.linalg.norm(v)
-            mx = (L1 + L2) * 0.9985
-            over_leg[sd] = max(0.0, D - mx)
-            D2 = min(max(D, abs(L1 - L2) + 0.05), mx)
-            nv = unit(v)
-            pole = c["knee_" + sd]
-            pole = unit(pole - nv * (pole @ nv))
-            a_ = (L1 * L1 - L2 * L2 + D2 * D2) / (2 * D2)
-            hh = math.sqrt(max(0.0, L1 * L1 - a_ * a_))
-            K = H + nv * a_ + pole * hh
-            A2 = H + nv * D2
-            hinge = np.cross(K - H, pole)
-            for nm, vec in (("thigh_", K - H), ("shin_", A2 - K)):
-                Rw[i[nm + sd]] = r.basis(vec, hinge) @ r.frame0[nm + sd].T
+            K, A2, over_leg[sd], Rw[i["thigh_" + sd]], Rw[i["shin_" + sd]] = self.leg(sd, H, A, c["knee_" + sd])
             head[i["thigh_" + sd]], head[i["shin_" + sd]], head[i["foot_" + sd]] = H, K, A2
             Rw[i["foot_" + sd]] = c["foot_" + sd]
             q = i["toe_" + sd]
@@ -213,6 +199,23 @@ class Body:
         st["pole"] = {sd: out_arm[sd]["pole"] for sd in "RL"}
         st["fp"] = {sd: out_arm[sd]["fp"] for sd in "RL"}
         return st
+
+    def leg(self, sd, H, A, pole):
+        """两节腿的反解：胯 H、脚踝 A、膝盖朝 pole 那边。返回膝盖、够得着的脚踝、差多少够不着、大腿和小腿的朝向。"""
+        r = self.r
+        L1, L2 = r.L_["t" + sd], r.L_["s" + sd]
+        v = A - H
+        D = np.linalg.norm(v)
+        mx = (L1 + L2) * 0.9985
+        D2 = min(max(D, abs(L1 - L2) + 0.05), mx)
+        nv = unit(v)
+        pole = unit(pole - nv * (pole @ nv))
+        a_ = (L1 * L1 - L2 * L2 + D2 * D2) / (2 * D2)
+        K = H + nv * a_ + pole * math.sqrt(max(0.0, L1 * L1 - a_ * a_))
+        A2 = H + nv * D2
+        hinge = np.cross(nv, pole)  # 不能用大腿的方向叉：蹲到底时膝盖比胯还高，会反过来，整条腿拧半圈
+        Rt, Rs = (r.basis(q, hinge) @ r.frame0[nm + sd].T for nm, q in (("thigh_", K - H), ("shin_", A2 - K)))
+        return K, A2, max(0.0, D - mx), Rt, Rs
 
     def _arm(self, c, sd, base, Rc, Gs, h):
         """两节手臂的反解：手要去握刃，肩胛先跟着让一点；够不着的距离写在 over 里。"""
@@ -391,6 +394,7 @@ class Move:
         self.free = {}
         self.wfree = {}
         self.geom = self.r.geom
+        self.boots = Boots(self.r)
         self.notes = []
         self.props = None
         self.turn = None  # about() 用：(第 t 格多转多少度, 绕着哪一点)
@@ -719,7 +723,6 @@ class Move:
         fwd = unit(np.array([fwd[0], fwd[1], 0.0])) if math.hypot(fwd[0], fwd[1]) > 0.2 else X
         for sd in "RL":
             f = self.feet[sd].at(t)
-            ge = self.geom[sd]
             p = f["pitch"]
             sg = f["sg"]
             if sg.get("heel") is not None:
@@ -727,51 +730,41 @@ class Move:
             if pitch is not None and (pitch.get("done") or f["kind"] in ("plant", "slide")):
                 p = pitch[sd] if pitch.get("done") else min(p, pitch[sd])
             Rz = rz(f["yaw"])
-            lift = f["lift"]
-            hz = float(g("fz" + sd, 1.0))
-            q = -p
-            if q > 0:  # 提跟：先在前脚掌上折，再往上就立到脚尖
-                q1 = min(q, 34.0)
-                q2 = max(0.0, q - 34.0)
-                piv1 = np.array([0, 0, ge["ballz"]])
-                Rt = ry(q2)
-                tp = ge["toe"]
-                A_ = piv1 + ry(q1) @ (ge["ank"] - piv1)
-                A_ = tp + Rt @ (A_ - tp)
-                Rf = Rz @ Rt @ ry(q1)
-                toe = Rz @ Rt
-            else:
-                piv = ge["heel"]
-                Rf = Rz @ ry(q)
-                A_ = piv + ry(q) @ (ge["ank"] - piv)
-                toe = Rf
+            hz = f["lift"] + float(g("fz" + sd, 1.0))
+            Rf = Rz @ ry(-p)  # 招式想要的靴子朝向；弯不弯得到，下面交给 boots.py
             pt = float(np.clip(g("pt" + sd, 1.0), 0, 1))
-            if pt > 0:  # 立到脚尖上：脚趾绷直，整只脚竖起来
-                T2 = ry(82)
-                F2 = ry(24)
-                ball = ge["toe"] - T2 @ (ge["toe"] - np.array([0, 0, ge["ballz"]]) * 0)
-                A2 = ball + F2 @ (ge["ank"] - np.array([0, 0, ge["ballz"]]))
-                A_ = A_ * (1 - pt) + A2 * pt
-                Rf = slerp_m(Rf, Rz @ F2, pt)
-                toe = slerp_m(toe, Rz @ T2, pt)
-            A = np.array([f["pos"][0], f["pos"][1], lift + hz]) + Rz @ A_
-            kn = g("knee" + sd, 1.0)
-            ff = Rz @ X
-            pole = unit(ff * 0.65 + fwd * 0.35 + Z * 0.12)
-            pole = rz(kn * SIDE[sd]) @ pole
+            if pt > 0:  # 立起来：脚踝压到前脚掌正上方
+                Rf = slerp_m(Rf, Rz @ ry(BALL), pt)
+            H = pel + R @ (r.H[r.i["thigh_" + sd]] - r.H[r.i["hips"]])
+            pole = unit(Rz @ X * 0.85 + fwd * 0.15 + Z * 0.12)  # 膝盖对着脚尖
+            pole = rz(g("knee" + sd, 1.0) * SIDE[sd]) @ pole
+            shin = lambda sd, H, A, pole: self.b.leg(sd, H, A, pole)[4]
+            bend = pitch["bend"][sd] if pitch and "bend" in pitch else None
+            stand = lambda Q: self.boots.stand(sd, Q, f["pos"], f["yaw"], hz)
             if f["kind"] == "air" and not ground_only:
-                H = pel + R @ (r.H[r.i["thigh_" + sd]] - r.H[r.i["hips"]])
                 cv = self.airc.get((sd, sg["t0"]))
-                fl, ab, kf, pf = soften(cv, t, 0.6) if cv is not None else g("leg" + sd, 1.2)
-                Q = R @ rx(ab * SIDE[sd]) @ ry(-fl)
+                q = soften(cv, t, 0.6) if cv is not None else g("leg" + sd, 1.2)
+                kf, pf = float(q[2]), float(q[3])
+                Q = R @ self._thigh(sd, q)
                 A = H + Q @ (-Z) * r.L_["t" + sd] + Q @ ry(kf) @ (-Z) * r.L_["s" + sd]
                 w_ = min(smooth((t - sg["t0"]) / 4.0), smooth((sg["t1"] - t) / 5.0))
                 if sg.get("stay"):
                     w_ = smooth((t - sg["t0"]) / 4.0) if t < (sg["t0"] + sg["t1"]) / 2 else smooth((sg["t1"] - t) / 5.0)
                 pole = unit(pole * (1 - w_) + (Q @ X) * w_)
-                Rf2 = Q @ ry(kf) @ ry(pf)
-                Rf = slerp_m(Rf, Rf2, w_)
-                toe = slerp_m(toe, Rf2, w_)
+                Rf = slerp_m(Rf, Q @ ry(kf) @ ry(pf), w_)
+
+                up = pitch["lift"][sd] if pitch and "lift" in pitch else 0.0
+
+                def hang(Q, A=A + Z * up, w_=w_):  # 腾空：脚踝在哪由腿定，鞋底别扎进地里
+                    toe = slerp_m(stand(Q)[1], Q, w_)
+                    return A + Z * max(0.0, -self.boots.lowest(sd, A, Q, toe)), toe
+
+                A0 = A
+
+                A, Rf, toe = self.boots.fit(sd, H, pole, Rf, hang, shin, bend)
+                out["lift_" + sd] = float(A[2] - A0[2])
+            else:
+                A, Rf, toe = self.boots.fit(sd, H, pole, Rf, stand, shin, bend)
             out["ank_" + sd], out["foot_" + sd], out["toe_" + sd], out["knee_" + sd] = A, Rf, toe, pole
             out["st_" + sd] = f
         return out
@@ -833,6 +826,29 @@ class Move:
             out[k] = p
         ker = np.array([1, 2, 3, 2, 1.0]) / 9
         return np.convolve(np.pad(out, 2, mode="edge"), ker, mode="valid")
+
+    def _clear(self, sd, W, cs):
+        """腾空的脚要蹭到地的那几格，得往上收腿。提前几格慢慢收起来，不是快挨着地了才一弹。"""
+        up = np.array([c.get("lift_" + sd, 0.0) for c in cs])
+        n, r = len(up), 3
+        top = np.array([up[max(0, k - r) : k + r + 1].max() for k in range(n)])
+        ker = np.exp(-0.5 * (np.arange(-6, 7) / 2.0) ** 2)
+        top = np.convolve(np.pad(top, 6, mode="edge"), ker / ker.sum(), mode="valid")
+        for k, t in enumerate(W):
+            sg = self.feet[sd].at(float(t))["sg"]
+            top[k] *= smooth((t - sg["t0"]) / 3.0) * smooth((sg["t1"] - t) / 3.0) if sg["kind"] == "air" else 0.0
+        return top
+
+    def _ankle(self, sd, c):
+        """这一格脚踝弯多少：前压、往外歪、拧（度）。"""
+        r = self.r
+        H = c["pel"] + c["R"] @ (r.H[r.i["thigh_" + sd]] - r.H[r.i["hips"]])
+        Rs = self.b.leg(sd, H, np.array(c["ank_" + sd], float), c["knee_" + sd])[4]
+        return self.boots.split(sd, Rs, c["foot_" + sd])
+
+    def _thigh(self, sd, q):
+        """腾空的腿：大腿相对胯转了多少（q = 前抬、外张、膝弯、脚背绷）。"""
+        return rx(float(q[1]) * SIDE[sd]) @ ry(-float(q[0]))
 
     def _leg_angles(self, t, sd, prev=None):
         r = self.r
@@ -912,9 +928,15 @@ class Move:
             ker /= ker.sum()
             pit[sd] = self._heel(sd, W, np.convolve(np.pad(b, 2, mode="edge"), ker, mode="valid"), kinds)
         self.pitch = pit
+        ps = [{"done": True, "R": pit["R"][k], "L": pit["L"][k]} for k in range(N)]
+        cs = [self.control(float(t), self.dpc(t), p) for t, p in zip(W, ps)]
+        lift = {sd: self._clear(sd, W, cs) for sd in "RL"}
+        ps = [dict(p, lift={sd: lift[sd][k] for sd in "RL"}) for k, p in enumerate(ps)]
+        cs = [self.control(float(t), self.dpc(t), p) for t, p in zip(W, ps)]
+        bend = {sd: self.boots.even(np.array([self._ankle(sd, c) for c in cs])) for sd in "RL"}
         cs = [
-            self.control(float(t), self.dpc(t), {"done": True, "R": pit["R"][k], "L": pit["L"][k]})
-            for k, t in enumerate(W)
+            self.control(float(t), self.dpc(t), dict(p, bend={sd: bend[sd][k] for sd in "RL"}))
+            for k, (t, p) in enumerate(zip(W, ps))
         ]
         poles = {sd: [] for sd in "RL"}
         for c in cs:

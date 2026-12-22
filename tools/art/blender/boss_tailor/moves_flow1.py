@@ -219,8 +219,9 @@ def chong1(b):
     R.plant(9).air(30.5, 3.94, -0.12, 0).plant(62).step(76, 2.80, -0.12, -70, lift=0.05).plant(82)
     L.plant(11).slide(29, 2.62, 0.10, 10, p=1.1).plant(52).step(66, 3.96, 0.10, 0, lift=0.07).plant(82)
     m.key(16, legR=(-34, 6, 24, 60))
-    m.key(22, legR=(-16, 5, 50, 46))
-    m.key(27, legR=(44, 4, 74, 6))
+    m.key(20, legR=(-16, 5, 62, 40))
+    m.key(24, legR=(40, 4, 108, 22))
+    m.key(27.5, legR=(92, -2, 98, 6))
     m.key(9, fzL=0)
     m.key(14, fzL=zt)
     m.key(26, fzL=zt)
@@ -966,7 +967,8 @@ def ti2(b):
     m.key(11, legL=(46, 6, 112, 20))
     m.key(17, legL=(-34, 4, 3, -18))
     m.key(21, legL=(-32, 4, 5, -18))
-    m.key(26, legL=(6, 10, 60, 10))
+    m.key(25, legL=(6, 34, 44, 8))
+    m.key(28, legL=(48, 40, 68, 34))
     return m
 
 

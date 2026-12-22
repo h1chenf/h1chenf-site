@@ -10,9 +10,9 @@ uniform float dissolve = 0.0;
 uniform float top_y = 0.0;
 uniform float bot_y = 1.0;
 uniform float ground_y = 1e6;      // 扎进地里的那一截刃不画
-// 压平：明暗不渐变，切成四块平的（墨、暗、亮、刃光），看着是画出来的一层一层，不是打了光的模型。临时的，画风定了再换
+// 压平：明暗切成四块平的（墨、暗、亮、刃光）。用户 12-22 看了平涂说不行（没有细节），默认关着；画风定了再换
 uniform float fine = 1.0;          // 画布比 1080 小几成，抹匀的圈跟着缩
-uniform float flat_look : hint_range(0.0, 1.0) = 1.0;
+uniform float flat_look : hint_range(0.0, 1.0) = 0.0;
 uniform vec3 cut_at = vec3(0.085, 0.27, 0.60);
 uniform vec3 tone0 = vec3(0.040, 0.043, 0.052);
 uniform vec3 tone1 = vec3(0.115, 0.124, 0.150);

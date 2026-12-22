@@ -4,7 +4,7 @@ extends RefCounted
 ##
 ## 接动作带着惯性：换过去那一刻，手脚原来往哪儿甩、甩多快，先接着甩，再被新动作拉回来（像弹簧一样收，不是一格一格匀过去）；
 ## 裙子和头发收得慢一倍。脚踩实了就钉在地上：进游戏以后她往前走多少由打架的脚本定，和编动作时不一样，不钉脚会打滑，
-## 所以用 pin() 按两节腿重新算一遍膝盖，脚一离地再慢慢回到动作里该在的地方。
+## 所以用 pin() 按两节腿重新算一遍膝盖和脚踝，脚一离地再慢慢回到动作里该在的地方。
 ##
 ## 存的是每根骨头相对父骨的转动，接动作时胳膊腿不会缩短；裙摆挂在胯上、头发挂在头上。
 ## 接动作时，胳膊每一节按“相对胸口”、腿每一节按“相对胯”的朝向各走各的近路：要是一节一节相对父骨去转，几节叠起来手会抡一大圈。
@@ -14,12 +14,14 @@ extends RefCounted
 ## 坐标是她自己的：x 朝她面前，y 朝上，z 朝镜头，单位米，原点在胯正下方的地面上。
 
 const Data: GDScript = preload("res://boss/tailor/tailor_data.gd")
+const Boots = preload("res://boss/tailor/tailor_boots.gd")
 const RY180: Quaternion = Quaternion(0.0, 1.0, 0.0, 0.0)
 
 var nb: int
 var nc: int
 var stride: int
 var hips: int
+var chest: int
 var hand: Array[int] = [0, 0]                   # 右手、左手
 var foot: Array[int] = [0, 0]                   # 右脚、左脚
 var par: PackedInt32Array
@@ -42,6 +44,7 @@ var blade_on: Array[bool] = [true, true]
 var blade_held: Array[bool] = [true, true]
 
 var _row: PackedFloat32Array
+var _f: float = 0.0                             # 上一次取的是第几格
 var _oq: PackedVector3Array                     # 接动作时要慢慢消掉的差（转轴 × 角度）
 var _vq: PackedVector3Array                     # 那一刻差得有多快（每格）
 var _op: PackedVector3Array
@@ -49,7 +52,10 @@ var _vp: PackedVector3Array
 var _ohip: Vector2 = Vector2.ZERO
 var _vhip: Vector2 = Vector2.ZERO
 var _was: Dictionary = {}                       # 上一格画出来的样子，用来算甩得多快
-var _pins: Array = [[false, 0.0, Vector2.ZERO, 0.0], [false, 0.0, Vector2.ZERO, 0.0]]      # 右脚、左脚：钉着没有、钉在世界哪儿、挪了多少、正在调步（格）
+var _feet: Array[Foot] = [Foot.new(), Foot.new()]       # 右脚、左脚
+var boots: Boots
+var _hinge: Array[Vector3] = []                 # 不动时右、左膝盖那根合页轴朝哪
+var _unleg: Array[Basis] = []                   # 不动时右大腿、右小腿、左大腿、左小腿的三个轴（反过来的）
 var _ob: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY]
 var _os: PackedFloat32Array = PackedFloat32Array([0.0, 0.0])
 var _slot: Array[int] = [-9, -9]                # 两片刃上一格挂在哪只手上（0 = 飞着、吊着；-9 = 不管）
@@ -71,6 +77,7 @@ func _init() -> void:
 	mirror = PackedInt32Array(j["mirror"])
 	var names: Array = j["names"]
 	hips = names.find("hips")
+	chest = names.find("chest")
 	hand = [names.find("hand_R"), names.find("hand_L")]
 	foot = [names.find("foot_R"), names.find("foot_L")]
 	for a: Array in j["rest"]:
@@ -83,10 +90,19 @@ func _init() -> void:
 	for b: int in range(nb):
 		for k: String in ["shoulder_", "uarm_", "farm_", "hand_"]:
 			if str(names[b]).begins_with(k):
-				_limb[b] = names.find("chest")
+				_limb[b] = chest
 		for k: String in ["thigh_", "shin_", "foot_", "toe_"]:
 			if str(names[b]).begins_with(k):
 				_limb[b] = hips
+	var up: Array[Vector3] = []
+	for f: int in foot:
+		var s: int = par[f]
+		var h: Vector3 = _arm[s].cross(Vector3.RIGHT).normalized()
+		_hinge.append(h)
+		_unleg.append(_frame(_arm[s], h).transposed())
+		_unleg.append(_frame(_arm[f], h).transposed())
+		up.append(-_arm[f].normalized())
+	boots = Boots.new(j["boots"], up)
 	var n: int = nb + nc
 	q.resize(n)
 	gq.resize(n)
@@ -111,6 +127,7 @@ func bone(name: String) -> int:
 ## aim：手里放出去的剪子往前挪多少米（弹粉线三裁，粉线弹在主角站的地方）；离她越远挪得越足，刚脱手时不跳。
 func take(c: Dictionary, f: float, gone: float, age: float = -1.0, all: float = 8.0, aim: float = 0.0) -> void:
 	_read_row(c, f)
+	_f = f
 	if _has_off and age > maxf(all * 2.0, 26.0) * 1.7:
 		_has_off = false
 	if not _has_off or age < 0.0:
@@ -311,9 +328,17 @@ func hand_over(c: Dictionary, f: float, gone: float) -> void:
 			far = maxf(far, (b1[i] * Vector3(0, 1.1, 0)).distance_to(b0[i] * Vector3(0, 1.1, 0)))
 	blade = b0
 	_has_off = true
-	for pinned: Array in _pins:                  # 钉脚挪的那一段已经算在这个姿势里了，别再挪一遍
-		pinned[2] = Vector2.ZERO
-		pinned[3] = 0.0
+	for i: int in range(2):
+		var one: Foot = _feet[i]
+		var up: bool = one.on < 0.5
+		one.ankle = Vector3.ZERO                 # 钉脚挪的那一段已经算在这个姿势里了，别再挪一遍
+		one.ball = Vector3.ZERO
+		one.was = INF
+		one.hop = 0.0
+		# 新动作里这只脚踩在别处，或者现在还抬着：跟着姿势迈过去，别钉在原地再被拖着走
+		if int(c["foot"][int(f)][i * 2]) > 0 and (up or absf(p1[foot[i] + 1].x - gp[foot[i] + 1].x) > STRIDE):
+			one.hop = STEP
+			one.lift = 0.0 if up else 0.07
 	_slot = [-9, -9]
 
 
@@ -324,9 +349,11 @@ func flip() -> void:
 	if not _was.is_empty():
 		_was["q"] = _mirror_q(_was["q"])
 		_was["p"] = _mirror_p(_was["p"])
-	_pins = [_pins[1], _pins[0]]
-	for k: Array in _pins:
-		k[2] = Vector2(-k[2].x, k[2].y)
+	_feet = [_feet[1], _feet[0]]
+	for k: Foot in _feet:
+		k.ankle.x = -k.ankle.x
+		k.ball.x = -k.ball.x
+		k.was = -k.was if k.was != INF else INF
 	var t: Array[Transform3D] = []
 	for i: int in range(2):
 		var b: Transform3D = blade[i]
@@ -357,75 +384,188 @@ func _mirror_p(from: PackedVector3Array) -> PackedVector3Array:
 	return o
 
 
-# ---------------- 脚钉在地上 ----------------
+# ---------------- 脚 ----------------
 
-const DRAG: float = 0.55                        # 脚最多离动作里该在的地方多远（米），再远就让它蹭着地跟过去
-const SETTLE: float = 0.13                      # 两脚都踩着、偏了这么多，就抬起来调一小步
-const STEP: float = 11.0                        # 调一步用几格
+const SETTLE: float = 0.13                      # 站着的时候，两脚都踩着、偏了这么多（米），就抬起来调一小步
+const STRETCH: float = 0.40                     # 出招的时候偏了这么多才调（往前冲被人挡住，后脚就得自己倒一步）
+const STRIDE: float = 0.25                      # 换动作时，脚要去的地方离现在这么远，就迈过去
+const STEP: float = 11.0                        # 迈一步用几格
 
-## 踩实的脚钉住。at 是胯在世界哪儿（米），face 是朝向，step 是离上一次画过了几格动作（同一格再画一遍 = 0）。still：站着、踱着的时候，偏多了可以自己调一步。
+
+## 一只脚现在怎么放着。
+class Foot:
+	var pinned: bool = false                    # 踩在地上没有
+	var x: float = 0.0                          # 前脚掌踩在世界哪儿
+	var was: float = INF                        # 上一格动作里前脚掌在她面前几米
+	var ankle: Vector3 = Vector3.ZERO           # 画出来的脚踝比动作里的偏了多少
+	var ball: Vector3 = Vector3.ZERO            # 前脚掌偏了多少
+	var loose: float = 0.0                      # 离地多久了（格）：偏的那点先慢后快地还回去，不会一松开就弹走
+	var hop: float = 0.0                        # 正在抬起来迈一小步，还剩几格
+	var lift: float = 0.07                      # 这一步抬多高（米）
+	var on: float = 0.0                         # 踩实了几成：鞋底和脚趾是几格里贴到地上的
+
+
+## 把两只脚放好：踩实的钉在地上，离了地的慢慢回到动作里该在的地方，脚踝弯到头了就提跟、立鞋尖（见 tailor_boots.gd）。
+## at 是胯在世界哪儿（米），face 是朝向，step 是离上一次画过了几格动作（同一格再画一遍 = 0）。
+## still：站着、踱着的时候，偏一点就自己调一步。
 func pin(c: Dictionary, tick: int, at: float, face: float, step: float, still: bool) -> void:
 	var row: Array = c["foot"][tick]
+	var gone: float = _walked(c, step)
 	for i: int in range(2):
-		var k: Array = _pins[i]
-		var toe: Vector3 = gp[foot[i] + 1]
-		var o: Vector2 = k[2]
-		if float(k[3]) > 0.0:                    # 正在调步
-			var u0: float = 1.0 - float(k[3]) / STEP
-			k[3] = maxf(float(k[3]) - step, 0.0)
-			var u1: float = 1.0 - float(k[3]) / STEP
-			o.x *= (1.0 - smoothstep(0.0, 1.0, u1)) / maxf(1.0 - smoothstep(0.0, 1.0, u0), 0.0001)
-			o.y = sin(u1 * PI) * 0.07 + (float(row[i * 2 + 1]) - toe.y)
-			k[0] = false
-		elif int(row[i * 2]) > 0:
-			var x: float = at + face * toe.x
-			if not k[0]:
-				k[0] = true
-				k[1] = x + face * o.x
-			o.x = (float(k[1]) - x) * face
-			if absf(o.x) > DRAG:
-				o.x = clampf(o.x, -DRAG, DRAG)
-				k[1] = x + face * o.x
-			o.y = lerpf(o.y, float(row[i * 2 + 1]) - toe.y, minf(0.4 * step, 1.0)) if _has_off else float(row[i * 2 + 1]) - toe.y
-			if still and absf(o.x) > SETTLE and float(_pins[1 - i][3]) <= 0.0 and bool(_pins[1 - i][0]):
-				k[3] = STEP
+		var k: Foot = _feet[i]
+		var other: Foot = _feet[1 - i]
+		var how: int = int(row[i * 2])           # 动作里这只脚：0 抬着，1 踩实，2 贴着地自己滑，3 跟着胯一起滑
+		var sole: float = float(row[i * 2 + 1])  # 鞋底离地多高（踩在线上时不是 0）
+		var ball: Vector3 = gp[foot[i] + 1]
+		k.loose = 0.0 if k.pinned else k.loose + step
+		var left: float = pow(1.0 - 0.2 * minf(k.loose / 5.0, 1.0), step)
+		if k.hop > 0.0:
+			var u0: float = 1.0 - k.hop / STEP
+			k.hop = maxf(k.hop - step, 0.0)
+			var u1: float = 1.0 - k.hop / STEP
+			left = (1.0 - smoothstep(0.0, 1.0, u1)) / maxf(1.0 - smoothstep(0.0, 1.0, u0), 0.0001)
+			k.ankle = Vector3(k.ankle.x * left, sin(u1 * PI) * k.lift, k.ankle.z * left)
+			left = 1.0
+			how = 0
+		k.on = move_toward(k.on, minf(float(how), 1.0), 0.3 * step)
+		if how == 1 or how == 2:
+			if not k.pinned:
+				k.x = at + face * (ball.x + k.ball.x)
+			elif how == 2 and k.was != INF:       # 在地上滑多快照动作里的；胯被人挡住走不动，脚也不倒着溜
+				k.x += face * (gone + ball.x - k.was)
+			var there: float = (k.x - at) * face - ball.x
+			var off: float = there * pow(0.95, step) if how == 2 else there
+			off += _stand(i, Vector3(ball.x + off, ball.y + k.ball.y, ball.z), sole, step)
+			if absf(off - there) > 0.001:
+				k.x = at + face * (ball.x + off)
+			if absf(off) > STRETCH or (still and absf(off) > SETTLE and other.hop <= 0.0 and other.pinned):
+				k.hop = STEP
+				k.lift = 0.07
+		elif how == 3:
+			_stand(i, ball + Vector3(k.ball.x * left, k.ball.y, k.ball.z * left), sole, step)
 		else:
-			k[0] = false
-			if step > 0.0:
-				o *= pow(0.80, step)
-		k[2] = o
-		if o.length_squared() > 0.00001:
-			_leg(foot[i], o)
+			_swing(i, gp[foot[i]] + k.ankle * left)
+		k.pinned = how == 1 or how == 2
+		k.was = ball.x
 
 
-## 把一只脚往前、往上挪 o，膝盖按两节腿重算；脚面朝向不变。
-func _leg(f: int, o: Vector2) -> void:
+## 动作里，刚过去的 step 格胯往前走了多少（米）。
+func _walked(c: Dictionary, step: float) -> float:
+	if step <= 0.0:
+		return 0.0
+	if bool(c["loop"]):
+		return float(c["pace"]) / float(c["n"]) * step
+	var root: Array = c["root"]
+	var at: Array[float] = [_f, maxf(_f - step, 0.0)]
+	for n: int in range(2):
+		var i: int = mini(int(at[n]), root.size() - 1)
+		at[n] = lerpf(float(root[i]), float(root[mini(i + 1, root.size() - 1)]), at[n] - int(at[n]))
+	return at[0] - at[1]
+
+
+## 踩着地：前脚掌放在 to，鞋底离地 sole 高。脚踝弯过头，跟就自己提起来；腿不够长，就贴着地拖过去，返回拖了多远。
+func _stand(i: int, to: Vector3, sole: float, step: float) -> float:
+	var f: int = foot[i]
+	var want: Quaternion = gq[f]
+	var hinge: Vector3 = gq[par[par[f]]] * _hinge[i]
+	var quick: float = minf(0.4 * step, 1.0) if _has_off else 1.0
+	var boot: Quaternion = want
+	var at: Vector3 = to
+	var ankle: Vector3
+	var go: float = 0.75
+	var last: float = INF
+	for n: int in range(12):                     # 脚一动小腿跟着动，来回凑几遍
+		at.y = to.y
+		var up: float = sole - boots.lowest(i, at - boot * _arm[f + 1], boot, at, _toe(i, boot))
+		at.y += maxf(up * quick, up - sole)
+		var from: Vector3 = at - boot * _arm[f + 1]
+		ankle = _bend(i, hinge, from)
+		at.x += ankle.x - from.x
+		at.z += ankle.z - from.z
+		var next: Quaternion = boots.hold(i, gq[par[f]], want)
+		var gap: float = next.angle_to(boot)
+		if gap < 0.004 and ankle.distance_to(from) < 0.002:
+			break
+		if gap > last * 0.8:
+			go = maxf(go * 0.6, 0.08)
+		last = gap
+		boot = boot.slerp(next, go)
+	_put(i, ankle, boots.hold(i, gq[par[f]], want))
+	return at.x - to.x
+
+
+## 抬着：脚踝放在 to，鞋底别扎进地里。
+func _swing(i: int, to: Vector3) -> void:
+	var f: int = foot[i]
+	var want: Quaternion = gq[f]
+	var hinge: Vector3 = gq[par[par[f]]] * _hinge[i]
+	var ankle: Vector3
+	var boot: Quaternion
+	for n: int in range(3):
+		ankle = _bend(i, hinge, to)
+		boot = boots.hold(i, gq[par[f]], want)
+		var low: float = boots.lowest(i, ankle, boot, ankle + boot * _arm[f + 1], _toe(i, boot))
+		if low > -0.002:
+			break
+		to.y -= low
+	_put(i, ankle, boot)
+
+
+## 靴子朝 boot 时鞋头朝哪：踩实了平贴着地，抬着就照动作里的。
+func _toe(i: int, boot: Quaternion) -> Quaternion:
+	var free: Quaternion = boot * q[foot[i] + 1]
+	return free.slerp(boots.tread(boot), _feet[i].on) if _feet[i].on > 0.0 else free
+
+
+## 两节腿够到脚踝 to，膝盖还朝原来那边（hinge 是膝盖那根合页轴）。写好大腿和小腿，返回真够得着的地方。
+func _bend(i: int, hinge: Vector3, to: Vector3) -> Vector3:
+	var s: int = par[foot[i]]
+	var t: int = par[s]
+	var l1: float = _arm[s].length()
+	var l2: float = _arm[foot[i]].length()
+	var v: Vector3 = to - gp[t]
+	var d: float = clampf(v.length(), absf(l1 - l2) + 0.05, (l1 + l2) * 0.9985)
+	var n: Vector3 = v.normalized()
+	var fore: Vector3 = hinge.cross(n)
+	if fore.length() < 0.05:
+		fore = gq[foot[i]] * Vector3.RIGHT
+		fore -= n * fore.dot(n)
+	fore = fore.normalized()
+	var m: float = (l1 * l1 - l2 * l2 + d * d) / (2.0 * d)
+	var knee: Vector3 = gp[t] + n * m + fore * sqrt(maxf(l1 * l1 - m * m, 0.0))
+	var ankle: Vector3 = gp[t] + n * d
+	var axis: Vector3 = n.cross(fore)
+	gq[t] = Quaternion(_frame(knee - gp[t], axis) * _unleg[i * 2]).normalized()
+	gq[s] = Quaternion(_frame(ankle - knee, axis) * _unleg[i * 2 + 1]).normalized()
+	gp[s] = knee
+	return ankle
+
+
+## 一节骨头沿 a、合页轴朝 h 时的三个轴。
+static func _frame(a: Vector3, h: Vector3) -> Basis:
+	a = a.normalized()
+	h = (h - a * h.dot(a)).normalized()
+	return Basis(a, h, a.cross(h))
+
+
+## 腿和脚都定了：写回去，记下比动作里的偏了多少。
+func _put(i: int, ankle: Vector3, boot: Quaternion) -> void:
+	var f: int = foot[i]
 	var s: int = par[f]
 	var t: int = par[s]
-	var h: Vector3 = gp[t]
-	var k: Vector3 = gp[s]
-	var a: Vector3 = gp[f]
-	var l1: float = h.distance_to(k)
-	var l2: float = k.distance_to(a)
-	var v: Vector3 = a + Vector3(o.x, o.y, 0.0) - h
-	var d: float = clampf(v.length(), absf(l1 - l2) + 0.05, (l1 + l2) * 0.999)
-	var n: Vector3 = v.normalized()
-	var to: Vector3 = h + n * d
-	var u: Vector3 = (a - h).normalized()
-	var side: Vector3 = (k - h) - u * (k - h).dot(u)
-	if side.length() < 0.02:
-		side = gq[f] * Vector3.RIGHT
-	side = (side - n * side.dot(n)).normalized()
-	var m: float = (l1 * l1 - l2 * l2 + d * d) / (2.0 * d)
-	var knee: Vector3 = h + n * m + side * sqrt(maxf(l1 * l1 - m * m, 0.0))
-	gq[t] = (Quaternion((k - h).normalized(), (knee - h).normalized()) * gq[t]).normalized()
-	gq[s] = (Quaternion((a - k).normalized(), (to - knee).normalized()) * gq[s]).normalized()
-	gp[s] = knee
-	gp[f] = to
-	gp[f + 1] += to - a
+	var k: Foot = _feet[i]
+	var toe: Quaternion = _toe(i, boot)
+	var ball: Vector3 = ankle + boot * _arm[f + 1]
+	k.ankle = ankle - gp[f]
+	k.ball = ball - gp[f + 1]
+	gq[f] = boot
+	gp[f] = ankle
+	gq[f + 1] = toe
+	gp[f + 1] = ball
 	q[t] = gq[par[t]].inverse() * gq[t]
 	q[s] = gq[t].inverse() * gq[s]
-	q[f] = gq[s].inverse() * gq[f]
+	q[f] = gq[s].inverse() * boot
+	q[f + 1] = boot.inverse() * toe
 
 
 ## 刃脱手、接回手里的那一格不许跳：上一格画在哪就从哪接着走，差的那点几格里收掉。at、face、step 同 pin()。
@@ -446,8 +586,9 @@ func grip(at: float, face: float, step: float) -> void:
 	_last_at = at
 
 
-## 在现在的姿势上再加一点别的动作（被架住时晃一下）：c 从第 0 格到第 f 格动了多少，就按 w 成加到身上；裙摆头发不动。
-func press(c: Dictionary, f: float, w: float) -> void:
+## 在现在的姿势上再加一点别的动作（被架住、挨刀时晃一下）：c 从第 0 格到第 f 格动了多少，就按 w 成加到身上；裙摆头发不动。
+## arms = false：胳膊不跟着甩，只有身子和头晃。她撑着插在地里的刃跪着、或者刀正抡到一半，挨一下不该把刃甩出去两米。
+func press(c: Dictionary, f: float, w: float, arms: bool = true) -> void:
 	if w <= 0.0:
 		return
 	var a0: int = int(c["at"]) * stride + 2
@@ -458,6 +599,8 @@ func press(c: Dictionary, f: float, w: float) -> void:
 		var h: int = hand[i]
 		held.append(Transform3D(Basis(gq[h]), gp[h]).affine_inverse() * blade[i])
 	for b: int in range(1, nb):
+		if not arms and _limb[b] == chest:
+			continue
 		var k: int = b * 4
 		var q0: Quaternion = Quaternion(src[a0 + k], src[a0 + k + 1], src[a0 + k + 2], src[a0 + k + 3]).normalized()
 		var q1: Quaternion = Quaternion(src[a1 + k], src[a1 + k + 1], src[a1 + k + 2], src[a1 + k + 3]).normalized()
