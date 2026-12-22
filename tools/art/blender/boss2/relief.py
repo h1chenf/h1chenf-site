@@ -10,7 +10,7 @@ from body import *
 from strands import REG, mx, back_xz, BK
 from scipy.interpolate import RBFInterpolator
 from comb import comb, strand
-S=4; VER='b'; REF='/home/user/work/b2/ref/'; CACHE='/home/user/work/b2/cache/'
+S=4; VER='c'; REF='/home/user/work/b2/ref/'; CACHE='/home/user/work/b2/cache/'
 _fw=RBFInterpolator(BK[:,2:],BK[:,:2],smoothing=2.0,kernel='thin_plate_spline')
 def poly_mask(polys,shape=(1024*S,1024*S)):
     im=Image.new('L',shape[::-1],0); d=ImageDraw.Draw(im)
@@ -44,9 +44,10 @@ def detail(view,parts,tag,mode):
     L=np.asarray(im.resize((im.width*S,im.height*S),Image.BICUBIC),np.float32)[y0:y1,x0:x1]; m=m0[y0:y1,x0:x1]; l=np.log(np.clip(L,0,255)+14); fm=m.astype(np.float32)
     def G(s): return ndi.gaussian_filter(np.where(m,l,0),s*S,truncate=3)/np.maximum(ndi.gaussian_filter(fm,s*S,truncate=3),1e-3)
     g0,g1,g2,g3=G(.42),G(1.7),G(3.6),G(9.0); fine=np.tanh((g0-g1)/.30)
-    if mode=='comb':     # 梳清楚的整张图：细脊 + 中等起伏 + 亮骨筋整条抬起来；第二张图是明暗本身，上材质用
+    if mode=='comb':     # 梳清楚的整张图：细脊 + 中等起伏 + 亮骨筋整条抬起来、最暗的缝往下挖；第二张图是明暗本身，上材质用
+        m=ndi.distance_transform_edt(m)>2.0*S      # 贴着轮廓的两像素混进了背景色，不用
         M=comb(view,(0,0,1024,1024),S,it=2,run=1.8,sharp=.55)[0][y0:y1,x0:x1]; fb=strand(view,(0,0,1024,1024),S)[y0:y1,x0:x1]; l=np.log(np.clip(M*255,0,255)+14); a0,a1,a4=G_(l,m,.3),G_(l,m,1.35),G_(l,m,4.8); B=(M>.47)&m; B=remove_small_objects(B,max_size=int(5*S*S)); B=remove_small_holes(B,max_size=int(1.5*S*S)); di=ndi.distance_transform_edt(B)/S
-        sf=lambda x: x/(1+.45*np.abs(x)); h=.52*sf((a0-a1)/.20)+.62*sf((a1-a4)/.36)+1.25*np.minimum(di,2.2)**.75+.15*fb; h=ndi.gaussian_filter(h.astype(np.float32),.10*S); h,mm=reflect_fill([h,np.clip(M,0,1).astype(np.float32)],m,fade=False,fade_edge=True); box=np.array([x0,y0,x1,y1]); np.savez(fn,h=h.astype(np.float16),m=mm.astype(np.float16),box=box); return h,mm,box
+        sf=lambda x: x/(1+.45*np.abs(x)); h=.52*sf((a0-a1)/.20)+.62*sf((a1-a4)/.36)+1.25*np.minimum(di,2.2)**.75+.15*fb-.9*np.clip((.27-M)/.17,0,1)*np.clip((a4-np.log(75))/.5,0,1); h=ndi.gaussian_filter(h.astype(np.float32),.10*S); h,mm=reflect_fill([h,np.clip(M,0,1).astype(np.float32)],m,fade=False,fade_edge=True); box=np.array([x0,y0,x1,y1]); np.savez(fn,h=h.astype(np.float16),m=mm.astype(np.float16),box=box); return h,mm,box
     if mode=='lat':      # 骨格子：描线起脊，线之间的暗格往里挖
         h,M=strokes(view,parts,m,(x0,y0)); v=l[m]; lo,hi=np.percentile(v,(12,90)); D=(G(.6)<.5*(lo+(hi-lo)*.42)+.5*(g3-.12))&m&(h<.45); D=remove_small_objects(D,max_size=int(4*S*S)); do=ndi.distance_transform_edt(D)/S; h=1.45*h-1.15*np.minimum(do,2.6)**.7; h+=.22*np.where(M>.2,fine,0)
     elif mode=='web':

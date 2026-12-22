@@ -5,6 +5,7 @@ from sdfkit import *
 from body import *
 from shards import noise3
 import look, render
+TONE=.75
 L_=lambda c: np.asarray(render.srgb(c),np.float32)
 def ramp(x,a,b): return np.clip((x-a)/(b-a),0,1).astype(np.float32)
 def mix(a,b,k): k=np.asarray(k,np.float32); return a+(b-a)*(k[:,None] if k.ndim else k)
@@ -33,8 +34,8 @@ def paint(S):
     cav=np.clip(1-A,0,1)**1.15; groove=np.clip(c1*1.5,0,1)*.6+np.clip(c2*.55,0,1)*.6; edge=np.clip(-c1*1.7,0,1)*.55+np.clip(-c2*.55,0,1)*.65
     C=np.zeros((n,3),np.float32); R=np.zeros(n,np.float32); K=np.zeros(n,np.float32); W=np.zeros(n,np.float32)
     # 骨：离冠、肩越远越灰
-    w=np.ones(n,np.float32); bk=np.interp(py,[200,250,330,370,400,470,560,640,700,860,950],[.95,.80,.50,.42,.55,.44,.34,.40,.26,.20,.22]); sp=ramp(y,8,22)*(1-ramp(ax,8,30))*(1-ramp(py,372,396)); w=np.where(body,np.maximum(bk,sp*.92),w); w=np.where(arm,np.interp(py,[270,360,430,482,496,530,585],[.15,.26,.28,.46,.32,.34,.26]),w).astype(np.float32); w=np.clip(w+(big-.5)*.22,0,1)
-    bone=mix(L_((92,88,84)),L_((220,211,196)),w); bone=mix(bone,bone*np.array([.70,.63,.54],np.float32),ramp(st,.50,.86)*(.42+.3*(1-w))); bone=mix(bone,L_((244,239,229)),np.clip(edge*.62*(.25+.75*w),0,1)); dirt=mix(L_((92,80,67)),L_((42,39,37)),1-w); bone=mix(bone,dirt,np.clip(groove*.72+cav*.85,0,.95)); bone=bone*(.93+.14*fine)[:,None]
+    w=np.ones(n,np.float32); bk=np.interp(py,[200,250,330,370,400,470,560,640,700,860,950],[.95,.80,.50,.42,.55,.44,.34,.40,.26,.20,.22]); sp=ramp(y,8,22)*(1-ramp(ax,8,30))*(1-ramp(py,372,396)); w=np.where(body,np.maximum(bk,sp*.92),w); w=np.where(arm,np.interp(py,[270,360,430,482,496,530,585],[.15,.26,.28,.46,.16,.12,.10]),w).astype(np.float32); w=np.clip(w+(big-.5)*.22,0,1)
+    bone=mix(L_((92,88,84)),L_((220,211,196)),w); bone=mix(bone,bone*np.array([.70,.63,.54],np.float32),ramp(st,.50,.86)*(.42+.3*(1-w))); bone=mix(bone,L_((244,239,229)),np.clip(edge*.62*(.25+.75*w),0,1)); dirt=mix(L_((92,80,67)),L_((42,39,37)),1-w); bone=mix(bone,dirt,np.clip(groove*.72+cav*.85,0,.95)); bone=bone*(.93+.14*fine)[:,None]*np.where(arm,1-.42*ramp(py,488,500),1).astype(np.float32)[:,None]
     # 蜡：竖条，沟里发暖发褐，越往下越旧
     wax=mix(L_((226,214,199)),L_((194,176,156)),ramp(F['stp'],.42,.9)*.7); wax=mix(wax,wax*np.array([.84,.79,.72],np.float32),ramp(py,420,700)); wax=mix(wax,L_((247,242,233)),np.clip(edge*.8,0,.8)); wax=mix(wax,L_((120,101,84)),np.clip(groove*.85+cav*.70,0,.92))
     # 铁片和黑甲：棱上磨亮，面上有一块块不匀的灰
@@ -42,7 +43,10 @@ def paint(S):
     dark=mix(L_((25,25,28)),L_((40,40,43)),ramp(big,.2,.85)*.7+ramp(st,.55,.95)*.3); dark=mix(dark,L_((92,90,89)),np.clip(edge*.60,0,.6)); dark=mix(dark,L_((10,10,12)),np.clip(groove*.7+cav*.85,0,.95))
     hem=np.interp(py,[300,780,950],[0,.12,.55]); cloth=mix(L_((24,24,28)),L_((36,36,41)),ramp(big,.2,.9)*.5+F['weave']*.35); cloth=mix(cloth,L_((70,66,62)),np.clip(hem*ramp(mid,.35,.85)+edge*.30,0,.6)); cloth=mix(cloth,L_((8,8,10)),np.clip(groove*.35+cav*.6,0,.9))
     hole=np.broadcast_to(L_((13,12,13)),(n,3))
-    for k,(c,ro,sp_,wr) in {0:(dark,.62,.16,0),1:(steel,.50,.26,0),2:(bone,.58,.10,.25),3:(dark,.7,.1,0),4:(hole,.9,.02,0),5:(wax,.44,.16,.40),6:(cloth,.88,.03,.10)}.items(): m=M[:,k]; C+=c*m[:,None]; R+=ro*m; K+=sp_*m; W+=wr*m
+    for k,(c,ro,sp_,wr) in {0:(dark,.62,.10,0),1:(steel,.50,.13,0),2:(bone,.58,.10,.25),3:(dark,.7,.1,0),4:(hole,.9,.02,0),5:(wax,.44,.16,.40),6:(cloth,.88,.03,.10)}.items(): m=M[:,k]; C+=c*m[:,None]; R+=ro*m; K+=sp_*m; W+=wr*m
+    if M.shape[1]>7:      # 图上那一处有多亮，就把固有色往那边拉一半：骨缝更深、磨亮的地方更亮
+        T=M[:,7]; k=T>1e-4; Y=C@np.array([.2126,.7152,.0722],np.float32); tg=np.clip(np.where(T<=.04045,T/12.92,((np.maximum(T,0)+.055)/1.055)**2.4),.004,.9); gn=1.15*(M[:,2]+M[:,5]+M[:,6])+2.1*(M[:,0]+M[:,1]+M[:,3])+1.15*M[:,4]; q=np.where(k,np.clip(tg/np.maximum(Y*np.maximum(gn,1),.004),.10,3.2)**TONE,1);      # 铁和黑甲自己还会反光，目标要压低
+        C=C*q[:,None]; soft=np.clip(M[:,2]+M[:,5],0,1)*k; C=mix(C,L_((104,84,66))*.62,np.clip((.60-T)/.34,0,1)*.62*soft)      # 骨和蜡的暗处偏褐
     K=K*(1-.85*np.clip(cav+groove*.5,0,1)); R=np.clip(R+(fine-.5)*.14+(mid-.5)*.12+groove*.15-edge*.05,.22,.95); K=np.where((M[:,2]>.5)&(w<.6),K+.12*(1-w),K)
     return C,R.astype(np.float32),K.astype(np.float32),W
 SOFT=[(render.ldir(-22,50),(1.0,.985,.965),2.35,13,True),(render.ldir(40,24),(.86,.92,1.0),.55,0,False),(render.ldir(150,36),(.95,.97,1.0),1.05,9,True),(render.ldir(-146,30),(1.0,.97,.93),.70,0,False)]

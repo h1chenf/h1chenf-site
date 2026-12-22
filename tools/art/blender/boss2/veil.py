@@ -54,7 +54,7 @@ def temple(rng):
             q=i/7; a=np.array([s*(27.2+j(.8)),-31+9*q+j(1),200+22*q]); b=np.array([s*(45+15*np.sin(q*2.2)+j(2.5)),-13+7*q+j(2),236+26*(1-q)+j(4)]); m1=np.array([s*(30+2*q),-30+10*q,a[2]+11]); m2=a*.32+b*.68+np.array([s*-3.5,-2.5,5.0]); w=rng.choice([1.0,1.6,2.3]); V,Q,U,I=feather(np.array(fzz([a,m1,m2,b])),(s*.55,-.8,.25),[.12,w*.8,w,w*.8,.12],[.12,w*.8,w,w*.8,.12],[.1,w*.5,w*.6,w*.5,.1],w*.35,rng,lam=(1.8,.9),amp=(.4,.2),fray=(16,.10),lower=(0,0,-1)); B.add(V,Q,U)
     return B
 if __name__=='__main__':
-    import time; from PIL import Image; from crown import shell,spikes,skull; t=time.time(); rng=np.random.default_rng(11); W='/home/user/work/b2/'; Vs=[];Qs=[];o=0
+    import time; from PIL import Image; from crown import crown,skull; t=time.time(); rng=np.random.default_rng(11); W='/home/user/work/b2/'; Vs=[];Qs=[];o=0
     f=skull(); a=f.mesh(.9); b=base(arms=False,boots=False).mesh(1.0,lo=(-90,-70,fz(420)),hi=(90,60,fz(196))); sh=shell(rng)[:2]; parts=[sh,spikes(rng).get()[:2],a,b,veil(np.random.default_rng(7)).get()[:2],temple(np.random.default_rng(9)).get()[:2]]
     for x,y in parts: Vs.append(np.asarray(x,np.float32)); Qs.append(y+o); o+=len(x)
     V=np.vstack(Vs);Q=np.vstack(Qs).astype(np.int32); print([len(p[0]) for p in parts],round(time.time()-t,1)); N=normals(V,Q); A=ao(V,Q,N,56,1700,bias=.35)

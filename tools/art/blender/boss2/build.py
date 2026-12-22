@@ -6,21 +6,28 @@ OUT='/home/user/work/b2/parts/'; os.makedirs(OUT,exist_ok=True)
 MAT={0:'dark',1:'steel',2:'bone',3:'dark2',4:'hole',5:'wax',6:'cloth'}
 def save(n,V,Q,M,extra=None):
     N=normals(V,Q); np.savez(OUT+n+'.npz',V=V.astype(np.float32),Q=Q.astype(np.int32),N=N,M=M.astype(np.float16),**(extra or {})); print(f'{n}: {len(V)} 顶点',flush=True)
+def tone(v,q,rel):
+    """硬片不压浮雕，只取图上那一处的明暗给上色用；-1 = 没有。"""
+    from relief import relief
+    L=np.full(len(v),-1,np.float32); N=normals(v,q) if rel else None
+    for parts,tag,mode,amp,msk in rel or ():
+        m=relief(v,parts,tag,mode,0,N)[1]; k=1.0 if msk is None else msk(v,None); L=np.where((np.asarray(k)>.5)&(m>0),m,L)
+    return L.astype(np.float32)
 def finish(n,f,h,rel=None,lo=None,hi=None,sm=1,ns=10,bag=None,bagmat=None):
     """出网格 → 抹掉体素台阶 → 按图压浮雕（rel=[(区域,名字,模式,强度,遮罩函数)]）→ 并上参数网格 bag。"""
     from relief import relief
     V,Q=f.mesh(h,lo=lo,hi=hi); M,cid,T,PH,R=f.attr(V,7)
     if sm: V=smooth(V,Q,sm,.4)
     if rel:
-        Ns=normals(smoothc(V,Q,int(ns*(.6/h)**2)),Q); d=np.zeros(len(V),np.float32); lm=np.zeros(len(V),np.float32)
+        Ns=normals(smoothc(V,Q,int(ns*(.6/h)**2)),Q); d=np.zeros(len(V),np.float32); lm=np.full(len(V),-1,np.float32)
         for parts,tag,mode,amp,msk in rel:
-            a,m=relief(V,parts,tag,mode,amp,Ns); k=1.0 if msk is None else msk(V,M); d+=a*k; lm=np.maximum(lm,m*k)
+            a,m=relief(V,parts,tag,mode,amp,Ns); k=1.0 if msk is None else msk(V,M); d+=a*k; lm=np.where(k>.5,m,lm)
             if mode=='comb':      # 图上亮的地方是骨，中等的是磨亮的铁，暗的是黑甲
                 st=lambda a,b: (lambda t: t*t*(3-2*t))(np.clip((m-a)/(b-a),0,1)); bo=st(.44,.64)*k; ir=st(.17,.36)*k*(1-bo); q=M[:,0].copy(); M[:,2]+=q*bo; M[:,1]+=q*ir; M[:,0]=q*(1-bo-ir)
-        V=V+Ns*d[:,None]; L=np.clip(lm,0,1)
-    else: L=np.zeros(len(V),np.float32)
+        V=V+Ns*d[:,None]; L=np.clip(lm,-1,1)
+    else: L=np.full(len(V),-1,np.float32)
     if bag is not None:
-        v,q,u=bag.get(); m=np.zeros((len(v),7),np.float32); m[np.arange(len(v)),2 if bagmat is None else bagmat]=1; Q=np.vstack([Q,q+len(V)]); V=np.vstack([V,v]); M=np.vstack([M,m]); L=np.r_[L,np.zeros(len(v),np.float32)]
+        v,q,u=bag.get(); m=np.zeros((len(v),7),np.float32); m[np.arange(len(v)),2 if bagmat is None else bagmat]=1; Q=np.vstack([Q,q+len(V)]); V=np.vstack([V,v]); M=np.vstack([M,m]); L=np.r_[L,tone(v,q,rel)]
     save(n,V,Q,M,dict(L=L)); return V,Q
 def ramp(x,a,b): return np.clip((x-a)/(b-a),0,1)
 SKIN=['torso','neck','hip','thigh','shin','boot','web','spine']      # 身上从图里取筋纹的区域
@@ -29,7 +36,7 @@ def body(h):
     f=base(arms=False); st,bo=armor(f.copy(),np.random.default_rng(3)); s2,b2=legs(f.copy(),np.random.default_rng(8)); s3,b3=hips(f.copy(),np.random.default_rng(9)); s5,b5=back(f.copy(),np.random.default_rng(11))
     for x,y in ((st,s2),(bo,b2),(st,s3),(bo,b3),(st,s5),(bo,b5)): x.add(*y.get())
     py=lambda V: GZ-V[:,2]; C=Bag(); v,q,u=st.get(); C.add(v,q,u); n1=len(v); v,q,u=bo.get(); C.add(v,q,u); bm=np.r_[np.full(n1,1),np.full(len(v),2)]
-    finish('body',f,h,[(SKIN,'bd','comb',1.0,None)],lo=(-125,-70,0.02),hi=(125,70,fz(150)),sm=0,ns=8,bag=C,bagmat=bm)
+    finish('body',f,h,[(SKIN,'bd','comb',.72,None)],lo=(-125,-70,0.02),hi=(125,70,fz(150)),sm=0,ns=8,bag=C,bagmat=bm)
 def half(bag,s):
     """左右都在一个 Bag 里时取一侧。"""
     v,q,u=bag.get(); q=q[(v[q[:,0],0]>0)==(s>0)]; k,r=np.unique(q,return_inverse=True); return v[k],r.reshape(-1,4).astype(np.int32),u[k]
@@ -37,32 +44,35 @@ def arms(h):
     from hands import hand, sheaths; from gaunt import gauntlet; from shards import Bag
     ST,BO=gauntlet(np.random.default_rng(31))
     for s,n in ((1,'arm_L'),(-1,'arm_R')):
-        f=Field(); arm_base(f,s<0,0); f.mark(); rng=np.random.default_rng(21+s); hand(f,s,rng); lo,hi=f.bounds(); C=Bag(); a=half(ST,s); C.add(*a); C.add(*half(BO,s)); C.add(*sheaths(s,rng).get()); v=C.n; finish(n,f,h,[(['arm'],'arm','comb',1.0,lambda V,M: ramp(GZ-V[:,2],490,480))],bag=C,bagmat=np.r_[np.full(len(a[0]),1),np.full(v-len(a[0]),2)])
-def param(n,bag,mat,extra=()):
+        f=Field(); arm_base(f,s<0,0); f.mark(); rng=np.random.default_rng(21+s); hand(f,s,rng); lo,hi=f.bounds(); C=Bag(); a=half(ST,s); C.add(*a); C.add(*half(BO,s)); C.add(*sheaths(s,rng).get()); v=C.n; finish(n,f,h,[(['arm'],'arm','comb',.75,lambda V,M: ramp(GZ-V[:,2],490,480))],bag=C,bagmat=np.r_[np.full(len(a[0]),1),np.full(v-len(a[0]),2)])
+def param(n,bag,mat,extra=(),L=None):
     """纯参数网格的部件；extra=[(V,Q,材质号),...]。"""
     v,q,u=bag.get(); Vs,Qs,Ms,o=[v],[q],[np.full(len(v),mat)],len(v)
     for a,b,m in extra: Vs.append(np.asarray(a,np.float32)); Qs.append(b+o); Ms.append(np.full(len(a),m)); o+=len(a)
-    V,Q,m=np.vstack(Vs),np.vstack(Qs).astype(np.int32),np.concatenate(Ms); M=np.zeros((len(V),7),np.float32); M[np.arange(len(V)),m]=1; save(n,V,Q,M,dict(L=np.zeros(len(V),np.float32)))
+    V,Q,m=np.vstack(Vs),np.vstack(Qs).astype(np.int32),np.concatenate(Ms); M=np.zeros((len(V),7),np.float32); M[np.arange(len(V)),m]=1; save(n,V,Q,M,dict(L=np.full(len(V),-1,np.float32) if L is None else np.r_[L,np.full(len(V)-len(L),-1)].astype(np.float32)))
 def crown_(h):
-    from crown import crown,skull; from veil import temple
-    V,Q,B=crown(np.random.default_rng(11),min(h,.45)); B.add(V,Q); B.add(*temple(np.random.default_rng(9)).get()); a,b=skull().mesh(.9); param('crown',B,2,[(a,b,4)])
+    from crown import crown,skull,tone as ct; from veil import temple
+    (V,Q,g),B=crown(np.random.default_rng(11),min(h,.45)); B.add(*temple(np.random.default_rng(9)).get()); v,q,_=B.get(); a,b=skull().mesh(.9); n=len(V); W=np.vstack([V,v]); R=np.vstack([Q,q+n]).astype(np.int32); L=np.r_[ct(W,normals(W,R)),np.full(len(a),-1)]
+    M=np.zeros((len(L),7),np.float32); M[:n,2]=1-g; M[:n,4]=g; M[n:len(W),2]=1; M[len(W):,4]=1; save('crown',np.vstack([W,a]),np.vstack([R,b+len(W)]),M,dict(L=L.astype(np.float32)))
 def veil_(h):
     from veil import veil
-    param('veil',veil(np.random.default_rng(7)),5)
+    from comb import comb; from relief import S,sample
+    b=veil(np.random.default_rng(7)); V=b.get()[0]; M=comb('front',(0,0,1024,1024),S,it=2,run=1.8,sharp=.55)[0]; param('veil',b,5,L=sample(M,(0,0,1024*S,1024*S),V[:,0]+CXF,GZ-V[:,2]).astype(np.float32))
 def wings(h):
     from wings import core,wing; from shards import Bag
     for s,n in ((1,'wing_L'),(-1,'wing_R')):
-        f=Field(); core(f,s,None); V,Q,g=wing(s,np.random.default_rng(5+(s<0)),min(h,.5)); a,b=f.mesh(.9); M=np.zeros((len(V)+len(a),7),np.float32); M[:len(V),2]=1-g; M[:len(V),4]=g; M[len(V):,4]=1; save(n,np.vstack([V,a]),np.vstack([Q,b+len(V)]),M,dict(L=np.zeros(len(M),np.float32)))
+        f=Field(); core(f,s,None); V,Q,g,L=wing(s,np.random.default_rng(5+(s<0)),min(h,.5)); a,b=f.mesh(.9); M=np.zeros((len(V)+len(a),7),np.float32); M[:len(V),2]=1-g; M[:len(V),4]=g; M[len(V):,4]=1; save(n,np.vstack([V,a]),np.vstack([Q,b+len(V)]),M,dict(L=np.r_[L,np.full(len(a),-1)].astype(np.float32)))
 def cape_(h):
     from cape import panel,tails
-    for (V,Q),n in zip([panel(1,seed=0.),panel(-1,seed=1.3)]+tails(),('cape_L','cape_R','tail_a','tail_b')): M=np.zeros((len(V),7)); M[:,6]=1; save(n,V,Q,M,dict(L=np.zeros(len(V))))
+    for (V,Q),n in zip([panel(1,seed=0.),panel(-1,seed=1.3)]+tails(),('cape_L','cape_R','tail_a','tail_b')): M=np.zeros((len(V),7)); M[:,6]=1; save(n,V,Q,M,dict(L=np.full(len(V),-1.)))
 ALL=dict(body=body,arms=arms,crown=crown_,veil=veil_,wings=wings,cape=cape_)
 def load(names=None,skip=()):
+    """M 的前 7 列是材质权，第 8 列是图上那一处的明暗（-1 = 没有）。"""
     Vs,Qs,Ns,Ms,P,o=[],[],[],[],[],0
     for fn in sorted(os.listdir(OUT)):
         n=fn[:-4]
         if (names and n not in names) or n in skip or not fn.endswith('.npz'): continue
-        z=np.load(OUT+fn); Vs.append(z['V']); Qs.append(z['Q']+o); Ns.append(z['N']); Ms.append(z['M'].astype(np.float32)); P.append((n,o,o+len(z['V']))); o+=len(z['V'])
+        z=np.load(OUT+fn); Vs.append(z['V']); Qs.append(z['Q']+o); Ns.append(z['N']); Ms.append(np.c_[z['M'].astype(np.float32),z['L'].astype(np.float32)]); P.append((n,o,o+len(z['V']))); o+=len(z['V'])
     return np.vstack(Vs),np.vstack(Qs),np.vstack(Ns),np.vstack(Ms),P
 if __name__=='__main__':
     h=float(sys.argv[1]); w=sys.argv[2:] or list(ALL)
