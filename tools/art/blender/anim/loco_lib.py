@@ -62,6 +62,29 @@ class Lib:
         self._shots()
         self._index()
 
+    @classmethod
+    def cached(cls):
+        """算一遍要十几秒：脚本没改过就直接读上次的。"""
+        here = os.path.dirname(os.path.abspath(__file__))
+        key = tuple(os.path.getmtime(os.path.join(here, f)) for f in ("loco.py", "loco_lib.py", "body3.py"))
+        p = os.path.join(os.path.expanduser("~"), ".cache", "taper_loco_lib.pkl")
+        if os.path.exists(p):
+            with open(p, "rb") as f:
+                k, d = pickle.load(f)
+            if k == key:
+                L = cls.__new__(cls)
+                L.__dict__.update(d)
+                L.m = LO.Man()
+                return L
+        L = cls()
+        d = {k: v for k, v in L.__dict__.items() if k not in ("S", "m")}
+        for c in L.clips.values():
+            c.seq = None
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, "wb") as f:
+            pickle.dump((key, d), f, 4)
+        return L
+
     def add(self, name, seq, goal, end, upto=None):
         n = seq.n if upto is None else int(upto)
         self.clips[name] = Clip(name, seq.frames[:n + 1], seq.roots[:n + 1], goal, end=end, seq=seq)
