@@ -1,5 +1,5 @@
 """所有招式合成一张表：名字 → 编排函数。"""
 
-import moves_extra, moves_phase1, moves_phase2
+import moves_extra, moves_flow1, moves_phase1, moves_phase2
 
-MOVES = {**moves_phase1.MOVES, **moves_phase2.MOVES, **moves_extra.MOVES}
+MOVES = {**moves_phase1.MOVES, **moves_phase2.MOVES, **moves_extra.MOVES, **moves_flow1.MOVES}

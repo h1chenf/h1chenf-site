@@ -287,6 +287,9 @@ def clip(nm):
                 for at, o, M, s in BL[t]:
                     if at >= 0:
                         out.append((o - M[:, 1] * 0.3 * s, o + M[:, 1] * TIP_Y * s))
+            elif src in ("footR", "footL"):  # 踢：从膝盖到鞋尖
+                sd = src[-1]
+                out += [(h[t, i["shin_" + sd]], h[t, i["foot_" + sd]]), (h[t, i["foot_" + sd]], h[t, i["toe_" + sd]])]
             elif src == "hands":
                 for sd in "RL":
                     out.append((h[t, i["farm_" + sd]], h[t, i["mid2_" + sd]]))
@@ -306,17 +309,26 @@ def clip(nm):
                 L = [[max(v[0], lo), v[1], min(v[2], hi), v[3]] for v in L if v[2] > lo and v[0] < hi]
             bx.append([[round(float(c), 3) for c in v] for v in L])
         q["box"] = bx
+        if not q["glint"]:  # 同一组里后面的刀不再预警
+            hits.append(q)
+            continue
         t, at = q["glint"]
         if at[0] == "C":
             g = np.mean(m.props(t)["chalk"][int(at[1:])], 0)
         elif at == "H":
             g = max((h[t, i["mid2_" + sd]] for sd in "RL"), key=lambda v: v[0])
+        elif at == "F":
+            g = max((h[t, i["toe_" + sd]] for sd in "RL"), key=lambda v: v[2])
         else:
             _, o, M, s = BL[t]["RL".index(at) if at in "RL" else 0]
             g = o + (M[:, 1] * 0.95 * s if at in "RL" else 0)
         q["glint"] = [t, round(float(g[0] - root[t]), 3), round(float(g[2]), 3), at[0]]
         hits.append(q)
     tip = np.array([[b[1] + b[2][:, 1] * TIP_Y * b[3] - [x0, 0, 0] for b in q] for q in BL])
+    foot = [
+        [v for sd in "RL" for v in (int(m.feet[sd].at(t)["kind"] == "plant"), round(float(h[t, i["toe_" + sd], 2]), 3))]
+        for t in range(n)
+    ]
     os.makedirs(GAME / "clips", exist_ok=True)
     meta = dict(
         n=n,
@@ -324,6 +336,7 @@ def clip(nm):
         loop=getattr(m, "loop", None),
         hurt=[[round(float(v), 3) for v in q] for q in hurt],
         hits=hits,
+        foot=foot,
         lines=[[(k, [[round(float(v), 3) for v in p] for p in q]) for k, q in L] for L in lines],
         tip=[[[round(float(p[0]), 3), round(float(p[2]), 3)] for p in q] for q in tip],
     )
@@ -346,9 +359,12 @@ def loopify(pose, meta, nb, nc):
     ]:
         P[:, s:e] /= np.linalg.norm(P[:, s:e], axis=1, keepdims=True)
     M = dict(meta, n=b - a)
-    for key in ("hurt", "lines", "tip"):
+    for key in ("hurt", "lines", "tip", "foot"):
         M[key] = meta[key][a:b]
-    M["root"] = [0.0] * (b - a)
+    r = meta["root"]
+    go = round(r[b] - r[a], 3)  # 一圈走多远；只在原地晃的站架不算走
+    M["pace"] = go if abs(go) > 0.1 else 0.0
+    M["root"] = [round(v - r[a], 4) for v in r[a:b]] if M["pace"] else [0.0] * (b - a)
     M["loop"] = True
     return P, M
 

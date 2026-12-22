@@ -13,6 +13,7 @@ HITS 每一条：
   glint 哪个 tick 在哪里亮预警：R / L 刃尖附近，O 合剪的铆钉，H 伸出来的手，C0–C2 第几道粉线中间
   side  主角该朝哪边架：self = 她现在站的地方（不写就是它），start = 她出招时站的地方（会从主角身上穿过去的招），
         blade = 刃飞来的那一边
+        （连打里几刀写同一个 id：算一组，架住头一刀后面几刀只磕火星，闪开头一刀后面几刀也不追；一组只亮一次预警）
   parry 架住以后：go = 晃一下，拍子照走；open = 被弹开，这一招就断了；drop = 飞着的刃被打落；spin = 打着转摔出去
 """
 
@@ -60,6 +61,28 @@ HITS = {
     ],
     "zhuicai": [dict(id="1", win=(48, 57), src="RL", kind="red", dmg=2, glint=(20, "C0"), fat=0.12)],
 }
+
+
+def _cuts(*q, glint, lim=(-0.2, 2.9), kind="gold", dmg=1):
+    """连打里的一组刀：q 是一串 (从第几格, 到第几格, 哪片刃)。"""
+    return [
+        dict(id="1", win=(a, b), src=src, kind=kind, dmg=dmg, lim=lim, glint=glint if k == 0 else None)
+        for k, (a, b, src) in enumerate(q)
+    ]
+
+
+HITS.update(
+    kuai1=_cuts((25, 33, "R"), (38, 45, "L"), (51, 59, "R"), glint=(9, "R")),
+    chong1=_cuts((29, 37, "R"), glint=(12, "R")),
+    ci1=_cuts((27, 37, "R"), glint=(9, "R"), lim=(-0.2, 3.2)),
+    xuan1=_cuts((18, 26, "L"), (29, 37, "R"), glint=(1, "L")),
+    ti1=_cuts((15, 24, "footL"), glint=(1, "F")),
+    yue1=_cuts((33, 41, "RL"), glint=(14, "R")),
+    hui1=_cuts((22, 31, "R"), glint=(5, "R"), lim=(-2.9, 0.2)),
+    hui2=_cuts((21, 30, "L"), glint=(4, "L"), lim=(-2.9, 0.2)),
+    fan1=_cuts((23, 31, "R"), glint=(5, "R")),
+    jie1=_cuts((37, 46, "L"), glint=(17, "L")),
+)
 for _m in ("sanbu", "hejian3"):
     HITS[_m + "_jin"] = HITS[_m]  # 小步版：拍子一样，框照它自己的步子算
     # 转半圈回身的版本：第一下在身前，后两下在（原来的）身后
@@ -75,8 +98,31 @@ for _m in ("sanbu", "hejian3"):
 #   follow [哪个 tick, 回身版叫什么]：转圈的时候看一眼主角在哪，到她背后去了就只转半圈、面朝他接着打，远近变了就换步子大小
 #   track  [从哪个 tick, 到哪个 tick, 每个 tick 最多挪几米]：人在天上、还没扎下来的这一段，跟着主角挪落点；过了就锁死
 #   aim    [哪个 tick 看主角站在哪, 表里原来对着多远, 最多往回挪, 最多往前挪]：粉线和飞着的剪子整个挪到他那儿，之后不再动
+#   flow   连打用的那几招（moves_flow1.py）：
+#            a / b   从哪个架子起、落到哪个架子（N 左脚在前，A 右脚在前）
+#            c       哪几格刃到人跟前；arm 那时候人在她胯前多远最合适（负 = 背后）。脚下走多远照这个放大缩小，lo–hi 倍
+#            glide   只有这几格能放大缩小（腾空、踩线滑的时候），不写就是整段
+#            link    从这一格起可以接下一招；free 没有下一招时，从这一格起又挡得住刀了
+#   skip   从第几格放起（旧招开头那几格是从站直的架子起的，连打里用不上）
 CLIPS = {
     "zhan1": {},
+    "zou1": {},
+    "tui1": {},
+    "zhuan1": dict(flip=True, flow=dict(a="N", b="N", c=[], link=16, free=0)),
+    "hou1": dict(flow=dict(a="N", b="N", c=[], link=26, free=22)),
+    "kuai1": dict(flow=dict(a="N", b="A", c=[28, 41, 54], arm=1.40, lo=0.0, hi=1.5, link=62, free=74)),
+    "chong1": dict(flow=dict(a="N", b="A", c=[32], arm=1.40, glide=(11, 29), lo=0.12, hi=2.0, link=42, free=54)),
+    "ci1": dict(flow=dict(a="N", b="A", c=[30], arm=1.85, lo=0.1, hi=1.5, link=43, free=56)),
+    "xuan1": dict(flow=dict(a="A", b="N", c=[21, 32], arm=1.45, lo=0.0, hi=1.6, link=43, free=52)),
+    "ti1": dict(flow=dict(a="A", b="N", c=[18], arm=1.15, lo=0.0, hi=2.0, link=35, free=40)),
+    "yue1": dict(flow=dict(a="A", b="N", c=[37], arm=1.40, glide=(13, 35), lo=0.10, hi=1.5, link=96, free=94), stuck=(42, 94)),
+    "hui1": dict(flip=True, flow=dict(a="N", b="N", c=[26], arm=-1.45, lo=0.0, hi=1.6, link=42, free=52)),
+    "hui2": dict(flip=True, flow=dict(a="A", b="A", c=[25], arm=-1.45, lo=0.0, hi=1.6, link=40, free=52)),
+    "bo1": dict(flow=dict(a="N", b="N", c=[], link=14, free=0)),
+    "bo2": dict(flow=dict(a="A", b="A", c=[], link=14, free=0)),
+    "bo3": dict(flow=dict(a="N", b="N", c=[], link=14, free=0)),
+    "fan1": dict(flow=dict(a="N", b="A", c=[26], arm=1.40, lo=0.0, hi=1.7, link=38, free=50)),
+    "jie1": dict(flow=dict(a="A", b="N", c=[41], arm=1.40, lo=0.0, hi=1.9, link=54, free=60)),
     "zhan2": {},
     "huaxing": dict(scale=(0.12, 1.4)),
     "huaxing2": dict(scale=(0.12, 1.4)),
