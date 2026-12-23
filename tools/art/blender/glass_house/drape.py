@@ -28,7 +28,7 @@ class Vol:
 
     def mesh(s, keep=.34):
         from skimage.measure import marching_cubes
-        V, F, _, _ = marching_cubes(s.F, 0.0); return k.simplify(M().add(V * s.h + s.lo, F[:, ::-1]), keep)
+        V, F, _, _ = marching_cubes(s.F, 0.0); return k.simplify(M().add(V * s.h + s.lo, F), keep)
 
 
 def fuzz(shape, sx, ss_, seed):
@@ -37,16 +37,18 @@ def fuzz(shape, sx, ss_, seed):
     q = gaussian_filter(rng(seed).normal(0, 1, shape).astype(np.float32), (sx, ss_), mode=('wrap', 'nearest')); return q / q.std()
 
 
-def curtain(vol, R, z, gap, flows, seed, u=1.0, back=.15, lip=.034, ds=.005, drops=None):
-    """一层盘沿上漫下来的蜡。R：每个角度盘沿离中轴多远（函数），z：盘沿顶上多高，gap：往下多远碰到下一层。flows：[(角度, 半宽 米, 挂多长 米, 多厚)]。
-    先在展开的平面上（横着是盘沿的弧长，竖着是从沿里往外、翻过沿、一路往下）画出每一股淌到哪，再按离边多远鼓起来：中间厚、边上圆，窄的自然就细。底下一层细长，上头再压一层短而厚的。"""
+def curtain(vol, R, z, gap, flows, seed, u=1.0, back=.15, lip=.034, ds=.005, drops=None, fat=1.0, flare=0.0):
+    """一层盘沿上漫下来的蜡。R：每个角度盘沿离中轴多远（函数），z：盘沿顶上多高（数，或每个角度多高的函数），gap：往下多远碰到下一层。flows：[(角度, 半宽 米, 挂多长 米, 多厚)]。
+    先在展开的平面上（横着是盘沿的弧长，竖着是从沿里往外、翻过沿、一路往下）画出每一股淌到哪，再按离边多远鼓起来：中间厚、边上圆，窄的自然就细。底下一层细长，上头再压一层短而厚的。
+    fat：每一股多粗（喷泉 1，蜡丘 2 上下），flare：挂到底时往外撇出去多少米，drops：给了就把每股的落点记进去。返回 角度 → 沿上这里有没有蜡。"""
     from scipy.ndimage import distance_transform_edt, map_coordinates
+    Z = z if callable(z) else (lambda a: 0 * np.asarray(a, float) + z); z = float(np.mean(Z(np.linspace(0, math.tau, 90)))); wob = float(np.ptp(Z(np.linspace(0, math.tau, 90))))
     g = rng(seed * 101 + 13); Rm = float(np.mean(R(np.linspace(0, math.tau, 90)))); nt = int(math.tau * Rm / ds); dx = math.tau * Rm / nt; s = np.arange(-back, gap + .08, ds); ns = len(s); T = np.zeros((nt, ns), np.float32); any_ = np.zeros((nt, ns), bool); ds_ = np.full((nt, ns), 9., np.float32)
-    for layer, (d0, amp) in enumerate(((.036 * u, 1.0), (.050 * u, .90))):
+    for layer, (d0, amp) in enumerate(((.036 * u * fat ** .5, 1.0), (.050 * u * fat ** .5, .90))):
         on = np.zeros((nt, ns), bool); rid = np.zeros((nt, ns), np.float32)
         for a, hw, L, th in flows:
-            if layer == 0: m = max(2, int(round(2 * hw / (.070 * u)))); x0 = np.linspace(-hw * .86, hw * .86, m) + g.normal(0, .012 * u, m); h = L * (1 - .40 * np.abs(x0 / hw) ** 1.6) * g.uniform(.38, .95, m); h[np.argmin(np.abs(x0 - g.uniform(-.4, .4) * hw))] = L; w1 = u * np.clip(.0185 * np.exp(g.normal(0, .28, m)), .011, .034) * (1 + .45 * (h > .9 * L)); w0 = np.full(m, hw / m * 1.35 + .012 * u); lam = h * g.uniform(.22, .55, m)
-            else: m = max(1, int(round(2 * hw / (.16 * u) * g.uniform(.6, 1.0)))); x0 = (np.linspace(-hw * .60, hw * .60, m) if m > 1 else np.zeros(1)) + g.normal(0, .02 * u, m); h = L * g.uniform(.24, .72, m); w1 = u * g.uniform(.026, .046, m); w0 = np.full(m, hw / m * .80); lam = h * g.uniform(.35, .7, m)
+            if layer == 0: m = max(2, int(round(2 * hw / (.070 * u * fat)))); x0 = np.linspace(-hw * .86, hw * .86, m) + g.normal(0, .012 * u, m); h = L * (1 - .40 * np.abs(x0 / hw) ** 1.6) * g.uniform(.38, .95, m); h[np.argmin(np.abs(x0 - g.uniform(-.4, .4) * hw))] = L; w1 = u * fat * np.clip(.0185 * np.exp(g.normal(0, .28, m)), .011, .034) * (1 + .45 * (h > .9 * L)); w0 = np.full(m, hw / m * 1.35 + .012 * u); lam = h * g.uniform(.22, .55, m)
+            else: m = max(1, int(round(2 * hw / (.16 * u * fat) * g.uniform(.6, 1.0)))); x0 = (np.linspace(-hw * .60, hw * .60, m) if m > 1 else np.zeros(1)) + g.normal(0, .02 * u, m); h = L * g.uniform(.24, .72, m); w1 = u * fat * g.uniform(.026, .046, m); w0 = np.full(m, hw / m * .80); lam = h * g.uniform(.35, .7, m)
             mate = [(j + (1 if j == 0 or (j < m - 1 and g.random() < .5) else -1)) if m > 1 and layer == 0 and g.random() < .34 else j for j in range(m)]                  # 有几股半路并到旁边那股上
             for j in range(m):
                 t = np.clip(s / max(h[j], 1e-3), 0, 1.2); x = a * math.pi / 180 * Rm + x0[j] + (x0[mate[j]] - x0[j]) * ss(.25, .80, t) + .022 * u * noise1(s / (.17 * u), seed * 31 + layer * 97 + int(a) % 360 * 7 + j) * ss(0, .12 * u, s); w = w1[j] * (1 + .12 * noise1(s / (.06 * u), seed * 17 + j + int(a) % 360) + .34 * np.exp(-((h[j] - s - w1[j] * 1.1) / (w1[j] * 1.2)) ** 2)) + w0[j] * np.exp(-(np.maximum(s, 0) / lam[j]) ** 1.25) * (1 - ss(.45, .92, t))
@@ -63,8 +65,8 @@ def curtain(vol, R, z, gap, flows, seed, u=1.0, back=.15, lip=.034, ds=.005, dro
         for _ in range(int(hw * 2 / (.052 * u))):
             x0, s0, h = a * math.pi / 180 * Rm + g.uniform(-.95, .95) * hw, g.uniform(-.01, .10) * u, L * g.uniform(.25, .95); sd = int(g.integers(1 << 30)); x = x0 + .020 * u * noise1(s / (.13 * u), sd); w = u * g.uniform(.0075, .0125); f = ss(s0, s0 + .03, s) * (s < h) * (1 + 1.1 * np.exp(-((h - s - w) / (1.5 * w)) ** 2)); i0 = np.round(x / dx).astype(int)
             for c in np.flatnonzero(f > 0): q = int(2.4 * w / dx) + 1; ii = np.arange(i0[c] - q, i0[c] + q + 1); T[ii % nt, c] += (T[ii % nt, c] > .4 * d0) * w * .62 * f[c] * np.exp(-((ii * dx - x[c]) / w) ** 2)
-    G = np.where(any_, np.maximum(T, 1e-4), -ds_); lean = .016 * u * fuzz((nt, ns), .16 * u / dx, .22 * u / ds, seed * 13) * ss(0, .25 * u, s)[None]
-    i, j, c = vol.ring(Rm * .90 - back - .06, Rm * 1.10 + .24 * u, z - gap - .09, z + .16 * u); zz = vol.ax[2][c][None]; rho, a = vol.rho[i, j], vol.a[i, j]; Rs = R(a); rc, zc = (Rs - lip)[:, None], z - lip; dr, dz = rho[:, None] - rc, zz - zc; q = np.arctan2(np.maximum(dr, 0), np.maximum(dz, 1e-6)); n = np.where(dz > 0, np.where(dr > 0, np.hypot(dr, dz) - lip, dz - lip), dr - lip); t = np.where(dz > 0, np.where(dr > 0, lip * q, dr), lip * math.pi / 2 - dz)
+    G = np.where(any_, np.maximum(T, 1e-4), -ds_); lean = .016 * u * fuzz((nt, ns), .16 * u / dx, .22 * u / ds, seed * 13) * ss(0, .25 * u, s)[None] + flare * (np.clip(s, 0, None) / gap)[None] ** 1.3
+    i, j, c = vol.ring(Rm * .90 - back - .06, Rm * 1.10 + .24 * u * fat ** .5 + flare * 1.2, z - gap - .09 - wob, z + .16 * u + wob); zz = vol.ax[2][c][None]; rho, a = vol.rho[i, j], vol.a[i, j]; Rs = R(a); rc, zc = (Rs - lip)[:, None], (Z(a) - lip)[:, None]; dr, dz = rho[:, None] - rc, zz - zc; q = np.arctan2(np.maximum(dr, 0), np.maximum(dz, 1e-6)); n = np.where(dz > 0, np.where(dr > 0, np.hypot(dr, dz) - lip, dz - lip), dr - lip); t = np.where(dz > 0, np.where(dr > 0, lip * q, dr), lip * math.pi / 2 - dz)
     P = np.stack([np.broadcast_to((a / math.tau * nt)[:, None], n.shape).ravel(), ((t + back) / ds).ravel()]); wr = lambda Q: map_coordinates(np.concatenate([Q[-2:], Q, Q[:3]]), [P[0] + 2, np.clip(P[1], 0, ns - 1)], order=1).reshape(n.shape); Tq, n = wr(G), n - wr(lean.astype(np.float32)); out = np.maximum(np.maximum(-back - t, t - s[-1]), 0); f = np.where(Tq > 0, np.abs(n - .33 * Tq) - .67 * Tq, np.hypot(n, Tq)) + out
     vol.melt((i[:, None], j[:, None], np.arange(c.start, c.stop)[None]), f.astype(np.float32), .018 * u); w = on_rim(any_, s, nt); return lambda a: np.interp(np.asarray(a) % math.tau, np.arange(nt + 1) * math.tau / nt, np.r_[w, w[0]])
 
@@ -77,5 +79,12 @@ def on_rim(any_, s, nt):
 
 def fill(vol, z, R, wet, seed, depth=.07, dry=.17, amp=.006, crown=.030):
     """盘里积的蜡：漫着沿的地方满，没漫的地方退回去一截，露出瓣尖。"""
-    i, j, c = vol.ring(-1, float(np.max(R(np.linspace(0, 6.28, 99)))) + .02, z - depth - .02, z + .06); a, rho = vol.a[i, j], vol.rho[i, j]; b = wet(a); x, y = vol.X[i, j], vol.Y[i, j]; g = rng(seed); bump = sum(np.sin(x * f * math.cos(q) + y * f * math.sin(q) + o) for f, q, o in zip(g.uniform(9, 34, 7), g.uniform(0, 6.28, 7), g.uniform(0, 6.28, 7))) / 7 ** .5
-    zz = vol.ax[2][c][None]; edge = R(a); f0 = zz - (z + amp * bump + crown * (1 - ss(.60, .95, rho / edge)) - .010 * (1 - b))[:, None]; f1 = (rho - (edge - .045 - dry * (1 - b) * (1 + .30 * bump)))[:, None]; q = .035; e = np.maximum(q - np.abs(f0 - f1), 0) / q; f = np.maximum(np.maximum(f0, f1) + e * e * q * .25, z - depth - zz); vol.melt((i[:, None], j[:, None], np.arange(c.start, c.stop)[None]), f.astype(np.float32), .02)
+    Z = z if callable(z) else (lambda a: 0 * np.asarray(a, float) + z); q = Z(np.linspace(0, 6.28, 99)); i, j, c = vol.ring(-1, float(np.max(R(np.linspace(0, 6.28, 99)))) + .02, q.min() - depth - .02, q.max() + max(crown, 0) + .06); a, rho = vol.a[i, j], vol.rho[i, j]; b = wet(a); x, y = vol.X[i, j], vol.Y[i, j]; g = rng(seed); bump = sum(np.sin(x * f * math.cos(q) + y * f * math.sin(q) + o) for f, q, o in zip(g.uniform(9, 34, 7), g.uniform(0, 6.28, 7), g.uniform(0, 6.28, 7))) / 7 ** .5
+    zz = vol.ax[2][c][None]; edge = R(a); z = Z(a); f0 = zz - (z + amp * bump + crown * (1 - ss(.60, .95, rho / edge)) - .010 * (1 - b))[:, None]; f1 = (rho - (edge - .045 - dry * (1 - b) * (1 + .30 * bump)))[:, None]; q = .035; e = np.maximum(q - np.abs(f0 - f1), 0) / q; f = np.maximum(np.maximum(f0, f1) + e * e * q * .25, (z - depth)[:, None] - zz); vol.melt((i[:, None], j[:, None], np.arange(c.start, c.stop)[None]), f.astype(np.float32), .02)
+
+
+def puddle(vol, L, th, z=0.0, soft=.07):
+    """地上一滩。L：[(x, y, 半径)] 一片片圆的，连成边上一舌一舌的一滩；th：多厚（米），边上收圆。"""
+    lo = [min(q[a] - q[2] for q in L) - .06 for a in (0, 1)]; hi = [max(q[a] + q[2] for q in L) + .06 for a in (0, 1)]; ix = [slice(max(0, int((lo[a] - vol.lo[a]) / vol.h)), min(vol.n[a], int((hi[a] - vol.lo[a]) / vol.h) + 2)) for a in (0, 1)]; X, Y = vol.X[ix[0], ix[1]], vol.Y[ix[0], ix[1]]; d = np.full(X.shape, 9.)
+    for x, y, r in L: q = np.hypot(X - x, Y - y) - r; e = np.maximum(soft - np.abs(d - q), 0) / soft; d = np.minimum(d, q) - e * e * soft * .25
+    c = slice(0, int((z + th - vol.lo[2]) / vol.h) + 5); q = np.clip(-d / (1.8 * th), 0, 1); H = z + th * np.sqrt(q * (2 - q)) * (1 + .16 * np.sin(9 * X + 4 * Y) * np.sin(7 * Y - 5 * X)); zz = vol.ax[2][c][None, None]; vol.melt((ix[0], ix[1], c), np.where(d[..., None] < 0, (zz - H[..., None]) * .8, np.hypot(np.maximum(d, 0)[..., None], zz - z)).astype(np.float32), .03)

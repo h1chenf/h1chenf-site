@@ -5,26 +5,32 @@ import math, sys, numpy as np
 import plan as p, kit as k, garden, lily, wax
 from plan import A, Part, here
 from kit import M, ss, rng, unit, curve, noise1, tube, flame
+from drape import Vol, curtain, fill, fuzz, puddle
 UP = A(0, 0, 1)
 
 
-def heap(c, R, H, seed=0, tiers=5, squash=1.0, foot=1.35, tight=1.0, pitch=1.0):
-    """一支烧塌的大烛：一层层帽子叠着，每层边上一圈圆头的蜡指，越往下越宽，最底下像根一样散开。pitch：蜡指排多密，越小越细（离镜头近的要细）。返回 (蜡的链, 芯)。"""
-    g = rng(seed * 31 + 7); ch = []; c = A(c[0], c[1], c[2] if len(c) > 2 else 0); f = lambda a, r, z: c + np.stack(np.broadcast_arrays(r * np.cos(a), r * np.sin(a) * squash, z), -1); n12 = np.linspace(0, 1, 12)
-    zt = H * np.interp(np.linspace(0, 1, tiers), [0, .25, .5, .75, 1], [1.0, .87, .69, .48, .27]); rt = R * np.interp(np.linspace(0, 1, tiers), [0, .25, .5, .75, 1], [.25, .43, .62, .81, .97]); z = np.linspace(-.05, H * .95, 16); ch.append((c + np.c_[0 * z, 0 * z, z], 86 * np.interp(z, zt[::-1] - .06 * H, rt[::-1]), None, None))
-    for j in range(tiers):
-        r, z1 = rt[j], zt[j]; gap = z1 - (zt[j + 1] if j < tiers - 1 else 0); n = max(9, int(round(math.tau * r / (.115 + .035 * R) / pitch))); w0 = 100 * math.pi * r / n
-        ch.append((np.stack([c + [0, 0, z1 - .16 * H], c + [0, 0, z1 - .055 * H]]), np.array([r * 88, r * 66]), None, None))                       # 这一层的帽子
-        for i in range(n):
-            a = math.tau * (i + .5 * (j % 2) + g.uniform(-.20, .20)) / n; L = gap * (g.choice([g.uniform(.45, 1.1), g.uniform(1.1, 1.9)], p=[.7, .3]) if j < tiers - 1 else g.uniform(.80, 1.0)); q = g.uniform(.93, 1.10); w = w0 * float(np.clip(1.12 * math.exp(g.normal(0, .30)), .55, 1.75)) * tight; bot = max(.03, z1 - .11 * H - L); b = a + g.normal(0, .035)
-            P = curve(np.stack([f(a, r * .50, z1 - .02 * H), f(a, r * q * .84, z1 - .045 * H), f(a, r * q, z1 - .10 * H), f(b, r * q * 1.035, (z1 - .10 * H + bot) / 2), f(b, r * q * 1.06, bot)]), 12); ch.append((P, w * np.interp(n12, [0, .30, .60, .88, 1], [.95, 1.0, .74, .80, .52]), None, None))
-            for _ in range(g.integers(1, 4)): t0 = int(g.integers(1, 7)); q3 = P[t0:] + (f(b, 1, 0) - c) * (w * np.interp(n12[t0:], [0, .35, .62, .90, 1], [.80, 1.0, .84, 1.04, .80]) * .0088)[:, None] + A(-math.sin(b), math.cos(b), 0) * w * .0055 * g.uniform(-1, 1); m3 = len(q3); ch.append((q3[:max(3, int(m3 * g.uniform(.45, 1)))], w * g.uniform(.16, .30), None, None))          # 蜡指上又淌过几道细的
-            if g.random() < .55: q2 = P[g.integers(7, 12)] + (f(b, 1, 0) - c) * w * .004; ch.append(k.drip(q2, max(.05, min(L * g.uniform(.3, .8), q2[2] - c[2] - .02)), w * .42, seed * 91 + i + j * 40, sway=.01))
-    for q, m1 in ((foot * 1.02, 15), (foot * .84, 13)): ch += wax.pool(c, R * q, seed * 3 + m1, m1, R * 4.6 + 1.2, squash, c[2] + .012 + (.03 * R if m1 == 13 else 0), m1 == 15, 1)                   # 脚下摊开的两层
-    wk = tube(curve(np.stack([c + [0, 0, H * .97], c + [.01, 0, H + .05 * R ** .5 + .03], c + [.05, .01, H + .12 * R ** .5 + .06]]), 7), np.linspace(.024, .013, 7) * (.7 + .3 * R), 6); wk = M().put(wk)
-    for i in range(int(3 + 4 * R)):                                                                                         # 陷在蜡里的残烛，露半截
-        j = int(g.integers(0, tiers - 1)); a = g.uniform(0, math.tau); q = f(a, rt[j] * g.uniform(.80, 1.02), zt[j] - .10 * H); w0 = g.uniform(3.4, 6.5) * (.55 + .45 * R) * (.6 + .4 * pitch); h0 = g.uniform(.12, .34) * (.5 + .5 * R); a1, w1 = wax.candle((0, 0), w0, h0 + .06 * H, seed * 7 + i, base=0); T = k.move(q); ch += [(T(np.asarray(X, float)), r, r2, sd) for X, r, r2, sd in a1]; wk.put(w1, T)
-    return ch, wk
+TIER = {3: ([.90, .62, .32], [.66, .82, .98]), 4: ([.93, .71, .49, .26], [.60, .72, .85, .98])}      # 几层：每层的沿多高、多大（占总高、总半径的几成）
+
+
+def heap(R, H, seed=0, u=1.0, h=.0135):
+    """一支化了大半的大烛，一根粗柱子：顶上还剩一截带芯的，身上一层层蜡帘，是一次次漫出来又冻住的，越往下越粗，最底下撇到地上摊开。帘子缝里露出来的是更早淌下来的蜡，一道道竖的。原点在正中的地上。
+    u：蜡帘多厚多宽。返回 (蜡, 芯)。"""
+    from scipy.ndimage import map_coordinates
+    g = rng(seed * 31 + 7); zq, rq = TIER[4 if H > 2.6 else 3]; n = len(zq); zs, rs = H * (A(*zq) + np.r_[0, g.uniform(-.045, .045, n - 1)]), R * A(*rq) * np.r_[1, g.uniform(.93, 1.07, n - 1)]; W = R * 1.62 + .15; vol = Vol((-W, -W, -.03), (W, W, H + .12), h); amp = g.normal(0, 1, (n + 1, 5, 2)) * A(.05, .05, .035, .025, .018)[None, :, None]; k5 = np.arange(1, 6); drops = []
+    edge = lambda j: (lambda a: (rs[j] if j < n else R * 1.12) * (1 + sum(amp[j, i, 0] * np.cos(k5[i] * np.asarray(a)) + amp[j, i, 1] * np.sin(k5[i] * np.asarray(a)) for i in range(5)))); old = np.minimum(np.abs(fuzz((512, 256), 512 * .034 * u / (math.tau * R * .6), 256 * .34 * u / H, seed * 5 + 1)), 1.5); hz = g.normal(0, .034 * H / 3.2, (n + 1, 3, 2)); top = lambda j: (lambda a: zs[j] + sum(hz[j, i, 0] * np.cos((i + 1) * np.asarray(a)) + hz[j, i, 1] * np.sin((i + 1) * np.asarray(a)) for i in range(3)))
+    for j in range(n):
+        last = j == n - 1; below = 0.0 if last else zs[j + 1]; gap = zs[j] - below; Rj, Rn = edge(j), edge(j + 1); m = max(3, int(round(math.tau * rs[j] / (.27 * u)))); a0 = g.uniform(0, 360); fl = [(a0 + 360 * (i + g.uniform(-.20, .20)) / m, math.pi * rs[j] / m * g.uniform(.95, 1.25), gap * (g.uniform(1.0, 1.06) if g.random() < .6 else g.uniform(.5, .9)) if last else gap * (g.uniform(1.02, 1.38) if g.random() < .72 else g.uniform(.62, .95)), 1.3) for i in range(m)]
+        thin = [(a + g.uniform(-9, 9), w * 1.1, gap * g.uniform(.95, 1.35) if not last else gap * g.uniform(.7, 1.06), .9) for a, w, _, _ in fl]; curtain(vol, lambda a: Rj(a) - .035 * u, lambda a: top(j)(a) - .02 * u, gap, thin, seed * 13 + j + 500, u * .9, .10 * u, .045 * u, fat=1.0, flare=(float(np.mean(Rn(k5))) - rs[j]) * .7)                      # 先淌的一层，细长
+        curtain(vol, Rj, top(j), gap, fl, seed * 13 + j, u, min(.60 * rs[j], .24 * u), .055 * u, drops=drops if last else None, fat=1.2, flare=(float(np.mean(Rn(k5))) - rs[j]) * .8); up = zs[j - 1] if j else zs[0] + .10 * H; fill(vol, lambda a: top(j)(a) - .004, Rj, lambda a: 0 * a + 1, seed + j, .5 * gap, 0, .010, .62 * (up - zs[j]))
+        i, l, c = vol.ring(-1, max(rs[j], float(np.max(Rn(np.linspace(0, 6.28, 60))))) * 1.1, below - .04, zs[j]); z = vol.ax[2][c]; t = np.clip((zs[j] - z) / gap, 0, 1); a = vol.a[i, l]; r = Rj(a)[:, None] - .055 * u + (Rn(a) * (.86 if last else 1) - Rj(a))[:, None] * t[None] ** 1.25 * .92; P = np.stack([np.broadcast_to((a / math.tau * 512)[:, None], r.shape).ravel(), np.broadcast_to((z / H * 255)[None], r.shape).ravel()]); vol.melt((i[:, None], l[:, None], np.arange(c.start, c.stop)[None]), ((vol.rho[i, l][:, None] - r + .03 * u - .050 * u * map_coordinates(old, P, order=1, mode='grid-wrap').reshape(r.shape)) * .8).astype(np.float32), .035)      # 里头的身子：更早淌下来的
+    ch, wk = [], M(); a, w = wax.candle((0, 0), 100 * rs[0] * .50, .09 * H + .06, seed, z=zs[0] - .02, base=1.5); ch += a; wk.put(w)
+    for i in range(int(2 + 3 * R)):                                                                                         # 陷在蜡里的残烛，露半截
+        j = int(g.integers(1, n)); b = g.uniform(0, math.tau); r = float(edge(j)(b)) * g.uniform(.84, .95); a, w = wax.candle((r * math.sin(b), -r * math.cos(b)), g.uniform(2.6, 4.6) * u, g.uniform(.12, .32) * u, seed * 7 + i, z=zs[j] - .01, base=1.7); ch += a; wk.put(w)
+    for q2, m2, th in ((1.0, 13, .040), (.86, 10, .085)):                                                                    # 脚下摊开的两层，边上一舌一舌的
+        puddle(vol, [(0, 0, R * q2 * .92)] + [(R * q2 * s * math.sin(b), -R * q2 * s * math.cos(b), R * g.uniform(.20, .36)) for i in range(m2) for b, s in [(math.tau * (i + g.uniform(-.3, .3)) / m2, g.uniform(.80, 1.02))]], th * u)
+    ch += [(np.stack([[x, y, z - .02], [x, y, z + (.05 if hit else .03)]]), 100 * w * A(3.0, 1.3), None, None) for x, y, z, w, hit in drops if hit or g.random() < .5]
+    for _ in range(int(30 * R)): b = g.uniform(0, math.tau); s = R * (1.04 + abs(g.normal(0, .14))); r = g.uniform(1.6, 4.4) * u; ch.append((A([s * math.sin(b), -s * math.cos(b), .004], [s * math.sin(b), -s * math.cos(b), .010 + r * .005]), r, None, None))                    # 掉下来冻在脚边的碎蜡
+    vol.chains(ch, .03, 2.0); return vol.mesh(.30), wk
 
 
 def mesh(ch, h, kk=3.0):
@@ -49,16 +55,15 @@ def only(m, near=None, tol=.05, crumb=.32):
     q = ok[l]; return M().add(V[q], (np.cumsum(q) - 1)[F[q[F[:, 0]]]], C[q])
 
 
-# 蜡丘：(圆心, [一支支大烛：(偏右, 偏里, 半径, 高)], 网格多细, 蜡指排多密)。几支高矮不一的挤在一起，烧化了连成一堆
-MOUNDS = {'坛左': ((-7.55, 25.0), [(0, 0, 1.30, 4.25), (.98, -.45, .80, 2.35), (-.95, -.10, .88, 3.05)], .020, .85), '坛右': ((5.75, 25.0), [(0, 0, 1.35, 4.35), (-1.0, -.42, .82, 2.20), (.98, .05, .90, 3.15)], .020, .85),
-          '右后': ((12.0, 9.4), [(0, 0, 1.12, 3.3), (-.75, -.42, .70, 1.95)], .0155, .85), '里右': ((10.2, 34.0), [(0, 0, 1.0, 2.8), (-.7, -.2, .62, 1.7)], .022, 1.0), '里左': ((-12.0, 33.0), [(0, 0, .88, 2.2), (.62, -.2, .55, 1.3)], .022, 1.0), '右前': ((6.55, -6.5), [(0, 0, 1.46, 3.75), (-.98, .42, .80, 2.30), (.7, -.7, .8, 2.7)], .0135, .68)}
+# 蜡丘：(圆心, [一支支大烛：(偏右, 偏里, 半径, 高)], 网格多细, 蜡帘多厚)。几支高矮不一的挤在一起，烧化了连成一堆
+MOUNDS = {'右后': ((12.0, 9.4), [(0, 0, .92, 3.3), (-.80, -.42, .60, 1.95)], .0150, 1.0), '右前': ((6.25, -6.4), [(0, 0, .98, 3.7), (-.86, .30, .56, 2.35), (.10, -.86, .52, 1.75)], .0105, 1.0)}
 
 
 def mound(name, seed):
-    """一堆蜡丘：每支大烛单独做，再拼到一起；网格各算各的，省内存。返回 (蜡, 芯)。"""
-    c, L, h, pitch = MOUNDS[name]; m, wk = M(), M(); ch = []
-    for i, (dx, dy, R, H) in enumerate(L): a, w = heap((c[0] + dx, c[1] + dy), R, H, seed * 5 + i, max(4, int(round(H * 2.35))), foot=1.30, pitch=pitch); ch += a; wk.put(w)
-    return only(mesh(ch, h, (1.6 + 1.1 * L[0][2]) * pitch)), wk
+    """一堆蜡丘：每支大烛单独做，再拼到一起。返回 (蜡, 芯)。"""
+    c, L, h, u = MOUNDS[name]; m, wk = M(), M()
+    for i, (dx, dy, R, H) in enumerate(L): a, w = heap(R, H, seed * 5 + i, u * (.72 + .28 * R / L[0][2]), h); T = k.move((c[0] + dx, c[1] + dy, 0), 1, math.atan2(-c[0], c[1] + p.D)); m.put(a, T); wk.put(w, T)
+    return only(m), wk
 
 
 # ---------- 树和花 ----------

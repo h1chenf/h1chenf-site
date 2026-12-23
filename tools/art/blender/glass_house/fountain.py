@@ -7,7 +7,7 @@ import plan as p, kit as k, carve, wax
 from plan import A, Part, here
 from kit import M, ss, rng, unit, curve, noise1, tube, lathe, flame
 from garden import cord, pillow
-from drape import Vol, curtain, fill, way
+from drape import Vol, curtain, fill, puddle, way
 UP = A(0, 0, 1)
 
 # ---------- 尺寸（最前头那一座，三米高） ----------
@@ -71,7 +71,7 @@ def basin():
     """水池：八瓣，一瓣一段车出来的弧墙，墙上三朵浮雕的焰，沿底下一串小珠；两瓣相交的地方立一根小墩子，上头能站蜡烛。"""
     n, d, q, h, w = (POOL[x] for x in ('n', 'd', 'q', 'h', 'wall')); m = M(); st = math.pi / n; cusp = d * math.cos(st) + math.sqrt(q * q - (d * math.sin(st)) ** 2); end = math.atan2(cusp * math.sin(st), cusp * math.cos(st) - d) + .22
     prof = A((q + .075, 0), (q + .075, .050), (q + .068, .062), (q + .050, .070), (q + .026, .074), (q + .022, .084), (q + .010, .092), (q, .104), (q, h - .118), (q + .010, h - .108), (q + .010, h - .096), (q + .024, h - .086), (q + .046, h - .078), (q + .060, h - .064), (q + .064, h - .044), (q + .060, h - .024), (q + .046, h - .010), (q + .024, h), (q - w + .02, h), (q - w, h - .012), (q - w, .10)); a = np.linspace(-end, end, 44)
-    one = k.grid(np.stack([np.stack([d + prof[:, 0] * math.cos(t), prof[:, 0] * math.sin(t), prof[:, 1]], -1) for t in a])); z0, H = .118, h - .118 - .104 - .028
+    one = k.grid(np.stack([np.stack([d + prof[:, 0] * math.cos(t), prof[:, 0] * math.sin(t), prof[:, 1]], -1) for t in a[::-1]])); z0, H = .118, h - .118 - .104 - .028
     for x, s, ln in ((0, 1.0, 0), (-.200, .72, -.10), (.200, .72, .10)): f = lambda c: flame(.185 * s * c, H * s * c, 20, (x, z0 + H * s * (1 - c) * .36), ln); one.put(bent(k.rim(k.resample(f(1), .018), .0075, -.002, 6), d, q)); one.put(bent(k.rim(k.resample(f(.78), .018), .0035, -.001, 5), d, q)); one.put(bent(pillow(f(.56), .020 * s, .003), d, q))
     arc = lambda r, z, m: np.stack([d + r * np.cos(np.linspace(-end + .1, end - .1, m)), r * np.sin(np.linspace(-end + .1, end - .1, m)), np.full(m, z)], 1); one.put(carve.beads(arc(q + .019, h - .114, 60), .0095, .0235, 1, 8)); one.put(cord(arc(q + .031, .090, 110), .0115, 3, 20, .22, 9))      # 沿底下一串小珠，墙脚一道绞绳
     pier = M(); r = PIER; pier.put(lathe([(r * 1.62, 0), (r * 1.62, .052), (r * 1.52, .064), (r * 1.36, .070), (r * 1.30, .082), (r * 1.40, .094), (r * 1.34, .108), (r * 1.06, .118), (r, .130), (r, h - .150), (r * 1.10, h - .142), (r * 1.10, h - .128), (r * 1.0, h - .120)], 20)); pier.put(carve.capital(r, .150, 8, .5, 1.12, 20), k.move((0, 0, h - .125)))
@@ -104,40 +104,46 @@ FLOWS = dict(
     池=[(-46, .36, .52, 1.2), (-92, .30, .52, 1), (-10, .15, .30, 1), (88, .28, .52, 1), (136, .24, .30, 1), (180, .32, .52, 1), (226, .20, .34, 1)])
 
 
-def feet(seed):
-    """池沿上漫下来的蜡，落地的地方摊开一滩，外头溅着碎的。"""
-    g = rng(seed); ch = []; R = POOL['d'] + POOL['q'] + .10
-    for a, hw, L, _ in FLOWS['池']:
+def feet(vol, flows, seed):
+    """池沿上漫下来的蜡，落地的地方摊开一滩，厚的压着薄的，外头溅着碎的。"""
+    g = rng(seed); ch = []; R = POOL['d'] + POOL['q'] + .08
+    for a, hw, L, _ in flows:
         if L < .45: continue
-        for i in range(3): b = math.radians(a + g.uniform(-16, 16)); q = way(b) * (R + g.uniform(.00, .10)); ch += wax.pool((q[0], q[1]), hw * g.uniform(.62, 1.05), seed * 9 + i + int(a) % 360, int(g.integers(9, 13)), 3.3, 1.0, .003 * i, i == 0, 3)
-        for _ in range(16): b = math.radians(a + g.normal(0, 20)); q = way(b) * (R + abs(g.normal(.03, .13))); r = g.uniform(1.2, 3.6); ch.append((np.stack([q + UP * .004, q + UP * (.006 + r * .004)]), r, None, None))                           # 掉下来冻在一起的碎蜡
+        for th, m, out, q in ((.030, 6, .16, .62), (.055, 4, .06, .42)): puddle(vol, [(*(way(b) * (R + out * g.uniform(.2, 1.2)))[:2], hw * q * g.uniform(.7, 1.15)) for i in range(m) for b in [math.radians(a + g.uniform(-1, 1) * 15)]], th)
+        for _ in range(16): b = math.radians(a + g.normal(0, 20)); q = way(b) * (R + abs(g.normal(.05, .15))); r = g.uniform(1.2, 3.6); ch.append((np.stack([q + UP * .004, q + UP * (.006 + r * .004)]), r, None, None))                           # 掉下来冻在一起的碎蜡
     return ch
 
 
-def frozen(h=.0100, seed=3):
-    """返回 (蜡, 烛芯, 火在哪)。"""
+def frozen(h=.0100, seed=3, flip=1):
+    """flip=-1：左右反过来，空着的那一边换到左边。返回 (蜡, 烛芯, 火在哪)。"""
+    side = lambda L: [(flip * a, *q) for a, *q in L]
     vol = Vol((-1.95, -1.95, -.03), (1.95, 1.95, TOP + .60), h); lv = POOL['level']; tops = [q['z'] + .014 for q in BOWLS]; bt = bud()[1]; petal_ = lambda q: (lambda a: q['R'] * (.955 + .045 * np.cos(q['n'] * a)) + .010)
     n, d, r = POOL['n'], POOL['d'], POOL['q']; st = math.pi / n; lobe = lambda a: (lambda x: d * np.cos(x) + np.sqrt(np.maximum((r + .064) ** 2 - (d * np.sin(x)) ** 2, 0)))((np.asarray(a) + st) % (2 * st) - st)
-    drops = []; curtain(vol, lambda a: 0 * np.asarray(a) + .098, bt, bt - tops[2], FLOWS['苞'], seed, .62, .07, .018, drops=drops)
-    for i in (2, 1, 0): below = tops[i - 1] if i else lv; wet = curtain(vol, petal_(BOWLS[i]), tops[i] - .004, tops[i] - below, FLOWS['盘'][i], seed + 1 + i, (1.0, .92, .80)[i], (.17, .13, .09)[i], drops=drops); fill(vol, tops[i], petal_(BOWLS[i]), wet, seed + i)
-    wet = curtain(vol, lobe, POOL['h'] + .004, POOL['h'], FLOWS['池'], seed + 9, 1.05, .20, .030); fill(vol, lv, lambda a: lobe(a) - .14, wet, seed + 7, .10, .02, .010, 0)
+    drops = []; curtain(vol, lambda a: 0 * np.asarray(a) + .098, bt, bt - tops[2], side(FLOWS['苞']), seed, .62, .07, .018, drops=drops)
+    for i in (2, 1, 0): below = tops[i - 1] if i else lv; wet = curtain(vol, petal_(BOWLS[i]), tops[i] - .004, tops[i] - below, side(FLOWS['盘'][i]), seed + 1 + i, (1.0, .92, .80)[i], (.17, .13, .09)[i], drops=drops); fill(vol, tops[i], petal_(BOWLS[i]), wet, seed + i)
+    wet = curtain(vol, lobe, POOL['h'] + .004, POOL['h'], side(FLOWS['池']), seed + 9, 1.05, .20, .030); fill(vol, lv, lambda a: lobe(a) - .14, wet, seed + 7, .10, .02, .010, 0)
     g = rng(seed + 3); vol.chains([(A([0, 0, bt - .05], [.004, 0, bt - .01], [.010, .004, bt + .022]), A(5.6, 5.0, 2.6), None, None)] + [(np.stack([[x, y, z - .02], [x, y, z + (.055 if hit else .004 + .022 * g.random())]]), 100 * w * A(3.4, 1.3) * g.uniform(.8, 1.3), None, None) for x, y, z, w, hit in drops if hit or g.random() < .45], .045)
-    vol.chains(feet(seed + 21), .03, 2.4); wk, fire = M(), []
+    vol.chains(feet(vol, side(FLOWS['池']), seed + 21), .03, 2.4); wk, fire = M(), []
     for i, (r, hh, lit) in STUBS.items():
         c = post(i); a, w = wax.candle(c[:2], r, hh, seed * 7 + i, z=c[2], base=1.55); vol.chains(a, .012, 1.4); wk.put(w); fire += [(*(c + UP * (hh + .035)), .115)] if lit else []
     return vol.mesh(), wk, fire
 
 
 # ---------- 摆在哪 ----------
-WHERE = {'左前': ((-9.6, 3.3), 1.0, 3)}                          # 圆心、放大几倍、蜡的种子
+WHERE = {'左前': [((-9.6, 3.3), 1.0)], '坛左': [((-7.3, 21.3), 1.35)], '坛右': [((5.3, 21.3), 1.35), ((9.6, 33.5), .87)]}      # 左前：阶梯跟前；坛左、坛右：当中大花坛的两边；最里头右边再远远立一座小的。[(圆心, 放大几倍)]，同一行的共用一份模子
+MAKE = {'左前': dict(seed=3), '坛左': dict(seed=5, h=.0125), '坛右': dict(seed=8, h=.0125, flip=-1)}
 
 
 def turn_to(c): return math.atan2(-c[0], c[1] + p.D)             # 正面转过去对着镜头
 
 
+def wax_job(n): return n, frozen(**MAKE[n])
+
+
 def parts():
+    import multiprocessing as mp, os
     from melt import flame_mesh
-    P, fire = {}, []; st = stone()
-    for n, (c, s, seed) in WHERE.items():
-        w, wk, fr = frozen(seed=seed); T = here(*c, 0, turn_to(c), s); P[f'喷泉_{n}_石'] = Part('喷泉', [(M().put(st), '雕花')], [T]); P[f'喷泉_{n}_蜡'] = Part('蜡', [(w, '蜡'), (wk, '芯')], [T]); fire += [T @ here(*f[:3], 0, f[3]) for f in fr]
+    os.environ['OMP_NUM_THREADS'] = '1'; at = {n: [here(*c, 0, turn_to(c), s) for c, s in L] for n, L in WHERE.items()}; P, fire = {'喷泉_石': Part('喷泉', [(stone(), '雕花')], sum(at.values(), []))}, []
+    with mp.get_context('spawn').Pool(3) as pool:
+        for n, (w, wk, fr) in pool.imap_unordered(wax_job, WHERE): P[f'喷泉_蜡_{n}'] = Part('蜡', [(w, '蜡'), (wk, '芯')], at[n]); fire += [T @ here(*f[:3], 0, f[3]) for T in at[n] for f in fr]
     P['烛焰_喷泉'] = Part('蜡', [(flame_mesh(), '火')], fire); return P

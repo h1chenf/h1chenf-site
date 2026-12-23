@@ -1,5 +1,5 @@
 """查错。改完网格、出大图之前跑一遍。
-用法：check.py                    查三样：打斗范围里有没有东西挡、有没有悬空的碎块、屋外的树有没有戳进屋里（约一分钟）
+用法：check.py                    查四样：打斗范围里有没有东西挡、有没有悬空的碎块、屋外的树有没有戳进屋里、有没有里外朝反的面（约一分半钟）
       check.py 图 某.png          量主镜头的成图：明暗、过亮的占多少、饱和度、主角背后每米一段多亮
       check.py 像素 x,y ...       主镜头里这个像素是哪一件（按 1344×768 数），一路往里报四层"""
 import collections, math, sys, numpy as np
@@ -72,6 +72,26 @@ def poking():
     print('戳进屋里的树：', *(bad or ['没有']))
 
 
+def flipped(k=8):
+    """有没有里外朝反的面。每一小块抽几个面，面前头那一点该在外头，后头那一点该在里头。朝反了，缝里的深浅会从肚子里往外算，整块发灰；放进游戏里会看穿过去。"""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    g = np.random.default_rng(1); bad = []
+    for n, q in tone.load().items():
+        for m, x in q.meshes:
+            if x in tone.BLOCK or not m.V: continue
+            V, F = tone.tris(m); W = V[F].astype(float); l = connected_components(coo_matrix((np.ones(2 * len(F)), (np.r_[F[:, 0], F[:, 1]], np.r_[F[:, 1], F[:, 2]])), shape=(len(V),) * 2), directed=False)[1][F[:, 0]]; o = np.argsort(l, kind='stable'); seen = {}
+            for ix in np.split(o, np.flatnonzero(np.diff(l[o])) + 1):
+                X = W[ix]; size = np.ptp(X.reshape(-1, 3), axis=0); s = (len(ix), *np.round(np.sort(size), 2))                       # 一样大的几块只查一块
+                if s not in seen:
+                    u = np.cross(X[:, 1] - X[:, 0], X[:, 2] - X[:, 0]); a = np.linalg.norm(u, axis=1); ok = np.flatnonzero(a > 1e-10)
+                    if len(ok) < 4: continue
+                    i = g.choice(ok, k, p=a[ok] / a[ok].sum()); C = X[i].mean(1); H = u[i] / a[i][:, None] * 2e-4; around = lambda T: np.median([winding(T - c - h) + winding(T - c + h) for c, h in zip(C, H)]); seen[s] = around(X) < -.25 and around(W) < -.25      # 蜡里头的气泡本来就朝里，拿整件再算一遍，不算错
+                if seen[s]: bad.append((n, x, len(ix), X.reshape(-1, 3).mean(0), size))
+    print('里外朝反的面：', '没有' if not bad else '')
+    for n in dict.fromkeys(b[0] for b in bad): L = sorted((b for b in bad if b[0] == n), key=lambda b: -b[2]); print('  ', n, len(L), '块', *[f'{x} {f} 个面 在 ' + ' '.join(f'{v:.1f}' for v in c) + ' 大小 ' + '×'.join(f'{v:.2f}' for v in d) for _, x, f, c, d in L[:3]])
+
+
 def picture(path):
     from PIL import Image
     im = Image.open(path).convert('RGB').resize((1344, 768), Image.LANCZOS); x = np.asarray(im).astype(np.float32); u = x / 255; Y = np.where(u <= .04045, u / 12.92, ((u + .055) / 1.055) ** 2.4) @ np.array([.2126, .7152, .0722]); v = 10 * np.where(Y <= .0031308, Y * 12.92, 1.055 * Y ** (1 / 2.4) - .055); s = (x.max(-1) - x.min(-1)) / np.maximum(x.max(-1), 1)
@@ -91,4 +111,6 @@ def pixel(x, y):
 if __name__ == '__main__':
     if sys.argv[1:2] == ['图']: picture(sys.argv[2])
     elif sys.argv[1:2] == ['像素']: SCENE = rays(lambda n, q, x: q.group in ('玻璃', '光柱')); [pixel(*map(float, a.split(','))) for a in sys.argv[2:]]
-    else: blocked(); floating(); poking()
+    else:
+        import multiprocessing as mp
+        w = mp.get_context('fork').Process(target=flipped); w.start(); blocked(); floating(); poking(); w.join()                      # 两边一起查，省一半时间
