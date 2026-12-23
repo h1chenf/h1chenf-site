@@ -136,22 +136,45 @@ CREST = [(4.2, 22.6), (4.4, 20.9), (4.9, 19.2), (5.5, 17.6), (6.0, 16.2), (6.6, 
 SILL = [(7.25, 22.55, .56, 2.2), (6.45, 22.85, .46, 1.35), (7.05, 21.75, .48, 1.15), (5.75, 22.95, .38, .80), (6.3, 21.95, .36, .62), (5.15, 22.75, .30, .42), (7.5, 21.05, .40, .85)]       # 门脚墙根的几支：x、y、半径、高
 
 
+# 淌下台阶的几股：[(从路中间偏多少, 半宽, 多厚, 左右摆多少, 摆一个来回走几米, 错开, 从哪起, 到哪止)]，起止是路走了几成
+STREAM = [(-.20, .32, .22, .46, 7.5, .3, 0, 1.0), (.50, .20, .17, .42, 5.6, 2.1, 0, .95), (-.85, .17, .14, .40, 6.6, 4.0, .07, .98), (.10, .13, .20, .72, 8.3, 1.2, .12, 1.0), (1.05, .10, .10, .34, 4.4, .8, .10, .80), (-1.30, .11, .10, .32, 5.2, 3.0, .26, .90)]
+STRAY = [(.16, .95, 2.4), (.30, .80, 3.3), (.44, -.95, 2.2), (.52, 1.05, 2.9), (.63, -.90, 2.4), (.72, .95, 2.3), (.11, -.80, 1.9), (.84, -1.05, 1.7), (.86, 1.15, 1.9)]             # 半路上岔出去的细股：在路的几成处、往哪边、淌多远
+
+
+def brook():
+    """台阶上那几股蜡，看成一片高低：返回 [(折线 (x, y), 每点半宽, 每点多厚)...]。"""
+    C = curve(np.array(CREST), 160); q = np.r_[0, np.cumsum(np.linalg.norm(np.diff(C, axis=0), axis=1))]; T = unit(np.gradient(C, axis=0)); N = np.c_[T[:, 1], -T[:, 0]]; u = q / q[-1]; o = []
+    for i, (off, w, t, amp, wave, ph, a, b) in enumerate(STREAM):
+        m = (u >= a) & (u <= b); P = C + N * (off * (1 + .35 * u) + amp * np.sin(q / wave * TAU + ph) + .07 * noise1(q * 1.3, 40 + i))[:, None]; v = (u - a) / (b - a); W = w * (1 + .28 * noise1(q * .9, 50 + i) + .16 * noise1(q * 2.3, 56 + i)) * (.85 + .45 * u) * np.interp(v, [0, .05, .90, 1], [.7, 1, 1, .35]); D = t * (.75 + .55 * u) * (1 + .30 * noise1(q * .7, 60 + i)) * np.interp(v, [0, .04, .97, 1], [.5, 1, 1, .45]); o.append((P[m], W[m], D[m]))
+    for i, (at, side, L) in enumerate(STRAY):
+        j = int(at * 159); n = 40; s = np.linspace(0, 1, n); d = unit(T[j] * .8 + N[j] * side); P = C[j] + N[j] * side * .30 + d * (L * s)[:, None] + A(0, -1) * (L * .30 * s ** 2)[:, None] + N[j] * (.10 * np.sin(s * 5 + i))[:, None]; o.append((P, .125 * (1 - .50 * s) * (1 + .30 * noise1(s * L * 2.2, 70 + i)) * np.interp(s, [0, .9, 1], [1, 1, .8]), .110 * (1 - .4 * s)))
+    return o
+
+
+def veil(X, Y):
+    """每处的蜡面多高（世界高度）、有几成是蜡。薄的地方跟着台阶一级级走，厚的地方把棱角填平，成一道斜着淌的长坡。"""
+    from scipy.ndimage import gaussian_filter, maximum_filter
+    from scipy.spatial import cKDTree
+    d = X[0, 1] - X[0, 0]; raw = heights(X, Y); top = maximum_filter(raw, size=(max(1, int(2 * p.T1 * 1.02 / d)), 1)); top = np.minimum(top, raw + p.STEP); ramp = gaussian_filter(top, (.20 / d, .05 / d), mode='nearest'); near = gaussian_filter(maximum_filter(raw, max(1, int(.07 / d))), .045 / d, mode='nearest'); T = np.full(X.shape, -1.0); G = np.zeros(X.shape); XY = np.c_[X.ravel(), Y.ravel()]
+    for i, (P, W, D) in enumerate(brook()):
+        Q = k.resample(np.c_[P, W, D], .03, False); r, j = cKDTree(Q[:, :2]).query(XY, distance_upper_bound=1.6); ok = np.isfinite(r); r, j = r[ok], j[ok]; t = unit(np.gradient(Q[:, :2], axis=0))[j]; e = XY[ok] - Q[j, :2]; side = np.sign(t[:, 0] * e[:, 1] - t[:, 1] * e[:, 0]) * r; s = j * .03; w = Q[j, 2] * (1 + .16 * noise1(s * 2.6 + side * 1.2, 80 + i)); v = side / w; h = Q[j, 3] * (np.maximum(1 - np.abs(v) ** 2.2, -3)); m = np.abs(v) < 1
+        h = h + m * Q[j, 3] * (1 - np.abs(v) ** 3) * (.26 * noise1(side * 11 + .9 * noise1(s * 1.1, 90 + i), 91 + i) + .16 * noise1(side * 24 + s * .5, 95 + i))                       # 顺着淌的方向一绺一绺的
+        f = np.full(X.size, -1.0); f[ok] = h; f = f.reshape(X.shape); q = np.maximum(.10 - np.abs(T - f), 0); T = np.maximum(T, f) + q * q / .40
+    full = ss(.035, .150, T); soft = near + np.maximum(T, 0) * .55 + .012; Z = soft * (1 - full) + (ramp + np.maximum(T, 0) * .85) * full; return np.where(T > 0, Z, raw - .06 + np.maximum(T, -.6) * .5), T
+
+
 def stairs():
-    """从门脚漫出来，顺着台阶斜着淌到地上。一层贴着台阶的薄蜡打底，厚薄顺着淌的方向一丝丝变；每一级的沿上往下挂一排，密的地方连成一片，
-    两边散成一根根；当中再压几道粗的。门脚两边的几支大蜡烛也在这一缸里。"""
-    V = Vat((1.4, 6.6, -.12), (11.4, 23.42, 8.2), .034); V.ground(heights); V.soften(.03); V.box((0, YD, 0), (12, 26, 12)); g = rng(77); C = curve(np.array(CREST), 80); mid = lambda y: np.interp(y, C[::-1, 1], C[::-1, 0]); wide = lambda y: np.interp(y, [8.5, 12, 18, 22.5], [1.25, 1.05, .85, .95])
-    def much(X, Y): u = (X - mid(Y)) / wide(Y); q = np.exp(-np.abs(u - .10) ** 2.4); return q * (1 + .55 * noise2(u * 3.1 + .8 * noise2(X * .5, Y * .4, 4), Y * .55, 21) + .35 * noise2(u * 7.0, Y * 1.1, 22) + .22 * noise2(X * 5, Y * 3.5, 23))                          # 每处有多少蜡，0 到 1 多
-    V.film(lambda X, Y: np.where((Y > 9.6) & (Y < 23), .095 * ss(.30, 1.25, much(X, Y)) - .03, -.2))
-    for i, (x, y, r, h) in enumerate(SILL): V.candle(x, y, ZP - .1, r, h + .1, 950 + i, cap=.46, taper=.24, dish=.34, q=.10, foot=.30, rough=.05, sag=.30)
-    drown(V, [(x, y, r, ZP, ZP + h) for x, y, r, h in SILL], g, 960, FRONT - .5, ZP); L = []; run = lambda x, y, w, l, sd, **kw: L.append({**dict(x=x, y=y, z=V.top(x, y) + w * .3, r=w, L=l, seed=sd, wob=.30, wide=1.25, flat=.62, hang=.25, neck=.25, k=w * .6), **kw})
-    for i in range(13): y = g.uniform(17, 23) if i < 8 else g.uniform(11, 17); run(mid(y) + g.normal(.05, .40), y, g.uniform(.09, .15), g.uniform(9, 22), 10 + i, bx=g.uniform(.30, .46), wob=.40)                                   # 粗的几道，一路到地
+    """从门脚漫出来，顺着台阶斜着淌到地上：几股粗的你压我、我压你，厚的地方把一级级的棱都填平了，薄的边上还看得见台阶；半路岔出几股细的；
+    淌过棱的边上挂几滴。门脚两边的几支大蜡烛也在这一缸里。"""
+    V = Vat((1.4, 6.6, -.12), (11.4, 23.42, 8.2), .034); V.ground(heights); V.soften(.03); V.box((0, YD, 0), (12, 26, 12)); g = rng(77); x, y = (V.lo[i] + V.h * np.arange(V.n[i]) for i in (0, 1)); Z, T = veil(*np.meshgrid(x, y)); gy, gx = np.gradient(Z, V.h); f = 1 / np.sqrt(1 + np.minimum(gx ** 2 + gy ** 2, 9)); V.slab(lambda X, Y, z: (z - Z[None]) * f[None], V.lo, V.lo + V.h * V.n, .03)
+    for i, (x_, y_, r, h) in enumerate(SILL): V.candle(x_, y_, ZP - .1, r, h + .1, 950 + i, cap=.46, taper=.24, dish=.34, q=.10, foot=.30, rough=.05, sag=.30)
+    drown(V, [(x_, y_, r, ZP, ZP + h) for x_, y_, r, h in SILL], g, 960, FRONT - .5, ZP); L = []; run = lambda x, y, w, l, sd, **kw: L.append({**dict(x=x, y=y, z=V.top(x, y) + w * .3, r=w, L=l, seed=sd, wob=.30, wide=1.25, flat=.62, hang=.25, neck=.25, k=w * .6), **kw}); at = lambda a, b: float(T[int((b - V.lo[1]) / V.h), int((a - V.lo[0]) / V.h)])
+    for j, (yy, z) in enumerate([(p.Y2 + i * p.T2, ZL + (i + 1) * p.STEP) for i in range(p.N2)] + [(p.Y1 + i * p.T1, (i + 1) * p.STEP) for i in range(p.N1)]):                    # 薄边淌过棱，挂几滴
+        for i in range(60):
+            x_ = g.uniform(2.2, 10.6); t = at(x_, yy + .06)
+            if .004 < t < .085 and g.random() < .42: w = g.uniform(.024, .046); run(x_, yy + .05, w, g.uniform(.10, .34), 1000 + 80 * j + i, wob=.10, wide=1.3, flat=.8, tip=.38, neck=.30, k=.03)
     V.pour(L); L = []
-    for j, (y, z) in enumerate([(p.Y2 + i * p.T2, ZL + (i + 1) * p.STEP) for i in range(p.N2)] + [(p.Y1 + i * p.T1, (i + 1) * p.STEP) for i in range(p.N1)]):          # 一级级的沿
-        for i in range(74):
-            x = float(mid(y)) + float(wide(y)) * g.uniform(-2.0, 2.1); q = float(much(np.array([[x]]), np.array([[y]]))[0, 0])
-            if g.random() < q * 1.15 - .10: run(x, y + g.uniform(.05, .20), g.uniform(.028, .050) + .030 * g.random() * min(q, 1), (.16 + .34 * g.random()) * (.75 + .6 * min(q, 1)) + .1, 1000 + 80 * j + i, bx=g.uniform(-.1, .5), wob=.16, wide=1.1, flat=.85, tip=.34, neck=.34)
-    V.pour(L); L = []
-    for i in range(24): run(8.95 + g.normal(.1, .85), g.uniform(9.5, 10.35), g.uniform(.09, .19), g.uniform(.7, 2.5), 200 + i, bx=g.uniform(-.7, .9), wob=.55, wide=1.8, flat=.52)                                    # 台阶脚下往外淌的指头
+    for i in range(16): x_ = 9.1 + g.normal(0, .75); run(x_, g.uniform(9.35, 10.25), g.uniform(.10, .20), g.uniform(.5, 1.9), 200 + i, bx=g.uniform(-.6, .8), wob=.45, wide=1.9, flat=.46, k=.10)                                              # 台阶脚下往外淌的指头
     V.pour(L); return V.mesh(.34), V
 
 

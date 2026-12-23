@@ -1,17 +1,17 @@
 """材质、灯、雾。深浅按 docs/08 的 0–10 明度标尺写，要改颜色只改 MATS 和 AIR 这两张表，要改光只改 lights()。
 用户 12-23 选了“照图那么白”：明度照概念图一块块对的，全图中位 8.5。主角是 0.5 的纯黑，哪里都看得清；白的刀光和提示在这间里看不见，要用深色。
-光的打法：真正亮的只有钥匙孔一处。光从孔里往外泼，顺台阶淌下来，铺到人脚下；两边的蜡和柱子被它从里往外照亮一面。
-四面都是白墙，光来回弹，背光的一面也不暗（FILL）。分得开靠三样：侧廊沉在蓝灰里，石头偏冷紫，蜡偏暖。"""
+光的打法：真正亮的只有钥匙孔一处。光从孔里往外泼，顺台阶淌下来，铺到人脚下，再从殿心把两边的柱子和蜡照亮一面；朝里的亮、背过去的发蓝。
+四面都是白墙，光来回弹：弹来的光用一层四面八方的淡蓝光代替（天，只看 3 米以内有没有挡住），缝里自然暗下去。别让石头自己发光，一发光柱子就平了。
+分得开靠三样：侧廊沉在蓝灰里，石头偏冷紫，蜡偏暖。"""
 import math, numpy as np, bpy
 import plan as p, kit as k, look, stage_view as v
 from look import tint, lin
-STONE, NEUT, WAX, WARM, SKY = (.950, .958, 1.140), (1, 1, 1), (1.012, .988, 1.005), (1.018, .985, .992), (.925, .968, 1.130)
+STONE, NEUT, WAX, WARM, SKY = (.985, .988, 1.080), (1, 1, 1), (1.045, .990, .985), (1.045, .990, .975), (.905, .955, 1.170)
 SHADE, ROSE = np.array([.85, .91, 1.30]), np.array([1.06, .97, 1.00])      # 缝里往这个颜色偏：石头的影子是蓝紫的，蜡的影子是带一点粉的暖灰
-SOFT = .55                                                    # 缝里压暗收到几次方：全白的场景，影子也是浅的
-FILL = {'石': .36, '膏': .42, '石阶': .47, '廊石': .30, '银': .18, '银底': .30, '冰地': .20, '蜡': .42, '烛': .40, '芯': .1}               # 白墙来回弹的光：自己先亮到底色的几成，没写的是 .47
+SOFT = .34                                                    # 缝里压暗收到几次方：全白的场景，影子也是浅的
 # 名字: (明度, 偏色, 粗糙, 金属, 自发光倍数)
-MATS = dict(石=(9.15, STONE, .55, 0, 0), 石阶=(9.5, (.955, .962, 1.125), .36, 0, 0), 廊石=(7.9, (.905, .950, 1.200), .75, 0, 0), 石暗=(7.8, (.93, .96, 1.14), .8, 0, 0), 膏=(8.5, (.955, .965, 1.120), .34, 0, 0), 冰地=(7.9, (.925, .960, 1.160), .10, 0, 0),
-            银=(7.5, (.960, .968, 1.110), .24, .55, 0), 银底=(7.3, (.950, .965, 1.130), .55, .10, 0), 窗棂=(8.0, STONE, .6, 0, 0), 窗光=(9.7, SKY, .9, 0, 1), 廊窗光=(9.2, (.920, .970, 1.150), .9, 0, 1), 孔壁=(9.4, (.975, .99, 1.035), .5, 0, 1), 孔光=(9.85, (.992, .995, 1.01), .9, 0, 1), 蜡=(9.0, WAX, .28, 0, 0), 烛=(8.85, WARM, .36, 0, 0), 芯=(2.4, NEUT, .9, 0, 0), 雾底=(8.4, (.955, .973, 1.090), .9, 0, 1), 火=(9.85, (1.12, .99, .80), .5, 0, 1), 主角=(.5, NEUT, .8, 0, 0))
+MATS = dict(石=(9.25, STONE, .55, 0, 0), 石阶=(9.5, (.982, .985, 1.080), .36, 0, 0), 廊石=(8.6, (.935, .965, 1.150), .75, 0, 0), 石暗=(8.5, (.95, .965, 1.12), .8, 0, 0), 膏=(9.0, (.975, .978, 1.090), .30, 0, 0), 冰地=(8.0, (.940, .962, 1.150), .10, 0, 0),
+            银=(8.0, (.965, .972, 1.100), .26, .50, 0), 银底=(7.6, (.955, .965, 1.120), .55, .10, 0), 窗棂=(8.0, STONE, .6, 0, 0), 窗光=(9.35, SKY, .9, 0, 1), 廊窗光=(9.2, (.900, .960, 1.170), .9, 0, 1), 孔壁=(9.4, (.975, .99, 1.035), .5, 0, 1), 孔光=(9.85, (.992, .995, 1.01), .9, 0, 1), 蜡=(9.0, WAX, .28, 0, 0), 烛=(8.85, WARM, .36, 0, 0), 芯=(2.4, NEUT, .9, 0, 0), 雾底=(8.4, (.955, .973, 1.090), .9, 0, 1), 火=(9.85, (1.12, .99, .80), .5, 0, 1), 主角=(.5, NEUT, .8, 0, 0))
 AIR = dict(光片=(9.7, (1.0, .996, 1.0)), 雾片=(8.7, (.962, .975, 1.080)), 侧雾=(7.35, (.870, .950, 1.290)), 烛晕=(9.55, (1.050, .995, .930)), 窗晕=(9.6, (.965, .993, 1.045)))      # 雾和光的颜色
 FOG = dict(color=(8.45, (.957, .975, 1.090)), start=26.0, half=60.0)
 GLOW = {'from': .90, 'much': .12, 'wide': .35}                # 晕光只给最亮的几处一点点
@@ -32,13 +32,13 @@ def materials(plain=False):
         if n in KEEP: b.inputs['Base Color'].default_value = (0, 0, 0, 1); b.inputs['Specular IOR Level'].default_value = 0
         if e: b.inputs['Emission Color'].default_value = (*tint(V, h), 1); b.inputs['Emission Strength'].default_value = e
         if plain: continue
-        if n in ('蜡', '烛'): b.inputs['Subsurface Weight'].default_value = .30; b.inputs['Subsurface Radius'].default_value = (1, .78, .62); b.inputs['Subsurface Scale'].default_value = .16 if n == '蜡' else .10
-        if n in ('石', '石阶', '廊石'): look.grain(ma, [((.7, .7, .18), .94, 1.05), ((5, 5, 1.6), .97, 1.03)], .05, 0)
+        if n in ('蜡', '烛'): b.inputs['Coat Weight'].default_value = .45; b.inputs['Coat Roughness'].default_value = .16; b.inputs['Subsurface Weight'].default_value = .30; b.inputs['Subsurface Radius'].default_value = (1, .78, .62); b.inputs['Subsurface Scale'].default_value = .16 if n == '蜡' else .10
+        if n in ('石', '廊石'): look.grain(ma, [((.7, .7, .18), .94, 1.05), ((5, 5, 1.6), .97, 1.03)], .05, 0)
         if n == '膏': vein(ma, b)
+        if n == '石阶': frost(ma, b)
         if n == '冰地': ice(ma, b)
         if n == '孔光': cloud(ma, b)
         if n == '孔壁': a = N.new('ShaderNodeVertexColor'); a.layer_name = 'tone'; x = N.new('ShaderNodeMix'); x.data_type = 'RGBA'; K.new(_n(N, K, 'ShaderNodeMath', (a.outputs['Color'], 1 / k.TONE_K), operation='MULTIPLY').outputs[0], x.inputs[0]); x.inputs[6].default_value = (*tint(8.9, (.965, .988, 1.060)), 1); x.inputs[7].default_value = (*tint(9.8, NEUT), 1); K.new(x.outputs[2], b.inputs['Emission Color'])
-        if n not in KEEP and n != '主角': K.new(b.inputs['Base Color'].links[0].from_socket, b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = FILL.get(n, .47)
         if n == '火': q = N.new('ShaderNodeLightPath').outputs['Is Glossy Ray']; K.new(_n(N, K, 'ShaderNodeMath', (q, 11.0, 1.0), operation='MULTIPLY_ADD').outputs[0], b.inputs['Emission Strength'])                       # 火比图上画得出来的亮得多：地上的倒影照它真正的亮度算，才拖得出一道暖光
     for n, (V, h) in AIR.items(): ma = out[n] = bpy.data.materials.new(n); ma.use_nodes = True; look.air_(ma, tint(V, h))
     return out
@@ -66,6 +66,11 @@ def times(N, K, b, f, col=(1, 1, 1)):
 def vein(ma, b):
     """雪花石膏：一团团淡淡的云，里头走几道细的亮纹。"""
     N, K = ma.node_tree.nodes, ma.node_tree.links; co = N.new('ShaderNodeTexCoord').outputs['Object']; a = _ramp(N, K, _noise(N, K, co, (.16, 1, .10), 6, .62, 1.2), .34, .66, .15, 1.0); times(N, K, b, a, (.900, .912, .950)); w = _noise(N, K, co, (.30, 1, .22), 7, .66, 2.2); d = _n(N, K, 'ShaderNodeMath', (_n(N, K, 'ShaderNodeMath', (w, .5), operation='SUBTRACT').outputs[0],), operation='ABSOLUTE').outputs[0]; times(N, K, b, _ramp(N, K, d, .0, .022, 0.0, 1.0), (1.045, 1.045, 1.045))
+
+
+def frost(ma, b):
+    """台阶：淡蓝的石头里一团团霜，夹着几道斜斜的白纹。"""
+    N, K = ma.node_tree.nodes, ma.node_tree.links; co = N.new('ShaderNodeTexCoord').outputs['Object']; a = _ramp(N, K, _noise(N, K, co, (.55, .55, 2.2), 7, .66, 1.4), .36, .66, 0.0, 1.0); times(N, K, b, a, (.800, .838, .925)); w = _noise(N, K, co, (.75, .75, 1.9), 6, .62, 2.8); d = _n(N, K, 'ShaderNodeMath', (_n(N, K, 'ShaderNodeMath', (w, .5), operation='SUBTRACT').outputs[0],), operation='ABSOLUTE').outputs[0]; times(N, K, b, _ramp(N, K, d, .0, .030, 0.0, 1.0), (1.10, 1.09, 1.06))
 
 
 def ice(ma, b):
@@ -98,14 +103,16 @@ def through(light, names):
     c = bpy.data.collections.new('穿过_' + light.name); [c.objects.link(o) for o in bpy.data.objects if o.type == 'MESH' and not o.name.startswith(tuple(names))]; light.light_linking.blocker_collection = c; return light
 
 
-def lights(e=.53, fires=()):
-    v.sky(.80 * e, (.93, .95, 1.0)); y = p.YD - .5; door = ('门板', '孔', '门上的墙', '门洞', '尽头的墙', '银锁边', '银枝', '灯芯圈', '骨', '雾底', '光瀑', '门脚', '薄雾', '侧廊的雾')
-    area('孔光_圆', (0, y, p.KZ), (0, -2, 1), 5.0, 5.0, 1300 * e, WHITE, 150, False); area('孔光_缝', (0, y, 12.6), (0, -3, 1.5), 3.4, 12.5, 1400 * e, WHITE, 165, False)
+def lights(e=1.0, fires=()):
+    v.sky(1.16 * e, (.915, .938, 1.0)); s = bpy.context.scene; c = s.cycles; c.use_fast_gi = True; c.fast_gi_method = 'REPLACE'; c.ao_bounces = c.ao_bounces_render = 2; s.world.light_settings.distance = 3.0; s.world.light_settings.ao_factor = 1.0
+    y = p.YD - .5; door = ('门板', '孔', '门上的墙', '门洞', '尽头的墙', '银锁边', '银枝', '灯芯圈', '骨', '雾底', '光瀑', '门脚', '薄雾', '侧廊的雾')
+    area('孔光_圆', (0, y, p.KZ), (0, -2, 1), 5.0, 5.0, 1100 * e, WHITE, 150, False); area('孔光_缝', (0, y, 12.6), (0, -3, 1.5), 3.4, 12.5, 1200 * e, WHITE, 165, False)
     for q, n in ((-1, '左'), (1, '右')):
-        wax = ('蜡_塔', '蜡_台阶', '蜡_挂着', '烛_', '蜡_挂锁', '拱廊'); l = through(sun('泼光_' + n, (q * .78, -1.0, -.42), 1.6 * e, WHITE, 14), door); look.lit(l, ('银锁边', '银枝', '灯芯圈', '门板', *wax), True); l = through(sun('泼光_蜡_' + n, (q * .78, -1.0, -.42), .68 * e, WHITE, 14), door); look.lit(l, wax)                              # 从门那边斜着泼过来的光：柱子朝里的一面被照亮；蜡和拱廊那面大平墙少给一半，不和钥匙孔抢
-        w = 1.0 if q < 0 else .72; area('高窗光_' + n, (q * (p.XC - .8), 8, 28), (-q * 5, 9, 2), 24, 13, 1850 * w * e, COLD, 150, False)
-        for i, yy in enumerate((4.2, 10.2, 14.6, 21)): area(f'廊窗光_{n}{i + 1}', (q * (p.XA - .7), yy, 10.5), (q * p.XW, yy - 1.5, 5), 2.2, 8, 108 * e, COLD, 150, False)
-    area('正面补光', (-6, -18, 17), (0, 16, 9), 22, 14, 640 * e, WHITE, 150, False)
+        area('殿心光_' + n, (0, 3.0, 9.0), (q * 15, 7.5, 8.0), 9, 13, 1000 * e, WHITE, 170, False)                        # 满殿的光雾：从正中往两边照，柱子和蜡朝里的一面亮
+        l = through(sun('泼光_' + n, (q * .78, -1.0, -.42), 2.0 * e, WHITE, 12), door); look.lit(l, ('银锁边', '银枝', '灯芯圈', '门板'), True)       # 从门那边斜着泼过来的光：棱上一道亮线
+        g = area('亮斑_' + n, (q * 7.5, -9.0, 15.0), (q * 11, 14, 6), 2.2, 7.0, 150 * e, WHITE, 120); look.lit(g, ('蜡', '烛_', '银锁边', '银枝', '灯芯圈'))                    # 只给蜡和银的一点油亮
+        w = 1.0 if q < 0 else .72; area('高窗光_' + n, (q * (p.XC - .8), 8, 28), (-q * 5, 9, 2), 24, 13, 2600 * w * e, COLD, 150, False)
+        for i, yy in enumerate((4.2, 10.2, 14.6, 21)): area(f'廊窗光_{n}{i + 1}', (q * (p.XA - .7), yy, 10.5), (q * p.XW, yy - 1.5, 5), 2.2, 8, 110 * e, COLD, 150, False)
     if len(fires):
         from scipy.cluster.vq import kmeans2
         F = np.asarray(fires, float); C, L = kmeans2(F[:, :3] * [1, .7, 1], 16, minit='++', seed=4)

@@ -38,13 +38,6 @@ def frame():
     return g, dark
 
 
-# ---------- 银枝 ----------
-def plate():
-    """银枝底下的暗底：从锁边到最外头那根枝之间，银线才从暗处亮出来。"""
-    import thorn
-    P = thorn.sway(curve(thorn.S1, 90)[::-1], .13, 2.9, .4) * [-1, 1] + [.03, 0]; z = np.linspace(ZP, P[-1, 1], 60); xo = np.interp(z, P[:, 1], P[:, 0]); xi = -p.slit(z, 1.0); t = np.linspace(0, 1, 14); g = k.grid(np.stack([xi[:, None] + (np.minimum(xo, xi) - xi)[:, None] * t, np.full((60, 14), YD - .03), np.repeat(z[:, None], 14, 1)], -1)); return M().put(g).put(g, k.mirror_x)
-
-
 # ---------- 门洞、大柱、垂针 ----------
 def surround():
     """门洞四层线脚往里收；外头两根刻槽的大柱托着一道粗的拱圈。"""
@@ -70,7 +63,7 @@ def needle():
 
 def parts():
     import thorn
-    s, w = slab(); g, col = surround(); fr, dark = frame(); dark.put(plate())
+    s, w = slab(); g, col = surround(); fr, dark = frame()
     P = {'门板': Part('巨门', [(s, '膏')]), '孔壁': Part('巨门', [(w, '孔壁')]), '孔里的光': Part('光', [(light(), '孔光')]), '银锁边': Part('银饰', [(fr, '银'), (dark, '银底')]), '银枝': both('银饰', (thorn.parts(), '银')), '门洞': Part('巨门', [(g, '石')]), '门边大柱': both('巨门', (col, '石')), '灯芯圈和针': Part('银饰', [(needle(), '银')])}; P['灯芯圈和针'].dim = .74; return P
 
 

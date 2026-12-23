@@ -13,11 +13,10 @@ def ground():
     X, Y = np.meshgrid(np.linspace(-34, 34, 69), np.linspace(-15, p.Y1 + 1, 28)); return {'地': Part('地面', [(k.grid(np.stack([X, Y, 0 * X], -1)), '冰地')])}
 
 
-def flight(y0, n, tread, w, z0, name, nose=.045, r=.034):
-    """一段台阶：每级的沿往外挑一点、倒圆，底下缩进去，沿上接得住光，沿下有一道影。"""
-    P = [(y0 + .02, z0 - .02)]
-    for i in range(n):
-        y, z = y0 + i * tread, z0 + (i + 1) * STEP; P += [(y + .02, z - STEP + .004), (y + .02, z - 2.9 * r), (y + .005, z - 2.35 * r)] + [(y - nose + r + r * math.cos(a), z - r + r * math.sin(a)) for a in np.radians((-100, -140, 180, 140, 95))] + [(y + tread * .5, z)]
+def flight(y0, n, tread, w, z0, name, r=.030):
+    """一段台阶：立面直上直下，棱倒圆，接住上头来的光，远看是一道细细的亮线。棱底下不挑出来，免得一级一道黑影。"""
+    P = [(y0, z0 - .02)]
+    for i in range(n): y, z = y0 + i * tread, z0 + (i + 1) * STEP; P += [(y + .012, z - STEP + .004), (y + .004, z - STEP + .03), (y, z - STEP * .5), (y, z - 1.4 * r)] + [(y + r - r * math.cos(a), z - r + r * math.sin(a)) for a in np.radians((0, 22, 45, 68, 90))] + [(y + tread * .45, z), (y + tread - .03, z)]
     P = np.array(P + [(y0 + n * tread + .06, z0 + n * STEP)]); X = np.linspace(-w, w, int(2 * w / .5) + 1); g = k.grid(np.stack([np.repeat(X[:, None], len(P), 1), np.repeat(P[None, :, 0], len(X), 0), np.repeat(P[None, :, 1], len(X), 0)], -1)); return Part('台阶', [(g, '石阶')])
 
 
