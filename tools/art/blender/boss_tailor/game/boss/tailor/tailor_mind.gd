@@ -21,6 +21,8 @@ var foiled: int = 0                          # 这一串里被架开几次了
 var wards: int = 0                           # 连着挡了几刀
 var _ward_all: int = 2                       # 挡到第几刀就反斩
 var _used: Array[String] = []                # 最近出过的招，新的在后
+var keen: float = 3.0                        # 这一幕还没露过的招，份量加几倍：每一幕很快就能看全她会什么
+var _shown: Dictionary = {}                  # 这一幕已经露过的
 var _cd: Dictionary = {}
 var _gait_t: float = 0.0
 var _behind: float = 0.0                     # 他在背后多久了
@@ -37,6 +39,7 @@ func phase(t: Dictionary) -> void:
 	T = t
 	_cd.clear()
 	_used.clear()
+	_shown.clear()
 	fresh(30.0)
 
 
@@ -216,6 +219,7 @@ func _start(m: String) -> void:
 
 
 func note(m: String) -> void:
+	_shown[m] = true
 	_used.append(m)
 	if _used.size() > 3:
 		_used.pop_front()
@@ -232,7 +236,7 @@ func _able(q: Dictionary, d: float) -> bool:
 		and f.room(1) >= float(q.get("room", 0.0)) and f.room(-1) >= float(q.get("back", 0.0)) and f.fair(str(q["m"]))
 
 
-## 按份量挑一招：刚用过的少挑。
+## 按份量挑一招：刚用过的少挑，这一幕还没露过的多挑。
 func _pick(list: Array, d: float) -> String:
 	var w: PackedFloat32Array = PackedFloat32Array()
 	var all: float = 0.0
@@ -242,6 +246,8 @@ func _pick(list: Array, d: float) -> String:
 			k *= 0.25
 		elif _used.has(q["m"]):
 			k *= 0.6
+		if not _shown.has(q["m"]):
+			k *= keen
 		if bool(q.get("end", false)):            # 收尾的大招：越到后头越想用
 			k *= 0.5 if left > 1 else 2.0
 		w.append(k)

@@ -12,7 +12,7 @@ extends Node
 ##   film 目录 从第几次 到第几次 [0,3,6,10]   换动作以后隔这么多格各存一张图（要 xvfb 真渲染；第几次照 log 印的号）
 ##   lu 目录 从第几格 到第几格 [隔几格]   把整个画面一格一张录下来（720p，要 xvfb 真渲染），响过的声音和她的拍子记在 lu_<从>.txt 里，剪短片用
 ##   p2 p3 p4 直接从第几幕打起；mu20 每一幕过二十秒（不还手的假人靠它把四幕走完，不写是三十秒）；
-##   jia 能架的都架；log 印出招流水；pop 印哪一格身子一跳；kong 印哪几刀砍空了、差多少；jiao 量脚踝折没折、鞋底扎没扎地
+##   xin 她多出这一幕还没露过的招（录整场的片子用，一场里招出得最全）；jia 能架的都架；log 印出招流水；pop 印哪一格身子一跳；kong 印哪几刀砍空了、差多少；jiao 量脚踝折没折、鞋底扎没扎地
 ##   idle    站着不动：每一招都该打得到人（不然那一招是空的）
 ##   greedy  只管贴脸乱砍，不躲：应该打不过
 
@@ -44,6 +44,7 @@ var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _act_len: int = 30 * 60                  # 不还手的假人：一幕过多久就当她血掉到坎上了（还手的写了 mu 也照这个）
 var _paced: bool = false
 var _act_t: int = 0
+var _act_no: int = 1
 
 
 func _ready() -> void:
@@ -75,6 +76,8 @@ func _start() -> void:
 	for n: int in range(2, 5):               # 直接从第几幕打起
 		if args.has("p%d" % n) and b.book != null:
 			b.book.jump(n)
+	if args.has("xin"):
+		b.mind.keen = 14.0
 	_sealed_at = -300
 	p.position = Vector2(main.room.oil.X0_PX + 6.6 * 34.285714 + 20.0, 329.0)
 	p.stage = 0
@@ -119,6 +122,9 @@ func _physics_process(_d: float) -> void:
 		_dull = [_still, "第 %.0f 秒 主角在她面前 %.1f 米，她在 %.1f" % [_t / 60.0, b.ahead(), b.oil_x()]]
 	if b.sealed != "":
 		_sealed_at = _t
+	if b.phase != _act_no:                       # 换幕了（到点了，或者真被砍到坎上），重新数
+		_act_no = b.phase
+		_act_t = 0
 	if b.book != null and b.book.cue == "fight" and _paced:
 		_act_t += 1
 		if _act_t <= _act_len:                   # 时候没到，血先别掉到坎上
