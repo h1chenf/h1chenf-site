@@ -10,8 +10,17 @@ VIEW = {'w': dict(FX=510.5, BX=514.5, SX=420., GZ=950., M=2.50/888.),
 _im = {}
 def image(c, v):
     k = f'{c}_{v}'
-    if k not in _im: _im[k] = cv2.cvtColor(cv2.imread(REF+k+'.png'), cv2.COLOR_BGR2RGB)
+    if k not in _im: _im[k] = plate(c) if v == 'cloth' else cv2.cvtColor(cv2.imread(REF+k+'.png'), cv2.COLOR_BGR2RGB)
     return _im[k]
+# 侧视图里小臂和手挡在布前面的那一块：[图上的边, 从多往下搬, 往右错多少（上沿、下沿）]
+ARM = dict(w=([(434, 326), (434, 370), (432, 400), (431, 440), (423, 460), (412, 490), (411, 508), (430, 508), (433, 536), (448, 539), (465, 533), (467, 511), (481, 511), (480, 494), (472, 468), (469, 440), (468, 410), (474, 380), (482, 362), (482, 326)], 180, 24, 38), m=([(490, 312), (548, 312), (546, 334), (534, 372), (532, 388), (524, 402), (522, 424), (519, 435), (510, 440), (509, 470), (506, 492), (496, 503), (478, 509), (461, 509), (450, 498), (440, 472), (437, 452), (448, 428), (458, 415), (460, 402), (466, 380), (476, 350)], 180, 0, 50))
+def plate(c):
+    """没有手挡着的侧视图：从底下搬一块布上来，边上的明暗和周围接平，褶子接着往下走。"""
+    from scipy import ndimage as ndi; import scipy.sparse as sp; from scipy.sparse.linalg import spsolve
+    P, dy, a, b = ARM[c]; I = image(c, 'side'); M = cv2.fillPoly(np.zeros(I.shape[:2], np.uint8), [np.array(P, np.int32)], 1) > 0; sil = cv2.erode(mask(c, 'side').astype(np.uint8), np.ones((5, 5), np.uint8)) > 0; ok = sil & ~M; i = ndi.distance_transform_edt(~ok, return_distances=False, return_indices=True); A = np.where((ok | M)[..., None], I, I[i[0], i[1]]).astype(np.float32)      # 布外头的底先拿最近的布盖住，免得灰底渗进来
+    y, x = np.mgrid[0:I.shape[0], 0:I.shape[1]].astype(np.float32); S = cv2.remap(np.where(M[..., None], I[i[0], i[1]], A).astype(np.float32), x+np.interp(y, [min(p[1] for p in P), max(p[1] for p in P)], [a, b]).astype(np.float32), y+dy, cv2.INTER_LINEAR); n = int(M.sum()); k = -np.ones(M.shape, int); k[M] = np.arange(n); yy, xx = np.nonzero(M); R = np.zeros((n, 3)); r, q = [], []
+    for u, v in ((0, 1), (0, -1), (1, 0), (-1, 0)): j = k[yy+u, xx+v]; m = j >= 0; r.append(np.flatnonzero(m)); q.append(j[m]); R[~m] += (A-S)[yy[~m]+u, xx[~m]+v]
+    r, q = np.concatenate(r), np.concatenate(q); E = spsolve((sp.diags(np.full(n, 4.))-sp.csr_matrix((np.ones(len(r)), (r, q)), (n, n))).tocsc(), R); O = I.copy(); O[M] = np.clip(S[M]+E, 0, 255).astype(np.uint8); return O
 def gray(c, v): return cv2.cvtColor(image(c, v), cv2.COLOR_RGB2GRAY).astype(np.float32)/255.
 def project(c, P, v):
     """模型坐标 → 图上像素 (x, y)。right = 没有右侧面，镜过来用左侧图。"""
@@ -28,6 +37,7 @@ def _big(I, x, y):
     r = cv2.remap(I, np.pad(x, (0, p)).reshape(h, w), np.pad(y, (0, p)).reshape(h, w), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); return r.reshape((-1,)+I.shape[2:])[:n].reshape(s+I.shape[2:])
 def mask(c, v, t=4.2):
     """人物的剪影。先粗抠一遍，把人胀开一圈以外的都当底，用大半径的模糊把底色补到人身后，再拿原图去减。"""
+    if v == 'cloth': return mask(c, 'side') | (cv2.fillPoly(np.zeros((1024, 1024), np.uint8), [np.array(ARM[c][0], np.int32)], 1) > 0)
     fn = CACHE+f'mask_{c}_{v}.png'
     if os.path.exists(fn): return cv2.imread(fn, 0) > 127
     from scipy import ndimage as ndi

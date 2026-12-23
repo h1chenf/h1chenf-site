@@ -38,6 +38,9 @@ def flip(V, Q): W = np.array(V, float); W[:, 0] *= -1; return W, Q[:, [0, 3, 2, 
 def fan(V, Q, ring, up=True):
     """把一圈边口封上（往中心收成一片）。ring 是这圈的点号，顺着走。"""
     c = len(V); V = np.vstack([V, V[ring].mean(0)]); n = len(ring); h = [[ring[i], ring[(i+1) % n], ring[(i+2) % n], c] for i in range(0, n, 2)]; h = np.array(h, np.int32); return V, np.vstack([Q, h if up else h[:, ::-1]]).astype(np.int32)
+def roof(V, Q, n):
+    """把第一圈（头 n 个点）封成顶，面朝上。"""
+    m = len(Q); V, Q = fan(V, Q, np.arange(n)); a, b, c, d = (V[Q[m:, i]] for i in range(4)); up = np.cross(c-a, d-b)[:, 2].sum() > 0; Q[m:] = Q[m:] if up else Q[m:, ::-1].copy(); return V, Q
 def clip(V, Q, k):
     """沿 k=0 把网格切开，留 k<=0 的那半；切口的点正落在线上。返回三角（用四点数组存，末两点相同）。"""
     T = np.vstack([Q[:, [0, 1, 2]], Q[:, [0, 2, 3]]]); V = np.asarray(V, float); V, out, E = list(V), [], {}

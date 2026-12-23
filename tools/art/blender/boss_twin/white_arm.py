@@ -71,4 +71,4 @@ def flat(V):
     V = np.array(V, float); V[:, 2] = np.maximum(V[:, 2], np.where(V[:, 1] < 10, 1.1, .4)); return V
 def topline(V):
     """鞋口函数：大于 0 的是鞋口以上，要切掉。"""
-    T = np.array(TOPLINE, float); return V[:, 2]-fz(np.interp(V[:, 1], T[:, 0], T[:, 1]))-np.where(V[:, 1] > 10, 0, 0)
+    T = np.array(TOPLINE, float); dx = (np.abs(V[:, 0])-20.4)/14; return V[:, 2]-fz(np.interp(V[:, 1], T[:, 0], T[:, 1])+np.clip((V[:, 1]-2)/10, 0, 1)*9.5*np.clip(dx*dx, 0, 1))      # 后帮中间高、两边落下去

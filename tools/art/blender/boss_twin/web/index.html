@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>双影模型</title>
+<meta name="claude:search" content="可以转着看的两个三维角色模型：白瓷碎壳的女人和戴半张白面具的黑衣男人。拖动转身，滚轮或两指放大，分开看她、看他、看两把针剑，换四个架子看关节和布，还能摘下面具、收起拖尾。角色模型查看器。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+/* 底色取中间灰：白瓷在上面是亮的，黑衣在上面是黑的，两个人都看得清 */
+:root{color-scheme:dark;--bg:#8b8986;--deep:#1b1a19;--ink:#f4f1ea;--line:#4a4744;--pick:#d8a24a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
+#stage{position:relative;overflow:hidden;background:radial-gradient(120% 90% at 50% 38%,#aaa7a3 0,#8b8986 46%,#5f5d5a 100%)}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+header{background:var(--deep);padding:10px 16px;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 16px}
+h1{margin:0;font-size:clamp(20px,3vw,28px);line-height:1.15;font-weight:700}
+header p{margin:0;font-size:14px;color:#c9c4bb}
+#wait{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#161514;font-size:17px;padding:24px;pointer-events:none}
+#panel{background:var(--deep);padding:12px 16px 14px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.row{display:flex;gap:6px;flex-wrap:wrap}
+button{font:inherit;min-height:44px;padding:0 14px;color:var(--ink);background:#2f2d2b;border:1px solid var(--line);border-radius:4px;cursor:pointer}
+button:hover{background:#3b3835}
+button[aria-pressed=true]{background:var(--ink);color:var(--deep);border-color:var(--ink)}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--pick);outline-offset:2px}
+[hidden]{display:none!important}
+@media(max-width:820px){header{padding:8px 10px}#panel{gap:8px 10px;padding:8px 10px 10px}button{padding:0 10px;font-size:15px}}
+</style>
+<script>addEventListener('error', () => { const w = document.getElementById('wait'); if (w && !document.body.dataset.ready) w.textContent = '这里打不开三维画面。换个浏览器，或者看讨论串里的图。'; }, true);</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/addons/"}}</script>
+</head>
+<body>
+<header><h1>双影</h1><p>拖动转身，两指或滚轮放大。架子只用来看关节和布，不是招式。</p></header>
+<div id="stage">
+  <canvas id="view" aria-label="双影两个人的三维模型，拖动可以转"></canvas>
+  <div id="wait" role="status">正在载入模型</div>
+</div>
+<div id="panel">
+  <div class="row" id="who" role="group" aria-label="看谁"><button data-v="both" aria-pressed="true">两个人</button><button data-v="she" aria-pressed="false">她</button><button data-v="he" aria-pressed="false">他</button><button data-v="sword" aria-pressed="false">两把剑</button></div>
+  <div class="row" id="yaw" role="group" aria-label="从哪边看"><button data-v="0">正面</button><button data-v="90">侧面</button><button data-v="180">背面</button></div>
+  <div class="row" id="pose" role="group" aria-label="摆什么架子"><button data-v="stand" aria-pressed="true">站着</button><button data-v="lunge" aria-pressed="false">弓步</button><button data-v="lean" aria-pressed="false">后仰</button><button data-v="reach" aria-pressed="false">抬手</button><button data-v="fold" aria-pressed="false">屈肘</button></div>
+  <div class="row"><button id="mask" aria-pressed="false">摘下面具</button><button id="train" aria-pressed="false">收起拖尾和长摆</button></div>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+
+const $ = id => document.getElementById(id), stage = $('stage'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const say = t => { $('wait').hidden = !t; $('wait').textContent = t || ''; };
+const press = (box, v) => { for (const b of $(box).children) b.setAttribute('aria-pressed', b.dataset.v === v); };
+
+try {
+  const gl = new THREE.WebGLRenderer({canvas: $('view'), antialias: true, alpha: true});
+  gl.setPixelRatio(Math.min(devicePixelRatio, 2)); gl.toneMapping = THREE.NoToneMapping;
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(15, 1, .1, 120), orbit = new OrbitControls(cam, gl.domElement);
+  scene.environment = new THREE.PMREMGenerator(gl).fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .5;
+  const key = new THREE.DirectionalLight(0xffffff, 1.5), back = new THREE.DirectionalLight(0xffffff, .7), up = new THREE.Vector3(0, 1, 0); scene.add(key, back);
+  orbit.enableDamping = !calm; orbit.minDistance = .6; orbit.maxDistance = 45;
+
+  let asked = 0; const goal = {pos: null, at: null, put: []}, draw = () => { if (!asked) asked = requestAnimationFrame(tick); };
+  const yawNow = () => { const v = cam.position.clone().sub(orbit.target); return Math.atan2(v.x, v.z)*180/Math.PI; };
+  function land() { if (!goal.pos) return; cam.position.copy(goal.pos); orbit.target.copy(goal.at); for (const [o, v] of goal.put) o.position.copy(v); goal.pos = null; }
+  function tick() {
+    asked = 0; let busy = false;
+    if (goal.pos) {      // 绕着人转过去，不走直线，免得从身子里穿过去
+      const k = calm ? 1 : .16, a = new THREE.Spherical().setFromVector3(cam.position.clone().sub(orbit.target)), b = new THREE.Spherical().setFromVector3(goal.pos.clone().sub(goal.at)), d = Math.atan2(Math.sin(b.theta-a.theta), Math.cos(b.theta-a.theta));
+      a.theta += d*k; a.phi += (b.phi-a.phi)*k; a.radius += (b.radius-a.radius)*k; orbit.target.lerp(goal.at, k); cam.position.setFromSpherical(a).add(orbit.target); for (const [o, v] of goal.put) o.position.lerp(v, k);
+      if (cam.position.distanceTo(goal.pos) < .004) land(); busy = true;
+    }
+    if (orbit.update()) busy = true;
+    const y = yawNow()*Math.PI/180; key.position.set(-1.8, 3.2, 3).applyAxisAngle(up, y); back.position.set(2.2, 2, -3).applyAxisAngle(up, y); scene.environmentRotation.y = y;      // 灯跟着镜头转，背面一样看得清
+    gl.render(scene, cam); if (busy) draw();
+  }
+  new ResizeObserver(() => { const w = stage.clientWidth, h = stage.clientHeight; gl.setSize(w, h, false); cam.aspect = w/h; cam.updateProjectionMatrix(); draw(); }).observe(stage);
+  orbit.addEventListener('change', draw); orbit.addEventListener('start', () => { goal.pos = null; });
+
+  const men = {}, swords = {}; let who = 'both', pose = 'stand';
+
+  // 取景：照这个架子里真正的轮廓量，人、布、剑一样不切。两个人总是并排摆在镜头前，从侧面看也不互相挡。
+  const mine = () => who === 'sword' ? [swords.he, swords.she] : who === 'both' ? [men.he.group, men.she.group] : [men[who].group];
+  function outline(o) {
+    const out = [], v = new THREE.Vector3(), home = o.position.clone(); o.position.set(0, 0, 0); o.updateMatrixWorld(true);
+    o.traverseVisible(m => { if (!m.isMesh) return; if (m.isSkinnedMesh) m.skeleton.update(); const n = m.geometry.attributes.position.count, step = Math.max(1, n/900 | 0); for (let i = 0; i < n; i += step) { m.getVertexPosition(i, v); out.push(v.clone().applyMatrix4(m.matrixWorld)); } });
+    o.position.copy(home); o.updateMatrixWorld(true); return out;
+  }
+  function look(yaw) {
+    const list = mine(), a = yaw*Math.PI/180, lift = .06, R = new THREE.Vector3(Math.cos(a), 0, -Math.sin(a)), D = new THREE.Vector3(Math.sin(a)*Math.cos(lift), Math.sin(lift), Math.cos(a)*Math.cos(lift)), U = D.clone().cross(R), all = list.map(outline);
+    const wide = all.map(P => [Math.min(...P.map(p => p.dot(R))), Math.max(...P.map(p => p.dot(R)))]), gap = who === 'sword' ? .12 : .3, full = wide.reduce((n, w) => n+w[1]-w[0], gap*(list.length-1)); let x = -full/2;
+    goal.put = list.map((o, i) => { const v = R.clone().multiplyScalar(x-wide[i][0]); v.y = o.position.y; x += wide[i][1]-wide[i][0]+gap; return [o, v]; });
+    const P = all.flatMap((q, i) => q.map(p => p.clone().add(goal.put[i][1]))), h = P.map(p => p.dot(U)), mid = (Math.min(...h)+Math.max(...h))/2, t = Math.tan(cam.fov*Math.PI/360)*.94; goal.at = U.clone().multiplyScalar(mid);
+    let d = 0; for (const p of P) { const q = p.clone().sub(goal.at); d = Math.max(d, q.dot(D)+Math.max(Math.abs(q.dot(U))/t, Math.abs(q.dot(R))/t/cam.aspect)); }
+    goal.pos = goal.at.clone().addScaledVector(D, d); draw();
+  }
+
+  // 摆架子：poses.json 里是每根骨头相对站姿怎么转、怎么挪，换成 three 要的“相对上一根骨头”
+  const M = () => new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1), mat = q => M().compose(new THREE.Vector3(q[4], q[5], q[6]), new THREE.Quaternion(q[0], q[1], q[2], q[3]), one);
+  function strike(p) {
+    const D = pose === 'stand' ? null : p.poses[pose], W = new Map();
+    for (const b of p.bones) {
+      const r = p.rest.get(b), w = D && D.bones[b.name] ? mat(D.bones[b.name]).multiply(r.world) : r.world.clone(), up_ = W.get(b.parent) || p.base; W.set(b, w);
+      up_.clone().invert().multiply(w).decompose(b.position, b.quaternion, b.scale);
+    }
+    p.blade.visible = !!(D && D.sword); if (D && D.sword) mat(D.sword).decompose(p.blade.position, p.blade.quaternion, p.blade.scale);
+  }
+  function show() {
+    for (const k of ['she', 'he']) { const p = men[k]; p.group.visible = who === 'both' || who === k; strike(p); swords[k].visible = who === 'sword'; }
+    $('mask').disabled = who === 'she' || who === 'sword'; $('train').disabled = who === 'sword'; for (const b of $('pose').children) b.disabled = who === 'sword'; draw();
+  }
+  $('who').onclick = e => { const v = e.target.dataset.v; if (!v) return; who = v; press('who', v); show(); look(v === 'sword' ? 0 : yawNow()); };
+  $('pose').onclick = e => { const v = e.target.dataset.v; if (!v) return; pose = v; press('pose', v); show(); look(yawNow()); };
+  $('yaw').onclick = e => { const v = e.target.dataset.v; if (v) look(+v); };
+  const flick = (id, on, off, list) => { $(id).onclick = () => { const v = $(id).getAttribute('aria-pressed') !== 'true'; $(id).setAttribute('aria-pressed', v); $(id).textContent = v ? on : off; for (const o of list()) o.visible = !v; draw(); }; };
+  flick('mask', '戴上面具', '摘下面具', () => [men.he.part.mask]); flick('train', '放下拖尾和长摆', '收起拖尾和长摆', () => [men.she.part.train, men.he.part.train]);
+
+  // 模型存成了 base64 文本，读进来还原
+  const B64 = new Uint8Array(128); [...'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'].forEach((c, i) => { B64[c.charCodeAt(0)] = i; }); let got = 0;
+  async function bytes(url) {
+    const r = await fetch(url); if (!r.ok) throw new Error(url); const rd = r.body.getReader(), part = []; let n = 0;
+    for (;;) { const {done, value} = await rd.read(); if (done) break; part.push(value); n += value.length; got += value.length; say(`正在载入模型，${(got/1e6).toFixed(1)} MB`); }
+    const a = new Uint8Array(n); let o = 0; for (const g of part) { a.set(g, o); o += g.length; }
+    const b = new Uint8Array(n/4*3); o = 0; for (let i = 0; i < n; i += 4) { const v = B64[a[i]] << 18 | B64[a[i+1]] << 12 | B64[a[i+2]] << 6 | B64[a[i+3]]; b[o++] = v >> 16; b[o++] = v >> 8; b[o++] = v; } return b.buffer;
+  }
+  const load = async url => { const g = (await new GLTFLoader().parseAsync(await bytes(url), '')).scene; g.traverse(o => { if (o.isMesh) { o.frustumCulled = false; for (const t of [o.material.map, o.material.normalMap, o.material.roughnessMap]) if (t) t.anisotropy = 8; } }); return g; };
+  const [P, she, he, s1, s2] = await Promise.all([fetch('poses.json').then(r => r.json()), load('she.txt'), load('he.txt'), load('sword-she.txt'), load('sword-he.txt')]);
+  for (const [k, g, s] of [['she', she, s1], ['he', he, s2]]) {
+    g.updateMatrixWorld(true); const bones = [], part = {}, rest = new Map(); g.traverse(o => { if (o.isBone) { bones.push(o); rest.set(o, {world: o.matrixWorld.clone()}); } else if (o.name) part[o.name] = o; });
+    const group = new THREE.Group(), blade = s.clone(true); group.add(g, blade); scene.add(group); men[k] = {group, bones, part, rest, blade, poses: P[k], base: bones[0].parent.matrixWorld.clone()};
+    const hang = new THREE.Group(); hang.add(s); swords[k] = hang; scene.add(hang);
+  }
+  show(); look(24); land(); say(''); draw(); document.body.dataset.ready = '1';
+} catch (e) { console.error(e); say('这里打不开三维画面。换个浏览器，或者看讨论串里的图。'); }
+</script>
+</body>
+</html>
