@@ -9,7 +9,7 @@
 |---|---|---|
 | 关键姿势 + 停帧（侧面平面里摆） | `planar_pose.py`、`moves_hero.py`、`moves_blade.py`、`moves_blade_anim.py` → `bake_hero.py`、`bake_blade.py` | 跳、架刀、受击、开场翻窗，惊鸿等六招 |
 | 连续运动（每个 tick 一张，身子一直在动） | `flow.py`、`flow_jjj.py`、`flow_moves.py` → `bake_flow.py`；短片 `flow_clip.py`、`flow_show.py` | 断水、逆鳞、折竹、回风、裂碑 |
-| 三维身子（能转身、腾空、脚拧地，两手去够刀） | `body3.py`、`skills3.py`、`skills4.py` → `acts_lib.py` + `bake3.py` | 缠丝、翻鹞、穿针、一闪、飞梭、剪烛、回针 |
+| 三维身子（能转身、腾空、脚拧地，两手去够刀） | `body3.py`、`skills3.py`、`skills4.py`、`skills_solo.py` → `acts_lib.py` + `bake3.py` | 缠丝、翻鹞、穿针、一闪、飞梭、剪烛、回针、摇烛 |
 
 ## 加一招技能
 
@@ -53,22 +53,24 @@ BOSS 的快慢：头一下出手前至少半秒，同一组里和主角一样快
 **摆蓄力和打中**：两张要拉开。蓄的时候胯往后坐、往下沉，上身拧到反方向，刀拖在最后；打中的时候后腿蹬直，胯和肩都送到前面。
 `force.py` 只管先后顺序和多出来的那点甩劲，两张摆得太近，它救不回来。
 
-## 给主角抽选的十套
+## 主角单人的招：抽选
 
-主角一个人打，不配挨打的人：挨打的反应只在投技、抓取这类两个人贴在一起演的招里才编。现在是灰模，等用户挑，挑中的才做成品。
+一次编一批灰模给制作人挑，挑中的才往下做，没挑中的删掉。主角一个人打，不配挨打的人：挨打的反应只在投技、抓取这类两个人贴在一起演的招里才编。
 
 | 文件 | 做什么 |
 |---|---|
-| `skills10.py` | 十套招谱：纺车、立针、摇烛、滚边、反捻、压线、放线、翻花、上灯、崩线。每套一句话的说明在 `SAY` |
+| `skills_solo.py` | 招谱：挑中的（摇烛，已经进游戏）和正在给他挑的。每套一句话的说明在 `SAY` |
 | `score_check.py` | 穿帮清单：脚滑、够不着、刀穿身、身子入地、膝盖翻面、全身不动的格子，一套几秒钟。五套通用的也能查 |
 | `solo_film.py` | 灰模短片：原速两遍，再 1/3 慢放一遍；右下角一排点，打中一下亮一个 |
 | `film_kit.py` | `solo_film.py` 和 `tailor_film.py` 共用的画面、写字、出片 |
 
 ```bash
-python score_check.py lizhen                          # 先查穿帮，不写招名就十套全查
-python score_view.py lizhen hero 看.png --r 0,60,2    # 再逐格看
-python solo_film.py lizhen 出片.mp4 --no 2            # --no 是写在名字前面的号
+python score_check.py yaozhu                          # 先查穿帮，不写招名就全查
+python score_view.py yaozhu hero 看.png --r 0,60,2    # 再逐格看
+python solo_film.py yaozhu 出片.mp4 --no 3            # --no 是写在名字前面的号
 ```
+
+挑中了要进游戏：`acts_lib.py` 登记一条，`src` 写 `"score:skills_solo"`，后面和别的技能一样烘（见上面“加一招技能”）；`game/feel/分级表.json` 的“招式”里写上每一下算轻刀还是重刀，再跑一遍 `python bake_loco.py --out ../../../../game/loco --table`，收招接走、跑、闪避才顺。
 
 编这类招用得上的几样（`s` 是台子，写法见 `score.py`）：
 

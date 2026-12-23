@@ -1,7 +1,7 @@
 """主角招谱的穿帮清单：哪一格、差多少，一套几行。不算布，一套几秒钟。摆完姿势先跑它，再看逐格图。
 
-  python score_check.py                       # 十套单人的（skills10.py）全查
-  python score_check.py fangche cuzhu         # 只查这几招
+  python score_check.py                       # 单人的（skills_solo.py）全查
+  python score_check.py yaozhu cuzhu          # 只查这几招
 
 查：踩住的脚滑、腿够不着、刀尖入地、手腕高过额头、刀穿过身子、身子陷进地里、膝盖一格里翻面、膝盖和脚尖不朝一边、
 全身几乎不动的格子。数是这一段里最糟的那一格。最后写每一下打中时，打人的那一截在哪、多快。
@@ -13,7 +13,7 @@ import functools
 
 import numpy as np
 
-import skills10
+import skills_solo
 from score_view import book
 from skills5 import TIMING, stage
 
@@ -39,8 +39,8 @@ def make(move):
     """不算布、不写顿帧地算一遍，格数就是招谱的 tick 数。"""
     m = book(move)
     f, n, name = m.MOVES[move]
-    s = stage("hero", move, n, None if m is skills10 else TIMING.get((move, "hero")))
-    s.quiet, s.steady = True, m is skills10
+    s = stage("hero", move, n, None if m is skills_solo else TIMING.get((move, "hero")))
+    s.quiet, s.steady = True, m is skills_solo
     f(s)
     s.m.build = functools.partial(s.m.build, cloth=False)
     s.build()
@@ -136,6 +136,6 @@ def look(move):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("move", nargs="*", default=list(skills10.MOVES))
+    ap.add_argument("move", nargs="*", default=list(skills_solo.MOVES))
     for q in ap.parse_args().move:
         look(q)

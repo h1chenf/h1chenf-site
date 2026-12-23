@@ -1,7 +1,7 @@
 """主角一个人打的灰模短片：给人挑动作用的，不是成品画面。没有挨打的人，下面一排点是这一套打几下，打中哪一下亮哪个。
 
-  python solo_film.py fangche 出片.mp4 --no 1             # 原速两遍（镜头不动），再 1/3 慢放一遍（镜头跟着人）
-  python solo_film.py fangche 出图.png --still 14,53,80   # 只出这几个招谱 tick 的静图
+  python solo_film.py yaozhu 出片.mp4 --no 3              # 原速两遍（镜头不动），再 1/3 慢放一遍（镜头跟着人）
+  python solo_film.py yaozhu 出图.png --still 17,34,81   # 只出这几个招谱 tick 的静图
 
 地上每一道短线是一米。慢放是把两格之间补出来的，不是一格放三遍。
 """
@@ -16,7 +16,7 @@ from body3 import slerp_m
 from film_kit import DIM, H, LIGHT, W, Lens, bg, encoder, marks, write
 from score_film import face_light
 from score_view import HERO_GREY
-from skills10 import MOVES, SAY, perform
+from skills_solo import MOVES, SAY, perform
 
 GROUND = 0.875
 SLOW = 3                                                # 慢放几倍

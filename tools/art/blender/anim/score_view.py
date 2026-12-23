@@ -103,7 +103,7 @@ def dummy(scale=1.0):
 
 def book(move):
     """这一招写在哪个招谱里。"""
-    for m in ("skills5", "skills10"):
+    for m in ("skills5", "skills_solo"):
         q = importlib.import_module(m)
         if move in q.MOVES:
             return q
