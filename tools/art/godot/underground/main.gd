@@ -94,6 +94,8 @@ func _ready() -> void:
 			var b := q.split("=")
 			if b[1].is_valid_float():
 				went = float(b[1])
+				hero.visible = not _has("--nohero")
+				shade.visible = hero.visible
 				_follow(1.0)
 			elif b[1].contains(","):
 				var e := b[1].split_floats(",")
@@ -160,6 +162,8 @@ func _picture(name: String) -> void:
 	stage.set_all("cut", Vector4.ZERO)
 	if hero:
 		_place()
+		hero.visible = c.get("hero", true) and not _has("--nohero") # 有的图上人正好挡住要看的
+		shade.visible = hero.visible
 
 
 ## 画面整个往上下左右挪多少（÷ 画面宽）：平着看、竖线不歪的镜头用

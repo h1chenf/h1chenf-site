@@ -1,0 +1,44 @@
+"""蜡根石阶：打光，存给游戏。
+用法：room.py [快]      存到 STAGE（默认 tools/art/godot/underground/stage）/蜡根石阶.bin、.json"""
+import os, sys, time, numpy as np
+import plan as p
+import kit as k, light as l, pack
+from plan import A
+STAGE = os.environ.get('STAGE', os.path.join(p.HERE, '..', '..', 'godot', 'underground', 'stage'))
+COLD, WARM = A(.95, .985, 1.07), A(1.06, 1.0, .89)
+KEY = k.unit(A(.42, -.42, .86))          # 主光：从镜头右后上方照下来，冷的
+SHEEN = tuple(float(x) for x in pack.turn(KEY))
+ROCK = dict(shader='solid', tex='纹_岩', body=(.021, .0218, .024), pale=(.13, .134, .146), tile=2.7, wide=8.7, bump=1.05, bump_wide=1.5, shine=.7, gloss=17.0, wear=1.0, sheen=SHEEN + (.28,))
+MATS = {
+    '岩': ROCK,
+    '岩剖': dict(ROCK, cuttable=1.0, cut_deep=20.0),
+    '阶': dict(shader='solid', tex='纹_岩', body=(.030, .031, .0335), pale=(.17, .174, .187), tile=1.7, wide=4.9, bump=1.5, bump_wide=1.2, shine=1.0, gloss=30.0, wear=.9, sheen=SHEEN + (1.1,)),
+    '蜡': dict(shader='solid', tex='纹_蜡', body=(.60, .575, .515), pale=(.70, .68, .62), tile=.62, wide=2.3, bump=.95, bump_wide=.55, shine=.35, gloss=60.0, soft=.16, even=.35, wear=.9, limb=.62, gain=1.22, sheen=SHEEN + (1.3,)),
+    '门': dict(shader='solid', tex='纹_砌石', body=(.05, .05, .052), pale=(.17, .17, .175), tile=1.4, wide=6.0, bump=1.2, bump_wide=.8, shine=.8, gloss=24.0, wear=.8),
+}
+MATS['蜡剖'] = dict(MATS['蜡'], cuttable=1.0, cut_deep=20.0)
+WHAT = [('根_柱', '蜡剖'), ('根_右', '蜡剖'), ('根', '蜡'), ('柱', '岩剖'), ('崖_右', '岩剖'), ('阶', '阶'), ('门', '门'), ('', '岩')]
+ALBEDO = {'根': (.60, .57, .50), '阶': (.03,) * 3, '崖': (.025,) * 3, '柱': (.025,) * 3, '地': (.03,) * 3, '深': (.025,) * 3, '壁': (.025,) * 3, '碎': (.03,) * 3, '门': (.08,) * 3, '洞': (.03,) * 3}
+
+def sky(d): return COLD * (.042 + 2.0 * np.exp((d @ KEY - 1) / .09) + .05 * max(d[2], 0) + .42 * np.exp((d @ k.unit(A(-.45, .62, .62)) - 1) / .14))
+
+
+def main(quick=False):
+    t = time.time(); P = k.load(f'{p.WORK}/根.npz'); G = np.load(f'{p.WORK}/灯.npy'); parts = {}
+    for n, (V, F, C, _) in P.items(): parts[n] = l.corners(V, F, C, 75 if n.startswith('根') else 26)
+    print('整理', sum(len(x[1]) for x in parts.values()), '面', sum(len(x[0]) for x in parts.values()), '点', round(time.time() - t, 1), 's', flush=True)
+    lamps = [((x, y, z), WARM * LAMP * s, .09, far) for x, y, z, s, far in G]
+    E = l.bake(parts, lamps, sky, ALBEDO, 100 if quick else 240, block=('崖',)); items = []
+    for n, (V, F, C, N) in parts.items():
+        m = next(m for q, m in WHAT if n.startswith(q)); e, q, o = E[n]; d = dict(名=n, 材=m, V=V, N=N, F=F, 深浅=C, 光=e / np.pi, 向=q, 敞=o, 湿=.55 if m == '蜡' else .4, 块=14.0 if n.startswith(('崖', '深')) else 8.0, 杂=l.worn(V, F, N))
+        items.append(d)
+    s = np.arange(p.FROM, p.TO + .01, .5); foot = p.bend(s, 0 * s); foot[:, 2] = p.tread(s); from scipy.interpolate import PchipInterpolator; E_ = PchipInterpolator(p.EYES[:, 0], p.EYES[:, 1:])(s); a, b = np.radians(E_[:, 3]), np.radians(E_[:, 4]); v = np.stack([np.cos(a) * np.cos(b), np.sin(a) * np.cos(b), -np.sin(b)], -1); shift = (0, (p.HORIZON - p.H / 2) / p.W)
+    puffs = [((-1.2, 30, 5.5), (15, 9), (.030, .035, .042), .60, (.6, .4)), ((6.2, 26, 1.0), (15, 9), (.034, .040, .048), .70, (.6, .4)), ((6.0, 31, 9.5), (13, 13), (.030, .036, .043), .55, (.5, .5)), ((3.6, 17.5, -2.6), (16, 5), (.026, .031, .037), .75, (.7, .3)), ((12.5, 33.2, 6.4), (12, 5), (.040, .046, .054), .55, (.6, .3)), ((2.0, 36.5, 7.4), (20, 5), (.040, .046, .054), .55, (.9, .3)), ((-6.6, 33.6, 7.6), (7, 5), (.036, .042, .049), .5, (.4, .3))]
+    meta = dict(mats=MATS, void=(.006, .0072, .009), flames=[], flame=dict(wide=1.0, glow=.1, tall=.3), fog=dict(low=(.050, .059, .070), high=(.034, .040, .048), band=(-4, 16), far=(11, 22), top=.96), fog_walk=dict(low=(.060, .069, .080), high=(.046, .053, .062), band=(0, 20), far=(9.4, 5.0)),
+                cams={'图': dict(hero=False, **pack.lens(p.CAM, A(1, 0, 0), A(0, 0, -1), A(0, 1, 0), p.F, (p.W, p.H)), shift=shift)}, way=dict(step=.5, foot=pack.turn(foot).round(4).tolist(), eye=pack.turn(E_[:, :3]).round(4).tolist(), look=pack.turn(v).round(5).tolist(), lens=p.F / p.W, shift=shift, cut=np.clip(E_[:, 5], 0, 1).round(3).tolist()),
+                clouds=[dict(at=pack.turn(A(*q)).tolist(), size=z, mat=dict(puff='纹_雾', col=c, thick=t_, rag=.6, scale=sc, drift=(.002, .001), upright=1.0)) for q, z, c, t_, sc in puffs])
+    pack.save(f'{STAGE}/蜡根石阶', items, meta, size=10.0); print('共', round(time.time() - t, 1), 's')
+LAMP = .52
+
+
+if __name__ == '__main__': os.makedirs(STAGE, exist_ok=True); main('快' in sys.argv)

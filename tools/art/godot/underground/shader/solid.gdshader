@@ -17,11 +17,14 @@ uniform float gloss = 28.0; // 湿光多聚
 uniform float soft = 0.0; // 光往背面透过去多少：蜡 0.5，石头 0
 uniform float wear = 0.0; // 鼓出来的棱有多白、凹缝有多黑
 uniform float even = 0.0; // 深浅抹平几成（白针用）
+uniform vec4 sheen = vec4(0.0, 1.0, 0.0, 0.0); // 头上那道主光映在湿面上：从哪边来、多亮
+uniform float limb = 0.0; // 斜着看过去的边暗下去几成：蜡是半透的，边上薄
 uniform float range = 6.0;
 uniform float gain = 1.0;
 uniform float cuttable = 0.0; // 1：挡在镜头和人当中的时候剖开
 uniform vec4 cut = vec4(0.0); // 人站在哪、剖开几成
 uniform vec2 cut_dir = vec2(0.0, -1.0); // 镜头朝哪（俯视）
+uniform float cut_deep = 0.9; // 连脚底下多深一起剖掉
 uniform float water = -1000.0; // 水面多高：画倒影的时候，水底下的不画
 varying vec3 world;
 varying vec3 facing;
@@ -42,7 +45,7 @@ void fragment() {
 	if (eye.y < water && world.y < water) {
 		discard;
 	}
-	if (cuttable * cut.w > 0.0 && world.y > cut.y - 0.9) {
+	if (cuttable * cut.w > 0.0 && world.y > cut.y - cut_deep) {
 		float near = 5.0 - dot(world.xz - cut.xz, cut_dir);
 		if (near > 0.0 && fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))) < cut.w * min(near * 3.0, 1.0) * 1.02) {
 			discard;
@@ -68,11 +71,18 @@ void fragment() {
 	base *= mix(vec3(1.0), warm, sort.b);
 	vec3 c = base * light;
 
+	float up = max(dot(m, v), 0.0);
+	c *= mix(1.0, smoothstep(-0.05, 0.85, up), limb);
+
 	// 湿光
 	float wet = shine * (0.25 + sort.r);
 	vec3 h = normalize(d + v);
 	float edge = pow(clamp(1.0 - dot(m, v), 0.0, 1.0), 5.0);
 	c += lit.rgb * gain * k * wet * (0.05 + 0.6 * edge) * pow(max(dot(m, h), 0.0), gloss) * (gloss * 0.12) * smoothstep(0.2, 0.6, a.x + 0.25);
+	if (sheen.w > 0.0) {
+		float q = max(dot(reflect(-v, m), sheen.xyz), 0.0);
+		c += light * sheen.w * (pow(q, gloss) + 0.10 * pow(q, gloss * 0.14)) * (0.35 + 0.65 * lit.a) * (0.5 + sort.r);
+	}
 	c += self * sort.g * (0.55 + 0.9 * a.x);
 	ALBEDO = finish(airy(c, world, eye) * dim, OUTPUT_IS_SRGB, FRAGCOORD.xy);
 }
