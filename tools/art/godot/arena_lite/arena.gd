@@ -85,6 +85,8 @@ func _mat(shader: String) -> ShaderMaterial:
 	m.set_shader_parameter("toe", Vector2(0.048, 8.5) if glow else Vector2(0.030, 11.0))
 	if behind > 0.0 and shader in ["air", "thread"]:
 		m.set_shader_parameter("behind", behind)
+	if shader == "bars":
+		m.set_shader_parameter("room", view.get("bar_room", 1.0))
 	if shader in ["baked", "shine", "bars", "air", "thread"]:
 		m.set_shader_parameter("fog", fog)
 		m.set_shader_parameter("fog_start", fog_start)

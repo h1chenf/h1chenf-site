@@ -49,12 +49,12 @@ def fog_cards(d, grid):
 def gather(a, hi, sheets, bars, lines, taken):
     """{件名: [(点, 面, 贴图坐标, 材质名, 顶点色, 法线)]}，后两样可以没有"""
     parts = collections.defaultdict(list)
-    glow, cell, below, eye = a.conf['glow'], a.conf.get('cell'), a.conf.get('below'), a.eye()[0]
+    glow, cell, below, eye, alone = a.conf['glow'], a.conf.get('cell'), a.conf.get('below'), a.eye()[0], a.moving + tuple(a.conf.get('alone', ()))
 
     def home(name, V):
-        """这一块并到哪一件里：会动的自己一件；cell：按平面上的格子（米）分，镜头照不到的格子整件不画；不然按 Y 分。
+        """这一块并到哪一件里：会动的、alone 点名的（着色器不一样）自己一件；cell：按平面上的格子（米）分，镜头照不到的格子整件不画；不然按 Y 分。
         below：地底下照倒影的镜头往上看多陡，每米远抬高几米。整块都比这还高的，倒影里照不到，名字前头加「高处」，画倒影时跳过。"""
-        if name.startswith(a.moving):
+        if name.startswith(alone):
             return name
         if cell:
             return '块_%d_%d' % tuple(np.floor(V[:, :2].mean(0) / cell).astype(int))
@@ -64,6 +64,8 @@ def gather(a, hi, sheets, bars, lines, taken):
 
     for i, (sheet, _) in enumerate(sheets):
         for name, V, T, uv in sheet:
+            if name in bars:                                                # 排图以后才改成颜色存在点上的件
+                continue
             d, drop = hi[name], taken.get(name)
             if drop is not None or set(glow) & set(d['mats']):              # 灯火、玻璃和线都另外画，这里不要
                 other = np.isin(np.array(d['mats'])[d['mat']], glow)
@@ -123,7 +125,7 @@ def tell(a, path):
     """试看工程要知道的几样数，都是 Blender 的坐标，Godot 那边再换。"""
     eye, view = a.load('eye.pkl'), a.conf.get('view', {})
     cams = {a.conf['camera']: {k: eye[k] for k in ('at', 'turn', 'lens', 'shift')}, **eye['more']}
-    out = dict(view, cameras=cams, one_side=bool(a.conf.get('closed') or a.conf.get('one_side')))        # 面都朝对了的场地，背面不用画
+    out = dict(view, cameras=cams, one_side=bool(a.conf.get('closed') or a.conf.get('one_side')), bar_room=a.conf.get('bar_room', 1.0), room=a.conf.get('room', {}))        # 面都朝对了的场地，背面不用画
     m = a.conf.get('mirror')
     if m:
         P, q = mirror.line(a)

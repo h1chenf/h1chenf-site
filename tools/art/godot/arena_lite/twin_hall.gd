@@ -10,8 +10,9 @@ const TILT := deg_to_rad(19.6)
 const LENS := 511.0 / 1344.0
 const PAN := 9.0        ## 镜头从正中往左右各能滑几米
 const WALK := 16.25        ## 人左右各能走到哪，再往外是蜡坝
-const FLOOR := 1 << 1        ## 地面单独一层，地底下的镜头不看它
+const FLOOR := 1 << 1        ## 地面和矮台单独一层，地底下的镜头不看它们
 const HIGH := 1 << 2        ## 云、塔尖这些高处的，倒影里照不到，也不画
+const BELOW := 1 << 3        ## 只给地底下的镜头看的：矮台的边
 const UP := Vector2(-0.02, 0.36)        ## 倒影要看多低到多高（每米远抬高几米）
 const SIDE := 1.27        ## 倒影要看多宽（每米远往旁边几米）
 
@@ -31,11 +32,20 @@ func open(dir: String, model: String) -> void:
 	_mats["天"].set_shader_parameter("fog_start", fog_start)
 	_mats["天"].set_shader_parameter("fog_half", fog_half)
 	for n: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
-		if n.name.begins_with("地_"):
+		if n.name.begins_with("地_") or n.name.begins_with("矮台"):
+			var dais := n.name.begins_with("矮台")
+			if dais:        # 台子自己也要映在地上，但不能照着自己的倒影画，另放一份普通的
+				var twin := n.duplicate() as MeshInstance3D
+				twin.layers = BELOW
+				n.add_sibling(twin)
 			n.layers = FLOOR
 			for s in n.mesh.get_surface_count():
-				var m := _mat("twin_floor")
-				m.set_shader_parameter("tex", (n.get_surface_override_material(s) as ShaderMaterial).get_shader_parameter("tex"))
+				var m := _mat("twin_dais" if dais else "twin_floor")
+				if dais:
+					m.set_shader_parameter("room", view.get("bar_room", 1.0))
+				else:
+					m.set_shader_parameter("room", view.get("room", {}).get("地_", 1.0))
+					m.set_shader_parameter("tex", (n.get_surface_override_material(s) as ShaderMaterial).get_shader_parameter("tex"))
 				n.set_surface_override_material(s, m)
 				_floor.append(m)
 				_mats["地%d" % _floor.size()] = m        # 整场压暗的时候一起压
@@ -68,7 +78,7 @@ func _mat(shader: String) -> ShaderMaterial:
 	var m := super({"baked": "twin_baked", "flame": "twin_flame", "thread": "twin_thread"}.get(shader, shader))
 	if shader == "thread":
 		m.set_shader_parameter("behind", behind)
-	if shader in ["baked", "thread", "twin_floor"]:
+	if shader in ["baked", "thread", "twin_floor", "twin_dais"]:
 		m.set_shader_parameter("fog", fog)
 		m.set_shader_parameter("fog_start", fog_start)
 		m.set_shader_parameter("fog_half", fog_half)
@@ -110,5 +120,6 @@ static func frame(cam: Camera3D, x := 0.0) -> void:
 	cam.fov = rad_to_deg(2.0 * atan(0.5 / LENS))
 	cam.near = 0.3
 	cam.far = 400.0
+	cam.cull_mask = 0xFFFFF & ~BELOW
 	cam.position = EYE + Vector3(clampf(x, -PAN, PAN), 0, 0)
 	cam.rotation = Vector3(TILT, 0, 0)

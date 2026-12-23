@@ -62,8 +62,9 @@ def sheet(a, i, blocks, texels):
     light = smooth.tidy(a, s, color / (albedo + FLOOR), normal, full, paint)
     clean = denoise(out_to(light))
     clean[s.stray] = light[s.stray]                                         # 一格宽的条，网络会把它和旁边的件混在一起
+    less = np.array([1 / a.by_name('room', n) for n, *_ in blocks], np.float32)[s.block][..., None] if 'room' in a.conf else 1
     del s, fine, total, count, light
-    out = clean * (paint + FLOOR)
+    out = clean * (paint + FLOOR) * less
     print('第', i, '张：用上', f'{full.mean():.0%}', '去噪前后平均', (color[full] @ smooth.LUM).mean().round(4), (out[full] @ smooth.LUM).mean().round(4), flush=True)
     return out_to(out)
 

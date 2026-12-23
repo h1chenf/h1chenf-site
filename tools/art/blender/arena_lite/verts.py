@@ -3,6 +3,12 @@
 一根石条在贴图上只有三四格宽，四周还要留空，几千根排下来一半的图都空着；它自己的点本来就密，光在上头变得又慢，存在点上反而清楚。
 配置里 by_vertex 点名的件走这一步，atlas.py 会把它们看得见的面存进 条.pkl。没有点名就什么也不做。
 
+其中这几种另有讲究，也在配置里点名：
+- own_light：自己发光、不靠灯的件（明暗写在点上的云），没有麻点，匀了反而糊。
+- thin：细得减面以后整根缩进原来那根里头的件（冰棱），在减过的面上烘是黑的。先烘在原来的面上，再并到减过的点上。
+- matte：反光在游戏里现画的件（磨光的矮台），这里不要反光。Cycles 烘的时候，贴着面看的地方会把视线抬到十来度，反光本来就烘不准。
+- fine：不减面的件（正当中的小石座、只有几厘米高的台阶边），照原来的面，后面的数是边最长几米；棱角处把点拆开，亮面的颜色才不会渗到侧面去。
+
 用法：blender-py verts.py 场地名          十几万个点约两分钟
 """
 import collections
@@ -11,15 +17,18 @@ import time
 import bpy
 import numpy as np
 from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 
 import lite
+import slim
 
 SAMPLES = 12                                    # 每个面的每个角采几次；一个点周围有五六个角，合起来六七十次
 OFF = .004                                      # 从原来的面上抬起来几米再烘，免得被它自己挡住
 IN, FAR = .30, .35                              # 每个角往面当中收这么多再采，最多收几米：石条两头常埋在别的石头里，在角上采是黑的
 DARK = .2                                       # 比这一整条里偏亮的地方暗到这个份上，算埋住了，不算数
 ROUNDS = 2                                      # 和旁边的点匀几遍
+SHARP = .82                                     # fine：两个面的朝向差到这个份上（夹角的余弦），当中那条棱上的点拆开
 
 
 def corners(V, T, N):
@@ -75,6 +84,33 @@ def even(V, T, N, C):
     return C
 
 
+def crease(V, T):
+    """棱角处把点拆开：隔着一条棱的两个面不再共用点。返回 (点, 面, 每个点的朝向)。"""
+    f = lite.face_normals(V, T)
+    u = f / np.maximum(np.linalg.norm(f, axis=1, keepdims=True), 1e-20)
+    e = np.sort(np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]), 1)
+    who, order = np.tile(np.arange(len(T)), 3), np.lexsort((e[:, 1], e[:, 0]))
+    e, who = e[order], who[order]
+    m = (e[1:] == e[:-1]).all(1)
+    a, b = who[:-1][m], who[1:][m]
+    k = (u[a] * u[b]).sum(1) > SHARP
+    patch = connected_components(coo_matrix((np.ones(k.sum()), (a[k], b[k])), (len(T),) * 2), False)[1]
+    key, i = np.unique(np.stack([T.ravel(), np.repeat(patch, 3)], 1), axis=0, return_inverse=True)
+    T, N = i.reshape(-1, 3).astype(np.int32), np.zeros((len(key), 3))
+    for k in range(3):
+        np.add.at(N, T[:, k], f)
+    return V[key[:, 0]], T, N / np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-20)
+
+
+def settle(V, N, C, low, up):
+    """原来面上的颜色并到减过的点上：找离得近、朝向也差不多的四个点（朝向差九十度当成离了半米），越亮的算得越重。
+    冰棱上只有朝着光的那一道是亮的，才半个像素宽，和背光的那面平摊开就没了。"""
+    i = cKDTree(np.c_[V, N * .35]).query(np.c_[low, up * .35], 4)[1]
+    c = C[i]
+    w = (c @ [.2126, .7152, .0722]) ** 2 + 1e-6
+    return (c * w[..., None]).sum(1) / w.sum(1)[:, None]
+
+
 def main():
     a, start = lite.arena(), time.time()
     if not a.conf.get('by_vertex'):
@@ -86,18 +122,22 @@ def main():
     s.render.engine, s.camera = 'CYCLES', bpy.data.objects[a.conf['camera']]
     s.cycles.samples, s.cycles.use_denoising, s.cycles.use_adaptive_sampling = a.conf.get('line_samples', [0, SAMPLES])[1], False, False
     b = s.render.bake
-    b.view_from, b.use_selected_to_active = 'ACTIVE_CAMERA', False
+    b.use_selected_to_active = False
     b.use_pass_direct = b.use_pass_indirect = b.use_pass_color = True
-    groups, out, own = collections.defaultdict(list), {}, tuple(a.conf.get('own_light', ('\0',)))       # own_light：自己发光、不靠灯的件（写在点上的云），没有麻点，匀了反而糊
+    groups, out, own, thin = collections.defaultdict(list), {}, tuple(a.conf.get('own_light', ('\0',))), tuple(a.conf.get('thin', ('\0',)))
+    fine, room = a.conf.get('fine', {}), a.conf.get('bar_room', 1.0)       # bar_room：存的时候整个除以这么多，着色器里再乘回来，比白还亮的云才存得下
+    parts.update({n: slim.split(hi[n]['V'], hi[n]['T'], step) for head, step in fine.items() for n in hi if n.startswith(head)})
+    matte = tuple(a.conf.get('matte', ('\0',)))
     for n in parts:
-        groups[where[n]].append(n)
-    for home, names in groups.items():                                      # 受同一批灯照的一起烘
+        groups[where[n], n.startswith(matte)].append(n)
+    for (home, dull), names in groups.items():                              # 受同一批灯照的一起烘
+        b.use_pass_glossy, b.view_from = not dull, 'ABOVE_SURFACE' if dull else 'ACTIVE_CAMERA'
         mats = sorted({m for n in names for m in hi[n]['mats']})
         bits, o = [], 0
         for n in names:
-            V, T = lite.used(*parts[n])
             d = hi[n]
-            N = lite.smooth_normals(V, T)
+            V, T = lite.used(d['V'], d['T']) if n.startswith(thin) else lite.used(*parts[n])
+            V, T, N = crease(V, T) if n.startswith(tuple(fine) + thin) else (V, T, lite.smooth_normals(V, T))
             P, Q = corners(V, T, N)
             i = cKDTree(d['V']).query(V)[1][T.ravel()]                      # 深浅从原来最近的那个点上抄
             back = np.linalg.inv(d['M'])
@@ -129,8 +169,11 @@ def main():
             v, t = q[6], q[7]
             x = gather(v, t, c[o:o + 3 * len(t)])
             x = x if n.startswith(own) else even(v, t, q[8], x)
-            out[n] = (v.astype(np.float32), t, lite.srgb(x).clip(0, 1).astype(np.float32))
             o += 3 * len(t)
+            if n.startswith(thin):
+                low, t, up = crease(*lite.used(*parts[n]))
+                x, v = settle(v, q[8], x, low, up), low
+            out[n] = (v.astype(np.float32), t, (lite.srgb(x) / room).clip(0, 1).astype(np.float32))
         bpy.data.objects.remove(ob)
     a.save('条色.pkl', out)
     print(sum(len(v) for v, _, _ in out.values()), '个点', sum(len(t) for _, t, _ in out.values()), '个面', round(time.time() - start), 's')

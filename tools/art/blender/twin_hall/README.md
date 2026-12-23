@@ -24,6 +24,7 @@ $PY check.py                       # 查形状：挡不挡人、画面里有没�
 $PY check.py 图.png                 # 查画面：二十几块地方各多亮，和概念图并排印出来
 $PY package.py 存 白蜡双拱大殿.blend   # 整场存成 .blend，材质、灯、雾、镜头都在，打开就能看
 $PY package.py 烘 烘.blend           # 给 ../arena_lite 用的：地面不带反光，看不见的地单独一件
+$PY package.py 人 主角_比大小.glb     # 主角的替身，试看工程里走动用
 ```
 
 改了形状要先跑 `tone.py`，`scene.py` 只读它存好的结果。
