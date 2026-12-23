@@ -36,14 +36,15 @@ def place(P, mats, only=None):
                 o = bpy.data.objects.new(f'{name}_{x}' + (f'_{i + 1}' if len(q.at or [0]) > 1 else ''), me); bpy.context.scene.collection.objects.link(o); o.matrix_world = Matrix(np.asarray(T).tolist())
                 if x in tone.AIR: o.visible_shadow = o.visible_diffuse = False; o.visible_glossy = x in ('光片', '烛晕')
                 if x in paint.KEEP: o.visible_diffuse = o.visible_shadow = False
+                if name == '孔壁': o.visible_glossy = False
     return n
 
 
 def build(only=None, fog=True):
     t = time.time(); s = v.reset(); c = s.cycles; c.max_bounces = 5; c.diffuse_bounces = 3; c.glossy_bounces = 2; c.transmission_bounces = 1; c.transparent_max_bounces = c.min_transparent_bounces = 24; c.use_adaptive_sampling = True; c.adaptive_threshold = .03; s.render.use_persistent_data = True
-    ma = paint.materials(); P = pickle.load(open(tone.OUT, 'rb')); n = place(P, ma, only); paint.lights(1.0, np.vstack([q.fires for q in P.values() if len(getattr(q, 'fires', ()))]))
+    ma = paint.materials(); P = pickle.load(open(tone.OUT, 'rb')); n = place(P, ma, only); paint.lights(fires=np.vstack([q.fires for q in P.values() if len(getattr(q, 'fires', ()))]))
     if fog: paint.fog()
-    s.view_settings.gamma = {'照图白': 1.9}.get(os.environ.get('GATE_TONE'), 1.0)                                    # 整体提亮到接近概念图那么白；默认压暗一档
+    s.view_settings.gamma = {'压暗': .53}.get(os.environ.get('GATE_TONE'), 1.0)                                      # 平时照概念图那么白；「压暗」退回大形时那一档
     print('搭好', n, '面', round(time.time() - t, 1), 's', flush=True); return ma
 
 

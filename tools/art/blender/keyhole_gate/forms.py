@@ -85,6 +85,37 @@ def shaft(z0, z1, r, n=12, rings=(), foot=True, cap=True):
     q += [(r, z1 - r * 1.0), (r * 1.28, z1 - r * .8), (r * 1.28, z1 - r * .3), (r * 1.05, z1)] if cap else [(r, z1)]; return lathe(q, n, close=True)
 
 
+def bundle(rods, z0, z1, core=None, melt=.05, step=.040, taper=0.0):
+    """一整束小柱：各根的圆截面在平面里化到一起，柱和柱之间是圆凹槽，不是一根根竹竿并排。rods：[(u, v, 粗)]；core：当中的方芯 (宽, 深, 圆角, 中心 v)。"""
+    from skimage.measure import find_contours
+    R = np.array(rods, float); lo, hi = (R[:, :2] - R[:, 2:]).min(0) - .1, (R[:, :2] + R[:, 2:]).max(0) + .1; d = min(.02, R[:, 2].min() / 4); X, Y = np.meshgrid(np.arange(lo[0], hi[0], d), np.arange(lo[1], hi[1], d)); D = np.full(X.shape, 9.)
+    if core: w, h, b, c0 = core; q = np.abs(X) - w / 2 + b, np.abs(Y - c0) - h / 2 + b; D = np.hypot(np.maximum(q[0], 0), np.maximum(q[1], 0)) + np.minimum(np.maximum(*q), 0) - b
+    for u, v, r in R: e = np.hypot(X - u, Y - v) - r; t = np.maximum(melt - np.abs(D - e), 0); D = np.minimum(D, e) - t * t / (4 * melt)
+    C = max(find_contours(D, 0), key=len)[:-1, ::-1] * d + lo; a = np.sum(C[:, 0] * np.roll(C[:, 1], -1) - C[:, 1] * np.roll(C[:, 0], -1)); C = C if a > 0 else C[::-1]; q = np.r_[0, np.cumsum(np.linalg.norm(np.diff(np.vstack([C, C[:1]]), axis=0), axis=1))]; m = int(q[-1] / step); t = np.linspace(0, q[-1], m + 1)[:-1]; C = np.vstack([C, C[:1]]); C = np.c_[np.interp(t, q, C[:, 0]), np.interp(t, q, C[:, 1])]; o = A(0, core[3] if core else R[:, 1].mean()); zz = np.linspace(z0, z1, max(2, int((z1 - z0) / 1.1) + 1)); return c.shell(np.stack([np.c_[o + (C - o) * (1 - taper * (z - z0) / (z1 - z0)), np.full(m, z)] for z in zz]))
+
+
+def nest(inside, x0, x1, z0, z1, most=9, least=.15, gap=.05, big=9.0, d=.025):
+    """在一块不规则的地方里塞圆：先塞最大的，再往剩下的角里塞小的。inside(X, Z)。返回 ([(x, z, 半径)...], 这块地方的边)。"""
+    from scipy.ndimage import distance_transform_edt as edt
+    from skimage.measure import find_contours
+    X, Z = np.meshgrid(np.arange(x0, x1, d), np.arange(z0, z1, d)); m = inside(X, Z); D = edt(m) * d; E = max(find_contours(np.pad(D, 1), .045), key=len) - 1; o = []
+    for _ in range(most):
+        i = np.unravel_index(np.argmax(D), D.shape); r = min(D[i] - gap, big)
+        if r < least: break
+        o.append((X[i], Z[i], r)); D = np.minimum(D, np.hypot(X - X[i], Z - Z[i]) - r)
+    return o, np.c_[E[:, 1] * d + x0, E[:, 0] * d + z0]
+
+
+def rose(r, seed=0):
+    """圆窗格：一圈圆棱，里头三朵或四朵朝心的烛焰，当中一枚针芒。做在原点，正面朝 -v。"""
+    g = M(); t = .030 + .050 * r; a = np.linspace(0, 2 * math.pi, max(18, int(r * 44)), endpoint=False); g.put(rim(np.c_[np.cos(a), np.sin(a)] * (r - t * .4), t, 0, 8))
+    if r < .22: return g.put(star(r * 1.25, r * 1.5, .22, 5), lambda V: V + [0, .02, 0])
+    n = 3 if r < .55 else 4 if r < .95 else 5
+    for i in range(n):
+        b = math.pi / 2 + 2 * math.pi * (i + seed * .5) / n; F = resample(k.flame(r * (1.02 if n == 3 else .84 if n == 4 else .70), r * .80, 11), max(.05, r * .10)); d = A(math.cos(b), math.sin(b)); e = A(-d[1], d[0]); Q = d * (r - t) - d * F[:, 1:] + e * F[:, :1]; g.put(rim(Q[::-1], t * .62, .012, 6))
+    return g.put(star(r * .50, r * .66, .24, 5), lambda V: V + [0, -.02, 0])
+
+
 def rrect(w, h, b, k_=3): return k.rect(w, h, b, k_)
 
 
@@ -99,11 +130,11 @@ def around(P, step):
 
 
 def capital(sec, z, h=1.2, leafw=.34, rows=2):
-    """柱头：一圈钟形往外翻，两层焰叶，上头两层压板。z 是顶面。"""
-    g = stackup([(-.02, z - h - .16), (.07, z - h - .13), (.07, z - h - .02), (-.02, z - h + .03), (-.02, z - h * .55), (.08, z - h * .28), (.22, z - .24), (.27, z - .20), (.27, z - .12), (.22, z - .10), (.30, z - .06), (.30, z - .01), (.25, z)], sec)
+    """柱头：一道细箍，往上慢慢撑开，两层贴着的小焰叶，梢头刚刚翻出来，上头压一叠薄板。z 是顶面。"""
+    g = stackup([(-.02, z - h - .14), (.05, z - h - .12), (.075, z - h - .07), (.05, z - h - .02), (-.02, z - h), (-.01, z - h * .55), (.05, z - h * .28), (.14, z - .27), (.15, z - .22), (.20, z - .20), (.215, z - .16), (.20, z - .12), (.17, z - .11), (.24, z - .07), (.255, z - .035), (.24, z)], sec); leafw *= .72
     for i in range(rows):
-        Q, N = around(sec(-.01), leafw * .92); hh = h * (.62 if i == 0 else .98); L = c.leaf(leafw * (1.0 if i == 0 else 1.12), hh, .55 if i == 0 else .75, 8); s = .5 * i
-        for q, n in zip(Q + np.c_[-N[:, 1], N[:, 0]] * leafw * .46 * s * 2, N): g.put(L, k.frame((*q, z - h + .02), (-n[1], n[0], 0), (-n[0], -n[1], 0), unit(A(n[0] * (.10 + .16 * i), n[1] * (.10 + .16 * i), 1))))
+        Q, N = around(sec(-.01), leafw * .98); hh = h * (.50 if i == 0 else .84); L = c.leaf(leafw * (1.02 if i == 0 else 1.10), hh, .34 if i == 0 else .50, 8); s = .5 * i
+        for q, n in zip(Q + np.c_[-N[:, 1], N[:, 0]] * leafw * .98 * s, N): g.put(L, k.frame((*q, z - h + .02), (-n[1], n[0], 0), (-n[0], -n[1], 0), unit(A(n[0] * (.05 + .10 * i), n[1] * (.05 + .10 * i), 1))))
     return g
 
 

@@ -1,11 +1,11 @@
-"""台阶顶上左右各一把大挂锁：一人半高，锁梁和锁身都被蜡封住了，只从蜡缝里露出一小块银面和它自己的小钥匙孔。
+"""台阶顶上左右各一把大挂锁：一人半高，锁梁和锁身都被蜡封住了，只从蜡缝里露出半张银面和它自己的小钥匙孔。
 概念图上这里是两团带圆洞的蜡堆，看不出是什么；圆洞正好是锁梁。
 单位米，做在原点上，正面朝镜头，再摆到平台上。"""
 import math, numpy as np
 import plan as p, kit as k, carve as c
 from forms import both
 from kit import M, A, unit, rng, ss, noise1, sweep, tube, rim, resample, box, circle
-from melt import tallow, runs, TAU
+from flow import Vat, TAU
 from plan import ZL
 X, Y = 12.15, 16.75                                        # 立在哪
 BW, BD, BH, FOOT = 2.50, 1.66, 2.05, .34                   # 锁身宽、厚、高，底下石座多高
@@ -22,11 +22,14 @@ def metal():
 
 
 def wax():
-    """锁身上扣着一层，正面豁开，露出银面；锁梁上半圈积着厚厚一层，沿外边挂几道，圈里留空；脚下摊开。"""
-    m = M(); g = rng(12); m.put(tallow(1.30, FOOT + BH + .05, 700, .22, 4.2, (12, .35, 1.75, .20, .17), (12, .8, 2.2, .12, .09), .20, gap=1.25, taper=.06, foot=.34, sq=.62, na=130, ds=.045, by=1.30, bare=True)); zc = FOOT + BH + .50; ch = []; a = np.linspace(-.30, math.pi + .30, 60); q = np.clip(np.sin(a), 0, 1); r = 100 * RT + 4 + 15 * q ** .7 + 3.0 * noise1(a * 3.3, 5) + 1.5 * noise1(a * 8, 6); R = RC + .10 * q
-    ch.append((np.c_[R * np.cos(a), 0 * a, zc + R * np.sin(a)], r, r * 1.02, None))
-    for i in range(11): b = .10 + (math.pi - .20) * (i + g.uniform(.2, .8)) / 11; o = A((RC + .24) * math.cos(b), -.24, zc + (RC + .16) * math.sin(b)); L = g.uniform(.30, .80) * (.35 + 1.0 * abs(math.cos(b))); u = np.linspace(0, 1, 11); q = o + np.c_[.16 * L * np.sign(math.cos(b)) * ss(0, .6, u), -.04 * np.sin(math.pi * u), -L * u]; w = g.uniform(8, 12) * (1 - .35 * ss(.1, .7, u)); w[-3:] = np.array([.80, .86, .58]) * w[0]; ch.append((q, w, None, None))
-    m.put(k.wax(ch, 3.2, 6)); return m
+    """蜡从锁梁顶上倒下来：梁上积着厚厚一圈，圈里的洞还空着；顺着锁身往下漫，正面当中豁开一块，露出钥匙孔；脚下摊到石座外头。"""
+    V = Vat((-2.5, -1.9, -.1), (2.5, 1.6, 4.4), .028); g = rng(12); zc, zt = FOOT + BH + .50, FOOT + BH; V.box((-9, -9, -9), (9, 9, .02)); V.box((-1.95, -1.15, -1), (1.95, 1.05, FOOT), .06); V.box((-BW / 2, -BD / 2, FOOT), (BW / 2, BD / 2, zt), .16); a = np.linspace(-.05, math.pi + .05, 26); P = np.c_[RC * np.cos(a), 0 * a, zc + RC * np.sin(a)]
+    V.slab(lambda X, Y, Z: np.sqrt((np.sqrt(X ** 2 + np.maximum(Z - zc, -.55) ** 2) - RC - .05) ** 2 + Y ** 2) - (RT + .05 + .15 * ss(-.2, .9, (Z - zc) / RC) + .03 * noise1(X * 4 + 5, 5)), (-1.6, -.7, zt - .1), (1.6, .7, zc + RC + .7)); V.slab(lambda X, Y, Z: (np.sqrt((X / 1.42) ** 4 + (Y / 1.0) ** 4 + ((Z - zt + .02) / .30) ** 4) ** .5 - 1) * .3, (-1.7, -1.3, zt - .5), (1.7, 1.3, zt + .5)); L = []
+    for i in range(30): b = math.pi * g.uniform(.02, .98); w = g.uniform(.06, .14); L.append(dict(x=(RC + .06) * math.cos(b), y=-.12 - .2 * g.random(), z=zc + (RC + .10) * math.sin(b) + .1, r=w, L=g.uniform(.4, 2.4), seed=i, wob=.18, hang=g.uniform(.1, .5) * (.4 + abs(math.cos(b))), wide=1.6, k=w * .5))
+    for i in range(46):                                                                                 # 锁身四周：两边长、当中短，把钥匙孔让出来
+        u = g.uniform(-1.3, 1.3); w = g.uniform(.07, .16); far = abs(u - .08) / 1.2; L.append(dict(x=u, y=-.75, z=zt + .22, r=w, L=.35 + .25 * g.random() + 3.0 * ss(.36, .75, far) * g.uniform(.6, 1.2), seed=60 + i, wob=.14, wide=1.8, k=w * .5, hang=.2))
+    for i in range(26): e = g.choice((-1, 1)); w = g.uniform(.08, .17); L.append(dict(x=e * 1.15, y=g.uniform(-.7, .8), z=zt + .22, r=w, L=g.uniform(1.0, 4.2), dx=e, dy=-.2, seed=120 + i, wob=.2, wide=1.9, k=w * .5, hang=.3))
+    V.pour(L); return V.mesh(.4)
 
 
 def parts():
