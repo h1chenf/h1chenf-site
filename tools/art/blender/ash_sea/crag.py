@@ -1,6 +1,6 @@
 """石头类的件，用距离场切出来再变成网格：烧结的焦渣、灰山脚下的半座门。"""
 import functools, os, sys, numpy as np
-sys.path[:0] = [os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tailor_stage')]
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tailor_stage'))
 import plan as p
 import kit as k
 from kit import M, ss
@@ -26,8 +26,8 @@ def crag(seed, h=.035, faces=5000, tall=1.0, parts=7):
     def f(P):
         W = P + .07 * np.stack([noise(P, 1.9, seed + j, 2) for j in range(3)], -1); d = np.min([np.max(W @ N.T - o, axis=-1) for N, o in S], axis=0); chip = np.abs(noise(P, 3.1, seed + 5, 3)); return d + .05 * noise(P, 2.0, seed + 6, 2) + .05 * ss(.08, 0, chip) - .06 * (1 - 2.6 * np.abs(noise(P, 2.1, seed + 7, 2))) + .03          # 减去几道尖脊；再细的坑洼交给材质
     g = mc(f, (-1.25, -1.2, -.25), (1.25, 1.2, tall * 1.1), h); n = sum(map(len, g.T)); return k.simplify(g, min(1, faces / n)) if n > faces else g
-def big(i): return crag(900 + i % 7, .034, 7000, (.95, 1.35, .75, 1.1, .85, 1.5, .65)[i % 7])
-def bit(i): return crag(930 + i % 14, .115, 190, (.7, 1.0, .55, .85)[i % 4], 4)
+def big(i): return crag(900 + i % 7, .034, 2600, (.95, 1.35, .75, 1.1, .85, 1.5, .65)[i % 7])
+def bit(i, small=False): return crag(930 + i % 14, .115, 34 if small else 72, (.7, 1.0, .55, .85)[i % 4], 4)
 
 
 # ---------- 半座门 ----------
@@ -43,7 +43,7 @@ def gate(at, u):
         brk = 66 + 5 * noise(P, .9, 48, 3) + .55 * (52 - x); d = np.maximum(d, (z - brk) * u * .8)                                                                              # 顶上斜着断掉
         for zz in (11.5, 23, 34.5): d = np.maximum(d, -np.maximum(np.abs(z - zz) * u - .034, 1.36 - np.abs(y) - .10 * (np.abs(x - 48) > 17)))          # 三道石缝
         return d + .035 * noise(P, 1.7, 44, 4) + .05 * ss(.10, 0, np.abs(noise(P, 1.3, 45, 3)))
-    g = mc(f, (-17 * u, -1.8, -9 * u), (74 * u, 1.8, 77 * u), .052); n = sum(map(len, g.T)); g = k.simplify(g, min(1, 26000 / n)); V = np.vstack(g.V); dark = (np.abs(V[:, 0] / u - 48) < 12.5) & (V[:, 2] / u < 39) & (V[:, 1] > -1.12); g.C = [np.where(dark, .30, 1.0)]; g.V = [V + at]; return g
+    g = mc(f, (-17 * u, -1.8, -9 * u), (74 * u, 1.8, 77 * u), .045); n = sum(map(len, g.T)); g = k.simplify(g, min(1, 40000 / n)); V = np.vstack(g.V); dark = (np.abs(V[:, 0] / u - 48) < 12.5) & (V[:, 2] / u < 39) & (V[:, 1] > -1.12); g.C = [np.where(dark, .30, 1.0)]; g.V = [V + at]; return g
 
 
 if __name__ == '__main__':

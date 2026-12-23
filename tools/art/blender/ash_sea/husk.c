@@ -54,27 +54,32 @@ static inline float lift(const Husk*H,const Near*n,const float*p){ // 每片高�
   const float*bi=H->binfo+5*n->lead,*sp=H->big.P+3*n->lead; float tilt=.030f*((bi[2]-.5f)*2*(p[0]-sp[0])+(bi[3]-.5f)*2*(p[2]-sp[2])); return (bi[0]*.62f+tilt)*ss(0,.045f,n->e); }
 static inline float swell(const float*p){ return .34f*fbm(p[0]*.13f,p[1]*.13f,p[2]*.13f,3,2)+.022f*fbm(p[0]*.8f,p[1]*.8f,p[2]*.8f,9,2); }
 
+static float crumb(const float*p,float cell,int s){ // 断口上碎成一小块一小块的：每块凸凹、朝向都不一样
+  float x=p[0]/cell,y=p[1]/cell,z=p[2]/cell; int i=(int)floorf(x),j=(int)floorf(y),k=(int)floorf(z); float best=BIG,r=0;
+  for(int c=-1;c<=1;c++)for(int b=-1;b<=1;b++)for(int a=-1;a<=1;a++){ int u=i+a,v=j+b,w=k+c; float dx=x-u-hashf(u,v,w,s),dy=y-v-hashf(u,v,w,s+1),dz=z-w-hashf(u,v,w,s+2),e=dx*dx+dy*dy+dz*dz; if(e<best){ best=e; r=(hashf(u,v,w,s+3)-.5f)+.9f*((hashf(u,v,w,s+4)-.5f)*dx+(hashf(u,v,w,s+5)-.5f)*dy+(hashf(u,v,w,s+6)-.5f)*dz); } }
+  return r*cell; }
 static inline float along(const float*p){ return 1+.75f*vnoise(p[0]*.85f,p[1]*.85f,p[2]*.85f,65); } // 顺着一条缝走，有的地方宽有的地方窄
 
 static Hit field(const Husk*H,const float*p){
   Hit h; Near n; around(H,p,&n); const float*m=n.m; float d=n.d; h.phi=n.phi; h.plate=n.lead;
   float s=n.s, node=ss(.55f,.04f,n.e3)*ss(.25f,.95f,n.s2+.5f*s); // 三片碰头的地方豁开；细的缝模型里不挖，画在贴图上
-  float wide=(.058f*ss(.52f,1,s)+.105f*node)*along(p), deep=wide<.040f?0:(.06f+.30f*s*s+.16f*node)*(1-ss(wide*.35f,wide,n.e));
+  float wide=(.050f*ss(.74f,1,s)+.100f*node)*along(p), deep=wide<.036f?0:(.06f+.30f*s*s+.16f*node)*(1-ss(wide*.55f,wide,n.e));
   float out=d-(m[1]+lift(H,&n,p)+swell(p)-deep); // 外皮
   float thick=H->thick*m[3]*(1+.22f*fbm(p[0]*.4f,p[1]*.4f,p[2]*.4f,71,3)); float in=d-m[1]*.6f+thick+.10f*fbm(p[0]*1.6f,p[1]*1.6f,p[2]*1.6f,77,3); // 里皮
   // 挖：沿着片的边断开，再啃掉几小块；断面一块一块的，朝向都不同
   float a0=n.D[0],W=0,C=0; for(int k=0;k<3;k++) if(n.I[k]>=0){ float q=expf(-(sqrtf(n.D[k])-sqrtf(a0))/.07f); W+=q; C+=q*H->binfo[5*n.I[k]+1]; } C/=W;
-  float a1=n.E[0],W2=0,C2=0,F=0; for(int k=0;k<3;k++) if(n.J[k]>=0){ float q=expf(-(sqrtf(n.E[k])-sqrtf(a1))/.035f); int j=n.J[k]; W2+=q; C2+=q*H->sinfo[4*j+1]; F+=q*(.30f*(H->sinfo[4*j+2]-.5f)+.55f*dots(H->small.P+3*j,p,j,91)); } C2/=W2; F/=W2;
+  float a1=n.E[0],W2=0,C2=0,F=0; for(int k=0;k<3;k++) if(n.J[k]>=0){ float q=expf(-(sqrtf(n.E[k])-sqrtf(a1))/.035f); int j=n.J[k]; W2+=q; C2+=q*H->sinfo[4*j+1]; F+=q*(.30f*(H->sinfo[4*j+2]-.5f)+.55f*dots(H->small.P+3*j,p,j,91)); } C2/=W2; F/=W2; if(fabsf(m[0])<1.1f) F+=.62f*crumb(p,.42f,131)+.45f*crumb(p,.17f,141);
   float far=ss(.4f,2.2f,fabsf(m[0])), c=m[0]*.34f+(C*.26f+C2*.40f)*(1-far)+m[0]*.66f*far+F+.05f*fbm(p[0]*3.1f,p[1]*3.1f,p[2]*3.1f,55,2)+.10f*(d/H->thick+.5f)*vnoise(p[0]*.35f,p[1]*.35f,p[2]*.35f,57);
   float core=m[0]-.55f*m[4]+F*.5f; if(core>c) c=core; // 窄的地方也要断得开
   float slit=-m[0]-.9f; if(m[0]<-.9f&&c>-.02f) c=fminf(c,-.02f+slit*0); // 离豁口远的地方别凭空掉一块
   float gap=.10f+.07f*vnoise(p[0]*.8f,p[1]*.8f,p[2]*.8f,61)-m[2]; if(gap>c) c=gap; // 缝住的那道，是一条细口子
+  float pit=n.s2>.70f?(.06f+.20f*ss(.70f,1,n.s2))*along(p)-n.e3:-1; if(pit>c&&m[2]>.9f&&m[0]<-.6f&&p[2]>1.5f) c=pit; // 三片碰头的地方有的掉了一块，透了：外头看是个黑点，里头看漏一点光
   h.cut=c; float f=out>-in?out:-in; if(c>f) f=c; h.d=f; h.skin=-out; h.crack=deep; h.seam=m[2]; return h; }
 
 void husk_tex(const Husk*H,const float*P,const float*N,int n,float*out){ // 贴图用。给没碎的壳面上的点和朝向，出：起伏(米) 缝有多黑 片的编号 细片的编号 缺口 掉釉 离大缝多远
   #pragma omp parallel for schedule(dynamic,1024)
   for(int i=0;i<n;i++){ float p[3]; Near a; float up=0; for(int k=0;k<2;k++){ for(int c=0;c<3;c++) p[c]=P[3*i+c]+N[3*i+c]*up; around(H,p,&a); up=a.m[1]+swell(p); }
-    float s=a.s,node=ss(.42f,.03f,a.e3)*ss(.25f,.95f,a.s2+.5f*s), w=(.012f+.034f*s*s+.10f*node)*along(p), dark=(1-ss(w*.45f,w,a.e))*(.40f+.60f*fmaxf(ss(.1f,.6f,s),node));
+    float s=a.s,node=ss(.42f,.03f,a.e3)*ss(.25f,.95f,a.s2+.5f*s), w=(.011f+.025f*s*s+.095f*node)*along(p), dark=(1-ss(w*.45f,w,a.e))*(.40f+.60f*fmaxf(ss(.1f,.6f,s),node));
     float near=fmaxf(ss(1.5f,.1f,a.m[2]),ss(1.4f,.0f,-a.m[0])); // 缝线和豁口旁边碎得细
     float t=a.t+.42f*near+.34f*expf(-a.e/.32f)-.13f, w2=.012f+.020f*ss(.7f,1.2f,t), fine=t>.66f?ss(.66f,1.0f,t)*(1-ss(w2*.5f,w2,a.se)):0;
     float r=H->sinfo[4*a.J[0]+3], chip=ss(.10f,.0f,fminf(a.e,a.se)-.04f)*0+((r<.025f+.17f*near)?ss(.0f,.05f,a.se-.015f):0); // 掉了釉的小片
