@@ -39,7 +39,7 @@ def ground(X, Y):
     d = shore(X) - Y                                                               # 离水边多远，正的在岸上
     h = (.16 * n(.10, 6) + .07 * n(.33, 7)) * path * (.2 + .8 * ss(-.5, 6., d)) + .02
     h = h - .50 * ss(2.4, -3.0, d) - .9 * ss(-3, -14, d)
-    h = h - 1.0 * ss(-.6, -2.4, X + .25 * (Y + 2.8)) * ss(.4, -1.2, Y) - .5 * ss(-4.5, -8, X) * ss(5, 9, Y)       # 左边让给蜡山
+    h = h - .10 * ss(-.6, -2.4, X + .25 * (Y + 2.8)) * ss(.4, -1.2, Y) - .5 * ss(-4.5, -8, X) * ss(5, 9, Y)       # 左边让给蜡山
     return h.astype(np.float32)
 
 
@@ -124,14 +124,17 @@ def finish():
     ext = low + more
     # 第二张：他那片地是对着他那个镜头画的，走开以后纹路会竖起来，不好看。所以镜头往右走开就慢慢换成这张，纹路从右边那头借
     t = ss(9., 15., X0 + (np.arange(W) + .5) / PX)[None, :, None]
-    b = low + np.roll(more, -int(27 * PX), 1) * (1 - t) + more * t
+    land = want | kept
+    edge = ni.gaussian_filter1d(np.where(land.any(0), land.argmax(0), H - 1).astype(np.float32), 30)          # 每一列的岸从第几行开始：借来的那列岸窄，上下拉开到一样宽
+    src = np.minimum(np.arange(W) + int(27 * PX), W - 1)
+    rows = edge[src] + (yy - edge) * (H - edge[src]) / (H - edge)
+    lent = np.stack([ni.map_coordinates(more[..., i], [rows, np.broadcast_to(src, rows.shape)], order=1, mode='nearest') for i in range(3)], -1)
+    b = low + lent * (1 - t) + more * t
     m = np.clip(G(f4(ni.binary_dilation(~kept & want, iterations=6)), 4), 0, 1)[..., None]
     o = o * (1 - m) + ext * m
-    o = np.where((want | kept)[..., None], o, z['base'])
-    for n, q in (('', o), ('2', np.where((want | kept)[..., None], b, z['base']))):
+    o = np.where(land[..., None], o, z['base'])
+    for n, q in (('', o), ('2', np.where(land[..., None], b, z['base']))):
         Image.fromarray((np.clip(q, 0, 1) * 255 + .5).astype(np.uint8)).save(f'{p.W}/岸_蜡{n}.png')
-
-
 
 
 def bake(name):
@@ -197,7 +200,7 @@ def hills():
     fade = (1 - ss(430, 655, X + 18 * k.noise1w(Y / 14., 2))) * (1 - ss(575, 645, Y + (X - 420) * .10))          # 褶山往右、往下淡进地面
     layers = (('近', near, near > .6, (0, 420, 576, 768)),
               ('褶', np.maximum(fold, near * (Y < 640)) * fade, (fold > .6) & (near < .02), (0, 250, 688, 652)),
-              ('远', np.maximum(back, fold * (Y < 436) * (Y > 300)) * (1 - ss(430, 690, X)), (back > .6) & (fold < .02), (56, 262, 700, 442)))
+              ('远', np.maximum(back, fold * (Y > 300)) * (1 - ss(430, 690, X)) * (1 - ss(-1.5, 1.5, Y - np.interp(X, (56, 120, 200, 260), (401, 407, 428, 445)) - 2.5 * k.noise1w(X / 17., 6))), (back > .6) & (fold < .02), (56, 262, 700, 442)))
     for n, al, seen, (x0, y0, x1, y1) in layers:
         cut = (slice(y0, y1), slice(x0, x1))
         c = spread(a[cut], seen[cut].astype(np.float32), 3)
@@ -233,24 +236,15 @@ def wisps():
 # 两簇：近的石柱 54.6 米、远的 76.6 米。柱子、倒影、雾气一起从图上取下来，按各自的远近立着，镜头横着走时一起动。
 BIG = [(1255, 106.4), (1261.4, 108.6), (1268.6, 113.6), (1271.4, 120.7), (1272.9, 130.7), (1274, 142), (1273.6, 158), (1272.4, 165), (1270.7, 167.5), (1271.4, 172), (1273.6, 176.4), (1274.7, 195), (1275.3, 223.6), (1275.7, 266), (1276.1, 300), (1276.4, 328.6), (1276.4, 364), (1277.9, 371.4), (1278.9, 400), (1279.3, 428.6), (1280.7, 437), (1284.3, 450), (1290, 461.4), (1298.6, 470), (1307, 477), (1311.4, 478), (1321.4, 483), (1330, 485.3), (1304.3, 486.4), (1270, 487), (1240, 485.7), (1211.4, 483), (1195.7, 480.3), (1204.3, 477), (1220, 475.7), (1230, 468.6), (1235.7, 460), (1240, 451.4), (1242.6, 440), (1244, 428.6), (1243.9, 371.4), (1243.9, 300), (1243.1, 266), (1243.1, 229), (1244.3, 223.6), (1244.3, 175), (1246.1, 171.4), (1245.4, 163.6), (1244, 155), (1244, 132), (1245, 128.6), (1245, 119.3)]
 SMALL = [(1065.2, 335.8), (1071.1, 340.6), (1073.4, 347.2), (1073.9, 369.4), (1074.1, 402.8), (1074.4, 436.1), (1076.7, 448.3), (1080.6, 456.1), (1086.1, 460.3), (1046.1, 460.6), (1051.7, 457.2), (1056.1, 451.7), (1058.9, 442.8), (1060, 425), (1060.1, 391.7), (1060.3, 358.3), (1060.8, 341.7)]
-MIST = dict(远=(970, 326, 1222, 640), 近=(1140, 98, 1560, 668))          # 从图上取哪一块；1344 右边是照着接出来的
+MIST = dict(远=(970, 326, 1222, 640), 近=(1140, 98, 1344, 668))          # 从图上取哪一块
 
 
 def mist():
-    from fill import fill
-    a = np.asarray(Image.open(f'{p.W}/ref_岸.png').convert('RGB'), np.float32) / 255
-    big = np.concatenate([a, np.zeros((768, 220, 3), np.float32)], 1)
-    hole = np.zeros(big.shape[:2], bool)
-    hole[:, 1344:] = True
-    ok = ~hole
-    ok[:, :1100] = False
-    ok[:, 1190:1335] &= ~(np.asarray(poly(BIG, 1, 1))[:, 1190:1335] > .01)
-    y0, y1, x0 = 380, 690, 1000
-    big[y0:y1, x0:] = fill(big[y0:y1, x0:], hole[y0:y1, x0:], ok[y0:y1, x0:], span=8, levels=4)
-    Y, X = np.mgrid[0:768, 0:1564].astype(np.float32)
-    for n, pole, l, rr, foot in (('远', SMALL, (975, 1040), (1168, 1220), 461), ('近', BIG, (1145, 1205), (1336, 1450), 486)):
-        m = np.zeros((768, 1564), np.float32)
-        m[:, :1344] = poly(pole, .45, 1)
+    big = np.asarray(Image.open(f'{p.W}/ref_岸.png').convert('RGB'), np.float32) / 255
+    Y, X = np.mgrid[0:768, 0:1344].astype(np.float32)
+    X += 12 * k.noise1w(Y / 23., 8) + 5 * k.noise1w(Y / 6., 9)          # 雾边别齐着一条竖线
+    for n, pole, l, rr, foot in (('远', SMALL, (975, 1040), (1168, 1220), 461), ('近', BIG, (1145, 1205), (1258, 1330), 486)):
+        m = poly(pole, .45, 1)
         veil = ss(*l, X) * (1 - ss(*rr, X)) * ss(398, 432, Y) * (1 - ss(foot + 70, foot + 165, Y + 14 * k.noise1w(X / 26., 4)))
         q = np.concatenate([np.where((m > .02)[..., None], spread(big, (m > .7).astype(np.float32), 3), big), np.maximum(m, veil)[..., None]], -1)
         x0, y0, x1, y1 = MIST[n]

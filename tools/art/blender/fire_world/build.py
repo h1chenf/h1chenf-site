@@ -133,7 +133,8 @@ def road():
     for t in '甲乙':
         pil.append(tower(t, 64, np.r_[np.linspace(0, .22, 34), np.linspace(.23, 1, 56)], '柱'))
         pil.append(tower(t, 14, np.r_[np.linspace(0, .16, 6), np.linspace(.2, 1, 12)], '柱远'))
-    s = p.CAM['路'].sea
+    c = p.CAM['路']
+    s = c.sea
     Vh, Fh = hero(90)
     put = [dict(name='海', always=True)]
     for i in range(-1, 40):
@@ -142,21 +143,18 @@ def road():
         if i < 12:
             put.append(dict(name=f'碎石_{t}', at=[0, -12 + 24 * i, 0]))
 
-    def post(px, foot, top, t, d=None, name='柱_', late=False):
-        """石柱：脚在图上 (px, foot)，尖到 top；d 指定离镜头几米（不给就按脚落在海面上算）。late：走近了才显出来。"""
-        c = p.CAM['路']
+    def post(px, foot, top, t, d=None, name='柱_', thin=1.):
+        """石柱：脚在图上 (px, foot)，尖到 top；d 指定离镜头几米（不给就按脚落在海面上算）；thin 粗细打几折。"""
         e = d or p.at('路', px, foot, s)[1] + c.D
         size = (foot - top) / c.f * e / 22
-        one = dict(name=name + t, at=[(px - 672) / c.f * e, e - c.D, s], size=size)
-        put.append(one | (dict(mat='石柱迟_' + t) if late else {}))
-        if not late:
-            put.append(one | dict(mat='倒影_' + t, always=True))
+        one = dict(name=name + t, at=[(px - 672) / c.f * e, e - c.D, s], size=[size * thin, size * thin, size])
+        put.extend([one, one | dict(mat='倒影_' + t, always=True)])
 
     post(228, 473, 26, '甲')
     post(1122, 449, 146, '乙')
-    post(228, 473, 40, '甲', 96, late=True)
-    post(1122, 449, 150, '乙', 122, late=True)
-    post(210, 473, 30, '甲', 160, late=True)
+    # 往前走了才看得见的几根：站在他那个镜头里，正好整根藏在前两根后头，所以细一些、矮一些
+    for px, top, t, d, thin in ((228, 95, '乙', 96, .55), (228, 215, '甲', 190, .40), (1122, 215, '甲', 122, .45), (1122, 240, '乙', 235, .36)):
+        post(px, c.yh + c.f * (c.hc - s) / d, top, t, d, thin=thin)
     for px, foot, top, d, t in ((548, 374, 303, 520, '甲'), (853, 374, 283, 480, '乙'), (741, 372, 314, 610, '乙'), (590, 371, 340, 800, '甲'), (708, 370.5, 346, 900, '乙'), (629, 370.5, 347, 1000, '甲')):
         post(px, foot, top, t, d, '柱远_')
     put.append(dict(name='主角', at=[0, 0, 0]))
@@ -167,11 +165,10 @@ def road():
             '主角': dict(shader='dark')}
     for t in '甲乙':
         col = dict(tex=f'柱_色_{t}.png')
-        mats[f'石路_{t}'] = dict(shader='baked', tex=dict(tex=f'路_色_{t}.png', fire_tex=f'路_火_{t}.png'), set=dict(gain=.80, gloss=.10, fire=1.8, path=.085))
+        mats[f'石路_{t}'] = dict(shader='baked', tex=dict(tex=f'路_色_{t}.png', fire_tex=f'路_火_{t}.png'), set=dict(gain=.80, gloss=.10, fire=1.8, path=.10))
         mats[f'石柱_{t}'] = dict(shader='baked', tex=col, set=dict(gain=.85, fire_a=1.6))
-        mats[f'石柱迟_{t}'] = dict(shader='late', tex=col, set=dict(gain=.85, fire_a=1.6, come=[88., 55.]))
         mats[f'倒影_{t}'] = dict(shader='mirror', tex=col, set=dict(sea=s, most=.34, fade=4.0), order=1)
-    spec = dict(camera=cam('路'), sky='天_路.png', haze='雾_路.png', materials=mats, put=put,
+    spec = dict(walk=dict(cam='路', x=[-64., 0.], into=True, shade=.55), camera=cam('路'), sky='天_路.png', haze='雾_路.png', materials=mats, put=put,
                 air=dict(air=[90., 800., .97, 1.0], low=[.05, 1.0, 14.0, 10.0], low_col=[.070, .066, .066]))
     write('路', spec, {'路.glb': near + far + rocks + pil + [plane('海', '海', s), dict(name='主角', mat='主角', V=Vh, F=Fh)]},
           ['天_路.png', '雾_路.png', '海_路.png', '石纹.png'] + [f'{a}_{t}.png' for a in ('路_色', '路_火', '柱_色') for t in '甲乙'])
@@ -276,15 +273,18 @@ def burnt():
     size = .012 + .030 * q.random(260) ** 2.5
     parts.append(dict(name='近处火星', mat='近处火星', **quads(P, size, np.c_[np.tile([1., .62, .22], (260, 1)), q.uniform(.4, 1, 260)], 2)))
     parts.append(plane('远地', '远地', -.6, near=80.))
+    for j, (Y, tall) in enumerate(((1.8, 1.9), (4.2, 2.3), (8.0, 2.8))):          # 人身后贴地的薄烟
+        parts.append(dict(name=f'薄烟_{j}', mat='薄烟', V=np.array([(-40, Y, -.35), (40, Y, -.35), (40, Y, tall), (-40, Y, tall)], float), F=np.array([(0, 1, 2), (0, 2, 3)]), N=np.tile([0, -1., 0], (4, 1)), uv=np.zeros((4, 2))))
+        put.append(dict(name=f'薄烟_{j}', always=True))
     Vh, Fh = hero(0)
     parts.append(dict(name='主角', mat='主角', V=Vh, F=Fh))
     put += [dict(name='远地', always=True), dict(name='断石'), dict(name='火苗', always=True), dict(name='天边火星', always=True), dict(name='近处火星', always=True), dict(name='主角', at=[0, 0, .02])]
     mats |= {'天': dict(shader='skyfire', tex=dict(tex='天_裂.png', fire_tex='天边火_裂.png'), set=dict(strip=[300. / 768, 440. / 768]), order=-100),
              '远地': dict(shader='farland', tex=dict(tex='海_路.png'), set=dict(tile=30., base=[.0062, .0056, .0050]), order=-1),
              '断石': dict(shader='shard', tex=dict(grain='石纹.png'), set=dict(gain=1.0, shine_col=[.055, .050, .046])),
-             '火苗': dict(shader='flame', order=3), '天边火星': dict(shader='sparks_far', order=-50), '近处火星': dict(shader='sparks_near', order=4), '主角': dict(shader='dark')}
-    spec = dict(camera=cam('裂'), sky='天_裂.png', haze='雾_裂.png', materials=mats, put=put, air=dict(air=[50., 420., .85, .55], low=[.20, .9, 12.6, 6.0], low_col=[.036, .030, .025]))
-    write('裂', spec, {'裂.glb': parts}, ['天_裂.png', '雾_裂.png', '天边火_裂.png', '海_路.png', '石纹.png'] + [f'裂_{c}_{n}.png' for c in '色火' for n in PART])
+             '薄烟': dict(shader='smoke', tex=dict(tex='桌_雾.png'), order=2), '火苗': dict(shader='flame', order=3), '天边火星': dict(shader='sparks_far', order=-50), '近处火星': dict(shader='sparks_near', order=4), '主角': dict(shader='dark')}
+    spec = dict(walk=dict(cam='裂', x=[-26., 26.], pan=[-16.65, 16.65], lead=-1.5, shade=.6), camera=cam('裂'), sky='天_裂.png', haze='雾_裂.png', materials=mats, put=put, air=dict(air=[50., 420., .85, .55], low=[.20, .9, 12.6, 6.0], low_col=[.036, .030, .025]))
+    write('裂', spec, {'裂.glb': parts}, ['天_裂.png', '雾_裂.png', '天边火_裂.png', '海_路.png', '石纹.png', '桌_雾.png'] + [f'裂_{c}_{n}.png' for c in '色火' for n in PART])
 
 
 
@@ -351,7 +351,7 @@ def shore():
         put.append(dict(name='BOSS', at=[1.2, .05, .02]))
         mats['BOSS'] = dict(shader='card', tex=dict(tex='boss.png'), order=20)
         shutil.copy(BOSS, f'{p.W}/出/boss.png')
-    spec = dict(camera=cam('岸'), sky='天_岸.png', haze='雾_岸.png', materials=mats, put=put, air=dict(air=[24., 260., .70, .80], low=[0., .9, 14., 8.0], low_col=[.2, .19, .18]))
+    spec = dict(walk=dict(cam='岸', x=[3.6, 33.4], pan=[0., 24.], lead=-2.5, shade=.35), camera=cam('岸'), sky='天_岸.png', haze='雾_岸.png', materials=mats, put=put, air=dict(air=[24., 260., .70, .80], low=[0., .9, 14., 8.0], low_col=[.2, .19, .18]))
     write('岸', spec, {'岸.glb': parts}, ['天_岸.png', '雾_岸.png', '海_路.png', '岸_水深.png', '岸_水纹.png', '岸_色2_近左.png', '岸_色2_中.png'] + [f'岸_色_{n}.png' for n in PART] + [f'岸_山_{n}.png' for n in '近褶远'] + [f'岸_雾_{n}.png' for n in '远近'] + ['boss.png'] * os.path.exists(BOSS))
 
 
@@ -408,7 +408,7 @@ def table():
              '地': dict(shader='ashfloor', tex=dict(tex='桌_地.png', ash_tex='桌_灰.png', tide_tex='桌_深浅.png'), set=dict(ref=ref, box=[x0, y0, x1 - x0, y1 - y0])),
              '灯光': dict(shader='lampglow', tex=dict(tex='桌_光.png'), order=3), '吊灯': dict(shader='card', tex=dict(tex='桌_灯.png'), order=4), '薄雾': dict(shader='lampglow', tex=dict(tex='桌_薄雾.png'), order=2),
              '余烬': dict(shader='sparks_near', set=dict(speed=.11, top=2.4), order=5), '雾门': dict(shader='fogdoor', tex=dict(tex='桌_雾.png'), set=dict(open=1.0), order=8), '主角': dict(shader='dark')}
-    spec = dict(camera=cam('桌', '桌远'), sky='桌_空场.png', haze='雾_桌.png', materials=mats, put=put, air=dict(air=[9999., 1., 0., 1.], low=[0., 1., 1., 1.], low_col=[0., 0., 0.]))
+    spec = dict(walk=dict(cam='桌远', x=[1.9, 19.], pan=[0., 10.], lead=-3., shade=.6, push=dict({'from': 6.5, 'to': 2.4, 'cam': '桌'}), gate=dict(x=8.1, mat='雾门')), camera=cam('桌', '桌远'), sky='桌_空场.png', haze='雾_桌.png', materials=mats, put=put, air=dict(air=[9999., 1., 0., 1.], low=[0., 1., 1., 1.], low_col=[0., 0., 0.]))
     write('桌', spec, {'桌.glb': parts}, ['桌_空场.png', '雾_桌.png', '桌_桌子.png', '桌_地.png', '桌_灰.png', '桌_深浅.png', '桌_薄雾.png', '桌_灯.png', '桌_光.png', '桌_雾.png'])
 
 

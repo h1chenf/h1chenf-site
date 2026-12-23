@@ -21,7 +21,7 @@ void fragment() {
 	vec3 v = normalize(CAMERA_POSITION_WORLD - wp);
 	vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	if (gloss > 0.0) { float g = 1.0 - max(dot(n, v), 0.0); c += haze_at(SCREEN_UV) * gloss * t.a * pow(g, 6.0); }
-	if (path > 0.0) { float s = v.y / length(v.xz); c += vec3(1.0, 0.93, 0.84) * path * t.a * t.a * (0.55 * exp(-s / 0.09) + 0.45 * exp(-s / 0.60)); }
+	if (path > 0.0) { float s = v.y / length(v.xz); c += vec3(1.0, 0.93, 0.84) * path * t.a * t.a * (0.50 * exp(-s / 0.09) + 0.85 * exp(-s / 0.80)); }
 	if (column.z > 0.0) {
 		float down = clamp((SCREEN_UV.y - hy) / column.w, 0.0, 1.0);
 		float off = (SCREEN_UV.x - column.x) / (column.y * (1.0 + 1.6 * down));

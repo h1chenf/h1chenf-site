@@ -35,6 +35,7 @@ func open(d: String, raw := true) -> void:
 		root.queue_free()
 	for p: Dictionary in spec["put"]:        # 每件放哪：{名, at, turn, size, mat}
 		var n := MeshInstance3D.new()
+		n.name = p["name"]
 		n.mesh = kinds[p["name"]][0]
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var at: Array = p.get("at", [0, 0, 0])
