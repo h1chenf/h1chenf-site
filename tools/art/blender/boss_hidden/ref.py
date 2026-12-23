@@ -1,0 +1,91 @@
+"""参考图：三视图的坐标换算、裂纹走向（取成折线）、褶皱起伏。
+单位：1 = 三视图上的 1 像素。X 朝角色左手（正视图里画面右），角色脸朝 -Y，Z 向上，脚底 Z=0。"""
+import numpy as np, os, cv2
+from scipy import ndimage as ndi
+from skimage.morphology import skeletonize, remove_small_objects
+REF = os.environ.get('HB_REF', '/home/user/work/hb/ref/')
+CACHE = os.environ.get('HB_CACHE', '/home/user/work/hb/cache/'); os.makedirs(CACHE, exist_ok=True)
+FX, BX, SX, ZY = 324.0, 1221.0, 760.0, 738.0       # 正、背、侧三视图的中线；地面所在行
+VIEWS = ('front', 'side', 'back')
+
+def project(P, view):
+    """世界坐标 → 三视图像素 (x, y) 和朝看的人的距离（越小越近）。"""
+    X, Y, Z = P[..., 0], P[..., 1], P[..., 2]
+    if view == 'front': return X+FX, ZY-Z, Y
+    if view == 'back': return BX-X, ZY-Z, -Y
+    if view == 'side': return Y+SX, ZY-Z, -X
+    if view == 'right': return -Y+SX, ZY-Z, X          # 图上没有的右侧面，把左侧面镜过来用
+    raise KeyError(view)
+def viewdir(view):
+    """从表面指向看的人。"""
+    return np.array(dict(front=(0, -1, 0), back=(0, 1, 0), side=(1, 0, 0), right=(-1, 0, 0))[view], float)
+def F(x, y): return np.stack([np.asarray(x, float)-FX, ZY-np.asarray(y, float)], -1)      # 正视图像素 → (X, Z)
+def B(x, y): return np.stack([BX-np.asarray(x, float), ZY-np.asarray(y, float)], -1)      # 背视图像素 → (X, Z)
+def S(x, y): return np.stack([np.asarray(x, float)-SX, ZY-np.asarray(y, float)], -1)      # 侧视图像素 → (Y, Z)
+
+_im = None
+def sheet():
+    global _im
+    if _im is None: _im = cv2.cvtColor(cv2.imread(REF+'sheet.png'), cv2.COLOR_BGR2RGB)
+    return _im
+def gray(): return cv2.cvtColor(sheet(), cv2.COLOR_RGB2GRAY).astype(np.float32)/255.
+
+def ridge(g, sigmas):
+    """暗线强度：Hessian 大特征值，按尺度归一后取最大。返回强度、线的走向角、尺度。"""
+    R = np.zeros_like(g); A = np.zeros_like(g); W = np.zeros_like(g)
+    for s in sigmas:
+        xx = ndi.gaussian_filter(g, s, order=(0, 2))*s**2; yy = ndi.gaussian_filter(g, s, order=(2, 0))*s**2; xy = ndi.gaussian_filter(g, s, order=(1, 1))*s**2
+        d = np.sqrt(((xx-yy)/2)**2+xy**2); l1 = (xx+yy)/2+d; l2 = (xx+yy)/2-d
+        r = np.clip(l1-.6*np.abs(l2), 0, None); th = .5*np.arctan2(2*xy, xx-yy)+np.pi/2      # 走向垂直于最大曲率方向
+        m = r > R; R[m] = r[m]; A[m] = th[m]; W[m] = s
+    return R, A, W
+
+def cracks(box, S_=4, lo=.030, hi=.075, minlen=5.0, tag=None):
+    """把图上 box=(x0,y0,x1,y1) 里的裂纹取成折线：[(点(m,2) 图像素, 宽(m), 深浅(m))]。"""
+    x0, y0, x1, y1 = box; pad = 6; g = gray(); H, W = g.shape
+    X0, Y0, X1, Y1 = max(x0-pad, 0), max(y0-pad, 0), min(x1+pad, W), min(y1+pad, H)
+    c = g[Y0:Y1, X0:X1]; big = cv2.resize(c, None, fx=S_, fy=S_, interpolation=cv2.INTER_CUBIC)
+    bg = ndi.gaussian_filter(big, 7*S_); n = big/np.maximum(bg, .08)                      # 除掉大块明暗，暗部的裂纹也取得到
+    R, A, Wd = ridge(n, [.45*S_, .7*S_, 1.1*S_, 1.7*S_])
+    from skimage.filters import apply_hysteresis_threshold as hyst
+    M = hyst(R, lo, hi); M = remove_small_objects(M, max_size=int(3*S_*S_)); sk = skeletonize(M)
+    L = trace(sk); out = []
+    for P in L:
+        p = P[:, ::-1].astype(float); 
+        if len(p) > 6: q = ndi.gaussian_filter1d(p, 1.2, axis=0, mode='nearest'); q[0], q[-1] = p[0], p[-1]; p = q
+        ln = np.hypot(*np.diff(p, axis=0).T).sum()/S_
+        if ln < minlen: continue
+        iy, ix = np.clip(p[:, 1].astype(int), 0, R.shape[0]-1), np.clip(p[:, 0].astype(int), 0, R.shape[1]-1)
+        dark = 1-n[iy, ix]; w = Wd[iy, ix]/S_
+        out.append(((p+.5)/S_-.5+[X0, Y0], ndi.gaussian_filter1d(w, 3, mode='nearest'), ndi.gaussian_filter1d(dark, 3, mode='nearest')))
+    return out
+
+def trace(sk):
+    """骨架 → 一段段像素链（在岔口断开）。"""
+    sk = sk.astype(np.uint8); H, W = sk.shape; k = np.ones((3, 3)); k[1, 1] = 0; nb = ndi.convolve(sk, k, mode='constant')*sk
+    pts = {(y, x) for y, x in zip(*np.nonzero(sk))}; node = {p for p in pts if nb[p] != 2}; used = set(); out = []
+    def nbrs(p):
+        y, x = p; r = [(y+a, x+b) for a, b in ((0, 1), (1, 0), (0, -1), (-1, 0), (1, 1), (1, -1), (-1, 1), (-1, -1))]; return [q for q in r if q in pts]
+    for s in node:
+        for q in nbrs(s):
+            if (s, q) in used: continue
+            c = [s, q]; used.add((s, q)); used.add((q, s)); pr, cu = s, q
+            while cu not in node:
+                nx = [r for r in nbrs(cu) if r != pr and (cu, r) not in used]
+                if not nx: break
+                nx = min(nx, key=lambda r: abs(r[0]-cu[0])+abs(r[1]-cu[1])); used.add((cu, nx)); used.add((nx, cu)); pr, cu = cu, nx; c.append(cu)
+            out.append(np.array(c))
+    return out
+
+def relief(poly, clean=2.2, low=14.0, high=1.1, light=(1.0, .55), gain=9.0, K=2, lim=2.5):
+    """由明暗推起伏（图里光从画面右上来）：poly 圈出的那一片里，先抹掉裂纹，再沿光的方向积分。
+    返回 (高度图, 有效遮罩, 左上角图像素, 每像素格数)，高度单位同图像素，朝看的人为正。"""
+    from PIL import Image, ImageDraw
+    P = np.asarray(poly, float); g = gray(); H, W = g.shape; pad = 30; x0, y0 = np.maximum(np.floor(P.min(0)).astype(int)-pad, 0); x1, y1 = np.minimum(np.ceil(P.max(0)).astype(int)+pad, [W, H]); c = g[y0:y1, x0:x1]
+    m = Image.new('L', ((x1-x0)*K, (y1-y0)*K), 0); ImageDraw.Draw(m).polygon([tuple(q) for q in (P-[x0, y0]+.5)*K], fill=1); m = np.asarray(m) > 0; m = ndi.binary_erosion(m, iterations=int(1.5*K))
+    c = cv2.resize(c, None, fx=K, fy=K, interpolation=cv2.INTER_CUBIC); bh = cv2.morphologyEx(c, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5*K+1, 5*K+1)))-c; q = cv2.dilate((bh > .05).astype(np.uint8), np.ones((K+1, K+1), np.uint8)) > 0
+    good = m & ~q; w = ndi.gaussian_filter(good.astype(np.float32), high*K); l = np.log(np.clip(c, .02, 1)+.10); base = ndi.gaussian_filter(np.where(good, l, 0), high*K)/np.maximum(w, 1e-3)
+    d, (iy, ix) = ndi.distance_transform_edt(w < .08, return_indices=True); l = base[iy, ix]; wl = ndi.gaussian_filter(m.astype(np.float32), low*K); lo_ = ndi.gaussian_filter(np.where(m, l, 0), low*K)/np.maximum(wl, 1e-3); d2 = ndi.distance_transform_edt(~m); l = (l-lo_)*np.exp(-d2/(3*K))
+    h, w_ = l.shape; ph, pw = h*2, w_*2; fy = np.fft.fftfreq(ph)[:, None]*2*np.pi*K; fx = np.fft.fftfreq(pw)[None]*2*np.pi*K; lx, ly = np.array(light)/np.hypot(*light)
+    T = 1j*(-lx*fx+ly*fy); f2 = fx**2+fy**2; E = .55*np.sqrt(f2)+.02; Q = np.fft.fft2(l, (ph, pw))*np.conj(T)/(np.abs(T)**2+E**2); r = np.real(np.fft.ifft2(Q))[:h, :w_]; r = np.where(m, r, 0); r = r-ndi.gaussian_filter(r, low*K)/np.maximum(wl, 1e-3); r = np.where(m, r*gain, 0)
+    return (lim*np.tanh(r/lim)).astype(np.float32), m, np.array([x0, y0]), K
