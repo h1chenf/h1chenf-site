@@ -1,4 +1,4 @@
-// 天：一张整圈的图贴在大球里面，球跟着镜头走。
+// 天：一张整圈的图贴在 260 米的大球里面。球不跟着镜头走，人往前跑，云会慢慢往后挪一点。
 // 别关深度写入：关了引擎会把它当透明的画，盖到线的前头去。
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
@@ -8,7 +8,6 @@ varying vec3 way;
 
 void vertex() {
 	way = VERTEX;
-	VERTEX += INV_VIEW_MATRIX[3].xyz;
 }
 
 void fragment() {

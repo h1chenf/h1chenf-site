@@ -117,7 +117,7 @@ def place(P, mats, only=None):
 
 
 def ground():
-    X, Y = np.meshgrid(np.linspace(p.START, p.END, 226), np.r_[-p.FLOOR_OUT + .06, np.linspace(-p.HALF - .12, p.HALF + .12, 25)], indexing='ij')
+    X, Y = np.meshgrid(np.linspace(p.START, p.END, 226), np.r_[np.linspace(p.HALF + .12, -p.HALF - .12, 25), -p.FLOOR_OUT + .06], indexing='ij')    # 横着的倒着排，面才朝上
     return Part('地', [(k.grid(np.stack([X, Y, 0 * X], -1)), '地')])
 
 
@@ -236,5 +236,6 @@ if __name__ == '__main__':
         for o in bpy.context.scene.objects:
             o.hide_render = o.get('只在') == '侧'
         paint.floor_tone(False)
+        crop(None)
         bpy.context.scene.camera = next(o for o in bpy.context.scene.objects if o.type == 'CAMERA' and o.name.startswith('图'))
         bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(f[0]), compress=True)

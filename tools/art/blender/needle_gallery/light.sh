@@ -21,6 +21,6 @@ for i in 0 1 2 3; do
   $PY light_bake.py 底 $i | quiet
 done
 $PY light_bake.py 地 $((N * 8 / 3)) | quiet
-for i in 0 1 2 3 地 天; do LD_LIBRARY_PATH="$SITE/bpy/lib" $PY light_bake.py 图 $i; done
-cp "$OUT"/图[0-3].png "$OUT"/地.png "$OUT"/天.png "$STAGE"/
+for i in 0 1 2 3 地 映 天; do LD_LIBRARY_PATH="$SITE/bpy/lib" $PY light_bake.py 图 $i; done
+cp "$OUT"/图[0-3].png "$OUT"/{地,映,天}.png "$STAGE"/
 $PY light_pack.py "$STAGE/针廊_轻量.glb"

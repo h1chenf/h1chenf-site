@@ -14,7 +14,7 @@ import plan as p
 import kit as k
 from tone import tris, world
 FILE = f'{k.WORK}/朝向.npz'
-SKIP = {'蜡', '黑线', '灰线', '白线', '火', '碎屑', '坠子', '地'}                                  # 自己就不会反的
+SKIP = {'蜡', '黑线', '灰线', '白线', '火', '碎屑', '坠子'}                                  # 自己就不会反的
 PICK, SPOTS = (40, 600), 5                                                                        # 每片挑几个面看（面多的片多挑），一件摆了好几处的看几处
 CORRIDOR = np.array([(0, .8, 1.6), (.3, .5, 1.7), (-1.0, -2.0, 1.7)])                             # 进门、刚开始转的时候
 SIDE = np.array([(-4, -14, 1.9)] + [(x, p.LANE - p.SIDE_D, 2.05) for x in np.linspace(9.3, 46.7, 9)])

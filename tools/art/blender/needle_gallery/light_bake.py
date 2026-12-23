@@ -2,14 +2,15 @@
 
 原灯、原材质、原来的高面都在场，低面只当接收的板子。
 “图”那一组照图上的镜头烘；“侧”那一组用平行的侧面镜头烘，靠镜头那排藏起来，和做细版出图时一样。
-地面单独一张：最上头一条按图上的镜头投影着贴，画面上一个像素正好对一个多贴图像素；底下两条是侧面用的，长廊对半切开。
+地面单独一张。最上头一条是图上的角度：照那个镜头渲一张，连倒影都在，再投影着贴回去，画面上一个像素正好对一个多贴图像素。
+底下两条是侧面用的，长廊对半切开，只烘漫反射：镜头跟着人走，倒影烘不死，由 floor.gdshader 现算；它要照的那面墙摊平成 映.png。
 雾不烘，游戏里按距离算。
 
 用法：light_bake.py 备               把高面并成几件，存一份 .blend，约一分钟
       light_bake.py 底 第几张        底色和朝向，去噪点时当参考
       light_bake.py 光 第几张 采样   光
-      light_bake.py 地 采样          地面那张：底色、光一起烘
-      light_bake.py 图 第几张        去噪点，存成 图N.png；还有 地 和 天。要先设 LD_LIBRARY_PATH，见 light.sh
+      light_bake.py 地 采样 [图|映|侧]    地面那张，还有 映.png；后头写了就只做那一份
+      light_bake.py 图 第几张        去噪点，存成 图N.png；还有 地、映 和 天。要先设 LD_LIBRARY_PATH，见 light.sh
 """
 import math
 import os
@@ -34,6 +35,10 @@ FA_BOX = (-100, 500, 1444, 800)                 # 这一条装下画面里的哪
 FB_X, FB_Y = (-3.0, 28.5, 60.0), (-p.FLOOR_OUT + .06, p.HALF + .12)
 FB_K = (108 * SIZE / 4096, 72 * SIZE / 4096)    # 侧面：顺着廊、横着廊，一米几个贴图像素
 FB_TOP = [round((580 + 612 * i) * SIZE / 4096) for i in (0, 1)]
+# 映.png：靠里那排柱子、栏杆平着看过去的样子，地面照着它算倒影（floor.gdshader 里的 WALL、SPAN、TALL 要一致）
+MW, MH = SIZE, SIZE // 8
+M_FROM = .5                                     # 从 Y 多少往里看：再往外的几枚细针不管
+FILM = .03                                      # 多薄的蜡算地面的一部分（米）
 
 
 # ---------- 备高面 ----------
@@ -117,7 +122,7 @@ class Board:
         ma.node_tree.nodes.active = n
         self.low.data.materials.append(ma)
 
-    def bake(self, highs, kind, samples, light=True, shift=(0, 0), seed=0):
+    def bake(self, highs, kind, samples, light=True, shift=(0, 0), seed=0, view='ACTIVE_CAMERA'):
         import bpy
         s = bpy.context.scene
         self.low.data.uv_layers['uv'].data.foreach_set('uv', (self.uv + np.array(shift) / (self.w, self.h))[self.T.ravel()].astype(np.float32).ravel())
@@ -126,7 +131,7 @@ class Board:
             o.select_set(o is self.low or o.name in highs)
         bpy.context.view_layer.objects.active = self.low
         b = s.render.bake
-        b.view_from, b.normal_space, b.use_pass_color = 'ACTIVE_CAMERA', 'OBJECT', True
+        b.view_from, b.normal_space, b.use_pass_color = view, 'OBJECT', True
         b.use_pass_direct = b.use_pass_indirect = light
         s.cycles.samples, s.cycles.seed = samples, seed
         bpy.ops.object.bake(type=kind, use_selected_to_active=True, use_cage=True, cage_object=self.cage.name, margin=0, use_clear=True)
@@ -189,22 +194,87 @@ def floors():
     return out
 
 
-def bake_floor(samples):
-    t = time.time()
-    F = floors()
-    for view, near, parts in (('图', True, F[:1]), ('平_地', False, F[1:])):
-        open_high(view, near)
-        V, T, U, o = [], [], [], 0
-        for _, v, q, uv in parts:
-            V.append(v)
-            T.append(q + o)
-            U.append(uv)
-            o += len(v)
-        B = Board(np.concatenate(V), np.concatenate(T), np.concatenate(U), .02, FW, FH)
-        k = view[-1]
-        np.save(f'{OUT}/地光_{k}.npy', B.bake(['高_地'], 'COMBINED', samples).astype(np.float16))
-        np.savez(f'{OUT}/地底_{k}.npz', a=B.paint(['高_地'])[2].astype(np.float16))
-        print('地', view, round(time.time() - t), 's', flush=True)
+def render(cam, w, h, samples, seen):
+    """只让镜头看见 seen 里那几件（别的照样投影子、进倒影），渲一张读回来：(h, w, 4)，线性，第一行在最上头，空的地方透明度是 0。"""
+    import bpy
+    s = bpy.context.scene
+    for o in s.objects:
+        if o.type == 'MESH':
+            o.visible_camera = o.name in seen
+    r, c = s.render, s.cycles
+    s.camera = cam
+    r.resolution_x, r.resolution_y, r.film_transparent, r.filepath = w, h, True, f'{OUT}/渲.exr'
+    r.image_settings.file_format = 'OPEN_EXR'
+    r.image_settings.color_mode, r.image_settings.color_depth = 'RGBA', '32'
+    c.samples, c.use_denoising = samples, True
+    bpy.ops.render.render(write_still=True)
+    im = bpy.data.images.load(r.filepath)
+    x = np.empty(w * h * 4, np.float32)
+    im.pixels.foreach_get(x)
+    x = x.reshape(h, w, 4)[::-1]
+    return np.concatenate([np.where(x[..., 3:] > .01, x[..., :3] / np.maximum(x[..., 3:], .01), 0), x[..., 3:]], -1)
+
+
+def film(o):
+    """把贴着地的一层薄蜡单拎成一件，返回它的名字。它压着的地是黑的，蜡边减面以后缩一点点就露出来，所以和地一起渲进贴图。"""
+    import bpy
+    m = o.data
+    wax = [i for i, q in enumerate(m.materials) if q and q.name == '蜡']
+    z, loop, start, mat = np.empty(len(m.vertices) * 3, np.float32), np.empty(len(m.loops), np.int32), np.empty(len(m.polygons), np.int32), np.empty(len(m.polygons), np.int32)
+    m.vertices.foreach_get('co', z)
+    m.loops.foreach_get('vertex_index', loop)
+    m.polygons.foreach_get('loop_start', start)
+    m.polygons.foreach_get('material_index', mat)
+    low = np.isin(mat, wax) & (np.maximum.reduceat(z[2::3][loop], start) < FILM)
+    for q, on in ((m.vertices, np.zeros(len(m.vertices), bool)), (m.edges, np.zeros(len(m.edges), bool)), (m.polygons, low)):
+        q.foreach_set('select', on)
+    bpy.context.tool_settings.mesh_select_mode = (False, False, True)                            # 按面选；不然认的是点，整件都会被拎走
+    for q in bpy.context.scene.objects:
+        q.select_set(q is o)
+    bpy.context.view_layer.objects.active = o
+    old = set(bpy.data.objects.keys())
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.ops.mesh.separate(type='SELECTED')
+    bpy.ops.object.mode_set(mode='OBJECT')
+    n = (set(bpy.data.objects.keys()) - old).pop()
+    print('地上的薄蜡', o.name, len(bpy.data.objects[n].data.polygons), '面')
+    return n
+
+
+def floor_pic(samples):
+    """图上那份：照着那个镜头渲一张，连倒影都在。"""
+    import bpy
+    c, (l, u, r, b) = p.PIC, FA_BOX
+    open_high('图', True)
+    seen = ['高_地'] + [film(bpy.data.objects[n]) for n in ('高_余', '高_近')]
+    cam = c.make('图_地')
+    cam.data.lens, cam.data.shift_x, cam.data.shift_y = c.f / (r - l) * 36, ((l + r) / 2 - c.cx) / (r - l), (c.cy - (u + b) / 2) / (r - l)
+    return dict(地光_图=render(cam, round((r - l) * FA), round((b - u) * FA), samples, seen))
+
+
+def floor_mirror(samples):
+    """现算倒影时照的那面墙。倒影是糊的，用不着渲得多干净。"""
+    import bpy
+    open_high('平_侧', False)
+    bpy.data.objects['高_线'].hide_render = True
+    o = bpy.data.objects.new('平_映', bpy.data.cameras.new('平_映'))
+    bpy.context.scene.collection.objects.link(o)
+    o.data.type, o.data.ortho_scale, o.data.clip_start = 'ORTHO', p.END - p.START, .001
+    o.location, o.rotation_euler = ((p.START + p.END) / 2, M_FROM, (p.END - p.START) * MH / MW / 2), (math.pi / 2, 0, 0)
+    return dict(映=render(o, MW, MH, samples // 4, ('高_余',)))
+
+
+def floor_side(samples):
+    """侧面那份：只要漫反射。"""
+    open_high('平_侧', False)
+    V, T, U, o = [], [], [], 0
+    for _, v, q, uv in floors()[1:]:
+        V.append(v)
+        T.append(q + o)
+        U.append(uv)
+        o += len(v)
+    B = Board(np.concatenate(V), np.concatenate(T), np.concatenate(U), .02, FW, FH)
+    return dict(地光_侧=B.bake(['高_地'], 'DIFFUSE', samples // 2, view='ABOVE_SURFACE'), 地底_侧=B.paint(['高_地'])[2])
 
 
 # ---------- 去噪点，存图 ----------
@@ -230,22 +300,32 @@ def finish(what):
     if what == '天':
         import weather
         return save(np.load(weather.FILE)[::-1], '天')
+    import paint
     import tex
-    if what != '地':
+    if what not in ('地', '映'):
         i = int(what)
         x = tex.sheet(Box(SAMPLES), i, *pickle.load(open(f'{OUT}/sheets.pkl', 'rb'))[i])
         return save(x, f'图{i}')
     from scipy.ndimage import distance_transform_edt
-    out, on = np.zeros((FH, FW, 3), np.float32), np.zeros((FH, FW), bool)
-    for k in '图地':
-        a, c = np.load(f'{OUT}/地底_{k}.npz')['a'].astype(np.float32), np.nan_to_num(np.load(f'{OUT}/地光_{k}.npy').astype(np.float32))
-        m = (c[..., 3] > .5) & (a[..., 3] > .2)
-        j = distance_transform_edt(~m, return_distances=False, return_indices=True)
-        A, C = a[..., :3][j[0], j[1]], c[..., :3][j[0], j[1]]
-        clean = tex.denoise(np.ascontiguousarray(C / (A + .1), np.float32)) * (A + .1)
-        out[m], on[m] = clean[m], True
-    j = distance_transform_edt(~on, return_distances=False, return_indices=True)
-    save(out[j[0], j[1]], '地')
+
+    def fill(x, on):                                                                              # 空的地方拿最近的颜色填上
+        j = distance_transform_edt(~on, return_distances=False, return_indices=True)
+        return x[j[0], j[1]]
+    if what == '映':
+        x = np.load(f'{OUT}/映.npy').astype(np.float32)
+        from PIL import Image
+        rgb = lite.srgb(np.clip(fill(x[..., :3], x[..., 3] > .5), 0, 1))
+        return Image.fromarray((np.concatenate([rgb, np.clip(x[..., 3:], 0, 1)], 2) * 255 + .5).astype(np.uint8)).save(f'{OUT}/映.png')
+    out = np.zeros((FH, FW, 3), np.float32)
+    a, c = np.load(f'{OUT}/地底_侧.npy').astype(np.float32), np.nan_to_num(np.load(f'{OUT}/地光_侧.npy').astype(np.float32))
+    on = (c[..., 3] > .5) & (a[..., 3] > .2)
+    A, C = fill(a[..., :3], on), fill(c[..., :3], on)
+    out[on] = (tex.denoise(np.ascontiguousarray(C / (A + .1), np.float32)) * (A + .1) + A * paint.MATS['地'][4])[on]  # 只烘漫反射会漏掉自发光，补上
+    x = np.load(f'{OUT}/地光_图.npy').astype(np.float32)[::-1]                                      # 渲的时候已经去过噪点；贴图坐标从左下角起，离左边、上边各空 2 格
+    h, w = x.shape[:2]
+    out[-2 - h:-2, 2:2 + w][x[..., 3] > .5] = x[..., :3][x[..., 3] > .5]
+    on[-2 - h:-2, 2:2 + w] |= x[..., 3] > .5
+    save(fill(out, on), '地')
 
 
 def main():
@@ -253,7 +333,12 @@ def main():
     if what == '备':
         return prepare()
     if what == '地':
-        return bake_floor(int(sys.argv[2]))
+        for n, job in (('图', floor_pic), ('映', floor_mirror), ('侧', floor_side)):
+            if n in (''.join(sys.argv[3:]) or '图映侧'):
+                for q, x in job(int(sys.argv[2])).items():
+                    np.save(f'{OUT}/{q}.npy', x.astype(np.float16))
+                print('地', n, round(time.time() - t), 's', flush=True)
+        return None
     if what == '图':
         return finish(sys.argv[2])
     i = int(sys.argv[2])

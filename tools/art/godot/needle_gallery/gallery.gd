@@ -34,7 +34,7 @@ var _parts := {"近": [], "图": [], "侧": []}
 var _windy: Array[ShaderMaterial] = []
 
 
-## dir 里要有 model 这个 .glb、图0.png 起的几张、地.png 和 天.png
+## dir 里要有 model 这个 .glb、图0.png 起的几张、地.png、映.png 和 天.png
 func open(dir: String, model: String) -> void:
 	var root: Node = (load("%s/%s" % [dir, model]) as PackedScene).instantiate()
 	add_child(root)
@@ -50,14 +50,15 @@ func open(dir: String, model: String) -> void:
 		if group in _parts:
 			_parts[group].append(n)
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if kind in ["线", "碎屑"]:
+		if kind in ["线", "碎屑", "地_图"]:
 			n.mesh = _whole(n.mesh)
+		if kind in ["线", "碎屑"]:
 			n.extra_cull_margin = 6.0        # 着色器里会摆、会飘，别按原地裁掉
 		n.material_override = mats[key]
 	var sky := MeshInstance3D.new()
 	var ball := SphereMesh.new()
-	ball.radius = 200.0
-	ball.height = 400.0
+	ball.radius = 260.0        # 和 weather.py 里的天一样大
+	ball.height = 520.0
 	sky.mesh = ball
 	sky.material_override = _mat(dir, "天", "")
 	sky.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -86,7 +87,7 @@ func aim(cam: Camera3D, x := SIDE_FROM, lift := 0.0) -> void:
 	cam.frustum_offset = cam.near * Vector2(t.y - t.x, t.z - t.w) * 0.5
 
 
-## 导入时引擎会自动做几级减面，线的两个点叠在一处，一减就没了。重新装一份不带减面的。
+## 导入时引擎会自动做几级减面：线的两个点叠在一处，一减就没了；图上那份地面的贴图是投影上去的，一减石缝和倒影就歪。重新装一份不带减面的。
 func _whole(mesh: Mesh) -> ArrayMesh:
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mesh.surface_get_arrays(0))
@@ -95,10 +96,13 @@ func _whole(mesh: Mesh) -> ArrayMesh:
 
 func _mat(dir: String, kind: String, group: String) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
-	var file: String = {"线": "thread", "火": "flame", "碎屑": "fleck", "天": "sky", "地_图": "floor_top"}.get(kind, "baked_fade" if group in _parts else "baked")
+	var file: String = {"线": "thread", "火": "flame", "碎屑": "fleck", "天": "sky", "地": "floor", "地_图": "floor_top"}.get(kind, "baked_fade" if group in _parts else "baked")
 	m.shader = load("%s/stage/%s.gdshader" % [_here, file])
-	if file in ["baked", "baked_fade", "sky", "floor_top"]:
+	if file in ["baked", "baked_fade", "sky", "floor", "floor_top"]:
 		m.set_shader_parameter("tex", load("%s/%s.png" % [dir, "地" if kind == "地_图" else kind]))
+	if file == "floor":
+		m.set_shader_parameter("strip", load("%s/映.png" % dir))
+		m.set_shader_parameter("sky", load("%s/天.png" % dir))
 	if group == "侧":
 		m.set_shader_parameter("flip", true)
 	if kind == "地_图":
