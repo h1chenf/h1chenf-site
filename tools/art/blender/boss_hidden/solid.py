@@ -50,7 +50,7 @@ class Boot:
     """一只靴的公用件：外形（脚背压出缠带）、内腔、三道分界。"""
     def __init__(s, right):
         import cv2
-        s.right = right; V, F = blob.iso(blob.boot_upper(right)); f, w, z = foot_local(V, right); s.sd = 200+right; r = np.random.default_rng(s.sd); s.tpu = 6.; u = (np.arange(1000)+.5)/s.tpu-83; v = (np.arange(330)+.5)/s.tpu+26; s.u0, s.v0 = -83., 26.; uu, vv = np.meshgrid(u.astype(np.float32), v.astype(np.float32)); s.H, s.I, s.E, s.G = wraps.strands(uu, vv, s.tpu, 40, slope=.0, dslope=.06, wid=(1.2, 2.9), lift=1.35, wob=1.6, seed=s.sd, cross=.14, creases=3, ht=(1.0, 1.7)); s.H = s.H*.8; s.H = s.H-np.percentile(s.H, 45); s.lo = cv2.GaussianBlur(s.H.astype(np.float32), (0, 0), 1.3*s.tpu)
+        s.right = right; V, F = blob.iso(blob.boot_upper(right)); f, w, z = foot_local(V, right); s.sd = 200+right; r = np.random.default_rng(s.sd); s.tpu = 6.; u = (np.arange(1000)+.5)/s.tpu-83; v = (np.arange(330)+.5)/s.tpu+26; s.u0, s.v0 = -83., 26.; uu, vv = np.meshgrid(u.astype(np.float32), v.astype(np.float32)); s.H, s.I, s.E, s.G = wraps.strands(uu, vv, s.tpu, 92, slope=.0, dslope=.06, wid=(.5, 1.35), lift=1.1, wob=1.6, seed=s.sd, cross=.16, creases=2, ht=(.7, 1.2)); s.H = s.H*.8; s.H = s.H-np.percentile(s.H, 45); s.lo = cv2.GaussianBlur(s.H.astype(np.float32), (0, 0), 1.3*s.tpu)
         U, W = s.band(V); th = s.vamp(w); k = sm(W, th-1.2, th+.2)*(1-sm(f-s.heelf(z), -1.2, .2)); h = raster.sample(s.lo, (U-s.u0)*s.tpu-.5, (W-s.v0)*s.tpu-.5); b = noise.fbm3(V.astype(np.float32), 13., 7+right, 3, .5, 1.); s.V = displace(V, F, h*1.25*k+(1-k)*(.55+.35*b)); s.F = F; s.N = normals(s.V, F); s.band_k = k
         s.outer, s.oid = ids(light(s.V, F, 3000)); vi, fi = blob.iso(blob.boot_upper(right, grow=-2.3, h=1.2, top=70., floor=4.5)); s.inner, s.iid = ids(light(vi, fi, 700)); s.shell = s.outer-s.inner
     def band(s, P): f, w, z = foot_local(P, s.right); return 26*np.arctan2(w, z-8), np.degrees(np.arctan2(f-8, 85-z))
@@ -114,7 +114,7 @@ def _():
     f = trunk(B.field(1.5, box=((-168, -66, 14), (176, 62, 730))))
     for T in (form.ARM_L, form.ARM_R):
         A = [(y, *form.key(T, y)[[0, 2]], r) for y, r in ((152, 17.2), (166, 18.), (188, 16.3), (210, 14.2), (228, 12.6), (240, 12.4), (252, 13.8), (264, 14.9), (280, 14.2), (298, 12.2), (314, 9.9), (328, 8.7), (344, 8.4))]; f = limb(f, A, 12); f = limb(f, [(y, x, c-4.5, r*.76) for y, x, c, r in A[1:4]], 8)
-    LG = [(326, -25, -10, 27), (350, -31, -16, 26), (385, -35, -19.5, 24), (430, -39, -21.5, 21), (470, -42, -23.5, 18.4), (494, -44, -23.8, 17.6), (515, -45.5, -21.5, 16.2), (540, -47.5, -16.5, 15.4), (565, -52.5, -8.5, 16.4), (595, -60, -2.5, 16), (625, -65.5, .5, 14.2), (655, -70, 3.5, 12.4), (682, -74, 7, 11.6), (702, -75, 8, 12)]
+    LG = [(326, -25, -10, 27), (350, -31, -16, 26), (385, -35, -19.5, 24), (430, -39, -21.5, 21), (470, -42, -23.5, 18.4), (494, -44, -23.8, 17.6), (515, -45.5, -21.5, 16.2), (540, -47.5, -16.5, 15.4), (565, -53, -10., 14.6), (595, -59.8, -4.5, 14.4), (625, -65.3, -.8, 13.6), (655, -70, 3.5, 12.4), (682, -74, 7, 11.6), (702, -75, 8, 12)]
     for e in (-1, 1): f = limb(f, LG if e < 0 else [(y, -x+(2 if y < 600 else 3), c, r) for y, x, c, r in LG], 10)
     M = man(*blob.iso(f))
     for R in (False, True):

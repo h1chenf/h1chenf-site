@@ -11,7 +11,7 @@ from shell import unit
 from paint import loops, srgb8, ss, TEX
 from ao import OUT as AO
 PK = os.environ.get('HB_PACK', '/home/user/work/hb/pack/'); os.makedirs(PK+'单片', exist_ok=True)
-DENS = {'out': 1., 'in': .5, 'rim': .83}; PART = {'黑影身子': .30, '战裤': .70, '右靴底': .6, '左靴底': .6, '颈缠带': .8, '右手套壳': 1.15, '左手套壳': 1.15, '面罩': 1.25}
+DENS = {'out': 1., 'in': .5, 'rim': .83}; PART = {'黑影身子': .30, '战裤': .70, **{a+b: 1.15 for a in '左右' for b in ('靴底', '靴头壳', '靴跟壳', '脚背缠壳')}, '颈缠带': .8, '右手套壳': 1.15, '左手套壳': 1.15, '面罩': 1.25}
 IN = {'后摆左': 1.9, '后摆右': 1.9, '左侧摆': 1.5, '右侧摆': 1.5, '披风右': 1.4, '披风左': 1.2}      # 里子从正面看得见的，多给点
 def cut(m, k):
     """按面的分组拆开，每组自己一份顶点。"""

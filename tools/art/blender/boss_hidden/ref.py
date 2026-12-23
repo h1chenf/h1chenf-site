@@ -30,6 +30,9 @@ def sheet():
     return _im
 def gray(): return cv2.cvtColor(sheet(), cv2.COLOR_RGB2GRAY).astype(np.float32)/255.
 
+def outside():
+    """图上哪儿是背景：一大片很平的灰（脚边的地影不算在内）。"""
+    f = gray()*255; m = cv2.blur(f, (5, 5)); sd = np.sqrt(np.maximum(cv2.blur(f*f, (5, 5))-m*m, 0)); n, lab, st, _ = cv2.connectedComponentsWithStats((sd < 1.6).astype(np.uint8), connectivity=4); big = np.nonzero(st[:, cv2.CC_STAT_AREA] > 1500)[0]; return cv2.dilate(np.isin(lab, big[big > 0]).astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
 def ridge(g, sigmas):
     """暗线强度：Hessian 大特征值，按尺度归一后取最大。返回强度、线的走向角、尺度。"""
     R = np.zeros_like(g); A = np.zeros_like(g); W = np.zeros_like(g)

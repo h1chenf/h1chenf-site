@@ -15,6 +15,7 @@ cd tools/art/blender/boss_hidden
 ./run.sh 输出目录 图         # 只重新拼贴图、导出
 ./single.sh 输出目录         # 每块壳单独一个 .glb、单独一套贴图（战裤和底下的黑身子也各一个），再加三块碎壳
 ../../.venv/bin/python check.py 输出目录      # 读回来查：里外朝反的面、尺寸、贴图、拼回去差多少
+../../.venv/bin/python poke.py               # 转一圈找底下那片从上面那片里戳出来的地方
 ../../.venv/bin/python show.py 三面 输出目录   # 出对照图；另有 拆开、总表、碎壳
 ```
 
@@ -34,7 +35,7 @@ cd tools/art/blender/boss_hidden
 | `ao.py`、`atlas.py`、`export.py` | 遮挡、拼贴图、出 .glb 和 .blend |
 | `shard.py` | 三块碎壳，瓷面直接取自单图（去掉光影） |
 | `shot.py`、`show.py`、`look.py` | 出图看样 |
-| `check.py` | 成品自检 |
+| `check.py`、`poke.py` | 成品自检；转一圈找戳出来的地方 |
 | `web.py`、`web/index.html` | 网页上转着看、拆开看、一块一块点着看：`python web.py 成品目录 输出目录`，把输出目录整个发出去就行 |
 
 ## 约定
@@ -48,5 +49,7 @@ cd tools/art/blender/boss_hidden
 
 - 改了某块壳的边，挨着它的那几块也要重跑，而且要跑两遍：第二遍才知道邻居的边在哪，对缝才严。`run.sh` 已经这么做了。
 - 长衣各片用的是同一套褶子（`pieces.folds`）。单给一片加褶，侧缝就对不上，针脚会掉。
-- 裂纹是从图上取的。图上暗的地方（衣服里面、后摆开口）看着像裂纹的其实是阴影，`scene.crackfield` 已经挡掉。
+- 裂纹是从图上取的。图上暗的地方（衣服里面、后摆开口）看着像裂纹的其实是阴影，`scene.crackfield` 已经挡掉；影子的边、轮廓、前后两片的交界也会被当成裂纹，`scene.sides` 要求裂纹两边都是亮的瓷面。
+- 绕着胳膊走的下沿，几张图上高低不一样，要慢慢换过去（`pieces.low_edge`）。一刀切换，交界处会挂出方角、留下豁口。
+- 绕一整圈的壳（缠带、左前臂两片甲）用 `form.lap`，首尾压着多绕一点。只绕到刚好一圈，背后会留一道笔直的缝，露出底下的黑影。
 - 边上两个原图就缺了口的地方写在 `scene.TORN`，手描的裂纹写在 `scene.DRAW`。

@@ -37,6 +37,12 @@ def keep(L, r=.9, strong=.10, long=9.):
     for lim, both in ((.09, False), (.05, True), (.05, True), (.022, True), (.022, True)):
         add = [i for i in range(n) if not ok[i] and m[i] >= lim and (all if both else any)(any(ok[k] for k in q) for q in nb[i])]; ok[add] = True
     return [L[i] for i in range(n) if ok[i]]
+def sides(L):
+    """裂纹两边都得是亮的瓷面。一边亮一边暗，那是影子的边、前后两片的交界；两边都暗，那是在阴影里；一边是背景，那是轮廓。按这个给每一点打分，0 就不是裂纹。"""
+    ss = lambda x, a, b: (lambda t: t*t*(3-2*t))(np.clip((x-a)/(b-a), 0, 1)); g = cv2.medianBlur(cv2.cvtColor(ref.sheet(), cv2.COLOR_RGB2GRAY), 3).astype(np.float32)/255; g[ref.outside()] = 0; f = lambda x: x.astype(np.float32); out = []
+    for p, w, _ in L:
+        t = np.gradient(ndi.gaussian_filter1d(p, 3, axis=0, mode='nearest'), axis=0); t /= np.maximum(np.hypot(*t.T), 1e-6)[:, None]; h = np.minimum(w, 3)/2; S = [np.max([raster.sample(g, f(p[:, 0]-k*t[:, 1]*(h+o)), f(p[:, 1]+k*t[:, 0]*(h+o))) for o in (1.2, 2., 2.9)], 0) for k in (-1, 1)]; a, b = np.minimum(*S), np.maximum(*S); out.append(ndi.gaussian_filter1d(ss(a/np.maximum(b, .02), .55, .75)*ss(a, .34, .50), 5, mode='nearest'))
+    return out
 def grow(L, fr, seed=0):
     """裂纹没接上的头，顺着走向再细细裂出去一段，碰到别的裂纹就停。"""
     from scipy.spatial import cKDTree
@@ -53,7 +59,7 @@ def grow(L, fr, seed=0):
             q = np.array(q); t = np.linspace(0, 1, len(q)); w0 = min(wm*.75, .55); out.append((q, w0*(1-.75*t)+.05, .5*(1-.5*t)))
     return out
 # 图上的明暗交界、五官折线，不是裂纹：(视图, x0, y0, x1, y1)
-NOT = [('front', 319, 65, 328, 106), ('front', 344, 40, 363, 82), ('side', 722, 46, 742, 86)]
+NOT = [('front', 383, 150, 398, 206), ('front', 319, 65, 328, 106), ('front', 344, 40, 363, 82), ('side', 716, 166, 740, 202)]      # 最后一处：正视图上已经缝过的那道，侧视图上又看见一次
 # 正好落在拆片缝上的几个大破口，留着
 TORN = [('front', 236, 466, 260, 508), ('front', 380, 462, 394, 492), ('front', 406, 396, 418, 442), ('front', 410, 558, 428, 626)]
 # 图上有、但是压在明暗交界上取不干净的裂纹，手描：(视图, 点, 宽)
@@ -74,19 +80,24 @@ def crackfield(force=False):
     R = {}
     for v in ('front', 'side', 'back'):
         x0, y0, x1, y1 = BOX[v]; T = cKDTree(np.vstack([noise.resample(q, .5) for q in traced(v)])); st = stitch.marks(v); S = cKDTree(st) if len(st) else None; sm = [s.line for s in stitch.all_() if s.view == v]; Q = cKDTree(np.vstack(sm)) if sm else None; h, w = (y1-y0)*SF, (x1-x0)*SF; M = np.zeros((h, w), bool); W, D, G = (np.zeros((h, w), np.float32) for _ in range(3)); L = []
-        for p, wd, dk in ref.cracks(BOX[v]):
-            ln = np.hypot(*np.diff(p, axis=0).T).sum()
+        raw = ref.cracks(BOX[v])
+        for (p, wd, dk), ok in zip(raw, sides(raw)):
+            ln = np.hypot(*np.diff(p, axis=0).T).sum(); torn = any(b[0] == v and ((p[:, 0] > b[1]) & (p[:, 0] < b[3]) & (p[:, 1] > b[2]) & (p[:, 1] < b[4])).mean() > .5 for b in TORN)
             if S is not None and ln < 13 and (S.query(p)[0] < 2.6).mean() > .5: continue      # 针脚的短横，另外当线做
             if Q is not None and (Q.query(p)[0] < 1.6).mean() > .6: continue                   # 缝本身，下面照描的线画
             if v == 'front' and inpoly(p[:, 0][None], p[:, 1][None], FACE).mean() > .55: continue
             if any(v == b[0] and ((p[:, 0] > b[1]) & (p[:, 0] < b[3]) & (p[:, 1] > b[2]) & (p[:, 1] < b[4])).mean() > .6 for b in NOT): continue
-            if wd.mean() >= .022: L.append((p, np.maximum(wd, .05), dk))
+            if not torn:
+                if ok.mean() < .45: continue
+                wd = wd*ok
+            if wd.mean() >= .022: L.append((p, np.maximum(wd, .03), dk))
         L = keep(L); n = len(L); fr = ends(L); G_ = grow(L, fr, n)
         def put(p, a, b, g, ends, free=False):
             s = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]; t = np.linspace(0, s[-1], max(2, int(s[-1]*SF*1.6))); q = np.stack([np.interp(t, s, p[:, k]) for k in (0, 1)], 1); a, b = np.interp(t, s, a), np.interp(t, s, b); f = np.ones(len(t)); m = min(3.5, s[-1]*.4)
             if ends[0]: f = np.minimum(f, .10+.90*np.clip(t/m, 0, 1))
             if ends[1]: f = np.minimum(f, .10+.90*np.clip((s[-1]-t)/m, 0, 1))
-            k = (T.query(q)[0] > 1.4+.7*np.minimum(a, 2.5)) | free
+            dd = T.query(q)[0]; lim = 1.4+.7*np.minimum(a, 2.5); k = (dd > lim) | free
+            if not free: f = f*(.12+.88*np.clip((dd-lim)/(1.2+1.6*np.minimum(a, 2.)), 0, 1))      # 快碰到拆片的缝时收尖，不要一刀平的头
             for b_ in TORN:
                 if b_[0] == v: k |= (q[:, 0] > b_[1]) & (q[:, 0] < b_[3]) & (q[:, 1] > b_[2]) & (q[:, 1] < b_[4]) & (a > .9)
             q, a, b = q[k], np.minimum(a*f, 2.8)[k], b[k]
@@ -97,6 +108,6 @@ def crackfield(force=False):
         for u, l, a in DRAW:
             if u == v: q = noise.rough(np.array(l, float), .30, .3, 5, 6.); put(q, np.full(len(q), a), np.full(len(q), .8), 0., (False, True), True)
         for s in stitch.all_():
-            if s.view == v: q = noise.rough(s.line, .55, .3, int(s.t[0]*100) % 997, 7.); put(q, np.full(len(q), .55), np.full(len(q), .8), 1., (True, True))
+            if s.view == v: q = noise.rough(s.line, .55, .3, int(s.t[0]*100) % 997, 7.); put(q, np.full(len(q), .55), np.full(len(q), .8), 1., (True, True), s.name == '后缝_后垂')      # 后垂是一整片，中间那道缝得画出来；别的缝就是片和片的交界
         sm_ = cv2.GaussianBlur(np.where(M, W, 0), (0, 0), 2.2*SF)/np.maximum(cv2.GaussianBlur(M.astype(np.float32), (0, 0), 2.2*SF), 1e-4); W = np.where(M, .55*W+.45*np.minimum(sm_, W+.35), 0); d, (iy, ix) = ndi.distance_transform_edt(~M, return_indices=True); bl = lambda I: cv2.GaussianBlur(I[iy, ix], (0, 0), SF*.22).astype(np.float32); b_ = cv2.GaussianBlur(cv2.morphologyEx(cv2.medianBlur(cv2.cvtColor(ref.sheet(), cv2.COLOR_RGB2GRAY), 3), cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))[y0:y1, x0:x1].astype(np.float32)/255, (0, 0), 3.); lit = cv2.resize(np.clip((b_-.42)/.14, 0, 1), (w, h), interpolation=cv2.INTER_LINEAR); R[v] = (np.minimum(d/SF, 60).astype(np.float32), bl(W), bl(D), bl(G), lit); print(v, '裂纹', n, '段，断头', sum(map(sum, fr)), '，续了', len(G_), '头', flush=True)
     pickle.dump(R, open(fn, 'wb'), 4); return R

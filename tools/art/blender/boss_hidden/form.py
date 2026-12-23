@@ -47,7 +47,7 @@ def hood_half(left, rim, neck, n=44, m=40, off=0.):
     rs = lambda P, k: np.stack([np.interp(np.linspace(0, 1, k), np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]/np.hypot(*np.diff(P, axis=0).T).sum(), P[:, q]) for q in range(2)], 1)
     top, bot, lf, rt = rs(T, m), rs(neck, m), rs(rim, n), rs(Bk, n); u, v = np.meshgrid(np.linspace(0, 1, m), np.linspace(0, 1, n)); u, v = u[..., None], v[..., None]
     C = (1-v)*top[None]+v*bot[None]+(1-u)*lf[:, None]+u*rt[:, None]-((1-u)*(1-v)*top[0]+u*(1-v)*top[-1]+(1-u)*v*bot[0]+u*v*bot[-1]); Y, y = C[..., 0], np.clip(C[..., 1], 16.6, 126)
-    k = dome(HOOD, y, 16.5); w = (k[..., 1] if left else k[..., 0])+off; f, b = k[..., 2]-off, k[..., 3]+off; c, d = (f+b)/2, (b-f)/2; q = np.clip(1-np.abs((Y-c)/d)**2.08, 0, 1)**(1/2.08); G = np.stack([sg*w*q, Y, 738-y], -1); return G if left else G[:, ::-1]        # 左半从外面看前在左后在右，右半反过来
+    k = dome(HOOD, y, 16.5); w = (k[..., 1] if left else k[..., 0])+off; f, b = k[..., 2]-off, k[..., 3]+off; c, d = (f+b)/2, (b-f)/2; q = np.clip(1-np.abs((Y-c)/d)**2.08, 0, 1)**(1/2.08); G = np.stack([sg*w*q, Y, 738-y-neck_b(sg*w*q, Y, False)*v[..., 0]**2], -1); return G if left else G[:, ::-1]        # 左半从外面看前在左后在右，右半反过来
 # ---------- 手臂：横截面 ----------
 # y: 中心X 半宽X 中心Y 半宽Y
 ARM_L = [(126.2, 68, .5, 17, .5), (128, 69, 12, 18, 11), (130, 70, 17, 18, 16), (135, 73, 23.5, 19, 22), (144, 75.5, 27.5, 19, 27), (155, 78.5, 28.5, 19, 30), (165, 81.5, 28.5, 18, 31), (176, 84, 27.5, 18, 30), (188, 86.5, 26.5, 17, 27.5), (198, 90, 25.6, 16.5, 25), (205, 92.5, 24.5, 16.5, 24.5), (222, 98.5, 22.5, 15.5, 23.5), (234, 102.5, 20.8, 15, 22), (248, 109.5, 21.5, 14, 23), (262, 119, 25, 13, 24), (278, 125.5, 23.5, 9.5, 22.5), (294, 131, 21, 5, 21.5), (308, 138, 17.6, 0, 19.8), (322, 145, 15.2, -3.5, 18.5), (334, 149, 14.2, -6, 18), (344, 151, 14, -7.5, 17.5), (352, 152.5, 14, -9, 17)]
@@ -55,6 +55,9 @@ ARM_R = [(126.2, -68, .5, 17, .5), (128, -69, 12, 18, 11), (130, -70, 17, 18, 16
 def arm(right, a, y, off=0.):
     """a：绕臂一圈，0=正前(-Y) .25=+X .5=后 .75=-X。"""
     a, y = np.broadcast_arrays(np.asarray(a, float), np.asarray(y, float)); X, hx, Y, hy = np.moveaxis(dome(ARM_R if right else ARM_L, y, 126.2), -1, 0); t = 2*np.pi*a; return np.stack([X+(hx+off)*np.sin(t), Y-(hy+off)*np.cos(t), 738.-y], -1)
+def lap(a0, off=0., k=.028, up=1.3, dn=1.2, ramp=.07, first=False):
+    """从 a0 起绕一整圈，首尾压着多绕一点：起头那头往里沉，收尾那头抬起来盖在上面（first：反过来，起头的在上面）。返回 (起, 止, 离身多远)。只绕到刚好一圈的话，背后会留一道笔直的缝，露出底下的黑影。"""
+    up, dn = (-dn, -up) if first else (up, dn); s = lambda t: (lambda t: t*t*(3-2*t))(np.clip(t, 0, 1)); return a0-k, a0+1+k, lambda a, y: (off(a, y) if callable(off) else off)+up*s((a-(a0+1-k-ramp))/ramp)-dn*s((a0+k+ramp-a)/ramp)
 def arm_grid(right, a0, a1, y0, y1, off=0., dy=4., nj=None):
     n = max(4, int((y1-y0)/dy)+1); y = np.linspace(y0, y1, n) if y0 > 128 else 126.2+np.linspace(np.sqrt(max(y0-126.2, 1e-4)), np.sqrt(y1-126.2), n+8)**2; a = np.linspace(a0, a1, nj or max(8, int(abs(a1-a0)*44))); A, Y = np.meshgrid(a, y); return arm(right, A, Y, off(A, Y) if callable(off) else off)
 def loft(rows, n=60, cols=True, k=None):
@@ -94,12 +97,16 @@ def neck_y(Y):
     """兜帽和后垂的交线：侧视图里 Y 处的行号。"""
     from lines_coat import NECK_S
     return np.interp(Y, NECK_S[:, 0]-760, NECK_S[:, 1])
+def neck_b(X, Y, jag=True):
+    """交线到了后脑勺不是一条平线：照背视图，正中高、两边搭下去，再带点裂口的毛茬。X、Y 是模型坐标，返回要往下挪几行（兜帽、后垂两边用同一套数才对得上）；jag=False 不带毛茬，铺底面用。"""
+    X, Y = np.asarray(X, float), np.asarray(Y, float); t = np.clip((Y-6)/20, 0, 1); K = np.array([(-46,.2),(-41,-.7),(-37.5,.8),(-31,-.3),(-27,-.9),(-23.5,.7),(-17,.1),(-14,-.8),(-9.5,.5),(-4,-.3),(0,.2),(3.5,.9),(8,-.5),(13,-.9),(16.5,.6),(22,-.1),(25.5,.9),(29,-.7),(35,.2),(39,-.8),(43,.6),(47,0)])
+    return t*t*(3-2*t)*(-2.2+5.4*(np.minimum(np.abs(X), 44)/36)**1.6+(np.interp(X, K[:, 0], K[:, 1]) if jag else 0))
 def mantle_grid(s0, s1, ni=44, nj=110, y1=214.):
     """后垂的底面：上沿就是兜帽的颈线，往下一掌宽的地方从兜帽面过渡到披在长衣上的面。"""
     s = np.linspace(s0, s1, nj); G = np.empty((ni, nj, 3)); yn = np.full(nj, 105.)
-    for _ in range(12): yn = neck_y(hood(s, yn)[:, 1])
+    for _ in range(12): h_ = hood(s, yn); yn = neck_y(h_[:, 1])+neck_b(h_[:, 0], h_[:, 1], False)
     from scipy.ndimage import gaussian_filter1d
-    fr = np.clip((s-.15)/.09, 0, 1); fr = fr*fr*(3-2*fr); yn = gaussian_filter1d(yn, 2.)-1.5; yn = yn*fr+110.*(1-fr); t = np.linspace(0, 1, ni)[:, None]; y = yn[None]+(y1-yn[None])*t**1.35; S = np.repeat(s[None], ni, 0); w = np.clip((y-yn[None]-1.)/np.interp(s, [0, .2, .3, .5, .7, .8, 1], [9, 9, 12, 16, 12, 9, 9])[None], 0, 1); w = w*w*(3-2*w); w = np.maximum(w, 1-fr[None])[..., None]; a = hood(S, np.minimum(y, 126.)); a[..., 2] = 738-y; return a*(1-w)+coat(S, y, mant(S, y))*w
+    fr = np.clip((s-.15)/.09, 0, 1); fr = fr*fr*(3-2*fr); yn = gaussian_filter1d(yn, 2.)-3.2; yn = yn*fr+110.*(1-fr); t = np.linspace(0, 1, ni)[:, None]; y = yn[None]+(y1-yn[None])*t**1.35; S = np.repeat(s[None], ni, 0); w = np.clip((y-yn[None]-2.7)/np.interp(s, [0, .2, .3, .5, .7, .8, 1], [9, 9, 12, 16, 12, 9, 9])[None], 0, 1); w = w*w*(3-2*w); w = np.maximum(w, 1-fr[None])[..., None]; a = hood(S, np.minimum(y, 126.)); a[..., 2] = 738-y; return a*(1-w)+coat(S, y, mant(S, y))*w
 # ---------- 斜襟：领下贴着胸，往外沿渐渐抬高，压住护肩 ----------
 SASH = [(324,150,2.6),(310,142,1.4),(296,130,1.0),(285,118,2.0),(276,110,5.0),(268,104,8.0),(338,150,2.9),(350,146,2.9),(332,168,2.6),(320,165,3.4),(306,152,3.5),(292,140,4.0),(280,128,6.0),(268,118,10.),(258,110,13.),(252,116,14.5),(260,124,11.),(268,137,8.),(280,150,6.4),(298,165,6.),(314,180,5.6),(326,189,4.2),(338,196,1.9),(335,182,2.3),(341,162,2.7),(350,156,2.8),(355,146,2.9),(240,100,15.),(262,96,13.),(356,135,2.9)]
 _sash = None
