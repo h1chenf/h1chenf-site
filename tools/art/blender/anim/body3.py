@@ -767,6 +767,8 @@ class Move:
         self.palm = {}
         self.airc = {}
         self.loose = None
+        self.tossed = []
+        self.dpc = lambda t: np.zeros(3)
         self.rope = None
         self.crook = None
         self.edge = None
@@ -863,6 +865,25 @@ class Move:
         刀的方向照样由 th / n 定，握刀点自动摆到“刀正好从臂弯里过”的地方；blend = 搭上去、松开各用几个 tick。"""
         self.crook = dict(t0=float(t0), t1=float(t1), s=Curve(list(s)), up=Curve(list(up)), fore=Curve(list(fore)), blend=blend)
         return self
+
+    def toss(self, t0, t1, knots, mid=0.40):
+        """刀脱手自己转着飞：t0 离手、t1 接回手里；中间刀的重心（离握把 mid 米）在世界里走 knots = [(tick, (x, y, z)[, 速度])]，两头自己接上手；
+        刀朝哪、转多快照 th / n 写的来。手里没有线，右手另外安排（rw=0 加 hand_free 或 hand_world）。一招里可以抛几次。"""
+        self.tossed.append(dict(t0=float(t0), t1=float(t1), knots=list(knots), mid=mid, path=None))
+        return self
+
+    def _toss(self, t, d):
+        """这一刻刀在空中的哪儿（握把）；在手里就是 None。"""
+        for q in self.tossed:
+            if q["t0"] < t < q["t1"]:
+                if q["path"] is None:
+                    def mid(u):
+                        c = self.control(u, self.dpc(u))
+                        return np.asarray(c["Gg"]) + np.asarray(c["dg"]) * q["mid"]
+                    a, b = mid(q["t0"]), mid(q["t1"])
+                    q["path"] = Curve([(q["t0"], tuple(a), tuple((a - mid(q["t0"] - 0.5)) / 0.5))] + q["knots"] + [(q["t1"], tuple(b))])
+                return np.asarray(q["path"](t)) - d * q["mid"]
+        return None
 
     def throw(self, t0, t1, knots, slack=((0, 1.0),), tail=(1.3, 18.0), flat=0.75):
         """刀脱手：t0 离手、t1 接回手里，中间刀柄（右拳那一点）在世界里走 knots = [(tick, (x, y, z)[, 速度])]，两头自己接上手。
@@ -998,9 +1019,13 @@ class Move:
             C = E + unit(vv - uu) * 0.05
             G = G * (1 - w) + (C - d * cr["s"](t)) * w
             out["G"], out["crook"] = G, (E, vv, w)
+        out["Gg"], out["dg"] = G, d
         fl = self._fly(t, G, d, e)
         if fl is not None:
             out["d"], out["fly"] = fl
+        P = self._toss(t, d) if self.tossed else None
+        if P is not None:
+            out["fly"] = (P, d, e)
         for sd, key in (("R", "Rfree"), ("L", "Lfree")):
             if sd in self.free:
                 p, f, q = self.free[sd]
@@ -1133,6 +1158,8 @@ class Move:
         dp = {}                                                 # 编排整 tick 上的胯位修正（腾空时让重心走抛物线）
         self.dpc = lambda t: np.zeros(3)
         self._air_curves()
+        for q in self.tossed:
+            q["path"] = None
 
         def com_at(t, d):
             return self.b.com(self.b.solve(self.control(t, d)))
@@ -1152,6 +1179,8 @@ class Move:
             vs = np.array([dp[t] for t in ts])
             self.dpc = lambda t: np.array([np.interp(t, ts, vs[:, j], left=0, right=0) for j in range(3)])
             self._air_curves()
+            for q in self.tossed:
+                q["path"] = None
         need = [self._need_pitch(float(t), self.dpc(t)) for t in W]
         pit = {}
         for sd in "RL":
