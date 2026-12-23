@@ -167,7 +167,9 @@ def lancet(w, z0, zs, zt, n=2, deep=.55, bar=.07):
     lw = w / n
     for i in range(n):                                                                                  # 每一格里一串往上叠的烛焰
         u = -w / 2 + lw * (i + .5); m = max(1, round((zs - z0) / (lw * 5.0))); e = (zs - z0) / m
-        for j in range(m): br.put(rim(resample(k.flame(lw * .84, e * 1.0, 13, (u, z0 + e * j)), max(.08, e / 16)), bar * .55, y, 5)); br.put(rim(resample(k.flame(lw * .36, e * .52, 9, (u, z0 + e * (j + .14))), max(.06, e / 18)), bar * .34, y, 5))
+        for j in range(m):
+            b = z0 + e * j; br.put(rim(resample(k.flame(lw * .84, e * 1.0, 13, (u, b)), max(.08, e / 16)), bar * .55, y, 5)); br.put(rim(resample(k.flame(lw * .36, e * .52, 9, (u, b + e * .14)), max(.06, e / 18)), bar * .34, y, 5))
+            for a, c_ in ((b, b + e * .15), (b + e * .65, b + e * 1.01)): br.put(tube([(u, y, a), (u, y, c_)], bar * .34, 5, up=(1, 0, 0)))                                     # 里头那朵上下各一根细杆，接在外头那朵上
         br.put(rim(resample(k.flame(lw * .80, (zt - zs) * .62, 13, (u * .94, zs)), .12), bar * .55, y, 5))
     br.put(rim(resample(k.flame(w * .34, (zt - zs) * .52, 13, (0, zs + (zt - zs) * .34)), .10), bar * .6, y, 5)); br.put(rim(resample(bend(w, z0, zs, zt, 20), .25), bar, y - .02, 6)); st.put(k.box((-w / 2 - .45, -.18, z0 - .34), (w / 2 + .45, deep, z0 - .02), .05)); return st, br, gl
 

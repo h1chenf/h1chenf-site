@@ -85,6 +85,11 @@ class Vat:
             for a in range(3): D = convolve1d(D, np.float32([.25, .5, .25]), axis=a, mode='nearest')
         V, F, *_ = marching_cubes(D, 0.0, allow_degenerate=False); F = F.astype(np.int64); a, b, c = V[F[:2000, 0]], V[F[:2000, 1]], V[F[:2000, 2]]
         if hide: i = np.clip(np.round(V).astype(int), 0, np.array(s.R.shape) - 1); deep = s.R[i[:, 0], i[:, 1], i[:, 2]] < -1.6 * s.h; F = F[~deep[F].all(1)]
+        from scipy.sparse import coo_matrix
+        from scipy.sparse.csgraph import connected_components
+        l = connected_components(coo_matrix((np.ones(2 * len(F)), (np.r_[F[:, 0], F[:, 1]], np.r_[F[:, 1], F[:, 2]])), shape=(len(V),) * 2), directed=False)[1]; i = np.clip(np.round(V).astype(int), 0, np.array(s.R.shape) - 1); m = l.max() + 1; near = np.full(m, 9.); np.minimum.at(near, l, s.R[i[:, 0], i[:, 1], i[:, 2]]); size = np.zeros(m)
+        for a in range(3): lo, hi = np.full(m, 1e9), np.full(m, -1e9); np.minimum.at(lo, l, V[:, a]); np.maximum.at(hi, l, V[:, a]); size = np.maximum(size, (hi - lo) * s.h)
+        F = F[~((size < .40) & (near > .05))[l[F[:, 0]]]]                                                              # 挨不着石头的小碎块不要，会悬空
         u = np.zeros(len(V), bool); u[F] = True; n = np.cumsum(u) - 1; V, F = V[u][:, ::-1] * s.h + s.lo, n[F]
         if keep < 1: V, F = fs.simplify(V.astype(np.float32), F.astype(np.int32), 1 - keep)
         g = np.stack([np.clip(np.round((V[:, i] - s.lo[i]) / s.h).astype(int), 1, s.n[i] - 2) for i in range(3)], 1); T = V[F].mean(1); N = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); j = np.clip(np.round((T - s.lo) / s.h).astype(int), 1, s.n - 2); G = np.stack([D[j[:, 2], j[:, 1], j[:, 0] + 1] - D[j[:, 2], j[:, 1], j[:, 0] - 1], D[j[:, 2], j[:, 1] + 1, j[:, 0]] - D[j[:, 2], j[:, 1] - 1, j[:, 0]], D[j[:, 2] + 1, j[:, 1], j[:, 0]] - D[j[:, 2] - 1, j[:, 1], j[:, 0]]], 1)
