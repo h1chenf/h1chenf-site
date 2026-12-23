@@ -17,7 +17,7 @@ def mesh(name, m, mat, smooth=38, dim=1.0):
     V, Q, T, K = m.arrays(); me = bpy.data.meshes.new(name); nq, nt = len(Q), len(T); me.vertices.add(len(V)); me.vertices.foreach_set('co', V.astype(np.float32).ravel()); me.loops.add(nq * 4 + nt * 3); me.polygons.add(nq + nt); me.loops.foreach_set('vertex_index', np.r_[Q.ravel(), T.ravel()].astype(np.int32)); me.polygons.foreach_set('loop_start', np.r_[np.arange(nq) * 4, nq * 4 + np.arange(nt) * 3].astype(np.int32)); me.update(calc_edges=True)
     C = np.repeat(K[:, None], 3, 1) * k.TONE_K if mat in tone.AIR else paint.rgb(K, getattr(m, 'warm', None), paint.shade_of(mat)) * k.TONE_K * dim
     a = me.color_attributes.new('tone', 'FLOAT_COLOR' if mat in tone.AIR else 'BYTE_COLOR', 'POINT'); a.data.foreach_set('color', np.c_[np.clip(C, 0, 1), np.ones(len(V))].astype(np.float32).ravel()); me.polygons.foreach_set('use_smooth', np.ones(nq + nt, bool))
-    if mat not in {'蜡', '烛', '火', '云', '暗云', '帘', '暗帘', '冰棱', '暗棱', '天'} | tone.AIR: me.set_sharp_from_angle(angle=math.radians(smooth))
+    if mat not in {'蜡', '蜡近', '烛', '火', '云', '暗云', '帘', '暗帘', '冰棱', '暗棱', '天'} | tone.AIR: me.set_sharp_from_angle(angle=math.radians(smooth))
     if me.validate(clean_customdata=False): print('有坏面，已清掉：', name)
     return me
 

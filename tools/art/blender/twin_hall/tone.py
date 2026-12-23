@@ -7,14 +7,14 @@ import importlib, multiprocessing as mp, os, pickle, sys, time, zlib, numpy as n
 import plan as p, kit as k
 from shade import normals as _n, sphere
 OUT, CACHE = f'{k.WORK}/scene.pkl', f'{k.WORK}/tone.npz'
-MODULES = ('shrine', 'steps', 'apse', 'strings', 'sky', 'pour', 'glow')
+MODULES = ('shrine', 'steps', 'apse', 'strings', 'sky', 'pour', 'ends', 'glow')
 CUT = {'门': .9, '门洞': 1.0, '台阶': .9, '外拱': 1.5, '尽头': 1.6}                                                        # 各组把长边切到多长（米），平面上才有点存深浅
 AIR = {'光柱', '雾片', '冷雾', '烛晕', '光团'}
 SKIP = AIR | {'火', '芯', '主角', '银亮', '银细', '地', '天'}                                                        # 不用算的
 BLOCK = AIR | {'火', '银细', '银亮', '天'}                                                                              # 不算遮挡的
 # 缝里压多少、大凹处压多少、棱上提多少；后面两个：近处、远处各看多远（米）
-AMT = {'石': (.70, .44, .30, .26, 2.4), '石阶': (.62, .20, .26, .16, 1.6), '蜡': (.78, .34, .22, .26, 1.8), '烛': (.46, .30, .10, .16, 1.0), '柱': (.70, .40, .24, .36, 2.6), '墙石': (.48, .44, .10, .30, 2.4), '墙暗': (.4, .4, 0, .4, 3.0), '洞暗': (.4, .5, 0, .4, 3.0), '帘': (.50, .20, .16, .34, 1.6), '暗帘': (.50, .20, .16, .34, 1.6), '外石': (.46, .42, .16, .30, 2.4), '矮台': (.4, .1, .1, .1, .6), '银': (.4, .2, 0, .1, .6), '云': (.42, .12, .04, .9, 3.0), '暗云': (.50, .20, .04, 1.2, 4.0), '冰棱': (.50, .30, .10, .30, 2.4), '暗棱': (.50, .30, .10, .30, 2.4)}
-LIFT = .06
+AMT = {'石': (.70, .44, .30, .26, 2.4), '石阶': (.62, .20, .26, .16, 1.6), '蜡': (.86, .34, .24, .24, 1.8), '蜡近': (.86, .34, .24, .16, 1.2), '蜡_里': (.62, .22, .24, .24, 1.8), '烛': (.46, .30, .10, .16, 1.0), '柱': (.70, .40, .24, .36, 2.6), '墙石': (.48, .44, .10, .30, 2.4), '墙暗': (.4, .4, 0, .4, 3.0), '洞暗': (.4, .5, 0, .4, 3.0), '帘': (.50, .20, .16, .34, 1.6), '暗帘': (.50, .20, .16, .34, 1.6), '外石': (.46, .42, .16, .30, 2.4), '矮台': (.4, .1, .1, .1, .6), '银': (.4, .2, 0, .1, .6), '云': (.42, .12, .04, .9, 3.0), '暗云': (.50, .20, .04, 1.2, 4.0), '冰棱': (.50, .30, .10, .30, 2.4), '暗棱': (.50, .30, .10, .30, 2.4)}
+LIFT = .06                                                                                                                 # AMT 里写件名的（蜡_里）只管那一件，别的按材质
 
 
 def tris(m): V, Q, T, _ = m.arrays(); return V, (np.vstack([T, Q[:, [0, 1, 2]], Q[:, [0, 2, 3]]]) if len(Q) else T).astype(np.int32)
@@ -46,11 +46,11 @@ def rays(P):
 
 
 CHUNK = 60000
-def job(a): n, i, u = a; q = PARTS[n]; m, x = q.meshes[i]; T = q.at[0] if q.at else None; V, Q, F, _ = m.arrays(); W = world(V, T); N = normals(W, Q, F, T); s = slice(u, u + CHUNK); return (n, i, u), shade(RAY, W[s], N[s], AMT.get(x, AMT['石']))
+def job(a): n, i, u = a; q = PARTS[n]; m, x = q.meshes[i]; T = q.at[0] if q.at else None; V, Q, F, _ = m.arrays(); W = world(V, T); N = normals(W, Q, F, T); s = slice(u, u + CHUNK); return (n, i, u), shade(RAY, W[s], N[s], AMT.get(n, AMT.get(x, AMT['石'])))
 def key(m, at): V, Q, T, _ = m.arrays(); V = V if not at else world(V, at[0]); return zlib.crc32(np.vstack([Q[:1], Q[-1:]]).tobytes() + T[-1:].tobytes(), zlib.crc32(np.round(V, 4).astype(np.float32).tobytes()))
 
 
-USES = {'steps': ('shrine',), 'apse': ('shrine', 'sky'), 'pour': ('shrine', 'steps')}
+USES = {'steps': ('shrine',), 'apse': ('shrine', 'sky'), 'pour': ('shrine', 'steps'), 'ends': ('pour',)}
 def saved(n):
     """一个模块搭出来的件。源文件没改就用上回存的。"""
     crc = 0
@@ -86,4 +86,4 @@ def run(only=None, every=False):
     tmp = f'{OUT}.{os.getpid()}'; pickle.dump(PARTS, open(tmp, 'wb'), 4); os.replace(tmp, OUT); count = sum((sum(len(a) for a in m.Q) * 2 + sum(len(a) for a in m.T)) * len(q.at or [0]) for q in PARTS.values() for m, x in q.meshes); print('深浅', sum(PARTS[n].meshes[i][0].n for n, i in K), '点', round(time.time() - t, 1), 's，全场', round(count / 1e4), '万三角', flush=True)
 
 
-if __name__ == '__main__': a = sys.argv[1:]; o = next((x[2:].split(',') for x in a if x.startswith('只=')), None); run(o, '全' in a)
+if __name__ == '__main__': a = sys.argv[1:]; o = next((x[2:].split(',') for x in a if x.startswith('只=')), None); run(o, '全' in a); '全' in a and importlib.import_module('check').floating(cut=True)

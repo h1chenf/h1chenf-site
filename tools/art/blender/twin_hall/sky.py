@@ -85,26 +85,37 @@ def icicle(o, L, r, seed, n=5):
     return c.shell(X[::-1])
 
 
+def under(cloud, P, down=9.0):
+    """从每个点 P 底下往上找云的底面：返回底面多高（找不着是 nan）和那儿的云有多厚。"""
+    from embreex import rtcore_scene as rs
+    from embreex.mesh_construction import TriangleMesh
+    V, Q, T, _ = cloud.arrays(); F = np.vstack([T, Q[:, [0, 1, 2]], Q[:, [0, 2, 3]]]).astype(np.int32); S = rs.EmbreeScene(); TriangleMesh(S, V.astype(np.float32), F); O = (P - [0, 0, down]).astype(np.float32); D = np.tile(np.float32([0, 0, 1]), (len(P), 1)); t = S.run(O, D.copy(), query='DISTANCE'); hit = t < down * 2; O2 = O.copy(); O2[:, 2] += np.where(hit, t, 0) + .02; t2 = S.run(O2, D.copy(), query='DISTANCE'); return np.where(hit, O[:, 2] + t, np.nan), np.where(hit, np.minimum(t2, 9), 0)
+
+
+def grow(cloud, L, seed):
+    """在云的底面上长冰棱。L：[(x, y, 大概多高, 多长, 多粗)...]。云太薄、找不着云的不长。"""
+    L = np.array(L, float); z, thick = under(cloud, L[:, :3]); g = M()
+    for i in np.flatnonzero(np.isfinite(z) & (thick > .50)): x, y, _, l, r = L[i]; g.put(icicle((x, y, z[i] + min(r * 1.5 + .25, thick[i] * .8)), l, r, seed + i))
+    return g
+
+
 def fringe(cloud):
-    """碗沿上一排排往下坠的：当中短、碎，两边长；三五根一簇。根都长在云（cloud）的底面上，挨不着云的不要。"""
-    from scipy.spatial import cKDTree
-    r = rng(41); g = M(); V = cloud.arrays()[0]; T = cKDTree(V[:, :2])
-    for i in range(260):
+    """碗沿上一排排往下坠的：当中短、碎，两边长；三五根一簇。"""
+    r = rng(41); L = []
+    for i in range(330):
         a = r.uniform(-1.36, 1.36); w = abs(a); long = .30 + .70 * ss(.40, .95, w)
         if r.random() > .35 + .65 * ss(.30, .7, w): continue
-        b = 24.2 + r.normal(0, .6); L = r.uniform(2.0, 5.6) * long * (1 + .8 * (r.random() < .12)); R = .050 * L ** .75 + .04; z = float(low(np.array(a)))
-        for j in range(int(r.integers(2, 6))):
-            e = r.normal(0, .42 + .22 * R, 2); m = r.uniform(.35, 1.0); x, y = b * math.sin(a) + e[0], p.YC + .6 + b * math.cos(a) + e[1]; c = V[T.query_ball_point((x, y), .45), 2]; c = c[(c > z - 5) & (c < z + 7)]
-            if len(c): g.put(icicle((x, y, c.min() + .12 * L * m + .25), L * m, R * (.55 + .45 * m), 1000 + 9 * i + j))
-    return g
+        b = 24.2 + r.normal(0, .6); l = r.uniform(2.0, 5.6) * long * (1 + .8 * (r.random() < .12)); R = .050 * l ** .75 + .04; z = float(low(np.array(a)))
+        for j in range(int(r.integers(2, 6))): e = r.normal(0, .42 + .22 * R, 2); m = r.uniform(.35, 1.0); L.append((b * math.sin(a) + e[0], p.YC + .6 + b * math.cos(a) + e[1], z, l * m, R * (.55 + .45 * m)))
+    return grow(cloud, L, 1000)
 
 
-def hangers():
+def hangers(cloud):
     """门外侧高处那道暗云的下沿上垂着的大冰棱，一簇一簇。右边一份。"""
-    r = rng(47); g = M()
-    for u, z, n, L, w in ((9.6, 35.5, 12, 5.0, 1.0), (12.2, 34.5, 18, 6.5, 1.5), (14.6, 36.0, 22, 7.5, 1.5), (17.5, 34.5, 16, 6.0, 1.6), (21.0, 35.5, 16, 6.5, 1.8)):
-        for i in range(n): m = r.uniform(.3, 1.0); q = p.world(A(u + r.normal(0, w), .3 + r.normal(0, .45) - .10 * (u - 9), z - 1.6 + r.uniform(-.5, 1.2))); g.put(icicle(q, L * m, .14 + .30 * m * r.random(), 5000 + int(100 * u) + i))
-    return g
+    r = rng(47); L = []
+    for u, z, n, l, w in ((9.6, 35.5, 14, 5.0, 1.0), (12.2, 34.5, 22, 6.5, 1.5), (14.6, 36.0, 26, 7.5, 1.5), (17.5, 34.5, 20, 6.0, 1.6), (21.0, 35.5, 18, 6.5, 1.8)):
+        for i in range(n): m = r.uniform(.3, 1.0); q = p.world(A(u + r.normal(0, w), .3 + r.normal(0, .45) - .10 * (u - 9), z)); L.append((*q, l * m, .14 + .30 * m * r.random()))
+    return grow(cloud, L, 5000)
 
 
 def _bell(r, z): a = np.linspace(0, 2 * math.pi, 49); return k.grid(np.stack([np.stack([q * np.cos(a), YD + q * np.sin(a), 0 * a + h], -1) for q, h in zip(r, z)], 0))
@@ -115,7 +126,7 @@ def beyond(): return _bell((46, 60, 74, 80), (74, 64, 40, -1))           # 再�
 def parts():
     import multiprocessing as mp
     with mp.get_context('fork').Pool(2) as pool: a, b = pool.map(_run, ('dome', 'bank'))
-    return {'天': Part('云', [(above(), '天')]), '天外': Part('云', [(beyond(), '墙暗')]), '云碗': Part('云', [(a, '云')]), '门后的云': Part('云', [(b, '暗云')], [np.eye(4), np.diag([-1., 1, 1, 1])]), '云边冰棱': Part('云', [(fringe(a), '冰棱')]), '高处冰棱': Part('云', [(hangers(), '暗棱')], [np.eye(4), np.diag([-1., 1, 1, 1])])}
+    return {'天': Part('云', [(above(), '天')]), '天外': Part('云', [(beyond(), '墙暗')]), '云碗': Part('云', [(a, '云')]), '门后的云': Part('云', [(b, '暗云')], [np.eye(4), np.diag([-1., 1, 1, 1])]), '云边冰棱': Part('云', [(fringe(a), '冰棱')]), '高处冰棱': Part('云', [(hangers(b), '暗棱')], [np.eye(4), np.diag([-1., 1, 1, 1])])}
 def _run(n): return globals()[n]()
 
 

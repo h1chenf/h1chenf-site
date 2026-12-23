@@ -34,12 +34,12 @@ def splay(prof):
     return k.grid(np.stack([np.c_[Q[:, 0], np.full(len(Q), v), Q[:, 1]] for d, v in prof for Q in (ring(d),)], 1)[:, ::-1])
 
 
-ROLL = [(2.06, -.10, .185), (1.68, .10, .125), (1.44, .34, .10), (.93, 1.62, .135), (.73, 1.88, .10), (.27, 3.04, .115), (.11, 3.30, .075)]       # 一道道圆棱：离最里圈多远、多深、多粗
+ROLL = [(2.43, -.02, .080), (2.03, -.16, .265), (1.63, .02, .085), (1.42, .34, .10), (.93, 1.62, .135), (.73, 1.88, .10), (.27, 3.04, .115), (.11, 3.30, .075)]       # 一道道圆棱：离最里圈多远、多深、多粗
 HOLLOW = [((1.32, .50), (.99, 1.46), .20), ((.64, 2.02), (.36, 2.88), .16)]                                                  # 圆棱之间的两道凹槽，里头排一圈焰叶
 
 
 def arch():
-    g = M(); pr = [(2.62, 0), (2.28, 0)]
+    g = M(); pr = [(2.66, 0), (2.53, 0)]
     for i, (d, v, r) in enumerate(ROLL):
         pr += [(d + r * math.cos(a), v + r * math.sin(a)) for a in np.radians(np.linspace(10, -190, 7))]
         for (d0, v0), (d1, v1), deep in HOLLOW:
@@ -48,10 +48,11 @@ def arch():
     for (d0, v0), (d1, v1), deep in HOLLOW:                                                          # 凹槽里往拱尖爬的焰叶
         d, v = (d0 + d1) / 2, (v0 + v1) / 2 + deep * .55; Q = ring(d); Q = Q[Q[:, 1] > ZS + .6]; P = np.c_[Q[:, 0], np.full(len(Q), v), Q[:, 1]]; w = math.hypot(d0 - d1, v0 - v1); L = c.leaf(w * .80, .80, .55, 6)
         for o, t, _ in zip(*c.spots(P, .60)): t = t * (1 if o[0] > 0 else -1); s = unit(np.cross(t, unit(A(-np.sign(o[0]) * .5, -.85, 0)))); g.put(L, k.frame(o, s, np.cross(t, s), t))
+    d, v, r = ROLL[1]; Q = ring(d); Q = Q[Q[:, 1] > ZL + 1.2]; L = c.leaf(.36, .70, .42, 6); Y = A(0, 1, 0)                                                 # 宽圆棱上的焰叶，一片压一片往拱尖爬
+    for o, t, _ in zip(*c.spots(np.c_[Q[:, 0], np.full(len(Q), v - r * .93), Q[:, 1]], .58)): t = t * (1 if o[0] > 0 else -1); g.put(L, k.frame(o, np.cross(Y, t), Y, t))
     for d, v, r in ROLL:                                                                             # 起拱的地方，每道圆棱一个柱头、一个座
-        u = W1 + d
-        for q in (-1, 1): g.put(lathe([(r * .9, -.95), (r * 1.35, -.90), (r * 1.35, -.80), (r, -.74), (r * 1.15, -.45), (r * 1.75, -.12), (r * 2.05, -.06), (r * 2.05, .05), (r * 1.2, .12)], 12, close=True), k.move((q * u, v, ZS))); g.put(lathe([(r * 2.0, 0), (r * 2.0, .38), (r * 1.5, .48), (r * 1.7, .60), (r * 1.35, .74), (r, .84)], 12, close=True), k.move((q * u, v, ZL)))
-    b = box((-.20, -.30, 0), (.20, .30, 1), .1)
+        u = W1 + d; e = lambda f, r=r: r + (f - 1) * min(r, .14)
+        for q in (-1, 1): g.put(lathe([(e(.9), -.95), (e(1.35), -.90), (e(1.35), -.80), (r, -.74), (e(1.15), -.45), (e(1.75), -.12), (e(2.05), -.06), (e(2.05), .05), (e(1.2), .12)], 12, close=True), k.move((q * u, v, ZS))); g.put(lathe([(e(2.0), 0), (e(2.0), .38), (e(1.5), .48), (e(1.7), .60), (e(1.35), .74), (r, .84)], 12, close=True), k.move((q * u, v, ZL)))
     for d, v, w, dv in ((1.16, .98, .52, .80), (.50, 2.45, .40, .66)):                                                    # 柱头这一圈连成一道带子
         for q in (-1, 1): g.put(box((q * (W1 + d) - w / 2, v - dv / 2, ZS - .30), (q * (W1 + d) + w / 2, v + dv / 2, ZS + .04), .06)); g.put(box((q * (W1 + d) - w / 2, v - dv / 2, ZL), (q * (W1 + d) + w / 2, v + dv / 2, ZL + .55), .06))
     return g
@@ -120,7 +121,7 @@ LEAN = A(3.4, 3.2)                                         # 往上都往这根�
 TIP = .26                                                  # 往上三十米靠过去几成
 def stem(u, v, R, z1, seed, z0=LEDGE - .1):
     """一支大蜡柱：身上几道竖沟，半腰一两道凝住的蜡箍，顶上收成一片烛焰的尖。返回一圈圈的截面。"""
-    r = rng(seed); n = 12; a = np.arange(n) * 2 * math.pi / n; m = int(r.integers(4, 7)); ph = r.uniform(0, 6); fl = 1 - .16 * np.abs(np.sin(a * m / 2 + ph)) ** .8; tip = R * r.uniform(4.2, 6.5); zz = np.r_[np.linspace(z0, z1 - tip, 6), z1 - tip * np.array([.86, .72, .55, .36, .18, .06, .0])]; s = (zz - z0) / (z1 - z0); w = np.r_[np.ones(6), 1.10, 1.02, .82, .56, .30, .12, .02]; w[1:5] *= r.uniform(.93, 1.05, 4); X = []
+    r = rng(seed); n = 20; a = np.arange(n) * 2 * math.pi / n; m = int(r.integers(5, 9)); ph = r.uniform(0, 6); fl = 1.06 - .30 * np.abs(np.sin(a * m / 2 + ph)) ** 1.4; tip = R * r.uniform(4.2, 6.5); zz = np.r_[np.linspace(z0, z1 - tip, 6), z1 - tip * np.array([.86, .72, .55, .36, .18, .06, .0])]; s = (zz - z0) / (z1 - z0); w = np.r_[np.ones(6), 1.10, 1.02, .82, .56, .30, .12, .02]; w[1:5] *= r.uniform(.93, 1.05, 4); X = []
     for i, (z, q, e) in enumerate(zip(zz, s, w)): o = A(u, v) + (LEAN - A(u, v)) * TIP * ((z - z0) / 30); rr = R * e * (1 - .22 * q) * (fl * (1 - ss(5.5, 9, i)) + ss(5.5, 9, i)); sq = 1 - .45 * ss(6, 11, i); X.append(np.c_[o[0] + rr * np.cos(a), o[1] + rr * np.sin(a) * sq, np.full(n, z)])
     return np.array(X)
 

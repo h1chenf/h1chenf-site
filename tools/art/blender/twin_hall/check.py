@@ -1,5 +1,6 @@
 """出图前后的自检（docs/08 第 7.4 节里能量的那几条）。
 check.py                    查形状：打斗范围里有没有东西、有没有挡住人，数三角面；画面里有没有看见面的背面；悬空的碎块、里外朝反的面（约一分钟）
+check.py 清                 把悬空的蜡滴和冰棱删掉（tone.py 全 跑完会自己来一遍）
 check.py 图.png [另一张...]    查画面：各处多亮，和概念图并排印出来；大于 8.8 的占多少"""
 import collections, pickle, sys, numpy as np
 import plan as p
@@ -56,8 +57,8 @@ def islands(F, n):
     return connected_components(coo_matrix((np.ones(2 * len(F)), (np.r_[F[:, 0], F[:, 1]], np.r_[F[:, 1], F[:, 2]])), shape=(n, n)), directed=False)
 
 
-def floating(reach=.06, k=26):
-    """每一小块的点往四面八方打 6 厘米的短线，碰不到别的面就算悬空；整块埋在别的件肚子里的不算。镜像的两份只查一份，火苗不查。"""
+def floating(reach=.06, k=26, cut=False):
+    """每一小块的点往四面八方打 6 厘米的短线，碰不到别的面就算悬空；整块埋在别的件肚子里的不算。镜像的两份只查一份，火苗不查。cut：把悬空的蜡和冰棱删掉，存回 scene.pkl。"""
     import collections, tone
     from embreex import rtcore_scene as rs
     from embreex.mesh_construction import TriangleMesh
@@ -78,7 +79,18 @@ def floating(reach=.06, k=26):
             if not len(ix): break
             r = S.run(O[ix], np.tile(d * reach, (len(ix), 1)).astype(np.float32), output=1); ok = (r['geomID'] >= 0) & (r['tfar'] < left[ix]); w = ix[ok]; t = r['tfar'][ok]; other = lab[off[r['geomID'][ok]] + r['primID'][ok]] != C[w]; hit[C[w[other]]] = True; w, t = w[~other], t[~other]; O[w] += d * reach * (t[:, None] + .01); left[w] -= t + .01; live[:] = False; live[w] = True; live &= (left > 0) & ~hit[C]
     def buried(w): c = w.mean(0); return any(winding(W[F] - c) > .5 for W, F in mesh if len(F) and np.all(W.min(0) < c) and np.all(W.max(0) > c))
-    bad = [(n, x, w) for n, x, j, w in items if not hit[j] and not buried(w)]; print('悬空的碎块：', len(bad) or '没有', '/', len(items), flush=True)
+    gone = {j for n, x, j, w in items if not hit[j] and not buried(w)}; bad = [(n, x, w) for n, x, j, w in items if j in gone]
+    if cut:
+        at = 0; kill = {j for n, x, j, w in items if j in gone and x in ('蜡', '蜡近', '冰棱', '暗棱')}; print('删掉悬空的', len(kill), '块', flush=True)
+        for n, q in P.items():
+            for m, x in q.meshes:
+                if x in tone.AIR | {'火', '天', '银亮', '银细'} or not m.n: continue
+                V, Q_, T_, K = m.arrays(); l = lab[off[at]:off[at + 1]]; at += len(q.at or [None]); dead = np.isin(l, list(kill))
+                if not dead.any(): continue
+                T_, Q_ = T_[~dead[:len(T_)]], Q_[~dead[len(T_):len(T_) + len(Q_)]]; use = np.zeros(len(V), bool); use[T_.ravel()] = use[Q_.ravel()] = True; new = np.cumsum(use) - 1; warm = getattr(m, 'warm', None); m.V, m.Q, m.T, m.C, m.n = [V[use]], [new[Q_]], [new[T_]], [K[use]], int(use.sum())
+                if warm is not None and np.ndim(warm): m.warm = np.asarray(warm)[use]
+        pickle.dump(P, open(tone.OUT, 'wb'), 4); return
+    print('悬空的碎块：', len(bad) or '没有', '/', len(items), flush=True)
     for (n, x), c in collections.Counter((n, x) for n, x, _ in bad).most_common(): print('  ', n, x, c, '块', *['在 ' + ' '.join(f'{v:.1f}' for v in w.mean(0)) + ' 大小 ' + '×'.join(f'{v:.2f}' for v in np.ptp(w, axis=0)) for a_, b_, w in bad if (a_, b_) == (n, x)][:4])
 
 
@@ -107,7 +119,8 @@ def lightness(path):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) > 1:
+    if sys.argv[1:] == ['清']: floating(cut=True)
+    elif len(sys.argv) > 1:
         import os, kit as k
         L = [lightness(q) for q in [f'{k.WORK}/ref.png', *sys.argv[1:]]]; f = lambda a, b: ' '.join(f'{v:4.1f}' for v in np.percentile(a[b[1]:b[3], b[0]:b[2]], (10, 50, 90))); print('暗、中、亮（明度 0–10）：概念图 |', ' | '.join(os.path.basename(q) for q in sys.argv[1:]))
         for n, b in AREAS.items(): print(f'{n:\u3000<6}', ' | '.join(f(a, b) for a in L))

@@ -27,10 +27,11 @@ def post():
 # ---------- 尽头墙 ----------
 def bay():
     """一间盲拱：三层线脚、里头两朵并着的小焰和一只圆窗格、两边一根通上去的细柱。u 顺墙，v 往墙里，正面朝 -v。返回 (石, 暗)。"""
-    g, dk = M(), M(); w = 2.66; P = shrine.bow(w, AS, AT, .55, 0, 14, 5); g.put(k.grid(np.stack([np.c_[Q[:, 0], np.full(len(Q), v), Q[:, 1]] for d, v in ((.46, 0), (.46, -.10), (.38, -.17), (.28, -.16), (.22, -.04), (.20, .10), (.12, .06), (.05, .12), (.02, .30), (0, .62)) for Q in (f.shift(P, d),)], 1)[:, ::-1])); O = shrine.Open(f.shift(P, .45)); a = AW / 2 + .06; g.put(shrine.turn(f.pierced(-a, a, 0, AT + 2.2, O, 0, 4, 7))); g.put(k.grid(np.stack([np.stack([np.linspace(-a, a, 5), np.zeros(5), np.full(5, z)], -1) for z in np.linspace(AT + 2.1, 26.5, 8)], 0))); dk.put(shrine.turn(f.pane(w + .1, .4, AS, AT, 0, .60, 5, 8)))
+    g, dk = M(), M(); w = 2.66; P = shrine.bow(w, AS, AT, .55, 0, 14, 5); g.put(k.grid(np.stack([np.c_[Q[:, 0], np.full(len(Q), v), Q[:, 1]] for d, v in ((.46, 0), (.46, -.10), (.38, -.17), (.28, -.16), (.22, -.04), (.20, .10), (.12, .06), (.05, .12), (.02, .30), (0, .62)) for Q in (f.shift(P, d),)], 1)[:, ::-1])); O = shrine.Open(f.shift(P, .45)); a = AW / 2 + .06; g.put(shrine.turn(f.pierced(-a, a, 0, 26.5, O, 0, 4, 16))); dk.put(shrine.turn(f.pane(w + .1, .4, AS, AT, 0, .60, 5, 8)))
     for u in (-.62, .62): g.put(rim(resample(k.flame(1.12, 3.4, 9, (u, AS - 1.9)), .28), .055, .34, 5)); g.put(tube([(u, .40, .4), (u, .40, AS - 1.8)], .05, 5, up=(1, 0, 0)))
     g.put(tube([(0, .32, .4), (0, .32, AS + .9)], .07, 6, up=(1, 0, 0))); g.put(f.rose(.50, 0), lambda V: V + [0, .30, AS + 1.75]); g.put(box((-w / 2 - .3, -.12, .30), (w / 2 + .3, .6, .56), .04)); g.put(box((-a, -.30, 0), (a, .1, .34), .05))
-    g.put(f.shaft(.34, AT + 2.2, .15, 9, (AS,)), k.move((AW / 2, -.10, 0))); [g.put(f.shaft(.34, AS + .1, .075, 7), k.move((AW / 2 + q * .27, -.02, 0))) for q in (-1, 1)]; g.put(c.spike(.5, 1.2, .4), k.move((0, -.05, AT + .55))); return g, dk
+    G = resample(shrine.bow(w + 1.24, AS + .2, AT + 1.7, AS + .2, 0, 12, 2), .3); g.put(rim(G, .085, -.05, 6)); g.put(c.spike(.44, 1.3, .4), k.move((0, -.05, AT + 1.65)))
+    g.put(f.shaft(.34, 19.0, .15, 9, (AS,), cap=False), k.move((AW / 2, -.10, 0))); [g.put(f.shaft(.34, AS + .3, .075, 7), k.move((AW / 2 + q * .27, -.02, 0))) for q in (-1, 1)]; return g, dk
 
 
 def ring(n=NARCH):
