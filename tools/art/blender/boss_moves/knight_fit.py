@@ -1,5 +1,5 @@
-"""彩窗大盾白骑士：把 165 件灰模临时绑上关节摆姿势。台上坐标：x 往右（他默认朝右），y 往里，z 往上；他的左手（盾）在里侧，右手（枪）靠镜头。
-skin(姿势) → {件名: 顶点}，外加几个关节的位置。姿势是一个字典，见 REST。"""
+"""彩窗大盾白骑士：成品 165 件，一件跟一处关节，摆姿势用。台上坐标：x 往右（他默认朝右），y 往里，z 往上；他的左手（盾）在里侧，右手（枪）靠镜头。
+skin(姿势) → {件名: 顶点}，外加几个关节的位置；normals(姿势, 顶点) → 同一批点的法线。姿势是一个字典，见 REST。"""
 import numpy as np, json, where
 D = where.DATA + 'knight/'; M = dict(np.load(D + 'mesh.npz')); N = [str(x) for x in M['names']]; PART = [str(x) for x in M['part']]; MAT = [str(x) for x in M['mat']]
 J = {k: np.array(v, float) for k, v in json.load(open(D + '部件和关节.json'))['关节_米'].items()}; unit = lambda v: np.asarray(v, float) / max(np.linalg.norm(v), 1e-9)
@@ -27,7 +27,8 @@ def ik(S, T, a, b, pole, warn=''):
 ss = lambda e0, e1, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - e0) / (e1 - e0), 0, 1))
 def shield_R(n, up=(0, 0, 1)): n = unit(n); u = np.asarray(up, float); u = unit(u - n * (u @ n)); return np.stack([np.cross(-n, u), -n, u], 1)
 REST = dict(pel=(0, 0, 2.18), yaw=0, pit=0, rol=0, cy=None, cp=None, cr=0, hy=None, hp=0, RF=(-.05, -.36, .285, -8, 0), LF=(.05, .36, .285, 8, 0), RH=None, lance=(0, 0, 1), LH=None, sn=(1, 0, 0), su=(0, 0, 1), pr=(-.5, -.7, -.5), pl=(-.5, .6, -.6), kr=None, kl=None, drag=(0, 0, 0), free=False, ls=0.)
-def skin(P, warn=''):
+def skin(P, warn='', out=0.):
+    """out：每个点先顺着自己的法线往外挪多少米，normals 用。"""
     p = {**REST, **P}; O = {}; pel = np.asarray(p['pel'], float); Rp = E3(p['yaw'], p['pit'], p['rol']); Ap = Rp @ B0; cy = p['yaw'] if p['cy'] is None else p['cy']; cp = p['pit'] if p['cp'] is None else p['cp']; Rc = E3(cy, cp, p['cr']); Ac = Rc @ B0; Rh = E3(cy if p['hy'] is None else p['hy'], p['hp']); Ah = Rh @ B0
     W = pel + Ap @ (J['腰'] - J['胯中心']); tp = lambda x: pel + (x - J['胯中心']) @ Ap.T; tc = lambda x: W + (x - J['腰']) @ Ac.T; nk = tc(J['颈根']); th = lambda x: nk + (x - J['颈根']) @ Ah.T; T = {'pel': tp, 'ch': tc, 'hd': th}; K = {'胯': pel, '腰': W, '颈': nk, '头': th(J['头']), '尖': th(J['盔尖'])}
     yw = Rz((cy + p['yaw']) / 2)
@@ -44,7 +45,7 @@ def skin(P, warn=''):
     def bend(x, s, A, B, C, t0, t1, r=.13): u = unit(unit(B - A) + unit(C - B)); return mix(T[t0 + s](x), T[t1 + s](x), ss(-r, r, (x - B) @ u))
     drag = np.asarray(p['drag'], float); bk = yw @ np.array([-1., 0, 0]); r = np.random.default_rng(4); ph = r.uniform(0, 6.28, 6)
     for i, n in enumerate(N):
-        x = M[f'V{i}'].astype(float); q = PART[i]; s = n[-1] if n[-1] in 'RL' else ''; b = n[:-2] if s else n
+        x = M[f'V{i}'] + out * M[f'N{i}'].astype(float); q = PART[i]; s = n[-1] if n[-1] in 'RL' else ''; b = n[:-2] if s else n
         if q in ('右腿', '左腿'):
             s = 'R' if q == '右腿' else 'L'; k = b.split('_')[0]
             if b.startswith('黑衬'): O[n] = bend(x, s, J['胯_' + s], J['膝_' + s], J['踝_' + s], 'th', 'sn')
@@ -73,3 +74,6 @@ def skin(P, warn=''):
             d = np.clip((3.2 - x[:, 2]) / 3.2, 0, 1); hg = nk + (x - J['颈根']) @ (yw @ B0).T; sp = 1 - .30 * d; c0 = nk + bk * .25; lat = yw @ np.array([0, 1., 0]); o = (hg - c0) @ lat; hg = hg + np.outer(o * (sp - 1), lat); hg = hg + drag * (d ** 1.6)[:, None] + np.outer(.10 * d * np.sin(3.1 * x[:, 0] + ph[0] + 4 * d) + .06 * d * np.sin(7 * x[:, 0] + ph[1]), bk); lo = np.minimum(hg[:, 2] - .03 - .05 * (1 + np.sin(5 * x[:, 0] + ph[2])), 0); hg = hg - np.outer(lo * .8, bk) * 1.; hg[:, 2] = np.maximum(hg[:, 2], .03 + .05 * (1 + np.sin(5 * x[:, 0] + ph[2] + 6 * d)) * d); O[n] = mix(tc(x), hg, ss(.04, .34, d))
         else: O[n] = tc(x)
     K['T'] = T; return O, K
+def normals(P, O, e=.002):
+    """法线也过一遍同样的变形：点往外挪一点再摆一次，看它跑到哪边去了。"""
+    return {n: v / np.maximum(np.linalg.norm(v, axis=1), 1e-9)[:, None] for n, v in ((n, q - O[n]) for n, q in skin(P, out=e)[0].items())}

@@ -19,7 +19,7 @@ class Shore(Shot):
         c = s.cx; S.world((.62, .66, .72), .30 * k); S.area((c + 7, 6, 4.), (c, 0, 1.2), 1500 * k, 2.6, (1., .90, .74)); S.area((c - 6, 6, 5), (c, 0, 1.4), 700 * k, 3., (.80, .88, 1.)); S.area((c - 4, -8, 6.5), (c, 0, 1.2), 850 * k, 3.6, (.95, .97, 1.)); S.area((c + 5, -7, 2.), (c, 0, 1.), 120 * k, 3., (1., .9, .8))
 def _tx(s, k, base, n=None, **a): return s.mat(k, tex=HB + base, nor=HB + n if n else None, **a)
 VEL = {'穿': (8.5, 0, 0), '刺': (5., 0, 0), '砍': (2.6, 0, 0), '斜砍': (2.2, 0, 0), '撩': (1.6, 0, .6), '踉跄': (-2.4, 0, 0)}      # 单张图里这个姿势正往哪冲（米每秒），火往反方向甩
-ON = {'左臂': ('左护肩', '左上臂', '左前臂'), '右肘': ('右肘', '右上臂', '右前臂'), '兜帽': ('兜帽',), '披风': ('披风左',)}      # 哪处的火靠哪几块壳撑着，壳没了火也没了
+ON = {'左臂': ('左护肩', '左上臂', '左前臂'), '右肘': ('右肘', '右上臂', '右前臂'), '兜帽': ('兜帽',), '披风': ('披风左',), '长衣': ('左侧摆', '后摆左', '左前摆')}      # 哪处的火靠哪几块壳撑着，壳没了火也没了
 def hid(s, n, at=(0, 0, 0), mirror=False, off=(), only=None, sword=True, ring=True, k=1., fire=1., hist=None, t=2.5, **kw):
     """off：不在身上的壳；only='影' 只剩黑影，'壳' 只剩空壳。fire 火多大（0 不烧）；hist = (每根骨头在哪, 朝哪)，最近 150 格，不写就当他摆着这个姿势往前冲；t 第几秒。"""
     d = npz('hidden'); P = list(d['pieces']); mv = lambda V: s.move(V, at, mirror, k=k, **kw); bod = {'黑影身子'}; line = [i for i, q in enumerate(P) if q.startswith('缝线')]
@@ -31,7 +31,7 @@ def hid(s, n, at=(0, 0, 0), mirror=False, off=(), only=None, sword=True, ring=Tr
     if sword: o.append(s.add('隐剑', mv(d[n + '_S']), d['ST'], _tx(s, '隐剑', '剑_底色.jpg', '剑_法线.jpg', rough=.35, spec=.5, val=1.2), d['SUV'], mirror))
     if ring: o.append(s.add('隐环', mv(d[n + '_W']), d['RT'], _tx(s, '隐环', '线环_底色.jpg', '线环_法线.jpg', rough=.5), d['RUV'], mirror))
     if fire:
-        gone = lambda g: only == '影' or any(q.startswith(a) for q in off for a in ON[g]); w = {g: 0. if g != '剑' and gone(g) else fire * (g != '剑' or .45 * sword) for g in ('左臂', '右肘', '兜帽', '剑', '披风')}      # 剑上的火收短一点，不然一挥就像举着面旗
+        gone = lambda g: only == '影' or any(q.startswith(a) for q in off for a in ON[g]); w = {g: 0. if g != '剑' and gone(g) else fire * (g != '剑' or .45 * sword) for g in (*ON, '剑')}      # 剑上的火收短一点，不然一挥就像举着面旗
         if hist is None: age = np.arange(150, -1, -1)[:, None, None] / 60; hist = d[n + '_H'][None] - np.array(VEL.get(n, (0, 0, 0))) * .35 * (1 - np.exp(-age / .35)), np.repeat(d[n + '_R'][None], 151, 0)
         s.burn.append((*hist, mv, w, t))
     s.last = mv(d[n + '_p']); return o

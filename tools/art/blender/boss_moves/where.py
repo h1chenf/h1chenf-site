@@ -21,7 +21,9 @@ ENGINES = _dir("TAPER_ENGINES", os.path.dirname(HERE))
 ANIM = ENGINES + "anim"                    # 主角：body3.py
 TAILOR = ENGINES + "boss_tailor"           # 裁缝、双影：engine.py、moves_dance.py、moves_flow1.py
 TWIN = ENGINES + "boss_twin"               # 双影：drape.py（布不会被腿戳穿）
-EAVE = ENGINES + "boss2/anim"              # 垂蜡檐羽：engine.py
+EAVE = ENGINES + "boss2/anim"              # 垂蜡檐羽：engine.py，下面两个是它认的变量名
+os.environ.setdefault("BOSS2_RIG", DATA + "eave/rig/rig.npz")
+os.environ.setdefault("BOSS2_LANCE", DATA + "eave/pack/长枪.npz")
 HIDDEN = ENGINES + "boss_hidden"           # 满壳的自己：rig.py、stage.py
 SHORE = os.environ.get("TAPER_SHORE", DATA + "hidden/白岸.png")
 HALL = os.environ.get("TAPER_HALL", DATA + "hall/白蜡双拱大殿_轻量.json")

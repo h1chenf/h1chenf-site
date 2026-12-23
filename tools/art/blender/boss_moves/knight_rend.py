@@ -1,6 +1,6 @@
 """分镜里放彩窗大盾白骑士：Shot.knight() 摆他，Shot.window()/spear() 单独摆窗和枪，cast() 把窗上的彩光照着光源投到地上、墙上，shaft() 光柱。场地借双拱大殿的暗场。"""
 import sys, numpy as np
-from PIL import Image, ImageFilter, ImageDraw
+from PIL import Image, ImageFilter, ImageDraw, ImageEnhance
 from rend import Shot, S, B, vc, vcmat, npz
 from twin_rend import Hall, flip
 from knight_fit import *
@@ -8,27 +8,29 @@ from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_
 from scipy.spatial import ConvexHull
 import bpy
 IX = {n: i for i, n in enumerate(N)}; PANES = [n[3:] for n in N if n.startswith('玻璃_')]; SG = J['握把_L']
-PAL = np.array([(132, 164, 224), (158, 188, 236), (190, 210, 244), (216, 228, 246), (178, 176, 222)]) / 255.; GOLD = np.array([252, 208, 132]) / 255.; WARMW = np.array([255, 240, 212]) / 255.
-_c = {}
+TEX = D + 'tex/'; _c, _t = {}, {}
+def shards(F, n):
+    """一格里互不相连的小片：每个点属于第几片。"""
+    return connected_components(coo_matrix((np.ones(len(F) * 2), (np.r_[F[:, 0], F[:, 1]], np.r_[F[:, 1], F[:, 2]])), shape=(n, n)), directed=False)
 def petals():
-    """每格每小片玻璃的颜色（按原图：冷蓝白为主，花心一点暖金）。"""
+    """每格的玻璃：点、面、每个点的颜色（贴图上它那一小片的平均色，提亮一点当透过来的光）。"""
     if _c: return _c
-    g = np.random.default_rng(6)
+    A = np.asarray(Image.open(TEX + '彩窗_底色.png').convert('RGB'), 'f4') / 255; h, w = A.shape[:2]
     for n in PANES:
-        V, F = M[f"V{IX['玻璃_' + n]}"], M[f"F{IX['玻璃_' + n]}"]; k, lab = connected_components(coo_matrix((np.ones(len(F) * 2), (np.r_[F[:, 0], F[:, 1]], np.r_[F[:, 1], F[:, 2]])), shape=(len(V),) * 2), directed=False); c = V.mean(0); sz = np.array([np.ptp(V[lab == j], 0).max() for j in range(k)]); col = np.zeros((k, 3)); md = np.median(sz)
-        for j in range(k): u = g.random(); col[j] = GOLD if u < .10 and sz[j] < md else WARMW if u < .17 else PAL[g.choice(5, p=[.24, .28, .22, .12, .14])] * g.uniform(.86, 1.06)
-        _c[n] = (V, F, np.clip(col[lab], 0, 1))
+        i = IX['玻璃_' + n]; V, F, u = M[f'V{i}'], M[f'F{i}'], M[f'U{i}'].mean(1); k, lab = shards(F, len(V)); c = A[((1 - u[:, 1]) * h).astype(int).clip(0, h - 1), (u[:, 0] * w).astype(int).clip(0, w - 1)]; f = lab[F[:, 0]]
+        col = np.stack([np.bincount(f, c[:, q], k) for q in range(3)], 1) / np.maximum(np.bincount(f, minlength=k), 1)[:, None]; _c[n] = (V, F, np.clip(col * 1.22, 0, 1)[lab])
     return _c
-PX = 460; TX0, TZ0, TW_, TH_ = .29, -.06, 1.08, 4.36; _t = {}
+PX = 460; TX0, TZ0, TW_, TH_ = .29, -.06, 1.08, 4.36
 def tex():
-    """整扇窗正面摊平：颜色、哪一格（1 起）、窗框的影子。"""
+    """整扇窗正面摊平：透过来的光什么颜色（成品那张光斑）、哪一格（1 起）、窗框的影子。"""
     if _t: return _t['rgb'], _t['id'], _t['fr']
-    q = 2; W, H = int(TW_ * PX * q), int(TH_ * PX * q); A = Image.new('RGB', (W, H)); I = Image.new('L', (W, H)); R = Image.new('L', (W, H)); da, di, dr = ImageDraw.Draw(A), ImageDraw.Draw(I), ImageDraw.Draw(R); uv = lambda V: np.stack([(V[:, 0] - TX0) * PX * q, (TZ0 + TH_ - V[:, 2]) * PX * q], 1)
+    q = 2; W, H = int(TW_ * PX * q), int(TH_ * PX * q); I = Image.new('L', (W, H)); R = Image.new('L', (W, H)); di, dr = ImageDraw.Draw(I), ImageDraw.Draw(R); uv = lambda V: np.stack([(V[:, 0] - TX0) * PX * q, (TZ0 + TH_ - V[:, 2]) * PX * q], 1)
     for n in N:
         if n in ('盾框', '花窗格') or n.startswith('窗芯_'): U = uv(M[f'V{IX[n]}']); [dr.polygon([tuple(p) for p in U[t]], fill=255) for t in M[f'F{IX[n]}']]
-    for k, (n, (V, F, C)) in enumerate(petals().items()):
-        U = uv(V); [(da.polygon([tuple(p) for p in U[t]], fill=tuple(int(v * 255) for v in C[t[0]])), di.polygon([tuple(p) for p in U[t]], fill=k + 1)) for t in F]
-    _t['rgb'] = np.asarray(A.resize((W // q, H // q), Image.BOX)); _t['id'] = np.asarray(I.resize((W // q, H // q), Image.NEAREST)); _t['fr'] = np.asarray(R.resize((W // q, H // q), Image.BOX)); return tex()
+    for k, (n, (V, F, C)) in enumerate(petals().items()): U = uv(V); [di.polygon([tuple(p) for p in U[t]], fill=k + 1) for t in F]
+    G = Image.open(D + '彩窗_光斑.png').convert('RGB'); y = np.flatnonzero(np.asarray(G).max((1, 2)) > 15); G = ImageEnhance.Color(G.crop((0, y[0], G.width, y[-1] + 1)).point(lambda v: int(255 * (v / 255) ** 1.4))).enhance(1.8); P = np.concatenate([v[0] for v in petals().values()]); a, b = uv(P[[P[:, 0].argmin(), P[:, 2].argmax()]])[[0, 1], [0, 1]], uv(P[[P[:, 0].argmax(), P[:, 2].argmin()]])[[0, 1], [0, 1]]      # 光斑正好盖住全部玻璃；颜色压深一点，不然照到地上一片白
+    a, b = (np.round(v / q).astype(int) for v in (a, b)); A = Image.new('RGB', (W // q, H // q)); A.paste(G.resize(tuple(int(v) for v in b - a), Image.LANCZOS), tuple(int(v) for v in a))
+    _t['rgb'] = np.asarray(A); _t['id'] = np.asarray(I.resize((W // q, H // q), Image.NEAREST)); _t['fr'] = np.asarray(R.resize((W // q, H // q), Image.BOX)); return tex()
 def hull(n): V = petals()[n][0]; return V[ConvexHull(V[:, [0, 2]]).vertices]
 def hole_mask():
     if 'hole' in _t: return _t['hole']
@@ -42,36 +44,30 @@ class Win:
     def pane(w, n): return w.at(petals()[n][0].mean(0))
     @staticmethod
     def tip(P, n=(1, 0, 0), u=(0, 0, 1)): R = shield_R(n, u); return Win(np.asarray(P, float) - (np.array([.83, SG[1], -.02]) - SG) @ R.T, n, u)      # 窗尖顶在 P 上
-MC = dict(plate=((.74, .74, .73), .36, .25), silver=((.56, .58, .61), .34, .65), cloth=((.70, .69, .67), .88, 0.), dark=((.022, .023, .026), .6, 0.))
-def kmat(s, k):
-    if 'k' + k in s.m: return s.m['k' + k]
-    c, r, m = MC[k]; a = s.mat('k' + k, col=c, rough=r, metal=m, spec=.4); T = a.node_tree; b = T.nodes['Principled BSDF']; L = T.links.new
-    ao = T.nodes.new('ShaderNodeAmbientOcclusion'); ao.samples = 4; ao.inputs['Distance'].default_value = .22; no = T.nodes.new('ShaderNodeTexNoise'); no.inputs['Scale'].default_value = 5.; no.inputs['Detail'].default_value = 8.; g = T.nodes.new('ShaderNodeNewGeometry'); L(g.outputs['Position'], no.inputs['Vector'])
-    f = T.nodes.new('ShaderNodeMath'); f.operation = 'MULTIPLY_ADD'; L(no.outputs[0], f.inputs[0]); f.inputs[1].default_value = .7; f.inputs[2].default_value = .62; p = T.nodes.new('ShaderNodeMath'); p.operation = 'POWER'; L(ao.outputs['AO'], p.inputs[0]); p.inputs[1].default_value = 1.35; x = T.nodes.new('ShaderNodeMath'); x.operation = 'MULTIPLY'; L(p.outputs[0], x.inputs[0]); L(f.outputs[0], x.inputs[1]); mx = T.nodes.new('ShaderNodeVectorMath'); mx.operation = 'SCALE'; mx.inputs[0].default_value = c; L(x.outputs[0], mx.inputs['Scale']); L(mx.outputs[0], b.inputs['Base Color'])
-    if k == 'cloth': b.inputs['Subsurface Weight'].default_value = 0.; return a
-    return a
+def kmat(s): f = TEX + '白骑士_'; return s.mat('骑士', tex=f + '底色.jpg', nor=f + '法线.jpg', orm=f + '遮挡粗糙金属.jpg', ao=1.4, spec=.5)
 def gmat(s, es=2.2, clear=.42):
+    """玻璃：自己发一点光，也透得过去；点上的颜色 Col 用来把某一格调暗。"""
     if '玻璃' in s.m: return s.m['玻璃']
-    m = bpy.data.materials.new('玻璃'); m.use_nodes = True; T = m.node_tree; T.nodes.clear(); L = T.links.new; v = T.nodes.new('ShaderNodeVertexColor'); v.layer_name = 'Col'; e = T.nodes.new('ShaderNodeEmission'); e.inputs[1].default_value = es; L(v.outputs[0], e.inputs[0]); t = T.nodes.new('ShaderNodeBsdfTransparent'); L(v.outputs[0], t.inputs[0]); gl = T.nodes.new('ShaderNodeBsdfGlossy'); gl.inputs['Roughness'].default_value = .12; a = T.nodes.new('ShaderNodeMixShader'); a.inputs[0].default_value = clear; L(e.outputs[0], a.inputs[1]); L(t.outputs[0], a.inputs[2]); b = T.nodes.new('ShaderNodeMixShader'); b.inputs[0].default_value = .06; L(a.outputs[0], b.inputs[1]); L(gl.outputs[0], b.inputs[2]); o = T.nodes.new('ShaderNodeOutputMaterial'); L(b.outputs[0], o.inputs[0]); s.m['玻璃'] = m; return m
-def parts(s, O, at, mirror, skip=(), es=2.2, dark=(), **k):
-    by = {}
-    for n, V in O.items():
-        if n in skip or n.startswith('玻璃_'): continue
-        by.setdefault(MAT[IX[n]], []).append(n)
-    for m, L in by.items():
-        V = np.concatenate([O[n] for n in L]); c = np.cumsum([0] + [len(O[n]) for n in L]); F = np.concatenate([M[f'F{IX[n]}'] + c[i] for i, n in enumerate(L)]); s.add('骑' + m, s.move(V, at, mirror, **k), F, kmat(s, m), None, mirror)
-    G = [n for n in O if n.startswith('玻璃_') and n not in skip]
-    if G: V = np.concatenate([O[n] for n in G]); c = np.cumsum([0] + [len(O[n]) for n in G]); F = np.concatenate([M[f'F{IX[n]}'] + c[i] for i, n in enumerate(G)]); C = np.concatenate([petals()[n[3:]][2] ** 1.6 * (.05 if n[3:] in dark else 1.) for n in G]); o = s.add('玻璃', s.move(V, at, mirror, **k), F, gmat(s, es), None, mirror); vc(o, np.c_[C, np.ones(len(C))]); o.visible_shadow = False
+    m = bpy.data.materials.new('玻璃'); m.use_nodes = True; T = m.node_tree; T.nodes.clear(); L = T.links.new; new = T.nodes.new; im = new('ShaderNodeTexImage'); im.image = bpy.data.images.load(TEX + '彩窗_底色.png', check_existing=True); h = new('ShaderNodeHueSaturation'); h.inputs['Saturation'].default_value = 1.35; h.inputs['Value'].default_value = 1.7; L(im.outputs[0], h.inputs['Color']); v = new('ShaderNodeVertexColor'); v.layer_name = 'Col'; x = new('ShaderNodeVectorMath'); x.operation = 'MULTIPLY'; L(h.outputs[0], x.inputs[0]); L(v.outputs[0], x.inputs[1])
+    e = new('ShaderNodeEmission'); e.inputs[1].default_value = es; L(x.outputs[0], e.inputs[0]); t = new('ShaderNodeBsdfTransparent'); L(x.outputs[0], t.inputs[0]); gl = new('ShaderNodeBsdfGlossy'); gl.inputs['Roughness'].default_value = .12; a = new('ShaderNodeMixShader'); a.inputs[0].default_value = clear; L(e.outputs[0], a.inputs[1]); L(t.outputs[0], a.inputs[2]); b = new('ShaderNodeMixShader'); b.inputs[0].default_value = .06; L(a.outputs[0], b.inputs[1]); L(gl.outputs[0], b.inputs[2]); o = new('ShaderNodeOutputMaterial'); L(b.outputs[0], o.inputs[0]); s.m['玻璃'] = m; return m
+def parts(s, O, Nn, at, mirror, skip=(), es=2.2, dark=(), **k):
+    """O、Nn：件名 → 摆好的点、法线。玻璃单独一个物体，别的并成一个。"""
+    cat = lambda A, L: np.concatenate([A[n] for n in L]); mv = lambda V: s.move(V, at, mirror, **k)
+    for glass in (False, True):
+        L = [n for n in O if n not in skip and n.startswith('玻璃_') == glass]
+        if not L: continue
+        c = np.cumsum([0] + [len(O[n]) for n in L]); F = np.concatenate([M[f'F{IX[n]}'] + c[i] for i, n in enumerate(L)]); U = np.concatenate([M[f'U{IX[n]}'] for n in L]); o = s.add('玻璃' if glass else '骑士', mv(cat(O, L)), F, gmat(s, es) if glass else kmat(s), U, mirror, vn=mv(cat(Nn, L)) - mv(np.zeros((1, 3))))
+        if glass: vc(o, np.repeat([[.03 if n[3:] in dark else 1.] * 3 + [1.] for n in L], np.diff(c), 0)); o.visible_shadow = False
 def gone(off): return [f'{a}_{n}' for n in off for a in ('玻璃', '窗芯')]
 WIN = [n for n in N if PART[IX[n]] == '盾']
 def knight(s, P, at=(0, 0, 0), mirror=False, lance=True, shield=True, off=(), dark=(), es=2.2, warn='', **k):
-    O, K = skin(P, warn); s.K = K; O['骑枪'] = O['骑枪'] + K['RwR'][:, 2] * P.get('ls', 0.); sk = gone(off) + ([] if lance else ['骑枪']) + ([] if shield else WIN); parts(s, O, at, mirror, sk, es, dark, **k); mv = lambda x: s.move(np.asarray(x, float)[None], at, mirror, **k)[0]; T = K['T']; s.tipw = mv(T['hnR'](np.array([[-.7476, -.3123, 4.38 + P.get('ls', 0.)]]))[0]); s.butt = mv(T['hnR'](np.array([[-.7476, -.3123, -.02 + P.get('ls', 0.)]]))[0]); s.kp = {q: mv(v) for q, v in K.items() if np.shape(v) == (3,)}
+    O, K = skin(P, warn); Nn = normals(P, O); s.K = K; O['骑枪'] = O['骑枪'] + K['RwR'][:, 2] * P.get('ls', 0.); sk = gone(off) + ([] if lance else ['骑枪']) + ([] if shield else WIN); parts(s, O, Nn, at, mirror, sk, es, dark, **k); mv = lambda x: s.move(np.asarray(x, float)[None], at, mirror, **k)[0]; T = K['T']; s.tipw = mv(T['hnR'](np.array([[-.7476, -.3123, 4.38 + P.get('ls', 0.)]]))[0]); s.butt = mv(T['hnR'](np.array([[-.7476, -.3123, -.02 + P.get('ls', 0.)]]))[0]); s.kp = {q: mv(v) for q, v in K.items() if np.shape(v) == (3,)}
     if shield: w = Win(K['手L'], P['sn'], P.get('su', (0, 0, 1))); Y = Rz(k.get('yaw', 0.)); w.G = Y @ w.G + np.asarray(at, float); w.R = Y @ w.R; w.n = Y @ w.n; assert not mirror; s.win = w
     return K
-def window(s, w, off=(), dark=(), es=2.2): parts(s, {n: w.at(M[f'V{IX[n]}']) for n in WIN}, (0, 0, 0), False, gone(off), es, dark); s.win = w
+def window(s, w, off=(), dark=(), es=2.2): parts(s, {n: w.at(M[f'V{IX[n]}']) for n in WIN}, {n: M[f'N{IX[n]}'] @ w.R.T for n in WIN}, (0, 0, 0), False, gone(off), es, dark); s.win = w
 def spear(s, tip, d):
     """单独一杆枪：枪尖在 tip，枪尖朝 d。"""
-    d = unit(d); R = swing([0, 0, 1], d); V = M[f"V{IX['骑枪']}"].astype(float); g = J['握把_R']; s.add('骑枪', np.asarray(tip, float) + (V - [g[0], g[1], 4.38]) @ R.T, M[f"F{IX['骑枪']}"], kmat(s, 'silver'))
+    d = unit(d); R = swing([0, 0, 1], d); i = IX['骑枪']; g = J['握把_R']; s.add('骑枪', np.asarray(tip, float) + (M[f'V{i}'] - np.array([g[0], g[1], 4.38])) @ R.T, M[f'F{i}'], kmat(s), M[f'U{i}'], vn=M[f'N{i}'] @ R.T)
 Shot.knight, Shot.window, Shot.spear = knight, window, spear
 def rays(s, plane='floor', yw=8.5):
     y, x = np.mgrid[0:s.H, 0:s.W].astype('f4'); x = x + .5; y = y + .5; cxp = s.W / 2 - s.cx * s.ppm
@@ -107,9 +103,9 @@ def glow(c, p, r, col=(214, 228, 255), a=.7, sq=1.):
     y, x = np.mgrid[0:c.H, 0:c.W]; d = np.hypot(x - p[0], (y - p[1]) / sq) / r; m = np.clip(np.exp(-d * d * 2.2) * 255 * a, 0, 255).astype('u1'); G = Image.new('RGBA', c.im.size, (*col, 0)); G.putalpha(Image.fromarray(m)); c.im.alpha_composite(G); return c
 def bits(s, w, n, v=(2., 0, .3), k=1., seed=2, dt=.5, grav=.5):
     """碎掉的那格：小片玻璃按 v 飞出去。"""
-    V, F, C = petals()[n]; g = np.random.default_rng(seed); m, lab = connected_components(coo_matrix((np.ones(len(F) * 2), (np.r_[F[:, 0], F[:, 1]], np.r_[F[:, 1], F[:, 2]])), shape=(len(V),) * 2), directed=False); X = w.at(V); v = np.asarray(v, float); O = X.copy(); cc = X.mean(0)
+    V, F, _ = petals()[n]; g = np.random.default_rng(seed); m, lab = shards(F, len(V)); X = w.at(V); v = np.asarray(v, float); O = X.copy(); cc = X.mean(0)
     for j in range(m): q = lab == j; c = X[q].mean(0); t = dt * g.uniform(.25, 1.25); R = ex(g.normal(0, 1, 3) * 2.2); O[q] = c + (X[q] - c) @ R.T * k + v * t + (c - cc) * 2.4 * t + g.normal(0, .12, 3) - [0, 0, grav * t * t]
-    O[:, 2] = np.maximum(O[:, 2], .02); o = s.add('碎玻璃', O, F, gmat(s)); vc(o, np.c_[C ** 1.4, np.ones(len(C))]); return O
+    O[:, 2] = np.maximum(O[:, 2], .02); o = s.add('碎玻璃', O, F, gmat(s), M[f"U{IX['玻璃_' + n]}"]); vc(o, np.ones((len(V), 4))); return O
 def lit(s, k=1., warm=1., key=1.):
     c = s.cx; S.world((.46, .53, .66), .17 * k); S.area((c + 5.5, 5., 3.6), (c, 0, 1.8), 760 * k * warm, 1.8, (1., .74, .47)); S.area((c - 6., 5.5, 6.), (c, 0, 2.2), 900 * k, 2.6, (.72, .83, 1.)); S.area((c - 3, -7.5, 7), (c, 0, 1.8), 520 * k * key, 3., (.82, .90, 1.)); S.area((c + 6, -6, 2.), (c, 0, 1.6), 110 * k, 2., (1., .78, .54))
 

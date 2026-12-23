@@ -40,8 +40,8 @@ def mesh(name, V, F, mat=None, uv=None, smooth=True, mi=None, mats=None, vn=None
     for m in (mats or ([mat] if mat else [])): me.materials.append(m)
     return link(bpy.data.objects.new(name, me))
 
-def mat(name, col=(.5,.5,.5), rough=.6, metal=0., spec=.4, emit=None, es=1., alpha=1., tex=None, nor=None, emi=None, orm=None, sat=1., val=1., nstr=1.):
-    """tex 底色、nor 法线、emi 自发光、orm 遮挡粗糙金属（红绿蓝），都是图的路径。"""
+def mat(name, col=(.5,.5,.5), rough=.6, metal=0., spec=.4, emit=None, es=1., alpha=1., tex=None, nor=None, emi=None, orm=None, ao=0., sat=1., val=1., nstr=1.):
+    """tex 底色、nor 法线、emi 自发光、orm 遮挡粗糙金属（红绿蓝），都是图的路径。ao：遮挡往底色里压多重，0 是不压。"""
     m = bpy.data.materials.new(name); m.use_nodes = True; T = m.node_tree; b = T.nodes['Principled BSDF']; L = T.links.new
     b.inputs['Base Color'].default_value = (*col, 1); b.inputs['Roughness'].default_value = rough; b.inputs['Metallic'].default_value = metal; b.inputs['Specular IOR Level'].default_value = spec; b.inputs['Alpha'].default_value = alpha
     if emit is not None: b.inputs['Emission Color'].default_value = (*emit, 1); b.inputs['Emission Strength'].default_value = es
@@ -51,6 +51,7 @@ def mat(name, col=(.5,.5,.5), rough=.6, metal=0., spec=.4, emit=None, es=1., alp
         n = T.nodes.new('ShaderNodeTexImage'); n.image = bpy.data.images.load(nor, check_existing=True); n.image.colorspace_settings.name = 'Non-Color'; q = T.nodes.new('ShaderNodeNormalMap'); q.inputs['Strength'].default_value = nstr; L(n.outputs[0], q.inputs['Color']); L(q.outputs[0], b.inputs['Normal'])
     if orm:
         n = T.nodes.new('ShaderNodeTexImage'); n.image = bpy.data.images.load(orm, check_existing=True); n.image.colorspace_settings.name = 'Non-Color'; q = T.nodes.new('ShaderNodeSeparateColor'); L(n.outputs[0], q.inputs[0]); L(q.outputs[1], b.inputs['Roughness']); L(q.outputs[2], b.inputs['Metallic'])
+        if tex and ao: k = T.nodes.new('ShaderNodeMath'); k.operation = 'POWER'; L(q.outputs[0], k.inputs[0]); k.inputs[1].default_value = ao; v = T.nodes.new('ShaderNodeVectorMath'); v.operation = 'SCALE'; L(h.outputs[0], v.inputs[0]); L(k.outputs[0], v.inputs['Scale']); L(v.outputs[0], b.inputs['Base Color'])
     if emi: n = T.nodes.new('ShaderNodeTexImage'); n.image = bpy.data.images.load(emi, check_existing=True); L(n.outputs[0], b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = es
     return m
 

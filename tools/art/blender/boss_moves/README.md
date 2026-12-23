@@ -49,7 +49,7 @@ $py anim_xhai.py clip 47 48         #    试一张带光带特效的：第 47 �
 | `tstage.py` `gown.py` | 裁缝的戏台、十四件裙子 |
 | `bell.py` | 檐羽的大钟房 |
 | `hall.py` `twin_rig.py` `twin_rend.py` | 白蜡双拱大殿；双影两个人的骨架、布、贴图，姿势照裁缝的尺寸写，换成各人的身材 |
-| `knight_mesh.py` `knight_fit.py` `knight_rend.py` | 骑士 165 件灰模、临时关节、彩窗投下来的光 |
+| `knight_mesh.py` `knight_fit.py` `knight_rend.py` | 从骑士成品里取 165 件的点、法线、贴图；一件跟一处关节摆姿势；彩窗投下来的光 |
 | `hid_rend.py` | 白岸、掉壳、线环、新月剑气 `moon()`、掀起来的海 `swell()`；会动的海在 `anim_xhai.py` 的 `sea()` |
 | `anim_hero.py` `anim_*.py` | 会动的样片 |
 | `page/` | 那一页的源文件（图和片子不进仓库） |
@@ -66,7 +66,14 @@ $py anim_xhai.py clip 47 48         #    试一张带光带特效的：第 47 �
 | `boss_twin/` | 双影的布 | `claude/project-thread-vvhipu` |
 | `boss_hidden/` | 满壳的自己 | `claude/project-thread-jbgcjp` |
 
-`TAPER_ASSETS` 里要有 `tailor/ eave/ twin/ knight/ hidden/ hall/ stage/`，素材包解开就是这个样子。
+`TAPER_ASSETS` 里要有下面这些，都从项目文件 `art-tools/` 里来：
+
+| `TAPER_ASSETS` 里 | 从哪来 |
+|---|---|
+| `tailor/` `eave/` `hall/` `stage/` `bell_raw.png` | `boss-moves-storyboard_12-23/素材包.zip`，解开就是 |
+| `twin/` | `boss-twin/成品_12-23/` 整个拷来，再跑 `twin_rig.py unpack` |
+| `knight/` | `boss-knight/成品_12-23/` 整个拷来，再跑 `knight_mesh.py` |
+| `hidden/` | `boss-hidden/绑骨/` 整个拷来 |
 
 ## 坑
 
@@ -76,4 +83,5 @@ $py anim_xhai.py clip 47 48         #    试一张带光带特效的：第 47 �
 - 双影要对上的地方（她踩着他的手、他抓着她的脚踝），`anim_wtoss.py her` 会一遍遍量差多少再挪胯，手上的剑要把挪的那点扣回来，不然剑会扎进地里半米。
 - 两把刀交在哪，先用 `anim_xhai.py reach` 量，再改站位，别靠眼睛估。
 - 半径、模糊这些数传给 Pillow 前先转成普通小数，numpy 的数会让高斯模糊报错，一整段就断在半路。
-- 骑士用的还是没贴图的灰模，成品来了要照 `twin_rig.py` 那样换。
+- 骑士的布是 `knight_fit.py` 里按公式摆的，没有真算。做正式动作要改用他自己的骨架和布（`boss_window/` 的 `pose.py`、`sway.py`），编完拿 `poke.py` 数腿有没有戳出来。
+- 满壳的自己：新骨架一定要配同一版的 `boss_hidden/` 代码，长衣谁压着谁、下摆贴地都是代码里算的。

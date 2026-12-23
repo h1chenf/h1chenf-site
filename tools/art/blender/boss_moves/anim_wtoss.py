@@ -42,8 +42,8 @@ class Path:
     def low(s, t): return s.end - 180 + (TILT + 180 - s.end) * sm(T_CATCH, T_CATCH + 10, t)      # 抡的时候头往下压
     def out(s, t): return rzv(theta(t), np.array([np.cos(np.radians(s.low(t))), 0, -np.sin(np.radians(s.low(t)))]))
     def __call__(s, t):
-        if t < 50: k = (t - T_UP) / 36.; return np.array([herm(t, T_UP, 50, -1.93, s.x - .62, .10, .06), 0, 4.12 + 1.24 * (1 - ((t - 42) / 28.) ** 2)])
-        if t < T_DIVE: u = (t - 50) / 18.; return np.array([s.x - .62 * (1 - u) ** 1.7, 0, 5.26 + (Z_DIVE - 5.26) * u ** 1.9])
+        if t < 50: k = (t - T_UP) / 36.; return np.array([herm(t, T_UP, 50, -1.93, s.x - .62, .10, .06), 0, 4.12 + .74 * (1 - ((t - 42) / 28.) ** 2)])      # 最高的时候整个人还在画面里
+        if t < T_DIVE: u = (t - 50) / 18.; return np.array([s.x - .62 * (1 - u) ** 1.7, 0, 4.80 + (Z_DIVE - 4.80) * u ** 1.9])
         if t < 73: return np.array([s.x, 0, Z_DIVE - .10 * np.sin(np.pi * .5 * (t - T_DIVE) / 5.)])
         if t < T_CATCH: a, b = np.radians(s.fall(t)); g = np.array([s.x - T.TIP * np.sin(a), 0, T.TIP * np.cos(a) - .27]); return g + REACH * np.array([np.cos(b), 0, np.sin(b)])
         h = s.hold(t) + LEGS * s.out(t); u = sm(127, 152, t); r = rzv(-theta(t), h - PV); return rzv(theta(t), np.array([r[0] + (.83 - r[0]) * u, r[1] * (1 - u), r[2] + (T.high('女', 1.62) - r[2]) * u])) + PV
