@@ -1,5 +1,5 @@
 """把各件摆进 Blender 出图。
-用法：view.py 名字 [宽=1344] [采样=24] [镜=正|x,y,z,看x,看y,看z,焦距] [裁=左,上,右,下] [人=-3.1] [对手=2.6] [火=1]     存 WORK/t/名字.png"""
+用法：view.py 名字 [宽=1344] [采样=24] [镜=正|x,y,z,看x,看y,看z,焦距] [裁=左,上,右,下] [人=-3.1] [火=1]     存 WORK/t/名字.png"""
 import os, sys, time, math, numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.append(os.path.join(HERE, '..', 'tailor_stage'))
 import bpy
@@ -40,7 +40,7 @@ def cards(M):
         for j, (x, y, z, h, i, a, f, fat, low) in enumerate(Z[n]):
             m = 2 if (n, i) == ('烟', 3) else 1; w = h * wide * m * fat / 2; me = bpy.data.meshes.new(f'{n}_{j + 1}'); me.from_pydata([(-w, 0, 0), (w, 0, 0), (w, 0, h), (-w, 0, h)], [], [(0, 1, 2, 3)]); u = np.array([i, i + m]) / tiles; u = u[::-1] if f else u; me.uv_layers.new(name='uv').data.foreach_set('uv', np.array([u[0], 0, u[1], 0, u[1], 1, u[0], 1], np.float32)); [me.attributes.new(b, 'FLOAT', 'POINT').data.foreach_set('value', np.array(q, np.float32)) for b, q in (('tone', [a] * 4), ('多高', [-low, -low, 1 - low, 1 - low]))]; o = v.obj(me.name, me, M[n]); o.location = (x, y, z); o.visible_shadow = o.visible_diffuse = False
 def lit(o, names): c = bpy.data.collections.new('只照这些_' + o.name); [c.objects.link(x) for x in bpy.data.objects if x.type == 'MESH' and x.name.startswith(names)]; o.light_linking.receiver_collection = c
-def scene(man=None, foe=None, fire=1.0):
+def scene(man=None, fire=1.0):
     import land
     s = v.reset(); M = paint.materials(); husk_obj(M['瓷'])
     for f in ('针线.npz', '四周_省.npz'):
@@ -50,7 +50,6 @@ def scene(man=None, foe=None, fire=1.0):
             if f'{n}@' in Z: from mathutils import Matrix; a = Z[f'{n}@']; o.matrix_world = Matrix.LocRotScale(Vector(a[0]), Matrix(a[1:].T.tolist()), None)
             if f'{n}|N' in Z: o.data.normals_split_custom_set_from_vertices(Z[f'{n}|N'])
     if man is not None: import figures; v.obj('主角_比大小', figures.hero(man), M['主角'])
-    if foe is not None: import figures; v.obj('对手_占位', figures.hero(foe, face=-1), M['白瓷人'])          # 隐藏 BOSS 是白瓷的，先拿主角的模型刷白了站个位置
     cards(M); lights(fire); air.glow(); return s
 def camera(q):
     if q == '正': c = bpy.data.cameras.new('主镜头'); o = bpy.data.objects.new('主镜头', c); bpy.context.scene.collection.objects.link(o); c.sensor_width = 36; c.lens = p.F / 1344 * 36; c.shift_y = (p.HY - 384) / 1344; o.location = p.EYE; o.rotation_euler = (math.pi / 2, 0, 0)
@@ -65,5 +64,5 @@ def render(f, w=1344, spp=24, crop=None, h=None):
 
 
 if __name__ == '__main__':
-    o = dict(a.split('=', 1) for a in sys.argv[2:] if '=' in a); t = time.time(); os.makedirs(f'{W}/t', exist_ok=True); scene(float(o['人']) if '人' in o else None, foe=float(o['对手']) if '对手' in o else None, fire=float(o.get('火', 1)))
+    o = dict(a.split('=', 1) for a in sys.argv[2:] if '=' in a); t = time.time(); os.makedirs(f'{W}/t', exist_ok=True); scene(float(o['人']) if '人' in o else None, fire=float(o.get('火', 1)))
     camera(o.get('镜', '正')); print('摆好', round(time.time() - t, 1), 's', flush=True); render(f'{W}/t/{sys.argv[1]}.png', int(o.get('宽', 1344)), int(o.get('采样', 24)), [float(x) for x in o['裁'].split(',')] if '裁' in o else None)

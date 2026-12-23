@@ -1,5 +1,5 @@
 """查两样东西。
-用法：check.py                    查模型：打斗的地方有没有东西伸进来、镜头和人之间有没有东西挡着、有没有悬空的碎块、有没有里外朝反的面、地上有没有洞
+用法：check.py                    查模型：人走的那条线上有没有东西伸进来、镜头和人之间有没有东西挡着、有没有悬空的碎块、有没有里外朝反的面、地上有没有洞
       check.py 图.png [图2.png..]  量主镜头出的图：各处的明度（docs/08 的 0–10）、主角走到哪儿身后有多亮、太黑和太亮的各占多少。第一列总是用户那张图"""
 import os, sys, numpy as np
 import plan as p
@@ -16,13 +16,13 @@ def measure(paths):
     for n, (x0, y0, x1, y1) in AREA.items(): row(n, lambda a: mid(a[y0:y1, x0:x1]) + f'±{a[y0:y1, x0:x1].std():3.1f}')
     for X in np.arange(-7.4, 7.41, 1.85): c = 672 + 72 * X; row(f'人在{X:+.1f}米', lambda a: mid(a[512:638, int(max(0, c - 34)):int(c + 34)]))
 def clear():
-    """打斗的地方：X ±7.4 米、前后 0.9 米、离地 7 米以内。"""
+    """人走的那条线：X ±7.4 米、前后 0.9 米、离地 7 米以内。"""
     import land; bad = 0
     for f in ('四周_省.npz', '针线.npz'):
         at = np.load(f'{p.WORK}/{f}')
         for n, m in land.load(f'{p.WORK}/{f}').items():
             V = m.arrays()[0]; V = V @ at[f'{n}@'][1:] + at[f'{n}@'][0] if f'{n}@' in at else V; d = V[:, 1] + p.D; X, Z = V[:, 0] / d * p.D, p.HC + (V[:, 2] - p.HC) / d * p.D
-            for what, q in (('伸进打斗的地方', (abs(V[:, 0]) < 7.4) & (abs(V[:, 1]) < .9) & (V[:, 2] > .03) & (V[:, 2] < 7)), ('挡在人前面', (V[:, 1] < -.9) & (d > 1) & (abs(X) < 9.2) & (Z > .03) & (Z < 7))):
+            for what, q in (('伸到人走的线上', (abs(V[:, 0]) < p.LANE[0]) & (abs(V[:, 1]) < p.LANE[1]) & (V[:, 2] > .03) & (V[:, 2] < p.LANE[2])), ('挡在人前面', (V[:, 1] < -.9) & (d > 1) & (abs(X) < 9.2) & (Z > .03) & (Z < 7))):
                 if q.any(): bad += 1; print(what, n, V[q].min(0).round(2), V[q].max(0).round(2))
     print('没有东西挡' if not bad else f'{bad} 处')
 

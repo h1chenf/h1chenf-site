@@ -19,7 +19,7 @@ def blend(path):
     put(new('灯'), [o for o in s.collection.objects if o.type == 'LIGHT']); c = new('镜头')
     for n, q in CAMS.items(): o = view.camera(q); o.name = o.data.name = '镜头_' + n; put(c, [o])
     c = new('比大小（不是资产）')
-    for n, x, face, ma in (('主角_比大小', -2.3, 1, '主角'), ('对手_占位', 2.6, -1, '白瓷人')): put(c, [view.v.obj(n, figures.hero(x, face=face), bpy.data.materials[ma])])
+    put(c, [view.v.obj('主角_比大小', figures.hero(-2.3), bpy.data.materials['主角'])])
     c.hide_render = True; bpy.context.view_layer.layer_collection.children[c.name].hide_viewport = True; left = [o.name for o in s.collection.objects]; assert not left, left
     s.camera = bpy.data.objects['镜头_主']; view.setup(1344, 48); s.unit_settings.system = 'METRIC'; s.render.filepath = '//'
     for a in (a for sc in bpy.data.screens for a in sc.areas if a.type == 'VIEW_3D'): q = a.spaces[0]; q.region_3d.view_perspective = 'CAMERA'; q.clip_end = 5000          # 打开就是主镜头
@@ -27,7 +27,7 @@ def blend(path):
 
 
 def shot(f, cam, png, w=1344, spp=48, man=0, crop=None):
-    bpy.ops.wm.open_mainfile(filepath=f); import view; s = bpy.context.scene; s.camera = bpy.data.objects['镜头_' + cam]; c = bpy.data.collections['比大小（不是资产）']; c.hide_render = not man; bpy.data.objects['对手_占位'].hide_render = man < 2; view.render(png, w, spp, crop)
+    bpy.ops.wm.open_mainfile(filepath=f); import view; s = bpy.context.scene; s.camera = bpy.data.objects['镜头_' + cam]; c = bpy.data.collections['比大小（不是资产）']; c.hide_render = not man; view.render(png, w, spp, crop)
 
 
 # ---------- glb ----------

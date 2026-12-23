@@ -61,7 +61,7 @@ def card(n):
 
 
 def materials():
-    air.groups(); M = {n: flat(n, *a, bump=BUMP.get(n, 0)).ma for n, a in MATS.items()}; M.update(瓷=shell(), 灰海近=sea('近'), 灰海远=sea('远'), 灰海边=sea('边'), 壳片=shard(), 余烬=ember(), 主角=Nodes(bpy.data.materials.new('主角')).set(Base_Color=(*tint(.5), 1), Roughness=.8).ma, 白瓷人=flat('白瓷人', 8.2, WARM, .4, lo=1, hi=1).ma)
+    air.groups(); M = {n: flat(n, *a, bump=BUMP.get(n, 0)).ma for n, a in MATS.items()}; M.update(瓷=shell(), 灰海近=sea('近'), 灰海远=sea('远'), 灰海边=sea('边'), 壳片=shard(), 余烬=ember(), 主角=Nodes(bpy.data.materials.new('主角')).set(Base_Color=(*tint(.5), 1), Roughness=.8).ma)
     [air.fog(m) for m in M.values()]; M.update(飘灰=light('飘灰', tint(8.7, WARM), 1.0), 火舌=card('火舌'), 烟=card('烟'), 雾片=light('雾片', None, 1.0, True, True)); return M
 WHICH = {'灰地_边': '灰海边', '灰山_远': '灰山', '焦屑': '焦块', '壳片断口': '断口'}
 def stuff(n): return next((m for a, m in (('巨针', '巨针'), ('针线', '焦线'), ('缝线', '焦线'), ('断线头', '焦线'), ('壳里的线', '焦线'), ('珠针', '乌银')) if n.startswith(a)), WHICH.get(n, n))
