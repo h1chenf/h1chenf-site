@@ -27,7 +27,7 @@ def build():
     for s in (-1, 1):
         t = np.linspace(0, 1, 9); base = 31.; tip = 67.8; x = base+(tip-base)*t; up = 28*(1-t)**2.05+.0; dn = 33*(1-t)**1.95; fr = 15*(1-t)**1.25; bk = 17*(1-t)**1.3; d0 = 3.-3*t; y0 = 181.; G = np.stack([np.stack([X0+s*x, y0-up, d0-1], 1), np.stack([X0+s*(x-.4), y0-up*.42, d0+fr*.52], 1), np.stack([X0+s*x, np.full(9, y0), d0+fr], 1), np.stack([X0+s*(x-.4), y0+dn*.42, d0+fr*.52], 1), np.stack([X0+s*x, y0+dn, d0-1], 1), np.stack([X0+s*x, y0+dn*.4, d0-bk*.7], 1), np.stack([X0+s*x, np.full(9, y0), d0-bk], 1), np.stack([X0+s*x, y0-up*.4, d0-bk*.7], 1)], 1); m = gmesh(p3(G) if s > 0 else p3(G)[:, ::-1], True, 30); a = m.V[m.F]; vol = np.einsum('ij,ij->i', a[:, 0]-m.V.mean(0), np.cross(a[:, 1]-m.V.mean(0), a[:, 2]-m.V.mean(0))).sum(); out['头盔_侧刺'+'LR'[s < 0]] = ((m if vol > 0 else m.flip()).clean(), 'plate')
         # 刺根往脸上走的几道筋和往上翘的小刺
-        q = lambda x, y, d: p3((X0+s*x, y, d)); sm_ = [spike(q(30.5, 170, 9), q(33.6, 137.5, 4), 3.6, 3., bend=p3((X0+s*2., 0, 1.))-p3((X0, 0, 0)), n=4), spike(q(36, 166, 6), q(39.4, 152.5, 3), 3.4, 2.6, n=3), spike(q(18.6, 106, 9), q(19.8, 94, 6), 2., 2., n=2), spike(q(31.6, 205, 9), q(35.6, 226, 5), 3., 2.6, n=3)]
+        q = lambda x, y, d: p3((X0+s*x, y, d)); sm_ = [spike(q(30.5, 170, 9), q(33.6, 137.5, 4), 3.6, 3., bend=p3((X0+s*2., 0, 1.))-p3((X0, 0, 0)), n=4), spike(q(36, 166, 6), q(39.4, 152.5, 3), 3.4, 2.6, n=3), spike(q(15.2, 108, 7), q(18.6, 93, 5), 2.2, 2.2, n=2), spike(q(31.6, 205, 9), q(35.6, 226, 5), 3., 2.6, n=3)]
         out['头盔_小刺'+'LR'[s < 0]] = (join(sm_), 'plate')
     # 面甲外框的一圈凸边
     for s in (-1, 1):
