@@ -24,6 +24,7 @@ var went := 0.0
 var lens := 0.52
 var aspect := 768.0 / 1344.0
 var opening := 0.0            ## 开场还剩几秒
+var behind := 0.0            ## 开场：人离起点还差几米
 var clock := 0.0
 
 
@@ -267,6 +268,8 @@ func _follow(dir: float) -> void:
 		if way.has("cut_gate"):            # 路边的拱门另算：等它出了画面再放回来
 			var g: float = lerpf(way["cut_gate"][int(x)], way["cut_gate"][int(x) + 1], x - int(x)) * k
 			stage.set_all("cut_gate", c if _arg("--cut") else g)
+	hero.visible = behind < 4.5 and not _has("--nohero")
+	shade.visible = hero.visible
 	_place()
 	if dir != 0.0:
 		(hero.material_override as ShaderMaterial).set_shader_parameter("flip", 0.0 if dir > 0.0 else 1.0)
@@ -275,10 +278,12 @@ func _follow(dir: float) -> void:
 ## 人和脚下的影子放到路上，人总侧着身朝镜头
 func _place() -> void:
 	hero.position = _on(foot, went)
+	if behind > 0.0:            # 开场：人从起点后头跑进来
+		hero.position += (foot[0] - foot[1]).normalized() * behind
 	if way.has("wet"):
 		_ripple()
 	hero.rotation = Vector3(0, atan2(cam.position.x - hero.position.x, cam.position.z - hero.position.z), 0)
-	(hero.material_override as ShaderMaterial).set_shader_parameter("cell", float(int(went / 2.6 * 18.0) % 18))
+	(hero.material_override as ShaderMaterial).set_shader_parameter("cell", float(posmod(int(floorf((went - behind) / 2.6 * 18.0)), 18)))
 	var ahead := (_on(foot, went + 0.6) - _on(foot, went - 0.6)).normalized()
 	var side := ahead.cross(Vector3.UP).normalized()
 	shade.transform = Transform3D(Basis(ahead, side.cross(ahead), side), hero.position + Vector3(0, 0.05, 0))
@@ -318,9 +323,11 @@ func _process(dt: float) -> void:
 		return
 	if opening > 0.0:
 		opening = maxf(opening - dt, 0.0)
+		behind = maxf(opening - GLIDE * 0.55, 0.0) * PACE
 		_follow(0.0)
 	var dir := Input.get_axis("ui_left", "ui_right")
 	if dir != 0.0:
+		behind = 0.0
 		went += dir * dt * (PACE * 0.4 if Input.is_key_pressed(KEY_SHIFT) else PACE)
 		_follow(dir)
 
@@ -339,6 +346,7 @@ func _film(dir: String) -> void:
 		var t := i / fps
 		opening = maxf(hold + GLIDE - t, 0.0) if hold > 0.0 else 0.0
 		went = from + maxf(t - hold - GLIDE * 0.45 if hold > 0.0 else t, 0.0) * pace
+		behind = maxf(hold + GLIDE * 0.45 - t, 0.0) * pace if hold > 0.0 else 0.0
 		stage.set_all("clock", t)
 		_follow(1.0)
 		await RenderingServer.frame_post_draw
