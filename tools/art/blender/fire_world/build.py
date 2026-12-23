@@ -355,6 +355,63 @@ def shore():
     write('岸', spec, {'岸.glb': parts}, ['天_岸.png', '雾_岸.png', '海_路.png', '岸_水深.png', '岸_水纹.png', '岸_色2_近左.png', '岸_色2_中.png'] + [f'岸_色_{n}.png' for n in PART] + [f'岸_山_{n}.png' for n in '近褶远'] + [f'岸_雾_{n}.png' for n in '远近'] + ['boss.png'] * os.path.exists(BOSS))
 
 
+def table():
+    import table as tb
+    c = p.CAM['桌']
+    ref = [c.f, c.yh, c.hc, c.D]
+    parts, put, mats = [], [], {}
+    q = k.rng(12)
+    m = tb.mesh()
+    V, F = tb.whole(m.values())
+    eye, _ = tb.seen(m)
+    parts.append(dict(name='球桌', mat='球桌', V=V, F=F, col=np.c_[np.ones((len(V), 3)), eye]))
+    parts.append(plane('地', '地', 0., x=900., near=-14., far=900.))
+    # 吊灯：罩子是一张剪影，链子一节节往上接
+    d = c.D
+    flat = lambda x, y: np.stack([(np.asarray(x, float) - 672) / c.f * d, 0 * np.asarray(x, float), c.hc - (np.asarray(y, float) - c.yh) / c.f * d], -1)
+    def quad(x0, y0, x1, y1, box):
+        P = flat([x0, x1, x1, x0], [y1, y1, y0, y0])
+        U = np.stack([(np.array([x0, x1, x1, x0]) - box[0]) / (box[2] - box[0]), (np.array([y1, y1, y0, y0]) - box[1]) / (box[3] - box[1])], -1)
+        return P, U
+    P, U = quad(596, 0, 746, 192, (596, 0, 746, 192))
+    a, b = tb.LINK
+    for i in range(62):
+        Q, W = quad(664, a, 678, b, (596, 0, 746, 192))
+        Q[:, 2] += (i + 1) * (b - a) / c.f * d
+        P, U = np.vstack([P, Q]), np.vstack([U, W])
+    F4 = (np.arange(len(P) // 4)[:, None, None] * 4 + np.array([(0, 1, 2), (0, 2, 3)])).reshape(-1, 3)
+    parts.append(dict(name='吊灯', mat='吊灯', V=P, F=F4, N=np.tile([0, -1., 0], (len(P), 1)), uv=U))
+    P, U = quad(*tb.BEAM, tb.BEAM)
+    parts.append(dict(name='灯光', mat='灯光', V=P + [0, .02, 0], F=F4[:2], N=np.tile([0, -1., 0], (4, 1)), uv=U))
+    # 往上飘的余烬：地上那两小堆火、桌子上头
+    n = 54
+    who = q.integers(0, 3, n)
+    at = np.array([[(225 - 672) / c.f * 6.06, 6.06 - d], [(1088 - 672) / c.f * 4.94, 4.94 - d], [.05, .3]])[who]
+    P = np.c_[at + q.normal(0, 1, (n, 2)) * np.array([[.10, .10], [.10, .10], [.45, .35]])[who], q.uniform(0, 2.4, n)]
+    parts.append(dict(name='余烬', mat='余烬', **quads(P, .0022 + .0030 * q.random(n) ** 2, np.c_[np.tile([1., .42, .10], (n, 1)), q.uniform(.3, .8, n)], 5)))
+    P = np.array([(-.5, 1.6, -.25), (5.1, 1.6, -.25), (5.1, 1.6, 3.4), (-.5, 1.6, 3.4)], float)
+    parts.append(dict(name='薄雾', mat='薄雾', V=P, F=F4[:2], N=np.tile([0, -1., 0], (4, 1)), uv=np.array([(0, 1), (1, 1), (1, 0), (0, 0.)])))
+    # 雾门：从 X=7.6 往左一整片雾，一层层隔开；开门时散掉
+    for j, Y in enumerate((-2.6, -1.9, .4, 2.0, 4.0)):
+        P = np.array([(-34, Y, -.3), (13, Y, -.3), (13, Y, 9.5), (-34, Y, 9.5)], float)
+        parts.append(dict(name=f'雾门_{j}', mat='雾门', V=P, F=np.array([(0, 1, 2), (0, 2, 3)]), N=np.tile([0, -1., 0], (4, 1)), uv=np.zeros((4, 2)) + j))
+        put.append(dict(name=f'雾门_{j}', always=True))
+    P = np.array([(-34, -13., .03), (16, -13., .03), (16, -1., .03), (-34, -1., .03)], float)          # 贴着地往外漫的一层，竖着的雾落地才不是一条直线
+    parts.append(dict(name='雾门_地', mat='雾门', V=P, F=np.array([(0, 1, 2), (0, 2, 3)]), N=np.tile([0, 0, 1.], (4, 1)), uv=np.zeros((4, 2))))
+    put.append(dict(name='雾门_地', always=True))
+    Vh, Fh = hero(0)
+    parts.append(dict(name='主角', mat='主角', V=Vh, F=Fh))
+    put += [dict(name=n, always=True) for n in ('地', '球桌', '吊灯', '灯光', '余烬', '薄雾')] + [dict(name='主角', at=[1.98, 0, 0])]
+    x0, y0, x1, y1 = tb.FLOOR
+    mats |= {'天': dict(shader='void', tex=dict(tex='桌_空场.png'), set=dict(ref_hy=c.yh / 768, rows=300. / 768), order=-100),
+             '球桌': dict(shader='photo', tex=dict(tex='桌_桌子.png'), set=dict(ref=ref, box=[tb.BOX[0], tb.BOX[1], tb.BOX[2] - tb.BOX[0], tb.BOX[3] - tb.BOX[1]])),
+             '地': dict(shader='ashfloor', tex=dict(tex='桌_地.png', ash_tex='桌_灰.png', tide_tex='桌_深浅.png'), set=dict(ref=ref, box=[x0, y0, x1 - x0, y1 - y0])),
+             '灯光': dict(shader='lampglow', tex=dict(tex='桌_光.png'), order=3), '吊灯': dict(shader='card', tex=dict(tex='桌_灯.png'), order=4), '薄雾': dict(shader='lampglow', tex=dict(tex='桌_薄雾.png'), order=2),
+             '余烬': dict(shader='sparks_near', set=dict(speed=.11, top=2.4), order=5), '雾门': dict(shader='fogdoor', tex=dict(tex='桌_雾.png'), set=dict(open=1.0), order=8), '主角': dict(shader='dark')}
+    spec = dict(camera=cam('桌', '桌远'), sky='桌_空场.png', haze='雾_桌.png', materials=mats, put=put, air=dict(air=[9999., 1., 0., 1.], low=[0., 1., 1., 1.], low_col=[0., 0., 0.]))
+    write('桌', spec, {'桌.glb': parts}, ['桌_空场.png', '雾_桌.png', '桌_桌子.png', '桌_地.png', '桌_灰.png', '桌_深浅.png', '桌_薄雾.png', '桌_灯.png', '桌_光.png', '桌_雾.png'])
+
+
 if __name__ == '__main__':
     for n in sys.argv[1:]:
-        dict(路=road, 裂=burnt, 岸=shore)[n]()
+        dict(路=road, 裂=burnt, 岸=shore, 桌=table)[n]()

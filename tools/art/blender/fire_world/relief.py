@@ -24,6 +24,9 @@ def view(h, cam, d0, dy, r0, dr, R):
 def pick(a, J):
     """a[远近, X, …] 按 J 取值（两行之间匀着混）。"""
     L = a.shape[0]; j = np.clip(J, 0, L - 1.001); i = j.astype(int); t = (j - i)[(...,) + (None,) * (a.ndim - 2)]; x = np.arange(a.shape[1])[None]; return a[i, x] * (1 - t) + a[i + 1, x] * t
+def raster(P, F, W, H):
+    """P[n, 3] = (画面 x, 画面 y, 多远)。返回 (深度图, 每个点是哪个三角，-1 = 没有)。"""
+    v = f4(P); f = np.ascontiguousarray(F, np.int32); Z = np.full((H, W), 1e9, np.float32); I = np.full((H, W), -1, np.int32); q = lambda a: a.ctypes.data_as(ct.c_void_p); _lib().raster(q(v), q(f), ct.c_long(len(f)), int(W), int(H), q(Z), q(I)); return Z, I
 def normal(h, dx, wrap=False):
     g = (lambda a, x: (np.roll(a, -1, x) - np.roll(a, 1, x)) / (2 * dx)) if wrap else (lambda a, x: np.gradient(a, dx, axis=x)); n = np.stack([-g(h, 1), -g(h, 0), np.ones_like(h)], -1); return n / np.linalg.norm(n, axis=-1, keepdims=True)
 lin = lambda c: np.where(np.asarray(c) > .04045, ((np.asarray(c, float) + .055) / 1.055) ** 2.4, np.asarray(c, float) / 12.92)

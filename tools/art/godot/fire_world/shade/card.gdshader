@@ -23,7 +23,7 @@ void fragment() {
 		float r = texture(wave_tex, wp.xz * vec2(0.05, 0.11) + vec2(TIME * 0.012, 0.0)).b - texture(wave_tex, wp.xz * vec2(0.05, 0.11) + vec2(0.31, TIME * 0.008)).b;
 		u.x += r * 0.012 * smoothstep(0.0, 3.0, down);
 	}
-	vec4 t = texture(tex, u);
+	vec4 t = texture(tex, u, -0.5);
 	ALBEDO = to_screen(t.rgb * pow(dim, 1.0 / 2.2) + speck(FRAGCOORD.xy) / 255.0);
 	ALPHA = t.a;
 }

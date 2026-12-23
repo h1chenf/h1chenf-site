@@ -1,5 +1,5 @@
 extends SceneTree
-## 出图：godot --path . --script shot.gd -- 场景目录 出图目录 "名字 镜头名 右 前 上 [秒]; 名字 …" [宽] [高] [放大几倍画]
+## 出图：godot --path . --script shot.gd -- 场景目录 出图目录 "名字 镜头名 右 前 上 [材质.参数=值 …]; 名字 …" [宽] [高] [放大几倍画]
 var place: FirePlace
 var jobs: Array = []
 var a: PackedStringArray
@@ -33,6 +33,9 @@ func _process(_d: float) -> bool:
 			return true
 		var j: PackedStringArray = jobs.pop_front()
 		place.aim(place.spec["camera"][j[1]], Vector3(float(j[2]), float(j[3]), float(j[4])) if j.size() > 4 else Vector3.ZERO)
+		for q in j.slice(5):
+			var e := q.split("=")
+			place.mat(e[0].get_slice(".", 0)).set_shader_parameter(e[0].get_slice(".", 1), float(e[1]))
 		var t := Time.get_ticks_msec()
 		RenderingServer.force_draw(false, 0.016)
 		root.get_texture().get_image().save_png("%s/%s.png" % [a[1], j[0]])
