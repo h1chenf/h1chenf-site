@@ -3,7 +3,7 @@
 坐标：x 朝前、y 朝他左手、z 朝上，米。镜头在 -y 那一侧。所有角度都是度。
 控制量（没写的照静止站姿）：
   pel 胯比静止时挪多少；hip (转, 前倾, 侧倒)；spine (前弯, 侧弯, 拧)；head (左右, 低头)
-  foot_R foot_L  (x, y, 朝向, 踮脚)      脚踝在地上的位置、脚尖朝哪、脚跟抬多少度
+  foot_R foot_L  (x, y, 朝向, 踮脚[, 离地])      脚踝在地上的位置、脚尖朝哪、脚跟抬多少度、整只脚抬多高（米，可以不写）
   lance  dict(at=握把在哪, d=枪尖朝哪, slide=手往枪尾滑多少, roll=None 自动)      shield dict(at=握把在哪, rot=(转, 前倾, 侧倒), roll=None, tilt=None)
   el_R el_L  胳膊肘往哪边顶（方向）；sh_R sh_L 肩头 (抬, 往前)；free 里写 'lance' 'shield' 就是脱手，at/d/rot 直接说它在哪"""
 import sys, os, time, numpy as np, numba as nb
@@ -50,7 +50,7 @@ def mix(a, b, t):
         x, y = a[k], b.get(k, a[k])
         if isinstance(x, dict): y = {**x, **y}; o[k] = {q: (unit(x[q]*(1-t)+np.asarray(y[q], float)*t+1e-6) if q == 'd' else (y[q] if x[q] is None or y[q] is None else np.asarray(x[q], float)*(1-t)+np.asarray(y[q], float)*t)) for q in x}
         elif x is None or y is None or k == 'free': o[k] = y
-        else: o[k] = np.asarray(x, float)*(1-t)+np.asarray(y, float)*t
+        else: x, y = np.asarray(x, float), np.asarray(y, float); o[k] = (np.r_[x, 0.] if x.ndim and len(x) < len(y) else x)*(1-t)+(np.r_[y, 0.] if y.ndim and len(y) < len(x) else y)*t
     return o
 def bend2(S, T, L1, L2, pole):
     """两节骨头：根 S 够到 T，中间那个关节往 pole 那边顶。够不着就伸直，返回 (关节, 实际够到哪)。"""
@@ -92,7 +92,7 @@ def solve(r, c):
             if nm[-2:] == '_'+s and nm[:3] in ('idx', 'mid', 'rng', 'pky', 'thb'): put(nm)
         if gun: h[i[gun]] = T+Rg@(g-w0)+(unit(it['d'])*it['slide'] if s == 'R' else 0); R[i[gun]] = R1 if s == 'R' else base
         # 腿
-        put('thigh_'+s); Hp = h[i['thigh_'+s]]; x, y_, yw, hl = c['foot_'+s]; f = r.foot[s]; A0 = r.at('foot_'+s); Rf = rz(yw-r.yaw[s])@axis(rz(r.yaw[s])@[0, 1., 0], hl); A = np.array([x, y_, A0[2]]); ball = A+rz(yw-r.yaw[s])@(f['ball']-A0); A = ball+Rf@(A0-f['ball']); k0, a0 = r.at('shin_'+s), A0; h0 = r.at('thigh_'+s); L1, L2 = np.linalg.norm(k0-h0), np.linalg.norm(a0-k0); fd = rz(yw)@[1., 0, 0]; K, T = bend2(Hp, A, L1, L2, fd+[0, 0, .15]); info['腿'+s] = round(float(np.linalg.norm(T-A)), 3); f0 = rz(r.yaw[s])@[1., 0, 0]; o0 = np.cross(f0, [0, 0, 1.]); o1 = np.cross(K-Hp, T-K); o1 = o1 if np.linalg.norm(o1) > 1e-5 else np.cross(T-Hp, -fd); o1 = o1*np.sign(o1@np.cross(fd, [0, 0, 1.])+1e-9)
+        put('thigh_'+s); Hp = h[i['thigh_'+s]]; x, y_, yw, hl, up = (*c['foot_'+s], 0.)[:5]; f = r.foot[s]; A0 = r.at('foot_'+s); Rf = rz(yw-r.yaw[s])@axis(rz(r.yaw[s])@[0, 1., 0], hl); A = np.array([x, y_, A0[2]+up]); ball = A+rz(yw-r.yaw[s])@(f['ball']-A0); A = ball+Rf@(A0-f['ball']); k0, a0 = r.at('shin_'+s), A0; h0 = r.at('thigh_'+s); L1, L2 = np.linalg.norm(k0-h0), np.linalg.norm(a0-k0); fd = rz(yw)@[1., 0, 0]; K, T = bend2(Hp, A, L1, L2, fd+[0, 0, .15]); info['腿'+s] = round(float(np.linalg.norm(T-A)), 3); f0 = rz(r.yaw[s])@[1., 0, 0]; o0 = np.cross(f0, [0, 0, 1.]); o1 = np.cross(K-Hp, T-K); o1 = o1 if np.linalg.norm(o1) > 1e-5 else np.cross(T-Hp, -fd); o1 = o1*np.sign(o1@np.cross(fd, [0, 0, 1.])+1e-9)
         R[i['thigh_'+s]] = frame(K-Hp, o1)@frame(k0-h0, o0).T; h[i['shin_'+s]] = K; R[i['shin_'+s]] = frame(T-K, o1)@frame(a0-k0, o0).T; h[i['foot_'+s]] = T; R[i['foot_'+s]] = Rf; put('toe_'+s, rz(yw-r.yaw[s]) if hl > 0 else None)
         follow(r, h, R, s)
     h[r.nb:], R[r.nb:] = ride(r, h, R)      # 布先跟着挂它的甲走，要它自己垂就再跑 drape

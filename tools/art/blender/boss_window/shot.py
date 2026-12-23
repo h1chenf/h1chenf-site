@@ -2,10 +2,10 @@
   python shot.py 模型.glb 输出.png 同图 [采样=64] [k=1]                     和参考图一样的取景，左边原图右边渲染
   python shot.py 模型.glb 输出.png 转 0,45,90,135,180,225,270,315 [k=.5]    转一圈，排成一张
   python shot.py 模型.glb 输出.png 近 x0,y0,x1,y1 [转角] [k=3]              局部特写，框写参考图上的像素
-  python shot.py 骨架.npz 输出.png 姿势 站架,架盾,突刺,举盾 [转角=90] [k=.5] [列=2]    摆好姿势、布垂好再渲（转角 90 是游戏里的侧面）
+  python shot.py 骨架.npz 输出.png 姿势 站架,架盾,突刺,举盾 [转角=-90] [k=.5] [列=2]    摆好姿势、布垂好再渲（转角 -90 是他右手那一侧，游戏里就从这边看）
 可以加 藏=玻璃,盾  把名字里带这些字的件藏掉。"""
 import sys, os, time, math, numpy as np
-M = 4.4/1127
+M = 4.4/1127; DARK = ((.055, .062, .075), (.115, .128, .150))      # 背景压暗，白甲才跳得出来
 def open_glb(fn):
     import bpy
     bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=fn); return bpy, bpy.context.scene, [o for o in bpy.context.scene.objects if o.type == 'MESH']
@@ -50,8 +50,10 @@ def cam(bpy, sc, c, w, h, k, yaw=0., pit=0., ortho=True, D=15., eye=None):
     if ortho: a.type = 'ORTHO'; a.ortho_scale = max(w, h); o.location = c+d*D
     else: a.sensor_width = 36; a.lens = 36*D/max(w, h); a.shift_y = (c.z-eye)/max(w, h); o.location = Vector((c.x, c.y, eye))+d*D
     o.rotation_euler = (-d).to_track_quat('-Z', 'Y').to_euler(); sc.camera = o; sc.render.resolution_x, sc.render.resolution_y = int(round(w*k)), int(round(h*k)); return o
-def floor(bpy, sc, col=(.62, .64, .68), rough=.14):
-    me = bpy.data.meshes.new('地'); s = 30; me.from_pydata([(-s, -s, 0), (s, -s, 0), (s, s, 0), (-s, s, 0)], [], [(0, 1, 2, 3)]); o = bpy.data.objects.new('地', me); sc.collection.objects.link(o); m = bpy.data.materials.new('地'); m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value = (*col, 1); b.inputs['Roughness'].default_value = rough; b.inputs['Specular IOR Level'].default_value = .30; me.materials.append(m); return o
+def floor(bpy, sc, col=(.62, .64, .68), rough=.14, spec=.30):
+    me = bpy.data.meshes.new('地'); s = 30; me.from_pydata([(-s, -s, 0), (s, -s, 0), (s, s, 0), (-s, s, 0)], [], [(0, 1, 2, 3)]); o = bpy.data.objects.new('地', me); sc.collection.objects.link(o); m = bpy.data.materials.new('地'); m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value = (*col, 1); b.inputs['Roughness'].default_value = rough; b.inputs['Specular IOR Level'].default_value = spec
+    if not spec: d = m.node_tree.nodes.new('ShaderNodeBsdfDiffuse'); d.inputs[0].default_value = (*col, 1); m.node_tree.links.new(d.outputs[0], next(n for n in m.node_tree.nodes if n.type == 'OUTPUT_MATERIAL').inputs[0])      # 贴着地看过去，再糙的面都会反光，干脆不反
+    me.materials.append(m); return o
 def cast(bpy, sc, fn, e, k=1.0, dx=-.16):
     """花窗投在地上的光斑：把整扇窗那张图斜着铺到地上，自己发光。游戏里也这么做，不用真的算光。"""
     P = [((627.5+x-405)*M, (1135-y)*M) for x, y in ((-80, 1008), (80, 1008), (80, 124), (-80, 124))]; me = bpy.data.meshes.new('光斑'); me.from_pydata([(x+z*dx, -118*M-z*k, .004) for x, z in P], [], [(0, 1, 2, 3)]); u = me.uv_layers.new(name='UV'); u.data.foreach_set('uv', [0, 0, 1, 0, 1, 1, 0, 1]); o = bpy.data.objects.new('光斑', me); sc.collection.objects.link(o); m = bpy.data.materials.new('光斑'); m.use_nodes = True; T = m.node_tree; L = T.links.new; i = T.nodes.new('ShaderNodeTexImage'); i.image = bpy.data.images.load(os.path.join(os.path.dirname(os.path.abspath(fn)), '彩窗_光斑.png')); em = T.nodes.new('ShaderNodeEmission'); em.inputs[1].default_value = e; L(i.outputs[0], em.inputs[0]); tr = T.nodes.new('ShaderNodeBsdfTransparent'); ad = T.nodes.new('ShaderNodeAddShader'); L(em.outputs[0], ad.inputs[0]); L(tr.outputs[0], ad.inputs[1]); L(ad.outputs[0], next(n for n in T.nodes if n.type == 'OUTPUT_MATERIAL').inputs[0]); me.materials.append(m); return o
@@ -72,7 +74,7 @@ def poses(fn, out, a, o):
         for i in range(0, len(n), 2): [p.wait() for p in [subprocess.Popen([sys.executable, __file__, fn, q[j], '姿势', n[j], *[f'{k}={v}' for k, v in o.items()]]) for j in range(i, min(i+2, len(n)))]]
         I = [Image.open(x).convert('RGB') for x in q]; c = int(o.get('列', 2)); w, h = I[0].size; S = Image.new('RGB', (w*c, h*((len(I)+c-1)//c))); [S.paste(x, (j % c*w, j//c*h)) for j, x in enumerate(I)]; S.save(out); return
     import bpy, pose
-    r = pose.Rig(fn); A = pose.poses(r)[n[0]]; h, R, _ = pose.drape(r, {**pose.rest(r), **A}) if n[0] != '静止' else pose.solve(r, pose.rest(r)); bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; setup(sc, int(o.get('采样', 40))); obs = posed(bpy, r, h, R, sc.collection); y = float(o.get('转角', 90)); t = math.radians(y); c, s = math.cos(t), math.sin(t); f = lambda v: (v[0]*c-v[1]*s, v[0]*s+v[1]*c, v[2]); dress(bpy, obs, .5); sky(bpy, sc, .60, ((.30, .33, .38), (.36, .39, .44))); windows(bpy, sc); floor(bpy, sc, (.20, .22, .25), .45); sun(bpy, sc, f((-.35, -.70, .75)), 2.9, 8, (1., .99, .975)); sun(bpy, sc, f((.55, .60, .60)), 3.2, 6, (.95, .975, 1.))
+    r = pose.Rig(fn); A = pose.poses(r)[n[0]]; h, R, _ = pose.drape(r, {**pose.rest(r), **A}) if n[0] != '静止' else pose.solve(r, pose.rest(r)); bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; setup(sc, int(o.get('采样', 40))); obs = posed(bpy, r, h, R, sc.collection); y = float(o.get('转角', -90)); t = math.radians(y); c, s = math.cos(t), math.sin(t); f = lambda v: (v[0]*c-v[1]*s, v[0]*s+v[1]*c, v[2]); dress(bpy, obs, .5); sky(bpy, sc, .60, DARK); windows(bpy, sc); floor(bpy, sc, (.034, .038, .046), spec=0); sun(bpy, sc, f((.50, -.66, .75)), 2.9, 8, (1., .99, .975)); sun(bpy, sc, f((-.55, .60, .60)), 3.4, 6, (.95, .975, 1.))
     x0, x1, z1 = [float(v) for v in o.get('框', '-2.5,4.6,5.4').split(',')]; X = (x0+x1)/2; cam(bpy, sc, (X*c, X*s, z1/2-.12), x1-x0, z1, float(o.get('k', .5))/M, y, 3); shoot(bpy, sc, out); print(n[0], 'ok', flush=True)
 def main():
     from PIL import Image
@@ -87,11 +89,11 @@ def main():
         cam(bpy, sc, ((416-405)*M, 0, (1135-624)*M), 832*M, 1248*M, k, ortho=False, eye=float(o.get('眼', .8)), D=14.); shoot(bpy, sc, out); b = Image.open(out).convert('RGB')
         r = Image.open(os.path.join(os.environ.get('WK', '/home/user/work/wk'), 'ref/orig.png')).convert('RGB').resize(b.size, Image.LANCZOS); q = Image.new('RGB', (b.width*2+12, b.height), 'white'); q.paste(r, (0, 0)); q.paste(b, (b.width+12, 0)); q.save(out[:-4]+'_并排.png')
     elif how == '转':
-        ys = [float(v) for v in a[0].split(',')]; k = float(o.get('k', .5))/M; dress(bpy, obs, .5); sky(bpy, sc, .62, ((.34, .37, .42), (.34, .37, .42))); ims = []
+        ys = [float(v) for v in a[0].split(',')]; k = float(o.get('k', .5))/M; dress(bpy, obs, .5); sky(bpy, sc, .62, DARK); ims = []
         for y in ys:
             r = math.radians(y); c, s = math.cos(r), math.sin(r); f = lambda v: (v[0]*c-v[1]*s, v[0]*s+v[1]*c, v[2]); L = [sun(bpy, sc, f((.55, -.62, .72)), 2.3, 14), sun(bpy, sc, f((-.7, .6, .5)), 1.3, 20, (.9, .95, 1.))]; m = cam(bpy, sc, (0, 0, 2.2), 4.1, 4.62, k, y, float(o.get('俯', 4))); p = f'{out[:-4]}_{y:.0f}.png'; shoot(bpy, sc, p); ims.append(Image.open(p).convert('RGB')); [bpy.data.objects.remove(z) for z in (*L, m)]; print(y, f'{time.time()-t:.0f}s', flush=True)
         n = int(o.get('列', 4)); w, h = ims[0].size; q = Image.new('RGB', (w*min(n, len(ims)), h*((len(ims)+n-1)//n))); [q.paste(i, (j % n*w, j//n*h)) for j, i in enumerate(ims)]; q.save(out)
     else:
-        x0, y0, x1, y1 = [float(v) for v in a[0].split(',')]; y = float(a[1]) if len(a) > 1 else 0.; k = float(o.get('k', 3))/M; dress(bpy, obs, .6); sky(bpy, sc, .55, ((.34, .37, .42), (.42, .45, .50))); r = math.radians(y); c, s = math.cos(r), math.sin(r); f = lambda v: (v[0]*c-v[1]*s, v[0]*s+v[1]*c, v[2]); sun(bpy, sc, f((.50, -.66, .74)), 2.4, 12, (1., .985, .965)); sun(bpy, sc, f((-.7, .6, .5)), 1.2, 20, (.9, .95, 1.)); X = ((x0+x1)/2-405)*M; cam(bpy, sc, (X*c, X*s, (1135-(y0+y1)/2)*M), (x1-x0)*M, (y1-y0)*M, k, y, float(o.get('俯', 0))); shoot(bpy, sc, out)
+        x0, y0, x1, y1 = [float(v) for v in a[0].split(',')]; y = float(a[1]) if len(a) > 1 else 0.; k = float(o.get('k', 3))/M; dress(bpy, obs, .6); sky(bpy, sc, .55, DARK); r = math.radians(y); c, s = math.cos(r), math.sin(r); f = lambda v: (v[0]*c-v[1]*s, v[0]*s+v[1]*c, v[2]); sun(bpy, sc, f((.50, -.66, .74)), 2.4, 12, (1., .985, .965)); sun(bpy, sc, f((-.7, .6, .5)), 1.2, 20, (.9, .95, 1.)); X = ((x0+x1)/2-405)*M; cam(bpy, sc, (X*c, X*s, (1135-(y0+y1)/2)*M), (x1-x0)*M, (y1-y0)*M, k, y, float(o.get('俯', 0))); shoot(bpy, sc, out)
     print(f'{time.time()-t:.0f}s')
 if __name__ == '__main__': main()

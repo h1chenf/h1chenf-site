@@ -15,6 +15,9 @@ def lathe(prof, n=20, c=(0, 0)):
 def pipe(P, r, n=8, up=(0, 1, 0)):
     """沿一条线扫一根圆棍。"""
     P = np.asarray(P, float); t = unit(np.gradient(P, axis=0)); s = unit(np.cross(t, up)); u = np.cross(s, t); a = np.linspace(0, 2*np.pi, n, endpoint=False); V = (P[:, None]+r*(np.cos(a)[None, :, None]*s[:, None]+np.sin(a)[None, :, None]*u[:, None])).reshape(-1, 3); m = len(P); return V, [(i*n+j, i*n+(j+1) % n, (i+1)*n+(j+1) % n, (i+1)*n+j) for i in range(m-1) for j in range(n)]
+def ring(P, r, n=8):
+    """头尾相接的一圈圆棍（P 在竖直面里，首尾不重复）。"""
+    P = np.asarray(P, float); t = unit(np.roll(P, -1, 0)-np.roll(P, 1, 0)); s = unit(np.cross(t, (0, 1, 0))); u = np.cross(s, t); a = np.linspace(0, 2*np.pi, n, endpoint=False); V = (P[:, None]+r*(np.cos(a)[None, :, None]*s[:, None]+np.sin(a)[None, :, None]*u[:, None])).reshape(-1, 3); m = len(P); return V, [(i*n+j, i*n+(j+1) % n, (i+1) % m*n+(j+1) % n, (i+1) % m*n+j) for i in range(m) for j in range(n)]
 def merge(*ps):
     V, F, k = [], [], 0
     for v, f in ps: V.append(np.asarray(v)); F += [tuple(int(i)+k for i in g) for g in f]; k += len(v)
@@ -53,8 +56,9 @@ def wall(bpy, col, mats, n0, n1, gap=0):
     for h in holes: n = len(h); p = np.vstack([f3(h, 0.), f3(h, .75)]); s = Polygon(h).exterior.is_ccw; side.append((p, [((i, (i+1) % n, n+(i+1) % n, n+i) if s else (i, n+i, n+(i+1) % n, (i+1) % n)) for i in range(n)]))
     W0 = obj(bpy, col, '墙', *merge(fr, *side), wl, 25); W0.hide_render = True
     # 墙上的线脚：每扇窗一圈、圆窗一圈、整间一道大尖拱、窗台、下面一排盲拱
-    loop = lambda p, y: np.vstack([f3(p, y), f3(p[:2], y)]); ps = [pipe(loop(lancet(17)+[x, 0], -.03), .05, 6) for x in LX]+[pipe(loop(lancet(26)+[x, 0], -.01), .035, 6) for x in LX]+[pipe(loop(circ(0, 7.55, .86), -.02), .06, 6), pipe(loop(circ(0, 7.55, .40), .12), .035, 6)]+[pipe(loop(circ(s*1.36, 6.75, .35), -.02), .045, 6) for s in (-1, 1)]
-    for k in range(8): b = k*np.pi/4; ps.append(pipe([(.16*np.cos(b), .12, 7.55+.16*np.sin(b)), (.60*np.cos(b), .12, 7.55+.60*np.sin(b)), (.80*np.cos(b), .12, 7.55+.80*np.sin(b))], .03, 5)); ps.append(pipe(loop(circ(.56*np.cos(b+np.pi/8), 7.55+.56*np.sin(b+np.pi/8), .20), .12), .022, 5))
+    ps = [ring(f3(lancet(g_)+[x, 0], y), r, 6) for x in LX for g_, y, r in ((17, -.03, .05), (26, -.01, .035), (4, .10, .042))]      # 最后一圈贴着玻璃边，把缝压住
+    ps += [ring(f3(circ(0, 7.55, R_), y), r, 6) for R_, y, r in ((.86, -.02, .06), (.40, .12, .035), (.16, .12, .035), (.78, .12, .04))]+[ring(f3(circ(s*1.36, 6.75, R_), y), r, 6) for s in (-1, 1) for R_, y, r in ((.35, -.02, .045), (.30, .12, .035))]
+    for k in range(8): b = k*np.pi/4; ps.append(pipe([(.14*np.cos(b), .12, 7.55+.14*np.sin(b)), (.60*np.cos(b), .12, 7.55+.60*np.sin(b)), (.80*np.cos(b), .12, 7.55+.80*np.sin(b))], .03, 5)); ps.append(ring(f3(circ(.56*np.cos(b+np.pi/8), 7.55+.56*np.sin(b+np.pi/8), .20), .12), .022, 5))
     A = ogive(2.16, 5.7, 3.35, 18); A = np.vstack([[-2.16, 0], A, [2.16, 0]]); ps += [pipe(f3(A*[k, 1]+[0, d], y), r, 8) for k, d, y, r in ((1., 0, -.10, .11), (.94, -.10, .0, .06), (1.05, .10, -.02, .05))]
     ps += [pipe(np.array([(-w, -.10, z), (0, -.10, z), (w, -.10, z)]), r, 8, up=(0, 0, 1)) for z, r in ((1.36, .085), (1.20, .05), (.16, .10), (10.4, .09), (10.62, .05))]
     for i in range(4): u = -1.62+i*1.08; B_ = ogive(.46, .72, .38, 6); B_ = np.vstack([[-.46, .22], B_, [.46, .22]]); ps.append(pipe(f3(B_+[u, 0], -.03), .045, 6))
@@ -107,15 +111,15 @@ def main():
     r = pose.Rig(npz); A = pose.poses(r)['站架']; h, R, _ = pose.drape(r, {**pose.rest(r), **A}); ms = export.materials(); K = shot.posed(bpy, r, h, R, col, ms);
     for x in K: V = x.data; x.rotation_euler = (0, 0, math.radians(90)); x.location = (float(o.get('人', -2.9)), PLAY, 0)      # 模型朝 -y，转过来朝右
     shot.dress(bpy, K, .75); V, F, m = hero(bpy, col, hf, None, False); sg = -1 if o.get('主角朝', '左') == '左' else 1; H = obj(bpy, col, '主角', V*[sg, sg, 1]+[float(o.get('主角', 5.6)), PLAY-.2, 0], F, m, 40)
-    shot.sky(bpy, sc, float(o.get('补', .26)), ((.05, .06, .08), (.10, .12, .15))); s = shot.sun(bpy, sc, SUN, float(o.get('主', 34.)), .9, (.96, .98, 1.)); shot.sun(bpy, sc, (-.45, -.75, .62), float(o.get('辅', 1.15)), 30, (.86, .92, 1.)); shot.sun(bpy, sc, (.7, -.3, .5), float(o.get('辅2', .25)), 30, (1., .97, .93))
+    shot.sky(bpy, sc, float(o.get('补', .17)), ((.05, .06, .08), (.10, .12, .15))); s = shot.sun(bpy, sc, SUN, float(o.get('主', 34.)), .9, (.96, .98, 1.)); shot.sun(bpy, sc, (-.45, -.75, .62), float(o.get('辅', .62)), 30, (.86, .92, 1.)); shot.sun(bpy, sc, (.7, -.3, .5), float(o.get('辅2', .16)), 30, (1., .97, .93))
     # 窟窿外头的天光：一块和窟窿一样大的面光，把柱子、地面和人的背侧照亮
     from mathutils import Vector as Ve
     l = bpy.data.lights.new('窟窿', 'AREA'); l.shape = 'RECTANGLE'; l.size = .8; l.size_y = 4.; l.energy = float(o.get('窟窿', 1100)); l.color = (.90, .95, 1.); q = bpy.data.objects.new('窟窿', l); q.location = (0, -.25, 3.7); q.rotation_euler = Ve((.12, .92, .30)).to_track_quat('Z', 'Y').to_euler(); q.visible_camera = q.visible_glossy = False; col.objects.link(q)
     # 只照人的一盏：白甲要比后墙亮两档（docs/08）
-    kc = bpy.data.collections.new('受光的人'); [kc.objects.link(x) for x in K]; w = shot.sun(bpy, sc, (-.10, -.80, .62), float(o.get('人光', 2.6)), 12, (.97, .985, 1.)); w.light_linking.receiver_collection = kc
+    kc = bpy.data.collections.new('受光的人'); [kc.objects.link(x) for x in K]; w = shot.sun(bpy, sc, (-.10, -.80, .62), float(o.get('人光', 3.3)), 12, (.97, .985, 1.)); w.light_linking.receiver_collection = kc
     b = obj(bpy, col, '外头', [(-70, 6, -5), (70, 6, -5), (70, 6, 30), (-70, 6, 30)], [(0, 1, 2, 3)], glow(bpy, '天光', (.80, .87, 1.), float(o.get('天', 1.05)))); b.visible_shadow = False; b.visible_diffuse = False
     W = float(o.get('框', 18.7)); px = int(o.get('k', 1920))
-    if long: W = W*long; c = shot.cam(bpy, sc, (0, PLAY, 5.25-1.35), W, 10.5, px/W, 0, 0, True, 30.)
+    if long: W = W*long; c = shot.cam(bpy, sc, (0, PLAY, 5.25-1.35), W, 10.5, px/W, 0, 6, True, 30.)      # 稍微往下看一点，地面才露得出来
     else: c = shot.cam(bpy, sc, (0, PLAY, 5.25-1.75), W, W*9/16, px/W, 0, 0, False, 17., eye=float(o.get('眼', 1.9))); c.data.dof.use_dof = True; c.data.dof.focus_distance = 17.; c.data.dof.aperture_fstop = 1.1
     # 近处两根黑柱压画框
     if not long:
