@@ -8,6 +8,7 @@ import os, sys, numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(1, os.path.join(HERE, '..'))      # kit、light、pack 在上一层，几间共用
 WORK = os.environ.get('RING_WORK', '/home/user/work/ring'); os.makedirs(WORK, exist_ok=True)
 REF = f'{WORK}/ref.png'
+STAGE = os.environ.get('STAGE', os.path.join(HERE, '..', '..', 'godot', 'underground', 'stage')); os.makedirs(STAGE, exist_ok=True)
 A = lambda *a: np.array(a, float)
 def unit(v): v = np.asarray(v, float); return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-12)
 def ss(a, b, x): t = np.clip((np.asarray(x, float) - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)

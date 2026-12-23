@@ -1,6 +1,6 @@
 """白针、岸边的石头、两根断柱、远处的旧城残影。
 岸是一片石柱的顶：一格格多边形，高高低低，往湖里一级级低下去，和崖壁是同一种石头。
-用法：shore.py      存 WORK/针.npz、WORK/岸.npz、WORK/岸线.png（俯视，离岸多远，水边那圈白沫用）"""
+用法：shore.py      存 WORK/针.npz、WORK/岸.npz、WORK/岸线.npy，和 STAGE/图_岸距.png（俯视，离岸多远，水边那圈白沫用）"""
 import math, sys, numpy as np
 import plan as p
 import kit as k
@@ -92,7 +92,7 @@ def chart(L, n=1024, reach=6.0):
     """俯视图：每一点离岸多远。0.5 是岸线，水里往 0 走，岸上往 1 走，正负 reach 米到头。"""
     from scipy.spatial import cKDTree
     from PIL import Image
-    x, y = np.meshgrid(MAP[0] + (np.arange(n) + .5) / n * MAP[2], MAP[1] + (np.arange(n) + .5) / n * MAP[2]); P = np.stack([x, y], -1); d = cKDTree(L).query(P.reshape(-1, 2), workers=-1)[0].reshape(n, n); d = np.where(inside(P, L), -d, d); Image.fromarray((np.clip(d / reach * .5 + .5, 0, 1) * 255 + .5).astype(np.uint8)[::-1]).save(f'{p.WORK}/tex/图_岸距.png')
+    x, y = np.meshgrid(MAP[0] + (np.arange(n) + .5) / n * MAP[2], MAP[1] + (np.arange(n) + .5) / n * MAP[2]); P = np.stack([x, y], -1); d = cKDTree(L).query(P.reshape(-1, 2), workers=-1)[0].reshape(n, n); d = np.where(inside(P, L), -d, d); Image.fromarray((np.clip(d / reach * .5 + .5, 0, 1) * 255 + .5).astype(np.uint8)[::-1]).save(f'{p.STAGE}/图_岸距.png')
 def build():
     g = k.rng(31); s, L = shelf(); V, F, C = s.tris(); low, top = rubble(); r = M().put(low); sp = M().put(spire(g, 34.6, 30.5, 1.35, 8.6, 70, (.05, .02))).put(spire(g, 33.6, 9.0, 1.15, 5.0, 80, (.05, -.03))).put(spire(g, 38.0, 22.0, .8, 3.0, 90)); N = needle()
     k.save(f'{p.WORK}/针.npz', {'针': (*N.tris(), None)}); k.save(f'{p.WORK}/岸.npz', {'岸_石格': (V, F, C, None), '岸_石块': (*r.tris(), None), '岸_门边石': (*top.tris(), None), '岸_断柱': (*sp.tris(), None), '岸_残塔': (*ruins().tris(), None)}); np.save(f'{p.WORK}/岸线.npy', L); chart(L); return V, F, L

@@ -4,7 +4,7 @@ import os, sys, time, numpy as np
 import plan as p
 import kit as k, light as l, pack
 from plan import A
-STAGE = os.environ.get('STAGE', os.path.join(p.HERE, '..', '..', 'godot', 'underground', 'stage'))
+STAGE = p.STAGE
 COLD, FIRE = A(.93, .985, 1.10), A(1.08, 1.0, .87)          # 天光、烛光的颜色
 KEY = k.unit(A(.10, .42, .90))          # 洞顶漏下来的那一片亮从哪边来
 
