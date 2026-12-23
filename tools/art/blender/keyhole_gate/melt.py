@@ -129,28 +129,34 @@ def sides():
     return t
 
 
-def ramp(d=.05, soft=.42):
-    """台阶的侧影抹平成一道坡（台阶的沿高出坡面十二厘米，里角低十二厘米）。返回 (每点的 y z, 朝外的方向, 往下走的长度)。"""
+def ramp(d=.035, soft=.045, lip=.05):
+    """台阶的侧影，从门前台子一路到地上，沿和里角只抹圆一点点；沿往外挑出 lip，蜡从那里垂直挂下来。返回 (每点的 y z, 朝外的方向, 往下走的长度, 每一级的沿在多长处)。"""
     from scipy.ndimage import gaussian_filter1d
-    P = [(p.YP + 2.6, ZP), (p.YP, ZP)]
+    P, E = [(p.YP + 2.6, ZP)], []
     for y0, n, t, z0 in ((p.Y2, p.N2, p.T2, ZL), (p.Y1, p.N1, p.T1, 0.0)):
-        for i in range(n)[::-1]: P += [(y0 + i * t, z0 + (i + 1) * p.STEP), (y0 + i * t, z0 + i * p.STEP)]
-    P = resample(np.array(P + [(p.Y1 - 2.8, 0)]), d, False); P = gaussian_filter1d(P, soft / d, axis=0, mode='nearest'); P = resample(P, d, False); T = unit(np.gradient(P, axis=0)); return P, np.c_[T[:, 1], -T[:, 0]], np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]
+        for i in range(n)[::-1]: P += [(y0 + i * t - lip, z0 + (i + 1) * p.STEP), (y0 + i * t - lip, z0 + i * p.STEP)]; E.append(P[-2])
+    P = resample(np.array(P + [(p.Y1 - 3.0, 0)]), d, False); P = gaussian_filter1d(P, soft / d, axis=0, mode='nearest'); P = resample(P, d, False); T = unit(np.gradient(P, axis=0)); S = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; return P, np.c_[T[:, 1], -T[:, 0]], S, [S[np.argmin(np.hypot(P[:, 0] - y, P[:, 1] - z))] for y, z in E]
+
+
+CREST = [(4.2, 22.6), (4.4, 20.9), (4.9, 19.2), (5.5, 17.6), (6.0, 16.2), (6.6, 14.8), (7.3, 13.4), (8.0, 12.0), (8.7, 10.6), (9.4, 8.8)]          # 蜡斜着淌下台阶走的路 (x, y)
+
+
+STRANDS = [(0, 0, .2, 19.6, .36, .22), (-.32, -.62, .4, 8.4, .27, .18), (.42, .78, 3.6, 16.2, .38, .20), (.95, 1.45, 8.6, 11.0, .32, .18), (-.28, -.82, 9.2, 6.6, .25, .17), (-.10, -.42, 12.6, 6.6, .30, .18), (-.70, -1.15, 6.4, 3.9, .15, .145), (1.25, 2.0, 12.4, 7.0, .27, .17), (.62, .40, 1.0, 6.2, .22, .17), (-.55, -1.40, 10.4, 3.7, .17, .145), (-.60, -1.45, 14.6, 3.4, .16, .14)]        # 淌下台阶的几股：离那条斜路多远（起头、收尾）、从哪里起、多长、半宽、厚
 
 
 def stairs():
-    """两股从门脚淌下来的蜡：厚厚一条顺着台阶往下漫，中间把台阶埋平，两边薄下去，台阶的沿一级级从蜡里露出来；半路岔出几条宽舌头，圆头停在某一级上。"""
-    P, N, S = ramp(); d = .05; x = np.arange(1.2, 10.8, d); X, SS_ = np.meshgrid(x, S); Y = P[:, 0][:, None] * np.ones(len(x)); g = rng(77); sy = lambda y: np.interp(y, P[::-1, 0], S[::-1]); T = np.full(X.shape, -3.0); wx, ws = X + .13 * noise2(X * .9, SS_ * .7, 3), SS_ + .13 * noise2(X * 1.1, SS_ * .9, 4)
-    def lay(Q, w0, w1, top, seed):
-        nonlocal T
-        Q = np.array(Q, float); C = curve(np.c_[Q[:, 0], sy(Q[:, 1])], 40); e = np.linspace(0, 1, 40); W_ = (w0 + (w1 - w0) * e) * (1 + .24 * noise1(e * 6, seed)); dm, wi, al = np.full(X.shape, 99.), np.ones(X.shape), np.zeros(X.shape)
-        for i in range(39): a, v = C[i], C[i + 1] - C[i]; u = np.clip(((wx - a[0]) * v[0] + (ws - a[1]) * v[1]) / (v @ v), 0, 1); q = np.hypot(wx - a[0] - u * v[0], ws - a[1] - u * v[1]) / W_[i]; n = q < dm; dm = np.where(n, q, dm); al = np.where(n, (i + u) / 39, al)
-        t = -.17 + (top + .17 + .05 * np.exp(-((al - .97) / .06) ** 2)) * np.sqrt(np.clip(1 - np.clip(dm, 0, 1) ** 2.4, 0, 1)) - np.clip(dm - 1, 0, 3) * .8; T = np.logaddexp(T * 26, t * 26) / 26
-    crest = [(4.3, 22.3), (4.5, 20.9), (5.0, 19.0), (5.5, 17.6), (6.0, 16.2), (6.7, 14.6), (7.5, 13.2), (8.3, 11.8), (8.9, 10.3), (9.5, 8.6)]; lay(crest, .55, .95, .15, 5); lay([(6.9, 22.2), (6.8, 20.6), (6.7, 18.9), (6.7, 17.4)], .85, .75, .17, 6); at = curve(np.array(crest), 60)        # 斜着的一道是蜡先积起来的边
-    for i, (j, L, dx, w, top) in enumerate(((5, 1.7, -.10, .34, .14), (11, 2.3, .15, .42, .15), (17, 2.1, -.22, .36, .14), (22, 3.1, .10, .50, .16), (27, 2.4, .25, .40, .15), (31, 4.3, -.10, .52, .17), (36, 3.0, .20, .44, .16), (40, 5.0, .15, .56, .17), (45, 3.4, .22, .50, .17), (50, 2.7, .10, .55, .16), (24, 4.6, .55, .44, .15), (33, 2.0, -.45, .30, .13))):          # 从这道边往下，一条条顺着台阶直着淌，长短错开
-        o = at[j]; lay([(o[0] + .12, o[1] + .5), o, (o[0] + dx * .5, o[1] - L * .5), (o[0] + dx, o[1] - L)], w * 1.25, w * .92, top, 30 + i)
-    rib = np.abs(noise1(X * 2.3 + .9 * noise1(SS_ * .55, 4) + SS_ * .22, 21)) ** .8; fine = np.abs(noise1(X * 5.6 + 1.1 * noise1(SS_ * .8, 9) - SS_ * .2, 23)); on_ = ss(-.10, .10, T); T = T + on_ * (.105 * (rib - .5) + .036 * (fine - .5) + .030 * noise2(X * 1.3, SS_ * .8, 24))
-    m = k.grid(np.stack([X, Y + N[:, 0][:, None] * T, P[:, 1][:, None] + N[:, 1][:, None] * T], -1)); F = m.Q[0][:, ::-1]; m.Q = [F[(T > -.15).reshape(-1)[F].any(1)]]; return drop(m)
+    """两股从门脚淌下来的蜡：几道粗的像树根一样并着、绞着往下爬，台阶的棱在蜡底下微微拱起来，两边薄的地方石头的沿露在外头，零零落落挂几道细的。"""
+    P, N, S, E = ramp(.035, .19); g = rng(77); x = np.arange(1.7, 10.9, .035); X, Q = np.meshgrid(x, S); C = curve(np.array(CREST), 80); cx = lambda y: np.interp(y, C[::-1, 1], C[::-1, 0]); mid = cx(P[:, 0]); pw = 4.0; H = np.zeros(X.shape); wob = X - mid[:, None] + .07 * noise2(X * .8, Q * .7, 11)
+    for j, (u0, u1, s0, L, w, th) in enumerate(STRANDS): v = np.clip((S - s0) / L, 0, 1); H += runs(wob - (u0 + (u1 - u0) * v + .17 * noise1(S * .42 + 3 * j, 40 + j))[:, None], Q, [(0, s0, L, w * 1.25, th, 50 + j)], None, pw) ** pw
+    def pool(x0, s0, w, l, th, seed):
+        nonlocal H
+        i0, i1 = np.searchsorted(S, (s0 - l * 1.3, s0 + l * 1.3)); a, b = X[i0:i1], Q[i0:i1]; q = np.hypot((a - x0) / w, (b - s0) / l) * (1 + .16 * noise2(a * 2.2, b * 2.2, seed) + .07 * noise2(a * 5, b * 5, seed + 1)); H[i0:i1] += (th * np.sqrt(np.clip(1 - np.clip(q, 0, 1) ** 4, 0, 1))) ** pw
+    for i in range(9): pool(4.5 + g.uniform(-.7, .9), g.uniform(.3, 2.2), g.uniform(.5, .9), g.uniform(.4, .8), g.uniform(.10, .15), 400 + i)                                    # 门前台子上
+    yl = np.interp(np.linspace(p.Y2 - .1, p.YL + .1, 7), P[::-1, 0], S[::-1])
+    for i, s0 in enumerate(yl): pool(5.7 + g.uniform(-.8, .8), s0, g.uniform(.5, .95), g.uniform(.35, .7), g.uniform(.09, .13), 420 + i)                                         # 两段之间的平台上
+    for i in range(12): pool(8.9 + g.uniform(-1.1, 1.3), E[-1] + .30 + g.uniform(0, 1.5), g.uniform(.35, .85), g.uniform(.3, .6), g.uniform(.08, .13), 440 + i)                      # 台阶脚下
+    H = H ** (1 / pw) * np.sqrt(ss(S[-1] - .05, S[-1] - .60, Q) * ss(0, .4, Q) * ss(x[-1], x[-1] - .3, X)); T = H - .03 + ss(.04, .12, H) * (.014 * noise2(X * 1.9, Q * 1.2, 24) + .005 * noise2(X * 6, Q * 4, 25))
+    m = k.grid(np.stack([X, P[:, 0][:, None] + N[:, 0][:, None] * T, P[:, 1][:, None] + N[:, 1][:, None] * T], -1)); F = m.Q[0][:, ::-1]; m.Q = [F[(H > .012).reshape(-1)[F].any(1)]]; return drop(m)
 
 
 # ---------- 门两边的蜡烛塔 ----------
@@ -176,6 +182,9 @@ BLOCKS = [(14.75, 6.35, 1.02, 2.80, 0), (13.15, 6.15, .92, 2.72, 0), (16.6, 6.6,
 HAND = [(22, 440, 22), (10, 497, 30), (35, 505, 18), (53, 525, 17), (163, 400, 12), (165, 457, 11), (130, 523, 17), (133, 570, 16), (178, 478, 14), (205, 485, 8), (228, 525, 10), (260, 512, 12), (210, 563, 16), (218, 590, 10), (243, 578, 30), (272, 572, 24), (305, 558, 28), (338, 556, 22), (340, 537, 14), (382, 527, 18), (376, 549, 10), (424, 513, 10), (439, 505, 9), (446, 518, 8), (368, 580, 8), (328, 602, 8), (295, 622, 22), (356, 566, 12), (398, 541, 13), (410, 527, 11), (320, 585, 14), (288, 545, 13), (250, 543, 14), (362, 540, 12), (318, 540, 10)]
 
 
+FLOOR = [(13.05, 4.72, .19, .95), (12.70, 4.52, .17, .30), (11.45, 5.30, .17, .82), (11.12, 5.52, .12, .40), (9.05, 6.25, .20, .38), (8.35, 5.95, .13, .22), (14.15, 4.85, .15, .58), (15.45, 5.0, .20, .85), (10.35, 6.55, .15, .78), (9.72, 6.95, .19, .52), (12.15, 4.95, .10, .24), (10.0, 6.05, .11, .30), (16.4, 5.1, .16, .5)]          # 立在地上的几支：x、y、粗、高
+
+
 def bank(D, side, seed):
     """一边的小蜡烛：先照图摆那几十支，再往空处补。返回 Lot（世界坐标，side 已经带进去）。"""
     L = Lot(); g = rng(seed); used = [(x, y, r * 1.02) for x, y, r, *_ in BLOCKS]; free = lambda x, y, r, e=.05: all(math.hypot(x - a, y - b) > r + c + e for a, b, c in used)
@@ -188,6 +197,7 @@ def bank(D, side, seed):
             if h > .25 and (best is None or c < best[0]): best = (c, x, y, z, r, h)
         if best is None or best[0] > 1.4 or best[5] > best[4] * 11: continue
         _, x, y, z, r, h = best; j = g.normal(0, .06, 2) * (side < 0); used.append((x, y, r)); L.small(side * (x + j[0]), y + j[1], z - .06, r, h + .06, seed + i, g.random() < .72, g.uniform(.4, 1.2))
+    for i, (x, y, r, h) in enumerate(FLOOR): j = g.normal(0, .10, 2); used.append((x, y, r)); L.small(side * (x + j[0]), y + j[1], 0, r, h * g.uniform(.85, 1.15), seed + 60 + i, i % 5 != 3, 1.5)
     for i in range(900):
         x, y = g.uniform(p.W1 + .15, 14.6), g.uniform(6.0, 16.4); r = float(g.choice([.07, .09, .12, .16, .21], p=[.2, .28, .27, .17, .08]))
         if x < p.W1 + r + .05 or y < 6.4 + .9 * ss(12.5, 9.5, x) or not free(x, y, r, .07) or len(used) > 150: continue
@@ -200,7 +210,7 @@ def bank(D, side, seed):
 def blocks(L, D):
     """墙脚那几坨一人多粗的蜡烛，烧化的蜡一层压一层；顶上又插着小的。"""
     for i, (x, y, r, h, lit) in enumerate(BLOCKS):
-        L.big(x, y, min(0, 0), r, h, 60 + i, lit=bool(lit), dome=.42 if i % 3 else .6, m=3.0, new=(9, .10, .62, .31, .15), old=(9, .6, 1.05, .19, .065), sheet=.07, taper=.18, foot=.28)
+        L.big(x, y, min(0, 0), r, h, 60 + i, lit=bool(lit), dome=.42 if i % 3 else .55, m=3.2, new=(13, .08, .66, .20, .135), old=(15, .45, 1.05, .125, .065), sheet=.07, taper=.18, foot=.28)
     for i, (x, y, r, z, h) in enumerate(((14.6, 6.1, .20, 2.74, .34), (13.1, 5.95, .17, 2.68, .38), (15.2, 6.5, .13, 2.70, .5), (12.75, 7.2, .15, 4.86, .65), (14.85, 7.3, .17, 4.98, .55), (12.3, 8.3, .22, 6.05, .95), (11.8, 7.2, .14, 3.28, .42), (12.05, 7.4, .10, 3.2, .7), (11.2, 7.85, .13, 2.38, .36), (13.4, 8.9, .16, 4.9, .7), (13.2, 9.25, .11, 4.8, .45), (15.7, 7.1, .16, 4.0, .6))): L.small(x, y, z, r, h, 400 + i, i % 5 != 3, 1.2)
 
 

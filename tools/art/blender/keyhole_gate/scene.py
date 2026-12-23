@@ -24,11 +24,13 @@ def mesh(name, m, mat, smooth=38, dim=1.0):
 
 def place(P, mats, only=None):
     from mathutils import Matrix
-    n = 0
+    from scipy.spatial import cKDTree
+    n = 0; F = [q.fires for q in P.values() if len(getattr(q, 'fires', ()))]; F = cKDTree(np.vstack(F)[:, :3]) if F else None
     for name, q in P.items():
         if only and not any(name.startswith(x) for x in only): continue
         for m, x in q.meshes:
             if not m.n: continue
+            if F is not None and x in ('蜡', '烛'): d = F.query(tone.world(m.arrays()[0], q.at[0] if q.at else None), 3)[0]; m.warm = np.clip(np.maximum(getattr(m, 'warm', 0), 1 - np.prod(1 - .85 * np.exp(-(d / .40) ** 2), 1)), 0, 1)             # 离火苗近的蜡透亮、发暖
             me = mesh(f'{name}_{x}', m, x, dim=getattr(q, 'dim', 1.0)); me.materials.append(mats[x]); n += len(me.polygons) * len(q.at or [0])
             for i, T in enumerate(q.at or [np.eye(4)]):
                 o = bpy.data.objects.new(f'{name}_{x}' + (f'_{i + 1}' if len(q.at or [0]) > 1 else ''), me); bpy.context.scene.collection.objects.link(o); o.matrix_world = Matrix(np.asarray(T).tolist())
@@ -41,6 +43,7 @@ def build(only=None, fog=True):
     t = time.time(); s = v.reset(); c = s.cycles; c.max_bounces = 5; c.diffuse_bounces = 3; c.glossy_bounces = 2; c.transmission_bounces = 1; c.transparent_max_bounces = c.min_transparent_bounces = 24; c.use_adaptive_sampling = True; c.adaptive_threshold = .03; s.render.use_persistent_data = True
     ma = paint.materials(); P = pickle.load(open(tone.OUT, 'rb')); n = place(P, ma, only); paint.lights(1.0, np.vstack([q.fires for q in P.values() if len(getattr(q, 'fires', ()))]))
     if fog: paint.fog()
+    s.view_settings.gamma = {'照图白': 1.9}.get(os.environ.get('GATE_TONE'), 1.0)                                    # 整体提亮到接近概念图那么白；默认压暗一档
     print('搭好', n, '面', round(time.time() - t, 1), 's', flush=True); return ma
 
 

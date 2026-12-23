@@ -26,14 +26,17 @@ def fall():
     for i, (up, a, wide) in enumerate(((.0, .62, 1.0), (.10, .36, 1.5), (.24, .22, 2.3))):
         X, Q = np.meshgrid(x, q); Y, Z = y[:, None] + 0 * X, z[:, None] + (up * ss(-1, 12, y) + .014 * i)[:, None] + 0 * X; core = np.interp(y, [-4, 0, 6, p.Y1, p.YL, p.YP, YD], [1.05, .95, .80, .85, 1.25, 2.0, 2.7])[:, None] * wide; e = np.exp(-(np.abs(X) / core) ** 2.2) * .86 + .20 * np.exp(-(X / (core * 2.6)) ** 2)
         v = (.80 + .26 * noise1(X * 3.1 / wide + .5 * noise1(Q * .5, 60 + i), 50 + i) + .16 * noise1(X * 8.3 + i, 55 + i)) * (.88 + .22 * noise2(X * .6 + 9 * i, Q * .45, 70 + i)); m.put(sheet(np.stack([X, Y, Z], -1), a * e * v * np.interp(y, [-4, 1, 7, 11, 24], [.46, .52, .66, .90, 1])[:, None] * ss(1, .82, np.abs(X) / 7.2)))
+    X, Y = np.meshgrid(np.linspace(-6.5, 6.5, 90), np.linspace(17.0, YD, 60)); Z = np.interp(Y, [17.0, p.Y2 - .1, p.YP, YD], [ZL + .3, ZL + .55, ZP + .40, ZP + .25]); a_ = .74 * np.exp(-(np.abs(X) / np.interp(Y, [17, 20.5, YD], [1.6, 2.9, 3.6])) ** 2.4) * ss(17.0, 20.2, Y) * (.85 + .3 * noise2(X * .9, Y * .8, 77)); m.put(sheet(np.stack([X, Y, Z], -1), a_))                                # 门槛外头最亮的那一团
     return m
 
 
 def foot():
-    """门脚下的雾：贴着台面往两边漫，越高越淡，一层层错开。"""
+    """门脚下的雾：光冲下来砸在台面上，溅起一团团往两边漫，越高越淡，一层层错开。"""
     m = M()
-    for i, (y, a, h, w, o) in enumerate(((YD - .5, .62, 2.3, 2.6, 2.7), (YD - 1.3, .46, 1.9, 3.0, 3.1), (21.2, .36, 1.5, 3.3, 3.3), (20.35, .30, 1.15, 3.4, 3.2))):
-        f = lambda x, z, i=i, a=a, h=h, w=w, o=o: a * np.exp(-np.maximum(z - ZP, 0) / (h * (.75 + .55 * noise1(np.abs(x) * .55 + 3 * i, 81)))) * np.exp(-(np.maximum(np.abs(x) - o, 0) / w) ** 2) * (.62 + .5 * noise2(x * .55 + 7 * i, z * .8, 82 + i) + .25 * noise2(x * 1.6, z * 1.9 + i, 86)) * ss(8.4, 6.6, np.abs(x)); m.put(upright(-8.5, 8.5, ZP - .02, ZP + 8, y, f, 110, 60))
+    for i, (y, a, h, w, o) in enumerate(((YD - .42, 1.0, 2.6, 1.7, 2.5), (YD - .60, .85, 1.9, 2.6, 3.0), (YD - 1.3, .66, 1.7, 2.6, 3.4), (21.2, .52, 1.4, 2.7, 3.7), (20.35, .42, 1.1, 2.9, 3.6))):
+        def f(x, z, i=i, a=a, h=h, w=w, o=o):
+            c = noise2(x * .62 + 7 * i, z * .75, 82 + i) + .55 * noise2(x * 1.5 - 3 * i, z * 1.7, 86 + i) + .30 * noise2(x * 3.6, z * 3.9 + i, 90); t = np.maximum(z - ZP, 0) / (h * (.85 + .55 * noise1(np.abs(x) * .55 + 3 * i, 81))) + (np.maximum(np.abs(x) - o, 0) / w) ** 2 * .8 - .55 * c; return a * np.exp(-np.maximum(t, 0) ** 1.4) * ss(8.4, 6.6, np.abs(x)) * ss(0, .5, 7.6 - (z - ZP))
+        m.put(upright(-8.5, 8.5, ZP - .02, ZP + 8, y, f, 200, 110))
     return m
 
 
@@ -41,7 +44,7 @@ def halo():
     """钥匙孔边上的一圈光晕，贴着门。"""
     from scipy.spatial import cKDTree
     K = p.key(200); L = k.resample(np.vstack([[p.SLIT, ZP - 2], K, [-p.SLIT, ZP - 2]]), .08, False); T = cKDTree(L)
-    def f(x, z): d = T.query(np.c_[x.ravel(), z.ravel()])[0].reshape(x.shape); inn = np.where(z < p.NZ, np.abs(x) < p.slit(z), np.hypot(x, z - KZ) < KR); return np.where(inn, 0.0, .30 * np.exp(-d / .42) + .15 * np.exp(-d / 2.3)) * ss(7.3, 5.6, np.abs(x)) * ss(35, 31, z)
+    def f(x, z): d = T.query(np.c_[x.ravel(), z.ravel()])[0].reshape(x.shape); inn = np.where(z < p.NZ, np.abs(x) < p.slit(z), np.hypot(x, z - KZ) < KR); return np.where(inn, 0.0, .40 * np.exp(-d / .30) + .10 * np.exp(-d / 2.3)) * ss(7.3, 5.6, np.abs(x)) * ss(35, 31, z)
     return upright(-7.3, 7.3, ZP, 35, YD - .30, f, 150, 260)
 
 
