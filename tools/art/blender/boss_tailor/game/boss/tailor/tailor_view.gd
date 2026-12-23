@@ -1,5 +1,6 @@
 extends "res://oil/foes/foe_view.gd"
 ## 裁缝的画面：照 tailor.gd 现在的“哪段动作、第几格、朝向、位置”，把 3D 身子摆好、渲出来，贴在画面里。
+## 身上吊着的线也在这儿画：第几幕还剩几根（fight.ropes），招里自己画了线的（own）就不另外画。搂着的裙子画在她那块小画布里，才分得清前后。
 ## 墨点、地上的墨渍、顺着刀甩出去的墨丝沿用 foe_view.gd（别的敌人也是它）；这里多画的是她的线、粉线、预警、被架飞的刃。
 ## 房间要给的东西和别的敌人一样：project()、B()、_ppm、S["play_y"]、tex()、clock。
 
@@ -11,6 +12,8 @@ const RED: Color = Color(0.88, 0.34, 0.30)          # docs/08 vfx_crimson：架�
 const CHALK: Color = Color(0.80, 0.80, 0.78)
 const FALL: float = 40.0                            # 被架飞的刃在地上躺多久（格），之后顺着线飞回手里
 const BACK: float = 14.0
+const TOP: float = 13.0                             # 线头吊在多高
+const ROPE: Color = Color(0.70, 0.72, 0.76)
 
 var pose: RefCounted
 var figure: Node
@@ -20,6 +23,8 @@ var _blend: float = 8.0
 var _marks: Array = []
 var _fall: Dictionary = {}
 var _fresh: bool = true
+var _rope_x: float = INF                            # 吊她的那几根线，上头那端在哪：人走快了它落在后面一点
+var thread: Color = INK                             # 招里那些线什么颜色：台上暗，得用亮的
 
 
 func _ready() -> void:
@@ -59,12 +64,17 @@ func _mat(path: String, noise: Texture2D) -> ShaderMaterial:
 	return m
 
 
+func _s(x: float, z: float) -> Vector2:
+	return room.project(room.B(x, _py + foe.depth, foe.floor_z + z))
+
+
 func layout(clip_y: float) -> void:
 	if pose == null:
 		return
 	_py = float(room.S["play_y"])
-	_ppm = room._ppm
+	_ppm = room._ppm * float(room.S["cam"]["dist"]) / (float(room.S["cam"]["dist"]) + foe.depth)
 	_pose_now()
+	_partners()
 	var size: Vector2 = get_viewport().get_visible_rect().size
 	var fine: float = float(get_viewport().get_texture().get_width()) / size.x   # 画布比坐标小的时候（录短片），她也跟着少渲
 	figure.size_to(Vector2i((size * fine).round()))
@@ -90,6 +100,9 @@ func layout(clip_y: float) -> void:
 	r.set_shader_parameter("clip_y", clip_y)
 	r.set_shader_parameter("fade_px", 0.55 * _ppm)
 	r.set_shader_parameter("strength", 0.40 * (1.0 - foe.melt))
+	refl.visible = foe.floor_z == 0.0
+	var home: float = foe.shown_x()
+	_rope_x = home if _rope_x == INF or absf(home - _rope_x) > 5.0 else lerpf(_rope_x, home, 0.10)
 	stains.queue_redraw()
 	front.queue_redraw()
 	back.queue_redraw()
@@ -124,6 +137,28 @@ func _pose_now() -> void:
 	pose.grip(foe.shown_x(), float(foe.facing), step)
 	if not _fall.is_empty():
 		_falling()
+
+
+## 搂着跳的那件裙子、踩着上去的那两件：动作表里写了它们每一格在哪，画在她的小画布里。
+func _partners() -> void:
+	var list: Array = foe.clip.get("gown", []) if foe.book != null and foe.book.lends() else []
+	var now: Array = list[clampi(foe._tick(), 0, list.size() - 1)] if not list.is_empty() else []
+	for i: int in range(2):
+		if i >= now.size():
+			figure.lend(i, "").hide()
+			continue
+		var g: Node3D = figure.lend(i, foe.book.lent(i))
+		g.show()
+		var q: Array = now[i]
+		g.put(float(q[0]), float(q[1]), float(q[2]))
+		g.yaw = float(q[3])
+		g.fwd = float(q[4])
+		g.side = float(q[5])
+		g.flare = float(q[6])
+		g.size = 0.86
+		g.mat.set_shader_parameter("mirror", float(foe.facing))
+		g.mat.set_shader_parameter("origin", Vector3(foe.shown_x(), foe.floor_z, -foe.depth))
+		g.settle(get_process_delta_time())
 
 
 ## 被架飞的刃：翻着跟头掉在地上，躺一会儿，再顺着线飞回手里。
@@ -200,7 +235,7 @@ func _draw_back() -> void:
 	var c: Dictionary = foe.clip
 	var from: float = foe.origin_x()
 	var face: float = float(foe.facing)
-	if str(c.get("ref", "")) == "root":
+	if str(c.get("ref", "")) == "root" or not (c.get("gown", []) as Array).is_empty():       # 线头拴在裙子上的，她被人挡住没走够，线也跟着少走
 		from = foe.shown_x() - face * float(c["root"][clampi(int(foe.tf), 0, int(c["n"]) - 1)])
 	for l: Dictionary in Data.lines(c, int(foe.tf)):
 		var pts: PackedVector2Array = PackedVector2Array()
@@ -220,10 +255,31 @@ func _draw_back() -> void:
 			back.draw_polyline(pts, Color(CHALK, 0.16), maxf(0.075 * _ppm, 3.0), true)
 			back.draw_polyline(pts, Color(CHALK, 0.85), maxf(0.013 * _ppm, 1.4), true)
 		else:
-			back.draw_polyline(pts, Color(INK, 0.92), maxf(0.009 * _ppm, 1.2), true)
+			if q_top(l):                             # 吊到台顶的：上头那端落在人后面一点
+				pts[pts.size() - 1].x += (_rope_x - foe.shown_x()) * _ppm
+			back.draw_polyline(pts, Color(thread, 0.92), maxf(0.009 * _ppm, 1.2), true)
+	if foe.book != null and not bool(c.get("own", false)):
+		_draw_ropes()
 	if not _fall.is_empty():
 		var h: Vector3 = pose.gp[pose.hand[0]]
 		back.draw_line(_s(foe.shown_x() + face * h.x, h.y), _s(float(_fall["x"]), float(_fall["z"])), Color(INK, 0.9), maxf(0.008 * _ppm, 1.1), true)
+
+
+func q_top(l: Dictionary) -> bool:
+	return (l["pts"][l["pts"].size() - 1] as Vector2).y > TOP - 0.2 and int(l["tie"][l["pts"].size() - 1]) == 0
+
+
+## 身上还剩的几根线：右腕、左腕、后腰，剪一根少一根。
+func _draw_ropes() -> void:
+	var n: int = int(foe.fight["ropes"][foe.phase - 1])
+	var face: float = float(foe.facing)
+	var spine: int = pose.bone("spine")
+	var from: Array = [pose.gp[pose.bone("hand_R")], pose.gp[pose.bone("hand_L")], pose.gp[spine] + pose.gq[spine] * Vector3(-0.16, 0.04, 0.0)]
+	for i: int in range(mini(n, 3)):
+		var p: Vector3 = from[i]
+		var a: Vector2 = _s(foe.shown_x() + face * p.x, p.y)
+		var b: Vector2 = _s(_rope_x + face * p.x, TOP)
+		back.draw_line(a, b, Color(ROPE, 0.78), maxf(0.009 * _ppm, 1.2), true)
 
 
 func _draw_front() -> void:

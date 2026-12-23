@@ -1,10 +1,12 @@
 extends Node
 ## 云端试打裁缝（不给用户装）。 godot --headless --path . --fixed-fps 60 -- --tailor <做什么> [参数…]
 ##   shots 目录 招 tick,tick…  [朝向]   主角站着不动，把这一招放一遍，在这些格上存图（要 xvfb 真渲染）
+##   cue 目录 哪一段:第几格,第几格 …        把整场演出里的一段从头演，主角站着不动，在这些格上存图
 ##   后面加 tu：照房间的图清单先备齐再进门，退出时报有没有哪张图漏了登记（漏了的会在打的时候现读，画面顿一下）
 
 const ArtCache: GDScript = preload("res://art_cache.gd")
 const Rooms: GDScript = preload("res://rooms.gd")
+const Show = preload("res://boss/tailor/stage/tailor_show.gd")
 
 var main: Node = null
 var _go: bool = false
@@ -34,7 +36,7 @@ func _physics_process(_d: float) -> void:
 		return
 	_t += 1
 	_time()
-	if _args[0] == "shots":
+	if _args[0] == "shots" or _args[0] == "cue":
 		main.player._invuln = 999.09                 # 站着当靶子：打不着，也不一明一暗
 
 
@@ -56,6 +58,7 @@ func _enter() -> void:
 			OS.delay_msec(5)
 		ArtCache.late.clear()
 	var t0: int = Time.get_ticks_msec()
+	Show.met = not _args.has("kai") and not (_args[0] == "cue" and _args[2].begins_with("open"))      # 开场那一长段，点了名才演
 	main._enter_room("tailor_test")
 	print("[tailor] 进门花了 %d 毫秒" % (Time.get_ticks_msec() - t0))
 	var p: CharacterBody2D = main.player
@@ -68,6 +71,8 @@ func _enter() -> void:
 	match _args[0]:
 		"shots":
 			_shots()
+		"cue":
+			_cues()
 		_:
 			_bot = load("res://zz_test/tailor_bot.gd").new()
 			_bot.main = main
@@ -109,6 +114,69 @@ func _shots() -> void:
 			img.save_png(dir.path_join("%s_%s.png" % [q[0], s.pad_zeros(3)]))
 			print("[tailor] ", q[0], " ", s, " px ", snappedf(b.oil_x(), 0.01), " 主角 ", snappedf(main.room.oil.hero_x, 0.01))
 		p.position.x = home
+	get_tree().quit()
+
+
+## 演出的一段：从头演，隔几格存一张。
+func _cues() -> void:
+	var dir: String = _args[1]
+	DirAccess.make_dir_recursive_absolute(dir)
+	RenderingServer.render_loop_enabled = false
+	for k: int in range(2, _args.size()):
+		if not _args[k].contains(":"):
+			continue
+		var q: PackedStringArray = _args[k].split(":")          # 哪一段:第几格,第几格:主角离她几米
+		var b: Node2D = boss()
+		var p: CharacterBody2D = main.player
+		var gap: float = float(q[2]) if q.size() > 2 and q[0] != "tai" else 2.4
+		var show: Node = b.book
+		if q[0] != "open":
+			b.stand_at(1.2, -1)
+			p.position.x = b._m2px(1.2 - gap)
+			p._set_facing(1)
+			show.cue = "fight"
+			b._idle()
+		else:
+			p.position.x = b._m2px(b.shown_x() - 6.3)
+			p._set_facing(1)
+		main.room.oil.snap_to_player()
+		await get_tree().physics_frame
+		match q[0]:
+			"open":
+				show.poke()
+			"cut1", "cut2", "cut3":
+				var n: int = int(q[0].right(1))
+				show.jump(n)
+				b.stand_at(1.2, -1)
+				b.hp = b.max_hp * float(b.fight["acts"][n - 1])
+				b._cut()
+			"crowd":
+				b.enter(3)
+				show.done("jinjin3")
+			"fall":
+				b.enter(4)
+				b.hp = 0.0
+				b._fall()
+			"tai":                               # 空台子：看灯光对不对
+				b.passive = true
+				main.room.oil.want_view = Vector3(18.8, 0.0, 99.0)
+				if q.size() > 2:                    # tai:4:1000 只开第一盏
+					for g: Node3D in main.room.oil.gowns.values():
+						g.mat.set_shader_parameter("rig", Vector4(float(q[2][0]), float(q[2][1]), float(q[2][2]), float(q[2][3])))
+			_:
+				b.enter(2 if q[0] in ["wu1", "wu3"] else 4)
+				b.strike(q[0])
+		var t0: int = _t
+		for s: String in q[1].split(","):
+			while _t - t0 < int(s):
+				await get_tree().physics_frame
+			RenderingServer.render_loop_enabled = true
+			await RenderingServer.frame_post_draw
+			await RenderingServer.frame_post_draw
+			var img: Image = get_viewport().get_texture().get_image()
+			RenderingServer.render_loop_enabled = false
+			img.save_jpg(dir.path_join("%s_%s.jpg" % [q[0], s.pad_zeros(4)]), 0.92)
+			print("[tailor] ", q[0], " ", s, " ", show.cue, " ", b.clip["name"], " ", snappedf(b.tf, 0.1), " x ", snappedf(b.shown_x(), 0.01))
 	get_tree().quit()
 
 

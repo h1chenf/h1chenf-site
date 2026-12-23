@@ -134,9 +134,9 @@ ROOMS_TEST = [
         '	"canting": {\n',
         "before",
         '	"tailor_test": {                             # 12-22 裁缝：云端试打用，不给用户装\n'
-        '		"name": "试打裁缝", "x0": 4727.0, "x1": 5238.0, "cap_x": 5040.0,\n'
+        '		"name": "试打裁缝", "x0": 4762.0, "x1": 5283.0, "cap_x": 5040.0,\n'
         '		"cam_min": 4700.0, "cam_max": 4700.0, "cam_y": [30.0], "layers": [], "strips": false, "exits": [], "want": [],\n'
-        '		"oil": true, "oil_x0": 4700.0, "oil_script": "res://zz_test/tailor_arena.gd",\n'
+        '		"oil": true, "oil_x0": 4700.0, "oil_script": "res://boss/tailor/stage/tailor_stage.gd",\n'
         "	},\n",
     ),
 ]

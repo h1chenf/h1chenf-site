@@ -1,0 +1,108 @@
+// 台口后头那幅大白幕：一头挂死在边上，另一头能拉着跑。褶子拉得越开越浅，攒在边上的时候又密又深。
+// 网格是一张横竖的格子：UV = (离拉着的那头几成, 离地几成)，UV2 = (褶子走到第几弧度, 每一成走多少弧度)，颜色 r = 这一褶多深。
+// 油灯把她的影子打在幕上：影子是从灯那儿看过去的剪影（shade_tex），按灯→幕这条线投过来，所以她离灯近，影子就大。
+shader_type spatial;
+render_mode unshaded, cull_disabled, skip_vertex_transform;
+#include "stage_light.gdshaderinc"
+
+uniform float edge = 9.3;                 // 拉着的那头在哪（x）
+uniform float root = 9.3;                 // 挂死的那头
+uniform float tall = 11.8;
+uniform float deep = 1.5;                 // 挂在台口往里几米
+uniform float hand = 1.9;                 // 手攥在多高
+uniform float pull = 0.0;                 // 正拽着跑：上下两头落在手后面几成
+uniform float puff = 0.0;                 // 停下来以后还在晃（米，会正负）
+uniform float wave = 0.0;
+uniform float wide = 18.6;                // 全拉开有多宽
+uniform float front = 0.0;                // 幕正面的白光
+uniform vec3 white = vec3(0.555, 0.510, 0.500);
+uniform sampler2D shade_tex : filter_linear, repeat_disable;
+uniform float shade = 0.0;                // 有没有影子
+uniform vec4 shade_box = vec4(-1.0, -1.0, 1.0, 1.0);      // 剪影那张图从灯看过去是哪一块（左、下、右、上，离灯 1 米处的米数）
+uniform float shade_soft = 0.004;
+
+varying vec3 wpos;
+varying vec3 wnor;
+varying float fold;
+varying float along;
+
+vec3 cloth(float u, float v, float ph, float am) {
+	float w = abs(root - edge);
+	float side = sign(root - edge + 1e-5);
+	float tight = 1.0 - smoothstep(0.10, 0.80, w / wide);
+	float depth = mix(0.12, 0.36, tight);
+	float slack = 1.0 - v;                                   // 越往下越松
+	ph += slack * (1.15 * sin(ph * 0.231 + 1.7 + v * 1.9) + 0.75 * sin(ph * 0.137 - v * 3.1)) + 0.5 * sin(v * 2.6 + ph * 0.083);
+	float big = 0.5 + 0.5 * sin(ph * 0.317 + 0.9);          // 有的褶深，有的几乎摊平，几条并成一条大的
+	float k = (0.45 + 0.75 * slack) * mix(0.45, 1.25, big);
+	float x = mix(edge, root, u) + side * 0.16 * depth * am * k * sin(2.0 * ph);
+	float y = deep + depth * am * k * (sin(ph) + 0.22 * sin(2.0 * ph + v * 2.2)) + (0.05 + 0.16 * slack) * sin(ph * 0.317 + v * 1.4);
+	float z = 0.02 + v * tall + 0.10 * pow(1.0 - v, 6.0) * abs(sin(ph * 0.5 + 1.0));
+	float q = pow(1.0 - u, 3.0);
+	float up = clamp((z - hand) / (tall - hand), 0.0, 1.0);
+	float down = clamp((hand - z) / hand, 0.0, 1.0);
+	x += side * pull * q * (2.6 * up + 1.9 * down * down);
+	y -= pull * q * 0.7 * exp(-pow((z - hand) / 1.3, 2.0));
+	x += puff * (1.0 - v) * (1.0 - v) * (0.35 + 0.65 * (1.0 - u));
+	y += (0.05 + 0.25 * abs(puff)) * (1.0 - v) * sin(u * 9.0 + wave);
+	return vec3(x, z, -y);
+}
+
+void vertex() {
+	float u = UV.x;
+	float v = UV.y;
+	float am = COLOR.r * 1.2;
+	vec3 p = cloth(u, v, UV2.x, am);
+	vec3 pu = cloth(u + 0.0005, v, UV2.x + UV2.y * 0.0005, am);
+	vec3 pv = cloth(u, v + 0.004, UV2.x, am);
+	vec3 n = normalize(cross(pv - p, pu - p));
+	if (n.z < 0.0) {
+		n = -n;
+	}
+	wnor = n;
+	wpos = p;
+	fold = clamp(0.5 + (deep - (-p.z)) * 1.9, 0.0, 1.0);        // 鼓出来的褶顶 1，凹进去的褶底 0
+	along = UV2.x;
+	VERTEX = (VIEW_MATRIX * vec4(p, 1.0)).xyz;
+	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+}
+
+void fragment() {
+	vec3 n = normalize(wnor);
+	float ao = mix(0.58, 1.0, smoothstep(0.05, 0.62, fold));
+	float key = clamp((dot(n, normalize(vec3(-0.62, 0.42, 0.66))) + 0.28) / 1.28, 0.0, 1.0);
+	key = mix(key, key * key, 0.55);
+	float silk = 1.0 + 0.045 * sin(along * 23.0 + sin(wpos.y * 0.9) * 1.4) + 0.035 * sin(along * 61.0 + wpos.y * 0.7);
+	float lift = 0.74 + 0.26 * smoothstep(0.0, 7.0, wpos.y);
+	vec3 light = (vec3(1.0, 0.985, 0.965) * key * 1.02 * lift + vec3(0.72, 0.84, 1.05) * 0.15) * silk;
+	vec2 on = vec2(wpos.x, wpos.y);
+	float s = 0.0;
+	if (spot.w > 0.0) {
+		float e = length((on - vec2(spot.x + 0.35, 1.75)) * vec2(1.0, 0.80)) / max(spot.z * 1.25, 0.01);
+		s = spot.w * (1.0 - smoothstep(0.70, 1.10, e));
+	}
+	vec3 y = white * ao * (light * (house + front) + vec3(0.95, 0.97, 1.0) * key * s * 0.55);
+	if (lamp > 0.0) {
+		vec3 to = LAMP_AT - wpos;
+		float dl = length(to);
+		float a = 0.0;
+		if (shade > 0.0) {
+			// 灯到幕上这一点的方向，换成离灯 1 米处的偏多少，去剪影里找
+			vec2 q = vec2(-to.x, -to.y) / max(to.z, 0.01);
+			vec2 uv = (q - shade_box.xy) / (shade_box.zw - shade_box.xy);
+			uv.y = 1.0 - uv.y;
+			if (uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0) {
+				for (int i = 0; i < 9; i++) {
+					float g = float(i) * 0.7;
+					float r = i == 0 ? 0.0 : (i < 5 ? 0.5 : 1.0);
+					a += texture(shade_tex, uv + vec2(cos(g * 2.24), sin(g * 2.24)) * r * shade_soft).a;
+				}
+				a = smoothstep(0.12, 0.88, a / 9.0) * shade;
+			}
+		}
+		float ndl = clamp(dot(n, to / dl), 0.0, 1.0);
+		y += white * ao * LAMP_COL * lamp * (0.30 + 0.70 * ndl) * 58.0 / (dl * dl + 42.0) * (1.0 - 0.955 * a);
+	}
+	float f = fog_at(CAM_Z - wpos.z);
+	ALBEDO = show(mix(y, FOG_COL * house, f));
+}

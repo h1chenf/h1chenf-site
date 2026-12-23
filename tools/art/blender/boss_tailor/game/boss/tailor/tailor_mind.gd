@@ -77,7 +77,9 @@ func step(rate: float) -> void:
 		_start(str(T["air"]["m"]))
 		return
 	if calm <= 0.0 and f.settled():
-		var m: String = _pick(T["start"], d)
+		var m: String = f.book.wants(d) if f.book != null else ""      # 场记点了名的先来
+		if m == "":
+			m = _pick(T["start"], d)
 		if m != "":
 			left = rng.randi_range(int(T["string"][0]), int(T["string"][1])) + int(edge > 0.4)
 			foiled = 0

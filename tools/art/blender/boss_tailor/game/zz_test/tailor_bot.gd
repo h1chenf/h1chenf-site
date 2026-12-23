@@ -11,7 +11,8 @@ extends Node
 ##   后面再写：
 ##   film 目录 从第几次 到第几次 [0,3,6,10]   换动作以后隔这么多格各存一张图（要 xvfb 真渲染；第几次照 log 印的号）
 ##   lu 目录 从第几格 到第几格 [隔几格]   把整个画面一格一张录下来（720p，要 xvfb 真渲染），响过的声音和她的拍子记在 lu_<从>.txt 里，剪短片用
-##   p2 直接从二阶段打起；jia 能架的都架；log 印出招流水；pop 印哪一格身子一跳；kong 印哪几刀砍空了、差多少；jiao 量脚踝折没折、鞋底扎没扎地
+##   p2 p3 p4 直接从第几幕打起；mu20 每一幕过二十秒（不还手的假人靠它把四幕走完，不写是三十秒）；
+##   jia 能架的都架；log 印出招流水；pop 印哪一格身子一跳；kong 印哪几刀砍空了、差多少；jiao 量脚踝折没折、鞋底扎没扎地
 ##   idle    站着不动：每一招都该打得到人（不然那一招是空的）
 ##   greedy  只管贴脸乱砍，不躲：应该打不过
 
@@ -26,7 +27,7 @@ var _seen: Dictionary = {}
 var _hp0: int = 3
 var _log: Array = []
 var _act: float = 0.0
-var _limit: int = 60 * 60 * 3
+var _limit: int = 60 * 60 * 9
 var _seed: int = 1
 var _was: String = ""
 var _ser: int = 0
@@ -40,6 +41,8 @@ var _live: Dictionary = {}                   # 正在过的这一刀：离他最
 var _miss: Array = []
 var _line: Array = []                        # 她换动作的流水账（第几秒 哪段 朝向 主角在她面前几米 她在哪 还歇几拍）
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var _act_len: int = 30 * 60                  # 不还手的假人：一幕过多久就当她血掉到坎上了
+var _act_t: int = 0
 
 
 func _ready() -> void:
@@ -47,7 +50,10 @@ func _ready() -> void:
 	rounds = int(args[1]) if args.size() > 1 else 1
 	_seed = int(args[2]) if args.size() > 2 else 1
 	if kind not in ["fight", "show", "greedy"]:
-		_limit = 60 * 60 * 2
+		_limit = 60 * 60 * 5
+	for a: String in args:
+		if a.begins_with("mu") and a.substr(2).is_valid_int():
+			_act_len = int(a) if a.is_valid_int() else int(a.substr(2)) * 60
 	_start()
 
 
@@ -62,11 +68,10 @@ func _start() -> void:
 	var p: CharacterBody2D = main.player
 	var b: Node2D = boss()
 	b._rng.seed = _seed * 100 + _round
-	if args.has("p2"):                       # 直接从二阶段打起
-		b.enter(2)
-		b.hp = b.max_hp * 0.5
-		b._idle()
-		b.state = "wait"
+	_act_t = 0
+	for n: int in range(2, 5):               # 直接从第几幕打起
+		if args.has("p%d" % n) and b.book != null:
+			b.book.jump(n)
 	_sealed_at = -300
 	p.position = Vector2(main.room.oil.X0_PX + 6.6 * 34.285714 + 20.0, 329.0)
 	p.stage = 0
@@ -91,7 +96,8 @@ func _physics_process(_d: float) -> void:
 	main.state = "play"                      # 死了也不走“黑场重来”，这里自己重来
 	main.state_t = 20.0
 	if p.hp < _hp0:
-		var who: String = "%s-%s@%d" % [str(b.clip["name"]), _strike(b), int(b.tf)]
+		var on: Dictionary = b.book._touching(8.0) if b.book != null else {}
+		var who: String = "%s-%s@%d" % [str(b.clip["name"]), _strike(b), int(b.tf)] if on.is_empty() else "台上 %s@%d" % [str(on["id"]).trim_prefix("caifeng-"), int(b.tf)]
 		_hurt[who] = int(_hurt.get(who, 0)) + 1
 		if kind not in ["fight", "show", "greedy"]:
 			p.hp = 3                         # 只数挨了几下，不让他死
@@ -110,14 +116,26 @@ func _physics_process(_d: float) -> void:
 		_dull = [_still, "第 %.0f 秒 主角在她面前 %.1f 米，她在 %.1f" % [_t / 60.0, b.ahead(), b.oil_x()]]
 	if b.sealed != "":
 		_sealed_at = _t
+	if b.book != null and b.book.cue == "fight" and kind not in ["fight", "show", "greedy", "seal"]:
+		_act_t += 1
+		if _act_t > _act_len and b.state in ["step", "act"]:
+			_act_t = 0
+			b.hp = b.max_hp * float(b.fight["acts"][b.phase - 1]) if b.phase < 4 else 0.0
+			if b.phase < 4:
+				b._cut()
+			else:
+				b._fall()
 	if kind == "seal" and b.sealed == "" and b.state == "step" and b.phase == 1 and _t - _sealed_at > 300 and b.ahead() > 1.4 and b.ahead() < 4.0 and b.room(1) > 3.2:
 		b.strike("yao1")                        # 逼她邀舞
 	_play(b, p)
-	if (b.is_dead() or p.is_dead() or _t > _limit) and not args.has("lu"):      # 录像时要把倒下那段也录完
+	var over: bool = b.is_dead() and (b.book == null or b.book.cue == "end")      # 落幕那段也走完
+	if (over or p.is_dead() or _t > _limit) and not args.has("lu"):
 		_log.append("%s 第%d局：%s，用时 %.0f 秒，她剩 %.0f / %.0f 血、第 %d 阶段，主角剩 %d 滴" % [kind, _round + 1,
-			"赢了" if b.is_dead() else ("死了" if p.is_dead() else "时间到"), _t / 60.0, b.hp, b.max_hp, b.phase, p.hp])
+			"演完了" if over else ("死了" if p.is_dead() else "时间到"), _t / 60.0, b.hp, b.max_hp, b.phase, p.hp])
 		for k: String in b.stats["strikes"]:
 			_seen[k] = int(_seen.get(k, 0)) + int(b.stats["strikes"][k])
+		if not over and b.book != null:
+			_log.append("    停在 %s 这一段（过了 %d 格）：%s 第 %d 格，%s，她在 %.1f" % [b.book.cue, int(b.book.t), b.clip["name"], int(b.tf), b.state, b.shown_x()])
 		_log.append("    架住 %d 失衡 %d 抓到 %d 封 %d 砍中她 %d" % [b.stats["parried"], b.stats["breaks"], b.stats["grabs"], b.stats["seals"], b.stats["hits"]])
 		_round += 1
 		if _round >= rounds:
@@ -474,6 +492,10 @@ func _ticks_to(b: Node2D, t: float) -> int:
 
 func _defend(b: Node2D, p: CharacterBody2D) -> void:
 	var e: Array = _eta(b, p)
+	if b.book != null:                           # 台上的裙子、影子也要防：哪个先到先管哪个
+		var s: Array = b.book.eta(p.hurt_rect().grow(3.0))
+		if not s.is_empty() and (e.is_empty() or int(s[0]) < int(e[0])):
+			e = [s[0], {"kind": "red" if bool(s[1]) else "gold", "from": s[2]}, 0]
 	var away: bool = kind == "show" and (_t / 60) % 14 >= 8 and b.state != "tan" and b.state != "open"
 	if e.is_empty():
 		_face(b, p)
@@ -507,7 +529,7 @@ func _defend(b: Node2D, p: CharacterBody2D) -> void:
 	var can_parry: bool = (kind in ["parry", "fight", "show", "seal"] or args.has("jia")) and h["kind"] == "gold" and b.sealed != "parry"
 	if can_parry:
 		if eta <= 4 and not p.swinging:
-			p._set_facing(1 if b._side_of(h) >= p.position.x else -1)
+			p._set_facing(1 if (float(h["from"]) if h.has("from") else b._side_of(h)) >= p.position.x else -1)
 			p.do_parry()
 		elif eta <= 9 and p.swinging and not p._mid_cut():
 			p._end_move()

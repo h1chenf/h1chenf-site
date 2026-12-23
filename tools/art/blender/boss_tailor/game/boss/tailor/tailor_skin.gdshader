@@ -9,6 +9,7 @@ uniform float soft = 3.0;
 uniform vec3 fill_col = vec3(0.60, 0.68, 0.82);
 uniform vec3 rim_col = vec3(0.86, 0.92, 1.0);
 uniform float amb = 0.34;
+uniform float gain = 1.0;             // 场灯暗下去，天光也跟着暗
 varying vec3 wn;
 varying float ao;
 void vertex() { wn = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz; ao = COLOR.r; }
@@ -34,10 +35,12 @@ void fragment() {
 	vec3 up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
 	float hemi = 0.5 + 0.5 * dot(n, up);
 	float f = pow(1.0 - clamp(dot(n, VIEW), 0.0, 1.0), 3.0);
-	EMISSION = c * fill_col * amb * mix(0.35, 1.0, hemi) * a + rim_col * f * (0.05 + 0.16 * hemi) * a * mix(0.55, 1.0, k);
+	EMISSION = (c * fill_col * amb * mix(0.35, 1.0, hemi) * a + rim_col * f * (0.05 + 0.16 * hemi) * a * mix(0.55, 1.0, k)) * gain;
 }
 void light() {
 	float d = dot(NORMAL, LIGHT);
 	float r = smoothstep(-0.05, 0.75, d);
+	float lum = dot(ALBEDO, vec3(0.3, 0.6, 0.1));
+	r *= mix(1.0, mix(0.74, 1.0, smoothstep(0.35, 0.95, d)), smoothstep(0.15, 0.45, lum));      // 头发和脸是浅的：中间留一档灰，别整片白掉
 	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * r * mix(0.45, 1.0, ao);
 }

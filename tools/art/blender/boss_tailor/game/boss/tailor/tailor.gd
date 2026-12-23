@@ -15,6 +15,8 @@ extends Node2D
 ##     下一组碰到人之前，主角的架刀和影穿一定都已经能再用了（不够就把起手拉长）。
 ##   挨刀、被架住、失衡用全游戏共用的 feel/body.gd（级别 BOSS），她自己不另写一套。
 ## 拍子：主题曲一拍分三份（13.3 格），差得不多的时候，头一刀落在“份”上。
+## 整场四幕：血剩四分之三、一半、四分之一，她剪掉身上一根线，进下一幕，打法换一张表。剪线、见面礼、裙子、白幕、灯这些
+##   归场记 stage/tailor_show.gd 排，它叫 perform() 让她演；没有场记的场地（没搭戏台）就只换打法。
 ## 数字都在 data/tailor.json 的 fight 和 clips 里（仓库 fight_table.py 烘出来的），全是起步值。
 ##
 ## 坐标：像素世界 34.29px = 1 米；px 是她的胯，ground_y 是地面。动作数据里 x 朝她面前为正。
@@ -28,8 +30,8 @@ const Mind: GDScript = preload("res://boss/tailor/tailor_mind.gd")
 const Feel = preload("res://feel/feel.gd")
 const Body: GDScript = preload("res://feel/body.gd")
 const Palette: GDScript = preload("res://palette.gd")
-const RECOIL: Array[String] = ["", "jia", "jia2"]
-const BROKEN: Array[String] = ["", "tan", "tan2"]
+const RECOIL: Array[String] = ["", "jia", "jia", "jia2", "jia"]          # 第几幕用哪一段：第三幕是两手攥着大剪
+const BROKEN: Array[String] = ["", "tan", "tan", "tan2", "tan"]
 const SEALS: Array[String] = ["dodge", "parry", "skill"]      # 影穿、架刀、技能
 const CLOSE: float = 0.75                    # 往前走时最多贴到离主角这么近（米），不从他身子里穿过去
 const FAST: float = 8.0                      # 碰到人之前这么多格不拉长
@@ -48,8 +50,15 @@ var fight: Dictionary = {}
 var mind: RefCounted = null
 var max_hp: float = 60.0
 var hp: float = 60.0
-var phase: int = 1
-var state: String = "wait"                   # wait 等人来 / step 踱步 / act 出招 / guard 挡刀、转身 / hold 抓着人 / open 露空子 / tan 瘫 / turn 剪尽 / bai 落败 / gone
+var phase: int = 1                           # 第几幕
+var state: String = "wait"                   # wait 等人来 / step 踱步 / act 出招 / guard 挡刀、转身 / hold 抓着人 / open 露空子 / tan 瘫 / turn 演给人看 / bai 落败 / gone
+var book: Node = null                        # 场记（stage/tailor_show.gd）；没有就是 null
+var bare: bool = false                       # 正演着，但是砍得着
+var held: bool = false                       # 停在这一格，由场记一格一格地摆
+var loose_x: bool = false                    # 演的时候可以走出场地
+var pace_k: float = 1.0                      # 演的时候快慢
+var depth: float = 0.0                       # 站在台口往里多少米（打的时候一直是 0）
+var floor_z: float = 0.0                     # 脚下比台面高多少
 var clip: Dictionary = {}
 var tf: float = 0.0                          # 这段动作放到第几格
 var px: float = 0.0
@@ -121,7 +130,7 @@ func is_combat() -> bool:
 
 
 func is_hittable() -> bool:
-	return not is_dead() and state != "turn" and not clip.is_empty()
+	return not is_dead() and (state != "turn" or bare) and not clip.is_empty() and absf(depth) < 0.6
 
 
 func feel_body() -> RefCounted:
@@ -139,7 +148,7 @@ func oil_x() -> float:
 
 ## 这一格里会伤人的框。几个框共用一个 id：先碰到哪个算哪个，同一组只伤一次。
 func active_attacks() -> Array:
-	var out: Array = []
+	var out: Array = book.blows() if book != null else []       # 台上别的东西（飞过来的裙子、幕上的影子）打人，也算她的
 	var h: Dictionary = _live()
 	if h.is_empty():
 		return out
@@ -156,6 +165,9 @@ func take_hit(dmg: float, dir: int, crit: bool) -> void:
 	if not is_hittable():
 		return
 	if state == "wait":
+		if book != null:
+			book.poke()                      # 她还在等人就挨了一刀：这就开场
+			return
 		_wake()
 	var old: bool = Feel.hit.is_empty()
 	if old:                                      # F3 切回旧手感时没人填这张单子，自己按伤害填
@@ -177,11 +189,14 @@ func take_hit(dmg: float, dir: int, crit: bool) -> void:
 	var r: int = body.struck(dir, state == "act")
 	if old:
 		Feel.hit = {}
+	var next: float = max_hp * float(fight["acts"][phase - 1]) if phase <= (fight["acts"] as Array).size() else 0.0
+	if next > 0.0:
+		hp = maxf(hp, next - 2.0)            # 一刀再重，也不会跳过一整幕
 	if hp < 0.01:
 		hp = 0.0
 		_fall()
-	elif phase == 1 and hp <= max_hp * float(fight["phase2"]) and state != "hold":
-		_second()
+	elif hp <= next and state != "hold":
+		_cut()
 	elif r == Body.BREAK:
 		_collapse()
 
@@ -190,6 +205,8 @@ func take_hit(dmg: float, dir: int, crit: bool) -> void:
 func on_parried(by: Node) -> void:
 	var h: Dictionary = _live()
 	stats["parried"] += 1
+	if book != null and book.parried(by):       # 架开的是裙子或者影子，不是她手里的刃
+		return
 	if h.is_empty():
 		return
 	_done[h["id"]] = true
@@ -224,6 +241,8 @@ func on_parried(by: Node) -> void:
 
 ## 刀光擦着他过去：这一组不算他的了。
 func on_perfect_dodged() -> void:
+	if book != null and book.dodged():
+		return
 	mind.edge = maxf(mind.edge - 0.15, -1.0)
 	mind.got = "dodge"
 	for h: Dictionary in clip["hits"]:
@@ -250,6 +269,7 @@ func _physics_process(delta: float) -> void:
 	var real: float = delta * 60.0
 	var rate: float = real * float(fight["bpm"]) * float(fight["beat"]) / 3600.0
 	_beat += rate
+	rate *= pace_k if state == "turn" or state == "bai" else float(fight["fast"][phase - 1])
 	if state == "open" or state == "tan":
 		rate = real                              # 瘫多久是全游戏一张表定的，不跟曲子走
 	if body.tick(delta):
@@ -264,11 +284,12 @@ func _physics_process(delta: float) -> void:
 		_seal_t -= real
 		if _seal_t <= 0.0 or player == null or player.is_dead():
 			_unseal()
-	if state == "wait":
+	if state == "wait" and book == null:
 		if player != null and not passive and not player.is_dead() and absf(player.position.x - px) < wake_dist * PX_PER_M:
 			_wake()
 	mind.tick(rate)
-	_walk(rate)
+	if not held:
+		_walk(rate)
 	if player != null and not passive:
 		_look(rate)
 		if state == "step":
@@ -299,7 +320,7 @@ func _walk(rate: float) -> void:
 			var land: float = _x0 + float(facing) * _root(float(clip["hits"][0]["win"][0])) * _k * PX_PER_M
 			_x0 += move_toward(land, player.position.x, float(clip["track"][2]) * PX_PER_M * rate) - land
 		var want: float = _x0 + float(facing) * _root(tf) * _k * PX_PER_M
-		px = clampf(want, _m2px(arena_min_m), _m2px(arena_max_m))
+		px = want if loose_x else clampf(want, _m2px(arena_min_m), _m2px(arena_max_m))
 		_x0 += px - want                         # 到边上了：原地把动作做完，不穿墙
 	var id: int = _serial
 	for t: int in range(t0 + 1, t1 + 1):
@@ -316,6 +337,9 @@ func _walk(rate: float) -> void:
 
 ## 往面前走 m 米（负的 = 往后），不出场地；除了滑过去的那一招（through），也不从主角身子里穿过去。
 func _shift(m: float, through: bool = false) -> void:
+	if loose_x:
+		px += float(facing) * m * PX_PER_M
+		return
 	if player != null and not player.is_dead() and not through:
 		var d: float = ahead()
 		if m > 0.0 and d > 0.0:
@@ -385,6 +409,9 @@ func _end() -> void:
 			state = "gone"
 			tf = float(int(clip["n"]) - 1)
 			return
+		"turn":
+			if book != null and book.done(str(clip["name"])):
+				return
 	var after: String = state
 	if (after == "open" or after == "tan") and player != null and not player.is_dead() and not passive:
 		var m: String = mind.pressed("N")        # 缓过来了：先抢回主动
@@ -504,6 +531,10 @@ func _go(m: String, st: String, blend: float, flip: bool = false, from: float = 
 	tf = from
 	_t_from = _tick()
 	_serial += 1
+	bare = false
+	held = false
+	loose_x = false
+	pace_k = 1.0
 	_done.clear()
 	_linked = false
 	_clash = false
@@ -521,6 +552,8 @@ func _go(m: String, st: String, blend: float, flip: bool = false, from: float = 
 ## 出一招（mind 挑好了叫它）。
 func strike(m: String, flip: bool = false, blend: float = 9.0) -> void:
 	_go(m, "act", blend, flip or _turned(), float(Data.J["clips"][m].get("skip", 0)))
+	if book != null:
+		book.struck(m)
 	mind.got = "hop" if m == str(mind.T.get("hop", "")) or m == str(mind.T.get("flee", "")) else "miss"
 	if clip.has("scale"):
 		_k = _reach()
@@ -605,23 +638,46 @@ func _collapse() -> void:
 	_go(BROKEN[phase], "tan", 6.0, _turned())
 
 
-func _second() -> void:
-	_go("jinjin", "turn", 8.0, _turned())
-	enter(2)
+## 疼到头了：剪掉一根线，进下一幕。
+func _cut() -> void:
 	body.new_phase()
 	body.broken = 0.0
 	_unseal()
+	if book != null:
+		book.cut(phase)
+		return
+	_go("jinjin", "turn", 8.0, _turned())
+	enter(phase + 1)
 
 
-## 换到第几阶段的打法。
+## 换到第几幕的打法。
 func enter(n: int) -> void:
 	phase = n
 	mind.phase(fight["mind"][n - 1])
 
 
+## 演一段给人看的：伤不着人，也砍不着她（open 为真时砍得着）。演完了场记的 done() 会被叫到。
+func perform(m: String, blend: float = 9.0, open: bool = false, from: float = 0.0) -> void:
+	_go(m, "turn", blend, _turned(), from)
+	bare = open
+
+
+## 在台上换个地方（灯黑着、人看不见的时候用）。
+func stand_at(m: float, face: int, deep: float = 0.0, high: float = 0.0) -> void:
+	px = _m2px(m)
+	facing = face
+	depth = deep
+	floor_z = high
+	_x0 = px - float(facing) * _root(tf) * _k * PX_PER_M
+
+
 func _fall() -> void:
 	_unseal()
-	_go("bai", "bai", 8.0, _turned())
+	if book != null:
+		_go("luo1", "bai", 10.0, _turned())
+		book.fall()
+	else:
+		_go("bai", "bai", 8.0, _turned())
 	defeated.emit()
 
 
@@ -667,8 +723,10 @@ func _unseal() -> void:
 	_fxq("return", 0.3, 1.4)
 
 
-## 影穿被封着的时候，不出只能靠影穿躲的招。
+## 影穿被封着的时候，不出只能靠影穿躲的招；要裙子陪着跳的招，得裙子有空。
 func fair(m: String) -> bool:
+	if m in ["wu1", "wu3", "qun2"] and (book == null or not book.can(m)):
+		return false
 	if sealed != "dodge":
 		return true
 	for h: Dictionary in Data.J["clips"][m]["hits"]:

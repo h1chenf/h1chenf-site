@@ -9,11 +9,14 @@ extends Node
 
 const Data: GDScript = preload("res://boss/tailor/tailor_data.gd")
 const ArtCache: GDScript = preload("res://art_cache.gd")
+const Gown: GDScript = preload("res://boss/tailor/stage/stage_gown.gd")
 const DIR: String = "res://boss/tailor/"
 ## 灯：背后上方的窗光，前侧一点天光。[从哪来, 多亮, 颜色]
 const LIGHTS: Array = [
 	[Vector3(-3.0, 6.0, -5.5), 1.45, Color(0.90, 0.94, 1.0)],
 	[Vector3(5.0, 2.6, 5.0), 0.62, Color(0.88, 0.91, 1.0)],
+	[Vector3(-2.2, 6.0, 6.0), 0.0, Color(1.0, 0.98, 0.95)],        # 追光：平时不开
+	[Vector3(-0.5, 1.3, 1.1), 0.0, Color(1.0, 0.66, 0.36)],        # 裁衣台上的油灯：灯灭了那一段才开
 ]
 
 static var _mesh: ArrayMesh = null
@@ -29,6 +32,9 @@ var _body: MeshInstance3D
 var _skel: RID
 var _lamps: Array[DirectionalLight3D] = []
 var _face: int = 1
+var _gowns: Array = [null, null]                    # 借来的两件裙子
+var _dark: SubViewport                              # 她在幕上的影子：从油灯那儿看过去的剪影
+var _eye: Camera3D
 
 
 func _ready() -> void:
@@ -178,6 +184,53 @@ func show_pose(o: RefCounted) -> void:
 		shears[i].visible = o.blade_on[i]
 		var t: Transform3D = o.blade[i]
 		shears[i].transform = Transform3D(t.basis.orthonormalized() * Basis.from_scale(Vector3.ONE * float(o.blade_size[i])), t.origin)
+
+
+## 灯：场灯几成、追光几成、油灯几成。油灯在她哪边由 from 给（她脚下是原点，朝她面前是 +x）。
+func light(house: float, spot: float, lamp: float, from: Vector3 = Vector3(-0.5, 1.3, 1.1)) -> void:
+	var k: Array = [house * LIGHTS[0][1], house * LIGHTS[1][1], spot * 0.92, lamp * 0.80]
+	for i: int in range(LIGHTS.size()):
+		_lamps[i].visible = k[i] > 0.004
+		_lamps[i].light_energy = k[i]
+	if lamp > 0.004:
+		_lamps[3].look_at_from_position(Vector3(from.x * float(_face), from.y, from.z) + Vector3(0, 1.4, 0), Vector3(0, 1.4, 0))
+	for m: ShaderMaterial in [skin] + steel:
+		m.set_shader_parameter("gain", clampf(house + spot * 0.45 + lamp * 0.25, 0.05, 1.3))
+
+
+## 借一件裙子放进她的小画布：第 i 件，用哪一号（空的 = 还用原来那件）。
+func lend(i: int, nm: String) -> Node3D:
+	if _gowns[i] == null:
+		_gowns[i] = Gown.new()
+		_gowns[i].setup("C" if nm == "" else nm, false)
+		vp.add_child(_gowns[i])
+		_gowns[i].hide()
+	elif nm != "" and _gowns[i].nm != nm:
+		_gowns[i].wear(nm)
+	return _gowns[i]
+
+
+## 从灯那儿看过去的剪影：at 灯在哪（她的小画布里的坐标），box 看多大一块（左、下、右、上，离灯 1 米处的米数）。
+func shade(on: bool, at: Vector3 = Vector3.ZERO, box: Vector4 = Vector4(-1, -1, 1, 1)) -> Texture2D:
+	if _dark == null:
+		if not on:
+			return null
+		_dark = SubViewport.new()
+		_dark.transparent_bg = true
+		_dark.msaa_3d = Viewport.MSAA_2X
+		_dark.size = Vector2i(1536, 1152)
+		_dark.world_3d = vp.find_world_3d()
+		add_child(_dark)
+		_eye = Camera3D.new()
+		_eye.near = 0.1
+		_eye.far = 30.0
+		_dark.add_child(_eye)
+		_eye.current = true
+	_dark.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+	if on:
+		_eye.position = at
+		_eye.set_frustum((box.w - box.y) * 0.1, Vector2((box.x + box.z) * 0.05, (box.y + box.w) * 0.05), 0.1, 30.0)
+	return _dark.get_texture()
 
 
 ## 刃上的光：gold 能架、red 要闪；k 0–1。
