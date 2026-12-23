@@ -1,0 +1,21 @@
+"""镜头怎么跟着人走。人总往画面右边跑，镜头在环的外头、朝着湖和白针看，崖壁从背后看是空的，挡不住。
+每隔半米给一个位置：脚踩哪、镜头在哪、朝哪看、湖上的雾多浓。"""
+import numpy as np
+import plan as p
+from plan import A, unit
+STEP = .5
+FROM, TO = 7.0, 113.0          # 人从哪走到哪
+# 走到第几米：镜头往哪个方向看（度，0 是 +X，90 是往图里头）、往下看几度、离人几米、画面中心比人的脚高多少、挡在人前头的崖要不要剖开
+KEYS = np.array([(0, 78, 25, 10.2, 1.3, 0), (8, 70, 25, 10.2, 1.3, 1), (16, 30, 26, 10.4, 1.3, 1), (26, 12, 27, 10.4, 1.3, 1), (40, 12, 27, 10.4, 1.3, 1), (50, 28, 26, 10.8, 1.4, 1), (58, 60, 24, 12.0, 1.6, 0), (64, 62, 24, 12.0, 1.6, 0), (72, 50, 27, 10.4, 1.3, 0), (84, 53, 27.5, 10.0, 1.3, 0), (98, 62, 27.5, 10.0, 1.3, 0), (112, 74, 27, 10.0, 1.3, 0), (132, 82, 27, 10.0, 1.3, 0)], float)
+
+
+def shot(s):
+    """人走到第 s 米时的镜头：(位置, 朝哪看)。"""
+    from scipy.interpolate import PchipInterpolator
+    a, b, d, h, _ = PchipInterpolator(KEYS[:, 0], KEYS[:, 1:])(s).T; a, b = np.radians(a), np.radians(b); v = np.stack([np.cos(a) * np.cos(b), np.sin(a) * np.cos(b), -np.sin(b)], -1); g = smooth(s); return g + np.multiply.outer(h, A(0, 0, 1)) - v * np.asarray(d)[..., None], v
+def smooth(s):
+    """镜头跟的不是一级级的台阶，是抹平了的坡；人在前头一点。"""
+    s = np.asarray(s, float); return p.at(np.clip(s + .5, 0, p.LONG))
+def table():
+    import pack
+    s = np.arange(FROM, TO + .01, STEP); foot = p.at(s); foot[:, 2] = p.ground(s); e, v = shot(s); return dict(step=STEP, foot=pack.turn(foot).round(4).tolist(), eye=pack.turn(e).round(4).tolist(), look=pack.turn(v).round(5).tolist(), lens=p.F / p.W, cut=np.interp(s, KEYS[:, 0], KEYS[:, 5]).round(3).tolist())

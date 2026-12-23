@@ -1,0 +1,77 @@
+// 地底几间共用：颜色换算、雾、把细纹贴到石头上。
+// 兼容模式里 ALBEDO 要的是显示值（sRGB），Forward+ 里是线性值。这里都按线性算，最后换一次。
+vec3 to_srgb(vec3 c) {
+	return mix(1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, 12.92 * c, lessThan(c, vec3(0.0031308)));
+}
+
+vec3 to_linear(vec3 c) {
+	return mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, lessThan(c, vec3(0.04045)));
+}
+
+// 兼容模式自己还要用近似公式来回换一遍，最暗的地方会被压黑，先垫回去；再撒一点颗粒，暗的渐变不出条带
+vec3 finish(vec3 c, bool srgb, vec2 at) {
+	if (!srgb) {
+		return c;
+	}
+	vec3 s = to_srgb(c);
+	s += 0.030 * exp(-11.0 * s) * step(0.0005, s);
+	return s + (fract(52.9829189 * fract(dot(at, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0;
+}
+
+// pack.py 把三个 0..1 的数和最高的一个字节（1..126）挤进一个小数里，这儿拆开
+vec4 unpack(float w) {
+	uint u = floatBitsToUint(w);
+	return vec4(vec3(float(u & 255u), float((u >> 8u) & 255u), float((u >> 16u) & 255u)) / 255.0, (float(u >> 24u) - 1.0) / 125.0);
+}
+
+// ---------- 雾 ----------
+uniform vec3 fog_low = vec3(0.0060, 0.0080, 0.0115); // 贴着水的雾什么颜色
+uniform vec3 fog_high = vec3(0.0095, 0.0115, 0.0150); // 高处的
+uniform vec2 fog_band = vec2(0.0, 30.0); // 从多高到多高慢慢换过去
+uniform vec2 fog_far = vec2(40.0, 90.0); // 多远开始、再走多远浓到一半
+uniform float fog_top = 1.0; // 最浓盖住几成
+uniform vec4 pool = vec4(0.0); // 贴着水面的一层薄雾：多浓（每米）、厚几米、从离镜头多远开始有、水面多高
+uniform vec3 pool_col = vec3(0.012, 0.015, 0.020);
+uniform float dim = 1.0;
+
+vec3 airy(vec3 c, vec3 p, vec3 eye) {
+	vec3 d = p - eye;
+	float far = length(d);
+	float f = (1.0 - exp2(-max(far - fog_far.x, 0.0) / fog_far.y)) * fog_top;
+	c = mix(c, mix(fog_low, fog_high, smoothstep(fog_band.x, fog_band.y, p.y)), f);
+	if (pool.x > 0.0) { // 顺着视线，在那一薄层里走了多少米
+		float a = max(eye.y - pool.w, 0.01), b = max(p.y - pool.w, 0.0);
+		float k = pool.y * abs(exp(-b / pool.y) - exp(-a / pool.y)) / max(abs(a - b), 0.05) * far;
+		c = mix(c, pool_col, (1.0 - exp(-pool.x * k)) * smoothstep(pool.z, pool.z + 25.0, far));
+	}
+	return c;
+}
+
+// ---------- 细纹 ----------
+// 从三个方向把一张四边接得上的图贴上去。返回 (凹凸往哪边歪, 深浅)，line 是发白的棱
+vec3 dress(sampler2D tex, vec3 p, vec3 n, float tile, float turn, out vec2 look) {
+	vec3 w = pow(abs(n), vec3(6.0));
+	w /= w.x + w.y + w.z;
+	vec3 q = p / tile + turn;
+	vec3 o = vec3(0.0);
+	look = vec2(0.0);
+	if (w.x > 0.02) {
+		vec4 t = texture(tex, vec2(q.z, -q.y));
+		vec2 s = t.rg * 2.0 - 1.0;
+		o += w.x * vec3(0.0, -s.y, s.x);
+		look += w.x * t.ba;
+	}
+	if (w.y > 0.02) {
+		vec4 t = texture(tex, q.xz);
+		vec2 s = t.rg * 2.0 - 1.0;
+		o += w.y * vec3(s.x, 0.0, s.y);
+		look += w.y * t.ba;
+	}
+	if (w.z > 0.02) {
+		vec4 t = texture(tex, vec2(q.x, -q.y));
+		vec2 s = t.rg * 2.0 - 1.0;
+		o += w.z * vec3(s.x, -s.y, 0.0);
+		look += w.z * t.ba;
+	}
+	return o * 2.0;
+}

@@ -1,0 +1,37 @@
+"""几间地底场景共用的小工具。攒面、车削、噪声、减面这些沿用黑湖那间的 kit.py，这里再加几样。"""
+import importlib.util, math, os, sys, numpy as np
+HERE = os.path.dirname(os.path.abspath(__file__)); _lake = os.path.join(HERE, '..', 'blender', 'needle_lake'); sys.path.append(_lake)
+_s = importlib.util.spec_from_file_location('lake_kit', os.path.join(_lake, 'kit.py')); _m = importlib.util.module_from_spec(_s); _s.loader.exec_module(_m)
+globals().update({n: v for n, v in vars(_m).items() if not n.startswith('__')})
+
+
+def spline(K, n=40, closed=False):
+    """过这些点的光滑线（按弦长取参数的三次样条）。"""
+    from scipy.interpolate import CubicSpline
+    K = np.asarray(K, float); K = np.vstack([K, K[:1]]) if closed else K; t = np.r_[0, np.cumsum(np.sqrt(np.linalg.norm(np.diff(K, axis=0), axis=1)) + 1e-9)]; return CubicSpline(t, K, bc_type='periodic' if closed else 'not-a-knot' if len(K) > 3 else 'natural')(np.linspace(0, t[-1], n * (len(K) - 1) + 1))
+def even(P, step):
+    """沿线每隔差不多 step 米取一点。返回 (点, 走了几米)。"""
+    s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; e = np.linspace(0, s[-1], max(2, round(s[-1] / step) + 1)); return np.stack([np.interp(e, s, P[:, i]) for i in range(P.shape[1])], -1), e
+
+
+def block(lo, hi, e=.02):
+    """倒了边的方块。"""
+    lo, hi = np.asarray(lo, float), np.asarray(hi, float); c, h = (lo + hi) / 2, (hi - lo) / 2; e = min(e, h.min() * .45); V, F = [], []
+    for a in range(3):
+        b, d = (a + 1) % 3, (a + 2) % 3
+        for s in (-1, 1): q = np.zeros((4, 3)); q[:, a] = s * h[a]; q[:, b] = np.array([-1, 1, 1, -1]) * (h[b] - e) * s; q[:, d] = np.array([-1, -1, 1, 1]) * (h[d] - e); F.append(np.arange(4) + len(V) * 4); V.append(q)
+    V = np.concatenate(V); g = M().add(V + c, F); K = {}
+    for i, s in enumerate(np.sign(V)): K.setdefault(tuple(s.astype(int)), []).append(i)
+    for a in range(3):          # 十二条棱
+        b, d = (a + 1) % 3, (a + 2) % 3
+        for sb in (-1, 1):
+            for sd in (-1, 1): I = np.eye(3, dtype=int); q = [min(K[tuple(I[a] * sa + I[b] * sb + I[d] * sd)], key=lambda i: -abs(V[i, m])) for sa in (-1, 1) for m in (b, d)]; q = [q[0], q[1], q[3], q[2]]; n = np.cross(V[q[1]] - V[q[0]], V[q[2]] - V[q[0]]); o = np.zeros(3); o[b], o[d] = sb, sd; g.add(V[q] + c, [[0, 1, 2, 3] if n @ o > 0 else [3, 2, 1, 0]])
+    for s, q in K.items(): n = np.cross(V[q[1]] - V[q[0]], V[q[2]] - V[q[0]]); g.add(V[q] + c, [[0, 1, 2] if n @ np.array(s) > 0 else [2, 1, 0]])
+    return g
+
+
+def join(L):
+    """[(点, 面, 深浅)...] 并成一份。"""
+    V, F, C, c = [], [], [], 0
+    for v, f, q in L: V.append(np.asarray(v, float)); F.append(np.asarray(f, np.int64)); C.append(np.broadcast_to(np.asarray(q, float), (len(v),))); F[-1] = F[-1] + c; c += len(v)
+    return np.vstack(V), np.vstack(F), np.concatenate(C)

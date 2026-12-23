@@ -1,0 +1,305 @@
+extends Node3D
+## 装上一间看一眼、走一遍、量一量。没有显卡也能跑，慢一点：
+##   godot --path . -- --room 针尖栈道                         左右方向键走，按住 Shift 慢走，Esc 关
+##   … --shot 图.png [--cam 图] [--go 38.5] [--eye x,y,z,看x,看y,看z,焦距÷宽] [--fine]      出一张图
+##   … --film 目录 [--from 0 --to 100 --fps 15 --pace 4.4 --open 2.5]      从头走一遍，一帧帧存下来；open：开头那个镜头停几秒
+##   … --frames 60                                             量每帧多少毫秒
+
+const PACE := 4.4            ## 跑起来每秒几米
+const GLIDE := 3.0            ## 从开头的镜头滑到人身后用几秒
+
+const Stage := preload("res://stage.gd")
+
+var stage: Stage
+var cam: Camera3D
+var hero: MeshInstance3D
+var shade: MeshInstance3D
+var way: Dictionary = {}
+var foot: Array = []
+var eye: Array = []
+var look: Array = []
+var went := 0.0
+var lens := 0.52
+var aspect := 768.0 / 1344.0
+var opening := 0.0            ## 开场还剩几秒
+var clock := 0.0
+
+
+func _args() -> PackedStringArray:
+	return OS.get_cmdline_user_args()
+
+
+func _has(key: String) -> bool:
+	return _args().has(key)
+
+
+func _arg(key: String, other := "") -> String:
+	var i := _args().find(key)
+	return _args()[i + 1] if i >= 0 and i + 1 < _args().size() else other
+
+
+func _ready() -> void:
+	var began := Time.get_ticks_msec()
+	stage = Stage.new()
+	add_child(stage)
+	stage.open("res://stage", _arg("--room", _first()))
+	cam = Camera3D.new()
+	add_child(cam)
+	cam.near = 0.25
+	cam.far = 600.0
+	cam.projection = Camera3D.PROJECTION_FRUSTUM
+	cam.keep_aspect = Camera3D.KEEP_WIDTH
+	var w := WorldEnvironment.new()
+	w.environment = Environment.new()
+	w.environment.background_mode = Environment.BG_COLOR
+	var v: Array = stage.info.get("void", [0, 0, 0])
+	w.environment.background_color = Color(v[0], v[1], v[2]).linear_to_srgb()
+	w.environment.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	add_child(w)
+	if stage.info.has("way"):
+		way = stage.info["way"]
+		foot = way["foot"].map(_v)
+		eye = way["eye"].map(_v)
+		look = way["look"].map(_v)
+		_hero()
+	if _has("--fine"):
+		get_window().size *= 2
+		get_window().content_scale_size = get_window().size
+	if _free():
+		get_viewport().msaa_3d = Viewport.MSAA_4X
+		get_window().mode = Window.MODE_FULLSCREEN
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
+		_hint("← →  走        Shift  慢走        Esc  关")
+		opening = 2.5 + GLIDE
+	if _arg("--eye"):
+		var e := _arg("--eye").split_floats(",")
+		_stand(Vector3(e[0], e[1], e[2]), (Vector3(e[3], e[4], e[5]) - Vector3(e[0], e[1], e[2])).normalized(), Vector3.UP, e[6] if e.size() > 6 else 0.52)
+	elif _arg("--go") and not foot.is_empty():
+		went = float(_arg("--go"))
+		_follow(1.0)
+	else:
+		_picture(_arg("--cam", "图"))
+	print("装载 %d 毫秒" % (Time.get_ticks_msec() - began))
+	for i in 3:
+		await RenderingServer.frame_post_draw
+	print("一帧 %d 个三角面，%d 次绘制；贴图 %.0f MB，网格 %.0f MB" % [
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576.0,
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED) / 1048576.0])
+	if _arg("--shot"):
+		_shoot(_arg("--shot"))
+	if _arg("--shots"):            # 一口气出好几张：名字=米数 或 名字=图
+		for q in _arg("--shots").split(";"):
+			var b := q.split("=")
+			if b[1].is_valid_float():
+				went = float(b[1])
+				_follow(1.0)
+			elif b[1].contains(","):
+				var e := b[1].split_floats(",")
+				_stand(Vector3(e[0], e[1], e[2]), (Vector3(e[3], e[4], e[5]) - Vector3(e[0], e[1], e[2])).normalized(), Vector3.UP, e[6] if e.size() > 6 else 0.52)
+			else:
+				_picture(b[1])
+			for i in 2:
+				await RenderingServer.frame_post_draw
+			_shoot(b[0])
+	if _arg("--film"):
+		await _film(_arg("--film"))
+	var n := int(_arg("--frames", "0"))
+	if n > 0:
+		var ms := PackedFloat64Array()
+		for i in n:
+			var t := Time.get_ticks_usec()
+			await RenderingServer.frame_post_draw
+			ms.append((Time.get_ticks_usec() - t) / 1000.0)
+		ms.sort()
+		print("每帧中位 %.1f 毫秒，最长 %.1f 毫秒" % [ms[n / 2], ms[n - 1]])
+	if not _free():
+		get_tree().quit()
+
+
+func _v(a: Array) -> Vector3:
+	return Vector3(a[0], a[1], a[2])
+
+
+func _first() -> String:
+	for f in DirAccess.get_files_at("res://stage"):
+		if f.ends_with(".json"):
+			return f.trim_suffix(".json")
+	return ""
+
+
+## 直接开着玩，不是出图、录像、量帧
+func _free() -> bool:
+	return not (_arg("--shot") or _arg("--shots") or _arg("--film") or _arg("--frames"))
+
+
+func _shoot(path: String) -> void:
+	var shot := get_viewport().get_texture().get_image()
+	if _has("--fine"):
+		shot.shrink_x2()
+	if path.ends_with(".jpg"):
+		shot.save_jpg(path, 0.93)
+	else:
+		shot.save_png(path)
+
+
+func _stand(at: Vector3, ahead: Vector3, up: Vector3, l: float) -> void:
+	lens = l
+	cam.look_at_from_position(at, at + ahead, up)
+	cam.size = cam.near / lens
+	cam.frustum_offset = Vector2.ZERO
+	stage.reflect_from(cam, lens, aspect)
+
+
+## 用户那张图的镜头
+func _picture(name: String) -> void:
+	var c: Dictionary = stage.info["cams"][name]
+	_stand(_v(c["at"]), _v(c["ahead"]), -_v(c["down"]), c["lens"])
+	if c.has("shift"):
+		cam.frustum_offset = Vector2(c["shift"][0], c["shift"][1]) * cam.near / lens
+		stage.reflect_from(cam, lens, aspect)
+	_mood(0.0)
+	stage.set_all("cut", Vector4.ZERO)
+	if hero:
+		_place()
+
+
+# ---------------- 沿路走 ----------------
+
+func _hero() -> void:
+	hero = MeshInstance3D.new()
+	var q := QuadMesh.new()            # 一格 480×400 像素，一米 205.7 像素，脚在 (300, 384)
+	q.size = Vector2(480, 400) / 205.714
+	q.center_offset = Vector3((240.0 - 300.0) / 205.714, (384.0 - 200.0) / 205.714, 0)
+	hero.mesh = q
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shader/hero.gdshader")
+	m.set_shader_parameter("tex", Stage.picture("res://stage", "人_跑"))
+	hero.material_override = m
+	hero.visible = not _has("--nohero")
+	add_child(hero)
+	shade = MeshInstance3D.new()
+	var p := PlaneMesh.new()
+	p.size = Vector2(1.35, 0.85)
+	shade.mesh = p
+	var m2 := ShaderMaterial.new()
+	m2.shader = load("res://shader/foot.gdshader")
+	shade.material_override = m2
+	shade.visible = hero.visible
+	add_child(shade)
+
+
+func _on(a: Array, u: float) -> Vector3:
+	var x := clampf(u / float(way["step"]), 0.0, a.size() - 1.001)
+	return (a[int(x)] as Vector3).lerp(a[int(x) + 1], x - int(x))
+
+
+func _long() -> float:
+	return (foot.size() - 1) * float(way["step"])
+
+
+## 湖上那层薄雾跟着路变：0 是开头那张图，1 是跟着人走
+func _mood(k: float) -> void:
+	var a: Dictionary = stage.info.get("fog", {})
+	var b: Dictionary = stage.info.get("fog_walk", {})
+	for key: String in b:
+		var x: Array = a[key]
+		var y: Array = b[key]
+		var z := []
+		for i in x.size():
+			z.append(lerpf(x[i], y[i], k))
+		stage.air({key: z})
+
+
+func _follow(dir: float) -> void:
+	went = clampf(went, 0.0, _long())
+	var at := _on(eye, went)
+	var to := _on(look, went)
+	var l: float = way["lens"]
+	if way.has("lenses"):
+		var x := clampf(went / float(way["step"]), 0.0, eye.size() - 1.001)
+		l = lerpf(way["lenses"][int(x)], way["lenses"][int(x) + 1], x - int(x))
+	var up := Vector3.UP
+	var k := 1.0
+	if opening > 0.0:            # 开场：从图上那个镜头滑过来
+		k = smoothstep(0.0, 1.0, 1.0 - opening / GLIDE)
+		var c: Dictionary = stage.info["cams"]["图"]
+		var a := Basis.looking_at(_v(c["ahead"]), -_v(c["down"])).get_rotation_quaternion()
+		var q := a.slerp(Basis.looking_at(to, up).get_rotation_quaternion(), k)
+		at = _v(c["at"]).lerp(at, k)
+		to = q * Vector3.FORWARD
+		up = q * Vector3.UP
+		l = lerpf(c["lens"], l, k)
+	_stand(at, to, up, l)
+	_mood(k)
+	if way.has("cut"):            # 崖挡在人前头就剖开
+		var x := clampf(went / float(way["step"]), 0.0, eye.size() - 1.001)
+		var c: float = lerpf(way["cut"][int(x)], way["cut"][int(x) + 1], x - int(x)) * k
+		var f := _on(foot, went)
+		var d := _on(look, went)
+		stage.set_all("cut", Vector4(f.x, f.y, f.z, c))
+		stage.set_all("cut_dir", Vector2(d.x, d.z).normalized())
+	_place()
+	if dir != 0.0:
+		(hero.material_override as ShaderMaterial).set_shader_parameter("flip", 0.0 if dir > 0.0 else 1.0)
+
+
+## 人和脚下的影子放到路上，人总侧着身朝镜头
+func _place() -> void:
+	hero.position = _on(foot, went)
+	hero.rotation = Vector3(0, atan2(cam.position.x - hero.position.x, cam.position.z - hero.position.z), 0)
+	(hero.material_override as ShaderMaterial).set_shader_parameter("cell", float(int(went / 2.6 * 18.0) % 18))
+	var ahead := (_on(foot, went + 0.6) - _on(foot, went - 0.6)).normalized()
+	var side := ahead.cross(Vector3.UP).normalized()
+	shade.transform = Transform3D(Basis(ahead, side.cross(ahead), side), hero.position + Vector3(0, 0.05, 0))
+
+
+func _hint(text: String) -> void:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", 22)
+	l.add_theme_color_override("font_color", Color(0.62, 0.64, 0.70))
+	var c := CanvasLayer.new()
+	add_child(c)
+	c.add_child(l)
+	l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 28)
+	create_tween().tween_property(l, "modulate:a", 0.0, 2.0).set_delay(8.0)
+
+
+func _unhandled_key_input(e: InputEvent) -> void:
+	if e.is_action_pressed("ui_cancel"):
+		get_tree().quit()
+
+
+func _process(dt: float) -> void:
+	if foot.is_empty() or not _free():
+		return
+	if opening > 0.0:
+		opening = maxf(opening - dt, 0.0)
+		_follow(0.0)
+	var dir := Input.get_axis("ui_left", "ui_right")
+	if dir != 0.0:
+		went += dir * dt * (PACE * 0.4 if Input.is_key_pressed(KEY_SHIFT) else PACE)
+		_follow(dir)
+
+
+## 录一遍：开头那个镜头停一会，滑到人身后，一路跑到头
+func _film(dir: String) -> void:
+	DirAccess.make_dir_recursive_absolute(dir)
+	var fps := float(_arg("--fps", "15"))
+	var from := float(_arg("--from", "0"))
+	var to := minf(float(_arg("--to", "999")), _long())
+	var hold := float(_arg("--open", "2.0"))
+	var pace := float(_arg("--pace", str(PACE)))
+	var lead := int((hold + GLIDE) * fps) if hold > 0.0 else 0
+	var n := lead + int((to - from) / pace * fps) + 1
+	for i in range(int(_arg("--skip", "0")), n, int(_arg("--every", "1"))):
+		var t := i / fps
+		opening = maxf(hold + GLIDE - t, 0.0) if hold > 0.0 else 0.0
+		went = from + maxf(t - hold - GLIDE * 0.45 if hold > 0.0 else t, 0.0) * pace
+		stage.set_all("clock", t)
+		_follow(1.0)
+		await RenderingServer.frame_post_draw
+		await RenderingServer.frame_post_draw
+		_shoot("%s/%04d.jpg" % [dir, i])

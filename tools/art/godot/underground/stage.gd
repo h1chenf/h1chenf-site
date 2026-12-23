@@ -1,0 +1,203 @@
+extends Node3D
+## 读 tools/art/underground 存出来的一间（名字.json + 名字.bin），搭成网格；再加上水、火苗、雾团。
+## 光已经算在每个点上，场景里没有灯。
+
+const WATER_LAYER := 1 << 1            ## 水面单独一层，水底下的镜头不看它
+
+@export_range(0.2, 1.0) var mirror_scale := 0.6            ## 倒影画多细：1 = 和屏幕一样
+
+var info: Dictionary
+var mats: Dictionary = {}
+var lake: ShaderMaterial
+var _mirror: SubViewport
+var _below: Camera3D
+
+
+func open(dir: String, room: String) -> void:
+	info = JSON.parse_string(FileAccess.get_file_as_string("%s/%s.json" % [dir, room]))
+	var bin := FileAccess.open("%s/%s.bin" % [dir, room], FileAccess.READ)
+	for name: String in info["mats"]:
+		mats[name] = _mat(dir, info["mats"][name])
+	for p: Dictionary in info["parts"]:
+		var m := MeshInstance3D.new()
+		m.name = p["name"]
+		m.mesh = _mesh(bin, p)
+		m.material_override = mats[p["mat"]]
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(m, true)
+	if info.has("lake"):
+		_water(dir, info["lake"])
+	if info.has("flames"):
+		_flames(info["flames"])
+	for c: Dictionary in info.get("clouds", []):
+		_cloud(dir, c)
+	air(info.get("fog", {}))
+
+
+func _mesh(bin: FileAccess, p: Dictionary) -> ArrayMesh:
+	var get_ := func(k: String) -> PackedByteArray:
+		bin.seek(int(p[k][0]))
+		return bin.get_buffer(int(p[k][1]))
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = _vec3(get_.call("v"))
+	a[Mesh.ARRAY_NORMAL] = _vec3(get_.call("nrm"))
+	var c: PackedByteArray = get_.call("col")
+	var col := PackedColorArray()
+	col.resize(int(p["n"]))
+	for i in col.size():
+		col[i] = Color8(c[i * 4], c[i * 4 + 1], c[i * 4 + 2], c[i * 4 + 3])
+	a[Mesh.ARRAY_COLOR] = col
+	a[Mesh.ARRAY_CUSTOM0] = (get_.call("a") as PackedByteArray).to_float32_array()        # 四个字节挤成一个数，着色器里再拆
+	a[Mesh.ARRAY_CUSTOM1] = (get_.call("b") as PackedByteArray).to_float32_array()
+	a[Mesh.ARRAY_INDEX] = (get_.call("idx") as PackedByteArray).to_int32_array()
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {},
+			Mesh.ARRAY_CUSTOM_R_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT | Mesh.ARRAY_CUSTOM_R_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
+	return m
+
+
+func _vec3(b: PackedByteArray) -> PackedVector3Array:
+	return b.to_vector3_array()
+
+
+## json 里的一项材质 → 着色器和参数。三个数当颜色或向量，字符串当贴图名
+func _mat(dir: String, d: Dictionary) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shader/%s.gdshader" % d["shader"])
+	m.set_shader_parameter("range", info["range"])
+	m.set_shader_parameter("water", info.get("water", -1000.0))
+	for k: String in d:
+		if k != "shader":
+			m.set_shader_parameter(k, _value(dir, d[k]))
+	return m
+
+
+func _value(dir: String, v: Variant) -> Variant:
+	if v is String:
+		return picture(dir, v)
+	if v is Array:
+		match (v as Array).size():
+			2: return Vector2(v[0], v[1])
+			3: return Vector3(v[0], v[1], v[2])
+			4: return Vector4(v[0], v[1], v[2], v[3])
+	return v
+
+
+## 贴图：打包好的先用打包的，没有就直接读 png
+static func picture(dir: String, name: String) -> Texture2D:
+	var path := "%s/%s.png" % [dir, name]
+	if ResourceLoader.exists(path):
+		return load(path)
+	var im := Image.load_from_file(ProjectSettings.globalize_path(path))
+	im.generate_mipmaps()
+	return ImageTexture.create_from_image(im)
+
+
+## 换雾：每样材质都要告诉一遍。键见 shader/common.gdshaderinc 的 fog_…、pool…
+func air(f: Dictionary) -> void:
+	for m: ShaderMaterial in mats.values():
+		for k: String in f:
+			m.set_shader_parameter(k if k in ["pool", "pool_col", "dim"] else "fog_" + k, _value("", f[k]))
+
+
+func set_all(key: String, v: Variant) -> void:
+	for m: ShaderMaterial in mats.values():
+		m.set_shader_parameter(key, v)
+
+
+# ---------------- 火苗：一次画完 ----------------
+
+func _flames(L: Array) -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	var q := QuadMesh.new()
+	q.size = Vector2(1, 1)
+	mm.mesh = q
+	mm.instance_count = L.size()
+	for i in L.size():
+		var f: Array = L[i]
+		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * f[3]), Vector3(f[0], f[1], f[2])))
+		mm.set_instance_custom_data(i, Color(fmod(i * 0.618, 1.0), f[3], f[4] if f.size() > 4 else 1.0, 0))
+	var n := MultiMeshInstance3D.new()
+	n.name = "火苗"
+	n.multimesh = mm
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shader/flame.gdshader")
+	for k: String in info.get("flame", {}):
+		m.set_shader_parameter(k, _value("", info["flame"][k]))
+	mats["火苗"] = m
+	n.material_override = m
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.extra_cull_margin = 4.0
+	add_child(n)
+
+
+# ---------------- 一团雾：总朝着镜头的一片 ----------------
+
+func _cloud(dir: String, c: Dictionary) -> void:
+	var n := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(c["size"][0], c["size"][1])
+	n.mesh = q
+	n.name = "雾团"
+	n.position = Vector3(c["at"][0], c["at"][1], c["at"][2])
+	var d: Dictionary = c["mat"].duplicate()
+	d["shader"] = d.get("shader", "cloud")
+	var m := _mat(dir, d)
+	mats["雾团%d" % mats.size()] = m
+	n.material_override = m
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.extra_cull_margin = 8.0
+	add_child(n, true)
+
+
+# ---------------- 水 ----------------
+
+func _water(dir: String, d: Dictionary) -> void:
+	var p := PlaneMesh.new()
+	p.size = Vector2(d["size"][0], d["size"][1])
+	var n := MeshInstance3D.new()
+	n.name = "水"
+	n.mesh = p
+	n.position = Vector3(d["at"][0], d["at"][1], d["at"][2])
+	n.layers = WATER_LAYER
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	lake = _mat(dir, d["mat"])
+	mats["水"] = lake
+	n.material_override = lake
+	add_child(n)
+	if not d.get("mirror", false):
+		return
+	_mirror = SubViewport.new()
+	_mirror.name = "倒影"
+	_mirror.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(_mirror)
+	_below = Camera3D.new()
+	_below.projection = Camera3D.PROJECTION_FRUSTUM
+	_below.keep_aspect = Camera3D.KEEP_WIDTH
+	_below.cull_mask = 0xFFFFF & ~WATER_LAYER
+	_mirror.add_child(_below)
+	lake.set_shader_parameter("mirror", _mirror.get_texture())
+
+
+## 倒影镜头跟着主镜头翻到水底下。每帧叫一次；lens 是焦距 ÷ 画面宽
+func reflect_from(cam: Camera3D, lens: float, aspect: float) -> void:
+	if _below == null:
+		return
+	var level: float = info.get("water", 0.0)
+	var wide := int(get_viewport().get_visible_rect().size.x * mirror_scale)
+	_mirror.size = Vector2i(wide, int(wide * aspect))
+	_below.near = cam.near
+	_below.far = cam.far
+	_below.size = cam.near / lens
+	_below.frustum_offset = cam.frustum_offset * Vector2(1, -1)
+	var at := cam.global_position
+	at.y = 2.0 * level - at.y
+	var ahead := -cam.global_basis.z * Vector3(1, -1, 1)
+	_below.look_at_from_position(at, at + ahead, cam.global_basis.y * Vector3(-1, 1, -1))
+	var h := cam.near / lens * 0.5
+	var o := _below.frustum_offset
+	var proj := Projection.create_frustum(-h + o.x, h + o.x, -h * aspect + o.y, h * aspect + o.y, cam.near, cam.far)
+	lake.set_shader_parameter("mirror_view", proj * Projection(_below.global_transform.affine_inverse()))
