@@ -158,8 +158,7 @@ def parts():
     P['黑线_地'] = Part('线', [(on_floor(p.BLACK_TRAIL, .034, 6), '黑线')])
     for i, (x, y, a, D, l) in enumerate(p.FAR_SPOOLS):
         w, e, i_, h = spool(D / 2, l, .92, .82, 9 + i, 22)
-        X = lay(x, y, a, D / 2, l)
-        P[f'线轴_远{i + 1}'] = Part('线轴', [(w, '线轴线'), (e, '牙白'), (i_, '牙白'), (h, '暗')], [X])
+        P[f'线轴_远{i + 1}'] = Part('线轴', [(w, '线轴线'), (e.put(i_), '牙白'), (h, '暗')], [lay(x, y, a, D / 2, l)])
     m = M()
     for q in p.FLOOR_THREADS:
         m.put(on_floor(q, .0075))

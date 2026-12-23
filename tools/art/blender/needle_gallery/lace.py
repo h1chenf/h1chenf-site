@@ -200,8 +200,9 @@ def web(u0, u1, z0, z1, a, b, w, inside=None, seed=0, big=2.2, thick=2.1, star=.
                 break
         if len(H) < 3 or abs(np.sum(H[:, 0] * np.roll(H[:, 1], -1) - H[:, 1] * np.roll(H[:, 0], -1))) < .06 * a * b:
             o = Q.mean(0)
-            V = np.vstack([np.c_[Q[:, 0], -hv[R] * deep, Q[:, 1]], [[o[0], -.25 * w, o[1]]]])       # 太小的孔堵死
-            g.add(V, [(i, (i + 1) % m, m) for i in range(m)])
+            for y in (-1, 1) if back else (-1,):                                                 # 太小的孔堵死
+                t = [(i, (i + 1) % m, m) for i in range(m)]
+                g.add(np.vstack([np.c_[Q[:, 0], y * hv[R] * deep, Q[:, 1]], [[o[0], y * .25 * w, o[1]]]]), t if y < 0 else [q[::-1] for q in t])
             continue
         top = H[:, 1].argmax()
         for it in range(3):                                                                      # 角磨圆，最上头那个角留尖一点
@@ -244,7 +245,7 @@ def web(u0, u1, z0, z1, a, b, w, inside=None, seed=0, big=2.2, thick=2.1, star=.
                 for c0, h_, w_ in ((A0, y0, 0), (B0, y1, 1)):                                      # 两头封口
                     E = np.array([[*(c0 + z * x)[:1], h_ * y, *(c0 + z * x)[1:]] for x, y in e] + [[c0[0], 0, c0[1]]])
                     t = [(j, j + 1, len(e)) for j in range(len(e) - 1)]
-                    g.add(E, [q[::-1] for q in t] if w_ else t)
+                    g.add(E, t if w_ else [q[::-1] for q in t])
         if r.random() < star:
             wx, wz = np.ptp(H[:, 0]), np.ptp(H[:, 1])
             g.put(S, lambda V: V * [wx * .72, wx * .6, wz * .66] + [o[0], 0, o[1]])
@@ -252,6 +253,54 @@ def web(u0, u1, z0, z1, a, b, w, inside=None, seed=0, big=2.2, thick=2.1, star=.
             g.put(bar([(o[0], o[1] - wz * .30), (o[0] - .1 * wx, H[:, 1].min() - w * .3)], w * .45))
     for V in g.V:
         V[:, 0], V[:, 2] = _swirl(V[:, 0], V[:, 2], a, b, seed)
+    return g
+
+
+def bloom(R, petals=5):
+    """一朵小花：几片起脊的瓣，中间一颗蕊。朝 -v 开，中心在原点。"""
+    g = M()
+    for a in np.arange(petals) * 2 * math.pi / petals:
+        c, s = math.cos(a), math.sin(a)
+        P = A([0, 0, 0], [-.27, -.16, .56], [0, -.34, .58], [.27, -.16, .56], [0, -.12, 1]) * R
+        g.add(np.c_[P[:, 0] * c + P[:, 2] * s, P[:, 1], P[:, 2] * c - P[:, 0] * s], [(0, 3, 2), (3, 4, 2), (4, 1, 2), (1, 0, 2)])
+    return g.put(k.lathe([(.001, -.30), (.13, -.24), (.17, -.12), (.10, 0)], 6, close=True), lambda V: np.c_[V[:, 0], V[:, 2], -V[:, 1]] * R)
+
+
+def vine(u0, u1, z0, z1, a, b, r, seed=0):
+    """离镜头最近的那片用：一根根圆的银枝。主茎往上扭，隔一段岔出一根，弯上去并进隔壁那根，围出一格格火苗；格里再探出细枝，梢头开一朵小花。
+    局部同 web()。a, b：一格大约多宽、多高；r：主茎多粗。"""
+    g, q = M(), rng(seed * 11 + 7)
+    n = max(1, round((u1 - u0) / a))
+    a = (u1 - u0) / n
+    z = np.arange(z0, z1 + .01, .09)
+    S = [np.c_[u0 + a * j + a * (.17 * noise1(z * 1.1 / b, seed + j) + .08 * noise1(z * 2.9 / b, seed + 30 + j)), -.030 - .024 * noise1(z * 1.3, seed + 60 + j), z] for j in range(n + 1)]
+    for j, C in enumerate(S):
+        g.put(k.tube(C, r * (1 + .17 * noise1(z * 2.1, seed + 90 + j)), 9, up=(0, -1, 0)))
+    at = lambda j, h: A(np.interp(h, z, S[j][:, 0]), np.interp(h, z, S[j][:, 1]), h)
+    bend = lambda P, m: ((1 - np.linspace(0, 1, m)[:, None]) ** np.arange(3, -1, -1) * np.linspace(0, 1, m)[:, None] ** np.arange(4) * [1, 3, 3, 1]) @ A(*P)
+    for j in range(n):
+        h, way = z0 + b * q.uniform(0, .5), j % 2
+        while h < z1 - .35 * b:
+            l_ = b * q.uniform(.80, 1.20)
+            s, e = (j, j + 1) if way else (j + 1, j)
+            o, d = at(s, h), at(e, min(h + l_, z1))
+            C = bend((o, o + A(0, -.03, q.uniform(.35, .55) * l_), d - A(0, .02, q.uniform(.40, .62) * l_), d), 12)                     # 顺着茎岔出去，顺着茎并进来
+            g.put(k.tube(C, r * np.interp(np.linspace(0, 1, 12), [0, .2, .8, 1], [.92, .70, .62, .80]), 8, up=(0, -1, 0)))
+            to = np.sign(d[0] - o[0])
+            for i, side, L in ((int(q.integers(3, 5)), to, .46), (int(q.integers(6, 8)), -to, .40)):                                 # 上下两格里各探进去一根
+                L = L * a * q.uniform(.85, 1.25)
+                o2 = C[i]
+                T = bend((o2, o2 + A(side * .15 * L, -.02, .55 * L), o2 + A(side * .85 * L, -.03, .55 * L), o2 + A(side * L, -.02, -.10 * L if side == to else .95 * L)), 9)
+                g.put(k.tube(T, r * np.linspace(.34, .20, 9), 6, up=(0, -1, 0)))
+                g.put(bloom(min(.30 * a, .085) * q.uniform(.8, 1.15), int(q.integers(5, 7))), k.move(T[-1] + A(0, -.012, 0), ry=q.uniform(0, 6)))
+                for c in (3, 5):                                                                 # 细枝上再冒两个芽
+                    w = L * q.uniform(.22, .38)
+                    e2 = 1 if c == 3 else -1
+                    B = bend((T[c], T[c] + A(0, -.01, .4 * w), T[c] + A(e2 * .6 * w, -.015, .5 * w), T[c] + A(e2 * w, -.02, .7 * w)), 5)
+                    g.put(k.tube(B, r * np.linspace(.22, .10, 5), 5, up=(0, -1, 0)))
+                    g.put(k.lathe([(.001, -.5), (.32, -.2), (.36, .1), (.001, .8)], 5), lambda V, B=B: V * r * .75 + B[-1])
+            h += l_ * q.uniform(.50, .85)
+            way = way if q.random() < .25 else 1 - way
     return g
 
 

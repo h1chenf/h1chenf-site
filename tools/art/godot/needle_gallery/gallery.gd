@@ -19,7 +19,7 @@ const SIDE_HIGH := 2.05
 @export_range(0.0, 1.0) var swing := 0.0:
 	set(v):
 		swing = v
-		_near(smoothstep(0.10, 0.50, v))
+		_near(smoothstep(0.06, 0.38, v))        # 镜头 0.31 的时候穿过那一排，得赶在前头隐掉
 		_swap(smoothstep(0.30, 0.75, v))
 ## 风多大：线摆多少，蜡屑飘多快
 @export_range(0.0, 3.0) var wind := 1.0:
@@ -110,6 +110,8 @@ func _mat(dir: String, kind: String, group: String) -> ShaderMaterial:
 
 func _near(gone: float) -> void:
 	_fade("近", gone, gone < 1.0)
+	for m: ShaderMaterial in _windy:
+		m.set_shader_parameter("turned", gone)
 
 
 func _swap(gone: float) -> void:

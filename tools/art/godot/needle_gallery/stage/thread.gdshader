@@ -7,6 +7,7 @@ render_mode unshaded, cull_disabled, shadows_disabled, blend_mix, depth_draw_nev
 #include "fog.gdshaderinc"
 uniform float wind = 1.0;
 uniform float gone = 0.0;
+uniform float turned = 0.0; // 转到侧面几成了：横拉在两排柱子之间的线，靠镜头那头没处系了，往镜头这边淡掉
 const float BEHIND = 0.66; // 线后面多半是天，线性
 varying float cover;
 
@@ -19,7 +20,7 @@ void vertex() {
 	float r = UV.x * 0.1;
 	float px = -v.z * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
 	float w = max(r, px * 0.5);
-	cover = r / w * (1.0 - gone);
+	cover = r / w * (1.0 - gone) * (1.0 - turned * smoothstep(0.6, 2.4, p.z));
 	VERTEX = p + mat3(INV_VIEW_MATRIX) * side * (UV.y * 2.0 - 1.0) * w;
 }
 

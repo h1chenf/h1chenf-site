@@ -44,7 +44,7 @@ def cap(z=SPRING):
 
 def pier(seed=0, fine=1.0, first=False):
     """一根柱子：四角各一束小柱，每面当中又立一根，夹出两道凹槽；槽里是暗的，外头罩一条枝杈花格。返回 (石, 暗, 花格)。
-    first：图上右前那一根，离镜头最近：朝镜头那面整面都是粗枝，枝上挂着针芒。"""
+    first：图上右前那一根，离镜头最近：整根都缠着圆的银枝，枝梢开小花（lace.vine）。"""
     g, d, h = M(), M(), M()
     for a in (1, -1):
         for b in (0, 1):
@@ -62,11 +62,11 @@ def pier(seed=0, fine=1.0, first=False):
     for i, (o, ex, ey) in enumerate([((.33, .10, 0), (1, 0, 0), (0, 1, 0)), ((-.33, .10, 0), (1, 0, 0), (0, 1, 0))] + [((e * .92, DEEP / 2 + q, 0), (0, 1, 0), (-e, 0, 0)) for e in (-1, 1) for q in (-.27, .27)]):
         if first and i in (2, 3):
             continue
-        h.put(l.web(-.22, .22, 1.0, TOP, seed=seed * 9 + i, big=1.6, star=.05, n=8 if fine >= 1 else 5, back=False, **c), k.frame(o, ex, ey, UP))
+        h.put(l.vine(-.20, .20, 1.0, TOP, .20, .50, .020, seed * 9 + i) if first else l.web(-.22, .22, 1.0, TOP, seed=seed * 9 + i, big=1.6, star=.05, n=8 if fine >= 1 else 5, back=False, **c), k.frame(o, ex, ey, UP))
     if first:
-        h.put(l.web(0, 1.44, .9, 7.4, .33, .62, .052, None, 77, 1.55, 2.1, .42, n=16, fat=True), k.frame((-.98, -.02, 0), (0, 1, 0), (1, 0, 0), UP))
-        h.put(l.web(.02, .70, .9, 7.4, .21, .40, .036, None, 78, 1.6, 1.9, .30, n=14, fat=True), k.move((0, .02, 0)))
-        h.put(l.web(-1.04, -.56, .9, 7.4, .26, .50, .048, None, 79, 1.5, 2.0, .35, n=16, fat=True), k.move((0, -.04, 0)))
+        h.put(l.vine(0, 1.44, .9, 7.4, .29, .66, .032, 77), k.frame((-.98, -.02, 0), (0, 1, 0), (1, 0, 0), UP))
+        h.put(l.vine(.04, .70, .9, 7.4, .22, .52, .022, 78), k.move((0, .02, 0)))
+        h.put(l.vine(-1.00, -.56, .9, 7.4, .22, .56, .028, 79), k.move((0, -.04, 0)))
     return g, d, h
 
 

@@ -46,6 +46,8 @@ def prepare():
     s.compositing_node_group = None
     s.view_layers.remove(s.view_layers['天'])
     bpy.data.objects.remove(bpy.data.objects['天'])
+    for o in [o for o in bpy.data.objects if o.get('只在') == '侧']:                                 # 飞着的线不进贴图，留一份投影子就够
+        bpy.data.objects.remove(o)
     for m in bpy.data.materials:                                                                  # 并成一件以后没有各自的物体坐标了，先存成属性
         for n in [n for n in (m.node_tree.nodes if m.node_tree else ()) if n.type == 'TEX_COORD']:
             a = m.node_tree.nodes.new('ShaderNodeAttribute')
@@ -218,6 +220,8 @@ class Box:
 
 def save(x, name):
     from PIL import Image
+    import paint
+    x = paint.shoulder(x)
     grain = np.random.default_rng(3).random(x.shape[:2] + (1,), np.float32)                     # 撒一点点颗粒，大片的灰才不出条带
     Image.fromarray(np.clip(lite.srgb(x) * 255 + grain, 0, 255).astype(np.uint8)[::-1]).save(f'{OUT}/{name}.png')
 

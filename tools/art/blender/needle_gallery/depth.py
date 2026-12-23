@@ -51,7 +51,7 @@ def job(a):
 
 def key(m, at):
     V, Q, T, _ = m.arrays()
-    return zlib.crc32(np.round(world(V, at[len(at) // 2] if at else None), 3).astype(np.float32).tobytes())
+    return zlib.crc32(np.round(world(V, at[len(at) // 2] if at else None), 3).astype(np.float32).tobytes(), zlib.crc32(Q.tobytes() + T.tobytes()))
 
 
 def apply(P, gone, every=False):

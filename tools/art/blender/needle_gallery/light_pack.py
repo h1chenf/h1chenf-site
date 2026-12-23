@@ -137,12 +137,12 @@ def thin(P, px):
 
 def threads(g, P):
     """飞着的线。"""
+    import scene
     r, bits, total, count = np.random.default_rng(5), {}, 0, 0
     for name, q in P.items():
         if not name.startswith('黑线_') or name == '黑线_地':
             continue
-        tied = name in ('黑线_横1', '黑线_横2')
-        near = '_右' in name or name == '黑线_垂'
+        tied, near = name in scene.TIED, any(x in name for x in scene.NEAR_SIDE)
         for m, mat in q.meshes:
             for C, w in lines(m) if m.n else ():
                 k = thin(C, np.maximum(dense(C, '图'), dense(C, '侧', near)))

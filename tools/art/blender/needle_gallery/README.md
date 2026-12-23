@@ -32,10 +32,12 @@ bash light.sh                                                                # �
 | --- | --- |
 | `plan.py` | 尺寸表、两个镜头 |
 | `nave.py` | 柱子、拱顶、栏杆、花格窗、楼板，还有第三屏那扇缝到一半的窗 |
+| `lace.py` | 花格：`web` 是像冻硬的蕾丝那种，`vine` 是离镜头最近那根柱子上缠的银枝和小花 |
 | `sewing.py` | 针、线轴、地上的线、吊灯 |
 | `hair.py` | 飞着的黑线 |
 | `pour.py` | 蜡：真的往下淌一遍，碰到石头会绕、会堆 |
 | `weather.py` | 天，还有风里的蜡屑 |
+| `front.py` | 每片面朝哪边：里外反的翻过来 |
 | `depth.py` | 缝里压暗、棱上提亮 |
 | `paint.py` | 材质、灯、雾 |
 | `scene.py` | 搭进 Blender，出图 |
@@ -55,7 +57,7 @@ tools/art/bin/godot --headless --path tools/art/godot/needle_gallery --import
 tools/art/bin/godot --path tools/art/godot/needle_gallery -- --shot 图=图.png --shot 侧28=侧.png --fine
 ```
 
-不带 `--shot` 就开窗口：左右键走，空格从头再转一遍镜头。
+不带 `--shot` 就开窗口：左右键跑，空格从头再转一遍镜头。里头的主角借的是 `game/loco` 里现成的跑，只为试看；录一段短片的命令在 `main.gd` 开头。
 
 放进游戏时用 `gallery.gd`：`open(目录, 模型名)` 装上，`swing` 从 0 推到 1 转镜头，`aim(镜头, x)` 摆镜头，`wind` 管风多大。没做碰撞。
 
@@ -70,7 +72,9 @@ tools/art/bin/godot --path tools/art/godot/needle_gallery -- --shot 图=图.png 
 
 ## 坑
 
-- 镜像摆的件（负的缩放）并成一件以后，面会朝里，Blender 渲着看不出，烘出来是黑的。`light_bake.py` 里并之前先翻过来。
+- 朝里的面，Blender 渲着看不出，烘出来是一块黑。有两种：镜像摆的件（负的缩放）并成一件以后整件朝里，`light_bake.py` 里并之前先翻过来；一件里头有几片搭反了，`front.py` 站到各个镜头里看一遍，见着背面的翻过来。
+- 同一件里两块网格用同一种料子会重名，`light.py` 只留得住一块。先并成一块再放进 `Part`。
+- 比 8.8 还亮的留给火和招式。做细版在合成里收（`paint.fog`），烘的贴图存的时候收（`paint.shoulder`），两边要一起改。
 - 线的带子每一节两个点叠在一处，引擎导入时自动减面会把它整条减没；`gallery.gd` 装的时候重做一份不减的。
 - 天的着色器别写 `depth_draw_never`：引擎会把它当透明的画，盖到线的前头。
 - `flow.py` 在多进程里出错时会卡住不退，看着像在算。跑超过十分钟就停下来，单独跑一件看报错。

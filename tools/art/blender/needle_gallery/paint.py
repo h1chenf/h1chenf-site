@@ -11,19 +11,27 @@ import bpy
 import plan as p
 import kit as k
 import weather
-COOL, NEUT, WAX, IVORY = (.97, .99, 1.05), (1, 1, 1), (1.060, 1.0, .925), (1.070, 1.0, .885)
+COOL, NEUT, WAX, IVORY = (.97, .99, 1.05), (1, 1, 1), (1.085, 1.0, .885), (1.070, 1.0, .885)
 # 名字: (明度, 偏色, 粗糙, 金属, 自发光)
-MATS = dict(石=(7.5, (.995, 1.0, 1.015), .50, 0, 0), 暗=(3.1, COOL, .8, 0, 0), 凹=(6.2, (.99, 1.0, 1.02), .6, 0, 0), 花格=(7.3, (.985, 1.0, 1.030), .30, .50, 0), 拱面=(3.7, COOL, .85, 0, 0), 顶花=(5.6, (.985, 1.0, 1.030), .5, 0, 0), 肋=(5.8, (.99, 1.0, 1.02), .55, 0, 0),
+MATS = dict(石=(7.5, (.995, 1.0, 1.015), .50, 0, 0), 暗=(4.0, COOL, .8, 0, 0), 凹=(6.2, (.99, 1.0, 1.02), .6, 0, 0), 花格=(7.3, (.985, 1.0, 1.030), .30, .50, 0), 拱面=(3.7, COOL, .85, 0, 0), 顶花=(5.6, (.985, 1.0, 1.030), .5, 0, 0), 肋=(5.8, (.99, 1.0, 1.02), .55, 0, 0),
             地=(9.0, (.985, 1.0, 1.030), .10, 0, .13), 钢=(9.3, (.985, 1.0, 1.030), .22, .25, .22), 银枝=(9.5, (.975, 1.0, 1.045), .22, .20, .25), 旧铁=(8.0, (.99, 1.0, 1.02), .30, .30, .08), 灰线=(4.4, COOL, .6, 0, 0), 黑线轴=(2.3, COOL, .42, 0, 0), 线轴线=(9.2, (.995, 1.0, 1.015), .34, 0, .08), 牙白=(8.9, IVORY, .40, 0, 0), 白线=(8.4, NEUT, .5, 0, 0), 黑线=(1.9, COOL, .55, 0, 0),
-            坠子=(8.2, (.985, 1.0, 1.030), .12, .30, 0), 蜡=(9.0, WAX, .26, 0, .05), 火=(9.85, (1.12, .99, .80), .5, 0, 1.0), 碎屑=(9.2, NEUT, .6, 0, .35), 主角=(.5, NEUT, .8, 0, 0))
+            坠子=(8.2, (.985, 1.0, 1.030), .12, .30, 0), 蜡=(8.7, WAX, .24, 0, .05), 火=(9.85, (1.12, .99, .80), .5, 0, 1.0), 碎屑=(9.2, NEUT, .6, 0, .35), 主角=(.5, NEUT, .8, 0, 0))
 FOG = dict(color=(8.05, (.940, 1.0, 1.150)), start=24.0, scale=46.0, power=1.6)                    # 雾：颜色、从几米开始、多远浓起来、起得多陡
-SKY = 1.45                                                                                      # 天当光源时的倍数
+SKY = 1.62                                                                                      # 天当光源时的倍数
+KNEE, TOP = 8.3, 8.8                                                                             # 比 KNEE 亮的慢慢收住，到不了 TOP：再亮的留给火和招式（规范 7.4 第 4 条）
 FROM, FAR_SIDE = (.30, .80, .52), .40                                                            # 天光从哪边来得多；背着那边剩几成
-SHADE = np.array([.93, .98, 1.10])                                                                # 缝里往这个颜色偏
+SHADE, WAX_SHADE = np.array([.93, .98, 1.10]), np.array([1.10, 1.0, .82])                         # 缝里往这个颜色偏：石头偏冷，蜡透着光，偏暖
 
 
 def lin(V):
     return float(weather.lin(V))
+
+
+def shoulder(C):
+    """把太亮的收住。C：(..., 3) 线性颜色。做细版在合成里做同一件事（fog）。"""
+    a, b = lin(KNEE), lin(TOP)
+    L = C @ np.array([.2126, .7152, .0722], C.dtype)
+    return C * (np.where(L > a, a + (b - a) * (1 - np.exp(-(np.maximum(L, a) - a) / (b - a))), L) / np.maximum(L, 1e-6))[..., None].astype(C.dtype)
 
 
 def tint(V, h=NEUT):
@@ -152,7 +160,7 @@ def floor(q):
     q.times(q.ramp(rnd['Value'], 0, 1, 0, 1), (.90, .905, .92), (1.05, 1.05, 1.045))
     q.times(q.ramp(d, .003, .010, 0, 1), (.42, .44, .50))
     wet = q.noise(q.co, (.32, .55, 1), 5, .62, .8)
-    R = q.ramp(wet, .40, .62, .075, .20)
+    R = q.ramp(wet, .40, .62, .050, .16)
     q.K.new(m('ADD', R, m('MULTIPLY', q.ramp(d, .004, .016, 1, 0), .3)), q.b.inputs['Roughness'])
     q.bump(q.noise(q.co, (1.0, 5.0, 1), 3, .55, .3), .30, .004)
     q.b.inputs['IOR'].default_value = 2.1
@@ -203,10 +211,10 @@ def materials(plain=False):
                 axis.attribute_name = '轴'
                 side = q('ShaderNodeVectorMath', to(axis.outputs['Vector'], 'WORLD', 'VECTOR'), (0, 0, 1), operation='CROSS_PRODUCT').outputs[0]
                 side = q('ShaderNodeVectorMath', side, operation='NORMALIZE').outputs[0]
-                stop = [(-1, 4.6), (-.86, 5.8), (-.66, 5.2), (-.45, 3.1), (-.05, 2.8), (.22, 3.6), (.30, 9.3), (.50, 9.3), (.58, 4.0), (.80, 3.2), (1, 5.2)]
+                stop = [(-1, 5.0), (-.86, 6.4), (-.66, 5.9), (-.45, 4.0), (-.05, 3.6), (.22, 4.4), (.30, 9.3), (.50, 9.3), (.58, 5.0), (.80, 4.1), (1, 5.6)]
             else:                                                                                  # 枝：上头偏左一道亮，底下压暗；花格淡一些，只为看得出是圆的、不是剪纸
-                side = tuple(k.unit(np.array([-.45, .85, 0])))
-                stop = [(-1, 3.0), (-.35, 3.6), (.10, 5.0), (.48, 6.2), (.60, 9.5), (.78, 9.5), (.88, 6.6), (1, 7.0)] if n == '银枝' else [(-1, 5.0), (-.5, 5.9), (0, 7.2), (.40, 7.8), (.62, 9.3), (.85, 9.0), (1, 8.4)]
+                side = tuple(k.unit(np.array([-.72, .70, 0] if n == '银枝' else [-.45, .85, 0])))
+                stop = [(-1, 3.4), (-.35, 4.2), (.05, 5.6), (.34, 6.8), (.44, 9.5), (.62, 9.5), (.72, 7.4), (1, 7.6)] if n == '银枝' else [(-1, 5.0), (-.5, 5.9), (0, 7.2), (.40, 7.8), (.62, 9.3), (.85, 9.0), (1, 8.4)]
             f = q('ShaderNodeVectorMath', nn, side, operation='DOT_PRODUCT').outputs['Value']
             r = q('ShaderNodeValToRGB', q.m('MULTIPLY_ADD', f, .5, .5))
             e = r.color_ramp.elements
@@ -303,7 +311,7 @@ def lights(fires=()):
     world()
     from mathutils import Vector
     l = bpy.data.lights.new('云缝里的光', 'SUN')
-    l.energy, l.color, l.angle = 1.5, (.99, .995, 1.0), math.radians(20)
+    l.energy, l.color, l.angle = 1.68, (.99, .995, 1.0), math.radians(20)
     o = bpy.data.objects.new(l.name, l)
     bpy.context.scene.collection.objects.link(o)
     o.rotation_euler = Vector((-.22, -.80, -.62)).to_track_quat('-Z', 'Y').to_euler()
@@ -360,6 +368,14 @@ def fog(on=True, glow=True):
     K.new(res, x.inputs[6])
     K.new(mix(al, y.outputs['Image'], (0, 0, 0, 1)), x.inputs[7])
     res = x.outputs[2]
+    L = N.new('CompositorNodeRGBToBW')                                                             # 太亮的收住（shoulder）；火比什么都暖，认得出来，不收
+    K.new(res, L.inputs[0])
+    L, S, a, b = L.outputs[0], N.new('CompositorNodeSeparateColor'), lin(KNEE), lin(TOP)
+    K.new(res, S.inputs[0])
+    over = m('MAXIMUM', m('SUBTRACT', L, a), 0.0)
+    keep = m('DIVIDE', m('ADD', m('MINIMUM', L, a), m('MULTIPLY', m('SUBTRACT', 1.0, m('EXPONENT', m('DIVIDE', over, a - b))), b - a)), m('MAXIMUM', L, 1e-6))
+    warm = m('GREATER_THAN', S.outputs['Red'], m('MULTIPLY', S.outputs['Blue'], 1.3))
+    res = mix(m('MAXIMUM', keep, warm), (0, 0, 0, 1), res)
     if glow:
         g = N.new('CompositorNodeGlare')
         for n, q in (('Type', 'Bloom'), ('Threshold', .95), ('Smoothness', .3), ('Strength', .10), ('Size', .35)):
