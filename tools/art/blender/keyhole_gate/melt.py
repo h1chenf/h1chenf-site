@@ -79,7 +79,7 @@ class Lot:
 
 
 # ---------- 台阶两旁：墙脚的大蜡烛、一层层台座、地上那滩 ----------
-BLOCKS = [(14.75, 6.35, 1.00, 2.80), (13.10, 6.15, .90, 2.66), (16.6, 6.6, .95, 2.35), (13.80, 7.15, .72, 5.75), (14.75, 7.45, .62, 5.05), (12.75, 7.25, .54, 4.85), (15.75, 7.3, .60, 4.1), (12.35, 8.35, .58, 6.10), (11.85, 7.25, .56, 3.25), (11.22, 7.9, .48, 2.35), (10.52, 8.5, .44, 1.70), (9.98, 9.25, .40, 1.92), (13.3, 9.0, .72, 4.95)]          # x、y、半径、顶。照概念图量的
+BLOCKS = [(14.75, 6.35, 1.00, 2.80), (13.10, 6.15, .90, 2.66), (16.6, 6.6, .95, 2.35), (13.80, 7.15, .72, 5.75), (14.75, 7.45, .62, 5.05), (12.75, 7.25, .54, 4.85), (15.75, 7.3, .60, 4.1), (12.35, 8.35, .58, 6.10), (11.80, 7.20, .68, 2.95), (11.22, 7.9, .48, 2.35), (10.52, 8.5, .44, 1.70), (9.98, 9.25, .40, 1.92), (13.3, 9.0, .72, 4.95)]          # x、y、半径、顶。照概念图量的
 
 
 STUB = [(9.70 + .05 * (i % 2), 9.4 + .82 * i + .34, .40 - .02 * (i % 3), 2 * p.STEP * (i + 1) + (.62, .95, .55, .80, .50, .70)[i]) for i in range(6)]         # 台座挨着台阶的那一头，各蹲一支烧得只剩半截的，把石头的断面盖住
@@ -95,7 +95,7 @@ def heights(X, Y): return np.array([[court.height(a, b) for a in X[0]] for b in 
 def bank():
     """右边那一片。返回 (蜡, 缸)：小蜡烛照缸里的高低落脚。"""
     V = Vat((8.0, 3.6, -.12), (17.9, 15.9, 6.7), .034); g = rng(63); V.ground(heights); V.soften(.03); x, y = (V.lo[i] + V.h * np.arange(V.n[i]) for i in (0, 1)); Z, raw = cover(*np.meshgrid(x, y)); gy, gx = np.gradient(Z, V.h); f = 1 / np.sqrt(1 + gx ** 2 + gy ** 2); V.slab(lambda X, Y, z: (z - Z[None]) * f[None], V.lo, V.lo + V.h * V.n, .04)
-    for i, (x, y, r, z) in enumerate(BLOCKS): V.candle(x, y, -.1, r, z + .1, 60 + i, cap=.46 + .10 * (i % 3), taper=.17, dish=.32, q=.10, foot=.12, lean=tuple(g.normal(0, .06, 2)), rough=.045, sag=.26)
+    for i, (x, y, r, z) in enumerate(BLOCKS): V.candle(x, y, -.1, r, z + .1, 60 + i, cap=.46 + .10 * (i % 3) if i != 8 else .34, taper=.17, dish=.32, q=.10, foot=.12, lean=tuple(g.normal(0, .06, 2)), rough=.045, sag=.26)
     for i, (x, y, r, z) in enumerate(STUB): V.candle(x, y, max(z - 1.6, -.1), r, min(1.6, z + .1), 90 + i, cap=.52, taper=.22, dish=.30, q=.12, foot=.18, rough=.05, sag=.24)
     drown(V, [(x, y, r, 0, z) for x, y, r, z in BLOCKS], g, 700, floor=0); drown(V, [(x, y, r, max(z - 1.6, 0), z) for x, y, r, z in STUB], g, 820, FRONT - .5, floor=0); L = []
     for j, (x0, x1, y0, z) in enumerate(court.tiers()):                                                     # 台座一层层的沿：朝前的、朝台阶的，都挂一排
