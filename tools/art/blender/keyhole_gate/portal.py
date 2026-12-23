@@ -64,7 +64,7 @@ def needle():
 def parts():
     import thorn
     s, w = slab(); g, col = surround(); fr, dark = frame()
-    P = {'门板': Part('巨门', [(s, '膏')]), '孔壁': Part('巨门', [(w, '孔壁')]), '孔里的光': Part('光', [(light(), '孔光')]), '银锁边': Part('银饰', [(fr, '银'), (dark, '银底')]), '银枝': both('银饰', (thorn.parts(), '银')), '门洞': Part('巨门', [(g, '石')]), '门边大柱': both('巨门', (col, '石')), '灯芯圈和针': Part('银饰', [(needle(), '银')])}; P['灯芯圈和针'].dim = .74; return P
+    P = {'门板': Part('巨门', [(s, '膏')]), '孔壁': Part('巨门', [(w, '孔壁')]), '孔里的光': Part('光', [(light(), '孔光')]), '银锁边': Part('银饰', [(fr, '银'), (dark, '银底')]), '银枝': both('银饰', (thorn.parts(), '银')), '门洞': Part('巨门', [(g, '石')]), '门边大柱': both('巨门', (col, '石')), '灯芯圈和针': Part('银饰', [(needle(), '银')])}; P['灯芯圈和针'].dim = .70; return P
 
 
 if __name__ == '__main__':

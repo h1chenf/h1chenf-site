@@ -88,10 +88,29 @@ def edge(Z):
     z, h = f.halfw(2 * DW, DZS, DZT); return np.where(Z < DZS, DW, np.interp(Z, z, h))
 
 
+def pack(allow, most, least, gap=.04, big=1.2, d=.025):
+    """在一块不规则的地方里塞圆，先大后小。返回 [(x, z, 半径)...]。"""
+    from scipy.ndimage import distance_transform_edt as edt
+    X, Z = np.meshgrid(np.arange(0, DW, d), np.arange(ZP - 1.2, DZT, d)); D = edt(allow(X, Z)) * d; o = []
+    for _ in range(most):
+        i = np.unravel_index(np.argmax(np.minimum(D, big) - .015 * (Z - ZP) * (D > least)), D.shape); r = min(D[i] - gap, big)
+        if r < least: break
+        o.append((X[i], Z[i], r)); D = np.minimum(D, np.hypot(X - X[i], Z - Z[i]) - r)
+    return o
+
+
+def scroll(o, r, a0, e, turns=1.5):
+    """一圈圈往里卷的卷须：从圆边上角度 a0 处进来，转 turns 圈卷到心里。e：往哪边转。"""
+    t = np.linspace(0, 1, int(40 + 50 * r)); a = a0 + e * 2 * math.pi * turns * t ** .92; q = r * (1 - .80 * t ** .80) * (1 + .07 * np.sin(2 * a + a0 * 3) * (.4 + .6 * t) - .05 * np.sin(3 * a + a0)); return np.asarray(o) + q[:, None] * np.c_[np.cos(a), np.sin(a)]
+
+
 def thicket():
-    """门脚往上的那一丛：四根粗枝互相绞着往上爬，挨着锁边越爬越瘦，中间长满卷须和叶。"""
-    P = curve(S1, 80); xo = lambda Z: np.interp(Z, P[::-1, 1], P[::-1, 0]); allow = lambda X, Z: (X < xo(Z) + .22) & ~rimmed(X, Z, .02) & (Z > ZP - .3) & (Z < S1[1, 1]) & (X < edge(Z) - .05); T = [(sway(curve(q, n)[::-1], a, w, h), r, r * .42) for q, n, a, w, h, r in ((S1, 90, .13, 2.9, .4, .150), (S2, 70, .24, 2.7, 2.6, .125), (S3, 50, .24, 2.3, .2, .110), (S4, 34, .15, 1.9, 2.4, .090), ((S1[1:8] + S2) / 2, 70, .26, 2.5, 4.4, .085))]
-    a = grow(Bed(allow), T, [(.46, 1.55, .078, 4.2, 48), (.36, .80, .052, 4.0, 50), (.30, .42, .036, 3.4, 50)], 11, .030); g = cast(a, 21, YD - .16, .20, .50, .46); b = grow(Bed(allow), [(sway(curve((S2[:5] + S3) / 2, 50)[::-1], .2, 2.1, 1), .06, .04)], [(.42, 1.5, .050, 3.0, 55), (.34, .8, .038, 3.4, 50)], 31, .03); g.put(cast(b, 41, YD - .07, .05, .25, .5, .8))
+    """门脚往上的那一丛：外沿一根粗枝往上爬，挨着锁边越爬越瘦；枝和锁边之间塞满一圈圈往里卷的大卷须，越往上越小，
+    一个挨一个地接着；卷须里外再长小卷和带尖的叶。"""
+    P = sway(curve(S1, 90), .13, 3.7, .4); xo = lambda Z: np.interp(Z, P[::-1, 1], P[::-1, 0]); inn = lambda X, Z: (X < xo(Z) - .05) & ~rimmed(X, Z, .06) & (Z < S1[1, 1]) & (X < edge(Z) - .10); allow = lambda X, Z: inn(X, Z) & (Z > ZP - .3) | (X < xo(Z) + .22) & ~rimmed(X, Z, .02) & (Z > ZP - .3) & (Z < S1[1, 1]) & (X < edge(Z) - .05); T = [(P[::-1], .125, .050)]; S = []
+    for i, (x, z, r) in enumerate(pack(inn, 26, .17)):
+        near = [P] + [q for q, *_ in S]; d = [np.hypot(q[:, 0] - x, q[:, 1] - z) for q in near]; j = int(np.argmin([v.min() * (1 if n else .7) for n, v in enumerate(d)])); q = near[j][int(np.argmin(d[j]))]; e = 1 if i % 2 else -1; w = .036 + .050 * min(r, 1); S.append((scroll((x, z), r, math.atan2(q[1] - z, q[0] - x), e, 1.65 if r > .45 else 1.25), w, w * .34))      # 从挨得最近的那根枝上岔出来
+    a = grow(Bed(allow), T + S, [(.44, .62, .034, 3.6, 52), (.30, .34, .025, 3.2, 50)], 11, .022); n = len(T + S); g = cast([(q, r, 1 if 0 < i < n else c_) for i, (q, r, c_) in enumerate(a)], 21, YD - .15, .17, .78, .46, 1.05)
     G = rng(51); Q = T[0][0]; T_ = unit(np.gradient(Q, axis=0))                                          # 外沿上往外张的刺叶：几小撮，不匀着排
     for at, n in ((.07, 2), (.17, 3), (.29, 4), (.40, 3), (.52, 4), (.63, 3), (.74, 3), (.84, 2)):
         for i in range(n):
