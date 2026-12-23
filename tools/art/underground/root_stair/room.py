@@ -13,7 +13,7 @@ MATS = {
     '岩': ROCK,
     '岩剖': dict(ROCK, cuttable=1.0, cut_deep=20.0),
     '阶': dict(shader='solid', tex='纹_岩', gain=1.0, body=(.040, .0415, .045), pale=(.21, .215, .23), tile=1.7, wide=4.9, bump=1.5, bump_wide=1.2, shine=1.0, gloss=30.0, wear=.9, sheen=SHEEN + (1.1,)),
-    '蜡': dict(shader='solid', tex='纹_蜡', along='纹_根', grain=.13, body=(.60, .575, .515), pale=(.74, .72, .66), tile=.62, wide=2.3, bump=.75, bump_wide=.65, shine=.7, gloss=85.0, soft=.20, even=.15, wear=1.3, limb=.62, gain=.92, self=(1.5, 1.34, 1.04), sheen=SHEEN + (2.0,)),
+    '蜡': dict(shader='solid', tex='纹_蜡', along='纹_根', grain=.13, body=(.62, .578, .492), pale=(.76, .72, .635), tile=.62, wide=2.3, bump=.50, bump_wide=.75, shine=.7, gloss=85.0, soft=.20, even=.15, wear=1.3, limb=.62, gain=.92, self=(1.5, 1.34, 1.04), sheen=SHEEN + (2.0,), coat=2.0),
     '门': dict(shader='solid', tex='纹_砌石', gain=1.0, body=(.05, .05, .052), pale=(.17, .17, .175), tile=1.4, wide=6.0, bump=1.2, bump_wide=.8, shine=.8, gloss=24.0, wear=.8),
 }
 MATS['地'] = dict(MATS['阶'], body=(.030, .031, .0335), pale=(.13, .134, .145), shine=.6, sheen=SHEEN + (.55,))
@@ -33,7 +33,7 @@ def main(quick=False):
     lamps = [((x, y, z), WARM * LAMP * s, .09, far) for x, y, z, s, far in G]
     E = l.bake(parts, lamps, sky, ALBEDO, 100 if quick else 240, block=('崖',)); items = []
     for n, (V, F, C, N) in parts.items():
-        m = next(m for q, m in WHAT if n.startswith(q)); e, q, o = l.unbury(V, *E[n]) if n.startswith('根') else E[n]; d = dict(名=n, 材=m, V=V, N=N, F=F, 深浅=C, 光=e / np.pi, 向=q, 敞=o, 湿=.55 if m == '蜡' else .4, 块=14.0 if n.startswith(('崖', '深')) else 8.0, 杂=l.worn(V, F, N), 纹=grain.get(n), 亮=seep.get(n, 0.0))
+        m = next(m for q, m in WHAT if n.startswith(q)); e, q, o = l.unbury(V, *E[n], *((.24, .8, .75) if n == '根_大' else ())) if n.startswith('根') else E[n]; d = dict(名=n, 材=m, V=V, N=N, F=F, 深浅=C, 光=e / np.pi, 向=q, 敞=o, 湿=.55 if m == '蜡' else .4, 块=14.0 if n.startswith(('崖', '深')) else 8.0, 杂=l.worn(V, F, N), 纹=grain.get(n), 亮=seep.get(n, 0.0))
         items.append(d)
     pack.save(f'{STAGE}/蜡根石阶', items, about(), size=10.0); print('共', round(time.time() - t, 1), 's')
 

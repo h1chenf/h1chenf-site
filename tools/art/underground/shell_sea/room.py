@@ -47,8 +47,8 @@ def main(quick=False):
 def about():
     """材质、水、雾、火苗、镜头、路。"""
     F = np.load(f'{p.WORK}/灯.npy')
-    lake = dict(shader='lake', wave='纹_水', shore='图_岸距_静海', puff='纹_雾', net='纹_沫网', chart=(p_.MAP[0], -p_.MAP[1], p_.MAP[2]), deep=(.0008, .0015, .0026), low=(.02, .023, .029), high=(.004, .005, .007), foam=(.17, .18, .195), use_mirror=True, rough=.030, net_on=1.0, mirror_gain=1.0)
-    s = np.arange(0, p.LONG, .5); foot = p.way(s); e, v = p.view(s)
+    lake = dict(shader='lake', wave='纹_水', shore='图_岸距_静海', puff='纹_雾', net='纹_沫网', chart=(p_.MAP[0], -p_.MAP[1], p_.MAP[2]), reach=3.0, deep=(.0008, .0015, .0026), low=(.02, .023, .029), high=(.004, .005, .007), foam=(.17, .18, .195), use_mirror=True, rough=.030, net_on=1.0, mirror_gain=1.0)
+    s = np.arange(1.5, p.LONG, .5); foot = p.way(s); e, v = p.view(s)          # 头一米半在塌塔的影子里，看不清人，从亮处开始
     return dict(mats=MATS, void=(.010, .012, .015), water=0.0, lake=dict(at=(10, 0, -130), size=(560, 330), mat=lake, mirror=True), flames=[(*pack.turn(f[:3]).tolist(), float(.44 + .36 * f[3])) for f in F], flame=dict(wide=1.1, glow=.17, tall=.32),
                 fog=dict(low=(.066, .081, .097), high=(.0230, .0300, .0380), band=(8, 104), far=(104, 165), top=.985, pool=(.024, 1.6, 40.0, 0), pool_col=(.060, .070, .083), glow=(.092, .108, .124), glow_dir=pack.turn(FAR).tolist(), glow_wide=.045), fog_walk=dict(pool=(.075, 1.7, 3.0, 0), pool_col=(.064, .075, .089)),
                 cams={'图': dict(pack.lens(p.CAM, A(1, 0, 0), A(0, 0, -1), A(0, 1, 0), p.F, (p.W, p.H)), shift=(0, (p.HORIZON - p.H / 2) / p.W))}, way=dict(step=.5, foot=pack.turn(foot).round(4).tolist(), eye=pack.turn(e).round(4).tolist(), look=pack.turn(v).round(5).tolist(), lens=p.F / p.W, shift=(0, (p.HORIZON - p.H / 2) / p.W), wet=0.0),
@@ -59,11 +59,11 @@ class p_:          # 岸线图：离水边的石头、空壳多远。盖住近�
     MAP = (-36.0, -2.0, 92.0)
 def chart():
     from PIL import Image
-    from scipy.ndimage import distance_transform_edt
-    P = k.load(f'{p.WORK}/海.npz'); n = 1024; g = np.zeros((n, n), bool)
+    from scipy.ndimage import distance_transform_edt, gaussian_filter
+    P = k.load(f'{p.WORK}/海.npz'); n = 2048; g = np.zeros((n, n), bool)
     for q in ('滩', '石', '壳', '塔', '门', '崖_左', '崖_右'):
-        V, F, *_ = P[q]; T = V[F]; a = T[..., 2].min(1) < .02; b = T[..., 2].max(1) > -.02; T = T[a & b]; w = np.random.default_rng(1).dirichlet((1, 1, 1), (len(T), 24)); X = np.einsum('nkj,njd->nkd', w, T).reshape(-1, 3); X = X[np.abs(X[:, 2]) < .06]; u = ((X[:, 0] - p_.MAP[0]) / p_.MAP[2] * n).astype(int); v = ((X[:, 1] - p_.MAP[1]) / p_.MAP[2] * n).astype(int); m = (u >= 0) & (u < n) & (v >= 0) & (v < n); g[v[m], u[m]] = True
-    d = distance_transform_edt(~g) * p_.MAP[2] / n; x, y = np.meshgrid(p_.MAP[0] + (np.arange(n) + .5) / n * p_.MAP[2], p_.MAP[1] + (np.arange(n) + .5) / n * p_.MAP[2]); m = sum(np.exp(-((x - a) / r) ** 2 - ((y - b) / q) ** 2) for a, b, r, q in ((-2.6, 7.0, 3.0, 3.2), (-3.4, 11.5, 2.2, 2.4), (13.5, 19.5, 4.5, 2.0), (34.0, 11.5, 3.0, 3.0), (22.0, 13.4, 6.0, 1.2))); Image.fromarray((np.dstack([np.clip(.5 - d / 12, 0, 1), np.clip(m, 0, 1), 0 * d]) * 255 + .5).astype(np.uint8)[::-1]).save(f'{STAGE}/图_岸距_静海.png')
+        V, F, *_ = P[q]; T = V[F]; a = T[..., 2].min(1) < .02; b = T[..., 2].max(1) > -.02; T = T[a & b]; w = np.random.default_rng(1).dirichlet((1, 1, 1), (len(T), 60)); X = np.einsum('nkj,njd->nkd', w, T).reshape(-1, 3); X = X[np.abs(X[:, 2]) < .06]; u = ((X[:, 0] - p_.MAP[0]) / p_.MAP[2] * n).astype(int); v = ((X[:, 1] - p_.MAP[1]) / p_.MAP[2] * n).astype(int); m = (u >= 0) & (u < n) & (v >= 0) & (v < n); g[v[m], u[m]] = True
+    d = gaussian_filter(distance_transform_edt(~g), 2.2) * p_.MAP[2] / n; x, y = np.meshgrid(p_.MAP[0] + (np.arange(n) + .5) / n * p_.MAP[2], p_.MAP[1] + (np.arange(n) + .5) / n * p_.MAP[2]); m = sum(np.exp(-((x - a) / r) ** 2 - ((y - b) / q) ** 2) for a, b, r, q in ((-2.6, 7.0, 3.0, 3.2), (-3.4, 11.5, 2.2, 2.4), (13.5, 19.5, 4.5, 2.0), (34.0, 11.5, 3.0, 3.0), (22.0, 13.4, 6.0, 1.2))); Image.fromarray((np.dstack([np.clip(.5 - d / 3, 0, 1), np.clip(m, 0, 1), 0 * d]) * 255 + .5).astype(np.uint8)[::-1]).save(f'{STAGE}/图_岸距_静海.png')
 
 
 if __name__ == '__main__': os.makedirs(STAGE, exist_ok=True); pack.retouch(f'{STAGE}/空壳静海', about()) if '只改' in sys.argv else (chart(), main('快' in sys.argv))

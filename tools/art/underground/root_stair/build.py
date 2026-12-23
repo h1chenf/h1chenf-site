@@ -118,7 +118,7 @@ GIANT = [          # 左边那一大片：图上的 (u, v, 离镜头多远, 多�
 ]
 BIG = [          # 沿着石阶右边爬下来、横过脚前的那一根，和它背后的一根
     [(484, 452, 12.5, 50), (467, 476, 11.0, 56), (476, 505, 8.6, 60), (516, 522, 7.4, 66), (580, 545, 6.5, 74), (642, 562, 5.95, 80), (704, 585, 5.55, 84), (772, 612, 5.25, 86), (850, 640, 5.0, 86), (940, 655, 4.85, 84), (1040, 656, 4.75, 86), (1140, 650, 4.65, 92), (1240, 656, 4.5, 100), (1344, 678, 4.3, 108), (1500, 715, 4.05, 116), (1700, 760, 3.85, 120)],
-    [(530, 500, 9.8, 24), (560, 492, 9.4, 36), (610, 496, 8.8, 40), (660, 512, 8.0, 42), (720, 536, 7.3, 46), (790, 562, 6.8, 50), (860, 590, 6.4, 52), (935, 618, 6.05, 50), (1010, 640, 5.75, 44), (1080, 655, 5.5, 30)],
+    [(466, 474, 11.5, 20), (474, 476, 11.0, 30), (496, 484, 10.4, 36), (528, 491, 9.8, 38), (562, 492, 9.35, 39), (610, 496, 8.8, 40), (660, 512, 8.0, 42), (720, 536, 7.3, 46), (790, 562, 6.8, 50), (860, 590, 6.4, 52), (935, 618, 6.05, 50), (1010, 640, 5.75, 44), (1080, 655, 5.5, 30)],
 ]
 def track(L, extra=0.0, m=0):
     """图上的一串点 → 世界里的 (点, 半径)；extra：顶上再往高处接几米。"""
@@ -146,9 +146,9 @@ def giants(m, g):
         for j in range(6 if big_ else 2): thick = j < 2; a = 2 * np.pi * (j + g.random()) / (2 if thick else 4) + g.choice([-1, 1]) * g.uniform(.10, .34) * e + 1.0 * noise1(e / 2.2 + 7 * j, 7000 + 10 * i + j); h = np.clip(.62 + .7 * noise1(e / 1.6 + 3 * j, 7300 + 10 * i + j), .12, 1.1) * ss(0, .6, e - e[0]); q = W * (g.uniform(.48, .62) if thick else g.uniform(.18, .32)) * h; r.put(m, C + (E * np.cos(a)[:, None] + U * np.sin(a)[:, None]) * (W * .93 - q * .55)[:, None], q, 7600 + 10 * i + j, 12 if thick else 9, lump=.10, flute=.05, twist=.2, ring=.02 if thick else 0)
     floor = lambda x, y: .32 if y < 5.83 else float(p.tread(np.array(p.s_at(min(max(y, 5.9), 25)))))
     for i, n, c in ((0, .34, 9), (1, .30, 16), (3, .2, 6), (4, .2, 5)): Q = track(GIANT[i]); Q = Q[:int(len(Q) * n)]; r.toes(m, Q[:, :3], Q[:, 3], floor, 790 + 100 * i, g, c)
-    wall = rock.Wall(WALLS['左']['curves'])          # 后头再垫一排细的，贴着崖
+    wall = rock.Wall(WALLS['左']['curves']); f = r.face(wall, .0, lambda t, z: bulge('左', t, z)); up3 = wall.up(3.0)[:, 1]; up3 = up3[:int(np.argmax(up3))]; from scipy.ndimage import maximum_filter1d, uniform_filter1d          # 后头再垫一排细的，贴着崖的真面走，不然一截一截陷进石头里
     for i in range(34):
-        y0 = g.uniform(3.4, 12.6); z = np.linspace(g.uniform(.2, 1.3), 11, 30); t = np.interp(y0 + 1.6 * np.linspace(0, 1, 30) * g.uniform(.2, 1), wall.up(3.0)[:, 1], wall.t); X = np.array([[np.interp(a, wall.t, q[:, c]) for c in (0, 1)] for a, q in zip(t, wall.up(z))]); R = g.uniform(.05, .13); P = r.wander(np.c_[X[:, 0] + .35 + R + g.uniform(0, .45), X[:, 1], z], .10, 740 + i, 1.0); r.put(m, r.bend(P, 70), R * np.clip(np.linspace(.4, 3, 70), 0, 1), 740 + i, 8)
+        y0 = g.uniform(3.4, 12.6); z = np.linspace(g.uniform(.2, 1.3), 11, 70); t = np.interp(y0 + 1.6 * np.linspace(0, 1, 70) * g.uniform(.2, 1), up3, wall.s[:len(up3)]); R = g.uniform(.05, .13); X = f(t, z); X[:, 0] = uniform_filter1d(uniform_filter1d(maximum_filter1d(X[:, 0], 17), 17), 11) + R * 1.1 + g.uniform(-.05, .40); P = r.wander(X, .05, 740 + i, 1.0); r.put(m, r.bend(P, 70), R * np.clip(np.linspace(.4, 3, 70), 0, 1), 740 + i, 8)
     [glow(q, .30, 1.9) for q in gaps([track(L, 3.6, 160) for L in GIANT], g, 22)]
     for x, y, z in ((-5.0, 8.2, 6.2), (-4.9, 6.6, 7.0), (-5.0, 9.8, 4.6), (-5.1, 11.2, 3.0), (-4.7, 10.4, 7.2)): glow((x, y, z), .8)
 SEAM = [(172, 215, 24, 75, 1.0), (168, 322, 16, 34, .9), (205, 425, 32, 48, 1.0), (246, 466, 26, 26, .7), (292, 452, 18, 48, 1.0), (304, 486, 14, 24, .8), (302, 135, 26, 32, 1.0), (332, 108, 20, 22, .7), (356, 88, 16, 32, .6), (378, 60, 10, 44, .6), (76, 176, 46, 20, 1.0), (98, 160, 18, 12, 1.0), (100, 20, 40, 14, .9), (200, 45, 16, 28, .6), (216, 14, 16, 18, .7), (330, 14, 12, 18, .6), (232, 380, 12, 64, .8), (215, 345, 10, 28, .5), (12, 520, 22, 22, .6), (56, 560, 26, 26, .35),
@@ -166,7 +166,7 @@ def big(m, g):
     Q = big_track(0); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Q[:, :3], axis=0), axis=1))]; e = np.linspace(1.5, s[-1], 110); C = np.stack([np.interp(e, s, Q[:, c]) for c in range(3)], -1); W = np.interp(e, s, Q[:, 3]); _, E, U = r.frames(C)
     for j in range(4): a = 2 * np.pi * (j + .5 * g.random()) / 4 + (-1) ** j * g.uniform(.25, .55) * e; q = W * g.uniform(.34, .52) * np.clip(.80 + .45 * noise1(e / 1.3 + 3 * j, 7930 + j), .45, 1.15) * ss(0, .6, e - e[0]) * ss(0, 1.2, e[-1] - e + .6); r.put(m, C + (E * np.cos(a)[:, None] + U * np.sin(a)[:, None]) * (W * 1.02 - q * .42)[:, None], q, 7960 + j, 12, lump=.12, flute=.05, twist=.2, ring=.02)
     T = unit(np.gradient(C, axis=0)); o = unit(np.cross(T, [0, 0, 1.0]))          # 贴地的两边化开：一滩挨着一滩，垫在根底下
-    for i in range(46): j = int(g.uniform(.34, 1) * 109); d = 1 if i % 3 else -1; q = C[j] + o[j] * d * W[j] * g.uniform(.55, 1.15); q[2] = C[j][2] - W[j] * .93; w_ = W[j] / .3; r.puddle(m, q, (g.uniform(.16, .46) * w_, g.uniform(.10, .22) * w_), 7700 + i, g.uniform(.035, .075) * w_, math.atan2(T[j][1], T[j][0]) + g.normal(0, .35), 1.0, 5, 22)
+    for i in range(46): j = int(g.uniform(.34, 1) * 109); d = 1 if i % 3 or C[j][1] > 6.2 else -1; q = C[j] + o[j] * d * W[j] * g.uniform(.55, 1.15); q[2] = C[j][2] - W[j] * .93; w_ = W[j] / .3; r.puddle(m, q, (g.uniform(.16, .46) * w_, g.uniform(.10, .22) * w_), 7700 + i, g.uniform(.035, .075) * w_, math.atan2(T[j][1], T[j][0]) + g.normal(0, .35), 1.0, 5, 22)
     for u, v, y in ((700, 520, 7.2), (1130, 700, 4.9), (610, 480, 9.0), (540, 470, 11.2)): glow(at(u, v, y), .25, 1.8)
 def pile_roots(m, g):
     P = r.bend([at(724, 60, 10.9), at(712, 170, 10.6), at(684, 252, 10.5), at(640, 300, 10.7), at(603, 352, 11.2), at(576, 408, 12.0), at(530, 441, 12.7), at(490, 452, 12.6), at(470, 470, 11.6)], 90); r.rope(m, P, np.interp(np.linspace(0, 1, 90), [0, .35, .8, 1], [.22, .42, .30, .20]), 22, .066, 780, g, 7, .10, .8, .35, vary=.45)
@@ -179,7 +179,7 @@ def pile_roots(m, g):
 def rails(m, g):
     """石阶两边的根，当栏杆；外头披着鱼骨一样的须子。"""
     a, b = p.s_at(13.0), p.LONG - 2.6; S = np.arange(a, b, .12)
-    for e, s0, wd in ((-1, a, .15), (1, p.s_at(14.2), .13)): s = S[S >= s0]; X = p.bend(s, e * (p.half(s) + .08 + .06 * noise1(s / 1.1, 7 + e)), .0); X[:, 2] += .05 + .07 * noise1(s / .8, 9 + e); r.rope(m, X, wd * (1 + .30 * noise1(s / .9, 11 + e)) * np.clip((s - s0) / .9 + .2, 0, 1), 5, .072, 1200 + 20 * e, g, 6, .22, .85, .35, step=.17, tail=1.1)
+    for e, s0, wd in ((-1, a, .15), (1, p.s_at(14.2), .13)): s = S[S >= s0]; X = p.bend(s, e * (p.half(s) + .08 + .06 * noise1(s / 1.1, 7 + e)), .0); X[:, 2] += .05 + .07 * noise1(s / .8, 9 + e); r.rope(m, X, wd * (1 + .30 * noise1(s / .9, 11 + e)) * np.clip((s - s0) / .9 + .2, 0, 1), 5, .072, 1200 + 20 * e, g, 6, .22, .85, .35, step=.17, tail=1.1, head=1.3)
     s = np.arange(p.s_at(14.5), b, .12); n = np.c_[p.across(s), 0 * s]; L = p.bend(s, -(p.half(s) + .10), -.02); R = p.bend(s, p.half(s) + .10, -.02); long = s[-1] - s[0]; r.fringe(m, L, -n + A(0, 0, -.35), int(long * 4.5), 1.0, .034, 1300, g, 5, 1.0, -.4, hi=(p.s_at(25.8) - s[0]) / long); r.fringe(m, R, n + A(0, 0, -.45), int(long * 6.5), 1.2, .034, 1700, g, 5, 1.1, -.4)
     for q in np.arange(p.s_at(15), b, 2.3): e = -1 if q < p.s_at(26) and int(q) % 2 else 1; glow(p.bend(np.array([q]), np.array([e * (float(p.half(q)) + .28)]), -.25)[0], .40, 1.7)
 def side_roots(m, g):

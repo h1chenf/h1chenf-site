@@ -18,6 +18,9 @@ uniform float soft = 0.0; // 光往背面透过去多少：蜡 0.5，石头 0
 uniform float wear = 0.0; // 鼓出来的棱有多白、凹缝有多黑
 uniform float even = 0.0; // 深浅抹平几成（白针用）
 uniform vec4 sheen = vec4(0.0, 1.0, 0.0, 0.0); // 头上那道主光映在湿面上：从哪边来、多亮
+uniform float coat = 0.0; // 湿蜡面上那层水光多亮：顺着根的棱走成一长条一长条，不是满身小亮点
+uniform float coat_thin = 0.045; // 那一条多细
+uniform vec3 coat_col = vec3(0.96, 0.97, 0.98);
 uniform float limb = 0.0; // 斜着看过去的边暗下去几成：蜡是半透的，边上薄
 uniform float range = 6.0;
 uniform float gain = 1.0;
@@ -61,7 +64,8 @@ void fragment() {
 	vec3 v = normalize(eye - world);
 	vec2 a, b;
 	vec3 s = dress(tex, world, n, tile, 0.0, a) * bump;
-	s += dress(tex, world, n, wide, 0.37, b) * bump_wide;
+	vec3 big = dress(tex, world, n, wide, 0.37, b) * bump_wide;
+	s += big;
 	if (grain > 0.0) {
 		vec3 px = dFdx(world), py = dFdy(world);
 		vec2 ux = dFdx(UV), uy = dFdy(UV);
@@ -92,11 +96,28 @@ void fragment() {
 	// 湿光
 	float wet = shine * (0.25 + sort.r);
 	vec3 h = normalize(d + v);
-	float edge = pow(clamp(1.0 - dot(m, v), 0.0, 1.0), 5.0);
-	c += lit.rgb * gain * k * wet * (0.05 + 0.6 * edge) * pow(max(dot(m, h), 0.0), gloss) * (gloss * 0.12) * smoothstep(0.2, 0.6, a.x + 0.25);
+	vec3 mx = dFdx(m), my = dFdy(m);
+	float busy = min(dot(mx, mx) + dot(my, my), 1.0); // 一个像素里朝向变得太快：高光摊开、压低，不然一走动满石头闪白点
+	float tight = gloss / (1.0 + 0.6 * gloss * busy);
+	float edge = pow(clamp(1.0 - dot(m, v), 0.0, 1.0), 5.0) / (1.0 + 5.0 * busy);
+	c += lit.rgb * gain * k * wet * (0.05 + 0.6 * edge) * pow(max(dot(m, h), 0.0), tight) * (tight * 0.12) * smoothstep(0.2, 0.6, a.x + 0.25);
 	if (sheen.w > 0.0) {
 		float q = max(dot(reflect(-v, m), sheen.xyz), 0.0);
 		c += light * sheen.w * (pow(q, gloss) + 0.10 * pow(q, gloss * 0.14)) * (0.35 + 0.65 * lit.a) * (0.5 + sort.r);
+	}
+	if (coat > 0.0) { // 左上和头顶各有一长条光照着：圆的东西上各映出一道细亮线，跟着棱走
+		vec3 q = normalize(n + (big - n * dot(big, n)) * 0.55); // 只跟着大的起伏走，细纹不管，不然像刮花的铁皮
+		vec3 qx = dFdx(q), qy = dFdy(q);
+		float w = sqrt(coat_thin * coat_thin + 0.5 * min(dot(qx, qx) + dot(qy, qy), 1.0));
+		vec3 rx = normalize(cross(vec3(0.0, 1.0, 0.0), v));
+		vec2 t = vec2(dot(q, rx), dot(q, cross(v, rx)));
+		vec2 e = vec2(t.x + 0.44 - 0.25 * t.y, t.y - 0.62);
+		vec2 r = e / w, o = e / (w + 0.16);
+		float top = smoothstep(-0.55, 0.1, t.y);
+		float line = exp(-r.x * r.x) * top + exp(-r.y * r.y);
+		float halo = exp(-o.x * o.x) * top + exp(-o.y * o.y); // 亮线两边化开的一层
+		float patchy = smoothstep(0.50, 0.66, b.x + 0.22 * (a.x - 0.5));
+		c += coat_col * coat * (line * (coat_thin / w) * patchy + 0.10 * halo) * (0.08 * lit.a + dot(lit.rgb, vec3(0.3, 0.5, 0.2)) * gain) * smoothstep(0.05, 0.4, lit.a);
 	}
 	c += self * sort.g * (0.55 + 0.9 * a.x);
 	ALBEDO = finish(airy(c, world, eye) * dim, OUTPUT_IS_SRGB, FRAGCOORD.xy);

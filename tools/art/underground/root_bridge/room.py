@@ -9,7 +9,7 @@ COLD, WARM = A(.95, .985, 1.07), A(1.06, 1.0, .86)
 KEY = k.unit(A(.12, .20, .97))          # 主光：从正上头偏后照下来，冷的，根的上沿亮、朝人的一面暗
 SHEEN = tuple(float(x) for x in pack.turn(KEY))
 ROCK = dict(shader='solid', tex='纹_岩', gain=1.0, body=(.019, .0198, .022), pale=(.085, .088, .097), tile=3.4, wide=11.0, bump=.75, bump_wide=1.3, shine=.35, gloss=15.0, wear=1.0, sheen=SHEEN + (.14,))
-ROOT = dict(shader='solid', tex='纹_蜡', along='纹_根', grain=1.25, body=(.60, .605, .62), pale=(.84, .845, .85), tile=.50, wide=2.1, bump=.35, bump_wide=.6, shine=.10, gloss=26.0, soft=.10, even=.0, wear=1.6, limb=.55, gain=1.5, sheen=SHEEN + (.22,))
+ROOT = dict(shader='solid', tex='纹_蜡', along='纹_根', grain=1.25, body=(.60, .605, .62), pale=(.84, .845, .85), tile=.50, wide=2.1, bump=.35, bump_wide=.6, shine=.10, gloss=26.0, soft=.10, even=.0, wear=1.6, limb=.55, gain=1.5, sheen=SHEEN + (.22,), coat=.9)
 MATS = {
     '岩': ROCK,
     '根': ROOT,

@@ -7,6 +7,7 @@ render_mode unshaded, cull_disabled, shadows_disabled, ambient_light_disabled, f
 uniform sampler2D wave : filter_linear_mipmap_anisotropic, repeat_enable; // RG 细波往哪边歪，BA 宽波
 uniform sampler2D puff : filter_linear_mipmap, repeat_enable; // 雾的花
 uniform sampler2D shore : filter_linear_mipmap, repeat_disable, hint_default_black; // 离岸多远：0.5 是岸线
+uniform float reach = 12.0; // 岸线图里从黑到白一共几米
 uniform sampler2D net : filter_linear_mipmap_anisotropic, repeat_enable, hint_default_black; // 连成网的白沫
 uniform float net_on = 0.0;
 uniform vec4 drops[6]; // 人踩出来的水圈：x、z、过了几秒、多强
@@ -105,7 +106,7 @@ void fragment() {
 	// 岸边一圈白沫
 	vec2 u = vec2((world.x - chart.x) / chart.z, 1.0 + (world.z - chart.y) / chart.z);
 	if (u.x > 0.0 && u.x < 1.0 && u.y > 0.0 && u.y < 1.0) {
-		float d = (0.5 - texture(shore, u).r) * 12.0; // 离岸几米，水里是正的
+		float d = (0.5 - texture(shore, u).r) * reach; // 离岸几米，水里是正的
 		float w = texture(puff, world.xz / 7.0 + t * 0.4).r + 0.5 * texture(puff, world.zx / 2.3).r - 0.75;
 		float thin = net_on > 0.0 ? 0.35 : 1.0; // 静水：只贴着石头一条细边
 		float band = exp(-pow((d - (0.35 + w * 1.3) * thin) / (0.28 * thin), 2.0)) + (1.35 * thin - 0.35) * 0.35 * step(0.5, thin) * exp(-pow((d - 1.6 - w * 2.2) / 0.5, 2.0));
