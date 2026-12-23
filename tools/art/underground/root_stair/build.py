@@ -144,8 +144,6 @@ def giants(m, g):
         Q = track(L, 3.6); P = r.wander(Q[:, :3], .06, 700 + i, .8); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; big_ = Q[:, 3].max() > .20; R = Q[:, 3] * (1 + .10 * noise1(s / .55 + i, 720 + i)); R, flat = melted(s, R) if i < 2 else (R * np.clip(s / (2.2 * Q[:, 3].max()), .12, 1) ** .6, None)
         r.put(m, P, R * (.88 if big_ else 1), 700 + i, 24 if big_ else 14, lump=.12, flute=.10, twist=.35, ring=.030 if big_ else .020, flat=flat); e = np.linspace(.10 * s[-1] if i > 1 else .35, s[-1], 80); C = np.stack([np.interp(e, s, P[:, c]) for c in range(3)], -1); W = np.interp(e, s, R); _, E, U = r.frames(C)
         for j in range(6 if big_ else 2): thick = j < 2; a = 2 * np.pi * (j + g.random()) / (2 if thick else 4) + g.choice([-1, 1]) * g.uniform(.10, .34) * e + 1.0 * noise1(e / 2.2 + 7 * j, 7000 + 10 * i + j); h = np.clip(.62 + .7 * noise1(e / 1.6 + 3 * j, 7300 + 10 * i + j), .12, 1.1) * ss(0, .6, e - e[0]); q = W * (g.uniform(.48, .62) if thick else g.uniform(.18, .32)) * h; r.put(m, C + (E * np.cos(a)[:, None] + U * np.sin(a)[:, None]) * (W * .93 - q * .55)[:, None], q, 7600 + 10 * i + j, 12 if thick else 9, lump=.10, flute=.05, twist=.2, ring=.02 if thick else 0)
-    floor = lambda x, y: .32 if y < 5.83 else float(p.tread(np.array(p.s_at(min(max(y, 5.9), 25)))))
-    for i, n, c in ((0, .34, 9), (1, .30, 16), (3, .2, 6), (4, .2, 5)): Q = track(GIANT[i]); Q = Q[:int(len(Q) * n)]; r.toes(m, Q[:, :3], Q[:, 3], floor, 790 + 100 * i, g, c)
     wall = rock.Wall(WALLS['左']['curves']); f = r.face(wall, .0, lambda t, z: bulge('左', t, z)); up3 = wall.up(3.0)[:, 1]; up3 = up3[:int(np.argmax(up3))]; from scipy.ndimage import maximum_filter1d, uniform_filter1d          # 后头再垫一排细的，贴着崖的真面走，不然一截一截陷进石头里
     for i in range(34):
         y0 = g.uniform(3.4, 12.6); z = np.linspace(g.uniform(.2, 1.3), 11, 70); t = np.interp(y0 + 1.6 * np.linspace(0, 1, 70) * g.uniform(.2, 1), up3, wall.s[:len(up3)]); R = g.uniform(.05, .13); X = f(t, z); X[:, 0] = uniform_filter1d(uniform_filter1d(maximum_filter1d(X[:, 0], 17), 17), 11) + R * 1.1 + g.uniform(-.05, .40); P = r.wander(X, .05, 740 + i, 1.0); r.put(m, r.bend(P, 70), R * np.clip(np.linspace(.4, 3, 70), 0, 1), 740 + i, 8)
@@ -166,7 +164,7 @@ def big(m, g):
     Q = track(BIG[0]); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Q[:, :3], axis=0), axis=1))]; e = np.linspace(3.2, s[-1], 110); C = np.stack([np.interp(e, s, Q[:, c]) for c in range(3)], -1); W = np.interp(e, s, Q[:, 3]); _, E, U = r.frames(C)
     for j in range(3): a = 2 * np.pi * (j + .5 * g.random()) / 3 + (-1) ** j * g.uniform(.20, .45) * e; q = W * g.uniform(.24, .40) * np.clip(.80 + .45 * noise1(e / 1.3 + 3 * j, 7930 + j), .45, 1.15) * ss(0, 3.0, e - e[0]) * ss(0, 1.2, e[-1] - e + .6); r.put(m, C + (E * np.cos(a)[:, None] + U * np.sin(a)[:, None]) * (W * 1.02 - q * .42)[:, None], q, 7960 + j, 12, lump=.12, flute=.05, twist=.2, ring=.02)
     T = unit(np.gradient(C, axis=0)); o = unit(np.cross(T, [0, 0, 1.0]))          # 贴地的两边化开：一滩挨着一滩，垫在根底下
-    for i in range(46): j = int(g.uniform(.34, 1) * 109); d = 1 if i % 3 or C[j][1] > 6.2 else -1; q = C[j] + o[j] * d * W[j] * g.uniform(.55, 1.15); q[2] = C[j][2] - W[j] * .93; w_ = W[j] / .3; r.puddle(m, q, (g.uniform(.16, .46) * w_, g.uniform(.10, .22) * w_), 7700 + i, g.uniform(.035, .075) * w_, math.atan2(T[j][1], T[j][0]) + g.normal(0, .35), 1.0, 5, 22)
+    for i in range(46): j = int(g.uniform(.34, 1) * 109); d = 1 if i % 3 or C[j][1] > 6.2 else -1; q = C[j] + o[j] * d * W[j] * g.uniform(.55, 1.15); q[2] = C[j][2] - W[j] * .93; w_ = W[j] / .3; q[0] > BOX[1][0] - .2 and r.puddle(m, q, (g.uniform(.16, .46) * w_, g.uniform(.10, .22) * w_), 7700 + i, g.uniform(.035, .075) * w_, math.atan2(T[j][1], T[j][0]) + g.normal(0, .35), 1.0, 5, 22)
     for u, v, y in ((700, 520, 7.2), (1130, 700, 4.9), (610, 480, 9.0), (540, 470, 11.2)): glow(at(u, v, y), .25, 1.8)
 def pile_roots(m, g):
     P = main_root()[0]; r.put(m, P[:, :3], P[:, 3], 760, 24, lump=.20, flute=.09, twist=.3, ring=.034)
@@ -201,12 +199,50 @@ def falls(m, g):
         for z in (9.0, 10.2, 11.6, 13.2, 15.5): glow(f(np.array(t0 + g.normal(0, .35) * wd), np.array(z)) + A(0, -.02, 0), .9, 2.6)
     left = rock.Wall(WALLS['左']['curves']); f = r.face(left, .0, lambda t, z: bulge('左', t, z)); y = left.up(3.0)[:, 1]          # 左边崖上几缕细的
     for i in range(13): t0 = float(np.interp(g.uniform(12.5, 20.0), y[:np.argmax(y)], left.s[:np.argmax(y)])); r.crawl(m, f, t0, g.uniform(6, 12), g.uniform(1.6, 3.4), g.uniform(.014, .032), 2000 + i, g, 5, .22, .45, split=2, out=.0, tone=.8, sprout=.12)
-def spill(m, g):
-    """台阶上的蜡：一滩滩、挂在沿上的一股股。"""
-    z = [q[2] for q in p.STEPS]; F = lambda u, v, h: A((u - p.W / 2) / p.F * (1.5 - h) * p.F / (v - p.HORIZON), (1.5 - h) * p.F / (v - p.HORIZON), h + .004)
-    for i, (u, v, n, a, b, t) in enumerate([(66, 730, 0, .56, .36, .045), (230, 712, 0, .44, .16, .03), (400, 702, 0, .50, .17, .035), (560, 678, 0, .62, .20, .035), (680, 670, 0, .36, .13, .03), (18, 702, 0, .38, .24, .045), (120, 628, 1, .34, .20, .035), (240, 624, 1, .60, .17, .03), (420, 620, 1, .44, .15, .025), (545, 610, 1, .46, .15, .03), (650, 604, 1, .34, .14, .03), (700, 612, 1, .24, .14, .035), (160, 565, 2, .55, .22, .08), (420, 566, 2, .5, .10, .04), (590, 562, 2, .42, .12, .05), (296, 571, 2, .50, .15, .075), (352, 570, 2, .42, .13, .05), (300, 556, 2, .45, .20, .10), (500, 548, 3, .35, .10, .04), (370, 549, 3, .30, .09, .04), (400, 531, 4, .34, .14, .035), (470, 528, 4, .26, .12, .04), (360, 518, 4, .25, .15, .04)]): r.puddle(m, F(u, v, z[n]), (a, b), 1800 + i, t, g.normal(0, .15), 1.0)
-    for i, (u, n, a) in enumerate([(330, 2, .040), (566, 2, .045), (622, 2, .055), (408, 1, .070), (494, 1, .030)]): h1, h0 = z[n], z[n - 1]; y = [0, 5.1, 5.83][n]; x = (u - p.W / 2) / p.F * y; r.drip(m, A(x, y, h1), h1 - h0, A(0, -1, 0), a, 1850 + i); r.puddle(m, A(x, y - .13, h0 + .004), (a * 4.4, a * 2.2), 1870 + i, .035); r.puddle(m, A(x + a, y + a * 1.6, h1 + .004), (a * 5.5, a * 2.4), 1880 + i, .04)
-    for i in range(46): s = g.uniform(p.s_at(6.6), p.s_at(16)); e = g.choice([-1, 1]); q = p.bend(np.array([s]), np.array([e * float(p.half(s)) * g.uniform(.45, .98)]))[0]; q[2] = float(p.tread(s)) + .003; r.puddle(m, q, (g.uniform(.12, .34), g.uniform(.07, .16)), 1900 + i, g.uniform(.02, .045), g.uniform(0, 3), 1.0, 4, 18)
+BOX = A(-5.5, 3.7, -.12), A(1.1, 8.6, 1.5)          # 脚前这几级，蜡化成一片；再往上只有一滩滩薄的
+def ground_(X, Y):
+    """脚下多高、在路上第几米。出了石阶两边就是地面。"""
+    from scipy.spatial import cKDTree
+    Q = np.stack([X, Y], -1); i = cKDTree(p._P[:, :2]).query(Q)[1]; n = p.across(p._S)[i]; d = Q - p._P[i, :2]; s = p._S[i] + d[..., 0] * -n[..., 1] + d[..., 1] * n[..., 0]; return np.where(np.abs((d * n).sum(-1)) < p.half(s) + .14, p.tread(s), 0.0), s
+def spill():
+    """脚前几级台阶上的蜡：一滩滩，从沿上翻下去的一股股，粗根脚下洇开的一圈。"""
+    g = k.rng(77); S = p.STEPS; z = [q[2] for q in S]; F = lambda u, v, h: A((u - p.W / 2) / p.F * (1.5 - h) * p.F / (v - p.HORIZON), (1.5 - h) * p.F / (v - p.HORIZON), h); B, L, R = [], [], []; edge = lambda n: S[n][0] if n else -9.0; down = lambda x, y: tuple(float(v[0]) for v in ground_(A(x), A(y))); level = lambda s: int(np.clip(np.searchsorted(p._E, s, side='right') - 1, 0, len(S) - 1))
+    for u, v, n, a, b, t in [(66, 730, 0, .62, .34, .040), (230, 712, 0, .44, .15, .034), (400, 702, 0, .50, .16, .036), (560, 678, 0, .62, .17, .032), (680, 670, 0, .36, .11, .03), (18, 702, 0, .38, .22, .045), (120, 628, 1, .34, .20, .040), (240, 624, 1, .60, .17, .034), (420, 620, 1, .30, .12, .025), (545, 610, 1, .40, .13, .03), (650, 604, 1, .30, .12, .03), (160, 565, 2, .50, .22, .06), (420, 566, 2, .34, .09, .030), (590, 562, 2, .36, .11, .04), (296, 571, 2, .45, .15, .06), (300, 556, 2, .45, .20, .07), (500, 548, 3, .28, .09, .03), (400, 531, 4, .28, .12, .03), (470, 528, 4, .22, .11, .03), (360, 518, 4, .25, .15, .04)]: B.append((*F(u, v, z[n]), a, b, t, g.normal(0, .15), edge(n)))
+    for n in range(1, 8):          # 两根粗的当中，一级一级往下淌
+        for _ in range(5): s = g.uniform(S[n][0] + .05, S[n][1]); q = p.bend(np.array([s]), np.array([-float(p.half(s)) + g.uniform(.0, .9)]))[0]; B.append((q[0], q[1], z[n], g.uniform(.12, .32), g.uniform(.08, .18), g.uniform(.03, .055), g.uniform(-.6, .6), edge(n)))
+    spot = lambda n, u: float(np.interp(u, p.px(np.c_[p.bend(np.full(200, S[n][0]), np.linspace(-2.6, 2.6, 200))[:, :2], np.full(200, z[n])])[:, 0], np.linspace(-2.6, 2.6, 200)))          # 第 n 级的沿上、图里横坐标 u 的地方，在路中间往右几米
+    def lip(n, side, back=0.0): return p.bend(np.array([S[n][0] - .035 + back]), np.array([side]))[0][:2]
+    def out(n, side): return unit(np.r_[lip(n, side) - lip(n, side, .15), 0])[:2]
+    def flow(n, side, r_):          # 粗粗一股从沿上翻下去，落地化开
+        e, o, up, lo = lip(n, side), out(n, side), z[n], z[n - 1]; h = up - lo; L.append([(*lip(n, side, .16), up, 1.5 * r_), (*(e - o * .02), up - .012, 1.4 * r_), (*(e + o * .01), up - .30 * h, .85 * r_), (*(e + o * .018), up - .72 * h, .72 * r_), (*(e + o * .03), lo + .012, 1.7 * r_)])
+        B.append((*lip(n, side + g.normal(0, .5) * r_, .10), up, g.uniform(4, 8) * r_, 2.6 * r_, .026, g.normal(0, .15), edge(n))); B.append((*(e + o * .08), lo, g.uniform(4, 7) * r_, 3.0 * r_, .034, g.normal(0, .2), edge(n - 1)))
+    def heap(n, side, r_):          # 沿上只挂着几道细的，落到底下堆成一摊，越往下越宽
+        e, o, up, lo = lip(n, side), out(n, side), z[n], z[n - 1]; h = up - lo; B.append((*(e + o * .05), lo, g.uniform(6, 10) * r_, 3.4 * r_, .036, g.normal(0, .15), edge(n - 1))); B.append((*(e + o * .02), lo + .02, 2.6 * r_, 2.0 * r_, .30 * h, 0, edge(n - 1)))
+        for d in g.permutation([-1.7, -.5, .6, 1.8])[:int(g.integers(2, 4))]: q = side + d * r_ * g.uniform(.8, 1.4); t = side + .35 * d * r_; top = up if g.random() < .7 else up - g.uniform(.2, .45) * h; L.append([(*lip(n, q, .05), top, .30 * r_), (*(lip(n, q) + o * .004), top - .02, .30 * r_), (*(lip(n, (q + t) / 2) + o * .012), lo + .48 * h, .36 * r_), (*(lip(n, t) + o * .02), lo + .16 * h, .75 * r_)])
+        B.append((*lip(n, side, .08), up, g.uniform(3, 7) * r_, 1.8 * r_, .020, g.normal(0, .15), edge(n)))
+    def bead(n, side, r_, far):          # 没淌到底，梢头收尖
+        e, o, up = lip(n, side), out(n, side), z[n]; h = up - z[n - 1]; L.append([(*lip(n, side, .06), up, 1.2 * r_), (*(e - o * .01), up - .012, 1.2 * r_), (*(e + o * .008), up - .4 * far * h, .8 * r_), (*(e + o * .01), up - far * h, .006)]); B.append((*lip(n, side + g.normal(0, 2) * r_, .06), up, g.uniform(4, 10) * r_, 2.2 * r_, .018, g.normal(0, .1), edge(n)))
+    for f, n, u, r_ in ((flow, 1, 408, .058), (heap, 1, 494, .040), (heap, 1, 594, .052), (heap, 1, 236, .050), (flow, 1, 96, .036), (heap, 2, 330, .046), (heap, 2, 440, .050), (heap, 2, 556, .040), (heap, 2, 622, .052), (flow, 2, 214, .034), (heap, 2, 150, .050)): f(n, spot(n, u), r_)
+    for _ in range(26): n = int(g.choice([1, 1, 2])); hw = float(p.half(S[n][0])); bead(n, g.uniform(-hw, hw), g.uniform(.010, .022), g.uniform(.2, .75) ** 1.3)
+    for b in list(B[:7]):          # 脚前那几滩是一层叠一层的
+        for _ in range(4): t = g.uniform(0, 6.3); B.append((b[0] + .55 * b[3] * math.cos(t), b[1] + .55 * b[4] * math.sin(t), b[2] + .7 * b[5], b[3] * g.uniform(.25, .5), b[4] * g.uniform(.3, .6), b[5] * .8, g.normal(0, .3), b[7]))
+    for i, n, c in ((0, .40, 22), (1, .34, 26), (2, .3, 8), (3, .25, 10), (4, .25, 9)):          # 粗根悬着的地方垂下来的，和脚下洇开的一圈
+        Q = track(GIANT[i]); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Q[:, :3], axis=0), axis=1))]; R.append((Q[::1, :3], (Q[:, 3] * (1 - (.60 if i < 2 else .2) * ss(.9, 0, s)) * np.clip(s / (1.2 * Q[:, 3].max()) + .3, 0, 1) - .02)[::1])); Q = Q[:int(len(Q) * n)]; T = unit(np.gradient(Q[:, :3], axis=0)); o = unit(np.cross(T, [0, 0, 1.0]))
+        for _ in range(c):
+            j = int(g.uniform(.02, .98) * (len(Q) - 1)); e = g.choice([-1, 1], p=[.3, .7]); a = g.uniform(.4, 1.3); w_ = Q[j, 3]; at_ = Q[j, :3] + o[j] * e * w_ * .92 * math.cos(a) - A(0, 0, 1) * w_ * .92 * math.sin(a); f, s_ = down(*at_[:2]); h = at_[2] - f; q = w_ * g.uniform(.05, .12); t = o[j] * e * g.uniform(.03, .10)
+            if .03 < h < .5: L.append([(*(at_ + A(0, 0, .5 * q)), 2.0 * q), (*(at_ + t * .5 - A(0, 0, .35 * h)), .8 * q), (*(at_ + t * .9 - A(0, 0, .8 * h)), .7 * q), (*(at_ + t * 1.2 - A(0, 0, h - .01)), 1.6 * q)])
+            if h < .5: B.append((*(at_ + t * 1.4)[:2], f, q * g.uniform(3.5, 8.0), q * g.uniform(2.2, 4.5), g.uniform(.026, .045), g.uniform(-.5, .5), edge(level(s_))))
+        for j in range(0, int(len(Q) * (.5 if i < 2 else .25)), 3): f, s_ = down(*Q[j, :2]); Q[j, 2] - .8 * Q[j, 3] - f < .12 and B.append((*Q[j, :2], f, Q[j, 3] * g.uniform(1.25, 1.7), Q[j, 3] * g.uniform(1.15, 1.5), g.uniform(.05, .08), g.uniform(0, 3), edge(level(s_))))
+    Q = track(BIG[0]); R.append((Q[:, :3], Q[:, 3] * .93)); T = unit(np.gradient(Q[:, :3], axis=0)); o = unit(np.cross(T, [0, 0, 1.0]))
+    for _ in range(60):          # 横着那一根，靠石阶这边
+        j = int(g.integers(len(Q))); q = Q[j, :3] + o[j] * g.choice([-1, 1]) * Q[j, 3] * g.uniform(.6, 1.2)
+        if not (BOX[0] + .2 < q).all() or not (q < BOX[1] - .2).all(): continue
+        f, s_ = down(*q[:2]); w_ = Q[j, 3] / .3; B.append((*q[:2], f, g.uniform(.12, .36) * w_, g.uniform(.09, .20) * w_, g.uniform(.03, .06), math.atan2(T[j][1], T[j][0]) + g.normal(0, .35), edge(level(s_))))
+    return r.pool(B, L, R, ground_, *BOX, 1801, 42000)
+def thin(m, g):
+    """再往上的台阶：一滩滩薄的。"""
+    for i in range(46):
+        s = g.uniform(p.s_at(6.6), p.s_at(16)); e = g.choice([-1, 1]); q = p.bend(np.array([s]), np.array([e * float(p.half(s)) * g.uniform(.45, .98)]))[0]; q[2] = float(p.tread(s)) + .003; z = g.uniform(.12, .34), g.uniform(.07, .16); t, a = g.uniform(.02, .045), g.uniform(0, 3); q[1] > BOX[1][1] - .1 and r.puddle(m, q, z, 1900 + i, t, a, 1.0, 4, 18)
 def exit_(m, g):
     """崖缝口上挂着的几股。"""
     G = GATE; b = A(*G['mid'], G['z'])
@@ -225,7 +261,8 @@ def build():
     o['阶'] = stairs().tris(); V, F, C = side_stair().tris(); o['阶_右'] = V, F, C * 2.4; o['地'] = ground(); o['深'] = depths(); a = p.s_at(6.8); o['壁'] = skirt(a, p.LONG, lambda s: p.half(s) + .10, lambda s, e: np.c_[p.bend(s, e)[:, :2], p.tread(s)], 41); o['壁_右'] = skirt(0, _L[-1], lambda s: np.interp(s, _L, _Q[:, 3]), far, 51, 4.0); say('石阶')
     o.update(cliffs()); o['柱'] = pile(); say('崖'); G = GATE; b = A(*G['mid'], G['z']); o['门'] = w.gate(b, G['T'], G['N'], G['half'], G['spring'], G['crown'], frame=.34, seed=9).tris(); o['洞'] = w.tube(b, G['T'], G['N'], G['half'] + .04, G['spring'], G['crown'] + .08, [(-.02, 0, 0, 1), (1.5, 0, 0, 1), (3.2, -.3, 0, .95), (6, -1.4, 0, .9)], 33)
     q = M(); [q.put(k.crag(300 + i, A(*g.uniform(.10, .34, 2), g.uniform(.10, .24)), 90), k.move((x, y, -.22), 1.0, rz=g.random() * 6)) for i, (x, y) in enumerate(np.c_[g.uniform(.9, 7.5, 46), g.uniform(2.2, 4.6, 46)])]; o['碎'] = q.tris()
-    for n, f in (('根_左', giants), ('根_大', big), ('根_柱', pile_roots), ('根_栏', rails), ('根_右', side_roots), ('根_里', falls), ('根_滩', spill), ('根_门', exit_)): m = r.Strands(); f(m, k.rng(sum(map(ord, n)))); o[n] = m.tris(); o[n] = lit(n, *o[n]); say(n + ' ' + str(len(o[n][1])))
+    for n, f in (('根_左', giants), ('根_大', big), ('根_柱', pile_roots), ('根_栏', rails), ('根_右', side_roots), ('根_里', falls), ('根_薄', thin), ('根_门', exit_)): m = r.Strands(); f(m, k.rng(sum(map(ord, n)))); o[n] = m.tris(); o[n] = lit(n, *o[n]); say(n + ' ' + str(len(o[n][1])))
+    o['根_滩'] = spill(); say('根_滩 ' + str(len(o['根_滩'][1])))
     k.save(f'{p.WORK}/根.npz', {n: (*v[:3], None) for n, v in o.items()}); np.save(f'{p.WORK}/灯.npy', np.array(GLOW)); print({n: len(v[1]) for n, v in o.items()}, '共', sum(len(v[1]) for v in o.values()), '光', len(GLOW))
 
 

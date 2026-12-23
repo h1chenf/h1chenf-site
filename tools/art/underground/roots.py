@@ -168,3 +168,22 @@ def cascade(wall, rough, domes, trails, seed, tris, cell=.045, deep=1.9):
     X, F, _ = k.slim(X, F[:, ::-1], tris, agg=3); I = (X - [t[0], o[0], z[0]]) / cell; tone = np.clip(1 + .34 * s_(soft, I) / (2.6 * cell), .70, 1.10); out = X[:, 1] + s_(lean, I[:, [0, 2]]); W = np.stack([np.interp(X[:, 0], t, R0[:, i]) + np.interp(X[:, 0], t, N0[:, i]) * out for i in (0, 1)] + [X[:, 2]], -1)
     def front(a, h, off=.35): q = D[int((a - t[0]) / cell), :, int((h - z[0]) / cell)] < 0; i = int((a - t[0]) / cell); c = o[np.nonzero(q)[0].max()] if q.any() else at(hard, a, h); return A(*(R0[i, :2] + N0[i, :2] * (c + at(lean, a, h) + off)), h)
     return (W, F, np.c_[tone, -X[:, 2] / GRAIN[0], (X[:, 0] + .8 * X[:, 1]) / GRAIN[1]]), front
+
+
+# ---------- 台阶上化开的蜡 ----------
+def pool(blobs, legs, bodies, ground, lo, hi, seed, tris, cell=.022):
+    """一滩滩的蜡、从沿口翻下去的一股股、粗根脚下洇开的一圈，全化到一起，再蒙一层面。
+    blobs：[(x, y, z, 半长, 半宽, 厚, 转多少弧度, 这一级的前沿在路上第几米)]；legs：[((x, y, z, 半径), …)] 一串点连成的一股；bodies：[(点, 半径)] 粗根，蜡贴着它往上爬一点；ground(x, y) → (脚下多高, 路上第几米)。"""
+    from scipy.ndimage import gaussian_filter, map_coordinates
+    g = k.rng(seed); x, y, z = (np.arange(a, b, cell) for a, b in zip(lo, hi)); D = np.full((len(x), len(y), len(z)), 9.0, np.float32); X, Y = np.meshgrid(x, y, indexing='ij'); floor, along = ground(X, Y); ix = lambda a, c, r: slice(max(0, int(np.searchsorted(a, c - r))), max(1, int(np.searchsorted(a, c + r)) + 1)); rag = fbm(np.stack([X * 7, Y * 7, 0 * X], -1), seed, 3) + .5 * fbm(np.stack([X * 19, Y * 19, 0 * X], -1), seed + 1, 2)
+    def cell_(a, r): return ix(x, a[0], r[0]), ix(y, a[1], r[1]), ix(z, a[2], r[2])
+    for a, b, h, long, wide, thick, turn, front in blobs:          # 一滩是一大片加边上几个小的，边不齐
+        for j in range(6): t = g.uniform(0, 2 * np.pi); q = 0 if j == 0 else g.uniform(.45, .95); m = 1.0 if j == 0 else g.uniform(.28, .55); u, v = q * long * math.cos(t), q * wide * math.sin(t); c = a + u * math.cos(turn) - v * math.sin(turn), b + u * math.sin(turn) + v * math.cos(turn); L, W, H = long * m, max(wide * m, .05), thick * (1 if j == 0 else g.uniform(.7, 1.25)); s = cell_((*c, h), (1.5 * max(L, W) + .05, 1.5 * max(L, W) + .05, 2.2 * H + .05)); dx, dy = x[s[0], None] - c[0], y[None, s[1]] - c[1]; e = np.hypot((dx * math.cos(turn) + dy * math.sin(turn)) / L, (dy * math.cos(turn) - dx * math.sin(turn)) / W) * (1 + .30 * rag[s[0], s[1]]); d = (np.sqrt(e[..., None] ** 2 + ((z[None, None, s[2]] - h) / H) ** 2) - 1) * H * .9; k.melt(D, s, np.maximum(d, (front - .035 - along[s[0], s[1]])[..., None]).astype(np.float32), .022)
+    for leg in legs:
+        for p, q in zip(leg[:-1], leg[1:]): p, q = np.array(p, float), np.array(q, float); r = max(p[3], q[3]) + .07; s = cell_((p[:3] + q[:3]) / 2, np.abs(p[:3] - q[:3]) / 2 + r); G = [x[s[0], None, None], y[None, s[1], None], z[None, None, s[2]]]; v = q[:3] - p[:3]; t = np.clip(sum((G[i] - p[i]) * v[i] for i in range(3)) / (v @ v), 0, 1); k.melt(D, s, (np.sqrt(sum((G[i] - p[i] - t * v[i]) ** 2 for i in range(3))) - p[3] - (q[3] - p[3]) * t).astype(np.float32), .035)
+    B = np.full_like(D, 9.0)
+    for P, R in bodies:
+        for p, r in zip(P, R):
+            if (p + r > lo).all() and (p - r < hi).all(): s = cell_(p, (r + .16,) * 3); B[s] = np.minimum(B[s], np.sqrt((x[s[0], None, None] - p[0]) ** 2 + (y[None, s[1], None] - p[1]) ** 2 + (z[None, None, s[2]] - p[2]) ** 2) - r)
+    k.melt(D, (slice(None),) * 3, B, .11); D += .0035 * rag[..., None]; V, F = k.nets(D); at = lambda A_, Q: map_coordinates(A_, Q.T, order=1, mode='nearest'); W = V * cell + [x[0], y[0], z[0]]; bare = (W[:, 2] < at(floor, V[:, :2]) - .012) | (at(B, V) < .006); F = F[~bare[F].all(1)]; W, F, _ = k.slim(W, F, tris, agg=3); I = (W - [x[0], y[0], z[0]]) / cell
+    return W, F, np.c_[np.clip(1 + .30 * at(gaussian_filter(D, 2.4), I) / (2.4 * cell), .72, 1.08), W[:, 0] / GRAIN[0], (W[:, 1] + W[:, 2]) / GRAIN[1]]
