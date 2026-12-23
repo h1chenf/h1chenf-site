@@ -21,6 +21,8 @@ uniform vec4 sheen = vec4(0.0, 1.0, 0.0, 0.0); // 头上那道主光映在湿面
 uniform float limb = 0.0; // 斜着看过去的边暗下去几成：蜡是半透的，边上薄
 uniform float range = 6.0;
 uniform float gain = 1.0;
+uniform sampler2D along : filter_linear_mipmap_anisotropic, repeat_enable, hint_default_black; // 顺着根长的纤维（纹_根），用点上带的 UV 贴
+uniform float grain = 0.0; // 纤维多深，0 是不用
 uniform float cuttable = 0.0; // 1：挡在镜头和人当中的时候剖开
 uniform vec4 cut = vec4(0.0); // 人站在哪、剖开几成
 uniform vec2 cut_dir = vec2(0.0, -1.0); // 镜头朝哪（俯视）
@@ -56,6 +58,15 @@ void fragment() {
 	vec2 a, b;
 	vec3 s = dress(tex, world, n, tile, 0.0, a) * bump;
 	s += dress(tex, world, n, wide, 0.37, b) * bump_wide;
+	if (grain > 0.0) {
+		vec3 px = dFdx(world), py = dFdy(world);
+		vec2 ux = dFdx(UV), uy = dFdy(UV);
+		float turn = sign(ux.x * uy.y - uy.x * ux.y);
+		vec4 g = texture(along, UV);
+		vec2 q = g.rg * 2.0 - 1.0;
+		s += (normalize(px * uy.y - py * ux.y + 1e-9) * q.x + normalize(py * ux.x - px * uy.x + 1e-9) * q.y) * turn * 2.0 * grain;
+		a = mix(a, g.ba, 0.75);
+	}
 	vec3 m = normalize(n + s - n * dot(s, n));
 
 	// 光分两份：四面八方来的，和从一边来的；一边来的那份按细纹的朝向给明暗

@@ -12,6 +12,7 @@ const Stage := preload("res://stage.gd")
 
 var stage: Stage
 var cam: Camera3D
+var world: Environment
 var hero: MeshInstance3D
 var shade: MeshInstance3D
 var way: Dictionary = {}
@@ -55,6 +56,7 @@ func _ready() -> void:
 	var v: Array = stage.info.get("void", [0, 0, 0])
 	w.environment.background_color = Color(v[0], v[1], v[2]).linear_to_srgb()
 	w.environment.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	world = w.environment
 	add_child(w)
 	if stage.info.has("way"):
 		way = stage.info["way"]
@@ -210,12 +212,16 @@ func _mood(k: float) -> void:
 	var a: Dictionary = stage.info.get("fog", {})
 	var b: Dictionary = stage.info.get("fog_walk", {})
 	for key: String in b:
-		var x: Array = a[key]
-		var y: Array = b[key]
-		var z := []
-		for i in x.size():
-			z.append(lerpf(x[i], y[i], k))
-		stage.air({key: z})
+		if b[key] is Array:
+			var z := []
+			for i in b[key].size():
+				z.append(lerpf(a[key][i], b[key][i], k))
+			stage.air({key: z})
+		else:
+			stage.air({key: lerpf(a[key], b[key], k)})
+	var v: Array = stage.info.get("void", [0, 0, 0])
+	var u: Array = stage.info.get("void_walk", v)
+	world.background_color = Color(lerpf(v[0], u[0], k), lerpf(v[1], u[1], k), lerpf(v[2], u[2], k)).linear_to_srgb()
 
 
 func _follow(dir: float) -> void:

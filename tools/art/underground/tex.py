@@ -51,11 +51,14 @@ def husk():
 def net():
     """水面上连成网的白沫：大小不一的碎块的边，粗细不匀，有的地方断开。一铺 5 米。"""
     a, *_ = cells(121, 5, .28); b, *_ = cells(122, 11, .30); t = wave(123, 2.6, 1, 14); e = edge(a, .060) ** 1.2 * ss(-1.5, .3, t) + .75 * edge(b, .060) ** 1.4 * ss(.2, 1.2, wave(124, 2.6, 1, 14)); return np.clip(e * (.78 + .22 * wave(125, 1.8, 6, 120)), 0, 1)
+def root():
+    """根上的纤维，横着是顺根的方向，一铺长 1.5 米、绕着 0.5 米。一缕缕时分时合，隔一段有个疙瘩。"""
+    a = wave(141, 2.3, 2, 40, (6, 1)); b = wave(142, 2.0, 5, 90, (8, 1)); c = wave(143, 1.5, 20, 400, (7, 1)); k_ = wave(144, 2.4, 2, 14, (2.2, 1)); v = lambda q, w: np.clip(1 - np.abs(q) / w, 0, 1); h = -.0075 * v(a, .55) ** 1.3 - .0040 * v(b, .5) ** 1.3 + .0012 * c + .0050 * k_; u = bulge(h, 9); tone = .56 - .26 * v(a, .45) - .13 * v(b, .40) + .05 * k_ + .03 * c; x, y = slope(h, 1.0); s_ = np.clip(np.stack([-x / 1.5, -y / .5], -1) * .5 * .55, -1, 1); return np.dstack([s_ * .5 + .5, np.clip(tone, 0, 1), np.clip(.42 * np.clip(u - .35, 0, 2), 0, 1)])
 def mist(): h = wave(91, 2.7, 1, 90) + .25 * wave(92, 2.0, 6, 200); return np.clip(h * .17 + .45, 0, 1)
 
 
 if __name__ == '__main__':
     out = sys.argv[1]; os.makedirs(out, exist_ok=True); t = time.time()
-    for n, f in dict(岩=rock, 砌石=masonry, 蜡=wax, 针=marble, 壳=husk, 沫网=net, 水=water, 雾=mist).items():
+    for n, f in dict(岩=rock, 砌石=masonry, 蜡=wax, 针=marble, 壳=husk, 沫网=net, 根=root, 水=water, 雾=mist).items():
         if len(sys.argv) > 2 and n not in sys.argv[2].split(','): continue
         a = (f() * 255 + .5).astype(np.uint8); Image.fromarray(a).save(f'{out}/纹_{n}.png'); print(n, a.shape, round(time.time() - t, 1), 's')

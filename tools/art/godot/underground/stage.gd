@@ -51,10 +51,21 @@ func _mesh(bin: FileAccess, p: Dictionary) -> ArrayMesh:
 	a[Mesh.ARRAY_CUSTOM0] = (get_.call("a") as PackedByteArray).to_float32_array()        # 四个字节挤成一个数，着色器里再拆
 	a[Mesh.ARRAY_CUSTOM1] = (get_.call("b") as PackedByteArray).to_float32_array()
 	a[Mesh.ARRAY_INDEX] = (get_.call("idx") as PackedByteArray).to_int32_array()
+	if p.has("uv"):
+		a[Mesh.ARRAY_TEX_UV] = _vec2(get_.call("uv"))
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {},
 			Mesh.ARRAY_CUSTOM_R_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT | Mesh.ARRAY_CUSTOM_R_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
 	return m
+
+
+func _vec2(b: PackedByteArray) -> PackedVector2Array:
+	var f := b.to_float32_array()
+	var o := PackedVector2Array()
+	o.resize(f.size() / 2)
+	for i in o.size():
+		o[i] = Vector2(f[i * 2], f[i * 2 + 1])
+	return o
 
 
 func _vec3(b: PackedByteArray) -> PackedVector3Array:

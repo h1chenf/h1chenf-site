@@ -28,7 +28,7 @@ def corners(V, F, C, angle=36.0):
     top = int(k.max()); base = st[cv]; have = k[cv]
     for j in range(top):          # 每个角和同一点上的第 j 个面比
         s = have > j; q = cf[base[s] + j]; same = (u[cf[s]] * u[q]).sum(1) > cos; ix = np.nonzero(s)[0][same]; N[ix] += n[q[same]]
-    N = unit(N); key = np.concatenate([cv[:, None], np.round(N * 60).astype(np.int64)], 1); _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); inv = inv.ravel(); src = np.empty(3 * m, np.int64); src[:] = F.T.ravel()[o]; FF = np.empty(3 * m, np.int64); FF[o] = inv; return W[cv[first]], FF.reshape(3, m).T, np.asarray(C, float)[src[first]], N[first]
+    N = unit(N); src = F.T.ravel()[o].astype(np.int64); C = np.asarray(C, float); key = np.concatenate([cv[:, None], np.round(N * 60).astype(np.int64)] + ([np.round(C[src, 1:] * 200).astype(np.int64)] if C.ndim > 1 else []), 1); _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); inv = inv.ravel(); FF = np.empty(3 * m, np.int64); FF[o] = inv; return W[cv[first]], FF.reshape(3, m).T, C[src[first]], N[first]
 
 
 def worn(V, F, N):

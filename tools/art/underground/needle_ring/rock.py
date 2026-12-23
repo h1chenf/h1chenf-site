@@ -86,6 +86,11 @@ def facet(S, Z, a, b, seed):
     return out
 
 
+def crust(S, Z, a, seed, lean=.55):
+    """斜着劈开的石面往外鼓多少（米）。a：最大一块有多大。"""
+    P = lambda b, c: np.stack([S / b, Z / c, 0 * S], -1); U = S + lean * Z + .6 * a * fbm(P(2 * a, 2.6 * a), seed + 5, 2); W = Z - .30 * S; return .62 * a * fbm(P(2.4 * a, 3.4 * a), seed, 3) + .26 * a * facet(U, W, a, 2.1 * a, seed + 1) + .13 * a * facet(U, W, .43 * a, .9 * a, seed + 2) + .055 * a * facet(U, W, .18 * a, .36 * a, seed + 3) - .16 * a * np.exp(-(fbm(P(1.6 * a, 3.2 * a), seed + 7, 2) / .045) ** 2)
+
+
 def beside_arch(X, Z):
     """离门框多远（米），框里头是负的。"""
     q = X - p.ARCH_MID; x, y, h = np.abs(q @ p.ARCH_T), q @ p.ARCH_N, Z - p.FLOOR; a, c = p.ARCH['half'] + .60, p.ARCH['crown'] + .62; d = np.where(h < p.ARCH['spring'], x - a, np.hypot(x, (h - p.ARCH['spring']) * a / (c - p.ARCH['spring'])) - a); return np.where(np.abs(y) < 7, d, 9.0)

@@ -13,7 +13,7 @@ MATS = {
     '岩': ROCK,
     '岩剖': dict(ROCK, cuttable=1.0, cut_deep=20.0),
     '阶': dict(shader='solid', tex='纹_岩', body=(.030, .031, .0335), pale=(.17, .174, .187), tile=1.7, wide=4.9, bump=1.5, bump_wide=1.2, shine=1.0, gloss=30.0, wear=.9, sheen=SHEEN + (1.1,)),
-    '蜡': dict(shader='solid', tex='纹_蜡', body=(.60, .575, .515), pale=(.70, .68, .62), tile=.62, wide=2.3, bump=.95, bump_wide=.55, shine=.35, gloss=60.0, soft=.16, even=.35, wear=.9, limb=.62, gain=1.22, sheen=SHEEN + (1.3,)),
+    '蜡': dict(shader='solid', tex='纹_蜡', along='纹_根', grain=.62, body=(.60, .575, .515), pale=(.74, .72, .66), tile=.62, wide=2.3, bump=.30, bump_wide=.55, shine=.35, gloss=60.0, soft=.16, even=.15, wear=1.3, limb=.62, gain=1.22, sheen=SHEEN + (1.3,)),
     '门': dict(shader='solid', tex='纹_砌石', body=(.05, .05, .052), pale=(.17, .17, .175), tile=1.4, wide=6.0, bump=1.2, bump_wide=.8, shine=.8, gloss=24.0, wear=.8),
 }
 MATS['蜡剖'] = dict(MATS['蜡'], cuttable=1.0, cut_deep=20.0)
@@ -27,10 +27,11 @@ def main(quick=False):
     t = time.time(); P = k.load(f'{p.WORK}/根.npz'); G = np.load(f'{p.WORK}/灯.npy'); parts = {}
     for n, (V, F, C, _) in P.items(): parts[n] = l.corners(V, F, C, 75 if n.startswith('根') else 26)
     print('整理', sum(len(x[1]) for x in parts.values()), '面', sum(len(x[0]) for x in parts.values()), '点', round(time.time() - t, 1), 's', flush=True)
+    grain = {n: v[2][:, 1:] for n, v in parts.items() if v[2].ndim > 1}; parts = {n: (V, F, C[:, 0] if C.ndim > 1 else C, N) for n, (V, F, C, N) in parts.items()}
     lamps = [((x, y, z), WARM * LAMP * s, .09, far) for x, y, z, s, far in G]
     E = l.bake(parts, lamps, sky, ALBEDO, 100 if quick else 240, block=('崖',)); items = []
     for n, (V, F, C, N) in parts.items():
-        m = next(m for q, m in WHAT if n.startswith(q)); e, q, o = E[n]; d = dict(名=n, 材=m, V=V, N=N, F=F, 深浅=C, 光=e / np.pi, 向=q, 敞=o, 湿=.55 if m == '蜡' else .4, 块=14.0 if n.startswith(('崖', '深')) else 8.0, 杂=l.worn(V, F, N))
+        m = next(m for q, m in WHAT if n.startswith(q)); e, q, o = E[n]; d = dict(名=n, 材=m, V=V, N=N, F=F, 深浅=C, 光=e / np.pi, 向=q, 敞=o, 湿=.55 if m == '蜡' else .4, 块=14.0 if n.startswith(('崖', '深')) else 8.0, 杂=l.worn(V, F, N), 纹=grain.get(n))
         items.append(d)
     s = np.arange(p.FROM, p.TO + .01, .5); foot = p.bend(s, 0 * s); foot[:, 2] = p.tread(s); from scipy.interpolate import PchipInterpolator; E_ = PchipInterpolator(p.EYES[:, 0], p.EYES[:, 1:])(s); a, b = np.radians(E_[:, 3]), np.radians(E_[:, 4]); v = np.stack([np.cos(a) * np.cos(b), np.sin(a) * np.cos(b), -np.sin(b)], -1); shift = (0, (p.HORIZON - p.H / 2) / p.W)
     puffs = [((-1.2, 30, 5.5), (15, 9), (.030, .035, .042), .60, (.6, .4)), ((6.2, 26, 1.0), (15, 9), (.034, .040, .048), .70, (.6, .4)), ((6.0, 31, 9.5), (13, 13), (.030, .036, .043), .55, (.5, .5)), ((3.6, 17.5, -2.6), (16, 5), (.026, .031, .037), .75, (.7, .3)), ((12.5, 33.2, 6.4), (12, 5), (.040, .046, .054), .55, (.6, .3)), ((2.0, 36.5, 7.4), (20, 5), (.040, .046, .054), .55, (.9, .3)), ((-6.6, 33.6, 7.6), (7, 5), (.036, .042, .049), .5, (.4, .3))]

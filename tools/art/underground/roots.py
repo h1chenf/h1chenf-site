@@ -5,6 +5,14 @@ import math, numpy as np
 import kit as k
 from kit import M, fbm, noise1, ss, unit
 A = lambda *a: np.array(a, float)
+GRAIN = (1.5, .5)          # 纹_根 那张图：顺着根一铺几米、绕着根一铺几米
+
+
+class Strands(M):
+    """攒根用的。比 M 多带一份坐标：每个点顺着根走了几铺、绕着根转了几铺，着色器拿它让纤维顺着根长。tris() 的深浅是三列：深浅、顺着、绕着。"""
+    def __init__(s): super().__init__(); s.U = []
+    def put(s, m, xf=None, c=1.0): u = np.concatenate(m.U) if isinstance(m, Strands) else getattr(m, 'uv', None); super().put(m, xf, c); s.U.append(np.zeros((s.n - sum(len(x) for x in s.U), 2)) if u is None else u); return s
+    def tris(s): V, F, C = super().tris(); return V, F, np.c_[C, np.concatenate(s.U)]
 
 
 def frames(P):
@@ -15,8 +23,12 @@ def frames(P):
 def tube(P, R, seed, n=8, lump=.09, flute=.06, twist=0.0, ring=0.0):
     """一根根：P 中心线，R 每一点的半径。面上有顺着长的筋、一鼓一收的节；ring：横着一圈圈凝住的皱。"""
     P = np.asarray(P, float); R = np.broadcast_to(np.asarray(R, float), (len(P),)); T, E, U = frames(P); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; w = max(R.max(), .012); a = np.linspace(0, 2 * np.pi, n + 1); a2 = a[None] + twist * s[:, None]; c, d = np.cos(a2), np.sin(a2); S = np.broadcast_to(s[:, None], c.shape)
-    f = fbm(np.stack([np.cos(a)[None] * 1.7 + 0 * S, np.sin(a)[None] * 1.7 + 0 * S, S / (w * 9)], -1) + seed * 3.7, seed, 3); g = fbm(np.stack([S / (w * 5), np.cos(a)[None] * .5 + 0 * S, 0 * S + seed], -1), seed + 1, 2); r = R[:, None] * (1 + lump * g + flute * f + (ring * (.65 * noise1(S / .105 + seed + .8 * np.sin(a)[None], seed) + .5 * noise1(S / .24 + .6 * np.cos(a)[None], seed + 3)) if ring else 0)); V = P[:, None] + r[..., None] * (c[..., None] * E[:, None] + d[..., None] * U[:, None]); V[:, -1] = V[:, 0]; return k.grid(V, np.clip(1 + 1.5 * flute * f + .10 * g, .7, 1.2).ravel())
+    f = fbm(np.stack([np.cos(a)[None] * 1.7 + 0 * S, np.sin(a)[None] * 1.7 + 0 * S, S / (w * 9)], -1) + seed * 3.7, seed, 3); g = fbm(np.stack([S / (w * 5), np.cos(a)[None] * .5 + 0 * S, 0 * S + seed], -1), seed + 1, 2); r = R[:, None] * (1 + lump * g + flute * f + (ring * (.65 * noise1(S / .105 + seed + .8 * np.sin(a)[None], seed) + .5 * noise1(S / .24 + .6 * np.cos(a)[None], seed + 3)) if ring else 0)); V = P[:, None] + r[..., None] * (c[..., None] * E[:, None] + d[..., None] * U[:, None]); V[:, -1] = V[:, 0]; m = k.grid(V, np.clip(1 + 1.5 * flute * f + .10 * g, .7, 1.2).ravel()); m.uv = np.stack([S / GRAIN[0] + seed * .37, np.broadcast_to(a / (2 * np.pi) * max(1, round(2 * np.pi * float(np.median(R)) / GRAIN[1])) + seed * .61, S.shape)], -1).reshape(-1, 2); return m
 def put(m, P, R, seed, n=8, tone=1.0, **q): m.put(tube(P, R, seed, n, **q), None, tone)
+def limb(m, P, R, seed, g, n=16, riders=4, tone=1.0, flute=.16, twist=.4, step=.2, thick=(.20, .42)):
+    """一根粗的主根：身上盘着几条细的，时而鼓出来、时而陷进去，像拧过的老藤，不是一根光管子。"""
+    P = np.asarray(P, float); R = np.broadcast_to(np.asarray(R, float), (len(P),)); put(m, P, R * .92, seed, n, tone, lump=.12, flute=flute, twist=twist); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; e = np.linspace(0, s[-1], max(8, int(s[-1] / step))); C = np.stack([np.interp(e, s, P[:, i]) for i in range(3)], -1); Q = np.interp(e, s, R); _, E, U = frames(C)
+    for i in range(riders): a = 2 * np.pi * (i + g.random()) / riders + g.choice([-1, 1]) * g.uniform(.15, .55) * e + 1.3 * noise1(e / 1.7 + 7 * i, seed + 300 + i); h = np.clip(.62 + .75 * noise1(e / 1.3 + 3 * i, seed + 330 + i), .12, 1.15); q = Q * g.uniform(*thick) * h; put(m, C + (E * np.cos(a)[:, None] + U * np.sin(a)[:, None]) * (Q * .95 - q * .35)[:, None], q, seed + 360 + i, 7, tone * g.uniform(.92, 1.12), lump=.10, flute=.08)
 def bend(K, m):
     """过控制点的光滑线，取 m 点，隔得一样远。K 可以多带几列（半径也一起插）。"""
     P = k.spline(np.asarray(K, float), 24); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P[:, :3], axis=0), axis=1))]; e = np.linspace(0, s[-1], m); return np.stack([np.interp(e, s, P[:, i]) for i in range(P.shape[1])], -1)
@@ -35,12 +47,12 @@ def crawl(m, skin, th, z0, z1, r, seed, g, n=7, step=.13, sway=.5, split=0, tip=
 
 
 # ---------- 几股拧在一起 ----------
-def rope(m, P, wide, count, r, seed, g, n=7, turns=.35, flat=.6, loose=.35, ends=(1.0, 1.0), step=None, tone=1.0, lift=0.0):
-    """一束根顺着 P 走：每股在断面里绕着走、互相穿插。wide：束的半宽（数或逐点），flat：上下压扁几成，turns：每米绕几分之一圈，loose：乱多少。"""
+def rope(m, P, wide, count, r, seed, g, n=7, turns=.35, flat=.6, loose=.35, step=None, tone=1.0, lift=0.0, vary=0.0):
+    """一束根顺着 P 走：每股在断面里绕着走、互相穿插。wide：束的半宽（数或逐点），flat：上下压扁几成，turns：每米绕几分之一圈，loose：乱多少，vary：粗细差多少（0 差不多粗，.6 几根粗的带一堆细的）。"""
     P = np.asarray(P, float); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; long = s[-1]; mm = max(8, int(long / (step or max(.10, r * 2.2)))); e = np.linspace(0, long, mm); C = np.stack([np.interp(e, s, P[:, i]) for i in range(3)], -1); W = np.interp(e, s, np.broadcast_to(np.asarray(wide, float), (len(P),))); T = unit(np.gradient(C, axis=0)); side = unit(np.cross(T, [0, 0, 1.0])); up = np.cross(side, T)
     if (np.abs(T[:, 2]) > .86).any(): _, side, up = frames(C); up = -up          # 有竖着走的一段：断面平着挪过去，不然会突然翻个身
     for i in range(count):
-        a0 = 2 * np.pi * (i + g.random() * .7) / count; rho = math.sqrt(g.uniform(.12, 1)); a = a0 + turns * 2 * np.pi * e * g.choice([-1, 1], p=[.35, .65]) * g.uniform(.5, 1.3) + loose * 2.2 * noise1(e / 1.6 + i * 9.1, seed + i); q = np.clip(rho + loose * .8 * noise1(e / 1.1 + i * 5.3, seed + 50 + i), .05, 1.12); R = r * g.uniform(.6, 1.35) * (1 + .18 * noise1(e / .9 + i, seed + 90 + i)); X = C + side * (np.cos(a) * q * W)[:, None] + up * (np.sin(a) * q * W * flat + lift)[:, None]; put(m, X, R, seed + 200 + i, n, tone * g.uniform(.84, 1.10) * (.86 + .14 * np.sin(a).mean()))
+        a0 = 2 * np.pi * (i + g.random() * .7) / count; rho = math.sqrt(g.uniform(.12, 1)); a = a0 + turns * 2 * np.pi * e * g.choice([-1, 1], p=[.35, .65]) * g.uniform(.5, 1.3) + loose * 2.2 * noise1(e / 1.6 + i * 9.1, seed + i); q = np.clip(rho + loose * .8 * noise1(e / 1.1 + i * 5.3, seed + 50 + i), .05, 1.12); R = r * (float(np.clip(np.exp(g.normal(0, vary)), .35, 1.9)) if vary else g.uniform(.6, 1.35)) * (1 + .18 * noise1(e / .9 + i, seed + 90 + i)); X = C + side * (np.cos(a) * q * W)[:, None] + up * (np.sin(a) * q * W * flat + lift)[:, None]; put(m, X, R, seed + 200 + i, n, tone * g.uniform(.84, 1.10) * (.86 + .14 * np.sin(a).mean()))
 
 
 # ---------- 披下来的须子 ----------
@@ -88,3 +100,14 @@ def face(wall, off=.12, bump=None):
 def veil(m, skin, t0, wide, count, z0, z1, r, seed, g, n=5, step=.2, sway=.35, tone=1.0, split=1):
     """一帘根：当中密两边稀，各自弯弯地往下，长短不一。t0、wide：在墙上的位置和半宽（米）；z1：最长的到哪。"""
     for i in range(count): t = t0 + float(np.clip(g.normal(0, .5), -1.25, 1.25)) * wide; q = abs(t - t0) / wide; crawl(m, skin, t, z0, z1 + (z0 - z1) * (.04 + .34 * q * g.random()) * (g.random() < .35), r * g.uniform(.55, 1.35), seed + i, g, n, step, sway, split if g.random() < .4 else 0, True, .10 * g.random(), .8, tone)
+def cascade(skin, t0, t1, z0, z1, seed, g, rough, step=(.065, .10), wide=(.11, .46), seg=(1.0, 3.8), thick=.46):
+    """贴着崖面冻住的一整片蜡瀑布：一道道竖着的棱挨在一起，每道棱从上往下一截接一截，上头是圆肩膀，往下收成尖，搭在下一截上。是一整张皮，没有缝，也没有单个的坨。
+    skin(沿墙几米, 高) → 点（平滑的墙）；rough(沿墙几米, 高)：石头自己往外鼓多少，蜡要盖过它；t0(z)、t1(z)：左右边在哪；返回 (点, 面, 深浅三列)。"""
+    from scipy.ndimage import gaussian_filter, maximum_filter
+    z = np.arange(z0, z1, -step[1]); a, b = float(np.min(t0(z))) - .3, float(np.max(t1(z))) + .3; t = np.arange(a, b, step[0]); T, Z = np.meshgrid(t, z); q = lambda u, v: np.stack([T / u, Z / v, 0 * T], -1); U = T + .13 * fbm(q(1.1, 2.6), seed, 2) + .03 * fbm(q(.3, .9), seed + 1, 2); e = [a - .6]
+    while e[-1] < b + .6: e.append(e[-1] + g.uniform(*wide))
+    e = np.array(e); n = len(e) - 1; j = np.clip(np.searchsorted(e, U) - 1, 0, n - 1); w = np.diff(e)[j]; x = 2 * (U - e[j]) / w - 1; H = np.zeros(T.shape); u = np.zeros(T.shape); m = int((z0 - z1) / seg[0]) + 3; group = np.cumsum(g.random(n) < .30); top = {}; cut = np.zeros((n, m))
+    for i in range(n):          # 挨着的几道一起起头，当中的高、两边低
+        k_ = group[i]; top.setdefault(k_, z0 + g.uniform(0, 2.0) - np.cumsum(np.r_[0, seg[0] + g.exponential((seg[1] - seg[0]) * .45, m - 1)])); mem = np.nonzero(group == k_)[0]; c = (i - mem.mean()) / max(len(mem), 1); cut[i] = top[k_] - .80 * c * c * len(mem) * .5 + g.normal(0, .24, m)
+    d = cut[j] - Z[..., None]; i = (d > 0).sum(-1) - 1; i = np.clip(i, 0, m - 2); hi = np.take_along_axis(cut[j], i[..., None], -1)[..., 0]; lo = np.take_along_axis(cut[j], i[..., None] + 1, -1)[..., 0]; u = np.clip((hi - Z) / np.maximum(hi - lo, .2), 0, 1); f = 1.0 - .80 * ss(.10, 1.0, u); ridge = np.sqrt(np.clip(1 - (x / f) ** 2, 0, 1)) * w * .5 * f; under = np.sqrt(np.clip(1 - x * x, 0, 1)) * w * .17; H = .05 + np.maximum(ridge * 1.05 + thick * ss(-.01, .16, u) * (1 - u) ** 1.1 * (.55 + .45 * np.sqrt(np.clip(1 - x * x, 0, 1))), under) + .05 * fbm(q(.8, 1.6), seed + 2, 3); side = np.minimum(T - t0(z)[:, None], t1(z)[:, None] - T) + .22 * fbm(q(.6, 1.3), seed + 3, 2); B = rough(T, Z); B = gaussian_filter(maximum_filter(B, (int(.5 / step[1]), int(.5 / step[0]))), (.35 / step[1], .30 / step[0])); H = (H + B) * ss(-.1, .45, side) - .5 * ss(.12, -.2, side); P = skin(T, Z); N = unit(gaussian_filter(np.cross(np.gradient(P, axis=1), np.gradient(P, axis=0)), (4, 6, 0))); N = N * np.sign(-N[..., 1].mean()); V = P + N * H[..., None]; V[..., 2] -= .10 * thick * u
+    M_ = k.grid(V[::-1], (np.clip(.78 + 1.2 * (H - B - .12), .60, 1.12))[::-1].ravel()); X, F, C = M_.tris(); uv = np.stack([-Z[::-1] / GRAIN[0], U[::-1] / GRAIN[1]], -1).reshape(-1, 2); keep = (side[::-1].ravel()[F] > -.10).any(1); return X, F[keep], np.c_[C, uv]

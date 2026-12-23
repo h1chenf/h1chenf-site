@@ -7,6 +7,7 @@ from kit import M, fbm, noise1, ss, unit
 from plan import A, at
 sys.path.insert(2, os.path.join(p.HERE, '..', 'needle_ring'))
 import rock, roots as r, walk as w
+from rock import crust
 GLOW = []          # 根缝里的光：(x, y, z, 强弱, 照多远)
 def glow(q, s=1.0, far=2.6): GLOW.append((*np.asarray(q, float), s, far))
 
@@ -62,9 +63,6 @@ def side_stair():
 
 
 # ---------- 崖 ----------
-def crust(S, Z, a, seed, lean=.55):
-    """斜着劈开的石面往外鼓多少（米）。a：最大一块有多大。"""
-    P = lambda b, c: np.stack([S / b, Z / c, 0 * S], -1); U = S + lean * Z + .6 * a * fbm(P(2 * a, 2.6 * a), seed + 5, 2); W = Z - .30 * S; return .62 * a * fbm(P(2.4 * a, 3.4 * a), seed, 3) + .26 * a * rock.facet(U, W, a, 2.1 * a, seed + 1) + .13 * a * rock.facet(U, W, .43 * a, .9 * a, seed + 2) + .055 * a * rock.facet(U, W, .18 * a, .36 * a, seed + 3) - .16 * a * np.exp(-(fbm(P(1.6 * a, 3.2 * a), seed + 7, 2) / .045) ** 2)
 WALLS = {
     '左': dict(no=1, wide=1.1, cell=.15, tris=24000, seg=(1.2, 4.2), rough=.42, fine=1.4, curves=[
         (-5.0, [(-7.6, -8), (-7.2, 0), (-7.0, 5), (-6.7, 9), (-6.6, 12.8), (-5.9, 15.6), (-5.15, 18.4), (-4.9, 21), (-5.3, 23.6), (-7.6, 25.8), (-10.6, 27.0)]),
@@ -180,7 +178,7 @@ def exit_(m, g):
     """崖缝口上挂着的几股。"""
     G = GATE; b = A(*G['mid'], G['z'])
     for e in (-1,): r.rope(m, r.bend([b + A(*(G['T'] * e * 1.5 + G['N'] * .5), q) for q in (-.3, 1.2, 2.6)] + [b + A(*(G['T'] * e * .8 + G['N'] * .55), 4.2), b + A(*(G['T'] * e * 1.4 + G['N'] * .5), 7.5)], 60), .28, 9, .07, 2300 + e, g, 7, .10, .6, .5)
-    for i in range(11): x = -1.15 + 2.3 * i / 10; r.icicle(m, b + A(*(G['T'] * x + G['N'] * .42), 3.15 - .32 * x * x), g.uniform(.35, 1.0), .07, 2340 + i, 7)
+    for i in range(9): x = float(g.choice([-1, 1])) * g.uniform(.55, 1.5); r.icicle(m, b + A(*(G['T'] * x + G['N'] * .42), 3.25 - .30 * x * x), g.uniform(.15, .9) * (.4 + .6 * abs(x)), g.uniform(.025, .05), 2340 + i, 6)
     glow(b + A(*(G['N'] * -1.6), 1.4), 3.0, 6.0); glow(b + A(*(G['N'] * .7 + G['T'] * 1.3), 2.6), .8, 2.5); glow(b + A(*(G['N'] * .7 - G['T'] * 1.3), 1.2), .8, 2.5)
 
 
@@ -189,7 +187,7 @@ def build():
     o['阶'] = stairs().tris(); V, F, C = side_stair().tris(); o['阶_右'] = V, F, C * 2.4; o['地'] = ground(); o['深'] = depths(); a = p.s_at(6.8); o['壁'] = skirt(a, p.LONG, lambda s: p.half(s) + .10, lambda s, e: np.c_[p.bend(s, e)[:, :2], p.tread(s)], 41); o['壁_右'] = skirt(0, _L[-1], lambda s: np.interp(s, _L, _Q[:, 3]), far, 51, 4.0); say('石阶')
     o.update(cliffs()); o['柱'] = pile(); say('崖'); G = GATE; b = A(*G['mid'], G['z']); o['门'] = w.gate(b, G['T'], G['N'], G['half'], G['spring'], G['crown'], frame=.34, seed=9).tris(); o['洞'] = w.tube(b, G['T'], G['N'], G['half'] + .04, G['spring'], G['crown'] + .08, [(-.02, 0, 0, 1), (1.5, 0, 0, 1), (3.2, -.3, 0, .95), (6, -1.4, 0, .9)], 33)
     q = M(); [q.put(k.crag(300 + i, A(*g.uniform(.10, .34, 2), g.uniform(.10, .24)), 90), k.move((x, y, -.22), 1.0, rz=g.random() * 6)) for i, (x, y) in enumerate(np.c_[g.uniform(.9, 7.5, 46), g.uniform(2.2, 4.6, 46)])]; o['碎'] = q.tris()
-    for n, f in (('根_左', giants), ('根_大', big), ('根_柱', pile_roots), ('根_栏', rails), ('根_右', side_roots), ('根_里', falls), ('根_滩', spill), ('根_门', exit_)): m = M(); f(m, k.rng(sum(map(ord, n)))); o[n] = m.tris(); say(n + ' ' + str(len(o[n][1])))
+    for n, f in (('根_左', giants), ('根_大', big), ('根_柱', pile_roots), ('根_栏', rails), ('根_右', side_roots), ('根_里', falls), ('根_滩', spill), ('根_门', exit_)): m = r.Strands(); f(m, k.rng(sum(map(ord, n)))); o[n] = m.tris(); say(n + ' ' + str(len(o[n][1])))
     k.save(f'{p.WORK}/根.npz', {n: (*v[:3], None) for n, v in o.items()}); np.save(f'{p.WORK}/灯.npy', np.array(GLOW)); print({n: len(v[1]) for n, v in o.items()}, '共', sum(len(v[1]) for v in o.values()), '光', len(GLOW))
 
 
