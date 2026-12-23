@@ -22,17 +22,22 @@ class Arena:
     def __init__(self, name):
         self.conf = json.load(open(f'{HERE}/scenes/{name}.json', encoding='utf-8'))
         self.conf['size'] = int(os.environ.get('ARENA_SIZE', self.conf['size']))      # 试跑时用小图
+        if os.environ.get('ARENA_SAMPLES'):                                  # 试跑时少采几次，比如 3 或者 3,8
+            self.conf['samples'] = [int(x) for x in os.environ['ARENA_SAMPLES'].split(',')]
+            self.conf['line_samples'] = [6, 3]
         self.work = os.environ.get('ARENA_WORK') or os.path.expanduser(f'~/work/arena_lite/{name}')
         os.makedirs(self.work, exist_ok=True)
         self.moving = tuple(self.conf['moving'])                            # 会动的件：单独成件，背面也留着
         self.loose = self.moving + tuple(self.conf['loose'])                # 算遮挡时不当挡板的件
+        air = self.conf['air']
+        self.air = {air} if isinstance(air, str) else set(air)              # 雾片的料子，可以有几种
 
     def path(self, name):
         return os.path.join(self.work, name)
 
     def blend(self):
         """原场景在中间目录里的副本。原文件在网盘上，每次现读要两三分钟，也免得不小心写回去。"""
-        there, here = self.conf['blend'], self.path('原场景.blend')
+        there, here = os.path.expanduser(self.conf['blend']), self.path('原场景.blend')
         if not os.path.exists(here) or os.path.getmtime(here) < os.path.getmtime(there):
             shutil.copyfile(there, here)
         return here
@@ -50,15 +55,44 @@ class Arena:
         t = self.conf[table]
         return next((v for k, v in t.items() if k and name.startswith(k)), t[''])
 
+    def extra(self, mats):
+        """整件都不烘：雾片；配置的 apart 里点了名的灯火（单独成件、不照亮别的东西）。打包的时候照原样带上。"""
+        return set(mats) <= self.air | (set(self.conf.get('apart', ())) & set(self.conf['glow']))
+
+    def apart(self, mats):
+        """整件都不用排进贴图：上面那些，加上 apart 里点了名、单独成件的线（threads.py 会把它们整件拎走）。"""
+        return self.extra(mats) or set(mats) <= set(self.conf.get('apart', ()))
+
     def eye(self):
         """主镜头在哪、一米外的一米在画面上占多少像素。"""
         c = self.load('eye.pkl')
         return np.array(c['at']), c['px']
 
+    def stands(self):
+        """镜头可能去到的地方，和在那儿往哪边看。
+        配置里的 reach 有两种写法：x、yz 是一排格子，都朝 +Y 看；path 是一条路（人一路走过去、镜头跟着转的场地），every 隔几个点取一个，wiggle 上下各多看几米，more 另外补几处。"""
+        r = self.conf['reach']
+        if 'path' not in r:
+            E = np.array([(x, y, z) for x in r['x'] for y, zs in r['yz'] for z in zs], float)
+            return E, np.tile([0., 1, 0], (len(E), 1))
+        q = json.load(open(f'{HERE}/scenes/{r["path"]}', encoding='utf-8'))
+        E, L = np.array(q['eye'])[::r['every']], np.array(q['look'])[::r['every']]
+        E[:, 2] += r['wiggle'] * np.resize([1, 0, -1, 0], len(E))
+        m = np.array(r['more'], float)
+        return np.concatenate([self.eye()[0][None], m[:, 0], E]), np.concatenate([m[:1, 1], m[:, 1], L])
+
     def reach(self):
         """打起来镜头可能去到的地方。"""
-        r = self.conf['reach']
-        return np.array([(x, y, z) for x in r['x'] for y, zs in r['yz'] for z in zs], float)
+        return self.stands()[0]
+
+    def far(self, P):
+        """这些点离镜头多远：一般按主镜头算；镜头跟着人走的场地，按一路上离得最近的那一处算。"""
+        E = self.reach() if 'path' in self.conf['reach'] else self.eye()[0][None]
+        P, d = np.asarray(P, float), None
+        for e in E:
+            q = ((P - e) ** 2).sum(-1)
+            d = q if d is None else np.minimum(d, q)
+        return np.sqrt(d)
 
 
 def arena():

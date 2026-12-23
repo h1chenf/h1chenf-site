@@ -12,7 +12,7 @@ tone.AMT = {'石': (.62, .42, .26), '石阶': (.42, .16, .26), '银': (.62, .36,
 # 名字: (镜头在哪, 看哪, 焦距)
 VIEWS = {'横': ((26, 2.0, 3.6), (0, 4.5, 4.4), 32), '横2': ((36, 21, 11), (4, 21, 8.6), 30), '远': ((62, -28, 26), (4, 26, 15), 30), '俯': ((14, -20, 34), (-2, 18, 2), 24), '台': ((21.5, 26.5, 16.6), (28.6, 40.5, 17.4), 20), '高': ((-2, 2, 12.5), (18, 34, 15), 24), '露': ((7.4, 19.6, 10.8), (22, 36, 17.5), 24), '回': ((-1.5, 26, 1.7), (-9, 2, 6), 22)}
 # 走起来是什么样：人站在哪、朝哪边走（度，0 是朝 +X）、镜头在人的哪边、看出去的方向。一米 72 像素，和前几间一样大，一屏 18.7 × 10.5 米
-WALK = {'走一': ((-3.6, 1.0, 0), 90, (9.8, 1.2, 2.5), (-1, .03, .13)), '走二': ((.80, 21.0, 2.30), -73, (-9.0, -1.0, 5.6), (1, .10, -.22)), '走三': ((6.40, 22.8, 7.80), 72, (9.0, 1.2, 5.4), (-1, -.05, -.20)), '走四': ((24.6, 40.6, 14.62), 180, (5.2, 8.2, 2.5), (-.72, -1, -.06))}
+WALK = {'走一': ((-3.6, 1.0, 0), 90, (9.8, 1.2, 2.5), (-1, .03, .13)), '走二': ((.80, 21.0, 2.30), -73, (-9.0, -1.0, 5.6), (1, .10, -.22)), '走三': ((6.40, 22.8, 7.80), 72, (8.6, .6, 6.2), (-1, .02, -.27)), '走四': ((24.6, 40.1, 14.62), 10, (4.9, -7.0, 3.2), (-.53, .85, -.08))}
 FLAT = {'立面': ((95, 17.5, 12.0), (0, 17.5, 12.0), 66.0)}                      # 平着看整面的：镜头在哪、看哪、横着装下多少米
 FAR = {'远': 62.0, '横2': 36.0, '俯': 40.0, '立面': 92.0}                                      # 退远了看全景的时候，雾也往后推这么多米
 
@@ -71,7 +71,7 @@ def save(path, fog):
     """存成 .blend：天的图装在文件里，带雾的那份打开就是主镜头看到的样子。"""
     build(fog=fog); s = bpy.context.scene; s.camera = camera(); s.camera.data.name = s.camera.name = '镜头_正'
     for n in WALK: o = walk_cam(n); o.name = o.data.name = '镜头_' + n
-    s.render.resolution_x, s.render.resolution_y, s.cycles.samples, s.cycles.use_denoising = 1920, 1097, 64, True; fog and bpy.ops.file.pack_all(); bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(path), compress=fog); print('存好', path, round(os.path.getsize(path) / 1e6), 'MB')
+    s.render.resolution_x, s.render.resolution_y, s.cycles.samples, s.cycles.use_denoising = 1920, 1097, 64, True; bpy.ops.file.pack_all(); bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(path), compress=fog); print('存好', path, round(os.path.getsize(path) / 1e6), 'MB')
 
 
 if __name__ == '__main__' and sys.argv[1] == '存': save(sys.argv[2], '无雾' not in sys.argv)

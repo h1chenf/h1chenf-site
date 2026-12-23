@@ -18,15 +18,17 @@ THIN = 1.3                                      # 比这么多像素细就算线
 DRIP = .12                                      # 竖着的细丝每隔多少米取一圈
 STEP = .35                                      # 沿线多少米烘一个颜色
 FAT = 1.6                                       # 烘的时候套在原来的线外头，粗这么多倍
-SIDES, SAMPLES = 8, 48
+SIDES, SAMPLES = 8, 48                          # 采样次数可以在配置的 line_samples 里改（第一个数是线，第二个是 verts.py 的石条）
 SOFT = .8                                       # 沿线把颜色抹匀，多少米
 COLOR = .012                                    # 颜色差不到这么多的点省掉（显示值）
 SHIFT = .33                                     # 走向差不到这么多像素的点省掉
 
 
 def rings(v):
-    """一串点是不是一圈一圈围成的管子：是就返回 (中线, 半径)。"""
-    for n in (6, 5, 8, 7, 4, 10, 12):
+    """一串点是不是一圈一圈围成的管子：是就返回 (中线, 半径)。
+    几种数法都说得通就取最细的：四个点一圈的细线，两圈并一圈数也是“圆”的，会当成一米粗的桶。"""
+    found = []
+    for n in (6, 5, 8, 7, 4, 10, 12, 3):
         if len(v) % n or len(v) // n < 2:
             continue
         q = v.reshape(-1, n, 3)
@@ -35,17 +37,17 @@ def rings(v):
         round_ = r.std(1) < .18 * r.mean(1)
         gap = np.linalg.norm(np.diff(c, axis=0), axis=1)
         if round_[0] and round_.mean() > .85 and gap.sum() > 6 * r.mean() and np.median(gap) > .05 * r.mean():
-            return c, r.mean(1)
-    return None
+            found.append((c, r.mean(1)))
+    return min(found, key=lambda q: q[1].mean()) if found else None
 
 
 def find(a, hi):
     """返回 ([(件名, 料子, 中线, 半径)], {件名: 哪些原来的面已经算进线里})"""
-    eye, px = a.eye()
+    px = a.eye()[1]
     always, never = a.conf['thread_mats'], a.conf['thread_skip'] + a.conf['glow']
     lines, taken = [], {}
     for name, d in hi.items():
-        if a.conf['air'] in d['mats']:
+        if a.extra(d['mats']):
             continue
         V, T = d['V'].astype(float), d['T']
         n, piece = lite.pieces(V, T)
@@ -56,11 +58,11 @@ def find(a, hi):
         mat = np.zeros(n, int)
         mat[piece[T[:, 0]]] = d['mat']
         gone, ends = np.zeros(n, bool), []
-        for k in np.flatnonzero((count >= 8) & (count <= 4000)):
+        for k in np.flatnonzero((count >= 6) & (count <= 4000)):
             m = d['mats'][mat[k]]
             v = V[order[start[k]:start[k + 1]]]
             r = None if m in never else rings(v)
-            if r is None or (m not in always and 2 * r[1].max() * px / np.linalg.norm(v - eye, axis=1).min() > THIN):
+            if r is None or (m not in always and 2 * r[1].max() * px / a.far(v).min() > THIN):
                 continue
             lines.append((name, m, *r))
             gone[k] = True
@@ -88,10 +90,15 @@ def along(P):
     return np.r_[0, np.linalg.norm(np.diff(P, axis=0), axis=1).cumsum()]
 
 
-def cut(P, r):
-    """切成一小段一小段。"""
-    d = along(P)
-    s = np.unique(np.concatenate([np.linspace(x, y, max(int(np.ceil((y - x) / STEP)), 1) + 1) for x, y in zip(d[:-1], d[1:])]))
+def cut(a, P, r):
+    """切成一小段一小段，离镜头十二米以外的按远近放长。"""
+    d, out = along(P), []
+    for i, (x, y) in enumerate(zip(d[:-1], d[1:])):
+        n = max(int((y - x) / 6), 1) + 1                                    # 一段很长的，先看它各处离镜头多远
+        q = P[i] + (P[i + 1] - P[i]) * np.linspace(0, 1, n)[:, None]
+        w = np.cumsum(np.r_[0, np.linspace(x, y, n)[1:] - np.linspace(x, y, n)[:-1]] / (STEP * np.maximum(a.far(q) / 12, 1)))
+        out.append(np.interp(np.linspace(0, w[-1], max(int(np.ceil(w[-1])), 1) + 1), w, np.linspace(x, y, n)))
+    s = np.unique(np.concatenate(out))
     return np.stack([np.interp(s, d, P[:, k]) for k in range(3)], 1), np.interp(s, d, r)
 
 
@@ -120,9 +127,9 @@ def bake(a, hi, lines):
     """每根线每一圈的颜色（线性）。一根线朝镜头那面看到什么就是什么。"""
     bpy.ops.wm.open_mainfile(filepath=a.path('hires.blend'))
     s, where, eye = bpy.context.scene, a.load('where.pkl'), a.eye()[0]
-    only = {o.light_linking.receiver_collection for o in s.objects if o.type == 'LIGHT' and o.light_linking.receiver_collection}
+    only = {c for o in s.objects if o.type == 'LIGHT' for c in (o.light_linking.receiver_collection, o.light_linking.blocker_collection) if c}
     s.render.engine, s.camera = 'CYCLES', bpy.data.objects[a.conf['camera']]
-    s.cycles.samples, s.cycles.use_denoising, s.cycles.use_adaptive_sampling = SAMPLES, False, False
+    s.cycles.samples, s.cycles.use_denoising, s.cycles.use_adaptive_sampling = a.conf.get('line_samples', [SAMPLES])[0], False, False
     b = s.render.bake
     b.view_from, b.use_selected_to_active = 'ACTIVE_CAMERA', False
     b.use_pass_direct = b.use_pass_indirect = b.use_pass_color = True
@@ -178,9 +185,9 @@ def soften(P, C):
     return w @ C / w.sum(1)[:, None]
 
 
-def thin(P, r, C, eye, px):
+def thin(a, P, r, C):
     """走向和颜色都差不多的点省掉。"""
-    F = np.concatenate([P * px / np.linalg.norm(P - eye, axis=1).mean() / SHIFT, C / COLOR], 1)
+    F = np.concatenate([P * a.eye()[1] / a.far(P).mean() / SHIFT, C / COLOR], 1)
     d, keep, todo = along(P), [0, len(P) - 1], [(0, len(P) - 1)]
     while todo:
         x, y = todo.pop()
@@ -201,9 +208,9 @@ def main():
     a = lite.arena()
     hi = a.load('hi.pkl')
     lines, taken = find(a, hi)
-    lines = [(n, m, *cut(P, r)) for n, m, P, r in lines]
+    lines = [(n, m, *cut(a, P, r)) for n, m, P, r in lines]
     colors = bake(a, hi, lines)
-    done = [(n, *thin(P, r, lite.srgb(soften(P, c)).clip(0, 1), *a.eye())) for (n, _, P, r), c in zip(lines, colors)]
+    done = [(n, *thin(a, P, r, lite.srgb(soften(P, c)).clip(0, 1))) for (n, _, P, r), c in zip(lines, colors)]
     a.save('threads.pkl', (done, taken))                                    # ([(件名, 中线, 半径, 颜色)], {件名: 已经算进线里的面})
     print(len(done), '根线', sum(len(q[1]) for q in done), '节，从原来的面里拿走', int(sum(t.sum() for t in taken.values())))
 

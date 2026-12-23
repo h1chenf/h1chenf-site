@@ -50,11 +50,62 @@ def one(name):
 
 
 def flips(a, parts):
-    """parts：{名字: (点, 面)}。返回 {名字: 每个面要不要翻}。"""
+    """parts：{名字: (点, 面)}。返回 {名字: 每个面要不要翻}。配置里写了 closed（每一块都是封口的、本来就朝外），就不用翻。"""
+    if a.conf.get('closed'):
+        return {n: np.zeros(len(t), bool) for n, (_, t) in parts.items()}
     global _all, _parts, _arena
     _arena, _parts, _all = a, parts, lite.rays(list(parts.values()))
     with Pool() as p:
         return dict(p.imap_unordered(one, sorted(parts, key=lambda n: -len(parts[n][1])), chunksize=1))
+
+
+def both(job):
+    """每个面：(正面有没有镜头看得见, 背面有没有)。"""
+    A, N = job
+    front, back = np.zeros(len(A), bool), np.zeros(len(A), bool)
+    for eye in _arena.reach():
+        for P in lite.corners(A, .93):
+            see, d = lite.seen_from(_all, eye, P, 2e-4, 1.2e-5)
+            s = (N * d).sum(1)
+            front |= see & (s < -.01)
+            back |= see & (s > .01)
+    return front, back
+
+
+def sides(a, parts):
+    """写了 closed 的场地：封口的件不动；没封口的薄片，只看得见背面的翻过来，两面都看得见的背后再贴一张。"""
+    global _all, _arena
+    _arena, _all, jobs, owner = a, lite.rays(list(parts.values())), [], []
+    for n, (V, T) in parts.items():
+        q = lite.spots(V)[1].ravel()[T]
+        e = np.sort(np.concatenate([q[:, [0, 1]], q[:, [1, 2]], q[:, [2, 0]]]), axis=1).astype(np.int64)
+        _, i, c = np.unique(e[:, 0] * (e.max() + 1) + e[:, 1], return_inverse=True, return_counts=True)
+        rim = (c[i.ravel()] == 1).reshape(3, -1).any(0)                     # 挨着敞口的面
+        piece = lite.pieces(np.zeros((q.max() + 1, 3)), q)[1][q[:, 0]]
+        k = np.flatnonzero(np.bincount(piece, rim, piece.max() + 1)[piece] > 0)
+        A = V[T[k]].astype(float)
+        N = lite.face_normals(V, T[k])
+        N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-20)
+        for j in range(0, len(k), 6000):
+            jobs.append((A[j:j + 6000], N[j:j + 6000]))
+            owner.append((n, k[j:j + 6000]))
+    with Pool() as p:
+        got = p.map(both, jobs, chunksize=1)
+    out, turn, twin = dict(parts), 0, 0
+    for n in {n for n, _ in owner}:
+        V, T = parts[n]
+        f, b = np.zeros(len(T), bool), np.zeros(len(T), bool)
+        for (m, k), (x, y) in zip(owner, got):
+            if m == n:
+                f[k], b[k] = x, y
+        if b.any():
+            flip, more = b & ~f, b & f
+            V2, T2 = turned(V, T, flip)
+            u, i = np.unique(T[more], return_inverse=True)
+            out[n] = (np.concatenate([V2, V[u]]), np.concatenate([T2, i.reshape(-1, 3)[:, ::-1] + len(V2)]).astype(np.int32))
+            turn, twin = turn + int(flip.sum()), twin + int(more.sum())
+    print('敞口的薄片：翻过来', turn, '个面，背后补', twin, '个面')
+    return out
 
 
 def turned(V, T, f):

@@ -26,15 +26,15 @@ def simplify(V, T, error):
 
 
 def one(job):
-    name, V, T, pixels, eye, px = job
+    name, V, T, pixels, a, px = job
     V, T = lite.weld(V, T)
     k, piece = lite.pieces(V, T)
     near = np.full(k, np.inf)
-    np.minimum.at(near, piece, np.linalg.norm(V - eye, axis=1))
+    np.minimum.at(near, piece, a.far(V))
     ring = np.floor(np.log(near) / np.log(STEP)).astype(int)[piece][T[:, 0]]
     Vs, Ts, o = [], [], 0
     for r in np.unique(ring):
-        v, t = simplify(*lite.used(V, T[ring == r]), pixels * max(STEP ** r, 6.) / px)
+        v, t = simplify(*lite.used(V, T[ring == r]), pixels * max(STEP ** r, a.conf.get('closest', 6.)) / px)
         Vs.append(v)
         Ts.append(t + o)
         o += len(v)
@@ -57,17 +57,46 @@ def board(V, eye):
     return P, np.concatenate([np.stack([a, b, c], 1), np.stack([a, c, d], 1)])
 
 
+def split(V, T, longest):
+    """大块的平面切碎：边长超过 longest 米的从当中切开，直到没有。贴图密度是一个面一个面定的，一张几十平米的面没法近处密、远处稀。"""
+    V, T = lite.weld(V, T)
+    while True:
+        E = np.sort(np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]), 1)
+        e, i = np.unique(E, axis=0, return_inverse=True)
+        long_ = np.linalg.norm(V[e[:, 0]] - V[e[:, 1]], axis=1) > longest
+        if not long_.any():
+            return V, T.astype(np.int32)
+        mid = np.where(long_, len(V) + np.cumsum(long_) - 1, -1)
+        V = np.concatenate([V, (V[e[long_, 0]] + V[e[long_, 1]]) / 2])
+        m = mid[i.ravel()].reshape(3, -1).T                                 # 每个面三条边的中点，-1 是不切
+        n, out = (m >= 0).sum(1), [T[(m < 0).all(1)]]
+        for k in range(3):                                                  # 转到“第一条边切、最后一条边不切”的样子再切
+            a, b, c = (np.roll(T, -k, 1)[:, q] for q in range(3))
+            p, q, r = (np.roll(m, -k, 1)[:, j] for j in range(3))
+            one = (n == 1) & (p >= 0)
+            two = (n == 2) & (p >= 0) & (q >= 0)
+            out += [np.stack(x, 1) for x in ((a[one], p[one], c[one]), (p[one], b[one], c[one]), (p[two], b[two], q[two]), (a[two], p[two], q[two]), (a[two], q[two], c[two]))]
+        a, b, c = T[n == 3].T
+        p, q, r = m[n == 3].T
+        out += [np.stack(x, 1) for x in ((a, p, r), (p, b, q), (r, q, c), (p, q, r))]
+        T = np.concatenate(out)
+
+
 def main():
     a = lite.arena()
     hi = a.load('hi.pkl')
     eye, px = a.eye()
     flat = a.conf['flat']
-    jobs = [(n, d['V'], d['T'], a.by_name('error', n), eye, px) for n, d in hi.items() if a.conf['air'] not in d['mats'] and n not in flat]
+    jobs = [(n, d['V'], d['T'], a.by_name('error', n), a, px) for n, d in hi.items() if not a.apart(d['mats']) and n not in flat]
     with Pool() as p:
         low = dict(p.imap_unordered(one, sorted(jobs, key=lambda j: -len(j[2]))))
     low.update({n: board(hi[n]['V'], eye) for n in flat})
+    for head, longest in a.conf.get('split', {}).items():
+        low.update({n: split(*low[n], longest) for n in low if n.startswith(head)})
     f = orient.flips(a, low)
     low = {n: orient.turned(*low[n], f[n]) for n in sorted(low)}
+    if a.conf.get('closed'):
+        low = orient.sides(a, low)
     a.save('low.pkl', low)
     print('三角面', sum(len(j[2]) for j in jobs) + sum(len(hi[n]['T']) for n in flat), '→', sum(len(t) for _, t in low.values()), ' 翻正', int(sum(x.sum() for x in f.values())))
     for n in sorted(low, key=lambda n: -len(low[n][1]))[:12]:

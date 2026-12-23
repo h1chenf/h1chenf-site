@@ -7,10 +7,10 @@ uniform vec3 fog = vec3(0.0354, 0.0400, 0.0495);
 uniform float fog_start = 18.0;
 uniform float fog_half = 30.0;
 uniform float dim = 1.0; // 灯灭时往下压
-const float BEHIND = 0.025; // 后厅常见的底色
+uniform float behind = 0.025; // 后厅常见的底色
 
 void fragment() {
 	vec3 c = mix(col, fog, haze(length(VERTEX), fog_start, fog_half)) * dim;
 	ALBEDO = color_out(c, OUTPUT_IS_SRGB);
-	ALPHA = see_through(c, clamp(COLOR.r / 0.6, 0.0, 1.0), BEHIND * dim, OUTPUT_IS_SRGB);
+	ALPHA = see_through(c, clamp(COLOR.r / 0.6, 0.0, 1.0), behind * dim, OUTPUT_IS_SRGB);
 }

@@ -32,8 +32,8 @@ def shape():
     L = [mp.get_context('fork').Process(target=f) for f in (count, g.floating, g.flipped)]; [w.start() for w in L]; [w.join() for w in L]
 
 
-def path(r=.36, tall=1.85):
-    """顺着路走一遍：脚下有没有地，身子会不会撞上东西（主角肩宽算 0.72 米、高 1.85 米）。"""
+def world():
+    """(能打射线的整个场景, 每一块是哪件的什么料子)。"""
     import pickle, scene, tone
     from embreex import rtcore_scene as rs
     from embreex.mesh_construction import TriangleMesh
@@ -42,6 +42,12 @@ def path(r=.36, tall=1.85):
         for m, x in q.meshes:
             if x in tone.AIR or not m.n: continue
             V, F = tone.tris(m); [(TriangleMesh(S, tone.world(V, T).astype(np.float32), F), N.append((n, x))) for T in (q.at or [None])]
+    return S, N
+
+
+def path(r=.36, tall=1.85):
+    """顺着路走一遍：脚下有没有地，身子会不会撞上东西（主角肩宽算 0.72 米、高 1.85 米）。"""
+    S, N = world()
     C, I = p.route(.2); f = lambda o, d: S.run(np.asarray(o, np.float32).copy(), np.asarray(d, np.float32).copy(), output=1); r0 = f(C + [0, 0, 1.0], np.tile([0, 0, -2.0], (len(C), 1))); drop = r0['tfar'] * 2 - 1.0; bad = (r0['geomID'] < 0) | (abs(drop) > .30); print('脚下没地或者高低差过三十厘米：', *([f'{p.ROUTE[i][0]} {c.round(1)} 差 {d:.2f}' for c, i, d in zip(C[bad], I[bad], drop[bad])][:8] or ['没有']))
     a = np.arange(16) * np.pi / 8; D = np.c_[np.cos(a), np.sin(a), 0 * a] * r; H = {}
     for h in np.arange(.35, tall, .25):

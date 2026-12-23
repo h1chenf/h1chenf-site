@@ -1,6 +1,7 @@
 """天：脚底下一层翻着的云海，半空的积云，高处一大团被风卷着的卷云，天边几道淡淡的山。算法在 sky.c 里，这里管颜色和云有多满。
 颜色照概念图量的：蓝天 (131,150,184)，云的亮面 240，背阴 190 左右发蓝，地平线 (221,226,233)。
-用法：sky.py [宽] [看]      存 WORK/天.exr（360 度，给 Blender 当天空和环境光）；带“看”就再按主镜头切一张 jpg"""
+用法：sky.py [宽] [看]      存 WORK/天.exr（360 度，给 Blender 当天空和环境光），半分钟；带“看”就再按主镜头切一张 jpg
+      sky.py 图 天.png     把存好的天转成 Godot 的全景图（正前方在最左边一列）"""
 import ctypes as C, math, os, subprocess, sys, time, numpy as np
 import plan as p, kit as k
 FILE, SMALL = f'{k.WORK}/天.exr', f'{k.WORK}/天_小.exr'                       # 镜头看见的、照亮东西用的
@@ -27,6 +28,11 @@ def panorama(W=4096, lo=-60.0):
     H = W // 2; r1 = int(H * (.5 - lo / 180)); o = np.zeros((r1, W, 3), np.float32); P = np.array([*ZENITH, *MID, *PALE, HAZE, *LIT, *DIM, *FLOOR, *HILL, GAIN, *SWIRL], np.float32); L = np.array(LAYERS, np.float32); q = lambda a: a.ctypes.data_as(C.c_void_p); lib().sky(q(o), W, H, 0, r1, q(P), q(L), len(L)); return np.concatenate([o, np.broadcast_to(o[-1:].mean(1, keepdims=True), (H - r1, W, 3))])
 
 
+def smooth(W):
+    """按两倍大小算，再四格并一格。云边上的碎絮比一格还细，直接算会变成一粒粒麻点。"""
+    S = panorama(W * 2); return S.reshape(W // 2, 2, W, 2, 3).mean((1, 3))
+
+
 def look(S, w=1344, cam=None):
     """从这张天里切出主镜头看到的那一块。"""
     from scipy.ndimage import map_coordinates
@@ -41,8 +47,11 @@ def save(S, path):
     W = S.shape[1]; c = (np.arange(W) + .5) / W; az = math.pi / 2 - (.5 - c) * 2 * math.pi; i = np.floor(((az / (2 * math.pi) + .5) % 1) * W).astype(int) % W; a = np.ascontiguousarray(S[:, i].astype(np.float16)); OpenEXR.File({'compression': OpenEXR.ZIP_COMPRESSION, 'type': OpenEXR.scanlineimage}, {'RGB': a}).write(path)
 
 
-if __name__ == '__main__':
-    t = time.time(); W = int(next((x for x in sys.argv[1:] if x.isdigit()), 4096)); S = panorama(W); np.save(f'{k.WORK}/天.npy', S.astype(np.float16)); save(S, FILE); f = W // 512; save(S.reshape(S.shape[0] // f, f, W // f, f, 3).mean((1, 3)), SMALL); print('天', W, round(time.time() - t, 1), 's')
+if __name__ == '__main__' and sys.argv[1:2] == ['图']:
+    from PIL import Image
+    S = np.roll(np.load(f'{k.WORK}/天.npy').astype(np.float32), -(np.load(f'{k.WORK}/天.npy', mmap_mode='r').shape[1] // 2), 1); Image.fromarray(np.clip(srgb(S) * 255 + np.random.default_rng(1).random(S.shape[:2] + (1,), np.float32), 0, 255).astype(np.uint8)).save(sys.argv[2])
+elif __name__ == '__main__':
+    t = time.time(); W = int(next((x for x in sys.argv[1:] if x.isdigit()), 4096)); S = smooth(W); np.save(f'{k.WORK}/天.npy', S.astype(np.float16)); save(S, FILE); f = W // 512; save(S.reshape(S.shape[0] // f, f, W // f, f, 3).mean((1, 3)), SMALL); print('天', W, round(time.time() - t, 1), 's')
     if '看' in sys.argv:
         from PIL import Image
         Image.fromarray((srgb(look(S)) * 255).astype(np.uint8)).save('/tmp/look/sky.jpg', quality=90); Image.fromarray((srgb(S[:int(S.shape[0] * .7)][::max(1, W // 2048), ::max(1, W // 2048)]) * 255).astype(np.uint8)).save('/tmp/look/sky_all.jpg', quality=85)

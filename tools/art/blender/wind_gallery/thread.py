@@ -45,7 +45,7 @@ def webs(E):
             j = int(r.integers(0, len(E) - 4)); l = j + int(r.integers(1, 4)); t = np.clip(d[j] + r.normal(0, .05), .02, .98); g.put(line(at(E[j], t), at(E[l], np.clip(t + r.normal(0, .02), 0, 1)), .014, 2, r.uniform(0, .12), 3))
     for _ in range(150): j = int(r.integers(0, len(E) - 4)); l = j + int(r.integers(1, 3)); t = r.uniform(.25, .985) ** .7; g.put(line(at(E[j], t), at(E[l], np.clip(t + r.normal(0, .012), 0, 1)), .013, 1, 0, 3))
     rim = lambda a, h, o=0.0: p.RING + [(p.RING_R + o) * math.cos(a), (p.RING_R + o) * math.sin(a), h]
-    for _ in range(46): g.put(line(HARP_POST + [r.normal(0, .1), r.normal(0, .1), r.uniform(2.9, 4.7)], rim(math.radians(r.uniform(196, 236)), r.uniform(-.8, 1.1), -.1), .016, 4, r.uniform(.0, .9), 3))         # 弦桩和圆台之间也牵着些旧线，都在窄桥外侧，不挡人
+    for _ in range(38): g.put(line(HARP_POST + [r.normal(0, .1), r.normal(0, .1), r.uniform(2.9, 4.7)], rim(math.radians(r.uniform(104, 137)), r.uniform(-.8, 1.1), -.1), .014, 4, r.uniform(.0, .35), 3))         # 弦桩和圆台之间也牵着些旧线：从窄桥头顶上过去，落在圆台靠塔的那一边，跟拍的时候都在人身后
     for _ in range(20): a = rim(math.radians(r.uniform(190, 330)), -.35, -.12); L = r.uniform(.8, 3.0); g.put(line(a, a + [-.16 * L + r.normal(0, .08), -.22 * L + r.normal(0, .08), -L], .016, 3, -.05 * L, 3, .006))      # 圆台沿下挂着的断线头，都被风往一边吹
     return g
 

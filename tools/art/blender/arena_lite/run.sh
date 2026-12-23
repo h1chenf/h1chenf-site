@@ -17,6 +17,7 @@ NAME="$(python3 -c "import json,sys; print(json.load(open(f'scenes/{sys.argv[1]}
 "$PY" atlas.py "$ARENA"
 "$PY" hires.py "$ARENA"
 "$PY" threads.py "$ARENA"
+"$PY" verts.py "$ARENA"
 "$PY" paint.py "$ARENA"
 read -r SHEETS TURNS < <(python3 -c "import json,sys; c=json.load(open(f'scenes/{sys.argv[1]}.json')); print(c['atlases'], len(c['samples']))" "$ARENA")
 for turn in $(seq 0 $((TURNS - 1))); do

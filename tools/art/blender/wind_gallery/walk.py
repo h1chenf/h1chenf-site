@@ -76,7 +76,7 @@ def flight(P, wide, fine=1, ends=((True, True), (True, True))):
         u0, u1 = q[i], q[i + 1]; h = W(u0) / 2; s = M().put(bar(u0 - .04, u1 + .04, -h, h, zz[i + 1] - .07, zz[i + 1], .015, .7)).put(bar(u0, u1 + .02, -h + .05, h - .05, zz[i + 1] - r - .06, zz[i + 1] - .07, 0, 1.2)); w.put(g, s, True)
     u = np.linspace(0, w.L, max(6, int(w.L / 1.1))); st = np.array([(-.13, .16), (.13, .16), (.15, .06), (.11, -.02), (.11, -.34), (.17, -.42), (.13, -.56), (0, -.66), (-.13, -.56), (-.17, -.42), (-.11, -.34), (-.11, -.02), (-.15, .06)])[::-1]
     for e in (-1, 1): C = w.at(u, e * (W(u) / 2 + .04), 0.0); g.put(sweep(C, st, up=UP)); F = fence(w.L, 1.12, 2.4, .60, fine, ends=ends[(e + 1) // 2]); V, Q, T, K = F.arrays(); V = np.c_[V[:, 0], V[:, 1] + e * (W(V[:, 0]) / 2 + .04), V[:, 2] + .16]; m = M(); m.V, m.C, m.n, m.Q, m.T = [V], [K], len(V), [Q] if len(Q) else [], [T] if len(T) else []; w.put(f, m)
-    g.put(k.grid(np.stack([w.at(u, v, -.40) for v in np.linspace(-.5, .5, 3)[:, None] * W(u)], 1))); return g, f
+    g.put(k.grid(np.stack([w.at(u, v, -.40) for v in np.linspace(.5, -.5, 3)[:, None] * W(u)], 1))); return g, f
 
 
 def apron(P, side, z_, n=1.7, r=.07):
@@ -140,7 +140,7 @@ def piers():
 def ring():
     """吊在半空的圆台：一圈能走的台面，当中一个洞，看得见底下的云；背着人的那一边断了一截。上头一把线收进冠里，底下一把线收成锭尖。"""
     C = p.RING; R, r, z = p.RING_R, p.RING_IN, 0.0; o = {}; n = 44; gap = (math.radians(66), math.radians(98)); a = np.linspace(gap[1], gap[0] + TAU, n + 1); ci = lambda q, h: np.stack([q * np.cos(a), q * np.sin(a), np.full(n + 1, h)], -1); mv = k.move(C)
-    top = M().put(k.grid(np.stack([ci(q, 0) for q in np.linspace(r, R, 4)], 1)[:, ::-1])); g = M(); pf = [(R, 0), (R + .10, -.03), (R + .10, -.20), (R, -.26), (R - .02, -.52), (R + .14, -.62), (R + .14, -.80), (R - .12, -.95), (R - 1.0, -1.10), (r + .9, -1.02), (r + .2, -.80), (r - .10, -.62), (r - .10, -.10), (r, 0)]; g.put(k.grid(np.stack([ci(q, h) for q, h in pf], 1)))
+    top = M().put(k.grid(np.stack([ci(q, 0) for q in np.linspace(r, R, 4)], 1))); g = M(); pf = [(R, 0), (R + .10, -.03), (R + .10, -.20), (R, -.26), (R - .02, -.52), (R + .14, -.62), (R + .14, -.80), (R - .12, -.95), (R - 1.0, -1.10), (r + .9, -1.02), (r + .2, -.80), (r - .10, -.62), (r - .10, -.10), (r, 0)]; g.put(k.grid(np.stack([ci(q, h) for q, h in pf], 1)))
     for j, e in ((0, -1), (n, 1)): S = np.array([[q * math.cos(a[j]), q * math.sin(a[j]), h] for q, h in pf]); m = len(S); T = np.stack([np.arange(m), (np.arange(m) + 1) % m, np.full(m, m)], 1); g.add(np.vstack([S, S.mean(0)]), T if e < 0 else T[:, ::-1])       # 断口
     f = M(); br = math.radians(180); aa = np.linspace(gap[1], gap[0] + TAU, 60)
     for b0, b1 in ((gap[1], br - .16), (br + .16, gap[0] + TAU)): b = np.linspace(b0, b1, 40); W = Way(np.c_[(R - .18) * np.cos(b), (R - .18) * np.sin(b), 0 * b], 160); W.put(f, fence(W.L, 1.20, 2.6, .56, 1))

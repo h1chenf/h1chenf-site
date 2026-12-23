@@ -19,14 +19,14 @@ REACH = 1.6                                     # 从低面外头多远开始往
 
 
 class Board:
-    """第 i 张图的接收板：低面、外头一圈笼子、要写进去的图。names：只要这些开头的件。"""
+    """第 i 张图的接收板：低面、外头一圈笼子、要写进去的图。names：只要这些开头的件；view：只要归这个镜头管的件。"""
 
-    def __init__(self, a, i, names=('',)):
-        self.sheet = [b for b in a.load('sheets.pkl')[i][0] if b[0].startswith(tuple(names))]
+    def __init__(self, a, i, names=('',), view=None):
+        self.sheet = [b for b in a.load('sheets.pkl')[i][0] if b[0].startswith(tuple(names)) and (view is None or a.by_name('views', b[0]) == view)]
         self.size = a.conf['size']
         if not self.sheet:
             return
-        eye, px = a.eye()
+        px = a.eye()[1]
         V, T, U, o = [], [], [], 0
         for _, v, t, uv in self.sheet:
             V.append(v)
@@ -34,7 +34,7 @@ class Board:
             U.append(uv)
             o += len(v)
         V, T, self.uv = (np.concatenate(x) for x in (V, T, U))
-        away = REACH * np.maximum(np.linalg.norm(V - eye, axis=1), 6) / px
+        away = REACH * np.maximum(a.far(V), 6) / px
         self.faces = T
         self.low = bpy.data.objects.new('低', lite.new_mesh('低', V, T, self.uv))
         self.cage = bpy.data.objects.new('笼', lite.new_mesh('笼', V + lite.smooth_normals(V, T) * away[:, None], T, self.uv))
@@ -84,11 +84,21 @@ def main():
     i, turn, start = int(sys.argv[2]), int(sys.argv[3]) if len(sys.argv) > 3 else 0, time.time()
     s = ready(a)
     s.cycles.seed = turn
-    board = Board(a, i, a.conf['more'] if turn else ('',))
-    if board.sheet:
-        where = a.load('where.pkl')
-        highs = {bpy.data.objects[n] for n in {where[c[0]] for c in board.sheet}}
-        np.save(a.path(f'光{turn}_{i}.npy'), board.bake(highs, 'COMBINED', a.conf['samples'][turn]).astype(np.float16))
+    where, total = a.load('where.pkl'), None
+    views = sorted(set(a.conf['views'].values())) if 'views' in a.conf else [None]     # 反光按哪个镜头看到的算：走到哪一段，用那一段的镜头
+    for view in views:
+        if view:
+            s.camera = bpy.data.objects[view]
+        board = Board(a, i, a.conf['more'] if turn else ('',), view)
+        if board.sheet:
+            highs = {bpy.data.objects[n] for n in {where[c[0]] for c in board.sheet}}
+            x = board.bake(highs, 'COMBINED', a.conf['samples'][turn])
+            total = x if total is None else np.where(x[..., 3:] > total[..., 3:], x, total)
+            for o in (board.low, board.cage):
+                bpy.data.objects.remove(o)
+            bpy.data.images.remove(board.image)
+    if total is not None:
+        np.save(a.path(f'光{turn}_{i}.npy'), total.astype(np.float16))
     print('第', i, '张 第', turn, '轮', round(time.time() - start), 's')
 
 

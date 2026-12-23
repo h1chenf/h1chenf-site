@@ -39,10 +39,10 @@ def turn(me, tris):
 def main():
     a = lite.arena()
     hi = a.load('hi.pkl')
-    flip = orient.flips(a, {n: (d['V'], d['T']) for n, d in hi.items() if a.conf['air'] not in d['mats']})
+    flip = orient.flips(a, {n: (d['V'], d['T']) for n, d in hi.items() if not a.extra(d['mats'])})
     bpy.ops.wm.open_mainfile(filepath=a.blend())
     s = bpy.context.scene
-    for o in [o for o in s.objects if o.type == 'MESH' and o.name not in flip]:         # 雾片、比大小的人
+    for o in [o for o in s.objects if o.type == 'MESH' and o.name not in flip]:         # 雾片、灯火、比大小的人
         bpy.data.objects.remove(o)
     for m in bpy.data.materials:
         for n in [n for n in (m.node_tree.nodes if m.node_tree else ()) if n.type == 'TEX_COORD']:
@@ -50,7 +50,7 @@ def main():
             c.attribute_name = COORD
             for link in list(n.outputs['Object'].links):
                 m.node_tree.links.new(c.outputs['Vector'], link.to_socket)
-    only = [o.light_linking.receiver_collection for o in s.objects if o.type == 'LIGHT' and o.light_linking.receiver_collection]
+    only = [c for o in s.objects if o.type == 'LIGHT' for c in (o.light_linking.receiver_collection, o.light_linking.blocker_collection) if c]        # 灯只照谁、被谁挡
     groups = collections.defaultdict(list)
     for o in s.objects:
         if o.type == 'MESH':

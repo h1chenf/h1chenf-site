@@ -5,9 +5,12 @@
 - 雾片、灯火、玻璃罩不烘，留着自己的材质名，由 godot/stage/ 里的着色器画。
 - 线（threads.py 拎出来的）顶点色是颜色，贴图坐标的 U 是半径（分米），由 thread.gdshader 画。会动的件身上的线跟着那一件。
 
+- 旁边再写一份同名的 .json：雾的颜色和远近、天的图、几个镜头、人走的那条路，试看工程照着它摆。
+
 用法：blender-py pack.py 场地名 输出.glb
 """
 import collections
+import json
 import sys
 
 import bpy
@@ -19,6 +22,7 @@ import lite
 import threads
 
 THREAD, THREAD_SIDES = '线', 4
+BAR = '条'                                      # 颜色存在点上的石条（verts.py）
 
 
 def faces_from(V, T, d):
@@ -41,11 +45,19 @@ def fog_cards(d, grid):
         yield v[u], i.reshape(-1, 3), t[u]
 
 
-def gather(a, hi, sheets, lines, taken):
+def gather(a, hi, sheets, bars, lines, taken):
     """{件名: [(点, 面, 贴图坐标, 材质名, 顶点色, 法线)]}，后两样可以没有"""
     parts = collections.defaultdict(list)
-    glow, air = a.conf['glow'], a.conf['air']
-    home = lambda name, V: name if name.startswith(a.moving) else next(g for y, g in a.conf['groups'] if V[:, 1].mean() < y)
+    glow, cell = a.conf['glow'], a.conf.get('cell')
+
+    def home(name, V):
+        """这一块并到哪一件里：会动的自己一件；cell：按平面上的格子（米）分，镜头照不到的格子整件不画；不然按 Y 分。"""
+        if name.startswith(a.moving):
+            return name
+        if cell:
+            return '块_%d_%d' % tuple(np.floor(V[:, :2].mean(0) / cell).astype(int))
+        return next(g for y, g in a.conf['groups'] if V[:, 1].mean() < y)
+
     for i, (sheet, _) in enumerate(sheets):
         for name, V, T, uv in sheet:
             d, drop = hi[name], taken.get(name)
@@ -53,10 +65,12 @@ def gather(a, hi, sheets, lines, taken):
                 other = np.isin(np.array(d['mats'])[d['mat']], glow)
                 T = T[~(other if drop is None else other | drop)[faces_from(V, T, d)]]
             parts[home(name, V)].append((V, T, uv, f'图{i}', None, None))
+    for name, (V, T, C) in bars.items():
+        parts[home(name, V)].append((V, T, np.zeros((len(V), 2)), BAR, np.c_[C, np.ones(len(C))], None))
     for name, d in hi.items():
-        if air in d['mats']:
+        if a.air & set(d['mats']):
             for V, T, tone in fog_cards(d, a.by_name('air_grid', name)):
-                parts[name].append((V, T, np.zeros((len(V), 2)), air, tone, None))
+                parts[name].append((V, T, np.zeros((len(V), 2)), d['mats'][0], tone, None))
         for g in set(glow) & set(d['mats']):
             V, T = lite.used(d['V'], d['T'][np.array(d['mats'])[d['mat']] == g])
             parts[name].append((V, T, np.zeros((len(V), 2)), g, None, None))
@@ -100,11 +114,22 @@ def build(name, bits, M):
     return ob
 
 
+def tell(a, path):
+    """试看工程要知道的几样数，都是 Blender 的坐标，Godot 那边再换。"""
+    eye, view = a.load('eye.pkl'), a.conf.get('view', {})
+    cams = {a.conf['camera']: {k: eye[k] for k in ('at', 'turn', 'lens', 'shift')}, **eye['more']}
+    out = dict(view, cameras=cams, one_side=bool(a.conf.get('closed')))        # 面都朝对了的场地，背面不用画
+    r = a.conf['reach']
+    if 'path' in r:
+        out['path'] = json.load(open(f'{lite.HERE}/scenes/{r["path"]}', encoding='utf-8'))
+    json.dump(out, open(path, 'w', encoding='utf-8'), ensure_ascii=False)
+
+
 def main():
     a, path = lite.arena(), sys.argv[2]
     hi = a.load('hi.pkl')
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    obs = {n: build(n, bits, hi[n]['M'] if n in hi else np.eye(4)) for n, bits in gather(a, hi, a.load('sheets.pkl'), *a.load('threads.pkl')).items() if any(len(b[1]) for b in bits)}
+    obs = {n: build(n, bits, hi[n]['M'] if n in hi else np.eye(4)) for n, bits in gather(a, hi, a.load('sheets.pkl'), a.load('条色.pkl') if a.conf.get('by_vertex') else {}, *a.load('threads.pkl')).items() if any(len(b[1]) for b in bits)}
     bpy.context.view_layer.update()
     for n, ob in obs.items():
         up = obs.get(hi[n]['parent']) if n in hi else None
@@ -113,6 +138,7 @@ def main():
             ob.parent, ob.matrix_parent_inverse = up, up.matrix_world.inverted()
             ob.matrix_world = m
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', export_normals=True, export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_animations=False)
+    tell(a, path.rsplit('.', 1)[0] + '.json')
     print(len(obs), '件', sum(len(o.data.polygons) for o in obs.values()), '个三角面')
 
 
