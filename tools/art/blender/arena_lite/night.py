@@ -17,6 +17,7 @@ import lite
 
 TOP = 8.0                                       # 最多存到几倍：烛火边上本来暗的地方要亮好几倍
 LEAST = .003                                    # 两边都垫这么多（线性），免得黑处除出天大的数
+SKY = .45                                       # 剩下的天光最多这么多份。再多就是贴着烛火、亮到顶削成了白的，算成烛光，不然会跟着天光染蓝
 LUM = np.array([.2126, .7152, .0722])
 
 
@@ -48,8 +49,10 @@ def two(R):
 
 
 def split(R, cool, warm):
-    """倍数拆成 (天光几份, 烛光几份)。"""
-    return R @ np.linalg.pinv(np.stack([cool, warm], 1)).T
+    """倍数拆成 (天光几份, 烛光几份)，外加天光里头多出来、挪给烛光的有几份。"""
+    q = R @ np.linalg.pinv(np.stack([cool, warm], 1)).T
+    over = np.maximum(q[..., :1] - SKY, 0)
+    return q + over * np.array([-1, 1]), over
 
 
 def main():
@@ -61,7 +64,8 @@ def main():
         r = sheet(a, there, i)
         some = r[::7, ::7].reshape(-1, 3)
         cool, warm = two(some[(some @ LUM > .03) & (some @ LUM < TOP)])
-        r = r + split(r, cool, warm)[..., :1] * (tint - 1) * cool
+        q, over = split(r, cool, warm)
+        r = r + over * (warm - cool) + q[..., :1] * (tint - 1) * cool
         print('第', i, '张：是亮的几倍，十分位', np.percentile(r @ LUM, [1, 10, 50, 90, 99]).round(3), '天光的颜色', cool.round(3), '烛光的颜色', warm.round(3))
         grain = np.random.default_rng(i).random(r.shape[:2] + (1,), np.float32)
         Image.fromarray((np.sqrt(np.clip(r / TOP, 0, 1)) * 255 + grain).clip(0, 255).astype(np.uint8)[::-1]).save(f'{out}/图{i}暗.png')
@@ -72,7 +76,7 @@ def main():
         day, night, room = a.load('条色.pkl'), load('条色.pkl'), a.conf.get('bar_room', 1.0)
         R = {n: times(linear(night[n][2]) * room, linear(day[n][2]) * room) for n in day}
         cool, warm = two(np.concatenate(list(R.values())))
-        keep = {'bars': {n: split(r, cool, warm).clip(0, TOP) for n, r in R.items()}, 'cool': (cool * tint).tolist(), 'warm': warm.tolist()}
+        keep = {'bars': {n: split(r, cool, warm)[0].clip(0, TOP) for n, r in R.items()}, 'cool': (cool * tint).tolist(), 'warm': warm.tolist()}
         miss = np.concatenate([keep['bars'][n] @ np.stack([cool, warm]) - r for n, r in R.items()])
         print('条：天光的颜色', cool.round(3), '烛光的颜色', warm.round(3), '拆完差', np.abs(miss).mean().round(4))
     lines = []

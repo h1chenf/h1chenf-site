@@ -44,13 +44,13 @@ def way(s):
     a1 = math.radians(58); L1 = RW * a1; P1 = A(RW * math.sin(a1), YC + RW * math.cos(a1)); E = A(31.2, 36.0); P2 = P1 + A(math.cos(a1), -math.sin(a1)) * 3.0; q = np.abs(s); t = np.clip((q - L1) / 10.5, 0, 1)[..., None]; B = (1 - t) ** 2 * P1 + 2 * (1 - t) * t * P2 + t ** 2 * E; a = np.minimum(q / RW, a1); C = np.stack([RW * np.sin(a), YC + RW * np.cos(a)], -1); W = np.where((q > L1)[..., None], B, C); n = np.stack([-np.sin(a), -np.cos(a)], -1); W[..., 0] *= np.sign(s + 1e-9); n[..., 0] *= np.sign(s + 1e-9); return W, n
 
 
-def strips(L, z0, z1, n, seed, low, W=(.09, .15, .24, .40, .70), P=(.30, .30, .22, .13, .05), film=.10, rim=9.0, step=.115):
+def strips(L, z0, z1, n, seed, low, W=(.09, .15, .24, .40, .70), P=(.30, .30, .22, .13, .05), film=.10, rim=9.0, step=.115, tip=None):
     """一整面垂着的蜡，摊平了算：横着 2L 米，从 z1 挂到 z0。一条压一条，上宽下细。low(r, 位置, 多宽) 说每条挂到多低。
-    深浅也在这儿定：条子亮、条子之间的沟沉下去，每条自己再差一点。返回 (横, 高, 鼓出多少, 深浅)。"""
+    深浅也在这儿定：条子亮、条子之间的沟沉下去，每条自己再差一点。film、rim：条子后头垫一层薄皮，多厚、从多高往上才有（可以顺着横向变）。tip(位置)：哪一条挂得比这还低，末了几米慢慢收成尖，别齐头断掉。返回 (横, 高, 鼓出多少, 深浅)。"""
     r = rng(seed); s = np.linspace(-L, L, int(2 * L / step)); z = np.linspace(z0, z1, max(int((z1 - z0) / .36), 12)); S, Z = np.meshgrid(s, z); D = np.full(S.shape, -.35); K = np.full(S.shape, .42)
     for i in range(n):
-        c0, w = r.uniform(-L, L), float(r.choice(W, p=P)); lo = low(r, c0, w); t = np.clip((Z - lo) / (z1 - lo), -1, 1); wz = w * (.42 + .58 * ss(0, .55, t)) * (1 + .12 * noise1(Z * .7, i)); c1 = c0 + .16 * noise1(Z * .30, 900 + i); th = (.12 + .50 * w ** .8) * (.55 + .45 * ss(0, .4, t)) * r.uniform(.7, 1.5); lum = r.uniform(.62, 1.12); m = np.abs(s - c0) < w * 1.4 + .3; X, z_, wz, c1, th = S[:, m], Z[:, m], wz[:, m], c1[:, m], th[:, m]; q = np.abs(X - c1) / wz; h = np.where((q < 1) & (z_ > lo), th * np.sqrt(np.clip(1 - q ** 2, 0, 1)) * np.clip((z_ - lo) / (1.6 * w), 0, 1) ** .5, -9.0); D0, K0 = D[:, m], K[:, m]; e = np.maximum(.07 - np.abs(D0 - h), 0); K[:, m] = np.where(h > D0, lum * (.52 + .48 * np.sqrt(np.clip(1 - q ** 2, 0, 1))) * (.72 + .28 * ss(0, .35, (z_ - lo) / (z1 - lo + 1e-6))), K0); D[:, m] = np.maximum(D0, h) + e * e / .28
-    base = film * ss(rim - 3, rim + 3, Z + 2.2 * noise1(S * .5, 77)); D = np.where(D < -.3, -.35 + (base + .35) * ss(0, 1, base / max(film, 1e-3)), np.maximum(D, base)); return S, Z, D, K
+        c0, w = r.uniform(-L, L), float(r.choice(W, p=P)); lo = low(r, c0, w); t = np.clip((Z - lo) / (z1 - lo), -1, 1); wz = w * (.42 + .58 * ss(0, .55, t)) * (1 + .12 * noise1(Z * .7, i)); c1 = c0 + .16 * noise1(Z * .30, 900 + i); th = (.12 + .50 * w ** .8) * (.55 + .45 * ss(0, .4, t)) * r.uniform(.7, 1.5); lum = r.uniform(.62, 1.12); m = np.abs(s - c0) < w * 1.4 + .3; X, z_, wz, c1, th = S[:, m], Z[:, m], wz[:, m], c1[:, m], th[:, m]; q = np.abs(X - c1) / wz; end = lo + 3 * q ** 2 if tip and lo < tip(c0) else lo; h = np.where((q < 1) & (z_ > end), th * np.sqrt(np.clip(1 - q ** 2, 0, 1)) * np.clip((z_ - end) / (1.6 * w), 0, 1) ** .5, -9.0); D0, K0 = D[:, m], K[:, m]; e = np.maximum(.07 - np.abs(D0 - h), 0); K[:, m] = np.where(h > D0, lum * (.52 + .48 * np.sqrt(np.clip(1 - q ** 2, 0, 1))) * (.72 + .28 * ss(0, .35, (z_ - lo) / (z1 - lo + 1e-6))), K0); D[:, m] = np.maximum(D0, h) + e * e / .28
+    rim = rim(S) if callable(rim) else rim; base = film * ss(rim - 3, rim + 3, Z + 2.2 * noise1(S * .5, 77)); D = np.where(D < -.3, -.35 + (base + .35) * ss(0, 1, base / max(film, 1e-3)), np.maximum(D, base)); return S, Z, D, K
 
 
 def hung(S, Z, D, K, place, off, keep=.42, top=None):
@@ -72,11 +72,11 @@ def _rooted(V, F, H):
 
 
 def veil():
-    """尽头的蜡帘：从云边挂下来。当中的盲拱让开，只挂到拱尖上头；越往两边挂得越长、越密。蜡从云上的线上淌下来，顺墙往下爬。"""
+    """尽头的蜡帘：从云边挂下来。当中的盲拱让开，只挂到拱尖上头；越往两边挂得越长、越密，后头的薄皮也垫得越低，不然条子当中会露出一道平顶的黑缝。盲拱前头独自拖得长的那几条要收尖，齐头断掉像块白板。蜡从云上的线上淌下来，顺墙往下爬。"""
     def low(r, c0, w):
         side = ss(11, 26, abs(c0)); lo = 13.2 + 9 * r.random() ** 1.3 - side * (3 + 8.5 * r.random()); return lo - (7 * r.random() if w < .2 and r.random() < .14 else 0)
     top = lambda x, y: np.minimum(sky.low(np.arctan2(x, y - YC - .6)) + 2.6 + 16 * ss(25, 27.5, np.abs(x)), 46.0)                       # 挨着门的那几米挂到云里头去：镜头滑到边上，从蜡柱和云的缝里看得见它的上沿
-    return hung(*strips(RW * math.radians(58) + 10.5, 2.6, 46.0, 620, 5, low, rim=17.0), way, RW * (1 - math.cos(AW / 2 / RW)) + .14, top=top)
+    return hung(*strips(RW * math.radians(58) + 10.5, 2.6, 46.0, 620, 5, low, rim=lambda s: 17 - 9 * ss(20, 25, np.abs(s)), tip=lambda c: 11.6 if abs(c) < 21.5 else 0), way, RW * (1 - math.cos(AW / 2 / RW)) + .14, top=top)
 
 
 def flank(s): return A(8.0, 1.15) + np.stack([s + 8.5, .035 * (s + 8.5) ** 1.6 * 0 + 0 * s], -1), np.stack([0 * s, 0 * s - 1], -1)
