@@ -80,7 +80,7 @@ void fragment() {
 			sum += to_linear(texture(mirror, vec2(w.x, 1.0 - w.y)).rgb);
 		}
 		seen = sum * 0.25 * mirror_gain;
-		f = mix(f, 1.0, 0.07); // 黑镜：比真的水更照得见一点
+		f = mix(f, 1.0, 0.03); // 黑镜：比真的水更照得见一点
 	}
 	vec3 c = deep + seen * f * (use_mirror ? 1.0 : 6.0);
 
@@ -107,11 +107,12 @@ void fragment() {
 	if (u.x > 0.0 && u.x < 1.0 && u.y > 0.0 && u.y < 1.0) {
 		float d = (0.5 - texture(shore, u).r) * 12.0; // 离岸几米，水里是正的
 		float w = texture(puff, world.xz / 7.0 + t * 0.4).r + 0.5 * texture(puff, world.zx / 2.3).r - 0.75;
-		float band = exp(-pow((d - 0.35 - w * 1.3) / 0.28, 2.0)) + 0.35 * exp(-pow((d - 1.6 - w * 2.2) / 0.5, 2.0));
-		c += foam * band * smoothstep(-0.5, 0.5, w + 0.25) * (net_on > 0.0 ? 0.45 : 1.0);
+		float thin = net_on > 0.0 ? 0.35 : 1.0; // 静水：只贴着石头一条细边
+		float band = exp(-pow((d - (0.35 + w * 1.3) * thin) / (0.28 * thin), 2.0)) + (1.35 * thin - 0.35) * 0.35 * step(0.5, thin) * exp(-pow((d - 1.6 - w * 2.2) / 0.5, 2.0));
+		c += foam * band * smoothstep(-0.5, 0.5, w + 0.25) * (net_on > 0.0 ? 0.55 : 1.0);
 		if (net_on > 0.0) {
 			float m = texture(net, world.xz / 5.0 + 0.12 * (texture(puff, world.zx / 9.0 + t * 0.2).rg - 0.5)).r;
-			c += foam * net_on * 1.7 * m * smoothstep(0.12, 0.75, texture(shore, u).g + w * 0.35) * smoothstep(60.0, 20.0, far);
+			c += foam * net_on * 4.2 * m * m * smoothstep(0.12, 0.75, texture(shore, u).g + w * 0.35) * smoothstep(60.0, 20.0, far);
 		}
 	}
 
