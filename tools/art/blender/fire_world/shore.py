@@ -140,7 +140,8 @@ def finish():
     src = np.minimum(np.arange(W) + int(27 * PX), W - 1)
     rows = edge[src] + (yy - edge) * (H - edge[src]) / (H - edge)
     lent = np.stack([ni.map_coordinates(more[..., i], [rows, np.broadcast_to(src, rows.shape)], order=1, mode='nearest') for i in range(3)], -1)
-    b = low + lent * (1 - t) + more * t
+    calm = ss(0, 14, ni.distance_transform_edt(land, sampling=(1, .12)))[..., None]          # 靠水那一线纹路收掉，才化得进水里
+    b = low + (lent * (1 - t) + more * t) * calm
     m = np.clip(G(f4(ni.binary_dilation(~kept & want, iterations=6)), 4), 0, 1)[..., None]
     o = o * (1 - m) + ext * m
     # 岸外头、浅水底下：接着岸边的颜色慢慢淡成一片素的，别留一道硬边；他图上还看得见的那一条，直接用他的

@@ -251,6 +251,9 @@ def ash():
     side = a[620:760, 10:150].reshape(-1, 3).mean(0)
     o = (l[..., None] * side / side.mean()) * (1 - gold) + o * gold
     o = np.clip(o + .8 * (o - np.stack([ni.gaussian_filter(o[..., i], 3, mode='wrap') for i in range(3)], -1)), 0, 1)
+    for ax, wide in ((1, 14), (0, 40)):          # 每一行、每一列的明暗拉平，不然铺开了有一条横着的黑带
+        line = ni.gaussian_filter1d(o.mean((ax, 2)), wide, mode='wrap')
+        o = o * np.expand_dims(line.mean() / line, (ax, 2))
     r.png('桌_灰.png', np.stack([ni.zoom(o[..., i], (2, 1), order=1, grid_mode=True, mode='grid-wrap') for i in range(3)], -1), True)
     v = np.clip(.5 + .22 * tide(1, 1, 2.6), 0, 1)
     grit = np.clip(.5 + .20 * tide(1.0, 1.0, 1.1), 0, 1)
