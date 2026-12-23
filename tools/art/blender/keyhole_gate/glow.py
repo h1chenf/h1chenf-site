@@ -23,7 +23,7 @@ def upright(x0, x1, z0, z1, y, a, nx=90, nz=70):
 def fall():
     """光瀑：从门槛起，顺着两段台阶淌下来，再铺到地上。三层叠着，每层的纹错开。"""
     m = M(); way = A([YD + .3, ZP + .06], [p.YP, ZP + .10], [p.Y2 - .1, ZL + .22], [p.YL, ZL + .12], [p.Y1 - .1, .20], [p.Y1 - .9, .05], [6, .035], [0, .03], [-4, .03]); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(way, axis=0), axis=1))]; q = np.linspace(0, s[-1], 150); y, z = np.interp(q, s, way[:, 0]), np.interp(q, s, way[:, 1]); x = np.linspace(-1, 1, 111); x = 7.2 * np.sign(x) * np.abs(x) ** 1.5
-    for i, (up, a, wide) in enumerate(((.0, .62, 1.0), (.10, .36, 1.5), (.24, .22, 2.3))):
+    for i, (up, a, wide) in enumerate(((.0, .70, 1.15), (.10, .46, 1.9), (.24, .32, 3.0))):
         X, Q = np.meshgrid(x, q); Y, Z = y[:, None] + 0 * X, z[:, None] + (up * ss(-1, 12, y) + .014 * i)[:, None] + 0 * X; core = np.interp(y, [-4, 0, 6, p.Y1, p.YL, p.YP, YD], [1.05, .95, .80, .85, 1.25, 2.0, 2.7])[:, None] * wide; e = np.exp(-(np.abs(X) / core) ** 2.2) * .86 + .20 * np.exp(-(X / (core * 2.6)) ** 2)
         v = (.80 + .26 * noise1(X * 3.1 / wide + .5 * noise1(Q * .5, 60 + i), 50 + i) + .16 * noise1(X * 8.3 + i, 55 + i)) * (.88 + .22 * noise2(X * .6 + 9 * i, Q * .45, 70 + i)); m.put(sheet(np.stack([X, Y, Z], -1), a * e * v * np.interp(y, [-4, 1, 7, 11, 24], [.46, .52, .66, .90, 1])[:, None] * ss(1, .82, np.abs(X) / 7.2)))
     X, Y = np.meshgrid(np.linspace(-6.5, 6.5, 90), np.linspace(17.0, YD, 60)); Z = np.interp(Y, [17.0, p.Y2 - .1, p.YP, YD], [ZL + .3, ZL + .55, ZP + .40, ZP + .25]); a_ = .74 * np.exp(-(np.abs(X) / np.interp(Y, [17, 20.5, YD], [1.6, 2.9, 3.6])) ** 2.4) * ss(17.0, 20.2, Y) * (.85 + .3 * noise2(X * .9, Y * .8, 77)); m.put(sheet(np.stack([X, Y, Z], -1), a_))                                # 门槛外头最亮的那一团
@@ -51,7 +51,7 @@ def halo():
 def side():
     """侧廊口的蓝雾：右边一片，左边镜像。越往里越浓。"""
     m = M()
-    for x, a in ((XW + TW + .35, .40), (XA - 1.6, .34)): y, z = np.meshgrid(np.linspace(-12.5, 21.6, 70), np.linspace(0, 17.6, 40)); m.put(sheet(np.stack([np.full_like(y, x), y, z], -1), a * (.72 + .28 * ss(-6, 14, y)) * (1 + .20 * noise2(y * .22, z * .25, 91)) * (1.12 - .42 * ss(4, 16, z))))
+    for x, a in ((XW + TW + .35, .50), (XA - 1.6, .44)): y, z = np.meshgrid(np.linspace(-12.5, 21.6, 70), np.linspace(0, 17.6, 40)); m.put(sheet(np.stack([np.full_like(y, x), y, z], -1), a * (.72 + .28 * ss(-6, 14, y)) * (1 + .20 * noise2(y * .22, z * .25, 91)) * (1.12 - .42 * ss(4, 16, z))))
     return m
 
 
@@ -59,7 +59,7 @@ def panes():
     """高窗跟前各一团光：窗子才像真的亮着，不是贴在墙上的一块白。右边一片片，左边镜像。"""
     m = M(); Y = []
     for y0, y1 in p.BAYS + [(p.PIERS[-1], p.CORNER)]: c = (y0 + y1) / 2; Y += [(y0 + c) / 2 + .15, (c + y1) / 2 - .15] if y1 - y0 > 6 else [c]
-    for c in Y: y, z = np.meshgrid(np.linspace(c - 1.7, c + 1.7, 21), np.linspace(17.6, 37, 40)); e = np.maximum(np.abs(y - c) - .55, 0); m.put(sheet(np.stack([np.full_like(y, p.XC - .62), y, z], -1), .50 * np.exp(-(e / .52) ** 2) * ss(17.6, 23, z) * ss(37, 32.5, z)))
+    for c in Y: y, z = np.meshgrid(np.linspace(c - 1.7, c + 1.7, 21), np.linspace(17.6, 37, 40)); e = np.maximum(np.abs(y - c) - .55, 0); m.put(sheet(np.stack([np.full_like(y, p.XC - .62), y, z], -1), .26 * np.exp(-(e / .60) ** 2) * ss(17.6, 23, z) * ss(37, 32.5, z)))
     for c in Y + [23.4, 27.8]: y, z = np.meshgrid(np.linspace(c - 1.8, c + 1.8, 21), np.linspace(4.6, 16.2, 40)); e = np.maximum(np.abs(y - c) - .50, 0); m.put(sheet(np.stack([np.full_like(y, p.XA - 1.75), y, z], -1), .62 * np.exp(-(e / .50) ** 2) * ss(4.6, 7.4, z) * ss(16.2, 13.6, z)))                 # 侧廊外墙的长窗也一样，不然被蓝雾压成一块灰
     return m
 
