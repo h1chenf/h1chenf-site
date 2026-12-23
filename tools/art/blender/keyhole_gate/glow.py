@@ -30,12 +30,17 @@ def fall():
     return m
 
 
+def puff(x, z, seed):
+    """一团团鼓着的边，像云，不像烟。-1..1。"""
+    return sum(w * (1 - 2.4 * np.abs(noise2(x * s + 3.1 * i, z * s - 1.7 * i, seed + 10 * i))) for i, (s, w) in enumerate(((1, .52), (2.1, .28), (4.3, .14), (8.8, .06))))
+
+
 def foot():
     """门脚下的雾：光冲下来砸在台面上，溅起一团团往两边漫，越高越淡，一层层错开。"""
     m = M()
     for i, (y, a, h, w, o) in enumerate(((YD - .42, 1.0, 2.6, 1.7, 2.5), (YD - .60, .85, 1.9, 2.6, 3.0), (YD - 1.3, .66, 1.7, 2.6, 3.4), (21.2, .52, 1.4, 2.7, 3.7), (20.35, .42, 1.1, 2.9, 3.6))):
         def f(x, z, i=i, a=a, h=h, w=w, o=o):
-            c = noise2(x * .62 + 7 * i, z * .75, 82 + i) + .55 * noise2(x * 1.5 - 3 * i, z * 1.7, 86 + i) + .30 * noise2(x * 3.6, z * 3.9 + i, 90); t = np.maximum(z - ZP, 0) / (h * (.85 + .55 * noise1(np.abs(x) * .55 + 3 * i, 81))) + (np.maximum(np.abs(x) - o, 0) / w) ** 2 * .8 - .55 * c; return a * np.exp(-np.maximum(t, 0) ** 1.4) * ss(8.4, 6.6, np.abs(x)) * ss(0, .5, 7.6 - (z - ZP))
+            c = 1.05 * puff(x * .60 + 7 * i, z * .72, 82 + i) + .10; t = np.maximum(z - ZP, 0) / (h * (.85 + .55 * noise1(np.abs(x) * .55 + 3 * i, 81))) + (np.maximum(np.abs(x) - o, 0) / w) ** 2 * .8 - .55 * c; return a * np.exp(-np.maximum(t, 0) ** 1.4) * ss(8.4, 6.6, np.abs(x)) * ss(0, .5, 7.6 - (z - ZP))
         m.put(upright(-8.5, 8.5, ZP - .02, ZP + 8, y, f, 200, 110))
     return m
 
@@ -51,22 +56,23 @@ def halo():
 def side():
     """侧廊口的蓝雾：右边一片，左边镜像。越往里越浓。"""
     m = M()
-    for x, a in ((XW + TW + .35, .50), (XA - 1.6, .44)): y, z = np.meshgrid(np.linspace(-12.5, 21.6, 70), np.linspace(0, 17.6, 40)); m.put(sheet(np.stack([np.full_like(y, x), y, z], -1), a * (.72 + .28 * ss(-6, 14, y)) * (1 + .20 * noise2(y * .22, z * .25, 91)) * (1.12 - .42 * ss(4, 16, z))))
+    for x, a in ((XW + TW + .35, .56), (XA - .55, .56)): y, z = np.meshgrid(np.linspace(-12.5, 21.6, 70), np.linspace(0, 17.6, 40)); m.put(sheet(np.stack([np.full_like(y, x), y, z], -1), a * (.72 + .28 * ss(-6, 14, y)) * (1 + .20 * noise2(y * .22, z * .25, 91)) * (1.12 - .42 * ss(4, 16, z))))
     return m
 
 
 def panes():
-    """高窗跟前各一团光：窗子才像真的亮着，不是贴在墙上的一块白。右边一片片，左边镜像。"""
-    m = M(); Y = []
+    """高窗跟前各一团光：窗子才像真的亮着，不是贴在墙上的一块白。右边一片片，左边镜像。返回 (高窗的, 侧廊外墙长窗的)。"""
+    m, low = M(), M(); Y = []
     for y0, y1 in p.BAYS + [(p.PIERS[-1], p.CORNER)]: c = (y0 + y1) / 2; Y += [(y0 + c) / 2 + .15, (c + y1) / 2 - .15] if y1 - y0 > 6 else [c]
-    for c in Y: y, z = np.meshgrid(np.linspace(c - 1.7, c + 1.7, 21), np.linspace(17.6, 37, 40)); e = np.maximum(np.abs(y - c) - .55, 0); m.put(sheet(np.stack([np.full_like(y, p.XC - .62), y, z], -1), .26 * np.exp(-(e / .60) ** 2) * ss(17.6, 23, z) * ss(37, 32.5, z)))
-    for c in Y + [23.4, 27.8]: y, z = np.meshgrid(np.linspace(c - 1.8, c + 1.8, 21), np.linspace(4.6, 16.2, 40)); e = np.maximum(np.abs(y - c) - .50, 0); m.put(sheet(np.stack([np.full_like(y, p.XA - 1.75), y, z], -1), .62 * np.exp(-(e / .50) ** 2) * ss(4.6, 7.4, z) * ss(16.2, 13.6, z)))                 # 侧廊外墙的长窗也一样，不然被蓝雾压成一块灰
-    return m
+    for c in Y: y, z = np.meshgrid(np.linspace(c - 1.7, c + 1.7, 21), np.linspace(17.6, 37, 40)); e = np.maximum(np.abs(y - c) - .55, 0); m.put(sheet(np.stack([np.full_like(y, p.XC - .62), y, z], -1), .36 * np.exp(-(e / .60) ** 2) * ss(17.6, 23, z) * ss(37, 32.5, z)))
+    for c in Y + [23.4, 27.8]: y, z = np.meshgrid(np.linspace(c - 1.8, c + 1.8, 21), np.linspace(4.6, 16.2, 40)); e = np.maximum(np.abs(y - c) - .50, 0); low.put(sheet(np.stack([np.full_like(y, p.XA - .65), y, z], -1), .50 * np.exp(-(e / .55) ** 2) * ss(4.6, 7.4, z) * ss(16.2, 13.6, z)))                 # 侧廊里雾浓，窗要更亮，不然被蓝雾压成一块灰
+    return m, low
 
 
 def haze():
     """门前一道薄雾，两边浓、正中空着；顶上越高越浓；台阶两旁的平台上贴地一层。"""
     m = M(); f = lambda x, z: .20 * ss(3.5, 9, np.abs(x)) * (1 + .3 * noise2(x * .2, z * .12, 95)) * ss(ZP - 1, ZP + 2, z) * ss(16, 14, np.abs(x)); m.put(upright(-16, 16, ZL, 44, 20.62, f, 70, 60)); g = lambda x, z: .62 * ss(27, 43, z) * (1 + .15 * noise2(x * .15, z * .2, 96)); m.put(upright(-17, 17, 24, 46.5, 16.0, g, 40, 40)); m.put(upright(-17, 17, 24, 46.5, 4.0, g, 40, 40))
+    f = lambda x, z: .15 * ss(4.8, 8.0, np.abs(x)) * ss(14.4, 12.6, np.abs(x)) * ss(ZL - .5, ZL + 2.5, z) * ss(24, 13, z) * (1 + .35 * noise2(x * .35, z * .22, 99)); m.put(upright(-15, 15, ZL, 25, 16.3, f, 90, 60))                       # 前头的烛和后头两堆大蜡之间隔一层
     for i, (y, a, h) in enumerate(((15.3, .30, 1.2), (17.0, .26, 1.6), (18.9, .24, 2.0))): f = lambda x, z, i=i, a=a, h=h: a * np.exp(-np.maximum(z - ZL, 0) / (h * (.8 + .6 * noise1(np.abs(x) * .6 + 2 * i, 97)))) * ss(8.4, 10.5, np.abs(x)) * ss(16.4, 14.8, np.abs(x)) * (.7 + .5 * noise2(x * .5 + 5 * i, z * .9, 98)); m.put(upright(-16.5, 16.5, ZL, ZL + 7, y, f, 150, 40))
     return m
 
@@ -87,7 +93,7 @@ def far():
 
 def parts(fires=None):
     from forms import I4, MX
-    P = {'雾底': Part('光', [(far(), '雾底')]), '光瀑': Part('光', [(fall(), '光片')]), '门脚的雾': Part('光', [(foot(), '光片')]), '孔边的晕': Part('光', [(halo(), '光片')]), '侧廊的雾': Part('光', [(side(), '侧雾')], [I4, MX]), '高窗的光': Part('光', [(panes(), '窗晕')], [I4, MX]), '薄雾': Part('光', [(haze(), '雾片')])}
+    P = {'雾底': Part('光', [(far(), '雾底')]), '光瀑': Part('光', [(fall(), '光片')]), '门脚的雾': Part('光', [(foot(), '光片')]), '孔边的晕': Part('光', [(halo(), '光片')]), '侧廊的雾': Part('光', [(side(), '侧雾')], [I4, MX]), '高窗的光': Part('光', list(zip(panes(), ('窗晕', '廊窗晕'))), [I4, MX]), '薄雾': Part('光', [(haze(), '雾片')])}
     if fires is not None: P['烛晕'] = Part('光', [(rings(fires), '烛晕')])
     return P
 

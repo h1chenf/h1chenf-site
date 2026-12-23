@@ -39,7 +39,7 @@ def pile():
     """门两边的两堆。返回 (蜡, [(火的位置, 多高)...])。"""
     V = Vat((6.7, 15.5, 3.5), (14.4, 22.4, 20.2), .035); V.box((0, 10, 0), (20, 26, ZL)); V.box((0, p.YP, 0), (11.05, 26, ZP)); V.lathe(p.COL_X, p.COL_Y, [(1.6, ZP), (1.45, ZP + 1.6), (p.COL_R, ZP + 2.1), (p.COL_R, 21)]); V.box((9.95, 21.5, ZP), (11.15, 23, 21)); V.box((11.1, 22.0, ZL), (14.5, 23.5, 21)); g = rng(5)
     for i, (x, y, r, z0, z1) in enumerate(PILE): V.candle(x, y, z0, r, z1 - z0, 10 + i, cap=.48, taper=.24, dish=.34, q=.16, foot=.22, lean=tuple(g.normal(0, .10, 2)), rough=.05, sag=.30)
-    drown(V, PILE, g, 100); return V.mesh(.34), [(PILE[i][0], PILE[i][1], PILE[i][4] - .10, .34 + .30 * PILE[i][2]) for i in LIT]
+    drown(V, PILE, g, 100); return V.mesh(.34), [(PILE[i][0], PILE[i][1], PILE[i][4] - .10, .42 + .36 * PILE[i][2]) for i in LIT]
 
 
 # ---------- 小蜡烛：先做一套样子，再一支支摆 ----------
@@ -61,7 +61,7 @@ class Tub:
 
 def fire(h, lean=0.0, n=9):
     """一朵火：下头圆、上头尖。连着一小截芯。"""
-    t = np.linspace(0, 1, 11); R = h * .17 * np.sqrt(np.clip(t, 0, 1)) * (1 - t) ** .85 * 1.95; g = lathe(np.c_[np.maximum(R, 1e-4), t * h + h * .10], n, close=True); wick = tube([(0, 0, -h * .25), (.0, 0, h * .06), (h * .02, 0, h * .24)], [h * .035, h * .03, h * .022], 5); xf = lambda V: V + np.c_[lean * V[:, 2] ** 2 / max(h, 1e-3), 0 * V[:, 2], 0 * V[:, 2]]; return M().put(g, xf), wick
+    t = np.linspace(0, 1, 11); R = h * .205 * np.sqrt(np.clip(t, 0, 1)) * (1 - t) ** .85 * 1.95; g = lathe(np.c_[np.maximum(R, 1e-4), t * h + h * .10], n, close=True); wick = tube([(0, 0, -h * .25), (.0, 0, h * .06), (h * .02, 0, h * .24)], [h * .035, h * .03, h * .022], 5); xf = lambda V: V + np.c_[lean * V[:, 2] ** 2 / max(h, 1e-3), 0 * V[:, 2], 0 * V[:, 2]]; return M().put(g, xf), wick
 
 
 class Lot:
@@ -73,7 +73,7 @@ class Lot:
         """摆一支小的：挑一个长短差不多的样子，转个方向。"""
         g = rng(seed * 17 + 3); a = h / r; i = min(range(0, len(SHAPES), 3), key=lambda i: abs(math.log(SHAPES[i][0] / a))) + int(g.integers(0, 3)); V, T = s.KIT.setdefault(i, None) or s.KIT.__setitem__(i, taper(*SHAPES[i])) or s.KIT[i]; b = g.uniform(0, TAU); c, d = math.cos(b), math.sin(b); q = h / SHAPES[i][0]; V = np.c_[(V[:, 0] * c - V[:, 1] * d) * r, (V[:, 0] * d + V[:, 1] * c) * r, V[:, 2] * q]; e = g.normal(0, lean, 2); V[:, :2] += e * np.maximum(V[:, 2:], 0)
         s.body.put(M().add(V, T), k.move((x, y, z)), (.95 if lit else .08) * np.exp(-np.maximum(h - V[:, 2], 0) / (r * 1.9 + .20)))
-        if lit: s.light((x + e[0] * h, y + e[1] * h, z + h - r * .16), .19 * (r / .14) ** .40)
+        if lit: s.light((x + e[0] * h, y + e[1] * h, z + h - r * .16), .245 * (r / .14) ** .45)
     def parts(s, name, sym=True):
         q = [(s.wax.done(), '蜡'), (s.body.done(), '烛'), (s.wick, '芯'), (s.fire, '火')]; q = [(m, x) for m, x in q if m.n]; o = both('蜡', *q) if sym else Part('蜡', q); o.fires = np.array(s.at + ([(-x, *b) for x, *b in s.at] if sym else [])); return o
 
@@ -204,7 +204,7 @@ def hanging():
 def ledges(L):
     """柱子半腰上的小托座：一把小蜡烛插在上头，蜡漫过边往下挂。把烛光带到高处。返回石头那部分。"""
     g = rng(414); st = M()
-    for i, (x, y, z, R, n) in enumerate(((13.62, 7.72, 9.7, .52, 6), (11.72, 19.75, 16.4, .56, 5), (13.72, 12.40, 9.9, .34, 4))):
+    for i, (x, y, z, R, n) in enumerate(((13.92, 7.02, 9.55, .50, 6), (11.72, 19.75, 16.4, .56, 5), (13.72, 12.40, 9.9, .34, 4))):
         P = [(.03, z - R * 1.9), (R * .22, z - R * 1.6), (R * .30, z - R * 1.2), (R * .62, z - R * .6), (R * .92, z - R * .22), (R, z - R * .16), (R, z)]; st.put(lathe(P, 24), k.move((x, y, 0))); V = Vat((x - R * 1.5, y - R * 1.5, z - R * 3.4), (x + R * 1.5, y + R * 1.5, z + R * .6), R * .045); V.lathe(x, y, P); V.blobs([(x, y, z, R * .98, R * .24, .02)] + [(x + R * .5 * math.cos(b), y + R * .5 * math.sin(b), z + R * .06, R * .42, R * .24, R * .1) for b in g.uniform(0, TAU, 5)]); q = []
         for j in range(26): b = TAU * (j + g.random()) / 26; w = R * g.uniform(.05, .13); q.append(dict(x=x + R * .8 * math.cos(b), y=y + R * .8 * math.sin(b), z=z + R * .2, r=w, L=R * g.uniform(.6, 1.9), dx=math.cos(b), dy=math.sin(b), seed=500 + j, wob=.10, hang=R * g.uniform(.3, 1.5), neck=.2, k=w * .5, wide=1.2))
         V.pour(q); L.wax.put(V.mesh(.4))
