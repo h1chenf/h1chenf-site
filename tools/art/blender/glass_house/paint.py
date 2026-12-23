@@ -13,7 +13,7 @@ SOFT = {'蜡', '枯木', '花瓣', '花蕊', '外树', '主角'}                
 SHADE = (.80, .925, 1.16)                                                # 缝里偏冷：深浅系数越低，越往这个颜色偏
 # 每套光：背景天色（明度、偏色）、天光多亮、太阳多亮、雾（颜色明度、偏色、从几米起、再走多远淡掉一半）、曝光、缝里的深浅留几成（1 全留，越小越平）
 # 太阳 sun、窗外冷光 rim：(方向, 多亮, 影子多软（度）, 颜色)
-LIGHT = {'白': dict(sky=(9.7, (.90, .985, 1.17)), amb=1.75, sun=((.46, -.34, -.82), 3.4, 20, (1.0, .985, .95)), rim=None, pane=(9.4, (.90, .985, 1.17)), fog=(9.45, (.91, .988, 1.145), 5.0, 32.0), ev=0.0, ease=.5), '暗': dict(pane=(8.5, (.945, .99, 1.07)), sky=(7.35, (.875, .98, 1.17)), amb=.68, sun=(tuple(p.SUN), 3.3, 8, (1.0, .97, .915)), rim=((.35, -.75, -.55), 1.2, 25, (.86, .94, 1.0)), tree=(18000, (1.0, .97, .915)), fog=(7.35, (.90, .982, 1.125), 34.0, 30.0), ev=0.0, ease=.85)}
+LIGHT = {'白': dict(sky=(9.7, (.90, .985, 1.17)), amb=1.75, sun=((.46, -.34, -.82), 3.4, 20, (1.0, .985, .95)), rim=None, pane=(9.4, (.90, .985, 1.17)), fog=(9.45, (.91, .988, 1.145), 5.0, 32.0), ev=0.0, ease=.5), '暗': dict(pane=(8.5, (.945, .99, 1.07)), sky=(7.35, (.875, .98, 1.17)), amb=.68, sun=(tuple(p.SUN), 3.3, 8, (1.0, .97, .915)), rim=((.35, -.75, -.55), 1.2, 25, (.86, .94, 1.0)), tree=(18000, (1.0, .97, .915)), fount=(5200, (1.0, .925, .80)), fog=(7.35, (.90, .982, 1.125), 34.0, 30.0), ev=0.0, ease=.85)}
 
 
 def lin(V): s = V / 10; return ((s + .055) / 1.055) ** 2.4 if s > .04045 else s / 12.92
@@ -126,6 +126,8 @@ def lights(kind='白'):
         if x: l = bpy.data.lights.new(n, 'SUN'); l.energy, l.angle, l.color = x[1], math.radians(x[2]), x[3]; o = bpy.data.objects.new(n, l); bpy.context.scene.collection.objects.link(o); o.rotation_euler = Vector(x[0]).to_track_quat('-Z', 'Y').to_euler()
     if q.get('tree'):                                                                                                       # 太阳从最大那处豁口漏进来，正落在当中那棵树上：只照这一小片，把树从墙前面拎出来
         l = bpy.data.lights.new('落在树上的光', 'SPOT'); l.energy, l.color = q['tree']; l.spot_size, l.spot_blend, l.shadow_soft_size = math.radians(27), .9, .5; o = bpy.data.objects.new(l.name, l); bpy.context.scene.collection.objects.link(o); a, b = Vector((-10.0, 14.4, 20.6)), Vector((-1.6, 26.0, 9.4)); o.location = a; o.rotation_euler = (b - a).to_track_quat('-Z', 'Y').to_euler()
+    if q.get('fount'):                                                                                                      # 左前那座喷泉在门厅的暗角里，也漏一束下来，不然和身后的阶梯糊在一起
+        l = bpy.data.lights.new('落在喷泉上的光', 'SPOT'); l.energy, l.color = q['fount']; l.spot_size, l.spot_blend, l.shadow_soft_size = math.radians(25), .85, .28; o = bpy.data.objects.new(l.name, l); bpy.context.scene.collection.objects.link(o); a, b = Vector((-13.2, -4.3, 11.2)), Vector((-9.6, 3.3, 1.35)); o.location = a; o.rotation_euler = (b - a).to_track_quat('-Z', 'Y').to_euler()
 
 
 def fog(kind='白', far=220.0, back=0.0):
