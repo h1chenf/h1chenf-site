@@ -16,6 +16,8 @@ vec3 to_srgb(vec3 c) {
 void fragment() {
 	vec4 a = texture(TEXTURE, UV);
 	vec4 b = texture(lamp_tex, UV);
-	vec3 y = to_lin(a.rgb) * max(house - 0.07 * lamp, 0.0) + to_lin(b.rgb) * lamp;
+	vec3 y = to_lin(a.rgb);
+	y *= max(house - 0.07 * lamp, 0.55 * (1.0 - smoothstep(0.002, 0.024, dot(y, vec3(0.2126, 0.7152, 0.0722)))));      // 同 stage_light.gdshaderinc 的 dim_to
+	y += to_lin(b.rgb) * lamp;
 	COLOR = vec4(to_srgb(clamp(y, 0.0, 1.0)), a.a);
 }

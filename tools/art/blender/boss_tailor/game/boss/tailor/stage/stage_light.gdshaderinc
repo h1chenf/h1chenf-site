@@ -34,6 +34,11 @@ vec3 shoulder(vec3 y) {
 	return y * (k / max(l, 0.0001));
 }
 
+// 灯暗到 k 成时，这一点留几成。本来就暗的地方少暗一些，别黑成一片看不出东西（用户：暗部不要死黑）。
+float dim_to(vec3 y, float k) {
+	return max(k, 0.55 * (1.0 - smoothstep(0.002, 0.024, dot(y, vec3(0.2126, 0.7152, 0.0722)))));
+}
+
 float fog_at(float dist) {
 	return 1.0 - pow(0.5, max(dist - 18.0, 0.0) / 30.0);
 }
