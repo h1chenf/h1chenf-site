@@ -4,14 +4,14 @@ extends Node
 ##   dodge   只靠影穿躲（看见预警、刃快到了就按），不还手；看每一招挨不挨打
 ##   parry   能架的架，不能架的影穿；不还手
 ##   fight   又架又躲又还手，打到有人死
-##   show    和 fight 一样，但每十四秒里有六秒退到远处（逼她出远的招），招出得最全，录短片用
+##   show    会打的人：架、躲，她收不住势才上去砍，平时隔两米跟着转；每十四秒里有六秒退到远处（逼她出远的招）。招出得最全，录短片用
 ##   jump    和 dodge 一样，但没事就在她跟前跳（逼她挑空）
 ##   far     和 dodge 一样，但老想离她四五米远（逼她出远的招）
 ##   seal    故意让她抓一次，看封着的时候她公不公平、砍三下抢不抢得回来
 ##   后面再写：
 ##   film 目录 从第几次 到第几次 [0,3,6,10]   换动作以后隔这么多格各存一张图（要 xvfb 真渲染；第几次照 log 印的号）
-##   lu 目录 从第几格 到第几格 [隔几格]   把整个画面一格一张录下来（720p，要 xvfb 真渲染），响过的声音和她的拍子记在 lu_<从>.txt 里，剪短片用
-##   p2 p3 p4 直接从第几幕打起；mu20 每一幕过二十秒（不还手的假人靠它把四幕走完，不写是三十秒）；
+##   lu 目录 从第几格 到第几格 [隔几格]   把整个画面一格一张录下来（720p，后面写 hd 是游戏里的原大 1080p；要 xvfb 真渲染），响过的声音和她的拍子记在 lu_<从>.txt 里，剪短片用
+##   p2 p3 p4 直接从第几幕打起；mu20 每一幕过二十秒（不还手的假人靠它把四幕走完，不写是三十秒），mu14-24-20-20 四幕各多少秒；
 ##   xin 她多出这一幕还没露过的招（录整场的片子用，一场里招出得最全）；jia 能架的都架；log 印出招流水；pop 印哪一格身子一跳；kong 印哪几刀砍空了、差多少；jiao 量脚踝折没折、鞋底扎没扎地
 ##   idle    站着不动：每一招都该打得到人（不然那一招是空的）
 ##   greedy  只管贴脸乱砍，不躲：应该打不过
@@ -45,6 +45,7 @@ var _act_len: int = 30 * 60                  # 不还手的假人：一幕过多
 var _paced: bool = false
 var _act_t: int = 0
 var _act_no: int = 1
+var _lens: Array[int] = []
 
 
 func _ready() -> void:
@@ -55,8 +56,10 @@ func _ready() -> void:
 		_limit = 60 * 60 * 5
 	_paced = kind not in ["fight", "show", "greedy", "seal"]
 	for a: String in args:
-		if a.begins_with("mu") and a.substr(2).is_valid_int():
-			_act_len = int(a.substr(2)) * 60
+		if a.begins_with("mu") and a.substr(2, 1).is_valid_int():
+			for q: String in a.substr(2).split("-"):
+				_lens.append(int(q) * 60)
+			_act_len = _lens[0]
 			_paced = true
 	_start()
 
@@ -125,6 +128,8 @@ func _physics_process(_d: float) -> void:
 	if b.phase != _act_no:                       # 换幕了（到点了，或者真被砍到坎上），重新数
 		_act_no = b.phase
 		_act_t = 0
+		if not _lens.is_empty():
+			_act_len = _lens[mini(_act_no, _lens.size()) - 1]
 	if b.book != null and b.book.cue == "fight" and _paced:
 		_act_t += 1
 		if _act_t <= _act_len:                   # 时候没到，血先别掉到坎上
@@ -329,10 +334,11 @@ func _recording(b: Node2D) -> void:
 	main.hint_label.visible = false
 	main.fight_label.visible = false
 	if _rec == null:
-		var cv: SubViewport = main.view_canvas()
-		cv.size_2d_override = cv.size                 # 坐标照旧，少渲一半多的像素
-		cv.size_2d_override_stretch = true
-		cv.size = Vector2i(1280, 720)
+		if not args.has("hd"):
+			var cv: SubViewport = main.view_canvas()
+			cv.size_2d_override = cv.size             # 坐标照旧，少渲一半多的像素
+			cv.size_2d_override_stretch = true
+			cv.size = Vector2i(1280, 720)
 		_rec = FileAccess.open(str(args[i + 1]).path_join("lu_%05d.txt" % a), FileAccess.WRITE)
 	var feel: Node = main.feel
 	while _pi0 != feel._pi:
@@ -501,6 +507,13 @@ func _ticks_to(b: Node2D, t: float) -> int:
 	return int(slow / maxf(b._draw_k, 0.1) + (t - b.tf - slow))
 
 
+## 砍得着她的时候：露空子、瘫着、一招最后一刀已经过去了。
+func _soft(b: Node2D) -> bool:
+	if b.state == "open" or b.state == "tan":
+		return true
+	return b.state == "act" and not (b.clip["hits"] as Array).is_empty() and b.tf > float(b.clip["hits"][-1]["win"][1]) + 2.0
+
+
 func _defend(b: Node2D, p: CharacterBody2D) -> void:
 	var e: Array = _eta(b, p)
 	if b.book != null:                           # 台上的裙子、影子也要防：哪个先到先管哪个
@@ -510,7 +523,12 @@ func _defend(b: Node2D, p: CharacterBody2D) -> void:
 	var away: bool = kind == "show" and (_t / 60) % 14 >= 8 and b.state != "tan" and b.state != "open"
 	if e.is_empty():
 		_face(b, p)
-		if (kind == "fight" or (kind == "show" and not away) or (kind == "seal" and b.sealed != "")) and b.is_hittable():
+		if kind == "show" and not away and not _soft(b):      # 像会打的人：她收不住势才上去砍，平时隔着两米跟着她转
+			if b.state != "turn":
+				_close(b, p, 2.3)
+				if absf(b.px - p.position.x) < 1.6 * 34.285714:
+					p.ai_axis = -signf(b.px - p.position.x)
+		elif (kind == "fight" or (kind == "show" and not away) or (kind == "seal" and b.sealed != "")) and b.is_hittable():
 			_close(b, p, 1.0)
 			if absf(b.px - p.position.x) < 52.0 and b.hurt_rect().end.y > 280.0 and _t % 6 == 0:
 				p.do_attack()

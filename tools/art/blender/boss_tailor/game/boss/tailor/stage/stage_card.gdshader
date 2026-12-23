@@ -41,7 +41,7 @@ void fragment() {
 		s = spot_at(spot, vec2(wp.x, -wp.z)) + spot_at(spot_b, vec2(wp.x, -wp.z));
 	}
 	float win = glass * smoothstep(0.075, 0.24, dot(y, vec3(0.2126, 0.7152, 0.0722)));
-	y *= max(max(house, win) - 0.07 * lamp, 0.0) + s;
+	y = shoulder(y * (max(max(house, win) - 0.07 * lamp, 0.0) + s));
 	if (lamp_box.z > 0.0 && lamp > 0.0) {
 		vec4 l = texture(lamp_tex, (p - lamp_box.xy) / (lamp_box.zw - lamp_box.xy));
 		y += to_lin(l.rgb) * l.a * lamp;

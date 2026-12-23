@@ -65,6 +65,7 @@ func setup(n: String, with_thread: bool = true) -> void:
 	strung = with_thread
 	mat = ShaderMaterial.new()
 	mat.shader = load("res://boss/tailor/stage/gown.gdshader")
+	mat.render_priority = -30                 # 比台上哪张画层都先画，谁挡谁照远近算
 	mat.set_shader_parameter("seed", float(n.unicode_at(0)))
 	body = MeshInstance3D.new()
 	body.mesh = _meshes[n]

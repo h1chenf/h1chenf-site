@@ -45,6 +45,15 @@ void fragment() {
 		q = mix(q, tone3, smoothstep(cut_at.z - w, cut_at.z + w, l));
 		t.rgb = mix(t.rgb, q * t.a, flat_look);
 	}
+	if (t.a > 0.0) {
+		// 银发和刃上的冷白再亮也压在最亮那一档以下；金的、红的预警不动
+		vec3 q = t.rgb / t.a;
+		float l = dot(q, vec3(0.2126, 0.7152, 0.0722));
+		float hi = max(q.r, max(q.g, q.b));
+		float cold = 1.0 - smoothstep(0.15, 0.35, (hi - min(q.r, min(q.g, q.b))) / max(hi, 0.001));
+		float k = min(l, 0.76) + 0.11 * (1.0 - exp(-max(l - 0.76, 0.0) / 0.11));
+		t.rgb *= mix(1.0, k / max(l, 0.0001), cold);
+	}
 	vec3 c = mix(t.rgb, mist * t.a, 0.30 * flash);
 	float a = t.a;
 	float up = step(wy, ground_y);

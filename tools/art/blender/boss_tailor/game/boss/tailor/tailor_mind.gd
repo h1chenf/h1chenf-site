@@ -124,11 +124,15 @@ func link(stance: String) -> String:
 	left -= 1
 	if got == "hop":                             # 往后跃开，就是要扑回来
 		left = maxi(left, 1)
-		return _pick(T["leap"], d)
+		var back: String = f.book.wants(d) if f.book != null else ""
+		return back if back != "" else _pick(T["leap"], d)
 	if left <= 0:
 		return ""
 	if d < 0.0:
 		return _turn_cut(stance, d)
+	var m: String = f.book.wants(d) if f.book != null else ""
+	if m != "":
+		return m
 	if got == "hit" and rng.randf() < 0.35:      # 砍中了：有时候不急着追，压着步子逼过去
 		return ""
 	return _pick(T[stance], d)
@@ -229,6 +233,14 @@ func note(m: String) -> void:
 				_cd[m] = float(q["cd"])
 	if T.has("air") and T["air"]["m"] == m:
 		_cd[m] = float(T["air"]["cd"])
+
+
+## 这一招这会儿使得出来不（场记点名的时候问）。
+func fits(m: String, d: float) -> bool:
+	for q: Dictionary in T["start"]:
+		if q["m"] == m:
+			return _able(q, d)
+	return false
 
 
 func _able(q: Dictionary, d: float) -> bool:

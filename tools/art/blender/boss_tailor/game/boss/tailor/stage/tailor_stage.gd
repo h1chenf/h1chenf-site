@@ -228,6 +228,7 @@ func _build_curtain() -> void:
 	_curtain.extra_cull_margin = 16000.0
 	_curtain_mat = ShaderMaterial.new()
 	_curtain_mat.shader = load("res://boss/tailor/stage/curtain.gdshader")
+	_curtain_mat.render_priority = -29
 	_curtain.material_override = _curtain_mat
 	_mats.append(_curtain_mat)
 	add_child(_curtain)

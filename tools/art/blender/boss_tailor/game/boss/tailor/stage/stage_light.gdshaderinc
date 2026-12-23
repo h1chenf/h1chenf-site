@@ -27,6 +27,13 @@ vec3 show(vec3 y) {
 	return x;
 }
 
+// 冷白的东西（幕布、台面的反光）再亮也压在最亮那一档以下，那一档留给火和预警（docs/08）。
+vec3 shoulder(vec3 y) {
+	float l = dot(y, vec3(0.2126, 0.7152, 0.0722));
+	float k = min(l, 0.50) + 0.23 * (1.0 - exp(-max(l - 0.50, 0.0) / 0.23));
+	return y * (k / max(l, 0.0001));
+}
+
 float fog_at(float dist) {
 	return 1.0 - pow(0.5, max(dist - 18.0, 0.0) / 30.0);
 }

@@ -1,7 +1,7 @@
 // 吊着的裙子。网格照 Blender 的坐标存（颈口是原点，x 右、y 往里、z 上），裙摆怎么撑开、怎么拖在后面在这里算。
 //   颜色 rgb = 料的颜色开过方，a = 正面被挡住多少；UV.x = 反面被挡住多少
 shader_type spatial;
-render_mode unshaded, cull_disabled, skip_vertex_transform;
+render_mode unshaded, cull_disabled, skip_vertex_transform, depth_draw_always;
 #include "stage_light.gdshaderinc"
 
 uniform float flare = 0.0;                // 裙摆撑开几成
@@ -85,7 +85,10 @@ void fragment() {
 	}
 	n.x *= mirror;
 	v.x *= mirror;
-	float ao = front ? COLOR.a : behind;
+	// 侧着只剩一两个像素宽的布条，抗锯齿会把“被挡住多少”往外推过头，边上亮出一串小点：变得太急的地方往暗里收
+	vec2 seen = vec2(COLOR.a, behind);
+	seen = clamp(seen - max(fwidth(seen) * 1.5 - 0.10, 0.0), 0.0, 1.0);
+	float ao = front ? seen.x : seen.y;
 	ao = mix(ao, 1.0, bust * 0.75);           // 人台身上贴着一层布，算出来的遮挡太重
 	float away = smoothstep(6.0, 14.0, (origin.z + wpos.z) * -1.0);
 	ao = mix(mix(0.14, 0.34, away), 1.0, pow(ao, 1.6));       // 远的那几件只有几十个像素宽，缝里别黑得发花
@@ -115,4 +118,5 @@ void fragment() {
 	y = mix(y, FOG_COL * house, f);
 	y *= 1.0 - ghost;
 	ALBEDO = show(y);
+	ALPHA = 1.0;                          // 不走“先画一遍深浅再上色”：两遍算出来差一丝，碎布条边上会漏出一串灰白点（见 curtain.gdshader）
 }

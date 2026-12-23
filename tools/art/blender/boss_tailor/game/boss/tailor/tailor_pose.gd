@@ -63,6 +63,8 @@ var _last: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY]    
 var _last_at: float = 0.0
 var _jb: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY]      # 脱手、接回手里那一下差多少，慢慢收掉
 var _jt: Array[float] = [99.0, 99.0]
+var _gap: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]                         # 刃尖和动作里差多少
+var _shoved: Array[float] = [0.0, 0.0]          # 挨刀、被架住那一缩把两只前脚掌带偏了几米（贴着地滑的脚不跟着缩，不然一格蹿出去）
 var _has_off: bool = false
 var far: float = 0.0                            # 上一次 hand_over() 量到的：手、刃尖要挪多远
 
@@ -128,6 +130,7 @@ func bone(name: String) -> int:
 func take(c: Dictionary, f: float, gone: float, age: float = -1.0, all: float = 8.0, aim: float = 0.0) -> void:
 	_read_row(c, f)
 	_f = f
+	_shoved = [0.0, 0.0]
 	if _has_off and age > maxf(all * 2.0, 26.0) * 1.7:
 		_has_off = false
 	if not _has_off or age < 0.0:
@@ -432,7 +435,7 @@ func pin(c: Dictionary, tick: int, at: float, face: float, step: float, still: b
 			if not k.pinned:
 				k.x = at + face * (ball.x + k.ball.x)
 			elif how == 2 and k.was != INF:       # 在地上滑多快照动作里的；胯被人挡住走不动，脚也不倒着溜
-				k.x += face * (gone + ball.x - k.was)
+				k.x += face * (gone + ball.x - _shoved[i] - k.was)
 			var there: float = (k.x - at) * face - ball.x
 			var off: float = there * pow(0.95, step) if how == 2 else there
 			off += _stand(i, Vector3(ball.x + off, ball.y + k.ball.y, ball.z), sole, step)
@@ -446,7 +449,7 @@ func pin(c: Dictionary, tick: int, at: float, face: float, step: float, still: b
 		else:
 			_swing(i, gp[foot[i]] + k.ankle * left)
 		k.pinned = how == 1 or how == 2
-		k.was = ball.x
+		k.was = ball.x - _shoved[i]
 
 
 ## 动作里，刚过去的 step 格胯往前走了多少（米）。
@@ -569,11 +572,18 @@ func _put(i: int, ankle: Vector3, boot: Quaternion) -> void:
 
 
 ## 刃脱手、接回手里的那一格不许跳：上一格画在哪就从哪接着走，差的那点几格里收掉。at、face、step 同 pin()。
-func grip(at: float, face: float, step: float) -> void:
+func grip(at: float, face: float, step: float, c: Dictionary) -> void:
 	for i: int in range(2):
 		var now: int = roundi(_row[stride - 18 + 9 * i])
 		var t: Transform3D = blade[i]
-		if _slot[i] >= 0 and now >= 0 and signi(_slot[i]) != signi(now):
+		var tip: Vector3 = t.origin + t.basis.y.normalized() * 1.1 * blade_size[i]
+		var a: Array = c["tip"][mini(int(_f), int(c["n"]) - 1)][i]
+		var b: Array = c["tip"][mini(int(_f) + 1, int(c["n"]) - 1)][i]
+		var mine: Vector2 = Vector2(a[0], a[1]).lerp(Vector2(b[0], b[1]), _f - int(_f)) - Vector2(tip.x, tip.y)
+		var soon: int = roundi(Data.P[(int(c["at"]) + mini(int(_f) + 3, int(c["n"]) - 1)) * stride + stride - 18 + 9 * i])
+		var slid: bool = _has_off and _slot[i] > 0 and soon == 0 and mine.distance_to(_gap[i]) > SLID        # 马上要脱手，刃已经在往外滑，手却还没跟上动作里的手
+		_gap[i] = mine
+		if _slot[i] >= 0 and now >= 0 and (signi(_slot[i]) != signi(now) or slid):
 			var was: Vector3 = _last[i].origin - Vector3((at - _last_at) * face, 0.0, 0.0)
 			_jb[i] = Transform3D(Basis(_last[i].basis.get_rotation_quaternion() * t.basis.get_rotation_quaternion().inverse()), was - t.origin)
 			_jt[i] = 0.0
@@ -584,6 +594,9 @@ func grip(at: float, face: float, step: float) -> void:
 		_slot[i] = now if blade_on[i] else -9
 		_last[i] = blade[i]
 	_last_at = at
+
+
+const SLID: float = 0.40                        # 刃尖一格里和动作差出这么多米，就接着刚才画的位置慢慢收，不让它一跳
 
 
 ## 在现在的姿势上再加一点别的动作（被架住、挨刀时晃一下）：c 从第 0 格到第 f 格动了多少，就按 w 成加到身上；裙摆头发不动。
@@ -598,6 +611,7 @@ func press(c: Dictionary, f: float, w: float, arms: bool = true) -> void:
 	for i: int in range(2):
 		var h: int = hand[i]
 		held.append(Transform3D(Basis(gq[h]), gp[h]).affine_inverse() * blade[i])
+		_shoved[i] -= gp[foot[i] + 1].x
 	for b: int in range(1, nb):
 		if not arms and _limb[b] == chest:
 			continue
@@ -607,6 +621,7 @@ func press(c: Dictionary, f: float, w: float, arms: bool = true) -> void:
 		q[b] = Quaternion.IDENTITY.slerp(q1 * q0.inverse(), w) * q[b]
 	_fk()
 	for i: int in range(2):
+		_shoved[i] += gp[foot[i] + 1].x
 		if blade_held[i]:
 			var h: int = hand[i]
 			blade[i] = Transform3D(Basis(gq[h]), gp[h]) * held[i]

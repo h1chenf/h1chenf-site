@@ -200,6 +200,7 @@ func light(house: float, spot: float, lamp: float, from: Vector3 = Vector3(-0.5,
 	skin.set_shader_parameter("under", 0.96 if lamp > 0.004 and _low else -9.0)
 	for m: ShaderMaterial in [skin] + steel:
 		m.set_shader_parameter("gain", clampf(house + spot * 0.45 + lamp * 0.25, 0.05, 1.3))
+		m.set_shader_parameter("glare", clampf(spot * (1.0 + 0.35 * house), 0.0, 1.35))
 
 
 ## 借一件裙子放进她的小画布：第 i 件，用哪一号（空的 = 还用原来那件）。

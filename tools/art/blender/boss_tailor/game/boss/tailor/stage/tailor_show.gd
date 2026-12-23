@@ -26,6 +26,7 @@ const BITE: float = 60.0                     # 影子剪刀在第几格合上（
 const LUNGE: float = 0.35                    # 剪影子的时候她只往前探这么几成：她动一步，影子动五步
 const HOOK: float = 2.0                      # 她混在裙子里吊着的那个位置：开场从这儿下来，落幕又回到这儿
 const LINE_UP: Array = [["B", -1.53, 4.7, 4.45], ["C", 0.55, 4.7, 4.20], ["D", 4.6, 4.7, 4.35], ["A", -3.9, 3.2, 4.8], ["E", -6.04, 4.8, 4.04]]      # 她两边那几件：x、往里多深、颈口多高
+const FIRST: Dictionary = {2: "wu1", 3: "chong2", 4: "qun2"}      # 每一幕的头一招：先亮这一幕新添的本事
 const CLOSE_AT: float = 80.0                 # 落幕：她吊好以后再过几格合幕
 
 static var met: bool = false                 # 这一回开游戏以后见过她没有
@@ -50,6 +51,7 @@ var _s: float = 1.0                          # 拽幕往哪边跑
 var _x: float = 0.0
 var _mark: Vector2 = Vector2.ZERO            # 影子剪刀合在台上哪儿（米）
 var _act: int = 1                            # 正要剪的是第几根
+var _first: String = ""                      # 这一幕的头一招还没出
 
 
 func begin() -> void:
@@ -263,6 +265,10 @@ func _fight() -> void:
 	room.want_view = Vector3.ZERO
 	foe._idle()
 	foe.mind.fresh(24.0)
+	_first = str(FIRST.get(foe.phase, ""))
+	if _first != "" and foe.player != null and not foe.player.is_dead() and foe.mind.fits(_first, foe.ahead()):
+		foe.mind.left = 3
+		foe.mind._start(_first)                    # 不等，行完礼顺势就起手
 
 
 ## 她演完了一段（tailor.gd 叫）。返回 true = 接下来这里安排了。
@@ -840,13 +846,10 @@ func _send_mate_home() -> void:
 func wants(d: float) -> String:
 	if cue != "fight":
 		return ""
-	if foe.phase == 2:
-		if not danced and mate.is_empty() and d > 0.9:
-			return "wu1"
-		if can("wu3") and echoes >= 2 and d > 0.8:
-			return "wu3"
-	if foe.phase == 4 and not danced and d > 2.2 and d < 7.4 and foe.room(1) > 3.0:      # 群舞一散，头一回拉开就踩着裙子扎下来
-		return "qun2"
+	if _first != "" and foe.mind.fits(_first, d):
+		return _first
+	if foe.phase == 2 and echoes >= 2 and d > 0.8 and can("wu3"):
+		return "wu3"
 	return ""
 
 
@@ -866,6 +869,8 @@ func can(m: String) -> bool:
 
 ## 她出手了。
 func struck(m: String) -> void:
+	if m == _first:
+		_first = ""
 	if m == "wu1":
 		danced = true
 		_take("C")

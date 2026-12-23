@@ -11,6 +11,7 @@ uniform vec3 rim_col = vec3(0.86, 0.92, 1.0);
 uniform float amb = 0.34;
 uniform float under = -9.0;            // 比这低的地方在裁衣台底下，灯照不到（她坐在台子后头时才用）
 uniform float gain = 1.0;             // 场灯暗下去，天光也跟着暗
+uniform float glare = 0.0;            // 追光打在她身上几成：浅的地方跟着压下来，头发和手别白成一片（最亮的一档留给火和预警）
 varying vec3 wn;
 varying float ao;
 varying float tall;
@@ -22,6 +23,7 @@ void fragment() {
 	// 深衣服更深成墨，浅的（头发、皮肤、衬里）留着但压一档
 	float k = smoothstep(0.10, 0.55, l);
 	c *= mix(0.62, 0.60, k) * mix(0.05, 1.0, smoothstep(under - 0.10, under + 0.04, tall));
+	c *= 1.0 - 0.30 * glare * k;
 	vec3 n = normalize(NORMAL);
 	if (!FRONT_FACING) n = -n;
 	vec3 dp1 = dFdx(VERTEX), dp2 = dFdy(VERTEX);
