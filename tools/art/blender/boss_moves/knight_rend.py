@@ -61,7 +61,7 @@ def parts(s, O, Nn, at, mirror, skip=(), es=2.2, dark=(), **k):
 def gone(off): return [f'{a}_{n}' for n in off for a in ('玻璃', '窗芯')]
 WIN = [n for n in N if PART[IX[n]] == '盾']
 def knight(s, P, at=(0, 0, 0), mirror=False, lance=True, shield=True, off=(), dark=(), es=2.2, warn='', **k):
-    O, K = skin(P, warn); Nn = normals(P, O); s.K = K; O['骑枪'] = O['骑枪'] + K['RwR'][:, 2] * P.get('ls', 0.); sk = gone(off) + ([] if lance else ['骑枪']) + ([] if shield else WIN); parts(s, O, Nn, at, mirror, sk, es, dark, **k); mv = lambda x: s.move(np.asarray(x, float)[None], at, mirror, **k)[0]; T = K['T']; s.tipw = mv(T['hnR'](np.array([[-.7476, -.3123, 4.38 + P.get('ls', 0.)]]))[0]); s.butt = mv(T['hnR'](np.array([[-.7476, -.3123, -.02 + P.get('ls', 0.)]]))[0]); s.kp = {q: mv(v) for q, v in K.items() if np.shape(v) == (3,)}
+    O, K = skin(P, warn); Nn = normals(P, O); s.K = K; O['骑枪'] = O['骑枪'] + K['RwR'][:, 2] * P.get('ls', 0.); sk = gone(off) + ([] if lance else ['骑枪']) + ([] if shield else WIN); parts(s, O, Nn, at, mirror, sk, es, dark, **k); mv = lambda x: s.move(np.asarray(x, float)[None], at, mirror, **k)[0]; T = K['T']; s.tipw = mv(T['wpR'](np.array([[-.7476, -.3123, 4.38 + P.get('ls', 0.)]]))[0]); s.butt = mv(T['wpR'](np.array([[-.7476, -.3123, -.02 + P.get('ls', 0.)]]))[0]); s.kp = {q: mv(v) for q, v in K.items() if np.shape(v) == (3,)}
     if shield: w = Win(K['手L'], P['sn'], P.get('su', (0, 0, 1))); Y = Rz(k.get('yaw', 0.)); w.G = Y @ w.G + np.asarray(at, float); w.R = Y @ w.R; w.n = Y @ w.n; assert not mirror; s.win = w
     return K
 def window(s, w, off=(), dark=(), es=2.2): parts(s, {n: w.at(M[f'V{IX[n]}']) for n in WIN}, {n: M[f'N{IX[n]}'] @ w.R.T for n in WIN}, (0, 0, 0), False, gone(off), es, dark); s.win = w

@@ -25,6 +25,9 @@ def ik(S, T, a, b, pole, warn=''):
         T = S + d / L * (a + b) * .999; d = T - S; L = np.linalg.norm(d)
     u = d / L; x = (a * a - b * b + L * L) / (2 * L); h = np.sqrt(max(a * a - x * x, 0)); p = np.asarray(pole, float); p = unit(p - u * (p @ u)); return S + u * x + p * h, T
 ss = lambda e0, e1, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - e0) / (e1 - e0), 0, 1))
+def wrist(R, c0, f, lim=(75, 40), keep=12):
+    """手绕着握住的那根杆转，让护手的开口对着小臂；还差的再歪一点手腕。R 手里东西的转动（杆是它的 z），c0 站着时手到肘的方向，f 现在手到肘的方向，lim 绕杆、歪腕各最多几度，keep 差这么多度就不管。"""
+    a = R[:, 2]; c = R @ c0; p, q = c - a * (a @ c), f - a * (a @ f); w = np.arctan2(a @ np.cross(p, q), p @ q) * min(1., np.linalg.norm(q) / .35); m = np.radians(lim[0]); R = ex(a * np.clip(w, -m, m)) @ R; v = rv(swing(R @ c0, f)); n = np.linalg.norm(v); return ex(v / max(n, 1e-9) * np.clip(n - np.radians(keep), 0, np.radians(lim[1]))) @ R
 def shield_R(n, up=(0, 0, 1)): n = unit(n); u = np.asarray(up, float); u = unit(u - n * (u @ n)); return np.stack([np.cross(-n, u), -n, u], 1)
 REST = dict(pel=(0, 0, 2.18), yaw=0, pit=0, rol=0, cy=None, cp=None, cr=0, hy=None, hp=0, RF=(-.05, -.36, .285, -8, 0), LF=(.05, .36, .285, 8, 0), RH=None, lance=(0, 0, 1), LH=None, sn=(1, 0, 0), su=(0, 0, 1), pr=(-.5, -.7, -.5), pl=(-.5, .6, -.6), kr=None, kl=None, drag=(0, 0, 0), free=False, ls=0.)
 def skin(P, warn='', out=0.):
@@ -37,7 +40,8 @@ def skin(P, warn='', out=0.):
         Ru = frame(el - Sp, n1) @ frame(E0 - S, n0).T; Rf = frame(g - el, n1) @ frame(G0 - E0, n0).T
         if s == 'R': Rw = swing(Rf @ [0, 0, 1], p['lance']) @ Rf
         else: Rw = shield_R(p['sn'], p['su']) if not p['free'] else swing(Rf @ [0, 0, 1], Rc @ [.35, .1, .93]) @ Rf
-        K['肩' + s], K['肘' + s], K['手' + s] = Sp, el, g; K['Rw' + s] = Rw; T['ua' + s] = lambda x, Sp=Sp, Ru=Ru, S=S: Sp + (x - S) @ Ru.T; T['fa' + s] = lambda x, el=el, Rf=Rf, E0=E0: el + (x - E0) @ Rf.T; T['hn' + s] = lambda x, g=g, Rw=Rw, G0=G0: g + (x - G0) @ Rw.T
+        Rg = wrist(Rw, unit(E0 - G0), unit(el - g), *(((0, 90), 30) if s == 'L' and p['free'] else ())); K['腕' + s] = np.degrees(np.arccos(np.clip(unit(Rg @ (E0 - G0)) @ unit(el - g), -1, 1)))
+        K['肩' + s], K['肘' + s], K['手' + s] = Sp, el, g; K['Rw' + s] = Rw; T['wp' + s] = lambda x, g=g, Rw=Rw, G0=G0: g + (x - G0) @ Rw.T; T['ua' + s] = lambda x, Sp=Sp, Ru=Ru, S=S: Sp + (x - S) @ Ru.T; T['fa' + s] = lambda x, el=el, Rf=Rf, E0=E0: el + (x - E0) @ Rf.T; T['hn' + s] = lambda x, g=g, Rg=Rg, G0=G0: g + (x - G0) @ Rg.T
         Hc = half(Ac, Ru, .55); T['sh' + s] = lambda x, Sp=Sp, Hc=Hc, S=S: Sp + (x - S) @ Hc.T; He = half(Ru, Rf); T['el' + s] = lambda x, el=el, He=He, E0=E0: el + (x - E0) @ He.T
         H0, K0, A0 = J['胯_' + s], J['膝_' + s], J['踝_' + s]; H1 = tp(H0); f = p[s + 'F']; A = np.array(f[:3], float); po = p['k' + s.lower()]; po = Rz(f[3] * .6 + p['yaw'] * .4) @ [1, 0, .1] if po is None else np.asarray(po, float); kn, A = ik(H1, A, np.linalg.norm(K0 - H0), np.linalg.norm(A0 - K0), po, warn + s + '脚'); n1 = np.cross(po, A - H1); n0 = np.array([1., 0, 0]); Rt = frame(kn - H1, n1) @ frame(K0 - H0, n0).T; Rs = frame(A - kn, n1) @ frame(A0 - K0, n0).T; Ro = E3(f[3], f[4]) @ B0; K['膝' + s], K['踝' + s] = kn, A
         T['th' + s] = lambda x, H1=H1, Rt=Rt, H0=H0: H1 + (x - H0) @ Rt.T; T['sn' + s] = lambda x, kn=kn, Rs=Rs, K0=K0: kn + (x - K0) @ Rs.T; T['ft' + s] = lambda x, A=A, Ro=Ro, A0=A0: A + (x - A0) @ Ro.T; Hk = half(Rt, Rs); T['kn' + s] = lambda x, kn=kn, Hk=Hk, K0=K0: kn + (x - K0) @ Hk.T
@@ -62,8 +66,8 @@ def skin(P, warn='', out=0.):
             else: O[n] = T['hn' + s](x)
         elif q == '头': O[n] = mix(tc(x), th(x), ss(3.30, 3.52, x[:, 2])) if n.startswith('里头') else th(x)
         elif q == '身子': O[n] = mix(tp(x), tc(x), ss(2.32, 2.66, x[:, 2])) if n.startswith('黑衬') else tp(x) if n.startswith(('胯甲', '腰')) else tc(x)
-        elif n == '骑枪': O[n] = T['hnR'](x) + unit(p['lance']) * p['ls']
-        elif q == '盾': O[n] = T['hnL'](x)
+        elif n == '骑枪': O[n] = T['wpR'](x) + unit(p['lance']) * p['ls']
+        elif q == '盾': O[n] = T['wpL'](x)
         elif n.startswith('胸花'): O[n] = tc(x)
         elif n.startswith('褶布'): O[n] = mix(tc(x), T['sh' + s](x), .75 * ss(.26, .62, np.abs(x[:, 0])))
         elif n == '头巾': O[n] = mix(tc(x), th(x), ss(3.18, 3.62, x[:, 2]))

@@ -65,7 +65,7 @@ def knight(t):
         (3.17, E(pel=(.38 + GO, 0, 1.72), yaw=-8, pit=17, cy=9, cp=21, hy=0, hp=6, RH=(.62 + GO, -.60, 2.00), lance=(.918, -.10, -.38), ls=.36)),
         (3.34, E(pel=(.44 + GO, 0, 1.70), cy=11, cp=22, RH=(.68 + GO, -.60, 1.98), lance=(.92, -.09, -.38), ls=.44)),
         (3.80, E(pel=(.22 + GO, 0, 1.86), yaw=-18, pit=11, cy=-16, cp=13, RH=(.20 + GO, -.66, 2.10), lance=(.96, .02, -.20), ls=.10))])
-    P = K(t); w, a = win(t); G = w.G - AT; free = lp([1.10, .20, 3.02], [.62, .60, 2.05], sm(1.30, 2.0, t)); hold = 1 - sm(T_REL, T_REL + .10, t) if t < 1.6 else sm(T_CATCH - .16, T_CATCH, t); P['LH'] = lp(free, G, hold); P['sn'], P['su'] = w.n, w.R[:, 2]; P['free'] = hold < .5; P['LF'], P['RF'] = foot(LF, t), foot(RF, t)
+    P = K(t); w, a = win(t); G = w.G - AT; free = PchipInterpolator([1.02, 1.30, 1.95, 2.46, 2.62], [(1.10, .20, 3.02), (1.02, .28, 2.92), (.46, .70, 2.34), (.26, .86, 2.66), (.60, .55, 2.72)], axis=0)(min(max(t, 1.02), 2.62)); hold = 1 - sm(T_REL, T_REL + .10, t) if t < 1.6 else sm(T_CATCH - .16, T_CATCH, t); P['LH'] = lp(free, G, hold); P['sn'], P['su'] = w.n, w.R[:, 2]; P['free'] = hold < .5; P['LF'], P['RF'] = foot(LF, t), foot(RF, t)
     v = np.mean([(K(t - q + .03)['pel'] - K(t - q - .03)['pel']) / .06 for q in (0, .04, .08, .12, .16)], 0); P['drag'] = np.array([-.32 - np.clip(v[0] * .16, -.75, .95), .08, .06 + np.clip(-v[2] * .12 + abs(v[0]) * .05, 0, .45)]); return P, w, a
 def clip(i0, i1, step=1):
     import k_boards as KB; from knight_rend import cast, shaft, glow, flip, lit; from comp import Comp, ring, dust, WHITE; from PIL import Image, ImageChops; import time

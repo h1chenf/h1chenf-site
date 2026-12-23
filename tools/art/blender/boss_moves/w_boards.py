@@ -1,5 +1,6 @@
 """双影五招的分镜。python w_boards.py [lo] W1a …"""
 import sys, numpy as np
+from scipy.interpolate import CubicSpline
 from twin_rend import *; from comp import *
 LO = 'lo' in sys.argv; W, H, SP = (560, 350, 10) if LO else (1120, 700, 40); Q = W / 1120
 def shoot(n, cx, wm, gy=.86, **parts):
@@ -51,7 +52,7 @@ def W2c():
     """这一格直接用会动的那段里的一张（先跑 anim_wtoss.py him、her）：他抓着她两只脚踝，把她整个人抡平。"""
     p = {}; f = 50; m, w = (dict(np.load(f'{B}pose/wtoss_{q}.npz')) for q in '男女'); t = int(f * 2.5); G = w['G']; tip = G[:, 0] + G[:, 1] * T.TIP
     def D(s): s.body('男', *T.skin('男', m['h'][f], m['R'][f])); s.body('女', *T.skin('女', w['h'][f], w['R'][f])); s.sword('女', *G[t]); s.hero('空落', (2.75, 0, 1.0)); p['h'] = s.last.copy()
-    s, o = shoot('W2c', -.35, 9.8, .84, 暗=D); c = base('W2c', s, '暗', ('暗',)); X = tip[t - 24:t + 1]; u = np.linspace(0, len(X) - 1, 140); X = np.stack([np.interp(u, np.arange(len(X)), X[:, k]) for k in range(3)], 1); k = X[:, 1] > -.2; cut = int(np.flatnonzero(~k)[0]) if (~k).any() else len(X)
+    s, o = shoot('W2c', -.35, 9.8, .84, 暗=D); c = base('W2c', s, '暗', ('暗',)); X = tip[t - 24:t + 1]; u = np.linspace(0, len(X) - 1, 140); X = CubicSpline(np.arange(len(X)), X)(u); k = X[:, 1] > -.2; cut = int(np.flatnonzero(~k)[0]) if (~k).any() else len(X)
     c.streak(s.px(X[:cut]), 7, 22 * Q, 2.6 * Q, a=.8, fade=(0, .5)); c.raw('W2c_暗'); c.streak(s.px(X[cut:]), 7, 26 * Q, 3. * Q, a=.95, fade=(.4, 1)); fin(c, 'W2c')
 def spiral(n, x0, rs, hero, dirn=1, pose='女贴地', gap=1.9, light='暗'):
     p = {}

@@ -1,5 +1,6 @@
 """一格分镜 = 人物在 Cycles 里透明底渲一张，再由 comp.py 叠到场地图上。镜头照游戏：离人 16 米、高 1.055 米、平视。"""
 import sys, os, numpy as np, where
+from PIL import Image
 sys.path.insert(0, where.HERE)
 import stage as S, bpy
 DIST, CZ = 16., 1.055
@@ -70,7 +71,11 @@ class Shot:
         """场灯全亮：头顶前上方一片冷白，窗子从背后勾边，左边台口一点油灯。"""
         c = s.cx; S.area((c - 4.5, -8, 8.5), (c, 0, 1.4), 1500 * key, 3.2, (.93, .96, 1.)); S.area((c + 3., 7.5, 6.5), (c, 0, 1.5), 1300 * rim, 4., (.72, .84, 1.)); S.area((c - 5.5, 5, 3.2), (c, 0, 1.6), 420 * rim, 2., (.80, .88, 1.))
         S.area((c + 6, -7, 2.4), (c, 0, 1.2), 260 * fill, 3., (1., .82, .62)); S.world((.30, .34, .40), .34 * amb)
-    def out(s, name): return S.render(B + 'raw/' + name + '.png')
+    def out(s, name):
+        """渲到 raw/名字.png。环境变量 REUSE=1：已经有同样大小的就不重渲，只改火、刀痕这些后期的时候用。"""
+        f = B + 'raw/' + name + '.png'
+        if not (os.environ.get('REUSE') and os.path.exists(f) and Image.open(f).size == (s.W, s.H)): S.render(f)
+        return f
 
 def vc(o, c):
     a = o.data.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT'); a.data.foreach_set('color', np.asarray(c, np.float32).ravel())
