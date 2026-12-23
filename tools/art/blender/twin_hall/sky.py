@@ -102,10 +102,20 @@ def under(cloud, P, down=9.0):
     V, Q, T, _ = cloud.arrays(); F = np.vstack([T, Q[:, [0, 1, 2]], Q[:, [0, 2, 3]]]).astype(np.int32); S = rs.EmbreeScene(); TriangleMesh(S, V.astype(np.float32), F); O = (P - [0, 0, down]).astype(np.float32); D = np.tile(np.float32([0, 0, 1]), (len(P), 1)); t = S.run(O, D.copy(), query='DISTANCE'); hit = t < down * 2; O2 = O.copy(); O2[:, 2] += np.where(hit, t, 0) + .02; t2 = S.run(O2, D.copy(), query='DISTANCE'); return np.where(hit, O[:, 2] + t, np.nan), np.where(hit, np.minimum(t2, 9), 0)
 
 
-def grow(cloud, L, seed):
-    """在云的底面上长冰棱。L：[(x, y, 大概多高, 多长, 多粗)...]。云太薄、找不着云的不长。"""
-    L = np.array(L, float); z, thick = under(cloud, L[:, :3]); g = M()
-    for i in np.flatnonzero(np.isfinite(z) & (thick > .50)): x, y, _, l, r = L[i]; g.put(icicle((x, y, z[i] + min(r * 1.5 + .25, thick[i] * .8)), l, r, seed + i))
+def bare(cloud, P):
+    """从镜头看过去，P 背后不是云的：正中、滑到两头三个位置里至少两个都是。"""
+    from embreex import rtcore_scene as rs
+    from embreex.mesh_construction import TriangleMesh
+    V, Q, T, _ = cloud.arrays(); S = rs.EmbreeScene(); TriangleMesh(S, V.astype(np.float32), np.vstack([T, Q[:, [0, 1, 2]], Q[:, [0, 2, 3]]]).astype(np.int32)); n = 0
+    for dx in (-p.PAN, 0, p.PAN): d = P - p.CAM - [dx, 0, 0]; d /= np.linalg.norm(d, axis=1)[:, None]; n = n + (S.run((P + d * .3).astype(np.float32), d.astype(np.float32), query='DISTANCE') > 80)
+    return n >= 2
+
+
+def grow(cloud, L, seed, clear=False):
+    """在云的底面上长冰棱。L：[(x, y, 大概多高, 多长, 多粗)...]。云太薄、找不着云的不长。clear：背后还是云的也不长，白冰棱衬着灰云，像几根爪子悬在半空。"""
+    L = np.array(L, float); z, thick = under(cloud, L[:, :3]); g = M(); ok = np.isfinite(z) & (thick > .50)
+    if clear: i = np.flatnonzero(ok); ok[i] = bare(cloud, np.c_[L[i, :2], z[i] - L[i, 3] * .75])
+    for i in np.flatnonzero(ok): x, y, _, l, r = L[i]; g.put(icicle((x, y, z[i] + min(r * 1.5 + .25, thick[i] * .8)), l, r, seed + i))
     return g
 
 
@@ -117,7 +127,7 @@ def fringe(cloud):
         if r.random() > .35 + .65 * ss(.30, .7, w): continue
         b = 24.2 + r.normal(0, .6); l = r.uniform(2.0, 5.6) * long * (1 + .8 * (r.random() < .12)); R = .050 * l ** .75 + .04; z = float(low(np.array(a)))
         for j in range(int(r.integers(2, 6))): e = r.normal(0, .42 + .22 * R, 2); m = r.uniform(.35, 1.0); L.append((b * math.sin(a) + e[0], p.YC + .6 + b * math.cos(a) + e[1], z, l * m, R * (.55 + .45 * m)))
-    return grow(cloud, L, 1000)
+    return grow(cloud, L, 1000, True)
 
 
 def hangers(cloud):
