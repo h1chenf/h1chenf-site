@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>隐藏 BOSS 模型</title>
+<meta name="claude:search" content="可以转着看的三维角色模型：一个披着白瓷碎壳的人，壳上全是裂纹和黑线缝的针脚。拖动转身，拉滑杆把 49 块壳拆开，点一块壳看名字、大小和面数，也能单独拿出来看。角色模型查看器、拆解图。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+/* 底色取中间灰：白瓷在上面是亮的，壳底下的黑影在上面是黑的，两头都看得清 */
+:root{color-scheme:dark;--bg:#8b8986;--deep:#1b1a19;--ink:#f4f1ea;--soft:#cfcac0;--line:#4a4744;--pick:#d8a24a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;display:grid;grid-template-rows:minmax(0,1fr) auto;overflow:hidden}
+#stage{position:relative;overflow:hidden;background:radial-gradient(120% 90% at 50% 38%,#a5a29e 0,#8b8986 46%,#5f5d5a 100%)}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+header{position:absolute;left:16px;top:12px;right:16px;pointer-events:none;color:#161514}
+h1{margin:0;font-size:clamp(20px,3.4vw,32px);line-height:1.1;font-weight:700}
+header p{margin:4px 0 0;font-size:14px;color:#2b2927}
+#card{position:absolute;left:16px;bottom:14px;max-width:min(320px,calc(100% - 32px));background:var(--deep);padding:12px 14px;border-radius:4px}
+#card h2{margin:0;font-size:20px;line-height:1.2}
+#card p{margin:4px 0 10px;font-size:14px;color:var(--soft)}
+#card div{display:flex;gap:8px;flex-wrap:wrap}
+#wait{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#161514;font-size:17px;padding:24px;pointer-events:none}
+#panel{background:var(--deep);padding:12px 16px 14px;display:grid;grid-template-columns:minmax(0,1.4fr) auto auto minmax(150px,.8fr);gap:12px 18px;align-items:center}
+label{display:flex;align-items:center;gap:12px;white-space:nowrap}
+input[type=range]{flex:1;width:100%;height:44px;margin:0;accent-color:var(--pick);background:none}
+.row{display:flex;gap:6px}
+button,select{font:inherit;min-height:44px;padding:0 14px;color:var(--ink);background:#2f2d2b;border:1px solid var(--line);border-radius:4px;cursor:pointer}
+button:hover,select:hover{background:#3b3835}
+button[aria-pressed=true]{background:var(--ink);color:var(--deep);border-color:var(--ink)}
+:focus-visible{outline:3px solid var(--pick);outline-offset:2px}
+select{width:100%}
+[hidden]{display:none!important}
+@media(max-width:820px){#panel{grid-template-columns:minmax(0,1fr) auto;gap:8px 10px;padding:8px 12px 12px}#panel label{grid-column:1/-1}#panel .views{order:3}#pick{grid-column:1/-1;order:4}button{padding:0 11px}}
+</style>
+<script>addEventListener('error', () => { const w = document.getElementById('wait'); if (w && !document.body.dataset.ready) w.textContent = '这里打不开三维画面。换个浏览器，或者看讨论串里的图。'; }, true);</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/addons/"}}</script>
+</head>
+<body>
+<div id="stage">
+  <canvas id="view" aria-label="隐藏 BOSS 的三维模型，拖动可以转"></canvas>
+  <header><h1>隐藏 BOSS：满壳的自己</h1><p>拖动转身，两指或滚轮放大，点一块壳看它是哪块</p></header>
+  <div id="wait" role="status">正在载入模型</div>
+  <section id="card" hidden aria-live="polite">
+    <h2 id="name"></h2><p id="info"></p>
+    <div><button id="only" aria-pressed="false">只看这块</button><button id="close">放回去</button></div>
+  </section>
+</div>
+<div id="panel">
+  <label for="open">拆开<input type="range" id="open" min="0" max="100" value="0"></label>
+  <div class="row views"><button data-y="0">正面</button><button data-y="90">侧面</button><button data-y="180">背面</button></div>
+  <button id="bare" aria-pressed="false">把壳脱光</button>
+  <select id="pick" aria-label="挑一块壳"><option value="">挑一块壳</option></select>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+
+const $ = id => document.getElementById(id), stage = $('stage'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const say = t => { $('wait').hidden = !t; $('wait').textContent = t || ''; };
+const PARTS = ['头', '领披', '长衣', '左臂', '右臂', '腿', '身子'], LABEL = {领披: '领子和披风', 身子: '脖子和壳底下'};
+const UNDER = new Set(['黑影身子', '战裤']);      // 不算壳
+
+let draw = () => {};
+try {
+  const gl = new THREE.WebGLRenderer({canvas: $('view'), antialias: true, alpha: true});
+  gl.setPixelRatio(Math.min(devicePixelRatio, 2)); gl.toneMapping = THREE.NoToneMapping;
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1, .05, 60), orbit = new OrbitControls(cam, gl.domElement);
+  scene.environment = new THREE.PMREMGenerator(gl).fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .5;
+  const key = new THREE.DirectionalLight(0xffffff, 1.35), back = new THREE.DirectionalLight(0xffffff, .5); key.position.set(-1.6, 3.2, 3); back.position.set(2, 2, -3); scene.add(key, back);
+  orbit.enableDamping = !calm; orbit.minDistance = .15; orbit.maxDistance = 12; orbit.enablePan = true;
+
+  let asked = 0; draw = () => { if (!asked) asked = requestAnimationFrame(tick); };
+  const goal = {pos: null, at: null}, list = [], byId = new Map(), shards = new Map(), mats = new Set(); let open = 0, want = 0, chosen = null, alone = false, bare = false;
+  function tick() {
+    asked = 0; let busy = false;
+    if (Math.abs(want-open) > .001) { open = calm ? want : open+(want-open)*.18; busy = true; } else open = want;
+    if (goal.pos) { const k = calm ? 1 : .16; cam.position.lerp(goal.pos, k); orbit.target.lerp(goal.at, k); if (cam.position.distanceTo(goal.pos) < .004) goal.pos = null; busy = true; }
+    for (const p of list) p.node.position.copy(p.home).addScaledVector(p.fly, open);
+    for (const m of mats) m.aoMapIntensity = alone ? .2 : 1-.75*open;      // 贴图里压着邻片的影子，拆开了就淡掉
+    show(); if (orbit.update()) busy = true; gl.render(scene, cam); if (busy) draw();
+  }
+  function show() {
+    const s = shards.get(chosen); for (const x of shards.values()) x.visible = x === s;
+    for (const p of list) p.node.visible = !s && (alone && chosen ? p.id === chosen : !(bare && !UNDER.has(p.name)) && !(p.thread && open > .02));
+  }
+  function size() { const w = stage.clientWidth, h = stage.clientHeight; gl.setSize(w, h, false); cam.aspect = w/h; cam.updateProjectionMatrix(); draw(); }
+  const sizer = new ResizeObserver(size); sizer.observe(stage);
+  orbit.addEventListener('change', draw); orbit.addEventListener('start', () => { goal.pos = null; });
+
+  const far = (w, h) => Math.max(h, w/cam.aspect)/2/Math.tan(cam.fov*Math.PI/360)*1.12;
+  function look(yaw, at = new THREE.Vector3(0, .95, 0), d = far(1.5+open*.8, 2.05+open*.25)) { const a = yaw*Math.PI/180; goal.at = at; goal.pos = new THREE.Vector3(Math.sin(a)*d, at.y+d*.07, Math.cos(a)*d); goal.pos.x += at.x; goal.pos.z += at.z; draw(); }
+  function aim(node) { const b = new THREE.Box3().setFromObject(node), c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()), r = Math.max(.12, Math.hypot(s.x, s.y, s.z)); const v = cam.position.clone().sub(orbit.target).normalize(); goal.at = c; goal.pos = c.clone().addScaledVector(v, far(r, r)); draw(); }
+
+  const tint = new THREE.Color(0xd8a24a), glow = m => { const c = Object.assign(m.clone(), {emissive: tint, emissiveIntensity: .28}); mats.add(c); return c; };
+  function paint() { for (const p of list) for (const m of p.meshes) { m.material = p.id === chosen && !alone ? (m.userData.lit ||= glow(m.userData.plain)) : m.userData.plain; } }
+  function choose(id) {
+    chosen = id || null; if (!chosen) alone = false; const p = byId.get(chosen), s = shards.get(chosen); $('card').hidden = !chosen; $('pick').value = chosen || '';
+    if (p) { $('name').textContent = p.name; $('info').textContent = `${LABEL[p.part] || p.part}，高 ${Math.round(p.size[2]*100)} 厘米，宽 ${Math.round(p.size[0]*100)} 厘米，${p.tris} 个面`; }
+    if (s) { $('name').textContent = s.userData.name; $('info').textContent = `飞出去的碎壳，${s.userData.tris} 个面`; }
+    $('only').hidden = !!s; $('only').setAttribute('aria-pressed', alone); paint(); if (s) aim(s); else if (p && alone) aim(p.node); draw();
+  }
+  $('only').onclick = () => { alone = !alone; const p = byId.get(chosen); if (p) { choose(chosen); if (!alone) look(yawNow()); } };
+  $('close').onclick = () => { const was = alone || shards.has(chosen); choose(null); if (was) look(yawNow()); };
+  $('open').oninput = e => { want = e.target.value/100; if (alone) { alone = false; choose(chosen); } if (bare && want) toggle(false); draw(); };
+  $('open').onchange = () => { if (!alone && !shards.has(chosen)) { const o = open; open = want; look(yawNow()); open = o; } };
+  const yawNow = () => { const v = cam.position.clone().sub(orbit.target); return Math.atan2(v.x, v.z)*180/Math.PI; };
+  function toggle(v) { bare = v; $('bare').setAttribute('aria-pressed', v); $('bare').textContent = v ? '把壳穿回去' : '把壳脱光'; draw(); }
+  $('bare').onclick = () => { if (chosen) choose(null); toggle(!bare); };
+  for (const b of document.querySelectorAll('[data-y]')) b.onclick = () => { if (shards.has(chosen)) choose(null); look(+b.dataset.y); };
+  $('pick').onchange = async e => { const v = e.target.value; if (v.startsWith('shard')) await shard(v); if (bare) toggle(false); choose(v); };
+
+  // 点到哪块：手指没怎么动才算点
+  let down = null; const ray = new THREE.Raycaster();
+  gl.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
+  gl.domElement.addEventListener('pointerup', e => {
+    if (!down || Math.hypot(e.clientX-down[0], e.clientY-down[1]) > 6 || alone || shards.has(chosen)) return;
+    const r = gl.domElement.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1, 1-(e.clientY-r.top)/r.height*2), cam);
+    const hit = ray.intersectObjects(list.filter(p => p.node.visible && !p.thread).flatMap(p => p.meshes), false)[0]; choose(hit ? hit.object.userData.id : null);
+  });
+
+  async function bytes(url, note) {
+    const r = await fetch(url); if (!r.ok) throw new Error(url); const rd = r.body.getReader(), got = []; let n = 0;
+    for (;;) { const {done, value} = await rd.read(); if (done) break; got.push(value); n += value.length; if (note) say(`正在载入模型，${(n/1e6).toFixed(1)} MB`); }
+    const a = new Uint8Array(n); let o = 0; for (const g of got) { a.set(g, o); o += g.length; } return a.buffer;
+  }
+  const load = b => new GLTFLoader().parseAsync(b, ''), sharp = m => { for (const t of [m.map, m.normalMap, m.roughnessMap]) if (t) t.anisotropy = 8; };
+  let D;
+  async function shard(id) {
+    if (shards.has(id)) return; const s = D.shards.find(x => x.file === id+'.glb'); say('正在载入碎壳'); const g = (await load(await bytes(s.file))).scene; let n = 0;
+    g.traverse(o => { if (o.isMesh) { n += o.geometry.index.count/3; sharp(o.material); } }); g.userData = {name: s.name, tris: n}; g.position.set(0, .95, 0); g.visible = false; scene.add(g); shards.set(id, g); say('');
+  }
+  D = await (await fetch('parts.json')).json();
+  const g = (await load(await bytes('body.glb', true))).scene; scene.add(g); g.updateMatrixWorld(true);
+  for (const p of D.parts) {
+    const node = g.getObjectByName(p.id); if (!node) continue; const meshes = []; node.traverse(o => { if (o.isMesh) { o.userData.id = p.id; o.userData.plain = o.material; mats.add(o.material); sharp(o.material); meshes.push(o); } });
+    const q = {...p, node, meshes, home: node.position.clone(), fly: new THREE.Vector3(...p.fly), thread: p.part === '缝线'}; list.push(q); byId.set(p.id, q);
+  }
+  for (const k of PARTS) {
+    const L = list.filter(p => p.part === k); if (!L.length) continue; const o = document.createElement('optgroup'); o.label = LABEL[k] || k;
+    for (const p of L) o.append(new Option(p.name, p.id)); $('pick').append(o);
+  }
+  const o = document.createElement('optgroup'); o.label = '飞出去的三块碎壳'; for (const s of D.shards) o.append(new Option(s.name, s.file.slice(0, -4))); $('pick').append(o);
+  size(); look(-24); cam.position.copy(goal.pos); orbit.target.copy(goal.at); goal.pos = null; say(''); draw(); document.body.dataset.ready = '1';
+} catch (e) { console.error(e); say('这里打不开三维画面。换个浏览器，或者看讨论串里的图。'); }
+</script>
+</body>
+</html>

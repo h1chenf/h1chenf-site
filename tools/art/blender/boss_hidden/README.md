@@ -13,7 +13,7 @@ cd tools/art/blender/boss_hidden
 ./run.sh 输出目录            # 从头跑：整身 .glb 和 .blend，约 5 分钟
 ./run.sh 输出目录 色         # 壳的形状没动，只重新上色，约 3 分钟
 ./run.sh 输出目录 图         # 只重新拼贴图、导出
-./single.sh 输出目录         # 每块壳单独一个 .glb、单独一套贴图，再加三块碎壳
+./single.sh 输出目录         # 每块壳单独一个 .glb、单独一套贴图（战裤和底下的黑身子也各一个），再加三块碎壳
 ../../.venv/bin/python check.py 输出目录      # 读回来查：里外朝反的面、尺寸、贴图、拼回去差多少
 ../../.venv/bin/python show.py 三面 输出目录   # 出对照图；另有 拆开、总表、碎壳
 ```
@@ -27,7 +27,7 @@ cd tools/art/blender/boss_hidden
 | `pieces.py`、`lines_coat.py`、`stitch.py` | 每块壳怎么切、哪儿有褶、每一针缝在哪 |
 | `shell.py`、`flat.py` | 把一块面摊平、切出形状，给上厚度、断口和里面 |
 | `wraps.py` | 缠带：一条条布带一圈圈压着绕 |
-| `solid.py`、`blob.py` | 手套、靴子、底下的黑身子、战裤 |
+| `solid.py`、`blob.py` | 手套、靴子、战裤；壳底下的黑身子是完整的一个人，壳脱光了也能看 |
 | `thread.py` | 把每一针做成真的线 |
 | `scene.py` | 各个方向看过去谁挡着谁；裂纹离每个点多远 |
 | `paint.py`、`noise.py`、`raster.py` | 上色、法线、粗糙、裂纹遮罩 |
@@ -35,6 +35,7 @@ cd tools/art/blender/boss_hidden
 | `shard.py` | 三块碎壳，瓷面直接取自单图（去掉光影） |
 | `shot.py`、`show.py`、`look.py` | 出图看样 |
 | `check.py` | 成品自检 |
+| `web.py`、`web/index.html` | 网页上转着看、拆开看、一块一块点着看：`python web.py 成品目录 输出目录`，把输出目录整个发出去就行 |
 
 ## 约定
 

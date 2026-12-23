@@ -6,9 +6,12 @@ import bpy
 from export import M
 from mathutils import Vector, Matrix
 YAW = dict(front=0, side=90, back=180, right=-90)
-def open_glb(fn):
+def open_glb(fns):
+    """读一个或一串 .glb 进空场景；返回的物体按文件的先后排。"""
     import bpy
-    bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=fn); return bpy, bpy.context.scene, [o for o in bpy.context.scene.objects if o.type == 'MESH']
+    bpy.ops.wm.read_factory_settings(use_empty=True); obs = []
+    for fn in [fns] if isinstance(fns, str) else fns: a = set(bpy.context.scene.objects); bpy.ops.import_scene.gltf(filepath=fn); obs += [o for o in bpy.context.scene.objects if o.type == 'MESH' and o not in a]
+    return bpy, bpy.context.scene, obs
 def ao_nodes(bpy, k=.55):
     """遮挡贴图只轻轻乘一点在底色上（Cycles 自己会算遮挡，乘满会压两遍）。"""
     for m in bpy.data.materials:

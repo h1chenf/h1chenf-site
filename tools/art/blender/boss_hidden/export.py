@@ -49,5 +49,5 @@ def singles(out, names):
 if __name__ == '__main__':
     t = time.time()
     if sys.argv[1] == '整身': whole(sys.argv[2].rstrip('/'))
-    else: singles(sys.argv[2].rstrip('/'), sys.argv[3:] or [n for n in scene.names() if n != '黑影身子'])
+    else: singles(sys.argv[2].rstrip('/'), sys.argv[3:] or scene.names())
     print(f'{time.time()-t:.0f}s')

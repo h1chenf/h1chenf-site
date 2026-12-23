@@ -1,9 +1,9 @@
 #!/bin/bash
-# 每块壳单独一个 .glb、单独一套贴图；再加三块碎壳。用法：./single.sh 输出目录 [壳 碎]
+# 每块壳单独一个 .glb、单独一套贴图（战裤和壳底下的黑影身子也各一个）；再加三块碎壳。用法：./single.sh 输出目录 [壳 碎]
 set -eo pipefail; cd "$(dirname "$0")"; P=${PY:-../../.venv/bin/python}; O=${1:?输出目录}; W=${2:-壳碎}; R=${HB_SHARD:-/home/user/work/hb/shard}
 one() { $P - "$1" <<'PY'
 import sys, scene
-n = [x for x in scene.names() if x != '黑影身子']; k = int(sys.argv[1]); print('\n'.join(n[k::4]))
+n = scene.names(); k = int(sys.argv[1]); print('\n'.join(n[k::4]))
 PY
 }
 run() { if grep -q '!!' "$1"; then cat "$1"; exit 1; fi; tail -${2:-1} "$1"; }

@@ -23,8 +23,8 @@ class Blob:
     def chain(s, P, R, k=3.):
         for i in range(len(P)-1): s.seg(P[i], R[i], P[i+1], R[i+1], k)
         return s
-    def field(s, h, pad=6.):
-        C = np.array(s.C, float); lo = np.minimum((C[:, :3]-C[:, 3:4]/C[:, 9:12]).min(0), (C[:, 4:7]-C[:, 7:8]/C[:, 9:12]).min(0))-pad; hi = np.maximum((C[:, :3]+C[:, 3:4]/C[:, 9:12]).max(0), (C[:, 4:7]+C[:, 7:8]/C[:, 9:12]).max(0))+pad; ax = [np.arange(lo[i], hi[i]+h, h) for i in range(3)]; O = np.empty([len(a) for a in ax], np.float32); _cones(*ax, C, O); return O, lo, h
+    def field(s, h, pad=6., box=None):
+        C = np.array(s.C, float); lo = np.minimum((C[:, :3]-C[:, 3:4]/C[:, 9:12]).min(0), (C[:, 4:7]-C[:, 7:8]/C[:, 9:12]).min(0))-pad; hi = np.maximum((C[:, :3]+C[:, 3:4]/C[:, 9:12]).max(0), (C[:, 4:7]+C[:, 7:8]/C[:, 9:12]).max(0))+pad; lo, hi = (lo, hi) if box is None else np.array(box, float); ax = [np.arange(lo[i], hi[i]+h, h) for i in range(3)]; O = np.empty([len(a) for a in ax], np.float32); _cones(*ax, C, O); return O, lo, h
 def iso(fld, level=0.): O, lo, h = fld; V, F, _, _ = marching_cubes(np.pad(O, 1, constant_values=50.), level); return (V-1)*h+lo, F[:, ::-1].astype(np.int64) if vol(V, F) < 0 else F.astype(np.int64)
 def vol(V, F): a, b, c = V[F[:, 0]], V[F[:, 1]], V[F[:, 2]]; return np.einsum('ij,ij->i', a, np.cross(b, c)).sum()/6
 def man(V, F):
@@ -50,7 +50,7 @@ def smooth(V, F, it=5, lam=.5, w=None):
 # ---------- 手 ----------
 def P(X, Y, y): return np.array([X, Y, 738.-y], float)
 FING = [((163, -36.5, 377), (15, 11, 9), (2, 20, 38), (4.7, 4.5, 4.1, 3.3)), ((166, -26, 377.5), (17, 12, 9.5), (3, 20, 36), (4.9, 4.7, 4.3, 3.5)), ((166, -15, 377), (16, 11.5, 9), (5, 26, 44), (4.6, 4.4, 4., 3.2)), ((163, -5, 375.5), (12.5, 9, 7.5), (8, 32, 52), (4., 3.8, 3.4, 2.8))]
-THUMB = [(149, -22, 351), (143, -30, 362), (140.6, -33.5, 374.5), (141.2, -34.5, 386.5)]
+THUMB = [(145, -20.5, 350), (142.4, -29.5, 361.5), (140.6, -33.5, 374.5), (141.2, -34.5, 386.5)]
 def hand(grow=0.):
     """他的左手；右手镜过去。返回隐式体和每根手指的关节点（绑骨、画缠痕都用）。"""
     B = Blob(); J = []
@@ -59,7 +59,7 @@ def hand(grow=0.):
         for l, a in zip(ls, an): a = np.radians(a); p.append(p[-1]+np.array([-np.sin(a)*l, 0, -np.cos(a)*l]))
         J.append(np.array(p)); B.seg(P(*w), 7.4+grow, p[0]+[-.8, 0, 1.], 6.1+grow, 5.)
         for i in range(3): B.seg(p[i], rr[i]+grow, p[i+1], rr[i+1]+grow, 1.6)
-    T = np.array([P(*q) for q in THUMB]); J.append(T); B.chain(T, [7.+grow, 6.3+grow, 5.3+grow, 4.3+grow], 2.6); B.seg(P(152, -16, 354), 7+grow, P(158, -20, 371), 6.5+grow, 6.); B.seg(P(151, -5, 354), 6.6+grow, P(157, -7, 369), 6.2+grow, 5.); B.seg(P(150.5, -8.5, 334), 11.4+grow, P(152.5, -13, 349), 10.4+grow, 5., (1., .80, 1.)); return B, J
+    T = np.array([P(*q) for q in THUMB]); J.append(T); B.chain(T, [8.2+grow, 6.9+grow, 5.5+grow, 4.4+grow], 2.6); B.seg(P(152, -16, 354), 7+grow, P(158, -20, 371), 6.5+grow, 6.); B.seg(P(151, -5, 354), 6.6+grow, P(157, -7, 369), 6.2+grow, 5.); B.seg(P(150.5, -8.2, 334), 11.4+grow, P(151., -8.8, 341.5), 12.3+grow, 5., (1., .86, 1.)); B.seg(P(151., -8.8, 341.5), 12.3+grow, P(151.6, -11.4, 350), 12.4+grow, 5., (1., .88, 1.)); return B, J
 def mirror_hand(V): V = np.array(V, float); V[..., 0] = -V[..., 0]+6.5; return V
 # ---------- 靴 ----------
 FOOT = [(0, 17, 17), (5, 18.5, 18), (11.5, 21, 20), (20, 23.3, 23), (28, 24, 28), (36, 23.3, 34), (43, 22.2, 39), (50, 21, 43.5), (60, 19.6, 47), (75, 19, 49), (88, 19.2, 46), (98, 19.2, 40), (108, 19., 35)]      # 离脚尖多远 半宽 高
@@ -73,13 +73,13 @@ def foot_local(P, right):
     """世界坐标 → (离脚尖多远 f, 横向 s（正 = 往外侧）, 高 z)。"""
     T, d = foot_frame(right); x, y = P[..., 0]-T[0], P[..., 1]-T[1]; s = -x*d[1]+y*d[0]; return x*d[0]+y*d[1], (s if right else -s), P[..., 2]
 def foot_world(f, s, z, right): T, d = foot_frame(right); s = s if right else -s; return np.stack([T[0]+f*d[0]-s*d[1], T[1]+f*d[1]+s*d[0], z+0*f], -1)
-def boot_upper(right, grow=0., h=.7, top=58., ank=None):
-    """靴面（不带底）：楦形截面上圆下直，到脚踝并进靴筒。"""
+def boot_upper(right, grow=0., h=.7, top=58., ank=None, floor=0.):
+    """靴面（不带底）：楦形截面上圆下直，到脚踝并进靴筒。floor：底面往下放多少（内腔放低一点，掏出来底下就是敞开的）。"""
     T, d = foot_frame(right); K = form.CALF_R if right else form.CALF_L; lo = np.array([min(T[0], -100. if right else 40)-40, -78, -4.]); hi = np.array([max(T[0], 100. if not right else -40)+40, 62, top+3]); X, Y, Z = [np.arange(lo[i], hi[i], h) for i in range(3)]; x, y, z = np.meshgrid(X, Y, Z, indexing='ij'); f, s, _ = foot_local(np.stack([x, y, z], -1), right); fg = np.clip(f, 0, 107.5)
     w, H = foot_wh(fg); w = np.maximum(w+grow, .3); H = H+grow
     r = np.sqrt((np.abs(s)/w)**2.5+(np.clip(z-6, 0, None)/np.maximum(H-6, 1))**2.4); A = (r-1)*np.minimum(np.maximum(w, 1), 20)*.8; A = np.maximum(A, np.maximum(-f-grow, f-FLEN-grow))
     c = form.key(K, np.linspace(676, 696, 60)); yy = 738-np.clip(z, 42, 62); X0, hx, Y0, hy = [np.interp(yy, np.linspace(676, 696, 60), c[:, i]) for i in range(4)]; hx, hy = (hx, hy) if ank is None else (ank[0]+1.6-grow+0*hx, ank[1]+1.6-grow+0*hy); t = np.clip((46-z)/40, 0, 1); hyk = hy+6*t**1.5; Y0k = Y0+7*t**1.2; ts = t*t*(3-2*t); hxk = hx-1.6-(hx-15)*ts; S = (np.sqrt(((x-X0)/(hxk+grow))**2+((y-Y0k)/(hyk-1.6+grow))**2)-1)*20; S = np.maximum(S, 14-z); k = 13.; u = np.clip(k-np.abs(A-S), 0, None)/k; U = np.minimum(A, S)-u**3*k/6
-    return (np.maximum(U, np.maximum(z-top, sole_top(f)-1.6-z)).astype(np.float32), lo, h)
+    return (np.maximum(U, np.maximum(z-top, sole_top(f)-1.6-floor-z)).astype(np.float32), lo, h)
 def prism(G):
     """一串截面多边形（ni 层 × nj 点，点一一对应）→ 闭合网格；两头按多边形剖分，凹的也行。"""
     import triangle as tr
@@ -90,11 +90,11 @@ def prism(G):
 def sole_mesh(right, seed=0):
     """靴底：前掌一整片、足弓抬起、后跟一块；边是磕过的。"""
     import triangle as tr, noise
-    F_ = np.linspace(-.7, FLEN+.8, 500); x = (F_+.7)/(FLEN+1.5)*FLEN; w = foot_wh(x)[0]; w = w+.5*np.clip(w/6, 0, 1); w *= 1-.10*np.exp(-((F_-68)/13)**2); O = np.vstack([np.stack([F_, w], 1), np.stack([F_, -w], 1)[::-1][1:-1]]); O = form.spline(O[::3], 104, closed=True)
-    n = np.roll(O, -1, 0)-np.roll(O, 1, 0); n = np.stack([n[:, 1], -n[:, 0]], 1)/np.hypot(*n.T)[:, None]; n *= np.sign((n*(O-[54, 0])).sum()); bot = lambda f: np.interp(f, [-2, 0, 5, 50, 60, 70, 80, 120], [2.2, 1.2, 0, 0, 1.5, 6.2, 9., 9.5]); top = sole_top
+    F_ = np.linspace(-.7, FLEN+.8, 500); x = (F_+.7)/(FLEN+1.5)*FLEN; w = foot_wh(x)[0]; w = w+.7*np.clip(w/6, 0, 1); w *= 1-.10*np.exp(-((F_-68)/13)**2); O = np.vstack([np.stack([F_, w], 1), np.stack([F_, -w], 1)[::-1][1:-1]]); O = form.spline(O[::3], 104, closed=True)
+    n = np.roll(O, -1, 0)-np.roll(O, 1, 0); n = np.stack([n[:, 1], -n[:, 0]], 1)/np.hypot(*n.T)[:, None]; n *= np.sign((n*(O-[54, 0])).sum()); bot = lambda f: np.interp(f, [-2, 0, 5, 11, 18, 50, 60, 70, 80, 120], [3.6, 2.7, 1.2, .35, 0, 0, 1.5, 6.2, 9., 9.5]); top = sole_top
     def ring(ins, z): return foot_world(O[:, 0]-n[:, 0]*ins, O[:, 1]-n[:, 1]*ins, z, right)
     j = lambda k: noise.fbm(O[:, 0].astype(np.float32), (O[:, 1]+k*31).astype(np.float32), 7., seed+k, 3, .6)
-    f = O[:, 0]; R = [ring(5., bot(f)+.0), ring(1.5, bot(f)), ring(.3+.25*j(1), bot(f)+1.1), ring(.35*j(2)-.1, bot(f)+.42*(top(f)-bot(f))), ring(.45+.3*j(3), bot(f)+.52*(top(f)-bot(f))), ring(.2*j(4), bot(f)+.62*(top(f)-bot(f))), ring(.1+.25*j(5), top(f)-1.), ring(1.2, top(f)), ring(6., top(f)+.2)]; A = np.stack(R)
+    f = O[:, 0]; H = top(f)-bot(f); R = [ring(6., bot(f)), ring(2.5, bot(f)+.12*H*(H < 5)+.1), ring(1.05+.25*j(1), bot(f)+.14*H), ring(.3+.3*j(2), bot(f)+.36*H), ring(.3*j(3), bot(f)+.56*H), ring(.15+.3*j(4), bot(f)+.74*H), ring(.8+.35*j(5), top(f)-.9+.4*j(6)), ring(2.2, top(f)-.1+.25*j(6)), ring(6., top(f)+.2)]; A = np.stack(R)
     k = (F_ > 83.5)*1.; h0, h1 = 84., 108.6; P = O[(O[:, 0] > h0)]; P = P[np.argsort(np.arctan2(P[:, 1], P[:, 0]-h0+1))]; P = np.vstack([P, [[h0, y] for y in np.linspace(P[-1, 1], P[0, 1], 14)[1:-1]]]); cc = P.mean(0); 
-    def r2(sc, z, s_): jj = noise.fbm(P[:, 0].astype(np.float32), (P[:, 1]+s_*17).astype(np.float32), 6., seed+20+s_, 3, .6); o = cc+(P-cc)*sc[:, None] if np.ndim(sc) else cc+(P-cc)*(sc+.012*jj)[:, None]; return foot_world(o[:, 0], o[:, 1], z+0*o[:, 0], right)
-    B = np.stack([r2(.93, 0., 0), r2(.985, 1., 1), r2(.99, 4.2, 2), r2(.965, 5., 3), r2(.99, 5.8, 4), r2(.985, 10.5, 5)]); return man(*prism(A))+man(*prism(B))
+    def r2(sc, z, s_, am=.016): jj = noise.fbm(P[:, 0].astype(np.float32), (P[:, 1]+s_*17).astype(np.float32), 5., seed+20+s_, 3, .6); o = cc+(P-cc)*(sc+am*jj)[:, None]; return foot_world(o[:, 0], o[:, 1], z+0*o[:, 0], right)
+    nick = 1.5*np.clip(noise.fbm(P[:, 0].astype(np.float32), P[:, 1].astype(np.float32), 3.6, seed+40, 3, .6)-.15, 0, 1); B = np.stack([r2(.86, 0., 0), r2(.945, .25+.5*nick, 1), r2(.982, 1.2+nick, 2, .02), r2(.995, 2.6+nick, 3), r2(.99, 4.4, 4), r2(.965, 5.1, 5), r2(.99, 5.9, 6), r2(.985, 10.5, 7)]); return man(*prism(A))+man(*prism(B))
