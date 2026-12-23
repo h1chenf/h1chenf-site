@@ -217,10 +217,13 @@ try {
   const POS = cut(Int16Array, 0, D.verts*4), NOR = cut(Int8Array, 1, D.verts*4), TEX = cut(Uint16Array, 2, D.verts*2), JNT = cut(Uint8Array, 3, D.verts*4), WGT = cut(Uint8Array, 4, D.verts*4), IDX = cut(Uint16Array, 5, D.idx), rest = new Float32Array(D.rest.flat());
   const clips = new Map(D.clips.map((c, i) => [c.id, {...c, a: cut(Int16Array, 6+i, c.n*nb*7)}])); clips.set('rest', {id: 'rest', n: 1, turn: 0});
   const names = ['body', 'sword', 'ring'], pics = await Promise.all([...names.flatMap(n => [picture(n+'_color.jpg', true), picture(n+'_normal.jpg'), picture(n+'_orm.jpg'), picture(n+'_glow.jpg', true)]), picture('flame.jpg', false, {format: THREE.RedFormat, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 1})]);
-  const mats = new Map(), INNER = {战裤: .035, 黑影身子: .035, 颈缠带: .01, 左内襟: .014, 右内襟: .014};      // 穿在里面的往后让几米：只改谁挡住谁，画面上的位置不动，动起来就不会从外面那层顶出来
+  const mats = new Map(), INNER = {战裤: .035, 黑影身子: .035, 颈缠带: .01, 左内襟: .014, 右内襟: .014, 左里衬: .022, 右里衬: .022};      // 穿在里面的往后让几米：只改谁挡住谁，画面上的位置不动，动起来就不会从外面那层顶出来
   function skin(tex, back, pick) {
     const id = [tex, back, pick].join(); if (mats.has(id)) return mats.get(id); const i = names.indexOf(tex)*4, [map, normalMap, orm, emissiveMap] = pics.slice(i, i+4), m = new THREE.MeshStandardMaterial({color: pick ? 0xffc766 : 0xffffff, map, normalMap, normalScale: new THREE.Vector2(1, -1), roughnessMap: orm, metalnessMap: orm, aoMap: orm, roughness: 1, metalness: 1, emissive: 0xffffff, emissiveMap}); m.userData.glow = D.glow[tex];
-    if (back) { m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\ngl_Position = projectionMatrix*vec4(mvPosition.xyz*(1.-${back.toFixed(4)}/mvPosition.z), 1.);`); }; m.customProgramCacheKey = () => 'back'+back; } mats.set(id, m); return m;
+    m.onBeforeCompile = s => {
+      s.vertexShader = s.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\nif (transformed.y < .013) transformed.y = .0012+.0118*exp((transformed.y-.013)/.0118);');      // 拖在地上的布不扎进地里
+      if (back) s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\ngl_Position = projectionMatrix*vec4(mvPosition.xyz*(1.-${back.toFixed(4)}/mvPosition.z), 1.);`);
+    }; m.customProgramCacheKey = () => 'skin'+back; mats.set(id, m); return m;
   }
   const bones = new THREE.Skeleton(new Array(nb).fill(null), D.rest.map(() => new THREE.Matrix4())); bones.update = () => { if (bones.boneTexture) bones.boneTexture.needsUpdate = true; }; bones.computeBoneTexture();
   const list = [], byId = new Map(), shards = new Map(), span = new THREE.Matrix4().makeScale(D.span, D.span, D.span);

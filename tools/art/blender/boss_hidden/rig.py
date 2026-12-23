@@ -4,6 +4,8 @@
 import os
 os.environ.setdefault('NUMBA_NUM_THREADS', '4')
 import importlib.util, math, sys, numba as nb, numpy as np
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 HERE = os.path.dirname(os.path.abspath(__file__)); ANIM = os.environ.get('TAPER_ANIM', os.path.join(HERE, '..', 'anim')); DATA = os.environ.get('HB_RIG', os.path.join(os.environ.get('HB_PACK', '/home/user/work/hb/pack/'), '绑骨.npz'))
 def engine():
@@ -47,18 +49,24 @@ class Rig(B.Rig3):
         for sd in SIDES:
             for k, a, b in (('u', 'uarm_', 'farm_'), ('f', 'farm_', 'hand_'), ('t', 'thigh_', 'shin_'), ('s', 'shin_', 'foot_')): s.L[k+sd] = float(np.linalg.norm(s.rh[i[b+sd]]-s.rh[i[a+sd]]))
             for a, b, c in (('uarm_', 'farm_', 'hand_'), ('thigh_', 'shin_', 'foot_')): p, q, r = s.rh[i[a+sd]], s.rh[i[b+sd]], s.rh[i[c+sd]]; h = unit(np.cross(q-p, r-q)); s.frame0[a+sd] = s._basis(q-p, h); s.frame0[b+sd] = s._basis(r-q, h)
-        s.s0 = s.rh[i['sword']]; s.sB0 = np.stack([-Z, -X, np.cross(-Z, -X)], 1); s.grid = {'coat': np.array([[i[f'coat{r}_{c}'] for c in range(s.coat.shape[1])] for r in range(1, len(s.coat))]), 'cape': np.array([[i[f'cape{r}_{c}'] for c in range(s.cape.shape[1])] for r in range(1, len(s.cape))])}; s.body = np.array([k for k, n in enumerate(s.names) if not n.startswith(('coat', 'cape'))]); s.fist = {sd: s._grip(sd) for sd in SIDES}; s._legs(); s._layers()
+        s.s0 = s.rh[i['sword']]; s.sB0 = np.stack([-Z, -X, np.cross(-Z, -X)], 1); s.grid = {'coat': np.array([[i[f'coat{r}_{c}'] for c in range(s.coat.shape[1])] for r in range(1, len(s.coat))]), 'cape': np.array([[i[f'cape{r}_{c}'] for c in range(s.cape.shape[1])] for r in range(1, len(s.cape))])}; s.body = np.array([k for k, n in enumerate(s.names) if not n.startswith(('coat', 'cape'))]); s.fist = {sd: s._grip(sd) for sd in SIDES}; s._threads(); s._legs(); s._layers()
+    # ---- 布上的线脚跟着它底下那块布走：布被推开多少，线就挪多少 ----
+    def _threads(s):
+        names = [k for p, k in s.piece.items() if any(q in p for q in ('摆', '内襟', '里衬', '披风', '侧缝'))]; w = np.unique(np.round(s.V*1e5).astype(np.int64), axis=0, return_inverse=True)[1].ravel(); T = w[s.T]; n = w.max()+1; c = connected_components(coo_matrix((np.ones(2*len(T)), (np.r_[T[:, 0], T[:, 1]], np.r_[T[:, 1], T[:, 2]])), (n, n)), False)[1][w]; small = np.bincount(c)[c] < 100; on = np.isin(s.own, names); s.thr, cloth = np.nonzero(on & small)[0], np.nonzero(on & ~small)[0]; s.host = cloth[cKDTree(s.V[cloth]).query(s.V[s.thr], k=4, workers=4)[1]]
     # ---- 腿有多粗：长衣让着它 ----
     def _legs(s, nt=18, na=28):
-        s.LEG = [('thigh_R', 'shin_R'), ('shin_R', 'foot_R'), ('thigh_L', 'shin_L'), ('shin_L', 'foot_L')]; inner = np.isin(s.own, [k for p, k in s.piece.items() if p in ('战裤', '黑影身子') or '小腿' in p or '脚背' in p]); s.prof = np.zeros((4, nt, na), np.float32); s.legR = []; s.legL = []; coat = [k for p, k in s.piece.items() if any(q in p for q in ('前摆', '侧摆', '后摆', '内襟', '里衬', '侧缝'))]; s.cv = np.nonzero(np.isin(s.own, coat))[0]; d0 = np.full((len(s.cv), 4), 9.); use = np.ones((len(s.cv), 4), bool)
+        s.LEG = [('thigh_R', 'shin_R'), ('shin_R', 'foot_R'), ('thigh_L', 'shin_L'), ('shin_L', 'foot_L')]; inner = np.isin(s.own, [k for p, k in s.piece.items() if p in ('战裤', '黑影身子') or '小腿' in p or '脚背' in p]); s.prof = np.zeros((4, nt, na), np.float32); s.legR = []; s.legL = []; coat = [k for p, k in s.piece.items() if any(q in p for q in ('前摆', '侧摆', '后摆', '内襟', '里衬', '侧缝'))]; s.cv = np.setdiff1d(np.nonzero(np.isin(s.own, coat))[0], s.thr); d0 = np.full((len(s.cv), 4), 9.); use = np.ones((len(s.cv), 4), bool)
         for q, (a, b) in enumerate(s.LEG):
             A, d = s.rh[s.i[a]], s.rh[s.i[b]]-s.rh[s.i[a]]; L = np.linalg.norm(d); z = -d/L; x = unit(X-z*(X@z)); F = np.stack([x, np.cross(z, x), z], 1); s.legR.append(F); s.legL.append(L); m = inner & (np.where(np.isin(s.wi, [s.i[a], s.i[b], s.i[a.replace('thigh', 'shin')]]), s.ww, 0).sum(1) > .5); P = (s.V[m]-A)@F; t = (-P[:, 2]/L+.04)/1.10*(nt-1); f = np.arctan2(P[:, 1], P[:, 0])/(2*np.pi) % 1*na; r = np.hypot(P[:, 0], P[:, 1]); k = (t > -.5) & (t < nt-.5); g = np.zeros((nt, na)); np.maximum.at(g, (np.clip(np.round(t[k]).astype(int), 0, nt-1), np.round(f[k]).astype(int) % na), r[k]); s.prof[q] = np.maximum.reduce([g, np.roll(g, 1, 1)*.985, np.roll(g, -1, 1)*.985, np.vstack([g[:1], g[:-1]])*.985, np.vstack([g[1:], g[-1:]])*.985]); P = (s.V[s.cv]-A)@F; t = -P[:, 2]/L; k = (t > -.04) & (t < 1.06); d0[k, q] = np.hypot(P[k, 0], P[k, 1]); y = s.V[s.cv, 1]; fr = np.abs(np.arctan2(s.V[s.cv, 0], np.abs(y))) < .75; use[:, q] = ~(fr & ((y > 0) == (a[-1] == 'R')))
         s.d0, s.use, s.legR, s.legL = d0.astype(np.float32), use, np.array(s.legR), np.array(s.legL)
     # ---- 一层压一层：裤子、绑腿在最里，里衬、中襟、长衣、披风依次往外。里面顶出来的地方，外面那层沿里层的法线让开 ----
     def _layers(s):
-        at = lambda *q: np.nonzero(np.isin(s.own, [k for p, k in s.piece.items() if any(p.startswith(x) or p[1:] == x for x in q)]))[0]; leg = at('战裤', '小腿缠壳', '脚背缠壳', '靴头壳', '靴跟壳', '靴底'); coat = at('前摆', '侧摆', '后摆', '缝线_右侧缝', '缝线_左侧缝'); s.cloth = np.concatenate([coat, at('内襟', '里衬', '披风', '缝线_后缝_披风')]); s.lay = []
-        for outer, inner, m in ((at('里衬'), leg, .004), (at('内襟'), leg, .009), (coat, leg, .015), (at('内襟'), at('里衬'), .004), (coat, at('内襟'), .004), (at('披风', '缝线_后缝_披风'), np.concatenate([coat, at('背甲')]), .006)):
-            d, j = cKDTree(s.V[inner]).query(s.V[outer], workers=4); n = s.N[inner[j]]; h = ((s.V[outer]-s.V[inner[j]])*n).sum(1); s.lay.append((outer, inner, np.minimum(h, m+.006*((s.N[outer]*n).sum(1) > 0)).astype(np.float32)))
+        at = lambda *q: np.nonzero(np.isin(s.own, [k for p, k in s.piece.items() if any(p.startswith(x) or p[1:] == x for x in q)]) & ~np.isin(np.arange(len(s.V)), s.thr))[0]; leg = at('战裤', '小腿缠壳', '脚背缠壳', '靴头壳', '靴跟壳', '靴底'); coat = at('前摆', '侧摆', '后摆'); s.cloth = np.concatenate([coat, at('内襟', '里衬', '披风')]); s.lay = []
+        for outer, inner, m in ((at('里衬'), leg, .004), (at('内襟'), leg, .009), (coat, leg, .015), (at('披风'), np.concatenate([coat, at('背甲')]), .006)):      # 腿和披风会从长衣底下、外面滑过去：每一格重新找离得最近的
+            d, j = cKDTree(s.V[inner]).query(s.V[outer], workers=4); n = s.N[inner[j]]; h = ((s.V[outer]-s.V[inner[j]])*n).sum(1); s.lay.append((outer, inner, None, np.minimum(h, m+.006*((s.N[outer]*n).sum(1) > 0)).astype(np.float32)))
+        for outer, inner, m in ((at('内襟'), at('里衬'), .004), (coat, at('内襟'), .004)):      # 长衣自己这几层跟着同一片布点走，几乎不错位：谁压着谁一开始就配好对，褶子里不会认错邻居
+            d, j = cKDTree(s.V[inner]).query(s.V[outer], k=8, distance_upper_bound=.06, workers=4); ok = np.isfinite(d); i = inner[np.where(ok, j, 0)]; dot = (s.N[i]*s.N[outer][:, None]).sum(-1); ok &= np.abs(dot) > .6; f = ok.any(1); q = ok[f].argmax(1); i, o = i[f][np.arange(f.sum()), q], outer[f]; h = ((s.V[o]-s.V[i])*s.N[i]).sum(1); s.lay.append((o, None, i, np.minimum(h, m+.006*(dot[f][np.arange(f.sum()), q] > 0)).astype(np.float32)))
+        s.lay.insert(3, s.lay.pop()); s.lay.insert(3, s.lay.pop())      # 披风最后
         c = np.array([k for p, k in s.piece.items() if p != '黑影身子' and not p.startswith('缝线')]); b = s.own == s.piece['黑影身子']; q = np.nonzero(np.isin(s.own, c))[0]; d, j = cKDTree(s.V[q]).query(s.V[b], k=6, distance_upper_bound=.05, workers=4); ok = np.isfinite(d); j = np.where(ok, j, 0); o = ok & ((s.N[q[j]]*s.N[b][:, None]).sum(-1) > .3) & (((s.V[q[j]]-s.V[b][:, None])*s.N[b][:, None]).sum(-1) > -.003); f = o.any(1); s.under = np.nonzero(b)[0][f]; s.by = s.own[q[j[f, o[f].argmax(1)]]]; a = np.nonzero(b)[0]; t = cKDTree(s.V[a]); d, k = t.query(s.V[q], workers=4); s.cover = q[(d < .05) & ((s.N[q]*s.N[a[k]]).sum(1) > .3)]      # 身子上被壳盖着的点；盖着它的壳朝外的那一面
     def tuck(s, V, N, off=()):
         """壳底下的黑影身子缩在壳里面，不从膝弯、手心、脚踝顶出来。飞走的壳底下不缩。"""
@@ -67,8 +75,10 @@ class Rig(B.Rig3):
         """拖在地上的布不扎进地里：离地一厘米多就开始压扁，层和层的上下次序不变。"""
         c = s.cloth; z = V[c, 2]; f = z < .013; V[c[f], 2] = .0012+.0118*np.exp((z[f]-.013)/.0118)
     def settle(s, V, N):
-        for outer, inner, m in s.lay:
-            d, j = cKDTree(V[inner]).query(V[outer], distance_upper_bound=.055, workers=4); k = np.nonzero(np.isfinite(d))[0]; i = inner[j[k]]; n = N[i]; h = ((V[outer[k]]-V[i])*n).sum(1); g = m[k]-h; f = (g > 0) & (g < .05); V[outer[k[f]]] += n[f]*g[f, None]
+        for outer, inner, pair, m in s.lay:
+            if pair is None: d, j = cKDTree(V[inner]).query(V[outer], distance_upper_bound=.055, workers=4); k = np.nonzero(np.isfinite(d))[0]; o, i, m = outer[k], inner[j[k]], m[k]
+            else: o, i = outer, pair
+            n = N[i]; g = m-((V[o]-V[i])*n).sum(1); f = (g > 0) & (g < .05); V[o[f]] += n[f]*g[f, None]
     # ---- 握拳：每节手指贴着剑柄绕过去，拇指从另一边绕 ----
     def _grip(s, sd, rg=.0150):
         e = -1. if sd == 'R' else 1.; k = s.i['hand_'+sd]; H, w = s.rr[k], s.rh[k]; C = np.array([e*.020, B.PALM]); out = {}
@@ -90,7 +100,7 @@ class Rig(B.Rig3):
     def skin(s, st, fist=None, normals=False):
         """身子和剑的顶点（世界坐标）。st['off'] = {件名: (3x3, 平移, 绕哪一点) 或 None}：这一件离开身子飞出去，None 是不见了。"""
         V, N = lbs(s.V, s.N, s.wi, s.ww, s.rh.astype(np.float32), st['head'].astype(np.float32), st['Rw'].astype(np.float32), s.scales(st).astype(np.float32))
-        k = [s.i[a] for a, _ in s.LEG]; shove(V, s.cv, s.d0, s.use, st['head'][k].astype(np.float32), (st['Rw'][k]@s.legR).astype(np.float32), s.legL.astype(np.float32), s.prof, .004, .019); s.settle(V, N); s.ground(V); s.tuck(V, N, st.get('off') or ())
+        at = V[s.host].copy(); k = [s.i[a] for a, _ in s.LEG]; shove(V, s.cv, s.d0, s.use, st['head'][k].astype(np.float32), (st['Rw'][k]@s.legR).astype(np.float32), s.legL.astype(np.float32), s.prof, .004, .019); s.settle(V, N); s.ground(V); V[s.thr] += (V[s.host]-at).mean(1); s.tuck(V, N, st.get('off') or ())
         for n, o in (st.get('off') or {}).items():
             m = s.own == s.piece[n]
             if o is None: V[m] = [0, 0, -50]; continue

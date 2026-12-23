@@ -4,13 +4,13 @@
 在 Blender 里：
   f = Fire(rig); f.feed(st)        每 1/60 秒喂一格（st 是动作引擎的一格），换了一段先 f.clear()
   Sheets(f).update(eye)            摆到场景里。eye：镜头位置；平行投影就给 (方向,)，方向指着镜头
-  f.power['剑'] = 1.6              哪一处火大火小（0 是灭）：左臂 右肘 兜帽 剑 披风"""
+  f.power['剑'] = 1.6              哪一处火大火小（0 是灭）：左臂 右肘 兜帽 剑 披风 长衣"""
 import json, os, sys, numpy as np
 from scipy.spatial import cKDTree
 import burn, flame, form
 from rig import Rig, lbs
 from skel import M, P3, b3
-GROUP = ('左臂', '右肘', '兜帽', '剑', '披风'); SEG, COL, FINE = 14, 3, 40      # 带子分几截、横着分几格；中线先细分成几段再匀
+GROUP = ('左臂', '右肘', '兜帽', '剑', '披风', '长衣'); SEG, COL, FINE = 14, 3, 40      # 带子分几截、横着分几格；中线先细分成几段再匀
 FPS, KEEP = 24., 170                                                   # 动图一秒放几格（小火放得快一点）；记住根最近多少格的位置
 RISE = 19.                                                             # 动图里的火从根冒到顶要走几格
 ARM_L = ((.20, 134, 46, 1.), (.10, 150, 30, .9), (.25, 166, 44, 1.), (.215, 192, 38, 1.), (.265, 222, 42, 1.), (.36, 208, 30, .8), (.235, 256, 46, 1.), (.03, 264, 24, .9), (.27, 290, 34, 1.), (.235, 318, 32, 1.), (.22, 342, 30, 1.), (.0, 336, 17, .8))      # 绕臂的位置 a、高度 y（同 burn.py）、火多高（厘米）、多亮
@@ -35,6 +35,9 @@ def spots(r):
     i = np.nonzero(r.own == r.piece['披风左'])[0]; V = r.V[i]
     for z, h, k in ((.98, 14, .5), (.86, 17, .6), (.74, 18, .65), (.63, 22, .7), (.52, 23, .75), (.42, 27, .85), (.33, 28, .9), (.24, 32, .95), (.16, 31, 1.), (.08, 34, 1.)): m = np.nonzero(np.abs(V[:, 2]-z) < .02)[0]; j = i[m[V[m, 1].argmax()]]; add('披风', r.V[j].astype(float), (-.45, 1, 0), h/100, k, j, out=.02)
     for y, h, k in ((.96, 32, 1.), (.85, 26, .95), (.73, 28, .9), (.60, 22, .85), (.46, 22, .8), (.33, 18, .7), (.20, 15, .6), (.10, 12, .5)): m = np.nonzero(np.abs(V[:, 1]-y*V[:, 1].max()) < .02)[0]; j = i[m[V[m, 2].argmin()]]; add('披风', r.V[j].astype(float), (-.7, .6, 0), h/100, k, j, out=.02)
+    i = np.nonzero(np.isin(r.own, [r.piece[n] for n in ('左侧摆', '后摆左', '左前摆')]))[0]; V = r.V[i]      # 披风的火从长衣左边绕出来，一路舔到拖在地上的底边
+    for z, h, k in ((.86, 15, .5), (.73, 19, .6), (.60, 21, .7), (.48, 25, .8), (.37, 27, .85), (.27, 30, .95), (.18, 32, 1.), (.10, 34, 1.), (.04, 30, 1.)): m = np.nonzero((np.abs(V[:, 2]-z) < .02) & (V[:, 0] < .02))[0]; j = i[m[V[m, 1].argmax()]]; add('长衣', r.V[j]+np.array([-.02, 0, 0]), (-.35, 1, 0), h/100, k, j, out=.05)
+    for a, h, k in ((62, 20, .85), (78, 26, 1.), (112, 25, .95), (134, 20, .8)): m = np.nonzero(V[:, 2] < .03)[0]; j = i[m[(V[m]@[np.cos(np.radians(a)), np.sin(np.radians(a)), 0]).argmax()]]; add('长衣', r.V[j].astype(float), (np.cos(np.radians(a)), np.sin(np.radians(a)), 0), h/100, k, j, out=.03)
     return {k: np.array([o[k] for o in O]) for k in O[0]}
 def wob(x): return np.sin(x)+.5*np.sin(x*2.17+1.3)+.25*np.sin(x*4.31+.7)
 class Fire:

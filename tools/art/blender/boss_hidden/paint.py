@@ -7,6 +7,7 @@ from scipy import ndimage as ndi
 import raster, noise, ref, scene, stitch, wraps, burn
 from noise import cells3, fbm3, fbm
 from shell import unit
+import form
 from form import unsweep
 TEX = os.environ.get('HB_TEX', '/home/user/work/hb/tex/'); os.makedirs(TEX, exist_ok=True)
 lin = lambda *c: (np.array(c, np.float32)/255.)**2.2
@@ -71,10 +72,19 @@ def imgcracks(P, N, name, group, seed, old=None):
         if a.max() <= 0: continue
         d, w, k, r, lit = C[src]; q = scene.SF; X, Y = (x+jx-x0+.5)*q-.5, (y+jy-y0+.5)*q-.5; s = raster.sample(np.stack([d, w, k, r, lit], -1), X, Y); a = a*s[:, 4]; g3 = s[:, 3]; w0 = s[:, 1]*thin; br = fbm3(P, 2.6, seed+17, 3); st = ss(w0, .12, .75); wd = np.clip(1.40*w0/(1+.52*w0)+.12*g3+.04, .15, 1.7)*(1+.45*br)+.25*g3*np.clip(br-.10, 0, 1)**1.5; c = ss(s[:, 0], wd/2+.09, wd/2-.09)*np.clip(.66+w0*2.8, 0, 1)*dim; g = c*a > I; I = np.where(g, c*a, I); dd = np.maximum(s[:, 0]-wd/2, 0); g = (dd < D) & (a > .3); D = np.where(g, dd, D); S = np.where(g, np.maximum(st, g3)*a, S); cov = np.maximum(cov, a)
     return I, D, S, cov
+def grooves(Q, ok, P, seed):
+    """长衣褶子的沟底：弯折最多的地方裂得最狠，灰也都落在里头。Q 画布上每一点在三视图上的位置。返回 裂纹强度、到裂边距离、沟多深（0 到 1）。"""
+    h, w = ok.shape; s, y, _ = form.locate(form.coat, Q[::4, ::4].astype(float)); s = s-np.round(s-np.median(s)); s, y = (cv2.resize(a.astype(np.float32), (w, h), interpolation=cv2.INTER_LINEAR)[ok] for a in (s, y)); C = np.interp(y, [320, 490, 640, 726], [430, 640, 800, 1080]); n = len(P); I, D, deep = np.zeros(n, np.float32), np.full(n, 60., np.float32), np.zeros(n, np.float32); bend = 1.5*fbm3(P, 17., seed+120, 2)+.5*fbm3(P, 3.6, seed+121, 3); br = fbm3(P, 9., seed+122, 3)
+    for k, (a, y0, d, wd) in enumerate(form.FOLD):
+        q = ((s-a-.006*np.sin(y*.017+40*a)+.5) % 1.-.5)*C; g = d*ss(y, y0+20, y0+190); deep = np.maximum(deep, g*np.exp(-(q/(.75*wd))**2)); f = np.nonzero((np.abs(q) < 16) & (g > .25))[0]
+        if d < .65 or not len(f): continue
+        on = ss(fbm3(np.stack([np.full(len(f), k*50., np.float32), P[f, 2], P[f, 2]*0], 1), 34., seed+123, 2), -.55, .05)*ss(g[f], .25, .6); ww = (.25+1.25*g[f])*(1+.55*br[f])*on; dist = np.abs(q[f]+bend[f]); I[f] = np.maximum(I[f], ss(dist, ww/2+.09, ww/2-.09)*(ww > .12)); D[f] = np.minimum(D[f], np.where(on > .3, np.maximum(dist-ww/2, 0), 60.))
+    return I, D, np.clip(deep, 0, 1)
 # ---------- 料子 ----------
 def ceramic(P, N, sd, name, group, seed, opt):
     """素白瓷：返回 底色、粗糙、裂纹遮罩、起伏（单位）。"""
-    n = len(P); I3, D3, S3, cov = imgcracks(P, N, name, group, seed, opt.get('old')) if opt.get('img', True) else (np.zeros(n, np.float32), np.full(n, 60., np.float32), np.zeros(n, np.float32), np.zeros(n, np.float32)); ds = opt.get('dens', 1.)
+    n = len(P); I3, D3, S3, cov = imgcracks(P, N, name, group, seed, opt.get('old')) if opt.get('img', True) else (np.zeros(n, np.float32), np.full(n, 60., np.float32), np.zeros(n, np.float32), np.zeros(n, np.float32)); ds = opt.get('dens', 1.); Ig, Dg, deep = opt.get('groove', (0., 60., None))
+    if deep is not None: S3 = np.where(Dg < D3, np.maximum(S3, .8), S3).astype(np.float32); D3 = np.minimum(D3, Dg); I3 = np.maximum(I3, .97*Ig)
     P2 = P+.19*np.stack([fbm3(P, 1.7, seed+60+k, 2, .5) for k in range(3)], 1); d2, c2, e2 = cells3(P2, 17.*opt.get('big', 1.), seed, warp=2.6, wsize=11.); amt = ds*mix(np.full(n, .74, np.float32), np.full(n, .07, np.float32), cov); r2 = (e2*7.31) % 1; k2 = ss(e2, amt+.02, amt-.02); w2 = (.08+opt.get('wide', 0.)+.42*r2**3)*(1+.7*fbm3(P, 4., seed+21, 3)); I2 = ss(d2, w2/2+.10, w2/2-.10)*k2*(.45+.55*r2)*(.55+.45*ss(fbm3(P, 8., seed+35, 2), -.8, .3)); near2 = np.exp(-d2/1.7)*k2
     d1, c1, e1 = cells3(P, 3.7, seed+1, warp=.42, wsize=2.8); ar = ss(fbm3(P, 34., seed+22, 3), -.75, .55); I1 = ss(d1, .20, .04)*(.16+.84*ss(e1, .20, .80))*(.40+.60*ar); d15, _, e15 = cells3(P2, 8.2, seed+2, warp=1.0, wsize=6.); k15 = ss(e15, .62, .58)*(.40+.60*ar); I15 = ss(d15, .17, .04)*k15*(.35+.65*((e15*5.7) % 1))
     cc, cr, _ = cells3(P, 2.3, seed+3, warp=.5, wsize=2.); chip = ss(.95*cr**2.5*ss(S3, .45, .95)*ss(fbm3(P, 5., seed+36, 2), -.35, .5)*ss(cov, .5, .95)-D3, 0, .16)
@@ -86,6 +96,7 @@ def ceramic(P, N, sd, name, group, seed, opt):
         x, y, _ = ref.project(P, v); w = np.nonzero((np.abs(x-np.mean([a for a, _ in q])) < 12) & (np.abs(y-np.mean([b for _, b in q])) < 12) & (N@ref.viewdir(v) > .5))[0]
         if not len(w): continue
         x, y = x[w]+.35*fbm3(P[w], 2.2, seed+80, 3), y[w]+.35*fbm3(P[w], 2.2, seed+81, 3); D, _, _ = noise.lines([(np.array(q+q[:1], float), .001)], (240, 240), 10., (np.mean([a for a, _ in q])-12, np.mean([b for _, b in q])-12), 9.); O = [np.mean([a for a, _ in q])-12, np.mean([b for _, b in q])-12]; dd = np.abs(raster.sample(D, (x-O[0])*10-.5, (y-O[1])*10-.5)); from shell import inpoly; e = np.where(inpoly(x[None], y[None], np.array(q, float))[0], dd, -dd); g = ss(e, -.12, .16); alb[w] = mix(alb[w], lin(137, 128, 120)*(.55+.80*cr[w]*(.6+.8*np.clip(.5+fbm3(P[w], 1.6, seed+82, 2), 0, 1)))[:, None]*mix(np.full(len(w), .25, np.float32), np.ones(len(w), np.float32), ss(e, .1, 1.1))[:, None], g); h[w] -= .55*g
+    if deep is not None: k = deep*(.40+.12*fbm3(P, 14., seed+37, 3)); alb = alb*(1-k)[:, None]*mix(np.ones((1, 3), np.float32), np.array([[.97, .93, .88]], np.float32), deep)      # 沟里积灰
     rough = .56+.05*fbm3(P, 12., seed+32, 2)+.22*dirt+.28*np.maximum(chip, np.maximum(I2, I3))+.06*I1; crack = np.maximum.reduce([I3, .85*I2, .45*I15, .22*I1])
     if sd is not None:      # 片的边沿：釉崩掉一小圈，露出胎
         er = (.02+1.7*cr**3*ss(fbm3(P, 9., seed+33, 2), -.3, .7)); ed = ss(er-sd, -.05, .22); alb = mix(alb, CLAY*(.62+.55*cr)[:, None], .88*ed); alb = alb*mix(np.ones((1, 3), np.float32), np.array([[.62, .59, .55]], np.float32), np.exp(-np.maximum(sd, 0)/1.3)*.42); h = h-.30*ed; rough = rough+.25*ed*(1-rough)
@@ -158,6 +169,7 @@ def shade(A, d, outer=None):
         if name.endswith('里衬'): opt = dict(img=False, dens=1.05, dirt=1.7, wide=.14)
         if name.endswith('内襟'): opt = dict(dens=1., wide=.20*ss(P[:, 2], 310, 190))      # 下半截图上没有裂纹可抄，自己裂得明显一点
         if 'Q0' in A: opt['old'] = ((A['Q0']+A['H'][..., None]*A['M0'])[ok].astype(np.float32), A['M0'][ok])
+        if 'Q0' in A and '披风' not in name: opt['groove'] = grooves(A['Q0'], ok, P, seed)
         band = (d.get('fn') or {}).get('band'); J = (d.get('fn') or {}).get('joints')
         if band is not None:
             from blob import foot_local

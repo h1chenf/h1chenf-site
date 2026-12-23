@@ -5,6 +5,7 @@
 import sys, os, io, base64, gzip, json, struct, shutil, tarfile, urllib.request, numpy as np, cv2
 THREE = '0.187.0'; LIB = {f'build/{f}': f for f in ('three.module.js', 'three.core.js')} | {f'examples/jsm/{f}': f'addons/{f}' for f in ('controls/OrbitControls.js', 'loaders/GLTFLoader.js', 'utils/BufferGeometryUtils.js', 'utils/SkeletonUtils.js', 'environments/RoomEnvironment.js')}
 SPAN, REACH = 2.5, 8.                          # 顶点、骨头的位置存成 16 位整数，满格是多少米
+TIP = np.array([.262, -.408, .004])               # 站着时剑尖点在哪（米，人站在原点，朝 x）
 CLIPS = (('idle', '站着'), ('cuzhu', '蹴烛'), ('zouzhen', '走针'), ('fuxian', '伏线'), ('pankou', '盘扣'), ('tiaodeng', '挑灯'))
 def library(out):
     if all(os.path.exists(f'{out}/lib/{f}') for f in LIB.values()): return
@@ -35,7 +36,10 @@ def standing(n=512, keep=128, over=24):
         p = tick[0]*2*np.pi/keep; tick[0] += 1; z = np.clip(1-s.rest[:, 2], 0, 1); f = s.rest[:, 1]*3.1; s.wind[:, 0] = -z*(.25+.7*np.sin(p+f)+.5*np.sin(2*p+1+f*1.7)); s.wind[:, 1] = z*(.7+.9*np.sin(p+1.2+f)); return step(s, *a, **k)
     rig.Drape.step = blow
     try:
-        s = skills5.stage('hidden', '站', n); s.foot('R', .125, -.18, -9).plant(n); s.foot('L', .070, .18, 11).plant(n); q = dict(pel=s.ppel((.012, 0, .899)), grip=(.03, -.40, -.485), th=-90., n=np.array([0, -1., .05]), lean=0); s.ready(0, **q); s.ready(n, **q); s.breath(-20, n+20, period=64.); s.build()
+        s = skills5.stage('hidden', '站', n); s.foot('R', .098, -.19, -4).plant(n); s.foot('L', .092, .19, 5).plant(n); q = dict(pel=s.ppel((.006, 0, .8975)), grip=(.113, -.357, -.50), th=-82., n=np.array([0, -1., .05]), lean=0, kneeR=-30., kneeL=-30.); s.ready(0, **q); s.ready(n, **q); s.breath(-20, n+20, period=64., dz=.002); hold = s.m.control      # 腿几乎站直，膝盖不顶长衣
+        def rest(t, *a, **k):      # 剑尖点在长衣前面的地上不动，人喘气时手带着柄轻轻起落
+            c = hold(t, *a, **k); d = rig.unit(TIP-c['G']); e = np.array([0, -1., 0]); c['d'], c['e'] = d, rig.unit(e-d*(e@d)); c['G'] = TIP-d*s.r.blade_tip; return c
+        s.m.control = rest; s.build()
     finally: rig.Drape.step = step; rig.Body.RING = ring
     f = s.m.frames[n-64-keep-over:n-64]; g = f[over:]
     for k in range(over):
