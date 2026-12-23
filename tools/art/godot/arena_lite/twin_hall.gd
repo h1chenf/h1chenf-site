@@ -15,6 +15,8 @@ const HIGH := 1 << 2        ## 云、塔尖这些高处的，倒影里照不到�
 const BELOW := 1 << 3        ## 只给地底下的镜头看的：矮台的边
 const UP := Vector2(-0.02, 0.36)        ## 倒影要看多低到多高（每米远抬高几米）
 const SIDE := 1.27        ## 倒影要看多宽（每米远往旁边几米）
+## 半透明的件从远到近怎么画。引擎按每件的正中排，又高又宽的件会排错：正中那束线该画在光柱前头，不然被冲淡
+const ORDER: Array[String] = ["线_后", "线_高处_后", "尽头的雾", "天窗的白", "光柱", "线_高处_中", "线_中", "烛晕", "线_高处_前", "线_前"]
 
 ## 倒影画多细：1 = 和屏幕一样，0 = 不要倒影（最省）
 @export_range(0.0, 1.0) var mirror_scale := 0.75
@@ -31,7 +33,13 @@ func open(dir: String, model: String) -> void:
 	_mats["天"].set_shader_parameter("fog", fog)
 	_mats["天"].set_shader_parameter("fog_start", fog_start)
 	_mats["天"].set_shader_parameter("fog_half", fog_half)
+	for k: String in ["光团", "光柱"]:        # 天窗漏下来的光不再隔一层雾，不然天窗发灰
+		_mats[k].set_shader_parameter("fog", _v3(view["air"][k]))
 	for n: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		var turn := ORDER.find_custom(func(head: String) -> bool: return n.name.begins_with(head))
+		if turn >= 0:
+			n.sorting_use_aabb_center = false        # 每件的原点都在同一处，先后就只看下面这个数
+			n.sorting_offset = turn * 100.0
 		if n.name.begins_with("地_") or n.name.begins_with("矮台"):
 			var dais := n.name.begins_with("矮台")
 			if dais:        # 台子自己也要映在地上，但不能照着自己的倒影画，另放一份普通的

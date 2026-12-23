@@ -61,9 +61,12 @@ void fragment() {
 	vec3 c = tex_in(texture(tex, UV).rgb, OUTPUT_IS_SRGB) * room;
 #endif
 	c = mix(c, fog, haze(length(VERTEX), fog_start, fog_half));
-	for (int i = 0; i < 3; i++) { // 脚下的影子：光从殿心高处来，影子浅，稍稍往外、往镜头这边偏
-		vec2 q = world.xz - stand[i].xy - vec2(stand[i].x * 0.012, 0.18) * stand[i].z;
-		c *= 1.0 - stand[i].w * exp(-dot(q * vec2(0.55, 1.6), q * vec2(0.55, 1.6)) / max(stand[i].z * stand[i].z, 1e-4));
+	for (int i = 0; i < 3; i++) { // 脚下的影子：光从殿心高处来，脚边一小块最深，再往外、往镜头这边拖出去淡掉
+		vec2 way = normalize(vec2(clamp(stand[i].x * 0.24, -1.4, 1.4), 1.0));
+		vec2 q = world.xz - stand[i].xy;
+		float far = clamp(dot(q, way) / (1.1 * stand[i].z + 1e-4), 0.0, 1.0);
+		q = (q - way * far * 1.1 * stand[i].z) * vec2(0.75, 1.0) / (mix(0.40, 0.46, far) * stand[i].z + 1e-4);
+		c *= 1.0 - min(stand[i].w * mix(1.9, 0.7, far), 0.95) * exp(-dot(q, q));
 	}
 	vec3 d = normalize(world - CAMERA_POSITION_WORLD);
 	float up = clamp(-d.y, 0.0, 1.0);
