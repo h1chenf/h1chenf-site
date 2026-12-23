@@ -59,7 +59,7 @@ static inline float along(const float*p){ return 1+.75f*vnoise(p[0]*.85f,p[1]*.8
 static Hit field(const Husk*H,const float*p){
   Hit h; Near n; around(H,p,&n); const float*m=n.m; float d=n.d; h.phi=n.phi; h.plate=n.lead;
   float s=n.s, node=ss(.55f,.04f,n.e3)*ss(.25f,.95f,n.s2+.5f*s); // 三片碰头的地方豁开；细的缝模型里不挖，画在贴图上
-  float wide=(.085f*ss(.50f,1,s)+.15f*node)*along(p), deep=wide<.040f?0:(.06f+.30f*s*s+.16f*node)*(1-ss(wide*.35f,wide,n.e));
+  float wide=(.058f*ss(.52f,1,s)+.105f*node)*along(p), deep=wide<.040f?0:(.06f+.30f*s*s+.16f*node)*(1-ss(wide*.35f,wide,n.e));
   float out=d-(m[1]+lift(H,&n,p)+swell(p)-deep); // 外皮
   float thick=H->thick*m[3]*(1+.22f*fbm(p[0]*.4f,p[1]*.4f,p[2]*.4f,71,3)); float in=d-m[1]*.6f+thick+.10f*fbm(p[0]*1.6f,p[1]*1.6f,p[2]*1.6f,77,3); // 里皮
   // 挖：沿着片的边断开，再啃掉几小块；断面一块一块的，朝向都不同

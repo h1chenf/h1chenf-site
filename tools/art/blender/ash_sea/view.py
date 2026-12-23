@@ -1,5 +1,5 @@
 """把各件摆进 Blender 出图。雾和调色先在 grade.py 里试（改一次几秒），定了再写回 Blender 的合成。
-用法：view.py 名字 [宽=1344] [采样=24] [镜=正|x,y,z,看x,看y,看z,焦距] [裁=左,上,右,下] [人=-3.1] [对手=2.6]     存 WORK/r/名字.exr"""
+用法：view.py 名字 [宽=1344] [采样=24] [镜=正|x,y,z,看x,看y,看z,焦距] [裁=左,上,右,下] [人=-3.1] [对手=2.6] [火=1] [雾片=1]     存 WORK/r/名字.exr"""
 import os, sys, time, math, numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [os.path.join(HERE, '..', 'tailor_stage')]
 import bpy
@@ -115,4 +115,6 @@ def render(f, w=1344, spp=24, crop=None, h=None):
 
 
 if __name__ == '__main__':
-    o = dict(a.split('=', 1) for a in sys.argv[2:] if '=' in a); t = time.time(); os.makedirs(f'{W}/r', exist_ok=True); man = float(o.get('人', -3.1)) if '人' in o or '人' in sys.argv else None; scene(man, foe=float(o['对手']) if '对手' in o else None, fire=float(o.get('火', 1))); camera(o.get('镜', '正')); print('摆好', round(time.time() - t, 1), 's', flush=True); render(f'{W}/r/{sys.argv[1]}.exr', int(o.get('宽', 1344)), int(o.get('采样', 24)), [float(x) for x in o['裁'].split(',')] if '裁' in o else None)
+    o = dict(a.split('=', 1) for a in sys.argv[2:] if '=' in a); t = time.time(); os.makedirs(f'{W}/r', exist_ok=True); man = float(o.get('人', -3.1)) if '人' in o or '人' in sys.argv else None; scene(man, foe=float(o['对手']) if '对手' in o else None, fire=float(o.get('火', 1)))
+    if o.get('雾片') == '0': bpy.data.objects['雾片'].hide_render = True          # 从壳里往外看时不要
+    camera(o.get('镜', '正')); print('摆好', round(time.time() - t, 1), 's', flush=True); render(f'{W}/r/{sys.argv[1]}.exr', int(o.get('宽', 1344)), int(o.get('采样', 24)), [float(x) for x in o['裁'].split(',')] if '裁' in o else None)
