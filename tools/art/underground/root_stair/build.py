@@ -55,7 +55,7 @@ def far(s, side):
     c = np.stack([np.interp(s, _L, _Q[:, i]) for i in range(3)], -1); d = .2; T = np.stack([np.interp(s + d, _L, _Q[:, i]) - np.interp(s - d, _L, _Q[:, i]) for i in (0, 1)], -1); T = unit(T); return np.c_[c[:, :2] + np.c_[T[:, 1], -T[:, 0]] * np.asarray(side)[:, None], c[:, 2]]
 def side_stair():
     g = k.rng(71); m = M(); z = np.interp(np.arange(0, _L[-1], .01), _L, _Q[:, 2]); S = np.arange(0, _L[-1], .01); up = np.maximum.accumulate(z); b = [0.0]
-    while b[-1] < _L[-1] - .5: j = np.searchsorted(up, np.interp(b[-1], S, up) + .17); b.append(min(S[min(j, len(S) - 1)], b[-1] + .62))
+    while b[-1] < _L[-1] - .12: j = np.searchsorted(up, np.interp(b[-1], S, up) + .17); b.append(min(S[min(j, len(S) - 1)], b[-1] + .62))
     for a, c in zip(b[:-1], b[1:]):
         top = float(np.interp(c, S, up)); hw = float(np.interp((a + c) / 2, _L, _Q[:, 3])); cut = [-hw, g.uniform(-.25, .25) * hw, hw]
         for l, h in zip(cut[:-1], cut[1:]): t = w.stone(np.array([(a, l), (c, l), (c, h), (a, h)]), 0.0, g, gap=.012, e=.03, deep=.36); m.put(orient(t), lambda V: np.c_[far(V[:, 0], -V[:, 1])[:, :2], V[:, 2] + top])
@@ -177,17 +177,19 @@ def pile_roots(m, g):
     for i in range(26): th = g.uniform(0, 2 * np.pi); z = g.uniform(5.2, 8.4); q = p.pile(np.array(th), np.array(z)); o = A(math.cos(th), math.sin(th), 0); r.put(m, r.wander(r.bend([q - o * .05 - A(0, 0, .5), q + o * .05, q + o * g.uniform(.10, .22) + A(0, 0, .45), q + o * g.uniform(.25, .60) + A(0, 0, g.uniform(.8, 1.3))], 14), .04, 1150 + i, .3), g.uniform(.018, .036) * np.clip(1.1 - np.linspace(0, 1, 14), .08, 1), 1170 + i, 5, lump=.05, flute=0)
     for i in range(16): u = i / 16 * 2 * np.pi; z = [8.6, 6.9, 5.4, 4.2][i % 4]; q = p.pile(np.array(u), np.array(z)); glow(q + A(math.cos(u), math.sin(u), 0) * .10, .55, 1.6)
     for th, z in ((2.7, 3.4), (3.4, 3.2), (4.2, 3.3), (4.9, 3.5), (5.5, 3.3), (2.2, 3.3), (1.2, 3.3), (.2, 3.4)): q = p.pile(np.array(th), np.array(z)); glow(q + A(math.cos(th), math.sin(th), .1) * .16, .6, 1.9)
+DOOR = p.FROM + 49.75, p.FROM + 51.15          # 右边那道弯石阶上到路边的口子，从第几米到第几米
 def rails(m, g):
-    """石阶两边的根，当栏杆；外头披着鱼骨一样的须子。"""
+    """石阶两边的根，当栏杆；外头披着鱼骨一样的须子。右边那道弯石阶上来的地方断开一个口子。"""
     a, b = p.s_at(13.0), p.LONG - 2.6; S = np.arange(a, b, .12)
-    for e, s0, wd in ((-1, a, .15), (1, p.s_at(12.7), .13)): s = S[S >= s0]; X = p.bend(s, e * (p.half(s) + .08 + .06 * noise1(s / 1.1, 7 + e)), .0); X[:, 2] += .05 + .07 * noise1(s / .8, 9 + e); r.rope(m, X, wd * (1 + .30 * noise1(s / .9, 11 + e)) * np.clip((s - s0) / .9 + .2, 0, 1), 5, .072, 1200 + 20 * e, g, 6, .22, .85, .35, step=.17, tail=1.1, head=1.3)
-    s = np.arange(p.s_at(14.5), b, .12); n = np.c_[p.across(s), 0 * s]; L = p.bend(s, -(p.half(s) + .10), -.02); R = p.bend(s, p.half(s) + .10, -.02); long = s[-1] - s[0]; r.fringe(m, L, -n + A(0, 0, -.35), int(long * 4.5), 1.0, .034, 1300, g, 5, 1.0, -.4, hi=(p.s_at(25.8) - s[0]) / long); r.fringe(m, R, n + A(0, 0, -.45), int(long * 6.5), 1.2, .034, 1700, g, 5, 1.1, -.4)
+    for i, (e, s0, s1, wd) in enumerate(((-1, a, b + 9, .15), (1, p.s_at(12.7), DOOR[0], .13), (1, DOOR[1], b + 9, .13))): s = S[(S >= s0) & (S <= s1)]; X = p.bend(s, e * (p.half(s) + .08 + .06 * noise1(s / 1.1, 7 + e)), .0); X[:, 2] += .05 + .07 * noise1(s / .8, 9 + e); r.rope(m, X, wd * (1 + .30 * noise1(s / .9, 11 + e)) * np.clip(np.minimum(s - s0, s1 - s) / .9 + .2, 0, 1), 5, .072, (1180, 1220, 1260)[i], g, 6, .22, .85, .35, step=.17, tail=1.1 if s1 > b else .5, head=1.3 if i < 2 else .5)
+    s = np.arange(p.s_at(14.5), b, .12); L = lambda s, e: (p.bend(s, e * (p.half(s) + .10), -.02), np.c_[p.across(s), 0 * s] * e); P, n = L(s, -1); long = s[-1] - s[0]; r.fringe(m, P, n + A(0, 0, -.35), int(long * 4.5), 1.0, .034, 1300, g, 5, 1.0, -.4, hi=(p.s_at(25.8) - s[0]) / long)
+    for i, q in enumerate((s[s < DOOR[0] - .1], s[s > DOOR[1] + .1])): P, n = L(q, 1); r.fringe(m, P, n + A(0, 0, -.45), int((q[-1] - q[0]) * 6.5), 1.2, .034, 1700 + 40 * i, g, 5, 1.1, -.4)
     for q in np.arange(p.s_at(15), b, 2.3): e = -1 if q < p.s_at(26) and int(q) % 2 else 1; glow(p.bend(np.array([q]), np.array([e * (float(p.half(q)) + .28)]), -.25)[0], .40, 1.7)
 def side_roots(m, g):
     """右边那道弯石阶边上披下来的一大把。"""
     G = np.array([at(u, v, y) for u, v, y in ((985, -40, 31.4), (930, 30, 30.6), (893, 105, 30.0), (882, 160, 29.6), (884, 200, 29.5), (892, 245, 29.3), (912, 305, 29.0), (944, 348, 28.6), (978, 388, 28.2), (1004, 428, 27.4), (1003, 466, 26.4), (984, 508, 25.0), (966, 560, 23.8), (975, 625, 22.6))]); P = r.bend(G, 90); r.rope(m, P, np.interp(np.linspace(0, 1, 90), [0, .22, .42, .68, 1], [.30, .50, 1.0, .62, .30]), 40, .092, 1400, g, 6, .03, .8, .22)
     r.fringe(m, P, A(.85, -.4, -.35), 130, 1.9, .050, 1450, g, 5, 1.1, .8, lo=.42, jitter=.07); r.fringe(m, P, A(-.4, -.6, -.9), 70, 2.3, .050, 1550, g, 5, 1.4, .6, lo=.28, hi=.78, jitter=.08)
-    s = np.arange(.2, _L[-1], .15); hw = np.interp(s, _L, _Q[:, 3]); u = np.clip((s[-1] - s) / 1.2, .12, 1) ** .6
+    s = np.arange(.2, _L[-1], .15); hw = np.interp(s, _L, _Q[:, 3]); u = np.clip((s[-1] - s) / .5, .3, 1) ** .6
     for e, q in ((1, .115), (-1, .10)): X = far(s, e * (hw + .05 + .06 * noise1(s / 1.1, 5 + e))); X[:, 2] += .06 + .08 * noise1(s / .8, 7 + e); r.rope(m, X, q * u * (1 + .35 * noise1(s / .9, 3 + e)), 4, .050, 1470 + 20 * e, g, 6, .22, .85, .35, step=.17)
     for j in np.linspace(6, 84, 9).astype(int): glow(P[j] + A(.1, .25, 0), 1.0, 3.0)
 VEILS = [(-4.6, 1.15, 40), (.4, .95, 32), (5.4, 1.25, 42), (9.6, .9, 30), (13.6, .75, 22)]          # 最里头崖上一帘帘淌下来的：在 x 多少、半宽、几根

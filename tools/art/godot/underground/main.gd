@@ -338,15 +338,18 @@ func _hint(text: String) -> void:
 	create_tween().tween_property(_label(text), "modulate:a", 0.0, 2.0).set_delay(8.0)
 
 
-func _label(text: String) -> Label:
+func _label(text: String, where := Control.PRESET_BOTTOM_LEFT) -> Label:
+	var big := DisplayServer.screen_get_size().y / 1080.0
 	var l := Label.new()
 	l.text = text
-	l.add_theme_font_size_override("font_size", 22)
-	l.add_theme_color_override("font_color", Color(0.62, 0.64, 0.70))
+	l.add_theme_font_size_override("font_size", int(27 * big))
+	l.add_theme_color_override("font_color", Color(0.86, 0.87, 0.90))
+	l.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.8))
+	l.add_theme_constant_override("outline_size", int(9 * big))
 	var c := CanvasLayer.new()
 	add_child(c)
 	c.add_child(l)
-	l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 28)
+	l.set_anchors_and_offsets_preset(where, Control.PRESET_MODE_MINSIZE, int(34 * big))
 	return l
 
 
@@ -362,7 +365,7 @@ func _cover() -> void:
 	veil.set_anchors_preset(Control.PRESET_FULL_RECT)
 	create_tween().tween_property(veil, "color:a", 0.0, 0.5)
 	if LINKS.get(room, {}).has("door"):
-		tip = _label("↓  进左边的拱门")
+		tip = _label("↓  进左边的拱门", Control.PRESET_CENTER_BOTTOM)
 		tip.visible = false
 
 
