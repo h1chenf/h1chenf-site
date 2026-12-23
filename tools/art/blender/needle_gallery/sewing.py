@@ -26,7 +26,8 @@ def needle(L, r, head, n=20):
     R = r * np.array([.02, .10, .22, .42, .72, .92, 1.0, 1.0, .96, .92])
     g = lathe(np.c_[R, z], n)
     h = head / 2
-    g.put(lathe([(r * .90, L - h * .55), (r * 1.25, L - h * .42), (r * 1.25, L - h * .30), (h * .55, L - h * .16), (h * .94, L - h * .10), (h, L - h * .02), (h, L + h * .16), (h * .95, L + h * .25), (h * .78, L + h * .31), (h * .70, L + h * .27), (h * .30, L + h * .33), (.001, L + h * .36)], max(n, 24)))
+    g.put(lathe([(r * .90, L - h * .60), (r * 1.22, L - h * .46), (r * 1.22, L - h * .34), (r * 1.05, L - h * .26), (h * .62, L - h * .16), (h * .93, L - h * .12), (h * 1.0, L - h * .06), (h * 1.0, L + h * .02),
+                 (h * .96, L + h * .07), (h * .86, L + h * .06), (h * .80, L + h * .10), (h * .55, L + h * .19), (h * .28, L + h * .24), (.001, L + h * .26)], max(n, 28)))
     d = M()
     a, b = L - h * 1.0 - r * 9, L - h * 1.0                                                     # 针眼：两面各一条凹槽，穿线
     for q in (1, -1):
@@ -41,7 +42,7 @@ def needle(L, r, head, n=20):
 
 # ---------- 线轴 ----------
 def spool(R, L, small=.80, wound=.80, seed=0, n=36):
-    """一只线轴，轴顺着 z、中心在原点。一头是乳白的大圆盘，一头是带孔的旧铁盖。返回 (线, 乳白盘, 铁, 孔)。"""
+    """一只线轴，轴顺着 z、中心在原点。一头是乳白的大圆盘，当中有孔，盘面上压着一圈烛焰；一头是带孔的旧铁盖。返回 (线, 乳白盘, 铁, 孔)。"""
     r = rng(seed)
     a, b = -L / 2, L / 2
     th = R * .16
@@ -50,7 +51,12 @@ def spool(R, L, small=.80, wound=.80, seed=0, n=36):
     u = np.linspace(0, 1, len(z))
     q = rw * (1 - (1 - small) * u) * (1 + .035 * np.sin(u * math.pi)) + R * .016 * noise1(u * 14, seed)
     w = lathe(np.c_[q, z], n, close=True)
-    e = lathe([(R * .30, a - R * .02), (R * .86, a), (R * .97, a + th * .18), (R, a + th * .5), (R * .97, a + th * .82), (R * .86, a + th), (rw * .8, a + th * 1.02)], n)
+    O = np.array([(.150, .10), (.150, -.040), (.170, -.062), (.232, -.062), (.262, -.034), (.275, .018), (.300, .030), (.660, .030), (.690, .008), (.715, -.018), (.755, -.018), (.785, .004), (.860, 0)]) * R + (0, a)       # 从孔边往外：一圈鼓起的唇，一圈浅浅的盘面，再一道棱
+    e = lathe(np.vstack([O, [(R * .97, a + th * .18), (R, a + th * .5), (R * .97, a + th * .82), (R * .86, a + th), (rw * .8, a + th * 1.02), (R * .150, a + th * 1.02), O[0]]]), n, close=True)
+    q = k.rim(k.flame(R * .150, R * .255, 6), R * .010, 0, 4)
+    for t in 2 * math.pi * (np.arange(9) + .5) / 9:
+        c, d_ = math.cos(t), math.sin(t)
+        e.put(q, lambda V, c=c, d_=d_: np.stack([-d_ * V[:, 0] + c * (V[:, 2] + R * .350), c * V[:, 0] + d_ * (V[:, 2] + R * .350), a + R * .028 + V[:, 1]], 1))
     s = R * (small + .02)
     i = lathe([(rw * .5, b - th * 1.15), (s * .90, b - th * 1.12), (s, b - th * .95), (s, b - th * .30), (s * .95, b - th * .10), (s * .86, b - th * .06), (s * .82, b - th * .22), (s * .40, b - th * .16), (s * .36, b + th * .10), (s * .24, b + th * .12), (s * .22, b - th * .3)], n, close=True)
     for j in range(12):                                                                          # 盖面上一圈压出来的辐条
@@ -58,7 +64,7 @@ def spool(R, L, small=.80, wound=.80, seed=0, n=36):
         c, d_ = math.cos(t), math.sin(t)
         i.put(tube([(s * .40 * c, s * .40 * d_, b - th * .15), (s * .80 * c, s * .80 * d_, b - th * .19)], s * .018, 4, up=(0, 0, 1)))
     h = lathe([(.001, b - th * .1), (s * .23, b - th * .1)], 16, close=True)
-    h.put(lathe([(.001, 0), (R * .30, 0)], 16, close=True), k.move((0, 0, a - R * .015), 1, 0, math.pi))
+    h.put(lathe([(.001, 0), (R * .158, 0)], 16, close=True), k.move((0, 0, a + R * .06), 1, 0, math.pi))
     return w, e, i, h
 
 
@@ -128,7 +134,7 @@ def lamp(arms=8, fine=True):
     return g, c, w, fire
 
 
-LAMPS = [(p.PIERS[i] + p.BAY / 2, z) for i, z in ((1, 11.9), (2, 11.7), (3, 11.6), (4, 11.6), (5, 11.6))]          # 一间一盏，吊点多高
+LAMPS = [(p.PIERS[i] + p.BAY / 2, z) for i, z in ((1, 11.9), (2, 11.0), (3, 10.9), (4, 10.9), (5, 10.9))]          # 一间一盏，吊点多高
 
 
 def parts():
@@ -146,6 +152,10 @@ def parts():
         w, e, i, h = spool(D / 2, l, seed=len(P))
         X = lay(x, y, a, D / 2, l, .10 if n == '右' else .06)
         P['线轴_' + n] = Part('线轴', [(w, '线轴线'), (e, '牙白'), (i, '旧铁'), (h, '暗')], [X])
+    x, y, a, D, l = p.BLACK_SPOOL
+    w, e, i, h = spool(D / 2, l, .90, .78, 77, 40)
+    P['线轴_黑'] = Part('线轴', [(w, '黑线轴'), (e, '牙白'), (i, '旧铁'), (h, '暗')], [lay(x, y, a, D / 2, l, .05)])
+    P['黑线_地'] = Part('线', [(on_floor(p.BLACK_TRAIL, .034, 6), '黑线')])
     for i, (x, y, a, D, l) in enumerate(p.FAR_SPOOLS):
         w, e, i_, h = spool(D / 2, l, .92, .82, 9 + i, 22)
         X = lay(x, y, a, D / 2, l)

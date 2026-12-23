@@ -13,6 +13,7 @@ import numpy as np
 
 import plan as p
 import kit as k
+import lace as l
 from flow import Vat, TAU
 from forms import Part
 from kit import M, A, rng, ss, noise1
@@ -22,7 +23,7 @@ FILE = f'{k.WORK}/蜡.pkl'
 V0 = HALF - PIER_IN                             # 栏杆里侧的面在局部 v 的哪里
 
 
-def stones(V, u0, u1, rail=True):
+def stones(V, rail=True, first=False):
     """一根柱子周围的石头：柱身、柱头、柱脚、栏杆、地。"""
     V.box((-9, -9, -1), (9, 9, 0))
     V.box((-.95, .04, 0), (.95, DEEP - .04, SPRING), .10)
@@ -32,8 +33,13 @@ def stones(V, u0, u1, rail=True):
     c = PIER_LONG
     V.box((-c - .02, -.14, SPRING - .42), (c + .02, DEEP + .14, SPRING - .20), .06)
     V.box((-c - .12, -.24, SPRING - .20), (c + .12, DEEP + .24, SPRING), .04)
-    V.box((-c - .12, -.18, 0), (c + .12, DEEP + .18, .80), .08)
-    V.box((-c - .02, -.10, .80), (c + .02, DEEP + .10, 1.02), .08)
+    if first:
+        V.box((-c - .12, -.18, 0), (c + .12, DEEP + .18, .80), .08)
+        V.box((-c - .02, -.10, .80), (c + .02, DEEP + .10, 1.02), .08)
+    else:                                                                                        # 柱脚一层层的台子照 forms.base 的样子摆，蜡才是漫过那道棱，不是只露出两只眼睛似的棱
+        a, b = sec(0).min(0), sec(0).max(0)
+        for e, z0, z1 in ((.34, 0, .20), (.26, .16, .32), (.17, .28, .76), (.25, .74, .87), (.12, .84, 1.02)):
+            V.box((a[0] - e, a[1] - e, z0), (b[0] + e, b[1] + e, z1), .05)
     if rail:
         V.box((-9, V0, 0), (9, V0 + RAIL_T, RAIL), .03)
         V.box((-9, V0 - .10, RAIL - .15), (9, V0 + RAIL_T + .10, RAIL), .04)
@@ -68,7 +74,7 @@ def column(seed, heavy=1.0, reach=1.6, inward=1.0, toward=0.0, h=.045, hush=.12,
     first：右前那根；clear：旁边的线轴 (u, v, 朝向, 半径, 半长)，蜡绕开它。"""
     top = SPRING - .55
     g = rng(seed * 101 + 7)
-    V = stones(Vat((-reach - 1.5, -.9 - 1.4 * inward, -.12), (reach + 1.5, DEEP + .75, SPRING + .55), h), 0, 0)
+    V = stones(Vat((-reach - 1.5, -1.0 - 1.4 * inward, -.12), (reach + 1.5, DEEP + .75, SPRING + .55), h), first=first)
     V.soften(.03)
     sd = lambda: int(g.integers(1, 90000))
 
@@ -116,9 +122,10 @@ def column(seed, heavy=1.0, reach=1.6, inward=1.0, toward=0.0, h=.045, hush=.12,
     L = []                                                                                       # 到了地上：扁扁的一条条舌头，一层叠一层往外摊
     for i in range(int(46 * foot)):
         t = g.uniform(-1, 1)
-        q = (t * (PIER_LONG + .12), -.16) if abs(t) < .8 else (math.copysign(PIER_LONG + .12, t), g.uniform(-.14, V0 - .2))
+        o = .12 if first else .28                                                                 # 从台子外沿起
+        q = (t * (PIER_LONG + o), -.04 - o) if abs(t) < .8 else (math.copysign(PIER_LONG + o, t), g.uniform(-.14, V0 - .2))
         a = -math.pi / 2 + (1.1 * t if abs(t) < .8 else math.copysign(1.4, t)) + g.normal(0, .25)
-        L.append(run(q, (math.cos(a), math.sin(a)), .05, g.uniform(.035, .075), inward * g.uniform(.25, 1.1), dz=0, bx=math.cos(a), by=math.sin(a), wob=.34, wide=2.2, flat=.50, neck=.30, tip=.0, k=.02))
+        L.append(run(q, (math.cos(a), math.sin(a)), .05, g.uniform(.035, .075), inward * g.uniform(.25, 1.1) * (2.4 if first and t < -.6 else 1), dz=0, bx=math.cos(a), by=math.sin(a), wob=.34, wide=2.2, flat=.50, neck=.30, tip=.0, k=.02))
     V.pour(L)
     if first:                                                                                    # 右前那根的裙摆：从齐胸高往下全是蜡，柱脚一点不露
         for n, w0, w1 in ((70, .05, .085), (80, .03, .055)):
@@ -200,21 +207,38 @@ def heap(seed, h=.016):
     return V.mesh(.34, blur=0)
 
 
+def lip(seed, h=.020):
+    """楼板朝镜头那条边上漫下去的蜡，侧面看就在画面最底下。局部 u 从 0 到 NEWEL，v=0 是板边，往外是负的。"""
+    g = rng(seed * 91 + 7)
+    V = Vat((-.05, -.40, -.86), (NEWEL + .05, .62, .16), h)
+    V.box((-9, 0, -.24), (9, 9, 0), .03)
+    V.box((-9, .12, -9), (9, 9, -.2), .03)
+    V.soften(.015)
+    L = []
+    for c in g.uniform(.25, NEWEL - .25, 2 + seed % 2):                                          # 一处一处漫下来的，不是一整排
+        for i in range(int(g.uniform(6, 12))):
+            w = g.uniform(.022, .055)
+            L.append(dict(x=c + g.normal(0, .22), y=g.uniform(.10, .45), z=.02, r=w, L=g.uniform(.35, 1.25), dx=0, dy=-1, by=-1, bx=g.normal(0, .15), seed=int(g.integers(1, 90000)), wob=.16, hang=g.uniform(.1, .5), wide=1.7, flat=.75, neck=-.4, tip=.2, k=w * .5))
+    V.pour(L)
+    return V.mesh(.30)
+
+
 JOBS = {
     '柱蜡_左2': lambda: column(1, 1.1, 1.9, 1.0, .5, h=.030, foot=1.6),
     '柱蜡_右2': lambda: column(2, 1.0, 1.7, .9, .3, h=.032, foot=1.7),
-    '柱蜡_右1': lambda: column(3, 1.15, 1.5, .85, -.1, h=.024, hush=.0, foot=2.1, r=.95, low=4.0, melt=.24, first=True, clear=(p.SPOOLS['右'][0] - p.X0, -p.SPOOLS['右'][1] - PIER_IN, math.radians(-p.SPOOLS['右'][2]), p.SPOOLS['右'][3] / 2, p.SPOOLS['右'][4] / 2)),
-    '柱蜡_甲': lambda: column(4, .85, 1.5, .8, .3, h=.055),
-    '柱蜡_乙': lambda: column(5, .95, 1.7, .9, -.2, h=.055),
-    '柱蜡_丙': lambda: column(6, .80, 1.4, .7, .2, h=.055),
+    '柱蜡_右1': lambda: column(3, 1.15, 1.5, .42, -.1, h=.024, hush=.0, foot=2.1, r=.95, low=4.0, melt=.24, first=True, clear=(p.SPOOLS['右'][0] - p.X0, -p.SPOOLS['右'][1] - PIER_IN, math.radians(-p.SPOOLS['右'][2]), p.SPOOLS['右'][3] / 2, p.SPOOLS['右'][4] / 2)),
+    '柱蜡_甲': lambda: column(4, .95, 1.6, .8, .3, h=.036, foot=1.6, melt=.17),
+    '柱蜡_乙': lambda: column(5, 1.0, 1.7, .9, -.2, h=.036, foot=1.6, melt=.17),
+    '柱蜡_丙': lambda: column(6, .90, 1.5, .7, .2, h=.036, foot=1.6, melt=.17),
     **{f'栏蜡_{i + 1}': (lambda i=i: curb(i)) for i in range(4)},
     **{f'尖蜡_{i + 1}': (lambda i=i: heap(i)) for i in range(4)},
+    **{f'沿蜡_{i + 1}': (lambda i=i: lip(i)) for i in range(4)},
 }
 
 
 def _run(n):
     t = time.time()
-    m = JOBS[n]()
+    m = l.crumbs(JOBS[n](), size=.75 if n.startswith('柱蜡') else .05)                             # 柱身上半路冒出来的一小截，看着像悬着的蜡烛头
     return n, m.arrays(), round(time.time() - t, 1)
 
 
@@ -259,6 +283,11 @@ def parts():
                 R[:2, :2] = [[math.cos(a), -math.sin(a)], [math.sin(a), math.cos(a)]]
                 q = r.uniform(.76, .94)
                 where.setdefault(f'尖蜡_{(j * 5 + (s > 0) * 2) % 4 + 1}', []).append(T @ R @ np.diag([q, q, r.uniform(.85, 1.15), 1]))
+    for j in range(lo, hi):
+        if r.random() < .62:
+            T = np.eye(4)
+            T[:3, 3] = (p.X0 + NEWEL * j, -p.FLOOR_OUT, 0)
+            where.setdefault(f'沿蜡_{int(r.integers(4)) + 1}', []).append(T)
     for n, at in where.items():
         P[n] = Part('蜡', [(g(n), '蜡')], at)
     return P

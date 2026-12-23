@@ -13,8 +13,8 @@ import kit as k
 import weather
 COOL, NEUT, WAX, IVORY = (.97, .99, 1.05), (1, 1, 1), (1.060, 1.0, .925), (1.070, 1.0, .885)
 # 名字: (明度, 偏色, 粗糙, 金属, 自发光)
-MATS = dict(石=(7.5, (.995, 1.0, 1.015), .50, 0, 0), 暗=(2.6, COOL, .8, 0, 0), 凹=(6.2, (.99, 1.0, 1.02), .6, 0, 0), 花格=(7.3, (.985, 1.0, 1.030), .30, .50, 0), 拱面=(3.7, COOL, .85, 0, 0), 顶花=(5.6, (.985, 1.0, 1.030), .5, 0, 0), 肋=(5.8, (.99, 1.0, 1.02), .55, 0, 0),
-            地=(9.0, (.985, 1.0, 1.030), .10, 0, .13), 钢=(8.6, (.985, 1.0, 1.030), .16, .35, .30), 旧铁=(8.0, (.99, 1.0, 1.02), .30, .30, .08), 线轴线=(9.2, (.995, 1.0, 1.015), .34, 0, .08), 牙白=(8.9, IVORY, .40, 0, 0), 白线=(8.4, NEUT, .5, 0, 0), 黑线=(1.9, COOL, .55, 0, 0),
+MATS = dict(石=(7.5, (.995, 1.0, 1.015), .50, 0, 0), 暗=(3.1, COOL, .8, 0, 0), 凹=(6.2, (.99, 1.0, 1.02), .6, 0, 0), 花格=(7.3, (.985, 1.0, 1.030), .30, .50, 0), 拱面=(3.7, COOL, .85, 0, 0), 顶花=(5.6, (.985, 1.0, 1.030), .5, 0, 0), 肋=(5.8, (.99, 1.0, 1.02), .55, 0, 0),
+            地=(9.0, (.985, 1.0, 1.030), .10, 0, .13), 钢=(9.3, (.985, 1.0, 1.030), .22, .25, .22), 银枝=(9.5, (.975, 1.0, 1.045), .22, .20, .25), 旧铁=(8.0, (.99, 1.0, 1.02), .30, .30, .08), 灰线=(4.4, COOL, .6, 0, 0), 黑线轴=(2.3, COOL, .42, 0, 0), 线轴线=(9.2, (.995, 1.0, 1.015), .34, 0, .08), 牙白=(8.9, IVORY, .40, 0, 0), 白线=(8.4, NEUT, .5, 0, 0), 黑线=(1.9, COOL, .55, 0, 0),
             坠子=(8.2, (.985, 1.0, 1.030), .12, .30, 0), 蜡=(9.0, WAX, .26, 0, .05), 火=(9.85, (1.12, .99, .80), .5, 0, 1.0), 碎屑=(9.2, NEUT, .6, 0, .35), 主角=(.5, NEUT, .8, 0, 0))
 FOG = dict(color=(8.05, (.940, 1.0, 1.150)), start=24.0, scale=46.0, power=1.6)                    # 雾：颜色、从几米开始、多远浓起来、起得多陡
 SKY = 1.45                                                                                      # 天当光源时的倍数
@@ -158,6 +158,11 @@ def floor(q):
     q.b.inputs['IOR'].default_value = 2.1
 
 
+def floor_tone(side):
+    """地面的深浅用哪一份：侧面看时靠镜头那排藏了，脚下不留它们压出来的暗（depth.py）。"""
+    next(x for x in bpy.data.materials['地'].node_tree.nodes if x.type == 'VERTEX_COLOR').layer_name = 'tone侧' if side else 'tone'
+
+
 def materials(plain=False):
     out = {}
     for n, spec in MATS.items():
@@ -180,7 +185,7 @@ def materials(plain=False):
             q.bump(q.noise(q.co, (9, 9, 1.5), 4, .55, .5), .45, .030)                                # 顺着淌的方向一丝丝的
             q.bump(q.noise(q.co, (26, 26, 5.0), 3, .6, .6), .40, .012)
             q.times(q.ramp(q.noise(q.co, (5, 5, .9), 5, .6, .4), .30, .62, 0, 1), (.74, .73, .71), (1.05, 1.05, 1.05))
-        if n == '线轴线':                                                                          # 一道道缠着的线：绕着轴走，略略斜着，几道里有一道陷下去
+        if n in ('线轴线', '黑线轴'):                                                                          # 一道道缠着的线：绕着轴走，略略斜着，几道里有一道陷下去
             z = q('ShaderNodeSeparateXYZ', q.co).outputs[2]
             w = q.noise(q.co, (3, 3, 9), 3)
             z = q.m('ADD', z, q.m('MULTIPLY', w, .035))
@@ -190,18 +195,27 @@ def materials(plain=False):
             q.bump(f, .6, .005)
             b.inputs['Sheen Weight'].default_value = .25
             b.inputs['Anisotropic'].default_value = .6
-        if n == '钢':                                                                              # 磨亮的针：四下都是白天，真反光照不出棱；一道道明暗按绕着针身的角度画上去
-            s = q('ShaderNodeSeparateXYZ', q.N.new('ShaderNodeTexCoord').outputs['Normal'])
-            f = q.m('ADD', q.m('DIVIDE', q.m('ARCTAN2', s.outputs[1], s.outputs[0]), 2 * math.pi), .5)
-            r = q('ShaderNodeValToRGB', f)
+        if n in ('钢', '银枝', '花格'):                                                                    # 四下都是白天，真反光照不出棱；一道道明暗按从镜头里看横着的方向画上去
+            to = lambda v, t, kind: q('ShaderNodeVectorTransform', v, vector_type=kind, convert_from=t, convert_to='CAMERA').outputs[0]
+            nn = q('ShaderNodeVectorMath', to(q.N.new('ShaderNodeNewGeometry').outputs['Normal'], 'WORLD', 'NORMAL'), operation='NORMALIZE').outputs[0]
+            if n == '钢':                                                                          # 针：横着看，一道窄的亮线，边上压一道暗的
+                axis = q.N.new('ShaderNodeAttribute')
+                axis.attribute_name = '轴'
+                side = q('ShaderNodeVectorMath', to(axis.outputs['Vector'], 'WORLD', 'VECTOR'), (0, 0, 1), operation='CROSS_PRODUCT').outputs[0]
+                side = q('ShaderNodeVectorMath', side, operation='NORMALIZE').outputs[0]
+                stop = [(-1, 4.6), (-.86, 5.8), (-.66, 5.2), (-.45, 3.1), (-.05, 2.8), (.22, 3.6), (.30, 9.3), (.50, 9.3), (.58, 4.0), (.80, 3.2), (1, 5.2)]
+            else:                                                                                  # 枝：上头偏左一道亮，底下压暗；花格淡一些，只为看得出是圆的、不是剪纸
+                side = tuple(k.unit(np.array([-.45, .85, 0])))
+                stop = [(-1, 3.0), (-.35, 3.6), (.10, 5.0), (.48, 6.2), (.60, 9.5), (.78, 9.5), (.88, 6.6), (1, 7.0)] if n == '银枝' else [(-1, 5.0), (-.5, 5.9), (0, 7.2), (.40, 7.8), (.62, 9.3), (.85, 9.0), (1, 8.4)]
+            f = q('ShaderNodeVectorMath', nn, side, operation='DOT_PRODUCT').outputs['Value']
+            r = q('ShaderNodeValToRGB', q.m('MULTIPLY_ADD', f, .5, .5))
             e = r.color_ramp.elements
-            stop = [(-180, 2.2), (-60, 2.3), (-28, 3.2), (-9, 4.6), (1, 5.6), (6, 9.7), (25, 9.7), (31, 5.0), (54, 3.0), (84, 2.4), (93, 7.2), (106, 7.2), (113, 2.8), (180, 2.2)]
             while len(e) < len(stop):
                 e.new(.5)
             for i, (d, v) in enumerate(stop):
-                e[i].position = d / 360 + .5
+                e[i].position = d / 2 + .5
             for i, (d, v) in enumerate(stop):
-                c = lin(v) / lin(8.6)
+                c = lin(v) / lin(MATS[n][0])
                 e[i].color = (c, c, c, 1)
             q.times(r.outputs[0])
         if n in ('钢', '旧铁'):

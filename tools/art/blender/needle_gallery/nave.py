@@ -48,14 +48,14 @@ def pier(seed=0, fine=1.0, first=False):
     g, d, h = M(), M(), M()
     for a in (1, -1):
         for b in (0, 1):
-            if first and a < 0 and b:
+            if first and a < 0:                                                                  # 图上最右边：枝子后头是黑的，不露浅色的小柱
                 continue
             g.put(f.bundle([(a * u, DEEP - v if b else v, r) for u, v, r in CORNER], 1.0, TOP, None, .05, .055 / fine))
         if not (first and a < 0):
             g.put(f.bundle([(a * .95, DEEP / 2, .085), (a * .88, DEEP / 2 - .09, .05), (a * .88, DEEP / 2 + .09, .05)], 1.0, TOP, None, .03, .045 / fine))
-    for v in (0, 1):
+    for v in (1,) if first else (0, 1):
         g.put(f.bundle([(u, DEEP - q if v else q, r) for u, q, r in ((0, .05, .10), (-.09, .13, .05), (.09, .13, .05))], 1.0, TOP, None, .03, .045 / fine))
-    d.put(box((-.76, .24, .3), (.76, DEEP - .24, SPRING - .1), .02))
+    d.put(box((-.95 if first else -.76, .24, .3), (.76, DEEP - .24, SPRING - .1), .02))
     g.put(f.base(sec if not first else lambda e: sec(e * .55 - .06), 0, 1.05))                     # 最前头那根的柱脚全埋在蜡里，收一圈免得露出来
     g.put(cap())
     c = dict(a=.17, b=.32, w=.032) if fine >= 1 else dict(a=.24, b=.46, w=.045)
@@ -94,7 +94,7 @@ def fin(seed, w=FIN, low=FIN_LOW, top=14.2, cell=(.27, .50), bar=.042, near=True
             g.put(l.bar(np.c_[u + h * t, q + h * (.9 * t ** 2 - .5 * t) * r.choice([-1, 1])], bar * .8, taper=(1, .15)))
         x = np.linspace(.05, w * .8, 20)
         g.put(l.strands(np.c_[x, e(x) + .25], 18, 1.4, bar * .6, seed))
-    return g
+    return l.crumbs(g, 1, .35)
 
 
 # ---------- 两柱之间的花格屏 ----------
@@ -132,6 +132,50 @@ def screen(seed, w=6.3, top=11.1, tear=None, near=True, cell=(.32, .60), bar=.04
         for q in l.pieces([P], lambda u, z: m if len(np.atleast_1d(u)) == len(m) else True):
             e.put(tube(np.c_[q[:, 0], 0 * q[:, 0], q[:, 1]], r, 8 if near else 5, up=(0, -1, 0)))
     return g, e
+
+
+def sewn(seed=9):
+    """撕开又缝上的一扇：整面花格，从左下往右上一道长口子；下半截被一针一针拉拢了，上半截还敞着，针挂在线头上。
+    局部同 screen()。返回 (花格, 口子两边的硬边, 黑线, 钢, 针眼的暗)。"""
+    from sewing import needle, along
+    T = np.linspace(0, 1, 80)
+    C = k.curve(A([-3.3, 1.7], [-1.9, 3.0], [-.6, 5.0], [.9, 7.0], [2.9, 10.2]), 80)
+    D = unit(np.gradient(C, axis=0))
+    N = np.c_[-D[:, 1], D[:, 0]]
+    W = (.13 + .05 * k.noise1(T * 9, seed) + 1.25 * ss(.52, .80, T) * ss(1.0, .84, T)) * ss(0, .06, T) * ss(1.0, .96, T)
+
+    def gap(u, z):
+        X = np.stack([np.ravel(u), np.ravel(z)], -1)
+        i = ((X[:, None] - C[None]) ** 2).sum(-1).argmin(1)
+        return np.reshape(np.linalg.norm(X - C[i], axis=1) > W[i] + .16, np.shape(u))
+    keep = lambda u, z: (z < over(u) - .10) & (np.abs(u) < CLEAR + .02) & (z > RAIL - .05) & gap(u, z)
+    g = l.web(-CLEAR, CLEAR, 0, CROWN, .30, .56, .046, keep, seed, 2.0, 2.0, .10, n=8, back=False)
+    r, e, h = rng(seed), M(), M()
+    for s in (1, -1):                                                                            # 口子两边各一道翻起来的硬边，口子才看得清
+        P = C + N * s * (W + .05 + .03 * k.noise1(T * 23, seed + s)[:]) [:, None]
+        e.put(tube(np.c_[P[:, 0], -.03 - .05 * np.abs(k.noise1(T * 14, seed + 5 + s)), P[:, 1]], .055 * np.interp(T, [0, .04, .96, 1], [.3, 1, 1, .3]), 6, up=(0, -1, 0)))
+    S = []
+    for j, i in enumerate(np.linspace(3, 45, 9).astype(int)):                                    # 一针一针横过口子；针脚有长有短，拉得紧的地方往里陷
+        q = [C[i] + N[i] * s * (W[i] + r.uniform(.36, .58)) + D[i] * (.16 * s + r.normal(0, .05)) for s in (1, -1)]
+        t = np.linspace(0, 1, 11)[:, None]
+        P = q[0] + (q[1] - q[0]) * t
+        b = np.sin(math.pi * t[:, 0]) ** .5
+        h.put(tube(np.c_[P[:, 0], .06 - .22 * b, P[:, 1]], .050, 6, up=(0, 0, 1)))
+        for x in q:                                                                              # 两头的针眼：线往里钻，边上磨出一圈
+            h.put(tube(np.c_[x[0] + .07 * np.cos(np.linspace(0, 2 * math.pi, 10)), np.full(10, -.05), x[1] + .07 * np.sin(np.linspace(0, 2 * math.pi, 10))], .022, 4, caps=False))
+        if S:                                                                                    # 背面斜着连到下一针，从花格的窟窿里看得见
+            o = S[-1][1]
+            P = o + (q[0] - o) * t
+            h.put(tube(np.c_[P[:, 0], .06 + .10 * b, P[:, 1]], .036, 6, up=(0, 0, 1)))
+        S.append(q)
+    b = S[-1][1]
+    eye = A(b[0] + 1.45, -.95, b[1] - .35)
+    h.put(tube(k.curve(A([b[0], .06, b[1]], [b[0] + .28, -.42, b[1] + .14], [b[0] + .95, -.88, b[1] + .22], eye), 18), .046, 6))
+    F = along(eye + A(.66, .10, -4.35), eye)
+    n, d = (M().put(m, lambda V: V @ F[:3, :3].T + F[:3, 3]) for m in needle(4.60, .130, .66, 24))
+    end = A(-.65, -.74, .03)
+    h.put(tube(k.curve(A(eye, eye + A(-.32, -.05, -1.2), [end[0] + .75, end[1] - .06, 2.2], [end[0] + .18, end[1], .45], end), 26), .044, 6))
+    return g, e, h, n, d
 
 
 # ---------- 拱顶 ----------
@@ -247,13 +291,13 @@ def newel():
 
 
 def slab():
-    """楼板的边：廊外挑出去一圈，底下是空的。"""
+    """楼板的边：廊外挑出去一圈，底下是空的。侧面看过来这一边的顶面归地面铺。"""
     g = M()
     X = np.linspace(p.START, p.END, 40)
     y0, y1 = HALF + .12, p.FLOOR_OUT
     P = A([y0, 0], [y1 - .06, 0], [y1, -.05], [y1, -.22], [y1 - .12, -.30], [y1 - .12, -.44], [y1 - .30, -.60], [y1 - .30, -.75], [y1 - .75, -p.SLAB], [y0, -p.SLAB])
     for s in (1, -1):
-        Q = P[::-1] if s > 0 else P
+        Q = P[::-1] if s > 0 else P[1:]
         g.put(k.grid(np.stack([np.c_[np.full(len(Q), x), s * Q[:, 0], Q[:, 1]] for x in X])))
     return g
 
@@ -265,7 +309,7 @@ def parts():
     for n, seed, who in (('柱_先', 3, [(0, -1)]), ('柱_近', 1, near), ('柱_远', 2, [q for q in S if q[0] > 2])):
         g, d, h = pier(seed, .7 if n == '柱_远' else 1.0, n == '柱_先')
         at = [spot(PIERS[i], s, PIER_IN) for i, s in who]
-        P[n] = Part('柱', [(g, '石'), (d, '暗'), (h, '花格')], at)
+        P[n] = Part('柱', [(g, '石'), (d, '暗'), (h, '银枝' if n == '柱_先' else '花格')], at)
     P['柱_外撑'] = Part('柱', [(buttress(), '石')], [spot(PIERS[i], s, PIER_IN) for i, s in pillars(FIRST)])
     turn = lambda x, s, y: np.array([[0, 1, 0, x], [s, 0, 0, s * y], [0, 0, 1, 0], [0, 0, 0, 1.]])                       # 翼：局部 u 往廊外，正面朝镜头（-X）
     for i, s in pillars(FIRST):
@@ -280,6 +324,9 @@ def parts():
             far = i > 3
             seed = 40 + 2 * i + (s > 0)
             e = l.torn(-CLEAR, CLEAR, {0: 0, 1: 5.0, 2: 2.0}.get((i + (s < 0)) % 3, 0), seed, 1.0, .5 * (-1) ** i)
+            if s > 0 and i == p.SEWN:
+                P['屏_缝着的'] = Part('屏', list(zip(sewn(), ('花格', '石', '黑线', '钢', '暗'))), [spot((PIERS[i] + PIERS[i + 1]) / 2, s, HALF + RAIL_T / 2)])
+                continue
             G, E = screen(seed, tear=None if (i + (s < 0)) % 3 == 0 else (lambda u, z, e=e: z > e(u) - 4.0 * ss(2.9, 4.0, np.abs(u))), near=not far, cell=(.32, .60) if not far else (.48, .90), bar=.044 if not far else .066)
             P[f'屏_{"左" if s > 0 else "右"}{i + 1}'] = Part('屏', [(G, '花格'), (E, '石')], [spot((PIERS[i] + PIERS[i + 1]) / 2, s, HALF + RAIL_T / 2)])
     w, r = vault()

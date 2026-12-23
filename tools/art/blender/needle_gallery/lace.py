@@ -255,6 +255,26 @@ def web(u0, u1, z0, z1, a, b, w, inside=None, seed=0, big=2.2, thick=2.1, star=.
     return g
 
 
+def crumbs(m, count=40, size=.05):
+    """挨不着别处的小碎渣去掉：点数不到 count、又没落在地上的，或者整块还没 size 大的。"""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    V, Q, T, K = m.arrays()
+    E = np.vstack([Q[:, [0, 1]], Q[:, [1, 2]], Q[:, [2, 3]], T[:, [0, 1]], T[:, [1, 2]]])
+    n, l = connected_components(coo_matrix((np.ones(len(E)), (E[:, 0], E[:, 1])), shape=(len(V),) * 2), directed=False)
+    lo, hi = np.full((n, 3), 1e9), np.full((n, 3), -1e9)
+    np.minimum.at(lo, l, V)
+    np.maximum.at(hi, l, V)
+    ok = (np.bincount(l, minlength=n) >= count) | (lo[:, 2] < .05)                                   # 落在地上的留着
+    ok &= np.linalg.norm(hi - lo, axis=1) > size
+    keep = ok[l]
+    i = np.cumsum(keep) - 1
+    g = M()
+    g.V, g.C, g.n = [V[keep]], [K[keep]], int(keep.sum())
+    g.Q, g.T = [i[Q[keep[Q[:, 0]]]]] if len(Q) else [], [i[T[keep[T[:, 0]]]]] if len(T) else []
+    return g
+
+
 if __name__ == '__main__':
     import time
     t = time.time()

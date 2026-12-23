@@ -36,36 +36,44 @@ def back(Q, d0, d1, n):
 
 
 def sheaf(C, n, spread, r, seed, both=False):
-    """一把线，像湿头发：几绺各走各的，绺里的几根互相绕着；总有几根半路上散出来，被风扯到别处去。
-    C：这把线大体的走势；从破花格上好几处出来，越远越散。both：两头都收拢。"""
-    m, g = M(), rng(seed)
+    """一把线，像被风扯乱的头发。几绺粗的定走势，绺里互相绕着；多半是细的，从绺上散出来，各走各的方向，还打着弯；粗的半路上又劈出几根短的。
+    C：这把线大体的走势，从破花格上好几处出来，越远越散。both：两头都收拢。返回 (黑的, 灰的)：细的在风里看着是灰的。"""
+    m, q_, g = M(), M(), rng(seed)
     N = len(C)
     t = np.linspace(0, 1, N)
     T = unit(np.gradient(C, axis=0))
     U = unit(np.cross(T, A(0, 0, 1)))
     W = np.cross(U, T)
-    s = (np.sin(math.pi * t) ** .8 * .8 + .10 if both else .32 + .68 * t ** 1.1) * spread
-    wave = lambda f, i, a: a * (noise1(t * f + i * 7.3, seed + i) * .7 + .3 * noise1(t * f * 2.7 + i * 3.1, seed + 40 + i))
+    s = (np.sin(math.pi * t) ** .8 * .8 + .10 if both else .30 + .70 * t ** 1.1) * spread
+    wave = lambda f, i, a: a * (noise1(t * f + i * 7.3, seed + i) * .65 + .35 * noise1(t * f * 2.7 + i * 3.1, seed + 40 + i))
     locks = []
     for c in range(max(3, n // 6)):
         a, q = g.uniform(0, 2 * math.pi), g.uniform(.10, 1) ** .7
-        locks.append((q * math.cos(a) * s * .6 + wave(g.uniform(2, 4), c, .20 * spread) * (.3 + t), q * math.sin(a) * s + wave(g.uniform(2, 4), c + 50, .22 * spread) * (.3 + t)))
-    for i in range(n):
-        x, y = locks[int(len(locks) * g.random() ** 1.4)]
-        e, a = g.uniform(.2, 1) * (.018 + .10 * spread * (.25 + t)), g.uniform(0, 2 * math.pi) + g.uniform(-5, 5) * t                    # 绺里互相绕
+        locks.append((q * math.cos(a) * s * .6 + wave(g.uniform(2, 4), c, .24 * spread) * (.3 + t), q * math.sin(a) * s + wave(g.uniform(2, 4), c + 50, .26 * spread) * (.3 + t)))
+    end = lambda k0, k1, a0: max(a0 + 6, int(g.uniform(k0, k1) * N))
+
+    def put(x, y, w, a0, a1, grey):
+        P = (C + U * x[:, None] + W * y[:, None])[a0:a1]
+        u = np.linspace(0, 1, len(P))
+        (q_ if grey else m).put(tube(P, .82 * w * np.interp(u, [0, .08, .7, 1], [.7, 1, .85, .30] if not both else [1, 1, 1, 1]), 4, caps=False))
+    for i in range(int(n * 1.5)):
+        x, y = locks[int(len(locks) * g.random() ** 1.3)]
+        e, a = g.uniform(.2, 1) * (.015 + .09 * spread * (.25 + t)), g.uniform(0, 2 * math.pi) + g.uniform(-5, 5) * t                    # 绺里互相绕
         x, y = x + e * np.cos(a), y + e * np.sin(a)
-        thin = g.random() < .62
-        if thin:                                                                                 # 散出来的细丝
-            b, k_ = g.uniform(0, .7), g.normal(0, .42, 2)
-            f = np.maximum(t - b, 0) ** 1.4 * spread * (0 if both else 1)
-            x, y = x + k_[0] * f + wave(g.uniform(3, 6), i, .07 * spread), y + (k_[1] - .25) * f * 1.6 + wave(g.uniform(3, 6), i + 90, .10 * spread)
-        P = C + U * x[:, None] + W * y[:, None]
-        a0 = 0 if both or g.random() < .70 else int(g.uniform(.05, .35) * N)
-        a1 = N if both else max(a0 + 6, int((g.uniform(.72, 1) if g.random() < .7 else g.uniform(.4, .8)) * N))                   # 梢头长短不齐
-        u = np.linspace(0, 1, a1 - a0)
-        w = r * (g.uniform(.34, .52) if thin else g.uniform(.55, 1.05))
-        m.put(tube(P[a0:a1], w * np.interp(u, [0, .08, .7, 1], [.7, 1, .85, .30] if not both else [1, 1, 1, 1]), 4, caps=False))
-    return m
+        if g.random() < .30:                                                                     # 粗的，跟着绺走
+            a0 = 0
+            a1 = N if both else end(.75, 1, 0)
+            put(x, y, r * g.uniform(.55, 1.0), a0, a1, False)
+            if not both and g.random() < .7:                                                     # 半路劈出一根短的
+                b0 = int(g.uniform(.15, .7) * N)
+                f = np.maximum(t - t[b0], 0)
+                put(x + g.normal(0, .9) * f ** 1.2 * spread, y + g.normal(-.2, 1.1) * f ** 1.2 * spread, r * .34, b0, min(N, b0 + int(g.uniform(.15, .4) * N) + 5), True)
+            continue
+        b, k_ = g.uniform(0, .55), g.normal(0, .75, 2)                                           # 细的，散出去
+        f = np.maximum(t - b, 0) ** 1.25 * spread * (0 if both else 1)
+        x, y = x + k_[0] * f + wave(g.uniform(3, 7), i, .09 * spread) * (.4 + t), y + (k_[1] - .20) * f * 1.5 + wave(g.uniform(3, 7), i + 90, .15 * spread) * (.4 + t)
+        put(x, y, r * g.uniform(.24, .44), 0, N if both else end(.4, 1, 0), g.random() < .62)
+    return m, q_
 
 
 def far(i, side, seed):
@@ -83,7 +91,7 @@ def far(i, side, seed):
 def parts():
     P = {}
     for j, (Q, d0, d1, n, w, r) in enumerate(BUNDLES):
-        P[f'黑线_{j + 1}'] = Part('线', [(sheaf(back(Q, d0, d1, 34), n, w, r, 100 + j), '黑线')])
+        P[f'黑线_{j + 1}'] = Part('线', list(zip(sheaf(back(Q, d0, d1, 34), n, w, r, 100 + j), ('黑线', '灰线'))))
     m = M()
     for j, (Q, d, r) in enumerate(HANGING):
         C = back(Q, d, d, 22)
@@ -97,22 +105,24 @@ def parts():
             m.put(tube(D, r * .6 * np.linspace(1, .4, len(D)), 4, caps=False))
     P['黑线_垂'] = Part('线', [(m, '黑线')])
     for j, (Q, d0, d1, n, w, r) in enumerate(ACROSS):
-        P[f'黑线_横{j + 1}'] = Part('线', [(sheaf(back(Q, d0, d1, 26), n, w, r, 200 + j, j != 2), '黑线')])
+        P[f'黑线_横{j + 1}'] = Part('线', list(zip(sheaf(back(Q, d0, d1, 26), n, w, r, 200 + j, j != 2), ('黑线', '灰线'))))
     for i in range(1, len(p.PIERS) - 1):
         for s in (1, -1):
             if i == 1 and s == 1:
                 continue
-            m = M()
+            m, q = M(), M()
             for e in range(2 if i < 5 else 1):
-                m.put(far(i, s, 300 + 20 * i + 3 * s + e))
-            P[f'黑线_{"左" if s > 0 else "右"}{i + 1}'] = Part('线', [(m, '黑线')])
+                a, b = far(i, s, 300 + 20 * i + 3 * s + e)
+                m.put(a)
+                q.put(b)
+            P[f'黑线_{"左" if s > 0 else "右"}{i + 1}'] = Part('线', [(m, '黑线'), (q, '灰线')])
     return P
 
 
 if __name__ == '__main__':
     n = 0
     for a, q in parts().items():
-        c = len(q.meshes[0][0].arrays()[1]) * 2
+        c = sum(len(m.arrays()[1]) * 2 for m, _ in q.meshes)
         n += c
         print(a, c)
     print(n)

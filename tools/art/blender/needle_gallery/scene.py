@@ -19,12 +19,13 @@ import weather
 from forms import Part
 VIEWS = {'柱左': ((10.8, -1.2, 2.6), (17.0, 3.4, 4.2), 30), '柱右': ((1.6, .8, 1.9), (6.0, -3.2, 2.5), 30), '高': ((-9.0, -15.0, 13.0), (17, 0, 3.0), 26), '柱': ((10.5, -1.5, 1.7), (17.2, 3.6, 5.0), 24), '顶': ((13.0, 1.6, 1.6), (24, -1.2, 9.5), 20), '外': ((3.0, 15.0, 4.5), (22, 2, 5.0), 24)}
 MODULES = ('nave', 'sewing', 'hair', 'weather', 'pour')
-SMOOTH = {'蜡': 180, '线轴线': 60, '黑线': 180, '白线': 180, '花格': 95, '顶花': 95, '火': 180, '坠子': 20}
+SMOOTH = {'蜡': 180, '线轴线': 60, '黑线轴': 60, '黑线': 180, '灰线': 180, '白线': 180, '花格': 95, '顶花': 95, '火': 180, '坠子': 20}
 LONG = (-1.0, 63.0, 4.9)                                          # 镜头「长」：X 从哪到哪，正中多高
-NEAR_SIDE = ('_右', '黑线_垂')                                    # 侧面看过来挡在镜头前的那一排
+NEAR_SIDE = ('_右', '黑线_垂')                                    # 侧面看过来挡在镜头前的那一排，还有比人更靠前的小东西
+IN_FRONT = p.LANE - .35
 
 
-def gather():
+def gather(tone=True):
     """各模块的件，深浅乘好（depth.py）。"""
     P = {}
     for n in MODULES:
@@ -34,7 +35,7 @@ def gather():
             if e.name != n:
                 raise
     P['地面'] = ground()
-    return depth.apply(P)
+    return depth.apply(P, lambda n, q, T: hidden(label(n, '', q, T, 0), T)) if tone else P
 
 
 def mesh(name, m, mat):
@@ -48,12 +49,12 @@ def mesh(name, m, mat):
     me.loops.foreach_set('vertex_index', np.r_[Q.ravel(), T.ravel()].astype(np.int32))
     me.polygons.foreach_set('loop_start', np.r_[np.arange(nq) * 4, nq * 4 + np.arange(nt) * 3].astype(np.int32))
     me.update(calc_edges=True)
-    t = np.asarray(K, float)[:, None]
-    s = np.clip((1 - t) / .6, 0, 1)
-    h = paint.SHADE / (paint.SHADE @ [.2126, .7152, .0722])
-    C = t * (1 + (h - 1) * s * (.7 if mat != '蜡' else 0)) * k.TONE_K
-    a = me.color_attributes.new('tone', 'BYTE_COLOR', 'POINT')
-    a.data.foreach_set('color', np.c_[np.clip(C, 0, 1), np.ones(len(V))].astype(np.float32).ravel())
+    for a, t in [('tone', K)] + ([('tone侧', m.side)] if hasattr(m, 'side') else []):
+        t = np.asarray(t, float)[:, None]
+        s = np.clip((1 - t) / .6, 0, 1)
+        h = paint.SHADE / (paint.SHADE @ [.2126, .7152, .0722])
+        C = t * (1 + (h - 1) * s * (.7 if mat != '蜡' else 0)) * k.TONE_K
+        me.color_attributes.new(a, 'BYTE_COLOR', 'POINT').data.foreach_set('color', np.c_[np.clip(C, 0, 1), np.ones(len(V))].astype(np.float32).ravel())
     me.polygons.foreach_set('use_smooth', np.ones(nq + nt, bool))
     e = SMOOTH.get(mat, 38)
     if e < 180:
@@ -61,6 +62,17 @@ def mesh(name, m, mat):
     if me.validate(clean_customdata=False):
         print('有坏面，已清掉：', name)
     return me
+
+
+def label(name, x, q, T, i):
+    """摆出来的第 i 件叫什么。"""
+    side = '' if not q.at or name.startswith('沿蜡') else '_左' if T[1, 3] > 1 else '_右' if T[1, 3] < -1 else ''
+    return f'{name}{side}_{x}' + (f'_{i + 1}' if len(q.at or [0]) > 1 else '')
+
+
+def hidden(name, T):
+    """侧面看的时候要不要藏起来：靠镜头那一排，还有比人更靠前的小东西。"""
+    return any(x in name for x in NEAR_SIDE) or any(x in name for x in ('线轴_远', '针_远')) and T[1, 3] < IN_FRONT
 
 
 def place(P, mats, only=None):
@@ -75,11 +87,12 @@ def place(P, mats, only=None):
             me = mesh(f'{name}_{x}', m, x)
             me.materials.append(mats[x])
             n += len(me.polygons) * len(q.at or [0])
+            if x == '钢':                                                                          # 针顺着哪根轴，画亮线要用（paint.py）
+                me.attributes.new('轴', 'FLOAT_VECTOR', 'POINT').data.foreach_set('vector', np.tile(np.float32((q.at or [np.eye(4)])[0])[:3, 2], len(me.vertices)))
             for i, T in enumerate(q.at or [np.eye(4)]):
                 T = np.asarray(T)
-                side = '' if not q.at else '_左' if T[1, 3] > 1 else '_右' if T[1, 3] < -1 else ''
-                o = bpy.data.objects.new(f'{name}{side}_{x}' + (f'_{i + 1}' if len(q.at or [0]) > 1 else ''), me)
-                bpy.context.scene.collection.objects.link(o)
+                o = bpy.data.objects.new(label(name, x, q, T, i), me)
+                bpy.data.collections['物件'].objects.link(o)
                 o.matrix_world = Matrix(T.tolist())
                 if x == '火':
                     o.visible_shadow = o.visible_diffuse = False
@@ -87,7 +100,7 @@ def place(P, mats, only=None):
 
 
 def ground():
-    X, Y = np.meshgrid(np.linspace(p.START, p.END, 226), np.linspace(-p.HALF - .12, p.HALF + .12, 25), indexing='ij')
+    X, Y = np.meshgrid(np.linspace(p.START, p.END, 226), np.r_[-p.FLOOR_OUT + .06, np.linspace(-p.HALF - .12, p.HALF + .12, 25)], indexing='ij')
     return Part('地', [(k.grid(np.stack([X, Y, 0 * X], -1)), '地')])
 
 
@@ -102,6 +115,7 @@ def reset():
     s.view_settings.view_transform = 'Standard'
     s.view_layers[0].name = '物'
     s.view_layers.new('天')
+    s.collection.children.link(bpy.data.collections.new('物件'))                                  # 模型都放这里头，画天的那一层才关得掉它们
     return s
 
 
@@ -123,7 +137,6 @@ def build(only=None, fog=True):
     for q in y.layer_collection.children:
         q.exclude = q.name != '天'
     y.samples = 1
-    y.layer_collection.exclude = False
     paint.fog(fog)
     print('搭好', n, '面', round(time.time() - t, 1), 's', flush=True)
     return mats
@@ -134,7 +147,7 @@ def person(ma, x, y=0.0):
     me = k.to_mesh('比大小_主角', figures.hero(0), 60) if figures.os.path.exists(f'{figures.RIG}/hero_poses.npz') else None
     me.materials.append(ma['主角'])
     o = bpy.data.objects.new('比大小_主角', me)
-    bpy.context.scene.collection.objects.link(o)
+    bpy.data.collections['物件'].objects.link(o)
     o.location = (x, y, 0)
     return o
 
@@ -171,8 +184,9 @@ def crop(b):
 def shot(path, cam, w=672, spp=12, side=False, h=None):
     s = bpy.context.scene
     for o in s.objects:
-        if o.type == 'MESH' and any(x in o.name for x in NEAR_SIDE):
+        if o.type == 'MESH' and hidden(o.name, np.array(o.matrix_world)):
             o.hide_render = side
+    paint.floor_tone(side)
     s.camera = cam
     s.render.resolution_x, s.render.resolution_y = w, h or round(w * p.H / p.W)
     s.cycles.samples = spp
@@ -198,5 +212,5 @@ if __name__ == '__main__':
         v = n.rstrip('+')
         if who:
             who.hide_render = v == n
-            who.location = (float(v[1:]) - 2.0, 0, 0) if v.startswith('侧') else (12.5, .35, 0)
+            who.location = (float(v[1:]) - 2.0, p.LANE, 0) if v.startswith('侧') else (12.5, .35, 0)
         shot(out if len(views) == 1 else out.replace('.png', f'_{v}{"人" if v != n else ""}.png'), camera(v), *((2304, spp, True, 420) if v == '长' else (w, spp, v.startswith('侧'))))
