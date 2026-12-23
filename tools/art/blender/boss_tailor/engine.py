@@ -377,7 +377,7 @@ class Body:
 class Move:
     """一招：给胯、躯干、两只手、两只脚各排一条时间线，build() 出每个 tick 的全身。"""
 
-    LAG = dict(torso=0.8, look=-1.0)
+    LAG = dict(torso=0.8, look=-1.0, sw=1.6)
     SIG = dict(pel=1.6, turn=1.3, torso=1.3, grip=0.8, blade=0.55)
 
     def __init__(self, body, name, n, hits=()):
@@ -390,6 +390,7 @@ class Move:
         self.br = []
         self.keys = {}
         self.drag = None
+        self.silk = 0.0  # 衣摆有多像丝绸，见 cloth.py
         self.airc = {}
         self.free = {}
         self.wfree = {}
@@ -414,6 +415,8 @@ class Move:
             elbL=0.0,
             legR=(0.0, 0.0, 0.0, 0.0),
             legL=(0.0, 0.0, 0.0, 0.0),
+            outR=0.0,
+            outL=0.0,
             kneeR=8.0,
             kneeL=8.0,
             gripR=(0.30, -0.25, -0.4),
@@ -434,6 +437,8 @@ class Move:
             fzL=0.0,
             twR=0.0,
             twL=0.0,
+            swR=0.0,
+            swL=0.0,
             size=1.0,
             jyR=GRIP2_Y,
             jyL=GRIP2_Y,
@@ -596,6 +601,10 @@ class Move:
         d = u * math.cos(a) + v * math.sin(a)
         w = float(np.interp(t, np.arange(len(self.edg[sd])), self.edg[sd]))
         e = rot(d, 180 * w + g("edge" + sd, 1.0)) @ np.cross(n, d)
+        sw = float(g("sw" + sd, S["turn"], self.LAG["sw"]))
+        if sw:  # 刀轮整个跟着身子转过去多少度：打转的时候，刃在她身上看是不动的
+            q = rz(sw)
+            d, e, n = q @ d, q @ e, q @ n
         if self.turn:
             q = rz(self.turn[0](t))
             d, e, n = q @ d, q @ e, q @ n
@@ -745,12 +754,12 @@ class Move:
                 cv = self.airc.get((sd, sg["t0"]))
                 q = soften(cv, t, 0.6) if cv is not None else g("leg" + sd, 1.2)
                 kf, pf = float(q[2]), float(q[3])
-                Q = R @ self._thigh(sd, q)
+                Q = R @ rz(g("out" + sd, 1.2) * SIDE[sd]) @ self._thigh(sd, q)
                 A = H + Q @ (-Z) * r.L_["t" + sd] + Q @ ry(kf) @ (-Z) * r.L_["s" + sd]
                 w_ = min(smooth((t - sg["t0"]) / 4.0), smooth((sg["t1"] - t) / 5.0))
                 if sg.get("stay"):
                     w_ = smooth((t - sg["t0"]) / 4.0) if t < (sg["t0"] + sg["t1"]) / 2 else smooth((sg["t1"] - t) / 5.0)
-                pole = unit(pole * (1 - w_) + (Q @ X) * w_)
+                pole = unit(pole * (1 - w_) + (Q @ ry(kf * 0.5) @ X) * w_)  # 膝盖折到底时，大腿的正面跟胯到脚踝那条线平行，得跟着折一半
                 Rf = slerp_m(Rf, Q @ ry(kf) @ ry(pf), w_)
 
                 up = pitch["lift"][sd] if pitch and "lift" in pitch else 0.0
@@ -847,7 +856,7 @@ class Move:
         return self.boots.split(sd, Rs, c["foot_" + sd])
 
     def _thigh(self, sd, q):
-        """腾空的腿：大腿相对胯转了多少（q = 前抬、外张、膝弯、脚背绷）。"""
+        """腾空的腿：大腿相对胯转了多少（q = 前抬、外张、膝弯、脚背绷）。整条腿往外转开多少另写 outR / outL，离地和落地那两格要写回 0。"""
         return rx(float(q[1]) * SIDE[sd]) @ ry(-float(q[0]))
 
     def _leg_angles(self, t, sd, prev=None):
@@ -952,7 +961,7 @@ class Move:
             a = np.stack([np.convolve(np.pad(a[:, j], 5, mode="edge"), ker, mode="valid") for j in range(3)], 1)
             for c, v in zip(cs, a):
                 c["pole_" + sd] = unit(v)
-        cl = Cloth(self.r) if cloth else None
+        cl = Cloth(self.r, self.silk) if cloth else None
         out = []
         for k, t in enumerate(W):
             c = cs[k]

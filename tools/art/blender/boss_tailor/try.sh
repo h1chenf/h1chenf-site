@@ -6,6 +6,7 @@
 #   try.sh bot   假人 [几局] [种子] [log pop jiao jia p2 tu]  不开窗口打一遍（假人有哪几种见 game/zz_test/tailor_bot.gd）
 #   try.sh shots 目录 招:tick,tick:距离:阶段 …      把某一招的某几格渲出来
 #   try.sh cue   目录 哪一段:第几格,第几格 …          把演出的某一段（open cut1 cut2 cut3 crowd fall 或某一招）从头演，在这些格上存图
+#   try.sh pian  目录 招 起点米 从 到 隔             把一段动作单独拍成片子（主角不出场，镜头跟着她），一格一张
 #   try.sh film  目录 从 到 假人 [种子] [0,3,6,10] [p2 jia]
 #                                                 从第几次到第几次换动作（号照 bot … log 印的），换完隔这么多格各存一张
 #   try.sh lu    目录 从 到 假人 [种子] [p2 jia]     把第几格到第几格的整个画面一格一张录下来（720p），剪短片用；长的分几段、一段一段录
@@ -59,6 +60,7 @@ case "$cmd" in
   bot) headless --tailor "$@" ;;
   shots) mkdir -p "$1"; screen --tailor shots "$@" ;;
   cue) mkdir -p "$1"; screen --tailor cue "$@" ;;
+  pian) mkdir -p "$1"; LIMIT=3000 screen --tailor pian "$@" ;;
   film)
     mkdir -p "$1"
     screen --tailor "$4" 1 "${5:-1}" film "$1" "$2" "$3" "${@:6}"

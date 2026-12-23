@@ -200,6 +200,9 @@ CLIPS = {
     "die1": dict(own=True, flow=dict(a="A", b="A", c=[31], arm=1.30, lo=0.0, hi=1.7, link=54, free=62)),
     "duan1": dict(own=True, flow=dict(a="N", b="A", c=[45], arm=1.35, lo=0.0, hi=2.4, link=62, free=74), hold=(6, 14)),
     "luo1": dict(own=True),
+    # 第三版动作（moves_dance.py）：姿势册，只用来看
+    "ce": dict(own=True),
+    "yang": {},
 }
 
 # 每段动作的哪一格响什么：(最响的是哪一格, 声音, 多少 dB)。声音是 make_sfx.py 滤出来的，临时的，默认不放；架住、砍中、瘫下去那几声是全游戏共用的，不在这儿。

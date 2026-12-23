@@ -176,6 +176,11 @@ class Feet:
             self.t = sg["t1"] = sg["t1"] - min(LEAD, (sg["t1"] - sg["t0"]) * 0.4)
         return self._add("slide", t1, x, self.y if y is None else y, yaw, heel=heel, p=p, along=along)
 
+    def ride(self, t1, f):
+        """脚尖贴着地被带着走，自己不迈步：f(第几格) = (前后, 左右, 脚尖朝哪)。八音盒上的人偶、踩着丝线滑行都用它。"""
+        x, y, yaw = f(t1)
+        return self._add("slide", t1, x, y, yaw, ride=f)
+
     def step(self, t1, x, y=None, yaw=None, lift=0.07, via=None, toe=18.0, land=0.0, bias=1.0, off=28.0):
         return self._add(
             "step", t1, x, self.y if y is None else y, yaw, lift=lift, via=via, toe=toe, land=land, bias=bias, off=off
@@ -243,6 +248,9 @@ class Feet:
             o["lift"] = sg["lift"] * min(1.0, 4 * u * (1 - u) * 1.6)
             o["pitch"] = -sg["toe"] * math.sin(math.pi * u)
             o["grounded"] = False
+        elif k == "slide" and sg.get("ride") is not None:
+            q = sg["ride"](min(max(t, sg["t0"]), sg["t1"]))
+            o["pos"], o["yaw"] = (q[0], q[1]), q[2]
         elif k == "slide":
             e = glide(t - sg["t0"], sg["t1"] - sg["t0"], sg["p"])
             if sg.get("along") is not None:

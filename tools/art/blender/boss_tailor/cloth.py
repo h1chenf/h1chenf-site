@@ -10,7 +10,7 @@ import numpy as np, numba as nb
 def simulate(
     p, q, w, tgt0, tgt1, stf, e, el, ew, caps0, caps1, capm, fric, nsub, dt, g, drag, wind, iters, floor, lat, lv0, lv1
 ):
-    """p 现在位置, q 上一小步位置, w 逆质量, tgt 目标形状（跟着胯走的静止位置）, stf 往目标形状回多少, e 边, el 长, ew 硬度, lat 往两边最多偏多少（0 不管）, lv 胯的左右方向"""
+    """p 现在位置, q 上一小步位置, w 逆质量, tgt 目标形状（跟着胯走的静止位置）, stf 往目标形状回多少, e 边, el 长, ew 硬度, wind 每个点另外受的风（加速度）, lat 往两边最多偏多少（0 不管）, lv 胯的左右方向"""
     n = p.shape[0]
     for s in range(nsub):
         u = (s + 1) / nsub
@@ -21,12 +21,13 @@ def simulate(
                 q[i] = p[i]
                 p[i] = t0
                 continue
-            v = p[i] - q[i] - wind * dt * 0.0
+            v = p[i] - q[i]
             sp = np.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) / dt
             k = max(0.0, 1.0 - drag * dt * (1.0 + 0.35 * sp))
             q[i] = p[i]
             p[i] = p[i] + v * k
             p[i, 2] -= g * dt * dt
+            p[i] += wind[i] * dt * dt
             p[i] += (t0 - p[i]) * stf[i]
         for it in range(iters):
             for c in range(e.shape[0]):
@@ -80,7 +81,8 @@ def simulate(
 class Cloth:
     SKULL = np.array([[0.010, 0, 0.100], [0.030, 0, 0.150]])      # 脑袋那颗球，从头这根骨头量起
 
-    def __init__(self, rig):
+    def __init__(self, rig, silk=0.0):
+        """silk：0 = 挺括的料子，老往原来的形状弹；1 = 丝绸，下半截随它去，人一走就往后飘，停下来还要再荡一会儿。"""
         self.r = rig
         H = rig.H
         i = rig.i
@@ -182,10 +184,22 @@ class Cloth:
             for c, (a_, *_) in enumerate(C):
                 if a_[-2:] == "_" + sd and a_[0] in "tsf":
                     self.capm[g, c] = False
+        self.sail = np.zeros((self.n, 1))
+        self.wave = np.zeros((self.n, 1))  # 浪走到哪一排、哪一列
+        if silk:
+            for k, a_ in (("skL", 9.0), ("skR", 9.0), ("tg", 5.0), ("hr", 6.0)):
+                g = self.loc[k]
+                for j in range(len(g)):
+                    self.sail[g[j]] = a_ * silk * (j / (len(g) - 1)) ** 1.5
+                    self.wave[g[j], 0] = 0.75 * j + 0.55 * np.arange(len(g[j])) + (1.9 if k == "skR" else 0.0)
+                    if j > 1 and k != "tg":
+                        self.stf[g[j]] *= 0.12 ** (silk * min(1.0, (j - 1) / 3))
         self.reset()
 
     def reset(self):
         self.p = None
+        self.v = np.zeros(3)      # 胯走多快（米每秒，揉过的）
+        self.k, self.w0 = 0, 0.0  # w0 = 转多快（弧度每秒，揉过的）
 
     def tgt(self, h, R):
         return h[self.par] + np.einsum("nij,nj->ni", R[self.par], self.rest - self.r.H[self.par])
@@ -203,7 +217,7 @@ class Cloth:
         s[self.loc["hr"][1:]] *= k * k * (3 - 2 * k)
         return s
 
-    def step(self, h, R, nsub=8, iters=6, g=9.8, drag=1.1, dt=1 / 60):
+    def step(self, h, R, nsub=8, iters=6, g=9.8, drag=1.1, dt=1 / 60, wind=None):
         t = self.tgt(h, R)
         c = self.caps(h, R)
         lv = R[self.r.i["hips"]] @ np.array([0, 1.0, 0])
@@ -211,9 +225,21 @@ class Cloth:
             self.p = t.copy()
             self.q = t.copy()
             self.t0 = t
+            self.h0, self.y0 = h[0].copy(), R[self.r.i["hips"]][:, 0].copy()
             self.c0 = c
             self.lv0 = lv
         stf = self.fall(R) / (nsub / 4)
+        if wind is None and self.sail.any():
+            self.v += ((h[0] - self.h0) / dt - self.v) * 0.25
+            wind = -self.sail * self.v
+            self.k += 1      # 风里还要一浪一浪地抖，不然匀着滑的时候像冻住了
+            a = 0.105 * self.k * 2 * np.pi * np.array([0.52, 0.81]) - self.wave * [1.0, 1.7]
+            y = R[self.r.i["hips"]][:, 0]      # 转得越快，裙摆张得越开，像一朵花
+            w = (y[0] * self.y0[1] - y[1] * self.y0[0]) / dt
+            self.w0 += (w - self.w0) * 0.3
+            out = (self.p - h[0]) * [1, 1, 0]
+            wind += out * (self.sail / 9.0) * min(3.0 * self.w0**2, 40.0)
+            wind += np.linalg.norm(self.v) * self.sail * (np.sin(a[:, :1]) * [0.0, 0.42, 0.0] + np.sin(a[:, 1:]) * [0.0, 0.10, 0.30])
         self.p, self.q = simulate(
             self.p,
             self.q,
@@ -232,14 +258,14 @@ class Cloth:
             dt / nsub,
             g,
             drag,
-            np.zeros(3),
+            np.zeros((self.n, 3)) if wind is None else wind,
             iters,
             self.floor,
             self.lat,
             self.lv0,
             lv,
         )
-        self.t0, self.c0, self.lv0 = t, c, lv
+        self.t0, self.c0, self.lv0, self.h0, self.y0 = t, c, lv, h[0].copy(), R[self.r.i["hips"]][:, 0].copy()
         self.write(h, R)
 
     def write(self, h, R):
