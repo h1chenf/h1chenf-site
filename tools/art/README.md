@@ -27,7 +27,8 @@ Tripo 的密钥只从环境变量 `TRIPO_API_KEY` 读，不要贴进聊天，也
 | `blender/oil/`、`godot/oil_live/` | 残亭这几屏的油画画面 | `game/oil/art/painted/` |
 | `godot/feel_game/` | 打击手感：量刀刃和敌人身子、合成临时打击声、逐格看画面；敌人分级怎么接也写在这里 | `game/feel/` |
 | `blender/tailor_stage/`、`blender/organ_hall/` | BOSS 战的场地：裁缝的戏台、蜡封的管风琴大殿 | 还没进游戏 |
-| `blender/keyhole_gate/` | BOSS 战的场地：钥匙孔巨门前厅 | 大形，等用户点头 |
+| `blender/keyhole_gate/` | 场景：钥匙孔巨门前厅，横着 1.2 屏 | 还没进游戏 |
+| `blender/arena_lite/`、`godot/arena_lite/` | 把做细的 BOSS 场地减面、烘成贴图，变成游戏里跑得动的轻量版；试看工程和着色器 | 还没进游戏 |
 | `tripo/` | Tripo 命令行 | |
 | `blender/protagonist/v4/` | 主角现行模型和骨架（`rig_hero.py` 从模型绑骨、配刀） | `game/hero/` |
 | `blender/anim/` | 主角的动作：走跑闪避、招式、技能、出图、出短片，见它的 `README.md` | `game/hero/`、`game/oil/art/hero/`、`game/acts/`、`game/loco/` |
@@ -67,6 +68,7 @@ cd game && node art/bake.cjs                          # 重画 2D 图层：远�
 | 濡墨鹤 | `ruomohe-elite-v3/`、`ruomohe-moves/` |
 | 六只洇影 | `foes-batch/` |
 | 油画房间 | `oil-layers/`、`line-verify/` |
+| BOSS 场地，和它们的轻量版 | `boss-arenas/` |
 | 全图地图（还在讨论） | `world-map/` |
 
 ## 通用的坑
