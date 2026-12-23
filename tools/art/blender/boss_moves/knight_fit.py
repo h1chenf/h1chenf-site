@@ -38,9 +38,9 @@ def skin(P, warn='', out=0.):
     for s in 'RL':
         S, E0, G0 = J['肩_' + s], J['肘_' + s], J['握把_' + s]; Sp = tc(S); g = p[s + 'H']; g = Sp + Rc @ np.array([.35, -.25 if s == 'R' else .25, -.75]) if g is None else np.asarray(g, float); a, b = np.linalg.norm(E0 - S), np.linalg.norm(G0 - E0); po = Rz(cy) @ np.array(p['p' + s.lower()], float); el, g = ik(Sp, g, a, b, po, warn + s + '手'); n0, n1 = np.cross(E0 - S, G0 - E0), np.cross(el - Sp, g - el); n1 = n1 if np.linalg.norm(n1) > 1e-3 else Rc @ [0, 1, 0]
         Ru = frame(el - Sp, n1) @ frame(E0 - S, n0).T; Rf = frame(g - el, n1) @ frame(G0 - E0, n0).T
-        if s == 'R': Rw = swing(Rf @ [0, 0, 1], p['lance']) @ Rf
-        else: Rw = shield_R(p['sn'], p['su']) if not p['free'] else swing(Rf @ [0, 0, 1], Rc @ [.35, .1, .93]) @ Rf
-        Rg = wrist(Rw, unit(E0 - G0), unit(el - g), *(((0, 90), 30) if s == 'L' and p['free'] else ())); K['腕' + s] = np.degrees(np.arccos(np.clip(unit(Rg @ (E0 - G0)) @ unit(el - g), -1, 1)))
+        c0, fd = unit(E0 - G0), unit(el - g); Rw = swing(Rf @ [0, 0, 1], p['lance']) @ Rf if s == 'R' else shield_R(p['sn'], p['su']); Rg = wrist(Rw, c0, fd)
+        if s == 'L' and p['free']: Rg = half(Rg, wrist(swing(Rf @ [0, 0, 1], Rc @ [.35, .1, .93]) @ Rf, c0, fd, (0, 90), 30), float(p['free']))      # 松开窗：0 握着，1 空手，中间是正在松
+        K['腕' + s] = np.degrees(np.arccos(np.clip(unit(Rg @ (E0 - G0)) @ unit(el - g), -1, 1)))
         K['肩' + s], K['肘' + s], K['手' + s] = Sp, el, g; K['Rw' + s] = Rw; T['wp' + s] = lambda x, g=g, Rw=Rw, G0=G0: g + (x - G0) @ Rw.T; T['ua' + s] = lambda x, Sp=Sp, Ru=Ru, S=S: Sp + (x - S) @ Ru.T; T['fa' + s] = lambda x, el=el, Rf=Rf, E0=E0: el + (x - E0) @ Rf.T; T['hn' + s] = lambda x, g=g, Rg=Rg, G0=G0: g + (x - G0) @ Rg.T
         Hc = half(Ac, Ru, .55); T['sh' + s] = lambda x, Sp=Sp, Hc=Hc, S=S: Sp + (x - S) @ Hc.T; He = half(Ru, Rf); T['el' + s] = lambda x, el=el, He=He, E0=E0: el + (x - E0) @ He.T
         H0, K0, A0 = J['胯_' + s], J['膝_' + s], J['踝_' + s]; H1 = tp(H0); f = p[s + 'F']; A = np.array(f[:3], float); po = p['k' + s.lower()]; po = Rz(f[3] * .6 + p['yaw'] * .4) @ [1, 0, .1] if po is None else np.asarray(po, float); kn, A = ik(H1, A, np.linalg.norm(K0 - H0), np.linalg.norm(A0 - K0), po, warn + s + '脚'); n1 = np.cross(po, A - H1); n0 = np.array([1., 0, 0]); Rt = frame(kn - H1, n1) @ frame(K0 - H0, n0).T; Rs = frame(A - kn, n1) @ frame(A0 - K0, n0).T; Ro = E3(f[3], f[4]) @ B0; K['膝' + s], K['踝' + s] = kn, A
