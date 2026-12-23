@@ -17,6 +17,8 @@ HITS 每一条：
   parry 架住以后：go = 晃一下，拍子照走；open = 被弹开，这一招就断了；drop = 飞着的刃被打落；spin = 打着转摔出去
 """
 
+import copy
+
 HITS = {}
 
 
@@ -67,6 +69,16 @@ HITS.update(
     jie4=_cuts((24, 31, "RL"), glint=(9, "O"), lim=(0.0, 3.4)),
     chuan2=[dict(id="1", win=(28, 48), src="body", kind="gold", dmg=1, glint=(9, "R"), parry="spin", side="start")],
     zhui2=[dict(id="1", win=(46, 55), src="RL", kind="red", dmg=2, glint=(18, "C0"), fat=0.12)],
+)
+HITS.update(  # 整场演出里新加的几段（moves_show.py）
+    wu1=[
+        dict(id="1", win=(121, 130), src="R", kind="gold", dmg=1, lim=(-0.3, 3.0), glint=(94, "R")),
+        dict(id="2", win=(181, 189), src="R", kind="gold", dmg=1, lim=(-0.3, 3.0), glint=(156, "R")),
+    ],
+    ying1=_cuts((57, 64, "RL"), glint=(24, "O"), lim=(0.2, 4.0), parry="go"),
+    die1=_cuts((28, 37, "R"), glint=(9, "R"), lim=(-0.6, 3.0)),
+    duan1=_cuts((42, 50, "RL"), glint=(24, "R")),
+    qun2=[dict(id="1", win=(69, 80), src="RL", kind="gold", dmg=1, glint=(44, "R"), parry="open", fat=0.12)],
 )
 
 # 每段动作进游戏时的说明。
@@ -164,6 +176,28 @@ CLIPS = {
     "jia2": {},
     "tan2": {},
     "bai": {},
+    # 整场演出（moves_show.py）。own = 身上的线这一段自己画着，游戏别再补
+    "kai1": dict(own=True),
+    "li1": {},
+    "xian1": dict(own=True),
+    "wu1": dict(own=True, flow=dict(a="N", b="A", c=[124, 184], arm=1.55, glide=(64, 184), lo=0.0, hi=1.6, link=228, free=236)),
+    "wu3": dict(own=True, stuck=(40, 124), flow=dict(a="N", b="N", c=[], link=178, free=176, fixed=True)),
+    "mu1": dict(own=True),
+    "pao1": dict(own=True),
+    "ying1": dict(own=True),
+    "jinjin3": dict(own=True),
+    "qun1": dict(own=True),
+    "qun2": dict(
+        own=True,
+        scale=(0.35, 1.7),
+        ref="root",
+        stuck=(80, 118),
+        track=(40, 60, 0.05),
+        flow=dict(a="N", b="N", c=[], link=138, free=134, fixed=True),
+    ),
+    "die1": dict(own=True, flow=dict(a="A", b="A", c=[31], arm=1.30, lo=0.0, hi=1.7, link=54, free=62)),
+    "duan1": dict(own=True, flow=dict(a="N", b="A", c=[45], arm=1.35, lo=0.0, hi=2.4, link=62, free=74), hold=(6, 14)),
+    "luo1": dict(own=True),
 }
 
 # 每段动作的哪一格响什么：(最响的是哪一格, 声音, 多少 dB)。声音是 make_sfx.py 滤出来的，临时的，默认不放；架住、砍中、瘫下去那几声是全游戏共用的，不在这儿。
@@ -330,12 +364,35 @@ MIND = [
     ),
 ]
 
+# 四幕：第一幕只用两片刃，串短、停得长，先让人看懂她；第二幕多了舞伴、开剪和剪一项能力；第三幕大剪；第四幕是第一幕的步子，更快、更乱、更长
+def _acts():
+    one, three = copy.deepcopy(MIND)
+    late = ("jian1", "yao1")
+    two = copy.deepcopy(one)
+    for k in ("start", "leap", "A", "N"):
+        one[k] = [q for q in one[k] if q["m"] not in late]
+    two.update(string=(3, 5), calm=(14, 44))
+    two["start"] += [dict(m="wu1", d=(0.8, 5.4), w=6, cd=700, room=4.4), dict(m="wu3", d=(0.6, 9.0), w=9, cd=500, room=2.0)]
+    two["N"] += [dict(m="wu1", d=(0.8, 5.4), w=4, cd=700, room=4.4), dict(m="wu3", d=(0.6, 9.0), w=6, cd=500, room=2.0, end=True)]
+    four = copy.deepcopy(two)
+    for k in ("start", "N"):
+        four[k] = [q for q in four[k] if q["m"] not in ("wu1", "wu3")]
+    four.update(string=(5, 8), calm=(4, 20), give=4)
+    four["start"] += [dict(m="duan1", d=(0.6, 4.6), w=4, cd=260), dict(m="qun2", d=(2.2, 7.4), w=4, cd=520, room=3.0)]
+    four["leap"] += [dict(m="qun2", d=(2.2, 7.4), w=4, cd=520, room=3.0)]
+    four["N"] += [dict(m="duan1", d=(0.4, 4.2), w=4, cd=260), dict(m="qun2", d=(2.2, 7.4), w=3, cd=520, room=3.0, end=True)]
+    four["A"] += [dict(m="die1", d=(0.0, 3.4), w=5, cd=160)]
+    return [one, two, three, four]
+
+
 FIGHT = dict(
     beat=40,  # 一拍几格（编动作时定的，别改）
     bpm=90.0,  # 曲子一分钟多少拍，动作整体照它放快放慢；90 = 原速（两首主题曲放慢到 90 配她）
     hp=60.0,
-    phase2=0.5,  # 血剩这么多转阶段
+    acts=[0.75, 0.5, 0.25],  # 血剩这么多就剪一根线，换下一幕
+    fast=[1.0, 1.0, 1.0, 1.12],  # 每一幕的动作放快几倍
+    ropes=[3, 2, 1, 0],  # 每一幕她身上还剩几根线：后腰、左腕、右腕，照这个次序剪
     # 失衡攒多少会瘫、瘫多久不写在这儿：全游戏一张表，在 game/feel/分级表.json 的 BOSS 那一级
     seal=dict(time=600, hits=3),  # 封住一项能力多久；砍中她几下就抢回来
-    mind=MIND,
+    mind=_acts(),
 )

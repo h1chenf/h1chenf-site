@@ -261,6 +261,13 @@ def clip(nm):
             (0, [[p[0] - x0, p[2], *tied(np.array(p, float), parts, BL[t])] for p in q]) for q in pr.get("threads", [])
         ]
         lines.append(out + [(1, [[p[0] - x0, p[2], 0, 0, 0, 0] for p in q]) for q in pr.get("chalk", [])])
+    # 她手里、脚下的裙子：每件一格 7 个数（离胯多远、往里多深、颈口多高、转到多少度、前后歪、左右歪、裙摆撑开几成）
+    gown = []
+    for t in range(n):
+        pr = m.props(t) if m.props else {}
+        gown.append(
+            [[round(float(v) - (root[t] if k == 0 else 0.0), 3) for k, v in enumerate(pr[q])] for q in ("dress", "dress2") if q in pr]
+        )
     # 挨打的框：身子、头、膝盖围出来的那一块，相对胯
     hurt = []
     for t in range(n):
@@ -342,6 +349,7 @@ def clip(nm):
         hits=hits,
         foot=foot,
         lines=[[(k, [[round(float(v), 3) for v in p] for p in q]) for k, q in L] for L in lines],
+        gown=gown if any(gown) else [],
         tip=[[[round(float(p[0]), 3), round(float(p[2]), 3)] for p in q] for q in tip],
     )
     np.savez(GAME / "clips" / (nm + ".npz"), pose=pose.astype(np.float32), meta=json.dumps(meta, ensure_ascii=False))
@@ -363,8 +371,8 @@ def loopify(pose, meta, nb, nc):
     ]:
         P[:, s:e] /= np.linalg.norm(P[:, s:e], axis=1, keepdims=True)
     M = dict(meta, n=b - a)
-    for key in ("hurt", "lines", "tip", "foot"):
-        M[key] = meta[key][a:b]
+    for key in ("hurt", "lines", "tip", "foot", "gown"):
+        M[key] = meta.get(key, [])[a:b]
     r = meta["root"]
     go = round(r[b] - r[a], 3)  # 一圈走多远；只在原地晃的站架不算走
     M["pace"] = go if abs(go) > 0.1 else 0.0
