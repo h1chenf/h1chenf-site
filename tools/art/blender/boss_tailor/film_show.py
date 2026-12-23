@@ -160,7 +160,9 @@ def main() -> None:
     for t in frames:
         im = Image.open(f"{d}/{t:05d}.jpg").convert("RGB")
         clip, state, act = rows[t][1], rows[t][3], rows[t][4]
-        if clip != last_clip and clip in SAY and not (clip == "ying1" and last_clip == "li3"):    # 灯芯剪灭以后她还停在那个姿势，不是又剪了一次影子
+        if clip == "ying1" and last_clip == "li3":              # 灯芯剪灭了，她只是停在这个姿势，不是又剪了一次影子；上一行字也该收了
+            until = min(until, t + 24)
+        elif clip != last_clip and clip in SAY:
             now, until = SAY[clip], t + long(SAY[clip])
         if state in ("step", "act") and act not in seen:        # 这一幕头一回动起来
             seen.add(act)

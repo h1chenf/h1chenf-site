@@ -100,7 +100,7 @@ SONG1=… SONG2=… $PYTHON film_show.py 录像目录 出片.mp4 从 到      # 
 照着《影之刃零》学的是这几条：敌人一串一串不停地出招，攻和挡混在一起；挑下一刀先看局面、看上一刀打成什么样（他们自己说的是最高难度的 BOSS）；几乎每个动作都能接进下一个；往后一跃是要扑回来的提示。按情形给招换份量再抽，是看《只狼》的敌人逻辑分析学的。
 出处：[PC Gamer 试玩](https://www.pcgamer.com/games/action/chinese-action-game-phantom-blade-zero-didnt-click-for-me-until-i-realized-its-deep-commitment-to-wuxia-film-authenticity-meant-i-had-to-relearn-how-swords-work/)、[GamesRadar 采访](https://www.gamesradar.com/games/action/phantom-blade-zero-bosses-might-normally-have-soulslike-elements-but-on-harder-difficulties-their-ai-borrows-from-fighting-games-he-will-analyze-the-situation)、[Vice 采访](https://www.vice.com/en/article/soulframe-ceo-of-s-game-and-the-creator-of-phantom-blade-zero-details-how-it-differs-from-any-other-action-game-on-the-market-exclusive-interview/)、[Epic 采访](https://store.epicgames.com/news/phantom-blade-zero-interview-kung-fu-combat-approachability-authentic-wuxia-homage)、[腾讯](https://news.qq.com/rain/a/20251226A089TI00)、[UCG](https://www.ucg.cn/newsinfo/11367956.html)、[《只狼》敌人逻辑分析](https://www.163.com/dy/article/IJITRK2U0526DPBA.html)。
 
-录整场的片子：`show 1 种子 mu14-25-20-20 xin kai`（四幕各多少秒、多出没露过的招、带开场）先不开窗口换着种子跑，挑招出得最全、不挨打的那一场，再 `lu … hd` 分四段录。
+录整场的片子：`show 1 种子 mu14-25-20-20 xin kai`（四幕各多少秒、多出没露过的招、带开场）先不开窗口换着种子跑，挑招出得最全、不挨打的那一场，再 `lu … hd` 分四段录。录到 `luo1` 放完以后再多 330 格，两边的幕才合得上；假人报“演完了”是她刚吊回去的时候，照那个数录会少掉结尾。
 
 自检要看的几样：假人被哪一刀打中（只会躲、只会架、老跳、老离远的都该是空的）、她站着最久几秒（超过四秒多半是有个站位她什么都出不了）、只会躲的假人那一局里有没有哪一招来回放（缺接法）、换招时哪儿一跳（`pop`）、会还手的假人 0 死打得赢、只会贴脸乱砍的（greedy，两个阶段都要）一局都赢不了。
 
