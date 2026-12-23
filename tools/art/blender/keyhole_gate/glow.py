@@ -54,9 +54,9 @@ def halo():
 
 
 def side():
-    """侧廊口的蓝雾：右边一片，左边镜像。越往里越浓。"""
+    """侧廊口的蓝雾：右边一片，左边镜像。越往里越浓；人走的那条线上没有，走进侧廊还是一个清清楚楚的黑影。"""
     m = M()
-    for x, a in ((XW + TW + .35, .56), (XA - .55, .56)): y, z = np.meshgrid(np.linspace(-12.5, 21.6, 70), np.linspace(0, 17.6, 40)); m.put(sheet(np.stack([np.full_like(y, x), y, z], -1), a * (.72 + .28 * ss(-6, 14, y)) * (1 + .20 * noise2(y * .22, z * .25, 91)) * (1.12 - .42 * ss(4, 16, z))))
+    for x, a, y0 in ((XW + TW + .35, .56, 5.5), (XA - .55, .56, -12.5)): y, z = np.meshgrid(np.linspace(y0, 21.6, 70), np.linspace(0, 17.6, 40)); m.put(sheet(np.stack([np.full_like(y, x), y, z], -1), a * ss(y0, y0 + 3, y) * (.72 + .28 * ss(-6, 14, y)) * (1 + .20 * noise2(y * .22, z * .25, 91)) * (1.12 - .42 * ss(4, 16, z))))
     return m
 
 

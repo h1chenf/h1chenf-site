@@ -41,7 +41,7 @@ def frame():
 # ---------- 门洞、大柱、垂针 ----------
 def surround():
     """门洞四层线脚往里收；外头两根刻槽的大柱托着一道粗的拱圈。"""
-    g = M(); P = arch(2 * DW, DZS, DZT, 0, 40, ZP); P = np.vstack([np.linspace(P[0], P[1], 24)[::-1][:-1][::-1] if False else np.c_[np.full(20, DW), np.linspace(ZP, DZS, 20)], P[2:-1], np.c_[np.full(20, -DW), np.linspace(DZS, ZP, 20)]]); W = back(0, YW, 0); g.put(mould(P, orders(3, .34, .50, .13, .12)), W)
+    g = M(); P = arch(2 * DW, DZS, DZT, 0, 40, ZP); P = np.vstack([np.c_[np.full(20, DW), np.linspace(ZP, DZS, 20)], P[2:-2], np.c_[np.full(20, -DW), np.linspace(DZS, ZP, 20)]]); W = back(0, YW, 0); g.put(mould(P, orders(3, .34, .50, .13, .12)), W)
     top = P[20 - 1:-(20 - 1)]
     for d, y, r in ((1.62, -.42, .30), (1.22, -.30, .12), (2.02, -.30, .13), (2.30, -.06, .09)): Q = shift(top, d); g.put(tube(lay(Q, YW + y), r, 14 if r > .2 else 8, up=(0, -1, 0)))
     q = f.shift(top, 1.62); s = c.spots(lay(q, YW - .70), .95); L = c.leaf(.42, .85, .5, 8)

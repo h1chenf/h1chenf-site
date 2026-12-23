@@ -28,6 +28,7 @@ def rgb(t, warm=None, shade=SHADE):
 def materials(plain=False):
     out = {}
     for n, (V, h, r, m, e) in MATS.items():
+        if plain and n in ('蜡', '烛'): V, e = 8.7, 0                                                                                       # 导出的那份没有透出来的光，底色补亮
         ma = out[n] = v.mat(n, tint(V, h), r, m, n not in KEEP and n != '主角', 0); N, K = ma.node_tree.nodes, ma.node_tree.links; b = next(x for x in N if x.type == 'BSDF_PRINCIPLED')
         if n in KEEP: b.inputs['Base Color'].default_value = (0, 0, 0, 1); b.inputs['Specular IOR Level'].default_value = 0
         if e: b.inputs['Emission Color'].default_value = (*tint(V, h), 1); b.inputs['Emission Strength'].default_value = e
@@ -42,7 +43,7 @@ def materials(plain=False):
         if n == '孔光': cloud(ma, b)
         if n == '孔壁': a = N.new('ShaderNodeVertexColor'); a.layer_name = 'tone'; x = N.new('ShaderNodeMix'); x.data_type = 'RGBA'; K.new(_n(N, K, 'ShaderNodeMath', (a.outputs['Color'], 1 / k.TONE_K), operation='MULTIPLY').outputs[0], x.inputs[0]); x.inputs[6].default_value = (*tint(8.9, (.965, .988, 1.060)), 1); x.inputs[7].default_value = (*tint(9.8, NEUT), 1); K.new(x.outputs[2], b.inputs['Emission Color'])
         if n == '火': w = N.new('ShaderNodeLayerWeight'); w.inputs[0].default_value = .42; x = N.new('ShaderNodeMix'); x.data_type = 'RGBA'; K.new(w.outputs['Facing'], x.inputs[0]); x.inputs[6].default_value = (*tint(9.95, (1.015, 1.0, .955)), 1); x.inputs[7].default_value = (*tint(8.9, (1.30, .955, .52)), 1); K.new(x.outputs[2], b.inputs['Emission Color'])      # 火心发白，边上金黄
-        if n == '火': q = N.new('ShaderNodeLightPath').outputs['Is Glossy Ray']; K.new(_n(N, K, 'ShaderNodeMath', (q, 11.0, 1.0), operation='MULTIPLY_ADD').outputs[0], b.inputs['Emission Strength'])                       # 火比图上画得出来的亮得多：地上的倒影照它真正的亮度算，才拖得出一道暖光
+        if n == '火': q = N.new('ShaderNodeLightPath').outputs['Is Glossy Ray']; K.new(_n(N, K, 'ShaderNodeMath', (q, 6.0, 1.0), operation='MULTIPLY_ADD').outputs[0], b.inputs['Emission Strength']); y = N.new('ShaderNodeMix'); y.data_type = 'RGBA'; K.new(q, y.inputs[0]); K.new(x.outputs[2], y.inputs[6]); y.inputs[7].default_value = (1.0, .66, .34, 1); K.new(y.outputs[2], b.inputs['Emission Color'])                       # 火比图上画得出来的亮得多：地上的倒影照它真正的亮度算，才拖得出一道暖光
     for n, (V, h, *e) in AIR.items():
         ma = out[n] = bpy.data.materials.new(n); ma.use_nodes = True; look.air_(ma, tint(V, h))
         if e: next(q for q in ma.node_tree.nodes if q.type == 'EMISSION').inputs[1].default_value = e[0]
