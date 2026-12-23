@@ -95,12 +95,13 @@ func _value(dir: String, v: Variant) -> Variant:
 	return v
 
 
-## 贴图：打包好的先用打包的，没有就直接读 png
+## 贴图：导入过的先用导入过的，没有就直接读 png（打成 pck 以后也读得到）
 static func picture(dir: String, name: String) -> Texture2D:
 	var path := "%s/%s.png" % [dir, name]
 	if ResourceLoader.exists(path):
 		return load(path)
-	var im := Image.load_from_file(ProjectSettings.globalize_path(path))
+	var im := Image.new()
+	im.load_png_from_buffer(FileAccess.get_file_as_bytes(path))
 	im.generate_mipmaps()
 	return ImageTexture.create_from_image(im)
 

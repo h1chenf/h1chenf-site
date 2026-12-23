@@ -1,6 +1,7 @@
 extends Node3D
 ## 装上一间看一眼、走一遍、量一量。没有显卡也能跑，慢一点：
-##   godot --path . -- --room 针尖栈道                         左右方向键走，按住 Shift 慢走，Esc 关
+##   godot --path .                                            四间连着走：左右方向键走，走到头进下一间，针尖的平台上按 ↓ 进拱门；按住 Shift 慢走，Esc 关
+##   godot --path . -- --room 针尖栈道                         从这一间开始，也可以写 1 到 4
 ##   … --shot 图.png [--cam 图] [--go 38.5] [--eye x,y,z,看x,看y,看z,焦距÷宽] [--fine]      出一张图
 ##   … --film 目录 [--from 0 --to 100 --fps 15 --pace 4.4 --open 2.5]      从头走一遍，一帧帧存下来；open：开头那个镜头停几秒
 ##   … --frames 60                                             量每帧多少毫秒
@@ -8,10 +9,23 @@ extends Node3D
 
 const PACE := 4.4            ## 跑起来每秒几米
 const GLIDE := 3.0            ## 从开头的镜头滑到人身后用几秒
+enum { RUN, WALK, STAND }
+
+## 四间顺着路排；走到头接哪一间、从第几米开始。door：拱门在人的左手边、靠镜头这一侧，站在第几米到第几米之间按 ↓ 进哪一间
+const ROOMS := ["空壳静海", "针尖栈道", "蜡根石阶", "蜡根桥"]
+const LINKS := {
+	"空壳静海": {"right": ["针尖栈道", 0.0]},
+	"针尖栈道": {"left": ["空壳静海", 999.0], "door": ["蜡根石阶", 0.0, 45.5, 53.0]},
+	"蜡根石阶": {"left": ["针尖栈道", 48.5], "right": ["蜡根桥", 0.0]},
+	"蜡根桥": {"left": ["蜡根石阶", 999.0]},
+}
 
 const Stage := preload("res://stage.gd")
 
+static var next := []            ## 从隔壁走过来的：哪一间、第几米、脸朝哪边
+
 var stage: Stage
+var room := ""
 var cam: Camera3D
 var world: Environment
 var hero: MeshInstance3D
@@ -25,7 +39,11 @@ var lens := 0.52
 var aspect := 768.0 / 1344.0
 var opening := 0.0            ## 开场还剩几秒
 var behind := 0.0            ## 开场：人离起点还差几米
+var gait := RUN            ## 人在跑、在走、还是站着
 var clock := 0.0
+var veil: ColorRect            ## 换房间时盖上的黑
+var tip: Label            ## 拱门跟前的提示
+var leaving := false
 
 
 func _args() -> PackedStringArray:
@@ -45,7 +63,9 @@ func _ready() -> void:
 	var began := Time.get_ticks_msec()
 	stage = Stage.new()
 	add_child(stage)
-	stage.open("res://stage", _arg("--room", _first()))
+	room = next[0] if next else _arg("--room", _first())
+	room = ROOMS[int(room) - 1] if room.is_valid_int() else room
+	stage.open("res://stage", room)
 	cam = Camera3D.new()
 	add_child(cam)
 	cam.near = 0.25
@@ -71,15 +91,23 @@ func _ready() -> void:
 	if _has("--fine"):
 		get_window().size *= 2
 		get_window().content_scale_size = get_window().size
-	if _free():
+	if _free() or _has("--msaa"):
 		get_viewport().msaa_3d = Viewport.MSAA_4X
-		get_window().mode = Window.MODE_FULLSCREEN
+	if _free():
+		if get_window().mode != Window.MODE_FULLSCREEN:
+			get_window().mode = Window.MODE_FULLSCREEN
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
-		_hint("← →  走        Shift  慢走        Esc  关")
-		opening = 2.5 + GLIDE
+		_cover()
+		if not next:
+			_hint("← →  走        Shift  慢走        Esc  关")
+			opening = 2.5 + GLIDE
+			behind = 99.0
 	if _arg("--eye"):
 		var e := _arg("--eye").split_floats(",")
 		_stand(Vector3(e[0], e[1], e[2]), (Vector3(e[3], e[4], e[5]) - Vector3(e[0], e[1], e[2])).normalized(), Vector3.UP, e[6] if e.size() > 6 else 0.52)
+	elif next:
+		went = minf(next[1], _long())
+		_follow(next[2])
 	elif _arg("--go") and not foot.is_empty():
 		went = float(_arg("--go"))
 		_follow(1.0)
@@ -131,6 +159,8 @@ func _v(a: Array) -> Vector3:
 
 
 func _first() -> String:
+	if FileAccess.file_exists("res://stage/%s.json" % ROOMS[0]):
+		return ROOMS[0]
 	for f in DirAccess.get_files_at("res://stage"):
 		if f.ends_with(".json"):
 			return f.trim_suffix(".json")
@@ -181,13 +211,13 @@ func _shift(c: Dictionary) -> Vector2:
 
 func _hero() -> void:
 	hero = MeshInstance3D.new()
-	var q := QuadMesh.new()            # 一格 480×400 像素，一米 205.7 像素，脚在 (300, 384)
-	q.size = Vector2(480, 400) / 205.714
-	q.center_offset = Vector3((240.0 - 300.0) / 205.714, (384.0 - 200.0) / 205.714, 0)
+	var q := QuadMesh.new()            # 一格 528×400 像素，一米 205.7 像素，脚在 (288, 384)
+	q.size = Vector2(528, 400) / 205.714
+	q.center_offset = Vector3((264.0 - 288.0) / 205.714, (384.0 - 200.0) / 205.714, 0)
 	hero.mesh = q
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shader/hero.gdshader")
-	m.set_shader_parameter("tex", Stage.picture("res://stage", "人_跑"))
+	m.set_shader_parameter("tex", Stage.picture("res://stage", "人"))
 	hero.material_override = m
 	hero.visible = not _has("--nohero")
 	add_child(hero)
@@ -283,7 +313,10 @@ func _place() -> void:
 	if way.has("wet"):
 		_ripple()
 	hero.rotation = Vector3(0, atan2(cam.position.x - hero.position.x, cam.position.z - hero.position.z), 0)
-	(hero.material_override as ShaderMaterial).set_shader_parameter("cell", float(posmod(int(floorf((went - behind) / 2.6 * 18.0)), 18)))
+	var cell := 36 + int(clock * 4.5) % 12            # 图上头 18 格是跑，再 18 格是走，后 12 格是站着喘气
+	if gait != STAND:
+		cell = gait * 18 + posmod(int(floorf((went - behind) / (2.6 if gait == RUN else 1.75) * 18.0)), 18)
+	(hero.material_override as ShaderMaterial).set_shader_parameter("cell", float(cell))
 	var ahead := (_on(foot, went + 0.6) - _on(foot, went - 0.6)).normalized()
 	var side := ahead.cross(Vector3.UP).normalized()
 	shade.transform = Transform3D(Basis(ahead, side.cross(ahead), side), hero.position + Vector3(0, 0.05, 0))
@@ -302,6 +335,10 @@ func _ripple() -> void:
 
 
 func _hint(text: String) -> void:
+	create_tween().tween_property(_label(text), "modulate:a", 0.0, 2.0).set_delay(8.0)
+
+
+func _label(text: String) -> Label:
 	var l := Label.new()
 	l.text = text
 	l.add_theme_font_size_override("font_size", 22)
@@ -310,7 +347,33 @@ func _hint(text: String) -> void:
 	add_child(c)
 	c.add_child(l)
 	l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 28)
-	create_tween().tween_property(l, "modulate:a", 0.0, 2.0).set_delay(8.0)
+	return l
+
+
+## 一进房间从黑里亮起来
+func _cover() -> void:
+	var c := CanvasLayer.new()
+	c.layer = 2
+	add_child(c)
+	veil = ColorRect.new()
+	veil.color = Color.BLACK
+	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.add_child(veil)
+	veil.set_anchors_preset(Control.PRESET_FULL_RECT)
+	create_tween().tween_property(veil, "color:a", 0.0, 0.5)
+	if LINKS.get(room, {}).has("door"):
+		tip = _label("↓  进左边的拱门")
+		tip.visible = false
+
+
+func _go(to: Array, dir: float) -> void:
+	if leaving or not FileAccess.file_exists("res://stage/%s.json" % to[0]):
+		return
+	leaving = true
+	next = [to[0], to[1], dir]
+	var t := create_tween()
+	t.tween_property(veil, "color:a", 1.0, 0.35)
+	t.tween_callback(get_tree().reload_current_scene)
 
 
 func _unhandled_key_input(e: InputEvent) -> void:
@@ -319,17 +382,30 @@ func _unhandled_key_input(e: InputEvent) -> void:
 
 
 func _process(dt: float) -> void:
-	if foot.is_empty() or not _free():
+	if foot.is_empty() or not _free() or leaving:
 		return
-	if opening > 0.0:
-		opening = maxf(opening - dt, 0.0)
-		behind = maxf(opening - GLIDE * 0.55, 0.0) * PACE
-		_follow(0.0)
+	clock += dt
 	var dir := Input.get_axis("ui_left", "ui_right")
+	var slow := Input.is_key_pressed(KEY_SHIFT)
 	if dir != 0.0:
 		behind = 0.0
-		went += dir * dt * (PACE * 0.4 if Input.is_key_pressed(KEY_SHIFT) else PACE)
-		_follow(dir)
+		went += dir * dt * (PACE * 0.42 if slow else PACE)
+	if opening > 0.0:
+		opening = maxf(opening - dt, 0.0)
+		behind = minf(behind, maxf(opening - GLIDE * 0.55, 0.0) * PACE)
+	var still := dir == 0.0 and behind == 0.0
+	gait = STAND if still or went < 0.0 or went > _long() else WALK if slow and dir != 0.0 else RUN
+	var over := went            # 走过头了多少：过了就进隔壁
+	_follow(signf(dir))
+	var link: Dictionary = LINKS.get(room, {})
+	if over > _long() and link.has("right"):
+		_go(link["right"], 1.0)
+	elif over < 0.0 and link.has("left"):
+		_go(link["left"], -1.0)
+	if link.has("door"):
+		tip.visible = went >= link["door"][2] and went <= link["door"][3]
+		if tip.visible and (Input.is_action_just_pressed("ui_down") or Input.is_action_just_pressed("ui_up")):
+			_go(link["door"], 1.0)
 
 
 ## 录一遍：开头那个镜头停一会，滑到人身后，一路跑到头
