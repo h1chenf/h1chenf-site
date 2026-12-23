@@ -76,7 +76,7 @@ def about():
     lake = dict(shader='lake', wave='纹_水', shore='图_岸距', puff='纹_雾', chart=(MAP[0], -MAP[1], MAP[2]), deep=(.0016, .0021, .0031), low=(.0100, .0118, .0150), high=(.0022, .0027, .0036), foam=(.040, .046, .054), needle=1.0, puff_mid=(0.168, 0.788))
     meta = dict(mats=MATS, void=(.0060, .0078, .0112), lake=dict(at=(0, 0, -60), size=(320, 300), mat=lake), fog=dict(low=(.0100, .0118, .0155), high=(.0310, .0355, .0445), band=(2, 46), far=(56, 62), top=.80, pool=(0, 4.0, 25.0, 0), pool_col=(.021, .0245, .031)), void_walk=(.036, .042, .052), water=0.0,
                 fog_walk=dict(low=(.036, .042, .052), high=(.046, .053, .064), far=(13, 40), top=.88, pool=(.045, 4.0, 14.0, 0), pool_col=(.046, .053, .064)),          # 跟着人走的时候湖上起雾，人是黑的，背后得亮
-                mats_walk={'崖': dict(gain=2.0), '崖剖': dict(gain=2.0), '岸': dict(gain=1.8), '石': dict(gain=1.9), '地': dict(gain=2.0), '针': dict(gain=1.9)},
+                mats_walk={'崖': dict(gain=2.0), '崖剖': dict(gain=2.0), '岸': dict(gain=1.8), '石': dict(gain=2.3), '地': dict(gain=2.5), '针': dict(gain=1.9)},
                 flames=[(*pack.turn(f[:3] - A(0, 0, .10)).tolist(), float(f[3]), float(f[4])) for f in F], cams={'图': pack.lens(p.CAM, *p.ROT.T, p.F, (p.W, p.H))})
     meta['clouds'] = [dict(at=pack.turn(A(*q)).tolist(), size=z, mat=dict(puff='纹_雾', col=c, thick=t, rag=.5, scale=(.5, .35), drift=(.002, 0))) for q, z, c, t in (((2, 118, 34), (120, 70), (.040, .046, .058), .55), ((-34, 100, 30), (60, 60), (.034, .039, .050), .45), ((40, 112, 26), (70, 56), (.036, .041, .052), .45), ((0, 62, 8), (110, 22), (.022, .026, .033), .40))]
     import follow; meta['way'] = follow.table(); return meta
