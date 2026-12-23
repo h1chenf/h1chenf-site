@@ -1,5 +1,5 @@
 """装进 Blender 出成品：一个 .blend（整个人，每块壳一个物体）、整身 .glb、每块壳单独一个 .glb、三块碎壳。
-  python export.py 整身 输出目录       python export.py 单片 输出目录 [名字…]
+  python export.py 整身 输出目录       python export.py 单片 输出目录 [名字…]       python export.py 附件 输出目录 [剑 线环]
 每个物体的原点在自己的重心上；整身里各在原位，单片的 .glb 放在原点，原来在哪写在 拼装位置.json。"""
 import sys, os, json, time, numpy as np
 from atlas import PK
@@ -10,16 +10,17 @@ def groups(): return {n: scene.load(n)['group'] for n in scene.names()}
 def reset():
     import bpy
     bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; sc.unit_settings.system = 'METRIC'; sc.view_settings.view_transform = 'Standard'; return bpy, sc
-def material(name, fn, cull=True):
-    """底色、法线、遮挡粗糙金属三张接好；裂纹遮罩放在旁边没接，要点火的时候接到自发光上。"""
+def material(name, fn, cull=True, glow=1.):
+    """底色、法线、遮挡粗糙金属三张接好；有自发光那张就接上，亮度 glow；裂纹遮罩放在旁边没接。"""
     import bpy
     m = bpy.data.materials.new(name); m.use_nodes = True; m.use_backface_culling = cull; T = m.node_tree; bs = next(n for n in T.nodes if n.type == 'BSDF_PRINCIPLED'); L = T.links.new; im = {}
-    for k, y in (('底色.jpg', 300), ('遮挡粗糙金属.jpg', 0), ('法线.jpg', -300), ('裂纹遮罩.png', -620)):
+    for k, y in (('底色.jpg', 300), ('遮挡粗糙金属.jpg', 0), ('法线.jpg', -300), ('自发光.jpg', -620), ('裂纹遮罩.png', -940)):
+        if not os.path.exists(f'{fn}_{k}'): continue
         nm = f'{os.path.basename(fn)}_{k}'; i = bpy.data.images.get(nm)
-        if i is None: i = bpy.data.images.load(f'{fn}_{k}'); i.name = nm; i.colorspace_settings.name = 'sRGB' if k[:2] == '底色' else 'Non-Color'; i.pack()
+        if i is None: i = bpy.data.images.load(f'{fn}_{k}'); i.name = nm; i.colorspace_settings.name = 'sRGB' if k[:2] in ('底色', '自发') else 'Non-Color'; i.pack()
         n = T.nodes.new('ShaderNodeTexImage'); n.image = i; n.location = (-700, y); n.label = k[:-4]; im[k[:2]] = n
     sp = T.nodes.new('ShaderNodeSeparateColor'); sp.location = (-400, 0); nm = T.nodes.new('ShaderNodeNormalMap'); nm.location = (-400, -300); L(im['底色'].outputs[0], bs.inputs['Base Color']); L(im['遮挡'].outputs[0], sp.inputs[0]); L(sp.outputs[1], bs.inputs['Roughness']); L(sp.outputs[2], bs.inputs['Metallic']);      # 三个通道都接上，导出器才会原样用这张 jpg，不重新压成大 png
-    L(im['法线'].outputs[0], nm.inputs['Color']); L(nm.outputs[0], bs.inputs['Normal'])
+    L(im['法线'].outputs[0], nm.inputs['Color']); '自发' in im and (L(im['自发'].outputs[0], bs.inputs['Emission Color']), setattr(bs.inputs['Emission Strength'], 'default_value', glow)); L(nm.outputs[0], bs.inputs['Normal'])
     gn = bpy.data.node_groups.get('glTF Material Output') or bpy.data.node_groups.new('glTF Material Output', 'ShaderNodeTree')      # glTF 导出器认这个组里的 Occlusion
     if not gn.interface.items_tree: gn.interface.new_socket('Occlusion', in_out='INPUT', socket_type='NodeSocketFloat')
     q = T.nodes.new('ShaderNodeGroup'); q.node_tree = gn; q.location = (0, -400); L(sp.outputs[0], q.inputs['Occlusion']); bs.inputs['Specular IOR Level'].default_value = .35; return m
@@ -46,8 +47,14 @@ def singles(out, names):
     G = groups(); d = out+'/单片'; os.makedirs(d, exist_ok=True)
     for n in names:
         bpy, sc = reset(); V, N, F, UV, pc, _ = load(PK+'单片/'+n); ob, c = put(n, V, N, F, UV, material('材质_'+n, PK+'单片/'+n), sc.collection, at=False); g = G[n]; os.makedirs(f'{d}/{g}', exist_ok=True); glb(f'{d}/{g}/{n}.glb', [ob]); print(n, len(ob.data.polygons), f"{os.path.getsize(f'{d}/{g}/{n}.glb')/1e6:.1f}MB", flush=True)
+GLOW = {'剑': 2.6, '线环': .5}
+def extra(out, names):
+    """剑、线环这类不长在身上的：各一个 .glb，原点就是握的地方（或者环心）。"""
+    d = out+'/附件'; os.makedirs(d, exist_ok=True)
+    for n in names: bpy, sc = reset(); V, N, F, UV, _, _ = load(PK+n); ob, _ = put(n, V, N, F, UV, material('材质_'+n, PK+n, glow=GLOW.get(n, 1.)), sc.collection, pivot=np.zeros(3)); glb(f'{d}/{n}.glb', [ob]); print(n, len(ob.data.polygons), f"{os.path.getsize(f'{d}/{n}.glb')/1e6:.1f}MB", flush=True)
 if __name__ == '__main__':
     t = time.time()
     if sys.argv[1] == '整身': whole(sys.argv[2].rstrip('/'))
+    elif sys.argv[1] == '附件': extra(sys.argv[2].rstrip('/'), sys.argv[3:] or ['剑', '线环'])
     else: singles(sys.argv[2].rstrip('/'), sys.argv[3:] or scene.names())
     print(f'{time.time()-t:.0f}s')
