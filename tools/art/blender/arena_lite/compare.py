@@ -1,4 +1,4 @@
-"""对照：原场景从主镜头裸渲一张（没有雾、雾片、晕光），和低面加烘好的图比。
+"""对照：原场景从主镜头裸渲一张（没有雾、雾片、晕光，也没有配置里 skip 的件），和低面加烘好的图比。
 
 用法：blender-py compare.py 场地名 输出.png          左边低面，右边原场景；每一件的明暗比打在屏幕上
 """
@@ -19,15 +19,17 @@ def original(a):
         bpy.ops.wm.open_mainfile(filepath=a.blend())
         s = bpy.context.scene
         for o in s.objects:
-            if o.type == 'MESH' and a.conf['air'] in [m.name for m in o.data.materials]:
+            if o.type == 'MESH' and (a.conf['air'] in [m.name for m in o.data.materials] or any(c.name.startswith(tuple(a.conf['skip'])) for c in o.users_collection)):
                 o.hide_render = True
         s.camera = bpy.data.objects[a.conf['camera']]
         s.render.resolution_x, s.render.resolution_y, s.cycles.samples, s.render.use_compositing = W, H, 32, False
         s.render.image_settings.file_format, s.render.image_settings.color_depth = 'OPEN_EXR', '32'
         s.render.filepath = a.path('裸渲.exr')
-        bpy.ops.render.render(write_still=True)
+        if not os.path.exists(s.render.filepath):
+            bpy.ops.render.render(write_still=True)
         import OpenEXR
-        np.save(a.path('裸渲.npy'), OpenEXR.File(a.path('裸渲.exr')).parts[0].channels['RGB'].pixels[..., :3])
+        got = OpenEXR.File(a.path('裸渲.exr')).parts[0].channels
+        np.save(a.path('裸渲.npy'), got['RGBA' if 'RGBA' in got else 'RGB'].pixels[..., :3])
     return np.load(a.path('裸渲.npy'))
 
 

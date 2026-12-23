@@ -1,6 +1,6 @@
 """第八步：几轮烘的合起来，去噪点（smooth.py 抹匀，再过一遍 OIDN），乘回底色，把每块的边往外抹开，存成 sRGB 的 png。
 
-用法：python tex.py 场地名 输出目录          一张约一分钟，要 6 GB 内存
+用法：python tex.py 场地名 输出目录 [第几张]          一张约一分半，要 6 GB 内存
 """
 import ctypes
 import glob
@@ -52,8 +52,9 @@ def sheet(a, i, blocks, texels):
             x = read(f'光{turn}')
             m = (x[..., 3:] > .5) * float(n)
             total, count = total + x[..., :3] * m, count + m
-    s = smooth.Sheet(blocks, texels, a.conf['size'], count[..., 0] > 0)
+    s = smooth.Sheet(a, blocks, texels, count[..., 0] > 0)
     full = (count[..., 0] > 0) & s.on
+    s.stray |= s.on & ~full                                                 # 射线没打到东西的格子（窝在缝里的），也到模型表面上找邻居的颜色
     color = (total / np.maximum(count, 1)).astype(np.float32)
     albedo, normal, fine = read('底色')[..., :3].clip(0, 1), read('法线')[..., :3] * 2 - 1, read('细底色')
     paint = np.where(fine[..., 3:] > .2, fine[..., :3], albedo).clip(0, 1)
@@ -62,15 +63,19 @@ def sheet(a, i, blocks, texels):
     light = smooth.tidy(a, s, color / (albedo + FLOOR), normal, full, paint)
     clean = denoise(out_to(light))
     clean[s.stray] = light[s.stray]                                         # 一格宽的条，网络会把它和旁边的件混在一起
-    del s, fine, total, count, light
-    out = clean * (paint + FLOOR)
+    del fine, total, count, light
+    gain = np.float32([a.by_name('gain', name) if a.conf.get('gain') else 1 for name, *_ in blocks])
+    out = clean * (paint + FLOOR) * gain[s.block][..., None]
     print('第', i, '张：用上', f'{full.mean():.0%}', '去噪前后平均', (color[full] @ smooth.LUM).mean().round(4), (out[full] @ smooth.LUM).mean().round(4), flush=True)
     return out_to(out)
 
 
 def main():
     a, out = lite.arena(), sys.argv[2]
+    only = {int(i) for i in sys.argv[3:]}
     for i, (blocks, texels) in enumerate(a.load('sheets.pkl')):
+        if only and i not in only:
+            continue
         x = sheet(a, i, blocks, texels)
         np.save(a.path(f'图{i}.npy'), x.astype(np.float16))
         grain = np.random.default_rng(i).random(x.shape[:2] + (1,), np.float32)             # 存成 8 位前撒一点点颗粒，暗处不出条带

@@ -59,6 +59,30 @@ class Arena:
         """镜头一路走过的几处。不止一屏的场地在配置里写 walk，误差和贴图密度按离得最近的那一处算；没写就只有主镜头。"""
         return np.array(self.conf.get('walk') or [self.eye()[0]], float)
 
+    def flat(self, V, k):
+        """贴图上量远近用的坐标，一格是 1。k 是每米几格；或者 ('镜头', 每个屏幕像素几格)，按镜头里看到的样子量，见 screen。"""
+        return self.screen(V) * k[1] if isinstance(k, tuple) else V * k
+
+    def screen(self, V):
+        """点换成镜头里看到的样子：横、竖是主镜头画面上的像素，第三个是远近（取对数，乘上配置里的 view 打折）。镜头朝 +Y。"""
+        eye, px = self.eye()
+        d = np.asarray(V, float) - eye
+        y = np.maximum(d[:, 1], .5)
+        return np.stack([d[:, 0] / y, d[:, 2] / y, self.conf['view'] * np.log(y)], 1) * px
+
+    def framed(self, V, T):
+        """配置里写了 frame（画面左右、上下各到多斜）的场地：哪些面有机会进画面。没写就全都算。"""
+        if 'frame' not in self.conf:
+            return np.ones(len(T), bool)
+        (x0, x1), (z0, z1) = self.conf['frame']
+        keep = np.zeros(len(T), bool)
+        for eye in np.concatenate([self.reach(), self.eye()[0][None]]):
+            d = np.asarray(V, float) - eye
+            y = np.maximum(d[:, 1], 1e-3)
+            x, z, front = (d[:, 0] / y)[T], (d[:, 2] / y)[T], (d[:, 1] > .3)[T].any(1)
+            keep |= front & (x.max(1) > x0) & (x.min(1) < x1) & (z.max(1) > z0) & (z.min(1) < z1)
+        return keep
+
     def reach(self):
         """打起来镜头可能去到的地方。"""
         r = self.conf['reach']

@@ -77,7 +77,10 @@ func _process(delta: float) -> void:
 	var ahead := -cam.global_basis.z * Vector3(1, -1, 1)
 	_below.look_at_from_position(at, at + ahead, cam.global_basis.y * Vector3(-1, 1, -1))
 	_lake.set_shader_parameter("mirror_eye", at)
-	_lake.set_shader_parameter("mirror_view", _below.get_camera_projection() * Projection(_below.global_transform.affine_inverse()))
+	# 引擎的 get_camera_projection() 在按宽度定画面时算错（4.7.2），自己算
+	var half := cam.near / LENS * 0.5
+	var lens := Projection.create_frustum(-half, half, DOWN.x * cam.near, DOWN.y * cam.near, cam.near, cam.far)
+	_lake.set_shader_parameter("mirror_view", lens * Projection(_below.global_transform.affine_inverse()))
 
 
 ## 看这一屏该怎么摆镜头

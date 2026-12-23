@@ -17,8 +17,8 @@ FULL = 4096                                     # 配置里的 texels 是按这�
 STEP = 1.25                                     # 一件里远近差这么多倍以上的面分开排
 BACK = .45                                      # 会动的件，背面的密度打几折
 SQUEEZE = (1.0, .95, .90, .85, .80, .75, .70, .65, .60, .50, .40, .30)     # 装不下就一档一档缩
-SWEEP = (.7, .5)                                # 扫一屏的时候往两边、往上下各看多宽（正切），比主镜头宽一点
-_scene = _eyes = _all = _px = None
+SWEEP = ((-.7, .7), (-.5, .5))                  # 扫一屏的时候往两边、往上下各看多宽（正切），比主镜头宽一点。配置里有 frame 就用 frame
+_scene = _eyes = _all = _px = _frame = None
 
 
 def visible(P):
@@ -32,7 +32,7 @@ def visible(P):
 
 def sweep(eye):
     """从 eye 平着看一屏，打到了哪些面：(只有不动的件时, 所有件都在时)。"""
-    x, z = (np.arange(-w, w, 2 / _px, np.float32) for w in SWEEP)
+    x, z = (np.arange(*w, 2 / _px, np.float32) for w in _frame)
     d = np.stack([np.tile(x, len(z)), np.ones(len(x) * len(z), np.float32), np.repeat(z, len(x))], 1)
     d /= np.linalg.norm(d, axis=1, keepdims=True)
     o = np.repeat(np.float32(eye)[None], len(d), 0)
@@ -41,7 +41,8 @@ def sweep(eye):
 
 def cull(a, low):
     """返回只剩看得见的面的 {名字: (点, 面)}。"""
-    global _scene, _eyes, _all, _px
+    global _scene, _eyes, _all, _px, _frame
+    _frame = a.conf.get('frame', SWEEP)
     still = [n for n in low if not n.startswith(a.loose)]
     _scene, _all, _eyes, _px = lite.rays([low[n] for n in still]), lite.rays(list(low.values())), a.reach(), a.eye()[1]
     out, jobs = dict(low), []
@@ -75,11 +76,18 @@ def cull(a, low):
 
 
 def chunks(a, parts):
-    """[(名字, 面, 每米多少贴图像素, 一共多少贴图像素)]"""
+    """[(名字, 面, 贴图密度, 一共多少贴图像素)]。密度是每米几格；配置里有 view 的场地按镜头里看到的样子排，见 lite.flat。"""
     eye, px = a.eye()
     px *= a.conf['size'] / FULL                                              # 图小了密度跟着降，方便拿小图试跑
     out = []
     for n, (V, T) in parts.items():
+        if 'view' in a.conf:
+            k = ('镜头', a.by_name('texels', n) * a.conf['size'] / FULL)
+            size = np.linalg.norm(lite.face_normals(a.flat(V, k), T), axis=1) / 2
+            o = np.argsort((V[T][:, :, 1]).mean(1))                          # 太大的一件按远近切开，好匀到几张图里
+            for m in np.array_split(o, max(1, int(np.ceil(size.sum() / 1.5e6)))):
+                out.append((n, T[m], k, size[m].sum()))
+            continue
         N = lite.face_normals(V, T)
         c = V[T].mean(1)
         d, ring = c - eye, np.floor(np.log(np.maximum(lite.far(c, a.walk()), 8)) / np.log(STEP)).astype(int)
@@ -96,8 +104,8 @@ def pack(job):
     import xatlas
     meshes, size, k = job
     at = xatlas.Atlas()
-    for V, T, s in meshes:
-        at.add_mesh((V * s * k).astype(np.float32), T.astype(np.uint32))
+    for V, T in meshes:
+        at.add_mesh((V * k).astype(np.float32), T.astype(np.uint32))
     c, p = xatlas.ChartOptions(), xatlas.PackOptions()
     c.max_iterations, c.max_cost, c.normal_deviation_weight = 2, 6.0, 1.0
     p.texels_per_unit, p.resolution, p.padding, p.bilinear = 1, size, 2, True
@@ -148,17 +156,17 @@ def main():
     sheets = []
     with Pool() as p:
         for i, b in enumerate(bins):
-            meshes = [(parts[n][0], T, k) for n, T, k, _ in b]
+            meshes = [(a.flat(parts[n][0], k), T) for n, T, k, _ in b]
             for k, r in zip(SQUEEZE, p.imap(pack, [(meshes, size, k) for k in SQUEEZE], chunksize=1)):
                 if r:
                     break
             else:
                 raise SystemExit(f'第 {i} 张装不下：配置里 atlases 加一张，或者把 texels 调小')
             print('第', i, '张，密度', k, flush=True)
-            sheets.append(([(b[j][0], parts[b[j][0]][0][m], t, uv) for j, (m, t, uv) in enumerate(r)], [c[2] * k for c in b]))
+            sheets.append(([(b[j][0], parts[b[j][0]][0][m], t, uv) for j, (m, t, uv) in enumerate(r)], [('镜头', c[2][1] * k) if isinstance(c[2], tuple) else c[2] * k for c in b]))
     hi = a.load('hi.pkl')
     sheets = [([(n, *(trim(hi[n], v, t, uv) if n in a.conf['flat'] else (v, t, uv))) for n, v, t, uv in blocks], texels) for blocks, texels in sheets]
-    a.save('sheets.pkl', sheets)                                            # 每张图：([(名字, 点, 面, 贴图坐标)], [每块每米多少贴图像素])
+    a.save('sheets.pkl', sheets)                                            # 每张图：([(名字, 点, 面, 贴图坐标)], [每块的贴图密度])
 
 
 if __name__ == '__main__':

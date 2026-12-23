@@ -35,10 +35,14 @@ class Board:
             U.append(uv)
             o += len(v)
         V, T, self.uv, R = (np.concatenate(x) for x in (V, T, U, R))
+        out, look = lite.smooth_normals(V, T), V - a.eye()[0]
+        if 'view' in a.conf:                                                # 减面时前后方向放得宽，正对镜头的面要多往外走一段
+            c = (out * look).sum(1) / np.linalg.norm(look, axis=1)
+            R = R * np.sqrt(1 - c * c + (c / a.conf['view']) ** 2)
         away = R * np.maximum(lite.far(V, a.walk()), 6) / px
         self.faces = T
         self.low = bpy.data.objects.new('低', lite.new_mesh('低', V, T, self.uv))
-        self.cage = bpy.data.objects.new('笼', lite.new_mesh('笼', V + lite.smooth_normals(V, T) * away[:, None], T, self.uv))
+        self.cage = bpy.data.objects.new('笼', lite.new_mesh('笼', V + out * away[:, None], T, self.uv))
         for ob in (self.low, self.cage):
             bpy.context.scene.collection.objects.link(ob)
         self.cage.hide_render = True

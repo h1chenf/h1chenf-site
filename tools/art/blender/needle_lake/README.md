@@ -15,6 +15,7 @@ $PY check.py 模型                # 查里外朝反、挡在镜头和人当中�
 $BL view.py 图 宽=1344 采样=8 人=-3                 # 一分半钟；人=-3 是主角站在正中往左三米，不写就没有人
 $PY check.py $NEEDLE_WORK/t/图.png                  # 和他的图按同一批方块比明暗
 $PY show.py 对照 我的图.png 存成.jpg
+$PY show.py 轻量 我的图.png 游戏截图.png 输出目录      # Blender 的图和 Godot 里截的比
 $BL view.py 存 地底针尖黑湖.blend                    # 成品；末尾加“无雾”是烘光用的那份
 ```
 

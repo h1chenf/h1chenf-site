@@ -11,7 +11,7 @@ import os
 import subprocess
 
 import numpy as np
-from scipy.ndimage import distance_transform_edt, uniform_filter
+from scipy.ndimage import distance_transform_edt
 from scipy.spatial import cKDTree
 
 import lite
@@ -25,16 +25,16 @@ LUM = np.float32([.2126, .7152, .0722])
 class Sheet:
     """一张图：每个贴图像素落在模型的哪里、属于哪一块、离块边多远。baked：哪些格子烘到了颜色。"""
 
-    def __init__(self, blocks, texels, size, baked):
+    def __init__(self, a, blocks, texels, baked):
         V, T, U, B, o = [], [], [], [], 0
         for j, ((_, v, t, uv), k) in enumerate(zip(blocks, texels)):
-            V.append(v * k)                                                 # 乘上密度，一格正好是 1
+            V.append(a.flat(v, k))                                          # 一格正好是 1
             T.append(t + o)
             U.append(uv)
             B.append(np.full(len(t), j))
             o += len(v)
         V, T, U, B = np.concatenate(V).astype(np.float32), np.concatenate(T).astype(np.int32), np.concatenate(U), np.concatenate(B).astype(np.int32)
-        self.size = size
+        self.size = size = a.conf['size']
         face, at, self.on = self.landing(U, T, baked)
         known = face >= 0
         island = lite.pieces(V, T)[1][T[:, 0]]
@@ -81,25 +81,29 @@ class Sheet:
         return face, at, on
 
 
-def spread(a, light, normal, place, island, turns=5, sharp=20., reach=1.3, keep=6.):
+def tools(a):
+    """spread.c 里的两样：calm 压亮点，spread 抹匀。源码改过就重编。"""
     so, src = a.path('spread.so'), f'{lite.HERE}/spread.c'
     if not os.path.exists(so) or os.path.getmtime(so) < os.path.getmtime(src):
         subprocess.run(['gcc', '-O3', '-march=native', '-ffast-math', '-fopenmp', '-shared', '-fPIC', '-o', so, src, '-lm'], check=True)
     f, i = (np.ctypeslib.ndpointer(t, flags='C') for t in (np.float32, np.int32))
-    go = ctypes.CDLL(so).spread
-    go.argtypes, go.restype = [f, f, f, i, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_float, ctypes.c_float, ctypes.c_float, f], None
+    n, x = ctypes.c_int, ctypes.c_float
+    lib = ctypes.CDLL(so)
+    lib.calm.argtypes, lib.calm.restype = [f, i, n, n, x, f], None
+    lib.spread.argtypes, lib.spread.restype = [f, f, f, i, n, n, n, x, x, x, f], None
+    return lib
+
+
+def calm(a, light, island, over=3.5):
     out = np.empty_like(light)
-    go(light, normal, place, island, *light.shape[:2], turns, sharp, reach, keep, out)
+    tools(a).calm(light, island, *light.shape[:2], over, out)
     return out
 
 
-def calm(light, full):
-    """冒尖的亮点（周围 7x7 的平均加三倍半起伏还多）压下来。"""
-    l, m = light @ LUM, full.astype(np.float32)
-    n = uniform_filter(m, 7) + 1e-6
-    mid = uniform_filter(l * m, 7) / n
-    top = mid + 3.5 * np.sqrt(np.maximum(uniform_filter(l * l * m, 7) / n - mid * mid, 0))
-    return light * np.where(l > top, top / np.maximum(l, 1e-6), 1)[..., None].astype(np.float32)
+def spread(a, light, normal, place, island, turns=5, sharp=20., reach=1.3, keep=6.):
+    out = np.empty_like(light)
+    tools(a).spread(light, normal, place, island, *light.shape[:2], turns, sharp, reach, keep, out)
+    return out
 
 
 def query(tree, F, k):
@@ -111,9 +115,8 @@ def query(tree, F, k):
 def tidy(a, sheet, light, normal, full, paint):
     """light：烘出来的光，已经除掉底色。paint：底色。返回抹匀的光；paint 里打到缝里头变黑的边就地改好。"""
     normal = normal / np.maximum(np.linalg.norm(normal, axis=-1, keepdims=True), 1e-6)
-    light = np.ascontiguousarray(calm(light, full), np.float32)
     island = np.where(full, sheet.island, -1).astype(np.int32)
-    light = spread(a, light, np.ascontiguousarray(normal, np.float32), sheet.place, island)
+    light = spread(a, calm(a, np.ascontiguousarray(light, np.float32), island), np.ascontiguousarray(normal, np.float32), sheet.place, island)
     y, x = np.nonzero(full)
     inside = sheet.inside[y, x]
 

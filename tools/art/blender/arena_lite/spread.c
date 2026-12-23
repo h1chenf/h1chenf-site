@@ -7,6 +7,30 @@
 static float lum(const float *c) { return .2126f * c[0] + .7152f * c[1] + .0722f * c[2]; }
 static float dot(const float *a, const float *b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
 
+// 冒尖的亮点压下来：同一块上周围 7x7（不算自己）的平均，加 over 倍的起伏，再亮就压到这里。
+// 自己不能算进去：49 格里孤零零一个亮点，算进去最多只压得掉一半，抹开就是黑处的一颗星星。
+void calm(const float *light, const int *island, int h, int w, float over, float *out) {
+	memcpy(out, light, (long)h * w * 12);
+#pragma omp parallel for schedule(dynamic, 16)
+	for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+		const long i = (long)y * w + x;
+		if (island[i] < 0) continue;
+		double m = 0, s = 0;
+		int c = 0;
+		for (int v = y - 3; v <= y + 3; v++) for (int u = x - 3; u <= x + 3; u++) {
+			if (u < 0 || v < 0 || u >= w || v >= h || (u == x && v == y)) continue;
+			const long j = (long)v * w + u;
+			if (island[j] != island[i]) continue;
+			const double l = lum(light + 3 * j);
+			m += l; s += l * l; c++;
+		}
+		if (c < 5) continue;
+		m /= c;
+		const double top = m + over * sqrt(fmax(s / c - m * m, 0)), l = lum(light + 3 * i);
+		if (l > top) for (int k = 0; k < 3; k++) out[3 * i + k] *= (float)(top / l);
+	}
+}
+
 // light：高*宽*3，已经除掉底色   normal：朝向   place：在模型上的位置，一格是 1   island：哪一块，-1 是空的
 // sharp：朝向差多少就不算数   reach：多远   keep：亮度差几倍噪点就不算数
 void spread(const float *light, const float *normal, const float *place, const int *island, int h, int w, int turns, float sharp, float reach, float keep, float *out) {
