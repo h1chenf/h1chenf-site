@@ -152,9 +152,9 @@ def tuck(C, e):
     from scipy.ndimage import gaussian_filter1d
     w = np.array(WAIST[e], float); y = C[:, 1]; X = np.abs(C[:, 0]-1221); g = (X > 40) & (y > 150) & (y < 400); d = np.where(g, np.maximum(X-(np.interp(y, w[:, 0], w[:, 1])-2.6), 0), 0); d = np.maximum(gaussian_filter1d(d, 14), d*(gaussian_filter1d(d, 3) > .3)); d = gaussian_filter1d(d, 4); C = C.copy(); C[:, 0] -= e*d*(X > 40); return C
 def cape_h(name, left):
-    p = Patch(name, form.cape(left), 6., 4.6); e = -1 if left else 1; C = (CAPE_L if left else CAPE_R)+0.; C = tuck(C, e); m = p.poly('back', cat(C, CAPE_M[::-1]) if left else cat(C, CAPE_M)); m &= ((p.P0[..., 0] > 0) == left) | (p.xy('back')[1] < 366); p.cut(m)
+    p = Patch(name, form.cape(left), 6., 4.6); flat0 = form.unsweep(p.P0); p.xy = lambda v: ref.project(flat0, v)[:2]; e = -1 if left else 1; C = (CAPE_L if left else CAPE_R)+0.; C = tuck(C, e); m = p.poly('back', cat(C, CAPE_M[::-1]) if left else cat(C, CAPE_M)); m &= ((p.P0[..., 0] > 0) == left) | (p.xy('back')[1] < 366); p.cut(m)
     q = [(1158,126),(1186,168),(1194,186),(1221,212),(1221,364),(1212,397),(1206,520),(1200,633),(1196,680),(1140,680),(1137,633),(1148,520),(1147,470),(1132,395),(1141,300),(1152,190)] if left else [(1221,212),(1246,184),(1266,154),(1279,164),(1281,190),(1288,300),(1297,480),(1303,633),(1303,680),(1243,680),(1238,600),(1232,480),(1226,370),(1221,364)]
-    drape(p); lift(p, 'back', q, .9, low=8, high=1.4); d = inside(p, 'back', MANT_B); p.H -= (2.8*sm(d, 0, 6)).astype(np.float32); folds(p, 1.6, 26, 0, 230, 600); bumps(p, .4, 16, 73+left); return p
+    drape(p); lift(p, 'back', q, .9, low=8, high=1.4); d = inside(p, 'back', MANT_B); p.H -= (2.8*sm(d, 0, 6)).astype(np.float32); folds(p, 1.6, 26, 0, 230, 600); folds(p, 2.6, 44, 0, 480, 735); bumps(p, .4, 16, 73+left); return p
 @piece('披风左', '领披')
 def _(): return cape_h('披风左', True)
 @piece('披风右', '领披')

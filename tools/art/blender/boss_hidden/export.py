@@ -47,7 +47,7 @@ def singles(out, names):
     G = groups(); d = out+'/单片'; os.makedirs(d, exist_ok=True)
     for n in names:
         bpy, sc = reset(); V, N, F, UV, pc, _ = load(PK+'单片/'+n); ob, c = put(n, V, N, F, UV, material('材质_'+n, PK+'单片/'+n), sc.collection, at=False); g = G[n]; os.makedirs(f'{d}/{g}', exist_ok=True); glb(f'{d}/{g}/{n}.glb', [ob]); print(n, len(ob.data.polygons), f"{os.path.getsize(f'{d}/{g}/{n}.glb')/1e6:.1f}MB", flush=True)
-GLOW = {'剑': 2.6, '线环': .5, '整身': 3.}
+GLOW = {'剑': 2.6, '线环': 1., '整身': 3.}
 def extra(out, names):
     """剑、线环这类不长在身上的：各一个 .glb，原点就是握的地方（或者环心）。"""
     d = out+'/附件'; os.makedirs(d, exist_ok=True)

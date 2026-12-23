@@ -7,6 +7,7 @@ from scipy import ndimage as ndi
 import raster, noise, ref, scene, stitch, wraps, burn
 from noise import cells3, fbm3, fbm
 from shell import unit
+from form import unsweep
 TEX = os.environ.get('HB_TEX', '/home/user/work/hb/tex/'); os.makedirs(TEX, exist_ok=True)
 lin = lambda *c: (np.array(c, np.float32)/255.)**2.2
 IVORY = lin(206, 203, 198); CLAY = np.array([.30, .283, .262], np.float32); INK = np.array([.016, .0155, .016], np.float32); ROCK = np.array([.062, .059, .057], np.float32)
@@ -57,9 +58,9 @@ def imgcracks(P, N, name, group, seed):
     thin = CLOTH.get(name, 1.); dim = 1.
     if '披风' in name: thin = .35+.65*ss(P[:, 2], 410, 290)
     if '披风' in name or name in CLOTH: dim = .45+.55*thin
-    G = []; best = np.zeros(n, np.float32); wob = .07*fbm3(P, 13., 5, 2)
+    G = []; best = np.zeros(n, np.float32); wob = .07*fbm3(P, 13., 5, 2); P0 = unsweep(P).astype(np.float32) if '披风' in name else P      # 披风比三视图上放宽了，找图上的裂纹要用原来的位置
     for v in views:
-        src = 'side' if v == 'right' else v; x0, y0, x1, y1 = scene.BOX[v]; x, y, dp = ref.project(P, v); f = N@ref.viewdir(v).astype(np.float32)
+        src = 'side' if v == 'right' else v; x0, y0, x1, y1 = scene.BOX[v]; x, y, dp = ref.project(P0, v); f = N@ref.viewdir(v).astype(np.float32)
         if f.max() <= .30: continue
         z = Z[v][0]; rad = 13 if v in ('side', 'right') else 5; zmin = cv2.erode(np.where(np.isfinite(z), z, 1e4).astype(np.float32), np.ones((rad, rad), np.uint8)); zz = raster.sample(zmin, (x-x0)*scene.K-.5, (y-y0)*scene.K-.5); slope = np.sqrt(np.clip(1/np.maximum(f, .25)**2-1, 0, 9)); vis = ss(f, .30, .52)*ss(zz-dp, -(1.6+slope*rad/scene.K*.75)-1.2, -(1.6+slope*rad/scene.K*.75))
         if vis.max() <= 0: continue

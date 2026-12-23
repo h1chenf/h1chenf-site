@@ -58,11 +58,11 @@ def grip_point(J, s):
     """握着的柄从手心哪儿过（引擎坐标）：指根往指尖一点点、往掌心半根柄加半根手指。"""
     w, H, K = hand_axes(J, s == 'R'); e = -1 if s == 'R' else 1; k = np.mean([(j[0]-w)@H for j in J[:4]], 0); return b3(w+H@np.array([e*(e*k[0]+11.4), k[1]-1.2, k[2]]))
 # ---------- 布点 ----------
-COAT_Y = np.array([312, 366, 430, 502, 578, 654, 726.]); CAPE_Y = np.array([196, 252, 318, 392, 470, 552, 636, 716.])      # 第一排钉在腰上 / 背上，下面几排才会飘
+COAT_Y = np.array([312, 366, 430, 502, 578, 654, 726.]); CAPE_Y = np.array([196, 252, 318, 392, 474, 560, 648, 728.])      # 第一排钉在腰上 / 背上，下面几排才会飘
 COAT_S = np.r_[np.array([.012, .075, .15, .235, .325, .415, .494]), 1-np.array([.494, .415, .325, .235, .15, .075, .012])]      # 前面正中、背后正中都是开衩，两边各七列
 CAPE_U = np.r_[-np.array([1., .72, .40, .06]), np.array([.06, .40, .72, 1.])]
 def coat_nodes(): return form.coat(COAT_S[None], COAT_Y[:, None], 1.)
-def cape_x(X, y): K = form.key(form.CAPE, y); return np.where(X < 0, -X/K[..., 1], X/K[..., 0])      # -1 右边沿，1 左边沿
+def cape_x(X, y): p = form.unsweep(np.stack([X, X*0, 738-y], -1).astype(float)); X, K = p[..., 0], form.key(form.CAPE, 738-p[..., 2]); return np.where(X < 0, -X/K[..., 1], X/K[..., 0])      # -1 右边沿，1 左边沿
 def cape_nodes():
     out = np.zeros((len(CAPE_Y), len(CAPE_U), 3))
     for left, cs in ((False, range(4)), (True, range(4, 8))):
@@ -170,7 +170,7 @@ def build():
         return f
     def cape_w(left):
         def f(P):
-            def grid(P, y): c, S = half(CAPE_U, False, left); i, g = grid_weights(y, cape_x(P[:, 0], np.clip(y, 118, 724)), CAPE_Y, S); n = len(S); return i//n*len(CAPE_U)+i % n+c, g
+            def grid(P, y): c, S = half(CAPE_U, False, left); i, g = grid_weights(y, cape_x(P[:, 0], np.clip(y, 118, 736)), CAPE_Y, S); n = len(S); return i//n*len(CAPE_U)+i % n+c, g
             return cloth(P, CAPE_Y[0], grid, ix[cape[0]], 'chest', len(CAPE_U))
         return f
     for zh, l in (('右', False), ('左', True)): give([zh+'前摆', zh+'侧摆', '后摆'+zh, zh+'内襟', zh+'腰甲'], coat_w(l)); give(['披风'+zh], cape_w(l))

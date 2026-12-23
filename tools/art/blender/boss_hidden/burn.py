@@ -1,10 +1,10 @@
 """烧着的那条左臂、右肘，还有左边披风的边。照用户给的那张成图：火从壳里头烧出来，壳裂开、缺口，破口边上烤成淡金色。
-环境变量 HB_BURN=1 时，pieces.py 切壳、paint.py 上色都来这里问；不开就是原来完好的那套。
+pieces.py 切壳、paint.py 上色都来这里问；环境变量 HB_BURN=0 就是没烧的那套（和三视图一样完好）。
   python burn.py 图 输出.jpg      把左右胳膊展开成平面，看破口开在哪
 破口都写在胳膊展开的坐标里：a 是绕臂一圈的位置（0 正前，左臂 .25 是外侧、-.25 贴着身子；右臂反过来），y 是三视图上的高度，宽窄按实际长度算。"""
 import os, sys, numpy as np, numba as nb
 import form, noise
-ON = os.environ.get('HB_BURN', '0') == '1'
+ON = os.environ.get('HB_BURN', '1') == '1'
 def sm(x, a, b): t = np.clip((x-a)/(b-a), 0, 1); return t*t*(3-2*t)
 def ell(y, right=False): return np.moveaxis(form.dome(form.ARM_R if right else form.ARM_L, np.clip(y, 126.3, 352.).astype(float), 126.2), -1, 0)
 def ay(P, right=False):
