@@ -7,6 +7,9 @@ extends Node3D
 const LENS := 1152.0 / 1344.0        ## 焦距 ÷ 画面宽
 const HORIZON := (569.0 - 384.0) / 1152.0        ## 地平线比画面正中低多少（× 焦距）
 
+var arena: ArenaLite
+var cam: Camera3D
+
 
 func _has(key: String) -> bool:
 	return OS.get_cmdline_user_args().has(key)
@@ -20,32 +23,7 @@ func _arg(key: String, other := "") -> String:
 
 func _ready() -> void:
 	var began := Time.get_ticks_msec()
-	var lake := _arg("--arena") == "needle_lake"
-	var arena: ArenaLite = NeedleLake.new() if lake else ArenaLite.new()
-	arena.glow = not _has("--noglow") and not lake
-	add_child(arena)
-	arena.open("res://stage", _arg("--model", "裁缝的戏台_轻量.glb"))
-	var at := _arg("--at", "0,1.055,16").split_floats(",")
-	var cam := Camera3D.new()
-	add_child(cam)
-	cam.position = Vector3(at[0], at[1], at[2])
-	cam.near = 0.3
-	cam.far = 120.0
-	cam.projection = Camera3D.PROJECTION_FRUSTUM
-	cam.keep_aspect = Camera3D.KEEP_WIDTH
-	cam.size = cam.near / LENS
-	cam.frustum_offset = Vector2(0, HORIZON * cam.near)
-	if lake:
-		NeedleLake.frame(cam)
-		if _arg("--at"):
-			cam.position = Vector3(at[0], at[1], at[2])
-		if _has("--shot"):
-			(arena as NeedleLake).breath = 0.0
-	if _arg("--man"):
-		_man(float(_arg("--man")))
-	var world := WorldEnvironment.new()
-	world.environment = _look()
-	add_child(world)
+	_build()
 	if _has("--fine"):
 		get_window().size *= 2
 		get_window().content_scale_size = get_window().size
@@ -77,6 +55,39 @@ func _ready() -> void:
 		get_tree().quit()
 
 
+## 装上场地、主镜头和画面设置
+func _build() -> void:
+	arena = NeedleLake.new() if _lake() else ArenaLite.new()
+	arena.glow = not _has("--noglow") and not _lake()
+	add_child(arena)
+	arena.open("res://stage", _arg("--model", "裁缝的戏台_轻量.glb"))
+	var at := _arg("--at", "0,1.055,16").split_floats(",")
+	cam = Camera3D.new()
+	add_child(cam)
+	cam.position = Vector3(at[0], at[1], at[2])
+	cam.near = 0.3
+	cam.far = 120.0
+	cam.projection = Camera3D.PROJECTION_FRUSTUM
+	cam.keep_aspect = Camera3D.KEEP_WIDTH
+	cam.size = cam.near / LENS
+	cam.frustum_offset = Vector2(0, HORIZON * cam.near)
+	if _lake():
+		NeedleLake.frame(cam)
+		if _arg("--at"):
+			cam.position = Vector3(at[0], at[1], at[2])
+		if _has("--shot"):
+			(arena as NeedleLake).breath = 0.0
+	if _arg("--man"):
+		_man(float(_arg("--man")))
+	var world := WorldEnvironment.new()
+	world.environment = _look()
+	add_child(world)
+
+
+func _lake() -> bool:
+	return _arg("--arena") == "needle_lake"
+
+
 ## 比大小用的主角：纯黑剪影
 func _man(x: float) -> void:
 	var m := StandardMaterial3D.new()
@@ -92,9 +103,9 @@ func _man(x: float) -> void:
 func _look() -> Environment:
 	var e := Environment.new()
 	e.background_mode = Environment.BG_COLOR
-	e.background_color = NeedleLake.VOID.linear_to_srgb() if _arg("--arena") == "needle_lake" else Color.BLACK
+	e.background_color = NeedleLake.VOID.linear_to_srgb() if _lake() else Color.BLACK
 	e.tonemap_mode = Environment.TONE_MAPPER_LINEAR
-	if not _has("--noglow") and _arg("--arena") != "needle_lake":        # 和 look.py 的 GLOW 差不多：只有白幕、台面这种最亮的地方晕一点点
+	if arena.glow:        # 和 look.py 的 GLOW 差不多：只有白幕、台面这种最亮的地方晕一点点
 		e.glow_enabled = true
 		e.glow_intensity = 0.3
 		e.glow_hdr_threshold = 0.45

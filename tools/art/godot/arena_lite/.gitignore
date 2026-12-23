@@ -3,3 +3,5 @@ stage/*.glb
 stage/*.png
 *.import
 *.uid
+export_presets.cfg
+!pc/export_presets.cfg
