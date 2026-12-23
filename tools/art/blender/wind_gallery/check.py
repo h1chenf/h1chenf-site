@@ -1,0 +1,34 @@
+"""出图前后的自检（docs/08 第 7.4 节里能量的那几条）。
+check.py                     查形状：有没有悬空的碎块、里外朝反的面、挡住人的东西，数三角面
+check.py 图.png [另一张...]     查画面：照概念图分块比红绿蓝、比明暗，亮过 8.8 的占多少"""
+import sys, numpy as np
+import plan as p, kit as k
+# 主镜头 1344×768 上的像素：左、上、右、下
+AREAS = {'墙_近': (100, 60, 330, 330), '墙_中': (400, 60, 640, 330), '墙_远': (660, 60, 860, 300), '蜡_左堆': (0, 440, 150, 560), '蜡_二堆': (170, 485, 360, 600), '蜡塔': (225, 190, 300, 440), '尖堆': (470, 430, 640, 560), '台阶': (10, 575, 200, 635), '地_近': (200, 640, 640, 760), '地_远': (380, 575, 600, 620), '栏_近': (820, 670, 960, 760), '栏_中': (700, 575, 790, 660),
+         '楼梯': (640, 480, 800, 560), '露台底': (820, 400, 920, 500), '墩蜡': (780, 540, 890, 650), '圆台底': (980, 325, 1150, 360), '下线': (1010, 420, 1100, 650), '上线': (970, 100, 1110, 290), '天_右上': (1180, 0, 1344, 120), '天_右中': (1190, 300, 1344, 500), '云海': (1150, 600, 1344, 760), '雾': (905, 520, 985, 640)}
+
+
+def load(f, w=1344):
+    from PIL import Image
+    im = Image.open(f).convert('RGB'); return np.asarray(im if im.width == w else im.resize((w, round(im.height * w / im.width)), Image.LANCZOS), float)
+def lum(X): return (X @ [.2126, .7152, .0722]) / 25.5
+
+
+def table(files):
+    I = [load(f'{k.WORK}/ref.png')] + [load(f) for f in files]; print('            ' + ''.join(f'{n:^38}' for n in ['概念图', *files])); num = lambda X: '%3d %3d %3d' % tuple(np.median(X.reshape(-1, 3), 0)) + '  %3d/%3d/%3d' % tuple(25.5 * np.percentile(lum(X), (8, 50, 92)))
+    for n, (a, b, c, d) in AREAS.items(): print(f'{n:<8}\t' + '    '.join(num(X[b:d, a:c]) for X in I))
+    print('全图\t\t' + '    '.join('/'.join('%3d' % (25.5 * q) for q in np.percentile(lum(X), (5, 25, 50, 75, 95))) + '  >8.8 占 %4.1f%%' % (100 * (lum(X) > 8.8).mean()) for X in I))
+
+
+def shape():
+    """悬空的碎块、里外朝反的面（用钥匙孔巨门的查法），再数一数各件多少三角面。三样一起跑，约一分钟。"""
+    import importlib.util, multiprocessing as mp, os, pickle, scene, tone
+    q = importlib.util.spec_from_file_location('gate_check', os.path.join(p.HERE, '..', 'keyhole_gate', 'check.py')); g = importlib.util.module_from_spec(q); q.loader.exec_module(g)
+    def count():
+        T = {}
+        for n, a in pickle.load(open(tone.OUT, 'rb')).items(): T[n.split('_')[0]] = T.get(n.split('_')[0], 0) + sum((2 * len(m.arrays()[1]) + len(m.arrays()[2])) * len(a.at or [0]) for m, _ in a.meshes)
+        print('三角面', round(sum(T.values()) / 1e4, 1), '万：', ' '.join(f'{n} {v / 1e4:.1f}' for n, v in sorted(T.items(), key=lambda a: -a[1])), flush=True)
+    L = [mp.get_context('fork').Process(target=f) for f in (count, g.floating, g.flipped)]; [w.start() for w in L]; [w.join() for w in L]
+
+
+if __name__ == '__main__': table(sys.argv[1:]) if sys.argv[1:] else shape()
