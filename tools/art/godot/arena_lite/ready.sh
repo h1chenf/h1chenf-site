@@ -7,9 +7,9 @@ cd "$(dirname "$0")"
 GODOT="${GODOT:-../../bin/godot}"
 "$GODOT" --headless --path . --import > /tmp/arena_import.log 2>&1 || { tail -20 /tmp/arena_import.log; exit 1; }
 MODE=2; [ "${1:-}" = 快 ] && MODE=0
-for f in stage/图[0-9]*.png.import stage/人_跑.png.import; do
+for f in stage/图[0-9]*.png.import stage/人_跑.png.import stage/映.png.import; do
   [ -e "$f" ] || continue
-  m=$MODE; case "$f" in *人_跑*) m=0 ;; esac
+  m=$MODE; case "$f" in *人_跑*|*映*) m=0 ;; esac
   sed -i "s|^compress/mode=.*|compress/mode=$m|; s|^compress/high_quality=.*|compress/high_quality=true|; s|^mipmaps/generate=.*|mipmaps/generate=true|; s|^detect_3d/compress_to=.*|detect_3d/compress_to=0|" "$f"
 done
 for f in stage/天*.png.import; do [ -e "$f" ] && sed -i "s|^detect_3d/compress_to=.*|detect_3d/compress_to=0|" "$f"; done

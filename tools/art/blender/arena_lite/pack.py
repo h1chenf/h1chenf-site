@@ -19,6 +19,7 @@ import numpy as np
 from mathutils import Matrix
 
 import lite
+import mirror
 import threads
 
 THREAD, THREAD_SIDES = '线', 4
@@ -64,7 +65,8 @@ def gather(a, hi, sheets, bars, lines, taken):
             if drop is not None or set(glow) & set(d['mats']):              # 灯火、玻璃和线都另外画，这里不要
                 other = np.isin(np.array(d['mats'])[d['mat']], glow)
                 T = T[~(other if drop is None else other | drop)[faces_from(V, T, d)]]
-            parts[home(name, V)].append((V, T, uv, f'图{i}', None, None))
+            shine = name.startswith(tuple(a.conf.get('mirror', {}).get('parts', ['\0'])))                  # 照得出倒影的地面，另一个着色器
+            parts[home(name, V)].append((V, T, uv, f'图{i}映' if shine else f'图{i}', None, None))
     for name, (V, T, C) in bars.items():
         parts[home(name, V)].append((V, T, np.zeros((len(V), 2)), BAR, np.c_[C, np.ones(len(C))], None))
     for name, d in hi.items():
@@ -119,6 +121,10 @@ def tell(a, path):
     eye, view = a.load('eye.pkl'), a.conf.get('view', {})
     cams = {a.conf['camera']: {k: eye[k] for k in ('at', 'turn', 'lens', 'shift')}, **eye['more']}
     out = dict(view, cameras=cams, one_side=bool(a.conf.get('closed')))        # 面都朝对了的场地，背面不用画
+    m = a.conf.get('mirror')
+    if m:
+        P, q = mirror.line(a)
+        out['mirror'] = {'img': '映.png', 'line': P.tolist(), 'along': q.round(5).tolist(), **{k: m[k] for k in ('tall', 'gloss', 'rough', 'deep')}}
     r = a.conf['reach']
     if 'path' in r:
         out['path'] = json.load(open(f'{lite.HERE}/scenes/{r["path"]}', encoding='utf-8'))

@@ -24,5 +24,6 @@ for turn in $(seq 0 $((TURNS - 1))); do
   for i in $(seq 0 $((SHEETS - 1))); do "$PY" bake.py "$ARENA" "$i" "$turn" | grep ' s$'; done
 done
 LD_LIBRARY_PATH="$SITE/bpy/lib" ../../.venv/bin/python tex.py "$ARENA" "$OUT"
+../../.venv/bin/python mirror.py "$ARENA" "$OUT"
 "$PY" pack.py "$ARENA" "$OUT/${NAME}_轻量.glb"
 "$PY" compare.py "$ARENA" "$OUT/对照_左轻量_右原版.png"

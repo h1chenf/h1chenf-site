@@ -13,6 +13,7 @@ const PACE := 4.4        ## 跑起来每秒几米
 var arena: ArenaLite
 var cam: Camera3D
 var hero: MeshInstance3D
+var shade: MeshInstance3D
 var went := 0.0        ## 人沿路走了几米
 var foot: Array = []
 var eye: Array = []
@@ -36,8 +37,14 @@ func _ready() -> void:
 	if _has("--fine"):
 		get_window().size *= 2
 		get_window().content_scale_size = get_window().size
-	if _has("--msaa") or not (_arg("--shot") or _arg("--film") or _arg("--frames")):
+	if _has("--msaa") or _free():
 		get_viewport().msaa_3d = Viewport.MSAA_4X
+	if _free() and not foot.is_empty():        # 给人自己走的：全屏，从主镜头开始，人从左边跑进来
+		get_window().mode = Window.MODE_FULLSCREEN
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
+		_hint("← →  走        Shift  慢走        Esc  关")
+		went = 6.0
+		_follow(1.0)
 	print("装载 %d 毫秒" % (Time.get_ticks_msec() - began))
 	if _arg("--go"):
 		went = float(_arg("--go"))
@@ -151,8 +158,16 @@ func _road(p: Dictionary) -> void:
 	hero.material_override = m
 	add_child(hero)
 	hero.visible = _has("--go") or _has("--film") or not _has("--shot")
-	hero.position = foot[int(11.0 / step)]
+	shade = MeshInstance3D.new()
+	var p2 := PlaneMesh.new()
+	p2.size = Vector2(1.25, 0.72)
+	shade.mesh = p2
+	var m2 := ShaderMaterial.new()
+	m2.shader = load("res://stage/foot.gdshader")
+	shade.material_override = m2
+	add_child(shade)
 	went = 11.0
+	_place()
 
 
 func _on(a: Array, u: float) -> Vector3:
@@ -165,7 +180,7 @@ func _follow(dir: float) -> void:
 	cam.position = _on(eye, went)
 	cam.look_at(cam.position + _on(look, went), Vector3.UP)
 	if hero:
-		hero.position = _on(foot, went)
+		_place()
 		hero.rotation = Vector3(0, atan2(cam.position.x - hero.position.x, cam.position.z - hero.position.z), 0)
 		var m := hero.material_override as ShaderMaterial
 		m.set_shader_parameter("cell", float(int(went / 2.6 * 18.0) % 18))
@@ -173,8 +188,39 @@ func _follow(dir: float) -> void:
 			m.set_shader_parameter("flip", 0.0 if dir > 0.0 else 1.0)
 
 
+## 人和脚下的影子放到路上。影子顺着坡斜过去，上楼梯也贴着
+func _place() -> void:
+	hero.position = _on(foot, went)
+	var ahead := (_on(foot, went + 0.6) - _on(foot, went - 0.6)).normalized()
+	var side := ahead.cross(Vector3.UP).normalized()
+	shade.transform = Transform3D(Basis(ahead, side.cross(ahead), side), hero.position + Vector3(0, 0.05, 0))
+	shade.visible = hero.visible
+
+
+## 直接开着看，不是出图、录像、量帧
+func _free() -> bool:
+	return not (_arg("--shot") or _arg("--film") or _arg("--frames"))
+
+
+func _hint(text: String) -> void:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", 22)
+	l.add_theme_color_override("font_color", Color(0.12, 0.13, 0.18))
+	var c := CanvasLayer.new()
+	add_child(c)
+	c.add_child(l)
+	l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 28)
+	create_tween().tween_property(l, "modulate:a", 0.0, 2.0).set_delay(8.0)
+
+
+func _unhandled_key_input(e: InputEvent) -> void:
+	if e.is_action_pressed("ui_cancel"):
+		get_tree().quit()
+
+
 func _process(dt: float) -> void:
-	if foot.is_empty() or _has("--shot") or _has("--film") or _has("--frames"):
+	if foot.is_empty() or not _free():
 		return
 	var dir := Input.get_axis("ui_left", "ui_right")
 	if dir != 0.0:

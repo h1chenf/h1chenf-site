@@ -39,7 +39,9 @@ static float dens(const L_ *l, float x, float y, float z, int cheap){
     return clampf(d * 5.5f, 0, 1) * l->k;
 }
 static const float SX = -.515f, SY = .349f, SZ = .783f;                 // 太阳在哪边：灯罩后头，左上方。和场地里那盏太阳一个方向
-static float tau_sun(const L_ *l, float x, float y, float z){ float s = .028f * l->size, t = 0, o = s * .5f; for (int i = 0; i < 6; i++){ t += dens(l, x + SX * o, y + SY * o, z + SZ * o, i > 2) * s; s *= 1.75f; o += s * .8f; } return t; }
+// 往太阳那边探几步，穿过多厚的云。太阳本来很高，云海从上往下看全是亮面，看不出起伏；算云的明暗时把它放低，还是从左后方来，一团团就有了背光的一边
+static const float LX[2] = {-.76f, -.62f}, LY[2] = {.46f, .42f}, LZ[2] = {.46f, .66f};
+static float tau_sun(const L_ *l, float x, float y, float z){ float s = .028f * l->size, t = 0, o = s * .5f; int n = l->kind; for (int i = 0; i < 6; i++){ t += dens(l, x + LX[n] * o, y + LY[n] * o, z + LZ[n] * o, i > 2) * s; s *= 1.75f; o += s * .8f; } return t; }
 static float phase(float c, float g){ float d = 1 + g * g - 2 * g * c; return (1 - g * g) / (d * sqrtf(d)); }
 
 // 卷云在平面上一点有多厚。(a, b) 以旋涡的心为原点；臂沿着螺线走，粗的一臂臂是云，细的是顺着风拉出来的丝
@@ -72,7 +74,8 @@ void sky(float *out, int W, int Hh, int r0, int r1, const float *p, const float 
         for (int o = 0; o < n && T > .01f; o++){ const L_ *l = &Ls[ord[o]]; float a = ts[ord[o]], b = te[ord[o]], t = a, base = .030f * l->size, step; t += base * jit; int miss = 0;
             for (int it = 0; it < 300 && t < b && T > .012f; it++){ step = base * (1 + t * .16f); if (miss > 3) step *= 2.0f; float x = dx * t, y = dy * t, z = dz * t, D = dens(l, x, y, z, miss > 3); if (D <= 0){ miss++; t += step; continue; } if (miss > 3){ miss = 0; t -= step * .5f; if (t < a) t = a; continue; } miss = 0;
                 float ta = tau_sun(l, x, y, z), sun = 0, am = 1, bm = 1, gm = 1; for (int q = 0; q < 3; q++){ sun += am * expf(-ta * bm) * (.72f * phase(cs, .62f * gm) + .28f * phase(cs, -.25f * gm)); am *= .62f; bm *= .36f; gm *= .5f; } sun *= l->kind ? .40f : .62f; float pw = 1 - .55f * expf(-D * 9.0f / l->k * .22f); float h = (z - l->z0) / (l->z1 - l->z0), am_ = l->kind ? .62f + .38f * h : .24f + .76f * ss(.08f, .90f, h); float al = 1 - expf(-D * step), f = expf(-t / fog); 
-                for (int q = 0; q < 3; q++){ float L = p[10 + q] * sun * pw + p[13 + q] * am_; L = mix(p[6 + q], L, f); C[q] += T * al * L; } T *= 1 - al; t += step; } }
+                static const float cool[3] = {.84f, .94f, 1.10f}; float shade = ss(.25f, 2.6f, ta);            // 背光的一边偏蓝
+                for (int q = 0; q < 3; q++){ float L = (p[10 + q] * sun * pw + p[13 + q] * am_) * mix(1, cool[q], shade); L = mix(p[6 + q], L, f); C[q] += T * al * L; } T *= 1 - al; t += step; } }
         for (int q = 0; q < 3; q++){ float v_ = (C[q] + T * bg[q]) * p[22]; v_ = v_ < .72f ? v_ : .72f + .28f * (1 - expf(-(v_ - .72f) / .28f)); out[3 * ((r - r0) * (long)W + c) + q] = v_; }
     }
 }

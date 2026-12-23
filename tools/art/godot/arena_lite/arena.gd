@@ -43,6 +43,9 @@ func open(dir: String, model: String) -> void:
 	while ResourceLoader.exists("%s/图%d.png" % [dir, i]):
 		_mats["图%d" % i] = _mat("baked")
 		_mats["图%d" % i].set_shader_parameter("tex", load("%s/图%d.png" % [dir, i]))
+		if view.has("mirror"):        # 照得出倒影的地面
+			_mats["图%d映" % i] = _shine(dir, view["mirror"])
+			_mats["图%d映" % i].set_shader_parameter("tex", load("%s/图%d.png" % [dir, i]))
 		i += 1
 	_mats["雾片"] = _mat("air")
 	_mats["雾片"].set_shader_parameter("col", air)
@@ -82,8 +85,25 @@ func _mat(shader: String) -> ShaderMaterial:
 	m.set_shader_parameter("toe", Vector2(0.048, 8.5) if glow else Vector2(0.030, 11.0))
 	if behind > 0.0 and shader in ["air", "thread"]:
 		m.set_shader_parameter("behind", behind)
-	if shader in ["baked", "bars", "air", "thread"]:
+	if shader in ["baked", "shine", "bars", "air", "thread"]:
 		m.set_shader_parameter("fog", fog)
 		m.set_shader_parameter("fog_start", fog_start)
 		m.set_shader_parameter("fog_half", fog_half)
 	return m
+
+
+## 磨光的地面：旁边那面墙摊平成的一长条，和墙脚线在平面上怎么走
+func _shine(dir: String, m: Dictionary) -> ShaderMaterial:
+	var out := _mat("shine")
+	var line := PackedVector2Array()
+	for p: Array in m["line"]:
+		line.append(Vector2(p[0], -p[1]))
+	out.set_shader_parameter("strip", load("%s/%s" % [dir, m["img"]]))
+	out.set_shader_parameter("line", line)
+	out.set_shader_parameter("along", PackedFloat32Array(m["along"]))
+	out.set_shader_parameter("count", line.size())
+	for k: String in ["tall", "gloss", "rough", "deep"]:
+		if not m.has(k):
+			continue
+		out.set_shader_parameter(k, m[k])
+	return out
