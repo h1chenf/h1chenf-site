@@ -92,7 +92,7 @@ def main(who):
         w = np.zeros((m.sum(), len(B)), np.float32); a, u = lin(r, R8); b, v = lin(c, C5); G_ = GI[k]; z = np.arange(m.sum())
         for i, j, q in ((a, b, (1-u)*(1-v)), (a+1, b, u*(1-v)), (a, b+1, (1-u)*v), (a+1, b+1, u*v)): np.add.at(w, (z, G_[i, j]), q)
         return w
-    smooth_, hands_ = np.zeros(n, bool), np.zeros(n, bool)
+    smooth_, hands_, upper = np.zeros(n, bool), np.zeros(n, bool), np.zeros(n); cg, ci, cs = np.full((n, 2), -1.), np.zeros(n, bool), np.full(n, '', 'U1')      # 布上每个点在布点格子里的位置、是不是里子、哪一边
     for i, p in enumerate(P_):
         m = pid == i; nm = p['name']; k = p['kind']; s = 'R' if '右' in nm else 'L'
         if k in ('body', 'pants'): w = torso(m); w = shoulders(m, w) if k == 'body' else w; W[m] = legs(m, w); smooth_ |= m
@@ -109,21 +109,48 @@ def main(who):
         elif k == 'hand': W[m] = hand(m, s); hands_ |= m
         elif k in ('shoe', 'boot'): W[m] = legs(m, low_only=True); smooth_ |= m if k == 'boot' else False
         elif k in ('skirt', 'tail'):
-            a, b = np.divmod(at[m] % (nv*nu), nu); w = grid(m, 'sk'+s, a/(nv-1.), b/(nu-1.)); z = row[m]
-            if k == 'tail': f = sm((bc_seam()-z)/40.)*sm((b/(nu-1.)-.80)/.15); w *= (1-f)[:, None]; w[:, bi['hips']] += f      # 他的后摆在腰下一截是缝死的
+            a, b = np.divmod(at[m] % (nv*nu), nu); w = grid(m, 'sk'+s, a/(nv-1.), b/(nu-1.)); z = row[m]; cg[m] = np.stack([sum(lin(a/(nv-1.), R8)), sum(lin(b/(nu-1.), C5))], 1); ci[m] = at[m] >= nv*nu; cs[m] = s
+            if k == 'tail':      # 他的后摆：腰下一截背缝是缝死的，缝两边的点左右各跟一半，走到哪都合着；最上头一截压着外套的下边，跟外套走，往下再慢慢放给布
+                c = b/(nu-1.); f = .5*sm((bc_seam()-z)/40.)*sm((c-.85)/.15); upper[m] = 1-sm((cg[m, 0]-.36)/.70); w = (w*(1-f)[:, None]+grid(m, 'sk'+('L' if s == 'R' else 'R'), a/(nv-1.), np.ones(len(a)))*f[:, None])*(1-upper[m])[:, None]
             W[m] = w
         elif k in ('flap', 'horn'): W[m] = -1
         else: raise ValueError(k)
+    w = W[rep]; w = soften(w, fw, smooth_[rep], 10); w = soften(w, fw, hands_[rep], 2); W = w[wid]
+    for i, p in enumerate(P_):
+        if p['kind'] == 'tail': m = pid == i; W[m] += copy_from(P, W, pid, P_, m, '外套')*upper[m][:, None]
     for i, p in enumerate(P_):      # 垂着的小布条：上头在哪，整条就跟那一处的摆
         if p['kind'] in ('flap', 'horn'): m = pid == i; j = next(q for q, r in enumerate(P_) if r['name'] == '摆'+p['name'][2]); tj = pid == j; t = cKDTree(P[tj]); top_ = P[m][np.argsort(-P[m][:, 2])[:4]].mean(0); W[m] = W[tj][t.query(top_)[1]]
-    w = W[rep]; w = soften(w, fw, smooth_[rep], 10); w = soften(w, fw, hands_[rep], 2); W = w[wid]; tot = W.sum(1); assert (tot > .97).all(), {P_[i]['name']: float(tot[pid == i].min()) for i in np.unique(pid[tot <= .97])}
+    tot = W.sum(1); assert (tot > .97).all(), {P_[i]['name']: float(tot[pid == i].min()) for i in np.unique(pid[tot <= .97])}
     ix = np.argsort(-W, axis=1)[:, :4].astype(np.int16); ww = np.take_along_axis(W, ix.astype(int), 1); print('四根以外丢掉的', round(float((1-ww.sum(1)/tot).max()), 3)); ww /= ww.sum(1, keepdims=True)
     hr = np.linalg.norm; thr = lambda a, k: float(k*mm); caps = dict(w=[27, 19, 18, 13, 11, 8, 40, 32, 34, 20], m=[32, 24, 24, 19, 17, 12, 46, 40, 46, 24])[who]; f3 = lambda p: np.array(p, float)
     # 拳心：握着东西时那根柄从哪过（手的坐标系里），鞋底轮廓：相对前脚掌
     R = HF['L']; pc = (F_['idx'][0]+F_['rng'][0])/2; palm = np.array([.031 if who == 'w' else .037, (R.T@(pc-wri))[1]*.88, 0.]); sd = [p for p in P_ if p['kind'] in ('shoe', 'boot') and '左' in p['name']][0]; Q = M2E(sd['V']); so = Q[Q[:, 2] < 4.5*mm]-ball*[1, 1, 0]
-    np.savez(PK+who+'_骨.npz', P=P.astype(np.float32), F=F.astype(np.int32), N=np.stack([-N[:, 1], N[:, 0], N[:, 2]], 1).astype(np.float32), L=np.array([p['name'] for p in P_])[pid], UV=UV.astype(np.float32), FUV=UV[F].astype(np.float32), FC=np.full((len(F), 3), .7, np.float32), wi=ix, ww=ww.astype(np.float32), H=H, TT=TT, bn=np.array(bn), par=par, hfL=HF['L'], hfR=HF['R'], nbody=nb0, scale=K, height=top[2], **{'grid_'+k: v for k, v in GI.items()},
+    leg, legb = leg_tubes(P, ix, ww, H, bn); smp = samples(cg[:, 0], cg[:, 1], ci, cs); q = P[pid == next(i for i, p in enumerate(P_) if p['kind'] in ('head', 'body'))]; q = q[q[:, 2] > hea[2]]-hea; lo, hi = np.percentile(q[:, 0], [1, 99]); hw = np.percentile(np.abs(q[:, 1]), 99)+.008; zc = q[:, 2].max()/2      # 脑袋当成一截胶囊，垂丝碰它
+    print('布里子上的小点', len(smp), '腿', len(leg), '节')
+    np.savez(PK+who+'_骨.npz', smp=smp, legs=leg, legb=legb, skull=np.array([[lo+hw, 0, zc, hw], [hi-hw, 0, zc, hw]]), P=P.astype(np.float32), F=F.astype(np.int32), N=np.stack([-N[:, 1], N[:, 0], N[:, 2]], 1).astype(np.float32), L=np.array([p['name'] for p in P_])[pid], UV=UV.astype(np.float32), FUV=UV[F].astype(np.float32), FC=np.full((len(F), 3), .7, np.float32), wi=ix, ww=ww.astype(np.float32), H=H, TT=TT, bn=np.array(bn), par=par, hfL=HF['L'], hfR=HF['R'], nbody=nb0, scale=K, height=top[2], **{'grid_'+k: v for k, v in GI.items()},
              ball=ball, tip=tip, heel=heel, palm=palm, chest_ref=np.array([sho[0], 0, sho[2]-.02]), brow=E((0, -30 if who == 'w' else -34, 108)), caps=np.array(caps)*mm, sole=so.astype(np.float32), joint_note=np.array(['ball、tip、heel 是左脚的，右脚把 y 取负；palm 在手的坐标系里；caps 依次是 大腿上、大腿下、小腿上、小腿下、脚跟、脚尖、胯、腰、胸、脖子 的半径（米）；sole 是鞋底的点，相对左脚前脚掌中心']))
     print(who, '骨头', len(B), '（身子和手指', nb0, '） 点', n, '面', len(F), round(time.time()-t0, 1), '秒')
+def leg_tubes(P, wi, ww, H, names):
+    """照模型量腿：大腿、小腿沿骨头切八刀，每刀量成一个椭圆，用前后两个球顶上；脚和鞋跟按五厘米一团团成球。返回 (节, 8) 的 两头和粗细（静止姿势，米）、每节跟哪根骨头。"""
+    i = {n: k for k, n in enumerate(names)}; W = np.zeros((len(P), len(names)), np.float32); np.put_along_axis(W, wi.astype(int), ww.astype(np.float32), 1); top = W.argmax(1); out, bone = [], []
+    for s in 'LR':
+        ids = [i[n+s] for n in ('thigh_', 'shin_', 'foot_', 'toe_')]; own = W[:, ids].sum(1) > .5
+        for a, b, T in (('thigh_', 'shin_', np.linspace(.14, 1, 7)), ('shin_', 'foot_', np.linspace(0, 1, 8))):
+            A, B = H[i[a+s]], H[i[b+s]]; ln = np.linalg.norm(B-A); e = (B-A)/ln; t = (P-A)@e/ln; prev = None
+            for k in T:
+                m = own & (abs(t-k) < .05); Q = P[m]-A-np.outer(t[m]*ln, e); lo, hi = np.percentile(Q[:, :2], [1, 99], axis=0); c = np.r_[(lo+hi)/2, 0]+A+e*k*ln; hf = (hi-lo)/2; r = hf.min(); d = np.zeros(3); d[hf.argmax()] = hf.max()-r; now = [(c+d, r), (c-d, r)]
+                if prev:
+                    for (p0, r0), (p1, r1) in zip(prev, now): out.append([*p0, *p1, r0, r1]); bone.append(i[a+s])
+                prev = now
+        for n in ('foot_', 'toe_'):
+            m = top == i[n+s]; Q = P[m]; key = np.floor((Q-Q.min(0))/.05).astype(int); _, g = np.unique(key, axis=0, return_inverse=True); g = g.ravel()
+            for k in range(g.max()+1): q = Q[g == k]; c = (q.min(0)+q.max(0))/2; r = max(np.linalg.norm(q-c, axis=1).max(), .03); out.append([*c, *c, r, r]); bone.append(i[n+s])
+    return np.array(out, np.float32), np.array(bone, np.int16)
+def samples(row, col, inner, side):
+    """布里子上按格子挑小点：每四分之一格一个（五六厘米）。row、col 是在布点格子里的位置（0..7、0..4）。"""
+    out = []
+    for s in 'LR': m = np.flatnonzero(inner & (side == s)); a, b = np.meshgrid(np.arange(.6, 7.01, .2), np.arange(0, 4.01, .25), indexing='ij'); out.append(np.unique(m[cKDTree(np.c_[row[m], col[m]]).query(np.c_[a.ravel(), b.ravel()])[1]]))
+    return np.concatenate(out).astype(np.int32)
 def bc_seam(): return 566.
 def head_only(m, W, bi): w = np.zeros((m.sum(), W.shape[1]), np.float32); w[:, bi['head']] = 1; return w
 def copy_from(P, W, pid, P_, m, name):

@@ -51,11 +51,10 @@ class Body:
         N = unit(np.einsum('nij,nj->ni', B, s.N)); T = np.einsum('nij,nj->ni', B, s.T); T = unit(T-(T*N).sum(1, keepdims=True)*N); return V, N, T
     def item(s, h, R): V, N, T = s.skin(h, R); return (s.look, (toM(V)/K0).astype(np.float32), toM(N).astype(np.float32), np.c_[toM(T), s.sg].astype(np.float32))
     def cloth(s):
-        """接上裁缝那只的布料引擎；挡布的粗细换成这个人的。"""
-        d = os.environ.get('TAILOR')
-        if not d: return None
-        sys.path.insert(0, d); from cloth import Cloth
-        c = Cloth(s, .6); a = s.z['caps']; q = [(a[0], a[1]), (a[2], a[3]), (a[4], a[5])]*2+[(a[6], a[7]), (a[7], a[8]), (a[8], a[9]), (.06, .045), (.06, .045), (.07, .07), (.07, .07), (a[6], a[7])]; c.C = [(x[0], x[1], r0, r1, x[4]) for x, (r0, r1) in zip(c.C, q)]; return c
+        """接上裁缝那只的布料引擎，加上密的碰撞（drape.py）。"""
+        if not os.environ.get('TAILOR'): return None
+        from drape import Drape
+        return Drape(s, .6)
 class Sword(Look):
     def __init__(s, k, size=1024):
         import cv2
