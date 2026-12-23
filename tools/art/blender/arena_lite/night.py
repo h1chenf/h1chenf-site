@@ -60,12 +60,13 @@ def main():
     there = a.path(name)
     tint = np.array(a.conf['moods'][name].get('tint', [1, 1, 1]), float)    # 剩下的那点天光往冷里偏多少，烛光的暖才跳得出来
     tint /= tint @ LUM
+    more = np.array(a.conf['moods'][name].get('more', [1, 1]), float)       # 暗的那套嫌黑嫌亮，在这儿把天光、烛光各乘几倍，不用重烘
     for i in range(a.conf['atlases']):
         r = sheet(a, there, i)
         some = r[::7, ::7].reshape(-1, 3)
         cool, warm = two(some[(some @ LUM > .03) & (some @ LUM < TOP)])
         q, over = split(r, cool, warm)
-        r = r + over * (warm - cool) + q[..., :1] * (tint - 1) * cool
+        r = r + over * (warm - cool) + q[..., :1] * (more[0] * tint - 1) * cool + q[..., 1:] * (more[1] - 1) * warm
         print('第', i, '张：是亮的几倍，十分位', np.percentile(r @ LUM, [1, 10, 50, 90, 99]).round(3), '天光的颜色', cool.round(3), '烛光的颜色', warm.round(3))
         grain = np.random.default_rng(i).random(r.shape[:2] + (1,), np.float32)
         Image.fromarray((np.sqrt(np.clip(r / TOP, 0, 1)) * 255 + grain).clip(0, 255).astype(np.uint8)[::-1]).save(f'{out}/图{i}暗.png')
@@ -76,13 +77,13 @@ def main():
         day, night, room = a.load('条色.pkl'), load('条色.pkl'), a.conf.get('bar_room', 1.0)
         R = {n: times(linear(night[n][2]) * room, linear(day[n][2]) * room) for n in day}
         cool, warm = two(np.concatenate(list(R.values())))
-        keep = {'bars': {n: split(r, cool, warm)[0].clip(0, TOP) for n, r in R.items()}, 'cool': (cool * tint).tolist(), 'warm': warm.tolist()}
-        miss = np.concatenate([keep['bars'][n] @ np.stack([cool, warm]) - r for n, r in R.items()])
+        keep = {'bars': {n: (split(r, cool, warm)[0] * more).clip(0, TOP) for n, r in R.items()}, 'cool': (cool * tint).tolist(), 'warm': warm.tolist()}
+        miss = np.concatenate([split(r, cool, warm)[0] @ np.stack([cool, warm]) - r for n, r in R.items()])
         print('条：天光的颜色', cool.round(3), '烛光的颜色', warm.round(3), '拆完差', np.abs(miss).mean().round(4))
     lines = []
     for (_, P, _, C), (_, Q, _, D) in zip(a.load('threads.pkl')[0], load('threads.pkl')[0]):       # 两边省掉的点不一样，按走到几成对上
         s, t = (np.r_[0, np.linalg.norm(np.diff(x, axis=0), axis=1).cumsum()] for x in (P, Q))
-        lines.append(times(np.interp(s / s[-1], t / t[-1], linear(D) @ LUM), linear(C) @ LUM).clip(0, TOP))
+        lines.append(times(np.interp(s / s[-1], t / t[-1], linear(D) @ LUM), linear(C) @ LUM).clip(0, TOP) * more[0])
     a.save('夜.pkl', {**keep, 'lines': lines, 'top': TOP})
     print(len(lines), '根线，中位', np.median(np.concatenate(lines)).round(3), '倍')
 

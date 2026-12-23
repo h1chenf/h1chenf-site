@@ -88,6 +88,7 @@ bash tools/art/blender/arena_lite/night.sh twin_hall 暗 输出目录        # �
 - 颜色存在点上的（云、冰棱、线）没有贴图，那几个倍数塞在它们用不着的贴图坐标里。
 - 游戏里 `TwinHall.lights()` 换光：收掉多少、分界在哪、哪边暗，或者整间一起暗。分界是一道竖着的面，从镜头穿过两个影子正当中，倒影里的分界自己就对得上。见 `godot/arena_lite/stage/twin_light.gdshaderinc`。
 - 只试一眼不用烘：`mood.py` 出来的 `hires.blend` 直接渲。
+- 烘完嫌黑嫌亮，不用重烘：`moods` 里加一行 `"more": [天光几倍, 烛光几倍]`，重跑 `night.py` 和 `pack.py`，一分钟。只想暗的那边亮一点更省事，`TwinHall.lights()` 的第一个数别给满 1。
 
 ## 地面能照出倒影的场地
 
