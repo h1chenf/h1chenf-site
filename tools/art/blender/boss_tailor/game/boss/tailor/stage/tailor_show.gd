@@ -16,6 +16,7 @@ const RED: Color = Color(0.88, 0.34, 0.30)
 const WIND: float = 34.0                     # 裙子冲过来之前亮多久
 const RUSH: float = 0.33                     # 冲过来一格走多少米
 const LET_GO: float = 40.0                   # 提着它走的那段动作（zhi1），第几格往下劈、放它出去
+const COVER: float = 64.0                    # 她瘫着，离起来还剩这么多格的时候，舞伴冲过来护她
 const SKIRT: float = 1.25                    # 裙摆扫到多高
 const HALF: float = 0.58                     # 裙摆半宽
 const LAMP_X: float = -6.28
@@ -25,6 +26,7 @@ const DROPS: Array = [[202.0, 1], [232.0, 0], [262.0, 1]]        # 落下来的�
 const SLAM: float = 314.0
 const BITE: float = 60.0                     # 影子剪刀在第几格合上（ying1）
 const LUNGE: float = 0.35                    # 剪影子的时候她只往前探这么几成：她动一步，影子动五步
+const WICK: float = 128.0                    # 行完礼，第几格剪灭灯芯（li3）
 const HOOK: float = 2.0                      # 她混在裙子里吊着的那个位置：开场从这儿下来，落幕又回到这儿
 const LINE_UP: Array = [["B", -1.53, 4.7, 4.45], ["C", 0.55, 4.7, 4.20], ["D", 4.6, 4.7, 4.35], ["A", -3.9, 3.2, 4.8], ["E", -6.04, 4.8, 4.04]]      # 她两边那几件：x、往里多深、颈口多高
 const FIRST: Dictionary = {2: "wu1", 3: "chong2", 4: "qun2"}      # 每一幕的头一招：先亮这一幕新添的本事
@@ -34,9 +36,10 @@ static var met: bool = false                 # 这一回开游戏以后见过她
 
 var room: Node3D
 var foe: Node2D
-var cue: String = "wait"                     # wait 等人 / open 开场 / bow 见面礼 / fight 打 / apart 剪线前先退开 / cut1 cut2 cut3 剪线 / run 拽幕 / dark 黑 / shadow 影子 / lights 灯亮 / crowd 群舞 / fall 落幕 / end
+var cue: String = "wait"                     # wait 等人 / open 开场 / bow 见面礼 / fight 打 / apart 剪线前先退开 / cut1 cut2 cut3 剪线 / run 拽幕 / dark 黑 / shadow 影子 / again 影子重新行礼 / lights 灯亮 / crowd 群舞 / fall 落幕 / end
 var t: float = 0.0                           # 这一段过了几格
 var mate: Dictionary = {}                    # 飞着的那件裙子（见 _mate_step）
+var _beckon: float = 0.0                     # 等她站定了好叫它冲，等了多久了
 var echoes: int = 0                          # 它冲过几回了
 var snip: int = 0                            # 影子剪到第几下
 var dance_cd: float = 0.0                    # 再过多久才能又搂一件下来跳
@@ -132,6 +135,8 @@ func _physics_process(delta: float) -> void:
 			_dark()
 		"shadow":
 			_shadow(r)
+		"again":
+			_again(c)
 		"lights":
 			_lights_up()
 		"cut3":
@@ -288,6 +293,11 @@ func done(m: String) -> bool:
 			foe.loose_x = true
 		"ying1":
 			_next_snip()
+		"li3":
+			room.shadow(false)
+			_new("lights")
+			foe.perform("ying1", 6.0)
+			foe.held = true
 		"jinjin3":
 			foe.enter(4)
 			_new("crowd")
@@ -455,17 +465,27 @@ func _next_snip() -> void:
 		foe.perform("ying1", 6.0)
 		foe.pace_k = [1.0, 1.18, 1.42][snip]
 		return
-	room.shadow(false)
-	_to("lamp", 0.0, 0.12)                             # 她把灯芯也剪了
-	_to("her", 0.03, 0.1)
-	_new("lights")
-	foe.perform("ying1", 6.0)
-	foe.held = true
+	_new("again")                                      # 剪完三下，忘了人，重新行礼；这回看幕上那个大影子行
+	_x = foe.shown_x()
+	foe.pace_k = 1.0
+	foe.perform("li3", 8.0)
+
+
+func _again(c: float) -> void:
+	room.want_view = Vector3(18.8, -0.4, 4.0)
+	if c < 42.0:                                       # 往台里让 0.7 米：影子整个人都落在幕上，灯正好在她手边
+		foe.loose_x = true
+		foe.stand_at(lerpf(_x, LAMP_X + 0.53, smoothstep(4.0, 42.0, c)), 1, -2.95, -1.0)
+	room.shadow(true)
+	if c >= WICK and _once("wick"):                    # 灯芯也剪了
+		foe._fxq("snip", -0.53, 1.30)
+		_to("lamp", 0.0, 0.12)
+		_to("her", 0.03, 0.12)
 
 
 func _lights_up() -> void:
-	room.want_view = Vector3.ZERO if t > 40.0 else Vector3(15.0, hero_x() * 0.6, 3.0)
-	if t > 34.0 and _once("stand"):
+	room.want_view = Vector3.ZERO if t > 18.0 else Vector3(15.0, hero_x() * 0.6, 3.0)
+	if t > 12.0 and _once("stand"):
 		var hx: float = hero_x()
 		var side: float = 1.0 if hx < 0.0 else -1.0
 		foe.enter(3)
@@ -473,11 +493,11 @@ func _lights_up() -> void:
 		foe._idle()
 		foe.state = "turn"
 		foe.bare = false
-	if t > 40.0 and _once("up"):
+	if t > 18.0 and _once("up"):
 		_to("front_light", 0.72, 0.6)
 		_to("house", 0.42, 0.6)
 		_to("her", 0.85, 0.6)
-	if t > 92.0:
+	if t > 70.0:
 		_fight()
 
 
@@ -760,8 +780,10 @@ func _mate_step(r: float) -> void:
 			g.at.z = lerpf(g.at.z, 2.30 + 0.06 * sin(u * 0.05), 0.12)
 			g.yaw -= (3.0 + 6.0 * clampf(absf(g.at.x - want), 0.0, 1.0)) * r
 			g.flare = lerpf(g.flare, 0.42, 0.05)
-			# 她一串打完、退开的那一下，它从背后冲过来；冲完她再接着打
-			if foe.state == "step" and float(mate["rest"]) <= 0.0 and absf(g.at.x - want) < 0.9 and absf(want - hx) > 1.8 and not foe.player.is_dead():
+			# 她一串打完、退开的那一下，它从背后冲过来；冲完她再接着打。她瘫着，快起来的时候它也来护一下
+			_beckon = _beckon + r if foe.state == "step" and _poised() else 0.0
+			if (_beckon > 0.0 and (float(foe.clip.get("pace", 0.0)) == 0.0 or _beckon > 46.0)) or (_covers() and _poised()):
+				_beckon = 0.0
 				_mode("wind")
 				mate["lead"] = 0.0
 				mate["no"] = _no + 1
@@ -817,6 +839,30 @@ func _mate_step(r: float) -> void:
 				_send_mate_home()
 
 
+## 它在人背后站好了，歇够了，随时能冲。
+func _poised() -> bool:
+	if mate.is_empty() or str(mate["mode"]) != "wait" or float(mate["rest"]) > 0.0 or foe.player == null or foe.player.is_dead():
+		return false
+	var hx: float = hero_x()
+	var want: float = clampf(hx + float(mate["side"]) * 3.4, -8.3, 8.3)
+	return absf(room.gowns[mate["n"]].at.x - want) < 0.9 and absf(want - hx) > 1.8
+
+
+## 她瘫着，再过一秒就要起来了。早了不算：架开三次换来的那几刀，得让人砍踏实。
+func _covers() -> bool:
+	return foe.state == "tan" and foe.tf > float(foe.clip["n"]) - COVER and foe.tf < float(foe.clip["n"]) - COVER + 12.0
+
+
+## 要叫它冲了、正提着它走：她先站定。
+func beckons() -> bool:
+	return _beckon > 0.0 or (not mate.is_empty() and float(mate["lead"]) >= 0.0 and float(mate["lead"]) < 80.0)
+
+
+## 她往后跃开了：这一串先不接，把人留给舞伴。
+func lets_go() -> bool:
+	return cue == "fight" and _poised()
+
+
 ## 动作表里，她搂着的那件第 c 格在哪。
 func _lent_at(c: float) -> Array:
 	var list: Array = foe.Data.J["clips"]["wu1" if str(mate["mode"]) == "hold" else "wu3"]["gown"]
@@ -852,7 +898,7 @@ func wants(d: float) -> String:
 		return ""
 	if _first != "" and foe.mind.fits(_first, d):
 		return _first
-	if foe.phase == 2 and echoes >= 2 and d > 0.8 and can("wu3"):
+	if foe.phase == 2 and echoes >= 3 and d > 0.8 and can("wu3"):
 		return "wu3"
 	return ""
 
@@ -865,7 +911,7 @@ func can(m: String) -> bool:
 		"wu1":
 			return foe.phase == 2 and mate.is_empty() and dance_cd <= 0.0
 		"wu3":
-			return foe.phase == 2 and not mate.is_empty() and str(mate["mode"]) == "wait" and echoes >= 1
+			return foe.phase == 2 and not mate.is_empty() and str(mate["mode"]) == "wait" and echoes >= 2
 		"qun2":
 			return foe.phase == 4 and (mate.is_empty() or not str(mate["n"]) in "AC")
 	return true
@@ -913,7 +959,13 @@ func leading() -> float:
 
 ## 这一格台上会伤人的框（裙子、影子）。
 func blows() -> Array:
-	return _boxes(0.0).filter(func(b: Dictionary) -> bool: return not _gone.has(b["id"]))
+	var out: Array = _boxes(0.0).filter(func(b: Dictionary) -> bool: return not _gone.has(b["id"]))
+	var p: Node2D = foe.player
+	if p != null and p._dodge_t > p.perfect_window:
+		for b: Dictionary in out:                    # 影穿的时候裙子正从身上过去：顺着它跑也算躲开了，出来不再挨这一下
+			if (str(b["id"]).contains("mate") or str(b["id"]).contains("wave")) and (b["rect"] as Rect2).intersects(p.hurt_rect()):
+				_gone[b["id"]] = true
+	return out
 
 
 ## 再过 k 格，框在哪。假人也靠它往前看。
@@ -973,7 +1025,7 @@ func parried(_by: Node) -> bool:
 	if b.is_empty():
 		return false
 	_gone[b["id"]] = true
-	if str(b["id"]).contains("mate"):                 # 舞伴被架开：弹回去；弹两回她就得去接
+	if str(b["id"]).contains("mate"):                 # 舞伴被架开：弹回去；冲过三回她就叫它回来
 		echoes += 1
 		_mode("knock")
 	elif str(b["id"]).contains("shade"):

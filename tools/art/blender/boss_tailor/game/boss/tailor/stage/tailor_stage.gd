@@ -17,10 +17,12 @@ const DIR2: String = "boss/tailor/stage/art/"
 const ART2: PackedStringArray = ["back", "set", "whiteL", "whiteR", "box", "near", "lip", "table", "wheel", "k_floor", "k_near", "k_lip", "k_table"]
 const WIDE: float = 18.8                     # 最宽看到多少米
 const CLOSE_UP: float = 10.6                 # 两个人贴着打时看多少米
+const SOFT: float = 1.6                      # 镜头慢慢起步；乘上它，到位的时候和不起步的一样早
 const ROW: float = 904.0                     # 地面线在画面第几行（1080 高）
 const EDGE: float = 7.4                      # 台上能站到 ±几米
 const WING: float = 9.3                      # 幕挂在两边多远
 const DRAPE: float = 1.5                     # 大白幕挂在往里多少米（和 curtain.gdshader 的 deep 一样）
+const CAST: float = 0.84                     # 第三幕两个人落在幕上的影子多深
 ## 十四件裙子的老地方：x、往里多深、颈口离地、大小、转到多少度（照戏台的 .blend）
 const HOME: Dictionary = {
 	"A": [-3.363, 2.60, 6.461, 1.103, 35.0], "B": [-1.53, 4.70, 5.57, 1.0, 180.0], "C": [1.71, 4.70, 5.37, 1.0, 0.0], "D": [4.58, 4.70, 5.39, 1.0, -127.0],
@@ -49,6 +51,7 @@ var curtain_puff: float = 0.0
 var curtain_hand: float = 1.9
 var want_view: Vector3 = Vector3.ZERO        # 场记要的取景：看多宽、看哪儿、多快过去；宽 0 = 自己跟着两个人走
 var view_w: float = WIDE
+var _cam_v: Vector2 = Vector2.ZERO           # 镜头这会儿动得多快：取宽、左右（米每秒）
 var gowns: Dictionary = {}                   # 字母 → 裙子
 var show_: Node = null
 var over: Node2D                             # 台上的预警（地上的圈、幕上的金点）
@@ -331,11 +334,30 @@ func step_camera(delta: float, snap: bool = false) -> void:
 		w = clampf(maxf(absf(hero_x - bx) + 7.0, (top + 0.7) / 0.83 * 16.0 / 9.0), CLOSE_UP, WIDE)
 		x = lerpf(hero_x, bx, 0.45)
 		if w > view_w:
-			fast = 5.5
-	view_w = w if snap else lerpf(view_w, w, 1.0 - exp(-delta * fast))
+			fast = 3.9
+	if snap:
+		view_w = w
+		_cam_v = Vector2.ZERO
+	else:
+		var q: Vector2 = _ease(view_w, _cam_v.x, w, fast * SOFT, delta)
+		view_w = q.x
+		_cam_v.x = q.y
 	zoom_t = clampf((WIDE - view_w) / (WIDE - CLOSE_UP), 0.0, 1.0)
 	var lim: float = maxf(0.85 * (10.5 - view_w * 0.5), 0.0)
-	cam_x = clampf(x if snap else lerpf(cam_x, x, 1.0 - exp(-delta * maxf(fast, 3.5))), -lim, lim)
+	x = clampf(x, -lim, lim)
+	if not snap:
+		var q: Vector2 = _ease(cam_x, _cam_v.y, x, maxf(fast, 3.5) * SOFT, delta)
+		x = q.x
+		_cam_v.y = q.y
+	cam_x = clampf(x, -lim, lim)
+
+
+## 从 at 往 to 走一格：慢慢起步、慢慢停，不过头。v 是这会儿走多快，k 越大越快。返回（走到哪，走多快）。
+static func _ease(at: float, v: float, to: float, k: float, delta: float) -> Vector2:
+	var off: float = at - to
+	var push: float = (v + k * off) * delta
+	var e: float = exp(-k * delta)
+	return Vector2(to + (off + push) * e, (v - k * push) * e)
 
 
 func layout_overlay() -> void:
@@ -401,6 +423,25 @@ func _drape(c: MeshInstance3D, root: float, edge: float, puff: float) -> void:
 	m.set_shader_parameter("wave", clock * 1.7)
 	m.set_shader_parameter("front", front_light)
 	m.set_shader_parameter("folds", 1.0 if curtain_edge_b <= -WING else 0.55)       # 两边各半幅的时候，褶子也只要一半
+	_cast_two(m)
+
+
+## 第三幕的白光从台口底下打上来：她和主角的影子放大了落在幕上，跟着他们打。
+func _cast_two(m: ShaderMaterial) -> void:
+	if front_light < 0.02 or foe.depth > 0.5 or player == null or hero.texture == null:
+		m.set_shader_parameter("cast", 0.0)
+		return
+	var size: Vector2 = get_viewport().get_visible_rect().size
+	var per: float = float(hero_meta["px_per_m"])
+	m.set_shader_parameter("cast", CAST)
+	m.set_shader_parameter("her_tex", crane_view.figure.texture())
+	m.set_shader_parameter("her_face", float(foe.facing))
+	m.set_shader_parameter("her_at", Vector4(_ppm / size.x, _ppm / size.y, cam.position.x, project(B(0, 0, 0)).y / size.y))
+	m.set_shader_parameter("man_tex", hero.texture)
+	m.set_shader_parameter("man_at", Vector4(hero_x, hero_z, per * float(player.actor.facing), per))
+	var cell: Rect2 = hero.region_rect if hero.visible and hero.modulate.a > 0.5 else Rect2()
+	m.set_shader_parameter("man_box", Vector4(cell.position.x, cell.position.y, cell.size.x, cell.size.y))
+	m.set_shader_parameter("man_foot", -hero.offset)
 
 
 ## 她吊在幕后头的时候，画面上从哪到哪被幕挡着（两幅，左右左右）；她在幕前头就是全 0。

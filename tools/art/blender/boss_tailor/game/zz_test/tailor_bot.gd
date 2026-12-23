@@ -106,7 +106,7 @@ func _physics_process(_d: float) -> void:
 	main.state_t = 20.0
 	if p.hp < _hp0:
 		var on: Dictionary = b.book._touching(8.0) if b.book != null else {}
-		var who: String = "%s-%s@%d" % [str(b.clip["name"]), _strike(b), int(b.tf)] if on.is_empty() else "台上 %s@%d" % [str(on["id"]).trim_prefix("caifeng-"), int(b.tf)]
+		var who: String = "%s-%s@%d" % [str(b.clip["name"]), _strike(b), int(b.tf)] if on.is_empty() else "台上 %s（第 %.1f 秒，她 %s@%d，影穿还要歇 %.2f 秒）" % [str(on["id"]).trim_prefix("caifeng-"), _t / 60.0, b.clip["name"], int(b.tf), p._dodge_cd]
 		_hurt[who] = int(_hurt.get(who, 0)) + 1
 		if kind not in ["fight", "show", "greedy"]:
 			p.hp = 3                         # 只数挨了几下，不让他死

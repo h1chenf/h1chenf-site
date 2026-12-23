@@ -185,6 +185,7 @@ CLIPS = {
     "mu1": dict(own=True),
     "pao1": dict(own=True),
     "ying1": dict(own=True),
+    "li3": dict(own=True),
     "jinjin3": dict(own=True),
     "zhi1": dict(own=True),
     "qun1": dict(own=True),

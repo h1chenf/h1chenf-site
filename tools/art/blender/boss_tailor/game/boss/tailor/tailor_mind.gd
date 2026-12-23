@@ -70,11 +70,15 @@ func step(rate: float) -> void:
 	var d: float = f.ahead()
 	if d < 0.0:
 		_behind += rate
-		if _behind >= _react:
+		if _behind >= _react and not (f.book != null and f.book.beckons()):      # 舞伴正冲过来，她先不回身砍，不然人一口气躲不开两下
 			_about(d)
 		return
 	_behind = 0.0
 	calm -= rate
+	if f.book != null and f.book.beckons():      # 要叫舞伴冲了：站定，先别出手
+		calm = maxf(calm, 6.0)
+		f.pace(T["stand"], 1.0)
+		return
 	_air = _air + rate if d < 2.4 and (f.ground_y - p.position.y) > 20.0 else 0.0
 	if _air > 6.0 and T.has("air") and _able(T["air"], d):
 		_start(str(T["air"]["m"]))
@@ -122,6 +126,8 @@ func link(stance: String) -> String:
 		return ""
 	var d: float = f.ahead()
 	left -= 1
+	if got == "hop" and f.book != null and f.book.lets_go():      # 往后跃开，让舞伴先上
+		return ""
 	if got == "hop":                             # 往后跃开，就是要扑回来
 		left = maxi(left, 1)
 		var back: String = f.book.wants(d) if f.book != null else ""

@@ -26,6 +26,7 @@ SAY = {
     "kai1": "开场　十五件裙子里，有一件是她", "li1": "行礼，像头一回见你",
     "xian1": "剪腰上那根线", "wu1": "搂着一件裙子跳，前后都是刃", "wu3": "把舞伴叫回来，接住",
     "mu1": "剪左腕", "pao1": "拽着白幕跑过台", "ying1": "影子剪　她在灯边合一下，幕上的影子就合在你身上",
+    "li3": "又忘了你　影子朝你行一礼，再把灯芯剪灭",
     "jinjin3": "剪最后一根　八音盒停了", "qun1": "群舞　裙子一排一排扫过来，再从头顶砸下来",
     "qun2": "踩着裙子上去，扎下来", "die1": "绊倒了，顺势扫一圈", "duan1": "断了线，又弹起来",
     "luo1": "落幕　把线系回手腕，头一回没有笑",
@@ -153,13 +154,13 @@ def main() -> None:
         return made[s]
 
     ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w0}x{h0}", "-r", "30", "-i", "-", "-i", wav,
-        "-c:v", "libx264", "-crf", os.environ.get("CRF", "20"), "-preset", "medium", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
+        "-c:v", "libx264", "-crf", os.environ.get("CRF", "20"), "-maxrate", "3200k", "-bufsize", "8000k", "-preset", "medium", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
         "-movflags", "+faststart", "-shortest", out], stdin=subprocess.PIPE)
     now, until, seen, last_clip = "", 0, set(), ""
     for t in frames:
         im = Image.open(f"{d}/{t:05d}.jpg").convert("RGB")
         clip, state, act = rows[t][1], rows[t][3], rows[t][4]
-        if clip != last_clip and clip in SAY:
+        if clip != last_clip and clip in SAY and not (clip == "ying1" and last_clip == "li3"):    # 灯芯剪灭以后她还停在那个姿势，不是又剪了一次影子
             now, until = SAY[clip], t + long(SAY[clip])
         if state in ("step", "act") and act not in seen:        # 这一幕头一回动起来
             seen.add(act)

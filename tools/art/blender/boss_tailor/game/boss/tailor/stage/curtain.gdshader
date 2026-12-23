@@ -21,6 +21,15 @@ uniform sampler2D shade_tex : filter_linear, repeat_disable;
 uniform float shade = 0.0;                // 有没有影子
 uniform vec4 shade_box = vec4(-1.0, -1.0, 1.0, 1.0);      // 剪影那张图从灯看过去是哪一块（左、下、右、上，离灯 1 米处的米数）
 uniform float shade_soft = 0.004;
+uniform sampler2D her_tex : filter_linear, repeat_disable;       // 白光从台口底下打上来，两个人的影子也落在幕上：她这一格的样子（整屏一张）
+uniform sampler2D man_tex : filter_linear, repeat_disable;       // 主角现在这张图
+uniform vec4 her_at = vec4(0.1, 0.1, 0.0, 0.8);                   // 画面上一米占几成宽、几成高，镜头对着哪，地面在第几成高
+uniform float her_face = 1.0;
+uniform vec4 man_at = vec4(0.0);                                  // 主角在哪、离地多高，图上一米几像素（左右带正负）、（上下）
+uniform vec4 man_box = vec4(0.0);                                 // 现在这一格是图上哪一块（像素）
+uniform vec2 man_foot = vec2(0.0);                                // 他的脚在这一块里的哪
+uniform float cast = 0.0;                                         // 影子多深，0 就是不投
+const vec3 FOOT = vec3(0.0, 0.15, 2.3);                          // 脚灯在哪：离人越近影子越大，这里是 1.65 倍
 
 varying vec3 wpos;
 varying vec3 wnor;
@@ -48,6 +57,26 @@ vec3 cloth(float u, float v, float ph, float am) {
 	x += puff * (1.0 - v) * (1.0 - v) * (0.35 + 0.65 * (1.0 - u));
 	y += (0.05 + 0.25 * abs(puff)) * (1.0 - v) * sin(u * 9.0 + wave);
 	return vec3(x, z, -y);
+}
+
+// 幕上这一点连到脚灯，穿过人站的那个面（z = 0）的哪儿，就看那儿有没有人。
+float cast_at(vec3 p) {
+	vec2 foot = vec2(her_at.z * 0.6, FOOT.y);                     // 脚灯跟着镜头挪一点，不然人到了边上影子就甩出幕外
+	vec2 q = foot + (p.xy - foot) * FOOT.z / max(FOOT.z - p.z, 0.1);
+	vec2 size = vec2(textureSize(man_tex, 0));
+	float a = 0.0;
+	for (int i = 0; i < 9; i++) {
+		float g = float(i) * 0.7854;
+		vec2 k = q + vec2(cos(g), sin(g)) * (i == 8 ? 0.0 : (i % 2 == 0 ? 0.07 : 0.035));
+		vec2 u = vec2(0.5 + (k.x - her_at.z) * her_at.x * her_face, her_at.w - k.y * her_at.y);
+		float b = u.x > 0.0 && u.x < 1.0 && u.y > 0.0 && u.y < 1.0 ? texture(her_tex, u).a : 0.0;
+		vec2 m = man_foot + (k - man_at.xy) * vec2(man_at.z, -man_at.w);
+		if (m.x > 0.0 && m.y > 0.0 && m.x < man_box.z && m.y < man_box.w) {
+			b = max(b, min(texture(man_tex, (man_box.xy + m) / size).r * 4.0, 1.0));        // 他的图是灰度，前四分之一是边上盖住了多少
+		}
+		a += b;
+	}
+	return smoothstep(0.08, 0.92, a / 9.0);
 }
 
 void vertex() {
@@ -88,7 +117,11 @@ void fragment() {
 		float e = length((on - vec2(spot.x + 0.35, 1.75)) * vec2(1.0, 0.80)) / max(spot.z * 1.25, 0.01);
 		s = spot.w * (1.0 - smoothstep(0.70, 1.10, e));
 	}
-	vec3 y = shoulder(white * ao * (light * (house + front) + vec3(0.95, 0.97, 1.0) * key * s * 0.55));
+	float beam = front;
+	if (cast > 0.0) {
+		beam *= 1.0 - cast * cast_at(wpos);
+	}
+	vec3 y = shoulder(white * ao * (light * (house + beam) + vec3(0.95, 0.97, 1.0) * key * s * 0.55));
 	if (lamp > 0.0) {
 		vec3 to = LAMP_AT - wpos;
 		float dl = length(to);
