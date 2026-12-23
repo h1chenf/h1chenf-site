@@ -4,8 +4,8 @@ render_mode cull_disabled, ambient_light_disabled, specular_disabled;
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D nrm : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform float sat = 0.42;
-uniform float bump = 0.12;            // 布纹凹凸和贴图细节都放轻，压平以后才不碎；要看原来的细节：bump 0.7、soft 0
-uniform float soft = 3.0;
+uniform float bump = 0.7;             // 布纹、衣褶的凹凸
+uniform float soft = -0.7;            // 贴图取得比该用的那级细一点；要试平涂（flat_look）就 bump 0.12、soft 1，压平以后才不碎
 uniform vec3 fill_col = vec3(0.60, 0.68, 0.82);
 uniform vec3 rim_col = vec3(0.86, 0.92, 1.0);
 uniform float amb = 0.34;
@@ -17,7 +17,7 @@ varying float ao;
 varying float tall;
 void vertex() { wn = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz; ao = COLOR.r; tall = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y; }
 void fragment() {
-	vec3 c = textureLod(tex, UV, soft).rgb;
+	vec3 c = texture(tex, UV, soft).rgb;
 	float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
 	c = mix(vec3(l), c, sat);
 	// 深衣服更深成墨，浅的（头发、皮肤、衬里）留着但压一档

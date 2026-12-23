@@ -78,6 +78,8 @@ def simulate(
 
 
 class Cloth:
+    SKULL = np.array([[0.010, 0, 0.100], [0.030, 0, 0.150]])      # 脑袋那颗球，从头这根骨头量起
+
     def __init__(self, rig):
         self.r = rig
         H = rig.H
@@ -174,6 +176,7 @@ class Cloth:
         hrset[hr] = True
         for c, (a_, b_, _, _, k) in enumerate(C):
             self.capm[:, c] = hrset if k == "H" else ~hrset
+        self.capm = np.column_stack([self.capm, hrset])      # 最后一个是脑袋：低头时头发翻过来，要搭在头上，别穿进去
         for k, sd in (("skL", "R"), ("skR", "L")):  # 这半边裙子的外侧两列不去碰另一条腿（免得卡在两腿中间）
             g = self.loc[k][:, :2].ravel()
             for c, (a_, *_) in enumerate(C):
@@ -187,13 +190,22 @@ class Cloth:
     def tgt(self, h, R):
         return h[self.par] + np.einsum("nij,nj->ni", R[self.par], self.rest - self.r.H[self.par])
 
-    def caps(self, h):
+    def caps(self, h, R):
         i = self.r.i
-        return np.array([[*h[i[a]], *h[i[b]], ra, rb] for a, b, ra, rb, _ in self.C])
+        k = i["head"]
+        skull = [*(h[k] + R[k] @ self.SKULL[0]), *(h[k] + R[k] @ self.SKULL[1]), 0.158, 0.158]
+        return np.array([[*h[i[a]], *h[i[b]], ra, rb] for a, b, ra, rb, _ in self.C] + [skull])
+
+    def fall(self, R):
+        """头发往原来的形状回多少。形状是站直时垂着的样子：头正着才照它来，头一低就松开，让它自己往下掉，不然会跟着头翻过去、朝天立着。"""
+        k = np.clip((R[self.r.i["head"]][2, 2] - 0.35) / 0.5, 0, 1)
+        s = self.stf.copy()
+        s[self.loc["hr"][1:]] *= k * k * (3 - 2 * k)
+        return s
 
     def step(self, h, R, nsub=8, iters=6, g=9.8, drag=1.1, dt=1 / 60):
         t = self.tgt(h, R)
-        c = self.caps(h)
+        c = self.caps(h, R)
         lv = R[self.r.i["hips"]] @ np.array([0, 1.0, 0])
         if self.p is None:
             self.p = t.copy()
@@ -201,7 +213,7 @@ class Cloth:
             self.t0 = t
             self.c0 = c
             self.lv0 = lv
-        stf = self.stf / (nsub / 4)
+        stf = self.fall(R) / (nsub / 4)
         self.p, self.q = simulate(
             self.p,
             self.q,

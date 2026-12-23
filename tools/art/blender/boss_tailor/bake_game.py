@@ -480,6 +480,7 @@ def reach():
 
 
 def mesh():
+    from comb_hair import comb
     from engine import Rig
     from export_godot import crease, vnorm
     from fast_simplification import simplify
@@ -536,7 +537,9 @@ def mesh():
     gz(GAME / "tailor_mesh.bin.gz", b)
     json.dump(T, open(GAME / "tailor_mesh.json", "w"))
     im = Image.open(DATA / "tex0.jpeg").convert("RGB").resize((2048, 2048), Image.LANCZOS)
-    im.save(GAME / "tailor_skin.png")
+    head = np.where(rig.wi[vid] == rig.names.index("head"), ww[vid], 0).sum(1) > 0.4
+    im = comb(np.asarray(im), (rig.P @ C.T)[vid], (N @ C.T)[vid], uv, idx, head)
+    Image.fromarray(im).save(GAME / "tailor_skin.png")
     Image.open(DATA / "tex2.png").convert("RGB").resize((2048, 2048), Image.LANCZOS).save(GAME / "tailor_bump.png")
     Image.open(DATA / "half_shear_tex.png").convert("RGB").save(GAME / "tailor_shear.png")
     print(

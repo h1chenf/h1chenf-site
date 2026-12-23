@@ -210,6 +210,12 @@ func _process(delta: float) -> void:
 				_burst(float(_fall["x"]), 0.03, 8, 1.6, false, 0.0, 0.6, 0.013)
 
 
+## 墨点落在台面上。镜头几乎贴着台面看，小的一滴压扁了不到半个像素，好多滴排在一起成了脚底下一道黑虚线：小的落地就没了，只留大块的。
+func _stain(x: float, w: float, d: float, a: float, life: float) -> void:
+	if w >= 0.12:
+		super._stain(x, w, maxf(d, 0.2), a, life)
+
+
 func _spawn(e: Dictionary) -> void:
 	match str(e["n"]):
 		"glint":
