@@ -67,11 +67,12 @@ def boulder(g, size):
         else: q.append(v)
     q = np.array(q); h = ConvexHull(q); V = q[h.vertices] * size; ix = np.full(len(q), -1); ix[h.vertices] = np.arange(len(h.vertices)); F = ix[h.simplices]; nrm = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); b = (nrm * V[F].mean(1)).sum(1) < 0; F[b] = F[b][:, ::-1]; return M().add(V, F)
 def rubble():
-    """滚在崖脚、拱门边上的大石块。位置照图上看得见的几块摆，其余随手撒。"""
+    """滚在崖脚、拱门边上的大石块。位置照图上看得见的几块摆，其余随手撒。返回 (崖脚的, 拱门边上的)。"""
     g = k.rng(23); m = M(); put = lambda x, y, z, s: m.put(boulder(g, A(*s) if np.ndim(s) else A(1, 1, 1) * s * g.uniform(.75, 1.15, 3)), k.move((x, y, z), 1.0, rz=g.random() * 6, rx=g.normal(0, .22), ry=g.normal(0, .22)), float(np.clip(1 + g.normal(0, .1), .75, 1.25)))
     for x, y, z, s in [(-52.6, -23.4, 22.0, 1.5), (-51.4, -21.6, 21.7, 1.1), (-54.6, -27.6, 22.0, 1.7), (-44.0, -12.0, 22.55, .55), (-42.4, -11.2, 22.5, .40), (-50.6, -19.0, 22.5, .7)]: put(x, y, z, s)
+    top, m = m, M()          # 拱门边上的几块跟着拱门一起剖
     for x, y, s in [(-15.2, -36.5, 1.15), (-20.5, -31.5, .9), (-9.0, -37.5, .8), (-24.0, -24.0, .9), (-32.6, -7.5, 1.0), (-36.8, 5.5, 1.3), (-38.6, 14.5, 1.0), (-26.8, 53, 1.5), (-33.5, 36.5, 1.2), (36.5, 6, 1.4), (37.5, 18, 1.2), (40.5, 30.5, 1.5), (46, 44, 1.6), (35.5, -5, 1.1), (50, 62, 1.9), (55, 90, 2.4), (-35, 97, 2.4), (-2, 113, 2.6)]: put(x, y, .3 * s, s)
-    return m
+    return m, top
 def spire(g, x, y, r, h, seed, lean=(.0, .0)):
     """断柱：几根石柱并着，断得一高一低，最高那根收成一个尖。"""
     m = M()
@@ -93,8 +94,8 @@ def chart(L, n=1024, reach=6.0):
     from PIL import Image
     x, y = np.meshgrid(MAP[0] + (np.arange(n) + .5) / n * MAP[2], MAP[1] + (np.arange(n) + .5) / n * MAP[2]); P = np.stack([x, y], -1); d = cKDTree(L).query(P.reshape(-1, 2), workers=-1)[0].reshape(n, n); d = np.where(inside(P, L), -d, d); Image.fromarray((np.clip(d / reach * .5 + .5, 0, 1) * 255 + .5).astype(np.uint8)[::-1]).save(f'{p.WORK}/tex/图_岸距.png')
 def build():
-    g = k.rng(31); s, L = shelf(); V, F, C = s.tris(); r = M().put(rubble()); sp = M().put(spire(g, 34.6, 30.5, 1.35, 8.6, 70, (.05, .02))).put(spire(g, 33.6, 9.0, 1.15, 5.0, 80, (.05, -.03))).put(spire(g, 38.0, 22.0, .8, 3.0, 90)); N = needle()
-    k.save(f'{p.WORK}/针.npz', {'针': (*N.tris(), None)}); k.save(f'{p.WORK}/岸.npz', {'岸_石格': (V, F, C, None), '岸_石块': (*r.tris(), None), '岸_断柱': (*sp.tris(), None), '岸_残塔': (*ruins().tris(), None)}); np.save(f'{p.WORK}/岸线.npy', L); chart(L); return V, F, L
+    g = k.rng(31); s, L = shelf(); V, F, C = s.tris(); low, top = rubble(); r = M().put(low); sp = M().put(spire(g, 34.6, 30.5, 1.35, 8.6, 70, (.05, .02))).put(spire(g, 33.6, 9.0, 1.15, 5.0, 80, (.05, -.03))).put(spire(g, 38.0, 22.0, .8, 3.0, 90)); N = needle()
+    k.save(f'{p.WORK}/针.npz', {'针': (*N.tris(), None)}); k.save(f'{p.WORK}/岸.npz', {'岸_石格': (V, F, C, None), '岸_石块': (*r.tris(), None), '岸_门边石': (*top.tris(), None), '岸_断柱': (*sp.tris(), None), '岸_残塔': (*ruins().tris(), None)}); np.save(f'{p.WORK}/岸线.npy', L); chart(L); return V, F, L
 
 
 if __name__ == '__main__': build()

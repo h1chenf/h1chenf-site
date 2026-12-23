@@ -8,8 +8,8 @@ from plan import A, at
 sys.path.insert(2, os.path.join(p.HERE, '..', 'needle_ring'))
 import rock, roots as r, walk as w
 from rock import crust
-GLOW = []          # 根缝里的光：(x, y, z, 强弱, 照多远)
-def glow(q, s=1.0, far=3.0): GLOW.append((*np.asarray(q, float), s, far))
+GLOW = []          # 根缝里的光：(x, y, z, 强弱, 照多远, 冷不冷)
+def glow(q, s=1.0, far=3.0, cold=0.0): GLOW.append((*np.asarray(q, float), s, far, cold))
 Y = p.DEEP
 
 
@@ -17,8 +17,8 @@ Y = p.DEEP
 SHELF = {          # 两边的崖台：崖面的轮廓（上头一圈、底下一圈），台面从崖沿平铺到后墙
     '左': dict(no=1, wide=1.5, cell=.15, tris=30000, inner=[(-36, 28.2), (-24, 28.2), (-18.6, 28.2), (-17.8, 28.0), (-17.4, 28.0)], curves=[
         (-17.0, [(-36, 21.6), (-29, 21.7), (-24, 21.9), (-19.8, 21.9), (-15.6, 21.9), (-14.2, 23.0), (-13.9, 25.0), (-14.4, 28.5)]),
-        (-4.0, [(-36, 21.9), (-29, 22.0), (-24, 22.1), (-20.0, 22.1), (-16.1, 22.1), (-14.8, 23.2), (-14.6, 25.2), (-15.2, 28.6)]),
-        (3.0, [(-36, 22.3), (-29, 22.4), (-24, 22.5), (-20.4, 22.5), (-17.2, 22.5), (-16.3, 23.4), (-16.1, 25.2), (-16.4, 28.6)]),
+        (-4.0, [(-36, 21.9), (-29, 22.0), (-24, 22.1), (-20.0, 22.1), (-17.3, 22.1), (-16.2, 23.2), (-16.0, 25.2), (-16.5, 28.6)]),
+        (3.0, [(-36, 22.3), (-29, 22.4), (-24, 22.5), (-20.4, 22.5), (-17.8, 22.5), (-17.0, 23.4), (-16.8, 25.2), (-17.1, 28.6)]),
         (9.0, [(-36, 22.7), (-29, 22.8), (-24, 22.8), (-20.8, 22.8), (-18.2, 22.8), (-17.2, 23.5), (-16.9, 25.2), (-17.0, 28.6)])]),
     '右': dict(no=2, wide=1.5, cell=.15, tris=34000, inner=[(16.0, 28.0), (16.4, 28.2), (18, 28.2), (24, 28.2), (36, 28.2)], curves=[
         (-17.0, [(12.0, 29.0), (12.9, 26.6), (14.0, 24.0), (15.4, 22.0), (18.0, 21.4), (24, 21.4), (30, 21.4), (36, 21.4)]),
@@ -49,10 +49,11 @@ def edge(wall, s):
     z = np.full(len(s), 5.5)
     for _ in range(4): X, _n = lookup(wall, s, z); z = p.walk(X[:, 0]) - .16
     return z
+LIP = {}          # 两边崖沿的线
 def shelves():
-    out = {}
+    out = {}; LIP.clear()
     for n, c in SHELF.items():
-        wall = rock.Wall(c['curves']); a = c['cell']; s = np.linspace(0, wall.long, int(wall.long / a) + 1); zt = edge(wall, s); m = int((zt.max() + 17) / a / 1.1); q = np.linspace(0, 1, m) ** .92; S = np.broadcast_to(s, (m, len(s))); Z = -17 + (zt + 17)[None] * q[:, None]; X, N = lookup(wall, S, Z); h = crust(S, Z, c['wide'], 700 + c['no']) * (1 - .55 * ss(-1.6, 0, Z - zt[None])); B = X + N * h[..., None]; E = B[-1]; I = k.spline(np.array(c['inner'], float), 60); u = np.r_[0, np.cumsum(np.linalg.norm(np.diff(I, axis=0), axis=1))]; v = np.linspace(0, 1, len(s)); C = np.stack([np.interp(v * u[-1], u, I[:, i]) for i in (0, 1)], -1)
+        wall = rock.Wall(c['curves']); a = c['cell']; s = np.linspace(0, wall.long, int(wall.long / a) + 1); zt = edge(wall, s); m = int((zt.max() + 17) / a / 1.1); q = np.linspace(0, 1, m) ** .92; S = np.broadcast_to(s, (m, len(s))); Z = -17 + (zt + 17)[None] * q[:, None]; X, N = lookup(wall, S, Z); h = crust(S, Z, c['wide'], 700 + c['no']) * (1 - .55 * ss(-1.6, 0, Z - zt[None])); B = X + N * h[..., None]; E = B[-1]; LIP[n] = np.c_[E, zt, s]; I = k.spline(np.array(c['inner'], float), 60); u = np.r_[0, np.cumsum(np.linalg.norm(np.diff(I, axis=0), axis=1))]; v = np.linspace(0, 1, len(s)); C = np.stack([np.interp(v * u[-1], u, I[:, i]) for i in (0, 1)], -1)
         # 台面：崖沿到后墙，走的那一条平一点，两边高低不平。走的一条另存一份，和旁边叠着一条边，减面以后不裂缝
         f = np.linspace(0, 1, 40)[1:, None, None] ** 1.15; T = E[None] + (C[None] - E[None]) * f; d = np.abs(T[..., 1] - p.lane(T[..., 0])); P = np.stack([T[..., 0], T[..., 1], 0 * d], -1); z = p.tread(T[..., 0]) * (1 - ss(1.15, 1.5, d)) + p.walk(T[..., 0]) * ss(1.15, 1.5, d); z = z + .035 * fbm(P * 1.9, 31, 3) + ss(.9, 2.6, d) * (.34 * np.clip(fbm(P * .62, 33, 3) + .1, -.35, 1) + .10 * rock.facet(T[..., 0], T[..., 1], .5, .5, 35)) - .10 * (1 - ss(0, .10, f[..., 0]))
         V = np.concatenate([np.concatenate([B, Z[..., None]], -1), np.concatenate([T, z[..., None]], -1)]); V, F, C_ = k.grid(V).tris(); q3 = V[F].mean(1); off = np.abs(q3[:, 1] - p.lane(q3[:, 0])); high = q3[:, 2] - p.walk(q3[:, 0]); lane = (off < 1.6) & (high > -.5); A1 = k.slim(V, F[lane], int(lane.sum() * .5), agg=2); A2 = k.slim(V - A(0, 0, .02), F[~((off < 1.3) & (high > -.3))], c['tris'] - int(lane.sum() * .5), agg=4); out['道_' + n] = (A1[0], A1[1], np.ones(len(A1[0]))); out['台_' + n] = (A2[0], A2[1], np.ones(len(A2[0])))
@@ -90,17 +91,18 @@ TOPV = np.array([(80, 104), *p.TOP, (1240, 108)], float); BOTV = np.array([(80, 
 def body(x):
     """桥身在 x 处的 (当中多高, 半厚)。"""
     u = p.W / 2 + x / Y * p.F; t, b = np.interp(u, *TOPV.T), np.interp(u, *BOTV.T); return p.CAM[2] - ((t + b) / 2 - p.HORIZON) / p.F * Y, np.maximum((b - t) / 2 / p.F * Y, .5)
-def taper(P, long=1.3, tip=.12):
-    """两头收细，免得露出切口。"""
-    s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; return tip + (1 - tip) * ss(0, long, np.minimum(s, s[-1] - s))
+def taper(P, long=1.6, tip=.10, right=None):
+    """两头收细，免得露出切口。right：右头收多长。"""
+    s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; return tip + (1 - tip) * np.minimum(ss(0, long, s), ss(0, right or long, s[-1] - s))
 def mains(m, g):
     for i, L in enumerate(MAIN):
-        e = L[-1]; L = [(L[0][0] - 34, L[0][1] + 10, L[0][2] * .8, L[0][3] + 1.0)] + L + [(e[0] + 26, (e[1] + 118) / 2, e[2] * .85, e[3] + .6), (e[0] + 62, 123, e[2] * .6, e[3] + 1.25)] if i != 4 else L; P, R = tr(L, .17); P = r.wander(P, .045, 60 + i, .55); r.limb(m, P, R * .90 * taper(P) * (1 + .13 * noise1(np.arange(len(P)) * .16 + i, 70 + i)), 80 + 7 * i, g, 16, 5, 1.0, .20, .5 * (-1) ** i)
+        e = L[-1]; L = [(L[0][0] - 34, L[0][1] + 10, L[0][2] * .8, L[0][3] + 1.0)] + L + [(e[0] + 26, (e[1] + 118) / 2, e[2] * .85, e[3] + .6), (e[0] + 62, 123, e[2] * .6, e[3] + 1.25)] if i != 4 else L; P, R = tr(L, .17); P = r.wander(P, .045, 60 + i, .55); r.limb(m, P, R * .90 * taper(P, 1.6, .10, 3.4) * (1 + .13 * noise1(np.arange(len(P)) * .16 + i, 70 + i)), 80 + 7 * i, g, 16, 6, 1.0, .24, .5 * (-1) ** i, .25, (.18, .46))
 def deck(m, g):
     """桥面：底下一层顺着长的粗股，上头斜着穿来穿去的细股；最高的地方正好是脚踩的高度。"""
-    x = np.arange(p.LEFT - 1.2, p.RIGHT + 2.6, .24); down = .8 * ss(p.LEFT - .1, p.LEFT - 1.2, x) + .8 * ss(p.RIGHT + 1.2, p.RIGHT + 2.6, x); lay = lambda o, R, top: r.put(m, np.c_[x, p.lane(x) + o, p.walk(x) + top - R - .07 * o * o - down], R, int(g.integers(1, 9999)), 9 if R.max() > .11 else 7, g.uniform(.9, 1.1), lump=.10, flute=.14, twist=.4)
+    x = np.arange(p.LEFT - 2.0, p.RIGHT + 2.6, .24); down = 1.5 * ss(p.LEFT - .1, p.LEFT - 2.0, x) + .8 * ss(p.RIGHT + 1.2, p.RIGHT + 2.6, x); lay = lambda o, R, top: r.put(m, np.c_[x, p.lane(x) + o, p.walk(x) + top - R - .07 * o * o - down], R * (.25 + .75 * ss(p.LEFT - 1.9, p.LEFT - .6, x)) * (.3 + .7 * ss(p.RIGHT + 2.6, p.RIGHT + .9, x)), int(g.integers(1, 9999)), 9 if R.max() > .11 else 7, g.uniform(.9, 1.1), lump=.10, flute=.14, twist=.4)
+    o = np.linspace(-1.15, 1.3, 18); xs = np.arange(p.LEFT - 1.0, p.RIGHT + 2.0, .17); X, O = np.meshgrid(xs, o); h = .5 * noise1((X + 30) / .55 + 3 * np.sin(O * 2.1), 141) + .5 * noise1((X + 30) / 1.7 + 7 * O, 142); Z = p.walk(X) - .055 - .09 * O * O + .032 * h - .8 * ss(p.LEFT - .1, p.LEFT - 1.0, X) - .5 * ss(p.RIGHT + 1.1, p.RIGHT + 2.0, X); q = k.grid(np.stack([X, p.lane(X) + O, Z], -1), (.90 + .10 * h).ravel()); q.uv = np.stack([X / r.GRAIN[0], O / r.GRAIN[1]], -1).reshape(-1, 2); m.put(q)
     for j, o in enumerate(np.linspace(-.95, 1.05, 9)): lay(o + .30 * noise1(x / 2.3 + 5 * j, 110 + j) + .08 * noise1(x / .7 + 5 * j, 111 + j), g.uniform(.12, .19) * (1 + .2 * noise1(x / .9 + 7 * j, 100 + j)), -.05 - .06 * np.clip(noise1(x / 1.3 + 3 * j, 120 + j), 0, 1))
-    for j in range(20): lay(np.clip(1.25 * np.sin(g.uniform(.16, .42) * x + g.uniform(0, 6.3)) + .22 * noise1(x / 1.1 + 3 * j, 150 + j), -1.12, 1.18), g.uniform(.045, .115) * (1 + .3 * noise1(x / .8 + 7 * j, 170 + j)), .025 + .045 * noise1(x / .9 + 3 * j, 190 + j))
+    for j in range(22): lay(np.clip(1.25 * np.sin(g.uniform(.16, .42) * x + g.uniform(0, 6.3)) + .22 * noise1(x / 1.1 + 3 * j, 150 + j), -1.12, 1.18), .072 * np.exp(g.normal(0, .48)) * (1 + .35 * noise1(x / .8 + 7 * j, 170 + j)), .022 + .040 * noise1(x / .9 + 3 * j, 190 + j))
 def inside(m, g):
     """桥身里头填的：一股股顺着桥慢慢绕，把大根之间的缝填满。"""
     x = np.arange(p.LEFT - .9, p.RIGHT + 1.9, .29); zc, h = body(x); s = x - x[0]
@@ -113,17 +115,18 @@ def net(m, g):
 LOOPS = [[(196, 146, 7, .9), (212, 142, 7, 1.0), (223, 152, 7, 1.0), (227, 168, 7, 1.0), (238, 182, 7, .9)], [(238, 184, 8, .9), (256, 188, 8, 1.1), (270, 203, 8, 1.1), (286, 226, 8, .9)], [(362, 264, 8, .9), (380, 258, 8, 1.1), (396, 263, 8, 1.1), (410, 280, 8, .8)], [(426, 282, 8, .8), (445, 272, 8, 1.1), (463, 275, 8, 1.1), (484, 296, 8, .8)], [(508, 304, 9, .8), (522, 292, 9, 1.0), (545, 283, 9, 1.1), (568, 286, 9, 1.1), (590, 302, 9, .8)], [(556, 304, 11, .7), (580, 282, 11, 1.0), (608, 264, 11, 1.1), (628, 260, 11, 1.1), (650, 272, 11, 1.1), (680, 276, 11, 1.1), (706, 264, 11, 1.1), (735, 256, 11, 1.1), (756, 262, 11, 1.0), (776, 276, 11, .7)], [(728, 280, 11, .7), (752, 262, 11, .9), (785, 241, 11, 1.1), (825, 231, 11, 1.1), (872, 234, 11, 1.1), (905, 236, 11, .7)],
          [(452, 346, 9, -.9), (468, 372, 9, -1.1), (493, 387, 9, -1.1), (520, 383, 9, -1.1), (541, 366, 9, -1.0), (552, 350, 9, -.8)], [(486, 380, 5, -1.1), (500, 370, 5, -.9), (516, 366, 5, -.7), (530, 352, 5, -.6)], [(878, 326, 9, -.9), (908, 342, 9, -1.1), (936, 348, 9, -1.1), (962, 334, 9, -1.0), (978, 312, 9, -.8)], [(1034, 244, 9, -.9), (1066, 262, 9, -1.1), (1094, 252, 9, -1.1), (1108, 232, 9, -.9)], [(655, 384, 7, -1.0), (672, 372, 7, -.7), (695, 368, 7, -.6), (716, 378, 7, -.9)], [(560, 356, 8, -.8), (590, 362, 8, -1.0), (620, 372, 8, -1.0), (648, 370, 8, -.8)]]
 def loops(m, g):
-    for i, L in enumerate(LOOPS): P, R = tr([(u, v, wd, d) for u, v, wd, d in L], .09); r.limb(m, r.wander(P, .05, 505 + i, .35), R * .95 * taper(P, .5, .3) * (1 + .22 * noise1(np.arange(len(P)) * .2 + i, 500 + i)), 510 + 7 * i, g, 9, 2, 1.0, .14, .4, .14)
+    for i, L in enumerate(LOOPS): P, R = tr([(u, v, wd, d) for u, v, wd, d in L], .09); r.limb(m, r.wander(P, .05, 505 + i, .35), R * .95 * taper(P, .5, .3) * (1 + .22 * noise1(np.arange(len(P)) * .2 + i, 500 + i)), 510 + 7 * i, g, 9, 4, 1.0, .22, .5, .10, (.26, .52))
 
 
 # ---------- 两头竖着上去的几大把 ----------
 def bundles(m, g):
     U = lambda *K: r.bend([at(u, v, Y + d) for u, v, d in K], 60); wide = lambda *w_: np.interp(np.linspace(0, 1, 60), np.linspace(0, 1, len(w_)), w_)
     r.rope(m, U((168, 150, .7), (128, 112, 1.2), (100, 78, 1.7), (80, 30, 2.0), (72, -50, 2.2), (60, -190, 2.4)), wide(.34, .46, .62, .70, .74, .8), 40, .058, 600, g, 6, .04, .8, .45, .21, vary=.6); r.rope(m, U((150, 176, .5), (110, 132, 1.3), (84, 100, 2.0), (52, 60, 2.6), (30, -40, 2.9), (10, -190, 3.0)), wide(.22, .32, .5, .6, .7, .8), 26, .055, 640, g, 6, .035, .8, .5, .21, vary=.6)
-    r.rope(m, U((900, 262, 1.0), (948, 200, 1.7), (985, 150, 2.2), (1012, 108, 2.5), (1034, 50, 2.7), (1046, -20, 2.8), (1060, -190, 3.0)), wide(.18, .3, .42, .55, .62, .66, .8), 36, .056, 680, g, 6, .035, .8, .45, .21, vary=.6)
-    r.rope(m, U((960, 236, .5), (1030, 178, 1.0), (1078, 128, 1.5), (1108, 78, 1.8), (1124, 20, 2.0), (1130, -60, 2.1), (1130, -200, 2.4)), wide(.3, .5, .60, .62, .66, .72, .9), 52, .062, 720, g, 6, .035, .8, .42, .21, vary=.62)
-    r.rope(m, U((1100, 168, .3), (1150, 120, .8), (1182, 78, 1.3), (1170, 40, 1.8), (1152, -10, 2.1), (1150, -80, 2.3), (1150, -200, 2.5)), wide(.4, .55, .55, .5, .55, .6, .8), 42, .062, 760, g, 6, .035, .8, .42, .21, vary=.62)
-    r.rope(m, U((1210, 118, 1.2), (1262, 92, 1.9), (1262, 60, 2.6), (1240, 10, 3.0), (1236, -60, 3.2), (1230, -200, 3.4)), wide(.2, .4, .5, .55, .6, .8), 28, .054, 800, g, 6, .035, .8, .45, .21, vary=.6)
+    # 右边那一大片：左半边铺到桥面上，右半边顺着崖台散开
+    K = [[(1040, -190, 3.1), (1040, -60, 3.0), (1036, 0, 2.9), (1030, 50, 2.7), (995, 104, 2.3), (958, 150, 1.8), (925, 205, 1.3), (890, 238, 1.0)], [(1072, -190, 2.8), (1072, -60, 2.7), (1068, 0, 2.6), (1064, 55, 2.4), (1040, 112, 2.0), (1000, 158, 1.5), (950, 204, 1.1), (905, 231, .8)], [(1100, -190, 2.5), (1100, -60, 2.4), (1096, 0, 2.2), (1098, 58, 2.0), (1072, 122, 1.6), (1026, 160, 1.2), (975, 194, .8), (930, 220, .4)], [(1136, -190, 2.3), (1134, -60, 2.1), (1132, 0, 1.9), (1146, 58, 1.6), (1138, 108, 1.2), (1095, 141, .9), (1040, 168, .5), (985, 196, .1)], [(1162, -190, 2.3), (1160, -60, 2.1), (1160, 0, 2.0), (1176, 50, 1.7), (1184, 92, 1.3), (1162, 120, 1.0), (1120, 137, .6), (1066, 160, .1)],
+         [(1182, -190, 2.4), (1182, -60, 2.2), (1182, 0, 2.1), (1198, 48, 1.8), (1220, 84, 1.5), (1228, 106, 1.1), (1206, 118, .8), (1160, 130, .3)], [(1204, -190, 2.6), (1204, -60, 2.4), (1206, 0, 2.3), (1218, 46, 2.0), (1246, 80, 1.7), (1280, 98, 1.3), (1320, 104, 1.0), (1372, 108, .7)], [(1244, -190, 3.0), (1244, -60, 2.9), (1246, 0, 2.8), (1260, 50, 2.6), (1288, 84, 2.2), (1322, 98, 1.9), (1366, 102, 1.7), (1426, 102, 1.5)]]
+    def low(P, R): d = np.abs(P[:, 1] - p.lane(P[:, 0])); fl = p.walk(P[:, 0]); on = P[:, 0] > p.RIGHT; z = np.where(d < 1.0, np.minimum(P[:, 2], fl + .035 + 2.2 * np.maximum(d - .62, 0) - .6 * R), P[:, 2]); P[:, 2] = np.where(on | (d < 1.3), np.maximum(z, fl - .02 + .3 * R - .25 * (~on)), z); return P
+    K = [[at(u, v, Y + d) for u, v, d in c] for c in K]; r.fan(m, K, 62, .056, 680, g, 7, 1.15, .55, .24, 74, 1.0, 1.6, low, big=13, thick=2.9); r.fan(m, [np.array(c) + A(0, .48, 0) for c in K], 30, .048, 3600, g, 6, 1.3, .4, .12, 60, .80, 1.6, low)
     # 顺着崖台爬开的几根
     for i, L in enumerate([[(1160, 118, .9), (1210, 104, 1.0), (1268, 94, 1.0), (1330, 88, 1.1), (1400, 90, 1.2)], [(1150, 96, 1.2), (1190, 100, 1.4), (1236, 98, 1.6), (1290, 104, 1.8), (1360, 100, 1.9)], [(1180, 128, -.3), (1230, 117, -.7), (1290, 110, -1.0), (1370, 106, -1.0)]]):
         P = r.bend([at(u, v, Y + d) for u, v, d in L], 46); q = np.linspace(0, 1, 46); fl = p.walk(P[:, 0]) + .02; P[:, 2] = np.where(P[:, 0] > p.RIGHT, np.maximum(np.minimum(P[:, 2], fl + .9 * (1 - ss(p.RIGHT, p.RIGHT + 2.5, P[:, 0]))), fl), P[:, 2]); r.put(m, r.wander(P, .06, 840 + i, .8), .10 * (1 - .8 * q), 850 + i, 8, 1.0, lump=.1, flute=.12); r.fringe(m, P[6:], A(0, -.4, .1) if i % 2 else A(0, .5, .1), 14, .9, .03, 860 + 20 * i, g, 5, .5, 1.2, floor=float(p.walk(20)) + .01)
@@ -139,8 +142,8 @@ def ice(m, g):
 
 # ---------- 右边崖上一层层淌下去的蜡 ----------
 FALL = np.array([(200, 1066, 1212), (330, 1060, 1210), (460, 1086, 1206), (560, 1100, 1200), (680, 1108, 1196), (800, 1112, 1196)], float)          # 图上的 (v, 左边 u, 右边 u)
-def flow(z0, z1, L, R, seed, **q):
-    """右边崖上的一片蜡瀑布。L、R：高 → 图上的左右边。"""
+def flow(m, z0, z1, L, R, seed, **q):
+    """右边崖上的一片蜡瀑布，悬空的棱放进 m。L、R：高 → 图上的左右边。"""
     wall = rock.Wall(SHELF['右']['curves']); skin = r.face(wall, 0.0); rough = lambda t, z: crust(t, z, SHELF['右']['wide'], 702); tt = np.linspace(0, 8, 120)
     def edge_(U):
         def f(z):
@@ -148,23 +151,30 @@ def flow(z0, z1, L, R, seed, **q):
             for h in np.atleast_1d(z): x = skin(tt, 0 * tt + h); u = p.px(x)[:, 0]; v = p.HORIZON + (p.CAM[2] - h) * p.F / 24.4; out.append(np.interp(np.interp(v, *U), np.maximum.accumulate(u), tt))
             return np.array(out)
         return f
-    return r.cascade(skin, edge_(L), edge_(R), z0, z1, seed, k.rng(seed), rough, **q)
-def falls():
-    a = flow(4.3, -15.5, FALL[:, [0, 1]].T, FALL[:, [0, 2]].T, 2001); b = flow(-4.2, -14.0, (np.array([420., 520, 660]), np.array([1016., 1008, 1012])), (np.array([420., 520, 660]), np.array([1062., 1060, 1050])), 2002, wide=(.12, .24), seg=(1.6, 4.5), thick=.16); X, F, C = a; Y_, G, D = b; return np.vstack([X, Y_]), np.vstack([F, G + len(X)]), np.vstack([C, D])
+    return r.flowstone(m, skin, edge_(L), edge_(R), z0, z1, seed, k.rng(seed), rough, **q)
+def falls(m):
+    a = flow(m, 4.4, -15.5, FALL[:, [0, 1]].T, FALL[:, [0, 2]].T, 2001); b = flow(m, -4.2, -14.0, (np.array([420., 520, 660]), np.array([1012., 1002, 1010])), (np.array([420., 520, 660]), np.array([1064., 1066, 1052])), 2002, wide=(.35, .7), long=(1.6, 4.5), gap=(1.4, 2.6), thick=.24, hang=.25, ends=1.6); X, F, C = a; Y_, G, D = b; return np.vstack([X, Y_]), np.vstack([F, G + len(X)]), np.vstack([C, D])
 def drops(m, g):
-    """蜡瀑布前头挂空的几根，和照亮它的光。"""
+    """蜡瀑布前头从桥底下直接挂下来的几根，右边崖沿上往右越来越短的一排，和照亮它们的光。"""
     skin = r.face(rock.Wall(SHELF['右']['curves']), .30, lambda t, z: crust(t, z, SHELF['右']['wide'], 702))
-    for i in range(34): t = g.uniform(2.6, 6.0); z = float(g.choice([2.6, 1.2, -.8, -3.0, -5.6])) + g.normal(0, .35); q = skin(np.array([t]), np.array([z]))[0]; r.icicle(m, q, g.uniform(.6, 1.9), g.uniform(.05, .10), 2060 + i, 7)
-    for t, z, s in ((3.2, 1.9, 1.5), (4.4, 1.2, 1.1), (3.8, 2.9, 1.4), (4.6, -2.2, .4), (4.4, -5.2, .3)): q = skin(np.array([t]), np.array([z]))[0]; glow(q + A(-.62, -.78, 0) * .5, s, 3.2)
+    for i in range(26): t = g.uniform(2.7, 5.6); z = float(g.choice([3.4, 2.6, 1.4])) + g.normal(0, .35); q = skin(np.array([t]), np.array([z]))[0]; r.icicle(m, q, g.uniform(.7, 2.6), g.uniform(.05, .11), 2060 + i, 7)
+    E = LIP['右']; e = E[(E[:, 0] > 14.6) & (E[:, 1] < 24.6)]; e = e[np.argsort(e[:, 0])]
+    for i in range(46): f = g.random() ** 1.6; q = np.array([np.interp(f * (len(e) - 1) * .62, np.arange(len(e)), e[:, j]) for j in range(3)]); r.icicle(m, q + A(0, .05, .06), g.uniform(.35, 1.0) * (2.2 - 1.8 * f), g.uniform(.04, .085), 2160 + i, 6)
+    q = e[:int(len(e) * .62)]; r.rope(m, q[:, :3] + A(0, .04, -.01), .09, 6, .050, 2200, g, 6, .5, .7, .5, vary=.5, tail=4.5, head=.5)          # 崖沿上淌着的一道，蜡棱从它底下挂出来
+    skin = r.face(rock.Wall(SHELF['右']['curves']), .05, lambda t, z: crust(t, z, SHELF['右']['wide'], 702)); top = lambda t: float(np.interp(t, LIP['右'][:, 3], LIP['右'][:, 2]))
+    for i in range(34): t = g.uniform(3.4, 7.9); r.crawl(m, skin, t, top(t) - .04, 5.3 - g.uniform(.5, 2.6) * (1.15 - .6 * (t > 7)), g.uniform(.018, .048), 2240 + i, g, 5, .16, .8, 1, True, .0, sprout=.04)
+    for t, z, s in ((3.1, 2.4, 1.3), (3.9, 2.9, 1.5), (4.5, 1.9, 1.0), (3.5, .9, .8)): q = skin(np.array([t]), np.array([z]))[0]; glow(q + A(-.62, -.78, 0) * .55, s, 4.2)
+    for z, s in ((1.2, 2.2), (-2.2, 2.8), (-6.2, 2.6), (-10.2, 2.2)): glow(skin(np.array([3.6]), np.array([z]))[0] + A(-1.7, -2.1, 0), s * 1.3, 9.0, 1.0)          # 裂谷里漫下来的冷光，照蜡瀑布的肩膀
 def curtain(m, g):
     """右头拱门前那一帘根：人从它后头钻过去；左头拱门边上也挂几股。"""
     G = GATES['右']; b = A(*G['mid'], G['z'])
-    for i in range(3): x = 25.4 + 1.2 * i; r.rope(m, r.bend([(x + .5, 22.9 - .2 * i, 5.4), (x + .2, 22.8, 6.6), (x - .1, 22.9, 9.0), (x - .5, 23.3, 12), (x - 1.0, 24.2, 17), (x - 1.2, 25, 21)], 70), np.interp(np.linspace(0, 1, 70), [0, .1, .4, 1], [.42, .30, .36, .7]), 11, .075, 2500 + 30 * i, g, 7, .06, .8, .6)
+    for i, (x, y) in enumerate(((23.6, 26.3), (25.9, 26.1), (27.9, 23.0))):
+        P = r.bend([(x + .9, y - .1, 5.72), (x + .45, y, 5.95), (x + .15, y, 6.7), (x - .1, y + .1, 9.0), (x - .5, y + .4, 12), (x - 1.0, y + .9, 17), (x - 1.2, y + 1.6, 21)], 70); r.rope(m, P, np.interp(np.linspace(0, 1, 70), [0, .06, .14, .4, 1], [.55, .42, .30, .36, .7]), 16, .064, 2500 + 30 * i, g, 7, .06, .8, .6, vary=.5, head=.8); r.fringe(m, P[2:7], A(.3, -.5 if i == 2 else -.8, 0), 12, .9, .032, 2560 + 20 * i, g, 5, .8, .6, floor=5.72)
     for i in range(26): x = g.uniform(19.5, 27.5); z = g.uniform(9.6, 11.0); r.icicle(m, A(x, g.uniform(26.0, 27.0), 12.5), 12.5 - z, g.uniform(.05, .10), 2620 + i, 7)
     skin = r.face(rock.Wall(BACK['右后']['curves']), .12, lambda t, z: crust(t, z, BACK['右后']['wide'], 804))
-    for i, (t, wd, c) in enumerate(((33.6, 1.2, 30), (38.6, 1.4, 34), (43.6, 1.1, 26))): r.veil(m, skin, t, wd, c, 18, 5.6, .085, 2700 + 60 * i, g, 6, .32, .3, 1.0, 1); q = skin(np.array([t]), np.array([8.0]))[0]; glow(q + A(0, -.55, 0), (.8, .7, .35)[i], 2.6)
+    for i, (t, wd, c) in enumerate(((33.6, 1.2, 30), (38.6, 1.4, 34), (43.6, 1.1, 26))): r.veil(m, skin, t, wd, c, 18, 5.6, .085, 2700 + 60 * i, g, 5, .40, .3, 1.0, 1); q = skin(np.array([t]), np.array([8.0]))[0]; glow(q + A(0, -.55, 0), (.8, .7, .35)[i], 2.6)
     skin = r.face(rock.Wall(BACK['左后']['curves']), .12, lambda t, z: crust(t, z, BACK['左后']['wide'], 803))
-    for i, (t, wd, c) in enumerate(((11.6, 1.0, 24), (17.0, 1.2, 28))): r.veil(m, skin, t, wd, c, 18, 7.6, .08, 2900 + 60 * i, g, 6, .32, .3, 1.0, 1); q = skin(np.array([t]), np.array([10.0]))[0]; glow(q + A(0, -.45, 0), .9, 2.6)
+    for i, (t, wd, c) in enumerate(((11.6, 1.0, 24), (17.0, 1.2, 28))): r.veil(m, skin, t, wd, c, 18, 7.6, .08, 2900 + 60 * i, g, 5, .40, .3, 1.0, 1); q = skin(np.array([t]), np.array([10.0]))[0]; glow(q + A(0, -.45, 0), .9, 2.6)
     for n in ('左', '右'): G = GATES[n]; b = A(*G['mid'], G['z']); glow(b + A(*(G['N'] * -1.6), 1.4), 3.0, 6.0)
 
 
@@ -173,8 +183,8 @@ def core():
     x = np.arange(p.LEFT - .6, p.RIGHT + 1.2, .2); zc, h = body(x); m = r.Strands(); r.put(m, np.c_[x, p.lane(x) + .10, zc - .10 * h], h * .60 * (1 + .16 * noise1(x / .8, 77)) * taper(np.c_[x, zc, 0 * x], 1.6, .05), 78, 18, .9, lump=.12, flute=.25, twist=.2); return m.tris()
 def lights():
     for u, v, s in ((100, 140, 1.0), (152, 156, 1.0), (150, 228, 1.3), (240, 255, 1.0), (344, 318, .9), (376, 308, .8), (380, 362, 1.4), (496, 324, .9), (570, 354, .9), (602, 362, 1.1), (706, 356, 1.1), (742, 334, .8), (820, 292, .7), (826, 340, .8), (880, 312, .7), (952, 268, 1.1), (1010, 236, 1.0), (1024, 262, .8), (1080, 206, .6)): x = at(u, v, Y)[0]; h = float(body(np.array([x]))[1][0]); glow(at(u, v, Y - .60 * h - .20), s, 2.2)
-    for u, v, s in ((152, 246, 1.0), (355, 366, 1.8), (386, 372, 1.6), (574, 388, .8), (612, 394, .8), (744, 384, .8), (790, 388, 1.3), (815, 388, 1.0), (846, 366, .6), (888, 336, .6), (966, 326, 1.2), (990, 318, 1.2), (1036, 282, .8), (1120, 236, 1.0)): glow(at(u, v, Y - 1.25), s, 2.6)          # 照蜡棱的根
-    for u, v, d, s in ((1160, 48, 1.4, 1.8), (1150, 14, 1.6, 1.6), (1232, 44, 2.4, 1.5), (1024, 108, 1.9, 1.2), (1046, 100, 2.0, 1.0), (1112, 262, -.4, 1.8), (1140, 250, -.4, 1.8), (66, 60, 1.2, .8), (86, 92, 1.4, .8)): glow(at(u, v, Y + d), s, 3.2)
+    for u, v, s in ((152, 246, 1.0), (355, 366, 1.8), (386, 372, 1.6), (574, 388, .8), (612, 394, .8), (744, 384, .8), (790, 388, 1.3), (815, 388, 1.0), (846, 366, .6), (888, 336, .6), (966, 326, 1.2), (990, 318, 1.2), (1036, 282, .8), (1120, 236, 1.0)): glow(at(u, v - 5, Y - 1.35), s * .72, 3.6)          # 照蜡棱的根
+    for u, v, d, s in ((1160, 48, 1.4, 1.8), (1150, 14, 1.6, 1.6), (1232, 44, 2.4, 1.5), (1024, 112, 2.5, .8), (1050, 96, 2.7, .8), (1112, 262, -.4, 1.8), (1140, 250, -.4, 1.8), (66, 60, 1.2, .8), (86, 92, 1.4, .8)): glow(at(u, v, Y + d), s, 3.2)
 
 
 def build():
@@ -182,8 +192,11 @@ def build():
     for n, c in {**BACK, **ENDS, **FAR}.items(): o['崖_' + n] = wallsheet(n, c)
     say('崖')
     for n, G in GATES.items(): b = A(*G['mid'], G['z']); o['门_' + n] = w.gate(b, G['T'], G['N'], G['half'], G['spring'], G['crown'], frame=.34, seed=9 + (n == '右')).tris(); o['洞_' + n] = w.tube(b, G['T'], G['N'], G['half'] + .04, G['spring'], G['crown'] + .08, [(-.02, 0, 0, 1), (1.5, 0, 0, 1), (3.2, -.3, 0, .95), (6, -1.4, 0, .9)], 33)
-    for n, f in (('根_主', mains), ('根_面', deck), ('根_芯外', inside), ('根_网', net), ('根_圈', loops), ('根_把', bundles), ('棱', ice), ('棱_挂', drops), ('根_帘', curtain)): m = r.Strands(); f(m, k.rng(sum(map(ord, n)))); o[n] = m.tris(); say(n + ' ' + str(len(o[n][1])))
-    o['棱_崖'] = falls(); say('蜡瀑布 ' + str(len(o['棱_崖'][1]))); o['芯'] = core(); lights(); k.save(f'{p.WORK}/桥.npz', {n: (*v[:3], None) for n, v in o.items()}); np.save(f'{p.WORK}/灯.npy', np.array(GLOW)); print({n: len(v[1]) for n, v in o.items()}, '共', sum(len(v[1]) for v in o.values()), '光', len(GLOW))
+    for n, f in (('根_主', mains), ('根_面', deck), ('根_芯外', inside), ('根_网', net), ('根_圈', loops), ('根_把', bundles), ('棱', ice), ('棱_挂', drops), ('根_帘', curtain)):
+        m = r.Strands(); f(m, k.rng(sum(map(ord, n))))
+        if n == '棱_挂': o['棱_崖'] = falls(m); say('蜡瀑布 ' + str(len(o['棱_崖'][1])))
+        o[n] = m.tris(); say(n + ' ' + str(len(o[n][1])))
+    o['芯'] = core(); lights(); k.save(f'{p.WORK}/桥.npz', {n: (*v[:3], None) for n, v in o.items()}); np.save(f'{p.WORK}/灯.npy', np.array(GLOW)); print({n: len(v[1]) for n, v in o.items()}, '共', sum(len(v[1]) for v in o.values()), '光', len(GLOW))
 
 
 if __name__ == '__main__': build()

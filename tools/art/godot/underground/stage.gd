@@ -130,7 +130,7 @@ func _flames(L: Array) -> void:
 	for i in L.size():
 		var f: Array = L[i]
 		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * f[3]), Vector3(f[0], f[1], f[2])))
-		mm.set_instance_custom_data(i, Color(fmod(i * 0.618, 1.0), f[3], f[4] if f.size() > 4 else 1.0, 0))
+		mm.set_instance_custom_data(i, Color(fmod(i * 0.618, 1.0), f[3], f[4] if f.size() > 4 else 0.0, 0))
 	var n := MultiMeshInstance3D.new()
 	n.name = "火苗"
 	n.multimesh = mm

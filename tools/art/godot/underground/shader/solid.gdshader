@@ -27,6 +27,9 @@ uniform float cuttable = 0.0; // 1：挡在镜头和人当中的时候剖开
 uniform vec4 cut = vec4(0.0); // 人站在哪、剖开几成
 uniform vec2 cut_dir = vec2(0.0, -1.0); // 镜头朝哪（俯视）
 uniform float cut_deep = 0.9; // 连脚底下多深一起剖掉
+uniform float cut_back = 5.0; // 剖到人身后几米；负的：离人还有几米就不剖了
+uniform float cut_gate = 0.0; // 路边的拱门剖开几成
+uniform float gate = 0.0; // 1：听 cut_gate 的，不听 cut 的
 uniform float water = -1000.0; // 水面多高：画倒影的时候，水底下的不画
 varying vec3 world;
 varying vec3 facing;
@@ -47,9 +50,10 @@ void fragment() {
 	if (eye.y < water && world.y < water) {
 		discard;
 	}
-	if (cuttable * cut.w > 0.0 && world.y > cut.y - cut_deep) {
-		float near = 5.0 - dot(world.xz - cut.xz, cut_dir);
-		if (near > 0.0 && fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))) < cut.w * min(near * 3.0, 1.0) * 1.02) {
+	float open = mix(cut.w, cut_gate, gate) * cuttable;
+	if (open > 0.0 && world.y > cut.y - cut_deep) {
+		float near = cut_back - dot(world.xz - cut.xz, cut_dir);
+		if (near > 0.0 && fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))) < open * min(near * 3.0, 1.0) * 1.02) {
 			discard;
 		}
 	}

@@ -216,20 +216,20 @@ def iron_gate(o, T, N):
 
 
 def build():
-    g = k.rng(11); o = dict(地=[], 缝=[], 石=[], 柱=[], 铁=[], 蜡=[], 火=[], 洞=[]); way = lambda t: (WAY(t[0]), t[1], t[2])
+    g = k.rng(11); o = dict(地=[], 缝=[], 石=[], 柱=[], 铁=[], 蜡=[], 火=[], 洞=[], 门石=[], 门地=[], 门铁=[], 门洞=[], 门蜡=[]); way = lambda t: (WAY(t[0]), t[1], t[2])
     o['地'].append(way(paving(g, 0.0, p.LONG))); o['地'].append(way(risers(g))); [o['缝'].append(way(bed(a, b).tris())) for a, b in ((0, p.STAIR[0]), p.STAIR, (p.STAIR[1], p.LONG))]
     for e in (1, -1):
         for a, b in spans(e): o['石'].append(way(edge(g, e, a, b))); o['石'].append(way(rail(g, e, a, b).tris()))
     s = np.arange(OPEN[0], OPEN[1] + .2, .6); q = sweep(np.array(EAVE[1:]) * [-1, 1] * [.9, 1], s).tris(); o['石'].append(way(q))          # 平台底下那段桥底
     for s, e in CANDLES:
-        t, h = torch(g); r = g.random() * 6; [o[n].append(((lambda V: (WAY(np.c_[V[:, 0] * math.cos(r) * (n != '石') + V[:, 0] * (n == '石') - V[:, 1] * math.sin(r) * (n != '石') + s, V[:, 0] * math.sin(r) * (n != '石') + V[:, 1] * (math.cos(r) if n != '石' else 1) + 1.27 * e, V[:, 2]])))(m.arrays()[0] if n != '火' else m.arrays()[0] + [0, 0, h]), m.tris()[1], m.tris()[2])) for n, m in t.items()]; FIRES.append((*p.at(s, 1.27 * e, h + .10), 1.0))
+        t, h = torch(g); r = g.random() * 6; [o[n].append(((lambda V: (WAY(np.c_[V[:, 0] * math.cos(r) * (n != '石') + V[:, 0] * (n == '石') - V[:, 1] * math.sin(r) * (n != '石') + s, V[:, 0] * math.sin(r) * (n != '石') + V[:, 1] * (math.cos(r) if n != '石' else 1) + 1.27 * e, V[:, 2]])))(m.arrays()[0] if n != '火' else m.arrays()[0] + [0, 0, h]), m.tris()[1], m.tris()[2])) for n, m in t.items()]; FIRES.append((*p.at(s, 1.27 * e, h + .10), 1.0, 0.0))
     for i, (s, e) in enumerate(PILLARS): o['柱'].append(pillar(g, s, e, 60 + 7 * i).tris())
     t, E = terrace(g); [o[n].extend(v) for n, v in t.items()]
-    base = A(*p.ARCH_MID, p.FLOOR); H = p.ARCH; o['石'].append(gate(base, p.ARCH_T, p.ARCH_N, H['half'], H['spring'], H['crown']).tris()); o['地'].append(inner_stair(base, p.ARCH_T, p.ARCH_N).tris()); o['铁'].append(iron_gate(base, p.ARCH_T, p.ARCH_N).tris()); o['洞'].append(tube(base, p.ARCH_T, p.ARCH_N, H['half'] + .06, H['spring'], H['crown'] + .1, [(-.02, 0, 0, 1), (1.0, 0, 0, 1.0), (2.0, .05, .5, .96), (3.2, .15, 1.2, .90), (4.6, .45, 2.0, .84), (6.0, 1.0, 2.8, .80), (7.4, 1.9, 3.4, .76), (8.6, 3.2, 3.8, .74)], 21))
+    base = A(*p.ARCH_MID, p.FLOOR); H = p.ARCH; o['门石'].append(gate(base, p.ARCH_T, p.ARCH_N, H['half'], H['spring'], H['crown']).tris()); o['门地'].append(inner_stair(base, p.ARCH_T, p.ARCH_N).tris()); o['门铁'].append(iron_gate(base, p.ARCH_T, p.ARCH_N).tris()); o['门洞'].append(tube(base, p.ARCH_T, p.ARCH_N, H['half'] + .06, H['spring'], H['crown'] + .1, [(-.02, 0, 0, 1), (1.0, 0, 0, 1.0), (2.0, .05, .5, .96), (3.2, .15, 1.2, .90), (4.6, .45, 2.0, .84), (6.0, 1.0, 2.8, .80), (7.4, 1.9, 3.4, .76), (8.6, 3.2, 3.8, .74)], 21))
     # 平台和拱门边上的几支：位置从图上量
     for x, y, h in [(-41.4, -23.0, .92), (-46.5, -20.2, .92), (-49.0, -19.0, .92), (-45.4, -14.6, .02), (-43.2, -12.2, .02), (-48.9, -19.2, .02), (-44.4, -17.0, .02)]: ground_candle(g, o, A(x, y, p.FLOOR + h))
     f = lambda x, y, z: A(*(p.ARCH_MID + p.ARCH_T * x + p.ARCH_N * y), p.FLOOR + z)
-    for x, y, z in [(-1.30, -1.1, .20), (1.42, -1.5, .42), (-1.22, -2.9, 1.2), (1.35, -3.4, 1.6), (-1.0, -5.0, 2.4), (1.5, -5.6, 2.8)]: ground_candle(g, o, f(x, y, z), 1.2)
+    for x, y, z in [(-1.30, -1.1, .20), (1.42, -1.5, .42), (-1.22, -2.9, 1.2), (1.35, -3.4, 1.6), (-1.0, -5.0, 2.4), (1.5, -5.6, 2.8)]: ground_candle(g, o, f(x, y, z), 1.2, '门蜡')
     a = A(-60.6, 37.0, p._C[0, 2]); o['石'].append(gate(a, A(0, -1), A(1, 0), 1.75, 3.1, 4.6, frame=.5, seed=9).tris()); o['洞'].append(tube(a, A(0, -1), A(1, 0), 1.8, 3.1, 4.7, [(-.02, 0, 0, 1), (1.5, 0, 0, 1), (3.5, .2, 0, .95), (6, .9, 0, .9)], 33))          # 开头的小门洞
     out = {}
     for n, L in o.items():
@@ -237,11 +237,11 @@ def build():
         for v, f, q in L: V.append(np.asarray(v, float)); F.append(np.asarray(f, int) + c); C.append(np.broadcast_to(q, (len(v),))); c += len(v)
         out['路_' + n] = (np.vstack(V), np.vstack(F), np.concatenate(C), None)
     np.save(f'{p.WORK}/烛.npy', np.array(FIRES)); return out
-def ground_candle(g, o, at, big=1.0):
+def ground_candle(g, o, at, big=1.0, wax='蜡'):
     """直接立在石头上的蜡烛，底下一摊蜡。"""
     h = g.uniform(.16, .34) * big; w = k.lathe([(.20, 0), (.17, .018), (.09, .035), (.070, h * .6), (.074, h), (.05, h + .01), (0, h - .01)], 9, g.random()); f = k.lathe([(0, 0), (.020, .018), (.036, .06), (.036, .10), (.022, .17), (.008, .235), (0, .27)], 7)
-    for n, m, z in (('蜡', w, 0), ('火', f, h + .01)): V, F, C = m.tris(); o[n].append((V * (big, big, 1 if n == '蜡' else big) + at + [0, 0, z], F, C))
-    FIRES.append((*(at + [0, 0, h + .12]), .8 * big))
+    for n, m, z in (('蜡', w, 0), ('火', f, h + .01)): V, F, C = m.tris(); o[wax if n == '蜡' else n].append((V * (big, big, 1 if n == '蜡' else big) + at + [0, 0, z], F, C))
+    FIRES.append((*(at + [0, 0, h + .12]), .8 * big, float(wax != '蜡')))          # 最后一个：是不是拱门里头的，跟着拱门一起剖
 
 
 if __name__ == '__main__': k.save(f'{p.WORK}/路.npz', build()); print(len(FIRES), '朵火')

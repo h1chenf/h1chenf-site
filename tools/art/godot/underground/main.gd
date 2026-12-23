@@ -264,6 +264,9 @@ func _follow(dir: float) -> void:
 		var d := _on(look, went)
 		stage.set_all("cut", Vector4(f.x, f.y, f.z, c))
 		stage.set_all("cut_dir", Vector2(d.x, d.z).normalized())
+		if way.has("cut_gate"):            # 路边的拱门另算：等它出了画面再放回来
+			var g: float = lerpf(way["cut_gate"][int(x)], way["cut_gate"][int(x) + 1], x - int(x)) * k
+			stage.set_all("cut_gate", c if _arg("--cut") else g)
 	_place()
 	if dir != 0.0:
 		(hero.material_override as ShaderMaterial).set_shader_parameter("flip", 0.0 if dir > 0.0 else 1.0)

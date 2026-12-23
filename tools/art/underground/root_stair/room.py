@@ -8,13 +8,13 @@ STAGE = os.environ.get('STAGE', os.path.join(p.HERE, '..', '..', 'godot', 'under
 COLD, WARM = A(.95, .985, 1.07), A(1.06, 1.0, .89)
 KEY = k.unit(A(.42, -.42, .86))          # 主光：从镜头右后上方照下来，冷的
 SHEEN = tuple(float(x) for x in pack.turn(KEY))
-ROCK = dict(shader='solid', tex='纹_岩', body=(.021, .0218, .024), pale=(.13, .134, .146), tile=2.7, wide=8.7, bump=1.05, bump_wide=1.5, shine=.7, gloss=17.0, wear=1.0, sheen=SHEEN + (.28,))
+ROCK = dict(shader='solid', tex='纹_岩', gain=1.0, body=(.021, .0218, .024), pale=(.13, .134, .146), tile=2.7, wide=8.7, bump=1.05, bump_wide=1.5, shine=.7, gloss=17.0, wear=1.0, sheen=SHEEN + (.28,))
 MATS = {
     '岩': ROCK,
     '岩剖': dict(ROCK, cuttable=1.0, cut_deep=20.0),
-    '阶': dict(shader='solid', tex='纹_岩', body=(.040, .0415, .045), pale=(.21, .215, .23), tile=1.7, wide=4.9, bump=1.5, bump_wide=1.2, shine=1.0, gloss=30.0, wear=.9, sheen=SHEEN + (1.1,)),
+    '阶': dict(shader='solid', tex='纹_岩', gain=1.0, body=(.040, .0415, .045), pale=(.21, .215, .23), tile=1.7, wide=4.9, bump=1.5, bump_wide=1.2, shine=1.0, gloss=30.0, wear=.9, sheen=SHEEN + (1.1,)),
     '蜡': dict(shader='solid', tex='纹_蜡', along='纹_根', grain=.13, body=(.60, .575, .515), pale=(.74, .72, .66), tile=.62, wide=2.3, bump=.75, bump_wide=.65, shine=.7, gloss=85.0, soft=.20, even=.15, wear=1.3, limb=.62, gain=.92, self=(1.5, 1.34, 1.04), sheen=SHEEN + (2.0,)),
-    '门': dict(shader='solid', tex='纹_砌石', body=(.05, .05, .052), pale=(.17, .17, .175), tile=1.4, wide=6.0, bump=1.2, bump_wide=.8, shine=.8, gloss=24.0, wear=.8),
+    '门': dict(shader='solid', tex='纹_砌石', gain=1.0, body=(.05, .05, .052), pale=(.17, .17, .175), tile=1.4, wide=6.0, bump=1.2, bump_wide=.8, shine=.8, gloss=24.0, wear=.8),
 }
 MATS['地'] = dict(MATS['阶'], body=(.030, .031, .0335), pale=(.13, .134, .145), shine=.6, sheen=SHEEN + (.55,))
 MATS['蜡剖'] = dict(MATS['蜡'], cuttable=1.0, cut_deep=20.0)
@@ -42,7 +42,7 @@ def about():
     """材质、雾、镜头、路。"""
     s = np.arange(p.FROM, p.TO + .01, .5); foot = p.bend(s, 0 * s); foot[:, 2] = p.tread(s); from scipy.interpolate import PchipInterpolator; E_ = PchipInterpolator(p.EYES[:, 0], p.EYES[:, 1:])(s); a, b = np.radians(E_[:, 3]), np.radians(E_[:, 4]); v = np.stack([np.cos(a) * np.cos(b), np.sin(a) * np.cos(b), -np.sin(b)], -1); shift = (0, (p.HORIZON - p.H / 2) / p.W)
     puffs = [((-1.2, 30, 5.5), (15, 9), (.030, .035, .042), .60, (.6, .4)), ((6.2, 26, 1.0), (15, 9), (.034, .040, .048), .70, (.6, .4)), ((6.0, 31, 9.5), (13, 13), (.030, .036, .043), .55, (.5, .5)), ((3.6, 17.5, -2.6), (16, 5), (.026, .031, .037), .75, (.7, .3)), ((12.5, 33.2, 6.4), (12, 5), (.040, .046, .054), .55, (.6, .3)), ((2.0, 36.5, 7.4), (20, 5), (.040, .046, .054), .55, (.9, .3)), ((-6.6, 33.6, 7.6), (7, 5), (.036, .042, .049), .5, (.4, .3))]
-    return dict(mats=MATS, void=(.006, .0072, .009), flames=[], flame=dict(wide=1.0, glow=.1, tall=.3), fog=dict(low=(.050, .059, .070), high=(.034, .040, .048), band=(-4, 16), far=(11, 22), top=.96), mats_walk={'蜡远': dict(gain=1.35), '蜡远剖': dict(gain=1.35)}, fog_walk=dict(low=(.074, .085, .098), high=(.058, .067, .078), band=(0, 20), far=(9.2, 4.6)),
+    return dict(mats=MATS, void=(.006, .0072, .009), flames=[], flame=dict(wide=1.0, glow=.1, tall=.3), fog=dict(low=(.050, .059, .070), high=(.034, .040, .048), band=(-4, 16), far=(11, 22), top=.96), mats_walk={'岩': dict(gain=1.25), '岩剖': dict(gain=1.25), '阶': dict(gain=1.5), '门': dict(gain=1.4), '蜡远': dict(gain=1.35), '蜡远剖': dict(gain=1.35)}, fog_walk=dict(low=(.078, .090, .104), high=(.066, .076, .088), band=(0, 20), far=(8.8, 4.2)),
                 cams={'图': dict(hero=False, **pack.lens(p.CAM, A(1, 0, 0), A(0, 0, -1), A(0, 1, 0), p.F, (p.W, p.H)), shift=shift)}, way=dict(step=.5, foot=pack.turn(foot).round(4).tolist(), eye=pack.turn(E_[:, :3]).round(4).tolist(), look=pack.turn(v).round(5).tolist(), lens=p.F / p.W, shift=shift, cut=np.clip(E_[:, 5], 0, 1).round(3).tolist()),
                 clouds=[dict(at=pack.turn(A(*q)).tolist(), size=z, mat=dict(puff='纹_雾', col=c, thick=t_, rag=.6, scale=sc, drift=(.002, .001), upright=1.0)) for q, z, c, t_, sc in puffs])
 LAMP = .52

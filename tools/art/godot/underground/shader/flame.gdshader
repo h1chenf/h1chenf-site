@@ -10,6 +10,7 @@ uniform float glow = 0.13; // 光晕多亮
 uniform float body = 1.0; // 火苗本身多亮
 uniform float tall = 0.27; // 火苗多高
 uniform float clock = -1.0; // 录像时自己给时间
+uniform float cut_gate = 0.0; // 拱门剖开的时候，门里头的火苗也不画
 varying vec3 world;
 varying float seed;
 varying float far;
@@ -17,7 +18,7 @@ varying float big;
 
 void vertex() {
 	seed = INSTANCE_CUSTOM.x * 40.0;
-	big = max(INSTANCE_CUSTOM.y, 0.05);
+	big = max(INSTANCE_CUSTOM.y, 0.05) * (1.0 - INSTANCE_CUSTOM.z * cut_gate);
 	vec3 at = MODEL_MATRIX[3].xyz + vec3(0.0, tall * 0.42 * big, 0.0);
 	vec3 to = CAMERA_POSITION_WORLD - at;
 	far = length(to);

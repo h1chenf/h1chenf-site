@@ -136,3 +136,42 @@ def cascade(skin, t0, t1, z0, z1, seed, g, rough, step=(.065, .10), wide=(.11, .
         k_ = group[i]; top.setdefault(k_, z0 + g.uniform(0, 2.0) - np.cumsum(np.r_[0, seg[0] + g.exponential((seg[1] - seg[0]) * .45, m - 1)])); mem = np.nonzero(group == k_)[0]; c = (i - mem.mean()) / max(len(mem), 1); cut[i] = top[k_] - .80 * c * c * len(mem) * .5 + g.normal(0, .24, m)
     d = cut[j] - Z[..., None]; i = (d > 0).sum(-1) - 1; i = np.clip(i, 0, m - 2); hi = np.take_along_axis(cut[j], i[..., None], -1)[..., 0]; lo = np.take_along_axis(cut[j], i[..., None] + 1, -1)[..., 0]; u = np.clip((hi - Z) / np.maximum(hi - lo, .2), 0, 1); f = 1.0 - .80 * ss(.10, 1.0, u); ridge = np.sqrt(np.clip(1 - (x / f) ** 2, 0, 1)) * w * .5 * f; under = np.sqrt(np.clip(1 - x * x, 0, 1)) * w * .17; H = .05 + np.maximum(ridge * 1.05 + thick * ss(-.01, .16, u) * (1 - u) ** 1.1 * (.55 + .45 * np.sqrt(np.clip(1 - x * x, 0, 1))), under) + .05 * fbm(q(.8, 1.6), seed + 2, 3); side = np.minimum(T - t0(z)[:, None], t1(z)[:, None] - T) + .22 * fbm(q(.6, 1.3), seed + 3, 2); B = rough(T, Z); B = gaussian_filter(maximum_filter(B, (int(.5 / step[1]), int(.5 / step[0]))), (.35 / step[1], .30 / step[0])); H = (H + B) * ss(-.1, .45, side) - .5 * ss(.12, -.2, side); P = skin(T, Z); N = unit(gaussian_filter(np.cross(np.gradient(P, axis=1), np.gradient(P, axis=0)), (4, 6, 0))); N = N * np.sign(-N[..., 1].mean()); V = P + N * H[..., None]; V[..., 2] -= .10 * thick * u
     M_ = k.grid(V[::-1], (np.clip(.78 + 1.2 * (H - B - .12), .60, 1.12))[::-1].ravel()); X, F, C = M_.tris(); uv = np.stack([-Z[::-1] / GRAIN[0], U[::-1] / GRAIN[1]], -1).reshape(-1, 2); keep = (side[::-1].ravel()[F] > -.10).any(1); return X, F[keep], np.c_[C, uv]
+
+
+# ---------- 一大片铺开的根 ----------
+def fan(m, K, count, r, seed, g, n=7, mix=.55, vary=.6, depth=.22, rows=70, tone=1.0, tail=1.4, fix=None, out=(0, -1, 0), big=0, thick=3.0):
+    """几条引导线当中铺满一片根，互相穿插着往外散。K：[每条引导线的控制点]，从左到右、点数一样多；big：里头有几根是粗的，粗几倍（thick）；mix：左右串几条线；depth：前后错开多少米；fix(点, 半径) → 点：收尾前再挪一下（贴着地、别挡路）。"""
+    K = np.stack([bend(np.asarray(c, float), rows) for c in K]); u = np.linspace(0, 1, rows); o = unit(np.asarray(out, float)); order = np.r_[(np.arange(big) + .5) / max(big, 1) * count, g.permutation(count)]
+    for i in range(count + big):
+        fat = i < big; back = g.random() * (.5 if fat else 1); mx = mix * (.55 if fat else 1); w = (order[i] + (0 if fat else g.random())) / count * (len(K) - 1) + mx * noise1(u * 2.6 + 9.1 * i, seed + i) + .35 * mx * noise1(u * 8 + 5.3 * i, seed + 140 + i); w = np.clip(w, 0, len(K) - 1.001); j = w.astype(int); f = w - j; f = f * f * (3 - 2 * f); a = np.arange(rows); P = K[j, a] * (1 - f)[:, None] + K[j + 1, a] * f[:, None]
+        P = P + o * (depth * (1 - 2 * back + .5 * noise1(u * 3 + 3.7 * i, seed + 280 + i)))[:, None]; q = r * (thick * g.uniform(.7, 1.35) if fat else float(np.clip(np.exp(g.normal(0, vary)), .35, 2.4))) * (1 + .20 * noise1(u * 9 + i, seed + 420 + i)); P = wander(P, .09 if fat else .07, seed + 560 + i, 1.1 if fat else .6); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; q = q * np.clip((s[-1] - s) / (tail * (2.2 if fat else g.uniform(.5, 1.6))), .08, 1) ** .7
+        if fix is not None: P = fix(P, q)
+        if fat: limb(m, P, q, seed + 700 + i, g, 11, 4, tone * g.uniform(.94, 1.08), .22, .4, .22, (.24, .46))
+        else: put(m, P, q, seed + 700 + i, n + (q.max() > 1.5 * r) * 2, tone * g.uniform(.84, 1.10) * (1.04 - .22 * back), lump=.15, flute=.14)
+
+
+# ---------- 贴着崖面冻住的蜡：一层圆肩膀底下一排长短不一的棱 ----------
+def flowstone(m, skin, t0, t1, z0, z1, seed, g, rough, step=(.05, .07), wide=(.6, 1.5), long=(2.4, 5.4), gap=(1.9, 3.0), thick=.46, hang=.45, ends=0.0):
+    """一层层淌下来冻住的蜡，整张皮。每一层是几个挨着的圆肩膀，肩膀上一粒粒小鼓包，从鼓包上往下拖出粗细长短不一的棱，搭在下一层肩膀上；有几根悬空挂出来。m：悬空的棱放哪；ends：上下两头参差几米。参数同 cascade：t0、t1 是左右边，rough 是石头自己鼓多少。返回 (点, 面, 深浅三列)。"""
+    from scipy.ndimage import gaussian_filter, maximum_filter
+    z = np.arange(z0, z1, -step[1]); a, b = float(np.min(t0(z))) - .3, float(np.max(t1(z))) + .3; t = np.arange(a, b, step[0]); T, Z = np.meshgrid(t, z); q = lambda u, v: np.stack([T / u, Z / v, 0 * T], -1); U = T + .035 * fbm(q(.9, 3.0), seed, 2) + .012 * fbm(q(.25, .9), seed + 1, 2); H = np.full(T.shape, .03) + .03 * fbm(q(.35, 2.2), seed + 2, 3); tips = []
+    zt = z0 + .3
+    while zt > z1 - .5:          # 一层
+        lo, hi = float(np.interp(-zt, -z, t0(z))), float(np.interp(-zt, -z, t1(z))); c = lo + g.uniform(-.1, .35)
+        while c < hi:
+            W = g.uniform(*wide); L = g.uniform(*long); A_ = thick * g.uniform(.65, 1.15) * (W / wide[1]) ** .5; mid = c + W / 2; top = zt + g.normal(0, .42); s = (t > c - .3) & (t < c + W + .3); s = slice(*np.r_[np.nonzero(s)[0][[0, -1]], 0][:2]) if s.any() else slice(0, 0); u_, z_ = U[:, s], Z[:, s]
+            x = (u_ - mid) / (W / 2); d = top - .30 * W * np.abs(x) ** 2.4 - z_; h = A_ * (1 - (1 - np.clip(d / (.60 * W), 0, 1)) ** 2) * np.clip(1 - np.abs(x) ** 3, 0, 1) * (1 - .80 * ss(.30 * W, .30 * W + 1.1, d)) * (1 - ss(L * .6, L * .9, d)); body_ = h
+            n_ = max(3, int(W / g.uniform(.17, .26))); e = np.cumsum(np.exp(g.normal(0, .42, n_))); e = np.r_[0, e] / e[-1]
+            for i in range(n_):          # 一粒圆头，底下拖一根棱，越往下越细
+                w_ = (e[i + 1] - e[i]) * W * 1.25; ci = c + (e[i] + e[i + 1]) / 2 * W; xi = (ci - mid) / (W / 2); li = L * g.uniform(.35, 1.0) * (1 - .30 * abs(xi)); up = top - .30 * W * abs(xi) ** 2.4 - .55 * W * g.random() ** 1.4; v = (up - z_) / li; f = np.interp(np.clip((up - z_) / w_, 0, 9), [0, .55, 1.3, 9], [1, 1, .74, .74]) * (1 - .82 * np.clip(v, 0, 1) ** 1.2); y = (u_ - ci) / (w_ / 2 * f); ball = np.clip((up - z_) / (.75 * w_), 0, 1); r_ = np.sqrt(np.clip(1 - y * y, 0, 1)) * (1 - (1 - ball) ** 2) * w_ * .85 * f * (v < 1) * (v > 0); h = np.maximum(h, body_ + r_)
+                hk = up - .30 * li
+                if g.random() < hang and li > .8 and hk > z1 + .3 and float(t0(np.array([hk]))[0]) + .2 < ci < float(t1(np.array([hk]))[0]) - .2: tips.append((ci, hk, li * g.uniform(.75, 1.15), w_ * g.uniform(.24, .36), A_))
+            H[:, s] = np.maximum(H[:, s], h); c += W * g.uniform(.72, .95)
+        zt -= g.uniform(*gap)
+    H = gaussian_filter(H, (.9, .6)); side = np.minimum(T - t0(z)[:, None], t1(z)[:, None] - T) + .30 * fbm(q(.5, 1.1), seed + 3, 3)
+    if ends: w_ = ends * (.5 + 1.1 * fbm(q(.45, 9.0), seed + 4, 3)); side = np.minimum(side, .5 * np.minimum(z0 - Z - w_, Z - z1 - 1.6 * w_))          # 上下两头参差不齐地没进石头里，别像挂了块板
+    B = rough(T, Z); B = gaussian_filter(maximum_filter(B, (int(.5 / step[1]), int(.5 / step[0]))), (.35 / step[1], .30 / step[0])); G = (H + B) * ss(-.1, .40, side) - .5 * ss(.12, -.2, side); P = skin(T, Z); N = unit(gaussian_filter(np.cross(np.gradient(P, axis=1), np.gradient(P, axis=0)), (4, 6, 0))); N = N * np.sign(-N[..., 1].mean()); V = P + N * G[..., None]
+    from scipy.interpolate import RegularGridInterpolator as RI
+    I = RI((-z, t), G + .04, bounds_error=False, fill_value=None); J = RI((-z, t), np.concatenate([P, N], -1), bounds_error=False, fill_value=None)
+    for i, (c, h, L, r_, A_) in enumerate(tips): k_ = J([(-h, c)])[0]; at = k_[:3] + k_[3:] * float(I([(-h, c)])[0]); icicle(m, at + A(0, 0, .12), L, r_, seed + 500 + i, 7, g.uniform(.9, 1.06))
+    M_ = k.grid(V[::-1], (np.clip(.80 + .8 * (H - .10), .66, 1.14))[::-1].ravel()); X, F, C = M_.tris(); uv = np.stack([-Z[::-1] / GRAIN[0], U[::-1] / GRAIN[1]], -1).reshape(-1, 2); keep = (side[::-1].ravel()[F] > -.10).any(1); return X, F[keep], np.c_[C, uv]
