@@ -99,7 +99,13 @@ SONG1=… SONG2=… $PYTHON film_show.py 录像目录 出片.mp4 从 到      # 
   - 打转的时候 `swR` / `swL` 写身子转过去多少度，刃在她身上看就是不动的；`at(…, turn=)` 会一起写好。头先看着人不动，转到头了再甩过来。
   - 踩着线滑、人偶原地转，脚用 `Feet.ride()`，不迈步。
 - `Move.silk = 1`：衣摆是丝绸，下半截随它飘，转起来张开；旧招还是 0，和以前一格不差（只有离地的招会变一点：腾空的腿折到底时膝盖朝向改对了）。
-- `./try.sh pian 目录 yang -5.7 0 1598 1`：单独拍这一段。主角不出场，镜头跟着她；台上十四件裙子陪她转、陪她停、陪她屈膝，场灯跟着她抬手亮起来（都在 `game/zz_test/tailor_test.gd` 的 `_company()`，还没写进场记）。四个进程各拍一段，四核约十五分钟；再配上曲子 1 从第 7 小节（16.0 秒）起的那一截。
+- `./try.sh pian 目录 yang -5.7 0 1598 1`：单独拍这一段。主角不出场，镜头跟着她；台上十四件裙子陪她转、陪她停、陪她屈膝，场灯跟着她抬手亮起来（都在 `game/zz_test/tailor_test.gd` 的 `_company()`，还没写进场记）。四个进程各拍一段（都拍进同一个目录就行，接头逐格连得上），四核约二十分钟。拼成片子：
+
+```bash
+ffmpeg -framerate 60 -start_number 4 -i 目录/%05d.jpg -ss 16.067 -t 26.583 -i $SONG1 \
+  -vf "fade=t=in:st=0:d=0.4,fade=t=out:st=25.5:d=1.05,format=yuv420p" -af "afade=t=in:st=0:d=0.25,afade=t=out:st=22.2:d=4.3" \
+  -c:v libx264 -crf 17 -c:a aac -b:a 192k -movflags +faststart 样片.mp4      # 曲子从第 7 小节起：圆舞一起步，主旋律正好进来
+```
 
 ## 她怎么打
 
