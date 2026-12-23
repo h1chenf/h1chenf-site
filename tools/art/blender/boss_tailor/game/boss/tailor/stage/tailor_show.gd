@@ -15,6 +15,7 @@ const GOLD: Color = Color(1.0, 0.86, 0.44)
 const RED: Color = Color(0.88, 0.34, 0.30)
 const WIND: float = 34.0                     # 裙子冲过来之前亮多久
 const RUSH: float = 0.33                     # 冲过来一格走多少米
+const LET_GO: float = 40.0                   # 提着它走的那段动作（zhi1），第几格往下劈、放它出去
 const SKIRT: float = 1.25                    # 裙摆扫到多高
 const HALF: float = 0.58                     # 裙摆半宽
 const LAMP_X: float = -6.28
@@ -716,7 +717,7 @@ func _hang() -> void:
 ##   hold 她搂着（画在她那边）→ wait 在人的另一边转着 → wind 亮起来 → rush 冲过去 → wait …；knock 被架开弹回去；called 她叫它回来；held 她托着；home 回老地方
 
 func _take(n: String) -> void:
-	mate = {"n": n, "mode": "hold", "t": 0.0, "x": foe.shown_x(), "no": 0, "rest": 0.0, "side": 1.0, "dir": 1.0, "len": 0.0}
+	mate = {"n": n, "mode": "hold", "t": 0.0, "x": foe.shown_x(), "no": 0, "rest": 0.0, "side": 1.0, "dir": 1.0, "len": 0.0, "lead": -1.0}
 	_goal.erase(n)
 	room.gowns[n].visible = false
 	echoes = 0
@@ -731,6 +732,8 @@ func _mate_step(r: float) -> void:
 	var g: Node3D = room.gowns[mate["n"]]
 	mate["t"] = float(mate["t"]) + r
 	mate["rest"] = maxf(float(mate["rest"]) - r, 0.0)
+	if float(mate["lead"]) >= 0.0:
+		mate["lead"] = float(mate["lead"]) + r * (LET_GO / WIND if mate["mode"] == "wind" else 1.0)
 	var u: float = mate["t"]
 	var hx: float = hero_x()
 	g.glow = 0.0
@@ -760,6 +763,7 @@ func _mate_step(r: float) -> void:
 			# 她一串打完、退开的那一下，它从背后冲过来；冲完她再接着打
 			if foe.state == "step" and float(mate["rest"]) <= 0.0 and absf(g.at.x - want) < 0.9 and absf(want - hx) > 1.8 and not foe.player.is_dead():
 				_mode("wind")
+				mate["lead"] = 0.0
 				mate["no"] = _no + 1
 				_no += 1
 				mate["dir"] = -side
@@ -897,6 +901,14 @@ func lends() -> bool:
 
 func lent(i: int) -> String:
 	return "AC"[i] if foe.clip["name"] == "qun2" else "C"
+
+
+## 裙子自己冲过来的那会儿，她提着它走：演到 zhi1 的第几格，没在提就是 -1。只给画面用，判定还当她站着。
+func leading() -> float:
+	if mate.is_empty() or foe.state != "step" or float(foe.clip.get("pace", 0.0)) != 0.0:
+		return -1.0
+	var f: float = mate["lead"]
+	return f if f < float(foe.Data.J["clips"]["zhi1"]["n"]) - 1.0 else -1.0
 
 
 ## 这一格台上会伤人的框（裙子、影子）。

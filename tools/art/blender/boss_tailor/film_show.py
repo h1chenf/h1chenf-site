@@ -2,7 +2,7 @@
 
     film_show.py 录像目录 出片.mp4 从第几格 到第几格 [要存的剧照格号,…]
 
-录像目录是 `try.sh lu 目录 从 到 show 1 种子 mu18 kai 2` 录的（分几段一起录也行）。她自己的声音不放（用户说先不用出）。
+录像目录是 `try.sh lu 目录 从 到 show 1 种子 mu14-25-20-20 xin kai hd` 录的（隔一格录一张；分几段一起录也行）。她自己的声音不放（用户说先不用出）。
 环境变量：TAILOR_DATA（字体 LXGWWenKai-Regular.ttf）、PLAY（游戏副本，拿 feel/sfx 里的打击声）、
           SONG1、SONG2（两首主题曲，都放慢到一分钟 90 拍；project-files art-tools/boss-tailor/试打短片_12-22/合成工具/ 里有）。
 
@@ -31,6 +31,11 @@ SAY = {
     "luo1": "落幕　把线系回手腕，头一回没有笑",
 }
 ACT = {1: "第一幕　双刃，规规矩矩的圆舞", 2: "第二幕　少了一根线，多了一个舞伴", 3: "第三幕　两片刃合成一把大剪", 4: "第四幕　没有线了"}
+
+
+def long(s: str) -> int:
+    """一行字留多少格：字多的多留一会儿，来得及看完。"""
+    return 80 + 7 * len(s)
 
 
 def read(d: str) -> tuple[dict, list]:
@@ -155,10 +160,10 @@ def main() -> None:
         im = Image.open(f"{d}/{t:05d}.jpg").convert("RGB")
         clip, state, act = rows[t][1], rows[t][3], rows[t][4]
         if clip != last_clip and clip in SAY:
-            now, until = SAY[clip], t + 110
+            now, until = SAY[clip], t + long(SAY[clip])
         if state in ("step", "act") and act not in seen:        # 这一幕头一回动起来
             seen.add(act)
-            now, until = ACT[act], t + 130
+            now, until = ACT[act], t + long(ACT[act])
         last_clip = clip
         if t < until and now:
             q = caption(now)

@@ -664,6 +664,27 @@ def qun1(b):
     return m
 
 
+def zhi1(b):
+    """提着舞伴走：第二幕裙子自己冲过来的时候，她不是站着等，是她在提。收半步、把前手的刃一直扬过头，裙子跟着亮起来；
+    往下一劈、脚踏下去，裙子就冲出去。从架子 N 起，回到架子 N。只有画面用：判定还当她站着，挡刀、挨刀都不变。"""
+    n = 96
+    m = Move(b, "zhi1", n)
+    N(m, 0)
+    K(m, 10, yaw=-46, lean=14, p=(0.03, 1.12), tor=(14, 7, -16), look=(6, 4, 1), R=((0.03, -0.44, 0.36), wheel(8), -4), L=((0.44, 0.28, -0.40), wheel(-10), -14), roll=0, tiltH=6)
+    K(m, 24, yaw=-60, lean=2, p=(-0.12, 1.28), tor=(-4, -4, 2), look=(-4, -8, 1), R=((-0.06, -0.52, 0.16), wheel(12), 24), L=((0.42, 0.44, 0.16), wheel(-14), 52), roll=0, tiltH=2)
+    K(m, 33, yaw=-64, lean=-4, p=(-0.15, 1.33), tor=(-11, -7, 8), look=(-6, -14, 1), R=((-0.12, -0.55, 0.02), wheel(14), 34), L=((0.16, 0.48, 0.52), wheel(-14), 100), roll=0, tiltH=-3)
+    K(m, 37, yaw=-64, lean=-5, p=(-0.15, 1.335), tor=(-12, -7, 9), look=(-6, -14, 1), R=((-0.12, -0.55, 0.01), wheel(14), 36), L=((0.12, 0.48, 0.53), wheel(-14), 108), roll=0, tiltH=-3)
+    K(m, 45, yaw=-36, lean=20, p=(0.10, 1.06), tor=(18, 9, -24), look=(4, 8, 1), R=((-0.02, -0.50, 0.40), wheel(8), 6), L=((0.50, 0.24, -0.34), wheel(-8), -26), roll=0, tiltH=8)
+    K(m, 54, yaw=-34, lean=21, p=(0.12, 1.04), tor=(19, 9, -25), look=(4, 8, 1), R=((-0.03, -0.50, 0.41), wheel(8), 8), L=((0.48, 0.26, -0.38), wheel(-9), -32), roll=0, tiltH=8)
+    N(m, 80)
+    N(m, n - 1)
+    R, L = feet(m, NR, NL)
+    R.plant(n)
+    L.plant(12).step(28, NL[0] - 0.20, NL[1], NL[2], lift=0.05).plant(37).step(45, *NL, lift=0.08).plant(n)
+    m.props = lambda t: dict(threads=[])
+    return m
+
+
 def qun2(b):
     """踩着裙子的肩膀上去，再连人带剪扎下来：两件裙子矮下来给她当台阶，一步、两步，第三步蹬上半空，两片刃在头顶合成一把，直扎到底。"""
     n = 150
@@ -811,4 +832,4 @@ def luo1(b):
     return m
 
 
-MOVES = dict(kai1=kai1, li1=li1, xian1=xian1, wu1=wu1, wu3=wu3, mu1=mu1, pao1=pao1, ying1=ying1, jinjin3=jinjin3, qun1=qun1, qun2=qun2, die1=die1, duan1=duan1, luo1=luo1)
+MOVES = dict(kai1=kai1, li1=li1, xian1=xian1, wu1=wu1, wu3=wu3, mu1=mu1, pao1=pao1, ying1=ying1, jinjin3=jinjin3, zhi1=zhi1, qun1=qun1, qun2=qun2, die1=die1, duan1=duan1, luo1=luo1)

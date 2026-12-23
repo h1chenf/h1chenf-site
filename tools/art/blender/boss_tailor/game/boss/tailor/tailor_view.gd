@@ -23,6 +23,8 @@ var _blend: float = 8.0
 var _marks: Array = []
 var _fall: Dictionary = {}
 var _fresh: bool = true
+var _led: bool = false                              # 上一格是不是在提着舞伴走
+var _from: float = 0.0                              # 画面自己换动作的那一刻，foe.since 走到哪了
 var _rope_x: float = INF                            # 吊她的那几根线，上头那端在哪：人走快了它落在后面一点
 var _veil: Vector4 = Vector4.ZERO                   # 画面上哪两段被大白幕挡着（她吊在幕后头的时候）
 var thread: Color = INK                             # 招里那些线什么颜色：台上暗，得用亮的
@@ -113,31 +115,43 @@ func layout(clip_y: float) -> void:
 
 ## 摆好现在这一格的姿势：换过动作就带着原来的劲接过去；被架住、挨刀晃一下；踩实的脚钉在地上；飞出去的刃自己掉。
 func _pose_now() -> void:
+	var c: Dictionary = foe.clip
 	var f: float = foe.tf
 	var gone: float = foe.gone()
 	var step: float = foe.went
 	foe.went = 0.0
+	var lead: float = foe.book.leading() if foe.book != null else -1.0
+	if lead >= 0.0:                                 # 提着舞伴走：身子换成这一段，别的都还当她站着
+		c = Data.J["clips"]["zhi1"]
+		f = lead
+		gone = 0.0
 	if not foe.cuts.is_empty():
 		var flips: int = 0
 		for q: Array in foe.cuts:
 			flips += int(q[0])
 			_blend = float(q[1])
 		foe.cuts.clear()
+		_from = 0.0
 		if not _fresh:
 			if flips % 2 == 1:
 				pose.flip()
-			pose.hand_over(foe.clip, f, gone)
+			pose.hand_over(c, f, gone)
 			_blend = clampf(pose.far / 0.13, _blend, maxf(_blend * 1.8, 9.0))
-			if foe.clip.has("let"):
-				_blend = minf(_blend, float(foe.clip["let"]))
+			if c.has("let"):
+				_blend = minf(_blend, float(c["let"]))
+	elif (lead >= 0.0) != _led:
+		pose.hand_over(c, f, gone)
+		_from = foe.since
+		_blend = 10.0
+	_led = lead >= 0.0
 	_fresh = false
 	pose.keep()
-	pose.take(foe.clip, f, gone, foe.since, _blend, foe.aim)
+	pose.take(c, f, gone, foe.since - _from, _blend, foe.aim)
 	var recoil: Dictionary = Data.J["clips"][foe.RECOIL[foe.phase]]
 	pose.press(recoil, 10.0, sin(foe.nudge * PI) * 0.26)
 	pose.press(recoil, 10.0, sin(foe.flinch * PI) * 0.18, false)
-	pose.pin(foe.clip, foe._tick(), foe.shown_x(), float(foe.facing), step, foe.state == "step" and float(foe.clip.get("pace", 0.0)) == 0.0)
-	pose.grip(foe.shown_x(), float(foe.facing), step, foe.clip)
+	pose.pin(c, clampi(int(f + 0.0001), 0, int(c["n"]) - 1), foe.shown_x(), float(foe.facing), step, foe.state == "step" and float(foe.clip.get("pace", 0.0)) == 0.0)
+	pose.grip(foe.shown_x(), float(foe.facing), step, c)
 	if not _fall.is_empty():
 		_falling()
 
