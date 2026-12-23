@@ -20,9 +20,11 @@ def burnt():
     for i, s in enumerate(ni.find_objects(lab), 1):
         q = lab[s] == i; w = np.where(q, l[s] - o[s], 0); yy, xx = np.mgrid[s]; t = w.sum(); c = (a[s] * w[..., None]).sum((0, 1)) / t; S.append((xx.ravel() @ w.ravel() / t, yy.ravel() @ w.ravel() / t, np.sqrt(q.sum()), w.max(), *c))
     S = np.array(S, np.float32); np.savez(f'{p.W}/火星.npz', S=S); print('火星', len(S), '大的', (S[:, 2] > 3).sum())
-    m = ni.binary_dilation(l - o > .03, iterations=2); m[436:] = False; a[436:] = a[430:435].mean(0)[None]; bg = np.stack([ni.median_filter(a[::2, ::2, i], 31) for i in range(3)], -1); bg = np.stack([ni.gaussian_filter(ni.zoom(bg[..., i], 2, order=1), 6) for i in range(3)], -1); warm = np.stack([ni.gaussian_filter(np.maximum(a - bg, 0)[..., i], (7, 9)) for i in range(3)], -1); out('裂', bg + warm * .8, 437)
-    # 天边那一排火单独存一层（图减去空天，只留 y 300..440 这一条），进引擎再让它动
-    o = ref('裂')[300:440]; f = np.maximum(o ** 2.2 - np.clip(bg + warm * .8, 0, 1)[300:440] ** 2.2, 0) * k.ss(300, 352, np.arange(300, 440))[:, None, None]; Image.fromarray((np.clip(f, 0, 1) ** (1 / 2.2) * 255 + .5).astype(np.uint8)).resize((2688, 280), Image.LANCZOS).save(f'{p.W}/天边火_裂.png')
+    m = ni.binary_dilation(l - o > .03, iterations=2); m[436:] = False; a[436:] = a[430:435].mean(0)[None]; bg = np.stack([ni.median_filter(a[::2, ::2, i], 31) for i in range(3)], -1); bg = np.stack([ni.gaussian_filter(ni.zoom(bg[..., i], 2, order=1), 6) for i in range(3)], -1); warm = np.stack([ni.gaussian_filter(np.maximum(a - bg, 0)[..., i], (7, 9)) for i in range(3)], -1); sky = bg + warm * .8; low = np.stack([ni.gaussian_filter(ni.minimum_filter(ref('裂')[..., i], (9, 21)), 5) for i in range(3)], -1); sky += (np.minimum(sky, low + .012) - sky) * (k.ss(290, 330, np.arange(768)) * (np.arange(768) < 437))[:, None, None]; sky[437:] = sky[430:436].mean(0); out('裂', sky, 437)
+    # 天边那一排火，加上它映在地上的一道金光：图减去空天、空地，单独存一条（图上第 300 到 620 行），进引擎加在最上头，让它动
+    import burnt as bn
+    a = bn.ref(); q = np.concatenate([np.clip(sky, 0, 1)[:437], bn.horizon(bn.glint(a))[437:]]); f = np.maximum(a - q, 0)[300:620] * k.ss(300, 352, np.arange(300, 620))[:, None, None]
+    Image.fromarray((np.clip(f, 0, 1) * 255 + .5).astype(np.uint8)).resize((2688, 640), Image.LANCZOS).save(f'{p.W}/天边火_裂.png')
 def shore():
     import shore as so
     a = ref('岸').astype(np.float32); m = np.zeros((768, 1344), bool)

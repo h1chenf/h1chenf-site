@@ -35,14 +35,15 @@ def half(a, m):
 
 
 def fill(a, hole, ok=None, guide=None, weight=.5, span=None, r=3, levels=4, seed=0, first=None):
-    """a [H,W,3]；hole：要补的地方；ok：能当样子的地方（默认是不用补的地方）；guide [H,W]：大样；weight：听大样几成；
+    """a [H,W,3]；hole：要补的地方；ok：能当样子的地方（默认是不用补的地方）；guide [H,W] 或 [H,W,几路]：大样；weight：听大样几成（一个数，或者每路一个数）；
     span：找样子最多往上下几行（一个数，或者每行一个数）；first：一开始先垫什么颜色。"""
     a = np.asarray(a, np.float32)
     hole = hole.astype(bool)
     ok = ~hole if ok is None else ok & ~hole
     H, W = hole.shape
     span = np.broadcast_to(np.asarray(H if span is None else span), (H,)).astype(np.int32)
-    g = np.zeros((H, W, 1), np.float32) if guide is None else np.asarray(guide, np.float32)[..., None]
+    g = np.zeros((H, W, 1), np.float32) if guide is None else np.asarray(guide, np.float32).reshape(H, W, -1)
+    C = 3 + g.shape[-1]
     pyr = [(a, hole, ok, g, span, first)]
     for _ in range(levels - 1):
         x, m, o, q, s, f = pyr[-1]
@@ -64,7 +65,7 @@ def fill(a, hole, ok=None, guide=None, weight=.5, span=None, r=3, levels=4, seed
         need = np.ascontiguousarray(ni.binary_dilation(m, box), np.uint8)
         good = ni.binary_erosion(o, box)
         good = np.ascontiguousarray(good, np.uint8)
-        wc = np.array([1, 1, 1, 3 * weight if guide is not None else 0], np.float32)
+        wc = np.array([1, 1, 1, *np.broadcast_to(3 * np.asarray(weight) if guide is not None else 0, C - 3)], np.float32)
         D = np.full((h, w), 1e30, np.float32)
         s = np.ascontiguousarray(s, np.int32)
         hol = np.ascontiguousarray(m, np.uint8)
@@ -72,7 +73,7 @@ def fill(a, hole, ok=None, guide=None, weight=.5, span=None, r=3, levels=4, seed
         def vote(soft):
             d = D[need > 0]
             d = d[d < 1e29]
-            lib.vote(P(T.copy()), ct.c_long(w), ct.c_long(h), 4, 3, r, P(need), P(hol), P(N), P(D), ct.c_float(max(float(np.median(d)) * soft, 1e-7)), P(T))
+            lib.vote(P(T.copy()), ct.c_long(w), ct.c_long(h), C, 3, r, P(need), P(hol), P(N), P(D), ct.c_float(max(float(np.median(d)) * soft, 1e-7)), P(T))
         if N is None:
             N = np.zeros((h, w, 2), np.int32)
             fresh = 1
@@ -85,7 +86,7 @@ def fill(a, hole, ok=None, guide=None, weight=.5, span=None, r=3, levels=4, seed
             fresh = 0
             T[..., :3] = np.where(m[..., None], np.stack([ni.zoom(out[..., c], (h / out.shape[0], w / out.shape[1]), order=1, mode='nearest', grid_mode=True) for c in range(3)], -1), T[..., :3])
         for it in range([3, 5, 7, 12, 14, 14][min(lv, 5)]):
-            lib.match(P(T), ct.c_long(w), ct.c_long(h), 4, r, P(wc), P(need), P(good), P(s), P(N), P(D), 4, fresh and it == 0, seed + it * 17 + lv)
+            lib.match(P(T), ct.c_long(w), ct.c_long(h), C, r, P(wc), P(need), P(good), P(s), P(N), P(D), 4, fresh and it == 0, seed + it * 17 + lv)
             vote(.5 if it < 2 and lv else .12)
         out = T[..., :3].copy()
     return melt(a, out, hole, N)

@@ -1,32 +1,35 @@
-// 灰白的海：近处一道道发白的细丝，远处抹平；越贴着看越亮（反着天边）。亮度按用户那张图从下往上量出来的几行配。
+// 灰海。底色直接用图（base_tex，跟着画面不动），上头是白丝，存的是比底色亮几倍。
+// 站在起点看，丝就是用户图上那些（his_tex，从起点的镜头投到海面上）；走近了、放大到发糊之前，换成循环的（tex，图上的像素拼的）。
+// 图上的丝不管远近都差不多粗，所以循环的那张每远一倍换大一号：横着大一倍，往里大四倍。
 shader_type spatial;
 render_mode unshaded, shadows_disabled, fog_disabled;
 #include "air.gdshaderinc"
 uniform sampler2D tex : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform float tile = 24.0;
-uniform vec3 deep_col = vec3(0.012);      // 直着往下看
-uniform vec3 sheen = vec3(0.11);          // 贴着看
-uniform float flat_at = 0.16;             // 从多斜开始亮起来
-uniform float vein = 1.6;                 // 灰丝比底子亮几倍
-uniform float glow = 0.0;                 // 天边那团光映在水面上多亮
+uniform sampler2D his_tex : filter_linear_mipmap, repeat_disable;
+uniform sampler2D base_tex : filter_linear, repeat_disable;
+uniform vec3 eye = vec3(900.0, 370.0, 13.0);          // 起点的镜头：焦距、天边在第几行、在海面上的前后位置
+uniform float from = 13.5;          // 离镜头几米时跟图上一样大
+uniform vec2 tile = vec2(15.36, 19.27);          // 那一号的 tex 一张铺几米（横、往里）
+uniform vec2 deep = vec2(0.30, 1.55);           // 丝的深浅放大几倍：天边、脚跟前（照图上量的）
+uniform float top = 368.0;          // his_tex、base_tex 是图上从第几行起的 400 行
 varying vec3 wp;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+float vein(vec2 u, vec2 dx, vec2 dy, float k) {
+	vec2 s = 1.0 / (tile * exp2(k * vec2(1.0, 2.0)));
+	return textureGrad(tex, u * s + vec2(TIME * 0.0010, -TIME * 0.0006) + vec2(0.37, 0.23) * k, dx * s, dy * s).r;
+}
+float depth_at(float row) { return mix(deep.x, deep.y, smoothstep(eye.y + 2.0, 740.0, row)); }
 void fragment() {
-	vec2 u = vec2(wp.x, -wp.z);
-	vec3 e = CAMERA_POSITION_WORLD - wp;
-	float d = length(e.xz);
-	float slope = max(e.y, 0.0) / d;
-	vec2 sway = vec2(sin(TIME * 0.11 + u.y * 0.21), cos(TIME * 0.09 + u.x * 0.17)) * 0.0012;
-	vec4 a = texture(tex, u / tile + sway + vec2(0.0, TIME * 0.0004));
-	vec4 b = texture(tex, u.yx / (tile * 1.57) - sway + vec2(TIME * 0.0004, 0.37));
-	vec4 w = texture(tex, u / (tile * 5.3));
-	float streak = texture(tex, u / vec2(tile * 2.6, tile * 7.0)).b;
-	float hair = max(a.r, b.r * 0.8) * (0.35 + 0.9 * smoothstep(0.25, 0.75, w.g));
-	float cloud = a.g * 0.35 + b.g * 0.25 + w.g * 0.40;
-	float g = exp(-slope / flat_at);
-	vec3 c = deep_col + mix(sheen, haze_at(SCREEN_UV) * 1.05, 0.55 * g) * g;
-	c *= 0.40 + 1.2 * smoothstep(0.20, 0.80, mix(cloud, streak, 0.75 * g));
-	c += (deep_col * 2.0 + sheen * (0.10 + g)) * vein * hair * exp(-d / 110.0);
-	c += haze_at(SCREEN_UV) * glow * pow(1.0 - min(slope, 1.0), 18.0);
-	ALBEDO = show(airy(max(c, 0.0), SCREEN_UV, d, 0.0), FRAGCOORD.xy);
+	float left = step(wp.x, 0.0), row = on_sky(SCREEN_UV).y * 768.0, d = max(CAMERA_POSITION_WORLD.z - wp.z, 3.0);
+	vec2 u = vec2(abs(wp.x) + left * 9.3, wp.z + left * 14.1);          // 路左路右翻过来，再错开一截，免得两边一模一样
+	vec2 a = vec2(wp.x, wp.z), dx = dFdx(a), dy = dFdy(a);
+	float s = log2(d / from), k = floor(s);
+	float r = mix(vein(u, dx, dy, k), vein(u, dx, dy, k + 1.0), smoothstep(0.35, 0.65, s - k)) * 3.0;
+	r = 1.0 + (r - 1.0) * depth_at(row);
+	float e = max(eye.z - wp.z, 3.0);          // 离起点的镜头多远
+	vec2 q = vec2(672.0 + eye.x * wp.x / e, eye.y + eye.x * (CAMERA_POSITION_WORLD.y - wp.y) / e);
+	vec4 h = texture(his_tex, vec2(q.x / 1344.0, (q.y - top) / 400.0));
+	float w = h.a * smoothstep(0.0, 14.0, min(q.x, 1344.0 - q.x)) * smoothstep(768.0, 760.0, q.y) * (1.0 - smoothstep(1.2, 1.9, e / d));
+	r = mix(r, 1.0 + (h.r * 3.0 - 1.0) * depth_at(row) / depth_at(q.y), w);
+	ALBEDO = to_screen(texture(base_tex, vec2(on_sky(SCREEN_UV).x, (row - top) / 400.0)).rgb * max(r, 0.25) * pow(dim, 1.0 / 2.2) + speck(FRAGCOORD.xy) / 255.0);
 }

@@ -1,135 +1,225 @@
-"""图四：烧着的裂地。平平的焦石板，裂开的地方底下是暗红的火；远处几堆碎石，脚下漏着火苗；一片片灰摊在低处。
-主角横着走三屏（X −26 到 26），脚下 Y=0 那一道不断开，裂口只在他前面和后面。
+"""图四：烧着的裂地。一块块焦石板，裂开的地方底下是火；远处几堆碎石，脚下漏着火苗；天边一排大火。
+主角横着走两屏半（X −23.7 到 23.7）。镜头停在正中就是用户的图，左右各能挪 14.4 米。
 
-镜头只会左右挪，所以贴图不从头顶往下铺，而是照镜头看过去的样子一行行铺（relief.view）：石板断面、裂口的壁都有清楚的贴图，
-远处也不浪费。地面切成几条，每条是画面上的一段行。
-用法：burnt.py [近左 近右 中 远]        出 WORK/出/裂_*.png、WORK/裂_*.npz（网格用的点）。QUICK=2 贴图缩一半。"""
+整片地都是他图上的像素。直接铺平在地上不行：镜头一横着走，石头的断面、碎石就歪成一道道斜线。所以照戏台上布景片的做法：
+顺着石板的暗缝把地面从远到近切成一条条（SEAM），每条立着，按自己的远近挪，前一条挡住后一条的脚。
+往两边接长的地，是他的图左右翻过来接上的，每条各接各的（wide）。碎石堆单独抠出来当一片（HEAP），后头的地补平。
+用法：burnt.py          出 WORK/出/裂_片.png（所有的条和石堆拼在一张上）、WORK/裂_片.npz（每片在哪儿）。天边那排火和地上的金光在 sky.py"""
 import os
-import sys
 
 import numpy as np
 from PIL import Image
-from scipy.ndimage import gaussian_filter as blur
+from scipy import ndimage as ni
 
 import kit as k
 import plan as p
 import relief as r
-import skylight as s
+from fill import fill
 from kit import ss
+from shore import poly, spread
 
-Q = int(os.environ.get('QUICK', 1))
 CAM = p.CAM['裂']
-SKY = dict(glow=(4.6, 3.6, 2.6), at=90, wide=75, low=(.30, .26, .22), high=(.060, .060, .063), back=(.13, .125, .125))
-RED = np.array([1.0, .20, .05])
-# 每条：X 从到、画面行从（下）到（上）、贴图宽高、算高度图时 Y 方向几米一格
-PART = dict(近左=(-31.5, 0., 792., 594., 4096, 640, .012), 近右=(0., 31.5, 792., 594., 4096, 640, .012), 中=(-52., 52., 598., 506., 4096, 320, .030), 远=(-116., 116., 510., 460., 4096, 224, .10))
-# 他图上几处大裂口（X, Y, 半宽 X, 半宽 Y）；两头那两屏是照样子补的
-HOLES = [(-4.0, -2.0, 1.9, .8), (-2.2, 2.0, 1.9, 1.1), (-.9, -1.7, .9, .8), (1.7, 1.5, 1.3, .8), (3.3, -2.1, 1.9, .8), (5.9, 2.0, 1.4, .7), (7.6, 1.5, 1.2, .6), (8.8, -1.9, 1.7, .9),
-         (-8.6, 2.6, 1.7, .9), (-10.2, -1.9, 2.0, .8), (-14.4, 1.8, 1.9, .9), (-15.6, -2.4, 1.5, .8), (-19.4, 3.0, 2.3, 1.2), (-21.2, -1.8, 1.4, .7), (-25.0, 2.0, 1.6, .8), (13.0, -2.2, 2.0, .9), (12.3, 2.7, 1.8, 1.0), (17.6, 1.7, 1.7, .8), (18.6, -1.9, 1.6, .7), (22.6, 2.6, 2.2, 1.1), (24.2, -2.3, 1.8, .8), (27.5, 2.0, 1.4, .8)]
-# 碎石堆（X, Y, 半宽, 半深, 高）；前五处是图上量的
-MOUNDS = [(-29., 30.3, 2.5, 1.6, 2.1), (-11.2, 9.5, 1.9, 1.0, 1.05), (-7.4, 9.9, 2.2, .7, .42), (21.3, 22.0, 2.7, 1.5, 1.7), (17.7, 13.5, 2.6, 1.3, 1.55), (-24.5, 31.0, 2.0, .9, .6), (-20.5, 13.2, 2.1, 1.1, 1.1), (-34., 19.0, 3.0, 1.6, 1.8),
-          (29.0, 16.0, 2.4, 1.3, 1.3), (38., 27., 3.2, 1.7, 2.0), (2.0, 34.0, 3.0, 1.2, .55), (-26.0, 58.5, 4.5, 1.6, .9), (17.5, 38.0, 3.2, 1.2, .8), (-47., 38., 4.0, 2.0, 2.3), (55., 45., 4.5, 2.0, 2.4), (-10., 45., 3.0, 1.2, .7)]
+FH = CAM.f * CAM.hc
+PAN = 14.4          # 镜头左右各挪几米；再远，最近那条地就接不满了
+# 每条地在图上从第几行开始；684 到 712 那条是人脚下的，正好离镜头 D 米
+SEAM = [437, 446, 455, 465, 476, 488, 501, 515, 530, 547, 566, 587, 611, 638, 662, 684, 712, 743, 778]
+FOOT = 15
+# 碎石堆：轮廓（图上的像素）、脚在第几行。右近那堆被画面切掉一半，拿左半边翻过来接上
+HEAP = dict(
+    左远=([(-12, 513), (-6, 505), (0, 500), (10, 497), (22, 494), (27, 484), (36, 474), (45, 469), (58, 467), (66, 468), (72, 473), (80, 478), (88, 486), (92, 493), (104, 497), (112, 496), (120, 494), (132, 494), (143, 499), (150, 501), (160, 498), (170, 500), (176, 506), (173, 512), (150, 516), (120, 517), (100, 519), (80, 520), (60, 521), (40, 520), (20, 516), (0, 514)], 517),
+    左近=([(100, 584), (116, 577), (128, 573), (140, 566), (148, 560), (158, 555), (168, 551), (180, 548), (192, 542), (204, 538), (216, 535), (226, 536), (236, 540), (244, 539), (256, 537), (270, 540), (285, 542), (300, 542), (312, 541), (322, 542), (333, 540), (343, 539), (355, 539), (364, 542), (372, 546), (384, 546), (400, 546), (412, 548), (425, 547), (440, 546), (455, 547), (468, 550), (479, 555), (483, 560), (470, 563), (455, 564), (440, 565), (422, 568), (412, 573), (395, 575), (375, 577), (350, 579), (330, 579), (300, 579), (290, 582), (275, 587), (262, 590), (245, 591), (225, 591), (200, 592), (175, 592), (155, 591), (140, 592), (125, 590), (110, 588)], 588),
+    右远=([(1097, 520), (1104, 516), (1112, 513), (1122, 514), (1132, 509), (1140, 511), (1150, 512), (1160, 513), (1168, 507), (1176, 502), (1186, 497), (1198, 495), (1207, 490), (1220, 489), (1233, 489), (1246, 491), (1262, 492), (1272, 495), (1281, 502), (1290, 507), (1300, 512), (1310, 520), (1318, 530), (1290, 534), (1262, 533), (1240, 534), (1220, 532), (1200, 531), (1180, 531), (1160, 532), (1140, 533), (1120, 530), (1104, 527)], 531),
+    右近=([(1095, 562), (1100, 557), (1118, 551), (1130, 553), (1150, 552), (1165, 553), (1180, 548), (1195, 545), (1207, 545), (1213, 540), (1222, 535), (1236, 529), (1246, 522), (1256, 515), (1270, 511), (1282, 508), (1292, 504), (1302, 502), (1314, 505), (1326, 511), (1336, 518), (1350, 525), (1350, 565), (1320, 562), (1290, 563), (1270, 565), (1250, 564), (1240, 568), (1225, 571), (1205, 570), (1190, 568), (1170, 565), (1150, 565), (1130, 566), (1112, 565)], 566))
+# 他那一屏以外再摆几堆：哪一堆、X、离镜头几米、左右翻不翻
+MORE = [('左近', 33., 27.5, True), ('右近', -27.5, 23.0, True), ('左远', 45., 41., True), ('右远', -43., 35., False), ('左近', -40., 30., False), ('右远', 27.5, 19.5, True)]
 
 
-def ground(X, Y, fine=1.0):
-    """返回 高度、颜色深浅、火、灰有多厚。X、Y 是米，任何一块地都从这儿取，接得上。fine：细碎的起伏要几成（远处看不见，省时间）。"""
-    n = lambda f, sd, o=4, st=(1., 1.): k.fbm(np.stack([X * f * st[0], Y * f * st[1], 0 * X], -1), sd, o)
-    wx, wy = n(.42, 1) * .9 + n(2.2, 3, 3) * .10, n(.42, 2) * .7 + n(2.2, 4, 3) * .10
-    path = ss(.45, 1.15, np.abs(Y + .1))                        # 主角脚下这一道不裂开
-    calm = .45 + .55 * path
-    # 大板子：一块三米来长，各自歪一点；面上一层层薄片剥开，边缘是陡的
-    e, i, ox, oy = r.cells((X + wx) / 3.3, (Y + wy) / 2.3, 21, .95, 0)
-    e = e * 2.6
-    e2, i2, ox2, oy2 = r.cells((X + wx * 1.3) / 1.15, (Y + wy * 1.3) / 1.0, 22, .95, 0)
-    e3, i3, *_ = r.cells((X + wx * 1.5) / .42, (Y + wy * 1.5) / .40, 25, .95, 0)
-    slab = ((i - .5) * .13 + ox * (i - .45) * .16 + oy * (((i * 7) % 1) - .55) * .22) * calm
-    flake = 0
-    for f, sd, st, h, cut in ((.40, 5, (.8, 1.2), .060, .95), (1.1, 6, (.8, 1.2), .026, .93), (3.0, 34, (.8, 1.2), .012, .85)):
-        t = n(f, sd, 5, st) * 5
-        flake = flake + (np.floor(t) + ss(cut, 1.0, t - np.floor(t))) * h
-    grit = n(8, 7, 4) * .007 * fine + n(1.6, 8, 4) * .030
-    broke = ss(-.05, .35, n(.35, 9))
-    chip = ((i2 - .5) * .13 + ox2 * (((i2 * 3) % 1) - .5) * .14 + oy2 * (((i2 * 5) % 1) - .5) * .18) * broke + (i3 - .5) * .022 * broke
-    h = slab + (flake + chip) * calm + grit - .20 * (1 - ss(.0, .11 + .08 * n(1.1, 36), e)) - .075 * (1 - ss(.0, .045, e2)) * broke - .02 * (1 - ss(0, .04, e3)) * broke
-    # 裂口：顺着板子的缝撑开，边上犬牙交错
-    open_ = np.zeros_like(X)
-    for cx, cy, a, b in HOLES:
-        if abs(Y - cy).min() < 4:
-            open_ = np.maximum(open_, np.exp(-((X - cx) / a) ** 2 - ((Y - cy) / b) ** 2))
-    open_ = np.maximum(open_, ss(.26, .50, n(.13, 11, 3, (.8, 1.8))) * .70 * ss(4, 8, Y))
-    open_ = open_ * path * (1 + .25 * n(1.2, 12))
-    edge = e + .12 * n(3.2, 13) + .05 * n(9, 14, 3)
-    wide = .92 * open_ ** 1.1
-    pit = (1 - ss(wide * .75, wide * .75 + .05, edge)) * ss(.06, .16, open_)
-    deep = .10 + .30 * open_
-    be, bi, bx, by = r.cells((X + .3 * wx) / .34, (Y + .3 * wy) / .30, 23, .95, 0)
-    bed = .22 * (bi - .4) + (bx * (bi - .5) + by * (((bi * 5) % 1) - .5)) * .20 - .09 * (1 - ss(0, .16, be)) + .06 * n(3, 15)
-    h = h * (1 - pit) + (-deep + bed) * pit
-    # 灰：摊在平的低处，把石头盖平；主角身后多铺一些，黑影子才看得出来
-    bias = -.13 + .31 * np.exp(-((Y - 5.0) / 5.5) ** 2) + .10 * np.exp(-((Y - 1.4) / 1.4) ** 2)
-    ash = ss(.0, .30, n(.16, 16, 5, (.55, 1.5)) + bias + .10 * n(1.6, 17, 4, (.5, 1.5)) - .9 * (h - .02)) * (1 - pit) * (1 - .8 * ss(.05, .3, open_))
-    h = h + ash * (.02 + .010 * n(2.5, 18, 3, (.4, 1.6)) - .42 * (h - .03))
-    # 碎石堆底下垫一个土包
-    foot = np.zeros_like(X)
-    for cx, cy, a, b, tall in MOUNDS:
-        if (np.abs(Y - cy) < b * 2).any():
-            d = np.sqrt(((X - cx) / a) ** 2 + ((Y - cy) / b) ** 2) + .22 * n(.8, 19)
-            h = h + tall * .62 * ss(1.0, .1, d)
-            foot = np.maximum(foot, np.exp(-((d - .98) / .13) ** 2) * (Y < cy + .4))
-            ash = ash * ss(.75, 1.2, d)
-    # 火：裂口底下暗红，几处亮；碎石堆脚下一圈火渣；细缝里偶尔漏一线
-    heat = ss(-.05, .50, n(.8, 20) + open_ * .55 - .12)
-    hot = ss(-.15, .5, n(1.6, 24, 3))
-    fire = pit * heat * (np.exp(-be / (.07 + .14 * hot)) * (.55 + 1.1 * hot) + .75 * hot ** 3 + .08)
-    ember = foot * ss(.12, .5, n(1.3, 25)) * ss(-.15, .45, n(6, 26, 3))
-    thin = (1 - ss(.0, .022, np.abs(e))) * ss(.12, .45, n(.35, 27)) * ss(-.05, .5, n(4, 28)) * path
-    fire = np.maximum.reduce([fire, ember, .6 * thin])
-    tone = .034 + .014 * (i - .5) + .016 * n(1.7, 29) + .045 * ss(.0, .7, n(3.6, 30, 5, (.4, 1.6))) * ss(-.3, .5, n(.4, 35))
-    tone = np.clip(tone, .010, 1) * (1 - .35 * pit) * (1 - ash) + ash * (.150 + .080 * n(.9, 31, 5, (.4, 1.5)) + .050 * n(4, 33, 4, (.4, 1.6)))
-    f4 = lambda a: np.asarray(a, np.float32)
-    return f4(h), f4(np.clip(tone, 0, 1)), f4(np.clip(fire, 0, 1.4)), f4(np.clip(ash, 0, 1))
+def ref():
+    return np.asarray(Image.open(f'{p.W}/ref_裂.png').convert('RGB'), np.float32) / 255
 
 
-def fit(z, size):
-    return np.asarray(Image.fromarray(np.ascontiguousarray(z)).resize(size, Image.BILINEAR))
+def glint(a):
+    """天边那堆大火映在地上的一道金光：从图上去掉（它跟着火走，不跟着地走，进引擎再画），石头留灰的。"""
+    y, x = np.mgrid[0:768, 0:1344]
+    on = np.exp(-(np.abs(x - 662) / 125.) ** 4) * ss(640, 560, y) * (y > 436)
+    warm = np.maximum(a[..., 0] - 1.12 * a[..., 2], 0) * on
+    b = a.copy()
+    b[..., 0] -= warm
+    b[..., 1] = np.minimum(b[..., 1], a[..., 1] * (1 - on) + on * b[..., 2] * 1.07)
+    return b
 
 
-def bake(name):
-    x0, x1, r0, r1, w, l, dy = PART[name]
-    w, l, dy = w // Q, l // Q, dy * Q
-    c = CAM
-    y0, y1 = c.f * (c.hc - .1) / (r0 - c.yh) - c.D - .5, c.f * (c.hc + 1.2) / (r1 - c.yh) - c.D
-    x, y = x0 + (np.arange(w) + .5) * (x1 - x0) / w, np.arange(y0, y1, dy)
-    X, Y = np.meshgrid(x, y)
-    h, a, f, ash = ground(X, Y, 1.0 if name[0] == '近' else .4)
-    # 天光算粗一点（方格子），细的明暗另按坡度补：天边亮，朝里的面亮、朝镜头的断面暗
-    dx = (x1 - x0) / w
-    m = max(dx, dy)
-    size = (int(round((x1 - x0) / m)), int(round((y1 - y0) / m)))
-    o, ao = r.light(fit(h, size), m, s.dome(**SKY), 4.0, 14, 0)
-    o, ao = np.stack([fit(o[..., q], (w, len(y))) for q in range(3)], -1), fit(ao, (w, len(y)))
-    sy, sx = np.gradient(h, dy, axis=0), np.gradient(h, dx, axis=1)
-    pop = np.clip(1 + 1.1 * np.tanh(-1.6 * sy) - .35 * np.tanh(np.abs(sx) * .8), .10, 3.)
-    near = [blur(f, (q / dy, q / dx)) for q in (.07, .30)]
-    crease = np.clip(ao / np.maximum(blur(ao, (.5 / dy, .5 / dx)), .05), .25, 1.3) ** 1.6
-    lit = o * (a * pop * crease)[..., None] + (near[0] * .9 + near[1] * 1.0)[..., None] * (.007 + a[..., None] * .22) * 2.0 * pop[..., None] ** .5 * RED
-    J = r.view(h, c, y0 + c.D, dy, r0, (r1 - r0) / l, l)
-    bad = (J < 0).mean()
-    J = np.where(J < 0, len(y) - 2, J)
-    col, fr, sh = r.pick(lit, J), r.pick(f, J), r.pick(ash, J)
-    # 竖着的断面：看到的一段比一格还陡，补上一道道横的石纹
-    steep = ss(.8, 3.0, r.pick(sy, J))
-    zz = r.pick(h, J)
-    grain = k.fbm(np.stack([np.broadcast_to(x, J.shape) * 3.0, zz * 22, 0 * J], -1), 41, 4)
-    col = col * (1 + steep * (.9 * grain - .15))[..., None]
-    fr = fr * (1 - .88 * steep) * (1 + .5 * grain * steep)
-    print(name, '高', round(float(h.min()), 2), round(float(h.max()), 2), '亮', np.round(np.percentile(col.mean(-1), [5, 50, 95]), 4), '灰占', round(float(sh.mean()), 2), '看空', round(float(bad), 4), flush=True)
-    r.png(f'裂_色_{name}.png', np.concatenate([col, (sh * .75 + .10)[..., None]], -1)[::-1])
-    r.png(f'裂_火_{name}.png', np.clip(fr / 1.4, 0, 1)[::-1, :, None].repeat(3, -1), True)
-    np.savez(f'{p.W}/裂_{name}.npz', X=x.astype(np.float32), Y=(y0 + J * dy).astype(np.float32), Z=zz.astype(np.float32), h=h[::2, ::4], x=x[::4], y=y[::2])
+def horizon(a):
+    """天边那排火的根儿盖到地面上十来行：单独存成一层加在最上头，底下的地拿下面几行补平。"""
+    b = a.copy()
+    y = np.arange(437, 451)
+    calm = ni.gaussian_filter1d(ni.minimum_filter1d(a[449:462], 41, axis=1).mean(0), 30, axis=0)
+    calm = np.minimum(calm, np.median(calm, 0))
+    m = ss(451, 446, y)[:, None, None]
+    b[437:451] = a[437:451] * (1 - m) + m * calm * (1 + .10 * k.noise1w(y * .9, 3))[:, None, None]
+    return b
 
 
-PART['试'] = (-9.6, 9.6, 792., 594., 2560, 512, .014)          # 只看当中一屏，调样子用
+def cuts(a):
+    """每道缝在每一列落在第几行：挑一条最暗的路，从左走到右。"""
+    l = ni.gaussian_filter(a.min(-1), .7)
+    out = []
+    for i, y in enumerate(SEAM):
+        if i in (0, len(SEAM) - 1):
+            out.append(np.full(1344, float(y)))
+            continue
+        g = .36 * min(y - SEAM[i - 1], SEAM[i + 1] - y)
+        if i in (FOOT, FOOT + 1):
+            g = min(g, 7.)
+        R = np.arange(int(np.ceil(y - g)), int(y + g) + 1)
+        c = l[np.minimum(R, 767)] / l[R[0]:R[-1] + 1].mean() + .5 * ((R - y) / g)[:, None] ** 4
+        S, back = c[:, 0].copy(), np.zeros((len(R), 1344), int)
+        for x in range(1, 1344):
+            q = np.stack([np.r_[1e9, S[:-1]] + .10, S, np.r_[S[1:], 1e9] + .10])
+            back[:, x] = q.argmin(0) - 1
+            S = q.min(0) + c[:, x]
+        j = np.empty(1344, int)
+        j[-1] = S.argmin()
+        for x in range(1343, 0, -1):
+            j[x - 1] = j[x] + back[j[x], x]
+        out.append(R[j].astype(float))
+    return out
+
+
+def join(A, B):
+    """两张一样大的图左右接起来：找一条差得最少的竖缝，缝两边各化开两三个点。"""
+    d = ni.gaussian_filter(((A - B) ** 2).sum(-1), (1, 1))
+    H, W = d.shape
+    S, back = d[0].copy(), np.zeros((H, W), int)
+    for y in range(1, H):
+        q = np.stack([np.r_[1e9, S[:-1]], S, np.r_[S[1:], 1e9]])
+        back[y] = q.argmin(0) - 1
+        S = q.min(0) + d[y]
+    j = np.empty(H, int)
+    j[-1] = 3 + S[3:-3].argmin()
+    for y in range(H - 1, 0, -1):
+        j[y - 1] = j[y] + back[y, j[y]]
+    m = ss(-2.5, 2.5, np.arange(W)[None] - j[:, None])[..., None]
+    return A * (1 - m) + B * m
+
+
+def wide(q, d):
+    """把一条地往两边接长：外头再接一张他的图，正好对着镜头挪到头的位置。远的左右翻过来接，近的不翻，这样同一处不会在一屏里看见两回。q [高, 1344, 4]。"""
+    e = int(np.ceil(PAN * CAM.f / d)) + 6
+    n = min(70, e)          # 重叠多宽
+    t = np.arange(-n, e)
+    out = []
+    for g in (q, q[:, ::-1]):          # 右边；左边翻过来当右边做
+        at = e - t - 1 if d > 14.5 else 1344 - e + t          # 外头第 t 列拿图上哪一列
+        b = g[:, np.clip(at, 0, 1343)]
+        out.append(np.concatenate([join(g[:, 1344 - n:], b[:, :n]), b[:, n:]], 1))
+    return np.concatenate([out[1][:, ::-1], q[:, n:1344 - n], out[0]], 1), e
+
+
+def solid(q, at):
+    """人脚下那条不能有窟窿：脚踩的那十几行里又黑又红的几段，换成别处整块的石板，两头找缝接上。at：脚在这条的第几行。"""
+    z = ni.gaussian_filter(q[at - 7:at + 7, :, :3], (1, 1, 0))
+    bad = ((z.min(-1) < .055) | (z[..., 0] - 1.3 * z[..., 2] > .05)).mean(0) > .22
+    bad = ni.binary_dilation(ni.binary_opening(bad, np.ones(4)), np.ones(17))
+    find = lambda v: [(x.start, x.stop) for (x,) in ni.find_objects(ni.label(v)[0])]
+    runs = sorted(find(~bad), key=lambda v: v[0] - v[1])[:4]
+    o, g, n = q.copy(), 16, 0
+    for x0, x1 in find(bad):
+        at_, end = max(x0 - g, 0), min(x1 + g, 1344)
+        while at_ < end:          # 一整块不够长就几块接着铺
+            s, e = runs[n % len(runs)]
+            n += 1
+            w = min(e - s, end - at_)
+            b = q[:, s:s + w].copy()
+            b[:, :g] = join(o[:, at_:at_ + g], b[:, :g])
+            if at_ + w == end:
+                b[:, -g:] = join(b[:, -g:], o[:, end - g:end])
+            o[:, at_:at_ + w] = b
+            at_ += w - (0 if at_ + w == end else g)
+    return o
+
+
+def bigger(q):
+    """放大一倍，补一点锐度和细纹。"""
+    q = np.stack([ni.zoom(q[..., i], 2, order=3, grid_mode=True, mode='nearest') for i in range(4)], -1)
+    q[..., :3] += .45 * (q[..., :3] - np.stack([ni.gaussian_filter(q[..., i], 1.5) for i in range(3)], -1))
+    y, x = np.mgrid[0:q.shape[0], 0:q.shape[1]] / 2.
+    q[..., :3] *= 1 + .10 * k.fbm(np.stack([x / 5., y / 2.2, 0 * x], -1), 7, 4)[..., None]
+    return np.clip(q, 0, 1)
+
+
+def main():
+    a = ref()
+    ground = horizon(glint(a))
+    # 石堆：抠下来，缺的补全；原来那块地补平
+    heaps, hole = {}, np.zeros((768, 1344), bool)
+    for n, (line, foot) in HEAP.items():
+        pad = 130
+        m = poly([(x + pad, y) for x, y in line], .55, 1, 1344 + 2 * pad)
+        m = m * ss(foot + 5, foot - 3, np.arange(768) + 2.5 * k.noise1w(np.arange(768) * 0., 1))[:, None]
+        hole |= ni.binary_dilation(m[:, pad:-pad] > .04, iterations=2)
+        big = np.pad(a, ((0, 0), (pad, pad), (0, 0)))
+        seen = np.zeros(m.shape, bool)
+        seen[:, pad:-pad] = True
+        if n == '右远':          # 右边那块被近的那堆挡着
+            seen &= poly([(x + pad, y) for x, y in HEAP['右近'][0]], .55, 1, 1344 + 2 * pad) < .02
+        lost = (m > .01) & ~seen
+        ys, xs = np.where(m > .01)
+        cut = (slice(ys.min() - 2, ys.max() + 3), slice(xs.min() - 2, xs.max() + 3))
+        c = big[cut]
+        if lost.any():
+            c = fill(c, lost[cut], ni.binary_erosion((m > .6) & seen, iterations=1)[cut], span=30, levels=4, first=np.broadcast_to(np.median(big[(m > .6) & seen], 0), c.shape).astype(np.float32))
+        c = spread(c, (m[cut] > .5).astype(np.float32), 4)
+        q = np.concatenate([c, m[cut][..., None]], -1)
+        if n == '右近':
+            w = 1344 - (xs.min() - 2 - pad)
+            g, t = 40, np.arange(-40, w - 60)
+            b = q[:, np.clip(w - 88 - t, 0, w - 1)]          # 以图上第 1300 列为轴翻过来
+            q = np.concatenate([q[:, :w - g], join(q[:, w - g:w], b[:, :g]), b[:, g:]], 1)
+        heaps[n] = (q, xs.min() - 2 - pad, ys.min() - 2, FH / (foot - CAM.yh))
+    ground = fill(ground, hole, span=np.full(768, 9), levels=4)
+    line = cuts(ground)
+    # 切成一条条，拼进一张大图
+    y, x = np.mgrid[0:768, 0:1344].astype(np.float32)
+    pics, spec = [], []
+    def lay(img, d, u0, v0, name):          # img 已经放大一倍；u0、v0：左上角在图上（镜头停在正中时）哪儿
+        for i in range(0, img.shape[1], 4080):
+            pics.append(img[:, i:i + 4088])
+            spec.append((name, d, u0 + i / 2, v0, pics[-1].shape[1] / 2, img.shape[0] / 2))
+    for i in range(len(SEAM) - 1):
+        top, low = line[i], line[i + 1]
+        d = CAM.D if i == FOOT else FH / ((SEAM[i] + SEAM[i + 1]) / 2 - CAM.yh)
+        y0, y1 = int(top.min()) - 2 * (i > 0), int(low.max()) + 4 + (SEAM[i + 1] - SEAM[i]) // 8
+        rows = np.arange(y0, y1)
+        q = np.empty((len(rows), 1344, 4), np.float32)
+        q[..., :3] = ground[np.minimum(rows, 767)]
+        dark = .6 * ni.gaussian_filter1d(ground[np.minimum(low, 767).astype(int) - 1, np.arange(1344)], 9, axis=0)          # 露到下一条底下的地方：石板底下的黑
+        q[..., :3] += (dark[None] - q[..., :3]) * ss(-1.5, .5, rows[:, None] - low[None])[..., None]
+        q[..., 3] = 1 if i == 0 else ss(-.7, .7, rows[:, None] + .5 - top[None])
+        q, e = wide(solid(q, 694 - y0) if i == FOOT else q, d)
+        lay(bigger(q), d, -e, y0, '条')
+    for n, (q, x0, y0, d) in heaps.items():
+        lay(bigger(q), d, x0, y0, n)
+    # 拼图：高的先放
+    W, at, rows = 4096, [None] * len(pics), []
+    for i in sorted(range(len(pics)), key=lambda i: -pics[i].shape[0]):
+        h, w = pics[i].shape[:2]
+        for q in rows:
+            if q[1] + w + 4 <= W and h <= q[2]:
+                break
+        else:
+            rows.append(q := [sum(z[2] + 4 for z in rows), 0, h])
+        at[i] = (q[0], q[1])
+        q[1] += w + 4
+    H = 2048 if sum(z[2] + 4 for z in rows) <= 2048 else 4096
+    o = np.zeros((H, W, 4), np.float32)
+    for (t, l), q in zip(at, pics):
+        o[t:t + q.shape[0], l:l + q.shape[1]] = q
+    r.png('裂_片.png', o, True)
+    np.savez(f'{p.W}/裂_片.npz', name=np.array([s[0] for s in spec]), d=np.array([s[1] for s in spec]), box=np.array([s[2:] for s in spec]), at=np.array([(l / W, t / H, q.shape[1] / W, q.shape[0] / H) for (t, l), q in zip(at, pics)]))
+    print('裂地', len(SEAM) - 1, '条', len(pics), '片，拼图用了', sum(z[2] + 4 for z in rows), '行', flush=True)
+
+
 if __name__ == '__main__':
-    for q in sys.argv[1:] or [n for n in PART if n != '试']:
-        bake(q)
+    os.makedirs(f'{p.W}/出', exist_ok=True)
+    main()

@@ -61,118 +61,75 @@ def plane(name, mat, z, x=2600., near=-14., far=2400.):
     return dict(name=name, mat=mat, V=V, F=np.array([(0, 1, 2), (0, 2, 3)]), N=np.tile([0, 0, 1.], (4, 1)), uv=np.zeros((4, 2)))
 
 
-def curbs(t, h, f, x, y, L):
-    """一段路两边竖着的碎石，合成一件。"""
-    q = k.rng(70 + '甲乙'.index(t))
-    at = lambda Z, X, Y: Z[np.searchsorted(x, X).clip(0, len(x) - 1), (np.asarray(Y) / L * Z.shape[1]).astype(int) % Z.shape[1]]
-    line = []
-    for sd in (-1, 1):          # 火线上取点，给碎石照火光
-        ys = np.arange(0, L, .22)
-        U = np.linspace(3.7, 4.4, 24)
-        g = np.array([at(f, sd * U, np.full(24, v)) for v in ys])
-        b = g.argmax(1)
-        line.append(np.c_[sd * U[b], ys, at(h, sd * U[b], ys) + .08, g.max(1)])
-    line = np.vstack(line)
-    line = np.vstack([line + [0, d, 0, 0] for d in (-L, 0, L)])
-    line = line[(line[:, 1] > -2) & (line[:, 1] < L + 2)]
-    Vs, Fs, Cs, Us, n = [], [], [], [], 0
-    for sd in (-1, 1):
-        v = 0.
-        while v < L:
-            v += q.uniform(.035, .14)
-            big = q.random() ** 3.0
-            U = 4.22 + q.gamma(1.5, .22)
-            if U > 5.4:
-                continue
-            w, tall = .14 + .28 * big + q.uniform(0, .07), (.15 + .66 * big + .12 * q.random()) * (1 - .30 * (U - 4.3))
-            V, F = sh.shard(int(q.integers(1 << 30)), w, tall, q.uniform(.45, .95), int(q.integers(7, 12)))
-            V = k.move((sd * U, v, float(at(h, sd * U, v)) - .08), 1, q.uniform(0, 6.28), q.uniform(-.40, .40), sd * q.uniform(-.15, .60))(V)
-            P, T, N = sh.split(V, F)
-            N3 = np.repeat(N, 3, 0)
-            c = sh.light(P, N3, .0055 * q.uniform(.5, 1.5), foot=P[:, 2].min() + .1, tall=.5) + .010 * sh.fire(P, N3, line[:, :3], line[:, 3], .22)
-            shine = np.clip(N3[:, 2] * .75 + N3[:, 1] * .45, 0, 1) ** 4 * q.uniform(0, 1) ** 2
-            Vs.append(P); Fs.append(T + n); Cs.append(np.c_[c, shine]); Us.append(sh.flat_uv(P, N) + q.uniform(0, 1, 2)); n += len(P)
-    V, F, C, U = map(np.vstack, (Vs, Fs, Cs, Us))
-    return dict(name=f'碎石_{t}', mat='碎石', V=V, F=F, uv=U, col=np.c_[np.clip(C[:, :3], 0, 1) ** (1 / 2.2), np.clip(C[:, 3:], 0, 1)])          # 顶点色只有 8 位，开方存，暗处才不断层
-
-
-def tower(t, ribs, rings, name):
-    """石柱：从高度图取稀一点的点。"""
-    Z = np.load(f'{p.W}/柱_{t}.npz')
-    R, H = Z['R'], float(Z['H'])
-    m, n = R.shape
-    kz = np.unique(np.round(rings * (m - 1)).astype(int))
-    ka = np.round(np.linspace(0, n, ribs + 1)).astype(int)
-    A = ka * 2 * np.pi / n
-    q = R[np.ix_(kz, ka % n)]
-    z = kz / (m - 1)
-    X = np.stack([q * np.cos(A), q * np.sin(A), np.repeat(z[:, None] * H, len(A), 1)], -1)
-    U = np.stack(np.broadcast_arrays(A[None] / (2 * np.pi), 1 - z[:, None]), -1)
-    F = tri(len(kz), len(A))[:, ::-1]
-    return dict(name=f'{name}_{t}', mat=f'石柱_{t}', V=X.reshape(-1, 3), F=F, uv=U.reshape(-1, 2))
-
-
 def road():
     import road as rd
-    L, HF = rd.L, rd.HALF
-    sh.grain('石纹.png')
-    near, far, rocks = [], [], []
-    uv = lambda X, Y: np.stack([Y / L, (X + HF) / (2 * HF)], -1)
-    for t in '甲乙':
-        Z = np.load(f'{p.W}/路_{t}.npz')
-        h, f = Z['h'], Z['f']
-        x, y = np.linspace(-HF, HF, h.shape[0]), np.arange(h.shape[1]) * L / h.shape[1]
-        ix = lambda v: np.unique(np.searchsorted(x, v).clip(0, len(x) - 1))
-        out = np.r_[3.05, 3.3, 3.55, np.arange(3.7, 5.61, .14)]
-        mid = np.r_[-2.99, -2.93, -2.87, -2.85, -2.34, -2.29, np.linspace(-2.25, 2.25, 13), 2.29, 2.34, 2.85, 2.87, 2.93, 2.99]
-        for sink, name, xs, n in ((near, '路段', np.r_[-out[::-1], mid, out], 160), (far, '路段远', np.r_[-5.6, -5.0, -4.5, -4.0, -3.3, -2.9, 2.9, 3.3, 4.0, 4.5, 5.0, 5.6], 24)):
-            V, F, U = lattice(h, x, y, uv, ix(xs), np.round(np.arange(n) * len(y) / n).astype(int), True)
-            sink.append(dict(name=f'{name}_{t}', mat=f'石路_{t}', V=V, F=F, uv=U))
-        rocks.append(curbs(t, h, f, x, y, L))
-    pil = []
-    for t in '甲乙':
-        pil.append(tower(t, 64, np.r_[np.linspace(0, .22, 34), np.linspace(.23, 1, 56)], '柱'))
-        pil.append(tower(t, 14, np.r_[np.linspace(0, .16, 6), np.linspace(.2, 1, 12)], '柱远'))
-    c = p.CAM['路']
-    s = c.sea
-    Vh, Fh = hero(90)
-    put = [dict(name='海', always=True)]
-    for i in range(-1, 40):
-        t = '甲乙'[i % 2]
-        put.append(dict(name=('路段_' if i < 6 else '路段远_') + t, at=[0, -12 + 24 * i, 0]))
-        if i < 12:
-            put.append(dict(name=f'碎石_{t}', at=[0, -12 + 24 * i, 0]))
-
-    def post(px, foot, top, t, d=None, name='柱_', thin=1.):
-        """石柱：脚在图上 (px, foot)，尖到 top；d 指定离镜头几米（不给就按脚落在海面上算）；thin 粗细打几折。"""
-        e = d or p.at('路', px, foot, s)[1] + c.D
-        size = (foot - top) / c.f * e / 22
-        one = dict(name=name + t, at=[(px - 672) / c.f * e, e - c.D, s], size=[size * thin, size * thin, size])
-        put.extend([one, one | dict(mat='倒影_' + t, always=True)])
-
-    post(228, 473, 26, '甲')
-    post(1122, 449, 146, '乙')
+    c, W = p.CAM['路'], np.load(f'{p.W}/路.npz')['loop']
+    s, N = c.sea, np.load(f'{p.W}/沿.npz')['loop']
+    up = np.tile([0, 0, 1.], (4, 1))
+    F4 = np.array([(0, 1, 2), (0, 2, 3)])
+    y0, y1 = -14., 2400.
+    rng = np.random.default_rng(7)
+    parts = [plane('海', '海', s, far=3800.), dict(name='路面', mat='路面', V=np.array([(-rd.KERB, y0, 0), (rd.KERB, y0, 0), (rd.KERB, y1, 0), (-rd.KERB, y1, 0)]), F=F4, N=up, uv=np.array([(0, -y0 / W), (1, -y0 / W), (1, -y1 / W), (0, -y1 / W)]))]
+    for i, side in enumerate((-1, 1)):          # 两边的路沿错开半圈，不对称
+        a, b = side * rd.KERB, side * (rd.KERB + rd.RISE)
+        parts.append(dict(name=f'路沿_{i}', mat='路沿', V=np.array([(a, y0, 0), (b, y0, rd.RISE), (b, y1, rd.RISE), (a, y1, 0)]), F=F4, N=up, uv=np.array([(0, .37 * i - y0 / N), (1, .37 * i - y0 / N), (1, .37 * i - y1 / N), (0, .37 * i - y1 / N)])))
+    # 沿外头立着的尖石：小的一米多一块，隔一阵一块大的，越大越少；远处叠在一起也看得出高高低低
+    z = np.load(f'{p.W}/路_石.npz')
+    info, at = z['info'], z['at']
+    big = np.argsort(-info[:, 3])[:8]          # 大的只用图上本来就大的几块，放大了不糊
+    put_ = [(y, side, 1.25 * rng.uniform(.8, 1.25), rng.integers(len(info))) for side in (-1, 1) for y in np.cumsum(rng.uniform(.6, 1.6, 300)) + 9.]
+    for gap, size, end in ((6., 1.5, 330.), (19., 1.9, 420.), (55., 2.3, 640.)):
+        for side in (-1, 1):
+            put_ += [(y, side, size * rng.uniform(.85, 1.15), rng.choice(big)) for y in np.cumsum(rng.uniform(.6, 1.4, 90) * gap) + 12. if y < end]
+    put_.sort(key=lambda q: -q[0])
+    Vs, us = [], []
+    for y, side, g, i in put_:
+        px, py, w, h, slant, low = info[i]          # 都从天边正中量起：右边的样子，左边翻过来
+        e = y + c.D
+        m = 11. / c.f * g          # 一个像素几米：照它在图上离镜头十来米算
+        k_ = .985 * rng.uniform(1.0, 1.03)          # .985：火槽外沿
+        za = .45
+        X0 = k_ * (c.hc - za)          # 贴着火槽那条线、最低那行的点
+        q = np.array([(px, py + h), (px + w, py + h), (px + w, py), (px, py)], float)
+        x_, z_ = X0 + (q[:, 0] - slant * low) * m, za - (q[:, 1] - low) * m
+        l, t, tw, th = at[i]
+        Vs.append(np.stack([side * x_, np.full(4, y), z_], 1))
+        us.append([(l, t + th), (l + tw, t + th), (l + tw, t), (l, t)])
+    parts.append(dict(name='尖石', mat='尖石', V=np.vstack(Vs), F=(np.arange(len(Vs))[:, None, None] * 4 + F4).reshape(-1, 3), N=np.tile([0, -1., 0], (4 * len(Vs), 1)), uv=np.vstack(us)))
+    z = np.load(f'{p.W}/路_柱.npz')
+    of = {n: (q, at) for n, q, at in zip(z['name'], z['box'], z['at'])}
+    posts, deep = [], []
+    def post(n, x, top=None, d=None, thin=1., flip=False):
+        """立一根石柱。n：哪一根；x：脚在图上第几列；d：离镜头几米（不给就照图上脚落在海面上算）；top：尖到图上第几行；thin：粗细打几折。"""
+        (x0, v0, w, h, foot), (l, t, tw, th) = of[n]
+        e = d or min(c.f * (c.hc - s) / (foot - c.yh), 2200.)
+        g = 1. if top is None else (c.yh + c.f * (c.hc - s) / e - top) / (foot - v0)          # 比图上大几倍（按像素）
+        m = e / c.f * g
+        X = (x - 672) / c.f * e
+        u = np.array([(l, t + th), (l + tw, t + th), (l + tw, t), (l, t)])
+        lo, hi = s - (v0 + h - foot) * m, s + (foot - v0) * m
+        off = np.array([x0 - x, x0 + w - x] if top is None else [-w / 2, w / 2]) * m * thin
+        off = -off[::-1] if flip else off
+        u = u[[1, 0, 3, 2]] if flip else u
+        V = lambda a, b: np.array([(X + off[0], e - c.D, a), (X + off[1], e - c.D, a), (X + off[1], e - c.D, b), (X + off[0], e - c.D, b)])
+        posts.append((e, V(lo, hi), u))
+        deep.append((e, V(2 * s - lo, 2 * s - hi), u))
+    for n in of:
+        post(n, {'左': 228, '右': 1122}.get(str(n), of[n][0][0] + of[n][0][2] / 2))
     # 往前走了才看得见的几根：站在他那个镜头里，正好整根藏在前两根后头，所以细一些、矮一些
-    for px, top, t, d, thin in ((228, 95, '乙', 96, .55), (228, 215, '甲', 190, .40), (1122, 215, '甲', 122, .45), (1122, 240, '乙', 235, .36)):
-        post(px, c.yh + c.f * (c.hc - s) / d, top, t, d, thin=thin)
-    for px, foot, top, d, t in ((548, 374, 303, 520, '甲'), (853, 374, 283, 480, '乙'), (741, 372, 314, 610, '乙'), (590, 371, 340, 800, '甲'), (708, 370.5, 346, 900, '乙'), (629, 370.5, 347, 1000, '甲')):
-        post(px, foot, top, t, d, '柱远_')
-    put.append(dict(name='主角', at=[0, 0, 0]))
-
-    mats = {'天': dict(shader='sky', tex=dict(tex='天_路.png'), order=-100),
-            '海': dict(shader='ashsea', tex=dict(tex='海_路.png'), set=dict(tile=24., deep_col=[.0062, .0060, .0084], sheen=[.108, .105, .118], flat_at=.165, vein=2.6, glow=.75), order=-1),
-            '碎石': dict(shader='shard', tex=dict(grain='石纹.png'), set=dict(gain=1.0)),
+    post('右', 228, 95, 96, .62, True), post('左', 228, 215, 190, .6), post('左', 1122, 215, 122, .62, True), post('右', 1122, 240, 235, .6)
+    for name, q in (('石柱', posts), ('倒影', deep)):
+        q.sort(key=lambda o: -o[0])
+        parts.append(dict(name=name, mat=name, V=np.vstack([o[1] for o in q]), F=(np.arange(len(q))[:, None, None] * 4 + F4).reshape(-1, 3), N=np.tile([0, -1., 0], (4 * len(q), 1)), uv=np.vstack([o[2] for o in q])))
+    put = [dict(name=q['name'], always=True) for q in parts] + [dict(name='主角', at=[0, 0, 0])]
+    Vh, Fh = hero(90)
+    parts.append(dict(name='主角', mat='主角', V=Vh, F=Fh))
+    mats = {'天': dict(shader='sky', tex=dict(tex='天_路.png'), order=-100), '海': dict(shader='ashsea', tex=dict(tex='海_纹.png', his_tex='海_图.png', base_tex='海_底.png'), set=dict(eye=[c.f, c.yh, c.D]), order=-20),
+            '倒影': dict(shader='mirror', tex=dict(tex='路_柱.png'), set=dict(sea=s, most=.30, fade=5.), order=-15), '石柱': dict(shader='card', tex=dict(tex='路_柱.png'), order=-14),
+            '路面': dict(shader='road', tex=dict(tex='路_面.png', gain_tex='路_远近.png'), set=dict(reach=[10.5, rd.FAR], path=.019), order=-10), '路沿': dict(shader='road', tex=dict(tex='路_沿.png', gain_tex='沿_远近.png'), set=dict(reach=[10., rd.FAR], kind=1), order=-9), '尖石': dict(shader='road', tex=dict(tex='路_石.png', gain_tex='沿_远近.png'), set=dict(reach=[10., rd.FAR], kind=2), order=-8),
             '主角': dict(shader='dark')}
-    for t in '甲乙':
-        col = dict(tex=f'柱_色_{t}.png')
-        mats[f'石路_{t}'] = dict(shader='baked', tex=dict(tex=f'路_色_{t}.png', fire_tex=f'路_火_{t}.png'), set=dict(gain=.80, gloss=.10, fire=1.8, path=.10))
-        mats[f'石柱_{t}'] = dict(shader='baked', tex=col, set=dict(gain=.85, fire_a=1.6))
-        mats[f'倒影_{t}'] = dict(shader='mirror', tex=col, set=dict(sea=s, most=.34, fade=4.0), order=1)
-    spec = dict(walk=dict(cam='路', x=[-64., 0.], into=True, shade=.55), camera=cam('路'), sky='天_路.png', haze='雾_路.png', materials=mats, put=put,
-                air=dict(air=[90., 800., .97, 1.0], low=[.05, 1.0, 14.0, 10.0], low_col=[.070, .066, .066]))
-    write('路', spec, {'路.glb': near + far + rocks + pil + [plane('海', '海', s), dict(name='主角', mat='主角', V=Vh, F=Fh)]},
-          ['天_路.png', '雾_路.png', '海_路.png', '石纹.png'] + [f'{a}_{t}.png' for a in ('路_色', '路_火', '柱_色') for t in '甲乙'])
-
+    spec = dict(walk=dict(cam='路', x=[-64., 0.], into=True, shade=.55), camera=cam('路'), sky='天_路.png', haze='雾_路.png', materials=mats, put=put, air=dict(air=[9999., 1., 0., 1.], low=[0., 1., 1., 1.], low_col=[0., 0., 0.]))
+    write('路', spec, {'路.glb': parts}, ['天_路.png', '雾_路.png', '海_纹.png', '海_图.png', '海_底.png', '路_柱.png', '路_面.png', '路_沿.png', '路_石.png', '路_远近.png', '沿_远近.png'])
 
 
 def quads(P, size, col, seed=0):
@@ -188,20 +145,12 @@ def quads(P, size, col, seed=0):
 def sparks_far(seed=0):
     """天边的火星：用户图里一颗颗量出来的，位置记成画面比例，引擎里慢慢往上飘。"""
     S = np.load(f'{p.W}/火星.npz')['S']
-    S = S[S[:, 1] < 372]
+    S = S[S[:, 1] < 345]          # 再往下的留在「天边火」那一条里
     q = k.rng(seed)
     P = np.c_[S[:, 0] / 1344, S[:, 1] / 768, q.random(len(S))]
-    size = np.clip(S[:, 2], 1.1, 5.0) * .80
-    c = np.clip(S[:, 4:7] / S[:, 4:7].max(1, keepdims=True), 0, 1) ** 2.3
+    size = np.clip(S[:, 2], 1.1, 5.0) * .66
+    c = np.array([1., .50, .14]) + q.random((len(S), 1)) * np.array([0, .16, .12])
     return quads(P, size / 768, np.c_[c, np.clip(S[:, 3] * 1.7, .12, 1)], seed)
-
-
-def ground_at(parts, X, Y):
-    """某处地面多高。"""
-    for z in parts:
-        if z['x'][0] <= X <= z['x'][-1] and z['y'][0] <= Y <= z['y'][-1]:
-            return float(z['h'][np.searchsorted(z['y'], Y).clip(0, len(z['y']) - 1), np.searchsorted(z['x'], X).clip(0, len(z['x']) - 1)])
-    return 0.
 
 
 def strip(name, mat, z, box, step, rows):
@@ -216,76 +165,45 @@ def strip(name, mat, z, box, step, rows):
     return dict(name=name, mat=mat, V=np.stack([X, z['Y'][np.ix_(iy, ix)], z['Z'][np.ix_(iy, ix)]], -1).reshape(-1, 3), F=tri(len(iy), len(ix))[:, ::-1], uv=U.reshape(-1, 2))
 
 
+def flats(names, z, more=()):
+    """一片片立着的画面，从远到近叠成一件。z：每片叫什么、离镜头几米、在图上哪儿、在拼图里哪儿；more：同一片再摆到别处 (名, X, 离镜头几米, 翻不翻)。"""
+    one = []
+    for n, d, (x, y, w, h), at in zip(z['name'], z['d'], z['box'], z['at']):
+        if n in names:
+            one.append((d, p.deep('裂', [x, x, x + w, x + w], [y, y + h, y + h, y], d), at, False))
+        for m, X, e, flip in more:
+            if m == n:          # 挪到别处：大小不变，脚还踩着地
+                P = p.deep('裂', [x, x, x + w, x + w], [y, y + h, y + h, y], d)
+                one.append((e, np.c_[P[:, 0] - P[:, 0].mean() + X, np.full(4, e - p.CAM['裂'].D), P[:, 2]], at, flip))
+    one.sort(key=lambda q: -q[0])
+    U = [np.array([(l, t), (l, t + h), (l + w, t + h), (l + w, t)]) for *_, (l, t, w, h), _ in one]
+    U = [q[[3, 2, 1, 0]] if o[3] else q for q, o in zip(U, one)]
+    F = (np.arange(len(one))[:, None, None] * 4 + np.array([(0, 1, 2), (0, 2, 3)])).reshape(-1, 3)
+    return dict(V=np.vstack([o[1] for o in one]), F=F, N=np.tile([0, -1., 0], (4 * len(one), 1)), uv=np.vstack(U))
+
+
 def burnt():
     import burnt as bn
-    sh.grain('石纹.png')
-    PART = {n: v for n, v in bn.PART.items() if n != '试'}
-    z = {n: dict(np.load(f'{p.W}/裂_{n}.npz')) for n in PART}
-    parts, put, mats = [], [], {}
+    z = dict(np.load(f'{p.W}/裂_片.npz'))
+    feet = p.CAM['裂'].D + .3          # 人脚下那条往后让一点，不跟人叠在一个面上
+    z['d'] = np.where((z['name'] == '条') & (np.abs(z['d'] - p.CAM['裂'].D) < .01), feet, z['d'])
+    far = z['d'] > feet + .1
     q = k.rng(5)
-    for n, box in PART.items():
-        parts.append(strip(f'地_{n}', f'地_{n}', z[n], box, *dict(近左=(.16, 74), 近右=(.16, 74), 中=(.45, 44), 远=(1.0, 30))[n]))
-        put.append(dict(name=f'地_{n}', always=True))
-        mats[f'地_{n}'] = dict(shader='baked', tex=dict(tex=f'裂_色_{n}.png', fire_tex=f'裂_火_{n}.png'), set=dict(gain=1.0, gloss=.55, fire=.88, fire_lo=[1., .15, .03], fire_hi=[1., .55, .18], column=[.488, .045, .32 if n in '中远' else .20, .30]))
-    # 碎石堆：一块块断石堆上去；裂口边上再散一些小的
-    Vs, Fs, Cs, Us, m = [], [], [], [], 0
-    def stone(X, Y, w, tall, sink, lamp, tone=.0036):
-        nonlocal m
-        V, F = sh.shard(int(q.integers(1 << 30)), w, tall, q.uniform(.15, .65), int(q.integers(9, 16)))
-        base = ground_at(list(z.values()), X, Y)
-        V = k.move((X, Y, base - sink), 1, q.uniform(0, 6.28), q.uniform(-.5, .5), q.uniform(-.5, .5))(V)
-        P, T, N = sh.split(V, F)
-        N3 = np.repeat(N, 3, 0)
-        c = sh.light(P, N3, tone * q.uniform(.55, 1.5), glow=(1.9, 1.35, .80), low=(.40, .33, .26), high=(.16, .16, .165), back=(.30, .285, .28), foot=P[:, 2].min() + .1, tall=.35)
-        if lamp is not None and len(lamp):
-            c = c + .0028 * sh.fire(P, N3, lamp[:, :3], lamp[:, 3], .18) * [1., .62, .45]
-        shine = np.clip(N3[:, 2] * .7 + N3[:, 1] * .5, 0, 1) ** 4 * q.uniform(0, 1) ** 2 * .7
-        Vs.append(P); Fs.append(T + m); Cs.append(np.c_[c, shine]); Us.append(sh.flat_uv(P, N, 1.1) + q.uniform(0, 1, 2)); m += len(P)
-    flames = []
-    for cx, cy, a, b, tall in bn.MOUNDS:
-        lamps = []
-        for t in np.linspace(3.3, 6.1, 9):
-            X, Y = cx + a * .96 * np.cos(t), cy + b * .96 * np.sin(t)
-            if q.random() < .62:
-                lamps.append((X, Y, ground_at(list(z.values()), X, Y) + .08, q.uniform(.5, 1.6)))
-        lamps = np.array(lamps).reshape(-1, 4)
-        far = cy > 25
-        for j in range(int((34 if far else 80) * min(1.4, a * b / 2.6) + 10)):
-            d, t = np.sqrt(q.random()) * 1.02, q.uniform(0, 6.28)
-            big = q.random() ** 1.6
-            w = (.16 + .40 * big) * (1.5 if far else 1.)
-            stone(cx + a * d * np.cos(t), cy + b * d * np.sin(t), w, w * q.uniform(.6, 1.15), .06, lamps)
-        for X, Y, Z, pw in lamps:
-            for _ in range(int(q.integers(0, 4))):
-                flames.append((X + q.normal() * .22, Y - q.uniform(0, .2), Z - .10, q.uniform(.08, .24) * (.6 + .5 * pw)))
-    for cx, cy, a, b in bn.HOLES:
-        for j in range(15):
-            t = q.uniform(0, 6.28)
-            X, Y = cx + a * 1.05 * np.cos(t) * q.uniform(.5, 1.2), cy + b * 1.05 * np.sin(t) * q.uniform(.5, 1.2)
-            if abs(Y + .1) > .8:
-                w = .07 + .26 * q.random() ** 2.5
-                stone(X, Y, w, w * .9, .05, None, .0045)
-    parts.append(dict(name='断石', mat='断石', V=np.vstack(Vs), F=np.vstack(Fs), uv=np.vstack(Us), col=np.c_[np.clip(np.vstack(Cs)[:, :3], 0, 1) ** (1 / 2.2), np.clip(np.vstack(Cs)[:, 3:], 0, 1)]))
-    fl = np.array(flames)
-    parts.append(dict(name='火苗', mat='火苗', **quads(fl[:, :3], fl[:, 3], np.tile([1., .7, .3, 1.], (len(fl), 1)), 1)))
-    parts.append(dict(name='天边火星', mat='天边火星', **sparks_far()))
-    P = np.c_[q.uniform(-34, 34, 260), q.uniform(-3.5, 26, 260), q.uniform(0, 9, 260)]
-    size = .012 + .030 * q.random(260) ** 2.5
-    parts.append(dict(name='近处火星', mat='近处火星', **quads(P, size, np.c_[np.tile([1., .62, .22], (260, 1)), q.uniform(.4, 1, 260)], 2)))
-    parts.append(plane('远地', '远地', -.6, near=80.))
-    for j, (Y, tall) in enumerate(((1.8, 1.9), (4.2, 2.3), (8.0, 2.8))):          # 人身后贴地的薄烟
-        parts.append(dict(name=f'薄烟_{j}', mat='薄烟', V=np.array([(-40, Y, -.35), (40, Y, -.35), (40, Y, tall), (-40, Y, tall)], float), F=np.array([(0, 1, 2), (0, 2, 3)]), N=np.tile([0, -1., 0], (4, 1)), uv=np.zeros((4, 2))))
-        put.append(dict(name=f'薄烟_{j}', always=True))
+    parts = [dict(name='地_后', mat='地_后', **flats(['条', *bn.HEAP], {n: v[far] for n, v in z.items()}, bn.MORE)), dict(name='地_前', mat='地_前', **flats(['条'], {n: v[~far] for n, v in z.items()})),
+             dict(name='天边火', mat='天边火', V=np.array([(-1, 0, 1), (-1, 0, 0), (1, 0, 0), (1, 0, 1.)]), F=np.array([(0, 1, 2), (0, 2, 3)]), N=np.tile([0, -1., 0], (4, 1)), uv=np.array([(0, 0), (0, 1), (1, 1), (1, 0.)])),
+             dict(name='天边火星', mat='天边火星', **sparks_far())]
+    P = np.c_[q.uniform(-31, 31, 230), q.uniform(-3.5, 26, 230), q.uniform(0, 9, 230)]
+    parts.append(dict(name='近处火星', mat='近处火星', **quads(P, .012 + .030 * q.random(230) ** 2.5, np.c_[np.tile([1., .62, .22], (230, 1)), q.uniform(.4, 1, 230)], 2)))
+    for j, (Y, tall) in enumerate(((.75, 1.1), (1.7, 2.4), (3.0, 2.4))):          # 人身后贴地的薄烟，多高写在 uv 里
+        parts.append(dict(name=f'薄烟_{j}', mat='薄烟', V=np.array([(-40, Y, -.35), (40, Y, -.35), (40, Y, tall), (-40, Y, tall)], float), F=np.array([(0, 1, 2), (0, 2, 3)]), N=np.tile([0, -1., 0], (4, 1)), uv=np.full((4, 2), tall)))
+    put = [dict(name=q['name'], always=True) for q in parts]
     Vh, Fh = hero(0)
     parts.append(dict(name='主角', mat='主角', V=Vh, F=Fh))
-    put += [dict(name='远地', always=True), dict(name='断石'), dict(name='火苗', always=True), dict(name='天边火星', always=True), dict(name='近处火星', always=True), dict(name='主角', at=[0, 0, .02])]
-    mats |= {'天': dict(shader='skyfire', tex=dict(tex='天_裂.png', fire_tex='天边火_裂.png'), set=dict(strip=[300. / 768, 440. / 768]), order=-100),
-             '远地': dict(shader='farland', tex=dict(tex='海_路.png'), set=dict(tile=30., base=[.0062, .0056, .0050]), order=-1),
-             '断石': dict(shader='shard', tex=dict(grain='石纹.png'), set=dict(gain=1.0, shine_col=[.055, .050, .046])),
-             '薄烟': dict(shader='smoke', tex=dict(tex='桌_雾.png'), order=2), '火苗': dict(shader='flame', order=3), '天边火星': dict(shader='sparks_far', order=-50), '近处火星': dict(shader='sparks_near', order=4), '主角': dict(shader='dark')}
-    spec = dict(walk=dict(cam='裂', x=[-26., 26.], pan=[-16.65, 16.65], lead=-1.5, shade=.6), camera=cam('裂'), sky='天_裂.png', haze='雾_裂.png', materials=mats, put=put, air=dict(air=[50., 420., .85, .55], low=[.20, .9, 12.6, 6.0], low_col=[.036, .030, .025]))
-    write('裂', spec, {'裂.glb': parts}, ['天_裂.png', '雾_裂.png', '天边火_裂.png', '海_路.png', '石纹.png', '桌_雾.png'] + [f'裂_{c}_{n}.png' for c in '色火' for n in PART])
-
+    put.append(dict(name='主角', at=[0, 0, 0]))
+    mats = {'天': dict(shader='sky', tex=dict(tex='天_裂.png'), order=-100), '地_后': dict(shader='flats', tex=dict(tex='裂_片.png'), order=-60), '天边火星': dict(shader='sparks_far', order=-50), '天边火': dict(shader='skyfire', tex=dict(tex='天边火_裂.png'), order=-49),
+            '薄烟': dict(shader='smoke', tex=dict(tex='桌_雾.png'), order=-10), '地_前': dict(shader='flats', tex=dict(tex='裂_片.png'), order=-5), '近处火星': dict(shader='sparks_near', order=4), '主角': dict(shader='dark')}
+    spec = dict(walk=dict(cam='裂', x=[-23.7, 23.7], pan=[-bn.PAN, bn.PAN], lead=-1.5, shade=.6), camera=cam('裂'), sky='天_裂.png', haze='雾_裂.png', materials=mats, put=put, air=dict(air=[9999., 1., 0., 1.], low=[0., 1., 1., 1.], low_col=[0., 0., 0.]))
+    write('裂', spec, {'裂.glb': parts}, ['天_裂.png', '雾_裂.png', '天边火_裂.png', '桌_雾.png', '裂_片.png'])
 
 
 def card(name, mat, far, box, step=12):
