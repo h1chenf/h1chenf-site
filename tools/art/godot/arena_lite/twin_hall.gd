@@ -19,6 +19,8 @@ const SIDE := 1.27        ## 倒影要看多宽（每米远往旁边几米）
 ## 半透明的件从远到近怎么画。引擎按每件的正中排，又高又宽的件会排错：正中那束线该画在光柱前头，不然被冲淡
 const ORDER: Array[String] = ["线_后", "线_高处_后", "尽头的雾", "天窗的白", "光柱", "线_高处_中", "线_中", "烛晕", "线_高处_前", "线_前"]
 
+const SWAP := 0.9        ## 两个影子换边，光换过去要几秒
+
 ## 倒影画多细：1 = 和屏幕一样，0 = 不要倒影（最省）
 @export_range(0.0, 1.0) var mirror_scale := 0.75
 
@@ -28,6 +30,9 @@ var night := false
 var _mirror: SubViewport
 var _below: Camera3D
 var _floor: Array[ShaderMaterial] = []
+var _edge := 0.0        ## 明暗的分界现在在哪（x）
+var _side := 1.0        ## 现在哪边暗：右边 1，左边 -1，正在换就在中间
+var _want := 1.0
 var _stand := PackedVector4Array([Vector4.ZERO, Vector4.ZERO, Vector4.ZERO])
 
 
@@ -150,13 +155,24 @@ func _process(_delta: float) -> void:
 
 ## 换光。much：天光收掉多少，0 = 全亮，1 = 只剩蜡烛。
 ## 打双影时只收一半：at 是分界在哪（两个影子正当中的 x）；side 是哪边暗，右边 1、左边 -1，换边时让它慢慢从 1 走到 -1。
-## whole = true 时整间一起收，不管分界
-func lights(much: float, at := 0.0, side := 1.0, whole := false) -> void:
+## whole：另外那一半也跟着收几成，1 = 整间一起收，不管分界
+func lights(much: float, at := 0.0, side := 1.0, whole := 0.0) -> void:
 	for m: ShaderMaterial in _mats.values():
 		m.set_shader_parameter("dusk", much if night else 0.0)
 		m.set_shader_parameter("edge", at)
 		m.set_shader_parameter("dark_side", side)
-		m.set_shader_parameter("halves", 0.0 if whole else 1.0)
+		m.set_shader_parameter("halves", 1.0 - whole)
+
+
+## 打双影时每帧叫一次：黑的站亮的半边，白的站暗的半边，分界在他们正当中。
+## 分界慢慢跟着挪；他们换了边，光也慢慢换过去。两个人贴在一起的时候先不换，免得来回跳。
+func follow(black: Vector3, white: Vector3, dt: float) -> void:
+	var gap := white.x - black.x
+	if absf(gap) > 0.8:
+		_want = signf(gap)
+	_edge = lerpf(_edge, (black.x + white.x) * 0.5, 1.0 - exp(-dt * 5.0))
+	_side = move_toward(_side, _want, dt * 2.0 / SWAP)
+	lights(1.0, _edge, smoothstep(-1.0, 1.0, _side) * 2.0 - 1.0)
 
 
 ## 人站在哪，脚下就压一块浅影子。最多三个（主角和两个影子）：i 是第几个，tall 是多高，deep 是影子多深，0 = 不要了

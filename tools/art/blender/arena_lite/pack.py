@@ -144,11 +144,22 @@ def tell(a, path, night):
     json.dump(out, open(path, 'w', encoding='utf-8'), ensure_ascii=False)
 
 
+def second(a, bars, lines):
+    """第二套光的倍数（night.py）。没烘过，或者模型改过、点数对不上了，就当没有。"""
+    if not os.path.exists(a.path('夜.pkl')):
+        return None
+    night = a.load('夜.pkl')
+    if {n: len(b[0]) for n, b in bars.items()} == {n: len(k) for n, k in night.get('bars', {}).items()} and [len(q[1]) for q in lines] == [len(k) for k in night['lines']]:
+        return night
+    print('夜.pkl 和现在的模型对不上，要重跑 night.sh')
+
+
 def main():
     a, path = lite.arena(), sys.argv[2]
-    hi, night = a.load('hi.pkl'), a.load('夜.pkl') if os.path.exists(a.path('夜.pkl')) else None
+    hi, bars, (lines, taken) = a.load('hi.pkl'), a.load('条色.pkl') if a.conf.get('by_vertex') else {}, a.load('threads.pkl')
+    night = second(a, bars, lines)
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    obs = {n: build(n, bits, hi[n]['M'] if n in hi else np.eye(4)) for n, bits in gather(a, hi, a.load('sheets.pkl'), a.load('条色.pkl') if a.conf.get('by_vertex') else {}, *a.load('threads.pkl'), night).items() if any(len(b[1]) for b in bits)}
+    obs = {n: build(n, bits, hi[n]['M'] if n in hi else np.eye(4)) for n, bits in gather(a, hi, a.load('sheets.pkl'), bars, lines, taken, night).items() if any(len(b[1]) for b in bits)}
     bpy.context.view_layer.update()
     for n, ob in obs.items():
         up = obs.get(hi[n]['parent']) if n in hi else None

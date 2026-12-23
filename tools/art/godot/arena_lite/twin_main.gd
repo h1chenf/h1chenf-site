@@ -1,5 +1,5 @@
 extends "res://main.gd"
-## 白蜡双拱大殿的试看：左右方向键走，镜头跟着人滑，最多滑到两头各 9 米。
+## 白蜡双拱大殿的试看：左右方向键走，镜头跟着人滑，最多滑到两头各 9 米；空格换光。
 ##   godot --path . twin.tscn                                            直接开（按住 Shift 走慢点）
 ##   godot --path . twin.tscn -- --shot 图.png [--fine] [--man 12.5]      人站在 x 米处出一张图，镜头照规矩跟过去；[--x -9] 镜头另外定
 ##       [--dusk 1 --edge 1.6 --side 1] 天光收掉多少、分界在哪、暗的在右边(1)还是左边(-1)   [--whole] 整间一起暗
@@ -8,6 +8,10 @@ extends "res://main.gd"
 
 var hall: TwinHall
 var man: Node3D
+var _mood := 0        ## 空格换到哪一种光了
+var _dusk := 0.0
+var _side := 1.0
+var _whole := 0.0
 
 
 func _build() -> void:
@@ -39,12 +43,12 @@ func _build() -> void:
 		for n: MeshInstance3D in hall.find_children("*", "MeshInstance3D", true, false):
 			n.visible = not hall.view["air"].has(n.mesh.surface_get_material(0).resource_name)
 	if _arg("--dusk"):
-		hall.lights(float(_arg("--dusk")), float(_arg("--edge", "0")), float(_arg("--side", "1")), _has("--whole"))
+		hall.lights(float(_arg("--dusk")), float(_arg("--edge", "0")), float(_arg("--side", "1")), 1.0 if _has("--whole") else 0.0)
 	_stand()
 	if _free():
 		get_window().mode = Window.MODE_FULLSCREEN
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
-		_hint("← →  走        Shift  慢走        Esc  关")
+		_hint("← →  走        空格  换光：全亮、右边暗、左边暗、全暗        Shift  慢走        Esc  关" if hall.night else "← →  走        Shift  慢走        Esc  关")
 
 
 func _model() -> String:
@@ -82,6 +86,12 @@ func _shoot(path: String) -> void:
 func _process(dt: float) -> void:
 	if man == null or not _free():
 		return
+	if Input.is_action_just_pressed("ui_select"):
+		_mood = (_mood + 1) % 4
+	_dusk = move_toward(_dusk, 0.0 if _mood == 0 else 1.0, dt / TwinHall.SWAP)
+	_side = move_toward(_side, -1.0 if _mood == 2 else 1.0, dt * 2.0 / TwinHall.SWAP)
+	_whole = move_toward(_whole, 1.0 if _mood == 3 else 0.0, dt / TwinHall.SWAP)
+	hall.lights(_dusk, cam.position.x, _side, _whole)
 	var dir := Input.get_axis("ui_left", "ui_right")
 	if dir != 0.0:
 		man.position.x = clampf(man.position.x + dir * dt * (PACE * 0.4 if Input.is_key_pressed(KEY_SHIFT) else PACE), -TwinHall.WALK, TwinHall.WALK)

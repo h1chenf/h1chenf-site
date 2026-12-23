@@ -220,21 +220,35 @@ def eave():
     V.pour(L); return V.mesh(.26), V
 
 
-def crust():
-    """檐上那丛蜡柱身上淌的：从一支支尖肩上出来，顺着竖沟往下，把一根根粘成一整丛；半腰凝出几道悬着的檐，下头挂坠子。"""
-    V = Vat((-7.2, -1.9, LEDGE - .3), (10.0, 5.2, 58), .11); S = shrine.shafts(); g = rng(13)
-    for i, (u, v, R, z1) in enumerate(S):
-        X = shrine.stem(u, v, R, z1, 300 + i)
-        for a, b in zip(X[:-1], X[1:]):
+def run_down(V, S, X, g, drop=12, dip=False, w=1.0):
+    """一支支蜡柱（S 是 shrine.shafts 那种表，X 是各自的截面）放进缸里，蜡从尖肩上出来，顺着竖沟往下，把一根根粘成一整丛。
+    drop：一半的蜡往下错开多少米才出来；柱子矮的要给小，不然全挤在脚下，堆成一个平顶的墩子。dip：尖也裹上蜡；矮的几支露着尖，像兽爪的指甲。w：蜡条粗细乘几。"""
+    for q in X:
+        for a, b in zip(q[:-1], q[1:]):
             c0, c1 = a.mean(0), b.mean(0); r0, r1 = (np.linalg.norm(q[:, :2] - q.mean(0)[:2], axis=1).max() for q in (a, b)); n = max(1, int((c1[2] - c0[2]) / 1.4))
             for j in range(n): t0, t1 = j / n, (j + 1) / n; m = c0 + (c1 - c0) * (t0 + t1) / 2; V.lathe(m[0], m[1], [(r0 + (r1 - r0) * t0, c0[2] + (c1[2] - c0[2]) * t0), (r0 + (r1 - r0) * t1, c0[2] + (c1[2] - c0[2]) * t1)])
     V.soften(.08); L = []
+    for q in X if dip else (): o = q.mean(1); r = np.linalg.norm(q[:, :, :2] - o[:, None, :2], axis=2).max(1); z = np.arange(o[4, 2], o[-1, 2], .06); V.blobs(np.stack([*(np.interp(z, o[:, 2], a) for a in (o[:, 0], o[:, 1])), z, *[np.interp(z, o[:, 2], r) + .035] * 2, np.full(len(z), .03)], 1))
     for i, (u, v, R, z1) in enumerate(S):
-        for j in range(int(7 + 9 * R)): z = z1 - R * g.uniform(3.2, 7.0) - (0 if g.random() < .5 else g.uniform(0, 12)); z = max(z, LEDGE + 2); q = u + (shrine.LEAN[0] - u) * .34 * (z - LEDGE) / 30, v + (shrine.LEAN[1] - v) * .34 * (z - LEDGE) / 30; a = FRONT + g.normal(0, .9); r = g.uniform(.10, .22); L.append(dict(x=q[0] + R * 1.05 * math.cos(a), y=q[1] + R * 1.05 * math.sin(a), z=z, r=r, L=g.uniform(4, 17), dx=math.cos(a), dy=math.sin(a), seed=i * 40 + j, wob=.10, neck=.40, k=r * .6, wide=1.2, hang=.6))
-    V.pour(L); L = []
-    for i, (u, v, z, w) in enumerate(((6.05, -.45, 34.2, 1.0), (7.5, .5, 30.8, .75), (-1.6, -.1, 39.4, .85), (-4.9, .1, 33.2, .70), (2.6, .0, 46.5, .9))):                                                                 # 半腰上几支收了头的：一圈挑出来的檐，上头一个尖
+        for j in range(int((7 + 9 * R) / w)): z = z1 - R * g.uniform(3.2, 7.0) - (0 if g.random() < .5 else g.uniform(0, drop)); z = max(z, LEDGE + 2); q = u + (shrine.LEAN[0] - u) * .34 * (z - LEDGE) / 30, v + (shrine.LEAN[1] - v) * .34 * (z - LEDGE) / 30; a = FRONT + g.normal(0, .9); r = g.uniform(.10, .22) * w; L.append(dict(x=q[0] + R * 1.05 * math.cos(a), y=q[1] + R * 1.05 * math.sin(a), z=z, r=r, L=g.uniform(4, 17), dx=math.cos(a), dy=math.sin(a), seed=i * 40 + j, wob=.10, neck=.40, k=r * .6, wide=1.2, hang=.6))
+    V.pour(L)
+
+
+def crust():
+    """檐上那丛蜡柱身上淌的；半腰凝出几道悬着的檐，下头挂坠子。"""
+    V = Vat((-7.2, -1.9, LEDGE - .3), (10.0, 5.2, 58), .11); S = shrine.shafts(); g = rng(13); run_down(V, S, [shrine.stem(*q, 300 + i) for i, q in enumerate(S)], g); L = []
+    for i, (u, v, z, w) in enumerate(((-1.6, -.1, 39.4, .85), (-4.9, .1, 33.2, .70), (2.6, .0, 46.5, .9)), 2):                                                                 # 半腰上几支收了头的：一圈挑出来的檐，上头一个尖
         turned(V, u, v, [(w * .50, z - 1.6 * w), (w * .62, z - .7 * w), (w * 1.02, z - .1 * w), (w * 1.06, z + .06 * w), (w * .80, z + .42 * w), (w * .50, z + .78 * w), (w * .40, z + 1.4 * w), (w * .62, z + 1.6 * w), (w * .36, z + 1.95 * w), (w * .24, z + 2.7 * w), (.10, z + 4.2 * w)], .12, .05, i); L += drips(u, v, w * 1.05, z, (.11, .18), (1.0, 4.6), g, 2.4, seed=2000 + i) + drips(u, v, w * .60, z + 1.55 * w, (.10, .13), (.4, 1.4), g, 2.6, seed=2050 + i)
     V.pour(L); return V.mesh(.22, loose=1.2), None
+
+
+# 檐角上再站几支，一支比一支矮，尖都是烛焰的样子。这儿看得最清楚，别放带檐的蜡帽：檐下两个黑洞，远看像骷髅头
+CORNER = [(6.08, -.42, .47, 38.8), (5.50, -.62, .33, 35.8), (6.72, .02, .36, 36.8), (7.42, .30, .45, 35.4), (6.62, -.72, .30, 33.6), (8.02, .30, .34, 33.0), (7.26, -.50, .26, 32.0)]
+
+
+def corner():
+    """檐角上那几支：(柱子, 淌在上头的蜡)。"""
+    X = [shrine.stem(*q, 420 + i) for i, q in enumerate(CORNER)]; V = Vat((4.6, -1.9, LEDGE - .3), (9.0, 1.9, 40.4), .05); run_down(V, CORNER, X, rng(23), 3.5, True, .62); return (shrine._join([shrine.c.shell(x) for x in X]), V.mesh(.06, loose=1.2)), None
 
 
 def nook():
@@ -333,10 +347,10 @@ def _top(q):
 def parts():
     """六缸各倒各的，同时跑。"""
     import multiprocessing as mp
-    with mp.get_context('fork').Pool(4) as pool: got = dict(zip(('inner', 'outer', 'eave', 'crust', 'nook'), pool.map(_run, ('inner', 'outer', 'eave', 'crust', 'nook'), 1)))
+    with mp.get_context('fork').Pool(4) as pool: got = dict(zip(('inner', 'outer', 'eave', 'crust', 'nook', 'corner'), pool.map(_run, ('inner', 'outer', 'eave', 'crust', 'nook', 'corner'), 1)))
     tops = {'里': _top(got['inner'][1]), '外': _top(got['outer'][1]), '檐': _top(got['eave'][1])}; tops['檐柱'] = lambda u, v: tops['檐'](u, v, PIER[2] + 1.2); L, R = tapers(-1, tops, 5000), tapers(1, tops, 9000); L_ = Lot(); st = votives(L_)
     for a, u0, u1, d in (('eave', 8.2, 10.6, .55), ('outer', 9.5, 14.0, .12)): m = got[a][0]; V, _, _, C = m.arrays(); m.C = [C * (1 - d * ss(u0, u1, V[:, 0]))]                  # 越往外越沉在暗处
-    P = {n: shrine.pair('蜡', (got[a][0], '蜡')) for n, a in (('蜡_里', 'inner'), ('蜡_外', 'outer'), ('蜡_檐', 'eave'), ('蜡_塔', 'crust'), ('蜡_门洞', 'nook'))}; return {**P, '烛_左': L.parts(), '烛_右': R.parts(), '墙脚烛': L_.parts(), '墙脚烛台': Part('小件', [(st, '墙石')])}
+    P = {n: shrine.pair('蜡', (got[a][0], '蜡')) for n, a in (('蜡_里', 'inner'), ('蜡_外', 'outer'), ('蜡_檐', 'eave'), ('蜡_塔', 'crust'), ('蜡_门洞', 'nook'))}; P['蜡_檐角'] = shrine.pair('蜡', (got['corner'][0][0], '柱'), (got['corner'][0][1], '蜡')); return {**P, '烛_左': L.parts(), '烛_右': R.parts(), '墙脚烛': L_.parts(), '墙脚烛台': Part('小件', [(st, '墙石')])}
 
 
 if __name__ == '__main__':

@@ -15,7 +15,7 @@ from PIL import Image
 
 import lite
 
-TOP = 4.0                                       # 最多存到几倍
+TOP = 8.0                                       # 最多存到几倍：烛火边上本来暗的地方要亮好几倍
 LEAST = .003                                    # 两边都垫这么多（线性），免得黑处除出天大的数
 LUM = np.array([.2126, .7152, .0722])
 
@@ -30,8 +30,8 @@ def times(night, day):
 
 
 def sheet(a, there, i):
-    """第 i 张：暗的是亮的几倍。亮的那张缩到暗的那么大再比。"""
-    day, night = np.load(a.path(f'图{i}.npy')), np.load(f'{there}/图{i}.npy').astype(np.float32)
+    """第 i 张：暗的是亮的几倍。亮的那张缩到暗的那么大再比。两边都按存成图以后的算：比 1 还亮的已经削平了。"""
+    day, night = np.minimum(np.load(a.path(f'图{i}.npy')), 1), np.minimum(np.load(f'{there}/图{i}.npy'), 1).astype(np.float32)
     n = len(night)
     k = len(day) // n
     day = np.stack([day[j::k, l::k].astype(np.float32) for j in range(k) for l in range(k)]).mean(0)
@@ -39,7 +39,7 @@ def sheet(a, there, i):
 
 
 def two(R):
-    """一堆倍数（每行红绿蓝）里最冷的和最暖的两种颜色，亮度归成 1。"""
+    """一堆倍数（每行红绿蓝）里最冷的和最暖的两种颜色，亮度归成 1：只有天光照着的，和贴着烛火的。"""
     h = R / np.maximum(R @ LUM, 1e-6)[:, None]
     w = h[:, 0] - h[:, 2]
     lo, hi = np.percentile(w, [3, 97])
@@ -47,23 +47,32 @@ def two(R):
     return pick(w <= lo), pick(w >= hi)
 
 
+def split(R, cool, warm):
+    """倍数拆成 (天光几份, 烛光几份)。"""
+    return R @ np.linalg.pinv(np.stack([cool, warm], 1)).T
+
+
 def main():
     a, name, out = lite.arena(), sys.argv[2], sys.argv[3]
     there = a.path(name)
+    tint = np.array(a.conf['moods'][name].get('tint', [1, 1, 1]), float)    # 剩下的那点天光往冷里偏多少，烛光的暖才跳得出来
+    tint /= tint @ LUM
     for i in range(a.conf['atlases']):
         r = sheet(a, there, i)
-        print('第', i, '张：是亮的几倍，十分位', np.percentile(r @ LUM, [1, 10, 50, 90, 99, 99.9]).round(3))
+        some = r[::7, ::7].reshape(-1, 3)
+        cool, warm = two(some[(some @ LUM > .03) & (some @ LUM < TOP)])
+        r = r + split(r, cool, warm)[..., :1] * (tint - 1) * cool
+        print('第', i, '张：是亮的几倍，十分位', np.percentile(r @ LUM, [1, 10, 50, 90, 99]).round(3), '天光的颜色', cool.round(3), '烛光的颜色', warm.round(3))
         grain = np.random.default_rng(i).random(r.shape[:2] + (1,), np.float32)
         Image.fromarray((np.sqrt(np.clip(r / TOP, 0, 1)) * 255 + grain).clip(0, 255).astype(np.uint8)[::-1]).save(f'{out}/图{i}暗.png')
 
     load = lambda f: pickle.load(open(f'{there}/{f}', 'rb'))
-    keep = {}
+    keep = {'cool': tint.tolist()}
     if a.conf.get('by_vertex'):
         day, night, room = a.load('条色.pkl'), load('条色.pkl'), a.conf.get('bar_room', 1.0)
         R = {n: times(linear(night[n][2]) * room, linear(day[n][2]) * room) for n in day}
         cool, warm = two(np.concatenate(list(R.values())))
-        B = np.linalg.pinv(np.stack([cool, warm], 1))
-        keep = {'bars': {n: (r @ B.T).clip(0, TOP) for n, r in R.items()}, 'cool': cool.tolist(), 'warm': warm.tolist()}
+        keep = {'bars': {n: split(r, cool, warm).clip(0, TOP) for n, r in R.items()}, 'cool': (cool * tint).tolist(), 'warm': warm.tolist()}
         miss = np.concatenate([keep['bars'][n] @ np.stack([cool, warm]) - r for n, r in R.items()])
         print('条：天光的颜色', cool.round(3), '烛光的颜色', warm.round(3), '拆完差', np.abs(miss).mean().round(4))
     lines = []
