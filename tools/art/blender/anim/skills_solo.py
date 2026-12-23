@@ -68,6 +68,8 @@ MOVES = dict(yaozhu=(yaozhu, 146, "摇烛"))
 
 SAY = dict(yaozhu="站不稳：甩一刀、仰倒翻着劈、撑地扫一圈、直挺挺栽下去劈，坐倒")
 
+DRESS = {}                                              # 短片里除了他还画什么：招名 → 函数(人) → 函数(第几格) → [(顶点, 面, 颜色)]
+
 
 def perform(move, who="hero", player=False, power=1.0, quiet=True, **k):
     """单人演示，默认不写顿帧（没有挨打的人，停一下只会像卡住）。"""

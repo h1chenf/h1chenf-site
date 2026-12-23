@@ -2,10 +2,10 @@
 
   python solo_film.py yaozhu 出片.mp4 --no 3              # 原速两遍（镜头不动），再 1/3 慢放一遍（镜头跟着人）
   python solo_film.py yaozhu 出图.png --still 17,34,81   # 只出这几个招谱 tick 的静图
-  python solo_film.py gundeng 逐格.png --sheet 0,96,4     # 逐格小图，拼成一张（影子的招用它看，score_view 只画得出人）
+  python solo_film.py yaozhu 逐格.png --sheet 0,96,4      # 逐格小图，拼成一张；加 --zoom 1.5 放大、镜头跟着人
 
 地上每一道短线是一米。慢放是把两格之间补出来的，不是一格放三遍。
-影子的招（skills_shadow.py）除了他自己还有别的东西要画：灯、线、另一个他，写在招谱的 DRESS 里。
+除了他自己还要画别的（线、水花），写在招谱的 DRESS 里。
 """
 from __future__ import annotations
 
@@ -15,64 +15,32 @@ import math
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+from film_actor import Actor
 from film_kit import DIM, H, LIGHT, W, Lens, bg, encoder, marks, write
 from score_film import FONT
-from score_view import book
-from shadow_kit import Actor
+from skills_solo import DRESS, MOVES, SAY, perform
 
 GROUND = 0.875
 SLOW = 3                                                # 慢放几倍
 HEAD, TAIL = 10, 16                                     # 每一遍开头、结尾各多站几格
 
 
-def halo(im, x, y, r, gain):
-    """灯光：在画面上加一团圆的亮。"""
-    h, w = im.shape[:2]
-    r = int(r)
-    x0, x1, y0, y1 = max(0, x - r), min(w, x + r), max(0, y - r), min(h, y + r)
-    if x0 >= x1 or y0 >= y1:
-        return im
-    d = np.hypot(np.arange(x0, x1)[None, :] - x, np.arange(y0, y1)[:, None] - y) / r
-    a = (np.clip(1 - d, 0, 1) ** 2 * gain * 256).astype(np.uint16)[..., None]
-    q = im[y0:y1, x0:x1].astype(np.uint16)
-    im[y0:y1, x0:x1] = (q + (((np.array([255, 236, 196], np.uint16) - np.minimum(q, 190)) * a) >> 8)).clip(0, 255).astype(np.uint8)
-    return im
-
-
 class Solo:
     def __init__(self, move, no=0):
-        m = book(move)
-        self.s = s = m.perform(move)
-        self.no, self.name, self.say = no, m.MOVES[move][2], m.SAY[move]
-        self.me = Actor(s)
-        dress = getattr(m, "DRESS", {}).get(move)
-        self.shadow = dress is not None
-        self.parts = dress(self.me) if dress else (lambda u: [self.me.draw(self.me.at(u))])
+        self.s = s = perform(move)
+        self.no, (_, _, self.name), self.say = no, MOVES[move], SAY[move]
+        self.me = me = Actor(s)
+        more = DRESS[move](me) if move in DRESS else (lambda u: [])     # 除了他还画什么
+        self.parts = lambda u: [me.draw(me.at(u))] + more(u)
         self.n = self.me.n
-        lo, hi, top = [], [], []
-        for k in range(self.n):
-            q = [p[0] for p in self.parts(k) if not isinstance(p[0], str) and len(p) == 3]      # 第四项写了东西的不管出不出画面
-            lo.append(min(v[:, 0].min() for v in q))
-            hi.append(max(v[:, 0].max() for v in q))
-            top.append(max(v[:, 2].max() for v in q))
-        self.box = np.stack([lo, hi], 1)
-        self.lo, self.hi, self.top = min(lo) - 0.15, max(hi) + 0.15, max(top) + 0.06
-        self.hits = sorted([s.real[q["t"]] for q in s.hits] + [m_ for m_ in getattr(s, "marks", [])])
+        self.box = np.array([(v[:, 0].min(), v[:, 0].max()) for v in me.V])     # 取景只管人和刀
+        self.lo, self.hi, self.top = self.box.min() - 0.15, self.box.max() + 0.15, max(v[:, 2].max() for v in me.V) + 0.06
+        self.hits = [s.real[q["t"]] for q in s.hits]
         self.lens, self.gy = Lens(W, H), int(GROUND * H)
 
     def shoot(self, lens, base, u, c, ppm, gy):
-        """第 u 格的画面。影子的招：灯把墙照亮一团；地面以下的都遮掉（他能沉进地里）。"""
-        P = self.parts(u)
-        im = base.copy()
-        for p in P:
-            if isinstance(p[0], str):                       # ("光", x, z, 照多远（米）, 多亮)
-                x, z, r, gain = p[1:]
-                halo(im, int(lens.w / 2 + (x - c) * ppm), int(gy - z * ppm), r * ppm, gain)
-        keep = im[gy + 2:].copy()
-        im = lens.shoot(im, [p[:3] for p in P if not isinstance(p[0], str)], c, ppm, gy)
-        if self.shadow:
-            im[gy + 2:] = keep
-        return im
+        """第 u 格的画面。"""
+        return lens.shoot(base, self.parts(u), c, ppm, gy)
 
     def title(self, tail):
         gy, t = self.gy, []
@@ -81,7 +49,7 @@ class Solo:
             t.append(((x, gy + 32), str(self.no), 60, LIGHT))
             x += 48 + 34 * len(str(self.no))
         t += [((x, gy + 36), self.name, 56, LIGHT), ((x + 30 + 56 * len(self.name), gy + 58), self.say, 26, DIM), ((W - 50, gy + 88), tail, -24, DIM)]
-        return write(bg(W, H, gy, *(((122, 98), (58, 46)) if self.shadow else ((76, 60), (46, 38)))), *t)
+        return write(bg(W, H, gy, (76, 60), (46, 38)), *t)
 
     def dots(self, im, u):
         """右下角一排点：打中一下亮一个。"""
@@ -126,7 +94,7 @@ class Solo:
         """逐格小图：镜头不动；zoom 大于 1 就跟着人走。红框 = 打中的那一格。"""
         gy = int(GROUND * h)
         ppm = min(w / (self.hi - self.lo), (gy - 4) / self.top, 200.0) * zoom
-        mid, lens, wall = (self.lo + self.hi) / 2, Lens(w, h), bg(w, h, gy, *((122, 98), (58, 46)))
+        mid, lens, wall = (self.lo + self.hi) / 2, Lens(w, h), bg(w, h, gy, (76, 60), (46, 38))
         f = ImageFont.truetype(FONT, 14)
         sh = Image.new("RGB", (cols * w, math.ceil(len(us) / cols) * h), (26, 26, 30))
         for j, u in enumerate(us):
@@ -142,7 +110,7 @@ class Solo:
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("move")
+    ap.add_argument("move", choices=list(MOVES))
     ap.add_argument("out")
     ap.add_argument("--no", type=int, default=0, help="第几套（写在名字前面）")
     ap.add_argument("--still", default="", help="只出这几个招谱 tick 的静图（慢放那种画面）")

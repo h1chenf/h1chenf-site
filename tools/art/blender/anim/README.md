@@ -62,12 +62,13 @@ BOSS 的快慢：头一下出手前至少半秒，同一组里和主角一样快
 | `skills_solo.py` | 招谱：挑中的（摇烛，已经进游戏）和正在给他挑的。每套一句话的说明在 `SAY` |
 | `score_check.py` | 穿帮清单：脚滑、够不着、刀穿身、身子入地、膝盖翻面、全身不动的格子，一套几秒钟。五套通用的也能查 |
 | `solo_film.py` | 灰模短片：原速两遍，再 1/3 慢放一遍；右下角一排点，打中一下亮一个 |
-| `film_kit.py` | `solo_film.py` 和 `tailor_film.py` 共用的画面、写字、出片 |
+| `film_actor.py`、`film_kit.py` | 短片里的人和陪衬（线、水花）；画面、写字、出片 |
 
 ```bash
 python score_check.py yaozhu                          # 先查穿帮，不写招名就全查
 python score_view.py yaozhu hero 看.png --r 0,60,2    # 再逐格看
 python solo_film.py yaozhu 出片.mp4 --no 3            # --no 是写在名字前面的号
+python solo_film.py yaozhu 看.png --sheet 0,96,4      # 照短片的样子出逐格小图
 ```
 
 挑中了要进游戏：`acts_lib.py` 登记一条，`src` 写 `"score:skills_solo"`，后面和别的技能一样烘（见上面“加一招技能”）；`game/feel/分级表.json` 的“招式”里写上每一下算轻刀还是重刀，再跑一遍 `python bake_loco.py --out ../../../../game/loco --table`，收招接走、跑、闪避才顺。
@@ -80,23 +81,6 @@ python solo_film.py yaozhu 出片.mp4 --no 3            # --no 是写在名字�
 - `s.m.hand_blade("L", …)`：左掌托着刀背；加 `push=True` 是顶在刀环后头往前推。
 - 翻跟头时 `flip` 一路往上加，落地后写 `s.ready(…, flip=360)` 接住，不然人会倒着转回来。
 - 扎下去的那种招，出伤害写在刀还在往里走的那一格，别写在已经扎停的那一格。
-
-### 影子的招
-
-他是影子，不是人：能拉长、能拆开、能再站起来一个、手比个样子就是一头狼。人做不到的都放开编，先出灰模粗样，收不收制作人定。唯一不破的是“打到身上那一刻就出伤害，打完不停下来摆姿势”。
-
-| 文件 | 做什么 |
-|---|---|
-| `skills_shadow.py` | 招谱：滚灯 `gundeng`、抡影 `lunying`、手影 `shouying`、断腰 `duanyao`、摘头 `zhaitou`、刀轮 `daolun`（灰模，等制作人挑，都没进游戏） |
-| `shadow_kit.py` | 影子的本事：拆开身子（`swing`）、整个人弯过去拉长（`bend`）、线（`ribbon`）、灯（`lamp`）、手影（`blobs`） |
-
-一招写两半：招谱照旧写他自己怎么动；`DRESS` 里写除了他还画什么、怎么在他身上动手脚。不是手里这把刀打的，用 `s.marks = [tick, …]` 写明哪一格打中。
-这种招 `score_view.py` 只画得出人，逐格看用：
-
-```bash
-python solo_film.py gundeng 逐格.png --sheet 0,130,4             # 起,止,步
-python solo_film.py gundeng 逐格.png --sheet 26,60,2 --zoom 1.8  # 放大，镜头跟着人
-```
 
 ## 裁缝自己的招
 
