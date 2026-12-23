@@ -3,6 +3,7 @@ extends ArenaLite
 ## 白蜡双拱大殿：光已经烘在图里；地面的倒影由地底下另一个镜头现画，镜头左右滑、人走动，倒影都跟着。
 ##
 ## 横着两屏：人走 z = 0 这条线，x 在 ±WALK 以内；镜头用 frame() 摆，跟着人左右滑，最多滑 PAN 米。
+## 烘过第二套光的（图0暗.png 起的几张在），能一半亮、一半只剩蜡烛，用 lights() 换。
 
 ## 镜头停在正中时在哪；往上仰多少；焦距 ÷ 画面宽
 const EYE := Vector3(0, 1.4261, 8.0403)
@@ -21,6 +22,9 @@ const ORDER: Array[String] = ["线_后", "线_高处_后", "尽头的雾", "天�
 ## 倒影画多细：1 = 和屏幕一样，0 = 不要倒影（最省）
 @export_range(0.0, 1.0) var mirror_scale := 0.75
 
+## 有没有第二套光（天光收掉、只剩蜡烛）
+var night := false
+
 var _mirror: SubViewport
 var _below: Camera3D
 var _floor: Array[ShaderMaterial] = []
@@ -35,6 +39,8 @@ func open(dir: String, model: String) -> void:
 	_mats["天"].set_shader_parameter("fog_half", fog_half)
 	for k: String in ["光团", "光柱"]:        # 天窗漏下来的光不再隔一层雾，不然天窗发灰
 		_mats[k].set_shader_parameter("fog", _v3(view["air"][k]))
+	if view.has("night"):
+		_second(dir, view["night"])
 	for n: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
 		var turn := ORDER.find_custom(func(head: String) -> bool: return n.name.begins_with(head))
 		if turn >= 0:
@@ -53,7 +59,8 @@ func open(dir: String, model: String) -> void:
 					m.set_shader_parameter("room", view.get("bar_room", 1.0))
 				else:
 					m.set_shader_parameter("room", view.get("room", {}).get("地_", 1.0))
-					m.set_shader_parameter("tex", (n.get_surface_override_material(s) as ShaderMaterial).get_shader_parameter("tex"))
+					for k: String in ["tex", "night", "top"]:
+						m.set_shader_parameter(k, (n.get_surface_override_material(s) as ShaderMaterial).get_shader_parameter(k))
 				n.set_surface_override_material(s, m)
 				_floor.append(m)
 				_mats["地%d" % _floor.size()] = m        # 整场压暗的时候一起压
@@ -61,6 +68,24 @@ func open(dir: String, model: String) -> void:
 			n.layers = HIGH
 	if mirror_scale > 0.0:
 		_dig()
+
+
+## 第二套光：每张图旁边那张“几倍”，和雾、天窗、光柱在暗的那套里是什么颜色
+func _second(dir: String, d: Dictionary) -> void:
+	var i := 0
+	while _mats.has("图%d" % i):
+		if not ResourceLoader.exists("%s/图%d暗.png" % [dir, i]):
+			return
+		_mats["图%d" % i].set_shader_parameter("night", load("%s/图%d暗.png" % [dir, i]))
+		_mats["图%d" % i].set_shader_parameter("top", d["top"])
+		i += 1
+	night = true
+	_mats["天"].set_shader_parameter("night", _v3(d["sky"]))
+	_mats["天"].set_shader_parameter("night_fog", _v3(d["fog"]))
+	for k: String in d["air"]:
+		_mats[k].set_shader_parameter("night", _v3(d["air"][k]))
+	for k: String in ["光团", "光柱"]:
+		_mats[k].set_shader_parameter("night_fog", _v3(d["air"][k]))
 
 
 ## 地底下的镜头
@@ -83,13 +108,22 @@ func _dig() -> void:
 
 
 func _mat(shader: String) -> ShaderMaterial:
-	var m := super({"baked": "twin_baked", "flame": "twin_flame", "thread": "twin_thread"}.get(shader, shader))
-	if shader == "thread":
+	var m := super({"baked": "twin_baked", "flame": "twin_flame", "thread": "twin_thread", "bars": "twin_bars", "air": "twin_air"}.get(shader, shader))
+	var d: Dictionary = view.get("night", {})
+	if shader in ["thread", "air"]:
 		m.set_shader_parameter("behind", behind)
-	if shader in ["baked", "thread", "twin_floor", "twin_dais"]:
+		m.set_shader_parameter("night_behind", d.get("behind", 0.09))
+	if shader == "bars":
+		m.set_shader_parameter("room", view.get("bar_room", 1.0))
+	if shader in ["baked", "thread", "bars", "air", "twin_floor", "twin_dais"]:
 		m.set_shader_parameter("fog", fog)
 		m.set_shader_parameter("fog_start", fog_start)
 		m.set_shader_parameter("fog_half", fog_half)
+	for k: String in ["cool", "warm"]:
+		if d.has(k):
+			m.set_shader_parameter(k, _v3(d[k]))
+	if d.has("fog"):
+		m.set_shader_parameter("night_fog", _v3(d["fog"]))
 	return m
 
 
@@ -112,6 +146,17 @@ func _process(_delta: float) -> void:
 	for m in _floor:
 		m.set_shader_parameter("mirror_eye", at)
 		m.set_shader_parameter("mirror_view", look * Projection(_below.global_transform.affine_inverse()))
+
+
+## 换光。much：天光收掉多少，0 = 全亮，1 = 只剩蜡烛。
+## 打双影时只收一半：at 是分界在哪（两个影子正当中的 x）；side 是哪边暗，右边 1、左边 -1，换边时让它慢慢从 1 走到 -1。
+## whole = true 时整间一起收，不管分界
+func lights(much: float, at := 0.0, side := 1.0, whole := false) -> void:
+	for m: ShaderMaterial in _mats.values():
+		m.set_shader_parameter("dusk", much if night else 0.0)
+		m.set_shader_parameter("edge", at)
+		m.set_shader_parameter("dark_side", side)
+		m.set_shader_parameter("halves", 0.0 if whole else 1.0)
 
 
 ## 人站在哪，脚下就压一块浅影子。最多三个（主角和两个影子）：i 是第几个，tall 是多高，deep 是影子多深，0 = 不要了

@@ -7,10 +7,13 @@
 
 - 旁边再写一份同名的 .json：雾的颜色和远近、天的图、几个镜头、人走的那条路，试看工程照着它摆。
 
+- 烘过第二套光的（night.py），条和线上那几个倍数放进它们用不着的贴图坐标里。
+
 用法：blender-py pack.py 场地名 输出.glb
 """
 import collections
 import json
+import os
 import sys
 
 import bpy
@@ -46,8 +49,8 @@ def fog_cards(d, grid):
         yield v[u], i.reshape(-1, 3), t[u]
 
 
-def gather(a, hi, sheets, bars, lines, taken):
-    """{件名: [(点, 面, 贴图坐标, 材质名, 顶点色, 法线)]}，后两样可以没有"""
+def gather(a, hi, sheets, bars, lines, taken, night):
+    """{件名: [(点, 面, 贴图坐标, 材质名, 顶点色, 法线)]}，后两样可以没有。glb 里贴图坐标的 V 是倒过来存的，所以倍数写成 1 减它"""
     parts = collections.defaultdict(list)
     glow, cell, below, eye, alone = a.conf['glow'], a.conf.get('cell'), a.conf.get('below'), a.eye()[0], a.moving + tuple(a.conf.get('alone', ()))
 
@@ -73,7 +76,9 @@ def gather(a, hi, sheets, bars, lines, taken):
             shine = name.startswith(tuple(a.conf.get('mirror', {}).get('parts', ['\0'])))                  # 照得出倒影的地面，另一个着色器
             parts[home(name, V)].append((V, T, uv, f'图{i}映' if shine else f'图{i}', None, None))
     for name, (V, T, C) in bars.items():
-        parts[home(name, V)].append((V, T, np.zeros((len(V), 2)), BAR, np.c_[C, np.ones(len(C))], None))
+        k = night['bars'][name] if night else np.zeros((len(V), 2))
+        cloud = np.full(len(V), 0. if name.startswith(tuple(a.conf.get('own_light', ('\0',)))) else 1.)       # 云记成透明的：着色器认出来，再加一层细的
+        parts[home(name, V)].append((V, T, np.c_[k[:, 0], 1 - k[:, 1]], BAR, np.c_[C, cloud], None))
     for name, d in hi.items():
         if a.air & set(d['mats']):
             for V, T, tone in fog_cards(d, a.by_name('air_grid', name)):
@@ -81,11 +86,12 @@ def gather(a, hi, sheets, bars, lines, taken):
         for g in set(glow) & set(d['mats']):
             V, T = lite.used(d['V'], d['T'][np.array(d['mats'])[d['mat']] == g])
             parts[name].append((V, T, np.zeros((len(V), 2)), g, None, None))
-    for name, P, r, C in lines:
+    for j, (name, P, r, C) in enumerate(lines):
         V, N, T = threads.tube(P, r, THREAD_SIDES)
-        r, C = np.repeat(r, THREAD_SIDES), np.repeat(C, THREAD_SIDES, 0)
+        k = night['lines'][j] if night else np.zeros(len(r))
+        r, C, k = (np.repeat(x, THREAD_SIDES, 0) for x in (r, C, k))
         key = home(name, V)
-        parts[key if key == name else THREAD + '_' + key].append((V, T, np.stack([r * 10, 0 * r], 1), THREAD, np.c_[C, np.ones(len(C))], N))
+        parts[key if key == name else THREAD + '_' + key].append((V, T, np.stack([r * 10, 1 - k], 1), THREAD, np.c_[C, np.ones(len(C))], N))
     return parts
 
 
@@ -121,7 +127,7 @@ def build(name, bits, M):
     return ob
 
 
-def tell(a, path):
+def tell(a, path, night):
     """试看工程要知道的几样数，都是 Blender 的坐标，Godot 那边再换。"""
     eye, view = a.load('eye.pkl'), a.conf.get('view', {})
     cams = {a.conf['camera']: {k: eye[k] for k in ('at', 'turn', 'lens', 'shift')}, **eye['more']}
@@ -130,6 +136,8 @@ def tell(a, path):
     if m:
         P, q = mirror.line(a)
         out['mirror'] = {'img': '映.png', 'line': P.tolist(), 'along': q.round(5).tolist(), **{k: m[k] for k in ('tall', 'gloss', 'rough', 'deep')}}
+    if night:
+        out['night'] = {**{k: night[k] for k in ('top', 'cool', 'warm') if k in night}, **next(iter(a.conf['moods'].values())).get('view', {})}
     r = a.conf['reach']
     if 'path' in r:
         out['path'] = json.load(open(f'{lite.HERE}/scenes/{r["path"]}', encoding='utf-8'))
@@ -138,9 +146,9 @@ def tell(a, path):
 
 def main():
     a, path = lite.arena(), sys.argv[2]
-    hi = a.load('hi.pkl')
+    hi, night = a.load('hi.pkl'), a.load('夜.pkl') if os.path.exists(a.path('夜.pkl')) else None
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    obs = {n: build(n, bits, hi[n]['M'] if n in hi else np.eye(4)) for n, bits in gather(a, hi, a.load('sheets.pkl'), a.load('条色.pkl') if a.conf.get('by_vertex') else {}, *a.load('threads.pkl')).items() if any(len(b[1]) for b in bits)}
+    obs = {n: build(n, bits, hi[n]['M'] if n in hi else np.eye(4)) for n, bits in gather(a, hi, a.load('sheets.pkl'), a.load('条色.pkl') if a.conf.get('by_vertex') else {}, *a.load('threads.pkl'), night).items() if any(len(b[1]) for b in bits)}
     bpy.context.view_layer.update()
     for n, ob in obs.items():
         up = obs.get(hi[n]['parent']) if n in hi else None
@@ -149,7 +157,7 @@ def main():
             ob.parent, ob.matrix_parent_inverse = up, up.matrix_world.inverted()
             ob.matrix_world = m
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', export_normals=True, export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_animations=False)
-    tell(a, path.rsplit('.', 1)[0] + '.json')
+    tell(a, path.rsplit('.', 1)[0] + '.json', night)
     print(len(obs), '件', sum(len(o.data.polygons) for o in obs.values()), '个三角面')
 
 

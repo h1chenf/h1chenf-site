@@ -2,6 +2,8 @@ extends "res://main.gd"
 ## 白蜡双拱大殿的试看：左右方向键走，镜头跟着人滑，最多滑到两头各 9 米。
 ##   godot --path . twin.tscn                                            直接开（按住 Shift 走慢点）
 ##   godot --path . twin.tscn -- --shot 图.png [--fine] [--man 12.5]      人站在 x 米处出一张图，镜头照规矩跟过去；[--x -9] 镜头另外定
+##       [--dusk 1 --edge 1.6 --side 1] 天光收掉多少、分界在哪、暗的在右边(1)还是左边(-1)   [--whole] 整间一起暗
+##       [--pair -0.4,3.6] 两个影子的替身站在哪（stage/双影_比大小.glb，里头两件：黑影、白影）
 ##       [--nobody] 不要人   [--nomirror] 不要倒影   [--bare] 不要雾片和晕光，拿来和原版比   [--below] 把地底下那个镜头看到的也存一张
 
 var hall: TwinHall
@@ -31,9 +33,13 @@ func _build() -> void:
 		ink.albedo_color = Color(0.0039, 0.0039, 0.0039).linear_to_srgb()
 		for n: MeshInstance3D in man.find_children("*", "MeshInstance3D", true, false):
 			n.material_override = ink
+	if _arg("--pair"):
+		_pair(_arg("--pair").split_floats(","))
 	if _has("--bare"):
 		for n: MeshInstance3D in hall.find_children("*", "MeshInstance3D", true, false):
 			n.visible = not hall.view["air"].has(n.mesh.surface_get_material(0).resource_name)
+	if _arg("--dusk"):
+		hall.lights(float(_arg("--dusk")), float(_arg("--edge", "0")), float(_arg("--side", "1")), _has("--whole"))
 	_stand()
 	if _free():
 		get_window().mode = Window.MODE_FULLSCREEN
@@ -43,6 +49,21 @@ func _build() -> void:
 
 func _model() -> String:
 	return "白蜡双拱大殿_轻量.glb"
+
+
+## 两个影子的替身，只拿来看站在殿里清不清楚
+func _pair(at: PackedFloat64Array) -> void:
+	var two := (load("res://stage/双影_比大小.glb") as PackedScene).instantiate()
+	add_child(two)
+	for i in 2:
+		var n: MeshInstance3D = two.find_child(["黑影", "白影"][i])
+		var skin := StandardMaterial3D.new()
+		skin.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		skin.albedo_color = [Color(0.13, 0.13, 0.137), Color(0.85, 0.85, 0.843)][i]
+		n.material_override = skin
+		n.position = Vector3(at[i], 0, 0)
+		n.rotation.y = PI
+		hall.shade(i + 1, n.position, 2.2)
 
 
 func _stand() -> void:

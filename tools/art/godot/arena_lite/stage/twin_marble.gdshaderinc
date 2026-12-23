@@ -1,11 +1,16 @@
 // 照得出倒影的石头：地面（twin_floor）和当中的矮台（twin_dais）共用。底色、影子是烘好的，倒影是地底下另一个镜头现画的（twin_hall.gd）。
 // 地面和 Blender 的 paint.marble 一样两层：面上一层像冰的清漆，倒影清楚；底下的石头磨得没那么光，倒影竖着拖长。矮台只有一层，颜色存在点上。
 #include "color.gdshaderinc"
+#include "twin_light.gdshaderinc"
 #ifdef DAIS
 const float HIGH = 0.15; // 台面离地多高
 const float REACH = 36.0; // 台面上映出来的东西大约多远：拿这个补台面高出来的那一点
+uniform vec3 cool = vec3(1.0);
+uniform vec3 warm = vec3(1.0);
 #else
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D night : filter_linear_mipmap, repeat_disable; // 天光收掉以后是几倍，存的是开过方的
+uniform float top = 4.0; // 图里的 1 是几倍
 #endif
 uniform float room = 1.0; // 存的时候除以了多少：天窗正底下的地比白还亮
 uniform sampler2D mirror : filter_linear, repeat_disable; // 地底下那个镜头看到的
@@ -55,12 +60,18 @@ void vertex() {
 }
 
 void fragment() {
+	float g = gone(world, CAMERA_POSITION_WORLD);
+	vec3 air = mix(fog, night_fog, g);
 #ifdef DAIS
-	vec3 c = to_linear(COLOR.rgb * room);
+	vec3 c = to_linear(COLOR.rgb * room) * mix(vec3(1.0), UV.x * cool + UV.y * warm, g);
 #else
 	vec3 c = tex_in(texture(tex, UV).rgb, OUTPUT_IS_SRGB) * room;
+	if (dusk > 0.0) {
+		vec3 k = texture(night, UV).rgb;
+		c *= mix(vec3(1.0), k * k * top, g);
+	}
 #endif
-	c = mix(c, fog, haze(length(VERTEX), fog_start, fog_half));
+	c = mix(c, air, haze(length(VERTEX), fog_start, fog_half));
 	for (int i = 0; i < 3; i++) { // 脚下的影子：光从殿心高处来，脚边一小块最深，再往外、往镜头这边拖出去淡掉
 		vec2 way = normalize(vec2(clamp(stand[i].x * 0.24, -1.4, 1.4), 1.0));
 		vec2 q = world.xz - stand[i].xy;
@@ -98,7 +109,7 @@ void fragment() {
 #endif
 		c = coat * clear + (1.0 - coat) * (stone * blur / sum + (1.0 - stone) * c);
 	} else { // 不画倒影时拿雾的颜色垫着，亮度不变
-		c = mix(c, fog, coat + (1.0 - coat) * stone);
+		c = mix(c, air, coat + (1.0 - coat) * stone);
 	}
 	ALBEDO = color_out(c * dim, OUTPUT_IS_SRGB);
 }

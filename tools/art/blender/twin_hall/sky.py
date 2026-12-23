@@ -42,9 +42,10 @@ def near(V, X, r):
     return (Y[np.where(ok, i, 0)] * w[..., None]).sum(1) / w.sum(1)[:, None]
 
 
-def light(m, base, turn, aim=None, ramp=(-.85, .70, .55), side=.42, puff=.20):
+def light(m, base, turn, aim=None, ramp=(-.85, .70, .55), side=.27, puff=.13):
     """云有多亮（明度）直接写在点上。光从殿心那一柱白里横着漫出来、略偏上：一团云朝着殿心的那面亮，背过去的、垫在底下的灰。
     照着面的朝向直接算，全是硬褶子，像揉皱的石膏。所以朝向先抹平（side 管这份明暗多重），再加一份鼓出来的亮、凹进去的灰（puff），轮廓边上再化开一点，才像雾。
+    两份都别再加重：一团团的反差比概念图大了四成的时候，看着像肥皂泡、像爆米花。细的那一缕缕在游戏的着色器里加（twin_bars.gdshader）。
     base(V) 每处本来多亮，turn(V) 一团云的明暗两面差多少。aim：光从哪边来，不写就是从殿心来。"""
     from shade import normals
     V, Q, T, _ = m.arrays(); N = normals(V, Q, T); d = unit(np.c_[-V[:, 0] * .9, YD - 2 - V[:, 1], np.full(len(V), 26.0)]) if aim is None else unit(aim)[None]; N1, N2 = unit(near(V, N, .35)), unit(near(V, N, .9)); f = .7 * (N1 * d).sum(1) + .3 * (N2 * d).sum(1); up = 0
@@ -56,7 +57,7 @@ def value(L): s = np.clip(L, .5, 10.6) / 10; return np.where(s > .04045, ((s + .
 def _around(V): return np.abs(np.degrees(np.arctan2(V[:, 0], V[:, 1] - p.YC + 4)))
 def _bright(V):
     """碗里各处：天窗口上发白，往下、往两边沉。"""
-    a, z = _around(V), V[:, 2]; return 10.4 - 1.0 * ss(46, 27, z) - 1.35 * ss(26, 74, a) * ss(50, 34, z) - 1.9 * ss(33, 24, z) - 2.3 * ss(60, 80, a) * ss(28, 36, z)
+    a, z = _around(V), V[:, 2]; return 10.4 - 1.0 * ss(46, 27, z) - 1.35 * ss(26, 74, a) * ss(50, 34, z) - 1.9 * ss(33, 24, z) - 2.3 * ss(60, 80, a) * ss(28, 36, z) - .7 * ss(34, 66, a) * ss(34, 46, z)
 
 
 def lump(P, s=.11, seed=3):
