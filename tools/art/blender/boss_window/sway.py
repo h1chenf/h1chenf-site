@@ -74,7 +74,7 @@ def ride(r, h, R):
             for q in range(g.shape[1]): k = g[j, q]; W = part(R[c], R[u], RIDE[j, q]); h_[k-n0] = h[u]+W@(r.H[k]-r.H[u]); R_[k-n0] = W
     return h_, R_
 OUT = dict(cape=(-1.5, 0, 0), tabard=(1.5, 0, 0), skirt_R=(0, -1.2, 0), skirt_L=(0, 1.2, 0))      # 这块布该待在身子哪一边
-LAT = (0, -1.5, 0)
+LAT = (0, -1.5, 0)      # 前襟碰着抬起来的左大腿往右让，右大腿反过来
 SLAB = np.array([.055, .245, -.37, .37, -2.15, 1.55])      # 盾板离握把：背面、正面（往前为正）、左右、上下
 def net(g, X):
     """一块布上拿来挡的点：布点自己，再加每一格里头隔十几厘米一个。只查布点不够，披风下摆两个布点隔六十厘米，一条腿能从当中漏过去。返回 (哪四个布点, 各占多少, 第几行第几列)。"""
@@ -115,15 +115,20 @@ class Cloth:
         self.si, self.sw, self.pad, self.capm = (np.concatenate(x) for x in (self.si, self.sw, self.pad, self.capm))
         self.out = np.zeros((self.n, 3))
         for k, v in OUT.items(): self.out[self.loc[k]] = v
-        self.lat = np.zeros((self.n, 3)); self.lat[self.loc['tabard']] = LAT; self.legs = np.array([dict(L=1., R=-1.)[a[-1]] if w in 'tsn' else 0. for a, _, _, _, w, _ in C])
+        self.lat = np.zeros((self.n, 3)); self.lat[self.loc['tabard']] = LAT; self.up = [(k, rig.i[b], rig.i[a], 1. if a[-1] == 'L' else -1.) for k, (a, b, _, _, w, _) in enumerate(C) if w == 't']
         self.p = None; self.side = np.zeros(len(self.si), np.int64)
     def tgt(self, h, R): return ride(self.r, h, R)[0][self.ids-self.r.nb]
     def shield(self, h, R): k = self.r.i['shield']; return np.vstack([h[k], R[k].T])
     def caps(self, h, R): i = self.r.i; return np.array([[*h[i[a]], *(h[i[b]]+R[i[b]]@(of*np.ones(3))), ra, rb] for a, b, ra, rb, _, of in self.C])
+    def lift(self, h):
+        """大腿抬过三十度才让前襟往两腿当中让，抬得越平让得越多；站着的时候不让，不然夹在胯和大腿当中会一直抖。"""
+        o = np.zeros(len(self.C))
+        for k, a, b, s in self.up: v = h[b]-h[a]; o[k] = s*np.clip((np.hypot(v[0], v[1])/np.linalg.norm(v)-.5)/.3, 0, 1)
+        return o
     def step(self, h, R, nsub=10, iters=8, g=9.8, drag=1., wind=(0., 0., 0.), stiff=1., dt=1/60):
         t, c, sh = self.tgt(h, R), self.caps(h, R), self.shield(h, R)
         if self.p is None: self.p, self.q, self.t0, self.c0, self.sh0 = t.copy(), t.copy(), t, c, sh
-        self.p, self.q = simulate(self.p, self.q, self.w, self.t0, t, self.stf*stiff/(nsub/4), self.e, self.el, np.where(self.bend, self.ew*stiff*stiff, self.ew), self.si, self.sw, self.pad, self.c0, c, self.capm, np.einsum('nij,nj->ni', R[self.par], self.out), np.einsum('nij,nj->ni', R[self.par], self.lat), self.legs, self.sh0, sh, SLAB, self.side, .10, nsub, dt/nsub, g, self.drag*drag, np.array(wind, float), iters, self.floor); self.t0, self.c0, self.sh0 = t, c, sh; self.write(h, R)
+        self.p, self.q = simulate(self.p, self.q, self.w, self.t0, t, self.stf*stiff/(nsub/4), self.e, self.el, np.where(self.bend, self.ew*stiff*stiff, self.ew), self.si, self.sw, self.pad, self.c0, c, self.capm, np.einsum('nij,nj->ni', R[self.par], self.out), np.einsum('nij,nj->ni', R[self.par], self.lat), self.lift(h), self.sh0, sh, SLAB, self.side, .10, nsub, dt/nsub, g, self.drag*drag, np.array(wind, float), iters, self.floor); self.t0, self.c0, self.sh0 = t, c, sh; self.write(h, R)
     def write(self, h, R):
         """布点位置 → 布骨头的头和朝向（往下的方向 + 往旁边的方向）。"""
         h[self.ids] = self.p
