@@ -60,9 +60,9 @@ def shell(seed, wide, face, rows=30, cols=26, fire=True):
     V1, F1, _ = k.grid(np.stack(G)).tris(); lit, tone = np.concatenate(lit), np.concatenate(tone); q = np.array([(.40, .0), (.86, -.29), (.86, .29), (.62, .40), (.35, .47), (.05, .43), (-.2, .30), (-.4, .0), (-.2, -.30), (.05, -.43), (.35, -.47), (.62, -.40)]); up = .15 / w; V2 = np.c_[q, np.full(12, up)]; F2 = np.array([(0, 1 + i, 1 + (i + 1) % 11) for i in range(11)])          # 里头地上的一汪蜡
     V = np.vstack([V1, V2]) * w; F = np.vstack([F1, F2 + len(V1)]); lit = np.r_[lit, .08 + .55 * near(V2, .30)] * (1 if fire else .10); tone = np.r_[tone, np.full(len(V2), .9)]; c, s_ = math.cos(face), math.sin(face); X = np.c_[V[:, 0] * c - V[:, 1] * s_, V[:, 0] * s_ + V[:, 1] * c, V[:, 2]]; return X, F, tone, np.clip(lit, 0, 1), A(.60 * c * w, .60 * s_ * w, .15)
 def f_(R, q): return np.c_[np.arctan2(R[:, 1], R[:, 2] + .3) * q, 0 * R[:, 0]]          # 绕着拱的坐标，给花纹用
-def pearl(seed, r, n=10):
-    """没有口的小圆壳。"""
-    a = np.linspace(-.5, np.pi / 2, n); m = k.lathe(np.c_[np.cos(a) * (1 + 0 * a), np.sin(a) * 1.1 + .1], n + 4, seed); V, F, C = m.tris(); V = V * (1 + .05 * fbm(V * 1.4, seed, 2))[:, None] * r; return V, F, C
+def pearl(seed, r, n=10, low=-.5):
+    """没有口的小圆壳。low：底下收到哪儿（半趴在地上的 -.5，立起来看得见底的 -1.2）。"""
+    a = np.linspace(low, np.pi / 2, n); m = k.lathe(np.c_[np.cos(a) * (1 + 0 * a), np.sin(a) * 1.1 + .1], n + 4, seed); V, F, C = m.tris(); V = V * (1 + .05 * fbm(V * 1.4, seed, 2))[:, None] * r; return V, F, C
 
 
 # ---------- 洞顶 ----------
@@ -150,7 +150,7 @@ def build():
     def put(n, q, e=0.0): o[n].append(q[:3]); lit[n].append(np.broadcast_to(e, (len(q[0]),)))
     for i, (u, v, top, wd, kind) in enumerate(p.TOWERS): c = p.at(u, v); R = wd / p.F * c[1] / 2 / 1.12; put('塔', tall(300 + i, c[0], c[1], R, (v - top) / p.F * c[1], kind, 14000, .3 + i))
     for u, v, h, wd in ((385, 484, 34, 22), (404, 487, 22, 14), (512, 490, 26, 16), (524, 486, 34, 16), (368, 487, 20, 16), (790, 494, 28, 18), (806, 492, 44, 18), (944, 492, 40, 20), (958, 495, 26, 16), (1000, 490, 34, 18), (178, 480, 30, 16), (1200, 478, 78, 26), (1247, 478, 96, 30), (1222, 480, 52, 22), (1262, 480, 60, 24)): c = p.at(u, v); q = c[1] / p.F; V, F, C = spike(int(u), wd * q / 2, h * q + .3).tris(); put('塔', (V + [c[0], c[1], -.3], F, C))
-    c = p.at(450, 393, 91.0); V, F, C = pearl(619, .62, 8); put('壳', (V + c, F, C), .5); FIRES.append((*(p.at(450, 484, 88.0)), 4.0))          # 左边那座塔门里的光、台上一只小壳
+    c = p.at(450, 396, 92.9); V, F, C = pearl(619, 1.0, 12, -1.2); put('壳', (V + c, F, C), .10); q = c - [0, 0, .62]; b = q[2] - 9.95; V, F, C = k.lathe(np.array([(.98, 0), (.98, .10), (.66, .20), (.56, .55), (.60, .72), (.90, .90), (1.0, .96), (.98, 1.0), (.0, 1.0)]) * [1, b], 14, 3).tris(); put('塔', (V + [q[0], q[1], 9.95], F, C * 3)); FIRES.append((*(p.at(450, 484, 88.0)), 4.0))          # 左边那座塔门里的光；石座的台上立一只小石墩，托着一只小壳
     for i, (u, v, top, wd, kind) in enumerate(p.MIDS): y = min(p.F * 2.6 / max(v - 470, 1), 210) if v > 474 else {474: 150, 473: 185, 472: 235}[v]; c = p.at(u, 0, y); R = wd / p.F * y / 2 / 1.1; put('塔', tall(330 + i, c[0], y, R, (470 - top) / p.F * y + 2.6, kind, 3400 if wd > 40 else 1300, i * .7))
     put('塔', tall(320, 38.6, 43.0, 3.9, 27.5, 2, 6000, .2)); put('塔', tall(321, -27.6, 15.4, 4.6, 26.0, 2, 8000, math.radians(-67.5 + 22.5)))          # 图右边那座；左头塌了的坠井
     for i in range(150):          # 更远的一片影子

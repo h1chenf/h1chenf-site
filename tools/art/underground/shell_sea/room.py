@@ -47,7 +47,7 @@ def main(quick=False):
 def about():
     """材质、水、雾、火苗、镜头、路。"""
     F = np.load(f'{p.WORK}/灯.npy')
-    lake = dict(shader='lake', wave='纹_水', shore='图_岸距_静海', puff='纹_雾', net='纹_沫网', chart=(p_.MAP[0], -p_.MAP[1], p_.MAP[2]), reach=3.0, deep=(.0008, .0015, .0026), low=(.02, .023, .029), high=(.004, .005, .007), foam=(.17, .18, .195), use_mirror=True, rough=.030, net_on=1.0, mirror_gain=1.0)
+    lake = dict(shader='lake', wave='纹_水', shore='图_岸距_静海', puff='纹_雾', net='纹_沫网', chart=(p_.MAP[0], -p_.MAP[1], p_.MAP[2]), reach=3.0, deep=(.0005, .0014, .0030), low=(.02, .023, .029), high=(.004, .005, .007), foam=(.17, .18, .195), use_mirror=True, rough=.030, net_on=1.0, mirror_gain=.80)
     s = np.arange(1.5, p.LONG, .5); foot = p.way(s); e, v = p.view(s)          # 头一米半在塌塔的影子里，看不清人，从亮处开始
     return dict(mats=MATS, void=(.010, .012, .015), water=0.0, lake=dict(at=(10, 0, -130), size=(560, 330), mat=lake, mirror=True), flames=[(*pack.turn(f[:3]).tolist(), float(.44 + .36 * f[3])) for f in F], flame=dict(wide=1.1, glow=.17, tall=.32),
                 fog=dict(low=(.066, .081, .097), high=(.0230, .0300, .0380), band=(8, 104), far=(104, 165), top=.985, pool=(.024, 1.6, 40.0, 0), pool_col=(.060, .070, .083), glow=(.092, .108, .124), glow_dir=pack.turn(FAR).tolist(), glow_wide=.045), fog_walk=dict(pool=(.085, 1.9, 2.4, 0), pool_col=(.074, .086, .101)),
