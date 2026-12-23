@@ -286,6 +286,7 @@ func _follow(dir: float) -> void:
 		l = lerpf(c["lens"], l, k)
 	_stand(at, to, up, l, _shift(way))
 	_mood(k)
+	stage.part(at, to, (_on(foot, went) - at).dot(to), k)
 	if way.has("cut"):            # 崖挡在人前头就剖开
 		var x := clampf(went / float(way["step"]), 0.0, eye.size() - 1.001)
 		var c: float = lerpf(way["cut"][int(x)], way["cut"][int(x) + 1], x - int(x)) * k

@@ -141,23 +141,31 @@ def ice(m, g):
 
 
 # ---------- 右边崖上一层层淌下去的蜡 ----------
-FALL = np.array([(200, 1066, 1212), (330, 1060, 1210), (460, 1086, 1206), (560, 1100, 1200), (680, 1108, 1196), (800, 1112, 1196)], float)          # 图上的 (v, 左边 u, 右边 u)
-def flow(m, z0, z1, L, R, seed, **q):
-    """右边崖上的一片蜡瀑布，放进 m。L、R：高 → 图上的左右边。"""
-    wall = rock.Wall(SHELF['右']['curves']); skin = r.face(wall, 0.0); rough = lambda t, z: crust(t, z, SHELF['右']['wide'], 702); tt = np.linspace(0, 8, 120)
-    def edge_(U): return lambda h: np.interp(np.interp(p.HORIZON + (p.CAM[2] - h) * p.F / 24.4, *U), np.maximum.accumulate(p.px(skin(tt, 0 * tt + h))[:, 0]), tt)
-    r.drape(m, wall, rough, edge_(L), edge_(R), z0, z1, seed, k.rng(seed), **q)
-def falls(m, g):
-    flow(m, 4.2, -15.5, FALL[:, [0, 1]].T, FALL[:, [0, 2]].T, 2001)
-    flow(m, -4.4, -11.5, np.array([[420., 520, 660], [1016., 1006, 1012]]), np.array([[420., 520, 660], [1062., 1064, 1050]]), 2002, tier=(2.4, 3.6), clump=(.35, .65), rod=(.045, .11), long=(.7, 3.4), n=6)
+FALL = [          # 图上量的：(圆肩膀在哪 u, 顶 v, 多宽, 淌到哪 v)。桥挡住的那几坨和画面底下的是估的
+    (1172, 232, 36, 340), (1140, 240, 42, 372), (1110, 268, 34, 376), (1198, 262, 22, 402), (1172, 272, 24, 446), (1187, 284, 38, 464),
+    (1091, 320, 36, 474), (1074, 372, 18, 486), (1142, 338, 58, 548), (1116, 352, 28, 524), (1164, 358, 28, 492), (1130, 436, 44, 566), (1160, 420, 36, 548),
+    (1180, 464, 36, 612), (1160, 482, 24, 604), (1197, 470, 24, 606), (1140, 522, 36, 694), (1165, 532, 34, 706), (1120, 556, 32, 724), (1105, 594, 26, 746),
+    (1186, 604, 34, 772), (1150, 648, 42, 806), (1174, 690, 34, 812), (1122, 690, 38, 812), (1196, 716, 28, 812), (1148, 752, 40, 812),
+    (1064, 432, 24, 560), (1050, 450, 16, 604), (1101, 484, 24, 576)]
+THIN = [(1057, 470, 716, .10), (1046, 480, 636, .08), (1070, 500, 668, .07), (1064, 520, 612, .09), (1092, 540, 650, .06)]          # 左边石头上单独淌的几道：(u, 从 v, 到 v, 多粗)
+SHINE = [(1142, 262, 1.0), (1124, 306, .85), (1160, 300, .8), (1140, 372, .6)]          # 桥底下那一片最亮，光从蜡前头照进去：(u, v, 强弱)
+def falls():
+    wall = rock.Wall(SHELF['右']['curves']); rough = lambda t, z: crust(t, z, SHELF['右']['wide'], 702); out = r.face(wall, .35); tt = np.linspace(0, 9, 240); high = lambda v, y: p.CAM[2] - (v - p.HORIZON) * y / p.F
+    def spot(u, v):          # 图上一点 → 沿墙几米、多远
+        y = 25.0
+        for _ in range(3): P = out(tt, 0 * tt + high(v, y)); t = float(np.interp(u, np.maximum.accumulate(p.px(P)[:, 0]), tt)); y = float(np.interp(t, tt, P[:, 1]))
+        return t, y
+    D = [(t, high(v, y), wide * y / p.F, high(low, y)) for u, v, wide, low in FALL for t, y in [spot(u, v)]]; L = [(t, high(v, y), high(low, y), q) for u, v, low, q in THIN for t, y in [spot(u, v)]]
+    mesh, front = r.cascade(wall, rough, D, L, 2001, 120000); mesh[2][:, 0] *= .66 + .34 * ss(-12.5, -3.0, mesh[0][:, 2])          # 越往下越暗
+    for u, v, s in SHINE: t, y = spot(u, v); glow(front(t, high(v, y), .85), s, 4.6)
+    for z, s in ((1.2, 2.0), (-2.2, 1.9), (-6.2, 1.05), (-10.2, .55)): glow(r.face(wall, .05, rough)(np.array([3.6]), np.array([z]))[0] + A(-1.7, -2.1, 0), s * 1.3, 9.0, 1.0)          # 裂谷里漫下来的冷光，照蜡瀑布的肩膀
+    return mesh
 def drops(m, g):
-    """右边崖沿上往右越来越短的一排蜡棱，和照亮蜡瀑布的光。"""
+    """右边崖沿上往右越来越短的一排蜡棱。"""
     E = LIP['右']; e = E[(E[:, 0] > 14.6) & (E[:, 1] < 24.6)]; e = e[np.argsort(e[:, 0])]
     for i in range(46): f = g.random() ** 1.6; q = np.array([np.interp(f * (len(e) - 1) * .40, np.arange(len(e)), e[:, j]) for j in range(3)]); r.icicle(m, q + A(0, .05, .06), g.uniform(.35, 1.0) * (2.2 - 1.8 * f), g.uniform(.04, .085), 2160 + i, 6)
     skin = r.face(rock.Wall(SHELF['右']['curves']), .05, lambda t, z: crust(t, z, SHELF['右']['wide'], 702)); top = lambda t: float(np.interp(t, LIP['右'][:, 3], LIP['右'][:, 2]))
     for i in range(34): t = g.uniform(3.4, 7.9); r.crawl(m, skin, t, top(t) - .04, 5.3 - g.uniform(.5, 2.6) * (1.15 - .6 * (t > 7)), g.uniform(.018, .048), 2240 + i, g, 5, .16, .8, 1, True, .0, sprout=.04)
-    for t, z, s in ((3.1, 2.4, 1.3), (3.9, 2.9, 1.5), (4.5, 1.9, 1.0), (3.5, .9, .8)): q = skin(np.array([t]), np.array([z]))[0]; glow(q + A(-.62, -.78, 0) * .55, s, 4.2)
-    for z, s in ((1.2, 2.0), (-2.2, 2.1), (-6.2, 1.4), (-10.2, .8)): glow(skin(np.array([3.6]), np.array([z]))[0] + A(-1.7, -2.1, 0), s * 1.3, 9.0, 1.0)          # 裂谷里漫下来的冷光，照蜡瀑布的肩膀
 def curtain(m, g):
     """右头拱门前那一帘根：人从它后头钻过去；左头拱门边上也挂几股。"""
     G = GATES['右']; b = A(*G['mid'], G['z'])
@@ -185,10 +193,10 @@ def build():
     for n, c in {**BACK, **ENDS, **FAR}.items(): o['崖_' + n] = wallsheet(n, c)
     say('崖')
     for n, G in GATES.items(): b = A(*G['mid'], G['z']); o['门_' + n] = w.gate(b, G['T'], G['N'], G['half'], G['spring'], G['crown'], frame=.34, seed=9 + (n == '右')).tris(); o['洞_' + n] = w.tube(b, G['T'], G['N'], G['half'] + .04, G['spring'], G['crown'] + .08, [(-.02, 0, 0, 1), (1.5, 0, 0, 1), (3.2, -.3, 0, .95), (6, -1.4, 0, .9)], 33)
-    for n, f in (('根_主', mains), ('根_面', deck), ('根_芯外', inside), ('根_网', net), ('根_圈', loops), ('根_把', bundles), ('棱', ice), ('棱_挂', drops), ('棱_崖', falls), ('根_帘', curtain)):
+    for n, f in (('根_主', mains), ('根_面', deck), ('根_芯外', inside), ('根_网', net), ('根_圈', loops), ('根_把', bundles), ('棱', ice), ('棱_挂', drops), ('根_帘', curtain)):
         m = r.Strands(); f(m, k.rng(sum(map(ord, n))))
         o[n] = m.tris(); say(n + ' ' + str(len(o[n][1])))
-    o['芯'] = core(); lights(); k.save(f'{p.WORK}/桥.npz', {n: (*v[:3], None) for n, v in o.items()}); np.save(f'{p.WORK}/灯.npy', np.array(GLOW)); print({n: len(v[1]) for n, v in o.items()}, '共', sum(len(v[1]) for v in o.values()), '光', len(GLOW))
+    o['棱_崖'] = falls(); say('棱_崖 ' + str(len(o['棱_崖'][1]))); o['芯'] = core(); lights(); k.save(f'{p.WORK}/桥.npz', {n: (*v[:3], None) for n, v in o.items()}); np.save(f'{p.WORK}/灯.npy', np.array(GLOW)); print({n: len(v[1]) for n, v in o.items()}, '共', sum(len(v[1]) for v in o.values()), '光', len(GLOW))
 
 
 if __name__ == '__main__': build()

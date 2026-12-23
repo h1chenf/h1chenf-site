@@ -41,3 +41,16 @@ def join(L):
     V, F, C, c = [], [], [], 0
     for v, f, q in L: V.append(np.asarray(v, float)); F.append(np.asarray(f, np.int64)); C.append(np.broadcast_to(np.asarray(q, float), (len(v),))); F[-1] = F[-1] + c; c += len(v)
     return np.vstack(V), np.vstack(F), np.concatenate(C)
+
+
+def nets(D):
+    """一块格子里的距离（负的在里头）→ 沿着 0 的地方蒙一层面。返回 (点，按第几格算, 三角)。"""
+    S = D < 0; n = np.array(D.shape); c = sum(S[tuple(slice(a, m - 1 + a) for a, m in zip(q, n))].astype(np.int8) for q in np.ndindex(2, 2, 2)); hit = (c > 0) & (c < 8); I = np.argwhere(hit); at = np.full(hit.shape, -1); at[hit] = np.arange(len(I)); P, W = np.zeros((len(I), 3)), np.zeros(len(I)); E = np.eye(3, dtype=int); F = []
+    for x in range(3):          # 每格十二条边，穿过去的地方取平均
+        u, v = (x + 1) % 3, (x + 2) % 3
+        for a, b in np.ndindex(2, 2): q = I + a * E[u] + b * E[v]; p0, p1 = D[tuple(q.T)], D[tuple((q + E[x]).T)]; w = (p0 < 0) != (p1 < 0); P[w] += (a * E[u] + b * E[v]) + np.divide(p0, p0 - p1, where=w, out=np.zeros(len(I)))[w, None] * E[x]; W += w
+        A_, B_ = S.take(range(n[x] - 1), x), S.take(range(1, n[x]), x); J = np.argwhere(A_ != B_); J = J[(J[:, u] > 0) & (J[:, v] > 0) & (J[:, u] < n[u] - 1) & (J[:, v] < n[v] - 1)]; q = np.stack([at[tuple((J - a * E[u] - b * E[v]).T)] for a, b in ((0, 0), (1, 0), (1, 1), (0, 1))], 1); f = A_[tuple(J.T)]; q[~f] = q[~f][:, ::-1]; F += [q[:, [0, 1, 2]], q[:, [0, 2, 3]]]
+    return I + P / W[:, None], np.concatenate(F)
+def melt(D, at, d, k):
+    """往距离场 D 的 at 那一块里并进一样东西 d，接的地方化开 k 米。"""
+    q = D[at]; h = np.clip(k - np.abs(q - d), 0, None) / k; D[at] = np.minimum(q, d) - h * h * k * .25

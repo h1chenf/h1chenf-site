@@ -9,6 +9,8 @@ const WATER_LAYER := 1 << 1            ## 水面单独一层，水底下的镜�
 var info: Dictionary
 var mats: Dictionary = {}
 var lake: ShaderMaterial
+var mist: Array = []            ## 每团雾：材质、在哪、原来多浓
+var _pics: Dictionary = {}
 var _mirror: SubViewport
 var _below: Camera3D
 
@@ -85,8 +87,10 @@ func _mat(dir: String, d: Dictionary) -> ShaderMaterial:
 
 
 func _value(dir: String, v: Variant) -> Variant:
-	if v is String:
-		return picture(dir, v)
+	if v is String:            # 几样材质用同一张图，只读一次
+		if not _pics.has(v):
+			_pics[v] = picture(dir, v)
+		return _pics[v]
 	if v is Array:
 		match (v as Array).size():
 			2: return Vector2(v[0], v[1])
@@ -159,10 +163,18 @@ func _cloud(dir: String, c: Dictionary) -> void:
 	d["shader"] = d.get("shader", "cloud")
 	var m := _mat(dir, d)
 	mats["雾团%d" % mats.size()] = m
+	mist.append([m, n.position, float(d["thick"])])
 	n.material_override = m
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.extra_cull_margin = 8.0
 	add_child(n, true)
+
+
+## 飘在镜头和人当中的雾团让开，不然黑的人蒙上一层灰。far：人离镜头多远；k：0 是图上那个镜头，不动它
+func part(eye: Vector3, ahead: Vector3, far: float, k: float) -> void:
+	for c: Array in mist:
+		var d: float = ((c[1] as Vector3) - eye).dot(ahead)
+		(c[0] as ShaderMaterial).set_shader_parameter("thick", c[2] * lerpf(1.0, smoothstep(far - 4.0, far, d), k))
 
 
 # ---------------- 水 ----------------
