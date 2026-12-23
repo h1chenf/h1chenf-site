@@ -4,7 +4,7 @@
 import os, sys, time, numpy as np, numba as nb, cv2
 from scipy import fft
 OUT = os.environ.get('HB_PACK', '/home/user/work/hb/pack/'); COLS, ROWS, FRAMES, CW, CH = 16, 4, 32, 256, 512
-RAMP = np.array([[0, 0, 0, 0], [.10, .100, .076, .064], [.30, .36, .295, .25], [.55, .74, .65, .55], [.80, 1.0, .94, .83], [1., 1.25, 1.22, 1.12]])      # 烫 → 颜色（线性，加到底色上）：尖上带一点暖灰，根上发白
+RAMP = np.array([[0, 0, 0, 0], [.12, .058, .042, .033], [.34, .265, .207, .163], [.58, .71, .61, .495], [.82, 1.265, 1.175, 1.035], [1., 1.725, 1.655, 1.52]])      # 烫 → 颜色（线性，加到底色上）：不够烫的地方薄得能看穿，只有根上和丝上发白，火才不会糊成一片
 def color(h): return np.stack([np.interp(h, RAMP[:, 0], RAMP[:, i]) for i in (1, 2, 3)], -1)
 def ss(x, a, b): t = np.clip((x-a)/(b-a), 0, 1); return t*t*(3-2*t)
 @nb.njit(cache=True, fastmath=True, parallel=True)
