@@ -68,18 +68,39 @@ FACE = os.environ.get('STATUE_FACE', '碎')      # 有：照图，闭着眼的�
 def face(D, B):
     """换脸。头的坐标：前 f、她的左 s、上 u，原点在脖子根。返回另外要加的 (网格, 材质)。"""
     if FACE == '有': return []
-    o, R = B['head']; E = np.stack([A(R[1, i], -R[0, i], R[2, i]) for i in range(3)]); m = k.refine(M().add(*D['head']), .0075, lambda c: (np.hypot(((c - o) @ E.T)[..., 1] / .066, (((c - o) @ E.T)[..., 2] - .078) / .100) < 1.5) & (((c - o) @ E.T)[..., 0] > .03)); v, _, f, _ = m.arrays(); D['head'] = (v, f); q = (v - o) @ E.T; F, s_, u = q.T; back = lambda P: np.asarray(P) @ E + o - HIP; th = np.arctan2(u - .078, s_); rho = np.hypot(s_ / .066, (u - .078) / .100); egg = .052 + .094 * np.sqrt(np.clip(1 - (s_ / .098) ** 2 - ((u - .075) / .150) ** 2, 0, 1))
+    o, R = B['head']; E = np.stack([A(R[1, i], -R[0, i], R[2, i]) for i in range(3)]); m = k.refine(M().add(*D['head']), .0045, lambda c: (np.hypot(((c - o) @ E.T)[..., 1] / .066, (((c - o) @ E.T)[..., 2] - .078) / .100) < 1.5) & (((c - o) @ E.T)[..., 0] > .03)); v, _, f, _ = m.arrays(); D['head'] = (v, f); q = (v - o) @ E.T; F, s_, u = q.T; back = lambda P: np.asarray(P) @ E + o - HIP; th = np.arctan2(u - .078, s_); rho = np.hypot(s_ / .066, (u - .078) / .100); egg = .052 + .094 * np.sqrt(np.clip(1 - (s_ / .098) ** 2 - ((u - .075) / .150) ** 2, 0, 1))
     if FACE == '无': m = ss(1.14, .80, rho) * (F > .02) * (F < egg + .030); q[:, 0] = F + (egg - F) * m; D['head'] = (q @ E + o, f); return []
-    edge = 1.0 + .16 * noise1(th * 2.4, 5) + .10 * noise1(th * 6.5, 6); c = q[f].mean(1); r = np.interp(np.arange(len(q)), np.arange(len(q)), rho - edge)[f].mean(1); skin = (c[:, 0] > .075) & (c[:, 0] < .052 + .094 * np.sqrt(np.clip(1 - (c[:, 1] / .098) ** 2 - ((c[:, 2] - .075) / .150) ** 2, 0, 1)) + .026); hole = (r < 0) & skin; D['head'] = (v, f[~hole]); g = rng(12)
-    t = np.linspace(0, 1, 9); a = np.linspace(0, math.tau, 49); T, F_ = np.meshgrid(t, a, indexing='ij'); W = 1.10 - .62 * T ** 1.4; cave = M().put(k.grid(np.stack([.118 - .150 * np.sin(T * math.pi / 2), W * .066 * np.cos(F_), .078 + W * .100 * np.sin(F_)], -1)[::-1], (.30 - .22 * T[::-1]).ravel()), back)      # 里头是空的
-    seeds = A((-.034, .150), (.030, .146), (-.040, .088), (.006, .092), (.042, .082), (-.022, .030), (.024, .022)); cell = ((c[:, None, 1:] - seeds[None]) ** 2).sum(-1).argmin(1); shard, thread = M(), M()
-    for i, (sx, su) in enumerate(seeds):
-        fs = f[hole & (cell == i)]
-        if len(fs) < 6: continue
-        ix, inv = np.unique(fs, return_inverse=True); P = q[ix]; m = P.mean(0); k_ = g.uniform(.018, .070); ax = unit(g.normal(size=3)); an = math.radians(g.uniform(5, 15)); K = A((0, -ax[2], ax[1]), (ax[2], 0, -ax[0]), (-ax[1], ax[0], 0)); Rm = np.eye(3) + math.sin(an) * K + (1 - math.cos(an)) * K @ K; P = (P - m) @ Rm.T + m + A(k_, sx * .42, (su - .085) * .34); T_ = inv.reshape(-1, 3); n = len(P); Pb = P - A(.012, 0, 0); E_ = np.sort(np.vstack([T_[:, [0, 1]], T_[:, [1, 2]], T_[:, [2, 0]]]), 1); e, cnt = np.unique(E_, axis=0, return_counts=True); rim = e[cnt == 1]; shard.add(back(np.vstack([P, Pb])), np.vstack([T_, T_[:, ::-1] + n, np.c_[rim[:, 0], rim[:, 1], rim[:, 1] + n], np.c_[rim[:, 0], rim[:, 1] + n, rim[:, 0] + n]]))
-        for _ in range(4): w = P[g.integers(n)]; z = A(-.01, g.normal(0, .012), .08 + g.normal(0, .02)); thread.put(tube(back(np.stack([z, (z + w) / 2, w])), .0011, 5))      # 从里头牵着每一片
-        out = back(P.mean(0)); far = out + A(np.sign(sx + .004) * g.uniform(.9, 1.5), -g.uniform(.1, .5), g.uniform(-.05, .5)); thread.put(tube(np.stack([out, (out + far) / 2 - A(0, 0, .01), far]), .0012, 5))
-    for _ in range(26): z = A(-.02, g.normal(0, .02), .08 + g.normal(0, .03)); a = g.uniform(0, math.tau); w = z + A(.16, .055 * math.cos(a) * g.random() ** .5, .075 * math.sin(a) * g.random() ** .5); far = z + (w - z) * g.uniform(7, 11) + A(0, 0, g.uniform(-.1, .5)); thread.put(tube(back(np.stack([z, w, far])), .0011, 5))
+    from trimesh.intersections import slice_faces_plane
+    from scipy.spatial import ConvexHull
+    g = rng(12); c = q[f].mean(1); skin = (rho[f].min(1) < 1.45) & (c[:, 0] > .070) & (c[:, 0] < .052 + .094 * np.sqrt(np.clip(1 - (c[:, 1] / .098) ** 2 - ((c[:, 2] - .075) / .150) ** 2, 0, 1)) + .026)
+    wave = lambda P: np.stack([0 * P[:, 0], .0050 * noise1(P[:, 2] * 34, 21) + .0022 * noise1(P[:, 2] * 110, 22), .0050 * noise1(P[:, 1] * 34, 23) + .0022 * noise1(P[:, 1] * 110, 24)], 1)      # 裂口不是直线
+    def bend(P): return P + wave(P)
+    def unbend(P):
+        X = P
+        for _ in range(6): X = P - wave(X)
+        return X
+    def cutter(m, planes):
+        """一刀刀切：planes 是 [(法向 (s, u), 过哪一点 (s, u))]，留法向那一边。"""
+        for n, o_ in planes:
+            if not len(m[1]): break
+            m = slice_faces_plane(m[0], m[1], np.r_[0., n], np.r_[0., o_])[:2]
+        return m
+    t = np.linspace(0, math.tau, 12)[:-1] + g.uniform(-.16, .16, 11); r = g.uniform(.90, 1.16, 11); H = np.stack([.066 * r * np.cos(t), .078 + .100 * r * np.sin(t)], 1); H = H[ConvexHull(H).vertices]; E_ = np.roll(H, -1, 0) - H; inn = [(np.array([-e[1], e[0]]) / np.hypot(*e), h) for e, h in zip(E_, H)]; W = (bend(q), f[skin])
+    rest = [cutter(W, [(-inn[i][0], inn[i][1])] + inn[:i]) for i in range(len(inn))]; V, F_, n_ = [q], [f[~skin]], len(q)
+    for v_, f_ in rest:
+        if len(f_): V.append(unbend(np.asarray(v_))); F_.append(np.asarray(f_) + n_); n_ += len(v_)
+    D['head'] = (np.vstack(V) @ E + o, np.vstack(F_)); face_ = cutter(W, inn)
+    T, A_ = np.meshgrid(np.linspace(0, 1, 9), np.linspace(0, math.tau, 49), indexing='ij'); R_in = 1.16 - .66 * T ** 1.4; cave = M().put(k.grid(np.stack([.112 - .150 * np.sin(T * math.pi / 2), R_in * .066 * np.cos(A_), .078 + R_in * .100 * np.sin(A_)], -1)[::-1], (.10 - .07 * T[::-1]).ravel()), back)      # 里头是空的，黑的
+    # 六片：(中心 s, u)，往前、往她左边、往上挪多少，歪几度。画面右边的扯得最远
+    SHARD = (((-.030, .146), (.020, -.004, .012), 5), ((.034, .140), (.052, .020, .022), 11), ((-.044, .080), (.010, -.010, .002), 4), ((.010, .082), (.036, .004, .004), 7), ((.050, .064), (.066, .034, -.006), 14), ((-.004, .016), (.018, -.002, -.010), 5)); P0 = A(*[z[0] for z in SHARD]); shard, thread = M(), M()
+    for i, (_, mv, deg) in enumerate(SHARD):
+        near = [(unit(P0[i] - P0[j]), (P0[i] + P0[j]) / 2 + unit(P0[i] - P0[j]) * .0016) for j in range(len(P0)) if j != i]; v_, f_ = cutter(face_, near)
+        if len(f_) < 4: continue
+        K_ = np.round(np.asarray(v_) / 2e-5).astype(np.int64); _, ix, inv = np.unique(K_, axis=0, return_index=True, return_inverse=True); P = unbend(np.asarray(v_)[ix]); T_ = inv.ravel()[np.asarray(f_)]; T_ = T_[(T_[:, 0] != T_[:, 1]) & (T_[:, 1] != T_[:, 2]) & (T_[:, 2] != T_[:, 0])]; m = P.mean(0); ax = unit(np.cross(A(1, 0, 0), A(0, mv[1], mv[2])) + A(.3, 0, 0)); an = math.radians(deg); K = A((0, -ax[2], ax[1]), (ax[2], 0, -ax[0]), (-ax[1], ax[0], 0)); Rm = np.eye(3) + math.sin(an) * K + (1 - math.cos(an)) * K @ K; P = (P - m) @ Rm.T + m + A(*mv); n = len(P); Pb = P - A(.011, 0, 0) - (P - P.mean(0)) * A(0, .03, .03)
+        e, cnt = np.unique(np.sort(np.vstack([T_[:, [0, 1]], T_[:, [1, 2]], T_[:, [2, 0]]]), 1), axis=0, return_counts=True); one = {tuple(x) for x in e[cnt == 1]}; rim = A(*[(x, y) for t_ in T_ for x, y in ((t_[0], t_[1]), (t_[1], t_[2]), (t_[2], t_[0])) if (min(x, y), max(x, y)) in one]).astype(int); shard.add(back(P), T_); shard.add(back(Pb), T_[:, ::-1], .55); shard.add(back(np.vstack([P, Pb])), np.vstack([np.c_[rim[:, 1], rim[:, 0], rim[:, 0] + n], np.c_[rim[:, 1], rim[:, 0] + n, rim[:, 1] + n]]), .80)
+        for j in g.choice(rim[:, 0], 4): w = P[j]; z = A(-.01, g.normal(0, .010), .08 + g.normal(0, .016)); thread.put(tube(back(np.stack([z, (z + w) / 2 + A(0, 0, .002), w])), .0010, 5))      # 从里头牵着每一片
+        out = P[rim[:, 0]][(P[rim[:, 0]] @ A(0, mv[1], mv[2])).argmax()]; far = back(out) + A((np.sign(mv[1]) or 1) * g.uniform(1.0, 1.6), -g.uniform(.05, .35), g.uniform(-.02, .45)); thread.put(tube(np.stack([back(out), (back(out) + far) / 2 - A(0, 0, .01), far]), .0012, 5))
+    for _ in range(12): z = A(-.02, g.normal(0, .02), .08 + g.normal(0, .03)); a = g.uniform(0, math.tau); w = z + A(.16, .055 * math.cos(a) * g.random() ** .3, .075 * math.sin(a) * g.random() ** .3); far = z + (w - z) * g.uniform(7, 11) + A(0, 0, g.uniform(-.1, .5)); thread.put(tube(back(np.stack([z, w, far])), .0010, 5))
     return [(cave, '像'), (shard, '像'), (thread, '银线')]
 
 

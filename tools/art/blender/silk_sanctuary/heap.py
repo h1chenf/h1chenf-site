@@ -5,7 +5,7 @@ import plan as p, kit as k, cloths, drape
 from plan import A, Part
 from kit import M, rng, ss, noise1, unit
 from slope import FOOT, GOWN, SPIRES, inside, height, surface, wallmask
-from cloths import Lay, T44, TALL, STRIP, PILE, COLORS
+from cloths import Lay, T44, TALL, STRIP, COLORS
 
 
 def drapes(side, seed, r0, big=1.0):
@@ -19,7 +19,7 @@ def drapes(side, seed, r0, big=1.0):
         else: w = g.uniform(.9, 1.7) * z; lay.append((drape.fan, dict(x=x, y=y, L=g.uniform(1.4, 3.2) * z, seed=s, W=(g.uniform(.18, .50) * z, w), n=int(np.clip(round(w / z / g.uniform(.16, .26)), 4, 9)), head=a + g.normal(0, .75), turn=g.uniform(.7, 2.0), sway=g.uniform(.3, .8), cap=.15 * z, hem=float(g.random() < .86), res=8 if y > 13 else 13, step=.13 if y > 13 else .075)))
     for x, y, top, w in SPIRES[side]:                                                                                     # 每个尖：从半腰就有布接着往三面淌，和山连成一片
         t0 = float(inside(A((x, y)), FOOT[side])[0]); z = big * (1 + .035 * max(y - 5, 0)); d = G.down(x, y); a = math.atan2(d[0], -d[1]) if np.hypot(*d) > .05 else 0.; hi = max(top - float(G.at(x, y)), .6)
-        for q, f in ((-1.0, .42), (.95, .36), (-.05, .55), (.5, .25), (-.5, .22)): b = a + q + g.normal(0, .18); H = min(hi * f * g.uniform(.8, 1.2), 2.2); L.setdefault(int(min(t0, 9) / .40) + 1, []).append((drape.fan, dict(x=x, y=y, L=g.uniform(1.6, 3.0) * z, seed=int(g.integers(1 << 20)), W=(.26 * w, g.uniform(.9, 1.5) * z), n=int(g.integers(5, 8)), head=b, sway=.45, cap=.14 * z, hem=float(g.random() < .8), drop=(H, .05 + .10 * (hi - H), .16 + .13 * hi), res=8 if y > 13 else 13, step=.13 if y > 13 else .075)))
+        for q, f in ((-1.0, .42), (.95, .36), (-.05, .55), (.5, .25), (-.5, .22)): b = a + q + g.normal(0, .18); H = min(hi * f * g.uniform(.8, 1.2), 2.2); L.setdefault(int(min(t0, 9) / .40) + 1, []).append((drape.fan, dict(x=x, y=y, L=g.uniform(1.6, 3.0) * z, seed=int(g.integers(1 << 20)), W=(.26 * w, g.uniform(.9, 1.5) * z), n=int(g.integers(6, 10)), head=b, sway=.45, cap=.14 * z, hem=float(g.random() < .8), drop=(H, .05 + .10 * (hi - H), .16 + .13 * hi), res=8 if y > 13 else 13, step=.13 if y > 13 else .075)))
     out = drape.build(G, [L[i] for i in sorted(L)]); return [(m, c) for m, c in zip(out, map(str, g.choice(COLORS, len(out), p=(.60, .32, .08)))) if m], G
 
 
@@ -39,14 +39,6 @@ def spire(lay, x, y, top, wide, side, seed, kids=2):
         b = g.uniform(-1.4, 1.4); r = .02 + .12 * f * D * w; s = wide * g.uniform(.60, .95) * (.75 + .5 * f); lay.put(g.choice(['尖1', '尖3', '尖5', '条3', '帘3'] if f < .5 else ['尖2', '尖5', '尖6', '帘1', '帘3']), T44((x + r * math.sin(b), y - r * math.cos(b), top - f * D), b, s * A(.80, .80, 1.2), g.normal(-.10, .04)))
     for i in range(kids):
         if g.random() < .8: b = g.uniform(-1.9, 1.9); q = g.uniform(.32, .62) * wide; spire(lay, x + q * math.sin(b), y - q * math.cos(b) * .8, top - g.uniform(.35, 1.0) * min(L * .35, 1.3), wide * g.uniform(.55, .8), side, seed * 7 + i, 0)
-
-
-def spike(lay, x, y, top, r, seed, col='白绸'):
-    """靠着柱脚挂下来、拖在地上的一撮：从钉子上垂下一长条，外头搭着几块，脚下堆开。"""
-    g = rng(seed); q = r / .62; s = top / 1.55; lay.put('拖1', T44((x, y, top), g.uniform(-.6, .6), A(.62 * q * 1.25, .62 * q * 1.25, s)), col)
-    for i, (dx, f) in enumerate(((.10, .92), (-.22, .74), (.28, .62), (-.05, .50), (.40, .40), (-.45, .36))):
-        h = top * f; n = str(g.choice(['尖1', '尖3', '尖5', '条3'] if f > .55 else ['尖2', '尖5', '尖6', '尖1'])); k_ = q * g.uniform(.62, .85); lay.put(n, T44((x + dx * q, y - .10 - .22 * (1 - f), h), g.normal(0, .35), A(k_, k_, min(1.15 * k_, h / 1.5) * 1.15), g.normal(-.08, .03)), None)
-    for _ in range(5): lay.put(g.choice(PILE), T44((x + g.normal(0, .9 * r), y - g.uniform(.1, .45), -.06), g.uniform(0, 6.3), .66 * q), None)
 
 
 def dais(seed=75):

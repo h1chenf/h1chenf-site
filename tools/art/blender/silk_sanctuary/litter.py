@@ -1,11 +1,9 @@
 """零碎：地上滚着的大线轴、积在地上像雪一样的线头、雕像脚下两层布台、大拱腿上挂着的布条。"""
 import math, numpy as np
-import plan as p, kit as k, cloths
+import plan as p, kit as k, drape
 from plan import A, Part, here
 from kit import M, rng, ss, noise1, unit, lathe, tube, grid, box
 from slope import height
-from cloths import Lay, T44
-from heap import spike
 
 
 def spool(r, h, seed, full=1.0, cone=0.0, turns=26):
@@ -51,13 +49,17 @@ def lint():
 
 
 # 大拱腿上挂着的布条：(x, y, 顶多高, 多长, 多粗)
-RAGS = [(-9.70, 4.50, 10.6, 3.3, 1.0), (-9.45, 4.62, 6.4, 2.3, .85), (9.42, 4.55, 11.8, 3.6, 1.05), (9.70, 4.55, 7.0, 3.7, 1.15), (9.55, 4.58, 4.2, 2.2, 1.0), (10.45, 4.12, 7.8, 3.8, 1.2), (10.62, 4.15, 4.8, 1.9, .95), (-10.75, 4.12, 7.6, 2.1, .9)]
+RAGS = [(-9.70, 4.42, 10.6, 3.6, .95), (-9.42, 4.52, 6.6, 2.6, .80), (9.42, 4.45, 11.8, 4.2, 1.0), (9.72, 4.45, 7.4, 5.2, 1.15), (10.45, 4.02, 7.9, 4.4, 1.15), (10.80, 4.05, 4.9, 2.2, .85), (-10.75, 4.02, 7.8, 2.6, .85)]
+# 腿脚下的：(钉在哪 x、y、多高, [(往哪边淌（弧度）, 从钉子到半腰的几成处起头, 落地以后再拖多远, 摊多宽), ...])
+FEET = [(-9.82, 3.98, 3.3, ((-.75, 1, .75, 1.3), (.80, 1, .9, 1.4), (.05, 1, .8, 1.3), (.45, .62, .9, 1.2), (-.35, .55, .8, 1.1), (.10, .34, .9, 1.2))), (-9.15, 3.86, 2.05, ((.75, 1, 1.0, 1.3), (-.30, 1, .8, 1.2), (.25, .6, 1.0, 1.2))), (10.42, 3.92, 2.0, ((-.85, 1, 1.0, 1.4), (.70, 1, .8, 1.3), (-.10, 1, .9, 1.4), (-.45, .6, 1.0, 1.2), (.30, .5, .8, 1.1))), (9.55, 3.88, 1.6, ((-.70, 1, 1.0, 1.3), (.35, 1, .8, 1.2), (-.15, .6, 1.0, 1.1))), (11.15, 3.86, 1.25, ((-.35, 1, .8, 1.1), (.60, 1, .7, 1.0)))]
 
 
-def rag(lay, x, y, z, L, w, seed):
-    """大拱腿上挂的一长条：同一个钉子上吊着三四条，长短错开。"""
-    g = rng(seed)
-    for i, f in enumerate((1, .78, .55, .34)): n = g.choice(['条1', '条2', '条3']); q = f * L / {'条1': 2.6, '条2': 3.0, '条3': 2.1}[n]; lay.put(n, T44((x + g.normal(0, .03), y - .02 * i, z - .02 * i), g.normal(0, .7), A(w * 1.5, w * 1.1, q)), g.choice(['灰绸', '灰绸', '白绸']))
+def cascade(x, y, z, L, w, seed):
+    """钉子上挂下来的一长串：一小片接一小片，上头那片盖着下头那片的根，边上全是尖角。"""
+    g = rng(seed); n = max(3, round(L / .52)); out = []
+    for i in reversed(range(n)):
+        t = i / max(n - 1, 1); q = min(1.15, L * .55) * g.uniform(.8, 1.15) * (1 - .25 * t); c = z - t * (L - q); dx = lambda h: .07 * noise1(h * .9 + seed, 3); a = g.normal(0, .35) + .35 * (-1) ** i; m = np.linspace(0, 1, 5); wide = w * g.uniform(.34, .50) * (1 - .30 * t); out.append(drape.hang(np.stack([x + dx(c) + (dx(c - q) - dx(c)) * m + .05 * (-1) ** i * m, y - .05 - .010 * (n - i) - .03 * m, c - q * m], 1), (math.cos(a), math.sin(a), 0), [(0, .05), (.18, wide * .55), (.6, wide), (1, wide * .85)], int(g.integers(1 << 20)), n=3, zig=.42, tips=(2, 4), cap=.09, step=.05, amp=.62, tuck=.02))
+    return out
 
 
 def parts():
@@ -65,8 +67,12 @@ def parts():
     for n, x, y, a, t, z in NEAR + scatter(): use.setdefault(n, []).append(lie(x, y, KIND[n][0], math.radians(a), z, math.radians(t)))
     for n, at in use.items(): r, h, s, f, c = KIND[n]; w, t = spool(r, h, s, f, c); P['线轴_' + n] = Part('线轴', [(w, '轴木'), (t, '白线')], at)
     t = M(); [t.put(tail(q)) for q in (((-7.4, 3.62, .30), (-7.55, 3.5, .10), (-7.9, 3.42, .02), (-8.5, 3.5, .015), (-8.9, 3.4, .015)), ((-6.22, 3.95, .30), (-6.1, 3.7, .08), (-5.6, 3.55, .015), (-4.8, 3.7, .015), (-4.2, 3.5, .015)), ((8.1, 3.8, .2), (7.6, 3.6, .03), (6.9, 3.7, .015), (6.0, 3.55, .015)))]; P['线轴_线头'] = Part('线轴', [(t, '白线')])
-    P['积线_地'] = Part('积线', [(lint(), '积线')]); lay = Lay(9); [rag(lay, *q, 300 + i) for i, q in enumerate(RAGS)]
-    g = rng(77)                                                                                                          # 大拱腿脚下靠着的几撮碎布，山脚散着的小片
-    for i, (x, y, z, r) in enumerate(((-9.85, 3.95, 3.3, .80), (-9.2, 3.75, 2.0, .62), (-10.45, 3.65, 1.35, .52), (10.55, 3.85, 1.9, .70), (9.75, 3.8, 1.55, .60), (11.3, 3.6, 1.05, .50))): spike(lay, x, y, z, r, 400 + i, g.choice(['白绸', '白绸', '灰绸']))
-    for _ in range(90): side = g.choice([-1, 1]); x = side * g.uniform(8.0, 11.2) if g.random() < .5 else (g.uniform(-8.8, -4.2) if side < 0 else g.uniform(5.2, 9)); lay.put(g.choice(['堆1', '堆2', '堆3', '堆4']), T44((x, g.uniform(3.35, 4.1), -.02), g.uniform(0, 6.3), g.uniform(.35, .75)))
-    P.update(lay.parts('散布')); return P
+    P['积线_地'] = Part('积线', [(lint(), '积线')]); g = rng(77); R = []; new = lambda: int(g.integers(1 << 20)); G = drape.Ground((-13.5, 1.5), (13.5, 6.5), lambda x, y: 0 * x)
+    for i, q in enumerate(RAGS): R += [(m, str(g.choice(['白绸', '灰绸'], p=(.6, .4)))) for m in cascade(*q, 300 + i)]
+    for x, y, z, F in FEET:                                                                                              # 腿脚下：从钉子上挂下来，落地摊开
+        S = [(drape.fan, dict(x=x, y=y, L=far, seed=new(), W=(.1, w), n=int(g.integers(6, 9)), head=a, sway=.3, cap=.10, zig=.10, up=.015 + .012 * i + .05 * (f < 1), drop=(z * f, .03 + .13 * z * (1 - f), .05 + .13 * z), step=.06)) for i, (a, f, far, w) in enumerate(F)]; flat = drape.Ground((x - 4, y - 4), (x + 4, y + 3), lambda x, y: 0 * x); R += [(m, str(g.choice(['白绸', '灰绸', '蓝灰绸'], p=(.66, .22, .12)))) for m in drape.build(flat, [S], 99)]
+    S = []
+    for _ in range(46): q = g.choice([-1, 1]); x = q * g.uniform(7.8, 11.4) if g.random() < .5 else (g.uniform(-8.8, -4.2) if q < 0 else g.uniform(5.2, 9)); S.append((drape.fan, dict(x=x, y=g.uniform(3.5, 4.4), L=g.uniform(.5, 1.1), seed=new(), W=(.12, g.uniform(.35, .75)), n=int(g.integers(3, 6)), head=g.uniform(-1.5, 1.5), sway=.8, cap=.045, amp=.35, zig=.25, step=.06)))      # 山脚散着的小片，摊在地上
+    R += [(m, str(g.choice(['白绸', '灰绸']))) for m in drape.build(G, [S[::2], S[1::2]], 9)]; out = {}
+    for m, c in R: out.setdefault(c, M()).put(m)
+    P.update({f'散布_{c}': Part('碎布', [(m, c)]) for c, m in out.items()}); return P

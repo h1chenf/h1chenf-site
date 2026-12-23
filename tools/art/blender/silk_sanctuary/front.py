@@ -16,16 +16,21 @@ MAIN = Curve(lambda z: p.jamb(z), 24.35)
 WING = Curve(lambda z: 12.35 * (1 - np.clip(z / 19.8, 0, 1) ** 2.8) ** .92, 19.6)       # 外头那道矮一点的拱
 
 
-def courses(c, off0, off1, y0, y1, h, seed, top=None, split=False, gap=.012, bevel=.035):
+def courses(c, off0, off1, y0, y1, h, seed, top=None, split=False, gap=.012, bevel=.035, lo=.80, hi=1.12):
     """沿着拱的边一皮一皮码上去的石块。每块长短、深浅、进出都差一点。"""
     g = rng(seed); m = M(); s = 0.0; top = top or c.L; i = 0
     while s < top - .2:
         e = min(top, s + h * g.uniform(.82, 1.2)); cuts = [off0, off1]
         if split and i % 2: cuts = [off0, off0 + (off1 - off0) * g.uniform(.35, .65), off1]
         for a, b in zip(cuts[:-1], cuts[1:]):
-            d = g.uniform(-.012, .012); q = box((a + gap, y0 + d, s + gap), (b - gap, y1, e - gap), bevel, 2); m.put(q, lambda V: np.c_[c.at(V[:, 2], V[:, 0]) @ A((1, 0), (0, 0)) + np.c_[0 * V[:, 0], V[:, 1]], c.at(V[:, 2], V[:, 0])[:, 1]], g.uniform(.80, 1.12))
+            d = g.uniform(-.012, .012); q = box((a + gap, y0 + d, s + gap), (b - gap, y1, e - gap), bevel, 2); m.put(q, lambda V: np.c_[c.at(V[:, 2], V[:, 0]) @ A((1, 0), (0, 0)) + np.c_[0 * V[:, 0], V[:, 1]], c.at(V[:, 2], V[:, 0])[:, 1]], g.uniform(lo, hi))
         s = e; i += 1
     return m
+
+
+def rough(m, seed, L=.24, a=.011, b=.005):
+    """手凿的石头：切细了再让面起伏一点，棱不是一条直线。"""
+    m = k.refine(m, L, lambda c: c[..., 1] < p.ARCH_Y + 1.0); V, _, T, C = m.arrays(); s = V[:, 0] * 1.3 + V[:, 1] * 2.1; d = np.stack([noise1(V[:, 2] * 1.9 + s, seed) * a + noise1(V[:, 2] * 7.3 - s * 3, seed + 1) * b, noise1(V[:, 2] * 1.6 - s, seed + 2) * a + noise1(V[:, 2] * 6.1 + s * 3, seed + 3) * b, 0 * s], 1); return M().add(V + d, T, C)
 
 
 def rolls(c, spec, top=None, step=.45, n=9):
@@ -98,7 +103,8 @@ def steps():
 
 def parts():
     P = {}; right = lambda m: M().put(m); both = lambda m: M().put(m).put(k.mirrored(m)); y = p.ARCH_Y
-    def leg(n): m = M(); [m.put(courses(MAIN, a, b, y + d, y + 2.1, h, n + i, split=c, gap=.007, bevel=.020)) for i, (a, b, d, h, c) in enumerate(((.30, .72, .62, .74, False), (.72, 1.12, .30, .66, False), (1.12, 1.78, 0, .62, True), (1.78, 2.14, .20, .70, False)))]; return m
+    def leg(n):
+        m = M(); [m.put(courses(MAIN, a, b, y + d, y + 2.1, h, n + i, split=c, gap=.0035, bevel=.007, lo=.88, hi=1.07)) for i, (a, b, d, h, c) in enumerate(((.30, .72, .62, .86, False), (.72, 1.12, .30, .70, False), (1.12, 1.78, 0, .80, True), (1.78, 2.14, .20, .74, False)))]; return rough(m, n)
     P['前拱_石'] = Part('前拱', [(leg(31).put(k.mirrored(leg(41))), '黑石近')])
     P['前拱_线脚'] = Part('前拱', [(both(rolls(MAIN, ((.02, y + .95, .10), (.16, y + .74, .075), (.27, y + .52, .055), (.72, y + .46, .05), (1.12, y + .15, .055), (2.20, y + .16, .09), (2.34, y + .28, .06)))), '黑石近')])
     P['前拱_外肋'] = Part('前拱', [(both(rolls(WING, ((-.02, y - .45, .11), (.17, y - .62, .075), (.33, y - .72, .12), (.52, y - .66, .07), (.68, y - .50, .10), (.86, y - .34, .13)))), '黑石近')])

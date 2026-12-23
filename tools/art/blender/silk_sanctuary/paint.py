@@ -54,7 +54,10 @@ def stone(ma, b, n):
     """黑石的云纹和细筋；地面磨得亮，云深的地方没那么亮。"""
     N, K = ma.node_tree.nodes, ma.node_tree.links; big = n == '黑石地'; cl = noise(N, K, .55 if not big else .9, 5, dist=.7); ve = noise(N, K, .8 if not big else 1.3, 6, dist=1.6); ve = math_(N, K, 'POWER', math_(N, K, 'SUBTRACT', 1.0, math_(N, K, 'ABSOLUTE', math_(N, K, 'MULTIPLY', math_(N, K, 'SUBTRACT', ve, .5), 2.0))), 30.0)
     times(N, K, b, math_(N, K, 'ADD', span(N, K, cl, .3, .7, .70, 1.25), math_(N, K, 'MULTIPLY', ve, .22 if not big else .30))); r = b.inputs['Roughness'].default_value; K.new(math_(N, K, 'ADD', r - .06, math_(N, K, 'MULTIPLY', cl, .14)), b.inputs['Roughness'])
-    if not big: u = N.new('ShaderNodeBump'); u.inputs['Strength'].default_value = .30; u.inputs['Distance'].default_value = .02; K.new(noise(N, K, 7, 5), u.inputs['Height']); K.new(u.outputs[0], b.inputs['Normal'])
+    near = n == '黑石近'
+    if near or n == '黑石':                                                                                               # 竖着往下淌的水渍
+        c = N.new('ShaderNodeTexCoord').outputs['Object']; s = N.new('ShaderNodeVectorMath'); s.operation = 'MULTIPLY'; K.new(c, s.inputs[0]); s.inputs[1].default_value = (2.6, 2.6, .16); times(N, K, b, span(N, K, noise(N, K, 1.0, 5, s.outputs[0]), .32, .68, .72, 1.14))
+    if not big: u = N.new('ShaderNodeBump'); u.inputs['Strength'].default_value = .55 if near else .30; u.inputs['Distance'].default_value = .035 if near else .02; K.new(noise(N, K, 4.5 if near else 7, 8 if near else 5, dist=.4 if near else 0.0), u.inputs['Height']); K.new(u.outputs[0], b.inputs['Normal'])
 
 
 def cracks(ma, b):
