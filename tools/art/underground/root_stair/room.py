@@ -12,12 +12,14 @@ ROCK = dict(shader='solid', tex='纹_岩', body=(.021, .0218, .024), pale=(.13, 
 MATS = {
     '岩': ROCK,
     '岩剖': dict(ROCK, cuttable=1.0, cut_deep=20.0),
-    '阶': dict(shader='solid', tex='纹_岩', body=(.030, .031, .0335), pale=(.17, .174, .187), tile=1.7, wide=4.9, bump=1.5, bump_wide=1.2, shine=1.0, gloss=30.0, wear=.9, sheen=SHEEN + (1.1,)),
-    '蜡': dict(shader='solid', tex='纹_蜡', along='纹_根', grain=.62, body=(.60, .575, .515), pale=(.74, .72, .66), tile=.62, wide=2.3, bump=.30, bump_wide=.55, shine=.35, gloss=60.0, soft=.16, even=.15, wear=1.3, limb=.62, gain=1.22, sheen=SHEEN + (1.3,)),
+    '阶': dict(shader='solid', tex='纹_岩', body=(.040, .0415, .045), pale=(.21, .215, .23), tile=1.7, wide=4.9, bump=1.5, bump_wide=1.2, shine=1.0, gloss=30.0, wear=.9, sheen=SHEEN + (1.1,)),
+    '蜡': dict(shader='solid', tex='纹_蜡', along='纹_根', grain=.13, body=(.60, .575, .515), pale=(.74, .72, .66), tile=.62, wide=2.3, bump=.75, bump_wide=.65, shine=.7, gloss=85.0, soft=.20, even=.15, wear=1.3, limb=.62, gain=.92, self=(1.5, 1.34, 1.04), sheen=SHEEN + (2.0,)),
     '门': dict(shader='solid', tex='纹_砌石', body=(.05, .05, .052), pale=(.17, .17, .175), tile=1.4, wide=6.0, bump=1.2, bump_wide=.8, shine=.8, gloss=24.0, wear=.8),
 }
+MATS['地'] = dict(MATS['阶'], body=(.030, .031, .0335), pale=(.13, .134, .145), shine=.6, sheen=SHEEN + (.55,))
 MATS['蜡剖'] = dict(MATS['蜡'], cuttable=1.0, cut_deep=20.0)
-WHAT = [('根_柱', '蜡剖'), ('根_右', '蜡剖'), ('根', '蜡'), ('柱', '岩剖'), ('崖_右', '岩剖'), ('阶', '阶'), ('门', '门'), ('', '岩')]
+MATS['蜡远'] = dict(MATS['蜡'], gain=2.6); MATS['蜡远剖'] = dict(MATS['蜡远'], cuttable=1.0, cut_deep=20.0)          # 图上最里头的那几处比照到的光亮
+WHAT = [('根_柱', '蜡剖'), ('根_右', '蜡远剖'), ('根_里', '蜡远'), ('根', '蜡'), ('柱', '岩剖'), ('崖_右', '岩剖'), ('阶', '阶'), ('地', '地'), ('门', '门'), ('', '岩')]
 ALBEDO = {'根': (.60, .57, .50), '阶': (.03,) * 3, '崖': (.025,) * 3, '柱': (.025,) * 3, '地': (.03,) * 3, '深': (.025,) * 3, '壁': (.025,) * 3, '碎': (.03,) * 3, '门': (.08,) * 3, '洞': (.03,) * 3}
 
 def sky(d): return COLD * (.042 + 2.0 * np.exp((d @ KEY - 1) / .09) + .05 * max(d[2], 0) + .42 * np.exp((d @ k.unit(A(-.45, .62, .62)) - 1) / .14))
@@ -27,11 +29,12 @@ def main(quick=False):
     t = time.time(); P = k.load(f'{p.WORK}/根.npz'); G = np.load(f'{p.WORK}/灯.npy'); parts = {}
     for n, (V, F, C, _) in P.items(): parts[n] = l.corners(V, F, C, 75 if n.startswith('根') else 26)
     print('整理', sum(len(x[1]) for x in parts.values()), '面', sum(len(x[0]) for x in parts.values()), '点', round(time.time() - t, 1), 's', flush=True)
-    grain = {n: v[2][:, 1:] for n, v in parts.items() if v[2].ndim > 1}; parts = {n: (V, F, C[:, 0] if C.ndim > 1 else C, N) for n, (V, F, C, N) in parts.items()}
+    grain = {n: v[2][:, 1:3] for n, v in parts.items() if v[2].ndim > 1}; seep = {n: v[2][:, 3] for n, v in parts.items() if v[2].ndim > 1 and v[2].shape[1] > 3}; parts = {n: (V, F, C[:, 0] if C.ndim > 1 else C, N) for n, (V, F, C, N) in parts.items()}
     lamps = [((x, y, z), WARM * LAMP * s, .09, far) for x, y, z, s, far in G]
     E = l.bake(parts, lamps, sky, ALBEDO, 100 if quick else 240, block=('崖',)); items = []
     for n, (V, F, C, N) in parts.items():
-        m = next(m for q, m in WHAT if n.startswith(q)); e, q, o = E[n]; d = dict(名=n, 材=m, V=V, N=N, F=F, 深浅=C, 光=e / np.pi, 向=q, 敞=o, 湿=.55 if m == '蜡' else .4, 块=14.0 if n.startswith(('崖', '深')) else 8.0, 杂=l.worn(V, F, N), 纹=grain.get(n))
+        m = next(m for q, m in WHAT if n.startswith(q)); e, q, o = E[n]; d = dict(名=n, 材=m, V=V, N=N, F=F, 深浅=C, 光=e / np.pi, 向=q, 敞=o, 湿=.55 if m == '蜡' else .4, 块=14.0 if n.startswith(('崖', '深')) else 8.0, 杂=l.worn(V, F, N), 纹=grain.get(n), 亮=seep.get(n, 0.0))
+        if n in ('根_大', '根_柱'): d['光'] = np.maximum(d['光'], .32 * np.median(d['光'], 0))          # 两边贴着的地方别黑死：石柱剖开的时候看得见
         items.append(d)
     s = np.arange(p.FROM, p.TO + .01, .5); foot = p.bend(s, 0 * s); foot[:, 2] = p.tread(s); from scipy.interpolate import PchipInterpolator; E_ = PchipInterpolator(p.EYES[:, 0], p.EYES[:, 1:])(s); a, b = np.radians(E_[:, 3]), np.radians(E_[:, 4]); v = np.stack([np.cos(a) * np.cos(b), np.sin(a) * np.cos(b), -np.sin(b)], -1); shift = (0, (p.HORIZON - p.H / 2) / p.W)
     puffs = [((-1.2, 30, 5.5), (15, 9), (.030, .035, .042), .60, (.6, .4)), ((6.2, 26, 1.0), (15, 9), (.034, .040, .048), .70, (.6, .4)), ((6.0, 31, 9.5), (13, 13), (.030, .036, .043), .55, (.5, .5)), ((3.6, 17.5, -2.6), (16, 5), (.026, .031, .037), .75, (.7, .3)), ((12.5, 33.2, 6.4), (12, 5), (.040, .046, .054), .55, (.6, .3)), ((2.0, 36.5, 7.4), (20, 5), (.040, .046, .054), .55, (.9, .3)), ((-6.6, 33.6, 7.6), (7, 5), (.036, .042, .049), .5, (.4, .3))]

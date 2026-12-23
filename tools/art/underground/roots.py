@@ -20,15 +20,21 @@ def frames(P):
     T = unit(np.gradient(P, axis=0)); e = np.cross(T[0], [0, 0, 1.0]); e = e if np.linalg.norm(e) > .15 else np.cross(T[0], [0, 1.0, 0]); E = np.empty_like(P)
     for i, t in enumerate(T): e = e - (e @ t) * t; e = e / max(np.linalg.norm(e), 1e-9); E[i] = e
     return T, E, np.cross(T, E)
-def tube(P, R, seed, n=8, lump=.09, flute=.06, twist=0.0, ring=0.0):
-    """一根根：P 中心线，R 每一点的半径。面上有顺着长的筋、一鼓一收的节；ring：横着一圈圈凝住的皱。"""
+def tube(P, R, seed, n=8, lump=.09, flute=.06, twist=0.0, ring=0.0, flat=None):
+    """一根根：P 中心线，R 每一点的半径。面上有顺着长的筋、一鼓一收的节；ring：横着一圈圈凝住的皱。flat：[(往旁边摊宽几倍, 上下压扁几成)] 逐点，根脚化在地上用。"""
     P = np.asarray(P, float); R = np.broadcast_to(np.asarray(R, float), (len(P),)); T, E, U = frames(P); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; w = max(R.max(), .012); a = np.linspace(0, 2 * np.pi, n + 1); a2 = a[None] + twist * s[:, None]; c, d = np.cos(a2), np.sin(a2); S = np.broadcast_to(s[:, None], c.shape)
-    f = fbm(np.stack([np.cos(a)[None] * 1.7 + 0 * S, np.sin(a)[None] * 1.7 + 0 * S, S / (w * 9)], -1) + seed * 3.7, seed, 3); g = fbm(np.stack([S / (w * 5), np.cos(a)[None] * .5 + 0 * S, 0 * S + seed], -1), seed + 1, 2); r = R[:, None] * (1 + lump * g + flute * f + (ring * (.65 * noise1(S / .105 + seed + .8 * np.sin(a)[None], seed) + .5 * noise1(S / .24 + .6 * np.cos(a)[None], seed + 3)) if ring else 0)); V = P[:, None] + r[..., None] * (c[..., None] * E[:, None] + d[..., None] * U[:, None]); V[:, -1] = V[:, 0]; m = k.grid(V, np.clip(1 + 1.5 * flute * f + .10 * g, .7, 1.2).ravel()); m.uv = np.stack([S / GRAIN[0] + seed * .37, np.broadcast_to(a / (2 * np.pi) * max(1, round(2 * np.pi * float(np.median(R)) / GRAIN[1])) + seed * .61, S.shape)], -1).reshape(-1, 2); return m
+    f = fbm(np.stack([np.cos(a)[None] * 1.7 + 0 * S, np.sin(a)[None] * 1.7 + 0 * S, S / (w * 9)], -1) + seed * 3.7, seed, 3); g = fbm(np.stack([S / (w * 5), np.cos(a)[None] * .5 + 0 * S, 0 * S + seed], -1), seed + 1, 2); r = R[:, None] * (1 + lump * g + flute * f + (ring * (.65 * noise1(S / .105 + seed + .8 * np.sin(a)[None], seed) + .5 * noise1(S / .24 + .6 * np.cos(a)[None], seed + 3)) if ring else 0)); V = P[:, None] + r[..., None] * (c[..., None] * E[:, None] + d[..., None] * U[:, None]); V = V if flat is None else P[:, None] + (V - P[:, None]) * np.asarray(flat, float)[:, None][..., [0, 0, 1]]; V[:, -1] = V[:, 0]; m = k.grid(V, np.clip(1 + 1.5 * flute * f + .10 * g, .7, 1.2).ravel()); m.uv = np.stack([S / GRAIN[0] + seed * .37, np.broadcast_to(a / (2 * np.pi) * max(1, round(2 * np.pi * float(np.median(R)) / GRAIN[1])) + seed * .61, S.shape)], -1).reshape(-1, 2); return m
 def put(m, P, R, seed, n=8, tone=1.0, **q): m.put(tube(P, R, seed, n, **q), None, tone)
 def limb(m, P, R, seed, g, n=16, riders=4, tone=1.0, flute=.16, twist=.4, step=.2, thick=(.20, .42)):
     """一根粗的主根：身上盘着几条细的，时而鼓出来、时而陷进去，像拧过的老藤，不是一根光管子。"""
     P = np.asarray(P, float); R = np.broadcast_to(np.asarray(R, float), (len(P),)); put(m, P, R * .92, seed, n, tone, lump=.12, flute=flute, twist=twist); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; e = np.linspace(0, s[-1], max(8, int(s[-1] / step))); C = np.stack([np.interp(e, s, P[:, i]) for i in range(3)], -1); Q = np.interp(e, s, R); _, E, U = frames(C)
     for i in range(riders): a = 2 * np.pi * (i + g.random()) / riders + g.choice([-1, 1]) * g.uniform(.15, .55) * e + 1.3 * noise1(e / 1.7 + 7 * i, seed + 300 + i); h = np.clip(.62 + .75 * noise1(e / 1.3 + 3 * i, seed + 330 + i), .12, 1.15); q = Q * g.uniform(*thick) * h; put(m, C + (E * np.cos(a)[:, None] + U * np.sin(a)[:, None]) * (Q * .95 - q * .35)[:, None], q, seed + 360 + i, 7, tone * g.uniform(.92, 1.12), lump=.10, flute=.08)
+def seams(V, lines, wide=.05):
+    """粗根挨着粗根的缝：每个点离第二近的那根有多近，贴着是 1，离开 wide 米淡掉。lines：[(中心线, 半径)]。"""
+    from scipy.spatial import cKDTree
+    D = []
+    for P, R in lines: d, i = cKDTree(P).query(V); D.append(d - np.asarray(R)[i])
+    a = np.sort(np.stack(D), 0)[1]; return np.exp(-(np.maximum(a, 0) / wide) ** 2)
 def bend(K, m):
     """过控制点的光滑线，取 m 点，隔得一样远。K 可以多带几列（半径也一起插）。"""
     P = k.spline(np.asarray(K, float), 24); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P[:, :3], axis=0), axis=1))]; e = np.linspace(0, s[-1], m); return np.stack([np.interp(e, s, P[:, i]) for i in range(P.shape[1])], -1)
@@ -42,6 +48,7 @@ def crawl(m, skin, th, z0, z1, r, seed, g, n=7, step=.13, sway=.5, split=0, tip=
     """从 (方位 th, 高 z0) 顺着 skin(方位, 高)→点 往下爬到 z1；半径 r；split：半路分几回叉。sway：左右晃多少；calm：高过这里就几乎直着下，往下才散开。"""
     c = np.linspace(z0, z1, 90); q = 1.0 if calm is None else .18 + .82 * ss(calm + .9, calm - 1.8, c); a = th + q * sway * (noise1(c * .55 + seed * 1.3, seed) - noise1(np.array([z0 * .55 + seed * 1.3]), seed)) + q * sway * .22 * (noise1(c * 1.7 + seed, seed + 5) - noise1(np.array([z0 * 1.7 + seed]), seed + 5)); Q = skin(a, c); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))]; e = np.linspace(0, s[-1], max(6, int(s[-1] / step))); C, T = np.interp(e, s, c), np.interp(e, s, a); u = e / max(s[-1], 1e-6); q = r * (1 - .35 * u) * (np.clip((1 - u) / .22, .06, 1) ** .7 if tip else 1.0); X = skin(T, C); d = 2e-2; N = unit(np.cross(skin(T + d, C) - X, skin(T, C + d) - X)); P = X + N * (q * .55 + out * (1 - u) ** .5)[:, None]
     for _ in range(2): P[1:-1] = (P[:-2] + 2 * P[1:-1] + P[2:]) / 4          # 石头面上一跳一跳的棱，根不跟着折
+    P = P + N * np.maximum(q * .45 - ((P - X) * N).sum(1), 0)[:, None]          # 也别陷进石头里，断成一截截
     put(m, P, q, seed, n, tone * g.uniform(.86, 1.08), lump=.10)
     for i in range(split): b = g.uniform(.25, .75); j = int(b * (len(C) - 1)); crawl(m, skin, T[j], C[j], C[j] - (C[j] - z1) * g.uniform(.55, 1.15), q[j] * g.uniform(.5, .75), seed * 7 + i + 1, g, max(5, n - 1), step, sway * spread * 1.6, max(0, split - 2), True, 0.0, spread, tone, calm)
 
@@ -81,14 +88,24 @@ def puddle(m, at, size, seed, tall=.035, turn=0.0, tone=1.0, rings=5, n=26):
     a = np.linspace(0, 2 * np.pi, n + 1); d = np.array([0, .35, .62, .82, .93, 1.0])[:rings + 1]; o = 1 + .62 * fbm(np.stack([np.cos(a) * 1.7, np.sin(a) * 1.7, 0 * a + seed], -1), seed, 3) + .14 * np.cos(a * 3 + seed); o[-1] = o[0]; h = np.array([1, .97, .90, .72, .45, -.15])[:rings + 1]; X = d[:, None] * o * np.cos(a) * size[0]; Y = d[:, None] * o * np.sin(a) * size[1]; Z = h[:, None] * tall * (1 + .35 * fbm(np.stack([X * 5, Y * 5, 0 * X], -1), seed + 1, 2)); c, s = math.cos(turn), math.sin(turn); V = np.stack([X * c - Y * s, X * s + Y * c, Z], -1) + at; V[:, -1] = V[:, 0]; m.put(k.grid(V[::-1]), None, tone)
 def drip(m, at, down, out, r, seed, n=9, tone=1.0):
     """从台阶沿翻下来的一股：先贴着踏面爬到沿口，翻过去，当中细，落到下一级化开。at：沿口上的点，down：落多高，out：往外的方向。"""
-    o = unit(np.asarray(out, float) * A(1, 1, 0)); K = [at - o * .13 + A(0, 0, -.6 * r), at - o * .03 + A(0, 0, .1 * r), at + o * .035 + A(0, 0, -.035), at + o * .055 + A(0, 0, -.30 * down), at + o * .06 + A(0, 0, -.72 * down), at + o * .075 + A(0, 0, -.97 * down)]; P = bend(np.array(K), 15); u = np.linspace(0, 1, 15); R = r * (np.interp(u, [0, .22, .4, .7, .88, 1], [.55, .95, .80, .58, .85, 1.7]) + .08 * noise1(u * 6 + seed, seed)); put(m, P, R, seed, n, tone, lump=.05)
+    o = unit(np.asarray(out, float) * A(1, 1, 0)); K = [at - o * .16 + A(0, 0, -1.0 * r), at - o * .04 + A(0, 0, -.55 * r), at + o * .035 + A(0, 0, -.035), at + o * .055 + A(0, 0, -.30 * down), at + o * .06 + A(0, 0, -.72 * down), at + o * .075 + A(0, 0, -.97 * down)]; P = bend(np.array(K), 15); u = np.linspace(0, 1, 15); R = r * (np.interp(u, [0, .22, .4, .7, .88, 1], [1.2, 1.35, .90, .55, .80, 1.8]) + .08 * noise1(u * 6 + seed, seed)); put(m, P, R, seed, n, tone, lump=.05)
 def melt(m, P, R, side, seed, wide=.5, tone=1.0, floor=None):
     """粗根贴着地的那一边化开一圈，边上伸出长短不一的指头。side：+1 右边，-1 左边（顺着 P 走）。floor：地有多高（逐点）。"""
-    P = np.asarray(P, float); R = np.broadcast_to(np.asarray(R, float), (len(P),)); T = unit(np.gradient(P, axis=0)); o = unit(np.cross(T, [0, 0, 1.0])) * side; s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; z0 = P[:, 2] - R * .97 if floor is None else np.asarray(floor, float); f = np.clip(.5 + .75 * noise1(s / .21 + seed, seed) + .45 * noise1(s / .62 + seed, seed + 1), .06, 1.5); far = wide * f * np.minimum(1, np.minimum(s, s[-1] - s) / .4 + .05); rows = []
+    P = np.asarray(P, float); R = np.broadcast_to(np.asarray(R, float), (len(P),)); T = unit(np.gradient(P, axis=0)); o = unit(np.cross(T, [0, 0, 1.0])) * side; s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; z0 = P[:, 2] - R * .97 if floor is None else np.asarray(floor, float); f = np.clip(.55 + .55 * noise1(s / .13 + seed, seed) + .45 * noise1(s / .50 + seed, seed + 1), .22, 1.5); far = wide * f * np.minimum(1, np.minimum(s, s[-1] - s) / .4 + .05); rows = []
     for a, q in ((.10, 1.02), (-.30, 1.05), (-.62, 1.10)): rows.append(P + o * (R * q * np.cos(a))[:, None] + A(0, 0, 1) * (R * q * np.sin(a))[:, None])
     e = rows[-1]; top = e[:, 2] - z0
-    for u, h in ((.18, .50), (.42, .26), (.68, .17), (.88, .12), (1.0, -.05)): q = e + o * (far * u)[:, None]; q[:, 2] = z0 + np.maximum(top, .02) * h * (1 + .35 * noise1(s / .13 + 9 * u, seed + 2)); rows.append(q)
+    T_ = (.028 + .052 * np.clip(f, 0, 1)) * (1 + .4 * noise1(s / .17 + 3, seed + 4))
+    for u in (.12, .34, .58, .78, .92, 1.0): q = e + o * (far * u)[:, None]; q[:, 2] = z0 + np.maximum(top, .02) * (1 - u) ** 2.2 * .8 + T_ * max(1 - u ** 2.6, 0) ** .5 * (1 + .25 * noise1(s / .13 + 9 * u, seed + 2)) - .02 * (u == 1.0); rows.append(q)
     V = np.stack(rows); m.put(k.grid(V if side < 0 else V[:, ::-1]), None, tone)
+
+
+def toes(m, P, R, floor, seed, g, count=12, reach=.45, tone=1.0):
+    """粗根悬在台阶上头的地方，底下垂下来、落到踏面上化开的小趾。floor(x, y) → 那儿的踏面多高。"""
+    P = np.asarray(P, float); R = np.asarray(R, float); T = unit(np.gradient(P, axis=0)); o = unit(np.cross(T, [0, 0, 1.0]))
+    for i in range(count):
+        j = int(g.uniform(.02, .98) * (len(P) - 1)); e = g.choice([-1, 1], p=[.35, .65]); a = g.uniform(.5, 1.25); at = P[j] + o[j] * e * R[j] * .90 * math.cos(a) - A(0, 0, 1) * R[j] * .90 * math.sin(a); z = float(floor(at[0], at[1])); h = at[2] - z
+        if not .02 < h < reach: continue
+        q = R[j] * g.uniform(.045, .11); out = o[j] * e * g.uniform(.03, .12); X = bend(np.array([at + A(0, 0, .6 * q), at + out * .5 - A(0, 0, .35 * h), at + out * .9 - A(0, 0, .8 * h), at + out * 1.2 - A(0, 0, h)]), 11); u = np.linspace(0, 1, 11); put(m, X, q * np.interp(u, [0, .35, .75, 1], [2.6, .8, .7, 1.8]), seed + i, 8, tone, lump=.05); puddle(m, at + out * 1.4 - A(0, 0, h - .004), (q * g.uniform(3.4, 7.0), q * g.uniform(2.0, 3.6)), seed + 50 + i, .03, g.uniform(-.4, .4), tone, 4, 18)
 
 
 # ---------- 贴着崖面往下淌的一帘 ----------
