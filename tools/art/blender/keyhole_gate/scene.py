@@ -4,20 +4,20 @@
 import math, os, pickle, sys, time, numpy as np
 import plan as p, kit as k
 import bpy, look, paint, tone, stage_view as v
-VIEWS = {'斜': ((9.0, -13.5, 9.5), (-3.0, 18, 8.5), 22), '左': ((3.5, -5.5, 1.7), (-13.5, 11.5, 6.8), 24), '高': ((0, -30, 30), (0, 16, 10), 24), '仰': ((0, 8.0, 2.2), (0, 23, 19), 17), '台上': ((-5.2, 19.5, 7.6), (8, -6, 1.0), 20), '廊': ((-19.5, 1.5, 2.2), (-9, 20, 8.5), 22)}
+VIEWS = {'斜': ((9.0, -13.5, 9.5), (-3.0, 18, 8.5), 22), '左': ((4.5, -6.5, 1.7), (-13.0, 12.5, 8.6), 22), '高': ((0, -13.5, 20.5), (0, 18, 8.2), 20), '仰': ((-3.4, 9.0, 3.4), (1.2, 23.4, 15.8), 19), '台上': ((-5.2, 19.5, 7.6), (8, -6, 1.0), 20), '廊': ((-18.6, -4.5, 2.4), (3.0, 21, 10.5), 20)}
 
 
 def camera():
     c = bpy.data.cameras.new('正'); o = bpy.data.objects.new('正', c); bpy.context.scene.collection.objects.link(o); c.sensor_width = 36; c.lens = p.F / p.W * 36; c.clip_end = 300; o.location = p.CAM; o.rotation_euler = (math.pi / 2 + p.PITCH, 0, 0); return o
 
 
-def mesh(name, m, mat, smooth=38):
+def mesh(name, m, mat, smooth=38, dim=1.0):
     """一块网格 → Blender 网格，深浅存成顶点颜色 tone（带颜色：影子偏蓝紫，挨着火偏暖）。"""
-    V, Q, T, K = m.arrays(); me = bpy.data.meshes.new(name); nq, nt = len(Q), len(T); me.vertices.add(len(V)); me.vertices.foreach_set('co', V.astype(np.float32).ravel()); me.loops.add(nq * 4 + nt * 3); me.polygons.add(nq + nt); me.loops.foreach_set('vertex_index', np.r_[Q.ravel(), T.ravel()].astype(np.int32)); me.polygons.foreach_set('loop_start', np.r_[np.arange(nq) * 4, nq * 4 + np.arange(nt) * 3].astype(np.int32)); me.update(calc_edges=True)
-    if mat in ('雾片', '光片'): C = np.repeat(K[:, None], 3, 1)
-    else: C = paint.rgb(K, getattr(m, 'warm', None)) * k.TONE_K
-    a = me.color_attributes.new('tone', 'FLOAT_COLOR' if mat in ('雾片', '光片') else 'BYTE_COLOR', 'POINT'); a.data.foreach_set('color', np.c_[np.clip(C, 0, 1), np.ones(len(V))].astype(np.float32).ravel()); me.polygons.foreach_set('use_smooth', np.ones(nq + nt, bool))
-    if mat not in ('蜡', '烛', '火', '孔光', '雾片', '光片'): me.set_sharp_from_angle(angle=math.radians(smooth))
+    V, Q, T, K = m.arrays(); K = K * dim; me = bpy.data.meshes.new(name); nq, nt = len(Q), len(T); me.vertices.add(len(V)); me.vertices.foreach_set('co', V.astype(np.float32).ravel()); me.loops.add(nq * 4 + nt * 3); me.polygons.add(nq + nt); me.loops.foreach_set('vertex_index', np.r_[Q.ravel(), T.ravel()].astype(np.int32)); me.polygons.foreach_set('loop_start', np.r_[np.arange(nq) * 4, nq * 4 + np.arange(nt) * 3].astype(np.int32)); me.update(calc_edges=True)
+    if mat in tone.AIR or mat == '孔壁': C = np.repeat(K[:, None], 3, 1) * k.TONE_K
+    else: C = paint.rgb(K, getattr(m, 'warm', None), paint.ROSE if mat in ('蜡', '烛') else paint.SHADE) * k.TONE_K
+    a = me.color_attributes.new('tone', 'FLOAT_COLOR' if mat in tone.AIR else 'BYTE_COLOR', 'POINT'); a.data.foreach_set('color', np.c_[np.clip(C, 0, 1), np.ones(len(V))].astype(np.float32).ravel()); me.polygons.foreach_set('use_smooth', np.ones(nq + nt, bool))
+    if mat not in {'蜡', '烛', '火', '孔光'} | tone.AIR: me.set_sharp_from_angle(angle=math.radians(smooth))
     if me.validate(clean_customdata=False): print('有坏面，已清掉：', name)
     return me
 
@@ -29,17 +29,17 @@ def place(P, mats, only=None):
         if only and not any(name.startswith(x) for x in only): continue
         for m, x in q.meshes:
             if not m.n: continue
-            me = mesh(f'{name}_{x}', m, x); me.materials.append(mats[x]); n += len(me.polygons) * len(q.at or [0])
+            me = mesh(f'{name}_{x}', m, x, dim=getattr(q, 'dim', 1.0)); me.materials.append(mats[x]); n += len(me.polygons) * len(q.at or [0])
             for i, T in enumerate(q.at or [np.eye(4)]):
                 o = bpy.data.objects.new(f'{name}_{x}' + (f'_{i + 1}' if len(q.at or [0]) > 1 else ''), me); bpy.context.scene.collection.objects.link(o); o.matrix_world = Matrix(np.asarray(T).tolist())
-                if x in ('雾片', '光片'): o.visible_shadow = o.visible_diffuse = o.visible_glossy = False
-                if x in ('孔光', '窗光', '廊窗光', '火'): o.visible_diffuse = o.visible_shadow = False
+                if x in tone.AIR: o.visible_shadow = o.visible_diffuse = False; o.visible_glossy = x in ('光片', '烛晕')
+                if x in paint.KEEP: o.visible_diffuse = o.visible_shadow = False
     return n
 
 
 def build(only=None, fog=True):
     t = time.time(); s = v.reset(); c = s.cycles; c.max_bounces = 5; c.diffuse_bounces = 3; c.glossy_bounces = 2; c.transmission_bounces = 1; c.transparent_max_bounces = c.min_transparent_bounces = 24; c.use_adaptive_sampling = True; c.adaptive_threshold = .03; s.render.use_persistent_data = True
-    ma = paint.materials(); n = place(pickle.load(open(tone.OUT, 'rb')), ma, only); paint.lights()
+    ma = paint.materials(); P = pickle.load(open(tone.OUT, 'rb')); n = place(P, ma, only); paint.lights(1.0, np.vstack([q.fires for q in P.values() if len(getattr(q, 'fires', ()))]))
     if fog: paint.fog()
     print('搭好', n, '面', round(time.time() - t, 1), 's', flush=True); return ma
 

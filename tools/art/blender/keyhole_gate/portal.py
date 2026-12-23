@@ -19,12 +19,12 @@ def slab():
     """门板：从银锁边到门洞边，一行行铺。背后再有两米多厚的孔壁。"""
     zc, r = KZ, KR + RIM * .45; z = np.unique(np.r_[np.linspace(ZP - .1, NZ, 26), zc + r * np.sin(np.linspace(math.asin((NZ - zc) / r), math.pi / 2, 40)), np.linspace(zc + r, DZT, 24), f.halfw(2 * DW, DZS, DZT)[0]]); zh, hw = f.halfw(2 * DW, DZS, DZT)
     inn = np.where(z < NZ, p.slit(z, RIM * .45), np.where(z < zc + r, np.sqrt(np.maximum(r * r - (z - zc) ** 2, 0)), 0)); out = np.where(z < DZS, DW, np.interp(z, zh, hw)) + .02; s = np.linspace(0, 1, 22); g = M(); X = np.stack([inn[:, None] + (out - inn)[:, None] * s, np.full((len(z), 22), YD), np.repeat(z[:, None], 22, 1)], -1); g.put(k.grid(X[:, ::-1])); g = M().put(g).put(g, k.mirror_x)
-    K = [(RIM * .30, YD - .02), (.06, YD + .10), (0, YD + .30), (0, YD + 2.6)]; w = M(); L = [p.key(64, e) for e, _ in K]; w.put(k.grid(np.stack([np.c_[q[:, 0], np.full(len(q), y), q[:, 1]] for q, (_, y) in zip(L, K)], 1))); return g, w
+    K = [(RIM * .30, YD - .02, .0), (.06, YD + .06, .10), (0, YD + .20, .30), (0, YD + .6, .7), (0, YD + 1.15, 1.0)]; w = M(); L = [p.key(64, e) for e, *_ in K]; w.put(k.grid(np.stack([np.c_[q[:, 0], np.full(len(q), y), q[:, 1]] for q, (_, y, _) in zip(L, K)], 1))); w.C = [np.tile([c_ for *_, c_ in K], len(L[0]))]; return g, w
 
 
 def light():
     """孔里的光：一块比孔大一圈的亮面，放在门背后两米。"""
-    z = np.linspace(ZP - .5, KZ + KR + 1.5, 60); x = np.linspace(-6, 6, 30); X, Z = np.meshgrid(x, z); return k.grid(np.stack([X, np.full_like(X, YD + 2.5), Z], -1)[::-1])
+    z = np.linspace(ZP - .5, KZ + KR + 1.5, 60); x = np.linspace(-6, 6, 30); X, Z = np.meshgrid(x, z); return k.grid(np.stack([X, np.full_like(X, YD + 1.12), Z], -1)[::-1])
 
 
 # ---------- 银锁边 ----------
@@ -55,29 +55,35 @@ def blade(g, o, d, L, w=None, curl_=.7, y=YD - .16):
     d = unit(A(d[0], 0, d[1])); g.put(c.leaf(w or L * .36, L, curl_, 9, .20), k.frame((o[0], y, o[1]), np.cross(d, (0, 1, 0)), (0, 1, 0), d))
 
 
+def scroll(g, u, v, R, a0, q, S, r=.12, turns=1.6, leaves=(2, 6, 10, 14, 18)):
+    """一个卷：圆心在图上 (u, v)，外圈半径 R 像素，从 a0 度起往里卷；外沿一路翻出焰叶，心里一粒珠。"""
+    o = at(u, v); P = curl(o, R * S, math.radians(a0), turns, q, 40); stem(g, P, r, r * .45, YD - .16, .06); g.put(c.ball(r * 1.35, 8), k.move((*A(P[-1][0], YD - .19), P[-1][1])))
+    for i, j in enumerate(leaves): d = unit(P[j] - o); t = unit(P[j + 1] - P[j]); blade(g, P[j] + d * r * .3, d * .9 + t * .9, R * S * (.95 - .055 * i), R * S * .40, .7, YD - .15 - .01 * i)
+
+
 def vines():
-    """右边一半的卷草。像素照概念图左边那一半量的，换到门面上再镜像。"""
+    """右边一半的卷草。像素照概念图左边那一半量的，换到门面上再镜像。门脚一大丛，沿着锁边往上越爬越瘦；圆孔两侧各一丛刺叶。"""
     g = M(); G = rng(5); S = p.depth(A(0, YD, 14)) / p.F                                              # 一像素合多少米
-    def line(*q, n=26): u, v = zip(*q); P = at(u, v); return curve(P, n)
-    S1 = line((613, 322), (604, 350), (592, 374), (578, 399), (560, 423), (543, 446), (527, 471), (518, 508)); S2 = line((617, 372), (607, 404), (592, 430), (574, 454), (557, 478), (546, 508)); S3 = line((613, 420), (604, 446), (592, 471), (578, 508)); S0 = line((640, 248), (628, 268), (621, 296), (613, 330), (612, 352))
-    for P, r in ((S1, .15), (S2, .12), (S3, .10), (S0, .09)): stem(g, P, r, r * .7)
-    for u, v, R, a, q in ((590, 397, 10, 60, 1), (573, 425, 11, 40, 1), (553, 453, 12.5, 30, 1), (534, 485, 13, 20, 1), (605, 412, 8, 200, -1), (595, 440, 11, 210, -1), (577, 466, 12, 215, -1), (560, 494, 11, 220, -1), (613, 446, 8, 20, 1), (604, 474, 11, 30, 1), (591, 498, 10, 35, 1), (612, 497, 9, 40, 1), (606, 385, 7, 200, -1)):
-        o = at(u, v); P = curl(o, R * S, math.radians(a), 1.45, q); stem(g, P, .085, .035, YD - .15, .05); g.put(c.ball(.10, 8), k.move((*A(P[-1][0], YD - .17), P[-1][1])))
-        for j in (3, 9): d = P[j] - o; blade(g, P[j], unit(d) + unit(P[j + 1] - P[j]) * .8, R * S * .75, None, .5)
-    for i, (P, n_) in enumerate(((S1, 13), (S0, 7))):                                                  # 茎外侧一路往上翘的尖叶
-        for j in range(n_): q = (j + .5) / n_ * .94 + .03; m = q * (len(P) - 1); i0 = int(m); o = P[i0] + (P[min(i0 + 1, len(P) - 1)] - P[i0]) * (m - i0); t = unit(P[max(i0 - 1, 0)] - P[min(i0 + 2, len(P) - 1)]); out = A(-t[1], t[0]) * (1 if A(-t[1], t[0])[0] < 0 else -1); blade(g, o, out * .85 + t * .8, (.62 if i == 0 else .46) * G.uniform(.75, 1.35) * (1.25 if j % 4 == 1 else .9))
-    for u, v, du, dv, L in ((599, 366, -1, .45, 1.15), (584, 392, -1, .15, 1.05), (566, 418, -1, .55, .95)): blade(g, at(u, v), (du, dv), L, L * .30, .9)
+    def line(*q, n=30): u, v = zip(*q); P = at(u, v); return curve(P, n)
+    S1 = line((622, 296), (611, 330), (597, 360), (583, 386), (567, 412), (548, 438), (531, 466), (519, 508)); S2 = line((617, 372), (607, 404), (592, 430), (574, 454), (557, 478), (546, 508)); S3 = line((613, 420), (604, 446), (592, 471), (578, 508)); S0 = line((640, 248), (628, 268), (621, 296), (613, 330), (612, 352))
+    for P, r in ((S1, .20), (S2, .16), (S3, .14), (S0, .12)): stem(g, P, r, r * .7, YD - .17)
+    for q in ((597, 384, 12, 60, 1), (580, 412, 14, 40, 1), (559, 441, 15.5, 30, 1), (536, 477, 16, 20, 1), (610, 404, 9.5, 200, -1), (599, 434, 13, 210, -1), (580, 462, 15, 215, -1), (559, 495, 14, 220, -1), (616, 440, 8.5, 20, 1), (606, 470, 12, 30, 1), (589, 497, 12.5, 35, 1), (613, 499, 10, 40, 1), (609, 366, 8.5, 200, -1), (527, 503, 9, 60, 1), (617, 345, 7, 30, 1)): scroll(g, *q, S)
+    for i, (P, n_, L0) in enumerate(((S1, 17, 1.05), (S0, 8, .62), (S2, 9, .55), (S3, 7, .5))):                   # 茎外侧一路往上翘的尖叶
+        for j in range(n_):
+            q = (j + .5) / n_ * .94 + .03; m = q * (len(P) - 1); i0 = int(m); o = P[i0] + (P[min(i0 + 1, len(P) - 1)] - P[i0]) * (m - i0); t = unit(P[max(i0 - 1, 0)] - P[min(i0 + 2, len(P) - 1)]); out = A(-t[1], t[0]) * (1 if A(-t[1], t[0])[0] < 0 else -1); e = 1 if i < 2 or j % 2 else -1; blade(g, o, out * e * .85 + t * .8, L0 * G.uniform(.75, 1.30) * (1.3 if j % 4 == 1 else .95), None, .8)
+    for u, v, du, dv, L in ((599, 352, -1, .55, 1.5), (586, 377, -1, .25, 1.45), (570, 404, -1, .55, 1.35), (550, 432, -1, .35, 1.1), (608, 326, -1, .8, 1.2)): blade(g, at(u, v), (du, dv), L, L * .32, .9)
     zc = at(672, 198); R0 = KR + RIM * 1.02
-    for a, L, b in ((139, .95, -.5), (150, 1.35, .35), (161, 1.75, -.30), (172, 1.95, .30), (184, 1.90, -.35), (196, 1.70, .35), (208, 1.40, -.30), (220, .95, .3)):          # 圆的两侧：一丛朝外张开的刺叶
-        a = math.radians(a); d = A(math.cos(a), math.sin(a)); s_ = A(-d[1], d[0]); o = A(0, zc[1]) + d * R0; t = np.linspace(0, 1, 12)[:, None]; P = o + d * L * t + s_ * b * L * .35 * t ** 2; stem(g, P, .075, .02, YD - .15, .12)
-        for q, e in ((.18, 1), (.34, -1), (.50, 1), (.66, -1), (.82, 1)): i = int(q * 11); blade(g, P[i], d * .9 + s_ * e * .85, L * .40 * (1.15 - q * .6), None, .8)
-        blade(g, P[-1] - d * .1, d + s_ * b * .7, L * .42, None, .9)
-    for a, L in ((93, 1.5), (101, 1.25), (110, 1.0), (119, .85), (128, .7)): a = math.radians(a); d = A(math.cos(a), math.sin(a)); blade(g, A(0, zc[1]) + d * R0, d + A(-d[1], d[0]) * .55, L, L * .42, .8)                           # 圆顶上的叶冠
-    E = shift(arch(2 * DW, DZS, DZT, 0, 30, ZP), -.50)[1:30][::-1] * [-1, 1]; E = resample(E, .25, False); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(E, axis=0), axis=1))]; T = unit(np.gradient(E, axis=0)); n = int(s[-1] / .92)                       # 门洞边上的一道，越往上越密
-    E1 = E + (T[:, ::-1] * [1, -1]) * (.16 * np.sin(s * 3.4))[:, None]; stem(g, E1, .07, .07, YD - .14, 0)
+    for a, L, b in ((136, 1.0, -.5), (146, 1.45, .35), (156, 1.85, -.30), (166, 2.1, .30), (176, 2.2, -.35), (186, 2.15, .35), (197, 2.0, -.30), (208, 1.7, .3), (219, 1.3, -.3), (229, .95, .3)):          # 圆的两侧：一丛朝外张开的刺叶
+        a = math.radians(a); d = A(math.cos(a), math.sin(a)); s_ = A(-d[1], d[0]); o = A(0, zc[1]) + d * R0; t = np.linspace(0, 1, 12)[:, None]; P = o + d * L * t + s_ * b * L * .35 * t ** 2; stem(g, P, .10, .03, YD - .15, .16)
+        for q, e in ((.12, -1), (.24, 1), (.38, -1), (.52, 1), (.66, -1), (.82, 1)): i = int(q * 11); blade(g, P[i], d * .9 + s_ * e * .85, L * .48 * (1.15 - q * .6), None, .8)
+        blade(g, P[-1] - d * .1, d + s_ * b * .7, L * .46, None, .9)
+    for u, v, R, a0, q in ((603, 154, 9, 200, 1), (596, 186, 8, 170, -1), (597, 214, 8.5, 190, 1), (607, 242, 8, 230, -1)): scroll(g, u, v, R, a0, q, S, .08, 1.4, (3, 8, 13))
+    for a, L in ((93, 1.7), (100, 1.45), (108, 1.2), (116, 1.0), (124, .85), (131, .7)): a = math.radians(a); d = A(math.cos(a), math.sin(a)); blade(g, A(0, zc[1]) + d * R0, d + A(-d[1], d[0]) * .55, L, L * .44, .8)                           # 圆顶上的叶冠
+    E = shift(arch(2 * DW, DZS, DZT, 0, 30, ZP), -.50)[1:30][::-1] * [-1, 1]; E = resample(E, .25, False); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(E, axis=0), axis=1))]; T = unit(np.gradient(E, axis=0)); n = int(s[-1] / .80)                       # 门洞边上的一道，越往上越密
+    E1 = E + (T[:, ::-1] * [1, -1]) * (.16 * np.sin(s * 3.4))[:, None]; stem(g, E1, .09, .09, YD - .14, 0)
     for i in range(n):
-        q = (i + .5) / n; j = int(np.searchsorted(s, q * s[-1])); j = min(j, len(E) - 2); inn = A(T[j][1], -T[j][0]); inn = inn if inn @ (A(0, KZ) - E[j]) > 0 else -inn; e = T[j] if E[j][1] < 30 else -T[j]; z = float(np.exp(-abs(q - .28) / .42)) if q < .6 else .45; R = .34 * (.55 + .75 * z)
-        P = curl(E1[j] + inn * R * 1.05, R, math.atan2(*(-inn)[::-1]), 1.3, 1 if i % 2 else -1, 22); stem(g, P, .055, .025, YD - .13, .03); blade(g, E1[j], inn * .9 + T[j] * (.8 if i % 2 else -.8), R * 2.1, None, .7, YD - .14); blade(g, P[8], inn * 1.0 + T[j] * (-.4 if i % 2 else .4), R * 1.5, None, .8, YD - .14)
+        q = (i + .5) / n; j = int(np.searchsorted(s, q * s[-1])); j = min(j, len(E) - 2); inn = A(T[j][1], -T[j][0]); inn = inn if inn @ (A(0, KZ) - E[j]) > 0 else -inn; z = float(np.exp(-abs(q - .28) / .42)) if q < .6 else .45; R = .44 * (.55 + .75 * z)
+        P = curl(E1[j] + inn * R * 1.05, R, math.atan2(*(-inn)[::-1]), 1.3, 1 if i % 2 else -1, 22); stem(g, P, .075, .03, YD - .13, .03); blade(g, E1[j], inn * .9 + T[j] * (.8 if i % 2 else -.8), R * 2.1, None, .7, YD - .14); blade(g, P[8], inn * 1.0 + T[j] * (-.4 if i % 2 else .4), R * 1.5, None, .8, YD - .14)
     return M().put(g, k.mirror_x)
 
 
@@ -96,10 +102,10 @@ def surround():
 
 def needle():
     """拱尖上的灯芯圈，和圈下吊着的针。"""
-    g = M(); z0 = 35.6; y = YW - .95; a = np.linspace(0, 2 * math.pi, 49)[:-1]; R = 1.25; r = .20 + .16 * (1 - np.sin(a)) / 2; g.put(sweep(np.c_[R * np.cos(a), np.full(48, y), z0 + R * np.sin(a)], circle(1, 10), up=(0, 1, 0), scale=r, closed=True))
+    g = M(); z0 = 33.15; y = YW - .95; a = np.linspace(0, 2 * math.pi, 49)[:-1]; R = .98; r = .14 + .15 * (1 - np.sin(a)) / 2; g.put(sweep(np.c_[R * np.cos(a), np.full(48, y), z0 + R * np.sin(a)], circle(1, 10), up=(0, 1, 0), scale=r, closed=True))
     for q in (-1, 1):
-        for x, L, t in ((.12, 1.9, .55), (.05, 1.45, 1.1), (.0, 1.0, 1.9)): d = unit(A(q * t, 0, -1)); g.put(c.leaf(.46, L, .7, 9, .2), k.frame((q * x, y - .05, z0 - R - .05), np.cross(d, (0, 1, 0)), (0, 1, 0), d))
-    zt, zb = z0 - R, at(672, 128)[1]; g.put(tube([(0, y, zt), (0, y + .1, (zt + zb) / 2), (0, YD - .35, zb)], [.10, .085, .012], 8, up=(0, 1, 0))); m = .50; o = A(0, y + (YD - .35 - y) * m, zt + (zb - zt) * m); g.put(f.star(1.35, 2.7, .20), k.move(o)); g.put(f.star(.5, 1.1, .25), k.move(A(0, y + .15, zt + (zb - zt) * .20))); return g
+        for x, L, t in ((.12, 1.7, .50), (.05, 1.4, 1.1), (.0, 1.0, 1.9)): d = unit(A(q * t, 0, -1)); g.put(c.leaf(.46, L, .7, 9, .2), k.frame((q * x, y - .05, z0 - R - .05), np.cross(d, (0, 1, 0)), (0, 1, 0), d))
+    zt, zb = z0 - R, at(672, 128)[1]; g.put(tube([(0, y, zt), (0, y + .1, (zt + zb) / 2), (0, YD - .35, zb)], [.10, .085, .012], 8, up=(0, 1, 0))); m = .76; o = A(0, y + (YD - .35 - y) * m, zt + (zb - zt) * m); g.put(f.star(1.45, 3.0, .22), k.move(o)); g.put(f.star(.62, 1.35, .25), k.move(A(0, y + .15, zt + (zb - zt) * .34))); return g
 
 
 def parts():

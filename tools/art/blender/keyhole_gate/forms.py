@@ -9,7 +9,7 @@ MX = np.diag([-1., 1, 1, 1])                               # 左右对称：右�
 
 
 class Part:
-    """一件东西。meshes：[(网格, 材质)]；at：摆在哪几处（4×4），空着就是一处。"""
+    """一件东西。meshes：[(网格, 材质)]；at：摆在哪几处（4×4），空着就是一处。另外可以挂 fires（火苗在哪）、dim（整件压暗到几成）。"""
     def __init__(s, group, meshes, at=None): s.group, s.meshes, s.at = group, meshes, at
 def both(group, *meshes): return Part(group, list(meshes), [I4, MX])
 
@@ -131,11 +131,11 @@ def chain(z0, z1, w=.5, h=1.5, seed=0):
 # ---------- 窗 ----------
 def lancet(w, z0, zs, zt, n=2, deep=.55, bar=.07):
     """一扇细长的高窗。返回 (石框, 窗棂, 窗光)。局部坐标，墙面在 v=0。"""
-    st, br, gl = M(), M(), M(); P = arch(w, zs, zt, 0, 24, z0); st.put(mould(P, orders(2, .20, deep * .4, .085, .12))); y = deep * .8; gl.put(pane(w, z0, zs, zt, 0, y + .10)); top = zt - (zt - zs) * .30
+    st, br, gl = M(), M(), M(); P = arch(w, zs, zt, 0, 24, z0); st.put(mould(P, orders(2, .20, deep * .4, .085, .12))); y = deep * .8; gl.put(pane(w + .9, z0 - .3, zs, zt + .6, 0, y + .16)); top = zt - (zt - zs) * .30
     for i in range(1, n): u = -w / 2 + w * i / n; br.put(tube([(u, y, z0), (u, y, zs + (zt - zs) * .18)], bar, 6, up=(1, 0, 0)))
     lw = w / n
     for i in range(n):                                                                                  # 每一格里一串往上叠的烛焰
-        u = -w / 2 + lw * (i + .5); m = max(2, round((zs - z0) / (lw * 3.2))); e = (zs - z0) / m
+        u = -w / 2 + lw * (i + .5); m = max(1, round((zs - z0) / (lw * 5.0))); e = (zs - z0) / m
         for j in range(m): br.put(rim(resample(k.flame(lw * .84, e * 1.0, 13, (u, z0 + e * j)), max(.08, e / 16)), bar * .55, y, 5)); br.put(rim(resample(k.flame(lw * .36, e * .52, 9, (u, z0 + e * (j + .14))), max(.06, e / 18)), bar * .34, y, 5))
         br.put(rim(resample(k.flame(lw * .80, (zt - zs) * .62, 13, (u * .94, zs)), .12), bar * .55, y, 5))
     br.put(rim(resample(k.flame(w * .34, (zt - zs) * .52, 13, (0, zs + (zt - zs) * .34)), .10), bar * .6, y, 5)); br.put(rim(resample(bend(w, z0, zs, zt, 20), .25), bar, y - .02, 6)); st.put(k.box((-w / 2 - .45, -.18, z0 - .34), (w / 2 + .45, deep, z0 - .02), .05)); return st, br, gl

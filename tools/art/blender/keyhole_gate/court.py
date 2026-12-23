@@ -9,12 +9,8 @@ from plan import XW, TW, PIERS, BAYS, END, CORNER, PIER, SPRING, APEX, CORNICE, 
 
 # ---------- 地和台阶 ----------
 def ground():
-    """一整片磨得像冰的石头，没有棋盘格。细银线从台阶脚下撒开：是钥匙孔的光铺到地上的那条路。"""
-    g = M(); X, Y = np.meshgrid(np.linspace(-34, 34, 69), np.linspace(-15, p.Y1 + 1, 28)); g.put(k.grid(np.stack([X, Y, 0 * X], -1))); ln = M(); y = np.linspace(p.Y1 - .02, -14, 40); t = (p.Y1 - y) / 24
-    for x0, x1, r in ((4.2, 11.5, .030), (4.55, 12.6, .016), (0, 0, .016), (1.5, 3.6, .012), (2.9, 7.6, .012)):
-        for q in (-1, 1) if x0 else (1,): ln.put(sweep(np.c_[q * (x0 + (x1 - x0) * (t + .9 * t * (1 - t) * -.5)), y, np.full(40, .004)], k.rect(r * 2, .008), up=UP))
-    for R in (3.6, 7.4, 11.4, 15.6): a = np.linspace(-math.pi, 0, 61); ln.put(sweep(np.c_[1.30 * R * np.cos(a), p.Y1 + R * np.sin(a) * .92, 0 * a + .004], k.rect(.024, .008), up=UP))
-    return {'地': Part('地面', [(g, '冰地')]), '地_银线': Part('地面', [(ln, '嵌银')])}
+    """一整片磨得像冰的石头：没有砖缝、没有格子。纹理在 paint.py 里，从台阶脚下往人这边撒开。"""
+    X, Y = np.meshgrid(np.linspace(-34, 34, 69), np.linspace(-15, p.Y1 + 1, 28)); return {'地': Part('地面', [(k.grid(np.stack([X, Y, 0 * X], -1)), '冰地')])}
 
 
 def flight(y0, n, tread, w, z0, name, nose=.045, r=.034):
@@ -65,7 +61,8 @@ def pier(z0):
 def piers():
     """柱墩一座座摆开。站在地上的高，站在廊台上的矮。"""
     P, lo, hi = {}, pier(0.0), pier(ZL)
-    for n, m, Y in (('柱墩_地上', lo, [y for y in PIERS if y < 5]), ('柱墩_台上', hi, [y for y in PIERS if y > 5])): P[n] = Part('拱廊', [(m, '石')], [q @ _wall4(XW, y) for y in Y for q in (I4, MX)])
+    P['柱墩_地上'] = Part('拱廊', [(lo, '石')], [q @ _wall4(XW, y) for y in PIERS if y < 5 for q in (MX, I4)][::-1])
+    for i, y in enumerate(y for y in PIERS if y > 5): P[f'柱墩_台上_{i + 1}'] = Part('拱廊', [(M().put(hi), '石')], [q @ _wall4(XW, y) for q in (I4, MX)])
     g = M(); z0 = ZL                                                                                     # 大柱：长在第三座柱墩正面，一直通到顶上，正面挂一串针芒
     for u, v, r in ((0, -.05, .36), (-.42, .16, .20), (.42, .16, .20), (-.24, -.20, .09), (.24, -.20, .09), (-.62, .40, .13), (.62, .40, .13)): g.put(shaft(z0 + .9, TOP, r, 18 if r > .3 else 10, (z0 + 6.2, CORNICE + .2, 27), True, False), k.move((u, v, 0)))
     S = lambda e: rrect(1.30 + 2 * e, .80 + 2 * e, .30) + [0, .10]; g.put(f.base(S, z0, 1.15)); g.put(f.capital(S, 29.2, 1.3, .30)); g.put(f.chain(z0 + 7.4, 28.0, .62, 1.55, 3), k.move((0, -.47, 0))); P['大柱'] = Part('拱廊', [(g, '石')], [q @ _wall4(XW, y) for y in (PIERS[0], PIERS[2]) for q in (I4, MX)]); return P
@@ -87,12 +84,14 @@ def arcade():
             e = w / 2 + PIER - .08; g.put(c.stack(.50, SPRING + 1.3, CORNICE - 1.15, 3, .030, -.02, cc + q * (e - .30)), W); g.put(rim(resample(k.flame(.42, 1.35, 11, (cc + q * (e - .98), CORNICE - 2.55)), .1), .030, -.02, 6), W); g.put(c.spike(.13, .55, .3), lambda V, u=cc + q * (e - .98): W(V + [u, -.01, CORNICE - 2.3]))
             if wide: g.put(c.stack(.80, CORNICE - 2.6, CORNICE - 1.1, 1, .036, -.02, cc + q * (e - 1.75)), W)
     y0, y1 = PIERS[0], CORNER; pr = [(.02, -.92), (-.08, -.88), (-.08, -.74), (-.03, -.70), (-.03, -.42), (-.12, -.32), (-.22, -.22), (-.32, -.17), (-.32, -.02), (-.26, 0), (.9, 0)]; S = np.linspace(y0, y1, 57); g.put(k.grid(np.stack([np.stack([S, np.full(57, v), np.full(57, CORNICE + z)], -1) for v, z in pr], 1)), W)
-    g.put(tube([(y0, -.10, CORNICE - .81), (y1, -.10, CORNICE - .81)], .05, 8), W); g.put(c.lace(A([y0 + .2, -.02, CORNICE - .92], [y1 - .2, -.02, CORNICE - .92]), .36, .40, .020), W); g.put(f.railing(y0, y1, CORNICE, RAIL), wall(XW - .10)); g.put(box((y0, 0, CORNICE - .02), (y1, 2.4, CORNICE + .02), 0), W); return {'拱廊': both('拱廊', (g, '石'))}
+    g.put(tube([(y0, -.10, CORNICE - .81), (y1, -.10, CORNICE - .81)], .05, 8), W); g.put(tube([(y0, -.31, CORNICE - .10), (y1, -.31, CORNICE - .10)], .085, 10), W); g.put(tube([(y0, -.20, CORNICE - .235), (y1, -.20, CORNICE - .235)], .04, 8), W); lf = c.leaf(.36, .50, .75, 8); n_ = int((y1 - y0) / .40)
+    for i in range(n_): g.put(lf, lambda V, u=y0 + (i + .5) * (y1 - y0) / n_: W(k.frame((u, -.05, CORNICE - .72), (1, 0, 0), (0, 1, 0), unit(A(0, -.34, 1)))(V)))                                              # 檐底下一片挨一片的焰叶，往外翻
+    g.put(c.lace(A([y0 + .2, -.02, CORNICE - .92], [y1 - .2, -.02, CORNICE - .92]), .36, .40, .020), W); g.put(f.railing(y0, y1, CORNICE, RAIL), wall(XW - .10)); g.put(box((y0, 0, CORNICE - .02), (y1, 2.4, CORNICE + .02), 0), W); return {'拱廊': both('拱廊', (g, '石'))}
 
 
 def upper():
     """上层的墙和高窗。近处两大间各开两扇，台阶旁边两小间各开一扇。"""
-    g, br, gl = M(), M(), M(); W = wall(XC); w, z0, zs, zt = 2.35, 19.4, 31.2, 35.4; st, b, o = f.lancet(w, z0, zs, zt, 2, .7, .060); L = []
+    g, br, gl = M(), M(), M(); W = wall(XC); w, z0, zs, zt = 2.35, 19.4, 31.2, 35.4; st, b, o = f.lancet(w, z0, zs, zt, 2, .7, .045); L = []
     for y0, y1 in BAYS + [(PIERS[-1], CORNER)]:
         cc = (y0 + y1) / 2; L += [(y0, cc, (y0 + cc) / 2 + .15), (cc, y1, (cc + y1) / 2 - .15)] if y1 - y0 > 6 else [(y0, y1, cc)]
     for y0, y1, cc in L:
@@ -110,7 +109,7 @@ def _tall(w, z0, zs, zt, cc, grow):
 # ---------- 侧廊 ----------
 def aisle():
     """拱廊后头的侧廊：外墙一间一扇长窗，顶是一间间的十字拱，骨从柱头上撑开。里头暗、有雾，光只从外墙的窗进来。"""
-    g, br, gl = M(), M(), M(); W = wall(XA); xa, xb = XW + TW - .1, XA; span = xb - xa; xc = (xa + xb) / 2; zs, zt = SPRING, 17.0; w, z0 = 2.2, 5.6; st, b, o = f.lancet(w, z0, 11.8, 14.6, 2, .5, .05); Y = list(PIERS) + [21.2, 25.6, 30.0]
+    g, br, gl = M(), M(), M(); W = wall(XA); xa, xb = XW + TW - .1, XA; span = xb - xa; xc = (xa + xb) / 2; zs, zt = SPRING, 17.0; w, z0 = 2.2, 5.6; st, b, o = f.lancet(w, z0, 11.8, 14.6, 2, .5, .038); Y = list(PIERS) + [21.2, 25.6, 30.0]
     za, ha = f.halfw(span, zs, zt); T1 = lambda x: np.interp(np.abs(x - xc), ha[::-1], za[::-1])
     for y0, y1 in zip(Y[:-1], Y[1:]):
         cc = (y0 + y1) / 2; g.put(k.grid(np.stack([np.stack([np.linspace(y0, y1, 4), np.zeros(4), np.full(4, z)], -1) for z in (-.1, z0 - .3)], 0)[::-1]), W); g.put(pierced(y0, y1, z0 - .3, 17.6, _tall(w, z0 - .3, 11.8, 14.6, cc, .42), 0, 4, 8), W)
@@ -122,15 +121,15 @@ def aisle():
         z_ = 0 if y < 5 else ZL; O = arch(span, zs, zt, xc, 20); P = np.c_[O[:, 0], np.full(len(O), y), O[:, 1]]
         for r, d in ((.20, 0), (.09, -.21), (.09, .21)): g.put(tube(P + [0, d, .08 * (d != 0)], r, 10, up=(0, 1, 0)))
         g.put(shaft(z_, SPRING - .1, .24, 14, (z_ + 4,)), k.move((XA - .12, y, 0))); [g.put(shaft(z_, SPRING - .1, .11, 9, (z_ + 4,)), k.move((XA - .06, y + q * .33, 0))) for q in (-1, 1)]; g.put(lathe([(.24, -.9), (.34, -.5), (.48, -.12), (.52, -.10), (.52, 0), (.28, .06)], 16), k.move((XA - .12, y, SPRING)))
-    g.put(box((XW - .2, 30, 0), (XA + .3, 30.3, 17.5))); return {'侧廊': both('侧廊', (g, '廊石'), (br, '窗棂'), (gl, '廊窗光'))}
+    g.put(box((XW - .2, 30, 0), (XA + .3, 30.3, 17.5))); g.put(box((XW + .35, END - .3, 0), (XW + 1.6, 30, 17.6))); return {'侧廊': both('侧廊', (g, '廊石'), (br, '窗棂'), (gl, '廊窗光'))}
 
 
 # ---------- 尽头 ----------
 def corner():
     """转角：一排粗细不一的小柱挨着往里折，凹处退得深；旁边一根刻了槽、通到顶的大柱，柱头上起骨。"""
-    g = M(); C = [(14.55, 17.75, .24), (14.28, 18.15, .12), (14.12, 18.55, .20), (13.98, 18.95, .11), (13.98, 19.55, .30), (13.72, 19.95, .12), (13.55, 20.35, .20), (13.45, 20.85, .12), (13.42, 21.4, .26)]
-    for x, y, r in C: g.put(shaft(ZL + .4, TOP, r, 14 if r > .18 else 9, (ZL + 6, CORNICE, 27), True, False), k.move((x, y, 0)))
-    B = np.array([(x + .06, y + .03) for x, y, r in C]); Z = np.linspace(ZL, TOP, 40); g.put(k.grid(np.stack([np.c_[B, np.full(len(B), z)] for z in Z], 0)[::-1]))                                                                              # 小柱之间露出来的底
+    g = M(); C = [(14.50, 17.90, .32), (14.16, 18.55, .15), (13.98, 19.25, .36), (13.66, 20.00, .15), (13.46, 20.75, .34)]
+    for x, y, r in C: g.put(shaft(ZL + .4, TOP, r, 14 if r > .18 else 9, (CORNICE,) if r > .3 else (), True, False), k.move((x, y, 0)))
+    B = np.array([(15.0, 17.6)] + [(x + .10, y + .05) for x, y, r in C] + [(13.5, 22)]); Z = np.linspace(ZL, TOP, 40); g.put(k.grid(np.stack([np.c_[B, np.full(len(B), z)] for z in Z], 0)[::-1]))                                                                              # 小柱之间露出来的底
     S = lambda e: np.array([(14.9, 17.4 - e), (14.0 - e * .7, 17.7 - e * .7), (13.2 - e, 20.0), (13.1 - e, 22), (15, 22)])[::-1] if e < 0 else np.array([(14.9, 17.4 - e), (14.1 - e, 17.9 - e), (13.2 - e, 20.4 - e * .3), (13.1 - e, 22), (15, 22)])
     n, R = 14, .66; a = np.linspace(0, 2 * math.pi, n * 6, endpoint=False); rr = R * (1 - .085 * np.abs(np.sin(a * n / 2)) ** .7); Zf = np.r_[ZL + 1.6, np.linspace(ZL + 1.8, 27.8, 14), 28.0]; fl = M(); fl.put(c.shell(np.stack([np.c_[rr * np.cos(a), rr * np.sin(a), 0 * a + z] for z in Zf]))); q = lambda e: (R + .02 + e) * np.c_[np.cos(a[::3]), np.sin(a[::3])]; fl.put(f.base(q, ZL, 1.6)); fl.put(f.capital(q, 29.4, 1.5, .36))
     [fl.put(lathe([(R * .98, -.10), (R * 1.12, -.07), (R * 1.12, .07), (R * .98, .10)], 28, close=True), k.move((0, 0, z))) for z in (27.7, 16.2, 16.5)]; g.put(fl, k.move((12.25, 20.75, 0))); return {'转角': both('尽头', (g, '石'))}
