@@ -41,7 +41,8 @@ var _live: Dictionary = {}                   # 正在过的这一刀：离他最
 var _miss: Array = []
 var _line: Array = []                        # 她换动作的流水账（第几秒 哪段 朝向 主角在她面前几米 她在哪 还歇几拍）
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
-var _act_len: int = 30 * 60                  # 不还手的假人：一幕过多久就当她血掉到坎上了
+var _act_len: int = 30 * 60                  # 不还手的假人：一幕过多久就当她血掉到坎上了（还手的写了 mu 也照这个）
+var _paced: bool = false
 var _act_t: int = 0
 
 
@@ -51,9 +52,11 @@ func _ready() -> void:
 	_seed = int(args[2]) if args.size() > 2 else 1
 	if kind not in ["fight", "show", "greedy"]:
 		_limit = 60 * 60 * 5
+	_paced = kind not in ["fight", "show", "greedy", "seal"]
 	for a: String in args:
 		if a.begins_with("mu") and a.substr(2).is_valid_int():
-			_act_len = int(a) if a.is_valid_int() else int(a.substr(2)) * 60
+			_act_len = int(a.substr(2)) * 60
+			_paced = true
 	_start()
 
 
@@ -116,8 +119,10 @@ func _physics_process(_d: float) -> void:
 		_dull = [_still, "第 %.0f 秒 主角在她面前 %.1f 米，她在 %.1f" % [_t / 60.0, b.ahead(), b.oil_x()]]
 	if b.sealed != "":
 		_sealed_at = _t
-	if b.book != null and b.book.cue == "fight" and kind not in ["fight", "show", "greedy", "seal"]:
+	if b.book != null and b.book.cue == "fight" and _paced:
 		_act_t += 1
+		if _act_t <= _act_len:                   # 时候没到，血先别掉到坎上
+			b.hp = maxf(b.hp, (b.max_hp * float(b.fight["acts"][b.phase - 1]) if b.phase < 4 else 0.0) + 2.5)
 		if _act_t > _act_len and b.state in ["step", "act"]:
 			_act_t = 0
 			b.hp = b.max_hp * float(b.fight["acts"][b.phase - 1]) if b.phase < 4 else 0.0
@@ -314,7 +319,7 @@ func _recording(b: Node2D) -> void:
 	var a: int = int(args[i + 2])
 	var z: int = int(args[i + 3])
 	var step: int = maxi(int(args[i + 4]), 1) if args.size() > i + 4 and str(args[i + 4]).is_valid_int() else 1
-	RenderingServer.render_loop_enabled = _t >= a - 2 and _t <= z and (_t - a + 1) % step <= 1
+	RenderingServer.render_loop_enabled = _t >= a - 2 and _t <= z and (_t - a) % step == 0
 	main.hint_label.visible = false
 	main.fight_label.visible = false
 	if _rec == null:

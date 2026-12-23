@@ -37,7 +37,7 @@ vec3 cloth(float u, float v, float ph, float am) {
 	float k = (0.45 + 0.75 * slack) * mix(0.45, 1.25, big);
 	float x = mix(edge, root, u) + side * 0.16 * depth * am * k * sin(2.0 * ph);
 	float y = deep + depth * am * k * (sin(ph) + 0.22 * sin(2.0 * ph + v * 2.2)) + (0.05 + 0.16 * slack) * sin(ph * 0.317 + v * 1.4);
-	float z = 0.02 + v * tall + 0.10 * pow(1.0 - v, 6.0) * abs(sin(ph * 0.5 + 1.0));
+	float z = -0.01 + v * tall + 0.035 * pow(1.0 - v, 6.0) * abs(sin(ph * 0.5 + 1.0));
 	float q = pow(1.0 - u, 3.0);
 	float up = clamp((z - hand) / (tall - hand), 0.0, 1.0);
 	float down = clamp((hand - z) / hand, 0.0, 1.0);

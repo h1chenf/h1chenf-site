@@ -24,6 +24,7 @@ var _marks: Array = []
 var _fall: Dictionary = {}
 var _fresh: bool = true
 var _rope_x: float = INF                            # 吊她的那几根线，上头那端在哪：人走快了它落在后面一点
+var _veil: Vector4 = Vector4.ZERO                   # 画面上哪两段被大白幕挡着（她吊在幕后头的时候）
 var thread: Color = INK                             # 招里那些线什么颜色：台上暗，得用亮的
 
 
@@ -95,6 +96,8 @@ func layout(clip_y: float) -> void:
 	m.set_shader_parameter("top_y", foot.y - 2.7 * _ppm)
 	m.set_shader_parameter("bot_y", foot.y)
 	m.set_shader_parameter("ground_y", foot.y + 0.03 * _ppm)
+	_veil = room.veil() if room.has_method("veil") else Vector4.ZERO
+	m.set_shader_parameter("veil", _veil)
 	var r: ShaderMaterial = refl.material
 	r.set_shader_parameter("foot_y", foot.y)
 	r.set_shader_parameter("clip_y", clip_y)
@@ -249,7 +252,7 @@ func _draw_back() -> void:
 			if foe.aim != 0.0:
 				x += foe.aim * (1.0 if bool(l["chalk"]) else Pose.drift(q.x - foe.gone()))
 			pts.append(_s(from + face * x, q.y))
-		if pts.size() < 2:
+		if pts.size() < 2 or _veiled(pts[0].x):
 			continue
 		if bool(l["chalk"]):
 			back.draw_polyline(pts, Color(CHALK, 0.16), maxf(0.075 * _ppm, 3.0), true)
@@ -263,6 +266,10 @@ func _draw_back() -> void:
 	if not _fall.is_empty():
 		var h: Vector3 = pose.gp[pose.hand[0]]
 		back.draw_line(_s(foe.shown_x() + face * h.x, h.y), _s(float(_fall["x"]), float(_fall["z"])), Color(INK, 0.9), maxf(0.008 * _ppm, 1.1), true)
+
+
+func _veiled(x: float) -> bool:
+	return (x > _veil.x and x < _veil.y) or (x > _veil.z and x < _veil.w)
 
 
 func q_top(l: Dictionary) -> bool:

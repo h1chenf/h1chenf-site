@@ -22,12 +22,15 @@ const FAR_K: float = 5.0                     # 灯到幕是灯到她的几倍：
 const ROWS: String = "FAGBCDJEK"             # 群舞时从左到右九列各是哪件
 const DROPS: Array = [[202.0, 1], [232.0, 0], [262.0, 1]]        # 落下来的那三拍：第几格砸到地上、单数列还是双数列
 const SLAM: float = 314.0
+const BITE: float = 60.0                     # 影子剪刀在第几格合上（ying1）
+const LUNGE: float = 0.35                    # 剪影子的时候她只往前探这么几成：她动一步，影子动五步
+const CLOSE_AT: float = 80.0                 # 落幕：她吊好以后再过几格合幕
 
 static var met: bool = false                 # 这一回开游戏以后见过她没有
 
 var room: Node3D
 var foe: Node2D
-var cue: String = "wait"                     # wait 等人 / open 开场 / bow 见面礼 / fight 打 / cut1 cut2 cut3 剪线 / run 拽幕 / dark 黑 / shadow 影子 / lights 灯亮 / crowd 群舞 / fall 落幕 / end
+var cue: String = "wait"                     # wait 等人 / open 开场 / bow 见面礼 / fight 打 / apart 剪线前先退开 / cut1 cut2 cut3 剪线 / run 拽幕 / dark 黑 / shadow 影子 / lights 灯亮 / crowd 群舞 / fall 落幕 / end
 var t: float = 0.0                           # 这一段过了几格
 var mate: Dictionary = {}                    # 飞着的那件裙子（见 _mate_step）
 var echoes: int = 0                          # 它冲过几回了
@@ -44,6 +47,7 @@ var _no: int = 0
 var _s: float = 1.0                          # 拽幕往哪边跑
 var _x: float = 0.0
 var _mark: Vector2 = Vector2.ZERO            # 影子剪刀合在台上哪儿（米）
+var _act: int = 1                            # 正要剪的是第几根
 
 
 func begin() -> void:
@@ -110,6 +114,9 @@ func _physics_process(delta: float) -> void:
 			_wait(r)
 		"open":
 			_open(c)
+		"apart":
+			if c >= float(foe.clip["flow"]["link"]):
+				_snip()
 		"cut1":
 			_cut1(c)
 		"cut2":
@@ -124,10 +131,15 @@ func _physics_process(delta: float) -> void:
 			_lights_up()
 		"cut3":
 			_cut3(c)
+		"fight":
+			if foe.phase == 4:
+				_adrift(r)
 		"crowd":
 			_crowd(c)
 		"fall":
 			_falling(c)
+		"end":
+			_hang()
 	if not mate.is_empty():
 		_mate_step(r)
 
@@ -267,11 +279,11 @@ func done(m: String) -> bool:
 		"ying1":
 			_next_snip()
 		"jinjin3":
+			foe.enter(4)
 			_new("crowd")
 			_form_up()
 			foe.perform("qun1", 9.0)
 		"qun1":
-			foe.enter(4)
 			_after_crowd()
 			_fight()
 		_:
@@ -279,11 +291,28 @@ func done(m: String) -> bool:
 	return true
 
 
-## 血掉到坎上了：n = 刚打完第几幕。
+## 血掉到坎上了：n = 刚打完第几幕。人贴着她的时候，她先吃痛退开一步再剪，别让人挡在身上。
 func cut(n: int) -> void:
 	_send_mate_home()
 	_gone.clear()
-	match n:
+	_act = n
+	var turned: bool = foe._turned()
+	var d: float = foe.ahead() * (-1.0 if turned else 1.0)
+	if absf(d) < 2.6 and foe.player != null:
+		var back: bool = d >= 0.0
+		var m: String = str(foe.mind.T["hop" if back else "flee"])
+		var clear: float = foe.room(-1 if back != turned else 1)
+		if clear > 1.6 and (back or m != str(foe.mind.T["hop"])):
+			_new("apart")
+			foe.perform(m, 5.0)
+			return
+		foe.player._push_v = signf(foe.player.position.x - foe.px) * 230.0        # 她背后没地方了：线一绷，把人往外推两米
+	_snip()
+
+
+## 剪。
+func _snip() -> void:
+	match _act:
 		1:
 			_new("cut1")
 			foe.perform("xian1", 8.0)
@@ -393,11 +422,14 @@ func _aim(k: float) -> void:
 	var wall: float = hx * 17.5 / 16.0                     # 人后面那块幕
 	foe.facing = 1                                         # 人就坐在台子后头，只朝台上剪；影子从左边伸过来
 	var f: float = 1.0
-	var arm: float = clampf((f * wall + 6.6) / FAR_K, 1.30, 1.95)       # 剪口离她的胯多远：影子的身子还要留在画面里
-	var want: float = LAMP_X + (wall - LAMP_X) / FAR_K - f * arm
+	var arm: float = clampf((wall - LAMP_X) / FAR_K + 0.07, 0.60, 1.95)      # 剪口离她的胯多远：影子的身子还要留在画面里
+	foe._k = LUNGE
+	foe.loose_x = true
+	var go: float = f * (foe._root(BITE) - foe._root(foe.tf)) * LUNGE            # 合上那一刻她已经往前探了一步，先让出来
+	var want: float = LAMP_X + (wall - LAMP_X) / FAR_K - f * arm - go
 	_x = want if k >= 1.0 else lerpf(foe.shown_x(), want, k)
 	foe.stand_at(_x, foe.facing, -2.95, -1.0)
-	_mark = Vector2(((want + f * arm - LAMP_X) * FAR_K + LAMP_X) * 16.0 / 17.5, 0.95)
+	_mark = Vector2(_cast(_x + go + f * arm), 0.95)                     # 金点亮在影子真会合上的地方
 
 
 func _shadow(_r: float) -> void:
@@ -591,6 +623,23 @@ func _after_crowd() -> void:
 		i += 1
 
 
+## 第四幕打着的时候，裙子没停过：各自慢慢转圈，走小小的一圈再走回来，像没有人搂着也还在跳。
+func _adrift(r: float) -> void:
+	var i: int = 0
+	for n: String in room.gowns:
+		i += 1
+		if not mate.is_empty() and str(mate["n"]) == n:
+			continue
+		var g: Node3D = room.gowns[n]
+		var turn: float = 1.0 if i % 2 == 0 else -1.0
+		var u: float = t * 0.0131 * turn + float(i) * 1.7        # 一圈八秒：两小节
+		var beat: float = 0.5 + 0.5 * sin(t * TAU / 120.0 + float(i % 3) * TAU / 3.0)      # 三拍子，三组轮着提
+		g.yaw += turn * (1.5 + 1.1 * beat) * r
+		g.flare = lerpf(g.flare, 0.26 + 0.22 * beat, 0.05)
+		g.fwd = lerpf(g.fwd, 5.0 * sin(u), 0.05)
+		_goal[n] = [-7.8 + 15.6 * float((i * 5 - 5) % 14) / 13.0 + 0.55 * cos(u), 2.2 + 0.55 * float((i - 1) % 4) + 0.35 * sin(u), 2.6 + 0.5 * float((i * 3 - 3) % 4) + 0.10 * beat, 0.05]
+
+
 # ---------------- 落幕 ----------------
 
 func fall() -> void:
@@ -623,14 +672,29 @@ func _falling(c: float) -> void:
 		_spot_w = 0.0
 		_to("her", 0.20, 1.6)
 		_to("house", 0.12, 1.6)
-	if c >= 500.0 and _once("close"):
-		room.curtain_root = room.WING * (1.0 if foe.shown_x() < 0.0 else -1.0)
-		room.curtain_edge = room.curtain_root
-	if c >= 500.0:
-		room.curtain_edge = lerpf(room.curtain_root, -room.curtain_root, smoothstep(500.0, 558.0, c))
-		room.curtain_pull = 0.7 * sin(PI * smoothstep(500.0, 558.0, c))
 	if foe.state == "gone":
 		_new("end")
+		_x = foe.shown_x()
+
+
+## 她又是一件裙子了：吊着轻轻晃。过一会儿两边的幕慢慢合上，台上只剩主角和裁衣台上那盏小灯。
+func _hang() -> void:
+	room.want_view = Vector3(16.8, foe.shown_x() * 0.35, 0.7)
+	foe.px = foe._m2px(_x + 0.07 * sin(t * 0.034) * smoothstep(0.0, 40.0, t))
+	if t < CLOSE_AT or t > CLOSE_AT + 150.0:
+		return
+	var u: float = smoothstep(CLOSE_AT, CLOSE_AT + 140.0, t)
+	room.curtain_root = room.WING
+	room.curtain_edge = lerpf(room.WING, -0.3, u)
+	room.curtain_edge_b = lerpf(-room.WING, 0.3, u)
+	room.curtain_pull = 0.0
+	if u < 0.9:
+		room.curtain_puff = 0.75 * sin(PI * u)                # 上头先走，底下拖在后面
+	if _once("last"):
+		_to("house", 0.09, 2.2)
+		_to("glass", 0.0, 2.0)
+		_to("front_light", 0.16, 1.6)
+		_to("lamp", 0.30, 2.4)
 
 
 # ---------------- 飞着的那件裙子 ----------------
@@ -834,8 +898,9 @@ func _boxes(k: float) -> Array:
 	var c: float = foe.tf + k * foe.pace_k
 	if cue == "shadow" and c >= 57.0 and c < 65.0:
 		var f: float = float(foe.facing)
-		var a: float = _cast(foe.shown_x() + f * 1.10)
-		var b: float = _cast(foe.shown_x() + f * 2.05)
+		var hip: float = foe.origin_x() + f * foe._root(c) * foe._k
+		var a: float = _cast(hip + f * 0.40)                 # 两片刃从铆钉到尖
+		var b: float = _cast(hip + f * 2.50)
 		out.append(_box("shade-%d-%d" % [snip, _no], (a + b) * 0.5, absf(b - a) * 0.5, 0.25, 1.60, false))
 	if cue == "crowd":
 		if (c >= 66.0 and c < 126.0) or (c >= 128.0 and c < 184.0):

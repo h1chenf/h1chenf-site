@@ -186,6 +186,9 @@ func show_pose(o: RefCounted) -> void:
 		shears[i].transform = Transform3D(t.basis.orthonormalized() * Basis.from_scale(Vector3.ONE * float(o.blade_size[i])), t.origin)
 
 
+var _low: bool = false                              # 她在台口外头、裁衣台后面坐着
+
+
 ## 灯：场灯几成、追光几成、油灯几成。油灯在她哪边由 from 给（她脚下是原点，朝她面前是 +x）。
 func light(house: float, spot: float, lamp: float, from: Vector3 = Vector3(-0.5, 1.3, 1.1)) -> void:
 	var k: Array = [house * LIGHTS[0][1], house * LIGHTS[1][1], spot * 0.92, lamp * 0.80]
@@ -194,6 +197,7 @@ func light(house: float, spot: float, lamp: float, from: Vector3 = Vector3(-0.5,
 		_lamps[i].light_energy = k[i]
 	if lamp > 0.004:
 		_lamps[3].look_at_from_position(Vector3(from.x * float(_face), from.y, from.z) + Vector3(0, 1.4, 0), Vector3(0, 1.4, 0))
+	skin.set_shader_parameter("under", 0.96 if lamp > 0.004 and _low else -9.0)
 	for m: ShaderMaterial in [skin] + steel:
 		m.set_shader_parameter("gain", clampf(house + spot * 0.45 + lamp * 0.25, 0.05, 1.3))
 

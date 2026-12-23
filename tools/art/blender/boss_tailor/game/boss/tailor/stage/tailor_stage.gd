@@ -20,6 +20,7 @@ const CLOSE_UP: float = 10.6                 # 两个人贴着打时看多少米
 const ROW: float = 904.0                     # 地面线在画面第几行（1080 高）
 const EDGE: float = 7.4                      # 台上能站到 ±几米
 const WING: float = 9.3                      # 幕挂在两边多远
+const DRAPE: float = 1.5                     # 大白幕挂在往里多少米（和 curtain.gdshader 的 deep 一样）
 ## 十四件裙子的老地方：x、往里多深、颈口离地、大小、转到多少度（照戏台的 .blend）
 const HOME: Dictionary = {
 	"A": [-3.363, 2.60, 6.461, 1.103, 35.0], "B": [-1.53, 4.70, 5.57, 1.0, 180.0], "C": [1.71, 4.70, 5.37, 1.0, 0.0], "D": [4.58, 4.70, 5.39, 1.0, -127.0],
@@ -42,6 +43,7 @@ var wheel: float = 0.0                       # 八音盒转到第几格
 var wheel_speed: float = 5.0                 # 一秒转几格；0 = 停
 var curtain_edge: float = 0.0                # 大白幕拉着的那头在哪；和 curtain_root 一样 = 收在边上
 var curtain_root: float = WING
+var curtain_edge_b: float = -WING            # 落幕时对面再出来半幅，两边往中间合；不在 curtain_root 对面那头 = 出来了
 var curtain_pull: float = 0.0
 var curtain_puff: float = 0.0
 var curtain_hand: float = 1.9
@@ -57,6 +59,7 @@ var _wheel_mat: ShaderMaterial
 var _back_mats: Array[ShaderMaterial] = []
 var _curtain: MeshInstance3D
 var _curtain_mat: ShaderMaterial
+var _half: MeshInstance3D                    # 对面那半幅
 var _table: Sprite2D
 var _flame: Sprite2D
 var _puff_v: float = 0.0
@@ -228,6 +231,10 @@ func _build_curtain() -> void:
 	_curtain.material_override = _curtain_mat
 	_mats.append(_curtain_mat)
 	add_child(_curtain)
+	_half = _curtain.duplicate()
+	_half.material_override = _curtain_mat.duplicate()
+	_mats.append(_half.material_override)
+	add_child(_half)
 	curtain_edge = curtain_root
 
 
@@ -368,21 +375,41 @@ func _shine() -> void:
 	for m: ShaderMaterial in _back_mats:
 		m.set_shader_parameter("glass", glass)
 	_wheel_mat.set_shader_parameter("wheel_at", fposmod(wheel, 10.0))
-	_curtain.visible = absf(curtain_root - curtain_edge) > 0.05
-	_curtain_mat.set_shader_parameter("edge", curtain_edge)
-	_curtain_mat.set_shader_parameter("root", curtain_root)
-	_curtain_mat.set_shader_parameter("pull", curtain_pull)
-	_curtain_mat.set_shader_parameter("puff", curtain_puff)
-	_curtain_mat.set_shader_parameter("hand", curtain_hand)
-	_curtain_mat.set_shader_parameter("wave", clock * 1.7)
-	_curtain_mat.set_shader_parameter("front", front_light)
+	_drape(_curtain, curtain_root, curtain_edge, curtain_puff)
+	_drape(_half, -WING, curtain_edge_b, -curtain_puff)
 	var tm: ShaderMaterial = _table.material
 	tm.set_shader_parameter("house", house)
 	tm.set_shader_parameter("lamp", lamp * flick)
 	var on_her: float = spot.w * (1.0 - smoothstep(spot.z * 0.8, spot.z * 1.3, absf(foe.shown_x() - spot.x))) if spot.z > 0.0 else 0.0
+	crane_view.figure._low = foe.floor_z < -0.5
 	crane_view.figure.light(her, on_her, lamp * flick if foe.depth < -1.0 else lamp * 0.25, Vector3((-6.28 - foe.shown_x()) * float(foe.facing), 0.30 - foe.floor_z - 1.4, 4.06 + foe.depth))
 	var dim: float = clampf(maxf(house, maxf(lamp * 0.5, front_light * 0.8)) + spot.w * 0.4, 0.05, 1.0)
 	(hero.material as ShaderMaterial).set_shader_parameter("mist", Vector3(0.50, 0.51, 0.53) * dim)
+
+
+func _drape(c: MeshInstance3D, root: float, edge: float, puff: float) -> void:
+	c.visible = absf(root - edge) > 0.05
+	if not c.visible:
+		return
+	var m: ShaderMaterial = c.material_override
+	m.set_shader_parameter("edge", edge)
+	m.set_shader_parameter("root", root)
+	m.set_shader_parameter("pull", curtain_pull)
+	m.set_shader_parameter("puff", puff)
+	m.set_shader_parameter("hand", curtain_hand)
+	m.set_shader_parameter("wave", clock * 1.7)
+	m.set_shader_parameter("front", front_light)
+
+
+## 她吊在幕后头的时候，画面上从哪到哪被幕挡着（两幅，左右左右）；她在幕前头就是全 0。
+func veil() -> Vector4:
+	if foe.depth < DRAPE + 0.3:
+		return Vector4.ZERO
+	var a: float = project(B(curtain_root, DRAPE, 1.0)).x
+	var b: float = project(B(curtain_edge, DRAPE, 1.0)).x
+	var c: float = project(B(-WING, DRAPE, 1.0)).x
+	var d: float = project(B(curtain_edge_b, DRAPE, 1.0)).x
+	return Vector4(minf(a, b), maxf(a, b), minf(c, d), maxf(c, d))
 
 
 ## 她在幕上的影子：从油灯那儿照过来的剪影，交给幕的材质去投。

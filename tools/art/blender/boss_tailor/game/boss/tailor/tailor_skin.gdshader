@@ -9,17 +9,19 @@ uniform float soft = 3.0;
 uniform vec3 fill_col = vec3(0.60, 0.68, 0.82);
 uniform vec3 rim_col = vec3(0.86, 0.92, 1.0);
 uniform float amb = 0.34;
+uniform float under = -9.0;            // 比这低的地方在裁衣台底下，灯照不到（她坐在台子后头时才用）
 uniform float gain = 1.0;             // 场灯暗下去，天光也跟着暗
 varying vec3 wn;
 varying float ao;
-void vertex() { wn = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz; ao = COLOR.r; }
+varying float tall;
+void vertex() { wn = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz; ao = COLOR.r; tall = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y; }
 void fragment() {
 	vec3 c = textureLod(tex, UV, soft).rgb;
 	float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
 	c = mix(vec3(l), c, sat);
 	// 深衣服更深成墨，浅的（头发、皮肤、衬里）留着但压一档
 	float k = smoothstep(0.10, 0.55, l);
-	c *= mix(0.62, 0.60, k);
+	c *= mix(0.62, 0.60, k) * mix(0.05, 1.0, smoothstep(under - 0.10, under + 0.04, tall));
 	vec3 n = normalize(NORMAL);
 	if (!FRONT_FACING) n = -n;
 	vec3 dp1 = dFdx(VERTEX), dp2 = dFdy(VERTEX);

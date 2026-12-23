@@ -195,7 +195,7 @@ func take_hit(dmg: float, dir: int, crit: bool) -> void:
 	if hp < 0.01:
 		hp = 0.0
 		_fall()
-	elif hp <= next and state != "hold":
+	elif hp <= next and state != "hold" and (book == null or book.cue == "fight" or book.cue == "bow"):
 		_cut()
 	elif r == Body.BREAK:
 		_collapse()
@@ -327,7 +327,7 @@ func _walk(rate: float) -> void:
 		_on_tick(t)
 		if _serial != id:
 			return
-	if clip.has("flow") and not _linked and tf >= float(clip["flow"]["link"]):
+	if state != "turn" and clip.has("flow") and not _linked and tf >= float(clip["flow"]["link"]):
 		_linked = true
 		if _link():
 			return

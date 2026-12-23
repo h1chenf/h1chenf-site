@@ -9,6 +9,7 @@ uniform float flash = 0.0;
 uniform float dissolve = 0.0;
 uniform float top_y = 0.0;
 uniform float bot_y = 1.0;
+uniform vec4 veil = vec4(0.0);      // 她在大白幕后头：画面上这两段（左右左右）被幕挡着
 uniform float ground_y = 1e6;      // 扎进地里的那一截刃不画
 // 压平：明暗切成四块平的（墨、暗、亮、刃光）。用户 12-22 看了平涂说不行（没有细节），默认关着；画风定了再换
 uniform float fine = 1.0;          // 画布比 1080 小几成，抹匀的圈跟着缩
@@ -20,9 +21,12 @@ uniform vec3 tone2 = vec3(0.330, 0.350, 0.390);
 uniform vec3 tone3 = vec3(0.700, 0.715, 0.735);
 
 varying float wy;
+varying float wx;
 
 void vertex() {
-	wy = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).y;
+	vec2 w = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy;
+	wx = w.x;
+	wy = w.y;
 }
 
 void fragment() {
@@ -44,6 +48,7 @@ void fragment() {
 	vec3 c = mix(t.rgb, mist * t.a, 0.30 * flash);
 	float a = t.a;
 	float up = step(wy, ground_y);
+	up *= 1.0 - max(smoothstep(veil.x - 1.0, veil.x + 1.0, wx) * step(wx, veil.y), smoothstep(veil.w + 1.0, veil.w - 1.0, wx) * step(veil.z, wx));
 	c *= up;
 	a *= up;
 	if (dissolve > 0.0) {
