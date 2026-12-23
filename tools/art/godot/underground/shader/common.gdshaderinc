@@ -48,7 +48,8 @@ vec3 airy(vec3 c, vec3 p, vec3 eye) {
 	c = mix(c, thick, f);
 	if (pool.x > 0.0) { // 顺着视线，在那一薄层里走了多少米
 		float a = max(eye.y - pool.w, 0.01), b = max(p.y - pool.w, 0.0);
-		float k = pool.y * abs(exp(-b / pool.y) - exp(-a / pool.y)) / max(abs(a - b), 0.05) * far;
+		float h = (b - a) / pool.y;
+		float k = exp(-a / pool.y) * (abs(h) < 0.01 ? 1.0 - 0.5 * h : (1.0 - exp(-h)) / h) * far;
 		c = mix(c, pool_col, (1.0 - exp(-pool.x * k)) * smoothstep(pool.z, pool.z + 25.0, far));
 	}
 	return c;

@@ -34,7 +34,7 @@ void fragment() {
 	vec2 q = (UV - 0.5) * vec2(2.0, -2.0) * wide; // 米，火苗的腰在 (0, 0)
 	float y = q.y / tall + 0.42; // 0 是火苗脚，1 是尖
 	float bend = 0.016 * sin(t * 5.1 + y * 3.0) * y * y;
-	float w = 0.036 * smoothstep(-0.05, 0.26, y) * pow(max(1.0 - y, 0.0), 0.75) * 1.75;
+	float w = 0.108 * sqrt(clamp(y, 0.0, 1.0) + 0.012) * pow(max(1.0 - y, 0.0), 1.35); // 底圆、尖长，像一滴倒着的水
 	float px = max(fwidth(q.x), 0.0005);
 	float f = smoothstep(w + px, w - px * 0.5 - 0.004, abs(q.x - bend)) * step(0.0, y) * step(y, 1.0) * min(1.0, w / px + 0.25);
 	float r = length(q) / wide;
