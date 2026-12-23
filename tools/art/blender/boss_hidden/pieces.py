@@ -2,7 +2,7 @@
 import os, sys
 if __name__ == '__main__' and len(sys.argv) != 2: os.environ['NUMBA_NUM_THREADS'] = '1'        # 几块一起造时每个进程只用一个核
 import numpy as np, time, pickle
-import form, shell, noise, ref, raster, wraps
+import form, shell, noise, ref, raster, wraps, burn
 from lines_coat import *
 from shell import Patch, inpoly, sdist
 OUT = os.environ.get('HB_PARTS', '/home/user/work/hb/parts/'); os.makedirs(OUT, exist_ok=True)
@@ -271,9 +271,11 @@ def joints(name):
     T = cKDTree(np.vstack(E)); return lambda P: T.query(P)[0]
 def make(name, tol=None, force=False):
     fn = OUT+name+'.pkl'
-    t = time.time(); r = REG[name]; p = r['f'](); wr = getattr(p, 'kind', '') == 'wrap'; tol = tol or TOL.get(name, .46 if wr else .32); J = joints(name); e0 = p.surf()[np.abs(p.sd) < 1.6/p.tpu][::3].astype(np.float32)
+    t = time.time(); r = REG[name]; p = r['f'](); J = joints(name); e0 = p.surf()[np.abs(p.sd) < 1.6/p.tpu][::3].astype(np.float32)
     if name in RAG: rag(p, name, J)
-    p.sd = p.sd-INSET; M = p.build(joint=J, bstep=.32 if r['group'] in ('长衣', '领披') else .24, tol=tol, tolin=1.1 if wr else .6, grid=15. if not wr else 12., seed=abs(hash(name)) % 997 if False else sum(map(ord, name)) % 997); d = dict(name=name, group=r['group'], mesh=M, tpu=p.tpu, org=p.org, P0=p.P0.astype(np.float32), N0=p.N0.astype(np.float16), H=p.H, sd=p.sd, t=p.t.astype(np.float16), ok=p.ok, D=p.D, tags={k: v for k, v in p.tags.items()}, kind=getattr(p, 'kind', 'shell'), edge0=e0)
+    if burn.ON: burn.cut(p, name)
+    wr = getattr(p, 'kind', '') == 'wrap'; tol = tol or TOL.get(name, .46 if wr else .32)
+    p.sd = p.sd-INSET; M = p.build(joint=J, **(dict(minloop=burn.MIN, isles=60.) if burn.ON and name in burn.CUT else {}), bstep=.32 if r['group'] in ('长衣', '领披') else .24, tol=tol, tolin=1.1 if wr else .6, grid=15. if not wr else 12., seed=abs(hash(name)) % 997 if False else sum(map(ord, name)) % 997); d = dict(name=name, group=r['group'], mesh=M, tpu=p.tpu, org=p.org, P0=p.P0.astype(np.float32), N0=p.N0.astype(np.float16), H=p.H, sd=p.sd, t=p.t.astype(np.float16), ok=p.ok, D=p.D, tags={k: v for k, v in p.tags.items()}, kind=getattr(p, 'kind', 'shell'), edge0=e0)
     with open(fn+'~', 'wb') as f: pickle.dump(d, f, 4)
     os.replace(fn+'~', fn)          # 写完再换上去：别的进程正在读邻片的边
     print(f"{name}  {p.w}x{p.h}  拉伸{p.st}  面{len(M['F'])}（外{(M['part']==0).sum()} 内{(M['part']==1).sum()} 断口{(M['part']==2).sum()}） {time.time()-t:.1f}s", flush=True); return d

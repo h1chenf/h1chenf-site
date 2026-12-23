@@ -61,7 +61,7 @@ class Patch:
         if small: s.sd = s.sd-(noise.cells(s.u, s.v, ssize, seed+5, warp=.5)[1]*small*k).astype(np.float32)
     # ---------- 出网格 ----------
     def surf(s, extra=None): return s.P0+(s.H if extra is None else s.H+extra)[..., None]*s.N0
-    def build(s, tol=.3, tolin=.55, bstep=.22, maxpts=6000, rim=(.45, (-.12, .48), (-.5, .35)), seed=0, minloop=26., grid=15., joint=None):
+    def build(s, tol=.3, tolin=.55, bstep=.22, maxpts=6000, rim=(.45, (-.12, .48), (-.5, .35)), seed=0, minloop=26., grid=15., joint=None, isles=None):
         """返回 dict(V,N,F,UV,part)：part 0 外面 1 内侧 2 断口。UV：外面/内侧是画布坐标（单位），断口是 (沿边长度, 0..1)。"""
         t, r = s.tpu, np.random.default_rng(seed); P = s.surf().astype(np.float32); sd = cv2.GaussianBlur(s.sd.astype(np.float32), (0, 0), .8); L = []
         sd = sd.copy(); sd[0], sd[-1], sd[:, 0], sd[:, -1] = -1, -1, -1, -1
@@ -71,10 +71,11 @@ class Patch:
             q = approximate_polygon(c, bstep*t)[:-1]
             if len(q) >= 4: L.append(q)
         if not L: raise ValueError(s.name+' 没有轮廓')
-        area = [abs(np.sum(q[:, 0]*np.roll(q[:, 1], -1)-np.roll(q[:, 0], -1)*q[:, 1]))/2 for q in L]; main = int(np.argmax(area)); keep = [main]; holes = []
+        area = [abs(np.sum(q[:, 0]*np.roll(q[:, 1], -1)-np.roll(q[:, 0], -1)*q[:, 1]))/2 for q in L]; main = int(np.argmax(area)); keep = [main]; holes = []; within = lambda q, o: inpoly(q[:1, 0], q[:1, 1], L[o])[0]
+        if isles: keep += [i for i, q in enumerate(L) if i != main and area[i] > isles*t*t and not any(within(q, o) for o in range(len(L)) if o != i)]      # 裂成几截的，大块都留着
         for i, q in enumerate(L):
-            if i == main: continue
-            if inpoly(q[:1, 0], q[:1, 1], L[main])[0]: keep.append(i); holes.append(inner_point(q))        # 主轮廓里的洞；外面掉下来的小渣不要
+            if i in keep: continue
+            if any(within(q, o) for o in keep if o == main or isles): keep.append(i); holes.append(inner_point(q))        # 主轮廓里的洞；外面掉下来的小渣不要
         L = [L[i] for i in keep]; bn = [len(q) for q in L]; nb = sum(bn); off = np.r_[0, np.cumsum(bn)]; seg = np.vstack([np.stack([np.arange(n)+o, (np.arange(n)+1) % n+o], 1) for n, o in zip(bn, off)]); bp = np.vstack(L)
         def solve(PP, tl, g):
             gx, gy = np.meshgrid(np.arange(0, s.w, g*t), np.arange(0, s.h, g*t*.87)); gx = gx+(np.arange(gx.shape[0]) % 2)[:, None]*g*t*.5; c = np.stack([gx.ravel(), gy.ravel()], 1); c = c[(c[:, 0] < s.w-1) & (c[:, 1] < s.h-1)]; c = c[sd[c[:, 1].astype(int), c[:, 0].astype(int)] > g*.42]; pts = np.vstack([bp, c]); q2 = 2; hh, ww = (s.h+1)//q2, (s.w+1)//q2; PQ = PP[::q2, ::q2]

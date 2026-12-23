@@ -3,7 +3,7 @@
   python solid.py [名字…]"""
 import os, sys, time, pickle
 import numpy as np, manifold3d as m3
-import blob, form, noise, raster, wraps, ref
+import blob, form, noise, raster, wraps, ref, burn
 from blob import Blob, man, mesh, prism, foot_world, foot_local, normals
 from pieces import OUT, lift as _lift, sm
 REG = {}
@@ -157,6 +157,9 @@ def _():
     for q in ([(318,330),(324,338),(324.5,372),(318,397),(312,430),(306,470),(301,510),(297,545),(263,545),(276,490),(291,430),(305,375)], [(326,338),(341,352),(353,400),(367,450),(385,505),(392,543),(353,547),(349,505),(343,460),(336,420),(329,392),(325.5,372)]):
         H, m, o, K = ref.relief(q, low=9., high=.9); from scipy import ndimage as ndi; e = np.clip(ndi.distance_transform_edt(m)/K/3., 0, 1).astype(np.float32); X, Y = (x-o[0]+.5)*K-.5, (y-o[1]+.5)*K-.5; ins = (X > 0) & (X < H.shape[1]-1) & (Y > 0) & (Y < H.shape[0]-1); h += 1.5*raster.sample(H*e, X, Y)*fc*ins; cov += raster.sample(e, X, Y)*fc*ins
     h = h*.8+.5*creases(V, N)*(1-.55*np.clip(cov, 0, 1))+.35*noise.fbm3(V.astype(np.float32), 20., 91, 2, .5, 1.6); V = displace(V, F, h); N = normals(V, F); o, oid = ids(light(V, F, 5200)); return dict(mesh=pack(o, oid, set(), V, N), dense=(V, N), sub='cloth', fn={})
+
+if burn.ON:
+    for n, g in (('左臂内火', '左臂'), ('右肘内火', '右臂')): piece(n, g)(lambda n=n: burn.core(n))
 
 def make(n):
     t = time.time(); r = REG[n]; d = r['f'](); d.update(name=n, group=r['group'], kind='solid'); 

@@ -37,7 +37,7 @@ def glb(fn, obs):
     bpy.context.view_layer.objects.active = obs[0]; bpy.ops.export_scene.gltf(filepath=fn, export_format='GLB', use_selection=True, export_image_format='AUTO', export_tangents=False, export_yup=True)
 def load(fn): z = np.load(fn+'.npz'); return z['V'], z['N'], z['F'], z['UV'], z['piece'], z['kind']
 def whole(out):
-    bpy, sc = reset(); os.makedirs(out, exist_ok=True); V, N, F, UV, pc, _ = load(PK+'整身'); G = groups(); top = bpy.data.collections.new('隐藏BOSS'); sc.collection.children.link(top); root = bpy.data.objects.new('隐藏BOSS', None); root.empty_display_size = .2; top.objects.link(root); ms = {k: material('材质_'+k, PK+'整身') for k in ('素瓷壳', '黑影身子', '战裤')}; cols = {}; pos = {}
+    bpy, sc = reset(); os.makedirs(out, exist_ok=True); V, N, F, UV, pc, _ = load(PK+'整身'); G = groups(); top = bpy.data.collections.new('隐藏BOSS'); sc.collection.children.link(top); root = bpy.data.objects.new('隐藏BOSS', None); root.empty_display_size = .2; top.objects.link(root); ms = {k: material('材质_'+k, PK+'整身', glow=GLOW['整身']) for k in ('素瓷壳', '黑影身子', '战裤')}; cols = {}; pos = {}
     for n in sorted(set(pc), key=lambda n: (ORDER.index(G.get(n, '缝线')), n)):
         g = G.get(n, '缝线')
         if g not in cols: cols[g] = bpy.data.collections.new(g); top.children.link(cols[g])
@@ -47,7 +47,7 @@ def singles(out, names):
     G = groups(); d = out+'/单片'; os.makedirs(d, exist_ok=True)
     for n in names:
         bpy, sc = reset(); V, N, F, UV, pc, _ = load(PK+'单片/'+n); ob, c = put(n, V, N, F, UV, material('材质_'+n, PK+'单片/'+n), sc.collection, at=False); g = G[n]; os.makedirs(f'{d}/{g}', exist_ok=True); glb(f'{d}/{g}/{n}.glb', [ob]); print(n, len(ob.data.polygons), f"{os.path.getsize(f'{d}/{g}/{n}.glb')/1e6:.1f}MB", flush=True)
-GLOW = {'剑': 2.6, '线环': .5}
+GLOW = {'剑': 2.6, '线环': .5, '整身': 3.}
 def extra(out, names):
     """剑、线环这类不长在身上的：各一个 .glb，原点就是握的地方（或者环心）。"""
     d = out+'/附件'; os.makedirs(d, exist_ok=True)

@@ -182,9 +182,11 @@ def build():
         def glove(P): k = ss(wrist_t(P, bones, s), -.022, .020); o = mix(P, {'farm_'+s: 1-k}); put_hand(o, ix, s, hand_field(P, J[s], s), k); return o
         def boot(P): t, f, k = foot_field(P, s); return mix(P, {'toe_'+s: t, 'foot_'+s: f, 'shin_'+s: k})
         def calf(P): o = near(P, ['thigh_'+s, 'shin_'+s]); t, f, _ = foot_field(P, s); c = (f+t)*(1-ss(P[:, 2], 50, 74)); o *= (1-c)[:, None]; o[:, ix['foot_'+s]] += c; return o
-        give([zh+'上臂缠壳', zh+'前臂缠壳', zh+'肘缠壳'], lambda P: near(P, ['uarm_'+s, 'farm_'+s]), 10); give([zh+'护肩', zh+'护肩前', zh+'护肩后'], shoulder); give([zh+'护肩下片'], lambda P: mix(P, {'paul_'+s: .5, 'utw_'+s: .5})); give([zh+'手套壳'], glove); give([zh+'靴头壳', zh+'脚背缠壳', zh+'靴跟壳', zh+'靴底'], boot); give([zh+'小腿缠壳'], calf, 10)
+        give([zh+'上臂缠壳', zh+'前臂缠壳', zh+'肘缠壳', zh+'臂内火', zh+'肘内火'], lambda P: near(P, ['uarm_'+s, 'farm_'+s]), 10); give([zh+'护肩', zh+'护肩前', zh+'护肩后'], shoulder); give([zh+'护肩下片'], lambda P: mix(P, {'paul_'+s: .5, 'utw_'+s: .5})); give([zh+'手套壳'], glove); give([zh+'靴头壳', zh+'脚背缠壳', zh+'靴跟壳', zh+'靴底'], boot); give([zh+'小腿缠壳'], calf, 10)
     def pants(P): r, l = (near(P, ['hips', 'thigh_'+s, 'shin_'+s], 40) for s in SIDES); k = ss(P[:, 0], -7, 9)[:, None]; return r*(1-k)+l*k
     give(('战裤',), pants, 25); i = np.nonzero(done)[0]; q = w[i]; untwist(q, ix, b3(V[i]), bones); w[i] = q
+    i = at('右肘缠壳')
+    if len(at('右肘内火')): k = .6*ss(V[i][:, 2], 474, 500); w[i] = mix(V[i], {'farm_R': 1-k, 'elbow_R': k})      # 烧着的那套，右肘是长在前臂口上的三片尖壳：根跟前臂，尖跟着弯一半
     for s, zh in (('R', '右'), ('L', '左')): give([zh+'上臂甲', zh+'上臂叠片'], 'umid_'+s); give([zh+'肘甲'], 'elbow_'+s); give([zh+'前臂甲上片', zh+'前臂甲下片'], 'farm_'+s)
     # 5. 跨着两片的缝线：抄它缝着的那几块壳
     SEW = {'兜帽前缝': ('兜帽右', '兜帽左'), '后缝_兜帽': ('兜帽右', '兜帽左'), '帽檐缝_右': ('兜帽右', '面罩'), '帽檐缝_左': ('兜帽左', '面罩'), '右侧缝': ('右前摆', '右侧摆', '后摆右'), '左侧缝': ('左前摆', '左侧摆', '后摆左'), '右肋缝': ('右胸甲', '右腰甲', '腹甲'), '左肋缝': ('左胸甲', '左腰甲', '腹甲'), '左腰缝': ('左腰甲', '左前摆', '左侧摆'), '左护肩缝': ('左护肩前', '左护肩后'), '后缝_披风': ('披风左', '披风右')}; far = 0.

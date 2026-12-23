@@ -8,7 +8,7 @@ import os, sys, time, numpy as np
 from export import GLOW, material, reset
 from rig import DATA, Rig
 PK = os.path.dirname(DATA)+'/'; TURN = np.array([[0, 1, 0], [-1, 0, 0], [0, 0, 1.]])      # 引擎坐标 → 导出时的坐标（人脸朝 -Y，和没绑骨那份一样）
-def mats(): m = {k: material('材质_'+k, PK+'整身') for k in ('素瓷壳', '黑影身子', '战裤')}; return {**m, **{k: material('材质_'+k, PK+k, glow=GLOW[k]) for k in GLOW}}
+def mats(): m = {k: material('材质_'+k, PK+'整身', glow=GLOW['整身']) for k in ('素瓷壳', '黑影身子', '战裤')}; return {**m, **{k: material('材质_'+k, PK+k, glow=GLOW[k]) for k in GLOW}}
 def mesh(name, V, N, F, UV, mat):
     """一个物体的网格：顶点原样放，返回网格和用到的点号。"""
     import bpy

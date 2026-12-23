@@ -6,7 +6,7 @@ import os, sys
 if __name__ == '__main__' and sys.argv[1:2] == ['单片']: os.environ['NUMBA_NUM_THREADS'] = '1'
 import numpy as np, pickle, cv2, time
 from scipy import ndimage as ndi
-import raster, scene, noise
+import raster, scene, noise, burn
 from shell import unit
 from paint import loops, srgb8, ss, TEX
 from ao import OUT as AO
@@ -74,17 +74,18 @@ def build(names, size, fn, ver, top=6., g=4, pad=5, threads=(), q=95):
         a = P[-1]; org, eu, ev = a[0], a[1]-a[0], a[3]-a[0]
         for k in th: m = TH[k]; z = m['uv']*[.94, .90]+[.03, .05]; V.append(m['V']); N.append(m['N']); F.append(m['F']+o); UV.append(org+z[:, :1]*eu+z[:, 1:]*ev); o += len(m['V']); pc += [k]*len(m['F']); kd += ['thread']*len(m['F'])
     V, N, F, UV = np.vstack(V).astype(np.float64), unit(np.vstack(N).astype(np.float64)), np.vstack(F), np.vstack(UV); uv = np.stack([UV[:, 0]/W, 1-UV[:, 1]/H], 1); T, S = tangents(V, F, uv, N)
-    alb = np.zeros((H, W, 3), np.float32); nor = np.zeros((H, W, 3), np.float32); orm = np.zeros((H, W, 3), np.float32); ck = np.zeros((H, W), np.float32); hit = np.zeros((H, W), bool); cache = {}; o = 0
+    alb = np.zeros((H, W, 3), np.float32); nor = np.zeros((H, W, 3), np.float32); orm = np.zeros((H, W, 3), np.float32); ck = np.zeros((H, W), np.float32); gl = np.zeros((H, W), np.float32); hit = np.zeros((H, W), bool); cache = {}; o = 0
     for i, c in enumerate(C):
         u = c['uv']; x0, y0 = np.floor(u.min(0)).astype(int)-1; x1, y1 = np.ceil(u.max(0)).astype(int)+2; w, h = x1-x0, y1-y0; R = (slice(max(y0, 0), min(y1, H)), slice(max(x0, 0), min(x1, W))); r_ = (slice(R[0].start-y0, R[0].stop-y0), slice(R[1].start-x0, R[1].stop-x0))
         if c['kind'] == 'thread': a, n, rg = thread_tex(h, w); alb[R], nor[R] = a[r_], n[r_]; orm[R] = np.stack([np.ones_like(rg), rg, 0*rg], -1)[r_]; hit[R] = True; continue
         n_ = len(c['V']); at = np.hstack([c['src'], N[o:o+n_], T[o:o+n_], S[o:o+n_, None]]); o += n_; I, t = raster.uv(u-[x0, y0]-.5, c['F'], at, h, w, .02); m = np.zeros_like(t, bool); m[r_] = t[r_] >= 0; m &= t >= 0; I = I[m]; p, A = PL[c['plane']]; f = max(1, int(round(c['tpu']/(c['dens']*sc)))); ky = c['plane']
         if ky not in cache:      # 先缩到差不多大再取，免得漏掉细裂纹
-            ok = p['ok']; hh, ww = (ok.shape[0]+f-1)//f*f, (ok.shape[1]+f-1)//f*f; pd = lambda X: np.pad(X, ((0, hh-ok.shape[0]), (0, ww-ok.shape[1]))+((0, 0),)*(X.ndim-2), mode='edge'); rs = lambda X: cv2.resize(X, (ww//f, hh//f), interpolation=cv2.INTER_AREA) if f > 1 else X; cache.clear(); cache[ky] = (rs((pd(p['alb']).astype(np.float32)/255.)**2.2), rs(pd(p['N']).astype(np.float32)/127.), rs(np.stack([pd(p['rough']), pd(p['crack'])], -1).astype(np.float32)/255.))
+            ok = p['ok']; hh, ww = (ok.shape[0]+f-1)//f*f, (ok.shape[1]+f-1)//f*f; pd = lambda X: np.pad(X, ((0, hh-ok.shape[0]), (0, ww-ok.shape[1]))+((0, 0),)*(X.ndim-2), mode='edge'); rs = lambda X: cv2.resize(X, (ww//f, hh//f), interpolation=cv2.INTER_AREA) if f > 1 else X; cache.clear(); cache[ky] = (rs((pd(p['alb']).astype(np.float32)/255.)**2.2), rs(pd(p['N']).astype(np.float32)/127.), rs(np.stack([pd(p['rough']), pd(p['crack']), pd(p['glow']) if 'glow' in p else pd(p['crack'])*0], -1).astype(np.float32)/255.))
         a, nn, rc = cache[ky]; X, Y = (I[:, 0]+.5)/f-.5, (I[:, 1]+.5)/f-.5; sa, sn, sr = raster.sample(a, X, Y), raster.sample(nn, X, Y), raster.sample(rc, X, Y); fa = A[0]; ao_ = raster.sample(A[ver].astype(np.float32)/255., (I[:, 0]+.5)/fa-.5, (I[:, 1]+.5)/fa-.5)
-        Nn, Tt, sg = I[:, 2:5], I[:, 5:8], np.sign(I[:, 8:9]); Nn = unit(Nn); Tt = unit(Tt-(Tt*Nn).sum(1, keepdims=True)*Nn); Bb = np.cross(Nn, Tt)*sg; sn = unit(sn); z = (sn*Nn).sum(1); nt = np.stack([(sn*Tt).sum(1), (sn*Bb).sum(1), np.maximum(z, .08)], 1); yy, xx = np.nonzero(m); yy, xx = yy+y0, xx+x0; alb[yy, xx] = sa; nor[yy, xx] = unit(nt); orm[yy, xx] = np.stack([ao_, sr[:, 0], 0*ao_], 1); ck[yy, xx] = sr[:, 1]; hit[yy, xx] = True
+        Nn, Tt, sg = I[:, 2:5], I[:, 5:8], np.sign(I[:, 8:9]); Nn = unit(Nn); Tt = unit(Tt-(Tt*Nn).sum(1, keepdims=True)*Nn); Bb = np.cross(Nn, Tt)*sg; sn = unit(sn); z = (sn*Nn).sum(1); nt = np.stack([(sn*Tt).sum(1), (sn*Bb).sum(1), np.maximum(z, .08)], 1); yy, xx = np.nonzero(m); yy, xx = yy+y0, xx+x0; alb[yy, xx] = sa; nor[yy, xx] = unit(nt); orm[yy, xx] = np.stack([ao_, sr[:, 0], 0*ao_], 1); ck[yy, xx] = sr[:, 1]; gl[yy, xx] = sr[:, 2]; hit[yy, xx] = True
     d, (iy, ix) = ndi.distance_transform_edt(~hit, return_indices=True); far = d > 24; wr = lambda k, X, fill, **kw: (X.__setitem__(far, fill), cv2.imwrite(f'{fn}_{k}', X[..., ::-1] if X.ndim == 3 else X, [cv2.IMWRITE_JPEG_QUALITY, q, cv2.IMWRITE_JPEG_SAMPLING_FACTOR, cv2.IMWRITE_JPEG_SAMPLING_FACTOR_444] if k.endswith('jpg') else [cv2.IMWRITE_PNG_COMPRESSION, 6]))
     wr('底色.jpg', srgb8(alb)[iy, ix], (110, 108, 105)); wr('法线.jpg', ((nor*.5+.5)*255+.5).astype(np.uint8)[iy, ix], (128, 128, 255)); wr('遮挡粗糙金属.jpg', (np.clip(orm, 0, 1)*255+.5).astype(np.uint8)[iy, ix], (255, 180, 0)); wr('裂纹遮罩.png', (np.clip(ck, 0, 1)*255+.5).astype(np.uint8)[iy, ix], 0)
+    if gl.max() > .02: wr('自发光.jpg', srgb8(burn.glow(gl))[iy, ix], 0)
     np.savez_compressed(fn+'.npz', V=V.astype(np.float32), N=N.astype(np.float32), F=F.astype(np.int32), UV=uv.astype(np.float32), piece=np.array(pc), kind=np.array(kd), size=np.array(size), tpu=sc); print(f'{os.path.basename(fn)}  {W}x{H}  每单位 {sc:.2f} 像素  占满 {hit.mean():.0%}  {len(C)} 块  {len(F)} 面  {time.time()-t0:.0f}s', flush=True)
 def single(n):
     C, _ = charts([n]); TH = pickle.load(open(scene.CACHE+'threads.pkl', 'rb')); C = C+([thread_chart()] if n in TH else []); best = None

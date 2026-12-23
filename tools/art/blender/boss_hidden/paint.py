@@ -4,7 +4,7 @@ import os, sys
 if __name__ == '__main__' and len(sys.argv) != 2: os.environ['NUMBA_NUM_THREADS'] = '1'
 import numpy as np, cv2, time, pickle
 from scipy import ndimage as ndi
-import raster, noise, ref, scene, stitch, wraps
+import raster, noise, ref, scene, stitch, wraps, burn
 from noise import cells3, fbm3, fbm
 from shell import unit
 TEX = os.environ.get('HB_TEX', '/home/user/work/hb/tex/'); os.makedirs(TEX, exist_ok=True)
@@ -122,7 +122,7 @@ def fingers(P, J):
             L = np.linalg.norm(b-a); t = ((P-a)@(b-a)/L**2); tc = np.clip(t, 0, 1); d = np.linalg.norm(P-a-tc[:, None]*(b-a), axis=1); g = d < best; best = np.where(g, d, best); fi = np.where(g, k, fi); ln = np.where(g, s0+(t if s0 == 0 else np.maximum(t, 0))*L, ln); s0 += L
     return fi, ln
 def shade(A, d, outer=None):
-    """给一张画布上色。返回 底色、粗糙、裂纹、法线。"""
+    """给一张画布上色。返回 底色、粗糙、裂纹、法线、自己发多亮（只有烧着的那几块有）。"""
     name, group = d['name'], d['group']; seed = sum(map(ord, name)) % 900+3; ok = A['ok']; P = (A['P']+(A['H'][..., None]*A['N0'] if 'H' in A else 0))[ok].astype(np.float32); N = A['N0'][ok]; sd = None if A['sd'] is None else A['sd'][ok]; kd = d['kind']; sub = d.get('sub', ''); tilt = None
     if A['kind'] == 'rim':
         yy = np.repeat(np.arange(ok.shape[0])[:, None], ok.shape[1], 1)[ok]; k = np.clip((yy-3)/(ok.shape[0]-7), 0, 1).astype(np.float32) if kd != 'solid' else None; alb, rg, ck, h, tl = rock(P, k, seed, SOFT.get(name, True)); tilt = tl*.75
@@ -168,7 +168,10 @@ def shade(A, d, outer=None):
                 fi, ln = fingers(P, J); ln = ln+.55*fbm3(P, 5., seed+70, 2); on = ss(ln, 2.2, 3.4)*(fi < 4)+ss(ln, 12.5, 14.)*(fi == 4); per = 3.5; q = (ln/per+fi*.37) % 1; g = np.minimum(q, 1-q)*per; r = ((np.floor(ln/per+fi*.37)*.618+fi*.31) % 1).astype(np.float32); b = ss(g, .17+.22*r, .04)*on; alb = mix(alb, INK*2.2, b*(.45+.5*r)); alb = alb*(1-.13*on*r)[:, None]; h = h-.24*b+.20*on*np.sqrt(np.clip(q*(1-q)*4, 0, 1)); kn = ss(np.abs(ln+.6+1.1*fbm3(P, 2.6, seed+71, 2)), .55, .15)*(fi < 4)*ss((N*unit(np.array([[1. if not d['right'] else -1., 0, 0]]))).sum(1), .15, .45); alb = mix(alb, INK, .92*kn); h = h-.45*kn; ck = np.maximum(ck, np.maximum(.6*b, kn))
     hole = stitch_holes(A, name)
     if hole is not None and A['kind'] == 'out': o = hole[ok]; alb = mix(alb, INK*.6, o); h = h-.5*o; ck = np.maximum(ck, .5*o)
-    Nn = finish(A, None, h.astype(np.float32), tilt); fill = lambda X, f=0.: (lambda I: (I.__setitem__(ok, X), I)[1])(np.full((*ok.shape, *X.shape[1:]), f, np.float32)); return fill(np.clip(alb, 0, 1).astype(np.float32)), fill(rg.astype(np.float32), 1.), fill(np.clip(ck, 0, 1).astype(np.float32)), Nn
+    em = np.zeros(len(P), np.float32)
+    if sub == 'core': alb, rg, ck, h, em = burn.core_shade(name, P)
+    elif burn.ON and name in burn.PAINT: alb, rg, h, em = burn.shade(name, A['kind'], P, N, sd, alb, rg, ck, h)
+    Nn = finish(A, None, h.astype(np.float32), tilt); fill = lambda X, f=0.: (lambda I: (I.__setitem__(ok, X), I)[1])(np.full((*ok.shape, *X.shape[1:]), f, np.float32)); return fill(np.clip(alb, 0, 1).astype(np.float32)), fill(rg.astype(np.float32), 1.), fill(np.clip(ck, 0, 1).astype(np.float32)), Nn, fill(em.astype(np.float32))
 def creases(P, N): import solid; return solid.creases(P.astype(np.float64), N).astype(np.float32)
 def folds(P, dense, r=1.6):
     """布褶：鼓起来的棱是正的，陷进去的沟是负的。"""
@@ -193,9 +196,9 @@ def srgb8(x): x = np.clip(x, 0, 1); return (np.where(x <= .0031308, x*12.92, 1.0
 def make(n):
     t = time.time(); d = scene.load(n); pl = patch_planes(d) if d['kind'] != 'solid' else solid_planes(d); out = []; ck0 = None
     for A, m in pl:
-        alb, rg, ck, N = shade(A, d, ck0 if A['kind'] == 'in' and d['kind'] != 'solid' else None)
+        alb, rg, ck, N, em = shade(A, d, ck0 if A['kind'] == 'in' and d['kind'] != 'solid' else None)
         if A['kind'] == 'out': ck0 = ck
-        out.append(dict(kind=A['kind'], tpu=A['tpu'], alb=srgb8(alb), rough=(np.clip(rg, 0, 1)*255).astype(np.uint8), crack=(ck*255).astype(np.uint8), N=(N*127).round().astype(np.int8), ok=A['ok'], P=A['P'].astype(np.float16) if A['kind'] == 'rim' else None, mesh=m))
+        out.append(dict(kind=A['kind'], tpu=A['tpu'], alb=srgb8(alb), rough=(np.clip(rg, 0, 1)*255).astype(np.uint8), crack=(ck*255).astype(np.uint8), glow=(em*255+.5).astype(np.uint8), N=(N*127).round().astype(np.int8), ok=A['ok'], P=A['P'].astype(np.float16) if A['kind'] == 'rim' else None, mesh=m))
     pickle.dump(dict(name=n, group=d['group'], kind=d['kind'], sub=d.get('sub', ''), planes=out), open(TEX+n+'.pkl', 'wb'), 4); print(n, ' '.join(f"{o['kind']}{o['ok'].shape[1]}x{o['ok'].shape[0]}" for o in out), f'{time.time()-t:.1f}s', flush=True)
 def safe(n):
     try: make(n)
