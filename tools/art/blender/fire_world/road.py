@@ -14,11 +14,10 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ni
 
-import kit as k
 import plan as p
 import relief as r
 from burnt import bigger, join
-from fill import fill
+from fill import seam
 from kit import ss
 from shore import poly, spread
 
@@ -212,7 +211,7 @@ def quilt(S, ok, h, w, b, lap, seed=0):
     dull = .10 * np.clip(1 - rich / np.quantile(rich, .7), 0, 1)
     used = np.zeros(len(at))
     o, have = np.zeros((h, w), np.float32), np.zeros((h, w), bool)
-    seam = lambda d, *end: ss(-1.5, 1.5, np.arange(d.shape[1])[None] - _seam(d, *end)[:, None])          # 竖缝：缝右边算新的
+    cut = lambda d, *end: ss(-1.5, 1.5, np.arange(d.shape[1])[None] - seam(d, *end)[:, None])          # 竖缝：缝右边算新的
     for j in range(0, h, bh - lh):
         for i in range(0, w, bw - lw):
             yy, xx = (j + np.arange(bh)) % h, (i + np.arange(bw)) % w
@@ -226,37 +225,20 @@ def quilt(S, ok, h, w, b, lap, seed=0):
             used += np.exp(-(((at - at[n]) / (bh * .5, bw * .5)) ** 2).sum(1))          # 用过的地方附近先让一让
             new = S[at[n, 0]:at[n, 0] + bh, at[n, 1]:at[n, 1] + bw]
             d = ni.gaussian_filter((new - now) ** 2, 1.)
-            k_ = np.ones((bh, bw), np.float32)
+            on = np.ones((bh, bw), np.float32)
             if m[bh // 2, :lw].all():
-                k_[:, :lw] *= seam(d[:, :lw])
+                on[:, :lw] *= cut(d[:, :lw])
             if m[bh // 2, -lw:].all():
-                k_[:, -lw:] *= seam(d[:, -lw:][:, ::-1])[:, ::-1]
+                on[:, -lw:] *= cut(d[:, -lw:][:, ::-1])[:, ::-1]
             if m[:lh, bw // 2].all():
-                k_[:lh] *= seam(d[:lh].T, i == 0, True).T          # 横缝的头尾收到块的里侧，免得块角上露一刀直边
+                on[:lh] *= cut(d[:lh].T, i == 0, True).T          # 横缝的头尾收到块的里侧，免得块角上露一刀直边
             if m[-lh:, bw // 2].all():
-                k_[-lh:] *= seam(d[-lh:][::-1].T, i == 0, True).T[::-1]
-            k_ = np.where(m, k_, 1)
-            o[np.ix_(yy, xx)] = now * (1 - k_) + new * k_
+                on[-lh:] *= cut(d[-lh:][::-1].T, i == 0, True).T[::-1]
+            on = np.where(m, on, 1)
+            o[np.ix_(yy, xx)] = now * (1 - on) + new * on
             have[np.ix_(yy, xx)] = True
     print('拼块', len(at), '处可挑，挑得最多的一带', round(float(used.max()), 1), '回')
     return o
-
-
-def _seam(d, head=False, tail=False):
-    """从上到下差得最少的一条竖缝，返回每行在第几列。head、tail：头、尾要不要收到最右边。"""
-    H, W = d.shape
-    S, back = d[0].copy(), np.zeros((H, W), int)
-    if head:
-        S[:-1] += 1e6
-    for y in range(1, H):
-        q = np.stack([np.r_[1e9, S[:-1]], S, np.r_[S[1:], 1e9]])
-        back[y] = q.argmin(0) - 1
-        S = q.min(0) + d[y]
-    j = np.empty(H, int)
-    j[-1] = W - 1 if tail else 2 + S[2:-2].argmin()
-    for y in range(H - 1, 0, -1):
-        j[y - 1] = j[y] + back[y, j[y]]
-    return j
 
 
 def sea():

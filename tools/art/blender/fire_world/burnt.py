@@ -14,7 +14,7 @@ from scipy import ndimage as ni
 import kit as k
 import plan as p
 import relief as r
-from fill import fill
+from fill import fill, seam
 from kit import ss
 from shore import poly, spread
 
@@ -88,18 +88,8 @@ def cuts(a):
 
 def join(A, B):
     """两张一样大的图左右接起来：找一条差得最少的竖缝，缝两边各化开两三个点。"""
-    d = ni.gaussian_filter(((A - B) ** 2).sum(-1), (1, 1))
-    H, W = d.shape
-    S, back = d[0].copy(), np.zeros((H, W), int)
-    for y in range(1, H):
-        q = np.stack([np.r_[1e9, S[:-1]], S, np.r_[S[1:], 1e9]])
-        back[y] = q.argmin(0) - 1
-        S = q.min(0) + d[y]
-    j = np.empty(H, int)
-    j[-1] = 3 + S[3:-3].argmin()
-    for y in range(H - 1, 0, -1):
-        j[y - 1] = j[y] + back[y, j[y]]
-    m = ss(-2.5, 2.5, np.arange(W)[None] - j[:, None])[..., None]
+    j = seam(ni.gaussian_filter(((A - B) ** 2).sum(-1), (1, 1)), edge=3)
+    m = ss(-2.5, 2.5, np.arange(A.shape[1])[None] - j[:, None])[..., None]
     return A * (1 - m) + B * m
 
 

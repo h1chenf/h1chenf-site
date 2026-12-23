@@ -10,7 +10,6 @@ import numpy as np
 import kit as k
 import plan as p
 import relief as r
-import shards as sh
 
 HERO = '/mnt/project-files/art-tools/boss-tailor/绑骨_第1版/hero_poses.npz'
 BOSS = os.environ.get('BOSS_PNG', f'{p.W}/boss_q.png')
@@ -21,14 +20,6 @@ def tri(H, W):
     j, i = np.meshgrid(np.arange(W - 1), np.arange(H - 1))
     a = (i * W + j).ravel()
     return np.vstack([np.stack([a, a + W, a + W + 1], 1), np.stack([a, a + W + 1, a + 1], 1)])
-
-
-def lattice(Z, x, y, uv, ix, iy, wrap_y=False):
-    """高度图按不匀的行列取点 → 低面数网格。Z[行 = x, 列 = y]。"""
-    ys = np.r_[y[iy], y[-1] + y[1] - y[0]] if wrap_y else y[iy]
-    X, Y = np.meshgrid(x[ix], ys, indexing='ij')
-    q = Z[np.ix_(ix, np.r_[iy, 0] if wrap_y else iy)]
-    return np.stack([X, Y, q], -1).reshape(-1, 3), tri(*q.shape), uv(X, Y).reshape(-1, 2)
 
 
 def hero(turn=0.0):
@@ -87,9 +78,9 @@ def road():
         px, py, w, h, slant, low = info[i]          # 都从天边正中量起：右边的样子，左边翻过来
         e = y + c.D
         m = 11. / c.f * g          # 一个像素几米：照它在图上离镜头十来米算
-        k_ = .985 * rng.uniform(1.0, 1.03)          # .985：火槽外沿
+        out = .985 * rng.uniform(1.0, 1.03)          # .985：火槽外沿
         za = .45
-        X0 = k_ * (c.hc - za)          # 贴着火槽那条线、最低那行的点
+        X0 = out * (c.hc - za)          # 贴着火槽那条线、最低那行的点
         q = np.array([(px, py + h), (px + w, py + h), (px + w, py), (px, py)], float)
         x_, z_ = X0 + (q[:, 0] - slant * low) * m, za - (q[:, 1] - low) * m
         l, t, tw, th = at[i]
@@ -126,7 +117,7 @@ def road():
     parts.append(dict(name='主角', mat='主角', V=Vh, F=Fh))
     mats = {'天': dict(shader='sky', tex=dict(tex='天_路.png'), order=-100), '海': dict(shader='ashsea', tex=dict(tex='海_纹.png', his_tex='海_图.png', base_tex='海_底.png'), set=dict(eye=[c.f, c.yh, c.D]), order=-20),
             '倒影': dict(shader='mirror', tex=dict(tex='路_柱.png'), set=dict(sea=s, most=.30, fade=5.), order=-15), '石柱': dict(shader='card', tex=dict(tex='路_柱.png'), order=-14),
-            '路面': dict(shader='road', tex=dict(tex='路_面.png', gain_tex='路_远近.png'), set=dict(reach=[10.5, rd.FAR], path=.019), order=-10), '路沿': dict(shader='road', tex=dict(tex='路_沿.png', gain_tex='沿_远近.png'), set=dict(reach=[10., rd.FAR], kind=1), order=-9), '尖石': dict(shader='road', tex=dict(tex='路_石.png', gain_tex='沿_远近.png'), set=dict(reach=[10., rd.FAR], kind=2), order=-8),
+            '路面': dict(shader='road', tex=dict(tex='路_面.png', gain_tex='路_远近.png'), set=dict(reach=[10.5, rd.FAR], path=.042), order=-10), '路沿': dict(shader='road', tex=dict(tex='路_沿.png', gain_tex='沿_远近.png'), set=dict(reach=[10., rd.FAR], kind=1), order=-9), '尖石': dict(shader='road', tex=dict(tex='路_石.png', gain_tex='沿_远近.png'), set=dict(reach=[10., rd.FAR], kind=2), order=-8),
             '主角': dict(shader='dark')}
     spec = dict(walk=dict(cam='路', x=[-64., 0.], into=True, shade=.55), camera=cam('路'), sky='天_路.png', haze='雾_路.png', materials=mats, put=put, air=dict(air=[9999., 1., 0., 1.], low=[0., 1., 1., 1.], low_col=[0., 0., 0.]))
     write('路', spec, {'路.glb': parts}, ['天_路.png', '雾_路.png', '海_纹.png', '海_图.png', '海_底.png', '路_柱.png', '路_面.png', '路_沿.png', '路_石.png', '路_远近.png', '沿_远近.png'])
@@ -250,7 +241,7 @@ def shore():
         box = so.MIST[n]
         parts.append(card(f'雾_{n}', f'雾_{n}', lambda x, y: e + 0 * x, box, 14))
         put.append(dict(name=f'雾_{n}', always=True))
-        mats[f'雾_{n}'] = dict(shader='card', tex=dict(tex=f'岸_雾_{n}.png', wave_tex='海_路.png'), set=dict(sea=c.sea), order=o)
+        mats[f'雾_{n}'] = dict(shader='card', tex=dict(tex=f'岸_雾_{n}.png', wave_tex='岸_水纹.png'), set=dict(sea=c.sea), order=o)
     # 水面上慢慢升起来的几道光尘
     q = k.rng(8)
     n = 14
@@ -270,7 +261,7 @@ def shore():
         mats['BOSS'] = dict(shader='card', tex=dict(tex='boss.png'), order=20)
         shutil.copy(BOSS, f'{p.W}/出/boss.png')
     spec = dict(walk=dict(cam='岸', x=[3.6, 33.4], pan=[0., 24.], lead=-2.5, shade=.35), camera=cam('岸'), sky='天_岸.png', haze='雾_岸.png', materials=mats, put=put, air=dict(air=[24., 260., .70, .80], low=[0., .9, 14., 8.0], low_col=[.2, .19, .18]))
-    write('岸', spec, {'岸.glb': parts}, ['天_岸.png', '雾_岸.png', '海_路.png', '岸_水深.png', '岸_水纹.png', '岸_色2_近左.png', '岸_色2_中.png'] + [f'岸_色_{n}.png' for n in PART] + [f'岸_山_{n}.png' for n in '近褶远'] + [f'岸_雾_{n}.png' for n in '远近'] + ['boss.png'] * os.path.exists(BOSS))
+    write('岸', spec, {'岸.glb': parts}, ['天_岸.png', '雾_岸.png', '岸_水深.png', '岸_水纹.png', '岸_色2_近左.png', '岸_色2_中.png'] + [f'岸_色_{n}.png' for n in PART] + [f'岸_山_{n}.png' for n in '近褶远'] + [f'岸_雾_{n}.png' for n in '远近'] + ['boss.png'] * os.path.exists(BOSS))
 
 
 def table():

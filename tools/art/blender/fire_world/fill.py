@@ -25,6 +25,23 @@ def _lib():
 P = lambda a: a.ctypes.data_as(ct.c_void_p)
 
 
+def seam(d, head=False, tail=False, edge=2):
+    """d 是两张图叠着的那条差多少：从上到下找差得最少的一条竖缝，返回每行在第几列。head、tail：头、尾要不要收到最右边；edge：尾巴离两边至少几列。"""
+    H, W = d.shape
+    S, back = d[0].copy(), np.zeros((H, W), int)
+    if head:
+        S[:-1] += 1e6
+    for y in range(1, H):
+        q = np.stack([np.r_[1e9, S[:-1]], S, np.r_[S[1:], 1e9]])
+        back[y] = q.argmin(0) - 1
+        S = q.min(0) + d[y]
+    j = np.empty(H, int)
+    j[-1] = W - 1 if tail else edge + S[edge:-edge].argmin()
+    for y in range(H - 1, 0, -1):
+        j[y - 1] = j[y] + back[y, j[y]]
+    return j
+
+
 def half(a, m):
     """缩一半，m 是哪些点算数。"""
     h, w = (s // 2 * 2 for s in m.shape)

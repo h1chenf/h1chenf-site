@@ -20,7 +20,7 @@ void vertex() {
 void fragment() {
 	vec2 u = UV;
 	if (down > 0.0) {
-		float r = texture(wave_tex, wp.xz * vec2(0.05, 0.11) + vec2(TIME * 0.012, 0.0)).b - texture(wave_tex, wp.xz * vec2(0.05, 0.11) + vec2(0.31, TIME * 0.008)).b;
+		float r = texture(wave_tex, wp.xz * vec2(0.05, 0.11) + vec2(TIME * 0.012, 0.0)).r - texture(wave_tex, wp.xz * vec2(0.05, 0.11) + vec2(0.31, TIME * 0.008)).r;
 		u.x += r * 0.012 * smoothstep(0.0, 3.0, down);
 	}
 	vec4 t = texture(tex, u, -0.5);

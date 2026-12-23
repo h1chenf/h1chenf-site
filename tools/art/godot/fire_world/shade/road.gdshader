@@ -22,7 +22,7 @@ void fragment() {
 	vec3 c = lin(s * (1.0 + hot * (beat - 0.42) * 0.6));
 	if (path > 0.0) {
 		float k = dot(t.rgb, vec3(0.33)) / 0.075;
-		c += vec3(1.0, 0.93, 0.85) * path * clamp(k * k, 0.0, 3.0) * exp(-wp.x * wp.x / 2.0 - max(v.z - 11.0, 0.0) / 30.0);
+		c += vec3(1.0, 0.92, 0.82) * path * clamp(0.35 + 0.65 * k * k, 0.0, 2.5) * exp(-wp.x * wp.x / 2.4 - max(v.z - 13.0, 0.0) / 26.0);
 	}
 	ALBEDO = show(c, FRAGCOORD.xy);
 	ALPHA = t.a;

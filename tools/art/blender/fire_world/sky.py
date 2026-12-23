@@ -2,7 +2,7 @@
 顺手出一张很糊的「雾色」：远处的东西淡进它里头。火星一颗颗量出来存成表，进游戏再让它们飘。
 用法：sky.py [路 裂 岸]          存 WORK/天_*.png、雾_*.png、火星.npz"""
 import sys, numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw
 from scipy import ndimage as ni
 import plan as p, kit as k
 from fill import fill
