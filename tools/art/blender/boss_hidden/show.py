@@ -47,7 +47,7 @@ def table(glb):
     """每块壳一格，从它自己的正外面看，写上名字和大小。渲的是单块的 .glb，用它自己那套贴图。"""
     d = os.path.dirname(glb); J = json.load(open(d+'/拼装位置.json'))['部件']; N = [n for n in J if not n.startswith('缝线_') and n not in ('黑影身子', '战裤')]; bpy, sc, obs = open_glb([f'{d}/单片/{J[n]["部位"]}/{n}.glb' for n in N]); O = dict(zip(N, obs)); ao_nodes(bpy, .5); setup(sc, max(16, SPP//2))
     for n, o in O.items(): o.location = J[n]['位置_米']
-    bpy.context.view_layer.update(); cell = 260; cols = 10; rows = math.ceil(len(N)/cols); im = np.full((rows*(cell+46)+70, cols*cell, 3), 222, np.uint8); tx = [(24, 38, f'{len(N)} 块壳，每块都是单独的模型', 32, (70, 68, 66), False)]
+    bpy.context.view_layer.update(); cell = 260; cols = 10; rows = math.ceil(len(N)/cols); im = np.full((rows*(cell+46)+70, cols*cell, 3), 222, np.uint8); tx = [(24, 38, f"{sum('内火' not in n for n in N)} 块壳，每块都是单独的模型"+('（另有左臂、右肘里两截透光的芯子）' if any('内火' in n for n in N) else ''), 32, (70, 68, 66), False)]
     for o in obs: o.hide_render = True
     for i, n in enumerate(N):
         o = O[n]; o.hide_render = False; me = o.data; c = np.empty(len(me.polygons)*3); a = np.empty(len(me.polygons)); nn = np.empty(len(me.polygons)*3); me.polygons.foreach_get('normal', nn); me.polygons.foreach_get('area', a); me.polygons.foreach_get('center', c); d = (nn.reshape(-1, 3)*a[:, None]).sum(0); p = o.location; d2 = np.array([p.x, p.y+6*M]); yaw = math.degrees(math.atan2(p.x, -(p.y+8*M))) if '缠壳' not in n or '脚背' in n else (25 if p.x > 0 else -25)

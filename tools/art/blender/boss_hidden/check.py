@@ -1,6 +1,7 @@
 """成品自检：把导出的 .glb 读回来查。
   python check.py 输出目录
-查四样：里外朝反的面和看穿的洞、每块壳是不是封口的实心件、贴图和大小、单块照 拼装位置.json 摆回去和整身差多少。"""
+查四样：里外朝反的面和看穿的洞、每块壳是不是封口的实心件、贴图和大小、单块照 拼装位置.json 摆回去和整身差多少。
+名字带「内火」的两截芯子是套在黑胳膊外面、两头敞着的管子，不查封没封口。"""
 import sys, os, json, struct, glob, io, numpy as np
 from ao import embree
 CT = {5121: np.uint8, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}; NC = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4}
@@ -36,8 +37,8 @@ def main():
         n = os.path.basename(fn)[:-4]; w, im, _ = read(fn); v, nn, u, f = next(iter(w.values())); b, h, _ = outside(v, f); op, line, vol = closed(v, f); a = v[f]; g = np.cross(a[:, 1]-a[:, 0], a[:, 2]-a[:, 0]); flip = ((g*nn[f].mean(1)).sum(1) < 0).mean(); sz = max(max(s) for s in im.values()); tot += os.path.getsize(fn); e = ''
         if n in J:
             q = W[n][0]; m = v+np.array(J[n]['位置_米']); from_ = np.sort(m, 0); d = np.abs(np.stack([m.min(0)-q.min(0), m.max(0)-q.max(0)])).max(); mx = max(mx, d); e = f'摆回去差 {d*1000:.2f} 毫米'
-        rows.append((n, len(f), b, op, vol, flip, sz)); note = [t for t, c in (('看得到背面 %.2f%%' % (b*100), b > .004), (f'开口边 {op}', op > 3), ('体积是负的', vol < 0), ('贴图太大', sz > 2048), ('法线和面反 %.2f%%' % (flip*100), flip > .025), (e, e and d > .0005)) if c]
+        rows.append((n, len(f), b, op, vol, flip, sz)); core = '内火' in n; note = [t for t, c in (('看得到背面 %.2f%%' % (b*100), b > .004 and not core), (f'开口边 {op}', op > 3 and not core), ('体积是负的', vol < 0), ('贴图太大', sz > 2048), ('法线和面反 %.2f%%' % (flip*100), flip > .025), (e, e and d > .0005)) if c]
         if note: bad.append(n+'：'+'，'.join(note))
-    if rows: R = np.array([r[1:] for r in rows], float); print(f'单块：{len(rows)} 个 .glb，共 {tot/1e6:.0f} MB；三角面 {int(R[:, 0].min())} 到 {int(R[:, 0].max())}；除线头外的开口边合计 {int(R[:, 2].sum())}；背面最多 {R[:, 1].max():.3%}；摆回去最多差 {mx*1000:.2f} 毫米')
+    if rows: R = np.array([r[1:] for r in rows], float); sh = np.array(['内火' not in r[0] for r in rows]); print(f'单块：{len(rows)} 个 .glb，共 {tot/1e6:.0f} MB；三角面 {int(R[:, 0].min())} 到 {int(R[:, 0].max())}；除线头和芯子外的开口边合计 {int(R[sh, 2].sum())}；背面最多 {R[sh, 1].max():.3%}；摆回去最多差 {mx*1000:.2f} 毫米')
     print('没有问题' if not bad else '要看的：\n  '+'\n  '.join(bad))
 if __name__ == '__main__': main()

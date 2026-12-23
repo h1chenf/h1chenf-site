@@ -56,6 +56,7 @@ def pack(src, out, side):
     """一个文件：开头一段说明（JSON），后面接顶点、面、动作。整个压过再存成文本。"""
     from bind import parts
     from fire import FPS, GROUP, RISE, SEG, COL, FINE, spots
+    from flame import RAMP
     from rig import Rig, DATA
     from show import FLY
     from export import GLOW, M
@@ -66,7 +67,7 @@ def pack(src, out, side):
         assert len(k) < 65536 and np.abs(A[0][k]).max() < SPAN; R.append(dict(id=f'p{i}', name=n, part='缝线' if n.startswith('缝线_') else p['部位'], size=p['大小_米'], tris=len(F), v=[vn, len(k)], f=[fn, 3*len(F)], tex=('body', 'sword', 'ring')[q], fly=[round(x*M, 4), round(z*M, 4), round(-y*M, 4)])); vn += len(k); fn += 3*len(F)
     C = clips(r); D = [np.concatenate(s).tobytes() for s in streams]+[c[4].tobytes() for c in C]; at = []
     for d in D: buf += b'\0'*(-len(buf) % 4); at.append(len(buf)); buf += d
-    o = spots(r); o['p'], o['n'] = o['p'][:, AX], o['n'][:, AX]; fire = dict(fps=FPS, rise=RISE, seg=SEG, col=COL, fine=FINE, groups=GROUP, **{k: np.round(v, 5).tolist() for k, v in o.items()})
+    o = spots(r); o['p'], o['n'] = o['p'][:, AX], o['n'][:, AX]; fire = dict(fps=FPS, rise=RISE, seg=SEG, col=COL, fine=FINE, groups=GROUP, ramp=RAMP.tolist(), **{k: np.round(v, 5).tolist() for k, v in o.items()})
     head = dict(span=SPAN, reach=REACH, at=at, verts=vn, idx=fn, rest=np.round(r.rh[:, AX], 5).tolist(), ring=r.i['ring'], hips=r.i['hips'], glow={'body': GLOW['整身'], 'sword': GLOW['剑'], 'ring': GLOW['线环']}, parts=R, clips=[dict(id=m, name=zh, n=n, turn=t) for m, zh, n, t, _ in C], fire=fire); S = []
     for k, n in enumerate(('肩弧碎壳', '胸甲碎壳', '锐片碎壳')): f = f'shard{k+1}.txt'; shrink(f'{src}/单片/碎壳/{n}.glb', f'{out}/{f}', 1024); S.append(dict(file=f, name=n))
     head['shards'] = S; h = json.dumps(head, ensure_ascii=False, separators=(',', ':')).encode(); h += b' '*(-len(h) % 4); open(out+'/body.txt', 'wb').write(base64.b64encode(gzip.compress(struct.pack('<I', len(h))+h+bytes(buf), 9))); K = os.path.dirname(DATA)+'/'

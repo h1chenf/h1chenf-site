@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>隐藏 BOSS 模型</title>
-<meta name="claude:search" content="可以转着看的三维角色：一个披着白瓷碎壳的人，壳上全是裂纹和黑线缝的针脚，左臂烧着白火，手里一把发光的剑，背后悬着一圈银线。能看他站着、出五套招，能把 49 块壳拆开，点一块看名字、大小和面数。">
+<meta name="claude:search" content="可以转着看的三维角色：一个披着白瓷碎壳的人，壳上全是裂纹和黑线缝的针脚，左臂烧着白火，手里一把发光的剑，背后悬着一圈银线。能看他站着、出五套招，能把 51 块壳拆开，点一块看名字、大小和面数。">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 /* 底色取偏暗的灰：白瓷是亮的，黑影是黑的，火在上面看得出一层一层 */
@@ -89,7 +89,6 @@ async function picture(url, color, set) {
 }
 
 // ---- 火：算法和 fire.py 一样。每一簇是一条面朝镜头的软带子，根绑在骨头上，往上的每一截留在根刚才待过的地方 ----
-const RAMP = [[0, 0, 0, 0], [.1, .1, .076, .064], [.3, .36, .295, .25], [.55, .74, .65, .55], [.8, 1, .94, .83], [1, 1.25, 1.22, 1.12]];
 class Fire {
   constructor(o, map) {
     this.o = o; const n = this.n = o.H.length, S = this.S = o.seg+1, C = this.C = o.col+1, sp = this.sparks = 34, nv = this.nv = n*S*C;
@@ -101,7 +100,7 @@ class Fire {
     for (let k = 0; k < sp; k++) { const i = nv+k*4; ix.push(i, i+1, i+2, i, i+2, i+3); }
     const g = this.geo = new THREE.BufferGeometry(); g.setIndex(ix); g.setAttribute('cell', new THREE.BufferAttribute(cell, 2));
     for (const [nm, w] of [['position', 3], ['heat', 2]]) g.setAttribute(nm, new THREE.BufferAttribute(new Float32Array((nv+sp*4)*w), w).setUsage(THREE.DynamicDrawUsage));
-    const v3 = c => `vec3(${c.slice(1).map(x => x.toFixed(3)).join()})`, ramp = RAMP.slice(1).map((c, i) => `c = mix(c, ${v3(c)}, clamp((h-${RAMP[i][0].toFixed(3)})/${(c[0]-RAMP[i][0]).toFixed(3)}, 0., 1.));`).join(' ');
+    const v3 = c => `vec3(${c.slice(1).map(x => x.toFixed(3)).join()})`, ramp = o.ramp.slice(1).map((c, i) => `c = mix(c, ${v3(c)}, clamp((h-${o.ramp[i][0].toFixed(3)})/${(c[0]-o.ramp[i][0]).toFixed(3)}, 0., 1.));`).join(' ');
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
       uniforms: {map: {value: map}}, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
       vertexShader: 'attribute vec2 cell, heat; varying vec2 c, h; void main() { c = cell; h = heat; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); }',
@@ -138,13 +137,13 @@ class Fire {
   update(eye) {
     const {o, n, S, C, nor, geo, t} = this, V = geo.attributes.position.array, G = geo.attributes.heat.array, F = o.fine, c = new Float32Array((F+1)*3), l = new Float32Array(F+1), s = new Float32Array(S*3), a = new Float32Array(S*3), q = [0, 0, 0], soft = (x, m) => { for (let r = 0; r < m; r++) { let p0 = x[0], p1 = x[1], p2 = x[2]; for (let i = 1; i < S-1; i++) for (let j = 0; j < 3; j++) { const z = x[i*3+j], pv = j ? (j > 1 ? p2 : p1) : p0; x[i*3+j] = z*.5+.25*(pv+x[i*3+3+j]); if (j === 0) p0 = z; else if (j === 1) p1 = z; else p2 = z; } } };
     for (let k = 0; k < n; k++) {
-      const w = this.power[o.g[k]], H = o.H[k]*Math.sqrt(clamp(w, 1e-4, 4)), T = o.rise/this.rate[k]*60, off = k*S*C;
+      const w = this.power[o.g[k]], H = o.H[k]*Math.sqrt(clamp(w, 1e-4, 4)), T = o.rise*o.life[k]/this.rate[k]*60, off = k*S*C;
       if (w < .02) { for (let i = 0; i < S*C; i++) G[(off+i)*2+1] = 0; V.fill(0, off*3, (off+S*C)*3); continue; }
       for (let j = 0; j <= F; j++) {
         const x = j/F, up = (2.4**x-1)/1.4, out = H*o.out[k]*(1-Math.exp(-4*up)); this.past(k, x*T, q); for (let i = 0; i < 3; i++) c[j*3+i] = q[i]+nor[k*3+i]*out; c[j*3+1] += H*(up-.03);
         l[j] = j ? l[j-1]+Math.hypot(c[j*3]-c[j*3-3], c[j*3+1]-c[j*3-2], c[j*3+2]-c[j*3-1]) : 0;
       }
-      const end = Math.min(l[F], 2.2*H+.16), b = H/Math.max(end, H), ph = o.ph[k]*7.7;      // b：1 是站着不动，越小甩得越长
+      const end = Math.min(l[F], (2.2*H+.16)*o.life[k]), b = H/Math.max(end, H), ph = o.ph[k]*7.7;      // b：1 是站着不动，越小甩得越长
       for (let i = 0, j = 0; i < S; i++) { const g = end*i/(S-1); while (j < F-1 && l[j+1] < g) j++; const f = clamp((g-l[j])/Math.max(l[j+1]-l[j], 1e-9), 0, 1); for (let z = 0; z < 3; z++) s[i*3+z] = c[j*3+z]*(1-f)+c[j*3+3+z]*f; }
       soft(s, 3);
       for (let i = 0; i < S; i++) { const v = i/(S-1), m = H*b*.045*v**1.4; s[i*3+2] += wob(ph+t*2.3-v*2.6)*m; s[i*3] += wob(ph*1.7+t*2-v*2.3)*m; }
@@ -152,7 +151,7 @@ class Fire {
         const i0 = Math.max(i-1, 0)*3, i1 = Math.min(i+1, S-1)*3, x = s[i1]-s[i0], y = s[i1+1]-s[i0+1], z = s[i1+2]-s[i0+2], u = eye.x-s[i*3], v = eye.y-s[i*3+1], w = eye.z-s[i*3+2]; let A = y*w-z*v, B = z*u-x*w, D = x*v-y*u, r = 1/(Math.hypot(A, B, D)+1e-9);
         if (i && A*a[i*3-3]+B*a[i*3-2]+D*a[i*3-1] < 0) r = -r; a[i*3] = A*r; a[i*3+1] = B*r; a[i*3+2] = D*r;      // 带子扭过去的地方不许翻面
       }
-      soft(a, 2); const W = .5*H*b**.3*(o.g[k] === 3 ? 1+1.5*(1-b) : 1)*o.flip[k], fr = (t*this.rate[k]+o.ph[k]) % 32+o.set[k]*32, g = o.gain[k]*Math.min(w, 1.6)**.7*b**.15;
+      soft(a, 2); const W = .5*H*b**.3*(1+(o.g[k] === 3 ? 3.4 : 2.2)*(1-b))*o.flip[k], fr = (t*this.rate[k]+o.ph[k]) % 32+o.set[k]*32, g = o.gain[k]*Math.min(w, 1.6)**.7*b**.15;
       for (let i = 0; i < S; i++) for (let j = 0; j < C; j++) { const e = off+i*C+j, u = W*(j/(C-1)-.5); V[e*3] = s[i*3]+a[i*3]*u; V[e*3+1] = s[i*3+1]+a[i*3+1]*u; V[e*3+2] = s[i*3+2]+a[i*3+2]*u; G[e*2] = fr; G[e*2+1] = g; }
     }
     // 火星：从火根上蹦出来，飘着往上，越来越暗
