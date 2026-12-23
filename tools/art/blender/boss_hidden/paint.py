@@ -20,7 +20,7 @@ def patch_planes(d):
     M, t, org = d['mesh'], d['tpu'], d['org']; sd = d['sd']; y, x = np.nonzero(sd > -1.6); y0, y1, x0, x1 = max(y.min()-2, 0), y.max()+3, max(x.min()-2, 0), x.max()+3; c = (slice(y0, y1), slice(x0, x1)); P0 = d['P0'][c]; N0 = d['N0'][c].astype(np.float32); H = d['H'][c]; vp, F, part = M['vpart'], M['F'], M['part']; out = []
     def sub(k, tp, o): i = np.nonzero(vp == k)[0]; r = np.full(len(vp), -1); r[i] = np.arange(len(i)); uv = (M['UV'][i]-o)*tp-.5; return dict(V=M['V'][i], N=M['N'][i], F=r[F[part == k]], uv=uv.astype(np.float32))
     o0 = org+np.array([x0, y0])/t; tags = {k: v[c] for k, v in d['tags'].items()}
-    A = dict(kind='out', tpu=t, P=P0, N0=N0, H=H, D=d['D'][c], sd=sd[c], ok=sd[c] > -1.6, tags=tags, org=o0); out.append((A, sub(0, t, o0)))
+    A = dict(kind='out', tpu=t, P=P0, N0=N0, H=H, D=d['D'][c], sd=sd[c], ok=sd[c] > -1.6, tags=tags, org=o0, **({k: d[k][c].astype(np.float32) for k in ('Q0', 'M0')} if 'Q0' in d else {})); out.append((A, sub(0, t, o0)))
     q = 2; tk = d['t'][c].astype(np.float32); Hs = cv2.GaussianBlur(H, (0, 0), 2.2*t); Pin = P0+(np.minimum(Hs, H+.4*tk)-tk)[..., None]*N0; h2, w2 = (P0.shape[0]+q-1)//q, (P0.shape[1]+q-1)//q; rs = lambda I: cv2.resize(I[:h2*q, :w2*q], (w2, h2), interpolation=cv2.INTER_AREA)
     B = dict(kind='in', tpu=t/q, P=rs(Pin), N0=-rs(N0), sd=rs(sd[c]), ok=rs(sd[c]) > -1.6, org=o0); out.append((B, sub(1, t/q, o0)))
     m = sub(2, 1., np.zeros(2)); U = (m['uv']+.5); K = 26; tp = 6.
@@ -49,8 +49,8 @@ def solid_planes(d, tpu=(6., 3., 5.)):
     return out
 # ---------- 三视图上的裂纹 ----------
 CLOTH = {'围领': .40, '兜帽后垂': .42, '斜襟': .72}      # 垂着的布褶：图上那些黑多半是褶子的影，不是裂纹，取浅一点（披风上半截也是）
-def imgcracks(P, N, name, group, seed):
-    """看得见的那几面，把图上的裂纹、崩口搬过来。返回 裂纹强度、到裂边距离、强弱、覆盖率。"""
+def imgcracks(P, N, name, group, seed, old=None):
+    """看得见的那几面，把图上的裂纹、崩口搬过来。old：放长过的片在三视图上原来的位置和朝向。返回 裂纹强度、到裂边距离、强弱、覆盖率。"""
     Z, names = scene.depth(); C = scene.crackfield(); n = len(P); I = np.zeros(n, np.float32); D = np.full(n, 60., np.float32); S = np.zeros(n, np.float32); cov = np.zeros(n, np.float32); jx, jy = (.12*fbm3(P, 1.3, seed+k, 2, .6)+.24*fbm3(P, 7., seed+k+2, 2, .5) for k in (11, 12))
     views = ['front', 'side', 'back']+(['right'] if ('臂' not in group or '手' in name) else [])
     if group.endswith('臂') and '右' in group: views = [v for v in views if v != 'side']
@@ -58,9 +58,10 @@ def imgcracks(P, N, name, group, seed):
     thin = CLOTH.get(name, 1.); dim = 1.
     if '披风' in name: thin = .35+.65*ss(P[:, 2], 410, 290)
     if '披风' in name or name in CLOTH: dim = .45+.55*thin
-    G = []; best = np.zeros(n, np.float32); wob = .07*fbm3(P, 13., 5, 2); P0 = unsweep(P).astype(np.float32) if '披风' in name else P      # 披风比三视图上放宽了，找图上的裂纹要用原来的位置
+    G = []; best = np.zeros(n, np.float32); wob = .07*fbm3(P, 13., 5, 2); P0, N0 = old if old else (unsweep(P).astype(np.float32) if '披风' in name else P, N)      # 披风、长衣下摆比三视图上放宽放长了，找图上的裂纹要用原来的位置
     for v in views:
-        src = 'side' if v == 'right' else v; x0, y0, x1, y1 = scene.BOX[v]; x, y, dp = ref.project(P0, v); f = N@ref.viewdir(v).astype(np.float32)
+        src = 'side' if v == 'right' else v; x0, y0, x1, y1 = scene.BOX[v]; x, y, dp = ref.project(P0, v); f = N0@ref.viewdir(v).astype(np.float32)
+        if v == 'front' and name.endswith('内襟'): f = np.where(scene.in_open(x, y), 0, f)      # 图上这儿是腿，不是衣服
         if f.max() <= .30: continue
         z = Z[v][0]; rad = 13 if v in ('side', 'right') else 5; zmin = cv2.erode(np.where(np.isfinite(z), z, 1e4).astype(np.float32), np.ones((rad, rad), np.uint8)); zz = raster.sample(zmin, (x-x0)*scene.K-.5, (y-y0)*scene.K-.5); slope = np.sqrt(np.clip(1/np.maximum(f, .25)**2-1, 0, 9)); vis = ss(f, .30, .52)*ss(zz-dp, -(1.6+slope*rad/scene.K*.75)-1.2, -(1.6+slope*rad/scene.K*.75))
         if vis.max() <= 0: continue
@@ -73,7 +74,7 @@ def imgcracks(P, N, name, group, seed):
 # ---------- 料子 ----------
 def ceramic(P, N, sd, name, group, seed, opt):
     """素白瓷：返回 底色、粗糙、裂纹遮罩、起伏（单位）。"""
-    n = len(P); I3, D3, S3, cov = imgcracks(P, N, name, group, seed) if opt.get('img', True) else (np.zeros(n, np.float32), np.full(n, 60., np.float32), np.zeros(n, np.float32), np.zeros(n, np.float32)); ds = opt.get('dens', 1.)
+    n = len(P); I3, D3, S3, cov = imgcracks(P, N, name, group, seed, opt.get('old')) if opt.get('img', True) else (np.zeros(n, np.float32), np.full(n, 60., np.float32), np.zeros(n, np.float32), np.zeros(n, np.float32)); ds = opt.get('dens', 1.)
     P2 = P+.19*np.stack([fbm3(P, 1.7, seed+60+k, 2, .5) for k in range(3)], 1); d2, c2, e2 = cells3(P2, 17.*opt.get('big', 1.), seed, warp=2.6, wsize=11.); amt = ds*mix(np.full(n, .74, np.float32), np.full(n, .07, np.float32), cov); r2 = (e2*7.31) % 1; k2 = ss(e2, amt+.02, amt-.02); w2 = (.08+opt.get('wide', 0.)+.42*r2**3)*(1+.7*fbm3(P, 4., seed+21, 3)); I2 = ss(d2, w2/2+.10, w2/2-.10)*k2*(.45+.55*r2)*(.55+.45*ss(fbm3(P, 8., seed+35, 2), -.8, .3)); near2 = np.exp(-d2/1.7)*k2
     d1, c1, e1 = cells3(P, 3.7, seed+1, warp=.42, wsize=2.8); ar = ss(fbm3(P, 34., seed+22, 3), -.75, .55); I1 = ss(d1, .20, .04)*(.16+.84*ss(e1, .20, .80))*(.40+.60*ar); d15, _, e15 = cells3(P2, 8.2, seed+2, warp=1.0, wsize=6.); k15 = ss(e15, .62, .58)*(.40+.60*ar); I15 = ss(d15, .17, .04)*k15*(.35+.65*((e15*5.7) % 1))
     cc, cr, _ = cells3(P, 2.3, seed+3, warp=.5, wsize=2.); chip = ss(.95*cr**2.5*ss(S3, .45, .95)*ss(fbm3(P, 5., seed+36, 2), -.35, .5)*ss(cov, .5, .95)-D3, 0, .16)
@@ -98,7 +99,7 @@ def wrapped(P, I, E, G, c1, c2, u, v, seed, base=.88, edge=None, deep=1.):
     per = 9+11*q(4); g = u/per+7*q(3)+.10*fbm(f(E*.9), f(I*3.3), .5, seed+8, 3); j = np.round(g); hh = (j*.7548776662+I*.5698402910+.1) % 1; w2 = .05+.22*f((hh*53.3) % 1)**2; I2 = f(ss(np.abs(g-j)*per, w2+.10, w2-.06)*(hh < .16)*(((I*.7071+j*.33) % 1) < .75))*(1. if edge is None else ~edge)
     low = np.clip((E+.15)/1.15, 0, 1); alb = alb*((1-.30*low**1.5)*(1-.45*np.abs(E)**6)*(1-.40*c2))[:, None]; dirt = np.clip(.05+.26*c2+.35*ss(fbm3(P, 14., seed+5, 3), -.1, 1.)+.22*ss(P[:, 2], 90, 10), 0, .9); alb = alb*mix(np.ones((1, 3), np.float32), np.array([[.58, .54, .495]], np.float32), dirt)
     alb = mix(alb, alb*.45, .6*I1); alb = mix(alb, INK*1.7, .90*G); alb = mix(alb, INK*1.6, .85*I2); alb = mix(alb, INK*1.5, .95*ss(c1, .02, .80)); h = .05*fib-.05*I1-.22*I2; return alb, np.clip(.70+.15*c1+.1*dirt, 0, 1), np.maximum.reduce([c1*.8, .5*G, .7*I2]), h
-SOFT = {'兜帽左': .52, '兜帽右': .52, '围领': .52, '斜襟': .42, '兜帽后垂': .42, '面罩': .35, '披风左': .55, '披风右': .55, **{k: .34 for k in ('右前摆', '左前摆', '右内襟', '左内襟', '左侧摆', '右侧摆', '后摆左', '后摆右', '右胸甲', '左胸甲')}, **{k: .30 for k in ('右护肩', '右护肩下片', '左护肩前', '左护肩后', '左肘甲', '左前臂甲上片', '左前臂甲下片', '左上臂甲', '左上臂叠片')}}      # 断边靠外面那一截还带着釉，是白的；占多宽
+SOFT = {'兜帽左': .52, '兜帽右': .52, '围领': .52, '斜襟': .42, '兜帽后垂': .42, '面罩': .35, '披风左': .55, '披风右': .55, **{k: .34 for k in ('右前摆', '左前摆', '右内襟', '左内襟', '右里衬', '左里衬', '左侧摆', '右侧摆', '后摆左', '后摆右', '右胸甲', '左胸甲')}, **{k: .30 for k in ('右护肩', '右护肩下片', '左护肩前', '左护肩后', '左肘甲', '左前臂甲上片', '左前臂甲下片', '左上臂甲', '左上臂叠片')}}      # 断边靠外面那一截还带着釉，是白的；占多宽
 def rock(P, k, seed, rim=True):
     """断口：炭灰的胎，一面一面的碎茬；k=0 靠外面的釉边，1 靠内侧。"""
     d, c, e = cells3(P, 3.1, seed+7, warp=.7, wsize=2.4); d0, c0, _ = cells3(P, 1.25, seed+8, warp=.3, wsize=1.5); g = .5+.5*fbm3(P, 7., seed+9, 3); alb = ROCK*(.45+1.0*c+.45*c0+.35*g)[:, None]; crumb = ss(c0, .90, .97)*ss(c, .45, .8); alb = mix(alb, CLAY*.26, .40*crumb); alb = alb*(1-.55*ss(d, .30, .05))[:, None]; h = .55*(c-.5)+.22*(c0-.5)-.30*ss(d, .35, .05)
@@ -154,15 +155,19 @@ def shade(A, d, outer=None):
         if sub == 'boot': opt = dict(dens=.85, big=.75, dirt=1.9, wide=.10)
         if '披风' in name: opt = dict(dens=.42, dirt=.9, fine=.62)
         if name == '兜帽后垂': opt = dict(dens=.55)
+        if name.endswith('里衬'): opt = dict(img=False, dens=1.05, dirt=1.7, wide=.14)
+        if name.endswith('内襟'): opt = dict(dens=1., wide=.20*ss(P[:, 2], 310, 190))      # 下半截图上没有裂纹可抄，自己裂得明显一点
+        if 'Q0' in A: opt['old'] = ((A['Q0']+A['H'][..., None]*A['M0'])[ok].astype(np.float32), A['M0'][ok])
         band = (d.get('fn') or {}).get('band'); J = (d.get('fn') or {}).get('joints')
         if band is not None:
             from blob import foot_local
             f, w, z = foot_local(P.astype(float), d['right']); U, W = 26*np.arctan2(w, z-8), np.degrees(np.arctan2(f-8, 85-z)); X, Y = (U-band['u0'])*band['tpu']-.5, (W-band['v0'])*band['tpu']-.5; H = band['H'].astype(np.float32); c1, c2 = (raster.sample(c, X, Y) for c in wraps.hollow(H, band['tpu'], 1.15)); xi, yi = np.clip(np.round(X).astype(int), 0, H.shape[1]-1), np.clip(np.round(Y).astype(int), 0, H.shape[0]-1); alb, rg, ck, h = wrapped(P, band['I'][yi, xi].astype(np.int32), band['E'][yi, xi].astype(np.float32), raster.sample(band['G'].astype(np.float32), X, Y), c1, c2, U.astype(np.float32), W.astype(np.float32), seed, 1.0, seams(band['I'])[yi, xi]); h = h+raster.sample(H-band['lo'].astype(np.float32), X, Y)*.9
         else:
-            alb, rg, ck, h = ceramic(P, N, sd, name, group, seed, opt)
+            alb, rg, ck, h = ceramic(P*np.array([1., 1., .5], np.float32) if name.endswith('里衬') else P, N, sd, name, group, seed, opt)
             if sub == 'boot':      # 鞋帮挨着底的一圈磕出来的小豁口，缝里一道黑
                 import blob
                 f = blob.foot_local(P.astype(float), d['right'])[0]; up = P[:, 2]-blob.sole_top(f).astype(np.float32); dn, _, en = cells3(P*np.array([1., 1., .10], np.float32), 7., seed+95, warp=.6, wsize=3.); wn, tall = .08+.80*en**1.6, .4+5.2*((en*7.7) % 1)**1.3; wn = wn*np.clip(1.15-.75*np.maximum(up, 0)/tall, .2, 1.2); nk = ss(dn, wn+.16, wn-.12)*ss(up, tall, tall*.72); ln = ss(up, -.25+.40*fbm3(P, 3., seed+97, 3), -.75); alb = alb*(1-.34*np.exp(-np.maximum(up, 0)/2.6))[:, None]; k = np.maximum(.95*nk, .93*ln); alb = mix(alb, INK*1.5, k); h = h-.30*nk; ck = np.maximum(ck, .6*nk)
+            if name.endswith('里衬'): z = P[:, 2]; k = (.40+.16*ss(z, 60, 260)+.10*fbm3(P*np.array([1, 1, .5], np.float32), 22., seed+90, 3)).clip(0, .75); alb = alb*(1-k)[:, None]*np.array([1.01, 1., .975], np.float32)      # 压在两层底下，常年照不着，灰一截
             if name in ('后摆左', '后摆右'):      # 披风开衩底下这一条，烟灰都从衩里钻进来：上头黑，往下淡
                 z = P[:, 2]; hw = np.interp(z, [40, 60, 200, 300, 340, 380], [24, 21, 16, 10, 8, 3]); nz = fbm3(P*np.array([1, 1, .45], np.float32), 16., seed+90, 3); q = ss(np.abs(P[:, 0]-.3)-hw+4.*nz, 13., -1.)*ss(z, 58, 150)*(.80+.17*ss(z, 150, 330)+.10*nz); q = np.clip(q, 0, .97); alb = alb*(1-q)[:, None]; rg = np.clip(rg+.2*q, 0, 1)
             if J is not None:      # 手指上一圈圈的缠痕，指根一道断纹

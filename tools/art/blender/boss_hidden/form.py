@@ -32,6 +32,57 @@ def coat_grid(s0, s1, y0, y1, off=0., nj=None, dy=6.):
         t = np.linspace(s0, s1, 200); o = off(t, v) if callable(off) else off; P = coat(t, v, o); l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; u = np.interp(np.linspace(0, l[-1], nj), l, t); G[i] = coat(u, v, off(u, v) if callable(off) else off)
     return G
 
+# ---------- 长衣下半截照成图放长：一直拖到地上，底边往外铺开，竖着一道道深褶。三视图上那件短，腿露着 ----------
+# 三视图上的行号 y：离地多高 右半宽 左半宽 前 后（方度照 COAT）
+ROBE = [(320, 418, 74, 77, -60, 37), (357, 379, 82, 86, -63.5, 45), (400, 330, 94, 96, -67.5, 53), (450, 272, 107, 108.5, -71.5, 63), (500, 213, 120.5, 121, -73, 72), (550, 155, 134, 133, -73, 80), (600, 96, 147, 145.5, -75, 87), (640, 49.5, 160, 157.5, -83, 93), (660, 27.5, 171, 168, -91, 97), (680, 13.5, 186, 182.5, -104, 104.5), (690, 9.3, 195, 191.5, -112, 109.5), (700, 6.9, 204.7, 201, -121, 115), (710, 5.6, 214.5, 211, -130.5, 121), (726, 5., 230.5, 226.5, -145.5, 130)]
+FOLD = [(.074, 340, 1.0, 9.), (.128, 455, .8, 12.), (.176, 560, .55, 8.), (.232, 400, 1.15, 13.), (.292, 520, .7, 10.), (.338, 610, .5, 8.), (.388, 380, 1.1, 12.), (.447, 500, .8, 10.), (.500, 420, .9, 11.), (.561, 540, .7, 9.), (.604, 390, 1.05, 13.), (.668, 590, .55, 8.), (.722, 470, .8, 10.), (.763, 400, 1.1, 13.), (.832, 530, .65, 9.), (.871, 450, .9, 12.), (.924, 340, 1.0, 9.)]      # 褶沟：在绕身一圈的哪儿 s、从多高起、多深、半宽。疏密深浅都不匀，不是百褶裙
+def robe_fold(s, y):
+    """竖着的深褶：一道道尖沟，沟两边鼓起来，越往下越深，摊到地上又浅一半。沟会歪一点。"""
+    O = 1.8*np.sin(2*np.pi*(5*s+.17))+1.3*np.sin(2*np.pi*(8*s+.61)); O = O*np.interp(y, [380, 560, 690], [0, .7, 1.4]); C = np.interp(y, [320, 490, 640, 726], [430, 640, 800, 1080])
+    for a, y0, d, w in FOLD: g = np.clip((y-y0)/190, 0, 1); g = g*g*(3-2*g); q = np.abs((s-a-.006*np.sin(y*.017+40*a)+.5) % 1.-.5)*C/w; O = O-9.5*d*g*(np.exp(-q**1.35)-.42*np.exp(-((q-1.9)/1.15)**2))
+    return O*np.interp(y, [640, 690, 726], [1, .75, .4])
+def robe_spread(s): return .075*np.sin(2*np.pi*(4*s+.33))+.06*np.sin(2*np.pi*(9*s+.08))+.03*np.sin(2*np.pi*(17*s+.5))      # 底边铺在地上，有的地方淌得远，有的近
+def robe_grid(s0, s1, y0, y1, off=0., dy=7., nj=None):
+    """拖地那件的网格，每排按弧长匀开。返回 (放长以后的, 三视图上原来的)。"""
+    ni = max(4, int((y1-y0)/dy)+1); nj = nj or max(12, int((s1-s0)*150)); G, O = np.empty((ni, nj, 3)), np.empty((ni, nj, 3)); f = off if callable(off) else lambda s, y: off
+    for i, v in enumerate(np.linspace(y0, y1, ni)): t = np.linspace(s0, s1, 400); l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(robe(t, v, f(t, v)), axis=0), axis=1))]; u = np.interp(np.linspace(0, l[-1], nj), l, t); G[i], O[i] = robe(u, v, f(u, v)), coat(u, v, f(u, v))
+    return G, O
+_RB = {}
+def _robe0(s, y):
+    K = key([(a, *r) for a, _, *r in ROBE], y); C = key(COAT, y); R, L, f, b = np.moveaxis(K, -1, 0); nf, nb_ = C[..., 4], C[..., 5]; a = 2*np.pi*s; sx, cy = np.sin(a), -np.cos(a); n = nf+(nb_-nf)*(.5+.5*cy); X = np.where(sx < 0, R, L)*np.sign(sx)*np.abs(sx)**(2/n); Y = (f+b)/2+(b-f)/2*np.sign(cy)*np.abs(cy)**(2/n); k = 1+robe_spread(s)*np.clip((y-630)/70, 0, 1)**1.5; return np.stack([X*k, (f+b)/2+(Y-(f+b)/2)*k, key([r[:2] for r in ROBE], y)], -1)
+def robe(s, y, off=0.):
+    """拖地的那件：s、y、off 和 coat 一个意思，y 还是三视图上的行号，所以描好的缝和边都照用。320 往上和 coat 一样。"""
+    s, y, off = np.broadcast_arrays(np.asarray(s, float), np.asarray(y, float), np.asarray(off, float)); C = coat(s, y, off); w = np.clip((y-300)/45, 0, 1); w = w*w*(3-2*w)
+    if not w.any(): return C
+    yy = np.maximum(y, 320.); P = _robe0(s, yy); u = _robe0(s+.0015, yy)-_robe0(s-.0015, yy); v = _robe0(s, np.minimum(yy+1., 726))-_robe0(s, np.maximum(yy-1., 320)); N = np.cross(v, u); N /= np.linalg.norm(N, axis=-1, keepdims=True)+1e-9; P = P+N*(off+robe_fold(s, yy)*np.clip((y-350)/60, 0, 1))[..., None]; z = P[..., 2]; P[..., 2] = np.where(z < 7, .5+6.5*np.exp((np.minimum(z, 7)-7)/6.5), z); return C*(1-w[..., None])+P*w[..., None]
+def _sheet(f):
+    """把一张面撒密了，好反查一个点在面上哪儿。"""
+    if f not in _RB:
+        from scipy.spatial import cKDTree
+        s, y = np.meshgrid(np.linspace(0, 1, 1441)[:-1], np.linspace(290, 726, 437)); P = f(s, y, 0.); _RB[f] = (cKDTree(P.reshape(-1, 3)), s.ravel(), y.ravel())
+    return _RB[f]
+def locate(f, P):
+    """点 → (s, y, 离面多远)。f 是 coat 或者 robe。"""
+    T, S, Y = _sheet(f); P = np.asarray(P, float); q = P.reshape(-1, 3); i = T.query(q, workers=4)[1]; s, y = S[i].copy(), Y[i].copy()
+    for _ in range(2):
+        a, b = 2e-4, .25; p = f(s, y, 0.); u = (f(s+a, y, 0.)-f(s-a, y, 0.))/(2*a); y0, y1 = np.maximum(y-b, 290), np.minimum(y+b, 726); v = (f(s, y1, 0.)-f(s, y0, 0.))/(y1-y0)[:, None]; d = q-p; uu, vv, uv = (u*u).sum(1), (v*v).sum(1), (u*v).sum(1); du, dv = (d*u).sum(1), (d*v).sum(1); D = np.maximum(uu*vv-uv*uv, 1e-9); s = s+np.clip((du*vv-dv*uv)/D, -.004, .004); y = np.clip(y+np.clip((dv*uu-du*uv)/D, -2., 2.), 290, 726)
+    p = f(s, y, 0.); u = f(s+2e-4, y, 0.)-f(s-2e-4, y, 0.); v = f(s, np.minimum(y+.25, 726), 0.)-f(s, np.maximum(y-.25, 290), 0.); n = np.cross(v, u); n /= np.linalg.norm(n, axis=1, keepdims=True)+1e-9; return s.reshape(P.shape[:-1]), y.reshape(P.shape[:-1]), ((q-p)*n).sum(1).reshape(P.shape[:-1])
+SKIRT = tuple(a+b for a in '右左' for b in ('前摆', '内襟', '里衬', '侧摆'))+('后摆左', '后摆右', '缝线_右侧缝', '缝线_左侧缝')
+def long(name, P):
+    """三视图上的位置 → 模型上的位置（长衣下摆、披风放长放宽过；别的不动）。"""
+    if name in SKIRT:
+        m = 738-P[..., 2] > 300; Q = np.array(P, float)
+        if m.any(): Q[m] = robe(*locate(coat, P[m]))
+        return Q
+    return sweep(P) if name in ('披风左', '披风右') else P
+def short(name, P):
+    """反过来：模型上的位置 → 三视图上的位置。找图上的裂纹、褶子、针脚都要用它。"""
+    if name in SKIRT:
+        m = 738-P[..., 2] > 300; Q = np.array(P, float)
+        if m.any(): Q[m] = coat(*locate(robe, P[m]))
+        return Q
+    return unsweep(P) if name in ('披风左', '披风右') else P
+
 # ---------- 兜帽：和长衣一样按横截面 ----------
 # y: 右半宽 左半宽 前 后
 HOOD = [(16.5, .4, .4, -9.4, -8.6), (18, 8.5, 9.5, -18, -.5), (20, 13, 14.5, -22.5, 4), (24, 17.2, 20, -29, 10), (28, 20.5, 24, -35, 18), (33, 24, 28, -40.5, 22), (41, 27.2, 31.5, -47, 26), (50, 28.8, 34, -49, 28), (60, 29.8, 35.5, -49, 28.5), (72, 32, 38, -44, 29.5), (80, 34, 40, -39.5, 31), (92, 39.5, 45.5, -37, 35), (100, 41.5, 48, -36, 39), (108, 43, 52, -34, 42), (116, 46, 57, -32.5, 46), (126, 50, 62, -32, 50)]

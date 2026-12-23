@@ -6,18 +6,27 @@ from ref import CACHE
 from pieces import OUT
 from shell import inpoly
 import lines_coat as LC
+import form
 K = 4                          # 深度图每单位像素
 BOX = dict(front=(145, 8, 503, 745), side=(690, 8, 862, 745), back=(1042, 8, 1398, 745)); BOX['right'] = BOX['side']
 def names(): return sorted(os.path.basename(f)[:-4] for f in glob.glob(OUT+'*.pkl'))
 def load(n): return pickle.load(open(OUT+n+'.pkl', 'rb'))
+OPEN = np.vstack([LC.SLIT_R, LC.SLIT_L[::-1]])      # 三视图上长衣敞着、露出腿的那一片（正视图）
+def in_open(x, y): return inpoly(np.atleast_2d(x), np.atleast_2d(y), OPEN)[0] & (np.ravel(y) > 301)
+def as_drawn(n, m):
+    """一块壳在三视图上的样子：放长过的收回原来的尺寸；照成图添出来、三视图上没有的布去掉。返回 顶点、面。"""
+    V, F = form.short(n, m['V'].astype(float)), m['F']
+    if n.endswith('里衬'): return V, F[:0]
+    if n.endswith('内襟'): c = V[F].mean(1); x, y, _ = ref.project(c, 'front'); F = F[~in_open(x, y)]
+    return V, F
 def depth(force=False):
     """{视图: (深度, 片号)}，另返回片名表。深度是到看的人的距离（越小越近）。"""
     fn = CACHE+'depth.pkl'
     if os.path.exists(fn) and not force: return pickle.load(open(fn, 'rb'))
-    Z = {}; N = names(); M = {n: load(n)['mesh'] for n in N}
+    Z = {}; N = names(); M = {n: as_drawn(n, load(n)['mesh']) for n in N}
     for v, (x0, y0, x1, y1) in BOX.items():
         z = raster.ZBuf((y1-y0)*K, (x1-x0)*K)
-        for n in N: x, y, d = ref.project(M[n]['V'].astype(float), v); z.add(np.stack([(x-x0)*K-.5, (y-y0)*K-.5, d], 1), M[n]['F'])
+        for n in N: x, y, d = ref.project(M[n][0], v); z.add(np.stack([(x-x0)*K-.5, (y-y0)*K-.5, d], 1), M[n][1])
         id_ = np.full(z.T.shape, -1, np.int16)
         for i, (a, F, _) in enumerate(z.parts): id_[(z.T >= a) & (z.T < a+len(F))] = i
         Z[v] = (z.Z, id_)
@@ -108,6 +117,6 @@ def crackfield(force=False):
         for u, l, a in DRAW:
             if u == v: q = noise.rough(np.array(l, float), .30, .3, 5, 6.); put(q, np.full(len(q), a), np.full(len(q), .8), 0., (False, True), True)
         for s in stitch.all_():
-            if s.view == v: q = noise.rough(s.line, .55, .3, int(s.t[0]*100) % 997, 7.); put(q, np.full(len(q), .55), np.full(len(q), .8), 1., (True, True), s.name == '后缝_后垂')      # 后垂是一整片，中间那道缝得画出来；别的缝就是片和片的交界
+            if s.view == v: q = noise.rough(s.line, .55, .3, int(s.t[0]*100) % 997, 7.); put(q, np.full(len(q), .55), np.full(len(q), .8), 1., (True, True), s.name in ('后缝_后垂', '右前摆侧缝', '左前摆缝'))      # 这几道缝在一整片当中，得画出来；别的缝就是片和片的交界
         sm_ = cv2.GaussianBlur(np.where(M, W, 0), (0, 0), 2.2*SF)/np.maximum(cv2.GaussianBlur(M.astype(np.float32), (0, 0), 2.2*SF), 1e-4); W = np.where(M, .55*W+.45*np.minimum(sm_, W+.35), 0); d, (iy, ix) = ndi.distance_transform_edt(~M, return_indices=True); bl = lambda I: cv2.GaussianBlur(I[iy, ix], (0, 0), SF*.22).astype(np.float32); b_ = cv2.GaussianBlur(cv2.morphologyEx(cv2.medianBlur(cv2.cvtColor(ref.sheet(), cv2.COLOR_RGB2GRAY), 3), cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))[y0:y1, x0:x1].astype(np.float32)/255, (0, 0), 3.); lit = cv2.resize(np.clip((b_-.42)/.14, 0, 1), (w, h), interpolation=cv2.INTER_LINEAR); R[v] = (np.minimum(d/SF, 60).astype(np.float32), bl(W), bl(D), bl(G), lit); print(v, '裂纹', n, '段，断头', sum(map(sum, fr)), '，续了', len(G_), '头', flush=True)
     pickle.dump(R, open(fn, 'wb'), 4); return R

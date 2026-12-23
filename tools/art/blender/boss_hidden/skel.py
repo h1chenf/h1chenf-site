@@ -58,10 +58,10 @@ def grip_point(J, s):
     """握着的柄从手心哪儿过（引擎坐标）：指根往指尖一点点、往掌心半根柄加半根手指。"""
     w, H, K = hand_axes(J, s == 'R'); e = -1 if s == 'R' else 1; k = np.mean([(j[0]-w)@H for j in J[:4]], 0); return b3(w+H@np.array([e*(e*k[0]+11.4), k[1]-1.2, k[2]]))
 # ---------- 布点 ----------
-COAT_Y = np.array([312, 366, 430, 502, 578, 654, 726.]); CAPE_Y = np.array([196, 252, 318, 392, 474, 560, 648, 728.])      # 第一排钉在腰上 / 背上，下面几排才会飘
+COAT_Y = np.array([312, 364, 424, 488, 552, 616, 684.]); CAPE_Y = np.array([196, 252, 318, 392, 474, 560, 648, 728.])      # 第一排钉在腰上 / 背上，下面几排才会飘。长衣这几个数是三视图上的行号，放长以后最下一排离地两三厘米
 COAT_S = np.r_[np.array([.012, .075, .15, .235, .325, .415, .494]), 1-np.array([.494, .415, .325, .235, .15, .075, .012])]      # 前面正中、背后正中都是开衩，两边各七列
 CAPE_U = np.r_[-np.array([1., .72, .40, .06]), np.array([.06, .40, .72, 1.])]
-def coat_nodes(): return form.coat(COAT_S[None], COAT_Y[:, None], 1.)
+def coat_nodes(): return form.robe(COAT_S[None], COAT_Y[:, None], 1.)
 def cape_x(X, y): p = form.unsweep(np.stack([X, X*0, 738-y], -1).astype(float)); X, K = p[..., 0], form.key(form.CAPE, 738-p[..., 2]); return np.where(X < 0, -X/K[..., 1], X/K[..., 0])      # -1 右边沿，1 左边沿
 def cape_nodes():
     out = np.zeros((len(CAPE_Y), len(CAPE_U), 3))
@@ -74,11 +74,9 @@ def cape_nodes():
 def grid_weights(a, b, A, Bc):
     """(a, b) 落在格子哪四个点之间：返回 (n,4) 点号和权。"""
     i = np.clip(np.searchsorted(A, a, side='right')-1, 0, len(A)-2); f = np.clip((a-A[i])/(A[i+1]-A[i]), 0, 1); j = np.clip(np.searchsorted(Bc, b, side='right')-1, 0, len(Bc)-2); g = np.clip((b-Bc[j])/(Bc[j+1]-Bc[j]), 0, 1); n = len(Bc); return np.stack([i*n+j, i*n+j+1, (i+1)*n+j, (i+1)*n+j+1], -1), np.stack([(1-f)*(1-g), (1-f)*g, f*(1-g), f*g], -1)
-def coat_s(P):
-    """每个点在长衣一圈上的位置 s（0 正前、.25 他的左侧）。"""
-    y = np.clip(738-P[:, 2], 100, 725); s = np.linspace(0, 1, 721)[:-1]; o = np.empty(len(P)); r = np.round(y).astype(int)
-    for k in np.unique(r): m = np.nonzero(r == k)[0]; C = form.coat(s, float(k), 1.)[:, :2]; o[m] = s[cKDTree(C).query(P[m, :2])[1]]
-    return o
+def coat_sy(P):
+    """每个点在长衣上的位置：绕身一圈的 s（0 正前、.25 他的左侧）、三视图上的行号 y。"""
+    s, y, _ = form.locate(form.robe, P); return s % 1., np.where(738-P[:, 2] < 300, 738-P[:, 2], y)
 # ---------- 权重 ----------
 def torso(P):
     """躯干按高低分给胸、腰、胯，靠近胳膊根的分一点给锁骨。壳和底下的身子用同一套数，才不会互相戳。返回 {骨头: 权}。"""
@@ -156,7 +154,9 @@ def build():
     # 3. 长衣和披风：腰线（背线）以上跟身子，往下跟布点。左右两半各用各的布点，开衩才分得开
     def cloth(P, y0, grid, b0, top, n):
         """grid(P, y) 给出格子的点号和权；第一排就是 top 那根骨头。"""
-        y = 738-P[:, 2]; o = mix(P, torso(P)); m = y > y0; o[m] = 0; i, g = grid(P[m], y[m]); q = np.nonzero(m)[0]
+        y = 738-P[:, 2]; o = mix(P, torso(P)); m = y > y0; o[m] = 0
+        if not m.any(): return o
+        i, g = grid(P[m], y[m]); q = np.nonzero(m)[0]
         for k in range(4): np.add.at(o, (q, np.where(i[:, k] < n, ix[top], b0+i[:, k]-n)), g[:, k].astype(np.float32))
         return o
     def half(vals, left_first, left):
@@ -165,7 +165,7 @@ def build():
     def coat_w(left):
         def f(P):
             def grid(P, y):
-                c, S = half(COAT_S, True, left); s = coat_s(P); s = np.where(left & (s > .75), s-1, np.where((not left) & (s < .25), s+1, s)); i, g = grid_weights(y, s, COAT_Y, S); n = len(S); return i//n*len(COAT_S)+i % n+c, g
+                c, S = half(COAT_S, True, left); s, y = coat_sy(P); s = np.where(left & (s > .75), s-1, np.where((not left) & (s < .25), s+1, s)); i, g = grid_weights(y, s, COAT_Y, S); n = len(S); return i//n*len(COAT_S)+i % n+c, g
             return cloth(P, COAT_Y[0], grid, ix[coat[0]], 'hips', len(COAT_S))
         return f
     def cape_w(left):
@@ -173,7 +173,7 @@ def build():
             def grid(P, y): c, S = half(CAPE_U, False, left); i, g = grid_weights(y, cape_x(P[:, 0], np.clip(y, 118, 736)), CAPE_Y, S); n = len(S); return i//n*len(CAPE_U)+i % n+c, g
             return cloth(P, CAPE_Y[0], grid, ix[cape[0]], 'chest', len(CAPE_U))
         return f
-    for zh, l in (('右', False), ('左', True)): give([zh+'前摆', zh+'侧摆', '后摆'+zh, zh+'内襟', zh+'腰甲'], coat_w(l)); give(['披风'+zh], cape_w(l))
+    for zh, l in (('右', False), ('左', True)): give([zh+'前摆', zh+'侧摆', '后摆'+zh, zh+'内襟', zh+'里衬', zh+'腰甲'], coat_w(l)); give(['披风'+zh], cape_w(l))
     give(('腹甲',), lambda P: np.where((P[:, 0] > 0)[:, None], coat_w(True)(P), coat_w(False)(P)))
     # 4. 胳膊、腿脚
     for s, zh in (('R', '右'), ('L', '左')):

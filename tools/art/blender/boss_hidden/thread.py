@@ -2,7 +2,7 @@
 两头都落在同一片壳上的，归那片壳；跨着两片的，单独成一件「缝线_…」，壳飞开时线就断在这里。
   python thread.py      结果存 threads.pkl（线的网格）和 holes.pkl（针眼位置，上色时画小黑洞）"""
 import numpy as np, pickle
-import scene, stitch, ref
+import scene, stitch, ref, form
 from shell import unit
 SIDES, PTS = 5, 6
 def lift(x, y, d, v):
@@ -36,7 +36,9 @@ def build():
             S = lift(x, y, dp, s.view); u = unit((S[-1]-S[0])[None])[0]; l = (S-S[0])@u; h = S@n; hh = hull(l, h); w = np.linspace(-1, 1, PTS); w = np.sign(w)*np.abs(w)**.75; li = (w+1)/2*l[-1]; base = np.stack([np.interp(li, l, S[:, a]) for a in range(3)], 1); b = base@n; e = np.abs(w) > .999; top = np.interp(li, l, hh)+r*(.40+.45*(1-w**2)); top[e] = (b-.55)[e]; P = base+(top-b)[:, None]*n; V, N, uv, F = tube(P, n, r*np.where(e, .8, 1.)); a, b = names[I[1]] if I[1] >= 0 else None, names[I[-2]] if I[-2] >= 0 else None; key = a if a == b else '缝线_'+s.name; own.append(key); m = O.setdefault(key, []); m.append((V, N, uv, F)); made += 1
             for nm, pt in ((a, S[0]), (b, S[-1])): H.setdefault(nm, []).append(pt)
         print(s.name, s.view, f'{made}/{len(s.c)} 针', {k: own.count(k) for k in sorted(set(own))})
-    R = {}
+    R = {}; H = {k: form.long(k, np.array(v)) if k else np.array(v) for k, v in H.items()}
     for k, L in O.items(): o = np.r_[0, np.cumsum([len(l[0]) for l in L])]; R[k] = dict(V=np.vstack([l[0] for l in L]).astype(np.float32), N=np.vstack([l[1] for l in L]).astype(np.float32), uv=np.vstack([l[2] for l in L]).astype(np.float32), F=np.vstack([l[3]+a for l, a in zip(L, o)]).astype(np.int32))
-    pickle.dump(R, open(scene.CACHE+'threads.pkl', 'wb'), 4); pickle.dump({k: np.array(v) for k, v in H.items()}, open(scene.CACHE+'holes.pkl', 'wb'), 4); print('丢掉', lost, '针；面', sum(len(r['F']) for r in R.values()), '；', len(R), '件'); return R, H
+    for k, r in R.items():
+        if k in form.SKIRT: V, N = r['V'].astype(float), r['N'].astype(float); r['V'] = form.long(k, V).astype(np.float32); r['N'] = unit(form.long(k, V+.3*N)-form.long(k, V)).astype(np.float32)
+    pickle.dump(R, open(scene.CACHE+'threads.pkl', 'wb'), 4); pickle.dump(H, open(scene.CACHE+'holes.pkl', 'wb'), 4); print('丢掉', lost, '针；面', sum(len(r['F']) for r in R.values()), '；', len(R), '件'); return R, H
 if __name__ == '__main__': build()

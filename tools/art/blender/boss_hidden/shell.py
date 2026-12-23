@@ -17,12 +17,13 @@ def refine(G, step=1.0):
     return np.stack([RectBivariateSpline(np.arange(ni), np.arange(nj), G[..., k], kx=min(3, ni-1), ky=min(3, nj-1), s=0)(u, v) for k in range(G.shape[2])], -1)
 
 class Patch:
-    def __init__(s, name, G, tpu=6.0, thick=4.0, smooth=.6, it=12, c=None, rot=0):
-        """G (ni,nj,3)：i 往下，j 往右（从外面看）。"""
+    def __init__(s, name, G, tpu=6.0, thick=4.0, smooth=.6, it=12, c=None, rot=0, old=None):
+        """G (ni,nj,3)：i 往下，j 往右（从外面看）。old：同样的网格在三视图上原来的位置（放长、放宽过的片才给），对图、描边都用它。"""
         s.name, s.tpu, s.thick0 = name, float(tpu), thick; U = flat.flatten(G, it, c)
         if rot: a = np.radians(rot); U = U@np.array([[np.cos(a), np.sin(a)], [-np.sin(a), np.cos(a)]])
-        s.org = U.reshape(-1, 2).min(0)-PAD; sz = U.reshape(-1, 2).max(0)+PAD-s.org; s.w, s.h = (np.ceil(sz*tpu).astype(int)+1); R = refine(np.concatenate([G, U], 2), 1.2); F = flat.grid_faces(*R.shape[:2])
-        s.st = flat.stretch(G, U); out, t = raster.uv((R[..., 3:].reshape(-1, 2)-s.org)*tpu-.5, F, R[..., :3].reshape(-1, 3), s.h, s.w); s.ok = t >= 0; s.P0 = s._fill(out, s.ok, smooth*tpu); s.N0 = s.normal(s.P0, 0.)
+        s.org = U.reshape(-1, 2).min(0)-PAD; sz = U.reshape(-1, 2).max(0)+PAD-s.org; s.w, s.h = (np.ceil(sz*tpu).astype(int)+1); R = refine(np.concatenate([G, U] if old is None else [G, U, old], 2), 1.2); F = flat.grid_faces(*R.shape[:2])
+        s.st = flat.stretch(G, U); out, t = raster.uv((R[..., 3:5].reshape(-1, 2)-s.org)*tpu-.5, F, np.concatenate([R[..., :3], R[..., 5:]], 2).reshape(R.shape[0]*R.shape[1], -1), s.h, s.w); s.ok = t >= 0; s.P0 = s._fill(out[..., :3], s.ok, smooth*tpu); s.N0 = s.normal(s.P0, 0.); s.Q0, s.M0 = s.P0, s.N0
+        if old is not None: s.Q0 = s._fill(out[..., 3:], s.ok, smooth*tpu); s.M0 = s.normal(s.Q0, 0.)      # Q0、M0：对着三视图时用的位置和朝向
         s.H = np.zeros((s.h, s.w), np.float32); s.D = np.zeros_like(s.H); s.sd = None; s.t = np.full_like(s.H, thick); s.tags = {}
         s.u = ((np.arange(s.w)+.5)/tpu+s.org[0]).astype(np.float32)[None].repeat(s.h, 0); s.v = ((np.arange(s.h)+.5)/tpu+s.org[1]).astype(np.float32)[:, None].repeat(s.w, 1)
     def _fill(s, I, ok, sg):
@@ -35,8 +36,8 @@ class Patch:
         if sg: P = cv2.GaussianBlur(P, (0, 0), sg*s.tpu)
         du = np.stack([cv2.Sobel(P[..., k], cv2.CV_32F, 1, 0, ksize=3) for k in range(3)], -1); dv = np.stack([cv2.Sobel(P[..., k], cv2.CV_32F, 0, 1, ksize=3) for k in range(3)], -1); return unit(np.cross(dv, du)).astype(np.float32)
     # ---------- 看图上的位置 ----------
-    def xy(s, view): x, y, _ = ref.project(s.P0, view); return x, y
-    def facing(s, view): return s.N0@ref.viewdir(view)
+    def xy(s, view): x, y, _ = ref.project(s.Q0, view); return x, y
+    def facing(s, view): return s.M0@ref.viewdir(view)
     def poly(s, view, pts, side=None):
         """图上描的多边形（该视图像素坐标）落在画布上的遮罩。side：只取朝这一面的（点乘 > side）。"""
         x, y = s.xy(view); m = inpoly(x, y, np.asarray(pts, float)); return m if side is None else m & (s.facing(view) > side)
