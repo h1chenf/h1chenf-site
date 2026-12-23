@@ -6,6 +6,9 @@ extends Node3D
 const LENS := 1152.0 / 1344.0        ## 焦距 ÷ 画面宽
 const HORIZON := (569.0 - 384.0) / 1152.0        ## 地平线比画面正中低多少（× 焦距）
 
+var arena: ArenaLite
+var cam: Camera3D
+
 
 func _has(key: String) -> bool:
 	return OS.get_cmdline_user_args().has(key)
@@ -19,23 +22,7 @@ func _arg(key: String, other := "") -> String:
 
 func _ready() -> void:
 	var began := Time.get_ticks_msec()
-	var arena := ArenaLite.new()
-	arena.glow = not _has("--noglow")
-	add_child(arena)
-	arena.open("res://stage", _arg("--model", "裁缝的戏台_轻量.glb"))
-	var at := _arg("--at", "0,1.055,16").split_floats(",")
-	var cam := Camera3D.new()
-	add_child(cam)
-	cam.position = Vector3(at[0], at[1], at[2])
-	cam.near = 0.3
-	cam.far = 120.0
-	cam.projection = Camera3D.PROJECTION_FRUSTUM
-	cam.keep_aspect = Camera3D.KEEP_WIDTH
-	cam.size = cam.near / LENS
-	cam.frustum_offset = Vector2(0, HORIZON * cam.near)
-	var world := WorldEnvironment.new()
-	world.environment = _look()
-	add_child(world)
+	_build()
 	if _has("--fine"):
 		get_window().size *= 2
 		get_window().content_scale_size = get_window().size
@@ -65,6 +52,27 @@ func _ready() -> void:
 		print("每帧中位 %.1f 毫秒，最长 %.1f 毫秒" % [ms[n / 2], ms[n - 1]])
 	if _arg("--shot") or n > 0:
 		get_tree().quit()
+
+
+## 装上场地、主镜头和画面设置
+func _build() -> void:
+	arena = ArenaLite.new()
+	arena.glow = not _has("--noglow")
+	add_child(arena)
+	arena.open("res://stage", _arg("--model", "裁缝的戏台_轻量.glb"))
+	var at := _arg("--at", "0,1.055,16").split_floats(",")
+	cam = Camera3D.new()
+	add_child(cam)
+	cam.position = Vector3(at[0], at[1], at[2])
+	cam.near = 0.3
+	cam.far = 120.0
+	cam.projection = Camera3D.PROJECTION_FRUSTUM
+	cam.keep_aspect = Camera3D.KEEP_WIDTH
+	cam.size = cam.near / LENS
+	cam.frustum_offset = Vector2(0, HORIZON * cam.near)
+	var world := WorldEnvironment.new()
+	world.environment = _look()
+	add_child(world)
 
 
 func _look() -> Environment:
