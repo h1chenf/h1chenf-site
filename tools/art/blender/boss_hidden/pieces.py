@@ -170,13 +170,16 @@ def _(): return up_l('左上臂甲', 0)
 def _(): return up_l('左上臂叠片', 1)
 
 # ================= 缠壳 =================
-def wrap(name, G, n, thick=3., tpu=6., amp=1., slope=.15, seed=0, geo=.9, cut=None, **kw):
+def tilt(p, a):
+    """上下沿跟着缠带的斜度走，绕一圈回到原处。"""
+    u = p.u; return a*np.sin((u-(u[0, 0]+u[0, -1])/2)/(u[0, -1]-u[0, 0])*2*np.pi)
+def wrap(name, G, n, thick=3., tpu=6., amp=1., slope=.15, seed=0, geo=1.5, cut=None, **kw):
     """缠带做的壳：高的那层进模型，细的留给法线。"""
     import cv2
-    p = Patch(name, G, tpu, thick, it=16); H, I, E = wraps.strands(p.u, p.v, tpu, n, slope=slope, seed=seed, **kw); H = (H-np.percentile(H, 40))*amp; lo = cv2.GaussianBlur(H.astype(np.float32), (0, 0), geo*tpu); p.H += lo; p.D += (H-lo).astype(np.float32); p.tags['strand'] = I; p.tags['spos'] = E; m = p.ok if cut is None else p.ok & cut(p); p.cut(m); p.sd = np.minimum(p.sd, sdist(p.ok, tpu)-1.); p.chip(0, 9, .9, 2.6, seed); p.kind = 'wrap'; return p
+    p = Patch(name, G, tpu, thick, it=16); H, I, E = wraps.strands(p.u, p.v, tpu, n, slope=slope, seed=seed, **kw); H = (H-np.percentile(H, 40))*amp; lo = cv2.GaussianBlur(H.astype(np.float32), (0, 0), geo*tpu); p.H += lo; p.D += (H-lo).astype(np.float32); p.tags['strand'] = I; p.tags['spos'] = E; m = p.ok if cut is None else p.ok & cut(p); p.cut(m); p.sd = np.minimum(p.sd, sdist(p.ok, tpu)-1.); p.chip(0, 9, .5, 3.2, seed); p.kind = 'wrap'; return p
 @piece('左上臂缠壳', '左臂')
 def _():
-    c = lambda p: (p.xy('side')[1] < np.interp(p.xy('side')[0], UPW_LB[:, 0], UPW_LB[:, 1])) & (738-p.P0[..., 2] > 158); return wrap('左上臂缠壳', form.arm_grid(False, -.243, .743, 154, 284, off=lambda a, y: -4.6-1.2*sm(y, 246, 262)), 82, slope=-.10, dslope=.10, seed=101, wid=(1.3, 2.8), cut=c)
+    c = lambda p: (p.xy('side')[1] < np.interp(p.xy('side')[0], UPW_LB[:, 0], UPW_LB[:, 1])) & (738-p.P0[..., 2] > 158); return wrap('左上臂缠壳', form.arm_grid(False, -.243, .743, 154, 284, off=lambda a, y: -4.6-1.2*sm(y, 246, 262)), 66, slope=-.10, dslope=.055, seed=101, cut=c)
 def plate_l(name, y0, y1, off, cut, seed, q=None, chip=.6, amp=1., thick=3.8, hemw=0.):
     p = Patch(name, form.arm_grid(False, -.243, .743, y0, y1, off=off, dy=3.), 6., thick, it=30); p.cut(p.ok & cut(p)); p.sd = np.minimum(p.sd, sdist(p.ok, p.tpu)-1.); p.chip(0, 9, chip, 3., seed); 
     if q is not None: lift(p, 'side', q, amp, low=8)
@@ -197,22 +200,22 @@ def _():
     return plate_l('左前臂甲下片', 290, 362, lambda a, y: -1.7+2.6*sm(y, 330, 341)+1.*sm(y, 341, 350), c, 132, [(742,312),(757,314),(774,310),(772,330),(766,346),(750,340),(738,337)], hemw=.6)
 @piece('右上臂缠壳', '右臂')
 def _():
-    c = lambda p: (738-p.P0[..., 2] > 158) & (738-p.P0[..., 2] < np.interp(p.xy('back')[0], RUP_B[:, 0], RUP_B[:, 1])); return wrap('右上臂缠壳', form.arm_grid(True, -.743, .243, 154, 250, off=-1.), 60, slope=.24, dslope=.12, seed=103, wid=(1.3, 2.9), cut=c)
+    c = lambda p: (738-p.P0[..., 2] > 158) & (738-p.P0[..., 2] < np.interp(p.xy('back')[0], RUP_B[:, 0], RUP_B[:, 1])); return wrap('右上臂缠壳', form.arm_grid(True, -.743, .243, 154, 250, off=-1.), 52, slope=.20, dslope=.06, seed=103, cut=c)
 @piece('右肘缠壳', '右臂')
 def _():
-    c = lambda p: (738-p.P0[..., 2] > 237+2.2*np.sin(p.u*.23)+1.2*np.sin(p.u*.61)) & (738-p.P0[..., 2] < 262+2*np.sin(p.u*.19+1)); return wrap('右肘缠壳', form.arm_grid(True, -.743, .243, 232, 268, off=lambda a, y: .6), 24, slope=.26, dslope=.10, seed=104, wid=(1.4, 2.8), cut=c)
+    c = lambda p: (738-p.P0[..., 2] > 238+tilt(p, 4.6)+1.1*np.sin(p.u*.23)) & (738-p.P0[..., 2] < 262+tilt(p, 4.6)+np.sin(p.u*.19+1)); return wrap('右肘缠壳', form.arm_grid(True, -.743, .243, 232, 268, off=lambda a, y: .6), 25, slope=.22, dslope=.055, seed=104, cut=c)
 @piece('右前臂缠壳', '右臂')
 def _():
-    c = lambda p: (738-p.P0[..., 2] > 254+2.*np.sin(p.u*.21+2)+1.2*np.sin(p.u*.55)) & (738-p.P0[..., 2] < 345.5+1.2*np.sin(p.u*.3)); return wrap('右前臂缠壳', form.arm_grid(True, -.743, .243, 248, 352, off=lambda a, y: .3+1.2*sm(y, 331, 336)), 72, slope=.17, dslope=.10, seed=105, wid=(1.1, 2.4), cut=c)
+    c = lambda p: (738-p.P0[..., 2] > 254.5+tilt(p, 3.6)+1.*np.sin(p.u*.21+2)) & (738-p.P0[..., 2] < 345.5+1.2*np.sin(p.u*.3)); return wrap('右前臂缠壳', form.arm_grid(True, -.743, .243, 248, 352, off=lambda a, y: .3+1.2*sm(y, 331, 336)), 56, slope=.16, dslope=.05, seed=105, wid=(1.8, 3.3), cut=c)
 def calf(name, right):
-    c = lambda p: (738-p.P0[..., 2] > (549 if not right else 551)+3.5*np.sin(p.u*.11+right)+1.5*np.sin(p.u*.5)-9*np.exp(-((p.u-(8 if right else -8))/9)**2)*0) & (738-p.P0[..., 2] < 692+2*np.sin(p.u*.13)); a0 = -.62 if right else -.38; return wrap(name, form.tube(form.CALF_R if right else form.CALF_L, a0, a0+.985, 536, 698), 118, slope=.0, dslope=.13, seed=107+right, wid=(1.2, 2.6), cross=.3, wob=2.8, cut=c)
+    c = lambda p: (738-p.P0[..., 2] > (549 if not right else 551)+3.5*np.sin(p.u*.11+right)+1.5*np.sin(p.u*.5)-9*np.exp(-((p.u-(8 if right else -8))/9)**2)*0) & (738-p.P0[..., 2] < 692+2*np.sin(p.u*.13)); a0 = -.62 if right else -.38; return wrap(name, form.tube(form.CALF_R if right else form.CALF_L, a0, a0+.985, 536, 698), 84, slope=.0, dslope=.07, seed=107+right, cross=.25, wob=2.0, cut=c)
 @piece('右小腿缠壳', '腿')
 def _(): return calf('右小腿缠壳', True)
 @piece('左小腿缠壳', '腿')
 def _(): return calf('左小腿缠壳', False)
 @piece('颈缠带', '身子')
 def _():
-    c = lambda p: p.ok; return wrap('颈缠带', form.tube(form.NECK, -.49, .495, 74, 133, dy=3.), 46, thick=2., slope=.0, dslope=.06, seed=111, wid=(1.1, 2.4), curve=lambda U: 7.5*np.cos(U/(U[-1]-U[0])*2*np.pi)-4., cut=c)
+    c = lambda p: p.ok; return wrap('颈缠带', form.tube(form.NECK, -.49, .495, 74, 133, dy=3.), 36, thick=2., slope=.0, dslope=.035, seed=111, wid=(1.7, 3.), curve=lambda U: 7.5*np.cos(U/(U[-1]-U[0])*2*np.pi)-4., cut=c)
 
 TOL = {'兜帽左': .2, '兜帽右': .2, '面罩': .2, '围领': .24}
 def joints(name):

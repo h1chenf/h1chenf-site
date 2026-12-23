@@ -89,3 +89,30 @@ def fbm3(P, size, seed=0, octv=3, gain=.5, asp=1.):
     O = np.empty(P.shape[:2], np.float32); r = np.zeros_like(O); a = 1.; tot = 0.; f = 1./size
     for o in range(octv): _val3(P+np.float32(37.7*o+500), f, f, f/asp, seed*31+o, O); r += O*np.float32(a); tot += a*a; a *= gain; f *= 2.03
     return r/np.float32(np.sqrt(tot)*.55)
+
+@nb.njit(cache=True, fastmath=True, parallel=True)
+def _vor3(P, s, jit, D, C, E):
+    for a in nb.prange(P.shape[0]):
+        x = P[a, 0]; y = P[a, 1]; z = P[a, 2]; i = int(np.floor(x)); j = int(np.floor(y)); k = int(np.floor(z)); best = 1e9; bi = bj = bk = 0; bx = by = bz = 0.
+        for p in range(-1, 2):
+            for q in range(-1, 2):
+                for r in range(-1, 2):
+                    cx = i+p+.5+jit*(_h3(i+p, j+q, k+r, s)-.5)-x; cy = j+q+.5+jit*(_h3(i+p, j+q, k+r, s+7)-.5)-y; cz = k+r+.5+jit*(_h3(i+p, j+q, k+r, s+11)-.5)-z; d = cx*cx+cy*cy+cz*cz
+                    if d < best: best = d; bi = i+p; bj = j+q; bk = k+r; bx = cx; by = cy; bz = cz
+        e = 1e9; oi = oj = ok = 0
+        for p in range(-2, 3):
+            for q in range(-2, 3):
+                for r in range(-2, 3):
+                    ii = i+p; jj = j+q; kk = k+r
+                    if ii == bi and jj == bj and kk == bk: continue
+                    cx = ii+.5+jit*(_h3(ii, jj, kk, s)-.5)-x; cy = jj+.5+jit*(_h3(ii, jj, kk, s+7)-.5)-y; cz = kk+.5+jit*(_h3(ii, jj, kk, s+11)-.5)-z; dx = cx-bx; dy = cy-by; dz = cz-bz; l = np.sqrt(dx*dx+dy*dy+dz*dz)
+                    if l < 1e-6: continue
+                    t = ((cx+bx)*dx+(cy+by)*dy+(cz+bz)*dz)*.5/l
+                    if t < e: e = t; oi = ii; oj = jj; ok = kk
+        D[a] = e; C[a] = _h3(bi, bj, bk, s+13); u = bi*7919+bj*104729+bk*1299709; v = oi*7919+oj*104729+ok*1299709; E[a] = _h3(min(u, v), max(u, v), 3, s+29)
+def cells3(P, size, seed=0, jit=.95, warp=0., wsize=None):
+    """空间里的碎裂胞格（曲面切过去就是裂纹网）。P 任意形状 (...,3)。返回 到裂边的距离、每块随机数、每条边随机数。"""
+    sh = P.shape[:-1]; Q = np.ascontiguousarray(P, np.float32).reshape(-1, 3)
+    if warp:
+        w = wsize or size*.8; Q = Q+np.stack([fbm3(Q+np.float32(91.7*k), w, seed+40+k, 3, .55) for k in range(3)], 1)*np.float32(warp)
+    Q = Q/np.float32(size)+np.float32(200.); n = len(Q); D, C, E = (np.empty(n, np.float32) for _ in range(3)); _vor3(Q, seed, float(jit), D, C, E); return (D*np.float32(size)).reshape(sh), C.reshape(sh), E.reshape(sh)

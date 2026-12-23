@@ -50,7 +50,7 @@ class Boot:
     """一只靴的公用件：外形（脚背压出缠带）、内腔、三道分界。"""
     def __init__(s, right):
         import cv2
-        s.right = right; V, F = blob.iso(blob.boot_upper(right)); f, w, z = foot_local(V, right); s.sd = 200+right; r = np.random.default_rng(s.sd); s.tpu = 6.; u = (np.arange(1000)+.5)/s.tpu-83; v = (np.arange(330)+.5)/s.tpu+26; s.u0, s.v0 = -83., 26.; uu, vv = np.meshgrid(u.astype(np.float32), v.astype(np.float32)); s.H, s.I, s.E = wraps.strands(uu, vv, s.tpu, 27, slope=.0, dslope=.055, wid=(1.3, 3.0), lift=1.5, wob=1.6, seed=s.sd, cross=.25); s.H = s.H-np.percentile(s.H, 45); s.lo = cv2.GaussianBlur(s.H.astype(np.float32), (0, 0), .8*s.tpu)
+        s.right = right; V, F = blob.iso(blob.boot_upper(right)); f, w, z = foot_local(V, right); s.sd = 200+right; r = np.random.default_rng(s.sd); s.tpu = 6.; u = (np.arange(1000)+.5)/s.tpu-83; v = (np.arange(330)+.5)/s.tpu+26; s.u0, s.v0 = -83., 26.; uu, vv = np.meshgrid(u.astype(np.float32), v.astype(np.float32)); s.H, s.I, s.E = wraps.strands(uu, vv, s.tpu, 30, slope=.0, dslope=.035, wid=(1.9, 3.6), lift=1.1, wob=1.3, seed=s.sd, cross=.25); s.H = s.H-np.percentile(s.H, 45); s.lo = cv2.GaussianBlur(s.H.astype(np.float32), (0, 0), 1.3*s.tpu)
         U, W = s.band(V); th = s.vamp(w); k = sm(W, th-1.2, th+.2)*(1-sm(f-s.heelf(z), -1.2, .2)); h = raster.sample(s.lo, (U-s.u0)*s.tpu-.5, (W-s.v0)*s.tpu-.5); b = noise.fbm3(V.astype(np.float32), 13., 7+right, 3, .5, 1.); s.V = displace(V, F, h*1.25*k+(1-k)*(.55+.35*b)); s.F = F; s.N = normals(s.V, F); s.band_k = k
         s.outer, s.oid = ids(light(s.V, F, 3000)); vi, fi = blob.iso(blob.boot_upper(right, grow=-2.3, h=1.2, top=70.)); s.inner, s.iid = ids(light(vi, fi, 700)); s.shell = s.outer-s.inner
     def band(s, P): f, w, z = foot_local(P, s.right); return 26*np.arctan2(w, z-8), np.degrees(np.arctan2(f-8, 85-z))
@@ -76,7 +76,7 @@ def boot_part(right, which):
     if which == 2:      # 后跟竖着裂开两道，露出里头的黑
         for s0, s1 in ((-9.5, -3.5), (5., 10.5)):
             z = np.linspace(14.5, 34.5, 16); L = [np.vstack([np.stack([s0+.7*noise.fbm(z.astype(np.float32), z*0+s0, 5., 5, 3)+1.2*np.abs(z-24)/10, z], 1), np.stack([s1+.7*noise.fbm(z.astype(np.float32), z*0+s1, 5., 6, 3)-1.2*np.abs(z-24)/10, z], 1)[::-1]]) for _ in range(2)]; P = np.stack(L); M = M-man(*prism(foot_world(np.array([92., 120.])[:, None]+0*P[..., 0], P[..., 0], P[..., 1], right)))
-    parts = M.decompose(); parts = [p for p in parts if p.volume() > 25] or parts; M = m3.Manifold.compose(parts) if len(parts) > 1 else parts[0]; d = pack(M, b.oid, b.iid, b.V, b.N); return dict(mesh=d, dense=(b.V, b.N), sub='boot', right=right, fn=dict(band=which == 1))
+    parts = M.decompose(); parts = [p for p in parts if p.volume() > 25] or parts; M = m3.Manifold.compose(parts) if len(parts) > 1 else parts[0]; d = pack(M, b.oid, b.iid, b.V, b.N); return dict(mesh=d, dense=(b.V, b.N), sub='boot', right=right, fn=dict(band=dict(H=b.H.astype(np.float16), I=b.I.astype(np.int16), E=b.E.astype(np.float16), lo=b.lo.astype(np.float16), u0=b.u0, v0=b.v0, tpu=b.tpu) if which == 1 else None))
 for R, n in ((True, '右'), (False, '左')):
     piece(n+'靴头壳', '腿')(lambda R=R: boot_part(R, 0)); piece(n+'脚背缠壳', '腿')(lambda R=R: boot_part(R, 1)); piece(n+'靴跟壳', '腿')(lambda R=R: boot_part(R, 2))
 def sole(right):
@@ -119,6 +119,27 @@ def _():
     M = max(M.decompose(), key=lambda m: m.volume()); V, F = mesh(M); V = blob.smooth(V, F, 3); N = normals(V, F); o, oid = ids(light(V, F, 9000)); return dict(mesh=pack(o, oid, set(), V, N), dense=(V, N), sub='body', fn={})
 
 # ---------- 战裤 ----------
+def creases(V, N):
+    """布褶：每条腿摊开成（绕腿一圈 × 高低），一条条画上去：裆下放射、膝弯、裤脚堆起来的横褶、大腿上斜着抻开的长褶。"""
+    h = np.zeros(len(V)); y = 738-V[:, 2]
+    for e in (-1, 1):
+        T = np.array([(335, 26, -14), (372, 32, -17.5), (407, 36.5, -19.5), (438, 40.5, -21.5), (470, 43.5, -23.5), (500, 46, -24.4), (520, 47, -22.5), (548, 49, -17), (562, 52.5, -12.5)]); cx, cy = np.interp(y, T[:, 0], T[:, 1])*e, np.interp(y, T[:, 0], T[:, 2]); a = np.degrees(np.arctan2((V[:, 0]-cx)*e, -(V[:, 1]-cy)))      # 0 正前，90 外侧，-90 裆里
+        r = np.random.default_rng(71+e); L = []; R = .42      # 一度约 .42 单位
+        def arc(a0, a1, y0, y1, sag, w, am, k=9): t = np.linspace(0, 1, k); q = np.stack([(a0+(a1-a0)*t)*R, y0+(y1-y0)*t+sag*4*t*(1-t)+r.normal(0, .5, k)], 1); L.append((noise.resample(q, 1.), w, am))
+        for i in range(17): c = r.uniform(-180, 180); s_ = r.uniform(45, 120); y0 = 506+i*2.7+r.normal(0, .8); arc(c-s_/2, c+s_/2, y0, y0+r.normal(0, 3), r.normal(0, 2.4), r.uniform(.8, 1.5), r.uniform(.8, 1.7))
+        for i in range(7): y0 = 436+i*7.5; arc(110+r.normal(0, 12), 235+r.normal(0, 14), y0+r.normal(0, 2), y0+r.normal(0, 4), 4., r.uniform(1., 1.7), r.uniform(.9, 1.6))      # 膝弯
+        for i in range(6): y0 = 446+i*8.; arc(-70+r.normal(0, 14), 40+r.normal(0, 18), y0-5, y0+r.normal(3, 3), 5., r.uniform(.9, 1.5), r.uniform(.5, 1.1))
+        for i in range(8): arc(-96+r.normal(0, 6), r.uniform(-30, 70), 366+i*3.2, 338+i*13+r.normal(0, 4), r.normal(0, 3), r.uniform(1., 1.8), r.uniform(.8, 1.6))      # 裆下放射
+        for i in range(7): c = r.uniform(-60, 200); y0 = r.uniform(372, 412); arc(c, c+r.uniform(25, 60), y0, y0+r.uniform(45, 80), r.normal(0, 5), r.uniform(1.2, 2.2), r.uniform(.5, 1.))
+        tp, u0, v0 = 5., -190*R, 325.; H = np.zeros((int(245*tp), int(570*R*tp)), np.float32); yy, xx = np.mgrid[:H.shape[0], :H.shape[1]]
+        for q, w, am in L:
+            for d_ in (-360*R, 0, 360*R):
+                q_ = q+[d_, 0]; lo_ = ((q_.min(0)-[u0, v0]-9)*tp).astype(int); hi_ = ((q_.max(0)-[u0, v0]+9)*tp).astype(int)+1; x0, y0 = np.maximum(lo_, 0); x1, y1 = np.minimum(hi_, [H.shape[1], H.shape[0]])
+                if x1-x0 < 4 or y1-y0 < 4: continue
+                D, _, T_ = noise.lines([(q_, .001)], (y1-y0, x1-x0), tp, (u0+x0/tp, v0+y0/tp), 9.); m = len(q)-1; c = (slice(y0, y1), slice(x0, x1)); X, Y = (xx[c]+.5)/tp+u0, (yy[c]+.5)/tp+v0; i = np.clip(T_.astype(int), 0, m-1); t = q_[i+1]-q_[i]; s_ = np.sign(t[..., 0]*(Y-q_[i][..., 1])-t[..., 1]*(X-q_[i][..., 0])); D = np.abs(D); tap = np.clip(np.minimum(T_, m-T_)/(.35*m), 0, 1); tap = tap*tap*(3-2*tap)
+                p = np.where(s_ > 0, np.exp(-(D/(.55*w))**1.5)-.42*np.exp(-((D-1.5*w)/(.6*w))**2), np.exp(-(D/(1.9*w))**1.2)); p = am*tap*p; h_ = H[c]; H[c] = np.where(np.abs(p) > np.abs(h_), p, h_)          # 一边陡一边缓，陡的那边底下带一道沟
+        m = V[:, 0]*e > 0; X = ((a[m]*R)-u0)*tp-.5; Y = (y[m]-v0)*tp-.5; h[m] = raster.sample(H, X, Y)
+    return h
 @piece('战裤', '身子')
 def _():
     B = Blob(); s = B.seg; s(Q(-21, -9, 322), 33.5, Q(23, -9, 322), 33.5, 14); s(Q(-24, 2, 345), 25, Q(26, 2, 345), 25, 12)
@@ -128,7 +149,7 @@ def _():
     V, F = blob.iso(B.field(.9)); N = normals(V, F); x, y, _ = ref.project(V, 'front'); h = np.zeros(len(V)); fc = sm(-N[:, 1], .25, .65); cov = np.zeros(len(V))
     for q in ([(318,330),(324,338),(324.5,372),(318,397),(312,430),(306,470),(301,510),(297,545),(263,545),(276,490),(291,430),(305,375)], [(326,338),(341,352),(353,400),(367,450),(385,505),(392,543),(353,547),(349,505),(343,460),(336,420),(329,392),(325.5,372)]):
         H, m, o, K = ref.relief(q, low=9., high=.9); from scipy import ndimage as ndi; e = np.clip(ndi.distance_transform_edt(m)/K/3., 0, 1).astype(np.float32); X, Y = (x-o[0]+.5)*K-.5, (y-o[1]+.5)*K-.5; ins = (X > 0) & (X < H.shape[1]-1) & (Y > 0) & (Y < H.shape[0]-1); h += 1.5*raster.sample(H*e, X, Y)*fc*ins; cov += raster.sample(e, X, Y)*fc*ins
-    P = V.astype(np.float32); yy = 738-V[:, 2]; cuff = np.exp(-((yy-534)/13)**2)+.7*np.exp(-((yy-500)/16)**2)*(N[:, 1] > 0); ang = np.arctan2(N[:, 0], -N[:, 1]).astype(np.float32); leg = np.sign(V[:, 0]); f2 = 1.5*noise.fbm3(P, 15., 91, 3, .5, 1.9)+cuff*1.9*noise.fbm((ang*7).astype(np.float32), (yy+ang*5*leg+60*leg).astype(np.float32), 6.5, 92, 2, .4); h += f2*(1-.75*np.clip(cov, 0, 1)); V = displace(V, F, h); V = blob.smooth(V, F, 2); N = normals(V, F); o, oid = ids(light(V, F, 5200)); return dict(mesh=pack(o, oid, set(), V, N), dense=(V, N), sub='cloth', fn={})
+    h = h*.8+.5*creases(V, N)*(1-.55*np.clip(cov, 0, 1))+.35*noise.fbm3(V.astype(np.float32), 20., 91, 2, .5, 1.6); V = displace(V, F, h); N = normals(V, F); o, oid = ids(light(V, F, 5200)); return dict(mesh=pack(o, oid, set(), V, N), dense=(V, N), sub='cloth', fn={})
 
 def make(n):
     t = time.time(); r = REG[n]; d = r['f'](); d.update(name=n, group=r['group'], kind='solid'); 

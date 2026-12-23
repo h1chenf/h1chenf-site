@@ -40,24 +40,22 @@ def ridge(g, sigmas):
         m = r > R; R[m] = r[m]; A[m] = th[m]; W[m] = s
     return R, A, W
 
-def cracks(box, S_=4, lo=.030, hi=.075, minlen=5.0, tag=None):
-    """把图上 box=(x0,y0,x1,y1) 里的裂纹取成折线：[(点(m,2) 图像素, 宽(m), 深浅(m))]。"""
-    x0, y0, x1, y1 = box; pad = 6; g = gray(); H, W = g.shape
-    X0, Y0, X1, Y1 = max(x0-pad, 0), max(y0-pad, 0), min(x1+pad, W), min(y1+pad, H)
-    c = g[Y0:Y1, X0:X1]; big = cv2.resize(c, None, fx=S_, fy=S_, interpolation=cv2.INTER_CUBIC)
-    bg = ndi.gaussian_filter(big, 7*S_); n = big/np.maximum(bg, .08)                      # 除掉大块明暗，暗部的裂纹也取得到
-    R, A, Wd = ridge(n, [.45*S_, .7*S_, 1.1*S_, 1.7*S_])
+def cover(box, S_=4, rad=9):
+    """每个像素被裂纹盖住多少：除以周围最亮的瓷面，裂纹处 <1。返回 (放大的图, 左上角图像素)。"""
+    x0, y0, x1, y1 = box; g = gray(); H, W = g.shape; pad = 8; X0, Y0, X1, Y1 = max(x0-pad, 0), max(y0-pad, 0), min(x1+pad, W), min(y1+pad, H); c = g[Y0:Y1, X0:X1]
+    m = cv2.medianBlur((c*255).astype(np.uint8), 3).astype(np.float32)/255; bg = cv2.GaussianBlur(cv2.morphologyEx(m, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (rad, rad))), (0, 0), 1.8)
+    return cv2.resize(c/np.maximum(bg, .06), None, fx=S_, fy=S_, interpolation=cv2.INTER_CUBIC), (X0, Y0)
+def cracks(box, S_=4, lo=.012, hi=.040, minlen=4.0, sig=(.40, .60, .95)):
+    """把图上 box=(x0,y0,x1,y1) 里的裂纹取成折线：[(点(m,2) 图像素, 宽(m), 深浅(m))]。宽 = 横着量过去暗掉的总量，比像素还细的裂纹也量得准。"""
+    import raster
     from skimage.filters import apply_hysteresis_threshold as hyst
-    M = hyst(R, lo, hi); M = remove_small_objects(M, max_size=int(3*S_*S_)); sk = skeletonize(M)
-    L = trace(sk); out = []
+    n, (X0, Y0) = cover(box, S_); R, A, _ = ridge(n, [q*S_ for q in sig]); M = remove_small_objects(hyst(R, lo, hi), max_size=int(2.5*S_*S_)); L = trace(skeletonize(M)); out = []; cv = np.clip(1-n, 0, 1).astype(np.float32); of = np.arange(-2.6, 2.61, .1); mid = len(of)//2; g1 = lambda a, s: ndi.gaussian_filter1d(a, s, axis=0, mode='nearest')
     for P in L:
-        p = P[:, ::-1].astype(float); 
-        if len(p) > 6: q = ndi.gaussian_filter1d(p, 1.2, axis=0, mode='nearest'); q[0], q[-1] = p[0], p[-1]; p = q
-        ln = np.hypot(*np.diff(p, axis=0).T).sum()/S_
-        if ln < minlen: continue
-        iy, ix = np.clip(p[:, 1].astype(int), 0, R.shape[0]-1), np.clip(p[:, 0].astype(int), 0, R.shape[1]-1)
-        dark = 1-n[iy, ix]; w = Wd[iy, ix]/S_
-        out.append(((p+.5)/S_-.5+[X0, Y0], ndi.gaussian_filter1d(w, 3, mode='nearest'), ndi.gaussian_filter1d(dark, 3, mode='nearest')))
+        p = P[:, ::-1].astype(float)
+        if len(p) > 6: q = g1(p, 1.4); q[0], q[-1] = p[0], p[-1]; p = q
+        if np.hypot(*np.diff(p, axis=0).T).sum()/S_ < minlen: continue
+        t = np.gradient(g1(p, 2.5), axis=0); t /= np.maximum(np.hypot(*t.T), 1e-6)[:, None]; c = raster.sample(cv, p[:, 0, None]-t[:, 1, None]*of*S_, p[:, 1, None]+t[:, 0, None]*of*S_); w = sum(np.clip(np.minimum.accumulate(c[:, i], 1)-.05, 0, 1).sum(1) for i in (slice(mid, None), slice(mid, None, -1)))*.1
+        out.append(((p+.5)/S_-.5+[X0, Y0], g1(w, S_*.8), g1(c[:, mid], S_*.8)))
     return out
 
 def trace(sk):
