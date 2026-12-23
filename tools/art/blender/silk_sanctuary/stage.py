@@ -28,7 +28,7 @@ def weave(x0, x1, seed):
     u0 = lo + .02; i = 0
     while u0 < hi - .02:
         w = g.uniform(.028, .080) * (1.5 if g.random() < .12 else 1); fr = [g.uniform(.02, .10) if g.random() < .62 else .10 + .75 * g.random() ** 2.2 for _ in range(2)]; col = str(g.choice(['白绸', '灰绸', '蓝灰绸'], p=(.62, .32, .06))); s = np.r_[-WIDE - fr[0] + np.linspace(0, fr[0], 7)[:-1], np.linspace(-WIDE, WIDE, 23), WIDE + np.linspace(0, fr[1], 7)[1:]]; q = np.maximum(np.abs(s) - WIDE, 0); f = np.where(s < 0, fr[0], fr[1]); y = np.sign(s) * np.where(q > 0, WIDE + .035 * (1 - np.exp(-q / .03)), np.abs(s)); h = np.where(q > 0, -(q - .035 * (1 - np.exp(-q / .03))) + .012, .012 * np.cos(math.pi * s / (WIDE / 5) + math.pi * i)); sway = q * (.55 * noise1(q * 3 + i, seed + 5) + g.normal(0, .12)) + .010 * noise1(s * 6, seed + i); half = w / 2 * (1 - .72 * ss(0, .06, q)) * (1 - (q / np.maximum(f, 1e-3)) ** 1.6 * .90) * (1 + .22 * noise1(s * 9, seed + 2 * i))
-        R = [put(u0 + sway + e * half, y, h + b) for e, b in ((-1, -.004), (-.35, .007), (.3, .002), (1, -.003))]; m = k.grid(np.stack(R, 1), np.clip(.92 + .1 * noise1(s * 5, seed + i), .6, 1.05)[:, None].repeat(4, 1).ravel()); cloth.setdefault(col, M()).put(m); V, Q, _, C = m.arrays(); cloth[col].add(V - A(0, 0, .003), Q[:, ::-1], C); u0 += w * (g.uniform(.85, 1.3) if noise1(np.array([u0 * 1.6]), seed + 77)[0] > -.25 else g.uniform(1.6, 3.2)); i += 1
+        R = [put(u0 + sway + e * half, y, h + b) for e, b in ((-1, -.004), (-.35, .007), (.3, .002), (1, -.003))]; X = np.stack(R, 1); m = k.grid(X, np.clip(.92 + .1 * noise1(s * 5, seed + i), .6, 1.05)[:, None].repeat(4, 1).ravel()); cloth.setdefault(col, M()).put(m); V, Q, _, C = m.arrays(); N = unit(np.cross(V[Q[:, 1]] - V[Q[:, 0]], V[Q[:, 2]] - V[Q[:, 0]])).reshape(len(s) - 1, 3, 3); N = np.concatenate([N, N[-1:]]); N = np.concatenate([N, N[:, -1:]], 1).reshape(-1, 3); cloth[col].add(V - N * .004, Q[:, ::-1], C); u0 += w * (g.uniform(.85, 1.3) if noise1(np.array([u0 * 1.6]), seed + 77)[0] > -.25 else g.uniform(1.6, 3.2)); i += 1
     return rope, cloth
 
 
@@ -36,12 +36,11 @@ def rags(lay, x0, x1, seed):
     """桥底下拖着的：碎布条，和更多一根根垂着的断线。返回断线的网格。"""
     g = rng(seed); x = min(x0, x1) + .1; m = M()
     while x < max(x0, x1): L = g.uniform(.20, .50) if g.random() < .75 else g.uniform(.5, 1.0); lay.put(str(g.choice(STRIP)), T44(put(x, g.uniform(-.24, .22), -.03), g.normal(0, .8), A(g.uniform(.20, .42), g.uniform(.2, .35), L / 2.6), g.normal(0, .05))); x += g.uniform(.18, .60)
-    for x in g.uniform(min(x0, x1), max(x0, x1), int(abs(x1 - x0) * 22)): L = .12 + .85 * g.random() ** 2; t = np.linspace(0, 1, 9); f = int(g.integers(999)); o = put(x, g.choice([-1, 1]) * WIDE * g.uniform(.5, 1.02), -.01); m.put(tube(o + np.stack([.10 * L * noise1(t * 2.5, f) * t, .06 * L * noise1(t * 2.5, f + 3) * t, -L * t], 1), g.uniform(.0028, .0050), 4))
+    for x in g.uniform(min(x0, x1), max(x0, x1), int(abs(x1 - x0) * 22)): L = .12 + .85 * g.random() ** 2; t = np.linspace(0, 1, 9); f = int(g.integers(999)); o = put(x, g.choice([-1, 1]) * WIDE * g.uniform(.5, 1.02), -.01); m.put(tube(o + np.stack([.10 * L * noise1(t * 2.5, f) * t, .06 * L * noise1(t * 2.5, f + 3) * t, -L * t], 1), g.uniform(.0028, .0050), 4, (0, 1, 0)))
     return m
 
 
 def cable(a, b, sag=.0, r=.009, n=14): t = np.linspace(0, 1, n); P = np.asarray(a) + (np.asarray(b) - a) * t[:, None]; P[:, 2] -= 4 * sag * t * (1 - t); return tube(P, r, 5)
-def pier(side, z, g): return A(float(p.jamb(z, side)) + side * .06, p.ARCH_Y + g.uniform(.25, 1.0), z)
 def her(n, g=None, d=.0): _, B = BODY; o = statue.place(statue.slim((B[n][0] - statue.HIP)[None]))[0]; return o if g is None else o + g.normal(0, d, 3)
 BODY = figure.body()
 

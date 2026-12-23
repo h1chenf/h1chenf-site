@@ -23,14 +23,16 @@ class Ground:
     def one(s, x, y):
         """只问一点，走路的时候用，快。"""
         x, y = (x - s.lo[0]) / s.step, (y - s.lo[1]) / s.step; n, m = s.S.shape; x, y = min(max(x, 0), n - 1.001), min(max(y, 0), m - 1.001); i, j = int(x), int(y); u, v = x - i, y - j; S = s.S; return float((S[i, j] * (1 - u) + S[i + 1, j] * u) * (1 - v) + (S[i, j + 1] * (1 - u) + S[i + 1, j + 1] * u) * v)
-    def way(s, x, y, L, head=None, turn=2.2, sway=0.0, seed=0, step=.05, r=.30):
-        """从 (x, y) 往下坡走 L 米的路，左右带一点晃。head：一开始朝哪（0 是朝镜头，正的往右）；没有就顺着坡。"""
-        x, y = float(x), float(y); P = [(x, y)]; l = 0.; d = None if head is None else (math.sin(head), -math.cos(head)); z = s.one(x, y); bend = sway * noise1(np.arange(400) * step * .9 + seed * 3.7, 5)
+    def way(s, x, y, L, head=None, turn=2.2, sway=0.0, seed=0, step=.05, r=.30, climb=9.):
+        """从 (x, y) 往下坡走 L 米的路，左右带一点晃。head：一开始朝哪（0 是朝镜头，正的往右）；没有就顺着坡。climb：比走过的最低处高出这么多就停，布不会爬到别的尖上去。"""
+        x, y = float(x), float(y); P = [(x, y)]; l = 0.; d = None if head is None else (math.sin(head), -math.cos(head)); z = low = s.one(x, y); bend = sway * noise1(np.arange(400) * step * .9 + seed * 3.7, 5)
         while l < L and len(P) < 400:
             gx, gy = (s.one(x - r, y) - s.one(x + r, y)) / (2 * r), (s.one(x, y - r) - s.one(x, y + r)) / (2 * r); m = math.hypot(gx, gy)
             if d is None: d = (gx / m, gy / m) if m > .02 else (0., -1.)
             elif m > 1e-6: q = min(1, turn * step * min(m, 1.2)); ex, ey = d[0] + (gx / m - d[0]) * q, d[1] + (gy / m - d[1]) * q; w = math.hypot(ex, ey) or 1.; d = (ex / w, ey / w)
-            a = float(bend[len(P) - 1]); c, w = math.cos(a), math.sin(a); x, y = x + (d[0] * c - d[1] * w) * step, y + (d[0] * w + d[1] * c) * step; z1 = s.one(x, y); l += math.hypot(step, z1 - z); z = z1; P.append((x, y))
+            a = float(bend[len(P) - 1]); c, w = math.cos(a), math.sin(a); x, y = x + (d[0] * c - d[1] * w) * step, y + (d[0] * w + d[1] * c) * step; z1 = s.one(x, y); low = min(low, z1)
+            if z1 > low + climb and len(P) > 3: break
+            l += math.hypot(step, z1 - z); z = z1; P.append((x, y))
         P = np.array(P); return np.c_[P, s.at(P[:, 0], P[:, 1])]
 
 
@@ -46,19 +48,27 @@ def pleats(Q, V, n, seed, f, k2=2.2, loose=0.0):
 
 
 s_at = lambda G, x, y: float(G.one(x, y))
-def fan(G, x, y, L, seed, W=(.35, 1.7), n=6, head=None, turn=2.2, amp=.72, sway=.35, zig=.26, up=.02, lean=.34, res=11, step=.07, tips=(2, 5), cap=.12, hem=0.0, drop=None, fine=1.0, loose=0.0, top=None, tip=0.0):
+def fan(G, x, y, L, seed, W=(.35, 1.7), **kw):
+    """从一点揪起来往下淌的一块布，参数看 _fan。底下要是个尖、或者一道窄脊，布的两边够不着坡，会撑成一口光溜溜的钟：那就改窄，还不行就不要这块。"""
+    for q in (1, .5, .25):
+        m, bad = _fan(G, x, y, L, seed, (W[0] * q, W[1] * q), **kw)
+        if bad < .06: return m
+    return M()
+
+
+def _fan(G, x, y, L, seed, W=(.35, 1.7), n=6, head=None, turn=2.2, amp=.72, sway=.35, zig=.26, up=.02, lean=.34, res=11, step=.07, tips=(2, 5), cap=.12, hem=0.0, drop=None, fine=1.0, loose=0.0, top=None, tip=0.0):
     """从 (x, y) 揪起来的一点往下淌 L 米。W：上头、下头多宽；n：几道粗褶；amp：褶子多深（占一道褶宽的几成）；res：一道粗褶分几格；hem：下摆掖进去几成（1 是全掖进别的布里，看不到边）；
-    fine：布料的细节缩到几分之几（小块的布，掖进去的边、晃动都要跟着小）；loose：褶子多不匀，1 是有的挤成一束、有的摊平；drop：(H, r0, r1) 先从离地 H 米高的地方挂下来，离 (x, y) 从 r0 到 r1 米远，落地以后再顺着坡淌；top：尖顶在多高（给了就不管 H）；tip：尖上再伸出一根多长的细梢。返回网格。"""
-    g = rng(seed); head = head if head is not None or not drop else 0.; drop = (max(top - s_at(G, x, y), .22), *drop[1:]) if drop and top is not None else drop; o_ = A(x, y); H, r0, r1 = drop or (0, 0, 0); e = A(math.sin(head), -math.cos(head)) if drop else A(0, 0); P = G.way(*(o_ + e * r1), L, head, turn=turn, sway=sway, seed=seed % 997, step=.05 * max(fine, .5), r=.30 * max(fine, .4)); hz = np.zeros(len(P))
+    fine：布料的细节缩到几分之几（小块的布，掖进去的边、晃动都要跟着小）；loose：褶子多不匀，1 是有的挤成一束、有的摊平；drop：(H, r0, r1) 先从离地 H 米高的地方挂下来，离 (x, y) 从 r0 到 r1 米远，落地以后再顺着坡淌；top：尖顶在多高（给了就不管 H）；tip：尖上再伸出一根多长的细梢。返回 (网格, 有几成的点够不着坡)。"""
+    g = rng(seed); head = head if head is not None or not drop else 0.; drop = (max(top - s_at(G, x, y), .22), *drop[1:]) if drop and top is not None else drop; o_ = A(x, y); H, r0, r1 = drop or (0, 0, 0); e = A(math.sin(head), -math.cos(head)) if drop else A(0, 0); P = G.way(*(o_ + e * r1), L, head, turn=turn, sway=sway, seed=seed % 997, step=.05 * max(fine, .5), r=.30 * max(fine, .4), climb=max(.24 * fine, .05)); hz = np.zeros(len(P))
     if drop: u = np.linspace(0, 1, int(H / .05) + 2)[:-1]; c = o_ + e * (r0 + (r1 - r0) * u ** 1.5)[:, None]; zc = G.at(c[:, 0], c[:, 1]); hz = np.r_[H * (1 - u) + (P[0, 2] - zc) * u ** 3, hz]; P = np.r_[np.c_[c, zc], P]
     s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P + np.c_[0 * hz, 0 * hz, hz], axis=0), axis=1))]; L = min(L + H, s[-1]); nq, nv = n * res + 1, max(10, int(L / step)); u, l = ragged(1.0, g, zig, tips=tips); q = np.linspace(0, 1, nq); Q, V = np.meshgrid(q, np.linspace(0, 1, nv)); V = V * np.interp(q, u, l)[None] * L
     at = lambda v: np.stack([np.interp(v, s, P[:, a]) for a in range(2)], -1); D = unit(at(V + .15 * fine) - at(np.maximum(V - .15 * fine, 0)) + 1e-9); side = np.stack([-D[..., 1], D[..., 0]], -1); f = V / L; f1 = np.clip((V - H) / max(L - H, .1), 0, 1); w0 = W[0] if not drop else np.minimum(W[0] + 2.1 * (r0 + (r1 - r0) * np.clip(V / max(H, .1), 0, 1) ** 1.5), W[1]); wide = w0 + (W[1] - w0) * f1 ** .72 * (1 + .10 * noise1(f * 3, seed + 1)); c = Q - .5; bow = c * (1 + .16 * noise1(V * 1.1 / fine + 3 * np.sign(c), seed + 2))
     w, big = pleats(Q, V / fine, n, seed, f, loose=loose); pit = wide / n; h = np.minimum(pit * amp, cap) * (.55 + .45 * ss(.0, .18, f)); tuck = ss(0, .07, Q) * ss(1, .93, Q); fall = np.interp(V, s, hz); up_ = ss(0, .35, fall)                      # 还挂着的那一截：往外鼓，不往上
-    xy = at(V) + side * (bow * wide + g.choice([-1, 1]) * lean * pit * (big - .5) * ss(.05, .3, f))[..., None] - D * (up_ * (bow * wide) ** 2 / np.maximum(wide, .2) * 1.1)[..., None]; zc = np.interp(V, s, P[:, 2]); far = np.abs(bow * wide); z = np.clip(G.at(xy[..., 0], xy[..., 1]), zc - .25 * fine - 2.6 * far, zc + .12 * fine + 1.5 * far)                      # 旁边要是立着一个尖、或者断下去一道崖，不跟着爬上去、也不垂直拉下去
+    xy = at(V) + side * (bow * wide + g.choice([-1, 1]) * lean * pit * (big - .5) * ss(.05, .3, f))[..., None] - D * (up_ * (bow * wide) ** 2 / np.maximum(wide, .2) * 1.1)[..., None]; zc = np.interp(V, s, P[:, 2]); far = np.abs(bow * wide); z0 = G.at(xy[..., 0], xy[..., 1]); z = np.clip(z0, zc - .25 * fine - 2.0 * far, zc + .12 * fine + .9 * far); on = up_ < .5; bad = float((np.abs(z - z0)[on] > .03 * fine).mean()) if on.any() else 0.                      # 旁边要是立着一个尖、或者断下去一道崖，不跟着爬上去、也不垂直拉下去
     z = z + (zc - z) * up_ + fall; d = max(.16 * fine, .07); gx, gy = (G.at(xy[..., 0] + d, xy[..., 1]) - G.at(xy[..., 0] - d, xy[..., 1])) / (2 * d), (G.at(xy[..., 0], xy[..., 1] + d) - G.at(xy[..., 0], xy[..., 1] - d)) / (2 * d); N = unit(np.stack([-gx, -gy, 1 + 0 * gx], -1)); N = unit(N * (1 - up_[..., None]) + np.concatenate([D, .15 + 0 * D[..., :1]], -1) * up_[..., None])
     o = (up * fine + h * w) * tuck - .05 * fine * (1 - tuck) - .10 * fine * ss(.10 * fine, 0, V) - (h * w * .55 * (1 - hem) + (h * w + .07 * fine) * hem) * ss(.72, 1, f); X = np.concatenate([xy, z[..., None]], -1) + N * o[..., None]; m = M().put(k.grid(X[:, ::-1], (.54 + .50 * np.clip(w, 0, 1))[:, ::-1].ravel()))
     if tip: t = np.linspace(0, 1, 7); a = np.linspace(0, math.tau, 7); b = g.normal(0, .16, 2) * tip; c = X[0].mean(0) - A(0, 0, .30 * tip); r = (.030 * fine / .42 * (1 - t) ** .8 + .003)[:, None]; m.put(k.grid(np.stack([c[0] + (b[0] * t ** 1.6)[:, None] + r * np.cos(a), c[1] + (b[1] * t ** 1.6)[:, None] + r * np.sin(a), np.repeat((c[2] + 1.3 * tip * t)[:, None], 7, 1)], -1)[::-1], .9))
-    return m
+    return m, bad
 
 
 def hang(P, across, W, seed, n=5, amp=.54, zig=.14, lean=.30, res=16, step=.07, cap=.15, tips=(3, 6), up=.015, tuck=.05, hem=0.0):

@@ -38,13 +38,18 @@ def mound(x, y):
     z = np.interp(x - np.interp(y, *BACK.T), *WALK.T); s = 2.9 + .8 * noise1(x * 1.3, 91) + .4 * noise1(x * 3.1, 92); return np.maximum((z + .55 * np.maximum(y - .42, 0) * ss(.1, 1.2, z)) * ss(9.0, 5.5, y) - np.maximum(EDGE - y, 0) * s, 0)
 
 
+def lip(y, h):
+    """台沿外头就掉下去了：布淌到这儿，会顺着台沿垂下去。"""
+    q = p.FLOOR_FRONT - .27 - y; return np.where(q > 0, np.maximum(-7 * q, -1.2), h)
+
+
 def height(x, y, side):
     """布山的面：山坡一阶一阶的，阶沿上堆着、阶壁上垂着。"""
     x, y = np.asarray(x, float), np.asarray(y, float); sh = x.shape; x, y = x.ravel(), y.ravel()
     if side == '座': t = inside(np.c_[x, y], SEAT); a = np.arctan2(x - p.SEAT[0], y - p.SEAT[1]); t = t + .16 * noise1(a * 3.1, 41) + .07 * noise1(a * 9.7, 42); return (p.STEP_H + np.interp(t, *DAIS.T) + .10 * ss(.2, .6, t) * noise1(x * 1.9, 43) * noise1(y * 2.3, 44)).reshape(sh)
     s0 = 11 if side == '左' else 23; q, h, w = rank(x, y, side); i = np.clip(np.floor(q).astype(int), 0, len(LEVEL) - 2); f = q - i; z = LEVEL[i] + (LEVEL[i + 1] - LEVEL[i]) * np.interp(f, (0, .45, .80, 1), (0, .13, .95, 1)) - w; h = np.where(h > .02, h + (z - h) * ss(.05, .5, h) * np.clip(.78 + .70 * noise1(x * .55 - y * .42, s0 + 9), .15, 1.0), h); h = h + ss(.2, 1.2, h) * .07 * noise1(x * 2.9 + y * 2.1, s0 + 5)
     if side != '左': h = np.maximum(h, mound(x, y) - SINK)
-    return np.maximum(h, -.4).reshape(sh)
+    h = np.maximum(h, -.4); return (h if side == '左' else lip(y, h)).reshape(sh)
 
 
 def surface(side, step=.22):

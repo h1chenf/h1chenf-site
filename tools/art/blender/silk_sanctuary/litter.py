@@ -3,7 +3,7 @@ import math, numpy as np
 import plan as p, kit as k, drape
 from plan import A, Part, here
 from kit import M, rng, ss, noise1, unit, lathe, tube, grid, box
-from slope import height
+from slope import height, lip
 
 
 def spool(r, h, seed, full=1.0, cone=0.0, turns=58):
@@ -23,7 +23,7 @@ def lie(x, y, r, rz, z=0.0, tilt=0.0):
 
 
 # 线轴：(哪一种, x, y, 朝向（度）, 斜多少度, 搁多高)。前面几只是照着图摆的，后面沿着山脚撒
-NEAR = [('大', -5.45, .06, 3, 0, 0), ('中', -6.35, .02, 62, 48, .02), ('中', -4.55, .10, -8, 0, 0), ('中', -7.55, 3.05, 24, 30, .10), ('小', -5.0, 4.6, 6, 0, 0), ('小', -4.35, 5.0, -28, 0, 0), ('小', -8.75, 3.0, 34, 22, .02), ('中', .62, .04, 6, 0, 0), ('小', 1.50, .10, -14, 0, 0), ('小', 2.35, -1.30, 24, 0, 0), ('中锥', 3.6, -1.62, 5, 0, 0), ('小锥', 5.0, -1.88, 70, 82, .10), ('小', 5.6, -1.86, -12, 0, 0), ('小', 1.9, 1.5, 60, 0, 0), ('中', 2.7, 3.0, 128, 38, .02), ('小锥', 3.3, 4.4, 80, 82, .10)]      # 前面三只和中间那两只就在人走的线上，矮的先跳、高的后跳
+NEAR = [('大', -5.45, .06, 3, 0, 0), ('中', -6.35, .02, 62, 48, .02), ('中', -4.55, .10, -8, 0, 0), ('中', -7.55, 3.05, 24, 30, .10), ('小', -5.0, 4.6, 6, 0, 0), ('小', -4.35, 5.0, -28, 0, 0), ('小', -8.75, 3.0, 34, 22, .02), ('中', .62, .04, 6, 0, 0), ('小', 1.50, .10, -14, 0, 0), ('小', 2.2, 1.15, 24, 0, .02), ('中锥', 3.6, -1.62, 5, 0, 0), ('小锥', 5.0, -1.88, 70, 82, .10), ('小', 5.6, -1.86, -12, 0, 0), ('中', 2.7, 3.0, 128, 38, .02), ('小锥', 3.3, 4.4, 80, 82, .10)]      # 前面三只和中间那两只就在人走的线上，矮的先跳、高的后跳
 KIND = {'大': (.36, 1.02, 1, 1.0, 0.0), '中': (.29, .74, 2, 1.0, 0.0), '小': (.20, .50, 3, .96, .0), '中锥': (.27, .88, 4, .98, .10), '小锥': (.21, .55, 5, .96, .34)}
 
 
@@ -32,7 +32,7 @@ def scatter(seed=8):
     g = rng(seed); out = []; free = lambda x, y, r: all((x - a) ** 2 + (y - b) ** 2 > (r + c) ** 2 for a, b, c in taken); taken = [(x, y, KIND[n][1] * .5) for n, x, y, *_ in NEAR]
     for _ in range(6000):
         side = g.choice(['左', '右'], p=(.25, .75)); y = g.uniform(3.4 if side == '左' else -1.8, 15.0); x = g.uniform(-10, -2) if side == '左' else g.uniform(0, 9); n = g.choice(['小', '小', '小锥', '中', '中锥']); r = KIND[n][1] * .5; H = height(x + A(0, .7, -.7, 0, 0), y + A(0, 0, 0, .7, -.7), side)
-        if H[0] > .10 or H[1:].max() < .16 or (-.9 < y < .8) or not free(x, y, r * .95): continue
+        if H[0] > .10 or H[1:].max() < .16 or (-.9 < y < .8) or (y < 0 and x < 6) or not free(x, y, r * .95): continue
         taken.append((x, y, r)); up = n.endswith('锥') and g.random() < .4; out.append((n, x, y, g.uniform(0, 360), 84 if up else 0, 0))
         if len(out) >= 52: break
     return out
@@ -65,13 +65,13 @@ def parts():
     for n, x, y, a, t, z in NEAR + scatter(): use.setdefault(n, []).append(lie(x, y, KIND[n][0], math.radians(a), z, math.radians(t)))
     for n, at in use.items(): r, h, s, f, c = KIND[n]; w, t = spool(r, h, s, f, c); P['线轴_' + n] = Part('线轴', [(w, '轴木'), (t, '白线')], at)
     t = M(); [t.put(tail(q)) for q in (((-6.4, -.05, .30), (-6.6, -.25, .06), (-7.0, -.3, .015), (-7.6, -.1, .015), (-8.2, -.2, .015)), ((-4.95, -.2, .30), (-4.8, -.35, .06), (-4.2, -.4, .015), (-3.3, -.2, .015), (-2.6, -.35, .015)), ((.9, -.2, .3), (1.1, -.4, .04), (.4, -.6, .015), (-.5, -.45, .015)))]; P['线轴_线头'] = Part('线轴', [(t, '白线')])
-    P['积线_地'] = Part('积线', [(lint(), '积线')]); g = rng(77); R = []; new = lambda: int(g.integers(1 << 20)); G = drape.Ground((-13.5, -3.5), (13.5, 10.5), lambda x, y: 0 * x)
+    P['积线_地'] = Part('积线', [(lint(), '积线')]); g = rng(77); R = []; new = lambda: int(g.integers(1 << 20)); G = drape.Ground((-13.5, -3.5), (13.5, 10.5), lambda x, y: lip(y, 0 * x))
     for i, q in enumerate(RAGS): R += rag(*q, 300 + i)
     S = []
     while len(S) < 44:
         side = str(g.choice(['左', '右'], p=(.35, .65))); x, y = (g.uniform(-10, -4), g.uniform(3.0, 8)) if side == '左' else (g.uniform(1, 9), g.uniform(-2.1, 8)); H = height(x + A(0, .5, -.5, 0, 0), y + A(0, 0, 0, .5, -.5), side)
         if H[0] > .05 or H[1:].max() < .10: continue
         S.append((drape.fan, dict(x=x, y=y, L=g.uniform(.5, 1.1), seed=new(), W=(.12, g.uniform(.35, .75)), n=int(g.integers(3, 6)), head=g.uniform(-1.5, 1.5), sway=.8, cap=.045, amp=.35, zig=.25, step=.06)))      # 山脚散着的小片，摊在地上
-    R += [(m, str(g.choice(['白绸', '灰绸']))) for m in drape.build(G, [S[::2], S[1::2]], 9)]; out = {}
+    R += [(m, str(g.choice(['白绸', '灰绸']))) for m in drape.build(G, [S[::2], S[1::2]], p.EYES)]; out = {}
     for m, c in R: out.setdefault(c, M()).put(m)
     P.update({f'散布_{c}': Part('碎布', [(m, c)]) for c, m in out.items()}); return P

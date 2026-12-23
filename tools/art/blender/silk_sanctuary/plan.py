@@ -9,7 +9,9 @@ os.environ.setdefault('STAGE_WORK', '/home/user/work/silk')
 A = lambda *a: np.array(a, float)
 F, D, HC, HY = 1152.0, 16.0, 1.14, 615.0       # 焦距（像素）、镜头离人走的线多远、镜头高、地平线在图上第几行
 METRE = 3.0                                    # 一个单位当几米用。整间殿三屏宽、三屏高：全景镜头里就是他那张图，打的时候镜头凑到三分之一远，还是每米 72 像素
-FIGHT = 7.4                                    # 打斗范围：X 正负这么多、离地 7 米以内，前后都不能挡
+def eye(x=0., y=0., z=0., far=1 / METRE): return A(x, y - D * far, z + HC * far)      # 人脚下在 (x, y, z) 时，跟着他的打斗镜头在哪；far=1 是全景镜头
+STOPS = ((-7.5, .3), (-4.5, .3), (-1.5, .3), (1.5, .3), (4.2, 1.0), (5.7, 1.9), (6.6, 2.9), (4.5, 3.6), (1.2, 3.7), (-2, 3.9), (-5, 4.1))      # 一路走过去，镜头停在哪些地方：(X, 脚下多高)
+EYES = [(*eye(far=1), 1 / 420, .62, .56)] + [(*eye(x, 0, z), 1 / 220, .60, .36) for x, z in STOPS] + [(*eye(-4.6, 18.5, 12.7), 1 / 220, .60, .36)]      # 全部看得见这间殿的地方，drape.seen 用：哪儿都看不见的布不留
 
 # ---------- 雕像 ----------
 S = A(-5.42, 23.0)                             # 雕像站在哪
@@ -80,4 +82,4 @@ if __name__ == '__main__':
     a = np.linspace(0, 6.3, 60)
     for r, z0, z1 in TIER: [line(np.c_[SEAT[0] + r * np.cos(a), SEAT[1] + r * np.sin(a), 0 * a + z], (255, 0, 255), 1) for z in (z0, z1)]
     line([[S[0], S[1], 0], [S[0], S[1], TALL]], (255, 0, 255), 3); line([[-14, STEP_Y, STEP_H], [6, STEP_Y, STEP_H]], (0, 255, 255)); line([[-14, STEP_Y, 0], [6, STEP_Y, 0]], (0, 255, 255)); line([[-12, LINT_Y, 0], [12, LINT_Y, 0]], (0, 255, 255)); line([[-12, 0, 0], [12, 0, 0]], (255, 255, 0)); line([[-12, FLOOR_FRONT, 0], [12, FLOOR_FRONT, 0]], (255, 160, 0))
-    line([[-FIGHT, 0, 0], [-FIGHT, 0, 7], [FIGHT, 0, 7], [FIGHT, 0, 0]], (255, 255, 0), 1); im.save(sys.argv[2])
+    im.save(sys.argv[2])

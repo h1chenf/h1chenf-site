@@ -2,7 +2,7 @@
 这座殿是一架织机：两边墙前垂着一排经线，牵着她的线像纬线一样从里头穿过去。绷着的线是亮的，断了的垂着、发暗。
 每一股从她身上哪一处出来、往图上哪一点去，是照着图一股股量的（BUNDLES）；手往下那一扇像竖琴，角度均匀地排开。"""
 import math, numpy as np
-import plan as p, kit as k, statue, slope
+import plan as p, kit as k, statue, slope, stage
 from plan import A, Part
 from kit import M, rng, ss, noise1, unit, tube
 SC = statue.SCALE
@@ -15,7 +15,11 @@ BUNDLES = [
 SLIM = 1.0                                     # 线有多粗，几成
 def line(a, b, sag, r, n=18, seed=0):
     """a 到 b 一根线，中间坠下去 sag 米。"""
-    t = np.linspace(0, 1, n); P = a + (b - a) * t[:, None]; P[:, 2] -= 4 * sag * t * (1 - t); return tube(P, r * SLIM * (1 + .2 * noise1(t * 3, seed)), 4)
+    t = np.linspace(0, 1, n); P = a + (b - a) * t[:, None]; P[:, 2] -= 4 * sag * t * (1 - t)
+    if SLIM < 1:                                                                                                          # 脸前那一幕：从台子前头横过去的线不要，会挡着人
+        Q = k.curve(P, 80); F = stage.FACE; d = Q - F
+        if ((np.abs(d[:, 0]) < 3.9) & (d[:, 1] < .1) & (d[:, 1] > -4.5) & (d[:, 2] > -.8) & (d[:, 2] < 2.6)).any(): return M()
+    return tube(P, r * SLIM * (1 + .2 * noise1(t * 3, seed)), 4)
 
 
 class Skin:

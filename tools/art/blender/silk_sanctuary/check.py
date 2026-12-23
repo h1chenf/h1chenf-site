@@ -1,32 +1,51 @@
 """查错。改完网格、出大图之前跑一遍。
-用法：check.py [挡 或 悬空]       查两样，也可以只查一样：打斗范围里有没有东西挡、有没有悬空的碎块
+用法：check.py [挡 或 悬空]       查两样，也可以只查一样：沿着走的路有没有东西挡住人、台阶跳不跳得上去；有没有悬空的碎块
       check.py 图 某.png          量主镜头的成图：明暗、过亮的占多少、饱和度、主角背后每米一段多亮
       check.py 像素 x,y ...       主镜头里这个像素是哪一件（按 1344×768 数），一路往里报四层"""
 import collections, math, sys, numpy as np
-import plan as p, tone
+import plan as p, kit as k, tone, stage
 from embreex import rtcore_scene as rs
 from embreex.mesh_construction import TriangleMesh
 EYE = np.array([0, -p.D, p.HC], float)
 
 
-def rays(skip=lambda n, q, x: False):
-    """整间摆进射线场景。返回 (场景, 每个编号对应的 (件, 材质, 第几份))。"""
+def rays(skip=lambda n, q, x: False, reel=False):
+    """整间摆进射线场景；reel：桥中间那截已经被拽到她脸前。返回 (场景, 每个编号对应的 (件, 材质, 第几份))。"""
     S, name = rs.EmbreeScene(), []
     for n, q in tone.load().items():
         for m, x in q.meshes:
             if not m.V or skip(n, q, x): continue
             V, F = tone.tris(m)
-            for i, T in enumerate(q.at or [None]): TriangleMesh(S, tone.world(V, T).astype(np.float32), F); name.append((n, x, i))
+            for i, T in enumerate(q.at or [None]): TriangleMesh(S, (tone.world(V, T) + (q.move if reel and getattr(q, 'move', None) is not None else 0)).astype(np.float32), F); name.append((n, x, i))
     return S, name
 
 
 def first(S, O, D): r = S.run(np.asarray(O, np.float32), np.asarray(D, np.float32), output=1); return r['geomID'], r['tfar']
 
 
+def ground(x):
+    """走的那条线上，x 处脚下多高：(地面和布山的道, 桥面；没有桥的地方是 -1)。"""
+    x = np.asarray(x, float); W = np.load(f'{k.WORK}/walk.npy'); on = (x < stage.CUTS['右'][0]) & (x > stage.CUTS['左'][1]); return np.interp(x, *W.T, left=0, right=0), np.where(on, stage.level(x), -1.)
+
+
 def blocked():
-    """从镜头往打斗范围里每 10 厘米一点打一条线，中途碰到东西就是挡着人。"""
-    S, name = rays(lambda n, q, x: q.group == '地面' or n in ('光柱', '雾片')); X, Z = np.meshgrid(np.arange(-p.FIGHT, p.FIGHT + .05, .1), np.arange(.03, 7, .1)); P = np.stack([X.ravel(), 0 * X.ravel(), Z.ravel()], 1); g, t = first(S, np.broadcast_to(EYE, P.shape).copy(), P - EYE); bad = (g >= 0) & (t < 1)
-    print(f'挡人：{bad.sum()} / {len(P)} 点', *[f'{n} X {P[bad][:, 0].min():.1f} 到 {P[bad][:, 0].max():.1f}、最高 {P[bad][:, 2].max():.2f} 米' for n in [sorted({name[i][0] for i in g[bad]})] if n])
+    """照着打斗走一遍：在地上、布山上、桥上、她脸前各处停下来，从打斗镜头往这一屏里人和 BOSS 会站的地方打线（脚下往上两个单位，左右各一屏半宽），先碰到走道前头的东西就是挡着人。再从全景镜头看一遍地面。"""
+    late = lambda n, q, x: q.group == '脸前' or n in ('光柱', '雾片'); S, name = rays(late); bad, all_ = collections.Counter(), 0
+    def look(S, name, eye, P, front, where):
+        nonlocal all_; g, t = first(S, np.broadcast_to(eye, P.shape).copy(), P - eye); i = (g >= 0) & (t < 1) & (eye[1] + (P[:, 1] - eye[1]) * t < front); all_ += len(P)
+        for n, c in collections.Counter(name[j][0] for j in g[i]).items(): bad[where, n] += c
+    for x, up in [(x, 0) for x in np.arange(-9, 7.3, .75)] + [(x, 1) for x in np.arange(-6, 7.1, .75)]:
+        z = float(ground(x)[up]); X = np.arange(max(x - 2.95, -9.3), min(x + 2.95, 7.3), .1); G = ground(X); lo = np.where(up & (G[1] > 0), G[1], G[0]); X, h = np.meshgrid(X, np.arange(.10, 2.05, .1), indexing='ij'); Z = lo[:, None] + h; q = (Z < z + 2.1) & (Z > z - 1.2); look(S, name, p.eye(x, 0, z), np.stack([X[q], 0 * X[q], Z[q]], 1), -.5, '桥上' if up else '地上' if x < 2 else '布山')
+    X, Z = np.meshgrid(np.arange(-9, 2, .1), np.arange(.05, .7, .1)); look(S, name, EYE, np.stack([X.ravel(), 0 * X.ravel(), Z.ravel()], 1), -.5, '全景')
+    S, name = rays(lambda n, q, x: n in ('光柱', '雾片', '线_绷着', '线桥_中_吊线'), True); f = stage.FACE; X, Z = np.meshgrid(np.arange(f[0] - 3.3, f[0] + 3.3, .1), f[2] + np.arange(.1, 2.1, .1))
+    for x in (-1.5, 0, 1.5): q = np.abs(X - f[0] - x) < 2.95; look(S, name, p.eye(f[0] + x, f[1], f[2]), np.stack([X[q], 0 * X[q] + f[1], Z[q]], 1), f[1] - .5, '脸前')
+    print(f'挡人：{sum(bad.values())} / {all_} 点', *[f'{w}：{n} {c} 点' for (w, n), c in bad.most_common(12)], sep='\n   ')
+
+
+def climb():
+    """人走得上去吗：主角跳起来脚离地 .57，相邻两处落脚的地方差得比这多就过不去。"""
+    x = np.arange(1.9, 7.2, .05); z = ground(x)[0]; up = np.array([z[min(i + 4, len(z) - 1)] - z[i] for i in range(len(z))]); i = up.argmax(); j = ground(np.array([6.95]))
+    print(f'爬山：一步最多抬高 {up[i]:.2f}（在 X {x[i]:.1f}，能跳 .57）；山顶 {j[0][0]:.2f}，桥头 {j[1][0]:.2f}；桥面最陡 {np.abs(np.diff(stage.level(np.arange(-6.2, 7, .1))) / .1).max():.2f}')
 
 
 def winding(t):
@@ -82,6 +101,6 @@ def pixel(x, y):
 if __name__ == '__main__':
     if sys.argv[1:2] == ['图']: picture(sys.argv[2])
     elif sys.argv[1:2] == ['像素']: SCENE = rays(lambda n, q, x: n in ('光柱', '雾片')); [pixel(*map(float, a.split(','))) for a in sys.argv[2:]]
-    elif sys.argv[1:2] == ['挡']: blocked()
+    elif sys.argv[1:2] == ['挡']: climb(); blocked()
     elif sys.argv[1:2] == ['悬空']: floating()
-    else: blocked(); floating()
+    else: climb(); blocked(); floating()
