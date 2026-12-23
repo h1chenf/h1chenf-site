@@ -27,6 +27,11 @@ def save(path, items, meta, size=16.0, small=1500):
     os.makedirs(os.path.dirname(path) or '.', exist_ok=True); open(path + '.bin', 'wb').write(b''.join(blob)); json.dump(dict(range=RANGE, tris=tot[1], points=tot[0], parts=head, **meta), open(path + '.json', 'w'), ensure_ascii=False); print('存', path, len(head), '块', tot[1], '面', tot[0], '点', round(at / 1e6, 1), 'MB', flush=True)
 
 
+def retouch(path, meta):
+    """光和网格都不动，只换材质、雾、镜头、路。"""
+    old = json.load(open(path + '.json')); json.dump({**{k: old[k] for k in ('range', 'tris', 'points', 'parts')}, **meta}, open(path + '.json', 'w'), ensure_ascii=False); print('只改了设置', path)
+
+
 def lens(at, right, down, ahead, f, size=(1344, 768)):
     """镜头写进 json 的样子（Godot 坐标）。f：焦距，按 size 的像素算。"""
     return dict(at=turn(at).tolist(), right=turn(right).tolist(), down=turn(down).tolist(), ahead=turn(ahead).tolist(), lens=f / size[0], aspect=size[1] / size[0])

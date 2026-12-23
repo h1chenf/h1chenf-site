@@ -33,16 +33,19 @@ def main(quick=False):
     lamps = [((x, y, z), WARM * LAMP * s, .09, far) for x, y, z, s, far in G]
     E = l.bake(parts, lamps, sky, ALBEDO, 100 if quick else 240, block=('崖',)); items = []
     for n, (V, F, C, N) in parts.items():
-        m = next(m for q, m in WHAT if n.startswith(q)); e, q, o = E[n]; d = dict(名=n, 材=m, V=V, N=N, F=F, 深浅=C, 光=e / np.pi, 向=q, 敞=o, 湿=.55 if m == '蜡' else .4, 块=14.0 if n.startswith(('崖', '深')) else 8.0, 杂=l.worn(V, F, N), 纹=grain.get(n), 亮=seep.get(n, 0.0))
-        if n in ('根_大', '根_柱'): d['光'] = np.maximum(d['光'], .32 * np.median(d['光'], 0))          # 两边贴着的地方别黑死：石柱剖开的时候看得见
+        m = next(m for q, m in WHAT if n.startswith(q)); e, q, o = l.unbury(V, *E[n]) if n.startswith('根') else E[n]; d = dict(名=n, 材=m, V=V, N=N, F=F, 深浅=C, 光=e / np.pi, 向=q, 敞=o, 湿=.55 if m == '蜡' else .4, 块=14.0 if n.startswith(('崖', '深')) else 8.0, 杂=l.worn(V, F, N), 纹=grain.get(n), 亮=seep.get(n, 0.0))
         items.append(d)
+    pack.save(f'{STAGE}/蜡根石阶', items, about(), size=10.0); print('共', round(time.time() - t, 1), 's')
+
+
+def about():
+    """材质、雾、镜头、路。"""
     s = np.arange(p.FROM, p.TO + .01, .5); foot = p.bend(s, 0 * s); foot[:, 2] = p.tread(s); from scipy.interpolate import PchipInterpolator; E_ = PchipInterpolator(p.EYES[:, 0], p.EYES[:, 1:])(s); a, b = np.radians(E_[:, 3]), np.radians(E_[:, 4]); v = np.stack([np.cos(a) * np.cos(b), np.sin(a) * np.cos(b), -np.sin(b)], -1); shift = (0, (p.HORIZON - p.H / 2) / p.W)
     puffs = [((-1.2, 30, 5.5), (15, 9), (.030, .035, .042), .60, (.6, .4)), ((6.2, 26, 1.0), (15, 9), (.034, .040, .048), .70, (.6, .4)), ((6.0, 31, 9.5), (13, 13), (.030, .036, .043), .55, (.5, .5)), ((3.6, 17.5, -2.6), (16, 5), (.026, .031, .037), .75, (.7, .3)), ((12.5, 33.2, 6.4), (12, 5), (.040, .046, .054), .55, (.6, .3)), ((2.0, 36.5, 7.4), (20, 5), (.040, .046, .054), .55, (.9, .3)), ((-6.6, 33.6, 7.6), (7, 5), (.036, .042, .049), .5, (.4, .3))]
-    meta = dict(mats=MATS, void=(.006, .0072, .009), flames=[], flame=dict(wide=1.0, glow=.1, tall=.3), fog=dict(low=(.050, .059, .070), high=(.034, .040, .048), band=(-4, 16), far=(11, 22), top=.96), fog_walk=dict(low=(.060, .069, .080), high=(.046, .053, .062), band=(0, 20), far=(9.4, 5.0)),
+    return dict(mats=MATS, void=(.006, .0072, .009), flames=[], flame=dict(wide=1.0, glow=.1, tall=.3), fog=dict(low=(.050, .059, .070), high=(.034, .040, .048), band=(-4, 16), far=(11, 22), top=.96), mats_walk={'蜡远': dict(gain=1.35), '蜡远剖': dict(gain=1.35)}, fog_walk=dict(low=(.074, .085, .098), high=(.058, .067, .078), band=(0, 20), far=(9.2, 4.6)),
                 cams={'图': dict(hero=False, **pack.lens(p.CAM, A(1, 0, 0), A(0, 0, -1), A(0, 1, 0), p.F, (p.W, p.H)), shift=shift)}, way=dict(step=.5, foot=pack.turn(foot).round(4).tolist(), eye=pack.turn(E_[:, :3]).round(4).tolist(), look=pack.turn(v).round(5).tolist(), lens=p.F / p.W, shift=shift, cut=np.clip(E_[:, 5], 0, 1).round(3).tolist()),
                 clouds=[dict(at=pack.turn(A(*q)).tolist(), size=z, mat=dict(puff='纹_雾', col=c, thick=t_, rag=.6, scale=sc, drift=(.002, .001), upright=1.0)) for q, z, c, t_, sc in puffs])
-    pack.save(f'{STAGE}/蜡根石阶', items, meta, size=10.0); print('共', round(time.time() - t, 1), 's')
 LAMP = .52
 
 
-if __name__ == '__main__': os.makedirs(STAGE, exist_ok=True); main('快' in sys.argv)
+if __name__ == '__main__': os.makedirs(STAGE, exist_ok=True); pack.retouch(f'{STAGE}/蜡根石阶', about()) if '只改' in sys.argv else main('快' in sys.argv)

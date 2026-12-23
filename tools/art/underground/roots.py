@@ -44,22 +44,30 @@ def wander(P, amp, seed, long=1.2):
 
 
 # ---------- 顺着石头往下爬 ----------
-def crawl(m, skin, th, z0, z1, r, seed, g, n=7, step=.13, sway=.5, split=0, tip=True, out=0.0, spread=.9, tone=1.0, calm=None):
-    """从 (方位 th, 高 z0) 顺着 skin(方位, 高)→点 往下爬到 z1；半径 r；split：半路分几回叉。sway：左右晃多少；calm：高过这里就几乎直着下，往下才散开。"""
-    c = np.linspace(z0, z1, 90); q = 1.0 if calm is None else .18 + .82 * ss(calm + .9, calm - 1.8, c); a = th + q * sway * (noise1(c * .55 + seed * 1.3, seed) - noise1(np.array([z0 * .55 + seed * 1.3]), seed)) + q * sway * .22 * (noise1(c * 1.7 + seed, seed + 5) - noise1(np.array([z0 * 1.7 + seed]), seed + 5)); Q = skin(a, c); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))]; e = np.linspace(0, s[-1], max(6, int(s[-1] / step))); C, T = np.interp(e, s, c), np.interp(e, s, a); u = e / max(s[-1], 1e-6); q = r * (1 - .35 * u) * (np.clip((1 - u) / .22, .06, 1) ** .7 if tip else 1.0); X = skin(T, C); d = 2e-2; N = unit(np.cross(skin(T + d, C) - X, skin(T, C + d) - X)); P = X + N * (q * .55 + out * (1 - u) ** .5)[:, None]
+def crawl(m, skin, th, z0, z1, r, seed, g, n=7, step=.13, sway=.5, split=0, tip=True, out=0.0, spread=.9, tone=1.0, calm=None, sprout=0.0):
+    """从 (方位 th, 高 z0) 顺着 skin(方位, 高)→点 往下爬到 z1；半径 r；split：半路分几回叉。sway：左右晃多少；calm：高过这里就几乎直着下，往下才散开；sprout：开头几成是从石缝里慢慢粗起来的（看得见头的时候用）。"""
+    c = np.linspace(z0, z1, 90); q = 1.0 if calm is None else .18 + .82 * ss(calm + .9, calm - 1.8, c); a = th + q * sway * (noise1(c * .55 + seed * 1.3, seed) - noise1(np.array([z0 * .55 + seed * 1.3]), seed)) + q * sway * .22 * (noise1(c * 1.7 + seed, seed + 5) - noise1(np.array([z0 * 1.7 + seed]), seed + 5)); Q = skin(a, c); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))]; e = np.linspace(0, s[-1], max(6, int(s[-1] / step))); C, T = np.interp(e, s, c), np.interp(e, s, a); u = e / max(s[-1], 1e-6); q = r * (1 - .35 * u) * (np.clip((1 - u) / .22, .06, 1) ** .7 if tip else 1.0) * (np.clip(u / sprout, .15, 1) if sprout else 1.0); X = skin(T, C); d = 2e-2; N = unit(np.cross(skin(T + d, C) - X, skin(T, C + d) - X))
+    for _ in range(5): N = unit(np.vstack([N[:1], (N[:-2] + 2 * N[1:-1] + N[2:]) / 4, N[-1:]]))          # 石头棱上朝向一跳一跳的，抹平了再往外抬，不然根会左右打折
+    P = X + N * (q * .55 + out * (1 - u) ** .5)[:, None]
     for _ in range(2): P[1:-1] = (P[:-2] + 2 * P[1:-1] + P[2:]) / 4          # 石头面上一跳一跳的棱，根不跟着折
-    P = P + N * np.maximum(q * .45 - ((P - X) * N).sum(1), 0)[:, None]          # 也别陷进石头里，断成一截截
+    up = np.maximum(q * .40 + .022 - ((P - X) * N).sum(1), 0)          # 也别陷进石头里，断成一截截：两点当中要是有棱，两头一起抬高
+    for w in (.25, .5, .75): Y = skin(T[:-1] * (1 - w) + T[1:] * w, C[:-1] * (1 - w) + C[1:] * w); M_ = unit(N[:-1] * (1 - w) + N[1:] * w); h = np.minimum(np.maximum(q[1:] * .40 + .022 - ((P[:-1] * (1 - w) + P[1:] * w - Y) * M_).sum(1), 0), .25); up[:-1] = np.maximum(up[:-1], h); up[1:] = np.maximum(up[1:], h)
+    for _ in range(3): e_ = np.pad(np.maximum(np.maximum(up, np.r_[up[1:], up[-1]]), np.r_[up[0], up[:-1]]), 1, 'edge'); up = np.maximum(up, (e_[:-2] + 2 * e_[1:-1] + e_[2:]) / 4)          # 抬起来的地方前后带着一起抬，不出折
+    P = P + N * up[:, None]
     put(m, P, q, seed, n, tone * g.uniform(.86, 1.08), lump=.10)
     for i in range(split): b = g.uniform(.25, .75); j = int(b * (len(C) - 1)); crawl(m, skin, T[j], C[j], C[j] - (C[j] - z1) * g.uniform(.55, 1.15), q[j] * g.uniform(.5, .75), seed * 7 + i + 1, g, max(5, n - 1), step, sway * spread * 1.6, max(0, split - 2), True, 0.0, spread, tone, calm)
 
 
 # ---------- 几股拧在一起 ----------
-def rope(m, P, wide, count, r, seed, g, n=7, turns=.35, flat=.6, loose=.35, step=None, tone=1.0, lift=0.0, vary=0.0):
-    """一束根顺着 P 走：每股在断面里绕着走、互相穿插。wide：束的半宽（数或逐点），flat：上下压扁几成，turns：每米绕几分之一圈，loose：乱多少，vary：粗细差多少（0 差不多粗，.6 几根粗的带一堆细的）。"""
+def rope(m, P, wide, count, r, seed, g, n=7, turns=.35, flat=.6, loose=.35, step=None, tone=1.0, lift=0.0, vary=0.0, tail=0.0, head=0.0):
+    """一束根顺着 P 走：每股在断面里绕着走、互相穿插。wide：束的半宽（数或逐点），flat：上下压扁几成，turns：每米绕几分之一圈，loose：乱多少，vary：粗细差多少（0 差不多粗，.6 几根粗的带一堆细的）；tail、head：收尾、开头那几米里各股长短不一地变细，看得见头的地方用。"""
     P = np.asarray(P, float); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; long = s[-1]; mm = max(8, int(long / (step or max(.10, r * 2.2)))); e = np.linspace(0, long, mm); C = np.stack([np.interp(e, s, P[:, i]) for i in range(3)], -1); W = np.interp(e, s, np.broadcast_to(np.asarray(wide, float), (len(P),))); T = unit(np.gradient(C, axis=0)); side = unit(np.cross(T, [0, 0, 1.0])); up = np.cross(side, T)
     if (np.abs(T[:, 2]) > .86).any(): _, side, up = frames(C); up = -up          # 有竖着走的一段：断面平着挪过去，不然会突然翻个身
     for i in range(count):
-        a0 = 2 * np.pi * (i + g.random() * .7) / count; rho = math.sqrt(g.uniform(.12, 1)); a = a0 + turns * 2 * np.pi * e * g.choice([-1, 1], p=[.35, .65]) * g.uniform(.5, 1.3) + loose * 2.2 * noise1(e / 1.6 + i * 9.1, seed + i); q = np.clip(rho + loose * .8 * noise1(e / 1.1 + i * 5.3, seed + 50 + i), .05, 1.12); R = r * (float(np.clip(np.exp(g.normal(0, vary)), .35, 1.9)) if vary else g.uniform(.6, 1.35)) * (1 + .18 * noise1(e / .9 + i, seed + 90 + i)); X = C + side * (np.cos(a) * q * W)[:, None] + up * (np.sin(a) * q * W * flat + lift)[:, None]; put(m, X, R, seed + 200 + i, n, tone * g.uniform(.84, 1.10) * (.86 + .14 * np.sin(a).mean()))
+        a0 = 2 * np.pi * (i + g.random() * .7) / count; rho = math.sqrt(g.uniform(.12, 1)); a = a0 + turns * 2 * np.pi * e * g.choice([-1, 1], p=[.35, .65]) * g.uniform(.5, 1.3) + loose * 2.2 * noise1(e / 1.6 + i * 9.1, seed + i); q = np.clip(rho + loose * .8 * noise1(e / 1.1 + i * 5.3, seed + 50 + i), .05, 1.12); R = r * (float(np.clip(np.exp(g.normal(0, vary)), .35, 1.9)) if vary else g.uniform(.6, 1.35)) * (1 + .18 * noise1(e / .9 + i, seed + 90 + i)); X = C + side * (np.cos(a) * q * W)[:, None] + up * (np.sin(a) * q * W * flat + lift)[:, None]; w = 1.0
+        for d, f in ((tail, e[-1] - e), (head, e)):
+            if d: w = w * np.clip((f - d * .55 * g.random()) / (d * g.uniform(.4, 1)), 0, 1) ** .6
+        j = np.nonzero(w > 0)[0] if tail or head else np.arange(len(e)); put(m, X[j], np.broadcast_to(np.maximum(R * w, r * .05), (len(e),))[j], seed + 200 + i, n, tone * g.uniform(.84, 1.10) * (.86 + .14 * np.sin(a).mean()))
 
 
 # ---------- 披下来的须子 ----------

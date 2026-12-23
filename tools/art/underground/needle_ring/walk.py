@@ -38,7 +38,7 @@ def paving(g, s0, s1):
     """一排排横着铺的石板，每排几块，宽窄不一，缝歪一点。台阶那段每级单独铺，前沿一条长石。"""
     out = M(); lines = []; s = s0
     def row(a, b, up, n=None, ea=.03, eb=.03):
-        w = np.clip(np.exp(g.normal(0, .30, n or int(g.integers(4, 7)))), .55, 1.8); x = -EDGE + np.r_[0, np.cumsum(w / w.sum())] * 2 * EDGE; x2 = x + np.r_[0, g.normal(0, .035, len(x) - 2), 0]; sa, sb = g.normal(0, ea, len(x)), g.normal(0, eb, len(x)); sa, sb = np.convolve(np.pad(sa, 1, 'edge'), [.25, .5, .25], 'valid'), np.convolve(np.pad(sb, 1, 'edge'), [.25, .5, .25], 'valid')
+        w = np.clip(np.exp(g.normal(0, .30, n or int(g.integers(4, 7)))), .55, 1.8); x = -EDGE + np.r_[0, np.cumsum(w / w.sum())] * 2 * EDGE; x2 = x + np.r_[0, g.normal(0, .035, len(x) - 2), 0]; wob = lambda v, x, e: e * k.noise1(x / .55 + v * 7.3, 41); sa, sb = wob(a, x, ea), wob(b, x2, eb)          # 前后两排共用一条缝，歪得一样，不会咧开
         for i in range(len(x) - 1): q = [(a + sa[i], x[i]), (b + sb[i], x2[i]), (b + sb[i + 1], x2[i + 1]), (a + sa[i + 1], x[i + 1])]; out.put(stone(np.array(q), up, g))
     while s < s1 - .2:
         on = p.STAIR[0] <= s < p.STAIR[1] - .1
@@ -147,6 +147,14 @@ def area(q): x, y = q.T; return .5 * float(x @ np.roll(y, -1) - y @ np.roll(x, -
 def tidy(q, e):
     """挨得太近的角并掉。"""
     keep = [q[0]]; [keep.append(v) for v in q[1:] if np.linalg.norm(v - keep[-1]) > e]; return np.array(keep if len(keep) < 4 or np.linalg.norm(keep[0] - keep[-1]) > e else keep[:-1])
+def beyond(q, a, n):
+    """只留下 q 在过 a 点、朝 n 那一边的部分。"""
+    d = (q - a) @ n; o = []
+    for i in range(len(q)):
+        j = (i + 1) % len(q)
+        if d[i] >= 0: o.append(q[i])
+        if d[i] * d[j] < 0: o.append(q[i] + (q[j] - q[i]) * d[i] / (d[i] - d[j]))
+    return np.array(o) if len(o) > 2 else np.zeros((0, 2))
 def clip(q, poly):
     """用凸一点的边把 q 裁到 poly 里（poly 逆时针；有凹角的地方裁得偏多一点，看不出来）。"""
     from scipy.spatial import ConvexHull
@@ -166,9 +174,9 @@ def terrace(g):
     P = p.TERRACE; hull = P[[0, 1, 2, 3, 4, 5, 6, 7, 8]] ; out = dict(地=[], 石=[])
     m = M()
     for q in cells(hull, .74, 5):
-        s = p._S[np.argmin(np.hypot(p._C[:, None, 0] - q[:, 0], p._C[:, None, 1] - q[:, 1]).min(1))]; c = q.mean(0); o = p.at(s)[:2]; T = p.along(s); d = abs((c - o) @ A(-T[1], T[0]))
-        if d < EDGE + .05 and OPEN[0] - 1 < s < OPEN[1] + 1.5: continue          # 路自己铺过的地方不再铺
-        m.put(stone(q, 0.0, g, e=.025), lambda V: V + [0, 0, p.FLOOR])
+        s = p._S[np.argmin(np.hypot(p._C[:, None, 0] - q[:, 0], p._C[:, None, 1] - q[:, 1]).min(1))]; o = p.at(s)[:2]; T = p.along(s); n = A(T[1], -T[0])
+        if OPEN[0] - 1 < s < OPEN[1] + 1.5: q = beyond(q, o + n * (EDGE + .004), n)          # 路自己铺过的地方不再铺，齐着路边切
+        if len(q) > 2 and area(q) > .012: m.put(stone(tidy(q, .05), 0.0, g, e=.025), lambda V: V + [0, 0, p.FLOOR])
     out['地'].append(m.tris()); q = np.vstack([hull, hull.mean(0)]); n = len(hull); out['缝'] = [(np.c_[q, np.full(n + 1, p.FLOOR - .04)], np.stack([np.arange(n), (np.arange(n) + 1) % n, np.full(n, n)], 1), np.full(n + 1, .8))]
     E = P[[1, 2, 3, 4]] ; E = np.vstack([P[0] + (P[1] - P[0]) * .3, E]); r = M()          # 前沿：从拱门左脚绕到桥头
     for i in range(len(E) - 1):

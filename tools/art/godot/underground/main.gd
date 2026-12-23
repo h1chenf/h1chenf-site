@@ -4,6 +4,7 @@ extends Node3D
 ##   … --shot 图.png [--cam 图] [--go 38.5] [--eye x,y,z,看x,看y,看z,焦距÷宽] [--fine]      出一张图
 ##   … --film 目录 [--from 0 --to 100 --fps 15 --pace 4.4 --open 2.5]      从头走一遍，一帧帧存下来；open：开头那个镜头停几秒
 ##   … --frames 60                                             量每帧多少毫秒
+##   … --bright 4                                              整个提亮四倍，查暗处有没有穿帮；--cut 0 或 1：挡路的崖不剖、全剖
 
 const PACE := 4.4            ## 跑起来每秒几米
 const GLIDE := 3.0            ## 从开头的镜头滑到人身后用几秒
@@ -64,6 +65,8 @@ func _ready() -> void:
 		eye = way["eye"].map(_v)
 		look = way["look"].map(_v)
 		_hero()
+	if _arg("--bright"):
+		stage.set_all("dim", float(_arg("--bright")))
 	if _has("--fine"):
 		get_window().size *= 2
 		get_window().content_scale_size = get_window().size
@@ -219,6 +222,13 @@ func _mood(k: float) -> void:
 			stage.air({key: z})
 		else:
 			stage.air({key: lerpf(a[key], b[key], k)})
+	for name: String in stage.info.get("mats_walk", {}):            # 个别材质跟着人走的时候亮一点、暗一点
+		var c: Dictionary = stage.info["mats_walk"][name]
+		var old: Dictionary = stage.info["lake"]["mat"] if name == "水" else stage.info["mats"][name]
+		for key: String in c:
+			var v0: Variant = stage._value("", old[key])
+			var v1: Variant = stage._value("", c[key])
+			stage.mats[name].set_shader_parameter(key, v0 + (v1 - v0) * k)
 	var v: Array = stage.info.get("void", [0, 0, 0])
 	var u: Array = stage.info.get("void_walk", v)
 	world.background_color = Color(lerpf(v[0], u[0], k), lerpf(v[1], u[1], k), lerpf(v[2], u[2], k)).linear_to_srgb()
@@ -248,6 +258,8 @@ func _follow(dir: float) -> void:
 	if way.has("cut"):            # 崖挡在人前头就剖开
 		var x := clampf(went / float(way["step"]), 0.0, eye.size() - 1.001)
 		var c: float = lerpf(way["cut"][int(x)], way["cut"][int(x) + 1], x - int(x)) * k
+		if _arg("--cut"):
+			c = float(_arg("--cut"))
 		var f := _on(foot, went)
 		var d := _on(look, went)
 		stage.set_all("cut", Vector4(f.x, f.y, f.z, c))

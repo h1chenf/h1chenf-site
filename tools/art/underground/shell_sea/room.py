@@ -42,13 +42,18 @@ def main(quick=False):
         if n in ('壳', '小壳'): d['深浅'] = C * (.24 + .92 * np.clip(N @ k.unit(A(.45, -.45, .85)), 0, 1))          # 上头和右边亮，左边、底下暗
         if m in '塔岩街顶': d['杂'] = l.worn(V, G, N)
         items.append(d)
+    pack.save(f'{STAGE}/空壳静海', items, about(), size=16.0); print('共', round(time.time() - t, 1), 's')
+
+
+def about():
+    """材质、水、雾、火苗、镜头、路。"""
+    F = np.load(f'{p.WORK}/灯.npy')
     lake = dict(shader='lake', wave='纹_水', shore='图_岸距_静海', puff='纹_雾', net='纹_沫网', chart=(p_.MAP[0], -p_.MAP[1], p_.MAP[2]), deep=(.0008, .0015, .0026), low=(.02, .023, .029), high=(.004, .005, .007), foam=(.17, .18, .195), use_mirror=True, rough=.030, net_on=1.0, mirror_gain=1.0)
     s = np.arange(0, p.LONG, .5); foot = p.way(s); e, v = p.view(s)
-    meta = dict(mats=MATS, void=(.010, .012, .015), water=0.0, lake=dict(at=(10, 0, -130), size=(560, 330), mat=lake, mirror=True), flames=[(*pack.turn(f[:3]).tolist(), float(.44 + .36 * f[3])) for f in F], flame=dict(wide=1.1, glow=.10, tall=.30),
+    return dict(mats=MATS, void=(.010, .012, .015), water=0.0, lake=dict(at=(10, 0, -130), size=(560, 330), mat=lake, mirror=True), flames=[(*pack.turn(f[:3]).tolist(), float(.44 + .36 * f[3])) for f in F], flame=dict(wide=1.1, glow=.10, tall=.30),
                 fog=dict(low=(.066, .081, .097), high=(.0230, .0300, .0380), band=(8, 104), far=(104, 165), top=.985, pool=(.024, 1.6, 40.0, 0), pool_col=(.060, .070, .083), glow=(.074, .088, .102), glow_dir=pack.turn(FAR).tolist(), glow_wide=.05), fog_walk=dict(pool=(.020, 1.2, 14.0, 0)),
                 cams={'图': dict(pack.lens(p.CAM, A(1, 0, 0), A(0, 0, -1), A(0, 1, 0), p.F, (p.W, p.H)), shift=(0, (p.HORIZON - p.H / 2) / p.W))}, way=dict(step=.5, foot=pack.turn(foot).round(4).tolist(), eye=pack.turn(e).round(4).tolist(), look=pack.turn(v).round(5).tolist(), lens=p.F / p.W, shift=(0, (p.HORIZON - p.H / 2) / p.W), wet=0.0),
                 clouds=[dict(at=pack.turn(A(*q)).tolist(), size=z, mat=dict(puff='纹_雾', col=c, thick=t_, rag=.5, scale=sc, drift=(.0015, 0), upright=1.0)) for q, z, c, t_, sc in (((3.5, 322, 46), (150, 130), (.115, .126, .145), .85, (.3, .3)), ((3.5, 300, 40), (46, 84), (.30, .32, .35), .60, (.2, .2)), ((-60, 190, 9), (190, 30), (.055, .061, .072), .5, (1.0, .4)), ((70, 170, 8), (200, 26), (.050, .056, .066), .5, (1.1, .4)), ((10, 90, 3), (170, 12), (.046, .052, .062), .42, (1.4, .4)), ((-30, 52, 2), (90, 7), (.040, .045, .054), .35, (1.4, .4)), ((52, 50, 2), (90, 7), (.040, .045, .054), .35, (1.4, .4)), ((-17, 13.4, 1.5), (17, 3.4), (.066, .078, .092), .80, (.55, .3)), ((-27, 12.6, 1.9), (9, 3.6), (.060, .071, .084), .75, (.4, .3)), ((36.6, 15.2, 1.7), (13, 3.8), (.066, .078, .092), .80, (.5, .3)), ((41.5, 16.6, 2.1), (8, 4.0), (.062, .073, .086), .75, (.4, .3)))])
-    pack.save(f'{STAGE}/空壳静海', items, meta, size=16.0); print('共', round(time.time() - t, 1), 's')
 
 
 class p_:          # 岸线图：离水边的石头、空壳多远。盖住近处这一块
@@ -62,4 +67,4 @@ def chart():
     d = distance_transform_edt(~g) * p_.MAP[2] / n; x, y = np.meshgrid(p_.MAP[0] + (np.arange(n) + .5) / n * p_.MAP[2], p_.MAP[1] + (np.arange(n) + .5) / n * p_.MAP[2]); m = sum(np.exp(-((x - a) / r) ** 2 - ((y - b) / q) ** 2) for a, b, r, q in ((-2.6, 7.0, 3.0, 3.2), (-3.4, 11.5, 2.2, 2.4), (13.5, 19.5, 4.5, 2.0), (34.0, 11.5, 3.0, 3.0), (22.0, 13.4, 6.0, 1.2))); Image.fromarray((np.dstack([np.clip(.5 - d / 12, 0, 1), np.clip(m, 0, 1), 0 * d]) * 255 + .5).astype(np.uint8)[::-1]).save(f'{STAGE}/图_岸距_静海.png')
 
 
-if __name__ == '__main__': os.makedirs(STAGE, exist_ok=True); chart(); main('快' in sys.argv)
+if __name__ == '__main__': os.makedirs(STAGE, exist_ok=True); pack.retouch(f'{STAGE}/空壳静海', about()) if '只改' in sys.argv else (chart(), main('快' in sys.argv))

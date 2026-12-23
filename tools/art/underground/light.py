@@ -77,3 +77,13 @@ def bake(parts, lamps, sky, albedo, n=220, glow=None, block=None, off=(), log=Tr
     k = np.linalg.norm(M, axis=1) / np.maximum(E @ lum, 1e-9); Q = unit(M) * np.clip(k, 0, 1)[:, None]
     if log: print('天光和反光', round(time.time() - t, 1), 's', flush=True)
     return {x: (E[a:b], Q[a:b], np.clip(O[a:b] / np.pi, 0, 1)) for x, a, b in zip(names, st[:-1], st[1:])}
+
+
+def unbury(V, E, D, O, lim=.10, reach=.45, keep=.5):
+    """埋在别的东西里头的点是全黑的，带着它的三角面露在外头的那半边会黑成一个星形。
+    这些点改用旁边露在外头的点的光（打个折）。返回新的 (光, 向, 敞)。"""
+    from scipy.spatial import cKDTree
+    a = O < lim; b = O > lim * 2
+    if not a.any() or b.sum() < 8: return E, D, O
+    d, i = cKDTree(V[b]).query(V[a], 6, distance_upper_bound=reach); ok = np.isfinite(d); w = np.where(ok, 1 / (np.where(ok, d, 1) + .02), 0); n = w.sum(1); hit = n > 0; w = w[hit] / n[hit, None]; i = np.where(ok, i, 0)[hit]; j = np.nonzero(a)[0][hit]
+    E, D, O = E.copy(), D.copy(), O.copy(); E[j] = np.maximum(E[j], keep * (E[b][i] * w[..., None]).sum(1)); D[j] = (D[b][i] * w[..., None]).sum(1); O[j] = np.maximum(O[j], keep * (O[b][i] * w).sum(1)); return E, D, O
