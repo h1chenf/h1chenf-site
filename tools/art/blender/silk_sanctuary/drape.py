@@ -34,46 +34,54 @@ class Ground:
         P = np.array(P); return np.c_[P, s.at(P[:, 0], P[:, 1])]
 
 
-def ridge(a, p=.75): """一道褶：峰圆谷窄，0..1。"""; return (.5 + .5 * np.cos(math.tau * a)) ** p
+def ridge(a, p=1.5): """一道褶：峰窄谷宽，0..1。薄绸子搭着就是这样，峰谷一样圆会像一把面条。"""; return (.5 + .5 * np.cos(math.tau * a)) ** p
 
 
 def pleats(Q, V, n, seed, f, k2=2.7):
-    """两级褶子：几道粗的定大势，里头再分细的，细的有的并进粗的里。返回 (高低 0..1, 粗褶的峰)。"""
-    a = n * Q + .62 * noise1(V * .75 + Q * 1.9, seed + 3) * ss(.05, .5, f) + .30 * noise1(V * 1.9 - Q * 4.1, seed + 4) * ss(.1, .6, f) + .28 * noise1(Q * n * .5, seed + 5); big = ridge(a, .8); b = k2 * a + .7 * noise1(V * 1.1 + Q * 6, seed + 6) + .35 * noise1(V * 2.7 - Q * 9, seed + 8); fine = ridge(b, .7) * (.62 + .38 * noise1(b * .37 + V * .5, seed + 9)); return (.80 + .35 * noise1(np.floor(a + .5) * 1.7 + V * .3, seed + 7)) * (.62 * big + .46 * fine), big
+    """两级褶子：几道粗的定大势，里头再分细的。粗细、深浅都不匀，有的走着走着并进旁边一道。返回 (高低 0..1, 粗褶的峰)。"""
+    a = n * Q + .62 * noise1(V * .75 + Q * 1.9, seed + 3) * ss(.05, .5, f) + .34 * noise1(V * 1.9 - Q * 4.1, seed + 4) * ss(.1, .6, f) + .40 * noise1(Q * n * .5, seed + 5); i = np.floor(a + .5); hi = np.clip(.82 + .50 * noise1(i * 1.7 + V * .5, seed + 7), .38, 1.3); big = ridge(a, 1.35 + .5 * noise1(i * 2.3, seed + 10)) * hi; b = k2 * a + .8 * noise1(V * 1.1 + Q * 6, seed + 6) + .4 * noise1(V * 2.9 - Q * 9, seed + 8); fine = ridge(b, 1.6) * np.clip(.55 + .65 * noise1(b * .37 + V * .8, seed + 9), 0, 1.2)
+    x = 1.1 * a + V * (2.6 + 1.2 * noise1(Q * 2, seed + 12)) + .8 * noise1(V * 1.3 + Q * 2.2, seed + 13); kink = ridge(x, 2.2) * ss(.05, .55, noise1(V * 1.05 + Q * 3.1, seed + 14)) * ss(.1, .3, f)                      # 斜着的短褶：布拐弯、被压住的地方才有
+    return .70 * big + .34 * fine + .30 * kink * (1 - .5 * big) + .10 * noise1(V * 1.7 + Q * 3, seed + 11), ridge(a, 1.0)
 
 
-def fan(G, x, y, L, seed, W=(.35, 1.7), n=6, head=None, amp=.46, sway=.35, zig=.16, up=.02, lean=.30, res=16, step=.075, knot=0.0, tips=(3, 6), cap=.17, hem=0.0):
-    """从 (x, y) 揪起来的一点往下淌 L 米。W：上头、下头多宽；n：几道粗褶；amp：褶子多深（占一道褶宽的几成）；res：一道粗褶分几格；knot：揪起来的地方鼓多高；hem：下摆掖进去几成（1 是全掖进别的布里，看不到边）。返回网格。"""
-    g = rng(seed); P = G.way(x, y, L, head, sway=sway, seed=seed % 997); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; L = min(L, s[-1]); nq, nv = n * res + 1, max(10, int(L / step)); u, l = ragged(1.0, g, zig, tips=tips); q = np.linspace(0, 1, nq); t = np.linspace(0, 1, nv); Q, V = np.meshgrid(q, t); V = V * np.interp(q, u, l)[None] * L
-    at = lambda v: np.stack([np.interp(v, s, P[:, a]) for a in range(2)], -1); D = unit(at(V + .15) - at(np.maximum(V - .15, 0))); side = np.stack([-D[..., 1], D[..., 0]], -1); f = V / L; wide = W[0] + (W[1] - W[0]) * f ** .72 * (1 + .10 * noise1(f * 3, seed + 1)); c = Q - .5; bow = c * (1 + .16 * noise1(V * 1.1 + 3 * np.sign(c), seed + 2))
-    w, big = pleats(Q, V, n, seed, f); pit = wide / n; h = np.minimum(pit * amp, cap) * (.55 + .45 * ss(.0, .18, f)); tuck = ss(0, .07, Q) * ss(1, .93, Q)
-    xy = at(V) + side * (bow * wide + g.choice([-1, 1]) * lean * pit * (big - .5) * ss(.05, .3, f))[..., None]; z = G.at(xy[..., 0], xy[..., 1]); e = .16; gx, gy = (G.at(xy[..., 0] + e, xy[..., 1]) - G.at(xy[..., 0] - e, xy[..., 1])) / (2 * e), (G.at(xy[..., 0], xy[..., 1] + e) - G.at(xy[..., 0], xy[..., 1] - e)) / (2 * e); N = unit(np.stack([-gx, -gy, 1 + 0 * gx], -1)); o = (up + h * w) * tuck - .05 * (1 - tuck) + knot * np.exp(-(V / .22) ** 2) * (1 - (2 * c) ** 2) - .10 * ss(.10, 0, V) * (knot <= 0) - (h * w * .55 * (1 - hem) + (h * w + .07) * hem) * ss(.72, 1, f)
-    X = np.concatenate([xy, z[..., None]], -1) + N * o[..., None]; return M().put(k.grid(X[:, ::-1], (.66 + .38 * np.clip(w, 0, 1))[:, ::-1].ravel()))
+def fan(G, x, y, L, seed, W=(.35, 1.7), n=6, head=None, turn=2.2, amp=.56, sway=.35, zig=.10, up=.02, lean=.30, res=16, step=.075, tips=(3, 6), cap=.17, hem=0.0, drop=None):
+    """从 (x, y) 揪起来的一点往下淌 L 米。W：上头、下头多宽；n：几道粗褶；amp：褶子多深（占一道褶宽的几成）；res：一道粗褶分几格；hem：下摆掖进去几成（1 是全掖进别的布里，看不到边）；
+    drop：(H, r0, r1) 先从离地 H 米高的地方挂下来，离 (x, y) 从 r0 到 r1 米远，落地以后再顺着坡淌。返回网格。"""
+    g = rng(seed); head = head if head is not None or not drop else 0.; o_ = A(x, y); H, r0, r1 = drop or (0, 0, 0); e = A(math.sin(head), -math.cos(head)) if drop else A(0, 0); P = G.way(*(o_ + e * r1), L, head, turn=turn, sway=sway, seed=seed % 997); hz = np.zeros(len(P))
+    if drop: u = np.linspace(0, 1, int(H / .05) + 2)[:-1]; c = o_ + e * (r0 + (r1 - r0) * u ** 1.5)[:, None]; zc = G.at(c[:, 0], c[:, 1]); hz = np.r_[H * (1 - u) + (P[0, 2] - zc) * u ** 3, hz]; P = np.r_[np.c_[c, zc], P]
+    s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P + np.c_[0 * hz, 0 * hz, hz], axis=0), axis=1))]; L = min(L + H, s[-1]); nq, nv = n * res + 1, max(10, int(L / step)); u, l = ragged(1.0, g, zig, tips=tips); q = np.linspace(0, 1, nq); Q, V = np.meshgrid(q, np.linspace(0, 1, nv)); V = V * np.interp(q, u, l)[None] * L
+    at = lambda v: np.stack([np.interp(v, s, P[:, a]) for a in range(2)], -1); D = unit(at(V + .15) - at(np.maximum(V - .15, 0)) + 1e-9); side = np.stack([-D[..., 1], D[..., 0]], -1); f = V / L; f1 = np.clip((V - H) / max(L - H, .1), 0, 1); w0 = W[0] if not drop else np.minimum(.10 + 2.1 * (r0 + (r1 - r0) * np.clip(V / max(H, .1), 0, 1) ** 1.5), W[1]); wide = w0 + (W[1] - w0) * f1 ** .72 * (1 + .10 * noise1(f * 3, seed + 1)); c = Q - .5; bow = c * (1 + .16 * noise1(V * 1.1 + 3 * np.sign(c), seed + 2))
+    w, big = pleats(Q, V, n, seed, f); pit = wide / n; h = np.minimum(pit * amp, cap) * (.55 + .45 * ss(.0, .18, f)); tuck = ss(0, .07, Q) * ss(1, .93, Q); fall = np.interp(V, s, hz); up_ = ss(0, .35, fall)                      # 还挂着的那一截：往外鼓，不往上
+    xy = at(V) + side * (bow * wide + g.choice([-1, 1]) * lean * pit * (big - .5) * ss(.05, .3, f))[..., None] - D * (up_ * (bow * wide) ** 2 / np.maximum(wide, .2) * 1.1)[..., None]; z = G.at(xy[..., 0], xy[..., 1]); z = z + (np.interp(V, s, P[:, 2]) - z) * up_ + fall; d = .16; gx, gy = (G.at(xy[..., 0] + d, xy[..., 1]) - G.at(xy[..., 0] - d, xy[..., 1])) / (2 * d), (G.at(xy[..., 0], xy[..., 1] + d) - G.at(xy[..., 0], xy[..., 1] - d)) / (2 * d); N = unit(np.stack([-gx, -gy, 1 + 0 * gx], -1)); N = unit(N * (1 - up_[..., None]) + np.concatenate([D, .15 + 0 * D[..., :1]], -1) * up_[..., None])
+    o = (up + h * w) * tuck - .05 * (1 - tuck) - .10 * ss(.10, 0, V) - (h * w * .55 * (1 - hem) + (h * w + .07) * hem) * ss(.72, 1, f); X = np.concatenate([xy, z[..., None]], -1) + N * o[..., None]; return M().put(k.grid(X[:, ::-1], (.54 + .50 * np.clip(w, 0, 1))[:, ::-1].ravel()))
 
 
-def hang(P, across, W, seed, n=5, amp=.44, zig=.14, lean=.30, res=16, step=.07, cap=.15, tips=(3, 6), up=.015, tuck=.05, hem=0.0):
+def hang(P, across, W, seed, n=5, amp=.54, zig=.14, lean=.30, res=16, step=.07, cap=.15, tips=(3, 6), up=.015, tuck=.05, hem=0.0):
     """沿着一条三维的路铺布：挂在墙上、从台沿翻下来的都用它。P：路上的点，从上到下；across：布的横向，从正面看朝右；W：[(走到几成, 多宽), ...]。"""
     g = rng(seed); P = k.curve(np.asarray(P, float), 120) if len(P) < 50 else np.asarray(P, float); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; L = s[-1]; E = unit(np.broadcast_to(np.asarray(across, float), P.shape)); nq, nv = n * res + 1, max(10, int(L / step)); u, l = ragged(1.0, g, zig, tips=tips); Q, V = np.meshgrid(np.linspace(0, 1, nq), np.linspace(0, 1, nv)); V = V * np.interp(Q, u, l) * L; f = V / L
     pick = lambda B, v: np.stack([np.interp(v, s, B[:, a]) for a in range(3)], -1); D = unit(pick(P, V + .06) - pick(P, np.maximum(V - .06, 0))); side = unit(pick(E, V)); N = unit(np.cross(D, side)); wide = np.interp(f, *np.array(W, float).T) * (1 + .10 * noise1(f * 4, seed + 1)); w, big = pleats(Q, V, n, seed, .1 + f); pit = wide / n; h = np.minimum(pit * amp, cap); t = ss(0, .06, Q) * ss(1, .94, Q)
-    X = pick(P, V) + side * ((Q - .5) * wide + g.choice([-1, 1]) * lean * pit * (big - .5) * ss(.03, .2, f))[..., None] + N * ((up + h * w) * t - tuck * (1 - t) - (h * w + tuck) * hem * ss(.75, 1, f))[..., None]; return M().put(k.grid(X[:, ::-1], (.66 + .38 * np.clip(w, 0, 1))[:, ::-1].ravel()))
+    X = pick(P, V) + side * ((Q - .5) * wide + g.choice([-1, 1]) * lean * pit * (big - .5) * ss(.03, .2, f))[..., None] + N * ((up + h * w) * t - tuck * (1 - t) - (h * w + tuck) * hem * ss(.75, 1, f))[..., None]; return M().put(k.grid(X[:, ::-1], (.54 + .50 * np.clip(w, 0, 1))[:, ::-1].ravel()))
 
 
-def swag(G, a, b, D, seed, m=4, amp=.42, lean=.35, top=.12, res=15, nu=44, cap=.13):
+def swag(G, a, b, D, seed, m=4, amp=.34, lean=.35, top=.12, res=15, nu=44, cap=.13):
     """两头挂在坡上 a、b 两点，当中坠下去 D 米（顺着坡量），折成 m 道弯。"""
     g = rng(seed); a, b = A(*a), A(*b); mid = (a + b) / 2; d = G.down(*mid, r=.45); sl = float(np.hypot(*d)); d = unit(d) if sl > .02 else A(0, -1); L = np.hypot(*(b - a)); u = np.linspace(0, 1, nu); nw = m * res + 1; w = np.linspace(0, 1, nw); W, U = np.meshgrid(w, u, indexing='ij'); hang = (4 * U * (1 - U)) ** .80; skew = .5 + g.uniform(-.14, .14); hang = np.interp(U.ravel(), [0, skew, 1], [0, .5, 1]).reshape(U.shape); hang = (4 * hang * (1 - hang)) ** .8
     f, _ = pleats(W, U * L, m, seed, .5 + 0 * W); depth = (top + (D - top) * W * (1 + .16 * noise1(U * 4, seed + 2) * W)) * hang + .10 * W * (1 - hang); plan = depth / math.sqrt(1 + sl * sl); pit = D / m * (.25 + .75 * hang); xy = a + (b - a) * U[..., None] + d * (plan + lean * pit * (f - .5) * .6)[..., None]; end = ss(0, .05, U) * ss(1, .95, U)
     z = G.at(xy[..., 0], xy[..., 1]); e = .16; gx, gy = (G.at(xy[..., 0] + e, xy[..., 1]) - G.at(xy[..., 0] - e, xy[..., 1])) / (2 * e), (G.at(xy[..., 0], xy[..., 1] + e) - G.at(xy[..., 0], xy[..., 1] - e)) / (2 * e); N = unit(np.stack([-gx, -gy, 1 + 0 * gx], -1)); o = .02 + np.minimum(pit * amp, cap) * f * (.35 + .65 * end) - .09 * ss(.08, 0, W)
-    X = np.concatenate([xy, z[..., None]], -1) + N * o[..., None]; m_ = k.grid(X, (.66 + .38 * np.clip(f, 0, 1)).ravel()); V, F, _, _ = m_.arrays(); n = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]).sum(0); return M().put(m_ if n[2] > 0 else k.grid(X[:, ::-1], (.66 + .38 * np.clip(f, 0, 1))[:, ::-1].ravel()))
+    X = np.concatenate([xy, z[..., None]], -1) + N * o[..., None]; m_ = k.grid(X, (.54 + .50 * np.clip(f, 0, 1)).ravel()); V, F, _, _ = m_.arrays(); n = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]).sum(0); return M().put(m_ if n[2] > 0 else k.grid(X[:, ::-1], (.54 + .50 * np.clip(f, 0, 1))[:, ::-1].ravel()))
 
 
 def lump(G, x, y, r, seed, h=.5, n=7):
     """随手扔下的一小团：褶子从当中拧着往外散，边上贴地。"""
     g = rng(seed); t = np.linspace(0, 1, 14); th = np.linspace(0, math.tau, n * 8 + 1); T, F = np.meshgrid(t, th, indexing='ij'); R = r * T * (1 + .22 * noise1(np.cos(F) * 1.4 + 2, seed) + .16 * noise1(np.sin(F) * 1.9 + 5, seed + 1)); sq = g.uniform(.6, .95); a = g.uniform(0, 3); c, s = math.cos(a), math.sin(a); X, Y = R * np.cos(F), R * np.sin(F) * sq; ph = n * F / math.tau + g.uniform(-1.3, 1.3) * T + .5 * noise1(np.cos(F) * 2 + T * 2, seed + 2); f = ridge(ph); bump = h * r * (1 - T ** 2) ** .8 * (.75 + .35 * noise1(X / r * 1.6 + 1, seed + 3)); xy = np.stack([x + c * X - s * Y, y + s * X + c * Y], -1); z = G.at(xy[..., 0], xy[..., 1]) + bump + .20 * r * T * (1 - T * .55) * f - .03 * T
-    X = np.concatenate([xy, z[..., None]], -1); X[:, -1] = X[:, 0]; return M().put(k.grid(X[::-1], (.66 + .38 * np.clip(f, 0, 1))[::-1].ravel()))
+    X = np.concatenate([xy, z[..., None]], -1); X[:, -1] = X[:, 0]; return M().put(k.grid(X[::-1], (.54 + .50 * np.clip(f, 0, 1))[::-1].ravel()))
 
 
-def build(G, L):
-    """L：[[(做法, 参数), ...], ...]，从最底下一层到最上头一层。返回 [网格]，和 L 里的顺序一样。"""
+def build(G, L, bury=.26):
+    """L：[[(做法, 参数), ...], ...]，从最底下一层到最上头一层。返回 [网格]，和 L 里的顺序一样。埋在别的布底下 bury 米以上的面都删掉。"""
     out = []
     for S in L: R = [f(**a) if f is hang else f(G, **a) for f, a in S]; G.lay([m.arrays()[0] for m in R]); out += R
+    d = np.hypot(*np.gradient(G.S, G.step)); steep = maximum_filter(np.minimum(d, 8), 7); at = lambda B, V: map_coordinates(B, [(V[:, 0] - G.lo[0]) / G.step, (V[:, 1] - G.lo[1]) / G.step], order=1, mode='nearest')
+    for i, m in enumerate(out):
+        V, Q, _, C = m.arrays(); deep = (at(G.Z, V) - V[:, 2]) / np.sqrt(1 + at(steep, V) ** 2) > bury; Q = Q[~deep[Q].all(1)]; u, inv = np.unique(Q, return_inverse=True); out[i] = M().add(V[u], inv.reshape(-1, 4), C[u]) if len(Q) else None
     return out
