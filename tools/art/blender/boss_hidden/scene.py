@@ -4,6 +4,7 @@ from scipy import ndimage as ndi
 import raster, ref, noise
 from ref import CACHE
 from pieces import OUT
+from shell import inpoly
 import lines_coat as LC
 K = 4                          # 深度图每单位像素
 BOX = dict(front=(145, 8, 503, 745), side=(690, 8, 862, 745), back=(1042, 8, 1398, 745)); BOX['right'] = BOX['side']
@@ -25,27 +26,17 @@ SF = 6                         # 距离场每图像素格数
 def traced(view):
     """拆缝时描过的线，按所在的图分开。"""
     x0, _, x1, _ = BOX[view]; return [L for k, L in LC.R_.items() if L[:, 0].mean() > x0-40 and L[:, 0].mean() < x1+40 and k not in ('col_in',)]
-def link(L, R=9., ang=.45):
-    """断成几截的裂纹接起来：头对头、方向顺的补一小段。返回 (线组, 每条两头是不是真的头)。"""
+def ends(L, r=.8):
+    """每条裂纹的两头是不是断头（旁边没有别的裂纹接着）。"""
     from scipy.spatial import cKDTree
-    E = []; V = []; own = []
-    for i, (p, _, _) in enumerate(L):
-        m = min(len(p)-1, 14)
-        for e, a, b in ((0, p[0], p[m]), (1, p[-1], p[-1-m])): t = a-b; E.append(a); V.append(t/max(np.hypot(*t), 1e-6)); own.append((i, e))
-    E, V = np.array(E), np.array(V); C = []
-    for a, b in cKDTree(E).query_pairs(R):
-        if own[a][0] == own[b][0]: continue
-        v = E[b]-E[a]; l = np.hypot(*v)
-        if l < .6: C.append((l, a, b)); continue
-        c1, c2 = V[a]@v/l, -V[b]@v/l
-        if c1 > ang and c2 > ang: C.append((l*(1+2*(1-c1)+2*(1-c2)), a, b))
-    free = np.ones(len(E), bool); out = list(L); fr = [[True, True] for _ in L]
-    for _, a, b in sorted(C):
-        if not (free[a] and free[b]): continue
-        free[a] = free[b] = False; (i, e), (j, f) = own[a], own[b]; fr[i][e] = fr[j][f] = False; l = np.hypot(*(E[b]-E[a]))
-        if l < .6: continue
-        t = np.linspace(0, 1, max(3, int(l*3)))[:, None]; q = E[a]*(1-t)**3+3*(E[a]+V[a]*l*.33)*t*(1-t)**2+3*(E[b]+V[b]*l*.33)*t*t*(1-t)+E[b]*t**3; wa, wb, ka, kb = L[i][1][-e], L[j][1][-f], L[i][2][-e], L[j][2][-f]; t = t[:, 0]; out.append((q, wa*(1-t)+wb*t, (ka*(1-t)+kb*t)*.8)); fr.append([False, False])
-    return out, fr
+    P = np.vstack([p for p, _, _ in L]); own = np.concatenate([np.full(len(p), i) for i, (p, _, _) in enumerate(L)]); T = cKDTree(P); return [[not any(own[k] != i for k in T.query_ball_point(p[e], r)) for e in (0, -1)] for i, (p, _, _) in enumerate(L)]
+def keep(L, r=.9, strong=.10, long=9.):
+    """挑裂纹：够深或够长的留下；浅的只留两头都接在留下的裂纹上的（它们是同一道裂纹里浅下去的那截）。"""
+    from scipy.spatial import cKDTree
+    n = len(L); m = np.array([w.mean() for _, w, _ in L]); ln = np.array([np.hypot(*np.diff(p, axis=0).T).sum() for p, _, _ in L]); ok = (m >= strong) & (ln >= 3) | (ln >= long) & (m >= .045); E = np.array([[p[0], p[-1]] for p, _, _ in L]).reshape(-1, 2); T = cKDTree(E); nb = [[[k//2 for k in T.query_ball_point(E[2*i+e], r) if k//2 != i] for e in (0, 1)] for i in range(n)]
+    for lim, both in ((.09, False), (.05, True), (.05, True), (.022, True), (.022, True)):
+        add = [i for i in range(n) if not ok[i] and m[i] >= lim and (all if both else any)(any(ok[k] for k in q) for q in nb[i])]; ok[add] = True
+    return [L[i] for i in range(n) if ok[i]]
 def grow(L, fr, seed=0):
     """裂纹没接上的头，顺着走向再细细裂出去一段，碰到别的裂纹就停。"""
     from scipy.spatial import cKDTree
@@ -63,10 +54,19 @@ def grow(L, fr, seed=0):
     return out
 # 图上的明暗交界、五官折线，不是裂纹：(视图, x0, y0, x1, y1)
 NOT = [('front', 319, 65, 328, 106)]
-# 正好落在拆片缝上的两个大破口，留着
-TORN = [('front', 236, 466, 260, 508), ('front', 380, 462, 394, 492)]
+# 正好落在拆片缝上的几个大破口，留着
+TORN = [('front', 236, 466, 260, 508), ('front', 380, 462, 394, 492), ('front', 406, 396, 418, 442), ('front', 410, 558, 428, 626)]
+# 图上有、但是压在明暗交界上取不干净的裂纹，手描：(视图, 点, 宽)
+_m = lambda w, *p: ('front', list(p), w)
+DRAW = [_m(.62, (323.2,37),(323.6,41),(324,45)), _m(.30, (324,45),(324.2,49),(323.9,54)), _m(.62, (323.9,54),(323.7,59.6),(323.1,60.7)),      # 面罩：正中一道，下面几道细的
+        _m(.42, (322.6,65.4),(324.1,67.6),(324.4,71.5)), _m(.34, (349.6,71.6),(346.2,74),(343.2,76.5),(338.4,78.4),(335.7,80.7),(334.6,82.9),(330.7,86.2),(327.3,88.4)), _m(.38, (327.3,88.4),(327.6,84),(328.4,81.2),(330,79.4)), _m(.46, (335.2,75.6),(336.7,75),(336.5,73.2)), _m(.06, (336.5,73.2),(334.8,70.1),(333.2,66)),
+        _m(.10, (330.1,61.4),(332.3,64),(335.1,64.6),(336.4,63.9)), _m(.30, (336.4,63.9),(336.6,60.2)), _m(.40, (341,61.4),(344.8,58.2)), _m(.40, (332.2,46),(330.9,49),(330.3,51.6)), _m(.22, (333.8,91),(333.6,96.8),(332.8,100.2)), _m(.10, (318.4,78.4),(321.8,79.8),(323.6,81.9),(325.1,83)), _m(.36, (323.5,96.4),(323.4,101.4)), _m(.05, (323.8,96.2),(328.6,95.3)),
+        _m(.05, (305.1,48.6),(306.4,53),(308.6,57)), _m(.06, (311.4,71.5),(312,75.4),(314,80.6)), _m(.05, (310,87),(312.4,90.4)), _m(.12, (316.6,90.6),(318.6,90.2)), _m(.05, (315,95.4),(318,99.2)), _m(.14, (319.8,53.2),(322,54.8))]
+FACE = np.array(LC.MASK_O, float)      # 面罩上自动取的裂纹又碎又乱（图上那里全是光影过渡），一律不要，只用手描的
+# 图上釉面整块崩掉、露出灰褐胎子的地方
+CHIP = [('front', [(373.6,157.2),(375.4,154.2),(377.4,153.4),(379.0,151.8),(381.4,154.6),(383.4,157.2),(384.2,160.4),(381.8,161.2),(379.0,161.6),(376.2,160.6)]), ('front', [(382.4,112.2),(385.0,111.6),(387.4,114.6),(388.8,118.6),(386.6,119.0),(384.4,116.8)])]
 def crackfield(force=False):
-    """{视图: (到最近裂纹的距离, 宽, 深浅, 是不是缝着线的大缝)}，单位图像素，左上角 BOX，SF 格一像素。拆片的缝和针脚已经剔掉。"""
+    """{视图: (到最近裂纹的距离, 宽, 深浅, 是不是缝着线的大缝, 这里图上看不看得清)}，单位图像素，左上角 BOX，SF 格一像素。拆片的缝和针脚已经剔掉。"""
     fn = CACHE+'cracks.pkl'
     if os.path.exists(fn) and not force: return pickle.load(open(fn, 'rb'))
     from scipy.spatial import cKDTree
@@ -78,15 +78,15 @@ def crackfield(force=False):
             ln = np.hypot(*np.diff(p, axis=0).T).sum()
             if S is not None and ln < 13 and (S.query(p)[0] < 2.6).mean() > .5: continue      # 针脚的短横，另外当线做
             if Q is not None and (Q.query(p)[0] < 1.6).mean() > .6: continue                   # 缝本身，下面照描的线画
+            if v == 'front' and inpoly(p[:, 0][None], p[:, 1][None], FACE).mean() > .55: continue
             if any(v == b[0] and ((p[:, 0] > b[1]) & (p[:, 0] < b[3]) & (p[:, 1] > b[2]) & (p[:, 1] < b[4])).mean() > .6 for b in NOT): continue
-            if wd.mean() < .10 or (ln < 7 and wd.mean() < .22): continue
-            L.append((p, wd, dk))
-        n = len(L); L, fr = link(L); G_ = grow(L, fr, n)
-        def put(p, a, b, g, ends):
+            if wd.mean() >= .022: L.append((p, np.maximum(wd, .05), dk))
+        L = keep(L); n = len(L); fr = ends(L); G_ = grow(L, fr, n)
+        def put(p, a, b, g, ends, free=False):
             s = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]; t = np.linspace(0, s[-1], max(2, int(s[-1]*SF*1.6))); q = np.stack([np.interp(t, s, p[:, k]) for k in (0, 1)], 1); a, b = np.interp(t, s, a), np.interp(t, s, b); f = np.ones(len(t)); m = min(3.5, s[-1]*.4)
             if ends[0]: f = np.minimum(f, .10+.90*np.clip(t/m, 0, 1))
             if ends[1]: f = np.minimum(f, .10+.90*np.clip((s[-1]-t)/m, 0, 1))
-            k = T.query(q)[0] > 1.4+.7*np.minimum(a, 2.5)
+            k = (T.query(q)[0] > 1.4+.7*np.minimum(a, 2.5)) | free
             for b_ in TORN:
                 if b_[0] == v: k |= (q[:, 0] > b_[1]) & (q[:, 0] < b_[3]) & (q[:, 1] > b_[2]) & (q[:, 1] < b_[4]) & (a > .9)
             q, a, b = q[k], np.minimum(a*f, 2.8)[k], b[k]
@@ -94,7 +94,9 @@ def crackfield(force=False):
             ix = np.round((q[:, 0]-x0+.5)*SF-.5).astype(int); iy = np.round((q[:, 1]-y0+.5)*SF-.5).astype(int); k = (ix >= 0) & (ix < w) & (iy >= 0) & (iy < h); M[iy[k], ix[k]] = True; W[iy[k], ix[k]] = a[k]; D[iy[k], ix[k]] = b[k]; G[iy[k], ix[k]] = g
         for p, a, b in G_: put(p, a, b, 0., (False, True))
         for (p, a, b), e in zip(L, fr): put(p, a, b, 0., (e[0] and a[:9].mean() < .14, e[1] and a[-9:].mean() < .14))
+        for u, l, a in DRAW:
+            if u == v: q = noise.rough(np.array(l, float), .30, .3, 5, 6.); put(q, np.full(len(q), a), np.full(len(q), .8), 0., (False, True), True)
         for s in stitch.all_():
             if s.view == v: q = noise.rough(s.line, .55, .3, int(s.t[0]*100) % 997, 7.); put(q, np.full(len(q), .55), np.full(len(q), .8), 1., (True, True))
-        d, (iy, ix) = ndi.distance_transform_edt(~M, return_indices=True); bl = lambda I: cv2.GaussianBlur(I[iy, ix], (0, 0), SF*.22).astype(np.float32); R[v] = (np.minimum(d/SF, 60).astype(np.float32), bl(W), bl(D), bl(G)); print(v, '裂纹', n, '条，接了', len(L)-n, '处，续了', len(G_), '头')
+        sm_ = cv2.GaussianBlur(np.where(M, W, 0), (0, 0), 2.2*SF)/np.maximum(cv2.GaussianBlur(M.astype(np.float32), (0, 0), 2.2*SF), 1e-4); W = np.where(M, .55*W+.45*np.minimum(sm_, W+.35), 0); d, (iy, ix) = ndi.distance_transform_edt(~M, return_indices=True); bl = lambda I: cv2.GaussianBlur(I[iy, ix], (0, 0), SF*.22).astype(np.float32); b_ = cv2.GaussianBlur(cv2.morphologyEx(cv2.medianBlur(cv2.cvtColor(ref.sheet(), cv2.COLOR_RGB2GRAY), 3), cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))[y0:y1, x0:x1].astype(np.float32)/255, (0, 0), 3.); lit = cv2.resize(np.clip((b_-.42)/.14, 0, 1), (w, h), interpolation=cv2.INTER_LINEAR); R[v] = (np.minimum(d/SF, 60).astype(np.float32), bl(W), bl(D), bl(G), lit); print(v, '裂纹', n, '段，断头', sum(map(sum, fr)), '，续了', len(G_), '头', flush=True)
     pickle.dump(R, open(fn, 'wb'), 4); return R

@@ -45,14 +45,19 @@ def cover(box, S_=4, rad=9):
     x0, y0, x1, y1 = box; g = gray(); H, W = g.shape; pad = 8; X0, Y0, X1, Y1 = max(x0-pad, 0), max(y0-pad, 0), min(x1+pad, W), min(y1+pad, H); c = g[Y0:Y1, X0:X1]
     m = cv2.medianBlur((c*255).astype(np.uint8), 3).astype(np.float32)/255; bg = cv2.GaussianBlur(cv2.morphologyEx(m, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (rad, rad))), (0, 0), 1.8)
     return cv2.resize(c/np.maximum(bg, .06), None, fx=S_, fy=S_, interpolation=cv2.INTER_CUBIC), (X0, Y0)
-def cracks(box, S_=4, lo=.012, hi=.040, minlen=4.0, sig=(.40, .60, .95)):
-    """把图上 box=(x0,y0,x1,y1) 里的裂纹取成折线：[(点(m,2) 图像素, 宽(m), 深浅(m))]。宽 = 横着量过去暗掉的总量，比像素还细的裂纹也量得准。"""
+def cracks(box, S_=4, lo=.012, hi=.040, minlen=2.5, sig=(.45, .70, 1.0), h=.0075, tiny=7.):
+    """把图上 box=(x0,y0,x1,y1) 里的裂纹取成一张连着的网：[(点(m,2) 图像素, 宽(m), 深浅(m))]。
+    瓷面当成一格格洼地，暗线是洼地之间的脊（分水岭），所以浅得快看不见的裂纹也接得上，不会断成一截截。
+    宽 = 横着量过去暗掉的总量，比像素还细的裂纹也量得准。"""
     import raster
     from skimage.filters import apply_hysteresis_threshold as hyst
-    n, (X0, Y0) = cover(box, S_); R, A, _ = ridge(n, [q*S_ for q in sig]); M = remove_small_objects(hyst(R, lo, hi), max_size=int(2.5*S_*S_)); L = trace(skeletonize(M)); out = []; cv = np.clip(1-n, 0, 1).astype(np.float32); of = np.arange(-2.6, 2.61, .1); mid = len(of)//2; g1 = lambda a, s: ndi.gaussian_filter1d(a, s, axis=0, mode='nearest')
+    from skimage.segmentation import watershed
+    from skimage.morphology import h_minima, remove_small_holes
+    n, (X0, Y0) = cover(box, S_); R, A, _ = ridge(n, [q*S_ for q in sig]); cv = np.clip(1-n, 0, 1).astype(np.float32); G = lambda I, s: ndi.gaussian_filter(I, s*S_); L_ = G((R+.10*G(cv, .5)).astype(np.float32), .42); q = 2; Lq = L_[::q, ::q]; mk = ndi.label(h_minima(Lq, h), np.ones((3, 3)))[0]; ar = np.bincount(watershed(Lq, mk).ravel(), minlength=mk.max()+1); bad = ar < tiny*(S_/q)**2; bad[0] = False; mk = np.where(bad[mk], 0, mk); big = np.zeros(L_.shape, np.int32); big[::q, ::q] = mk; W_ = watershed(L_, big, watershed_line=True) == 0
+    M = W_ | skeletonize(remove_small_objects(hyst(R, lo, hi), max_size=int(3.5*S_*S_))); M = remove_small_holes(ndi.binary_dilation(M, np.ones((3, 3))), max_size=int(2.5*S_*S_)); L = trace(skeletonize(M)); out = []; of = np.arange(-2.6, 2.61, .1); mid = len(of)//2; g1 = lambda a, s: ndi.gaussian_filter1d(a, s, axis=0, mode='nearest')
     for P in L:
         p = P[:, ::-1].astype(float)
-        if len(p) > 6: q = g1(p, 1.4); q[0], q[-1] = p[0], p[-1]; p = q
+        if len(p) > 6: q_ = g1(p, 1.5); q_[0], q_[-1] = p[0], p[-1]; p = q_
         if np.hypot(*np.diff(p, axis=0).T).sum()/S_ < minlen: continue
         t = np.gradient(g1(p, 2.5), axis=0); t /= np.maximum(np.hypot(*t.T), 1e-6)[:, None]; c = raster.sample(cv, p[:, 0, None]-t[:, 1, None]*of*S_, p[:, 1, None]+t[:, 0, None]*of*S_); w = sum(np.clip(np.minimum.accumulate(c[:, i], 1)-.05, 0, 1).sum(1) for i in (slice(mid, None), slice(mid, None, -1)))*.1
         out.append(((p+.5)/S_-.5+[X0, Y0], g1(w, S_*.8), g1(c[:, mid], S_*.8)))

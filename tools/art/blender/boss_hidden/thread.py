@@ -28,7 +28,10 @@ def build():
         z, idm = Z[s.view]; x0, y0, _, _ = scene.BOX[s.view]; K = scene.K; h_, w_ = z.shape; px = lambda x, y: (np.clip(((y-y0)*K).astype(int), 0, h_-1), np.clip(((x-x0)*K).astype(int), 0, w_-1)); made = 0; own = []
         for c, d, hl, r in zip(s.c, s.d, s.h, s.r):
             t = np.linspace(-1, 1, 15); x, y = c[0]+d[0]*hl*t, c[1]+d[1]*hl*t; k = px(x, y); dp = z[k].astype(float); I = idm[k]
-            if not np.isfinite(dp).all() or np.abs(np.diff(dp)).max() > 5.: lost += 1; continue
+            g = np.isfinite(dp) & (np.abs(dp-np.median(dp)) < 7.)          # 正好落在缝里的几点看穿过去了，用两边的补上
+            if g.sum() < 10 or not (g[0] and g[-1]): lost += 1; continue
+            dp = np.interp(t, t[g], dp[g]); I = I[g]
+            if np.abs(np.diff(dp)).max() > 5.: lost += 1; continue
             gx, gy = np.meshgrid(np.arange(-5, 5.1, 1.), np.arange(-5, 5.1, 1.)); q = px(c[0]+gx, c[1]+gy); D = z[q]; g = np.isfinite(D) & (np.abs(D-np.median(dp)) < 6); A = np.stack([gx[g], gy[g], np.ones(g.sum())], 1); co = np.linalg.lstsq(A, D[g], rcond=None)[0]; o = lift(c[0], c[1], np.array(co[2]), s.view); ex = lift(c[0]+1, c[1], np.array(co[2]+co[0]), s.view)-o; ey = lift(c[0], c[1]+1, np.array(co[2]+co[1]), s.view)-o; n = np.cross(ex, ey); n /= np.linalg.norm(n); vd = ref.viewdir(s.view); n = n if n@vd > 0 else -n
             S = lift(x, y, dp, s.view); u = unit((S[-1]-S[0])[None])[0]; l = (S-S[0])@u; h = S@n; hh = hull(l, h); w = np.linspace(-1, 1, PTS); w = np.sign(w)*np.abs(w)**.75; li = (w+1)/2*l[-1]; base = np.stack([np.interp(li, l, S[:, a]) for a in range(3)], 1); b = base@n; e = np.abs(w) > .999; top = np.interp(li, l, hh)+r*(.62+.55*(1-w**2)); top[e] = (b-.55)[e]; P = base+(top-b)[:, None]*n; V, N, uv, F = tube(P, n, r*np.where(e, .8, 1.)); a, b = names[I[1]] if I[1] >= 0 else None, names[I[-2]] if I[-2] >= 0 else None; key = a if a == b else '缝线_'+s.name; own.append(key); m = O.setdefault(key, []); m.append((V, N, uv, F)); made += 1
             for nm, pt in ((a, S[0]), (b, S[-1])): H.setdefault(nm, []).append(pt)

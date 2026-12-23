@@ -4,7 +4,7 @@ import os, sys
 if __name__ == '__main__' and len(sys.argv) != 2: os.environ['NUMBA_NUM_THREADS'] = '1'
 import numpy as np, cv2, time, pickle
 from scipy import ndimage as ndi
-import raster, noise, ref, scene, stitch
+import raster, noise, ref, scene, stitch, wraps
 from noise import cells3, fbm3, fbm
 from shell import unit
 TEX = os.environ.get('HB_TEX', '/home/user/work/hb/tex/'); os.makedirs(TEX, exist_ok=True)
@@ -52,6 +52,8 @@ def imgcracks(P, N, name, group, seed):
     Z, names = scene.depth(); C = scene.crackfield(); n = len(P); I = np.zeros(n, np.float32); D = np.full(n, 60., np.float32); S = np.zeros(n, np.float32); cov = np.zeros(n, np.float32); jx, jy = (.26*fbm3(P, 1.7, seed+k, 2, .6)+.30*fbm3(P, 7., seed+k+2, 2, .5) for k in (11, 12))
     views = ['front', 'side', 'back']+(['right'] if ('臂' not in group or '手' in name) else [])
     if group.endswith('臂') and '右' in group: views = [v for v in views if v != 'side']
+    if name == '面罩': views = ['front']
+    thin = .6 if '靴' in name else 1.
     G = []; best = np.zeros(n, np.float32); wob = .07*fbm3(P, 13., 5, 2)
     for v in views:
         src = 'side' if v == 'right' else v; x0, y0, x1, y1 = scene.BOX[v]; x, y, dp = ref.project(P, v); f = N@ref.viewdir(v).astype(np.float32)
@@ -62,35 +64,41 @@ def imgcracks(P, N, name, group, seed):
     for src, x0, y0, x, y, vis, e in G:      # 每一处只用看得最正的那张图，免得两张图的裂纹叠在一起
         a = vis*ss(e-best, -.12, -.01)
         if a.max() <= 0: continue
-        d, w, k, r = C[src]; q = scene.SF; X, Y = (x+jx-x0+.5)*q-.5, (y+jy-y0+.5)*q-.5; s = raster.sample(np.stack([d, w, k, r], -1), X, Y); g3 = s[:, 3]; w0 = s[:, 1]; br = fbm3(P, 2.6, seed+17, 3); st = ss(w0, .12, .75); wd = np.clip(.62*w0+.20*g3, .10, 1.6)*(1+.40*br)+.30*g3*np.clip(br-.10, 0, 1)**1.5; c = ss(s[:, 0], wd/2+.09, wd/2-.09)*np.clip(.36+w0*1.7, 0, 1); g = c*a > I; I = np.where(g, c*a, I); dd = np.maximum(s[:, 0]-wd/2, 0); g = (dd < D) & (a > .3); D = np.where(g, dd, D); S = np.where(g, np.maximum(st, g3)*a, S); cov = np.maximum(cov, a)
+        d, w, k, r, lit = C[src]; q = scene.SF; X, Y = (x+jx-x0+.5)*q-.5, (y+jy-y0+.5)*q-.5; s = raster.sample(np.stack([d, w, k, r, lit], -1), X, Y); a = a*s[:, 4]; g3 = s[:, 3]; w0 = s[:, 1]*thin; br = fbm3(P, 2.6, seed+17, 3); st = ss(w0, .12, .75); wd = np.clip(1.50*w0/(1+.62*w0)+.14*g3+.03, .17, 1.5)*(1+.40*br)+.30*g3*np.clip(br-.10, 0, 1)**1.5; c = ss(s[:, 0], wd/2+.09, wd/2-.09)*np.clip(.54+w0*2.8, 0, 1); g = c*a > I; I = np.where(g, c*a, I); dd = np.maximum(s[:, 0]-wd/2, 0); g = (dd < D) & (a > .3); D = np.where(g, dd, D); S = np.where(g, np.maximum(st, g3)*a, S); cov = np.maximum(cov, a)
     return I, D, S, cov
 # ---------- 料子 ----------
 def ceramic(P, N, sd, name, group, seed, opt):
     """素白瓷：返回 底色、粗糙、裂纹遮罩、起伏（单位）。"""
     n = len(P); I3, D3, S3, cov = imgcracks(P, N, name, group, seed) if opt.get('img', True) else (np.zeros(n, np.float32), np.full(n, 60., np.float32), np.zeros(n, np.float32), np.zeros(n, np.float32)); ds = opt.get('dens', 1.)
-    P2 = P+.19*np.stack([fbm3(P, 1.7, seed+60+k, 2, .5) for k in range(3)], 1); d2, c2, e2 = cells3(P2, 17.*opt.get('big', 1.), seed, warp=2.6, wsize=11.); amt = ds*mix(np.full(n, .74, np.float32), np.full(n, .20, np.float32), cov); r2 = (e2*7.31) % 1; k2 = ss(e2, amt+.02, amt-.02); w2 = (.08+.42*r2**3)*(1+.7*fbm3(P, 4., seed+21, 3)); I2 = ss(d2, w2/2+.10, w2/2-.10)*k2*(.45+.55*r2)*(.55+.45*ss(fbm3(P, 8., seed+35, 2), -.8, .3)); near2 = np.exp(-d2/1.7)*k2
+    P2 = P+.19*np.stack([fbm3(P, 1.7, seed+60+k, 2, .5) for k in range(3)], 1); d2, c2, e2 = cells3(P2, 17.*opt.get('big', 1.), seed, warp=2.6, wsize=11.); amt = ds*mix(np.full(n, .74, np.float32), np.full(n, .07, np.float32), cov); r2 = (e2*7.31) % 1; k2 = ss(e2, amt+.02, amt-.02); w2 = (.08+opt.get('wide', 0.)+.42*r2**3)*(1+.7*fbm3(P, 4., seed+21, 3)); I2 = ss(d2, w2/2+.10, w2/2-.10)*k2*(.45+.55*r2)*(.55+.45*ss(fbm3(P, 8., seed+35, 2), -.8, .3)); near2 = np.exp(-d2/1.7)*k2
     d1, c1, e1 = cells3(P, 3.7, seed+1, warp=.42, wsize=2.8); ar = ss(fbm3(P, 34., seed+22, 3), -.75, .55); I1 = ss(d1, .145, .03)*(.10+.90*ss(e1, .25, .85))*(.35+.65*ar); d15, _, e15 = cells3(P2, 8.2, seed+2, warp=1.0, wsize=6.); k15 = ss(e15, .50, .46)*(.35+.65*ar); I15 = ss(d15, .17, .04)*k15*(.35+.65*((e15*5.7) % 1))
     cc, cr, _ = cells3(P, 2.3, seed+3, warp=.5, wsize=2.); chip = ss(.95*cr**2.5*ss(S3, .45, .95)*ss(fbm3(P, 5., seed+36, 2), -.35, .5)*ss(cov, .5, .95)-D3, 0, .16)
-    tone = 1+.045*fbm3(P, 46., seed+23, 3)+.030*fbm3(P, 10., seed+24, 3)+.055*(c2-.5)+.050*(c1-.5); wm = .5+.5*fbm3(P, 60., seed+25, 2); alb = IVORY*tone[:, None]*mix(np.array([.992, 1., 1.010], np.float32)[None], np.array([1.006, 1., .986], np.float32)[None], np.clip(wm, 0, 1))
-    z = P[:, 2]; dirt = .30*ss(.5+.5*fbm3(P, 24., seed+26, 4, .6), .52, 1.05)+.42*np.exp(-D3/2.6)*S3*ss(fbm3(P, 5., seed+34, 3), -.9, .5)+.22*near2+.30*ss(z, 90, 6)*ss(fbm3(P, 15., seed+27, 3), -.9, .9)+.10*ss(fbm3(P, 3.2, seed+28, 3), .1, .9); dirt = np.clip(dirt*opt.get('dirt', 1.), 0, .8); alb = alb*mix(np.ones((1, 3), np.float32), np.array([[.50, .46, .41]], np.float32), dirt)
+    tone = 1+.030*fbm3(P, 46., seed+23, 3)+.022*fbm3(P, 10., seed+24, 3)+.045*(c2-.5)+.050*(c1-.5); wm = .5+.5*fbm3(P, 60., seed+25, 2); alb = IVORY*tone[:, None]*mix(np.array([.992, 1., 1.010], np.float32)[None], np.array([1.006, 1., .986], np.float32)[None], np.clip(wm, 0, 1))
+    z = P[:, 2]; dirt = .13*ss(.5+.5*fbm3(P, 24., seed+26, 4, .6), .52, 1.05)+.36*np.exp(-D3/1.9)*S3*ss(fbm3(P, 5., seed+34, 3), -.9, .5)+.16*near2+.24*ss(z, 80, 4)*ss(fbm3(P, 15., seed+27, 3), -.6, .9)+.07*ss(fbm3(P, 3.2, seed+28, 3), .1, .9); dirt = np.clip(dirt*opt.get('dirt', 1.), 0, .8); alb = alb*mix(np.ones((1, 3), np.float32), np.array([[.50, .46, .41]], np.float32), dirt)
     h = .11*fbm3(P, 9., seed+30, 3)+.030*fbm3(P, 2.4, seed+31, 3)+.05*(c2-.5)*k2+.010*(c1-.5)
-    alb = mix(alb, alb*np.array([.44, .395, .345], np.float32), .50*I1); alb = mix(alb, np.array([.115, .100, .085], np.float32), .55*I15); alb = mix(alb, alb*np.array([.42, .375, .33], np.float32)*(.65+.75*c1)[:, None], .9*chip); alb = mix(alb, np.array([.040, .034, .030], np.float32), .94*I2); alb = mix(alb, mix(np.array([[.075, .058, .045]], np.float32), INK[None], ss(S3, .25, .7)), np.clip(I3*1.05, 0, 1)); h = h-.012*I1-.030*I15-.11*chip-.15*I2-.24*I3
+    alb = mix(alb, alb*np.array([.44, .395, .345], np.float32), .62*I1); alb = mix(alb, np.array([.095, .083, .071], np.float32), .72*I15); alb = mix(alb, alb*np.array([.42, .375, .33], np.float32)*(.65+.75*c1)[:, None], .9*chip); alb = mix(alb, np.array([.040, .034, .030], np.float32), .94*I2); alb = mix(alb, mix(np.array([[.075, .058, .045]], np.float32), INK[None], ss(S3, .25, .7)), np.clip(I3*1.05, 0, 1)); h = h-.012*I1-.030*I15-.11*chip-.15*I2-.24*I3
+    for v, q in (scene.CHIP if opt.get('img', True) else ()):
+        x, y, _ = ref.project(P, v); w = np.nonzero((np.abs(x-np.mean([a for a, _ in q])) < 12) & (np.abs(y-np.mean([b for _, b in q])) < 12) & (N@ref.viewdir(v) > .5))[0]
+        if not len(w): continue
+        x, y = x[w]+.35*fbm3(P[w], 2.2, seed+80, 3), y[w]+.35*fbm3(P[w], 2.2, seed+81, 3); D, _, _ = noise.lines([(np.array(q+q[:1], float), .001)], (240, 240), 10., (np.mean([a for a, _ in q])-12, np.mean([b for _, b in q])-12), 9.); O = [np.mean([a for a, _ in q])-12, np.mean([b for _, b in q])-12]; dd = np.abs(raster.sample(D, (x-O[0])*10-.5, (y-O[1])*10-.5)); from shell import inpoly; e = np.where(inpoly(x[None], y[None], np.array(q, float))[0], dd, -dd); g = ss(e, -.12, .16); alb[w] = mix(alb[w], lin(160, 148, 137)*(.78+.4*cr[w])[:, None]*mix(np.full(len(w), .25, np.float32), np.ones(len(w), np.float32), ss(e, .1, 1.1))[:, None], g); h[w] -= .55*g
     rough = .56+.05*fbm3(P, 12., seed+32, 2)+.22*dirt+.28*np.maximum(chip, np.maximum(I2, I3))+.06*I1; crack = np.maximum.reduce([I3, .85*I2, .45*I15, .22*I1])
     if sd is not None:      # 片的边沿：釉崩掉一小圈，露出胎
         er = (.02+1.7*cr**3*ss(fbm3(P, 9., seed+33, 2), -.3, .7)); ed = ss(er-sd, -.05, .22); alb = mix(alb, CLAY*(.62+.55*cr)[:, None], .88*ed); alb = alb*mix(np.ones((1, 3), np.float32), np.array([[.62, .59, .55]], np.float32), np.exp(-np.maximum(sd, 0)/1.3)*.42); h = h-.30*ed; rough = rough+.25*ed*(1-rough)
     return alb, np.clip(rough, .3, 1), crack, h
-def wrapped(P, I, E, cav, u, v, seed, base=.86):
-    """缠壳：布带皱成的细棱。I 棱号（条*8+第几道），E 棱内位置，cav 沟里多深(0..1)。"""
-    I = np.maximum(I, 0); K = I//8; h1 = lambda J, k: ((J*(.6180339+k*.137)+k*.31) % 1).astype(np.float32); r = lambda k: h1(I, k); q = lambda k: h1(K, k); fib = fbm((u*.16+I*3.1).astype(np.float32), (v*2.4+I*1.7).astype(np.float32), 1., seed, 3, .6)
-    t = base*(.84+.18*q(0)+.12*r(0))*(1+.08*fib)*(1+.05*fbm3(P, 16., seed+3, 2)); alb = IVORY*t[:, None]*mix(np.array([[1., 1., 1.]], np.float32), np.array([[1.015, .99, .95]], np.float32), q(1)); d1, c1, e1 = cells3(P, 3.1, seed+1, warp=.3, wsize=2.4); I1 = ss(d1, .15, .03)*ss(e1, .30, .8)*(.3+.7*q(2))
-    # 横着断开的茬：每条隔一段裂一道，从一边裂进去，不一定裂穿
-    per = 8+10*q(4); g = u/per+7*q(3)+.10*fbm((E*.9).astype(np.float32), (I*3.3).astype(np.float32), .5, seed+8, 3); j = np.round(g); hh = (j*.7548776662+K*.5698402910+.1) % 1; f = lambda k: ((hh*k) % 1).astype(np.float32); w2 = .05+.22*f(53.3)**2; I2 = (ss(np.abs(g-j)*per, w2+.10, w2-.06)*(hh < .20)*(((I*.7071+j*.33) % 1) < .75)).astype(np.float32)
-    ln = fbm((u*.11+I*5.3).astype(np.float32), (I*2.9).astype(np.float32), 1., seed+9, 2); fold = ss(np.abs(E)+.22*ln*(.4+r(5)), .62, 1.0)*(.34+.66*r(6)**1.2); dirt = np.clip(.16+.42*np.abs(E)**3+.35*ss(fbm3(P, 14., seed+5, 3), -.2, 1.)+.25*ss(P[:, 2], 90, 10), 0, .9); alb = alb*mix(np.ones((1, 3), np.float32), np.array([[.53, .495, .455]], np.float32), dirt)
-    alb = mix(alb, alb*.45, .6*I1); alb = mix(alb, INK*1.8, .85*fold); alb = mix(alb, INK*1.6, .85*I2); gap = np.clip(cav, 0, 1); alb = mix(alb, INK*1.5, gap*.93); h = .05*fib-.05*I1-.22*I2-.12*fold; return alb, np.clip(.70+.15*gap+.1*dirt, 0, 1), np.maximum(gap*.8, .7*I2), h
+def seams(I): return ndi.maximum_filter(I, 5) != ndi.minimum_filter(I, 5)      # 两条布带交界的地方
+def wrapped(P, I, E, G, c1, c2, u, v, seed, base=.88, edge=None):
+    """缠壳：一条条鼓起来的窄布带。I 第几条，E 条内位置（上沿 -1 下沿 1），G 皱沟，c1 压缝，c2 大的凹坑。"""
+    I = np.maximum(I, 0); q = lambda k: ((I*(.6180339+k*.137)+k*.31) % 1).astype(np.float32); f = lambda a: a.astype(np.float32); fib = fbm(f(u*.18+I*3.1), f(v*2.6+I*1.7), 1., seed, 3, .6)
+    t = base*(.66+.44*q(0))*(1+.11*fib)*(1+.06*fbm3(P, 16., seed+3, 2)); alb = IVORY*t[:, None]*mix(np.array([[1., 1., 1.]], np.float32), np.array([[1.015, .985, .94]], np.float32), q(1)); d1, _, e1 = cells3(P, 3.1, seed+1, warp=.3, wsize=2.4); I1 = ss(d1, .15, .03)*ss(e1, .35, .8)*q(2)
+    # 横着断开的茬：隔一段裂一道，从一边裂进去，不一定裂穿
+    per = 9+11*q(4); g = u/per+7*q(3)+.10*fbm(f(E*.9), f(I*3.3), .5, seed+8, 3); j = np.round(g); hh = (j*.7548776662+I*.5698402910+.1) % 1; w2 = .05+.22*f((hh*53.3) % 1)**2; I2 = f(ss(np.abs(g-j)*per, w2+.10, w2-.06)*(hh < .16)*(((I*.7071+j*.33) % 1) < .75))*(1. if edge is None else ~edge)
+    low = np.clip((E+.15)/1.15, 0, 1); alb = alb*((1-.40*low**1.5)*(1-.45*np.abs(E)**6)*(1-.50*c2))[:, None]; dirt = np.clip(.12+.30*c2+.35*ss(fbm3(P, 14., seed+5, 3), -.1, 1.)+.22*ss(P[:, 2], 90, 10), 0, .9); alb = alb*mix(np.ones((1, 3), np.float32), np.array([[.58, .54, .495]], np.float32), dirt)
+    alb = mix(alb, alb*.45, .6*I1); alb = mix(alb, INK*1.7, .90*G); alb = mix(alb, INK*1.6, .85*I2); alb = mix(alb, INK*1.5, .95*ss(c1, .02, .80)); h = .05*fib-.05*I1-.22*I2; return alb, np.clip(.70+.15*c1+.1*dirt, 0, 1), np.maximum.reduce([c1*.8, .5*G, .7*I2]), h
+SOFT = {'兜帽左': .52, '兜帽右': .52, '围领': .52, '斜襟': .42, '兜帽后垂': .42, '面罩': .35, '披风左': .55, '披风右': .55, **{k: .34 for k in ('右前摆', '左前摆', '右内襟', '左内襟', '左侧摆', '右侧摆', '后摆左', '后摆右', '右胸甲', '左胸甲')}, **{k: .30 for k in ('右护肩', '右护肩下片', '左护肩前', '左护肩后', '左肘甲', '左前臂甲上片', '左前臂甲下片', '左上臂甲', '左上臂叠片')}}      # 断边靠外面那一截还带着釉，是白的；占多宽
 def rock(P, k, seed, rim=True):
     """断口：炭灰的胎，一面一面的碎茬；k=0 靠外面的釉边，1 靠内侧。"""
-    d, c, e = cells3(P, 3.1, seed+7, warp=.7, wsize=2.4); d0, c0, _ = cells3(P, 1.25, seed+8, warp=.3, wsize=1.5); g = .5+.5*fbm3(P, 7., seed+9, 3); alb = ROCK*(.45+1.0*c+.45*c0+.35*g)[:, None]; crumb = ss(c0, .90, .97)*ss(c, .45, .8); alb = mix(alb, CLAY*.40, .55*crumb); alb = alb*(1-.55*ss(d, .30, .05))[:, None]; h = .55*(c-.5)+.22*(c0-.5)-.30*ss(d, .35, .05)
-    if k is not None: gl = ss(k, .11+.07*fbm3(P, 2.2, seed+10, 2), .05); alb = mix(alb, IVORY*.72, .9*gl); alb = mix(alb, CLAY*.55, .55*ss(k, .10, .16)*ss(k, .42, .16)*(.4+.6*c0))
+    d, c, e = cells3(P, 3.1, seed+7, warp=.7, wsize=2.4); d0, c0, _ = cells3(P, 1.25, seed+8, warp=.3, wsize=1.5); g = .5+.5*fbm3(P, 7., seed+9, 3); alb = ROCK*(.45+1.0*c+.45*c0+.35*g)[:, None]; crumb = ss(c0, .90, .97)*ss(c, .45, .8); alb = mix(alb, CLAY*.26, .40*crumb); alb = alb*(1-.55*ss(d, .30, .05))[:, None]; h = .55*(c-.5)+.22*(c0-.5)-.30*ss(d, .35, .05)
+    if k is not None: lo = .05 if rim is True else rim-.10; gl = ss(k, np.maximum((.11 if rim is True else rim)+.07*fbm3(P, 2.2, seed+10, 2), lo+.02), lo); alb = mix(alb, IVORY*.72, .9*gl); alb = mix(alb, CLAY*.55, .55*ss(k, .10, .16)*ss(k, .42, .16)*(.4+.6*c0))
     r1, r2, r3 = (c*7.7) % 1-.5, (c*13.1) % 1-.5, (c*29.3) % 1-.5; return alb, np.full(len(P), .88, np.float32), .5*ss(d, .30, .05), h, np.stack([r1, r2, r3], 1).astype(np.float32)
 # ---------- 一张画布 ----------
 def finish(A, m, h, tilt=None):
@@ -114,23 +122,28 @@ def shade(A, d, outer=None):
     """给一张画布上色。返回 底色、粗糙、裂纹、法线。"""
     name, group = d['name'], d['group']; seed = sum(map(ord, name)) % 900+3; ok = A['ok']; P = (A['P']+(A['H'][..., None]*A['N0'] if 'H' in A else 0))[ok].astype(np.float32); N = A['N0'][ok]; sd = None if A['sd'] is None else A['sd'][ok]; kd = d['kind']; sub = d.get('sub', ''); tilt = None
     if A['kind'] == 'rim':
-        yy = np.repeat(np.arange(ok.shape[0])[:, None], ok.shape[1], 1)[ok]; k = np.clip((yy-3)/(ok.shape[0]-7), 0, 1).astype(np.float32) if kd != 'solid' else None; alb, rg, ck, h, tl = rock(P, k, seed); tilt = tl*.75
+        yy = np.repeat(np.arange(ok.shape[0])[:, None], ok.shape[1], 1)[ok]; k = np.clip((yy-3)/(ok.shape[0]-7), 0, 1).astype(np.float32) if kd != 'solid' else None; alb, rg, ck, h, tl = rock(P, k, seed, SOFT.get(name, True)); tilt = tl*.75
     elif A['kind'] == 'in':
-        alb, rg, ck, h = ceramic(P, N, None, name, group, seed+50, dict(img=False, dens=.0, dirt=1.25)); g = .5+.5*fbm3(P, 13., seed+60, 3); lum = alb.mean(1, keepdims=True); alb = (alb*.45+lum*np.array([1.01, 1., .985], np.float32)*.55)*(.44+.14*g)[:, None]; h = h+.22*fbm3(P, 14., seed+61, 2)
+        coat = group in ('长衣', '领披'); alb, rg, ck, h = ceramic(P*np.array([1., 1., .42 if coat else 1.], np.float32), N, None, name, group, seed+50, dict(img=False, dens=.95 if coat else .3, big=.95 if coat else 1.25, dirt=.9, wide=.26 if coat else 0.)); g = .5+.5*fbm3(P, 13., seed+60, 3); lum = alb.mean(1, keepdims=True); alb = (alb*.45+lum*np.array([1.02, 1., .965], np.float32)*.55)*(.60+.10*g)[:, None]; h = h+.22*fbm3(P, 14., seed+61, 2)
         if outer is not None:      # 外面裂穿的地方里头也有缝
-            c = cv2.resize(outer, (ok.shape[1], ok.shape[0]), interpolation=cv2.INTER_AREA)[ok].astype(np.float32); alb = mix(alb, INK, .85*ss(c, .35, .8)); ck = np.maximum(.3*ck, c*.8); h = h-.3*c
+            c = cv2.resize(outer, (ok.shape[1], ok.shape[0]), interpolation=cv2.INTER_AREA)[ok].astype(np.float32); alb = mix(alb, INK, .85*ss(c, .16, .55)); ck = np.maximum(.3*ck, c*.8); h = h-.3*c
         if sd is not None: alb = alb*mix(np.ones((1, 3), np.float32), np.array([[.45, .43, .41]], np.float32), np.exp(-np.maximum(sd, 0)/2.2))
         if '兜帽' in name and '后垂' not in name: deep = ss(sd, 1.5, 11.); alb = alb*(1-.93*deep)[:, None]
         if name in ('面罩', '围领') or kd == 'wrap' or kd == 'solid': alb = alb*.55
         rg = np.clip(rg+.2, 0, 1)
     elif kd == 'wrap':
-        T = d_tags(A); H = A['H']+A['D']; top = cv2.GaussianBlur(ndi.maximum_filter(H, size=int(2.6*A['tpu'])), (0, 0), .9*A['tpu']); cav = ss((top-H)[ok], .45, 1.25); yy, xx = np.nonzero(ok); alb, rg, ck, h = wrapped(P, T['strand'][ok], T['spos'][ok], cav, xx/A['tpu'], yy/A['tpu'], seed, .80 if name != '颈缠带' else .52)
+        T = d_tags(A); c1, c2 = wraps.hollow(A['H']+A['D'], A['tpu'], .85); yy, xx = np.nonzero(ok); alb, rg, ck, h = wrapped(P, T['strand'][ok], T['spos'][ok], T['sgro'][ok], c1[ok], c2[ok], xx/A['tpu'], yy/A['tpu'], seed, .88 if name != '颈缠带' else .34, seams(T['strand'])[ok])
         if sd is not None: e = np.exp(-np.maximum(sd, 0)/.7); alb = mix(alb, CLAY*.5, .7*e)
     elif sub == 'body': g = 1+.25*fbm3(P, 30., seed, 3); alb = np.array([.0062, .0062, .0070], np.float32)*g[:, None]; rg = np.full(len(P), .82, np.float32); ck = np.zeros(len(P), np.float32); h = .10*fbm3(P, 12., seed+1, 3)
     elif sub == 'cloth':
-        a = np.arctan2(N[:, 0], -N[:, 1]); wv = np.sin((P[:, 2]*1.0+a*18.)*5.4)*np.sin((P[:, 2]*1.0-a*18.)*5.4); g = 1+.13*fbm3(P, 26., seed, 3)+.10*fbm3(P, 1.6, seed+1, 2)+.08*wv; alb = np.array([.0275, .0285, .0315], np.float32)*g[:, None]; cu = folds(P, d['dense']); fo = creases(P, N); g_ = .7+.3*fbm3(P, 4., seed+2, 3); alb = alb*(1+.55*np.clip(cu, 0, 1)*g_-.40*np.clip(-cu, 0, 1))[:, None]*(1+.55*np.clip(fo, 0, 1.2)*g_-.5*np.clip(-fo*2, 0, 1))[:, None]; dust = ss(P[:, 2], 250, 185)*(.5+.5*fbm3(P, 30., seed+3, 2)); alb = mix(alb, np.array([.085, .082, .077], np.float32), np.clip(.14*dust, 0, 1)); rg = np.clip(.86+.05*g*0, 0, 1)*np.ones(len(P), np.float32); ck = np.zeros(len(P), np.float32); h = .035*wv+.05*fbm3(P, 4., seed+4, 3)+.75*fo
-    elif sub == 'sole':
-        ly = fbm3(P*np.array([.12, .12, 1.], np.float32), 1.4, seed+1, 3, .6); alb, rg, ck, h = ceramic(P, N, None, name, group, seed, dict(img=False, dens=.8, big=.7, dirt=2.2)); alb = alb*(.50+.10*ly)[:, None]*np.array([1., .965, .915], np.float32); h = h+.14*ly; cc, cr, _ = cells3(P, 3.2, seed+3, warp=.8, wsize=2.4); q = ss(cr, .80, .92)*ss(np.abs(N[:, 2]), .75, .4); alb = mix(alb, ROCK*1.6, .75*q); h = h-.3*q; rg = np.clip(rg+.12, 0, 1)
+        a = np.arctan2(N[:, 0], -N[:, 1]); wv = np.sin((P[:, 2]*1.0+a*18.)*5.4)*np.sin((P[:, 2]*1.0-a*18.)*5.4); cu = folds(P, d['dense']); fo = creases(P, N); cf = ss(P[:, 2], 262, 200); g = 1+.10*fbm3(P, 26., seed, 3)+.06*fbm3(P, 1.6, seed+1, 2)+.05*wv
+        q = P+np.stack([1.6*fbm3(P, 9., seed+k, 3) for k in (5, 6, 7)], 1); L_ = np.sign(P[:, 0]+.5); sk = lambda t: np.stack([q[:, 0], q[:, 1], q[:, 2]+L_*q[:, 0]*t], 1).astype(np.float32); rd = lambda X, s_, k, az: 1-np.abs(np.clip(fbm3(X*np.array([1, 1, az], np.float32), s_, seed+k, 2, .45)*1.25, -1, 1))      # 细皱：噪声过零的地方折成一道尖棱
+        c1, c2 = rd(sk(.55), 13., 20, 2.0), rd(sk(-.35), 6.5, 21, 1.8); cr = (.60*c1**3+.40*c2**3)*mix(np.full(len(P), .75, np.float32), np.ones(len(P), np.float32), cf); alb = np.array([.0205, .0210, .0228], np.float32)*g[:, None]*(1+.30*np.clip(cu, 0, 1)-.30*np.clip(-cu, 0, 1))[:, None]*(1+.75*np.clip(fo, 0, 1.2)-.55*np.clip(-fo*2, 0, 1))[:, None]*(.72+1.15*cr**1.5)[:, None]
+        dust = ss(P[:, 2], 235, 185)*(.5+.5*fbm3(P, 30., seed+3, 2)); alb = mix(alb, np.array([.070, .067, .063], np.float32), np.clip(.12*dust, 0, 1)); rg = np.clip(.74-.16*cr+.05*g*0, .4, 1).astype(np.float32); ck = np.zeros(len(P), np.float32); h = .025*wv+.75*fo+.95*cr
+    elif sub == 'sole':      # 靴底也是瓷的，磨花了：满是小坑和细裂，挨着鞋帮一圈黑
+        import blob; alb, rg, ck, h = ceramic(P, N, None, name, group, seed, dict(img=False, dens=1., big=.42, dirt=1.8)); d1, c1, e1 = cells3(P*np.array([1., 1., 1.5], np.float32), 1.9, seed+1, warp=.5, wsize=1.8); pit = ss(c1, .66, .90)*ss(d1, .05, .45); net = ss(d1, .16, .03)*(.35+.65*ss(e1, .2, .7)); f = blob.foot_local(P.astype(float), d['right'])[0]; lip = ss(P[:, 2]-blob.sole_top(f), -1.5, -.4)*ss(np.abs(N[:, 2]), .8, .4)
+        alb = alb*np.array([.80, .785, .757], np.float32); alb = mix(alb, alb*.42, .75*pit); alb = mix(alb, INK*2.2, .62*net); alb = mix(alb, INK*1.6, .85*lip); h = h-.20*pit-.10*net; rg = np.clip(rg+.12, 0, 1); ck = np.maximum(.5*ck, .3*net)
+    elif kd == 'shard': import shard; alb, rg, ck, h = shard.face(A, d)
     else:
         opt = dict(dens=1.); 
         if kd == 'solid': opt = dict(dens=.62, big=.55, dirt=1.2)
@@ -140,7 +153,7 @@ def shade(A, d, outer=None):
         band = (d.get('fn') or {}).get('band'); J = (d.get('fn') or {}).get('joints')
         if band is not None:
             from blob import foot_local
-            f, w, z = foot_local(P.astype(float), d['right']); U, W = 26*np.arctan2(w, z-8), np.degrees(np.arctan2(f-8, 85-z)); X, Y = (U-band['u0'])*band['tpu']-.5, (W-band['v0'])*band['tpu']-.5; H = band['H'].astype(np.float32); top = cv2.GaussianBlur(ndi.maximum_filter(H, size=15), (0, 0), 5.); cav = ss(raster.sample(top-H, X, Y), .45, 1.25); xi, yi = np.clip(np.round(X).astype(int), 0, H.shape[1]-1), np.clip(np.round(Y).astype(int), 0, H.shape[0]-1); alb, rg, ck, h = wrapped(P, band['I'][yi, xi].astype(np.int32), band['E'][yi, xi].astype(np.float32), cav, U.astype(np.float32), W.astype(np.float32), seed, .78); h = h+raster.sample(H-band['lo'].astype(np.float32), X, Y)*.9
+            f, w, z = foot_local(P.astype(float), d['right']); U, W = 26*np.arctan2(w, z-8), np.degrees(np.arctan2(f-8, 85-z)); X, Y = (U-band['u0'])*band['tpu']-.5, (W-band['v0'])*band['tpu']-.5; H = band['H'].astype(np.float32); c1, c2 = (raster.sample(c, X, Y) for c in wraps.hollow(H, band['tpu'], .8)); xi, yi = np.clip(np.round(X).astype(int), 0, H.shape[1]-1), np.clip(np.round(Y).astype(int), 0, H.shape[0]-1); alb, rg, ck, h = wrapped(P, band['I'][yi, xi].astype(np.int32), band['E'][yi, xi].astype(np.float32), raster.sample(band['G'].astype(np.float32), X, Y), c1, c2, U.astype(np.float32), W.astype(np.float32), seed, .92, seams(band['I'])[yi, xi]); h = h+raster.sample(H-band['lo'].astype(np.float32), X, Y)*.9
         else:
             alb, rg, ck, h = ceramic(P, N, sd, name, group, seed, opt)
             if J is not None:      # 手指上一圈圈的缠痕，指根一道断纹

@@ -90,7 +90,7 @@ def prism(G):
 def sole_mesh(right, seed=0):
     """靴底：前掌一整片、足弓抬起、后跟一块；边是磕过的。"""
     import triangle as tr, noise
-    F_ = np.linspace(-1.6, FLEN+1.6, 500); x = (F_+1.6)/(FLEN+3.2)*FLEN; w = foot_wh(x)[0]; w = w+1.7*np.clip(w/6, 0, 1); w *= 1-.10*np.exp(-((F_-68)/13)**2); O = np.vstack([np.stack([F_, w], 1), np.stack([F_, -w], 1)[::-1][1:-1]]); O = form.spline(O[::3], 170, closed=True)
+    F_ = np.linspace(-.7, FLEN+.8, 500); x = (F_+.7)/(FLEN+1.5)*FLEN; w = foot_wh(x)[0]; w = w+.5*np.clip(w/6, 0, 1); w *= 1-.10*np.exp(-((F_-68)/13)**2); O = np.vstack([np.stack([F_, w], 1), np.stack([F_, -w], 1)[::-1][1:-1]]); O = form.spline(O[::3], 104, closed=True)
     n = np.roll(O, -1, 0)-np.roll(O, 1, 0); n = np.stack([n[:, 1], -n[:, 0]], 1)/np.hypot(*n.T)[:, None]; n *= np.sign((n*(O-[54, 0])).sum()); bot = lambda f: np.interp(f, [-2, 0, 5, 50, 60, 70, 80, 120], [2.2, 1.2, 0, 0, 1.5, 6.2, 9., 9.5]); top = sole_top
     def ring(ins, z): return foot_world(O[:, 0]-n[:, 0]*ins, O[:, 1]-n[:, 1]*ins, z, right)
     j = lambda k: noise.fbm(O[:, 0].astype(np.float32), (O[:, 1]+k*31).astype(np.float32), 7., seed+k, 3, .6)

@@ -4,7 +4,7 @@
 结果在 pack/ 下：<名>.npz 是网格，<名>_底色.jpg 等是贴图。"""
 import os, sys
 if __name__ == '__main__' and sys.argv[1:2] == ['单片']: os.environ['NUMBA_NUM_THREADS'] = '1'
-import numpy as np, pickle, cv2, time, numba as nb
+import numpy as np, pickle, cv2, time
 from scipy import ndimage as ndi
 import raster, scene, noise
 from shell import unit
@@ -12,6 +12,7 @@ from paint import loops, srgb8, ss, TEX
 from ao import OUT as AO
 PK = os.environ.get('HB_PACK', '/home/user/work/hb/pack/'); os.makedirs(PK+'单片', exist_ok=True)
 DENS = {'out': 1., 'in': .5, 'rim': .83}; PART = {'黑影身子': .30, '战裤': .70, '右靴底': .6, '左靴底': .6, '颈缠带': .8, '右手套壳': 1.15, '左手套壳': 1.15, '面罩': 1.25}
+IN = {'后摆左': 1.9, '后摆右': 1.9, '左侧摆': 1.5, '右侧摆': 1.5, '披风右': 1.4, '披风左': 1.2}      # 里子从正面看得见的，多给点
 def cut(m, k):
     """按面的分组拆开，每组自己一份顶点。"""
     F = m['F']; key = F.astype(np.int64)+k[:, None].astype(np.int64)*len(m['V']); u, i = np.unique(key, return_inverse=True); v = u % len(m['V']); return dict(V=m['V'][v], N=m['N'][v], uv=m['uv'][v], F=i.reshape(-1, 3))
@@ -23,24 +24,9 @@ def charts(names):
         for p, a in zip(d['planes'], A):
             m = p['mesh']
             if p['kind'] == 'rim' and d['kind'] != 'solid': m = cut(m, np.floor(m['uv'][m['F']][..., 0].min(1)/(110*p['tpu'])).astype(int))      # 断口的长带切成一截截
-            lb = loops(m['F'], len(m['V'])); lf = lb[m['F'][:, 0]]; PL.append((p, a)); s = DENS[p['kind']]*PART.get(n, 1.)
+            lb = loops(m['F'], len(m['V'])); lf = lb[m['F'][:, 0]]; PL.append((p, a)); s = DENS[p['kind']]*PART.get(n, 1.)*(IN.get(n, 1.) if p['kind'] == 'in' else 1.)
             for c in np.unique(lf): f = m['F'][lf == c]; i, r = np.unique(f, return_inverse=True); C.append(dict(name=n, kind=p['kind'], plane=len(PL)-1, V=m['V'][i], N=m['N'][i], src=m['uv'][i].astype(np.float64), F=r.reshape(-1, 3), tpu=p['tpu'], dens=s))
     return C, PL
-@nb.njit(cache=True, fastmath=True)
-def _drop(sky, bot, top, H):
-    """俄罗斯方块：找一个横向位置，落下去顶最低、底下空得最少。"""
-    W = len(sky); w = len(bot); best = 1e18; bx = -1; by = 0
-    for x in range(W-w+1):
-        y = 0
-        for c in range(w):
-            if top[c] > 0 and sky[x+c]-bot[c] > y: y = sky[x+c]-bot[c]
-        if y+H > best: continue
-        waste = 0; t = 0
-        for c in range(w):
-            if top[c] > 0: waste += y+bot[c]-sky[x+c]; t = max(t, y+top[c])
-        s = t+.9*waste/w
-        if s < best: best = s; bx = x; by = y
-    return best, bx, by
 def pack(C, W, H, scale, g=4, pad=5):
     """按 scale（每单位多少像素）排进宽 W 的图。返回 (用掉的高, 每块的 x, y, 是否倒过来)。"""
     sky = np.zeros(W//g, np.int64); P = []
@@ -50,7 +36,7 @@ def pack(C, W, H, scale, g=4, pad=5):
     for i in order:
         u, w, h, b, t = P[i]
         if w > len(sky): return 10**9, None
-        r = _drop(sky, b.astype(np.int64), t.astype(np.int64), h); b2 = np.where(t > 0, h-t, 0)[::-1]; t2 = np.where(t > 0, h-b, 0)[::-1]; r2 = _drop(sky, b2.astype(np.int64), t2.astype(np.int64), h) if C[i]['kind'] != 'thread' else (1e18, 0, 0); f = r2[0] < r[0]-1e-9; _, x, y = r2 if f else r; tt = t2 if f else t
+        r = raster.drop(sky, b.astype(np.int64), t.astype(np.int64), h); b2 = np.where(t > 0, h-t, 0)[::-1]; t2 = np.where(t > 0, h-b, 0)[::-1]; r2 = raster.drop(sky, b2.astype(np.int64), t2.astype(np.int64), h) if C[i]['kind'] != 'thread' else (1e18, 0, 0); f = r2[0] < r[0]-1e-9; _, x, y = r2 if f else r; tt = t2 if f else t
         for k in range(w):
             if tt[k] > 0: sky[x+k] = y+tt[k]
         used = max(used, int(sky.max())); size = np.array([w, h])*g; q = u+pad; q = size-q if f else q; out[i] = q+np.array([x, y])*g
@@ -104,7 +90,7 @@ def single(n):
     C, _ = charts([n]); TH = pickle.load(open(scene.CACHE+'threads.pkl', 'rb')); C = C+([thread_chart()] if n in TH else []); best = None
     for sz in ((512, 512), (1024, 512), (512, 1024), (1024, 1024), (2048, 1024), (1024, 2048), (2048, 2048)):
         s, o = fit(C, *sz, it=6, g=2 if max(sz) <= 1024 else 4, pad=4)
-        if o is not None and s >= 4.6: best = sz; break
+        if o is not None and s >= (5.7 if n.endswith('碎壳') else 4.6): best = sz; break
     build([n], best or (2048, 2048), PK+'单片/'+n, 2, g=2 if best and max(best) <= 1024 else 4, pad=4)
 def safe(n):
     try: single(n)

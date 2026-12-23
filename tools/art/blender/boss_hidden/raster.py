@@ -55,3 +55,18 @@ def bilin(I, X, Y):
     return O
 def sample(I, X, Y):
     I = np.ascontiguousarray(I, np.float32); one = I.ndim == 2; X = np.asarray(X, np.float64); sh = X.shape; r = bilin(I[..., None] if one else I, X.ravel(), np.asarray(Y, np.float64).ravel()); return r.reshape(sh) if one else r.reshape(*sh, I.shape[2])
+@nb.njit(cache=True, fastmath=True)
+def drop(sky, bot, top, H):
+    """俄罗斯方块：找一个横向位置，落下去顶最低、底下空得最少。"""
+    W = len(sky); w = len(bot); best = 1e18; bx = -1; by = 0
+    for x in range(W-w+1):
+        y = 0
+        for c in range(w):
+            if top[c] > 0 and sky[x+c]-bot[c] > y: y = sky[x+c]-bot[c]
+        if y+H > best: continue
+        waste = 0; t = 0
+        for c in range(w):
+            if top[c] > 0: waste += y+bot[c]-sky[x+c]; t = max(t, y+top[c])
+        s = t+.9*waste/w
+        if s < best: best = s; bx = x; by = y
+    return best, bx, by

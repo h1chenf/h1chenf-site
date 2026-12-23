@@ -50,7 +50,7 @@ class Boot:
     """一只靴的公用件：外形（脚背压出缠带）、内腔、三道分界。"""
     def __init__(s, right):
         import cv2
-        s.right = right; V, F = blob.iso(blob.boot_upper(right)); f, w, z = foot_local(V, right); s.sd = 200+right; r = np.random.default_rng(s.sd); s.tpu = 6.; u = (np.arange(1000)+.5)/s.tpu-83; v = (np.arange(330)+.5)/s.tpu+26; s.u0, s.v0 = -83., 26.; uu, vv = np.meshgrid(u.astype(np.float32), v.astype(np.float32)); s.H, s.I, s.E = wraps.strands(uu, vv, s.tpu, 30, slope=.0, dslope=.035, wid=(1.9, 3.6), lift=1.1, wob=1.3, seed=s.sd, cross=.25); s.H = s.H-np.percentile(s.H, 45); s.lo = cv2.GaussianBlur(s.H.astype(np.float32), (0, 0), 1.3*s.tpu)
+        s.right = right; V, F = blob.iso(blob.boot_upper(right)); f, w, z = foot_local(V, right); s.sd = 200+right; r = np.random.default_rng(s.sd); s.tpu = 6.; u = (np.arange(1000)+.5)/s.tpu-83; v = (np.arange(330)+.5)/s.tpu+26; s.u0, s.v0 = -83., 26.; uu, vv = np.meshgrid(u.astype(np.float32), v.astype(np.float32)); s.H, s.I, s.E, s.G = wraps.strands(uu, vv, s.tpu, 25, slope=.0, dslope=.05, wid=(2.3, 4.4), lift=1.7, wob=1.6, seed=s.sd, cross=.12, creases=3, ht=(1.3, 2.1)); s.H = s.H*.8; s.H = s.H-np.percentile(s.H, 45); s.lo = cv2.GaussianBlur(s.H.astype(np.float32), (0, 0), 1.3*s.tpu)
         U, W = s.band(V); th = s.vamp(w); k = sm(W, th-1.2, th+.2)*(1-sm(f-s.heelf(z), -1.2, .2)); h = raster.sample(s.lo, (U-s.u0)*s.tpu-.5, (W-s.v0)*s.tpu-.5); b = noise.fbm3(V.astype(np.float32), 13., 7+right, 3, .5, 1.); s.V = displace(V, F, h*1.25*k+(1-k)*(.55+.35*b)); s.F = F; s.N = normals(s.V, F); s.band_k = k
         s.outer, s.oid = ids(light(s.V, F, 3000)); vi, fi = blob.iso(blob.boot_upper(right, grow=-2.3, h=1.2, top=70.)); s.inner, s.iid = ids(light(vi, fi, 700)); s.shell = s.outer-s.inner
     def band(s, P): f, w, z = foot_local(P, s.right); return 26*np.arctan2(w, z-8), np.degrees(np.arctan2(f-8, 85-z))
@@ -76,7 +76,7 @@ def boot_part(right, which):
     if which == 2:      # 后跟竖着裂开两道，露出里头的黑
         for s0, s1 in ((-9.5, -3.5), (5., 10.5)):
             z = np.linspace(14.5, 34.5, 16); L = [np.vstack([np.stack([s0+.7*noise.fbm(z.astype(np.float32), z*0+s0, 5., 5, 3)+1.2*np.abs(z-24)/10, z], 1), np.stack([s1+.7*noise.fbm(z.astype(np.float32), z*0+s1, 5., 6, 3)-1.2*np.abs(z-24)/10, z], 1)[::-1]]) for _ in range(2)]; P = np.stack(L); M = M-man(*prism(foot_world(np.array([92., 120.])[:, None]+0*P[..., 0], P[..., 0], P[..., 1], right)))
-    parts = M.decompose(); parts = [p for p in parts if p.volume() > 25] or parts; M = m3.Manifold.compose(parts) if len(parts) > 1 else parts[0]; d = pack(M, b.oid, b.iid, b.V, b.N); return dict(mesh=d, dense=(b.V, b.N), sub='boot', right=right, fn=dict(band=dict(H=b.H.astype(np.float16), I=b.I.astype(np.int16), E=b.E.astype(np.float16), lo=b.lo.astype(np.float16), u0=b.u0, v0=b.v0, tpu=b.tpu) if which == 1 else None))
+    parts = M.decompose(); parts = [p for p in parts if p.volume() > 25] or parts; M = m3.Manifold.compose(parts) if len(parts) > 1 else parts[0]; d = pack(M, b.oid, b.iid, b.V, b.N); return dict(mesh=d, dense=(b.V, b.N), sub='boot', right=right, fn=dict(band=dict(H=b.H.astype(np.float16), I=b.I.astype(np.int16), E=b.E.astype(np.float16), G=b.G.astype(np.float16), lo=b.lo.astype(np.float16), u0=b.u0, v0=b.v0, tpu=b.tpu) if which == 1 else None))
 for R, n in ((True, '右'), (False, '左')):
     piece(n+'靴头壳', '腿')(lambda R=R: boot_part(R, 0)); piece(n+'脚背缠壳', '腿')(lambda R=R: boot_part(R, 1)); piece(n+'靴跟壳', '腿')(lambda R=R: boot_part(R, 2))
 def sole(right):

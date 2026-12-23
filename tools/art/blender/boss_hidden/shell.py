@@ -106,7 +106,7 @@ class Patch:
         for n, o in zip(bn, off):
             ix = np.arange(o, o+n); q = bp[ix]/t; ln = np.r_[0, np.cumsum(np.hypot(*(np.roll(q, -1, 0)-q).T))]; ss = ln[:-1]
             def nz(per, lo, hi): m = max(3, int(ln[-1]/per)); a = r.random(m); u = ss/ln[-1]*m; i = u.astype(int); f = u-i; f = f*f*(3-2*f); return lo+(hi-lo)*(a[i % m]*(1-f)+a[(i+1) % m]*f)
-            o1 = (.65*nz(9., *rim[1])+.35*nz(2.5, *rim[1]))*tb[ix]*bw[ix]*fr[ix]+.10*(1-bw[ix])*tb[ix]*fr[ix]+(.27-.05*nz(6., 0., 1.))*(1-fr[ix]); o2 = nz(7., *rim[2])*tb[ix]*bw[ix]*(.15+.85*fr[ix]); A = Vo[ix]; C = Vi[ix]+d3[ix]*o2[:, None]; Vi[ix] = C; M = A*(1-rim[0])+C*rim[0]+d3[ix]*(o1-rim[0]*o2)[:, None]
+            o1 = (.65*nz(9., *rim[1])+.35*nz(2.5, *rim[1]))*tb[ix]*bw[ix]*fr[ix]+.10*(1-bw[ix])*tb[ix]*fr[ix]+(.20-.04*nz(6., 0., 1.))*(1-fr[ix]); o2 = nz(7., *rim[2])*tb[ix]*bw[ix]*(.15+.85*fr[ix]); A = Vo[ix]; C = Vi[ix]+d3[ix]*o2[:, None]; Vi[ix] = C; M = A*(1-rim[0])+C*rim[0]+d3[ix]*(o1-rim[0]*o2)[:, None]
             rows = [A, M, C]; idx = np.arange(n+1) % n; base = o0
             for k, R in enumerate(rows): VR.append(R[idx]); UR.append(np.stack([ln, np.full(n+1, k/2.)], 1))
             a = np.arange(n); 
