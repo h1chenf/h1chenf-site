@@ -102,10 +102,10 @@ def steps():
 
 
 def parts():
-    P = {}; right = lambda m: M().put(m); both = lambda m: M().put(m).put(k.mirrored(m)); y = p.ARCH_Y
+    P = {}; right = lambda m: M().put(m); wider = lambda V: np.asarray(V, float) + np.stack([p.jamb(np.clip(np.asarray(V)[:, 2], 0, 24.3), -1) + p.jamb(np.clip(np.asarray(V)[:, 2], 0, 24.3)), 0 * V[:, 0], 0 * V[:, 0]], 1); left = lambda m: M().put(k.mirrored(m), wider); both = lambda m: M().put(m).put(left(m)); y = p.ARCH_Y
     def leg(n):
         m = M(); [m.put(courses(MAIN, a, b, y + d, y + 2.1, h, n + i, split=c, gap=.0035, bevel=.007, lo=.88, hi=1.07)) for i, (a, b, d, h, c) in enumerate(((.30, .72, .62, .86, False), (.72, 1.12, .30, .70, False), (1.12, 1.78, 0, .80, True), (1.78, 2.14, .20, .74, False)))]; return rough(m, n)
-    P['前拱_石'] = Part('前拱', [(leg(31).put(k.mirrored(leg(41))), '黑石近')])
+    P['前拱_石'] = Part('前拱', [(leg(31).put(left(leg(41))), '黑石近')])
     P['前拱_线脚'] = Part('前拱', [(both(rolls(MAIN, ((.02, y + .95, .10), (.16, y + .74, .075), (.27, y + .52, .055), (.72, y + .46, .05), (1.12, y + .15, .055), (2.20, y + .16, .09), (2.34, y + .28, .06)))), '黑石近')])
     P['前拱_外肋'] = Part('前拱', [(both(rolls(WING, ((-.02, y - .45, .11), (.17, y - .62, .075), (.33, y - .72, .12), (.52, y - .66, .07), (.68, y - .50, .10), (.86, y - .34, .13)))), '黑石近')])
     foot = M()                                                                                                                                                     # 柱脚：两层台座，把线脚都收进去

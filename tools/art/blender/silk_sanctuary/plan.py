@@ -8,11 +8,13 @@ if sys.path[0] != HERE: sys.path.insert(0, HERE)
 os.environ.setdefault('STAGE_WORK', '/home/user/work/silk')
 A = lambda *a: np.array(a, float)
 F, D, HC, HY = 1152.0, 16.0, 1.14, 615.0       # 焦距（像素）、镜头离人走的线多远、镜头高、地平线在图上第几行
+METRE = 3.0                                    # 一个单位当几米用。整间殿三屏宽、三屏高：全景镜头里就是他那张图，打的时候镜头凑到三分之一远，还是每米 72 像素
 FIGHT = 7.4                                    # 打斗范围：X 正负这么多、离地 7 米以内，前后都不能挡
 
 # ---------- 雕像 ----------
-S = A(-5.15, 23.0)                             # 雕像站在哪
+S = A(-5.42, 23.0)                             # 雕像站在哪
 TALL = 16.9                                    # 连底下的布堆多高
+SEAT = A(-5.60, 23.0)                          # 脚下的布台比她往左偏一点，照图
 TIER = ((4.80, .41, 1.30), (3.95, 1.30, 2.10)) # 脚下两层布台：半径、底、顶
 STEP_Y, STEP_H = 15.3, .41                     # 三级黑石踏步的前沿、总高
 
@@ -31,7 +33,7 @@ SUN = A(-.80, .20, -.52)                       # 天光往哪照：从右墙高�
 ARCH_Y = 4.3                                   # 大拱站在哪
 def jamb(z, side=1):
     """大拱里侧的边：从地面起就往里收，越高收得越快，到 24 米合成一个尖。"""
-    z = np.asarray(z, float); u = np.clip(z / 24.5, 0, 1); return side * 9.42 * (1 - u ** 4.3) ** .92
+    z = np.asarray(z, float); u = np.clip(z / 24.5, 0, 1); return side * (9.52 if side > 0 else 9.90) * (1 - u ** 4.3) ** .92      # 左边那条腿薄一点，照图
 FLOOR_FRONT = -2.42                            # 台面前沿
 LINT_Y = 3.25                                  # 线头积到这条线为止，前面是干净的黑石
 
@@ -76,6 +78,6 @@ if __name__ == '__main__':
     z = np.linspace(0, 24.4, 40)
     for q in (-1, 1): line(np.c_[jamb(z, q), 0 * z + ARCH_Y, z], (0, 255, 120), 3)
     a = np.linspace(0, 6.3, 60)
-    for r, z0, z1 in TIER: [line(np.c_[S[0] + r * np.cos(a), S[1] + r * np.sin(a), 0 * a + z], (255, 0, 255), 1) for z in (z0, z1)]
+    for r, z0, z1 in TIER: [line(np.c_[SEAT[0] + r * np.cos(a), SEAT[1] + r * np.sin(a), 0 * a + z], (255, 0, 255), 1) for z in (z0, z1)]
     line([[S[0], S[1], 0], [S[0], S[1], TALL]], (255, 0, 255), 3); line([[-14, STEP_Y, STEP_H], [6, STEP_Y, STEP_H]], (0, 255, 255)); line([[-14, STEP_Y, 0], [6, STEP_Y, 0]], (0, 255, 255)); line([[-12, LINT_Y, 0], [12, LINT_Y, 0]], (0, 255, 255)); line([[-12, 0, 0], [12, 0, 0]], (255, 255, 0)); line([[-12, FLOOR_FRONT, 0], [12, FLOOR_FRONT, 0]], (255, 160, 0))
     line([[-FIGHT, 0, 0], [-FIGHT, 0, 7], [FIGHT, 0, 7], [FIGHT, 0, 0]], (255, 255, 0), 1); im.save(sys.argv[2])

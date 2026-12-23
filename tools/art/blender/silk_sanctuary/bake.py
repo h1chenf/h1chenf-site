@@ -2,7 +2,7 @@
 用法：bake.py [模块 ...]      不给名字就只重做改过的，四个一起跑"""
 import importlib, os, pickle, subprocess, sys, time
 import plan as p, kit as k
-MODULES = ('hall', 'front', 'statue', 'heap', 'thread', 'litter', 'melt', 'air', 'mist')
+MODULES = ('hall', 'front', 'statue', 'heap', 'stage', 'thread', 'litter', 'melt', 'air', 'mist')
 have = lambda: [n for n in MODULES if os.path.exists(f'{p.HERE}/{n}.py')]
 file = lambda n: f'{k.WORK}/{n}.pkl'
 

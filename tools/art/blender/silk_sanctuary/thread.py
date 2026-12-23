@@ -12,9 +12,10 @@ BUNDLES = [
     (1, 2.42, 1188, 112, 7.4, 8, 34, .030), (1, 2.34, 1186, 166, 8.0, 7, 26, .034), (1, 2.26, 1180, 206, 9.0, 8, 26, .032), (1, 2.12, 1190, 262, 7.6, 7, 26, .026), (1, 1.98, 1186, 322, 8.0, 7, 26, .020), (1, 1.86, 1120, 354, 11.0, 6, 24, .018), (1, 1.76, 1106, 398, 12.0, 7, 26, .016), (1, 1.66, 1010, 424, 16.0, 6, 24, .014), (1, 1.57, 905, 454, 20.0, 7, 26, .012), (1, 1.49, 835, 498, 21.0, 6, 26, .010)]
 
 
+SLIM = 1.0                                     # 线有多粗，几成
 def line(a, b, sag, r, n=18, seed=0):
     """a 到 b 一根线，中间坠下去 sag 米。"""
-    t = np.linspace(0, 1, n); P = a + (b - a) * t[:, None]; P[:, 2] -= 4 * sag * t * (1 - t); return tube(P, r * (1 + .2 * noise1(t * 3, seed)), 4)
+    t = np.linspace(0, 1, n); P = a + (b - a) * t[:, None]; P[:, 2] -= 4 * sag * t * (1 - t); return tube(P, r * SLIM * (1 + .2 * noise1(t * 3, seed)), 4)
 
 
 class Skin:
@@ -51,8 +52,8 @@ def far(a):
     return out
 
 
-def parts():
-    g = rng(3); K = Skin(); taut, dead, net, wrap = M(), M(), M(), M(); W = warp(g); H = p.TALL; S = p.S
+def _parts(K):
+    g = rng(3); taut, dead, net, wrap = M(), M(), M(), M(); W = warp(g); H = p.TALL; S = p.S
     for x, y, z0, z1 in W: net.put(line(A(x, y, z1), A(x, y, z0), 0, g.uniform(.007, .012), 6))
     def pull(z, a, T, sag, r=(.0085, .0135), fat=.12):
         """从她身上 z 高、朝 a 的地方，一根根拉到 T。"""
@@ -80,6 +81,11 @@ def parts():
             for _ in range(3): Y[1:-1] = (Y[:-2] + Y[1:-1] * 2 + Y[2:]) / 4
             wrap.put(tube(Y, .024, 5))
     return {'线_绷着': Part('线', [(taut, '银线')]), '线_经': Part('线', [(net, '经线')]), '线_断': Part('线', [(dead, '断线')]), '线_缠身': Part('线', [(wrap, '银线')])}
+
+
+def parts():
+    """最后一幕镜头凑到她脸前，原来那么粗的线看着像棍子，所以同一批线再出一份细的，出图时二选一。"""
+    global SLIM; K = Skin(); P = _parts(K); SLIM = .42; near = _parts(K); SLIM = 1.0; P['线_绷着_近'] = Part('脸前', near['线_绷着'].meshes); return P
 
 
 if __name__ == '__main__':

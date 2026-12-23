@@ -28,9 +28,14 @@ def shade(ray, V, N, amt):
     for d in D:
         q = N @ d; ix = np.flatnonzero(q > .02)
         if len(ix): t = np.minimum(ray.run(O[ix], np.broadcast_to(d, (len(ix), 3)).copy(), query='DISTANCE'), 20.); near[ix] += q[ix] * np.exp(-(t / NEAR) ** 2); big[ix] += q[ix] * np.exp(-(t / FAR) ** 2); w[ix] += q[ix]
-        ix = np.flatnonzero(q < -.05)
+        ix = np.flatnonzero(q < -.05) if c >= .15 else ()                                                                   # 布的棱本来就不怎么提亮，这一半射线省掉
         if len(ix): free[ix] += ray.run(O2[ix], np.broadcast_to(d, (len(ix), 3)).copy(), query='DISTANCE') > .24
     near /= np.maximum(w, 1e-6); big /= np.maximum(w, 1e-6); edge = np.clip(free / (len(D) * .47) * 1.6, 0, 1); return ((1 - a * near ** .8) * (1 - b * big) * (1 + c * edge * (1 - near))).astype(np.float32)
+
+
+def coarse(V, F, g=.05):
+    """只拿来挡光的粗样子：落在同一小格里的点并成一个，面少到十分之一。"""
+    q = np.round(V / g).astype(np.int64); _, ix, inv = np.unique(q, axis=0, return_index=True, return_inverse=True); f = inv.ravel()[F]; f = f[(f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 2] != f[:, 0])]; n = np.bincount(inv.ravel()); C = np.stack([np.bincount(inv.ravel(), V[:, a]) / n for a in range(3)], 1); return C, np.unique(np.sort(f, 1), axis=0, return_index=True)[1], f
 
 
 def scene(P):
@@ -40,7 +45,9 @@ def scene(P):
     for n, q in P.items():
         for m, x in q.meshes:
             if x in BLOCK: continue
-            V, F = tris(m); [TriangleMesh(S, world(V, T).astype(np.float32), F) for T in (q.at or [None])]
+            V, F = tris(m)
+            if len(q.at or ()) > 3 and n.startswith(SELF): V, ix, f = coarse(V, F, .055 / np.median([np.linalg.norm(T[:3, 2]) for T in q.at])); F = f[ix].astype(np.int32)      # 摆很多份的碎布
+            [TriangleMesh(S, world(V, T).astype(np.float32), F) for T in (q.at or [None])]
     S.run(np.zeros((1, 3), np.float32), np.ones((1, 3), np.float32), query='DISTANCE'); return S
 
 

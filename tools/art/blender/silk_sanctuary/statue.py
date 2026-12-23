@@ -8,7 +8,7 @@ SCALE = p.TALL / 2.62                          # 真人 → 雕像，放大多�
 HIP = A(0, -.17, 0)                            # 模型里胯在哪，挪到原点
 YAW = math.radians(2.0)
 # 裙子贴着走的那条侧影：(半宽, 高)，从腰往下，拖到布台上
-SIDE = A((.112, 1.80), (.112, 1.75), (.130, 1.68), (.148, 1.60), (.153, 1.48), (.147, 1.34), (.140, 1.19), (.143, 1.04), (.163, .89), (.205, .76), (.265, .63), (.335, .52), (.42, .435), (.51, .378), (.585, .335), (.622, .262), (.66, .222), (.74, .203), (.772, .135), (.81, .085), (1.0, .07), (1.4, .07))
+SIDE = A((.104, 1.80), (.104, 1.75), (.122, 1.68), (.140, 1.60), (.144, 1.48), (.135, 1.34), (.126, 1.19), (.125, 1.04), (.136, .89), (.160, .76), (.205, .63), (.27, .52), (.36, .435), (.46, .378), (.55, .335), (.622, .262), (.66, .222), (.74, .203), (.772, .135), (.81, .085), (1.0, .07), (1.4, .07))
 MID = lambda z: -.046 * ss(1.35, 1.78, z)     # 身子的中线往前挺多少
 def terrace(r):
     """脚下布台的面（真人尺寸）：离中轴 r 处多高。台子的样子在 slope.py，这里只跟着它走。"""
@@ -107,9 +107,26 @@ def face(D, B):
     return [(cave, '像'), (shard, '像'), (thread, '银线')]
 
 
+def sleeve(B, q, seed):
+    """一条长袖：布一圈圈斜着缠在胳膊上，从肩头里头一直缠到手腕，袖口撕开。"""
+    u_, f_, h_ = (B[n + '_' + q][0] for n in ('uarm', 'farm', 'hand')); neck = B['neck'][0]; P = k.curve(np.array([u_ + (neck - u_) * .42 + A(0, 0, .010), u_ + A(0, 0, .012), u_ * .5 + f_ * .5, f_, f_ * .5 + h_ * .5, h_ - A(0, 0, .015)]), 110); T = unit(np.gradient(P, axis=0)); s_ = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; L = s_[-1]; e1 = unit(np.cross(T, A(0, 1, 0))); e2 = np.cross(T, e1); a = np.linspace(-math.pi, math.pi, 73); d = np.cos(a)[None, :, None] * e1[:, None] + np.sin(a)[None, :, None] * e2[:, None]
+    R = np.interp(s_, [0, L - .72, L - .63, L - .50, L - .34, L - .22, L], [.040, .056, .058, .049, .043, .044, .032])[:, None]; S, F = np.meshgrid(s_, a, indexing='ij'); c = S / .054 + .85 * np.sin(F + .6 + S * 6) + .75 * noise1(np.cos(F) * .8 + S * 11, seed) + F / math.tau; saw = c - np.floor(c); lay = .0046 * ss(0, .14, saw) * (1 - .8 * saw) * (.4 + 1.2 * np.clip(noise1(S * 8 + np.sin(F) * 1.3, seed + 3) + .4, 0, 1)) + .0024 * noise1(c * 2.3 + np.sin(F) * 1.7 + S * 13, seed + 1) + .0016 * noise1(np.cos(F) * 4 + S * 40, seed + 2); lay[:, -1] = lay[:, 0]; X = P[:, None] + d * (R + lay)[..., None]; m = M().put(k.grid(X)); m.put(k.grid(np.stack([X[-1], P[-1] + d[-1] * .024 - T[-1] * .02], 0))); g = rng(seed)
+    for i in range(9):                                                                                                      # 袖口撕开的几缕
+        u = int(g.integers(0, 72)); l = g.uniform(.03, .10); w = g.uniform(.008, .018); t = np.linspace(0, 1, 7); C = X[-2, u] + d[-1, u] * .003 + np.outer(t * l, unit(T[-1] + A(0, 0, -.6))) + np.outer(.010 * t ** 2, d[-1, u]) + np.outer(.006 * noise1(t * 3, seed + i), e1[-1]); across = np.cross(T[-1], d[-1, u]); wd = w * (1 - t ** 1.6) + .0008; G = np.stack([C - np.outer(wd, across), C + d[-1, u] * .003, C + np.outer(wd, across)], 1); m.put(k.grid(G)); m.put(k.grid(G[:, ::-1] - d[-1, u] * .002))
+    return m
+
+
+def slim(V):
+    """肩膀和胳膊往里收，照图；头不动。"""
+    V = np.array(V, float); z = V[:, 2]; V[:, 0] *= 1 - .115 * ss(1.55, 1.95, z) * ss(2.24, 2.13, z) - .055 * ss(1.55, 1.35, z); return V
+
+
 def shape():
     """整尊像，真人尺寸：{材质: 网格}。"""
-    global EXTRA; HOOKS.clear(); D, B = figure.body(); EXTRA = face(D, B); body = M(); [body.add(v - HIP, f if n not in ('torso', 'under') else f[v[f][:, :, 2].max(1) > 1.86]) for n, (v, f) in D.items()]; g = gown(); g.put(bodice(D)); return body, g, {n: (o - HIP, R) for n, (o, R) in B.items()}
+    global EXTRA; HOOKS.clear(); D, B = figure.body(); EXTRA = face(D, B); body = M(); arms = [sleeve(B, q, i) for q, i in (('L', 71), ('R', 81))]
+    for q in 'LR': v, f = D['arm_' + q]; D['arm_' + q] = (v, f[v[f][:, :, 2].min(1) < B['hand_' + q][0][2] + .03])                       # 胳膊藏在袖子里，只留手
+    v, f = D['torso']; c = v[f].mean(1); off = np.min([np.linalg.norm(c - (B['uarm_' + q][0] * (1 - t) + B['farm_' + q][0] * t), axis=1) for q in 'LR' for t in np.linspace(-.05, 1.25, 28)], 0); D['torso'] = (v, f[~((off < .17) & (np.abs(c[:, 0] + .01) > np.where(c[:, 2] > 2.08, .185, .155)))])      # 原来那件的短袖和荷叶边不要
+    [body.add(v - HIP, f if n not in ('torso', 'under') else f[v[f][:, :, 2].max(1) > 1.86]) for n, (v, f) in D.items()]; [body.put(m, lambda V: V - HIP) for m in arms]; g = gown(); g.put(bodice(D)); body = M().put(body, slim); g = M().put(g, slim); EXTRA = [(M().put(m, slim), x) for m, x in EXTRA]; HOOKS[:] = [(slim(np.asarray(o)[None])[0], q) for o, q in HOOKS]; return body, g, {n: (o - HIP, R) for n, (o, R) in B.items()}
 
 
 def place(V): c, s_ = math.cos(YAW), math.sin(YAW); V = np.asarray(V, float) * SCALE; return np.stack([c * V[:, 0] - s_ * V[:, 1] + p.S[0], s_ * V[:, 0] + c * V[:, 1] + p.S[1], V[:, 2]], 1)
@@ -122,5 +139,5 @@ def parts():
 if __name__ == '__main__':
     from PIL import Image
     import time; t = time.time(); b, g, B = shape(); print(round(time.time() - t, 1), 's', b.n, g.n); m = M().put(b).put(g); V, Q = m.quads(); V = V * 100; N = sk.normals(V, Q); a = sk.ao(V, Q, N); ims = []
-    for yaw, W, cx, cz, sc in ((0, 760, 0, 125, 3.7), (-40, 760, 0, 125, 3.7), (0, 900, 0, 85, 8.0)): S = sk.Shot(V, Q, yaw, 4, W, 1000, cx, cz, sc); ims.append(S.image(sk.clay(S, N, a, key=(.6, -.55, .6)), (40, 42, 48)))
+    for yaw, W, cx, cz, sc in ((0, 620, 0, 135, 3.5), (-35, 620, 0, 135, 3.5), (0, 760, 0, 205, 9.5)): S = sk.Shot(V, Q, yaw, 4, W, 1000, cx, cz, sc); ims.append(S.image(sk.clay(S, N, a, key=(.6, -.55, .6)), (40, 42, 48)))
     Image.fromarray(sk.strip(ims)).save(sys.argv[1])
