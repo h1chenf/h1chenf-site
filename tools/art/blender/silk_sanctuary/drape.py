@@ -78,11 +78,19 @@ def lump(G, x, y, r, seed, h=.5, n=7):
     X = np.concatenate([xy, z[..., None]], -1); X[:, -1] = X[:, 0]; return M().put(k.grid(X[::-1], (.54 + .50 * np.clip(f, 0, 1))[::-1].ravel()))
 
 
+def whole(Q, n, least=40):
+    """删掉埋着的面以后，零零碎碎剩下的小渣不要。"""
+    if not len(Q): return Q
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    c, l = connected_components(coo_matrix((np.ones(3 * len(Q)), (np.r_[Q[:, 0], Q[:, 1], Q[:, 2]], np.r_[Q[:, 1], Q[:, 2], Q[:, 3]])), shape=(n, n)), directed=False); return Q[np.bincount(l[Q[:, 0]], minlength=c)[l[Q[:, 0]]] >= least]
+
+
 def build(G, L, bury=.26):
     """L：[[(做法, 参数), ...], ...]，从最底下一层到最上头一层。返回 [网格]，和 L 里的顺序一样。埋在别的布底下 bury 米以上的面都删掉。"""
     out = []
     for S in L: R = [f(**a) if f is hang else f(G, **a) for f, a in S]; G.lay([m.arrays()[0] for m in R]); out += R
     d = np.hypot(*np.gradient(G.S, G.step)); steep = maximum_filter(np.minimum(d, 8), 7); at = lambda B, V: map_coordinates(B, [(V[:, 0] - G.lo[0]) / G.step, (V[:, 1] - G.lo[1]) / G.step], order=1, mode='nearest')
     for i, m in enumerate(out):
-        V, Q, _, C = m.arrays(); deep = (at(G.Z, V) - V[:, 2]) / np.sqrt(1 + at(steep, V) ** 2) > bury; Q = Q[~deep[Q].all(1)]; u, inv = np.unique(Q, return_inverse=True); out[i] = M().add(V[u], inv.reshape(-1, 4), C[u]) if len(Q) else None
+        V, Q, _, C = m.arrays(); deep = (at(G.Z, V) - V[:, 2]) / np.sqrt(1 + at(steep, V) ** 2) > bury; Q = whole(Q[~deep[Q].all(1)], len(V)); u, inv = np.unique(Q, return_inverse=True); out[i] = M().add(V[u], inv.reshape(-1, 4), C[u]) if len(Q) else None
     return out
