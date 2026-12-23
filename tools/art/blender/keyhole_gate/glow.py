@@ -65,7 +65,8 @@ def panes():
     m, low = M(), M(); Y = []
     for y0, y1 in p.BAYS + [(p.PIERS[-1], p.CORNER)]: c = (y0 + y1) / 2; Y += [(y0 + c) / 2 + .15, (c + y1) / 2 - .15] if y1 - y0 > 6 else [c]
     for c in Y: y, z = np.meshgrid(np.linspace(c - 1.7, c + 1.7, 21), np.linspace(17.6, 37, 40)); e = np.maximum(np.abs(y - c) - .55, 0); m.put(sheet(np.stack([np.full_like(y, p.XC - .62), y, z], -1), .36 * np.exp(-(e / .60) ** 2) * ss(17.6, 23, z) * ss(37, 32.5, z)))
-    for c in Y + [23.4, 27.8]: y, z = np.meshgrid(np.linspace(c - 1.8, c + 1.8, 21), np.linspace(4.6, 16.2, 40)); e = np.maximum(np.abs(y - c) - .50, 0); low.put(sheet(np.stack([np.full_like(y, p.XA - .65), y, z], -1), .50 * np.exp(-(e / .55) ** 2) * ss(4.6, 7.4, z) * ss(16.2, 13.6, z)))                 # 侧廊里雾浓，窗要更亮，不然被蓝雾压成一块灰
+    B = [*p.PIERS, 21.2, 25.6, 30.0]                             # 侧廊一间只有一扇窗，和高窗不在一条线上
+    for c in [(a + b) / 2 for a, b in zip(B[:-1], B[1:])]: y, z = np.meshgrid(np.linspace(c - 1.8, c + 1.8, 21), np.linspace(4.6, 16.2, 40)); e = np.maximum(np.abs(y - c) - .50, 0); low.put(sheet(np.stack([np.full_like(y, p.XA - .30), y, z], -1), .50 * np.exp(-(e / .55) ** 2) * ss(4.6, 7.4, z) * ss(16.2, 13.6, z)))                 # 侧廊里雾浓，窗要更亮，不然被蓝雾压成一块灰
     return m, low
 
 

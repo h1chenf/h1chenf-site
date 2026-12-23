@@ -60,8 +60,8 @@ def piers():
     P['柱墩_地上'] = Part('拱廊', [(lo, '石')], [q @ _wall4(XW, y) for y in PIERS if y < 5 for q in (MX, I4)][::-1])
     for i, y in enumerate(y for y in PIERS if y > 5): P[f'柱墩_台上_{i + 1}'] = Part('拱廊', [(M().put(hi), '石')], [q @ _wall4(XW, y) for q in (I4, MX)])
     R = [(0, -.05, .34), (-.30, .02, .08), (.30, .02, .08), (-.46, .16, .17), (.46, .16, .17), (-.64, .36, .09), (.64, .36, .09)]; S = lambda e: rrect(1.30 + 2 * e, .80 + 2 * e, .30) + [0, .10]
-    for n, z0, y in (('大柱', ZL, PIERS[2]), ('大柱_地上', 0.0, PIERS[1])):                                      # 大柱：长在柱墩正面，一直通到顶上，正面挂一串针芒
-        g = M(); g.put(bundle(R, z0 + .9, TOP, (1.1, .6, .1, .45), .04)); g.put(f.base(S, z0, 1.15)); g.put(f.capital(S, 29.2, 1.3, .30)); g.put(f.chain(z0 + 7.4, 28.0, .62, 1.55, 3), k.move((0, -.45, 0))); P[n] = Part('拱廊', [(g, '石')], [q @ _wall4(XW, y) for q in (I4, MX)])
+    for n, z0, y in (('大柱', ZL, PIERS[2]), ('大柱_地上', 0.0, PIERS[1])):                                      # 大柱：长在柱墩正面，一直通到顶上，朝镜头那一面挂一串针芒
+        g = M(); g.put(bundle(R, z0 + .9, TOP, (1.1, .6, .1, .45), .04)); g.put(f.base(S, z0, 1.15)); g.put(f.capital(S, 29.2, 1.3, .30)); d = unit(A(p.CAM[1] - y, p.CAM[0] - XW)); g.put(f.chain(z0 + 7.4, 28.0, .62, 1.55, 3), k.move((.38 * d[0] - .04 * d[1], .38 * d[1] + .04 * d[0], 0), 1, math.atan2(d[0], -d[1]))); P[n] = Part('拱廊', [(g, '石')], [q @ _wall4(XW, y) for q in (I4, MX)])
     return P
 
 
