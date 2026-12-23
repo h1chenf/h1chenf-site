@@ -70,7 +70,7 @@ try {
   gl.setPixelRatio(Math.min(devicePixelRatio, 2)); gl.toneMapping = THREE.NoToneMapping;
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1, .05, 60), orbit = new OrbitControls(cam, gl.domElement);
   scene.environment = new THREE.PMREMGenerator(gl).fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .5;
-  const key = new THREE.DirectionalLight(0xffffff, 1.35), back = new THREE.DirectionalLight(0xffffff, .5); key.position.set(-1.6, 3.2, 3); back.position.set(2, 2, -3); scene.add(key, back);
+  const key = new THREE.DirectionalLight(0xffffff, 1.35), back = new THREE.DirectionalLight(0xffffff, .5); scene.add(key, back); const up = new THREE.Vector3(0, 1, 0);
   orbit.enableDamping = !calm; orbit.minDistance = .15; orbit.maxDistance = 12; orbit.enablePan = true;
 
   let asked = 0; draw = () => { if (!asked) asked = requestAnimationFrame(tick); };
@@ -78,10 +78,16 @@ try {
   function tick() {
     asked = 0; let busy = false;
     if (Math.abs(want-open) > .001) { open = calm ? want : open+(want-open)*.18; busy = true; } else open = want;
-    if (goal.pos) { const k = calm ? 1 : .16; cam.position.lerp(goal.pos, k); orbit.target.lerp(goal.at, k); if (cam.position.distanceTo(goal.pos) < .004) goal.pos = null; busy = true; }
+    if (goal.pos) {      // 绕着人转过去，不走直线，免得从身子里穿过去
+      const k = calm ? 1 : .16, a = new THREE.Spherical().setFromVector3(cam.position.clone().sub(orbit.target)), b = new THREE.Spherical().setFromVector3(goal.pos.clone().sub(goal.at)), d = Math.atan2(Math.sin(b.theta-a.theta), Math.cos(b.theta-a.theta));
+      a.theta += d*k; a.phi += (b.phi-a.phi)*k; a.radius += (b.radius-a.radius)*k; orbit.target.lerp(goal.at, k); cam.position.setFromSpherical(a).add(orbit.target);
+      if (cam.position.distanceTo(goal.pos) < .004) goal.pos = null; busy = true;
+    }
     for (const p of list) p.node.position.copy(p.home).addScaledVector(p.fly, open);
     for (const m of mats) m.aoMapIntensity = alone ? .2 : 1-.75*open;      // 贴图里压着邻片的影子，拆开了就淡掉
-    show(); if (orbit.update()) busy = true; gl.render(scene, cam); if (busy) draw();
+    show(); if (orbit.update()) busy = true;
+    const y = yawNow()*Math.PI/180; key.position.set(-1.6, 3.2, 3).applyAxisAngle(up, y); back.position.set(2, 2, -3).applyAxisAngle(up, y); scene.environmentRotation.y = y;      // 灯跟着镜头转，背面一样看得清
+    gl.render(scene, cam); if (busy) draw();
   }
   function show() {
     const s = shards.get(chosen); for (const x of shards.values()) x.visible = x === s;
@@ -122,19 +128,22 @@ try {
     const hit = ray.intersectObjects(list.filter(p => p.node.visible && !p.thread).flatMap(p => p.meshes), false)[0]; choose(hit ? hit.object.userData.id : null);
   });
 
+  // 模型存成了 base64 文本，读进来还原
+  const B64 = new Uint8Array(128); [...'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'].forEach((c, i) => { B64[c.charCodeAt(0)] = i; });
   async function bytes(url, note) {
     const r = await fetch(url); if (!r.ok) throw new Error(url); const rd = r.body.getReader(), got = []; let n = 0;
     for (;;) { const {done, value} = await rd.read(); if (done) break; got.push(value); n += value.length; if (note) say(`正在载入模型，${(n/1e6).toFixed(1)} MB`); }
-    const a = new Uint8Array(n); let o = 0; for (const g of got) { a.set(g, o); o += g.length; } return a.buffer;
+    const a = new Uint8Array(n); let o = 0; for (const g of got) { a.set(g, o); o += g.length; }
+    const b = new Uint8Array(n/4*3); o = 0; for (let i = 0; i < n; i += 4) { const v = B64[a[i]] << 18 | B64[a[i+1]] << 12 | B64[a[i+2]] << 6 | B64[a[i+3]]; b[o++] = v >> 16; b[o++] = v >> 8; b[o++] = v; } return b.buffer;
   }
   const load = b => new GLTFLoader().parseAsync(b, ''), sharp = m => { for (const t of [m.map, m.normalMap, m.roughnessMap]) if (t) t.anisotropy = 8; };
   let D;
   async function shard(id) {
-    if (shards.has(id)) return; const s = D.shards.find(x => x.file === id+'.glb'); say('正在载入碎壳'); const g = (await load(await bytes(s.file))).scene; let n = 0;
+    if (shards.has(id)) return; const s = D.shards.find(x => x.file === id+'.txt'); say('正在载入碎壳'); const g = (await load(await bytes(s.file))).scene; let n = 0;
     g.traverse(o => { if (o.isMesh) { n += o.geometry.index.count/3; sharp(o.material); } }); g.userData = {name: s.name, tris: n}; g.position.set(0, .95, 0); g.visible = false; scene.add(g); shards.set(id, g); say('');
   }
   D = await (await fetch('parts.json')).json();
-  const g = (await load(await bytes('body.glb', true))).scene; scene.add(g); g.updateMatrixWorld(true);
+  const g = (await load(await bytes('body.txt', true))).scene; scene.add(g); g.updateMatrixWorld(true);
   for (const p of D.parts) {
     const node = g.getObjectByName(p.id); if (!node) continue; const meshes = []; node.traverse(o => { if (o.isMesh) { o.userData.id = p.id; o.userData.plain = o.material; mats.add(o.material); sharp(o.material); meshes.push(o); } });
     const q = {...p, node, meshes, home: node.position.clone(), fly: new THREE.Vector3(...p.fly), thread: p.part === '缝线'}; list.push(q); byId.set(p.id, q);
