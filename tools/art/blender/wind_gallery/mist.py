@@ -22,4 +22,9 @@ def card(c, w, h, much, seed, n=(56, 40), size=6.0, edge=.42, lean=0.0):
 CARDS = [((14.5, 34, -5), 24, 22, .74), ((17, 46, 1), 30, 24, .70), ((11, 52, 3), 28, 20, .60), ((20, 60, -7), 34, 22, .40), ((12, 24, -10), 20, 14, .62), ((16, 27, -15), 20, 14, .55), ((8.5, 33, -3), 14, 13, .40), ((4, 40, 2), 20, 9, .35), ((-3, 39, 3), 16, 8, .22)]
 
 
-def parts(): return {f'雾_{i + 1:02d}': Part('雾', [(card(*q, 40 + i), '雾片')]) for i, q in enumerate(CARDS)}
+def inside(back=3.0, n=(66, 20)):
+    """灯罩里头的那团雾气：贴着墙的背面一整张，蓝灰的，有浓有淡。没有它，镂孔里直接露出后头的蓝天，一个个洞又亮又花。"""
+    s, t = np.meshgrid(np.linspace(0, p.NR - 1, n[0]), np.linspace(0, 1, n[1])); z = p.DADO + (p.top(s) - 1.2 - p.DADO) * t; P = p.wall(s, z, -back * (.45 + .55 * t)); f = fb(s * .62 + 3, z / 9.0 + 1, 77, 4); top = 1 - np.clip((t - .90) / .10, 0, 1); return k.grid(P, ((.94 - .34 * np.clip((f - .42) / .26, 0, 1)) * top).ravel())
+
+
+def parts(): return {**{f'雾_{i + 1:02d}': Part('雾', [(card(*q, 40 + i), '雾片')]) for i, q in enumerate(CARDS)}, '罩里': Part('雾', [(inside(), '罩里')])}

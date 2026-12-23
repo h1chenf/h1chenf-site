@@ -42,6 +42,12 @@ static const float SX = -.515f, SY = .349f, SZ = .783f;                 // 太�
 static float tau_sun(const L_ *l, float x, float y, float z){ float s = .028f * l->size, t = 0, o = s * .5f; for (int i = 0; i < 6; i++){ t += dens(l, x + SX * o, y + SY * o, z + SZ * o, i > 2) * s; s *= 1.75f; o += s * .8f; } return t; }
 static float phase(float c, float g){ float d = 1 + g * g - 2 * g * c; return (1 - g * g) / (d * sqrtf(d)); }
 
+// 卷云在平面上一点有多厚。(a, b) 以旋涡的心为原点；臂沿着螺线走，粗的一臂臂是云，细的是顺着风拉出来的丝
+static float swirl(float a, float b, float seed){
+    float ro = sqrtf(a * a * .8f + b * b * 1.35f) + 1e-4f, ph = atan2f(b, a), wx = fb2(a * 2.6f + 5 + seed, b * 2.6f, 60, 4) - .5f, wy = fb2(a * 2.6f, b * 2.6f + 9 + seed, 64, 4) - .5f, wz = fb2(a * 11 + 3, b * 11 + seed, 67, 4) - .5f, sp = ph - 3.1f * logf(ro + .10f) + wy * 1.7f + wz * .45f, sc = cosf(sp), sn = sinf(sp), R = ro + wx * .22f + wz * .05f;
+    float arm = .5f + .5f * cosf(2 * sp + 1.4f * wx + seed), lump = fb2(a * 6.5f + 1.7f * sc, b * 6.5f + 1.7f * sn + seed, 70, 6), wisp = fb2(R * 26 + sc * 1.6f, sn * 2.2f + R * 3 + seed, 75, 5), big = fb2(a * 1.7f + 3 + seed, b * 1.7f + 1 - seed, 79, 3);
+    float d = arm * .50f + lump * .72f + (wisp - .5f) * .62f + (big - .5f) * .55f - .71f; return (clampf(d * 2.1f, 0, 1.2f) + .17f * ss(.50f, .74f, wisp) * ss(.36f, .58f, lump)) * ss(1.75f, .70f, ro);
+}
 // p：[天顶蓝3, 中间蓝3, 地平白3, 雾里走多远, 亮3(太阳照到的云), 影3(背阴的云), 云海底3, 山3, 总亮]
 void sky(float *out, int W, int Hh, int r0, int r1, const float *p, const float *lay, int nl){
     init(); L_ Ls[4]; for (int i = 0; i < nl; i++){ const float *q = lay + 9 * i; Ls[i] = (L_){q[0], q[1], q[2], q[3], q[4], q[5], q[6], q[7], (int)q[8]}; }
@@ -52,20 +58,20 @@ void sky(float *out, int W, int Hh, int r0, int r1, const float *p, const float 
         if (ed < 0){ float t = ss(-1.2f, -9, ed), w = -1.7f / fminf(dz, -.01f), g_ = fb2(dx * w * .85f + 3, dy * w * .85f, 95, 6), lo = ss(.36f, .62f, g_) * .74f; for (int q = 0; q < 3; q++) bg[q] = mix(p[6 + q], mix(p[16 + q], p[6 + q] * .97f, lo), t); }       // 云缝里再往下，是更低更糊的一层
         {   // 天边的山：两三道淡淡的影子
             for (int m = 0; m < 3; m++){ float ridge = -.10f - .75f * m + (1.9f - .35f * m) * (fb2(az * (7 + 4 * m) + 20 * m, 3.7f * m, 90 + m, 5) - .42f), a = ss(-.09f, .09f, ridge - ed) * (.30f + .22f * m); a *= ss(-1.6f - 1.5f * m, -.3f - .9f * m, ed); for (int q = 0; q < 3; q++) bg[q] = mix(bg[q], p[19 + q], a); } }
-        {   // 高处的卷云：绕着右上方一个看不见的心打转，丝是顺着风拉长的
+        {   // 高处的卷云：一大团白云绕着右上方一个看不见的心卷进去，一臂一臂的，臂和臂之间露出蓝天；边上撕成丝
             const float ca = p[23], ea = p[24]; float cx = sinf(ca) * cosf(ea), cy = cosf(ca) * cosf(ea), cz = sinf(ea), k = dx * cx + dy * cy + dz * cz;
             if (dz > .02f){
-                float ux = cosf(ca), uy = -sinf(ca), vx = -sinf(ca) * sinf(ea), vy = -cosf(ca) * sinf(ea), vz = cosf(ea), a = (dx * ux + dy * uy), b = (dx * vx + dy * vy + dz * vz), kk = fmaxf(k, .12f); a /= (.35f + kk); b /= (.35f + kk); float ro = sqrtf(a * a * .8f + b * b * 1.35f) + 1e-4f, ph = atan2f(b, a), sp = ph + 1.9f * logf(ro + .10f);
-                float wx = fb2(a * 3.1f + 5, b * 3.1f, 60, 4) - .5f, wy = fb2(a * 3.1f, b * 3.1f + 9, 64, 4) - .5f, R = ro + wx * .16f, S = sp + wy * .8f, sc = cosf(S), sn = sinf(S);
-                float f1 = fb2(R * 15 + sc * 1.1f, sn * 1.6f + R * 2, 70, 5), f2 = fb2(R * 46 + sc * 2.2f, sn * 3.0f, 75, 4), f3 = fb2(a * 1.9f + 3, b * 1.9f + 1, 79, 4), big = ss(.46f, .74f, f1 * .66f + f3 * .46f), hair = ss(.45f, .80f, f2) * ss(.34f, .60f, f1); float env = ss(1.55f, .55f, ro) * ss(.03f, .16f, dz) * ss(.0f, .10f, ro), den = clampf((big * .80f + hair * .70f) * env, 0, 1) * (.22f + .78f * ss(.36f, .62f, f3)); den = 1 - expf(-den * 1.9f);
-                for (int q = 0; q < 3; q++) bg[q] = mix(bg[q], p[10 + q] * (.93f + .10f * f1), den); } }
+                float ux = cosf(ca), uy = -sinf(ca), vx = -sinf(ca) * sinf(ea), vy = -cosf(ca) * sinf(ea), vz = cosf(ea), a = (dx * ux + dy * uy), b = (dx * vx + dy * vy + dz * vz), kk = fmaxf(k, .12f); a /= (.35f + kk); b /= (.35f + kk);
+                float lu = SX * ux + SY * uy, lv = SX * vx + SY * vy + SZ * vz, ln = 1 / sqrtf(lu * lu + lv * lv + 1e-6f), d0 = swirl(a, b, p[25]), d1 = swirl(a + lu * ln * .030f, b + lv * ln * .030f, p[25]), d2 = swirl(a + lu * ln * .075f, b + lv * ln * .075f, p[25]);
+                float edge = ss(.03f, .16f, dz), den = 1 - expf(-fmaxf(d0, 0) * 3.4f * edge), sh = clampf(.80f + (d0 - d1) * 1.5f + (d0 - d2) * .9f - d0 * .34f, 0, 1);      // 朝太阳那边越来越厚的地方背光
+                for (int q = 0; q < 3; q++) bg[q] = mix(bg[q], mix(p[13 + q] * 1.06f, p[10 + q] * .98f, sh), den); } }
         float ts[4], te[4]; int ord[4], n = 0;
         for (int i = 0; i < nl; i++){ if (fabsf(dz) < 1e-4f) dz = 1e-4f; float a = Ls[i].z0 / dz, b = Ls[i].z1 / dz; if (a > b){ float t = a; a = b; b = t; } if (b <= 0) continue; if (a < 0) a = 0; if (a > 60) continue; b = fminf(b, a + 14); b = fminf(b, 70); ts[i] = a; te[i] = b; ord[n++] = i; }
         if (n == 2 && ts[ord[1]] < ts[ord[0]]){ int t = ord[0]; ord[0] = ord[1]; ord[1] = t; }
         float jit = h3(c, r, 5, 7);
         for (int o = 0; o < n && T > .01f; o++){ const L_ *l = &Ls[ord[o]]; float a = ts[ord[o]], b = te[ord[o]], t = a, base = .030f * l->size, step; t += base * jit; int miss = 0;
             for (int it = 0; it < 300 && t < b && T > .012f; it++){ step = base * (1 + t * .16f); if (miss > 3) step *= 2.0f; float x = dx * t, y = dy * t, z = dz * t, D = dens(l, x, y, z, miss > 3); if (D <= 0){ miss++; t += step; continue; } if (miss > 3){ miss = 0; t -= step * .5f; if (t < a) t = a; continue; } miss = 0;
-                float ta = tau_sun(l, x, y, z), sun = 0, am = 1, bm = 1, gm = 1; for (int q = 0; q < 3; q++){ sun += am * expf(-ta * bm) * (.72f * phase(cs, .62f * gm) + .28f * phase(cs, -.25f * gm)); am *= .62f; bm *= .36f; gm *= .5f; } sun *= .40f; float pw = 1 - .55f * expf(-D * 9.0f / l->k * .22f); float h = (z - l->z0) / (l->z1 - l->z0), am_ = l->kind ? .62f + .38f * h : .34f + .66f * ss(.05f, .85f, h); float al = 1 - expf(-D * step), f = expf(-t / fog); 
+                float ta = tau_sun(l, x, y, z), sun = 0, am = 1, bm = 1, gm = 1; for (int q = 0; q < 3; q++){ sun += am * expf(-ta * bm) * (.72f * phase(cs, .62f * gm) + .28f * phase(cs, -.25f * gm)); am *= .62f; bm *= .36f; gm *= .5f; } sun *= l->kind ? .40f : .62f; float pw = 1 - .55f * expf(-D * 9.0f / l->k * .22f); float h = (z - l->z0) / (l->z1 - l->z0), am_ = l->kind ? .62f + .38f * h : .24f + .76f * ss(.08f, .90f, h); float al = 1 - expf(-D * step), f = expf(-t / fog); 
                 for (int q = 0; q < 3; q++){ float L = p[10 + q] * sun * pw + p[13 + q] * am_; L = mix(p[6 + q], L, f); C[q] += T * al * L; } T *= 1 - al; t += step; } }
         for (int q = 0; q < 3; q++){ float v_ = (C[q] + T * bg[q]) * p[22]; v_ = v_ < .72f ? v_ : .72f + .28f * (1 - expf(-(v_ - .72f) / .28f)); out[3 * ((r - r0) * (long)W + c) + q] = v_; }
     }

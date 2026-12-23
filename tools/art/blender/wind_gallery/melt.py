@@ -1,6 +1,6 @@
 """蜡：上来的人把蜡烛点在肋脚下避风的一面，一层压一层，烧化了从石座的沿上淌下来，冻成一道道蜡瀑布。
 每一堆是一缸（keyhole_gate/flow.py 的 Vat）：先摆石座和肋，再摆烛身，再从沿上、烛口往下倒。近处的两堆用细格子，远处的用粗格子。
-左边最近那几支大的、点着的，另外车成干净的烛身。人走的那条线上不放蜡。
+左边最近那两堆上的大烛，位置和粗细照图上量的（NEAR）。人走的那条线上不放蜡。
 用法：melt.py        把每一堆烘好存进 WORK/melt/（四个进程一起，约一分钟；改了哪一堆只重算哪一堆）"""
 import hashlib, inspect, math, multiprocessing as mp, os, pickle, sys, time, numpy as np
 import plan as p, kit as k, walk, screen
@@ -150,7 +150,7 @@ def heap_left(h=.029):
     """左手边最近的一堆：台阶上头两层蜡座，蜡从沿上一排排挂下来。"""
     V = Vat((-16.6, -9.0, .5), (-10.6, 8.9, 5.2), h); stone(V, (2, 3)); g = rng(3); T1 = [(-18, -9.8), (-13.55, -9.8), (-13.55, -2.0), (-13.40, 3.2), (-13.62, 6.1), (-14.6, 6.9), (-18, 7.2)]; T2 = [(-18, -9.8), (-12.86, -9.8), (-12.82, -3), (-12.72, 3.0), (-12.92, 7.0), (-13.8, 8.1), (-18, 8.6)]
     tier(V, T2, p.DADO - .4, 2.42, 1); tier(V, T1, p.DADO - .4, 3.68, 2); skirt(V, T1[1:7], 3.70, g, (.6, 1.65), seed=100); skirt(V, T2[1:7], 2.44, g, (.55, 1.50), seed=2000); C = big(V, g, (3.68, 2.42), 700); lips(V, C, g, 720, (3, 9), .9, 0, .8)
-    V.blobs([(-12.52 + .25 * abs(g.normal()), y, p.DADO + .02, g.uniform(.18, .36), g.uniform(.06, .14), .12) for y in g.uniform(-8.6, 7.0, 30)] + [(-11.9 + .4 * g.normal(), g.uniform(4.6, 7.4), .69, g.uniform(.18, .4), .09, .12) for _ in range(9)]); o = [dict(x=-12.55, y=y, z=p.DADO + .10, r=g.uniform(.05, .10), L=g.uniform(.4, 1.9), dx=1, dy=g.normal(0, .3), seed=int(8000 + i), wob=.25, wide=1.7, flat=.55, hang=.12) for i, y in enumerate(g.uniform(-8.6, 7.4, 46))]; V.pour(o); strands(V, 3, 5.3, g, 12, (.06, .115), (1.2, 3.4), 0, (-.8, 1.0), 1.4); return V.mesh(.17), {}
+    V.blobs([(-12.52 + .25 * abs(g.normal()), y, p.DADO + .02, g.uniform(.18, .36), g.uniform(.06, .14), .12) for y in g.uniform(-8.6, 7.0, 30)] + [(-11.9 + .4 * g.normal(), g.uniform(4.6, 7.4), .69, g.uniform(.18, .4), .09, .12) for _ in range(9)]); o = [dict(x=-12.55, y=y, z=p.DADO + .10, r=g.uniform(.05, .10), L=g.uniform(.4, 1.9), dx=1, dy=g.normal(0, .3), seed=int(8000 + i), wob=.25, wide=1.7, flat=.55, hang=.12) for i, y in enumerate(g.uniform(-8.6, 7.4, 46))]; V.pour(o); return V.mesh(.17), {}
 
 
 def heap_two(h=.032):
@@ -171,17 +171,17 @@ def tower(i, z0, z1, rims, h, seed, n=13, foot=True):
     return V.mesh(.18), {}
 
 
-def pyramid(i, tiers, h, seed, r=(.15, .27), keep=.15, up=2.4, zb=0.0, side=(-1.0, 1.0)):
+def pyramid(i, tiers, h, seed, r=(.13, .23), keep=.20, up=2.4, zb=0.0, side=(-1.0, 1.0)):
     """肋脚下堆成尖的一堆：一层层蜡座，越往上越小，每层沿上挤着烛。tiers：[(离肋面多远, 顶多高, 几支)]，从下往上。"""
-    C = p.wall(i, 0, p.PROUD); R = tiers[0][0] + 2.6; H = tiers[-1][1]; V = Vat((C[0] - R, C[1] - R, zb - .1), (C[0] + R, C[1] + R, H + up + 1.0), h); stone(V, (i,)); g = rng(seed); f = h / .06; L = []
-    for j, (off, z, m) in enumerate(tiers): e, P = around(i, max(z, 0), off, side); tier(V, P, zb - .1, z, seed + j, .14, .12)
-    strands(V, i, H + up, g, 22, (.055 * f ** .5, .12 * f ** .5), (1.0, up + 1.2), seed, side, 1.2)
+    C = p.wall(i, 0, p.PROUD); R = tiers[0][0] + 2.0; H = tiers[-1][1]; V = Vat((C[0] - R, C[1] - R, zb - .1), (C[0] + R, C[1] + R, H + up + 1.0), h); stone(V, (i,)); g = rng(seed); f = h / .06; L = []
+    for j, (off, z, m) in enumerate(tiers): e, P = around(i, max(z, 0), off, side); tier(V, P, zb - .1, z, seed + j, .10, .12)
+    if up > 1: strands(V, i, H + up, g, 22, (.055 * f ** .5, .12 * f ** .5), (1.0, up + 1.2), seed, side, 1.2)
     for j, (off, z, m) in enumerate(tiers):
-        e, P = around(i, max(z, 0), off, side); below = tiers[j - 1][1] if j else zb; skirt(V, e, z, g, (.3, (z - below) * 1.02), (.052 * f ** .6, .10 * f ** .6), .095 * f, seed + 100 * j, hang=.4); L += candles(V, spots(P, m, g, r, .88, .80), g, (.40, 1.1), seed + 1000 + 50 * j, at=z)
+        e, P = around(i, max(z, 0), off, side); below = tiers[j - 1][1] if j else zb; skirt(V, e, z, g, (.3, (z - below) * 1.02), (.052 * f ** .6, .10 * f ** .6), .095 * f, seed + 100 * j, hang=.4); L += candles(V, spots(P, m, g, r, .90, .62), g, (.45, 1.25), seed + 1000 + 50 * j, at=z)
     lips(V, L, g, seed + 700, (3, 7), 1.05); e, _ = around(i, 0, tiers[0][0] + .18, side, 22); V.blobs([(*(q + g.normal(0, .12, 2)), zb + .02, g.uniform(.2, .5), g.uniform(.06, .16), .14) for q in e]); return V.mesh(keep), {}
 
 
-def drum(which, h=.075):
+def drum(which, h=.055):
     """小露台底下那个墩子：顶上挤满了蜡烛，蜡从鼓沿上挂下去四五米。"""
     C, R, z = (p.PIER, p.PIER_R, p.PIER_TOP) if which == 0 else (p.PIER2, p.PIER2_R, p.PIER2_TOP); drop = 5.6 if which == 0 else 4.2; V = Vat((C[0] - R - 1.0, C[1] - R - 1.0, z - drop - .6), (C[0] + R + 1.0, C[1] + R + 1.0, z + 3.6), h); V.lathe(C[0], C[1], [(R * .84, z - 9), (R * .84, z - 3.6), (R * .90, z - 2.9), (R * .90, z - 1.2), (R * .92, z - .5), (R * .92, z)])
     if which == 1: V.lathe(p.PIER[0], p.PIER[1], [(p.PIER_R * .86, z - 6), (p.PIER_R * .95, z + 4)])
@@ -214,9 +214,9 @@ def spill(h=.026):
 
 JOBS = {'左堆': heap_left, '二堆': heap_two,
         '蜡塔_3': lambda: tower(3, 4.4, 12.2, [(9.3, 11, (-.85, 1.0), .42)], .045, 14, foot=False), '蜡塔_4': lambda: tower(4, 5.0, 17.6, [(8.6, 6, (-1.0, -.05), .36), (12.3, 8, (-.25, 1.0), .46), (14.4, 11, (-.50, 1.0), .40)], .047, 4, foot=False),
-        '蜡塔_5': lambda: tower(5, 1.36, 12.2, [(5.4, 7, (-1.0, .3), .44), (8.8, 11, (-1.0, 1.0), .42)], .055, 24), '间_4': lambda: table(4.42, p.SILL, 1.0, .55, 7, .065, 44, 2.1, (.13, .24), (.7, 2.4)), '堆_5': lambda: low([(-12.4, 20.9), (-10.7, 20.7), (-9.9, 21.6), (-9.9, 23.4), (-10.8, 24.2), (-12.6, 23.8)], 1.05, 14, .06, 34),
-        '间_5': lambda: table(5.40, p.SILL, 1.1, .6, 8, .075, 54, 2.2, (.14, .26), (.9, 3.4)), '尖堆_6': lambda: pyramid(6, [(2.7, 1.5, 14), (1.75, 2.9, 20), (.95, 4.4, 14), (.35, 5.9, 8)], .075, 64), '蜡塔_6': lambda: tower(6, 5.0, 13.4, [(9.8, 10, (-1.0, 1.0), .42)], .070, 74, foot=False), '堆_6': lambda: low([(-9.6, 27.0), (-7.9, 26.6), (-7.2, 27.7), (-7.8, 29.0), (-9.4, 28.8)], .9, 8, .075, 66),
-        '间_6': lambda: table(6.45, p.SILL, 1.0, .55, 6, .095, 124, 2.3, (.15, .26), (.8, 2.4)), '尖堆_7': lambda: pyramid(7, [(2.9, 1.7, 14), (2.05, 3.3, 18), (1.25, 5.0, 14), (.6, 6.6, 9), (.2, 7.8, 4)], .09, 84), '尖堆_8': lambda: pyramid(8, [(2.7, 1.6, 12), (1.8, 3.2, 14), (1.0, 5.0, 10), (.4, 6.6, 6)], .11, 94), '尖堆_9': lambda: pyramid(9, [(2.4, 1.6, 10), (1.5, 3.4, 10), (.7, 5.2, 7)], .13, 104), '尖堆_1': lambda: pyramid(1, [(1.55, 2.5, 16), (1.0, 3.7, 14), (.5, 5.0, 9)], .055, 114, (.14, .25), zb=1.36, side=(-1.0, .9)),
+        '蜡塔_5': lambda: tower(5, 1.36, 12.2, [(5.4, 7, (-1.0, .3), .44), (8.8, 11, (-1.0, 1.0), .42)], .055, 24), '间_4': lambda: table(4.42, p.SILL, 1.0, .55, 7, .065, 44, 2.1, (.13, .24), (.7, 2.4)), '堆_5': lambda: low([(-12.4, 20.9), (-10.7, 20.7), (-9.9, 21.6), (-9.9, 23.4), (-10.8, 24.2), (-12.6, 23.8)], 1.05, 14, .05, 34),
+        '间_5': lambda: table(5.40, p.SILL, 1.1, .6, 8, .075, 54, 2.2, (.14, .26), (.9, 3.4)), '尖堆_6': lambda: pyramid(6, [(2.1, 1.4, 20), (1.50, 2.7, 22), (.95, 4.1, 17), (.40, 5.6, 9)], .048, 64), '蜡塔_6': lambda: tower(6, 5.0, 13.4, [(9.8, 10, (-1.0, 1.0), .42)], .070, 74, foot=False), '堆_6': lambda: low([(-10.0, 27.0), (-8.5, 26.6), (-7.9, 27.6), (-8.4, 28.8), (-9.8, 28.8)], .9, 8, .055, 66),
+        '间_6': lambda: table(6.45, p.SILL, 1.0, .55, 6, .095, 124, 2.3, (.15, .26), (.8, 2.4)), '尖堆_7': lambda: pyramid(7, [(2.9, 1.5, 20), (2.10, 3.0, 22), (1.35, 4.6, 17), (.7, 6.2, 11), (.25, 7.6, 5)], .058, 84), '尖堆_8': lambda: pyramid(8, [(2.7, 1.6, 14), (1.8, 3.2, 16), (1.0, 5.0, 11), (.4, 6.6, 6)], .070, 94), '尖堆_9': lambda: pyramid(9, [(2.4, 1.6, 12), (1.5, 3.4, 11), (.7, 5.2, 7)], .085, 104), '尖堆_1': lambda: pyramid(1, [(1.55, 2.5, 16), (1.0, 3.7, 14), (.5, 5.0, 9)], .055, 114, (.14, .25), up=.6, zb=1.36, side=(-1.0, .9)),
         '墩_0': lambda: drum(0), '墩_1': lambda: drum(1), '柱脚': spill}
 
 
@@ -276,11 +276,18 @@ def fires():
     return f, s, np.array(at)
 
 
+def crumbs(V, T, small=.18):
+    """去掉挂不住的小碎粒：连在一起还不到 18 厘米大的。"""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    n, l = connected_components(coo_matrix((np.ones(2 * len(T)), (np.r_[T[:, 0], T[:, 1]], np.r_[T[:, 1], T[:, 2]])), shape=(len(V),) * 2), directed=False); lo, hi = np.full((n, 3), 1e9), np.full((n, 3), -1e9); np.minimum.at(lo, l, V); np.maximum.at(hi, l, V); return T[((hi - lo).max(1) >= small)[l[T[:, 0]]]]
+
+
 def parts():
     o = {}
     for n in JOBS:
         if not os.path.exists(f'{STORE}/{n}.pkl'): continue
-        _, V, T = pickle.load(open(f'{STORE}/{n}.pkl', 'rb')); o['蜡_' + n] = Part('蜡', [(M().add(V.astype(float), T), '蜡')])
+        _, V, T = pickle.load(open(f'{STORE}/{n}.pkl', 'rb')); T = crumbs(V, T); o['蜡_' + n] = Part('蜡', [(M().add(V.astype(float), T), '蜡')])
     f, s, at = fires(); q = o['烛火'] = Part('蜡', [(f, '火'), (s, '芯')]); q.fires = at; return o
 
 

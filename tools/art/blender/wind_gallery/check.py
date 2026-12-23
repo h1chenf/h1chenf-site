@@ -1,5 +1,6 @@
 """出图前后的自检（docs/08 第 7.4 节里能量的那几条）。
 check.py                     查形状：有没有悬空的碎块、里外朝反的面、挡住人的东西，数三角面
+check.py 路                   顺着路走一遍：脚下有没有地、身子会不会撞上东西
 check.py 图.png [另一张...]     查画面：照概念图分块比红绿蓝、比明暗，亮过 8.8 的占多少"""
 import sys, numpy as np
 import plan as p, kit as k
@@ -31,4 +32,22 @@ def shape():
     L = [mp.get_context('fork').Process(target=f) for f in (count, g.floating, g.flipped)]; [w.start() for w in L]; [w.join() for w in L]
 
 
-if __name__ == '__main__': table(sys.argv[1:]) if sys.argv[1:] else shape()
+def path(r=.36, tall=1.85):
+    """顺着路走一遍：脚下有没有地，身子会不会撞上东西（主角肩宽算 0.72 米、高 1.85 米）。"""
+    import pickle, scene, tone
+    from embreex import rtcore_scene as rs
+    from embreex.mesh_construction import TriangleMesh
+    P = pickle.load(open(tone.OUT, 'rb')); S = rs.EmbreeScene(); N = []
+    for n, q in P.items():
+        for m, x in q.meshes:
+            if x in tone.AIR or not m.n: continue
+            V, F = tone.tris(m); [(TriangleMesh(S, tone.world(V, T).astype(np.float32), F), N.append((n, x))) for T in (q.at or [None])]
+    C, I = p.route(.2); f = lambda o, d: S.run(np.asarray(o, np.float32).copy(), np.asarray(d, np.float32).copy(), output=1); r0 = f(C + [0, 0, 1.0], np.tile([0, 0, -2.0], (len(C), 1))); drop = r0['tfar'] * 2 - 1.0; bad = (r0['geomID'] < 0) | (abs(drop) > .30); print('脚下没地或者高低差过三十厘米：', *([f'{p.ROUTE[i][0]} {c.round(1)} 差 {d:.2f}' for c, i, d in zip(C[bad], I[bad], drop[bad])][:8] or ['没有']))
+    a = np.arange(16) * np.pi / 8; D = np.c_[np.cos(a), np.sin(a), 0 * a] * r; H = {}
+    for h in np.arange(.35, tall, .25):
+        O = np.repeat(C + [0, 0, h], 16, 0); O[:, 2] -= np.repeat(np.clip(drop, -.3, .3), 16); q = f(O, np.tile(D, (len(C), 1)))
+        for j in np.flatnonzero((q['geomID'] >= 0) & (q['tfar'] < 1)): H.setdefault((p.ROUTE[I[j // 16]][0], *N[q['geomID'][j]]), []).append(' '.join(f'{v:.1f}' for v in C[j // 16]) + f' 高 {h:.1f}')
+    print('会撞上的：', '没有' if not H else ''); [print('  ', *k_, len(v), '处，从', v[0], '到', v[-1]) for k_, v in sorted(H.items(), key=lambda a: -len(a[1]))[:20]]
+
+
+if __name__ == '__main__': path() if sys.argv[1:] == ['路'] else table(sys.argv[1:]) if sys.argv[1:] else shape()

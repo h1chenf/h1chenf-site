@@ -6,8 +6,8 @@ from kit import M, A, unit, rng, ss, tube, lathe
 from forms import Part
 from lace import SHADE, UP
 import walk
-HARP_POST = A(7.75, 24.95, p.DECK_Z)                     # 弦桩立在小露台的左前角
-KNOT = A(5.72, 24.75, p.DECK_Z + .95)                    # 陡阶顶上左边那根柱：靠下的几根线在这里打了个结
+HARP_POST = A(5.95, 25.35, p.DECK_Z)                     # 弦桩立在小露台左前角外头挑出来的一块石头上，不挡路
+KNOT = A(5.95, 25.10, p.DECK_Z + .95)                    # 陡阶顶上左边那根柱：靠下的几根线在这里打了个结
 
 
 def line(a, b, r, n=1, sag=0.0, sides=4, r1=None):
@@ -24,11 +24,11 @@ def harp():
     """(线, 桩)。"""
     g, s = M(), M(); r = rng(21); n = 24; E = []; z = np.linspace(14.6, 20.6, n); side = unit(A(*(p.FOOT[5] - p.FOOT[3]), 0))
     for i in range(n):
-        a = p.wall(4, z[i], 1.16) + side * (.34 * (-1) ** i + .10); t = i / (n - 1); b = HARP_POST + [0, 0, .85 + 3.5 * t]; g.put(line(a, b, .030 + .008 * (i % 5 == 0), 2, .0 if i % 7 else .22)); s.put(peg(a - SHADE.normal(4., z[i]) * .28, SHADE.normal(4., z[i]), .8)); E.append((a, b))
-    for i in range(9): zz = 12.2 + .28 * i; a = p.wall(4, zz, 1.10) + side * (.4 * (-1) ** i); g.put(line(a, KNOT + r.normal(0, .06, 3), .028, 2, .10 * (i % 3))); s.put(peg(a - SHADE.normal(4., zz) * .28, SHADE.normal(4., zz), .8)); E.append((a, KNOT))
-    s.put(lathe([(.30, 0), (.30, .25), (.17, .34), (.17, .60), (.21, .66), (.21, .74), (.14, .80), (.13, 4.55), (.20, 4.62), (.20, 4.72), (.09, 4.80), (.13, 4.92), (.05, 5.15), (.004, 5.45)], 9), k.move(HARP_POST))
+        a = p.wall(4, z[i], 1.16) + side * (.34 * (-1) ** i + .10); t = i / (n - 1); b = HARP_POST + [0, 0, .85 + 3.5 * t]; g.put(line(a, b, .030 + .008 * (i % 5 == 0), 1)); s.put(peg(a - SHADE.normal(4., z[i]) * .28, SHADE.normal(4., z[i]), .8)); E.append((a, b))
+    for i in range(9): zz = 12.2 + .28 * i; a = p.wall(4, zz, 1.10) + side * (.4 * (-1) ** i); g.put(line(a, KNOT + r.normal(0, .06, 3), .028, 1)); s.put(peg(a - SHADE.normal(4., zz) * .28, SHADE.normal(4., zz), .8)); E.append((a, KNOT))
+    s.put(lathe([(.02, -2.6), (.10, -2.3), (.22, -1.5), (.42, -.75), (.52, -.35), (.52, -.05), (.44, 0)], 9), k.move(HARP_POST)); s.put(lathe([(.30, 0), (.30, .25), (.17, .34), (.17, .60), (.21, .66), (.21, .74), (.14, .80), (.13, 4.55), (.20, 4.62), (.20, 4.72), (.09, 4.80), (.13, 4.92), (.05, 5.15), (.004, 5.45)], 9), k.move(HARP_POST))
     for i in range(8): s.put(peg(HARP_POST + [0, 0, 1.0 + .45 * i], (math.cos(2.4 * i), math.sin(2.4 * i), 0), .7))
-    for i in range(7): q = KNOT + r.normal(0, .10, 3); a = r.uniform(0, 6.28); g.put(line(q, (9.6 + .5 * i, 24.6 + .4 * i, 4.6 - .3 * i + r.normal(0, .3)), .022, 3, .25 * r.random()))           # 结上又散下去几根，搭在小露台底下的撑架上
+    for i in range(7): q = KNOT + r.normal(0, .08, 3) - [.08, 0, 0]; a = math.radians(r.uniform(150, 215)); g.put(line(q, (p.PIER[0] + 1.75 * math.cos(a), p.PIER[1] + 1.75 * math.sin(a), r.uniform(2.6, 5.2)), .022, 3, .25 * r.random()))           # 结上又散下去几根，搭在小露台底下的撑架上
     for i in range(26): q = unit(r.normal(0, 1, 3)) * r.uniform(.18, .50); g.put(line(KNOT - q * .4, KNOT + q, .018, 1, 0, 3))                                             # 结本身
     return g, s, E
 
@@ -44,9 +44,9 @@ def webs(E):
         for _ in range(int(much * 1.3)):                                                                     # 从这根线搭到旁边那根
             j = int(r.integers(0, len(E) - 4)); l = j + int(r.integers(1, 4)); t = np.clip(d[j] + r.normal(0, .05), .02, .98); g.put(line(at(E[j], t), at(E[l], np.clip(t + r.normal(0, .02), 0, 1)), .014, 2, r.uniform(0, .12), 3))
     for _ in range(150): j = int(r.integers(0, len(E) - 4)); l = j + int(r.integers(1, 3)); t = r.uniform(.25, .985) ** .7; g.put(line(at(E[j], t), at(E[l], np.clip(t + r.normal(0, .012), 0, 1)), .013, 1, 0, 3))
-    for _ in range(46):                                                                                  # 弦桩和圆台之间也牵着些旧线
-        a = HARP_POST + [r.normal(0, .1), r.normal(0, .1), r.uniform(.6, 4.4)]; b = p.RING + [-p.RING_R + r.uniform(-.1, .6), r.normal(0, 1.8), r.uniform(-.8, 1.1)]; g.put(line(a, b, .016, 4, r.uniform(.1, 1.3), 3))
-    for _ in range(40): a = p.RING + [-p.RING_R + r.uniform(-.2, .5), r.normal(-.6, 1.4), r.uniform(-1.0, 1.1)]; g.put(line(a, a + [r.normal(-.7, .5), r.normal(-.4, .5), -r.uniform(.6, 2.6)], .016, 3, r.uniform(0, .4), 3, .006))
+    rim = lambda a, h, o=0.0: p.RING + [(p.RING_R + o) * math.cos(a), (p.RING_R + o) * math.sin(a), h]
+    for _ in range(46): g.put(line(HARP_POST + [r.normal(0, .1), r.normal(0, .1), r.uniform(2.9, 4.7)], rim(math.radians(r.uniform(196, 236)), r.uniform(-.8, 1.1), -.1), .016, 4, r.uniform(.0, .9), 3))         # 弦桩和圆台之间也牵着些旧线，都在窄桥外侧，不挡人
+    for _ in range(20): a = rim(math.radians(r.uniform(190, 330)), -.35, -.12); L = r.uniform(.8, 3.0); g.put(line(a, a + [-.16 * L + r.normal(0, .08), -.22 * L + r.normal(0, .08), -L], .016, 3, -.05 * L, 3, .006))      # 圆台沿下挂着的断线头，都被风往一边吹
     return g
 
 

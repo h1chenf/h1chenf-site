@@ -4,7 +4,7 @@ import math, numpy as np
 import plan as p, kit as k, carve as c
 from kit import M, A, unit, rng, ss, sweep, tube, lathe
 from forms import Part
-from lace import Net, SHADE, foam, lead, UP, HEX, DIA
+from lace import Net, SHADE, tracery, lead, UP, HEX, DIA
 # 一根肋是一束分开的石柱：(横, 往外, 粗)，米。柱和柱之间留着缝，缝里是黑的，远看才是一道一道
 RODS = [(0, .52, .36), (-.60, .30, .29), (.60, .30, .29), (-1.06, .0, .23), (1.06, .0, .23), (-1.40, -.30, .16), (1.40, -.30, .16), (-.31, .50, .085), (.31, .50, .085), (-.84, .22, .075), (.84, .22, .075)]
 FAR = (0, 1, 12, 13)                             # 主镜头里看不见的几间，少用点面
@@ -27,15 +27,15 @@ def bay(i, g):
     太阳照地的时候不算最里头那层，地上的花影才是一瓣一瓣的。"""
     W = float(np.linalg.norm(p.FOOT[i + 1] - p.FOOT[i])); K = p_skin(i); N = Net(K, W); e = 1.10 / W; far = i in FAR; Z = p.top(i + .5); mid = .5 + g.uniform(-.05, .05); zs, zt = 7.2 + g.uniform(-.8, .8), 15.6 + g.uniform(-1.4, 1.4)
     out_ = lambda a, z, b, r, r1, o: N.strand(np.vstack([[(a * .30 + (a > .5) * .70, z - 3.2), (a * .62 + (a > .5) * .38, z - 1.7)], lead((a, z), b, 11, .95)]), r * .8, r1, o)      # 从肋里头长出来，贴着肋走一段再分开：根上不露断口
-    for a in (e, 1 - e): out_(a, zs, (mid, zt), .29, .20, .16)                                      # 第一层拱
-    z1 = p.SILL + g.uniform(2.4, 4.0); N.strand(np.c_[np.full(3, mid), np.linspace(p.SILL, z1, 3)], .22, .20, .10); zq = (zs + zt) / 2
+    for a in (e, 1 - e): out_(a, zs, (mid, zt), .22, .15, .16)                                      # 第一层拱
+    z1 = p.SILL + g.uniform(2.4, 4.0); N.strand(np.c_[np.full(3, mid), np.linspace(p.SILL, z1, 3)], .16, .145, .10); zq = (zs + zt) / 2
     for q in ((e + mid) / 2, (1 - e + mid) / 2): N.strand(lead((mid, z1), (q, zq), 9, .9), .19, .13, .10); y = p.SILL + g.uniform(.8, 2.0); N.strand(np.c_[np.full(3, q), np.linspace(p.SILL, y, 3)], .13, .12, .06); [N.strand(lead((q, y), (q + s * (mid - e) * .24, (y + zq) / 2 + g.uniform(0, .8)), 7, .85), .12, .08, .06) for s in (-1, 1)]
     N.flame(mid, z1 + (zt - z1) * .16, .20, (zt - z1) * .52, .10, .08, 7)
     L = Z - zt                                                                                          # 往上再叠两层拱，一层比一层收得高
-    for j, (q0, q1, r) in enumerate(((zt - 1.5, zt + L * .50, .24), (zt + L * .36, Z, .20))): m2 = mid + g.uniform(-.07, .07); [out_(a, q0, (m2, q1), r, r * .65, .15) for a in (e * (.9 - .15 * j), 1 - e * (.9 - .15 * j))]; b0 = zt if j == 0 else zt + L * .50; N.strand(np.c_[np.linspace(mid if j == 0 else m2, m2, 4), np.linspace(b0, b0 + (q1 - b0) * .45, 4)], .17, .15, .12) if j == 0 else None; [N.strand(lead((m2 if j else mid, b0 + (.0 if j else (q1 - b0) * .30)), (m2 + s * .25, min(Z, q1 + L * .10)), 9, .85), .15, .09, .12) for s in (-1, 1)]
-    g1 = foam(K, W, (.03, .97), p.SILL, Z, 1.62, 3.1, .112, -.04, g, .14, 2, 1.16)
-    g2 = foam(K, W, (.03, .97), p.SILL + (0 if far else 1.0), Z, 1.15 if far else .90, 2.0 if far else 1.62, .072 if far else .060, -.52, g, .15, 2 if i < 8 or not far else 1, 1.18)
-    return N.m.put(g1), g2
+    for j, (q0, q1, r) in enumerate(((zt - 1.5, zt + L * .50, .18), (zt + L * .36, Z, .155))): m2 = mid + g.uniform(-.07, .07); [out_(a, q0, (m2, q1), r, r * .65, .15) for a in (e * (.9 - .15 * j), 1 - e * (.9 - .15 * j))]; b0 = zt if j == 0 else zt + L * .50; N.strand(np.c_[np.linspace(mid if j == 0 else m2, m2, 4), np.linspace(b0, b0 + (q1 - b0) * .45, 4)], .17, .15, .12) if j == 0 else None; [N.strand(lead((m2 if j else mid, b0 + (.0 if j else (q1 - b0) * .30)), (m2 + s * .25, min(Z, q1 + L * .10)), 9, .85), .15, .09, .12) for s in (-1, 1)]
+    tracery(N, (.04, .96), p.SILL, Z, 3, 2.15 if not far else 2.8, .098, -.06, g, 6 if not far else 4, motif=.95, small=.72, low=8 if 0 < i < 6 else 5)
+    B = Net(K, W); tracery(B, (.03, .97), p.SILL, Z, 6 if not far else 4, 1.25 if not far else 2.0, .046, -.62, g, 4, DIA, .70 if not far else .4, .70, low=4)
+    return N.m, B.m
 
 
 def p_skin(i):
@@ -55,7 +55,7 @@ def dado():
 
 def crest():
     """灯罩的沿：一道厚边，上头一排焰。"""
-    g = M(); s = np.linspace(0, p.NR - 1, (p.NR - 1) * 7 + 1); sec = np.array([(-.32, -.28), (.40, -.28), (.52, .05), (.30, .34), (-.32, .30)]); z = p.top(s); P = p.wall(s, z, .05); T = unit(np.gradient(P, axis=0)); N = SHADE.normal(s, z); g.put(sweep(P, sec[:, ::-1], up=UP))
+    g = M(); s = np.linspace(0, p.NR - 1, (p.NR - 1) * 7 + 1); sec = np.array([(-.32, -.28), (.40, -.28), (.52, .05), (.30, .34), (-.32, .30)]); z = p.top(s); P = p.wall(s, z, .05); T = unit(np.gradient(P, axis=0)); N = SHADE.normal(s, z); g.put(sweep(P, sec[::-1, ::-1], up=UP))
     q = np.linspace(.15, p.NR - 1.15, 84); B = p.wall(q, p.top(q) + .25, .05); T = unit(np.gradient(B, axis=0)); a, b = c.spike(.62, 1.9, .34, 6), c.spike(.44, 1.15, .34, 6)
     for i in range(len(q)): n = unit(np.cross(T[i], UP)); g.put(b if i % 2 else a, k.frame(B[i], T[i], -n, UP))
     return g

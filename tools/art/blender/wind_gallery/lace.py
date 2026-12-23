@@ -5,8 +5,8 @@ import plan as p, kit as k, carve as c
 from kit import M, A, unit, rng, ss, sweep, tube, lathe, circle
 from forms import Part, resample
 UP = A(0, 0, 1)
-HEX = np.array([(0, 1.30), (-.74, .86), (-1.02, .02), (-.70, -.85), (.70, -.85), (1.02, .02), (.74, .86)])[::-1]        # 石条的截面：朝外起一道圆脊，亮面和暗面分得开
-DIA = np.array([(0, 1.35), (-1, -.55), (1, -.55)])[::-1]                                              # 远处、细处用的：三条棱
+HEX = np.array([(0, 1.30), (-.74, .86), (-1.02, .02), (-.70, -.85), (.70, -.85), (1.02, .02), (.74, .86)])              # 石条的截面：朝外起一道圆脊，亮面和暗面分得开
+DIA = np.array([(0, 1.35), (-1, -.55), (1, -.55)])                                                    # 远处、细处用的：三条棱
 
 
 class Skin:
@@ -61,25 +61,27 @@ def foam(skin, W, f, z0, z1, cw, ch, r, o, g, jit=.15, sub=2, up=1.0, ridge=1.1,
     return T
 
 
-def scales(N, z0, z1, n, lam, r, o, g, f=(0, 1), jit=.02, q=.72, seg=8, motif=0.0, small=.5, taper=.8, skip=0.0):
-    """一片往上叠的烛焰：一朵的尖插在上头两朵当中。n：横着几朵；lam：叠一层升多高；motif：几成的焰里再套一朵小的。返回每朵 (中心, 底, 宽, 高)。"""
-    m = max(1, round((z1 - z0) / lam)); lam = (z1 - z0) / m; w = (f[1] - f[0]) / n; J = {}; cells = []
-    def node(j, i): return J.setdefault((j, i), (f[0] + w * (i + .5 * (j % 2)) + (0 if (j % 2 == 0 and i in (0, n)) else w * jit * g.normal()), z0 + lam * (j + (0 if j in (0, m) else .5 * jit * g.normal()))))
+PEN = np.array([(0, 1.30), (-.96, .22), (-.62, -.90), (.62, -.90), (.96, .22)])                                # 窗花格的石条：五条棱
+def tracery(N, f, z0, z1, n, lam, r, o, g, seg=6, sec=PEN, motif=.85, small=.60, warp=.16, jit=.05, up=1.15, q=.80, low=5):
+    """一整扇窗花格：细石条从底下往上走，左右分开再合拢，围成一朵朵烛焰，上一排的尖插在下一排两朵当中；焰里再嵌圈、嵌小焰。
+    f：横着从哪到哪；n：横着几朵；lam：叠一层升多高（一朵高两层）；up 大于 1：越往上越密；motif：几成的焰里有花；low：花的圈分几段。"""
+    w = (f[1] - f[0]) / n; m = max(2, round((z1 - z0) / lam)); lam = (z1 - z0) / m; J = {}; s0 = g.uniform(0, 50); D = w * N.u; lift = lambda y: float(z0 + (z1 - z0) * (1 - (1 - np.clip((y - z0) / (z1 - z0), 0, 1)) ** up)); thick = lambda j: r * (1.08 - .42 * j / m)
+    def node(j, i):
+        if (j, i) not in J:
+            x, y = f[0] + w * (i + .5 * (j % 2)), z0 + lam * j; e = j % 2 == 0 and i in (0, n); a = math.sin(y * .55 + i * 1.5 + s0) * math.cos(x * N.u * .5 + 2 * s0); b = math.sin(x * N.u * .8 + y * .3 + s0); J[j, i] = (x + (0 if e else w * (jit * g.normal() + warp * a)), lift(y + (0 if j in (0, m) else lam * (jit * g.normal() + warp * b))))
+        return J[j, i]
     for j in range(m):
         for i in range(n + (j % 2 == 0)):
-            a = node(j, i); T = [(j + 1, i - 1), (j + 1, i)] if j % 2 == 0 else [(j + 1, i), (j + 1, i + 1)]
-            for jj, ii in T:
-                if ii < 0 or ii > n - (jj % 2) or (skip and g.random() < skip): continue
-                N.strand(lead(a, node(jj, ii), seg, q), r, r * taper, o)
-            if j + 2 <= m and not (j % 2 == 0 and i in (0, n)): b = node(j + 2, i); cells.append((a[0], a[1], w, b[1] - a[1]))
-    for a, b, w_, h in cells:
-        if g.random() > motif: continue
-        t = g.integers(0, 4); s = r * small
-        if t == 0: N.flame(a, b + h * .16, w_ * .50, h * .56, s, o - .03, 6)
-        elif t == 1: N.ring(a, b + h * .40, w_ * .44, w_ * .44 * N.u, s, o - .03); N.flame(a, b + h * .56, w_ * .22, h * .22, s * .9, o - .03, 5)
-        elif t == 2: N.ring(a, b + h * .32, w_ * .30, w_ * .30 * N.u, s, o - .03, 8); N.ring(a, b + h * .52, w_ * .34, w_ * .34 * N.u, s, o - .03, 8)
-        else: N.strand(np.c_[np.full(4, a), np.linspace(b, b + h * .42, 4)], s, s, o - .03); [N.strand(lead((a, b + h * .42), (a + e * w_ * .30, b + h * .66), 5), s, s * .8, o - .03) for e in (-1, 1)]
-    return cells
+            a = node(j, i); R = thick(j)
+            for ii in ((i - 1, i) if j % 2 == 0 else (i, i + 1)):
+                if 0 <= ii <= n - ((j + 1) % 2): N.strand(lead(a, node(j + 1, ii), seg, q), R, R * .92, o, sec)
+            if j + 2 > m or (j % 2 == 0 and i in (0, n)) or g.random() > motif: continue
+            x, b, h = a[0], a[1], node(j + 2, i)[1] - a[1]; t = R * small; O = o - .03; ring = lambda x_, y, d, k_=t: N.ring(x_, y, d / N.u, d, k_, O, low + 3 if d > .5 * D else low + 1); kind = g.integers(0, 5); mull = lambda y0, y1: N.strand(np.c_[np.full(2, x), (y0, y1)], t, t, O, sec)
+            if kind == 0: mull(b, b + h * .17); N.flame(x, b + h * .15, w * .52, h * .56, t, O, low)                                               # 焰里套一朵小焰
+            elif kind == 1: d = min(.56 * D, .34 * h); ring(x, b + h * .42, d); mull(b, b + h * .42 - d / 2); ring(x, b + h * .42 + d / 2 + .13 * D, .26 * D, t * .8)      # 一只大圈，头上顶一只小的
+            elif kind == 2: d = min(.42 * D, .25 * h); y = b + h * .36; mull(b, y); [ring(x + e * d / 2 / N.u, y, d) for e in (-1, 1)]; ring(x, y + d * .87, d)            # 三只圈挨着
+            elif kind == 3: mull(b, b + h * .34); [N.strand(lead((x, b + h * .34), (x + e * w * .34, b + h * .62), 4), t, t * .8, O, sec) for e in (-1, 1)]; N.flame(x, b + h * .34, w * .26, h * .34, t * .8, O, low)      # 一根直棂分成两叉，叉里一朵
+            else: [N.flame(x + e * w * .20, b + h * .20, w * .33, h * .34, t * .9, O, low) for e in (-1, 1)]; ring(x, b + h * .54 + .10 * D, .46 * D, t * .9)             # 两朵小焰并排，尖上托着一只圈
 
 
 # ---------- 沿着一条路弯过去 ----------
@@ -100,9 +102,20 @@ def bar(u0, u1, v0, v1, z0, z1, b=.02, step=.8):
     n = max(2, int((u1 - u0) / step) + 1); s = k.rect(v1 - v0, z1 - z0, b, 1) + [(v0 + v1) / 2, (z0 + z1) / 2]; return c.shell(np.stack([np.c_[np.full(len(s), u), s[:, 0], s[:, 1]] for u in np.linspace(u0, u1, n)]))
 
 
+RAILS = np.array([(-.150, -.130), (.150, -.130), (.172, -.108), (.172, -.088), (.140, -.070), (.140, -.052), (.166, -.040), (.166, -.014), (.120, .000), (.084, -.010), (.056, .014), (.022, .030), (-.022, .030), (-.056, .014), (-.084, -.010), (-.120, .000), (-.166, -.014), (-.166, -.040), (-.140, -.052), (-.140, -.070), (-.172, -.088), (-.172, -.108)])      # 近处扶手的断面：当中一道圆脊，两边各一道凹槽
+def run(sec, u0, u1, z, step=.8):
+    """一根有线脚的长杠，断面 sec (左右, 高)，沿 u 分成几段。"""
+    n = max(2, int((u1 - u0) / step) + 1); return c.shell(np.stack([np.c_[np.full(len(sec), u), sec[:, 0], sec[:, 1] + z] for u in np.linspace(u0, u1, n)]))
+
+
+def bud(h, r, n=20, twist=.55, lobes=5):
+    """柱头上那朵收紧的焰：几瓣拧着往上收，像刚灭的灯芯。"""
+    t = np.array([0, .06, .14, .24, .36, .50, .64, .78, .90, 1.0]); R = r * np.array([.62, .92, 1.0, .97, .84, .64, .43, .24, .10, .012]); a = np.arange(n) * 2 * math.pi / n; V = np.stack([np.stack([R[i] * (1 + .21 * np.cos(lobes * (a + twist * t[i] * 2.2)) * min(1, 6 * t[i])) * np.cos(a), R[i] * (1 + .21 * np.cos(lobes * (a + twist * t[i] * 2.2)) * min(1, 6 * t[i])) * np.sin(a), np.full(n, t[i] * h)], -1) for i in range(len(t))]); return c.shell(V)
+
+
 def fence(L, h=1.08, post=2.3, step=.56, fine=1, u0=0.0, ends=(True, True), at=None):
     """一段直的栏杆，走到哪弯到哪：底下一道石槛，上头一道扶手，当中一格一朵镂空的烛焰，隔几格一根方柱，柱头一朵收紧的焰。fine：2 近处，1 平常，0 远处。"""
-    g = M(); n6, nf = ((4, 5), (5, 7), (6, 11))[fine]; g.put(bar(u0, u0 + L, -.13, .13, 0, .13, .03)); g.put(bar(u0, u0 + L, -.17, .17, h - .13, h, .045)); fine and g.put(bar(u0, u0 + L, -.09, .09, h - .20, h - .13, .02))
+    g = M(); n6, nf = ((4, 5), (5, 7), (6, 11))[fine]; g.put(bar(u0, u0 + L, -.13, .13, 0, .13, .03)); g.put(run(RAILS, u0, u0 + L, h) if fine == 2 else bar(u0, u0 + L, -.17, .17, h - .13, h, .045)); fine and g.put(bar(u0, u0 + L, -.09, .09, h - .20, h - .13, .02))
     P = np.asarray(at, float) if at is not None else u0 + np.linspace(0, L, max(1, round(L / post)) + 1); P0 = P if at is None else np.unique(np.r_[u0, P, u0 + L])
     for a, b in zip(P0[:-1], P0[1:]):
         a, b = a + .16, b - .16; n = max(1, round((b - a) / step)); e = (b - a) / n
@@ -119,9 +132,15 @@ def fence(L, h=1.08, post=2.3, step=.56, fine=1, u0=0.0, ends=(True, True), at=N
 
 
 def newel(h=1.08, fine=1, s=1.0):
-    """栏杆的方柱：座、身、一叠压顶，上头一只浅盘托着一朵收紧的焰。"""
-    w = .15 * s; sec = lambda e: k.rect(2 * (w + e), 2 * (w + e), .03, 1); R = [(.05, -.03), (.05, .16), (0, .21), (0, h - .08), (.03, h - .05), (.03, h + .01), (.075, h + .04), (.075, h + .085), (.02, h + .125), (-.05, h + .145)]
-    g = c.shell(np.stack([np.c_[sec(e), np.full(len(sec(e)), z)] for e, z in R])); H = h + .135; q = [(.05, H), (.085, H + .02), (.095, H + .05), (.045, H + .07), (.070, H + .09), (.050, H + .14), (.018, H + .20), (.003, H + .27)]; g.put(lathe([(a * s, b) for a, b in q], (4, 6, 8)[fine], math.pi / 4 if fine == 0 else 0)); return g
+    """栏杆的方柱：座、身、一叠压顶，上头一只浅盘托着一朵收紧的焰。近处的四面各嵌一扇小焰窗，压顶多几层。"""
+    w = .15 * s; sec = lambda e, b=.03: k.rect(2 * (w + e), 2 * (w + e), b, 1)
+    if fine < 2: R = [(.05, -.03), (.05, .16), (0, .21), (0, h - .08), (.03, h - .05), (.03, h + .01), (.075, h + .04), (.075, h + .085), (.02, h + .125), (-.05, h + .145)]
+    else: R = [(.055, -.03), (.055, .10), (.035, .125), (.045, .15), (.045, .175), (.0, .215), (0, h - .19), (.022, h - .165), (.022, h - .135), (.004, h - .115), (.004, h - .07), (.050, h - .03), (.050, h + .005), (.030, h + .02), (.078, h + .06), (.090, h + .075), (.090, h + .110), (.062, h + .125), (.030, h + .150), (.022, h + .170), (-.045, h + .190), (-.065, h + .195)]
+    g = c.shell(np.stack([np.c_[sec(e, .03 if fine < 2 else .034), np.full(len(sec(e)), z)] for e, z in R])); H = h + (.135 if fine < 2 else .185)
+    if fine < 2: q = [(.05, H), (.085, H + .02), (.095, H + .05), (.045, H + .07), (.070, H + .09), (.050, H + .14), (.018, H + .20), (.003, H + .27)]; return g.put(lathe([(a * s, b) for a, b in q], (4, 6, 8)[fine], math.pi / 4 if fine == 0 else 0))
+    g.put(lathe([(.050, H), (.078, H + .012), (.092, H + .030), (.088, H + .048), (.052, H + .062), (.036, H + .072), (.036, H + .085)], 14)); g.put(bud(.27, .074), k.move((0, 0, H + .080)))
+    for a in range(4): f = k.rim(k.resample(k.flame(.17, .52, 9, (0, .27)), .035), .017, -w - .002, 5).put(k.rim(k.resample(k.flame(.075, .26, 6, (0, .35)), .035), .011, -w - .002, 4)); t = a * math.pi / 2; g.put(f, k.frame((0, 0, 0), (math.cos(t), math.sin(t), 0), (-math.sin(t), math.cos(t), 0), UP))
+    return g
 
 
 def steps(w, n, riser, tread, nose=.035):

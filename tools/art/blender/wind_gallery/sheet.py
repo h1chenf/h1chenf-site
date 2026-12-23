@@ -8,7 +8,7 @@ from PIL import Image, ImageDraw, ImageFont
 FONT = '/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc'
 INK, RED, PAPER = (28, 32, 44), (196, 40, 40), (245, 246, 249)
 SCREEN = (W_, H_) = p.W / p.PPM, p.H / p.PPM                                   # 一屏多大（米）
-ROUTE = [('石台 44 米', [(-3.6, -11.0, 0), (-3.9, 10, 0), (-7.6, 27.5, 0), (-7.3, 30.6, 0)]), ('长阶', p.FLIGHT1), ('转角', [p.FLIGHT1[-1], (4.0, 13.1, 3.6), p.FLIGHT2[0]]), ('陡阶', p.FLIGHT2), ('小露台', [p.FLIGHT2[-1], (9.4, 28.6, 9.0), p.BRIDGE[0]]), ('窄桥', p.BRIDGE), ('吊着的圆台，14 米宽', [p.BRIDGE[-1], (20.6, 38.6, 14.6), (25.5, 41.0, 14.6)])]
+NAME = {'石台': '石台 44 米', '圆台': '吊着的圆台，14 米宽'}
 
 
 def font(s): return ImageFont.truetype(FONT, s)
@@ -31,7 +31,7 @@ def route(img, out):
     (_, y0, z0), _, wide = scene.FLAT['立面']; im = Image.open(img).convert('RGB'); m = im.width / wide; to = lambda q: (im.width / 2 + (q[1] - y0) * m, im.height / 2 - (q[2] - z0) * m); d = ImageDraw.Draw(im); s = im.width // 72; lw = max(3, im.width // 260)
     a, b = to((0, -12.2, -3.2 + H_)), to((0, -12.2 + W_, -3.2)); [dashed(d, *e, INK, max(2, lw // 2)) for e in (((a[0], a[1]), (b[0], a[1])), ((b[0], a[1]), (b[0], b[1])), ((b[0], b[1]), (a[0], b[1])), ((a[0], b[1]), (a[0], a[1])))]; text(d, ((a[0] + b[0]) / 2, a[1]), f'一屏这么大（{W_:.1f} × {H_:.1f} 米）', s)
     L = []; at = {}
-    for n, P in ROUTE: C = k.curve(np.asarray(P, float), 40); U = [to(q) for q in C]; at[n] = U; L += U
+    for n, P in p.ROUTE: n = NAME.get(n, n); C = k.curve(np.asarray(P, float), 40); U = [to(q) for q in C]; at[n] = U; L += U
     for c, w in ((PAPER, lw * 3), (RED, lw * 3 // 2)): d.line(L, fill=c, width=w, joint='curve')
     for n, U in at.items():                                                                             # 每一段当中一个箭头
         i = len(U) // 2; q, r = np.array(U[i - 2]), np.array(U[i + 3]); u = (r - q) / (np.linalg.norm(r - q) + 1e-9); v = np.array([-u[1], u[0]]); t = np.array(U[i]) + u * lw * 3; b_ = t - u * lw * 7; d.polygon([tuple(t), tuple(b_ + v * lw * 3.4), tuple(b_ - v * lw * 3.4)], fill=RED, outline=PAPER)

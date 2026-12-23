@@ -59,7 +59,7 @@ def terrace():
     o['台沿'] = Part('石台', [(g, '石')]); o['台沿_拱'] = Part('石台', [(N.m, '银')])
     s = M()
     for j in range(p.STEP_N):
-        P = inset(EDGE, j * p.STEP_D); z0, z1 = j * p.STEP_H, (j + 1) * p.STEP_H; s.put(ledge(P, [(-p.STEP_D - .05 if j < p.STEP_N - 1 else -7.5, z1), (.02, z1), (.045, z1 - .02), (.045, z1 - .075), (0, z1 - .10), (0, z0 - .01)][::-1]))
+        P = inset(EDGE, j * p.STEP_D); z0, z1 = j * p.STEP_H, (j + 1) * p.STEP_H; s.put(ledge(P, [(-p.STEP_D - .05 if j < p.STEP_N - 1 else -7.5, z1), (.02, z1), (.045, z1 - .02), (.045, z1 - .075), (0, z1 - .10), (0, z0 - .01)]))
     o['台阶'] = Part('石台', [(s, '石阶')]); return o
 
 
@@ -69,13 +69,13 @@ def rails():
 
 
 # ---------- 楼梯、小露台、窄桥 ----------
-def flight(P, wide, fine=1, first=0.0):
-    """一段楼梯：踏步、两边斜着的梁、栏杆。P：踏面中线。返回 (石, 栏杆)。"""
-    w = Way(P); a, b = (wide, wide) if np.ndim(wide) == 0 else wide; rise = P[-1][2] - P[0][2]; n = max(3, round(rise / .172)); r = rise / n; zz = P[0][2] + r * np.arange(n + 1); q = np.interp(zz, w.C[:, 2], w.q); q[0], q[-1] = 0, w.L; g, f = M(), M(); W = lambda u: a + (b - a) * u / w.L
+def flight(P, wide, fine=1, ends=((True, True), (True, True))):
+    """一段楼梯：踏步、两边斜着的梁、栏杆。P：踏面中线。ends：(左边, 右边) 的栏杆两头立不立方柱，挨着台子自己的方柱就不立。返回 (石, 栏杆)。"""
+    w = Way(P); a, b = (wide, wide) if np.ndim(wide) == 0 else wide; rise = P[-1][2] - P[0][2]; n = max(3, round(rise / .172)); r = rise / n; zz = P[0][2] + r * np.arange(n + 1); zz[-1] -= .012; q = np.interp(zz, w.C[:, 2], w.q); q[0], q[-1] = 0, w.L;  g, f = M(), M(); W = lambda u: a + (b - a) * u / w.L
     for i in range(n):
         u0, u1 = q[i], q[i + 1]; h = W(u0) / 2; s = M().put(bar(u0 - .04, u1 + .04, -h, h, zz[i + 1] - .07, zz[i + 1], .015, .7)).put(bar(u0, u1 + .02, -h + .05, h - .05, zz[i + 1] - r - .06, zz[i + 1] - .07, 0, 1.2)); w.put(g, s, True)
     u = np.linspace(0, w.L, max(6, int(w.L / 1.1))); st = np.array([(-.13, .16), (.13, .16), (.15, .06), (.11, -.02), (.11, -.34), (.17, -.42), (.13, -.56), (0, -.66), (-.13, -.56), (-.17, -.42), (-.11, -.34), (-.11, -.02), (-.15, .06)])[::-1]
-    for e in (-1, 1): C = w.at(u, e * (W(u) / 2 + .04), 0.0); g.put(sweep(C, st, up=UP)); F = fence(w.L, 1.12, 2.4, .60, fine); V, Q, T, K = F.arrays(); V = np.c_[V[:, 0], V[:, 1] + e * (W(V[:, 0]) / 2 + .04), V[:, 2] + .16]; m = M(); m.V, m.C, m.n, m.Q, m.T = [V], [K], len(V), [Q] if len(Q) else [], [T] if len(T) else []; w.put(f, m)
+    for e in (-1, 1): C = w.at(u, e * (W(u) / 2 + .04), 0.0); g.put(sweep(C, st, up=UP)); F = fence(w.L, 1.12, 2.4, .60, fine, ends=ends[(e + 1) // 2]); V, Q, T, K = F.arrays(); V = np.c_[V[:, 0], V[:, 1] + e * (W(V[:, 0]) / 2 + .04), V[:, 2] + .16]; m = M(); m.V, m.C, m.n, m.Q, m.T = [V], [K], len(V), [Q] if len(Q) else [], [T] if len(T) else []; w.put(f, m)
     g.put(k.grid(np.stack([w.at(u, v, -.40) for v in np.linspace(-.5, .5, 3)[:, None] * W(u)], 1))); return g, f
 
 
@@ -84,14 +84,15 @@ def apron(P, side, z_, n=1.7, r=.07):
     w = Way(P); N = Net(Skin(lambda u, t, o: w.at(np.asarray(u) * w.L, side + o, -.6 - (1 - np.asarray(t)) * z_(np.asarray(u))), .004, .02), w.L); m = max(2, round(w.L / n)); return w, N, m
 
 
-def deck(P, z, th=.34, rail=None, fine=1, skip=()):
-    """一块台面：板、一圈线脚、栏杆。skip：哪几条边不立栏杆（留给楼梯和桥）。返回 (石, 地, 栏杆)。"""
+def deck(P, z, th=.34, fine=1, skip=(), more=()):
+    """一块台面：板、一圈线脚、栏杆。skip：哪几条边不立栏杆（留给楼梯和桥）；more：另外补的几段 [(x, y), (x, y)]。返回 (石, 地, 栏杆)。"""
     P = np.asarray(P, float); a = np.sum(P[:, 0] * np.roll(P[:, 1], -1) - P[:, 1] * np.roll(P[:, 0], -1)); rev = a < 0; P = P[::-1] if rev else P; n = len(P); g, f = M(), M(); top = fan(P, z)
-    g.put(ledge(P, [(.0, z), (.07, z - .02), (.07, z - .12), (.0, z - .16), (.0, z - th), (.10, z - th - .06), (.10, z - th - .16), (-.10, z - th - .26), (-.35, z - th - .30)][::-1], True)); g.put(fan(P + (P.mean(0) - P) * .10, z - th - .29, False))
+    g.put(ledge(P, [(.0, z), (.07, z - .02), (.07, z - .12), (.0, z - .16), (.0, z - th), (.10, z - th - .06), (.10, z - th - .16), (-.10, z - th - .26), (-.35, z - th - .30)], True)); g.put(fan(P + (P.mean(0) - P) * .10, z - th - .29, False))
     for i in range(n):
         j = (i + 1) % n; e = (n - 2 - i) % n if rev else i
         if e in skip: continue
         d = unit(P[j] - P[i]); a_, b_ = P[i], P[j]; q = np.array([d[1], -d[0]]) * .17; W = Way(np.array([[*(a_ - q), z], [*((a_ + b_) / 2 - q), z], [*(b_ - q), z]]), 20); W.put(f, fence(W.L, 1.18, 2.0, .52, fine))
+    for a_, b_ in more: a_, b_ = np.asarray(a_, float), np.asarray(b_, float); W = Way(np.array([[*a_, z], [*((a_ + b_) / 2), z], [*b_, z]]), 20); W.put(f, fence(W.L, 1.18, 2.0, .52, fine, ends=(True, False)))
     return g, top, f
 
 
@@ -103,13 +104,13 @@ def trunk(A0, B, r0, r1, lift=.62, n=12, sides=7, fork=None):
 
 
 def climb():
-    o = {}; g, f = flight(p.FLIGHT1, p.WIDE1, 1); a, b = flight(p.FLIGHT2, p.WIDE2, 1); c_, d = flight(p.BRIDGE, p.WIDE3, 0); L, lt, lf = deck(p.LAND, p.LAND_Z, skip=(0, 4, 5)); D, dt, df = deck(p.DECK, p.DECK_Z, skip=(0, 5, 6))
+    o = {}; g, f = flight(p.FLIGHT1, p.WIDE1, 1, ((True, True), (True, False))); a, b = flight(p.FLIGHT2, p.WIDE2, 1, ((False, False), (False, False))); c_, d = flight(p.BRIDGE, p.WIDE3, 1); L, lt, lf = deck(p.LAND, p.LAND_Z, skip=(5,)); D, dt, df = deck(p.DECK, p.DECK_Z, skip=(0, 5), more=[((14.45, 32.76), (15.1, 32.65)), ((12.0, 33.18), (10.72, 33.40))])
     N = []
     w, n1, m = apron(p.FLIGHT1, 1.02, lambda u: .55 + 3.4 * ss(.18, .95, u), 1.6)                                          # 第一段底下的镂空：越往上越深
-    n1.m.put(foam(Skin(lambda u, b, o: n1.skin(u, np.asarray(b) / 4, o), .004, .08), w.L, (.10, .985), .0, 4.0, 1.15, 1.75, .062, 0, rng(3), .10, 2, 1, 1.1, 1.7, .12)); n1.strand(np.c_[np.linspace(.10, .985, 22), np.zeros(22)], .11, .13); N.append(n1.m)
-    br = M(); root = A(.30, 11.6, -5.2)
-    for to, r in (((5.35, 12.5, p.LAND_Z - .62), .30), ((4.3, 12.0, p.LAND_Z - .62), .20), ((5.7, 14.3, p.LAND_Z - .62), .22)): br.put(trunk(root, to, r, r * .62, .75, 16))                                       # 小台底下那根粗的弯撑，从石台的侧脸上长出来
-    for y in (15.5, 19.5, 23.5): x = p.rail_x(y) - 1.0; q = Way(p.FLIGHT1); j = np.argmin(np.abs(q.C[:, 1] - y - 1.2)); br.put(trunk((x, y, -5.5), q.C[j] + [.7, 0, -.7], .20, .12, .8, 12))
+    n1.m.put(foam(Skin(lambda u, b, o: n1.skin(u, np.asarray(b) / 4, o), .004, .08), w.L, (.10, .985), .0, 4.0, 1.15, 1.75, .062, 0, rng(3), .10, 2, 1, 1.1, 1.7, .12)); n1.strand(np.c_[np.linspace(.10, .985, 22), np.zeros(22)], .11, .13); n1.strand(np.c_[np.full(6, .985), np.linspace(0, 1, 6)], .13, .13); N.append(n1.m)
+    br = M(); root = A(p.rail_x(11.6) - .8, 11.6, -6.0)
+    for to, r in (((5.35, 12.5, p.LAND_Z - .62), .30), ((3.1, 12.4, p.LAND_Z - .62), .20), ((5.75, 14.4, p.LAND_Z - .62), .22)): br.put(trunk(root, to, r, r * .62, .75, 16))                                       # 小台底下那根粗的弯撑，从石台的侧脸上长出来
+    for y in (15.5, 19.5, 23.5): x = p.rail_x(y) - 1.0; q = Way(p.FLIGHT1); j = np.argmin(np.abs(q.C[:, 1] - y - 1.2)); br.put(trunk((x, y, -5.5), q.C[j] + [.5, 0, -.7], .20, .12, .8, 12))
     z = p.DECK_Z - .62; C = A(*p.PIER, p.PIER_TOP + .6); E = resample(p.DECK, 1.05); q = E.mean(0); ang = np.arctan2(E[:, 1] - q[1], E[:, 0] - q[0]); B = []
     for i in range(len(E)):                                                                        # 小露台底下：从墩子上一圈长出来的树杈，往外翻着托住台沿
         a_ = ang[i]; s = A(*(p.PIER + A(math.cos(a_), math.sin(a_)) * 1.75), p.PIER_TOP - .3); e = E[i] + (q - E[i]) * .06
@@ -139,7 +140,7 @@ def piers():
 def ring():
     """吊在半空的圆台：一圈能走的台面，当中一个洞，看得见底下的云；背着人的那一边断了一截。上头一把线收进冠里，底下一把线收成锭尖。"""
     C = p.RING; R, r, z = p.RING_R, p.RING_IN, 0.0; o = {}; n = 44; gap = (math.radians(66), math.radians(98)); a = np.linspace(gap[1], gap[0] + TAU, n + 1); ci = lambda q, h: np.stack([q * np.cos(a), q * np.sin(a), np.full(n + 1, h)], -1); mv = k.move(C)
-    top = M().put(k.grid(np.stack([ci(q, 0) for q in np.linspace(r, R, 4)], 1)[:, ::-1])); g = M(); pf = [(R, 0), (R + .10, -.03), (R + .10, -.20), (R, -.26), (R - .02, -.52), (R + .14, -.62), (R + .14, -.80), (R - .12, -.95), (R - 1.0, -1.10), (r + .9, -1.02), (r + .2, -.80), (r - .10, -.62), (r - .10, -.10), (r, 0)]; g.put(k.grid(np.stack([ci(q, h) for q, h in pf], 1)[:, ::-1]))
+    top = M().put(k.grid(np.stack([ci(q, 0) for q in np.linspace(r, R, 4)], 1)[:, ::-1])); g = M(); pf = [(R, 0), (R + .10, -.03), (R + .10, -.20), (R, -.26), (R - .02, -.52), (R + .14, -.62), (R + .14, -.80), (R - .12, -.95), (R - 1.0, -1.10), (r + .9, -1.02), (r + .2, -.80), (r - .10, -.62), (r - .10, -.10), (r, 0)]; g.put(k.grid(np.stack([ci(q, h) for q, h in pf], 1)))
     for j, e in ((0, -1), (n, 1)): S = np.array([[q * math.cos(a[j]), q * math.sin(a[j]), h] for q, h in pf]); m = len(S); T = np.stack([np.arange(m), (np.arange(m) + 1) % m, np.full(m, m)], 1); g.add(np.vstack([S, S.mean(0)]), T if e < 0 else T[:, ::-1])       # 断口
     f = M(); br = math.radians(180); aa = np.linspace(gap[1], gap[0] + TAU, 60)
     for b0, b1 in ((gap[1], br - .16), (br + .16, gap[0] + TAU)): b = np.linspace(b0, b1, 40); W = Way(np.c_[(R - .18) * np.cos(b), (R - .18) * np.sin(b), 0 * b], 160); W.put(f, fence(W.L, 1.20, 2.6, .56, 1))

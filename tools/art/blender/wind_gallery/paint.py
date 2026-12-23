@@ -8,13 +8,14 @@ from look import tint, lin
 STONE, NEUT, WAX, WARM = (.992, .990, 1.034), (1, 1, 1), (1.030, .998, .962), (1.040, 1.000, .945)
 SHADE, ROSE = np.array([.94, .955, 1.10]), np.array([1.10, .985, .90])          # 缝里往这个颜色偏：石头的影子是蓝紫的，蜡的影子是暖灰
 # 名字: (明度, 偏色, 粗糙, 金属, 自发光倍数)
-MATS = dict(石=(7.55, STONE, .42, 0, 0), 银=(7.45, (.994, .991, 1.022), .30, .25, 0), 细银=(7.35, (.985, .991, 1.040), .45, .10, 0), 栏=(7.25, (.990, .988, 1.040), .34, .25, 0), 石阶=(8.1, (.997, .990, 1.022), .24, 0, 0), 地=(9.1, (.999, .990, 1.010), .12, 0, 0),
-            线=(9.6, (.985, .992, 1.04), .30, 0, .22), 蜡=(9.0, (1.050, .998, .930), .36, 0, .05), 烛=(9.2, WARM, .42, 0, .10), 芯=(2.0, NEUT, .9, 0, 0), 火=(9.6, (1.30, .96, .55), .5, 0, 1.6), 主角=(.5, NEUT, .8, 0, 0))
-AIR = dict(雾片=(9.35, (.968, .985, 1.045)))
-FOG = dict(color=(9.0, (.965, .985, 1.050)), start=28.0, half=74.0)            # 远处化进去的颜色、从几米开始、再走多远淡掉一半
+MATS = dict(石=(7.0, STONE, .30, .15, 0), 银=(7.0, (.994, .991, 1.022), .24, .45, 0), 细银=(6.8, (.985, .991, 1.040), .36, .20, 0), 栏=(7.45, (.990, .988, 1.040), .34, .25, 0), 石阶=(7.7, (.997, .990, 1.022), .24, 0, 0), 地=(9.1, (.999, .990, 1.010), .12, 0, 0),
+            线=(9.6, (.985, .992, 1.04), .30, 0, .22), 蜡=(9.3, (1.056, .998, .918), .36, 0, .08), 烛=(9.2, WARM, .42, 0, .10), 芯=(2.0, NEUT, .9, 0, 0), 火=(9.6, (1.30, .96, .55), .5, 0, 1.6), 主角=(.5, NEUT, .8, 0, 0))
+AIR = dict(雾片=(9.35, (.968, .985, 1.045)), 罩里=(6.5, (.930, .965, 1.110)))          # 贴着塔翻的雾；灯罩里头那团蓝灰的雾气
+FOG = dict(color=(9.0, (.965, .985, 1.050)), start=30.0, half=88.0)            # 远处化进去的颜色、从几米开始、再走多远淡掉一半
 KEEP = {'火'}
 SUN, SUN_K, SUN_COL = (.62, -.42, -.95), 4.6, (1.0, .960, .905)
 SKY_K, SKY_SAT, SKY_TINT = 1.5, .28, (1.0, .985, .960)                          # 天光有多亮、留几成蓝、往哪边偏一点
+END_K = 9500                                                                   # 石台尽头那片云映在地上的光
 CLOUD, CLOUD_K, CLOUD_COL = (-.75, .55, -.30), 1.1, (1.0, .985, .965)            # 云海反上来的一大片软光，从人右边来：肋和蜡朝云海的一面亮，朝里的一面暗
 
 
@@ -115,7 +116,8 @@ def lights():
     h = N.new('ShaderNodeHueSaturation'); h.inputs['Saturation'].default_value = SKY_SAT; K.new(B[0].inputs[0].links[0].from_socket, h.inputs['Color']); m = N.new('ShaderNodeMix'); m.data_type = 'RGBA'; m.blend_type = 'MULTIPLY'; m.inputs[0].default_value = 1; m.inputs[7].default_value = (*SKY_TINT, 1); K.new(h.outputs[0], m.inputs[6]); K.new(m.outputs[2], B[0].inputs[0])
     x = _n(N, K, 'ShaderNodeMixShader', (N.new('ShaderNodeLightPath').outputs['Is Camera Ray'], B[0].outputs[0], B[1].outputs[0])); K.new(x.outputs[0], N.new('ShaderNodeOutputWorld').inputs[0]); w.cycles.sampling_method = 'MANUAL'; w.cycles.sample_map_resolution = 512
     a = through(sun('太阳', SUN, SUN_K, SUN_COL, .55), ('细格',)); look.lit(a, ('细格',), True);            # 最里头那层细格子不挡太阳、也不吃太阳：它是衬在后头的一片影
-    b = sun('云光', CLOUD, CLOUD_K, CLOUD_COL, 28); b.visible_glossy = False; return a
+    b = sun('云光', CLOUD, CLOUD_K, CLOUD_COL, 28); b.visible_glossy = False
+    e = bpy.data.lights.new('尽头的云光', 'AREA'); e.shape = 'RECTANGLE'; e.size, e.size_y = 16, 9; e.energy = END_K; e.color = (1.0, .99, .975); o = bpy.data.objects.new('尽头的云光', e); s.collection.objects.link(o); o.location = (-1.5, 35, 11); from mathutils import Vector; o.rotation_euler = (Vector((-6, 17, 0)) - o.location).to_track_quat('-Z', 'Y').to_euler(); o.visible_glossy = False; look.lit(o, ('地面', '台阶'), False); return a      # 石台走到尽头，墙和小露台当中那道口子外头全是云，地面越远越白
 
 
 def through(light, names):
