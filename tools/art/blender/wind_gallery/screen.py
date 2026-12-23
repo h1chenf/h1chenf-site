@@ -28,7 +28,7 @@ def bay(i, g):
     W = float(np.linalg.norm(p.FOOT[i + 1] - p.FOOT[i])); K = p_skin(i); N = Net(K, W); e = 1.10 / W; far = i in FAR; Z = p.top(i + .5); mid = .5 + g.uniform(-.05, .05); zs, zt = 7.2 + g.uniform(-.8, .8), 15.6 + g.uniform(-1.4, 1.4)
     out_ = lambda a, z, b, r, r1, o: N.strand(np.vstack([[(a * .30 + (a > .5) * .70, z - 3.2), (a * .62 + (a > .5) * .38, z - 1.7)], lead((a, z), b, 11, .95)]), r * .8, r1, o)      # 从肋里头长出来，贴着肋走一段再分开：根上不露断口
     for a in (e, 1 - e): out_(a, zs, (mid, zt), .22, .15, .16)                                      # 第一层拱
-    z1 = p.SILL + g.uniform(2.4, 4.0); N.strand(np.c_[np.full(3, mid), np.linspace(p.SILL, z1, 3)], .16, .145, .10); zq = (zs + zt) / 2
+    z1 = p.SILL + g.uniform(2.4, 4.0); N.strand(np.c_[np.full(3, mid), np.linspace(p.SILL, z1 + .03, 3)], .155, .205, .10); zq = (zs + zt) / 2      # 主干往上长粗一点，把分叉的根包住，接口上不露台阶
     for q in ((e + mid) / 2, (1 - e + mid) / 2): N.strand(lead((mid, z1), (q, zq), 9, .9), .19, .13, .10); y = p.SILL + g.uniform(.8, 2.0); N.strand(np.c_[np.full(3, q), np.linspace(p.SILL, y, 3)], .13, .12, .06); [N.strand(lead((q, y), (q + s * (mid - e) * .24, (y + zq) / 2 + g.uniform(0, .8)), 7, .85), .12, .08, .06) for s in (-1, 1)]
     N.flame(mid, z1 + (zt - z1) * .16, .20, (zt - z1) * .52, .10, .08, 7)
     L = Z - zt                                                                                          # 往上再叠两层拱，一层比一层收得高

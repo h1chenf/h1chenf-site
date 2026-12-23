@@ -53,6 +53,8 @@ func open(dir: String, model: String) -> void:
 	for k: String in airs:        # 不止一种雾片的场地
 		_mats[k] = _mat("air")
 		_mats[k].set_shader_parameter("col", _v3(airs[k]))
+		if k in view.get("under", []):        # 永远在线后头的那几片先画。引擎按整件的远近排半透明的先后，排反了，线一到洞口就断
+			_mats[k].render_priority = -1
 	_mats["条"] = _mat("bars")
 	_mats["线"] = _mat("thread")
 	_mats["火"] = _mat("flame")

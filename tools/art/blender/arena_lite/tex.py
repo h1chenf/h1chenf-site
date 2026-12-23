@@ -1,6 +1,6 @@
 """第八步：几轮烘的合起来，去噪点（smooth.py 抹匀，再过一遍 OIDN），乘回底色，把每块的边往外抹开，存成 sRGB 的 png。
 
-用法：python tex.py 场地名 输出目录          一张约一分钟，要 6 GB 内存
+用法：python tex.py 场地名 输出目录 [第几张 ...]          一张约一分钟，要 6 GB 内存；不写第几张就全做
 """
 import ctypes
 import glob
@@ -69,8 +69,10 @@ def sheet(a, i, blocks, texels):
 
 
 def main():
-    a, out = lite.arena(), sys.argv[2]
+    a, out, only = lite.arena(), sys.argv[2], [int(x) for x in sys.argv[3:]]
     for i, (blocks, texels) in enumerate(a.load('sheets.pkl')):
+        if only and i not in only:
+            continue
         x = sheet(a, i, blocks, texels)
         np.save(a.path(f'图{i}.npy'), x.astype(np.float16))
         grain = np.random.default_rng(i).random(x.shape[:2] + (1,), np.float32)             # 存成 8 位前撒一点点颗粒，暗处不出条带

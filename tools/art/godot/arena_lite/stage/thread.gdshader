@@ -8,14 +8,17 @@ uniform float fog_start = 18.0;
 uniform float fog_half = 30.0;
 uniform float dim = 1.0; // 灯灭时往下压
 uniform float behind = 0.015; // 线后面一般有多亮
+uniform float fat = 0.0035; // 再近也不画得比这粗：半径占离镜头多远的几分之几。1920 宽的画面里大约七个像素
+uniform vec2 near = vec2(1.0, 4.0); // 离镜头这么近的线淡掉：不到前一个数看不见，过了后一个数才是实的。镜头会从吊线中间穿过去
 varying float cover;
 
 void vertex() {
+	vec3 at = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float r = UV.x * 0.1;
-	float px = -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y); // 引擎把画面上下翻着画，[1][1] 是负的
-	float w = max(r, px * 0.71); // 四棱的管子，平的一面朝镜头时宽是它的 1.41 倍，正好一个像素
+	float px = -at.z * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y); // 引擎把画面上下翻着画，[1][1] 是负的
+	float w = max(min(r, -at.z * fat), px * 0.71); // 四棱的管子，平的一面朝镜头时宽是它的 1.41 倍，正好一个像素
 	VERTEX += normalize(NORMAL) * (w - r);
-	cover = r / w;
+	cover = min(r / w, 1.0) * smoothstep(near.x, near.y, length(at));
 }
 
 void fragment() {

@@ -8,7 +8,8 @@ FILE, SMALL = f'{k.WORK}/天.exr', f'{k.WORK}/天_小.exr'                      
 lin = lambda c: tuple(((v / 255 + .055) / 1.055) ** 2.4 for v in c)
 ZENITH, MID, PALE = lin((92, 120, 170)), lin((150, 172, 206)), lin((226, 230, 236))
 LIT, DIM, FLOOR, HILL = (1.42, 1.38, 1.33), (.38, .50, .76), lin((158, 184, 218)), lin((186, 202, 224))
-HAZE, GAIN, SWIRL = 18.0, 1.0, (.80, .62, 5.2)                                   # 雾里走多远；总亮；卷云绕着哪儿转（往右多少弧度、多高），花样换一副
+HAZE, GAIN, SWIRL = 18.0, 1.0, (.80, .62, 5.2, 3.0)                                   # 雾里走多远；总亮；卷云绕着哪儿转（往右多少弧度、多高），花样换一副，几条臂转到哪
+BODY, EDGE, SIDE = lin((186, 193, 211)), (1.12, 1.13, 1.16), -1.0                          # 卷云厚的地方、薄的边和丝、哪一边更亮
 # 一层云：底、顶（千米）、有多满、一团多大、边咬掉多少、碎边多细、多浓、挪一挪、样子（0 海，1 积云）
 LAYERS = [(-1.25, -.18, .19, 1.7, .44, 2.2, 26, .55, 0), (.50, 2.50, .47, 1.5, .44, 2.2, 24, .45, 1)]
 _L = None
@@ -25,7 +26,7 @@ def lib():
 
 def panorama(W=4096, lo=-60.0):
     """(H, W, 3)，线性。lo 度以下不算云，抹成云海底下的颜色。"""
-    H = W // 2; r1 = int(H * (.5 - lo / 180)); o = np.zeros((r1, W, 3), np.float32); P = np.array([*ZENITH, *MID, *PALE, HAZE, *LIT, *DIM, *FLOOR, *HILL, GAIN, *SWIRL], np.float32); L = np.array(LAYERS, np.float32); q = lambda a: a.ctypes.data_as(C.c_void_p); lib().sky(q(o), W, H, 0, r1, q(P), q(L), len(L)); return np.concatenate([o, np.broadcast_to(o[-1:].mean(1, keepdims=True), (H - r1, W, 3))])
+    H = W // 2; r1 = int(H * (.5 - lo / 180)); o = np.zeros((r1, W, 3), np.float32); P = np.array([*ZENITH, *MID, *PALE, HAZE, *LIT, *DIM, *FLOOR, *HILL, GAIN, *SWIRL, *BODY, *EDGE, SIDE], np.float32); L = np.array(LAYERS, np.float32); q = lambda a: a.ctypes.data_as(C.c_void_p); lib().sky(q(o), W, H, 0, r1, q(P), q(L), len(L)); return np.concatenate([o, np.broadcast_to(o[-1:].mean(1, keepdims=True), (H - r1, W, 3))])
 
 
 def smooth(W):

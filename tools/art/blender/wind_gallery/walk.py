@@ -141,7 +141,7 @@ def ring():
     """吊在半空的圆台：一圈能走的台面，当中一个洞，看得见底下的云；背着人的那一边断了一截。上头一把线收进冠里，底下一把线收成锭尖。"""
     C = p.RING; R, r, z = p.RING_R, p.RING_IN, 0.0; o = {}; n = 44; gap = (math.radians(66), math.radians(98)); a = np.linspace(gap[1], gap[0] + TAU, n + 1); ci = lambda q, h: np.stack([q * np.cos(a), q * np.sin(a), np.full(n + 1, h)], -1); mv = k.move(C)
     top = M().put(k.grid(np.stack([ci(q, 0) for q in np.linspace(r, R, 4)], 1))); g = M(); pf = [(R, 0), (R + .10, -.03), (R + .10, -.20), (R, -.26), (R - .02, -.52), (R + .14, -.62), (R + .14, -.80), (R - .12, -.95), (R - 1.0, -1.10), (r + .9, -1.02), (r + .2, -.80), (r - .10, -.62), (r - .10, -.10), (r, 0)]; g.put(k.grid(np.stack([ci(q, h) for q, h in pf], 1)))
-    for j, e in ((0, -1), (n, 1)): S = np.array([[q * math.cos(a[j]), q * math.sin(a[j]), h] for q, h in pf]); m = len(S); T = np.stack([np.arange(m), (np.arange(m) + 1) % m, np.full(m, m)], 1); g.add(np.vstack([S, S.mean(0)]), T if e < 0 else T[:, ::-1])       # 断口
+    for j, e in ((0, -1), (n, 1)): S = np.array([[q * math.cos(a[j]), q * math.sin(a[j]), h] for q, h in pf]); m = len(S); T = np.stack([np.arange(m), (np.arange(m) + 1) % m, np.full(m, m)], 1); g.add(np.vstack([S, S.mean(0)]), T[:, ::-1] if e < 0 else T)       # 断口
     f = M(); br = math.radians(180); aa = np.linspace(gap[1], gap[0] + TAU, 60)
     for b0, b1 in ((gap[1], br - .16), (br + .16, gap[0] + TAU)): b = np.linspace(b0, b1, 40); W = Way(np.c_[(R - .18) * np.cos(b), (R - .18) * np.sin(b), 0 * b], 160); W.put(f, fence(W.L, 1.20, 2.6, .56, 1))
     b = np.linspace(gap[1] + .1, gap[0] + TAU - .1, 40); W = Way(np.c_[(r + .14) * np.cos(b), (r + .14) * np.sin(b), 0 * b], 100); W.put(f, fence(W.L, 1.0, 1.9, .56, 0))

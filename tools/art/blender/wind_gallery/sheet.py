@@ -1,5 +1,5 @@
 """把出好的图拼成给人看的：
-sheet.py 对照 我的.png 输出.jpg            上头是概念图，下头是同一个镜头的
+sheet.py 对照 我的.png 输出.jpg [说明]      上头是概念图，下头是同一个镜头的
 sheet.py 路线 立面.png 输出.jpg            整面平着看的那张，标上路怎么走、一屏有多大
 sheet.py 拼 输出.jpg 图.png=说明 ...       两张一排拼起来，底下一行字"""
 import sys, numpy as np
@@ -22,8 +22,8 @@ def dashed(d, a, b, c, w, on=16, off=10):
     a, b = np.array(a, float), np.array(b, float); l = np.linalg.norm(b - a); u = (b - a) / l; [d.line([*(a + u * q), *(a + u * min(q + on, l))], fill=c, width=w) for q in np.arange(0, l, on + off)]
 
 
-def compare(mine, out):
-    a = Image.open(f'{k.WORK}/ref.png').convert('RGB'); b = Image.open(mine).convert('RGB'); w = max(a.width, b.width); f = lambda im: im if im.width == w else im.resize((w, round(im.height * w / im.width)), Image.LANCZOS); a, b = f(a), f(b); o = Image.new('RGB', (w, a.height + b.height + 10), INK); o.paste(a, (0, 0)); o.paste(b, (0, a.height + 10)); d = ImageDraw.Draw(o); s = w // 56; text(d, (s, s), '你的图', s, anchor='lt'); text(d, (s, a.height + 10 + s), 'Blender 里搭的，同一个镜头（黑影是主角，摆着比大小）', s, anchor='lt'); o.save(out, quality=92)
+def compare(mine, out, name='Blender 里搭的，同一个镜头（黑影是主角，摆着比大小）'):
+    a = Image.open(f'{k.WORK}/ref.png').convert('RGB'); b = Image.open(mine).convert('RGB'); w = max(a.width, b.width); f = lambda im: im if im.width == w else im.resize((w, round(im.height * w / im.width)), Image.LANCZOS); a, b = f(a), f(b); o = Image.new('RGB', (w, a.height + b.height + 10), INK); o.paste(a, (0, 0)); o.paste(b, (0, a.height + 10)); d = ImageDraw.Draw(o); s = w // 56; text(d, (s, s), '你的图', s, anchor='lt'); text(d, (s, a.height + 10 + s), name, s, anchor='lt'); o.save(out, quality=92)
 
 
 def route(img, out):

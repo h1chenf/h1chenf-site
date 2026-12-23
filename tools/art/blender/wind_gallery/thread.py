@@ -45,18 +45,27 @@ def webs(E):
             j = int(r.integers(0, len(E) - 4)); l = j + int(r.integers(1, 4)); t = np.clip(d[j] + r.normal(0, .05), .02, .98); g.put(line(at(E[j], t), at(E[l], np.clip(t + r.normal(0, .02), 0, 1)), .014, 2, r.uniform(0, .12), 3))
     for _ in range(150): j = int(r.integers(0, len(E) - 4)); l = j + int(r.integers(1, 3)); t = r.uniform(.25, .985) ** .7; g.put(line(at(E[j], t), at(E[l], np.clip(t + r.normal(0, .012), 0, 1)), .013, 1, 0, 3))
     rim = lambda a, h, o=0.0: p.RING + [(p.RING_R + o) * math.cos(a), (p.RING_R + o) * math.sin(a), h]
-    for _ in range(38): g.put(line(HARP_POST + [r.normal(0, .1), r.normal(0, .1), r.uniform(2.9, 4.7)], rim(math.radians(r.uniform(104, 137)), r.uniform(-.8, 1.1), -.1), .014, 4, r.uniform(.0, .35), 3))         # 弦桩和圆台之间也牵着些旧线：从窄桥头顶上过去，落在圆台靠塔的那一边，跟拍的时候都在人身后
+    def tie(a, t): i = round(a / (2 * math.pi) * STAYS - .5); hi, lo = stay(i); return lo + (hi - lo) * t        # 圆台上头离第 a 度最近的那根吊线，从台沿往上 t 这么多。一定要拴在一根线上，不然线头悬在半空
+    for _ in range(38): g.put(line(HARP_POST + [r.normal(0, .1), r.normal(0, .1), r.uniform(2.9, 4.7)], tie(math.radians(r.uniform(104, 165)), r.uniform(.15, .38)), .014, 4, r.uniform(.0, .25), 3))         # 弦桩和圆台上头的吊线之间也牵着些旧线：从窄桥顶上过去，离人的头顶还有一截（拴在台沿上会横在桥当中），拴在靠塔的那一边，跟拍的时候都在人身后
     for _ in range(20): a = rim(math.radians(r.uniform(190, 330)), -.35, -.12); L = r.uniform(.8, 3.0); g.put(line(a, a + [-.16 * L + r.normal(0, .08), -.22 * L + r.normal(0, .08), -L], .016, 3, -.05 * L, 3, .006))      # 圆台沿下挂着的断线头，都被风往一边吹
     return g
 
 
+STAYS = 78
+
+
+def stay(i):
+    """圆台上头第 i 根吊线的两头：冠上、台沿上。"""
+    a = 2 * math.pi * (i + .5) / STAYS; q = A(math.cos(a), math.sin(a), 0); return p.HUB + q * (p.HUB_R * (.96 if i % 2 else .80)) + [0, 0, -.3], p.RING + q * (p.RING_R - .02) + [0, 0, -.1]
+
+
 def cone():
     """圆台上下两把线。"""
-    g = M(); C, T = p.RING, 2 * math.pi; R = p.RING_R - .02; gap = (math.radians(66), math.radians(98)); n = 78
-    for i in range(n):
-        a = T * (i + .5) / n
+    g = M(); C = p.RING; gap = (math.radians(66), math.radians(98))
+    for i in range(STAYS):
+        a = 2 * math.pi * (i + .5) / STAYS
         if gap[0] - .02 < a < gap[1] + .02 or abs(a - math.pi) < .13: continue
-        q = A(math.cos(a), math.sin(a), 0); g.put(line(p.HUB + q * (p.HUB_R * (.96 if i % 2 else .80)) + [0, 0, -.3], C + q * R + [0, 0, -.1], .046 if i % 6 == 0 else .026, 1))
+        g.put(line(*stay(i), .046 if i % 6 == 0 else .026, 1))
     n = 66; Z = np.r_[-1.0, -2.2, -3.6, -5.6, -8, -12, -16.5, (p.TAIL - C)[2] - .1]
     for i in range(n): a = (i + .5) / n; P = walk.funnel(np.full(len(Z), a), Z, .10) + C; g.put(tube(P, .028, 4, caps=False))
     return g

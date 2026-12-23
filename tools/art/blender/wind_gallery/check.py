@@ -1,6 +1,7 @@
 """出图前后的自检（docs/08 第 7.4 节里能量的那几条）。
 check.py                     查形状：有没有悬空的碎块、里外朝反的面、挡住人的东西，数三角面
 check.py 路                   顺着路走一遍：脚下有没有地、身子会不会撞上东西
+check.py 人 帧的目录 [每帧几米]    人一路上和身后差几格明暗（docs/08 要两格以上），亮过 8.8 的占多少。帧是试看工程 --film 录的
 check.py 图.png [另一张...]     查画面：照概念图分块比红绿蓝、比明暗，亮过 8.8 的占多少"""
 import sys, numpy as np
 import plan as p, kit as k
@@ -56,4 +57,18 @@ def path(r=.36, tall=1.85):
     print('会撞上的：', '没有' if not H else ''); [print('  ', *k_, len(v), '处，从', v[0], '到', v[-1]) for k_, v in sorted(H.items(), key=lambda a: -len(a[1]))[:20]]
 
 
-if __name__ == '__main__': path() if sys.argv[1:] == ['路'] else table(sys.argv[1:]) if sys.argv[1:] else shape()
+def hero(d, step=.2933, ring=14):
+    """人是全黑的，场地是白的：找出画面里那一团黑，量它外头一圈有多亮、乱不乱。"""
+    import glob
+    from scipy.ndimage import binary_dilation, binary_erosion, find_objects, label
+    F = sorted(glob.glob(d + '/*.jpg')); R = []
+    for i, f in enumerate(F):
+        X = lum(load(f)); L, n = label(X < 1.7); hot = 100 * (X > 8.8).mean()
+        if not n: R.append((i * step, 0, np.nan, np.nan, np.nan, hot)); continue
+        c = np.bincount(L.ravel())[1:]; j = int(c.argmax()); s = find_objects(L)[j]; s = tuple(slice(max(q.start - ring - 2, 0), q.stop + ring + 2) for q in s); m = L[s] == j + 1; o = binary_dilation(m, iterations=ring) & ~binary_dilation(m, iterations=3); v = X[s]
+        R.append((i * step, c[j], np.median(v[m]), np.median(v[o]), np.percentile(v[o], 10), hot))
+    R = np.array(R); seen = R[:, 1] > 150; g = R[seen]; print(len(F), '帧，找到人的', int(seen.sum()), '帧；没找到的在', ' '.join(f'{a:.0f}' for a in R[~seen, 0]), '米')
+    gap = g[:, 3] - g[:, 2]; print('人', np.median(g[:, 2]).round(1), '身后', np.median(g[:, 3]).round(1), '；差几格：中位', np.median(gap).round(1), '最少', gap.min().round(1), '在', g[gap.argmin(), 0].round(0), '米；身后最暗那一成比人亮', (g[:, 4] - g[:, 2]).min().round(1), '格起；亮过 8.8 的占', R[:, 5].min().round(1), '到', R[:, 5].max().round(1), '%，中位', np.median(R[:, 5]).round(1), '%')
+
+
+if __name__ == '__main__': path() if sys.argv[1:] == ['路'] else hero(sys.argv[2], *map(float, sys.argv[3:])) if sys.argv[1:2] == ['人'] else table(sys.argv[1:]) if sys.argv[1:] else shape()

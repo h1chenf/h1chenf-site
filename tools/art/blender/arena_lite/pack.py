@@ -46,6 +46,15 @@ def fog_cards(d, grid):
         yield v[u], i.reshape(-1, 3), t[u]
 
 
+def finer(a, P, r, C):
+    """镜头会从线旁边走过去的场地：长线切短。多粗、淡不淡是在点上算的（thread.gdshader），一节比离镜头还长就不准了。"""
+    long, far = np.linalg.norm(np.diff(P, axis=0), axis=1), a.far((P[1:] + P[:-1]) / 2)
+    n = np.maximum(np.ceil(long / np.maximum(far / 3, .5)), 1).astype(int)
+    t = np.concatenate([i + np.arange(k) / k for i, k in enumerate(n)] + [[len(n)]])
+    at = np.arange(len(P))
+    return np.stack([np.interp(t, at, x) for x in P.T], 1), np.interp(t, at, r), np.stack([np.interp(t, at, x) for x in C.T], 1)
+
+
 def gather(a, hi, sheets, bars, lines, taken):
     """{件名: [(点, 面, 贴图坐标, 材质名, 顶点色, 法线)]}，后两样可以没有"""
     parts = collections.defaultdict(list)
@@ -77,6 +86,8 @@ def gather(a, hi, sheets, bars, lines, taken):
             V, T = lite.used(d['V'], d['T'][np.array(d['mats'])[d['mat']] == g])
             parts[name].append((V, T, np.zeros((len(V), 2)), g, None, None))
     for name, P, r, C in lines:
+        if 'path' in a.conf['reach']:
+            P, r, C = finer(a, P, r, C)
         V, N, T = threads.tube(P, r, THREAD_SIDES)
         r, C = np.repeat(r, THREAD_SIDES), np.repeat(C, THREAD_SIDES, 0)
         key = home(name, V)

@@ -28,7 +28,8 @@ def original(a, cam):
         s.render.filepath = a.path('裸渲.exr')
         bpy.ops.render.render(write_still=True)
         import OpenEXR
-        np.save(keep, OpenEXR.File(a.path('裸渲.exr')).parts[0].channels['RGB'].pixels[..., :3])
+        c = OpenEXR.File(a.path('裸渲.exr')).parts[0].channels
+        np.save(keep, c['RGBA' if 'RGBA' in c else 'RGB'].pixels[..., :3])                    # 场景存的是带不带透明度的，两种都有
     return np.load(keep)
 
 
