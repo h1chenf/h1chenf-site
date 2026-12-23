@@ -1,6 +1,6 @@
 """蜡：等在门前的人点的大蜡烛，烧化了把门和台阶一起封住。
 门两边是两堆高高矮矮的大蜡烛，烧塌了口沿，蜡一层层淌到台面上；台阶两旁是一片高矮错落的烛；门拱和柱头上积着蜡，挂成一排排蜡坠；
-两股蜡从门脚淌下台阶，和地上那滩连成一片。人走的那条线上不放蜡。
+两股蜡从门脚淌下台阶，和地上那滩连成一片。人走的那条线上不放蜡，只在两头各堆一道，把路封住。
 每一堆是一缸（flow.Vat）：先摆石头和烛身，再一波波往外倒，先倒的长、薄，后倒的短、厚。右边做一份，左边镜像；小蜡烛左右各摆各的。"""
 import math, numpy as np
 import plan as p, kit as k, court
@@ -135,6 +135,27 @@ def tapers(V, side, seed):
     return L
 
 
+# ---------- 人走的线两头 ----------
+ENDS = [(11.85, .25, .58, 3.10), (12.95, 1.28, .78, 4.45), (11.45, 1.10, .35, 1.30), (12.35, 2.10, .44, 2.15), (11.30, -.58, .33, .92), (12.35, -.90, .52, 1.85), (13.25, -.12, .66, 3.60), (14.00, 2.45, .84, 3.85), (13.20, 2.80, .50, 2.75), (14.10, 3.92, .62, 2.50), (13.46, 3.74, .32, 1.05), (15.00, 3.75, .70, 2.95)]     # x、y、半径、顶。从墙脚那堆一直排到近处的大柱脚下，横在人走的线上：走到这儿就过不去了。里边的沿跟着正中那个镜头的边斜着让开，站在正中看不见
+ENDFOOT = [(11.06, .34, .15, .62), (10.94, -.12, .10, .28), (11.58, 1.74, .13, .46), (11.92, 2.62, .17, .80), (11.42, 2.02, .08, .20), (12.55, 3.10, .14, .42), (12.92, 3.62, .19, .74), (11.10, .74, .08, .24), (12.42, 3.55, .09, .22)]          # 脚边的小蜡烛：x、y、粗、高
+ENDTOP = [(11.72, .12, .17, .52), (12.02, .42, .12, .34), (12.82, 1.10, .20, .62), (13.12, 1.46, .14, .95), (11.45, 1.08, .13, .44), (12.29, 2.02, .17, .50), (13.18, -.20, .19, .58), (13.82, 2.30, .20, .72), (13.18, 2.74, .15, .40), (14.04, 3.84, .18, .55), (11.32, -.56, .13, .36), (12.33, -.90, .16, .48)]                    # 插在大蜡烛顶上的
+
+
+def ends():
+    """人走的线两头各堆一道：和墙脚那堆是一回事，等在门前的人一路点到了柱子底下。返回 (蜡, 左边的小蜡烛, 右边的小蜡烛)。"""
+    V = Vat((9.9, -2.1, -.12), (15.7, 5.4, 5.5), .027); V.box((5, -9, -1), (20, 12, 0)); V.box((14.02, -1.95, 0), (17, -.25, 6)); g = rng(88)
+    for i, (x, y, r, z) in enumerate(ENDS): V.candle(x, y, -.1, r, z + .1, 1200 + i, cap=.44 + .09 * (i % 3), taper=.18, dish=.32, q=.10, foot=.16, lean=tuple(g.normal(0, .06, 2)), rough=.045, sag=.26)
+    drown(V, [(x, y, r, 0, z) for x, y, r, z in ENDS], g, 1700, FRONT - .55, floor=0); V.pour([q for i, (x, y, r, z) in enumerate(ENDS) for q in V.lip(x, y, z, r, int(10 + 16 * r), 1760 + i, (.4 * r, .62 * z), (.030, .056), FRONT - .55, TAU * .80, wob=.20, hang=.4, k=.014, neck=.32, wide=1.3)]); L = []      # 离镜头最近，再淌一遍细的
+    for i in range(30): x, y, r, _ = ENDS[int(g.choice([0, 2, 3, 4, 8, 10], p=[.26, .22, .20, .14, .10, .08]))]; a = FRONT - .75 + g.normal(0, .62); x, y, w = x + r * .9 * math.cos(a), y + r * .9 * math.sin(a), g.uniform(.08, .17); L.append(dict(x=x, y=y, z=V.top(x, y) + w * .3, r=w, L=g.uniform(.25, .80) * float(np.clip((x - 10.45) / .8, .1, 1)), dx=math.cos(a), dy=math.sin(a), bx=math.cos(a), by=math.sin(a), seed=i + 1900, wob=.5, wide=1.7, flat=.5, k=w * .6))      # 漫到地上的，往殿心淌
+    V.pour(L); V.blobs([(10.5 + 1.0 * g.random(), g.uniform(-.7, 1.6), .01, g.uniform(.04, .10), g.uniform(.015, .03), .02) for _ in range(12)]); o = []
+    for side, sd in ((-1, 2600), (1, 3600)):
+        L = Lot(); g = rng(sd)
+        for j, (T, e, sink) in enumerate(((ENDFOOT, .05, .02), (ENDTOP, .04, .08))):
+            for i, (x, y, r, h) in enumerate(T): q = g.normal(0, e, 2); x, y = x + q[0], y + q[1]; at = V.top if j else V.foot; z = at(x, y); lo = min(at(x + r * math.cos(b), y + r * math.sin(b)) for b in np.linspace(0, TAU, 9)[:-1]); L.small(side * x, y, max(lo, z - .45) - sink, r, h * g.uniform(.85, 1.2) + z - max(lo, z - .45) + sink, sd + 40 * j + i, (i + j) % 5 != 3)              # 脚底落在一圈里最低的地方，不悬半边
+        o.append(L)
+    return V.mesh(.34, loose=9), *(L.parts('', False) for L in o)
+
+
 # ---------- 淌下台阶的 ----------
 CREST = [(5.2, 22.5), (5.3, 20.9), (5.5, 19.5), (5.9, 17.8), (6.35, 16.2), (6.9, 14.8), (7.5, 13.4), (8.1, 12.0), (8.75, 10.6), (9.4, 8.8)]          # 斜着淌下台阶走的路 (x, y)：从门脚那堆蜡底下出来
 SILL = [(7.25, 22.55, .56, 2.2), (6.45, 22.85, .46, 1.35), (7.05, 21.75, .48, 1.15), (5.75, 22.95, .38, .80), (6.3, 21.95, .36, .62), (5.15, 22.75, .30, .42), (7.5, 21.05, .40, .85)]       # 门脚墙根的几支：x、y、半径、高
@@ -218,10 +239,10 @@ def _run(n): return globals()[n]()
 
 
 def parts():
-    """四缸各倒各的，同时跑。"""
+    """五缸各倒各的，同时跑。"""
     import multiprocessing as mp
-    with mp.get_context('fork').Pool(4) as pool: (w, F), (ground, left, right), steps, (arch_, cols) = pool.map(_run, ('pile', '_bank', '_stairs', 'hanging'), 1)
-    T = Lot(); T.wax.put(w); [T.light((x, y, z), h, 1.5) for x, y, z, h in F]; st = ledges(T); one = lambda m: both('蜡', (m, '蜡')); return {'托座': both('拱廊', (st, '石')), '蜡_塔': T.parts('蜡_塔'), '蜡_墙脚': one(ground), '烛_左': left, '烛_右': right, '蜡_台阶': one(steps), '蜡_门拱': one(arch_), '蜡_柱头': one(cols)}
+    with mp.get_context('fork').Pool(4) as pool: (w, F), (ground, left, right), steps, (arch_, cols), (tip, tl, tr) = pool.map(_run, ('pile', '_bank', '_stairs', 'hanging', 'ends'), 1)
+    T = Lot(); T.wax.put(w); [T.light((x, y, z), h, 1.5) for x, y, z, h in F]; st = ledges(T); one = lambda m: both('蜡', (m, '蜡')); return {'托座': both('拱廊', (st, '石')), '蜡_塔': T.parts('蜡_塔'), '蜡_墙脚': one(ground), '烛_左': left, '烛_右': right, '蜡_台阶': one(steps), '蜡_门拱': one(arch_), '蜡_柱头': one(cols), '蜡_两头': one(tip), '烛_两头左': tl, '烛_两头右': tr}
 
 
 if __name__ == '__main__':

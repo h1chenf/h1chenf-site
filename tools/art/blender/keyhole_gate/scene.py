@@ -1,14 +1,15 @@
 """把各处的件搭进 Blender，出图。
 用法：scene.py 视角[,视角...] 输出.png [宽] [采样] [人] [只=名字开头,...] [裁=左,上,右,下]      裁：只渲画面里的一块，按 1344×768 数像素
-视角：正 = 和概念图同一个镜头，其余见 VIEWS"""
+视角：正 = 和概念图同一个镜头，左头、右头 = 镜头跟着人挪到两头，其余见 VIEWS；带「人」就把主角站到那一头"""
 import math, os, pickle, sys, time, numpy as np
 import plan as p, kit as k
 import bpy, look, paint, tone, stage_view as v
 VIEWS = {'斜': ((9.0, -14.5, 9.5), (-3.2, 18, 6.3), 21), '左': ((5.2, -7.2, 1.7), (-13.0, 12.5, 7.7), 21), '高': ((0, -13.5, 20.5), (0, 18, 8.2), 20), '仰': ((-3.4, 9.0, 3.4), (1.2, 23.4, 15.8), 19), '孔': ((0, 11.4, 18.55), (0, 20.93, 21.57), 19.9), '廊': ((-18.6, -4.5, 2.4), (3.0, 21, 10.5), 20)}
 
 
-def camera():
-    c = bpy.data.cameras.new('正'); o = bpy.data.objects.new('正', c); bpy.context.scene.collection.objects.link(o); c.sensor_width = 36; c.lens = p.F / p.W * 36; c.clip_end = 300; o.location = p.CAM; o.rotation_euler = (math.pi / 2 + p.PITCH, 0, 0); return o
+def camera(dx=0.0):
+    """和概念图同一个镜头。dx：跟着人往右挪了多少，最多 plan.PAN。"""
+    c = bpy.data.cameras.new('正'); o = bpy.data.objects.new('正', c); bpy.context.scene.collection.objects.link(o); c.sensor_width = 36; c.lens = p.F / p.W * 36; c.clip_end = 300; o.location = p.CAM + [dx, 0, 0]; o.rotation_euler = (math.pi / 2 + p.PITCH, 0, 0); return o
 
 
 def mesh(name, m, mat, smooth=38, dim=1.0):
@@ -60,6 +61,7 @@ def crop(b):
 
 if __name__ == '__main__':
     views, out = sys.argv[1].split(','), sys.argv[2]; X = sys.argv[3:]; num = [int(x) for x in X if x.isdigit()]; w = num[0] if num else 672; spp = num[1] if len(num) > 1 else 12; get = lambda s: next((x[len(s):].split(',') for x in X if x.startswith(s)), None); ma = build(get('只='), '无雾' not in X)
-    if '人' in X: person(ma)
-    b = get('裁='); crop([float(q) for q in b] if b else None)
-    for n in views: v.shot(out if len(views) == 1 else out.replace('.png', f'_{n}.png'), camera() if n == '正' else v.cam(*VIEWS[n]), w, round(w * p.H / p.W), spp)
+    b = get('裁='); crop([float(q) for q in b] if b else None); side = {'正': 0, '左头': -1, '右头': 1}; who = person(ma) if '人' in X else None
+    for n in views:
+        if who: who.location.x = side.get(n, 0) * p.WALK or -2.6
+        v.shot(out if len(views) == 1 else out.replace('.png', f'_{n}.png'), camera(side[n] * p.PAN) if n in side else v.cam(*VIEWS[n]), w, round(w * p.H / p.W), spp)

@@ -20,6 +20,10 @@ _z, _u = F / PPM, (FEET - H / 2) / PPM
 CAM = A(0, -(_z * math.cos(PITCH) + _u * math.sin(PITCH)), _u * math.cos(PITCH) - _z * math.sin(PITCH))
 FWD, UP3 = A(0, math.cos(PITCH), math.sin(PITCH)), A(0, -math.sin(PITCH), math.cos(PITCH))
 
+SCREENS = 1.2                                              # 这间横着多少屏（用户 12-23 定的），竖着还是一屏
+PAN = (SCREENS - 1) * W / PPM / 2                          # 镜头跟着人，左右各最多挪多少米
+WALK = 10.2                                                # 人能走到左右各多远：再过去是两头那道蜡烛
+
 
 def px(p):
     """世界里的点 → 图上的像素。"""

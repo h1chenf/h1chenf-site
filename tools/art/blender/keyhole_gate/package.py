@@ -17,10 +17,25 @@ def sort(P):
     for o in list(bpy.context.scene.collection.objects): into(coll('灯' if o.type == 'LIGHT' else '镜头' if o.type == 'CAMERA' else P[next(n for n in N if o.name.startswith(n + '_'))].group), o)
 
 
+def marks():
+    """人能走到哪、镜头能挪到哪，存成四个空物体：进引擎照它们的位置放边界、限镜头。"""
+    for n, at in (('走到头_左', (-p.WALK, 0, 0)), ('走到头_右', (p.WALK, 0, 0)), ('镜头最左', p.CAM - [p.PAN, 0, 0]), ('镜头最右', p.CAM + [p.PAN, 0, 0])): o = bpy.data.objects.new(n, None); o.empty_display_type = 'ARROWS'; o.location = at; coll('走的范围（不是资产）').objects.link(o)
+
+
+def follow(who, sec=4.65, fps=30):
+    """跟着人走的镜头：时间轴从头拖到尾，人从左头跑到右头，镜头按比例从最左挪到最右。"""
+    c = scene.camera(); c.name = c.data.name = '镜头_跟人走'; s = bpy.context.scene; s.render.fps = fps; s.frame_start, s.frame_end = 1, int(sec * fps) + 1
+    for o, x in ((c, p.PAN), (who, p.WALK)):
+        for f, q in ((s.frame_start, -1), (s.frame_end, 1)): o.location.x = q * x; o.keyframe_insert('location', index=0, frame=f)
+        act = o.animation_data.action; [setattr(k_, 'interpolation', 'LINEAR') for f in (act.fcurves if hasattr(act, 'fcurves') else act.layers[0].strips[0].channelbags[0].fcurves) for k_ in f.keyframe_points]
+    s.frame_set((s.frame_start + s.frame_end) // 2)
+
+
 def blend(path):
     ma = scene.build(); s = bpy.context.scene; cam = scene.camera(); cam.name = cam.data.name = '镜头_正'
     for n, a in scene.VIEWS.items(): o = v.cam(*a); o.name = o.data.name = '镜头_' + n
-    sort(pickle.load(open(tone.OUT, 'rb'))); o = scene.person(ma); o.name = o.data.name = '主角_比大小'; c = coll('比大小（不是资产）'); into(c, o); c.hide_render = True; bpy.context.view_layer.layer_collection.children[c.name].hide_viewport = True
+    for n, q in (('左头', -1), ('右头', 1)): o = scene.camera(q * p.PAN); o.name = o.data.name = '镜头_' + n
+    o = scene.person(ma); o.name = o.data.name = '主角_比大小'; bpy.context.scene.collection.objects.unlink(o); follow(o); sort(pickle.load(open(tone.OUT, 'rb'))); marks(); c = coll('比大小（不是资产）'); into(c, o); c.hide_render = True; bpy.context.view_layer.layer_collection.children[c.name].hide_viewport = True
     s.camera = cam; s.render.resolution_x, s.render.resolution_y = p.W, p.H; s.cycles.samples = 64; s.unit_settings.system = 'METRIC'; bpy.data.orphans_purge(do_recursive=True); bpy.ops.wm.save_as_mainfile(filepath=path, compress=True)
 
 
@@ -38,7 +53,7 @@ def thin(me):
 
 def glb(path):
     """石纹和霜花出不去，用只有底色乘顶点色的材质，名字不变。一片片的光和雾不带，进引擎再打。"""
-    v.reset(); P = {n: q for n, q in pickle.load(open(tone.OUT, 'rb')).items() if q.group != '光'}; scene.place(P, paint.materials(plain=True)); n = np.array([thin(me) for me in list(bpy.data.meshes)]).sum(0); print('三角面（重复的件只算一份）', *n, flush=True)
+    v.reset(); P = {n: q for n, q in pickle.load(open(tone.OUT, 'rb')).items() if q.group != '光'}; scene.place(P, paint.materials(plain=True)); marks(); n = np.array([thin(me) for me in list(bpy.data.meshes)]).sum(0); print('三角面（重复的件只算一份）', *n, flush=True)
     for me in bpy.data.meshes:
         a = me.color_attributes.get('tone')
         if a: me.color_attributes.active_color = a; me.color_attributes.render_color_index = me.color_attributes.active_color_index

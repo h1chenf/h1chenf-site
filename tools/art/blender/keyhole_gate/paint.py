@@ -134,9 +134,8 @@ def lights(e=1.12, fires=()):
         for i, yy in enumerate((3.4, 10.2, 14.6, 21)): area(f'廊窗光_{n}{i + 1}', (q * (p.XA - .7), yy, 10.5), (q * p.XW, yy - 1.5, 5), 2.2, 8, 30 * e, COLD, 150, False)
     if len(fires):
         from scipy.cluster.vq import kmeans2
-        F = np.asarray(fires, float); C, L = kmeans2(F[:, :3] * [1, .7, 1], 28, minit='++', seed=4)
-        for i in range(len(C)):
-            q = F[L == i]
+        F = np.asarray(fires, float); G = [q[l == i] for q, n in ((F[F[:, 1] > 4.25], 28), (F[F[:, 1] <= 4.25], 6)) if len(q) for l in [kmeans2(q[:, :3] * [1, .7, 1], n, minit='++', seed=4)[1]] for i in range(n)]      # 两头那道蜡烛单独分堆，墙脚的还照原来的分
+        for i, q in enumerate(G):
             if len(q): o = q[:, :3].mean(0) + [0, -.55, .60]; l = bpy.data.lights.new(f'烛光_{i + 1}', 'POINT'); l.energy = 4.2 * e * len(q) ** .8; l.color = FLAME; l.shadow_soft_size = .6; b = bpy.data.objects.new(l.name, l); b.location = o; bpy.context.scene.collection.objects.link(b); b.visible_camera = b.visible_glossy = False
 
 

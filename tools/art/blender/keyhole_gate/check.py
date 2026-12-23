@@ -3,7 +3,7 @@ check.py                    查形状：打斗范围里有没有东西、有没�
 check.py 图.png [另一张...]    查画面：各处多亮、大于 8.8 的占多少、花不花、人走到哪一段背后太暗。概念图也一起量，两边比"""
 import pickle, sys, numpy as np
 import plan as p
-BOX = (9.0, .9, 8.0)                                                                                   # 打斗范围：X 左右各多宽、Y 前后各多宽、多高（米）
+BOX = (p.WALK, .9, 8.0)                                                                                   # 打斗范围：X 左右各多宽、Y 前后各多宽、多高（米）
 AREAS = {'近侧廊': (20, 240, 60, 330), '二侧廊': (195, 330, 215, 420), '近柱亮面': (150, 200, 180, 300), '近柱暗面': (75, 260, 100, 380), '拱底': (95, 80, 130, 160), '高窗': (300, 60, 315, 140), '转角': (360, 120, 400, 300), '蜡烛塔': (420, 300, 500, 480), '门板': (550, 260, 600, 380), '银饰': (560, 440, 610, 490), '圆孔': (645, 170, 700, 230),
          '长缝': (640, 380, 700, 480), '台阶': (560, 560, 640, 660), '台阶正中': (655, 560, 690, 660), '小烛': (230, 590, 255, 650), '墙脚大烛': (70, 560, 110, 650), '地': (100, 700, 560, 760), '地正中': (620, 700, 720, 760)}    # 主镜头 1344×768 上的像素
 CELL = 16                                                                                              # 一格多少像素；格里明度起伏小于 0.35 算安静
@@ -19,8 +19,10 @@ def shape():
             for a in at:
                 V = tone.world(V0, a); b = (abs(V[:, 0]) < BOX[0]) & (abs(V[:, 1]) < BOX[1]) & (V[:, 2] > .03) & (V[:, 2] < BOX[2])
                 if b.any(): hit += 1; print('打斗范围里有东西：', n, x, V[b].min(0).round(2), '到', V[b].max(0).round(2))
-    S = tone.rays(P); X, Z = np.meshgrid(np.linspace(-9.2, 9.2, 93), np.linspace(.1, 2.6, 12)); T = np.stack([X, 0 * X, Z], -1).reshape(-1, 3); D = T - p.CAM; d = np.linalg.norm(D, axis=1); t = S.run(np.broadcast_to(p.CAM, T.shape).astype(np.float32).copy(), (D / d[:, None]).astype(np.float32).copy(), query='DISTANCE')      # 从镜头往人站的地方打射线
-    print('打斗范围里的件数', hit, ' 挡住人的点', int((t < d - .05).sum()), '/', len(T), ' 三角面', round(tri / 1e4), '万')
+    S = tone.rays(P); X, Z = np.meshgrid(np.linspace(-p.WALK - .3, p.WALK + .3, 107), np.linspace(.1, 2.6, 12)); T = np.stack([X, 0 * X, Z], -1).reshape(-1, 3); back = total = 0
+    for dx in (-p.PAN, 0, p.PAN):                                                                              # 镜头停在最左、正中、最右，各往人站的地方打一遍射线，只算画面里看得见的
+        C = p.CAM + [dx, 0, 0]; q = T[np.abs(p.px(T - [dx, 0, 0])[:, 0] - p.W / 2) < p.W / 2]; D = q - C; d = np.linalg.norm(D, axis=1); t = S.run(np.broadcast_to(C, q.shape).astype(np.float32).copy(), (D / d[:, None]).astype(np.float32).copy(), query='DISTANCE'); back += int((t < d - .05).sum()); total += len(q)
+    print('打斗范围里的件数', hit, ' 挡住人的点', back, '/', total, ' 三角面', round(tri / 1e4), '万')
 
 
 def winding(t):

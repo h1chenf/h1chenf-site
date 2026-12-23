@@ -74,9 +74,13 @@ class Vat:
         """(x, y) 这里最上面的面有多高。"""
         i, j = (int(np.clip(round((v - s.lo[a]) / s.h), 0, s.n[a] - 1)) for a, v in ((0, x), (1, y))); c = s.S[:, j, i]; q = np.flatnonzero(c < 0); q = q[-1] if len(q) else 0; return float(s.lo[2] + s.h * (q + (c[q] / (c[q] - c[q + 1]) if q + 1 < len(c) and c[q] < 0 else 0)))
 
+    def foot(s, x, y, z0=0.0):
+        """从 z0 往上数，头一层空着的地方有多高：头顶有蜡檐的时候用，top 会落到檐上去。"""
+        i, j = (int(np.clip(round((v - s.lo[a]) / s.h), 0, s.n[a] - 1)) for a, v in ((0, x), (1, y))); c = s.S[:, j, i]; q = max(int((z0 - s.lo[2]) / s.h) - 1, 0); q += int(np.argmax(c[q:] > 0)); return float(s.lo[2] + s.h * (q - (c[q] / (c[q] - c[q - 1]) if q and c[q - 1] < 0 else 0)))
+
     # ---------- 出网格 ----------
-    def mesh(s, keep=.35, blur=1, hide=True):
-        """蜡的面。藏在石头里头的丢掉；keep：平的地方少用点面，只留几成。"""
+    def mesh(s, keep=.35, blur=1, hide=True, loose=.40):
+        """蜡的面。藏在石头里头的丢掉；keep：平的地方少用点面，只留几成；loose：比这小、又挨不着石头的碎块丢掉。"""
         from scipy.ndimage import convolve1d
         from skimage.measure import marching_cubes
         import fast_simplification as fs
@@ -89,7 +93,7 @@ class Vat:
         from scipy.sparse.csgraph import connected_components
         l = connected_components(coo_matrix((np.ones(2 * len(F)), (np.r_[F[:, 0], F[:, 1]], np.r_[F[:, 1], F[:, 2]])), shape=(len(V),) * 2), directed=False)[1]; i = np.clip(np.round(V).astype(int), 0, np.array(s.R.shape) - 1); m = l.max() + 1; near = np.full(m, 9.); np.minimum.at(near, l, s.R[i[:, 0], i[:, 1], i[:, 2]]); size = np.zeros(m)
         for a in range(3): lo, hi = np.full(m, 1e9), np.full(m, -1e9); np.minimum.at(lo, l, V[:, a]); np.maximum.at(hi, l, V[:, a]); size = np.maximum(size, (hi - lo) * s.h)
-        F = F[~((size < .40) & (near > .05))[l[F[:, 0]]]]                                                              # 挨不着石头的小碎块不要，会悬空
+        F = F[~((size < loose) & (near > .05))[l[F[:, 0]]]]                                                              # 挨不着石头的小碎块不要，会悬空
         u = np.zeros(len(V), bool); u[F] = True; n = np.cumsum(u) - 1; V, F = V[u][:, ::-1] * s.h + s.lo, n[F]
         if keep < 1: V, F = fs.simplify(V.astype(np.float32), F.astype(np.int32), 1 - keep)
         g = np.stack([np.clip(np.round((V[:, i] - s.lo[i]) / s.h).astype(int), 1, s.n[i] - 2) for i in range(3)], 1); T = V[F].mean(1); N = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); j = np.clip(np.round((T - s.lo) / s.h).astype(int), 1, s.n - 2); G = np.stack([D[j[:, 2], j[:, 1], j[:, 0] + 1] - D[j[:, 2], j[:, 1], j[:, 0] - 1], D[j[:, 2], j[:, 1] + 1, j[:, 0]] - D[j[:, 2], j[:, 1] - 1, j[:, 0]], D[j[:, 2] + 1, j[:, 1], j[:, 0]] - D[j[:, 2] - 1, j[:, 1], j[:, 0]]], 1)
