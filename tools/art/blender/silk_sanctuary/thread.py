@@ -2,7 +2,7 @@
 这座殿是一架织机：两边墙前垂着一排经线，牵着她的线像纬线一样从里头穿过去。绷着的线是亮的，断了的垂着、发暗。
 每一股从她身上哪一处出来、往图上哪一点去，是照着图一股股量的（BUNDLES）；手往下那一扇像竖琴，角度均匀地排开。"""
 import math, numpy as np
-import plan as p, kit as k, statue, heap
+import plan as p, kit as k, statue, slope
 from plan import A, Part
 from kit import M, rng, ss, noise1, unit, tube
 SC = statue.SCALE
@@ -33,8 +33,8 @@ def warp(g):
     out = []
     for side, C, n in (('左', A((-9.6, 6.7), (-10.2, 8.0), (-10.9, 11.0), (-11.8, 14.5), (-12.6, 18.0), (-12.9, 21.5)), 50), ('右', A((10.6, 7.0), (10.4, 8.6), (9.9, 11.0), (9.3, 13.6), (8.7, 16.5), (8.0, 19.6), (7.2, 23.0), (6.0, 26.5)), 62)):
         q = k.curve(np.c_[C, 0 * C[:, 0]], 200)[:, :2]; u = np.sort(np.clip(g.beta(1.0, 1.35, n), 0, 1)); hi = lambda y: 27.0 if side == '左' else 14.6 if y > 9.4 else 24.0
-        for i in u: x, y = q[int(i * 199)] + g.normal(0, .16, 2); out.append((x, y, max(0, float(heap.height(A(x), A(y), side)[0])), hi(y)))
-        for x, y, top, w in heap.SPIRES[side]: out.append((x, y, top - .6, hi(y)))
+        for i in u: x, y = q[int(i * 199)] + g.normal(0, .16, 2); out.append((x, y, max(0, float(slope.height(A(x), A(y), side)[0])), hi(y)))
+        for x, y, top, w in slope.SPIRES[side]: out.append((x, y, top - .6, hi(y)))
     return out
 
 
@@ -57,7 +57,7 @@ def parts():
         e = np.linspace(-.5, .5, m); e = e + g.normal(0, .06, m); T = [p.world(x + sg * g.uniform(-3, 16), y + sp * q, Y + g.uniform(-.8, 1.6)) for q in e]; pull(SC * (h - .035 * e + g.normal(0, .006, m)), sg * (1.32 + g.normal(0, .22, m)), T, sag)
         for q in e[::2]: a_ = p.world(x + sg * 14, y + sp * q, Y); b_ = a_ + A(sg * g.uniform(.3, 1.6), g.uniform(-.4, 1.2), g.uniform(-.1, .1)); net.put(line(a_, b_, .01, .008, 4))
     for sg, m in ((-1, 46), (1, 58)):                                                                                    # 手往下：像竖琴，角度从几乎竖直排到斜斜的，落在她四周的地上和布山脚
-        u = np.linspace(0, 1, m); u = u + .30 * np.sin(u * math.tau * 7) / m; th = np.radians(77 - 50 * u); h = 1.22 + .26 * u; z0 = SC * h; x = (z0 - p.STEP_H) / np.tan(th) + 1.5; Y = S[1] + 7.5 - 12.5 * u ** 1.1 + g.normal(0, .5, m); T = np.stack([S[0] + sg * x, Y, 0 * x + p.STEP_H], 1); T[:, 2] = np.where(Y < p.STEP_Y, .02, T[:, 2]); T[:, 2] = np.maximum(T[:, 2], heap.height(T[:, 0], T[:, 1], '左' if sg < 0 else '右')); pull(z0 + g.normal(0, .05, m), sg * (1.35 - .5 * u) + g.normal(0, .06, m), T, .004, (.008, .012))
+        u = np.linspace(0, 1, m); u = u + .30 * np.sin(u * math.tau * 7) / m; th = np.radians(77 - 50 * u); h = 1.22 + .26 * u; z0 = SC * h; x = (z0 - p.STEP_H) / np.tan(th) + 1.5; Y = S[1] + 7.5 - 12.5 * u ** 1.1 + g.normal(0, .5, m); T = np.stack([S[0] + sg * x, Y, 0 * x + p.STEP_H], 1); T[:, 2] = np.where(Y < p.STEP_Y, .02, T[:, 2]); T[:, 2] = np.maximum(T[:, 2], slope.height(T[:, 0], T[:, 1], '左' if sg < 0 else '右')); pull(z0 + g.normal(0, .05, m), sg * (1.35 - .5 * u) + g.normal(0, .06, m), T, .004, (.008, .012))
     m = 40; a = g.uniform(2.15, 4.15, m); pull(SC * g.uniform(1.4, 2.2, m), a, np.stack([S[0] + 12.2 * np.sin(a), S[1] - 11.2 * np.cos(a), g.uniform(8, 14, m)], 1), .012, (.008, .012))                                   # 往后墙
     for side in ('左', '右'):                                                                                            # 经线之间横着绷的短线，织了一半
         B = sorted((w for w in W if (w[0] < 0) == (side == '左')), key=lambda w: w[1])

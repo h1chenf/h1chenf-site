@@ -5,7 +5,7 @@
 用法：cloths.py 某.png      把整个库排成一张图看"""
 import math, os, pickle, sys, multiprocessing as mp, numpy as np
 import plan as p, kit as k, sdfkit as sk
-from plan import A
+from plan import A, Part
 from kit import M, rng, ss, noise1, unit
 FILE = f'{k.WORK}/cloths.pkl'
 wrap = lambda f, D, lo, h: (np.transpose(f(np.stack(np.meshgrid(*[lo[i] + np.arange(int(math.ceil(D[i] / h)) + 1) * h for i in range(3)], indexing='ij'), -1)), (2, 1, 0)).copy(), A(*lo), h)      # 距离函数铺成格子给布碰
@@ -83,6 +83,21 @@ def library():
         with mp.get_context('fork').Pool(4) as q: R = q.map(one, SPEC, chunksize=1)
         tmp = f'{FILE}.{os.getpid()}'; pickle.dump({n: (X, T, c) for n, X, T, c in R}, open(tmp, 'wb')); os.replace(tmp, FILE)
     return {n: M().add(X, T, c) for n, (X, T, c) in pickle.load(open(FILE, 'rb')).items()}
+
+
+def T44(o, rz, s, tilt=0.0):
+    """摆一块：先放大，再绕横轴歪 tilt（负的是下头往外翘），再转到朝 rz。"""
+    c, q = math.cos(rz), math.sin(rz); R = np.array([[c, -q, 0], [q, c, 0], [0, 0, 1.]]); a, b = math.cos(tilt), math.sin(tilt); m = np.eye(4); m[:3, :3] = R @ np.array([[1, 0, 0], [0, a, -b], [0, b, a]]) @ np.diag(np.broadcast_to(s, 3)); m[:3, 3] = o; return m
+
+
+TALL, WIDE = ['高1', '高2', '高3', '高4'], ['幕1', '幕2', '幕3']
+TENT, CURTAIN, ROLL, PILE, STRIP = (['尖1', '尖2', '尖3', '尖4', '尖5', '尖6'], ['帘1', '帘2', '帘3', '帘4', '帘5'], ['卷1', '卷2', '卷3', '卷4'], ['堆1', '堆2', '堆3', '堆4'], ['条1', '条2', '条3'])
+COLORS = ('白绸', '灰绸', '蓝灰绸')
+class Lay:
+    """往下摆：记着哪块碎布、什么颜色、摆在哪。"""
+    def __init__(s, seed): s.at = {}; s.g = rng(seed)
+    def put(s, n, T, col=None): col = col or s.g.choice(COLORS, p=(.66, .27, .07)); s.at.setdefault((n, col), []).append(T)
+    def parts(s, name, group='碎布'): B = library(); return {f'{name}_{n}_{c}': Part(group, [(B[n], c)], at) for (n, c), at in s.at.items()}
 
 
 if __name__ == '__main__':

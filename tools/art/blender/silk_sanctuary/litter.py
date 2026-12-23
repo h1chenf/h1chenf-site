@@ -3,7 +3,9 @@ import math, numpy as np
 import plan as p, kit as k, cloths
 from plan import A, Part, here
 from kit import M, rng, ss, noise1, unit, lathe, tube, grid, box
-from heap import Lay, T44, height, spike
+from slope import height
+from cloths import Lay, T44
+from heap import spike
 
 
 def spool(r, h, seed, full=1.0, cone=0.0, turns=26):

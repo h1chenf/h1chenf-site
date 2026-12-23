@@ -9,7 +9,7 @@ file = lambda n: f'{k.WORK}/{n}.pkl'
 
 def stale(n):
     """自己、尺寸表、或它用到的别的模块改过，就要重做。"""
-    src = open(f'{p.HERE}/{n}.py').read(); dep = [f'{p.HERE}/{m}.py' for m in (*MODULES, 'plan', 'cloths') if m in (n, 'plan') or f'import {m}' in src or f'from {m} ' in src or f', {m}' in src]
+    src = open(f'{p.HERE}/{n}.py').read(); dep = [f'{p.HERE}/{m}.py' for m in (*MODULES, 'plan', 'cloths', 'drape', 'slope', 'figure') if m in (n, 'plan') or f'import {m}' in src or f'from {m} ' in src or f', {m}' in src]
     return not os.path.exists(file(n)) or os.path.getmtime(file(n)) < max(os.path.getmtime(d) for d in dep if os.path.exists(d))
 
 

@@ -1,7 +1,7 @@
 """雕像：身子借裁缝自己的模型（figure.py），长裙是真的布摆出来再当石头用，脚下两层碎布堆成的台。
 尺寸先按真人做（米，朝镜头是 -y，胯在原点正上方），最后放大立到殿里。用法：statue.py 某.png   只看雕像的白模"""
 import math, os, sys, numpy as np
-import plan as p, kit as k, sdfkit as sk, figure
+import plan as p, kit as k, sdfkit as sk, figure, slope
 from plan import A, Part
 from kit import M, rng, ss, noise1, unit, tube, curve
 SCALE = p.TALL / 2.62                          # 真人 → 雕像，放大多少倍
@@ -11,9 +11,8 @@ YAW = math.radians(2.0)
 SIDE = A((.112, 1.80), (.112, 1.75), (.130, 1.68), (.148, 1.60), (.153, 1.48), (.147, 1.34), (.140, 1.19), (.143, 1.04), (.163, .89), (.205, .76), (.265, .63), (.335, .52), (.42, .435), (.51, .378), (.585, .335), (.622, .262), (.66, .222), (.74, .203), (.772, .135), (.81, .085), (1.0, .07), (1.4, .07))
 MID = lambda z: -.046 * ss(1.35, 1.78, z)     # 身子的中线往前挺多少
 def terrace(r):
-    """脚下布台的面（真人尺寸）：离中轴 r 处多高。台子的样子在 heap.py，这里只跟着它走。"""
-    import heap
-    return (p.STEP_H + np.interp(5.05 - np.asarray(r, float) * SCALE, *heap.DAIS.T)) / SCALE + .012
+    """脚下布台的面（真人尺寸）：离中轴 r 处多高。台子的样子在 slope.py，这里只跟着它走。"""
+    return (p.STEP_H + np.interp(5.05 - np.asarray(r, float) * SCALE, *slope.DAIS.T)) / SCALE + .012
 
 
 def side(n=240):
@@ -44,7 +43,7 @@ class Gown:
 def gown():
     """长裙：腰下打着细褶垂下来，过膝才散开，拖到脚下两层布台上；胯上外头三层撕过的，长短不齐。"""
     d = Gown(); m = M(); f3 = (1.75, 1.6, 1.5); r, z = prof(np.linspace(0, 1.50, 70)); a = np.linspace(-math.pi, math.pi, 145); w = 1 + .055 * np.sin(31 * a + 1.5 * noise1(a * 5, 3)); q = (r + .012)[:, None] * w; q[:, -1] = q[:, 0]; m.put(k.grid(np.stack([q * np.sin(a), MID(z)[:, None] - q * flat(z)[:, None] * np.cos(a), np.repeat(z[:, None], len(a), 1)], -1), .74))      # 最里头一层衬裙：裙片错开的缝里露出来的是它
-    d.panel(-94, 96, [(0, 1.46), (.2, 1.66), (.42, 1.54), (.68, 1.74), (1, 1.48)], folds=17, seed=1, fine=.55); d.panel(50, 198, [(0, 1.50), (.3, 1.70), (.6, 1.56), (1, 1.52)], folds=12, seed=2, fine=.55); d.panel(162, 312, [(0, 1.52), (.35, 1.62), (.65, 1.76), (1, 1.50)], folds=12, seed=3, fine=.55)
+    d.panel(-94, 96, [(0, 1.42), (.2, 1.55), (.42, 1.46), (.68, 1.58), (1, 1.43)], folds=17, seed=1, fine=.55); d.panel(50, 198, [(0, 1.44), (.3, 1.57), (.6, 1.48), (1, 1.45)], folds=12, seed=2, fine=.55); d.panel(162, 312, [(0, 1.45), (.35, 1.53), (.65, 1.58), (1, 1.43)], folds=12, seed=3, fine=.55)
     d.panel(-120, 4, [(0, .72), (.2, 1.16), (.42, .84), (.64, 1.42), (.82, 1.00), (1, .62)], folds=9, off=.022, seed=4, full=f3, top=.03); d.panel(-2, 122, [(0, .54), (.22, .92), (.46, .66), (.72, 1.24), (1, .74)], folds=9, off=.024, seed=5, full=f3, top=.03)
     d.panel(-108, 30, [(0, .30), (.18, .56), (.36, .36), (.6, .70), (.8, .42), (1, .24)], folds=9, off=.044, seed=6, full=f3, top=.03, notch=6); d.panel(22, 118, [(0, .22), (.3, .52), (.6, .30), (.85, .46), (1, .28)], folds=7, off=.044, seed=7, full=f3, top=.03, notch=5)
     for i, (x, T) in enumerate(d.run()): m.add(sk.smooth(x, np.c_[T, T[:, 2]], 7 if i < 3 else 2, .45).astype(float), T)
@@ -65,7 +64,7 @@ def bodice(D):
     y0 = np.where(Z < 1.80, MID(Z), -.046); q = R + lay; return M().put(k.grid(np.stack([q * np.sin(F), y0 - q * np.cos(F), Z], -1)))
 
 
-FACE = os.environ.get('STATUE_FACE', '有')      # 有：照图，闭着眼的脸；无：照提示词，磨平了的一张空脸；碎：脸裂成几片，被线从里头扯开，悬在前面
+FACE = os.environ.get('STATUE_FACE', '碎')      # 有：照图，闭着眼的脸；无：照提示词，磨平了的一张空脸；碎：脸裂成几片，被线从里头扯开，悬在前面
 def face(D, B):
     """换脸。头的坐标：前 f、她的左 s、上 u，原点在脖子根。返回另外要加的 (网格, 材质)。"""
     if FACE == '有': return []
