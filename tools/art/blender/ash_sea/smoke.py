@@ -22,8 +22,8 @@ def splat(P, w, nx, ny, S, sig): g, _, _ = np.histogram2d(P[:, 0], P[:, 1] % nx,
 def wisp(seed):
     nx, ny, S = 128, 512, 4; P, age = flow(seed, nx, ny, 430, 3.0, .0021, 900, 1e9, 1.5, .02); a = splat(P, np.ones(len(P)), nx, ny, S, 1.1) + .55 * splat(P, np.ones(len(P)), nx, ny, S, 5); y, x = np.mgrid[0:ny * S, 0:nx * S] / S; a = a / np.percentile(a[a > .01], 97); a = (1 - np.exp(-1.5 * a)) * ss(ny * .30, ny * .47, y) * ss(ny * .97, ny * .50, y) ** 1.2 * ss(0, nx * .12, x) * ss(nx, nx * .88, x); return a[::-1]
 def veil(seed):
-    """一整段断边都在阴燃：好几缕挨着冒，越往上越搅在一起，散成薄薄一片。占两格宽。"""
-    nx, ny, S = 256, 512, 4; P, age = flow(seed, nx, ny, 430, 3.6, .0019, 1600, 1e9, 2.4, .02, at=((-78, .7), (-49, 1.0), (-17, .8), (22, 1.0), (46, .6), (80, .9))); o = np.ones(len(P)); a = splat(P, o, nx, ny, S, 1.6) + 1.1 * splat(P, o, nx, ny, S, 8); y, x = np.mgrid[0:ny * S, 0:nx * S] / S; a = a / np.percentile(a[a > .01], 97); a = (1 - np.exp(-1.4 * a)) * ss(ny * .38, ny * .56, y) * ss(ny * .96, ny * .42, y) ** 1.1 * ss(0, nx * .10, x) * ss(nx, nx * .90, x); return a[::-1]
+    """一整段断边都在阴燃：好几缕挨着冒，越往上越搅在一起，散成薄薄一片。主要是糊的，丝只留一点点，丝太清楚了衬着黑洞像写字。占两格宽。"""
+    nx, ny, S = 256, 512, 4; P, age = flow(seed, nx, ny, 430, 3.6, .0019, 1600, 1e9, 2.4, .02, at=((-78, .7), (-49, 1.0), (-17, .8), (22, 1.0), (46, .6), (80, .9))); o = np.ones(len(P)); a = .34 * splat(P, o, nx, ny, S, 2.6) + .8 * splat(P, o, nx, ny, S, 9) + 1.0 * splat(P, o, nx, ny, S, 26); y, x = np.mgrid[0:ny * S, 0:nx * S] / S; a = a / np.percentile(a[a > .01], 97); a = (1 - np.exp(-1.2 * a)) * ss(ny * .38, ny * .56, y) * ss(ny * .96, ny * .42, y) ** 1.1 * ss(0, nx * .10, x) * ss(nx, nx * .90, x); return a[::-1]
 def flame(seed):
     nx, ny, S = 96, 192, 4; P, age = flow(seed, nx, ny, 130, 11.0, .016, 2600, 52, 2.2, .05, .02, .9); w = np.clip(1 - age / 52, 0, 1) ** 1.2 * ss(0, 9, age); a = splat(P, w, nx, ny, S, 3.0); y = np.mgrid[0:ny * S, 0:nx * S][0] / S; a = a / np.percentile(a[a > .01], 90); return ((1 - np.exp(-1.9 * a)) ** 1.1 * ss(ny * .045, ny * .10, y) * ss(ny * .98, ny * .55, y))[::-1]
 
