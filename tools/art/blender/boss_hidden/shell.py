@@ -61,7 +61,7 @@ class Patch:
         if small: s.sd = s.sd-(noise.cells(s.u, s.v, ssize, seed+5, warp=.5)[1]*small*k).astype(np.float32)
     # ---------- 出网格 ----------
     def surf(s, extra=None): return s.P0+(s.H if extra is None else s.H+extra)[..., None]*s.N0
-    def build(s, tol=.3, tolin=.55, bstep=.22, maxpts=6000, rim=(.45, (-.15, .75), (-.5, .35)), seed=0, minloop=26., grid=15.):
+    def build(s, tol=.3, tolin=.55, bstep=.22, maxpts=6000, rim=(.45, (-.12, .48), (-.5, .35)), seed=0, minloop=26., grid=15., joint=None):
         """返回 dict(V,N,F,UV,part)：part 0 外面 1 内侧 2 断口。UV：外面/内侧是画布坐标（单位），断口是 (沿边长度, 0..1)。"""
         t, r = s.tpu, np.random.default_rng(seed); P = s.surf().astype(np.float32); sd = cv2.GaussianBlur(s.sd.astype(np.float32), (0, 0), .8); L = []
         sd = sd.copy(); sd[0], sd[-1], sd[:, 0], sd[:, -1] = -1, -1, -1, -1
@@ -101,11 +101,12 @@ class Patch:
         Vo = raster.sample(P, Po[:, 0], Po[:, 1]); NNo = unit(raster.sample(No, Po[:, 0], Po[:, 1])); Vi = raster.sample(Pin, Pi[:, 0], Pi[:, 1]); Nin = -s.normal(Pin, .8); NNi = unit(raster.sample(Nin, Pi[:, 0], Pi[:, 1]))
         # 断口：外沿 → 中间 → 内沿，中间一圈往外鼓或往里缩，露出深色的胎
         g = np.stack([cv2.Sobel(sd, cv2.CV_32F, 1, 0, ksize=5), cv2.Sobel(sd, cv2.CV_32F, 0, 1, ksize=5)], -1); g = cv2.GaussianBlur(g, (0, 0), 1.2*t); gb = unit(raster.sample(g, bp[:, 0], bp[:, 1])); e = 2.; d3 = unit(raster.sample(P, bp[:, 0]-gb[:, 0]*e, bp[:, 1]-gb[:, 1]*e)-raster.sample(P, bp[:, 0]+gb[:, 0]*e, bp[:, 1]+gb[:, 1]*e)); tb = raster.sample(tk, bp[:, 0], bp[:, 1]); nb3 = NNo[:nb]; VR, UR, FR = [], [], []; o0 = 0; nr = 3
+        fr = np.ones(nb) if joint is None else np.clip((joint(Vo[:nb])-1.1)/1.6, 0, 1)      # 1 = 露在外面的断边，0 = 和邻片对缝
         bw = np.ones(nb) if 'clean' not in s.tags else 1-raster.sample(s.tags['clean'], bp[:, 0], bp[:, 1]); vn = []
         for n, o in zip(bn, off):
             ix = np.arange(o, o+n); q = bp[ix]/t; ln = np.r_[0, np.cumsum(np.hypot(*(np.roll(q, -1, 0)-q).T))]; ss = ln[:-1]
             def nz(per, lo, hi): m = max(3, int(ln[-1]/per)); a = r.random(m); u = ss/ln[-1]*m; i = u.astype(int); f = u-i; f = f*f*(3-2*f); return lo+(hi-lo)*(a[i % m]*(1-f)+a[(i+1) % m]*f)
-            o1 = (.65*nz(9., *rim[1])+.35*nz(2.5, *rim[1]))*tb[ix]*bw[ix]+.10*tb[ix]*(1-bw[ix]); o2 = nz(7., *rim[2])*tb[ix]*bw[ix]; A = Vo[ix]; C = Vi[ix]+d3[ix]*o2[:, None]; Vi[ix] = C; M = A*(1-rim[0])+C*rim[0]+d3[ix]*(o1-rim[0]*o2)[:, None]
+            o1 = (.65*nz(9., *rim[1])+.35*nz(2.5, *rim[1]))*tb[ix]*bw[ix]*fr[ix]+(.10*(1-bw[ix])-nz(6., .02, .30)*(1-fr[ix]))*tb[ix]; o2 = nz(7., *rim[2])*tb[ix]*bw[ix]; A = Vo[ix]; C = Vi[ix]+d3[ix]*o2[:, None]; Vi[ix] = C; M = A*(1-rim[0])+C*rim[0]+d3[ix]*(o1-rim[0]*o2)[:, None]
             rows = [A, M, C]; idx = np.arange(n+1) % n; base = o0
             for k, R in enumerate(rows): VR.append(R[idx]); UR.append(np.stack([ln, np.full(n+1, k/2.)], 1))
             a = np.arange(n); 
@@ -126,7 +127,7 @@ class Patch:
             for k in range(nr): a, b = j+k*(n+1), j+k*(n+1)+n; m = nvert[a]+nvert[b]; nvert[a] = nvert[b] = m
             j += nr*(n+1)
         Uo = (Po+.5)/t+s.org; Ui = (Pi+.5)/t+s.org; no, ni = len(Vo), len(Vi); s.bp = bp; s.bn = bn
-        return dict(V=np.vstack([Vo, Vi, VR]).astype(np.float32), N=np.vstack([NNo, NNi, unit(nvert)]).astype(np.float32), UV=np.vstack([Uo, Ui, UR]).astype(np.float32), F=np.vstack([Fo, Fi[:, ::-1]+no, FR+no+ni]).astype(np.int32), part=np.r_[np.zeros(len(Fo)), np.ones(len(Fi)), np.full(len(FR), 2)].astype(np.int8), vpart=np.r_[np.zeros(no), np.ones(ni), np.full(len(VR), 2)].astype(np.int8), broken=np.r_[np.zeros(no+ni), np.concatenate(vn)].astype(np.float32))
+        return dict(V=np.vstack([Vo, Vi, VR]).astype(np.float32), N=np.vstack([NNo, NNi, unit(nvert)]).astype(np.float32), UV=np.vstack([Uo, Ui, UR]).astype(np.float32), F=np.vstack([Fo, Fi[:, ::-1]+no, FR+no+ni]).astype(np.int32), part=np.r_[np.zeros(len(Fo)), np.ones(len(Fi)), np.full(len(FR), 2)].astype(np.int8), vpart=np.r_[np.zeros(no), np.ones(ni), np.full(len(VR), 2)].astype(np.int8), broken=np.r_[np.zeros(no+ni), np.concatenate(vn)].astype(np.float32), edge=Vo[:nb].astype(np.float32))
 
 def inner_point(q):
     T = tr.triangulate(dict(vertices=q, segments=np.stack([np.arange(len(q)), (np.arange(len(q))+1) % len(q)], 1)), 'pQ'); a = T['vertices'][T['triangles']]; ar = np.abs((a[:, 1, 0]-a[:, 0, 0])*(a[:, 2, 1]-a[:, 0, 1])-(a[:, 2, 0]-a[:, 0, 0])*(a[:, 1, 1]-a[:, 0, 1])); return a[ar.argmax()].mean(0)

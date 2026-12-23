@@ -47,7 +47,7 @@ def _():
     p = coat_patch('右胸甲', .72, 1.03, 104, 266, off=lambda s, y: 0.); m = p.poly('front', cat(A((150,100),(330,100),(334,186)), CR1_R, A((150,262)))) & seam_side(p) & NECKO(p); p.cut(m); lift(p, 'front', [(262,150),(284,150),(316,186),(300,204),(278,224),(270,243),(262,212)], .8); bumps(p, .5, 20, 3); return p
 @piece('左胸甲', '长衣')
 def _():
-    p = coat_patch('左胸甲', -.04, .285, 104, 266, off=lambda s, y: 3.*sm(-y, -300, -120)); m = p.poly('front', cat(A((500,262),(500,96),(330,96),(326,160),(328,184)), CR1_L)) & seam_side(p) & NECKO(p); p.cut(m); lift(p, 'front', [(334,166),(350,156),(360,116),(388,120),(396,164),(392,204),(380,240),(340,194)], .8); bumps(p, .5, 20, 4); return p
+    p = coat_patch('左胸甲', -.04, .285, 104, 266, off=lambda s, y: 3.*sm(-y, -300, -120)); m = p.poly('front', cat(A((500,262),(500,96),(356,96)), rev(SASH_IN), CR1_L[CR1_L[:, 0] > 338.6])) & seam_side(p) & NECKO(p); p.cut(m); lift(p, 'front', [(334,166),(350,156),(360,116),(388,120),(396,164),(392,204),(380,240),(340,194)], .8); lift(p, 'side', [(708,150),(716,136),(730,128),(748,130),(744,146),(730,166),(710,172)], 1.2, low=7); bumps(p, .5, 20, 4); return p
 @piece('腹甲', '长衣')
 def _():
     p = coat_patch('腹甲', -.15, .15, 172, 322, off=-4.5, thick=3.6); inR = LIP_R-[9, 0]; inL = LIP_L+[9, 0]; k = LIP_R[:, 1] < 320; q = LIP_L[:, 1] < 320
@@ -59,7 +59,7 @@ def _():
 def _():
     p = coat_patch('左腰甲', -.0, .285, 170, 336, off=lambda s, y: 1.6*sm(-y, -300, -180)); m = p.poly('front', cat(CR1_L[CR1_L[:, 0] > 334], A((500,262),(500,334)), rev(CR2_L), rev(LIP_L[(LIP_L[:, 1] < 254) & (LIP_L[:, 1] > 190)]))) & seam_side(p); p.cut(m); lift(p, 'front', [(338,198),(354,212),(376,240),(384,262),(394,306),(366,276),(346,254)], .8); bumps(p, .5, 20, 6); return p
 def front_skirt(name, right):
-    sg = -1 if right else 1; s0, s1 = (.70, 1.0) if right else (0., .30); p = coat_patch(name, s0, s1, 236, 726, off=lambda s, y: 1.2, thick=4.2); e = 150 if right else 520
+    sg = -1 if right else 1; s0, s1 = (.70, 1.0) if right else (0., .30); p = coat_patch(name, s0, s1, 236, 726, off=lambda s, y: 1.2+form.knee(form.coat(s, y)[..., 0], y), thick=4.2); e = 150 if right else 520
     CR2, LIP, IN, SL, HM = (CR2_R, LIP_R, IN_R, SLIT_R, HEM_R) if right else (CR2_L, LIP_L, IN_L, SLIT_L, HEM_L); yc = IN[-1, 1]; lipy = 250 if right else 254
     fr = p.poly('front', cat(rev(CR2), LIP[LIP[:, 1] > lipy], IN, SL[SL[:, 1] > yc], HM, A((e-60*sg*-1, 700), (e+60*sg, 300)) if False else A((HM[-1, 0]+sg*120, 694), (HM[-1, 0]+sg*120, 300))))
     v = 'side' if not right else 'right'; sh = SHEM_F if not right else SHEM_F+[3., 0]; x, y = p.xy(v); sd = inpoly(x, y, cat(sh, A((900,655),(900,200),(600,200),(600,690)))); m = np.where(np.abs(p.N0[..., 1]) > .62, fr, sd & (p.poly('front', cat(rev(CR2), A((CR2[0, 0], 760)), A((CR2[-1, 0]+sg*150, 760)), A((CR2[-1, 0]+sg*150, CR2[-1, 1])))))) & seam_side(p, shift=0. if not right else 2.); p.cut(m)
@@ -71,7 +71,7 @@ def _(): return front_skirt('右前摆', True)
 @piece('左前摆', '长衣')
 def _(): return front_skirt('左前摆', False)
 def inner_front(name, right):
-    s0, s1 = (.80, 1.0) if right else (0., .19); p = coat_patch(name, s0, s1, 268, 660, off=-4.2, thick=3.6); LIP, IN, SL = (LIP_R, IN_R, SLIT_R) if right else (LIP_L, IN_L, SLIT_L); sg = -1 if right else 1; yc = IN[-1, 1]
+    s0, s1 = (.80, 1.0) if right else (0., .19); p = coat_patch(name, s0, s1, 268, 660, off=lambda s, y: -4.2+4.6*sm(y, 405, 470)+form.knee(form.coat(s, y)[..., 0], y), thick=3.6); LIP, IN, SL = (LIP_R, IN_R, SLIT_R) if right else (LIP_L, IN_L, SLIT_L); sg = -1 if right else 1; yc = IN[-1, 1]
     top = LIP[LIP[:, 1] > 262]; un = top+np.stack([sg*9*(1-sm(top[:, 1], 380, 414 if right else 398)), np.zeros(len(top))], 1); b = BELLY[BELLY[:, 0] < 325] if right else rev(BELLY[BELLY[:, 0] > 323])
     m = p.poly('front', cat(rev(b), un[un[:, 1] > (300 if right else 278)], IN, rev(SL[SL[:, 1] < yc]))); p.cut(m); q = [(284,310),(320,306),(314,335),(297,415),(283,460),(270,510),(256,560),(246,590),(252,520),(254,492),(246,470),(256,410)] if right else [(330,304),(342,288),(352,300),(366,352),(380,396),(374,416),(386,466),(400,520),(416,580),(412,606),(388,535),(376,485),(350,395),(344,356)]; lift(p, 'front', q, .9, low=11); bumps(p, .4, 18, 9+right); return p
 @piece('右内襟', '长衣')
@@ -112,9 +112,9 @@ def _():
 def _():
     p = Patch('面罩', form.mask(), 6., 3.4); p.cut(p.poly('front', MASK_O)); lift(p, 'front', MASK_O, .5, low=8); return p
 def hood_h(name, left):
-    rim = [(-49, 36 if not left else 45), (-46, 42 if not left else 50), (-42, 55), (-37, 64), (-33, 80), (-31, 96), (-31, 114), (-32, 126)] if not left else [(-49.5, 45), (-47, 51), (-42, 57), (-37, 64), (-33, 80), (-31, 96), (-31, 114), (-32, 126)]
+    rim = [(-49, 38), (-46.5, 45), (-42, 56), (-37, 65), (-33, 80), (-31, 96), (-31, 114), (-32, 126)] if not left else [(-50, 50), (-47.5, 54.5), (-42, 60), (-37, 66), (-33, 80), (-31, 96), (-31, 114), (-32, 126)]
     neck = [(-32, 126), (-20, 124), (-6, 119), (8, 111), (20, 106), (30, 104), (41, 104)]; p = Patch(name, form.hood_half(left, rim, neck), 6., 4.6, it=30, smooth=.9); v = 'side' if left else 'right'; x, y = p.xy(v); m = inpoly(x, y, cat(NECK_S, A((830,60),(830,0),(690,0),(690,128))))
-    R = RIM_L if left else RIM_R; fx, fy = p.xy('front'); side = A((322.5,150),(322.5,R[0, 1])); op = inpoly(fx, fy, cat(R, A((R[-1, 0], 160)), A((322.5, 160)))) & (p.P0[..., 1] < -12); m &= ~op & ((p.P0[..., 0] > 0) == left); p.cut(m); p.t += 1.6*np.exp(-np.maximum(p.sd, 0)/3)*(p.P0[..., 1] < -14)
+    R = RIM_L if left else RIM_R; fx, fy = p.xy('front'); side = A((322.5,150),(322.5,R[0, 1])); op = inpoly(fx, fy, cat(R, A((R[-1, 0], 160)), A((322.5, 160)))) & (p.P0[..., 1] < -12); m &= ~op & ((p.P0[..., 0] > 0) == left); from scipy import ndimage as ndi; m = ndi.binary_closing(m, np.ones((3, 3)), iterations=9) & p.ok; p.cut(m); p.t += 1.6*np.exp(-np.maximum(p.sd, 0)/3)*(p.P0[..., 1] < -14)
     if left: lift(p, 'side', [(726,42),(750,24),(776,34),(785,50),(787,72),(792,92),(772,99),(752,113),(738,116),(738,90),(733,68)], .8, low=10)
     else: lift(p, 'back', [(1222,24),(1246,38),(1254,60),(1258,80),(1264,97),(1222,94)], .8, low=10, face=(.5, .8))
     bumps(p, .35, 14, 51+left); return p
@@ -124,11 +124,11 @@ def _(): return hood_h('兜帽左', True)
 def _(): return hood_h('兜帽右', False)
 @piece('围领', '领披')
 def _():
-    p = Patch('围领', form.collar(), 6., 4.4, it=30); p.cut(p.ok & (p.P0[..., 1] < 9.5+2*np.sin(p.v*.9))); p.sd = np.minimum(sdist(p.ok, p.tpu)-1.2, p.sd); lift(p, 'front', [(294,118),(306,130),(324,133),(342,130),(356,120),(364,124),(350,134),(338,148),(324,148),(306,138),(292,122)], 1.1, low=8); bumps(p, .5, 14, 61); return p
+    p = Patch('围领', form.collar(), 6., 4.4, it=30); p.cut(p.ok & (p.P0[..., 1] < -12+2*np.sin(p.v*.9))); p.sd = np.minimum(sdist(p.ok, p.tpu)-1.2, p.sd); lift(p, 'front', [(294,118),(306,130),(324,133),(342,130),(356,120),(364,124),(350,134),(338,148),(324,148),(306,138),(292,122)], 1.1, low=8); bumps(p, .5, 14, 61); return p
 @piece('兜帽后垂', '领披')
 def _():
-    p = Patch('兜帽后垂', form.coat_grid(.08, .80, 93, 214, off=form.mant, nj=96, dy=3.5), 6., 4.4, it=40, smooth=.9); sx, sy = p.xy('side'); X, Y = p.P0[..., 0], p.P0[..., 1]; bx, by = p.xy('back'); fx, fy = p.xy('front'); f = p.N0[..., 1]
-    bk = p.poly('back', MANT_B); sd = inpoly(sx, sy, MANT_S); fr = p.poly('front', MANT_F); m = np.where(X < 0, bk & (Y > 9.5+1.6*np.sin(p.v*.8)), np.where(Y > 38, bk, np.where(Y > -10, sd, fr))); m &= (sy > np.interp(sx, NECK_S[:, 0], NECK_S[:, 1])-5.); p.cut(m)
+    p = Patch('兜帽后垂', form.mantle_grid(.045, .80), 6., 4.4, it=40, smooth=.9); sx, sy = p.xy('side'); X, Y = p.P0[..., 0], p.P0[..., 1]; bx, by = p.xy('back'); fx, fy = p.xy('front'); f = p.N0[..., 1]
+    bk = p.poly('back', MANT_B); sd = inpoly(sx, sy, MANT_S); fr = p.poly('front', MANT_F); m = np.where(X < 0, bk & (Y > 9.5+1.6*np.sin(p.v*.8)), np.where(Y > 38, bk, np.where(Y > -10, sd, fr))); m &= ((sy > form.neck_y(Y)) | (Y < -9)) & ~(p.poly('front', COL_IN) & (Y < 6)); p.cut(m)
     w = lift(p, 'back', [(1160,121),(1174,115),(1200,106),(1240,106),(1282,116),(1266,150),(1246,180),(1221,206),(1196,186),(1187,166),(1168,134)], 1.35, low=10, face=(.35, .65))
     # 右半边迎着光，明暗里看不出褶，照左半边镜过去补
     from scipy import ndimage as ndi
@@ -150,7 +150,7 @@ def _():
 def _():
     p = Patch('右护肩下片', form.arm_grid(True, .5+.03, 1.0+.02, 150, 210, off=lambda a, y: 4.6+.03*(y-170)), 6., 4.2, it=30); m = np.where(p.P0[..., 1] < 17, p.poly('front', PLOW_F), p.poly('back', PLOW_B)) & (p.P0[..., 0] < -72); p.cut(m); p.chip(0, 9, .9, 3.5, 7); bumps(p, .6, 14, 82); return p
 def cap_l(name, front):
-    a0, a1 = (-.08, .30) if front else (.18, .60); p = Patch(name, form.arm_grid(False, a0, a1, 127, 200, off=.6, dy=3.), 6., 4.6, it=40, smooth=.8); sx, sy = p.xy('side'); mid = np.interp(sy, CAP_M[:, 1], CAP_M[:, 0]); lo = sy < np.interp(sx, CAP_S[:, 0], CAP_S[:, 1]); n = p.N0
+    a0, a1 = (-.08, .30) if front else (.18, .60); p = Patch(name, form.arm_grid(False, a0, a1, 126.22, 200, off=.6, dy=3.), 6., 4.6, it=40, smooth=.8); sx, sy = p.xy('side'); mid = np.interp(sy, CAP_M[:, 1], CAP_M[:, 0]); lo = sy < np.interp(sx, CAP_S[:, 0], CAP_S[:, 1]); n = p.N0
     if front: m = (sx < mid) & np.where(n[..., 0] > .6, lo, p.poly('front', CAP_F))
     else: bx, by = p.xy('back'); m = (sx > mid) & np.where(n[..., 0] > .6, lo, by < np.interp(bx, CAP_B[:, 0], CAP_B[:, 1])) & (p.P0[..., 0] > 58)
     p.cut(m); q = [(750,158),(756,142),(766,133),(771,131),(771,186),(760,186),(756,174)] if front else [(773,131),(790,131),(801,140),(805,152),(804,170),(800,180),(784,184),(773,187)]; lift(p, 'side', q, .9, low=9); bumps(p, .4, 12, 83+front); return p
@@ -176,7 +176,7 @@ def wrap(name, G, n, thick=3., tpu=6., amp=1., slope=.15, seed=0, geo=.9, cut=No
     p = Patch(name, G, tpu, thick, it=16); H, I, E = wraps.strands(p.u, p.v, tpu, n, slope=slope, seed=seed, **kw); H = (H-np.percentile(H, 40))*amp; lo = cv2.GaussianBlur(H.astype(np.float32), (0, 0), geo*tpu); p.H += lo; p.D += (H-lo).astype(np.float32); p.tags['strand'] = I; p.tags['spos'] = E; m = p.ok if cut is None else p.ok & cut(p); p.cut(m); p.sd = np.minimum(p.sd, sdist(p.ok, tpu)-1.); p.chip(0, 9, .9, 2.6, seed); p.kind = 'wrap'; return p
 @piece('左上臂缠壳', '左臂')
 def _():
-    c = lambda p: (p.xy('side')[1] < np.interp(p.xy('side')[0], UPW_LB[:, 0], UPW_LB[:, 1])) & (738-p.P0[..., 2] > 158); return wrap('左上臂缠壳', form.arm_grid(False, -.243, .743, 154, 272, off=-6.), 74, slope=-.10, dslope=.10, seed=101, wid=(1.3, 2.8), cut=c)
+    c = lambda p: (p.xy('side')[1] < np.interp(p.xy('side')[0], UPW_LB[:, 0], UPW_LB[:, 1])) & (738-p.P0[..., 2] > 158); return wrap('左上臂缠壳', form.arm_grid(False, -.243, .743, 154, 284, off=lambda a, y: -4.6-1.2*sm(y, 246, 262)), 82, slope=-.10, dslope=.10, seed=101, wid=(1.3, 2.8), cut=c)
 def plate_l(name, y0, y1, off, cut, seed, q=None, chip=.6, amp=1., thick=3.8, hemw=0.):
     p = Patch(name, form.arm_grid(False, -.243, .743, y0, y1, off=off, dy=3.), 6., thick, it=30); p.cut(p.ok & cut(p)); p.sd = np.minimum(p.sd, sdist(p.ok, p.tpu)-1.); p.chip(0, 9, chip, 3., seed); 
     if q is not None: lift(p, 'side', q, amp, low=8)
@@ -214,9 +214,22 @@ def _(): return calf('左小腿缠壳', False)
 def _():
     c = lambda p: p.ok; return wrap('颈缠带', form.tube(form.NECK, -.49, .495, 74, 133, dy=3.), 46, thick=2., slope=.0, dslope=.06, seed=111, wid=(1.1, 2.4), curve=lambda U: 7.5*np.cos(U/(U[-1]-U[0])*2*np.pi)-4., cut=c)
 
-def make(name, tol=.32, force=False):
+TOL = {'兜帽左': .2, '兜帽右': .2, '面罩': .2, '围领': .24}
+def joints(name):
+    """到别的片边沿的距离：上一轮造好的片都在，就知道哪段边是对缝、哪段是露着的断边。"""
+    from scipy.spatial import cKDTree
+    import glob
+    E = []
+    for f in glob.glob(OUT+'*.pkl'):
+        n = os.path.basename(f)[:-4]
+        if n == name or n not in REG: continue
+        try: E.append(pickle.load(open(f, 'rb'))['mesh']['edge'])
+        except Exception: pass
+    if not E: return None
+    T = cKDTree(np.vstack(E)); return lambda P: T.query(P)[0]
+def make(name, tol=None, force=False):
     fn = OUT+name+'.pkl'
-    t = time.time(); r = REG[name]; p = r['f'](); p.sd = p.sd-INSET; M = p.build(tol=tol, seed=abs(hash(name)) % 997 if False else sum(map(ord, name)) % 997); d = dict(name=name, group=r['group'], mesh=M, tpu=p.tpu, org=p.org, P0=p.P0.astype(np.float32), N0=p.N0.astype(np.float16), H=p.H, sd=p.sd, t=p.t.astype(np.float16), ok=p.ok, D=p.D, tags={k: v for k, v in p.tags.items()}, kind=getattr(p, 'kind', 'shell')); pickle.dump(d, open(fn, 'wb'), 4); print(f"{name}  {p.w}x{p.h}  拉伸{p.st}  面{len(M['F'])}（外{(M['part']==0).sum()} 内{(M['part']==1).sum()} 断口{(M['part']==2).sum()}） {time.time()-t:.1f}s", flush=True); return d
+    t = time.time(); r = REG[name]; p = r['f'](); wr = getattr(p, 'kind', '') == 'wrap'; tol = tol or TOL.get(name, .46 if wr else .32); p.sd = p.sd-INSET; M = p.build(joint=joints(name), tol=tol, tolin=1.1 if wr else .6, grid=15. if not wr else 12., seed=abs(hash(name)) % 997 if False else sum(map(ord, name)) % 997); d = dict(name=name, group=r['group'], mesh=M, tpu=p.tpu, org=p.org, P0=p.P0.astype(np.float32), N0=p.N0.astype(np.float16), H=p.H, sd=p.sd, t=p.t.astype(np.float16), ok=p.ok, D=p.D, tags={k: v for k, v in p.tags.items()}, kind=getattr(p, 'kind', 'shell')); pickle.dump(d, open(fn, 'wb'), 4); print(f"{name}  {p.w}x{p.h}  拉伸{p.st}  面{len(M['F'])}（外{(M['part']==0).sum()} 内{(M['part']==1).sum()} 断口{(M['part']==2).sum()}） {time.time()-t:.1f}s", flush=True); return d
 def safe(n):
     try: make(n)
     except Exception as e: import traceback; print('!!', n, traceback.format_exc()[-900:], flush=True)

@@ -14,7 +14,7 @@ def project(P, view):
     if view == 'front': return X+FX, ZY-Z, Y
     if view == 'back': return BX-X, ZY-Z, -Y
     if view == 'side': return Y+SX, ZY-Z, -X
-    if view == 'right': return -Y+SX, ZY-Z, X          # 图上没有的右侧面，把左侧面镜过来用
+    if view == 'right': return Y+SX, ZY-Z, X           # 图上没有右侧面：镜过来用左侧图，同一个 Y 取同一个像素
     raise KeyError(view)
 def viewdir(view):
     """从表面指向看的人。"""

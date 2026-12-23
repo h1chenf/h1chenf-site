@@ -84,6 +84,8 @@ def _val3(P, fx, fy, fz, s, O):
             O[a, b] = r*2-1
 def fbm3(P, size, seed=0, octv=3, gain=.5, asp=1.):
     """按空间位置取的噪声：相邻两片在接缝处取到同一个值，拼起来没有台阶。asp：竖向拉长。"""
-    P = np.ascontiguousarray(P, np.float32); O = np.empty(P.shape[:2], np.float32); r = np.zeros_like(O); a = 1.; tot = 0.; f = 1./size
+    P = np.ascontiguousarray(P, np.float32)
+    if P.ndim == 2: return fbm3(P[:, None], size, seed, octv, gain, asp)[:, 0]
+    O = np.empty(P.shape[:2], np.float32); r = np.zeros_like(O); a = 1.; tot = 0.; f = 1./size
     for o in range(octv): _val3(P+np.float32(37.7*o+500), f, f, f/asp, seed*31+o, O); r += O*np.float32(a); tot += a*a; a *= gain; f *= 2.03
     return r/np.float32(np.sqrt(tot)*.55)
