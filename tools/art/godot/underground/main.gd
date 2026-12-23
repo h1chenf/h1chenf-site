@@ -144,25 +144,27 @@ func _shoot(path: String) -> void:
 		shot.save_png(path)
 
 
-func _stand(at: Vector3, ahead: Vector3, up: Vector3, l: float) -> void:
+func _stand(at: Vector3, ahead: Vector3, up: Vector3, l: float, shift := Vector2.ZERO) -> void:
 	lens = l
 	cam.look_at_from_position(at, at + ahead, up)
 	cam.size = cam.near / lens
-	cam.frustum_offset = Vector2.ZERO
+	cam.frustum_offset = shift * cam.near / lens
 	stage.reflect_from(cam, lens, aspect)
 
 
 ## 用户那张图的镜头
 func _picture(name: String) -> void:
 	var c: Dictionary = stage.info["cams"][name]
-	_stand(_v(c["at"]), _v(c["ahead"]), -_v(c["down"]), c["lens"])
-	if c.has("shift"):
-		cam.frustum_offset = Vector2(c["shift"][0], c["shift"][1]) * cam.near / lens
-		stage.reflect_from(cam, lens, aspect)
+	_stand(_v(c["at"]), _v(c["ahead"]), -_v(c["down"]), c["lens"], _shift(c))
 	_mood(0.0)
 	stage.set_all("cut", Vector4.ZERO)
 	if hero:
 		_place()
+
+
+## 画面整个往上下左右挪多少（÷ 画面宽）：平着看、竖线不歪的镜头用
+func _shift(c: Dictionary) -> Vector2:
+	return Vector2(c["shift"][0], c["shift"][1]) if c.has("shift") else Vector2.ZERO
 
 
 # ---------------- 沿路走 ----------------
@@ -231,7 +233,7 @@ func _follow(dir: float) -> void:
 		to = q * Vector3.FORWARD
 		up = q * Vector3.UP
 		l = lerpf(c["lens"], l, k)
-	_stand(at, to, up, l)
+	_stand(at, to, up, l, _shift(way))
 	_mood(k)
 	if way.has("cut"):            # 崖挡在人前头就剖开
 		var x := clampf(went / float(way["step"]), 0.0, eye.size() - 1.001)
@@ -248,11 +250,25 @@ func _follow(dir: float) -> void:
 ## 人和脚下的影子放到路上，人总侧着身朝镜头
 func _place() -> void:
 	hero.position = _on(foot, went)
+	if way.has("wet"):
+		_ripple()
 	hero.rotation = Vector3(0, atan2(cam.position.x - hero.position.x, cam.position.z - hero.position.z), 0)
 	(hero.material_override as ShaderMaterial).set_shader_parameter("cell", float(int(went / 2.6 * 18.0) % 18))
 	var ahead := (_on(foot, went + 0.6) - _on(foot, went - 0.6)).normalized()
 	var side := ahead.cross(Vector3.UP).normalized()
 	shade.transform = Transform3D(Basis(ahead, side.cross(ahead), side), hero.position + Vector3(0, 0.05, 0))
+
+
+## 踩在水里：最近六步，一步一圈
+func _ripple() -> void:
+	var drops: Array[Vector4] = []
+	var last := floorf(went / 1.3)
+	for i in 6:
+		var u := (last - i) * 1.3
+		var at := _on(foot, maxf(u, 0.0))
+		drops.append(Vector4(at.x, at.z, (went - u) / PACE, 1.0 if u > 0.0 and at.y < float(way["wet"]) else 0.0))
+	stage.lake.set_shader_parameter("drops", drops)
+	shade.visible = hero.visible and hero.position.y > float(way["wet"])
 
 
 func _hint(text: String) -> void:

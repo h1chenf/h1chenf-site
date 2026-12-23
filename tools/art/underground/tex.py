@@ -45,11 +45,17 @@ def water():
 def marble():
     """白针的石头：顺着竖向的浅灰纹，几条细脉。A 是脉。"""
     v = lambda q, w, a: np.clip(1 - np.abs(q) / w, 0, 1) ** 1.6 * a; a, b, c = wave(101, 2.4, 1, 60, (1, 2.2)), wave(102, 2.2, 2, 90, (1, 2.6)), wave(103, 2.0, 3, 160, (1, 1.8)); m = ss(-.4, 1.0, wave(104, 2.6, 1, 12)); line = np.clip(v(a, .045, .8) + v(b, .035, .55) * m + v(c, .05, .30), 0, 1); tone = .52 + .06 * wave(105, 2.4, 1, 40, (1, 2.5)) + .035 * wave(106, 1.3, 20, 400) + .03 * b; return pack(.004 * a + .0012 * wave(107, 1.6, 20, 400) - .002 * line, 3.0, tone, line)
+def husk():
+    """空壳：象牙白，细细的生长纹，一点旧渍。一铺 1.7 米。"""
+    a = wave(111, 2.4, 2, 60, (1, 1.6)); b = wave(112, 1.4, 40, 500); c, *_ = cells(113, 6, 2.4); line = .55 * edge(c, .022) ** 2 * ss(.4, 1.4, wave(114, 2, 2, 20)); h = .0030 * a + .0006 * b - .0012 * line; tone = .56 + .07 * a + .035 * b - .10 * np.clip(wave(115, 2.6, 1, 14) - .7, 0, 2); return pack(h, 1.7, tone, line)
+def net():
+    """水面上连成网的白沫：大小不一的碎块的边，粗细不匀，有的地方断开。一铺 5 米。"""
+    a, *_ = cells(121, 5, .28); b, *_ = cells(122, 11, .30); t = wave(123, 2.6, 1, 14); e = edge(a, .060) ** 1.2 * ss(-1.5, .3, t) + .75 * edge(b, .060) ** 1.4 * ss(.2, 1.2, wave(124, 2.6, 1, 14)); return np.clip(e * (.78 + .22 * wave(125, 1.8, 6, 120)), 0, 1)
 def mist(): h = wave(91, 2.7, 1, 90) + .25 * wave(92, 2.0, 6, 200); return np.clip(h * .17 + .45, 0, 1)
 
 
 if __name__ == '__main__':
     out = sys.argv[1]; os.makedirs(out, exist_ok=True); t = time.time()
-    for n, f in dict(岩=rock, 砌石=masonry, 蜡=wax, 针=marble, 水=water, 雾=mist).items():
+    for n, f in dict(岩=rock, 砌石=masonry, 蜡=wax, 针=marble, 壳=husk, 沫网=net, 水=water, 雾=mist).items():
         if len(sys.argv) > 2 and n not in sys.argv[2].split(','): continue
         a = (f() * 255 + .5).astype(np.uint8); Image.fromarray(a).save(f'{out}/纹_{n}.png'); print(n, a.shape, round(time.time() - t, 1), 's')

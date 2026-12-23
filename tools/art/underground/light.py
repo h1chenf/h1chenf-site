@@ -43,7 +43,7 @@ def ball(n):
 _S = {}
 def _point(j):
     """一盏灯照到各点：带影子，灯有一点大小，影子边是虚的。"""
-    P, N, S = _S['P'], _S['N'], _S['scene']; at, col, size, reach = _S['lamps'][j]; d = at - P; r2 = (d * d).sum(1); s = np.nonzero((r2 < reach * reach) & ((N * d).sum(1) > 0))[0]
+    P, N, S = _S['P'], _S['N'], _S['scene']; at, col, size, reach = _S['lamps'][j]; d = at - P; r2 = (d * d).sum(1); s = np.nonzero((r2 < reach * reach) & ((N * d).sum(1) > 0) & ~_S['off'])[0]
     if not len(s): return j, s, None, None
     r = np.sqrt(r2[s]); fall = (1 - (r / reach) ** 4) ** 2 / (r2[s] + size * size * 2); g = np.random.default_rng(j); v = np.zeros(len(s)); O = (P[s] + N[s] * .025).astype(np.float32)
     for q in np.vstack([np.zeros(3), unit(g.normal(0, 1, (4, 3)))]) * size: t = at + q - O; l = np.linalg.norm(t, axis=1); h = S.run(O, (t / l[:, None]).astype(np.float32), dists=(l - .02).astype(np.float32), query='OCCLUDED'); v += h < 0
@@ -56,14 +56,14 @@ def _dirs(job):
     return a, m, open_
 
 
-def bake(parts, lamps, sky, albedo, n=220, glow=None, block=None, log=True):
-    """parts：{名字: (点, 面, 深浅, 朝向)}；lamps：[(位置, 颜色×强度, 多大, 照多远)]；sky(方向) → 颜色；albedo：{名字: 底色}；glow：{名字: 自己发多少光}，会照到别处；block：哪些东西不挡光。
+def bake(parts, lamps, sky, albedo, n=220, glow=None, block=None, off=(), log=True):
+    """parts：{名字: (点, 面, 深浅, 朝向)}；lamps：[(位置, 颜色×强度, 多大, 照多远)]；sky(方向) → 颜色；albedo：{名字: 底色}；glow：{名字: 自己发多少光}，会照到别处；block：哪些东西不挡光；off：哪些东西不吃灯，只吃天光（空壳、蜡：灯在它们肚子里，亮不亮另外算）。
     返回 {名字: (光, 光从哪边来 × 有多集中, 多敞亮)}。"""
     from embreex import rtcore_scene as rs
     from embreex.mesh_construction import TriangleMesh
     t = time.time(); names = [x for x in parts if len(parts[x][1])]; solid = [x for x in names if not (block and x.startswith(tuple(block)))]; S = rs.EmbreeScene(); [TriangleMesh(S, parts[x][0][parts[x][1]].astype(np.float32)) for x in solid]; P = np.vstack([parts[x][0] for x in names]); N = np.vstack([parts[x][3] for x in names]); st = np.r_[0, np.cumsum([len(parts[x][0]) for x in names])]; one = parts[solid[0]]; q = one[0][one[1][0]]
     h = S.run(np.array([q.mean(0) + unit(np.cross(q[1] - q[0], q[2] - q[0])) * .001], np.float32), -unit(np.cross(q[1] - q[0], q[2] - q[0]))[None].astype(np.float32), output=1); sign = 1.0 if float(h['Ng'][0] @ unit(np.cross(q[1] - q[0], q[2] - q[0]))) > 0 else -1.0          # 引擎给的朝向是正是反
-    _S.update(P=P, N=N, scene=S, lamps=[(np.asarray(a, float), np.asarray(c, float), float(z), float(r)) for a, c, z, r in lamps], sign=sign); E = np.zeros((len(P), 3), np.float32); M = np.zeros((len(P), 3), np.float32); lum = np.array([.2126, .7152, .0722], np.float32)
+    _S.update(off=np.concatenate([np.full(len(parts[x][0]), x.startswith(tuple(off)) if off else False) for x in names]), P=P, N=N, scene=S, lamps=[(np.asarray(a, float), np.asarray(c, float), float(z), float(r)) for a, c, z, r in lamps], sign=sign); E = np.zeros((len(P), 3), np.float32); M = np.zeros((len(P), 3), np.float32); lum = np.array([.2126, .7152, .0722], np.float32)
     with mp.get_context('fork').Pool(4) as pool:
         for j, s, c, _ in pool.imap_unordered(_point, range(len(lamps)), 1):
             if c is None: continue

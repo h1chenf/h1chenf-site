@@ -30,6 +30,12 @@ def block(lo, hi, e=.02):
     return g
 
 
+def crag(seed, size, tris=170, rough=1.0):
+    """一块嶙峋的石头：圆球按噪声、劈面推出高低，再并掉平的地方。size：三个方向的半径。底是平的，脚在原点往下一点。"""
+    n, m = 26, 34; t = np.linspace(.02, np.pi - .02, n); a = np.linspace(0, 2 * np.pi, m + 1); T, P = np.meshgrid(t[::-1], a, indexing='ij'); d = np.stack([np.sin(T) * np.cos(P), np.sin(T) * np.sin(P), np.cos(T)], -1); g = rng(seed); q = d * np.asarray(size, float) / min(size); r = 1 + rough * (.30 * fbm(q * .9 + 9, seed, 3) + .10 * fbm(q * 3.1, seed + 1, 2)); D = unit(g.normal(0, 1, (22, 3))); h = g.uniform(.62, 1.02, 22); k_ = (d @ D.T); r = np.minimum(r, np.where(k_ > .15, h / np.maximum(k_, .15), 9.0).min(-1) * (1 + .05 * fbm(q * 2.2, seed + 2, 2)))          # 拿一堆斜面切它
+    V = d * r[..., None] * np.asarray(size, float); V[:, -1] = V[:, 0]; V[..., 2] = np.maximum(V[..., 2], -.35 * size[2]); g_ = grid(V); W, F, _ = g_.tris(); W, F, _ = slim(W, F, tris, agg=3); return M().add(W, F)
+
+
 def join(L):
     """[(点, 面, 深浅)...] 并成一份。"""
     V, F, C, c = [], [], [], 0

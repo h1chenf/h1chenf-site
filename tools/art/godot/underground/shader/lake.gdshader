@@ -7,6 +7,9 @@ render_mode unshaded, cull_disabled, shadows_disabled, ambient_light_disabled, f
 uniform sampler2D wave : filter_linear_mipmap_anisotropic, repeat_enable; // RG 细波往哪边歪，BA 宽波
 uniform sampler2D puff : filter_linear_mipmap, repeat_enable; // 雾的花
 uniform sampler2D shore : filter_linear_mipmap, repeat_disable, hint_default_black; // 离岸多远：0.5 是岸线
+uniform sampler2D net : filter_linear_mipmap_anisotropic, repeat_enable, hint_default_black; // 连成网的白沫
+uniform float net_on = 0.0;
+uniform vec4 drops[6]; // 人踩出来的水圈：x、z、过了几秒、多强
 uniform vec3 chart = vec3(0.0, 0.0, 1.0); // 岸线图盖住哪一块：左、近边（Godot 的 z）、边长
 uniform vec3 deep = vec3(0.003, 0.004, 0.006); // 水自己的颜色
 uniform vec3 low = vec3(0.010, 0.013, 0.018); // 平着反射出去看到的（远处的雾、崖）
@@ -51,15 +54,33 @@ void fragment() {
 	v /= far;
 	float t = (clock < 0.0 ? TIME : clock) * slow;
 	vec3 n = bend(world.xz, t, far);
+	float ring_ = 0.0;
+	for (int i = 0; i < 6; i++) { // 脚踩出来的一圈圈
+		if (drops[i].w > 0.0) {
+			vec2 o = (world.xz - drops[i].xy);
+			float l = length(o);
+			float e = l - drops[i].z * 0.95;
+			float a = drops[i].w * exp(-drops[i].z * 1.5) * exp(-e * e * 26.0) * smoothstep(0.0, 0.12, l);
+			n = normalize(n + vec3(o.x, 0.0, o.y) / max(l, 0.02) * a * cos(e * 21.0) * 0.16);
+			ring_ += a * smoothstep(0.2, 1.0, cos(e * 21.0));
+		}
+	}
 	vec3 r = reflect(v, n);
 	r.y = abs(r.y);
 	float f = 0.02 + 0.98 * pow(1.0 - max(dot(-v, n), 0.0), 5.0);
 	vec3 seen = mix(low, high, smoothstep(0.0, 0.7, r.y));
-	if (use_mirror) {
-		vec3 flat_ = reflect(v, vec3(0.0, 1.0, 0.0));
-		vec4 q = mirror_view * vec4(world + mix(flat_, r, 1.0) * 60.0 , 1.0);
+	if (use_mirror) { // 倒影图是从水底下正对着拍的：水平的水面上，同一个像素就是它的倒影，再按波的歪斜挪开
+		vec4 q = mirror_view * vec4(world, 1.0);
 		vec2 uv = q.xy / q.w * 0.5 + 0.5;
-		seen = to_linear(texture(mirror, clamp(uv, vec2(0.002), vec2(0.998))).rgb) * mirror_gain;
+		vec2 o = n.xz * vec2(0.55, 1.5) * (0.35 + 0.65 * smoothstep(2.0, 25.0, far));
+		vec3 sum = vec3(0.0);
+		for (int i = 0; i < 4; i++) { // 顺着竖向拖开一点，像真的水
+			vec2 w = uv + o * (0.55 + 0.3 * float(i));
+			w = clamp(w, vec2(0.003), vec2(0.997));
+			sum += to_linear(texture(mirror, vec2(w.x, 1.0 - w.y)).rgb);
+		}
+		seen = sum * 0.25 * mirror_gain;
+		f = mix(f, 1.0, 0.07); // 黑镜：比真的水更照得见一点
 	}
 	vec3 c = deep + seen * f * (use_mirror ? 1.0 : 6.0);
 
@@ -87,8 +108,14 @@ void fragment() {
 		float d = (0.5 - texture(shore, u).r) * 12.0; // 离岸几米，水里是正的
 		float w = texture(puff, world.xz / 7.0 + t * 0.4).r + 0.5 * texture(puff, world.zx / 2.3).r - 0.75;
 		float band = exp(-pow((d - 0.35 - w * 1.3) / 0.28, 2.0)) + 0.35 * exp(-pow((d - 1.6 - w * 2.2) / 0.5, 2.0));
-		c += foam * band * smoothstep(-0.5, 0.5, w + 0.25);
+		c += foam * band * smoothstep(-0.5, 0.5, w + 0.25) * (net_on > 0.0 ? 0.45 : 1.0);
+		if (net_on > 0.0) {
+			float m = texture(net, world.xz / 5.0 + 0.12 * (texture(puff, world.zx / 9.0 + t * 0.2).rg - 0.5)).r;
+			c += foam * net_on * 1.7 * m * smoothstep(0.12, 0.75, texture(shore, u).g + w * 0.35) * smoothstep(60.0, 20.0, far);
+		}
 	}
+
+	c += foam * ring_ * 0.5;
 
 	// 针尖底下那一圈贴着水的雾：一团团的，慢慢转
 	if (needle > 0.0) {

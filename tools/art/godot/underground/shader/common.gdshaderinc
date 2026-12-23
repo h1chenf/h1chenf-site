@@ -30,6 +30,9 @@ uniform vec3 fog_high = vec3(0.0095, 0.0115, 0.0150); // 高处的
 uniform vec2 fog_band = vec2(0.0, 30.0); // 从多高到多高慢慢换过去
 uniform vec2 fog_far = vec2(40.0, 90.0); // 多远开始、再走多远浓到一半
 uniform float fog_top = 1.0; // 最浓盖住几成
+uniform vec3 fog_glow = vec3(0.0); // 天边有亮的地方，那边的雾多亮
+uniform vec3 fog_glow_dir = vec3(0.0, 0.0, -1.0);
+uniform float fog_glow_wide = 0.05;
 uniform vec4 pool = vec4(0.0); // 贴着水面的一层薄雾：多浓（每米）、厚几米、从离镜头多远开始有、水面多高
 uniform vec3 pool_col = vec3(0.012, 0.015, 0.020);
 uniform float dim = 1.0;
@@ -38,7 +41,11 @@ vec3 airy(vec3 c, vec3 p, vec3 eye) {
 	vec3 d = p - eye;
 	float far = length(d);
 	float f = (1.0 - exp2(-max(far - fog_far.x, 0.0) / fog_far.y)) * fog_top;
-	c = mix(c, mix(fog_low, fog_high, smoothstep(fog_band.x, fog_band.y, p.y)), f);
+	vec3 thick = mix(fog_low, fog_high, smoothstep(fog_band.x, fog_band.y, p.y));
+	if (fog_glow.g > 0.0) {
+		thick += fog_glow * exp((dot(d / far, fog_glow_dir) - 1.0) / fog_glow_wide);
+	}
+	c = mix(c, thick, f);
 	if (pool.x > 0.0) { // 顺着视线，在那一薄层里走了多少米
 		float a = max(eye.y - pool.w, 0.01), b = max(p.y - pool.w, 0.0);
 		float k = pool.y * abs(exp(-b / pool.y) - exp(-a / pool.y)) / max(abs(a - b), 0.05) * far;
