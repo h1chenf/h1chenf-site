@@ -1,6 +1,7 @@
 .godot/
 stage/*.glb
 stage/*.png
+stage/场地.json
 *.import
 *.uid
 export_presets.cfg

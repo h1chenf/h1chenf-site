@@ -22,6 +22,30 @@ STEP = 400000
 LUM = np.float32([.2126, .7152, .0722])
 
 
+def landing(U, T, size, baked):
+    """每个贴图像素落在哪个三角面上（-1 = 空）、在面里的位置、是不是正中踩着。把贴图坐标当成平面模型，从上往下打射线。"""
+    scene = lite.rays([(np.c_[U * size, np.zeros(len(U))], T)])
+
+    def down(x, y):
+        o = np.stack([x, y, np.ones(len(x))], 1).astype(np.float32)
+        r = scene.run(o, np.repeat(np.float32([[0, 0, -1]]), len(o), 0), output=1)
+        return r['primID'], np.stack([r['u'], r['v']], -1)
+
+    face, at = np.empty((size, size), np.int32), np.empty((size, size, 2), np.float32)
+    x = np.arange(size) + .5
+    for y in range(0, size, 16):
+        rows = np.arange(y, min(size, y + 16)) + .5
+        p, uv = down(np.tile(x, len(rows)), np.repeat(rows, size))
+        face[y:y + 16], at[y:y + 16] = p.reshape(-1, size), uv.reshape(-1, size, 2)
+    on = face >= 0
+    for dx, dy in TOUCH:                                                # 烘到了颜色、但只沾着边的
+        y, x = np.nonzero(baked & (face < 0))
+        p, uv = down(x + .5 + dx, y + .5 + dy)
+        hit = p >= 0
+        face[y[hit], x[hit]], at[y[hit], x[hit]] = p[hit], uv[hit]
+    return face, at, on
+
+
 class Sheet:
     """一张图：每个贴图像素落在模型的哪里、属于哪一块、离块边多远。baked：哪些格子烘到了颜色。"""
 
@@ -35,7 +59,7 @@ class Sheet:
             o += len(v)
         V, T, U, B = np.concatenate(V).astype(np.float32), np.concatenate(T).astype(np.int32), np.concatenate(U), np.concatenate(B).astype(np.int32)
         self.size = size
-        face, at, self.on = self.landing(U, T, baked)
+        face, at, self.on = landing(U, T, size, baked)
         known = face >= 0
         island = lite.pieces(V, T)[1][T[:, 0]]
         self.island = np.where(known, island[face], -1).astype(np.int32)
@@ -55,30 +79,6 @@ class Sheet:
         self.inside = distance_transform_edt(~edge).astype(np.float32)      # 离块边几格
         self.radius = np.zeros(island.max() + 1, np.float32)
         np.maximum.at(self.radius, self.island[self.on], self.inside[self.on])
-
-    def landing(self, U, T, baked):
-        """每个贴图像素落在哪个三角面上（-1 = 空）、在面里的位置、是不是正中踩着。把贴图坐标当成平面模型，从上往下打射线。"""
-        size = self.size
-        scene = lite.rays([(np.c_[U * size, np.zeros(len(U))], T)])
-
-        def down(x, y):
-            o = np.stack([x, y, np.ones(len(x))], 1).astype(np.float32)
-            r = scene.run(o, np.repeat(np.float32([[0, 0, -1]]), len(o), 0), output=1)
-            return r['primID'], np.stack([r['u'], r['v']], -1)
-
-        face, at = np.empty((size, size), np.int32), np.empty((size, size, 2), np.float32)
-        x = np.arange(size) + .5
-        for y in range(0, size, 16):
-            rows = np.arange(y, min(size, y + 16)) + .5
-            p, uv = down(np.tile(x, len(rows)), np.repeat(rows, size))
-            face[y:y + 16], at[y:y + 16] = p.reshape(-1, size), uv.reshape(-1, size, 2)
-        on = face >= 0
-        for dx, dy in TOUCH:                                                # 烘到了颜色、但只沾着边的
-            y, x = np.nonzero(baked & (face < 0))
-            p, uv = down(x + .5 + dx, y + .5 + dy)
-            hit = p >= 0
-            face[y[hit], x[hit]], at[y[hit], x[hit]] = p[hit], uv[hit]
-        return face, at, on
 
 
 def spread(a, light, normal, place, island, turns=5, sharp=20., reach=1.3, keep=6.):

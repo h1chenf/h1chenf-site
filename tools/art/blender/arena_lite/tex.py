@@ -68,13 +68,16 @@ def sheet(a, i, blocks, texels):
     return out_to(out)
 
 
+def save(a, out, i, x):
+    np.save(a.path(f'图{i}.npy'), x.astype(np.float16))
+    grain = np.random.default_rng(i).random(x.shape[:2] + (1,), np.float32)                 # 存成 8 位前撒一点点颗粒，暗处不出条带
+    Image.fromarray(np.clip(lite.srgb(x) * 255 + grain, 0, 255).astype(np.uint8)[::-1]).save(f'{out}/图{i}.png')
+
+
 def main():
     a, out = lite.arena(), sys.argv[2]
     for i, (blocks, texels) in enumerate(a.load('sheets.pkl')):
-        x = sheet(a, i, blocks, texels)
-        np.save(a.path(f'图{i}.npy'), x.astype(np.float16))
-        grain = np.random.default_rng(i).random(x.shape[:2] + (1,), np.float32)             # 存成 8 位前撒一点点颗粒，暗处不出条带
-        Image.fromarray(np.clip(lite.srgb(x) * 255 + grain, 0, 255).astype(np.uint8)[::-1]).save(f'{out}/图{i}.png')
+        save(a, out, i, sheet(a, i, blocks, texels))
 
 
 if __name__ == '__main__':

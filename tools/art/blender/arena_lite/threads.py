@@ -45,7 +45,7 @@ def find(a, hi):
     always, never = a.conf['thread_mats'], a.conf['thread_skip'] + a.conf['glow']
     lines, taken = [], {}
     for name, d in hi.items():
-        if a.conf['air'] in d['mats']:
+        if a.is_air(d) or a.apart(name, d):
             continue
         V, T = d['V'].astype(float), d['T']
         n, piece = lite.pieces(V, T)

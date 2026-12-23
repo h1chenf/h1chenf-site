@@ -14,6 +14,7 @@ from scipy.sparse.csgraph import connected_components
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCREEN = 1920                                   # 按多宽的画面算误差和贴图密度
+SPARE = 1.03                                    # 拍照、单独做的地，比画面多拍一点（倍）
 
 
 class Arena:
@@ -26,6 +27,10 @@ class Arena:
         os.makedirs(self.work, exist_ok=True)
         self.moving = tuple(self.conf['moving'])                            # 会动的件：单独成件，背面也留着
         self.loose = self.moving + tuple(self.conf['loose'])                # 算遮挡时不当挡板的件
+        air = self.conf['air']
+        self.air = (air,) if isinstance(air, str) else tuple(air)           # 一片片薄雾、光片用的料子
+        self.glow = tuple(self.conf['glow'])                                # 自己发光、不烘的料子
+        self.floor = self.conf['floor']['name'] if 'floor' in self.conf else '（没有）'            # 镜子一样的地，见 mirror.py
 
     def path(self, name):
         return os.path.join(self.work, name)
@@ -50,10 +55,31 @@ class Arena:
         t = self.conf[table]
         return next((v for k, v in t.items() if k and name.startswith(k)), t[''])
 
+    def is_air(self, d):
+        return any(m in self.air for m in d['mats'])
+
+    def apart(self, name, d):
+        """不排进大图、单独画的件：整件都自己发光的，和镜子一样的地。"""
+        return name.startswith(self.floor) or bool(d['mats']) and all(m in self.glow for m in d['mats'])
+
     def eye(self):
         """主镜头在哪、一米外的一米在画面上占多少像素。"""
         c = self.load('eye.pkl')
         return np.array(c['at']), c['px']
+
+    def sight(self, step, wider=1.2):
+        """主镜头一屏里每隔 step 个像素往哪看，四边都放宽一点。"""
+        c = self.load('eye.pkl')
+        (w, h), (sx, sy) = c['half'], c['shift']
+        x, y = (np.arange(-q * wider, q * wider, step / c['px']) + m for q, m in ((w, sx), (h, sy)))
+        d = np.stack([np.tile(x, len(y)), np.repeat(y, len(x)), np.full(len(x) * len(y), -1.)], 1) @ np.array(c['turn']).T
+        return (d / np.linalg.norm(d, axis=1, keepdims=True)).astype(np.float32)
+
+    def framed(self, d, wider):
+        """镜头朝着主镜头的方向时，d 这些方向在不在画面里（四边放宽 wider 倍）。"""
+        c = self.load('eye.pkl')
+        v = d @ np.array(c['turn'])
+        return (v[:, 2] < 0) & (np.abs(v[:, :2] / np.minimum(v[:, 2:], -1e-9) + c['shift']) < np.array(c['half']) * wider).all(1)
 
     def reach(self):
         """打起来镜头可能去到的地方。"""
@@ -69,6 +95,12 @@ def arena():
 def face_normals(V, T):
     """没归一的面法线，长度是面积的两倍。"""
     return np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]).astype(float)
+
+
+def flat_area(uv, T):
+    """贴图坐标上一共占多大。"""
+    a, b, c = (uv[T[:, i]] for i in range(3))
+    return float(np.abs((b - a)[:, 0] * (c - a)[:, 1] - (b - a)[:, 1] * (c - a)[:, 0]).sum() / 2)
 
 
 def spots(V, step=2e-5):

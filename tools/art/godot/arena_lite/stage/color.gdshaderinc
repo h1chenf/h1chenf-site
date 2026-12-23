@@ -32,6 +32,12 @@ float see_through(vec3 c, float a, float behind, bool srgb) {
 	return clamp((to_srgb(vec3(mix(behind, g, a))).x - back) / (to_srgb(vec3(g)).x - back), 0.0, 1.0);
 }
 
+// 第 id 朵火（0–1）这一刻比平时亮多少、歪多少：-1..1，几个不成比例的快慢叠在一起，看不出重复
+float waver(float id, float t) {
+	float p = id * 97.0;
+	return 0.5 * sin(t * (2.1 + id) + p) + 0.3 * sin(t * (5.3 + 2.0 * id) + p * 1.7) + 0.2 * sin(t * 11.7 + p * 2.9);
+}
+
 // 离镜头 d 米，雾有多浓：start 米开始，再走 half 米淡掉一半
 float haze(float d, float start, float half_way) {
 	return 1.0 - exp2(-max(d - start, 0.0) / half_way);

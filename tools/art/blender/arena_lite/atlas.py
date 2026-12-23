@@ -1,7 +1,9 @@
 """第三步：去掉镜头永远看不到的面，展开，排进几张大图。
 
 - 看不看得到：镜头可能去到的地方（配置里的 reach）都试一遍，看得到的再往外留一圈。会动的件（moving）和配置里 whole 点名的整件留着。
-  两种办法都用，看到一次就算：每个面上取七个点往镜头连线；从镜头平着扫一屏，看打到谁（大面只从缝里露一条时，前一种会漏）。
+  两种办法都用，看到一次就算：每个面上取七个点往镜头连线；从镜头扫一屏，看打到谁（大面只从缝里露一条时，前一种会漏）。
+  镜头不转、只左右挪的场地，配置里写上 within（画面放宽几倍）：出了画的、背朝镜头的面也不要，贴图能省一大半。
+- 整件都自己发光的（灯火、亮着的窗）和镜子一样的地不进大图，去掉看不见的面以后单独存着，pack.py 直接拿去用。
 - 贴图密度：离主镜头越远越稀，配置里的 texels 再乘一个倍数，1 = 主镜头里一个像素配一个贴图像素。会动的件背朝镜头的面只给一半不到。
 - 平板（配置里的 flat）是照外框铺的，最后把原来没有砖的角裁掉。
 
@@ -16,40 +18,40 @@ import lite
 FULL = 4096                                     # 配置里的 texels 是按这么大的图说的
 STEP = 1.25                                     # 一件里远近差这么多倍以上的面分开排
 BACK = .45                                      # 会动的件，背面的密度打几折
-SQUEEZE = (1.0, .95, .90, .85, .80, .75, .70, .65, .60, .50, .40, .30)     # 装不下就一档一档缩
-SWEEP = (.7, .5)                                # 扫一屏的时候往两边、往上下各看多宽（正切），比主镜头宽一点
-_scene = _eyes = _all = _px = None
+SQUEEZE = (1.0, .95, .90, .85, .80, .75, .70, .65, .60, .50, .40, .30)     # 装不下就一档一档缩；配置里的 dense 是从几倍开始试
+_scene = _eyes = _all = _sight = _a = None
 
 
-def visible(P):
-    v = np.zeros(len(P), bool)
+def visible(job):
+    P, N = job
+    v, within = np.zeros(len(P), bool), _a.conf.get('within')
     for eye in _eyes:
         i = np.flatnonzero(~v)
+        if within:
+            d = P[i] - eye
+            i = i[_a.framed(d, within) & ((d * N[i]).sum(1) < 0)]
         if len(i):
             v[i[lite.seen_from(_scene, eye, P[i], .012, .0006)[0]]] = True
     return v
 
 
 def sweep(eye):
-    """从 eye 平着看一屏，打到了哪些面：(只有不动的件时, 所有件都在时)。"""
-    x, z = (np.arange(-w, w, 2 / _px, np.float32) for w in SWEEP)
-    d = np.stack([np.tile(x, len(z)), np.ones(len(x) * len(z), np.float32), np.repeat(z, len(x))], 1)
-    d /= np.linalg.norm(d, axis=1, keepdims=True)
-    o = np.repeat(np.float32(eye)[None], len(d), 0)
-    return [np.unique(s.run(o, d)) for s in (_scene, _all)]
+    """从 eye 照主镜头的朝向看一屏，打到了哪些面：(只有不动的件时, 所有件都在时)。"""
+    o = np.repeat(np.float32(eye)[None], len(_sight), 0)
+    return [np.unique(s.run(o, _sight)) for s in (_scene, _all)]
 
 
 def cull(a, low):
     """返回只剩看得见的面的 {名字: (点, 面)}。"""
-    global _scene, _eyes, _all, _px
-    still = [n for n in low if not n.startswith(a.loose)]
-    _scene, _all, _eyes, _px = lite.rays([low[n] for n in still]), lite.rays(list(low.values())), a.reach(), a.eye()[1]
+    global _scene, _eyes, _all, _sight, _a
+    still, within = [n for n in low if not n.startswith(a.loose)], a.conf.get('within')
+    _a, _scene, _all, _eyes, _sight = a, lite.rays([low[n] for n in still]), lite.rays(list(low.values())), a.reach(), a.sight(2, within or 1.2)
     out, jobs = dict(low), []
     for n, (V, T) in low.items():
         if n.startswith(a.moving + tuple(a.conf['whole'])):
             continue
-        P = np.concatenate(lite.corners(V[T].astype(float), .93))
-        jobs += [(n, P[i:i + 60000]) for i in range(0, len(P), 60000)]
+        P, N = np.concatenate(lite.corners(V[T].astype(float), .93)), np.tile(lite.face_normals(V, T), (7, 1))
+        jobs += [(n, (P[i:i + 60000], N[i:i + 60000])) for i in range(0, len(P), 60000)]
     with Pool() as p:
         seen = p.map(visible, [j[1] for j in jobs], chunksize=4)
         swept = p.map(sweep, _eyes, chunksize=1)
@@ -70,7 +72,10 @@ def cull(a, low):
         spot = lite.spots(V)[1].ravel()
         near = np.zeros(spot.max() + 1, bool)
         near[spot[T[m]]] = True
-        out[n] = (V, T[m | near[spot[T]].any(1)])
+        near = near[spot[T]].any(1)
+        if within:
+            near &= (lite.face_normals(V, T) @ -_eyes.T + (lite.face_normals(V, T) * V[T[:, 0]]).sum(1)[:, None] < 0).any(1)
+        out[n] = (V, T[m | near])
     return {n: m for n, m in out.items() if len(m[1])}
 
 
@@ -138,6 +143,8 @@ def main():
     low = a.load('low.pkl')
     parts = cull(a, low)
     print('去掉看不到的', sum(len(t) for _, t in low.values()), '→', sum(len(t) for _, t in parts.values()), flush=True)
+    hi = a.load('hi.pkl')
+    a.save('glow.pkl', {n: parts.pop(n) for n in list(parts) if a.apart(n, hi[n])})
     N, size = a.conf['atlases'], a.conf['size']
     bins, load = [[] for _ in range(N)], [0.] * N
     for c in chunks(a, parts):
@@ -149,14 +156,14 @@ def main():
     with Pool() as p:
         for i, b in enumerate(bins):
             meshes = [(parts[n][0], T, k) for n, T, k, _ in b]
-            for k, r in zip(SQUEEZE, p.imap(pack, [(meshes, size, k) for k in SQUEEZE], chunksize=1)):
+            tries = [k * a.conf.get('dense', 1.) for k in SQUEEZE]
+            for k, r in zip(tries, p.imap(pack, [(meshes, size, k) for k in tries], chunksize=1)):
                 if r:
                     break
             else:
                 raise SystemExit(f'第 {i} 张装不下：配置里 atlases 加一张，或者把 texels 调小')
-            print('第', i, '张，密度', k, flush=True)
+            print('第', i, '张，密度', round(k, 2), '盖住', f'{sum(lite.flat_area(uv, t) for _, t, uv in r):.0%}', flush=True)
             sheets.append(([(b[j][0], parts[b[j][0]][0][m], t, uv) for j, (m, t, uv) in enumerate(r)], [c[2] * k for c in b]))
-    hi = a.load('hi.pkl')
     sheets = [([(n, *(trim(hi[n], v, t, uv) if n in a.conf['flat'] else (v, t, uv))) for n, v, t, uv in blocks], texels) for blocks, texels in sheets]
     a.save('sheets.pkl', sheets)                                            # 每张图：([(名字, 点, 面, 贴图坐标)], [每块每米多少贴图像素])
 

@@ -1,6 +1,7 @@
 extends Node3D
 ## 装上场地，从主镜头看一眼，量一量。跑法（没有显卡也能跑，慢一点）：
 ##   godot --path . -- --model 裁缝的戏台_轻量.glb [--at x,y,z] [--shot 图.png] [--fine | --msaa] [--noglow] [--frames 60]
+## 模型旁边有 场地.json 的，镜头照它摆，--dx 1.8 = 往右挪 1.8 米。
 ## 去锯齿二选一：--fine 按两倍大小画再缩回来，没显卡时用；--msaa 用引擎自带的 4×，有显卡才能开，没显卡会卡死。
 
 const LENS := 1152.0 / 1344.0        ## 焦距 ÷ 画面宽
@@ -60,29 +61,19 @@ func _build() -> void:
 	arena.glow = not _has("--noglow")
 	add_child(arena)
 	arena.open("res://stage", _arg("--model", "裁缝的戏台_轻量.glb"))
-	var at := _arg("--at", "0,1.055,16").split_floats(",")
 	cam = Camera3D.new()
 	add_child(cam)
-	cam.position = Vector3(at[0], at[1], at[2])
-	cam.near = 0.3
-	cam.far = 120.0
-	cam.projection = Camera3D.PROJECTION_FRUSTUM
-	cam.keep_aspect = Camera3D.KEEP_WIDTH
-	cam.size = cam.near / LENS
-	cam.frustum_offset = Vector2(0, HORIZON * cam.near)
+	if arena.table.has("camera"):
+		arena.aim(cam, float(_arg("--dx", "0")))
+	else:
+		var at := _arg("--at", "0,1.055,16").split_floats(",")
+		cam.position = Vector3(at[0], at[1], at[2])
+		cam.near = 0.3
+		cam.far = 120.0
+		cam.projection = Camera3D.PROJECTION_FRUSTUM
+		cam.keep_aspect = Camera3D.KEEP_WIDTH
+		cam.size = cam.near / LENS
+		cam.frustum_offset = Vector2(0, HORIZON * cam.near)
 	var world := WorldEnvironment.new()
-	world.environment = _look()
+	world.environment = arena.world()
 	add_child(world)
-
-
-func _look() -> Environment:
-	var e := Environment.new()
-	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color.BLACK
-	e.tonemap_mode = Environment.TONE_MAPPER_LINEAR
-	if not _has("--noglow"):        # 和 look.py 的 GLOW 差不多：只有白幕、台面这种最亮的地方晕一点点
-		e.glow_enabled = true
-		e.glow_intensity = 0.3
-		e.glow_hdr_threshold = 0.45
-		e.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
-	return e

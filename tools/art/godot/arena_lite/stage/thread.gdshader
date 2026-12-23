@@ -7,7 +7,7 @@ uniform vec3 fog = vec3(0.0354, 0.0400, 0.0495); // 线性
 uniform float fog_start = 18.0;
 uniform float fog_half = 30.0;
 uniform float dim = 1.0; // 灯灭时往下压
-const float BEHIND = 0.015; // 线后面一般有多亮
+uniform float behind = 0.015; // 线后面一般有多亮
 varying float cover;
 
 void vertex() {
@@ -21,5 +21,5 @@ void vertex() {
 void fragment() {
 	vec3 c = mix(to_linear(COLOR.rgb), fog, haze(length(VERTEX), fog_start, fog_half)) * dim;
 	ALBEDO = color_out(c, OUTPUT_IS_SRGB);
-	ALPHA = see_through(c, cover, BEHIND * dim, OUTPUT_IS_SRGB);
+	ALPHA = see_through(c, cover, behind * dim, OUTPUT_IS_SRGB);
 }

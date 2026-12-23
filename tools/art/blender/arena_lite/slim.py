@@ -62,7 +62,7 @@ def main():
     hi = a.load('hi.pkl')
     eye, px = a.eye()
     flat = a.conf['flat']
-    jobs = [(n, d['V'], d['T'], a.by_name('error', n), eye, px) for n, d in hi.items() if a.conf['air'] not in d['mats'] and n not in flat]
+    jobs = [(n, d['V'], d['T'], a.by_name('error', n), eye, px) for n, d in hi.items() if not a.is_air(d) and n not in flat]
     with Pool() as p:
         low = dict(p.imap_unordered(one, sorted(jobs, key=lambda j: -len(j[2]))))
     low.update({n: board(hi[n]['V'], eye) for n in flat})

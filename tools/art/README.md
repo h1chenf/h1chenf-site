@@ -27,7 +27,7 @@ Tripo 的密钥只从环境变量 `TRIPO_API_KEY` 读，不要贴进聊天，也
 | `blender/oil/`、`godot/oil_live/` | 残亭这几屏的油画画面 | `game/oil/art/painted/` |
 | `godot/feel_game/` | 打击手感：量刀刃和敌人身子、合成临时打击声、逐格看画面；敌人分级怎么接也写在这里 | `game/feel/` |
 | `blender/tailor_stage/`、`blender/organ_hall/` | BOSS 战的场地：裁缝的戏台、蜡封的管风琴大殿 | 还没进游戏 |
-| `blender/keyhole_gate/` | 场景：钥匙孔巨门前厅，横着 1.2 屏 | 还没进游戏 |
+| `blender/keyhole_gate/` | 场景：钥匙孔巨门前厅，横着 1.2 屏 | 有轻量版，还没进游戏 |
 | `blender/arena_lite/`、`godot/arena_lite/` | 把做细的 BOSS 场地减面、烘成贴图，变成游戏里跑得动的轻量版；试看工程和着色器 | 还没进游戏 |
 | `tripo/` | Tripo 命令行 | |
 | `blender/protagonist/v4/` | 主角现行模型和骨架（`rig_hero.py` 从模型绑骨、配刀） | `game/hero/` |

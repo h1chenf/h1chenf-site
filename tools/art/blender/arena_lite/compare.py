@@ -13,14 +13,15 @@ W, H = 1344, 768
 
 
 def original(a):
-    """原场景裸渲，存一份线性的，下次直接用。"""
+    """原场景裸渲，存一份线性的，下次直接用。倒影里要有的雾片（配置里的 mirror）只在镜头里藏起来。"""
     if not os.path.exists(a.path('裸渲.npy')):
         import bpy
         bpy.ops.wm.open_mainfile(filepath=a.blend())
         s = bpy.context.scene
         for o in s.objects:
-            if o.type == 'MESH' and a.conf['air'] in [m.name for m in o.data.materials]:
-                o.hide_render = True
+            if o.type == 'MESH' and any(m.name in a.air for m in o.data.materials):
+                o.visible_camera = False
+                o.hide_render = not any(m.name in a.conf.get('mirror', ()) for m in o.data.materials)
         s.camera = bpy.data.objects[a.conf['camera']]
         s.render.resolution_x, s.render.resolution_y, s.cycles.samples, s.render.use_compositing = W, H, 32, False
         s.render.image_settings.file_format, s.render.image_settings.color_depth = 'OPEN_EXR', '32'
@@ -45,7 +46,7 @@ def directions(a):
 def owners(a, D):
     """原场景里，每个像素先看到的是哪一件。线另外画，写成“线”。"""
     hi, taken = a.load('hi.pkl'), a.load('threads.pkl')[1]
-    names = [n for n, d in hi.items() if a.conf['air'] not in d['mats']]
+    names = [n for n, d in hi.items() if not a.is_air(d)]
     own = np.concatenate([np.where(taken.get(n, np.zeros(len(hi[n]['T']), bool)), '线', n) for n in names] + [['']])
     return own[lite.rays([(hi[n]['V'], hi[n]['T']) for n in names]).run(np.repeat(a.eye()[0][None], len(D), 0).astype(np.float32), D.astype(np.float32))]
 
