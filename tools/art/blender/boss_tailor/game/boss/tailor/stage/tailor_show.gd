@@ -24,6 +24,8 @@ const DROPS: Array = [[202.0, 1], [232.0, 0], [262.0, 1]]        # 落下来的�
 const SLAM: float = 314.0
 const BITE: float = 60.0                     # 影子剪刀在第几格合上（ying1）
 const LUNGE: float = 0.35                    # 剪影子的时候她只往前探这么几成：她动一步，影子动五步
+const HOOK: float = 2.0                      # 她混在裙子里吊着的那个位置：开场从这儿下来，落幕又回到这儿
+const LINE_UP: Array = [["B", -1.53, 4.7, 4.45], ["C", 0.55, 4.7, 4.20], ["D", 4.6, 4.7, 4.35], ["A", -3.9, 3.2, 4.8], ["E", -6.04, 4.8, 4.04]]      # 她两边那几件：x、往里多深、颈口多高
 const CLOSE_AT: float = 80.0                 # 落幕：她吊好以后再过几格合幕
 
 static var met: bool = false                 # 这一回开游戏以后见过她没有
@@ -56,11 +58,11 @@ func begin() -> void:
 		return
 	foe._go("kai1", "wait", 0.0)
 	foe.held = true
-	foe.stand_at(2.0, -1, 4.2)
+	foe.stand_at(HOOK, -1, 4.2)
 	room.house = 0.17
 	room.her = 0.20
 	room.glass = 0.7
-	for q: Array in [["B", -1.53, 4.7, 4.45], ["C", 0.55, 4.7, 4.20], ["D", 4.6, 4.7, 4.35], ["A", -3.9, 3.2, 4.8], ["E", -6.04, 4.8, 4.04]]:
+	for q: Array in LINE_UP:
 		room.gowns[q[0]].put(q[1], q[2], q[3])
 
 
@@ -197,6 +199,7 @@ func _home(n: String, lift: float = 0.0, k: float = 0.04) -> void:
 	var q: float = minf((16.0 + room.WALL - 1.0) / (16.0 + float(h[1])), 1.0)
 	_goal[n] = [float(h[0]) * q, (16.0 + float(h[1])) * q - 16.0, 1.055 + (float(h[2]) + lift - 1.055) * q, k]
 	g.yaw = lerpf(g.yaw, float(h[4]), 0.2)
+	g.far = 1.0 / q
 	g.flare = 0.0
 	g.glow = 0.0
 	g.fwd = 0.0
@@ -518,13 +521,13 @@ func _form_up() -> void:
 		var n: String = ROWS[i]
 		var g: Node3D = room.gowns[n]
 		g.size = 0.9
-		g.mat.set_shader_parameter("farther", 1.0)
+		g.far = 1.0
 		_send(n, -7.2 + 1.8 * i, 0.55 + 0.5 * float(i % 2), 5.0 + 0.4 * sin(i * 2.1), 0.07)
 	var k: int = 0
 	for n: String in "HILMN":
 		var g: Node3D = room.gowns[n]
 		g.size = 0.9
-		g.mat.set_shader_parameter("farther", 1.0)
+		g.far = 1.0
 		g.put(_x - _s * (2.4 + 1.1 * k), [0.35, 1.5, 2.3, 1.9, 2.7][k], 7.5)
 		_send(n, _x - _s * (2.2 + 1.0 * k), [0.35, 1.5, 2.3, 1.9, 2.7][k], 2.3, 0.08)
 		k += 1
@@ -610,7 +613,7 @@ func _drop_z(u: float) -> float:
 
 ## 群舞完了：裙子退到后面，矮矮地围着，跟着她转。
 func _after_crowd() -> void:
-	danced = true
+	danced = false
 	_to("house", 0.85, 1.0)
 	_to("glass", 0.6, 1.0)
 	_spot_w = 0.0
@@ -636,6 +639,7 @@ func _adrift(r: float) -> void:
 		var beat: float = 0.5 + 0.5 * sin(t * TAU / 120.0 + float(i % 3) * TAU / 3.0)      # 三拍子，三组轮着提
 		g.yaw += turn * (1.5 + 1.1 * beat) * r
 		g.flare = lerpf(g.flare, 0.26 + 0.22 * beat, 0.05)
+		g.far = 1.9                                               # 退到雾里去，别和打架的两个人粘在一起
 		g.fwd = lerpf(g.fwd, 5.0 * sin(u), 0.05)
 		_goal[n] = [-7.8 + 15.6 * float((i * 5 - 5) % 14) / 13.0 + 0.55 * cos(u), 2.2 + 0.55 * float((i - 1) % 4) + 0.35 * sin(u), 2.6 + 0.5 * float((i * 3 - 3) % 4) + 0.10 * beat, 0.05]
 
@@ -645,6 +649,7 @@ func _adrift(r: float) -> void:
 func fall() -> void:
 	_send_mate_home()
 	_new("fall")
+	_x = foe.shown_x()
 	_to("house", 0.16, 1.6)
 	_to("glass", 0.5, 1.6)
 	_to("wheel_speed", 1.5, 2.0)
@@ -662,16 +667,19 @@ func _falling(c: float) -> void:
 		var g: Node3D = room.gowns[n]
 		g.flare = lerpf(g.flare, 0.5 if c < 400.0 else 0.0, 0.05)
 		g.fwd = lerpf(g.fwd, 13.0 * (1.0 if n in "BD" else -1.0) if c < 400.0 else 0.0, 0.04)
-	foe.depth = 4.2 * smoothstep(430.0, 540.0, c)
+	if c >= 430.0:                                     # 线把她提回开场吊着的那个钩子上
+		foe.stand_at(lerpf(_x, HOOK, smoothstep(430.0, 556.0, c)), foe.facing, 4.2 * smoothstep(430.0, 540.0, c))
 	if c >= 404.0 and _once("up"):
 		for n: String in room.gowns:
 			_home(n, 0.0, 0.03)
 			room.gowns[n].size = lerpf(room.gowns[n].size, float(room.HOME[n][3]), 0.5)
+		for q: Array in LINE_UP:
+			_send(q[0], q[1], q[2], q[3], 0.03)
 		_to("wheel_speed", 0.0, 2.5)
 	if c >= 470.0 and _once("dark"):
 		_spot_w = 0.0
-		_to("her", 0.20, 1.6)
-		_to("house", 0.12, 1.6)
+		_to("her", 0.34, 1.6)
+		_to("house", 0.15, 1.6)
 	if foe.state == "gone":
 		_new("end")
 		_x = foe.shown_x()
@@ -679,7 +687,7 @@ func _falling(c: float) -> void:
 
 ## 她又是一件裙子了：吊着轻轻晃。过一会儿两边的幕慢慢合上，台上只剩主角和裁衣台上那盏小灯。
 func _hang() -> void:
-	room.want_view = Vector3(16.8, foe.shown_x() * 0.35, 0.7)
+	room.want_view = Vector3(15.0, lerpf(hero_x(), HOOK, 0.6), 0.8) if t < CLOSE_AT + 30.0 else Vector3(18.8, -0.4, 0.7)
 	foe.px = foe._m2px(_x + 0.07 * sin(t * 0.034) * smoothstep(0.0, 40.0, t))
 	if t < CLOSE_AT or t > CLOSE_AT + 150.0:
 		return
@@ -726,7 +734,7 @@ func _mate_step(r: float) -> void:
 				var q: Array = _lent_at(190.0)
 				g.visible = true
 				g.size = 0.86
-				g.mat.set_shader_parameter("farther", 1.0)
+				g.far = 1.0
 				g.put(foe.shown_x() + float(foe.facing) * float(q[0]), 0.15, float(q[2]))
 				g.yaw = float(q[3])
 				g.flare = float(q[6])
@@ -837,6 +845,8 @@ func wants(d: float) -> String:
 			return "wu1"
 		if can("wu3") and echoes >= 2 and d > 0.8:
 			return "wu3"
+	if foe.phase == 4 and not danced and d > 2.2 and d < 7.4 and foe.room(1) > 3.0:      # 群舞一散，头一回拉开就踩着裙子扎下来
+		return "qun2"
 	return ""
 
 
@@ -862,6 +872,7 @@ func struck(m: String) -> void:
 	elif m == "wu3" and not mate.is_empty():
 		_mode("called")
 	elif m == "qun2":
+		danced = true
 		for n: String in "AC":
 			room.gowns[n].visible = false
 	if m != "qun2" and foe.phase == 4:

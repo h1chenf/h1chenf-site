@@ -124,7 +124,7 @@ func send_home(n: String, lift: float = 0.0) -> void:
 	var k: float = minf((16.0 + WALL - 1.0) / (16.0 + float(h[1])), 1.0)
 	g.put(float(h[0]) * k, (16.0 + float(h[1])) * k - 16.0, 1.055 + (float(h[2]) + lift - 1.055) * k)
 	g.size = float(h[3]) * k
-	g.mat.set_shader_parameter("farther", 1.0 / k)
+	g.far = 1.0 / k
 	g.yaw = float(h[4])
 	g.fwd = 0.0
 	g.side = 0.0
@@ -399,6 +399,7 @@ func _drape(c: MeshInstance3D, root: float, edge: float, puff: float) -> void:
 	m.set_shader_parameter("hand", curtain_hand)
 	m.set_shader_parameter("wave", clock * 1.7)
 	m.set_shader_parameter("front", front_light)
+	m.set_shader_parameter("folds", 1.0 if curtain_edge_b <= -WING else 0.55)       # 两边各半幅的时候，褶子也只要一半
 
 
 ## 她吊在幕后头的时候，画面上从哪到哪被幕挡着（两幅，左右左右）；她在幕前头就是全 0。

@@ -572,7 +572,8 @@ func _time_it() -> void:
 	var span: float = all - FAST
 	if span < 4.0:
 		return
-	var need: float = _his_ready() + 8.0
+	var early: float = maxf(c - float(clip["hits"][0]["win"][0]), 0.0)      # 刃最早能比 c 早几格蹭到人
+	var need: float = (_his_ready() + 8.0) * float(fight["fast"][phase - 1]) + early
 	var t: float = maxf(all, need)
 	var hold: Array = clip.get("hold", [])       # 这一招可以憋一会儿再放
 	if not hold.is_empty() and _rng.randf() < 0.4:

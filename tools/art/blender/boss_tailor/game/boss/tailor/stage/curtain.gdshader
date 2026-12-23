@@ -13,6 +13,7 @@ uniform float hand = 1.9;                 // 手攥在多高
 uniform float pull = 0.0;                 // 正拽着跑：上下两头落在手后面几成
 uniform float puff = 0.0;                 // 停下来以后还在晃（米，会正负）
 uniform float wave = 0.0;
+uniform float folds = 1.0;                // 褶子留几成
 uniform float wide = 18.6;                // 全拉开有多宽
 uniform float front = 0.0;                // 幕正面的白光
 uniform vec3 white = vec3(0.555, 0.510, 0.500);
@@ -52,9 +53,10 @@ void vertex() {
 	float u = UV.x;
 	float v = UV.y;
 	float am = COLOR.r * 1.2;
-	vec3 p = cloth(u, v, UV2.x, am);
-	vec3 pu = cloth(u + 0.0005, v, UV2.x + UV2.y * 0.0005, am);
-	vec3 pv = cloth(u, v + 0.004, UV2.x, am);
+	float ph = UV2.x * folds;
+	vec3 p = cloth(u, v, ph, am);
+	vec3 pu = cloth(u + 0.0005, v, ph + UV2.y * folds * 0.0005, am);
+	vec3 pv = cloth(u, v + 0.004, ph, am);
 	vec3 n = normalize(cross(pv - p, pu - p));
 	if (n.z < 0.0) {
 		n = -n;
@@ -62,7 +64,7 @@ void vertex() {
 	wnor = n;
 	wpos = p;
 	fold = clamp(0.5 + (deep - (-p.z)) * 1.9, 0.0, 1.0);        // 鼓出来的褶顶 1，凹进去的褶底 0
-	along = UV2.x;
+	along = ph;
 	VERTEX = (VIEW_MATRIX * vec4(p, 1.0)).xyz;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 }

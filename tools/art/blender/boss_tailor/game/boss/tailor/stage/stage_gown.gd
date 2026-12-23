@@ -21,10 +21,12 @@ var side: float = 0.0
 var flare: float = 0.0
 var size: float = 1.0
 var glow: float = 0.0
+var far: float = 1.0                          # 雾按它真在的地方的几倍远算（慢慢变过去）；1 = 就在这儿
 var strung: bool = true
 var wave: float = 0.0
 
 var _was: Vector3 = Vector3.INF
+var _far: float = 1.0
 var _lag: Vector3 = Vector3.ZERO
 var _lag_v: Vector3 = Vector3.ZERO
 
@@ -101,7 +103,8 @@ func settle(delta: float) -> void:
 	if not visible:
 		_was = Vector3.INF
 		return
-	if _was == Vector3.INF:
+	var fresh: bool = _was == Vector3.INF
+	if fresh:
 		_was = at
 	var d: float = maxf(delta, 0.001)
 	var v: Vector3 = (at - _was) / d
@@ -119,6 +122,8 @@ func settle(delta: float) -> void:
 	mat.set_shader_parameter("lag", _lag)
 	mat.set_shader_parameter("wave", wave)
 	mat.set_shader_parameter("glow", glow)
+	_far = far if fresh else lerpf(_far, far, 1.0 - exp(-delta * 2.2))
+	mat.set_shader_parameter("farther", _far)
 	if thread != null:
 		var top: float = 17.0
 		var from: float = at.z + 0.26 * size
