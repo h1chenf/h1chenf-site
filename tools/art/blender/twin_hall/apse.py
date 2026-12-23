@@ -75,7 +75,7 @@ def veil():
     """尽头的蜡帘：从云边挂下来。当中的盲拱让开，只挂到拱尖上头；越往两边挂得越长、越密。蜡从云上的线上淌下来，顺墙往下爬。"""
     def low(r, c0, w):
         side = ss(11, 26, abs(c0)); lo = 13.2 + 9 * r.random() ** 1.3 - side * (3 + 8.5 * r.random()); return lo - (7 * r.random() if w < .2 and r.random() < .14 else 0)
-    top = lambda x, y: np.minimum(sky.low(np.arctan2(x, y - YC - .6)) + 2.6, 46.0)
+    top = lambda x, y: np.minimum(sky.low(np.arctan2(x, y - YC - .6)) + 2.6 + 16 * ss(25, 27.5, np.abs(x)), 46.0)                       # 挨着门的那几米挂到云里头去：镜头滑到边上，从蜡柱和云的缝里看得见它的上沿
     return hung(*strips(RW * math.radians(58) + 10.5, 2.6, 46.0, 620, 5, low, rim=17.0), way, RW * (1 - math.cos(AW / 2 / RW)) + .14, top=top)
 
 
