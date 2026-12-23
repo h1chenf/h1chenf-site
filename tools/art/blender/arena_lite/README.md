@@ -133,4 +133,5 @@ tools/art/bin/godot --headless --path tools/art/godot/arena_lite --export-pack W
 - Godot 兼容模式里，`texture()` 给的和 `ALBEDO` 要的都是显示值，不是线性值；引擎自己又用近似公式来回换，最暗的地方会被压黑，开了晕光压得更多。`stage/color.gdshaderinc` 里垫回去了，混透明偏暗也在那里补。
 - 引擎自动减面还会把线减没，所以线的 `lod_bias` 调得很大。
 - 比白还亮的窗要等雾片画完再画（`stage/window.gdshader`），颜色先压到 1，不然隔着雾就发灰。
+- glb 里贴图坐标的 V 是倒着数的。拿它存别的数（烛火上每一点离火根多高）要先倒一次，不然火苗不是晃，是整朵平移，离开灯芯。
 - 没有显卡的机器上开 MSAA 会卡死，出图用 `--fine`（画两倍大再缩）。
