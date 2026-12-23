@@ -8,65 +8,18 @@
 from __future__ import annotations
 
 import argparse
-import subprocess
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image
 
 from reacts import react
-from score_film import FONT, face_light, paint, raster
+from film_kit import H, INK, LIGHT, DIM, W, Lens, bg, encoder, marks, write
+from score_film import face_light, paint
 from skills_tailor import MOVES, SAY, perform
 
-W, H, SS = 1920, 1080, 2
 GROUND = 0.87
 SIDE_W = 560                                            # 慢放时右边那一列多宽
 BOOT = 620.0                                            # 近景一米多少像素
-
-
-def bg(w, h, gy):
-    """灰墙、灰地。"""
-    im = np.empty((h, w, 3), np.uint8)
-    im[:] = np.linspace(166, 146, h).astype(np.uint8)[:, None, None]
-    if gy < h:
-        im[max(0, gy):] = np.linspace(98, 84, h).astype(np.uint8)[max(0, gy):][:, None, None]
-    return im
-
-
-class Lens:
-    """一块画面：正侧面，平行投影。"""
-
-    def __init__(self, w, h):
-        self.w, self.h = w, h
-        self.zb = np.empty((h * SS, w * SS), np.float32)
-        self.buf = np.zeros((h * SS, w * SS, 4), np.uint8)
-
-    def shoot(self, base, parts, cx, ppm, gy):
-        """parts = [(顶点, 面, 每面颜色)]；cx = 画面正中对着世界里的哪个 x；gy = 地面在第几行。"""
-        w, h, k = self.w, self.h, ppm * SS
-        P = []
-        for V, T, C in parts:
-            Q = np.stack([(V[:, 0] - cx) * k + w * SS / 2, gy * SS - V[:, 2] * k], 1)
-            q = Q[T]
-            lo, hi = q.min(1), q.max(1)
-            on = (hi[:, 0] > 0) & (lo[:, 0] < w * SS) & (hi[:, 1] > 0) & (lo[:, 1] < h * SS)
-            if on.any():
-                P.append((q[on], (-V[:, 1])[T][on], C[on]))
-        out = base.copy()
-        if not P:
-            return out
-        a = np.concatenate([p[0].reshape(-1, 2) for p in P])
-        x0, y0 = (int(np.clip(v // SS * SS - SS * 2, 0, m)) for v, m in zip(a.min(0), (w * SS - SS, h * SS - SS)))
-        x1, y1 = (int(np.clip(v // SS * SS + SS * 3, SS, m)) for v, m in zip(a.max(0), (w * SS, h * SS)))
-        z, b = self.zb[y0:y1, x0:x1], self.buf[y0:y1, x0:x1]
-        z[:], b[:] = -1e9, 0
-        for Q, D, C in P:
-            raster(Q, D, C, x0, y0, b, z)
-        c = b.reshape((y1 - y0) // SS, SS, (x1 - x0) // SS, SS, 4).astype(np.uint16)
-        n = (c[..., 3:4] > 0)
-        rgb, n = (c[..., :3] * n).sum((1, 3)), n.sum((1, 3))
-        r = out[y0 // SS:y1 // SS, x0 // SS:x1 // SS]
-        r[:] = ((rgb + r.astype(np.uint16) * (SS * SS - n)) // (SS * SS)).astype(np.uint8)
-        return out
 
 
 def bare(r, F):
@@ -79,25 +32,6 @@ def bare(r, F):
     return keep
 
 
-def write(base, *text):
-    im = Image.fromarray(base)
-    d = ImageDraw.Draw(im)
-    for xy, s, size, col in text:
-        d.text(xy, s, font=ImageFont.truetype(FONT, size), fill=col)
-    return np.asarray(im).copy()
-
-
-def marks(im, cx, ppm, gy):
-    """地面上每一米一道短线：镜头跟着人走的时候，看得出她走了多远、脚滑没滑。"""
-    h, w = im.shape[:2]
-    for x in range(int(np.floor(cx - w / 2 / ppm)), int(np.ceil(cx + w / 2 / ppm)) + 1):
-        c = int(round(w / 2 + (x - cx) * ppm))
-        if 1 <= c < w - 1 and gy < h:
-            im[gy:min(h, gy + 14), c - 1:c + 2] = 132
-    return im
-
-
-INK, LIGHT, DIM = (24, 25, 28), (232, 233, 235), (186, 188, 193)
 SHOE = np.array([(44, 47, 57), (74, 79, 92), (112, 119, 134), (158, 165, 178)], np.uint8)     # 近景里靴子和腿的四档灰
 
 
@@ -195,8 +129,7 @@ def main():
         for t, im in zip(ts, f.slow([min(f.s.m.real(t), f.n - 1) for t in ts])):
             Image.fromarray(im).save(a.out.replace(".png", f"_{t:g}.png"))
         return
-    ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", "60", "-i", "-",
-                           "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-threads", "1", a.out], stdin=subprocess.PIPE)
+    ff = encoder(a.out)
     fast = [q.tobytes() for q in f.fast()]
     for _ in range(2):
         for q in fast:

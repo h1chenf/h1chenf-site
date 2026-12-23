@@ -164,7 +164,8 @@ class Stage:
         self.hits, self.lines, self.foe_h = [], {}, foe_h
         self.foes = []                                  # [(tick, x, y)] 对方站在哪（主角的尺寸）
         self.last = {}                                  # 每条线上一次写的值，接站架时挑最近的一圈
-        self.pins = []
+        self.pins, self.stakes = [], []
+        self.drags = []                                 # 刀尖拖在地上的那几段（见 drag）
         self.sink, self.shift, self.dip = [], [], []    # 够到目标时叠上去的：胯往下沉、手挪、兵器尖往下压（见 aim）
         self.m = self.make(name, n)
         self.m.warp = self.warp
@@ -218,7 +219,7 @@ class Stage:
         return tuple(float(v) * self.karm for v in g)
 
     # ---- 写时间线 ----
-    BODY = ("yaw", "lean", "roll", "flip", "tilt", "spin", "neck", "look", "legR", "legL", "kneeR", "kneeL", "elbR", "elbL")
+    BODY = ("yaw", "lean", "roll", "flip", "tilt", "spin", "neck", "look", "legR", "legL", "kneeR", "kneeL", "elbR", "elbL", "rev")
 
     def k(self, t, pel=None, tor=None, A=None, B=None, two=None, hand=None, handB=None, **kw):
         """第 t tick 的一张姿势。没写的由前后自己连过去。
@@ -281,6 +282,43 @@ class Stage:
         self.pins.append((sd, t0, t1, at, blend))
         return self
 
+    def stake(self, t0, t1, p, d, blend=(3.0, 4.0)):
+        """刀钉在地里：从 t0 到 t1 刀柄（右拳心）停在世界里的 p（主角的尺寸，米），刀朝 d 指，人绕着它走，两只手一直握着柄。
+        blend = 钉进去、拔出来各揉几个 tick。"""
+        x, y, z = p
+        self.stakes.append((float(t0), float(t1), np.array([self.fx(x), self.fy(y), self.fl(z)]), unit(np.asarray(d, float)), blend))
+        return self
+
+    def staked(self, t, G, d, e):
+        """这一刻刀钉着没有：回（刀柄在哪，刀的方向，刃的方向，听它几成）。"""
+        for t0, t1, p, q, bl in self.stakes:
+            w = min(smooth((t - t0 + bl[0]) / bl[0]), smooth((t1 + bl[1] - t) / bl[1]))
+            if w > 0:
+                R = between(d, q)
+                ax = np.array([R[2, 1] - R[1, 2], R[0, 2] - R[2, 0], R[1, 0] - R[0, 1]])
+                a = math.degrees(math.acos(float(np.clip(d @ q, -1, 1)))) * w
+                R = rot(ax, a) if np.linalg.norm(ax) > 1e-6 else np.eye(3)
+                d, e = R @ d, R @ e
+                f = unit(np.cross(Y, d))                # 钉着的时候刀面朝镜头，不然只剩一条线
+                e = unit(e * (1 - w) + (f if f @ e >= 0 else -f) * w)
+                return G * (1 - w) + p * w, d, e, w
+        return G, d, e, 0.0
+
+    def drag(self, t0, t1, blend=(4.0, 4.0)):
+        """刀尖拖在地上：从 t0 到 t1 刀往哪边指照写的来，高低自己压到刀尖刚好擦着地。"""
+        self.drags.append((float(t0), float(t1), blend))
+        return self
+
+    def dragged(self, t, G, d, e, tip):
+        for t0, t1, bl in self.drags:
+            w = min(smooth((t - t0 + bl[0]) / bl[0]), smooth((t1 + bl[1] - t) / bl[1]))
+            h = np.array([d[0], d[1], 0.0])
+            if w > 0 and np.linalg.norm(h) > 0.1:
+                lo = max(-0.96, (0.008 - G[2]) / tip)
+                q = unit(d * (1 - w) + (unit(h) * math.sqrt(1 - lo * lo) + Z * lo) * w)
+                return q, between(d, q) @ e
+        return d, e
+
     def breath(self, t0, t1, **k):
         self.m.breath(t0, t1, **k)
         return self
@@ -303,6 +341,7 @@ class Stage:
     power = 1.0                                         # 发力那一层加多重（见 force.py）；0 = 不加
     ARMS = {"A": ("grip", "theta", "n")}                # 每件兵器在引擎里的三条线：握点、转到多少度、在哪个斜面里转
     force = None
+    steady = False                                      # True：刀慢下来时刃不翻面（只有主角的引擎有）
     quiet = False                                       # True：不写顿帧（烘进游戏用，顿帧由游戏在真砍到时加）
 
     def foe(self, *keys):
@@ -332,7 +371,8 @@ class Stage:
             self.carry()
         if aim and self.boss:
             self.aim()
-        self.flat = False
+        if self.steady:
+            self.m.hold_edge()
         fr = self.m.build()
         self.real = {q["t"]: self.m.real(q["t"]) for q in self.hits}
         return fr
@@ -561,6 +601,10 @@ class HeroStage(Stage):
                 out = super().control(t, dpel + stage.layer(stage.sink, t), pitch, ground_only)
                 out["G"] = out["G"] + stage.layer(stage.shift, t)
                 out["d"], out["e"] = stage.off_ground(out["G"], *stage.dipped(t, out["d"], out["e"]), stage.r.blade_tip)
+                if stage.drags:
+                    out["d"], out["e"] = stage.dragged(t, out["G"], out["d"], out["e"], stage.r.blade_tip)
+                if stage.stakes:
+                    out["G"], out["d"], out["e"], _ = stage.staked(t, out["G"], unit(np.asarray(out["d"])), out["e"])
                 return stage.pinned(out, t, self.geom)
         m = M(B.Body(self.r), name, n)
         m.peel = True
@@ -628,7 +672,7 @@ class HeroStage(Stage):
         if nm == "foot":
             ge, R, A = self.m.geom[sd], st["Rw"][i["foot_" + sd]], H[i["foot_" + sd]]
             return np.stack([A + R @ (ge[q] - ge["ank"]) for q in ("heel", "toe")] + [A])
-        return H[i[{"knee": "shin_", "elbow": "farm_"}[nm] + sd]][None]
+        return H[i[{"knee": "shin_", "elbow": "farm_", "shoulder": "uarm_"}[nm] + sd]][None]
 
     def mesh(self):
         r = self.r

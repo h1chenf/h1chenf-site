@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import argparse
+import importlib
 import json
 import math
 
@@ -100,11 +101,18 @@ def dummy(scale=1.0):
     return V * np.array([-1.0, -1.0, 1.0]), F[:n]
 
 
-if __name__ == "__main__":
-    from skills5 import MOVES, perform
+def book(move):
+    """这一招写在哪个招谱里。"""
+    for m in ("skills5", "skills10"):
+        q = importlib.import_module(m)
+        if move in q.MOVES:
+            return q
+    raise SystemExit(f"没有这一招：{move}")
 
+
+if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("move", choices=list(MOVES))
+    ap.add_argument("move")
     ap.add_argument("who", nargs="?", default="hero")
     ap.add_argument("out", nargs="?")
     ap.add_argument("--r", default="0,999,4")
@@ -120,7 +128,7 @@ if __name__ == "__main__":
     ap.add_argument("--player", action="store_true", help="BOSS 也按主角的快慢打（看动作用）")
     ap.add_argument("--check", action="store_true")
     a = ap.parse_args()
-    s = perform(a.move, a.who, player=a.player)
+    s = book(a.move).perform(a.move, a.who, player=a.player)
     if a.check or not a.out:
         print(json.dumps(s.m.check(), ensure_ascii=False))
         for q in s.report():
