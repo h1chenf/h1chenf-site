@@ -1,20 +1,20 @@
 """房子靠前的一半：地面、台沿、台口柱和台口的骨。后厅在 hall.py，两侧的门在 gate.py。
 规矩：灯罩是骨，蜡是肉，光从骨缝里漏；所有开口都是一朵烛焰的样子。"""
 import math, numpy as np
-import kit as k
+import kit as k, stone
 from kit import M, A, ss, noise1, rng, unit, sweep, tube, lathe, box, rect, circle, flame, flame_arch, plate, rim, curve, lerpk, offset, resample
 YF = -2.34                                     # 台口边
 
 # ---------- 地面、台沿 ----------
 def floor(seed=2, y1=46.4):
-    """方砖一直铺到后厅尽头；近处的带倒角、微微不平，远处的省着做。"""
-    g = rng(seed); a, b, bed = M(), M(), M(); t = .95; nx = 14; Y = YF + .16
-    for j in range(int((y1 - Y) / t) + 1):
-        for i in range(-nx, nx):
-            x0, y0 = i * t, Y + j * t; cx = A(x0 + t / 2, y0 + t / 2)
-            if abs(cx[0]) > (10.3 if cx[1] < 3.4 else 12.2): continue
-            e = .004; near = cx[1] < 14; m = box((x0 + e, y0 + e, -.07), (x0 + t - e, y0 + t - e, 0), .011 if near else 0, 2); V = m.arrays()[0].copy(); r = g.normal(0, .0011, 2); top = V[:, 2] > -.03; V[top, 2] += (V[top, :2] - cx) @ r + g.uniform(-.0012, .0006); m.V = [V]; (a if (i + j) % 2 else b).put(m, c=1 + g.normal(0, .055))
-    bed.put(box((-10.6, YF + .1, -.16), (10.6, 3.6, -.045))); bed.put(box((-12.6, 3.6, -.16), (12.6, y1 + 1.0, -.045))); lip = M().put(box((-10.6, YF - .02, -.07), (10.6, YF + .155, .001), .012, 2)); return a, b, bed, lip
+    """大理石长板一直铺到后厅尽头，隔一列错开半块；近处的带倒角、微微不平，远处的省着做。石纹见 stone.py。"""
+    g = rng(seed); a, bed = M(), M(); tw, tl, e, Y = stone.TW, stone.TL, stone.GAP, YF + .16
+    for i in range(-13, 13):
+        for j in range(int((y1 - Y) / tl) + 2):
+            y0 = Y + (j - .5 * (i % 2)) * tl; lo, hi = A(i * tw, max(y0, Y)), A((i + 1) * tw, min(y0 + tl, y1)); c = (lo + hi) / 2
+            if hi[1] - lo[1] < .1 or abs(c[0]) > (10.3 if c[1] < 3.4 else 12.2): continue
+            near = c[1] < 14; m = box((*(lo + e), -.07), (*(hi - e), 0), .004 if near else 0, 1); V = m.arrays()[0].copy(); r = g.normal(0, .0008, 2); top = V[:, 2] > -.03; V[top, 2] += (V[top, :2] - c) @ r + g.uniform(-.0008, .0004); m.V = [V]; a.put(m, c=1 + g.uniform(-.13, .09))                             # 一块块的深浅差一点
+    bed.put(box((-10.6, YF + .1, -.16), (10.6, 3.6, -.010))); bed.put(box((-12.6, 3.6, -.16), (12.6, y1 + 1.0, -.010))); lip = M().put(box((-10.6, YF - .02, -.07), (10.6, YF + .155, .001), .012, 2)); return a, bed, lip
 def stage_front():
     w, tr, fl = M(), M(), M(); X = A([-10.6, 0, 0], [10.6, 0, 0])
     def run(sec, m): S = np.array(sec, float); m.put(sweep(X, np.c_[-S[:, 0] * 1.0, S[:, 1]][::-1], up=(0, 0, 1)))        # sec: (y,z)

@@ -4,8 +4,8 @@ import math, numpy as np
 import kit as k
 from kit import M, A, ss, noise1, rng, unit, sweep, tube, lathe, rect, circle, curve
 TOP = {'黑幕': 3.55, '白幕_左': 4.5, '白幕_右': 4.7, '后幕_左': 6.6, '后幕_右': 7.2}                    # 挂杆在哪个 y
-# 收口在哪、布条拴到哪（台口柱背后，或者侧墙上）
-TIE = {'黑幕_左': ((-8.3, 3.45, 4.75), (-8.24, 3.27, 4.98)), '黑幕_右': ((8.3, 3.45, 4.55), (8.24, 3.27, 4.80)), '白幕_左': ((-7.55, 4.45, 3.7), (-8.40, 3.40, 4.35)), '白幕_右': ((6.55, 4.6, 6.05), (9.70, 4.02, 6.95)), '后幕_左': ((-7.0, 6.6, 5.7), (-12.52, 6.9, 7.0)), '后幕_右': ((8.3, 7.2, 4.6), (12.52, 7.4, 5.6))}
+# 收口在哪、布条拴到哪（台口柱背后，或者侧墙上）、收得多紧（和 curtains.py 里的半径一致）
+TIE = {'黑幕_左': ((-8.45, 3.45, 4.75), (-8.34, 3.27, 4.98), .28), '黑幕_右': ((8.45, 3.45, 4.55), (8.34, 3.27, 4.80), .28), '白幕_左': ((-7.75, 4.45, 4.75), (-8.40, 3.40, 5.40), .50), '白幕_右': ((6.75, 4.6, 6.05), (9.70, 4.02, 6.95), .34), '后幕_左': ((-7.0, 6.6, 5.7), (-12.52, 6.9, 7.0), .32), '后幕_右': ((8.3, 7.2, 4.6), (12.52, 7.4, 5.6), .40)}
 
 
 class Cl:
@@ -60,9 +60,9 @@ def rope(P, r=.022, turns=9):
 
 def tie(name, seed):
     """收口：布条绕三圈，朝镜头打个结，垂两条尾巴；另一头一根绳拉到墙上的铁环。返回 (布条, 绳, 铁件)。"""
-    X = Cl(name).X; c, hook = map(lambda q: A(*q), TIE[name]); band, rp, iron = M(), M(), M(); B = X[np.linalg.norm(X - c, axis=1) < .85]; d = np.linalg.svd(B - B.mean(0), full_matrices=False)[2][0]; d = d * np.sign(d[2]); e1 = unit(A(1, 0, 0) - d[0] * d); e2 = np.cross(d, e1); S = np.linspace(-.14, .14, 7); th = np.linspace(0, 2 * np.pi, 49)[:-1]; CC, RR = [], []
+    X = Cl(name).X; c, hook = map(lambda q: A(*q), TIE[name][:2]); near = 1.25 * TIE[name][2]; band, rp, iron = M(), M(), M(); B = X[np.linalg.norm(X - c, axis=1) < 1.6 * near]; d = np.linalg.svd(B - B.mean(0), full_matrices=False)[2][0]; d = d * np.sign(d[2]); e1 = unit(A(1, 0, 0) - d[0] * d); e2 = np.cross(d, e1); S = np.linspace(-.14, .14, 7); th = np.linspace(0, 2 * np.pi, 49)[:-1]; CC, RR = [], []
     for s in S:
-        q = X[(np.abs((X - c) @ d - s) < .06) & (np.linalg.norm(X - c, axis=1) < 1.0)]; m = q.mean(0); u = np.stack([(q - m) @ e1, (q - m) @ e2], 1); ang = np.arctan2(u[:, 1], u[:, 0]); r = np.hypot(*u.T); h = np.array([np.max(r * np.clip(np.cos(ang - t), 0, 1)) for t in th])                       # 每个方向上布伸到多远
+        q = X[(np.abs((X - c) @ d - s) < .06) & (np.linalg.norm(X - c - s * d, axis=1) < near)]; m = q.mean(0); u = np.stack([(q - m) @ e1, (q - m) @ e2], 1); ang = np.arctan2(u[:, 1], u[:, 0]); r = np.hypot(*u.T); h = np.array([np.max(r * np.clip(np.cos(ang - t), 0, 1)) for t in th])                       # 每个方向上布伸到多远。只算收紧的那一把，旁边兜出去的不算，不然带子会空出一圈
         f = np.fft.rfft(h); f[6:] = 0; CC.append(m); RR.append(np.fft.irfft(f, len(th)))
     CC, RR = np.array(CC), np.array(RR); turns = 3; t = np.linspace(0, 1, 150); a0 = math.atan2(*(A(0, -1, 0) @ np.stack([e2, e1], 1))); a = a0 + 2 * np.pi * turns * t; s = -.09 + .18 * t + .012 * noise1(t * 7, seed); si = np.interp(s, S, np.arange(len(S))); i0 = np.clip(si.astype(int), 0, len(S) - 2); f = (si - i0)[:, None]; cc = CC[i0] * (1 - f) + CC[i0 + 1] * f; g = lambda i: np.interp(a % (2 * np.pi), np.r_[th, 2 * np.pi], np.r_[RR[i], RR[i][:1]]) if np.isscalar(i) else np.array([np.interp(x % (2 * np.pi), np.r_[th, 2 * np.pi], np.r_[RR[j], RR[j][0]]) for x, j in zip(a, i)])
     rad = g(i0) * (1 - f[:, 0]) + g(i0 + 1) * f[:, 0] + .012; O = e1 * np.cos(a)[:, None] + e2 * np.sin(a)[:, None]; P = cc + O * rad[:, None] + d * s[:, None] * 0 + d * ((s - (cc - c) @ d))[:, None]; band.put(sweep(P, np.c_[np.linspace(-1, 1, 7) * .042, .010 * np.cos(np.linspace(-1, 1, 7) * 4.5)].tolist() + np.c_[np.linspace(1, -1, 7) * .042, np.full(7, -.012)].tolist(), up=O))

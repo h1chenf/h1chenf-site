@@ -8,9 +8,9 @@ SPLIT = dict(台前=.26, 后厅=.5, 八音盒=.12, 裁衣台=.12)               
 WHOLE = ('乐池_地', '地面_底', '八音盒_吊索')                          # 看不见的底、细绳，不切
 LONG = {'台口_压边': .6, '台沿_木': .4, '台沿_线脚': .5}               # 又长又直的，切稀一点
 # 缝里压多少、大凹处压多少、棱上提多少
-AMOUNT = {'蜡': (.34, .22, .10), '布': (.42, .40, .10), '地': (.55, .30, .25), '银': (.60, .25, .45), '骨': (.62, .42, .55)}
-KIND = {x: '布' for x in ('花边', '拉绳', '黑幕', '灰幕', '白幕', '白布', '灰布', '黑布')} | {x: '银' for x in ('旧银', '旧银深', '旧铜', '厅线脚', '台线脚', '滚边')} | {'蜡': '蜡', '地砖深': '地', '地砖浅': '地'}
-SKIP = {'窗纸', '光', '玻璃', '火', '线', '芯', '暗处', '门后', '主角', '裁缝'}
+AMOUNT = {'蜡': (.34, .22, .10), '布': (.42, .40, .10), '裙': (.30, .20, .12), '地': (.40, .30, 0), '银': (.60, .25, .45), '骨': (.62, .42, .55)}
+KIND = {x: '布' for x in ('花边', '拉绳', '黑幕', '灰幕', '白幕')} | {x: '裙' for x in ('白布', '灰布', '黑布')} | {x: '银' for x in ('旧银', '旧银深', '旧铜', '厅线脚', '台线脚', '滚边')} | {'蜡': '蜡', '大理石': '地', '石缝': '地'}
+SKIP = {'窗纸', '光', '玻璃', '火', '线', '芯', '暗处', '门后', '主角', '裁缝', '雾片'}
 NEAR, FAR, LIFT = .10, .70, .022                                       # 近处的缝、远处的凹、看棱时把点抬起多高（米）
 
 
@@ -54,14 +54,14 @@ def build_all(P):
     S = rs.EmbreeScene()
     for n, p in P.items():
         for m, x in p.meshes:
-            if x in ('玻璃', '火', '线'): continue
+            if x in ('玻璃', '火', '线', '雾片'): continue
             V, Q, T, _ = m.arrays(); F = (np.vstack([T, Q[:, [0, 1, 2]], Q[:, [0, 2, 3]]]) if len(Q) else T).astype(np.int32)
             for i in range(len(p.at) if p.at else 1): TriangleMesh(S, world(p, V, i).astype(np.float32), F)
     S.run(np.zeros((1, 3), np.float32), np.ones((1, 3), np.float32), query='DISTANCE'); return S
 
 
 def job(a):
-    n, i = a; p = PARTS[n]; m, x = p.meshes[i]; V, Q, T, _ = m.arrays(); W = world(p, V, len(p.at) // 2 if p.at else 0); N = normals(W, Q, T); return f'{n}|{i}', shade(RAY, W, N, AMOUNT[KIND.get(x, '骨')], .35 if KIND.get(x) == '布' else FAR)
+    n, i = a; p = PARTS[n]; m, x = p.meshes[i]; V, Q, T, _ = m.arrays(); W = world(p, V, len(p.at) // 2 if p.at else 0); N = normals(W, Q, T); return f'{n}|{i}', shade(RAY, W, N, AMOUNT[KIND.get(x, '骨')], .35 if KIND.get(x) in ('布', '裙') else FAR)
 
 
 def apply(P):

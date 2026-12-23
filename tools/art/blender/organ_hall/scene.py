@@ -6,6 +6,7 @@ import math, os, sys, time, numpy as np
 import plan as p, kit as k
 from kit import A
 import bpy, look, stage_view as v
+look.GLOW['much'] = 0                            # 晕光是裁缝戏台用的，这座殿不加
 COOL, NEUT, WARM, WAX = (.972, .984, 1.065), (1, 1, 1), (1.04, .996, .962), (1.020, .996, .985)              # 偏一点点蓝紫，照概念图量的：红绿几乎一样多，蓝多半成
 SKY = (.925, .980, 1.12)
 # 名字: (明度, 偏色, 粗糙, 金属, 自发光倍数)

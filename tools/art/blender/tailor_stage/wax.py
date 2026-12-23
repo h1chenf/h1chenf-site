@@ -166,11 +166,11 @@ def stage_wax(seed=0):
 
 
 def mound(seed=0):
-    """八音盒正底下：滴了不知多少年，地上积起一小堆，边上溅着蜡点。"""
+    """八音盒最长那根蜡的正底下：滴了不知多少年，地上积起一小堆，边上溅着蜡点，中间还连着一根细细的蜡丝。"""
     import musicbox as mb
-    p = mb.W(A([0, -.95, mb.WHEEL_Z]))[0]; c = (float(p[0]), float(p[1])); g = rng(seed); ch = pool(c, .66, seed + 1, 15, 2.6, .85, 0, True, 2) + pool(c, .36, seed + 3, 11, 3.4, .9, .035, False, 2) + pool(c, .20, seed + 5, 9, 4.2, 1, .085, False, 1)
+    V = mb.wax_parts()['八音盒_蜡'][0].arrays()[0]; p = V[V[:, 2].argmin()]; c = (float(p[0]), float(p[1])); g = rng(seed); ch = pool(c, .66, seed + 1, 15, 2.6, .85, 0, True, 2) + pool(c, .36, seed + 3, 11, 3.4, .9, .035, False, 2) + pool(c, .20, seed + 5, 9, 4.2, 1, .085, False, 1)
     for i in range(8): a, q = g.uniform(0, 2 * math.pi), .20 * g.random() ** .6 * (i > 0); h = (.30 if i == 0 else .20 * (1 - q / .40) * g.uniform(.5, 1.2)) + .08; u = np.linspace(0, 1, 7); ch.append((np.c_[c[0] + q * math.cos(a) + 0 * u, c[1] + q * math.sin(a) * .85 + 0 * u, .03 + h * u], (8.5 if i == 0 else 6.5) * (1 - .62 * u ** .8), None, None))
-    z0 = float(p[2]) - 2.3; t = np.linspace(0, 1, 60); w = .55 + .35 * noise1(t * 9, 3) + 1.1 * np.exp(-((t * 7.3) % 1 - .5) ** 2 / .012) * (t > .1); ch.append((np.c_[c[0] + .012 * noise1(t * 3, 1), c[1] + .012 * noise1(t * 3, 2), z0 + (.20 - z0) * t], np.clip(w, .5, 1.7), None, None)); return dict(蜡=mesh(ch, 1.2, 1.8))
+    z0 = float(p[2]) + .06; t = np.linspace(0, 1, 60); w = .55 + .35 * noise1(t * 9, 3) + 1.1 * np.exp(-((t * 7.3) % 1 - .5) ** 2 / .012) * (t > .1); ch.append((np.c_[c[0] + .012 * noise1(t * 3, 1), c[1] + .012 * noise1(t * 3, 2), z0 + (.20 - z0) * t], np.clip(w * .85, .5, 1.4), None, None)); return dict(蜡=mesh(ch, 1.2, 1.8))
 
 
 JOBS = {'侧门蜡_右': lambda: gate_wax(0), '侧门蜡_左': lambda: gate_wax(4), '台口柱蜡_右': lambda: prosc_wax(0), '台口柱蜡_左': lambda: prosc_wax(5), '灯骨蜡_1': lambda: rib_wax(1), '灯骨蜡_2': lambda: rib_wax(2), '灯骨蜡_3': lambda: rib_wax(3),
