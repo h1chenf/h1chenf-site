@@ -117,10 +117,10 @@ def lights(k=1.0):
     L('背光', (0, 12.0, 10.5), (0, 1.0, 1.0), 8, 2000 * k, blue, 100, 2.5, glossy=False)                             # 裙子、幕、人的边都靠它勾
     L('台顶', (0, 2.8, 16), (0, 3.8, 0), 2.6, 980 * k, silk, 54)
     for q, s in sides:
-        lit(L('白幕光_' + s, (-q * 2.6, -1.2, 3.4), (q * 7.2, 4.4, 2.6), 3.2, (400 if q < 0 else 300) * k, silk, 84), ('白幕_' + s,)); lit(L('白幕底光_' + s, (q * 2.4, -6.5, 4.5), (q * 6.6, 4.4, 5.0), 3.0, 120 * k, silk, 80), ('白幕_' + s,))
+        lit(L('白幕光_' + s, (-q * 2.6, -1.2, 3.4 if q < 0 else 2.0), (q * 7.2, 4.4, 2.6 if q < 0 else 1.4), 3.2, (400 if q < 0 else 390) * k, silk, 84 if q < 0 else 62), ('白幕_' + s,)); lit(L('白幕底光_' + s, (q * 2.4, -6.5, 4.5), (q * 6.6, 4.4, 5.0), 3.0, 120 * k, silk, 80), ('白幕_' + s,))
         L('裙灯_' + s, (q * 3.6 + 1.2, -4.2, 7.8), (q * 2.6, 4.4, 4.0), 1.2, (66 if q < 0 else 116) * k, silk, 50); L('后排灯_' + s, (q * 1.0, 8.5, 17), (q * 4.4, 17, 5.2), 2.0, 180, blue, 55)
         wood = ('侧门_', '侧门扇', '台口', '过道', '裁衣台', '黑幕', '楣幕', '幕_'); lit(L('门侧光_' + s, (q * 2.2, -2.6, 5.4), (q * 9.2, 1.0, 3.2), 1.0, 105 * k, white, 95), (*wood, '侧门蜡')); lit(L('门勾边_' + s, (q * 2.8, 3.0, 9.0), (q * 9.2, 1.0, 3.2), .7, 120 * k, white, 95), wood)
-        lit(L('门脚光_' + s, (q * 6.6, -2.6, 2.6), (q * 8.4, 1.6, .9), 1.0, 17 * k, white, 60), ('侧门', '台口柱'))
+        lit(L('门脚光_' + s, (q * 6.6, -2.6, 2.6), (q * 8.4, 1.6, .9), 1.0, 27 * k, white, 60), ('侧门', '台口柱'))
         L('过道灯_' + s, (q * 10.75, 1.16, 3.15), (q * 11.3, 1.25, .6), .5, 22, white)                                                       # 铁花门背后过道里的灯，把铁花衬出来
     for n, p in dict(F=32, G=25, J=118, K=46, H=82, I=88, L=58, M=60, N=80).items():                              # 后厅里一件件小小的亮裙子：越远越小，厅才显得深
         x, y, z = rigging.PLACE[n][:3]; lit(L('远裙灯_' + n, (x * .5, y - 7, z + 6.5), (x, y, z - 1.1), .8, p * k, silk, 34), ('裙子_' + n,))
@@ -130,8 +130,9 @@ def lights(k=1.0):
     c = bpy.context.scene.cycles; c.max_bounces = 5; c.diffuse_bounces = c.glossy_bounces = c.transmission_bounces = 2; c.transparent_max_bounces = c.min_transparent_bounces = 24        # 雾片一层隔一层，透明的次数要给够，不然暗处冒网点
 
 
-def fog(on=True):
-    """雾做在合成里（按离镜头多远混一层冷灰），材质本身是干净的。背景透明：没有东西的地方不上雾，存成 RGB 就是黑的。"""
+def fog(on=True, glow=False):
+    """雾做在合成里（按离镜头多远混一层冷灰），材质本身是干净的。背景透明：没有东西的地方不上雾，存成 RGB 就是黑的。
+    glow：亮的地方往外晕一点点（GLOW），白幕和台面才像真被灯照着。"""
     s = bpy.context.scene; w = s.world; vl = s.view_layers[0]; vl.use_pass_mist = True; far = 90.0; w.mist_settings.start = 0; w.mist_settings.depth = far; w.mist_settings.falloff = 'LINEAR'; s.render.film_transparent = True; s.render.image_settings.color_mode = 'RGB'
     t = bpy.data.node_groups.new('雾', 'CompositorNodeTree'); t.interface.new_socket('Image', in_out='OUTPUT', socket_type='NodeSocketColor'); N, K = t.nodes, t.links; r = N.new('CompositorNodeRLayers'); o = N.new('NodeGroupOutput'); al = r.outputs['Alpha']
     def math_(op, a, b): x = N.new('ShaderNodeMath'); x.operation = op; [K.new(q, x.inputs[i]) if hasattr(q, 'node') else setattr(x.inputs[i], 'default_value', q) for i, q in enumerate((a, b))]; return x.outputs[0]
@@ -141,7 +142,7 @@ def fog(on=True):
         return m.outputs[2]
     d = math_('MULTIPLY', math_('DIVIDE', math_('SUBTRACT', r.outputs['Mist'], math_('SUBTRACT', 1.0, al)), math_('MAXIMUM', al, .05)), far)               # 边上半透明的点，只算有东西的那一半有多远
     f = math_('SUBTRACT', 1.0, math_('POWER', .5, math_('DIVIDE', math_('MAXIMUM', math_('SUBTRACT', d, FOG['start']), 0.0), FOG['half']))); res = mix(f, r.outputs['Image'], mix(al, (0, 0, 0, 1), (*tint(*FOG['color']), 1))) if on else r.outputs['Image']
-    if GLOW['much']:                                                                                                # 亮的地方往外晕一点点，白幕和台面才像真被灯照着
+    if glow:
         g = N.new('CompositorNodeGlare')
         for n, q in (('Type', 'Bloom'), ('Threshold', GLOW['from']), ('Smoothness', .6), ('Strength', GLOW['much']), ('Size', GLOW['wide'])): g.inputs[n].default_value = q
         K.new(res, g.inputs['Image']); res = g.outputs['Image']

@@ -71,6 +71,7 @@ def parts(shaded=True):
         if q: p.meshes = [(k.simplify(m, q) if m.n > 1500 else m, x) for m, x in p.meshes]
         c = next((v for a, v in DIM.items() if n.startswith(a)), None)
         if c: p.meshes = [(M().put(m, c=c), x) for m, x in p.meshes]
+    for n in ('侧门蜡_左', '侧门蜡_右'): P[n].meshes = [(M().put(m, c=1 - .48 * k.ss(4.4, 5.4, m.arrays()[0][:, 2])), x) for m, x in P[n].meshes]            # 二层腰檐上的蜡在暗处，压下去，不然两个角上各亮一块
     P = shade.refine(P); return shade.apply(P) if shaded else P
 
 
@@ -85,6 +86,6 @@ def place(P, ma, hide=()):
         if p.cut is not None: q = np.zeros((len(me.vertices), 3), np.float32); q[:len(p.cut), :2] = p.cut; me.attributes.new('裁片', 'FLOAT_VECTOR', 'POINT').data.foreach_set('vector', q.ravel())
         for i, d in enumerate(p.at or [(0, 0, 0)]):
             o = bpy.data.objects.new(n if not p.at or len(p.at) == 1 else f'{n}_{i + 1}', me); c.objects.link(o); o.location = d; out[o.name] = o
-            if p.group == '雾': o.visible_shadow = o.visible_diffuse = False
+            if p.group == '雾': o.visible_shadow = o.visible_diffuse = False; o.display_type = 'WIRE'                      # 编辑窗口里只画线框，不然一片白挡着后厅
             if p.frame: from_, at = p.frame; import mathutils; o.matrix_world = mathutils.Matrix([[*from_[:, r], at[r]] for r in range(3)] + [[0, 0, 0, 1]])
     return out
