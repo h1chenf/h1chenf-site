@@ -43,7 +43,9 @@ class ZBuf:
         F = np.ascontiguousarray(F, np.int64); _z(np.ascontiguousarray(S, np.float64), F, s.Z, s.T, s.B, s.n, cull); s.parts.append((s.n, F, tag)); s.n += len(F)
     def pixels(s, k):
         """第 k 件可见的像素：(y, x), 三个顶点号, 三个重心权。"""
-        n0, F, _ = s.parts[k]; y, x = np.nonzero((s.T >= n0) & (s.T < n0+len(F))); t = s.T[y, x]-n0; b = s.B[y, x]; return (y, x), F[t], np.stack([1-b[:, 0]-b[:, 1], b[:, 0], b[:, 1]], 1)
+        if getattr(s, '_n', None) != s.n:      # 全图只扫一遍，按件分好
+            y, x = np.nonzero(s.T >= 0); t = s.T[y, x]; o = np.argsort(t, kind='stable'); s._y, s._x, s._t, s._n = y[o], x[o], t[o], s.n
+        n0, F, _ = s.parts[k]; a, b = np.searchsorted(s._t, [n0, n0+len(F)]); y, x, t = s._y[a:b], s._x[a:b], s._t[a:b]-n0; b = s.B[y, x]; return (y, x), F[t], np.stack([1-b[:, 0]-b[:, 1], b[:, 0], b[:, 1]], 1)
 
 @nb.njit(cache=True, fastmath=True, parallel=True)
 def bilin(I, X, Y):

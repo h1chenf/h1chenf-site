@@ -33,6 +33,20 @@ def join(*ms):
     return Mesh(np.vstack([m.V for m in ms]), np.vstack([m.F+k for m, k in zip(ms, o)]), np.vstack([m.uv for m in ms]), np.concatenate([m.e for m in ms]), min(m.ang for m in ms), np.concatenate([m.side for m in ms]))
 def weld(m, eps=1e-4):
     k = np.round(m.V/eps).astype(np.int64); _, i, r = np.unique(k, axis=0, return_index=True, return_inverse=True); r = r.ravel(); F = r[m.F]; ok = (F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2]); return Mesh(m.V[i], F[ok], m.uv[i], m.e[i], m.ang, m.side[ok])
+def orient(m, eps=1e-3):
+    """把面的正反理顺：连着的面朝同一边，封口的壳一律朝外（按体积的正负）。"""
+    V = m.V; _, w = np.unique(np.round(V/eps).astype(np.int64), axis=0, return_inverse=True); f = w.ravel()[m.F]; K = f.max()+1; n = len(f); e = np.stack([f, np.roll(f, -1, 1)], -1).reshape(-1, 2); lo, hi = e.min(1), e.max(1); key = lo*K+hi; good = lo != hi; o = np.argsort(key, kind='stable'); o = o[good[o]]; k = key[o]; st = np.r_[0, np.flatnonzero(np.diff(k))+1, len(k)]; two = np.flatnonzero(np.diff(st) == 2); a, b = o[st[two]], o[st[two]+1]; fa, fb = a//3, b//3; odd = (e[a, 0] == e[b, 0]).astype(np.int8); nb = [[] for _ in range(n)]
+    for i, j, p in zip(fa.tolist(), fb.tolist(), odd.tolist()): nb[i].append((j, p)); nb[j].append((i, p))
+    fl = np.full(n, -1, np.int8); comp = np.zeros(n, int); c = 0
+    for s0 in range(n):
+        if fl[s0] >= 0: continue
+        fl[s0] = 0; comp[s0] = c; q = [s0]
+        while q:
+            i = q.pop()
+            for j, p in nb[i]:
+                if fl[j] < 0: fl[j] = fl[i] ^ p; comp[j] = c; q.append(j)
+        c += 1
+    F = np.where((fl == 1)[:, None], m.F[:, ::-1], m.F); T = V[F]; ar = np.linalg.norm(np.cross(T[:, 1]-T[:, 0], T[:, 2]-T[:, 0]), axis=1)+1e-12; W = np.bincount(comp, ar, c); C = np.stack([np.bincount(comp, T.mean(1)[:, i]*ar, c)/W for i in range(3)], 1); q = T-C[comp][:, None]; vol = np.bincount(comp, np.einsum('ij,ij->i', q[:, 0], np.cross(q[:, 1], q[:, 2])), c); r = m.copy(); r.F = np.where((vol[comp] < 0)[:, None], F[:, ::-1], F).copy(); return r
 def normals(m):
     """每个角的法线：和相邻面夹角小于 m.ang 的合起来，按面积加权。返回拆开后的 V, N, F, uv, e。"""
     w = np.round(m.V*2e3).astype(np.int64); _, r = np.unique(w, axis=0, return_inverse=True); r = r.ravel(); a = m.V[m.F]; fn = np.cross(a[:, 1]-a[:, 0], a[:, 2]-a[:, 0]); ar = np.linalg.norm(fn, axis=1); nn = fn/np.maximum(ar, 1e-12)[:, None]; c = np.cos(np.radians(m.ang))
@@ -198,7 +212,7 @@ def cutmesh(outline, holes=(), lines=(), step=(8., 8.), pts=None, scale=(1., 1.)
         import shapely.geometry as sg; hs.append(np.array(sg.Polygon(h).representative_point().coords[0])*sc)
     if hs: d['holes'] = np.array(hs)
     T = tr.triangulate(d, 'p'); V = T['vertices']/sc; F = T['triangles']; a = V[F]; ar = (a[:, 1, 0]-a[:, 0, 0])*(a[:, 2, 1]-a[:, 0, 1])-(a[:, 2, 0]-a[:, 0, 0])*(a[:, 1, 1]-a[:, 0, 1]); F = np.where((ar > 0)[:, None], F[:, ::-1], F); return V, F, ringi      # y 向下的平面：翻成从外面看逆时针
-def slab(q, F, rings, S, t=3., N=None, inner=True, ang=40., bev=0., uv=None, holesides=True):
+def slab(q, F, rings, S, t=3., N=None, inner=True, ang=40., bev=0., uv=None, holesides=True, taper=0.):
     """平面片 (q,F) 通过 S(q)->3D 弯起来，给厚度。N(q) 外法线（不给就从面上算）。"""
     V = S(q); m = Mesh(V, F, q if uv is None else uv, np.min([polydist(q, q[r]) for r in rings], 0), ang)
     if not t: return m
@@ -207,9 +221,9 @@ def slab(q, F, rings, S, t=3., N=None, inner=True, ang=40., bev=0., uv=None, hol
         for i in range(3): np.add.at(n, F[:, i], fn)
         n = unit(n)
     else: n = N(q)
-    B = V-n*t; ms = [m]
+    B = V-n*(t*np.clip(m.e/taper, 0, 1)[:, None] if taper else t); ms = [m]
     for k, r in enumerate(rings):
-        if k and not holesides: continue
+        if taper or k and not holesides: continue      # taper：布，边上薄到两层合成一条线，不用封边
         a = q[r]; ar = np.sum(a[:, 0]*np.roll(a[:, 1], -1)-np.roll(a[:, 0], -1)*a[:, 1]); r2 = r if (ar < 0) == (k == 0) else r[::-1]; G = np.stack([V[r2], B[r2]], 0); w = gmesh(G[:, ::-1], True, ang); w.side[:] = 2; w.e[:] = 0; ms.append(w)
     if inner: b = Mesh(B, F[:, ::-1], m.uv, m.e, ang, np.ones(len(F))); ms.append(b)
     r = join(ms); r.ang = ang; return r.clean()

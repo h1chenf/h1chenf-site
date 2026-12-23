@@ -23,15 +23,23 @@ def islands(F, n):
     from scipy.sparse import coo_matrix
     from scipy.sparse.csgraph import connected_components
     e = np.vstack([F[:, [0, 1]], F[:, [1, 2]]]); return connected_components(coo_matrix((np.ones(len(e), np.int8), (e[:, 0], e[:, 1])), shape=(n, n)), directed=False)[1]
-def weldrow(V, N, UV, F):
-    k = np.c_[np.round(V, 3), np.round(N, 2), np.round(UV, 5)]; _, i, r = np.unique(k, axis=0, return_index=True, return_inverse=True); return V[i], N[i], UV[i], r.ravel()[F]
-def pieces():
-    """名字 → (点, 法线, 贴图坐标 0..1 从上往下, 三角, 料子)。窗芯和花心按格分开，并成一件 窗芯_格名。"""
+def weldrow(V, N, UV, F, *more):
+    k = np.c_[np.round(V, 3), np.round(N, 2), np.round(UV, 5)]; _, i, r = np.unique(k, axis=0, return_index=True, return_inverse=True); return (V[i], N[i], UV[i], r.ravel()[F], *(m[i] for m in more))
+def sheet(names=None):
+    """贴图用的整件：名字 → 点、法线、贴图坐标、三角、片上位置 uv、离边 e、每面属于哪一面（side）、每面是不是自己占着贴图（借别人的不用画）、料子。"""
     D = pickle.load(open(f'{WK}/tex/skin.pkl', 'rb')); A = {}
     for c in D['C']:
-        a = A.setdefault(c['name'], [[], [], [], [], c['mat'], 0]); add = lambda V, N, u, F: (a[0].append(V), a[1].append(N), a[2].append(u/S), a[3].append(F+a[5]), a.__setitem__(5, a[5]+len(V))); add(c['V'], c['N'], c['at'], c['F'])
-        for (V, N, _), u in zip(c['x'], c['xat']): add(V, N, u, np.arange(len(V)).reshape(-1, 3))
-    o = {n: (*weldrow(*(np.vstack(x) for x in a[:4])), a[4]) for n, a in A.items()}; g = {}
+        if names and c['name'] not in names: continue
+        a = A.setdefault(c['name'], [[], [], [], [], [], [], [], [], c['mat'], 0]); n = len(c['V'])
+        for V, N, u, F, q, e, own in [(c['V'], c['N'], c['at'], c['F'], c['uv'], c['e'], 1)]+[(x[0], x[1], u, np.arange(len(x[0])).reshape(-1, 3), np.zeros((len(x[0]), 2)), np.full(len(x[0]), 99.), 0) for x, u in zip(c['x'], c['xat'])]:
+            for k, z in enumerate((V, N, u/S, F+a[9], q, e, np.full(len(F), c['side'], np.int8), np.full(len(F), own, bool))): a[k].append(z)
+            a[9] += len(V)
+    o = {}
+    for n, a in A.items(): V, N, U, F, q, e = weldrow(*(np.vstack(x) for x in a[:5]), np.concatenate(a[5])); o[n] = dict(V=V, N=N, U=U, F=F, uv=q, e=e, side=np.concatenate(a[6]), own=np.concatenate(a[7]), mat=a[8])
+    return o
+def pieces():
+    """名字 → (点, 法线, 贴图坐标 0..1 从上往下, 三角, 料子)。窗芯和花心按格分开，并成一件 窗芯_格名。"""
+    o = {n: (p['V'], p['N'], p['U'], p['F'], p['mat']) for n, p in sheet().items()}; g = {}
     for n in ('窗芯', '花心'):
         V, N, U, F, mt = o.pop(n); w = np.unique(np.round(V, 2), axis=0, return_inverse=True)[1].ravel(); lb = islands(w[F], w.max()+1)[w[F[:, 0]]]
         for k in np.unique(lb): f = F[lb == k]; p = V[f].reshape(-1, 3).mean(0); g.setdefault(shield.cell_of(p[0]+405-shield.X0, 1135-p[2]), []).append((V, N, U, f, mt))
