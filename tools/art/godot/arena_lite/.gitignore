@@ -1,0 +1,6 @@
+.godot/
+stage/*.glb
+stage/*.png
+*.import
+*.uid
+stage/*.json

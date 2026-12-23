@@ -26,13 +26,13 @@ def upright(x0, x1, z0, z1, y, a, nx=90, nz=70):
 
 def beam():
     """正中的光柱：芯子贴着那束线，外头一大圈淡的，越往上越宽。"""
-    m = M(); m.put(upright(-3.2, 3.2, .2, 60, YD + .6, lambda x, z: (.20 * np.exp(-(x / .55) ** 2) + .12 * np.exp(-(x / 1.7) ** 2)) * ss(3.2, 2.4, np.abs(x)) * (.55 + .45 * ss(0, 30, z)), 61, 30)); m.put(upright(-16, 16, .2, 60, YD + 4, lambda x, z: .20 * np.exp(-(x / (5 + .10 * z)) ** 2) * ss(16, 12, np.abs(x)) * (.35 + .65 * ss(4, 40, z)), 61, 30)); return m
+    m = M(); m.put(upright(-3.2, 3.2, .2, 78, YD + .6, lambda x, z: (.20 * np.exp(-(x / .55) ** 2) + .12 * np.exp(-(x / 1.7) ** 2)) * ss(3.2, 2.4, np.abs(x)) * (.55 + .45 * ss(0, 30, z)), 61, 38)); m.put(upright(-16, 16, .2, 78, YD + 4, lambda x, z: .20 * np.exp(-(x / (5 + .10 * z)) ** 2) * ss(16, 12, np.abs(x)) * (.35 + .65 * ss(4, 40, z)), 61, 38)); return m
 
 
 def bloom():
     """天窗底下那团白：把近处的云冲淡。"""
     m = M()
-    for y, a, z0, sx, sz in ((YD + 9, .72, 52, 12.5, 12.5), (YD + 2, .50, 52, 11, 11)): m.put(upright(-26, 26, 22, 62, y, lambda x, z, a=a, z0=z0, sx=sx, sz=sz: a * np.exp(-((x / sx) ** 2 + (np.minimum(z - z0, 0) / sz) ** 2) ** .9) * ss(26, 19, np.abs(x)), 70, 50))
+    for y, a, z0, sx, sz in ((YD + 9, .72, 52, 12.5, 12.5), (YD + 2, .50, 52, 11, 11)): m.put(upright(-26, 26, 22, 80, y, lambda x, z, a=a, z0=z0, sx=sx, sz=sz: a * np.exp(-((x / sx) ** 2 + (np.minimum(z - z0, 0) / sz) ** 2) ** .9) * ss(26, 19, np.abs(x)), 70, 60))
     return m
 
 
@@ -44,11 +44,9 @@ def cold():
 
 
 def rings(at):
-    """每朵火外头的一小圈晕，朝着镜头。"""
-    n = 12; a = np.arange(n) * 2 * math.pi / n; R = A(0, .25, .55, 1.0); K = A(.42, .17, .04, 0); m = M(); u, w = A(1, 0, 0), k.unit(A(0, math.sin(-.2), math.cos(.2)))
-    for x, y, z, h in at:
-        o = A(x, y - .10, z + h * .55); r = h * 1.9; V = np.vstack([[o]] + [o + r * q * (np.cos(a)[:, None] * u + np.sin(a)[:, None] * w) for q in R[1:]]); F = np.c_[np.zeros(n, int), 1 + np.arange(n), 1 + (np.arange(n) + 1) % n]; m.add(V, F, np.r_[K[0], np.repeat(K[1:], n)]); i = np.arange(n); j = (i + 1) % n
-        for b in range(2): c = 1 + b * n; d = c + n; m.T.append(np.vstack([np.c_[c + i, d + i, d + j], np.c_[c + i, d + j, c + j]]) + m.n - len(V))
+    """每朵火外头的一小圈晕，朝着镜头。一圈圈的点阵，行数列数都一样，轻量版打包时隔一个取一个。"""
+    q = np.array([0, .12, .25, .40, .55, .78, 1.0]); a = np.linspace(0, 2 * math.pi, 25); K = np.repeat(np.interp(q, (0, .25, .55, 1.0), (.42, .17, .04, 0))[:, None], len(a), 1); m = M(); u, w = A(1, 0, 0), k.unit(A(0, math.sin(-.2), math.cos(.2))); D = q[:, None, None] * (np.cos(a)[None, :, None] * u + np.sin(a)[None, :, None] * w)
+    for x, y, z, h in at: m.put(sheet(A(x, y - .10, z + h * .55) + D * h * 1.9, K))
     return m
 
 

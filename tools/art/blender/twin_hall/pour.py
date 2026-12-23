@@ -37,12 +37,12 @@ class Side:
     def find(s, z): return float(s.s[np.argmax(s.X[:, 1] <= z)])         # 走到多高的地方是第几米
 
 
-def feathers(V, side, where, F, ride=.12, proud=.32, k_=.022):
+def feathers(V, side, where, F, ride=.12, proud=.32, k_=.022, melt=.34):
     """一条条贴着面垂下来的蜡，像羽毛一样一层压一层：头是圆的，往下收成一个尖，尖翘在下一层的头上；够得着地的不收尖，落地那一截压扁摊开、和旁边的化在一起，不然一个个圆头像脚趾。
-    F：[(横着在哪, 从轮廓上第几米起, 多长, 半宽, 种子, 横着飘多少)...]；where(横, 往外多少) → (u, v)；proud：露在外头几成，露得多，条和条之间的沟才深。"""
+    F：[(横着在哪, 从轮廓上第几米起, 多长, 半宽, 种子, 横着飘多少)...]；where(横, 往外多少) → (u, v)；proud：露在外头几成，露得多，条和条之间的沟才深；melt：离地多高开始化开。"""
     B = []
     for c, s0, l, w, sd, dr in F:
-        s1 = min(s0 + l, side.s[-1]); m = max(6, int((s1 - s0) / (.42 * w)) + 2); q = np.linspace(s0, s1, m); t = np.linspace(0, 1, m); ends = s1 < side.s[-1] - .25; e = np.maximum(w * (.70 + .36 * ss(0, .10, t)) * (1 - (.82 if ends else .40) * t ** 1.4) * (1 + .13 * noise1(q / w * .55, sd)), V.h * .92); x, z, nx, nz = side.at(q); off = e * proud + ride * t - w * (proud + .10) * (1 - ss(0, .10, t)); u, v = where(c + dr * noise1(t * 1.6, sd + 1), x + off * nx); on = (1 - ss(.03, .34, z - side.X[-1, 1])) * (0 if ends else 1); B.append(np.c_[u, v, z + off * nz - on * e * .46, e * (1 + 1.1 * on), e * (1.22 - .84 * on), k_ + .10 * on])
+        s1 = min(s0 + l, side.s[-1]); m = max(6, int((s1 - s0) / (.42 * w)) + 2); q = np.linspace(s0, s1, m); t = np.linspace(0, 1, m); ends = s1 < side.s[-1] - .25; e = np.maximum(w * (.70 + .36 * ss(0, .10, t)) * (1 - (.82 if ends else .40) * t ** 1.4) * (1 + .13 * noise1(q / w * .55, sd)), V.h * .92); x, z, nx, nz = side.at(q); off = e * proud + ride * t - w * (proud + .10) * (1 - ss(0, .10, t)); u, v = where(c + dr * noise1(t * 1.6, sd + 1), x + off * nx); on = (1 - ss(.03, melt, z - side.X[-1, 1])) * (0 if ends else 1); B.append(np.c_[u, v, z + off * nz - on * e * .46, e * (1 + 1.1 * on), e * (1.22 - .84 * on), k_ + .10 * on])
     if B: V.blobs(np.vstack(B))
     return V
 
@@ -132,7 +132,7 @@ def inner():
     turned(V, u, v, [(.34, z - 1.6), (.40, z - .7), (.58, z - .30), (R * .90, z - .17), (R * 1.04, z), (R * .98, z + .14), (R * .6, z + .20), (0, z + .20)], .10, .05, 3); hang = candles(V, TALL, 60) + candles(V, LOWC, 160, foot=.10); drown(V, TALL, 700, (.10, .17), FRONT, 4.7); drown(V, LOWC, 800, (.08, .12)); V.pour(hang)
     for (u0, u1, v0, v1, z), s, w in zip(INNER, (31, 32), ((.12, .20), (.12, .19))): fringe(V, (u0 - .1, v0 - .2), (u1 - .1, v0 - .2), z, w, s, low=.04 if s == 32 else 2.4); fringe(V, (u0 - .2, v1), (u0 - .2, v0 - .1), z, w, s + 5, low=.04 if s == 32 else 2.4)
     L = drips(u, v, R * 1.05, z, (.10, .16), (.8, 3.6), g, 2.3, seed=9) + coat(V, *R1, 34, 22) + coat(V, *R2, 35, 20)
-    for i in range(20): L.append(dict(x=g.uniform(-7.2, -5.6), y=-.1, z=g.uniform(14.0, 19.0), r=g.uniform(.08, .20), L=g.uniform(4, 12), seed=50 + i, wob=.14, neck=.4, k=.06))                  # 门边墙上淌下来的
+    for i in range(20): L.append(dict(x=g.uniform(-5.85, -5.2), y=-.1, z=g.uniform(14.0, 19.0), r=g.uniform(.08, .20), L=g.uniform(4, 12), seed=50 + i, wob=.14, neck=.4, k=.06))                  # 门边墙上淌下来的
     for i in range(40): x = g.uniform(-14.2, -5.6); y = -12.9 + g.uniform(-.2, .6) if x > -13.2 else g.uniform(-12.5, -8.5); w = g.uniform(.10, .22); a = FRONT + g.normal(0, .5) - .5 * (x < -12.6); L.append(dict(x=x, y=y, z=V.top(x, y) + w * .3, r=w, L=g.uniform(.4, 1.5), dx=math.cos(a), dy=math.sin(a), bx=math.cos(a), by=-.3, seed=i + 300, wob=.5, wide=1.7, flat=.55, k=w * .6))
     V.pour(L); return V.mesh(.26, loose=.9), V
 

@@ -55,7 +55,13 @@ def strips(L, z0, z1, n, seed, low, W=(.09, .15, .24, .40, .70), P=(.30, .30, .2
 
 def hung(S, Z, D, K, place, off, keep=.42, top=None):
     """摊平的蜡帘贴到墙上。place(s)：顺着墙走 s 米在哪、朝哪。top(X, Y)：各处最高挂到哪，再往上是云。挨不着顶的碎条不要。"""
-    W, n = place(S); W = W + n * (off + np.maximum(D, -.02))[..., None]; g = k.grid(np.concatenate([W, Z[..., None]], -1), K.ravel()); F = g.Q[0]; u = (D > -.30).ravel(); F = F[u[F].any(1)]; V, _, _, C = g.arrays(); H = np.full(len(V), Z.max()) if top is None else top(V[:, 0], V[:, 1]); F = F[(V[F, 2] < H[F] + .2).all(1)]; F = _rooted(V, F, H); u = np.zeros(len(V), bool); u[F] = True; n = np.cumsum(u) - 1; return k.simplify(M().add(V[u], n[F], C[u]), keep)
+    W, n = place(S); W = W + n * (off + np.maximum(D, -.02))[..., None]; g = k.grid(np.concatenate([W, Z[..., None]], -1), K.ravel()); F = g.Q[0]; u = _patched(D > -.30).ravel(); F = F[u[F].any(1)]; V, _, _, C = g.arrays(); H = np.full(len(V), Z.max()) if top is None else top(V[:, 0], V[:, 1]); F = F[(V[F, 2] < H[F] + .2).all(1)]; F = _rooted(V, F, H); u = np.zeros(len(V), bool); u[F] = True; n = np.cumsum(u) - 1; return k.simplify(M().add(V[u], n[F], C[u]), keep)
+
+
+def _patched(m, least=14):
+    """帘子当中几格大的小洞补上：远看是一个个小黑方块。m：格子点上有没有蜡；四个角都没有的那一格才是空的。"""
+    from scipy.ndimage import label
+    no = ~(m[1:, 1:] | m[:-1, 1:] | m[1:, :-1] | m[:-1, :-1]); l, _ = label(no); fill = no & (np.bincount(l.ravel())[l] < least); m = m.copy(); m[1:, 1:] |= fill; m[:-1, :-1] |= fill; return m
 
 
 def _rooted(V, F, H):
