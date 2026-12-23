@@ -134,14 +134,17 @@ def quads(P, size, col, seed=0):
 
 
 def sparks_far(seed=0):
-    """天边的火星：用户图里一颗颗量出来的，位置记成画面比例，引擎里慢慢往上飘。"""
+    """天边的火星：用户图上抠下来的，一簇一小块。位置记成画面比例，y 存随机数，引擎里各自慢慢往上飘。"""
     S = np.load(f'{p.W}/火星.npz')['S']
-    S = S[S[:, 1] < 345]          # 再往下的留在「天边火」那一条里
-    q = k.rng(seed)
-    P = np.c_[S[:, 0] / 1344, S[:, 1] / 768, q.random(len(S))]
-    size = np.clip(S[:, 2], 1.1, 5.0) * .66
-    c = np.array([1., .50, .14]) + q.random((len(S), 1)) * np.array([0, .16, .12])
-    return quads(P, size / 768, np.c_[c, np.clip(S[:, 3] * 1.7, .12, 1)], seed)
+    top = S[S[:, 3] < .09]          # 画面顶上往外再接一截，不然顶上那些飘走了没有接替的
+    top[:, [1, 3]] = -top[:, [3, 1]]
+    S = np.vstack([S, top])
+    n = len(S)
+    r = np.repeat(k.rng(seed).random(n), 4)
+    x0, y0, x1, y1, u0, v0, u1, v1 = S.T
+    x, y, u, v = (np.stack(q, 1).ravel() for q in ((x0, x1, x1, x0), (y0, y0, y1, y1), (u0, u1, u1, u0), (v0, v0, v1, v1)))
+    F = (np.arange(n)[:, None, None] * 4 + np.array([(0, 1, 2), (0, 2, 3)])).reshape(-1, 3)
+    return dict(V=np.c_[x, y, r], F=F, N=np.tile([0, 0, 1.], (n * 4, 1)), uv=np.c_[u, v])
 
 
 def strip(name, mat, z, box, step, rows):
@@ -184,17 +187,17 @@ def burnt():
              dict(name='天边火', mat='天边火', V=np.array([(-1, 0, 1), (-1, 0, 0), (1, 0, 0), (1, 0, 1.)]), F=np.array([(0, 1, 2), (0, 2, 3)]), N=np.tile([0, -1., 0], (4, 1)), uv=np.array([(0, 0), (0, 1), (1, 1), (1, 0.)])),
              dict(name='天边火星', mat='天边火星', **sparks_far())]
     P = np.c_[q.uniform(-31, 31, 230), q.uniform(-3.5, 26, 230), q.uniform(0, 9, 230)]
-    parts.append(dict(name='近处火星', mat='近处火星', **quads(P, .012 + .030 * q.random(230) ** 2.5, np.c_[np.tile([1., .62, .22], (230, 1)), q.uniform(.4, 1, 230)], 2)))
+    parts.append(dict(name='近处火星', mat='近处火星', **quads(P, .012 + .030 * q.random(230) ** 2.5, np.c_[np.tile([1., .40, .09], (230, 1)), q.uniform(.4, 1, 230)], 2)))
     for j, (Y, tall) in enumerate(((.75, 1.1), (1.7, 2.4), (3.0, 2.4))):          # 人身后贴地的薄烟，多高写在 uv 里
         parts.append(dict(name=f'薄烟_{j}', mat='薄烟', V=np.array([(-40, Y, -.35), (40, Y, -.35), (40, Y, tall), (-40, Y, tall)], float), F=np.array([(0, 1, 2), (0, 2, 3)]), N=np.tile([0, -1., 0], (4, 1)), uv=np.full((4, 2), tall)))
     put = [dict(name=q['name'], always=True) for q in parts]
     Vh, Fh = hero(0)
     parts.append(dict(name='主角', mat='主角', V=Vh, F=Fh))
     put.append(dict(name='主角', at=[0, 0, 0]))
-    mats = {'天': dict(shader='sky', tex=dict(tex='天_裂.png'), order=-100), '地_后': dict(shader='flats', tex=dict(tex='裂_片.png'), order=-60), '天边火星': dict(shader='sparks_far', order=-50), '天边火': dict(shader='skyfire', tex=dict(tex='天边火_裂.png'), order=-49),
+    mats = {'天': dict(shader='sky', tex=dict(tex='天_裂.png'), order=-100), '地_后': dict(shader='flats', tex=dict(tex='裂_片.png'), order=-60), '天边火星': dict(shader='sparks_far', tex=dict(tex='火星.png'), order=-50), '天边火': dict(shader='skyfire', tex=dict(tex='天边火_裂.png'), order=-49),
             '薄烟': dict(shader='smoke', tex=dict(tex='桌_雾.png'), order=-10), '地_前': dict(shader='flats', tex=dict(tex='裂_片.png'), order=-5), '近处火星': dict(shader='sparks_near', order=4), '主角': dict(shader='dark')}
     spec = dict(walk=dict(cam='裂', x=[-23.7, 23.7], pan=[-bn.PAN, bn.PAN], lead=-1.5, shade=.6), camera=cam('裂'), sky='天_裂.png', haze='雾_裂.png', materials=mats, put=put, air=dict(air=[9999., 1., 0., 1.], low=[0., 1., 1., 1.], low_col=[0., 0., 0.]))
-    write('裂', spec, {'裂.glb': parts}, ['天_裂.png', '雾_裂.png', '天边火_裂.png', '桌_雾.png', '裂_片.png'])
+    write('裂', spec, {'裂.glb': parts}, ['天_裂.png', '雾_裂.png', '天边火_裂.png', '火星.png', '桌_雾.png', '裂_片.png'])
 
 
 def card(name, mat, far, box, step=12):
@@ -228,7 +231,7 @@ def shore():
         up = (d + .45 * c.hc) / (1 + .45 * (y - c.yh) / c.f)
         return np.where(y < c.yh + c.f * c.hc / d, up, flat(y)) * .985
     back = lambda x, y: np.minimum(150., np.where(y > c.yh + 1, .985 * flat(y), 150.))
-    for n, fn, box, o in (('远', back, (56, 262, 700, 442), -4), ('褶', fold, (0, 250, 688, 652), -2), ('近', near, (0, 420, 576, 768), 2)):
+    for n, fn, box, o in (('远', back, (0, 262, 700, 442), -4), ('褶', fold, (0, 250, 688, 652), -2), ('近', near, (0, 420, 576, 768), 2)):
         parts.append(card(f'山_{n}', f'山_{n}', fn, box))
         put.append(dict(name=f'山_{n}', always=True))
         mats[f'山_{n}'] = dict(shader='card', tex=dict(tex=f'岸_山_{n}.png'), order=o)

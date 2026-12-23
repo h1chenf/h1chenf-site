@@ -58,19 +58,30 @@ def veins(X, Y):
 # ---- 蜡地的图 ----
 # 他图上露出来的那片地原样留下（KEEP，图上的像素）；往右接长的两屏、被山挡住的地方，照着它补，顺着 veins 的大样走。
 KEEP = [(470, 588), (512, 572), (560, 531), (700, 532), (760, 543), (900, 553), (1000, 566), (1080, 584), (1100, 640), (1215, 652), (1290, 662), (1343, 672), (1343, 767), (585, 767), (577, 748), (550, 716), (526, 688), (500, 661), (472, 634), (458, 614)]
+SHALLOW = [(330, 574), (400, 562), (470, 548), (520, 534), (560, 523), (640, 518), (760, 523), (900, 538), (1000, 553), (1060, 570), (1000, 585), (760, 565), (560, 560), (512, 592), (470, 608), (436, 604), (405, 594), (372, 588), (345, 583)]          # 岸边浅水那一条，还有褶山脚下，也看得见
 WEIGHT, GUIDE, PATCH, LINE, SOFT = .5, (1.5, 3), 3, .20, .10
 PX, X0, X1, TOP, BOT = 80, -26., 50., 500, 796          # 一米几个点、从哪儿到哪儿、画面上哪几行
+
+
+def lay():
+    """地铺平以后每个点在哪儿（X、Y），对着他图上哪一点（x、row）；at(图, 几阶) 从他那个镜头的图上取。"""
+    c = CAM
+    X, row = np.meshgrid(X0 + (np.arange(int((X1 - X0) * PX)) + .5) / PX, np.arange(TOP, BOT) + .5)
+    d = c.f * c.hc / (row - c.yh)
+    x = 672 + c.f * X / d
+    at = lambda q, o: np.stack([ni.map_coordinates(q[..., i], [np.minimum(row, 767) - .5, np.clip(x, 0, 1343) - .5], order=o, mode='nearest') for i in range(q.shape[-1])], -1).astype(np.float32)
+    return X, d - c.D, x, row, at
+
+
+def photo():
+    return np.asarray(Image.open(f'{p.W}/ref_岸.png').convert('RGB'), np.float32) / 255
 
 
 def wax():
     """整条地铺平成一张长图：横着是 X，竖着是画面上第几行。"""
     from fill import fill
-    c = CAM
-    a = np.asarray(Image.open(f'{p.W}/ref_岸.png').convert('RGB'), np.float32) / 255
-    X, row = np.meshgrid(X0 + (np.arange(int((X1 - X0) * PX)) + .5) / PX, np.arange(TOP, BOT) + .5)
-    d = c.f * c.hc / (row - c.yh)
-    Y, x = d - c.D, 672 + c.f * X / d
-    at = lambda q, o: np.stack([ni.map_coordinates(q[..., i], [np.minimum(row, 767) - .5, np.clip(x, 0, 1343) - .5], order=o, mode='nearest') for i in range(q.shape[-1])], -1).astype(np.float32)
+    c, a = CAM, photo()
+    X, Y, x, row, at = lay()
     kept = (at(poly(KEEP, .1, 1)[..., None], 1)[..., 0] > .5) & (row < 767) & (x > 0) & (x < 1343)
     b = at(a, 3)
     want = (Y < shore(X) + 3.2) & (row > 552) & (X > -10.5)
@@ -132,8 +143,15 @@ def finish():
     b = low + lent * (1 - t) + more * t
     m = np.clip(G(f4(ni.binary_dilation(~kept & want, iterations=6)), 4), 0, 1)[..., None]
     o = o * (1 - m) + ext * m
-    o = np.where(land[..., None], o, z['base'])
-    for n, q in (('', o), ('2', np.where(land[..., None], b, z['base']))):
+    # 岸外头、浅水底下：接着岸边的颜色慢慢淡成一片素的，别留一道硬边；他图上还看得见的那一条，直接用他的
+    far = ni.distance_transform_edt(~land, sampling=(1, .12))[..., None]
+    lf = f4(land)[..., None]
+    out = lambda q: np.where(land[..., None], q, z['base'] + (G(q * lf, (7, 60)) / (G(lf, (7, 60)) + 1e-3) - z['base']) * np.exp(-(far / 11) ** 2))
+    x, at = lay()[2::2]
+    shown = at(poly(SHALLOW, 5, 1)[..., None], 1) * ((x > 0) & (x < 1343))[..., None]
+    o = out(o)
+    o += (at(photo(), 3) - o) * shown
+    for n, q in (('', o), ('2', out(b))):
         Image.fromarray((np.clip(q, 0, 1) * 255 + .5).astype(np.uint8)).save(f'{p.W}/岸_蜡{n}.png')
 
 
@@ -175,7 +193,7 @@ def poly(P, soft=1.2, up=2, w=1344):
 # 每层：轮廓（图上的像素）、往下补到哪儿、远近怎么算
 NEAR = [(-8, 427), (30, 428), (62, 434), (100, 446), (130, 456), (165, 470), (200, 490), (235, 513), (262, 537), (292, 563), (330, 588), (362, 604), (392, 610), (418, 615), (440, 632), (470, 661), (497, 688), (520, 716), (545, 748), (562, 776), (-8, 776)]
 FOLD = [(-8, 257), (14, 260), (45, 266), (70, 277), (92, 290), (112, 312), (130, 338), (148, 366), (162, 396), (176, 425), (190, 452), (212, 478), (242, 492), (290, 506), (340, 517), (400, 528), (460, 537), (520, 545), (600, 550), (700, 552), (700, 680), (-8, 680)]
-BACK = [(62, 296), (80, 280), (110, 272), (136, 271), (158, 282), (178, 306), (190, 314), (215, 304), (240, 299), (258, 298), (274, 312), (300, 332), (330, 345), (352, 338), (366, 358), (400, 372), (440, 378), (480, 388), (470, 396), (560, 399), (700, 402), (610, 430), (430, 434), (300, 436), (200, 440), (170, 425), (62, 425)]
+BACK = [(-8, 338), (12, 326), (34, 311), (50, 302), (62, 295), (80, 280), (110, 272), (136, 271), (158, 282), (178, 306), (190, 314), (215, 304), (240, 299), (258, 298), (274, 312), (300, 332), (330, 345), (352, 338), (366, 358), (400, 372), (440, 378), (480, 388), (470, 396), (560, 399), (700, 402), (610, 430), (430, 434), (300, 436), (200, 440), (170, 425), (-8, 425)]
 
 
 def spread(a, m, n=6):
@@ -194,20 +212,21 @@ def spread(a, m, n=6):
 def hills():
     """三层蜡山各出一张带透明的图，放大一倍。前头的山挡住后头的那一块，照着后头露出来的山面补。"""
     from fill import fill
-    a = np.asarray(Image.open(f'{p.W}/ref_岸.png').convert('RGB'), np.float32) / 255
+    a = photo()
     Y, X = np.mgrid[0:768, 0:1344].astype(np.float32)
     near, fold, back = (poly(q, .5, 1) for q in (NEAR, FOLD, BACK))
+    fold += (poly(FOLD, 5, 1) - fold) * ss(230, 340, X)          # 褶山淌平了伸进水里的那一段，边上是化开的
     fade = (1 - ss(430, 655, X + 18 * k.noise1w(Y / 14., 2))) * (1 - ss(575, 645, Y + (X - 420) * .10))          # 褶山往右、往下淡进地面
     layers = (('近', near, near > .6, (0, 420, 576, 768)),
               ('褶', np.maximum(fold, near * (Y < 640)) * fade, (fold > .6) & (near < .02), (0, 250, 688, 652)),
-              ('远', np.maximum(back, fold * (Y > 300)) * (1 - ss(430, 690, X)) * (1 - ss(-1.5, 1.5, Y - np.interp(X, (56, 120, 200, 260), (401, 407, 428, 445)) - 2.5 * k.noise1w(X / 17., 6))), (back > .6) & (fold < .02), (56, 262, 700, 442)))
+              ('远', np.maximum(back, fold * (Y > 300) * (X > 62)) * (1 - ss(430, 690, X)) * (1 - ss(-1.5, 1.5, Y - np.interp(X, (56, 120, 200, 260), (401, 407, 428, 445)) - 2.5 * k.noise1w(X / 17., 6))), (back > .6) & (fold < .02), (0, 262, 700, 442)))
     for n, al, seen, (x0, y0, x1, y1) in layers:
         cut = (slice(y0, y1), slice(x0, x1))
         c = spread(a[cut], seen[cut].astype(np.float32), 3)
-        hidden = (al[cut] > .01) & ~seen[cut] & ~ni.binary_dilation(seen[cut], iterations=2)
+        hidden = ni.binary_dilation(al[cut] > .01, iterations=12) & ~ni.binary_dilation(seen[cut], iterations=2)          # 轮廓外头也补一圈，不然边上照着黑底补，发黑
         if hidden.sum() > 500:
             c = fill(c, hidden, ni.binary_erosion(seen[cut], iterations=1), span=60, levels=5)
-        q = np.concatenate([spread(c, (al[cut] > .01).astype(np.float32), 4), al[cut][..., None]], -1)
+        q = np.concatenate([spread(c, (al[cut] > .003).astype(np.float32), 4), al[cut][..., None]], -1)
         q = np.stack([ni.zoom(q[..., i], 2, order=3, grid_mode=True, mode='nearest') for i in range(4)], -1)
         yy, xx = np.mgrid[0:q.shape[0], 0:q.shape[1]] / 2.
         q[..., :3] *= 1 + .035 * k.fbm(np.stack([xx / 5, yy / 7, 0 * xx], -1), 3, 4)[..., None]
@@ -240,7 +259,7 @@ MIST = dict(远=(970, 326, 1222, 640), 近=(1140, 98, 1344, 668))          # 从
 
 
 def mist():
-    big = np.asarray(Image.open(f'{p.W}/ref_岸.png').convert('RGB'), np.float32) / 255
+    big = photo()
     Y, X = np.mgrid[0:768, 0:1344].astype(np.float32)
     X += 12 * k.noise1w(Y / 23., 8) + 5 * k.noise1w(Y / 6., 9)          # 雾边别齐着一条竖线
     for n, pole, l, rr, foot in (('远', SMALL, (975, 1040), (1168, 1220), 461), ('近', BIG, (1145, 1205), (1258, 1330), 486)):
