@@ -8,6 +8,9 @@ from slope import FOOT, GOWN, SPIRES, inside, height, surface, wallmask
 from cloths import Lay, T44, TALL, STRIP, COLORS
 
 
+FAR = dict(res=7, step=.12)                     # 离镜头远的不用那么密
+
+
 def drapes(side, seed, r0, big=1.0):
     """盖住整座布山的大块布：在坡上撒点，挨着往下淌，低的先摆、高的压在上头。近处小而密，远处大而疏。返回 (网格, 颜色)，和盖好以后的地形。"""
     g = rng(seed); X, Y, _ = surface(side, .1); G = drape.Ground((X.min() - 1, Y.min() - 1), (X.max() + 1, Y.max() + 1), lambda x, y: height(x, y, side)); P = np.c_[X.ravel(), Y.ravel()]; t = inside(P, FOOT[side]); ok = (t > .40) & wallmask(P[:, 0], P[:, 1]); P, t = P[ok], np.minimum(t[ok], 9); Q, R, L = [], [], {}
@@ -15,11 +18,10 @@ def drapes(side, seed, r0, big=1.0):
         r = r0 * (1 + .050 * max(P[i, 1] - 5, 0)) * (1 + .06 * t[i])
         if Q and (np.hypot(*(np.array(Q) - P[i]).T) < np.minimum(r, np.array(R))).any(): continue
         Q.append(P[i]); R.append(r); x, y = P[i]; z = big * (1 + .035 * max(y - 5, 0)); d = G.down(x, y); a = math.atan2(d[0], -d[1]) if np.hypot(*d) > .05 else g.uniform(-.6, .6); s = int(g.integers(1 << 20)); lay = L.setdefault(int(t[i] / .40), [])
-        if g.random() < .08 and t[i] > 1.0: w = g.uniform(.35, .7) * z; e = A(math.cos(a), math.sin(a)) * w; lay.append((drape.swag, dict(a=P[i] - e + g.normal(0, .12, 2), b=P[i] + e + g.normal(0, .12, 2), D=g.uniform(.4, .8) * z, seed=s, m=int(g.integers(3, 6)), cap=.12 * z)))
-        else: w = g.uniform(.9, 1.7) * z; lay.append((drape.fan, dict(x=x, y=y, L=g.uniform(1.4, 3.2) * z, seed=s, W=(g.uniform(.18, .50) * z, w), n=int(np.clip(round(w / z / g.uniform(.16, .26)), 4, 9)), head=a + g.normal(0, .75), turn=g.uniform(.7, 2.0), sway=g.uniform(.3, .8), cap=.15 * z, hem=float(g.random() < .86), res=8 if y > 13 else 13, step=.13 if y > 13 else .075)))
+        w = g.uniform(.55, 1.15) * z; lay.append((drape.fan, dict(x=x, y=y, L=g.uniform(1.5, 3.4) * z, seed=s, W=(g.uniform(.14, .34) * z, w), n=int(np.clip(round(w / z / g.uniform(.11, .20)), 3, 9)), head=a + g.normal(0, .55), turn=g.uniform(.7, 2.0), sway=g.uniform(.3, .8), cap=.11 * z, hem=float(g.random() < .80), **(FAR if y > 13 else {}))))
     for x, y, top, w in SPIRES[side]:                                                                                     # 每个尖：从半腰就有布接着往三面淌，和山连成一片
-        t0 = float(inside(A((x, y)), FOOT[side])[0]); z = big * (1 + .035 * max(y - 5, 0)); d = G.down(x, y); a = math.atan2(d[0], -d[1]) if np.hypot(*d) > .05 else 0.; hi = max(top - float(G.at(x, y)), .6)
-        for q, f in ((-1.0, .42), (.95, .36), (-.05, .55), (.5, .25), (-.5, .22)): b = a + q + g.normal(0, .18); H = min(hi * f * g.uniform(.8, 1.2), 2.2); L.setdefault(int(min(t0, 9) / .40) + 1, []).append((drape.fan, dict(x=x, y=y, L=g.uniform(1.6, 3.0) * z, seed=int(g.integers(1 << 20)), W=(.26 * w, g.uniform(.9, 1.5) * z), n=int(g.integers(6, 10)), head=b, sway=.45, cap=.14 * z, hem=float(g.random() < .8), drop=(H, .05 + .10 * (hi - H), .16 + .13 * hi), res=8 if y > 13 else 13, step=.13 if y > 13 else .075)))
+        t0 = float(inside(A((x, y)), FOOT[side])[0]); z = big * (1 + .035 * max(y - 5, 0)); d = G.down(x, y); a = math.atan2(d[0], -d[1]) if np.hypot(*d) > .05 else 0.; hi = np.clip(top - float(G.at(x, y)), .6, 2.6)
+        for q, f in ((-1.0, .42), (.95, .36), (-.05, .55), (.5, .25), (-.5, .22)): b = a + q + g.normal(0, .18); H = min(hi * f * g.uniform(.8, 1.2), 2.2); L.setdefault(int(min(t0, 9) / .40) + 1, []).append((drape.fan, dict(x=x, y=y, L=g.uniform(1.6, 3.0) * z, seed=int(g.integers(1 << 20)), W=(.22 * w, g.uniform(.65, 1.1) * z), n=int(g.integers(5, 9)), head=b, sway=.45, cap=.12 * z, hem=float(g.random() < .7), drop=(H, .05 + .10 * (hi - H), .16 + .13 * hi), **(FAR if y > 13 else {}))))
     out = drape.build(G, [L[i] for i in sorted(L)]); return [(m, c) for m, c in zip(out, map(str, g.choice(COLORS, len(out), p=(.60, .32, .08)))) if m], G
 
 
@@ -30,15 +32,15 @@ def merged(name, R):
     return {f'{name}_{c}': Part('碎布', [(m, c)]) for c, m in out.items()}
 
 
-def spire(lay, x, y, top, wide, side, seed, kids=2):
+def spire(lay, x, y, top, wide, side, seed, kids=2, z0=None):
     """一根经线拎起来的布：一整块从尖上直垂下来，三四米长的褶子一直拖进山里；外头错落挂几块短的，旁边再挤着一两个矮些的尖。"""
-    g = rng(seed); z0 = float(height(A(x), A(y), side)[0]); L = max(top - z0, .8); n = str(g.choice(TALL, p=(.3, .2, .4, .1))); h = {'高1': 3.5, '高2': 3.2, '高3': 3.8, '高4': 2.9}[n]; D = np.clip(L + .5, 1.5, 4.4); w = wide * g.uniform(.75, .98)
+    g = rng(seed); z0 = float(height(A(x), A(y), side)[0]) if z0 is None else z0; L = max(top - z0, .8); n = str(g.choice(TALL, p=(.3, .2, .4, .1))); h = {'高1': 3.5, '高2': 3.2, '高3': 3.8, '高4': 2.9}[n]; D = np.clip(L + .5, 1.5, 4.4); w = wide * g.uniform(.75, .98)
     lay.put(n, T44((x, y, top), g.normal(0, .5), A(w * (.60 + .13 * D), w * (.60 + .13 * D), D / h), g.normal(-.02, .02))); lay.put(g.choice(STRIP), T44((x + g.normal(0, .05), y - .05, top + .10), g.uniform(-1, 1), A(1.3 * wide, 1.2 * wide, .40 * D / 2.6)))
     for f in (.12, .26, .42, .60):
         if L * (1 - f) < .5 or g.random() < .15: continue
         b = g.uniform(-1.4, 1.4); r = .02 + .12 * f * D * w; s = wide * g.uniform(.60, .95) * (.75 + .5 * f); lay.put(g.choice(['尖1', '尖3', '尖5', '条3', '帘3'] if f < .5 else ['尖2', '尖5', '尖6', '帘1', '帘3']), T44((x + r * math.sin(b), y - r * math.cos(b), top - f * D), b, s * A(.80, .80, 1.2), g.normal(-.10, .04)))
     for i in range(kids):
-        if g.random() < .8: b = g.uniform(-1.9, 1.9); q = g.uniform(.32, .62) * wide; spire(lay, x + q * math.sin(b), y - q * math.cos(b) * .8, top - g.uniform(.35, 1.0) * min(L * .35, 1.3), wide * g.uniform(.55, .8), side, seed * 7 + i, 0)
+        if g.random() < .8: b = g.uniform(-1.9, 1.9); q = g.uniform(.32, .62) * wide; spire(lay, x + q * math.sin(b), y - q * math.cos(b) * .8, top - g.uniform(.35, 1.0) * min(L * .35, 1.3), wide * g.uniform(.55, .8), side, seed * 7 + i, 0, z0)
 
 
 def dais(seed=75):
@@ -47,9 +49,9 @@ def dais(seed=75):
     def ring(n, r0, r1, L0, L1, w0, w1, free, cap):
         """绕着雕像一圈往外淌的布：从离中轴 r0 到 r1 米的地方起头。单双数分两层，压着摆。"""
         S = []
-        for i in range(n): a = (i + .5 + g.normal(0, .22)) / n * 5.0 - 2.5; r = g.uniform(r0, r1); w = g.uniform(w0, w1); S.append((drape.fan, dict(x=p.S[0] + r * math.sin(a), y=p.S[1] - r * math.cos(a) * .98, L=g.uniform(L0, L1), seed=int(g.integers(1 << 20)), W=(w * g.uniform(.25, .5), w), n=int(np.clip(round(w / g.uniform(.17, .25)), 4, 8)), head=a + g.normal(0, .25), turn=1.6, sway=.45, cap=cap, hem=float(g.random() > free), step=.09, res=12)))
+        for i in range(n): a = (i + .5 + g.normal(0, .22)) / n * 5.0 - 2.5; r = g.uniform(r0, r1); w = g.uniform(w0, w1); S.append((drape.fan, dict(x=p.S[0] + r * math.sin(a), y=p.S[1] - r * math.cos(a) * .98, L=g.uniform(L0, L1), seed=int(g.integers(1 << 20)), W=(w * g.uniform(.25, .5), w), n=int(np.clip(round(w / g.uniform(.12, .20)), 3, 9)), head=a + g.normal(0, .22), turn=1.6, sway=.45, cap=cap, hem=float(g.random() > free), step=.085, res=9)))
         return [S[::2], S[1::2]]
-    L = ring(30, 4.0, 4.5, 1.2, 2.0, 1.0, 1.6, .75, .13) + ring(28, 3.0, 3.6, 1.3, 2.3, 1.0, 1.7, .5, .13) + ring(30, 1.75, 2.5, 1.7, 3.4, .9, 1.7, .3, .12)
+    L = ring(44, 4.15, 4.7, .9, 1.5, .8, 1.3, .6, .11) + ring(42, 3.7, 4.3, 1.2, 2.1, .8, 1.3, .7, .11) + ring(40, 2.9, 3.6, 1.3, 2.4, .7, 1.3, .5, .11) + ring(40, 1.75, 2.5, 1.7, 3.4, .7, 1.3, .3, .10)
     R = drape.build(G, L); return [(m, c) for m, c in zip(R, map(str, g.choice(COLORS, len(R), p=(.86, .12, .02)))) if m]
 
 
@@ -60,7 +62,7 @@ def ground(side):
 
 def parts():
     P = {}; lay = Lay(5)
-    for side in ('左', '右'): P['山布_底_' + side] = Part('碎布', [(ground(side), '灰绸')]); R, _ = drapes(side, 71 if side == '左' else 73, .36 if side == '左' else .42, .84 if side == '左' else 1.08); P.update(merged('山布_' + side, R)); [spire(lay, *q, side, 200 + 17 * i + (0 if side == '左' else 900)) for i, q in enumerate(SPIRES[side])]
+    for side in ('左', '右'): P['山布_底_' + side] = Part('碎布', [(ground(side), '灰绸')]); R, _ = drapes(side, 71 if side == '左' else 73, .30 if side == '左' else .36, .92 if side == '左' else 1.08); P.update(merged('山布_' + side, R)); [spire(lay, *q, side, 200 + 17 * i + (0 if side == '左' else 900)) for i, q in enumerate(SPIRES[side])]
     P['山布_底_座'] = Part('碎布', [(ground('座'), '灰绸')]); P.update(merged('山布_座', dais())); P.update(lay.parts('布山')); return P
 
 

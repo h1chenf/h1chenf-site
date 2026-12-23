@@ -54,16 +54,19 @@ def bodice(D):
     """上身：一圈圈斜着缠紧的布，从胸口一直缠到胯，盖住原来衣服的花边。把身子一层层切开，凹处绷平，再加上布边。"""
     import trimesh
     from scipy.spatial import ConvexHull
-    v, f = D['torso']; t = trimesh.Trimesh(v - HIP, f, process=False); z = np.linspace(1.615, 2.118, 74); a = np.linspace(-math.pi, math.pi, 181); d = np.stack([np.sin(a), -np.cos(a), 0 * a], 1); R = np.zeros((len(z), len(a)))
+    v, f = D['torso']; t = trimesh.Trimesh(v - HIP, f, process=False); z = np.linspace(1.615, 2.150, 78); a = np.linspace(-math.pi, math.pi, 181); d = np.stack([np.sin(a), -np.cos(a), 0 * a], 1); R = np.zeros((len(z), len(a)))
     for i, h in enumerate(z):
         c = A(0, float(MID(h)) if h < 1.80 else -.046, h); q = min(h, 2.30); q = max(q, 1.80); r = np.full(len(a), .05); L, ix, _ = t.ray.intersects_location(np.tile(c * A(1, 1, 0) + A(0, 0, q), (len(a), 1)), d, multiple_hits=True); np.maximum.at(r, ix, np.hypot(*(L - c)[:, :2].T)); r = np.minimum(r, .235 if h > 2.03 else .20)
         if h < 1.80: e, _ = np.interp(h, Z_[::-1], R_[::-1]), 0; r = r * ss(1.70, 1.80, h) + (1 - ss(1.70, 1.80, h)) * (e + .030) / np.sqrt(np.sin(a) ** 2 + (np.cos(a) / flat(h)) ** 2)
         P = d[:, :2] * r[:, None]; H = P[ConvexHull(P).vertices]; E = np.roll(H, -1, 0) - H; n = np.stack([E[:, 1], -E[:, 0]], 1); k_ = (n * H).sum(1); g = d[:, :2] @ n.T; R[i] = np.where(g > 1e-9, k_[None] / np.maximum(g, 1e-9), 1e9).min(1)
     for _ in range(3): R[1:-1] = (R[:-2] + 2 * R[1:-1] + R[2:]) / 4
-    Z, F = np.meshgrid(z, a, indexing='ij'); c = (Z - 1.6) / .060 + .95 * np.sin(F * .5 + .5) * np.cos(F * .5) * 1.6 + .34 * np.sin(F + 1.0) + .18 * noise1(F * 1.2 + Z * 9, 61); saw = c - np.floor(c); lay = .013 * ss(0, .16, saw) * (1 - .55 * saw) + .0045 * noise1(c * 5.2 + .4 * noise1(F * 3, 62), 63) + .003 * noise1(c * 11 + F, 64); top = 2.075 + .035 * np.cos(2 * F + math.pi) * (np.abs(F) < 1.6) - .035 * np.exp(-(F / .30) ** 2); lay = np.where(Z > top, -.03, lay); low = 1.655 + .020 * np.sin(5 * F) + .018 * noise1(F * 6, 65); lay = np.where(Z < low, -.05, lay + .012 * ss(1.76, 1.66, Z)); lay[:, -1] = lay[:, 0]; R[:, -1] = R[:, 0]
-    y0 = np.where(Z < 1.80, MID(Z), -.046); q = R + lay; return M().put(k.grid(np.stack([q * np.sin(F), y0 - q * np.cos(F), Z], -1)))
+    from scipy.ndimage import map_coordinates
+    R[:, -1] = R[:, 0]; T, F = np.meshgrid(np.linspace(0, 1, 150), np.linspace(-math.pi, math.pi, 289), indexing='ij'); top = 2.100 + .020 * np.cos(2 * F + math.pi) * (np.abs(F) < 1.6) - .025 * np.exp(-(F / .25) ** 2) + .004 * noise1(np.cos(F) * 5 + np.sin(F) * 3, 66); low = 1.655 + .020 * np.sin(5 * F) + .018 * noise1(np.cos(F) * 4 + np.sin(F) * 5, 65); Z = low + (top - low) * T
+    c = (Z - 1.6) / .060 + .95 * np.sin(F * .5 + .5) * np.cos(F * .5) * 1.6 + .34 * np.sin(F + 1.0) + .18 * noise1(F * 1.2 + Z * 9, 61); saw = c - np.floor(c); lay = .013 * ss(0, .16, saw) * (1 - .55 * saw) + .0045 * noise1(c * 5.2 + .4 * noise1(F * 3, 62), 63) + .003 * noise1(c * 11 + F, 64) + .012 * ss(1.76, 1.66, Z); lay[0] = -.05; lay[-1] = -.03; lay[:, -1] = lay[:, 0]
+    y0 = np.where(Z < 1.80, MID(Z), -.046); q = map_coordinates(R, [(Z - z[0]) / (z[1] - z[0]), (F + math.pi) / (a[1] - a[0])], order=1, mode='nearest') + lay; return M().put(k.grid(np.stack([q * np.sin(F), y0 - q * np.cos(F), Z], -1)))
 
 
+HOOKS = []                                      # 脸上的线从哪里往外扯：(真人尺寸的点, 往哪边)
 FACE = os.environ.get('STATUE_FACE', '碎')      # 有：照图，闭着眼的脸；无：照提示词，磨平了的一张空脸；碎：脸裂成几片，被线从里头扯开，悬在前面
 def face(D, B):
     """换脸。头的坐标：前 f、她的左 s、上 u，原点在脖子根。返回另外要加的 (网格, 材质)。"""
@@ -91,22 +94,22 @@ def face(D, B):
         if len(f_): V.append(unbend(np.asarray(v_))); F_.append(np.asarray(f_) + n_); n_ += len(v_)
     D['head'] = (np.vstack(V) @ E + o, np.vstack(F_)); face_ = cutter(W, inn)
     T, A_ = np.meshgrid(np.linspace(0, 1, 9), np.linspace(0, math.tau, 49), indexing='ij'); R_in = 1.16 - .66 * T ** 1.4; cave = M().put(k.grid(np.stack([.112 - .150 * np.sin(T * math.pi / 2), R_in * .066 * np.cos(A_), .078 + R_in * .100 * np.sin(A_)], -1)[::-1], (.10 - .07 * T[::-1]).ravel()), back)      # 里头是空的，黑的
-    # 六片：(中心 s, u)，往前、往她左边、往上挪多少，歪几度。画面右边的扯得最远
-    SHARD = (((-.030, .146), (.020, -.004, .012), 5), ((.034, .140), (.052, .020, .022), 11), ((-.044, .080), (.010, -.010, .002), 4), ((.010, .082), (.036, .004, .004), 7), ((.050, .064), (.066, .034, -.006), 14), ((-.004, .016), (.018, -.002, -.010), 5)); P0 = A(*[z[0] for z in SHARD]); shard, thread = M(), M()
+    # 六片：(中心 s, u)，往前、往她左边、往上挪多少，歪几度。左半边还留在脸上，右半边被扯开
+    SHARD = (((-.046, .136), (.008, -.010, .010), 3), ((.022, .162), (.032, .018, .034), 10), ((-.032, .060), (.006, -.008, -.001), 3), ((.030, .098), (.052, .030, .012), 10), ((.056, .038), (.060, .054, -.012), 16), ((-.010, -.002), (.020, .002, -.020), 6)); P0 = A(*[z[0] for z in SHARD]); shard, thread = M(), M()
     for i, (_, mv, deg) in enumerate(SHARD):
         near = [(unit(P0[i] - P0[j]), (P0[i] + P0[j]) / 2 + unit(P0[i] - P0[j]) * .0016) for j in range(len(P0)) if j != i]; v_, f_ = cutter(face_, near)
         if len(f_) < 4: continue
         K_ = np.round(np.asarray(v_) / 2e-5).astype(np.int64); _, ix, inv = np.unique(K_, axis=0, return_index=True, return_inverse=True); P = unbend(np.asarray(v_)[ix]); T_ = inv.ravel()[np.asarray(f_)]; T_ = T_[(T_[:, 0] != T_[:, 1]) & (T_[:, 1] != T_[:, 2]) & (T_[:, 2] != T_[:, 0])]; m = P.mean(0); ax = unit(np.cross(A(1, 0, 0), A(0, mv[1], mv[2])) + A(.3, 0, 0)); an = math.radians(deg); K = A((0, -ax[2], ax[1]), (ax[2], 0, -ax[0]), (-ax[1], ax[0], 0)); Rm = np.eye(3) + math.sin(an) * K + (1 - math.cos(an)) * K @ K; P = (P - m) @ Rm.T + m + A(*mv); n = len(P); Pb = P - A(.011, 0, 0) - (P - P.mean(0)) * A(0, .03, .03)
         e, cnt = np.unique(np.sort(np.vstack([T_[:, [0, 1]], T_[:, [1, 2]], T_[:, [2, 0]]]), 1), axis=0, return_counts=True); one = {tuple(x) for x in e[cnt == 1]}; rim = A(*[(x, y) for t_ in T_ for x, y in ((t_[0], t_[1]), (t_[1], t_[2]), (t_[2], t_[0])) if (min(x, y), max(x, y)) in one]).astype(int); shard.add(back(P), T_); shard.add(back(Pb), T_[:, ::-1], .55); shard.add(back(np.vstack([P, Pb])), np.vstack([np.c_[rim[:, 1], rim[:, 0], rim[:, 0] + n], np.c_[rim[:, 1], rim[:, 0] + n, rim[:, 1] + n]]), .80)
         for j in g.choice(rim[:, 0], 4): w = P[j]; z = A(-.01, g.normal(0, .010), .08 + g.normal(0, .016)); thread.put(tube(back(np.stack([z, (z + w) / 2 + A(0, 0, .002), w])), .0010, 5))      # 从里头牵着每一片
-        out = P[rim[:, 0]][(P[rim[:, 0]] @ A(0, mv[1], mv[2])).argmax()]; far = back(out) + A((np.sign(mv[1]) or 1) * g.uniform(1.0, 1.6), -g.uniform(.05, .35), g.uniform(-.02, .45)); thread.put(tube(np.stack([back(out), (back(out) + far) / 2 - A(0, 0, .01), far]), .0012, 5))
-    for _ in range(12): z = A(-.02, g.normal(0, .02), .08 + g.normal(0, .03)); a = g.uniform(0, math.tau); w = z + A(.16, .055 * math.cos(a) * g.random() ** .3, .075 * math.sin(a) * g.random() ** .3); far = z + (w - z) * g.uniform(7, 11) + A(0, 0, g.uniform(-.1, .5)); thread.put(tube(back(np.stack([z, w, far])), .0010, 5))
+        d = P[rim[:, 0]] @ A(0, mv[1], mv[2]); HOOKS.extend((back(w), 1 if mv[1] > 0 else -1) for w in P[rim[:, 0]][np.argsort(d)[[-1, -len(d) // 5, -len(d) // 3][:3 if mv[1] > .03 else 2]]])
+    for _ in range(8): a = g.uniform(0, math.tau); z = A(-.02, g.normal(0, .02), .08 + g.normal(0, .03)); w = z + A(.13, .050 * math.cos(a), .070 * math.sin(a)); thread.put(tube(back(np.stack([z, w])), .0010, 5)); HOOKS.append((back(w), 1 if math.cos(a) > -.3 else -1))      # 从空壳里头直接拉出去的
     return [(cave, '像'), (shard, '像'), (thread, '银线')]
 
 
 def shape():
     """整尊像，真人尺寸：{材质: 网格}。"""
-    global EXTRA; D, B = figure.body(); EXTRA = face(D, B); body = M(); [body.add(v - HIP, f if n not in ('torso', 'under') else f[v[f][:, :, 2].max(1) > 1.86]) for n, (v, f) in D.items()]; g = gown(); g.put(bodice(D)); return body, g, {n: (o - HIP, R) for n, (o, R) in B.items()}
+    global EXTRA; HOOKS.clear(); D, B = figure.body(); EXTRA = face(D, B); body = M(); [body.add(v - HIP, f if n not in ('torso', 'under') else f[v[f][:, :, 2].max(1) > 1.86]) for n, (v, f) in D.items()]; g = gown(); g.put(bodice(D)); return body, g, {n: (o - HIP, R) for n, (o, R) in B.items()}
 
 
 def place(V): c, s_ = math.cos(YAW), math.sin(YAW); V = np.asarray(V, float) * SCALE; return np.stack([c * V[:, 0] - s_ * V[:, 1] + p.S[0], s_ * V[:, 0] + c * V[:, 1] + p.S[1], V[:, 2]], 1)

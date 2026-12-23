@@ -37,14 +37,15 @@ class Ground:
 def ridge(a, p=1.5): """一道褶：峰窄谷宽，0..1。薄绸子搭着就是这样，峰谷一样圆会像一把面条。"""; return (.5 + .5 * np.cos(math.tau * a)) ** p
 
 
-def pleats(Q, V, n, seed, f, k2=2.7):
-    """两级褶子：几道粗的定大势，里头再分细的。粗细、深浅都不匀，有的走着走着并进旁边一道。返回 (高低 0..1, 粗褶的峰)。"""
-    a = n * Q + .62 * noise1(V * .75 + Q * 1.9, seed + 3) * ss(.05, .5, f) + .34 * noise1(V * 1.9 - Q * 4.1, seed + 4) * ss(.1, .6, f) + .40 * noise1(Q * n * .5, seed + 5); i = np.floor(a + .5); hi = np.clip(.82 + .50 * noise1(i * 1.7 + V * .5, seed + 7), .38, 1.3); big = ridge(a, 1.35 + .5 * noise1(i * 2.3, seed + 10)) * hi; b = k2 * a + .8 * noise1(V * 1.1 + Q * 6, seed + 6) + .4 * noise1(V * 2.9 - Q * 9, seed + 8); fine = ridge(b, 1.6) * np.clip(.55 + .65 * noise1(b * .37 + V * .8, seed + 9), 0, 1.2)
+def pleats(Q, V, n, seed, f, k2=2.2):
+    """两级褶子：几道粗的定大势，里头再分细的。褶子有的挤在一处、有的摊得很开，走着走着并掉一道、又冒出一道；间距一匀就成了贝壳和梳子。返回 (高低 0..1, 粗褶的峰)。"""
+    u = np.linspace(0, 1, 97); den = np.exp(.95 * noise1(u * n * .42 + 3, seed + 20) + .45 * noise1(u * n * 1.1, seed + 21)); c = np.r_[0, np.cumsum((den[1:] + den[:-1]) / 2)]; den = den / (c[-1] / 96); lay = np.interp(Q, u, den); wide = np.clip(lay ** -.85, .45, 1.7); go = max(1., n / 5)
+    a = n * np.interp(Q, u, c / c[-1]) + go * (.60 * noise1(V * .75 + Q * 1.9, seed + 3) * ss(.05, .5, f) + .30 * noise1(V * 1.9 - Q * 4.1, seed + 4) * ss(.1, .6, f)); i = np.floor(a + .5); hi = np.clip(.80 + .85 * noise1(i * 1.7 + V * .85, seed + 7), .10, 1.35); big = ridge(a, 1.35 + .5 * noise1(i * 2.3, seed + 10)) * hi; b = k2 * a + .8 * noise1(V * 1.1 + Q * 6, seed + 6) + .4 * noise1(V * 2.9 - Q * 9, seed + 8); fine = ridge(b, 1.6) * np.clip(.45 + .75 * noise1(b * .37 + V * .8, seed + 9), 0, 1.2)
     x = 1.1 * a + V * (2.6 + 1.2 * noise1(Q * 2, seed + 12)) + .8 * noise1(V * 1.3 + Q * 2.2, seed + 13); kink = ridge(x, 2.2) * ss(.05, .55, noise1(V * 1.05 + Q * 3.1, seed + 14)) * ss(.1, .3, f)                      # 斜着的短褶：布拐弯、被压住的地方才有
-    return .70 * big + .34 * fine + .30 * kink * (1 - .5 * big) + .10 * noise1(V * 1.7 + Q * 3, seed + 11), ridge(a, 1.0)
+    return (.72 * big + .30 * fine + .30 * kink * (1 - .5 * big)) * wide + .16 * noise1(V * 1.3 + Q * 2.4, seed + 11), ridge(a, 1.0)
 
 
-def fan(G, x, y, L, seed, W=(.35, 1.7), n=6, head=None, turn=2.2, amp=.56, sway=.35, zig=.10, up=.02, lean=.30, res=16, step=.075, tips=(3, 6), cap=.17, hem=0.0, drop=None):
+def fan(G, x, y, L, seed, W=(.35, 1.7), n=6, head=None, turn=2.2, amp=.72, sway=.35, zig=.26, up=.02, lean=.34, res=11, step=.07, tips=(2, 5), cap=.12, hem=0.0, drop=None):
     """从 (x, y) 揪起来的一点往下淌 L 米。W：上头、下头多宽；n：几道粗褶；amp：褶子多深（占一道褶宽的几成）；res：一道粗褶分几格；hem：下摆掖进去几成（1 是全掖进别的布里，看不到边）；
     drop：(H, r0, r1) 先从离地 H 米高的地方挂下来，离 (x, y) 从 r0 到 r1 米远，落地以后再顺着坡淌。返回网格。"""
     g = rng(seed); head = head if head is not None or not drop else 0.; o_ = A(x, y); H, r0, r1 = drop or (0, 0, 0); e = A(math.sin(head), -math.cos(head)) if drop else A(0, 0); P = G.way(*(o_ + e * r1), L, head, turn=turn, sway=sway, seed=seed % 997); hz = np.zeros(len(P))

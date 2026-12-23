@@ -31,6 +31,7 @@ def materials(plain=False):
         if n in ('黑石', '肋石', '黑石近', '拱面', '台沿石', '踏步石', '黑石地'): stone(ma, b, n)
         if n in ('像', '像裙'): cracks(ma, b)
         if n in ('白绸', '灰绸', '蓝灰绸'): sheer(ma, b, .22)
+        if n == '积线': fluff(ma, b)
     return out
 
 
@@ -71,6 +72,12 @@ def sheer(ma, b, f):
     N, K = ma.node_tree.nodes, ma.node_tree.links; t = N.new('ShaderNodeBsdfTranslucent'); m = N.new('ShaderNodeMixShader'); m.inputs[0].default_value = f; K.new(b.inputs['Base Color'].links[0].from_socket, t.inputs[0]); K.new(b.outputs[0], m.inputs[1]); K.new(t.outputs[0], m.inputs[2]); K.new(m.outputs[0], out_of(N))
 
 
+def fluff(ma, b):
+    """地上的线头：一团团、一缕缕，稀的地方露出底下的黑石，边上是一根根散开的；越往里积得越厚。"""
+    N, K = ma.node_tree.nodes, ma.node_tree.links; c = N.new('ShaderNodeTexCoord').outputs['Object']; x = N.new('ShaderNodeSeparateXYZ'); K.new(c, x.inputs[0]); s = N.new('ShaderNodeVectorMath'); s.operation = 'MULTIPLY'; K.new(c, s.inputs[0]); s.inputs[1].default_value = (.62, 1.25, 1); a = noise(N, K, 1.0, 10, s.outputs[0], 1.4); f = noise(N, K, 13.0, 6, None, 2.2); deep = span(N, K, x.outputs[1], p.LINT_Y, p.LINT_Y + 6, .02, .15)
+    w = math_(N, K, 'ADD', math_(N, K, 'ADD', a, math_(N, K, 'MULTIPLY', math_(N, K, 'SUBTRACT', f, .5), .42)), deep); m = N.new('ShaderNodeMixShader'); K.new(span(N, K, w, .43, .66, 0, 1), m.inputs[0]); K.new(N.new('ShaderNodeBsdfTransparent').outputs[0], m.inputs[1]); K.new(b.outputs[0], m.inputs[2]); K.new(m.outputs[0], out_of(N))
+
+
 def glow(ma, col):
     """窗外的天：镜头直接看到是亮的，照进来的光另外给。"""
     N, K = ma.node_tree.nodes, ma.node_tree.links; e = N.new('ShaderNodeEmission'); e.inputs[0].default_value = (*col, 1); f = noise(N, K, .5, 3); K.new(span(N, K, f, .3, .7, 1.25, 1.7), e.inputs[1]); K.new(e.outputs[0], out_of(N))
@@ -103,12 +110,12 @@ def lights(mul=.24):
     for (a, b, n) in p.bays():                                                                                           # 每扇窗一片光，朝雕像斜下来
         if n not in p.WINDOWS: continue
         T = p.frame(a, b); o = (T @ A(0, -.7, 18.6, 1))[:3]; L(f'高窗光_{n}', o, o + (A(p.S[0], p.S[1], 9.5) - o) * .5 + A(-2, 0, -1.5), 2.4, 2300, sky, 150, 6.6)
-    L('像主光', (6.8, 6.5, 23.0), (p.S[0], p.S[1], 11.6), 3.2, 1800, white, 52); L('像勾边', (-13.5, 29.5, 21.0), (p.S[0], p.S[1], 10.5), 2.6, 2600, sky, 60)
-    L('拱肋光', (p.S[0], 20.0, 11.0), (p.S[0], 26.0, 30.0), 5, 500, sky, 150, glossy=False); L('布台光', (-1.0, 13.0, 9.0), (p.S[0], p.S[1] - 4.8, .9), 3.4, 560, white, 40)
-    L('殿顶光', (-3.0, 15.0, 30.0), (-2.0, 12.0, 0), 11, 4200, sky, 120)
-    L('左山光', (-1.0, 2.5, 13.5), (-8.2, 7.0, 3.6), 1.8, 1850, white, 70); L('右山光', (1.5, 6.0, 15.5), (7.6, 11.0, 3.2), 2.0, 2100, sky, 80); L('远山光', (-1.0, 14.0, 15.0), (6.0, 20.0, 3.0), 2.2, 1300, sky, 80)
-    L('地光', (-1.5, 9.0, 13.0), (-1.0, 8.5, 0), 5.0, 1500, white, 80); L('正面补光', (0, -14, 9.0), (0, 6, 5.0), 16, 380, (.86, .93, 1.0), 150, 8.0, glossy=False)
-    for q in (-1, 1): lit(L('大拱侧光_' + '左右'[q > 0], (q * 5.6, -4.5, 9.5), (q * 10.3, 4.5, 5.0), 2.2, 620, white, 100), ('前拱', '栅门', '小铁灯', '散布')); lit(L('大拱脚光_' + '左右'[q > 0], (q * 6.4, -3.0, 2.6), (q * 10.4, 4.4, 2.0), 1.6, 130, white, 110), ('前拱', '栅门'))
+    L('像主光', (6.8, 6.5, 23.0), (p.S[0], p.S[1], 11.6), 3.2, 1800, white, 52); L('像勾边', (-12.0, 32.5, 20.0), (p.S[0], p.S[1], 10.5), 2.6, 2600, sky, 60)
+    L('拱肋光', (p.S[0], 20.0, 11.0), (p.S[0], 26.0, 30.0), 5, 500, sky, 150, glossy=False); L('布台光', (-1.0, 12.0, 8.0), (p.S[0], p.S[1] - 4.8, 1.4), 3.4, 1250, white, 46)
+    lit(L('殿顶光', (-3.0, 15.0, 30.0), (-2.0, 12.0, 0), 11, 4200, sky, 120), ('后殿', '拱顶', '高窗'), True); lit(L('殿顶光_墙', (-3.0, 15.0, 30.0), (-2.0, 12.0, 0), 11, 2300, sky, 120), ('后殿', '拱顶', '高窗')); lit(L('窗墙光', (-2.0, 8.0, 14.0), (9.5, 17.0, 17.0), 3, 900, sky, 80), ('后殿_窗间墙', '后殿_线脚', '高窗'))
+    L('左山光', (-1.0, 2.5, 13.5), (-8.2, 6.4, 2.8), 1.8, 2500, white, 70); L('右山光', (1.5, 6.0, 15.5), (7.6, 10.0, 2.8), 2.0, 1750, sky, 80); L('右山近光', (3.4, .4, 8.5), (9.0, 5.0, 2.4), 1.8, 470, white, 80); L('远山光', (-1.0, 14.0, 15.0), (6.0, 20.0, 3.0), 2.2, 850, sky, 80)
+    L('地光', (-1.5, 10.0, 13.0), (-1.0, 9.5, 0), 5.0, 2600, white, 80); L('正面补光', (0, -14, 9.0), (0, 6, 5.0), 16, 380, (.86, .93, 1.0), 150, 8.0, glossy=False)
+    for q in (-1, 1): lit(L('大拱侧光_' + '左右'[q > 0], (q * 5.6, -4.5, 9.5), (q * 10.3, 4.5, 5.0), 2.2, 620, white, 100), ('前拱', '栅门', '小铁灯', '散布', '布山_挂')); lit(L('大拱脚光_' + '左右'[q > 0], (q * 6.4, -3.0, 2.6), (q * 10.4, 4.4, 2.0), 1.6, 130, white, 110), ('前拱', '栅门'))
     c = bpy.context.scene.cycles; c.max_bounces = 5; c.diffuse_bounces = 3; c.glossy_bounces = c.transmission_bounces = 2; c.transparent_max_bounces = c.min_transparent_bounces = 24
 
 

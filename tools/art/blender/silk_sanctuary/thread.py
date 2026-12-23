@@ -43,6 +43,14 @@ def rib(c, s):
     E = p.BOSS if c[1] > p.BOSS[1] else A(p.AXIS, c[1]); return np.r_[c + (E - c) * s, p.ZCAP + (p.RIDGE - p.ZCAP) * (1 - (1 - s) ** 2.37) ** .56 - .33]
 
 
+def far(a):
+    """从雕像往 a 方向走多远穿进后殿的墙。"""
+    C = p.columns(); d = np.stack([np.sin(a), -np.cos(a)], 1); out = np.full(len(d), 14.)
+    for P, Q in zip(C[:-1], C[1:]):
+        e = Q - P; w = P - p.S[:2]; den = d[:, 0] * e[1] - d[:, 1] * e[0]; den = np.where(np.abs(den) < 1e-9, 1e-9, den); t = (w[0] * e[1] - w[1] * e[0]) / den; u = (w[0] * d[:, 1] - w[1] * d[:, 0]) / den; ok = (t > 0) & (u >= 0) & (u <= 1); out = np.where(ok, t + 1.2, out)
+    return out
+
+
 def parts():
     g = rng(3); K = Skin(); taut, dead, net, wrap = M(), M(), M(), M(); W = warp(g); H = p.TALL; S = p.S
     for x, y, z0, z1 in W: net.put(line(A(x, y, z1), A(x, y, z0), 0, g.uniform(.007, .012), 6))
@@ -58,7 +66,8 @@ def parts():
         for q in e[::2]: a_ = p.world(x + sg * 14, y + sp * q, Y); b_ = a_ + A(sg * g.uniform(.3, 1.6), g.uniform(-.4, 1.2), g.uniform(-.1, .1)); net.put(line(a_, b_, .01, .008, 4))
     for sg, m in ((-1, 46), (1, 58)):                                                                                    # 手往下：像竖琴，角度从几乎竖直排到斜斜的，落在她四周的地上和布山脚
         u = np.linspace(0, 1, m); u = u + .30 * np.sin(u * math.tau * 7) / m; th = np.radians(77 - 50 * u); h = 1.22 + .26 * u; z0 = SC * h; x = (z0 - p.STEP_H) / np.tan(th) + 1.5; Y = S[1] + 7.5 - 12.5 * u ** 1.1 + g.normal(0, .5, m); T = np.stack([S[0] + sg * x, Y, 0 * x + p.STEP_H], 1); T[:, 2] = np.where(Y < p.STEP_Y, .02, T[:, 2]); T[:, 2] = np.maximum(T[:, 2], slope.height(T[:, 0], T[:, 1], '左' if sg < 0 else '右')); pull(z0 + g.normal(0, .05, m), sg * (1.35 - .5 * u) + g.normal(0, .06, m), T, .004, (.008, .012))
-    m = 40; a = g.uniform(2.15, 4.15, m); pull(SC * g.uniform(1.4, 2.2, m), a, np.stack([S[0] + 12.2 * np.sin(a), S[1] - 11.2 * np.cos(a), g.uniform(8, 14, m)], 1), .012, (.008, .012))                                   # 往后墙
+    for o, sg in statue.HOOKS: o = statue.place(o[None])[0]; y = p.px(o)[1]; b = p.world((1187 if sg > 0 else 174) + sg * g.uniform(-3, 16), y + g.uniform(-60, 55), 7.4 + g.uniform(-.6, 1.6)); taut.put(line(o, b, .012 * np.linalg.norm(b - o), g.uniform(.009, .014), 20, 7))      # 扯着脸上碎片的
+    m = 40; a = g.uniform(2.15, 4.15, m); pull(SC * g.uniform(1.4, 2.2, m), a, np.stack([*(S[:2, None] + np.stack([np.sin(a), -np.cos(a)]) * far(a)), g.uniform(8, 14, m)], 1), .012, (.008, .012))                                   # 往后墙
     for side in ('左', '右'):                                                                                            # 经线之间横着绷的短线，织了一半
         B = sorted((w for w in W if (w[0] < 0) == (side == '左')), key=lambda w: w[1])
         for i in range(46): e = int(len(B) * g.beta(1, 2.2) * .8); L = int(g.integers(3, 7)); h = g.uniform(5.2, 13.4); Q = np.array([[w[0], w[1], h + .02 * q + g.normal(0, .02)] for q, w in enumerate(B[e:e + L])]); net.put(tube(Q, g.uniform(.007, .011), 4))
