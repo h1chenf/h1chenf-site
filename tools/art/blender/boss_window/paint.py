@@ -25,11 +25,11 @@ def frontmaps():
     for _ in range(2): b = cv2.bilateralFilter(b, 0, .12, 6.)
     D = np.clip(L/np.maximum(b, .04), .55, 1.35); K = front.K; ID = _ID[K//2::K, K//2::K]; E = _E[K//2::K, K//2::K]; x_ = np.arange(front.W)[None]
     for i in np.unique(ID[ID >= 0]):      # 再叠一层他原画里的细笔触：每一件自己跟自己比，中脊两边分开比，只留小的深浅，大的光影不要
-        if _names[i].split('_')[0] in ('盾框', '花窗格', '花心', '窗芯', '骑枪', '披风', '内衬', '褶布', '头巾'): continue
+        if _names[i].split('_')[0] in ('盾框', '花窗格', '花心', '窗芯', '骑枪', '披风', '内衬'): continue
         for sd in ((x_ < 408, x_ >= 408) if _names[i] in ('胸甲', '腰牌', '前襟', '护颈圈') else (x_ >= 0,)):
             m = ((ID == i) & (E > .8) & sd).astype(np.float32)
             if m.sum() < 40: continue
-            ys, xs = np.nonzero(m); s = np.s_[max(ys.min()-20, 0):ys.max()+20, max(xs.min()-20, 0):xs.max()+20]; g = lambda a: cv2.GaussianBlur(a, (0, 0), 5.5); mu = g(L[s]*m[s])/np.maximum(g(m[s]), 1e-3); q = np.clip(L[s]/np.maximum(mu, .05), .62, 1.32); D[s] = np.where(m[s] > 0, q, D[s])
+            ys, xs = np.nonzero(m); s = np.s_[max(ys.min()-20, 0):ys.max()+20, max(xs.min()-20, 0):xs.max()+20]; g = lambda a, w=13. if _names[i].split('_')[0] in ('褶布', '头巾') else 5.5: cv2.GaussianBlur(a, (0, 0), w); mu = g(L[s]*m[s])/np.maximum(g(m[s]), 1e-3); q = np.clip(L[s]/np.maximum(mu, .05), .62, 1.32); D[s] = np.where(m[s] > 0, q, D[s])
     up = lambda a: cv2.resize(a, (front.W*KF, front.H*KF), interpolation=cv2.INTER_CUBIC); D = up(D); A, B = lines.strokes(); H, M, C, R = lines.relief(sum(A.values(), []), sum(B.values(), []), D.shape, KF); hp = cv2.GaussianBlur(np.clip(np.log(D), -.40, .28), (0, 0), .5*KF)*1.1; H = H+hp*(1-.7*M); Hy, Hx = np.gradient(H); c = lin(cv2.bilateralFilter(I, 0, .10, 4.)); t = c/np.maximum(c@np.array([.2126, .7152, .0722], np.float32), .004)[..., None]; return np.stack([Hx*KF, Hy*KF, M, C, D, R], -1).astype(np.float32), np.clip(t, .7, 1.4).astype(np.float32)
 def look(P, N, k, flip=False):
     """这些点在参考图上看到的东西，和有多可信（0..1）。k 是这一件在正面表里的号。"""
@@ -81,6 +81,7 @@ def bake(n):
     else: km = _names.index(mirror(n)) if mirror(n) in _names else -9; W2, a2, t2 = look(P, N, km, True); W2 = W2*(1-W1)
     if n in ('盾框',): W1 = W1*np.where(sd == 3, .35, 1.)
     W1, W2 = W1*out, W2*out; Wf = W1+W2; gr = np.stack([a1[:, 0]*W1+a2[:, 0]*W2, 0*W1, -(a1[:, 1]*W1+a2[:, 1]*W2)], 1); M = a1[:, 2]*W1+a2[:, 2]*W2; C = a1[:, 3]*W1+a2[:, 3]*W2; D = 1+(a1[:, 4]-1)*W1+(a2[:, 4]-1)*W2; R = a1[:, 5]*W1+a2[:, 5]*W2; tint = 1+(t1-1)*W1[:, None]+(t2-1)*W2[:, None]
+    if base in ('褶布', '头巾'): gr *= 2.4      # 布上的褶比甲上的刻纹宽，坡度要拉开
     # ---- 侧面背面自己长的
     if base in VINE:
         rest = (1-Wf)*(sd == 0)*sm(e, 3.5, 7.); o0 = uv[sd == 0].min(0) if (sd == 0).any() else np.zeros(2); wh = (uv[sd == 0].max(0)-o0) if (sd == 0).any() else np.ones(2); d, w0 = VINE[base]; a, b = lines.grow(wh[0], wh[1], np.random.default_rng(seed+5), d, w0); z = np.stack(lines.relief(a, b, (int(wh[1]*KP)+3, int(wh[0]*KP)+3), KP), -1); hy, hx = np.gradient(z[..., 0]); z = np.concatenate([z, (hx*KP)[..., None], (hy*KP)[..., None]], -1).astype(np.float32); s = raster.sample(z, (uv[:, 0]-o0[0])*KP-.5, (uv[:, 1]-o0[1])*KP-.5); gr += (Gu*s[:, 4:5]+Gv*s[:, 5:6])*rest[:, None]; M += s[:, 1]*rest; C += s[:, 2]*rest; R += s[:, 3]*rest
@@ -96,13 +97,15 @@ def bake(n):
         z_ = .16 if base != '褶布' else .9; fold = lambda q: fbm3(q*np.array([1, 1, z_], np.float32), 5.5 if base != '褶布' else 10., seed+9, 2); gr += noise_grad(fold, .17 if base != '褶布' else .14); st = fbm3(P*np.array([1, 1, .10 if base != '褶布' else 1.], np.float32), 9., seed+4, 3); tone *= 1+.045*n1+(.032*st if base != '褶布' else .03*st)+.02*n3; ro += .04*n2; hem = np.exp(-np.maximum(e, 0)/26.)*(e < 90) if base in ('披风', '胯布', '前襟') else 0*e; low = sm(-P[:, 2], -230, -10)*(base == '披风'); dirt = np.clip(hem*.55+low*.5+.35*n1*(hem+low > .1), 0, 1)*(.6+.4*st); col = col*(1-.16*dirt)[:, None]+rgb(120, 118, 120)*(.16*dirt)[:, None]; col[sd == 1] *= np.array([.93, .93, .945])
     elif mt == 'dark': gr += noise_grad(lambda q: fbm3(q*np.array([.6, .6, 1.5], np.float32), 9., seed+9, 2), .8); tone *= 1+.10*n2+.05*n3; ro += .08*n2
     elif mt == 'silver':
-        bark = lambda q: fbm3(q, 3.4 if (sd == 3).mean() > .5 or base == '骑枪' else 4.5, seed+9, 3, .55, 3.2); a = np.where(sd == 3, .62, .34); q_ = (.12+.88*sm(1135-P[:, 2], 215, 285)*(1-sm(1135-P[:, 2], 440, 490))) if base == '骑枪' else np.ones(m); a = a*q_; D = 1+(D-1)*(.35+.65*q_); gr[:] = gr*(.4+.6*q_)[:, None] if base == '骑枪' else gr; gr += noise_grad(bark, 1.)*a[:, None]; tone *= 1+(.07*n1+.07*n2+.06*n3)*q_+.34*ridge-.34*hollow; ro += .07*n2-.08*ridge; tone = np.where(sd == 3, tone*.92, tone); out_ = np.abs(P[:, 0]+405-627.5) > 88.5; tone = np.where((base == '盾框') & out_ & (sd != 3), tone*.86, tone)      # 枪头枪杆是磨光的，只有中间那段荆棘糙
+        bark = lambda q: fbm3(q, 3.4 if (sd == 3).mean() > .5 or base == '骑枪' else 4.5, seed+9, 3, .55, 3.2); y = 1135-P[:, 2]; q_ = sm(y, 205, 285)*(1-sm(y, 440, 490)) if base == '骑枪' else np.ones(m); a = np.where(sd == 3, .20, .12)*(.15+.85*q_); D = 1+(D-1)*(.25+.45*q_)
+        if base == '骑枪': gr[:] = gr*(.45*q_)[:, None]; M, C, R = M*q_, C*q_, R*q_      # 枪头枪杆是磨光的，只有中间那段荆棘糙
+        gr += noise_grad(bark, 1.)*a[:, None]; tone *= 1+(.05*n1+.05*n2+.03*n3)*(.3+.7*q_)+.30*ridge-.42*hollow; ro += .05*n2-.08*ridge+.05*(sd == 3); out_ = np.abs(P[:, 0]+405-627.5) > 88.5; tone = np.where((base == '盾框') & out_ & (sd != 3), tone*.95, tone)
     elif mt == 'gold': tone *= 1+.08*n2-.35*np.clip(cv_*1.2, 0, 1)
     if base == '骑枪': y = 1135-P[:, 2]; k = sm(y, 215, 285)*(1-sm(y, 440, 490)); tone *= (1.02-.22*k)*(1-.30*sm(y, 560, 640)); ro += .12*k-.06
     if base == '胸花': tone *= .93+.4*ridge-.4*hollow; gr += noise_grad(lambda q: fbm3(q, 6., seed+9, 2), .4)
     if mt in ('plate', 'cloth') or base in ('胸花', '骑枪'):      # 枝子：偏灰暖一点，根下暗，顶上亮一线
         br = rgb(118, 114, 112) if mt == 'plate' else rgb(138, 134, 134); tp = rgb(205, 203, 203); br = br+(tp-br)*(.85*R)[:, None]; col = col*(1-.88*M)[:, None]+br*(.88*M)[:, None]; tone *= 1-.55*C*(1-.6*M); ro += .12*M; me = me*(1-.3*M)
-    k = {'plate': 1., 'cloth': .8 if base != '褶布' else .5, 'silver': .85, 'gold': .8, 'dark': .5}[mt]; tone *= np.exp(np.log(np.clip(D, .6, 1.3))*k*(1-.55*M)); tone *= (1+.13*edge*(mt != 'dark'))*(1-(.36 if mt == 'silver' else .50)*np.clip(cv_*1.5, 0, 1)**1.2)*(1-.13*(1-ao)); tone = np.where(sd == 2, tone*.94, tone); ro = np.clip(ro+.16*np.clip(cv_, 0, 1)-.05*edge, .16, .95); tk = {'plate': .6, 'cloth': .35, 'silver': .7, 'gold': .8, 'dark': .3}[mt]; col = np.clip(col*tone[:, None]*(1+(tint-1)*tk), .002, .80)
+    k = {'plate': 1., 'cloth': .8, 'silver': .85, 'gold': .8, 'dark': .5}[mt]; tone *= np.exp(np.log(np.clip(D, .6, 1.3))*k*(1-.55*M)); tone *= (1+.13*edge*(mt != 'dark'))*(1-(.56 if mt == 'silver' else .50)*np.clip(cv_*1.5, 0, 1)**1.2)*(1-.13*(1-ao)); tone = np.where(sd == 2, tone*.94, tone); ro = np.clip(ro+.16*np.clip(cv_, 0, 1)-.05*edge, .16, .95); tk = {'plate': .6, 'cloth': .35, 'silver': .7, 'gold': .8, 'dark': .3}[mt]; col = np.clip(col*tone[:, None]*(1+(tint-1)*tk), .002, .80)
     # ---- 法线换到贴图用的切线方向
     gr = np.where(np.abs(gr) > 2.2, np.sign(gr)*2.2, gr)*(.85 if mt == 'cloth' else 1.); gr[sd == 1] *= .5; w = unit(N-(gr-N*(gr*N).sum(1, keepdims=True))); T = unit(T-(T*N).sum(1, keepdims=True)*N); B = np.cross(N, T)*sg; nt = np.stack([(w*T).sum(1), (w*B).sum(1), np.maximum((w*N).sum(1), .10)], 1); nt = unit(nt); ao = np.clip(ao*(.55+.45*cav), 0, 1)
     for k, z in (('alb', srgb(col)), ('nor', nt*.5+.5), ('orm', np.stack([ao, ro, me], 1))): _O[k][yy, xx] = (np.clip(z, 0, 1)*255+.5).astype(np.uint8)

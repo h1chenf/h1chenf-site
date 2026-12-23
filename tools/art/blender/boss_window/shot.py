@@ -2,6 +2,7 @@
   python shot.py 模型.glb 输出.png 同图 [采样=64] [k=1]                     和参考图一样的取景，左边原图右边渲染
   python shot.py 模型.glb 输出.png 转 0,45,90,135,180,225,270,315 [k=.5]    转一圈，排成一张
   python shot.py 模型.glb 输出.png 近 x0,y0,x1,y1 [转角] [k=3]              局部特写，框写参考图上的像素
+  python shot.py 骨架.npz 输出.png 姿势 站架,架盾,突刺,举盾 [转角=90] [k=.5] [列=2]    摆好姿势、布垂好再渲（转角 90 是游戏里的侧面）
 可以加 藏=玻璃,盾  把名字里带这些字的件藏掉。"""
 import sys, os, time, math, numpy as np
 M = 4.4/1127
@@ -55,13 +56,34 @@ def cast(bpy, sc, fn, e, k=1.0, dx=-.16):
     """花窗投在地上的光斑：把整扇窗那张图斜着铺到地上，自己发光。游戏里也这么做，不用真的算光。"""
     P = [((627.5+x-405)*M, (1135-y)*M) for x, y in ((-80, 1008), (80, 1008), (80, 124), (-80, 124))]; me = bpy.data.meshes.new('光斑'); me.from_pydata([(x+z*dx, -118*M-z*k, .004) for x, z in P], [], [(0, 1, 2, 3)]); u = me.uv_layers.new(name='UV'); u.data.foreach_set('uv', [0, 0, 1, 0, 1, 1, 0, 1]); o = bpy.data.objects.new('光斑', me); sc.collection.objects.link(o); m = bpy.data.materials.new('光斑'); m.use_nodes = True; T = m.node_tree; L = T.links.new; i = T.nodes.new('ShaderNodeTexImage'); i.image = bpy.data.images.load(os.path.join(os.path.dirname(os.path.abspath(fn)), '彩窗_光斑.png')); em = T.nodes.new('ShaderNodeEmission'); em.inputs[1].default_value = e; L(i.outputs[0], em.inputs[0]); tr = T.nodes.new('ShaderNodeBsdfTransparent'); ad = T.nodes.new('ShaderNodeAddShader'); L(em.outputs[0], ad.inputs[0]); L(tr.outputs[0], ad.inputs[1]); L(ad.outputs[0], next(n for n in T.nodes if n.type == 'OUTPUT_MATERIAL').inputs[0]); me.materials.append(m); return o
 def shoot(bpy, sc, fn): sc.render.filepath = fn; bpy.ops.render.render(write_still=True)
+def posed(bpy, r, h, R, col, ms=None, at=(0, 0, 0), flip=False):
+    """把摆好的一具放进场景：r 骨架，h R 每根骨头的位置和朝向；at 站在哪（模型坐标，米）；flip 面朝另一边（左右翻过来）。返回所有物体。"""
+    import export
+    V, N = r.skin(h, R), r.turn(r.N, R); m = lambda a: np.stack([a[:, 1], -a[:, 0], a[:, 2]], 1); V, N = m(V), m(N); ms = ms or export.materials(); o = []
+    if flip: V, N = V*[1, -1, 1], N*[1, -1, 1]
+    for j, n in enumerate(r.parts): a, b = r.off[j], r.off[j+1]; f = r.F[(r.F[:, 0] >= a) & (r.F[:, 0] < b)]-a; o.append(export.put(n, (V[a:b]+at)/M, N[a:b], r.UV[a:b], f[:, ::-1] if flip else f, ms[r.mat[j]], col, np.zeros(3)))
+    return o
+def poses(fn, out, a, o):
+    """每个姿势各开一个进程算布和渲图，最后拼一张。"""
+    import subprocess
+    from PIL import Image
+    n = a[0].split(','); q = [f'{out[:-4]}_{x}.png' for x in n]
+    if len(n) > 1:
+        for i in range(0, len(n), 2): [p.wait() for p in [subprocess.Popen([sys.executable, __file__, fn, q[j], '姿势', n[j], *[f'{k}={v}' for k, v in o.items()]]) for j in range(i, min(i+2, len(n)))]]
+        I = [Image.open(x).convert('RGB') for x in q]; c = int(o.get('列', 2)); w, h = I[0].size; S = Image.new('RGB', (w*c, h*((len(I)+c-1)//c))); [S.paste(x, (j % c*w, j//c*h)) for j, x in enumerate(I)]; S.save(out); return
+    import bpy, pose
+    r = pose.Rig(fn); A = pose.poses(r)[n[0]]; h, R, _ = pose.drape(r, {**pose.rest(r), **A}) if n[0] != '静止' else pose.solve(r, pose.rest(r)); bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; setup(sc, int(o.get('采样', 40))); obs = posed(bpy, r, h, R, sc.collection); y = float(o.get('转角', 90)); t = math.radians(y); c, s = math.cos(t), math.sin(t); f = lambda v: (v[0]*c-v[1]*s, v[0]*s+v[1]*c, v[2]); dress(bpy, obs, .5); sky(bpy, sc, .60, ((.30, .33, .38), (.36, .39, .44))); windows(bpy, sc); floor(bpy, sc, (.20, .22, .25), .45); sun(bpy, sc, f((-.35, -.70, .75)), 2.9, 8, (1., .99, .975)); sun(bpy, sc, f((.55, .60, .60)), 3.2, 6, (.95, .975, 1.))
+    x0, x1, z1 = [float(v) for v in o.get('框', '-2.5,4.6,5.4').split(',')]; X = (x0+x1)/2; cam(bpy, sc, (X*c, X*s, z1/2-.12), x1-x0, z1, float(o.get('k', .5))/M, y, 3); shoot(bpy, sc, out); print(n[0], 'ok', flush=True)
 def main():
     from PIL import Image
-    fn, out, how = sys.argv[1:4]; a = [x for x in sys.argv[4:] if '=' not in x]; o = dict(x.split('=', 1) for x in sys.argv[4:] if '=' in x); t = time.time(); bpy, sc, obs = open_glb(fn); setup(sc, int(o.get('采样', 64)))
+    fn, out, how = sys.argv[1:4]; a = [x for x in sys.argv[4:] if '=' not in x]; o = dict(x.split('=', 1) for x in sys.argv[4:] if '=' in x); t = time.time()
+    if how == '姿势': return poses(fn, out, a, o)
+    bpy, sc, obs = open_glb(fn); setup(sc, int(o.get('采样', 64)))
     for x in obs:
         if any(h and h in x.name for h in o.get('藏', '').split(',')): x.hide_render = True
     if how == '同图':
-        k = float(o.get('k', 1))/M; dress(bpy, obs, .5); sky(bpy, sc, float(o.get('补', .62)), ((.20, .22, .25), (.56, .61, .68))); windows(bpy, sc); floor(bpy, sc, (.15, .16, .18), .12); sun(bpy, sc, (.62, -.50, .80), float(o.get('主', 3.2)), 7, (1., .99, .975)); sun(bpy, sc, (-.25, .70, .66), float(o.get('背', 7.)), 3, (.97, .985, 1.)); cast(bpy, sc, fn, float(o.get('地', .5)));
+        k = float(o.get('k', 1))/M; dress(bpy, obs, .5); sky(bpy, sc, float(o.get('补', .62)), ((.20, .22, .25), (.56, .61, .68))); windows(bpy, sc); floor(bpy, sc, (.15, .16, .18), .12); sun(bpy, sc, (.62, -.50, .80), float(o.get('主', 3.2)), 7, (1., .99, .975)); sun(bpy, sc, (-.25, .70, .66), float(o.get('背', 7.)), 3, (.97, .985, 1.)); sun(bpy, sc, (-.62, -.62, .55), float(o.get('辅', 1.1)), 25, (.95, .975, 1.)); cast(bpy, sc, fn, float(o.get('地', .5)))
+        for x in obs: x.visible_shadow = x.name.split('_')[0] not in ('盾框', '花窗格', '盾背', '窗芯', '花心', '玻璃')      # 盾别把右腿和披风整个挡黑，图上也没挡
         cam(bpy, sc, ((416-405)*M, 0, (1135-624)*M), 832*M, 1248*M, k, ortho=False, eye=float(o.get('眼', .8)), D=14.); shoot(bpy, sc, out); b = Image.open(out).convert('RGB')
         r = Image.open(os.path.join(os.environ.get('WK', '/home/user/work/wk'), 'ref/orig.png')).convert('RGB').resize(b.size, Image.LANCZOS); q = Image.new('RGB', (b.width*2+12, b.height), 'white'); q.paste(r, (0, 0)); q.paste(b, (b.width+12, 0)); q.save(out[:-4]+'_并排.png')
     elif how == '转':
