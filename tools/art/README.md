@@ -28,6 +28,7 @@ Tripo 的密钥只从环境变量 `TRIPO_API_KEY` 读，不要贴进聊天，也
 | `godot/feel_game/` | 打击手感：量刀刃和敌人身子、合成临时打击声、逐格看画面；敌人分级怎么接也写在这里 | `game/feel/` |
 | `tripo/` | Tripo 命令行 | |
 | `blender/protagonist/v4/` | 主角现行模型和骨架（`rig_hero.py` 从模型绑骨、配刀） | `game/hero/` |
+| `blender/boss_moves/` | 五个 BOSS 的专属招式：分镜和会动的样片，只出样图 | 不进游戏 |
 | `blender/anim/` | 主角的动作：走跑闪避、招式、技能、出图、出短片，见它的 `README.md` | `game/hero/`、`game/oil/art/hero/`、`game/acts/`、`game/loco/` |
 | `godot/hero_blade_game/` | 主角招式、技能进游戏的做法和坑；没装的刀痕特效也在这儿 | |
 | `godot/hero_locomotion/` | 走、跑、停、转身、闪避进游戏的做法和坑；在云端截游戏真画面的 `look.py` | |
