@@ -29,6 +29,9 @@ Tripo 的密钥只从环境变量 `TRIPO_API_KEY` 读，不要贴进聊天，也
 | `godot/feel_game/` | 打击手感：量刀刃和敌人身子、合成临时打击声、逐格看画面；敌人分级怎么接也写在这里 | `game/feel/` |
 | `blender/tailor_stage/`、`blender/organ_hall/` | BOSS 战的场地：裁缝的戏台、蜡封的管风琴大殿 | 还没进游戏 |
 | `blender/silk_sanctuary/` | 千线雕像大殿，照用户的图搭的大形；不是 BOSS 场景 | 停在大形，用户说不用细化 |
+| `blender/needle_lake/` | 地底针尖黑湖：倒扎白针、黑湖、两岸旧城那一屏，照图搭、出图、出湖面要的几张贴图 | 还没进游戏 |
+| `underground/`、`godot/underground/` | 地底连着的四间：空壳静海、针尖栈道、蜡根石阶、蜡根桥。直接按游戏里的面数搭，光算到每个点上，能在 Godot 里从头走到尾 | 还没进游戏 |
+| `blender/arena_lite/`、`godot/arena_lite/` | 把做细的 BOSS 场地减面、烘成贴图，变成游戏里跑得动的轻量版；试看工程和着色器 | 还没进游戏 |
 | `tripo/` | Tripo 命令行 | |
 | `blender/protagonist/v4/` | 主角现行模型和骨架（`rig_hero.py` 从模型绑骨、配刀） | `game/hero/` |
 | `blender/boss_moves/` | 五个 BOSS 的专属招式：分镜和会动的样片，只出样图 | 不进游戏 |
@@ -69,6 +72,7 @@ cd game && node art/bake.cjs                          # 重画 2D 图层：远�
 | 濡墨鹤 | `ruomohe-elite-v3/`、`ruomohe-moves/` |
 | 六只洇影 | `foes-batch/` |
 | 油画房间 | `oil-layers/`、`line-verify/` |
+| BOSS 场地，和它们的轻量版 | `boss-arenas/` |
 | 全图地图（还在讨论） | `world-map/` |
 
 ## 通用的坑
