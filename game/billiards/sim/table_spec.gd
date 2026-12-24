@@ -34,7 +34,8 @@ const BOOK: Dictionary = {
 	"rail_grip": 0.2,             # 库边的摩擦：越大，加塞吃库变线越明显
 	"rail_model": 0,              # 0 = Mathavan 2010，1 = Stronge
 	"throw": 1.0,                 # 带偏：1 是真实值
-	"english": 1.0,               # 加塞、高低杆能给多少转，1 是真实值
+	"english": 1.0,               # 加塞（打左打右）能给多少转，1 是真实值
+	"follow": 1.0,                # 高杆、低杆能给多少转，1 是真实值
 }
 
 ## 玩的时候用的数，照会打球的人试玩后的意见调的：台呢换成比赛用的快呢（滚动阻力实测在 0.005 到 0.015 之间，这里取偏快的一头），
@@ -52,6 +53,7 @@ const DEFAULT: Dictionary = {
 	"rail_model": 0,
 	"throw": 0.6,
 	"english": 1.2,
+	"follow": 1.0,
 }
 
 static var _rails: Array = []

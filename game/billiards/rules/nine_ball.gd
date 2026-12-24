@@ -29,13 +29,13 @@ func rack(rng: RandomNumberGenerator) -> Array:
 	var spot: Vector2 = Spec.foot_spot()
 	var head: Vector2 = Spec.head_spot()
 	at[CUE] = PackedFloat64Array([head.x, head.y - 0.02])
-	var gap: float = 2.0 * Spec.R + 0.00012
+	var gap: float = 2.0 * Spec.R + 0.00002        # 摆紧的球堆：球和球之间只留百分之二毫米上下，每颗再随机偏一点点，所以每局炸出来不一样
 	var k: int = 0
 	var rows: Array[int] = [1, 2, 3, 2, 1]
 	for r: int in rows.size():
 		for c: int in rows[r]:
-			var x: float = spot.x + (c - (rows[r] - 1) * 0.5) * gap + rng.randf_range(-0.00004, 0.00004)
-			var y: float = spot.y + r * gap * sqrt(3.0) * 0.5 + rng.randf_range(-0.00004, 0.00004)
+			var x: float = spot.x + (c - (rows[r] - 1) * 0.5) * gap + rng.randf_range(-0.000006, 0.000006)
+			var y: float = spot.y + r * gap * sqrt(3.0) * 0.5 + rng.randf_range(-0.000006, 0.000006)
 			at[order[k]] = PackedFloat64Array([x, y])
 			k += 1
 	return at

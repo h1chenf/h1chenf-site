@@ -199,6 +199,17 @@ func _strokes() -> void:
 	hit = _first(far_draw, Solver.E_BALL)
 	var back: float = far_draw.pose_at(0, float(hit.t) + 0.5)[1] - far_draw.pose_at(0, hit.t)[1]
 	_check(back > 0.0, "拖杆：远台轻打低杆，转在路上被台呢磨没了，碰完还是往前（%.0f 厘米）" % (back * 100.0))
+	# 打点给多少转：高低杆照真实的量（follow），左右塞照 english 放大
+	var tip: RefCounted = Solver.new()
+	tip.set_balls(_places([[0.635, 0.3]]))
+	tip.strike(0, 1.0, PI / 2.0, 0.0, -0.5)
+	var low: float = tip.wx[0] * R / tip.vy[0]
+	tip.strike(0, 1.0, PI / 2.0, 0.5, 0.0)
+	var twirl: float = absf(tip.wz[0]) * R / tip.vy[0]
+	_check(absf(low - 1.25 * float(Spec.DEFAULT.follow)) < 1e-9 and absf(twirl - 1.25 * float(Spec.DEFAULT.english)) < 1e-9, "打点拨到最低（半个球半径）：回旋是球速的 %.2f 倍，滑完还剩 %.0f%% 的速度；左右塞拨到头是 %.2f 倍" % [low, (5.0 - 2.0 * low) / 7.0 * 100.0, twirl])
+	var gentle: RefCounted = _shot([[0.635, 0.3]], 0.55, 90.0, 0.0, -0.5)
+	var crawl: float = gentle.y[0] - 0.3
+	_check(crawl > 0.35 and crawl < 0.6, "小力低杆：轻推、打点最低，转磨没了白球还接着往前滚，一共走 %.0f 厘米" % (crawl * 100.0))
 
 	# 带偏：切球时目标球不完全沿两球连线走，被母球“蹭”着往母球那边偏一点
 	var cut: float = 90.0 + rad_to_deg(asin(sin(deg_to_rad(30.0)) * 2.0 * R / 0.5))
@@ -307,6 +318,7 @@ var _bad: Array[Dictionary] = []
 
 
 func _breaks() -> void:
+	_huddles()
 	Spec.rails()                                       # 表先建好，几个线程只读
 	for model: int in 2:
 		_bad = []
@@ -330,6 +342,56 @@ func _breaks() -> void:
 		_check(sum.hotter == 0, "%s：碰来碰去没有凭空多出劲儿来" % name)
 		_check(sum.potted > BREAKS / 5, "%s：平均每次开球进 %.2f 颗，母球进袋 %.0f%%，一颗没进 %.0f%%" % [name, float(sum.potted) / BREAKS, 100.0 * sum.scratch / BREAKS, 100.0 * sum.dry / BREAKS])
 		print("    算一次开球 中间值 %.1f 毫秒，最慢 %.1f 毫秒（几个线程一起跑，比单独跑慢）" % [ms[BREAKS / 2], ms[BREAKS - 1]])
+
+
+## 贴在一起的一堆球同时相碰（solver.gd 的 _hit_huddle）：先拿算得出答案的摆法对数，再看摆紧的球堆炸不炸得散
+func _huddles() -> void:
+	var two: RefCounted = Solver.new()
+	two.set_balls(_places([[0.5, 0.5], [0.5, 0.5 + 2.0 * R]]))
+	two.push(0, 0.0, 3.0)
+	two._hit_huddle(PackedInt32Array([0, 1]), 0.0)
+	var bounce: float = (two.vy[1] - two.vy[0]) / 3.0
+	_check(absf(bounce - float(two.par.ball_bounce)) < 0.002 and absf(two.vy[0] + two.vy[1] - 3.0) < 1e-9, "一堆球同时相碰的算法拿两颗球试：弹性 %.4f，和 ball_bounce 一样，劲儿一点没多没少" % bounce)
+	# 一颗正撞并排贴着的两颗：照两颗两颗先后碰，会一颗快一颗慢；同时受力才是一左一右一样快，母球往回弹
+	var three: RefCounted = _shot([[0.635, 0.6], [0.635 - R - 5e-6, 1.2], [0.635 + R + 5e-6, 1.2]], 2.0, 90.0)
+	var hit: Dictionary = _first(three, Solver.E_BALL)
+	var v0: float = three.pose_at(0, float(hit.t) - 1e-6)[3]
+	var c: PackedFloat64Array = three.pose_at(0, float(hit.t) + 1e-6)
+	var l: PackedFloat64Array = three.pose_at(1, float(hit.t) + 1e-6)
+	var r: PackedFloat64Array = three.pose_at(2, float(hit.t) + 1e-6)
+	var even: float = absf(Vector2(l[2], l[3]).length() - Vector2(r[2], r[3]).length()) / v0
+	_check(even < 0.01 and absf(l[2] + r[2]) / v0 < 0.01 and c[3] / v0 < -0.1 and c[3] / v0 > -0.25, "一颗正撞并排贴着的两颗：两颗一左一右各 %.2f 倍速度飞出去（差 %.4f），母球往回弹 %.2f 倍" % [Vector2(l[2], l[3]).length() / v0, even, -c[3] / v0])
+	# 摆紧的九球，正面满力开球
+	const RACKS: int = 20
+	var still: int = 0
+	var back: int = 0
+	for k: int in RACKS:
+		var m: RefCounted = Match.new()
+		m.rng.seed = 700 + k
+		m.new_rack(2)
+		m.place(Spec.W * 0.5, Spec.L * 0.25 - 0.02)
+		var was: Array = m.at.duplicate(true)
+		var s: RefCounted = m.shoot(7.0, PI / 2.0, 0.0, 0.0, 0.0)
+		hit = _first(s, Solver.E_BALL)
+		if s.pose_at(1, float(hit.t) + 1e-4)[3] < -0.5:
+			back += 1
+		for i: int in range(1, s.n):
+			if s.state[i] != Solver.DOWN and Vector2(s.x[i] - was[i][0], s.y[i] - was[i][1]).length() < 0.05:
+				still += 1
+	_check(still <= RACKS / 4 and back == RACKS, "摆紧的九球正面满力开球 %d 局：一共只有 %d 颗球几乎没动，1 号每局都被球堆弹回来" % [RACKS, still])
+	# 从边上开球，1 号稍微打薄一点：1 号被挤向对面中袋
+	var side: int = 0
+	for k: int in RACKS:
+		var m: RefCounted = Match.new()
+		m.rng.seed = 800 + k
+		m.new_rack(2)
+		m.place(0.10, Spec.L * 0.25 - 0.02)
+		var to: Vector2 = Vector2(m.at[1][0] - m.at[0][0], m.at[1][1] - m.at[0][1])
+		var s: RefCounted = m.shoot(7.0, to.angle() + atan2(0.3 * R, to.length()), 0.0, 0.0, 0.0)
+		for e: Dictionary in s.events:
+			if int(e.kind) == Solver.E_POCKET and int(e.a) == 1 and int(e.b) == 5:
+				side += 1
+	_check(side >= RACKS / 2, "九球从左边贴库开球、1 号打薄三成半径：%d 局里 1 号进对面中袋 %d 局" % [RACKS, side])
 
 
 func _one_break(k: int, model: int) -> void:

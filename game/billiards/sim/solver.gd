@@ -5,9 +5,11 @@ extends RefCounted
 ## 移植并改写自 pooltool（作者 Evan Kiefl 等，Apache 2.0，许可证在 第三方许可证/）。改过的地方：
 ##   - Python 换成 GDScript；球全程贴着台面走，没有跳球、飞出台；
 ##   - 四次方程不求全部根，只找头一个“从外面碰上去”的根；
-##   - 加了两个能调的强度：带偏（throw）、加塞（english）；库边两套公式留着，一键换；
+##   - 加了几个能调的强度：带偏（throw）、加塞（english）、高低杆（follow）；库边两套公式留着，一键换；
+##   - 贴在一起的一堆球相碰，照同时受力算（见 _hit_huddle），开球才炸得散；
 ##   - 让点偏移（squirt）没做。
-## 公式出处：球碰球 = Alciatore（Dr. Dave）的摩擦曲线；库边 = Mathavan 2010，或 Stronge 的带弹性碰撞。
+## 公式出处：球碰球 = Alciatore（Dr. Dave）的摩擦曲线；一堆球同时相碰 = Hertz 接触加 Tsuji 1992 的阻尼；
+## 库边 = Mathavan 2010，或 Stronge 的带弹性碰撞。
 ##
 ## 用法：set_balls() 摆球 → strike() 出杆 → run() 一次算完 → pose_at() 按时间取每颗球在哪、转多快。
 ## 结果是两样东西：events（发生过的事，规则和音效读它）和 track（每颗球一段一段的运动，画面读它）。
@@ -18,10 +20,17 @@ const Spec: GDScript = preload("res://billiards/sim/table_spec.gd")
 const G: float = 9.81
 const R: float = Spec.R
 const EPS: float = 1e-12
-const MAX_EVENTS: int = 6000                   # 满力开球一百来件；到这个数就是哪里不对了，强行停下
+const MAX_EVENTS: int = 6000                   # 满力开球一两百件；到这个数就是哪里不对了，强行停下
 const STEPS: int = 60                          # Mathavan 压进去、弹出来各切多少步
 
 const PART: float = 0.001                       # 两颗球碰完至少分开得这么快（米每秒）。贴在一起慢慢滚的球不这样会没完没了地轻碰
+
+# 贴在一起的一堆球同时相碰（见 _hit_huddle）
+const HERTZ_Y: float = 3.05e9                   # 酚醛树脂球有多硬：E / (2 (1 − ν²))，E 约 5.4e9 帕，ν 约 0.34
+const HUDDLE_SLOW: float = 0.05                 # 撞得比这还慢（米每秒）就不分是不是一堆，照两颗球算
+const HUDDLE_NEAR: float = 0.02                 # 一堆球旁边这么近（米）以内的球，这一下也可能被带到，一起算
+const HUDDLE_LONG: float = 0.006                # 这一下最多照实算这么久（秒）
+const HUDDLE_FINE: float = 0.18                 # 步子多细：一步是最硬那处接触来回一趟的多少分之一（弧度）
 
 enum { STILL, SPIN, SLIDE, ROLL, DOWN }        # 不动、原地转、滑、滚、进袋了
 enum { E_BALL, E_RAIL, E_JAW, E_POCKET, E_STATE }   # 球碰球、吃库、磕袋角、进袋、滑变滚这类
@@ -31,10 +40,12 @@ const STRIDE: int = 11                         # track 里一段有几个数：�
 var par: Dictionary = Spec.DEFAULT.duplicate()
 var n: int = 0
 var events: Array = []                         # 每件 {t, kind, a, b, speed, x, y}：a 是球，b 是另一颗球、第几条边或第几个袋，speed 撞得多快，x y 是 a 那时在哪
+                                               # 一堆球同一下相碰（_hit_huddle），碰过的每一对各记一件，时刻前后差不到千分之二秒
 var track: Array[PackedFloat64Array] = []
 var end_time: float = 0.0
 var gave_up: bool = false                      # 事情多到不正常，强行停的
 var state_count: int = 0                       # 滑变滚、停下这类有几次（对标准答案用）
+var huddle_size: int = 99                      # 一堆最多几颗球才照同时受力算，再多就当两颗两颗碰（2 就是全照老办法，对比用）
 
 var x: PackedFloat64Array
 var y: PackedFloat64Array
@@ -65,6 +76,8 @@ var _eb: float
 var _ec: float
 var _fc: float
 var _m: float
+var _kh: float                                 # Hertz 接触：压进去 δ 米，每颗球被推开的加速度是 _kh · δ^1.5
+var _kd: float                                 # 接触的阻尼：加速度再加 _kd · δ^0.25 · 靠近的速度，配出 ball_bounce 那么大的弹性
 
 
 func _init() -> void:
@@ -133,13 +146,16 @@ func set_balls(at: Array) -> void:
 	_ec = par.rail_bounce
 	_fc = par.rail_grip
 	_m = par.mass
+	_kh = 4.0 / 3.0 * HERTZ_Y * sqrt(0.5 * R) / _m
+	var soft: float = log(_eb)
+	_kd = 1.017 * sqrt(2.5 * _kh) * absf(soft) / sqrt(soft * soft + PI * PI)    # 1.017：球不会互相拉，掐掉那一点以后补回来的
 
 
 ## 出杆。speed 杆头速度（米每秒），aim 方向（弧度，0 朝 +x，逆时针为正），
 ## side、up 是打点偏离球心多少个半径（side 正是打左边，up 正是高杆），tilt 抬杆尾的角度（弧度）。
 func strike(i: int, speed: float, aim: float, side: float = 0.0, up: float = 0.0, tilt: float = 0.0) -> void:
 	side *= par.english
-	up *= par.english
+	up *= float(par.get("follow", 1.0))
 	var ct: float = cos(tilt)
 	var st: float = sin(tilt)
 	var deep: float = sqrt(maxf(0.0, 1.0 - side * side - up * up))
@@ -239,14 +255,18 @@ func run(only: int = 0, until: float = INF, most: int = MAX_EVENTS) -> void:
 				_refresh(a)
 			2:
 				_advance(b, t)
-				var hit: float = _hit_ball(a, b)
-				_classify(a)
-				_classify(b)
-				_note(a)
-				_note(b)
-				_refresh(a)
-				_refresh(b)
-				_log(t, E_BALL, a, b, hit)
+				var who: PackedInt32Array = _huddle(a, b, t)
+				if who.is_empty():
+					var hit: float = _hit_ball(a, b)
+					_classify(a)
+					_classify(b)
+					_note(a)
+					_note(b)
+					_refresh(a)
+					_refresh(b)
+					_log(t, E_BALL, a, b, hit)
+				else:
+					_hit_huddle(who, t)
 				bumps += 1
 				if only > 0 and bumps >= only:
 					break
@@ -592,6 +612,283 @@ func _open_gap(i: int, j: int) -> void:
 	y[i] -= k * dy
 	x[j] += k * dx
 	y[j] += k * dy
+
+
+# ───────────── 贴在一起的一堆球同时相碰 ─────────────
+# 两颗球相碰，接触只有万分之几秒，最多压进去一毫米上下。球堆里球和球贴着，这点工夫、这点距离够把力传给隔壁，
+# 所以一堆球是同时受力的：照两颗两颗先后碰来算，力只顺着两三条线传下去，中间的球不动，开球炸不散。
+# 这里把这一小段时间照实一步一步算出来：
+#   - 压着的两颗球互相推开的力用 Hertz 公式（压进去 δ，力 ∝ δ^1.5），
+#     再加一项阻尼（Tsuji 1992），配出来的弹性正好是 ball_bounce，和撞得多快没关系；
+#   - 摩擦和两颗球相碰用同一条曲线（Alciatore），蹭到不蹭为止；
+#   - 这一下里台呢的摩擦、库边都不管（不到千分之几秒，差不出什么）。
+# 算完把这堆球的位置、速度、转速写回去，时刻不动（这一下里球最多挪了几毫米）。
+# 只有两颗球的时候它和 _hit_ball 算出来几乎一样（弹性一样，目标球方向差不到 0.2 度），所以两颗球还走又快又是照实测调过的 _hit_ball。
+
+## 从刚碰上的 a、b 出发，把这一下够得着的球都找出来。只有它俩，或者撞得太慢，回空的。
+## 头两个是 a、b；后面先是连成一堆的，再是旁边可能被带到的。
+func _huddle(a: int, b: int, t: float) -> PackedInt32Array:
+	var who: PackedInt32Array = PackedInt32Array()
+	if huddle_size < 3:
+		return who
+	var nx: float = x[b] - x[a]
+	var ny: float = y[b] - y[a]
+	var close: float = ((vx[a] - vx[b]) * nx + (vy[a] - vy[b]) * ny) / sqrt(nx * nx + ny * ny)
+	if close < HUDDLE_SLOW:
+		return who
+	# a、b 接触的这点工夫里，被推的那颗最多往前挪 1.47 个“压进去的深度”：缝比这小的邻居会跟着一起受力
+	var reach: float = 1.5 * pow(0.625 * close * close / _kh, 0.4) + 2e-6
+	var lim: float = (2.0 * R + reach) * (2.0 * R + reach)
+	var seen: PackedByteArray = PackedByteArray()
+	seen.resize(n)
+	seen[a] = 1
+	seen[b] = 1
+	who.append(a)
+	who.append(b)
+	for j: int in n:                               # 走着的球先推到这一刻，位置才对
+		if seen[j] == 0 and state[j] != DOWN:
+			_advance(j, t)
+	var k: int = 0
+	while k < who.size():
+		var i: int = who[k]
+		k += 1
+		for j: int in n:
+			if seen[j] != 0 or state[j] == DOWN:
+				continue
+			var dx: float = x[j] - x[i]
+			var dy: float = y[j] - y[i]
+			if dx * dx + dy * dy < lim:
+				seen[j] = 1
+				who.append(j)
+	if who.size() < 3 or who.size() > huddle_size:
+		return PackedInt32Array()
+	lim = (2.0 * R + HUDDLE_NEAR) * (2.0 * R + HUDDLE_NEAR)
+	var core: int = who.size()
+	for j: int in n:
+		if seen[j] != 0 or state[j] == DOWN:
+			continue
+		for c: int in core:
+			var dx: float = x[j] - x[who[c]]
+			var dy: float = y[j] - y[who[c]]
+			if dx * dx + dy * dy < lim:
+				who.append(j)
+				break
+	return who
+
+
+## 把 who 这堆球从 t 这一刻起照实算到谁也不压着谁，写回去，记下碰过的每一对。
+func _hit_huddle(who: PackedInt32Array, t: float) -> void:
+	var m: int = who.size()
+	var px: PackedFloat64Array = PackedFloat64Array()
+	px.resize(m)
+	var py: PackedFloat64Array = px.duplicate()
+	var qx: PackedFloat64Array = px.duplicate()    # 速度
+	var qy: PackedFloat64Array = px.duplicate()
+	var sx: PackedFloat64Array = px.duplicate()    # 转速
+	var sy: PackedFloat64Array = px.duplicate()
+	var sz: PackedFloat64Array = px.duplicate()
+	var ax: PackedFloat64Array = px.duplicate()    # 这一步里速度、转速各变多少
+	var ay: PackedFloat64Array = px.duplicate()
+	var bx: PackedFloat64Array = px.duplicate()
+	var by: PackedFloat64Array = px.duplicate()
+	var bz: PackedFloat64Array = px.duplicate()
+	var hot: PackedByteArray = PackedByteArray()   # 这颗球这一下里被碰到没有
+	hot.resize(m)
+	var fast: float = 0.0
+	for k: int in m:
+		var i: int = who[k]
+		_advance(i, t)                             # 停着的球也要把钟拨到这一刻
+		px[k] = x[i]
+		py[k] = y[i]
+		qx[k] = vx[i]
+		qy[k] = vy[i]
+		sx[k] = wx[i]
+		sy[k] = wy[i]
+		sz[k] = wz[i]
+		fast = maxf(fast, vx[i] * vx[i] + vy[i] * vy[i])
+	fast = sqrt(fast)
+	var pa: PackedInt32Array = PackedInt32Array()  # 碰得着的每一对（在 who 里排第几）
+	var pb: PackedInt32Array = PackedInt32Array()
+	var push: PackedFloat64Array = PackedFloat64Array()    # 这一对一共互相推了多少（每千克的冲量）
+	var slip: PackedFloat64Array = PackedFloat64Array()    # 这一对蹭得最快的时候有多快
+	var born: PackedFloat64Array = PackedFloat64Array()    # 这一对是这一下开始后第几秒压上的
+	var known: Dictionary = {}
+	var live: PackedInt32Array = PackedInt32Array()        # 现在够得着的那些对
+	var d2: float = 4.0 * R * R
+	var near2: float = (2.0 * R + HUDDLE_NEAR) * (2.0 * R + HUDDLE_NEAR)
+	var kh: float = _kh
+	var kd: float = _kd
+	var grip: float = float(par.throw)
+	var q: float = 2.5 / R
+	var clock: float = 0.0
+	var roam: float = INF                          # 上回列名单以后，两颗球最多又凑近了多少
+	var deep: float = 0.0
+	for _step: int in 6000:
+		if roam > 0.5 * HUDDLE_NEAR:
+			roam = 0.0
+			live.clear()
+			for i: int in m:
+				for j: int in range(i + 1, m):
+					var dx: float = px[j] - px[i]
+					var dy: float = py[j] - py[i]
+					if dx * dx + dy * dy < near2:
+						var key: int = i * m + j
+						if not known.has(key):
+							known[key] = pa.size()
+							pa.append(i)
+							pb.append(j)
+							push.append(0.0)
+							slip.append(0.0)
+							born.append(0.0)
+						live.append(int(known[key]))
+		# 步子照最硬的那处接触定：已经压得多深，或者照现在最快的球撞上去会压多深
+		var stiff: float = maxf(maxf(deep, pow(0.625 * fast * fast / kh, 0.4)), 1e-7)
+		var dt: float = minf(HUDDLE_FINE / sqrt(6.0 * kh * sqrt(stiff)), 4e-5)
+		ax.fill(0.0)
+		ay.fill(0.0)
+		bx.fill(0.0)
+		by.fill(0.0)
+		bz.fill(0.0)
+		deep = 0.0
+		var busy: bool = false
+		for c: int in live:
+			var i: int = pa[c]
+			var j: int = pb[c]
+			var dx: float = px[j] - px[i]
+			var dy: float = py[j] - py[i]
+			var l2: float = dx * dx + dy * dy
+			if l2 >= d2:
+				continue
+			busy = true
+			var l: float = sqrt(l2)
+			var dep: float = 2.0 * R - l
+			if dep > deep:
+				deep = dep
+			var nx: float = dx / l
+			var ny: float = dy / l
+			var rx: float = qx[i] - qx[j]
+			var ry: float = qy[i] - qy[j]
+			var root: float = sqrt(dep)
+			var dn: float = (kh * dep * root + kd * sqrt(root) * (rx * nx + ry * ny)) * dt
+			if dn <= 0.0:                          # 快分开的时候阻尼会算出“拉”的力，球不会互相拉
+				continue
+			if push[c] == 0.0 and c > 0:           # 引出这一下的那一对（排第 0）就记在这一刻
+				born[c] = clock
+			push[c] += dn
+			hot[i] = 1
+			hot[j] = 1
+			var side: float = ry * nx - rx * ny + R * (sz[i] + sz[j])
+			var lift: float = R * ((sx[i] + sx[j]) * ny - (sy[i] + sy[j]) * nx)
+			var rub: float = sqrt(side * side + lift * lift)
+			var ft: float = 0.0
+			var fz: float = 0.0
+			if rub > 1e-9:
+				if rub > slip[c]:
+					slip[c] = rub
+				var f: float = minf((9.951e-3 + 0.108 * exp(-1.088 * slip[c])) * grip * dn, rub / 7.0)
+				ft = -f * side / rub
+				fz = -f * lift / rub
+			var cx: float = dn * nx + ft * ny      # j 这一步速度变多少；i 正好相反
+			var cy: float = dn * ny - ft * nx
+			ax[i] -= cx
+			ay[i] -= cy
+			ax[j] += cx
+			ay[j] += cy
+			bz[i] += q * ft
+			bz[j] += q * ft
+			bx[i] += q * fz * ny
+			by[i] -= q * fz * nx
+			bx[j] += q * fz * ny
+			by[j] -= q * fz * nx
+		var top: float = 0.0
+		for k: int in m:
+			var ux: float = qx[k] + ax[k]
+			var uy: float = qy[k] + ay[k]
+			qx[k] = ux
+			qy[k] = uy
+			sx[k] += bx[k]
+			sy[k] += by[k]
+			sz[k] += bz[k]
+			px[k] += ux * dt
+			py[k] += uy * dt
+			var u2: float = ux * ux + uy * uy
+			if u2 > top:
+				top = u2
+		fast = sqrt(top)
+		clock += dt
+		roam += 2.0 * fast * dt
+		if clock > HUDDLE_LONG:
+			break
+		if not busy:
+			# 谁也不压着谁了。马上（万分之一秒里）又有哪一对要碰上就接着算，不然到此为止
+			var soon: bool = false
+			for c: int in live:
+				var i: int = pa[c]
+				var j: int = pb[c]
+				var dx: float = px[j] - px[i]
+				var dy: float = py[j] - py[i]
+				var l: float = sqrt(dx * dx + dy * dy)
+				var gap: float = l - 2.0 * R
+				var near: float = ((qx[i] - qx[j]) * dx + (qy[i] - qy[j]) * dy) / l
+				if gap <= 0.0 or (near > 0.0 and gap < near * 1e-4):
+					soon = true
+					break
+			if not soon:
+				break
+	# 还叠着、贴死的两颗沿连线推开到留一微米的缝，后面一件一件的事才算得清
+	for _pass: int in 3:
+		var moved: bool = false
+		for c: int in live:
+			var i: int = pa[c]
+			var j: int = pb[c]
+			var dx: float = px[j] - px[i]
+			var dy: float = py[j] - py[i]
+			var l: float = sqrt(dx * dx + dy * dy)
+			if l < 2.0 * R + 1e-6:
+				var k: float = 0.5 * (2.0 * R + 1e-6 - l) / l
+				px[i] -= k * dx
+				py[i] -= k * dy
+				px[j] += k * dx
+				py[j] += k * dy
+				moved = true
+		if not moved:
+			break
+	for k: int in m:
+		if hot[k] == 0:
+			continue
+		var i: int = who[k]
+		x[i] = px[k]
+		y[i] = py[k]
+		vx[i] = qx[k]
+		vy[i] = qy[k]
+		wx[i] = sx[k]
+		wy[i] = sy[k]
+		wz[i] = sz[k]
+		_classify(i)
+		_note(i)
+	var done: PackedByteArray = PackedByteArray()
+	done.resize(n)
+	for k: int in m:
+		if hot[k] == 0:
+			continue
+		var i: int = who[k]
+		_find_table(i)
+		for j: int in n:
+			if j != i and done[j] == 0:
+				_find_pair(i, j)
+		done[i] = 1
+	# 碰过的每一对各记一件，按谁先压上排：头一件是引出这一下的那一对（规则看“先碰到哪颗”就看它）。
+	# 时刻照实记，前后差不到千分之二秒，声音才是一串脆响而不是叠成一声
+	var order: Array[int] = []
+	for c: int in push.size():
+		if push[c] > 0.0:
+			order.append(c)
+	order.sort_custom(func(c1: int, c2: int) -> bool: return born[c1] < born[c2] or (born[c1] == born[c2] and c1 < c2))
+	for c: int in order:
+		var i: int = mini(who[pa[c]], who[pb[c]])
+		var j: int = maxi(who[pa[c]], who[pb[c]])
+		# speed 换成“相当于两颗球以多快相碰”
+		events.append({"t": t + born[c], "kind": E_BALL, "a": i, "b": j, "speed": 2.0 * push[c] / (1.0 + _eb), "x": x[i], "y": y[i]})
 
 
 func _meet_table(i: int, t: float) -> void:
