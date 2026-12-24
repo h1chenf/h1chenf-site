@@ -72,7 +72,7 @@ def hero(name, metres):
             a, b = grey(f'{tmp}/{m}.png'), grey(f'{tmp}/{m}n.png'); lab, n = nd.label(nd.binary_closing(nd.binary_opening(np.abs(a - b) > .10), iterations=2)); found = [(q[0].start, i, q) for i, q in enumerate(nd.find_objects(lab), 1) if q[0].stop - q[0].start > 40 and (lab[q] == i).sum() > 500]
             if not found: print(m, '没找到人'); continue
             _, i, q = min(found, key=lambda f: f[0]); man = lab == i; upper = man.copy(); upper[(q[0].start * 2 + q[0].stop) // 3:] = False; ring = nd.binary_dilation(upper, iterations=18) & ~nd.binary_dilation(man, iterations=3)          # 倒影也会被抠出来，取高的那个
-            print(f'{m} 米  人 {a[man].mean():.2f}  上身后头 {b[ring].mean():.2f}  差 {b[ring].mean() - a[man].mean():.2f}')
+            body = np.median(a[upper]); print(f'{m} 米  人 {body:.2f}  上身后头 {b[ring].mean():.2f}  差 {b[ring].mean() - body:.2f}')          # 人只量上身：连着脚下的影子、水里的倒影一起平均，会把差数压低半格到一格半
 
 
 def rules(files):
