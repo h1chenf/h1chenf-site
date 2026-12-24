@@ -38,6 +38,7 @@ func _ready() -> void:
 	AudioServer.add_bus(_bus)
 	AudioServer.set_bus_name(_bus, "台球")
 	var cap: AudioEffectHardLimiter = AudioEffectHardLimiter.new()
+	cap.pre_gain_db = 6.0                          # 平时的轻碰也得听得见；开球那一下由限幅兜住，不会爆
 	cap.ceiling_db = -0.5
 	AudioServer.add_bus_effect(_bus, cap)
 	for kind: String in KINDS:
@@ -76,7 +77,7 @@ func _set_volume(x: float) -> void:
 	if _bus > 0:
 		var k: int = AudioServer.get_bus_index("台球")
 		AudioServer.set_bus_mute(k, volume < 0.01)
-		AudioServer.set_bus_volume_db(k, linear_to_db(maxf(volume, 0.01) * maxf(volume, 0.01)) + 2.0)
+		AudioServer.set_bus_volume_db(k, linear_to_db(maxf(volume, 0.01) * maxf(volume, 0.01)))
 
 
 ## 一件事：撞球、吃库、磕袋角、进袋。late 是它比这一帧开头晚多少秒
