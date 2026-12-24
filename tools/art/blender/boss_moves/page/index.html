@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>烛城 BOSS 招式分镜</title>
+<meta name="claude:search" content="烛城五个 BOSS 的专属招式分镜，每个 BOSS 五招，每招三四格游戏画面加一两句说明和破法，点图放大、左右翻看。BOSS move storyboard, attack pattern sheet, key frames.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@700;900&family=Noto+Sans+SC:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#101114;color:#f2f1ee;font:16px/1.65 "Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;overflow-x:clip}
+html{scroll-padding-top:12px}
+h1,h2,h3{font-family:"Noto Serif SC","Songti SC",SimSun,serif;font-weight:900;line-height:1.1;margin:0;text-wrap:balance}
+p{margin:0}
+.in{max-width:1240px;margin:auto}
+.band{padding-block:clamp(32px,4.5vw,68px);padding-inline:max(4vw,16px)}
+header{padding:0}
+header .top{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));height:clamp(230px,38vw,480px)}
+header .top a{display:block;background-size:cover;position:relative;color:#fff;text-decoration:none}
+header .top b{position:absolute;left:12px;right:8px;bottom:10px;font:900 clamp(15px,1.7vw,22px)/1.2 "Noto Serif SC",serif;text-shadow:0 1px 8px #000,0 0 2px #000;word-break:keep-all}
+header .say{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:12px 40px;align-items:end}
+h1{font-size:clamp(32px,4.4vw,52px)}
+section{background:var(--g);color:var(--i)}
+section>.in>h2{font-size:clamp(30px,3.6vw,46px)}
+.idea{font-size:clamp(17px,1.5vw,20px);max-width:40em;margin-top:12px}
+.mv{margin-top:clamp(34px,4vw,60px);padding-top:18px;border-top:2px solid var(--i)}
+.hd{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:6px 32px;align-items:start}
+h3{font-size:clamp(23px,2.2vw,30px)}
+h3 small{font:500 14px/1 "Noto Sans SC",sans-serif;border:1px solid;border-radius:3px;padding:3px 7px;margin-left:10px;vertical-align:.32em;white-space:nowrap}
+.hd p{max-width:44em}.hd p+p{margin-top:4px}
+.how{font-weight:700}
+.fr{display:grid;grid-template-columns:repeat(var(--c),minmax(0,1fr));gap:12px;margin-top:18px}
+figure{margin:0}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+.fr button{display:block;width:100%;line-height:0;background:#000}
+.fr img{width:100%;height:auto;aspect-ratio:1120/700;display:block}
+figcaption{font-size:14.5px;line-height:1.5;margin-top:8px;max-width:30em}
+.wait{margin-top:14px;font-size:14.5px;opacity:.75}
+.live{background:#17181c}
+.live h2{font-size:clamp(26px,3vw,38px)}
+.live .row{display:grid;grid-template-columns:minmax(0,17fr) minmax(0,7fr);gap:8px 28px;align-items:end;margin-top:clamp(22px,2.6vw,38px)}
+.live video{display:block;width:100%;height:auto;aspect-ratio:896/560;background:#000}
+.live h3 span{display:block;font:500 15px/1.4 "Noto Sans SC",sans-serif;opacity:.72;margin-bottom:6px}
+.live .row p{margin-top:8px;max-width:26em}
+.live .do{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.live .do button,.live .do a{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border:1px solid #6d7079;border-radius:4px;color:inherit;text-decoration:none;font-size:15px}
+.live .do button[aria-pressed=true]{background:#f2f1ee;color:#101114;border-color:#f2f1ee}
+:focus-visible{outline:3px solid #ffb53c;outline-offset:3px}
+dialog{border:0;padding:0;margin:0;width:100vw;height:100dvh;max-width:none;max-height:none;background:#08090b;color:#f2f1ee}
+dialog[open]{display:grid;grid-template-rows:minmax(0,1fr) auto}
+dialog img{width:100%;height:100%;object-fit:contain}
+dialog .bar{display:grid;grid-template-columns:56px minmax(0,1fr) 56px 56px;align-items:center;padding:8px max(2vw,8px) 14px;gap:8px}
+dialog .bar button{height:48px;font-size:24px;line-height:1;background:#24262c;border-radius:4px}
+dialog p{font-size:16px;line-height:1.5;text-align:center}
+@media(max-width:760px){header .say,.hd,.live .row{grid-template-columns:minmax(0,1fr)}
+.fr{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin-inline:calc(-1*max(4vw,16px));padding-inline:max(4vw,16px);scroll-padding-inline:max(4vw,16px)}
+.fr figure{flex:0 0 84%;scroll-snap-align:start}}
+</style></head><body>
+<header><nav class="top" id="top" aria-label="五个 BOSS"></nav>
+<div class="band"><div class="in say"><h1>五个 BOSS，二十五招</h1><p>人都是建好的模型，照游戏里的镜头摆的。骑士的场地还没定，先借双影那间大殿；满壳的自己站的就是你给的那张白岸。点图放大，左右键翻看。标了“演出”的招不光靠动作。刀上亮金芒的那一下能架住。</p></div></div></header>
+<div class="live band" id="live" hidden><div class="in"><h2>先看会动的五招</h2><p class="idea">先看动作和节奏，布料和特效还不是最后的样子。</p><div id="rows"></div></div></div>
+<main id="main"></main>
+<dialog id="box" aria-label="放大看"><img id="big" alt=""><div class="bar"><button id="prev" aria-label="上一张">‹</button><p id="cap"></p><button id="next" aria-label="下一张">›</button><button id="shut" aria-label="关掉">×</button></div></dialog>
+<script src="moves.js"></script>
+<script>{
+const $=i=>document.getElementById(i),all=[];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const shown=BOSS.filter(b=>b.face);
+$('top').style.setProperty('--n',shown.length);
+$('top').innerHTML=shown.map(b=>`<a href="#${b.id}" style="background-image:url(img/${b.face[0]}.jpg);background-size:${b.face[1]};background-position:${b.face[2]}"><b>${esc(b.name).replace(/^(彩窗|满壳的|垂蜡)(?=.)/,'$1<wbr>')}</b></a>`).join('');
+$('main').innerHTML=BOSS.map(b=>`<section id="${b.id}" class="band" style="--g:${b.ground};--i:${b.ink}"><div class="in"><h2>${esc(b.name)}</h2><p class="idea">${esc(b.idea)}</p>${b.moves.map((m,k)=>`<article class="mv"><div class="hd"><h3>${k+1} ${esc(m.name)}${m.show?'<small>演出</small>':''}</h3><div><p>${esc(m.text)}</p><p class="how">${esc(m.how)}</p></div></div>${m.f?`<div class="fr" style="--c:${m.f.length}">${m.f.map(([n,c])=>{all.push([n,c,b.name+'，'+m.name]);return `<figure><button data-k="${all.length-1}" aria-label="放大：${esc(c)}"><img src="img/${n}.jpg" width="1120" height="700" loading="lazy" alt="${esc(c)}"></button><figcaption>${esc(c)}</figcaption></figure>`}).join('')}</div>`:'<p class="wait">画面在摆。</p>'}</article>`).join('')}</div></section>`).join('');
+if(typeof CLIPS!=='undefined'){$('live').hidden=false;$('rows').innerHTML=CLIPS.map(c=>`<div class="row"><video src="vid/${c.v}.mp4" poster="vid/${c.v}.jpg" width="896" height="560" muted loop playsinline controls preload="metadata" aria-label="${esc(c.who+'，'+c.name)}"></video><div><h3><span>${esc(c.who)}</span>${esc(c.name)}</h3><p>${esc(c.see)}</p><div class="do"><button type="button" data-slow aria-pressed="false">慢放</button><a href="#${c.id}">看全部五招</a></div></div></div>`).join('');
+const vs=[...document.querySelectorAll('.live video')],calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+if(!calm)vs.forEach(v=>new IntersectionObserver(([e])=>{if(e.isIntersecting)v.play().catch(()=>{});else v.pause()},{threshold:.35}).observe(v));
+$('rows').addEventListener('click',e=>{const b=e.target.closest('[data-slow]');if(!b)return;const v=b.closest('.row').querySelector('video'),on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);v.playbackRate=on?.3:1;v.play().catch(()=>{})});}
+let at=0;const show=k=>{at=(k+all.length)%all.length;const [n,c,w]=all[at];$('big').src=`img/${n}.jpg`;$('big').alt=c;$('cap').textContent=w+'：'+c};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b){show(+b.dataset.k);$('box').showModal()}});
+$('prev').onclick=()=>show(at-1);$('next').onclick=()=>show(at+1);$('shut').onclick=()=>$('box').close();$('big').onclick=()=>$('box').close();
+$('box').addEventListener('keydown',e=>{if(e.key==='ArrowLeft')show(at-1);if(e.key==='ArrowRight')show(at+1)});
+}</script></body></html>
