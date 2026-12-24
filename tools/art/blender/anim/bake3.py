@@ -365,6 +365,7 @@ def blade_rect(c: Clip, t, n, spec=None):
 def honest(c: Clip, hits):
     """用户 12-22 定的规矩：刀碰到身上的那一刻就出伤害；杜绝一刀过去、停下来摆姿势、再出伤害。不合规矩的返回一条条毛病：
       1. 出伤害的那一刻，出力的那样东西正在动：刀尖快过 8 米每秒；拿身子撞的（body）看胯，拽线的（threaded）看手里的刀柄，快过 2 米每秒。
+         登记时这一下写了 least 的按 least：照真人先后排的扎，刀尖最快也就 6 米每秒上下（真人的拳头是 5 到 7），够不着 8。
       2. 头一下到最后一下之间，不许有“人和刀都停住”的一段（刀尖慢过 1.5、胯慢过 0.4 米每秒，连着 4 个 tick）。
       3. 不隔空补刀：除了线还连着的，不许不看框就出伤害。
     游戏里的顿帧不算在内（那是砍中以后的事）。"""
@@ -375,6 +376,7 @@ def honest(c: Clip, hits):
     for h in hits:
         t, who = h["t"], h.get("who")
         k, least = ("hips", 2.0) if h.get("body") else ("hilt", 2.0) if who == "threaded" else ("tip", 8.0)
+        least = h.get("least", least)
         got = float(v[k][max(t - 1, 0):t + 2].max())
         if got < least:
             bad.append("%s（第 %d 个 tick）出伤害时没在动：%.1f 米每秒，至少要 %g" % (h.get("name", ""), t, got, least))

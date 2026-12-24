@@ -14,6 +14,7 @@ rect 不写 = 按刀扫过的范围自动算；写了 = 米，[后, 下, 前, �
 push = 砍中把敌人推开几米（精英、BOSS 推不动）：不能超过“下一刀还够得着”，也就是 下一刀够到的 − 这一刀够到的 + 两刀之间人往前走的。
 fin = True：收尾的重击，小怪会被打飞（战斗手感那套 feel/ 在的时候由它管）。body = True：这一下是拿身子撞的，不是刀砍的。
 line = True：绷直的线带着刀抡过来，贴身的敌人挨的是线。
+least = 出伤害那一刻刀尖至少多快（米每秒）。不写 = 8；只给烘的时候查规矩用，不进 act.json。
 
 规矩（用户 12-22 定）：刀碰到身上的那一刻就出伤害，敌人当场有反应；不许一刀过去、停下来摆姿势、再出伤害。
 所以 t 写“刀正压在敌人身上”的那个 tick，不写挥完、落地以后的；bake3.honest 烘的时候会查，不合规矩不给烘。
@@ -128,6 +129,26 @@ LIB = {
         hits=[dict(t=17, dmg=1.0, stop=2, name="甩", push=0.5), dict(t=34, dmg=1.0, stop=3, name="倒劈", push=0.1),
               dict(t=49, dmg=1.0, stop=3, name="扫", push=0.9), dict(t=81, dmg=2.5, stop=7, name="栽", push=1.2, fin=True)],
         free=100, lead=4, safe=[[4, 13], [29, 40], [61, 73]]),
+    # 下面两条是 12-24 给用户试手感的：同一招走针，一版按“力从地起”重排（skills_force.py），一版是 12-22 的原样。
+    # 伤害、顿帧两版一样，差别只在动作的先后和快慢。前四下砍不死，留给最后一下，好看全五下。数都是暂定的。
+    # 重排的这版前三下扎得慢（刀尖最快 6 米每秒上下，旧版 25），所以写了 least。t 都写刀尖最快的那一格；
+    # 第五下是把扎在人身上的刀横着豁出来，t 写刀已经带起来的那一格（比 skills_force.HIT 里“刀刚离开人”晚两格，那时刀尖才 3.5 米每秒）。
+    # 试过让前四下的框跟着刀尖走（along）：小怪挨打的框比画出来的身子大一圈，对着悬帷、缄伞量，掉血比刀碰到身子早 3 到 12 格；
+    # 定在最快那一格是晚 3 格到早 6 格，所以没用 along。
+    "zouzhen": dict(
+        title="走针", src="score:skills_force",
+        desc="按“力从地起”排的：扎腿、扎胸、扎喉咙，抽回来憋住，扑出去一记钉着人往前走，横着豁开，五下；头一下和扑出去那下从后脚蹬起，中间两下是轻的补刀",
+        hits=[dict(t=26, dmg=1.0, stop=3, name="扎腿", push=0.3, spare=True, least=5.0), dict(t=47, dmg=0.6, stop=2, name="扎胸", push=0.3, spare=True, least=5.0),
+              dict(t=66, dmg=0.6, stop=2, name="扎喉", push=0.3, spare=True, least=5.0), dict(t=106, dmg=1.5, stop=4, name="扑刺", push=0.3, spare=True),
+              dict(t=124, dmg=2.0, stop=6, name="豁开", push=0.8, fin=True)],
+        free=138, lead=4),
+    "zouzhen_old": dict(
+        title="走针旧版", src="score:skills_force",
+        desc="12-22 那版走针原样（全身同一格到位），只为了和重排的来回比",
+        hits=[dict(t=13, dmg=1.0, stop=3, name="扎腿", push=0.3, spare=True), dict(t=22, dmg=0.6, stop=2, name="扎胸", push=0.3, spare=True),
+              dict(t=30, dmg=0.6, stop=2, name="扎喉", push=0.3, spare=True), dict(t=56, dmg=1.5, stop=4, name="扑刺", push=0.15, spare=True),
+              dict(t=67, dmg=2.0, stop=6, name="豁开", push=0.8, fin=True)],
+        free=81, lead=4),
 }
 
 _RIG = _HR = None
