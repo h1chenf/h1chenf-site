@@ -16,17 +16,23 @@ const Feel: GDScript = preload("res://billiards/play/feel.gd")
 const Ease: GDScript = preload("res://billiards/play/ease.gd")
 const Hud: GDScript = preload("res://billiards/play/hud.gd")
 const TunePanel: GDScript = preload("res://billiards/play/panel.gd")
+const Menu: GDScript = preload("res://billiards/play/menu.gd")
+const Gauge: GDScript = preload("res://billiards/play/gauge.gd")
+const Sound: GDScript = preload("res://billiards/play/sound.gd")
 
-signal happened(event: Dictionary)             # 撞球、吃库、进袋：以后音效接在这儿
+signal happened(event: Dictionary)             # 撞球、吃库、进袋
 signal leave                                   # 玩家要走了：单独打开时直接关，接进房间后由房间收
 
 enum { PLACE, AIM, STROKE, ROLLING, ARRANGE }
 
 const R: float = Spec.R
 const FINE: float = 0.12                       # 按住 Shift 慢多少
+const CARE: float = 0.22                       # 鼠标慢慢移的时候只转这么多：不用按键就能细瞄
+const SLOW_HAND: float = 260.0                 # 每秒少于这么多格算慢慢移，多于 FAST_HAND 就是正常转身
+const FAST_HAND: float = 2300.0
+const LOUDS: Array = [0.0, 0.45, 0.8, 1.0]     # 菜单里声音四档
 const TILT_MAX: float = 20.0                   # 抬尾最多几度
 const SPIN_MAX: float = 0.5                    # 打点离球心最多半个半径：再往外真杆会打滑，这里直接不让选
-const SEEN: String = "user://台球_看过按键"      # 有这个文件就不再一打开就摊开按键
 const GUIDE_SPEED: float = 2.5                 # 参考线按这个力度算
 
 var state: int = AIM
@@ -40,6 +46,9 @@ var guide: Node3D
 var camera: Camera3D
 var hud: Control
 var panel: PanelContainer
+var menu: Control
+var sound: Node3D
+var gauge: RefCounted                          # 正在量力气，没在量就是空的
 
 var aim: float = PI / 2.0                      # 瞄哪（弧度，球桌坐标）
 var side: float = 0.0                          # 打点：正是左
@@ -60,11 +69,18 @@ var _focus: Vector3 = Vector3.ZERO             # 镜头绕着哪（母球停着�
 var _view: float = 0.0                         # 0 趴着看，1 正上方
 var _top_zoom: float = 1.0
 var _drag: Vector2 = Vector2.ZERO              # 这一帧鼠标走了多少
-var _spinning: bool = false                    # 正按着 E
+var _spinning: bool = false                    # 正在选打点
+var _twist: bool = false                       # 右键按着
+var _twist_t: float = 0.0                      # 按了多久、移了多少：没怎么动就松开，算轻点一下
+var _twist_far: float = 0.0
+var _pace: float = 0.0                         # 鼠标左右移得多快（格每秒）
 var _dial: float = 0.0
 var _stick_seen: float = 1.0
 var _stick_push: float = 0.0                   # 撞完球杆头往前送了多少
-var _stick_speed: float = 0.0
+var _stick_far: float = 0.0                    # 最多送多远：前面近处有球就少送一点，别从球里穿过去
+var _stick_stay: float = 0.0                   # 送完停多久再收走
+var _lunge: float = 0.0                        # 这一杆有多猛，0 到 1：镜头跟着往前冲一下
+var _jolt: float = 0.0                         # 撞得多重，0 到 1：镜头轻轻一震，很快就没了
 var _lift: float = 0.0                         # 画出来的杆抬了多少度（让开库边和后面的球）
 var _since: float = 0.0                        # 出杆以后过了多久
 var _watch: float = 0.0                        # 看球滚的时候镜头站起来一点，0 到 1
@@ -77,7 +93,7 @@ var _hand: Vector2 = Vector2.ZERO              # 自由球、摆球时手在哪�
 var _held: int = -1                            # 摆球时手里拿着几号
 var _hold_ok: bool = true
 var _dirty: bool = true                        # 参考线要重算
-var _asking: bool = false
+var _over_t: float = 0.0                       # 这一局打完多久了：过一小会儿才让点左键重摆，免得点快了
 var _say: Array = ["", 0.0, false]
 var _toast: Array = ["", 0.0]
 var _show_keys: bool = false
@@ -113,7 +129,6 @@ func _ready() -> void:
 	game.rng.randomize()
 	if not alone_auto:
 		feel.load_saved()
-		_show_keys = not FileAccess.file_exists(SEEN)      # 头一回打开，先把按键摊开；打出第一杆就收起来
 	stage = Stage.new()
 	add_child(stage)
 	guide = Guide.new()
@@ -128,7 +143,7 @@ func _ready() -> void:
 	var layer: CanvasLayer = CanvasLayer.new()
 	add_child(layer)
 	var font: SystemFont = SystemFont.new()
-	font.font_names = PackedStringArray(["Source Han Serif SC", "Noto Serif CJK SC", "SimSun", "NSimSun", "Songti SC", "WenQuanYi Zen Hei", "Microsoft YaHei", "PingFang SC"])
+	font.font_names = PackedStringArray(["Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Source Han Sans SC", "Noto Sans CJK SC", "WenQuanYi Zen Hei", "SimHei"])
 	font.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
 	hud = Hud.new()
 	hud.font = font
@@ -143,8 +158,19 @@ func _ready() -> void:
 	panel.visible = false
 	panel.changed.connect(_feel_changed)
 	layer.add_child(panel)
+	menu = Menu.new()
+	menu.build(font)
+	menu.visible = false
+	menu.picked.connect(_picked)
+	layer.add_child(menu)
+	sound = Sound.new()
+	add_child(sound)
+	sound.volume = feel.volume
 	_feel_changed()
 	new_rack(1)
+	if not alone_auto and not feel.measured:           # 头一回打开：先量力气，量完把按键摊开；打出第一杆就收起来
+		gauge = Gauge.new()
+		_show_keys = true
 	_grab_mouse()
 	_snap_camera()
 
@@ -157,12 +183,13 @@ func _notification(what: int) -> void:
 
 func _grab_mouse() -> void:
 	if not alone_auto and DisplayServer.get_name() != "headless":
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if panel.visible or _asking else Input.MOUSE_MODE_CAPTURED
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if panel.visible or menu.visible else Input.MOUSE_MODE_CAPTURED
 
 
 func _feel_changed() -> void:
 	game.par = feel.physics()
 	stroke.gain = feel.v.gain
+	stroke.punch = feel.v.punch
 	stroke.top_speed = feel.v.top_speed
 	_dirty = true
 
@@ -210,6 +237,7 @@ func _take_cue_ball() -> void:
 
 func _to_aim(look: bool) -> void:
 	state = AIM
+	_over_t = 0.0
 	_stick_seen = 0.0
 	_stick_push = 0.0
 	var p: PackedFloat64Array = game.at[0]
@@ -224,12 +252,12 @@ func _to_aim(look: bool) -> void:
 
 
 func shoot(speed: float) -> void:
-	if not alone_auto and not FileAccess.file_exists(SEEN):
-		FileAccess.open(SEEN, FileAccess.WRITE)
-		_show_keys = false
+	_show_keys = false
 	_last_speed = speed
-	_stick_speed = speed
 	_stick_push = 0.0
+	_stick_far = 0.05 + 0.035 * speed
+	_stick_stay = 0.22 + 0.015 * speed
+	_lunge = clampf((speed - 2.0) / 7.0, 0.0, 1.0)
 	_shot_at = replay.where[0]
 	guide.clear()
 	state = ROLLING
@@ -242,21 +270,41 @@ func shoot(speed: float) -> void:
 	s.strike(0, speed, aim, side, up, deg_to_rad(tilt))
 	_task = WorkerThreadPool.add_task(func() -> void: s.run(), true)
 	_shot = s
+	sound.play("cue", speed, _shot_at)
 
 
 func _roll_on(delta: float) -> void:
-	_due += delta * (4.0 if Input.is_key_pressed(KEY_SPACE) and not alone_auto else 1.0)
+	var rush: float = 4.0 if _down(KEY_SPACE) else 1.0
+	_due += delta * rush
 	if _task >= 0:
 		if not alone_auto and not WorkerThreadPool.is_task_completed(_task):
 			return
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
 		replay.begin(_shot)
+		_mind_the_stick()
+	var from: float = replay.clock
 	for e: Dictionary in replay.step(_due):
+		sound.hear(e, (float(e.t) - from) / rush)
+		if int(e.kind) == Solver.E_BALL and float(e.speed) > 2.5:
+			_jolt = maxf(_jolt, clampf((float(e.speed) - 2.5) / 9.0, 0.0, 1.0))
 		happened.emit(e)
 	_due = 0.0
 	if replay.done() and _stick_seen <= 0.0:
 		_settle()
+
+
+## 前面不远就有球（或者库边）：杆头送到它跟前就停；拉杆时母球要退回来，杆早点收走
+func _mind_the_stick() -> void:
+	for e: Dictionary in _shot.events:
+		if int(e.kind) == Solver.E_STATE or (int(e.a) != 0 and not (int(e.kind) == Solver.E_BALL and int(e.b) == 0)):
+			continue
+		var p: PackedFloat64Array = _shot.pose_at(0, e.t)
+		var gone: float = Vector2(_shot_at.x, _shot_at.z).distance_to(Vector2(Spec.to_world(p[0], p[1]).x, Spec.to_world(p[0], p[1]).z))
+		_stick_far = minf(_stick_far, maxf(0.02, gone - 0.02))
+		if up < -0.05 or int(e.kind) != Solver.E_BALL:
+			_stick_stay = minf(_stick_stay, float(e.t) + 0.08)
+		return
 
 
 func _settle() -> void:
@@ -271,7 +319,7 @@ func _settle() -> void:
 	if game.game.winner >= 0:
 		wins[game.game.winner] += 1
 	elif game.cleared():
-		say("清台了。按 R 再摆一局", false)
+		say("清台了", false)
 	elif game.game.players == 2 and r.foul == "" and not r.again:
 		say("换玩家%s" % ["一", "二"][game.game.turn], false)
 	side = 0.0
@@ -299,7 +347,7 @@ func _input(event: InputEvent) -> void:
 		if _key(event.physical_keycode if event.physical_keycode != 0 else event.keycode):
 			get_viewport().set_input_as_handled()
 		return
-	if panel.visible or _asking:
+	if panel.visible or menu.visible:
 		return
 	if event is InputEventMouseMotion:
 		_drag += event.screen_relative
@@ -314,7 +362,11 @@ func _mouse(button: int, pressed: bool) -> void:
 		MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
 			if pressed:
 				var k: float = 0.90 if button == MOUSE_BUTTON_WHEEL_UP else 1.0 / 0.90
-				if _is_top():
+				if _spinning:                               # 选打点的时候，滚轮抬杆尾
+					tilt = clampf(tilt + (1.5 if button == MOUSE_BUTTON_WHEEL_UP else -1.5), 0.0, TILT_MAX)
+					_twist_far += 100.0
+					_dirty = true
+				elif _is_top():
 					_top_zoom = clampf(_top_zoom * k, 0.35, 1.15)
 				else:
 					dist = clampf(dist * k, 0.42, 2.6)
@@ -326,14 +378,41 @@ func _mouse(button: int, pressed: bool) -> void:
 		MOUSE_BUTTON_RIGHT:
 			if pressed:
 				_back_out()
+			elif _twist:
+				_twist = false
+				if _twist_t < 0.25 and _twist_far < 10.0:
+					side = 0.0
+					up = 0.0
+					tilt = 0.0
+					_dirty = true
+		MOUSE_BUTTON_MIDDLE:
+			if pressed:
+				_look_down()
+
+
+func _look_down() -> void:
+	overhead = not overhead
+	_top_zoom = 1.0
+
+
+## 分出输赢了，或者自己练把球打光了
+func _over() -> bool:
+	return int(game.game.winner) >= 0 or (game.alone() and game.cleared())
 
 
 ## 左键（或 S）按下
 func _press() -> void:
+	if gauge != null:
+		gauge.press(_now())
+		return
 	match state:
 		AIM:
-			if _spinning:
+			if _over():
+				if _over_t > 0.7:
+					new_rack(game.game.players)
 				return
+			_twist = false
+			_spinning = false
 			state = STROKE
 			_bar_t = 0.0
 			stroke.begin(_now())
@@ -359,6 +438,10 @@ func _press() -> void:
 
 
 func _let_go() -> void:
+	if gauge != null:
+		if gauge.let_go():
+			_gauged()
+		return
 	if state != STROKE:
 		return
 	if bar_mode and _bar_t > 0.06:
@@ -367,14 +450,14 @@ func _let_go() -> void:
 		state = AIM
 
 
-## 右键：运杆时收手，选打点时回正中，摆球时把球拿下台
+## 右键：瞄准时按住选打点，运杆时收手，摆球时把球拿下台
 func _back_out() -> void:
 	if state == STROKE:
 		state = AIM
-	elif state == AIM and _spinning:
-		side = 0.0
-		up = 0.0
-		_dirty = true
+	elif state == AIM and gauge == null:
+		_twist = true
+		_twist_t = 0.0
+		_twist_far = 0.0
 	elif state == ARRANGE:
 		var b: int = _held if _held >= 0 else _under_hand()
 		if b > 0:
@@ -383,58 +466,50 @@ func _back_out() -> void:
 			replay.lay(game.at)
 
 
+## 按键。打球只要空格和 Esc，别的都在菜单里点；这些字母键是给用惯了的人留的
 func _key(k: int) -> bool:
-	if _asking:
-		if k == KEY_ESCAPE:
-			_go()
-		else:
-			_asking = false
-			_grab_mouse()
-		return true
 	match k:
 		KEY_ESCAPE:
-			if panel.visible:
+			if menu.visible:
+				_open_menu(false)
+			elif panel.visible:
 				panel.visible = false
+				_grab_mouse()
+			elif gauge != null:
+				_skip_gauge()
 			elif state == ARRANGE:
 				_end_arrange()
 			elif state == STROKE:
 				state = AIM
 			else:
-				_asking = true
-			_grab_mouse()
+				_open_menu(true)
+			return true
 		KEY_F2:
-			panel.visible = not panel.visible
-			if state == STROKE:
-				state = AIM
-			_grab_mouse()
+			_open_tune(not panel.visible)
+			return true
 		KEY_F3:
 			_show_frames = not _show_frames
 			RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), _show_frames)
+			return true
 		KEY_F4:
-			easy.pick_next()
-			easy.put_on(get_window())
-			_dirty = true
-			toast("画质：" + easy.name())
+			_set_quality((easy.level + 1) % easy.LEVELS.size())
+			return true
 		KEY_F11:
-			var w: Window = get_window()
-			if w.mode == Window.MODE_FULLSCREEN:
-				w.mode = Window.MODE_WINDOWED
-				w.size = DisplayServer.screen_get_size(w.current_screen) * 2 / 3
-				w.move_to_center()
-			else:
-				w.mode = Window.MODE_FULLSCREEN
+			_set_window(get_window().mode != Window.MODE_FULLSCREEN)
+			return true
+	if menu.visible or gauge != null:
+		return false
+	match k:
 		KEY_S:
 			if not panel.visible:
 				_press()
+		KEY_SPACE:
+			if state != ROLLING:                       # 球在滚的时候是按住快放
+				_look_down()
 		KEY_TAB:
-			overhead = not overhead
-			_top_zoom = 1.0
+			_look_down()
 		KEY_F:
-			guide_mode = (guide_mode + 1) % 3
-			if guide_mode == Guide.LONG and not game.alone():
-				guide_mode = Guide.OFF
-			toast("参考线：" + Guide.NAMES[guide_mode])
-			_dirty = true
+			_set_guide((guide_mode + 1) % 3)
 		KEY_M:
 			if state != STROKE:
 				bar_mode = not bar_mode
@@ -451,42 +526,161 @@ func _key(k: int) -> bool:
 		KEY_R:
 			new_rack(game.game.players)
 		KEY_N:
-			wins = [0, 0]
-			new_rack(1 if game.game.players == 2 else 2)
-			toast("两人轮打" if game.game.players == 2 else "自己练")
+			_set_players(1 if game.game.players == 2 else 2)
 		KEY_Z:
-			if game.alone() and state != STROKE:
-				_drop_shot()
-				if game.undo():
-					replay.lay(game.at)
-					for i: int in range(game.at.size()):
-						if game.at[i].size() == 2:
-							replay.down[i] = 0
-					if game.in_hand != "" or game.at[0].size() < 2:
-						_take_cue_ball()
-					else:
-						_to_aim(false)
-					toast("退回上一杆")
-				else:
-					toast("没有能退的了")
-			elif not game.alone():
-				toast("两人轮打不能退")
+			_step_back()
 		KEY_G:
-			if state == ARRANGE:
-				_end_arrange()
-			elif not game.alone():
-				toast("自己练的时候才能随手摆球")
-			elif state == AIM:
-				game.keep()
-				state = ARRANGE
-				_held = -1
-				var p: PackedFloat64Array = game.at[0]
-				_hand = Vector2(p[0], p[1])
-				guide.clear()
-				toast("摆球：左键拿起、放下，右键拿下台，再按 G 摆好")
+			_arrange()
 		_:
 			return false
 	return true
+
+
+func _set_guide(to: int) -> void:
+	guide_mode = Guide.OFF if to == Guide.LONG and not game.alone() else to
+	toast("参考线：" + Guide.NAMES[guide_mode])
+	_dirty = true
+
+
+func _set_quality(to: int) -> void:
+	easy.pick(to)
+	easy.put_on(get_window())
+	_dirty = true
+	toast("画质：" + easy.name())
+
+
+func _set_window(full: bool) -> void:
+	var w: Window = get_window()
+	if full:
+		w.mode = Window.MODE_FULLSCREEN
+	elif w.mode == Window.MODE_FULLSCREEN:
+		w.mode = Window.MODE_WINDOWED
+		w.size = DisplayServer.screen_get_size(w.current_screen) * 2 / 3
+		w.move_to_center()
+
+
+func _set_players(to: int) -> void:
+	wins = [0, 0]
+	new_rack(to)
+	toast("两人轮打" if to == 2 else "自己练")
+
+
+func _step_back() -> void:
+	if not game.alone():
+		toast("两人轮打不能退")
+		return
+	if state == STROKE or state == ARRANGE:
+		return
+	_drop_shot()
+	if not game.undo():
+		toast("没有能退的了")
+		return
+	replay.lay(game.at)
+	for i: int in range(game.at.size()):
+		if game.at[i].size() == 2:
+			replay.down[i] = 0
+	if game.in_hand != "" or game.at[0].size() < 2:
+		_take_cue_ball()
+	else:
+		_to_aim(false)
+	toast("退回上一杆")
+
+
+func _arrange() -> void:
+	if state == ARRANGE:
+		_end_arrange()
+	elif not game.alone():
+		toast("自己练的时候才能随手摆球")
+	elif state == AIM:
+		game.keep()
+		state = ARRANGE
+		_held = -1
+		var p: PackedFloat64Array = game.at[0]
+		_hand = Vector2(p[0], p[1])
+		guide.clear()
+		toast("左键拿起、放下，右键拿下台，摆好了按 Esc")
+
+
+# ───────────── 菜单、量力气 ─────────────
+
+func _open_menu(on: bool) -> void:
+	_twist = false
+	menu.visible = on
+	if on:
+		panel.visible = false
+		var off: Array = []
+		if not game.alone():
+			off = ["undo", "arrange", "guide %d" % Guide.LONG]
+		if state != AIM:
+			off.append("arrange")
+		if state == ROLLING:
+			off.append("gauge")
+		var loud: int = 0
+		for k: int in LOUDS.size():
+			if absf(float(LOUDS[k]) - feel.volume) < absf(float(LOUDS[loud]) - feel.volume):
+				loud = k
+		menu.refresh({"players": int(game.game.players) - 1, "guide": guide_mode, "sound": loud, "quality": easy.level,
+			"window": 0 if get_window().mode == Window.MODE_FULLSCREEN else 1}, off)
+	_grab_mouse()
+
+
+## 菜单里点了一样。开关类的点完菜单还开着，看得见改成了什么；别的点完就回去打球
+func _picked(what: String, value: int) -> void:
+	match what:
+		"guide": _set_guide(value)
+		"sound":
+			feel.volume = LOUDS[value]
+			sound.volume = feel.volume
+			feel.save()
+			sound.play("ball", 2.0, replay.where[0])
+		"quality": _set_quality(value)
+		"window": _set_window(value == 0)
+		_:
+			_open_menu(false)
+			match what:
+				"rack": new_rack(game.game.players)
+				"undo": _step_back()
+				"arrange": _arrange()
+				"players":
+					if value + 1 != int(game.game.players):
+						_set_players(value + 1)
+				"gauge": gauge = Gauge.new()
+				"tune": _open_tune(true)
+				"leave": _go()
+			return
+	_open_menu(true)
+
+
+func _open_tune(on: bool) -> void:
+	menu.visible = false
+	gauge = null
+	panel.visible = on
+	if state == STROKE:
+		state = AIM
+	_grab_mouse()
+
+
+## 三下推完了：定灵敏度。鼠标越灵的，转身也按比例放慢一点，玩家自己调过转身就不动它
+func _gauged() -> void:
+	if not gauge.done():
+		return
+	var to: float = gauge.gain(feel.v.punch, feel.v.top_speed)
+	gauge = null
+	if is_equal_approx(float(feel.v.look), float(feel.HAND.look)):
+		feel.v.look = clampf(float(feel.HAND.look) * sqrt(to / float(feel.HAND.gain)), 0.0006, 0.0014)
+	feel.v.gain = to
+	feel.measured = true
+	feel.save()
+	_feel_changed()
+	panel.refresh()
+	toast("量好了：你这么猛推一下，正好是满力开球")
+
+
+func _skip_gauge() -> void:
+	gauge = null
+	feel.measured = true
+	feel.save()
+	toast("先不量。想量的时候在菜单里点“量一下力气”")
 
 
 func _end_arrange() -> void:
@@ -543,13 +737,19 @@ func _process(delta: float) -> void:
 func tick(delta: float, now: float) -> void:
 	var move: Vector2 = _drag
 	_drag = Vector2.ZERO
-	var busy: bool = panel.visible or _asking
-	_spinning = not busy and state == AIM and _down(KEY_E)
+	if gauge != null and gauge.feed(move.y, now):
+		_gauged()
+	var busy: bool = panel.visible or menu.visible or gauge != null
+	_spinning = not busy and state == AIM and (_twist or _down(KEY_E))
+	_twist_t += delta
+	_twist_far += move.length()
+	_over_t += delta
 	_dial = move_toward(_dial, 1.0 if _spinning else 0.0, delta * 7.0)
 	if not busy:
 		_steer(move, delta, now)
-	if state == ROLLING and not _asking:
+	if state == ROLLING and not menu.visible:
 		_roll_on(delta)
+	sound.roll(_how_fast(), delta)
 	_place_things(delta)
 	_place_camera(delta)
 	_fill_hud(delta)
@@ -561,9 +761,23 @@ func _down(k: int) -> bool:
 	return keys_held.has(k) or (not alone_auto and Input.is_physical_key_pressed(k))
 
 
+## 台上的球一共滚得多快（平方和开根），给沙沙声用
+func _how_fast() -> float:
+	if state != ROLLING or replay.solver == null or menu.visible:
+		return 0.0
+	var sum: float = 0.0
+	for i: int in replay.solver.n:
+		if replay.down[i] == 0:
+			var p: PackedFloat64Array = replay.solver.pose_at(i, replay.clock)
+			sum += p[2] * p[2] + p[3] * p[3]
+	return sqrt(sum)
+
+
 func _steer(move: Vector2, delta: float, now: float) -> void:
 	var turn: float = feel.v.look
-	var fine: float = FINE if _down(KEY_SHIFT) else 1.0
+	# 手慢就转得细。一下子快起来马上跟上，慢下来过一小会儿才变细。鼠标灵的人格数多，按推杆灵敏度折算
+	_pace = maxf(absf(move.x) / maxf(delta, 0.001) * float(feel.v.gain) / float(feel.HAND.gain), _pace * exp(-delta * 12.0))
+	var fine: float = FINE if _down(KEY_SHIFT) else (lerpf(CARE, 1.0, smoothstep(SLOW_HAND, FAST_HAND, _pace)) if state == AIM and not _spinning else 1.0)
 	match state:
 		AIM, ROLLING:
 			if state == ROLLING:
@@ -670,10 +884,9 @@ func _place_cue(delta: float) -> void:
 	if state == ROLLING:
 		# 送杆：跟着往前走一点就停，然后收走
 		at = _shot_at
-		_stick_push = minf(_stick_push + _stick_speed * delta, 0.05 + 0.022 * _last_speed)
-		_stick_speed *= exp(-delta * 9.0)
+		_stick_push = lerpf(_stick_push, _stick_far, 1.0 - exp(-delta * 0.7 * _last_speed / _stick_far))
 		pull = -_stick_push
-		_stick_seen = move_toward(_stick_seen, 0.0, delta * (0.0 if _due + (replay.clock if _task < 0 else 0.0) < 0.22 else 3.2))
+		_stick_seen = move_toward(_stick_seen, 0.0, delta * (0.0 if _due + (replay.clock if _task < 0 else 0.0) < _stick_stay else 4.0))
 	else:
 		_stick_seen = move_toward(_stick_seen, 1.0, delta * 5.0)
 		if state == STROKE:
@@ -746,6 +959,12 @@ func _place_camera(delta: float) -> void:
 	var top: Transform3D = Transform3D(Basis(Vector3(0, 0, -1), Vector3(-1, 0, 0), Vector3(0, 1, 0)), over + Vector3(0, high, 0))
 	var e: float = _view * _view * (3.0 - 2.0 * _view)
 	camera.transform = low.interpolate_with(top, e)
+	# 猛的一杆，人跟着往前冲一下；球堆撞开，脚下震一下
+	if state == ROLLING and _since < 0.6:
+		camera.position += forward() * (0.075 * _lunge * (1.0 - e) * _since / 0.07 * exp(1.0 - _since / 0.07))
+	_jolt *= exp(-delta * 9.0)
+	if _jolt > 0.003:
+		camera.position += camera.basis * Vector3(sin(_since * 173.0), cos(_since * 211.0), 0.0) * (0.0045 * _jolt * (1.0 - 0.6 * e))
 	var y: float = camera.position.y
 	stage.set_lamp_seen(smoothstep(Stage.LAMP_Y - 0.08, Stage.LAMP_Y - 0.36, y) * (1.0 - smoothstep(0.0, 0.25, _view)))
 
@@ -772,21 +991,21 @@ func _fill_hud(delta: float) -> void:
 		"next": want[0] if want.size() > 0 and state != ROLLING else -1, "on": on,
 		"side": side, "up": up, "tilt": tilt, "dial": _dial * _dial * (3.0 - 2.0 * _dial),
 		"say": _say[0], "say_a": minf(1.0, float(_say[1]) / 0.6), "say_bad": _say[2],
-		"toast": _toast[0], "toast_a": minf(1.0, float(_toast[1]) / 0.4), "keys": _show_keys and not panel.visible,
+		"toast": _toast[0], "toast_a": minf(1.0, float(_toast[1]) / 0.4), "keys": _show_keys and not panel.visible and not menu.visible and gauge == null,
 	}
 	if _last_speed >= 0.0:
 		v.last_speed = _last_speed
 	match state:
 		PLACE: v.hint = "移鼠标摆母球，左键放下"
-		AIM: v.hint = "按住左键：先往后拉，再往前推        E 打点    Tab 俯视    F2 调手感    H 全部按键"
+		AIM: v.hint = "点左键再来一局" if _over() else "按住左键：后拉前推出杆        按住右键：选打点        空格：俯视        Esc：菜单"
 		STROKE: v.hint = "松开就打" if bar_mode else ("往前推出去" if stroke.armed else "往后拉")
 		ROLLING: v.hint = "按住空格快放"
-		ARRANGE: v.hint = "左键拿起、放下    右键拿下台    G 摆好了"
+		ARRANGE: v.hint = "左键拿起、放下        右键拿下台        Esc：摆好了"
 	if state == STROKE and bar_mode:
 		v.power = _bar()
 	if _show_frames:
 		v.frames = "画质%s，每秒 %d 帧，显卡一帧 %.1f 毫秒" % [easy.name(), Engine.get_frames_per_second(), RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())]
-	if _asking:
-		v.ask = "再按一次 Esc 退出，按别的键接着打"
+	if gauge != null:
+		v.gauge = [gauge.hits, gauge.now_fast, gauge.NEED]
 	hud.view = v
 	hud.queue_redraw()

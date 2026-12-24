@@ -28,7 +28,7 @@ func build(f: RefCounted, with_font: Font) -> void:
 	var list: VBoxContainer = VBoxContainer.new()
 	list.add_theme_constant_override("separation", 7)
 	add_child(list)
-	list.add_child(_label("调手感    改了当场生效，自动存着    F2 关上", 21, Color(0.90, 0.86, 0.76)))
+	list.add_child(_label("调手感    改了当场生效，自动存着    Esc 关上", 21, Color(0.90, 0.86, 0.76)))
 	for row: Array in Feel.ROWS:
 		var line: HBoxContainer = HBoxContainer.new()
 		line.add_theme_constant_override("separation", 14)

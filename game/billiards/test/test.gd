@@ -66,8 +66,8 @@ func _answers() -> void:
 			var q: Dictionary = shots[k]
 			var want: Dictionary = q[key]
 			var s: RefCounted = Solver.new()
+			s.par = Spec.BOOK.duplicate()                  # 标准答案是照原数算的
 			s.par.rail_model = model
-			s.par.throw = 1.0
 			s.set_balls(_places(q.balls))
 			var c: Array = q.shot
 			s.strike(0, c[0], deg_to_rad(c[1]), c[2], c[3], deg_to_rad(c[4]))
@@ -344,7 +344,7 @@ func _one_break(k: int, model: int) -> void:
 	var one: PackedFloat64Array = m.at[1]
 	var aim: float = atan2(one[1] - cue[1], one[0] - cue[0]) + rng.randf_range(-0.012, 0.012)
 	var t: int = Time.get_ticks_usec()
-	var s: RefCounted = m.shoot(rng.randf_range(5.5, 7.5), aim, rng.randf_range(-0.2, 0.2), rng.randf_range(-0.3, 0.3), rng.randf_range(0.0, 0.1))
+	var s: RefCounted = m.shoot(rng.randf_range(6.0, 9.0), aim, rng.randf_range(-0.2, 0.2), rng.randf_range(-0.3, 0.3), rng.randf_range(0.0, 0.1))
 	var q: Dictionary = {"ms": (Time.get_ticks_usec() - t) / 1000.0, "through": 0, "overlap": 0, "moving": 0, "gave_up": int(s.gave_up), "hotter": 0, "potted": 0, "scratch": 0, "dry": 0, "time": s.end_time, "events": s.events.size()}
 	for i: int in s.n:
 		if s.state[i] == Solver.DOWN:
@@ -572,7 +572,7 @@ func _mouse_shot(speed: float) -> float:
 	for _i: int in 60:
 		if _b.state != _b.STROKE:
 			break
-		_frames(1, Vector2(0, -speed / 60.0 / _b.stroke.gain))
+		_frames(1, Vector2(0, -Stroke.hand_for(speed, _b.stroke.punch) / 60.0 / _b.stroke.gain))
 	return _b._last_speed
 
 
@@ -623,17 +623,70 @@ func _table_side() -> void:
 	var most: int = int(_b.stage.triangles["台呢"]) + int(_b.stage.triangles["桌架"]) + int(_b.stage.triangles["灯"])
 	_check(most <= 12000 and int(_b.stage.triangles["每颗球"]) <= 1100, "面数在预算里：桌子加灯 %d 个三角面（最多 12000），每颗球 %d 个（最多 1100）" % [most, _b.stage.triangles["每颗球"]])
 	_quality()
-	var left: Array = [0]
-	_b.leave.connect(func() -> void: left[0] += 1)
-	_b._key(KEY_ESCAPE)
-	var asked: bool = _b._asking and left[0] == 0
-	_b._key(KEY_F)
-	var stayed: bool = not _b._asking and left[0] == 0
-	_b._key(KEY_ESCAPE)
-	_b._key(KEY_ESCAPE)
-	_check(asked and stayed and left[0] == 1, "Esc 先问一句：按别的键接着打，再按一次 Esc 才走")
+	_menu()
 	_b.free()
 	_check(was == [w.content_scale_mode, w.msaa_3d, Input.use_accumulated_input, w.scaling_3d_scale], "走的时候把主游戏的窗口设置原样还回去")
+
+
+## 不常用的都能在 Esc 菜单里点到
+func _menu() -> void:
+	var left: Array = [0]
+	_b.leave.connect(func() -> void: left[0] += 1)
+	_set_up({0: [0.6, 0.7], 1: [0.62, 1.4], 9: [0.3, 2.1]}, 88.0)
+	_b.game._undo = []
+	_b.new_rack(1)
+	_b.game.place(0.6, 0.4)
+	_b._to_aim(true)
+	_b._key(KEY_ESCAPE)
+	var a0: float = _b.aim
+	_frames(3, Vector2(50, 0))
+	var open: bool = _b.menu.visible and _b.aim == a0
+	_b._key(KEY_ESCAPE)
+	open = open and not _b.menu.visible and left[0] == 0
+	var ok: Dictionary = {}
+	_b._open_menu(true)
+	_b.menu.picked.emit("guide", 2)
+	ok["参考线"] = _b.guide_mode == Guide.OFF and _b.menu.visible
+	_b.menu.picked.emit("guide", 0)
+	_b.feel.path = "user://台球手感_自检.json"
+	_b.menu.picked.emit("sound", 0)
+	ok["声音"] = _b.sound.volume == 0.0
+	_b.menu.picked.emit("sound", 2)
+	_b.menu.picked.emit("quality", 2)
+	ok["画质"] = _b.easy.level == 2 and not _b.easy.auto
+	_b.menu.picked.emit("arrange", 0)
+	ok["摆球"] = _b.state == _b.ARRANGE and not _b.menu.visible
+	_b._key(KEY_ESCAPE)
+	ok["摆好了"] = _b.state == _b.AIM and not _b.menu.visible
+	_b._open_menu(true)
+	_b.menu.picked.emit("players", 1)
+	ok["两人"] = _b.game.game.players == 2 and _b.state == _b.PLACE
+	_b._open_menu(true)
+	ok["两人时点不了的"] = _b.menu._keys["undo"].disabled and _b.menu._keys["guide"][1].disabled
+	_b.menu.picked.emit("players", 0)
+	_b._open_menu(true)
+	_b.menu.picked.emit("tune", 0)
+	ok["调手感"] = _b.panel.visible and not _b.menu.visible
+	_b._key(KEY_ESCAPE)
+	ok["关掉"] = not _b.panel.visible and not _b.menu.visible
+	_b._open_menu(true)
+	_b.menu.picked.emit("gauge", 0)
+	var before: float = _b.stroke.gain
+	for _k: int in 3:                              # 真拿场景量一遍：拉、猛推、松手
+		_b._mouse(MOUSE_BUTTON_LEFT, true)
+		_frames(12, Vector2(0, 400))
+		_frames(6, Vector2(0, -900))
+		_b._mouse(MOUSE_BUTTON_LEFT, false)
+		_frames(10)
+	ok["量力气"] = _b.gauge == null and _b.feel.measured and absf(_b.stroke.gain * 54000.0 - Stroke.hand_for(9.0, 0.11)) < 0.02 and before != _b.stroke.gain and _b.state == _b.PLACE
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(_b.feel.path))
+	_b._open_menu(true)
+	_b.menu.picked.emit("leave", 0)
+	var bad: PackedStringArray = PackedStringArray()
+	for k: String in ok:
+		if not ok[k]:
+			bad.append(k)
+	_check(open and bad.is_empty() and left[0] == 1, "Esc 开关菜单；里面每一样点了都管用，点退出才走%s" % ("" if bad.is_empty() else "（不对的：%s）" % "、".join(bad)))
 
 
 func _strokes_by_mouse() -> void:
@@ -648,10 +701,11 @@ func _strokes_by_mouse() -> void:
 	var worst: float = 0.0
 	for name: String in ways:
 		for speed: float in [0.3, 1.0, 2.5, 5.0, 7.0]:
-			worst = maxf(worst, absf(_push_at(speed, ways[name]) / speed - 1.0))
-	_check(worst < 0.01, "推多快就打多快：30、60、144 帧和帧率乱抖都一样，最多差 %.2f%%" % (worst * 100.0))
-	_check(is_equal_approx(_push_at(20.0, ways["60 帧"]), 7.5), "推得再猛也不超过满杆上限 7.5 米每秒")
+			worst = maxf(worst, absf(_push_at(speed, ways[name]) / minf(9.0, speed * (1.0 + 0.11 * speed)) - 1.0))
+	_check(worst < 0.01, "手推多快就按多快出杆：30、60、144 帧和帧率乱抖都一样，最多差 %.2f%%" % (worst * 100.0))
 	var s: RefCounted = Stroke.new()
+	_check(s.out(0.5) < 0.53 and s.out(5.0) > 7.5 and absf(s.out(Stroke.hand_for(6.3, 0.11)) - 6.3) < 1e-9, "冲杆：轻推几乎原样（手 0.5 出 %.2f），猛推多冲出去一大截（手 5.0 出 %.1f）" % [s.out(0.5), s.out(5.0)])
+	_check(is_equal_approx(_push_at(20.0, ways["60 帧"]), 9.0), "推得再猛也不超过满杆上限 9 米每秒")
 	s.begin(0.0)
 	var v: float = -1.0
 	for k: int in 30:
@@ -682,7 +736,44 @@ func _strokes_by_mouse() -> void:
 		v = s.feed(-1.0 / 60.0 / s.gain, now)
 		if v > 0.0:
 			break
-	_check(absf(v - 1.0) < 0.02, "推到一半停住再推，只算最后那一下（按 1.0 推，出杆 %.2f）" % v)
+	_check(absf(v - s.out(1.0)) < 0.02, "推到一半停住再推，只算最后那一下（按 1.0 推，出杆 %.2f）" % v)
+	_gauge_hand()
+
+
+## 量力气：灵敏度差八倍的鼠标，量完以后猛推一下都正好到满力
+func _gauge_hand() -> void:
+	var worst: float = 0.0
+	var early: bool = false
+	for counts: float in [14000.0, 40000.0, 110000.0]:
+		var g: RefCounted = load("res://billiards/play/gauge.gd").new()
+		var now: float = 5.0
+		for push: float in [0.8, 1.0, 1.15]:
+			g.press(now)
+			for _k: int in 15:                         # 先往后拉
+				now += 1.0 / 60.0
+				early = g.feed(counts * 0.4 / 60.0, now) or early
+			for k: int in 12:                          # 再推出去：先快后慢
+				now += 1.0 / 60.0
+				g.feed(-counts * push * [0.3, 0.7, 1.0, 1.0, 1.0, 0.8, 0.4, 0.1, 0.0, 0.0, 0.0, 0.0][k] / 60.0, now)
+			g.let_go()
+			now += 0.5
+		if not g.done():
+			worst = INF
+			continue
+		var s: RefCounted = Stroke.new()
+		s.gain = g.gain(s.punch, 9.0)
+		s.begin(now)
+		var v: float = -1.0
+		for _k: int in 40:
+			now += 1.0 / 60.0
+			s.feed(counts * 0.4 / 60.0, now)
+		for _k: int in 40:
+			now += 1.0 / 60.0
+			v = s.feed(-counts / 60.0, now)
+			if v > 0.0:
+				break
+		worst = maxf(worst, absf(v - 9.0))
+	_check(worst < 0.05 and not early, "量力气：推三下取中间那下；灵敏度差八倍的鼠标，量完猛推都正好满力（最多差 %.2f 米每秒）" % worst)
 
 
 func _whole_shot() -> void:
@@ -703,7 +794,9 @@ func _whole_shot() -> void:
 	_until_still()
 	_b.happened.disconnect(ear)
 	_check(rolling and absf(v - 6.0) < 0.1 and _b.state != _b.ROLLING, "拉杆、推杆、球滚、停稳、轮到下一杆，一整杆走通（按 6.0 推，出杆 %.2f）" % v)
-	_check(int(heard.get(Solver.E_BALL, 0)) >= 8 and int(heard.get(Solver.E_RAIL, 0)) >= 3, "放的时候一件件报出来（以后配音用）：撞球 %d 次，吃库 %d 次" % [heard.get(Solver.E_BALL, 0), heard.get(Solver.E_RAIL, 0)])
+	_check(int(heard.get(Solver.E_BALL, 0)) >= 8 and int(heard.get(Solver.E_RAIL, 0)) >= 3, "放的时候一件件报出来：撞球 %d 次，吃库 %d 次" % [heard.get(Solver.E_BALL, 0), heard.get(Solver.E_RAIL, 0)])
+	var out: Dictionary = _b.sound.heard
+	_check(int(out.get("cue", 0)) == 1 and int(out.get("ball", 0)) >= 8 and int(out.get("rail", 0)) >= 3 and int(out.get("slate", 0)) >= 1, "声音跟着响：出杆 %d 声，撞球 %d 声，吃库 %d 声，开球垫底的闷响 %d 声" % [out.get("cue", 0), out.get("ball", 0), out.get("rail", 0), out.get("slate", 0)])
 
 
 func _hands_on() -> void:
@@ -734,25 +827,42 @@ func _hands_on() -> void:
 	_frames(1, Vector2(100, 0))
 	var fine: float = a0 - _b.aim
 	_b.keys_held = {}
-	_check(coarse > 0.05 and absf(fine / coarse - 0.12) < 0.001, "鼠标往右杆往右转，按住 Shift 只转 12%")
+	_frames(60)
+	a0 = _b.aim
+	_frames(1, Vector2(2, 0))
+	var slow: float = (a0 - _b.aim) * 50.0
+	_check(coarse > 0.05 and absf(fine / coarse - 0.12) < 0.001 and slow / coarse < 0.25, "鼠标往右杆往右转；慢慢移就自动转得细（只有 %.0f%%），按住 Shift 更细（12%%）" % (slow / coarse * 100.0))
 	_b.aim = 0.0
 	_frames(200, Vector2(60, 0))
 	_check(_b.aim < -TAU, "能绕着母球一直转，不会卡住")
 
 	_b.aim = deg_to_rad(80.0)
-	_b.keys_held = {KEY_E: true}
+	_b._mouse(MOUSE_BUTTON_RIGHT, true)
 	a0 = _b.aim
 	_frames(60, Vector2(-30, -20))
 	var hit: float = Vector2(_b.side, _b.up).length()
 	var left_up: bool = _b.side > 0.3 and _b.up > 0.2
-	_b.keys_held = {}
+	for _k: int in 6:
+		_b._mouse(MOUSE_BUTTON_WHEEL_UP, true)
+	var raised: float = _b.tilt
+	_b._mouse(MOUSE_BUTTON_RIGHT, false)
 	_frames(30, Vector2(0, 5))
 	var locked: bool = absf(Vector2(_b.side, _b.up).length() - hit) < 1e-9
-	_check(left_up and hit <= 0.5 + 1e-6 and hit > 0.499 and locked and _b.aim == a0, "按住 E 选打点：最远到半个半径，瞄准不动，松开就锁住")
-	_b.keys_held = {KEY_E: true}
-	_frames(2)
+	_check(left_up and hit <= 0.5 + 1e-6 and hit > 0.499 and locked and _b.aim == a0 and raised == 9.0 and _b.tilt == 9.0, "按住右键选打点：最远到半个半径，瞄准不动，滚轮抬杆尾，松开就锁住")
 	_b._mouse(MOUSE_BUTTON_RIGHT, true)
-	_check(_b.side == 0.0 and _b.up == 0.0, "按住 E 点右键，打点回正中")
+	_frames(3)
+	_b._mouse(MOUSE_BUTTON_RIGHT, false)
+	_check(_b.side == 0.0 and _b.up == 0.0 and _b.tilt == 0.0, "轻点一下右键，打点和杆尾都回正")
+	_b._mouse(MOUSE_BUTTON_RIGHT, true)
+	_frames(10, Vector2(-30, 0))
+	_b._mouse(MOUSE_BUTTON_LEFT, true)
+	var straight_on: bool = _b.state == _b.STROKE and _b.side > 0.3
+	_b._mouse(MOUSE_BUTTON_RIGHT, false)
+	straight_on = straight_on and _b.state == _b.STROKE and _b.side > 0.3
+	_b._mouse(MOUSE_BUTTON_LEFT, false)
+	_b.side = 0.0
+	_check(straight_on, "右键没松就按左键，打点照样算数，直接开始运杆")
+	_b.keys_held = {}
 	_b.keys_held = {KEY_W: true}
 	_frames(300)
 	var high: float = _b.tilt
@@ -766,7 +876,7 @@ func _hands_on() -> void:
 	_frames(40)
 	var power: float = _b._bar()
 	_b._mouse(MOUSE_BUTTON_LEFT, false)
-	_check(_b.state == _b.ROLLING and absf(_b._last_speed - 7.5 * pow(power, 1.5)) < 0.01, "换成蓄力条：按住涨，松开就打（条到 %.0f%%，出杆 %.2f）" % [power * 100.0, _b._last_speed])
+	_check(_b.state == _b.ROLLING and absf(_b._last_speed - 9.0 * pow(power, 1.5)) < 0.01, "换成蓄力条：按住涨，松开就打（条到 %.0f%%，出杆 %.2f）" % [power * 100.0, _b._last_speed])
 	_b._key(KEY_M)
 	_until_still()
 
@@ -847,9 +957,13 @@ func _back_and_modes() -> void:
 	was = _b.game.at.duplicate(true)
 	_b._key(KEY_Z)
 	_check(two and _b.game.at == was, "两人轮打：没有长参考线，不能退回，不能随手摆球")
+	_b._to_aim(false)
 	_b.game.game.winner = 1
-	_b._key(KEY_R)
-	_check(_b.game.game.turn == 1 and _b.game.game.winner == -1 and _b.state == _b.PLACE, "两人轮打：上一局谁赢，下一局谁开球")
+	_b._mouse(MOUSE_BUTTON_LEFT, true)
+	var wait: bool = _b.state == _b.AIM
+	_frames(60)
+	_b._mouse(MOUSE_BUTTON_LEFT, true)
+	_check(wait and _b.game.game.turn == 1 and _b.game.game.winner == -1 and _b.state == _b.PLACE, "一局打完，等一下点左键就重摆；两人轮打，上一局谁赢下一局谁开球")
 	_b._key(KEY_N)
 	_b.feel.path = "user://台球手感_自检.json"
 	_b._key(KEY_EQUAL)
@@ -895,7 +1009,7 @@ func _replay_is_true() -> void:
 	_b.game.place(0.6, 0.5)
 	_b._to_aim(true)
 	_frames(3)
-	_b.shoot(8.0)
+	_b.shoot(9.0)
 	_frames(1)
 	var s: RefCounted = _b.replay.solver
 	var last: Array = _b.replay.where.duplicate()
@@ -941,7 +1055,7 @@ func _replay_is_true() -> void:
 	var good: int = 0
 	for h: int in 6:
 		var c: PackedFloat64Array = Spec.holes()[h]
-		var mid: Vector2 = Vector2(Spec.W * 0.5, Spec.L * 0.5 if h == 1 or h == 4 else (0.8 if c[1] < 1.0 else 1.74))
+		var mid: Vector2 = Vector2(Spec.W * 0.5, Spec.L * 0.5 if h > 3 else (0.8 if c[1] < 1.0 else 1.74))
 		var d: Vector2 = (Vector2(c[0], c[1]) - mid).normalized()
 		if Spec.L * 0.5 - 0.1 < c[1] and c[1] < Spec.L * 0.5 + 0.1:
 			mid.y = c[1]
@@ -992,7 +1106,7 @@ func _eyes() -> void:
 				break
 	_check(low > 0.01 and near > 0.04, "镜头试了 300 个位置，不钻进桌子，离球杆最近 %.0f 毫米" % (near * 1000.0))
 	_check(in_wood == 0, "球杆试了 300 个位置，从来不穿过木头边（母球贴库也一样）")
-	_b._key(KEY_TAB)
+	_b._key(KEY_SPACE)
 	_frames(120)
 	var cam: Camera3D = _b.camera
 	var size: Vector2 = _b.get_viewport().get_visible_rect().size
@@ -1002,9 +1116,9 @@ func _eyes() -> void:
 			var q: Vector2 = cam.unproject_position(Vector3(x, 0.0, z))
 			inside = inside and q.x > 0.0 and q.y > 0.0 and q.x < size.x and q.y < size.y
 	var straight: bool = (-cam.basis.z).dot(Vector3.DOWN) > 0.9999
-	_b._key(KEY_TAB)
+	_b._key(KEY_SPACE)
 	_frames(120)
-	_check(inside and straight and (-cam.basis.z).dot(Vector3.DOWN) < 0.98, "Tab 正上方俯视，整张桌子都在画面里，再按切回来")
+	_check(inside and straight and (-cam.basis.z).dot(Vector3.DOWN) < 0.98, "空格看正上方俯视，整张桌子都在画面里，再按切回来")
 
 
 ## 画质自己降：60 帧不动，25 帧一档一档降到底；切出去回来那一下长帧不算；自己挑过就不再动

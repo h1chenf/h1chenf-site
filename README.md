@@ -7,7 +7,7 @@
 | `docs/` | 设定文档 01–07，加上 `08-美术统一感规范.md` |
 | `game/` | 能玩的 Godot 工程 |
 | `tools/art/` | 做图用的脚本，说明在 `tools/art/README.md` |
-| `tools/billiards/` | 台球自检用的标准答案、球上的号码图是怎么出的；`pack/pack.sh` 把台球单独打成 Windows 压缩包发给别人玩 |
+| `tools/billiards/` | 台球自检用的标准答案、球上的号码图、撞球吃库的声音是怎么出的；`pack/pack.sh` 把台球单独打成 Windows 压缩包发给别人玩 |
 | `build/`、`public/` | 把 `docs/` 变成网页的脚本，和生成好的网页 |
 | `CLAUDE.md`、`AGENTS.md` | 给 AI 协作者的规矩，两份内容一样，改的时候一起改 |
 
@@ -15,7 +15,7 @@
 
 用 Godot 4.7.2 导入 `game/project.godot`，按 F5。按键、招式和每个敌人的打法在 `game/怎么玩.txt`。
 
-台球小游戏是单独的一个场景，还没接进地图：Windows 上双击 `game/打台球.bat`，或者 `godot --path game res://billiards/billiards.tscn`。按键在场景里按 H 看，也写在 `game/billiards/怎么玩.txt`。
+台球小游戏是单独的一个场景，还没接进地图：Windows 上双击 `game/打台球.bat`，或者 `godot --path game res://billiards/billiards.tscn`。只要鼠标、空格、Esc，写在 `game/billiards/怎么玩.txt`。
 
 现在能走到的地方：灯芯家窗下 → 寄居巷 → 村子 → 崖边路 → 崖脚（落壁影）→ 残亭（濡墨鹤）→ 残亭往右两屏（六只洇影）。
 

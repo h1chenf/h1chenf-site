@@ -22,8 +22,8 @@ const SIDE_DEPTH: float = 0.0685
 const SIDE_HOLE: float = 0.0645
 const SIDE_JAW: float = 0.00795
 
-## 能调的物理数。调手感面板改的就是这一份。
-const DEFAULT: Dictionary = {
+## 论文和 pooltool 里的原数。自检「对数」拿它和标准答案比，别改。
+const BOOK: Dictionary = {
 	"mass": 0.170097,             # 球重
 	"cue_mass": 0.567,            # 杆重
 	"slide": 0.2,                 # 台呢滑动摩擦：越大，低杆、高杆越早变成纯滚动
@@ -33,8 +33,25 @@ const DEFAULT: Dictionary = {
 	"rail_bounce": 0.85,          # 库边的弹性
 	"rail_grip": 0.2,             # 库边的摩擦：越大，加塞吃库变线越明显
 	"rail_model": 0,              # 0 = Mathavan 2010，1 = Stronge
-	"throw": 0.6,                 # 带偏：1 是真实值
+	"throw": 1.0,                 # 带偏：1 是真实值
 	"english": 1.0,               # 加塞、高低杆能给多少转，1 是真实值
+}
+
+## 玩的时候用的数，照会打球的人试玩后的意见调的：台呢换成比赛用的快呢（滚动阻力实测在 0.005 到 0.015 之间，这里取偏快的一头），
+## 库边更咬球，侧旋掉得慢，加塞吃库才出得来。满塞横穿一次偏三颗多星，是新台呢上能打出来的上限。
+## 调手感面板改的就是这一份。
+const DEFAULT: Dictionary = {
+	"mass": 0.170097,
+	"cue_mass": 0.567,
+	"slide": 0.17,
+	"roll": 0.0066,
+	"spin": 0.34,
+	"ball_bounce": 0.96,
+	"rail_bounce": 0.86,
+	"rail_grip": 0.32,
+	"rail_model": 0,
+	"throw": 0.6,
+	"english": 1.2,
 }
 
 static var _rails: Array = []

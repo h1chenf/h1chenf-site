@@ -1,15 +1,17 @@
 extends RefCounted
-## 运杆：鼠标往后拉、往前推，杆头跟着走，撞到球那一下的速度就是出杆速度。没有蓄力条，也不替玩家修正力度。
+## 运杆：鼠标往后拉、往前推，杆头跟着走，撞到球那一下手有多快，出杆就有多快。没有蓄力条。
+## 猛推的时候杆会往前冲：手越快，多冲出去的越多（punch），轻推几乎不变。桌面上推鼠标就几厘米，不这样冲不出开球的力。
 ## 每帧喂一次鼠标这一帧走了多少（feed），撞上了就回出杆速度，没撞上回 -1。不碰画面，自检直接喂数来试。
 
 const REST: float = 0.040                      # 架好杆，杆头离球多远（米）
 const ARMED: float = 0.058                     # 往后拉过这个位置才算开始运杆：免得手一抖就戳到球
 const FAR: float = 0.34                        # 最多拉这么远
-const WINDOW: float = 0.045                    # 撞球前多长一段算速度（秒）。只看一帧的话，帧率一抖力度就跟着抖
+const WINDOW: float = 0.035                    # 撞球前多长一段算速度（秒）。只看一帧的话，帧率一抖力度就跟着抖
 const SOFT: float = 0.10                       # 比这还慢就只是碰上球，不算出杆
 
 var gain: float = 0.00016                      # 鼠标走一格，杆走多少米
-var top_speed: float = 7.5                     # 满杆上限（米每秒）
+var top_speed: float = 9.0                     # 满杆上限（米每秒）
+var punch: float = 0.11                        # 冲杆：出杆 = 手速 ×（1 + punch × 手速）
 var pull: float = REST                         # 杆头离球多远
 var armed: bool = false
 var _past: Array[Vector2] = []                 # [什么时候, 那时离球多远]
@@ -36,7 +38,17 @@ func feed(dy: float, now: float) -> float:
 		pull = 0.0
 		_past = [Vector2(now, 0.0)]
 		return -1.0
-	return minf(v, top_speed)
+	return minf(out(v), top_speed)
+
+
+## 手这么快，出杆多快
+func out(v: float) -> float:
+	return v * (1.0 + punch * v)
+
+
+## 反过来：出杆要到 v，手得多快
+static func hand_for(v: float, with_punch: float) -> float:
+	return v if with_punch < 1e-6 else (sqrt(1.0 + 4.0 * with_punch * v) - 1.0) / (2.0 * with_punch)
 
 
 ## 刚才这一小段往前推得多快。往回拉的那半程不算，至少跨两帧

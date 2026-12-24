@@ -13,8 +13,8 @@ box="$work/台球试玩"
 mkdir -p "$p" "$box/许可证"
 cp -r "$here/../../../game/billiards" "$p/billiards"
 cp "$here"/{project.godot,export_presets.cfg,icon.png,licenses.gd} "$p/"
-# 号码图是照原样读的 png，不走 Godot 的贴图导入，要写明“原样留着”，不然打包时会被丢掉
-printf '[remap]\n\nimporter="keep"\n' > "$p/billiards/look/digits.png.import"
+# 号码图和声音是照原样读的，不走 Godot 的导入，要写明“原样留着”，不然打包时会被丢掉
+for f in "$p"/billiards/look/digits.png "$p"/billiards/sound/*.wav; do printf '[remap]\n\nimporter="keep"\n' > "$f.import"; done
 "$godot" --headless --path "$p" --import
 "$godot" --headless --path "$p" --export-release win "$box/台球试玩.exe"
 if [ -n "${LINUX:-}" ]; then "$godot" --headless --path "$p" --export-release linux "$out/台球试玩.x86_64"; fi

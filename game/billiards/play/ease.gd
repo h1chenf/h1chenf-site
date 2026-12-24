@@ -1,5 +1,5 @@
 extends RefCounted
-## 画质。显卡跟不上就自己一档一档往下降，只降不升，免得来回跳。按 F4 自己挑一档，挑过就不再自动。
+## 画质。显卡跟不上就自己一档一档往下降，只降不升，免得来回跳。玩家自己挑过一档就不再自动。
 
 ## 抗锯齿、画面缩到几倍再放大、叫什么、参考线要画粗几倍（画面缩小了，细线会断）
 const LEVELS: Array = [[Viewport.MSAA_4X, 1.0, "高", 1.0], [Viewport.MSAA_2X, 0.85, "中", 1.2], [Viewport.MSAA_2X, 0.7, "低", 1.6], [Viewport.MSAA_2X, 0.5, "最低", 2.3]]
@@ -34,9 +34,9 @@ func feed(delta: float) -> bool:
 	return slow
 
 
-func pick_next() -> void:
+func pick(to: int) -> void:
 	auto = false
-	level = (level + 1) % LEVELS.size()
+	level = clampi(to, 0, LEVELS.size() - 1)
 
 
 func put_on(w: Window) -> void:

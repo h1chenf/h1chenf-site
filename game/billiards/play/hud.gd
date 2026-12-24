@@ -1,5 +1,5 @@
 extends Control
-## 台球的字和小图：该打几号、轮到谁、打点盘、蓄力条、提示。只画，不管规则。平时尽量少，按 H 才摊开全部按键。
+## 台球的字和小图：该打几号、轮到谁、打点盘、蓄力条、提示。只画，不管规则。平时尽量少，头一回打开才把按键摊开。
 
 const Stage: GDScript = preload("res://billiards/look/stage.gd")
 
@@ -8,11 +8,7 @@ const DIM: Color = Color(0.52, 0.51, 0.48)
 const WARM: Color = Color(0.90, 0.74, 0.46)
 const RED: Color = Color(0.78, 0.36, 0.30)
 
-const KEYS: Array = [
-	["鼠标左右", "瞄准，按住 Shift 细调"], ["鼠标上下", "趴低、站高"], ["滚轮", "拉近、拉远"],
-	["按住左键或 S", "运杆：先往后拉，再往前推；松开或点右键就不打了"], ["按住 E", "移鼠标选打点，点右键回正中"], ["W / X", "抬高、放低杆尾"],
-	["← →", "一丝一丝地瞄"], ["Tab", "正上方俯视"], ["F", "参考线：短、长（自己练才有）、关"], ["M", "换成蓄力条"], ["- / =", "推杆灵敏度"],
-	["空格", "按住快放"], ["Z", "自己练：退回上一杆"], ["G", "自己练：随手摆球"], ["N", "自己练 / 两人轮打"], ["R", "重新摆一局"], ["F2", "调手感"], ["F3", "看帧数"], ["F4", "画质。卡的时候会自己降"], ["F11", "全屏"], ["Esc", "退出"], ["H", "收起、摊开这一页"]]
+const Menu: GDScript = preload("res://billiards/play/menu.gd")
 
 var font: Font
 var view: Dictionary = {}                      # 主场景每帧填的：画什么
@@ -34,8 +30,8 @@ func _draw() -> void:
 		_power(view.power)
 	if view.has("frames"):
 		_text(Vector2(size.x - 40 * _k, 50 * _k), view.frames, 20, DIM, HORIZONTAL_ALIGNMENT_RIGHT)
-	if view.has("ask"):
-		_ask()
+	if view.has("gauge"):
+		_gauge()
 
 
 func _text(at: Vector2, s: String, px: float, col: Color, align: int = HORIZONTAL_ALIGNMENT_LEFT) -> void:
@@ -110,7 +106,7 @@ func _message() -> void:
 		_text(Vector2(size.x * 0.5, size.y - 74 * _k), view.toast, 22, Color(WARM, view.toast_a), HORIZONTAL_ALIGNMENT_CENTER)
 	if view.winner >= 0:
 		_text(Vector2(size.x * 0.5, size.y * 0.30), "玩家%s赢了这一局" % ["一", "二"][view.winner], 46, WARM, HORIZONTAL_ALIGNMENT_CENTER)
-		_text(Vector2(size.x * 0.5, size.y * 0.30 + 46 * _k), "按 R 再摆一局", 24, PALE, HORIZONTAL_ALIGNMENT_CENTER)
+		_text(Vector2(size.x * 0.5, size.y * 0.30 + 46 * _k), "点左键再来一局", 24, PALE, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _power(p: float) -> void:
@@ -121,18 +117,34 @@ func _power(p: float) -> void:
 	draw_rect(Rect2(at, Vector2(w * p, 12 * _k)), WARM.lerp(RED, smoothstep(0.65, 1.0, p)))
 
 
-func _ask() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.02, 0.024, 0.55))
-	_text(size * Vector2(0.5, 0.46), "不打了？", 40, PALE, HORIZONTAL_ALIGNMENT_CENTER)
-	_text(size * Vector2(0.5, 0.46) + Vector2(0, 52 * _k), view.ask, 24, DIM, HORIZONTAL_ALIGNMENT_CENTER)
+## 量力气：三根柱子，推得越快越高
+func _gauge() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.02, 0.024, 0.72))
+	var hits: PackedFloat64Array = view.gauge[0]
+	var mid: Vector2 = size * Vector2(0.5, 0.5)
+	_text(mid + Vector2(0, -250 * _k), "先量一下你的力气", 44, PALE, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(mid + Vector2(0, -194 * _k), "按住左键，鼠标往后拉，再像开球那样往前猛推一下。推 %d 下" % view.gauge[2], 26, PALE, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(mid + Vector2(0, -156 * _k), "每个人的鼠标快慢不一样，量完，你最猛的一推正好是满力开球", 21, DIM, HORIZONTAL_ALIGNMENT_CENTER)
+	var top: float = 30000.0
+	for h: float in hits:
+		top = maxf(top, h)
+	top = maxf(top, view.gauge[1])
+	for k: int in int(view.gauge[2]):
+		var v: float = hits[k] if k < hits.size() else (float(view.gauge[1]) if k == hits.size() else 0.0)
+		var at: Vector2 = mid + Vector2((k - 1) * 110.0 - 32.0, 180.0) * _k
+		draw_rect(Rect2(at - Vector2(0, 260 * _k), Vector2(64, 260) * _k), Color(1, 1, 1, 0.06))
+		var h: float = 260.0 * _k * clampf(v / top, 0.0, 1.0)
+		draw_rect(Rect2(at - Vector2(0, h), Vector2(64 * _k, h)), WARM if k < hits.size() else Color(WARM, 0.55))
+	_text(mid + Vector2(0, 250 * _k), "Esc 先跳过", 21, DIM, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _all_keys() -> void:
-	var line: float = 33 * _k
-	var h: float = KEYS.size() * line + 40 * _k
-	var at: Vector2 = Vector2(size.x - 796 * _k, size.y - h - 176 * _k)        # 靠右：不挡开球线，也不挡瞄准线
-	draw_rect(Rect2(at, Vector2(760 * _k, h)), Color(0.04, 0.041, 0.046, 0.84))
-	for k: int in KEYS.size():
-		var y: float = at.y + 42 * _k + k * line
-		_text(Vector2(at.x + 24 * _k, y), KEYS[k][0], 21, WARM)
-		_text(Vector2(at.x + 200 * _k, y), KEYS[k][1], 21, PALE)
+	var how: Array = Menu.HOW
+	var line: float = 40 * _k
+	var h: float = how.size() * line + 34 * _k
+	var at: Vector2 = Vector2(size.x - 716 * _k, size.y - h - 176 * _k)        # 靠右：不挡开球线，也不挡瞄准线
+	draw_rect(Rect2(at, Vector2(676 * _k, h)), Color(0.04, 0.041, 0.046, 0.84))
+	for k: int in how.size():
+		var y: float = at.y + 44 * _k + k * line
+		_text(Vector2(at.x + 26 * _k, y), how[k][0], 22, WARM)
+		_text(Vector2(at.x + 150 * _k, y), how[k][1], 22, PALE)

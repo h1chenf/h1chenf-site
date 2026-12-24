@@ -393,8 +393,8 @@ func _find_table(i: int) -> void:
 		if d <= EPS and d > -0.02:             # 已经贴着了：往里去就是现在，往外走再被拉回来就等它掉头
 			if vn < -EPS:
 				t = 0.0
-			elif an < 0.0 and vn >= 0.0:
-				t = -vn / an
+			elif an < 0.0 and vn >= 0.0 and d > -1e-7:
+				t = -vn / an                   # 从中袋口里斜着出来的球（球心在边线后头）不算贴着，走下面老老实实求根
 		if t == INF:
 			for r: float in _quad(an, vn, d, best):
 				if vn + 2.0 * an * r < 0.0:
