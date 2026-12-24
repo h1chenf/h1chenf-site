@@ -24,6 +24,7 @@ Tripo 的密钥只从环境变量 `TRIPO_API_KEY` 读，不要贴进聊天，也
 | `blender/diaojiao/` | 开场的寄居巷、村子、村民、崖边路、崖脚 | `game/art/` |
 | `blender/ruomohe/` | 濡墨鹤：建模、绑骨、动作、笔锋化 | `game/oil/art/crane/` |
 | `blender/foes/` | 伏闩、负笼、悬帷、缄伞、倾担、滞渡 | `game/oil/art/foes/` |
+| `blender/boss_hidden/` | 隐藏 BOSS「满壳的自己」：照三视图搭的整个人、49 块能拆下来的壳、三块碎壳，见它的 `README.md` | 还没进游戏 |
 | `blender/oil/`、`godot/oil_live/` | 残亭这几屏的油画画面 | `game/oil/art/painted/` |
 | `godot/feel_game/` | 打击手感：量刀刃和敌人身子、合成临时打击声、逐格看画面；敌人分级怎么接也写在这里 | `game/feel/` |
 | `tripo/` | Tripo 命令行 | |
