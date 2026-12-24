@@ -51,9 +51,9 @@ def half(a, m):
     return (b / np.maximum(n, 1)[..., None]).astype(np.float32), n
 
 
-def fill(a, hole, ok=None, guide=None, weight=.5, span=None, r=3, levels=4, seed=0, first=None):
+def fill(a, hole, ok=None, guide=None, weight=.5, span=None, r=3, levels=4, seed=0, first=None, steps=260):
     """a [H,W,3]；hole：要补的地方；ok：能当样子的地方（默认是不用补的地方）；guide [H,W] 或 [H,W,几路]：大样；weight：听大样几成（一个数，或者每路一个数）；
-    span：找样子最多往上下几行（一个数，或者每行一个数）；first：一开始先垫什么颜色。"""
+    span：找样子最多往上下几行（一个数，或者每行一个数）；first：一开始先垫什么颜色；steps：化缝算几遍，窄的缝少算几遍也够。"""
     a = np.asarray(a, np.float32)
     hole = hole.astype(bool)
     ok = ~hole if ok is None else ok & ~hole
@@ -106,7 +106,7 @@ def fill(a, hole, ok=None, guide=None, weight=.5, span=None, r=3, levels=4, seed
             lib.match(P(T), ct.c_long(w), ct.c_long(h), C, r, P(wc), P(need), P(good), P(s), P(N), P(D), 4, fresh and it == 0, seed + it * 17 + lv)
             vote(.5 if it < 2 and lv else .12)
         out = T[..., :3].copy()
-    return melt(a, out, hole, N)
+    return melt(a, out, hole, N, steps=steps)
 
 
 def melt(a, v, hole, N, keep=.004, steps=260):

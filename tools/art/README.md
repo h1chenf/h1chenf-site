@@ -28,6 +28,7 @@ Tripo 的密钥只从环境变量 `TRIPO_API_KEY` 读，不要贴进聊天，也
 | `godot/feel_game/` | 打击手感：量刀刃和敌人身子、合成临时打击声、逐格看画面；敌人分级怎么接也写在这里 | `game/feel/` |
 | `blender/needle_lake/` | 地底针尖黑湖：倒扎白针、黑湖、两岸旧城那一屏，照图搭、出图、出湖面要的几张贴图 | 还没进游戏 |
 | `underground/`、`godot/underground/` | 地底连着的四间：空壳静海、针尖栈道、蜡根石阶、蜡根桥。直接按游戏里的面数搭，光算到每个点上，能在 Godot 里从头走到尾 | 还没进游戏 |
+| `cutout/` | 停着的一屏场地：把用户那张图从近到远拆成一层层立起来，光就是图上的。裁缝戏台用的是这个，在 `godot/underground/` 里走着看 | 还没进游戏 |
 | `blender/arena_lite/`、`godot/arena_lite/` | 把做细的 BOSS 场地减面、烘成贴图，变成游戏里跑得动的轻量版；试看工程和着色器 | 还没进游戏 |
 | `tripo/` | Tripo 命令行 | |
 | `blender/protagonist/v4/` | 主角现行模型和骨架（`rig_hero.py` 从模型绑骨、配刀） | `game/hero/` |

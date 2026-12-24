@@ -3,6 +3,7 @@ extends Node3D
 ## 光已经算在每个点上，场景里没有灯。
 
 const WATER_LAYER := 1 << 1            ## 水面单独一层，水底下的镜头不看它
+const HERO_LAYER := 1 << 2            ## 人也单独一层：磨光的台面只照人，别的倒影是图上画好的
 const HAZE := 16            ## 雾里最多同时亮几盏灯，和 shader/common.gdshaderinc 里的 haze 一样
 
 @export_range(0.2, 1.0) var mirror_scale := 0.6            ## 倒影画多细：1 = 和屏幕一样
@@ -229,7 +230,7 @@ func _water(dir: String, d: Dictionary) -> void:
 	mats["水"] = lake
 	n.material_override = lake
 	add_child(n)
-	if not d.get("mirror", false):
+	if not d.get("mirror", false):            # true：什么都照；"人"：只照人
 		return
 	_mirror = SubViewport.new()
 	_mirror.name = "倒影"
@@ -239,6 +240,9 @@ func _water(dir: String, d: Dictionary) -> void:
 	_below.projection = Camera3D.PROJECTION_FRUSTUM
 	_below.keep_aspect = Camera3D.KEEP_WIDTH
 	_below.cull_mask = 0xFFFFF & ~WATER_LAYER
+	if d["mirror"] is String:
+		_below.cull_mask = HERO_LAYER
+		_mirror.transparent_bg = true
 	_mirror.add_child(_below)
 	lake.set_shader_parameter("mirror", _mirror.get_texture())
 

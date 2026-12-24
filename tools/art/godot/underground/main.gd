@@ -5,6 +5,7 @@ extends Node3D
 ##   … --shot 图.png [--cam 图] [--go 38.5] [--eye x,y,z,看x,看y,看z,焦距÷宽] [--fine]      出一张图
 ##   … --film 目录 [--from 0 --to 100 --fps 15 --pace 4.4 --open 2.5]      从头走一遍，一帧帧存下来；open：开头那个镜头停几秒
 ##   … --frames 60                                             量每帧多少毫秒
+##   … --still                                                 吊着的东西停住不晃，拿来和图对
 ##   … --bright 4                                              整个提亮四倍，查暗处有没有穿帮；--cut 0 或 1：挡路的崖不剖、全剖
 
 const PACE := 4.4            ## 跑起来每秒几米
@@ -63,6 +64,8 @@ func _arg(key: String, other := "") -> String:
 func _ready() -> void:
 	var began := Time.get_ticks_msec()
 	_build()
+	if _has("--still"):            # 吊着的东西都停住，拿来和图对
+		stage.set_all("sway", 0.0)
 	if _arg("--bright"):
 		stage.set_all("dim", float(_arg("--bright")))
 	if _has("--fine"):
@@ -227,6 +230,7 @@ func _hero() -> void:
 	m.shader = load("res://shader/hero.gdshader")
 	m.set_shader_parameter("tex", Stage.picture("res://stage", "人"))
 	hero.material_override = m
+	hero.layers = 1 | Stage.HERO_LAYER
 	hero.visible = not _has("--nohero")
 	add_child(hero)
 	shade = MeshInstance3D.new()
@@ -285,6 +289,9 @@ func _follow(dir: float) -> void:
 	var up := Vector3.UP
 	var k := 1.0
 	var off := _shift(way)
+	if way.has("shifts"):            # 镜头平着挪、画面往回带的房间：每一步挪多少不一样
+		var x := clampf(went / float(way["step"]), 0.0, eye.size() - 1.001)
+		off.x += lerpf(way["shifts"][int(x)], way["shifts"][int(x) + 1], x - int(x))
 	if opening > 0.0:            # 开场：从图上那个镜头滑过来
 		k = smoothstep(0.0, 1.0, 1.0 - opening / GLIDE)
 		var c: Dictionary = stage.info["cams"]["图"]
@@ -431,6 +438,7 @@ func _film(dir: String) -> void:
 	var to := minf(float(_arg("--to", "999")), _long())
 	var hold := float(_arg("--open", "2.0"))
 	var pace := float(_arg("--pace", str(PACE)))
+	gait = WALK if pace < 2.6 else RUN
 	var lead := int((hold + GLIDE) * fps) if hold > 0.0 else 0
 	var n := lead + int((to - from) / pace * fps) + 1
 	for i in range(int(_arg("--skip", "0")), n, int(_arg("--every", "1"))):
