@@ -10,6 +10,7 @@ extends Node
 
 const ActPack: GDScript = preload("res://act_pack.gd")
 const ArtCache: GDScript = preload("res://art_cache.gd")
+const THROW_STEP: float = 40.0              # 掷出去的刀一格最多飞多远（像素）
 
 class Dummy extends Node2D:
 	var rect: Rect2
@@ -23,14 +24,14 @@ class Dummy extends Node2D:
 	var atk: Array = []                         # 它这会儿正打出来的（和真敌人一个格式）
 	var parried: int = 0
 	var by: CharacterBody2D
-	var log: Array = []                         # 每次挨刀的那一刻：[招式放到第几个 tick, 主角在哪, 自己的框]
+	var log: Array = []                         # 每次挨刀的那一刻：[招式放到第几个 tick, 主角在哪, 自己的框, 掷出去的刀比图里多飞了多少]
 	func hurt_rect() -> Rect2:
 		return rect
 	func is_hittable() -> bool:
 		return hp > 0.0
 	func take_hit(dmg: float, dir: int, _crit: bool) -> void:
 		hits.append([dmg, dir])
-		log.append([by._mv_tick, by.position, rect])
+		log.append([by._mv_tick, by.position, rect, by.skills.fly_off])
 		hp -= dmg
 	func active_attacks() -> Array:
 		return atk
@@ -147,8 +148,10 @@ func _run() -> void:
 		else:
 			await _one(id, a, codes)
 		await _honest(id, a)
-		if a.d["px"].has("fly"):
+		if a.d.has("rope"):
 			await _fly(id, a)
+		if a.d.has("aim"):
+			await _reach(id, a)
 		if (a.d["hits"] as Array).any(func(h: Dictionary) -> bool: return bool(h.get("spare", false))):
 			await _spare(id, a)
 	if only.is_empty() or only.has("通用"):
@@ -292,13 +295,101 @@ func _fly(id: String, a: RefCounted) -> void:
 	await _frames(60)
 
 
+## 步子按敌人远近收放的招（act.json 的 aim）：从贴着身到够得着的最远处，后面几刀都得砍中，而且人停在该停的那一边；
+## 它半路走过来、退开，最后一刀也得砍中；再远就照原样走，一步不多。
+func _reach(id: String, a: RefCounted) -> void:
+	var title: String = str(a.d["title"])
+	var need: int = (a.d["hits"] as Array).size()
+	var w: Dictionary = a.d["aim"][0]
+	var past: bool = w["side"] == "past"
+	var on: Callable = func(t: int) -> float: return float(a.d["adv"][a.frame_at(t)])
+	var from: float = on.call(int(w["from"]) - 1)
+	var to: float = on.call(int(w["to"]))
+	var by: float = on.call(int(w["by"]))
+	var reach: float = from + (to - from) * float(w["max"]) + by - to + (-float(w["keep"]) - 16.0 if past else float(w["keep"]))
+	var full: Array = []
+	var bad: Array = []
+	var stops: Array = []
+	for i: int in range(7):
+		var far: float = lerpf(14.0, reach - 3.0, i / 6.0)
+		await _stage(4000.0, far)
+		p.skills.press(id)
+		var gap: float = INF
+		while p.swinging:
+			if p._mv_tick <= int(w["by"]):
+				gap = p.position.x - _dummy.rect.end.x if past else _dummy.rect.position.x - p.position.x
+			await get_tree().physics_frame
+		stops.append(roundf(gap))
+		var got: Array = p.hit_log.map(func(h: Array) -> int: return h[1])
+		if got.size() == need:
+			full.append(far)
+		if got.size() < need or gap < minf(far, float(w["keep"])) - 12.0 or gap > float(w["keep"]) + 12.0:
+			bad.append("离 %.1f 米：砍中 %s，停在 %.0f 像素" % [far / 34.2857, str(got), gap])
+	_check(bad.is_empty(), "%s：从贴身到 %.1f 米外都砍得到（%d 段全中的最远 %.1f 米），第 %d 个 tick 停在它%s %s 像素" % [title, (reach - 3.0) / 34.2857, need,
+		(full.max() if not full.is_empty() else 0.0) / 34.2857, int(w["by"]), "身后" if past else "跟前", str(stops)] if bad.is_empty() else "%s：%s" % [title, "；".join(bad)])
+	bad.clear()
+	for v: float in [-40.0, 30.0]:              # 它一路走过来（1.2 米每秒）、往后退（0.9 米每秒）
+		await _stage(4000.0, 70.0)
+		p.skills.press(id)
+		while p.swinging:
+			var side: float = signf(_dummy.rect.get_center().x - p.position.x)
+			if absf(_dummy.rect.get_center().x - p.position.x) > 22.0 or v > 0.0:
+				_dummy.px += v * side / 60.0
+			await get_tree().physics_frame
+		var last: int = int(p.hit_log[-1][1]) if not p.hit_log.is_empty() else -1
+		if last < int(a.d["hits"][-1]["t"]) - 3:
+			bad.append("%s时最后一刀没砍中（砍中 %s）" % ["走过来" if v < 0.0 else "往后退", str(p.hit_log.map(func(h: Array) -> int: return h[1]))])
+	_check(bad.is_empty(), "%s：它半路走过来、往后退，最后一刀都砍得中" % title if bad.is_empty() else "%s：%s" % [title, "；".join(bad)])
+	await _stage(4000.0, reach + 25.0)
+	p.skills.press(id)
+	var x0: float = p.position.x
+	while p.swinging and p._mv_tick < int(w["to"]):
+		await get_tree().physics_frame
+	_check(absf(p.position.x - x0 - to) < 6.0 and p.skills.pace == 1.0, "%s：%.1f 米外够不着，照原样走（%.0f 像素）" % [title, (reach + 25.0) / 34.2857, p.position.x - x0])
+	await _watch()
+	if a.d.has("toss"):
+		await _throw(id, a, reach)
+
+
+## 掷出去的刀（act.json 的 toss）：敌人站在哪儿，刀都是一路飞过去、一路飞回手里的，中间不许有一格突然窜出去老远。
+func _throw(id: String, a: RefCounted, reach: float) -> void:
+	var title: String = str(a.d["title"])
+	var w: Dictionary = a.d["toss"]
+	var said: Array = []
+	var bad: Array = []
+	for far: float in [14.0, reach * 0.4, reach - 3.0, reach + 60.0, 700.0, 2600.0]:
+		await _stage(4000.0, far)
+		p.skills.press(id)
+		var was: Vector2 = Vector2.INF
+		var top: float = 0.0
+		var out: float = 0.0
+		var t0: int = -1
+		while p.swinging and p._mv_tick <= int(w["to"]) + 1:
+			await get_tree().physics_frame
+			var t: int = p._mv_tick
+			if t < int(w["from"]) - 1 or t == t0:
+				continue
+			t0 = t
+			var c: Vector2 = (a.pt("hilt", p._mv_frame) + a.pt("tip", p._mv_frame)) * 0.5 + p.skills.fly_off
+			var at: Vector2 = p.position + Vector2(c.x * p._mv_face, c.y)
+			if was != Vector2.INF:
+				top = maxf(top, at.distance_to(was))
+			was = at
+			out = maxf(out, absf(at.x - p.position.x))
+		said.append("离 %.1f 米最快一格 %.0f 像素、最远离人 %.1f 米" % [far / 34.2857, top, out / 34.2857])
+		if top > THROW_STEP:
+			bad.append(said[-1])
+		await _watch()
+	_check(bad.is_empty(), "%s：掷出去的刀飞去飞回都连得上（%s）" % [title, "，".join(said)] if bad.is_empty() else "%s：掷出去的刀半路窜了一大截：%s" % [title, "；".join(bad)])
+
+
 ## 规矩：敌人站得近一点、远一点，每一下掉血的那一刻，刀都要真的在它身上。差一个 tick（1/60 秒）以内算当场。
 func _honest(id: String, a: RefCounted) -> void:
 	var title: String = str(a.d["title"])
 	var pass_by: bool = not (a.d.get("through", []) as Array).is_empty()
 	var said: Array = []
 	var bad: Array = []
-	for far: float in ([34.0, 90.0, 150.0] if a.d["px"].has("fly") else [44.0, 58.0, 72.0] if pass_by else [24.0, 34.0, 46.0]):
+	for far: float in ([34.0, 90.0, 150.0] if a.d.has("rope") else [44.0, 58.0, 72.0] if pass_by else [24.0, 34.0, 46.0]):
 		await _stage(4000.0, far)
 		p.skills.press(id)
 		if a.d.has("guard"):
@@ -342,7 +433,7 @@ func _touch(a: RefCounted, l: Array, t: int, line: bool) -> bool:
 	var q: PackedVector2Array = PackedVector2Array()
 	for k: int in [t - 1, t]:
 		var f: int = a.frame_at(k)
-		var at: Vector2 = l[1] + Vector2(float(a.d["adv"][f]) - float(a.d["adv"][a.frame_at(int(l[0]))]), 0.0)
+		var at: Vector2 = l[1] + (l[3] as Vector2) + Vector2(float(a.d["adv"][f]) - float(a.d["adv"][a.frame_at(int(l[0]))]), 0.0)
 		var c: Variant = a.d["px"]["fly"][f] if a.d["px"].has("fly") else null
 		if c != null:                               # 刀飞在外面：就是那一格图占的地方
 			q.append_array([at + Vector2(-float(c[4]), -float(c[5])), at + Vector2(float(c[2]) - float(c[4]), float(c[3]) - float(c[5]))])

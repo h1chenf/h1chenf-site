@@ -6,7 +6,8 @@ extends Node
 ##   代码里直接放招：player.skills.press("chansi")
 ## 招式跑在 player.gd 原来那条轨道上（_start_move / _step_move / _move_hits），和九招一样能被影穿、挨打打断，收招能走开。
 ## 这里只管那条轨道上没有的：一招多段判定、腾空时挨打的框跟着人、从敌人身子里穿过去、拽线、半空被打断时把人接下来，
-## 还有架刀反击（回针）、刀飞在外面时跟着刀走的判定框（飞梭）、砍中把小怪推开 / 拽过来（精英、BOSS 推不动）。
+## 还有架刀反击（回针）、刀飞在外面时跟着刀走的判定框（飞梭）、砍中把小怪推开 / 拽过来（精英、BOSS 推不动）、
+## 跑过去、滑过去的那一段按敌人的远近收放（追刀、踩水，act.json 的 aim），掷出去的刀自己飞到敌人身上再弹回来（追刀，toss）。
 ## 规矩（12-22 用户定）：刀碰到身上的那一刻就出伤害，敌人当场有反应；不许一刀过去、停下来摆姿势、再出伤害。
 
 const ActPack: GDScript = preload("res://act_pack.gd")
@@ -17,6 +18,7 @@ const BUFFER: float = 0.25                  # 提前按的键记多久（秒）
 const Feel = preload("res://feel/feel.gd")      # 新旧手感的开关（F3）；不写类型，写了引擎会把 Feel.on 当常数
 const PX_PER_M: float = 34.285714
 const HEAVY_HP: float = 10.0                # 血比这厚的（精英、BOSS）推不动
+const ARCH: float = 16.0                    # 掷出去的刀弹回来时往上拱多高（像素）：从头顶上过，不从脸上过
 const PAD: Dictionary = {"手柄Y": JOY_BUTTON_Y, "手柄LB": JOY_BUTTON_LEFT_SHOULDER, "手柄L3": JOY_BUTTON_LEFT_STICK, "手柄R3": JOY_BUTTON_RIGHT_STICK,
 	"手柄上": JOY_BUTTON_DPAD_UP, "手柄下": JOY_BUTTON_DPAD_DOWN, "手柄左": JOY_BUTTON_DPAD_LEFT, "手柄右": JOY_BUTTON_DPAD_RIGHT}
 ## 已经有用处的键，绑上去会一键两用：不许绑
@@ -36,6 +38,17 @@ var _want_t: float = 0.0
 var _seg: int = -1                          # 放到第几段判定
 var _skip: int = -1                         # 从半路接进来的：到第几段为止已经算过了
 var _shoves: Array = []                     # 正在被推开 / 拽过来的敌人：[敌人, 还剩多少像素（带方向）]
+var pace: float = 1.0                       # 这一格动作放快几倍（aim 的 fast，平时是 1）
+var _aim: int = -1                          # 正在收放哪一段路（act.json 的 aim 里第几条）
+var _mark: Variant = null                   # 这一段冲着哪个敌人去的（不写 Node：换房间时它可能已经没了）
+var _aim_k: float = 1.0                     # 这一段的路乘几
+var _short: bool = false                    # 离得近，跳过中间那个来回
+var fly_off: Vector2 = Vector2.ZERO         # 掷出去的刀比图里多飞了多少（像素，朝前、往下为正）
+var _fly_on: bool = false                   # 刀正在外面自己飞（act.json 的 toss）
+var _fly_back: bool = false                 # 打中了，正往回弹
+var _fly_to: Variant = null                 # 冲着谁飞
+var _fly_p: Vector2 = Vector2.ZERO          # 刀的正中在世界里的哪儿
+var _fly_u: float = 0.0                     # 往回弹的路走了几成
 
 
 func _ready() -> void:
@@ -160,6 +173,8 @@ func learn(id: String) -> RefCounted:
 	var hit: Array = []
 	for h: Dictionary in a.d["hits"]:
 		hit.append([int(h["t"]), int(h["t"]) + int(h["n"])])
+		if a.d.has("toss") and h.has("rects") and not h.has("baked"):
+			h["baked"] = (h["rects"] as Array).duplicate(true)      # 烘好的框留一份，飞的时候拿它挪
 	packs[id] = a
 	p.actor.packs[id] = a
 	p.moves[id] = {"hits": a.d["hits"], "chain": -1}
@@ -304,6 +319,164 @@ func through() -> bool:
 	return false
 
 
+## 往前走的路按敌人的远近收放（act.json 的 aim，格式见 bake3.py 开头）。dx = 这一格原来要走多少，gone = 到上一格为止走了多少，返回这一格真走多少。
+## 图里的步子是照一个距离排的：敌人近了还照原样走，就会顶着它原地空跑（追刀），或者滑过头、后面几刀全砍空（踩水）。
+func stride(dx: float, gone: float) -> float:
+	pace = 1.0
+	if not running():
+		return dx
+	var a: RefCounted = packs[p._move]
+	var ws: Array = a.d.get("aim", [])
+	var i: int = 0
+	while i < ws.size() and not _in([ws[i]["from"], ws[i]["to"]]):
+		i += 1
+	if i >= ws.size():
+		_aim = -1
+		return dx
+	var w: Dictionary = ws[i]
+	var s: float = -1.0 if w["side"] == "back" else 1.0       # 往前走，还是倒回来
+	var dir: int = p._mv_face * int(s)
+	var first: bool = i != _aim
+	if first:
+		_aim = i
+		_aim_k = 1.0
+		_short = false
+		_mark = _ahead(dir)
+	if _mark == null or not is_instance_valid(_mark) or not _mark.is_hittable():
+		return dx * _aim_k                                # 前头没人；它半路死了：接着按刚才的走
+	var r: Rect2 = _mark.hurt_rect()
+	var near: float = (r.position.x - p.position.x) if dir > 0 else (p.position.x - r.end.x)
+	var keep: float = float(w["keep"])
+	var need: float = (near + r.size.x + keep if w["side"] == "past" else near - keep) - s * (_at(a, int(w["by"])) - _at(a, int(w["to"])))
+	if first and w.has("skip"):
+		_short = need <= float(w["short"])
+	var left: float = s * (_at(a, int(w["to"])) - gone)       # 这一段图里还剩多少路
+	if _short and p._mv_tick < int(w["skip"][0]):
+		left -= _at(a, int(w["skip"][1]) - 1) - _at(a, int(w["skip"][0]) - 1)
+	if w.has("add"):
+		var most: float = float(w["add"])
+		if first and need - left > most:
+			_mark = null
+			return dx
+		var n: float = float(int(w["to"]) - p._mv_tick)
+		var each: float = most / float(int(w["to"]) - int(w["from"]))
+		return s * maxf(s * dx + clampf((need - left) / n, -each, each), 0.0)
+	var top: float = float(w.get("max", 1.0))
+	if left < 1.0:
+		return dx * _aim_k                                # 快走完了
+	if first and not _short and need > left * top:
+		_mark = null                                      # 太远，放到头也够不着：照原样走
+		return dx
+	_aim_k = clampf(need / left, float(w.get("min", 0.0)), 1.5 if _short else top)
+	if w.has("fast") and not _short:
+		pace = clampf(1.0 / maxf(_aim_k, 0.01), 1.0, float(w["fast"]))
+	return dx * _aim_k
+
+
+## 到第 t 个 tick 为止，图里一共走了多少像素。
+func _at(a: RefCounted, t: int) -> float:
+	return float(a.d["adv"][a.frame_at(t)])
+
+
+## 用不着跑那么远：跳过中间整整一个来回（aim 的 skip）。返回这一格该放第几个 tick。
+func skip(t: int) -> int:
+	if not running() or not _short or _aim < 0:
+		return t
+	var w: Dictionary = packs[p._move].d["aim"][_aim]
+	if t < int(w["skip"][0]) or t >= int(w["skip"][1]):
+		return t
+	t = int(w["skip"][1])
+	p._mv_t = float(t) / p.TICK
+	p._mv_adv = _at(packs[p._move], t - 1)
+	return t
+
+
+## 掷出去的刀自己飞（act.json 的 toss）。图里刀是跟着人排的，人一少跑，刀就够不着敌人了。
+## 前头有人：照直飞到它身上，砍中了（或者飞到头了）弹回来，到时候正好落进伸出去接的手里；没人就照图里的路飞。dx = 人这一格往前走多少。
+func fly(dx: float) -> void:
+	if not running() or not packs[p._move].d.has("toss"):
+		return
+	var a: RefCounted = packs[p._move]
+	var w: Dictionary = a.d["toss"]
+	var t: int = p._mv_tick
+	if not _in([w["from"], w["to"]]):
+		if _fly_on:
+			_land()
+		return
+	var face: float = float(p._mv_face)
+	var c: Vector2 = (a.pt("hilt", p._mv_frame) + a.pt("tip", p._mv_frame)) * 0.5
+	var at: Vector2 = p.position + Vector2((dx + c.x) * face, c.y)      # 图里刀的正中在哪
+	if not _fly_on:
+		_fly_on = true
+		_fly_u = 0.0
+		_fly_p = at
+		_fly_to = _ahead(p._mv_face)
+		if _fly_to != null:
+			var r0: Rect2 = _fly_to.hurt_rect()
+			var far: float = (r0.position.x - at.x) if face > 0.0 else (at.x - r0.end.x)
+			if far > float(w["speed"]) * float(_until(int(w["to"]))) * 0.55:
+				_fly_to = null                             # 太远，飞过去就来不及弹回来接了：当前头没人
+		_fly_back = _fly_to == null
+	if not _fly_back and (not is_instance_valid(_fly_to) or not p._swing_hit.is_empty()):
+		_fly_back = true
+	if _fly_back:
+		var part: float = 1.0 / float(maxi(_until(int(w["to"])), 1)) if _fly_to != null else 1.0
+		_fly_p = _fly_p.lerp(at, part)
+		_fly_u += (1.0 - _fly_u) * part
+	else:
+		var r: Rect2 = _fly_to.hurt_rect()
+		var to: Vector2 = Vector2(r.position.x + 6.0 if face > 0.0 else r.end.x - 6.0, p.position.y - clampf(p.position.y - r.get_center().y, 12.0, 46.0))
+		_fly_p = _fly_p.move_toward(to, float(w["speed"]))
+		_fly_back = _fly_p.is_equal_approx(to)
+	fly_off = Vector2((_fly_p.x - at.x) * face, _fly_p.y - at.y - ARCH * 4.0 * _fly_u * (1.0 - _fly_u))
+	a.fly_off = fly_off
+	var b: Sprite2D = p.actor.sprite.get_node_or_null("fly")
+	if b != null:
+		b.position = fly_off.round()
+	for h: Dictionary in a.d["hits"]:                         # 判定框跟着刀挪
+		var k: int = t - int(h["t"])
+		if h.has("rects") and k >= 0 and k < h["rects"].size():
+			var q: Array = h["baked"][k]
+			h["rects"][k] = [q[0] + fly_off.x, q[1] + fly_off.y, q[2] + fly_off.x, q[3] + fly_off.y]
+
+
+## 从这一格放到第 to 个 tick，真要过几格（跳过的不算，放快的按快的算）。
+func _until(to: int) -> int:
+	var t: int = p._mv_tick
+	if _aim < 0:
+		return to - t
+	var w: Dictionary = packs[p._move].d["aim"][_aim]
+	if _short and t < int(w["skip"][0]):
+		return to - t - (int(w["skip"][1]) - int(w["skip"][0]))
+	return to - t if _short else to - int(w["to"]) + ceili(float(int(w["to"]) - t) / pace)
+
+
+func _land() -> void:
+	_fly_on = false
+	_fly_to = null
+	fly_off = Vector2.ZERO
+	if packs.has(p._move):
+		packs[p._move].fly_off = Vector2.ZERO
+
+
+## 往 dir 那边最近的敌人（和自己一样高低的才算；它的身子已经整个在背后的不算）。
+func _ahead(dir: int) -> Node:
+	var me: Rect2 = p.hurt_rect()
+	var best: Node = null
+	var room: float = INF
+	for e: Node in p.get_tree().get_nodes_in_group("enemy"):
+		if not e.has_method("hurt_rect") or not e.is_hittable():
+			continue
+		var r: Rect2 = e.hurt_rect()
+		if r.size.x <= 0.0 or r.end.y < me.position.y or r.position.y > p.position.y:
+			continue
+		var far: float = (r.end.x - p.position.x) if dir > 0 else (p.position.x - r.position.x)
+		if far > 0.0 and far - r.size.x < room:
+			room = far - r.size.x
+			best = e
+	return best
+
+
 ## 砍中把小怪推开 m 米（带方向）：先快后慢，十来个 tick 停住。敌人自己的活动范围照样管着它，推不出去。精英、BOSS 推不动。
 func _shove(e: Node, m: float) -> void:
 	if Feel.on and e.has_method("feel_body"):
@@ -407,6 +580,11 @@ func _catch(e: Node, r: Rect2) -> void:
 ## 一招结束或者被打断（player._end_move 里调）：该转身的转过来；还在半空就从那个高度往下落。
 func ended() -> void:
 	get_tree().call_group("act_fly", "hide")    # 刀还飞在外面就断了：收起来，下一个动作里刀在手上
+	pace = 1.0
+	_aim = -1
+	_mark = null
+	_short = false
+	_land()
 	if not running():
 		return
 	var d: Dictionary = packs[p._move].d
