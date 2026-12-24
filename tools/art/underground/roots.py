@@ -80,7 +80,8 @@ def rope(m, P, wide, count, r, seed, g, n=7, turns=.35, flat=.6, loose=.35, step
         a0 = 2 * np.pi * (i + g.random() * .7) / count; rho = math.sqrt(g.uniform(.12, 1)); a = a0 + turns * 2 * np.pi * e * g.choice([-1, 1], p=[.35, .65]) * g.uniform(.5, 1.3) + loose * 2.2 * noise1(e / 1.6 + i * 9.1, seed + i); q = np.clip(rho + loose * .8 * noise1(e / 1.1 + i * 5.3, seed + 50 + i), .05, 1.12); R = r * (float(np.clip(np.exp(g.normal(0, vary)), .35, 1.9)) if vary else g.uniform(.6, 1.35)) * (1 + .18 * noise1(e / .9 + i, seed + 90 + i)); X = C + side * (np.cos(a) * q * W)[:, None] + up * (np.sin(a) * q * W * flat + lift)[:, None]; w = 1.0
         for d, f in ((tail, e[-1] - e), (head, e)):
             if d: w = w * np.clip((f - d * .55 * g.random()) / (d * g.uniform(.4, 1)), 0, 1) ** .6
-        j = np.nonzero(w > 0)[0] if tail or head else np.arange(len(e)); put(m, X[j], np.broadcast_to(np.maximum(R * w, r * .05), (len(e),))[j], seed + 200 + i, n, tone * g.uniform(.84, 1.10) * (.86 + .14 * np.sin(a).mean()))
+        j = np.nonzero(w > 0)[0] if tail or head else np.arange(len(e)); j = np.arange(max(j[0] - 1, 0), min(j[-1] + 2, len(e)));          # 两头各多带一圈细到头的，不然断口是平的
+        put(m, X[j], np.broadcast_to(np.maximum(R * w, r * .05), (len(e),))[j], seed + 200 + i, n, tone * g.uniform(.84, 1.10) * (.86 + .14 * np.sin(a).mean()))
 
 
 # ---------- 披下来的须子 ----------

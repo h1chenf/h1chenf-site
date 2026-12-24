@@ -38,7 +38,7 @@ def spike(seed, R, h):
 def tall(seed, x, y, R, H, kind, tris, turn=0.0):
     """塔摆好：石座四角立几根小尖塔。"""
     big = tris > 3500; m = tower(seed, R, H, kind, *((104, 96) if big else (60, 48) if tris > 1000 else (30, 24)))
-    if big: [m.put(pinnacle(R * .095, H * (.045 + .02 * (i % 3 == 0))), lambda V, i=i: V + [R * .845 * math.cos(i * math.pi / 4), R * .845 * math.sin(i * math.pi / 4), .172 * H]) for i in range(8)]          # 八角的石座，角在 0、45、90 度……立在两角当中就悬到座子外头去了
+    if big: [m.put(pinnacle(R * .095, H * (.045 + .02 * (i % 3 == 0))), lambda V, i=i: V + [R * .845 * math.cos(i * math.pi / 4), R * .845 * math.sin(i * math.pi / 4), .164 * H]) for i in range(8)]          # 八角的石座，角在 0、45、90 度……立在两角当中就悬到座子外头去了
     V, F, C = m.tris(); V, F, _ = k.slim(V, F, tris, agg=4) if len(F) > tris else (V, F, 0); return k.move((x, y, -.4), 1.0, rz=turn)(V), F, np.ones(len(V))
 
 
@@ -83,10 +83,10 @@ def drape(seed, y, mid, side):
     low = 2.6 + (470 - v - long) * q; top = np.maximum(roof(x, np.full(len(x), float(y))) + 3, low + 6 * q); s = np.linspace(0, 1, 11) ** 1.6; Z = low + s[:, None] * (top - low); X = np.broadcast_to(x, Z.shape); P = np.stack([X / (q * 26), Z / (q * 340), 0 * Z], -1); P2 = np.stack([X / (q * 8), Z / (q * 210), 0 * Z], -1); keep = ss(0, .12, s)[:, None]
     Y = y + 26 * q * fbm(np.c_[x / q / 170, 0 * x + 9, 0 * x], seed + 1, 2) - keep * (fat * .9 + 13 * q * fbm(P, seed + 2, 2) + 4.5 * q * fbm(P2, seed + 3, 2)); V, F, _ = k.grid(np.stack([X, Y, Z], -1)).tris(); V, F, _ = k.slim(V, F, len(F) * 45 // 100, agg=4); return V, F, np.ones(len(V))
 def hang(seed, x, y, r, tip, n=7):
-    """一挂倒悬的石头：三五根并着，长短不一，越往下越细，边上毛糙。"""
+    """一挂倒悬的石头：三五根并着，长短不一，越往下越细，边上毛糙。根上撑开成喇叭口，顺着洞顶化进去，不然顶上一刀平。"""
     g = k.rng(seed); m = M(); z0 = float(roof(np.array(x), np.array(y))) + 2.5
     for i in range(int(g.integers(9, 15))):
-        o = g.normal(0, 1.0, 2) * r * (i > 0) * A(1.25, .7); q = r * (1 if i == 0 else g.uniform(.16, .52)); e = tip if i == 0 else z0 - (z0 - tip) * g.uniform(.40, .97) * math.exp(-.10 * (o[0] / r) ** 2); u = np.linspace(0, 1, 12) ** 1.15; w = q * (1.5 * (1 - u) ** 2.4 + .66 * (1 - u) ** .8) * (1 + .30 * g.normal(0, 1, 12).clip(-1, 1) * (u > .1)); a = np.arange(n + 1) * 2 * np.pi / n; rr = 1 + .30 * np.cos(a * 3 + g.random() * 6) + .18 * g.normal(0, 1, n + 1); rr[-1] = rr[0]; V = np.stack([x + o[0] + w[:, None] * rr * np.cos(a), y + o[1] + w[:, None] * rr * np.sin(a), np.repeat((z0 - (z0 - e) * u)[:, None], n + 1, 1)], -1); d = .75 * q * np.stack([fbm(V / (q * A(.9, .9, 2.5)), seed + i, 3), fbm(V / (q * A(.9, .9, 2.5)) + 5, seed + i, 3)], -1) * (1 - .6 * u[:, None, None]); V[..., :2] += d; V[:, -1] = V[:, 0]; m.put(k.grid(V[::-1]))
+        o = g.normal(0, 1.0, 2) * r * (i > 0) * A(1.25, .7); q = r * (1 if i == 0 else g.uniform(.16, .52)); e = tip if i == 0 else z0 - (z0 - tip) * g.uniform(.40, .97) * math.exp(-.10 * (o[0] / r) ** 2); up = float(roof(np.array(x + o[0]), np.array(y + o[1]))) + 2.5; u = np.linspace(0, 1, 12) ** 1.15; w = q * (1.5 * (1 - u) ** 2.4 + .66 * (1 - u) ** .8) * (1 + .30 * g.normal(0, 1, 12).clip(-1, 1) * (u > .1)) + 1.7 * q * np.exp(-(up - e) * u / (1.1 * q)); a = np.arange(n + 1) * 2 * np.pi / n; rr = 1 + .30 * np.cos(a * 3 + g.random() * 6) + .18 * g.normal(0, 1, n + 1); rr[-1] = rr[0]; V = np.stack([x + o[0] + w[:, None] * rr * np.cos(a), y + o[1] + w[:, None] * rr * np.sin(a), np.repeat((up - (up - e) * u)[:, None], n + 1, 1)], -1); d = .75 * q * np.stack([fbm(V / (q * A(.9, .9, 2.5)), seed + i, 3), fbm(V / (q * A(.9, .9, 2.5)) + 5, seed + i, 3)], -1) * (1 - .6 * u[:, None, None]); V[..., :2] += d; V[:, -1] = V[:, 0]; m.put(k.grid(V[::-1]))
     return m
 
 
