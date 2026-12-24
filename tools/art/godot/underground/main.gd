@@ -61,31 +61,7 @@ func _arg(key: String, other := "") -> String:
 
 func _ready() -> void:
 	var began := Time.get_ticks_msec()
-	stage = Stage.new()
-	add_child(stage)
-	room = next[0] if next else _arg("--room", _first())
-	room = ROOMS[int(room) - 1] if room.is_valid_int() else room
-	stage.open("res://stage", room)
-	cam = Camera3D.new()
-	add_child(cam)
-	cam.near = 0.25
-	cam.far = 600.0
-	cam.projection = Camera3D.PROJECTION_FRUSTUM
-	cam.keep_aspect = Camera3D.KEEP_WIDTH
-	var w := WorldEnvironment.new()
-	w.environment = Environment.new()
-	w.environment.background_mode = Environment.BG_COLOR
-	var v: Array = stage.info.get("void", [0, 0, 0])
-	w.environment.background_color = Color(v[0], v[1], v[2]).linear_to_srgb()
-	w.environment.tonemap_mode = Environment.TONE_MAPPER_LINEAR
-	world = w.environment
-	add_child(w)
-	if stage.info.has("way"):
-		way = stage.info["way"]
-		foot = way["foot"].map(_v)
-		eye = way["eye"].map(_v)
-		look = way["look"].map(_v)
-		_hero()
+	_build()
 	if _arg("--bright"):
 		stage.set_all("dim", float(_arg("--bright")))
 	if _has("--fine"):
@@ -152,6 +128,35 @@ func _ready() -> void:
 		print("每帧中位 %.1f 毫秒，最长 %.1f 毫秒" % [ms[n / 2], ms[n - 1]])
 	if not _free():
 		get_tree().quit()
+
+
+## 把一间搭起来：场景、镜头、底色、路、人
+func _build() -> void:
+	stage = Stage.new()
+	add_child(stage)
+	room = next[0] if next else _arg("--room", _first())
+	room = ROOMS[int(room) - 1] if room.is_valid_int() else room
+	stage.open("res://stage", room)
+	cam = Camera3D.new()
+	add_child(cam)
+	cam.near = 0.25
+	cam.far = 600.0
+	cam.projection = Camera3D.PROJECTION_FRUSTUM
+	cam.keep_aspect = Camera3D.KEEP_WIDTH
+	var w := WorldEnvironment.new()
+	w.environment = Environment.new()
+	w.environment.background_mode = Environment.BG_COLOR
+	var v: Array = stage.info.get("void", [0, 0, 0])
+	w.environment.background_color = Color(v[0], v[1], v[2]).linear_to_srgb()
+	w.environment.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	world = w.environment
+	add_child(w)
+	if stage.info.has("way"):
+		way = stage.info["way"]
+		foot = way["foot"].map(_v)
+		eye = way["eye"].map(_v)
+		look = way["look"].map(_v)
+		_hero()
 
 
 func _v(a: Array) -> Vector3:

@@ -246,7 +246,7 @@ def spill():
         for d in g.permutation([-1.5, -.5, .6, 1.6])[:int(g.integers(2, 4))]: a = side + .45 * d * r_; b = side + d * r_ * g.uniform(.8, 1.5); t = h * g.uniform(.38, .92); L.append([(*(lip(n, a) + o * .030), lo + .01, 1.0 * r_), (*(lip(n, (a * 2 + b) / 3) + o * .022), lo + .30 * t, .62 * r_), (*(lip(n, (a + 2 * b) / 3) + o * .014), lo + .68 * t, .40 * r_), (*(lip(n, b) + o * .008), lo + t, .010)])
     def bead(n, side, r_, far):          # 没淌到底，梢头收尖
         e, o, up = lip(n, side), out(n, side), z[n]; h = up - z[n - 1]; L.append([(*lip(n, side, .06), up, 1.2 * r_), (*(e - o * .01), up - .012, 1.2 * r_), (*(e + o * .008), up - .4 * far * h, .8 * r_), (*(e + o * .01), up - far * h, .006)]); B.append((*lip(n, side + g.normal(0, 2) * r_, .06), up, g.uniform(4, 10) * r_, 2.2 * r_, .018, g.normal(0, .1), edge(n)))
-    for f, n, u, r_ in ((flow, 1, 410, .055), (heap, 1, 496, .034), (heap, 1, 606, .044), (heap, 1, 150, .040), (heap, 2, 330, .050), (heap, 2, 440, .048), (heap, 2, 572, .042), (heap, 2, 622, .046), (heap, 2, 214, .034)): f(n, spot(n, u), r_)
+    for f, n, u, r_ in ((flow, 1, 410, .055), (heap, 1, 496, .034), (heap, 1, 150, .040), (heap, 2, 330, .050), (heap, 2, 440, .048), (heap, 2, 572, .042), (heap, 2, 622, .046), (heap, 2, 214, .034)): f(n, spot(n, u), r_)
     for _ in range(7): n = int(g.choice([1, 1, 2])); hw = float(p.half(S[n][0])); bead(n, g.uniform(-hw, hw), g.uniform(.010, .022), g.uniform(.2, .75) ** 1.3)
     for b in list(B[:7]):          # 脚前那几滩是一层叠一层的
         for _ in range(4): t = g.uniform(0, 6.3); B.append((b[0] + .55 * b[3] * math.cos(t), b[1] + .55 * b[4] * math.sin(t), b[2] + .7 * b[5], b[3] * g.uniform(.25, .5), b[4] * g.uniform(.3, .6), b[5] * .8, g.normal(0, .3), b[7]))
