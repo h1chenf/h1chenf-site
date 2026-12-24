@@ -74,6 +74,8 @@ void vertex() {
 
 void fragment() {
 	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 shone = max(lit.rgb, vec3(0.0)); // 开了去锯齿，一个像素只蹭到三角面一个角的时候，点上的数会往外推过头，冒出绿的、紫的小点：绿总在红和蓝当中，别处来的都不要
+	shone.g = clamp(shone.g, min(shone.r, shone.b), max(shone.r, shone.b));
 	if (eye.y < water && world.y < water) {
 		discard;
 	}
@@ -118,7 +120,7 @@ void fragment() {
 	vec3 d = from.xyz / max(k, 0.001);
 	float flat_ = max(dot(n, d) * (1.0 - soft) + soft, 0.18);
 	float bent = max(dot(m, d) * (1.0 - soft) + soft, 0.0);
-	vec3 light = lit.rgb * gain * ((1.0 - k) + k * min(bent / flat_, 2.4));
+	vec3 light = shone * gain * ((1.0 - k) + k * min(bent / flat_, 2.4));
 
 	float edge_ = sort.a - 0.5; // 棱 +，缝 -
 	float tone = mix((0.45 + 1.1 * a.x) * (0.55 + 0.9 * b.x), 1.0, even) * from.a * (1.0 + wear * 1.1 * min(edge_, 0.0) * 1.8);
@@ -143,7 +145,7 @@ void fragment() {
 	float busy = min(dot(mx, mx) + dot(my, my), 1.0); // 一个像素里朝向变得太快：高光摊开、压低，不然一走动满石头闪白点
 	float tight = gloss / (1.0 + 0.6 * gloss * busy);
 	float edge = pow(clamp(1.0 - dot(ms, v), 0.0, 1.0), 5.0) / (1.0 + 5.0 * busy);
-	c += lit.rgb * gain * k * wet * (0.05 + 0.6 * edge) * pow(max(dot(ms, h), 0.0), tight) * (tight * 0.12) * smoothstep(0.2, 0.6, a.x + 0.25);
+	c += shone * gain * k * wet * (0.05 + 0.6 * edge) * pow(max(dot(ms, h), 0.0), tight) * (tight * 0.12) * smoothstep(0.2, 0.6, a.x + 0.25);
 	vec3 hump = sheen_calm > 0.0 ? roll(tex, at, n, wide, 0.37, 3.0) * bump_wide : vec3(0.0); // 巴掌大的起伏，细的都抹掉
 	if (sheen.w > 0.0) {
 		vec3 mq = sheen_calm > 0.0 ? normalize(mix(ms, normalize(n + hump - n * dot(hump, n)), sheen_calm)) : ms;
@@ -166,7 +168,7 @@ void fragment() {
 		}
 		float halo = exp(-o.x * o.x) * top + exp(-o.y * o.y); // 亮线两边化开的一层
 		float patchy = smoothstep(0.50, 0.66, b.x + 0.22 * (a.x - 0.5));
-		c += coat_col * coat * (line * (coat_thin / w) * patchy + coat_halo * halo) * (0.08 * lit.a + dot(lit.rgb, vec3(0.3, 0.5, 0.2)) * gain) * smoothstep(0.05, 0.4, lit.a);
+		c += coat_col * coat * (line * (coat_thin / w) * patchy + coat_halo * halo) * (0.08 * lit.a + dot(shone, vec3(0.3, 0.5, 0.2)) * gain) * smoothstep(0.05, 0.4, lit.a);
 	}
 	if (env > 0.0) { // 湿石头像一面面碎镜子：朝着亮雾的那几面闪一下
 		vec3 g = mix(s * 0.35 + big * 0.65, hump, sheen_calm); // 大一点的面才照得出东西，细纹只留三成，不然碎成一片白点

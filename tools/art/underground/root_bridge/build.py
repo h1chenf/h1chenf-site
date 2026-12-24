@@ -99,9 +99,10 @@ def draw(L, deep, step=.10):
     K = np.array(L, float); w_ = np.r_[1, 1, .5, np.full(K.shape[1] - 3, 40)]; n = max(8, int(np.linalg.norm(np.diff(K[:, :2], axis=0), axis=1).sum() / p.F * Y / step)); K = r.bend(K * w_, n) / w_; R = .5 * K[:, 2] / p.F * Y; y = Y + deep(K, R); return np.c_[(K[:, 0] - p.W / 2) / p.F * y, y, p.CAM[2] - (K[:, 1] - p.HORIZON) / p.F * y], R
 def on(L, step=.10): """贴着桥身外皮摆的一根。第四个数：往镜头这边多抬几米。右头从蜡瀑布前头过去，搭到崖沿上。"""; return draw([(*q, 0.0)[:4] for q in L], lambda K, R: fore(K[:, 0], skin(K[:, 0], K[:, 1])) + .75 * R - K[:, 3], step)
 def fore(u, d): f = ss(1070, 1130, u); return d * (1 - f) + np.minimum(d, -1.15 - .65 * ss(1080, 1190, u)) * f
+UP = lambda L: [(L[0][0] + .4 * (L[0][0] - L[1][0]), -280, *L[0][2:]), *L]          # 再往上接一截：人走到右头，镜头抬得高，看得见它从哪儿下来
 def hang(L, layer, seed, thin=1.0, loose=.12):
     """从高处挂下来、搭到桥面上的一根：上头离中线多远照 layer 走，到了桥面就贴着桥身；桥后头那几层一直伸到桥面后沿里去。thin：比图上量的收细几成；loose：前后错开几米。"""
-    v, d, stick = layer; back = not stick and L[-1][1] > 150 and L[-1][0] < 1030; L = [(a, b, c * thin) for a, b, c in L]; a, b, c = L[-1]; L = L + [(a - 7, max(b + 9, float(np.interp(a - 7, *Q['后'])) + 6), c * .85)] if back else L; low = L[-1][1]; (a, b, c), (a2, b2, _) = L[0], L[1]; L = [(a + .5 * (a - a2), b - 13, c * .8)] + L if b > -100 else L; top = L[0][1]
+    v, d, stick = layer; back = not stick and L[-1][1] > 150 and L[-1][0] < 1030; L = [(a, b, c * thin) for a, b, c in (UP(L) if L[0][1] == -190 else L)]; a, b, c = L[-1]; L = L + [(a - 7, max(b + 9, float(np.interp(a - 7, *Q['后'])) + 6), c * .85)] if back else L; low = L[-1][1]; (a, b, c), (a2, b2, _) = L[0], L[1]; L = [(a + .5 * (a - a2), b - 13, c * .8)] + L if b > -100 else L; top = L[0][1]
     def deep(K, R): w_ = ss(v[-1] - 14, v[-1] + 6, K[:, 1]) * stick; q = np.interp(K[:, 1], v, d) + loose * noise1(K[:, 1] / 55 + 3 * seed, 880 + seed) * ss(v[-1] + 5, v[-1] - 40, K[:, 1]); q = q * (1 - w_) + (skin(K[:, 0], K[:, 1]) + .02) * w_; e = ss(low - 34, low, K[:, 1]) * back; return q * (1 - e) + .88 * e + .30 * ss(top + 16, top, K[:, 1]) * (top > -100)
     return on_shelf(*draw(L, deep, .11))
 def taper(P, long=1.6, tip=.10, right=None):
@@ -156,8 +157,8 @@ def sheet(u, top, low, deep, lean, seed, rows=12, fold=.09):
 def lining(m, g):
     """桥身里头、右边那一大把后头衬着的帘子：灯在它前头，从窗里、根缝里看进去是一片亮的丝，不是一个黑洞。"""
     u = np.arange(84, 1206, 1.5); c, b, e = (np.interp(u, *q) for q in (LANE, Q['前'], Q['底'])); m.put(sheet(u, c + .55 * (b - c), np.maximum(e - 4 + 18 * ss(548, 575, u) * ss(648, 628, u) + 30 * ss(1056, 1068, u) * ss(1116, 1104, u), b + 6), lambda x, v: skin(x, v) + .74, .25 * np.sin(u / 90), 7100))
-    u = np.arange(1070, 1240, 1.6); m.put(sheet(u, np.full(len(u), -190.0), np.interp(u, [1070, 1100, 1180, 1240], [134, 128, 116, 92]), lambda x, v: np.interp(v, *ln.LAYER[5][:2]) + .55 - 1.5 * ss(50, 130, v), -.10, 7110, 22, .16))
-    u = np.arange(50, 104, 1.6); m.put(sheet(u, np.full(len(u), -190.0), np.full(len(u), 108.0), lambda x, v: np.interp(v, *ln.LAYER['L'][:2]) + .75, -.25, 7120, 18, .12))
+    u = np.arange(1070, 1240, 1.6); m.put(sheet(u, np.full(len(u), -280.0), np.interp(u, [1070, 1100, 1180, 1240], [134, 128, 116, 92]), lambda x, v: np.interp(v, *ln.LAYER[5][:2]) + .55 - 1.5 * ss(50, 130, v), -.10, 7110, 22, .16))
+    u = np.arange(50, 104, 1.6); m.put(sheet(u, np.full(len(u), -280.0), np.full(len(u), 108.0), lambda x, v: np.interp(v, *ln.LAYER['L'][:2]) + .75, -.25, 7120, 18, .12))
 
 
 # ---------- 两头竖着上去的两大把 ----------
@@ -173,8 +174,8 @@ def between(A_, B_, f, thin):
 def rights():
     long = [(L, b) for L, b in ln.RIGHT if L[0][1] == -190 and b < 3]; near = lambda A_, B_: abs(A_[2][0] - B_[2][0]) < 14; more = [(between(A_, B_, (.42, .56, .48)[i % 3], .62), b, i) for i, ((A_, b), (B_, c)) in enumerate(zip(long, long[1:])) if b == c and near(A_, B_)]
     return [hang(L, ln.LAYER[b], 20 + i, .82, .12) for i, (L, b) in enumerate(ln.RIGHT)] + [hang(L, ln.LAYER[b], 70 + i, 1.0, .22) for L, b, i in more] + [draw(L, lambda q, R: q[:, 3]) for L in ln.RIM]
-def left(g): return bundle(lefts(), g, ((-20.5, 23.0, -.2), (-11.0, 27.2, 13.0)), 60000, 6000)
-def right(g): return bundle(rights(), g, ((6.6, 21.2, .6), (19.5, 27.8, 13.0)), 130000, 6400)
+def left(g): return bundle(lefts(), g, ((-20.5, 23.0, -.2), (-11.0, 27.2, 16.6)), 70000, 6000)
+def right(g): return bundle(rights(), g, ((6.6, 21.2, .6), (19.5, 27.8, 16.6)), 150000, 6400)
 def threads(m, g):
     """粗根面上贴着的细丝：一根粗的就不是一根光管子。"""
     for i, (P, R) in enumerate(ropes()): r.threads(m, P, R, 4 if len(P) > 60 else 3, 5200 + 10 * i, g, p.CAM)
@@ -183,8 +184,8 @@ RIM_, RIMD = (np.array([[q[0], q[a]] for q in ln.RIM[0]], float).T for a in (1, 
 def hair(m, g):
     """两大把后头的细根：顺着往下披，灯在它们后头。"""
     U = lambda K: np.array([at(u, v, Y + d) for u, v, d in K])
-    r.fan(m, [U(((1050, -190, 3.6), (1046, 0, 3.4), (1034, 60, 3.0), (1010, 112, 2.4), (985, 160, 1.8), (950, 200, 1.4))), U(((1100, -190, 3.3), (1096, 0, 3.0), (1086, 60, 2.7), (1064, 112, 2.1), (1040, 140, 1.5), (1020, 158, 1.1))), U(((1146, -190, 3.1), (1142, 0, 2.8), (1146, 60, 2.4), (1140, 100, 1.8), (1118, 124, 1.3), (1090, 142, .9))), U(((1190, -190, 3.3), (1186, 0, 3.0), (1186, 50, 2.8), (1192, 80, 2.4), (1186, 104, 1.8), (1172, 122, 1.2))), U(((1250, -190, 3.5), (1246, 0, 3.3), (1242, 40, 3.0), (1236, 66, 2.8), (1228, 90, 2.4), (1222, 112, 1.9)))], 70, .026, 3600, g, 5, .9, .5, .20, 54, .95, 1.0, lambda P, R: on_shelf(P, R)[0])
-    r.fan(m, [U(((40, -190, 3.0), (44, 0, 2.8), (52, 60, 2.4), (76, 100, 1.9), (100, 112, 1.5))), U(((100, -190, 3.0), (98, 0, 2.7), (106, 60, 2.2), (128, 100, 1.7), (160, 126, 1.3)))], 24, .026, 3800, g, 5, .9, .5, .20, 50, .95, 1.0)
+    r.fan(m, [U(((1050, -280, 3.6), (1046, 0, 3.4), (1034, 60, 3.0), (1010, 112, 2.4), (985, 160, 1.8), (950, 200, 1.4))), U(((1100, -280, 3.3), (1096, 0, 3.0), (1086, 60, 2.7), (1064, 112, 2.1), (1040, 140, 1.5), (1020, 158, 1.1))), U(((1146, -280, 3.1), (1142, 0, 2.8), (1146, 60, 2.4), (1140, 100, 1.8), (1118, 124, 1.3), (1090, 142, .9))), U(((1190, -280, 3.3), (1186, 0, 3.0), (1186, 50, 2.8), (1192, 80, 2.4), (1186, 104, 1.8), (1172, 122, 1.2))), U(((1250, -280, 3.5), (1246, 0, 3.3), (1242, 40, 3.0), (1236, 66, 2.8), (1228, 90, 2.4), (1222, 112, 1.9)))], 70, .026, 3600, g, 5, .9, .5, .20, 54, .95, 1.0, lambda P, R: on_shelf(P, R)[0])
+    r.fan(m, [U(((40, -280, 3.0), (44, 0, 2.8), (52, 60, 2.4), (76, 100, 1.9), (100, 112, 1.5))), U(((100, -280, 3.0), (98, 0, 2.7), (106, 60, 2.2), (128, 100, 1.7), (160, 126, 1.3)))], 24, .026, 3800, g, 5, .9, .5, .20, 50, .95, 1.0)
     for i in range(26): u = g.uniform(1246, 1330); v = g.uniform(6, 60); a = g.uniform(-26, 6); K = [(u, v, 2.2), (u + a * .4, v + 14, 2.1), (u + a, v + 30, 1.9), (u + a * 1.3 + g.normal(0, 5), min(v + g.uniform(34, 60), float(np.interp(u + a * 1.3, *RIM_)) - 5), 1.7)]; P, _ = on_shelf(r.bend(U(K), 16), np.full(16, .02)); r.put(m, r.wander(P, .05, 3900 + i, .4), g.uniform(.010, .022) * np.linspace(1, .4, 16), 3900 + i, 5, .62)
 
 
