@@ -450,11 +450,19 @@ func _update_lamp_label() -> void:
 func _watch_beaten() -> void:
 	for f: Node in [enemy] + room.foes:
 		if f != null and is_instance_valid(f) and f.is_dead() and _keeps_dead(f):
-			Save.beat(str(f.foe_name))
+			Save.beat(_save_name(f))
 
 
 func _keeps_dead(f: Node) -> bool:
-	return f.get("foe_name") != null and Feel.tier_of(str(f.foe_name)) in ["精英", "BOSS"]
+	return _save_name(f) != "" and Feel.tier_of(_save_name(f)) in ["精英", "BOSS"]
+
+
+## 存档里记它用的名字：六只洇影有 foe_name，鹤和以后的 BOSS 有 save_name。都没有（落壁影）就是不记。
+func _save_name(f: Node) -> String:
+	for k: String in ["save_name", "foe_name"]:
+		if f.get(k) != null:
+			return str(f.get(k))
+	return ""
 
 
 ## 按 0：一段一段换着试，转一圈回到本来那一段。只管手感，不写进存档。
@@ -687,7 +695,7 @@ func _enter_room(id: String) -> void:
 		enemy.passive = capture_dir != ""
 		enemy.risen.connect(_on_enemy_risen)
 	for f: Node in [enemy] + room.foes:     # 12-24 打赢过的精英不再出现
-		if f != null and _keeps_dead(f) and Save.is_beaten(str(f.foe_name)):
+		if f != null and _keeps_dead(f) and Save.is_beaten(_save_name(f)):
 			f.leave_beaten()
 	Save.visit(id)
 	for f: Node2D in room.foes:         # 12-17 洇影批量：房间里别的敌人也要 player / fx

@@ -372,6 +372,6 @@ func _elite() -> void:
 	await _go("canting", 4950.0)
 	var alive: Dictionary = {}
 	for f: Node in [main.enemy] + main.room.foes:
-		alive[f.foe_name] = not f.is_dead()
+		alive[main._save_name(f)] = not f.is_dead()
 	_check(not alive["crane"] and not alive["qingdan"] and alive["fushuan"] and alive["zhidu"], "再进残亭：打赢的不在了，小怪和没打过的精英还在")
 	_check(main.enemy.active_attacks().is_empty() and not main.enemy.is_combat() and not main.enemy._parts["head"].is_hittable(), "不在了的鹤不出手，也砍不到")

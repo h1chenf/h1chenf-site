@@ -17,7 +17,7 @@ extends Node2D
 signal risen
 signal defeated
 
-const foe_name: String = "crane"             # 12-24 存档里记它用的名字，和 feel/feel.gd NAMES 一致
+const save_name: String = "crane"            # 12-24 存档里记它用的名字。别叫 foe_name：刀痕、练功房靠有没有 foe_name 认六只洇影
 
 const PX_PER_M: float = 34.285714
 const ANIM_PATH: String = "res://oil/art/crane/crane_anim.json"
