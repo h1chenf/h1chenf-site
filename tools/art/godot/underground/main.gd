@@ -283,6 +283,7 @@ func _follow(dir: float) -> void:
 		l = lerpf(way["lenses"][int(x)], way["lenses"][int(x) + 1], x - int(x))
 	var up := Vector3.UP
 	var k := 1.0
+	var off := _shift(way)
 	if opening > 0.0:            # 开场：从图上那个镜头滑过来
 		k = smoothstep(0.0, 1.0, 1.0 - opening / GLIDE)
 		var c: Dictionary = stage.info["cams"]["图"]
@@ -292,8 +293,9 @@ func _follow(dir: float) -> void:
 		to = q * Vector3.FORWARD
 		up = q * Vector3.UP
 		l = lerpf(c["lens"], l, k)
+		off = _shift(c).lerp(off, k)            # 图上那个镜头画面是往下挪过的，不跟着挪，开场头两秒就会看见画框上头没搭的地方
 	_mood(k)            # 先定雾多厚，摆镜头的时候才挑得对灯边上的雾
-	_stand(at, to, up, l, _shift(way))
+	_stand(at, to, up, l, off)
 	stage.part(at, to, (_on(foot, went) - at).dot(to), k)
 	if way.has("cut"):            # 崖挡在人前头就剖开
 		var x := clampf(went / float(way["step"]), 0.0, eye.size() - 1.001)
