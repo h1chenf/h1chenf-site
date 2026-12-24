@@ -194,8 +194,8 @@ func _stand(at: Vector3, ahead: Vector3, up: Vector3, l: float, shift := Vector2
 ## 用户那张图的镜头
 func _picture(name: String) -> void:
 	var c: Dictionary = stage.info["cams"][name]
-	_stand(_v(c["at"]), _v(c["ahead"]), -_v(c["down"]), c["lens"], _shift(c))
 	_mood(0.0)
+	_stand(_v(c["at"]), _v(c["ahead"]), -_v(c["down"]), c["lens"], _shift(c))
 	stage.set_all("cut", Vector4.ZERO)
 	if hero:
 		_place()
@@ -286,8 +286,8 @@ func _follow(dir: float) -> void:
 		to = q * Vector3.FORWARD
 		up = q * Vector3.UP
 		l = lerpf(c["lens"], l, k)
+	_mood(k)            # 先定雾多厚，摆镜头的时候才挑得对灯边上的雾
 	_stand(at, to, up, l, _shift(way))
-	_mood(k)
 	stage.part(at, to, (_on(foot, went) - at).dot(to), k)
 	if way.has("cut"):            # 崖挡在人前头就剖开
 		var x := clampf(went / float(way["step"]), 0.0, eye.size() - 1.001)

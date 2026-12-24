@@ -39,7 +39,7 @@ uniform float dim = 1.0;
 
 // ---------- 灯边上的雾 ----------
 // 雾里有灯，视线从灯旁边经过的那一段会亮起来：离灯越近越亮，挡在灯前头的东西就成了剪影。灯钉在场景里（stage.gd 的 glow 每帧挑十六盏）
-uniform vec4 haze[16]; // 灯在哪、多亮；负的是冷光
+uniform vec4 haze[16]; // 灯在哪、多亮；负的是冷光；比 -1 还小的是贴着路的一溜薄雾（多浓 = -1 减去它），散不远，只衬人
 uniform vec3 haze_col = vec3(1.0, 0.93, 0.80);
 uniform vec3 haze_cold = vec3(0.80, 0.92, 1.10);
 uniform float haze_on = 0.0;
@@ -54,10 +54,12 @@ vec3 lamps_in_fog(vec3 u, float far, vec3 eye) {
 		}
 		vec3 q = haze[i].xyz - eye;
 		float t = dot(q, u); // 视线上离灯最近的地方在多远
-		float size = w > 0.0 ? 0.35 : 2.2;
+		bool low = w < -1.0;
+		float size = w > 0.0 ? 0.35 : (low ? 1.1 : 2.2);
+		float fade = w > 0.0 ? haze_far : haze_far * (low ? 0.7 : 2.6);
 		float h = sqrt(max(dot(q, q) - t * t, 0.0) + size * size);
-		float a = (atan((far - t) / h) + atan(t / h)) / h * exp(-h / (w > 0.0 ? haze_far : haze_far * 2.6));
-		sum += (w > 0.0 ? haze_col : haze_cold) * abs(w) * max(a, 0.0);
+		float a = (atan((far - t) / h) + atan(t / h)) / h * exp(-h / fade);
+		sum += (w > 0.0 ? haze_col : haze_cold) * (low ? -1.0 - w : abs(w)) * max(a, 0.0);
 	}
 	return sum * haze_on;
 }

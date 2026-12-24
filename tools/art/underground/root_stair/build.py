@@ -218,10 +218,12 @@ VEILS = [(-4.6, 1.15, 40), (.4, .95, 32), (5.4, 1.25, 42), (9.6, .9, 30), (13.6,
 def falls(m, g):
     """最里头崖上淌下来的：一帘帘梳顺了的细根，拐着弯往下挂；左边那一大股拐两道弯，接到石阶边上。"""
     P = r.bend([(-2.0, 35.0, 23), (-1.4, 35.7, 17.4), (-2.8, 36.2, 14.4), (-5.0, 36.0, 11.6), (-4.7, 36.05, 9.8), (-3.6, 36.55, 8.6), (-2.2, 36.85, 8.1), (-.6, 36.95, 7.9)], 100); r.rope(m, P, np.interp(np.linspace(0, 1, 100), [0, .3, .6, .82, 1], [.9, .7, .6, .62, .30]), 34, .072, 1600, g, 5, .02, .5, .30, step=.34, tail=2.4, vary=.2); r.fringe(m, P, A(0, -.8, -.6), 44, 1.7, .052, 1660, g, 5, 1.3, .8, lo=.2, hi=.95, jitter=.08)
+def veils(m, g):
+    """淌下来的一帘帘细根，每帘后头贴着崖藏两三盏灯：光从根缝里、从蜡里透出来，把四周的黑石头照亮一片。"""
     wall = rock.Wall(WALLS['里']['curves']); f = r.face(wall, .02, lambda t, z: bulge('里', t, z)); mid = wall.up(9.0); ok = mid[:, 1] > 30
     for i, (x, wd, n) in enumerate(VEILS):
         t0 = float(wall.s[np.where(ok, np.abs(mid[:, 0] - x), 99).argmin()]); r.combed(m, f, lambda u, c: t0 + wd * ((2 * u - 1) * (.85 + .45 * noise1(c / 3.2 + 3 * i, 1690 + i)) + 1.35 * noise1(c / 4.2 + 5 * i, 1695 + i)), n, lambda: 25.5, lambda: 7.9 - .5 * (i > 2) + 6.0 * g.random() ** 3, .070, 1700 + 50 * i, g, 5, .36, 2.6, 1.3, 0, .35, .4, vary=.42)
-        for z in (9.0, 10.2, 11.6, 13.2, 15.5): glow(f(np.array(t0 + g.normal(0, .35) * wd), np.array(z)) + A(0, -.02, 0), .9, 2.6)
+        for z, s_, far_ in ((9.1 - .3 * (i > 2), 2.2, 5.0), (10.6, 1.8, 4.6), (12.4, 1.1, 4.0), (14.8, .7, 3.0)): glow(f(np.array(t0 + g.normal(0, .30) * wd), np.array(z)) + A(0, -.20, 0), s_, far_)
 BOX = A(-5.5, 3.7, -.12), A(1.1, 8.6, 1.5)          # 脚前这几级，蜡化成一片；再往上只有一滩滩薄的
 def ground_(X, Y):
     """脚下多高、在路上第几米。出了石阶两边就是地面。"""
@@ -270,7 +272,7 @@ def exit_(m, g):
     G = GATE; b = A(*G['mid'], G['z'])
     for e in (-1,): r.rope(m, r.bend([b + A(*(G['T'] * e * 1.5 + G['N'] * .5), q) for q in (-.3, 1.2, 2.6)] + [b + A(*(G['T'] * e * .8 + G['N'] * .55), 4.2), b + A(*(G['T'] * e * 1.4 + G['N'] * .5), 7.5)], 60), .28, 9, .07, 2300 + e, g, 7, .10, .6, .5)
     for i, (x, q) in enumerate(((-1.25, .75), (-1.02, .30), (-.80, .50), (1.30, .55), (1.12, .22))): r.icicle(m, b + A(*(G['T'] * x + G['N'] * .42), 3.25 - .30 * x * x), q, .030 + .02 * q, 2340 + i, 6)
-    glow(b + A(*(G['N'] * -1.6), 1.4), 3.0, 6.0); glow(b + A(*(G['N'] * .9 + G['T'] * 1.2), 2.2), .30, 2.5); glow(b + A(*(G['N'] * .7 - G['T'] * 1.3), 1.2), .8, 2.5)
+    glow(b + A(*(G['N'] * -1.6), 1.5), 6.0, 7.0); glow(b + A(*(G['N'] * .9 + G['T'] * 1.2), 2.2), .30, 2.5); glow(b + A(*(G['N'] * .7 - G['T'] * 1.3), 1.2), .8, 2.5)
 
 
 def lit(n, V, F, C):
@@ -281,7 +283,7 @@ def soil_(V):
     global SOIL
     from scipy.spatial import cKDTree
     SOIL = cKDTree(V[:, :2]), V[:, 2]
-ROOTS = [('根_左', giants), ('根_大', big), ('根_柱', pile_roots), ('根_栏', rails), ('根_右', side_roots), ('根_里', falls), ('根_薄', thin), ('根_门', exit_), ('根_滩', None)]
+ROOTS = [('根_左', giants), ('根_大', big), ('根_柱', pile_roots), ('根_栏', rails), ('根_右', side_roots), ('根_里', falls), ('根_帘', veils), ('根_薄', thin), ('根_门', exit_), ('根_滩', None)]
 def roots_(a):
     n, f = a; GLOW.clear(); HOT.clear()
     if f is None: return n, spill(), [], []

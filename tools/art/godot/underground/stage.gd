@@ -122,12 +122,9 @@ func air(f: Dictionary) -> void:
 var walk := 0.0            ## 0 是开头那张图，1 是跟着人走
 func glow(eye: Vector3, ahead: Vector3) -> void:
 	var pick := []
-	var extra: Array = info.get("haze_walk", []) if walk > 0.0 else []
-	for q: Array in info.get("haze", []) + extra:
-		var d := Vector3(q[0], q[1], q[2]) - eye
-		var near := absf(q[3]) * smoothstep(-9.0, -2.0, d.dot(ahead)) / (1.0 + d.length_squared() * 0.004)
-		if near > 0.0:
-			pick.append([near, Vector4(q[0], q[1], q[2], q[3])])
+	_near(pick, info.get("haze", []), eye, ahead, 1.0, 0.004, false)
+	if walk > 0.0:
+		_near(pick, info.get("haze_walk", []), eye, ahead, walk, 0.02, true) # 路边垫的那排薄雾只挑人跟前的几处
 	if pick.is_empty():
 		return
 	pick.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
@@ -135,10 +132,20 @@ func glow(eye: Vector3, ahead: Vector3) -> void:
 	var o := PackedVector4Array()
 	o.resize(HAZE)
 	for i in mini(HAZE, pick.size()):
-		o[i] = pick[i][1]
-		o[i].w *= smoothstep(-9.0, -2.0, (Vector3(o[i].x, o[i].y, o[i].z) - eye).dot(ahead)) * (smoothstep(1.0, 1.5, pick[i][0] / last) if last > 0.0 else 1.0)
+		var at: Vector3 = pick[i][1]
+		var w: float = pick[i][2] * (smoothstep(1.0, 1.5, pick[i][0] / last) if last > 0.0 else 1.0)
+		o[i] = Vector4(at.x, at.y, at.z, -1.0 - absf(w) if pick[i][3] else w) # 比 -1 还小的，着色器认作贴着路的薄雾
 	set_all("haze", o)
 	set_all("haze_on", 1.0)
+
+
+func _near(pick: Array, lamps: Array, eye: Vector3, ahead: Vector3, full: float, fade: float, low: bool) -> void:
+	for q: Array in lamps:
+		var at := Vector3(q[0], q[1], q[2])
+		var d := at - eye
+		var w: float = q[3] * full * smoothstep(-9.0, -2.0, d.dot(ahead))
+		if absf(w) > 0.0:
+			pick.append([absf(w) / (1.0 + d.length_squared() * fade), at, w, low])
 
 
 func set_all(key: String, v: Variant) -> void:
