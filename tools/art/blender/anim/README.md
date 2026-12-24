@@ -9,7 +9,7 @@
 |---|---|---|
 | 关键姿势 + 停帧（侧面平面里摆） | `planar_pose.py`、`moves_hero.py`、`moves_blade.py`、`moves_blade_anim.py` → `bake_hero.py`、`bake_blade.py` | 跳、架刀、受击、开场翻窗，惊鸿等六招 |
 | 连续运动（每个 tick 一张，身子一直在动） | `flow.py`、`flow_jjj.py`、`flow_moves.py` → `bake_flow.py`；短片 `flow_clip.py`、`flow_show.py` | 断水、逆鳞、折竹、回风、裂碑 |
-| 三维身子（能转身、腾空、脚拧地，两手去够刀） | `body3.py`、`skills3.py`、`skills4.py` → `acts_lib.py` + `bake3.py` | 缠丝、翻鹞、穿针、一闪、飞梭、剪烛、回针 |
+| 三维身子（能转身、腾空、脚拧地，两手去够刀） | `body3.py`、`skills3.py`、`skills4.py`、`skills_solo.py` → `acts_lib.py` + `bake3.py` | 缠丝、翻鹞、穿针、一闪、飞梭、剪烛、回针、摇烛 |
 
 ## 加一招技能
 
@@ -27,6 +27,81 @@ $bin bake3.py --out ../../../../game/acts --retune 招名     # 只改伤害、�
 
 第一次用 `body3.py` 会用 bpy 从 `../protagonist/v4/hero_rigged.blend` 导一份骨架缓存到 `~/.cache/`，之后只要 numpy。
 这个 `.blend` 不进仓库，没有就先跑一遍 `../protagonist/v4/rig_hero.py`（几秒钟）。
+
+## 主角和人形 BOSS 通用的招
+
+一招只编一次，主角、裁缝，以后别的人形角色都能打。招谱按主角的身材写，换谁来打就按谁的腿长、胳膊长换算。
+
+| 文件 | 做什么 |
+|---|---|
+| `score.py` | 通用层：每个角色一个台子（`HeroStage`、`TailorStage`），换算身材、分配主刃副刃、快慢表、够到对方身上该挨的地方 |
+| `force.py` | 发力：脚蹬地、胯先走、腰拧开、肩送出去、手和刀最后甩，自动加在每一下上；`power=0` 关掉 |
+| `skills5.py` | 五套招谱（蹴烛、走针、伏线、盘扣、挑灯）和每个角色的快慢表 `TIMING` |
+| `reacts.py` | 挨打的人怎么反应，只给看动作用，不进游戏 |
+| `score_view.py`、`score_film.py` | 灰模逐格图和自检；灰模短片 |
+
+```bash
+python score_view.py cuzhu hero 看.png --r 0,60,2     # 逐格看，--check 只打印自检
+python score_film.py cuzhu tailor 出片.mp4            # 原速两遍、1/3 慢放一遍
+```
+
+裁缝的引擎在 `../boss_tailor/`（分支 `claude/project-thread-mm1if1`），跑她之前设好 `TAILOR_ENGINE`（那个目录）和 `TAILOR_DATA`（她的骨架缓存）。
+
+**接一个新的人形角色**：照 `TailorStage` 写一个台子（腿长、胳膊长、胯高、站架、主刃副刃在它的引擎里叫什么），加进 `skills5.py` 的 `STAGES`，每招填一行 `TIMING`。
+BOSS 的快慢：头一下出手前至少半秒，同一组里和主角一样快，两组之间至少 33 tick；憋住的时候人还在慢慢往下沉，不是停住。
+
+**摆蓄力和打中**：两张要拉开。蓄的时候胯往后坐、往下沉，上身拧到反方向，刀拖在最后；打中的时候后腿蹬直，胯和肩都送到前面。
+`force.py` 只管先后顺序和多出来的那点甩劲，两张摆得太近，它救不回来。
+
+## 主角单人的招：抽选
+
+一次编一批灰模给制作人挑，挑中的才往下做，没挑中的删掉。主角一个人打，不配挨打的人：挨打的反应只在投技、抓取这类两个人贴在一起演的招里才编。
+
+| 文件 | 做什么 |
+|---|---|
+| `skills_solo.py` | 招谱：挑中的（摇烛，已经进游戏）和正在给他挑的（追刀、踩水，还是灰模）。每套一句话的说明在 `SAY`，短片里另外要画的东西在 `DRESS` |
+| `score_check.py` | 穿帮清单：脚滑、够不着、刀穿身、身子入地、膝盖翻面、全身不动的格子，一套几秒钟。五套通用的也能查 |
+| `solo_film.py` | 灰模短片：原速两遍，再 1/3 慢放一遍；右下角一排点，打中一下亮一个 |
+| `film_actor.py`、`film_kit.py` | 短片里的人和陪衬（线、水花）；画面、写字、出片。`spray` 画脚底溅的水点，只为了让人看出他在滑，不是定下来的特效 |
+
+```bash
+python score_check.py yaozhu                          # 先查穿帮，不写招名就全查
+python score_view.py yaozhu hero 看.png --r 0,60,2    # 再逐格看
+python solo_film.py yaozhu 出片.mp4 --no 3            # --no 是写在名字前面的号
+python solo_film.py yaozhu 看.png --sheet 0,96,4      # 照短片的样子出逐格小图
+```
+
+挑中了要进游戏：`acts_lib.py` 登记一条，`src` 写 `"score:skills_solo"`，后面和别的技能一样烘（见上面“加一招技能”）；`game/feel/分级表.json` 的“招式”里写上每一下算轻刀还是重刀，再跑一遍 `python bake_loco.py --out ../../../../game/loco --table`，收招接走、跑、闪避才顺。
+
+编这类招用得上的几样（`s` 是台子，写法见 `score.py`）：
+
+- `s.stake(t0, t1, 刀柄在哪, 刀朝哪)`：刀钉在地里不动，人攥着刀柄绕着它走。
+- `s.drag(t0, t1)`：刀尖一路擦着地拖。
+- `s.m.toss(t0, t1, [(格, (x, y, z)), …])`：刀脱手自己转着飞，再接回手里，写的是刀重心走的路；转多快照 `th` 写的来。右手这时候空着，要另外写（`rw=0` 加 `hand_free`）。一招里可以抛几次。
+- `rev=180`：反握，刀从小指那边出来。
+- `s.m.hand_blade("L", …)`：左掌托着刀背；加 `push=True` 是顶在刀环后头往前推。
+- 翻跟头时 `flip` 一路往上加，落地后写 `s.ready(…, flip=360)` 接住，不然人会倒着转回来。
+- 扎下去的那种招，出伤害写在刀还在往里走的那一格，别写在已经扎停的那一格。
+
+## 裁缝自己的招
+
+只有她能打的招，不换算身材，直接用她的尺寸写。现在三招：圆规、开剪、谢幕（灰模，等用户挑）。
+
+| 文件 | 做什么 |
+|---|---|
+| `skills_tailor.py` | 三招的招谱。一路转着打的用 `dance()`：手、刃、腿都按“相对身子正面”写，身子转到哪它们跟到哪 |
+| `tailor_film.py` | 灰模短片：原速两遍，再 1/3 慢放一遍，慢放时右边是两只靴子的近景 |
+
+```bash
+python tailor_film.py yuangui 出片.mp4                  # 圆规；开剪是 kaijian，谢幕是 xiemu
+python tailor_film.py yuangui 出图.png --still 38,56    # 只出这几个 tick
+```
+
+**她的脚踝**：她穿硬筒细高跟，静止时脚背已经快绷直了，小腿和靴子之间只剩十几度能动。
+引擎里的 `boots.py` 管这件事：弯到头就提跟、立到前脚掌、翻到鞋边，不硬贴地。没有这个文件的旧引擎跑不了这三招。
+摆她的腿时别把脚写死成平踩，写“脚想摆成什么样”就行，够不到它自己会收。
+
+**转着圈又抬腿、举刃**：腿写“大腿指哪、膝盖弯多少”（`leg()`），刃写“指哪”（`hand()`），别用先外张再前抬、先定斜面再定角度的旧写法，抬平、举过头顶时会自己拧起来。
 
 ## 图怎么存
 
