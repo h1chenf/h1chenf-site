@@ -16,7 +16,7 @@ MATS = {
     '蜡': dict(shader='solid', tex='纹_蜡', along='纹_根', grain=.05, body=(.62, .578, .492), pale=(.76, .72, .635), tile=.62, wide=2.3, bump=.16, bump_wide=.75, shine=.7, gloss=85.0, soft=.20, even=.15, wear=1.3, limb=.62, gain=.92, self=(1.5, 1.34, 1.04), sheen=SHEEN + (2.0,), coat=2.0),
     '门': dict(shader='solid', tex='纹_砌石', gain=1.0, body=(.05, .05, .052), pale=(.17, .17, .175), tile=1.4, wide=6.0, bump=1.2, bump_wide=.8, shine=.8, gloss=24.0, wear=.8),
 }
-MATS['地'] = dict(MATS['阶'], body=(.030, .031, .0335), pale=(.13, .134, .145), shine=.6, sheen=SHEEN + (.55,))
+MATS['地'] = dict(MATS['阶'], body=(.031, .0322, .035), pale=(.15, .155, .168), tile=2.1, wide=6.5, bump=.62, bump_wide=.42, shine=.62, gloss=26.0, wear=.75, sheen=SHEEN + (.75,))
 MATS['蜡剖'] = dict(MATS['蜡'], cuttable=1.0, cut_deep=20.0)
 MATS['蜡远'] = dict(MATS['蜡'], gain=2.6); MATS['蜡远剖'] = dict(MATS['蜡远'], cuttable=1.0, cut_deep=20.0)          # 图上最里头的那几处比照到的光亮
 WHAT = [('根_柱', '蜡剖'), ('根_右', '蜡远剖'), ('根_里', '蜡远'), ('根', '蜡'), ('柱', '岩剖'), ('崖_右', '岩剖'), ('阶', '阶'), ('地', '地'), ('门', '门'), ('', '岩')]
