@@ -31,6 +31,7 @@ const Feel = preload("res://feel/feel.gd")        # 12-22 新手感：开关（F
 const Strike: GDScript = preload("res://feel/strike.gd")    # 12-22 砍中、架住、挨打的停顿和反馈
 const Blade = preload("res://feel/blade.gd")      # 12-22 刀刃碰到身子的那一格就出伤害
 const HeroLoco: GDScript = preload("res://hero_loco.gd")
+const Clock = preload("res://lab/clock.gd")      # 12-24 练功房慢放、停住时，数格子要跟着游戏走
 
 @export var walk_speed: float = 68.0        # px/s，约 2 米/秒。12-22 起地上走多快写在动作里（同样是 68），这个数只管半空
 @export var run_speed: float = 150.0        # px/s，约 4.4 米/秒。同上，地上跑多快写在动作里（同样是 150）
@@ -330,7 +331,7 @@ func _tap(dir: int) -> void:
 
 
 func _wants_run(a: float) -> bool:
-	var t: int = Engine.get_physics_frames()
+	var t: int = Clock.frames()
 	if _run_off > 0 and t - _run_off > RUN_KEEP:
 		_run_lock = false
 	if a == 0.0:

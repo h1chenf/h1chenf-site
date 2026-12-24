@@ -5,7 +5,7 @@ extends Node2D
 ##   → 12-16 灰盒：塌方前顺台阶下崖，空寨坡入口的残墙上，首遇洇影「落壁影」（luobiying.gd）。
 ## 画面来源见 level.gd / backdrop.gd；这里只管流程、镜头、雨、字、顿帧和死了重来。没有声音。
 ##
-## 操作：A/D 或 ←/→ 走（按住 Ctrl / C 或连点两下方向 = 跑），空格 跳，J 挥刀，K / Shift 影穿，L 架刀，R 重来，F1 开关雨，F2 开关前景。
+## 操作：A/D 或 ←/→ 走（按住 Ctrl / C 或连点两下方向 = 跑），空格 跳，J 挥刀，K / Shift 影穿，L 架刀，R 重来，F1 开关雨，F2 开关前景，Tab 练功房（lab/lab.gd）。
 ## 命令行：godot --path . -- --demo            自动走一遍（到台阶口为止，不进战斗）
 ##         godot --path . -- --capture 目录    自动走一遍并存关键截图（12-17 起最后走进残亭，多存 19–21 三张油画画面）
 ##         godot --path . --fixed-fps 30 -- --oiltest 目录   看残亭过场：从崖脚走进残亭、出几招、走回来，沿途存图（oil/oil_test.gd）
@@ -25,6 +25,8 @@ const SelfTest: GDScript = preload("res://selftest.gd")
 const Palette: GDScript = preload("res://palette.gd")
 
 const Impact: GDScript = preload("res://feel/impact.gd")    # 12-22 新手感：镜头、墨、打击声、手柄震动，F3 / F4
+const Clock = preload("res://lab/clock.gd")          # 12-24 练功房：游戏自己的钟（慢放、停住时跟着慢）
+const Lab: GDScript = preload("res://lab/lab.gd")     # 12-24 练功房和逐帧调试，Tab 开关
 const Rain: GDScript = preload("res://rain_valley.gd")
 const Rooms: GDScript = preload("res://rooms.gd")
 const ArtCache: GDScript = preload("res://art_cache.gd")
@@ -162,6 +164,9 @@ func _ready() -> void:
 	_set_oil_mode(false)            # 12-17：从像素画面 640×360 开始（画布由外框 screen.gd 生）
 	# 主角 v4 不再描一圈冷灰边：离灯远是冷的深墨色，靠近灯才出暖轮廓光（player.gd _update_lamp）
 	_place_camera(true)
+	var lab: Node = Lab.new()       # 12-24 练功房：关着的时候什么都不做
+	lab.main = self
+	add_child(lab)
 	if args.has("--selftest"):
 		var st: Node = SelfTest.new()
 		st.main = self
@@ -284,12 +289,12 @@ func _on_player_died() -> void:
 
 
 func hitstop(t: float) -> void:
-	_stop_until = maxi(_stop_until, Time.get_ticks_msec() + int(t * 1000.0))
+	_stop_until = maxi(_stop_until, Clock.ms() + int(t * 1000.0))
 
 
 func slowmo(scale: float, t: float) -> void:
 	_slow_scale = scale
-	_slow_until = maxi(_slow_until, Time.get_ticks_msec() + int(t * 1000.0))
+	_slow_until = maxi(_slow_until, Clock.ms() + int(t * 1000.0))
 
 
 func shake(a: float) -> void:
@@ -297,7 +302,7 @@ func shake(a: float) -> void:
 
 
 func _update_time_scale() -> void:
-	var now: int = Time.get_ticks_msec()
+	var now: int = Clock.ms()
 	if now < _stop_until:
 		Engine.time_scale = 0.05
 	elif now < _slow_until:
