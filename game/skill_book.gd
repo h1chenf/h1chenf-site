@@ -360,7 +360,7 @@ func stride(dx: float, gone: float) -> float:
 			return dx
 		var n: float = float(int(w["to"]) - p._mv_tick)
 		var each: float = most / float(int(w["to"]) - int(w["from"]))
-		return s * maxf(s * dx + clampf((need - left) / n, -each, each), 0.0)
+		return s * maxf(s * dx + clampf((need - left) / n, -each, each) * _beat(), 0.0)
 	var top: float = float(w.get("max", 1.0))
 	if left < 1.0:
 		return dx * _aim_k                                # 快走完了
@@ -371,6 +371,11 @@ func stride(dx: float, gone: float) -> float:
 	if w.has("fast") and not _short:
 		pace = clampf(1.0 / maxf(_aim_k, 0.01), 1.0, float(w["fast"]))
 	return dx * _aim_k
+
+
+## 这个物理帧游戏里过了几个 tick：平时正好 1，慢镜里不到 1（完美影穿、旧手感的顿帧）。
+func _beat() -> float:
+	return p.get_physics_process_delta_time() * p.TICK
 
 
 ## 到第 t 个 tick 为止，图里一共走了多少像素。
@@ -414,19 +419,19 @@ func fly(dx: float) -> void:
 		if _fly_to != null:
 			var r0: Rect2 = _fly_to.hurt_rect()
 			var far: float = (r0.position.x - at.x) if face > 0.0 else (at.x - r0.end.x)
-			if far > float(w["speed"]) * float(_until(int(w["to"]))) * 0.55:
+			if far > float(w["speed"]) * _until(int(w["to"])) * 0.55:
 				_fly_to = null                             # 太远，飞过去就来不及弹回来接了：当前头没人
 		_fly_back = _fly_to == null
 	if not _fly_back and (not is_instance_valid(_fly_to) or not p._swing_hit.is_empty()):
 		_fly_back = true
 	if _fly_back:
-		var part: float = 1.0 / float(maxi(_until(int(w["to"])), 1)) if _fly_to != null else 1.0
+		var part: float = _beat() / maxf(_until(int(w["to"])), _beat()) if _fly_to != null else 1.0
 		_fly_p = _fly_p.lerp(at, part)
 		_fly_u += (1.0 - _fly_u) * part
 	else:
 		var r: Rect2 = _fly_to.hurt_rect()
 		var to: Vector2 = Vector2(r.position.x + 6.0 if face > 0.0 else r.end.x - 6.0, p.position.y - clampf(p.position.y - r.get_center().y, 12.0, 46.0))
-		_fly_p = _fly_p.move_toward(to, float(w["speed"]))
+		_fly_p = _fly_p.move_toward(to, float(w["speed"]) * _beat())
 		_fly_back = _fly_p.is_equal_approx(to)
 	fly_off = Vector2((_fly_p.x - at.x) * face, _fly_p.y - at.y - ARCH * 4.0 * _fly_u * (1.0 - _fly_u))
 	a.fly_off = fly_off
@@ -440,15 +445,15 @@ func fly(dx: float) -> void:
 			h["rects"][k] = [q[0] + fly_off.x, q[1] + fly_off.y, q[2] + fly_off.x, q[3] + fly_off.y]
 
 
-## 从这一格放到第 to 个 tick，真要过几格（跳过的不算，放快的按快的算）。
-func _until(to: int) -> int:
-	var t: int = p._mv_tick
+## 从现在放到第 to 个 tick，还要过多久（tick；跳过的不算，放快的按快的算）。
+func _until(to: int) -> float:
+	var t: float = maxf(p._mv_t * p.TICK, float(p._mv_tick))
 	if _aim < 0:
-		return to - t
+		return float(to) - t
 	var w: Dictionary = packs[p._move].d["aim"][_aim]
-	if _short and t < int(w["skip"][0]):
-		return to - t - (int(w["skip"][1]) - int(w["skip"][0]))
-	return to - t if _short else to - int(w["to"]) + ceili(float(int(w["to"]) - t) / pace)
+	if _short:
+		return float(to) - t - (float(int(w["skip"][1]) - int(w["skip"][0])) if p._mv_tick < int(w["skip"][0]) else 0.0)
+	return float(to - int(w["to"])) + (float(int(w["to"])) - t) / pace
 
 
 func _land() -> void:

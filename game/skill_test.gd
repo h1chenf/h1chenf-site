@@ -381,6 +381,17 @@ func _throw(id: String, a: RefCounted, reach: float) -> void:
 			bad.append(said[-1])
 		await _watch()
 	_check(bad.is_empty(), "%s：掷出去的刀飞去飞回都连得上（%s）" % [title, "，".join(said)] if bad.is_empty() else "%s：掷出去的刀半路窜了一大截：%s" % [title, "；".join(bad)])
+	var when: Array = []
+	for slow: float in [1.0, 0.25]:             # 慢镜里（完美影穿）刀跟着一起慢：差不多还是那个 tick 打中（切得碎，会晚一两个）
+		await _stage(4000.0, reach * 0.7)
+		p.skills.press(id)
+		main.slowmo(slow, 30.0)
+		while p.swinging and p._mv_tick <= int(w["to"]):
+			await get_tree().physics_frame
+		when.append(int(p.hit_log[0][1]) if not p.hit_log.is_empty() else -1)
+		main.slowmo(1.0, 0.0)
+		await _watch()
+	_check(when[0] > 0 and absi(when[0] - when[1]) <= 2, "%s：平时第 %d 个 tick 打中，四分之一慢镜里第 %d 个" % [title, when[0], when[1]])
 
 
 ## 规矩：敌人站得近一点、远一点，每一下掉血的那一刻，刀都要真的在它身上。差一个 tick（1/60 秒）以内算当场。
