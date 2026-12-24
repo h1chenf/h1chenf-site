@@ -44,7 +44,8 @@ uniform vec4 haze[16]; // 灯在哪、多亮；负的是冷光；比 -1 还小�
 uniform vec3 haze_col = vec3(1.0, 0.93, 0.80);
 uniform vec3 haze_cold = vec3(0.80, 0.92, 1.10);
 uniform float haze_on = 0.0;
-uniform float haze_far = 4.5; // 离灯几米淡到三分之一；冷光是它的两倍半
+uniform float haze_far = 4.5; // 离灯几米淡到三分之一
+uniform float haze_wide = 2.6; // 冷光散得比灯火远几倍
 
 vec3 lamps_in_fog(vec3 u, float far, vec3 eye) {
 	vec3 sum = vec3(0.0);
@@ -58,7 +59,7 @@ vec3 lamps_in_fog(vec3 u, float far, vec3 eye) {
 		float t = dot(q, u); // 视线上离灯最近的地方在多远
 		bool low = w < -0.5; // 淡到零的时候正好是 -1，写成 < -1.0 会被当成一盏很亮的冷光，闪一下
 		float size = w > 0.0 ? 0.35 : (low ? 1.1 : 2.2);
-		float fade = w > 0.0 ? haze_far : haze_far * (low ? 0.7 : 2.6);
+		float fade = w > 0.0 ? haze_far : haze_far * (low ? 0.7 : haze_wide);
 		float h = sqrt(max(dot(q, q) - t * t, 0.0) + size * size);
 		float a = (atan((far - t) / h) + atan(t / h)) / h * exp(-h / fade);
 		if (low) {

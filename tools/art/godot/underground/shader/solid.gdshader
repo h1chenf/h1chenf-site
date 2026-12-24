@@ -12,6 +12,9 @@ uniform float mottle = 0.9; // 透出来的光被细纹打花几成
 uniform vec3 warm = vec3(1.0, 0.86, 0.62); // 点上“暖”的地方往这个颜色偏
 uniform float tile = 3.2; // 细纹一铺几米
 uniform float wide = 13.0; // 大块的深浅一铺几米
+uniform sampler2D broad : filter_linear_mipmap_anisotropic, repeat_enable, hint_default_black; // 大块那一层另用一张图（纹_崖）
+uniform float broad_on = 0.0;
+uniform float vein = 0.55; // 大块那一层上的白筋有多白
 uniform vec4 fibre = vec4(0.0, 1.0, 0.0, 1.0); // 细纹顺着哪个方向拉长、拉长几倍：石壁上一道道竖着的筋
 uniform float bump = 1.0;
 uniform float bump_wide = 0.8;
@@ -86,7 +89,7 @@ void fragment() {
 	vec2 a, b;
 	vec3 at = world - fibre.xyz * (dot(world, fibre.xyz) * (1.0 - 1.0 / fibre.w));
 	vec3 s = dress(tex, at, n, tile, 0.0, a) * bump;
-	vec3 big = dress(tex, at, n, wide, 0.37, b) * bump_wide;
+	vec3 big = (broad_on > 0.5 ? dress(broad, at, n, wide, 0.37, b) : dress(tex, at, n, wide, 0.37, b)) * bump_wide;
 	s += big;
 	vec3 slow = coat_blur > 0.0 ? roll(tex, at, n, wide, 0.37, coat_blur + 1.5) * bump_wide : big; // 高光跟着走的大起伏
 	vec3 fib = vec3(0.0);
@@ -119,7 +122,7 @@ void fragment() {
 
 	float edge_ = sort.a - 0.5; // 棱 +，缝 -
 	float tone = mix((0.45 + 1.1 * a.x) * (0.55 + 0.9 * b.x), 1.0, even) * from.a * (1.0 + wear * 1.1 * min(edge_, 0.0) * 1.8);
-	vec3 base = mix(body * tone, pale * from.a, clamp(a.y * 0.75 + b.y * 0.55 + wear * smoothstep(0.06, 0.34, edge_) * (0.25 + 0.9 * a.x), 0.0, 1.0));
+	vec3 base = mix(body * tone, pale * from.a, clamp(a.y * 0.75 + b.y * vein + wear * smoothstep(0.06, 0.34, edge_) * (0.25 + 0.9 * a.x), 0.0, 1.0));
 	base *= mix(vec3(1.0), warm, sort.b);
 	if (nacre > 0.0) {
 		float hue = 6.283 * (b.x * 2.2 + a.x * 0.5 + 0.7 * dot(m, v));

@@ -19,6 +19,12 @@ uniform vec3 foam = vec3(0.05, 0.058, 0.068); // 岸边那圈白沫
 uniform float needle = 0.0;
 uniform vec3 needle_col = vec3(0.62, 0.64, 0.67);
 uniform vec2 puff_mid = vec2(0.0); // 雾的花最浓的地方，对着针尖
+uniform vec3 mist_col = vec3(0.150, 0.157, 0.168); // 针尖底下那团雾
+uniform float ripple = 1.0; // 满湖细波纹多明显
+uniform float veil = 0.0; // 人走起来的时候湖上那层飘着的薄雾：最浓的地方盖住几成
+uniform vec3 veil_col = vec3(0.050, 0.058, 0.070);
+uniform vec4 posts[6]; // 岸上映在水里的亮东西：x、z、多粗、多高
+uniform vec3 posts_lit[6];
 uniform float rough = 0.055; // 波有多陡
 uniform float glint = 0.36; // 白针的倒影碎得多开
 uniform float slow = 0.02; // 水动得多快
@@ -106,22 +112,39 @@ void fragment() {
 	}
 	vec3 c = deep + seen * f * (use_mirror ? 1.0 : 6.0);
 
-	if (needle > 0.0) { // 那根白针的倒影：波一歪，碎成一点一点的亮
+	if (needle > 0.0) { // 满湖细细的波纹：看得出是水，不是一块黑板
+		vec2 p = world.xz;
+		vec4 w1 = texture(wave, vec2(p.x / 7.0, p.y / 2.6) + t * vec2(0.5, 0.3)), w2 = texture(wave, vec2(p.x / 19.0, p.y / 6.1) - t * vec2(0.2, 0.4)), w3 = texture(wave, vec2(p.x / 47.0, p.y / 13.0) + t * vec2(0.05, 0.1)); // 横着拉长的一道道；远处细波糊成一片，得靠大的那两层
+		float tip = (w1.g - 0.5) * 1.5 + (w2.g - 0.5) * 1.7 + (w3.g - 0.5) * 1.7 + (w3.a - 0.5) * 0.8;
+		c += (low * 0.55 + deep) * ripple * clamp(tip, -0.5, 1.0) * (0.55 + 0.45 * smoothstep(-0.5, 0.6, w2.a * 2.0 - 1.0));
+		// 白针和岸上几处亮东西的倒影：波一歪，碎成一粒一粒的亮
 		float hit = 0.0;
-		for (int i = 0; i < 9; i++) {
-			vec2 o = (vec2(float(i % 3), float(i / 3)) - 1.0) * vec2(0.05, 0.07);
-			vec2 p = world.xz + o;
-			vec4 w = texture(wave, p / 2.6 + t * vec2(0.9, 0.5)) + texture(wave, p.yx / 1.1 - t * vec2(0.4, 0.8));
+		vec3 far_hit = vec3(0.0);
+		for (int i = 0; i < 4; i++) {
+			vec2 o = p + (vec2(float(i % 2), float(i / 2)) - 0.5) * vec2(0.05, 0.08);
+			vec4 w = texture(wave, o / 2.6 + t * vec2(0.9, 0.5)) + texture(wave, o.yx / 0.83 - t * vec2(0.4, 0.8));
 			vec3 m = normalize(vec3((w.rg - 1.0) * glint + (w.ba - 1.0) * glint * 0.5, 1.0).xzy);
 			vec3 e = reflect(v, m);
 			e.y = abs(e.y);
 			vec2 h = normalize(e.xz);
+			float rise = e.y / max(length(e.xz), 0.02);
 			float k = max(-dot(world.xz, h), 0.0);
-			float side = length(world.xz + h * k);
-			float up = k / max(length(e.xz), 0.02) * e.y;
-			hit += smoothstep(0.10, -0.10, side - girth(up)) * step(0.95, up) * step(0.5, k);
+			float up = k * rise;
+			hit += smoothstep(0.08, -0.08, length(world.xz + h * k) - girth(up)) * step(0.95, up) * step(0.5, k);
+			for (int j = 0; j < 6; j++) { // posts：x、z、多粗、多高；亮多少在 posts_lit
+				if (posts[j].z <= 0.0) {
+					break;
+				}
+				vec2 q = world.xz - posts[j].xy;
+				float l = max(-dot(q, h), 0.0);
+				far_hit += posts_lit[j] * smoothstep(0.1, -0.1, length(q + h * l) - posts[j].z) * step(l * rise, posts[j].w) * step(0.1, l);
+			}
 		}
-		c += needle_col * needle * (f * 1.5 + 0.015) * pow(hit / 9.0, 2.2) * 2.6;
+		vec4 s1 = texture(wave, p / 1.9 + t * vec2(0.7, -0.5)), s2 = texture(wave, p.yx / 4.3 + t * vec2(-0.3, 0.6));
+		float spark = smoothstep(0.50, 0.74, 0.5 + (s1.r + s1.a - 1.0) * 0.9 + (s2.g - 0.5) * 0.9); // 只留波尖上的一粒粒
+		float bright = 0.05 + 9.0 * spark * spark;
+		c += needle_col * needle * (f * 1.5 + 0.012) * pow(hit / 4.0, 1.4) * 2.2 * bright;
+		c += far_hit / 4.0 * (f * 1.5 + 0.012) * bright;
 	}
 
 	// 岸边一圈白沫
@@ -142,16 +165,20 @@ void fragment() {
 
 	c += foam * ring_ * 0.5;
 
-	// 针尖底下那一圈贴着水的雾：一团团的，慢慢转
+	// 针尖底下那一团贴着水的雾：一朵朵的，慢慢飘
 	if (needle > 0.0) {
 		vec2 p = world.xz;
-		float a = length(p);
-		float turn = 0.9 * log(a + 1.0) - t * 1.5;
-		mat2 m = mat2(vec2(cos(turn), sin(turn)), vec2(-sin(turn), cos(turn)));
-		vec2 q = m * p;
-		float s = texture(puff, q / 15.0 + puff_mid).r * 0.6 + texture(puff, q.yx / 5.6 + 0.4).r * 0.28 + texture(puff, q / 2.3).r * 0.12;
-		float ring = exp(-pow((a - 2.9) / 3.1, 2.0));
-		c = mix(c, vec3(0.115, 0.121, 0.130), clamp(ring * smoothstep(0.32, 0.85, s) * 0.95, 0.0, 0.8));
+		vec2 q = p + 1.5 * (texture(puff, p / 9.0 + t * 0.15).rg - 0.5);
+		float s = texture(puff, q / 12.0 + puff_mid + t * 0.05).r * 0.62 + texture(puff, q.yx / 5.1 + 0.4 - t * 0.08).r * 0.28 + texture(puff, q / 2.2).r * 0.10;
+		float ring = exp(-pow(length((p - vec2(0.0, 0.4)) / vec2(6.6, 8.8)), 2.4));
+		float thick = clamp(ring * smoothstep(0.26, 0.86, s) * 1.25, 0.0, 0.85);
+		c = mix(c, mist_col * (0.55 + 0.9 * thick), thick * 0.85);
+	}
+	if (veil > 0.0) { // 一块浓、一块淡，横着拉开，慢慢飘
+		vec2 p = world.xz;
+		vec2 q = vec2(p.x / 58.0, p.y / 25.0) + 0.05 * (texture(puff, p / 31.0 + t * 0.1).rg - 0.5) + t * vec2(0.06, 0.02);
+		float s = texture(puff, q).r * 0.62 + texture(puff, q * 2.7 + 0.37 - t * 0.09).r * 0.38;
+		c = mix(c, veil_col * (0.72 + 0.56 * smoothstep(0.30, 0.72, s)), veil * (0.62 + 0.38 * smoothstep(0.28, 0.66, s)));
 	}
 	ALBEDO = finish(airy(c, world, eye) * dim, OUTPUT_IS_SRGB, FRAGCOORD.xy);
 }

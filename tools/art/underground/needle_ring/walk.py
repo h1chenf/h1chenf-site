@@ -9,9 +9,9 @@ from plan import A
 EDGE = 1.04                                   # 石板铺到离中线多远，再往外是路缘和栏杆
 OPEN = (57.6, 66.6)                           # 外侧栏杆在这一段断开，通到平台
 # 烛台：(第几米, 哪边)，1 = 湖这边。位置是从图上一朵朵火苗量的
-CANDLES = [(4.0, 1), (7.0, 1), (9.9, 1), (14.0, -1), (18.0, 1), (23.0, 1), (24.0, -1), (28.7, 1), (32.6, 1), (33.6, -1), (40.6, -1), (41.6, 1), (47.6, -1), (49.7, 1), (52.8, -1), (57.0, -1), (58.4, 1), (66.8, 1), (67.4, -1), (73.4, 1), (81.9, 1), (81.9, -1), (87.9, 1), (87.7, -1), (92.5, 1), (92.8, -1), (97.0, 1), (101.4, -1), (102.4, 1), (108.7, 1), (112.0, -1), (117.0, 1)]
-PIERS = [(20.0, 1), (36.8, 1), (45.4, 1), (62.6, 1), (77.6, 1), (84.8, -1), (95.0, 1), (104.8, 1), (106.0, 1), (97.4, -1), (110.6, 1), (106.4, -1), (114.6, 1)]          # 粗一点的方墩
-PILLARS = [(24.0, .75), (37.0, 1.05), (92.6, -.55), (100.8, -.5), (109.6, -.35), (118.0, -.2)]          # 桥柱：(第几米, 偏湖那边多少)
+CANDLES = [(4.0, 1), (7.0, 1), (9.9, 1), (14.0, -1), (18.0, 1), (23.0, 1), (24.0, -1), (28.7, 1), (32.6, 1), (33.6, -1), (40.6, -1), (41.6, 1), (47.6, -1), (49.7, 1), (52.8, -1), (57.0, -1), (58.4, 1), (66.8, 1), (67.4, -1), (73.4, 1), (81.9, 1), (81.9, -1), (87.9, 1), (87.7, -1), (92.5, 1), (92.8, -1), (97.0, 1), (101.4, -1), (102.4, 1), (108.7, 1), (112.0, -1), (113.2, 1), (117.0, 1)]
+PIERS = [(20.0, 1), (36.8, 1), (45.4, 1), (62.6, 1), (77.6, 1), (84.8, -1), (95.0, 1), (104.8, 1), (106.0, 1), (97.4, -1), (110.6, 1), (106.4, -1), (115.0, 1)]          # 粗一点的方墩
+PILLARS = [(92.6, -.55), (100.8, -.5), (109.6, -.35), (118.0, -.2)]          # 桥柱：(第几米, 偏湖那边多少)
 WAY = lambda V: p.at(V[:, 0], V[:, 1], V[:, 2])          # (走, 偏, 高) → 世界
 FIRES = []
 
@@ -27,9 +27,9 @@ def turn(g, V, F, C, want):
     n = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); b = (n * want).sum(1) < 0; F = F.copy(); F[b] = F[b][:, ::-1]; return F
 
 
-def stone(q, top, g, gap=.012, e=.022, deep=.07):
+def stone(q, top, g, gap=.007, e=.026, deep=.07):
     """一块石板：俯视的轮廓 q（逆时针），四周让出缝，顶面倒边，微微翘一点。返回 M，坐标和 q 一样。"""
-    q = np.asarray(q, float); n = len(q); c = q.mean(0); r = q - c; L = np.linalg.norm(r, axis=1, keepdims=True); a = c + r * (1 - (gap + g.random() * .006) / L); b = c + r * (1 - (gap + e * (1 + g.random((n, 1)) * .8)) / L); t = g.normal(0, .007, 2); up = top + g.normal(0, .005); z = lambda P: up + (P - c) @ t; V = np.vstack([np.c_[b, z(b)], np.c_[a, z(a) - e * .7], np.c_[a, np.full(n, top - deep)]]); i = np.arange(n); j = (i + 1) % n; tone = np.clip(1 + g.normal(0, .13), .66, 1.3); m = M()
+    q = np.asarray(q, float); n = len(q); c = q.mean(0); r = q - c; L = np.linalg.norm(r, axis=1, keepdims=True); a = c + r * (1 - (gap + g.random() * .006) / L); b = c + r * (1 - (gap + e * (1 + g.random((n, 1)) * .8)) / L); t = g.normal(0, .010, 2); up = top + g.normal(0, .006); z = lambda P: up + (P - c) @ t; V = np.vstack([np.c_[b, z(b)], np.c_[a, z(a) - e * .7], np.c_[a, np.full(n, top - deep)]]); i = np.arange(n); j = (i + 1) % n; tone = np.clip(1 + g.normal(0, .17), .58, 1.4); m = M()
     m.add(V, np.vstack([np.stack([i + n, j + n, j, i], 1), np.stack([i + 2 * n, j + 2 * n, j + n, i + n], 1)]), tone); m.T.append(np.stack([np.zeros(n - 2, int), np.arange(1, n - 1), np.arange(2, n)], 1) + 0); return m
 
 
@@ -37,21 +37,21 @@ def stone(q, top, g, gap=.012, e=.022, deep=.07):
 def paving(g, s0, s1):
     """一排排横着铺的石板，每排几块，宽窄不一，缝歪一点。台阶那段每级单独铺，前沿一条长石。"""
     out = M(); lines = []; s = s0
-    def row(a, b, up, n=None, ea=.03, eb=.03):
-        w = np.clip(np.exp(g.normal(0, .30, n or int(g.integers(4, 7)))), .55, 1.8); x = -EDGE + np.r_[0, np.cumsum(w / w.sum())] * 2 * EDGE; x2 = x + np.r_[0, g.normal(0, .035, len(x) - 2), 0]; wob = lambda v, x, e: e * k.noise1(x / .55 + v * 7.3, 41); sa, sb = wob(a, x, ea), wob(b, x2, eb)          # 前后两排共用一条缝，歪得一样，不会咧开
+    def row(a, b, up, n=None, ea=.045, eb=.045):
+        w = np.clip(np.exp(g.normal(0, .34, n or int(g.integers(3, 6)))), .5, 1.9); x = -EDGE + np.r_[0, np.cumsum(w / w.sum())] * 2 * EDGE; x2 = x + np.r_[0, g.normal(0, .035, len(x) - 2), 0]; wob = lambda v, x, e: e * k.noise1(x / .55 + v * 7.3, 41); sa, sb = wob(a, x, ea), wob(b, x2, eb)          # 前后两排共用一条缝，歪得一样，不会咧开
         for i in range(len(x) - 1): q = [(a + sa[i], x[i]), (b + sb[i], x2[i]), (b + sb[i + 1], x2[i + 1]), (a + sa[i + 1], x[i + 1])]; out.put(stone(np.array(q), up, g))
     while s < s1 - .2:
         on = p.STAIR[0] <= s < p.STAIR[1] - .1
         if on:          # 一级：前沿一条，后头铺满
             i = round((s - p.STAIR[0]) / p.TREAD); a = p.STAIR[0] + i * p.TREAD; b = a + p.TREAD; m = (a + b) / 2; base = float(p.ground(m)); up = lambda q: 0
-            c = [a + .02] + list(np.cumsum(np.array([.62, .56, .55]) * (p.TREAD - .36) / 1.73) + a + .02); [row(c[q], c[q + 1], 0.0) for q in range(3)]; row(b - .34, b - .005, .012, 4, .004, .004); s = b
-        else: d = g.uniform(.38, .60); d = d if s + d < s1 - .3 and not (s < p.STAIR[0] < s + d + .3) else (min(s1, p.STAIR[0]) if s < p.STAIR[0] else s1) - s; row(s, s + d, 0.0); s += d
+            row(a + .02, b - .33, 0.0, None, .004, .01); row(b - .33, b - .005, .010, int(g.integers(2, 5)), .01, .006); s = b
+        else: d = g.uniform(.46, .82); d = d if s + d < s1 - .3 and not (s < p.STAIR[0] < s + d + .3) else (min(s1, p.STAIR[0]) if s < p.STAIR[0] else s1) - s; row(s, s + d, 0.0); s += d
     V, F, C = out.tris(); lift = p.tread(np.clip(V[:, 0], 0, p.LONG)); V[:, 2] += lift; return V, F, C
 def bed(s0, s1):
     """石板底下的灰缝；台阶那段连竖着的踢面一起。"""
-    s = np.arange(s0, s1 + .01, .4); m = M().put(sweep([(EDGE + .05, -.035), (-EDGE - .05, -.035)], s)) if s1 <= p.STAIR[0] or s0 >= p.STAIR[1] else M(); n = round((p.STAIR[1] - p.STAIR[0]) / p.TREAD)
+    s = np.arange(s0, s1 + .01, .4); m = M().put(sweep([(EDGE + .05, -.022), (-EDGE - .05, -.022)], s)) if s1 <= p.STAIR[0] or s0 >= p.STAIR[1] else M(); n = round((p.STAIR[1] - p.STAIR[0]) / p.TREAD)
     if s0 < p.STAIR[1] and s1 > p.STAIR[0]:
-        for i in range(n): a = p.STAIR[0] + i * p.TREAD; b = a + p.TREAD; h = p.tread(np.array([a + 1e-3, b - 1e-3])); nx = p.tread(b + 1e-3) if i < n - 1 else 0.0; m.add([(a, EDGE, h[0] - .035), (a, -EDGE, h[0] - .035), (b, -EDGE, h[1] - .035), (b, EDGE, h[1] - .035)], [[0, 1, 2, 3]], .8)
+        for i in range(n): a = p.STAIR[0] + i * p.TREAD; b = a + p.TREAD; h = p.tread(np.array([a + 1e-3, b - 1e-3])); nx = p.tread(b + 1e-3) if i < n - 1 else 0.0; m.add([(a, EDGE, h[0] - .022), (a, -EDGE, h[0] - .022), (b, -EDGE, h[1] - .022), (b, EDGE, h[1] - .022)], [[0, 1, 2, 3]], .8)
     return m
 
 
@@ -108,7 +108,7 @@ def rail(g, side, s0, s1, line=None):
             if w < .25: continue
             broke = g.random()
             if broke > .055: put(block((0, -.088, .725), (w, .088, .85), .022), l + la, np.clip(1.06 + g.normal(0, .07), .85, 1.25))          # 扶手
-            if broke > .11 or broke < .03: V, F = panel(w); out.put(M().add(V + [0, 0, .255], F, np.clip(.92 + g.normal(0, .06), .75, 1.1)), lambda V: np.c_[V[:, 0] + l + la, V[:, 1] + 1.315 * side, V[:, 2]])          # 花板，偶尔缺一格
+            if broke > .11 or broke < .03: V, F = panel(w); out.put(M().add(V + [0, 0, .255], F, np.clip(.80 + g.normal(0, .08), .6, 1.0)), lambda V: np.c_[V[:, 0] + l + la, V[:, 1] + 1.315 * side, V[:, 2]])          # 花板，偶尔缺一格
         if kc == 'b': put(post(g, True), c)
         elif kc == 'p' and c == b[-1][0]: put(post(g), c)
     return out
@@ -119,7 +119,7 @@ def torch(g):
     """石墩、铁冠、半截蜡烛、火苗。返回 {材质: M}，脚在原点。"""
     s = block((-.21, -.21, -.62), (.21, .21, .60), .03); s.put(block((-.26, -.26, .10), (.26, .26, .26), .025)); s.put(block((-.27, -.27, .56), (.27, .27, .68), .03)); s.put(k.lathe([(.16, .68), (.13, .74), (.19, .82), (.20, .85), (0, .85)], 8, .39))
     i = k.lathe([(.205, .86), (.225, .87), (.225, .905), (.205, .915), (.19, .905), (.19, .87)], 12, caps=False)
-    for a in np.arange(6) * math.pi / 3: c, z = math.cos(a), math.sin(a); r = lambda x: (c * x, z * x); i.put(k.lathe([(.016, 0), (.020, .12), (.012, .22), (0, .30)], 4), lambda V, r=r: V + [*r(.21), .88])          # 铁冠六个尖
+    for a in np.arange(5) * 2 * math.pi / 5 + g.random() * .4: c, z = math.cos(a), math.sin(a); t = g.uniform(.34, .50); i.put(k.lathe([(.026, 0), (.030, t * .4), (.019, t * .75), (0, t)], 4), lambda V, c=c, z=z: np.c_[V[:, 0] + c * (.20 + .22 * V[:, 2]), V[:, 1] + z * (.20 + .22 * V[:, 2]), V[:, 2] + .88])          # 五根往外张的爪
     h = g.uniform(.12, .30); w = k.lathe([(.098, .85), (.102, .87), (.078, .90), (.070, .85 + h * .7), (.076, .85 + h), (.055, .862 + h), (0, .85 + h - .012)], 9); w.put(k.lathe([(.024, 0), (.028, .05), (.018, h * .7), (0, h * .75)], 5), lambda V: V + [.066, .02, .87]); f = k.lathe([(0, 0), (.020, .018), (.036, .06), (.036, .10), (.022, .17), (.008, .235), (0, .27)], 7); return dict(石=s, 铁=i, 蜡=w, 火=f), .875 + h
 
 
@@ -171,7 +171,7 @@ def clip(q, poly):
     return q
 def terrace(g):
     """接着石拱门的平台：碎石板地面、前沿的栏杆和檐口。返回 {材质: [(V,F,C)]}。"""
-    P = p.TERRACE; hull = P[[0, 1, 2, 3, 4, 5, 6, 7, 8]] ; out = dict(地=[], 石=[])
+    P = p.TERRACE; hull = P[:-2]; out = dict(地=[], 石=[])
     m = M()
     for q in cells(hull, .74, 5):
         s = p._S[np.argmin(np.hypot(p._C[:, None, 0] - q[:, 0], p._C[:, None, 1] - q[:, 1]).min(1))]; o = p.at(s)[:2]; T = p.along(s); n = A(T[1], -T[0])
@@ -181,7 +181,7 @@ def terrace(g):
     E = P[[1, 2, 3, 4]] ; E = np.vstack([P[0] + (P[1] - P[0]) * .3, E]); r = M()          # 前沿：从拱门左脚绕到桥头
     for i in range(len(E) - 1):
         a, b = E[i], E[i + 1]; L = float(np.linalg.norm(b - a)); T = (b - a) / L; N = A(T[1], -T[0]); f = lambda V, a=a, T=T, N=N: np.c_[a + V[:, :1] * T + V[:, 1:2] * N, V[:, 2] + p.FLOOR]          # 往外是 +y
-        o = 1.315; s = np.unique(np.r_[np.arange(0, L, 1.3), L]); s = np.unique(np.r_[s, s[1:-1] + .03]); pr = np.array(KERB + EAVE[1:]) - [o, 0]; G = np.zeros((len(s), len(pr), 3)); G[..., 0] = s[:, None]; G[..., 1:] = pr; G[::2, :, 1] -= .012; q = k.grid(G); V, F, C = q.tris(); r.add(f(V), F[:, ::-1], C * np.tile(np.r_[.9, 1.22, 1.25, 1.2, np.full(len(pr) - 4, 1.0)], len(s)))
+        o = 1.315; s = np.unique(np.r_[np.arange(0, L, 1.3), L]); s = np.unique(np.r_[s, s[1:-1] + .03]); pr = np.array(KERB + EAVE[1:]) - [o, 0]; G = np.zeros((len(s), len(pr), 3)); G[..., 0] = s[:, None]; G[..., 1:] = pr; G[::2, :, 1] -= .012; q = k.grid(G); V, F, C = q.tris(); r.add(f(V), F, C * np.tile(np.r_[.9, 1.22, 1.25, 1.2, np.full(len(pr) - 4, 1.0)], len(s)))          # 沿边、朝外、朝上是个左手的架子，面不用再翻
         n = max(1, round(L / 1.25)); x = np.linspace(0, L, n + 1)
         for j in range(n + 1):
             if j < n or i == len(E) - 2: r.put(post(g, j == 0 and i > 0), lambda V: f(V + [x[j], 0, 0]))
@@ -193,12 +193,13 @@ def terrace(g):
 
 # ---------- 石拱门 ----------
 def gate(o, T, N, half, spring, crown, thick=1.0, frame=.62, seed=3):
-    """石拱门框：三道线脚顺着烛焰形的拱绕一圈，柱脚有座，拱顶立一朵石头的火苗。o 是门洞正中地面，T 沿墙，N 朝外。"""
-    a = np.linspace(0, math.pi / 2, 9); R = crown - spring; arc = np.stack([half * np.cos(a) ** .92, spring + R * np.sin(a) ** 1.08 + .10 * half * np.exp(-((math.pi / 2 - a) / .16) ** 2)], 1); j = np.linspace(0, spring, 7)[:-1]; right = np.vstack([np.c_[np.full(6, half), j], arc]); L = np.vstack([right, right[:-1][::-1] * [-1, 1]]); d = unit(np.gradient(L, axis=0)); n = np.stack([d[:, 1], -d[:, 0]], -1); n[(len(L) - 1) // 2] = [0, 1]          # 往框外的方向
-    prof = np.array([(0, -thick), (0, .04), (.05, .10), (.13, .10), (.16, .02), (.20, .02), (.23, .17), (.31, .22), (.38, .17), (.41, .06), (.46, .06), (.49, .12), (.56, .12), (frame, .04), (frame + .02, -.5)]); g = k.rng(seed); V = np.zeros((len(L), len(prof), 3)); V[..., [0, 2]] = L[:, None] + n[:, None] * prof[:, :1]; V[..., 1] = prof[:, 1]; V[..., 1] += np.repeat(g.normal(0, .012, (len(L), 1)), len(prof), 1); m = M(); f = lambda V: np.c_[o[:2] + V[:, :1] * T + V[:, 1:2] * N, V[:, 2] + o[2]]
+    """石拱门框：几道细肋顺着圆拱绕一圈，柱脚有座。石头风化了，肋磨得一段粗一段细，偶尔缺一截。o 是门洞正中地面，T 沿墙，N 朝外。"""
+    a = np.linspace(0, math.pi / 2, 15); R = crown - spring; arc = np.stack([half * np.cos(a), spring + R * np.sin(a)], 1); j = np.linspace(0, spring, 19)[:-1]; right = np.vstack([np.c_[np.full(18, half), j], arc]); L = np.vstack([right, right[:-1][::-1] * [-1, 1]]); d = unit(np.gradient(L, axis=0)); n = np.stack([d[:, 1], -d[:, 0]], -1); n[(len(L) - 1) // 2] = [0, 1]          # 往框外的方向
+    prof = np.array([(0, -thick), (0, -.02), (.03, .05), (.09, .08), (.13, .03), (.15, -.04), (.19, -.04), (.21, .08), (.27, .14), (.32, .09), (.34, .0), (.38, .0), (.40, .13), (.47, .20), (.53, .14), (.56, .04), (frame, .0), (frame + .02, -.5)]); g = k.rng(seed); V = np.zeros((len(L), len(prof), 3)); V[..., [0, 2]] = L[:, None] + n[:, None] * prof[:, :1]; V[..., 1] = prof[:, 1]
+    wear = fbm(np.stack([V[..., 0] * 1.1, prof[None, :, 0] * 9 + 0 * V[..., 0], V[..., 2] * 1.1], -1), seed + 5, 3); V[..., 1] += np.where(prof[:, 1] > .01, .055 * wear - .10 * np.clip(wear - .38, 0, 1) * 3, 0); V[..., [0, 2]] += n[:, None] * (.020 * fbm(V / .6, seed + 9, 2))[..., None]; m = M(); f = lambda V: np.c_[o[:2] + V[:, :1] * T + V[:, 1:2] * N, V[:, 2] + o[2]]
     q = k.grid(V); Vq, F, C = q.tris(); m.add(f(Vq), F, 1.08)
-    for s in (-1, 1): c = s * (half + frame / 2); m.put(block((c - .42, -.3, 0), (c + .42, .36, .42), .035), f); m.put(block((c - .38, -.3, spring - .16), (c + .38, .30, spring + .08), .03), f, 1.1)          # 柱脚、柱头
-    m.put(k.lathe([(.10, 0), (.15, .05), (.09, .10), (.19, .24), (.18, .40), (.09, .62), (0, .84)], 8, .39), lambda V: f(V * [1, .8, 1] + [0, .12, crown + frame + .02 + .10 * half])); return m
+    for s in (-1, 1): c = s * (half + frame / 2); m.put(block((c - .40, -.3, 0), (c + .40, .34, .40), .05), f); m.put(block((c - .35, -.3, .38), (c + .35, .27, .62), .04), f, 1.05)          # 柱脚
+    return m
 def tube(o, T, N, half, spring, crown, path, seed, n=17):
     """门里头的洞：拱形的截面顺着 path [(往里, 偏右, 抬高, 放大)...] 往里走，壁是凿出来的，朝里。"""
     a = np.linspace(0, math.pi, n - 4); S = np.vstack([[(half, 0), (half, spring * .5)], np.c_[half * np.cos(a), spring + (crown - spring) * np.sin(a)], [(-half, spring * .5), (-half, 0)]]); Q = np.array(path, float); V = np.zeros((len(Q), len(S), 3)); V[..., 0] = S[:, 0] * Q[:, 3:4] + Q[:, 1:2]; V[..., 1] = -Q[:, :1]; V[..., 2] = S[:, 1] * (.5 + .5 * Q[:, 3:4]) + Q[:, 2:3]; r = unit(np.stack([S[:, 0], np.zeros(len(S)), S[:, 1] - spring * .6], -1)); V += r * (.22 * fbm(V / .9, seed, 3) * np.minimum(1, Q[:, :1] / 1.2))[..., None]; V = np.concatenate([V, V[:, :1]], 1); q = k.grid(V); Vq, F, C = q.tris(); f = lambda V: np.c_[o[:2] + V[:, :1] * T + V[:, 1:2] * N, V[:, 2] + o[2]]; W = f(Vq); c = W[F].mean(1); i = np.arange(len(Q)); mid = f(np.c_[Q[:, 1], -Q[:, 0], Q[:, 2] + spring * .55]); near = np.minimum(np.argmin(np.linalg.norm(c[:, None] - mid[None], axis=2), 1), len(Q) - 3); return W, turn(None, W, F, C, mid[near] - c), C * .9
@@ -222,7 +223,7 @@ def build():
         for a, b in spans(e): o['石'].append(way(edge(g, e, a, b))); o['石'].append(way(rail(g, e, a, b).tris()))
     s = np.arange(OPEN[0], OPEN[1] + .2, .6); q = sweep(np.array(EAVE[1:]) * [-1, 1] * [.9, 1], s).tris(); o['石'].append(way(q))          # 平台底下那段桥底
     for s, e in CANDLES:
-        t, h = torch(g); r = g.random() * 6; [o[n].append(((lambda V: (WAY(np.c_[V[:, 0] * math.cos(r) * (n != '石') + V[:, 0] * (n == '石') - V[:, 1] * math.sin(r) * (n != '石') + s, V[:, 0] * math.sin(r) * (n != '石') + V[:, 1] * (math.cos(r) if n != '石' else 1) + 1.27 * e, V[:, 2]])))(m.arrays()[0] if n != '火' else m.arrays()[0] + [0, 0, h]), m.tris()[1], m.tris()[2])) for n, m in t.items()]; FIRES.append((*p.at(s, 1.27 * e, h + .10), 1.0, 0.0))
+        t, h = torch(g); r = g.random() * 6; [o[n].append(((lambda V: (WAY(np.c_[V[:, 0] * math.cos(r) * (n != '石') + V[:, 0] * (n == '石') - V[:, 1] * math.sin(r) * (n != '石') + s, V[:, 0] * math.sin(r) * (n != '石') + V[:, 1] * (math.cos(r) if n != '石' else 1) + 1.27 * e, V[:, 2]])))(m.arrays()[0] if n != '火' else m.arrays()[0] + [0, 0, h]), m.tris()[1], m.tris()[2])) for n, m in t.items()]; FIRES.append((*p.at(s, 1.27 * e, h + .10), float(g.uniform(.88, 1.15)), 0.0))
     for i, (s, e) in enumerate(PILLARS): o['柱'].append(pillar(g, s, e, 60 + 7 * i).tris())
     t, E = terrace(g); [o[n].extend(v) for n, v in t.items()]
     base = A(*p.ARCH_MID, p.FLOOR); H = p.ARCH; o['门石'].append(gate(base, p.ARCH_T, p.ARCH_N, H['half'], H['spring'], H['crown']).tris()); o['门地'].append(inner_stair(base, p.ARCH_T, p.ARCH_N).tris()); o['门铁'].append(iron_gate(base, p.ARCH_T, p.ARCH_N).tris()); o['门洞'].append(tube(base, p.ARCH_T, p.ARCH_N, H['half'] + .06, H['spring'], H['crown'] + .1, [(-.02, 0, 0, 1), (1.0, 0, 0, 1.0), (2.0, .05, .5, .96), (3.2, .15, 1.2, .90), (4.6, .45, 2.0, .84), (6.0, 1.0, 2.8, .80), (7.4, 1.9, 3.4, .76), (8.6, 3.2, 3.8, .74)], 21))
@@ -230,6 +231,8 @@ def build():
     for x, y, h in [(-41.4, -23.0, .92), (-46.5, -20.2, .92), (-49.0, -19.0, .92), (-45.4, -14.6, .02), (-43.2, -12.2, .02), (-48.9, -19.2, .02), (-44.4, -17.0, .02)]: ground_candle(g, o, A(x, y, p.FLOOR + h))
     f = lambda x, y, z: A(*(p.ARCH_MID + p.ARCH_T * x + p.ARCH_N * y), p.FLOOR + z)
     for x, y, z in [(-1.30, -1.1, .20), (1.42, -1.5, .42), (-1.22, -2.9, 1.2), (1.35, -3.4, 1.6), (-1.0, -5.0, 2.4), (1.5, -5.6, 2.8)]: ground_candle(g, o, f(x, y, z), 1.2, '门蜡')
+    for x, z in [(1, 1.35), (1, 2.45), (1, 3.5), (1, 4.45), (-1, 1.15), (-1, 2.9), (-1, 4.2), (0, p.ARCH['crown'] - .52)]:          # 门框里侧一串小烛，各有一小块托石
+        x = x * (p.ARCH['half'] - .06); o['门石'].append(block((x * 1.10 - .12, -.05, z - .12), (x * 1.10 + .12, .42, z), .03).tris()); V, F, C = o['门石'][-1]; o['门石'][-1] = (np.array([f(*v) for v in V]), F[:, ::-1], C); ground_candle(g, o, f(x * 1.10 if x else 0, .30, z), .62, '门蜡')
     a = A(-60.6, 37.0, p._C[0, 2]); o['石'].append(gate(a, A(0, -1), A(1, 0), 1.75, 3.1, 4.6, frame=.5, seed=9).tris()); o['洞'].append(tube(a, A(0, -1), A(1, 0), 1.8, 3.1, 4.7, [(-.02, 0, 0, 1), (1.5, 0, 0, 1), (3.5, .2, 0, .95), (6, .9, 0, .9)], 33))          # 开头的小门洞
     out = {}
     for n, L in o.items():

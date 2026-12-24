@@ -1,7 +1,8 @@
-"""交图前的四样检查。Python 用 tools/art/.venv/bin/python，房间写中文名（空壳静海、蜡根石阶；别的房间要先像它们那样存下 光.pkl）。
+"""交图前的五样检查。Python 用 tools/art/.venv/bin/python，房间写中文名（要先出过一遍 room.py，存下 光.pkl）。
 
 check.py 缝 房 [米 …]          石头里漏光的细缝：四周都是近处的石头，当中一小块却看到很远
 check.py 点 房 米 x y [x y …]   1920×1080 的画面上这个点打中哪一坨、在哪、朝哪。米写 图，就是用户那张图的镜头
+check.py 反 房 [米 …]          朝里翻了的面：镜头先碰到它的背面，游戏里不画，后头的东西又被它挡着扔掉了，就成了洞
 check.py 人 房 米 [米 …]        人和身后差几格（0–10，docs/08 要 2 格）。每一两米量一次，隔远了会漏掉最差的地方
 check.py 规范 图.png …          docs/08 第 7.4 节能量的几条：极亮占多少、安静的地方占多少、亮处连不连成大块
 """
@@ -11,8 +12,8 @@ from PIL import Image
 from scipy import ndimage as nd
 
 HERE = os.path.dirname(os.path.abspath(__file__)); GODOT = os.path.join(HERE, '..', 'godot', 'underground')
-ROOMS = {'空壳静海': ('SEA_WORK', 'shell_sea'), '蜡根石阶': ('ROOT_WORK', 'root_stair')}
-STONE = '崖滩石洞门塔街阶地柱壁深'          # 名字以这些字开头的是石头
+ROOMS = {'空壳静海': ('SEA_WORK', 'shell_sea'), '蜡根石阶': ('ROOT_WORK', 'root_stair'), '针尖栈道': ('RING_WORK', 'needle_ring'), '蜡根桥': ('BRIDGE_WORK', 'root_bridge')}
+STONE = '崖岸滩石洞门塔街阶地柱壁深'          # 名字以这些字开头的是石头
 
 
 class Room:
@@ -49,6 +50,17 @@ def slits(name, metres):
         for a, u, v, n in sorted(out, reverse=True)[:6]: print(f'{metre:5.1f} 米  ({u}, {v}) 一带，{n} 上漏了 {a} 个点')
 
 
+def flipped(name, metres):
+    s = Room(name); H, W = 360, 640; x, y = np.meshgrid((np.arange(W) + .5) / W * 2 - 1, (1 - (np.arange(H) + .5) / H * 2) * 9 / 16); t = s.V[s.F]; N = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]); bad, all_, where = np.zeros(len(s.names)), np.zeros(len(s.names)), {}
+    for metre in [None, *(metres or np.arange(0, s.long(), 4.0))]:
+        o, d = s.rays(metre, x, y); h = s.scene.run(np.repeat(o[None], len(d), 0).astype('f4'), d.astype('f4'), output=1); i = h['primID'].astype(np.int64); ok = i >= 0; b = np.zeros(len(d), bool); b[ok] = (N[i[ok]] * d[ok]).sum(1) > 0; part = s.O[np.maximum(i, 0)]; bad += np.bincount(part[b], minlength=len(bad)); all_ += np.bincount(part[ok], minlength=len(bad))
+        for j in np.unique(part[b]):
+            m = np.nonzero(b & (part == j))[0]
+            if len(m) > where.get(j, (0,))[0]: where[j] = (len(m), '图' if metre is None else f'{metre:.0f} 米', int(np.median(m % W)) * 3, int(np.median(m // W)) * 3)
+    for j in np.argsort(-bad):
+        if bad[j] > 40: print(f'{s.names[j]}  {100 * bad[j] / all_[j]:.1f}% 是背面，最多的一处在', *where[j][1:])
+
+
 def pick(name, metre, points):
     s = Room(name); p = np.array(points, float).reshape(-1, 2); o, d = s.rays(metre, p[:, 0] / 960 - 1, (1 - p[:, 1] / 540) * 9 / 16)
     for q, e in zip(p, d):
@@ -69,9 +81,9 @@ def hero(name, metres):
     with tempfile.TemporaryDirectory() as tmp:
         [run.wait() for run in (shoot(name, [(f'{tmp}/{m}.png', m) for m in metres]), shoot(name, [(f'{tmp}/{m}n.png', m) for m in metres], '--nohero'))]          # 有人的、没人的同时拍
         for m in metres:
-            a, b = grey(f'{tmp}/{m}.png'), grey(f'{tmp}/{m}n.png'); lab, n = nd.label(nd.binary_closing(nd.binary_opening(np.abs(a - b) > .10), iterations=2)); found = [(q[0].start, i, q) for i, q in enumerate(nd.find_objects(lab), 1) if q[0].stop - q[0].start > 40 and (lab[q] == i).sum() > 500]
+            a, b = grey(f'{tmp}/{m}.png'), grey(f'{tmp}/{m}n.png'); lab, n = nd.label(nd.binary_closing(nd.binary_opening(b - a > .30), iterations=2)); found = [(-int((lab[q] == i).sum()), i, q) for i, q in enumerate(nd.find_objects(lab), 1) if q[0].stop - q[0].start > 40 and (lab[q] == i).sum() > 500 and np.median(a[q][lab[q] == i]) < 1.0]
             if not found: print(m, '没找到人'); continue
-            _, i, q = min(found, key=lambda f: f[0]); man = lab == i; upper = man.copy(); upper[(q[0].start * 2 + q[0].stop) // 3:] = False; ring = nd.binary_dilation(upper, iterations=18) & ~nd.binary_dilation(man, iterations=3)          # 倒影也会被抠出来，取高的那个
+            _, i, q = min(found, key=lambda f: f[2][0].start if name == '空壳静海' else f[0]); man = lab == i; upper = man.copy(); upper[(q[0].start * 2 + q[0].stop) // 3:] = False; ring = nd.binary_dilation(upper, iterations=18) & ~nd.binary_dilation(man, iterations=3)          # 静海的水里有倒影，也会被抠出来，取高的那个；别处取最大的那块
             body = np.median(a[upper]); print(f'{m} 米  人 {body:.2f}  上身后头 {b[ring].mean():.2f}  差 {b[ring].mean() - body:.2f}')          # 人只量上身：连着脚下的影子、水里的倒影一起平均，会把差数压低半格到一格半
 
 
@@ -85,6 +97,7 @@ if __name__ == '__main__':
     if len(sys.argv) < 3: sys.exit(__doc__)
     do, *rest = sys.argv[1:]
     if do == '缝': slits(rest[0], [float(m) for m in rest[1:]])
+    elif do == '反': flipped(rest[0], [float(m) for m in rest[1:]])
     elif do == '点': pick(rest[0], None if rest[1] == '图' else float(rest[1]), rest[2:])
     elif do == '人': hero(rest[0], rest[1:])
     elif do == '规范': rules(rest)

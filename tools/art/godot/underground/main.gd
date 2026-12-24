@@ -202,6 +202,7 @@ func _picture(name: String) -> void:
 	_mood(0.0)
 	_stand(_v(c["at"]), _v(c["ahead"]), -_v(c["down"]), c["lens"], _shift(c))
 	stage.set_all("cut", Vector4.ZERO)
+	stage.set_all("cut_gate", 0.0)
 	if hero:
 		_place()
 		hero.visible = c.get("hero", true) and not _has("--nohero") # 有的图上人正好挡住要看的

@@ -92,6 +92,8 @@ func _value(dir: String, v: Variant) -> Variant:
 		if not _pics.has(v):
 			_pics[v] = picture(dir, v)
 		return _pics[v]
+	if v is Array and not (v as Array).is_empty() and v[0] is Array:            # 一串数：着色器里的数组
+		return PackedVector4Array((v as Array).map(func(q: Array) -> Vector4: return _value(dir, q))) if v[0].size() == 4 else PackedVector3Array((v as Array).map(func(q: Array) -> Vector3: return _value(dir, q)))
 	if v is Array:
 		match (v as Array).size():
 			2: return Vector2(v[0], v[1])
@@ -111,11 +113,11 @@ static func picture(dir: String, name: String) -> Texture2D:
 	return ImageTexture.create_from_image(im)
 
 
-## 换雾：每样材质都要告诉一遍。键见 shader/common.gdshaderinc 的 fog_…、pool…
+## 换雾：每样材质都要告诉一遍。键见 shader/common.gdshaderinc 的 fog_…、pool…、haze_wide
 func air(f: Dictionary) -> void:
 	for m: ShaderMaterial in mats.values():
 		for k: String in f:
-			m.set_shader_parameter(k if k in ["pool", "pool_col", "dim"] else "fog_" + k, _value("", f[k]))
+			m.set_shader_parameter(k if k in ["pool", "pool_col", "dim", "haze_wide"] else "fog_" + k, _value("", f[k]))
 
 
 ## 灯边上的雾：每帧挑离镜头近的十六盏告诉每样材质。快排到末尾的先淡下去，换灯的时候才不会一跳。haze_walk 那几处只在人走起来的时候有

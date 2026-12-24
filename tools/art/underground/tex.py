@@ -33,6 +33,12 @@ def pack(h, size, tone, line, strong=1.0): x, y = slope(h, size); s = np.clip(np
 def rock():
     """黑玄武岩，一铺 3.2 米。竖着的劈面、细裂纹，棱上发白。"""
     a, d = planes(3, 9, .5, (1, 1.9), .8); b, e = planes(7, 26, .5, (1, 1.6), .8); c, _ = planes(9, 70, .6, (1, 1.4), .8); h = .030 * a + .010 * b + .0032 * c + .010 * wave(1, 2.4, 3, 200, (1, 2.2)) + .0018 * wave(2, 1.4, 30, 500); k1, *_ = cells(21, 5, 1.6, (1, 1.7)); k2, *_ = cells(22, 13, 1.4); thin = wave(31, 2, 2, 30); crack = np.maximum(edge(k1, .035), .7 * edge(k2, .05) * ss(.2, 1.1, thin)); h -= .012 * crack; u = bulge(h, 5); v = bulge(h, 18); tone = .50 + .10 * wave(41, 2.2, 2, 60) + .055 * v + .05 * wave(42, 1.2, 40, 500) - .16 * crack; w1, *_ = cells(23, 7, 2.2, (1, 1.5)); w2, *_ = cells(24, 19, 2.0); line = .75 * np.clip(u - .9, 0, 2) * .5 + .8 * edge(w1, .030) ** 2 * ss(.1, 1.2, wave(32, 2, 2, 24)) + .5 * edge(w2, .05) ** 2 * ss(.5, 1.5, wave(33, 2, 2, 24)); return pack(h, 3.2, tone, line)
+def cliff():
+    """大块崖面，一铺 9 米：一片片劈开的斜面，满面断断续续的白筋，连成网；裂缝发黑。给石柱的大面用，隔着几十米也看得见。"""
+    a, d = planes(301, 6, .25, (1, 1.5), .9); b, e = planes(303, 15, .25, (1, 1.4), .9); c, _ = planes(305, 40, .3, (1, 1.3), .9); mid = wave(311, 2.2, 2, 40); h = .085 * a + .034 * b + .011 * c + .030 * wave(307, 2.4, 3, 120, (1, 1.8)) + .0045 * wave(308, 1.5, 40, 500)
+    k1, *_ = cells(321, 5, .30, (1, 1.8)); k2, *_ = cells(322, 12, .30, (1, 1.3)); crack = np.maximum(edge(k1, .030) * ss(-.6, .5, wave(323, 2, 2, 24)), .75 * edge(k2, .040) * ss(.0, 1.0, wave(324, 2, 2, 30))); h -= .040 * crack
+    thin = lambda seed, n, w, warp, tall: edge(cells(seed, n, warp, (1, tall))[0], w) ** 1.3; some = ss(-.4, 1.2, mid); vein = np.maximum.reduce([thin(331, 6, .055, .26, 1.7) * ss(-.9, .5, wave(334, 2, 2, 30)), .80 * thin(332, 13, .085, .26, 1.4) * ss(-.3, .9, wave(335, 2, 2, 40)) * (.30 + .70 * some), .50 * thin(333, 29, .12, .3, 1.2) * ss(.2, 1.2, wave(336, 2, 2, 50)) * some]); u = bulge(h, 7)          # 筋是折线，粗的六七厘米：再细，隔几十米就没了
+    tone = .50 + .13 * wave(341, 2.3, 2, 50) + .05 * bulge(h, 26) + .05 * wave(342, 1.2, 40, 500) - .34 * crack; return pack(h, 9.0, tone, np.clip(vein * (.75 + .25 * wave(343, 1.6, 10, 200)) + .16 * np.clip(u - 1.0, 0, 2), 0, 1), 1.0)
 def masonry():
     """凿平的石头，一铺 2 米。麻点、磨圆的坑、水渍，几道细裂。"""
     g = wave(51, 1.6, 20, 500); pit = np.clip(-wave(52, 1.0, 40, 220) - 1.3, 0, 2); b, _ = planes(53, 16, .8, (1, 1), .5); k, *_ = cells(54, 4, 2.2); k2, *_ = cells(55, 11, 2.0); crack = np.maximum(edge(k, .018) * ss(.0, 1.0, wave(56, 2, 2, 20)), .8 * edge(k2, .035) * ss(.8, 1.6, wave(57, 2, 2, 20))); h = .0035 * b + .0011 * g + .0030 * wave(58, 2.6, 2, 60) - .0045 * pit - .006 * crack; u = bulge(h, 4); tone = .52 + .12 * wave(59, 2.4, 2, 40) + .05 * wave(60, 1.2, 40, 500) - .10 * pit - .25 * crack; line = .5 * np.clip(u - 1.0, 0, 2) * .5 + .35 * ss(1.0, 2.2, wave(61, 1.8, 3, 120)); return pack(h, 2.0, tone, line, 1.3)
@@ -70,6 +76,6 @@ def mist(): h = wave(91, 2.7, 1, 90) + .25 * wave(92, 2.0, 6, 200); return np.cl
 
 if __name__ == '__main__':
     out = sys.argv[1]; os.makedirs(out, exist_ok=True); t = time.time()
-    for n, f in dict(岩=rock, 砌石=masonry, 蜡=wax, 针=marble, 壳=husk, 壳丝=strand, 沫网=net, 根=root, 蜡皱=wrinkle, 水=water, 雾=mist).items():
+    for n, f in dict(岩=rock, 崖=cliff, 砌石=masonry, 蜡=wax, 针=marble, 壳=husk, 壳丝=strand, 沫网=net, 根=root, 蜡皱=wrinkle, 水=water, 雾=mist).items():
         if len(sys.argv) > 2 and n not in sys.argv[2].split(','): continue
         a = (f() * 255 + .5).astype(np.uint8); Image.fromarray(a).save(f'{out}/纹_{n}.png'); print(n, a.shape, round(time.time() - t, 1), 's')
