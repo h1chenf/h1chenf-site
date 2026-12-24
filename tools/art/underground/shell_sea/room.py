@@ -11,7 +11,7 @@ from plan import A
 STAGE = os.environ.get('STAGE', os.path.join(p.HERE, '..', '..', 'godot', 'underground', 'stage')); WARMED = f'{p.WORK}/光.pkl'
 COLD, FIRE = A(.90, .98, 1.11), A(1.08, 1.0, .86)
 FAR = unit(A(.02, 1, .13)); GLOW = pack.turn(FAR).tolist()          # 天边那座城在哪边
-ROCK = dict(shader='solid', tex='纹_岩', gain=3.0, body=(.0100, .0103, .0114), pale=(.040, .041, .044), tile=2.6, wide=7.3, bump=.75, bump_wide=2.4, shine=2.2, gloss=34.0, wear=.7, env=.30, env_dir=GLOW, patch=1.0, calm=.6, quiet=320.0)
+ROCK = dict(shader='solid', tex='纹_岩', gain=3.0, body=(.0100, .0103, .0114), pale=(.040, .041, .044), tile=2.6, wide=7.3, bump=.75, bump_wide=2.4, shine=2.2, gloss=34.0, wear=.7, env=1.4, env_dir=GLOW, sheen_calm=.9, patch=1.0, calm=.6, quiet=320.0)
 MATS = {
     '塔': dict(shader='solid', tex='纹_砌石', body=(.019, .0193, .021), pale=(.105, .105, .110), tile=5.0, wide=19.0, bump=2.2, bump_wide=1.6, shine=3.0, gloss=30.0, wear=1.2, gain=2.0, env=.10, env_dir=GLOW, fibre=(0, 1, 0, 2.6)),
     '远塔': dict(shader='solid', tex='纹_砌石', body=(.024, .0245, .027), pale=(.08, .08, .085), tile=5.0, wide=19.0, bump=2.0, bump_wide=1.4, shine=.3, gloss=18.0, wear=.8, gain=1.6, fibre=(0, 1, 0, 2.6)),
@@ -94,6 +94,9 @@ def mix():
     pack.save(f'{STAGE}/空壳静海', items, about(), size=16.0); print('配好', round(time.time() - t, 1), 's')
 
 
+BANK = [(8.8, 1.0, .008), (9.9, 1.1, .024), (11.0, 1.1, .020), (12.1, 1.0, .010), (42.6, 1.1, .018), (43.8, 1.1, .010), (60.0, 1.1, .009), (61.6, 1.1, .011), (63.2, 1.1, .009), (64.6, 1.1, .008)]          # 走到第几米、多高、多浓：人身后是黑石头的几处，在路和石头当中垫一小团贴地的薄雾
+
+
 def about():
     """材质、水、雾、火苗、镜头、路。"""
     Q = np.load(f'{p.WORK}/灯.npy'); c0 = p.at(p.CITY[0], p.CITY[1], p.CITY[2])
@@ -103,8 +106,9 @@ def about():
         ((c0[0], 344, 78), (12, 150), (.36, .385, .42), .36, (.05, .3), .15), ((c0[0], 343, 70), (34, 150), (.22, .245, .275), .36, (.1, .3), .2), ((c0[0], 300, 3.5), (110, 10), (.24, .262, .29), .50, (1.2, .3)), ((-46, 96, 1.6), (90, 5.0), (.085, .089, .094), .55, (1.3, .3)), ((60, 92, 1.4), (90, 4.6), (.085, .089, .094), .55, (1.3, .3)))]
     haze = [(*np.round(pack.turn(A(x, y - .25, z + .25)), 2).tolist(), round(float(.0030 * q ** 1.5), 4)) for x, y, z, q in Q] + [(*pack.turn(A(x, y, 1.6)).tolist(), -.030) for x, y in ((-22, 52), (4, 58), (30, 50), (52, 60))]          # 火边上的雾；后四处是水面尽头几片冷的亮雾：塔脚和人都衬在它前头
     s = np.arange(1.5, p.LONG, .5); foot = p.way(s); e, v = p.view(s)          # 头一米半在塌塔的影子里，看不清人，从亮处开始
-    return dict(mats=MATS, void=(.010, .012, .015), water=0.0, lake=dict(at=(10, 0, -130), size=(560, 330), mat=lake, mirror=True), flames=[(*pack.turn(q[:3]).tolist(), float(.44 + .36 * q[3])) for q in Q], flame=dict(wide=1.0, glow=.34, tall=.42, plump=1.65, core=(1.0, .98, .93), halo=(1.0, .92, .78)), haze=haze, clouds=puffs,
-                fog=dict(low=(.060, .072, .087), high=(.0125, .0165, .0215), band=(14, 100), far=(165, 170), top=.985, pool=(.020, 1.4, 60.0, 0), pool_col=(.056, .066, .079), glow=(.118, .136, .156), glow_dir=GLOW, glow_wide=.046), fog_walk=dict(pool=(.062, 1.9, 6.0, 0), pool_col=(.064, .076, .091)),
+    bank = [(*pack.turn(p.way(A(m + 1.5))[0] + A(0, 1.5, h)).round(2).tolist(), -w) for m, h, w in BANK]
+    return dict(mats=MATS, void=(.010, .012, .015), water=0.0, lake=dict(at=(10, 0, -130), size=(560, 330), mat=lake, mirror=True), flames=[(*pack.turn(q[:3]).tolist(), float(.44 + .36 * q[3])) for q in Q], flame=dict(wide=1.0, glow=.34, tall=.42, plump=1.65, core=(1.0, .98, .93), halo=(1.0, .92, .78)), haze=haze, haze_walk=bank, clouds=puffs,
+                fog=dict(low=(.060, .072, .087), high=(.0125, .0165, .0215), band=(14, 100), far=(165, 170), top=.985, pool=(.020, 1.4, 60.0, 0), pool_col=(.056, .066, .079), glow=(.118, .136, .156), glow_dir=GLOW, glow_wide=.046), fog_walk=dict(pool=(.062, 1.9, 6.0, 0), pool_col=(.064, .076, .091)), mats_walk={'岩': dict(env=.8)},
                 cams={'图': dict(pack.lens(p.CAM, A(1, 0, 0), A(0, 0, -1), A(0, 1, 0), p.F, (p.W, p.H)), shift=(0, (p.HORIZON - p.H / 2) / p.W))}, way=dict(step=.5, foot=pack.turn(foot).round(4).tolist(), eye=pack.turn(e).round(4).tolist(), look=pack.turn(v).round(5).tolist(), lens=p.F / p.W, shift=(0, (p.HORIZON - p.H / 2) / p.W), wet=0.0))
 
 

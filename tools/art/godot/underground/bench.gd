@@ -1,6 +1,7 @@
 extends "res://main.gd"
 ## 在真显卡上量帧数：1920×1080、4× 去锯齿、不锁帧。先量图上那个镜头，再从路头走到路尾，量完写下结果就关。
 ##   godot --path . res://bench.tscn -- --room 空壳静海 --bench 结果.json
+##   godot --path . res://bench.tscn -- --room 空壳静海 --film 目录 --fps 30      不量，照这个画质录一遍
 ## 没显卡时试跑：加 --nomsaa --quick 0.05，去锯齿关掉、每一段缩短，只看会不会出错，数不能用。
 
 const REST := 1.0            ## 每一段开头这几秒不算，等引擎缓过来
@@ -30,6 +31,10 @@ func _ready() -> void:
 		get_viewport().msaa_3d = Viewport.MSAA_4X
 	var began := Time.get_ticks_msec()
 	_build()
+	if _arg("--film"):
+		await _film(_arg("--film"))
+		get_tree().quit()
+		return
 	_picture("图")
 	var load_ms := Time.get_ticks_msec() - began
 	vps = [get_viewport().get_viewport_rid()]
@@ -125,7 +130,7 @@ func _stop(name_: String) -> Dictionary:
 	return {
 		"name": name_, "frames": ms.size(), "fps": roundi(1000.0 * ms.size() / maxf(all, 0.001)),
 		"ms_mean": all / maxi(ms.size(), 1), "ms_99": ms[int(ms.size() * 0.99)], "ms_max": ms[-1],
-		"gpu_ms": gpu[gpu.size() / 2], "gpu_ms_99": gpu[int(gpu.size() * 0.99)],
+		"gpu_ms": gpu[gpu.size() / 2], "gpu_ms_10": gpu[gpu.size() / 10], "gpu_ms_99": gpu[int(gpu.size() * 0.99)],
 		"gpu_worst": worst, "gpu_worst_at": where, "tris": _tris, "draws": _draws,
 	}
 

@@ -47,6 +47,7 @@ uniform float haze_far = 4.5; // 离灯几米淡到三分之一；冷光是它�
 
 vec3 lamps_in_fog(vec3 u, float far, vec3 eye) {
 	vec3 sum = vec3(0.0);
+	float bank = 0.0;
 	for (int i = 0; i < 16; i++) {
 		float w = haze[i].w;
 		if (w == 0.0) {
@@ -54,13 +55,18 @@ vec3 lamps_in_fog(vec3 u, float far, vec3 eye) {
 		}
 		vec3 q = haze[i].xyz - eye;
 		float t = dot(q, u); // 视线上离灯最近的地方在多远
-		bool low = w < -1.0;
+		bool low = w < -0.5; // 淡到零的时候正好是 -1，写成 < -1.0 会被当成一盏很亮的冷光，闪一下
 		float size = w > 0.0 ? 0.35 : (low ? 1.1 : 2.2);
 		float fade = w > 0.0 ? haze_far : haze_far * (low ? 0.7 : 2.6);
 		float h = sqrt(max(dot(q, q) - t * t, 0.0) + size * size);
 		float a = (atan((far - t) / h) + atan(t / h)) / h * exp(-h / fade);
-		sum += (w > 0.0 ? haze_col : haze_cold) * (low ? -1.0 - w : abs(w)) * max(a, 0.0);
+		if (low) {
+			bank += max(-1.0 - w, 0.0) * max(a, 0.0);
+		} else {
+			sum += (w > 0.0 ? haze_col : haze_cold) * abs(w) * max(a, 0.0);
+		}
 	}
+	sum += haze_cold * 0.11 * (1.0 - exp(-bank / 0.11)); // 镜头顺着路看过去时好几团薄雾排成一线：封个顶，不然会亮成一盏灯
 	return sum * haze_on;
 }
 

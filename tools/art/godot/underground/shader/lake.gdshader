@@ -129,11 +129,13 @@ void fragment() {
 		float w = texture(puff, world.xz / 7.0 + t * 0.4).r + 0.5 * texture(puff, world.zx / 2.3).r - 0.75;
 		float thin = net_on > 0.0 ? 0.35 : 1.0; // 静水：只贴着石头一条细边
 		float band = exp(-pow((d - (0.35 + w * 1.3) * thin) / (0.28 * thin), 2.0)) + (1.35 * thin - 0.35) * 0.35 * step(0.5, thin) * exp(-pow((d - 1.6 - w * 2.2) / 0.5, 2.0));
-		c += foam * band * smoothstep(-0.5, 0.5, w + 0.25) * (net_on > 0.0 ? 0.55 : 1.0);
-		if (net_on > 0.0) {
+		band *= smoothstep(-0.5, 0.5, w + 0.25);
+		if (net_on > 0.0) { // 静水：细边也是一缕缕的沫，不是一片奶白
 			float m = texture(net, world.xz / 5.0 + 0.12 * (texture(puff, world.zx / 9.0 + t * 0.2).rg - 0.5)).r;
+			band *= 0.10 + 2.2 * m * m;
 			c += foam * net_on * 4.2 * m * m * smoothstep(0.12, 0.75, texture(shore, u).g + w * 0.35) * smoothstep(60.0, 20.0, far);
 		}
+		c += foam * band;
 	}
 
 	c += foam * ring_ * 0.5;

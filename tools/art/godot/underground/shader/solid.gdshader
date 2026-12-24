@@ -28,6 +28,7 @@ uniform float soft = 0.0; // 光往背面透过去多少：蜡 0.5，石头 0
 uniform float wear = 0.0; // 鼓出来的棱有多白、凹缝有多黑
 uniform float even = 0.0; // 深浅抹平几成（白针用）
 uniform vec4 sheen = vec4(0.0, 1.0, 0.0, 0.0); // 头上那道主光映在湿面上：从哪边来、多亮
+uniform float sheen_calm = 0.0; // 上面这道映光、下面 env 的亮雾，几成只跟大的起伏走：石头上跟着细纹走会碎成一片星星点点
 uniform float coat = 0.0; // 湿蜡面上那层水光多亮：顺着根的棱走成一长条一长条，不是满身小亮点
 uniform float coat_thin = 0.045; // 那一条多细
 uniform float coat_fib = 0.0; // 那一条被横着的皱、顺着的丝打断几成
@@ -140,8 +141,10 @@ void fragment() {
 	float tight = gloss / (1.0 + 0.6 * gloss * busy);
 	float edge = pow(clamp(1.0 - dot(ms, v), 0.0, 1.0), 5.0) / (1.0 + 5.0 * busy);
 	c += lit.rgb * gain * k * wet * (0.05 + 0.6 * edge) * pow(max(dot(ms, h), 0.0), tight) * (tight * 0.12) * smoothstep(0.2, 0.6, a.x + 0.25);
+	vec3 hump = sheen_calm > 0.0 ? roll(tex, at, n, wide, 0.37, 3.0) * bump_wide : vec3(0.0); // 巴掌大的起伏，细的都抹掉
 	if (sheen.w > 0.0) {
-		float q = max(dot(reflect(-v, ms), sheen.xyz), 0.0);
+		vec3 mq = sheen_calm > 0.0 ? normalize(mix(ms, normalize(n + hump - n * dot(hump, n)), sheen_calm)) : ms;
+		float q = max(dot(reflect(-v, mq), sheen.xyz), 0.0);
 		c += light * sheen.w * hush * (pow(q, gloss) + 0.10 * pow(q, gloss * 0.14)) * (0.35 + 0.65 * lit.a) * (0.5 + sort.r);
 	}
 	if (coat > 0.0) { // 左上和头顶各有一长条光照着：圆的东西上各映出一道细亮线，跟着棱走
@@ -163,7 +166,7 @@ void fragment() {
 		c += coat_col * coat * (line * (coat_thin / w) * patchy + coat_halo * halo) * (0.08 * lit.a + dot(lit.rgb, vec3(0.3, 0.5, 0.2)) * gain) * smoothstep(0.05, 0.4, lit.a);
 	}
 	if (env > 0.0) { // 湿石头像一面面碎镜子：朝着亮雾的那几面闪一下
-		vec3 g = s * 0.35 + big * 0.65; // 大一点的面才照得出东西，细纹只留三成，不然碎成一片白点
+		vec3 g = mix(s * 0.35 + big * 0.65, hump, sheen_calm); // 大一点的面才照得出东西，细纹只留三成，不然碎成一片白点
 		vec3 m2 = normalize(n + g - n * dot(g, n));
 		vec3 r = reflect(-v, m2);
 		float f0 = 0.04 + 0.96 * pow(clamp(1.0 - dot(m2, v), 0.0, 1.0), 5.0);
