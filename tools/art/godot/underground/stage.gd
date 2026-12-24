@@ -28,9 +28,21 @@ func open(dir: String, room: String) -> void:
 		m.mesh = _mesh(bin, p)
 		m.material_override = mats[p["mat"]]
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if info["mats"][p["mat"]]["shader"] == "dome":            # 天跟着镜头走，别按位置剔掉
+			m.extra_cull_margin = 16000.0
+		if info.has("mirror") and p["mat"] in info["mirror"]["mats"]:            # 磨光的地面自己不进倒影
+			m.layers = WATER_LAYER
 		add_child(m, true)
 	if info.has("lake"):
 		_water(dir, info["lake"])
+	if info.has("mirror"):
+		lake = mats[info["mirror"]["mats"][0]]
+		mirror_scale = info["mirror"].get("scale", 0.4)
+		_reflect(false)
+		for name: String in info["mirror"]["mats"]:
+			mats[name].set_shader_parameter("mirror", _mirror.get_texture())
+	for k: String in info.get("all", {}):            # 每样材质都要的：太阳、花窗的影子、四周一圈
+		set_all(k, _value(dir, info["all"][k]))
 	if info.has("flames"):
 		_flames(info["flames"])
 	for c: Dictionary in info.get("clouds", []):
@@ -232,6 +244,11 @@ func _water(dir: String, d: Dictionary) -> void:
 	add_child(n)
 	if not d.get("mirror", false):            # true：什么都照；"人"：只照人
 		return
+	_reflect(d["mirror"] is String)
+	lake.set_shader_parameter("mirror", _mirror.get_texture())
+
+
+func _reflect(only_hero: bool) -> void:
 	_mirror = SubViewport.new()
 	_mirror.name = "倒影"
 	_mirror.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -240,11 +257,18 @@ func _water(dir: String, d: Dictionary) -> void:
 	_below.projection = Camera3D.PROJECTION_FRUSTUM
 	_below.keep_aspect = Camera3D.KEEP_WIDTH
 	_below.cull_mask = 0xFFFFF & ~WATER_LAYER
-	if d["mirror"] is String:
+	if only_hero:
 		_below.cull_mask = HERO_LAYER
 		_mirror.transparent_bg = true
 	_mirror.add_child(_below)
-	lake.set_shader_parameter("mirror", _mirror.get_texture())
+
+
+## 看不见地面的时候倒影不用画。k：0 关、1 开，当中慢慢淡
+func mirror_fade(k: float) -> void:
+	if _mirror == null or not info.has("mirror"):
+		return
+	_mirror.render_target_update_mode = SubViewport.UPDATE_ALWAYS if k > 0.0 else SubViewport.UPDATE_DISABLED
+	set_all("mirror_on", k)
 
 
 ## 倒影镜头跟着主镜头翻到水底下。每帧叫一次；lens 是焦距 ÷ 画面宽
@@ -265,4 +289,9 @@ func reflect_from(cam: Camera3D, lens: float, aspect: float) -> void:
 	var h := cam.near / lens * 0.5
 	var o := _below.frustum_offset
 	var proj := Projection.create_frustum(-h + o.x, h + o.x, -h * aspect + o.y, h * aspect + o.y, cam.near, cam.far)
-	lake.set_shader_parameter("mirror_view", proj * Projection(_below.global_transform.affine_inverse()))
+	var flip := proj * Projection(_below.global_transform.affine_inverse())
+	if info.has("mirror"):
+		for name: String in info["mirror"]["mats"]:
+			mats[name].set_shader_parameter("mirror_view", flip)
+	else:
+		lake.set_shader_parameter("mirror_view", flip)

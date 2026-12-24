@@ -305,6 +305,8 @@ func _follow(dir: float) -> void:
 	_mood(k)            # 先定雾多厚，摆镜头的时候才挑得对灯边上的雾
 	_stand(at, to, up, l, off)
 	stage.part(at, to, (_on(foot, went) - at).dot(to), k)
+	if way.has("mirror"):            # 走到第几米以后看不见磨光的地面了
+		stage.mirror_fade(1.0 - smoothstep(way["mirror"][0], way["mirror"][1], went))
 	if way.has("cut"):            # 崖挡在人前头就剖开
 		var x := clampf(went / float(way["step"]), 0.0, eye.size() - 1.001)
 		var c: float = lerpf(way["cut"][int(x)], way["cut"][int(x) + 1], x - int(x)) * k
