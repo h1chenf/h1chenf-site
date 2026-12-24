@@ -30,6 +30,7 @@ uniform vec3 fog_high = vec3(0.0095, 0.0115, 0.0150); // 高处的
 uniform vec2 fog_band = vec2(0.0, 30.0); // 从多高到多高慢慢换过去
 uniform vec2 fog_far = vec2(40.0, 90.0); // 多远开始、再走多远浓到一半
 uniform float fog_top = 1.0; // 最浓盖住几成
+uniform float farther = 0.0; // 雾里当它再远几米：远塔、石帘为了走路时错得开，摆得比图上近，雾照图上的远近算
 uniform vec3 fog_glow = vec3(0.0); // 天边有亮的地方，那边的雾多亮
 uniform vec3 fog_glow_dir = vec3(0.0, 0.0, -1.0);
 uniform float fog_glow_wide = 0.05;
@@ -73,7 +74,7 @@ vec3 lamps_in_fog(vec3 u, float far, vec3 eye) {
 vec3 airy(vec3 c, vec3 p, vec3 eye) {
 	vec3 d = p - eye;
 	float far = length(d);
-	float f = (1.0 - exp2(-max(far - fog_far.x, 0.0) / fog_far.y)) * fog_top;
+	float f = (1.0 - exp2(-max(far + farther - fog_far.x, 0.0) / fog_far.y)) * fog_top;
 	vec3 thick = mix(fog_low, fog_high, smoothstep(fog_band.x, fog_band.y, p.y));
 	if (fog_glow.g > 0.0) {
 		thick += fog_glow * exp((dot(d / far, fog_glow_dir) - 1.0) / fog_glow_wide);

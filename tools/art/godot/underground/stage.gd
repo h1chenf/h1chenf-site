@@ -144,6 +144,8 @@ func _near(pick: Array, lamps: Array, eye: Vector3, ahead: Vector3, full: float,
 		var at := Vector3(q[0], q[1], q[2])
 		var d := at - eye
 		var w: float = q[3] * full * smoothstep(-9.0, -2.0, d.dot(ahead))
+		if q.size() > 4: # 第五个数：停在图上那个镜头的时候只亮几成
+			w *= lerpf(q[4], 1.0, walk)
 		if absf(w) > 0.0:
 			pick.append([absf(w) / (1.0 + d.length_squared() * fade), at, w, low])
 

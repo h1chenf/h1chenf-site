@@ -11,21 +11,24 @@ from plan import A
 STAGE = os.environ.get('STAGE', os.path.join(p.HERE, '..', '..', 'godot', 'underground', 'stage')); WARMED = f'{p.WORK}/光.pkl'
 COLD, FIRE = A(.90, .98, 1.11), A(1.08, 1.0, .86)
 FAR = unit(A(.02, 1, .13)); GLOW = pack.turn(FAR).tolist()          # 天边那座城在哪边
+GLINT = tuple(float(x) for x in pack.turn(unit(A(-.45, -.35, .82))))          # 壳面上那一大片柔的亮从哪边来：左上
 ROCK = dict(shader='solid', tex='纹_岩', gain=3.0, body=(.0100, .0103, .0114), pale=(.040, .041, .044), tile=2.6, wide=7.3, bump=.75, bump_wide=2.4, shine=2.2, gloss=34.0, wear=.7, env=1.4, env_dir=GLOW, sheen_calm=.9, patch=1.0, calm=.6, quiet=320.0)
 MATS = {
-    '塔': dict(shader='solid', tex='纹_砌石', body=(.019, .0193, .021), pale=(.105, .105, .110), tile=5.0, wide=19.0, bump=2.2, bump_wide=1.6, shine=3.0, gloss=30.0, wear=1.2, gain=2.0, env=.10, env_dir=GLOW, fibre=(0, 1, 0, 2.6)),
-    '远塔': dict(shader='solid', tex='纹_砌石', body=(.024, .0245, .027), pale=(.08, .08, .085), tile=5.0, wide=19.0, bump=2.0, bump_wide=1.4, shine=.3, gloss=18.0, wear=.8, gain=1.6, fibre=(0, 1, 0, 2.6)),
-    '中塔': dict(shader='solid', tex='纹_砌石', body=(.0125, .0128, .0140), pale=(.040, .040, .043), tile=9.0, wide=31.0, bump=1.8, bump_wide=1.8, shine=.2, gloss=18.0, wear=.3, gain=2.6, fibre=(0, 1, 0, 4.0)),
+    '塔': dict(shader='solid', tex='纹_砌石', body=(.017, .0172, .0186), pale=(.165, .163, .166), tile=5.0, wide=19.0, bump=2.2, bump_wide=1.6, shine=3.0, gloss=30.0, wear=1.4, gain=2.2, env=.10, env_dir=GLOW, fibre=(0, 1, 0, 2.6)),
+    '远塔': dict(shader='solid', tex='纹_砌石', body=(.024, .0245, .027), pale=(.08, .08, .085), tile=5.0, wide=19.0, bump=2.0, bump_wide=1.4, shine=.3, gloss=18.0, wear=.8, gain=1.6, fibre=(0, 1, 0, 2.6), farther=120.0),
+    '中塔': dict(shader='solid', tex='纹_砌石', body=(.0125, .0128, .0140), pale=(.040, .040, .043), tile=9.0, wide=31.0, bump=1.8, bump_wide=1.8, shine=.2, gloss=18.0, wear=.3, gain=3.6, fibre=(0, 1, 0, 4.0), farther=150.0),
+    '中塔近': dict(shader='solid', tex='纹_砌石', body=(.0125, .0128, .0140), pale=(.050, .050, .053), tile=7.0, wide=25.0, bump=2.2, bump_wide=1.8, shine=.4, gloss=18.0, wear=.8, gain=5.0, fibre=(0, 1, 0, 4.0), farther=62.0),
     '岩': ROCK,
     '崖': dict(ROCK, gain=3.6, pale=(.055, .057, .062), shine=.9, gloss=22.0, env=.08, calm=.8, fibre=(0, 1, 0, 2.2)),
-    '顶': dict(shader='solid', tex='纹_岩', body=(.050, .055, .062), pale=(.17, .18, .20), tile=47.0, wide=133.0, bump=.9, bump_wide=1.4, shine=.1, gloss=12.0, wear=.2, gain=3.0),
-    '挂': dict(shader='solid', tex='纹_岩', body=(.019, .0203, .0232), pale=(.046, .049, .056), tile=6.0, wide=21.0, bump=1.2, bump_wide=1.6, shine=.5, gloss=26.0, wear=.3, gain=2.4, env=.08, env_dir=GLOW, fibre=(0, 1, 0, 6.0)),
+    '顶': dict(shader='solid', tex='纹_岩', body=(.050, .055, .062), pale=(.17, .18, .20), tile=47.0, wide=133.0, bump=.6, bump_wide=1.4, shine=.1, gloss=12.0, wear=.2, gain=3.0),
+    '挂': dict(shader='solid', tex='纹_岩', body=(.019, .0203, .0232), pale=(.046, .049, .056), tile=6.0, wide=21.0, bump=.9, bump_wide=1.6, shine=.5, gloss=26.0, wear=.3, gain=2.0, env=.08, env_dir=GLOW, fibre=(0, 1, 0, 6.0), farther=60.0),
+    '帘远': dict(shader='solid', tex='纹_岩', body=(.019, .0203, .0232), pale=(.050, .053, .060), tile=11.0, wide=37.0, bump=1.4, bump_wide=1.8, shine=.2, gloss=18.0, wear=.3, gain=4.0, fibre=(0, 1, 0, 6.0), farther=60.0),
     '街': dict(shader='solid', tex='纹_砌石', body=(.022, .0225, .024), pale=(.074, .074, .078), tile=2.0, wide=8.0, bump=2.0, bump_wide=.8, shine=2.2, gloss=60.0, wear=.7, env=.22, patch=.6, env_dir=GLOW),
-    '壳': dict(shader='solid', tex='纹_壳', along='纹_壳丝', grain=.50, nacre=.75, body=(.71, .698, .672), pale=(.93, .918, .89), tile=1.25, wide=2.2, bump=.45, bump_wide=.70, shine=7.0, gloss=22.0, soft=.10, gain=1.42, self=(1.08, 1.04, .96), deep=(1.0, .95, .87), mottle=.6, env=.10, env_dir=GLOW),
+    '壳': dict(shader='solid', tex='纹_壳', along='纹_壳丝', grain=.24, nacre=1.2, body=(.695, .705, .710), pale=(.91, .92, .925), tile=1.25, wide=2.2, bump=.30, bump_wide=.70, shine=7.0, gloss=22.0, soft=.10, gain=1.42, calm=.8, sheen=GLINT + (.30,), coat=.75, coat_thin=.060, coat_halo=.20, coat_col=(.95, .99, 1.05), self=(1.08, 1.04, .96), deep=(1.0, .95, .87), mottle=.6, env=.10, env_dir=GLOW),
     '小壳': dict(shader='solid', tex='纹_壳', body=(.60, .605, .62), pale=(.7, .7, .7), tile=1.7, wide=5.0, bump=.35, bump_wide=.25, shine=.3, gloss=26.0, soft=.12, even=.35, gain=1.1, self=(1.22, 1.16, 1.05), deep=(1.0, .90, .76), mottle=.6),
     '城': dict(shader='solid', tex='纹_砌石', body=(.4, .42, .46), pale=(.6, .6, .62), tile=9.0, wide=31.0, bump=.6, bump_wide=.4, shine=.0, gloss=10.0, self=(1.05, 1.10, 1.17), mottle=.6),
 }
-WHAT = [('塔', '塔'), ('中塔', '中塔'), ('远塔', '远塔'), ('帘', '挂'), ('壳', '壳'), ('小壳', '小壳'), ('顶', '顶'), ('挂', '挂'), ('滩', '岩'), ('石', '岩'), ('街', '街'), ('城', '城'), ('门', '街'), ('洞', '岩'), ('崖', '崖')]
+WHAT = [('塔', '塔'), ('中塔_近', '中塔近'), ('中塔', '中塔'), ('远塔', '远塔'), ('帘_远', '帘远'), ('帘', '挂'), ('壳', '壳'), ('小壳', '小壳'), ('顶', '顶'), ('挂', '挂'), ('滩', '岩'), ('石', '岩'), ('街', '街'), ('城', '城'), ('门', '街'), ('洞', '岩'), ('崖', '崖')]
 ALBEDO = {'塔': (.05,) * 3, '中塔': (.04,) * 3, '帘': (.03,) * 3, '远塔': (.05,) * 3, '壳': (.68, .66, .62), '小壳': (.68, .66, .62), '顶': (.05,) * 3, '挂': (.02,) * 3, '滩': (.035,) * 3, '石': (.035,) * 3, '街': (.10,) * 3, '城': (.4,) * 3, '门': (.10,) * 3, '洞': (.04,) * 3, '崖': (.035,) * 3}
 HOW = {'滩': (.62, 2.2, (.5, .25, .8), .11, 81), '石': (.48, 2.4, (.3, .1, 1), .13, 82), '崖_右': (1.5, 4.0, (.10, .05, 1), .60, 83), '崖_左': (1.9, 4.0, (-.10, .05, 1), .70, 84)}          # 石头上凿的脊和沟：隔几米一道、拉长几倍、往哪边斜、多深、第几号
 
@@ -71,25 +74,26 @@ def shine(quick=False):
         a = own[s] == j
         if a.any(): w = max(wide[j], .3); e = e.copy(); e[a] = e[a] * .038 + .10 * ss(-.35, .12, c[a]) * np.exp(-r[a] / (.26 * w)) / (w * w * .25)
         return e
-    S, _ = l.scene([parts[n][:2] for n in names if n not in ('顶', '帘', '挂', '城', '小壳', '远塔')]); E, X, M = l.shine(P, N, lamps, S, 5 if quick else 9, .02, through, front=front)
+    S, _ = l.scene([parts[n][:2] for n in names if not n.startswith(('顶', '帘', '挂', '城', '小壳', '远塔'))]); E, X, M = l.shine(P, N, lamps, S, 5 if quick else 9, .02, through, front=front)
     cold, key = (l.shine(P, N, [(q[0], A(1, 1, 1), q[1], q[2])], S, 5 if quick else 16, h, log=False)[0][:, 0] for q, h in ((BEHIND, .05), (KEY, .006))); see = np.zeros(len(P), bool); G = eyes(16)
     for e in np.vstack([G, G * [1, 1, -1]]): v = e - P; see |= (v * N).sum(1) > -.08 * np.linalg.norm(v, axis=1)          # 一路上都背对镜头的面不用给显卡；水里的倒影是从水底下往上看的，也算上
     B = l.bake(parts, [], sky, ALBEDO, 80 if quick else 200, block=('顶', '帘', '挂', '城', '小壳', '远塔'), lit={n: E[at[n]] for n in names}); pickle.dump((parts, lit, own_, at, B, E, X, M, cold, key, see), open(WARMED, 'wb'), 4); print('光算好了', round(time.time() - t, 1), 's', flush=True)
 
 
 # ---------- 配 ----------
-BACK = {'壳': 0, '小壳': 0, '顶': .30, '帘': .5, '挂': .6}          # 背后那片冷光各吃几成
+BACK = {'壳': 0, '小壳': 0, '顶': .30, '帘': .5, '帘_远': .5, '挂': .6}          # 背后那片冷光各吃几成
 def mix():
     t = time.time(); parts, lit, own, at, B, E, X, M, cold, key, see = pickle.load(open(WARMED, 'rb')); items = []
     for n, (V, F, C, N) in parts.items():
-        m = next(m for q, m in WHAT if n == q or n.startswith(q + '_')); s = at[n]; e, q, o = B[n]; f = l.calm(E[s] @ LUM, 2.6 if m == '街' else 7.0)[:, None]; a, b = cold[s] * BEHIND[3] * BACK.get(n, 1.0), key[s] * KEY[3] * ((.92 + .85 * ss(.76, .985, N @ unit(A(-.16, -.70, .69)))) if n == '壳' else 1.0 if n == '小壳' else .60 if m == '岩' else .10); e = e * (.24 if m == '岩' and n != '洞' else (.08 + .46 * ss(-.55, .85, N @ unit(A(.55, -.25, .80))))[:, None] if n == '壳' else 1.0); x, d = l.mix(e, q, E[s] * f + a[:, None] * COLD + b[:, None] * A(1.0, .99, .97), M[s] * f + a[:, None] * unit(BEHIND[0] - V) + b[:, None] * unit(KEY[0] - V)); x = x / np.pi
+        m = next(m for q, m in WHAT if n == q or n.startswith(q + '_')); s = at[n]; e, q, o = B[n]; f = l.calm(E[s] @ LUM, 2.6 if m == '街' else 7.0)[:, None]; a, b = cold[s] * BEHIND[3] * BACK.get(n, 1.0), key[s] * KEY[3] * ((.92 + .85 * ss(.76, .985, N @ unit(A(-.16, -.70, .69)))) if n == '壳' else 1.0 if n == '小壳' else .60 if m == '岩' else .30 if n == '塔' else .10); e = e * (.24 if m == '岩' and n != '洞' else (.08 + .46 * ss(-.55, .85, N @ unit(A(.55, -.25, .80))))[:, None] if n == '壳' else 1.0); x, d = l.mix(e, q, E[s] * f + a[:, None] * COLD + b[:, None] * A(1.0, .99, .97), M[s] * f + a[:, None] * unit(BEHIND[0] - V) + b[:, None] * unit(KEY[0] - V)); x = x / np.pi
+        if n == '壳': x = x * np.clip((x @ LUM) / .21, .2, 2.4)[:, None] ** .45          # 壳面滑：亮的更亮、暗的更暗
         if m in '岩崖':
             if n in HOW: v = k.ridges(V, HOW[n][4], *HOW[n][:3]); C = C * (.55 + .45 * ss(-.60, -.15, v) + .8 * ss(-.24, -.03, v))          # 脊发白，沟里黑
             x, d, o = l.unbury(V, x, d, o)
-        z = dict(名=n, 材=m, V=V, N=N, F=F[l.grow(V, F, see[s], 1)[F].any(1)], 深浅=C, 光=x, 向=d, 敞=o, 湿=np.clip(1.15 - V[:, 2] / 1.6, .25, 1) if m in '岩崖街' else np.clip(1 - V[:, 2] / 6, 0, 1) if m == '塔' else .3 if m == '挂' else 0.0, 块={'顶': 120.0, '帘': 120.0, '塔': 60.0, '中塔': 120.0, '远塔': 260.0, '挂': 70.0, '小壳': 160.0, '滩': 40.0, '石': 26.0, '街': 26.0, '壳': 26.0, '城': 300.0}.get(n, 20.0))
-        if n == '壳': a = 1 - np.exp(-(X[s] @ LUM) / 5.0); z['亮'] = np.where(own[:, 0] >= 0, .30 * a ** 1.35, np.where(own[:, 0] == -2, lit[n], .42 * lit[n])).clip(0, 1); z['纹'] = own[:, 1:]
+        z = dict(名=n, 材=m, V=V, N=N, F=F[l.grow(V, F, see[s], 1)[F].any(1)], 深浅=C, 光=x, 向=d, 敞=o, 湿=np.clip(1.15 - V[:, 2] / 1.6, .25, 1) if m in '岩崖街' else np.clip(1 - V[:, 2] / 6, 0, 1) if m == '塔' else .3 if m == '挂' else 0.0, 块={'顶': 120.0, '帘': 120.0, '帘_远': 120.0, '塔': 60.0, '中塔': 120.0, '中塔_近': 120.0, '远塔': 260.0, '挂': 70.0, '小壳': 160.0, '滩': 40.0, '石': 26.0, '街': 26.0, '壳': 26.0, '城': 300.0}.get(n, 20.0))
+        if n == '壳': a = 1 - np.exp(-(X[s] @ LUM) / 5.0); z['亮'] = np.where(own[:, 0] >= 0, .42 * a ** 1.25, np.where(own[:, 0] == -2, lit[n], .42 * lit[n])).clip(0, 1); z['纹'] = own[:, 1:]
         elif n in lit: z['亮'] = lit[n] ** 1.35 if n == '小壳' else lit[n]
-        if m in '塔岩崖街顶挂': z['杂'] = l.worn(V, F, N)
+        if m in '塔岩崖街顶挂' or m in ('中塔近', '帘远'): z['杂'] = l.worn(V, F, N)
         items.append(z)
     pack.save(f'{STAGE}/空壳静海', items, about(), size=16.0); print('配好', round(time.time() - t, 1), 's')
 
@@ -100,7 +104,7 @@ BANK = [(8.8, 1.0, .008), (9.9, 1.1, .024), (11.0, 1.1, .020), (12.1, 1.0, .010)
 def about():
     """材质、水、雾、火苗、镜头、路。"""
     Q = np.load(f'{p.WORK}/灯.npy'); c0 = p.at(p.CITY[0], p.CITY[1], p.CITY[2])
-    lake = dict(shader='lake', wave='纹_水', shore='图_岸距_静海', puff='纹_雾', net='纹_沫网', chart=(p_.MAP[0], -p_.MAP[1], p_.MAP[2]), reach=3.0, deep=(.0004, .0012, .0028), low=(.02, .023, .029), high=(.004, .005, .007), foam=(.15, .158, .17), use_mirror=True, rough=.034, net_on=.95, mirror_gain=.82, streak=.9, grey=.6)
+    lake = dict(shader='lake', wave='纹_水', shore='图_岸距_静海', puff='纹_雾', net='纹_沫网', chart=(p_.MAP[0], -p_.MAP[1], p_.MAP[2]), reach=3.0, tint=(.83, .98, 1.13), deep=(.0002, .0009, .0023), low=(.02, .023, .029), high=(.004, .005, .007), foam=(.15, .158, .17), use_mirror=True, rough=.034, net_on=.95, mirror_gain=.74, streak=2.0, grey=.6)
     puff = lambda q, z, c, thick, sc, rag=.5, dx=.0015: dict(at=pack.turn(A(*q)).tolist(), size=z, mat=dict(puff='纹_雾', col=c, thick=thick, rag=rag, scale=sc, drift=(dx, 0), upright=1.0))
     puffs = [puff(*q) for q in (((3.5, 342, 46), (150, 130), (.115, .126, .145), .85, (.3, .3)), ((3.5, 342, 40), (46, 84), (.30, .32, .35), .60, (.2, .2)), ((-60, 190, 9), (190, 30), (.055, .061, .072), .5, (1.0, .4)), ((70, 170, 8), (200, 26), (.050, .056, .066), .5, (1.1, .4)), ((10, 90, 3), (170, 12), (.046, .052, .062), .42, (1.4, .4)), ((-30, 52, 2), (90, 7), (.040, .045, .054), .35, (1.4, .4)), ((52, 50, 2), (90, 7), (.040, .045, .054), .35, (1.4, .4)), ((-17, 13.4, 1.5), (17, 3.4), (.066, .078, .092), .80, (.55, .3)), ((-27, 12.6, 1.9), (9, 3.6), (.060, .071, .084), .75, (.4, .3)), ((36.6, 15.2, 1.7), (14, 4.2), (.088, .103, .121), .85, (.5, .3)), ((41.0, 16.4, 2.1), (11, 4.8), (.086, .100, .118), .85, (.4, .3)), ((43.6, 15.6, 1.9), (9, 4.4), (.080, .092, .108), .85, (.4, .3)),
         ((c0[0], 344, 78), (12, 150), (.36, .385, .42), .36, (.05, .3), .15), ((c0[0], 343, 70), (34, 150), (.22, .245, .275), .36, (.1, .3), .2), ((c0[0], 300, 3.5), (110, 10), (.24, .262, .29), .50, (1.2, .3)), ((-46, 96, 1.6), (90, 5.0), (.085, .089, .094), .55, (1.3, .3)), ((60, 92, 1.4), (90, 4.6), (.085, .089, .094), .55, (1.3, .3)))]
@@ -108,7 +112,7 @@ def about():
     s = np.arange(1.5, p.LONG, .5); foot = p.way(s); e, v = p.view(s)          # 头一米半在塌塔的影子里，看不清人，从亮处开始
     bank = [(*pack.turn(p.way(A(m + 1.5))[0] + A(0, 1.5, h)).round(2).tolist(), -w) for m, h, w in BANK]
     return dict(mats=MATS, void=(.010, .012, .015), water=0.0, lake=dict(at=(10, 0, -130), size=(560, 330), mat=lake, mirror=True), flames=[(*pack.turn(q[:3]).tolist(), float(.44 + .36 * q[3])) for q in Q], flame=dict(wide=1.0, glow=.34, tall=.42, plump=1.65, core=(1.0, .98, .93), halo=(1.0, .92, .78)), haze=haze, haze_walk=bank, clouds=puffs,
-                fog=dict(low=(.060, .072, .087), high=(.0125, .0165, .0215), band=(14, 100), far=(165, 170), top=.985, pool=(.020, 1.4, 60.0, 0), pool_col=(.056, .066, .079), glow=(.118, .136, .156), glow_dir=GLOW, glow_wide=.046), fog_walk=dict(pool=(.062, 1.9, 6.0, 0), pool_col=(.064, .076, .091)), mats_walk={'岩': dict(env=.8)},
+                fog=dict(low=(.053, .071, .092), high=(.0125, .0165, .0215), band=(14, 100), far=(165, 170), top=.985, pool=(.020, 1.4, 60.0, 0), pool_col=(.056, .066, .079), glow=(.118, .136, .156), glow_dir=GLOW, glow_wide=.046), fog_walk=dict(pool=(.062, 1.9, 6.0, 0), pool_col=(.064, .076, .091)), mats_walk={'岩': dict(env=.8)},
                 cams={'图': dict(pack.lens(p.CAM, A(1, 0, 0), A(0, 0, -1), A(0, 1, 0), p.F, (p.W, p.H)), shift=(0, (p.HORIZON - p.H / 2) / p.W))}, way=dict(step=.5, foot=pack.turn(foot).round(4).tolist(), eye=pack.turn(e).round(4).tolist(), look=pack.turn(v).round(5).tolist(), lens=p.F / p.W, shift=(0, (p.HORIZON - p.H / 2) / p.W), wet=0.0))
 
 

@@ -27,6 +27,7 @@ uniform sampler2D mirror : filter_linear, repeat_disable, hint_default_black;
 uniform mat4 mirror_view;
 uniform float mirror_gain = 1.0;
 uniform float grey = 0.0; // 倒影褪掉几成颜色：暖光映在黑水里不发褐
+uniform vec3 tint = vec3(1.0); // 倒影再偏一点什么颜色：黑水发蓝
 uniform float streak = 0.0; // 亮的东西在水里往下拖多长一道
 uniform float clock = -1.0;
 uniform float range = 1.0;
@@ -83,6 +84,7 @@ void fragment() {
 			sum += to_linear(texture(mirror, vec2(w.x, 1.0 - w.y)).rgb);
 		}
 		seen = sum * 0.25 * mirror_gain;
+		vec3 drip = vec3(0.0);
 		if (streak > 0.0) { // 灯火映在微微起伏的水上：往近处拖成一长条，断断续续
 			vec3 tail = vec3(0.0);
 			float all = 0.0;
@@ -93,13 +95,13 @@ void fragment() {
 					continue;
 				}
 				float k = exp(-2.6 * u);
-				tail += max(to_linear(texture(mirror, vec2(w.x, 1.0 - w.y)).rgb) - 0.24, vec3(0.0)) * k;
+				tail += max(to_linear(texture(mirror, vec2(w.x, 1.0 - w.y)).rgb) - 0.50, vec3(0.0)) * k; // 只有火苗这么亮的才拖，壳面上的亮不拖
 				all += k;
 			}
 			float broken = smoothstep(0.35, 0.75, 0.5 + 9.0 * n.z);
-			seen += tail / max(all, 0.01) * streak * 6.0 * (0.25 + 0.75 * broken);
+			drip = tail / max(all, 0.01) * streak * 6.0 * (0.25 + 0.75 * broken);
 		}
-		seen = mix(seen, vec3(dot(seen, vec3(0.2126, 0.7152, 0.0722))), grey);
+		seen = mix(seen, vec3(dot(seen, vec3(0.2126, 0.7152, 0.0722))), grey) * tint + mix(drip, vec3(dot(drip, vec3(0.2126, 0.7152, 0.0722))), grey * 0.5);
 		f = mix(f, 1.0, 0.03); // 黑镜：比真的水更照得见一点
 	}
 	vec3 c = deep + seen * f * (use_mirror ? 1.0 : 6.0);

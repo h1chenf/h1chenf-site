@@ -18,9 +18,9 @@ LEAN = lambda n, w: [*pack.turn(unit(A(*HOW[n][2]))).tolist(), w]          # 细
 STEP = dict(shader='solid', tex='纹_岩', gain=3.0, body=(.022, .0228, .0250), pale=(.105, .108, .116), tile=1.7, wide=4.9, bump=1.2, bump_wide=1.2, shine=3.0, gloss=46.0, wear=.9, sheen=SHEEN + (.9,), env=.7, env_dir=UP, env_col=MIST, patch=.8, calm=.5, quiet=240.0)
 WAX = dict(shader='solid', tex='纹_蜡', along='纹_根', grain=.04, body=(.70, .688, .66), pale=(.80, .788, .755), tile=.62, wide=2.3, bump=.08, bump_wide=.42, calm=1.0, shine=1.1, gloss=120.0, soft=.30, even=.35, wear=.5, limb=.30, gain=1.0, sheen=SHEEN + (2.6,), coat=2.7, coat_thin=.034, coat_fib=.11)
 MATS = {
-    '岩': ROCK, '岩左': dict(ROCK, fibre=LEAN('崖_左', 3.0)), '岩剖': dict(ROCK, fibre=LEAN('崖_右', 2.2), cuttable=1.0, cut_deep=20.0), '岩柱': dict(ROCK, gain=2.6, cuttable=1.0, cut_deep=20.0), '阶': STEP, '地': dict(STEP, gain=4.6, env=2.4, tile=2.1, wide=6.5, bump=.8, bump_wide=.6),
-    '蜡': WAX, '蜡剖': dict(WAX, cuttable=1.0, cut_deep=20.0), '蜡远': dict(WAX, gain=1.35, limb=.6), '蜡远剖': dict(WAX, gain=1.35, limb=.6, cuttable=1.0, cut_deep=20.0),
-    '蜡粗': dict(WAX, along='纹_蜡皱', grain=.36, calm=.75, shine=.5, sheen=SHEEN + (.7,), coat=2.6, coat_thin=.030, coat_col=(.92, .97, 1.05), coat_fib=.42, coat_crisp=1.0, coat_blur=1.0, bump_wide=.50, limb=.34, even=.10, self=(.62, .585, .505), deep=(1.0, .84, .60), mottle=1.0),
+    '岩': dict(ROCK, gain=3.4), '岩左': dict(ROCK, fibre=LEAN('崖_左', 3.0)), '岩剖': dict(ROCK, fibre=LEAN('崖_右', 2.2), cuttable=1.0, cut_deep=20.0), '岩柱': dict(ROCK, gain=2.6, cuttable=1.0, cut_deep=20.0), '阶': STEP, '地': dict(STEP, gain=4.6, env=2.4, tile=2.1, wide=6.5, bump=.8, bump_wide=.6),
+    '蜡': WAX, '蜡剖': dict(WAX, gain=1.12, coat=3.2, coat_fib=.30, coat_crisp=.3, coat_thin=.036, sheen=SHEEN + (3.6,), cuttable=1.0, cut_deep=20.0), '蜡远': dict(WAX, gain=3.0, limb=.6), '蜡远剖': dict(WAX, gain=3.0, limb=.6, cuttable=1.0, cut_deep=20.0),
+    '蜡粗': dict(WAX, along='纹_蜡皱', grain=.36, gain=1.15, body=(.73, .725, .71), calm=.75, shine=.5, sheen=SHEEN + (1.5,), coat=2.4, coat_thin=.030, coat_col=(.92, .97, 1.05), coat_fib=.36, coat_crisp=.35, coat_halo=.22, coat_blur=1.0, bump_wide=.50, limb=.20, even=.10, self=(.62, .585, .505), deep=(1.0, .84, .60), mottle=1.0),
     '蜡滩': dict(WAX, body=(.215, .213, .206), pale=(.27, .268, .26), bump=.03, bump_wide=.26, even=.80, calm=1.0, shine=.9, sheen=SHEEN + (1.6,), coat=6.0, coat_col=(.92, .97, 1.05), coat_crisp=1.0, coat_blur=1.0, limb=.45, coat_halo=.012, env=1.0, env_dir=UP, env_col=MIST),
     '门': dict(shader='solid', tex='纹_砌石', gain=1.0, body=(.05, .05, .052), pale=(.17, .17, .175), tile=1.4, wide=6.0, bump=1.2, bump_wide=.8, shine=.8, gloss=24.0, wear=.8),
 }
@@ -28,7 +28,7 @@ WHAT = [('根_柱', '蜡剖'), ('根_右', '蜡远剖'), ('根_里', '蜡远'), 
 ALBEDO = {'根': (.80, .78, .73), '阶': (.03,) * 3, '崖': (.035,) * 3, '柱': (.03,) * 3, '地': (.03,) * 3, '深': (.03,) * 3, '壁': (.03,) * 3, '碎': (.03,) * 3, '门': (.08,) * 3, '洞': (.03,) * 3}
 GORGE = [          # 冷光：(在哪, 多大一片, 照多远, 石头吃多少, 蜡吃多少)。都在画面外头或者被挡住。头四处是崖缝顶上漏下来的，后两处贴着左崖、右崖往下擦，石头的脊才亮得出来
     (A(-1, 27, 19), 1.6, 40, 380, 70), (A(4.5, 27, 16), 1.5, 40, 260, 55), (A(3, 33, 13.5), 1.2, 22, 60, 14), (A(4, 16, 3.4), .7, 12, 14, 3), (A(-1.6, 13.2, 8.6), .5, 14, 60, 8), (A(3.5, 8.8, 7.8), .5, 14, 34, 3)]
-KEYS = [(A(-10, 1, 9), 1.0, 34, 120), (A(-9, 9, 15), 1.0, 34, 60)]          # 只照蜡、只被蜡挡住的主光，从左上来（崖后头，石头不挡它）：一面亮一面暗，才看得出一根根是圆的；也从蜡里透过去
+KEYS = [(A(-10, 1, 9), 2.4, 34, 120), (A(-9, 9, 15), 2.4, 34, 60)]          # 只照蜡、只被蜡挡住的主光，从左上来（崖后头，石头不挡它）：一面亮一面暗，才看得出一根根是圆的；也从蜡里透过去
 SEAMS = (('根_左', .30, .034, 1.5, 330), ('根_柱', .34, .034, 1.4, 240), ('根_右', .7, .06, 2.0, 70), ('根_里', 1.0, .09, 2.4, 90), ('根_大', .35, .030, 1.2, 70))          # 蜡根的缝里各塞一排小灯：哪一把、隔几米一盏、多亮、照多远、最多几盏
 DEPTH = A(.150, .132, .108)          # 光在蜡里走这么深（米）剩三分之一；红的走得最远
 
@@ -85,12 +85,13 @@ def shine(quick=False):
         if len(b): q = s[b]; d = l.thick(P[q] - N[q] * .006, u[b], r[b], W, sign); X[b] = (fall[b] * (.35 + .65 * ss(.5, -.4, c[b])))[:, None] * np.exp(-d[:, None] / DEPTH)
         return X
     front = lambda j, s, u, r, c, e: e * np.where(wax[s], .8, 4.5) if veil[j] else e          # 最里头那几帘后头的灯：四周的黑石头要看得出被照亮一片
-    E, X, M = l.shine(P, N, lamps, S, 5 if quick else 7, .015, through, front=front); cold = [l.shine(P, N, [(q, A(1, 1, 1), size, far)], S, 9 if quick else 24, .03, log=False)[0][:, 0] for q, size, far, *_ in GORGE]; key = [l.shine(P, N, [(q, A(1, 1, 1), size, far)], W, 9 if quick else 24, .02, through, log=False)[:2] for q, size, far, _ in KEYS]; key = [(np.where(wax, e[:, 0], 0), x) for e, x in key]; tight = np.zeros(len(P), np.float32); tight[wax] = l.tight(P[wax], N[wax], S); e, d = eyes(48); see = l.seen(P, N, S, [(q + o, v, .62) for q, v in zip(e, d) for o in A((0, 0, 0), (.7, 0, .4), (-.7, 0, -.3))])
+    E, X, M = l.shine(P, N, lamps, S, 5 if quick else 7, .015, through, front=front); cold = [l.shine(P, N, [(q, A(1, 1, 1), size, far)], S, 9 if quick else 24, .03, log=False)[0][:, 0] for q, size, far, *_ in GORGE]; key = [l.shine(P, N, [(q, A(1, 1, 1), size, far)], W, 9 if quick else 48, .02, through, log=False)[:2] for q, size, far, _ in KEYS]; key = [(np.where(wax, e[:, 0], 0), x) for e, x in key]; tight = np.zeros(len(P), np.float32); tight[wax] = l.tight(P[wax], N[wax], S); e, d = eyes(48); see = l.seen(P, N, S, [(q + o, v, .62) for q, v in zip(e, d) for o in A((0, 0, 0), (.7, 0, .4), (-.7, 0, -.3))])
     E2 = sum(e * np.where(wax, q[4], q[3]) for e, q in zip(cold, GORGE))[:, None] * COLD + sum((e[:, None] + x) * q[3] for (e, x), q in zip(key, KEYS)); B = l.bake(parts, [], sky, ALBEDO, 80 if quick else 200, block=(), lit={n: E[at[n]] + E2[at[n]] + X[at[n]] for n in names}); pickle.dump((parts, grain, at, B, E, X, M, cold, key, tight, see), open(WARMED, 'wb'), 4); print('光算好了', round(time.time() - t, 1), 's', flush=True)
 
 
 # ---------- 配 ----------
 def mix():
+    from scipy.spatial import cKDTree
     t = time.time(); parts, grain, at, B, E, X, M, cold, key, tight, see = pickle.load(open(WARMED, 'rb')); items = []
     for n, (V, F, C, N) in parts.items():
         m = next(m for q, m in WHAT if n.startswith(q)); s = at[n]; e, q, o = B[n]; wax = n.startswith('根'); L, D = E[s].astype(float), M[s].astype(float)
@@ -104,14 +105,16 @@ def mix():
             e = l.soften(V, F, e, 2) * SKY * (1 - .78 * ss(.10, .60, v))[:, None] * np.exp(-A(0, .10, .30) * ss(.15, .7, v)[:, None])          # 挤在一起的缝里照不进天光，越深越暗、越偏黄
             L = L * (1 - .72 * ss(.22, .85, v))[:, None] + T
             g = ss(.42, .80, v) * ss(.10, .62, k.fbm(V * 1.15, 171, 2)); g = FIRE * (6.5 * l.soften(V, F, g, 1) ** 1.3 + 4.5 * l.soften(V, F, g, 6)) * LIT.get(n, .5); L = L + g          # 缝里有火：一段亮一段黑
-            if grain[n].shape[1] > 2: g = grain[n][:, 2:]; L = L + FIRE * (.32 * l.soften(V, F, g, 5) + .75 * l.soften(V, F, g, 24)); hot = ((1.12 * l.soften(V, F, g, 9)[:, 0]) ** 1.6 * (.62 + .55 * ss(-.35, .40, k.fbm(V * 6, 173, 2)))).clip(0, 1)          # 近处两把粗根上照图开的火沟：沟里最亮，两边的蜡被照透一圈
+            if grain[n].shape[1] > 2:          # 近处两把粗根上照图开的火沟：沟心一线最亮，往两边先快后慢地暗下去，不是一整块平的亮
+                H = np.load(f'{p.WORK}/火沟_{n}.npy'); d, i = cKDTree(H[:, :3]).query(V, 6); r, a = H[i, 3], H[i, 4]; core = (a * np.exp(-(d / (SEAM[0] * r + .012)) ** 2)).max(1); tail = (a * np.exp(-d / (SEAM[1] * r + .05))).max(1); core, tail = l.soften(V, F, core, 2)[:, 0], l.soften(V, F, tail, 6)[:, 0]; L = L + FIRE * (SEAM[2] * tail ** 1.5)[:, None]; hot = (SEAM[3] * core ** 1.3 * (.70 + .45 * ss(-.35, .40, k.fbm(V * 7, 173, 2))) + SEAM[4] * tail ** 1.6).clip(0, 1)
         else: e = e * SKY
         f = l.calm(L @ LUM, 3.9 if wax else 7.0)[:, None]; x, d = l.mix(e, q, L * f, D * f); x = x / np.pi
         if n in HOW: v = k.ridges(V, HOW[n][4], *HOW[n][:3]); C = C * (.40 + .50 * ss(-.60, -.15, v) + 1.3 * ss(-.24, -.03, v)); a = x @ LUM; x = x * np.clip((a / .12) ** .55, .12, 1.5)[:, None]          # 石壁：脊发白，沟里全黑，亮的一片一片地跳出来，不是一整面均匀的灰
         if n.startswith(('根', '阶', '地', '碎')): x, d, o = l.unbury(V, x, d, o, *((.24, .8, .75) if n == '根_大' else (.10, .45, .18) if wax else ()))          # 根埋进别的根里的那半边压黑，两根挨着的地方就有一道细黑缝
         items.append(dict(名=n, 材=m, V=V, N=N, F=F[l.grow(V, F, see[s])[F].any(1)], 深浅=C, 光=x, 向=d, 敞=o, 亮=hot, 湿=.6 if wax else .55, 块=14.0 if n.startswith(('崖', '深')) else 8.0, 杂=l.worn(V, F, N), 纹=grain[n][:, :2] if n in grain else None))
     pack.save(f'{STAGE}/蜡根石阶', items, about(), size=10.0); print('配好', round(time.time() - t, 1), 's')
-SKY, HAZY = .22, .32          # 四面来的光打几折；主光从蜡里透过去算几成
+SEAM = (.70, 1.3, 1.5, 1.25, .30)          # 火沟：沟心多宽、往外散多远（都按沟的粗细算）、照亮旁边的蜡几成、沟心自己多亮、边上自己多亮
+SKY, HAZY = .34, .30          # 四面来的光打几折；主光从蜡里透过去算几成
 HAVE = {'根_左': (1.45, 1.4), '根_大': (.45, 1.1), '根_柱': (.55, .75), '根_帘': (.35, .35)}          # 两盏主光各把根吃几成
 HUSH = {'根_帘': .38}          # 漏下来的冷光只吃几成：这几帘要靠后头的灯透亮
 LIT = {'根_帘': .35, '根_左': .30, '根_大': .25, '根_柱': .15, '根_里': .20, '根_右': .25, '根_滩': 0, '根_薄': 0}          # 缝里的火有多旺
@@ -122,9 +125,9 @@ def about():
     """材质、雾、镜头、路。"""
     s = np.arange(p.FROM, p.TO + .01, .5); foot = p.bend(s, 0 * s); foot[:, 2] = p.tread(s); from scipy.interpolate import PchipInterpolator; E_ = PchipInterpolator(p.EYES[:, 0], p.EYES[:, 1:])(s); a, b = np.radians(E_[:, 3]), np.radians(E_[:, 4]); v = np.stack([np.cos(a) * np.cos(b), np.sin(a) * np.cos(b), -np.sin(b)], -1); shift = (0, (p.HORIZON - p.H / 2) / p.W)
     puffs = [((-1.2, 30, 5.5), (15, 9), (.030, .035, .042), .60, (.6, .4)), ((6.2, 26, 1.0), (15, 9), (.034, .040, .048), .70, (.6, .4)), ((6.0, 31, 9.5), (13, 13), (.030, .036, .043), .55, (.5, .5)), ((3.6, 17.5, -2.6), (16, 5), (.026, .031, .037), .75, (.7, .3)), ((12.5, 36.9, 6.6), (13, 5.4), (.040, .046, .054), .55, (.6, .3)), ((2.0, 36.5, 7.4), (20, 5), (.040, .046, .054), .55, (.9, .3)), ((-6.6, 33.6, 7.6), (7, 5), (.036, .042, .049), .5, (.4, .3))]
-    haze = [(*np.round(pack.turn(A(*q[:3])), 2).tolist(), round(float(.0032 * q[3]), 4)) for q in np.load(f'{p.WORK}/灯.npy')] + [(*pack.turn(A(*q)).tolist(), -w) for q, w in (((-6.0, 27, 7.5), .030), ((-9.0, 35, 9.0), .050), ((3.0, 33, 6.0), .060), ((9.5, 34, 7.0), .045), ((3.0, 24, 1.0), .040))]          # 灯边上的雾；后面几处是崖缝里漏进来的冷光，都在路的后头，人衬在它前头
+    haze = [(*np.round(pack.turn(A(*q[:3])), 2).tolist(), round(float(.0032 * q[3]), 4)) for q in np.load(f'{p.WORK}/灯.npy')] + [(*pack.turn(A(*q)).tolist(), -w, .5) for q, w in (((-6.0, 27, 7.5), .030), ((-9.0, 35, 9.0), .050), ((3.0, 33, 6.0), .060), ((9.5, 34, 7.0), .045), ((3.0, 24, 1.0), .040))]          # 灯边上的雾；后面几处是崖缝里漏进来的冷光，都在路的后头，人衬在它前头；停在图上那个镜头只亮一半，不然后头的石壁、蜡帘全糊成一片
     q = np.arange(1.0, 58, 2.4) + p.FROM; at = p.bend(q, 0 * q); at[:, 2] = p.tread(q); b = np.radians(np.interp(q, p.EYES[:, 0], p.EYES[:, 4])); back = np.interp(q - p.FROM, [0, 33, 37, 44, 48], [1.7, 1.7, 1.0, 1.0, 1.5]); bank = at + np.stack([np.cos(b) * back, np.sin(b) * back, np.interp(q - p.FROM, [33, 38, 43, 47], [1.35, 1.7, 1.7, 1.35])], -1); thick = np.interp(q - p.FROM, [0, 5, 8, 11, 17, 22, 26, 33, 37, 44, 48, 57], [.018, .022, .040, .046, .046, .030, .054, .054, .056, .056, .042, .034])          # 人贴着黑崖走：崖跟前垫一层薄雾，钉在石阶后头
-    return dict(mats=MATS, void=(.006, .0072, .009), flames=[], haze_walk=[(*pack.turn(x).round(2).tolist(), -round(float(w), 4)) for x, w in zip(bank, thick)], flame=dict(wide=1.0, glow=.1, tall=.3), haze=haze, fog=dict(low=(.046, .056, .068), high=(.022, .027, .034), band=(-3, 13), far=(17, 13), top=.96, glow=(.030, .036, .043), glow_dir=pack.turn(unit(A(.12, 1, .22))).tolist(), glow_wide=.09), fog_walk=dict(low=(.050, .060, .073), high=(.026, .032, .040), band=(-2, 18), far=(11.5, 9.5), top=.92), mats_walk={'岩': dict(gain=1.35, bump=.55), '岩左': dict(gain=1.35), '岩剖': dict(gain=1.35), '岩柱': dict(gain=2.0), '阶': dict(gain=3.8), '地': dict(gain=5.0), '门': dict(gain=1.6), '蜡远': dict(gain=2.3), '蜡远剖': dict(gain=2.3)},
+    return dict(mats=MATS, void=(.006, .0072, .009), flames=[], haze_walk=[(*pack.turn(x).round(2).tolist(), -round(float(w), 4)) for x, w in zip(bank, thick)], flame=dict(wide=1.0, glow=.1, tall=.3), haze=haze, fog=dict(low=(.028, .034, .042), high=(.015, .019, .024), band=(-3, 13), far=(17, 17), top=.94, glow=(.030, .036, .043), glow_dir=pack.turn(unit(A(.12, 1, .22))).tolist(), glow_wide=.09), fog_walk=dict(low=(.050, .060, .073), high=(.026, .032, .040), band=(-2, 18), far=(11.5, 9.5), top=.92), mats_walk={'岩': dict(gain=2.0, bump=.55), '岩左': dict(gain=1.35), '岩剖': dict(gain=1.35), '岩柱': dict(gain=2.0), '阶': dict(gain=3.8), '地': dict(gain=5.0), '门': dict(gain=1.6), '蜡远': dict(gain=3.0), '蜡远剖': dict(gain=3.0)},
                 cams={'图': dict(hero=False, **pack.lens(p.CAM, A(1, 0, 0), A(0, 0, -1), A(0, 1, 0), p.F, (p.W, p.H)), shift=shift)}, way=dict(step=.5, foot=pack.turn(foot).round(4).tolist(), eye=pack.turn(E_[:, :3]).round(4).tolist(), look=pack.turn(v).round(5).tolist(), lens=p.F / p.W, shift=shift, cut=np.clip(E_[:, 5], 0, 1).round(3).tolist()),
                 clouds=[dict(at=pack.turn(A(*q)).tolist(), size=z, mat=dict(puff='纹_雾', col=c, thick=t_, rag=.6, scale=sc, drift=(.002, .001), upright=1.0)) for q, z, c, t_, sc in puffs])
 
