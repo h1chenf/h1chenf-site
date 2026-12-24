@@ -21,7 +21,8 @@ const PAD: Dictionary = {"手柄Y": JOY_BUTTON_Y, "手柄LB": JOY_BUTTON_LEFT_SH
 	"手柄上": JOY_BUTTON_DPAD_UP, "手柄下": JOY_BUTTON_DPAD_DOWN, "手柄左": JOY_BUTTON_DPAD_LEFT, "手柄右": JOY_BUTTON_DPAD_RIGHT}
 ## 已经有用处的键，绑上去会一键两用：不许绑
 const TAKEN: Array = [KEY_A, KEY_D, KEY_W, KEY_S, KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_SPACE, KEY_J, KEY_X, KEY_K, KEY_SHIFT, KEY_L, KEY_Q,
-	KEY_CTRL, KEY_C, KEY_R, KEY_F1, KEY_F2, KEY_F3, KEY_F4]
+	KEY_CTRL, KEY_C, KEY_R, KEY_F1, KEY_F2, KEY_F3, KEY_F4,
+	KEY_E, KEY_0, KEY_ESCAPE]      # 12-24 这一行：油灯、换壳试手感、回选档页
 
 static var rev: int = 0                     # 按键表每变一次加一：油画房间要备哪些图跟着变（oil_room.art_list）
 static var _binds: Dictionary = {}          # 现在的按键表 {键名: 招的文件夹名}

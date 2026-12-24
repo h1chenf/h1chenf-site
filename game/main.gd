@@ -5,10 +5,11 @@ extends Node2D
 ##   → 12-16 灰盒：塌方前顺台阶下崖，空寨坡入口的残墙上，首遇洇影「落壁影」（luobiying.gd）。
 ## 画面来源见 level.gd / backdrop.gd；这里只管流程、镜头、雨、字、顿帧和死了重来。没有声音。
 ##
-## 操作：A/D 或 ←/→ 走（按住 Ctrl / C 或连点两下方向 = 跑），空格 跳，J 挥刀，K / Shift 影穿，L 架刀，R 重来，F1 开关雨，F2 开关前景。
+## 操作：A/D 或 ←/→ 走（按住 Ctrl / C 或连点两下方向 = 跑），空格 跳，J 挥刀，K / Shift 影穿，L 架刀，E 点灯 / 歇脚，Esc 回选档页，R 从最后那盏灯重来，0 换壳试手感（不进存档），F1 开关雨，F2 开关前景。
 ## 命令行：godot --path . -- --demo            自动走一遍（到台阶口为止，不进战斗）
 ##         godot --path . -- --capture 目录    自动走一遍并存关键截图（12-17 起最后走进残亭，多存 19–21 三张油画画面）
 ##         godot --path . --fixed-fps 30 -- --oiltest 目录   看残亭过场：从崖脚走进残亭、出几招、走回来，沿途存图（oil/oil_test.gd）
+##         godot --headless --path . -- --savetest   存档、油灯、复生、壳阶段的自检（save/save_test.gd）
 ##         godot --headless --path . -- --selftest   不开窗口，自动打一遍落壁影并检查（selftest.gd）
 ## 12-16 分段：世界切成房间（rooms.gd），开场一个房间，下崖台阶往下是崖脚房间（落壁影）。走到出口黑一下换房间。
 ## 12-17 崖脚往右走出画面是残亭（濡墨鹤那一屏，油画画面，oil/oil_room.gd）：画面规格不同（1920×1080 原生），
@@ -24,6 +25,7 @@ const Luobiying: GDScript = preload("res://luobiying.gd")
 const SelfTest: GDScript = preload("res://selftest.gd")
 const Palette: GDScript = preload("res://palette.gd")
 
+const Feel = preload("res://feel/feel.gd")
 const Impact: GDScript = preload("res://feel/impact.gd")    # 12-22 新手感：镜头、墨、打击声、手柄震动，F3 / F4
 const Rain: GDScript = preload("res://rain_valley.gd")
 const Rooms: GDScript = preload("res://rooms.gd")
@@ -31,6 +33,10 @@ const ArtCache: GDScript = preload("res://art_cache.gd")
 const HeroActor: GDScript = preload("res://hero_actor.gd")
 const HeroLoco: GDScript = preload("res://hero_loco.gd")
 const SkillBook: GDScript = preload("res://skill_book.gd")
+const Save = preload("res://save/save_system.gd")         # 12-24 三个存档槽位
+const SlotPage: GDScript = preload("res://save/slot_page.gd")
+const Shell = preload("res://shell/shell_state.gd")       # 12-24 壳的阶段表
+const Lamps = preload("res://lamp/lamps.gd")              # 12-24 油灯都在哪
 const VIEW: Vector2 = Vector2(640, 360)
 
 @export_group("镜头（都可调）")
@@ -53,7 +59,7 @@ var hint_label: Label
 var enemy: Node2D
 var hp_hud: Node2D
 var fight_label: Label
-var death_label: Label
+var lamp_label: Label               # 12-24 灯旁的“E 点灯 / 歇脚”
 var end_label: Label
 var room: Node2D                    # 现在这个房间（rooms/<房间>.tscn，见 rooms.gd）；level / enemy 都指向它里面的
 var room_id: String = ""
@@ -77,7 +83,19 @@ var _smooth_in: bool = false
 var oil_mode: bool = false          # 现在是不是油画画面（画布 1920×1080）
 var _was_oil: bool = false
 var rain_layer: CanvasLayer
-var deaths: int = 0
+var deaths: int:                    # 碎过几次，记在存档里
+	get:
+		return Save.deaths()
+## 12-24 碎了 → 回到灯旁：影屑散开一会儿，暗一下，灯先亮、人已经站在那儿了。从碎到能动约 1 秒
+const BREAK_SHOW: float = 0.32      # 看得见自己碎开
+const BREAK_DIM: float = 0.18       # 暗下去
+const BACK_HOLD: float = 0.06       # 全暗停一下
+const BACK_IN: float = 0.36         # 亮起来，亮到一半就能动
+var page: Node2D                    # 选档页（save/slot_page.gd）
+var trial: int = -1                 # 按 0 换着试的那一段壳，-1 = 没在试，按碎过几次算
+var fight_lamp: String = ""         # 打 BOSS 时把门口那盏灯写在这里，碎了就回它旁边；空的 = 回最后用过的那盏
+var _dest: String = Lamps.HOME      # 正要回哪盏灯（HOME = 灯芯家窗下）
+signal returned(lamp: String)       # 人已经回到灯旁。打 BOSS 碎了：房间已经整个重搭过，BOSS 从头打，开场看 Save.has_seen
 var _fight_shown: bool = false
 
 # 顿帧 / 慢镜 / 震屏（按真实时间算，不受 time_scale 影响）
@@ -112,6 +130,13 @@ func _ready() -> void:
 	RenderingServer.set_default_clear_color(Color.BLACK)
 	ArtCache.prefetch(_always() + Rooms.art_of(Rooms.START), true)     # 后台一起解着，下面搭场景用到时多半已经好了
 	var args: PackedStringArray = OS.get_cmdline_user_args()
+	var by_hand: bool = true        # 12-24 人在玩。自检、录像、截图不出选档页，也不碰真存档
+	for a: String in args:
+		if a.begins_with("--") and a != "--old-feel":
+			by_hand = false
+	if not by_hand:
+		Save.off = true
+		Save.leave()
 	demo = args.has("--demo") or args.has("--capture")
 	var ci: int = args.find("--capture")
 	if ci >= 0 and ci + 1 < args.size():
@@ -162,6 +187,15 @@ func _ready() -> void:
 	_set_oil_mode(false)            # 12-17：从像素画面 640×360 开始（画布由外框 screen.gd 生）
 	# 主角 v4 不再描一圈冷灰边：离灯远是冷的深墨色，靠近灯才出暖轮廓光（player.gd _update_lamp）
 	_place_camera(true)
+	if by_hand:
+		if Save.slot >= 0:
+			_begin()                # 按 R 重来：还是这个槽位
+		else:
+			_open_page()
+	if args.has("--savetest"):
+		var sv: Node = load("res://save/save_test.gd").new()
+		sv.main = self
+		add_child(sv)
 	if args.has("--selftest"):
 		var st: Node = SelfTest.new()
 		st.main = self
@@ -223,8 +257,8 @@ func _build_ui() -> void:
 	hint_label.visible = false
 	fight_label = _label("J 挥刀    K 影穿    L 架刀", 12, Color(0.62, 0.62, 0.60), Rect2(0, 338, 640, 20), HORIZONTAL_ALIGNMENT_CENTER)
 	fight_label.visible = false
-	death_label = _label("", 12, Color(0.70, 0.69, 0.66), Rect2(0, 150, 640, 60), HORIZONTAL_ALIGNMENT_CENTER)
-	death_label.visible = false
+	lamp_label = _label("", 12, Color(0.62, 0.62, 0.60), Rect2(0, 338, 640, 20), HORIZONTAL_ALIGNMENT_CENTER)
+	lamp_label.visible = false
 	end_label = _label("灰盒到这里为止（往前是空寨坡，待做）", 12, Color(0.62, 0.62, 0.60), Rect2(0, 338, 640, 20), HORIZONTAL_ALIGNMENT_CENTER)
 	end_label.visible = false
 	# 血：左上角几个小方块，开打以后才出现
@@ -233,6 +267,11 @@ func _build_ui() -> void:
 	hp_hud.draw.connect(_draw_hp)
 	ui.add_child(hp_hud)
 	player.hp_changed.connect(func(_h: int, _m: int) -> void: hp_hud.queue_redraw())
+	page = SlotPage.new()
+	page.font = _font()
+	page.visible = false
+	page.picked.connect(_on_picked)
+	ui.add_child(page)
 
 
 ## 显卡头一次碰到一张图要现搬、头一次画某种图形要现编译，都会顿一下。趁全黑（全雾）的时候在黑场后面各画一个点，打起来就不会了。
@@ -270,17 +309,168 @@ func _on_enemy_risen() -> void:
 		get_tree().create_timer(6.0, true, false, true).timeout.connect(func() -> void: fight_label.visible = false)
 
 
-## 灰盒里死了：黑一下，说一句"回修锁铺缝了一针"，然后从台阶口重来，招架换成缝腕版。
+# ---------------- 存档、油灯、复生（12-24） ----------------
+
+func _open_page() -> void:
+	state = "slots"
+	black.modulate.a = 1.0
+	page.open(maxi(Save.last, 0))
+
+
+func _on_picked(i: int) -> void:
+	if Save.pick(i):
+		_begin()
+	else:
+		page.open(i)
+
+
+## 选好档了，接着玩：从最后那盏灯开始；一盏都没点过，就从开场翻窗开始。
+func _begin() -> void:
+	player.wear(_stage_now())
+	for l: Node2D in room.lamps:        # 开机时先搭好的那间，那时还不知道是哪个档
+		l.setup(l.id, Save.is_lit(l.id))
+	state_t = 0.0
+	if Lamps.has(str(Save.data["lamp"])):
+		_dest = str(Save.data["lamp"])
+		player.control_locked = true
+		state = "load"
+	else:
+		Save.visit(room_id)
+		state = "wake"
+
+
+## 现在该穿第几段壳。
+func _stage_now() -> int:
+	return trial if trial >= 0 else Shell.stage_for(deaths)
+
+
+## 碎的那一刻：当场记一次、存盘，然后定回哪儿。
 func _on_player_died() -> void:
-	deaths += 1
+	Save.add_death()
+	_dest = _return_to()
 	state = "dead"
 	state_t = 0.0
-	ArtCache.prefetch(Rooms.art_of(Rooms.RESPAWN_ROOM), true)     # 台阶口那个房间的图要是放掉了，现在就开始解
+	ArtCache.prefetch(Rooms.art_of(_room_at(_dest)), true)      # 那个房间的图要是放掉了，现在就开始解
+	hint_label.visible = false
 	fight_label.visible = false
-	if deaths == 1:
-		death_label.text = "第 1 次死：回修锁铺，她给你缝上第一块护腕（缝腕）\n灰盒里直接从台阶口重来，招架换成缝腕版"
+	lamp_label.visible = false
+
+
+## 碎了回哪盏灯。第 1 次和收针都回修锁铺：屋里那间还没做，先从灯芯家的窗里翻出来。
+func _return_to() -> String:
+	if deaths == 1 or Shell.should_close(deaths, false):
+		return Lamps.HOME
+	if Lamps.has(fight_lamp) and Save.is_lit(fight_lamp):
+		return fight_lamp
+	return str(Save.data["lamp"]) if Lamps.has(str(Save.data["lamp"])) else Lamps.HOME
+
+
+func _room_at(lamp: String) -> String:
+	return Lamps.room_of(lamp) if Lamps.has(lamp) else Rooms.START
+
+
+## 把人送到某盏点亮的灯旁（以后灯和灯之间互传也用它）。没点亮的不去。
+func send_to(lamp: String) -> bool:
+	if state != "play" or not Save.is_lit(lamp) or not Lamps.has(lamp):
+		return false
+	_dest = lamp
+	player.control_locked = true
+	ArtCache.prefetch(Rooms.art_of(_room_at(lamp)), true)
+	lamp_label.visible = false
+	state = "dead"
+	state_t = BREAK_SHOW
+	return true
+
+
+## 点亮过的灯，按点亮的先后（以后互传的菜单用）。
+func lit_lamps() -> PackedStringArray:
+	return PackedStringArray(Save.data["lit"])
+
+
+## 全暗里：房间整个重搭（没打赢的敌人都从头来），人站到灯旁。
+func _arrive() -> void:
+	_enter_room(_room_at(_dest))
+	black.color = Color.BLACK
+	hp_hud.visible = false
+	fight_lamp = ""
+	state_t = 0.0
+	if _dest == Lamps.HOME:
+		player.respawn(Level.WINDOW, _stage_now())
+		player.visible = false
+		player.control_locked = true
+		state = "home"
 	else:
-		death_label.text = "第 %d 次死（灰盒里壳只做到缝腕）\n从台阶口重来" % deaths
+		player.respawn(Lamps.stand(_dest), _stage_now())
+		player.visible = not oil_mode
+		player.control_locked = true
+		for l: Node2D in room.lamps:
+			if l.id == _dest:
+				l.sway()
+		state = "back"
+	_place_camera(true)
+	returned.emit(_dest)
+
+
+## 主角跟前有没有能用的灯：站在地上、没在打架。没有就是 null。
+func lamp_here() -> Node2D:
+	if state != "play" or demo or player.is_dead() or player.control_locked or not player.is_on_floor():
+		return null
+	for l: Node2D in room.lamps:
+		if l.near(player.position.x):
+			return null if _fighting() else l
+	return null
+
+
+func _fighting() -> bool:
+	for f: Node in [enemy] + room.foes:
+		if f != null and is_instance_valid(f) and f.is_combat():
+			return true
+	return false
+
+
+## 点灯 / 歇脚：回满血、存盘，以后碎了就回这盏。
+func use_lamp(l: Node2D) -> void:
+	Save.rest_at(l.id)
+	if l.lit:
+		l.sway()
+	else:
+		l.light()
+	player.heal_full()
+
+
+func _update_lamp_label() -> void:
+	var l: Node2D = lamp_here()
+	lamp_label.visible = l != null
+	if l != null:
+		hint_label.visible = false
+		lamp_label.text = "E 歇脚" if l.lit else "E 点灯"
+
+
+## 打赢的精英和 BOSS 记进存档，以后不再出现。
+func _watch_beaten() -> void:
+	for f: Node in [enemy] + room.foes:
+		if f != null and is_instance_valid(f) and f.is_dead() and _keeps_dead(f):
+			Save.beat(str(f.foe_name))
+
+
+func _keeps_dead(f: Node) -> bool:
+	return f.get("foe_name") != null and Feel.tier_of(str(f.foe_name)) in ["精英", "BOSS"]
+
+
+## 按 0：一段一段换着试，转一圈回到本来那一段。只管手感，不写进存档。
+func _try_shell() -> void:
+	trial = trial + 1 if trial + 1 < Shell.count() else -1
+	player.wear(_stage_now())
+	hp_hud.visible = true
+	feel.toast(("试第 %d 段：%s（不进存档）" % [trial, Shell.title(trial)]) if trial >= 0 else "回到本来那一段：%s" % Shell.title(_stage_now()), 2.5)
+
+
+## 壳阶段表.json 改过了就重读（切回游戏时 feel/impact.gd 会叫）。
+func reload_shell() -> void:
+	var why: String = Shell.load_table()
+	if why != "":
+		feel.toast(why, 4.0)
+	player.load_shell()
 
 
 func hitstop(t: float) -> void:
@@ -319,6 +509,26 @@ func _input(e: InputEvent) -> void:
 	var any_press: bool = (k != null and k.pressed and not k.echo) or (jb != null and jb.pressed)
 	if not any_press:
 		return
+	if state == "slots":
+		page.key(e)
+		get_viewport().set_input_as_handled()
+		return
+	if state == "play" and not demo:
+		if (k != null and k.physical_keycode == KEY_E) or (jb != null and jb.button_index == JOY_BUTTON_BACK):
+			var l: Node2D = lamp_here()
+			if l != null:
+				use_lamp(l)
+				get_viewport().set_input_as_handled()
+			return
+		if k != null and k.physical_keycode == KEY_0:
+			_try_shell()
+			get_viewport().set_input_as_handled()
+			return
+		if (k != null and k.physical_keycode == KEY_ESCAPE) or (jb != null and jb.button_index == JOY_BUTTON_START):
+			get_viewport().set_input_as_handled()
+			Save.leave()
+			get_tree().reload_current_scene()
+			return
 	if k != null and k.physical_keycode == KEY_R:
 		get_viewport().set_input_as_handled()      # 12-17 画面外框：重来会把画布连同外框一起换掉，这个键到此为止
 		get_tree().reload_current_scene()
@@ -331,7 +541,7 @@ func _input(e: InputEvent) -> void:
 	if k != null and k.physical_keycode == KEY_F2:
 		level.front.visible = not level.front.visible
 		return
-	if state == "exit" or state == "enter":
+	if state in ["exit", "enter", "dead", "load", "home", "back"]:
 		get_viewport().set_input_as_handled()      # 换房间的黑场里不收跳 / 挥刀 / 影穿
 
 
@@ -352,7 +562,7 @@ func _landed() -> void:
 	state_t = 0.0
 	player.vault_end(Level.START)
 	player.control_locked = false
-	hint_label.visible = not demo
+	hint_label.visible = not demo and deaths == 0
 
 
 func _process(delta: float) -> void:
@@ -372,6 +582,8 @@ func _process(delta: float) -> void:
 			if hint_label.visible and state_t > 6.0:
 				hint_label.visible = false
 			end_label.visible = false   # 12-17 崖脚右头不再是尽头：往右走出画面就是残亭
+			_watch_beaten()
+			_update_lamp_label()
 			_check_exits()
 		"exit":
 			# 换房间①：黑下去（进出油画房间是变成雨雾），主角接着往出口方向走出画面；全黑以后把下一个房间的图送上显存，送完就换
@@ -391,21 +603,28 @@ func _process(delta: float) -> void:
 				state_t = 10.0
 				black.color = Color.BLACK
 		"dead":
-			black.modulate.a = _step_alpha((state_t - 1.0) / 0.5, 6.0)
-			death_label.visible = state_t > 1.6
-			if state_t > 1.6 and ArtCache.pump(Rooms.art_of(Rooms.RESPAWN_ROOM), UPLOAD_MS) and state_t > 4.2:
-				_enter_room(Rooms.RESPAWN_ROOM)      # 回到台阶口所在的房间（开场房间）；崖脚房间下次进去重新载入，落壁影回到墙上
-				player.respawn(Level.RESPAWN, mini(deaths, 1))
-				hp_hud.visible = false
-				death_label.visible = false
-				state = "back"
-				state_t = 0.0
-				_place_camera(true)
+			# 碎了①：影屑散开，暗下去；全暗以后等那个房间的图上好显存，马上换过去
+			black.modulate.a = _fade_alpha((state_t - BREAK_SHOW) / BREAK_DIM, oil_mode)
+			if state_t >= BREAK_SHOW + BREAK_DIM and ArtCache.pump(Rooms.art_of(_room_at(_dest)), UPLOAD_MS):
+				_arrive()
+		"load":
+			# 读档：一开始就是黑的，图好了就站到灯旁
+			black.modulate.a = 1.0
+			if ArtCache.pump(_always() + Rooms.art_of(_room_at(_dest)), UPLOAD_MS):
+				_arrive()
 		"back":
-			black.modulate.a = _step_alpha(1.0 - state_t / 0.5, 6.0)
-			if state_t > 0.5:
+			# 碎了②：在灯旁亮起来，亮到一半就能动
+			black.modulate.a = _fade_alpha(1.0 - (state_t - BACK_HOLD) / BACK_IN, oil_mode)
+			if state_t > BACK_HOLD + BACK_IN * 0.5:
+				player.control_locked = false
+			if state_t > BACK_HOLD + BACK_IN:
 				state = "play"
 				state_t = 10.0
+		"home":
+			# 回了修锁铺：窗先亮出来，他再从窗里翻出来
+			black.modulate.a = _fade_alpha(1.0 - (state_t - BACK_HOLD) / BACK_IN, false)
+			if state_t > BACK_HOLD + BACK_IN:
+				_vault()
 
 	_warm.visible = black.modulate.a >= 1.0
 	if _warm.visible:
@@ -467,6 +686,10 @@ func _enter_room(id: String) -> void:
 		enemy.fx = self
 		enemy.passive = capture_dir != ""
 		enemy.risen.connect(_on_enemy_risen)
+	for f: Node in [enemy] + room.foes:     # 12-24 打赢过的精英不再出现
+		if f != null and _keeps_dead(f) and Save.is_beaten(str(f.foe_name)):
+			f.leave_beaten()
+	Save.visit(id)
 	for f: Node2D in room.foes:         # 12-17 洇影批量：房间里别的敌人也要 player / fx
 		f.player = player
 		f.fx = self

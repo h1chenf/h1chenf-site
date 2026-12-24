@@ -119,6 +119,12 @@ func is_hittable() -> bool:
 	return _hurt_open()
 
 
+## 12-24 存档里已经打赢过的：一进房间就不在了。
+func leave_beaten() -> void:
+	state = "gone"
+	visible = false
+
+
 ## 子类可以在某些动作里关掉挨打（钻进地里、贴墙）
 func _hurt_open() -> bool:
 	return true

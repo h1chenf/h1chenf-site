@@ -35,6 +35,7 @@ const COMBAT: Array[int] = [S.IDLE, S.APPROACH, S.SWEEP_WIND, S.SWEEP, S.PUSH_WI
 @export var stagger_by_stage: Array[float] = [0.25, 0.30]   # 被架开后的硬直：0 死 / 缝腕（都不给多少先手）
 @export var reveal_time: float = 0.25       # 架开时露出生前人形的时长
 
+const WAKE_PAST: float = 200.0                       # 过了墙这么远以内会惊动它
 const WALL_LIFT: float = 5.0                         # 墙根比路面上的脚底线高几像素
 const C_SHADOW: Color = Color(0.20, 0.205, 0.215)   # 墙上的薄影 V≈2.2
 const C_WETMARK: Color = Color(0.43, 0.44, 0.45)    # 淌走后墙上的淡白湿痕
@@ -257,7 +258,8 @@ func _physics_process(delta: float) -> void:
 	var pdead: bool = p == null or bool(p.call("is_dead"))
 	match state:
 		S.WALL:
-			if p != null and not pdead and not passive and p.position.x >= wall_x:
+			# 走过墙根才惊动。从右边来的（崖脚那盏灯旁、残亭出来）离得远就不管，走近了才下来
+			if p != null and not pdead and not passive and p.position.x >= wall_x and p.position.x < wall_x + WAKE_PAST:
 				_go(S.STOP)
 		S.STOP:
 			if _t >= 0.3:

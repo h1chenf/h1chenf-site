@@ -261,11 +261,13 @@ func _physics_process(delta: float) -> void:
 			elif _t > 40.0:
 				_check(false, "40 秒没被打死")
 				_next()
-		11:  # 重来后是缝腕；台阶口在开场房间（崖边路上），再走下台阶进崖脚房间，落壁影回到墙上
+		11:  # 第 1 次碎：回灯芯家窗下（修锁铺屋里还没做），翻窗出来是缝腕；再走下台阶进崖脚房间，落壁影回到墙上
 			if not _did:
 				if main.state == "play" and _t > 1.0:
-					_check(p.stage == 1 and p.hp == 4, "死后从台阶口重来，换成缝腕（血 %d/4）" % p.hp)
-					_check(p.position.x < 3295.0 and main.room_id == "kaichang", "重来的位置在台阶口（开场房间，现在在 %s）" % main.room_id)
+					_check(p.stage == 1 and p.hp == 4, "碎了重来，换成缝腕（血 %d/4）" % p.hp)
+					_check(absf(p.position.x - Lv.START.x) < 3.0 and main.room_id == "kaichang", "第 1 次碎，从灯芯家窗里翻出来（x=%.0f，现在在 %s）" % [p.position.x, main.room_id])
+					p.position = Vector2(3250, 219)
+					p.velocity = Vector2.ZERO
 					_did = true
 					_t = 0.0
 			else:
@@ -545,7 +547,7 @@ func _physics_process(delta: float) -> void:
 					var dmg: Array = []
 					for h: Array in _dummy.hits:
 						dmg.append(h[0])
-					_check(dmg == [1.0, 1.0, 1.5], "三刀都砍中，折竹 ×1.5（伤害 %s）" % str(dmg))
+					_check(dmg == [p.swing_damage, p.swing_damage, p.swing_damage * 1.5], "三刀都砍中，折竹 ×1.5（伤害 %s，这一段壳 ×%.2f）" % [str(dmg), p.swing_damage])
 					var t_hit: int = int(p._mv["duanshui"]["hit"][0][0])
 					_check(_k1 - _k0 >= t_hit and _k1 - _k0 <= t_hit + 3,
 						"断水起手 %d 个 tick：按下后第 %d 个物理帧砍中" % [t_hit, _k1 - _k0])
@@ -692,7 +694,7 @@ func _physics_process(delta: float) -> void:
 					if not p.swinging and p.is_on_floor():
 						var d26: float = float(_dummy.hits[0][0]) if _dummy.hits.size() > 0 else 0.0
 						_check(p.move_log == ["duanyue"] and _cnt >= 4, "空中 下 + J 出断岳，先悬停 %d 个物理帧再贯落" % _cnt)
-						_check(_cnt2 == 0 and _dummy.hits.size() == 1 and d26 == 1.5, "断岳下落途中没有判定，落地那一下砍中 ×1.5（空中 %d 刀，落地后共 %d 刀）" % [_cnt2, _dummy.hits.size()])
+						_check(_cnt2 == 0 and _dummy.hits.size() == 1 and d26 == p.swing_damage * 1.5, "断岳下落途中没有判定，落地那一下砍中 ×1.5（空中 %d 刀，落地后共 %d 刀）" % [_cnt2, _dummy.hits.size()])
 						_next()
 				if _t > 4.0:
 					_check(false, "断岳那一步超时（出过 %s）" % str(p.move_log))

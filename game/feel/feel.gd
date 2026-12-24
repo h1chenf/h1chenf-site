@@ -29,12 +29,12 @@ static var _stamp: int = 0
 
 static func table() -> Dictionary:
 	if _table.is_empty():
-		reload()
+		load_table()
 	return _table
 
 
 ## 重读分级表。返回空 = 没问题；不空 = 哪里写错了（这时还用上一次对的那份）。
-static func reload() -> String:
+static func load_table() -> String:
 	var stamp: int = FileAccess.get_modified_time(PATH)
 	if stamp == _stamp and not _table.is_empty():
 		return ""
