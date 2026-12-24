@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 从头算出地底四间场景，存到 tools/art/godot/underground/stage/。四核上约五分钟。
+# 从头算出地底四间场景，存到 tools/art/godot/underground/stage/。四核上五到八分钟。
 #   run.sh                 细纹、主角剪影、四间
 #   run.sh 蜡根桥 …        只算这几间
 # 换地方存就设 STAGE；中间文件在 UNDER_WORK（默认 ~/work/underground）。
