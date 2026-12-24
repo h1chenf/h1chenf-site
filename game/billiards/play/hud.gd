@@ -12,7 +12,7 @@ const KEYS: Array = [
 	["鼠标左右", "瞄准，按住 Shift 细调"], ["鼠标上下", "趴低、站高"], ["滚轮", "拉近、拉远"],
 	["按住左键或 S", "运杆：先往后拉，再往前推；松开或点右键就不打了"], ["按住 E", "移鼠标选打点，点右键回正中"], ["W / X", "抬高、放低杆尾"],
 	["← →", "一丝一丝地瞄"], ["Tab", "正上方俯视"], ["F", "参考线：短、长（自己练才有）、关"], ["M", "换成蓄力条"], ["- / =", "推杆灵敏度"],
-	["空格", "按住快放"], ["Z", "自己练：退回上一杆"], ["G", "自己练：随手摆球"], ["N", "自己练 / 两人轮打"], ["R", "重新摆一局"], ["F2", "调手感"], ["F3", "看帧数"], ["F11", "全屏"], ["Esc", "退出"]]
+	["空格", "按住快放"], ["Z", "自己练：退回上一杆"], ["G", "自己练：随手摆球"], ["N", "自己练 / 两人轮打"], ["R", "重新摆一局"], ["F2", "调手感"], ["F3", "看帧数"], ["F4", "画质。卡的时候会自己降"], ["F11", "全屏"], ["Esc", "退出"], ["H", "收起、摊开这一页"]]
 
 var font: Font
 var view: Dictionary = {}                      # 主场景每帧填的：画什么
@@ -24,11 +24,11 @@ func _draw() -> void:
 		return
 	_k = size.y / 1080.0
 	_score()
-	_dial()
-	_message()
 	if view.get("keys", false):
 		_all_keys()
-	elif view.has("hint"):
+	_dial()
+	_message()
+	if view.has("hint"):
 		_text(Vector2(size.x * 0.5, size.y - 26 * _k), view.hint, 20, DIM, HORIZONTAL_ALIGNMENT_CENTER)
 	if view.has("power"):
 		_power(view.power)
@@ -130,7 +130,7 @@ func _ask() -> void:
 func _all_keys() -> void:
 	var line: float = 33 * _k
 	var h: float = KEYS.size() * line + 40 * _k
-	var at: Vector2 = Vector2(36 * _k, size.y - h - 36 * _k)
+	var at: Vector2 = Vector2(size.x - 796 * _k, size.y - h - 176 * _k)        # 靠右：不挡开球线，也不挡瞄准线
 	draw_rect(Rect2(at, Vector2(760 * _k, h)), Color(0.04, 0.041, 0.046, 0.84))
 	for k: int in KEYS.size():
 		var y: float = at.y + 42 * _k + k * line

@@ -604,7 +604,7 @@ func _push_at(speed: float, gap: Callable) -> float:
 func _table_side() -> void:
 	_strokes_by_mouse()
 	var w: Window = get_window()
-	var was: Array = [w.content_scale_mode, w.msaa_3d, Input.use_accumulated_input]
+	var was: Array = [w.content_scale_mode, w.msaa_3d, Input.use_accumulated_input, w.scaling_3d_scale]
 	_b = load("res://billiards/billiards.tscn").instantiate()
 	_b.alone_auto = true
 	add_child(_b)
@@ -622,6 +622,7 @@ func _table_side() -> void:
 	_eyes()
 	var most: int = int(_b.stage.triangles["台呢"]) + int(_b.stage.triangles["桌架"]) + int(_b.stage.triangles["灯"])
 	_check(most <= 12000 and int(_b.stage.triangles["每颗球"]) <= 1100, "面数在预算里：桌子加灯 %d 个三角面（最多 12000），每颗球 %d 个（最多 1100）" % [most, _b.stage.triangles["每颗球"]])
+	_quality()
 	var left: Array = [0]
 	_b.leave.connect(func() -> void: left[0] += 1)
 	_b._key(KEY_ESCAPE)
@@ -632,7 +633,7 @@ func _table_side() -> void:
 	_b._key(KEY_ESCAPE)
 	_check(asked and stayed and left[0] == 1, "Esc 先问一句：按别的键接着打，再按一次 Esc 才走")
 	_b.free()
-	_check(was == [w.content_scale_mode, w.msaa_3d, Input.use_accumulated_input], "走的时候把主游戏的窗口设置原样还回去")
+	_check(was == [w.content_scale_mode, w.msaa_3d, Input.use_accumulated_input, w.scaling_3d_scale], "走的时候把主游戏的窗口设置原样还回去")
 
 
 func _strokes_by_mouse() -> void:
@@ -1004,3 +1005,23 @@ func _eyes() -> void:
 	_b._key(KEY_TAB)
 	_frames(120)
 	_check(inside and straight and (-cam.basis.z).dot(Vector3.DOWN) < 0.98, "Tab 正上方俯视，整张桌子都在画面里，再按切回来")
+
+
+## 画质自己降：60 帧不动，25 帧一档一档降到底；切出去回来那一下长帧不算；自己挑过就不再动
+func _quality() -> void:
+	var e: RefCounted = _b.Ease.new()
+	for _k: int in 600:
+		e.feed(1.0 / 60.0)
+	e.feed(5.0)
+	for _k: int in 200:
+		e.feed(1.0 / 60.0)
+	var steady: bool = e.level == 0
+	for _k: int in 400:
+		e.feed(1.0 / 25.0)
+	var low: bool = e.level == e.LEVELS.size() - 1
+	_b._key(KEY_F4)
+	var w: Window = get_window()
+	var picked: bool = _b.easy.level == 1 and w.msaa_3d == Viewport.MSAA_2X and is_equal_approx(w.scaling_3d_scale, 0.85)
+	for _k: int in 400:
+		_b.easy.feed(1.0 / 25.0)
+	_check(steady and low and picked and _b.easy.level == 1, "画质：60 帧时不动，跟不上就一档一档降，F4 自己挑过就不再自动")

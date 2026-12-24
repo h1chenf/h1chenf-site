@@ -13,6 +13,7 @@ const Stroke: GDScript = preload("res://billiards/play/stroke.gd")
 const Replay: GDScript = preload("res://billiards/play/replay.gd")
 const Guide: GDScript = preload("res://billiards/play/guide.gd")
 const Feel: GDScript = preload("res://billiards/play/feel.gd")
+const Ease: GDScript = preload("res://billiards/play/ease.gd")
 const Hud: GDScript = preload("res://billiards/play/hud.gd")
 const TunePanel: GDScript = preload("res://billiards/play/panel.gd")
 
@@ -25,12 +26,14 @@ const R: float = Spec.R
 const FINE: float = 0.12                       # 按住 Shift 慢多少
 const TILT_MAX: float = 20.0                   # 抬尾最多几度
 const SPIN_MAX: float = 0.5                    # 打点离球心最多半个半径：再往外真杆会打滑，这里直接不让选
+const SEEN: String = "user://台球_看过按键"      # 有这个文件就不再一打开就摊开按键
 const GUIDE_SPEED: float = 2.5                 # 参考线按这个力度算
 
 var state: int = AIM
 var game: RefCounted = Match.new()
 var feel: RefCounted = Feel.new()
 var stroke: RefCounted = Stroke.new()
+var easy: RefCounted = Ease.new()
 var replay: RefCounted
 var stage: Node3D
 var guide: Node3D
@@ -87,9 +90,9 @@ var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 func _enter_tree() -> void:
 	# 主游戏是 640×360 的像素画面按整数倍放大；台球要按窗口的真实像素画，走的时候原样还回去
 	var w: Window = get_window()
-	_window_was = [w.content_scale_mode, w.msaa_3d, Input.use_accumulated_input]
+	_window_was = [w.content_scale_mode, w.msaa_3d, Input.use_accumulated_input, w.scaling_3d_scale]
 	w.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
-	w.msaa_3d = Viewport.MSAA_4X
+	easy.put_on(w)
 	Input.use_accumulated_input = false
 
 
@@ -101,6 +104,7 @@ func _exit_tree() -> void:
 	w.content_scale_mode = _window_was[0]
 	w.msaa_3d = _window_was[1]
 	Input.use_accumulated_input = _window_was[2]
+	w.scaling_3d_scale = _window_was[3]
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
@@ -109,6 +113,7 @@ func _ready() -> void:
 	game.rng.randomize()
 	if not alone_auto:
 		feel.load_saved()
+		_show_keys = not FileAccess.file_exists(SEEN)      # 头一回打开，先把按键摊开；打出第一杆就收起来
 	stage = Stage.new()
 	add_child(stage)
 	guide = Guide.new()
@@ -219,6 +224,9 @@ func _to_aim(look: bool) -> void:
 
 
 func shoot(speed: float) -> void:
+	if not alone_auto and not FileAccess.file_exists(SEEN):
+		FileAccess.open(SEEN, FileAccess.WRITE)
+		_show_keys = false
 	_last_speed = speed
 	_stick_speed = speed
 	_stick_push = 0.0
@@ -402,9 +410,19 @@ func _key(k: int) -> bool:
 		KEY_F3:
 			_show_frames = not _show_frames
 			RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), _show_frames)
+		KEY_F4:
+			easy.pick_next()
+			easy.put_on(get_window())
+			_dirty = true
+			toast("画质：" + easy.name())
 		KEY_F11:
 			var w: Window = get_window()
-			w.mode = Window.MODE_WINDOWED if w.mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
+			if w.mode == Window.MODE_FULLSCREEN:
+				w.mode = Window.MODE_WINDOWED
+				w.size = DisplayServer.screen_get_size(w.current_screen) * 2 / 3
+				w.move_to_center()
+			else:
+				w.mode = Window.MODE_FULLSCREEN
 		KEY_S:
 			if not panel.visible:
 				_press()
@@ -515,6 +533,9 @@ static func _now() -> float:
 
 
 func _process(delta: float) -> void:
+	if get_window().has_focus() and easy.feed(delta):
+		easy.put_on(get_window())
+		_dirty = true
 	tick(delta, _now())
 
 
@@ -632,7 +653,7 @@ func _place_things(delta: float) -> void:
 		else:
 			var s: RefCounted = game.solver()
 			s.strike(0, GUIDE_SPEED, aim, side, up, deg_to_rad(tilt))
-			guide.show_for(s, guide_mode, 1.7 if _is_top() else 1.0)
+			guide.show_for(s, guide_mode, (1.7 if _is_top() else 1.0) * easy.line())
 	guide.visible = state == AIM or state == STROKE
 
 
@@ -764,7 +785,7 @@ func _fill_hud(delta: float) -> void:
 	if state == STROKE and bar_mode:
 		v.power = _bar()
 	if _show_frames:
-		v.frames = "每秒 %d 帧，显卡一帧 %.1f 毫秒" % [Engine.get_frames_per_second(), RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())]
+		v.frames = "画质%s，每秒 %d 帧，显卡一帧 %.1f 毫秒" % [easy.name(), Engine.get_frames_per_second(), RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())]
 	if _asking:
 		v.ask = "再按一次 Esc 退出，按别的键接着打"
 	hud.view = v
