@@ -20,7 +20,7 @@ MATS = {
     '中塔近': dict(shader='solid', tex='纹_砌石', body=(.0125, .0128, .0140), pale=(.050, .050, .053), tile=7.0, wide=25.0, bump=2.2, bump_wide=1.8, shine=.4, gloss=18.0, wear=.8, gain=5.0, fibre=(0, 1, 0, 4.0), farther=62.0),
     '岩': ROCK,
     '崖': dict(ROCK, gain=3.6, pale=(.055, .057, .062), shine=.9, gloss=22.0, env=.08, calm=.8, fibre=(0, 1, 0, 2.2)),
-    '顶': dict(shader='solid', tex='纹_岩', body=(.050, .055, .062), pale=(.17, .18, .20), tile=47.0, wide=133.0, bump=.6, bump_wide=1.4, shine=.1, gloss=12.0, wear=.2, gain=3.0),
+    '顶': dict(shader='solid', tex='纹_岩', body=(.050, .055, .062), pale=(.17, .18, .20), tile=26.0, wide=90.0, bump=.35, bump_wide=1.0, fibre=(0, .7, .7, 6.0), shine=.1, gloss=12.0, wear=.2, gain=3.0),
     '挂': dict(shader='solid', tex='纹_岩', body=(.019, .0203, .0232), pale=(.046, .049, .056), tile=6.0, wide=21.0, bump=.9, bump_wide=1.6, shine=.5, gloss=26.0, wear=.3, gain=2.0, env=.08, env_dir=GLOW, fibre=(0, 1, 0, 6.0), farther=60.0),
     '帘远': dict(shader='solid', tex='纹_岩', body=(.019, .0203, .0232), pale=(.050, .053, .060), tile=11.0, wide=37.0, bump=1.4, bump_wide=1.8, shine=.2, gloss=18.0, wear=.3, gain=4.0, fibre=(0, 1, 0, 6.0), farther=60.0),
     '街': dict(shader='solid', tex='纹_砌石', body=(.022, .0225, .024), pale=(.074, .074, .078), tile=2.0, wide=8.0, bump=2.0, bump_wide=.8, shine=2.2, gloss=60.0, wear=.7, env=.22, patch=.6, env_dir=GLOW),
