@@ -79,8 +79,6 @@ var _stick_seen: float = 1.0
 var _stick_push: float = 0.0                   # 撞完球杆头往前送了多少
 var _stick_far: float = 0.0                    # 最多送多远：前面近处有球就少送一点，别从球里穿过去
 var _stick_stay: float = 0.0                   # 送完停多久再收走
-var _lunge: float = 0.0                        # 这一杆有多猛，0 到 1：镜头跟着往前冲一下
-var _jolt: float = 0.0                         # 撞得多重，0 到 1：镜头轻轻一震，很快就没了
 var _lift: float = 0.0                         # 画出来的杆抬了多少度（让开库边和后面的球）
 var _since: float = 0.0                        # 出杆以后过了多久
 var _watch: float = 0.0                        # 看球滚的时候镜头站起来一点，0 到 1
@@ -257,7 +255,6 @@ func shoot(speed: float) -> void:
 	_stick_push = 0.0
 	_stick_far = 0.05 + 0.035 * speed
 	_stick_stay = 0.22 + 0.015 * speed
-	_lunge = clampf((speed - 2.0) / 7.0, 0.0, 1.0)
 	_shot_at = replay.where[0]
 	guide.clear()
 	state = ROLLING
@@ -286,8 +283,6 @@ func _roll_on(delta: float) -> void:
 	var from: float = replay.clock
 	for e: Dictionary in replay.step(_due):
 		sound.hear(e, (float(e.t) - from) / rush)
-		if int(e.kind) == Solver.E_BALL and float(e.speed) > 2.5:
-			_jolt = maxf(_jolt, clampf((float(e.speed) - 2.5) / 9.0, 0.0, 1.0))
 		happened.emit(e)
 	_due = 0.0
 	if replay.done() and _stick_seen <= 0.0:
@@ -959,12 +954,6 @@ func _place_camera(delta: float) -> void:
 	var top: Transform3D = Transform3D(Basis(Vector3(0, 0, -1), Vector3(-1, 0, 0), Vector3(0, 1, 0)), over + Vector3(0, high, 0))
 	var e: float = _view * _view * (3.0 - 2.0 * _view)
 	camera.transform = low.interpolate_with(top, e)
-	# 猛的一杆，人跟着往前冲一下；球堆撞开，脚下震一下
-	if state == ROLLING and _since < 0.6:
-		camera.position += forward() * (0.075 * _lunge * (1.0 - e) * _since / 0.07 * exp(1.0 - _since / 0.07))
-	_jolt *= exp(-delta * 9.0)
-	if _jolt > 0.003:
-		camera.position += camera.basis * Vector3(sin(_since * 173.0), cos(_since * 211.0), 0.0) * (0.0045 * _jolt * (1.0 - 0.6 * e))
 	var y: float = camera.position.y
 	stage.set_lamp_seen(smoothstep(Stage.LAMP_Y - 0.08, Stage.LAMP_Y - 0.36, y) * (1.0 - smoothstep(0.0, 0.25, _view)))
 

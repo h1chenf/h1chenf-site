@@ -1,5 +1,6 @@
 extends Node3D
 ## 声音：出杆、撞球、吃库、磕袋角、进袋、球在台呢上滚。文件是 tools/billiards/make_sounds.py 照物理算出来的，不是录音。
+## 只有球桌上真听得到的这几样，不垫低音、不加气氛声。
 ## 每种分几档力度，再按撞得多快定大小声。一帧里撞好多下（开球）也按先后排开，不会糊成一声。
 
 const Spec: GDScript = preload("res://billiards/sim/table_spec.gd")
@@ -16,7 +17,6 @@ const KINDS: Dictionary = {
 	"rail": [[0.6, 2.0, 5.0], "ab", -4.0, 16.0, 0.04],
 	"jaw": [[0.8, 3.0], "", -4.0, 15.0, 0.05],
 	"pocket": [[0.5, 1.6, 4.0], "ab", -5.0, 8.0, 0.0],
-	"slate": [[12.0], "ab", -5.0, 26.0, 3.6],
 }
 
 var volume: float = 0.8: set = _set_volume
@@ -45,7 +45,7 @@ func _ready() -> void:
 		var takes: String = KINDS[kind][1]
 		for k: int in KINDS[kind][0].size():
 			for j: int in maxi(1, takes.length()):
-				var name: String = kind + ("_%d" % k if kind != "slate" else "_") + (takes[j] if takes != "" else "")
+				var name: String = kind + "_%d" % k + (takes[j] if takes != "" else "")
 				_wav[name] = AudioStreamWAV.load_from_file(DIR + name + ".wav")
 	for _k: int in VOICES:
 		var p: AudioStreamPlayer3D = AudioStreamPlayer3D.new()
@@ -84,9 +84,7 @@ func _set_volume(x: float) -> void:
 func hear(e: Dictionary, late: float) -> void:
 	var at: Vector3 = Spec.to_world(e.x, e.y, Spec.R)
 	match int(e.kind):
-		Solver.E_BALL:
-			play("ball", e.speed, at, late)
-			play("slate", e.speed, at, late)
+		Solver.E_BALL: play("ball", e.speed, at, late)
 		Solver.E_RAIL: play("rail", e.speed, at, late)
 		Solver.E_JAW: play("jaw", e.speed, at, late)
 		Solver.E_POCKET: play("pocket", e.speed, at, late)
@@ -103,7 +101,7 @@ func play(kind: String, speed: float, at: Vector3, late: float = 0.0) -> void:
 		if absf(log(maxf(speed, 0.01) / float(tiers[j]))) < absf(log(maxf(speed, 0.01) / float(tiers[k]))):
 			k = j
 	var takes: String = how[1]
-	var name: String = kind + ("_%d" % k if kind != "slate" else "_") + (takes[_rng.randi() % takes.length()] if takes != "" else "")
+	var name: String = kind + "_%d" % k + (takes[_rng.randi() % takes.length()] if takes != "" else "")
 	var loud: float = float(how[2]) + float(how[3]) * log(maxf(speed, 0.02) / float(tiers[tiers.size() - 1])) / log(10.0)
 	var v: int = 0                                  # 找一个闲着的；都在响就抢最早那个
 	for j: int in VOICES:
@@ -118,15 +116,15 @@ func play(kind: String, speed: float, at: Vector3, late: float = 0.0) -> void:
 	_free_at[v] = _clock + p.stream.get_length()
 
 
-## 每帧调一次：fast 是台上的球一共滚得多快（平方和开根）
+## 每帧调一次：fast 是台上的球一共滚得多快（平方和开根）。真球在呢子上滚只有很轻的沙沙声，比撞球那一下低三十多分贝
 func roll(fast: float, delta: float) -> void:
 	_clock += delta
-	var want: float = -60.0 if fast < 0.02 else clampf(-30.0 + 20.0 * log(fast) / log(10.0), -52.0, -19.0)
+	var want: float = -60.0 if fast < 0.05 else clampf(-46.0 + 20.0 * log(fast) / log(10.0), -58.0, -32.0)
 	_roll_db = lerpf(_roll_db, want, 1.0 - exp(-delta * (18.0 if want > _roll_db else 7.0)))
 	if _roll_db > -55.0:
 		if not _roll.playing:
 			_roll.play(_rng.randf_range(0.0, 3.0))
 		_roll.volume_db = _roll_db
-		_roll.pitch_scale = lerpf(0.82, 1.35, clampf(fast / 6.0, 0.0, 1.0))
+		_roll.pitch_scale = lerpf(0.9, 1.25, clampf(fast / 6.0, 0.0, 1.0))
 	elif _roll.playing:
 		_roll.stop()

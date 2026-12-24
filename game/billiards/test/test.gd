@@ -796,7 +796,7 @@ func _whole_shot() -> void:
 	_check(rolling and absf(v - 6.0) < 0.1 and _b.state != _b.ROLLING, "拉杆、推杆、球滚、停稳、轮到下一杆，一整杆走通（按 6.0 推，出杆 %.2f）" % v)
 	_check(int(heard.get(Solver.E_BALL, 0)) >= 8 and int(heard.get(Solver.E_RAIL, 0)) >= 3, "放的时候一件件报出来：撞球 %d 次，吃库 %d 次" % [heard.get(Solver.E_BALL, 0), heard.get(Solver.E_RAIL, 0)])
 	var out: Dictionary = _b.sound.heard
-	_check(int(out.get("cue", 0)) == 1 and int(out.get("ball", 0)) >= 8 and int(out.get("rail", 0)) >= 3 and int(out.get("slate", 0)) >= 1, "声音跟着响：出杆 %d 声，撞球 %d 声，吃库 %d 声，开球垫底的闷响 %d 声" % [out.get("cue", 0), out.get("ball", 0), out.get("rail", 0), out.get("slate", 0)])
+	_check(int(out.get("cue", 0)) == 1 and int(out.get("ball", 0)) >= 8 and int(out.get("rail", 0)) >= 3 and out.size() <= 5, "声音跟着响，只有桌上真有的那几样：出杆 %d 声，撞球 %d 声，吃库 %d 声" % [out.get("cue", 0), out.get("ball", 0), out.get("rail", 0)])
 
 
 func _hands_on() -> void:

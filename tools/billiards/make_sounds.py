@@ -147,16 +147,8 @@ def strike(v, rng):
     ball = fftconvolve(pulse(T * 0.55), radiate(R))
     b = np.zeros(n)
     b[:len(ball)] = ball / np.abs(ball).max() * (0.35 + 0.95 * k)
-    low = modes(n / SR, [96, 171], [0.035, 0.026], [0.06 + 0.20 * k, 0.06 + 0.16 * k], rng, 0.03)
+    low = modes(n / SR, [96, 171], [0.022, 0.018], [0.03 + 0.04 * k, 0.04 + 0.05 * k], rng, 0.03)
     return room(0.55 * x + wood[:n] * 0.9 + grit + b + low[:n], rng, 13.0, 0.32, 4800)
-
-
-def slate(rng):
-    """大力开球垫在底下的那一声：石板和桌架一起闷响"""
-    x = np.concatenate([pulse(0.0045, 1.2), np.zeros(int(0.5 * SR))])
-    n = len(x)
-    m = modes(n / SR, [58, 83, 117, 164, 241, 352], [0.110, 0.095, 0.070, 0.045, 0.028, 0.016], [0.8, 1.0, 0.75, 0.5, 0.3, 0.16], rng, 0.05)
-    return room(m[:n] + 0.4 * x / np.abs(x).max(), rng, 12.0, 0.35, 1800)
 
 
 def cushion(v, rng):
@@ -167,10 +159,10 @@ def cushion(v, rng):
     d = np.concatenate([[0], np.diff(x)])
     d /= np.abs(d).max()
     n = len(d)
-    wood = modes(n / SR, [88, 134, 209, 318, 471, 690], [0.050, 0.044, 0.030, 0.020, 0.013, 0.008], [0.30, 0.42, 0.55, 0.52 + 0.1 * k, 0.40 + 0.15 * k, 0.22 + 0.20 * k], rng, 0.05)
+    wood = modes(n / SR, [88, 134, 209, 318, 471, 690], [0.022, 0.024, 0.024, 0.018, 0.013, 0.008], [0.08, 0.16, 0.42, 0.52 + 0.1 * k, 0.40 + 0.15 * k, 0.22 + 0.20 * k], rng, 0.05)
     t = t_of(n / SR)[:n]
     cloth = band(rng.normal(size=n), 700, 3400) * np.exp(-((t - 0.004) / 0.0045) ** 2) * (0.30 + 0.35 * k)
-    return room(0.8 * d + wood[:n] + cloth, rng, 14.0, 0.30, 3200)
+    return room(band(0.8 * d + wood[:n], 150) + cloth, rng, 14.0, 0.30, 3200)
 
 
 def jaw(v, rng):
@@ -198,9 +190,10 @@ def pocket(v, rng, others):
 
     def thump(hard, seed):
         r = np.random.default_rng(seed)
-        m = modes(0.22, [74, 121, 188, 276, 405, 640, 980], [0.050, 0.042, 0.032, 0.022, 0.015, 0.009, 0.005], [0.6, 0.8, 0.6, 0.42, 0.28, 0.12 + 0.2 * hard, 0.05 + 0.18 * hard], r, 0.06)
+        m = modes(0.22, [74, 121, 188, 276, 405, 640, 980], [0.022, 0.026, 0.028, 0.022, 0.015, 0.009, 0.005], [0.12, 0.34, 0.6, 0.5, 0.34, 0.14 + 0.2 * hard, 0.06 + 0.18 * hard], r, 0.06)
         t = t_of(0.22)
         m += band(r.normal(size=len(t)), 300, 2600) * np.exp(-t / 0.005) * (0.10 + 0.25 * hard)
+        m = band(m, 130)
         return room(m / np.abs(m).max(), r, 14.0, 0.2, 2400)
 
     s = int(rng.integers(1 << 30))
@@ -211,7 +204,7 @@ def pocket(v, rng, others):
     put(thump(0.1, s + 3), 0.235 + 0.05 * (1 - k), 0.16)
     # 木槽里滚：窄的低频噪声，一颠一颠
     t = t_of(1.45)
-    roll = band(rng.normal(size=len(t)), 130, 620) + 0.5 * band(rng.normal(size=len(t)), 620, 1500) * 0.6
+    roll = band(rng.normal(size=len(t)), 220, 700) + 0.5 * band(rng.normal(size=len(t)), 700, 1600) * 0.6
     bump = 1 + 0.55 * np.sin(2 * np.pi * np.cumsum(6.5 + 7.0 * t) / SR + 1.0) + 0.35 * band(rng.normal(size=len(t)), hi=24) * 12
     env = np.interp(t, [0, 0.12, 0.5, 1.15, 1.45], [0, 0.7, 1.0, 0.35, 0])
     roll = roll * np.clip(bump, 0.1, 2.2) * env
@@ -224,16 +217,15 @@ def pocket(v, rng, others):
 
 
 def rolling(rng):
-    """球在呢子上滚的沙沙声，能一直循环"""
+    """球在呢子上滚：很轻的一层沙沙声，能一直循环。没有低频，也不一颠一颠，不然听着像远处打雷"""
     sec = 4.0
     n = int(sec * SR)
     f = np.fft.rfftfreq(n, 1 / SR)
     # 从频谱直接造，头尾天然接得上
-    a = np.exp(-((np.log2(np.maximum(f, 1) / 330) / 1.25) ** 2)) + 0.22 * np.exp(-((np.log2(np.maximum(f, 1) / 1500) / 0.9) ** 2)) + 0.5 * np.exp(-((np.log2(np.maximum(f, 1) / 95) / 0.6) ** 2))
-    a[f < 40] = 0
-    x = np.fft.irfft(a * np.exp(1j * rng.uniform(0, 2 * np.pi, len(f))), n)
-    m = np.fft.irfft((f > 0) * (f < 9) * np.exp(1j * rng.uniform(0, 2 * np.pi, len(f))), n)
-    return x * (1 + 0.25 * m / np.abs(m).max())
+    g = np.maximum(f, 1)
+    a = np.exp(-((np.log2(g / 520) / 1.1) ** 2)) + 0.35 * np.exp(-((np.log2(g / 1900) / 0.9) ** 2))
+    a *= 1 / (1 + (170 / g) ** 6)
+    return np.fft.irfft(a * np.exp(1j * rng.uniform(0, 2 * np.pi, len(f))), n)
 
 
 def chalk(rng):
@@ -284,8 +276,6 @@ def main():
     for k, v in enumerate((0.5, 1.6, 4.0)):
         for j in range(2):
             save(folder, 'pocket_%d%s' % (k, 'ab'[j]), pocket(v, rng, j == 1), 0.92, True)
-    for j in range(2):
-        save(folder, 'slate_%s' % 'ab'[j], slate(rng), 0.92, True)
     save(folder, 'chalk', chalk(rng), 0.7)
     loop_save(folder, 'roll', rolling(rng), 0.7)
 
