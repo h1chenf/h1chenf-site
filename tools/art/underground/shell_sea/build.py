@@ -112,7 +112,7 @@ def under(q, pad=.0):
     return False
 def ground(box, cell, tris, seed):
     """一片乱石地：高低场上叠碎块。水底下的不留。"""
-    x = np.arange(box[0], box[1] + cell, cell); y = np.arange(box[2], box[3] + cell, cell); X, Y = np.meshgrid(x, y); P = np.stack([X, Y], -1); h = shore(P); import rock; a = rock.facet(X, Y, .70, .70, seed) * .46 + rock.facet(X, Y, .30, .30, seed + 1) * .20 + .05 * fbm(np.stack([X, Y, 0 * X], -1) / .5, seed + 2, 3); h = flat(P, h + a * ss(-.35, .3, h) * 1.15)
+    x = np.arange(box[0], box[1] + cell, cell); y = np.arange(box[2], box[3] + cell, cell); X, Y = np.meshgrid(x, y); P = np.stack([X, Y], -1); h = shore(P); import cliff as rock; a = rock.facet(X, Y, .70, .70, seed) * .46 + rock.facet(X, Y, .30, .30, seed + 1) * .20 + .05 * fbm(np.stack([X, Y, 0 * X], -1) / .5, seed + 2, 3); h = flat(P, h + a * ss(-.35, .3, h) * 1.15)
     for u, v, r, z in NEST: d = np.hypot(X - u, Y - v); h = np.where(d < r, np.minimum(h, z + .05 + 1.2 * np.maximum(d - r * .8, 0)), h)          # 壳底下、门口的石头按下去，别从壳里头戳出来
     m = k.grid(np.stack([X, Y, h], -1)); V, F, _ = m.tris(); F = F[(V[F][..., 2] > -.12).any(1)]; V, F, _ = k.slim(V, F, tris, agg=4); return V, F, np.ones(len(V))
 def isles(seed=31):
@@ -153,7 +153,7 @@ def bend(s, side): T = np.stack([np.interp(s, p._S, np.gradient(p._P[:, i], p._S
 # ---------- 两头 ----------
 def cliffs():
     """右头的崖，路从石拱门里进去；左头挨着塌塔的崖。"""
-    import rock
+    import cliff as rock
     R = dict(wide=1.7, cell=.24, tris=20000, seg=(1.5, 5.0), rough=.8, fine=1.6, curves=[(-1.0, [(37.0, 26.0), (39.6, 20.6), (42.6, 17.4), (45.6, 14.4), (48.8, 10.6), (51.0, 4), (52, -6)]), (26.0, [(39.0, 28.0), (40.6, 22.0), (43.6, 18.2), (46.2, 15.2), (48.8, 11.0), (50.4, 4), (51, -6)])]); L = dict(wide=2.0, cell=.34, tris=13000, seg=(2.5, 9), rough=1.0, fine=1.4, curves=[(-1.0, [(-36, -4), (-34.5, 6), (-33.0, 14), (-31.0, 21), (-33, 30), (-42, 40), (-58, 46)]), (30.0, [(-35, -4), (-33.5, 6), (-32.0, 14), (-30.5, 22), (-33.5, 32), (-43, 42), (-60, 48)])])
     out = {}
     for n, w, i in (('右', R, 201), ('左', L, 202)):

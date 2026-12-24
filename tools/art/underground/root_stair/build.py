@@ -6,8 +6,8 @@ import kit as k
 from kit import M, fbm, noise1, ss, unit
 from plan import A, at
 sys.path.insert(2, os.path.join(p.HERE, '..', 'needle_ring'))
-import rock, roots as r, walk as w
-from rock import crust
+import cliff as rock, roots as r, walk as w
+from cliff import crust
 GLOW = []          # 根缝里的光：(x, y, z, 强弱, 照多远)
 def glow(q, s=1.0, far=2.6): GLOW.append((*np.asarray(q, float), s, far))
 
@@ -142,11 +142,7 @@ def soil(x, y):
     """脚下多高：石阶上是踏面，外头是石板地。"""
     f, q = ground_(A(x), A(y)); return float(f[0]) if abs(float((A(x, y) - p._P[np.argmin(np.hypot(*(p._P[:, :2] - [x, y]).T)), :2]) @ p.across(q)[0])) < float(p.half(q[0])) + .14 else float(SOIL[1][SOIL[0].query([x, y])[1]])
 def melted_mesh(m, *a, **q): V, F, C = r.fuse(*a, **q); o = M().add(V, F, C[:, 0]); o.uv = C[:, 1:]; m.put(o)
-def riders(T, C, W, s, n, thick, g, seed, k_=.022, turn=1.75, flat=None):
-    """粗根身上盘着的几股：挨着排在朝镜头的那大半圈，顺着主根并着走、慢慢互相绞；两头沉进主根里去，不露尖。thick：(几股粗的, 粗的多粗, 细的多粗)；flat：主根压扁了，盘着的跟着扁。"""
-    f = np.ones((len(s), 3)) if flat is None else flat[:, [0, 0, 1]]
-    _, E, U = r.frames(C); e = s - s[0]; v = p.CAM + A(1.2, 1.5, .8) - C; to = np.unwrap(np.arctan2((v * U).sum(1), (v * E).sum(1))); order = g.permutation(n)
-    for j in range(n): big_ = order[j] < thick[0]; a = .12 * e + to + turn * (2 * (j + g.uniform(.2, .8)) / n - 1) + .60 * noise1(s / 2.2 + 7 * j, 7000 + seed + j) + g.uniform(-.06, .06) * e; h = np.clip(.85 + .45 * noise1(s / 1.6 + 3 * j, 7300 + seed + j), .35, 1.15); q = W * g.uniform(*thick[1 if big_ else 2]) * h; sink = 1 - .45 * (1 - ss(0, .9, np.minimum(e, e[-1] - e + .4))); T.append(dict(P=C + (E * np.cos(a)[:, None] + U * np.sin(a)[:, None]) * ((W * 1.02 - q) * sink)[:, None] * f, R=q * f.min(1) ** .5, seed=7600 + seed + j, lump=.10, flute=.05, twist=.2, ring=.02 if big_ else 0, k=k_))
+def riders(T, C, W, s, n, thick, g, seed, **q): r.riders(T, C, W, s, n, thick, g, seed, p.CAM + A(1.2, 1.5, .8), **q)
 def giants(m, g):
     """左边那一大片。每一根都是两三股并着长的，身上还盘着细的，全化到一起；脚压扁了化在台阶上，悬着的脚再往下淌几股。"""
     T, L, B = [], [], []

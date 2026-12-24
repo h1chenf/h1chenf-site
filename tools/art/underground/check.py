@@ -99,6 +99,6 @@ if __name__ == '__main__':
     if do == '缝': slits(rest[0], [float(m) for m in rest[1:]])
     elif do == '反': flipped(rest[0], [float(m) for m in rest[1:]])
     elif do == '点': pick(rest[0], None if rest[1] == '图' else float(rest[1]), rest[2:])
-    elif do == '人': hero(rest[0], rest[1:])
+    elif do == '人' and rest[1:]: hero(rest[0], rest[1:])
     elif do == '规范': rules(rest)
     else: sys.exit(__doc__)

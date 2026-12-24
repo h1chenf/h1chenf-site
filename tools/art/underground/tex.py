@@ -71,11 +71,16 @@ def wrinkle():
     u, v = np.meshgrid(np.arange(N, dtype=float), np.arange(N, dtype=float)); w = 24 * wave(156, 3.6, 1, 3) + 1.3 * wave(157, 2.6, 3, 16); warp = lambda h: pick(h, u + w, v); on = ss(-1.1, 1.0, wave(155, 2.6, 1, 7))
     a, b, c = warp(hoops(151, 5, 13, .8, .6)), warp(hoops(152, 16, 48, 1.3, .7)), warp(hoops(158, 60, 170, 2.4, .8)); d = wave(153, 2.8, 1, 8, (4, 1)); e = wave(154, 2.2, 5, 40, (1.6, 1)); r = warp(hoops(159, 1, 4, .7, 0)); fold = np.clip(1 - np.abs(r - 1.35) / .10, 0, 1) * ss(.0, .9, wave(160, 2.6, 1, 5)); k = lambda q: np.sign(q) * np.abs(q) ** .85          # 折痕：慢慢起伏的一道弯到了某个高低就折一下
     h = .0048 * k(a) + (.0011 * k(b) + .00018 * c) * (.25 + .75 * on) + .0045 * d + .0005 * e - .010 * blur(fold, 2); tone = .56 + .050 * k(b) * (.35 + .65 * on) + .026 * c * (.3 + .7 * on) + .030 * k(a) + .03 * d - .34 * blur(fold, 1.2); g = bulge(h, 9); x, y = slope(h, 1.0); s_ = np.clip(np.stack([-x / 1.5, -y / .5], -1) * .5 * 1.2, -1, 1); return np.dstack([s_ * .5 + .5, np.clip(tone, 0, 1), np.clip(.20 * np.clip(g - .9, 0, 2), 0, 1)])
+def sinew():
+    """蜡根桥上粗根的皮：一缕缕顺着长的丝，一缕十来厘米宽，丝和丝当中一道黑缝，脊上发白。横着是顺根的方向，一铺和 root 一样长 1.5 米、绕着 0.5 米；丝顺着根慢慢左右摆。"""
+    u, v = np.meshgrid(np.arange(N, dtype=float), np.arange(N, dtype=float)); swing = N * (.050 * np.sin(2 * np.pi * u / N + 1.3 * np.sin(2 * np.pi * v / N)) + .018 * np.sin(6 * np.pi * u / N + 2.0)); flow = lambda h: pick(h, u, (v + swing) % N); near = lambda q, w: np.clip(1 - np.abs(q) / w, 0, 1)
+    a, b, c = flow(wave(161, 1.4, 1, 5, (3.2, 1))), flow(wave(162, 1.4, 5, 18, (3.6, 1))), flow(wave(163, 1.4, 20, 64, (4, 1))); d = wave(164, 2.4, 1, 7, (1.3, 1)); some = ss(-1.0, .8, wave(165, 2.4, 1, 6)); nick = near(wave(166, 1.6, 4, 26, (1, 2.6)), .10) * ss(.4, 1.6, wave(167, 2.2, 2, 12))          # 一缕缕大的、小的、更细的；疙瘩；偶尔横着裂一道
+    big, small = near(a, .40) ** 1.15, near(b, .46) ** 1.15 * (.35 + .65 * some); h = -.0170 * big - .0050 * small + .0009 * c + .0070 * d - .0045 * nick; r = bulge(h, 9); tone = .80 - .56 * big - .27 * small + .06 * c + .07 * d - .16 * nick; x, y = slope(h, 1.0); s_ = np.clip(np.stack([-x / 1.5, -y / .5], -1) * .5, -1, 1); return np.dstack([s_ * .5 + .5, np.clip(tone, 0, 1), np.clip(.55 * np.clip(r - .50, 0, 1.6) + .10 * np.clip(c - .6, 0, 1.4), 0, 1)])
 def mist(): h = wave(91, 2.7, 1, 90) + .25 * wave(92, 2.0, 6, 200); return np.clip(h * .17 + .45, 0, 1)
 
 
 if __name__ == '__main__':
     out = sys.argv[1]; os.makedirs(out, exist_ok=True); t = time.time()
-    for n, f in dict(岩=rock, 崖=cliff, 砌石=masonry, 蜡=wax, 针=marble, 壳=husk, 壳丝=strand, 沫网=net, 根=root, 蜡皱=wrinkle, 水=water, 雾=mist).items():
+    for n, f in dict(岩=rock, 崖=cliff, 砌石=masonry, 蜡=wax, 针=marble, 壳=husk, 壳丝=strand, 沫网=net, 根=root, 蜡皱=wrinkle, 筋=sinew, 水=water, 雾=mist).items():
         if len(sys.argv) > 2 and n not in sys.argv[2].split(','): continue
         a = (f() * 255 + .5).astype(np.uint8); Image.fromarray(a).save(f'{out}/纹_{n}.png'); print(n, a.shape, round(time.time() - t, 1), 's')
