@@ -108,6 +108,14 @@ def tight(P, N, S, far=.30, n=72):
     _S.update(P=P, N=N, scene=S, D=ball(n), far=far)
     with mp.get_context('fork').Pool(4) as pool: r = pool.map(_tight, [range(i, n, 12) for i in range(12)])
     return sum(x[0] for x in r) / np.maximum(sum(x[1] for x in r), 1e-6)
+def _seen(j):
+    P, N, S = (_S[x] for x in ('P', 'N', 'scene')); e, d, wide = _S['eyes'][j]; v = P - e; r = np.linalg.norm(v, axis=1); u = v / r[:, None]; s = np.nonzero((u @ d > wide) & ((u * N).sum(1) < .15))[0]; h = S.run(np.broadcast_to(e.astype(np.float32), (len(s), 3)).copy(), u[s].astype(np.float32), dists=(r[s] - .06).astype(np.float32), query='OCCLUDED'); return s[h < 0].astype(np.int32)
+def seen(P, N, S, eyes):
+    """走一路过来哪些点看得见。eyes：[(眼睛在哪, 朝哪看, 夹角的余弦)]。一直看不见的面不用给显卡。"""
+    _S.update(P=P, N=N, scene=S, eyes=eyes); a = np.zeros(len(P), bool)
+    with mp.get_context('fork').Pool(4) as pool:
+        for s in pool.imap_unordered(_seen, range(len(eyes)), 2): a[s] = True
+    return a
 def soften(V, F, X, n, keep=.35):
     """顺着面把一样东西抹开 n 回：蜡里的光会往旁边走。"""
     from scipy.sparse import coo_matrix, diags

@@ -58,9 +58,10 @@ def hoops(seed, lo, hi, long, beta=1.1):
     """一圈圈横着的皱：沿横向每铺 lo 到 hi 道，每道往竖向伸多长由 long 定（越小越长）。"""
     g = np.random.default_rng(seed); fx, fy = np.meshgrid(np.fft.fftfreq(N) * N, np.fft.fftfreq(N) * N); a = np.where((np.abs(fx) >= lo) & (np.abs(fx) <= hi), 1 / np.maximum(np.abs(fx), 1) ** beta, 0) * np.exp(-(fy / long) ** 2); h = np.fft.ifft2(a * np.exp(2j * np.pi * g.random((N, N)))).real; return h / h.std()
 def wrinkle():
-    """粗蜡根的皮：横着一圈圈凝住的细皱，时有时无，当中夹着几道顺着淌的浅沟。横着是顺根的方向，一铺和 root 一样长 1.5 米、绕着 0.5 米。"""
-    u, v = np.meshgrid(np.arange(N, dtype=float), np.arange(N, dtype=float)); w = 26 * wave(156, 2.8, 1, 9, (1.5, 1)) + 5 * wave(157, 2.2, 4, 40); warp = lambda h: pick(h, u + w, v); a = warp(hoops(151, 7, 26, 1.8)); b = warp(hoops(152, 26, 70, 2.6)); c = wave(153, 2.8, 1, 9, (5, 1)); d = wave(154, 2.2, 5, 40, (2, 1)); on = ss(-1.0, .9, wave(155, 2.6, 1, 9))
-    h = .0040 * np.sign(a) * np.abs(a) ** .8 * (.30 + .70 * on) + .0006 * b * (.3 + .7 * on) + .0060 * c + .0007 * d; k_ = bulge(h, 9); tone = .56 + .04 * c + .05 * a * on + .025 * d; x, y = slope(h, 1.0); s_ = np.clip(np.stack([-x / 1.5, -y / .5], -1) * .5 * 1.2, -1, 1); return np.dstack([s_ * .5 + .5, np.clip(tone, 0, 1), np.clip(.20 * np.clip(k_ - .8, 0, 2), 0, 1)])
+    """粗蜡根的皮：一圈圈凝住的细皱，像车床上车出来的，密一段疏一段，弯弯的；隔一段有一道折痕。横着是顺根的方向，一铺和 root 一样长 1.5 米、绕着 0.5 米。"""
+    u, v = np.meshgrid(np.arange(N, dtype=float), np.arange(N, dtype=float)); w = 24 * wave(156, 3.6, 1, 3) + 1.3 * wave(157, 2.6, 3, 16); warp = lambda h: pick(h, u + w, v); on = ss(-1.1, 1.0, wave(155, 2.6, 1, 7))
+    a, b, c = warp(hoops(151, 5, 13, .8, .6)), warp(hoops(152, 16, 48, 1.3, .7)), warp(hoops(158, 60, 170, 2.4, .8)); d = wave(153, 2.8, 1, 8, (4, 1)); e = wave(154, 2.2, 5, 40, (1.6, 1)); r = warp(hoops(159, 1, 4, .7, 0)); fold = np.clip(1 - np.abs(r - 1.35) / .10, 0, 1) * ss(.0, .9, wave(160, 2.6, 1, 5)); k = lambda q: np.sign(q) * np.abs(q) ** .85          # 折痕：慢慢起伏的一道弯到了某个高低就折一下
+    h = .0048 * k(a) + (.0011 * k(b) + .00018 * c) * (.25 + .75 * on) + .0045 * d + .0005 * e - .010 * blur(fold, 2); tone = .56 + .050 * k(b) * (.35 + .65 * on) + .026 * c * (.3 + .7 * on) + .030 * k(a) + .03 * d - .34 * blur(fold, 1.2); g = bulge(h, 9); x, y = slope(h, 1.0); s_ = np.clip(np.stack([-x / 1.5, -y / .5], -1) * .5 * 1.2, -1, 1); return np.dstack([s_ * .5 + .5, np.clip(tone, 0, 1), np.clip(.20 * np.clip(g - .9, 0, 2), 0, 1)])
 def mist(): h = wave(91, 2.7, 1, 90) + .25 * wave(92, 2.0, 6, 200); return np.clip(h * .17 + .45, 0, 1)
 
 

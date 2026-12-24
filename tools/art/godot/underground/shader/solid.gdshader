@@ -18,6 +18,7 @@ uniform float shine = 0.35; // 湿光多亮
 uniform float gloss = 28.0; // 湿光多聚
 uniform float calm = 0.0; // 高光只跟着大的起伏走几成：蜡面是滑的，细纹不该把高光打碎
 uniform float patch = 0.0; // 1：只有一片片是湿的
+uniform float quiet = 0.0; // 远了细碎的反光收掉多少：不然远处的石壁满是小白点
 uniform float env = 0.0; // 湿面上映出远处亮雾多少
 uniform vec3 env_dir = vec3(0.0, 0.1, -1.0); // 亮雾在哪边
 uniform vec3 env_col = vec3(0.30, 0.345, 0.40);
@@ -51,6 +52,12 @@ varying vec4 lit;
 varying vec4 from;
 varying vec4 sort;
 
+// 一扇窗映在湿面上：朝向 t 落在窗里是 1，边上按一个像素里朝向变多快化开
+float pane(vec2 t, vec2 at, vec2 half_, float w) {
+	vec2 q = smoothstep(half_ + w, max(half_ - w, vec2(0.0)), abs(t - at));
+	return q.x * q.y;
+}
+
 void vertex() {
 	world = VERTEX;
 	facing = NORMAL;
@@ -77,7 +84,7 @@ void fragment() {
 	vec3 s = dress(tex, world, n, tile, 0.0, a) * bump;
 	vec3 big = dress(tex, world, n, wide, 0.37, b) * bump_wide;
 	s += big;
-	vec3 slow = coat_blur > 0.0 ? roll(tex, world, n, wide, 0.37, coat_blur) * bump_wide : big; // 高光跟着走的大起伏
+	vec3 slow = coat_blur > 0.0 ? roll(tex, world, n, wide, 0.37, coat_blur + 1.5) * bump_wide : big; // 高光跟着走的大起伏
 	vec3 fib = vec3(0.0);
 	if (grain > 0.0) {
 		vec3 px = dFdx(world), py = dFdy(world);
@@ -122,6 +129,8 @@ void fragment() {
 	// 湿光
 	float damp = mix(1.0, smoothstep(0.50, 0.70, b.x + 0.30 * (a.x - 0.5)), patch * 0.92);
 	float wet = shine * (0.25 + sort.r) * damp;
+	float hush = 1.0 / (1.0 + quiet * length(fwidth(world)));
+	wet *= hush;
 	vec3 h = normalize(d + v);
 	vec3 mx = dFdx(ms), my = dFdy(ms);
 	float busy = min(dot(mx, mx) + dot(my, my), 1.0); // 一个像素里朝向变得太快：高光摊开、压低，不然一走动满石头闪白点
@@ -130,7 +139,7 @@ void fragment() {
 	c += lit.rgb * gain * k * wet * (0.05 + 0.6 * edge) * pow(max(dot(ms, h), 0.0), tight) * (tight * 0.12) * smoothstep(0.2, 0.6, a.x + 0.25);
 	if (sheen.w > 0.0) {
 		float q = max(dot(reflect(-v, ms), sheen.xyz), 0.0);
-		c += light * sheen.w * (pow(q, gloss) + 0.10 * pow(q, gloss * 0.14)) * (0.35 + 0.65 * lit.a) * (0.5 + sort.r);
+		c += light * sheen.w * hush * (pow(q, gloss) + 0.10 * pow(q, gloss * 0.14)) * (0.35 + 0.65 * lit.a) * (0.5 + sort.r);
 	}
 	if (coat > 0.0) { // 左上和头顶各有一长条光照着：圆的东西上各映出一道细亮线，跟着棱走
 		vec3 cf = slow * 0.55 + fib * coat_fib; // 只跟着大的起伏走，细纹不管，不然像刮花的铁皮
@@ -143,10 +152,8 @@ void fragment() {
 		vec2 r = e / w, o = e / (w + 0.16);
 		float top = smoothstep(-0.55, 0.1, t.y);
 		float line = exp(-r.x * r.x) * top + exp(-r.y * r.y);
-		if (coat_crisp > 0.0) {
-			float a1 = smoothstep(0.00, 0.10, t.y) * (1.0 - smoothstep(0.45, 0.65, t.y)); // 窗户有长短：皱起来的一道道只有朝上的那半边照得见，亮线就断成一截一截
-			float a2 = smoothstep(-0.62, -0.50, t.x) * (1.0 - smoothstep(0.00, 0.14, t.x));
-			line = mix(line, (1.0 - smoothstep(0.55, 1.25, abs(r.x))) * a1 + (1.0 - smoothstep(0.55, 1.25, abs(r.y))) * a2, coat_crisp);
+		if (coat_crisp > 0.0) { // 光是几扇小窗：皱起来的一圈圈只有朝着窗的那一小段映得出来，亮线就断成一截一截的短道
+			line = mix(line, pane(t, vec2(-0.40, 0.26), vec2(0.070, 0.20), w) + pane(t, vec2(-0.04, 0.70), vec2(0.17, 0.060), w) + 0.45 * pane(t, vec2(0.50, 0.36), vec2(0.045, 0.14), w), coat_crisp);
 		}
 		float halo = exp(-o.x * o.x) * top + exp(-o.y * o.y); // 亮线两边化开的一层
 		float patchy = smoothstep(0.50, 0.66, b.x + 0.22 * (a.x - 0.5));

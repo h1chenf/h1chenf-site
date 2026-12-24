@@ -24,11 +24,18 @@ def tube(P, R, seed, n=8, lump=.09, flute=.06, twist=0.0, ring=0.0, flat=None):
     """一根根：P 中心线，R 每一点的半径。面上有顺着长的筋、一鼓一收的节；ring：横着一圈圈凝住的皱。flat：[(往旁边摊宽几倍, 上下压扁几成)] 逐点，根脚化在地上用。"""
     P = np.asarray(P, float); R = np.broadcast_to(np.asarray(R, float), (len(P),)); T, E, U = frames(P); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; w = max(R.max(), .012); a = np.linspace(0, 2 * np.pi, n + 1); a2 = a[None] + twist * s[:, None]; c, d = np.cos(a2), np.sin(a2); S = np.broadcast_to(s[:, None], c.shape)
     f = fbm(np.stack([np.cos(a)[None] * 1.7 + 0 * S, np.sin(a)[None] * 1.7 + 0 * S, S / (w * 9)], -1) + seed * 3.7, seed, 3); g = fbm(np.stack([S / (w * 5), np.cos(a)[None] * .5 + 0 * S, 0 * S + seed], -1), seed + 1, 2); r = R[:, None] * (1 + lump * g + flute * f + (ring * (.65 * noise1(S / .105 + seed + .8 * np.sin(a)[None], seed) + .5 * noise1(S / .24 + .6 * np.cos(a)[None], seed + 3)) if ring else 0)); V = P[:, None] + r[..., None] * (c[..., None] * E[:, None] + d[..., None] * U[:, None]); V = V if flat is None else P[:, None] + (V - P[:, None]) * np.asarray(flat, float)[:, None][..., [0, 0, 1]]; V[:, -1] = V[:, 0]; m = k.grid(V, np.clip(1 + 1.5 * flute * f + .10 * g, .7, 1.2).ravel()); m.uv = np.stack([S / GRAIN[0] + seed * .37, np.broadcast_to(a / (2 * np.pi) * max(1, round(2 * np.pi * float(np.median(R)) / GRAIN[1])) + seed * .61, S.shape)], -1).reshape(-1, 2); return m
-def put(m, P, R, seed, n=8, tone=1.0, **q): m.put(tube(P, R, seed, n, **q), None, tone)
+class Bundle(list):
+    """只记下一根根怎么走、多粗，留着一起化开（fuse）。"""
+    def take(s, P, R, seed, **q): s.append(dict(P=np.asarray(P, float), R=np.broadcast_to(np.asarray(R, float), (len(P),)).copy(), seed=seed, **q))
+def put(m, P, R, seed, n=8, tone=1.0, **q): m.take(P, R, seed, **q) if isinstance(m, Bundle) else m.put(tube(P, R, seed, n, **q), None, tone)
 def limb(m, P, R, seed, g, n=16, riders=4, tone=1.0, flute=.16, twist=.4, step=.2, thick=(.20, .42)):
     """一根粗的主根：身上盘着几条细的，时而鼓出来、时而陷进去，像拧过的老藤，不是一根光管子。"""
     P = np.asarray(P, float); R = np.broadcast_to(np.asarray(R, float), (len(P),)); put(m, P, R * .92, seed, n, tone, lump=.12, flute=flute, twist=twist); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; e = np.linspace(0, s[-1], max(8, int(s[-1] / step))); C = np.stack([np.interp(e, s, P[:, i]) for i in range(3)], -1); Q = np.interp(e, s, R); _, E, U = frames(C)
     for i in range(riders): a = 2 * np.pi * (i + g.random()) / riders + g.choice([-1, 1]) * g.uniform(.15, .55) * e + 1.3 * noise1(e / 1.7 + 7 * i, seed + 300 + i); h = np.clip(.62 + .75 * noise1(e / 1.3 + 3 * i, seed + 330 + i), .12, 1.15); q = Q * g.uniform(*thick) * h; put(m, C + (E * np.cos(a)[:, None] + U * np.sin(a)[:, None]) * (Q * .95 - q * .35)[:, None], q, seed + 360 + i, 7, tone * g.uniform(.92, 1.12), lump=.10, flute=.08)
+def burning(V, hot):
+    """每个点离火沟多近：沟里是 1，出了沟口很快淡掉。hot：fuse 记下来的 [(点, 半径, 多亮)]。"""
+    from scipy.spatial import cKDTree
+    P, R, S = (np.concatenate([q[i] for q in hot]) for i in range(3)); d, i = cKDTree(P).query(V, 4); return (S[i] * np.exp(-(np.maximum(d - .85 * R[i], 0) / (.35 * R[i] + .012)) ** 2)).max(1)
 def seams(V, lines, wide=.05):
     """粗根挨着粗根的缝：每个点离第二近的那根有多近，贴着是 1，离开 wide 米淡掉。lines：[(中心线, 半径)]。"""
     from scipy.spatial import cKDTree
@@ -168,6 +175,41 @@ def cascade(wall, rough, domes, trails, seed, tris, cell=.045, deep=1.9):
     X, F, _ = k.slim(X, F[:, ::-1], tris, agg=3); I = (X - [t[0], o[0], z[0]]) / cell; tone = np.clip(1 + .34 * s_(soft, I) / (2.6 * cell), .70, 1.10); out = X[:, 1] + s_(lean, I[:, [0, 2]]); W = np.stack([np.interp(X[:, 0], t, R0[:, i]) + np.interp(X[:, 0], t, N0[:, i]) * out for i in (0, 1)] + [X[:, 2]], -1)
     def front(a, h, off=.35): q = D[int((a - t[0]) / cell), :, int((h - z[0]) / cell)] < 0; i = int((a - t[0]) / cell); c = o[np.nonzero(q)[0].max()] if q.any() else at(hard, a, h); return A(*(R0[i, :2] + N0[i, :2] * (c + at(lean, a, h) + off)), h)
     return (W, F, np.c_[tone, -X[:, 2] / GRAIN[0], (X[:, 0] + .8 * X[:, 1]) / GRAIN[1]]), front
+
+
+# ---------- 几根粗根化到一起 ----------
+def _skin(P, R, seed, X, lump=.09, flute=.06, twist=0.0, ring=0.0, flat=None):
+    """X 每一点离这根管子的面几米（里头是负的）、在第几米、绕到哪儿。鼓包、筋、皱和 tube 一样。"""
+    from scipy.spatial import cKDTree
+    T, E, U = frames(P); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; w = max(R.max(), .012); i = cKDTree(P).query(X)[1]; h = np.gradient(s)[i] * .5; t = np.clip(((X - P[i]) * T[i]).sum(1), -h, h); q = X - P[i] - T[i] * t[:, None]; m = 1.0
+    if flat is not None: f = flat[i]; q = q / f[:, [0, 0, 1]]; m = f.min(1)
+    e = s[i] + t; a = np.arctan2((q * U[i]).sum(1), (q * E[i]).sum(1)) - twist * e; c, d = np.cos(a), np.sin(a); f = fbm(np.stack([c * 1.7, d * 1.7, e / (w * 9)], -1) + seed * 3.7, seed, 3) if flute else 0; g = fbm(np.stack([e / (w * 5), c * .5, 0 * e + seed], -1), seed + 1, 2); r = np.interp(e, s, R) * (1 + lump * g + flute * f + (ring * (.65 * noise1(e / .105 + seed + .8 * d, seed) + .5 * noise1(e / .24 + .6 * c, seed + 3)) if ring else 0)); return (np.linalg.norm(q, axis=1) - r) * m, e, a
+def fuse(tubes, lo, hi, cell=.036, soft=.10, legs=(), blobs=(), tris=None, eye=None, cuts=(), hot=None):
+    """一把粗根在格子里化到一起再蒙一层面：挨着的地方圆圆地连过去，像淌在一块冻住的蜡，不是一根根硬插进去的管子；埋在里头的面也没有了。
+    tubes：[dict(P 中心线, R 半径, seed, k 化开几米, 和 tube 一样的 lump…)]；legs：[[(x, y, z, 半径)…]] 垂下来的一股股；blobs：[(x, y, z, 半长, 半宽, 厚, 转多少)] 摊在地上的；tris：减到多少个三角；
+    cuts：从 eye 看出去的一条条缝 [(方向, 半宽几弧度, 多亮)…]，沿着它在蜡面上开一道沟，沟在哪记进 hot [(点, 半径, 多亮)]，配光的时候让沟里有火。返回 (点, 三角, 深浅和纹路)。"""
+    from scipy.ndimage import gaussian_filter, map_coordinates
+    lo = np.asarray(lo, float); n = np.ceil((np.asarray(hi, float) - lo) / cell).astype(int); D = np.full(n, 9.0, np.float32); who = np.full(n, -1, np.int16); B = 8; nb = -(-n // B); mid = np.stack(np.meshgrid(*[(np.arange(m) + .5) * B * cell for m in nb], indexing='ij'), -1).reshape(-1, 3) + lo; box = np.stack(np.meshgrid(*[np.arange(B)] * 3, indexing='ij'), -1).reshape(-1, 3); fit = []
+    from scipy.spatial import cKDTree
+    for j, q in enumerate(tubes):          # 只算离这根近的那些小块
+        q = dict(q); m = q.pop('k', soft); P, R = np.asarray(q.pop('P'), float), np.asarray(q.pop('R'), float); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; e = np.linspace(0, s[-1], max(len(P), int(s[-1] / .03))); f = q.pop('flat', None); f = None if f is None else np.stack([np.interp(e, s, f[:, i]) for i in (0, 1)], -1); P, R = np.stack([np.interp(e, s, P[:, i]) for i in range(3)], -1), np.interp(e, s, R); fit.append((P, R, q, f)); d, i = cKDTree(P).query(mid); I = np.argwhere((d - R[i] * (1.4 if f is None else 2.0) < B * cell * .87 + m).reshape(nb)); I = (I[:, None] * B + box).reshape(-1, 3); I = I[(I < n).all(1)]; at = tuple(I.T); d = _skin(P, R, X=lo + I * cell, flat=f, **q)[0]; o = D[at]; h = np.clip(m - np.abs(o - d), 0, None) / m; near = d < o; w = who[at]; w[near] = j; who[at] = w; D[at] = np.minimum(o, d) - h * h * m * .25
+    ax = [lo[i] + np.arange(n[i]) * cell for i in range(3)]; ix = lambda i, c, r: slice(max(0, int((c - r - lo[i]) / cell)), max(1, int((c + r - lo[i]) / cell) + 2)); G = lambda s: [ax[0][s[0], None, None], ax[1][None, s[1], None], ax[2][None, None, s[2]]]
+    for L in legs:
+        for a, b in zip(L[:-1], L[1:]): a, b = np.array(a, float), np.array(b, float); r = max(a[3], b[3]) + .10; s = tuple(ix(i, (a[i] + b[i]) / 2, abs(a[i] - b[i]) / 2 + r) for i in range(3)); X = G(s); v = b[:3] - a[:3]; t = np.clip(sum((X[i] - a[i]) * v[i] for i in range(3)) / (v @ v), 0, 1); k.melt(D, s, (np.sqrt(sum((X[i] - a[i] - t * v[i]) ** 2 for i in range(3))) - a[3] - (b[3] - a[3]) * t).astype(np.float32), .07)
+    for x, y, z, long, wide, tall, turn in blobs: r = 1.4 * max(long, wide) + .1; s = ix(0, x, r), ix(1, y, r), ix(2, z, 2 * tall + .1); X = G(s); u, v = (X[0] - x) * math.cos(turn) + (X[1] - y) * math.sin(turn), (X[1] - y) * math.cos(turn) - (X[0] - x) * math.sin(turn); rag = 1 + .30 * fbm(np.stack(np.broadcast_arrays(X[0] * 6, X[1] * 6, 0 * X[0] + x), -1), 7, 3); k.melt(D, s, ((np.sqrt((u / long) ** 2 + (v / wide) ** 2 * rag + ((X[2] - z) / tall) ** 2) - 1) * tall * .9).astype(np.float32), .05)
+    D = np.clip(D, -.25, .25)
+    for d, w, s in cuts:
+        a = np.r_[0, np.cumsum(np.linalg.norm(np.diff(d, axis=0), axis=1))]; e = np.linspace(0, a[-1], max(2, int(a[-1] * 7 / cell * 1.6))); d = np.stack([np.interp(e, a, d[:, i]) for i in range(3)], -1); w, s = np.interp(e, a, w), np.interp(e, a, s); t = np.arange(3.0, 14.0, cell * .6); Q = (eye + d[:, None] * t[None, :, None] - lo) / cell; v = map_coordinates(D, Q.reshape(-1, 3).T, order=1, mode='constant', cval=.25).reshape(len(d), -1); ok = (v < 0).any(1); j = (v < 0).argmax(1); P = eye + d * t[j][:, None]; r_ = w * t[j] * (1 + .45 * noise1(e * 7 / .11, 77 + len(hot)))
+        for q, m in zip(P[ok], r_[ok]): b = tuple(ix(i, q[i], m + .04) for i in range(3)); X = G(b); c = m - np.sqrt(sum((X[i] - q[i]) ** 2 for i in range(3))); o = D[b]; h = np.clip(.02 - np.abs(o - c), 0, None) / .02; D[b] = np.maximum(o, c) + h * h * .005
+        hot.append((P[ok], r_[ok], s[ok]))
+    D = gaussian_filter(D, .65); V, F = k.nets(D)
+    from scipy.sparse import coo_matrix, diags
+    e = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]); M_ = coo_matrix((np.ones(2 * len(e)), (np.r_[e[:, 0], e[:, 1]], np.r_[e[:, 1], e[:, 0]])), (len(V),) * 2).tocsr(); M_ = diags(1 / np.maximum(np.asarray(M_.sum(1)).ravel(), 1)) @ M_
+    for h in (.55, -.57) * 5: V = V + h * (M_ @ V - V)          # 格子留下的一齿一齿的边抹平，不缩水
+    if tris and len(F) > tris: V, F, _ = k.slim(V, F, tris, agg=7)
+    X = lo + V * cell; at = tuple(np.clip(np.round(V).astype(int), 0, n - 1).T); w = who[at]; far = w < 0; w[far] = 0 if far.all() else w[~far][cKDTree(X[~far]).query(X[far])[1]] if far.any() else 0; f = w[F]; id_ = np.where((f[:, 0] == f[:, 1]) | (f[:, 0] == f[:, 2]), f[:, 0], f[:, 1]); key = F.astype(np.int64) * len(tubes) + id_[:, None]; u, inv = np.unique(key, return_inverse=True); inv = inv.reshape(-1, 3); v_, j_ = u // len(tubes), u % len(tubes); S, a = np.zeros(len(u)), np.zeros(len(u))
+    for j in np.unique(j_): q = j_ == j; P, R, o, fl = fit[j]; _, S[q], a[q] = _skin(P, R, X=X[v_[q]], flat=fl, **o)
+    ang = a[inv]; turn = np.round((ang - ang[:, :1]) / (2 * np.pi)).astype(np.int64); ks = inv * 8 + turn + 3; u2, i2 = np.unique(ks, return_inverse=True); c, t = u2 // 8, u2 % 8 - 3; lap = np.array([max(1, round(2 * np.pi * float(np.median(x[1])) / GRAIN[1])) for x in fit]); sd = np.array([x[2]['seed'] for x in fit]); j = j_[c]; tone = np.clip(1 + .30 * map_coordinates(gaussian_filter(D, 2.4), V[v_[c]].T, order=1, mode='nearest') / (2.4 * cell), .72, 1.08); return X[v_[c]], i2.reshape(-1, 3), np.c_[tone, S[c] / GRAIN[0] + sd[j] * .37, (a[c] - 2 * np.pi * t) / (2 * np.pi) * lap[j] + sd[j] * .61]
 
 
 # ---------- 台阶上化开的蜡 ----------
