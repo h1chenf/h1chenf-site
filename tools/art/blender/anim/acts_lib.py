@@ -4,7 +4,7 @@
     clip("chansi")  → bake3.Clip（每个 tick 的几何），交给 bake3.bake 烘成动作包
 
 加一招：
-  1. 在 skills3.py（或自己的文件）里用 body3 写好 Move，放进那个文件的 MOVES；
+  1. 在 skills3.py（或自己的文件）里用 body3 写好 Move，放进那个文件的 MOVES；用通用招谱（score.py）写的放进 skills_solo.py，src 写 "score:skills_solo"；
   2. 在下面 LIB 里加一条；
   3. python bake3.py --out 目录 --check 招名；
   4. 把 <目录>/<招名>/ 整个拷进游戏的 acts/，在 acts/技能按键.json 里写上键。
@@ -122,6 +122,12 @@ LIB = {
         desc="架刀等着；正面的轻攻击碰上来，肩膀撞开，再从左肩拉下来一刀。没人打就自己收，重攻击会把架势打破",
         hits=[dict(t=52 + 6, n=9, dmg=1.0, stop=4, name="撞", rects=ram, push=1.2, body=True), dict(t=52 + 18, dmg=2.5, stop=7, name="劈", push=1.0, fin=True)],
         guard=dict(**{"from": 4}, to=31, end=52, free=34, go=52), free=52 + 34, safe=[[52, 76]], gap=2),
+    "yaozhu": dict(
+        title="摇烛", src="score:skills_solo",
+        desc="站不稳：往后一仰甩出一刀，转过身仰倒、刀从头顶翻过去劈，手一撑贴地扫一圈，晃起来直挺挺栽下去劈，四下；往后仰的当口打不着他",
+        hits=[dict(t=17, dmg=1.0, stop=2, name="甩", push=0.5), dict(t=34, dmg=1.0, stop=3, name="倒劈", push=0.1),
+              dict(t=49, dmg=1.0, stop=3, name="扫", push=0.9), dict(t=81, dmg=2.5, stop=7, name="栽", push=1.2, fin=True)],
+        free=100, lead=4, safe=[[4, 13], [29, 40], [61, 73]]),
 }
 
 _RIG = _HR = None
@@ -144,6 +150,8 @@ def clip(name):
             mv.build()
             out.append(clip_from_move(mv))
         return out[0] if len(out) == 1 else join(name, out)
+    if kind == "score":                                      # 用通用招谱写的（score.py）；perform 默认就不写顿帧
+        return clip_from_move(importlib.import_module(where).perform(name).m)
     # 旧引擎（flow.py，要 bpy）
     import bpy
     import numpy as np

@@ -1,0 +1,4 @@
+.godot/
+stage/
+*.import
+*.uid

@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>隐藏 BOSS 模型</title>
+<meta name="claude:search" content="可以转着看的三维角色：一个披着白瓷碎壳的人，壳上全是裂纹和黑线缝的针脚，左臂烧着白火，手里一把发光的剑，背后悬着一圈银线。能看他站着、出五套招，能把 51 块壳拆开，点一块看名字、大小和面数。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+/* 底色取偏暗的灰：白瓷是亮的，黑影是黑的，火在上面看得出一层一层 */
+:root{color-scheme:dark;--bg:#4d4d53;--deep:#19191b;--ink:#f3f0ea;--soft:#c3bfb8;--line:#414146;--pick:#e2b25e}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;display:grid;grid-template-rows:minmax(0,1fr) auto;overflow:hidden}
+#stage{position:relative;overflow:hidden}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+header{position:absolute;left:16px;top:12px;right:16px;pointer-events:none}
+h1{margin:0;font-size:clamp(20px,3.4vw,30px);line-height:1.1;font-weight:700}
+header p{margin:4px 0 0;font-size:14px;color:var(--soft)}
+#card{position:absolute;left:16px;bottom:14px;max-width:min(320px,calc(100% - 32px));background:var(--deep);padding:12px 14px;border-radius:4px}
+#card h2{margin:0;font-size:20px;line-height:1.2}
+#card p{margin:4px 0 10px;font-size:14px;color:var(--soft)}
+#card div{display:flex;gap:8px;flex-wrap:wrap}
+#wait{position:absolute;inset:0;display:grid;place-items:center;text-align:center;font-size:17px;padding:24px;pointer-events:none}
+#panel{background:var(--deep);padding:12px 16px 14px;display:grid;gap:10px}
+#look{display:grid;grid-template-columns:minmax(0,1.4fr) auto auto minmax(150px,.8fr);gap:10px 18px;align-items:center}
+label{display:flex;align-items:center;gap:12px;white-space:nowrap}
+input[type=range]{flex:1;width:100%;height:44px;margin:0;accent-color:var(--pick);background:none}
+.row{display:flex;gap:6px;flex-wrap:wrap}
+#slow{margin-left:auto}
+button,select{font:inherit;min-height:44px;padding:0 14px;color:var(--ink);background:#2b2b2e;border:1px solid var(--line);border-radius:4px;cursor:pointer}
+button:hover,select:hover{background:#38383c}
+button[aria-pressed=true]{background:var(--ink);color:var(--deep);border-color:var(--ink)}
+:focus-visible{outline:3px solid var(--pick);outline-offset:2px}
+select{width:100%}
+[hidden]{display:none!important}
+@media(max-width:820px){#panel{gap:8px;padding:8px 12px 12px}#look{grid-template-columns:minmax(0,1fr) auto;gap:8px 10px}#look label{grid-column:1/-1}#pick{grid-column:1/-1}button{padding:0 11px}#moves{gap:4px;flex-wrap:nowrap}#moves button{flex:1;padding:0 2px}}
+</style>
+<script>addEventListener('error', () => { const w = document.getElementById('wait'); if (w && !document.body.dataset.ready) w.textContent = '这里打不开三维画面。换个浏览器，或者看讨论串里的图。'; }, true);</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/addons/"}}</script>
+</head>
+<body>
+<div id="stage">
+  <canvas id="view" aria-label="隐藏 BOSS 的三维模型，拖动可以转"></canvas>
+  <header><h1>隐藏 BOSS：满壳的自己</h1><p>拖动转身，两指或滚轮放大，点一块壳看它是哪块</p></header>
+  <div id="wait" role="status">正在载入模型</div>
+  <section id="card" hidden aria-live="polite">
+    <h2 id="name"></h2><p id="info"></p>
+    <div><button id="only" aria-pressed="false">只看这块</button><button id="close">放回去</button></div>
+  </section>
+</div>
+<div id="panel">
+  <div class="row" id="moves" role="group" aria-label="动作"><button id="slow" aria-pressed="false">慢放</button></div>
+  <div id="look">
+    <label for="open">拆开<input type="range" id="open" min="0" max="100" value="0"></label>
+    <div class="row"><button data-y="0">正面</button><button data-y="90">侧面</button><button data-y="180">背面</button></div>
+    <button id="bare" aria-pressed="false">把壳脱光</button>
+    <select id="pick" aria-label="挑一块壳"><option value="">挑一块壳</option></select>
+  </div>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+
+const $ = id => document.getElementById(id), stage = $('stage'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const say = t => { $('wait').hidden = !t; $('wait').textContent = t || ''; };
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), ease = x => { x = clamp(x, 0, 1); return x*x*(3-2*x); }, wob = x => Math.sin(x)+.5*Math.sin(x*2.17+1.3)+.25*Math.sin(x*4.31+.7);
+const PARTS = ['头', '领披', '长衣', '左臂', '右臂', '腿', '身子', '剑和线环'], LABEL = {领披: '领子和披风', 身子: '脖子和壳底下'};
+const UNDER = new Set(['黑影身子', '战裤', '剑', '线环']), CORE = new Set(['左臂内火', '右肘内火']);      // 不算壳的；壳里面烧着的芯
+const TICK = 1/60, KEEP = 170;      // 动作一格多久；火记得根最近多少格的位置
+
+// ---- 载入 ----
+const B64 = new Uint8Array(128); [...'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'].forEach((c, i) => { B64[c.charCodeAt(0)] = i; });
+let got = 0;
+async function raw(url, note) {
+  const r = await fetch(url); if (!r.ok) throw new Error(url); const rd = r.body.getReader(), all = []; let n = 0;
+  for (;;) { const {done, value} = await rd.read(); if (done) break; all.push(value); n += value.length; got += value.length; if (note) say(`正在载入模型，${(got/1e6).toFixed(1)} MB`); }
+  const a = new Uint8Array(n); let o = 0; for (const g of all) { a.set(g, o); o += g.length; } return a;
+}
+async function bytes(url, note) {      // 存成了 base64 文本，还原
+  const a = await raw(url, note), n = a.length, b = new Uint8Array(n/4*3); let o = 0;
+  for (let i = 0; i < n; i += 4) { const v = B64[a[i]] << 18 | B64[a[i+1]] << 12 | B64[a[i+2]] << 6 | B64[a[i+3]]; b[o++] = v >> 16; b[o++] = v >> 8; b[o++] = v; } return b.subarray(0, b.length-(a[n-1] === 61)-(a[n-2] === 61));
+}
+const unzip = async b => new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+async function picture(url, color, set) {
+  const t = new THREE.Texture(await createImageBitmap(new Blob([await raw(url, true)], {type: 'image/jpeg'}), {premultiplyAlpha: 'none', colorSpaceConversion: 'none'}));
+  t.flipY = false; if (color) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; Object.assign(t, set); t.needsUpdate = true; return t;
+}
+
+// ---- 火：算法和 fire.py 一样。每一簇是一条面朝镜头的软带子，根绑在骨头上，往上的每一截留在根刚才待过的地方 ----
+class Fire {
+  constructor(o, map) {
+    this.o = o; const n = this.n = o.H.length, S = this.S = o.seg+1, C = this.C = o.col+1, sp = this.sparks = 34, nv = this.nv = n*S*C;
+    this.t = 0; this.frac = 0; this.head = 0; this.power = o.groups.map(() => 1); this.rate = o.H.map(h => o.fps*clamp(Math.sqrt(.34/h), .85, 1.7));
+    this.log = new Float32Array(KEEP*n*3); this.p = new Float32Array(n*3); this.nor = new Float32Array(n*3); this.fresh = true;
+    const cell = new Float32Array((nv+sp*4)*2), ix = []; let q = 0;
+    for (let k = 0; k < n; k++) for (let a = 0; a < S; a++) for (let b = 0; b < C; b++) { cell[q++] = b/o.col; cell[q++] = a/o.seg; }
+    for (let k = 0; k < n; k++) for (let a = 0; a < o.seg; a++) for (let b = 0; b < o.col; b++) { const i = k*S*C+a*C+b; ix.push(i, i+1, i+C+1, i, i+C+1, i+C); }
+    for (let k = 0; k < sp; k++) { const i = nv+k*4; ix.push(i, i+1, i+2, i, i+2, i+3); }
+    const g = this.geo = new THREE.BufferGeometry(); g.setIndex(ix); g.setAttribute('cell', new THREE.BufferAttribute(cell, 2));
+    for (const [nm, w] of [['position', 3], ['heat', 2]]) g.setAttribute(nm, new THREE.BufferAttribute(new Float32Array((nv+sp*4)*w), w).setUsage(THREE.DynamicDrawUsage));
+    const v3 = c => `vec3(${c.slice(1).map(x => x.toFixed(3)).join()})`, ramp = o.ramp.slice(1).map((c, i) => `c = mix(c, ${v3(c)}, clamp((h-${o.ramp[i][0].toFixed(3)})/${(c[0]-o.ramp[i][0]).toFixed(3)}, 0., 1.));`).join(' ');
+    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
+      uniforms: {map: {value: map}}, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+      vertexShader: 'attribute vec2 cell, heat; varying vec2 c, h; void main() { c = cell; h = heat; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); }',
+      fragmentShader: `uniform sampler2D map; varying vec2 c, h;
+        float tile(float f, float v) { return texture2D(map, vec2((mod(f, 16.)+clamp(c.x, .01, .99))/16., (floor(f/16.)+1.-clamp(v, .01, .99))/4.)).r; }
+        vec3 ramp(float h) { vec3 c = vec3(0.); ${ramp} return c; }
+        void main() {      // 两格之间顺着火往上走的速度错开了再叠，慢放也不跳
+          float a = h.y;
+          if (h.x > -.5) { float s = floor((h.x+1e-3)/32.)*32., f = h.x-s, i = floor(f), w = f-i, d = .042*(1.+1.4*c.y); a *= mix(tile(s+i, c.y-w*d), tile(s+mod(i+1., 32.), c.y+(1.-w)*d), w); }
+          gl_FragColor = vec4(ramp(min(a, 1.))*1.1, 0.);
+        }`}));
+    this.mesh.frustumCulled = false; this.mesh.renderOrder = 5;
+    let r = 7; const rnd = () => (r = r*16807 % 2147483647)/2147483647, w = o.H.map((h, i) => h*o.gain[i]*(o.g[i] === 3 ? .5 : 1)), sum = w.reduce((a, b) => a+b);
+    this.sp = Array.from({length: sp}, () => { let x = rnd()*sum, k = 0; while (k < n-1 && (x -= w[k]) > 0) k++; return {k, T: 1.1+1.3*rnd(), ph: rnd(), a: [6.28*rnd(), 6.28*rnd()], up: .2+.26*rnd(), r: .0016+.0018*rnd()}; });
+  }
+  /** 根现在在哪（m 是骨头的矩阵）；frac 是离上一整格过了多少格。 */
+  root(m, frac) {
+    const {o, n, p, nor} = this; this.frac = frac;
+    for (let k = 0; k < n; k++) {
+      const a = o.p[k], b = o.n[k]; let x = 0, y = 0, z = 0, u = 0, v = 0, q = 0;
+      for (let c = 0; c < 4; c++) { const w = o.ww[k][c]; if (!w) continue; const i = o.wi[k][c]*16; x += w*(m[i]*a[0]+m[i+4]*a[1]+m[i+8]*a[2]+m[i+12]); y += w*(m[i+1]*a[0]+m[i+5]*a[1]+m[i+9]*a[2]+m[i+13]); z += w*(m[i+2]*a[0]+m[i+6]*a[1]+m[i+10]*a[2]+m[i+14]); u += w*(m[i]*b[0]+m[i+4]*b[1]+m[i+8]*b[2]); v += w*(m[i+1]*b[0]+m[i+5]*b[1]+m[i+9]*b[2]); q += w*(m[i+2]*b[0]+m[i+6]*b[1]+m[i+10]*b[2]); }
+      p[k*3] = x; p[k*3+1] = y; p[k*3+2] = z; nor[k*3] = u; nor[k*3+1] = v; nor[k*3+2] = q;
+    }
+    if (this.fresh) { for (let j = 0; j < KEEP; j++) this.log.set(p, j*n*3); this.fresh = false; }
+  }
+  tick() { this.head = (this.head+KEEP-1) % KEEP; this.log.set(this.p, this.head*this.n*3); }      // 过了一整格，记下来
+  /** 第 k 簇的根 x 格以前在哪。 */
+  past(k, x, out) {
+    const L = this.log, n = this.n, at = j => ((this.head+clamp(j, 0, KEEP-1)) % KEEP*n+k)*3, f0 = this.frac;
+    if (x < f0) { const i = at(0), f = x/f0; for (let c = 0; c < 3; c++) out[c] = this.p[k*3+c]*(1-f)+L[i+c]*f; return out; }
+    x = Math.min(x-f0, KEEP-3.001); const j = Math.floor(x), f = x-j, a = at(j-1), b = at(j), d = at(j+1), e = at(j+2);
+    for (let c = 0; c < 3; c++) { const A = L[a+c], B = L[b+c], D = L[d+c], E = L[e+c]; out[c] = B+.5*f*(D-A+f*(2*A-5*B+4*D-E+f*(3*(B-D)+E-A))); } return out;
+  }
+  update(eye) {
+    const {o, n, S, C, nor, geo, t} = this, V = geo.attributes.position.array, G = geo.attributes.heat.array, F = o.fine, c = new Float32Array((F+1)*3), l = new Float32Array(F+1), s = new Float32Array(S*3), a = new Float32Array(S*3), q = [0, 0, 0], soft = (x, m) => { for (let r = 0; r < m; r++) { let p0 = x[0], p1 = x[1], p2 = x[2]; for (let i = 1; i < S-1; i++) for (let j = 0; j < 3; j++) { const z = x[i*3+j], pv = j ? (j > 1 ? p2 : p1) : p0; x[i*3+j] = z*.5+.25*(pv+x[i*3+3+j]); if (j === 0) p0 = z; else if (j === 1) p1 = z; else p2 = z; } } };
+    for (let k = 0; k < n; k++) {
+      const w = this.power[o.g[k]], H = o.H[k]*Math.sqrt(clamp(w, 1e-4, 4)), T = o.rise*o.life[k]/this.rate[k]*60, off = k*S*C;
+      if (w < .02) { for (let i = 0; i < S*C; i++) G[(off+i)*2+1] = 0; V.fill(0, off*3, (off+S*C)*3); continue; }
+      for (let j = 0; j <= F; j++) {
+        const x = j/F, up = (2.4**x-1)/1.4, out = H*o.out[k]*(1-Math.exp(-4*up)); this.past(k, x*T, q); for (let i = 0; i < 3; i++) c[j*3+i] = q[i]+nor[k*3+i]*out; c[j*3+1] += H*(up-.03);
+        l[j] = j ? l[j-1]+Math.hypot(c[j*3]-c[j*3-3], c[j*3+1]-c[j*3-2], c[j*3+2]-c[j*3-1]) : 0;
+      }
+      const end = Math.min(l[F], (2.2*H+.16)*o.life[k]), b = H/Math.max(end, H), ph = o.ph[k]*7.7;      // b：1 是站着不动，越小甩得越长
+      for (let i = 0, j = 0; i < S; i++) { const g = end*i/(S-1); while (j < F-1 && l[j+1] < g) j++; const f = clamp((g-l[j])/Math.max(l[j+1]-l[j], 1e-9), 0, 1); for (let z = 0; z < 3; z++) s[i*3+z] = c[j*3+z]*(1-f)+c[j*3+3+z]*f; }
+      soft(s, 3);
+      for (let i = 0; i < S; i++) { const v = i/(S-1), m = H*b*.045*v**1.4; s[i*3+2] += wob(ph+t*2.3-v*2.6)*m; s[i*3] += wob(ph*1.7+t*2-v*2.3)*m; }
+      for (let i = 0; i < S; i++) {
+        const i0 = Math.max(i-1, 0)*3, i1 = Math.min(i+1, S-1)*3, x = s[i1]-s[i0], y = s[i1+1]-s[i0+1], z = s[i1+2]-s[i0+2], u = eye.x-s[i*3], v = eye.y-s[i*3+1], w = eye.z-s[i*3+2]; let A = y*w-z*v, B = z*u-x*w, D = x*v-y*u, r = 1/(Math.hypot(A, B, D)+1e-9);
+        if (i && A*a[i*3-3]+B*a[i*3-2]+D*a[i*3-1] < 0) r = -r; a[i*3] = A*r; a[i*3+1] = B*r; a[i*3+2] = D*r;      // 带子扭过去的地方不许翻面
+      }
+      soft(a, 2); const W = .5*H*b**.3*(1+(o.g[k] === 3 ? 3.4 : 2.2)*(1-b))*o.flip[k], fr = (t*this.rate[k]+o.ph[k]) % 32+o.set[k]*32, g = o.gain[k]*Math.min(w, 1.6)**.7*b**.15;
+      for (let i = 0; i < S; i++) for (let j = 0; j < C; j++) { const e = off+i*C+j, u = W*(j/(C-1)-.5); V[e*3] = s[i*3]+a[i*3]*u; V[e*3+1] = s[i*3+1]+a[i*3+1]*u; V[e*3+2] = s[i*3+2]+a[i*3+2]*u; G[e*2] = fr; G[e*2+1] = g; }
+    }
+    // 火星：从火根上蹦出来，飘着往上，越来越暗
+    const f = (z, b, a0, a, out) => { this.past(z.k, Math.min(a0, t)*60, out); for (let i = 0; i < 3; i++) out[i] += nor[z.k*3+i]*.03; out[2] += .09*wob(b+z.a[0]+a*1.7)*a; out[0] += .09*wob(b*1.3+z.a[1]+a*1.5)*a; out[1] += z.up*a+.05*a*a; return out; }, p0 = [0, 0, 0], p1 = [0, 0, 0], p2 = [0, 0, 0], D = new THREE.Vector3(), B = new THREE.Vector3(), P = new THREE.Vector3();
+    this.sp.forEach((z, k) => {
+      const x = t/z.T+z.ph, age = (x % 1)*z.T, b = 6.28*z.ph+Math.floor(x)*2.4, w = Math.min(this.power[o.g[z.k]], 1), e = this.nv+k*4; f(z, b, age, age, p0); f(z, b, age, age+.01, p1); f(z, b, age, age-.01, p2); D.set(p1[0]-p2[0], p1[1]-p2[1], p1[2]-p2[2]).multiplyScalar(50); const sp = D.length(); D.normalize(); P.fromArray(p0); B.copy(eye).sub(P); B.crossVectors(D, B).normalize().multiplyScalar(z.r*.8); D.multiplyScalar(z.r*(1.2+2.2*sp));
+      const h = Math.min(1, age/.08)*(1-age/z.T)**.8*(.7+.3*Math.sin(age*31+b))*w*4; [[-1, D], [1, B], [1, D], [-1, B]].forEach(([m, d], i) => { V[(e+i)*3] = P.x+m*d.x; V[(e+i)*3+1] = P.y+m*d.y; V[(e+i)*3+2] = P.z+m*d.z; G[(e+i)*2] = -1; G[(e+i)*2+1] = h; });
+    });
+    geo.attributes.position.needsUpdate = geo.attributes.heat.needsUpdate = true;
+  }
+  /** 某一处火的正中（给火光用）。 */
+  middle(g, out) { let m = 0; out.set(0, 0, 0); for (let k = 0; k < this.n; k++) if (this.o.g[k] === g) { out.x += this.p[k*3]+this.nor[k*3]*.1; out.y += this.p[k*3+1]+this.nor[k*3+1]*.1; out.z += this.p[k*3+2]+this.nor[k*3+2]*.1; m++; } return out.multiplyScalar(1/m); }
+}
+
+// ---- 亮过白的地方往外晕一点：先缩小成几层，再一层层放大叠回来 ----
+class Glow {
+  constructor(gl) {
+    this.gl = gl; this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.scene = new THREE.Scene(); this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.quad.frustumCulled = false; this.scene.add(this.quad);
+    this.type = gl.extensions.has('EXT_color_buffer_float') || gl.extensions.has('EXT_color_buffer_half_float') ? THREE.HalfFloatType : THREE.UnsignedByteType;
+    const vs = 'varying vec2 u; void main() { u = uv; gl_Position = vec4(position.xy, 0., 1.); }', mat = (uniforms, fragmentShader, set) => new THREE.ShaderMaterial({uniforms, vertexShader: vs, fragmentShader: 'varying vec2 u;'+fragmentShader, depthTest: false, depthWrite: false, ...set});
+    this.down = mat({map: {value: null}, px: {value: new THREE.Vector2()}, first: {value: 0}}, `uniform sampler2D map; uniform vec2 px; uniform float first; vec3 g(float x, float y) { vec3 c = texture2D(map, u+vec2(x, y)*px).rgb; return first > .5 ? min(max(c-.9, 0.), 6.) : c; }
+      void main() { gl_FragColor = vec4((g(-1., -1.)+g(1., -1.)+g(-1., 1.)+g(1., 1.))*.125+(g(-2., 0.)+g(2., 0.)+g(0., -2.)+g(0., 2.))*.0625+g(0., 0.)*.25, 1.); }`);
+    this.up = mat({map: {value: null}, px: {value: new THREE.Vector2()}, w: {value: 1}}, `uniform sampler2D map; uniform vec2 px; uniform float w; vec3 g(float x, float y) { return texture2D(map, u+vec2(x, y)*px).rgb; }
+      void main() { gl_FragColor = vec4(w*((g(-1., -1.)+g(1., -1.)+g(-1., 1.)+g(1., 1.))+(g(-1., 0.)+g(1., 0.)+g(0., -1.)+g(0., 1.))*2.+g(0., 0.)*4.)/16., 1.); }`, {blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, transparent: true});
+    this.last = mat({map: {value: null}, glow: {value: null}, bg: {value: new THREE.Color()}, shape: {value: new THREE.Vector2(1, .5)}}, `uniform sampler2D map, glow; uniform vec3 bg; uniform vec2 shape;
+      void main() { vec4 c = texture2D(map, u); vec2 q = (u-vec2(.5, .58))*vec2(shape.x, 1.); vec3 b = bg*mix(1.25, .5, smoothstep(.05, .95, length(q))); b = c.rgb+b*(1.-c.a)+texture2D(glow, u).rgb*.15; b = clamp(b, 0., 1.);
+        b = mix(b*12.92, 1.055*pow(max(b, vec3(1e-5)), vec3(1./2.4))-.055, step(.0031308, b)); gl_FragColor = vec4(b+(fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233)))*43758.5453)-.5)/255., 1.); }`);
+  }
+  size(w, h) {
+    for (const t of [this.main, ...(this.L || [])]) t?.dispose(); const o = {type: this.type, depthBuffer: false}; this.main = new THREE.WebGLRenderTarget(w, h, {type: this.type, samples: 4}); this.L = [];
+    for (let k = 2; k < 8; k++) this.L.push(new THREE.WebGLRenderTarget(Math.max(1, w >> k), Math.max(1, h >> k), o)); this.last.uniforms.shape.value.set(w/h, 1);
+  }
+  pass(m, to) { this.quad.material = m; this.gl.setRenderTarget(to); this.gl.render(this.scene, this.cam); }
+  draw(scene, cam) {
+    const {gl, L, down, up, last} = this; gl.setRenderTarget(this.main); gl.setClearColor(0, 0); gl.clear(); gl.autoClear = false; gl.render(scene, cam);
+    L.forEach((t, i) => { const s = i ? L[i-1] : this.main; down.uniforms.map.value = s.texture; down.uniforms.px.value.set((i ? 1 : 2)/s.width, (i ? 1 : 2)/s.height); down.uniforms.first.value = i ? 0 : 1; this.pass(down, t); });
+    const W = [.24, .24, .2, .14, .1, .08];      // 每一层占多少
+    for (let i = L.length-1; i > 0; i--) { up.uniforms.map.value = L[i].texture; up.uniforms.px.value.set(1/L[i].width, 1/L[i].height); up.uniforms.w.value = W[i]/W[i-1]; this.pass(up, L[i-1]); }
+    last.uniforms.map.value = this.main.texture; last.uniforms.glow.value = L[0].texture; this.pass(last, null); gl.autoClear = true;
+  }
+}
+
+try {
+  const gl = new THREE.WebGLRenderer({canvas: $('view'), antialias: false, powerPreference: 'high-performance'}); gl.toneMapping = THREE.NoToneMapping; gl.sortObjects = false; gl.shadowMap.enabled = true;
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1, .05, 60), orbit = new OrbitControls(cam, gl.domElement), glow = new Glow(gl), UP = new THREE.Vector3(0, 1, 0);
+  scene.environment = new THREE.PMREMGenerator(gl).fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .42; glow.last.uniforms.bg.value.setRGB(.082, .082, .092);
+  const key = new THREE.DirectionalLight(0xffffff, 1.5), back = new THREE.DirectionalLight(0xffffff, .55), warm = [0, 3].map(() => new THREE.PointLight(0xffd9a0, 0, 2.4, 1)); scene.add(key, key.target, back, back.target, ...warm);
+  key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -.0004; key.shadow.normalBias = .012; Object.assign(key.shadow.camera, {left: -1.7, right: 1.7, top: 1.7, bottom: -1.7, near: .5, far: 9});
+  orbit.enableDamping = !calm; orbit.minDistance = .15; orbit.maxDistance = 12;
+
+  // 地：一片暗灰，走到哪跟到哪，花纹钉在原地，看得出他挪了多远
+  const FLOOR = 14, TILE = 3, floor = (() => {
+    const n = 256, c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'), im = x.createImageData(n, n); let r = 11; const rnd = () => (r = r*16807 % 2147483647)/2147483647, O = [4, 8, 16, 32, 64].map(m => [m, Array.from({length: m*m}, rnd)]);
+    for (let i = 0; i < n*n; i++) { let v = 0, a = .5; for (const [m, g] of O) { const px = i % n/n*m, py = Math.floor(i/n)/n*m, ix = Math.floor(px), iy = Math.floor(py), fx = ease(px-ix), fy = ease(py-iy), at = (p, q) => g[q % m*m+p % m]; v += a*((at(ix, iy)*(1-fx)+at(ix+1, iy)*fx)*(1-fy)+(at(ix, iy+1)*(1-fx)+at(ix+1, iy+1)*fx)*fy); a *= .62; } v = 150+105*clamp((v/1.2-.28)*1.7, 0, 1); im.data.set([v, v, v, 255], i*4); }
+    x.putImageData(im, 0, 0); const map = new THREE.CanvasTexture(c); map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.setScalar(FLOOR/TILE); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
+    const d = document.createElement('canvas'); d.width = d.height = 128; const y = d.getContext('2d'), g = y.createRadialGradient(64, 64, 6, 64, 64, 63); for (let k = 0; k <= 8; k++) { const v = Math.round(255*(1-ease(k/8))); g.addColorStop(k/8, `rgb(${v},${v},${v})`); } y.fillStyle = g; y.fillRect(0, 0, 128, 128);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(FLOOR, FLOOR).rotateX(-Math.PI/2), new THREE.MeshStandardMaterial({color: 0x55555b, map, alphaMap: new THREE.CanvasTexture(d), roughness: .62, transparent: true})); m.receiveShadow = true; m.renderOrder = 1; scene.add(m); return m;
+  })();
+
+  // ---- 模型：所有壳共用一副骨头，每块一个网格 ----
+  const buf = await unzip(await bytes('body.txt', true)), hl = new DataView(buf).getUint32(0, true), D = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl))), cut = (T, k, n) => new T(buf, 4+hl+D.at[k], n), nb = D.rest.length;
+  const POS = cut(Int16Array, 0, D.verts*4), NOR = cut(Int8Array, 1, D.verts*4), TEX = cut(Uint16Array, 2, D.verts*2), JNT = cut(Uint8Array, 3, D.verts*4), WGT = cut(Uint8Array, 4, D.verts*4), IDX = cut(Uint16Array, 5, D.idx), rest = new Float32Array(D.rest.flat());
+  const clips = new Map(D.clips.map((c, i) => [c.id, {...c, a: cut(Int16Array, 6+i, c.n*nb*7)}])); clips.set('rest', {id: 'rest', n: 1, turn: 0});
+  const names = ['body', 'sword', 'ring'], pics = await Promise.all([...names.flatMap(n => [picture(n+'_color.jpg', true), picture(n+'_normal.jpg'), picture(n+'_orm.jpg'), picture(n+'_glow.jpg', true)]), picture('flame.jpg', false, {format: THREE.RedFormat, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 1})]);
+  const mats = new Map(), INNER = {战裤: .035, 黑影身子: .035, 颈缠带: .01, 左内襟: .014, 右内襟: .014, 左里衬: .022, 右里衬: .022};      // 穿在里面的往后让几米：只改谁挡住谁，画面上的位置不动，动起来就不会从外面那层顶出来
+  function skin(tex, back, pick) {
+    const id = [tex, back, pick].join(); if (mats.has(id)) return mats.get(id); const i = names.indexOf(tex)*4, [map, normalMap, orm, emissiveMap] = pics.slice(i, i+4), m = new THREE.MeshStandardMaterial({color: pick ? 0xffc766 : 0xffffff, map, normalMap, normalScale: new THREE.Vector2(1, -1), roughnessMap: orm, metalnessMap: orm, aoMap: orm, roughness: 1, metalness: 1, emissive: 0xffffff, emissiveMap}); m.userData.glow = D.glow[tex];
+    m.onBeforeCompile = s => {
+      s.vertexShader = s.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\nif (transformed.y < .013) transformed.y = .0012+.0118*exp((transformed.y-.013)/.0118);');      // 拖在地上的布不扎进地里
+      if (back) s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\ngl_Position = projectionMatrix*vec4(mvPosition.xyz*(1.-${back.toFixed(4)}/mvPosition.z), 1.);`);
+    }; m.customProgramCacheKey = () => 'skin'+back; mats.set(id, m); return m;
+  }
+  const bones = new THREE.Skeleton(new Array(nb).fill(null), D.rest.map(() => new THREE.Matrix4())); bones.update = () => { if (bones.boneTexture) bones.boneTexture.needsUpdate = true; }; bones.computeBoneTexture();
+  const list = [], byId = new Map(), shards = new Map(), span = new THREE.Matrix4().makeScale(D.span, D.span, D.span);
+  for (const p of D.parts) {
+    const [v, n] = p.v, [f, m] = p.f, g = new THREE.BufferGeometry(), at = (A, w, T = THREE.BufferAttribute) => new T(A.subarray(v*w, (v+n)*w), w, true); g.setAttribute('position', at(POS, 4)); g.setAttribute('normal', at(NOR, 4)); g.setAttribute('uv', at(TEX, 2)); g.setAttribute('skinIndex', new THREE.BufferAttribute(JNT.subarray(v*4, (v+n)*4), 4)); g.setAttribute('skinWeight', at(WGT, 4)); g.setIndex(new THREE.BufferAttribute(IDX.subarray(f, f+m), 1));
+    const o = new THREE.SkinnedMesh(g, skin(p.tex, INNER[p.name] || 0, false)); o.bind(bones, span); o.updateMatrixWorld = THREE.Object3D.prototype.updateMatrixWorld; o.bindMatrixInverse.identity(); o.frustumCulled = false; o.castShadow = o.receiveShadow = true; scene.add(o);      // 顶点先放大成米、再跟着骨头走；拆开时整块平移
+    const lo = new THREE.Vector3(9, 9, 9), hi = new THREE.Vector3(-9, -9, -9), q = new THREE.Vector3(); for (let i = v; i < v+n; i++) { q.set(POS[i*4], POS[i*4+1], POS[i*4+2]).multiplyScalar(D.span/32767); lo.min(q); hi.max(q); }
+    const P = {...p, mesh: o, box: [lo, hi], fly: new THREE.Vector3(...p.fly), thread: p.part === '缝线'}; list.push(P); byId.set(p.id, P);
+  }
+  const fire = new Fire(D.fire, pics[12]); scene.add(fire.mesh);
+
+  // ---- 动作：现在这一段放到第几格；换段时从换之前的样子慢慢过去；base 是整个人站在哪、朝哪 ----
+  const base = {x: 0, z: 0, yaw: 0}, H = new Float32Array(nb*3), Q = new Float32Array(nb*4), H0 = new Float32Array(nb*3), Q0 = new Float32Array(nb*4), hip = D.hips*3, follow = new THREE.Vector3(), speed = new THREE.Vector3(); let clip = null, at = 0, mix = 0, spin = 0, slow = false, acc = 0;
+  const turned = (v, a) => v.applyAxisAngle(UP, a);
+  function pose(c, t, h, q) {      // 这一段的第 t 格（可以不是整数），放到 base 上
+    const s = Math.sin(base.yaw/2), w = Math.cos(base.yaw/2), sn = Math.sin(base.yaw), cs = Math.cos(base.yaw), i = Math.floor(t), f = t-i, A = c.a, a = i % c.n*nb*7, b = (c.id === 'idle' ? (i+1) % c.n : Math.min(i+1, c.n-1))*nb*7, kp = D.reach/32767;
+    for (let k = 0; k < nb; k++) {
+      let x, y, z, X, Y, Z, W;
+      if (!A) { x = rest[k*3]; y = rest[k*3+1]; z = rest[k*3+2]; X = Y = Z = 0; W = 1; }
+      else { const u = a+k*7, v = b+k*7, g = 1-f; x = (A[u]*g+A[v]*f)*kp; y = (A[u+1]*g+A[v+1]*f)*kp; z = (A[u+2]*g+A[v+2]*f)*kp; const e = A[u+3]*A[v+3]+A[u+4]*A[v+4]+A[u+5]*A[v+5]+A[u+6]*A[v+6] < 0 ? -f : f; X = A[u+3]*g+A[v+3]*e; Y = A[u+4]*g+A[v+4]*e; Z = A[u+5]*g+A[v+5]*e; W = A[u+6]*g+A[v+6]*e; const r = 1/Math.hypot(X, Y, Z, W); X *= r; Y *= r; Z *= r; W *= r; }
+      h[k*3] = base.x+x*cs+z*sn; h[k*3+1] = y; h[k*3+2] = base.z+z*cs-x*sn; q[k*4] = w*X+s*Z; q[k*4+1] = w*Y+s*W; q[k*4+2] = w*Z-s*X; q[k*4+3] = w*W-s*Y;
+    }
+  }
+  function play(id) {
+    const old = clip, c = clips.get(id), x = H[hip], z = H[hip+2]; if (old === c && !c.once) return;
+    if (old) { H0.set(H); Q0.set(Q); mix = 1; if (old.once && at/old.n > .5) base.yaw += old.turn*Math.PI/180; }
+    clip = c; at = 0; if (old) { base.x = base.z = 0; pose(c, 0, H, Q); base.x = x-H[hip]; base.z = z-H[hip+2]; } for (const b of document.querySelectorAll('[data-m]')) b.setAttribute('aria-pressed', b.dataset.m === id); draw();
+  }
+  function stand(dt) {      // 走过 dt 秒，骨头摆到位
+    if (clip.once || (clip.id === 'idle' && !calm)) at += dt*60; if (clip.once && at >= clip.n-1) play('idle'); mix = Math.max(0, mix-dt/.3); pose(clip, clip.once ? Math.min(at, clip.n-1) : at, H, Q); const m = ease(mix), M = bones.boneMatrices;
+    if (m > 0) for (let k = 0; k < nb; k++) { const u = k*4, e = Q[u]*Q0[u]+Q[u+1]*Q0[u+1]+Q[u+2]*Q0[u+2]+Q[u+3]*Q0[u+3] < 0 ? -m : m; let r = 0; for (let j = 0; j < 4; j++) { Q[u+j] = Q[u+j]*(1-m)+Q0[u+j]*e; r += Q[u+j]**2; } r = 1/Math.sqrt(r); for (let j = 0; j < 4; j++) Q[u+j] *= r; for (let j = 0; j < 3; j++) H[k*3+j] = H[k*3+j]*(1-m)+H0[k*3+j]*m; }
+    if (!calm) spin -= dt*.157; const rs = Math.sin(spin/2), rc = Math.cos(spin/2);
+    for (let k = 0; k < nb; k++) {
+      let x = Q[k*4], y = Q[k*4+1], z = Q[k*4+2], w = Q[k*4+3]; if (k === D.ring) [x, y, z, w] = [x*rc+y*rs, y*rc-x*rs, z*rc+w*rs, w*rc-z*rs];      // 线环自己慢慢转
+      const a = rest[k*3], b = rest[k*3+1], c = rest[k*3+2], o = k*16, m0 = 1-2*(y*y+z*z), m1 = 2*(x*y+z*w), m2 = 2*(x*z-y*w), m4 = 2*(x*y-z*w), m5 = 1-2*(x*x+z*z), m6 = 2*(y*z+x*w), m8 = 2*(x*z+y*w), m9 = 2*(y*z-x*w), m10 = 1-2*(x*x+y*y);
+      M[o] = m0; M[o+1] = m1; M[o+2] = m2; M[o+4] = m4; M[o+5] = m5; M[o+6] = m6; M[o+8] = m8; M[o+9] = m9; M[o+10] = m10; M[o+12] = H[k*3]-m0*a-m4*b-m8*c; M[o+13] = H[k*3+1]-m1*a-m5*b-m9*c; M[o+14] = H[k*3+2]-m2*a-m6*b-m10*c; M[o+15] = 1;
+    }
+  }
+
+  // ---- 一帧 ----
+  let asked = 0, last = 0, open = 0, want = 0, chosen = null, alone = false, bare = false, mean = 1/60, frames = 0, ratio = Math.min(devicePixelRatio, 2); const goal = {pos: null, at: null}, tmp = new THREE.Vector3(); function draw() { if (!asked) asked = requestAnimationFrame(tick); }
+  const still = () => want > 0 || alone || shards.has(chosen);      // 拆开看、单看一块的时候不动，火也收起来
+  function tick(now) {
+    asked = 0; const real = (now-last)/1000, dt = last ? Math.min(real, .05) : TICK; last = now; let busy = !calm || clip.once || mix > 0;
+    mean += (Math.min(real, .2)-mean)*.05; if (++frames > 60 && mean > 1/30 && ratio > .8) { ratio *= .75; if (ratio < 1) key.castShadow = false; mean = 1/60; frames = 0; size(); }      // 机器带不动就把画面调粗一点
+    if (Math.abs(want-open) > .001) { open = calm ? want : open+(want-open)*(1-Math.exp(-dt*11)); busy = true; } else open = want;
+    if (still()) { if (clip.id !== 'rest') play('rest'); } else if (clip.id === 'rest') play('idle');
+    const step = dt*(slow && clip.once ? .25 : 1); let left = step; while (acc+left*60 >= 1) { const d = (1-acc)/60; stand(d); fire.t += calm && !clip.once ? 0 : d; fire.root(bones.boneMatrices, 0); fire.tick(); left -= d; acc = 0; } stand(left); acc += left*60; fire.t += calm && !clip.once ? 0 : left; fire.root(bones.boneMatrices, acc);
+    fire.power.forEach((p, g) => { const w = still() || (bare && g !== 3) ? 0 : 1; if (Math.abs(p-w) > .004) { fire.power[g] = p+(w-p)*(calm ? 1 : 1-Math.exp(-dt*6)); busy = true; } else fire.power[g] = w; });
+    // 镜头跟着人走
+    tmp.set(H[hip], 0, H[hip+2]).sub(follow).multiplyScalar(1-Math.exp(-dt*9)); follow.add(tmp); cam.position.add(tmp); orbit.target.add(tmp); if (goal.pos) { goal.pos.add(tmp); goal.at.add(tmp); }
+    if (goal.pos) {      // 绕着人转过去，不走直线，免得从身子里穿过去
+      const k = calm ? 1 : 1-Math.exp(-dt*9), a = new THREE.Spherical().setFromVector3(tmp.copy(cam.position).sub(orbit.target)), b = new THREE.Spherical().setFromVector3(tmp.copy(goal.pos).sub(goal.at)), d = Math.atan2(Math.sin(b.theta-a.theta), Math.cos(b.theta-a.theta));
+      a.theta += d*k; a.phi += (b.phi-a.phi)*k; a.radius += (b.radius-a.radius)*k; orbit.target.lerp(goal.at, k); cam.position.setFromSpherical(a).add(orbit.target); if (cam.position.distanceTo(goal.pos) < .004) goal.pos = null; busy = true;
+    }
+    if (orbit.update()) busy = true; cam.updateMatrixWorld();
+    for (const p of list) turned(p.mesh.position.copy(p.fly).multiplyScalar(open), base.yaw);
+    const f = (fire.power[0]*.75+.25)*(1+.05*wob(fire.t*7)); for (const m of mats.values()) { m.aoMapIntensity = alone ? .2 : 1-.75*open; m.emissiveIntensity = m.userData.glow*f; }      // 贴图里压着邻片的影子，拆开了就淡掉
+    warm.forEach((l, i) => { fire.middle(i ? 3 : 0, l.position); l.intensity = (i ? .15 : .30)*fire.power[i ? 3 : 0]*(1+.10*wob(fire.t*8+i*3)); });
+    show(); const y = Math.atan2(cam.position.x-orbit.target.x, cam.position.z-orbit.target.z); turned(key.position.set(-1.9, 3.9, 3.1), y).add(follow); key.target.position.copy(follow).setY(.95); turned(back.position.set(2, 2, -3), y).add(follow); back.target.position.copy(follow); scene.environmentRotation.y = y;      // 灯跟着镜头转，背面一样看得清
+    floor.position.set(follow.x, 0, follow.z); floor.material.map.offset.set((follow.x/TILE-FLOOR/TILE/2) % 1, (-follow.z/TILE-FLOOR/TILE/2) % 1);
+    fire.update(cam.position); glow.draw(scene, cam); if (busy) draw(); else last = 0;
+  }
+  function show() {
+    const s = shards.get(chosen); for (const x of shards.values()) x.visible = x === s; fire.mesh.visible = fire.power.some(p => p > .02);
+    for (const p of list) p.mesh.visible = !s && (alone && chosen ? p.id === chosen : !(bare && !UNDER.has(p.name)) && !((p.thread || CORE.has(p.name)) && open > .02));
+  }
+  function size() { const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return; gl.setPixelRatio(ratio); gl.setSize(w, h, false); glow.size(gl.domElement.width, gl.domElement.height); cam.aspect = w/h; cam.updateProjectionMatrix(); draw(); }
+  orbit.addEventListener('change', draw); orbit.addEventListener('start', () => { goal.pos = null; });
+
+  // ---- 镜头 ----
+  const far = (w, h) => Math.max(h, w/cam.aspect)/2/Math.tan(cam.fov*Math.PI/360)*1.06, body = () => new THREE.Vector3(follow.x, 1.13, follow.z);
+  function look(yaw, w = 1.8+want*.9, h = 2.5+want*.3) { const d = far(w, h); goal.at = body(); goal.pos = turned(new THREE.Vector3(0, d*.06, d), yaw*Math.PI/180+base.yaw).add(goal.at); draw(); }
+  function aim(c, r) { goal.at = c; goal.pos = tmp.copy(cam.position).sub(orbit.target).normalize().multiplyScalar(far(r, r)).add(c).clone(); draw(); }
+  const yawNow = () => (Math.atan2(cam.position.x-orbit.target.x, cam.position.z-orbit.target.z)-base.yaw)*180/Math.PI;
+  function near(p) { const [a, b] = p.box, c = turned(a.clone().add(b).multiplyScalar(.5).addScaledVector(p.fly, want), base.yaw); aim(c.add(tmp.set(follow.x-turned(new THREE.Vector3(rest[hip], 0, rest[hip+2]), base.yaw).x, 0, follow.z-turned(new THREE.Vector3(rest[hip], 0, rest[hip+2]), base.yaw).z)), Math.max(.12, a.distanceTo(b))); }
+
+  // ---- 挑一块 ----
+  function choose(id) {
+    chosen = id || null; if (!chosen) alone = false; const p = byId.get(chosen), s = shards.get(chosen); $('card').hidden = !chosen; $('pick').value = chosen || '';
+    if (p) { $('name').textContent = p.name; $('info').textContent = `${LABEL[p.part] || p.part}，高 ${Math.round(p.size[2]*100)} 厘米，宽 ${Math.round(p.size[0]*100)} 厘米，${p.tris} 个面`; }
+    if (s) { $('name').textContent = s.userData.name; $('info').textContent = `飞出去的碎壳，${s.userData.tris} 个面`; }
+    $('only').hidden = !!s; $('only').setAttribute('aria-pressed', alone); for (const q of list) q.mesh.material = skin(q.tex, INNER[q.name] || 0, q === p && !alone); if (s) { s.position.set(follow.x, .95, follow.z); aim(s.position.clone(), s.userData.r); } else if (p && alone) near(p); draw();
+  }
+  $('only').onclick = () => { alone = !alone; choose(chosen); if (!alone) look(yawNow()); };
+  $('close').onclick = () => { const was = alone || shards.has(chosen); choose(null); if (was) look(yawNow()); };
+  $('open').oninput = e => { want = e.target.value/100; if (alone || shards.has(chosen)) choose(null); if (bare && want) toggle(false); draw(); };
+  $('open').onchange = () => { if (!alone && !shards.has(chosen)) look(yawNow()); };
+  function toggle(v) { bare = v; $('bare').setAttribute('aria-pressed', v); $('bare').textContent = v ? '把壳穿回去' : '把壳脱光'; draw(); }
+  $('bare').onclick = () => { if (chosen) choose(null); if (!bare && want) { want = $('open').value = 0; } toggle(!bare); };
+  for (const b of document.querySelectorAll('[data-y]')) b.onclick = () => { if (chosen && still() && !want) choose(null); look(+b.dataset.y); };
+  $('pick').onchange = async e => { const v = e.target.value; if (v.startsWith('shard')) await shard(v); if (bare) toggle(false); const was = alone; alone = false; choose(v); if (was) look(yawNow()); };
+  async function shard(id) {
+    if (shards.has(id)) return; const s = D.shards.find(x => x.file === id+'.txt'); say('正在载入碎壳'); const {GLTFLoader} = await import('three/addons/loaders/GLTFLoader.js'), g = (await new GLTFLoader().parseAsync((await bytes(s.file)).slice().buffer, '')).scene; let n = 0;
+    g.traverse(o => { if (o.isMesh) { n += o.geometry.index.count/3; for (const t of [o.material.map, o.material.normalMap, o.material.roughnessMap]) if (t) t.anisotropy = 8; } }); const b = new THREE.Box3().setFromObject(g); g.userData = {name: s.name, tris: n, r: Math.max(.12, b.min.distanceTo(b.max))}; g.visible = false; scene.add(g); shards.set(id, g); say('');
+  }
+
+  // 点到哪块：手指没怎么动才算点。照骨头现在的位置把每块算一遍，找最前面的那个面
+  let down = null; gl.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
+  gl.domElement.addEventListener('pointerup', e => {
+    if (!down || Math.hypot(e.clientX-down[0], e.clientY-down[1]) > 6 || alone || shards.has(chosen)) return;
+    const r = gl.domElement.getBoundingClientRect(), ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1, 1-(e.clientY-r.top)/r.height*2), cam); choose(hit(ray.ray));
+  });
+  function hit(ray) {
+    const M = bones.boneMatrices, k = D.span/32767, a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), q = new THREE.Vector3(); let best = Infinity, id = null;
+    for (const p of list) {
+      if (!p.mesh.visible || p.thread || CORE.has(p.name)) continue; const [v, n] = p.v, [f, m] = p.f, X = new Float32Array(n*3), o = p.mesh.position;
+      for (let i = 0; i < n; i++) { const s = (v+i)*4, x = POS[s]*k, y = POS[s+1]*k, z = POS[s+2]*k; let A = o.x, B = o.y, C = o.z; for (let j = 0; j < 4; j++) { const w = WGT[s+j]/255; if (!w) continue; const t = JNT[s+j]*16; A += w*(M[t]*x+M[t+4]*y+M[t+8]*z+M[t+12]); B += w*(M[t+1]*x+M[t+5]*y+M[t+9]*z+M[t+13]); C += w*(M[t+2]*x+M[t+6]*y+M[t+10]*z+M[t+14]); } X[i*3] = A; X[i*3+1] = B; X[i*3+2] = C; }
+      for (let i = f; i < f+m; i += 3) if (ray.intersectTriangle(a.fromArray(X, IDX[i]*3), b.fromArray(X, IDX[i+1]*3), c.fromArray(X, IDX[i+2]*3), false, q)) { const d = q.distanceToSquared(ray.origin); if (d < best) { best = d; id = p.id; } }
+    }
+    return id;
+  }
+
+  // ---- 按钮 ----
+  for (const c of D.clips) {
+    clips.get(c.id).once = c.id !== 'idle'; const b = document.createElement('button'); b.textContent = c.name; b.dataset.m = c.id; $('slow').before(b);
+    b.onclick = () => { if (chosen && still()) choose(null); alone = false; want = $('open').value = 0; play(c.id); if (c.id === 'idle') look(12); else look(-90, 3, 2.5); };      // 出招从游戏里那一边看：他脸朝右
+  }
+  $('slow').onclick = () => { slow = !slow; $('slow').setAttribute('aria-pressed', slow); };
+  for (const k of PARTS) { const L = list.filter(p => p.part === k); if (!L.length) continue; const o = document.createElement('optgroup'); o.label = LABEL[k] || k; for (const p of L) if (!CORE.has(p.name)) o.append(new Option(p.name, p.id)); $('pick').append(o); }
+  const o = document.createElement('optgroup'); o.label = '飞出去的三块碎壳'; for (const s of D.shards) o.append(new Option(s.name, s.file.slice(0, -4))); $('pick').append(o);
+  new ResizeObserver(size).observe(stage); play('idle'); stand(0); follow.set(H[hip], 0, H[hip+2]); size(); look(12); cam.position.copy(goal.pos); orbit.target.copy(goal.at); goal.pos = null; say(''); draw(); document.body.dataset.ready = '1';
+} catch (e) { console.error(e); say('这里打不开三维画面。换个浏览器，或者看讨论串里的图。'); }
+</script>
+</body>
+</html>

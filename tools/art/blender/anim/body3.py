@@ -329,6 +329,11 @@ class Body:
         child("head", Rc @ rz(ry_) @ ry(rp + c.get("neck", 0.0)) @ rx(-rr))
         # ---- 两条胳膊 ----
         G, d, e = np.array(c["G"], float), unit(c["d"]), c["e"]
+        blade, gl, rv = None, GRIP_L, c.get("rev", 0.0)
+        if abs(rv) > 1e-3:                                      # 刀在手里转了 rv 度（180 = 反握，刀从小指那边出来）：手按刀柄的方向握，刀按自己的方向画
+            blade = d, e
+            d = unit(rot(np.cross(d, unit(e - d * (e @ d))), -rv) @ d)
+            gl = GRIP_L * math.cos(math.radians(rv))            # 反握时左拳叠在右拳上头，还是握着柄
         S0 = {}
         for sd in "RL":
             q = child("shoulder_" + sd)
@@ -339,7 +344,7 @@ class Body:
             over = np.zeros(3)
             res = {}
             for sd in "RL":
-                Gs = G + d * (0.0 if sd == "R" else GRIP_L)
+                Gs = G + d * (0.0 if sd == "R" else gl)
                 res[sd] = self._arm(c, sd, S0[sd], Rc, Gs, d, w_on[sd])
                 if w_on[sd] > 0.5 and res[sd]["over"] > 1e-4:
                     over += res[sd]["pull"] * res[sd]["over"]
@@ -386,6 +391,8 @@ class Body:
         # 刀（甩出去的时候不在手里：手里握的是线，刀按自己的位置和朝向画）
         fly = c.get("fly")
         Gh, dh = G, d
+        if blade is not None:
+            d, e = blade
         if fly is not None:
             G, d, e = fly
         e = unit(e - d * (e @ d))
@@ -434,7 +441,7 @@ class Body:
             v = Rc.T @ (Wt - S)
             ratio = np.linalg.norm(v) / (L1 + L2)
             amt = 0.018 + 0.062 * smooth((ratio - 0.66) / 0.42)
-            c1 = c0 + unit(v) * amt * np.array([1.0, 0.75, 1.0])
+            c1 = c0 + unit(v) * amt * np.array([1.0, 0.75, 1.0]) + c.get("clav_" + sd, 0.0)      # clav：发力时肩头自己往后收、往前送（force.py）
             Rcl = Rc @ between(c0, c1)
             S = base + Rcl @ c0
             v = Wt - S
@@ -754,14 +761,17 @@ class Move:
                  torso=[(0, (0.0, 0.0, 0.0))], grip=[(0, (0.3, -0.1, -0.3))], theta=[(0, 0.0)], n=[(0, plane())],
                  look=[(0, (0.0, 0.0, 1.0))], lw=[(0, 1.0)], rw=[(0, 1.0)], neck=[(0, 0.0)],
                  elbR=[(0, 0.0)], elbL=[(0, 0.0)], legR=[(0, (0, 0, 0, 0))], legL=[(0, (0, 0, 0, 0))],
-                 kneeR=[(0, 14.0)], kneeL=[(0, 14.0)], fistR=[(0, 1.0)], fistL=[(0, 1.0)])
+                 kneeR=[(0, 14.0)], kneeL=[(0, 14.0)], fistR=[(0, 1.0)], fistL=[(0, 1.0)], rev=[(0, 0.0)])
         self.free = {}
         self.wfree = {}
         self.palm = {}
         self.airc = {}
         self.loose = None
+        self.tossed = []
+        self.dpc = lambda t: np.zeros(3)
         self.rope = None
         self.crook = None
+        self.edge = None
         self.peel = False                                       # True：抬脚从踩着时脚跟的角度接着抬、落脚接上落地后的角度（新招都开）
 
     def set(self, **kw):
@@ -828,15 +838,52 @@ class Move:
         """空着的手按世界坐标走（撑地）：keys = [(tick, 手腕位置, 指尖方向, 掌心方向)]，w = [(tick, 0..1)] 多大程度听它的。"""
         self.wfree[side] = (Curve([(k[0], k[1]) for k in keys]), Curve([(k[0], k[2]) for k in keys]), Curve([(k[0], k[3]) for k in keys]), Curve(w))
 
-    def hand_blade(self, side, w, s=0.48):
-        """空着的手按在刀背上（离握刀手 s 米）：w = [(tick, 0..1)]。"""
-        self.palm[side] = (Curve(w), s)
+    def hand_blade(self, side, w, s=0.48, push=False):
+        """空着的手按在刀背上（离握刀手 s 米）：w = [(tick, 0..1)]。push=True：手掌顶在刀环后头往前推。
+        一招里可以写几段，时间别叠着。"""
+        self.palm.setdefault(side, []).append((Curve(w), s, push))
+
+    def hold_edge(self, slow=2.5):
+        """刀走得慢（每 tick 不到 slow 度）的时候，刃保持上一次用力砍的朝向。不开的话，刀一停刃就转到侧面，看着只剩一条线。
+        所有姿势写完再调。"""
+        th = self.c["theta"]
+        ts = np.arange(-4.0, self.n + 4.0, 0.5)
+        om = np.array([(th(t + 0.5) - th(t - 0.5)) for t in ts])
+        big = np.where(np.abs(om) > slow)[0]
+        if not len(big):
+            return self
+        s = np.where(om > 0, 0.0, 1.0)
+        near = np.array([big[np.argmin(np.where(big <= k, k - big, 1e6 + big - k))] for k in range(len(ts))])     # 先看前面最近的一下，前面没有才看后面
+        w = s[near]
+        ker = np.exp(-0.5 * (np.arange(-6, 7) / 2.4) ** 2)
+        w = np.convolve(np.pad(w, 6, mode="edge"), ker / ker.sum(), mode="valid")
+        self.edge = lambda t: float(np.interp(t, ts, w))
+        return self
 
     def wipe(self, t0, t1, s, up, fore, blend=(5.0, 3.0)):
         """拿左臂弯夹着刀往外抽（拭刀）：s = [(tick, 握刀手离臂弯几米)]；up / fore = [(tick, 方向)]，左大臂、左小臂各朝哪（胸口坐标系）。
         刀的方向照样由 th / n 定，握刀点自动摆到“刀正好从臂弯里过”的地方；blend = 搭上去、松开各用几个 tick。"""
         self.crook = dict(t0=float(t0), t1=float(t1), s=Curve(list(s)), up=Curve(list(up)), fore=Curve(list(fore)), blend=blend)
         return self
+
+    def toss(self, t0, t1, knots, mid=0.40):
+        """刀脱手自己转着飞：t0 离手、t1 接回手里；中间刀的重心（离握把 mid 米）在世界里走 knots = [(tick, (x, y, z)[, 速度])]，两头自己接上手；
+        刀朝哪、转多快照 th / n 写的来。手里没有线，右手另外安排（rw=0 加 hand_free 或 hand_world）。一招里可以抛几次。"""
+        self.tossed.append(dict(t0=float(t0), t1=float(t1), knots=list(knots), mid=mid, path=None))
+        return self
+
+    def _toss(self, t, d):
+        """这一刻刀在空中的哪儿（握把）；在手里就是 None。"""
+        for q in self.tossed:
+            if q["t0"] < t < q["t1"]:
+                if q["path"] is None:
+                    def mid(u):
+                        c = self.control(u, self.dpc(u))
+                        return np.asarray(c["Gg"]) + np.asarray(c["dg"]) * q["mid"]
+                    a, b = mid(q["t0"]), mid(q["t1"])
+                    q["path"] = Curve([(q["t0"], tuple(a), tuple((a - mid(q["t0"] - 0.5)) / 0.5))] + q["knots"] + [(q["t1"], tuple(b))])
+                return np.asarray(q["path"](t)) - d * q["mid"]
+        return None
 
     def throw(self, t0, t1, knots, slack=((0, 1.0),), tail=(1.3, 18.0), flat=0.75):
         """刀脱手：t0 离手、t1 接回手里，中间刀柄（右拳那一点）在世界里走 knots = [(tick, (x, y, z)[, 速度])]，两头自己接上手。
@@ -957,11 +1004,13 @@ class Move:
         d = u * math.cos(a) + v * math.sin(a)
         om = g("theta", 0.8, -0.5) - g("theta", 0.8, 0.5)
         w = 0.5 - 0.5 * math.tanh(om / 2.2)                    # 0 = 正着走，1 = 反着走
+        if self.edge is not None:                               # 刀慢下来时刃别自己翻过去（见 hold_edge）
+            w = self.edge(t)
         tang = np.cross(n, d)
         e = rot(d, 180.0 * w) @ tang
         out = dict(pel=pel, R=R, bend=bst[0], side=bst[1], twist=bst[2], look=tuple(g("look", 1.0, self.LAG["look"])),
                    G=G, d=d, e=e, lw=g("lw", 0.8), rw=g("rw", 0.8), neck=g("neck", 1.0), elb_R=g("elbR", 1.0), elb_L=g("elbL", 1.0),
-                   fist=(g("fistR"), g("fistL")), theta=th)
+                   fist=(g("fistR"), g("fistL")), theta=th, rev=g("rev", 0.6))
         cr = self.crook
         if cr is not None and cr["t0"] - cr["blend"][0] < t < cr["t1"] + cr["blend"][1]:
             w = smooth((t - cr["t0"] + cr["blend"][0]) / cr["blend"][0]) * smooth((cr["t1"] + cr["blend"][1] - t) / cr["blend"][1])
@@ -970,9 +1019,13 @@ class Move:
             C = E + unit(vv - uu) * 0.05
             G = G * (1 - w) + (C - d * cr["s"](t)) * w
             out["G"], out["crook"] = G, (E, vv, w)
+        out["Gg"], out["dg"] = G, d
         fl = self._fly(t, G, d, e)
         if fl is not None:
             out["d"], out["fly"] = fl
+        P = self._toss(t, d) if self.tossed else None
+        if P is not None:
+            out["fly"] = (P, d, e)
         for sd, key in (("R", "Rfree"), ("L", "Lfree")):
             if sd in self.free:
                 p, f, q = self.free[sd]
@@ -985,12 +1038,15 @@ class Move:
                 if w > 0:
                     a_ = out[key] or (p(t), f(t), q(t))
                     out[key] = (a_[0] * (1 - w) + p(t) * w, unit(a_[1] * (1 - w) + unit(f(t)) * w), unit(a_[2] * (1 - w) + unit(q(t)) * w))
-            if sd in self.palm:
-                w = soften(self.palm[sd][0], t, 1.0)
+            for w, s_, push in self.palm.get(sd, ()):
+                w = soften(w, t, 1.0)
                 if w > 0:
                     a_ = out[key]
-                    P = G + d * (self.palm[sd][1] - 0.075) + Z * 0.035
+                    P = G + d * (s_ - 0.075) + Z * 0.035
                     f1, q1 = unit(d - Z * 0.25), -Z
+                    if push:                                    # 掌根对着刀环，手指朝上
+                        f1, q1 = unit(Z - d * (d @ Z) + Y * 0.25), unit(d)
+                        P = G - d * (RING + 0.035) - f1 * 0.05
                     out[key] = (P, f1, q1) if a_ is None else (a_[0] * (1 - w) + P * w, unit(a_[1] * (1 - w) + f1 * w), unit(a_[2] * (1 - w) + q1 * w))
         fwd = R @ X
         fwd = unit(np.array([fwd[0], fwd[1], 0.0])) if math.hypot(fwd[0], fwd[1]) > 0.2 else X
@@ -1096,12 +1152,14 @@ class Move:
                 self.airc[(sd, t0)] = Curve([(t0, tuple(a0), tuple(np.clip(a0 - a0b, -16, 16)))] + mid + [(t1, tuple(a1), tuple(np.clip(a1b - a1, -16, 16)))])
 
     # ---- 出整段 ----
-    def build(self):
+    def build(self, cloth=True):
         W = self.W = self.warp()
         N = len(W)
         dp = {}                                                 # 编排整 tick 上的胯位修正（腾空时让重心走抛物线）
         self.dpc = lambda t: np.zeros(3)
         self._air_curves()
+        for q in self.tossed:
+            q["path"] = None
 
         def com_at(t, d):
             return self.b.com(self.b.solve(self.control(t, d)))
@@ -1121,6 +1179,8 @@ class Move:
             vs = np.array([dp[t] for t in ts])
             self.dpc = lambda t: np.array([np.interp(t, ts, vs[:, j], left=0, right=0) for j in range(3)])
             self._air_curves()
+            for q in self.tossed:
+                q["path"] = None
         need = [self._need_pitch(float(t), self.dpc(t)) for t in W]
         pit = {}
         for sd in "RL":
@@ -1153,17 +1213,18 @@ class Move:
             a = np.stack([np.convolve(np.pad(a[:, j], 5, mode="edge"), ker, mode="valid") for j in range(3)], axis=1)
             for c, v in zip(cs, a):
                 c["pole_" + sd] = unit(v)
-        sk = Skirt(self.r)
+        sk = Skirt(self.r) if cloth else None                   # cloth=False：只量骨头，不算布
         out = []
         prev = None
         for k, t in enumerate(W):
             c = cs[k]
             st = self.b.solve(c)
             st["c"], st["t"] = c, float(t)
-            if prev is None:                                    # 开头让布先垂稳
-                for _ in range(40):
-                    sk.step(st, st)
-            sk.step(prev if prev is not None else st, st)
+            if sk is not None:
+                if prev is None:                                # 开头让布先垂稳
+                    for _ in range(40):
+                        sk.step(st, st)
+                sk.step(prev if prev is not None else st, st)
             out.append(st)
             prev = st
         self.frames = out

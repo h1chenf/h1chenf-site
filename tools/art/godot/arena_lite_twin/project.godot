@@ -1,0 +1,20 @@
+; 轻量场地的试看工程。模型和贴图不在仓库里，放进 stage/ 再开，见 tools/art/blender/arena_lite_twin/README.md
+config_version=5
+
+[application]
+
+config/name="烛城 · 轻量场地试看"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.7")
+
+[display]
+
+window/size/viewport_width=1920
+window/size/viewport_height=1080
+window/vsync/vsync_mode=0
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_s3tc_bptc=true
