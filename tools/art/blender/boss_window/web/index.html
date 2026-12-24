@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>花窗大盾白骑士</title>
+<meta name="claude:search" content="能转着看的三维角色模型：一个白甲尖盔的骑士，左手扛着一整扇教堂花窗当盾，右手一杆长枪。拖动转身，换五个姿势，点盾上一格玻璃就碎一格，还能看骨头、叫主角站旁边比个头。深灰蓝底，白甲，淡蓝玻璃。游戏 BOSS 模型查看器。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:dark;--bg:#4d535d;--deep:#1c1f25;--ink:#f1f4f9;--soft:#b9c1cf;--line:#454c59;--glass:#a9c6f2}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;display:grid;grid-template-rows:minmax(0,1fr) auto;overflow:hidden}
+#stage{position:relative;overflow:hidden;background:linear-gradient(#626974 0,#4d535d 58%,#3b4049 80%,#32363e 100%)}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+canvas.hit{cursor:pointer}
+header{position:absolute;left:18px;top:14px;right:18px;pointer-events:none;text-shadow:0 1px 6px #0006}
+h1{margin:0;font-size:clamp(20px,3.2vw,32px);line-height:1.15;font-weight:700}
+header p{margin:4px 0 0;font-size:15px;color:#dfe5ee}
+#wait{position:absolute;inset:0;display:grid;place-items:center;text-align:center;font-size:17px;padding:24px;pointer-events:none}
+#panel{background:var(--deep);padding:12px 18px 14px;display:flex;flex-wrap:wrap;gap:10px 26px;align-items:center}
+.row{display:flex;flex-wrap:wrap;gap:6px}
+button{font:inherit;min-height:44px;padding:0 15px;color:var(--ink);background:#2a2f38;border:1px solid var(--line);border-radius:4px;cursor:pointer}
+button:hover{background:#363c47}
+button[aria-pressed=true]{background:var(--glass);color:#10141b;border-color:var(--glass)}
+button:disabled{color:#7d8696;cursor:default;background:#22262d}
+:focus-visible{outline:3px solid var(--glass);outline-offset:2px}
+[hidden]{display:none!important}
+@media(max-width:720px){#panel{gap:8px 12px;padding:10px 12px 12px}button{padding:0 11px}header p{font-size:14px}}
+</style>
+<script>addEventListener('error', () => { const w = document.getElementById('wait'); if (w && !document.body.dataset.ready) w.textContent = '这里打不开三维画面。换个浏览器，或者看讨论串里的图。'; }, true);</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
+</head>
+<body>
+<div id="stage">
+  <canvas id="view" aria-label="花窗大盾白骑士的三维模型，拖动可以转"></canvas>
+  <header><h1>花窗大盾白骑士</h1><p>拖动转身，滚轮或两指放大。点盾上一格玻璃，碎一格。</p></header>
+  <div id="wait" role="status">正在载入模型</div>
+</div>
+<div id="panel">
+  <div class="row" id="poses" role="group" aria-label="姿势"></div>
+  <div class="row" role="group" aria-label="从哪边看"><button id="v0" data-y="0">正面</button><button id="v1" data-y="-90">游戏里看到的侧面</button><button id="v2" data-y="180">背面</button></div>
+  <div class="row"><button id="hero" aria-pressed="false">主角站旁边</button><button id="bone" aria-pressed="false">看骨头</button><button id="mend" disabled>玻璃装回去</button></div>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from './lib/OrbitControls.js';
+
+const $ = id => document.getElementById(id), stage = $('stage'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches, V3 = THREE.Vector3;
+const say = t => { $('wait').hidden = !t; $('wait').textContent = t || ''; };
+const UP = new V3(0, 1, 0), ONE = new V3(1, 1, 1);
+
+try {
+  // ---- 数据：一条 base64 文本，里面是一个个数组 ----
+  const D = await (await fetch('model.json')).json(), buf = await bytes('model.txt');
+  const TYPE = {int16: Int16Array, uint16: Uint16Array, int8: Int8Array, uint8: Uint8Array, uint32: Uint32Array, float32: Float32Array};
+  const raw = k => { const [o, t, n, c] = D.arrays[k]; return new TYPE[t](buf, o, n*c); };
+  const num = k => { const a = raw(k), s = D.arrays[k][4]; return Float32Array.from(a, v => v*s); };
+  async function bytes(url) {
+    const r = await fetch(url); if (!r.ok) throw new Error(url); const rd = r.body.getReader(), got = []; let n = 0;
+    for (;;) { const {done, value} = await rd.read(); if (done) break; got.push(value); n += value.length; say(`正在载入模型，${(n/1e6).toFixed(1)} MB`); }
+    const a = new Uint8Array(n); let o = 0; for (const g of got) { a.set(g, o); o += g.length; }
+    const B = new Uint8Array(128); [...'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'].forEach((c, i) => { B[c.charCodeAt(0)] = i; });
+    const b = new Uint8Array(n/4*3); o = 0; for (let i = 0; i < n; i += 4) { const v = B[a[i]] << 18 | B[a[i+1]] << 12 | B[a[i+2]] << 6 | B[a[i+3]]; b[o++] = v >> 16; b[o++] = v >> 8; b[o++] = v; } return b.buffer;
+  }
+
+  // ---- 场景和灯 ----
+  const gl = new THREE.WebGLRenderer({canvas: $('view'), antialias: true, alpha: true}); gl.setPixelRatio(Math.min(devicePixelRatio, 2)); gl.shadowMap.enabled = true; gl.setClearColor(0, 0);
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1, .1, 80), orbit = new OrbitControls(cam, gl.domElement);
+  orbit.enableDamping = !calm; orbit.minDistance = .8; orbit.maxDistance = 40; orbit.maxPolarAngle = 1.66;
+  {   // 甲和铅条要有东西可反：四周一圈高窗的大殿
+    const hall = new THREE.Scene(); hall.background = new THREE.Color(.27, .275, .29); const lit = new THREE.MeshBasicMaterial({color: new THREE.Color(1.9, 1.93, 2.02), side: THREE.DoubleSide}), dim = new THREE.MeshBasicMaterial({color: new THREE.Color(.05, .055, .065), side: THREE.DoubleSide});
+    for (let i = 0; i < 9; i++) { const a = i/9*Math.PI*2+.3, w = new THREE.Mesh(new THREE.PlaneGeometry(3.3, 9), lit); w.position.set(Math.sin(a)*9, 5.6, Math.cos(a)*9); w.lookAt(0, 5.6, 0); hall.add(w); }
+    const f = new THREE.Mesh(new THREE.CircleGeometry(12, 40), dim); f.rotation.x = -Math.PI/2; f.position.y = -1.5; hall.add(f); scene.environment = new THREE.PMREMGenerator(gl).fromScene(hall, .015).texture; scene.environmentIntensity = 1;
+  }
+  const key = new THREE.DirectionalLight(0xfffdf8, 2.5), back = new THREE.DirectionalLight(0xe9f1ff, 2.4), aim = new THREE.Object3D(); scene.add(key, back, aim); key.target = back.target = aim;
+  key.castShadow = true; key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, {left: -5.5, right: 5.5, top: 5, bottom: -4.5, near: 1, far: 30}); key.shadow.normalBias = .02; key.shadow.bias = -.0004; key.shadow.radius = 4;
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.ShadowMaterial({opacity: .42})); ground.rotation.x = -Math.PI/2; ground.receiveShadow = true; scene.add(ground);
+
+  // ---- 贴图和料子 ----
+  const loader = new THREE.TextureLoader(), tex = (f, color) => { const t = loader.load(f, () => draw()); t.flipY = false; t.anisotropy = 8; if (color) t.colorSpace = THREE.SRGBColorSpace; return t; };
+  const std = (n, map, more) => { const orm = tex(n+'_orm.jpg'); return new THREE.MeshStandardMaterial({map: tex(map, true), normalMap: tex(n+'_normal.jpg'), normalScale: new THREE.Vector2(1, -1), roughnessMap: orm, metalnessMap: orm, aoMap: orm, roughness: 1, metalness: 1, ...more}); };
+  const steel = std('body', 'body_color.jpg', {aoMapIntensity: .9}), glass = std('glass', 'glass_color.webp', {transparent: true, depthWrite: false, emissive: 0xffffff, emissiveMap: tex('glass_glow.jpg', true), emissiveIntensity: .62});
+
+  // ---- 骨头和身子 ----
+  const N = D.parent.length, H = num('H'), P = D.poses.map((_, i) => raw('pose'+i)), wp = [], wq = [], bones = [], inv = [];
+  for (let i = 0; i < N; i++) { wp.push(new V3()); wq.push(new THREE.Quaternion()); const b = new THREE.Bone(); b.matrixAutoUpdate = b.matrixWorldAutoUpdate = false; bones.push(b); inv.push(new THREE.Matrix4().makeTranslation(-H[i*3], -H[i*3+1], -H[i*3+2])); }
+  const geo = (p, n, u, f) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(num(p), 3)); g.setAttribute('normal', new THREE.BufferAttribute(num(n), 3)); if (u) g.setAttribute('uv', new THREE.BufferAttribute(raw(u), 2, true)); g.setIndex(new THREE.BufferAttribute(raw(f), 1)); return g; };
+  const bg = geo('p', 'n', 'u', 'f'); bg.setAttribute('skinIndex', new THREE.BufferAttribute(raw('j'), 4)); bg.setAttribute('skinWeight', new THREE.BufferAttribute(raw('w'), 4, true));
+  const body = new THREE.SkinnedMesh(bg, steel); body.bind(new THREE.Skeleton(bones, inv), new THREE.Matrix4()); body.frustumCulled = false; body.castShadow = body.receiveShadow = true; scene.add(body);
+  const cells = D.cells.map((name, i) => {
+    const c = {name, broken: false, m: []};
+    for (const [t, mat] of [['g', glass], ['c', steel]]) if (D.arrays[t+'p'+i]) {
+      const g = geo(t+'p'+i, t+'n'+i, t+'u'+i, t+'f'+i), m = new THREE.Mesh(g, mat); m.matrixAutoUpdate = false; m.frustumCulled = false; m.castShadow = t === 'c'; m.receiveShadow = t === 'c'; m.userData = {cell: c, p: g.attributes.position.array.slice(), n: g.attributes.normal.array.slice(), s: raw(t+'s'+i), mat}; scene.add(m); c.m.push(m);
+    }
+    return c;
+  });
+
+  const cur = Float32Array.from(P[0]); let from = P[0], to = 0, step = 1; const q0 = new THREE.Quaternion(), t0 = new V3(), shield = new THREE.Matrix4();
+  function place() {      // 两个姿势之间：每根骨头照着比父骨多转多少去过渡，再一节一节接起来
+    const e = step >= 1 ? 1 : step*step*(3-2*step), A = from, B = P[to];
+    for (let i = 0; i < N; i++) {
+      const o = i*7; let d = 0; for (let k = 3; k < 7; k++) d += A[o+k]*B[o+k]; const s = d < 0 ? -1 : 1;
+      for (let k = 0; k < 7; k++) cur[o+k] = A[o+k]*(1-e)+B[o+k]*e*(k > 2 ? s : 1);
+      q0.set(cur[o+3], cur[o+4], cur[o+5], cur[o+6]).normalize(); t0.set(cur[o], cur[o+1], cur[o+2]); const p = D.parent[i];
+      if (p < 0) { wq[i].copy(q0); wp[i].copy(t0); } else { wq[i].multiplyQuaternions(wq[p], q0); wp[i].copy(t0.applyQuaternion(wq[p])).add(wp[p]); }
+      bones[i].matrixWorld.compose(wp[i], wq[i], ONE);
+    }
+    shield.compose(wp[D.shield], wq[D.shield], ONE); for (const c of cells) if (!c.broken) for (const m of c.m) { m.matrix.copy(shield); m.matrixWorldNeedsUpdate = true; }
+    if (sticks.visible) sticksGo();
+  }
+
+  // ---- 看骨头：身子的骨头画成菱形，布的画成细线 ----
+  const sticks = new THREE.Group(); sticks.visible = false; scene.add(sticks);
+  const kite = new THREE.OctahedronGeometry(1, 0); { const a = kite.attributes.position; for (let i = 0; i < a.count; i++) { const y = a.getY(i); a.setXYZ(i, a.getX(i), y > .5 ? 1 : y < -.5 ? 0 : .2, a.getZ(i)); } }
+  const rods = new THREE.InstancedMesh(kite, new THREE.MeshBasicMaterial({color: 0xe0562f, depthTest: false, transparent: true, opacity: .92}), D.body), web = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({color: 0x1f5fc4, depthTest: false, transparent: true, opacity: .8})); rods.frustumCulled = web.frustumCulled = false; rods.renderOrder = 6; web.renderOrder = 5; web.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array((N-D.body)*6), 3)); sticks.add(rods, web);
+  const mx = new THREE.Matrix4(), v = new V3(), qt = new THREE.Quaternion(), sc = new V3();
+  function sticksGo() {
+    for (let i = 0; i < D.body; i++) { const p = D.parent[i]; if (p < 0) { mx.makeScale(0, 0, 0); } else { v.subVectors(wp[i], wp[p]); const L = v.length(); qt.setFromUnitVectors(UP, L > 1e-5 ? v.divideScalar(L) : UP); const w = Math.min(.055, .016+L*.05); mx.compose(wp[p], qt, sc.set(w, L, w)); } rods.setMatrixAt(i, mx); }
+    const a = web.geometry.attributes.position; for (let i = D.body, k = 0; i < N; i++) { const p = D.parent[i]; a.setXYZ(k++, wp[p].x, wp[p].y, wp[p].z); a.setXYZ(k++, wp[i].x, wp[i].y, wp[i].z); } rods.instanceMatrix.needsUpdate = a.needsUpdate = true;
+  }
+
+  // ---- 主角的影子，1.75 米 ----
+  let man = null; if (D.arrays.hp) { man = new THREE.Mesh(geo('hp', 'hn', null, 'hf'), new THREE.MeshLambertMaterial({color: 0x15171c})); man.castShadow = true; man.visible = false; scene.add(man); } else $('hero').hidden = true;
+
+  // ---- 碎玻璃：一片一片各飞各的，落地躺平 ----
+  const flying = [];
+  function smash(c, dir, at) {
+    if (c.broken) return; c.broken = true; const face = new V3(0, 0, 1).applyQuaternion(wq[D.shield]);
+    for (const m of c.m) {
+      const g = m.geometry, p = g.attributes.position, n = g.attributes.normal, s = m.userData.s, count = Math.max(...s)+1, w = m.userData.p.slice(), wn = m.userData.n.slice(), parts = [];
+      for (let i = 0; i < w.length; i += 3) { v.set(w[i], w[i+1], w[i+2]).applyMatrix4(shield).toArray(w, i); v.set(wn[i], wn[i+1], wn[i+2]).applyQuaternion(wq[D.shield]).toArray(wn, i); }
+      for (let k = 0; k < count; k++) parts.push({c: new V3(), o: new V3(), k: 0, v: new V3(), a: new V3(), q: new THREE.Quaternion(), end: null, t: 0, face: face.clone()});
+      for (let i = 0; i < s.length; i++) { const a = parts[s[i]]; a.c.x += w[i*3]; a.c.y += w[i*3+1]; a.c.z += w[i*3+2]; a.k++; }
+      for (const a of parts) {
+        a.c.divideScalar(a.k || 1); a.o.copy(a.c); const r = a.c.clone().sub(at), far = r.length(), R = Math.random; r.divideScalar(far+.05);
+        a.v.copy(dir).multiplyScalar((R() < .5 ? -.9-R()*1.3 : 1.2+R()*2.2)/(1+far*1.6)).addScaledVector(r, .5+R()*1.1).add(v.set(R()-.5, R()*.9, R()-.5)); a.a.set(R()-.5, R()-.5, R()-.5).multiplyScalar(14); a.wait = far*.09;
+      }
+      p.array.set(w); n.array.set(wn); m.matrix.identity(); m.matrixWorldNeedsUpdate = true; m.renderOrder = 0; flying.push({m, w, wn, s, parts});
+    }
+    count(); draw();
+  }
+  const qa = new THREE.Quaternion(), nn = new V3();
+  function fly(dt) {
+    for (let j = flying.length-1; j >= 0; j--) {
+      const f = flying[j]; let alive = false;
+      for (const a of f.parts) {
+        if (a.done) continue; alive = true; if (a.wait > 0) { a.wait -= dt; continue; }
+        if (!a.end) {
+          a.v.y -= 9.8*dt; a.c.addScaledVector(a.v, dt); const L = a.a.length(); if (L > 1e-4) a.q.premultiply(qa.setFromAxisAngle(v.copy(a.a).divideScalar(L), L*dt));
+          if (a.c.y < .03) { a.c.y = .03; if (a.v.y < -1.6) { a.v.y *= -.22; a.v.x *= .6; a.v.z *= .6; a.a.multiplyScalar(.5); } else { nn.copy(a.face).applyQuaternion(a.q); a.end = new THREE.Quaternion().setFromUnitVectors(nn, v.set(0, nn.y < 0 ? -1 : 1, 0)).multiply(a.q); a.low = .008+Math.random()*.02; } }
+        } else { a.t += dt; a.q.slerp(a.end, 1-Math.exp(-dt*18)); a.c.y += (a.low-a.c.y)*(1-Math.exp(-dt*18)); a.v.multiplyScalar(Math.exp(-dt*9)); a.c.x += a.v.x*dt; a.c.z += a.v.z*dt; if (a.t > .45) a.done = true; }
+      }
+      const p = f.m.geometry.attributes.position, n = f.m.geometry.attributes.normal, P_ = p.array, Q = n.array;
+      for (let i = 0; i < f.s.length; i++) { const a = f.parts[f.s[i]], o = i*3; v.set(f.w[o]-a.o.x, f.w[o+1]-a.o.y, f.w[o+2]-a.o.z).applyQuaternion(a.q).add(a.c).toArray(P_, o); v.set(f.wn[o], f.wn[o+1], f.wn[o+2]).applyQuaternion(a.q).toArray(Q, o); }
+      p.needsUpdate = n.needsUpdate = true; if (!alive) flying.splice(j, 1);
+    }
+  }
+  function mend() { flying.length = 0; for (const c of cells) if (c.broken) { c.broken = false; for (const m of c.m) { const g = m.geometry; g.attributes.position.array.set(m.userData.p); g.attributes.normal.array.set(m.userData.n); g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = true; } } place(); count(); draw(); }
+  const count = () => { const n = cells.filter(c => c.broken).length; $('mend').disabled = !n; $('mend').textContent = n ? `玻璃装回去（碎了 ${n} 格）` : '玻璃装回去'; };
+
+  // ---- 镜头 ----
+  const goal = {pos: null, at: new V3(), yaw: 0}, yawNow = () => { if (goal.pos) return goal.yaw; const d = cam.position.clone().sub(orbit.target); return Math.atan2(d.x, d.z)*180/Math.PI; };
+  function look(yaw, pitch = 3) {
+    const b = D.box[to], a = yaw*Math.PI/180, r = new V3(Math.cos(a), 0, -Math.sin(a)); let x0 = 1e9, x1 = -1e9; for (let i = 0; i < 4; i++) { const x = b[i & 1 ? 3 : 0]*r.x+b[i & 2 ? 5 : 2]*r.z; x0 = Math.min(x0, x); x1 = Math.max(x1, x); }
+    if (man) { man.rotation.y = a+Math.PI/2; const mid = x0-.55; man.position.set(r.x*mid+Math.sin(a)*.3, 0, r.z*mid+Math.cos(a)*.3); if (man.visible) x0 = mid-.7; }
+    const c = (x0+x1)/2, h = b[4]+.25, w = x1-x0, d = Math.max(h*1.12, w*1.08/cam.aspect)/2/Math.tan(cam.fov*Math.PI/360), dz = (Math.abs(b[2]*Math.cos(a))+Math.abs(b[0]*Math.sin(a)))*.55, t = pitch*Math.PI/180;
+    goal.yaw = yaw; goal.at.set(r.x*c, h/2-.04, r.z*c); goal.pos = new V3(Math.sin(a)*Math.cos(t), Math.sin(t), Math.cos(a)*Math.cos(t)).multiplyScalar(d+dz).add(goal.at); draw();
+  }
+  let asked = 0, last = 0; function draw() { if (!asked) asked = requestAnimationFrame(tick); }
+  function tick(now) {
+    asked = 0; const dt = Math.min(.034, last ? (now-last)/1000 : .016); last = now; let busy = false;
+    if (step < 1) { step = calm ? 1 : Math.min(1, step+dt/.42); place(); busy = step < 1; }
+    if (flying.length) { fly(calm ? .034 : dt); busy = true; }
+    if (goal.pos) {      // 绕着人转过去，不从身子里穿
+      const k = calm ? 1 : 1-Math.exp(-dt*9), a = new THREE.Spherical().setFromVector3(cam.position.clone().sub(orbit.target)), b = new THREE.Spherical().setFromVector3(goal.pos.clone().sub(goal.at)), d = Math.atan2(Math.sin(b.theta-a.theta), Math.cos(b.theta-a.theta));
+      a.theta += d*k; a.phi += (b.phi-a.phi)*k; a.radius += (b.radius-a.radius)*k; orbit.target.lerp(goal.at, k); cam.position.setFromSpherical(a).add(orbit.target); if (cam.position.distanceTo(goal.pos) < .01) goal.pos = null; busy = true;
+    }
+    if (orbit.update()) busy = true; light(); gl.render(scene, cam); if (busy) draw(); else last = 0;
+  }
+  function light() { const y = Math.atan2(cam.position.x-orbit.target.x, cam.position.z-orbit.target.z); aim.position.set(orbit.target.x, 1.6, orbit.target.z); key.position.set(4.6, 8.2, 7).applyAxisAngle(UP, y).add(aim.position); back.position.set(-6, 5.6, -7).applyAxisAngle(UP, y).add(aim.position); scene.environmentRotation.y = y; }      // 灯跟着镜头转，从背后看也看得清
+  function size() { const w = stage.clientWidth, h = stage.clientHeight; gl.setSize(w, h, false); cam.aspect = w/h; cam.updateProjectionMatrix(); draw(); }
+  orbit.addEventListener('change', draw); orbit.addEventListener('start', () => { goal.pos = null; });
+
+  // ---- 点到哪一格：把那一个像素单独画一遍，每格一个颜色，挡在前头的身子算黑 ----
+  const spot = new THREE.WebGLRenderTarget(1, 1), px = new Uint8Array(4), dark = new THREE.MeshBasicMaterial({color: 0}), tag = cells.map((_, i) => new THREE.MeshBasicMaterial({color: new THREE.Color().setRGB((i+1)/255, 0, 0, THREE.LinearSRGBColorSpace)}));
+  function pick(x, y) {
+    const side = [ground, sticks, man].filter(Boolean).map(o => [o, o.visible]); side.forEach(s => { s[0].visible = false; }); body.material = dark; cells.forEach((c, i) => c.m.forEach(m => { m.material = tag[i]; m.visible = !c.broken; }));
+    const auto = gl.shadowMap.autoUpdate; gl.shadowMap.autoUpdate = false; cam.setViewOffset(stage.clientWidth, stage.clientHeight, Math.floor(x), Math.floor(y), 1, 1); gl.setRenderTarget(spot); gl.clear(); gl.render(scene, cam); gl.readRenderTargetPixels(spot, 0, 0, 1, 1, px); gl.setRenderTarget(null); cam.clearViewOffset(); gl.shadowMap.autoUpdate = auto;
+    body.material = steel; cells.forEach(c => c.m.forEach(m => { m.material = m.userData.mat; m.visible = true; })); side.forEach(s => { s[0].visible = s[1]; }); return cells[px[0]-1] || null;
+  }
+  const ray = new THREE.Raycaster(), aimRay = e => { const r = gl.domElement.getBoundingClientRect(), x = e.clientX-r.left, y = e.clientY-r.top; ray.setFromCamera(new THREE.Vector2(x/r.width*2-1, 1-y/r.height*2), cam); return [x, y]; };
+  function poke(e) {
+    const [x, y] = aimRay(e), c = pick(x, y); if (!c) return draw(); for (const m of c.m) { m.geometry.boundingSphere = null; } const hit = ray.intersectObjects(c.m, false)[0], at = hit ? hit.point : new V3().fromArray(c.m[0].userData.p).applyMatrix4(shield); smash(c, ray.ray.direction, at);
+  }
+  let down = null; gl.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY, e.pointerId]; }); gl.domElement.addEventListener('pointerup', e => { if (down && down[2] === e.pointerId && Math.hypot(e.clientX-down[0], e.clientY-down[1]) < 6) poke(e); down = null; });
+  gl.domElement.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || e.buttons) return; aimRay(e); gl.domElement.classList.toggle('hit', ray.intersectObjects(cells.filter(c => !c.broken).map(c => c.m[0]), false).length > 0); });
+
+  // ---- 按钮 ----
+  const press = (b, on) => b.setAttribute('aria-pressed', on), poseBtn = D.poses.map((n, i) => { const b = document.createElement('button'); b.id = 'p'+i; b.textContent = n; b.onclick = () => pose(i); $('poses').append(b); return b; });
+  function pose(i) { from = cur.slice(); to = i; step = 0; poseBtn.forEach((b, k) => press(b, k === i)); look(yawNow(), 3); }
+  for (const b of document.querySelectorAll('[data-y]')) b.onclick = () => look(+b.dataset.y);
+  $('hero').onclick = () => { man.visible = !man.visible; press($('hero'), man.visible); look(yawNow()); };
+  $('bone').onclick = () => { sticks.visible = !sticks.visible; press($('bone'), sticks.visible); steel.transparent = sticks.visible; steel.opacity = sticks.visible ? .42 : 1; steel.needsUpdate = true; if (sticks.visible) sticksGo(); draw(); };
+  $('mend').onclick = mend;
+
+  poseBtn.forEach((b, k) => press(b, !k)); place(); size(); new ResizeObserver(() => { size(); if (!down) look(yawNow()); }).observe(stage); look(16, 3); cam.position.copy(goal.pos); orbit.target.copy(goal.at); goal.pos = null; say(''); draw(); document.body.dataset.ready = '1';
+  window.knight = {cells, smash, tick, cam, gl};      // 自检时一帧一帧走用
+  if (matchMedia('(pointer: fine)').matches && gl.capabilities.maxTextureSize >= 8192 && !location.hash.includes('small')) for (const [k, f] of [['map', 'color'], ['normalMap', 'normal'], ['roughnessMap', 'orm']]) { const im = new Image(); im.onload = async () => { try { await im.decode(); } catch {} const t = steel[k]; t.dispose(); t.image = im; t.needsUpdate = true; draw(); }; im.src = `body_${f}_4k.jpg`; }      // 电脑上再换成原大的贴图
+} catch (e) { console.error(e); say('这里打不开三维画面。换个浏览器，或者看讨论串里的图。'); }
+</script>
+</body>
+</html>
