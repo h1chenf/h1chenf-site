@@ -26,6 +26,7 @@ uniform bool use_mirror = false;
 uniform sampler2D mirror : filter_linear, repeat_disable, hint_default_black;
 uniform mat4 mirror_view;
 uniform float mirror_gain = 1.0;
+uniform float grey = 0.0; // 倒影褪掉几成颜色：暖光映在黑水里不发褐
 uniform float streak = 0.0; // 亮的东西在水里往下拖多长一道
 uniform float clock = -1.0;
 uniform float range = 1.0;
@@ -98,6 +99,7 @@ void fragment() {
 			float broken = smoothstep(0.35, 0.75, 0.5 + 9.0 * n.z);
 			seen += tail / max(all, 0.01) * streak * 6.0 * (0.25 + 0.75 * broken);
 		}
+		seen = mix(seen, vec3(dot(seen, vec3(0.2126, 0.7152, 0.0722))), grey);
 		f = mix(f, 1.0, 0.03); // 黑镜：比真的水更照得见一点
 	}
 	vec3 c = deep + seen * f * (use_mirror ? 1.0 : 6.0);

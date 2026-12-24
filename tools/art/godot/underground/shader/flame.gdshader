@@ -9,6 +9,7 @@ uniform float wide = 1.3; // 光晕多大（米）
 uniform float glow = 0.13; // 光晕多亮
 uniform float body = 1.0; // 火苗本身多亮
 uniform float tall = 0.27; // 火苗多高
+uniform float plump = 1.0; // 火苗多胖
 uniform float clock = -1.0; // 录像时自己给时间
 uniform float cut_gate = 0.0; // 拱门剖开的时候，门里头的火苗也不画
 varying vec3 world;
@@ -35,7 +36,7 @@ void fragment() {
 	vec2 q = (UV - 0.5) * vec2(2.0, -2.0) * wide; // 米，火苗的腰在 (0, 0)
 	float y = q.y / tall + 0.42; // 0 是火苗脚，1 是尖
 	float bend = 0.016 * sin(t * 5.1 + y * 3.0) * y * y;
-	float w = 0.108 * sqrt(clamp(y, 0.0, 1.0) + 0.012) * pow(max(1.0 - y, 0.0), 1.35); // 底圆、尖长，像一滴倒着的水
+	float w = 0.108 * plump * sqrt(clamp(y, 0.0, 1.0) + 0.012) * pow(max(1.0 - y, 0.0), 1.35); // 底圆、尖长，像一滴倒着的水
 	float px = max(fwidth(q.x), 0.0005);
 	float f = smoothstep(w + px, w - px * 0.5 - 0.004, abs(q.x - bend)) * step(0.0, y) * step(y, 1.0) * min(1.0, w / px + 0.25);
 	float r = length(q) / wide;

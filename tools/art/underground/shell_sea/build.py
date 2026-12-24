@@ -50,16 +50,16 @@ def shell(seed, wide, face, rows=30, cols=26, fire=True):
     def ring(a, h, x, pt, back):          # 一道拱：半宽、多高、在前后哪儿、顶多尖、往后仰多少；两头各接一截埋到地里
         y = -a * np.sign(co) * np.abs(co) ** (1 + .55 * pt); z = h * np.maximum(si, 0) ** (1 - .06 * pt); X = np.stack([x - back * (z / 1.6) ** 1.3, y, z], -1); return np.vstack([X[0] + [0, 0, -.22], X, X[-1] + [0, 0, -.22]])
     t0 = .43; few = wide * rows < 14; S = [t0 + g.uniform(.16, .24)]
-    while S[-1] < 2.6: S.append(S[-1] + g.uniform(.20, .32) * (1.5 if few else 1.0) * (1 + 1.1 * float(ss(.75, 1.3, S[-1]))))
-    S = np.array(S[:-1]); m = len(S); t = np.unique(np.r_[np.linspace(t0, 3.13, rows), np.ravel(S[:, None] + ([-.03, -.004, .010] if few else [-.05, -.016, -.004, .003, .012, .034]))]); bent = np.vstack([0 * f] + [.045 * fbm(np.c_[f * .9, 0 * f + 7 * i, 0 * f], seed + 40 + i, 2) for i in range(m)] + [0 * f])          # 每道缝自己歪一点
+    while S[-1] < 2.6: S.append(S[-1] + g.uniform(.24, .46) * (1.4 if few else 1.0) * (1 + .7 * float(ss(.9, 1.5, S[-1]))))
+    S = np.array(S[:-1]); m = len(S); dark = .34 if rows >= 28 else .24 if rows >= 18 else .16; t = np.unique(np.r_[np.linspace(t0, 3.13, rows), np.ravel(S[:, None] + ([-.03, -.004, .010] if few else [-.05, -.016, -.004, .003, .012, .034]))]); bent = np.vstack([0 * f] + [.045 * fbm(np.c_[f * .9, 0 * f + 7 * i, 0 * f], seed + 40 + i, 2) for i in range(m)] + [0 * f])          # 每道缝自己歪一点
     G, lit, tone = [], [], []; hot = A(.60, 0, .24 + .08 / w); near = lambda R, r: np.exp(-np.linalg.norm((R - hot) * [1, 1, .72], axis=1) / r)
     for x, a, h, c in ((.05, .001, .02, .8), (.052, .06, .20, .8), (.07, .13, .38, .85), (.12, .185, .50, .9), (.22, .205, .535, .95), (.29, .190, .505, 1.0), (.312, .196, .515, 1.1), (.318, .225, .565, .55), (.33, .275, .655, .62), (.40, .300, .700, .9), (.50, .292, .685, 1.0), (.555, .258, .630, 1.0), (.577, .262, .640, 1.12), (.583, .285, .690, .55), (.60, .320, .760, .68), (.69, .334, .785, .95), (.80, .312, .765, 1.0), (.87, .288, .740, 1.05)): R = ring(a, h, x, .15, .10); G.append(R); lit.append(.10 + .80 * near(R, .24)); tone.append(np.full(len(R), c))          # 里头套着的两层，一层比一层小
     for x, a, h in ((.905, .280, .732), (.930, .288, .742), (.942, .310, .768), (.938, .345, .800)): R = ring(a, h, x, .15, .12); G.append(R); lit.append(.05 + .34 * near(R, .24)); tone.append(np.full(len(R), 1.08))          # 卷进去的厚边
     for T in t:
         q = int((T > S).sum()); lo, hi = np.r_[t0, S][q], np.r_[S, np.pi + .3][q]; e = min(max((T - lo) / (hi - lo), 0), 1); d = (T - S)[np.abs(T - S).argmin()]; T_ = np.clip(T + np.array([np.interp(T, np.r_[t0, S, 3.2], bent[:, i]) for i in range(len(f))]), t0, 3.135)
-        r = 1 + (.026 - .014 * float(ss(1.0, 1.5, T)) if q else .0) * (1 - e) ** 1.5 * ss(-.002, .010, T - lo) + .010 * math.sin(np.pi * e) - .010 * math.exp(-((d + .008) / .012) ** 2); s = np.maximum(np.sin(T_), .012); mix = ss(t0, t0 + .5, T); c_ = np.cos(T_)
+        r = 1 + (.022 - .010 * float(ss(1.0, 1.5, T)) if q else .0) * (1 - e) ** 1.5 * ss(-.002, .010, T - lo) + .014 * math.sin(np.pi * e) - .006 * math.exp(-((d + .006) / .009) ** 2); s = np.maximum(np.sin(T_), .012); mix = ss(t0, t0 + .5, T); c_ = np.cos(T_)
         R = ring(s ** .94 * r, tall * s ** .68 * r, np.where(c_ > 0, c_, c_ * long), .15 * (1 - mix) + peak * mix, .16 * ss(2.4, 1.2, T)); R = R * (1 + .024 * fbm(np.c_[f_(R, 1.1), np.full(len(R), T * 1.3)], seed, 2)[:, None] * mix); G.append(R); lit.append(.13 * near(R, .42))
-        tone.append(.46 + .60 * ss(-.05, 1.15, R[:, 2]) - .36 * math.exp(-((d + .004) / .008) ** 2) + .12 * math.exp(-((d - .020) / .014) ** 2) - .10 * math.exp(-(d / .075) ** 2) * (d < 0) + .10 * fbm(np.c_[f_(R, .7), np.full(len(R), T * 15)], seed + 3, 3) + .10 * fbm(np.c_[f_(R, 1.8), np.full(len(R), T * 1.8)], seed + 4, 2))
+        tone.append((.40 + .66 * ss(-.05, 1.15, R[:, 2])) * (1.17 - .40 * e ** 1.15 if q else 1.0) + (.35 + .65 * ss(-.35, .25, fbm(np.c_[f_(R, 1.3), np.full(len(R), q * 5.0)], seed + 6, 2))) * (-dark * math.exp(-((d + .003) / .006) ** 2) + .10 * math.exp(-((d - .018) / .014) ** 2) - .09 * math.exp(-(d / .10) ** 2) * (d < 0)) + .10 * fbm(np.c_[f_(R, .7), np.full(len(R), T * 15)], seed + 3, 3) + .10 * fbm(np.c_[f_(R, 1.8), np.full(len(R), T * 1.8)], seed + 4, 2))
     V1, F1, _ = k.grid(np.stack(G)).tris(); lit, tone = np.concatenate(lit), np.concatenate(tone); a = np.arange(9) * 2 * np.pi / 9; V2 = np.vstack([[.60, 0, 1.55 * up]] + [np.c_[.60 + q * np.cos(a), q * np.sin(a), 0 * a + z * up] for q, z in ((.05, 1.45), (.085, 1.0), (.17, .35), (.20, -.2))]); n = np.arange(9); F2 = np.vstack([np.c_[0 * n, 1 + n, 1 + (n + 1) % 9]] + [np.vstack([np.c_[b + n, b + 9 + n, b + 9 + (n + 1) % 9], np.c_[b + n, b + 9 + (n + 1) % 9, b + (n + 1) % 9]]) for b in (1, 10, 19)])          # 火苗底下的一小坨蜡
     V = np.vstack([V1, V2]) * w; F = np.vstack([F1, F2 + len(V1)]); lit = np.r_[lit, .08 + .55 * near(V2, .30)] * (1 if fire else .10); tone = np.r_[tone, np.full(len(V2), .9)]; c, s_ = math.cos(face), math.sin(face); X = np.c_[V[:, 0] * c - V[:, 1] * s_, V[:, 0] * s_ + V[:, 1] * c, V[:, 2]]; return X, F, tone, np.clip(lit, 0, 1), A(.60 * c * w, .60 * s_ * w, 1.4 * up * w)
 def f_(R, q): return np.c_[np.arctan2(R[:, 1], R[:, 2] + .3) * q, 0 * R[:, 0]]          # 绕着拱的坐标，给花纹用
@@ -71,9 +71,16 @@ def pearl(seed, r, n=10, low=-.5):
 # ---------- 洞顶 ----------
 def roof(x, y):
     """洞顶多高：近处低，往里越来越高，两边压下来。"""
-    P = np.stack([x / 40, y / 40, 0 * x], -1); return np.interp(y, [-30, 5, 40, 90, 170, 230, 300, 345, 365, 378], [17, 20, 36, 60, 82, 92, 90, 70, 26, -8]) * (1 - .30 * np.clip(np.abs(x - 12) / 190, 0, 1.25) ** 1.6) + (9 * fbm(P, 5, 3) + 3.2 * fbm(P * 4, 6, 3) - 7 * np.abs(fbm(P * 1.7, 7, 2))) * (1 + .9 * ss(120, 260, y)) * ss(380, 340, y)
+    P = np.stack([x / 40, y / 40, 0 * x], -1); return np.interp(y, [-30, 5, 40, 90, 170, 230, 300, 345, 365, 378], [17, 20, 36, 60, 82, 92, 90, 70, 26, -8]) * (1 - .30 * np.clip(np.abs(x - 12) / 190, 0, 1.25) ** 1.6) + (8 * fbm(P, 5, 3) + 2.0 * fbm(P * 4, 6, 3)) * (1 + .9 * ss(120, 260, y)) * ss(380, 340, y)
 def vault():
-    x = np.r_[np.linspace(-340, -190, 40)[:-1], np.linspace(-190, 230, 170), np.linspace(230, 380, 40)[1:]]; y = np.r_[np.linspace(-26, 70, 64), np.linspace(70, 377, 104)[1:]]; X, Y = np.meshgrid(x, y); Z = roof(X, Y); m = k.grid(np.stack([X, Y, Z], -1)); V, F, _ = m.tris(); V, F, _ = k.slim(V, F[:, ::-1], 26000, agg=4); return V, F, np.ones(len(V))
+    x = np.r_[np.linspace(-340, -190, 40)[:-1], np.linspace(-190, 230, 120), np.linspace(230, 380, 24)[1:]]; y = np.r_[np.linspace(-26, 70, 40), np.linspace(70, 377, 80)[1:]]; X, Y = np.meshgrid(x, y); Z = roof(X, Y); m = k.grid(np.stack([X, Y, Z], -1)); V, F, _ = m.tris(); V, F, _ = k.slim(V, F[:, ::-1], 14000, agg=6); return V, F, np.ones(len(V))
+def drape(seed, y, mid, side):
+    """一道横过洞顶的石帘：一条条竖着的褶子往下挂，下边参差不齐、收成尖。近的在画面最上头露一截，远的在雾里一层淡过一层，当中空出一个拱。mid、side：当中和两边挂到图上第几行。"""
+    g = k.rng(seed); q = y / p.F; x = np.arange(-30 - .98 * y, 50 + .98 * y, q * 3.4); u = np.abs(x - .0125 * y) / q; v = np.interp(u, [0, 90, 210, 380, 640, 1100], [mid, mid + 8, mid + .42 * (side - mid), mid + .85 * (side - mid), side, side + 20]) + 26 * fbm(np.c_[x / q / 150, 0 * x, 0 * x], seed, 3); long, fat = np.zeros(len(x)), np.zeros(len(x))
+    for each, L, W, thin_ in ((95, (50, 150), (26, 60), 2.7), (24, (16, 105), (7, 15), 1.7), (8, (6, 48), (3, 7), 1.25)):          # 大的一挂挂，腰细尖长；边上再带中的、小的。一阵密一阵疏
+        n = int((x[-1] - x[0]) / q / each); a = g.uniform(x[0], x[-1], n); l_ = g.uniform(*L, n) * np.clip(.62 + 1.1 * fbm(np.c_[a / q / 130, 0 * a + 3, 0 * a], seed + 5, 2), .12, 1.25); w = g.uniform(*W, n) * q; e = 1 - np.abs(x[:, None] - a) / w; hit = np.where(e > 0, l_ * np.maximum(e, 0) ** thin_, 0); long = np.maximum(long, hit.max(1)); fat = np.maximum(fat, (w * np.sqrt(np.clip(1 - (1 - np.clip(e, 0, 1)) ** 2, 0, 1)) * (e > 0)).max(1))
+    low = 2.6 + (470 - v - long) * q; top = np.maximum(roof(x, np.full(len(x), float(y))) + 3, low + 6 * q); s = np.linspace(0, 1, 11) ** 1.6; Z = low + s[:, None] * (top - low); X = np.broadcast_to(x, Z.shape); P = np.stack([X / (q * 26), Z / (q * 340), 0 * Z], -1); P2 = np.stack([X / (q * 8), Z / (q * 210), 0 * Z], -1); keep = ss(0, .12, s)[:, None]
+    Y = y + 26 * q * fbm(np.c_[x / q / 170, 0 * x + 9, 0 * x], seed + 1, 2) - keep * (fat * .9 + 13 * q * fbm(P, seed + 2, 2) + 4.5 * q * fbm(P2, seed + 3, 2)); V, F, _ = k.grid(np.stack([X, Y, Z], -1)).tris(); V, F, _ = k.slim(V, F, len(F) * 45 // 100, agg=4); return V, F, np.ones(len(V))
 def hang(seed, x, y, r, tip, n=7):
     """一挂倒悬的石头：三五根并着，长短不一，越往下越细，边上毛糙。"""
     g = k.rng(seed); m = M(); z0 = float(roof(np.array(x), np.array(y))) + 2.5
@@ -82,18 +89,18 @@ def hang(seed, x, y, r, tip, n=7):
     return m
 
 
-def thin(m): V, F, C = m.tris(); V, F, _ = k.slim(V, F, len(F) * 6 // 10, agg=4); return V, F, np.ones(len(V))
+def thin(m): V, F, C = m.tris(); V, F, _ = k.slim(V, F, len(F) * 45 // 100, agg=5); return V, F, np.ones(len(V))
 
 
 # ---------- 乱石滩 ----------
 def shore(P):
     """水面附近的地有多高：左边一片石滩，右边一溜，塔脚下各一圈，中间一条水路空着。"""
-    x, y = P[..., 0], P[..., 1]; Q = np.stack([x, y, 0 * x], -1); n = fbm(Q / 6.5, 11, 4); n2 = fbm(Q / 1.7, 12, 3); left = ss(-3.4, -8.5, x + .10 * np.maximum(y - 9, 0) + 1.6 * n); left *= ss(46, 20, y); h = -.55 + left * (.95 + .55 * n + .22 * n2) + .5 * ss(-14, -30, x) + .9 * ss(17, 40, y) * ss(-9, -26, x)
+    x, y = P[..., 0], P[..., 1]; Q = np.stack([x, y, 0 * x], -1); n = fbm(Q / 6.5, 11, 4); n2 = fbm(Q / 1.7, 12, 3); left = ss(-3.4, -8.5, x + .10 * np.maximum(y - 9, 0) + 1.6 * n); left *= ss(46, 20, y); h = -.55 + left * (.95 + .55 * n + .22 * n2) + .75 * np.exp(-((x + 6.3) / 2.0) ** 2 - ((y - 6.7) / 1.1) ** 2) + .5 * ss(-14, -30, x) + .9 * ss(17, 40, y) * ss(-9, -26, x)
     r = ss(15.0, 19.5, x - .0 * y + 1.5 * n) * ss(17.5, 21.0, y + 2.0 * n) * ss(46, 30, y); h = np.maximum(h, -.55 + r * (1.05 + .5 * n + .25 * n2)); e = ss(33.5, 38, x + 1.2 * n); h = np.maximum(h, -.55 + e * (1.2 + .5 * n + .25 * n2)); return h
 def flat(P, h):
-    """路两边一米多以内压平，顺着路的高低走。"""
+    """路两边一米多以内压平，顺着路的高低走；路跟前的石头不高过镜头看脚的那条线，走过来看得见腿。"""
     from scipy.spatial import cKDTree
-    d, i = cKDTree(p._P[::4, :2]).query(P[..., :2]); z = p._P[::4, 2][i]; back = P[..., 1] - p._P[::4, 1][i]; h = np.where((back > 0) & (back < 11), np.minimum(h, z + .06 + .085 * np.maximum(back - 1, 0) + .9 * ss(8, 11, back)), h); return np.where(z > -.02, h + (z - .05 - h) * ss(2.3, 1.0, d), np.minimum(h, h + (-.42 - h) * ss(2.6, 1.5, d)))
+    d, i = cKDTree(p._P[::4, :2]).query(P[..., :2]); z = p._P[::4, 2][i]; back = P[..., 1] - p._P[::4, 1][i]; h = np.where((back > 0) & (back < 11), np.minimum(h, z + .06 + .085 * np.maximum(back - 1, 0) + .9 * ss(8, 11, back)), h); h = np.where(back < -.6, np.minimum(h, z + .03 - .125 * back), h); return np.where(z > -.02, h + (z - .05 - h) * ss(2.3, 1.0, d), np.minimum(h, h + (-.42 - h) * ss(2.6, 1.5, d)))
 NEST = []          # 每只壳压着哪一块：x、y、多大、脚多高
 BODY = []          # 每只壳自己：x、y、半宽、口朝哪
 def under(q, pad=.0):
@@ -116,7 +123,8 @@ def _pick(x, y, h, P): from scipy.interpolate import RegularGridInterpolator; re
 def rocks():
     """立在滩上、水边的大石头：照图左右两堆，外加路上几处近景。"""
     g = k.rng(41); m = M(); put = lambda x, y, z, s: m.put(k.crag(int(g.integers(1 << 20)), A(*s) * 1.12, 420 if y < 9 else 240), k.move((x, y, z), 1.0, rz=g.random() * 6, rx=g.normal(0, .15), ry=g.normal(0, .15)), float(np.clip(1 + g.normal(0, .12), .7, 1.3)))
-    for x, y, z, s in [(-6.9, 7.3, .20, (.75, .6, .55)), (-6.0, 6.6, .05, (.55, .5, .35)), (-7.9, 7.9, .3, (.8, .6, .7)), (-6.9, 8.6, .0, (.42, .35, .25)), (-7.2, 5.6, .05, (1.0, .6, .28)), (-6.1, 5.5, -.05, (.7, .5, .22)), (-4.9, 5.55, -.1, (.5, .35, .16)), (-9.9, 13.0, .5, (.9, .7, 1.0)), (-8.6, 13.9, .3, (.8, .7, .6)), (-10.8, 15.8, .6, (1.2, .9, 1.4)), (-12.4, 14.4, .8, (1.4, 1.0, 1.6)), (-7.4, 17.0, .3, (.9, .7, .6)), (-4.35, 10.7, -.05, (.40, .34, .24)), (-4.3, 11.7, .0, (.45, .4, .3)), (-4.9, 11.1, .05, (.5, .5, .3)), (-2.9, 12.3, -.05, (.4, .3, .18)), (-6.7, 20.2, .2, (.9, .6, .5)), (-8.0, 21.0, .3, (1.1, .7, .7)),
+    for x, y, z, s in [(-6.15, 8.25, .0, (.42, .50, .62)), (-6.35, 7.35, .0, (.55, .42, .50)), (-5.85, 6.95, -.04, (.36, .30, .24)), (-5.15, 6.75, -.10, (.42, .26, .17)), (-6.6, 6.25, .0, (.8, .45, .22)), (-3.45, 8.7, -.12, (.34, .4, .26)), (-3.1, 9.0, -.12, (.42, .3, .20)),
+                       (31.2, 45, -.3, (3.0, 2.0, 1.6)), (34.2, 42.6, -.3, (3.2, 2.2, 2.8)), (37.6, 40.4, -.3, (3.0, 2.2, 3.3)), (40.6, 39.8, -.3, (3.0, 2.2, 3.0)), (36.0, 46.0, -.3, (3.2, 2.4, 4.6)), (-6.9, 7.3, .20, (.75, .6, .55)), (-6.0, 6.6, .05, (.55, .5, .35)), (-7.9, 7.9, .3, (.8, .6, .7)), (-6.9, 8.6, .0, (.42, .35, .25)), (-7.2, 5.6, .05, (1.0, .6, .28)), (-6.1, 5.5, -.05, (.7, .5, .22)), (-4.9, 5.55, -.1, (.5, .35, .16)), (-12.0, 12.7, .4, (1.3, .9, 1.1)), (-8.6, 13.9, .3, (.8, .7, .6)), (-10.8, 15.8, .6, (1.2, .9, 1.4)), (-12.4, 14.4, .8, (1.4, 1.0, 1.6)), (-7.4, 17.0, .3, (.9, .7, .6)), (-4.35, 10.7, -.05, (.40, .34, .24)), (-4.3, 11.7, .0, (.45, .4, .3)), (-4.9, 11.1, .05, (.5, .5, .3)), (-2.9, 12.3, -.05, (.4, .3, .18)), (-6.7, 20.2, .2, (.9, .6, .5)), (-8.0, 21.0, .3, (1.1, .7, .7)),
                        (16.0, 20.9, .1, (.7, .5, .8)), (17.6, 21.4, .3, (.9, .7, .8)), (18.9, 20.6, .4, (1.2, .9, .9)), (20.3, 21.2, .6, (1.4, 1.0, 1.4)), (21.9, 20.2, .5, (1.5, 1.0, 1.0)), (14.7, 20.4, .0, (.6, .4, .3)), (23.6, 21.6, .7, (1.6, 1.1, 1.5)), (13.1, 21.2, -.05, (.7, .4, .2)),
                        (33.6, 5.0, .0, (1.0, .7, .4)), (35.2, 5.6, .1, (1.2, .8, .6)), (-15.6, 5.6, .3, (1.1, .8, .5)), (-20.4, 6.0, .4, (1.3, .9, .7)), (-12.2, 5.4, .1, (.8, .6, .35)), (37.6, 8.2, .4, (1.1, .9, .8)), (36.0, 16.2, .3, (1.2, .9, 1.0)), (38.4, 17.6, .5, (1.5, 1.2, 1.6))]: put(x, y, z, s)
     return m
@@ -158,23 +166,24 @@ def gate_dist(X, Z): q = X - GATE['mid']; x, y, h = np.abs(q @ GATE['T']), q @ G
 
 def build():
     import walk as w
-    t = time.time(); g = k.rng(1); o = {n: [] for n in ('塔', '远塔', '壳', '小壳', '顶', '挂', '滩', '石', '街', '城', '门', '洞')}; lit = {n: [] for n in o}; coat = []
+    t = time.time(); g = k.rng(1); o = {n: [] for n in ('塔', '中塔', '远塔', '壳', '小壳', '顶', '帘', '挂', '滩', '石', '街', '城', '门', '洞')}; lit = {n: [] for n in o}; coat = []
     def put(n, q, e=0.0, own=-1, uv=0.0):
         o[n].append(q[:3]); lit[n].append(np.broadcast_to(e, (len(q[0]),)))
         if n == '壳': coat.append(np.c_[np.full(len(q[0]), own), np.broadcast_to(uv, (len(q[0]), 2))])
     def bead(V, c, r): q = V - c - r * A(.25, -.75, -.45); return np.exp(-(np.linalg.norm(q, axis=1) / (.62 * r)) ** 2) * .62 + .10          # 没有口的小圆壳：光窝在底下靠镜头这一边
     for i, (u, v, top, wd, kind) in enumerate(p.TOWERS): c = p.at(u, v); R = wd / p.F * c[1] / 2 / 1.12; put('塔', tall(300 + i, c[0], c[1], R, (v - top) / p.F * c[1], kind, 14000, .3 + i))
+    for u, v, y, r in ((1190, 408, 44.5, .55), (1204, 432, 44, .42), (1236, 388, 45, .75), (1249, 418, 44.4, .5), (1262, 402, 45.4, .5), (1288, 372, 41.5, .5), (1222, 440, 43, .4)): c = p.at(u, v, y); V, F, C = spike(int(u) + 7, r, c[2] + .4).tris(); put('塔', (V + [c[0], y, -.4], F, C * .8))
     for u, v, h, wd in ((385, 484, 34, 22), (404, 487, 22, 14), (512, 490, 26, 16), (524, 486, 34, 16), (368, 487, 20, 16), (790, 494, 28, 18), (806, 492, 44, 18), (944, 492, 40, 20), (958, 495, 26, 16), (1000, 490, 34, 18), (178, 480, 30, 16), (1200, 478, 78, 26), (1247, 478, 96, 30), (1222, 480, 52, 22), (1262, 480, 60, 24)): c = p.at(u, v); q = c[1] / p.F; V, F, C = spike(int(u), wd * q / 2, h * q + .3).tris(); put('塔', (V + [c[0], c[1], -.3], F, C))
     c = p.at(450, 396, 92.9); V, F, C = pearl(619, 1.0, 12, -1.2); put('壳', (V + c, F, C), bead(V + c, c, 1.0), -2); q = c - [0, 0, .62]; b = q[2] - 9.95; V, F, C = k.lathe(np.array([(.98, 0), (.98, .10), (.66, .20), (.56, .55), (.60, .72), (.90, .90), (1.0, .96), (.98, 1.0), (.0, 1.0)]) * [1, b], 14, 3).tris(); put('塔', (V + [q[0], q[1], 9.95], F, C * 3)); FIRES.append((*(p.at(450, 484, 88.0)), 4.0))          # 左边那座塔门里的光；石座的台上立一只小石墩，托着一只小壳
-    for i, (u, v, top, wd, kind) in enumerate(p.MIDS): y = min(p.F * 2.6 / max(v - 470, 1), 210) if v > 474 else {474: 150, 473: 185, 472: 235}[v]; c = p.at(u, 0, y); R = wd / p.F * y / 2 / 1.1; put('塔', tall(330 + i, c[0], y, R, (470 - top) / p.F * y + 2.6, kind, 3400 if wd > 40 else 1300, i * .7))
-    put('塔', tall(320, 38.6, 43.0, 3.9, 27.5, 2, 6000, .2)); put('塔', tall(321, -27.6, 15.4, 4.6, 26.0, 2, 8000, math.radians(-67.5 + 22.5)))          # 图右边那座；左头塌了的坠井
+    for i, (u, v, top, wd, kind) in enumerate(p.MIDS): y = min(p.F * 2.6 / max(v - 470, 1), 210) if v > 474 else {474: 150, 473: 185, 472: 235}[v]; y *= .60 if wd >= 40 else .82; c = p.at(u, 0, y); R = wd / p.F * y / 2 / 1.1; put('中塔', tall(330 + i, c[0], y, R, (470 - top) / p.F * y + 2.6, kind, 3400 if wd > 40 else 1300, i * .7))
+    put('塔', tall(320, 39.0, 43.0, 3.7, 29.8, 2, 14000, .2)); put('塔', tall(321, -27.6, 15.4, 4.6, 26.0, 2, 8000, math.radians(-67.5 + 22.5)))          # 图右边那座；左头塌了的坠井
     for i in range(150):          # 更远的一片影子
         y = g.uniform(150, 290); x = g.uniform(-1.05, 1.15) * y + 10
         if abs(x - .012 * y) < .10 * y: continue
         h = g.uniform(.10, .34) * y * (1 if g.random() < .8 else 1.5); m = tower(400 + i, g.uniform(.010, .020) * y, h, int(g.integers(3)), 9, 7, .8); V, F, C = m.tris(); put('远塔', (V + [x, y, -.5], F, C))
     print('塔', round(time.time() - t, 1), flush=True)
     def cocoon(seed, x, y, wd, face, fire, z=None, far=False):
-        V, F, C, e, f = shell(seed, wd, face, *((28, 34) if wd * p.F / y > 70 else (18, 22) if wd * p.F / y > 30 else (10, 12)), fire); z = -.06 if z is None else z; u, v = V[:, 0] * math.cos(face) + V[:, 1] * math.sin(face), -V[:, 0] * math.sin(face) + V[:, 1] * math.cos(face); put('壳' if not far else '小壳', (V + [x, y, z], F, C), e, len(FIRES) if fire else -1, np.c_[np.arctan2(v, V[:, 2] + .18 * wd) * wd * .55 / 1.6 + seed * .37, (u + .10 * V[:, 2]) / .75 + seed * .23]); NEST.append((x + .25 * wd * math.cos(face), y + .25 * wd * math.sin(face), wd * .72, z)); BODY.append((x, y, wd / 2, face))
+        V, F, C, e, f = shell(seed, wd, face, *((28, 34) if wd * p.F / y > 70 else (18, 22) if wd * p.F / y > 30 else (10, 12)), fire); z = -.06 if z is None else z; u, v = V[:, 0] * math.cos(face) + V[:, 1] * math.sin(face), -V[:, 0] * math.sin(face) + V[:, 1] * math.cos(face); put('壳' if not far else '小壳', (V + [x, y, z], F, C), e, len(FIRES) if fire else -1, np.c_[np.arctan2(v, V[:, 2] + .18 * wd) * wd * .55 / 1.6 + seed * .37, (u + .10 * V[:, 2]) / .75 + seed * .23]); NEST.append((x, y, wd * .60, z)); NEST.append((x + .55 * wd * math.cos(face), y + .55 * wd * math.sin(face), wd * .50, z)); BODY.append((x, y, wd / 2, face))
         if fire: FIRES.append((x + f[0], y + f[1], z + f[2] + .03 * (wd > 1), wd / 1.9))
     lay = lambda x, y: float(np.clip(flat(A(x, y)[None], shore(A(x, y)[None]))[0], -.12, .8)) - .05
     for i, (u, v, wd, face, fire) in enumerate(p.SHELLS): c = p.at(u, v); R = wd / p.F * c[1]; cocoon(500 + i, c[0], c[1] + R * .42, R, math.radians(face), bool(fire), lay(c[0], c[1] + R * .4) if v > 540 else -.05)
@@ -187,8 +196,9 @@ def build():
     print('壳', round(time.time() - t, 1), flush=True); put('顶', vault())
     H = [(130, 150, 24, 1.5), (95, 172, 21, .9), (188, 98, 30, 1.2), (232, 130, 34, 1.0), (300, 205, 28, 1.3), (326, 214, 27, .8), (372, 120, 36, 1.2), (500, 252, 46, 1.6), (455, 150, 44, 1.3), (520, 120, 40, 1.0), (700, 190, 70, 1.9), (775, 272, 34, 1.5), (742, 150, 32, .9), (820, 110, 40, 1.1), (930, 132, 33, 1.3), (905, 80, 30, .9), (1040, 298, 31, 1.7), (1010, 190, 31, 1.1), (1085, 160, 34, 1.0), (1190, 178, 38, 1.4), (1240, 90, 33, 1.0), (1290, 120, 29, 1.0), (610, 130, 80, 2.2), (560, 90, 60, 1.6), (650, 60, 66, 1.6), (30, 70, 27, 1.2), (400, 60, 33, 1.0), (1140, 230, 60, 1.6), (720, 330, 120, 2.4), (420, 270, 90, 2.0)]
     for i, (u, v, y, r) in enumerate(H): c = p.at(u, v, y); put('挂', thin(hang(800 + i, c[0], y, r, c[2])))
-    for i in range(64):          # 图外头两边、头顶上接着长
+    for i in range(30):          # 图外头两边、头顶上接着长
         y = g.uniform(16, 90); x = 10 + g.choice([-1, 1]) * (.95 * y + g.uniform(0, 55)); x = x if g.random() < .6 else 10 + g.choice([-1, 1]) * g.uniform(18, 60); z = float(roof(np.array(x), np.array(y))); put('挂', thin(hang(840 + i, x, y, g.uniform(.8, 1.9), max(z - g.uniform(4, 17), 9.5), 6)))
+    for i, q in enumerate(((66, -70, 105), (88, 0, 150), (114, 58, 190), (146, 104, 218), (184, 142, 242), (228, 172, 262), (282, 204, 288))): put('帘', drape(880 + i, *q))
     print('顶', round(time.time() - t, 1), flush=True); put('滩', ground((-34, -1, .6, 44), .17, 26000, 61)); put('滩', ground((12, 50, .6, 44), .2, 24000, 62)); put('石', rocks().tris()); put('街', causeway().tris())
     c = p.at(p.CITY[0], p.CITY[1], p.CITY[2])
     for i, (dx, hh, r) in enumerate([(0, 62, 3.6), (-7, 44, 3.0), (7, 47, 3.0), (-13, 32, 3.4), (13, 35, 3.2), (-19, 22, 3.4), (20, 24, 3.6), (3.4, 52, 2.0), (-3.6, 50, 2.0)]): m = tower(900 + i, r * .62, hh * (1.0 if dx == 0 else .80), 0, 24, 14, .5); V, F, C = m.tris(); put('城', (V + [c[0] + dx * .62, c[1] + abs(dx) * .3, 0], F, C), ss(9, 40, V[:, 2]) * (1 - .5 * abs(dx) / 20) * (1.0 if dx == 0 else .7))
