@@ -38,7 +38,7 @@ def spike(seed, R, h):
 def tall(seed, x, y, R, H, kind, tris, turn=0.0):
     """塔摆好：石座四角立几根小尖塔。"""
     big = tris > 3500; m = tower(seed, R, H, kind, *((104, 96) if big else (60, 48) if tris > 1000 else (30, 24)))
-    if big: [m.put(pinnacle(R * .10, H * (.045 + .02 * (i % 3 == 0))), lambda V, i=i: V + [R * 1.0 * math.cos((i + .5) * math.pi / 4), R * 1.0 * math.sin((i + .5) * math.pi / 4), .176 * H]) for i in range(8)]
+    if big: [m.put(pinnacle(R * .095, H * (.045 + .02 * (i % 3 == 0))), lambda V, i=i: V + [R * .845 * math.cos(i * math.pi / 4), R * .845 * math.sin(i * math.pi / 4), .172 * H]) for i in range(8)]          # 八角的石座，角在 0、45、90 度……立在两角当中就悬到座子外头去了
     V, F, C = m.tris(); V, F, _ = k.slim(V, F, tris, agg=4) if len(F) > tris else (V, F, 0); return k.move((x, y, -.4), 1.0, rz=turn)(V), F, np.ones(len(V))
 
 
@@ -167,6 +167,12 @@ GATE = dict(mid=A(44.15, 15.9), T=unit(A(3.0, -3.0)), half=1.75, spring=3.1, cro
 def gate_dist(X, Z): q = X - GATE['mid']; x, y, h = np.abs(q @ GATE['T']), q @ GATE['N'], Z - GATE['z']; a, c = GATE['half'] + .5, GATE['crown'] + .5; d = np.where(h < GATE['spring'], x - a, np.hypot(x, (h - GATE['spring']) * a / (c - GATE['spring'])) - a); return np.where(np.abs(y) < 6, d, 9.0)
 
 
+def collar(b, T, N, half, spring, crown):
+    """拱门框后头垫的一圈石头：崖面减过面，挨着门框会裂开一条细缝，从缝里看得见老远的洞壁。"""
+    a = np.linspace(0, math.pi / 2, 9); right = np.vstack([np.c_[np.full(4, half), np.linspace(0, spring, 5)[:-1]], np.c_[half * np.cos(a) ** .92, spring + (crown - spring) * np.sin(a) ** 1.08]]); L = np.vstack([right, right[:-1][::-1] * [-1, 1]]); d = unit(np.gradient(L, axis=0)); n = np.stack([d[:, 1], -d[:, 0]], 1)
+    V = np.stack([np.c_[b[:2] + (L[:, :1] + n[:, :1] * o) * T + y * N, b[2] + L[:, 1] + n[:, 1] * o] for o, y in ((.30, -.50), (.70, -.70), (1.2, -1.0))], 1); V, F, _ = k.grid(V).tris(); q = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])[:, :2] @ N; return V, F if np.median(q) > 0 else F[:, ::-1], np.ones(len(V))
+
+
 def build():
     import walk as w
     t = time.time(); g = k.rng(1); o = {n: [] for n in ('塔', '中塔', '中塔_近', '远塔', '壳', '小壳', '顶', '帘', '帘_远', '挂', '滩', '石', '街', '城', '门', '洞')}; lit = {n: [] for n in o}; coat = []
@@ -206,7 +212,7 @@ def build():
     c = p.at(p.CITY[0], p.CITY[1], p.CITY[2])
     for i, (dx, hh, r) in enumerate([(0, 62, 3.6), (-7, 44, 3.0), (7, 47, 3.0), (-13, 32, 3.4), (13, 35, 3.2), (-19, 22, 3.4), (20, 24, 3.6), (3.4, 52, 2.0), (-3.6, 50, 2.0)]): m = tower(900 + i, r * .62, hh * (1.0 if dx == 0 else .80), 0, 24, 14, .5); V, F, C = m.tris(); put('城', (V + [c[0] + dx * .62, c[1] + abs(dx) * .3, 0], F, C), ss(16, 40, V[:, 2]) * (1 - .5 * abs(dx) / 20) * ((.40 + .75 * np.exp(-(np.arctan2(V[:, 0], -V[:, 1]) / .30) ** 2)) if dx == 0 else .42))          # 只有正中那座朝着人的一道棱最亮，别的都淡在雾里
     for i in range(26): y = g.uniform(215, 300); dx = g.normal(0, 26); h = g.uniform(10, 26) * (1 if abs(dx) > 6 else .55); V, F, C = tower(960 + i, h * .10, h, 0, 9, 7, .8).tris(); put('远塔', (V + [p.at(681, 0, y)[0] + dx, y, -.5], F, C))
-    G = GATE; b = A(*G['mid'], G['z']); put('门', w.gate(b, G['T'], G['N'], G['half'], G['spring'], G['crown'], frame=.5, seed=9).tris()); put('洞', w.tube(b, G['T'], G['N'], G['half'] + .05, G['spring'], G['crown'] + .1, [(-.02, 0, 0, 1), (1.5, 0, 0, 1), (3.5, .2, 0, .95), (6, .9, 0, .9), (6.4, 1.0, 0, .03)], 33)); [o.setdefault(n, []).append(v) for n, v in cliffs().items()]
+    G = GATE; b = A(*G['mid'], G['z']); put('门', w.gate(b, G['T'], G['N'], G['half'], G['spring'], G['crown'], frame=.5, seed=9).tris()); put('洞', w.tube(b, G['T'], G['N'], G['half'] + .05, G['spring'], G['crown'] + .1, [(-.02, 0, 0, 1), (1.5, 0, 0, 1), (3.5, .2, 0, .95), (6, .9, 0, .9), (6.4, 1.0, 0, .03)], 33)); put('洞', collar(b, G['T'], G['N'], G['half'], G['spring'], G['crown'])); q = np.array([b + A(*(x * G['T'] - 6.75 * G['N']), z) for x, z in ((.1, -.4), (2.0, -.4), (2.0, 3.6), (.1, 3.6))]); f = np.array([[0, 1, 2], [0, 2, 3]]); f = f if np.cross(q[1] - q[0], q[2] - q[0])[:2] @ G['N'] > 0 else f[:, ::-1]; put('洞', (q, f, np.ones(4))); [o.setdefault(n, []).append(v) for n, v in cliffs().items()]
     for x, y, z in ((-1.35, -.9, .0), (1.4, -1.6, .0)): q = G['mid'] + G['T'] * x + G['N'] * y; FIRES.append((*q, G['z'] + z + .25, .9))
     out = {}
     for n, L in o.items(): V, F, C = k.join(L); out[n] = (V, F, C, None); np.save(f'{p.WORK}/亮_{n}.npy', np.concatenate(lit[n]).astype(np.float32)) if n in lit else None

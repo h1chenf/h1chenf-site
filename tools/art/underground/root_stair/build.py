@@ -257,6 +257,8 @@ def spill():
             if .03 < h < .5: L.append([(*(at_ + A(0, 0, .5 * q)), 2.0 * q), (*(at_ + t * .5 - A(0, 0, .35 * h)), .8 * q), (*(at_ + t * .9 - A(0, 0, .8 * h)), .7 * q), (*(at_ + t * 1.2 - A(0, 0, h - .01)), 1.6 * q)])
             if h < .5: B.append((*(at_ + t * 1.4)[:2], f, q * g.uniform(3.5, 8.0), q * g.uniform(2.2, 4.5), g.uniform(.026, .045), g.uniform(-.5, .5), edge(level(s_))))
         for j in range(0, int(len(Q) * (.5 if i < 2 else .25)), 3): f, s_ = down(*Q[j, :2]); Q[j, 2] - .8 * Q[j, 3] - f < .12 and B.append((*Q[j, :2], f, Q[j, 3] * g.uniform(1.25, 1.7), Q[j, 3] * g.uniform(1.15, 1.5), g.uniform(.05, .08), g.uniform(0, 3), edge(level(s_))))
+    L.append([(.668, 5.03, .345, .050), (.656, 4.915, .328, .048), (.651, 4.874, .25, .036), (.657, 4.863, .17, .034), (.668, 4.845, .125, .068)]); B.append((.67, 4.80, .125, .15, .06, .030, .15, edge(0)))          # 第一级的右头：石头的断口是一刀直的，淌一股盖住
+    L.append([(.500, 4.965, .325, .030), (.497, 4.906, .316, .030), (.495, 4.893, .25, .019), (.496, 4.890, .20, .005)]); B.append((.54, 4.985, .32, .17, .045, .022, .1, edge(1)))
     Q = track(BIG[0]); R.append((Q[:, :3], Q[:, 3] * .93)); T = unit(np.gradient(Q[:, :3], axis=0)); o = unit(np.cross(T, [0, 0, 1.0]))
     for _ in range(60):          # 横着那一根，靠石阶这边
         j = int(g.integers(len(Q))); q = Q[j, :3] + o[j] * g.choice([-1, 1]) * Q[j, 3] * g.uniform(.6, 1.2)
