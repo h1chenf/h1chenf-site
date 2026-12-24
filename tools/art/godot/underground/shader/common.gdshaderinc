@@ -37,6 +37,31 @@ uniform vec4 pool = vec4(0.0); // 贴着水面的一层薄雾：多浓（每米�
 uniform vec3 pool_col = vec3(0.012, 0.015, 0.020);
 uniform float dim = 1.0;
 
+// ---------- 灯边上的雾 ----------
+// 雾里有灯，视线从灯旁边经过的那一段会亮起来：离灯越近越亮，挡在灯前头的东西就成了剪影。灯钉在场景里（stage.gd 的 glow 每帧挑十六盏）
+uniform vec4 haze[16]; // 灯在哪、多亮；负的是冷光
+uniform vec3 haze_col = vec3(1.0, 0.93, 0.80);
+uniform vec3 haze_cold = vec3(0.80, 0.92, 1.10);
+uniform float haze_on = 0.0;
+uniform float haze_far = 4.5; // 离灯几米淡到三分之一；冷光是它的两倍半
+
+vec3 lamps_in_fog(vec3 u, float far, vec3 eye) {
+	vec3 sum = vec3(0.0);
+	for (int i = 0; i < 16; i++) {
+		float w = haze[i].w;
+		if (w == 0.0) {
+			break;
+		}
+		vec3 q = haze[i].xyz - eye;
+		float t = dot(q, u); // 视线上离灯最近的地方在多远
+		float size = w > 0.0 ? 0.35 : 2.2;
+		float h = sqrt(max(dot(q, q) - t * t, 0.0) + size * size);
+		float a = (atan((far - t) / h) + atan(t / h)) / h * exp(-h / (w > 0.0 ? haze_far : haze_far * 2.6));
+		sum += (w > 0.0 ? haze_col : haze_cold) * abs(w) * max(a, 0.0);
+	}
+	return sum * haze_on;
+}
+
 vec3 airy(vec3 c, vec3 p, vec3 eye) {
 	vec3 d = p - eye;
 	float far = length(d);
@@ -52,10 +77,34 @@ vec3 airy(vec3 c, vec3 p, vec3 eye) {
 		float k = exp(-a / pool.y) * (abs(h) < 0.01 ? 1.0 - 0.5 * h : (1.0 - exp(-h)) / h) * far;
 		c = mix(c, pool_col, (1.0 - exp(-pool.x * k)) * smoothstep(pool.z, pool.z + 25.0, far));
 	}
+	if (haze_on > 0.0) {
+		c += lamps_in_fog(d / far, far, eye);
+	}
 	return c;
 }
 
 // ---------- 细纹 ----------
+// 同一张图只要大的起伏：故意取糊几档。湿蜡的高光只跟它走，不会碎成一片亮点
+vec3 roll(sampler2D tex, vec3 p, vec3 n, float tile, float turn, float blur) {
+	vec3 w = pow(abs(n), vec3(6.0));
+	w /= w.x + w.y + w.z;
+	vec3 q = p / tile + turn;
+	vec3 o = vec3(0.0);
+	if (w.x > 0.02) {
+		vec2 s = texture(tex, vec2(q.z, -q.y), blur).rg * 2.0 - 1.0;
+		o += w.x * vec3(0.0, -s.y, s.x);
+	}
+	if (w.y > 0.02) {
+		vec2 s = texture(tex, q.xz, blur).rg * 2.0 - 1.0;
+		o += w.y * vec3(s.x, 0.0, s.y);
+	}
+	if (w.z > 0.02) {
+		vec2 s = texture(tex, vec2(q.x, -q.y), blur).rg * 2.0 - 1.0;
+		o += w.z * vec3(s.x, -s.y, 0.0);
+	}
+	return o * 2.0;
+}
+
 // 从三个方向把一张四边接得上的图贴上去。返回 (凹凸往哪边歪, 深浅)，line 是发白的棱
 vec3 dress(sampler2D tex, vec3 p, vec3 n, float tile, float turn, out vec2 look) {
 	vec3 w = pow(abs(n), vec3(6.0));

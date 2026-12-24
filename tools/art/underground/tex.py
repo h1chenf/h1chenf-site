@@ -54,11 +54,18 @@ def net():
 def root():
     """根上的纤维，横着是顺根的方向，一铺长 1.5 米、绕着 0.5 米。一缕缕时分时合，隔一段有个疙瘩。"""
     a = wave(141, 2.3, 2, 40, (6, 1)); b = wave(142, 2.0, 5, 90, (8, 1)); c = wave(143, 1.5, 20, 400, (7, 1)); k_ = wave(144, 2.4, 2, 14, (2.2, 1)); v = lambda q, w: np.clip(1 - np.abs(q) / w, 0, 1); h = -.0075 * v(a, .55) ** 1.3 - .0040 * v(b, .5) ** 1.3 + .0012 * c + .0050 * k_; u = bulge(h, 9); tone = .56 - .26 * v(a, .45) - .13 * v(b, .40) + .05 * k_ + .03 * c; x, y = slope(h, 1.0); s_ = np.clip(np.stack([-x / 1.5, -y / .5], -1) * .5 * .55, -1, 1); return np.dstack([s_ * .5 + .5, np.clip(tone, 0, 1), np.clip(.42 * np.clip(u - .35, 0, 2), 0, 1)])
+def hoops(seed, lo, hi, long, beta=1.1):
+    """一圈圈横着的皱：沿横向每铺 lo 到 hi 道，每道往竖向伸多长由 long 定（越小越长）。"""
+    g = np.random.default_rng(seed); fx, fy = np.meshgrid(np.fft.fftfreq(N) * N, np.fft.fftfreq(N) * N); a = np.where((np.abs(fx) >= lo) & (np.abs(fx) <= hi), 1 / np.maximum(np.abs(fx), 1) ** beta, 0) * np.exp(-(fy / long) ** 2); h = np.fft.ifft2(a * np.exp(2j * np.pi * g.random((N, N)))).real; return h / h.std()
+def wrinkle():
+    """粗蜡根的皮：横着一圈圈凝住的细皱，时有时无，当中夹着几道顺着淌的浅沟。横着是顺根的方向，一铺和 root 一样长 1.5 米、绕着 0.5 米。"""
+    u, v = np.meshgrid(np.arange(N, dtype=float), np.arange(N, dtype=float)); w = 26 * wave(156, 2.8, 1, 9, (1.5, 1)) + 5 * wave(157, 2.2, 4, 40); warp = lambda h: pick(h, u + w, v); a = warp(hoops(151, 7, 26, 1.8)); b = warp(hoops(152, 26, 70, 2.6)); c = wave(153, 2.8, 1, 9, (5, 1)); d = wave(154, 2.2, 5, 40, (2, 1)); on = ss(-1.0, .9, wave(155, 2.6, 1, 9))
+    h = .0040 * np.sign(a) * np.abs(a) ** .8 * (.30 + .70 * on) + .0006 * b * (.3 + .7 * on) + .0060 * c + .0007 * d; k_ = bulge(h, 9); tone = .56 + .04 * c + .05 * a * on + .025 * d; x, y = slope(h, 1.0); s_ = np.clip(np.stack([-x / 1.5, -y / .5], -1) * .5 * 1.2, -1, 1); return np.dstack([s_ * .5 + .5, np.clip(tone, 0, 1), np.clip(.20 * np.clip(k_ - .8, 0, 2), 0, 1)])
 def mist(): h = wave(91, 2.7, 1, 90) + .25 * wave(92, 2.0, 6, 200); return np.clip(h * .17 + .45, 0, 1)
 
 
 if __name__ == '__main__':
     out = sys.argv[1]; os.makedirs(out, exist_ok=True); t = time.time()
-    for n, f in dict(岩=rock, 砌石=masonry, 蜡=wax, 针=marble, 壳=husk, 沫网=net, 根=root, 水=water, 雾=mist).items():
+    for n, f in dict(岩=rock, 砌石=masonry, 蜡=wax, 针=marble, 壳=husk, 沫网=net, 根=root, 蜡皱=wrinkle, 水=water, 雾=mist).items():
         if len(sys.argv) > 2 and n not in sys.argv[2].split(','): continue
         a = (f() * 255 + .5).astype(np.uint8); Image.fromarray(a).save(f'{out}/纹_{n}.png'); print(n, a.shape, round(time.time() - t, 1), 's')

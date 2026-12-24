@@ -26,6 +26,7 @@ uniform bool use_mirror = false;
 uniform sampler2D mirror : filter_linear, repeat_disable, hint_default_black;
 uniform mat4 mirror_view;
 uniform float mirror_gain = 1.0;
+uniform float streak = 0.0; // 亮的东西在水里往下拖多长一道
 uniform float clock = -1.0;
 uniform float range = 1.0;
 uniform float water = 0.0;
@@ -81,6 +82,22 @@ void fragment() {
 			sum += to_linear(texture(mirror, vec2(w.x, 1.0 - w.y)).rgb);
 		}
 		seen = sum * 0.25 * mirror_gain;
+		if (streak > 0.0) { // 灯火映在微微起伏的水上：往近处拖成一长条，断断续续
+			vec3 tail = vec3(0.0);
+			float all = 0.0;
+			for (int i = 1; i <= 14; i++) {
+				float u = float(i) / 14.0;
+				vec2 w = uv + vec2(n.x * 0.35 * u, -0.17 * u * u - 0.004 * float(i)) + o * 0.6;
+				if (w.y < 0.003 || w.y > 0.997 || w.x < 0.003 || w.x > 0.997) {
+					continue;
+				}
+				float k = exp(-2.6 * u);
+				tail += max(to_linear(texture(mirror, vec2(w.x, 1.0 - w.y)).rgb) - 0.24, vec3(0.0)) * k;
+				all += k;
+			}
+			float broken = smoothstep(0.35, 0.75, 0.5 + 9.0 * n.z);
+			seen += tail / max(all, 0.01) * streak * 6.0 * (0.25 + 0.75 * broken);
+		}
 		f = mix(f, 1.0, 0.03); // 黑镜：比真的水更照得见一点
 	}
 	vec3 c = deep + seen * f * (use_mirror ? 1.0 : 6.0);

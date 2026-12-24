@@ -1,8 +1,12 @@
 """把光算到每个点上：头顶漏下来的天光、烛火、发光的东西，再弹一次。
 一间一两分钟。石头的细纹、缝、湿光不在这儿算，由游戏里的着色器按每个像素现画，凑多近都是清楚的。
-每个点存两样：照到多少光（红绿蓝），光主要从哪边来（着色器拿它给细纹打明暗、出湿光）。"""
+每个点存两样：照到多少光（红绿蓝），光主要从哪边来（着色器拿它给细纹打明暗、出湿光）。
+
+两种算法。bake 一次算完：灯照、天光、弹一次，灯不多、东西不透光的时候用。
+要细就分三步：shine 一盏一盏照（软影子，还能从蜡和壳里透出来），bake 只管天光和弹光（把 shine 的结果交给它去弹），mix 合起来。"""
 import multiprocessing as mp, time, numpy as np
 from kit import ss, unit
+LUM = np.array([.2126, .7152, .0722])
 
 
 # ---------- 整理网格 ----------
@@ -31,6 +35,16 @@ def corners(V, F, C, angle=36.0):
     N = unit(N); src = F.T.ravel()[o].astype(np.int64); C = np.asarray(C, float); key = np.concatenate([cv[:, None], np.round(N * 60).astype(np.int64)] + ([np.round(C[src, 1:] * 200).astype(np.int64)] if C.ndim > 1 else []), 1); _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); inv = inv.ravel(); FF = np.empty(3 * m, np.int64); FF[o] = inv; return W[cv[first]], FF.reshape(3, m).T, C[src[first]], N[first]
 
 
+def carve(V, F, C, limit, push):
+    """石壁要有起伏，光才有地方落：先把大面切细，再按 push(点, 朝向) 推出去几米（负的是凿进去）。挨着的面一起动，不会裂。"""
+    V, F, C = refine(V, F, C, limit); W, G, ok, i = weld(V, F); G = G[ok]; n = np.cross(W[G[:, 1]] - W[G[:, 0]], W[G[:, 2]] - W[G[:, 0]]); N = np.stack([np.bincount(G.ravel(), np.repeat(n[:, q], 3), len(W)) for q in range(3)], 1); N = unit(N + 1e-12); return (W + N * push(W, N)[:, None])[i], F, C
+def pieces(V, F):
+    """每个点属于第几件东西（连在一起的算一件）。返回 (几件, 每点的号)。"""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    _, i = np.unique(np.round(V / 1e-3).astype(np.int64), axis=0, return_inverse=True); i = i.ravel(); H = i[F]; m = i.max() + 1; n, q = connected_components(coo_matrix((np.ones(2 * len(H)), (np.r_[H[:, 0], H[:, 1]], np.r_[H[:, 1], H[:, 2]])), (m, m)), False); return n, q[i]
+
+
 def worn(V, F, N):
     """棱磨得多亮：鼓出来的棱、角接近 1，平的 0.5，凹进去的缝接近 0。"""
     W, G, ok, i = weld(V, F); G = G[ok]; n = len(W); e = np.concatenate([G[:, [0, 1]], G[:, [1, 2]], G[:, [2, 0]]]); d = W[e[:, 1]] - W[e[:, 0]]; l = np.maximum(np.linalg.norm(d, axis=1), 1e-6); c = np.bincount(np.r_[e[:, 0], e[:, 1]], minlength=n); u = d / l[:, None]; s = np.stack([np.bincount(e[:, 0], u[:, k], n) - np.bincount(e[:, 1], u[:, k], n) for k in range(3)], 1) / np.maximum(c, 1)[:, None]; m = np.zeros((n, 3)); np.add.at(m, i, N); return np.clip(.5 - (s[i] * unit(m)[i]).sum(1) * 1.1, 0, 1)
@@ -56,8 +70,58 @@ def _dirs(job):
     return a, m, open_
 
 
-def bake(parts, lamps, sky, albedo, n=220, glow=None, block=None, off=(), log=True):
-    """parts：{名字: (点, 面, 深浅, 朝向)}；lamps：[(位置, 颜色×强度, 多大, 照多远)]；sky(方向) → 颜色；albedo：{名字: 底色}；glow：{名字: 自己发多少光}，会照到别处；block：哪些东西不挡光；off：哪些东西不吃灯，只吃天光（空壳、蜡：灯在它们肚子里，亮不亮另外算）。
+def scene(meshes):
+    """一批 (点, 面) → 能拿来打光线的场景，和引擎给的朝向是正是反。"""
+    from embreex import rtcore_scene as rs
+    from embreex.mesh_construction import TriangleMesh
+    S = rs.EmbreeScene(); [TriangleMesh(S, V[F].astype(np.float32)) for V, F in meshes]; V, F = meshes[0]; q = V[F[0]]; n = unit(np.cross(q[1] - q[0], q[2] - q[0])); h = S.run(np.array([q.mean(0) + n * .001], np.float32), -n[None].astype(np.float32), output=1); return S, 1.0 if float(h['Ng'][0] @ n) > 0 else -1.0
+def thick(O, D, far, wax, sign, hits=6):
+    """从蜡里头的 O 往 D 那边走 far 米，一路上有几米是在蜡里。wax：只有蜡的场景。"""
+    n = len(O); at = np.full(n, .003); deep = np.ones(n); last = np.zeros(n); out = np.zeros(n); live = np.arange(n)
+    for _ in range(hits):
+        if not len(live): break
+        d = D[live].astype(np.float32); h = wax.run((O[live] + D[live] * at[live, None]).astype(np.float32), d, output=1); t = np.where(h['primID'] >= 0, h['tfar'], 1e9) + at[live]; end = np.minimum(t, far[live]); out[live] += np.where(deep[live] > 0, end - last[live], 0); deep[live] = np.maximum(deep[live] + np.where((h['Ng'] * d).sum(1) * sign > 0, -1, 1), 0); last[live] = end; at[live] = end + .003; live = live[t < far[live]]
+    return out
+def _shine(j):
+    P, N, S, K, lift, through = (_S[x] for x in ('P', 'N', 'scene', 'rays', 'lift', 'through')); at, col, size, reach = _S['lamps'][j][:4]; d = at - P; r2 = (d * d).sum(1); s = np.nonzero(r2 < reach * reach)[0]
+    if not len(s): return j, None
+    r = np.sqrt(r2[s]); u = d[s] / np.maximum(r, 1e-6)[:, None]; c = (N[s] * u).sum(1); fall = (1 - (r / reach) ** 4) ** 2 / (r2[s] + size * size * 2); g = np.random.default_rng(j); f = c > 0; a = s[f]; v = np.zeros(len(a)); O = (P[a] + N[a] * lift).astype(np.float32)
+    for q in np.vstack([np.zeros(3), unit(g.normal(0, 1, (K - 1, 3)))]) * size: t = at + q - O; m = np.linalg.norm(t, axis=1); v += S.run(O, (t / m[:, None]).astype(np.float32), dists=(m - .02).astype(np.float32), query='OCCLUDED') < 0
+    e = np.zeros(len(s)); e[f] = c[f] * fall[f] * v / K; return j, (s.astype(np.int32), e.astype(np.float32), None if through is None else through(j, s, u, r, c, fall).astype(np.float32), u.astype(np.float32))
+def shine(P, N, lamps, S, rays=9, lift=.02, through=None, log=True):
+    """一盏一盏照。lamps：[(位置, 颜色×强度, 多大, 照多远, …)]，灯越大影子边越虚；rays：每盏往几处打光线看影子；through(第几盏, 哪些点, 往灯的方向, 多远, 夹角, 按距离剩几成) → 从背后透过来几成。
+    返回 (照到的光, 透过来的光, 光从哪边来 × 多亮)。"""
+    t = time.time(); _S.update(P=P, N=N, scene=S, rays=rays, lift=lift, through=through, lamps=[(np.asarray(q[0], float), np.asarray(q[1], float), *q[2:]) for q in lamps]); E, X, M = (np.zeros((len(P), 3), np.float32) for _ in range(3))
+    with mp.get_context('fork').Pool(4) as pool:
+        for j, z in pool.imap_unordered(_shine, range(len(lamps)), 2):
+            if z is None: continue
+            s, e, x, u = z; col = _S['lamps'][j][1].astype(np.float32); E[s] += e[:, None] * col; M[s] += (e * float(col @ LUM))[:, None] * u
+            if x is not None: X[s] += (x if x.ndim > 1 else x[:, None]) * col
+    if log: print('照完', len(lamps), '盏灯', round(time.time() - t, 1), 's', flush=True)
+    return E, X, M
+def _tight(job):
+    P, N, S, D, far = (_S[x] for x in ('P', 'N', 'scene', 'D', 'far')); a = np.zeros(len(P), np.float32); w = np.zeros(len(P), np.float32)
+    for i in job: d = D[i].astype(np.float32); c = N @ D[i]; s = np.nonzero(c > .05)[0]; O = (P[s] + N[s] * .006).astype(np.float32); a[s] += c[s] * (S.run(O, np.broadcast_to(d, O.shape).copy(), dists=np.full(len(s), far, np.float32), query='OCCLUDED') >= 0); w[s] += c[s]
+    return a, w
+def tight(P, N, S, far=.30, n=72):
+    """每个点有多挤：far 米以内四周有几成被挡住。缝底接近 1，外头是 0。"""
+    _S.update(P=P, N=N, scene=S, D=ball(n), far=far)
+    with mp.get_context('fork').Pool(4) as pool: r = pool.map(_tight, [range(i, n, 12) for i in range(12)])
+    return sum(x[0] for x in r) / np.maximum(sum(x[1] for x in r), 1e-6)
+def soften(V, F, X, n, keep=.35):
+    """顺着面把一样东西抹开 n 回：蜡里的光会往旁边走。"""
+    from scipy.sparse import coo_matrix, diags
+    X = X if X.ndim > 1 else X[:, None]; W, G, ok, i = weld(V, F); G = G[ok]; m = len(W); a = np.r_[G[:, 0], G[:, 1], G[:, 2]]; b = np.r_[G[:, 1], G[:, 2], G[:, 0]]; M = coo_matrix((np.ones(2 * len(a)), (np.r_[a, b], np.r_[b, a])), (m, m)).tocsr(); M.data[:] = 1; M = diags(1 / np.maximum(np.asarray(M.sum(1)).ravel(), 1)) @ M; Y = np.stack([np.bincount(i, X[:, q], m) for q in range(X.shape[1])], 1) / np.maximum(np.bincount(i, minlength=m), 1)[:, None]
+    for _ in range(n): Y = keep * Y + (1 - keep) * (M @ Y)
+    return Y[i]
+def calm(a, top): """亮到头慢慢收住，不一下子变成一片白：乘上去的倍数。"""; return np.where(a > 1e-6, top * (1 - np.exp(-a / top)) / np.maximum(a, 1e-6), 1)
+def mix(e, q, L, M):
+    """四面来的光 (e, 从哪边来 q) 加上灯照的 (L, M) → (光, 从哪边来 × 有多集中)。"""
+    m = q * (e @ LUM)[:, None] + M; k = np.linalg.norm(m, axis=1) / np.maximum((e + L) @ LUM, 1e-9); return e + L, unit(m + 1e-12) * np.clip(k, 0, 1)[:, None]
+
+
+def bake(parts, lamps, sky, albedo, n=220, glow=None, block=None, off=(), log=True, lit=None):
+    """parts：{名字: (点, 面, 深浅, 朝向)}；lamps：[(位置, 颜色×强度, 多大, 照多远)]；sky(方向) → 颜色；albedo：{名字: 底色}；glow：{名字: 自己发多少光}，会照到别处；block：哪些东西不挡光；off：哪些东西不吃灯，只吃天光（空壳、蜡：灯在它们肚子里，亮不亮另外算）；lit：{名字: 每个点另外已经有多少光}（shine 算的），不算进结果，只拿去照亮旁边。
     返回 {名字: (光, 光从哪边来 × 有多集中, 多敞亮)}。"""
     from embreex import rtcore_scene as rs
     from embreex.mesh_construction import TriangleMesh
@@ -70,7 +134,7 @@ def bake(parts, lamps, sky, albedo, n=220, glow=None, block=None, off=(), log=Tr
             at, col = _S['lamps'][j][:2]; E[s] += c[:, None] * col.astype(np.float32); M[s] += (c * float(col @ lum))[:, None] * unit(at - P[s]).astype(np.float32)
     if log: print('灯', len(lamps), '盏，点', len(P), round(time.time() - t, 1), 's', flush=True)
     rad = []
-    for x in solid: V, F, C, _ = parts[x]; a = st[names.index(x)]; q = (E[a + F].mean(1) * C[F].mean(1)[:, None]) * np.asarray(albedo[next(y for y in sorted(albedo, key=len, reverse=True) if x.startswith(y))], np.float32) / np.pi; g = next((np.asarray(v, np.float32) for y, v in (glow or {}).items() if x.startswith(y)), None); rad.append(q if g is None else q + g)
+    for x in solid: V, F, C, _ = parts[x]; a = st[names.index(x)]; have = E[a:a + len(V)] + (lit[x] if lit and x in lit else 0); q = (have[F].mean(1) * C[F].mean(1)[:, None]) * np.asarray(albedo[next(y for y in sorted(albedo, key=len, reverse=True) if x.startswith(y))], np.float32) / np.pi; g = next((np.asarray(v, np.float32) for y, v in (glow or {}).items() if x.startswith(y)), None); rad.append(q if g is None else q + g)
     D = ball(n); _S.update(D=D, sky=np.array([sky(d) for d in D], np.float32), rad=np.vstack(rad).astype(np.float32), first=np.r_[0, np.cumsum([len(parts[x][1]) for x in solid])][:-1], w=4 * np.pi / n); O = np.zeros(len(P), np.float32)
     with mp.get_context('fork').Pool(4) as pool:
         for a, m, o in pool.imap_unordered(_dirs, [range(i, n, 16) for i in range(16)]): E += a; M += m; O += o

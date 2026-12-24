@@ -188,6 +188,7 @@ func _stand(at: Vector3, ahead: Vector3, up: Vector3, l: float, shift := Vector2
 	cam.size = cam.near / lens
 	cam.frustum_offset = shift * cam.near / lens
 	stage.reflect_from(cam, lens, aspect)
+	stage.glow(at, ahead)
 
 
 ## 用户那张图的镜头

@@ -3,6 +3,7 @@ extends Node3D
 ## 光已经算在每个点上，场景里没有灯。
 
 const WATER_LAYER := 1 << 1            ## 水面单独一层，水底下的镜头不看它
+const HAZE := 16            ## 雾里最多同时亮几盏灯，和 shader/common.gdshaderinc 里的 haze 一样
 
 @export_range(0.2, 1.0) var mirror_scale := 0.6            ## 倒影画多细：1 = 和屏幕一样
 
@@ -115,6 +116,27 @@ func air(f: Dictionary) -> void:
 	for m: ShaderMaterial in mats.values():
 		for k: String in f:
 			m.set_shader_parameter(k if k in ["pool", "pool_col", "dim"] else "fog_" + k, _value("", f[k]))
+
+
+## 灯边上的雾：每帧挑离镜头近的十六盏告诉每样材质。快排到末尾的先淡下去，换灯的时候才不会一跳
+func glow(eye: Vector3, ahead: Vector3) -> void:
+	var pick := []
+	for q: Array in info.get("haze", []):
+		var d := Vector3(q[0], q[1], q[2]) - eye
+		var near := absf(q[3]) * smoothstep(-9.0, -2.0, d.dot(ahead)) / (1.0 + d.length_squared() * 0.004)
+		if near > 0.0:
+			pick.append([near, Vector4(q[0], q[1], q[2], q[3])])
+	if pick.is_empty():
+		return
+	pick.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	var last: float = pick[HAZE][0] if pick.size() > HAZE else 0.0
+	var o := PackedVector4Array()
+	o.resize(HAZE)
+	for i in mini(HAZE, pick.size()):
+		o[i] = pick[i][1]
+		o[i].w *= smoothstep(-9.0, -2.0, (Vector3(o[i].x, o[i].y, o[i].z) - eye).dot(ahead)) * (smoothstep(1.0, 1.5, pick[i][0] / last) if last > 0.0 else 1.0)
+	set_all("haze", o)
+	set_all("haze_on", 1.0)
 
 
 func set_all(key: String, v: Variant) -> void:

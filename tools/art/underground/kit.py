@@ -54,3 +54,6 @@ def nets(D):
 def melt(D, at, d, k):
     """往距离场 D 的 at 那一块里并进一样东西 d，接的地方化开 k 米。"""
     q = D[at]; h = np.clip(k - np.abs(q - d), 0, None) / k; D[at] = np.minimum(q, d) - h * h * k * .25
+def ridges(P, seed, size=1.0, long=3.0, lean=(0, 0, 1)):
+    """石壁上一道道脊和沟：0 是脊，-1 是沟底；脊窄、沟宽，大的当中套着小的。size：隔几米一道；long：顺着 lean 那个方向拉长几倍。"""
+    a = unit(np.array(lean, float)); t = P @ a; q = (P - t[:, None] * a) / size + a * (t / (size * long))[:, None]; q = q + .30 * np.stack([fbm(q * .8 + 17 * i, seed + i, 2) for i in range(3)], -1); f = lambda w, n: np.clip(np.abs(fbm(q * w + 5 * n, seed + 5 + n, 2)) * 3.0, 0, 1) ** .62; return -(.70 * f(1.0, 0) + .30 * f(2.4, 1))
