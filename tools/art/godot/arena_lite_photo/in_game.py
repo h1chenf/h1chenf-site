@@ -3,7 +3,7 @@
 用法：python in_game.py 装 出图目录 场地名 试跑工程目录
       python in_game.py 跑 试跑工程目录 输出目录 "剧本" [--from -10.2] [--every 2] [--fine]
 
-  出图目录：arena_lite/run.sh 的输出，里头有 场地.json（写着人能走到哪、镜头能挪多少）。
+  出图目录：arena_lite_photo/run.sh 的输出，里头有 场地.json（写着人能走到哪、镜头能挪多少）。
   剧本：见 film.gd，例如站一下、往右跑五秒、停："30 0 0 -,300 1 1 -,40 0 0 -"。
 真要放进游戏时，要改的就是 PATCH 里这几处，再把 arena/ 一起放进 game/。
 """

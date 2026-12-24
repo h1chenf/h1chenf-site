@@ -1,5 +1,5 @@
 // 磨光的地面：底色照贴图（光已经烘在里头），再加上旁边那面墙的倒影。
-// 墙事先摊平成一长条（arena_lite/mirror.py），这里顺着反光的方向在平面上找打到墙脚线的哪一处、多高，去那一条上取色。
+// 墙事先摊平成一长条（arena_lite_walk/mirror.py），这里顺着反光的方向在平面上找打到墙脚线的哪一处、多高，去那一条上取色。
 shader_type spatial;
 render_mode unshaded, cull_back, shadows_disabled, ambient_light_disabled;
 #include "color.gdshaderinc"

@@ -24,22 +24,49 @@ Tripo 的密钥只从环境变量 `TRIPO_API_KEY` 读，不要贴进聊天，也
 | `blender/diaojiao/` | 开场的寄居巷、村子、村民、崖边路、崖脚 | `game/art/` |
 | `blender/ruomohe/` | 濡墨鹤：建模、绑骨、动作、笔锋化 | `game/oil/art/crane/` |
 | `blender/foes/` | 伏闩、负笼、悬帷、缄伞、倾担、滞渡 | `game/oil/art/foes/` |
-| `blender/boss_hidden/` | 隐藏 BOSS「满壳的自己」：照三视图搭的整个人、49 块能拆下来的壳、三块碎壳，见它的 `README.md` | 还没进游戏 |
 | `blender/oil/`、`godot/oil_live/` | 残亭这几屏的油画画面 | `game/oil/art/painted/` |
 | `godot/feel_game/` | 打击手感：量刀刃和敌人身子、合成临时打击声、逐格看画面；敌人分级怎么接也写在这里 | `game/feel/` |
-| `blender/tailor_stage/`、`blender/organ_hall/` | BOSS 战的场地：裁缝的戏台、蜡封的管风琴大殿 | 还没进游戏 |
-| `blender/silk_sanctuary/` | 千线雕像大殿，照用户的图搭的大形；不是 BOSS 场景 | 停在大形，用户说不用细化 |
-| `blender/needle_lake/` | 地底针尖黑湖：倒扎白针、黑湖、两岸旧城那一屏，照图搭、出图、出湖面要的几张贴图 | 还没进游戏 |
-| `underground/`、`godot/underground/` | 地底连着的四间：空壳静海、针尖栈道、蜡根石阶、蜡根桥。直接按游戏里的面数搭，光算到每个点上，能在 Godot 里从头走到尾 | 还没进游戏 |
-| `blender/arena_lite/`、`godot/arena_lite/` | 把做细的 BOSS 场地减面、烘成贴图，变成游戏里跑得动的轻量版；试看工程和着色器 | 还没进游戏 |
 | `tripo/` | Tripo 命令行 | |
 | `blender/protagonist/v4/` | 主角现行模型和骨架（`rig_hero.py` 从模型绑骨、配刀） | `game/hero/` |
-| `blender/boss_moves/` | 五个 BOSS 的专属招式：分镜和会动的样片，只出样图 | 不进游戏 |
 | `blender/anim/` | 主角的动作：走跑闪避、招式、技能、出图、出短片，见它的 `README.md` | `game/hero/`、`game/oil/art/hero/`、`game/acts/`、`game/loco/` |
 | `godot/hero_blade_game/` | 主角招式、技能进游戏的做法和坑；没装的刀痕特效也在这儿 | |
 | `godot/hero_locomotion/` | 走、跑、停、转身、闪避进游戏的做法和坑；在云端截游戏真画面的 `look.py` | |
+| `godot/perf/` | 量哪里会顿、打架时一帧花多久；只放进工程的拷贝里用 | |
 
 濡墨鹤、小怪、油画房间各自的跑法和坑写在它们目录的 `README.md` 里。
+
+### BOSS（都还没进游戏）
+
+招式、演出大多还在等制作人点头，以各目录的 `README.md` 写的为准，别当成定案。成品（模型、贴图、片子）太大，不进仓库，在项目文件里。
+
+| 目录 | 是谁，做到哪 | 成品在项目文件 `art-tools/` 下 |
+| --- | --- | --- |
+| `blender/boss_tailor/` | 裁缝：骨架、招式、打法、整场演出。`game/` 是装进游戏时要加的文件 | `boss-tailor/` |
+| `blender/boss2/` | 垂蜡檐羽：手工模型、骨架、十二招的关键姿势 | `boss2-eave-pendulum/` |
+| `blender/boss_twin/` | 双影：两个人的模型、骨架，两把剑 | `boss-twin/` |
+| `blender/boss_hidden/` | 隐藏 BOSS：整个人、49 块能拆下来的壳、三块碎壳、骨架 | `boss-hidden/` |
+| `blender/boss_window/` | 花窗大盾白骑士：模型、骨架 | `boss-knight/` |
+| `blender/boss_moves/` | 五个 BOSS 的专属招式：分镜和会动的样片 | `boss-moves-storyboard_12-23/` |
+
+### 场景（都还没进游戏）
+
+| 目录 | 哪间，做到哪 | 成品在项目文件 `art-tools/` 下 |
+| --- | --- | --- |
+| `blender/tailor_stage/` | 裁缝的戏台 | `boss-arenas/裁缝/` |
+| `blender/twin_hall/` | 白蜡双拱大殿，打双影 | `boss-arenas/白蜡双拱大殿/` |
+| `blender/keyhole_gate/` | 钥匙孔巨门前厅，用处没定 | `boss-arenas/钥匙孔巨门/` |
+| `blender/organ_hall/` | 蜡封的管风琴大殿，用处没定 | `boss-arenas/管风琴大殿/` |
+| `blender/glass_house/` | 白玻璃温室，用处没定 | `boss-arenas/白玻璃温室/` |
+| `blender/wind_gallery/` | 云上风廊，沿路走三屏 | `boss-arenas/云上风廊/` |
+| `blender/needle_gallery/`、`godot/needle_gallery/` | 巨针线轴长廊，赶路用 | `boss-arenas/巨针线轴长廊/` |
+| `blender/needle_lake/` | 地底针尖黑湖，一屏 | `boss-arenas/地底针尖黑湖/` |
+| `underground/`、`godot/underground/` | 地底连着的四间：空壳静海、针尖栈道、蜡根石阶、蜡根桥 | `boss-arenas/地底四间/` |
+| `blender/ash_sea/` | 灰海裂壳，不是 BOSS 场景，以后放一个野外碰见的人 | `boss-arenas/灰海裂壳/` |
+| `blender/fire_world/`、`godot/fire_world/` | 入火世界四处：球桌间、长路、裂地、白岸 | `入火世界/` |
+| `blender/silk_sanctuary/` | 千线雕像大殿，不是 BOSS 场景，停在大形，不再细化 | `boss-arenas/千线雕像大殿/` |
+| `blender/arena_lite*/`、`godot/arena_lite*/` | 把做细的场地减面、烘成贴图，变成游戏里跑得动的。有四份，挑哪份看 `blender/arena_lite/README.md` | |
+
+以后的新场景从大形起就按游戏跑得动的面数搭（学 `underground/`、`fire_world/`），不再先做几百万面的高模。
 
 ### 开场场景（`blender/diaojiao/`）
 

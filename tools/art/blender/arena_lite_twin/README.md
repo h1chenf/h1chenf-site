@@ -1,5 +1,9 @@
 # 场地轻量版
 
+这一份是**镜头左右滑很远、亮地面要倒影、一间要两套光**的场地用的，做的是白蜡双拱大殿；其余几份见 `../arena_lite/README.md` 开头。
+
+烘完只想换几坨形状，不用整间重烘，见 `patch/说明.txt`。
+
 把做细的 BOSS 场地（几百万个面、几十盏灯，只能慢慢渲）变成游戏里实时跑得动的一份：减面，再把光、花纹、深浅烘进几张贴图。原来的 `.blend` 只读，产出是另外一份。
 
 第一个拿来试的是裁缝的戏台。最低配置按 GTX 1060 6 GB、1080p、60 帧。
@@ -20,8 +24,8 @@
 
 ```bash
 bash tools/art/setup.sh                                            # 每个新环境一次
-bash tools/art/blender/arena_lite/run.sh tailor 输出目录             # 四核上约一小时，几乎都花在烘图
-ARENA_SIZE=2048 bash tools/art/blender/arena_lite/run.sh tailor 输出目录     # 小图试跑，查有没有黑面、漏面
+bash tools/art/blender/arena_lite_twin/run.sh tailor 输出目录             # 四核上约一小时，几乎都花在烘图
+ARENA_SIZE=2048 bash tools/art/blender/arena_lite_twin/run.sh tailor 输出目录     # 小图试跑，查有没有黑面、漏面
 ```
 
 少的 Python 库 `run.sh` 会自己装，另外要有 `gcc`。中间文件在 `~/work/arena_lite/场地名/`，要换地方设 `ARENA_WORK`；只改了一步，就从那一步往后单独跑。烘图和去噪点别同时跑，加起来会超过 15 GB 内存。
@@ -42,11 +46,11 @@ ARENA_SIZE=2048 bash tools/art/blender/arena_lite/run.sh tailor 输出目录    
 | `night.sh`（`mood.py`、`night.py`） | 要两套光的场地才用：换一套灯再烘，只存它是第一套的几倍 | 20 分钟 |
 | `compare.py` | 从主镜头把轻量版和原场景并排，每一件的明暗比都打出来 | 2 分钟 |
 
-`tools/art/godot/arena_lite/` 是试看工程。把 glb 和 `图0.png` 起的几张放进它的 `stage/`，贴图导入设成 VRAM 压缩、高质量（BC7）、带 mipmap，然后：
+`tools/art/godot/arena_lite_twin/` 是试看工程。把 glb 和 `图0.png` 起的几张放进它的 `stage/`，贴图导入设成 VRAM 压缩、高质量（BC7）、带 mipmap，然后：
 
 ```bash
-tools/art/bin/godot --headless --path tools/art/godot/arena_lite --import
-tools/art/bin/godot --path tools/art/godot/arena_lite -- --shot 图.png --fine
+tools/art/bin/godot --headless --path tools/art/godot/arena_lite_twin --import
+tools/art/bin/godot --path tools/art/godot/arena_lite_twin -- --shot 图.png --fine
 ```
 
 放进游戏时用它的 `arena.gd`（`ArenaLite.open(目录, 模型名)`）和 `stage/` 里的着色器。
@@ -81,12 +85,12 @@ tools/art/bin/godot --path tools/art/godot/arena_lite -- --shot 图.png --fine
 白蜡双拱大殿要能一半亮、一半只剩蜡烛。配置里 `moods` 写灯怎么换（哪些灯几倍、天光几倍、自己发光的料子几倍，还有那时候的雾、天窗、光柱是什么颜色），第一套跑完以后：
 
 ```bash
-bash tools/art/blender/arena_lite/night.sh twin_hall 暗 输出目录        # 四核上约二十分钟
+bash tools/art/blender/arena_lite_twin/night.sh twin_hall 暗 输出目录        # 四核上约二十分钟
 ```
 
 - 模型、排图都用原来的，多出来的只有两张 2048 的图。图里存的不是颜色，是“第一套的几倍”：花纹、棱角第一套里都有，剩下的光的明暗用小一半的图就够，压好以后两张一共约 11 MB。
 - 颜色存在点上的（云、冰棱、线）没有贴图，那几个倍数塞在它们用不着的贴图坐标里。
-- 游戏里 `TwinHall.lights()` 换光：收掉多少、分界在哪、哪边暗，或者整间一起暗。分界是一道竖着的面，从镜头穿过两个影子正当中，倒影里的分界自己就对得上。见 `godot/arena_lite/stage/twin_light.gdshaderinc`。
+- 游戏里 `TwinHall.lights()` 换光：收掉多少、分界在哪、哪边暗，或者整间一起暗。分界是一道竖着的面，从镜头穿过两个影子正当中，倒影里的分界自己就对得上。见 `godot/arena_lite_twin/stage/twin_light.gdshaderinc`。
 - 只试一眼不用烘：`mood.py` 出来的 `hires.blend` 直接渲。
 - 烘完嫌黑嫌亮，不用重烘：`moods` 里加一行 `"more": [天光几倍, 烛光几倍]`，重跑 `night.py` 和 `pack.py`，一分钟。只想暗的那边亮一点更省事，`TwinHall.lights()` 的第一个数别给满 1。
 
@@ -95,12 +99,12 @@ bash tools/art/blender/arena_lite/night.sh twin_hall 暗 输出目录        # �
 白蜡双拱大殿（`scenes/twin_hall.json`）是亮大理石地，镜头还要左右滑 9 米，倒影不能烘死。做法：
 
 - 烘光之前先把地面的反光关掉（`twin_hall/package.py 烘`），贴图里只有底色、花纹和影子。
-- 游戏里在地底下另摆一个镜头，位置是主镜头照着地面翻下去的，每帧画一张只有地平线上面那一条的小图。地面的着色器顺着反光的方向去小图上取色：一层清楚、一层竖着拖长，浓淡按视线多斜算。见 `godot/arena_lite/twin_hall.gd` 和 `stage/twin_floor.gdshader`。
+- 游戏里在地底下另摆一个镜头，位置是主镜头照着地面翻下去的，每帧画一张只有地平线上面那一条的小图。地面的着色器顺着反光的方向去小图上取色：一层清楚、一层竖着拖长，浓淡按视线多斜算。见 `godot/arena_lite_twin/twin_hall.gd` 和 `stage/twin_floor.gdshader`。
 - 当中的矮台也是磨光的，用同一套（`stage/twin_dais.gdshader`）。它的反光本来想直接烘，结果台面亮出一大截、台边断成一截一截：贴着面看的地方，Cycles 烘的时候会把视线抬到十来度，算出来的不是镜头看到的反光。
 - 主角和 BOSS 也会映在地上，不用另做。`mirror_scale` 管这张小图多细，写 0 就不画，最省。
 - 脚下的影子也在地面的着色器里现算，用 `shade()` 告诉它人站在哪、多高，最多三个人。
 
-试看：`godot --path tools/art/godot/arena_lite twin.tscn`，左右方向键走。
+试看：`godot --path tools/art/godot/arena_lite_twin twin.tscn`，左右方向键走。
 
 ## 坑
 

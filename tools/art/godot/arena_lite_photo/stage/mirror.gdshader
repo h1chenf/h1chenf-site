@@ -1,4 +1,4 @@
-// 镜子一样的地，两张图是 tools/art/blender/arena_lite/mirror.py 从主镜头的位置渲的。
+// 镜子一样的地，两张图是 tools/art/blender/arena_lite_photo/mirror.py 从主镜头的位置渲的。
 // 地 + 几成 × 倒影：地上的花纹跟着地走，倒影跟着镜头走。
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, ambient_light_disabled;

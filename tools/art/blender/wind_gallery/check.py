@@ -24,8 +24,7 @@ def table(files):
 
 def shape():
     """悬空的碎块、里外朝反的面（用钥匙孔巨门的查法），再数一数各件多少三角面。三样一起跑，约一分钟。"""
-    import importlib.util, multiprocessing as mp, os, pickle, scene, tone
-    q = importlib.util.spec_from_file_location('gate_check', os.path.join(p.HERE, '..', 'keyhole_gate', 'check.py')); g = importlib.util.module_from_spec(q); q.loader.exec_module(g)
+    import multiprocessing as mp, pickle, scene, tone, gate_check as g
     def count():
         T = {}
         for n, a in pickle.load(open(tone.OUT, 'rb')).items(): T[n.split('_')[0]] = T.get(n.split('_')[0], 0) + sum((2 * len(m.arrays()[1]) + len(m.arrays()[2])) * len(a.at or [0]) for m, _ in a.meshes)

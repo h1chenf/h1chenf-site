@@ -5,7 +5,7 @@
   侧：别的都照侧面的镜头烘。侧面用平行的镜头，一路跑过去反光都对得上。
 地面、近处两枚针、左边那只线轴，两个方向都看得清清楚楚，各烘一份，转镜头时换过去。
 
-用法：light.py          四核约两分钟。减面、展开的小工具借 arena_lite 的。中间文件在 WORK/轻/
+用法：light.py          四核约两分钟。减面、展开的小工具在 lite/ 里。中间文件在 WORK/轻/
 """
 import math
 import os
@@ -20,7 +20,7 @@ import plan as p
 import kit as k
 from tone import tris
 
-sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'arena_lite'))
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lite'))
 import lite                                     # noqa: E402
 OUT = f'{k.WORK}/轻'
 SIZE = int(os.environ.get('LIGHT_SIZE', 4096))  # 一张贴图多大；小图试跑设 2048

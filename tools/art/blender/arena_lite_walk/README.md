@@ -1,5 +1,7 @@
 # 场地轻量版
 
+这一份是**镜头跟着人走一条路**的场地用的，做的是云上风廊；其余几份见 `../arena_lite/README.md` 开头。
+
 把做细的 BOSS 场地（几百万个面、几十盏灯，只能慢慢渲）变成游戏里实时跑得动的一份：减面，再把光、花纹、深浅烘进几张贴图。原来的 `.blend` 只读，产出是另外一份。
 
 第一个拿来试的是裁缝的戏台，镜头基本不动；第二个是云上风廊，人沿一条路走三屏，镜头一路跟着转。最低配置按 GTX 1060 6 GB、1080p、60 帧。
@@ -28,8 +30,8 @@
 
 ```bash
 bash tools/art/setup.sh                                            # 每个新环境一次
-bash tools/art/blender/arena_lite/run.sh tailor 输出目录             # 四核上约一小时，几乎都花在烘图
-ARENA_SIZE=2048 bash tools/art/blender/arena_lite/run.sh tailor 输出目录     # 小图试跑，查有没有黑面、漏面
+bash tools/art/blender/arena_lite_walk/run.sh tailor 输出目录             # 四核上约一小时，几乎都花在烘图
+ARENA_SIZE=2048 bash tools/art/blender/arena_lite_walk/run.sh tailor 输出目录     # 小图试跑，查有没有黑面、漏面
 ```
 
 少的 Python 库 `run.sh` 会自己装，另外要有 `gcc`。中间文件在 `~/work/arena_lite/场地名/`，要换地方设 `ARENA_WORK`；只改了一步，就从那一步往后单独跑。烘图和去噪点别同时跑，加起来会超过 15 GB 内存。
@@ -52,10 +54,10 @@ ARENA_SIZE=2048 bash tools/art/blender/arena_lite/run.sh tailor 输出目录    
 | `pack.py` | 打成 glb，旁边写一份同名的 json：雾、天、镜头、路线 | 几秒 |
 | `compare.py` | 从主镜头把轻量版和原场景并排，每一件的明暗比都打出来；后面写个镜头名，就换那个镜头比 | 2 分钟 |
 
-`tools/art/godot/arena_lite/` 是试看工程。把 glb、同名的 json 和 `图0.png` 起的几张（有天的场地还有 `天.png`）放进它的 `stage/`，然后：
+`tools/art/godot/arena_lite_walk/` 是试看工程。把 glb、同名的 json 和 `图0.png` 起的几张（有天的场地还有 `天.png`）放进它的 `stage/`，然后：
 
 ```bash
-cd tools/art/godot/arena_lite
+cd tools/art/godot/arena_lite_walk
 bash ready.sh                                                     # 导入，贴图压成 BC7、带一级级缩小的图；只想快点看就 bash ready.sh 快
 ../../bin/godot --path . -- --shot 图.png --fine                    # 从主镜头出一张
 ../../bin/godot --path . -- --go 38 --shot 图.png --fine            # 人沿路走到第 38 米

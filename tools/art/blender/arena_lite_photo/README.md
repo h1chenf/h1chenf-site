@@ -1,5 +1,7 @@
 # 场地轻量版
 
+这一份是**镜头只左右挪一两米**的场地用的（从镜头位置拍照再贴回去），做的是钥匙孔巨门；其余几份见 `../arena_lite/README.md` 开头。
+
 把做细的 BOSS 场地（几百万个面、几十盏灯，只能慢慢渲）变成游戏里实时跑得动的一份：减面，再把光、花纹、深浅烘进几张贴图。原来的 `.blend` 只读，产出是另外一份。
 
 做过两间：裁缝的戏台、钥匙孔巨门前厅。最低配置按 GTX 1060 6 GB、1080p、60 帧。
@@ -23,8 +25,8 @@
 
 ```bash
 bash tools/art/setup.sh                                            # 每个新环境一次
-bash tools/art/blender/arena_lite/run.sh tailor 输出目录             # 四核上约一小时，几乎都花在上颜色；另一间是 keyhole_gate
-ARENA_SIZE=2048 bash tools/art/blender/arena_lite/run.sh tailor 输出目录     # 小图试跑，查有没有黑面、漏面（烘的那种才省时间）
+bash tools/art/blender/arena_lite_photo/run.sh tailor 输出目录             # 四核上约一小时，几乎都花在上颜色；另一间是 keyhole_gate
+ARENA_SIZE=2048 bash tools/art/blender/arena_lite_photo/run.sh tailor 输出目录     # 小图试跑，查有没有黑面、漏面（烘的那种才省时间）
 ```
 
 少的 Python 库 `run.sh` 会自己装，另外要有 `gcc`。中间文件在 `~/work/arena_lite/场地名/`，要换地方设 `ARENA_WORK`；只改了一步，就从那一步往后单独跑。烘图和去噪点别同时跑，加起来会超过 15 GB 内存。
@@ -56,10 +58,10 @@ ARENA_SIZE=2048 bash tools/art/blender/arena_lite/run.sh tailor 输出目录    
 
 ### 在引擎里看
 
-`tools/art/godot/arena_lite/` 是试看工程。`put.py` 把出的东西拷进它的 `stage/`，贴图、模型的导入设置都写好，再导一遍：
+`tools/art/godot/arena_lite_photo/` 是试看工程。`put.py` 把出的东西拷进它的 `stage/`，贴图、模型的导入设置都写好，再导一遍：
 
 ```bash
-cd tools/art/godot/arena_lite
+cd tools/art/godot/arena_lite_photo
 python3 put.py 输出目录
 ../../bin/godot --path . -- --model 钥匙孔巨门_轻量.glb --dx 1.8 --shot /某处/图.png --fine     # --dx：镜头往右挪几米；要大图把 xvfb 的屏幕开到两倍大
 ```
@@ -80,11 +82,11 @@ python3 in_game.py 跑 /某处/试跑 /某处/帧 "20 0 0 -,330 1 1 -,40 0 0 -" 
 先导出成一个 `stage.pck`，到了电脑上就不用再导入：
 
 ```bash
-cp tools/art/godot/arena_lite/pc/export_presets.cfg tools/art/godot/arena_lite/
-tools/art/bin/godot --headless --path tools/art/godot/arena_lite --export-pack Windows /某处/stage.pck
+cp tools/art/godot/arena_lite_photo/pc/export_presets.cfg tools/art/godot/arena_lite_photo/
+tools/art/bin/godot --headless --path tools/art/godot/arena_lite_photo --export-pack Windows /某处/stage.pck
 ```
 
-然后把它和 `godot/arena_lite/pc/` 里这两个文件一起放进用户电脑 `烛城\交接\` 下的一个新文件夹：
+然后把它和 `godot/arena_lite_photo/pc/` 里这两个文件一起放进用户电脑 `烛城\交接\` 下的一个新文件夹：
 
 - `量帧.ps1`：在看不见的桌面里跑两遍，不弹窗口，结果写进旁边的 `量出来的数\`。加 `-名 集显 -第几块 1 -遍 1` 就换成集成显卡量。
 - `看帧数.bat`：给用户自己双击的，开一个窗口随便看。

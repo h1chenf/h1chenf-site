@@ -47,7 +47,7 @@ bash light.sh                                                                # �
 | `light_pack.py` | 第三步：打成 glb |
 | `compare.py` | 轻量版和做细版同一个镜头对着减，圈出差得最多的几处 |
 
-搭的时候借了 `tailor_stage`、`organ_hall`、`keyhole_gate` 的工具箱，减面、去噪点借了 `arena_lite` 的。
+搭的时候借了 `tailor_stage`、`organ_hall`、`keyhole_gate` 的工具箱，减面、去噪点用 `lite/` 里那几个，是 `arena_lite/` 早先的一份（那边后来换了接口，这里没跟着换）。
 
 ## 放进 Godot
 

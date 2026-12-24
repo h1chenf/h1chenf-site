@@ -19,7 +19,7 @@ $P check.py 图.png                # 和概念图一块块比明暗（概念图�
 $P scene.py 存 云上风廊.blend       # 存成 .blend，五个镜头都在里头
 ```
 
-中间文件在 `/home/user/work/wind/`。蜡、深浅、栏杆这些工具借的是 `tailor_stage/`、`organ_hall/`、`keyhole_gate/` 里的，没改它们。
+中间文件在 `/home/user/work/wind/`。蜡、深浅、栏杆这些工具借的是 `tailor_stage/`、`organ_hall/`、`keyhole_gate/` 里的，没改它们；`gate_check.py` 是巨门早先那份 `check.py`，巨门那边后来改成了只认它自己的尺寸。
 
 | 文件 | 管什么 |
 | --- | --- |
@@ -40,8 +40,8 @@ $P scene.py 存 云上风廊.blend       # 存成 .blend，五个镜头都在里
 
 ```bash
 $P scene.py 存 /home/user/work/wind/烘.blend 无雾
-$P follow.py 存 ../arena_lite/scenes/wind_path.json       # 改了路或者镜头才要跑
-bash ../arena_lite/run.sh wind 输出目录
+$P follow.py 存 ../arena_lite_walk/scenes/wind_path.json       # 改了路或者镜头才要跑
+bash ../arena_lite_walk/run.sh wind 输出目录
 $P sky.py 图 输出目录/天.png
 ```
 

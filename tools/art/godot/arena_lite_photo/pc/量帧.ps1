@@ -9,9 +9,10 @@ param(
     [string]$名 = "独显",
     [int]$第几块 = -1,
     [int]$遍 = 2,
-    [string]$Godot = "C:\Users\h1chenf\DesktopStaging\尚硅谷\clau\Godot_v4.7.2-stable_win64.exe"
+    [string]$Godot = $env:GODOT
 )
 $ErrorActionPreference = "Stop"
+if (-not $Godot) { throw "没找到 Godot：加 -Godot 写上 Godot 4.7.2 的 exe 在哪，或者设环境变量 GODOT" }
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 $这 = $PSScriptRoot
 $藏 = Join-Path (Split-Path $这 -Parent) "工具\隐藏桌面运行.ps1"

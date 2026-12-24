@@ -1,6 +1,6 @@
 """打包成 .blend。
 用法：package.py 存 路径.blend      整场，材质、灯、雾、镜头都在，打开就能看
-      package.py 烘 路径.blend      给 arena_lite 烘光用的：地面只留底色和花纹，不带反光（倒影在游戏里由另一个镜头现画）；镜像的、重复的件各自落成一份
+      package.py 烘 路径.blend      给 arena_lite_twin 烘光用的：地面只留底色和花纹，不带反光（倒影在游戏里由另一个镜头现画）；镜像的、重复的件各自落成一份
       package.py 人 路径.glb        比大小的主角，给 Godot 试看用"""
 import pickle, sys
 import bpy, numpy as np

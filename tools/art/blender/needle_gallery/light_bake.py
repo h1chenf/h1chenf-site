@@ -279,7 +279,7 @@ def floor_side(samples):
 
 # ---------- 去噪点，存图 ----------
 class Box:
-    """给 arena_lite 的 tex.py、smooth.py 看的那几样。"""
+    """给 lite/ 里的 tex.py、smooth.py 看的那几样。"""
 
     def __init__(self, samples):
         self.conf = dict(size=SIZE, samples=[samples])
