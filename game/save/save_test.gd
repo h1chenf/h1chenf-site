@@ -1,6 +1,6 @@
 extends Node
 ## 存档、油灯、复生、壳阶段的自检（12-24，不开窗口）：godot --headless --path . -- --savetest
-## 存档写到 user://savetest（跑完删掉），不碰人玩的那三个档。每条打印 [savetest]，全过退出码 0。
+## 存档写到 user://savetest_进程号（跑完删掉），不碰人玩的那三个档。每条打印 [savetest]，全过退出码 0。
 ## 只跑几份：--savetest 存档,复生（名字见 _run），不写就全跑。
 
 const Save = preload("res://save/save_system.gd")
@@ -83,7 +83,7 @@ func _put(i: int, s: String, tail: String = "") -> void:
 
 func _run() -> void:
 	p = main.player
-	Save.dir = "user://savetest"
+	Save.dir = "user://savetest_%d" % OS.get_process_id()      # 带进程号：同时跑两份也不打架
 	for i: int in range(Save.SLOTS):
 		Save.erase(i)
 	Save.off = false
