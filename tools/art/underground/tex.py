@@ -48,6 +48,9 @@ def marble():
 def husk():
     """空壳：象牙白，细细的生长纹，一点旧渍。一铺 1.7 米。"""
     a = wave(111, 2.4, 2, 60, (1, 1.6)); b = wave(112, 1.4, 40, 500); c, *_ = cells(113, 6, 2.4); line = .55 * edge(c, .022) ** 2 * ss(.4, 1.4, wave(114, 2, 2, 20)); h = .0030 * a + .0006 * b - .0012 * line; tone = .56 + .07 * a + .035 * b - .10 * np.clip(wave(115, 2.6, 1, 14) - .7, 0, 2); return pack(h, 1.7, tone, line)
+def strand():
+    """空壳面上顺着拱板走的细丝，一铺横 1.6 米（顺着拱）、竖 .75 米。"""
+    a = wave(201, 2.2, 2, 50, (9, 1)); b = wave(202, 1.7, 8, 160, (12, 1)); c = wave(203, 1.3, 40, 480, (14, 1)); q = wave(204, 2.4, 1, 14, (2.5, 1)); line = np.clip(1 - np.abs(wave(205, 2.0, 3, 60, (10, 1))) / .05, 0, 1) * ss(-.2, 1.0, wave(206, 2, 1, 16)); return pack(.0040 * a + .0020 * b + .0006 * c - .0014 * line, 1.1, .52 + .10 * a + .065 * b + .035 * c + .05 * q, .35 * line)
 def net():
     """水面上连成网的白沫：大小不一的碎块的边，粗细不匀，有的地方断开。一铺 5 米。"""
     a, *_ = cells(121, 5, .28); b, *_ = cells(122, 11, .30); t = wave(123, 2.6, 1, 14); e = edge(a, .060) ** 1.2 * ss(-1.5, .3, t) + .75 * edge(b, .060) ** 1.4 * ss(.2, 1.2, wave(124, 2.6, 1, 14)); return np.clip(e * (.78 + .22 * wave(125, 1.8, 6, 120)), 0, 1)
@@ -67,6 +70,6 @@ def mist(): h = wave(91, 2.7, 1, 90) + .25 * wave(92, 2.0, 6, 200); return np.cl
 
 if __name__ == '__main__':
     out = sys.argv[1]; os.makedirs(out, exist_ok=True); t = time.time()
-    for n, f in dict(岩=rock, 砌石=masonry, 蜡=wax, 针=marble, 壳=husk, 沫网=net, 根=root, 蜡皱=wrinkle, 水=water, 雾=mist).items():
+    for n, f in dict(岩=rock, 砌石=masonry, 蜡=wax, 针=marble, 壳=husk, 壳丝=strand, 沫网=net, 根=root, 蜡皱=wrinkle, 水=water, 雾=mist).items():
         if len(sys.argv) > 2 and n not in sys.argv[2].split(','): continue
         a = (f() * 255 + .5).astype(np.uint8); Image.fromarray(a).save(f'{out}/纹_{n}.png'); print(n, a.shape, round(time.time() - t, 1), 's')

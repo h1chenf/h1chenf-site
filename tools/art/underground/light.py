@@ -83,15 +83,15 @@ def thick(O, D, far, wax, sign, hits=6):
         d = D[live].astype(np.float32); h = wax.run((O[live] + D[live] * at[live, None]).astype(np.float32), d, output=1); t = np.where(h['primID'] >= 0, h['tfar'], 1e9) + at[live]; end = np.minimum(t, far[live]); out[live] += np.where(deep[live] > 0, end - last[live], 0); deep[live] = np.maximum(deep[live] + np.where((h['Ng'] * d).sum(1) * sign > 0, -1, 1), 0); last[live] = end; at[live] = end + .003; live = live[t < far[live]]
     return out
 def _shine(j):
-    P, N, S, K, lift, through = (_S[x] for x in ('P', 'N', 'scene', 'rays', 'lift', 'through')); at, col, size, reach = _S['lamps'][j][:4]; d = at - P; r2 = (d * d).sum(1); s = np.nonzero(r2 < reach * reach)[0]
+    P, N, S, K, lift, through, front = (_S[x] for x in ('P', 'N', 'scene', 'rays', 'lift', 'through', 'front')); at, col, size, reach = _S['lamps'][j][:4]; d = at - P; r2 = (d * d).sum(1); s = np.nonzero(r2 < reach * reach)[0]
     if not len(s): return j, None
     r = np.sqrt(r2[s]); u = d[s] / np.maximum(r, 1e-6)[:, None]; c = (N[s] * u).sum(1); fall = (1 - (r / reach) ** 4) ** 2 / (r2[s] + size * size * 2); g = np.random.default_rng(j); f = c > 0; a = s[f]; v = np.zeros(len(a)); O = (P[a] + N[a] * lift).astype(np.float32)
     for q in np.vstack([np.zeros(3), unit(g.normal(0, 1, (K - 1, 3)))]) * size: t = at + q - O; m = np.linalg.norm(t, axis=1); v += S.run(O, (t / m[:, None]).astype(np.float32), dists=(m - .02).astype(np.float32), query='OCCLUDED') < 0
-    e = np.zeros(len(s)); e[f] = c[f] * fall[f] * v / K; return j, (s.astype(np.int32), e.astype(np.float32), None if through is None else through(j, s, u, r, c, fall).astype(np.float32), u.astype(np.float32))
-def shine(P, N, lamps, S, rays=9, lift=.02, through=None, log=True):
-    """一盏一盏照。lamps：[(位置, 颜色×强度, 多大, 照多远, …)]，灯越大影子边越虚；rays：每盏往几处打光线看影子；through(第几盏, 哪些点, 往灯的方向, 多远, 夹角, 按距离剩几成) → 从背后透过来几成。
+    e = np.zeros(len(s)); e[f] = c[f] * fall[f] * v / K; e = e if front is None else front(j, s, u, r, c, e); return j, (s.astype(np.int32), e.astype(np.float32), None if through is None else through(j, s, u, r, c, fall).astype(np.float32), u.astype(np.float32))
+def shine(P, N, lamps, S, rays=9, lift=.02, through=None, log=True, front=None):
+    """一盏一盏照。lamps：[(位置, 颜色×强度, 多大, 照多远, …)]，灯越大影子边越虚；rays：每盏往几处打光线看影子；through(第几盏, 哪些点, 往灯的方向, 多远, 夹角, 按距离剩几成) → 从背后透过来几成；front(第几盏, 哪些点, 往灯的方向, 多远, 夹角, 正面照到多少) → 改过的正面照到多少。
     返回 (照到的光, 透过来的光, 光从哪边来 × 多亮)。"""
-    t = time.time(); _S.update(P=P, N=N, scene=S, rays=rays, lift=lift, through=through, lamps=[(np.asarray(q[0], float), np.asarray(q[1], float), *q[2:]) for q in lamps]); E, X, M = (np.zeros((len(P), 3), np.float32) for _ in range(3))
+    t = time.time(); _S.update(P=P, N=N, scene=S, rays=rays, lift=lift, through=through, front=front, lamps=[(np.asarray(q[0], float), np.asarray(q[1], float), *q[2:]) for q in lamps]); E, X, M = (np.zeros((len(P), 3), np.float32) for _ in range(3))
     with mp.get_context('fork').Pool(4) as pool:
         for j, z in pool.imap_unordered(_shine, range(len(lamps)), 2):
             if z is None: continue
@@ -110,6 +110,11 @@ def tight(P, N, S, far=.30, n=72):
     return sum(x[0] for x in r) / np.maximum(sum(x[1] for x in r), 1e-6)
 def _seen(j):
     P, N, S = (_S[x] for x in ('P', 'N', 'scene')); e, d, wide = _S['eyes'][j]; v = P - e; r = np.linalg.norm(v, axis=1); u = v / r[:, None]; s = np.nonzero((u @ d > wide) & ((u * N).sum(1) < .15))[0]; h = S.run(np.broadcast_to(e.astype(np.float32), (len(s), 3)).copy(), u[s].astype(np.float32), dists=(r[s] - .06).astype(np.float32), query='OCCLUDED'); return s[h < 0].astype(np.int32)
+def grow(V, F, a, rings=2):
+    """看得见的点往外多带几圈面：一大块面三个角都挡在别的东西后头、当中却露出来的，别漏掉。转角两边各有一份的点当成同一个。"""
+    q = np.round((V - V.min(0)) * 1000).astype(np.int64); i = np.unique((q[:, 0] << 42) + (q[:, 1] << 21) + q[:, 2], return_inverse=True)[1]; b = np.zeros(i.max() + 1, bool); b[i[a]] = True; T = i[F]
+    for _ in range(rings): b[T[b[T].any(1)]] = True
+    return b[i]
 def seen(P, N, S, eyes):
     """走一路过来哪些点看得见。eyes：[(眼睛在哪, 朝哪看, 夹角的余弦)]。一直看不见的面不用给显卡。"""
     _S.update(P=P, N=N, scene=S, eyes=eyes); a = np.zeros(len(P), bool)

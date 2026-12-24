@@ -12,6 +12,7 @@ uniform float mottle = 0.9; // 透出来的光被细纹打花几成
 uniform vec3 warm = vec3(1.0, 0.86, 0.62); // 点上“暖”的地方往这个颜色偏
 uniform float tile = 3.2; // 细纹一铺几米
 uniform float wide = 13.0; // 大块的深浅一铺几米
+uniform vec4 fibre = vec4(0.0, 1.0, 0.0, 1.0); // 细纹顺着哪个方向拉长、拉长几倍：石壁上一道道竖着的筋
 uniform float bump = 1.0;
 uniform float bump_wide = 0.8;
 uniform float shine = 0.35; // 湿光多亮
@@ -33,6 +34,7 @@ uniform float coat_fib = 0.0; // 那一条被横着的皱、顺着的丝打断�
 uniform float coat_blur = 0.0; // 算高光的时候细纹取糊几档，0 是不糊
 uniform float coat_crisp = 0.0; // 那一条的边有多利：0 是化开的，1 像窗户映在湿蜡上，断成一小块一小块
 uniform vec3 coat_col = vec3(0.96, 0.97, 0.98);
+uniform float coat_halo = 0.10; // 亮线两边化开的那一层有多亮
 uniform float limb = 0.0; // 斜着看过去的边暗下去几成：蜡是半透的，边上薄
 uniform float range = 6.0;
 uniform float gain = 1.0;
@@ -81,10 +83,11 @@ void fragment() {
 	vec3 n = normalize(facing);
 	vec3 v = normalize(eye - world);
 	vec2 a, b;
-	vec3 s = dress(tex, world, n, tile, 0.0, a) * bump;
-	vec3 big = dress(tex, world, n, wide, 0.37, b) * bump_wide;
+	vec3 at = world - fibre.xyz * (dot(world, fibre.xyz) * (1.0 - 1.0 / fibre.w));
+	vec3 s = dress(tex, at, n, tile, 0.0, a) * bump;
+	vec3 big = dress(tex, at, n, wide, 0.37, b) * bump_wide;
 	s += big;
-	vec3 slow = coat_blur > 0.0 ? roll(tex, world, n, wide, 0.37, coat_blur + 1.5) * bump_wide : big; // 高光跟着走的大起伏
+	vec3 slow = coat_blur > 0.0 ? roll(tex, at, n, wide, 0.37, coat_blur + 1.5) * bump_wide : big; // 高光跟着走的大起伏
 	vec3 fib = vec3(0.0);
 	if (grain > 0.0) {
 		vec3 px = dFdx(world), py = dFdy(world);
@@ -142,7 +145,7 @@ void fragment() {
 		c += light * sheen.w * hush * (pow(q, gloss) + 0.10 * pow(q, gloss * 0.14)) * (0.35 + 0.65 * lit.a) * (0.5 + sort.r);
 	}
 	if (coat > 0.0) { // 左上和头顶各有一长条光照着：圆的东西上各映出一道细亮线，跟着棱走
-		vec3 cf = slow * 0.55 + fib * coat_fib; // 只跟着大的起伏走，细纹不管，不然像刮花的铁皮
+		vec3 cf = slow * (0.55 + 1.2 * sort.g) + fib * coat_fib * (1.0 + 2.0 * sort.g); // 只跟着大的起伏走，细纹不管，不然像刮花的铁皮；火沟里的蜡化得最厉害，亮线扭得更碎
 		vec3 q = normalize(n + cf - n * dot(cf, n));
 		vec3 qx = dFdx(q), qy = dFdy(q);
 		float w = sqrt(coat_thin * coat_thin + 0.5 * min(dot(qx, qx) + dot(qy, qy), 1.0));
@@ -157,7 +160,7 @@ void fragment() {
 		}
 		float halo = exp(-o.x * o.x) * top + exp(-o.y * o.y); // 亮线两边化开的一层
 		float patchy = smoothstep(0.50, 0.66, b.x + 0.22 * (a.x - 0.5));
-		c += coat_col * coat * (line * (coat_thin / w) * patchy + 0.10 * halo) * (0.08 * lit.a + dot(lit.rgb, vec3(0.3, 0.5, 0.2)) * gain) * smoothstep(0.05, 0.4, lit.a);
+		c += coat_col * coat * (line * (coat_thin / w) * patchy + coat_halo * halo) * (0.08 * lit.a + dot(lit.rgb, vec3(0.3, 0.5, 0.2)) * gain) * smoothstep(0.05, 0.4, lit.a);
 	}
 	if (env > 0.0) { // 湿石头像一面面碎镜子：朝着亮雾的那几面闪一下
 		vec3 g = s * 0.35 + big * 0.65; // 大一点的面才照得出东西，细纹只留三成，不然碎成一片白点

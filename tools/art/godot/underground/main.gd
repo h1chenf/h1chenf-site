@@ -244,6 +244,7 @@ func _long() -> float:
 
 ## 湖上那层薄雾跟着路变：0 是开头那张图，1 是跟着人走
 func _mood(k: float) -> void:
+	stage.walk = k
 	var a: Dictionary = stage.info.get("fog", {})
 	var b: Dictionary = stage.info.get("fog_walk", {})
 	for key: String in b:

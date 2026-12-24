@@ -51,11 +51,11 @@ def wander(P, amp, seed, long=1.2):
 
 
 # ---------- 顺着石头往下爬 ----------
-def crawl(m, skin, th, z0, z1, r, seed, g, n=7, step=.13, sway=.5, split=0, tip=True, out=0.0, spread=.9, tone=1.0, calm=None, sprout=0.0):
-    """从 (方位 th, 高 z0) 顺着 skin(方位, 高)→点 往下爬到 z1；半径 r；split：半路分几回叉。sway：左右晃多少；calm：高过这里就几乎直着下，往下才散开；sprout：开头几成是从石缝里慢慢粗起来的（看得见头的时候用）。"""
-    c = np.linspace(z0, z1, 90); q = 1.0 if calm is None else .18 + .82 * ss(calm + .9, calm - 1.8, c); a = th + q * sway * (noise1(c * .55 + seed * 1.3, seed) - noise1(np.array([z0 * .55 + seed * 1.3]), seed)) + q * sway * .22 * (noise1(c * 1.7 + seed, seed + 5) - noise1(np.array([z0 * 1.7 + seed]), seed + 5)); Q = skin(a, c); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))]; e = np.linspace(0, s[-1], max(6, int(s[-1] / step))); C, T = np.interp(e, s, c), np.interp(e, s, a); u = e / max(s[-1], 1e-6); q = r * (1 - .35 * u) * (np.clip((1 - u) / .22, .06, 1) ** .7 if tip else 1.0) * (np.clip(u / sprout, .15, 1) if sprout else 1.0); X = skin(T, C); d = 2e-2; N = unit(np.cross(skin(T + d, C) - X, skin(T, C + d) - X))
+def crawl(m, skin, th, z0, z1, r, seed, g, n=7, step=.13, sway=.5, split=0, tip=True, out=0.0, spread=.9, tone=1.0, calm=None, sprout=0.0, way=None):
+    """从 (方位 th, 高 z0) 顺着 skin(方位, 高)→点 往下爬到 z1；半径 r；split：半路分几回叉。sway：左右晃多少；calm：高过这里就几乎直着下，往下才散开；sprout：开头几成是从石缝里慢慢粗起来的（看得见头的时候用）；out：开头往外抬多少米，也可以是 高 → 抬多少；way：高 → 方位，照着它走，不自己晃。"""
+    c = np.linspace(z0, z1, 90); q = 1.0 if calm is None else .18 + .82 * ss(calm + .9, calm - 1.8, c); a = way(c) if way else th + q * sway * (noise1(c * .55 + seed * 1.3, seed) - noise1(np.array([z0 * .55 + seed * 1.3]), seed)) + q * sway * .22 * (noise1(c * 1.7 + seed, seed + 5) - noise1(np.array([z0 * 1.7 + seed]), seed + 5)); Q = skin(a, c); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))]; e = np.linspace(0, s[-1], max(6, int(s[-1] / step))); C, T = np.interp(e, s, c), np.interp(e, s, a); u = e / max(s[-1], 1e-6); q = r * (1 - .35 * u) * (np.clip((1 - u) / .22, .06, 1) ** .7 if tip else 1.0) * (np.clip(u / sprout, .15, 1) if sprout else 1.0); X = skin(T, C); d = 2e-2; N = unit(np.cross(skin(T + d, C) - X, skin(T, C + d) - X))
     for _ in range(5): N = unit(np.vstack([N[:1], (N[:-2] + 2 * N[1:-1] + N[2:]) / 4, N[-1:]]))          # 石头棱上朝向一跳一跳的，抹平了再往外抬，不然根会左右打折
-    P = X + N * (q * .55 + out * (1 - u) ** .5)[:, None]
+    P = X + N * (q * .55 + (out(C) if callable(out) else out * (1 - u) ** .5))[:, None]
     for _ in range(2): P[1:-1] = (P[:-2] + 2 * P[1:-1] + P[2:]) / 4          # 石头面上一跳一跳的棱，根不跟着折
     up = np.maximum(q * .40 + .022 - ((P - X) * N).sum(1), 0)          # 也别陷进石头里，断成一截截：两点当中要是有棱，两头一起抬高
     for w in (.25, .5, .75): Y = skin(T[:-1] * (1 - w) + T[1:] * w, C[:-1] * (1 - w) + C[1:] * w); M_ = unit(N[:-1] * (1 - w) + N[1:] * w); h = np.minimum(np.maximum(q[1:] * .40 + .022 - ((P[:-1] * (1 - w) + P[1:] * w - Y) * M_).sum(1), 0), .25); up[:-1] = np.maximum(up[:-1], h); up[1:] = np.maximum(up[1:], h)
@@ -63,6 +63,12 @@ def crawl(m, skin, th, z0, z1, r, seed, g, n=7, step=.13, sway=.5, split=0, tip=
     P = P + N * up[:, None]
     put(m, P, q, seed, n, tone * g.uniform(.86, 1.08), lump=.10)
     for i in range(split): b = g.uniform(.25, .75); j = int(b * (len(C) - 1)); crawl(m, skin, T[j], C[j], C[j] - (C[j] - z1) * g.uniform(.55, 1.15), q[j] * g.uniform(.5, .75), seed * 7 + i + 1, g, max(5, n - 1), step, sway * spread * 1.6, max(0, split - 2), True, 0.0, spread, tone, calm)
+
+def combed(m, skin, lane, count, z0, z1, r, seed, g, n=7, step=.16, weave=.9, over=.8, lift=0.0, split=1, spread=.5, tone=1.0, calm=None, vary=.22, sway=.25):
+    """梳顺了的一大把：一根挨一根并着往下淌，要拐一起拐，偶尔搭到邻着的身上；越往下隔得越开，半路再分叉补上。lane(排在第几成 0..1, 多高) → 走到哪（skin 的头一个坐标）；z0()、z1()：这一根从多高到多高；weave：和邻着的互相穿插几个身位；over：一上一下错开几个半径；lift：开头那截往外支棱多少米，收成一个尖。"""
+    for i in range(count):
+        u = (i + .5 + g.uniform(-.3, .3)) / count; top, low, h = z0(), z1(), lift * g.uniform(.3, 1.2); way = lambda c: lane(u + weave / count * (noise1(c / 1.3 + 7.3 * i, seed + i) + .5 * noise1(c / .5 + 3.1 * i, seed + 900 + i)), c); up = lambda c: over * r * (1 + noise1(c / 1.1 + 5.7 * i, seed + 400 + i)) + h * ss(.9, 0, top - c) ** 1.6
+        crawl(m, skin, None, top, low, r * float(np.clip(np.exp(g.normal(0, vary)), .5, 1.8)), seed + i, g, n, step, sway, split if split >= 1 else int(g.random() < split), True, up, spread, tone, calm, min(.5 / max(top - low, 1e-3), .5) if lift else 0.0, way)
 
 
 # ---------- 几股拧在一起 ----------
@@ -184,11 +190,12 @@ def _skin(P, R, seed, X, lump=.09, flute=.06, twist=0.0, ring=0.0, flat=None):
     T, E, U = frames(P); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; w = max(R.max(), .012); i = cKDTree(P).query(X)[1]; h = np.gradient(s)[i] * .5; t = np.clip(((X - P[i]) * T[i]).sum(1), -h, h); q = X - P[i] - T[i] * t[:, None]; m = 1.0
     if flat is not None: f = flat[i]; q = q / f[:, [0, 0, 1]]; m = f.min(1)
     e = s[i] + t; a = np.arctan2((q * U[i]).sum(1), (q * E[i]).sum(1)) - twist * e; c, d = np.cos(a), np.sin(a); f = fbm(np.stack([c * 1.7, d * 1.7, e / (w * 9)], -1) + seed * 3.7, seed, 3) if flute else 0; g = fbm(np.stack([e / (w * 5), c * .5, 0 * e + seed], -1), seed + 1, 2); r = np.interp(e, s, R) * (1 + lump * g + flute * f + (ring * (.65 * noise1(e / .105 + seed + .8 * d, seed) + .5 * noise1(e / .24 + .6 * c, seed + 3)) if ring else 0)); return (np.linalg.norm(q, axis=1) - r) * m, e, a
-def fuse(tubes, lo, hi, cell=.036, soft=.10, legs=(), blobs=(), tris=None, eye=None, cuts=(), hot=None):
+def fuse(tubes, lo=None, hi=None, cell=.036, soft=.10, legs=(), blobs=(), tris=None, eye=None, cuts=(), hot=None):
     """一把粗根在格子里化到一起再蒙一层面：挨着的地方圆圆地连过去，像淌在一块冻住的蜡，不是一根根硬插进去的管子；埋在里头的面也没有了。
     tubes：[dict(P 中心线, R 半径, seed, k 化开几米, 和 tube 一样的 lump…)]；legs：[[(x, y, z, 半径)…]] 垂下来的一股股；blobs：[(x, y, z, 半长, 半宽, 厚, 转多少)] 摊在地上的；tris：减到多少个三角；
     cuts：从 eye 看出去的一条条缝 [(方向, 半宽几弧度, 多亮)…]，沿着它在蜡面上开一道沟，沟在哪记进 hot [(点, 半径, 多亮)]，配光的时候让沟里有火。返回 (点, 三角, 深浅和纹路)。"""
     from scipy.ndimage import gaussian_filter, map_coordinates
+    if lo is None: a = np.vstack([np.vstack([q['P'] - q['R'][:, None], q['P'] + q['R'][:, None]]) for q in tubes]); lo, hi = a.min(0) - 3 * cell, a.max(0) + 3 * cell
     lo = np.asarray(lo, float); n = np.ceil((np.asarray(hi, float) - lo) / cell).astype(int); D = np.full(n, 9.0, np.float32); who = np.full(n, -1, np.int16); B = 8; nb = -(-n // B); mid = np.stack(np.meshgrid(*[(np.arange(m) + .5) * B * cell for m in nb], indexing='ij'), -1).reshape(-1, 3) + lo; box = np.stack(np.meshgrid(*[np.arange(B)] * 3, indexing='ij'), -1).reshape(-1, 3); fit = []
     from scipy.spatial import cKDTree
     for j, q in enumerate(tubes):          # 只算离这根近的那些小块

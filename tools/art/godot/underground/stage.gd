@@ -118,10 +118,12 @@ func air(f: Dictionary) -> void:
 			m.set_shader_parameter(k if k in ["pool", "pool_col", "dim"] else "fog_" + k, _value("", f[k]))
 
 
-## 灯边上的雾：每帧挑离镜头近的十六盏告诉每样材质。快排到末尾的先淡下去，换灯的时候才不会一跳
+## 灯边上的雾：每帧挑离镜头近的十六盏告诉每样材质。快排到末尾的先淡下去，换灯的时候才不会一跳。haze_walk 那几处只在人走起来的时候有
+var walk := 0.0            ## 0 是开头那张图，1 是跟着人走
 func glow(eye: Vector3, ahead: Vector3) -> void:
 	var pick := []
-	for q: Array in info.get("haze", []):
+	var extra: Array = info.get("haze_walk", []) if walk > 0.0 else []
+	for q: Array in info.get("haze", []) + extra:
 		var d := Vector3(q[0], q[1], q[2]) - eye
 		var near := absf(q[3]) * smoothstep(-9.0, -2.0, d.dot(ahead)) / (1.0 + d.length_squared() * 0.004)
 		if near > 0.0:
