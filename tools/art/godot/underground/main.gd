@@ -1,0 +1,434 @@
+extends Node3D
+## 装上一间看一眼、走一遍、量一量。没有显卡也能跑，慢一点：
+##   godot --path .                                            四间连着走：左右方向键走，走到头进下一间，针尖的平台上按 ↓ 进拱门；按住 Shift 慢走，Esc 关
+##   godot --path . -- --room 针尖栈道                         从这一间开始，也可以写 1 到 4
+##   … --shot 图.png [--cam 图] [--go 38.5] [--eye x,y,z,看x,看y,看z,焦距÷宽] [--fine]      出一张图
+##   … --film 目录 [--from 0 --to 100 --fps 15 --pace 4.4 --open 2.5]      从头走一遍，一帧帧存下来；open：开头那个镜头停几秒
+##   … --frames 60                                             量每帧多少毫秒
+##   … --bright 4                                              整个提亮四倍，查暗处有没有穿帮；--cut 0 或 1：挡路的崖不剖、全剖
+
+const PACE := 4.4            ## 跑起来每秒几米
+const GLIDE := 3.0            ## 从开头的镜头滑到人身后用几秒
+enum { RUN, WALK, STAND }
+
+## 四间顺着路排；走到头接哪一间、从第几米开始。door：拱门在人的左手边、靠镜头这一侧，站在第几米到第几米之间按 ↓ 进哪一间
+const ROOMS := ["空壳静海", "针尖栈道", "蜡根石阶", "蜡根桥"]
+const LINKS := {
+	"空壳静海": {"right": ["针尖栈道", 0.0]},
+	"针尖栈道": {"left": ["空壳静海", 999.0], "door": ["蜡根石阶", 0.0, 45.5, 53.0]},
+	"蜡根石阶": {"left": ["针尖栈道", 48.5], "right": ["蜡根桥", 0.0]},
+	"蜡根桥": {"left": ["蜡根石阶", 999.0]},
+}
+
+const Stage := preload("res://stage.gd")
+
+static var next := []            ## 从隔壁走过来的：哪一间、第几米、脸朝哪边
+
+var stage: Stage
+var room := ""
+var cam: Camera3D
+var world: Environment
+var hero: MeshInstance3D
+var shade: MeshInstance3D
+var way: Dictionary = {}
+var foot: Array = []
+var eye: Array = []
+var look: Array = []
+var went := 0.0
+var lens := 0.52
+var aspect := 768.0 / 1344.0
+var opening := 0.0            ## 开场还剩几秒
+var behind := 0.0            ## 开场：人离起点还差几米
+var gait := RUN            ## 人在跑、在走、还是站着
+var clock := 0.0
+var veil: ColorRect            ## 换房间时盖上的黑
+var tip: Label            ## 拱门跟前的提示
+var leaving := false
+
+
+func _args() -> PackedStringArray:
+	return OS.get_cmdline_user_args()
+
+
+func _has(key: String) -> bool:
+	return _args().has(key)
+
+
+func _arg(key: String, other := "") -> String:
+	var i := _args().find(key)
+	return _args()[i + 1] if i >= 0 and i + 1 < _args().size() else other
+
+
+func _ready() -> void:
+	var began := Time.get_ticks_msec()
+	stage = Stage.new()
+	add_child(stage)
+	room = next[0] if next else _arg("--room", _first())
+	room = ROOMS[int(room) - 1] if room.is_valid_int() else room
+	stage.open("res://stage", room)
+	cam = Camera3D.new()
+	add_child(cam)
+	cam.near = 0.25
+	cam.far = 600.0
+	cam.projection = Camera3D.PROJECTION_FRUSTUM
+	cam.keep_aspect = Camera3D.KEEP_WIDTH
+	var w := WorldEnvironment.new()
+	w.environment = Environment.new()
+	w.environment.background_mode = Environment.BG_COLOR
+	var v: Array = stage.info.get("void", [0, 0, 0])
+	w.environment.background_color = Color(v[0], v[1], v[2]).linear_to_srgb()
+	w.environment.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	world = w.environment
+	add_child(w)
+	if stage.info.has("way"):
+		way = stage.info["way"]
+		foot = way["foot"].map(_v)
+		eye = way["eye"].map(_v)
+		look = way["look"].map(_v)
+		_hero()
+	if _arg("--bright"):
+		stage.set_all("dim", float(_arg("--bright")))
+	if _has("--fine"):
+		get_window().size *= 2
+		get_window().content_scale_size = get_window().size
+	if _free() or _has("--msaa"):
+		get_viewport().msaa_3d = Viewport.MSAA_4X
+	if _free():
+		if get_window().mode != Window.MODE_FULLSCREEN:
+			get_window().mode = Window.MODE_FULLSCREEN
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
+		_cover()
+		if not next:
+			_hint("← →  走        Shift  慢走        Esc  关")
+			opening = 2.5 + GLIDE
+			behind = 99.0
+	if _arg("--eye"):
+		var e := _arg("--eye").split_floats(",")
+		_stand(Vector3(e[0], e[1], e[2]), (Vector3(e[3], e[4], e[5]) - Vector3(e[0], e[1], e[2])).normalized(), Vector3.UP, e[6] if e.size() > 6 else 0.52)
+	elif next:
+		went = minf(next[1], _long())
+		_follow(next[2])
+	elif _arg("--go") and not foot.is_empty():
+		went = float(_arg("--go"))
+		_follow(1.0)
+	else:
+		_picture(_arg("--cam", "图"))
+	print("装载 %d 毫秒" % (Time.get_ticks_msec() - began))
+	for i in 3:
+		await RenderingServer.frame_post_draw
+	print("一帧 %d 个三角面，%d 次绘制；贴图 %.0f MB，网格 %.0f MB" % [
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576.0,
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED) / 1048576.0])
+	if _arg("--shot"):
+		_shoot(_arg("--shot"))
+	if _arg("--shots"):            # 一口气出好几张：名字=米数 或 名字=图
+		for q in _arg("--shots").split(";"):
+			var b := q.split("=")
+			if b[1].is_valid_float():
+				went = float(b[1])
+				hero.visible = not _has("--nohero")
+				shade.visible = hero.visible
+				_follow(1.0)
+			elif b[1].contains(","):
+				var e := b[1].split_floats(",")
+				_stand(Vector3(e[0], e[1], e[2]), (Vector3(e[3], e[4], e[5]) - Vector3(e[0], e[1], e[2])).normalized(), Vector3.UP, e[6] if e.size() > 6 else 0.52)
+			else:
+				_picture(b[1])
+			for i in 2:
+				await RenderingServer.frame_post_draw
+			_shoot(b[0])
+	if _arg("--film"):
+		await _film(_arg("--film"))
+	var n := int(_arg("--frames", "0"))
+	if n > 0:
+		var ms := PackedFloat64Array()
+		for i in n:
+			var t := Time.get_ticks_usec()
+			await RenderingServer.frame_post_draw
+			ms.append((Time.get_ticks_usec() - t) / 1000.0)
+		ms.sort()
+		print("每帧中位 %.1f 毫秒，最长 %.1f 毫秒" % [ms[n / 2], ms[n - 1]])
+	if not _free():
+		get_tree().quit()
+
+
+func _v(a: Array) -> Vector3:
+	return Vector3(a[0], a[1], a[2])
+
+
+func _first() -> String:
+	if FileAccess.file_exists("res://stage/%s.json" % ROOMS[0]):
+		return ROOMS[0]
+	for f in DirAccess.get_files_at("res://stage"):
+		if f.ends_with(".json"):
+			return f.trim_suffix(".json")
+	return ""
+
+
+## 直接开着玩，不是出图、录像、量帧
+func _free() -> bool:
+	return not (_arg("--shot") or _arg("--shots") or _arg("--film") or _arg("--frames"))
+
+
+func _shoot(path: String) -> void:
+	var shot := get_viewport().get_texture().get_image()
+	if _has("--fine"):
+		shot.shrink_x2()
+	if path.ends_with(".jpg"):
+		shot.save_jpg(path, 0.93)
+	else:
+		shot.save_png(path)
+
+
+func _stand(at: Vector3, ahead: Vector3, up: Vector3, l: float, shift := Vector2.ZERO) -> void:
+	lens = l
+	cam.look_at_from_position(at, at + ahead, up)
+	cam.size = cam.near / lens
+	cam.frustum_offset = shift * cam.near / lens
+	stage.reflect_from(cam, lens, aspect)
+
+
+## 用户那张图的镜头
+func _picture(name: String) -> void:
+	var c: Dictionary = stage.info["cams"][name]
+	_stand(_v(c["at"]), _v(c["ahead"]), -_v(c["down"]), c["lens"], _shift(c))
+	_mood(0.0)
+	stage.set_all("cut", Vector4.ZERO)
+	if hero:
+		_place()
+		hero.visible = c.get("hero", true) and not _has("--nohero") # 有的图上人正好挡住要看的
+		shade.visible = hero.visible
+
+
+## 画面整个往上下左右挪多少（÷ 画面宽）：平着看、竖线不歪的镜头用
+func _shift(c: Dictionary) -> Vector2:
+	return Vector2(c["shift"][0], c["shift"][1]) if c.has("shift") else Vector2.ZERO
+
+
+# ---------------- 沿路走 ----------------
+
+func _hero() -> void:
+	hero = MeshInstance3D.new()
+	var q := QuadMesh.new()            # 一格 528×400 像素，一米 205.7 像素，脚在 (288, 384)
+	q.size = Vector2(528, 400) / 205.714
+	q.center_offset = Vector3((264.0 - 288.0) / 205.714, (384.0 - 200.0) / 205.714, 0)
+	hero.mesh = q
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shader/hero.gdshader")
+	m.set_shader_parameter("tex", Stage.picture("res://stage", "人"))
+	hero.material_override = m
+	hero.visible = not _has("--nohero")
+	add_child(hero)
+	shade = MeshInstance3D.new()
+	var p := PlaneMesh.new()
+	p.size = Vector2(1.35, 0.85)
+	shade.mesh = p
+	var m2 := ShaderMaterial.new()
+	m2.shader = load("res://shader/foot.gdshader")
+	shade.material_override = m2
+	shade.visible = hero.visible
+	add_child(shade)
+
+
+func _on(a: Array, u: float) -> Vector3:
+	var x := clampf(u / float(way["step"]), 0.0, a.size() - 1.001)
+	return (a[int(x)] as Vector3).lerp(a[int(x) + 1], x - int(x))
+
+
+func _long() -> float:
+	return (foot.size() - 1) * float(way["step"])
+
+
+## 湖上那层薄雾跟着路变：0 是开头那张图，1 是跟着人走
+func _mood(k: float) -> void:
+	var a: Dictionary = stage.info.get("fog", {})
+	var b: Dictionary = stage.info.get("fog_walk", {})
+	for key: String in b:
+		if b[key] is Array:
+			var z := []
+			for i in b[key].size():
+				z.append(lerpf(a[key][i], b[key][i], k))
+			stage.air({key: z})
+		else:
+			stage.air({key: lerpf(a[key], b[key], k)})
+	for name: String in stage.info.get("mats_walk", {}):            # 个别材质跟着人走的时候亮一点、暗一点
+		var c: Dictionary = stage.info["mats_walk"][name]
+		var old: Dictionary = stage.info["lake"]["mat"] if name == "水" else stage.info["mats"][name]
+		for key: String in c:
+			var v0: Variant = stage._value("", old[key])
+			var v1: Variant = stage._value("", c[key])
+			stage.mats[name].set_shader_parameter(key, v0 + (v1 - v0) * k)
+	var v: Array = stage.info.get("void", [0, 0, 0])
+	var u: Array = stage.info.get("void_walk", v)
+	world.background_color = Color(lerpf(v[0], u[0], k), lerpf(v[1], u[1], k), lerpf(v[2], u[2], k)).linear_to_srgb()
+
+
+func _follow(dir: float) -> void:
+	went = clampf(went, 0.0, _long())
+	var at := _on(eye, went)
+	var to := _on(look, went)
+	var l: float = way["lens"]
+	if way.has("lenses"):
+		var x := clampf(went / float(way["step"]), 0.0, eye.size() - 1.001)
+		l = lerpf(way["lenses"][int(x)], way["lenses"][int(x) + 1], x - int(x))
+	var up := Vector3.UP
+	var k := 1.0
+	if opening > 0.0:            # 开场：从图上那个镜头滑过来
+		k = smoothstep(0.0, 1.0, 1.0 - opening / GLIDE)
+		var c: Dictionary = stage.info["cams"]["图"]
+		var a := Basis.looking_at(_v(c["ahead"]), -_v(c["down"])).get_rotation_quaternion()
+		var q := a.slerp(Basis.looking_at(to, up).get_rotation_quaternion(), k)
+		at = _v(c["at"]).lerp(at, k)
+		to = q * Vector3.FORWARD
+		up = q * Vector3.UP
+		l = lerpf(c["lens"], l, k)
+	_stand(at, to, up, l, _shift(way))
+	_mood(k)
+	stage.part(at, to, (_on(foot, went) - at).dot(to), k)
+	if way.has("cut"):            # 崖挡在人前头就剖开
+		var x := clampf(went / float(way["step"]), 0.0, eye.size() - 1.001)
+		var c: float = lerpf(way["cut"][int(x)], way["cut"][int(x) + 1], x - int(x)) * k
+		if _arg("--cut"):
+			c = float(_arg("--cut"))
+		var f := _on(foot, went)
+		var d := _on(look, went)
+		stage.set_all("cut", Vector4(f.x, f.y, f.z, c))
+		stage.set_all("cut_dir", Vector2(d.x, d.z).normalized())
+		if way.has("cut_gate"):            # 路边的拱门另算：等它出了画面再放回来
+			var g: float = lerpf(way["cut_gate"][int(x)], way["cut_gate"][int(x) + 1], x - int(x)) * k
+			stage.set_all("cut_gate", c if _arg("--cut") else g)
+	hero.visible = behind < 4.5 and not _has("--nohero")
+	shade.visible = hero.visible
+	_place()
+	if dir != 0.0:
+		(hero.material_override as ShaderMaterial).set_shader_parameter("flip", 0.0 if dir > 0.0 else 1.0)
+
+
+## 人和脚下的影子放到路上，人总侧着身朝镜头
+func _place() -> void:
+	hero.position = _on(foot, went)
+	if behind > 0.0:            # 开场：人从起点后头跑进来
+		hero.position += (foot[0] - foot[1]).normalized() * behind
+	if way.has("wet"):
+		_ripple()
+	hero.rotation = Vector3(0, atan2(cam.position.x - hero.position.x, cam.position.z - hero.position.z), 0)
+	var cell := 36 + int(clock * 4.5) % 12            # 图上头 18 格是跑，再 18 格是走，后 12 格是站着喘气
+	if gait != STAND:
+		cell = gait * 18 + posmod(int(floorf((went - behind) / (2.6 if gait == RUN else 1.75) * 18.0)), 18)
+	(hero.material_override as ShaderMaterial).set_shader_parameter("cell", float(cell))
+	var ahead := (_on(foot, went + 0.6) - _on(foot, went - 0.6)).normalized()
+	var side := ahead.cross(Vector3.UP).normalized()
+	shade.transform = Transform3D(Basis(ahead, side.cross(ahead), side), hero.position + Vector3(0, 0.05, 0))
+
+
+## 踩在水里：最近六步，一步一圈
+func _ripple() -> void:
+	var drops: Array[Vector4] = []
+	var last := floorf(went / 1.3)
+	for i in 6:
+		var u := (last - i) * 1.3
+		var at := _on(foot, maxf(u, 0.0))
+		drops.append(Vector4(at.x, at.z, (went - u) / PACE, 1.0 if u > 0.0 and at.y < float(way["wet"]) else 0.0))
+	stage.lake.set_shader_parameter("drops", drops)
+	shade.visible = hero.visible and hero.position.y > float(way["wet"])
+
+
+func _hint(text: String) -> void:
+	create_tween().tween_property(_label(text), "modulate:a", 0.0, 2.0).set_delay(8.0)
+
+
+func _label(text: String, where := Control.PRESET_BOTTOM_LEFT) -> Label:
+	var big := DisplayServer.screen_get_size().y / 1080.0
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", int(27 * big))
+	l.add_theme_color_override("font_color", Color(0.86, 0.87, 0.90))
+	l.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.8))
+	l.add_theme_constant_override("outline_size", int(9 * big))
+	var c := CanvasLayer.new()
+	add_child(c)
+	c.add_child(l)
+	l.set_anchors_and_offsets_preset(where, Control.PRESET_MODE_MINSIZE, int(34 * big))
+	return l
+
+
+## 一进房间从黑里亮起来
+func _cover() -> void:
+	var c := CanvasLayer.new()
+	c.layer = 2
+	add_child(c)
+	veil = ColorRect.new()
+	veil.color = Color.BLACK
+	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.add_child(veil)
+	veil.set_anchors_preset(Control.PRESET_FULL_RECT)
+	create_tween().tween_property(veil, "color:a", 0.0, 0.5)
+	if LINKS.get(room, {}).has("door"):
+		tip = _label("↓  进左边的拱门", Control.PRESET_CENTER_BOTTOM)
+		tip.visible = false
+
+
+func _go(to: Array, dir: float) -> void:
+	if leaving or not FileAccess.file_exists("res://stage/%s.json" % to[0]):
+		return
+	leaving = true
+	next = [to[0], to[1], dir]
+	var t := create_tween()
+	t.tween_property(veil, "color:a", 1.0, 0.35)
+	t.tween_callback(get_tree().reload_current_scene)
+
+
+func _unhandled_key_input(e: InputEvent) -> void:
+	if e.is_action_pressed("ui_cancel"):
+		get_tree().quit()
+
+
+func _process(dt: float) -> void:
+	if foot.is_empty() or not _free() or leaving:
+		return
+	clock += dt
+	var dir := Input.get_axis("ui_left", "ui_right")
+	var slow := Input.is_key_pressed(KEY_SHIFT)
+	if dir != 0.0:
+		behind = 0.0
+		went += dir * dt * (PACE * 0.42 if slow else PACE)
+	if opening > 0.0:
+		opening = maxf(opening - dt, 0.0)
+		behind = minf(behind, maxf(opening - GLIDE * 0.55, 0.0) * PACE)
+	var still := dir == 0.0 and behind == 0.0
+	gait = STAND if still or went < 0.0 or went > _long() else WALK if slow and dir != 0.0 else RUN
+	var over := went            # 走过头了多少：过了就进隔壁
+	_follow(signf(dir))
+	var link: Dictionary = LINKS.get(room, {})
+	if over > _long() and link.has("right"):
+		_go(link["right"], 1.0)
+	elif over < 0.0 and link.has("left"):
+		_go(link["left"], -1.0)
+	if link.has("door"):
+		tip.visible = went >= link["door"][2] and went <= link["door"][3]
+		if tip.visible and (Input.is_action_just_pressed("ui_down") or Input.is_action_just_pressed("ui_up")):
+			_go(link["door"], 1.0)
+
+
+## 录一遍：开头那个镜头停一会，滑到人身后，一路跑到头
+func _film(dir: String) -> void:
+	DirAccess.make_dir_recursive_absolute(dir)
+	var fps := float(_arg("--fps", "15"))
+	var from := float(_arg("--from", "0"))
+	var to := minf(float(_arg("--to", "999")), _long())
+	var hold := float(_arg("--open", "2.0"))
+	var pace := float(_arg("--pace", str(PACE)))
+	var lead := int((hold + GLIDE) * fps) if hold > 0.0 else 0
+	var n := lead + int((to - from) / pace * fps) + 1
+	for i in range(int(_arg("--skip", "0")), n, int(_arg("--every", "1"))):
+		var t := i / fps
+		opening = maxf(hold + GLIDE - t, 0.0) if hold > 0.0 else 0.0
+		went = from + maxf(t - hold - GLIDE * 0.45 if hold > 0.0 else t, 0.0) * pace
+		behind = maxf(hold + GLIDE * 0.45 - t, 0.0) * pace if hold > 0.0 else 0.0
+		stage.set_all("clock", t)
+		_follow(1.0)
+		await RenderingServer.frame_post_draw
+		await RenderingServer.frame_post_draw
+		_shoot("%s/%04d.jpg" % [dir, i])
