@@ -48,6 +48,9 @@ def wax():
 def water():
     """水面：RG 一层细波，BA 一层宽波，都只有朝向。"""
     a = .012 * wave(81, 2.6, 4, 90, (.8, 1.25)); b = .020 * wave(82, 3.0, 2, 24, (.9, 1.1)); s = [np.clip(q * .5 * 2.2, -1, 1) * .5 + .5 for q in (*[-x for x in slope(a, 4.0)], *[-x for x in slope(b, 4.0)])]; return np.dstack(s)
+def still():
+    """静水往哪边歪：RG 细的，BA 宽的，都横着拉长。平行于岸的长波纹，倒影才碎成一道道横的牙。"""
+    f = lambda i, lo, hi, x, b: np.clip(wave(i, b, lo, hi, (x, 1)) * .17, -.5, .5) + .5; return np.dstack([f(85, 9, 260, 3.4, 1.9), f(86, 9, 260, 3.4, 1.9), f(87, 2, 26, 2.2, 2.4), f(88, 2, 26, 2.2, 2.4)])
 def marble():
     """白针的石头：顺着竖向的浅灰纹，几条细脉。A 是脉。"""
     v = lambda q, w, a: np.clip(1 - np.abs(q) / w, 0, 1) ** 1.6 * a; a, b, c = wave(101, 2.4, 1, 60, (1, 2.2)), wave(102, 2.2, 2, 90, (1, 2.6)), wave(103, 2.0, 3, 160, (1, 1.8)); m = ss(-.4, 1.0, wave(104, 2.6, 1, 12)); line = np.clip(v(a, .045, .8) + v(b, .035, .55) * m + v(c, .05, .30), 0, 1); tone = .52 + .06 * wave(105, 2.4, 1, 40, (1, 2.5)) + .035 * wave(106, 1.3, 20, 400) + .03 * b; return pack(.004 * a + .0012 * wave(107, 1.6, 20, 400) - .002 * line, 3.0, tone, line)
@@ -81,6 +84,6 @@ def mist(): h = wave(91, 2.7, 1, 90) + .25 * wave(92, 2.0, 6, 200); return np.cl
 
 if __name__ == '__main__':
     out = sys.argv[1]; os.makedirs(out, exist_ok=True); t = time.time()
-    for n, f in dict(岩=rock, 崖=cliff, 砌石=masonry, 蜡=wax, 针=marble, 壳=husk, 壳丝=strand, 沫网=net, 根=root, 蜡皱=wrinkle, 筋=sinew, 水=water, 雾=mist).items():
+    for n, f in dict(岩=rock, 崖=cliff, 砌石=masonry, 蜡=wax, 针=marble, 壳=husk, 壳丝=strand, 沫网=net, 根=root, 蜡皱=wrinkle, 筋=sinew, 水=water, 静水=still, 雾=mist).items():
         if len(sys.argv) > 2 and n not in sys.argv[2].split(','): continue
         a = (f() * 255 + .5).astype(np.uint8); Image.fromarray(a).save(f'{out}/纹_{n}.png'); print(n, a.shape, round(time.time() - t, 1), 's')

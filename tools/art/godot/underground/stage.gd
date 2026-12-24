@@ -82,7 +82,9 @@ func _mat(dir: String, d: Dictionary) -> ShaderMaterial:
 	m.set_shader_parameter("range", info["range"])
 	m.set_shader_parameter("water", info.get("water", -1000.0))
 	for k: String in d:
-		if k != "shader":
+		if k == "order":            # 半透明的几层叠着画：大的后画
+			m.render_priority = int(d[k])
+		elif k != "shader":
 			m.set_shader_parameter(k, _value(dir, d[k]))
 	return m
 

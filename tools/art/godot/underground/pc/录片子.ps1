@@ -3,11 +3,13 @@
 
   .\录片子.ps1 -ffmpeg C:\某处\ffmpeg.exe                 录空壳静海、蜡根石阶，放在旁边的 片子\ 里
   .\录片子.ps1 -ffmpeg C:\某处\ffmpeg.exe -哪几间 蜡根桥
+  .\录片子.ps1 -ffmpeg C:\某处\ffmpeg.exe -哪几间 针尖黑湖 -停 7      开头在图上那个镜头多停几秒
 #>
 param(
     [Parameter(Mandatory = $true)][string]$ffmpeg,
     [string[]]$哪几间 = @("空壳静海", "蜡根石阶"),
     [int]$每秒 = 30,
+    [double]$停 = 2.0,
     [string]$Godot = "C:\Users\h1chenf\DesktopStaging\尚硅谷\clau\Godot_v4.7.2-stable_win64.exe",
     [string]$藏 = "C:\Users\h1chenf\DesktopStaging\烛城\交接\工具\隐藏桌面运行.ps1"
 )
@@ -18,7 +20,7 @@ $放 = Join-Path $这 "片子"
 New-Item -ItemType Directory -Force $放 | Out-Null
 foreach ($间 in $哪几间) {
     $帧 = Join-Path ([IO.Path]::GetTempPath()) ("zhucheng_film_" + [Guid]::NewGuid().ToString("N").Substring(0, 8))
-    $参数 = "--main-pack `"$这\stage.pck`" res://bench.tscn -- --room $间 --film `"$帧`" --fps $每秒"
+    $参数 = "--main-pack `"$这\stage.pck`" res://bench.tscn -- --room $间 --film `"$帧`" --fps $每秒 --open $停"
     & $藏 -程序 $Godot -参数 $参数 -目录 $这 -超时秒 420
     $几张 = @(Get-ChildItem $帧 -Filter *.jpg).Count
     Write-Output "== $间：$几张 张"
