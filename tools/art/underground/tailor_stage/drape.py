@@ -2,7 +2,7 @@
 褶子的深浅从图上来：图上越暗的地方陷得越深。一格格的网顺着幕布从上到下、从左到右走（s 横着几成，t 竖着几成），拉的时候每个点从“收着”走到“合上”。
 图不进仓库：../../cutout/tailor/cut.py 抠好的一层层在 WORK/层.npz。
 用法：drape.py          存 WORK/stage/幕.npz"""
-import os, sys, numpy as np, cv2
+import math, os, sys, numpy as np, cv2
 from scipy import ndimage as ni
 import plan as p, kit as k
 from kit import ss, unit, fbm
@@ -32,8 +32,13 @@ def veil(wall, corner):
     X, Y = np.meshgrid(x / SC, y / SC); T = np.array(TRAIN, float); L, R = (np.interp(Y[:, 0], T[:, 0], T[:, i])[:, None] for i in (1, 2)); s, t = (X - L) / (R - L), (Y - T[0, 0]) / np.ptp(T[:, 0]); n = lambda f, g, seed, o: np.clip(.5 + .9 * fbm(np.stack([s * f, t * g, 0 * s + 3.7], -1), seed, o), 0, 1)
     grain = n(11, .9, 21, 3); end = .80 + .22 * n(19, .5, 5, 2); a = ((.80 - .30 * t) * (.50 + .50 * grain) * ss(0, 1.6, X - L) * ss(0, 1.6, R - X) * ss(0, .05, t) * ss(end, end - .12, t)).astype(np.float32)
     def keep(q): _, l, st, _ = cv2.connectedComponentsWithStats((q > .1).astype(np.uint8), connectivity=8); return np.where((l > 0) & (st[l, 4] > 40), q, 0)          # 零碎的小点不要
-    near = np.zeros((h, w), np.uint8); cv2.fillPoly(near, [((np.array(VEIL) - at) * SC).round().astype(np.int32)], 1); near = cv2.GaussianBlur(near.astype(np.float32), (0, 0), 3) * ss(500, 480, Y); c_, p_ = C @ W, P @ W; dark = np.clip((p_ - c_ - .02) / np.maximum(p_ - INK, .02), 0, 1); lit = np.clip((c_ - p_ - .03) / .5, 0, 1); far = ss(1, 5, ni.distance_transform_edt(~body)); more_ = np.maximum(ni.gaussian_filter(keep(dark), .7) * ss(480, 464, Y), keep(lit) * (X < 424)) * near * far; gap, i = ni.distance_transform_edt(body | (far < .9), return_indices=True); a = np.maximum(a, np.where(gap > 0, ni.gaussian_filter(more_[tuple(i)], 3) * np.exp(-gap / 16), more_))
-    c = np.clip((C - (1 - a[..., None]) * P) / np.maximum(a, .05)[..., None], 0, 1); ok = (a > .22) & ~body & (far > .9); mid = np.median(c[ok], 0); i = ni.distance_transform_edt(~ok, return_distances=False, return_indices=True); off = ss(0, 26, ni.distance_transform_edt(~ok))[..., None]; c = np.where(ok[..., None], c, c[tuple(i)] * (1 - off) + mid * (.75 + .5 * grain[..., None]) * off); _L['裙A纱'], _L['裙A纱_框'], _L['裙A纱信'] = (np.dstack([np.clip(c, 0, 1), a]) * 255 + .5).astype(np.uint8), np.r_[at, at + [w / SC, h / SC]], np.ones((h, w), bool)
+    def pleat(q, hid):
+        """裙子挡住的地方，底下露出来的黑褶子顺着纱往上续，越往上越淡：不续的话，裙子一转就是齐齐切断的一块黑。"""
+        S, r = np.linspace(0, 1, 240, dtype=np.float32), np.arange(h, dtype=np.float32)[:, None]; X_ = ((L + S * (R - L) - at[0]) * SC).astype(np.float32); take = lambda z: cv2.remap(z.astype(np.float32), X_, np.broadcast_to(r, X_.shape).astype(np.float32), cv2.INTER_LINEAR); D, H = ni.maximum_filter1d(take(q), 17, axis=0), take(hid) > .5
+        for j in range(h - 2, -1, -1): D[j] = np.where(H[j], np.maximum(D[j], D[j + 1] * math.exp(-1 / 230)), D[j])
+        return cv2.remap(cv2.GaussianBlur(D, (0, 0), sigmaX=2.5, sigmaY=4), (np.clip(s, 0, 1) * 239).astype(np.float32), np.broadcast_to(r, s.shape).astype(np.float32), cv2.INTER_LINEAR) * ((s > 0) & (s < 1)) * hid
+    near = np.zeros((h, w), np.uint8); cv2.fillPoly(near, [((np.array(VEIL) - at) * SC).round().astype(np.int32)], 1); near = cv2.GaussianBlur(near.astype(np.float32), (0, 0), 3) * ss(500, 480, Y); c_, p_ = C @ W, P @ W; dark = np.clip((p_ - c_ - .02) / np.maximum(p_ - INK, .02), 0, 1); lit = np.clip((c_ - p_ - .03) / .5, 0, 1); far = ss(1, 5, ni.distance_transform_edt(~body)); more_ = np.maximum(ni.gaussian_filter(keep(dark), .7) * ss(480, 464, Y), keep(lit) * (X < 424)) * near * far; gap, i = ni.distance_transform_edt(body | (far < .9), return_indices=True); up = pleat(np.where(gap > 0, 0, more_ * (dark > lit)), gap > 0); a = np.maximum(a, np.maximum(np.where(gap > 0, 0, more_), up))
+    c = np.clip((C - (1 - a[..., None]) * P) / np.maximum(a, .05)[..., None], 0, 1); ok = (a > .22) & ~body & (far > .9); mid = np.median(c[ok], 0); i = ni.distance_transform_edt(~ok, return_distances=False, return_indices=True); off = ss(0, 26, ni.distance_transform_edt(~ok))[..., None]; c = np.where(ok[..., None], c, c[tuple(i)] * (1 - off) + mid * (.75 + .5 * grain[..., None]) * off); c = c + (INK * np.array([1, 1, 1.15]) - c) * np.clip(up / np.maximum(a, .05), 0, 1)[..., None]; _L['裙A纱'], _L['裙A纱_框'], _L['裙A纱信'] = (np.dstack([np.clip(c, 0, 1), a]) * 255 + .5).astype(np.uint8), np.r_[at, at + [w / SC, h / SC]], np.ones((h, w), bool)
 def layer(n):
     """抠好的一层：(颜色 线性, 透明, 左上角在图上哪儿)。"""
     if not _L:

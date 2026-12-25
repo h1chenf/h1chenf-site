@@ -52,7 +52,6 @@ def side(K, i):
 GW, GS, GT, GB = 2.85, 16.6, 21.0, .50          # 大窗：半宽、起弧、尖、底
 LW, LS, LT, LB, LX = .74, 18.1, 19.9, 5.7, 8.1          # 两边的长窗
 NX, NW, NS, NT = 8.8, 1.15, 3.1, 4.4          # 底下两个门龛：离中线多远、半宽、起弧、尖
-DOOR = 5.55          # 大窗底下那对门多高
 def front(P, y=0.0): P = np.asarray(P, float); return np.c_[P[:, 0], np.full(len(P), YE - y), P[:, 1]]
 def end(K):
     """墙、窗洞、一圈圈线脚。窗里的石花、铅条不用搭：六十米外头，onto.py 直接把用户图上的投过来。"""
@@ -71,6 +70,7 @@ def end(K):
     for a, b in ((-10.9, -3.0), (3.0, 10.9)):
         for h, prof in ((5.2, [(.0, -.22), (.12, -.16), (.16, -.02), (.26, .08), (.26, .20), (.0, .28)]), (0, [(.0, .0), (.62, .0), (.62, .34), (.50, .42), (.40, .46), (.40, .80), (.32, .90), (.0, .96)])): V, F, _ = k.grid(np.array([[(x, YE - o, h + v) for o, v in prof] for x in np.linspace(a, b, 4)])).tris(); f = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); g.add(V, F if f[:, 1].sum() < 0 else F[:, ::-1])
     g.put(k.block((-3.1, YE - .55, 0), (3.1, YE + .1, .48), .05)); g.put(k.block((-3.6, YE - 1.05, 0), (3.6, YE - .5, .24), .05))
+    for t in (-1, 1): V, F, _ = k.grid(np.stack([on(YE - q, np.linspace(0, TOP, 18), o) for q, o in ((.95, -.12), (.80, .06), (.40, .16), (-.12, .16))], 1)).tris(); f = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); g.add(V * [t, 1, 1], F if (f[:, 0].sum() < 0) == (t > 0) else F[:, ::-1])          # 墙角：侧墙差半米才到头，从对面斜着看是一道漏黑的缝
     s = np.linspace(up(1.0), TOP, 30); [K['石'].put(rod(np.stack([on(YE - q, s, o)[:, 0] * t, on(YE - q, s, o)[:, 1], on(YE - q, s, o)[:, 2]], -1), w, 7)) for t in (-1, 1) for q, o, w in ((.35, .45, .28), (.75, .25, .14))]
 LEAF, KNEE, DOOR = 1.50, 4.0, 6.3          # 大窗底下那对尖拱门：一扇多宽、从哪儿起弧、尖多高
 ARCH = lambda d=0.0, n=13: door(LEAF + d, KNEE, DOOR + d * 1.5, 0, GB, n)

@@ -172,6 +172,7 @@ def mix():
             a = around(sh[q['架']], w['spots'][q['架']], q['N'], q['V'][:, 2]); b = around(sh[q['架']], w['spots'][q['架']], -q['N'], q['V'][:, 2]); light[n] = (a + THROUGH * b) * shade(tight[n])[:, None]
         elif '背_' + n in L: f, b = L[n][0] / np.pi, L['背_' + n][0] / np.pi; light[n] = f + THROUGH * b; back[n] = np.clip(((b + THROUGH * f) @ LUM) / np.maximum(light[n] @ LUM, 1e-5), 0, 1)
         elif '布' in q: light[n] = L[n][0] / np.pi; back[n] = np.zeros(len(q['V']))
+        if n in light and '布' in q: y = light[n] @ LUM; light[n] = light[n] + np.maximum(.12 * np.median(y) - y, 0)[:, None]          # 夹缝里一点光都没照到的：除不出颜色，图上就是个黑点
     drape.veil(onto.save(seen(w, onto.is_hall)[:3], seen(w, onto.is_frame)[:3]), onto.BOX[:2]); D = dyes(w, light); im, put = atlas(D); im[..., :3] = np.sqrt(np.clip(im[..., :3], 0, 1)); Image.fromarray((im * 255 + .5).astype(np.uint8)).save(f'{STAGE}/图_戏台_布.png'); print('布', {n: tuple(round(x, 3) for x in v) for n, v in w['账'].items()}, round(time.time() - t, 1), 's'); items = []; mean = {}; use = {}; suit = {}; [use.setdefault(q['材'], set()).add(q['布'][1]) for q in w['P'] if '布' in q]; strong = lambda m: round(max(max(D[n][2] for n in use[m]) / 1.9, 1.0), 3)          # 点上的深浅最多存到 2，再亮的放在材质里
     for q in w['P']:
         n, m = q['名'], q['材']; o = dict(名=n, 材=m, V=q['V'], N=q['N'], F=q['F'], 深浅=q['C'], 架=q['架'], 块=99.0)
@@ -187,7 +188,7 @@ def mix():
             if '布' in q: M.setdefault(m, dict(shader='cloth', atlas='图_戏台_布', body=np.mean([D[L_[:-1] + s][3] for s in '左右'] if L_[-1] in '左右' and L_[:-1] + '左' in D and L_[:-1] + '右' in D else [D[L_][3]], 0).round(4).tolist(), through=THROUGH, gain=strong(m)))
             if m == '盒皮': o.update(暖=1.0)
             if r: s, v = np.meshgrid(np.linspace(0, 1, c), np.linspace(0, 1, r)); s = s if '左' in n else 1 - s; o.update(湿=s.ravel(), 亮=v.ravel())
-            if n in w['late']: V2, a, b = w['late'][n]; o['合'] = (V2, (a + THROUGH * b) / np.pi)
+            if n in w['late']: V2, a, b = w['late'][n]; o['合'] = (V2, pleats((a + THROUGH * b) / np.pi, r, c))
         elif n in L:
             a, d, c = L[n]; j = tight.get(n, np.zeros(len(q['V']))); j = ss(.15, .85, j); o.update(光=a / np.pi * (1 - .72 * j)[:, None], 向=d, 敞=c * (1 - .7 * j), 湿=1.0 - .8 * j, 杂=l.worn(q['V'], q['F'], q['N']), 块=16.0 if m == '石' else 99.0)
             if m in ('窗', '外', '过道', '铁'): o['亮'] = dict(窗=pane, 外=misty, 过道=deep_, 铁=lambda V: np.ones(len(V)))[m](q['V'])
@@ -200,6 +201,9 @@ def mix():
     for i, (C, r) in enumerate(box.ropes()): V, F, N = tube(C, r); items.append(dict(名=f'吊线_{i}', 材='线', V=V, N=N, F=F, 光=np.full((len(V), 3), .34 if r < .012 else .62), 纹=np.stack([np.full(len(V), r), np.ones(len(V))], 1), 块=99.0))
     for n, which in (('后厅', onto.is_hall), ('台口', onto.is_frame)): V, F, _, N, O = seen(w, which, still=True); items.append(dict(名=n, 材=n, V=V, N=N, F=F, 敞=O, 块=999.0))
     c = CHART; V = A((c[0], c[1], 0), (c[0] + c[2], c[1], 0), (c[0] + c[2], c[1] + c[3], 0), (c[0], c[1] + c[3], 0)); V, F, C = l.refine(V, np.array([[0, 1, 2], [0, 2, 3]]), np.ones(4), lambda q: np.full(len(q), 4.0)); items.append(dict(名='地', 材='地', V=V, N=np.broadcast_to(A(0, 0, 1), V.shape), F=F, 块=999.0)); print({m: round(float(np.mean(v)), 3) for m, v in mean.items()}); pack.save(f'{STAGE}/{NAME}', items, about(w, M), size=99.0); print('配好', round(time.time() - t, 1), 's')
+def pleats(E, r, c, much=1.6):
+    """拉上的幕：褶子的明暗加重一点。匀光底下算出来的褶子太平，隔远了像一块板。"""
+    y = np.log(np.maximum(E @ LUM, 1e-5)).reshape(r, c); return E * np.exp((y - ni.gaussian_filter(y, (6, 7))) * (much - 1)).reshape(-1, 1)
 shade = lambda j: (1 - .80 * np.clip(j, 0, 1)) ** 1.15          # 挤着的地方暗下去多少
 def misty(V):
     """大窗底下那对门外头：近的暗、远的淡，脚底下都化在雾里。"""
