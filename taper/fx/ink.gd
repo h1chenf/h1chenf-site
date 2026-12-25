@@ -8,6 +8,7 @@ const SPOTS: int = 72                ## 地上最多留多少块
 const GOLD: Color = Color(1.0, 0.86, 0.44)
 const GLINT: int = 25                ## 金芒亮几格
 const Z: float = 0.25                ## 都在人前面一点
+const Warm: GDScript = preload("res://look/warm.gd")
 
 var _dots: MultiMesh
 var _p: PackedVector3Array = []
@@ -21,6 +22,8 @@ var _spots: MultiMesh
 var _spot: Array[Dictionary] = []    # {x, y, w, d, age, life, grow}
 var _drops: Array[Dictionary] = []   # 悬着滴下来的：{at, vy, floor}
 var _stars: Array[Dictionary] = []   # 金芒：{where, age, life, big, now, node}
+var _spark: ArrayMesh                # 金芒的样子：四个尖角，横的长一点
+var _gold: StandardMaterial3D = StandardMaterial3D.new()
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
@@ -43,6 +46,19 @@ func _init() -> void:
 	flat.radial_segments = 24
 	flat.rings = 6
 	_spots = _many(flat, SPOTS)
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for q: int in 4:
+		var tip: Vector2 = Vector2.from_angle(q * PI * 0.5) * (1.0 if q % 2 == 0 else 0.7)
+		var side: Vector2 = tip.orthogonal().normalized() * 0.055
+		for v: Vector2 in [tip, side, -side]:
+			st.add_vertex(Vector3(v.x, v.y, 0.0))
+	_spark = st.commit()
+	_gold.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_gold.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_gold.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_gold.albedo_color = GOLD
+	add_child(Warm.new(_gold))
 	clear()
 
 
@@ -136,20 +152,8 @@ func clash(at: Vector2) -> void:
 
 func _star(where: Callable, life: float, big: float, now: bool) -> void:
 	var m: MeshInstance3D = MeshInstance3D.new()
-	var st: SurfaceTool = SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for q: int in 4:                         # 四个尖角，横的长一点
-		var tip: Vector2 = Vector2.from_angle(q * PI * 0.5) * (1.0 if q % 2 == 0 else 0.7)
-		var side: Vector2 = tip.orthogonal().normalized() * 0.055
-		for v: Vector2 in [tip, side, -side]:
-			st.add_vertex(Vector3(v.x, v.y, 0.0))
-	m.mesh = st.commit()
-	var mat: StandardMaterial3D = StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = GOLD
-	m.material_override = mat
+	m.mesh = _spark
+	m.material_override = _gold.duplicate()
 	add_child(m)
 	_stars.append({"where": where, "age": 0.0, "life": life, "big": big, "now": now, "node": m})
 	_shine(_stars[-1])

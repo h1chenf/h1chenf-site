@@ -3,6 +3,7 @@ extends Node3D
 ## 骨头全是平级的：每根各自有位置、角度、拉长多少，颈才能像墨一样拉长。往里往外（z）从来不动。
 
 const Clips: GDScript = preload("res://foes/crane/clips.gd")
+const Warm: GDScript = preload("res://look/warm.gd")
 const MODEL: String = "res://foes/crane/data/crane.glb"
 const MIX: int = 6                   ## 换一段动作，从旧样子揉过去用几格
 const FLASH: Vector3 = Vector3(0.26, 0.27, 0.30)         ## 挨刀那几格亮成这样
@@ -38,6 +39,7 @@ func _init() -> void:
 	_sk = m.find_children("*", "Skeleton3D", true, false)[0]
 	_ink.shader = preload("res://look/silhouette.gdshader")
 	_melt.shader = preload("res://look/melting.gdshader")
+	add_child(Warm.new(_melt))
 	for x: MeshInstance3D in m.find_children("*", "MeshInstance3D", true, false):
 		x.material_override = _ink
 		x.custom_aabb = AABB(Vector3(-8, -2, -5), Vector3(16, 12, 10))

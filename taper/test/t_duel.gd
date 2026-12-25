@@ -14,6 +14,8 @@ var m: Node3D
 var h: CharacterBody3D
 var c: Node3D
 var _seed: int = 1
+var _drawn: Dictionary[String, bool] = {}        # 开打之前就画过的材质
+var _late: Dictionary[String, bool] = {}         # 打到一半才冒出来的
 
 
 func run(test: Node) -> void:
@@ -46,6 +48,7 @@ func run(test: Node) -> void:
 			all[k] = all.get(k, 0) + int(r["stats"][k])
 	t.ok(all["parried"] + all["hebu"] > 0 and all["kneel"] >= 4 and all["xuanzhen"] > 0 and all["stuck"] > 0 and all["executed"] == FIGHTS.size(),
 		"跪折、上檐、扎住、斩颈，几场下来都有", all)
+	t.ok(_late.is_empty(), "打到一半才用上的材质，开头都先画过（look/warm.gd），不会卡一下", _late.keys())
 	m.enter_room("grey")
 	await t.put(0.0)
 
@@ -86,14 +89,32 @@ func _fight(kind: String, n: int) -> Dictionary:
 	m.home()
 	c = m.foes()[0]
 	c._rng.seed = n
+	for k: String in _paints():
+		_drawn[k] = true
 	var b: Bot = Bot.new(h, c, kind)
 	var i: int = 0
 	while i < 120 * 60 and m.won < 0 and not h.dead:
 		b.think()
 		await t.ticks(1)
 		i += 1
+		if i % 4 == 0:
+			for k: String in _paints():
+				if not _drawn.has(k):
+					_late[k] = true
 	b.done()
 	var out: Dictionary = {"won": m.won >= 0, "secs": snappedf(i / 60.0, 0.1), "hurt": m.tally["hurt"], "stats": c.stats.duplicate()}
 	if m.args.has("trace"):
 		print("  %s，种子 %d " % [kind, n], out)
+	return out
+
+
+## 场上这会儿用着哪几种材质。
+func _paints() -> PackedStringArray:
+	var out: PackedStringArray = []
+	for n: GeometryInstance3D in m.find_children("*", "GeometryInstance3D", true, false):
+		var p: Material = n.material_override
+		if p is ShaderMaterial:
+			out.append((p as ShaderMaterial).shader.resource_path)
+		elif p is BaseMaterial3D:
+			out.append("%d %d %d" % [p.shading_mode, p.transparency, p.cull_mode])
 	return out
