@@ -13,6 +13,7 @@ var mats: Dictionary = {}
 var lake: ShaderMaterial
 var mist: Array = []            ## 每团雾：材质、在哪、原来多浓
 var rigs: Dictionary = {}            ## 能动的件：名字 → 轴心上的那个点，门、裙子、轮子挂在它底下
+var cloths: Array = []            ## 真布：一格格存好的，act.gd 说放到第几秒
 var _pics: Dictionary = {}
 var _mirror: SubViewport
 var _below: Camera3D
@@ -41,6 +42,8 @@ func open(dir: String, room: String) -> void:
 		if info.has("mirror") and info["mirror"].get("skip", []).any(func(k: String) -> bool: return p["name"].begins_with(k)):            # 倒影里看不出来的细东西不用照
 			m.layers = WATER_LAYER
 		(rigs[p["rig"]] if p.has("rig") else self).add_child(m, true)
+	if FileAccess.file_exists("%s/%s_真布.json" % [dir, room]) and not OS.get_cmdline_user_args().has("--old"):
+		_cloths(dir, room)
 	if info.has("lake"):
 		_water(dir, info["lake"])
 	if info.has("mirror"):
@@ -87,6 +90,113 @@ func _mesh(bin: FileAccess, p: Dictionary) -> ArrayMesh:
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, kinds)
 	return m
+
+
+## 真布：每一格的样子和颜色各一张图。原来照图投上去的那几件收起来
+func _cloths(dir: String, room: String) -> void:
+	var bin := FileAccess.open("%s/%s_真布.bin" % [dir, room], FileAccess.READ)
+	var get_ := func(r: Array) -> PackedByteArray:
+		bin.seek(int(r[0]))
+		return bin.get_buffer(int(r[1]))
+	var all: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("%s/%s_真布.json" % [dir, room]))
+	var lines := Image.create_from_data(int(all["crease"][2]), int(all["crease"][3]), false, Image.FORMAT_L8, get_.call(all["crease"]))
+	lines.generate_mipmaps()
+	var crease := ImageTexture.create_from_image(lines)
+	for c: Dictionary in all["cloths"]:
+		for n: Node in find_children("*", "MeshInstance3D", true, false):
+			for old: String in c["instead"]:
+				if n.name.begins_with(old):
+					n.visible = false
+		var a := []
+		a.resize(Mesh.ARRAY_MAX)
+		var v := PackedVector3Array()
+		v.resize(int(c["n"]))
+		a[Mesh.ARRAY_VERTEX] = v
+		a[Mesh.ARRAY_TEX_UV] = _vec2(get_.call(c["uv"]))
+		a[Mesh.ARRAY_TEX_UV2] = _vec2(get_.call(c["on"]))
+		a[Mesh.ARRAY_INDEX] = (get_.call(c["idx"]) as PackedByteArray).to_int32_array()
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		var mid := Vector3(c["mid"][0], c["mid"][1], c["mid"][2]) if c["rig"] == "" else Vector3.ZERO
+		var lo := Vector3(c["box"][0][0], c["box"][0][1], c["box"][0][2])
+		mesh.custom_aabb = AABB(mid + lo, Vector3(c["box"][1][0], c["box"][1][1], c["box"][1][2]) - lo).grow(0.3)
+		var high := int(c["rows"]) * int(c["keys"])
+		var pose_ := ImageTexture.create_from_image(Image.create_from_data(int(c["wide"]), high, false, Image.FORMAT_RGBAH, get_.call(c["pose"])))
+		var light := ImageTexture.create_from_image(Image.create_from_data(int(c["wide"]), high, false, Image.FORMAT_RGBA8, get_.call(c["light"])))
+		for side: float in ([1.0, -1.0] if c.get("both", false) else [1.0]):            # 幕两边一样，左边照镜子
+			var m := ShaderMaterial.new()
+			m.shader = load("res://shader/%s.gdshader" % ("real_cut" if c["rig"] != "" else "real"))
+			for k: String in ["wide", "rows", "top", "hem", "sway", "fine"]:
+				if c.has(k):
+					m.set_shader_parameter(k, int(c[k]) if k in ["wide", "rows"] else c[k])
+			m.set_shader_parameter("mid", mid)
+			m.set_shader_parameter("pose", pose_)
+			m.set_shader_parameter("light", light)
+			m.set_shader_parameter("crease", crease)
+			var name_: String = "真布_%s%s" % [c["name"], "" if side > 0.0 else "_镜"]
+			mats[name_] = m
+			var n := MeshInstance3D.new()
+			n.name = name_
+			n.mesh = mesh
+			n.material_override = m
+			n.scale.x = side
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			(rigs[c["rig"]] if c["rig"] != "" else self).add_child(n)
+			var d := c.duplicate()
+			d["mats"] = [m]
+			if c.has("under"):
+				d["mats"].append(_under(c["under"], get_.call(c["under"]), side))
+			d["late"] = 0.0 if side > 0.0 else 0.16            # 左边晚一点点，两边才不像一个模子
+			cloths.append(d)
+			play(d, c["clips"].keys()[0], 0.0)
+
+
+## 幕落在台面上的影子：贴着台面的一片，只压暗。to：存在哪、图多宽多高、从哪儿起、几列几行、一格几米
+func _under(to: Array, raw: PackedByteArray, side: float) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shader/under.gdshader")
+	m.set_shader_parameter("shade", ImageTexture.create_from_image(Image.create_from_data(int(to[2]), int(to[3]), false, Image.FORMAT_L8, raw)))
+	m.set_shader_parameter("cells", Vector2(to[6], to[7]))
+	m.set_shader_parameter("sheets", Vector2(to[2] / to[6], to[3] / to[7]))
+	var size := Vector2(to[6], to[7]) * float(to[8])
+	var q := ArrayMesh.new()
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	var x := [float(to[4]) * side, (float(to[4]) + size.x) * side]
+	var z := [-float(to[5]), -float(to[5]) - size.y]            # 纵深往里是负的
+	a[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(x[0], 0.008, z[0]), Vector3(x[1], 0.008, z[0]), Vector3(x[0], 0.008, z[1]), Vector3(x[1], 0.008, z[1])])
+	a[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(0, 1), Vector2(1, 1)])
+	a[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 1, 3, 2])
+	q.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	var n := MeshInstance3D.new()
+	n.mesh = q
+	n.material_override = m
+	n.layers = WATER_LAYER
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(n)
+	return m
+
+
+## 一块真布放到哪一段的第几秒。loop：这一段首尾接着转圈放
+func play(c: Dictionary, clip: String, sec: float, loop := false) -> void:
+	var a := int(c["clips"][clip][0])
+	var b := int(c["clips"][clip][1])
+	var u: float = sec * float(c["fps"])
+	u = fposmod(u, float(b - a)) if loop else clampf(u, 0.0, float(b - a) - 0.0001)
+	var k := a + int(u)
+	var last := int(c["keys"]) - 1
+	var at := func(i: int) -> int:
+		if loop:
+			return a + posmod(i - a, b - a)
+		return clampi(i, a, b)
+	for m: ShaderMaterial in c["mats"]:
+		m.set_shader_parameter("keys", Vector4i(at.call(k - 1), mini(k, last), at.call(k + 1), at.call(k + 2)))
+		m.set_shader_parameter("part", u - floorf(u))
+
+
+## 一段有几秒
+func long(c: Dictionary, clip: String) -> float:
+	return (float(c["clips"][clip][1]) - float(c["clips"][clip][0])) / float(c["fps"])
 
 
 ## 动一件：绕自己的轴转多少（弧度），往上升几米，再往哪边歪一点（吊着的东西晃）

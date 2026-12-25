@@ -13,6 +13,7 @@ var want := {}
 var have := {}
 var turned := {}            ## 裙子、弦轮已经转过多少（弧度）
 var swing := 1.0            ## 0：不晃，拿来和图对
+var shows := []            ## 每块真布放到哪一段、第几秒
 
 
 func _init(s: Node3D) -> void:
@@ -22,6 +23,8 @@ func _init(s: Node3D) -> void:
 	for k: String in LAG:
 		want[k] = 0.0
 		have[k] = 0.0
+	for c: Dictionary in s.cloths:
+		shows.append([c["clips"].keys()[0], 0.0, false])            # 哪一段、第几秒、动着没有
 
 
 func toggle(kind: String) -> void:
@@ -36,9 +39,54 @@ func step(dt: float, t: float) -> void:
 		var m: Dictionary = moves[name]
 		if m["kind"] == "轮":
 			turned[name] = _spin(turned.get(name, 0.0), dt * m["speed"], "轮")
-		elif m["kind"] == "裙":
+		elif m["kind"] == "裙" and not _real(name):
 			turned[name] = _spin(turned.get(name, 0.0), dt * m["speed"], "裙转")
+	for i in shows.size():
+		_go_on(stage.cloths[i], shows[i], dt)
 	pose(t)
+
+
+## 这一件换成真布了没有：转多少已经在存好的那一格格里
+func _real(name: String) -> bool:
+	return stage.cloths.any(func(c: Dictionary) -> bool: return c["rig"] == name)
+
+
+## 真布往下放。幕：叫拉就放“放”，叫收就放“收”，一段放完才接下一段。裙子：起、转（一圈圈接着放）、停
+func _go_on(c: Dictionary, s: Array, dt: float) -> void:
+	if c["kind"] == "幕":
+		var shut: bool = s[0] == "放" and s[1] >= stage.long(c, "放") + c["late"] - 0.001
+		var open: bool = s[0] == "收" and s[1] >= stage.long(c, "收") + c["late"] - 0.001 or s[0] == "放" and s[1] == 0.0
+		if open and want["幕"] > 0.5:
+			s[0] = "放"
+			s[1] = 0.0
+			s[2] = true
+		elif shut and want["幕"] < 0.5:
+			s[0] = "收"
+			s[1] = 0.0
+			s[2] = true
+		if s[2]:
+			s[1] += dt
+			if s[1] >= stage.long(c, s[0]) + c["late"]:
+				s[1] = stage.long(c, s[0]) + c["late"]
+				s[2] = false
+		stage.play(c, s[0], maxf(s[1] - c["late"], 0.0))
+		return
+	if not s[2]:
+		if want["裙转"] < 0.5:
+			return
+		s[0] = "起"
+		s[1] = 0.0
+		s[2] = true
+	s[1] += dt
+	if s[1] >= stage.long(c, s[0]):
+		s[1] -= stage.long(c, s[0])
+		if s[0] == "停":
+			s[0] = "起"
+			s[1] = 0.0
+			s[2] = false
+		else:
+			s[0] = "转" if want["裙转"] > 0.5 else "停"
+	stage.play(c, s[0], s[1], s[0] == "转")
 
 
 ## 裙子、弦轮转：叫停以后接着转回正面才停，快到的时候慢下来
@@ -78,15 +126,22 @@ func _late(k: float, late: float) -> float:
 	return smoothstep(0.0, 1.0, clampf(k * 1.4 - late * 0.4, 0.0, 1.0))
 
 
-## 直接摆成某个样子，出图用："裙转:0.25,裙升:1,门:1,幕:0.5,轮:0.1"。裙转、轮写的是转了几圈
+## 直接摆成某个样子，出图用："裙转:0.25,裙升:1,门:1,幕:0.5,轮:0.1"。裙转、轮写的是转了几圈；真布写“布”加哪一段，后头是第几秒："布放:1.2,布起:2"
 func snap(text: String) -> void:
 	for k: String in want:
 		want[k] = 0.0
 		have[k] = 0.0
 	turned.clear()
+	for c: Dictionary in stage.cloths:
+		stage.play(c, c["clips"].keys()[0], 0.0)
 	for q in text.split(",", false):
 		var k := q.get_slice(":", 0)
 		var v := float(q.get_slice(":", 1))
+		if k.begins_with("布"):            # 布放:1.2 就是真布那一段放到第 1.2 秒
+			for c: Dictionary in stage.cloths:
+				if c["clips"].has(k.substr(1)):
+					stage.play(c, k.substr(1), v)
+			continue
 		if k in ["裙转", "轮"]:
 			for name: String in moves:
 				if moves[name]["kind"] == k.left(1):

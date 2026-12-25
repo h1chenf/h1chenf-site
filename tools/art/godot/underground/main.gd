@@ -4,9 +4,11 @@ extends Node3D
 ##   godot --path . -- --room 针尖栈道                         从这一间开始，也可以写 1 到 5
 ##   … --shot 图.png [--cam 图] [--go 38.5] [--eye x,y,z,看x,看y,看z,焦距÷宽] [--fine]      出一张图
 ##   … --film 目录 [--from 0 --to 100 --fps 15 --pace 4.4 --open 2.5]      从头走一遍，一帧帧存下来；open：开头那个镜头停几秒
+##   … --film 目录 --cam 图 [--crop 0.6,0,1,0.45] [--cue 0.7:幕:1,7:幕:0 --long 13]      镜头钉住只录一块；cue：第几秒叫哪一样动、停
 ##   … --frames 60                                             量每帧多少毫秒
 ##   … --still                                                 吊着的东西停住不晃，拿来和图对
 ##   … --shots "a.png=图@裙转:0.25,门:1,幕:0.5"                能动的件摆成什么样再出图，写法见 act.gd
+##   … --old                                                   会动的布还用照图投上去的那一版
 ##   … --bright 4                                              整个提亮四倍，查暗处有没有穿帮；--cut 0 或 1：挡路的崖不剖、全剖
 
 const PACE := 4.4            ## 跑起来每秒几米
@@ -221,8 +223,15 @@ func _stand(at: Vector3, ahead: Vector3, up: Vector3, l: float, shift := Vector2
 ## 用户那张图的镜头
 func _picture(name: String) -> void:
 	var c: Dictionary = stage.info["cams"][name]
+	var l: float = c["lens"]
+	var off := _shift(c)
+	if _arg("--crop"):            # 只照画面里的一块，四个数都除以画面宽
+		var e := _arg("--crop").split_floats(",")
+		var w := e[2] - e[0]
+		l /= w
+		off = (off + Vector2((e[0] + e[2]) / 2.0 - 0.5, c["aspect"] / 2.0 - (e[1] + e[3]) / 2.0)) / w
 	_mood(0.0)
-	_stand(_v(c["at"]), _v(c["ahead"]), -_v(c["down"]), c["lens"], _shift(c))
+	_stand(_v(c["at"]), _v(c["ahead"]), -_v(c["down"]), l, off)
 	stage.set_all("cut", Vector4.ZERO)
 	stage.set_all("cut_gate", 0.0)
 	if hero:
@@ -490,9 +499,13 @@ func _film(dir: String) -> void:
 func _perform(dir: String, fps: float, show: Dictionary) -> void:
 	var hold := float(_arg("--open", "2.0"))
 	var at: Array = show["at"]
-	for i in int((hold + float(show["long"])) * fps):
+	var cues: Array = show["cue"]
+	if _arg("--cue"):
+		cues = Array(_arg("--cue").split(",")).map(func(q: String) -> Array: return [float(q.get_slice(":", 0)), q.get_slice(":", 1), float(q.get_slice(":", 2))])
+	var nailed := _arg("--cam") != ""            # 镜头钉在图上那个位置，不跟着人走
+	for i in int((hold + float(_arg("--long", str(show["long"])))) * fps):
 		var t := i / fps - hold
-		for c: Array in show["cue"]:
+		for c: Array in cues:
 			if c[0] > t - 1.0 / fps and c[0] <= t:
 				act.want[c[1]] = c[2]
 		clock = i / fps
@@ -509,7 +522,8 @@ func _perform(dir: String, fps: float, show: Dictionary) -> void:
 		behind = maxf(-where, 0.0)
 		gait = STAND if pace == 0.0 or t > at[-1][0] else WALK if absf(pace) < 2.6 else RUN
 		stage.set_all("clock", clock)
-		_follow(signf(pace))
+		if not nailed:
+			_follow(signf(pace))
 		await RenderingServer.frame_post_draw
 		await RenderingServer.frame_post_draw
 		_shoot("%s/%04d.jpg" % [dir, i])
