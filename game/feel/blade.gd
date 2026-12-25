@@ -117,7 +117,7 @@ static func _at(p: CharacterBody2D, tick: int) -> Array:
 		if not (a.d["pts"] as Dictionary).has("tip"):
 			return []
 		var i: int = a.frame_at(tick)
-		return [a.pt("hilt", i), a.pt("tip", i)]
+		return [a.pt("hilt", i) + p.skills.fly_off, a.pt("tip", i) + p.skills.fly_off]
 	if _d.is_empty():
 		_d = JSON.parse_string(FileAccess.get_file_as_string(PATH))
 	var rows: Array = _d.get(p._move, [])

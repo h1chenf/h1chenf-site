@@ -30,6 +30,7 @@ sync_scripts() {
   cp "$HERE"/game/boss/tailor/stage/*.gd* "$PLAY/boss/tailor/stage/"
   cp "$TAILOR_OUT"/stage/* "$PLAY/boss/tailor/stage/art/"
   cp -r "$TAILOR_OUT"/game/tailor* "$PLAY/boss/tailor/data/"
+  (cd "$HERE" && python3 refit_fight.py "$PLAY/boss/tailor/data/tailor.json" >/dev/null)      # 表和旋钮用仓库里现在的，不用重烘
   rm -rf "$PLAY/boss/tailor/data/sfx"                # 她的临时声音默认不放
   [ -z "${SFX:-}" ] || cp -r "$TAILOR_OUT/game/sfx" "$PLAY/boss/tailor/data/"
 }

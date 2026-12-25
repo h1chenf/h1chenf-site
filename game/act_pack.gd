@@ -10,6 +10,7 @@ extends RefCounted
 const ArtCache: GDScript = preload("res://art_cache.gd")
 const DIR: String = "acts/"
 const BOIL_TICKS: int = 12           # 油画的干笔边隔几个 tick 换一次
+const PX_PER_M: float = 34.285714
 
 var name: String = ""
 var d: Dictionary = {}
@@ -18,6 +19,7 @@ var total: int = 0                   # 一共几个 tick
 var start: Array[int] = []           # 每帧从第几个 tick 起
 var _at: PackedInt32Array = PackedInt32Array()     # 第几个 tick → 第几帧
 var _px: Array = []                  # 颜色、法线、遮罩（第一次放时读，之后留着）
+var fly_off: Vector2 = Vector2.ZERO  # 飞在外面的刀比图里多飞了多少（像素，朝前、往下为正；skill_book 的 toss 管着）
 
 
 ## 一招的数据（acts/<招>/act.json）；没有或者坏了返回空表。
@@ -64,8 +66,8 @@ func pt(what: String, i: int) -> Vector2:
 
 
 ## 飞在外面的那把刀：这一帧有就摆上（和主角同一张图、同一个材质），刀在手里就收起来。f = [x, y, w, h, ox, oy, 在身子前面?]，null = 没飞。
-## 招被打断时由技能册统一收（组 act_fly）。
-func _show_fly(host: Sprite2D, f: Variant) -> void:
+## 招被打断时由技能册统一收（组 act_fly）。k = 这一套图一个像素房间的像素有多大。
+func _show_fly(host: Sprite2D, f: Variant, k: float) -> void:
 	var b: Sprite2D = host.get_node_or_null("fly")
 	if f == null:
 		if b != null:
@@ -82,6 +84,7 @@ func _show_fly(host: Sprite2D, f: Variant) -> void:
 	b.texture = host.texture
 	b.region_rect = Rect2(f[0], f[1], f[2], f[3])
 	b.offset = -Vector2(f[4], f[5])
+	b.position = fly_off.round() if k == 1.0 else fly_off * k
 	b.show_behind_parent = int(f[6]) == 0
 	b.visible = true
 
@@ -108,7 +111,7 @@ func show_px(act: Node2D, i: int) -> void:
 		act.use_sheet(_px, float(d["px"]["sheet"][1]))
 	var r: Array = d["px"]["rects"][clampi(i, 0, n - 1)]
 	act.place(Rect2(r[0], r[1], r[2], r[3]), Vector2(r[4], r[5]))
-	_show_fly(act.sprite, _fly_at(d["px"], i))
+	_show_fly(act.sprite, _fly_at(d["px"], i), 1.0)
 
 
 # ---------------- 油画房间 ----------------
@@ -124,4 +127,4 @@ func show_oil(room: Node, i: int) -> void:
 	var r: Array = o["rects"][k]
 	room.show_cell(DIR + name + "/oil", int(r[0]), Rect2(r[1], r[2], r[3], r[4]), Vector2(r[5], r[6]), float(o["edge_px"]), float(start[k] / BOIL_TICKS))
 	var f: Variant = _fly_at(o, i)
-	_show_fly(room.hero, (f as Array).slice(1) if f != null else null)       # 刀和身子一定在同一页（oil_pages.py 排的）
+	_show_fly(room.hero, (f as Array).slice(1) if f != null else null, float(o["px_per_m"]) / PX_PER_M)       # 刀和身子一定在同一页（oil_pages.py 排的）

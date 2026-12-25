@@ -7,6 +7,10 @@ const Rooms: GDScript = preload("res://rooms.gd")
 const Luobiying: GDScript = preload("res://luobiying.gd")
 const OilRoom: GDScript = preload("res://oil/oil_room.gd")
 
+const Lamps = preload("res://lamp/lamps.gd")
+const Lamp: GDScript = preload("res://lamp/lamp.gd")
+const Save = preload("res://save/save_system.gd")
+
 @export var room_id: String = "kaichang"
 
 var def: Dictionary
@@ -14,6 +18,7 @@ var level: Node2D
 var enemy: Node2D = null
 var oil: Node3D = null              # 12-17：油画房间（残亭）的画面；像素房间是 null
 var foes: Array = []                # 12-17 除了 enemy 以外，这个房间里别的敌人（油画房间的洇影批量）
+var lamps: Array[Node2D] = []       # 12-24：这个房间里的油灯（lamp/lamps.gd）
 var cam_min: float
 var cam_max: float
 
@@ -25,6 +30,12 @@ func _ready() -> void:
 	level = Level.new()
 	level.room = def
 	add_child(level)
+	for id: String in Lamps.in_room(room_id):
+		var l: Node2D = Lamp.new()
+		l.setup(id, Save.is_lit(id))
+		l.add_to_group("lamp")
+		add_child(l)
+		lamps.append(l)
 	if (def["want"] as Array).has("luobiying"):
 		enemy = Luobiying.new()
 		enemy.wall_x = Level.WALL_X
