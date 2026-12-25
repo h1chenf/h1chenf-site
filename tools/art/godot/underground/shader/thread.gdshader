@@ -6,7 +6,7 @@ render_mode unshaded, cull_back, shadows_disabled, ambient_light_disabled, fog_d
 uniform vec3 body = vec3(0.90, 0.90, 0.94);
 uniform vec3 edge_col = vec3(0.42, 0.42, 0.50); // 背着光的那一侧
 uniform float range = 3.0;
-uniform float thin = 0.62; // 最少半个线宽占几个像素
+uniform float thin = 0.75; // 最少半个线宽占几个像素
 varying vec3 world;
 varying vec3 facing;
 varying vec4 lit;

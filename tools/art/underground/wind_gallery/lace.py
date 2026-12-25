@@ -177,7 +177,7 @@ def bay(i):
 NEAR = {0: .55, 1: .75, 2: 1.0, 3: 1.0, 4: 1.0, 5: .95, 6: .85, 7: .62, 8: .5, 9: .42, 10: .38, 11: .34, 12: .34}          # 每间离镜头最近的时候有多近：远的少用点面
 def wallpaper(i, back):
     """第 i 间的花格：前头粗的一层厚，后头细的一层薄，错开，斜着看有深有浅。back：要哪一层。"""
-    q = NEAR[i]; A_, B_, hole = bay(i); L, o, t, w = ((A_, .06, .36, None), (B_, -.22, .17, hole))[back]; return panel(i, L, o, t, .62, .030 if q > .6 else .04, hole=w, tol=.014 / q, long=.62 / q, step=.42 / q, small=.02)
+    q = NEAR[i]; A_, B_, hole = bay(i); L, o, t, w = ((A_, .06, .36, None), (B_, -.22, .17, hole))[back]; return panel(i, L, o, t, .62, .030 if q > .6 else .04, hole=w, tol=(.018 if back else .014) / q, long=(.85 if back else .62) / q, step=(.70 if back else .42) / q, small=.02)
 def panel(i, L, o, thick, crown, h, hole=None, **kw):
     """平面上的花样 → 灯罩面上的石条。o：靠外多少米，thick：往后厚多少，crown：鼓多高（几倍粗）。
     返回 (点, 三角, 朝向, 纹)；纹：横着是离边几米（0 边，负的是侧面和背后），竖着是高。"""

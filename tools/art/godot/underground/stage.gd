@@ -32,6 +32,8 @@ func open(dir: String, room: String) -> void:
 			m.extra_cull_margin = 16000.0
 		if info.has("mirror") and p["mat"] in info["mirror"]["mats"]:            # 磨光的地面自己不进倒影
 			m.layers = WATER_LAYER
+		if info.has("mirror") and info["mirror"].get("skip", []).any(func(k: String) -> bool: return p["name"].begins_with(k)):            # 倒影里看不出来的细东西不用照
+			m.layers = WATER_LAYER
 		add_child(m, true)
 	if info.has("lake"):
 		_water(dir, info["lake"])

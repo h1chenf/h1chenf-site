@@ -54,11 +54,12 @@ def cone():
     return g
 
 
-FAR1, FAR2 = p.CAM + unit(p.ray(1720, 545)) * 900, p.CAM + unit(p.ray(1840, 505)) * 900          # 两根长线绷到哪：天边，图外头
+FAR1, FAR2 = p.CAM + unit(p.ray(1720, 545)) * 900, p.CAM + unit(p.ray(1840, 505)) * 105          # 两根长线绷到哪：天边，图外头（第二根从圆台前头过去）
+POST2 = A(10.55, 24.25, p.DECK_Z + 1.12)          # 第二根在小露台前角的栏杆柱上绕了一道
 def long():
     """两根最长的，和从灯罩沿上垂下去没进云里的几根。返回 (线, 桩)。"""
-    g, s = M(), M(); q = p.RING + [p.RING_R * math.cos(-.02), p.RING_R * math.sin(-.02), 1.12]; a = p.wall(10.6, 31.0, .7); g.put(line(a, q, .040, 2)); g.put(line(q, FAR1, .040, 3, 0, 4, .5)); s.put(peg(a, out(10.6, 31.0))); a = p.wall(10.75, 15.0, .9); m = p.on(1092, 375, y=27.5); g.put(line(a, m, .038)); g.put(line(m, FAR2, .038, 3, 0, 4, .5)); s.put(peg(a, out(10.75, 15.0)))
-    g.put(line(p.wall(5, 23.5, 1.0), p.wall(10.6, 31.0, .7), .024, 2, .3)); g.put(line(p.wall(6, 16.5, 1.0), p.wall(10.75, 15.0, .9), .022, 2, .3)); [g.put(line(b, b - [0, 0, L], .016, 1, 0, 3, .010)) for u, z, L in ((10.95, 44, 60), (11.0, 40, 52), (11.0, 36.5, 50), (10.9, 47.5, 64), (11.05, 42, 26)) for b in [p.wall(u, z, p.PROUD + 1.1)]]; [g.put(line((x, y, z), (x, y, z - L), .016, 1, 0, 3, .010)) for x, y, z, L in ((13.2, 31.0, 8.6, 34), (15.4, 32.0, 8.6, 40), (19.6, 33, 13.6, 44), (5.5, 12.2, 3.0, 22))]; return g, s
+    g, s = M(), M(); q = p.RING + [p.RING_R * math.cos(-.02), p.RING_R * math.sin(-.02), 1.12]; a = p.wall(10.6, 31.0, .7); g.put(line(a, q, .040, 2)); g.put(line(q, FAR1, .040, 3, 0, 4, .5)); s.put(peg(a, out(10.6, 31.0))); a = p.wall(10.75, 15.0, .9); m = POST2; g.put(line(a, m, .036, 2, .15)); g.put(line(m, m + (FAR2 - m) * 8, .036, 3, 0, 4, .4)); s.put(peg(a, out(10.75, 15.0)))
+    g.put(line(p.wall(5, 23.5, 1.0), p.wall(10.6, 31.0, .7), .024, 2, .3)); g.put(line(p.wall(6, 16.5, 1.0), p.wall(10.75, 15.0, .9), .022, 2, .3)); [g.put(line(b, b - [0, 0, L], .016, 1, 0, 3, .010)) for u, z, L in ((10.95, 44, 60), (11.0, 40, 52), (11.0, 36.5, 50), (10.9, 47.5, 64), (11.05, 42, 26)) for b in [p.wall(u, z, p.PROUD + 1.1)]]; [g.put(line((x, y, z), (x, y, z - L), .016, 1, 0, 3, .010)) for x, y, z, L in ((13.2, 31.0, 8.6, 34), (15.4, 32.0, 8.6, 40), (19.6, 33, 13.6, 44))]; return g, s
 
 
 def parts(): h, s, E = harp(); a, b = long(); return {'线_弦': h, '线_网': webs(E), '线_吊': cone(), '线_长': a, '桥_弦桩': s.put(b)}
