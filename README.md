@@ -5,6 +5,7 @@
 | 目录 | 里面是什么 |
 | --- | --- |
 | `docs/` | 设定文档 01–07，加上 `08-美术统一感规范.md` |
+| `taper/` | 新的 Godot 工程，游戏以后都做在这里。现在只有标杆间：一间黑剪影加雾的灰模房 |
 | `game/` | 旧试玩版的 Godot 工程。放下了，留着对照，不再往里加新内容 |
 | `tools/art/` | 做图用的脚本，说明在 `tools/art/README.md` |
 | `tools/billiards/` | 台球自检用的标准答案、球上的号码图、撞球吃库的声音是怎么出的；`pack/pack.sh` 把台球单独打成 Windows 压缩包发给别人玩 |
@@ -12,7 +13,29 @@
 | `制作总表.md` | 整个游戏要做的东西，一行一个，各做到哪一档 |
 | `CLAUDE.md`、`AGENTS.md` | 给 AI 协作者的规矩，两份内容一样，改的时候一起改 |
 
-## 玩
+## 新工程 `taper/`
+
+用 Godot 4.7.2 导入 `taper/project.godot`，按 F5。世界用米和秒，打斗都在一个平面上，镜头从侧面看。A、D 走，连按两下或按住 Ctrl 跑，空格跳，F1 换人在屏幕上的大小。
+
+不开窗口的自检，改了 `taper/` 就要跑，要“全部通过”。合并请求动到 `taper/` 时，GitHub 会自动跑同一条：
+
+```bash
+bash taper/check.sh              # 全部，几秒钟
+bash taper/check.sh move,camera  # 只跑这几条
+```
+
+| 文件夹 | 放什么 |
+| --- | --- |
+| `core/` | 米和秒的口径、按键表 |
+| `camera/` | 跟人的镜头，三档大小 |
+| `rooms/<名字>/` | 一间房一个文件夹，都从 `rooms/room.gd` 长出来。`godot --path taper -- --room=<名字>` 直接进那一间 |
+| `look/` | 灰模的雾和黑剪影 |
+| `hero/` | 主角，手感的数在 `nums.gd` |
+| `test/` | 自检，一条一个 `t_<名字>.gd` |
+
+`godot --path taper -- --shot=/tmp/a.png` 走一秒截一张图就退出，云端看画面用。
+
+## 玩旧试玩版
 
 用 Godot 4.7.2 导入 `game/project.godot`，按 F5。按键、招式和每个敌人的打法在 `game/怎么玩.txt`。
 
