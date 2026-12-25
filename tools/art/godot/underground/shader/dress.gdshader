@@ -1,0 +1,48 @@
+// 裙子：颜色、细褶、碎边都在那张大图上（第四个数是图上的透明），大褶子是真的面。会转，光按朝向现算（turning.gdshaderinc）。
+// 点上带的：COLOR 挤不挤（开方存）、边（轮廓边上是 0）、空着、挤不挤；CUSTOM0 的第四个数是深浅；CUSTOM1 实（1 不听图上的透明）、露（0 看不见）、往镜头右手边挪多远、是不是窄条。
+// 停着的时候轮廓全听图上的：边上不当它实，背面探出去的不露；转开了才是一圈完整的布。
+// 一件裙子是一张网，里头先画背面再画正面，碎边才透得出后头那层布。
+shader_type spatial;
+render_mode unshaded, blend_mix, cull_disabled, depth_draw_always, shadows_disabled, ambient_light_disabled, fog_disabled;
+#include "common.gdshaderinc"
+#include "turning.gdshaderinc"
+uniform sampler2D atlas : filter_linear_mipmap_anisotropic, repeat_disable, hint_default_white;
+uniform float gain = 1.0; // 大图和点上的深浅合起来还不够亮的，在这儿补
+uniform float through = 0.25; // 背后的光透过来几成
+uniform float hollow = 0.35; // 里头剩几成亮
+uniform float range = 3.0;
+uniform float water = -1000.0;
+varying vec3 world;
+varying vec3 facing;
+varying vec3 lit;
+varying vec3 behind; // 背面照到的光
+varying vec3 cut; // 深浅、实、露
+
+void vertex() {
+	vec4 more = unpack(CUSTOM1.x);
+	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	facing = normalize(mat3(MODEL_MATRIX) * NORMAL);
+	if (more.a > 0.5) { // 窄条（铁丝胳膊、脖子上的钉子）：总朝着镜头，转到侧面也不会没了
+		world += normalize(INV_VIEW_MATRIX[0].xyz) * (more.b - 0.5) * 0.5;
+		facing = normalize(INV_VIEW_MATRIX[2].xyz * vec3(1.0, 0.0, 1.0));
+		VERTEX = (inverse(MODEL_MATRIX) * vec4(world, 1.0)).xyz;
+	}
+	vec3 a = around(facing, world.y), b = around(-facing, world.y);
+	lit = COLOR.r * COLOR.r * (a + through * b);
+	behind = b * COLOR.a * hollow;
+	float away = smoothstep(0.985, 0.90, MODEL_MATRIX[0].x / length(MODEL_MATRIX[0].xyz)); // 转开了多少：十度以内算停着
+	cut = vec3(unpack(CUSTOM0.x).a * 2.0, more.r * mix(COLOR.g, 1.0, away), mix(more.g, 1.0, away));
+}
+
+void fragment() {
+	vec3 eye = CAMERA_POSITION_WORLD;
+	vec4 dye = texture(atlas, UV);
+	float a = max(dye.a, cut.y) * cut.z;
+	if (a < 0.02 || (eye.y < water && world.y < water)) {
+		discard;
+	}
+	float front = smoothstep(-0.15, 0.15, dot(normalize(facing), normalize(eye - world)));
+	vec3 c = dye.rgb * dye.rgb * cut.x * gain * max(mix(behind, lit, front), vec3(0.0));
+	ALBEDO = finish(airy(c, world, eye) * dim, OUTPUT_IS_SRGB, FRAGCOORD.xy);
+	ALPHA = a;
+}

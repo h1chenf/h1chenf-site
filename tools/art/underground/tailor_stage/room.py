@@ -1,6 +1,7 @@
 """裁缝戏台：打光、配材质、把能动的件挂好，存给游戏。先跑 tower.py dress.py drape.py hall.py props.py box.py（搭件）和 paint.py（细纹）。
 用法：room.py [快]      全算；存到 STAGE/裁缝戏台.bin、.json 和两张图
       room.py 只配      光用上回算好的，重新配材质，十几秒
+      room.py 只裙      只重搭了裙子或弦轮：别的光不用重算
       room.py 只改      只换材质、雾、镜头，一秒
 光先算好存在点上：灯一盏盏照（软影子），再弹三回。布的颜色和细褶从用户那张图来：图上的颜色除掉照在上面的光，剩下的就是布自己的，所以停在图上那个镜头时和图一样，拉幕、转身的时候光又是真的。
 会转的裙子、弦轮不能把光存死：量那一处四面八方来的光，拟合成 9 个数一组，由着色器按这会儿的朝向现算。"""
@@ -20,7 +21,7 @@ LAMPS = {
     '厅顶': ([(0, 20, 25)], 3.5, 80, NIGHT, 300), '厅底': ([(0, 40, 3)], 3.0, 60, NIGHT, 150), '窗前': ([(0, 44.6, 7), (0, 44.6, 14), (0, 44.6, 20), (-7.95, 44.6, 14), (7.95, 44.6, 14)], 2.2, 80, NIGHT, 40),
     '台口': ([(-6.0, -9.5, 5.0), (6.0, -9.5, 5.0)], 1.5, 30, COOL, 10)}
 WICK = p.A(-6.28, -4.12, .20); FIRE = (1.0, .62, .30)          # 小油灯的火苗
-BODY = {'黑木': (.030, .029, .032), '塔银': (.105, .103, .110), '银': (.26, .255, .27), '暗': (.006,) * 3, '过道': (.05, .05, .055), '铁': (.05, .049, .053), '石': (.20, .205, .225), '窗': (.3,) * 3, '外': (.3,) * 3, '铅': (.05, .05, .056), '远木': (.10, .10, .11), '盒木': (.035, .034, .037), '盒皮': (.13, .128, .135), '盒银': (.34, .333, .345), '轮': (.34, .333, .345), '蜡': (.80, .77, .73), '台木': (.0065, .0062, .0070), '桌木': (.050, .044, .040), '铜': (.34, .22, .10), '灯罩': (.3,) * 3, '线团': (.55, .53, .50), '裁片': (.62, .60, .58), '线头': (.7, .68, .64), '旧布': (.10, .102, .115), '黑布': (.030, .030, .034)}
+BODY = {'黑木': (.030, .029, .032), '银': (.26, .255, .27), '暗': (.006,) * 3, '过道': (.022, .022, .026), '铁': (.020, .0195, .022), '石': (.20, .205, .225), '窗': (.3,) * 3, '外': (.3,) * 3, '铅': (.05, .05, .056), '远木': (.10, .10, .11), '盒木': (.035, .034, .037), '盒皮': (.13, .128, .135), '盒银': (.34, .333, .345), '轮': (.34, .333, .345), '蜡': (.80, .77, .73), '台木': (.0065, .0062, .0070), '桌木': (.050, .044, .040), '铜': (.34, .22, .10), '灯罩': (.3,) * 3, '线团': (.55, .53, .50), '裁片': (.34, .33, .325), '线头': (.7, .68, .64), '旧布': (.10, .102, .115), '黑布': (.030, .030, .034)}
 CLOTH = {'白': (.70, .68, .69), '后': (.17, .17, .19), '黑': (.045, .045, .050), '兜': (.045, .045, .050), '裙': (.72, .70, .69)}
 albedo = lambda m: BODY[m] if m in BODY else CLOTH[m[0]]
 MOVES = ('裙', '轮', '件_灯罩')          # 会转的：不挡别人的光，自己的光另算
@@ -31,6 +32,16 @@ FOG = dict(low=(.050, .060, .078), high=(.030, .037, .050), band=(0, 24), far=(2
 # ---------- 光 ----------
 def bulbs(): return [(at, col * w, size, reach) for at_, size, reach, col, w in LAMPS.values() for at in at_ for col in [col]] + [(WICK, A(*FIRE) * 1.6, .05, 9)]
 def flip(q): return q['V'] - q['N'] * .006, q['F'][:, ::-1], q['C'], -q['N']          # 布的背面：另当一张，挪开半厘米
+def own(P, spots):
+    """裙子、轮子自己挡自己。{名: 点上挤不挤}。"""
+    o = {}
+    for n in spots:
+        g = [q for q in P if q['架'] == n]; S, _ = l.scene([(q['V'], q['F']) for q in g]); V, N = np.vstack([q['V'] for q in g]), np.vstack([q['N'] for q in g]); T = l.tight(V, N, S, .55 if n[0] == '裙' else .3, 72); a = 0
+        for q in g: o[q['名']] = T[a:a + len(q['V'])]; a += len(q['V'])
+    return o
+def swap():
+    """裙子不挡别人的光：只改了裙子的话，别的都用上回算好的。"""
+    w = pickle.load(open(WARMED, 'rb')); P = scene.parts(); w.update(P=P, R=scene.rigs()); w['tight'].update(own(P, w['spots'])); pickle.dump(w, open(WARMED, 'wb'), 4)
 def shine(quick=False):
     t = time.time(); tick = lambda x: print(x, round(time.time() - t, 1), 's', flush=True); P = scene.parts(); R = scene.rigs(); parts = {q['名']: (q['V'], q['F'], q['C'], q['N']) for q in P}; soft = [q for q in P if '格' in q or q['材'] == '兜']; parts.update({'背_' + q['名']: flip(q) for q in soft})
     X, Y = np.meshgrid(CHART[0] + np.arange(.125, CHART[2], .25), CHART[1] + np.arange(.125, CHART[3], .25)); G = k.grid(np.stack([X, Y, 0 * X], -1)); _, Fg, _ = G.tris(); parts['图_地'] = (np.stack([X, Y, 0 * X], -1).reshape(-1, 3), Fg, np.ones(X.size), np.broadcast_to(A(0, 0, 1), (X.size, 3)).copy()); D = l.ball(160); spots = {}
@@ -46,12 +57,9 @@ def shine(quick=False):
         for n_ in turns: have = {n: E[at[n]] + (0 if B is None else B[n][0]) for n in want}; base and have.update(base); B = l.bake(parts, [], lambda d: SKY, al, n_, glow, out, log=False, lit=have, only=want); tick(f'弹一回 {n_}')
         return {n: (*l.mix(B[n][0], B[n][1], E[at[n]], M[at[n]]), B[n][2]) for n in want}
     L = lit(parts, want); late = {q['名']: dict(q, V=q['合'].reshape(-1, 3), N=drape.normals(q['合']).reshape(-1, 3)) for q in P if '合' in q}; P2 = dict(parts); [P2.update({n: (q['V'], q['F'], q['C'], q['N']), '背_' + n: flip(q)}) for n, q in late.items()]; two = [w + n for n in late for w in ('', '背_')]; L2 = lit(P2, two, {n: v[0] for n, v in L.items() if n not in two}, ((160,) if quick else (300,)))
-    S, _ = l.scene([parts[n][:2] for n in solid]); hard = [q for q in P if q['材'] in ('黑木', '银', '塔银', '铁', '盒木', '盒银', '台木', '桌木', '石', '铜')]; tight = {}; V, N = np.vstack([q['V'] for q in hard]), np.vstack([q['N'] for q in hard]); a = 0; T = l.tight(V, N, S, .16, 48)
+    S, _ = l.scene([parts[n][:2] for n in solid]); hard = [q for q in P if q['材'] in ('黑木', '银', '铁', '盒木', '盒银', '台木', '桌木', '石', '铜')]; tight = {}; V, N = np.vstack([q['V'] for q in hard]), np.vstack([q['N'] for q in hard]); a = 0; T = l.tight(V, N, S, .16, 48)
     for q in hard: tight[q['名']] = T[a:a + len(q['V'])]; a += len(q['V'])
-    for n in spots:          # 裙子、轮子自己挡自己
-        g = [q for q in P if q['架'] == n]; S, _ = l.scene([(q['V'], q['F']) for q in g]); V, N = np.vstack([q['V'] for q in g]), np.vstack([q['N'] for q in g]); T = l.tight(V, N, S, .55 if n[0] == '裙' else .3, 72); a = 0
-        for q in g: tight[q['名']] = T[a:a + len(q['V'])]; a += len(q['V'])
-    pickle.dump(dict(P=P, R=R, L=L, late={n: (late[n]['V'], L2[n][0], L2['背_' + n][0]) for n in late}, tight=tight, spots=spots, D=D, shape=X.shape), open(WARMED, 'wb'), 4); tick('存好')
+    tight.update(own(P, spots)); pickle.dump(dict(P=P, R=R, L=L, late={n: (late[n]['V'], L2[n][0], L2['背_' + n][0]) for n in late}, tight=tight, spots=spots, D=D, shape=X.shape), open(WARMED, 'wb'), 4); tick('存好')
 SKY = A(.010, .012, .016); GLASS = 1.0          # 一点到处都有的底光；窗玻璃自己多亮
 
 
@@ -74,22 +82,23 @@ def spread(V, F, X, box):
         if m.sum() > 50: break
     o = np.zeros((h, w, X.shape[1]), np.float32); f = G[T[m] // 2]; b = B[m]; o[m] = X[f[:, 0]] * (1 - b[:, :1] - b[:, 1:]) + X[f[:, 1]] * b[:, :1] + X[f[:, 2]] * b[:, 1:]; return o, m
 def fill(o, m): i = ni.distance_transform_edt(~m, return_distances=False, return_indices=True); return o[tuple(i)]
+def trust(a): return (a >= .9) | (a >= .15) & (ni.distance_transform_edt(a < .9) > 5)          # 哪些像素的颜色信得过：实的，还有离实的远远的细线；实的边上那一圈半透明的，掺了后头的颜色
 def dyes(w, light):
-    """每层布一张：{层: (颜色 (高, 宽, 3), 左上角, 乘多少, 平均什么颜色)}。light：{名: 点上照到多少光}。"""
+    """每层布一张：{层: (颜色和透明 (高, 宽, 4), 左上角, 乘多少, 平均什么颜色)}。light：{名: 点上照到多少光}。透明只有裙子用。"""
     drape.house('左'); drape.house('右'); box.skin(); own = {}; lim = {}
     for q in w['P']:
         if '布' not in q: continue
-        uv, L = q['布']; b = np.r_[uv.min(0) - 5, uv.max(0) + 5]; lim[L] = np.r_[np.minimum(lim[L][:2], b[:2]), np.maximum(lim[L][2:], b[2:])] if L in lim else b; g = q['架'] or L
-        if g == L or not q['架']: own.setdefault(L, []).append(q)
+        uv, L = q['布']; b = np.r_[uv.min(0) - 5, uv.max(0) + 5]; lim[L] = np.r_[np.minimum(lim[L][:2], b[:2]), np.maximum(lim[L][2:], b[2:])] if L in lim else b
+        if q.get('前') != 0 and L.startswith(q['架'] or L): own.setdefault(L, []).append(q)
     o = {}
     for L, Q in own.items():
-        c, a, at = drape.layer(L); b = lim[L]; b = np.r_[np.maximum(b[:2], [at[0], -40]), np.minimum(b[2:], [at[0] + c.shape[1] / 2, at[1] + c.shape[0] / 2])]; b = np.round(b * 2) / 2; h, wd = round((b[3] - b[1]) * 2), round((b[2] - b[0]) * 2); y, x = np.mgrid[:h, :wd]; yy, xx = (np.clip(y + round((b[1] - at[1]) * 2), 0, c.shape[0] - 1), np.clip(x + round((b[0] - at[0]) * 2), 0, c.shape[1] - 1)); C = drape.bleed(c, a)[yy, xx]; E, M = np.zeros((h, wd, 3), np.float32), np.zeros((h, wd), bool)
-        for q in Q: e, m = spread(q['布'][0], q['F'][:q.get('前')], np.c_[light[q['名']] * q['C'][:, None], p.seen(q['V'])[:, 2]], b); E[m] = e[m][:, :3]; M |= m; far = float(np.median(e[m][:, 3]))
-        E = fill(E, M); g = np.array([ni.gaussian_filter(E[..., i], 1.2) for i in range(3)]).transpose(1, 2, 0); T = 1 - (1 - 2 ** (-max(far - FOG['far'][0], 0) / FOG['far'][1])) * FOG['top']; thick = A(*FOG['low']) * (1 - T); y_ = np.maximum(g @ LUM, 1e-4); X = np.maximum(C - thick, .0006) / (np.maximum(g, .4 * y_[..., None]) * T); lum = X @ LUM; ok = M & (a[yy, xx] > .8); mid = np.median(lum[ok]); keep = np.clip(lum, mid * .10, mid * (3.0 if L[0] in '白裙' else 40.0 if L[0] == '盒' else 14.0)); X = X * (keep / np.maximum(lum, 1e-6))[..., None]; hi = np.percentile(X[ok].max(1), 99.7); o[L] = (np.clip(X / hi, 0, 1), b[:2], hi, X[ok].mean(0)); w.setdefault('账', {})[L] = (float(np.median(y_[ok])), float(mid), float(hi))          # 黑布下半截光弱、图上却亮，得让它亮得上去
+        c, a, at = drape.layer(L); b = lim[L]; b = np.r_[np.maximum(b[:2], [at[0], -40]), np.minimum(b[2:], [at[0] + c.shape[1] / 2, at[1] + c.shape[0] / 2])]; b = np.round(b * 2) / 2; h, wd = round((b[3] - b[1]) * 2), round((b[2] - b[0]) * 2); y, x = np.mgrid[:h, :wd]; yy, xx = (np.clip(y + round((b[1] - at[1]) * 2), 0, c.shape[0] - 1), np.clip(x + round((b[0] - at[0]) * 2), 0, c.shape[1] - 1)); C = drape.bleed(c, a, trust(a) if L[0] == '裙' else a >= .9)[yy, xx]; al = a[yy, xx]; E, M, near = np.zeros((h, wd, 3), np.float32), np.zeros((h, wd), bool), np.full((h, wd), 1e9)
+        for q in Q: e, m = spread(q['布'][0], q['F'][:q.get('前')], np.c_[light[q['名']] * q['C'][:, None], p.seen(q['V'])[:, 2]], b); far = float(np.median(e[m][:, 3])) if m.any() else far; m &= e[..., 3] < near; E[m] = e[m][:, :3]; near[m] = e[m][:, 3]; M |= m
+        E = fill(E, M); g = np.array([ni.gaussian_filter(E[..., i], 1.2) for i in range(3)]).transpose(1, 2, 0); T = 1 - (1 - 2 ** (-max(far - FOG['far'][0], 0) / FOG['far'][1])) * FOG['top']; thick = A(*FOG['low']) * (1 - T); y_ = np.maximum(g @ LUM, 1e-4); X = np.maximum(C - thick, .0006) / (np.maximum(g, .4 * y_[..., None]) * T); lum = X @ LUM; ok = M & (al > min(.8, .6 * al[M].max())); mid = np.median(lum[ok]); keep = np.clip(lum, mid * .10, mid * {'白': 3.0, '裙': 8.0, '盒': 40.0}.get(L[0], 14.0)); X = X * (keep / np.maximum(lum, 1e-6))[..., None]; hi = np.percentile(X[ok].max(1), 99.7); o[L] = (np.dstack([np.clip(X / hi, 0, 1), al if L[0] == '裙' else 1 + 0 * al]), b[:2], hi, X[ok].mean(0)); w.setdefault('账', {})[L] = (float(np.median(y_[ok])), float(mid), float(hi))          # 黑布下半截光弱、图上却亮，得让它亮得上去
     return o
 def atlas(D, W=4096, H=2048):
     """拼成一张大图。返回 (图, {层: (左上角像素, 图上的左上角)})。"""
-    im, put = np.zeros((H, W, 3), np.float32), {}; x = y = tall = 0
+    im, put = np.zeros((H, W, 4), np.float32), {}; x = y = tall = 0
     for L in sorted(D, key=lambda n: -D[n][0].shape[0]):
         h, w = D[L][0].shape[:2]
         if x + w + 8 > W: x, y, tall = 0, y + tall + 8, 0
@@ -99,12 +108,12 @@ def atlas(D, W=4096, H=2048):
     return im, put
 
 
-# ---------- 后厅 ----------
-def hall(w, still=False):
-    """后厅的几件并成一张网。still：不算会开的那对门。返回 (点, 面, 从图上那个镜头看过去什么颜色，雾算进去了, 朝向, 有多敞亮)。"""
+# ---------- 照图投上去的 ----------
+def seen(w, which, still=False):
+    """which 挑出来的几件（后厅，或者两边的塔和台沿）并成一张网。still：不算会动的。返回 (点, 面, 从图上那个镜头看过去什么颜色，雾算进去了, 朝向, 有多敞亮)。"""
     V, F, C, N, O, n = [], [], [], [], [], 0
     for q in w['P']:
-        if not onto.is_hall(q['名']) or still and q['架']: continue
+        if not which(q['名']) or still and q['架']: continue
         a, _, c = w['L'][q['名']]; j = ss(.15, .85, w['tight'].get(q['名'], np.zeros(len(a)))); o = A(.105, .130, .185) * pane(q['V'])[:, None] if q['材'] == '窗' else A(*albedo(q['材'])) * a / np.pi * ((1 - .72 * j) * q['C'])[:, None]; far = np.linalg.norm(q['V'] - p.CAM, axis=1); f = ((1 - 2 ** (-np.maximum(far - FOG['far'][0], 0) / FOG['far'][1])) * FOG['top'])[:, None]; V.append(q['V']); F.append(q['F'] + n); N.append(q['N']); O.append(c * (1 - .7 * j)); n += len(a); C.append(o * (1 - f) + f * (A(*FOG['low']) + (A(*FOG['high']) - A(*FOG['low'])) * ss(*FOG['band'], q['V'][:, 2])[:, None]))
     return np.vstack(V), np.vstack(F), np.vstack(C).astype(np.float32), np.vstack(N), np.concatenate(O)
 
@@ -113,19 +122,14 @@ def hall(w, still=False):
 def tube(C, r):
     """一根线：四面的细管子。返回 (点, 面, 朝向)。"""
     T = unit(np.gradient(C, axis=0)); a = unit(np.cross(T, A(.31, .87, .13))); b = np.cross(T, a); t = np.linspace(0, 2 * np.pi, 5); N = a[:, None] * np.cos(t)[None, :, None] + b[:, None] * np.sin(t)[None, :, None]; V = (C[:, None] + N * r).reshape(-1, 3); N = N.reshape(-1, 3); F = drape.tris(len(C), 5); f = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); return V, F if (f * N[F[:, 0]]).sum() > 0 else F[:, ::-1], N
+BRIGHT = {'裙A': .85, '裙B': .75, '裙C': .85, '裙D': .30, '裙E': .30}          # 吊线多亮：后头几件的线图上淡得快看不见
 def strings():
-    """每件裙子的线：吊着的上头钉死（跟着走 0 成），下头跟着裙子；垂到台面的整根跟着。"""
+    """每件裙子的吊线：上头钉死（跟着走 0 成），下头跟着裙子。{名: [(点, 面, 朝向, 多亮, (多粗, 跟着走几成))…]}。"""
     Z = np.load(f'{scene.BOX}/裙.npz'); o = {}
     for q in Z.files:
-        n = q.split('|')[0]
-        if '|线' in q and not q.endswith('粗'):
-            C = Z[q]; r, up = Z[q + '|粗']; low = Z[n + '|轴'][2]
-            if up: C = C if C[0, 2] < C[-1, 2] else C[::-1]; C = np.vstack([C, C[-1] + [0, 0, 26 - C[-1, 2]]]); w = np.clip((26 - C[:, 2]) / (26 - C[0, 2]), 0, 1)
-            else: w = np.ones(len(C))
-        elif '|铁' in q: C, r, up, w = Z[q], .0045, False, np.ones(len(Z[q]))
-        else: continue
-        near = np.exp(-np.abs(C[:, 2] - low) / 1.6); e = (.16 + .55 * near) if up else (np.full(len(C), .10) if '|铁' in q else .30 * ss(0, 1.2, C[:, 2]) + .10); o.setdefault(n, []).append((*tube(C, r), np.repeat(e, 5), np.stack([np.full(len(C) * 5, r), np.repeat(w, 5)], 1)))
+        if '|线' in q and not q.endswith('粗'): n = q.split('|')[0]; C, r = Z[q], float(Z[q + '|粗']); C = C if C[0, 2] < C[-1, 2] else C[::-1]; C = np.vstack([C, C[-1] + [0, 0, 26 - C[-1, 2]]]); w = np.clip((26 - C[:, 2]) / (26 - C[0, 2]), 0, 1); o.setdefault(n, []).append((*tube(C, r), np.repeat(BRIGHT.get(n, .10) * (.40 + .60 * np.exp(-np.abs(C[:, 2] - Z[n + '|轴'][2]) / 1.6)), 5), np.stack([np.full(len(C) * 5, r), np.repeat(w, 5)], 1)))
     return o
+def stars(): Z = np.load(f'{scene.BOX}/裙.npz'); return {q[:-2]: Z[q] for q in Z.files if q.endswith('|星')}
 
 
 # ---------- 配 ----------
@@ -133,9 +137,9 @@ WOOD = dict(shader='solid', tex='纹_黑木', tile=2.4, wide=7.0, bump=.22, bump
 SILVER = dict(shader='solid', tex='纹_银', tile=1.1, wide=4.0, bump=.35, bump_wide=.3, pale=(.55, .545, .565), vein=.2, wear=1.0, shine=9.0, gloss=30.0, calm=.5, quiet=30.0)
 STONE = dict(shader='solid', tex='纹_砌石', tile=2.6, wide=11.0, bump=.6, bump_wide=.4, pale=(.30, .305, .33), vein=.2, wear=.7, shine=.25, gloss=16.0, quiet=20.0)
 def mats():
-    b = lambda m, base, **kw: dict(base, body=BODY[m], **kw); return {'黑木': b('黑木', WOOD), '台木': b('台木', WOOD, fibre=(1, 0, 0, 3.0), pale=(.018, .017, .019), shine=1.6), '远木': b('远木', STONE), '盒木': b('盒木', WOOD, tile=1.2), '桌木': b('桌木', WOOD, fibre=(1, 0, 0, 3.0), tile=1.4), '过道': b('过道', STONE), '暗': dict(b('暗', STONE), wear=0.0, shine=0.0), '铁': b('铁', SILVER, pale=(.16, .158, .165)), '银': b('银', SILVER), '塔银': b('塔银', SILVER, pale=(.24, .235, .25)), '盒银': b('盒银', SILVER), '轮': b('轮', SILVER, turns=1.0), '铜': b('铜', SILVER, pale=(.70, .48, .24)), '铅': b('铅', STONE, wear=.2), '外': dict(shader='solid', tex='纹_雾', body=(0, 0, 0), self=(.30, .36, .47), mottle=.35, tile=7.0, bump=0.0, bump_wide=0.0, shine=0.0), '石': b('石', STONE), '窗': dict(shader='solid', tex='纹_雾', body=(.02, .022, .028), self=(.105, .130, .185), mottle=.55, tile=6.0, bump=0.0, bump_wide=0.0, shine=0.0),
-                '蜡': dict(shader='solid', tex='纹_蜡', body=BODY['蜡'], pale=(.9, .87, .82), tile=1.2, wide=5.0, bump=.3, soft=.35, shine=.5, gloss=50.0, even=.6, wear=.4), '线团': b('线团', STONE, tex='纹_蜡'), '裁片': b('裁片', STONE, tex='纹_蜡', bump=.1), '线头': b('线头', STONE, tex='纹_蜡'), '灯罩': dict(shader='glass'), '旧布': dict(shader='cloth', drawn=0.0, body=BODY['旧布'], through=THROUGH), '黑布': dict(shader='cloth', drawn=0.0, body=BODY['黑布'], through=THROUGH), '线': dict(shader='thread', body=(.95, .94, .97), edge_col=(.55, .55, .62), by_light=1.0, thin=.55),
-                '后厅': dict(shader='onto', pic='图_戏台_厅', near_map='图_戏台_厅深', box=onto.box(onto.BOX), shot=onto.from_['shot'], deep=onto.DEEP, last=(607.0 - onto.BOX[1]) / (onto.BOX[3] - onto.BOX[1]), **{'from': onto.from_['cam']}),
+    b = lambda m, base, **kw: {**base, 'body': BODY[m], **kw}; return {'黑木': b('黑木', WOOD), '台木': b('台木', WOOD, fibre=(1, 0, 0, 3.0), pale=(.018, .017, .019), shine=1.6), '远木': b('远木', STONE), '盒木': b('盒木', WOOD, tile=1.2, body=(.012, .0117, .013), pale=(.03, .029, .031), shine=1.5), '桌木': b('桌木', WOOD, fibre=(1, 0, 0, 3.0), tile=1.4), '过道': b('过道', STONE), '暗': dict(b('暗', STONE), wear=0.0, shine=0.0), '铁': b('铁', SILVER, pale=(.070, .068, .074), shine=5.0), '银': b('银', SILVER), '盒银': b('盒银', SILVER), '轮': b('轮', SILVER, body=(.15, .146, .155), pale=(.74, .73, .76), wear=1.3, coat=.9, coat_halo=.16, limb=.55, turns=1.0), '铜': b('铜', SILVER, pale=(.70, .48, .24)), '铅': b('铅', STONE, wear=.2), '外': dict(shader='solid', tex='纹_雾', body=(0, 0, 0), self=(.30, .36, .47), mottle=.35, tile=7.0, bump=0.0, bump_wide=0.0, shine=0.0), '石': b('石', STONE), '窗': dict(shader='solid', tex='纹_雾', body=(.02, .022, .028), self=(.105, .130, .185), mottle=.55, tile=6.0, bump=0.0, bump_wide=0.0, shine=0.0),
+                '蜡': dict(shader='solid', tex='纹_蜡', body=BODY['蜡'], pale=(.9, .87, .82), tile=1.2, wide=5.0, bump=.3, soft=.35, shine=.5, gloss=50.0, even=.6, wear=.4), '线团': b('线团', STONE, tex='纹_蜡'), '裁片': b('裁片', STONE, tex='纹_蜡', bump=.05, bump_wide=.1, wear=.2, even=.85, vein=0.0), '线头': b('线头', STONE, tex='纹_蜡'), '灯罩': dict(shader='glass'), '旧布': dict(shader='cloth', drawn=0.0, body=BODY['旧布'], through=THROUGH), '黑布': dict(shader='cloth', drawn=0.0, body=BODY['黑布'], through=THROUGH), '线': dict(shader='thread', body=(.95, .94, .97), edge_col=(.55, .55, .62), by_light=1.0, thin=.70),
+                **{n: dict(shader='onto', pic=f'图_戏台_{t}', near_map=f'图_戏台_{t}深', box=onto.box(b), shot=onto.from_['shot'], deep=onto.DEEP, last=end, **{'from': onto.from_['cam']}) for n, t, b, end in (('后厅', '厅', onto.BOX, (607.0 - onto.BOX[1]) / (onto.BOX[3] - onto.BOX[1])), ('台口', '框', onto.FRAME, 1.0))},
                 '地': dict(shader='marble', tex='纹_大理石', lightmap='图_戏台_地光', drawn='图_戏台_石纹', drawn_box=onto.box(onto.FLOOR), behind='图_戏台_厅', behind_box=onto.box(onto.BOX), shot=onto.from_['shot'], chart=(CHART[0], -(CHART[1] + CHART[3]), CHART[2], CHART[3]), use_mirror=True, span=(13.0, 22.0), gain=1.9, shine=1.2, body=(.66, .665, .70), vein_col=(.035, .035, .05), **{'from': onto.from_['cam']})}
 def about(w, M):
     s = np.arange(-p.WALK, p.WALK + .01, .4); foot = np.c_[s, 0 * s, 0 * s]; E = [p.eye(x) for x in s]; SHIFT = (0, (p.HORIZON - p.H / 2) / p.W)
@@ -151,17 +155,20 @@ def mix():
     t = time.time(); w = pickle.load(open(WARMED, 'rb')); L, tight = w['L'], w['tight']; e = ground(L['图_地'][0], w['shape']); print('台面照到的光', np.percentile(e @ LUM, [5, 50, 95]).round(3)); M = mats(); sh = {n: fit(w, n) for n in w['spots']}; light, back = {}, {}
     for q in w['P']:
         n = q['名']
-        if q['架'] in sh and q['材'][0] == '裙': a = around(sh[q['架']], w['spots'][q['架']], q['N'], q['V'][:, 2]); b = around(sh[q['架']], w['spots'][q['架']], -q['N'], q['V'][:, 2]); light[n] = (a + THROUGH * b) * shade(tight[n])[:, None]
+        if q['架'] in sh and q['材'][0] == '裙':
+            if q['偏'].any(): tight[n] = 0 * tight[n]
+            a = around(sh[q['架']], w['spots'][q['架']], q['N'], q['V'][:, 2]); b = around(sh[q['架']], w['spots'][q['架']], -q['N'], q['V'][:, 2]); light[n] = (a + THROUGH * b) * shade(tight[n])[:, None]
         elif '背_' + n in L: f, b = L[n][0] / np.pi, L['背_' + n][0] / np.pi; light[n] = f + THROUGH * b; back[n] = np.clip(((b + THROUGH * f) @ LUM) / np.maximum(light[n] @ LUM, 1e-5), 0, 1)
         elif '布' in q: light[n] = L[n][0] / np.pi; back[n] = np.zeros(len(q['V']))
-    D = dyes(w, light); im, put = atlas(D); Image.fromarray((np.sqrt(np.clip(im, 0, 1)) * 255 + .5).astype(np.uint8)).save(f'{STAGE}/图_戏台_布.png'); print('布', {n: tuple(round(x, 3) for x in v) for n, v in w['账'].items()}, round(time.time() - t, 1), 's'); items = []; mean = {}; use = {}; [use.setdefault(q['材'], set()).add(q['布'][1]) for q in w['P'] if '布' in q]; strong = lambda m: round(max(max(D[n][2] for n in use[m]) / 1.9, 1.0), 3)          # 点上的深浅最多存到 2，再亮的放在材质里
+    drape.veil(onto.save(seen(w, onto.is_hall)[:3], seen(w, onto.is_frame)[:3]), onto.BOX[:2]); D = dyes(w, light); im, put = atlas(D); im[..., :3] = np.sqrt(np.clip(im[..., :3], 0, 1)); Image.fromarray((im * 255 + .5).astype(np.uint8)).save(f'{STAGE}/图_戏台_布.png'); print('布', {n: tuple(round(x, 3) for x in v) for n, v in w['账'].items()}, round(time.time() - t, 1), 's'); items = []; mean = {}; use = {}; suit = {}; [use.setdefault(q['材'], set()).add(q['布'][1]) for q in w['P'] if '布' in q]; strong = lambda m: round(max(max(D[n][2] for n in use[m]) / 1.9, 1.0), 3)          # 点上的深浅最多存到 2，再亮的放在材质里
     for q in w['P']:
         n, m = q['名'], q['材']; o = dict(名=n, 材=m, V=q['V'], N=q['N'], F=q['F'], 深浅=q['C'], 架=q['架'], 块=99.0)
         if onto.is_hall(n):
             if q['架']: M[n] = dict(M['后厅'], home=pack.turn(w['R'][q['架']][0]).tolist()); items.append(dict(o, 材=n))
             continue
+        if onto.is_frame(n): continue
         if '布' in q: uv, L_ = q['布']; a, b = put[L_]; o['纹'] = (a + (uv - b) * 2) / [im.shape[1], im.shape[0]]; o['深浅'] = q['C'] * D[L_][2] / strong(m)
-        if m[0] == '裙': o.update(光=np.repeat(shade(tight[n])[:, None], 3, 1) * pack.RANGE, 敞=shade(tight[n])); M.setdefault(m, dict(shader='cloth', atlas='图_戏台_布', turns=1.0, sh=sh[m].tolist(), sh_at=w['spots'][m], through=THROUGH, hollow=HOLLOW, gain=strong(m)))
+        if m[0] == '裙': o.update(光=np.stack([shade(tight[n]), q['边'] ** 2, 0 * q['边']], 1) * pack.RANGE, 敞=shade(tight[n]), 湿=q['实'], 亮=q['露'], 暖=.5 + q['偏'] * 2, 杂=np.full(len(q['V']), float(q['偏'].any()))); suit.setdefault(m, []).append(o); M.setdefault(m, dict(shader='dress', atlas='图_戏台_布', sh=sh[m].tolist(), sh_at=w['spots'][m], through=THROUGH, hollow=HOLLOW, gain=strong(m))); continue
         elif n in back:
             o.update(光=light[n], 暖=back[n]); r, c = q.get('格', (0, 0))
             if '布' in q: M.setdefault(m, dict(shader='cloth', atlas='图_戏台_布', body=D[q['布'][1]][3].round(4).tolist(), through=THROUGH, gain=strong(m)))
@@ -173,11 +180,13 @@ def mix():
             a, d, c = L[n]; j = tight.get(n, np.zeros(len(q['V']))); j = ss(.15, .85, j); o.update(光=a / np.pi * (1 - .72 * j)[:, None], 向=d, 敞=c * (1 - .7 * j), 湿=1.0 - .8 * j, 杂=l.worn(q['V'], q['F'], q['N']), 块=16.0 if m == '石' else 99.0)
             if m in ('窗', '外'): o['亮'] = pane(q['V']) if m == '窗' else 1.0
         items.append(o); mean.setdefault(m, []).append(float(np.median(o.get('光', np.zeros((1, 3))) @ LUM)))
+    for m, Q in suit.items(): at = np.cumsum([0] + [len(o['V']) for o in Q]); items.append(dict(名=m, 材=m, 架=m, 块=99.0, F=np.vstack([o['F'] + a for o, a in zip(Q, at)]), **{k_: np.concatenate([np.asarray(o[k_], float) for o in Q]) for k_ in ('V', 'N', '深浅', '光', '敞', '湿', '亮', '暖', '杂', '纹')}))          # 一件裙子一张网：先背面后正面
+    for n, c in stars().items(): items.append(dict(名=f'星_{n}', 材=f'星_{n}', 架=n, 块=99.0, V=np.broadcast_to(c[:3], (4, 3)), N=np.broadcast_to(A(0, -1, 0), (4, 3)), F=np.array([[0, 1, 2], [0, 2, 3]]), 纹=A((-1, -1), (1, -1), (1, 1), (-1, 1)))); M[f'星_{n}'] = dict(shader='spark', size=round(float(c[3]) * .24, 3))
     for n, Q in strings().items():
         for i, (V, F, N, e, uv) in enumerate(Q): items.append(dict(名=f'线_{n}_{i}', 材=f'线_{n}', V=V, N=N, F=F, 光=np.repeat(e[:, None], 3, 1), 纹=uv, 架=n, 块=99.0))
         M[f'线_{n}'] = dict(M['线'], hang=1.0, home=pack.turn(w['R'][n][0]).tolist())
     for i, (C, r) in enumerate(box.ropes()): V, F, N = tube(C, r); items.append(dict(名=f'吊线_{i}', 材='线', V=V, N=N, F=F, 光=np.full((len(V), 3), .34), 纹=np.stack([np.full(len(V), r), np.ones(len(V))], 1), 块=99.0))
-    onto.save(*hall(w)[:3]); V, F, _, N, O = hall(w, still=True); items.append(dict(名='后厅', 材='后厅', V=V, N=N, F=F, 敞=O, 块=999.0))
+    for n, which in (('后厅', onto.is_hall), ('台口', onto.is_frame)): V, F, _, N, O = seen(w, which, still=True); items.append(dict(名=n, 材=n, V=V, N=N, F=F, 敞=O, 块=999.0))
     c = CHART; V = A((c[0], c[1], 0), (c[0] + c[2], c[1], 0), (c[0] + c[2], c[1] + c[3], 0), (c[0], c[1] + c[3], 0)); V, F, C = l.refine(V, np.array([[0, 1, 2], [0, 2, 3]]), np.ones(4), lambda q: np.full(len(q), 4.0)); items.append(dict(名='地', 材='地', V=V, N=np.broadcast_to(A(0, 0, 1), V.shape), F=F, 块=999.0)); print({m: round(float(np.mean(v)), 3) for m, v in mean.items()}); pack.save(f'{STAGE}/{NAME}', items, about(w, M), size=99.0); print('配好', round(time.time() - t, 1), 's')
 shade = lambda j: (1 - .80 * np.clip(j, 0, 1)) ** 1.15          # 挤着的地方暗下去多少
 def pane(V): return np.clip(.55 + .45 * ss(2, 16, V[:, 2]) - .25 * ss(20, 26, V[:, 2]), 0, 1)          # 窗玻璃从上到下多亮
@@ -185,4 +194,4 @@ def pane(V): return np.clip(.55 + .45 * ss(2, 16, V[:, 2]) - .25 * ss(20, 26, V[
 
 if __name__ == '__main__':
     if '只改' in sys.argv: import json; w = pickle.load(open(WARMED, 'rb')); old = json.load(open(f'{STAGE}/{NAME}.json'))['mats']; M = mats(); [M.setdefault(n, v) for n, v in old.items() if n not in M]; [M[n].update({q: old[n][q] for q in ('sh', 'sh_at') if q in old[n]}) for n in M if n in old]; pack.retouch(f'{STAGE}/{NAME}', about(w, M))
-    else: '只配' in sys.argv or shine('快' in sys.argv); mix()
+    else: '只配' in sys.argv or (swap() if '只裙' in sys.argv else shine('快' in sys.argv)); mix()
