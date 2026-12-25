@@ -1,6 +1,7 @@
 extends Node3D
 ## 所有房间的底子。新房间：在 rooms/<名字>/ 里写一个 <名字>_room.gd，extends 这个文件，
 ## 填 left、right、spawn，在 build() 里用 solid() 摆能站的地方，别的随便加。
+## 人走到哪儿要让他看清场景，就往 sights 里放一块，镜头会慢慢拉远。有必要才放，平时不放。
 ## 用 `-- --room=<名字>` 直接进那一间。
 
 var title: String = ""
@@ -9,10 +10,16 @@ var right: float = 10.0
 var floor_min: float = 0.0           ## 最低的一块地有多高，镜头不会再往下
 var spawn: Vector2 = Vector2.ZERO
 var solids: Array[Rect2] = []        ## 能站的方块：position 是左下角，y 往上
+var sights: Array[Rect2] = []        ## 要看景的地方，写法同上：脚在里面，镜头就拉远
 
 
 func build() -> void:
 	pass
+
+
+## 脚在这儿，要不要看景。slack = 往外放宽多少米。
+func in_sight(foot: Vector2, slack: float = 0.0) -> bool:
+	return sights.any(func(r: Rect2) -> bool: return r.grow(slack).has_point(foot))
 
 
 ## 一块实心的地。返回碰撞体；样子由 dress_solid 管，换画风的房间改那个就行。

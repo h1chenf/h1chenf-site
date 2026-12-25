@@ -5,7 +5,7 @@
 | 目录 | 里面是什么 |
 | --- | --- |
 | `docs/` | 设定文档 01–07，加上 `08-美术统一感规范.md` |
-| `taper/` | 新的 Godot 工程，游戏以后都做在这里。现在只有标杆间：一间黑剪影加雾的灰模房 |
+| `taper/` | 新的 Godot 工程，游戏以后都做在这里。现在只有标杆间：一间黑剪影加雾的灰模房，主角在里面能走能打 |
 | `game/` | 旧试玩版的 Godot 工程。放下了，留着对照，不再往里加新内容 |
 | `tools/art/` | 做图用的脚本，说明在 `tools/art/README.md` |
 | `tools/billiards/` | 台球自检用的标准答案、球上的号码图、撞球吃库的声音是怎么出的；`pack/pack.sh` 把台球单独打成 Windows 压缩包发给别人玩 |
@@ -15,25 +15,34 @@
 
 ## 新工程 `taper/`
 
-用 Godot 4.7.2 导入 `taper/project.godot`，按 F5。世界用米和秒，打斗都在一个平面上，镜头从侧面看。A、D 走，连按两下或按住 Ctrl 跑，空格跳，F1 换人在屏幕上的大小。
+用 Godot 4.7.2 导入 `taper/project.godot`，按 F5。世界用米和秒，打斗都在一个平面上，镜头从侧面看。按键写在屏幕左下角，全的在 `tools/taper/先看我.txt`。Windows 上不用开编辑器，双击 `taper/玩灰模房.bat` 就能玩。F1 换着看镜头的三种远近，Tab 开练功房，Esc 停住。
 
 不开窗口的自检，改了 `taper/` 就要跑，要“全部通过”。合并请求动到 `taper/` 时，GitHub 会自动跑同一条：
 
 ```bash
-bash taper/check.sh              # 全部，几秒钟
+bash taper/check.sh              # 全部，不到一分钟
 bash taper/check.sh move,camera  # 只跑这几条
+```
+
+打成 Windows 包，解压就能双击开：
+
+```bash
+bash tools/taper/pack.sh /tmp/out    # 出 /tmp/out/烛城灰模房.zip。要先装 Godot 4.7.2 的导出模板
 ```
 
 | 文件夹 | 放什么 |
 | --- | --- |
-| `core/` | 米和秒的口径、按键表 |
-| `camera/` | 跟人的镜头，三档大小 |
-| `rooms/<名字>/` | 一间房一个文件夹，都从 `rooms/room.gd` 长出来。`godot --path taper -- --room=<名字>` 直接进那一间 |
+| `core/` | 米和秒的口径、按键表、按键缓冲、临时的打击声 |
+| `camera/` | 跟人的镜头。平时一种大小，有特写时推近，要看清场景时拉远 |
+| `rooms/<名字>/` | 一间房一个文件夹，都从 `rooms/room.gd` 长出来；哪儿要看景，填在房间的 `sights` 里。`godot --path taper -- --room=<名字>` 直接进那一间 |
 | `look/` | 灰模的雾和黑剪影 |
-| `hero/` | 主角，手感的数在 `nums.gd` |
+| `hero/` | 主角：`hero.gd` 管操控和出招，`loco.gd` 管走跑跳闪，`figure.gd` 摆骨架。手感的数在 `nums.gd` |
+| `hero/data/` | 模型、每格的骨架、招式表。都是工具出的，别手改。每招用新版还是旧版写在 `tools/taper/pick_moves.py`，它从动作总包里挑 |
+| `foes/`、`fx/` | 木桩；砍中的墨点、引线 |
+| `lab/`、`ui/` | 练功房；屏幕上的字、停住那一页 |
 | `test/` | 自检，一条一个 `t_<名字>.gd` |
 
-`godot --path taper -- --shot=/tmp/a.png` 走一秒截一张图就退出，云端看画面用。
+`godot --path taper --resolution 1920x1080 -- --shot=/tmp/a.png` 走一秒截一张图就退出，云端看画面用。
 
 ## 玩旧试玩版
 

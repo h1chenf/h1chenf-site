@@ -14,5 +14,7 @@ vec3 mist(vec2 screen_uv) {
 // z 是世界里的前后：0 是打斗的面，负的在后面
 vec3 into_mist(vec3 c, float z, vec2 screen_uv) {
 	float f = 1.0 - exp(min(z + 0.6, 0.0) * 0.075);
-	return mix(c, mist(screen_uv), f);
+	// 撒一点看不见的细点，不然雾里一层层的色带很明显
+	float grain = fract(52.9829189 * fract(dot(floor(screen_uv * vec2(1920.0, 1080.0)), vec2(0.06711056, 0.00583715)))) - 0.5;
+	return mix(c, mist(screen_uv), f) + grain / 200.0;
 }

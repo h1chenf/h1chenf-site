@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://b67ikehfsq1iu"
-path="res://.godot/imported/hero.glb-4919f086045abacc0c5adcdc165f1bb9.scn"
+uid="uid://c3cmkrif5yade"
+path="res://.godot/imported/hero.glb-b4929fb52bee8c8fe867a76092a2a43c.scn"
 
 [deps]
 
-source_file="res://hero/hero.glb"
-dest_files=["res://.godot/imported/hero.glb-4919f086045abacc0c5adcdc165f1bb9.scn"]
+source_file="res://hero/data/hero.glb"
+dest_files=["res://.godot/imported/hero.glb-b4929fb52bee8c8fe867a76092a2a43c.scn"]
 
 [params]
 
@@ -23,14 +23,14 @@ nodes/root_scale=1.0
 nodes/import_as_skeleton_bones=false
 nodes/use_name_suffixes=true
 nodes/use_node_type_suffixes=true
-meshes/ensure_tangents=true
-meshes/generate_lods=true
-meshes/create_shadow_meshes=true
-meshes/light_baking=1
+meshes/ensure_tangents=false
+meshes/generate_lods=false
+meshes/create_shadow_meshes=false
+meshes/light_baking=0
 meshes/lightmap_texel_size=0.2
 meshes/force_disable_compression=false
 skins/use_named_skins=true
-animation/import=true
+animation/import=false
 animation/fps=30
 animation/trimming=false
 animation/remove_immutable_tracks=true

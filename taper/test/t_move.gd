@@ -28,7 +28,7 @@ func run(t: Node) -> void:
 	for i: int in 60:
 		top = maxf(top, h.position.y)
 		await t.ticks(1)
-	t.near(top, Nums.JUMP * Nums.JUMP / (2.0 * Nums.GRAVITY), 0.1, "跳多高")
+	t.near(top, 1.804, 0.02, "跳多高，和旧版一样")
 	t.ok(h.is_on_floor(), "跳完落回地上")
 
 	# 三级台子一级一级跳上去
