@@ -65,7 +65,7 @@ def tidy(L, others=()):
 # ---------- 平面上的一间 ----------
 class Sheet:
     """横 x、竖 z，h 米一格。D：离石条的边多远（里头是负的）；K：中线上的点，那儿是石条鼓得最高的脊。"""
-    def __init__(s, wide, z0, z1, h, pad=.35): s.h, s.o = h, A(-pad, z0 - pad); s.n = (int((wide + 2 * pad) / h) + 1, int((z1 - z0 + 2 * pad) / h) + 1); s.D = np.full(s.n, 9.0, np.float32); s.K = []
+    def __init__(s, wide, z0, z1, h, pad=.35): s.h, s.o = h, A(-pad, z0 - pad); s.n = (int((wide + 2 * pad) / h) + 1, int((z1 - z0 + 2 * pad) / h) + 1); s.D = np.full(s.n, 9.0, np.float32); s.K = []; s.dots = []
     def bar(s, P, r, melt=.16, rough=0.0, seed=0):
         P = np.asarray(P, float); r = np.broadcast_to(np.asarray(r, float), (len(P),)).copy()
         if rough: q = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; r *= 1 + rough * k.noise1(q / .55 + seed * 3.7, seed)
@@ -77,6 +77,11 @@ class Sheet:
             if L < 1e-10: continue
             q = max(ra, rb) + melt + 2 * s.h; i0, i1 = np.searchsorted(X, [min(a[0], b[0]) - q, max(a[0], b[0]) + q]); j0, j1 = np.searchsorted(Z, [min(a[1], b[1]) - q, max(a[1], b[1]) + q]); x, z = X[i0:i1, None] - np.float32(a[0]), Z[None, j0:j1] - np.float32(a[1]); t = np.clip((x * np.float32(e[0]) + z * np.float32(e[1])) / np.float32(L), 0, 1); w = d[i0:i1, j0:j1]; np.minimum(w, np.hypot(x - t * np.float32(e[0]), z - t * np.float32(e[1])) - np.float32(ra) - t * np.float32(rb - ra), out=w)
         k.melt(s.D, (slice(lo[0], hi[0]), slice(lo[1], hi[1])), d, melt); s.K.append((P, r)); return s
+    def cells(s, Q, R, thick, tall=1.5, melt=.12, ok=None, step=.3):
+        """一片大小不一的孔（Q：孔心，R：谁大谁小，tall：竖着拉长几倍），孔和孔当中剩下的就是石条，碰头的地方化得圆圆的。ok(点) → 这儿画不画。"""
+        from scipy.spatial import cKDTree
+        q = np.asarray(Q, float) / [1, tall]; i, j = np.meshgrid(np.arange(s.n[0]), np.arange(s.n[1]), indexing='ij'); X = s.o + np.stack([i.ravel(), j.ravel()], 1) * s.h; keep = np.ones(len(X), bool) if ok is None else ok(X); X = X[keep]; T = cKDTree(q); d, m = T.query(X / [1, tall], 8); d = d - np.asarray(R)[m]; d.sort(1); g = d[:, 1:] - d[:, :1]; g = -melt * np.log(np.exp(-np.minimum(g / melt, 60)).sum(1) + 1e-30); e = g / 2 - thick; D = np.full(s.D.size, 9.0, np.float32); D[keep] = e; k.melt(s.D, (slice(None), slice(None)), D.reshape(s.D.shape), .12)
+        w = g / 2 < s.h * .75; P = X[w]; c = np.unique(np.floor(P / step).astype(int), axis=0, return_index=True)[1]; s.dots.append((P[c], np.full(len(c), thick))); return s
     def at(s, B, q):
         from scipy.ndimage import map_coordinates
         return map_coordinates(B, ((np.asarray(q) - s.o) / s.h).T, order=1, mode='nearest')
@@ -100,43 +105,78 @@ class Sheet:
             q, _ = k.even(np.c_[P, r], max(step, 1.6 * r.max())); d = s.at(D, q[:, :2]); q = q[(d < -.45 * q[:, 2]) & (T.query(q[:, :2])[0] > .5 * q[:, 2])]
             if len(q) and len(have): q = q[cKDTree(have).query(q[:, :2])[0] > .8 * q[:, 2]]
             have = np.vstack([have, q[:, :2]])
+        for q, r in s.dots:
+            d = s.at(s.D, q); m = (d < -.45 * r) & (T.query(q)[0] > .45 * r); m = m & (cKDTree(have).query(q)[0] > .8 * r + .05) if len(have) else m; have = np.vstack([have, q[m]])
         V = np.vstack([rim, have])          # 重复的点、重复的边会让 triangle 崩掉，先并掉
         _, ix, inv = np.unique(np.round(V / 2e-3).astype(np.int64), axis=0, return_index=True, return_inverse=True); V, S = V[ix], np.sort(inv.ravel()[np.vstack(S)], 1); S = np.unique(S[S[:, 0] != S[:, 1]], axis=0); t = triangle.triangulate(dict(vertices=V, segments=S), 'pj'); F = t['triangles']; V2 = t['vertices']; F = F[s.at(D, V2[F].mean(1)) < .002]; a, b, c = (V2[F[:, i]] for i in range(3)); F = np.where((((b - a)[:, 0] * (c - a)[:, 1] - (b - a)[:, 1] * (c - a)[:, 0]) < 0)[:, None], F[:, ::-1], F); d = -s.at(D, V2); edge = np.zeros(len(V2), bool); E = np.sort(np.vstack([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1); u, c = np.unique(E, axis=0, return_counts=True); edge[u[c == 1].ravel()] = True
         G = np.c_[s.at(gx, V2), s.at(gz, V2)]; return V2, np.where(edge, 0, np.maximum(d, .02)), np.where(edge[:, None], unit(G + 1e-9), 0), F
 
 
 # ---------- 一间的花样 ----------
-E = .80          # 肋占去两边各多宽
 def warp(P, i, much=.10):
     """整间的线一起轻轻揉一揉：没有一根是拿尺子画的。"""
     q = np.asarray(P, float); return q + much * np.c_[fbm(np.c_[q / 2.6, np.full(len(q), 3.1 * i)], 11 + i, 2), fbm(np.c_[q / 2.6, np.full(len(q), 3.1 * i + 50)], 12 + i, 2)] * 1.6
+MINOR = {0: .5, 1: .62, 2: .70, 3: .77, 4: .74, 5: .63, 6: .56, 7: .54}          # 两根大肋当中还有一根小肋，站在这一间宽的几成（照图量的，近处的偏右）
+FORK = {0: 12, 1: 11, 2: 13, 3: 14, 4: 14.5, 5: 24, 6: 29, 7: 30.5, 8: 31, 9: 31, 10: 33, 11: 34, 12: 32, 13: 30}          # 每根大肋在多高分成三股
+def low(i): return 8.3 + .5 * math.sin(2.3 * i + .4)          # 小肋在多高分叉
+
+
+def tips(i):
+    """底下那两扇尖拱：[(左脚, 右脚, 拱尖 (x, 高), 左右两脚各从多高起弧)]。"""
+    W = p.wide(i); c, zf, e = W * MINOR.get(i, .5), low(i), .62; o = []
+    for j, (a, b) in enumerate(((e, c - .12), (c + .12, W - e))): w = b - a; o.append((a, b, ((a + b) / 2 + .06 * w * (1 if j else -1), zf + 1.15 * w ** .85 + .9), (zf - .6, zf) if j == 0 else (zf, zf - .6)))
+    return o
+def trunk(i, z): W = p.wide(i); c, zf = W * MINOR.get(i, .5), low(i); return c + (W / 2 - c) * ss(zf, zf + 12, z) + .10 * np.sin(z * .7 + i)          # 当中那根主干在哪
 
 
 def bay(i):
-    """第 i 间后头那层石花格：[(线, 粗, 化开多少)]。两张叶子形的网叠在一起，格子就大大小小；尖拱的拱头上嵌圆窗，圆窗里是花瓣。前头分叉的细柱在 ribs.shoots。"""
-    g = k.rng(700 + i); W = p.wide(i); Z = float(p.top(i + .5)); e, c = E, W / 2; o = []; u = lambda s: g.uniform(-s, s); flat = lambda x: (lambda z: x + 0 * z); mir = lambda P: np.c_[W - P[:, 0], P[:, 1]]; top = Z + .4; eyes = []
-    def rose(x, z, R, m, r, turn=math.pi / 2): eyes.append((x, z, R)); o.append((ring(x, z, R, 26 + int(18 * R)), r, .10)); [o.append((q, r * .66, .09)) for q in foils(x, z, R, m, turn)]
-    rose(c, 10.55 + u(.2), min(.98, W * .14), 4, .085, math.pi / 4); [rose(x, 7.55, .40, 3, .055) for x in (c - W * .185, c + W * .185)]; z, j = 21.6 + u(.6), 0
-    while z < Z - 2.5: rose(c + u(.1), z, min(1.45, W * .2) - .12 * (j > 1), 6 - j % 2, .095); [rose(c + t * W * .30, z - 5.6 + u(.2), .52, 3 + j % 2, .06, t) for t in (-1, 1)]; z += 13.0 + u(.8); j += 1
-    # 网状花格：一根根线左摇右摆，挨着的两根一碰一分，当中就是一只只竖着的眼睛；眼睛上半截嵌一朵三瓣，下半截空着
-    def reed(z0, z1, n, cell, r, cross=1.10, sag=0.0):
-        l, w = e - .16, W - 2 * e + .32; ph = u(.6); big = lambda q: 1 + .22 * np.sin(2.1 * q + i); edge = np.r_[0, np.cumsum([big(q) for q in range(n)])]; edge = edge / edge[-1]; mid = lambda q: np.interp(q, np.arange(n + 1), edge)          # 列有宽有窄
-        way = lambda q, z: np.pi * ((z - z0) / cell + .30 * np.sin((z - z0) / cell * .9 + i) + .012 * (z - z0) / cell * np.clip((z - z0) / cell, 0, 14) + q) + ph; at = lambda q, z: l + w * np.clip(mid(q) + .5 * cross * np.cos(way(q, z)) * (mid(min(q + .5, n)) - mid(max(q - .5, 0))), 0, 1); z = np.linspace(z0, z1, int((z1 - z0) / .16)); L = [np.c_[at(q, z), z] for q in range(n + 1)]; o.extend((P, r * (1.25 if q % 3 == 0 else 1), .14) for q, Q in enumerate(L) for P in spare([Q], eyes))
-        for q in range(n):
-            d = L[q + 1][:, 0] - L[q][:, 0]; top_ = np.nonzero((d[1:-1] > d[:-2]) & (d[1:-1] >= d[2:]) & (d[1:-1] > .75))[0] + 1
-            for m in top_:
-                x, y, R = (L[q][m, 0] + L[q + 1][m, 0]) / 2, z[m], d[m] / 2 - r * .6
-                if NEAR[i] < .45 or not z0 + .8 < y < z1 - .8 or any(np.hypot(x - x_, y - y_) < R + R_ for x_, y_, R_ in eyes): continue
-                o.extend((P, r * .60, .07) for P in foils(x, y + cell * .10, R, 3, math.pi / 2))
-    reed(p.SILL - .4, top, 6 if W > 6.4 else 5, 1.85, .056); return [(warp(P, i, .16), r, m) for P, r, m in o]
+    """第 i 间的石花格，两层：(前头粗的, 后头细的)，各是 [(线, 粗, 化开多少)]。
+    底下是大尖拱：大肋、小肋各抛一根弧碰头，碰了头再穿过去；拱里套着小尖拱和圆窗。上头是一张叶子形的网，当中一根主干，像树。"""
+    g = k.rng(700 + i); W, Z = p.wide(i), float(p.top(i + .5)); c, zf = W * MINOR.get(i, .5), low(i); u = lambda s: g.uniform(-s, s); top = Z + .4; big, net_, eyes = [], [], []; e = .62; tip = []
+    def rose(x, z, R, m, r, L, turn=math.pi / 2): eyes.append((x, z, R)); L.append((ring(x, z, R, 26 + int(18 * R)), r, .12)); [L.append((q, r * .62, .10)) for q in foils(x, z, R, m, turn)]
+    fat = lambda a, b, n: np.linspace(a, b, n)
+    for a, b, (m, h), (s0, s1) in tips(i):          # 小肋左右各一扇
+        w = b - a; k0 = .155 if w > 2.4 else .115
+        big += [(np.vstack([stem(a, s0 - 2.4, s0 - .2, 4), arc(a, s0, m, h, 70, 20)]), np.r_[fat(k0 * .7, k0 * 1.1, 4), fat(k0 * 1.1, k0 * .82, 20)], .30), (np.vstack([stem(b, s1 - 2.4, s1 - .2, 4), arc(b, s1, m, h, 70, 20)]), np.r_[fat(k0 * .7, k0 * 1.1, 4), fat(k0 * 1.1, k0 * .82, 20)], .30)]; tip.append((m, h)); eyes.append((m, h - .55 * w - .1, .02))
+        if w > 2.4:          # 宽的那扇：当中一根中梃，分两股，搭成两扇小拱；拱头上一只圆窗
+            q = zf - 1.9 + u(.3); R = min(.27 * w, 1.0); y = h - 1.55 * R - .85; net_ += [(np.vstack([stem(m + .04, p.SILL - .4, q, 5)[:-1], arc(m + .04, q, x, q + w * .72, 72, 14)]), np.r_[fat(.105, .10, 4), fat(.10, .075, 14)], .24) for x in ((a + m) / 2, (b + m) / 2)]; net_ += [(arc(x0, q - .5, x1, q + w * .72, 72, 14), fat(.085, .072, 14), .22) for x0, x1 in ((a, (a + m) / 2), (b, (b + m) / 2))]; rose(m, y, R, 4 if i % 2 else 3, .10, net_, math.pi / 4 if i % 2 else math.pi / 2)
+            net_ += [(sway((x + m) / 2, q + w * .55, m + t * R * .8, y - R * .5, 8), .070, .2) for x, t in ((a, -1), (b, 1))]; [rose(x, q + w * .72 - 2.35 * R_, R_, 3, .060, net_) for x in ((a + m) / 2, (b + m) / 2) for R_ in [.115 * w]]
+        else: net_ += [(arc(x0, zf - 2.2, m, h - 1.5, 70, 14), fat(.075, .065, 14), .2) for x0 in (a, b)]; rose(m, h - .95, .30 * w ** .5, 3, .06, net_)
+    # 碰了头再穿过去：两股一左一右往上，搭到大肋上；当中一根主干
+    (m0, h0), (m1, h1) = tip; mid = lambda z: trunk(i, z)
+    for (m, h), (l, r) in zip(tip, ((e - .3, float(mid(h0 + 4.2))), (float(mid(h1 + 4.6)), W - e + .3))): big += [(np.vstack([[(m, h - .15)], sway(m, h, l, h + 4.6 + u(.4), 14)]), fat(.115, .085, 15), .28), (np.vstack([[(m, h - .15)], sway(m, h, r, h + 4.2 + u(.4), 14)]), fat(.115, .085, 15), .28)]
+    y0 = max(h0, h1) + 2.2; q = np.linspace(zf - .4, y0 + 1.6, 26); big.append((np.c_[mid(q), q], fat(.135, .125, 26), .30))
+    def limb(x, z, w, r, n):          # 像树一样往上分枝：一根分两根，越分越细，越往外越弯
+        for t in (-1, 1):
+            x1, z1 = x + t * w * g.uniform(.42, .56), min(z + w * g.uniform(1.25, 1.7), Z + .3); big.append((np.vstack([[(x, z - .5)], sway(x, z, x1, z1, 12)]), fat(r, r * .80, 13), .30))
+            if n and z1 < Z - 2: limb(x1, z1, w * .56, r * .80, n - 1)
+            elif z1 < Z - 2: big.append((sway(x1, z1 - .1, x1 + u(.3), min(z1 + 7, Z + .3), 14), fat(r * .78, r * .62, 14), .28))
+    limb(float(mid(y0 + 1.6)), y0 + 1.6, W * .46, .115, 1 if NEAR[i] > .7 else 1)
+    # 一片大小不一的孔，像叶子，孔和孔当中剩下的就是石条
+    def clear(P, grow=0.0):          # 尖拱里头不画
+        ok = np.ones(len(P), bool)
+        for (m, h), (a, b) in zip(tip, ((e, c), (c, W - e))): d = np.abs(P[:, 0] - m) / ((b - a) / 2 + grow); ok &= ~((d < 1.0) & (P[:, 1] < h + grow - (h - zf) * d ** 2.2))
+        return ok & (P[:, 0] > e - .35) & (P[:, 0] < W - e + .35)
+    dx, dz = 1.12, 1.62; Q, R = [], []
+    for m, z in enumerate(np.arange(zf - 1.5, top + 1.5, dz)):
+        for x in np.arange(e - dx * (.5 + .5 * (m % 2)), W - e + dx, dx): Q.append((x + u(.24), z + u(.30))); R.append(g.uniform(-.20, .22) + (.40 if g.random() < .12 else 0))
+    Q, R = np.array(Q), np.array(R); hole = (Q, R, .072, clear)
+    if NEAR[i] > .45:          # 大一点的孔里嵌一朵三瓣
+        from scipy.spatial import cKDTree
+        d = cKDTree(Q / [1, 1.5]).query(Q / [1, 1.5], 4)[0][:, 1:].mean(1) / 2 + R * .5
+        for (x, z), r in zip(Q[d > .60], d[d > .60]):
+            if e + .4 < x < W - e - .4 and z < top - 1 and clear(np.array([(x, z - .7), (x, z)])).all(): net_ += [(P, .052, .10) for P in foils(x, z - .05, min(r, .72) - .12, 3 + int(z) % 2, math.pi / 2)]
+    W_ = lambda L: [(warp(P, i, .15), r, m) for P, r, m in L]; return W_(big), W_(net_), hole
 
 
 NEAR = {0: .55, 1: .75, 2: 1.0, 3: 1.0, 4: 1.0, 5: .95, 6: .85, 7: .62, 8: .5, 9: .42, 10: .38, 11: .34, 12: .34}          # 每间离镜头最近的时候有多近：远的少用点面
-def wallpaper(i): q = NEAR[i]; return panel(i, bay(i), -.08, .13, .6, .028 if q > .6 else .035, tol=.012 / q, long=.40 / q, step=.28 / q)          # 第 i 间后头那层
-def panel(i, L, o, thick, crown, h, **kw):
+def wallpaper(i, back):
+    """第 i 间的花格：前头粗的一层厚，后头细的一层薄，错开，斜着看有深有浅。back：要哪一层。"""
+    q = NEAR[i]; A_, B_, hole = bay(i); L, o, t, w = ((A_, .06, .36, None), (B_, -.22, .17, hole))[back]; return panel(i, L, o, t, .62, .030 if q > .6 else .04, hole=w, tol=.014 / q, long=.62 / q, step=.42 / q, small=.02)
+def panel(i, L, o, thick, crown, h, hole=None, **kw):
     """平面上的花样 → 灯罩面上的石条。o：靠外多少米，thick：往后厚多少，crown：鼓多高（几倍粗）。
     返回 (点, 三角, 朝向, 纹)；纹：横着是离边几米（0 边，负的是侧面和背后），竖着是高。"""
-    W, Z = p.wide(i), float(p.top(i + .5)); s = Sheet(W, p.SILL, Z, h); [s.bar(P, r, m, .05, j) for j, (P, r, m) in enumerate(L)]; Q, up, G, F = s.cut(**kw); u, z = i + Q[:, 0] / W, Q[:, 1]; n, t, a = p.facing(u, z); side = a * G[:, :1] + t * G[:, 1:]; edge = up == 0; V = p.wall(u, z, o + crown * up); N = unit(np.where(edge[:, None], side + .45 * n, n)); tex = np.c_[up, z]
+    W, Z = p.wide(i), float(p.top(i + .5)); s = Sheet(W, p.SILL, Z, h); [s.bar(P, r, m, .05, j) for j, (P, r, m) in enumerate(L)]; hole is None or s.cells(*hole[:3], tall=1.62, ok=hole[3], step=kw['step']); Q, up, G, F = s.cut(**kw); u, z = i + Q[:, 0] / W, Q[:, 1]; n, t, a = p.facing(u, z); side = a * G[:, :1] + t * G[:, 1:]; edge = up == 0; V = p.wall(u, z, o + crown * up); N = unit(np.where(edge[:, None], side + .45 * n, n)); tex = np.c_[up, z]
     E = np.vstack([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]); key = np.sort(E, 1); _, ix, c = np.unique(key, axis=0, return_index=True, return_counts=True); E = E[ix[c == 1]]; b, inv = np.unique(E, return_inverse=True); inv = inv.reshape(-1, 2); m = len(V); B = np.vstack([V[b], p.wall(u[b], z[b], o - thick)]); q, r = m + inv, m + len(b) + inv          # 侧面的点另存一份：正面的棱是硬的
     F = np.vstack([F, np.stack([q[:, 1], q[:, 0], r[:, 0]], 1), np.stack([q[:, 1], r[:, 0], r[:, 1]], 1)]); return np.vstack([V, B]), F, np.vstack([N, unit(side[b] + .10 * n[b]), unit(side[b] - .25 * n[b])]), np.vstack([tex, np.c_[np.full(2 * len(b), -1.0), np.r_[z[b], z[b]]]])
 
@@ -157,4 +197,4 @@ def fine(wide=7.0, tall=14.0):
 
 if __name__ == '__main__' and sys.argv[1:2] == ['看']:
     from PIL import Image
-    i = int(sys.argv[2]); s = Sheet(p.wide(i), p.SILL, float(p.top(i + .5)), .03); [s.bar(P, r, m) for P, r, m in bay(i)]; img = np.where(s.D.T[::-1] < 0, 235, 60).astype(np.uint8); Image.fromarray(img).save(sys.argv[3]); print(img.shape)
+    i = int(sys.argv[2]); a, b = (Sheet(p.wide(i), p.SILL, float(p.top(i + .5)), .03) for _ in range(2)); A_, B_, hole = bay(i); [s.bar(P, r, m) for s, L in zip((a, b), (A_, B_)) for P, r, m in L]; b.cells(*hole[:3], tall=1.62, ok=hole[3]); img = np.where(a.D.T[::-1] < 0, 235, np.where(b.D.T[::-1] < 0, 150, 40)).astype(np.uint8); Image.fromarray(img).save(sys.argv[3]); print(img.shape)

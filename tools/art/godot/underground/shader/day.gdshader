@@ -29,6 +29,7 @@ uniform vec4 cut = vec4(0.0);
 uniform vec2 cut_dir = vec2(0.0, -1.0);
 uniform float cut_deep = 0.9;
 uniform float cut_back = 5.0;
+uniform vec4 seam = vec4(0.0); // 台阶是一块块石条拼的：一条多长、缝半宽几米、一级多高
 uniform float water = -1000.0;
 varying vec3 world;
 varying vec3 facing;
@@ -81,6 +82,13 @@ void fragment() {
 	float edge = sort.a - 0.5;
 	float tone = mix(1.0, 0.45 + 1.1 * a.x, tone_on) * from.a * (1.0 + wear * 1.6 * min(edge, 0.0));
 	tone *= 1.0 - 0.55 * slot;
+	if (seam.x > 0.0) {
+		float row = floor((world.y - 0.02) / seam.z + 0.05);
+		float g = (world.z + 0.35 * world.x) / seam.x + 0.37 * row;
+		float off = abs(fract(g) - 0.5) * seam.x;
+		float wide = max(length(fwidth(world.xz)) * 0.7, 0.001);
+		tone *= (0.90 + 0.20 * fract(sin(floor(g + 0.5) * 12.9 + row * 78.2) * 43758.5)) * (1.0 - 0.6 * (1.0 - smoothstep(seam.y, seam.y + wide, 0.5 * seam.x - off)) * min(seam.y * 2.0 / wide, 1.0));
+	}
 	vec3 base = body * tone * (1.0 + wear * 0.6 * smoothstep(0.05, 0.35, edge));
 	float dark = 1.0 - clamp(dot(light, vec3(0.3333)) * 1.7, 0.0, 1.0);
 	base *= mix(vec3(1.0), deep_col, dark);

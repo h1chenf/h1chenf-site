@@ -8,24 +8,25 @@ A = p.A; TAU = 2 * math.pi
 
 
 # ---------- 一张往下挂的蜡皮 ----------
-def curtain(E, top, foot, seed, long=(.3, 1.2), wide=(.055, .115), du=.045, dv=.10, back=.40, lip=.10, recess=.07, close=False, free=False, pool=.12, thin=.5, wob=.06):
+def curtain(E, top, foot, seed, long=(.3, 1.2), wide=(.055, .115), du=.045, dv=.10, back=.40, lip=.10, recess=.07, close=False, free=False, pool=.12, thin=.5, wob=.06, ends=False, sink=.09):
     """E：沿的走向 (x, y)，朝外的一面在右手边；top：顶多高；foot：下面那一层多高（数，或 (x, y) → 高）；long：指头最短、最长几米；wide：粗细（半径）；recess：沿底下往里收多少；free：底下悬空，没有指头的地方不要皮；pool：落到下一层摊开多少。"""
     g = k.rng(seed); E, u = k.even(np.asarray(E, float), du); t = unit(np.gradient(E, axis=0)); q = np.minimum(1, np.minimum(u, u[-1] - u) / .5) if not close else np.ones(len(u)); q = q * (np.minimum(1, np.abs(u - u[0]) / .5) * np.minimum(1, np.abs(u[-1] - u) / .5) if close else 1); E = E + np.c_[t[:, 1], -t[:, 0]] * (wob * q * (1.5 * k.noise1(u / .85, seed) + .6 * k.noise1(u / .30, seed + 1)))[:, None]; E = np.vstack([E, E[:1]]) if close else E; u = np.r_[0, np.cumsum(np.linalg.norm(np.diff(E, axis=0), axis=1))]; t = unit(np.gradient(E, axis=0)); w = max(1, int(.22 / du)); q = np.pad(t, ((w, w), (0, 0)), 'wrap' if close else 'edge'); t = unit(np.stack([np.convolve(q[:, i], np.ones(2 * w + 1), 'valid') for i in (0, 1)], 1)); n = np.c_[t[:, 1], -t[:, 0]]
     zf = np.array([foot(*(e + m * .12)) for e, m in zip(E, n)]) if callable(foot) else np.full(len(E), float(foot)); H = float(top - zf.min()); s = np.r_[np.linspace(-back, -lip, max(2, int(back / dv / .8)))[:-1], -lip + lip * np.pi / 2 * np.linspace(0, 1, 5)[:-1], np.arange(lip * (np.pi / 2 - 1), H - lip + dv * .5, dv)]; L = lip * np.pi / 2 - lip          # s：沿着皮往外走第几米，0 附近是圆沿
     a = np.clip((s + lip) / lip, 0, np.pi / 2); o = np.where(s < -lip, s, -lip + lip * np.sin(a)); z = np.where(s < -lip, 0, -lip + lip * np.cos(a)) - np.maximum(s - L, 0); d = np.maximum(s - L, 0); on, oz = np.sin(a), np.cos(a)          # 皮的底子：往外多少、比顶低多少、皮朝哪
     U, S = np.meshgrid(u, s, indexing='ij'); X = np.zeros_like(U); sag = -.045 - .055 * k.noise1(u / 1.1, seed + 2); m = max(1, u[-1]); fingers = []
-    for (gap, fat, l0, l1, e) in ((1.9, 1.0, long[0], long[1], .8), (5.5, 1.5, long[0], long[1], 1.0), (2.2, .55, long[0] * .6, long[1] * 1.1, 1.0)):          # 三拨：一般的、几根粗的、缝里细的
+    for (gap, fat, l0, l1, e) in ((2.6, 1.0, long[0] * .45, long[1] * .75, 1.2), (5.2, 1.7, long[0], long[1], .7), (3.0, .55, long[0] * .7, long[1] * 1.15, 1.0)):          # 三拨：一般的、几根粗的、缝里细的
         c = 0.0; ph = g.uniform(0, 9)
         while c < u[-1]: r = (wide[0] + (wide[1] - wide[0]) * g.random() ** 1.3) * fat; much = .5 + .5 * math.sin(c * 1.9 + ph + 1.3 * math.sin(c * .7)); fingers.append((c, r, l0 + (l1 - l0) * g.random() ** e * (.5 + .5 * much), g.uniform(.04, back * .9), g.uniform(0, 99))); c += r * gap * g.uniform(.6, 1.5)
     for c, r, l, head, ph in fingers:
         i0, i1 = np.searchsorted(u, [c - 2.6 * r, c + 2.6 * r]); j0, j1 = np.searchsorted(s, [-head, l + r]); j0, j1 = max(j0 - 1, 0), min(j1 + 1, len(s))
         if i1 <= i0 or j1 <= j0: continue
-        q = s[j0:j1]; v = np.clip((q + head) / (l + head), 0, 1); R = r * (.72 + .34 * ss(0, .22, v) - .36 * ss(.30, .85, v) + .36 * np.exp(-((v - 1 + .7 * r / l) / (.9 * r / l)) ** 2) + .10 * np.sin(q * 5.2 + ph)) * np.sqrt(np.clip(np.minimum((q + head) / (r * .9), (l - q) / (r * .7)), 0, 1)); mid = c + r * .55 * np.sin(q * 1.7 + ph) * np.clip(q, 0, 1); f = (u[i0:i1, None] - mid) / np.maximum(R, 1e-6); h = R * np.sqrt(np.clip(1 - f * f, 0, 1)) * 1.25; X[i0:i1, j0:j1] = np.maximum(X[i0:i1, j0:j1], h)
+        q = s[j0:j1]; v = np.clip((q + head) / (l + head), 0, 1); R = r * (.74 + .40 * ss(0, .20, v) - .62 * ss(.22, .80, v) + .42 * np.exp(-((v - 1 + .7 * r / l) / (.9 * r / l)) ** 2) + .10 * np.sin(q * 5.2 + ph)) * np.sqrt(np.clip(np.minimum((q + head) / (r * .9), (l - q) / (r * .7)), 0, 1)); mid = c + r * .55 * np.sin(q * 1.7 + ph) * np.clip(q, 0, 1); f = (u[i0:i1, None] - mid) / np.maximum(R, 1e-6); h = R * np.sqrt(np.clip(1 - f * f, 0, 1)) * 1.25; X[i0:i1, j0:j1] = np.maximum(X[i0:i1, j0:j1], h)
     if close: X[-1] = X[0]
+    fade = np.clip(np.minimum(u, u[-1] - u) / .30, 0, 1) if ends else np.ones(len(u)); fade = fade * fade * (3 - 2 * fade); X = X * fade[:, None]
     b = .035 * fbm(np.stack([U * 1.6, S * .9, np.full_like(U, seed * 1.7)], -1), seed, 3) - recess * ss(.02, .30, d)[None]          # 底子也不平，沿底下往里收
-    low = zf[:, None] - top; near = np.exp(-np.maximum(z[None] - low, 0) / .10) * (0 if free else 1); b = b + pool * near * (1 + .5 * fbm(np.stack([U * 1.3, 0 * U, 0 * U + seed], -1), seed + 5, 2)) + recess * near; D = b + X
-    P = np.stack([E[:, None, 0] + n[:, None, 0] * (o + on * D), E[:, None, 1] + n[:, None, 1] * (o + on * D), top + np.maximum(z + oz * D + sag[:, None] * ss(-back, -lip, s)[None], low - .03)], -1); m = k.grid(P); V, F, _ = m.tris(); f = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); out = (np.c_[n, np.full(len(n), .6)][:, None] * np.ones((1, len(s), 1))).reshape(-1, 3); F = F if (f * out[F[:, 0]]).sum() > 0 else F[:, ::-1]
-    if free: bare = (X < .004).reshape(-1) & (np.broadcast_to(d, X.shape) > .10).reshape(-1); F = F[~bare[F].all(1)]
+    low = zf[:, None] - top; near = np.exp(-np.maximum(z[None] - low, 0) / .10) * (0 if free else 1); b = b + pool * near * (1 + .5 * fbm(np.stack([U * 1.3, 0 * U, 0 * U + seed], -1), seed + 5, 2)) + recess * near; b = b - sink * ((X < .004) & (d[None] > .10)) if free else b; D = b + X - .15 * (1 - fade[:, None]) * ss(0, .06, d)[None]
+    P = np.stack([E[:, None, 0] + n[:, None, 0] * (o + on * D), E[:, None, 1] + n[:, None, 1] * (o + on * D), top + np.maximum(z + oz * D + sag[:, None] * ss(-back, -lip, s)[None], low - .03) - (1 - fade[:, None]) * .06], -1); m = k.grid(P); V, F, _ = m.tris(); f = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); out = (np.c_[n, np.full(len(n), .6)][:, None] * np.ones((1, len(s), 1))).reshape(-1, 3); F = F if (f * out[F[:, 0]]).sum() > 0 else F[:, ::-1]
+    if free: from scipy.ndimage import binary_dilation; bare = (~binary_dilation(X >= .004, np.ones((3, 3)))).reshape(-1) & (np.broadcast_to(d, X.shape) > .10).reshape(-1); F = F[~bare[F].any(1)]          # 指头的边往里折一圈再断，看不见破口
     else: F = F[~((P[..., 2] <= top + low - .02).reshape(-1)[F].all(1))]
     if thin < 1: V, F, _ = k.slim(V, F, int(len(F) * thin), agg=2)
     return V, F
@@ -37,7 +38,7 @@ def candle(x, y, z, r, h, seed, n=16):
     """一支：底下化开一圈，侧面淌着几道，口上凹进去、沿歪着。"""
     g = k.rng(seed); a = np.linspace(0, TAU, n + 1); lean = g.normal(0, .025, 2); rows = [(-.08, 1.20), (.05, 1.08), (h * .40, 1.0), (h - .09 * r, .985), (h, .90), (h - .12 * r, .72), (h - .22 * r, .001)] if n < 11 else [(-.10, 1.22), (.04, 1.09), (.14, 1.01), (h * .55, 1.0), (h - .10 * r, .985), (h - .02 * r, .95), (h, .86), (h - .10 * r, .74), (h - .22 * r, .001)]; Z, R = np.array(rows).T; bump = np.zeros(n + 1); sag = .13 * r * np.cos(a - g.uniform(0, TAU)) + .05 * r * np.cos(3 * a + g.uniform(0, TAU)); X = np.outer(R * r, np.cos(a)), np.outer(R * r, np.sin(a)), np.outer(Z, np.ones(n + 1)); lip = ss(h * .5, h, Z)[:, None] * sag; D = np.zeros((len(Z), n + 1))
     for _ in range(int(g.integers(2, 5))): c, w, l = g.uniform(0, TAU), g.uniform(.16, .34), g.uniform(.25, 1.0); q = np.abs((a - c + np.pi) % TAU - np.pi); D += (.10 * np.exp(-(q / w) ** 2))[None] * (ss(h * (1 - l) - .08, h * (1 - l) + .06, Z) * (Z <= h))[:, None]
-    D[:, -1] = D[:, 0]; V = np.stack([X[0] * (1 + D * (R[:, None] > .8)) + x + lean[0] * Z[:, None], X[1] * (1 + D * (R[:, None] > .8)) + y + lean[1] * Z[:, None], X[2] + lip + z], -1); m = k.grid(V); W, F, _ = m.tris(); c = V[3, :-1].mean(0); f = np.cross(W[F[:, 1]] - W[F[:, 0]], W[F[:, 2]] - W[F[:, 0]]); return k.grid(V if (f * (W[F].mean(1) - c)).sum() > 0 else V[:, ::-1])
+    D[:, -1] = D[:, 0]; V = np.stack([X[0] * (1 + D * (R[:, None] > .8)) + x + lean[0] * Z[:, None], X[1] * (1 + D * (R[:, None] > .8)) + y + lean[1] * Z[:, None], X[2] + lip + z], -1); m = k.grid(V); W, F, _ = m.tris(); c = V[3, :-1].mean(0); f = np.cross(W[F[:, 1]] - W[F[:, 0]], W[F[:, 2]] - W[F[:, 0]]); return k.grid(V if (f * (W[F].mean(1) - c)).sum() > 0 else V[:, ::-1], np.repeat(np.maximum(h - Z, 0), n + 1))
 def inside(P, q): a, b = P, np.roll(P, -1, 0); return bool(np.count_nonzero(((a[:, 1] > q[1]) != (b[:, 1] > q[1])) & (q[0] < (b[:, 0] - a[:, 0]) * (q[1] - a[:, 1]) / np.where(b[:, 1] == a[:, 1], 1e-9, b[:, 1] - a[:, 1]) + a[:, 0])) % 2)
 def spots(P, n, g, r, gap=.96, rim=None):
     """在轮廓里挑 n 处立烛，互相不挤。rim：离沿多远以内，烛多半挤在沿上。返回 [(x, y, 半径)]。"""
@@ -75,7 +76,7 @@ class Heap:
     """一堆蜡：几张皮、几支烛、几朵火。near：离镜头最近的时候有多近（1 最近），远的少用点面。"""
     def __init__(s, seed, near=1.0): s.m, s.c, s.fire, s.wick, s.seed, s.near, s.g = k.M(), k.M(), [], k.M(), seed, near, k.rng(seed)
     def add(s, V, F): s.m.add(V, F); return s
-    def tier(s, E, top, foot, P=None, **q): f = s.near; s.seed += 1; q = {**dict(du=.045 / f, dv=.10 / f, wide=tuple(x / f ** .55 for x in (.038, .105)), thin=.40), **q}; s.add(*curtain(E, top, foot, s.seed * 7, **q)); P is None or s.add(*slab(P, top, s.seed, .5 / f)); return s
+    def tier(s, E, top, foot, P=None, **q): f = s.near; s.seed += 1; q = {**dict(du=.045 / f, dv=.10 / f, wide=tuple(x / f ** .55 for x in (.036, .100)), thin=.40, recess=.15), **q}; s.add(*curtain(E, top, foot, s.seed * 7, **q)); P is None or s.add(*slab(P, top, s.seed, .5 / f)); return s
     def stand(s, S, z, h, lit=.35):
         """在 S 这几处立烛。h：高矮，(低, 高) 或 (x, y, 粗) → 高。"""
         for x, y, r in S: H = h(x, y, r) if callable(h) else s.g.uniform(*h); s.one(x, y, z, r, H, s.g.random() < lit)
@@ -83,19 +84,31 @@ class Heap:
     def one(s, x, y, z, r, h, lit):
         s.seed += 1; s.c.put(candle(x, y, z, r, h, s.seed, int(np.clip(17 * s.near ** 1.2 * (r / .22) ** .5, 6, 20)))); t = z + h - .22 * r
         if s.near > .45: a = np.linspace(0, TAU, 5); s.wick.put(k.grid(np.stack([np.stack([x + q * np.cos(a), y + q * np.sin(a), np.full(5, t + e)], -1) for q, e in ((.013, -.02), (.011, .07), (.002, .11))])))
-        if lit: s.fire.append((x, y, t + .08, .20 + .26 * r))
+        if lit: s.fire.append((x, y, t + .08, .24 + .34 * r))
         return s
-    def out(s): return s
+    def drops(s, P, z, r):
+        """化开了堆在地上的一摊摊：扁扁的圆疙瘩，一颗压着一颗。"""
+        n = 9 if s.near > .7 else 7
+        for x, y in P: q = s.g.uniform(*r); h = q * s.g.uniform(.45, .8); a = np.linspace(0, TAU, n + 1); t = np.radians([-12, 22, 52, 90]); w = 1 + .16 * np.sin(2 * a + s.g.uniform(0, 6)) + .08 * np.sin(3 * a + s.g.uniform(0, 6)); s.m.put(k.grid(np.stack([np.stack([x + q * math.cos(b) * w * np.cos(a), y + q * math.cos(b) * w * np.sin(a), np.full(n + 1, z + h * math.sin(b))], -1) for b in t])))
+        return s
+    def heaps(s, E, foot, step=.30, r=(.07, .20), rows=2):          # 沿着一层座的脚下堆一溜
+        e, u = k.even(np.asarray(E, float), step); t = unit(np.gradient(e, axis=0)); n_ = np.c_[t[:, 1], -t[:, 0]]
+        for j in range(rows):
+            for q, m in zip(e, n_):
+                if s.g.random() < .8 - .25 * j: c = q + m * (.12 + .17 * j + s.g.uniform(-.07, .07)) + t[0] * s.g.uniform(-.1, .1); s.drops([c], foot(*c) if callable(foot) else foot, (r[0], r[1] * (1 - .3 * j)))
+        return s
 
 
 def left():
     """左手边最近的一堆：台阶上头两层座。"""
     s = Heap(3); T1 = np.array([(-13.55, -9.8), (-13.55, -2.0), (-13.40, 3.2), (-13.62, 6.1), (-14.6, 6.9), (-17.5, 7.2)]); T2 = np.array([(-12.86, -9.8), (-12.82, -3), (-12.72, 3.0), (-12.92, 7.0), (-13.8, 8.1), (-17.5, 8.6)]); a, b = (np.vstack([w[:1], p.curve(w, 40)[1:]]) for w in (T1, T2)); back = [(-17.5, -9.8)]
-    s.tier(b, 2.42, ground, np.vstack([b, back]), long=(.7, 1.35)); s.tier(a, 3.68, 2.42, np.vstack([a, back]), long=(.7, 1.5)); [s.one(x, y, z0, r, h, lit) for x, y, r, h, z0, lit in standing() if y < 7.6 and z0 > 2.4 and z0 != 2.50]; return s
+    for j, spans in ((3, ((-8.5, -5.2), (-3.8, 1.7), (2.4, 6.9))), (2, ((-7.2, -5.8), (-2.9, -1.6), (-.2, 1.1), (2.9, 5.0), (5.7, 6.9))), (1, ((-2.5, -1.9), (3.4, 4.5), (6.1, 6.9))), (0, ((3.8, 4.2),))):          # 蜡满出来，一级一级往下淌
+        for y0, y1 in spans: y = np.linspace(y0, y1, max(8, int((y1 - y0) / .12))); s.tier(np.c_[p.STEP_X - j * p.STEP_D + .035 + .02 * np.sin(y * 3.1), y], (j + 1) * p.STEP_H + .035, j * p.STEP_H, None, long=(.10, .40), back=.42 if j < 3 else .8, lip=.05, recess=.0, pool=.10, wide=(.030, .075), du=.045, dv=.05, thin=.55, wob=.03, ends=True); s.drops([(p.STEP_X - j * p.STEP_D + .10 + s.g.uniform(-.04, .10), y_) for y_ in np.arange(y0, y1, .22) + s.g.uniform(-.08, .08, len(np.arange(y0, y1, .22)))], j * p.STEP_H, (.05, .13))
+    s.tier(b, 2.42, ground, np.vstack([b, back]), long=(.7, 1.35)); s.heaps(b, ground); s.heaps(a, 2.42, .4, (.05, .12), 1); s.tier(a, 3.68, 2.42, np.vstack([a, back]), long=(.7, 1.5)); [s.one(x, y, z0, r, h, lit) for x, y, r, h, z0, lit in standing() if y < 7.6 and z0 > 2.4 and z0 != 2.50]; return s
 def two():
     """第二堆，挤在第四根肋脚下，一直铺到石台的地上：三层座，右边一级级矮下去。"""
     s = Heap(11); c = lambda K: p.curve(np.array(K, float), 30); T1 = c([(-16.8, 8.6), (-14.4, 8.8), (-12.3, 8.95), (-10.7, 9.4), (-10.0, 10.6), (-10.4, 12.4), (-11.4, 14.4), (-13.0, 16.2), (-15.5, 17)]); T2 = c([(-16.4, 7.5), (-12.9, 7.65), (-10.7, 7.75), (-9.75, 8.4), (-9.45, 9.7), (-10.4, 11)]); T3 = c([(-10.6, 8.8), (-9.35, 9.6), (-8.95, 11.2), (-9.4, 13.2), (-10.8, 15.0), (-12.4, 15.9), (-14, 16.6)])
-    s.tier(T2, 1.14, ground, np.vstack([T2, [(-16.4, 11)]]), long=(.6, 1.2), pool=.26); s.tier(T3, 1.30, ground, np.vstack([T3, [(-14, 9)]]), long=(.6, 1.35), pool=.30); s.tier(T1, 2.50, 1.2, np.vstack([T1, [(-17, 16)]]), long=(.6, 1.5)); [s.one(x, y, z0, r, h, lit) for x, y, r, h, z0, lit in standing() if z0 in (2.50, 1.14, 1.30)]
+    s.heaps(T2, ground); s.heaps(T3, ground); s.heaps(T1, 1.22, .4, (.05, .12), 1); s.tier(T2, 1.14, ground, np.vstack([T2, [(-16.4, 11)]]), long=(.6, 1.2), pool=.26); s.tier(T3, 1.30, ground, np.vstack([T3, [(-14, 9)]]), long=(.6, 1.35), pool=.30); s.tier(T1, 2.50, 1.2, np.vstack([T1, [(-17, 16)]]), long=(.6, 1.5)); [s.one(x, y, z0, r, h, lit) for x, y, r, h, z0, lit in standing() if z0 in (2.50, 1.14, 1.30)]
     s.stand([(-10.45, 11.9, .20), (-10.3, 11.1, .17), (-10.75, 13.2, .18), (-11.4, 13.9, .22)], 2.5, (.5, 1.0)); s.stand([(-9.45, 11.4, .20), (-9.6, 10.4, .17), (-9.35, 12.5, .16), (-9.85, 13.4, .19), (-10.6, 14.4, .17), (-9.3, 11.9, .12), (-11.5, 15.2, .16)], 1.30, (.4, .95)); m = runs(4, 6.4, 13, (.07, .15), (2.0, 4.4), 40); s.m.put(m); return s
 
 
@@ -106,23 +119,28 @@ def rim(s, i, z, count, side, deep, hang=(.35, 2.1), big=1.0):
     for row, (k_, off, r, h) in enumerate(((m, .16, (.17, .29), (.5, 1.7)), (count - m, deep * .74, (.10, .17), (.16, .6)))):
         E = halo(i, z, off, side, 61)[0]; t = np.cumsum(g.uniform(.55, 1.45, k_ + 1)); t = (t / t[-1])[:-1]
         for a in t: up = max(0.0, 1 - 1.7 * abs(a - peak)); q = (r[0] + (r[1] - r[0]) * up * g.uniform(.7, 1.0)) * big; c = E[int(a * 60)] + g.normal(0, .02, 2); s.one(c[0], c[1], z, q, (h[0] + (h[1] - h[0]) * up * g.uniform(.6, 1.0)) * big, g.random() < .3)
+def cling(i, z, foot, sd, off, long, wide, seed, f=1.0):
+    """贴着第 i 根肋从 z 挂到 foot 的一整张蜡皮，跟着那束柱往里收、往下走。off：离柱多远。"""
+    e, low = (halo(i, h, off, (sd[0] + .03, sd[1] - .03))[0] for h in (z, max(foot, .3))); V, F = curtain(e, z, foot - .1, seed, long=long, wide=wide, du=.06 * f, dv=.16 * f, back=.2, lip=.10, recess=.02, free=True, thin=.45, wob=.05, sink=.12); d = (z - V[:, 2]).clip(0) / max(z - foot, .1); C0, C1 = (halo(i, h, 0)[0].mean(0) for h in (z, max(foot, .3))); r = np.linalg.norm(low - low.mean(0), axis=1).mean() / np.linalg.norm(e - e.mean(0), axis=1).mean(); V[:, :2] = C0 + (C1 - C0) * d[:, None] + (V[:, :2] - C0) * (1 + (r - 1) * d)[:, None]; return V, F
 def tower(i, foot, rims, seed, near, n=13):
-    """挂在肋上的一道长蜡：腰上勒着几圈沿，烛立在沿上，蜡一根根贴着那束柱爬到脚下。rims：[(高, 几支, 从哪边到哪边, 伸出多少)]。"""
+    """挂在肋上的一道长蜡：腰上勒着几圈沿，烛立在沿上，沿底下一整张蜡皮贴着那束柱挂下去，指头有长有短，长的一直淌到脚下。rims：[(高, 几支, 从哪边到哪边, 伸出多少)]。"""
     s = Heap(seed, near); f = near ** -.5
-    for j, (z, m, sd, deep) in enumerate(rims): half = (sd[1] - sd[0]) / 2; s.m.put(runs(i, z - .12, max(4, round(n * half)), (.055 * f, .11 * f), (.6 * (z - foot), z - foot + .2), seed + 9 * j, sd)); s.m.put(runs(i, z - .1, max(3, round(n * .8 * half)), (.07 * f, .14 * f), (.9, 2.8), seed + 9 * j + 4, sd)); rim(s, i, z, m, sd, deep)
+    for j, (z, m, sd, deep) in enumerate(rims):
+        [s.add(*cling(i, z - .12, foot, sd, off, long, tuple(x * f for x in fat), seed * 7 + 31 * j + q, f)) for q, (off, long, fat) in enumerate(((.02, (.35 * (z - foot), z - foot), (.075, .155)), (.13, (.5, .52 * (z - foot)), (.06, .125))))]          # 里头一张长的，外头再叠一张短的
+        rim(s, i, z, m, sd, deep)
     return s
 def pyramid(i, tiers, seed, near, r=(.14, .24), up=2.4, zb=0.0, side=(-1.0, 1.0)):
     """肋脚下堆成尖的一堆：一层层座，越往上越小。tiers：[(离那束柱多远, 顶多高, 几支)]，从下往上。"""
     s = Heap(seed, near); f = near ** -.5
-    for j, (off, z, m) in enumerate(tiers): e, P = ring_(i, max(z, .2), off, side); low = tiers[j - 1][1] if j else zb; s.tier(e, z, low, P, long=((z - low) * .4, (z - low) * 1.1), pool=.30 if j == 0 else .12); s.stand(spots(P, m, s.g, tuple(x * f ** .5 for x in r), .94, .62), z, (.45, 1.25))
-    if up > 1: s.m.put(runs(i, tiers[-1][1] + up, 16, (.07 * f, .13 * f), (1.2, up + 1.0), seed + 5, side))
+    for j, (off, z, m) in enumerate(tiers): e, P = ring_(i, max(z, .2), off, side); low = tiers[j - 1][1] if j else zb; s.tier(e, z, low, P, long=((z - low) * .4, (z - low) * 1.1), pool=.30 if j == 0 else .12); s.near > .6 and j == 0 and s.heaps(e, ground, .4, (.10, .24)); s.stand(spots(P, m, s.g, tuple(x * f ** .5 for x in r), .94, .62), z, (.45, 1.25))
+    if up > 1: s.m.add(*cling(i, tiers[-1][1] + up, tiers[-1][1] - .2, side, .05, (.35 * up, 1.15 * up), (.08 * f, .16 * f), seed + 5, f))
     return s
 def table(at, half, deep, count, seed, near, drop=2.4, r=(.13, .25), tall=(.6, 1.9)):
     """两根肋当中、窗台上搁着的一小摊：蜡从窗台沿上一直挂到台阶上。at：沿墙第几根（小数）。"""
     s = Heap(seed, near); F = p.foot(at); N = p.out(at); S = A(-N[1], N[0]); a = np.linspace(-1.5, 1.5, 31); e = F + S * (half * np.sin(a))[:, None] + N * (.62 + deep * np.cos(a))[:, None]; P = np.vstack([e, F + S * half * .8 - N * .3, F - S * half * .8 - N * .3]); s.tier(e, p.SILL + .12, p.SILL - drop, P, long=(.4, drop * .95), free=True, recess=.35); s.stand(spots(P, count, s.g, r, .9), p.SILL + .12, lambda x, y, q: s.g.uniform(*tall) * (1.15 - .5 * min(1, math.hypot(x - F[0], y - F[1]) / (half + deep)))); return s
 def low(E, z, count, seed, near):
     """地上的一小摊：一层座，沿上一圈蜡帘。E：轮廓。"""
-    s = Heap(seed, near); e = p.curve(np.vstack([E, E[:1]]).astype(float), 60); a = e[:-1]; area = (a[:, 0] * np.roll(a[:, 1], -1) - np.roll(a[:, 0], -1) * a[:, 1]).sum(); e = e if area > 0 else e[::-1]; s.tier(e, z, ground, e[:-1], long=(.3, z), close=True, pool=.26); s.stand(spots(e[:-1], count, s.g, (.14, .24), .92), z, (.35, .95)); return s
+    s = Heap(seed, near); e = p.curve(np.vstack([E, E[:1]]).astype(float), 60); a = e[:-1]; area = (a[:, 0] * np.roll(a[:, 1], -1) - np.roll(a[:, 0], -1) * a[:, 1]).sum(); e = e if area > 0 else e[::-1]; s.tier(e, z, ground, e[:-1], long=(.3, z), close=True, pool=.26); s.heaps(e, ground, .34); s.stand(spots(e[:-1], count, s.g, (.14, .24), .92), z, (.35, .95)); return s
 def drum(which, near):
     """小露台底下那个墩子：顶上挤满了蜡烛，蜡从鼓沿上挂下去四五米。"""
     C, R, z = (p.PIER, p.PIER_R, p.PIER_TOP) if which == 0 else (p.PIER2, p.PIER2_R, p.PIER2_TOP); s = Heap(50 + which, near); a0, a1 = (-3.05, 2.1) if which == 0 else (-2.6, 1.6); ring = lambda q: np.c_[C[0] + R * q * np.cos(np.linspace(a0, a1, 60)), C[1] + R * q * np.sin(np.linspace(a0, a1, 60))]; T = ((1.0, z - .05, 30), (.80, z + .75, 22), (.58, z + 1.5, 15)) if which == 0 else ((1.0, z - .05, 16), (.70, z + .6, 8)); s.add(*k.grid(np.stack([np.c_[C[0] + R * q * np.cos(b := np.linspace(0, TAU, 33)), C[1] + R * q * np.sin(b), np.full(33, h)] for q, h in ((.70, z - 9), (.84, z - 4.6), (.88, z - .6), (.95, z - .1))][::-1])).tris()[:2])

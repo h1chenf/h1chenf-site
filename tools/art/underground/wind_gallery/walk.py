@@ -26,3 +26,157 @@ def steps():
     E = p.resample(p.EDGE, .8); s = M()
     for j in range(p.STEP_N): P = inset(E, j * p.STEP_D); z0, z1 = j * p.STEP_H, (j + 1) * p.STEP_H; s.put(ledge(P, [(-p.STEP_D - .05 if j < p.STEP_N - 1 else -7.5, z1), (-.02, z1), (.03, z1 - .008), (.055, z1 - .03), (.055, z1 - .075), (.03, z1 - .10), (0, z1 - .115), (0, z0 - .01)]))
     return s
+
+
+# ---------- 弯到路上去的小工具 ----------
+class Way:
+    """一条路。直着做好的东西 (沿路几米, 往右几米, 比路面高几米) 弯过去摆好。"""
+    def __init__(s, P, n=200): C = curve(np.asarray(P, float), n); s.q = np.r_[0, np.cumsum(np.linalg.norm(np.diff(C[:, :2], axis=0), axis=1))]; s.C, s.L = C, float(s.q[-1]); s.T = unit(np.gradient(C[:, :2], s.q, axis=0)); s.N = np.c_[s.T[:, 1], -s.T[:, 0]]
+    def at(s, u, v=0.0, z=0.0, level=False): u, v, z = np.broadcast_arrays(*(np.asarray(x, float) for x in (u, v, z))); f = lambda X: np.stack([np.interp(u, s.q, X[:, i]) for i in range(X.shape[1])], -1); C, N, T = f(s.C), f(s.N), f(s.T); e = np.where(u < 0, u, np.where(u > s.L, u - s.L, 0)); P = C.copy(); P[..., :2] += N * v[..., None] + T * e[..., None]; P[..., 2] = (0 if level else P[..., 2]) + z; return P
+    def put(s, g, m, level=False): V, F, _ = m.tris(); return g.add(s.at(V[:, 0], V[:, 1], V[:, 2], level), F[:, ::-1])
+
+
+def shut(m): V, F, _ = m.tris(); return M().add(V, k.outward(V, F))          # 一块块合着的壳：面一律朝外
+def beam(S, U):
+    """一根横着的料：截面 S [(往右, 高)…] 沿着 U 那几处扫过去，两头封口。"""
+    S, U = np.asarray(S, float), np.asarray(U, float); n = len(S); X = np.stack([np.c_[np.full(n, u), S] for u in U]); X = np.concatenate([X, X[:, :1]], 1); g = k.grid(X); T = [[0, i, i + 1] for i in range(1, n - 1)]; [g.add(X[j, :n], T) for j in (0, -1)]; return shut(g)
+def boxy(w, h, e, z=0.0): return [(-w / 2 + e, z), (w / 2 - e, z), (w / 2, z + e), (w / 2, z + h - e), (w / 2 - e, z + h), (-w / 2 + e, z + h), (-w / 2, z + h - e), (-w / 2, z + e)]          # 倒了边的长方截面
+def hand(w, h, z): return [(-w * .34, z), (w * .34, z), (w * .38, z + h * .28), (w / 2, z + h * .42), (w / 2, z + h * .74), (w * .30, z + h), (-w * .30, z + h), (-w / 2, z + h * .74), (-w / 2, z + h * .42), (-w * .38, z + h * .28)]          # 扶手：顶上两道斜面，底下一道凹
+def rod(C, r, m=5):
+    """一根线、一根枝：C 中线，r 粗（一头一头可以不一样）。面不封口。"""
+    C = np.asarray(C, float); T = unit(np.gradient(C, axis=0)); a = unit(np.cross(T, np.where(np.abs(T[:, 2:]) < .9, A(0, 0, 1), A(1, 0, 0)))); b = np.cross(T, a); t = np.linspace(0, TAU, m + 1); r = np.broadcast_to(r, (len(C),))[:, None, None]; X = C[:, None] + r * (a[:, None] * np.cos(t)[None, :, None] + b[:, None] * np.sin(t)[None, :, None]); return k.grid(X, np.repeat(r.ravel(), m + 1))
+
+
+# ---------- 栏杆 ----------
+def newel(w, h, fine=2):
+    """方柱：座、身、一叠压顶，头上一只浅盘托着一颗尖。w：身多宽，h：到扶手顶多高。"""
+    sq = lambda q, z, e=.18: [(x * q / 2, y * q / 2, z) for x, y in ((-1 + 2 * e, -1), (1 - 2 * e, -1), (1, -1 + 2 * e), (1, 1 - 2 * e), (1 - 2 * e, 1), (-1 + 2 * e, 1), (-1, 1 - 2 * e), (-1, -1 + 2 * e))]
+    R = [(1.24, -.03), (1.24, .12), (1.0, .17), (1.0, h - .10), (1.08, h - .06), (1.08, h - .02), (1.34, h + .030), (1.34, h + .072), (1.10, h + .092), (1.04, h + .108), (.50, h + .128)] if fine > 1 else [(1.2, -.03), (1.0, .15), (1.0, h - .06), (1.28, h + .02), (1.28, h + .07), (.5, h + .13)]; X = np.array([sq(w * q, z, .16 if q < 1.1 else .12) for q, z in R]); g = k.grid(np.concatenate([X, X[:, :1]], 1)); s = w / .27; t = h + (.128 if fine > 1 else .13)
+    q = [(.050, -.02), (.052, .018), (.088, .050), (.112, .082), (.104, .098), (.048, .108), (.060, .128), (.052, .160), (.026, .225), (.002, .33)] if fine > 1 else [(.05, -.02), (.11, .07), (.04, .12), (.045, .15), (.002, .30)]; g.put(k.lathe([(a * s * .92, t + b * s * .78) for a, b in q], 8 if fine > 1 else 5)); return shut(g)
+_P = {}
+def panel(L, H, fine=2, r=.030, step=.52):
+    """两根柱当中那一格镂空：一朵朵立着的烛焰，当中倒挂着小的，两面都看得见。底边在 0。"""
+    key = (round(L, 1), round(H, 2), fine, r, step)
+    if key not in _P:
+        s = lace.Sheet(L, 0, H, .012 if fine > 1 else .015, .06)
+        if fine > 1:          # 近处的：一片片往两边甩的叶子，头朝上、头朝下换着来
+            n = max(1, round(L / .74)); w = L / n; r = .031
+            for j in range(n):
+                for t in (-1, 1): x = (j + .5) * w; s.bar(lace.drop((x + t * w * .20, H * .20), (x + t * w * .10, H * .99), w * .17, t * .16, 24), r, .06); s.bar(lace.drop((x + t * w * .31, H * .86), (x + t * w * .30, H * .02), w * .10, -t * .10, 18), r * .8, .05)
+                s.bar(lace.drop(((j + .5) * w, H * .02), ((j + .5) * w, H * .60), w * .10, 0, 16), r * .8, .05)
+                if j: s.bar(lace.stem(j * w, -.02, H + .02, 4), r * 1.1, .06)
+        else:          # 远处的：交叉的尖拱，拱肩里一只小圆
+            n = max(2, round(L / .46)); w = L / n; r = .017
+            for j in range(-1, n + 1):
+                x = j * w
+                for t in (-1, 1): C = lace.arc(x + (t < 0) * w, -.02, x + (t > 0) * w * 1.5 + (t < 0) * -.5 * w, H * .98, 66, 10); C = C[(C[:, 0] > -.02) & (C[:, 0] < L + .02)]; len(C) > 2 and s.bar(C, r, .03)
+                if 0 < j < n: s.bar(lace.stem(x, -.02, H * .5, 3), r * 1.2, .03)
+            s.bar(np.array([(0, H * .97), (L, H * .97)]), r, .02)
+        Q, up, _, F = s.cut(tol=.006 if fine > 1 else .011, long=.5, step=.14 if fine > 1 else .3, small=.0006); t = .045; E = np.sort(np.vstack([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1); e, c = np.unique(E, axis=0, return_counts=True); e = e[c == 1]; m = len(Q); V = np.vstack([np.c_[Q[:, 0], t / 2 + .8 * up, Q[:, 1]], np.c_[Q[:, 0], -t / 2 - .8 * up, Q[:, 1]]]); D = {(a, b) for f in F for a, b in zip(f, np.roll(f, -1))}; e = np.array([(a, b) if (a, b) in D else (b, a) for a, b in e]); F2 = np.vstack([F[:, ::-1], F + m, np.c_[e[:, 0], e[:, 1], e[:, 1] + m], np.c_[e[:, 0], e[:, 1] + m, e[:, 0] + m]]); a, b, c = (V[F2[:, i]] for i in range(3)); vol = (np.cross(a - V.mean(0), b - V.mean(0)) * (c - V.mean(0))).sum(); _P[key] = (V, F2 if vol > 0 else F2[:, ::-1], L)
+    return _P[key]
+def fence(way, g, at, h, side=0.0, w=.27, fine=2, posts=None, lift=0.0, level=False):
+    """顺着路立一道栏杆，柱在 at 那几处。返回时直接摆进 g。"""
+    at = np.asarray(at, float); s = w / .27; dig = lambda a, b: np.linspace(a, b, max(2, int((b - a) / .9) + 1)); m = M(); U = dig(at[0], at[-1]); m.put(beam(boxy(.30 * s, .13, .025), U)); m.put(beam(hand(.21 * s, .14 * s, h - .14 * s), U))
+    for a, b in zip(at[:-1], at[1:]):
+        a, b = a + w * .5, b - w * .5
+        if b - a > .3: V, F, L = panel(b - a, h - .14 * s - .12, fine); m.add(V * [(b - a) / L, max(s, .7), 1] + [a, 0, .125], F)
+    for i, u in enumerate(at):
+        if posts is None or posts[i]: q = newel(w, h, fine); V, F, _ = q.tris(); m.add(V + [u, 0, 0], F)
+    V, F, _ = m.tris(); return way.put(g, M().add(V + [0, side, lift], F), level)
+
+
+def rails():
+    """石台临空那一边的栏杆。近处两根柱挨得近，照图上量的。"""
+    g = M(); w = Way(np.c_[p.RAIL, 0 * p.RAIL[:, 0]]); at = np.interp([-15.3, -12.4, -9.45, -6.45, -5.25, -2.15, .9, 3.9, 6.9, 9.9, 12.9, 15.9, 18.9, 21.9, 24.9, 28.3], w.C[:, 1], w.q); fence(w, g, at[:8], p.RAIL_H, posts=[1] * 7 + [0]); fence(w, g, at[7:], p.RAIL_H, fine=1); return g
+
+
+# ---------- 楼梯、小露台、窄桥 ----------
+def flight(P, wide, fine=1, ends=((1, 1), (1, 1))):
+    """一段楼梯。P：踏面中线，wide：(底下宽, 顶上宽)，ends：(左边, 右边) 两头立不立柱。返回 (踏步和斜梁, 栏杆)。"""
+    w = Way(P); a, b = wide if np.ndim(wide) else (wide, wide); n = max(3, round((P[-1][2] - P[0][2]) / .172)); r = (P[-1][2] - P[0][2]) / n; zz = P[0][2] + r * np.arange(n + 1); q = np.interp(zz, w.C[:, 2], w.q); q[0], q[-1] = 0, w.L; W = lambda u: a + (b - a) * np.asarray(u) / w.L; g, f = M(), M()
+    for i in range(n):          # 踏步：一块薄板探出来一点，底下一道立面
+        u0, u1 = q[i] - .045, q[i + 1] + .02; z = zz[i + 1]; h = float(W(q[i])) / 2; S = [(u0, z - .055), (u0, z - .012), (u0 + .012, z), (u1, z), (u1, z - .055), (q[i] + .01, z - .055), (q[i] + .01, z - r - .02)]; X = np.array([[(u, v, y) for u, y in S] for v in (-h, 0, h)]); m = k.grid(X); [m.add(X[j], [[0, 1, 2], [0, 2, 3], [0, 3, 4], [0, 4, 5]]) for j in (0, 2)]; V, F, _ = m.tris(); F = k.outward(V, F); w.put(g, M().add(V, F), True)
+    u = np.linspace(0, w.L, max(6, int(w.L / 1.0))); st = np.array([(-.10, .16), (.10, .16), (.13, .10), (.13, .04), (.08, .0), (.08, -.30), (.13, -.36), (.13, -.44), (0, -.54), (-.13, -.44), (-.13, -.36), (-.08, -.30), (-.08, .0), (-.13, .04), (-.13, .10)])
+    for e, end in zip((-1, 1), ends):
+        s = beam(st, u); V, F, _ = s.tris(); g_ = M().add(V, F); V[:, 1] += e * (W(V[:, 0]) / 2 + .03); w.put(g, M().add(V, F)); at = np.linspace(0, w.L, max(1, round(w.L / 1.95)) + 1); off = lambda x: e * (float(W(x)) / 2 + .03)
+        for j, x in enumerate(at):
+            if (j == 0 and not end[0]) or (j == len(at) - 1 and not end[1]): continue
+            q_ = newel(.115, 1.05, 1); V, F, _ = q_.tris(); w.put(f, M().add(V + [x, off(x), .12], F))
+        for x0, x1 in zip(at[:-1], at[1:]):          # 扶手是绷在柱上的一根粗绳，当中坠下来一点；底下几根细的交叉着
+            t = np.linspace(0, 1, 6); v = np.array([off(x) for x in x0 + (x1 - x0) * t]); X = x0 + (x1 - x0) * t; w.put(f, rod(np.c_[X, v, 1.10 - .17 * 4 * t * (1 - t) * .5], .034, 5)); w.put(f, rod(np.c_[X, v, .62 - .10 * 4 * t * (1 - t)], .020, 4)); G = k.rng(int(x0 * 100) + 7 * (e + 1)); [w.put(f, rod(np.c_[np.linspace(x0 + (x1 - x0) * c, x0 + (x1 - x0) * np.clip(c + G.uniform(-.35, .35), .05, .95), 4), np.full(4, off(x0)), np.linspace(.18, 1.02, 4) + [0, .05, -.04, 0]], .013, 3)) for c in G.uniform(.08, .92, 4)]
+    X = np.stack([w.at(u, v, -.38) for v in np.linspace(.5, -.5, 3)[:, None] * W(u)], 1); g.put(k.grid(X)); return g, f
+
+
+def deck(P, z, skip=(), more=(), h=1.10):
+    """一块台面：板、一圈线脚、栏杆。skip：哪几条边不立栏杆（留给楼梯和桥）；more：另外补的几段。返回 (石, 地, 栏杆)。"""
+    P = np.asarray(P, float); a = np.sum(P[:, 0] * np.roll(P[:, 1], -1) - P[:, 1] * np.roll(P[:, 0], -1)); n = len(P); rev = a < 0; P = P[::-1] if rev else P; g, f = M(), M(); g.put(ledge(P, [(0, z), (.06, z - .02), (.06, z - .10), (0, z - .14), (0, z - .27), (.08, z - .32), (.08, z - .40), (-.10, z - .48), (-.35, z - .52)], True)); g.put(flat(P + (P.mean(0) - P) * .10, z - .51, False))
+    for i in range(n):
+        j = (i + 1) % n; e = (n - 2 - i) % n if rev else i
+        if e in skip: continue
+        d = unit(P[j] - P[i]); q = A(d[1], -d[0]) * .14; a_, b_ = P[i] - q, P[j] - q; w = Way([[*a_, z], [*((a_ + b_) / 2), z], [*b_, z]], 12); fence(w, f, np.linspace(0, w.L, max(1, round(w.L / 1.9)) + 1), h, w=.17, fine=1)
+    for a_, b_ in more: a_, b_ = np.asarray(a_, float), np.asarray(b_, float); w = Way([[*a_, z], [*((a_ + b_) / 2), z], [*b_, z]], 12); fence(w, f, [0, w.L], h, w=.17, fine=1)
+    return g, flat(P, z), f
+
+
+def skin(Q, up, F, G, f, thick, crown=.7, back=True):
+    """平面上裁好的花样贴到一张弯的面上。f(横, 竖, 往外) → 点。"""
+    n = len(Q); E = np.sort(np.vstack([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1); e, c = np.unique(E, axis=0, return_counts=True); e = e[c == 1]; D = {(a, b) for t in F for a, b in zip(t, np.roll(t, -1))}; e = np.array([(a, b) if (a, b) in D else (b, a) for a, b in e]); V = np.vstack([f(Q[:, 0], Q[:, 1], thick / 2 + crown * up), f(Q[:, 0], Q[:, 1], -thick / 2 - (crown * up if back else 0 * up))]); F2 = np.vstack([F, np.c_[e[:, 1], e[:, 0], e[:, 0] + n], np.c_[e[:, 1], e[:, 0] + n, e[:, 1] + n]] + ([F[:, ::-1] + n] if back else [])); q = f(Q[:, 0], Q[:, 1], thick / 2 + crown * up + .05) - V[:n]; w = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); return M().add(V, F2 if (w * q[F[:, 0]]).sum() > 0 else F2[:, ::-1])
+def seat(A0, B, r0, r1, n=10, m=7, lift=.75):
+    """一根从底下长上来、往外翻出去托住台沿的撑架：脚下竖着，梢头平着伸出去。"""
+    A0, B = A(*A0), A(*B); t = np.linspace(0, 1, n); C = np.c_[A0[0] + (B[0] - A0[0]) * t ** 2.2, A0[1] + (B[1] - A0[1]) * t ** 2.2, A0[2] + (B[2] - A0[2]) * (1 - (1 - t) ** (1 + lift))]; return rod(C, np.linspace(r0, r1, n), m)
+def under(t, h, o):
+    """小露台底下那只往外翻的罩子：下头是墩子的圆，上头是台沿的多边形。t：绕一圈几成，h：高。"""
+    P = np.vstack([p.DECK, p.DECK[:1]]); q = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; t = np.asarray(t, float) % 1; h = np.asarray(h, float); c0 = p.DECK.mean(0); E = np.stack([np.interp(t * q[-1], q, P[:, i]) for i in (0, 1)], -1); E = E + (c0 - E) * .06; a = np.arctan2(E[..., 1] - c0[1], E[..., 0] - c0[0]); B = p.PIER + np.stack([np.cos(a), np.sin(a)], -1) * 1.75; v = np.clip((h - p.PIER_TOP) / (p.DECK_Z - .62 - p.PIER_TOP), 0, 1); v = (1 - (1 - v) ** .55) ** 1.25; X = B + (E - B) * v[..., None]; d = unit(E - c0); return np.concatenate([X + d * np.broadcast_to(o, X.shape[:-1])[..., None], np.broadcast_to(h, X.shape[:-1])[..., None]], -1)
+
+
+def climb():
+    """两段楼梯、转角台、小露台、窄桥，连着底下的撑架和镂空。返回 {名: 网格}。"""
+    a, af = flight(p.FLIGHT1, p.WIDE1, ends=((1, 1), (1, 0))); b, bf = flight(p.FLIGHT2, p.WIDE2, ends=((0, 0), (0, 0))); c, cf = flight(p.BRIDGE, p.WIDE3); L, lt, lf = deck(p.LAND, p.LAND_Z, skip=(5,)); D, dt, df = deck(p.DECK, p.DECK_Z, skip=(0, 5), more=[((14.45, 32.76), (15.1, 32.65)), ((12.0, 33.18), (10.72, 33.40))]); g, lacy = M(), M()
+    # 第一段底下的镂空：越往上越深，外侧一片
+    w = Way(p.FLIGHT1); X = w.L; deep = lambda u: .35 + 3.6 * ss(.22 * X, .97 * X, u); s = lace.Sheet(X, -4.4, 0, .03, .1); r = k.rng(5); x = np.linspace(.10 * X, .985 * X, 40); s.bar(np.c_[x, -deep(x)], .085, .12); s.bar(np.c_[x, 0 * x], .06, .1); s.bar(lace.stem(.985 * X, -deep(.985 * X), 0, 4), .09, .1); Q = np.array([(a_ + r.uniform(-.16, .16) + .42 * (j % 2), z + r.uniform(-.14, .14)) for j, z in enumerate(np.arange(-4.6, .8, .86)) for a_ in np.arange(-.5, X + 1, .84)]); s.cells(Q, r.uniform(-.12, .12, len(Q)), .050, 1.25, .08, lambda q: (q[:, 1] < 0) & (q[:, 1] > -deep(q[:, 0])) & (q[:, 0] > .1 * X) & (q[:, 0] < .985 * X), .3); Q, up, G, F = s.cut(tol=.018, long=.7, step=.36, small=.01); lacy.put(skin(Q, up, F, G, lambda u, z, o: w.at(u, (p.WIDE1[0] + (p.WIDE1[1] - p.WIDE1[0]) * u / X) / 2 + .03 + o, z - .5), .11))
+    root = (p.rail_x(11.6) - .8, 11.6, -6.0); [g.put(seat(root, to, q, q * .62, 14, 8)) for to, q in (((5.35, 12.5, p.LAND_Z - .62), .30), ((3.1, 12.4, p.LAND_Z - .62), .20), ((5.75, 14.4, p.LAND_Z - .62), .22))]
+    for y in (15.5, 19.5, 23.5): q = w.C[np.argmin(np.abs(w.C[:, 1] - y - 1.2))]; g.put(seat((p.rail_x(y) - 1.0, y, -5.5), q + [.5, 0, -.6], .20, .12, 12, 7))
+    # 小露台底下：一圈树杈一样的撑架，当中是镂空
+    E = p.resample(np.vstack([p.DECK, p.DECK[:1]]), 1.05)[:-1]; n = len(E); z = np.linspace(p.PIER_TOP + .4, p.DECK_Z - .66, 12)
+    for i in range(0, n, 2):
+        for t, r0 in ((0, .23), (1, .14)): v = np.linspace(0, 1, 12); C = under(np.full(12, i / n) + t / n * ss(.35, 1, v), z, .06); g.put(rod(C, np.linspace(r0, r0 * .5, 12), 7))
+    per = float(np.linalg.norm(np.diff(np.vstack([p.DECK, p.DECK[:1]]), axis=0), axis=1).sum()); s = lace.Sheet(per, 4.2, p.DECK_Z - .72, .035, .0); r = k.rng(6); m = round(per / .95); Q = np.array([(((a_ + .5 * (j % 2) + r.uniform(-.15, .15)) / m * per), zz + r.uniform(-.15, .15)) for j, zz in enumerate(np.arange(3.6, 9.6, .95)) for a_ in range(-2, m + 3)]); s.cells(Q, r.uniform(-.12, .14, len(Q)), .062, 1.2, .09, lambda q: (q[:, 1] > 4.2) & (q[:, 1] < p.DECK_Z - .72), .3); Q, up, G, F = s.cut(tol=.022, long=.8, step=.4, small=.01); lacy.put(skin(Q, up, F, G, lambda x, h, o: under(x / per, h, o - .06), .12, back=False))
+    for i in range(n):          # 台沿底下挂着的一颗颗坠子
+        if i % 2 == 0: q = under(np.array([(i + .5) / n]), np.array([p.DECK_Z - .7]), .0)[0]; g.put(k.lathe([(.002, -.62), (.05, -.34), (.09, -.14), (.05, -.06), (.07, .02), (.05, .1)], 6), k.move(q))
+    return {'桥_长阶': a, '栏_长阶': af, '桥_陡阶': b, '栏_陡阶': bf, '桥_窄桥': c, '栏_窄桥': cf, '桥_转角': L, '桥_转角地': lt, '栏_转角': lf, '桥_露台': D, '桥_露台地': dt, '栏_露台': df, '桥_撑': g, '桥_花': lacy}
+
+
+# ---------- 吊着的圆台 ----------
+GAP = (math.radians(66), math.radians(98))          # 背着人的那一边断了一截：从几度到几度
+STAYS = 78
+def funnel(t, h, o=0.0):
+    """圆台底下收成锭尖的那张面：台沿下头先鼓着收，再直直地收到底下的冠里。t：绕一圈几成，h：比台面低多少（负的）。"""
+    T = p.TAIL - p.RING; h = np.asarray(h, float); v = np.clip(h / T[2], 0, 1); R = p.TAIL_R + (p.RING_R - .35 - p.TAIL_R) * ((1 - v) ** 1.22 * .80 + .20 * np.clip(1 - v / .20, 0, 1) ** 1.3) + o; a = np.asarray(t, float) * TAU; return p.RING + np.stack([T[0] * v + R * np.cos(a), T[1] * v + R * np.sin(a), np.broadcast_to(h, a.shape) + 0.0], -1)
+def ring():
+    """一圈能走的台面，当中一个洞，看得见底下的云。返回 {名: 网格}。"""
+    C = p.RING; R, r = p.RING_R, p.RING_IN; n = 44; a = np.linspace(GAP[1], GAP[0] + TAU, n + 1); ci = lambda q, h: C + np.stack([q * np.cos(a), q * np.sin(a), np.full(n + 1, h)], -1); top = k.grid(np.stack([ci(q, 0) for q in np.linspace(r, R, 4)], 1)); g, f, lacy, bone = M(), M(), M(), M()
+    pf = [(R, 0), (R + .10, -.03), (R + .10, -.20), (R, -.26), (R - .02, -.50), (R + .14, -.60), (R + .14, -.80), (R - .12, -.95), (R - 1.0, -1.10), (r + .9, -1.02), (r + .2, -.80), (r - .10, -.62), (r - .10, -.10), (r, 0)]; X = np.stack([ci(q, h) for q, h in pf], 1); g.put(k.grid(X)); [g.add(X[j], [[0, i, i + 1] for i in range(1, len(pf) - 1)]) for j in (0, n)]
+    for b0, b1 in ((GAP[1], math.pi - .16), (math.pi + .16, GAP[0] + TAU)): b = np.linspace(b0, b1, 40); w = Way(C + np.c_[(R - .16) * np.cos(b), (R - .16) * np.sin(b), 0 * b], 160); fence(w, f, np.linspace(0, w.L, round(w.L / 1.75) + 1), 1.12, w=.19, fine=1)
+    b = np.linspace(GAP[1] + .1, GAP[0] + TAU - .1, 40); w = Way(C + np.c_[(r + .14) * np.cos(b), (r + .14) * np.sin(b), 0 * b], 100); fence(w, f, np.linspace(0, w.L, 9), 1.0, w=.15, fine=1)
+    m = 24; per = m * 1.8; s = lace.Sheet(per, -4.6, -.9, .03, 0)          # 台沿底下一圈扇形的拱：一根根线从底下上来，散开成尖拱，拱肩里嵌圆窗
+    for j in range(-1, m + 1):
+        x = j * 1.8; [s.bar(lace.arc(x + t * .02, -3.3, x + t * .9, -1.55, 64, 12), np.linspace(.085, .062, 12), .12) for t in (-1, 1)]; [s.bar(lace.arc(x + t * .02, -3.1, x + t * 1.7, -1.0, 66, 12), np.linspace(.07, .05, 12), .12) for t in (-1, 1)]; s.bar(lace.stem(x, -4.7, -3.1, 4), .075, .1); s.bar(lace.ring(x, -1.72, .30, 18), .042, .08); s.bar(lace.stem(x + .9, -1.6, -.9, 3), .055, .08)
+    s.bar(np.c_[np.linspace(-1, per + 1, 40), np.full(40, -.98)], .08, .08); q = k.rng(4); Q = np.array([((a_ + .5 * (j % 2)) * .9 + q.uniform(-.06, .06), z_ + q.uniform(-.06, .06)) for j, z_ in enumerate(np.arange(-3.3, -.4, .62)) for a_ in range(-1, int(per / .9) + 2)]); s.cells(Q, q.uniform(-.05, .09, len(Q)), .050, 1.05, .07, lambda c: (c[:, 1] > -2.75 + .55 * np.abs(((c[:, 0] / 1.8) % 1) * 2 - 1)) & (c[:, 1] < -.95), .4); Q, up, G, F = s.cut(tol=.016, long=.9, step=.5, small=.01); lacy.put(skin(Q, up, F, G, lambda x, h, o: funnel(x / per, h, o), .11, back=False))
+    H = np.r_[-.95, -1.8, -2.8, -4.2, -6.5, -9, -12, -16, -20, (p.TAIL - C)[2] + .2]
+    Y = np.r_[-2.9, -3.6, -5.2, -8, -12.5, -17.5, (p.TAIL - C)[2] + .1]; [bone.put(rod(funnel(np.full(len(Y), i / 72), Y, .03), np.interp(Y, [Y[-1], -9, -3.6, -2.9], [.030, .040, .066, .075]), 5)) for i in range(72) if i % 6]
+    for i in range(12): bone.put(rod(funnel(np.full(len(H), i / 12), H, .05), np.interp(H, [H[-1], -5, -.9], [.09, .13, .24]), 7)); q = funnel(np.array([(i + .5) / 12]), np.array([-.9]), .3)[0]; bone.put(k.lathe([(.002, -.62), (.05, -.34), (.10, -.14), (.05, -.06), (.08, .02), (.05, .1)], 6), k.move(q))
+    return {'桥_圆台': shut(g), '桥_圆台地': top, '栏_圆台': f, '桥_圆花': lacy, '桥_圆骨': bone}
+
+
+def crowns():
+    """上头吊线的冠、底下收线的冠：一圈圈尖朝外撇的焰围起来。"""
+    g = M(); H, R = p.HUB, p.HUB_R; T, r = p.TAIL, p.TAIL_R; g.put(k.lathe([(R * .98, -.45), (R * 1.06, -.38), (R * 1.06, -.10), (R * .96, 0), (R * .96, .35), (R * 1.10, .45), (R * 1.10, .72), (R * .92, .80), (R * .80, 2.2), (R * .72, 2.7), (R * .80, 2.9), (R * .80, 3.15), (R * .55, 3.3), (R * .30, 3.9), (R * .24, 5.2), (.02, 5.6)], 18), k.move(H)); g.put(k.lathe([(.25, -6.2), (.30, -4.6), (r * .55, -4.0), (r * .62, -3.0), (r * .95, -2.5), (r * .98, -2.2), (r * .86, -2.05), (r * .86, -1.1), (r * 1.04, -.95), (r * 1.06, -.65), (r * .95, -.5), (r * .95, .05), (r * 1.05, .15), (r * 1.05, .38), (r * .9, .45)], 18), k.move(T))
+    def spikes(C, q, n, w, h, z, tilt, turn=.5):          # 一圈尖叶：当中起一道棱
+        for i in range(n):
+            a = TAU * (i + turn) / n; d, s = A(math.cos(a), math.sin(a), 0), A(-math.sin(a), math.cos(a), 0); L = np.array([(0, 0), (.30, .55), (.62, .50), (1.0, 0)]); mid = [C + d * (q + tilt * abs(h) * v + .07 * (1 - v)) + [0, 0, z + h * v] for v, _ in L]; X = np.array([[m - s * w / 2 * e - d * .06, m + d * .05, m + s * w / 2 * e - d * .06, m - d * .11] for m, (_, e) in zip(mid, [(0, .55), (0, 1.0), (0, .72), (0, .02)])]); g.put(k.grid(np.concatenate([X, X[:, :1]], 1)))
+    spikes(H, R * 1.06, 14, .52, 1.5, .5, .32); spikes(H, R * 1.05, 14, .34, -.9, -.35, .15, .0); spikes(T, r * .95, 12, .46, 1.35, .25, .10); spikes(T, r * 1.04, 7, .42, 3.3, -1.0, .30); spikes(T, r * .96, 11, .34, .95, -2.2, .25); return shut(g)
+def hook():
+    """最远那根肋的梢头弯过来，像挂灯的钩：圆台就吊在上头。"""
+    i = 11; Z = float(p.top(i)); B = p.wall(i, Z, p.PROUD); d = B - p.wall(i, Z - 2, p.PROUD); H = p.HUB + [0, 0, 5.6]; C = curve(np.array([p.wall(i, Z - 5, p.PROUD), p.wall(i, Z - 2, p.PROUD), B, B + unit(d) * 5.0 + [0, -1.2, 1.2], (B + H) / 2 + [2.2, 0, 7.2], H + [1.0, 3.2, 5.6], H + [.2, .9, 3.2], H]), 26); T = unit(np.gradient(C, axis=0)); side = unit(np.cross(T, A(0, 0, 1))); r = np.linspace(.62, .34, len(C)); g = M()
+    for a in range(3): q = a * TAU / 3 + np.linspace(0, 2.4, len(C)); n = unit(np.cross(side, T)); g.put(rod(C + (side * np.cos(q)[:, None] + n * np.sin(q)[:, None]) * (r * .62)[:, None], r * .60, 7))
+    return g

@@ -11,13 +11,16 @@ uniform sampler2D puff : filter_linear_mipmap, repeat_enable, hint_default_white
 uniform float fill = 0.0; // 没有石条的地方雾气盖住几成
 uniform vec2 rise = vec2(6.0, 34.0); // 雾气从多高亮到多高
 uniform float solid = 1.0;
+uniform float melt = 0.35; // 细格子化进天里几成
 uniform vec3 lit_dir = vec3(0.8, 0.4, 0.2);
 varying vec3 world;
 varying vec3 facing;
+varying float seen; // 这一片后头亮几成：近处那几间后头是暗的
 
 void vertex() {
 	world = VERTEX;
 	facing = NORMAL;
+	seen = COLOR.r * COLOR.r * 3.0;
 }
 
 void fragment() {
@@ -28,9 +31,9 @@ void fragment() {
 	vec3 m = normalize(facing + e1 * q.x * 1.6 + e2 * q.y * 1.6);
 	vec3 c = body * (0.55 + 0.75 * max(dot(m, normalize(lit_dir)), 0.0)) * (0.6 + 0.4 * t.b);
 	float up = smoothstep(rise.x, rise.y, world.y + 16.0 * (texture(puff, UV * vec2(0.31, 0.27)).r - 0.5));
-	vec3 deep = mix(mist, mist_up, up);
+	vec3 deep = mix(mist, mist_up, up) * seen;
 	float all = a + (1.0 - a) * fill;
-	c = mix(deep, mix(c, deep, 0.35), a / max(all, 0.001));
+	c = mix(deep, mix(c, deep, melt), a / max(all, 0.001));
 	ALBEDO = finish(ease(airy(c, world, CAMERA_POSITION_WORLD) * dim), OUTPUT_IS_SRGB, FRAGCOORD.xy);
 	ALPHA = all;
 }

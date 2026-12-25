@@ -14,6 +14,7 @@ uniform vec2 lay = vec2(0.80, 0.60); // 铺的方向
 uniform float joint = 0.010;
 uniform float range = 3.0;
 uniform float shine = 1.0; // 倒影多亮
+uniform float sunny_gain = 1.0; // 花影里的亮斑再亮几倍
 uniform bool use_mirror = false;
 uniform sampler2D mirror : filter_linear_mipmap, repeat_disable, hint_default_black;
 uniform mat4 mirror_view;
@@ -50,7 +51,7 @@ void fragment() {
 	vec4 lm = texture(lightmap, (world.xz - chart.xy) / chart.zw);
 	vec3 light = lm.rgb * lm.rgb * range;
 	float hot = lm.a * sun_dir.y * sunny(world);
-	vec3 c = base * (light + sun_col * hot);
+	vec3 c = base * (light + sun_col * hot * sunny_gain);
 
 	float f = 0.045 + 0.95 * pow(1.0 - max(v.y, 0.0), 5.0);
 	f = f * 0.80 * (1.0 - 0.7 * seam);
