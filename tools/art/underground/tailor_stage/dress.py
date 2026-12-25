@@ -6,9 +6,7 @@ import math, os, sys, numpy as np, cv2
 from scipy import ndimage as ni
 from scipy.interpolate import PchipInterpolator as Pchip
 import plan as p, kit as k, drape
-sys.path.append(os.path.join(p.HERE, '..', 'wind_gallery'))
 from kit import ss, unit, fbm
-from walk import rod
 A = p.A; SC = 2
 FOLD = ((2.2, .003), (3.6, .012), (6.5, .028), (13, .042), (26, .034))          # 裙子的褶比幕布细
 # trunk：身子每一行从图上第几列到第几列（不算胳膊）；neck、chest、waist：脖子根、胸、腰在第几行；bust：胸在哪、多大（像素）、鼓多高（米）；arms：袖子的轮廓；wires：铁丝胳膊；far：离镜头几米；back：背面借谁的；flat：裙摆前后有多扁

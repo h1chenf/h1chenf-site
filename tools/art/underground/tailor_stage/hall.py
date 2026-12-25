@@ -3,10 +3,9 @@
 用法：hall.py          存 WORK/stage/厅.npz"""
 import math, os, sys, numpy as np
 import plan as p, kit as k
-sys.path.append(os.path.join(p.HERE, '..', 'wind_gallery'))
 import lace
 from kit import M, ss, unit, fbm, lathe, move, plate
-from walk import rod
+from plan import rod
 from tower import door, leaf, curl
 A = p.A; TAU = 2 * math.pi
 Y0, BAY, NB = 9.0, 6.2, 6; YE = Y0 + BAY * NB          # 第一道肋、开间多深、几间；尽头的墙（46.2）
@@ -50,53 +49,38 @@ def side(K, i):
 
 
 # ---------- 尽头的墙 ----------
-GW, GS, GT, GB = 2.85, 17.2, 25.3, .50          # 大窗：半宽、起弧、尖、底
-LW, LS, LT, LB, LX = .875, 20.2, 23.8, 5.7, 7.95          # 两边的长窗
+GW, GS, GT, GB = 2.85, 16.6, 21.0, .50          # 大窗：半宽、起弧、尖、底
+LW, LS, LT, LB, LX = .74, 18.1, 19.9, 5.7, 8.1          # 两边的长窗
+NX, NW, NS, NT = 8.8, 1.15, 3.1, 4.4          # 底下两个门龛：离中线多远、半宽、起弧、尖
 DOOR = 5.55          # 大窗底下那对门多高
 def front(P, y=0.0): P = np.asarray(P, float); return np.c_[P[:, 0], np.full(len(P), YE - y), P[:, 1]]
-def tracery():
-    """大窗里的石花：[(线, 粗, 离墙面往外几米)]。"""
-    S = GS; L = [(lace.stem(0, GB, S + .4, 6), .17, -.05)]
-    for t in (-1, 1):
-        c = t * GW / 2; L += [(lace.stem(c, GB, S - .4, 6), .115, -.10), (lace.sway(0, S + .2, t * .98, S + 3.0, 14), .13, -.05), (lace.arc(t * GW, S - .3, c, S + 3.1, 70, 14), .12, -.08), (lace.arc(0, S - .3, c, S + 3.1, 70, 14), .12, -.08), (lace.ring(c, S + 1.62, .80, 26), .085, -.10)]; L += [(q, .050, -.12) for q in lace.foils(c, S + 1.62, .74, 6, math.pi / 2)] + [(lace.ring(c, S + 1.62, .22, 12), .04, -.12)]
-        for x0 in (0, c):
-            x1 = x0 + t * GW / 2; m = (x0 + x1) / 2; L += [(lace.arc(x0, S - 1.5, m, S + .15, 68, 9), .075, -.12), (lace.arc(x1, S - 1.5, m, S + .15, 68, 9), .075, -.12)]; L += [(lace.arc(x, S - 1.5, (x + m) / 2, S - .62, 64, 6), .035, -.15) for x in (x0, x1)] + [(lace.arc(m, S - 1.5, (x + m) / 2, S - .62, 64, 6), .035, -.15) for x in (x0, x1)]
-        L += [(lace.drop((t * 1.62, S + 3.0), (t * .62, S + 5.6), .34, -t * .10, 18), .065, -.10), (lace.drop((t * 2.45, S + 2.0), (t * 1.55, S + 4.2), .24, -t * .06, 16), .055, -.10), (lace.drop((t * .30, S + 5.9), (t * .12, S + 7.5), .16, 0, 12), .045, -.10), (lace.drop((t * .52, S + 1.9), (t * .16, S + 3.0), .16, 0, 12), .05, -.10)]
-    L += [(lace.ring(0, S + 4.35, 1.10, 34), .10, -.08), (lace.ring(0, S + 4.35, .30, 14), .05, -.12)] + [(q, .055, -.12) for q in lace.foils(0, S + 4.35, 1.02, 8, math.pi / 2)]; return L
 def end(K):
-    g = K['石']; H = [door(GW, GS, GT, 0, GB, 19)] + [door(LW, LS, LT, t * LX, LB, 11) for t in (-1, 1)] + [door(1.45, 2.5, 4.05, t * LX, .30, 11) for t in (-1, 1)]; z = np.linspace(0, 38.4, 26); E = np.vstack([np.c_[np.interp(z, _P[:, 1], _P[:, 0]), z], np.c_[-np.interp(z, _P[:, 1], _P[:, 0]), z][::-1]]); g.put(plate(E, H, .9, area=1.6), lambda V: V + [0, YE, 0])
-    r = lambda P, w, o, m=7: g.put(rod(front(P, o), w, m))
-    for d, o, w in ((.10, .02, .13), (.38, .16, .15), (.72, .30, .19), (1.12, .22, .13), (1.42, .36, .16)): r(door(GW + d, GS, GT + d * 1.25, 0, .2, 19), w, o)
-    r(door(4.75, 18.5, 31.6, 0, .2, 21), .22, .50, 8); r(door(5.15, 18.5, 32.6, 0, .2, 21), .12, .40)
-    for P, w, o in tracery(): r(P, w, o, 6 if w > .06 else 4)
+    """墙、窗洞、一圈圈线脚。窗里的石花、铅条不用搭：六十米外头，onto.py 直接把用户图上的投过来。"""
+    g = K['石']; H = [door(GW, GS, GT, 0, GB, 19)] + [door(LW, LS, LT, t * LX, LB, 11) for t in (-1, 1)] + [door(NW, NS, NT, t * NX, .30, 11) for t in (-1, 1)]; z = np.linspace(0, 38.4, 26); E = np.vstack([np.c_[np.interp(z, _P[:, 1], _P[:, 0]), z], np.c_[-np.interp(z, _P[:, 1], _P[:, 0]), z][::-1]]); g.put(plate(E, H, .9, area=1.6), lambda V: V + [0, YE, 0])
+    r = lambda P, w, o, m=6: g.put(rod(front(P, o), w, m))
+    for d, o, w in ((.10, .02, .13), (.38, .16, .15), (.72, .30, .19), (1.12, .22, .13), (1.42, .36, .16)): r(door(GW + d, GS, GT + d * 1.25, 0, .2, 15), w, o)
+    r(door(4.70, 16.8, 23.6, 0, .2, 17), .22, .50, 7); r(door(5.10, 16.8, 24.4, 0, .2, 17), .12, .40)
     for t in (-1, 1):
-        for d, o, w in ((.06, .02, .08), (.26, .12, .10), (.50, .06, .08)): r(door(LW + d, LS, LT + d * 1.3, t * LX, LB - .1, 13), w, o)
-        c = t * LX; L = [(lace.stem(c, LB, LS + .2, 5), .06)] + [(lace.arc(c + a * LW, LS - .5, c + a * LW / 2, LS + .9, 66, 8), .05) for a in (-1, 1)] + [(lace.arc(c, LS - .5, c + a * LW / 2, LS + .9, 66, 8), .05) for a in (-1, 1)] + [(lace.ring(c, LS + 1.45, .42, 16), .05)] + [(q, .03) for q in lace.foils(c, LS + 1.45, .38, 4, math.pi / 4)] + [(lace.sway(c + a * .1, LS + 1.9, c + a * .02, LT - .2, 6), .03) for a in (-1, 1)]; [r(P, w, -.14, 5) for P, w in L]; [r([(c - LW, h), (c + LW, h)], .026, -.16, 4) for h in np.arange(LB + 1.9, LS, 1.9)]; [r(lace.stem(c + a * LW / 3, LB, LS + .2, 3), .016, -.18, 4) for a in (-2, -1, 1, 2)]
-        for d, o, w in ((.10, .02, .10), (.34, .12, .12)): r(door(1.45 + d, 2.5, 4.05 + d * 1.2, c, .1, 11), w, o)
-        q = np.array([(c - 2.15, .1), (c - 2.15, 5.0), (c + 2.15, 5.0), (c + 2.15, .1)]); r(q, .12, .16); r(np.array([(c - 1.9, 4.72), (c + 1.9, 4.72)]), .05, .06)
-        for a in (-1, 1): r(curl(c + a * 1.45, 4.30, .30, 1.3, 1.6, -a, 20), .04, .05, 5); r(lace.sway(c + a * 1.85, 3.1, c + a * 1.2, 4.55, 8), .04, .05, 5)
-        for x in np.linspace(-1.2, 1.2, 7): r(lace.stem(c + x, .3, 2.5 + 1.4 * (1 - (abs(x) / 1.45) ** 1.6), 3), .025, -.45, 4)
-        r([(c - 1.45, 2.5), (c + 1.45, 2.5)], .05, -.42, 5)
-        for x, w in ((4.95, .22), (5.40, .13), (10.35, .20)): r(lace.stem(t * x, 1.1, 30 if x < 6 else 17, 8), w, .42, 9); [g.put(lathe([(w * 1.9, h - .3), (w * 2.3, h - .2), (w * 1.5, h), (w * 2.4, h + .22), (w * 2.4, h + .34), (w * 1.4, h + .42)], 12), move((t * x, YE - .42, 0))) for h in (1.0, 5.2, 18.4)]
+        c = t * NX
+        for d, o, w in ((.06, .02, .08), (.26, .12, .10), (.50, .06, .08)): r(door(LW + d, LS, LT + d * 1.3, t * LX, LB - .1, 11), w, o)
+        for d, o, w in ((.10, .02, .10), (.34, .12, .12)): r(door(NW + d, NS, NT + d * 1.2, c, .1, 11), w, o)
+        q = np.array([(c - 1.85, .1), (c - 1.85, 5.0), (c + 1.85, 5.0), (c + 1.85, .1)]); r(q, .12, .16); r(np.array([(c - 1.6, 4.78), (c + 1.6, 4.78)]), .05, .06)
+        for x, w in ((4.95, .22), (5.40, .13), (10.35, .20)): r(lace.stem(t * x, 1.1, 30 if x < 6 else 17, 8), w, .42, 8); g.put(lathe([(w * 1.9, .7), (w * 2.3, .8), (w * 1.5, 1.0), (w * 2.0, 1.2), (w * 1.4, 1.4)], 10), move((t * x, YE - .42, 0)))
         for x, zt in ((6.2, 27.6), (9.0, 26.2)): r(np.vstack([lace.arc(t * 5.2, 19.0, t * x, zt, 70, 12)]), .10, .30, 6)          # 往上撒开的细肋
-        r(lace.arc(t * 10.4, 17.4, t * 7.6, 27.0, 66, 12), .10, .30, 6); r(lace.ring(t * 7.75, 26.2, .62, 18), .06, .06, 5)
+        r(lace.arc(t * 10.4, 17.4, t * 7.6, 27.0, 66, 12), .10, .30, 6)
     for a, b in ((-10.9, -3.0), (3.0, 10.9)):
         for h, prof in ((5.2, [(.0, -.22), (.12, -.16), (.16, -.02), (.26, .08), (.26, .20), (.0, .28)]), (0, [(.0, .0), (.62, .0), (.62, .34), (.50, .42), (.40, .46), (.40, .80), (.32, .90), (.0, .96)])): V, F, _ = k.grid(np.array([[(x, YE - o, h + v) for o, v in prof] for x in np.linspace(a, b, 4)])).tris(); f = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); g.add(V, F if f[:, 1].sum() < 0 else F[:, ::-1])
     g.put(k.block((-3.1, YE - .55, 0), (3.1, YE + .1, .48), .05)); g.put(k.block((-3.6, YE - 1.05, 0), (3.6, YE - .5, .24), .05))
     s = np.linspace(up(1.0), TOP, 30); [K['石'].put(rod(np.stack([on(YE - q, s, o)[:, 0] * t, on(YE - q, s, o)[:, 1], on(YE - q, s, o)[:, 2]], -1), w, 7)) for t in (-1, 1) for q, o, w in ((.35, .45, .28), (.75, .25, .14))]
 def glazing(K):
-    """大窗和长窗的玻璃，后头是亮的；细的铅条。"""
-    g = K['铅']; r = lambda P, w, o: g.put(rod(front(P, o), w, 4)); hi = lambda x: np.interp(abs(x), lace.arc(GW, GS, 0, GT, 68, 40)[::-1][:, 0], lace.arc(GW, GS, 0, GT, 68, 40)[::-1][:, 1])
-    for h in np.arange(GB + 1.95, GS - 1.2, 1.95): r([(-GW, h), (GW, h)], .045, -.20)
-    for c in (-1.5, -.5, .5, 1.5):
-        for q in (-.38, -.19, 0, .19, .38): x = (c + q) * GW / 2; r(lace.stem(x, GB, GS - .9 + .5 * (1 - abs(q) * 2), 4), .022, -.22)
-    G = K['窗']; n, m = 40, 24; z = np.linspace(GB, GT + .1, n); x = np.linspace(-GW, GW, m); G.put(k.grid(np.array([[(b, YE + .42, a) for b in x] for a in z])[::-1]))
-    for t in (-1, 1): z = np.linspace(LB, LT + .1, 20); x = t * LX + np.linspace(-LW, LW, 6); K['窗'].put(k.grid(np.array([[(b, YE + .42, a) for b in x] for a in z])[::-1])); K['暗'].put(k.grid(np.array([[(b, YE + .88, a) for b in (t * LX - 1.6, t * LX + 1.6)] for a in (4.3, 2, 0)])))
+    """大窗和长窗的玻璃，一整片，后头是亮的。大窗底下留出一对门的地方，门开了看得见外头更亮的雾。"""
+    G = K['窗']; pane = lambda x0, x1, z0, z1, n, m, y=.42: G.put(k.grid(np.array([[(b, YE + y, a) for b in np.linspace(x0, x1, m)] for a in np.linspace(z0, z1, n)])[::-1])); pane(-GW, GW, DOOR, GT + .1, 30, 12); [pane(*sorted((t * LEAF, t * GW)), GB, DOOR, 8, 4) for t in (-1, 1)]; g = K['外']; g.put(k.grid(np.array([[(b, YE + .9, a) for b in np.linspace(-LEAF - .5, LEAF + .5, 6)] for a in np.linspace(GB - .2, DOOR + .3, 10)])[::-1]))
+    for t in (-1, 1): pane(*sorted((t * LX - LW, t * LX + LW)), LB, LT + .1, 18, 3); K['暗'].put(k.grid(np.array([[(b, YE + .88, a) for b in (t * NX - 1.4, t * NX + 1.4)] for a in (4.8, 2, 0)])))
+LEAF = 1.42          # 那对门一扇多宽
 def leaves():
-    """大窗底下那对门：{名: (网格, 合页在哪, 往哪边开)}。合着的时候和窗是一片。"""
+    """大窗底下那对门：{名: (网格, 合页在哪, 往哪边开)}。合着的时候和窗是一片，花样也是投过来的。"""
     o = {}
-    for t, n in ((-1, '左'), (1, '右')):
-        w = 1.40; g = M(); at = A(t * w, YE - .02, 0); r = lambda P, q, d=.0: g.put(rod(front(P, d) - at, q, 6)); x0, x1 = t * w, t * .02; r([(x0, GB), (x0, DOOR), (x1, DOOR), (x1, GB), (x0, GB)], .055); r([(x0, 2.3), (x1, 2.3)], .045); m = (x0 + x1) / 2; r(lace.drop((m, .75), (m, 2.1), .30, 0, 18), .03); r(lace.arc(x0 - t * .06, 4.1, m, 5.35, 66, 9), .035); r(lace.arc(x1 + t * .06, 4.1, m, 5.35, 66, 9), .035); [r(lace.stem(m + q * w, 2.3, DOOR - .05 - abs(q) * 1.6, 3), .018) for q in (-.34, -.17, 0, .17, .34)]; r([(t * .12, 2.7), (t * .12, 3.3)], .035, .10); o[f'窗门_{n}'] = (g, at, t)
+    for t, n in ((-1, '左'), (1, '右')): g = M(); at = A(t * LEAF, YE + .36, 0); x0, x1 = sorted((0, t * LEAF)); g.put(k.block((x0, YE + .33, GB), (x1, YE + .39, DOOR), .015), lambda V: V - at); [g.put(rod(np.array(q) - at, .05, 6)) for q in ([(x0 + .05, YE + .32, GB), (x0 + .05, YE + .32, DOOR)], [(x1 - .05, YE + .32, GB), (x1 - .05, YE + .32, DOOR)], [(x0, YE + .32, DOOR - .04), (x1, YE + .32, DOOR - .04)])]; o[f'窗门_{n}'] = (g, at, t)
     return o
 
 

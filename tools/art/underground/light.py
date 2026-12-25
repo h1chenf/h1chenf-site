@@ -133,12 +133,12 @@ def mix(e, q, L, M):
     m = q * (e @ LUM)[:, None] + M; k = np.linalg.norm(m, axis=1) / np.maximum((e + L) @ LUM, 1e-9); return e + L, unit(m + 1e-12) * np.clip(k, 0, 1)[:, None]
 
 
-def bake(parts, lamps, sky, albedo, n=220, glow=None, block=None, off=(), log=True, lit=None):
-    """parts：{名字: (点, 面, 深浅, 朝向)}；lamps：[(位置, 颜色×强度, 多大, 照多远)]；sky(方向) → 颜色；albedo：{名字: 底色}；glow：{名字: 自己发多少光}，会照到别处；block：哪些东西不挡光；off：哪些东西不吃灯，只吃天光（空壳、蜡：灯在它们肚子里，亮不亮另外算）；lit：{名字: 每个点另外已经有多少光}（shine 算的），不算进结果，只拿去照亮旁边。
+def bake(parts, lamps, sky, albedo, n=220, glow=None, block=None, off=(), log=True, lit=None, only=None):
+    """parts：{名字: (点, 面, 深浅, 朝向)}；lamps：[(位置, 颜色×强度, 多大, 照多远)]；sky(方向) → 颜色；albedo：{名字: 底色}；glow：{名字: 自己发多少光}，会照到别处；block：哪些东西不挡光；off：哪些东西不吃灯，只吃天光（空壳、蜡：灯在它们肚子里，亮不亮另外算）；lit：{名字: 每个点另外已经有多少光}（shine 算的），不算进结果，只拿去照亮旁边；only：只要这几件的结果，别的只当挡光、反光的东西（它们有多亮听 lit 的）。
     返回 {名字: (光, 光从哪边来 × 有多集中, 多敞亮)}。"""
     from embreex import rtcore_scene as rs
     from embreex.mesh_construction import TriangleMesh
-    t = time.time(); names = [x for x in parts if len(parts[x][1])]; solid = [x for x in names if not (block and x.startswith(tuple(block)))]; S = rs.EmbreeScene(); [TriangleMesh(S, parts[x][0][parts[x][1]].astype(np.float32)) for x in solid]; P = np.vstack([parts[x][0] for x in names]); N = np.vstack([parts[x][3] for x in names]); st = np.r_[0, np.cumsum([len(parts[x][0]) for x in names])]; one = parts[solid[0]]; q = one[0][one[1][0]]
+    t = time.time(); names = [x for x in parts if len(parts[x][1])]; solid = [x for x in names if not (block and x.startswith(tuple(block)))]; S = rs.EmbreeScene(); [TriangleMesh(S, parts[x][0][parts[x][1]].astype(np.float32)) for x in solid]; names = [x for x in names if only is None or x in only]; P = np.vstack([parts[x][0] for x in names]); N = np.vstack([parts[x][3] for x in names]); st = np.r_[0, np.cumsum([len(parts[x][0]) for x in names])]; one = parts[solid[0]]; q = one[0][one[1][0]]
     h = S.run(np.array([q.mean(0) + unit(np.cross(q[1] - q[0], q[2] - q[0])) * .001], np.float32), -unit(np.cross(q[1] - q[0], q[2] - q[0]))[None].astype(np.float32), output=1); sign = 1.0 if float(h['Ng'][0] @ unit(np.cross(q[1] - q[0], q[2] - q[0]))) > 0 else -1.0          # 引擎给的朝向是正是反
     _S.update(off=np.concatenate([np.full(len(parts[x][0]), x.startswith(tuple(off)) if off else False) for x in names]), P=P, N=N, scene=S, lamps=[(np.asarray(a, float), np.asarray(c, float), float(z), float(r)) for a, c, z, r in lamps], sign=sign); E = np.zeros((len(P), 3), np.float32); M = np.zeros((len(P), 3), np.float32); lum = np.array([.2126, .7152, .0722], np.float32)
     with mp.get_context('fork').Pool(4) as pool:
@@ -147,7 +147,7 @@ def bake(parts, lamps, sky, albedo, n=220, glow=None, block=None, off=(), log=Tr
             at, col = _S['lamps'][j][:2]; E[s] += c[:, None] * col.astype(np.float32); M[s] += (c * float(col @ lum))[:, None] * unit(at - P[s]).astype(np.float32)
     if log: print('灯', len(lamps), '盏，点', len(P), round(time.time() - t, 1), 's', flush=True)
     rad = []
-    for x in solid: V, F, C, _ = parts[x]; a = st[names.index(x)]; have = E[a:a + len(V)] + (lit[x] if lit and x in lit else 0); q = (have[F].mean(1) * C[F].mean(1)[:, None]) * np.asarray(albedo[next(y for y in sorted(albedo, key=len, reverse=True) if x.startswith(y))], np.float32) / np.pi; g = next((np.asarray(v, np.float32) for y, v in (glow or {}).items() if x.startswith(y)), None); rad.append(q if g is None else q + g)
+    for x in solid: V, F, C, _ = parts[x]; a = st[names.index(x)] if x in names else 0; have = (E[a:a + len(V)] if x in names else np.zeros((len(V), 3), np.float32)) + (lit[x] if lit and x in lit else 0); q = (have[F].mean(1) * C[F].mean(1)[:, None]) * np.asarray(albedo[next(y for y in sorted(albedo, key=len, reverse=True) if x.startswith(y))], np.float32) / np.pi; g = next((np.asarray(v, np.float32) for y, v in (glow or {}).items() if x.startswith(y)), None); rad.append(q if g is None else q + g)
     D = ball(n); _S.update(D=D, sky=np.array([sky(d) for d in D], np.float32), rad=np.vstack(rad).astype(np.float32), first=np.r_[0, np.cumsum([len(parts[x][1]) for x in solid])][:-1], w=4 * np.pi / n); O = np.zeros(len(P), np.float32)
     with mp.get_context('fork').Pool(4) as pool:
         for a, m, o in pool.imap_unordered(_dirs, [range(i, n, 16) for i in range(16)]): E += a; M += m; O += o

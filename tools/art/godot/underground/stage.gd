@@ -12,6 +12,7 @@ var info: Dictionary
 var mats: Dictionary = {}
 var lake: ShaderMaterial
 var mist: Array = []            ## 每团雾：材质、在哪、原来多浓
+var rigs: Dictionary = {}            ## 能动的件：名字 → 轴心上的那个点，门、裙子、轮子挂在它底下
 var _pics: Dictionary = {}
 var _mirror: SubViewport
 var _below: Camera3D
@@ -22,6 +23,11 @@ func open(dir: String, room: String) -> void:
 	var bin := FileAccess.open("%s/%s.bin" % [dir, room], FileAccess.READ)
 	for name: String in info["mats"]:
 		mats[name] = _mat(dir, info["mats"][name])
+	for name: String in info.get("rigs", {}):
+		rigs[name] = Node3D.new()
+		rigs[name].name = name
+		add_child(rigs[name])
+		pose(name, 0.0)
 	for p: Dictionary in info["parts"]:
 		var m := MeshInstance3D.new()
 		m.name = p["name"]
@@ -34,7 +40,7 @@ func open(dir: String, room: String) -> void:
 			m.layers = WATER_LAYER
 		if info.has("mirror") and info["mirror"].get("skip", []).any(func(k: String) -> bool: return p["name"].begins_with(k)):            # 倒影里看不出来的细东西不用照
 			m.layers = WATER_LAYER
-		add_child(m, true)
+		(rigs[p["rig"]] if p.has("rig") else self).add_child(m, true)
 	if info.has("lake"):
 		_water(dir, info["lake"])
 	if info.has("mirror"):
@@ -71,10 +77,24 @@ func _mesh(bin: FileAccess, p: Dictionary) -> ArrayMesh:
 	a[Mesh.ARRAY_INDEX] = (get_.call("idx") as PackedByteArray).to_int32_array()
 	if p.has("uv"):
 		a[Mesh.ARRAY_TEX_UV] = _vec2(get_.call("uv"))
+	var kinds := Mesh.ARRAY_CUSTOM_R_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT | Mesh.ARRAY_CUSTOM_R_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT
+	if p.has("c2"):            # 幕布：拉上以后每个点在哪、照到多少光
+		a[Mesh.ARRAY_CUSTOM2] = (get_.call("c2") as PackedByteArray).to_float32_array()
+		a[Mesh.ARRAY_CUSTOM3] = (get_.call("c3") as PackedByteArray).to_float32_array()
+		kinds |= Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT | Mesh.ARRAY_CUSTOM_R_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM3_SHIFT
 	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {},
-			Mesh.ARRAY_CUSTOM_R_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT | Mesh.ARRAY_CUSTOM_R_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, kinds)
 	return m
+
+
+## 动一件：绕自己的轴转多少（弧度），往上升几米，再往哪边歪一点（吊着的东西晃）
+func pose(name: String, turn: float, rise := 0.0, lean := Vector2.ZERO) -> void:
+	var r: Dictionary = info["rigs"][name]
+	var axis := Vector3(r["axis"][0], r["axis"][1], r["axis"][2])
+	var b := Basis(axis, turn)
+	if lean != Vector2.ZERO:
+		b = Basis(Vector3.RIGHT, lean.y) * Basis(Vector3.BACK, lean.x) * b
+	rigs[name].transform = Transform3D(b, Vector3(r["at"][0], r["at"][1] + rise, r["at"][2]))
 
 
 func _vec2(b: PackedByteArray) -> PackedVector2Array:

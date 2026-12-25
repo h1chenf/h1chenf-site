@@ -3,7 +3,7 @@
 import math, os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 import numpy as np
-A = lambda *a: np.array(a, float); HERE = os.path.dirname(os.path.abspath(__file__))
+A = lambda *a: np.array(a, float); HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.append(os.path.join(HERE, '..', 'wind_gallery'))
 WORK = os.environ.get('TAILOR_WORK', os.path.expanduser('~/work/tailor')); os.makedirs(WORK, exist_ok=True)
 STAGE = os.environ.get('STAGE', os.path.join(HERE, '..', '..', 'godot', 'underground', 'stage'))
 W, H = 1344, 768
@@ -21,3 +21,8 @@ foot = lambda P, u: depth(np.interp(u, P[:, 0], P[:, 1]))
 def eye(x):
     """人走到 x 的时候镜头在哪，画面往旁边挪多少（÷ 画面宽）。只平着挪、不转头，台沿才一直是平的。"""
     s = SLIDE * np.clip(x / WALK, -1, 1); return A(s, CAM[1], CAM[2]), -s * F / HOLD / W
+
+
+def rod(C, r, m=5):
+    """一根枝、一根铁条：C 中线，r 粗（一头一头可以不一样）。面不封口。walk.rod 把粗细记在深浅那一格，那是给线用的；这儿深浅都是 1。"""
+    import walk; g = walk.rod(C, r, m); g.C = [np.ones_like(c) for c in g.C]; return g

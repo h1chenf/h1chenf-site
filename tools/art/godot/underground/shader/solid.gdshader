@@ -3,6 +3,7 @@
 shader_type spatial;
 render_mode unshaded, cull_back, shadows_disabled, ambient_light_disabled, fog_disabled;
 #include "common.gdshaderinc"
+#include "turning.gdshaderinc"
 uniform sampler2D tex : filter_linear_mipmap_anisotropic, repeat_enable, hint_default_black;
 uniform vec3 body = vec3(0.05); // 底色（线性）
 uniform vec3 pale = vec3(0.16); // 棱、裂纹发白的地方
@@ -65,11 +66,15 @@ float pane(vec2 t, vec2 at, vec2 half_, float w) {
 }
 
 void vertex() {
-	world = VERTEX;
-	facing = NORMAL;
+	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	facing = mat3(MODEL_MATRIX) * NORMAL;
 	lit = vec4(COLOR.rgb * COLOR.rgb * range, COLOR.a);
 	from = unpack(CUSTOM0.x) * 2.0 - vec4(1.0, 1.0, 1.0, 0.0);
 	sort = unpack(CUSTOM1.x);
+	if (turns > 0.5) {            // 会转的件：点上只存了挤不挤，光按这会儿朝哪边现算
+		lit.rgb *= around(normalize(facing), world.y) / range;
+		from.xyz = mat3(MODEL_MATRIX) * from.xyz;
+	}
 }
 
 void fragment() {

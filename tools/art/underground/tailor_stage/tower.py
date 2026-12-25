@@ -3,10 +3,10 @@
 用法：tower.py          存 WORK/stage/塔.npz"""
 import math, os, sys, numpy as np
 import plan as p, kit as k
-sys.path.append(os.path.join(p.HERE, '..', 'wind_gallery'))
 import lace, walk
 from kit import M, ss, unit, fbm, lathe, move, grid, plate
-from walk import rod, beam, boxy
+from plan import rod
+from walk import beam, boxy
 A = p.A; TAU = 2 * math.pi
 E = unit(A(.094, 1)); N = A(E[1], -E[0]); AT = A(-9.28, 1.0)          # 沿墙、朝台心；门左边的墙脚
 def stand(V): V = np.asarray(V, float); return np.stack([AT[0] + E[0] * V[..., 0] - N[0] * V[..., 1], AT[1] + E[1] * V[..., 0] - N[1] * V[..., 1], V[..., 2]], -1)          # (横, 往墙里, 高) → 台上
@@ -198,7 +198,7 @@ def fan(K):
 
 def build():
     """{名: 网格}，都在左边；门扇的原点在合页上。"""
-    K = Kit(); g = K['木']; g.put(plate([(-2.3, 0), (2.02, 0), (2.02, 4.62), (-2.3, 4.62)], [door(DW + .01, DS, DT + .01, DX)], .34, area=.05)); doorway(K); frieze(K); balcony(K); windows(K); posts(K); columns(K); fan(K); iron, silver = M(), M(); leafs(None, iron, silver)
+    K = Kit(); g = K['木']; g.put(plate([(-2.3, 0), (2.02, 0), (2.02, 4.62), (-2.3, 4.62)], [door(DW + .01, DS, DT + .01, DX)], .34, area=.010)); doorway(K); frieze(K); balcony(K); windows(K); posts(K); columns(K); fan(K); iron, silver = M(), M(); leafs(None, iron, silver)
     back = M(); back.put(grid(np.array([[(x, y, z) for x, y in ((-.05, .34), (-.05, 2.6), (1.67, 2.6), (1.67, .34))] for z in (0, .8, 1.6, 2.4, 3.4)])))          # 门里头的过道
     back.put(grid(np.array([[(x, y, 3.4) for x in (-.05, .8, 1.67)] for y in (.34, 1.4, 2.6)]))); back.put(grid(np.array([[(x, y, .0) for x in (-.05, .8, 1.67)] for y in (2.6, 1.4, .34)])))
     o = {f'塔_{n}': (m if n in ('肋', '肋银') else M().put(m, stand)) for n, m in K.m.items()}; o['塔_过道'] = M().put(back, stand)
