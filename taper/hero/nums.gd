@@ -16,9 +16,13 @@ const BODY: Vector2 = Vector2(0.35, 1.575)       ## 身子的碰撞框，宽和�
 const HURT: Vector2 = Vector2(0.4083, 1.575)     ## 挨打的框（旧 14×54）
 const BODY_GAP: float = 0.2917       ## 出刀往前冲，离敌人身子至少留多少（旧 10）
 
+const HP: int = 3                    ## 裸影几滴血（旧版一样）。壳搬过来以后，缝一块多几滴
+
 const DODGE_TICKS: int = 13          ## 影穿这么多格里刀砍不到（旧 0.22 秒）
 const DODGE_CD: int = 21             ## 影穿完歇多久（旧 0.35 秒）
 const PERFECT: int = 9               ## 影穿开头这么多格里擦着刀算完美（旧 0.16 秒）
+const GRAZE: float = 0.2917          ## 离刀这么近就算擦着（旧 10）
+const CRIT: float = 2.5              ## 擦着刀躲开以后，下一刀伤害乘几
 const DODGE_STRIKE: int = 9          ## 影穿完这么多格里按 J，穿过了敌人就出回马（旧 0.15 秒）
 const HUIMA_REACH: float = 2.8       ## 回马：穿过去的敌人在身后这么近才回身（旧 96）
 
@@ -41,8 +45,7 @@ const HURT_TICKS: int = 18           ## 挨打僵多久（旧 0.3 秒）
 const SAFE_AFTER_HURT: int = 48      ## 挨打后多久不再挨（旧 0.8 秒）
 
 const STOP_CREEP: float = 0.35       ## 砍中顿住的那几格里，招式还走几成
-const STOP_HEAVY: int = 1            ## 重刀多顿几格
+const STOP_HEAVY: int = 1            ## 重刀多顿几格；暴击、砍死、打瘫也各多这么多
 const STOP_MAX: int = 7
 const STOP_PARRY: int = 5
 const STOP_HURT: int = 5
-const STOP_FOE: int = 4              ## 挨砍的顿几格

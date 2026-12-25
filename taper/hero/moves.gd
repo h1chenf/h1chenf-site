@@ -6,14 +6,14 @@ const DATA: String = "res://hero/data/moves.json"
 ## 普通的招怎么按，屏幕上的按键说明照这个写。{} 里是动作名，显示的时候换成键。
 const HOW: Dictionary[String, String] = {
 	"duanshui": "{attack}", "nilin": "{attack} {attack}", "zhezhu": "{attack} {attack} {attack}",
-	"jinghong": "{up}+{attack}", "chuanlin": "{down}+{attack}", "lueying": "跑着 {attack}", "huima": "闪过木桩再 {attack}",
+	"jinghong": "{up}+{attack}", "chuanlin": "{down}+{attack}", "lueying": "跑着 {attack}", "huima": "闪过敌人再 {attack}",
 	"tayun": "空中 {attack} {attack}", "duanyue": "空中 {down}+{attack}",
 }
 ## 技能：各有一个键，动作名就是招名。
 const SKILLS: PackedStringArray = ["chansi", "fanyao", "chuanzhen", "huifeng", "liebei", "yishan", "feisuo", "huizhen"]
 const AIR: PackedStringArray = ["jinghong", "tayun", "jingyun", "duanyue"]
-## 有特写的招：砍中了（回针是架住了）镜头就推近，到第几格放开。先放这两处试，哪些招该有还没定。
-const CLOSE: Dictionary[String, int] = {"yishan": 58, "huizhen": 100}
+## 有特写的招：砍中了（回针是架住了）镜头就推近，到第几格放开。名字对着 camera/follow_cam.gd 的 MOMENTS。
+const CLOSE: Dictionary[String, Array] = {"yishan": ["一闪砍中", 58], "huizhen": ["回针架住还手", 100]}
 
 var loco_start: int = 0
 var _all: Dictionary[String, Dictionary] = {}
@@ -33,13 +33,12 @@ func _init() -> void:
 ##   rise   第几格离地                  land  第几格脚沾地：人没落下来就停在前一格等
 ##   gate   [从, 到] 这几格里再按 J 才出第二刀，过了就收
 ##   plunge、slam   断岳：贯落从哪起来回放、落地从哪接
-##   close  特写到第几格放开
 func _add(id: String, c: Dictionary) -> void:
 	var m: Dictionary = {"id": id, "title": c["title"], "start": int(c["start"]), "n": int(c["n"]),
 		"adv": PackedFloat32Array(c.get("adv", [])), "lift": PackedFloat32Array(c.get("lift" if id == "loco" or id in AIR else "foot", [])),
 		"hits": c.get("hits", []), "free": int(c.get("free", c["n"])), "lead": int(c.get("lead", 0)),
 		"through": c.get("through", []), "safe": c.get("safe", []), "turn": int(c.get("turn", -1)), "air": id in AIR,
-		"blend": int(c.get("blend", 5)), "close": CLOSE.get(id, 0)}
+		"blend": int(c.get("blend", 5))}
 	for x: String in ["guard", "gap", "rope", "thread", "riposte", "land"]:
 		if c.has(x):
 			m[x] = c[x]
@@ -69,6 +68,11 @@ func _add(id: String, c: Dictionary) -> void:
 
 func ids() -> Array[String]:
 	return _all.keys()
+
+
+## 玩家认得的十七招：九招、八个技能。
+func known() -> PackedStringArray:
+	return PackedStringArray(HOW.keys()) + SKILLS
 
 
 ## 走跑跳、架刀、挨打也在里头：loco、parry、hurt。

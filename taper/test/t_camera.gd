@@ -12,10 +12,13 @@ func run(test: Node) -> void:
 	t = test
 	cam = t.main.cam
 	h = t.main.hero
+	cam.on[cam.SPARSE] = false              # 隔不隔十秒，最后单独查
 	await _sizes()
 	await _edges()
 	await _sight()
 	await _close()
+	await _switches()
+	cam.on[cam.SPARSE] = true
 
 
 ## 人占屏幕多高、脚在屏幕哪儿（0 = 最上，1 = 最下）。
@@ -89,7 +92,7 @@ func _close() -> void:
 		t.near(cam.view, cam.SHOTS[cam.PLAY]["view"], 0.05, "一闪放完回到平时")
 
 	await t.put(post.position.x - 0.95)
-	post.strike(h.position.x)
+	post.poke(h.position.x)
 	await t.ticks(24)
 	await t.tap("huizhen")
 	await t.ticks(30)
@@ -99,6 +102,26 @@ func _close() -> void:
 	await t.ticks(90)
 	t.near(cam.view, cam.SHOTS[cam.PLAY]["view"], 0.05, "收回到平时")
 	await t.put(0.0)
+
+
+## 开关：关掉就不推；“推近别太密”开着，十秒里只推一次。
+func _switches() -> void:
+	var post: Node3D = t.get_tree().get_first_node_in_group("foe")
+	t.ok(cam.on.size() <= 6, "给用户试的开关不超过六个", cam.on.size())
+	cam.on["一闪砍中"] = false
+	t.ok(await _yishan(post) > 10.49, "关掉“一闪砍中”，砍中了也不推")
+	cam.on["一闪砍中"] = true
+	cam.on[cam.SPARSE] = true
+	await t.ticks(cam.APART)
+	t.ok(await _yishan(post) < 8.2, "隔了十秒，照样推近")
+	t.ok(await _yishan(post) > 10.49, "刚推过，马上再砍中一次就不推")
+	await t.put(0.0)
+
+
+func _yishan(post: Node3D) -> float:
+	await t.put(post.position.x - 1.2)
+	await t.tap("yishan")
+	return await _least_view(120)
 
 
 func _least_view(n: int) -> float:

@@ -1,5 +1,5 @@
 extends "res://ui/pen.gd"
-## 屏幕左下角：镜头现在是哪一种，按什么出什么。练功房开着、镜头在看景的时候只留第一行。
+## 屏幕上的字：左上角几滴血，左下角镜头现在是哪一种、按什么出什么。练功房开着、镜头在看景的时候按键说明收起来。
 ## 键名从按键表里来，招名从招式表里来，这里不另外抄。
 
 const Keys: GDScript = preload("res://core/keys.gd")
@@ -8,14 +8,23 @@ const SMALL: float = 15.0            ## 窗口拖小了，字在屏幕上也不�
 
 var main: Node3D
 var _lines: PackedStringArray = []
-var _cut_for: Vector2 = Vector2.ZERO # 上回折行的时候，窗口多宽、字多大
+var _cut_for: Array = []             # 上回折行的时候：窗口多宽、字多大、在哪间
+
+
+## 字在屏幕上不小于 SMALL 像素，要写多大。
+func least(px: int) -> int:
+	return maxi(px, ceili(SMALL / get_viewport().get_final_transform().get_scale().y))
 
 
 func _draw() -> void:
-	var px: int = maxi(21, ceili(SMALL / get_viewport().get_final_transform().get_scale().y))
-	if _cut_for != Vector2(size.x, px):
-		_cut_for = Vector2(size.x, px)
+	var px: int = least(21)
+	if _cut_for != [size.x, px, main.room_id]:
+		_cut_for = [size.x, px, main.room_id]
 		_lines = _wrap(_say(), px)
+	if not main.lab.on:
+		_blood()
+		if main.won > 40:
+			_won(px + 9)
 	var y: float = size.y - 92.0
 	if not main.lab.on and main.cam.shot != main.cam.WIDE:
 		y = size.y - 24.0 - _lines.size() * px * 1.5
@@ -27,6 +36,26 @@ func _draw() -> void:
 	write(Vector2(x + 14.0, y + 5.0), "F1 换着看" if main.cam.force == main.cam.PLAY else "F1 按出来的，再按换下一种", px, DIM)
 
 
+## 还有几滴血：满的是墨滴，没了的只剩一圈边。
+func _blood() -> void:
+	var r: float = least(21) * 0.62
+	for i: int in main.hero.Nums.HP:
+		var c: Vector2 = Vector2(LEFT + r + i * r * 3.0, 64.0)
+		var drop: PackedVector2Array = [c + Vector2(0.0, -r * 2.1)]
+		for k: int in 19:
+			drop.append(c + Vector2.from_angle(lerpf(-0.55, PI + 0.55, k / 18.0)) * r)
+		if i < main.hero.hp:
+			draw_colored_polygon(drop, Color(0.045, 0.048, 0.060))
+		drop.append(drop[0])
+		draw_polyline(drop, Color(PAPER, 0.85 if i < main.hero.hp else 0.4), 2.0, true)
+
+
+func _won(px: int) -> void:
+	var s: int = int(main.tally["ticks"] / 60)
+	var line: String = "打赢了　用了 %d 分 %02d 秒，挨了 %d 下　Z 再打一场" % [s / 60, s % 60, main.tally["hurt"]]
+	write(Vector2((size.x - wide(line, px)) * 0.5, size.y * 0.16), line, px)
+
+
 func _say() -> Array[PackedStringArray]:
 	var k: Dictionary[String, String] = Keys.names()
 	var moves: PackedStringArray = []
@@ -35,11 +64,10 @@ func _say() -> Array[PackedStringArray]:
 	var skills: PackedStringArray = []
 	for id: String in main.hero.moves.SKILLS:
 		skills.append("%s %s" % [k[id], main.hero.moves.get_move(id)["title"]])
-	return [
-		["{left} {right} 走，连按两下跑".format(k), "{jump} 跳".format(k), "{dodge} 闪".format(k), "{parry} 架".format(k), "E 让木桩抡一下"],
-		moves, skills,
-		["Tab 练功房（慢放、一格一格走）", "Z 摆回原位", "F11 全屏", "Esc 停住"],
-	]
+	var walk: PackedStringArray = ["{left} {right} 走，连按两下跑".format(k), "{jump} 跳".format(k), "{dodge} 闪".format(k), "{parry} 架".format(k)]
+	if main.room_id == "grey":
+		walk.append("E 让木桩抡一下")
+	return [walk, moves, skills, ["Tab 练功房（慢放、一格一格走、看判定框）", "Z 重来", "F11 全屏", "Esc 停住：镜头开关、每招顺不顺手、换一间"]]
 
 
 ## 一组一行，太长就折下去。

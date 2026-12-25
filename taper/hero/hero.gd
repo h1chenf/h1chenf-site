@@ -3,17 +3,21 @@ extends CharacterBody3D
 ## main 每一格叫一次 step()，中间什么都不自己跑，练功房才能一格一格放。
 ##
 ## 身子归谁管：loco（走、跑、停、转身、影穿、跳）、出招（mv）、架刀、挨打。看得见的人是 figure。
-## 招的数在 moves.gd，手感的数在 nums.gd。
+## 招的数在 moves.gd，手感的数在 nums.gd。敌人那边认哪几样，看 foes/foe.gd。
 
-signal struck(foe: Node3D, info: Dictionary)      ## 砍中了
+signal swung(id: String)                          ## 出了一招
+signal struck(foe: Node3D, hit: Dictionary)       ## 砍中了，hit 里有什么见 foes/foe.gd 的 take_hit
 signal parried(at: Vector2)
+signal grazed                                     ## 擦着刀躲开了
 signal was_hit
+signal died                                       ## 血没了，碎开
 
 const Nums: GDScript = preload("res://hero/nums.gd")
 const Loco: GDScript = preload("res://hero/loco.gd")
 const Moves: GDScript = preload("res://hero/moves.gd")
 const Figure: GDScript = preload("res://hero/figure.gd")
 const Pad: GDScript = preload("res://core/pad.gd")
+const Foe: GDScript = preload("res://foes/foe.gd")
 const TICK: float = 60.0
 
 var pad: Pad = Pad.new()
@@ -31,6 +35,9 @@ var dodge_t: int = -1                ## 影穿走了几格，-1 = 没在闪
 var parry_t: int = -1                ## 架刀按下几格了，-1 = 挡不住
 var parry_pose: int = 0
 var parry_n: int = 0                 ## 架刀这个动作放到第几格
+var hp: int = Nums.HP
+var dead: bool = false
+var crit: bool = false               ## 刚擦着刀躲开：下一刀暴击
 var hurt_t: int = 0
 var safe_t: int = 0
 var hits_log: Array[Array] = []      ## 最近砍中的：[招, 第几格]
@@ -42,7 +49,7 @@ var _want: String = ""               # 提前按的技能
 var _want_t: int = 0
 var _seg: int = -1
 var _hit_now: Array[Node3D] = []     # 这一段已经砍中的
-var marked: Array[Node3D] = []       # 这一招里砍中过的（拽线那一下打的是它们）
+var marked: Dictionary[Node3D, String] = {}      ## 这一招里砍中过谁、最后砍中哪一块（拽线那一下打的是它们）
 var _caught: bool = false            # 回针：架住了
 var _creep: float = 0.0
 var _hang: int = 0
@@ -63,7 +70,9 @@ var _air_n: int = 0
 var _jumping: bool = false
 var _landed: int = 0
 var _dodge_dir: int = 1
-var _seen: Dictionary[Node3D, int] = {}
+var _seen: Dictionary[String, int] = {}          # 影穿起步时，敌人的哪一块在前面（1）还是后面（-1）
+var _graze_done: bool = false        # 这一次影穿已经擦过一刀了
+var _broken: bool = false            # 硬架重招，架崩了
 var _tap_dir: int = 0
 var _tap_t: int = 999
 var _run_lock: bool = false
@@ -71,6 +80,8 @@ var _run_off: int = 0
 var _attacks_seen: Dictionary[String, bool] = {}
 var _by: String = ""                 # 上一格身子归谁管
 var _lift: float = 0.0
+var _was_at: Vector3                 # 上一格、这一格，人画在哪
+var _now_at: Vector3
 
 
 func _init() -> void:
@@ -97,6 +108,12 @@ func reset(at: Vector2, face: int = 1) -> void:
 	for v: String in ["_coyote", "_jump_buf", "_atk_buf", "_dodge_buf", "_parry_buf", "_dodge_cd", "_parry_cd", "_strike_t",
 			"_riposte", "hurt_t", "safe_t", "stop", "parry_pose", "_landed", "_hang", "_air_n"]:
 		set(v, 0)
+	marked = {}
+	_hit_now = []
+	hp = Nums.HP
+	dead = false
+	crit = false
+	figure.visible = true
 	dodge_t = -1
 	parry_t = -1
 	_vy = 0.0
@@ -107,11 +124,14 @@ func reset(at: Vector2, face: int = 1) -> void:
 	_by = "loco"
 	figure.blend(0)
 	_draw()
+	_was_at = _now_at
 
 
 # ---------------- 一格 ----------------
 
 func step() -> void:
+	if dead:
+		return
 	if stop > 0:
 		_listen()
 		_stopped()
@@ -259,10 +279,13 @@ func dodge() -> void:
 	loco.dodge(facing)
 	_dodge_dir = facing
 	_seen.clear()
-	for f: Node3D in _foes():
-		var dx: float = f.hurt_rect().get_center().x - position.x
-		if absf(dx) < 4.7:
-			_seen[f] = 1 if dx * facing > 0.0 else -1
+	_graze_done = false
+	for f: Foe in _foes():
+		var parts: Dictionary[String, Rect2] = f.hurts()
+		for part: String in parts:
+			var dx: float = parts[part].get_center().x - position.x
+			if absf(dx) < 4.7:
+				_seen["%d/%s" % [f.get_instance_id(), part]] = 1 if dx * facing > 0.0 else -1
 	parry_pose = 0
 	parry_t = -1
 	_riposte = 0
@@ -335,14 +358,16 @@ func _ground_move(normal: String) -> String:
 	return normal
 
 
-## 影穿起步时在前面的敌人，现在到了身后、离得够近：回马。
+## 影穿起步时在前面的敌人（身子长的看哪一块），现在到了身后、离得够近：回马。
 func _passed_foe() -> bool:
-	for f: Node3D in _foes():
-		if _seen.get(f, 0) <= 0:
-			continue
-		var behind: float = (position.x - f.hurt_rect().get_center().x) * _dodge_dir
-		if behind > 0.0 and behind <= Nums.HUIMA_REACH:
-			return true
+	for f: Foe in _foes():
+		var parts: Dictionary[String, Rect2] = f.hurts()
+		for part: String in parts:
+			if _seen.get("%d/%s" % [f.get_instance_id(), part], 0) <= 0:
+				continue
+			var behind: float = (position.x - parts[part].get_center().x) * _dodge_dir
+			if behind > 0.0 and behind <= Nums.HUIMA_REACH:
+				return true
 	return false
 
 
@@ -377,6 +402,7 @@ func start(id: String, from: int = 0, mult: float = 1.0) -> void:
 	var same: bool = joined and _seg >= 0 and _open(m, from) >= 0
 	var seg: int = _seg if same else -1    # 岔口正好在刀还砍着的时候：这一刀算同一刀，不重打
 	var cut: Array[Node3D] = _hit_now.duplicate() if same else ([] as Array[Node3D])
+	var was: Dictionary[Node3D, String] = marked
 	_drop_move()
 	if pad.side() != 0 and id != "huima":
 		facing = pad.side()
@@ -387,7 +413,9 @@ func start(id: String, from: int = 0, mult: float = 1.0) -> void:
 	_seg = seg
 	_queued = false
 	_caught = false
-	marked = cut.duplicate()
+	marked = {}
+	for f: Node3D in cut:
+		marked[f] = was.get(f, "")
 	_hit_now = cut
 	_creep = 0.0
 	_strike_t = 0
@@ -398,6 +426,7 @@ func start(id: String, from: int = 0, mult: float = 1.0) -> void:
 	move_log.append(id)
 	if move_log.size() > 32:
 		move_log.remove_at(0)
+	swung.emit(id)
 	var n: int = 0 if joined else (int(m["blend"]) if from == 0 else 4)
 	_take("move", n)
 	mt = from
@@ -486,13 +515,13 @@ func _room_ahead(dir: int) -> float:
 	var room: float = INF
 	var me: Rect2 = hurt_rect()
 	var keep: float = float(mv.get("gap", Nums.BODY_GAP))
-	for f: Node3D in _foes():
-		var r: Rect2 = f.hurt_rect()
-		if r.end.y < me.position.y or r.position.y > me.end.y:
-			continue
-		var gap: float = (r.position.x - position.x) if dir > 0 else (position.x - r.end.x)
-		if gap > 0.0:
-			room = minf(room, maxf(gap - keep, 0.0))
+	for f: Foe in _foes():
+		for r: Rect2 in f.hurts().values():
+			if r.end.y < me.position.y or r.position.y > me.end.y:
+				continue
+			var gap: float = (r.position.x - position.x) if dir > 0 else (position.x - r.end.x)
+			if gap > 0.0:
+				room = minf(room, maxf(gap - keep, 0.0))
 	return room
 
 
@@ -539,9 +568,11 @@ func hurt_rect() -> Rect2:
 	return Rect2(position.x - Nums.HURT.x * 0.5, position.y + _lift, Nums.HURT.x, Nums.HURT.y)
 
 
-## 这一格是不是特写：有特写的招砍中了或者架住了，到它该放开的那一格。镜头自己来问。
-func close_up() -> bool:
-	return not mv.is_empty() and mt < int(mv["close"]) and (_caught or not marked.is_empty())
+## 这一格是不是值得推近的时刻：有特写的招砍中了或者架住了，到它该放开的那一格。镜头自己来问。
+func moment() -> String:
+	if mv.is_empty() or not moves.CLOSE.has(mv["id"]) or not (_caught or not marked.is_empty()):
+		return ""
+	return moves.CLOSE[mv["id"]][0] if mt < int(moves.CLOSE[mv["id"]][1]) else ""
 
 
 func safe() -> bool:
@@ -569,32 +600,56 @@ func _cut() -> void:
 		get_tree().call_group("sound", "play", "swing", -6.0 if _heavy(h) else -10.0)
 	var threaded: bool = h.get("who", "") == "threaded"
 	var r: Rect2 = cut_rect()
-	for f: Node3D in (marked if threaded else _foes()):
-		if f in _hit_now or not (threaded or r.intersects(f.hurt_rect())):
+	for f: Foe in (marked.keys() if threaded else _foes()):
+		if f in _hit_now or not is_instance_valid(f):
 			continue
-		_hit_now.append(f)
-		if not f in marked:
-			marked.append(f)
-		var side: float = f.hurt_rect().get_center().x - position.x
-		var dir: int = mface if absf(side) < 0.03 else int(signf(side))
-		var heavy: bool = _heavy(h)
-		stop = maxi(stop, mini(int(h["stop"]) + (Nums.STOP_HEAVY if heavy else 0), Nums.STOP_MAX))
-		if mv["id"] == "tayun" and not is_on_floor():
-			_hang = Nums.HANG
-			_vy = 0.0
-		hits_log.append([mv["id"], mt])
-		if hits_log.size() > 32:
-			hits_log.pop_front()
-		var touch: Rect2 = r.intersection(f.hurt_rect())
-		var info: Dictionary = {"dmg": float(h["dmg"]) * _mult, "heavy": heavy, "dir": -dir if threaded else dir,
-			"at": touch.get_center() if touch.has_area() else f.hurt_rect().get_center(), "push": float(h.get("push", 0.2))}
-		f.take_hit(info)
-		get_tree().call_group("sound", "play", "heavy" if heavy else "cut")
-		struck.emit(f, info)
+		var part: String = _touched(f, r, threaded)
+		if part != "":
+			_hit_now.append(f)
+			marked[f] = part
+			_wound(f, part, h, r, threaded)
 
 
+## 这一刀碰到它哪一块。拽线那一下不看刀在哪：打的是先前穿住的那一块，那块要是藏起来了就换别的。
+func _touched(f: Foe, r: Rect2, threaded: bool) -> String:
+	var parts: Dictionary[String, Rect2] = f.hurts()
+	if threaded:
+		return marked[f] if parts.has(marked[f]) else (parts.keys()[0] if not parts.is_empty() else "")
+	for part: String in parts:
+		if r.intersects(parts[part]):
+			return part
+	return ""
+
+
+## 砍中了：碰到的这一格就掉血、溅墨，两边一起顿。
+func _wound(f: Foe, part: String, h: Dictionary, r: Rect2, threaded: bool) -> void:
+	var box: Rect2 = f.hurts()[part]
+	var side: float = box.get_center().x - position.x
+	var dir: int = mface if absf(side) < 0.03 else int(signf(side))
+	var heavy: bool = crit or _heavy(h)
+	var n: int = int(h["stop"]) + (Nums.STOP_HEAVY if heavy else 0) + (Nums.STOP_HEAVY if crit else 0)
+	var touch: Rect2 = r.intersection(box)
+	var hit: Dictionary = {"move": mv["id"], "dmg": float(h["dmg"]) * _mult * (Nums.CRIT if crit else 1.0), "heavy": heavy, "kind": h["feel"], "crit": crit,
+		"dir": -dir if threaded else dir, "at": touch.get_center() if touch.has_area() else box.get_center(), "part": part,
+		"stop": mini(n, Nums.STOP_MAX), "push": float(h.get("push", -1.0))}
+	if h["feel"] == "拽":
+		hit["far"] = clampf(absf(side) - 0.9, 0.3, 2.2)          # 拽到跟前为止
+	crit = false
+	if mv["id"] == "tayun" and not is_on_floor():
+		_hang = Nums.HANG
+		_vy = 0.0
+	hits_log.append([mv["id"], mt])
+	if hits_log.size() > 32:
+		hits_log.pop_front()
+	f.take_hit(hit)
+	stop = maxi(stop, mini(n + (Nums.STOP_HEAVY if hit["kill"] or hit["broke"] else 0), Nums.STOP_MAX))
+	get_tree().call_group("sound", "play", "heavy" if heavy else "cut")
+	struck.emit(f, hit)
+
+
+## 轻刀重刀照表里写的算；标了收尾的、架住以后反击的也算重刀。
 func _heavy(h: Dictionary) -> bool:
-	return bool(h.get("fin", false)) or float(h["dmg"]) >= 1.5 or _mult > 1.0
+	return bool(h.get("fin", false)) or h["feel"] == "重" or h["feel"] == "拽" or _mult > 1.0
 
 
 ## 收招时又按过 J：断水 → 逆鳞 → 折竹；按着上、下改接惊鸿、穿林；惊鸿离地后接踏云（按着下 = 断岳）。
@@ -742,10 +797,10 @@ func _ground_in() -> float:
 
 # ---------------- 挨打、架刀 ----------------
 
-func _foes() -> Array[Node3D]:
-	var out: Array[Node3D] = []
+func _foes() -> Array[Foe]:
+	var out: Array[Foe] = []
 	for n: Node in get_tree().get_nodes_in_group("foe"):
-		out.append(n as Node3D)
+		out.append(n as Foe)
 	return out
 
 
@@ -753,22 +808,34 @@ func _foes_strike() -> void:
 	if _attacks_seen.size() > 200:
 		_attacks_seen.clear()
 	var me: Rect2 = hurt_rect()
-	for f: Node3D in _foes():
+	for f: Foe in _foes():
 		for a: Dictionary in f.attacks():
-			if _attacks_seen.has(a["id"]) or not me.intersects(a["rect"]):
+			var id: String = "%d/%s" % [f.get_instance_id(), a["id"]]
+			if dead or _attacks_seen.has(id):
 				continue
-			_attacks_seen[a["id"]] = true
+			var r: Rect2 = a["rect"]
+			if dodge_t >= 0:                    # 影穿里砍不到；开头那几格擦着刀算完美，这一刀就过去了
+				if not _graze_done and dodge_t <= Nums.PERFECT and me.grow(Nums.GRAZE).intersects(r):
+					_attacks_seen[id] = true
+					_graze_done = true
+					crit = true
+					f.on_dodged()
+					grazed.emit()
+				continue
+			if not me.intersects(r):
+				continue
+			_attacks_seen[id] = true
 			var front: bool = (float(a["from_x"]) - position.x) * facing > 0.0
-			if dodge_t >= 0 or (not mv.is_empty() and _in(mv["safe"])):
-				continue
 			if front and guarding() and not a["heavy"]:
-				_parry_ok(f, a["rect"])
-			elif safe_t <= 0:
-				_take_hit(float(a["from_x"]))
+				_parry_ok(f, r)
+			elif safe_t <= 0 and (mv.is_empty() or not _in(mv["safe"])):
+				_take_hit(float(a["from_x"]), int(a["dmg"]), guarding() and a["heavy"], f)
 
 
-func _parry_ok(f: Node3D, r: Rect2) -> void:
+func _parry_ok(f: Foe, r: Rect2) -> void:
 	stop = maxi(stop, Nums.STOP_PARRY)
+	if f.body != null:
+		f.body.freeze(Nums.STOP_PARRY, 0.05)
 	f.on_parried()
 	get_tree().call_group("sound", "play", "parry")
 	parried.emit(Vector2(position.x + facing * 0.35, clampf(r.get_center().y, position.y + 0.6, position.y + 1.35)))
@@ -783,9 +850,14 @@ func _parry_ok(f: Node3D, r: Rect2) -> void:
 	_riposte = Nums.RIPOSTE
 
 
-func _take_hit(from_x: float) -> void:
+## broke = 硬架一下重的：照样挨满，换成架崩的动作。
+func _take_hit(from_x: float, dmg: int, broke: bool, f: Foe) -> void:
 	_drop_move()
 	loco.ask = 0
+	hp = maxi(hp - dmg, 0)
+	_broken = broke
+	if f.body != null:
+		f.body.freeze(Nums.STOP_HURT, 0.0)
 	hurt_t = Nums.HURT_TICKS
 	safe_t = Nums.SAFE_AFTER_HURT
 	stop = maxi(stop, Nums.STOP_HURT)
@@ -796,6 +868,17 @@ func _take_hit(from_x: float) -> void:
 	_take("hurt", 3)
 	get_tree().call_group("sound", "play", "hurt")
 	was_hit.emit()
+	if hp <= 0:
+		_die()
+
+
+## 血没了：人碎成影屑（main 那边撒），这里只管让他不见、不动。
+func _die() -> void:
+	dead = true
+	velocity = Vector3.ZERO
+	stop = 0
+	figure.visible = false
+	died.emit()
 
 
 # ---------------- 画 ----------------
@@ -827,8 +910,9 @@ func _draw() -> void:
 			_lift = l
 		figure.show_frame(int(mv["start"]) + mt, mface)
 	elif hurt_t > 0:
-		var h: Dictionary = moves.get_move("hurt")
-		figure.show_frame(int(h["start"]) + mini(Nums.HURT_TICKS - hurt_t, int(h["n"]) - 1), facing)
+		var h: Dictionary = moves.get_move("parry_break" if _broken else "hurt")
+		var k: int = (Nums.HURT_TICKS - hurt_t) * (2 if _broken else 1)          # 架崩那段长，放快一倍，僵的时间一样
+		figure.show_frame(int(h["start"]) + mini(k, int(h["n"]) - 1), facing)
 	elif parry_pose > 0:
 		if _by != "parry":
 			_take("parry", 2)
@@ -837,4 +921,13 @@ func _draw() -> void:
 	elif loco.active:
 		up = loco.lift - moves.loco_lift(loco.id) if loco.aloft() else 0.0
 		figure.show_frame(moves.loco_start + loco.id, loco.face)
-	figure.position.y = up
+	figure.position = Vector3(0.0, up, 0.0)
+	_was_at = _now_at
+	_now_at = position + figure.position
+
+
+## 慢镜：两格之间的样子。k = 从上一格走到这一格的几成。
+func between(k: float) -> void:
+	if not dead:
+		figure.between(k)
+		figure.position = _was_at.lerp(_now_at, k) - position

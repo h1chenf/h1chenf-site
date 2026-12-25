@@ -1,5 +1,5 @@
 extends "res://ui/pen.gd"
-## 练功房：慢放、一格一格走、判定框、招式阶段。从旧试玩版的 lab/ 搬来。Tab 开关。
+## 练功房：慢放、一格一格走、判定框、自己和对手的招各走到第几格。从旧试玩版的 lab/ 搬来。Tab 开关。
 ##   1 原速　2 半速　3 四分之一　4 停住　句号键 走一格（按住连着走）
 ## 慢放不是把每一格切碎，是一格一格照原样放、隔几个物理帧才放一格：慢着看到的每一格和原速打的时候是同一格。
 ## 游戏每一格本来就由 main 一步步叫，这里只管回答“这个物理帧走不走”。
@@ -13,6 +13,7 @@ const SAY: PackedStringArray = ["", "前摇", "判定", "两刀之间", "后摇"
 const INK: Array[Color] = [Color(0.36, 0.37, 0.39), Color(0.45, 0.60, 0.80), Color(0.93, 0.33, 0.22), Color(0.29, 0.39, 0.53),
 	Color(0.55, 0.54, 0.51), Color(1.0, 0.80, 0.33), Color(0.26, 0.68, 0.64), Color(0.62, 0.95, 0.88), Color(0.62, 0.42, 0.66)]
 const FREE: Color = Color(0.55, 0.83, 0.42)
+const THEM: Color = Color(0.40, 0.72, 1.0)
 
 var main: Node3D
 var on: bool = false
@@ -176,20 +177,28 @@ func _draw() -> void:
 	var h: CharacterBody3D = main.hero
 	_box(h.hurt_rect(), Color(0.45, 0.95, 0.50, 0.45 if h.safe() else 1.0))
 	_box(h.cut_rect(), INK[HIT], 0.16)
-	for f: Node3D in get_tree().get_nodes_in_group("foe"):
-		_box(f.hurt_rect(), Color(0.40, 0.72, 1.0))
-		for a: Dictionary in f.attacks():
-			_box(a["rect"], INK[GUARD], 0.16)
-
 	var w: float = size.x
-	draw_rect(Rect2(32, 24, w - 64, 232), PLATE)
+	var foe: Dictionary = {}
+	for f: Node3D in main.foes():
+		var parts: Dictionary[String, Rect2] = f.hurts()
+		for part: String in parts:
+			_box(parts[part], THEM)
+			if parts.size() > 1:
+				write(_px(Vector2(parts[part].position.x, parts[part].end.y)) + Vector2(4, 2), part, 18, THEM)
+		for a: Dictionary in f.attacks():
+			_box(a["rect"], INK[HIT] if a["heavy"] else INK[GUARD], 0.16)
+		if foe.is_empty():
+			foe = f.bar()
+	draw_rect(Rect2(32, 24, w - 64, 232 if foe.is_empty() else 346), PLATE)
+	if not foe.is_empty():
+		_foe_row(foe, 252.0)
 	var x: float = write(Vector2(56, 38), "练功房", 24) + 28.0
 	for s: Array in SPEED:
 		var here: bool = speed == int(s[0])
 		if here:
 			draw_rect(Rect2(x - 8, 38, wide(s[1], 22) + 16, 32), PAPER)
 		x = write(Vector2(x, 39), s[1], 22, Color(0.05, 0.05, 0.06) if here else DIM) + 24.0
-	var keys: String = "句号键 走一格（按住连走）　E 木桩抡一下　Z 摆回原位　Tab 关"
+	var keys: String = "句号键 走一格（按住连走）　Z 重来　Tab 关"
 	write(Vector2(w - 56 - wide(keys, 20), 40), keys, 20, DIM)
 	if rows.is_empty():
 		write(Vector2(56, 92), "出一招，这里就会把它一格一格排开", 24, DIM)
@@ -214,11 +223,36 @@ func _draw() -> void:
 	for i: int in [WIND, HIT, BETWEEN, BACK, GUARD, SAFE]:
 		draw_rect(Rect2(x, size.y - 136, 16, 16), INK[i])
 		x = write(Vector2(x + 22, size.y - 141), SAY[i], 19, DIM) + 20.0
-	for g: Array in [[Color(0.45, 0.95, 0.5), "你挨打的框"], [Color(0.4, 0.72, 1.0), "木桩挨打的框"]]:
+	for g: Array in [[Color(0.45, 0.95, 0.5), "你挨打的框"], [THEM, "对手挨打的框"]]:
 		draw_rect(Rect2(x, size.y - 136, 16, 16), g[0], false, 2.0)
 		x = write(Vector2(x + 22, size.y - 141), g[1], 19, DIM) + 20.0
 	draw_rect(Rect2(x, size.y - 131, 22, 6), FREE)
 	write(Vector2(x + 28, size.y - 141), "能断（细的只能接下一刀）　小三角：砍中", 19, DIM)
+
+
+## 对手这会儿在做什么：名字、第几格、砍不砍得到人，再排成一条。金的那几格架得住，红的架不住。
+func _foe_row(b: Dictionary, y: float) -> void:
+	var ph: Array[int] = []
+	ph.resize(int(b["total"]))
+	var hs: Array = b["hits"]
+	for t: int in ph.size():
+		if hs.is_empty():
+			continue
+		var last: Array = hs.reduce(func(m: Array, x: Array) -> Array: return x if int(x[0]) + int(x[1]) > int(m[0]) + int(m[1]) else m)
+		ph[t] = WIND if t < int(hs[0][0]) else (BACK if t >= int(last[0]) + int(last[1]) else BETWEEN)
+		for x: Array in hs:
+			if t >= int(x[0]) and t < int(x[0]) + int(x[1]):
+				ph[t] = HIT if x[2] else GUARD
+	var at: int = clampi(int(b["at"]), 0, ph.size() - 1)
+	var x: float = write(Vector2(56, y), "对手：" + str(b["name"]), 26) + 22.0
+	x = write(Vector2(x, y), "第 %d / %d 格" % [at + 1, ph.size()], 26) + 22.0
+	if not hs.is_empty():
+		x = write(Vector2(x, y), {WIND: "前摇", BACK: "后摇", BETWEEN: "两下之间", GUARD: "判定，架得住", HIT: "判定，架不住"}[ph[at]], 26, INK[ph[at]]) + 22.0
+	write(Vector2(x, y + 5), str(b.get("note", "")), 20, DIM)
+	var free: Array[int] = []
+	free.resize(ph.size())
+	_bar(Vector2(300, y + 44), {"total": ph.size(), "ph": ph, "free": free, "at": at, "hits": [], "live": true},
+		minf(16.0, (size.x - 386.0) / ph.size()), 26.0, true)
 
 
 ## 一招排成一条，一格就是 1/60 秒。放过的亮，没放到的暗，白框是现在这一格；小三角 = 这一格砍中了。
