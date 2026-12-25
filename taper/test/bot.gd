@@ -115,7 +115,7 @@ func _under(gap: float) -> void:
 		tip = e._aim_x + e._aim_dx - float(e.Clips.info["tip"][0]) * e.facing
 		if absf(tip - h.position.x) < 1.3:
 			var side: float = 1.0 if h.position.x >= tip else -1.0
-			if h.position.x + side > 2.4 or h.position.x + side < -8.6:
+			if absf(h.position.x + side) > 8.6:                # 背后就是墙
 				side = -side
 			_go(side)
 		return
