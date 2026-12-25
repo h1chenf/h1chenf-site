@@ -20,6 +20,7 @@ var facing: int = -1
 var full: float = 1.0                ## 满血多少
 var hp: float = 1.0
 var body: Body                       ## 挨打的身体；木桩没有
+var slow: Array = [0.5, 13]          ## 精英、BOSS 被砍死、打瘫那一下的慢镜：放到几成快、慢几个物理帧
 
 
 func _init() -> void:

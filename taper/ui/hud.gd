@@ -36,7 +36,7 @@ func _draw() -> void:
 	write(Vector2(x + 14.0, y + 5.0), "F1 换着看" if main.cam.force == main.cam.PLAY else "F1 按出来的，再按换下一种", px, DIM)
 
 
-## 还有几滴血：满的是墨滴，没了的只剩一圈边。
+## 还有几滴血：还在的是实的，没了的只剩一圈边。用纸白不用墨黑，黑的叠在黑墙上看着像空的。
 func _blood() -> void:
 	var r: float = least(21) * 0.62
 	for i: int in main.hero.Nums.HP:
@@ -45,7 +45,7 @@ func _blood() -> void:
 		for k: int in 19:
 			drop.append(c + Vector2.from_angle(lerpf(-0.55, PI + 0.55, k / 18.0)) * r)
 		if i < main.hero.hp:
-			draw_colored_polygon(drop, Color(0.045, 0.048, 0.060))
+			draw_colored_polygon(drop, Color(PAPER, 0.85))
 		drop.append(drop[0])
 		draw_polyline(drop, Color(PAPER, 0.85 if i < main.hero.hp else 0.4), 2.0, true)
 

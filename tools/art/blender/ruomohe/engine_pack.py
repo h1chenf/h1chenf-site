@@ -159,8 +159,9 @@ def flat_model(ob, arm, path):
     me.polygons.foreach_set("material_index", [0] * len(me.polygons))
     skin = bpy.data.objects.new("crane", me)
     bpy.context.scene.collection.objects.link(skin)
-    for g in ob.vertex_groups:
-        skin.vertex_groups.new(name=g.name.replace(".", "_"))
+    for g in skin.vertex_groups:               # 权重的组名跟着网格一起拷过来了，只要改成新的骨头名；漏改的那几根会一动不动
+        g.name = g.name.replace(".", "_")
+    assert {g.name for g in skin.vertex_groups} <= {n.replace(".", "_") for n in names}
     skin.parent = flat
     skin.modifiers.new("rig", "ARMATURE").object = flat
     flat.select_set(True)

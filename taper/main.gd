@@ -22,7 +22,6 @@ const Lab: GDScript = preload("res://lab/lab.gd")
 const ROOMS: PackedStringArray = ["crane", "grey"]
 
 const GRAZED: Array = [0.3, 21]      ## 慢镜：擦着刀躲开，放到几成快、慢几个物理帧
-const FELLED: Array = [0.5, 13]      ## 大的砍死、打瘫
 ## 倒下以后：碎开给人看、暗下去、黑着（这时候重新摆好）、亮起来，各几格
 const DIE: PackedInt32Array = [19, 11, 4, 22]
 
@@ -66,6 +65,7 @@ func _ready() -> void:
 	for n: Node in [hero, cam, ink, thread, sound]:
 		add_child(n)
 	cam.current = true
+	cam.add_to_group("cam")
 	cam.target = hero
 	hero.swung.connect(func(id: String) -> void: picks.add("出招" + id))
 	hero.struck.connect(_on_struck)
@@ -234,7 +234,7 @@ func _on_struck(f: Node3D, hit: Dictionary) -> void:
 	ink.slash(hit["at"], hit["dir"], 2 if hit["kill"] else int(hit["heavy"]))
 	cam.push(Vector2(hit["dir"], 0.15), 4.5 if hit["kill"] else (3.5 if hit["heavy"] else 1.0))
 	if (hit["kill"] or hit["broke"]) and f.body != null and f.body.big():
-		slow(FELLED[0], FELLED[1])
+		slow(f.slow[0], f.slow[1])
 
 
 func _on_hurt() -> void:
