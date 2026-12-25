@@ -71,7 +71,24 @@ func _ready() -> void:
 		_script = (load(args["script"]) as GDScript).new()
 		_script.run(self)
 	else:
+		_small_window()
 		_restore()
+
+
+## 用户要一打开就是小窗口，不占满屏幕：宽占屏幕六成，放在正中间。能拖大拖小，F11 才全屏。
+func _small_window() -> void:
+	var w: Window = get_window()
+	if w.mode != Window.MODE_WINDOWED:
+		return
+	var free: Rect2i = DisplayServer.screen_get_usable_rect(w.current_screen)
+	var wide: int = mini(int(free.size.x * 0.6), int(free.size.y * 0.8 * 16.0 / 9.0))
+	w.size = Vector2i(wide, int(wide * 9.0 / 16.0))
+	w.position = free.position + (free.size - w.size) / 2
+
+
+func _full_screen() -> void:
+	var w: Window = get_window()
+	w.mode = Window.MODE_WINDOWED if w.mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
 
 
 func _build_ui() -> void:
@@ -171,6 +188,9 @@ func _unhandled_input(e: InputEvent) -> void:
 			hero.moves.swap(hero.last_move)
 	var k: InputEventKey = e as InputEventKey
 	if k == null or not k.pressed:
+		return
+	if k.physical_keycode == KEY_F11 and not k.echo:
+		_full_screen()
 		return
 	if k.physical_keycode in [KEY_ESCAPE, KEY_F3] and not k.echo:
 		_menu()

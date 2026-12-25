@@ -19,4 +19,4 @@ func _draw() -> void:
 	y += 48.0
 	write(Vector2(48.0, y), "A D 走，连按两下跑　空格 跳　J 砍　W+J　S+J　跑着 J　空中 J J　空中 S+J　K 闪　L 架　E 让木桩抡一下", 21, DIM)
 	write(Vector2(48.0, y + 32.0), "U 缠丝　I 翻鹞　O 穿针　H 回风　N 裂碑　M 一闪　Y 飞梭　G 剪烛　P 回针　B 摇烛", 21, DIM)
-	write(Vector2(48.0, y + 64.0), "F3 记下你挑的　Tab 练功房（慢放、一格一格走）　Z 摆回原位　Esc 菜单和退出", 21, DIM)
+	write(Vector2(48.0, y + 64.0), "F3 记下你挑的　Tab 练功房（慢放、一格一格走）　Z 摆回原位　F11 全屏　Esc 菜单和退出", 21, DIM)

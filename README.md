@@ -42,7 +42,7 @@ bash tools/taper/pack.sh /tmp/out    # 出 /tmp/out/烛城灰模房.zip。要先
 | `lab/`、`ui/` | 练功房；屏幕上的字、“你挑哪个”那一页 |
 | `test/` | 自检，一条一个 `t_<名字>.gd` |
 
-`godot --path taper -- --shot=/tmp/a.png` 走一秒截一张图就退出，云端看画面用。
+`godot --path taper --resolution 1920x1080 -- --shot=/tmp/a.png` 走一秒截一张图就退出，云端看画面用。
 
 ## 玩旧试玩版
 
