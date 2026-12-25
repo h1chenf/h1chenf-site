@@ -1,6 +1,6 @@
 extends Node3D
 ## 墨：顺着刀甩出去的、敌人出招溅起来的、滴下来的、落在地上的。灰模里只有黑的一种，没有刀光。
-## 唯一有颜色的是金芒：架得住的招出手前，尖上亮一点（docs/08 的 vfx_parry_gold）。
+## 唯一有颜色的是金芒（docs/08 的 vfx_parry_gold）：架得住的招出手前，尖上亮一点；架住的那一格，碰上的地方闪一下。
 ## 谁要溅墨，叫一声 get_tree().call_group("ink", "splash", …)，不用认得这个文件。长度是米，快慢是米每秒。
 
 const MOST: int = 320                ## 最多同时飞多少点
@@ -20,7 +20,7 @@ var _next: int = 0
 var _spots: MultiMesh
 var _spot: Array[Dictionary] = []    # {x, y, w, d, age, life, grow}
 var _drops: Array[Dictionary] = []   # 悬着滴下来的：{at, vy, floor}
-var _stars: Array[Dictionary] = []   # 金芒：{who, at, age, node}
+var _stars: Array[Dictionary] = []   # 金芒：{where, age, life, big, now, node}
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
@@ -126,6 +126,15 @@ func drip(at: Vector2, vy: float, ground: float) -> void:
 
 ## 金芒，跟着某个点走。where 返回那个点这会儿在哪。
 func glint(where: Callable) -> void:
+	_star(where, GLINT, 0.36, false)
+
+
+## 架住了：碰上的那一点闪一下，一出来就最亮，很快没了。
+func clash(at: Vector2) -> void:
+	_star(func() -> Vector2: return at, 9.0, 0.62, true)
+
+
+func _star(where: Callable, life: float, big: float, now: bool) -> void:
 	var m: MeshInstance3D = MeshInstance3D.new()
 	var st: SurfaceTool = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -142,7 +151,7 @@ func glint(where: Callable) -> void:
 	mat.albedo_color = GOLD
 	m.material_override = mat
 	add_child(m)
-	_stars.append({"where": where, "age": 0.0, "node": m})
+	_stars.append({"where": where, "age": 0.0, "life": life, "big": big, "now": now, "node": m})
 	_shine(_stars[-1])
 
 
@@ -178,11 +187,11 @@ func step(rate: float = 1.0) -> void:
 	_step_spots(rate)
 	for q: Dictionary in _stars:
 		q["age"] += rate
-		if q["age"] >= GLINT:
+		if q["age"] >= q["life"]:
 			q["node"].queue_free()
 		else:
 			_shine(q)
-	_stars = _stars.filter(func(q: Dictionary) -> bool: return q["age"] < GLINT)
+	_stars = _stars.filter(func(q: Dictionary) -> bool: return q["age"] < q["life"])
 
 
 func _step_spots(rate: float) -> void:
@@ -200,8 +209,9 @@ func _step_spots(rate: float) -> void:
 
 
 func _shine(q: Dictionary) -> void:
-	var e: float = sin(clampf((q["age"] + 1.0) / GLINT, 0.0, 1.0) * PI)
+	var k: float = clampf((q["age"] + 1.0) / q["life"], 0.0, 1.0)
+	var e: float = 1.0 - k * k if q["now"] else sin(k * PI)
 	var at: Vector2 = q["where"].call()
 	q["node"].position = Vector3(at.x, at.y, Z + 0.1)
-	q["node"].scale = Vector3.ONE * (0.12 + 0.24 * e)
+	q["node"].scale = Vector3.ONE * q["big"] * (0.33 + 0.67 * e)
 	q["node"].material_override.albedo_color.a = clampf(e * 1.4, 0.0, 1.0)

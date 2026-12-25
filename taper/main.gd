@@ -69,7 +69,7 @@ func _ready() -> void:
 	cam.target = hero
 	hero.swung.connect(func(id: String) -> void: picks.add("出招" + id))
 	hero.struck.connect(_on_struck)
-	hero.parried.connect(func(_at: Vector2) -> void: cam.push(Vector2(-hero.facing, 0.0), 2.0))
+	hero.parried.connect(_on_parried)
 	hero.was_hit.connect(_on_hurt)
 	hero.grazed.connect(func() -> void: slow(GRAZED[0], GRAZED[1]))
 	hero.died.connect(_on_died)
@@ -237,7 +237,13 @@ func _on_struck(f: Node3D, hit: Dictionary) -> void:
 		slow(f.slow[0], f.slow[1])
 
 
+func _on_parried(at: Vector2) -> void:
+	ink.clash(at)
+	cam.push(Vector2(-hero.facing, 0.0), 2.0)
+
+
 func _on_hurt() -> void:
+	ink.splash(Vector2(hero.position.x, hero.position.y + 1.0), 8, 1.8)
 	cam.push(Vector2(-hero.facing, 0.3), 3.5)
 	tally["hurt"] += 1
 
