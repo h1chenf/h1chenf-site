@@ -77,6 +77,8 @@ func _mesh(bin: FileAccess, p: Dictionary) -> ArrayMesh:
 	a[Mesh.ARRAY_INDEX] = (get_.call("idx") as PackedByteArray).to_int32_array()
 	if p.has("uv"):
 		a[Mesh.ARRAY_TEX_UV] = _vec2(get_.call("uv"))
+	if p.has("uv2"):
+		a[Mesh.ARRAY_TEX_UV2] = _vec2(get_.call("uv2"))
 	var kinds := Mesh.ARRAY_CUSTOM_R_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT | Mesh.ARRAY_CUSTOM_R_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT
 	if p.has("c2"):            # 幕布：拉上以后每个点在哪、照到多少光
 		a[Mesh.ARRAY_CUSTOM2] = (get_.call("c2") as PackedByteArray).to_float32_array()
@@ -150,11 +152,11 @@ static func picture(dir: String, name: String) -> Texture2D:
 	return ImageTexture.create_from_image(im)
 
 
-## 换雾：每样材质都要告诉一遍。键见 shader/common.gdshaderinc 的 fog_…、pool…、haze_wide
+## 换雾：每样材质都要告诉一遍。键见 shader/common.gdshaderinc 的 fog_…、pool…、haze_wide、haze_far
 func air(f: Dictionary) -> void:
 	for m: ShaderMaterial in mats.values():
 		for k: String in f:
-			m.set_shader_parameter(k if k in ["pool", "pool_col", "dim", "haze_wide"] else "fog_" + k, _value("", f[k]))
+			m.set_shader_parameter(k if k in ["pool", "pool_col", "dim", "haze_wide", "haze_far"] else "fog_" + k, _value("", f[k]))
 
 
 ## 灯边上的雾：每帧挑离镜头近的十六盏告诉每样材质。快排到末尾的先淡下去，换灯的时候才不会一跳。haze_walk 那几处只在人走起来的时候有

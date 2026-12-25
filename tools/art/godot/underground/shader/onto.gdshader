@@ -34,5 +34,5 @@ void fragment() {
 	vec2 g = textureLod(near_map, at, 0.0).rg * 255.0;
 	float hid = smoothstep(0.7, 1.5, far - (g.x * 256.0 + g.y) / 65535.0 * deep);
 	vec3 c = mix(to_linear(texture(pic, at, -0.6).rgb), to_linear(textureLod(pic, at, 4.6).rgb) * (0.72 + 0.40 * open), hid);
-	ALBEDO = finish(c * dim, OUTPUT_IS_SRGB, FRAGCOORD.xy);
+	ALBEDO = finish(misty(c, world, CAMERA_POSITION_WORLD) * dim, OUTPUT_IS_SRGB, FRAGCOORD.xy);
 }

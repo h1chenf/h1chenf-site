@@ -72,6 +72,18 @@ func _ready() -> void:
 		went = minf(t / (STROLL * quick), 1.0) * _long()
 		_follow(1.0)
 	out.steps.append(_stop("从头走到尾"))
+	if act:            # 能动的全动起来：裙子转着升上去、门开、幕拉上、弦轮转，人来回走
+		for k: String in act.want:
+			act.want[k] = 1.0
+		_start()
+		t = 0.0
+		while t < STROLL * 0.5 * quick:
+			await get_tree().process_frame
+			t += get_process_delta_time()
+			act.step(get_process_delta_time(), t)
+			went = pingpong(t * PACE, _long())
+			_follow(1.0)
+		out.steps.append(_stop("能动的全动起来"))
 	went = _long() * 0.5
 	_follow(1.0)
 	await _wait(0.3)

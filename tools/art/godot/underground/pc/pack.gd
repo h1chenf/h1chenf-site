@@ -8,7 +8,7 @@ func _init() -> void:
 	var to := OS.get_cmdline_user_args()[0]
 	var p := PCKPacker.new()
 	p.pck_start(to)
-	var files := ["project.godot", "main.tscn", "main.gd", "stage.gd", "bench.tscn", "bench.gd"]
+	var files := ["project.godot", "main.tscn", "main.gd", "act.gd", "stage.gd", "bench.tscn", "bench.gd"]
 	for f in DirAccess.get_files_at("res://shader"):
 		if f.get_extension() in ["gdshader", "gdshaderinc"]:
 			files.append("shader/" + f)

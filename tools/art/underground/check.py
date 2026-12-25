@@ -12,7 +12,7 @@ from PIL import Image
 from scipy import ndimage as nd
 
 HERE = os.path.dirname(os.path.abspath(__file__)); GODOT = os.path.join(HERE, '..', 'godot', 'underground')
-ROOMS = {'空壳静海': ('SEA_WORK', 'shell_sea'), '蜡根石阶': ('ROOT_WORK', 'root_stair'), '针尖栈道': ('RING_WORK', 'needle_ring'), '蜡根桥': ('BRIDGE_WORK', 'root_bridge'), '针尖黑湖': ('LAKE_WORK', 'needle_lake'), '云上风廊': ('WIND_WORK', 'wind_gallery')}
+ROOMS = {'空壳静海': ('SEA_WORK', 'shell_sea'), '蜡根石阶': ('ROOT_WORK', 'root_stair'), '针尖栈道': ('RING_WORK', 'needle_ring'), '蜡根桥': ('BRIDGE_WORK', 'root_bridge'), '针尖黑湖': ('LAKE_WORK', 'needle_lake'), '云上风廊': ('WIND_WORK', 'wind_gallery'), '裁缝戏台': ('TAILOR_WORK', 'tailor_stage')}
 STONE = '崖岸滩石洞门塔街阶地柱壁深'          # 名字以这些字开头的是石头
 
 
@@ -22,7 +22,7 @@ class Room:
     def __init__(s, name):
         env, folder = ROOMS[name]; os.environ.setdefault(env, os.path.expanduser('~/work/underground/' + name)); sys.path[:0] = [os.path.join(HERE, folder), HERE]
         import light, room
-        s.info = json.load(open(os.path.join(room.STAGE, name + '.json'), encoding='utf8')); parts = pickle.load(open(room.WARMED, 'rb'))[0]; s.names = list(parts); V, F, O, n = [], [], [], 0
+        s.info = json.load(open(os.path.join(room.STAGE, name + '.json'), encoding='utf8')); w = pickle.load(open(room.WARMED, 'rb')); parts = {q['名']: (q['V'], q['F']) for q in w['P']} if isinstance(w, dict) else w[0]; s.names = list(parts); V, F, O, n = [], [], [], 0
         for i, k in enumerate(s.names): v, f = parts[k][:2]; V.append(v); F.append(np.asarray(f) + n); O.append(np.full(len(f), i)); n += len(v)
         s.V, s.F, s.O = np.vstack(V), np.vstack(F), np.concatenate(O); s.scene = light.scene([(s.V, s.F)])[0]
 

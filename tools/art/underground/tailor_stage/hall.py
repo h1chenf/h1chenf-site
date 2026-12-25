@@ -72,15 +72,23 @@ def end(K):
         for h, prof in ((5.2, [(.0, -.22), (.12, -.16), (.16, -.02), (.26, .08), (.26, .20), (.0, .28)]), (0, [(.0, .0), (.62, .0), (.62, .34), (.50, .42), (.40, .46), (.40, .80), (.32, .90), (.0, .96)])): V, F, _ = k.grid(np.array([[(x, YE - o, h + v) for o, v in prof] for x in np.linspace(a, b, 4)])).tris(); f = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); g.add(V, F if f[:, 1].sum() < 0 else F[:, ::-1])
     g.put(k.block((-3.1, YE - .55, 0), (3.1, YE + .1, .48), .05)); g.put(k.block((-3.6, YE - 1.05, 0), (3.6, YE - .5, .24), .05))
     s = np.linspace(up(1.0), TOP, 30); [K['石'].put(rod(np.stack([on(YE - q, s, o)[:, 0] * t, on(YE - q, s, o)[:, 1], on(YE - q, s, o)[:, 2]], -1), w, 7)) for t in (-1, 1) for q, o, w in ((.35, .45, .28), (.75, .25, .14))]
+LEAF, KNEE, DOOR = 1.50, 4.0, 6.3          # 大窗底下那对尖拱门：一扇多宽、从哪儿起弧、尖多高
+ARCH = lambda d=0.0, n=13: door(LEAF + d, KNEE, DOOR + d * 1.5, 0, GB, n)
 def glazing(K):
-    """大窗和长窗的玻璃，一整片，后头是亮的。大窗底下留出一对门的地方，门开了看得见外头更亮的雾。"""
-    G = K['窗']; pane = lambda x0, x1, z0, z1, n, m, y=.42: G.put(k.grid(np.array([[(b, YE + y, a) for b in np.linspace(x0, x1, m)] for a in np.linspace(z0, z1, n)])[::-1])); pane(-GW, GW, DOOR, GT + .1, 30, 12); [pane(*sorted((t * LEAF, t * GW)), GB, DOOR, 8, 4) for t in (-1, 1)]; g = K['外']; g.put(k.grid(np.array([[(b, YE + .9, a) for b in np.linspace(-LEAF - .5, LEAF + .5, 6)] for a in np.linspace(GB - .2, DOOR + .3, 10)])[::-1]))
-    for t in (-1, 1): pane(*sorted((t * LX - LW, t * LX + LW)), LB, LT + .1, 18, 3); K['暗'].put(k.grid(np.array([[(b, YE + .88, a) for b in (t * NX - 1.4, t * NX + 1.4)] for a in (4.8, 2, 0)])))
-LEAF = 1.42          # 那对门一扇多宽
+    """大窗和长窗的玻璃，一整片。大窗底下留出一对门的地方，门开了看得见外头。"""
+    G = K['窗']; g = M(); g.put(plate([(-GW, GB), *ARCH(), (GW, GB), (GW, GT + .1), (-GW, GT + .1)], [], .02, area=1.6)); G.put(g, lambda V: V + [0, YE + .42, 0]); vista(K)
+    for t in (-1, 1): G.put(k.grid(np.array([[(b, YE + .42, a) for b in np.linspace(t * LX - LW, t * LX + LW, 3)] for a in np.linspace(LB, LT + .1, 18)])[::-1])); K['暗'].put(k.grid(np.array([[(b, YE + .88, a) for b in (t * NX - 1.4, t * NX + 1.4)] for a in (4.8, 2, 0)])))
+def vista(K):
+    """那对门外头：一条石桥伸进雾里，远处几座蜡烛一样的尖塔，一层比一层淡（多亮见 room.py 的 misty）。隔着六十米、一扇门看出去只有巴掌大，每样几十个面就够。"""
+    g = K['外']; put = lambda x, y, h, r, s: g.put(lathe([(r * a, h * b) for a, b in ((3.2, -.3), (2.6, .05), (1.5, .16), (1.05, .27), (.95, .60), (1.45, .625), (1.45, .645), (.72, .68), (.66, .86), (1.05, .88), (.90, .90), (.30, .93), (.05, 1.0))], 8), move((x, YE + y, 0))) and [g.put(lathe([(r * .55, h * .10), (r * .42, h * q * .8), (r * .62, h * q * .82), (r * .30, h * q * .88), (.03, h * q)], 6), move((x + t * r * 2.1, YE + y, 0))) for t, q in ((-1, .46 + s), (1, .60 - s))]
+    g.put(k.grid(np.array([[(x, YE + 44, z) for x in np.linspace(-12, 12, 9)] for z in np.r_[-4, np.linspace(0, 22, 14)]]))); g.put(k.grid(np.array([[(x, YE + y, GB - .06) for x in np.linspace(-1.5, 1.5, 4)] for y in np.r_[.6, 2, 4, 7, 11, 16, 22]])))
+    for x, y, h, r, s in ((-1.75, 15, 4.6, .20, .0), (1.75, 18, 3.5, .17, .1), (-3.5, 17, 5.9, .24, .1), (3.9, 18, 5.4, .22, .0), (.52, 29, 7.3, .30, .04), (-2.3, 31, 5.6, .26, .12), (2.9, 32, 7.9, .32, .0), (-5.0, 32, 7.6, .32, .1), (1.75, 39, 5.4, .24, .1), (-.95, 40, 7.4, .30, .02), (-3.9, 40, 6.6, .28, .0)): put(x, y, h, r, s)
+    for t in (-1, 1): [g.put(lathe([(.11, GB - .1), (.11, GB + .75), (.16, GB + .79), (.16, GB + .86), (.07, GB + .90), (.10, GB + 1.0), (.01, GB + 1.16)], 6), move((t * 1.12, YE + y, 0))) for y in (2.2, 4.2, 6.6, 9.4, 12.8, 17)]; g.put(k.block((t * 1.12 - .05, YE + 1.2, GB + .50), (t * 1.12 + .05, YE + 21, GB + .62), .01))
+    f = K['框外']; f.put(rod(front(ARCH(-.05), -.56), .10, 7)); f.put(rod(front(ARCH(-.13), -.66), .05, 6)); f.put(k.block((-LEAF, YE + .5, GB - .3), (LEAF, YE + .75, GB + .05), .02))
 def leaves():
     """大窗底下那对门：{名: (网格, 合页在哪, 往哪边开)}。合着的时候和窗是一片，花样也是投过来的。"""
-    o = {}
-    for t, n in ((-1, '左'), (1, '右')): g = M(); at = A(t * LEAF, YE + .36, 0); x0, x1 = sorted((0, t * LEAF)); g.put(k.block((x0, YE + .33, GB), (x1, YE + .39, DOOR), .015), lambda V: V - at); [g.put(rod(np.array(q) - at, .05, 6)) for q in ([(x0 + .05, YE + .32, GB), (x0 + .05, YE + .32, DOOR)], [(x1 - .05, YE + .32, GB), (x1 - .05, YE + .32, DOOR)], [(x0, YE + .32, DOOR - .04), (x1, YE + .32, DOOR - .04)])]; o[f'窗门_{n}'] = (g, at, t)
+    o = {}; a = ARCH(); top = np.argmax(a[:, 1])
+    for t, n in ((-1, '左'), (1, '右')): h = a[:top + 1] if t < 0 else a[top:]; at = A(t * LEAF, YE + .36, 0); g = M(); g.put(plate(np.vstack([h, [(0, GB)]]) if t < 0 else np.vstack([[(0, GB)], h]), [], .06, back=True, area=.6), lambda V: V + [0, YE + .33, 0] - at); g.put(rod(front(h * [1 - .05 / LEAF, 1], -.32) - at, .05, 6)); g.put(rod(front([(t * .06, GB), (t * .06, DOOR - .15)], -.32) - at, .05, 6)); o[f'窗门_{n}'] = (g, at, t)
     return o
 
 

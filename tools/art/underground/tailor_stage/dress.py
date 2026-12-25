@@ -32,6 +32,8 @@ SMALL = {'裙1': (536, 555, 26.5), '裙2': (483.5, 503, 27.0), '裙3': (384.5, 4
 _g = np.linspace(-math.pi / 2, math.pi / 2, 181); _G = .85 * np.sin(_g) + .15 * _g / (math.pi / 2); turn = lambda s: np.interp(s, _G, _g)          # 图上横着几成 → 绕到第几度：边上那一截匀开一点，转过来不会拉成丝
 
 
+BEND = math.radians(58)
+def around(a): b = np.abs(a); return np.sign(a) * np.where(b < BEND, np.sin(b), math.sin(BEND) - (b - BEND))          # 转开了以后，绕到第几度的布取图上横着几成：正对着的照原样，快到侧面就折回来取里头的。照原样取的话，侧面是边上那一个像素拉成的丝，敞开的下摆还空着一条缝
 def body(n):
     """这件裙子在图上的实心部分（两倍图）。"""
     c, a, at = drape.layer(n); m = (a > .55).astype(np.uint8); _, l, st, _ = cv2.connectedComponentsWithStats(cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))); return l == 1 + st[1:, 4].argmax(), at
@@ -67,10 +69,10 @@ def lay(e, X, side, far, name, uv, much, bumps=(), hem=None, seed=0, rag=.035):
     if hem is not None: h = h + rag * ss(hem, hem + 60, v) * fbm(np.c_[X[:, 0] * .06 + seed, v * .025, np.full(len(v), side * 3.0)], 3 + seed, 2) * 2
     n = np.stack([np.sin(a), np.cos(a) / np.maximum(r, .2)], 1); n /= np.linalg.norm(n, axis=1)[:, None]; x = np.sin(a) * w + n[:, 0] * h; y = r * np.cos(a) * w + n[:, 1] * h; C = p.at(e.C(v), v, far); return C + np.stack([x * side, -y * side, 0 * x], 1) if side > 0 else C + np.stack([-x, y, 0 * x], 1)
 def seam(e, front, eb, back, X, s, fro):
-    """背面快到边上的地方，深浅慢慢换成正面那条边的深浅，转到侧面看不出一条缝。"""
+    """背面往侧面走，深浅慢慢换成正面的深浅：再往边上颜色也换成正面的了（换），接得上。"""
     v = X[:, 1]; o = np.ones(len(v))
     for t in (-1, 1):
-        r = np.arange(e.v[0], e.v[-1], 1.0); f, b = (ni.gaussian_filter1d(np.mean([drape.pick(drape.lum(drape.layer(n)[0]), g.C(q) + z * d * g.Wd(q), q, drape.layer(n)[2]) for d in (.80, .87, .94)], 0), 4, mode='nearest') for n, g, z, q in ((front, e, t, r), (back, eb, -t, fro(r)))); k_ = np.clip(f / np.maximum(b, .02), .30, 2.4); o *= 1 + (np.interp(v, r, k_) - 1) * ss(.40, .95, -t * s)
+        r = np.arange(e.v[0], e.v[-1], 1.0); f, b = (ni.gaussian_filter1d(np.mean([drape.pick(drape.lum(drape.layer(n)[0]), g.C(q) + z * d * g.Wd(q), q, drape.layer(n)[2]) for d in w_], 0), 4, mode='nearest') for n, g, z, q, w_ in ((front, e, 1, r, (-.45, -.2, .1, .3)), (back, eb, -t, fro(r), (.55, .68, .80)))); k_ = np.clip(f / np.maximum(b, .02), .30, 2.4); o *= 1 + (np.interp(v, r, k_) - 1) * ss(.35, .72, -t * s) * ss(1, .90, -t * s)
     return o
 _F = {}
 def _fold(n):
@@ -79,19 +81,20 @@ def _fold(n):
 
 
 def front(e, X, far, n, much, bumps=(), hem=None, seed=0, rag=.015, push=0.0):
-    """正面：绕好以后，每个点的颜色取图上那个镜头看过去正好对着的地方，停着的时候和图上分毫不差。返回 dict(点, 位, 边)；边：到了轮廓边上是 0，那儿实不实听图上的。"""
+    """正面：绕好以后，每个点的颜色取图上那个镜头看过去正好对着的地方，停着的时候和图上分毫不差。返回 dict(点, 位, 边, 位2, 换)；边：到了轮廓边上是 0，那儿实不实听图上的；位2、换：转开了以后改取哪儿、换几成。"""
     U = X
     for _ in range(2): P = lay(e, X, 1, far, n, U, much, bumps, hem, seed, rag) + [0, push, 0]; U = p.seen(P)[:, :2]
-    v = X[:, 1]; return dict(点=P, 位=U, 图=n, 边=1 - ss(.78, .92, np.abs(X[:, 0] - e.C(v)) / e.Wd(v)))
+    v = X[:, 1]; s = np.clip((X[:, 0] - e.C(v)) / e.Wd(v), -1, 1); a = turn(s); return dict(点=P, 位=U, 图=n, 边=1 - ss(.78, .92, np.abs(s)), 位2=np.c_[e.C(v) + around(a) * e.Wd(v), v], 换=ss(BEND - .20, BEND + .10, np.abs(a)))
 def behind(P, n):
     """背面的点：停着的时候，正面盖得住的才露出来，不然远近一错开就从边上探出去。"""
     _, a, at = drape.layer(n); U = p.seen(P); return ss(.55, .9, drape.pick(ni.minimum_filter(a, 9), U[:, 0], U[:, 1], at))
 def gown(n):
-    """一件大裙子。返回 [dict(点, 面, 图=哪一层, 位=图上的位置, 深=深浅, 实=1 不听图上的透明, 边 露=停着的时候 0 听图上的、0 看不见（转开了都当 1）, 偏=朝镜头右手边挪几米, 照=0 图上看不见这一片)…]：窄条、背面、正面、脖子顶、袖子；和它的外壳。"""
+    """一件大裙子。返回 [dict(点, 面, 图=哪一层, 位=图上的位置, 深=深浅, 实=1 不听图上的透明, 边 露=停着的时候 0 听图上的、0 看不见（转开了都当 1）, 偏=朝镜头右手边挪几米, 照=0 图上看不见这一片, 图2 位2 换=转开了以后颜色改从哪儿取、换几成)…]：窄条、背面、正面、脖子顶、袖子；和它的外壳。"""
     q = SPEC[n]; far = q['far']; L = '裙' + n; e, free = shell(n, q); d = q['back']; eb, freeb = shell(d, SPEC[d]); T0, T1 = e.v[0], q['waist']; D0, D1 = eb.v[0], SPEC[d]['waist']; much = lambda v: (.40 + .60 * ss(T1 - 3, T1 + 14, v)) * (1 - .8 * ss(free + 60, free + 130, v)); rows = lines_of(T0, T1 + 8, e.v[-1], 2.0, 3.2); X, F = sheet(e, rows, 41 if n == 'A' else 33); v = X[:, 1]; s = np.clip((X[:, 0] - e.C(v)) / e.Wd(v), -1, 1); o = [ribbon(n, C, w, far, free) for C, w in q['wire']]
     # 背面：借来的那件，每一行对着横过来几成、从脖子到腰到底各对各的
-    end = max(e.v[-1] - 14, T1 + 60); fro = lambda v: np.interp(v, [T0, T1, end], [D0, D1, eb.v[-1]]); f2 = np.interp(freeb, [D0, D1, eb.v[-1]], [T0, T1, end]); vd = fro(v); uv = np.c_[eb.C(vd) + s * eb.Wd(vd) * .985, vd]; P = lay(e, X, -1, far, '裙' + d, uv, much, (), f2, ord(n) + 7, .015)
-    o.append(dict(点=P, 面=F, 图='裙' + d, 位=uv, 照=0, 深=seam(e, L, eb, '裙' + d, X, s, fro), 实=1 - ss(f2 - 5, f2 + 3, v), 露=behind(P, L))); o.append(dict(front(e, X, far, L, much, q['bust'], free, ord(n)), 面=F, 实=1 - ss(free - 5, free + 3, v)))
+    end = max(e.v[-1] - 14, T1 + 60); fro = lambda v: np.interp(v, [T0, T1, end], [D0, D1, eb.v[-1]]); f2 = np.interp(freeb, [D0, D1, eb.v[-1]], [T0, T1, end]); vd = fro(v); a = turn(s); b = np.abs(a); uv = np.c_[eb.C(vd) + around(a) * eb.Wd(vd), vd]; own = np.c_[e.C(v) - np.sign(a) * (math.sin(BEND) - (math.pi - b - BEND)) * e.Wd(v), v];          # 背面的边上接着正面折回来的那一截往里取
+    P = lay(e, X, -1, far, '裙' + d, uv, much, (), f2, ord(n) + 7, .015)
+    o.append(dict(点=P, 面=F, 图='裙' + d, 位=uv, 照=0, 深=seam(e, L, eb, '裙' + d, X, s, fro), 实=1 - ss(f2 - 5, f2 + 3, v), 露=behind(P, L), 图2=L, 位2=own, 换=ss(math.radians(44), math.radians(72), b))); o.append(dict(front(e, X, far, L, much, q['bust'], free, ord(n)), 面=F, 实=1 - ss(free - 5, free + 3, v)))
     # 脖子顶上封口
     a = np.linspace(0, 2 * math.pi, 25)[:-1]; w = e.Wd(T0) * far / p.F; C = p.at(e.C(T0), T0, far); R = [C + np.stack([np.cos(a) * w * r, np.sin(a) * w * r * e.k[0], 0 * a + z], 1) for r, z in ((1, 0), (.90, .012), (.45, .020))] + [C[None] + [0, 0, .022]]; V = np.vstack(R); i = np.arange(24); j = (i + 1) % 24; F = np.vstack([np.r_[np.c_[i + 24 * q_, j + 24 * q_, i + 24 * q_ + 24], np.c_[j + 24 * q_, j + 24 * q_ + 24, i + 24 * q_ + 24]] for q_ in (0, 1)] + [np.c_[i + 48, j + 48, np.full(24, 72)]]); o.append(dict(点=V, 面=F, 图=L, 位=np.c_[e.C(T0) + (V[:, 0] - C[0]) * p.F / far * .8, np.full(len(V), T0 + 2.2)], 实=1.0))
     for i, P in enumerate(q['arms']): o += puff(n, P, far, 1.6, .8, -.04 if i == 0 else .02)
@@ -103,15 +106,15 @@ def ribbon(n, C, w, far, free):
 def puff(n, P, far, step, ratio, push):
     """一只袖子：P 圈出是哪一块，每一行照图上真有布的地方鼓成一圈。"""
     n = '裙' + n; _, a, at = drape.layer(n); P = A(*P); M_ = np.zeros(a.shape, np.uint8); cv2.fillPoly(M_, [((P - at) * SC).round().astype(np.int32)], 1); m = (cv2.dilate(M_, np.ones((5, 5), np.uint8)) > 0) & (a > .4); y = np.nonzero(m.sum(1) > 1)[0]; y = np.arange(y[0], y[-1] + 1); ok = m[y].any(1); lo, hi = (np.interp(y, y[ok], q[ok]) for q in (m[y].argmax(1) / SC + at[0], (m.shape[1] - m[y][:, ::-1].argmax(1)) / SC + at[0])); v = (y + .5) / SC + at[1]; lo, hi = ni.gaussian_filter1d(lo, 1.6, mode='nearest') - .5, ni.gaussian_filter1d(hi, 1.6, mode='nearest') + .5; end = np.sqrt(np.clip(np.minimum(v - v[0], v[-1] - v) / 1.5, .04, 1)); mid = (lo + hi) / 2; e = Env(v, mid - (mid - lo) * end, mid + (hi - mid) * end, np.full(len(v), ratio)); X, F = sheet(e, np.linspace(v[0], v[-1], max(int((v[-1] - v[0]) / step), 4) + 1), 13); much = lambda v: .8 + 0 * v; B = lay(e, X, -1, far, n, X, much) + [0, push, 0]
-    return [dict(点=B, 面=F, 图=n, 位=X, 实=1.0, 照=0, 露=behind(B, n)), dict(front(e, X, far, n, much, push=push), 面=F, 实=1.0)]
+    v = X[:, 1]; return [dict(点=B, 面=F, 图=n, 位=np.c_[e.C(v) + around(turn(np.clip((X[:, 0] - e.C(v)) / e.Wd(v), -1, 1))) * e.Wd(v), v], 实=1.0, 照=0, 露=behind(B, n)), dict(front(e, X, far, n, much, push=push), 面=F, 实=1.0)]
 def small(n):
     """后头一件小的：背面就是正面照镜子。"""
-    v0, waist, far = SMALL[n]; m, at = body(n); _, a, _ = drape.layer(n); m = m | (a > .35); m[:int((v0 - at[1]) * SC)] = False; low = np.nonzero(m.any(1))[0][-1] / SC + at[1] + 1; free = waist + (low - waist) * .30; y, L, R = hull(m, at, v0 + .5, low, .05, 2.0); wide = .6 + .6 * ss(free - 2, free + 5, y); e = Env(y, L - wide, R + wide, np.interp(y, [v0, v0 + 6, waist, low], [.9, .55, .8, .8])); X, F = sheet(e, lines_of(y[0], waist, y[-1], 3.0, 4.5), 15); v = X[:, 1]; much = lambda v: .7 + 0 * v; U = np.c_[2 * e.C(v) - X[:, 0], v]; B = lay(e, X, -1, far, n, U, much, (), free, 1, .02); 实 = 1 - ss(free - 2, free + 3, v); return [dict(点=B, 面=F, 图=n, 位=U, 照=0, 实=实, 露=behind(B, n)), dict(front(e, X, far, n, much, (), free, 1, .02), 面=F, 实=实)], e
+    v0, waist, far = SMALL[n]; m, at = body(n); _, a, _ = drape.layer(n); m = m | (a > .35); m[:int((v0 - at[1]) * SC)] = False; low = np.nonzero(m.any(1))[0][-1] / SC + at[1] + 1; free = waist + (low - waist) * .30; y, L, R = hull(m, at, v0 + .5, low, .05, 2.0); wide = .6 + .6 * ss(free - 2, free + 5, y); e = Env(y, L - wide, R + wide, np.interp(y, [v0, v0 + 6, waist, low], [.9, .55, .8, .8])); X, F = sheet(e, lines_of(y[0], waist, y[-1], 3.0, 4.5), 15); v = X[:, 1]; much = lambda v: .7 + 0 * v; U = np.c_[e.C(v) - around(turn(np.clip((X[:, 0] - e.C(v)) / e.Wd(v), -1, 1))) * e.Wd(v), v]; B = lay(e, X, -1, far, n, U, much, (), free, 1, .02); 实 = 1 - ss(free - 2, free + 3, v); return [dict(点=B, 面=F, 图=n, 位=U, 照=0, 实=实, 露=behind(B, n)), dict(front(e, X, far, n, much, (), free, 1, .02), 面=F, 实=实)], e
 
 
 def train():
     """裙A 腰后拖出去的一大片黑纱：从腰往左后方淌下来，边上碎开。颜色和透明在“裙A纱”那一层。"""
-    n, m = 46, 24; t = np.linspace(0, 1, n)[:, None]; s = np.linspace(0, 1, m); L = k.spline(A((453, 289), (433, 324), (412, 364), (396, 406), (382, 450), (374, 492)), 20); R = k.spline(A((462, 292), (459, 325), (454, 368), (451, 415), (450, 455), (450, 490)), 20); f = lambda C, t: np.stack([np.interp(t, np.linspace(0, 1, len(C)), C[:, i]) for i in (0, 1)], -1); E = f(L, t[:, 0])[:, None] * (1 - s[None, :, None]) + f(R, t[:, 0])[:, None] * s[None, :, None]; w = .03 + .06 * t; d = SPEC['A']['far'] + .20 + .75 * t * (1 - s) + .30 * t + w * np.sin(2 * math.pi * (s * 6.5 + .5 * fbm(np.stack([s * 3 + 0 * t, t * 1.5 + 0 * s, 0 * E[..., 0]], -1), 5, 2))); return dict(点=p.at(E[..., 0], E[..., 1], d).reshape(-1, 3), 面=drape.tris(n, m), 图='裙A纱', 位=E.reshape(-1, 2), 露=np.broadcast_to(ss(0, .08, s) * ss(1, .94, t), (n, m)).ravel())
+    n, m = 46, 24; t = np.linspace(0, 1, n)[:, None]; s = np.linspace(0, 1, m); L = k.spline(A((453, 289), (432, 324), (409, 364), (390, 406), (374, 450), (365, 492)), 20); R = k.spline(A((462, 292), (459, 325), (454, 368), (451, 415), (450, 455), (450, 490)), 20); f = lambda C, t: np.stack([np.interp(t, np.linspace(0, 1, len(C)), C[:, i]) for i in (0, 1)], -1); E = f(L, t[:, 0])[:, None] * (1 - s[None, :, None]) + f(R, t[:, 0])[:, None] * s[None, :, None]; w = .010 + .030 * t; d = SPEC['A']['far'] + .20 + .75 * t * (1 - s) + .30 * t + w * np.sin(2 * math.pi * (s * 3.4 + .5 * fbm(np.stack([s * 3 + 0 * t, t * 1.5 + 0 * s, 0 * E[..., 0]], -1), 5, 2))); return dict(点=p.at(E[..., 0], E[..., 1], d).reshape(-1, 3), 面=drape.tris(n, m), 图='裙A纱', 位=E.reshape(-1, 2), 露=np.broadcast_to(ss(0, .08, s) * ss(1, .94, t), (n, m)).ravel())
 
 
 # ---------- 线 ----------
@@ -138,7 +141,7 @@ if __name__ == '__main__':
     for n, q in o.items():
         Z[f'{n}|轴'] = q['轴']; c = 0
         if '星' in q: Z[f'{n}|星'] = q['星']
-        for i, h in enumerate(q['壳']): m = len(h['点']); Z.update({f'{n}|{i}|{w}': np.asarray(h[w]) for w in ('点', '面', '图', '位')}); Z.update({f'{n}|{i}|{w}': np.broadcast_to(np.asarray(h.get(w, d), np.float32), (m,)) for w, d in (('深', 1), ('实', 0), ('边', 1), ('露', 1), ('偏', 0))}); Z[f'{n}|{i}|照'] = np.array(h.get('照', 1)); c += len(h['面'])
+        for i, h in enumerate(q['壳']): m = len(h['点']); Z.update({f'{n}|{i}|{w}': np.asarray(h[w]) for w in ('点', '面', '图', '位')}); Z.update({f'{n}|{i}|图2': np.array(h.get('图2', h['图'])), f'{n}|{i}|位2': np.asarray(h.get('位2', h['位']))}); Z.update({f'{n}|{i}|{w}': np.broadcast_to(np.asarray(h.get(w, d), np.float32), (m,)) for w, d in (('深', 1), ('实', 0), ('边', 1), ('露', 1), ('偏', 0), ('换', 0))}); Z[f'{n}|{i}|照'] = np.array(h.get('照', 1)); c += len(h['面'])
         for i, (C, r) in enumerate(q['线']): Z[f'{n}|线{i}'], Z[f'{n}|线{i}|粗'] = C, np.array(r)
         tot += c; print(n, c, '面', end='；')
     np.savez(f'{p.WORK}/stage/裙.npz', **Z); print('共', tot)

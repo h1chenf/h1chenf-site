@@ -6,6 +6,7 @@ extends Node3D
 ##   … --film 目录 [--from 0 --to 100 --fps 15 --pace 4.4 --open 2.5]      从头走一遍，一帧帧存下来；open：开头那个镜头停几秒
 ##   … --frames 60                                             量每帧多少毫秒
 ##   … --still                                                 吊着的东西停住不晃，拿来和图对
+##   … --shots "a.png=图@裙转:0.25,门:1,幕:0.5"                能动的件摆成什么样再出图，写法见 act.gd
 ##   … --bright 4                                              整个提亮四倍，查暗处有没有穿帮；--cut 0 或 1：挡路的崖不剖、全剖
 
 const PACE := 4.4            ## 跑起来每秒几米
@@ -23,10 +24,12 @@ const LINKS := {
 }
 
 const Stage := preload("res://stage.gd")
+const Act := preload("res://act.gd")
 
 static var next := []            ## 从隔壁走过来的：哪一间、第几米、脸朝哪边
 
 var stage: Stage
+var act: Act            ## 能动的件：裙子、门、幕、弦轮；有的房间没有
 var room := ""
 var cam: Camera3D
 var world: Environment
@@ -66,6 +69,8 @@ func _ready() -> void:
 	_build()
 	if _has("--still"):            # 吊着的东西都停住，拿来和图对
 		stage.set_all("sway", 0.0)
+		if act:
+			act.swing = 0.0
 	if _arg("--bright"):
 		stage.set_all("dim", float(_arg("--bright")))
 	if _has("--fine"):
@@ -79,7 +84,7 @@ func _ready() -> void:
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
 		_cover()
 		if not next:
-			_hint("← →  走        Shift  慢走        Esc  关")
+			_hint("← →  走        Shift  慢走        %sEsc  关" % (act.SAYS + "        " if act else ""))
 			opening = 2.5 + GLIDE
 			behind = 99.0
 	if _arg("--eye"):
@@ -105,7 +110,9 @@ func _ready() -> void:
 		_shoot(_arg("--shot"))
 	if _arg("--shots"):            # 一口气出好几张：名字=米数 或 名字=图
 		for q in _arg("--shots").split(";"):
-			var b := q.split("=")
+			var b := q.get_slice("@", 0).split("=")
+			if act:
+				act.snap(q.get_slice("@", 1) if q.contains("@") else "")
 			if b[1].is_valid_float():
 				went = float(b[1])
 				hero.visible = not _has("--nohero")
@@ -141,6 +148,8 @@ func _build() -> void:
 	room = next[0] if next else _arg("--room", _first())
 	room = ROOMS[int(room) - 1] if room.is_valid_int() else room
 	stage.open("res://stage", room)
+	if stage.info.has("moves"):
+		act = Act.new(stage)
 	cam = Camera3D.new()
 	add_child(cam)
 	cam.near = 0.25
@@ -403,12 +412,17 @@ func _go(to: Array, dir: float) -> void:
 func _unhandled_key_input(e: InputEvent) -> void:
 	if e.is_action_pressed("ui_cancel"):
 		get_tree().quit()
+	var k: int = (e as InputEventKey).keycode - KEY_1
+	if act and e.is_pressed() and not e.is_echo() and k >= 0 and k < act.LAG.size():
+		act.toggle(act.LAG.keys()[k])
 
 
 func _process(dt: float) -> void:
 	if foot.is_empty() or not _free() or leaving:
 		return
 	clock += dt
+	if act:
+		act.step(dt, clock)
 	var dir := Input.get_axis("ui_left", "ui_right")
 	var slow := Input.is_key_pressed(KEY_SHIFT)
 	if dir != 0.0:
@@ -441,6 +455,9 @@ func _film(dir: String) -> void:
 	var hold := float(_arg("--open", "2.0"))
 	var pace := float(_arg("--pace", str(PACE)))
 	gait = WALK if pace < 2.6 else RUN
+	if act and stage.info.has("show"):
+		await _perform(dir, fps, stage.info["show"])
+		return
 	var lead := int((hold + GLIDE) * fps) if hold > 0.0 else 0
 	var n := lead + int((to - from) / pace * fps) + 1
 	for i in range(int(_arg("--skip", "0")), n, int(_arg("--every", "1"))):
@@ -450,6 +467,35 @@ func _film(dir: String) -> void:
 		behind = maxf(hold + GLIDE * 0.45 - t, 0.0) * pace if hold > 0.0 else 0.0
 		stage.set_all("clock", t)
 		_follow(1.0)
+		await RenderingServer.frame_post_draw
+		await RenderingServer.frame_post_draw
+		_shoot("%s/%04d.jpg" % [dir, i])
+
+
+## 录能动的房间：照 json 里的 show 走。at：第几秒走到第几米；cue：第几秒叫哪一样动、停；long：一共几秒
+func _perform(dir: String, fps: float, show: Dictionary) -> void:
+	var hold := float(_arg("--open", "2.0"))
+	var at: Array = show["at"]
+	for i in int((hold + float(show["long"])) * fps):
+		var t := i / fps - hold
+		for c: Array in show["cue"]:
+			if c[0] > t - 1.0 / fps and c[0] <= t:
+				act.want[c[1]] = c[2]
+		clock = i / fps
+		act.step(1.0 / fps, clock)
+		if i % int(_arg("--every", "1")) or t < float(_arg("--from", "-99")) or t > float(_arg("--to", "999")):
+			continue
+		opening = clampf(GLIDE - t, 0.0, GLIDE)
+		var k := 0
+		while k < at.size() - 2 and t >= at[k + 1][0]:
+			k += 1
+		var pace: float = (at[k + 1][1] - at[k][1]) / (at[k + 1][0] - at[k][0])
+		var where: float = at[k][1] + (clampf(t, at[k][0], at[k + 1][0]) - at[k][0]) * pace
+		went = maxf(where, 0.0)
+		behind = maxf(-where, 0.0)
+		gait = STAND if pace == 0.0 or t > at[-1][0] else WALK if absf(pace) < 2.6 else RUN
+		stage.set_all("clock", clock)
+		_follow(signf(pace))
 		await RenderingServer.frame_post_draw
 		await RenderingServer.frame_post_draw
 		_shoot("%s/%04d.jpg" % [dir, i])

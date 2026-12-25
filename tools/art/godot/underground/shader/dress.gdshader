@@ -1,5 +1,5 @@
 // 裙子：颜色、细褶、碎边都在那张大图上（第四个数是图上的透明），大褶子是真的面。会转，光按朝向现算（turning.gdshaderinc）。
-// 点上带的：COLOR 挤不挤（开方存）、边（轮廓边上是 0）、空着、挤不挤；CUSTOM0 的第四个数是深浅；CUSTOM1 实（1 不听图上的透明）、露（0 看不见）、往镜头右手边挪多远、是不是窄条。
+// 点上带的：COLOR 挤不挤（开方存）、边（轮廓边上是 0）、换（转开了以后颜色改从 UV2 取几成）、挤不挤；CUSTOM0 的第四个数是深浅；CUSTOM1 实（1 不听图上的透明）、露（0 看不见）、往镜头右手边挪多远、是不是窄条。
 // 停着的时候轮廓全听图上的：边上不当它实，背面探出去的不露；转开了才是一圈完整的布。
 // 一件裙子是一张网，里头先画背面再画正面，碎边才透得出后头那层布。
 shader_type spatial;
@@ -16,7 +16,7 @@ varying vec3 world;
 varying vec3 facing;
 varying vec3 lit;
 varying vec3 behind; // 背面照到的光
-varying vec3 cut; // 深浅、实、露
+varying vec4 cut; // 深浅、实、露、换
 
 void vertex() {
 	vec4 more = unpack(CUSTOM1.x);
@@ -31,12 +31,12 @@ void vertex() {
 	lit = COLOR.r * COLOR.r * (a + through * b);
 	behind = b * COLOR.a * hollow;
 	float away = smoothstep(0.985, 0.90, MODEL_MATRIX[0].x / length(MODEL_MATRIX[0].xyz)); // 转开了多少：十度以内算停着
-	cut = vec3(unpack(CUSTOM0.x).a * 2.0, more.r * mix(COLOR.g, 1.0, away), mix(more.g, 1.0, away));
+	cut = vec4(unpack(CUSTOM0.x).a * 2.0, more.r * mix(COLOR.g, 1.0, away), mix(more.g, 1.0, away), COLOR.b * away);
 }
 
 void fragment() {
 	vec3 eye = CAMERA_POSITION_WORLD;
-	vec4 dye = texture(atlas, UV);
+	vec4 dye = mix(texture(atlas, UV), texture(atlas, UV2), cut.w);
 	float a = max(dye.a, cut.y) * cut.z;
 	if (a < 0.02 || (eye.y < water && world.y < water)) {
 		discard;

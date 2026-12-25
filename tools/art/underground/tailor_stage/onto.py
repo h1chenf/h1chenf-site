@@ -33,19 +33,19 @@ def twin(ok):
     h, w = ok.shape; x = np.arange(w) + BOX[0] * K; W = p.W * K; off = np.abs(x - W / 2); dx = np.interp(off, [0, 130, 240, 270], [4, 4, 0, 0]); dy = np.interp(off, [0, 130, 240, 270], [0, 0, 4, 4]); X = np.where(x > W / 2, W - 1 - x + dx, W - 1 - x + dx) - BOX[0] * K; return np.broadcast_to(X, ok.shape).astype(np.float32), (np.arange(h)[:, None] + np.where(x > W / 2, dy, -dy)).astype(np.float32)
 STRAND = [(697, 200), (701.5, 200), (701.5, 606), (697, 606)]          # 从音乐盒一直挂到地上的那根蜡丝：抠图的时候没抠干净
 def before(L):
-    """图上挡在后厅前头的：幕布、裙子、音乐盒，和一根根吊线。音乐盒抠得不全，多让出一圈。"""
+    """图上挡在后厅前头的：幕布、裙子、音乐盒，和一根根吊线。音乐盒、幕布的边抠得不全，多让出一圈；裙A 左边那一大片半透明的是后头的旧布，只有黑纱（VEIL）那一片算挡着。"""
     h, w = (BOX[3] - BOX[1]) * K, (BOX[2] - BOX[0]) * K; m = np.zeros((h, w), np.uint8); at = lambda q: ((np.asarray(q, float) - BOX[:2]) * K).round().astype(np.int32)
     for n in L.files:
-        if n + '_框' in L.files and n not in ('厅', '地'): b = L[n + '_框']; a = L[n][..., 3]; y, x = np.nonzero(a > 6 if n != '盒' else ni.binary_dilation(a > 6, iterations=9)); y, x = y + round((b[1] - BOX[1]) * K), x + round((b[0] - BOX[0]) * K); i = (y >= 0) & (y < h) & (x >= 0) & (x < w); m[y[i], x[i]] = 1
-    Z = np.load(f'{p.WORK}/stage/裙.npz'); [cv2.polylines(m, [at(p.seen(Z[q])[:, :2])], False, 1, 5) for q in Z.files if '|线' in q and not q.endswith('粗')]; cv2.fillPoly(m, [at(STRAND)], 1); import box; few = np.zeros_like(m); [cv2.fillPoly(few, [at(q)], 1) for q in box.MORE + box.CRUMBS]; return (m > 0) | ni.binary_dilation(few > 0, iterations=7)
+        if n + '_框' in L.files and n not in ('厅', '地'): b = L[n + '_框']; a = L[n][..., 3]; y, x = np.nonzero(ni.binary_dilation(a > (120 if n == '裙A' else 6), iterations=9 if n == '盒' else 3 if '幕' in n else 1)); y, x = y + round((b[1] - BOX[1]) * K), x + round((b[0] - BOX[0]) * K); i = (y >= 0) & (y < h) & (x >= 0) & (x < w); m[y[i], x[i]] = 1
+    Z = np.load(f'{p.WORK}/stage/裙.npz'); [cv2.polylines(m, [at(p.seen(Z[q])[:, :2])], False, 1, 5) for q in Z.files if '|线' in q and not q.endswith('粗')]; cv2.fillPoly(m, [at(STRAND)], 1); import box; few = np.zeros_like(m); [cv2.fillPoly(few, [at(q)], 1) for q in box.MORE + box.CRUMBS + [drape.TRIM]]; m = (m > 0) | ni.binary_dilation(few > 0, iterations=7); few[:] = 0; cv2.fillPoly(few, [at(drape.VEIL)], 1); return m | ni.binary_dilation(few > 0, iterations=3)
 PANES = (620, 290, 726, 597)          # 大窗有铅条的那一截
 FINE = [(620, 196, 726, 460), (504, 222, 540, 470), (806, 222, 842, 470)]          # 石花、两扇长窗：抠图的时候补得就好，照用
 def leads(Q, ok, lum):
     """窗上两边都让裙子挡住的地方：竖着的铅条、石柱每一行都在同一列，横着的每一列都在同一行，拿看得见的凑回来。直接改 Q，返回哪儿补上了。"""
     x0, y0, x1, y1 = ((np.array(PANES) - [BOX[0], BOX[1]] * 2) * K).astype(int); q, m = Q[y0:y1, x0:x1], ok[y0:y1, x0:x1]; L = np.log(lum(q)[..., 0]); b = np.log(lum(low(q, m, 16))[..., 0]); D = np.where(m, L - b, np.nan); top = slice(0, 300); col = np.nan_to_num(np.nanmedian(D[top], 0)); row = np.nan_to_num(np.nanmedian(D - col, 1)); full = low(q, m, 16) * np.exp(col + row[:, None])[..., None]; w = np.clip(ni.distance_transform_edt(m) / 4, 0, 1)[..., None]; Q[y0:y1, x0:x1] = np.where(m[..., None], q * w + full * (1 - w), full); ok[y0:y1, x0:x1] = True
-def unstring(Q, lum):
+def unstring(Q, ok, lum):
     """两边拱顶上还留着几根竖着的线影子：比左右都亮、上下连成一长条的，抹掉。真的线另外有。"""
-    n = 224 * K; L = to_srgb(lum(Q[:n])[..., 0]); d = L - ni.median_filter(L, size=(1, 19)); m = ni.uniform_filter1d(d, 81, axis=0) > .010; x = np.arange(Q.shape[1]) / K + BOX[0]; m &= (x < 556) | (x > 790); m = ni.binary_dilation(m, np.ones((9, 5))); f = np.stack([ni.median_filter(Q[:n, :, i], size=(1, 27)) for i in range(3)], -1); w = cv2.GaussianBlur(m.astype(np.float32), (0, 0), 1.2)[..., None]; Q[:n] = Q[:n] * (1 - w) + f * w
+    n = 224 * K; i = ni.distance_transform_edt(~ok[:n], return_distances=False, return_indices=True); R, Q = Q, Q[:n][tuple(i)]; L = to_srgb(lum(Q[:n])[..., 0]); d = L - ni.median_filter(L, size=(1, 19)); m = ni.uniform_filter1d(d, 81, axis=0) > .010; x = np.arange(Q.shape[1]) / K + BOX[0]; m &= (x < 556) | (x > 790); m = ni.binary_dilation(m, np.ones((9, 5))); f = np.stack([ni.median_filter(Q[:n, :, i], size=(1, 27)) for i in range(3)], -1); w = cv2.GaussianBlur(m.astype(np.float32), (0, 0), 1.2)[..., None]; R[:n] = np.where(ok[:n, :, None], Q * (1 - w) + f * w, R[:n])
 def seep(D, m):
     """D 只在 m 的地方有数：别处从四边慢慢渗过去，填满，边上接得上。"""
     if min(m.shape) < 6 or m.all(): return np.where(m[..., None], D, (D * m[..., None]).sum((0, 1)) / max(m.sum(), 1))
@@ -61,7 +61,7 @@ def hall(V, F, C):
     L = np.load(f'{p.WORK}/层.npz'); lay = to_lin(cut(L['厅'][..., :3], BOX, L['厅_框'][:2]) / np.float32(255)); P = to_lin(cut(ref(), BOX) / np.float32(255)); ok = ~ni.binary_dilation(before(L), iterations=2); M, d = draw(V, F, C, BOX); lum = lambda q: np.maximum(q @ np.array([.2126, .7152, .0722], np.float32), 1e-5)[..., None]
     for b in FINE: at = np.s_[int((b[1] - BOX[1]) * K):int((b[3] - BOX[1]) * K), int((b[0] - BOX[0]) * K):int((b[2] - BOX[0]) * K)]; P[at] = np.where(ok[at][..., None], P[at], lay[at]); ok[at] = True
     X, Y = twin(ok); get = lambda q: cv2.remap(q, X, Y, cv2.INTER_LINEAR); good = get(ok.astype(np.float32)) > .99; Pm = get(P); both = ok | good; Q = np.where(ok[..., None], P, Pm * np.clip(lum(low(P, ok)) / lum(low(Pm, good)), .7, 1.4)); Q = to_lin(np.where(both[..., None], mend(to_srgb(P), ok, to_srgb(np.where(good[..., None], Q, low(P, ok, 30)))), 0).astype(np.float32))
-    leads(Q, both, lum); unstring(Q, lum); base = low(Q, both, 30); far = low(Q, both, 140); e = np.clip(cv2.GaussianBlur(both.astype(np.float32), (0, 0), 30) * 6, 0, 1)[..., None]; base = far + (base - far) * e; hit = d < DEEP; fake = base * np.where(hit[..., None], np.clip(cv2.GaussianBlur(lum(M), (0, 0), 1.6)[..., None] / lum(low(M, hit)), .3, 3) ** .42, 1) * np.exp(np.clip(streaks(np.log(lum(Q)[..., 0]), both), -.5, .5))[..., None]          # 哪儿都没有的：图上四周的明暗，加上模型自己的起伏，再加上下续过来的细纹
+    leads(Q, both, lum); unstring(Q, both, lum); base = low(Q, both, 30); far = low(Q, both, 140); e = np.clip(cv2.GaussianBlur(both.astype(np.float32), (0, 0), 30) * 6, 0, 1)[..., None]; base = far + (base - far) * e; hit = d < DEEP; fake = base * np.where(hit[..., None], np.clip(cv2.GaussianBlur(lum(M), (0, 0), 1.6)[..., None] / lum(low(M, hit)), .3, 3) ** .42, 1) * np.exp(np.clip(streaks(np.log(lum(Q)[..., 0]), both), -.5, .5))[..., None]          # 哪儿都没有的：图上四周的明暗，加上模型自己的起伏，再加上下续过来的细纹
     return to_lin(np.clip(mend(to_srgb(Q), both, to_srgb(fake)), 0, 1).astype(np.float32)), d, dict(P=P, M=M, ok=ok, good=good, fake=fake)
 
 
@@ -81,12 +81,16 @@ def stone():
     L = np.load(f'{p.WORK}/层.npz'); g = L['地'][..., :3]; at = L['地_框'][:2]; x = np.arange((FLOOR[2] - FLOOR[0]) * K) + round((FLOOR[0] - at[0]) * K); w = g.shape[1]; x = np.abs(x) % (2 * w - 2); x = np.where(x >= w, 2 * w - 2 - x, x); y = np.arange((FLOOR[3] - FLOOR[1]) * K) + round((FLOOR[1] - at[1]) * K); u = np.arange(len(x)) / K + FLOOR[0]; last = ((658.6 - 2.2 * ss(150, 480, np.abs(u - p.W / 2)) - at[1]) * K).astype(int); C = to_lin(g[np.minimum(y[:, None], last[None]), x[None]] / np.float32(255)); Y = np.log2(np.maximum(C @ np.array([.2126, .7152, .0722], np.float32), 1e-3)); v = y / K + at[1]; ok = (v > 611.0).astype(np.float32)[:, None] * np.ones_like(Y); f = lambda q, sx, sy: cv2.GaussianBlur(q * ok, (0, 0), sx, sigmaY=sy) / np.maximum(cv2.GaussianBlur(ok, (0, 0), sx, sigmaY=sy), 1e-3); D = Y - f(Y, 70, 9)
     thin = D - ni.grey_opening(ni.gaussian_filter1d(D, 5, axis=0), size=(1, 15)); D = D - np.maximum(thin, 0) * ss(.08, .22, ni.uniform_filter1d(thin, 13, axis=0))          # 吊线映下来的那几道竖着的亮线不要
     much = np.clip(.62 / np.sqrt(f(D * D, 90, 16) + 1e-4), 1, 2.0); fade = ss(611.5, 615, v)[:, None]; tint = C / np.maximum(C @ np.array([.2126, .7152, .0722], np.float32), 1e-3)[..., None]; tint = tint / np.maximum(np.stack([f(tint[..., i], 70, 9) for i in range(3)], -1), 1e-3); from scipy.interpolate import RegularGridInterpolator as Grid; T = Grid((ROWS, np.linspace(240, 1095, 20)), ni.zoom(np.array(TONE), 1), bounds_error=False, fill_value=None)(np.stack(np.meshgrid(np.clip(v, ROWS[0], ROWS[-1]), np.clip(u, 240, 1095), indexing='ij'), -1)); T = ni.gaussian_filter(T, (2, 30)); return (2 ** (np.clip(D * much, -2.6, 1.6) * fade + T))[..., None] * (1 + (np.clip(tint, .7, 1.4) - 1) * fade[..., None])
-def store(H, d, n):
-    """一张颜色、一张远近（两个字节）。"""
-    g = np.random.default_rng(5); Image.fromarray((np.clip(to_srgb(H), 0, 1) * 255 + g.random(H.shape)).clip(0, 255).astype(np.uint8)).save(f'{p.STAGE}/图_戏台_{n}.png'); q = (np.clip(d / DEEP, 0, 1) * 65535).astype(np.uint16); Image.fromarray(np.dstack([q >> 8, q & 255, q * 0]).astype(np.uint8)).save(f'{p.STAGE}/图_戏台_{n}深.png')
+GRILLE = [(38.9, 645), (38.9, 495), (41, 478), (44.5, 464), (50, 452), (57, 443.5), (66, 439.5), (71, 439), (77, 441.5), (86.5, 454), (93.5, 467), (98, 481), (100.4, 500), (100.4, 645)]          # 左边那对铁花门在图上的轮廓；右边照镜子
+def grille():
+    """两对铁花门的镂空：门里头比黑亮的才是铁条。返回 FRAME 那么大的一张，门以外都是 0。"""
+    m = cut(ref(), FRAME).max(2).astype(np.float32); a = ss(17, 34, m); n, l, st, _ = cv2.connectedComponentsWithStats((a > .3).astype(np.uint8), connectivity=8); a = np.where(ni.binary_dilation(st[l, 4] * (l > 0) > 10, iterations=2), a, 0); o = np.zeros(m.shape, np.uint8); [cv2.fillPoly(o, [((np.array([(x if t < 0 else p.W - x, y) for x, y in GRILLE]) - FRAME[:2]) * K).round().astype(np.int32)], 1) for t in (-1, 1)]; return a * o
+def store(H, d, n, clear=None):
+    """一张颜色、一张远近（两个字节）。clear：颜色那张的第四个数，铁花门的镂空用。"""
+    g = np.random.default_rng(5); o = (np.clip(to_srgb(H), 0, 1) * 255 + g.random(H.shape)).clip(0, 255).astype(np.uint8); Image.fromarray(o if clear is None else np.dstack([o, (clear * 255 + .5).astype(np.uint8)])).save(f'{p.STAGE}/图_戏台_{n}.png'); q = (np.clip(d / DEEP, 0, 1) * 65535).astype(np.uint16); Image.fromarray(np.dstack([q >> 8, q & 255, q * 0]).astype(np.uint8)).save(f'{p.STAGE}/图_戏台_{n}深.png')
 def save(room_, frame_):
     """三张都存好。返回后厅那张（线性）。"""
-    H, d, o = hall(*room_); store(H, d, '厅'); store(*frame(*frame_), '框'); S = stone(); Image.fromarray((np.clip(.5 + np.log2(S) / 6, 0, 1) * 255 + .5).astype(np.uint8)).save(f'{p.STAGE}/图_戏台_石纹.png'); return H
+    H, d, o = hall(*room_); store(H, d, '厅'); store(*frame(*frame_), '框', grille()); S = stone(); Image.fromarray((np.clip(.5 + np.log2(S) / 6, 0, 1) * 255 + .5).astype(np.uint8)).save(f'{p.STAGE}/图_戏台_石纹.png'); return H
 from_ = dict(cam=[float(p.CAM[0]), float(p.CAM[2]), float(-p.CAM[1])], shot=[p.F, p.W / 2, p.HORIZON])          # 那张图的镜头，Godot 的坐标
 box = lambda b: [b[0], b[1], b[2] - b[0], b[3] - b[1]]
 

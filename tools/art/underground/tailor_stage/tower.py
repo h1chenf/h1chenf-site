@@ -55,29 +55,17 @@ def curl(x, z, R, turns=1.35, a0=0.0, hand=1, n=26): t = np.linspace(0, 1, n); a
 
 # ---------- 门 ----------
 DW, DS, DT, DX = .80, 2.15, 3.05, .81          # 半宽、起弧、尖、门当中在横着第几米
-def leafs(g, iron, silver):
-    """一扇铁花门（左边那扇，合页在 0，往右 .70 米）：框、竖条、尖顶的格、底下的斜格、上头的卷草、把手。都是薄的，正面朝外。"""
-    w, t = DW, .035; O = arch(w, DS, DT, DX, 25); half = O[:25] - [DX - DW, 0]; I = half; bar = lambda P, r, m=6, o=0.0: iron.put(rod(path(P, o), r, m)); sq = lambda a, b, z0, z1: iron.put(slab(a, b, z0, z1, -.022, .022, .006))
-    sq(.012, .062, .03, DS); sq(w - .052, w - .006, .03, DT - .06); sq(.03, w - .03, .03, .115); sq(.03, w - .03, DS - .035, DS + .030); sq(.05, w - .05, .905, .935); bar(I + [.030, -.02], .026)
-    X = np.linspace(.062, w - .052, 6)[1:-1]
-    for x in X: bar([(x, .1), (x, DS - .32)], .0125, 5)
-    d = X[1] - X[0]
-    for i, x in enumerate(np.r_[.062, X]):          # 竖条顶上：交叉的小尖拱
-        for q in (1, -1): c = lace.arc(x if q > 0 else x + d, DS - .34, x + d * (1.5 if q > 0 else -.5), DS - .045, 66, 9); c = c[(c[:, 0] > .055) & (c[:, 0] < w - .045)]; len(c) > 2 and bar(c, .0095, 5)
-    for q in range(-7, 9):          # 底下：斜着的格，当中一片尖叶
-        for sgn in (1, -1): x = np.linspace(.062, w - .052, 9); z = .12 + sgn * (x - w / 2) * 1.5 + q * .215; ok = (z > .115) & (z < .62 + .26 * (1 - np.abs(x - w / 2) / (w / 2)) ** 1.3); len(x[ok]) > 1 and bar(np.c_[x, z][ok], .0082, 4)
-    e = np.linspace(.062, w - .052, 13); bar(np.c_[e, .62 + .26 * (1 - np.abs(e - w / 2) / (w / 2)) ** 1.3], .013, 5); [bar(lace.drop((w / 2, .13), (w / 2, h), a, 0, 14), r, 5) for h, a, r in ((.80, .085, .013), (.62, .050, .010))]
-    # 横档上头：从当中长上去的卷草
-    for P, r in ((lace.sway(w - .05, DS + .04, .30, DS + .56, 12), .013), (curl(.235, DS + .25, .125, 1.4, 1.2, 1), .012), (np.vstack([[(.10, DS + .05)], curl(.40, DS + .20, .10, 1.2, 3.4, -1)]), .011), (lace.sway(w - .05, DS + .28, .46, DS + .70, 10), .011), (lace.sway(.10, DS + .05, .33, DS + .46, 10), .011), (lace.arc(w - .06, DS + .42, .50, DS + .74, 60, 8), .010), (curl(.555, DS + .50, .070, 1.2, 4.2, 1), .009)):
-        c = np.asarray(P); lim = np.interp(c[:, 0], half[:, 0], half[:, 1]) - .03; c = c[(c[:, 1] < lim) & (c[:, 0] > .05)]; len(c) > 2 and bar(c, r, 5)
-    silver.put(slab(w - .094, w - .068, .72, 1.03, .020, .030, .005)); silver.put(rod(path([(w - .081, .76), (w - .081, .80), (w - .083, .90), (w - .080, .97), (w - .081, 1.00)], A(.03, .055, .062, .055, .03)), .0085, 6)); [silver.put(lathe([(.002, 0), (.016, .008), (.013, .022), (.002, .028)], 8), lambda V, z=z: np.stack([w - .081 + V[..., 0], -.028 - V[..., 2], z + V[..., 1]], -1)) for z in (.735, 1.01)]
-    return g
+HINGE = ((DX - DW, 1), (DX + DW, -1)); SLIT, SET = .841, .13          # 两扇门的合页、当中那条缝在横着第几米（图上第 70 列）；门板往墙里退多少
+def gate(j):
+    """一扇铁花门，合着的时候的样子：一片薄板，花样和镂空都是图上的（onto.grille、grille.gdshader），后头衬一圈铁框，转开了才有厚薄。返回 (板, 框)。"""
+    h, t = HINGE[j]; O = arch(DW - .01, DS, DT - .01, DX, 25); top = np.interp(SLIT, O[:, 0], O[:, 1]); C = O[(O[:, 0] - SLIT) * t < -1e-3]; C = np.vstack([C, [(SLIT, top)]]) if j == 0 else np.vstack([[(SLIT, top)], C]); V, T = k.tri2d(np.vstack([C, [(SLIT, .02), (h, .02)] if j == 0 else [(h, .02), (SLIT, .02)]])); card = M().add(np.c_[V[:, 0], np.full(len(V), SET - .024), V[:, 1]], T); iron = M(); b = lambda a, c, z0, z1: iron.put(slab(min(a, c), max(a, c), z0, z1, -SET - .022, -SET + .020, .006))
+    b(h, h + t * .030, .02, DS); b(SLIT - t * .004, SLIT - t * .040, .02, top - .04); b(h, SLIT, .0, .095); b(h, SLIT, 2.148, 2.192); iron.put(rod(np.c_[C[:, 0], np.full(len(C), SET), C[:, 1]], .014, 6)); return card, iron
 
 
 def doorway(K):
     """门洞四周：一层套一层往里退的拱、门边的细柱、拱顶石、拱肩。"""
     w, g = DW, K['木']; o = door(w + .02, DS, DT + .02, DX)
-    for off, prof in ((.0, [(-.0, -.34), (.0, -.10), (.02, -.075), (.045, -.075), (.055, -.09), (.055, -.03), (.085, .0), (.115, .0), (.13, -.02), (.13, .03), (.17, .062), (.215, .062), (.235, .035), (.235, .0)]),): g.put(sweep(door(w + .005, DS, DT + .005, DX, 0, 19), prof))
+    for off, prof in ((.0, [(-.0, -SET), (.0, -.10), (.02, -.075), (.045, -.075), (.055, -.09), (.055, -.03), (.085, .0), (.115, .0), (.13, -.02), (.13, .03), (.17, .062), (.215, .062), (.235, .035), (.235, .0)]),): g.put(sweep(door(w + .005, DS, DT + .005, DX, 0, 19), prof))
     for x in (-.10, 2 * DX + .10): g.put(*ringed(x, .055, [(.055, 0), (.055, .16), (.040, .19), (.034, .24), (.034, DS - .20), (.046, DS - .18), (.034, DS - .15), (.055, DS - .02), (.062, DS + .03), (.04, DS + .05)], 10))
     # 拱顶石：一只往外卷的托
     t = np.linspace(0, 1, 15); zz = 3.12 + .46 * t; oo = .06 + .07 * np.sin(np.pi * t) ** 1.2 + .13 * ss(.5, 1, t); X = np.stack([np.c_[DX + a * (.75 + .5 * t), -oo * c, zz] for a, c in ((-.068, .3), (-.068, .94), (-.048, 1.0), (-.024, .92), (0, 1.05), (.024, .92), (.048, 1.0), (.068, .94), (.068, .3))], 1); g.put(grid(X[:, ::-1]))
@@ -158,25 +146,33 @@ def columns(K):
 
 
 def build():
-    """{名: 网格}，都在左边；门扇的原点在合页上。"""
-    K = Kit(); g = K['木']; g.put(plate([(-2.3, 0), (2.02, 0), (2.02, 4.62), (-2.3, 4.62)], [door(DW + .01, DS, DT + .01, DX)], .34, area=.010)); doorway(K); frieze(K); balcony(K); windows(K); posts(K); columns(K); iron, silver = M(), M(); leafs(None, iron, silver)
-    back = M(); back.put(grid(np.array([[(x, y, z) for x, y in ((-.05, .34), (-.05, 2.6), (1.67, 2.6), (1.67, .34))] for z in (0, .8, 1.6, 2.4, 3.4)])))          # 门里头的过道
-    back.put(grid(np.array([[(x, y, 3.4) for x in (-.05, .8, 1.67)] for y in (.34, 1.4, 2.6)]))); back.put(grid(np.array([[(x, y, .0) for x in (-.05, .8, 1.67)] for y in (2.6, 1.4, .34)])))
-    o = {f'塔_{n}': M().put(m, stand) for n, m in K.m.items()}; o['塔_过道'] = M().put(back, stand)
-    return o, (iron, silver)
+    """{名: 网格}，都在左边。"""
+    K = Kit(); g = K['木']; g.put(plate([(-2.3, 0), (2.02, 0), (2.02, 4.62), (-2.3, 4.62)], [door(DW + .01, DS, DT + .01, DX)], SET, area=.010)); doorway(K); frieze(K); balcony(K); windows(K); posts(K); columns(K); o = {f'塔_{n}': M().put(m, stand) for n, m in K.m.items()}; o.update({f'塔_{n}': M().put(m, stand) for n, m in passage().items()}); return o
 
 
-HINGE = ((DX - DW, 1), (DX + DW, -1))          # 两扇门的合页在横着第几米；第二扇照镜子
+def passage():
+    """门后头的过道。不投图；门开了，里头的冷光才亮（多亮由 room.py 的 deep_ 给），看得见的只有正对镜头的那面侧墙，前头吊着一件没做完的衣架子。"""
+    a, b, d, top = -.05, 1.67, 3.4, 3.4; g = M(); mid = A(.81, 1.7, 1.6)
+    def face(X): V, F, _ = grid(np.asarray(X, float)).tris(); n = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); g.add(V, F if (n * (mid - V[F].mean(1))).sum() > 0 else F[:, ::-1])
+    deep, high = np.r_[SET, np.linspace(.36, 1.6, 9), 2.4, d], np.linspace(0, top, 12); O = door(DW + .01, DS, DT + .01, DX)
+    for x in (a, b): face([[(x, y, z) for y in deep] for z in high])
+    face([[(x, d, z) for x in (a, .8, b)] for z in high]); face([[(x, y, z) for x in (a, .8, b)] for y in deep for z in (0,)]); face([[(x, y, top) for x in (a, .8, b)] for y in deep]); face([[(x, y, z) for y in (SET, .36)] for x, z in O])
+    q = M(); n = A((1.60, .62, 0), (1.60, .62, 1.6), (1.60, .62, 2.2), (1.42, .62, 2.75), (1.0, .62, 3.1), (.4, .62, 3.3)); q.put(rod(k.spline(n, 6), .055, 7)); q.put(lathe([(.10, 0), (.10, .16), (.075, .22), (.06, .30)], 8), move((1.60, .62, 0)))
+    c = move((1.27, .84, .30)); q.put(lathe([(.30, .02), (.27, .30), (.22, .62), (.125, .94), (.105, 1.02), (.15, 1.14), (.175, 1.28), (.165, 1.40), (.06, 1.47), (.045, 1.56), (.05, 1.60), (.0, 1.62)], 12), lambda V: c(V * [1.15, .8, 1])); q.put(rod(np.array([(1.27, .84, 1.9), (1.27, .84, 2.6), (1.27, .84, top)]), .010, 4)); t = np.arange(9) * TAU / 9
+    [q.put(rod(np.array([(1.27 + .31 * math.cos(u), .84 + .22 * math.sin(u), .36), (1.27 + .33 * math.cos(u), .84 + .23 * math.sin(u), .22), (1.27 + .33 * math.cos(u + .1), .84 + .23 * math.sin(u + .1), .05 + .12 * (i % 3))]), A(.07, .05, .006), 4)) for i, u in enumerate(t)]
+    return {'过道': g, '过道影': q}
+
+
 def both(side):
     """一边塔的全部：{名: 网格}，和门扇 {名: (网格, 合页在哪, 往哪边开)}。side：'左' 或 '右'。"""
-    o, (iron, silver) = build(); m = 1 if side == '左' else -1; flip = lambda V: np.asarray(V, float) * [m, 1, 1]; parts = {f'{n}_{side}': M().put(g, flip) for n, g in o.items()}; doors = {}
+    m = 1 if side == '左' else -1; flip = lambda V: np.asarray(V, float) * [m, 1, 1]; parts = {f'{n}_{side}': M().put(g, flip) for n, g in build().items()}; doors = {}
     for j, (h, t) in enumerate(HINGE):
-        at = flip(stand(A(h, .13, 0)))
-        for q, g in (('铁', iron), ('银', silver)): L = M().put(g, lambda V, t=t: stand(np.asarray(V) * [t, 1, 1] + [h, .13, 0])); doors[f'门_{side}{"外里"[j]}_{q}'] = (M().put(L, lambda V: flip(V) - at), at, t * m)
+        at = flip(stand(A(h, SET, 0)))
+        for q, g in zip(('卡', '铁'), gate(j)): doors[f'门_{side}{"外里"[j]}_{q}'] = (M().put(M().put(g, stand), lambda V: flip(V) - at), at, t * m)
     return parts, doors
 
 
 if __name__ == '__main__':
     os.makedirs(f'{p.WORK}/stage', exist_ok=True); o = {}
     for s in '左右': P, D = both(s); o.update(P); o.update({n: M().put(g, lambda V, a=a: V + a) for n, (g, a, _) in D.items()})
-    k.save(f'{p.WORK}/stage/塔.npz', {n: g for n, g in o.items() if len(g)})
+    k.save(f'{p.WORK}/stage/塔.npz', {n: (*g.tris(), None) if n.startswith('塔_过道_') else g for n, g in o.items() if len(g)})          # 过道是朝里看的，不能让 save 翻成朝外
