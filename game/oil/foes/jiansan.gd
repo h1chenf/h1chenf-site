@@ -126,7 +126,7 @@ func active_attacks() -> Array:
 			var rad: float = (lob_r if s["k"] == "lob" else drop_r) * PX_PER_M
 			var c: Vector2 = Vector2(_m2px(float(s["x"])), ground_y - float(s["z"]) * PX_PER_M)
 			r = Rect2(c.x - rad, c.y - rad, rad * 2.0, rad * 2.0)
-		out.append({"id": s["id"], "rect": r, "dmg": 1, "heavy": true, "from_x": _m2px(float(s["x"]))})
+		out.append({"id": s["id"], "rect": r, "dmg": 1, "heavy": true, "shot": true, "from_x": _m2px(float(s["x"]))})
 	return out
 
 

@@ -46,9 +46,10 @@ func _ready() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_IN and is_node_ready():
-		var why: String = Feel.reload()
+		var why: String = Feel.load_table()
 		if why != "":
 			toast(why, 4.0)
+		main.reload_shell()                 # 12-24 壳阶段表.json 也在这时重读
 
 
 func _process(delta: float) -> void:

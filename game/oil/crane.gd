@@ -17,6 +17,8 @@ extends Node2D
 signal risen
 signal defeated
 
+const save_name: String = "crane"            # 12-24 存档里记它用的名字。别叫 foe_name：刀痕、练功房靠有没有 foe_name 认六只洇影
+
 const PX_PER_M: float = 34.285714
 const ANIM_PATH: String = "res://oil/art/crane/crane_anim.json"
 const Feel = preload("res://feel/feel.gd")       # 12-22 新手感
@@ -164,6 +166,12 @@ func is_combat() -> bool:
 
 func is_dead() -> bool:
 	return state == "death" or state == "melt" or state == "gone"
+
+
+## 12-24 存档里已经打赢过的：一进房间就不在了。
+func leave_beaten() -> void:
+	state = "gone"
+	visible = false
 
 
 ## 鹤本身不挨刀（挨刀的是四块 Part）；出手的框在这里。

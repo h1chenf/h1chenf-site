@@ -32,6 +32,7 @@ const Strike: GDScript = preload("res://feel/strike.gd")    # 12-22 砍中、架
 const Blade = preload("res://feel/blade.gd")      # 12-22 刀刃碰到身子的那一格就出伤害
 const HeroLoco: GDScript = preload("res://hero_loco.gd")
 const Clock = preload("res://lab/clock.gd")      # 12-24 练功房慢放、停住时，数格子要跟着游戏走
+const Shell = preload("res://shell/shell_state.gd")      # 12-24 壳的阶段表
 
 @export var walk_speed: float = 68.0        # px/s，约 2 米/秒。12-22 起地上走多快写在动作里（同样是 68），这个数只管半空
 @export var run_speed: float = 150.0        # px/s，约 4.4 米/秒。同上，地上跑多快写在动作里（同样是 150）
@@ -49,7 +50,7 @@ const Clock = preload("res://lab/clock.gd")      # 12-24 练功房慢放、停�
 @export var plunge_forward: float = 60.0    # 断岳贯落时往前带的速度 px/s
 @export var rise_speed: float = 245.0       # 惊鸿把人挑起来的初速度 px/s（约挑起 0.9 米）
 @export var hang_time: float = 0.12         # 踏云砍中后在空中顿多久（秒）
-@export var swing_damage: float = 1.0
+var swing_damage: float = 1.0               # 12-24 跟着壳走：换 stage 时照阶段表填
 @export var crit_mult: float = 2.5          # 完美影穿后的下一刀
 @export var body_gap: float = 10.0          # 出刀往前冲时，离敌人身子至少留这么多像素，不冲进它身子里
 
@@ -59,10 +60,15 @@ const Clock = preload("res://lab/clock.gd")      # 12-24 练功房慢放、停�
 @export var perfect_window: float = 0.16    # 影穿开头这么久里刀光擦身 = 完美闪避（慢镜 + 下一刀暴击）
 
 ## 架刀：[0 死裸影, 1 死缝腕]（05 J-6 提议）
-const PARRY_WINDOW: Array[float] = [0.11, 0.18]     # 按下后多久内挡得住
-const PARRY_CD: Array[float] = [0.55, 0.30]         # 冷却，不能一直按着挡
-const PARRY_PUSH: Array[float] = [120.0, 0.0]       # 架住后被震退的初速度：0 死约半步（17px），缝腕不退
-const PARRY_CHAIN_CD: Array[float] = [-1.0, 0.12]   # 架住后多久能再架：0 死照旧等冷却；缝腕能连着挡轻击
+## 12-24 血、伤害、架刀每一段各是多少，都从 shell/壳阶段表.json 来（_load_shell 照着填），一段一个数，按 stage 取
+static var PARRY_WINDOW: Array[float] = []          # 按下后多久内挡得住
+static var PARRY_CD: Array[float] = []              # 冷却，不能一直按着挡
+static var PARRY_PUSH: Array[float] = []            # 架住后被震退的初速度：0 死约半步（17px），缝腕以后不退
+static var PARRY_CHAIN_CD: Array[float] = []        # 架住后多久能再架：0 死照旧等冷却（-1）；缝腕以后能连着挡
+static var PARRY_HEAVY: Array[bool] = []            # 架不架得住重攻击
+static var DAMAGE: Array[float] = []                # 每一刀乘多少
+static var MAX_HP: Array[int] = []
+static var STAGE_NAMES: Array[String] = []
 ## 刀谱九招的手感表。每招的帧序、每帧停几个 tick、每帧身子往前多少像素在 hero/hero_sprites.json
 ## （tools/art/blender/anim/moves_blade_anim.py + bake_blade.py 烘的），这里只放：
 ##   rect   判定框 [x0, y0, x1, y1]，相对脚底，x 朝前为正、y 朝上为负（照判定那一帧刀扫过的范围定的；回马主要打身后）
@@ -91,8 +97,6 @@ const RIPOSTE_MULT: float = 1.5             # 架住后的反击（穿林）
 const PLUNGE_MULT: float = 1.0              # 断岳的倍数已经写在 BLADE 里
 const JUMP_EARLY: float = 0.1               # 12-22 落地前多久按的跳也算数（秒）
 const LOOK: int = 14                        # 12-22 往下掉的时候往前看几个 tick：地快到了，腿先伸下去
-const MAX_HP: Array[int] = [3, 4]
-const STAGE_NAMES: Array[String] = ["裸影", "缝腕"]
 
 var actor: Node2D
 var loco: RefCounted                        # 12-22 基础动作（hero_loco.gd）
@@ -101,7 +105,10 @@ var control_locked: bool = false            # 翻窗等演出期间不收输入
 var demo: bool = false                      # 自动往右走（录屏 / 截图用）
 var swinging: bool = false
 var fx: Node = null                         # main：顿帧、慢镜、震屏
-var stage: int = 0                          # 0 = 裸影（0 死），1 = 缝腕
+var stage: int = 0:                         # 壳到第几段：0 裸影 … 4 完人壳（shell/shell_state.gd）
+	set(v):
+		stage = clampi(v, 0, Shell.count() - 1)
+		swing_damage = DAMAGE[stage] if stage < DAMAGE.size() else 1.0
 var hp: int = 3
 var crit_ready: bool = false
 var ai_axis: float = 0.0                    # 自检用：代替键盘的左右
@@ -172,6 +179,45 @@ var _fx_node: Node2D
 var stats: Dictionary = {"parry_ok": 0, "parry_late": 0, "perfect": 0, "hits_taken": 0, "hits_dealt": 0}
 var move_log: Array[String] = []            # 最近出过的招（自检看按键出的是不是该出的那一招）
 var hit_log: Array = []                     # 最近砍中的：[招, 第几个 tick, 敌人在出招朝向的前面还是后面（+1 / -1）]
+
+
+func _init() -> void:
+	load_shell()
+
+
+## 12-24 照壳的阶段表把每一段的数填好。表改了重读以后再叫一次。
+func load_shell() -> void:
+	PARRY_WINDOW.clear()
+	PARRY_CD.clear()
+	PARRY_PUSH.clear()
+	PARRY_CHAIN_CD.clear()
+	PARRY_HEAVY.clear()
+	DAMAGE.clear()
+	MAX_HP.clear()
+	STAGE_NAMES.clear()
+	for r: Dictionary in Shell.rows():
+		PARRY_WINDOW.append(float(r["架刀时间"]))
+		PARRY_CD.append(float(r["架刀冷却"]))
+		PARRY_PUSH.append(float(r["架住后退"]))
+		PARRY_CHAIN_CD.append(float(r["架住后多久能再架"]))
+		PARRY_HEAVY.append(bool(r["能架重攻击"]))
+		DAMAGE.append(float(r["伤害"]))
+		MAX_HP.append(int(r["血"]))
+		STAGE_NAMES.append(str(r["名"]))
+	stage = stage
+	hp = mini(hp, MAX_HP[stage])
+	hp_changed.emit(hp, MAX_HP[stage])
+
+
+## 12-24 换一段壳，血回满。
+func wear(new_stage: int) -> void:
+	stage = new_stage
+	heal_full()
+
+
+func heal_full() -> void:
+	hp = MAX_HP[stage]
+	hp_changed.emit(hp, MAX_HP[stage])
 
 
 func _ready() -> void:
@@ -893,6 +939,12 @@ func _update_lamp() -> void:
 		if s > best:
 			best = s
 			dir = lp - chest
+	for l: Node2D in get_tree().get_nodes_in_group("lamp"):      # 12-24 点亮的油灯
+		var at: Vector2 = l.position + l.FLAME - chest
+		var k: float = clampf(1.0 - at.length() / 90.0, 0.0, 1.0) * l.power()
+		if k > best:
+			best = k
+			dir = at
 	best = roundf(best * 5.0) / 5.0
 	actor.set_lamp(Vector2(dir.x, -dir.y).normalized() if best > 0.0 else Vector2.ZERO, best)
 
@@ -1085,7 +1137,9 @@ func _check_enemy_attacks() -> void:
 			# 12-17 出手的人在哪边（濡墨鹤给 from_x：鹤喙会刺穿过主角站的地方，框的中心可能在主角身后）
 			var src_x: float = float(a.get("from_x", r.get_center().x))
 			var from_front: bool = (src_x - position.x) * float(facing) > 0.0
-			if _parry_t >= 0.0 and from_front and not a["heavy"]:
+			# 12-24 披衣以后重攻击也架得住（阶段表）；飞过来的（shot）还是照旧，弹不弹得回去没定（docs/05 J-1）
+			var holds: bool = not a["heavy"] or (PARRY_HEAVY[stage] and not a.get("shot", false))
+			if _parry_t >= 0.0 and from_front and holds:
 				_parry_ok(e, r)
 				continue
 			if skills.soak(e, a, from_front):
@@ -1173,7 +1227,7 @@ func _die() -> void:
 		_sparks.append({"p": position + Vector2(randf_range(-7, 7), randf_range(-54, 0)),
 			"v": Vector2(randf_range(-90, 90), randf_range(-160, -20)), "life": randf_range(0.8, 1.4), "max": 1.4,
 			"col": Palette.c("ink_player"), "s": randf_range(1.0, 3.0), "grav": 300.0})
-	get_tree().create_timer(1.4).timeout.connect(func() -> void: died.emit())
+	died.emit()                             # 12-24 碎的那一刻就告诉 main：当场记一次、存盘，回灯旁的时间也由它管
 
 
 ## 翻窗演出（main.gd 调）：节点留在窗台不动，11 拍动作自己带位移，播完再把节点挪到落脚点。
@@ -1196,10 +1250,13 @@ func is_dead() -> bool:
 	return _dead
 
 
-## 灰盒里死了：在台阶口重来，死过一次就换成缝腕的招架。
+## 碎了以后在灯旁回来，或者读档：站到 at，换上这一段壳，血满，身上没做完的动作全清掉。
 func respawn(at: Vector2, new_stage: int) -> void:
-	stage = clampi(new_stage, 0, MAX_HP.size() - 1)
+	stage = new_stage
 	hp = MAX_HP[stage]
+	_sparks.clear()
+	_atk_buffer = 0.0
+	_hit_by = null
 	position = at
 	velocity = Vector2.ZERO
 	_dead = false
@@ -1221,7 +1278,6 @@ func respawn(at: Vector2, new_stage: int) -> void:
 	_jumping = false
 	_jump_buf = 0.0
 	_dash_out = 0.0
-	_atk_buffer = 0.0
 	actor.frozen_pose = -1
 	actor.fps_scale = 1.0
 	actor.play("idle", true)
