@@ -1,0 +1,91 @@
+extends RefCounted
+## 招式表。每招的格数、位移、判定、伤害、从第几格起接哪一招，都在 data/moves.json。
+## 那张表是工具从动作总包里挑出来的，别手改：换哪一版改 tools/taper/pick_moves.py 再跑一遍。
+
+const DATA: String = "res://hero/data/moves.json"
+## 普通的招怎么按，屏幕上的按键说明照这个写。{} 里是动作名，显示的时候换成键。
+const HOW: Dictionary[String, String] = {
+	"duanshui": "{attack}", "nilin": "{attack} {attack}", "zhezhu": "{attack} {attack} {attack}",
+	"jinghong": "{up}+{attack}", "chuanlin": "{down}+{attack}", "lueying": "跑着 {attack}", "huima": "闪过木桩再 {attack}",
+	"tayun": "空中 {attack} {attack}", "duanyue": "空中 {down}+{attack}",
+}
+## 技能：各有一个键，动作名就是招名。
+const SKILLS: PackedStringArray = ["chansi", "fanyao", "chuanzhen", "huifeng", "liebei", "yishan", "feisuo", "huizhen"]
+const AIR: PackedStringArray = ["jinghong", "tayun", "jingyun", "duanyue"]
+## 有特写的招：砍中了（回针是架住了）镜头就推近，到第几格放开。先放这两处试，哪些招该有还没定。
+const CLOSE: Dictionary[String, int] = {"yishan": 58, "huizhen": 100}
+
+var loco_start: int = 0
+var _all: Dictionary[String, Dictionary] = {}
+var _doors: Dictionary[String, Array] = {}
+var _loco_lift: PackedFloat32Array = []
+
+
+func _init() -> void:
+	var clips: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DATA))["clips"]
+	for id: String in clips:
+		_add(id, clips[id])
+
+
+## lift = 这一格人离地多高：空中的招和走跑跳看表里的 lift，地上的招看脚（foot）。
+## 里头除了表里的数，还有几样玩法用的：
+##   chain  从第几格起能接下一刀        next  再按 J 接哪一招
+##   rise   第几格离地                  land  第几格脚沾地：人没落下来就停在前一格等
+##   gate   [从, 到] 这几格里再按 J 才出第二刀，过了就收
+##   plunge、slam   断岳：贯落从哪起来回放、落地从哪接
+##   close  特写到第几格放开
+func _add(id: String, c: Dictionary) -> void:
+	var m: Dictionary = {"id": id, "title": c["title"], "start": int(c["start"]), "n": int(c["n"]),
+		"adv": PackedFloat32Array(c.get("adv", [])), "lift": PackedFloat32Array(c.get("lift" if id == "loco" or id in AIR else "foot", [])),
+		"hits": c.get("hits", []), "free": int(c.get("free", c["n"])), "lead": int(c.get("lead", 0)),
+		"through": c.get("through", []), "safe": c.get("safe", []), "turn": int(c.get("turn", -1)), "air": id in AIR,
+		"blend": int(c.get("blend", 5)), "close": CLOSE.get(id, 0)}
+	for x: String in ["guard", "gap", "rope", "thread", "riposte", "land"]:
+		if c.has(x):
+			m[x] = c[x]
+	for x: String in ["next", "next_air"]:
+		if c.has(x):
+			m["chain"] = int(c[x]["at"])
+			_doors["%s>%s" % [id, c[x]["clip"]]] = [int(c[x]["at"]), int(c[x]["from"])]
+	if c.has("next"):
+		m["next"] = c["next"]["clip"]
+	if id == "jinghong":
+		m["rise"] = int(c["launch"]["t"])
+	if c.has("again"):
+		m["gate"] = [int(c["again"]["from"]), int(c["again"]["by"])]
+	if c.has("plunge"):
+		m["plunge"] = int(c["plunge"]["from"])
+		m["slam"] = int(c["plunge"]["land"])
+	var e: Dictionary = c.get("enter", {})
+	for from: String in e:
+		_doors["%s>%s" % [from, id]] = [int(e[from][0]), int(e[from][1])]
+	_all[id] = m
+	if id == "loco":
+		loco_start = m["start"]
+		_loco_lift = m["lift"]
+
+
+# ---------------- 问 ----------------
+
+func ids() -> Array[String]:
+	return _all.keys()
+
+
+## 走跑跳、架刀、挨打也在里头：loco、parry、hurt。
+func get_move(id: String) -> Dictionary:
+	return _all.get(id, {})
+
+
+## 两招是同一条动作线上的：[前一招第几格起能接, 接到后一招第几格]，不是就空着。
+func door(from: String, to: String) -> Array:
+	return _doors.get("%s>%s" % [from, to], [])
+
+
+## 正好在岔口那一格接过去：前后是同一个姿势，不用揉。
+func seamless(from: String, to: String, at: int, enter: int) -> bool:
+	var d: Array = door(from, to)
+	return not d.is_empty() and absi(at - int(d[0])) <= 1 and enter == int(d[1])
+
+
+func loco_lift(k: int) -> float:
+	return _loco_lift[k] if k < _loco_lift.size() else 0.0

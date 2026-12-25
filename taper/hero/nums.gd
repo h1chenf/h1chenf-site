@@ -1,13 +1,48 @@
 extends RefCounted
 ## 主角的手感数，从旧试玩版照抄，换成了米和秒（旧版 60 像素 = 1.75 米）。改手感只改这里。
+## 写着“格”的是 1/60 秒。每一招的数不在这里，在 data/moves.json 和 moves.gd。
 
-const WALK: float = 1.9833           ## 走，米每秒（旧 68）
-const RUN: float = 4.375             ## 跑（旧 150）
+const WALK: float = 1.9833           ## 走，米每秒（旧 68）。地上走多快写在动作里，一样是这个数；这里只管半空
+const RUN: float = 4.375             ## 跑（旧 150），同上
 const GRAVITY: float = 28.5833       ## 往下拉多快（旧 980）
 const FALL_MAX: float = 15.1667      ## 掉得最快（旧 520）
-const JUMP: float = 9.9167           ## 起跳那一下往上多快（旧 340），能跳 1.72 米高
-const COYOTE: float = 0.09           ## 走出台子边还能跳的时间
-const JUMP_BUFFER: float = 0.1       ## 落地前提前按跳，记多久
-const DOUBLE_TAP: float = 0.28       ## 连按两下方向算跑
+const JUMP: float = 9.9167           ## 起跳那一下往上多快（旧 340），能跳 1.80 米高
+const COYOTE: int = 5                ## 走出台子边还能跳的格数（旧 0.09 秒）
+const JUMP_BUFFER: int = 6           ## 落地前提前按跳，记几格（旧 0.1 秒）
+const DOUBLE_TAP: int = 17           ## 连按两下方向算跑（旧 0.28 秒）
+const RUN_KEEP: int = 11             ## 连点跑着，松开方向这么多格里又按下，接着跑
 
 const BODY: Vector2 = Vector2(0.35, 1.575)       ## 身子的碰撞框，宽和高（旧 12×54）
+const HURT: Vector2 = Vector2(0.4083, 1.575)     ## 挨打的框（旧 14×54）
+const BODY_GAP: float = 0.2917       ## 出刀往前冲，离敌人身子至少留多少（旧 10）
+
+const DODGE_TICKS: int = 13          ## 影穿这么多格里刀砍不到（旧 0.22 秒）
+const DODGE_CD: int = 21             ## 影穿完歇多久（旧 0.35 秒）
+const PERFECT: int = 9               ## 影穿开头这么多格里擦着刀算完美（旧 0.16 秒）
+const DODGE_STRIKE: int = 9          ## 影穿完这么多格里按 J，穿过了敌人就出回马（旧 0.15 秒）
+const HUIMA_REACH: float = 2.8       ## 回马：穿过去的敌人在身后这么近才回身（旧 96）
+
+const PARRY_OPEN: int = 6            ## 架刀按下后几格里挡得住（旧裸影 0.11 秒）
+const PARRY_CD: int = 33             ## 架刀冷却（旧 0.55 秒）
+const PARRY_POSE: int = 13           ## 架刀姿势停几格（旧 0.22 秒）
+const PARRY_PUSH: float = 3.5        ## 架住后被震退的初速度（旧 120）
+const PUSH_DECAY: float = 12.3667    ## 震退每秒减多少（旧 424）
+const RIPOSTE: int = 27              ## 架住后这么多格里按 J 是反击（旧 0.45 秒）
+const RIPOSTE_MULT: float = 1.5
+
+const PLUNGE: Vector2 = Vector2(1.75, 13.4167)   ## 断岳往前、往下多快（旧 60、460）
+const RISE: float = 7.1458           ## 惊鸿把人挑起来多快（旧 245）
+const HANG: int = 7                  ## 踏云砍中在空中顿几格（旧 0.12 秒）
+
+const BUFFER_ACT: int = 9            ## 影穿、架刀提前按，记几格（旧 0.15 秒）
+const BUFFER_SKILL: int = 15         ## 技能提前按（旧 0.25 秒）
+const BUFFER_HIT: int = 12           ## 闪避、硬直里提前按 J（旧 0.2 秒）
+const HURT_TICKS: int = 18           ## 挨打僵多久（旧 0.3 秒）
+const SAFE_AFTER_HURT: int = 48      ## 挨打后多久不再挨（旧 0.8 秒）
+
+const STOP_CREEP: float = 0.35       ## 砍中顿住的那几格里，招式还走几成
+const STOP_HEAVY: int = 1            ## 重刀多顿几格
+const STOP_MAX: int = 7
+const STOP_PARRY: int = 5
+const STOP_HURT: int = 5
+const STOP_FOE: int = 4              ## 挨砍的顿几格
