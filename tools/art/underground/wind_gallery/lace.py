@@ -152,20 +152,25 @@ def bay(i):
             if n and z1 < Z - 2: limb(x1, z1, w * .56, r * .80, n - 1)
             elif z1 < Z - 2: big.append((sway(x1, z1 - .1, x1 + u(.3), min(z1 + 7, Z + .3), 14), fat(r * .78, r * .62, 14), .28))
     limb(float(mid(y0 + 1.6)), y0 + 1.6, W * .46, .115, 1 if NEAR[i] > .7 else 1)
-    # 一片大小不一的孔，像叶子，孔和孔当中剩下的就是石条
+    # 一张叶子形的网：一根根竖着扭来扭去的线，左右两根一会儿碰头一会儿分开，当中空出来的就是一片片两头尖的叶子
     def clear(P, grow=0.0):          # 尖拱里头不画
         ok = np.ones(len(P), bool)
         for (m, h), (a, b) in zip(tip, ((e, c), (c, W - e))): d = np.abs(P[:, 0] - m) / ((b - a) / 2 + grow); ok &= ~((d < 1.0) & (P[:, 1] < h + grow - (h - zf) * d ** 2.2))
         return ok & (P[:, 0] > e - .35) & (P[:, 0] < W - e + .35)
-    dx, dz = 1.12, 1.62; Q, R = [], []
-    for m, z in enumerate(np.arange(zf - 1.5, top + 1.5, dz)):
-        for x in np.arange(e - dx * (.5 + .5 * (m % 2)), W - e + dx, dx): Q.append((x + u(.24), z + u(.30))); R.append(g.uniform(-.20, .22) + (.40 if g.random() < .12 else 0))
-    Q, R = np.array(Q), np.array(R); hole = (Q, R, .072, clear)
-    if NEAR[i] > .45:          # 大一点的孔里嵌一朵三瓣
-        from scipy.spatial import cKDTree
-        d = cKDTree(Q / [1, 1.5]).query(Q / [1, 1.5], 4)[0][:, 1:].mean(1) / 2 + R * .5
-        for (x, z), r in zip(Q[d > .60], d[d > .60]):
-            if e + .4 < x < W - e - .4 and z < top - 1 and clear(np.array([(x, z - .7), (x, z)])).all(): net_ += [(P, .052, .10) for P in foils(x, z - .05, min(r, .72) - .12, 3 + int(z) % 2, math.pi / 2)]
+    n = max(4, round((W - 2 * e) / 1.02)); dx = (W - 2 * e) / n; cell = 2.25; ph = 100 * i; z = np.arange(zf - 1.6, top + .6, .14); wob = lambda x, s, w, t: w * k.noise1(z / t + s, ph + int(s)); at = lambda j: e + dx * (j + .53 * np.cos(np.pi * (z / cell + j) + .55 * k.noise1(z / 5.5 + 3.1, ph))) + wob(0, 5.0, .24, 4.2) * math.sin(math.pi * j / n)
+    for j in range(n + 1):
+        P = np.c_[at(j), z]; ok = clear(P); cut = np.flatnonzero(np.diff(np.r_[False, ok, False].astype(int)))
+        for a, b in cut.reshape(-1, 2):
+            if b - a > 5: net_.append((P[a:b], (.088 if j % 3 == 1 else .062) * (1 + .22 * np.cos(2 * np.pi * (z[a:b] / cell + j))), .11))
+    for j in range(n):          # 叶子肚里换着放：三瓣、圆窗、分成两股的枝
+        for m in range(int((zf - 1.6) / cell) - 1, int(top / cell) + 1):
+            if (m + j) % 2 == 0: continue
+            h = m * cell; q = np.interp(h, z, at(j)), np.interp(h, z, at(j + 1)); x, w = (q[0] + q[1]) / 2, (q[1] - q[0]) / 2 - .08; t = g.random()
+            if w < .34 or not e + .5 < x < W - e - .5 or not zf + 1 < h < top - 1 or not clear(np.array([(x, h - 1.1), (x, h), (x, h + .9)])).all(): continue
+            if t < .30: net_ += [(P, .050, .09) for P in foils(x, h - .05, w - .04, 3 + int(m) % 2, math.pi / 2)]
+            elif t < .55: net_ += [(ring(x, h + .10, w * .72, 24), .046, .08), (stem(x, h - .92 * cell * .5 - .3, h + .10 - w * .72, 5), .042, .10)]
+            elif t < .85: net_ += [(sway(x, h - .55, x + s * (w + .02), h + .42, 9), .046, .10) for s in (-1, 1)] + [(stem(x, h - 1.05, h - .5, 4), .050, .10)]
+    hole = None
     W_ = lambda L: [(warp(P, i, .15), r, m) for P, r, m in L]; return W_(big), W_(net_), hole
 
 
@@ -176,7 +181,7 @@ def wallpaper(i, back):
 def panel(i, L, o, thick, crown, h, hole=None, **kw):
     """平面上的花样 → 灯罩面上的石条。o：靠外多少米，thick：往后厚多少，crown：鼓多高（几倍粗）。
     返回 (点, 三角, 朝向, 纹)；纹：横着是离边几米（0 边，负的是侧面和背后），竖着是高。"""
-    W, Z = p.wide(i), float(p.top(i + .5)); s = Sheet(W, p.SILL, Z, h); [s.bar(P, r, m, .05, j) for j, (P, r, m) in enumerate(L)]; hole is None or s.cells(*hole[:3], tall=1.62, ok=hole[3], step=kw['step']); Q, up, G, F = s.cut(**kw); u, z = i + Q[:, 0] / W, Q[:, 1]; n, t, a = p.facing(u, z); side = a * G[:, :1] + t * G[:, 1:]; edge = up == 0; V = p.wall(u, z, o + crown * up); N = unit(np.where(edge[:, None], side + .45 * n, n)); tex = np.c_[up, z]
+    W, Z = p.wide(i), float(p.top(i + .5)); s = Sheet(W, p.SILL, Z, h); [s.bar(P, r, m, .05, j) for j, (P, r, m) in enumerate(L)]; Q, up, G, F = s.cut(**kw); u, z = i + Q[:, 0] / W, Q[:, 1]; n, t, a = p.facing(u, z); side = a * G[:, :1] + t * G[:, 1:]; edge = up == 0; V = p.wall(u, z, o + crown * up); N = unit(np.where(edge[:, None], side + .45 * n, n)); tex = np.c_[up, z]
     E = np.vstack([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]); key = np.sort(E, 1); _, ix, c = np.unique(key, axis=0, return_index=True, return_counts=True); E = E[ix[c == 1]]; b, inv = np.unique(E, return_inverse=True); inv = inv.reshape(-1, 2); m = len(V); B = np.vstack([V[b], p.wall(u[b], z[b], o - thick)]); q, r = m + inv, m + len(b) + inv          # 侧面的点另存一份：正面的棱是硬的
     F = np.vstack([F, np.stack([q[:, 1], q[:, 0], r[:, 0]], 1), np.stack([q[:, 1], r[:, 0], r[:, 1]], 1)]); return np.vstack([V, B]), F, np.vstack([N, unit(side[b] + .10 * n[b]), unit(side[b] - .25 * n[b])]), np.vstack([tex, np.c_[np.full(2 * len(b), -1.0), np.r_[z[b], z[b]]]])
 
@@ -197,4 +202,4 @@ def fine(wide=7.0, tall=14.0):
 
 if __name__ == '__main__' and sys.argv[1:2] == ['看']:
     from PIL import Image
-    i = int(sys.argv[2]); a, b = (Sheet(p.wide(i), p.SILL, float(p.top(i + .5)), .03) for _ in range(2)); A_, B_, hole = bay(i); [s.bar(P, r, m) for s, L in zip((a, b), (A_, B_)) for P, r, m in L]; b.cells(*hole[:3], tall=1.62, ok=hole[3]); img = np.where(a.D.T[::-1] < 0, 235, np.where(b.D.T[::-1] < 0, 150, 40)).astype(np.uint8); Image.fromarray(img).save(sys.argv[3]); print(img.shape)
+    i = int(sys.argv[2]); a, b = (Sheet(p.wide(i), p.SILL, float(p.top(i + .5)), .03) for _ in range(2)); A_, B_, hole = bay(i); [s.bar(P, r, m) for s, L in zip((a, b), (A_, B_)) for P, r, m in L]; img = np.where(a.D.T[::-1] < 0, 235, np.where(b.D.T[::-1] < 0, 150, 40)).astype(np.uint8); Image.fromarray(img).save(sys.argv[3]); print(img.shape)
