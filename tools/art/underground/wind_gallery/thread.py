@@ -8,7 +8,7 @@ A = p.A
 POST = A(5.95, 25.35, p.DECK_Z); KNOT = A(5.95, 25.10, p.DECK_Z + .95)          # 弦桩立在小露台左前角外头，不挡路；靠下的几根线在 KNOT 打了个结
 
 
-def line(a, b, r, n=1, sag=0.0, m=4, r1=None): t = np.linspace(0, 1, n + 1) if n > 1 or np.linalg.norm(A(*b) - A(*a)) < 5 else A(0, .06, .35, .65, .94, 1); n = len(t) - 1; P = A(*a) + (A(*b) - A(*a)) * t[:, None]; P[:, 2] -= sag * 4 * t * (1 - t); return rod(P, np.linspace(r, r if r1 is None else r1, n + 1), m)          # sag：当中垂下去多少米。长的在两头各加一圈点：线头埋在石头里是黑的，别把整根带黑
+def line(a, b, r, n=1, sag=0.0, m=4, r1=None): t = n if isinstance(n, np.ndarray) else np.linspace(0, 1, n + 1) if n > 1 or np.linalg.norm(A(*b) - A(*a)) < 5 else A(0, .06, .35, .65, .94, 1); n = len(t) - 1; P = A(*a) + (A(*b) - A(*a)) * t[:, None]; P[:, 2] -= sag * 4 * t * (1 - t); return rod(P, np.linspace(r, r if r1 is None else r1, n + 1), m)          # sag：当中垂下去多少米。长的在两头各加一圈点：线头埋在石头里是黑的，别把整根带黑
 def out(s, z): return p.facing(float(s), float(z))[0]
 def peg(o, d, s=1.0):
     """一颗线桩：一小截带箍的钉子。"""
@@ -50,7 +50,7 @@ def cone():
     g = M()
     for i in range(walk.STAYS):
         a = TAU * (i + .5) / walk.STAYS
-        if not (walk.GAP[0] - .02 < a < walk.GAP[1] + .02 or abs(a - math.pi) < .13): g.put(line(*stay(i), (.052 if i % 6 == 0 else .036)))
+        if not (walk.GAP[0] - .02 < a < walk.GAP[1] + .02 or abs(a - math.pi) < .13): g.put(line(*stay(i), (.052 if i % 6 == 0 else .036), np.r_[0, .05, .35, .60, .74, np.linspace(.80, 1, 11)]))          # 靠台沿那头点密一点：人在圆台上走，镜头就从线当中穿过去
     return g
 
 

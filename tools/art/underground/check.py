@@ -12,7 +12,7 @@ from PIL import Image
 from scipy import ndimage as nd
 
 HERE = os.path.dirname(os.path.abspath(__file__)); GODOT = os.path.join(HERE, '..', 'godot', 'underground')
-ROOMS = {'空壳静海': ('SEA_WORK', 'shell_sea'), '蜡根石阶': ('ROOT_WORK', 'root_stair'), '针尖栈道': ('RING_WORK', 'needle_ring'), '蜡根桥': ('BRIDGE_WORK', 'root_bridge'), '针尖黑湖': ('LAKE_WORK', 'needle_lake')}
+ROOMS = {'空壳静海': ('SEA_WORK', 'shell_sea'), '蜡根石阶': ('ROOT_WORK', 'root_stair'), '针尖栈道': ('RING_WORK', 'needle_ring'), '蜡根桥': ('BRIDGE_WORK', 'root_bridge'), '针尖黑湖': ('LAKE_WORK', 'needle_lake'), '云上风廊': ('WIND_WORK', 'wind_gallery')}
 STONE = '崖岸滩石洞门塔街阶地柱壁深'          # 名字以这些字开头的是石头
 
 

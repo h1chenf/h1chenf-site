@@ -40,7 +40,8 @@ def sky():
     a, w = clouds(); a = lin(a[..., ::-1].astype(np.float32) / 255).astype(np.float32); w[[0, -1]] = 0; w[:, [0, -1]] = 0; edge = np.minimum.reduce(np.meshgrid(np.minimum(np.arange(p.W), p.W - 1 - np.arange(p.W)), np.minimum(np.arange(p.H), p.H - 1 - np.arange(p.H)))); w = w * ss(0, 46, edge); e = np.radians(el[:n])[:, None]; D = np.stack([np.sin(az)[None] * np.cos(e), np.cos(az)[None] * np.cos(e), np.broadcast_to(np.sin(e), (n, W))], -1); z = D @ p.FWD; ok = z > .2; u = np.where(ok, p.W / 2 + p.F * D[..., 0] / np.maximum(z, .2), -9).astype(np.float32); v = np.where(ok, p.H / 2 - p.F * (D @ p.UP3) / np.maximum(z, .2), -9).astype(np.float32); G = cv2.remap(a, u, v, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE); M = cv2.remap(w.astype(np.float32), u, v, cv2.INTER_LINEAR, borderValue=0) * ok
     roll = lambda x: np.roll(x, W // 2, 1); G, M, T = roll(G), roll(M.astype(np.float32)), roll(S); q = 8; sm = lambda x: cv2.resize(x, (W // q, n // q), interpolation=cv2.INTER_AREA); d, k_ = sm((G - T) * M[..., None]), sm(M); O = np.zeros_like(d)          # 两边差多少：从远处的大概慢慢换成近处的准数
     for s in (60, 30, 14, 6, 2.5): num, den = cv2.GaussianBlur(d, (0, 0), s), cv2.GaussianBlur(k_, (0, 0), s); O = O + (num / np.maximum(den, 1e-4)[..., None] - O) * np.clip(den * (1.6 if s > 30 else 4), 0, 1)[..., None]
-    T = T + cv2.resize(O, (W, n), interpolation=cv2.INTER_CUBIC); return roll(np.clip(T * (1 - M[..., None]) + G * M[..., None], 0, 1))
+    T = np.clip(T + cv2.resize(O, (W, n), interpolation=cv2.INTER_CUBIC), 0, 1); b = srgb(T @ np.array([.2126, .7152, .0722], np.float32)); q = b * .93; T = T * (lin(np.where(q > .80, .80 + (q - .80) * .60, q)) / np.maximum(lin(b), 1e-6))[..., None]          # 他图外头的云收着点亮，不许过 8.8 格：留给刀光
+    return roll(np.clip(T * (1 - M[..., None]) + G * M[..., None], 0, 1))
 def around(S, w=512, inner=False):
     """反光用的四周一圈：天糊小，左手边换成塔墙的灰（不然背着天的面也映出一片亮云）；inner：左手边是塔里头那团蓝灰的雾，打光用。存的是除以 2 再开方。"""
     import cv2

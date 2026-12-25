@@ -14,7 +14,7 @@ def smooth(V, F, UV=None, angle=40):
 def mesh(m, angle=40): V, F, _ = m.tris(); return smooth(V, F, None, angle)
 def threads(m):
     """线：棱不拆开，朝向从中线往外；纹的横坐标记这根线多粗。"""
-    V, F, K = m.tris(); N = k.normals(V, F); return V, F, N, np.c_[K, 0 * K]
+    V, F, K = m.tris(); N = k.normals(V, F); _, i = np.unique(V.round(5), axis=0, return_inverse=True); i = i.ravel(); N = unit(np.stack([np.bincount(i, N[:, j]) for j in range(3)], 1))[i]; return V, F, N, np.c_[K, 0 * K]          # 一圈首尾那两列点叠在一处，朝向也得一样，不然着色器收细的时候合不拢
 def veil(i, nx=6, dz=2.2):
     """最里头那片细花格贴的底：灯罩面往里半米的一片格子，两面都看得见。纹按 7×14 米一铺。"""
     Z = float(p.top(i + .5)); z = np.linspace(p.SILL - .4, Z, int((Z - p.SILL) / dz) + 1); u = np.linspace(0, 1, nx + 1); s, h = np.meshgrid(i + u, z, indexing='ij'); m = k.grid(p.wall(s, h, -.62)); V, F, _ = m.tris(); n, _, _ = p.facing(s.ravel(), h.ravel()); W = np.r_[0, np.cumsum([p.wide(j) for j in range(p.NR - 1)])]; x = (W[i] + u * p.wide(i))[:, None] + 0 * h; f = np.cross(V[F[0, 1]] - V[F[0, 0]], V[F[0, 2]] - V[F[0, 0]]); return V, F if f @ n[F[0, 0]] > 0 else F[:, ::-1], n, np.c_[x.ravel() / 7, -h.ravel() / 14]

@@ -1,4 +1,4 @@
-// 绷着的银线：离得再远也不比一个像素细，不然断成一截一截的虚线。UV.x 是线有多粗（半径，米）。
+// 绷着的银线：离得再远也不比一个像素细，不然断成一截一截的虚线；离得再近也不粗成柱子。UV.x 是线有多粗（半径，米）。
 shader_type spatial;
 render_mode unshaded, cull_back, shadows_disabled, ambient_light_disabled, fog_disabled;
 #include "common.gdshaderinc"
@@ -7,6 +7,7 @@ uniform vec3 body = vec3(0.90, 0.90, 0.94);
 uniform vec3 edge_col = vec3(0.42, 0.42, 0.50); // 背着光的那一侧
 uniform float range = 3.0;
 uniform float thin = 0.75; // 最少半个线宽占几个像素
+uniform float fat = 2.6; // 最多半个线宽占几个像素（按 1080 高算）：贴着镜头过去的线不变成一根白柱子
 varying vec3 world;
 varying vec3 facing;
 varying vec4 lit;
@@ -16,10 +17,11 @@ void vertex() {
 	world = VERTEX;
 	facing = NORMAL;
 	lit = vec4(COLOR.rgb * COLOR.rgb * range, COLOR.a);
-	float px = length(VERTEX - CAMERA_POSITION_WORLD) * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
+	float away = length(VERTEX - CAMERA_POSITION_WORLD);
+	float px = away * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
 	float need = max(px * thin, 0.0001);
 	faint = clamp(UV.x / need, 0.35, 1.0); // 本来比这细的，淡一点
-	VERTEX += NORMAL * max(need - UV.x, 0.0);
+	VERTEX += NORMAL * (clamp(UV.x, need, max(need, px * fat * VIEWPORT_SIZE.y / 1080.0)) * smoothstep(0.8, 2.6, away) - UV.x); // 擦着镜头过去的收成没有，不挡人
 }
 
 void fragment() {
