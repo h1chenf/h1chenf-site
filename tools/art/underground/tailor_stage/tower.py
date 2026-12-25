@@ -59,18 +59,18 @@ def leafs(g, iron, silver):
     """一扇铁花门（左边那扇，合页在 0，往右 .70 米）：框、竖条、尖顶的格、底下的斜格、上头的卷草、把手。都是薄的，正面朝外。"""
     w, t = DW, .035; O = arch(w, DS, DT, DX, 25); half = O[:25] - [DX - DW, 0]; I = half; bar = lambda P, r, m=6, o=0.0: iron.put(rod(path(P, o), r, m)); sq = lambda a, b, z0, z1: iron.put(slab(a, b, z0, z1, -.022, .022, .006))
     sq(.012, .062, .03, DS); sq(w - .052, w - .006, .03, DT - .06); sq(.03, w - .03, .03, .115); sq(.03, w - .03, DS - .035, DS + .030); sq(.05, w - .05, .905, .935); bar(I + [.030, -.02], .026)
-    X = np.linspace(.062, w - .052, 7)[1:-1]
-    for x in X: bar([(x, .1), (x, DS - .32)], .0105, 5)
+    X = np.linspace(.062, w - .052, 6)[1:-1]
+    for x in X: bar([(x, .1), (x, DS - .32)], .0125, 5)
     d = X[1] - X[0]
     for i, x in enumerate(np.r_[.062, X]):          # 竖条顶上：交叉的小尖拱
         for q in (1, -1): c = lace.arc(x if q > 0 else x + d, DS - .34, x + d * (1.5 if q > 0 else -.5), DS - .045, 66, 9); c = c[(c[:, 0] > .055) & (c[:, 0] < w - .045)]; len(c) > 2 and bar(c, .0095, 5)
     for q in range(-7, 9):          # 底下：斜着的格，当中一片尖叶
-        for sgn in (1, -1): x = np.linspace(.062, w - .052, 9); z = .12 + sgn * (x - w / 2) * 1.5 + q * .155; ok = (z > .115) & (z < .62 + .26 * (1 - np.abs(x - w / 2) / (w / 2)) ** 1.3); len(x[ok]) > 1 and bar(np.c_[x, z][ok], .0082, 4)
+        for sgn in (1, -1): x = np.linspace(.062, w - .052, 9); z = .12 + sgn * (x - w / 2) * 1.5 + q * .215; ok = (z > .115) & (z < .62 + .26 * (1 - np.abs(x - w / 2) / (w / 2)) ** 1.3); len(x[ok]) > 1 and bar(np.c_[x, z][ok], .0082, 4)
     e = np.linspace(.062, w - .052, 13); bar(np.c_[e, .62 + .26 * (1 - np.abs(e - w / 2) / (w / 2)) ** 1.3], .013, 5); [bar(lace.drop((w / 2, .13), (w / 2, h), a, 0, 14), r, 5) for h, a, r in ((.80, .085, .013), (.62, .050, .010))]
     # 横档上头：从当中长上去的卷草
     for P, r in ((lace.sway(w - .05, DS + .04, .30, DS + .56, 12), .013), (curl(.235, DS + .25, .125, 1.4, 1.2, 1), .012), (np.vstack([[(.10, DS + .05)], curl(.40, DS + .20, .10, 1.2, 3.4, -1)]), .011), (lace.sway(w - .05, DS + .28, .46, DS + .70, 10), .011), (lace.sway(.10, DS + .05, .33, DS + .46, 10), .011), (lace.arc(w - .06, DS + .42, .50, DS + .74, 60, 8), .010), (curl(.555, DS + .50, .070, 1.2, 4.2, 1), .009)):
         c = np.asarray(P); lim = np.interp(c[:, 0], half[:, 0], half[:, 1]) - .03; c = c[(c[:, 1] < lim) & (c[:, 0] > .05)]; len(c) > 2 and bar(c, r, 5)
-    silver.put(slab(w - .105, w - .060, .70, 1.08, .020, .034, .006)); silver.put(rod(path([(w - .083, .76), (w - .083, .80), (w - .083, .98), (w - .083, 1.02)], A(.03, .085, .085, .03)), .013, 6)); [silver.put(lathe([(.002, 0), (.022, .012), (.018, .03), (.002, .038)], 8), lambda V, z=z: np.stack([w - .083 + V[..., 0], -.034 - V[..., 2], z + V[..., 1]], -1)) for z in (.73, 1.05)]
+    silver.put(slab(w - .094, w - .068, .72, 1.03, .020, .030, .005)); silver.put(rod(path([(w - .081, .76), (w - .081, .80), (w - .083, .90), (w - .080, .97), (w - .081, 1.00)], A(.03, .055, .062, .055, .03)), .0085, 6)); [silver.put(lathe([(.002, 0), (.016, .008), (.013, .022), (.002, .028)], 8), lambda V, z=z: np.stack([w - .081 + V[..., 0], -.028 - V[..., 2], z + V[..., 1]], -1)) for z in (.735, 1.01)]
     return g
 
 
