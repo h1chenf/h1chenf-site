@@ -13,6 +13,9 @@ extends Node2D
 ## 12 fps 跳帧，每段的伤害时段、事件（金芒、滴墨、炸墨…）也在里面。
 ## 原点 = 鹤两脚中间、地面上。像素世界 34.29px = 1 米；动作图里的 x 是“朝左”画的（负 = 鹤前面）。
 ## 挨打分四块（头、颈、腿、身子），各是一个进 enemy 组的小节点（Part），主角的刀一挥只算砍中最先碰到的那一块。
+## 12-25 脑子：在地上挑哪一招、打完歇多久、他到背后去了多久回头，交给所有 BOSS 共用的那个脑子（mind/mind.gd），
+##   鹤只填表（oil/crane_table.gd）。这个文件是鹤的身子：照脑子挑的去做，再把看见的报给它（他架住了、影穿了、跳了、被啄中了）。
+##   上檐、跪折、腿上挨够三刀就连踢、他钻到喙底下就跨过去，是鹤自己的机关，还在这里，脑子不管。
 
 signal risen
 signal defeated
@@ -24,6 +27,9 @@ const ANIM_PATH: String = "res://oil/art/crane/crane_anim.json"
 const Feel = preload("res://feel/feel.gd")       # 12-22 新手感
 const Body: GDScript = preload("res://feel/body.gd")
 const ArtCache: GDScript = preload("res://art_cache.gd")
+const Mind: GDScript = preload("res://mind/mind.gd")
+const Table: GDScript = preload("res://oil/crane_table.gd")
+const GROUND_MOVES: PackedStringArray = ["dianmo", "tuobi", "hebu"]     # 在地上出的三招
 const PARTS: Array[String] = ["head", "neck", "leg", "body"]     # 一刀同时碰到几块时，先算前面的
 const EAVE_TIP_X: float = -0.84              # 倒挂时喙尖在鹤脚下往前多远（米，动作图朝左，poses.EAVE_TIP）
 const DROP_FALL: float = 0.72                # 悬针滴墨从檐口甩下到落地的秒数（第 1 帧甩出，约 0.81 秒落地；竖针约 1.10 秒到地）
@@ -72,12 +78,15 @@ var fxq: Array = []                          # 特效事件 {n, x, z, d}（油�
 var stats: Dictionary = {"parried": 0, "stuck": 0, "kneel": 0, "hebu": 0, "xuanzhen": 0, "strikes": 0, "hits": 0, "executed": 0}
 var last_hit: Dictionary = {}                # 最近挨的一刀 {part, dmg, mult}（自检看跪着砍头是不是翻倍）
 
+var mind: RefCounted = null                  # 12-25 脑子（mind/mind.gd）
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var _act: int = 0                            # 脑子手里是第几半场的表
+var _turn_due: bool = false                  # 脑子叫回头了，身子还没缓过来：缓过来就转
+var _his_hp: int = 0                         # 上一格主角还有几滴血（掉了 = 啄中了）
 var _parts: Dictionary = {}
 var _serial: int = 0
 var _ev_i: int = 0
-var _wait_t: float = 0.0                     # idle 里还要等多久再出招
-var _behind_t: float = 0.0
+var _wait_t: float = 0.0                     # idle 里身子还要缓多久（缓完了什么时候出手，脑子定）
 var _close_t: float = 0.0
 var _flinch_cd: float = 0.0
 var _leg_hits: Array[float] = []             # 最近几刀砍腿的时间
@@ -95,8 +104,6 @@ var _aim_dx: float = 0.0                     # 这一啄要在缩进檐影时挪
 var _fx_serial: int = 0
 var _state_t: float = 0.0                    # 这个状态（不是这段动作）待了多久：倒挂挣扎、跪着用
 var _stagger_immune: float = 0.0
-var _last_pick: String = ""
-var _repeat: int = 0
 var _walk_goal: int = 0                      # 还要走几步（一步 = walk 一个循环）
 var body: RefCounted = Body.new(Feel.tier_of("crane"))     # 12-22 挨打的身体：精英，轻刀只颤，重刀在它待机时才僵一下
 
@@ -151,6 +158,10 @@ func _ready() -> void:
 		n.name = "挨打_" + p
 		add_child(n)
 		_parts[p] = n
+	mind = Mind.new(self, _rng)
+	assert(Mind.check(self).is_empty(), "鹤的身子上缺脑子要的：%s" % ", ".join(Mind.check(self)))
+	_act = phase
+	mind.phase(Table.ACTS[phase - 1])
 	_play("idle", "wait")
 
 
@@ -204,12 +215,16 @@ func active_attacks() -> Array:
 func on_parried(_by: Node) -> void:
 	if state == "dianmo":
 		stats["parried"] += 1
+		mind.saw("parry", str(_serial))          # 向脑子报：他架住了这一下
+		mind.foil("N")                           # 脑子记一笔“被架开了”（表里 give = 1：架开一次就露空子）
 		_commit_partial()
 		_play("dianmo_stuck", "dianmo_stuck")
 
 
 func on_perfect_dodged() -> void:
-	pass
+	mind.edge = maxf(mind.edge - 0.15, -1.0)
+	mind.got = "dodge"
+	mind.saw_dodge(str(_serial))                 # 向脑子报：他擦着刃影穿过去了（往背后穿还是闪开，脑子自己分）
 
 
 ## 现在鹤在油画这一屏的 x（米，0 = 游戏镜头正中）
@@ -387,11 +402,13 @@ func _physics_process(delta: float) -> void:
 		return
 	if state == "gone":
 		return
+	mind.tick(delta * 60.0)
 	_advance(delta)
 	if state == "strike" or state == "stuck":
 		# 缩进檐影那一段（0.1–1.0 秒）顺手挪到滴墨落点正上方：最多 0.45 米，身子在檐影里看不见
 		px = _aim_px0 + _aim_dx * smoothstep(0.1, 1.0, t)
 	_think(delta)
+	_look()
 	px = clampf(px, _m2px(arena_min_m - 0.1), _m2px(arena_max_m + 0.1))
 	position = Vector2(px, ground_y)
 
@@ -425,12 +442,21 @@ func _think(delta: float) -> void:
 				return
 			if not _player_ok():
 				return
+			if _act != phase:                    # 换半场了：脑子换那半场的表
+				_act = phase
+				mind.phase(Table.ACTS[phase - 1])
 			var f: float = _front()
-			_behind_t = _behind_t + delta if f < -0.3 else 0.0
 			_close_t = _close_t + delta if (f >= -0.3 and f < 1.1) else 0.0
 			_wait_t -= delta
-			if _wait_t <= 0.0:
-				_decide()
+			if _turn_due and ahead() >= 0.0:
+				_turn_due = false                # 他自己又绕回面前来了
+			if _wait_t <= 0.0 and _turn_due:
+				_turn_due = false
+				_play("turn", "turn")
+				return
+			if _wait_t <= 0.0 and mind.calm <= 0.0 and _own_move():
+				return
+			mind.step(delta * 60.0)              # 别的全交给脑子：它会叫 strike() / pace() / turn_round()
 		"walk":
 			if _pend_kneel:
 				_commit_partial()
@@ -450,6 +476,8 @@ func _wake() -> void:
 	risen.emit()
 	_play("idle", "idle")
 	_wait_t = 0.6
+	mind.fresh(0.0)
+	_his_hp = int(player.hp) if player != null else 0
 
 
 ## 跪折 / 鹤步折返：能打断的时候马上来。
@@ -466,22 +494,26 @@ func _try_pending() -> bool:
 			_pend_hebu = true          # 先回身再踢
 			_play("turn", "turn")
 			return true
-		_start_attack("hebu")
+		mind.note("hebu")
+		strike("hebu")
 		return true
 	return false
 
 
-func _decide() -> void:
-	if _behind_t > 0.3:
-		_play("turn", "turn")
-		return
+## 鹤自己的机关这会儿有没有要做的：半血以后该上檐了；他钻到喙底下、两腿之间赖着不走。
+## 有的话脑子先别出手（settled() 说“还不能”），等歇够了这边先来。
+func _own_due() -> bool:
+	return (_xz_ready and phase == 2) or _close_t > 0.6
+
+
+## 鹤自己的机关，比脑子挑的招先来（歇够了才做）。做了返回 true。
+func _own_move() -> bool:
 	if _xz_ready and phase == 2:
 		_xz_ready = false
 		_strikes = 0
 		stats["xuanzhen"] += 1
 		_play("xuanzhen_up", "up")
-		return
-	var f: float = _front()
+		return true
 	if _close_t > 0.6:
 		# 主角钻到鹤喙底下、两腿之间：跨过去两步再回身；跨不过去（到头了）就踢
 		_close_t = 0.0
@@ -489,31 +521,10 @@ func _decide() -> void:
 			_walk_goal = 2
 			_play("walk", "walk")
 		else:
-			_start_attack("hebu")
-		return
-	var pick: String = ""
-	# 距离按判定框量的：连踢够到 1.3–1.8 米，点墨整根喙在 2.3–3.3 米，拖笔从 1.3 米一直扫到 4.4 米
-	if f >= 1.1 and f <= 2.1:
-		pick = "hebu" if _rng.randf() < 0.45 else ("tuobi" if _can_slide() else "")
-	elif f > 2.1 and f <= 3.3:
-		pick = "dianmo" if (_rng.randf() < 0.6 or not _can_slide()) else "tuobi"
-	elif f > 3.3 and f <= 4.0 and _can_slide() and _rng.randf() < 0.35:
-		pick = "tuobi"
-	if pick != "" and pick == _last_pick and _repeat >= 1:
-		pick = "dianmo" if pick != "dianmo" and f > 2.1 else ("tuobi" if pick != "tuobi" and _can_slide() else pick)
-	if pick != "":
-		_start_attack(pick)
-		return
-	if f > 3.3 and _can_walk():
-		_walk_goal = 1
-		_play("walk", "walk")
-		return
-	_wait_t = 0.3
-
-
-func _can_slide() -> bool:
-	var after: float = px + 1.48 * float(facing) * PX_PER_M
-	return after >= _m2px(arena_min_m) and after <= _m2px(arena_max_m)
+			mind.note("hebu")
+			strike("hebu")
+		return true
+	return false
 
 
 func _can_walk() -> bool:
@@ -522,17 +533,25 @@ func _can_walk() -> bool:
 
 
 func _start_attack(name: String) -> void:
-	_repeat = _repeat + 1 if name == _last_pick else 0
-	_last_pick = name
 	if name == "hebu":
 		stats["hebu"] += 1
 		_leg_hits.clear()
 	_play(name, name)
 
 
+## 回到待机，身子自己说“过 wait 秒就能动”：脑子本来想多歇的也不许超过它。
 func _idle(wait: float) -> void:
 	_play("idle_shaky" if stagger >= shaky_at else "idle", "idle")
 	_wait_t = wait
+	mind.calm = minf(mind.calm, wait * 60.0)
+
+
+## 一招打完了（或者从卡住、跪折、倒挂里缓过来了），回到待机重新开始。wait < 0：歇多久照表里的 calm，脑子定
+## （占上风歇得短，被压着歇得长）；否则歇这么多格。
+func _rest(wait: float = -1.0) -> void:
+	mind.fresh(wait)
+	_play("idle_shaky" if stagger >= shaky_at else "idle", "idle")
+	_wait_t = 0.0
 
 
 func _on_loop() -> void:
@@ -552,20 +571,24 @@ func _on_end() -> void:
 	match state:
 		"turn":
 			facing = -facing
-			_behind_t = 0.0
 			_idle(0.15)
 		"hit":
 			_idle(0.2)
 		"dianmo", "tuobi", "hebu":
-			_idle(_rng.randf_range(0.45, 0.85))
+			var m: String = mind.link("N") if _player_ok() else ""      # 问脑子接不接下一招（鹤现在的表里没有能接的）
+			if m != "":
+				mind.note(m)
+				strike(m)
+			else:
+				_rest()
 		"dianmo_stuck":
-			_idle(0.35)
+			_rest(21.0)
 		"kneel":
 			_play("kneel_hold", "kneel_hold")
 		"getup":
 			stagger = 0.0
 			_stagger_immune = 6.0
-			_idle(0.4)
+			_rest(24.0)
 		"up":
 			_play("hang", "hang")
 		"hang_fwd", "hang_back":
@@ -578,7 +601,7 @@ func _on_end() -> void:
 			_play("struggle", "struggle")
 		"free":
 			_xz_cd = xuanzhen_cd
-			_idle(0.5)
+			_rest(30.0)
 		"death":
 			state = "melt"
 		_:
@@ -605,6 +628,97 @@ func _aim_strike() -> void:
 		_play("stuck", "stuck")
 	else:
 		_play("strike", "strike")
+
+
+# ---------------- 脑子要的：照它挑的去做（mind/说明.md） ----------------
+
+## 主角在面前多远（米，负 = 在背后）。鹤身子长：他站在两脚中间往后 0.3 米以内，还算在喙底下，不算背后。
+func ahead() -> float:
+	var f: float = _front()
+	return maxf(f, 0.0) if f > -0.3 else f
+
+
+## 往前（1）或往后（-1）还有多少空地（米）。
+func room(s: int) -> float:
+	return absf((_m2px(arena_max_m) if facing * s > 0 else _m2px(arena_min_m)) - px) / PX_PER_M
+
+
+## 出一招（脑子挑的；鹤自己的连踢也走这里，好让裁判记一笔）。鹤的动作是烘好的，起手拉不长，照原样出。
+func strike(m: String) -> void:
+	_start_attack(m)
+	mind.got = "miss"
+	mind.sent(m, tell(m).x)
+
+
+## 踱步。鹤歇着的时候不踱；歇够了、他又在够不着的地方，才往前走一步。走不了、不用走，就原地再等 0.3 秒。
+func pace(m: String, _k: float) -> void:
+	if _wait_t > 0.0 or mind.calm > 0.0:
+		return
+	if m == str(mind.T["walk"]) and ahead() > float(mind.T["band"][1]) and _can_walk():
+		_walk_goal = 1
+		_play("walk", "walk")
+	else:
+		_wait_t = 0.3
+
+
+func gait() -> String:
+	return "walk" if state == "walk" else "idle"
+
+
+## 现在能不能起手。鹤自己的机关要先来的时候（上檐、跨过去）不能。
+func settled() -> bool:
+	return state == "idle" and _wait_t <= 0.0 and not _own_due()
+
+
+## 不出手，只转过来。身子还没缓过来就先记着，缓过来再转。
+func turn_round(_m: String) -> void:
+	_turn_due = true
+
+
+func fair(_m: String) -> bool:
+	return true
+
+
+## 这一招是哪种：gold 架得住（点墨）/ red 架不住（拖笔、连踢）/ none 不伤人。
+func kind_of(m: String) -> String:
+	var hits: Array = (D["clips"].get(m, {}) as Dictionary).get("hits", [])
+	if hits.is_empty():
+		return "none"
+	return "red" if bool(hits[0]["heavy"]) else "gold"
+
+
+## 这一招从起手到头一下碰到人要几格（最快, 最慢）。鹤的起手拉不长，两个数一样。
+func tell(m: String) -> Vector2:
+	var hits: Array = (D["clips"].get(m, {}) as Dictionary).get("hits", [])
+	var c: float = float(hits[0]["t0"]) * 60.0 if not hits.is_empty() else 0.0
+	return Vector2(c, c)
+
+
+## 看着他，向脑子报：啄中了；这一下快到、正到的时候他影穿了；刃从他脚底下过去的时候他在空中。
+func _look() -> void:
+	if not _player_ok():
+		return
+	var hp_now: int = int(player.hp)
+	var mine: bool = GROUND_MOVES.has(state)
+	if hp_now < _his_hp and mine:
+		mind.hit_him()
+	_his_hp = hp_now
+	if not mine:
+		return
+	var near: bool = false
+	for h: Dictionary in _clip().get("hits", []):
+		near = near or (t >= float(h["t0"]) - 0.2 and t <= float(h["t1"]))
+	if not near or absf(_front()) > 4.8:
+		return
+	if mind.eyes.dodging():
+		mind.got = "dodge"
+		mind.saw_dodge(str(_serial))
+		return
+	if mind.eyes.in_air(ground_y):
+		for a: Dictionary in active_attacks():
+			var r: Rect2 = a["rect"]
+			if player.position.x >= r.position.x - 8.0 and player.position.x <= r.end.x + 8.0:
+				mind.saw("jump", str(_serial))
 
 
 # ---------------- 挨打 ----------------
@@ -680,6 +794,7 @@ func _hit_part(part: String, dmg: float, dir: int, crit: bool) -> void:
 			return
 		mult = kneel_mult
 	hp -= dmg * mult
+	mind.edge = maxf(mind.edge - 0.08, -1.0)     # 脑子：挨了一刀，势往下掉一点
 	last_hit = {"part": part, "dmg": dmg, "mult": mult}
 	flash = 0.055 if Feel.on else 0.09
 	wobble = 0.0 if Feel.on else 1.0         # 12-22 新手感的颤在 body.jolt 里

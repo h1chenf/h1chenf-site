@@ -38,6 +38,13 @@ godot --headless --path game -- --savetest      # 存档、油灯、碎了复生
 godot --headless --path game res://billiards/test/test.tscn
 ```
 
+BOSS、精英怎么挑招，共用 `game/mind/` 里的一个脑子，每个 BOSS 只写自己的身子、填一张表，接法见 `game/mind/说明.md`。改了脑子或者哪张表以后跑：
+
+```bash
+godot --headless --path game --fixed-fps 60 res://mind/mind_test.tscn     # 脑子的自检，拿没有美术的样板 BOSS 打，要“全部通过”
+godot --headless --path game --fixed-fps 60 res://oil/crane_bot.tscn      # 四种假人打濡墨鹤，只印数：挨几刀、它各招出几回、多久回头
+```
+
 `game/` 和用户电脑上的 `game\烛城开场灰盒_落壁影` 是同一份。改了哪一边，另一边也要跟上。
 
 ## 改设定，更新网页

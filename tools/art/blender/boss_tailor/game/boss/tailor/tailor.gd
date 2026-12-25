@@ -1,7 +1,7 @@
 extends Node2D
 ## 裁缝（BOSS 3，银发版）怎么打架：脚下走位、出招、伤害框、挡刀、被架开、失衡、投技、封能力、转阶段、落败。
-## 什么时候出手、下一刀接什么在 tailor_mind.gd；她长什么样归 tailor_view.gd 照这里的“哪段动作、第几格、朝向、位置”去画，
-## 画风换了这里一个字不用动。
+## 什么时候出手、下一刀接什么归脑子（tailor_mind.gd，用的是所有 BOSS 共用的 game/mind/mind.gd）；这里是她的身子，照脑子挑的去做。
+## 她长什么样归 tailor_view.gd 照这里的“哪段动作、第几格、朝向、位置”去画，画风换了这里一个字不用动。
 ##
 ## 打法（制作人 12-22：“行动逻辑和动作都太呆了，参考影之刃零的行动逻辑和战斗逻辑”）：
 ##   一招接一招：每招走到“能接”的那一格（flow 的 link）就看上一刀的结果接下一招，不先回去站好；
@@ -12,7 +12,8 @@ extends Node2D
 ##   台词一句没有；普攻打不断、推不动、打不飞她，只会颤；她的伤害出在刃碰到人的那一格，不停下来摆姿势。
 ##   金芒架得住，红光架不住、要闪；每一招都躲得开，0 死也打得赢：
 ##     一口气抡出来的几刀算一组，架住头一刀，后面几刀只磕火星；闪过头一刀，后面几刀也不追；
-##     下一组碰到人之前，主角的架刀和影穿一定都已经能再用了（不够就把起手拉长）。
+##     下一组碰到人之前，主角至少还有一条看得清的活路（不够就把起手拉长；拉不到的招脑子不挑）。留几条路、
+##     要让人看清多少格，归 game/mind/referee.gd 算；老表（不写 dial 的幕）照旧是“架刀和影穿都已经能再用了”。
 ##   挨刀、被架住、失衡用全游戏共用的 feel/body.gd（级别 BOSS），她自己不另写一套。
 ## 拍子：主题曲一拍分三份（13.3 格），差得不多的时候，头一刀落在“份”上。
 ## 整场四幕：血剩四分之三、一半、四分之一，她剪掉身上一根线，进下一幕，打法换一张表。剪线、见面礼、裙子、白幕、灯这些
@@ -95,6 +96,7 @@ var _sore: Array[float] = []                 # 最近几刀真挨上的时刻
 var _clock: float = 0.0
 var _seal_t: float = 0.0
 var _seal_hits: int = 0
+var _fake: float = -1.0                      # 这一下是假动作：走到第几格收回去换真的
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
@@ -210,6 +212,7 @@ func on_parried(by: Node) -> void:
 	if h.is_empty():
 		return
 	_done[h["id"]] = true
+	mind.saw("parry", "%d-%s" % [_serial, h["id"]])
 	if body.parried(by, 1 if px >= (by as Node2D).position.x else -1) == Body.BREAK:
 		_collapse()
 		return
@@ -248,6 +251,7 @@ func on_perfect_dodged() -> void:
 	for h: Dictionary in clip["hits"]:
 		if tf >= float(h["win"][0]) - 6.0 and tf < float(h["win"][1]):
 			_done[h["id"]] = true
+			mind.saw_dodge("%d-%s" % [_serial, h["id"]])
 
 
 ## 投技抓着人了（player.gd 碰到 grab 的框时调）。
@@ -327,6 +331,14 @@ func _walk(rate: float) -> void:
 		_on_tick(t)
 		if _serial != id:
 			return
+	if _fake >= 0.0 and state == "act" and tf >= _fake:      # 假动作抬到这儿：收回去，换真的
+		var real: String = mind.cut() if player != null and not passive else ""
+		if real != "":
+			mind.note(real)
+			strike(real, false, 7.0)
+		else:
+			_end()
+		return
 	if state != "turn" and clip.has("flow") and not _linked and tf >= float(clip["flow"]["link"]):
 		_linked = true
 		if _link():
@@ -433,14 +445,18 @@ func _look(rate: float) -> void:
 		mind.hit_him()
 	_his_hp = player.hp
 	if state == "act":
+		if not _live().is_empty() and mind.eyes.in_air(ground_y):      # 刃过来的时候他在空中：记他一回“跳”
+			mind.saw("jump", "%d-%s" % [_serial, _live()["id"]])
 		if player._dodge_t >= 0.0:               # 他从刃底下闪过去了：这一组后面的刀不再算他的
 			for a: Dictionary in active_attacks():
 				if (a["rect"] as Rect2).grow(4.0).intersects(player.hurt_rect()):
 					_done[str(a["id"]).get_slice("-", 2)] = true
 					mind.got = "dodge"
+					mind.saw_dodge(str(a["id"]).trim_prefix("caifeng-"))
 					break
 		if clip.has("flow") and not bool(clip.get("flip", false)) and not _linked and not (clip["flow"]["c"] as Array).is_empty():
-			var m: String = mind.behind(rate, str(clip["flow"]["b"])) if tf >= float(clip["flow"]["c"][0]) + 4.0 and not _stuck() else ""
+			var soon: float = 0.0 if mind.expects("through") else 4.0      # 料到他要往背后穿：刃一到就留神，不等这一刀抡完
+			var m: String = mind.behind(rate, str(clip["flow"]["b"])) if tf >= float(clip["flow"]["c"][0]) + soon and not _stuck() and _fake < 0.0 else ""
 			if m != "":
 				mind.note(m)
 				strike(m)
@@ -544,6 +560,7 @@ func _go(m: String, st: String, blend: float, flip: bool = false, from: float = 
 	_gait_k = 1.0
 	_draw_k = 1.0
 	_draw_to = 0.0
+	_fake = -1.0
 	_x0 = px - float(facing) * _root(tf) * PX_PER_M
 	since = 0.0
 	cuts.append([flip, blend])
@@ -561,22 +578,35 @@ func strike(m: String, flip: bool = false, blend: float = 9.0) -> void:
 	_time_it()
 
 
-## 起手该拉多长：等到主角的架刀、影穿都能再用了，再凑到曲子的一份上。碰到人之前那几格不动。
+## 假动作（脑子叫）：抬起来像是要出 m，走到第 at 格收回去，换真的。起手照原速，不拉长，也不叫舞伴。
+func feint(m: String, at: float) -> void:
+	_go(m, "act", 9.0, _turned(), float(Data.J["clips"][m].get("skip", 0)))
+	mind.got = "miss"
+	_fake = at
+
+
+## 起手该拉多长：等到裁判说的那一格（主角的活路已经在手里了），再凑到曲子的一份上。碰到人之前那几格不动。
 func _time_it() -> void:
 	if (clip["hits"] as Array).is_empty() or passive:
 		return
+	var m: String = str(clip["name"])
+	var fast: float = float(fight["fast"][phase - 1])
 	var c: float = float(clip["hits"][0]["win"][0])
 	if clip.has("flow") and not (clip["flow"]["c"] as Array).is_empty():
 		c = float(clip["flow"]["c"][0])
 	var all: float = c - tf
 	var span: float = all - FAST
-	if span < 4.0:
-		return
 	var early: float = maxf(c - float(clip["hits"][0]["win"][0]), 0.0)      # 刃最早能比 c 早几格蹭到人
-	var need: float = (_his_ready() + 8.0) * float(fight["fast"][phase - 1]) + early
+	if span < 4.0:
+		mind.sent(m, (all - early) / fast)
+		return
+	var need: float = mind.wait_for(m) * fast + early
+	var see: float = mind.tell_for(m)
+	if see > 0.0:
+		need = maxf(need, see * fast + early)    # 冲着他习惯去的招：抬手到碰到人不少于这么多格
 	var t: float = maxf(all, need)
 	var hold: Array = clip.get("hold", [])       # 这一招可以憋一会儿再放
-	if not hold.is_empty() and _rng.randf() < 0.4:
+	if not hold.is_empty() and mind.holds():
 		t += _rng.randf_range(float(hold[0]), float(hold[1]))
 	var g: float = float(fight["beat"]) / 3.0
 	var late: float = fposmod(_beat + t, g)
@@ -586,16 +616,40 @@ func _time_it() -> void:
 		t -= late
 	_draw_k = clampf(span / maxf(t - FAST, 1.0), 0.35, 1.25)
 	_draw_to = c - FAST
+	mind.sent(m, _reach_in(all, early, _draw_k) / fast)
 
 
-## 他要再过几格才又能架、又能闪；刚挨过打的，等他缓过来。
-func _his_ready() -> float:
-	if player == null:
-		return 0.0
-	var t: float = maxf(maxf(player._parry_cd, player._dodge_cd), player._invuln)
-	if player._dodge_t >= 0.0:
-		t = maxf(t, player.dodge_time - player._dodge_t + player.dodge_cd)
-	return t * 60.0
+## 起手放慢 k 倍的话，头一刀要过多少格（动作的格）才蹭到人。all = 到 c 还有几格，early = 刃比 c 早几格。
+func _reach_in(all: float, early: float, k: float) -> float:
+	var span: float = all - FAST
+	if span < 4.0:
+		return all - early
+	return span / k + FAST - early if early <= FAST else (all - early) / k
+
+
+## 脑子要的：这一招从现在起手，头一刀最快、最慢要过几格（真的格数）才碰到人。
+func tell(m: String) -> Vector2:
+	var q: Dictionary = Data.J["clips"][m]
+	if (q["hits"] as Array).is_empty():
+		return Vector2.ZERO
+	var c: float = float(q["hits"][0]["win"][0])
+	if q.has("flow") and not (q["flow"]["c"] as Array).is_empty():
+		c = float(q["flow"]["c"][0])
+	var all: float = c - float(q.get("skip", 0))
+	var early: float = maxf(c - float(q["hits"][0]["win"][0]), 0.0)
+	var fast: float = float(fight["fast"][phase - 1])
+	return Vector2(_reach_in(all, early, 1.25), _reach_in(all, early, 0.35)) / fast
+
+
+## 脑子要的：这一招头一刀是哪种。gold 架得住 / red 架不住 / grab 投技 / none 不伤人。
+func kind_of(m: String) -> String:
+	var hits: Array = Data.J["clips"][m]["hits"]
+	return "none" if hits.is_empty() else str(hits[0]["kind"])
+
+
+## 脑子要的：这会儿脚下走的是哪一段。
+func gait() -> String:
+	return str(clip["name"])
 
 
 ## 踱步换个走法。脚没踩回架子上之前不换。
