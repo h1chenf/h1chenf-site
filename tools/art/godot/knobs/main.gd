@@ -142,11 +142,11 @@ func _say(area: Vector2i) -> void:
 	for k: String in Knobs.FAIL:
 		if Knobs.FAIL[k].has(knobs.get(k)):
 			rows.append("× " + Knobs.FAIL[k][knobs.get(k)])
-	rows.append("\n← → 走　Shift 慢走　空格 和上一组来回比　S 存下这一组　H 收起字　Esc 退出")
+	rows.append("\n← → 走　Shift 慢走　空格 和上一组来回比　S 存下这一组　H 收起字　F 全屏或小窗口　Esc 退出")
 	hud.text = "\n".join(rows)
 	var big := area.y / 1080.0
 	for l: Label in [hud, note]:
-		l.add_theme_font_size_override("font_size", int(24 * big))
+		l.add_theme_font_size_override("font_size", maxi(int(24 * big), 17))
 		l.add_theme_constant_override("outline_size", int(8 * big))
 	note.position.y = area.y - 70 * big
 
@@ -184,6 +184,9 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	var code := k.physical_keycode
 	if code == KEY_ESCAPE:
 		get_tree().quit()
+	elif code == KEY_F:
+		var w := get_window()
+		w.mode = Window.MODE_WINDOWED if w.mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
 	if busy:
 		return
 	var was := knobs.give()
