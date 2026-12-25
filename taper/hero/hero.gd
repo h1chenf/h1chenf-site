@@ -661,7 +661,8 @@ func _move_body(dir: int, push_x: float) -> void:
 			_coyote = Nums.COYOTE
 		else:
 			_coyote = 0 if _jumping else _coyote - 1
-			_vy = maxf(_vy - Nums.GRAVITY / TICK, -Nums.FALL_MAX)
+			if not on:                          # 离地那一格脚还算踩着，不往下拉，跳得才和旧版一样高
+				_vy = maxf(_vy - Nums.GRAVITY / TICK, -Nums.FALL_MAX)
 	velocity = Vector3(vx, _vy, 0.0)
 	move_and_slide()
 	position.z = 0.0

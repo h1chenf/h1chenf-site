@@ -28,6 +28,7 @@ func run(test: Node) -> void:
 		await _air(ver, n)
 		await _through(ver, n)
 		await _guard(ver, n)
+		await _leave_midair(n)
 	for id: String in was:
 		h.moves.use[id] = was[id]
 
@@ -180,3 +181,19 @@ func _guard(_ver: String, n: String) -> void:
 	await _wait_idle()
 	t.ok(_hits("chuanlin").size() == 1, n + "架住以后 J 是反击", h.hits_log)
 	await t.ticks(60)
+
+
+## 翻鹞翻到半空按影穿：从那么高的地方闪出去，不是一格掉到地上；半空里挨打的框跟着抬高。
+func _leave_midair(n: String) -> void:
+	await _stand(1.2)
+	await t.tap("fanyao")
+	for i: int in 120:
+		if h._lift > 0.8 and h.stop == 0:
+			break
+		await t.ticks(1)
+	var up: float = h._lift
+	t.ok(up > 0.8 and absf(h.hurt_rect().position.y - h.position.y - up) < 0.001, n + "翻鹞半空里挨打的框抬高了", up)
+	await t.tap("dodge")
+	t.ok(h.position.y > 0.6, n + "翻鹞半空影穿，从半空闪出去", h.position.y)
+	await t.ticks(60)
+	t.ok(h.is_on_floor(), n + "闪完落回地上")

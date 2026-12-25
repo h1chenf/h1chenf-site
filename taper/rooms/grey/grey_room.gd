@@ -2,7 +2,7 @@ extends "res://rooms/room.gd"
 ## 灰模房：一段平地试招，三级台子试跳和落地，一个木桩。黑剪影加雾，没有别的颜色。
 
 const POST_AT: Vector2 = Vector2(3.0, 0.0)
-const STEP_RISE: float = 1.2         ## 一级多高。人原地跳能到 1.72 米，一级一级刚好上得去
+const STEP_RISE: float = 1.2         ## 一级多高。人原地跳能到 1.80 米，一级一级刚好上得去
 
 
 func _init() -> void:

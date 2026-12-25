@@ -41,7 +41,8 @@ func _init() -> void:
 		_add_doors(k, clips[k])
 
 
-## 每招一份，键是“招/版”。里头除了表里的数，还有几样玩法用的：
+## 每招一份，键是“招/版”。lift = 这一格人离地多高：空中的招和走跑跳看表里的 lift，地上的招看脚（foot）。
+## 里头除了表里的数，还有几样玩法用的：
 ##   chain  从第几格起能接下一刀        next  再按 J 接哪一招
 ##   rise   第几格离地                  land  第几格脚沾地：人没落下来就停在前一格等
 ##   gate   [从, 到, 跳不跳] 这几格里再按 J 才出第二刀，过了就收；跳 = 直接跳到“到”的下一格
@@ -49,7 +50,7 @@ func _init() -> void:
 func _add(k: String, c: Dictionary) -> void:
 	var id: String = c.get("move", k)
 	var m: Dictionary = {"id": id, "ver": c["ver"], "key": _key(k), "title": _titles.get(family(id), id), "start": int(c["start"]), "n": int(c["n"]),
-		"adv": PackedFloat32Array(c.get("adv", [])), "lift": PackedFloat32Array(c.get("lift", [])), "hits": c.get("hits", []),
+		"adv": PackedFloat32Array(c.get("adv", [])), "lift": PackedFloat32Array(c.get("lift" if k == "loco" or id in AIR else "foot", [])), "hits": c.get("hits", []),
 		"free": int(c.get("free", c["n"])), "lead": int(c.get("lead", 0)), "through": c.get("through", []), "safe": c.get("safe", []),
 		"turn": int(c.get("turn", -1)), "air": id in AIR, "blend": int(c.get("blend", 5))}
 	for x: String in ["guard", "gap", "rope", "thread", "riposte", "land", "back"]:
