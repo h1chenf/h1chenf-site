@@ -224,7 +224,7 @@ SOUNDS = {
 }
 SOUND_LEAD = dict(sweep=10, cloth=12, snip=5, thread=9)  # 声音自己要这么多格才到最响，提前放
 
-# 她怎么想（game/boss/tailor/tailor_mind.gd 照这张表挑招）。一个阶段一张。
+# 她怎么想（所有 BOSS 共用的脑子 game/mind/mind.gd 照这张表挑招；怎么填见 game/mind/说明.md）。一个阶段一张。
 #   stand / walk / back / hop / turn  站、逼近、后撤（循环）、往后跃开、只转身不出手
 #   guard   两种挡刀的动作；ward = [挡几刀以后反斩：最少, 最多]；riposte 反斩那一招
 #   foil    刀被架开以后借着那股劲接哪一招（从 N、A 两个架子各能用哪几招）；give = 一串里被架开几次就露空子
@@ -233,6 +233,12 @@ SOUND_LEAD = dict(sweep=10, cloth=12, snip=5, thread=9)  # 声音自己要这么
 #   string  一串接几招（最少, 最多）；calm = 两串之间踱几格（占上风时, 被压着时）；band = 踱步想离主角多近到多远（米）
 #   start   起手的招；leap 往后跃开以后扑回来的招；A、N 到了那个架子能接的招；air 他在跟前跳起来时用的
 #     每一条：m 招名，d 主角在多远（米）才出，w 份量，cd 隔多少格才再出，room / back 身前、身后要有多少空地，end 收尾的大招
+#   下面几样是 12-25 加的（制作人定的：要记性、要假动作、先教后变、能换题），在 _acts() 里按幕填进去：
+#   dial    这一幕的旋钮（见 DIALS）；不写 dial 的幕照 12-22 的老打法，一个数不变
+#   phrases 先教后变：dial 的 vary = 0 时只照这几句打，一句 = 从起手接下去的几招
+#   beats   写在某一条招上：这一招专治他哪种习惯（见 BEATS）
+#   feint   假动作：抬起来像是要出 m，走到第 at 格（最早, 最晚；要比这一招亮预警的那一格早）收回去，
+#           从 to 那个架子能接的招里换一招真的
 _BACK = (-2.7, 0.0)
 _PRESS = [
     dict(m="jie1", d=(-0.3, 3.2), w=4),
@@ -369,6 +375,59 @@ MIND = [
     ),
 ]
 
+# 每一幕的旋钮。全部的旋钮和起步值在 game/mind/mind.gd 的 DIAL，这里只写要改的。
+#   第一幕只教：照固定的几句打，不记人、不针对、不憋、不用假动作，让人看懂她。
+#   往后每剪一根线她就把他忘了（forget），老办法又管用一阵；记住以后越来越爱针对（read 份量倍数、read_gap 隔她几招抢先动一次）。
+#   see = 冲着他习惯去的那一刀，从抬手到碰到人至少 22 格（0.37 秒）。
+#   假动作第三幕才有，一串里最多一次。
+DIALS = [
+    dict(vary=0.0, memory=0, read=0.0),
+    dict(forget=True, read=3.0, read_gap=4, see=22, hold=0.3),
+    dict(forget=True, read=5.0, read_gap=2, see=22, hold=0.4, feint=0.25, feint_gap=2),
+    dict(forget=True, read=6.0, read_gap=1, see=22, hold=0.4, feint=0.35, feint_gap=1),
+]
+
+# 第一幕的几句（每一句的头一招要在 start 里，后面的要在它到的那个架子的表里）。她挑这会儿使得出来、最久没说过的那一句。
+PHRASES = [
+    ["kuai1", "xuan1"],
+    ["ci1", "yue1"],
+    ["sao1", "ti1", "kuai1"],
+    ["chong1", "xuan1", "ci1"],
+    ["hua1", "kuai1"],
+    ["fei1"],
+    ["hou1"],
+]
+
+# 哪几招专治他哪种习惯。红光、投技不用写：脑子自己知道它们专治“老是架”。
+#   through 他老往背后穿：回身的快招，她等着他，看见他往背后穿就动
+#   away    他老往后闪：追得上的招
+BEATS = dict(
+    through=("hui1", "hui2", "ti2", "hui3", "hui4"),
+    away=("chong1", "chong2", "yue1", "chuan2"),
+)
+
+# 假动作（哪一幕: 表）。at 都比那一招亮预警的那一格早：预警一亮就是真的，看清再按的人不会被骗。
+FEINTS = {
+    3: [
+        dict(m="jian2", d=(0.8, 4.8), w=2, at=(8, 14), to="N"),
+        dict(m="zhui2", d=(1.0, 6.2), w=1, at=(8, 14), to="N"),
+    ],
+    4: [
+        dict(m="duan1", d=(0.6, 4.6), w=2, at=(10, 20), to="N"),
+        dict(m="jian1", d=(0.8, 4.2), w=2, at=(6, 11), to="N"),
+    ],
+}
+
+
+def _every(t):
+    """这一幕的表里所有的“一条招”。"""
+    for k in ("start", "leap", "A", "N"):
+        yield from t.get(k, [])
+    for k in ("foil", "press", "behind"):
+        for v in t.get(k, {}).values():
+            yield from v
+
+
 # 四幕：第一幕只用两片刃，串短、停得长，先让人看懂她；第二幕多了舞伴、开剪和剪一项能力；第三幕大剪；第四幕是第一幕的步子，更快、更乱、更长
 def _acts():
     one, three = copy.deepcopy(MIND)
@@ -387,7 +446,17 @@ def _acts():
     four["leap"] += [dict(m="qun2", d=(2.2, 7.4), w=4, cd=520, room=3.0)]
     four["N"] += [dict(m="duan1", d=(0.4, 4.2), w=4, cd=260), dict(m="qun2", d=(2.2, 7.4), w=3, cd=520, room=3.0, end=True)]
     four["A"] += [dict(m="die1", d=(0.0, 3.4), w=5, cd=160)]
-    return [one, two, three, four]
+    acts = [one, two, three, four]
+    for n, t in enumerate(acts, 1):
+        t["dial"] = dict(DIALS[n - 1])
+        if n in FEINTS:
+            t["feint"] = copy.deepcopy(FEINTS[n])
+        for q in list(_every(t)):
+            for habit, moves in BEATS.items():
+                if q["m"] in moves:
+                    q["beats"] = [habit]
+    one["phrases"] = copy.deepcopy(PHRASES)
+    return acts
 
 
 FIGHT = dict(
