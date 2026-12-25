@@ -124,26 +124,30 @@ func _cloths(dir: String, room: String) -> void:
 		var pose_ := ImageTexture.create_from_image(Image.create_from_data(int(c["wide"]), high, false, Image.FORMAT_RGBAH, get_.call(c["pose"])))
 		var light := ImageTexture.create_from_image(Image.create_from_data(int(c["wide"]), high, false, Image.FORMAT_RGBA8, get_.call(c["light"])))
 		for side: float in ([1.0, -1.0] if c.get("both", false) else [1.0]):            # 幕两边一样，左边照镜子
-			var m := ShaderMaterial.new()
-			m.shader = load("res://shader/%s.gdshader" % ("real_cut" if c["rig"] != "" else "real"))
-			for k: String in ["wide", "rows", "top", "hem", "sway", "fine"]:
-				if c.has(k):
-					m.set_shader_parameter(k, int(c[k]) if k in ["wide", "rows"] else c[k])
-			m.set_shader_parameter("mid", mid)
-			m.set_shader_parameter("pose", pose_)
-			m.set_shader_parameter("light", light)
-			m.set_shader_parameter("crease", crease)
 			var name_: String = "真布_%s%s" % [c["name"], "" if side > 0.0 else "_镜"]
-			mats[name_] = m
+			var both := []            # 实的一片，撕口的软边另画一遍
+			for shader: String in ["real", "real_edge"]:
+				var m := ShaderMaterial.new()
+				m.shader = load("res://shader/%s.gdshader" % shader)
+				for k: String in ["wide", "rows", "top", "hem", "sway", "fine"]:
+					if c.has(k):
+						m.set_shader_parameter(k, int(c[k]) if k in ["wide", "rows"] else c[k])
+				m.set_shader_parameter("mid", mid)
+				m.set_shader_parameter("pose", pose_)
+				m.set_shader_parameter("light", light)
+				m.set_shader_parameter("crease", crease)
+				mats[name_ + ("" if both.is_empty() else "_边")] = m
+				both.append(m)
+			both[0].next_pass = both[1]
 			var n := MeshInstance3D.new()
 			n.name = name_
 			n.mesh = mesh
-			n.material_override = m
+			n.material_override = both[0]
 			n.scale.x = side
 			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			(rigs[c["rig"]] if c["rig"] != "" else self).add_child(n)
 			var d := c.duplicate()
-			d["mats"] = [m]
+			d["mats"] = both
 			if c.has("under"):
 				d["mats"].append(_under(c["under"], get_.call(c["under"]), side))
 			d["late"] = 0.0 if side > 0.0 else 0.16            # 左边晚一点点，两边才不像一个模子

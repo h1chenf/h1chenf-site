@@ -101,14 +101,15 @@ def dress_():
 
 
 # ---------- 料子上的细褶 ----------
-def crease(w=512, h=1024, wide=2.6, tall=5.2, seed=6):
-    """绸子上那种细褶和折痕，横竖都能接着铺。当成高低起伏来做，再按光从左上来算哪面亮；拿零点当折痕，才是一道道尖的，不是软的波浪。"""
-    g = np.random.default_rng(seed); fx, fy = np.fft.fftfreq(w, wide / w)[None], np.fft.fftfreq(h, tall / h)[:, None]
-    def field(lx, ly, spread=.55): f = np.hypot(fx * lx, fy * ly); q = np.fft.ifft2(np.fft.fft2(g.normal(size=(h, w))) * np.exp(-((f - 1) / spread) ** 2)).real; return q / q.std()
-    def bend(a, dx, dy): y, x = np.mgrid[:h, :w].astype(float); return ni.map_coordinates(a, [y + dy * h / tall, x + dx * w / wide], order=1, mode='grid-wrap')
-    lean, H = .045 * field(1.3, 2.6), np.zeros((h, w))
-    for lx, ly, much in ((.30, 3.4, 1.0), (.15, 1.7, .5), (.08, .8, .22)): H += much * lx * np.abs(bend(field(lx, ly), lean + .012 * field(.3, .7), 0 * lean)) ** .8
-    H += .012 * np.abs(bend(field(.34, .40), lean, lean)) ** .7; dx = (np.roll(H, -1, 1) - np.roll(H, 1, 1)) / (2 * wide / w); dy = (np.roll(H, -1, 0) - np.roll(H, 1, 0)) / (2 * tall / h); s = -(.85 * dx + .5 * dy); s = np.tanh(s / (2.2 * s.std())); return np.clip(127.5 + 118 * (s - s.mean()), 0, 255).astype(np.uint8)
+def crease(w=512, h=1024, wide=2.6, tall=5.2, seed=6, many=210):
+    """布上那种折痕，横竖都能接着铺。一道一道单独撒：长短、深浅、斜多少都不一样，有的地方密有的地方空。用一整片起伏的噪声做出来是一圈圈的，像木纹。
+    当成高低起伏来做，再按光从左上来算哪面亮。"""
+    g = np.random.default_rng(seed); H = np.zeros((h, w)); cw, ch = wide / w, tall / h; thick = np.abs(ni.gaussian_filter(g.normal(size=(h, w)), (90, 60), mode='wrap')); thick /= thick.max()
+    for i in range(many):
+        side = g.random() < .18; long = .35 + (.6 if side else 2.1) * g.random() ** 2.2; lean = g.normal(0, .13) if not side else g.choice([-1, 1]) * g.uniform(.5, 1.25); fat = g.uniform(.010, .030) * (1 + .5 * (long > 1)); deep = fat * g.uniform(.25, 1.0); bow = g.normal(0, .05) * long; at = g.random(2) * (h, w)
+        if g.random() > .25 + .75 * thick[int(at[0]), int(at[1])]: continue
+        r = int((long / 2 + .15) / ch); q = int((long / 2 * abs(math.sin(lean)) + 6 * fat + abs(bow) + .05) / cw); y, x = np.mgrid[-r:r + 1, -q:q + 1]; Y, X = y * ch, x * cw; t = (Y * math.cos(lean) + X * math.sin(lean)) / (long / 2); d = X * math.cos(lean) - Y * math.sin(lean) - bow * (t * t - .3); np.add.at(H, ((y + int(at[0])) % h, (x + int(at[1])) % w), deep * np.clip(1 - t * t, 0, 1) ** 1.5 * np.exp(-np.abs(d) / fat))
+    H = ni.gaussian_filter(H, .7, mode='wrap'); dx = (np.roll(H, -1, 1) - np.roll(H, 1, 1)) / (2 * cw); dy = (np.roll(H, -1, 0) - np.roll(H, 1, 0)) / (2 * ch); s = -(.85 * dx + .5 * dy); s = np.tanh(s / (3.0 * s.std())); return np.clip(127.5 + 118 * (s - s.mean()), 0, 255).astype(np.uint8)
 
 
 # ---------- 幕落在台面上的影子 ----------
@@ -146,9 +147,10 @@ def store(items):
 def lamps(kind='幕', cue=None):
     """照布的灯：在哪、什么颜色、多大、照多远、远近差得多缓（越大越匀）、每一格给几成。多亮是照着图上十块地方凑出来的。算的是右边，左边照镜子。
     cue：台面靠右那盏跟着幕走，幕一拉上就暗下去，不然拉严了下半截一片死白。"""
-    w = A(1, .955, .94); mix = HERS if kind == '裙C' else (1,) * len(OWN); return [(at, w * much * k_, size, 60.0, calm, cue if j == len(OWN) - 1 else None) for j, ((at, much, size, calm), k_) in enumerate(zip(OWN, mix)) if k_] + [(at, np.asarray(col) * REST, size, reach, 0.0, None) for at, col, size, reach in room.bulbs()[2:-1]]
+    w = A(1, .955, .94); her = kind == '裙C'; own = [(A(gown.AXIS[0], gown.AXIS[1], gown.WAIST) + at, w * much, .3, 60.0, .3, None) for at, much in HER] if her else [(at, w * much, size, 60.0, calm, cue if j == len(OWN) - 1 else None) for j, (at, much, size, calm) in enumerate(OWN)]; return own + [(at, np.asarray(col) * REST * (.5 if her else 1), size, reach, 0.0, None) for at, col, size, reach in room.bulbs()[2:-1]]
 OWN = [(A(.3, .8, 12.6), 50, 1.0, 40.0), (A(-5.5, -2.4, 8.6), 66, .8, 60.0), (A(-5.0, -2.4, 3.2), 16, .8, 60.0), (A(.5, -1.0, .3), 9, .8, 40.0), (A(4.4, -2.5, .3), 36, .8, 11.0), (A(4.9, 1.0, .3), 51, .8, 3.0)]          # 头顶、左前上、左前下、台面偏左、台口靠右、台面靠右；每盏：在哪、多亮、多大、差得多缓
-HERS = 3.7, 1.25, .8, 0, 0, 1.0; REST = .35          # 裙子吊在当中，头顶那盏给得多，胸口、兜褶才有明有暗；房间里背后来的那些灯算几成
+HER = [(A(0, -1.2, 2.6), 14), (A(0, 1.2, 2.6), 10), (A(-2, 1.5, .6), 35), (A(2, 1.5, .6), 30), (A(-2.2, -2.2, 1.6), 1.5), (A(2.2, -2.2, 1.6), 1.5), (A(-2, -1, -2.2), 6), (A(2, -1, -2.2), 4.5), (A(0, -.35, 1.5), 3)]          # 照裙子的：离腰那一点往右、往里、往上几米，多亮。头顶前后各一盏，两侧背后各一盏勾边（图上身子两边都亮着一道），底下左右、吊线上那颗星。正面给得少，胸口、弧褶才有明有暗
+REST = .35          # 房间里背后来的那些灯算几成
 
 
 def lit(q, few=None):

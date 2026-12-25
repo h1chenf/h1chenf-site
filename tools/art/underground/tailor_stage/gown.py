@@ -24,7 +24,7 @@ def bust():
     """人台的上身，画出来的那一层：比 trunk 细，胸是鼓的。返回 (点（相对轴心）, 面)。"""
     B = trunk(); z = np.r_[np.linspace(WAIST - .30, WAIST, 8)[:-1], np.linspace(WAIST, B[-1, 0], 44)]; phi = np.linspace(-math.pi, math.pi, 57)[:-1]; from scipy.interpolate import PchipInterpolator as Pc
     q = Pc(B[:, 0], B[:, 1:])(z); V = np.stack([q[:, :1] + q[:, 2:3] * np.sin(phi), q[:, 1:2] - q[:, 3:] * np.cos(phi), np.broadcast_to(z[:, None], (len(z), len(phi)))], -1)
-    for u, v, r, h in Q['bust']: x = (u - p.W / 2) * M - AXIS[0]; d = np.hypot((V[..., 0] - x), (V[..., 2] - Z(v)) * np.where(V[..., 2] > Z(v), .85, 1.15)) / (r * M); V[..., 1] -= np.where(V[..., 1] < q[:, 1:2], 1.35 * h * np.exp(-d * d), 0)
+    for u, v, r, h in Q['bust']: x = (u - p.W / 2) * M - AXIS[0]; d = np.hypot((V[..., 0] - x) * 1.12, (V[..., 2] - Z(v)) * np.where(V[..., 2] > Z(v), .72, 1.55)) / (r * M); V[..., 1] -= np.where(V[..., 1] < q[:, 1:2], 1.25 * h * np.exp(-d ** 2.4), 0)          # 上头缓，底下收得陡
     n, m = V.shape[:2]; r, c = np.mgrid[:n - 1, :m]; k = (c + 1) % m; a, b, d, e = (x.ravel() for x in (r * m + c, r * m + k, (r + 1) * m + c, (r + 1) * m + k)); F = np.vstack([np.c_[a, b, d], np.c_[b, e, d]]); top = V[-1].mean(0) + [0, 0, .012]; V = np.vstack([V.reshape(-1, 3), V[-1] * [1, 1, 0] + (top * [1, 1, 0] - V[-1] * [1, 1, 0]) * .25 + [0, 0, z[-1] + .010], top[None]]); i = np.arange(m); j = (i + 1) % m; o = (n - 1) * m; F = np.vstack([F, np.c_[o + i, o + j, o + m + i], np.c_[o + j, o + m + j, o + m + i], np.c_[o + m + i, o + m + j, np.full(m, n * m + m)]]); return V, F
 
 
@@ -42,11 +42,11 @@ def trim():
         if back: O, D = np.stack([x, 0 * x + 2, z], 1), np.broadcast_to(A(0, -1, 0), (30, 3))
         else: E = np.stack([x, 0 * x, z], 1); O = np.broadcast_to(p.CAM - A(AXIS[0], AXIS[1], 0), (30, 3)); D = unit(E - O)
         h = S.run(O.astype(np.float32), D.astype(np.float32), output=1); d = np.where(h['primID'] >= 0, h['tfar'], np.median(h['tfar'][h['primID'] >= 0])) - off; return O + D * g1(d, .8)[:, None]
-    phi = np.linspace(0, 2 * math.pi, 41); o.append((*cord(np.vstack([ring(q, .001, Z(331.3)) for q in phi]), .010), '黑'))
-    for q in ([(756.8, 338.6), (762, 341.6), (767.5, 345.6), (771.5, 348.2), (773.2, 349.9)], [(776.6, 338.6), (776.2, 342), (775.6, 346), (773.2, 349.9)], [(778.6, 339.6), (780.2, 344), (780.6, 348), (779.4, 353)]): o.append((*cord(on(q), .0065), '黑'))
-    o.append((*cord(on([(758.2, 344.0), (756.3, 347.5), (756.6, 351), (759.0, 357), (760.2, 361.5)]), .0055), '亮')); o.append((*cord(on([(768.4, 340), (768.4, 367)], True), .0055), '黑'))
-    for v in range(346, 366, 5): o += [(*cord(on([(766.2, v), (770.6, v + 5)], True, .005), .0050), '亮'), (*cord(on([(770.6, v), (766.2, v + 5)], True, .005), .0050), '亮')]
-    for at, r in (((753.7, 344.2), A(4.1, 4.4, 5.2)), ((781.4, 344.4), A(3.7, 4.2, 4.9))): o.append((*knob((X(at[0]), .01, Z(at[1])), r * M), '肩'))
+    phi = np.linspace(0, 2 * math.pi, 41); o.append((*cord(np.vstack([ring(q, .001, Z(331.3)) for q in phi]), .007), '黑'))
+    for q in ([(756.8, 338.6), (762, 341.6), (767.5, 345.6), (771.5, 348.2), (773.2, 349.9)], [(776.6, 338.6), (776.2, 342), (775.6, 346), (773.2, 349.9)], [(778.6, 339.6), (780.2, 344), (780.6, 348), (779.4, 353)]): o.append((*cord(on(q), .0036), '黑'))
+    o.append((*cord(on([(758.2, 344.0), (756.3, 347.5), (756.6, 351), (759.0, 357), (760.2, 361.5)]), .0036), '亮')); o.append((*cord(on([(768.4, 340), (768.4, 367)], True), .0040), '黑'))
+    for v in range(346, 366, 5): o += [(*cord(on([(766.2, v), (770.6, v + 5)], True, .005), .0034), '亮'), (*cord(on([(770.6, v), (766.2, v + 5)], True, .005), .0034), '亮')]
+    for at, r in (((754.3, 343.8), A(3.0, 3.9, 4.6)), ((780.8, 344.0), A(2.7, 3.7, 4.4))): o.append((*knob((X(at[0]), .01, Z(at[1])), r * M), '肩'))
     for q, bead in (([(751.6, 347), (750.0, 355), (748.4, 364.5), (747.3, 380), (747.0, 393)], 2), ([(782.0, 348), (783.0, 357), (784.3, 368), (784.8, 382), (785.3, 390)], 2)):
         P = np.array([(X(u), -.02 - .03 * i, Z(v)) for i, (u, v) in enumerate(q)]); t = np.linspace(0, len(q) - 1, 40); o.append((*cord(np.stack([np.interp(t, range(len(q)), P[:, i]) for i in range(3)], 1), .0085), '亮')); o.append((*knob(P[bead], .017), '亮')); o.append((*knob(P[-1], .013), '黑'))
     return o
@@ -77,9 +77,9 @@ def strip(name, at, wide, long, dye, seed, step=.03, tip=.5, curl=0.0):
 def sash(name, mid, half, deep, drop, dye, seed, m=76, n=52, folds=7, tip=.55, lean=.12):
     """裹在胯上兜着的一块：两头收在胯边，当中往下坠，底下是个尖。弧褶照图捏：一道从左胯来、一道从右胯来，过了当中就化进布里，越往下越深。摊平了就是捏好的样子，动起来才当布算。
     mid、half：正对着哪边、往两边各绕多少；deep：当中坠多深；drop：左右两头各占多高；lean：最深的地方偏多少。"""
-    g = np.random.default_rng(seed); u, v = np.meshgrid(np.linspace(-1, 1, m), np.linspace(0, 1, n)); phi = mid + u * half; e = np.abs(np.clip((u - lean) / (1 - lean * np.sign(u - lean)), -1, 1)); hang = 1 - e ** 1.3; z = WAIST + .012 - (drop[0] * (1 - u) / 2 + drop[1] * (1 + u) / 2) * v - deep * v ** .72 * hang; q = v + .035 * fbm(np.stack([u * 1.6, v * 2.0, 0 * u], -1), seed, 2); lift = 0 * u
+    g = np.random.default_rng(seed); u, v = np.meshgrid(np.linspace(-1, 1, m), np.linspace(0, 1, n)); phi = mid + u * half; e = np.abs(np.clip((u - lean) / (1 - lean * np.sign(u - lean)), -1, 1)); hang = 1 - e ** 1.75; z = WAIST + .012 - (drop[0] * (1 - u) / 2 + drop[1] * (1 + u) / 2) * v - deep * v ** .72 * hang; q = v + .035 * fbm(np.stack([u * 1.6, v * 2.0, 0 * u], -1), seed, 2); lift = 0 * u
     for k in range(folds):          # 一道褶：正面缓、底下陡，像水波
-        at = ((k + .55) / folds) ** .92 + g.uniform(-.02, .02); side = 1 if (k + seed) % 2 else -1; at = at + g.uniform(-.045, .045); wide_ = g.uniform(.5, .95); d = (q - at - g.uniform(.10, .20) * side * u * (1 - .6 * v)) * folds; w = np.where(d < 0, np.exp(-(d / wide_) ** 2), np.exp(-(d / (.42 * wide_)) ** 2)); lift = lift + w * (.030 + .022 * at) * g.uniform(.45, 1.35) * (.18 + .82 * ss(-.75, .25, -side * u)) * (.45 + .55 * hang)
+        at = ((k + .55) / folds) ** .92 + g.uniform(-.02, .02); side = 1 if (k + seed) % 2 else -1; at = at + g.uniform(-.045, .045); wide_ = g.uniform(.45, .85); d = (q - at - g.uniform(.10, .20) * side * u * (1 - .6 * v)) * folds; w = np.where(d < 0, np.exp(-(d / wide_) ** 2), np.exp(-(d / (.62 * wide_)) ** 2)); lift = lift + w * (.030 + .022 * at) * g.uniform(.45, 1.35) * (.18 + .82 * ss(-.75, .25, -side * u)) * (.45 + .55 * hang)
     t_ = np.maximum(WAIST - HIP - z, 0); out = .018 + np.maximum(.056 * ss(.05, .42, v), .052 + .20 * t_ - np.maximum(WAIST - HIP - np.maximum(z, WAIST - .40), 0) * .05) * ss(.05, .42, v) + lift * ss(0, .10, v)
     X = ring(phi, 0, np.maximum(z, WAIST - .40)); X += np.stack([out * np.sin(phi), -out * np.cos(phi), 0 * out], -1); X[..., 2] = z; t = v * (deep + .2); wide = (deep + .2) * (1 - tip * np.abs(u - lean) ** 1.6) - .015 + .05 * fbm(np.stack([u * 3.5, 0 * u + 2, 0 * u], -1), seed + 1, 3); d = wide - t; hole = d < -.03; hole[0] = False; hole[:, [0, -1]] = False; i = np.arange(n) * m; return Layer(name, cloth.Panel(X + [AXIS[0], AXIS[1], 0], home=X, hole=hole, bend=2e-6, shear=1e-7), d, dye, np.r_[np.arange(m), i[1:], i[1:] + m - 1], np.vstack([X[0], X[1:, 0], X[1:, -1]]), .30 * (1 - ss(.60, 1.0, v)) + .010)
 def flap(name, a, b, wide, long, corner, dye, seed, step=.035, grow=.014, short=.5):
@@ -92,7 +92,7 @@ def layers(step=.04):
     I = [(.02, .15, .9, .8, .62, 2.05), (.15, .30, .8, 1.0, .40, 1.70), (.30, .44, 1.0, .7, .55, 2.30), (.44, .60, .7, .9, .35, 1.80), (.60, .74, .9, .8, .6, 2.20), (.74, .88, .8, .9, .5, 1.65), (.88, 1.02, .9, .9, .4, 2.0)]
     O1 = [(.04, .17, .95, .70, .30, 1.95), (.17, .30, .70, 1.05, .65, 1.50), (.30, .43, 1.05, .8, .45, 2.05), (.43, .57, .8, .95, .6, 1.62), (.57, .70, .95, .75, .4, 2.00), (.70, .86, .75, .95, .62, 1.45), (.86, 1.04, .95, .95, .4, 1.85)]
     O2 = [(.08, .25, .42, .60, .35, 1.30), (.25, .41, .60, .40, .6, .95), (.41, .58, .40, .55, .45, 1.38), (.58, .75, .55, .45, .55, 1.00), (.75, .92, .45, .50, .4, 1.24), (.92, 1.08, .50, .42, .6, .90)]
-    L = [skirt('里', 1.35, .85, 2.35 - HIP, P[0] * 8, .004, I, '里', 11, step, pleats=P[0]), skirt('中', 1.45, 1.0, 2.1 - HIP, P[1] * 8, .011, O1, '白', 23, step, pleats=P[1]), skirt('外', 1.40, 1.15, 1.42 - HIP, P[2] * 8, .018, O2, '白', 37, step, pleats=P[2]), sash('前兜', .02, 1.42, .66, (.09, .07), '兜', 5, folds=8, tip=.10), sash('后兜', math.pi - .02, 1.70, .40, (.23, .27), '兜', 8, n=36, folds=5, tip=.4, lean=-.15), flap('左片', -2.35, -.92, .62, 1.12, .30, '白', 71), flap('右片', .95, 2.30, .56, .92, .66, '白', 83)]
+    L = [skirt('里', 1.35, .85, 2.35 - HIP, P[0] * 8, .004, I, '里', 11, step, pleats=P[0]), skirt('中', 1.45, 1.0, 2.1 - HIP, P[1] * 8, .011, O1, '白', 23, step, pleats=P[1]), skirt('外', 1.40, 1.15, 1.42 - HIP, P[2] * 8, .018, O2, '白', 37, step, pleats=P[2]), sash('前兜', .02, 1.42, .66, (.09, .07), '兜', 5, m=100, n=84, folds=9, tip=.34), sash('后兜', math.pi - .02, 1.70, .40, (.23, .27), '兜', 8, n=40, folds=7, tip=.45, lean=-.15), flap('左片', -2.35, -.92, .62, 1.12, .30, '白', 71), flap('右片', .95, 2.30, .56, .92, .66, '白', 83)]
     for i, (phi, r, wide, long, tip, dye) in enumerate(((-.25, .15, .11, 3.0, .3, '里'), (.75, .19, .09, 2.55, .7, '里'), (2.3, .18, .13, 2.85, .5, '白'), (-1.7, .19, .08, 2.35, .4, '里'), (3.6, .17, .10, 2.6, .6, '里'))): L.append(strip(f'条{i}', (phi, r, WAIST - .82), wide, long, dye, 51 + i, .03 / k, tip))
     return L
 

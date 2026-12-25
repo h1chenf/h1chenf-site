@@ -4,7 +4,7 @@ extends Node3D
 ##   godot --path . -- --room 针尖栈道                         从这一间开始，也可以写 1 到 5
 ##   … --shot 图.png [--cam 图] [--go 38.5] [--eye x,y,z,看x,看y,看z,焦距÷宽] [--fine]      出一张图
 ##   … --film 目录 [--from 0 --to 100 --fps 15 --pace 4.4 --open 2.5]      从头走一遍，一帧帧存下来；open：开头那个镜头停几秒
-##   … --film 目录 --cam 图 [--crop 0.6,0,1,0.45] [--cue 0.7:幕:1,7:幕:0 --long 13]      镜头钉住只录一块；cue：第几秒叫哪一样动、停
+##   … --film 目录 --cam 图 [--crop 0.6,0,1,0.45] [--cue 0.7:幕:1,7:幕:0 --long 13]      镜头钉住只录一块；cue：第几秒叫哪一样动、停；--stay 7.4 换成人站在那儿的镜头
 ##   … --frames 60                                             量每帧多少毫秒
 ##   … --still                                                 吊着的东西停住不晃，拿来和图对
 ##   … --shots "a.png=图@裙转:0.25,门:1,幕:0.5"                能动的件摆成什么样再出图，写法见 act.gd
@@ -211,7 +211,13 @@ func _shoot(path: String) -> void:
 		shot.save_png(path)
 
 
-func _stand(at: Vector3, ahead: Vector3, up: Vector3, l: float, shift := Vector2.ZERO) -> void:
+## tall：整幅画面高是宽的几成，--crop 只照其中一块的时候要用
+func _stand(at: Vector3, ahead: Vector3, up: Vector3, l: float, shift := Vector2.ZERO, tall := 0.5625) -> void:
+	if _arg("--crop"):            # 左、上、右、下，都除以画面宽
+		var e := _arg("--crop").split_floats(",")
+		var w := e[2] - e[0]
+		l /= w
+		shift = (shift + Vector2((e[0] + e[2]) / 2.0 - 0.5, tall / 2.0 - (e[1] + e[3]) / 2.0)) / w
 	lens = l
 	cam.look_at_from_position(at, at + ahead, up)
 	cam.size = cam.near / lens
@@ -223,15 +229,8 @@ func _stand(at: Vector3, ahead: Vector3, up: Vector3, l: float, shift := Vector2
 ## 用户那张图的镜头
 func _picture(name: String) -> void:
 	var c: Dictionary = stage.info["cams"][name]
-	var l: float = c["lens"]
-	var off := _shift(c)
-	if _arg("--crop"):            # 只照画面里的一块，四个数都除以画面宽
-		var e := _arg("--crop").split_floats(",")
-		var w := e[2] - e[0]
-		l /= w
-		off = (off + Vector2((e[0] + e[2]) / 2.0 - 0.5, c["aspect"] / 2.0 - (e[1] + e[3]) / 2.0)) / w
 	_mood(0.0)
-	_stand(_v(c["at"]), _v(c["ahead"]), -_v(c["down"]), l, off)
+	_stand(_v(c["at"]), _v(c["ahead"]), -_v(c["down"]), c["lens"], _shift(c), c["aspect"])
 	stage.set_all("cut", Vector4.ZERO)
 	stage.set_all("cut_gate", 0.0)
 	if hero:
@@ -503,6 +502,8 @@ func _perform(dir: String, fps: float, show: Dictionary) -> void:
 	if _arg("--cue"):
 		cues = Array(_arg("--cue").split(",")).map(func(q: String) -> Array: return [float(q.get_slice(":", 0)), q.get_slice(":", 1), float(q.get_slice(":", 2))])
 	var nailed := _arg("--cam") != ""            # 镜头钉在图上那个位置，不跟着人走
+	if _arg("--stay"):            # 人站在第几米不动
+		at = [[0.0, float(_arg("--stay"))], [1.0, float(_arg("--stay"))]]
 	for i in int((hold + float(_arg("--long", str(show["long"])))) * fps):
 		var t := i / fps - hold
 		for c: Array in cues:
@@ -512,7 +513,7 @@ func _perform(dir: String, fps: float, show: Dictionary) -> void:
 		act.step(1.0 / fps, clock)
 		if i % int(_arg("--every", "1")) or t < float(_arg("--from", "-99")) or t > float(_arg("--to", "999")):
 			continue
-		opening = clampf(GLIDE - t, 0.0, GLIDE)
+		opening = 0.0 if _arg("--stay") else clampf(GLIDE - t, 0.0, GLIDE)
 		var k := 0
 		while k < at.size() - 2 and t >= at[k + 1][0]:
 			k += 1
