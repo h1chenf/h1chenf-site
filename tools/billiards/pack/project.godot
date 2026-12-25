@@ -1,0 +1,25 @@
+; 只装台球的小工程，打包给别人试玩用。pack.sh 会把 game/billiards 拷进来再导出。
+config_version=5
+
+[application]
+
+config/name="台球试玩"
+run/main_scene="res://billiards/billiards.tscn"
+config/features=PackedStringArray("4.7")
+config/icon="res://icon.png"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="台球试玩"
+boot_splash/bg_color=Color(0.055, 0.056, 0.062, 1)
+boot_splash/show_image=false
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/size/mode=3
+
+[rendering]
+
+textures/canvas_textures/default_texture_filter=0
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"

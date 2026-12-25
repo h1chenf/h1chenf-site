@@ -7,12 +7,15 @@
 | `docs/` | 设定文档 01–07，加上 `08-美术统一感规范.md` |
 | `game/` | 能玩的 Godot 工程 |
 | `tools/art/` | 做图用的脚本，说明在 `tools/art/README.md` |
+| `tools/billiards/` | 台球自检用的标准答案、球上的号码图、撞球吃库的声音是怎么出的；`pack/pack.sh` 把台球单独打成 Windows 压缩包发给别人玩 |
 | `build/`、`public/` | 把 `docs/` 变成网页的脚本，和生成好的网页 |
 | `CLAUDE.md`、`AGENTS.md` | 给 AI 协作者的规矩，两份内容一样，改的时候一起改 |
 
 ## 玩
 
 用 Godot 4.7.2 导入 `game/project.godot`，按 F5。按键、招式和每个敌人的打法在 `game/怎么玩.txt`。
+
+台球小游戏是单独的一个场景，还没接进地图：Windows 上双击 `game/打台球.bat`，或者 `godot --path game res://billiards/billiards.tscn`。只要鼠标、空格、Esc，写在 `game/billiards/怎么玩.txt`。
 
 现在能走到的地方：灯芯家窗下 → 寄居巷 → 村子 → 崖边路 → 崖脚（落壁影）→ 残亭（濡墨鹤）→ 残亭往右两屏（六只洇影）。
 
@@ -27,6 +30,12 @@ godot --headless --path game -- --locotest      # 走、跑、停、转身、闪
 godot --headless --path game --fixed-fps 60 -- --feeltest     # 打击手感：敌人分级、僵直、击飞、失衡
 godot --headless --path game --fixed-fps 60 -- --labtest      # 练功房（游戏里按 Tab）：慢放、走一格、判定框、招式阶段
 godot --headless --path game -- --savetest      # 存档、油灯、碎了复生、壳的阶段（存到另一个文件夹，不碰真存档）
+```
+
+改了 `game/billiards/`，再跑台球自己的一条，约 40 秒。后面加 `-- 规则,桌边` 可以只跑几样：
+
+```bash
+godot --headless --path game res://billiards/test/test.tscn
 ```
 
 `game/` 和用户电脑上的 `game\烛城开场灰盒_落壁影` 是同一份。改了哪一边，另一边也要跟上。
