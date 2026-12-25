@@ -1,9 +1,10 @@
 extends "res://rooms/room.gd"
-## 打濡墨鹤的灰模房：一段平地，头顶一道檐，大小照旧版残亭能打的那一段。黑剪影加雾。
+## 打濡墨鹤的灰模房：一段平地，中间一座残亭，大小照旧版残亭能打的那一段。黑剪影加雾。
+## 亭子两边都留了退路，不然人被挤在鹤和墙中间，鹤那儿就只剩连踢这一招够得着他。
 ## 檐是给鹤上去倒挂的：檐口离地 3.7 米，前沿在人前面，鹤一上去身子就藏在它后头，只垂下颈和喙。
 
 const EAVE: float = 3.7
-const STONE: float = 2.9             ## 右头石墙从这儿起。鹤的后脚和长绦伸不进墙里
+const BACK: float = -9.0             ## 后排的柱子、栏杆、断墙退在这么远的雾里，不和鹤的腿抢
 
 
 func _init() -> void:
@@ -16,7 +17,7 @@ func _init() -> void:
 func build() -> void:
 	solid(Rect2(left - 14.0, -8.0, right - left + 28.0, 8.0), -26.0, 1.6)
 	solid(Rect2(left - 14.0, 0.0, 14.4, 24.0), -7.0, 1.6)
-	solid(Rect2(STONE, 0.0, 20.0, 24.0), -5.0, 0.6).get_child(1).visible = false      # 一直挡到顶，样子由下面的石墙和亭子管
+	solid(Rect2(right - 0.4, 0.0, 14.4, 24.0), -7.0, 1.6)
 	_pavilion()
 	backdrop()
 
@@ -27,23 +28,23 @@ func populate() -> void:
 
 
 func _pavilion() -> void:
-	# 石墙：上窄下宽。画得比挡人的地方靠右一点、又薄，人贴着墙站也整个露在雾前面
-	var x: float = STONE + 0.2
-	_slab([Vector2(x - 0.05, 0.0), Vector2(x, 1.5), Vector2(x + 0.06, 3.0), Vector2(x + 0.04, 3.75), Vector2(16.0, 3.75), Vector2(16.0, 0.0)], -1.2, 0.6)
-	# 檐：左头翘起来，脊往右走，断过一截
-	var roof: Array[Vector2] = [Vector2(16.0, EAVE), Vector2(-3.5, EAVE)]
+	# 檐：左头翘起来，脊往右走，断过一截；右头塌了，露着断茬
+	var roof: Array[Vector2] = [Vector2(4.85, EAVE), Vector2(-3.5, EAVE)]
 	for i: int in 9:                         # 翘角
 		var k: float = (i + 1) / 9.0
 		roof.append(Vector2(-3.5 - 1.75 * sin(k * PI * 0.42) / sin(PI * 0.42), EAVE + 0.95 * k * k))
 	roof.append_array([Vector2(-5.14, 4.72), Vector2(-4.85, 4.48), Vector2(-4.4, 4.40), Vector2(-3.7, 4.52), Vector2(-2.8, 4.84), Vector2(-1.7, 5.34),
-		Vector2(-0.6, 5.92), Vector2(0.35, 6.46), Vector2(0.45, 6.80), Vector2(0.72, 6.74), Vector2(0.86, 6.50), Vector2(3.4, 6.42), Vector2(5.9, 6.46),
-		Vector2(6.15, 6.20), Vector2(6.4, 6.28), Vector2(6.7, 5.96), Vector2(7.0, 6.12), Vector2(7.5, 6.5), Vector2(16.0, 6.5)])
+		Vector2(-0.6, 5.92), Vector2(0.35, 6.46), Vector2(0.45, 6.80), Vector2(0.72, 6.74), Vector2(0.86, 6.50), Vector2(1.7, 6.46),
+		Vector2(1.95, 6.16), Vector2(2.2, 6.24), Vector2(2.45, 5.94), Vector2(3.1, 5.66), Vector2(3.9, 5.22), Vector2(4.7, 4.92), Vector2(5.35, 4.80),
+		Vector2(4.9, 4.62), Vector2(5.1, 4.34), Vector2(4.7, 4.22), Vector2(5.5, 3.92), Vector2(5.45, 3.84)])
 	_slab(roof, -2.0, 1.5)
-	# 后排柱子和栏杆，退在雾里，不和鹤的腿抢
-	for post: float in [-4.1, -0.4, 3.3]:
-		_slab([Vector2(post - 0.13, 0.0), Vector2(post - 0.11, 4.0), Vector2(post + 0.11, 4.0), Vector2(post + 0.13, 0.0)], -9.3, -9.0)
+	for x: float in [-4.1, -0.4, 3.3]:
+		_slab([Vector2(x - 0.13, 0.0), Vector2(x - 0.11, 4.0), Vector2(x + 0.11, 4.0), Vector2(x + 0.13, 0.0)], BACK - 0.3, BACK)
 	for y: float in [0.55, 0.98]:
-		_slab([Vector2(-4.1, y), Vector2(-4.1, y + 0.07), Vector2(3.4, y + 0.07), Vector2(3.4, y)], -9.2, -9.1)
+		_slab([Vector2(-4.1, y), Vector2(-4.1, y + 0.07), Vector2(3.4, y + 0.07), Vector2(3.4, y)], BACK - 0.2, BACK - 0.1)
+	# 右头塌下来的石墙，只剩半截
+	_slab([Vector2(5.0, 0.0), Vector2(5.05, 0.9), Vector2(5.5, 0.96), Vector2(5.55, 1.6), Vector2(6.3, 1.66), Vector2(6.34, 2.3), Vector2(7.4, 2.4), Vector2(7.5, 1.9),
+		Vector2(8.2, 1.96), Vector2(8.3, 2.9), Vector2(13.0, 3.0), Vector2(13.0, 0.0)], BACK - 0.6, BACK)
 
 
 ## 一块黑剪影：画出正面的轮廓（顺着一圈），往里厚到 z_back。

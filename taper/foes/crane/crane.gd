@@ -189,8 +189,8 @@ func bar() -> Dictionary:
 	if state == "melt" or state == "gone":
 		return {}
 	var c: Dictionary = Clips.clip(clip)
-	var hs: Array = c["hits"].map(func(h: Dictionary) -> Array: return [h["t"], h["n"], h["heavy"]])
-	return {"name": NAMES[clip], "total": c["n"], "at": int(t), "hits": hs,
+	var hs: Array = c["hits"].map(func(h: Dictionary) -> Array: return [int(h["t"]), int(h["n"]), h["heavy"]])
+	return {"name": NAMES[clip], "total": int(c["n"]), "at": int(t), "hits": hs,
 		"note": "血 %s / %d　失衡 %d%%　%s%s" % [str(snappedf(hp, 0.1)), int(full), roundi(stagger * 100.0), "前半场" if phase == 1 else "后半场", "　能斩颈了" if executable else ""]}
 
 

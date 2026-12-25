@@ -43,6 +43,8 @@ const BUFFER_SKILL: int = 15         ## 技能提前按（旧 0.25 秒）
 const BUFFER_HIT: int = 12           ## 闪避、硬直里提前按 J（旧 0.2 秒）
 const HURT_TICKS: int = 18           ## 挨打僵多久（旧 0.3 秒）
 const SAFE_AFTER_HURT: int = 48      ## 挨打后多久不再挨（旧 0.8 秒）
+const HURT_PUSH: float = 4.03        ## 挨打往后退的初速度，一共退 0.66 米（和旧版一样远）
+const HURT_HOP: float = 3.5          ## 挨打身子往上颠一下的初速度（旧 120）
 
 const STOP_CREEP: float = 0.35       ## 砍中顿住的那几格里，招式还走几成
 const STOP_HEAVY: int = 1            ## 重刀多顿几格；暴击、砍死、打瘫也各多这么多

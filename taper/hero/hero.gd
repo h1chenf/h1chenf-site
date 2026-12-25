@@ -104,7 +104,7 @@ func reset(at: Vector2, face: int = 1) -> void:
 	facing = face
 	_drop_move()
 	loco.enter(face, 0, false, face, false, false, func(_l: PackedInt32Array) -> int: return 0)
-	loco.id = 0
+	loco.id = loco.at("idle", 0)
 	for v: String in ["_coyote", "_jump_buf", "_atk_buf", "_dodge_buf", "_parry_buf", "_dodge_cd", "_parry_cd", "_strike_t",
 			"_riposte", "hurt_t", "safe_t", "stop", "parry_pose", "_landed", "_hang", "_air_n"]:
 		set(v, 0)
@@ -863,7 +863,8 @@ func _take_hit(from_x: float, dmg: int, broke: bool, f: Foe) -> void:
 	stop = maxi(stop, Nums.STOP_HURT)
 	parry_pose = 0
 	parry_t = -1
-	_push = 3.5 if position.x >= from_x else -3.5
+	_push = Nums.HURT_PUSH if position.x >= from_x else -Nums.HURT_PUSH
+	_vy = Nums.HURT_HOP
 	_queued = false
 	_take("hurt", 3)
 	get_tree().call_group("sound", "play", "hurt")

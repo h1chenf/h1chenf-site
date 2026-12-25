@@ -1,5 +1,5 @@
 extends "res://ui/pen.gd"
-## 屏幕上的字：左上角几滴血，左下角镜头现在是哪一种、按什么出什么。练功房开着、镜头在看景的时候按键说明收起来。
+## 屏幕上的字：左上角几滴血，左下角镜头现在是哪一种、按什么出什么。镜头在看景的时候按键说明收起来，练功房开着就全收起来。
 ## 键名从按键表里来，招名从招式表里来，这里不另外抄。
 
 const Keys: GDScript = preload("res://core/keys.gd")
@@ -21,12 +21,13 @@ func _draw() -> void:
 	if _cut_for != [size.x, px, main.room_id]:
 		_cut_for = [size.x, px, main.room_id]
 		_lines = _wrap(_say(), px)
-	if not main.lab.on:
-		_blood()
-		if main.won > 40:
-			_won(px + 9)
+	if main.lab.on:                          # 练功房要整个屏幕，这里的都收起来
+		return
+	_blood()
+	if main.won > 40:
+		_won(px + 9)
 	var y: float = size.y - 92.0
-	if not main.lab.on and main.cam.shot != main.cam.WIDE:
+	if main.cam.shot != main.cam.WIDE:
 		y = size.y - 24.0 - _lines.size() * px * 1.5
 		for i: int in _lines.size():
 			write(Vector2(LEFT, y + i * px * 1.5), _lines[i], px, DIM)

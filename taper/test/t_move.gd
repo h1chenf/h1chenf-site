@@ -9,6 +9,7 @@ func run(t: Node) -> void:
 	await t.put(0.0)
 	t.ok(h.is_on_floor(), "站在地上")
 	t.near(h.position.y, 0.0, 0.01, "脚在地面高度")
+	t.near(h.position.x, 0.0, 0.002, "放下来就站在那儿，不自己迈半步")
 
 	t.hold("left")
 	await t.ticks(60)
