@@ -1,0 +1,4 @@
+.godot/
+data/
+export_presets.cfg
+*.uid
