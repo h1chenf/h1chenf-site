@@ -50,7 +50,9 @@ func _sewn(th: Dictionary) -> void:
 	var tight: float = smoothstep(float(th["tight"][0]), float(th["tight"][1]), t)
 	var gone: float = clampf((t - cut - 10.0) / 14.0, 0.0, 1.0)
 	for f: Node3D in hero.marked:
-		var r: Rect2 = f.hurt_rect()
+		if not is_instance_valid(f) or not f.hurts().has(hero.marked[f]):
+			continue                                # 穿住的那一块藏起来了
+		var r: Rect2 = f.hurts()[hero.marked[f]]
 		var c: Vector3 = Vector3(r.get_center().x, r.get_center().y, 0.2)
 		var sag: float = 0.2 * c.distance_to(to) * (1.0 - tight) if t < cut else 0.4 * gone * gone
 		var line: PackedVector3Array = []

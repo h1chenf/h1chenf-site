@@ -32,7 +32,8 @@
 - 游戏以后都做在这里。世界用米和秒，1.75 米是主角的身高；动作按 1/60 秒一格算。
 - 提交前跑 `bash taper/check.sh`，要“全部通过”。加了新东西，同一次在 `taper/test/` 里加一条自检。
 - 别处只认动作名，按键只写在 `taper/core/keys.gd`；手感的数只写在 `taper/hero/nums.gd`。
-- 镜头远近就三种：平时、特写、看景，写在 `taper/camera/follow_cam.gd`。房间哪儿要看景就填 `sights`，别另写推拉。
+- 镜头一直正对侧面，不转。远近就三种：平时、特写、看景，写在 `taper/camera/follow_cam.gd`；哪一刻推近、拉远也写在那儿的 `MOMENTS`，主角、敌人、房间用 `moment()` 报这会儿是哪一刻。房间哪儿要看景就填 `sights`，别另写推拉。
+- 新敌人照 `taper/foes/foe.gd` 开头写的那几样来，挨了刀怎么反应在 `taper/foes/tiers.gd`。BOSS、精英怎么挑招都用 `taper/mind/`，接法见那里的 `说明.md`。
 - 从 `game/` 搬东西是照意思重写，不是整个文件拷过来；像素的数换成米再存。
 - 在用户电脑上不要弹出 Godot 窗口，用无头方式跑。
 

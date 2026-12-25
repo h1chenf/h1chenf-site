@@ -1,5 +1,5 @@
-extends Node3D
-## 练功的木桩：黑剪影。打不死，挨了刀会晃。按 E 它抡一下横杆（轻攻击，架得住），好试架刀、回针、闪过去回马。
+extends "res://foes/foe.gd"
+## 练功的木桩：黑剪影。打不死，挨了刀会晃。按 E 它抡一下横杆（轻攻击，架得住，挨了不掉血），好试架刀、回针、闪过去回马。
 
 const WIND: int = 34                 ## 抡之前往后收几格
 const OPEN: int = 4                  ## 打得到人的几格
@@ -21,7 +21,7 @@ var _arm: Node3D
 
 
 func _init() -> void:
-	add_to_group("foe")
+	super()
 	var ink: ShaderMaterial = ShaderMaterial.new()
 	ink.shader = preload("res://look/silhouette.gdshader")
 	_pole = Node3D.new()
@@ -56,11 +56,11 @@ func _wood(to: Node3D, at: Vector3, r_top: float, r_low: float, tall: float, tur
 	to.add_child(m)
 
 
-func hurt_rect() -> Rect2:
-	return Rect2(position.x - HALF, position.y, HALF * 2.0, TALL)
+func hurts() -> Dictionary[String, Rect2]:
+	return {"木桩": Rect2(position.x - HALF, position.y, HALF * 2.0, TALL)}
 
 
-func strike(hero_x: float) -> void:
+func poke(hero_x: float) -> void:
 	if act < 0:
 		act = 0
 		_count += 1
@@ -71,13 +71,13 @@ func attacks() -> Array[Dictionary]:
 	if act < WIND or act >= WIND + OPEN:
 		return []
 	var r: Rect2 = Rect2(position.x if _side > 0 else position.x - REACH, position.y + 0.7, REACH, 0.8)
-	return [{"id": "%d_%d" % [get_instance_id(), _count], "rect": r, "heavy": false, "from_x": position.x}]
+	return [{"id": str(_count), "rect": r, "dmg": 0, "heavy": false, "from_x": position.x}]
 
 
-func take_hit(info: Dictionary) -> void:
+func wounded(hit: Dictionary) -> void:
 	hits += 1
 	freeze = 4
-	_sway_v = float(info["dir"]) * (0.085 if info["heavy"] else 0.045)
+	_sway_v = float(hit["dir"]) * (0.085 if hit["heavy"] else 0.045)
 
 
 func on_parried() -> void:
@@ -98,6 +98,12 @@ func step() -> void:
 	_sway_v += -_sway * 0.11 - _sway_v * 0.13
 	_sway += _sway_v
 	_pose()
+
+
+func bar() -> Dictionary:
+	if act < 0:
+		return {}
+	return {"name": "木桩抡一下", "total": WIND + OPEN + REST, "at": act, "hits": [[WIND, OPEN, false]]}
 
 
 func _pose() -> void:
