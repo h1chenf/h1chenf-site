@@ -1,7 +1,7 @@
 extends "res://rooms/room.gd"
-## 灰模房：一段平地试招，三级台子试跳和落地，一个木桩的位置。黑剪影加雾，没有别的颜色。
+## 灰模房：一段平地试招，三级台子试跳和落地，一个木桩。黑剪影加雾，没有别的颜色。
 
-const DUMMY_AT: Vector2 = Vector2(4.0, 0.0)
+const POST_AT: Vector2 = Vector2(3.0, 0.0)
 const STEP_RISE: float = 1.2         ## 一级多高。人原地跳能到 1.72 米，一级一级刚好上得去
 
 
@@ -19,6 +19,9 @@ func build() -> void:
 	# 两头立起实墙，不让人撞上看不见的墙
 	solid(Rect2(left - 12.0, 0.0, 12.6, 14.0), -7.0, 1.6)
 	solid(Rect2(right - 0.6, 0.0, 12.6, 14.0), -7.0, 1.6)
+	var post: Node3D = preload("res://foes/post.gd").new()
+	post.position = Vector3(POST_AT.x, POST_AT.y, 0.0)
+	add_child(post)
 	_backdrop()
 
 

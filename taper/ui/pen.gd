@@ -1,0 +1,31 @@
+extends Control
+## 屏幕上写字画条的底子：一份字体，几个小工具。字号按 1080p 写，窗口大小变了自己跟着变。
+
+const PAPER: Color = Color(0.86, 0.87, 0.86)
+const DIM: Color = Color(0.60, 0.63, 0.65)
+const PLATE: Color = Color(0.05, 0.055, 0.065, 0.80)
+
+static var _font: Font
+
+
+static func font() -> Font:
+	if _font == null:
+		var f: SystemFont = SystemFont.new()
+		f.font_names = PackedStringArray(["Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Zen Hei", "SimHei"])
+		_font = f
+	return _font
+
+
+func _init() -> void:
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+func wide(s: String, px: int) -> float:
+	return font().get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+
+
+## 写一行（at = 左上角），返回写到哪儿了。
+func write(at: Vector2, s: String, px: int, c: Color = PAPER) -> float:
+	draw_string(font(), at + Vector2(0.0, font().get_ascent(px)), s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, c)
+	return at.x + wide(s, px)

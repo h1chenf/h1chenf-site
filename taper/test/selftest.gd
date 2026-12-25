@@ -66,6 +66,5 @@ func tap(action: String) -> void:
 ## 把人放到某处，站稳。
 func put(x: float, y: float = 0.0) -> void:
 	release()
-	main.hero.position = Vector3(x, y, 0.0)
-	main.hero.velocity = Vector3.ZERO
+	main.hero.reset(Vector2(x, y))
 	await ticks(20)

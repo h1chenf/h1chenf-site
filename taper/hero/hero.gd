@@ -1,53 +1,841 @@
 extends CharacterBody3D
-## 主角。眼下只有走、跑、跳的骨架，出招和动作还没接。
+## 主角：走跑跳闪、架刀、九招、技能。规矩照旧试玩版的 player.gd，重写成按格走、按米算。
+## main 每一格叫一次 step()，中间什么都不自己跑，练功房才能一格一格放。
+##
+## 身子归谁管：loco（走、跑、停、转身、影穿、跳）、出招（mv）、架刀、挨打。看得见的人是 figure。
+## 招的数在 moves.gd，手感的数在 nums.gd。
+
+signal struck(foe: Node3D, info: Dictionary)      ## 砍中了
+signal parried(at: Vector2)
+signal was_hit
 
 const Nums: GDScript = preload("res://hero/nums.gd")
+const Loco: GDScript = preload("res://hero/loco.gd")
+const Moves: GDScript = preload("res://hero/moves.gd")
+const Figure: GDScript = preload("res://hero/figure.gd")
+const Pad: GDScript = preload("res://core/pad.gd")
+const TICK: float = 60.0
 
+var pad: Pad = Pad.new()
+var loco: Loco = Loco.new()
+var moves: Moves = Moves.new()
+var figure: Figure
 var facing: int = 1
 var running: bool = false
-var figure: Node3D                   ## 看得见的人。现在是站着的模型，动作接上以后换成骨架动画
-var _coyote: float = 0.0
-var _jump_buf: float = 0.0
-var _tap: Dictionary[String, float] = {"left": 9.0, "right": 9.0}
+
+var mv: Dictionary = {}              ## 正在出的招，空的 = 没在出招
+var mt: int = 0                      ## 放到第几格，从 0 数
+var mface: int = 1                   ## 出招时朝哪边；招里转了身，位移和判定还按这个算
+var last_move: String = ""           ## 最近按出来的是哪一招（切新旧版用）
+var stop: int = 0                    ## 砍中顿住，还剩几格
+var dodge_t: int = -1                ## 影穿走了几格，-1 = 没在闪
+var parry_t: int = -1                ## 架刀按下几格了，-1 = 挡不住
+var parry_pose: int = 0
+var parry_n: int = 0                 ## 架刀这个动作放到第几格
+var hurt_t: int = 0
+var safe_t: int = 0
+var hits_log: Array[Array] = []      ## 最近砍中的：[招, 哪一版, 第几格]
+var move_log: PackedStringArray = []
+
+var _mult: float = 1.0
+var _queued: bool = false            # 这一招里又按过 J
+var _want: String = ""               # 提前按的技能
+var _want_t: int = 0
+var _seg: int = -1
+var _hit_now: Array[Node3D] = []     # 这一段已经砍中的
+var marked: Array[Node3D] = []       # 这一招里砍中过的（拽线那一下打的是它们）
+var _caught: bool = false            # 回针：架住了
+var _creep: float = 0.0
+var _hang: int = 0
+var _vy: float = 0.0
+var _push: float = 0.0
+var _glide_v: float = 0.0            # 半空里闪完，剩下的惯性
+var _coyote: int = 0
+var _jump_buf: int = 0
+var _atk_buf: int = 0
+var _dodge_buf: int = 0
+var _parry_buf: int = 0
+var _dodge_cd: int = 0
+var _parry_cd: int = 0
+var _strike_t: int = 0               # 影穿完还能接回马的格数
+var _riposte: int = 0
+var _air_used: bool = false
+var _air_n: int = 0
+var _jumping: bool = false
+var _landed: int = 0
+var _dodge_dir: int = 1
+var _seen: Dictionary[Node3D, int] = {}
+var _tap_dir: int = 0
+var _tap_t: int = 999
+var _run_lock: bool = false
+var _run_off: int = 0
+var _attacks_seen: Dictionary[String, bool] = {}
+var _by: String = ""                 # 上一格身子归谁管
+var _lift: float = 0.0
 
 
 func _init() -> void:
 	axis_lock_linear_z = true
-	floor_snap_length = 0.06
+	floor_snap_length = 0.17
 	var s: CollisionShape3D = CollisionShape3D.new()
 	var box: BoxShape3D = BoxShape3D.new()
 	box.size = Vector3(Nums.BODY.x, Nums.BODY.y, 0.4)
 	s.shape = box
 	s.position.y = Nums.BODY.y * 0.5
 	add_child(s)
-	figure = (load("res://hero/hero.glb") as PackedScene).instantiate()
-	var ink: ShaderMaterial = ShaderMaterial.new()
-	ink.shader = preload("res://look/silhouette.gdshader")
-	for m: MeshInstance3D in figure.find_children("*", "MeshInstance3D", true, false):
-		m.material_override = ink
+	figure = Figure.new()
 	add_child(figure)
 
 
-func step(delta: float) -> void:
-	for side: String in _tap:
-		_tap[side] += delta
-		if Input.is_action_just_pressed(side):
-			if _tap[side] < Nums.DOUBLE_TAP:
-				running = true
-			_tap[side] = 0.0
-	var way: int = int(signf(Input.get_axis("left", "right")))
-	if way == 0:
-		running = false
+## 回到某处站好，手上的事全放下。
+func reset(at: Vector2, face: int = 1) -> void:
+	position = Vector3(at.x, at.y, 0.0)
+	velocity = Vector3.ZERO
+	facing = face
+	_drop_move()
+	loco.enter(face, 0, false, face, false, false, func(_l: PackedInt32Array) -> int: return 0)
+	loco.id = 0
+	for v: String in ["_coyote", "_jump_buf", "_atk_buf", "_dodge_buf", "_parry_buf", "_dodge_cd", "_parry_cd", "_strike_t",
+			"_riposte", "hurt_t", "safe_t", "stop", "parry_pose", "_landed", "_hang", "_air_n"]:
+		set(v, 0)
+	dodge_t = -1
+	parry_t = -1
+	_vy = 0.0
+	_push = 0.0
+	_glide_v = 0.0
+	_jumping = false
+	_want = ""
+	_by = "loco"
+	figure.blend(0)
+	_draw()
+
+
+# ---------------- 一格 ----------------
+
+func step() -> void:
+	if stop > 0:
+		_listen()
+		_stopped()
+		return
+	_count_down()
+	_listen()
+	_retry()
+	if not mv.is_empty() and _in_recovery() and pad.side() != 0:
+		_drop_move()                        # 收招那几格按方向：直接走开
+	var dir: int = pad.side()
+	var push_x: float = _step_move() if not mv.is_empty() else 0.0
+	_move_body(dir, push_x)
+	if not mv.is_empty():
+		_cut()
+		_chain()
+	_foes_strike()
+	if mv.is_empty() and _atk_buf > 0 and hurt_t <= 0 and dodge_t < 0:
+		attack()
+	if _want != "":
+		_try_skill()
+	_draw()
+
+
+func _count_down() -> void:
+	for v: String in ["_dodge_cd", "_parry_cd", "_strike_t", "_riposte", "_atk_buf", "_jump_buf", "_dodge_buf", "_parry_buf",
+			"hurt_t", "safe_t", "_hang", "_landed"]:
+		set(v, maxi(int(get(v)) - 1, 0))
+	_push = move_toward(_push, 0.0, Nums.PUSH_DECAY / TICK)
+	_glide_v = move_toward(_glide_v, 0.0, 26.25 / TICK)
+	_tap_t += 1
+	if parry_pose > 0:
+		parry_pose -= 1
+		parry_n += 1
+	if parry_t >= 0:
+		parry_t += 1
+		if parry_t > Nums.PARRY_OPEN:
+			parry_t = -1
+
+
+## 这一格按下了什么。
+func _listen() -> void:
+	for side: int in [-1, 1]:
+		if pad.hit("left" if side < 0 else "right"):
+			if side == _tap_dir and _tap_t <= Nums.DOUBLE_TAP:
+				_run_lock = true
+				_run_off = 0
+			_tap_dir = side
+			_tap_t = 0
+	for id: String in moves.skills():
+		if pad.hit(id):
+			_want = id
+			_want_t = Nums.BUFFER_SKILL
+	if pad.hit("dodge"):
+		dodge()
+	if pad.hit("parry"):
+		parry()
+	if pad.hit("jump"):
+		jump()
+	if pad.hit("attack"):
+		attack()
+
+
+## 早按了一点的，到能动的那一格放出来。
+func _retry() -> void:
+	if _parry_buf > 0 and _can_parry():
+		parry()
+	if _dodge_buf > 0 and _can_dodge():
+		dodge()
+	if _jump_buf > 0 and is_on_floor():
+		jump()
+
+
+func _wants_run(dir: int) -> bool:
+	if _run_off > Nums.RUN_KEEP:
+		_run_lock = false
+	if dir == 0:
+		_run_off += 1
+		return false
+	_run_off = 0
+	return pad.held("run") or _run_lock
+
+
+## 砍中顿住的那几格：人几乎不动，招式还慢慢往前蹭，刀像是从身子里拖过去的。影穿、架刀马上能解开。
+func _stopped() -> void:
+	stop -= 1
+	if not mv.is_empty():
+		_creep += Nums.STOP_CREEP
+		if _creep >= 1.0:
+			_creep -= 1.0
+			var dx: float = _step_move()
+			if not mv.is_empty():
+				move_and_collide(Vector3(dx, 0.0, 0.0))
+				_cut()
+	_foes_strike()
+	_draw()
+
+
+# ---------------- 按键想做的事 ----------------
+
+func busy() -> bool:
+	return hurt_t > 0 or dodge_t >= 0
+
+
+func jump() -> void:
+	if _in_recovery():
+		_drop_move()
+	if busy() or not mv.is_empty() or parry_pose > 0:
+		return
+	if not is_on_floor() and _coyote <= 0:
+		_jump_buf = Nums.JUMP_BUFFER
+		return
+	_vy = Nums.JUMP
+	_coyote = 0
+	_jump_buf = 0
+	_jumping = true
+	var dir: int = pad.side()
+	var drawn: int = _drawn_face()
+	if dir != 0:
+		facing = dir
+	loco.jump(dir != 0 and _wants_run(dir), facing, drawn)
+	_take("loco", 4)
+
+
+func _can_dodge() -> bool:
+	return not busy() and _dodge_cd <= 0 and not (mv.get("id", "") == "duanyue" and mt < int(mv["free"]))
+
+
+func dodge() -> void:
+	if not _can_dodge():
+		_dodge_buf = Nums.BUFFER_ACT
+		return
+	_dodge_buf = 0
+	_parry_buf = 0
+	stop = 0
+	var drawn: int = _drawn_face()
+	_drop_move()
+	if pad.side() != 0:
+		facing = pad.side()
+	if loco.planted():
+		_jumping = false
+		_vy = 0.0
+		apply_floor_snap()
+	if not loco.active:
+		loco.look = drawn
+	loco.dodge(facing)
+	_dodge_dir = facing
+	_seen.clear()
+	for f: Node3D in _foes():
+		var dx: float = f.hurt_rect().get_center().x - position.x
+		if absf(dx) < 4.7:
+			_seen[f] = 1 if dx * facing > 0.0 else -1
+	parry_pose = 0
+	parry_t = -1
+	_riposte = 0
+	_glide_v = 0.0
+	dodge_t = 0
+
+
+func _can_parry() -> bool:
+	return not busy() and _parry_cd <= 0 and is_on_floor() and not _mid_cut()
+
+
+func parry() -> void:
+	if not _can_parry():
+		_parry_buf = Nums.BUFFER_ACT
+		return
+	_drop_move()
+	_dodge_buf = 0
+	_parry_buf = 0
+	stop = 0
+	parry_t = 0
+	_parry_cd = Nums.PARRY_CD
+	parry_pose = Nums.PARRY_POSE
+	parry_n = 0
+	_strike_t = 0
+
+
+## 刀正在砍、还没砍到东西的那几格，不能收刀。
+func _mid_cut() -> bool:
+	if mv.is_empty() or not _hit_now.is_empty():
+		return false
+	if mv["id"] == "duanyue" and mt < int(mv["free"]) or _lift > 0.12:
+		return true
+	return _window() >= 0
+
+
+func attack() -> void:
+	if busy():
+		_atk_buf = Nums.BUFFER_HIT
+		return
+	if not mv.is_empty():
+		_queued = true
+		return
+	_atk_buf = 0
+	if not is_on_floor():
+		if pad.held("down"):
+			start("duanyue")
+		elif not _air_used:
+			_air_used = true
+			start("tayun")
+		return
+	if _riposte > 0:
+		start("chuanlin", int(moves.pick("chuanlin")["riposte"]), Nums.RIPOSTE_MULT)
+		return
+	if parry_pose > 0:
+		return
+	if _strike_t > 0 and _passed_foe():
+		start("huima")
+		return
+	start(_ground_move("duanshui"))
+
+
+## 地上这一下 J 出哪一招：按住上 = 惊鸿，按住下 = 穿林，跑着 = 掠影，不然是 normal。
+func _ground_move(normal: String) -> String:
+	if pad.held("up"):
+		return "jinghong"
+	if pad.held("down"):
+		return "chuanlin"
+	if normal == "duanshui" and running and pad.side() != 0:
+		return "lueying"
+	return normal
+
+
+## 影穿起步时在前面的敌人，现在到了身后、离得够近：回马。
+func _passed_foe() -> bool:
+	for f: Node3D in _foes():
+		if _seen.get(f, 0) <= 0:
+			continue
+		var behind: float = (position.x - f.hurt_rect().get_center().x) * _dodge_dir
+		if behind > 0.0 and behind <= Nums.HUIMA_REACH:
+			return true
+	return false
+
+
+func _try_skill() -> void:
+	_want_t -= 1
+	if _want_t < 0:
+		_want = ""
+		return
+	if busy() or parry_pose > 0 or not is_on_floor():
+		return
+	var m: Dictionary = moves.pick(_want)
+	var from: int = 0
+	if not mv.is_empty():
+		var over: bool = mt > _last_cut(mv)
+		var door: Array = moves.door(mv, m)
+		if not door.is_empty() and mt >= int(door[0]) and mt < int(door[0]) + 8:
+			from = int(door[1])
+		elif _in_recovery() or (over and mv.has("chain")):
+			from = int(m["lead"])
+		else:
+			return
+	var id: String = _want
+	_want = ""
+	start(id, from)
+
+
+# ---------------- 招式 ----------------
+
+func start(id: String, from: int = 0, mult: float = 1.0) -> void:
+	var m: Dictionary = moves.pick(id, mv)
+	if m.is_empty():
+		return
+	var joined: bool = not mv.is_empty() and moves.seamless(mv, m, mt, from)
+	var same: bool = joined and _seg >= 0 and _open(m, from) >= 0
+	var seg: int = _seg if same else -1    # 岔口正好在刀还砍着的时候：这一刀算同一刀，不重打
+	var cut: Array[Node3D] = _hit_now.duplicate() if same else ([] as Array[Node3D])
+	_drop_move()
+	if pad.side() != 0 and id != "huima":
+		facing = pad.side()
+	mv = m
+	mt = from - 1                           # 按下去的这一格就放第一格：_step_move 会先加一
+	mface = facing
+	_mult = mult
+	_seg = seg
+	_queued = false
+	_caught = false
+	marked = cut.duplicate()
+	_hit_now = cut
+	_creep = 0.0
+	_strike_t = 0
+	_riposte = 0
+	parry_pose = 0
+	parry_t = -1
+	_landed = 0
+	last_move = moves.family(id)
+	move_log.append(id)
+	if move_log.size() > 32:
+		move_log.remove_at(0)
+	var n: int = 0 if joined else (int(m["blend"]) if from == 0 else 4)
+	_take("move", n)
+	mt = from
+	_first = true
+
+
+var _first: bool = false
+
+
+## 招停在这里：收完了，或者被打断。人还在画里的半空，就从那个高度往下落。
+func _drop_move() -> void:
+	if mv.is_empty():
+		return
+	var was: Dictionary = mv
+	mv = {}
+	if int(was["turn"]) >= 0 and mt >= int(was["turn"]):
+		facing = -mface
+	if _lift > 0.12 and not was["air"]:
+		move_and_collide(Vector3(0.0, _lift, 0.0))
+		_vy = 0.0
+	_lift = 0.0
+	_queued = false
+	_hang = 0
+
+
+func _in_recovery() -> bool:
+	return not mv.is_empty() and is_on_floor() and mt >= _free()
+
+
+func _free() -> int:
+	if mv.has("guard") and not _caught:
+		return int(mv["guard"]["free"])
+	return int(mv["free"])
+
+
+func _end() -> int:
+	return int(mv["guard"]["end"]) if mv.has("guard") and not _caught else int(mv["n"])
+
+
+## 招往前走一格，返回这一格身子往右挪几米。
+func _step_move() -> float:
+	if _first:
+		_first = false
 	else:
-		facing = way
-	velocity.x = way * (Nums.RUN if running or Input.is_action_pressed("run") else Nums.WALK)
-	_coyote = Nums.COYOTE if is_on_floor() else _coyote - delta
-	_jump_buf = Nums.JUMP_BUFFER if Input.is_action_just_pressed("jump") else _jump_buf - delta
-	if _jump_buf > 0.0 and _coyote > 0.0:
-		velocity.y = Nums.JUMP
-		_jump_buf = 0.0
-		_coyote = 0.0
+		mt += 1
+	var id: String = mv["id"]
+	if mv.has("gate"):                      # 踏云：第一刀收的时候没再按，就不出第二刀
+		var g: Array = mv["gate"]
+		if mt >= int(g[0]) and mt <= int(g[1]) and _queued:
+			_queued = false
+			mt = maxi(mt, int(g[1]) + 1) if bool(g[2]) else mt
+			mv = mv.duplicate()
+			mv.erase("gate")
+		elif mt > int(g[1]):
+			_drop_move()
+			return 0.0
+	if id == "duanyue" and mt >= int(mv["slam"]) and not is_on_floor() and _vy < 0.0:
+		mt = int(mv["plunge"])              # 还没落地：贯落那几格来回放
+	if mv.has("land") and mt == int(mv["land"]) and not is_on_floor():
+		mt -= 1                             # 脚还没沾地：停在伸腿等落地的那一格
+	if mt >= _end():
+		var again: bool = _queued
+		_drop_move()
+		if again:
+			attack()
+		return 0.0
+	if mv.has("rise") and mt == int(mv["rise"]):
+		_vy = Nums.RISE
+	if id == "duanyue":
+		return 0.0
+	var adv: PackedFloat32Array = mv["adv"]
+	var dx: float = adv[mt] - (adv[mt - 1] if mt > 0 and not (_caught and mt == int(mv["guard"]["go"])) else 0.0)
+	if dx > 0.0 and not _in(mv["through"]):
+		dx = minf(dx, _room_ahead(mface))
+	return dx * mface
+
+
+func _in(windows: Array) -> bool:
+	for w: Array in windows:
+		if mt >= int(w[0]) and mt < int(w[1]):
+			return true
+	return false
+
+
+## 往 dir 冲的时候，离最近的敌人身子还有多少空当。
+func _room_ahead(dir: int) -> float:
+	var room: float = INF
+	var me: Rect2 = hurt_rect()
+	var keep: float = float(mv.get("gap", Nums.BODY_GAP))
+	for f: Node3D in _foes():
+		var r: Rect2 = f.hurt_rect()
+		if r.end.y < me.position.y or r.position.y > me.end.y:
+			continue
+		var gap: float = (r.position.x - position.x) if dir > 0 else (position.x - r.end.x)
+		if gap > 0.0:
+			room = minf(room, maxf(gap - keep, 0.0))
+	return room
+
+
+## 判定正开着第几段，-1 = 没开。
+func _window() -> int:
+	return _open(mv, mt)
+
+
+## 某一招放到第 k 格，开着的是第几段。
+func _open(m: Dictionary, k: int) -> int:
+	var hs: Array = m["hits"]
+	for i: int in hs.size():
+		if k >= int(hs[i]["t"]) and k < int(hs[i]["t"]) + int(hs[i]["n"]):
+			return i
+	return -1
+
+
+func _last_cut(m: Dictionary) -> int:
+	var h: Dictionary = m["hits"][-1]
+	return int(h["t"]) + int(h["n"]) - 1
+
+
+## 这一格的攻击框（世界里），没有就是空的。
+func cut_rect() -> Rect2:
+	if mv.is_empty():
+		return Rect2()
+	var i: int = _window()
+	if i < 0 or mv["hits"][i].get("who", "") == "threaded":
+		return Rect2()
+	var h: Dictionary = mv["hits"][i]
+	var b: Variant = h["rect"]
+	if h.has("rects"):
+		b = h["rects"][mini(mt - int(h["t"]), h["rects"].size() - 1)]
+	return Rect2() if b == null else place_rect(b)
+
+
+## 相对脚底、朝前为正的框 → 世界里的框。
+func place_rect(b: Array) -> Rect2:
+	var x0: float = float(b[0]) if mface > 0 else -float(b[2])
+	return Rect2(position.x + x0, position.y + float(b[1]), float(b[2]) - float(b[0]), float(b[3]) - float(b[1]))
+
+
+func hurt_rect() -> Rect2:
+	return Rect2(position.x - Nums.HURT.x * 0.5, position.y + _lift, Nums.HURT.x, Nums.HURT.y)
+
+
+func safe() -> bool:
+	return dodge_t >= 0 or safe_t > 0 or (not mv.is_empty() and _in(mv["safe"]))
+
+
+func guarding() -> bool:
+	if parry_t >= 0:
+		return true
+	if mv.is_empty() or not mv.has("guard") or _caught:
+		return false
+	return mt >= int(mv["guard"]["from"]) and mt < int(mv["guard"]["to"])
+
+
+func _cut() -> void:
+	if mv.is_empty() or (mv.has("guard") and not _caught):
+		return
+	var i: int = _window()
+	if i < 0:
+		return
+	var h: Dictionary = mv["hits"][i]
+	if i != _seg:
+		_seg = i
+		_hit_now.clear()
+		get_tree().call_group("sound", "play", "swing", -6.0 if _heavy(h) else -10.0)
+	var threaded: bool = h.get("who", "") == "threaded"
+	var r: Rect2 = cut_rect()
+	for f: Node3D in (marked if threaded else _foes()):
+		if f in _hit_now or not (threaded or r.intersects(f.hurt_rect())):
+			continue
+		_hit_now.append(f)
+		if not f in marked:
+			marked.append(f)
+		var side: float = f.hurt_rect().get_center().x - position.x
+		var dir: int = mface if absf(side) < 0.03 else int(signf(side))
+		var heavy: bool = _heavy(h)
+		stop = maxi(stop, mini(int(h["stop"]) + (Nums.STOP_HEAVY if heavy else 0), Nums.STOP_MAX))
+		if mv["id"] == "tayun" and not is_on_floor():
+			_hang = Nums.HANG
+			_vy = 0.0
+		hits_log.append([mv["id"], mv["ver"], mt])
+		if hits_log.size() > 32:
+			hits_log.pop_front()
+		var touch: Rect2 = r.intersection(f.hurt_rect())
+		var info: Dictionary = {"dmg": float(h["dmg"]) * _mult, "heavy": heavy, "dir": -dir if threaded else dir,
+			"at": touch.get_center() if touch.has_area() else f.hurt_rect().get_center(), "push": float(h.get("push", 0.2))}
+		f.take_hit(info)
+		get_tree().call_group("sound", "play", "heavy" if heavy else "cut")
+		struck.emit(f, info)
+
+
+func _heavy(h: Dictionary) -> bool:
+	return bool(h.get("fin", false)) or float(h["dmg"]) >= 1.5 or _mult > 1.0
+
+
+## 收招时又按过 J：断水 → 逆鳞 → 折竹；按着上、下改接惊鸿、穿林；惊鸿离地后接踏云（按着下 = 断岳）。
+func _chain() -> void:
+	if mv.is_empty() or not _queued or mv.has("gate"):
+		return
+	var id: String = mv["id"]
+	if id == "jinghong" and not is_on_floor():
+		if mt >= int(mv["chain"]):
+			if pad.held("down"):
+				start("duanyue")
+			else:
+				_air_used = true
+				var j: Array = moves.after_jinghong(mv)
+				start(j[0], j[1])
+		return
+	if not is_on_floor():
+		return
+	if not mv.has("next"):
+		if _in_recovery():
+			_drop_move()
+			attack()
+		return
+	if mt < int(mv["chain"]):
+		return
+	var nxt: String = _ground_move(mv["next"])
+	var m: Dictionary = moves.pick(nxt, mv)
+	var door: Array = moves.door(mv, m)
+	start(nxt, int(door[1]) if not door.is_empty() else int(m["lead"]))
+
+
+# ---------------- 身子往哪走 ----------------
+
+func _move_body(dir: int, push_x: float) -> void:
+	var on: bool = is_on_floor()
+	var vx: float = 0.0
+	if hurt_t <= 0 and (dir != 0 or dodge_t < 0):
+		running = _wants_run(dir)
+	var free: bool = mv.is_empty() and parry_pose <= 0 and hurt_t <= 0
+	if dodge_t >= 0 or (free and not _aloft() and _glide_v == 0.0):
+		vx = _walk(dir) * TICK
+	elif free:
+		vx = float(dir) * (Nums.RUN if running else Nums.WALK) if _glide_v == 0.0 else _glide_v
+	elif not mv.is_empty() and mv["id"] == "tayun" and not on:
+		vx = float(dir) * (Nums.RUN if running else Nums.WALK)
+	if dodge_t >= 0:
+		dodge_t += 1
+		_vy = 0.0
+		if dodge_t >= Nums.DODGE_TICKS:
+			dodge_t = -1
+			_dodge_cd = Nums.DODGE_CD
+			_strike_t = Nums.DODGE_STRIKE
+			if not on:
+				_glide_v = vx
+	elif mv.get("id", "") == "duanyue" and mt < int(mv["slam"]):
+		_vy = 0.0 if mt < int(mv["plunge"]) else -Nums.PLUNGE.y
+		vx = 0.0 if mt < int(mv["plunge"]) else Nums.PLUNGE.x * mface
 	else:
-		velocity.y = maxf(velocity.y - Nums.GRAVITY * delta, -Nums.FALL_MAX)
+		vx += push_x * TICK + _push
+		if _hang > 0:
+			_vy = 0.0
+		elif on and _vy <= 0.0:
+			_vy = -0.5
+			_coyote = Nums.COYOTE
+		else:
+			_coyote = 0 if _jumping else _coyote - 1
+			_vy = maxf(_vy - Nums.GRAVITY / TICK, -Nums.FALL_MAX)
+	velocity = Vector3(vx, _vy, 0.0)
 	move_and_slide()
-	figure.scale.x = float(facing)
+	position.z = 0.0
+	if is_on_ceiling():
+		_vy = minf(_vy, 0.0)
+	if dir != 0 and dodge_t < 0 and mv.is_empty() and hurt_t <= 0 and parry_pose <= 0:
+		facing = dir
+	if is_on_floor() and _vy <= 0.0:
+		_land(dir)
+	else:
+		_air_n += 1
+	if mv.is_empty() and hurt_t <= 0 and parry_pose <= 0 and dodge_t < 0 and _aloft():
+		if not loco.active or _by != "loco":
+			loco.fall(facing)
+			_take("loco", 6)
+		loco.fly(_vy, _ground_in(), facing)
+
+
+func _aloft() -> bool:
+	return _jumping or (not is_on_floor() and _air_n >= 4)
+
+
+func _land(dir: int) -> void:
+	var fell: bool = _air_n > 2
+	_jumping = false
+	_air_n = 0
+	_air_used = false
+	if not mv.is_empty():
+		if mv["id"] == "duanyue" and mt < int(mv["slam"]) and fell:
+			mt = int(mv["slam"])
+			_vy = 0.0
+		elif mv["air"] and mv["id"] != "duanyue" and mt >= int(mv.get("rise", 0)) + 3:
+			if mv.has("land") and mt > _last_cut(mv):
+				mt = maxi(mt, int(mv["land"]))   # 刀都出完了：接着放落地、收刀
+			elif not mv.has("land") or mt < int(mv["land"]):
+				_drop_move()
+				_landed = 12
+	elif loco.active and loco.flying:
+		_glide_v = 0.0
+		loco.touch(dir, _wants_run(dir), facing)
+
+
+## 踩着地走一格，返回往右挪几米。
+func _walk(dir: int) -> float:
+	if dodge_t < 0 and dir != 0 and test_move(global_transform, Vector3(0.04 * dir, 0.0, 0.0)):
+		dir = 0                                 # 顶着墙：站住，不在原地蹬腿
+	var air: bool = dodge_t >= 0 and not test_move(global_transform, Vector3(0.0, -0.12, 0.0))
+	if not loco.active or _by != "loco":
+		var drawn: int = _drawn_face()
+		loco.look = drawn
+		loco.enter(drawn, dir, running, facing, _landed > 0, air, _best_door.bind(drawn))
+		_landed = 0
+		_take("loco", 6)
+	if dir == 0 and loco.ask == 0:
+		loco.look = facing
+	return loco.step(dir, running, not air)
+
+
+func _best_door(list: PackedInt32Array, drawn: int) -> int:
+	return figure.nearest(list, moves.loco_start, drawn != figure._face)
+
+
+## 照现在这样掉下去，再过几格脚沾地。最多往前看 14 格，看不到 = -1。
+func _ground_in() -> float:
+	if _vy > 4.0:
+		return -1.0
+	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	var q: Vector3 = position
+	var v: Vector3 = Vector3(velocity.x, _vy, 0.0)
+	for i: int in 14:
+		v.y = maxf(v.y - Nums.GRAVITY / TICK, -Nums.FALL_MAX)
+		var to: Vector3 = q + v / TICK
+		var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(q + Vector3(0, 0.23, 0), to, 1, [get_rid()]))
+		if not hit.is_empty():
+			return float(i) + clampf((q.y - hit["position"].y) / maxf(q.y - to.y, 0.003), 0.0, 1.0)
+		q = to
+	return -1.0
+
+
+# ---------------- 挨打、架刀 ----------------
+
+func _foes() -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	for n: Node in get_tree().get_nodes_in_group("foe"):
+		out.append(n as Node3D)
+	return out
+
+
+func _foes_strike() -> void:
+	if _attacks_seen.size() > 200:
+		_attacks_seen.clear()
+	var me: Rect2 = hurt_rect()
+	for f: Node3D in _foes():
+		for a: Dictionary in f.attacks():
+			if _attacks_seen.has(a["id"]) or not me.intersects(a["rect"]):
+				continue
+			_attacks_seen[a["id"]] = true
+			var front: bool = (float(a["from_x"]) - position.x) * facing > 0.0
+			if dodge_t >= 0 or (not mv.is_empty() and _in(mv["safe"])):
+				continue
+			if front and guarding() and not a["heavy"]:
+				_parry_ok(f, a["rect"])
+			elif safe_t <= 0:
+				_take_hit(float(a["from_x"]))
+
+
+func _parry_ok(f: Node3D, r: Rect2) -> void:
+	stop = maxi(stop, Nums.STOP_PARRY)
+	f.on_parried()
+	get_tree().call_group("sound", "play", "parry")
+	parried.emit(Vector2(position.x + facing * 0.35, clampf(r.get_center().y, position.y + 0.6, position.y + 1.35)))
+	if not mv.is_empty():                   # 回针：跳到还手那一段
+		_caught = true
+		mt = int(mv["guard"]["go"]) - 1
+		_take("move", 4)
+		return
+	parry_t = -1
+	_push = -float(facing) * Nums.PARRY_PUSH
+	parry_pose = 10
+	_riposte = Nums.RIPOSTE
+
+
+func _take_hit(from_x: float) -> void:
+	_drop_move()
+	loco.ask = 0
+	hurt_t = Nums.HURT_TICKS
+	safe_t = Nums.SAFE_AFTER_HURT
+	stop = maxi(stop, Nums.STOP_HURT)
+	parry_pose = 0
+	parry_t = -1
+	_push = 3.5 if position.x >= from_x else -3.5
+	_queued = false
+	_take("hurt", 3)
+	get_tree().call_group("sound", "play", "hurt")
+	was_hit.emit()
+
+
+# ---------------- 画 ----------------
+
+## 身子换给另一套动作管：从现在的样子用 n 格揉过去。
+func _take(who: String, n: int) -> void:
+	_by = who
+	if who != "loco":
+		loco.active = false
+	figure.blend(n)
+
+
+func _drawn_face() -> int:
+	if _by == "loco" and loco.active:
+		return loco.face
+	if _by == "move" and not mv.is_empty() and int(mv["turn"]) >= 0 and mt >= int(mv["turn"]):
+		return -mface
+	return facing
+
+
+func _draw() -> void:
+	_lift = 0.0
+	var up: float = 0.0
+	if not mv.is_empty():
+		var l: float = mv["lift"][mt]
+		if mv["air"]:
+			up = -l                             # 人自己在往上走，画里抬起来的那一截要减掉
+		else:
+			_lift = l
+		figure.show_frame(int(mv["start"]) + mt, mface, _window() >= 0)
+	elif hurt_t > 0:
+		var h: Dictionary = moves.clip("hurt")
+		figure.show_frame(int(h["start"]) + mini(Nums.HURT_TICKS - hurt_t, int(h["n"]) - 1), facing)
+	elif parry_pose > 0:
+		if _by != "parry":
+			_take("parry", 2)
+		var p: Dictionary = moves.clip("parry")
+		figure.show_frame(int(p["start"]) + mini(parry_n, 10), facing)
+	elif loco.active:
+		up = loco.lift - moves.loco_lift(loco.id) if loco.aloft() else 0.0
+		figure.show_frame(moves.loco_start + loco.id, loco.face)
+	figure.position.y = up

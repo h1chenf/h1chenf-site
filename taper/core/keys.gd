@@ -13,7 +13,24 @@ const TABLE: Array[Array] = [
 	["attack", [KEY_J, KEY_X], [JOY_BUTTON_X], []],
 	["dodge", [KEY_K, KEY_SHIFT], [JOY_BUTTON_B], []],
 	["parry", [KEY_L, KEY_Q], [JOY_BUTTON_RIGHT_SHOULDER], []],
+	["chansi", [KEY_U], [JOY_BUTTON_Y], []],
+	["fanyao", [KEY_I], [JOY_BUTTON_LEFT_SHOULDER], []],
+	["chuanzhen", [KEY_O], [JOY_BUTTON_DPAD_UP], []],
+	["huifeng", [KEY_H], [JOY_BUTTON_DPAD_RIGHT], []],
+	["liebei", [KEY_N], [JOY_BUTTON_DPAD_DOWN], []],
+	["yishan", [KEY_M], [JOY_BUTTON_DPAD_LEFT], []],
+	["feisuo", [KEY_Y], [], []],
+	["jianzhu", [KEY_G], [], []],
+	["huizhen", [KEY_P], [], []],
+	["yaozhu", [KEY_B], [], []],
 ]
+
+
+static func actions() -> PackedStringArray:
+	var out: PackedStringArray = []
+	for row: Array in TABLE:
+		out.append(row[0])
+	return out
 
 
 static func install() -> void:

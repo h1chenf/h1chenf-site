@@ -12,13 +12,14 @@ const FOOT_AT: float = 0.30          ## 脚站在屏幕从下往上三成的地�
 const TILT: float = 0.055            ## 镜头比画面中心高一点往下看，看得见一窄条地面
 const FOLLOW: float = 6.0
 const LEAD: float = 0.55             ## 往脸朝的那边多看多少米
-const KICK_BACK: float = 16.0
 
 var target: Node3D
 var room: Node3D
 var size_index: int = 1
 var view: float = SIZES[1].view      ## 眼下一屏装下多少米，换档时慢慢过去
 var kick: Vector2 = Vector2.ZERO     ## 砍中时镜头顶一下，自己弹回来（米）
+var _kick_a: Vector2 = Vector2.ZERO
+var _kick_t: float = 9.0
 var _at: Vector2
 var _lead: float = 0.0
 var _floor_y: float = 0.0
@@ -45,6 +46,14 @@ func snap() -> void:
 	_place()
 
 
+## 顺着刀顶一下再弹回来，不是乱抖。amount 是旧版的像素数（一屏高 360），按现在一屏多高折成米。
+func push(dir: Vector2, amount: float) -> void:
+	var m: float = amount / 360.0 * view
+	if m > kick.length():
+		_kick_a = dir.normalized() * m
+		_kick_t = 0.0
+
+
 ## 每一格走一下。由 main 按顺序叫，这样练功房停住时镜头也停。
 func step(delta: float) -> void:
 	view = lerpf(view, SIZES[size_index].view, 1.0 - exp(-7.0 * delta))
@@ -55,7 +64,8 @@ func step(delta: float) -> void:
 		# 跳起来镜头先不动，跳得太高或者掉下去了才跟
 		_floor_y = clampf(_floor_y, target.position.y - view * 0.32, maxf(target.position.y, room.floor_min))
 	_at = _at.lerp(_goal(), 1.0 - exp(-FOLLOW * delta))
-	kick = kick.lerp(Vector2.ZERO, 1.0 - exp(-KICK_BACK * delta))
+	_kick_t += delta
+	kick = _kick_a * exp(-_kick_t * 13.0) * cos(_kick_t * 41.0) if _kick_t < 0.35 else Vector2.ZERO
 	_place()
 
 

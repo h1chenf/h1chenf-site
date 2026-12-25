@@ -1,0 +1,239 @@
+extends "res://ui/pen.gd"
+## 练功房：慢放、一格一格走、判定框、招式阶段。从旧试玩版的 lab/ 搬来。Tab 开关。
+##   1 原速　2 半速　3 四分之一　4 停住　句号键 走一格（按住连着走）
+## 慢放不是把每一格切碎，是一格一格照原样放、隔几个物理帧才放一格：慢着看到的每一格和原速打的时候是同一格。
+## 游戏每一格本来就由 main 一步步叫，这里只管回答“这个物理帧走不走”。
+## 屏幕上的“第几格”从 1 数起；代码和数据里从 0 数起，差 1。
+
+const SPEED: Array[Array] = [[1, "1 原速"], [2, "2 半速"], [4, "3 四分之一"], [0, "4 停住"]]
+const KEEP: int = 3                          ## 最近几个动作留在屏幕上
+enum { PLAIN, WIND, HIT, BETWEEN, BACK, GUARD, SAFE, PERFECT, STUN }
+const SAY: PackedStringArray = ["", "前摇", "判定", "两刀之间", "后摇", "架得住", "砍不到你", "砍不到你，擦着刀算完美", "硬直"]
+# 灰模里只有这块仪表有颜色：它是给调手感看的，不是游戏画面
+const INK: Array[Color] = [Color(0.36, 0.37, 0.39), Color(0.45, 0.60, 0.80), Color(0.93, 0.33, 0.22), Color(0.29, 0.39, 0.53),
+	Color(0.55, 0.54, 0.51), Color(1.0, 0.80, 0.33), Color(0.26, 0.68, 0.64), Color(0.62, 0.95, 0.88), Color(0.62, 0.42, 0.66)]
+const FREE: Color = Color(0.55, 0.83, 0.42)
+
+var main: Node3D
+var on: bool = false
+var speed: int = 1                           ## 每几个物理帧走一格；0 = 停住
+var steps: int = 0                           ## 停住的时候还要走几格
+var rows: Array[Dictionary] = []             ## 最近的动作，最新的在最前：{key, name, total, ph, free, at, hits, live}
+var _beat: int = 0
+var _logged: int = 0
+
+
+func _ready() -> void:
+	visible = false
+
+
+func toggle() -> void:
+	on = not on
+	visible = on
+	speed = 1
+	steps = 0
+	rows.clear()
+
+
+## 这个物理帧，游戏走不走一格。
+func go() -> bool:
+	if not on or speed == 1:
+		return true
+	if speed == 0:
+		if steps <= 0:
+			return false
+		steps -= 1
+		return true
+	_beat += 1
+	if _beat < speed:
+		return false
+	_beat = 0
+	return true
+
+
+func key(k: InputEventKey) -> bool:
+	if k.physical_keycode == KEY_TAB and not k.echo:
+		toggle()
+		return true
+	if not on:
+		return false
+	match k.physical_keycode:
+		KEY_1:
+			speed = 1
+		KEY_2:
+			speed = 2
+		KEY_3:
+			speed = 4
+		KEY_4:
+			speed = 0
+		KEY_PERIOD:
+			speed = 0
+			steps += 1
+		_:
+			return false
+	return true
+
+
+# ---------------- 认出这一格 ----------------
+
+## 游戏走完一格，看看主角在做什么。阶段都从 hero 真正在用的数里算，不另外抄一份。
+func watch() -> void:
+	if not on:
+		return
+	var h: CharacterBody3D = main.hero
+	var now: Dictionary = {}
+	if not h.mv.is_empty():
+		now = _row("%s%s%s" % [h.mv["id"], h.mv["ver"], h._caught], "%s（%s）" % [h.mv["title"], h.moves.VER[h.mv["ver"]]], h._end(), h.mt)
+		if now["new"]:
+			_paint(h, now)
+	elif h.dodge_t >= 0:
+		now = _row("dodge", "影穿", h.Nums.DODGE_TICKS, h.dodge_t)
+		for i: int in now["total"]:
+			now["ph"][i] = PERFECT if i < h.Nums.PERFECT else SAFE
+	elif h.hurt_t > 0:
+		now = _row("hurt", "挨打", h.Nums.HURT_TICKS, h.Nums.HURT_TICKS - h.hurt_t)
+		(now["ph"] as Array).fill(STUN)
+	elif h.parry_pose > 0:
+		now = _row("parry", "架刀", h.Nums.PARRY_POSE, h.parry_n)
+		for i: int in now["total"]:
+			now["ph"][i] = GUARD if i < h.Nums.PARRY_OPEN else BACK
+	else:
+		for r: Dictionary in rows:
+			r["live"] = false
+	if h.hits_log.size() > 0 and h.hits_log.back() != _last_hit():
+		_note_hit(h.hits_log.back())
+	queue_redraw()
+
+
+var _hit_seen: Array = []
+
+
+func _last_hit() -> Array:
+	return _hit_seen
+
+
+func _note_hit(x: Array) -> void:
+	_hit_seen = x
+	for r: Dictionary in rows:
+		if String(r["key"]).begins_with(String(x[0]) + String(x[1])):
+			if not int(x[2]) in (r["hits"] as Array):
+				r["hits"].append(int(x[2]))
+			return
+
+
+func _row(id: String, name_: String, total: int, at: int) -> Dictionary:
+	at = clampi(at, 0, total - 1)
+	if not rows.is_empty() and rows[0]["live"] and rows[0]["key"] == id and at >= int(rows[0]["at"]):
+		rows[0]["at"] = at
+		rows[0]["new"] = false
+		return rows[0]
+	for r: Dictionary in rows:
+		r["live"] = false
+	var ph: Array[int] = []
+	ph.resize(total)
+	var free: Array[int] = []
+	free.resize(total)
+	rows.push_front({"key": id, "name": name_, "total": total, "ph": ph, "free": free, "at": at, "hits": [], "live": true, "new": true})
+	if rows.size() > KEEP:
+		rows.resize(KEEP)
+	return rows[0]
+
+
+func _paint(h: CharacterBody3D, r: Dictionary) -> void:
+	var m: Dictionary = h.mv
+	var hs: Array = m["hits"]
+	var first: int = int(hs[0]["t"])
+	var last: int = h._last_cut(m)
+	var waiting: bool = m.has("guard") and not h._caught
+	for t: int in r["total"]:
+		var k: int = WIND if t < first else (BACK if t > last else BETWEEN)
+		for x: Dictionary in hs:
+			if t >= int(x["t"]) and t < int(x["t"]) + int(x["n"]):
+				k = HIT
+		if waiting:
+			k = GUARD if t >= int(m["guard"]["from"]) and t < int(m["guard"]["to"]) else (WIND if t < int(m["guard"]["from"]) else BACK)
+		r["ph"][t] = k
+		r["free"][t] = 2 if t >= h._free() and not m["air"] else int(m.has("chain") and t >= int(m["chain"]))
+
+
+# ---------------- 画 ----------------
+
+func _px(p: Vector2) -> Vector2:
+	return main.cam.unproject_position(Vector3(p.x, p.y, 0.0))
+
+
+func _box(r: Rect2, c: Color, fill: float = 0.0) -> void:
+	if not r.has_area():
+		return
+	var a: Vector2 = _px(Vector2(r.position.x, r.end.y))
+	var b: Rect2 = Rect2(a, _px(Vector2(r.end.x, r.position.y)) - a)
+	if fill > 0.0:
+		draw_rect(b, Color(c, fill))
+	draw_rect(b, c, false, 2.0)
+
+
+func _draw() -> void:
+	var h: CharacterBody3D = main.hero
+	_box(h.hurt_rect(), Color(0.45, 0.95, 0.50, 0.45 if h.safe() else 1.0))
+	_box(h.cut_rect(), INK[HIT], 0.16)
+	for f: Node3D in get_tree().get_nodes_in_group("foe"):
+		_box(f.hurt_rect(), Color(0.40, 0.72, 1.0))
+		for a: Dictionary in f.attacks():
+			_box(a["rect"], INK[GUARD], 0.16)
+
+	var w: float = size.x
+	draw_rect(Rect2(32, 24, w - 64, 232), PLATE)
+	var x: float = write(Vector2(56, 38), "练功房", 24) + 28.0
+	for s: Array in SPEED:
+		var here: bool = speed == int(s[0])
+		if here:
+			draw_rect(Rect2(x - 8, 38, wide(s[1], 22) + 16, 32), PAPER)
+		x = write(Vector2(x, 39), s[1], 22, Color(0.05, 0.05, 0.06) if here else DIM) + 24.0
+	var keys: String = "句号键 走一格（按住连走）　E 木桩抡一下　Z 摆回原位　Tab 关"
+	write(Vector2(w - 56 - wide(keys, 20), 40), keys, 20, DIM)
+	if rows.is_empty():
+		write(Vector2(56, 92), "出一招，这里就会把它一格一格排开", 24, DIM)
+	else:
+		var r: Dictionary = rows[0]
+		x = write(Vector2(56, 80), r["name"], 32, PAPER if r["live"] else DIM) + 26.0
+		x = write(Vector2(x, 80), "第 %d / %d 格" % [int(r["at"]) + 1, int(r["total"])], 32, PAPER if r["live"] else DIM) + 26.0
+		if r["live"]:
+			x = write(Vector2(x, 80), SAY[r["ph"][int(r["at"])]], 32, INK[r["ph"][int(r["at"])]]) + 26.0
+		if h.stop > 0:
+			write(Vector2(x, 90), "砍中顿住，还剩 %d 格" % h.stop, 22, INK[GUARD])
+		var cell: float = 16.0
+		for q: Dictionary in rows:
+			cell = minf(cell, (w - 56 - 330) / float(q["total"]))
+		_bar(Vector2(300, 128), r, cell, 26.0, true)
+		for i: int in range(1, rows.size()):
+			var y: float = 180.0 + (i - 1) * 30.0
+			write(Vector2(56, y - 5), rows[i]["name"], 19, DIM)
+			_bar(Vector2(300, y), rows[i], cell, 12.0, false)
+	draw_rect(Rect2(32, size.y - 150, w - 64, 44), PLATE)
+	x = 56.0
+	for i: int in [WIND, HIT, BETWEEN, BACK, GUARD, SAFE]:
+		draw_rect(Rect2(x, size.y - 136, 16, 16), INK[i])
+		x = write(Vector2(x + 22, size.y - 141), SAY[i], 19, DIM) + 20.0
+	for g: Array in [[Color(0.45, 0.95, 0.5), "你挨打的框"], [Color(0.4, 0.72, 1.0), "木桩挨打的框"]]:
+		draw_rect(Rect2(x, size.y - 136, 16, 16), g[0], false, 2.0)
+		x = write(Vector2(x + 22, size.y - 141), g[1], 19, DIM) + 20.0
+	draw_rect(Rect2(x, size.y - 131, 22, 6), FREE)
+	write(Vector2(x + 28, size.y - 141), "能断（细的只能接下一刀）　小三角：砍中", 19, DIM)
+
+
+## 一招排成一条，一格就是 1/60 秒。放过的亮，没放到的暗，白框是现在这一格；小三角 = 这一格砍中了。
+func _bar(at: Vector2, r: Dictionary, cell: float, tall: float, big: bool) -> void:
+	var gap: float = 1.0 if cell > 5.0 else 0.0
+	for i: int in int(r["total"]):
+		draw_rect(Rect2(at.x + cell * i, at.y, cell - gap, tall), Color(INK[r["ph"][i]], 1.0 if i <= int(r["at"]) else 0.32))
+		if big and r["free"][i] > 0:
+			draw_rect(Rect2(at.x + cell * i, at.y + tall + 2, cell, 6.0 if r["free"][i] == 2 else 2.5), FREE)
+		if big and (i + 1) % 10 == 0:
+			var s: String = str(i + 1)
+			write(Vector2(at.x + cell * (i + 0.5) - wide(s, 15) * 0.5, at.y + tall + 6), s, 15, DIM)
+	for i: int in r["hits"]:
+		var m: Vector2 = Vector2(at.x + cell * (i + 0.5), at.y + 1)
+		var t: float = 8.0 if big else 5.0
+		draw_colored_polygon(PackedVector2Array([m, m + Vector2(-t, -t * 1.3), m + Vector2(t, -t * 1.3)]), PAPER)
+	if r["live"]:
+		draw_rect(Rect2(at.x + cell * int(r["at"]) - 1, at.y - 2, cell + 1, tall + 4), Color.WHITE, false, 2.0)
