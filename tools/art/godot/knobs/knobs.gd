@@ -11,6 +11,8 @@ const NAMES := {
 }
 const TITLE := {base = "底子", dense = "密度", line = "线", color = "颜色", body = "人物"}
 const ORDER := ["base", "dense", "line", "color", "body"]
+## 没守住画面规范的，屏幕上明着写。数是 gates.py 和 main.gd --clear 量的
+const FAIL := {line = {2: "铺满没守住规范：石阶、桥、黑湖里给眼睛歇的地方不到一半"}}
 const LOW := [360, 540, 720]            ## 三种密度的画面各多少像素高：人占画面六分之一上下
 
 ## 现成的几组，当起点

@@ -25,6 +25,7 @@ var note: Label
 var veil: ColorRect
 var fixed := Vector2i.ZERO
 var busy := true
+var fade: Tween
 var tour: Dictionary = {}            ## 每一组走了多少秒
 
 
@@ -66,6 +67,7 @@ func _ready() -> void:
 	view.add_child(walk)
 	hud = _label(Vector2(28, 22))
 	note = _label(Vector2(28, 0))
+	note.modulate.a = 0.0
 	veil = ColorRect.new()
 	veil.color = Color(0, 0, 0, 0)
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -137,6 +139,9 @@ func _say(area: Vector2i) -> void:
 		for i in Knobs.NAMES[k].size():
 			opts.append(("【%s】" if i == knobs.get(k) else "　%s　") % Knobs.NAMES[k][i])
 		rows.append("%s　%s　%s" % [OS.get_keycode_string(TURN.find_key(k)), Knobs.TITLE[k], "".join(opts)])
+	for k: String in Knobs.FAIL:
+		if Knobs.FAIL[k].has(knobs.get(k)):
+			rows.append("× " + Knobs.FAIL[k][knobs.get(k)])
 	rows.append("\n← → 走　Shift 慢走　空格 和上一组来回比　S 存下这一组　H 收起字　Esc 退出")
 	hud.text = "\n".join(rows)
 	var big := area.y / 1080.0
@@ -203,7 +208,10 @@ func _unhandled_key_input(e: InputEvent) -> void:
 func _tell(text: String) -> void:
 	note.text = text
 	note.modulate.a = 1.0
-	create_tween().tween_property(note, "modulate:a", 0.0, 1.0).set_delay(4.0)
+	if fade:
+		fade.kill()
+	fade = create_tween()
+	fade.tween_property(note, "modulate:a", 0.0, 1.0).set_delay(4.0)
 
 
 ## 存在程序旁边，接着往后写，不盖掉从前存的
@@ -286,7 +294,7 @@ func _value(im: Image, at: Vector3, low: float, high: float, half_: float) -> fl
 	for i in 9:
 		for j in 9:
 			var p := at + right * half_ * (i / 4.0 - 1.0) + Vector3.UP * lerpf(low, high, j / 8.0)
-			var q := walk.cam.unproject_position(p) / Vector2(view.size) * Vector2(im.get_size())
+			var q := walk.seen(p) * Vector2(im.get_size())
 			if q.x < 0 or q.y < 0 or q.x >= im.get_width() or q.y >= im.get_height():
 				continue
 			var y := im.get_pixelv(Vector2i(q)).srgb_to_linear().get_luminance()

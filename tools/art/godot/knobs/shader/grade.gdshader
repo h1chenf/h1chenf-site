@@ -42,7 +42,7 @@ void fragment() {
 		c *= q / max(g, 0.002);
 		g = q;
 	}
-	float flame = smoothstep(0.50, 0.80, g) * smoothstep(0.01, 0.06, c.r - c.b); // 灯火自己的暖色一直留着，还要再暖一点，不然在冷地方看着发蓝
+	float flame = smoothstep(0.50, 0.80, g) * smoothstep(0.06, 0.18, c.r - c.b); // 灯火自己的暖色一直留着，还要再暖一点，不然在冷地方看着发蓝
 	flame = max(flame, smoothstep(0.90, 0.97, g)); // 火苗芯子
 	vec3 lamp = g * vec3(1.10, 0.985, 0.76);
 	vec3 plain = mix(vec3(g), c, keep);
