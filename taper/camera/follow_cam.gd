@@ -34,6 +34,7 @@ var target: Node3D
 var room: Node3D
 var on: Dictionary[String, bool] = {}            ## 开关：MOMENTS 里的五样，加上 SPARSE
 var shot: int = PLAY
+var sight: bool = false              ## 人正站在房间里看景的地方
 var force: int = PLAY                ## 按 F1 硬要看的那一种；PLAY = 不硬要，自己看着办
 var view: float = SHOTS[PLAY].view   ## 眼下一屏装下多少米
 var kick: Vector2 = Vector2.ZERO     ## 砍中时镜头顶一下，自己弹回来（米）
@@ -97,10 +98,11 @@ func step(delta: float) -> void:
 
 
 func _which() -> int:
+	sight = room.in_sight(Vector2(target.position.x, target.position.y), SIGHT_SLACK if sight else 0.0)
 	if force != PLAY:
 		return force
 	var close: String = ""
-	var wide: bool = room.in_sight(Vector2(target.position.x, target.position.y), SIGHT_SLACK if shot == WIDE else 0.0)
+	var wide: bool = sight
 	for who: Node in [target, room] + get_tree().get_nodes_in_group("foe"):
 		var m: String = who.moment()
 		if m == "" or not on[m]:
