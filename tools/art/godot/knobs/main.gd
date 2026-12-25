@@ -142,6 +142,8 @@ func _say(area: Vector2i) -> void:
 	for k: String in Knobs.FAIL:
 		if Knobs.FAIL[k].has(knobs.get(k)):
 			rows.append("× " + Knobs.FAIL[k][knobs.get(k)])
+	if walk.guest:
+		rows.append("前面站着的裁缝只当模特，不会动手。按 R 看三种人物画法")
 	rows.append("\n← → 走　Shift 慢走　空格 和上一组来回比　S 存下这一组　H 收起字　F 全屏或小窗口　Esc 退出")
 	hud.text = "\n".join(rows)
 	var big := area.y / 1080.0

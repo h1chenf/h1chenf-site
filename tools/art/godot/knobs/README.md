@@ -24,6 +24,9 @@ bash $P/pc/pack.sh 放成品的文件夹
 | 线 | `shader/ink.gdshader` |
 | 像素格子、明暗分档、颜色 | `shader/grade.gdshader` |
 | 濡墨鹤的动作 | `tools/art/blender/knobs/crane.py` 存成一张图，`foe.gd` 照着放 |
+| 裁缝站着的样子 | `tools/art/blender/knobs/tailor.py` 存站姿，`guest.gd` 照着放，三种人物画法在 `shader/tailor.gdshader` |
+
+她只当模特，用来判“人物”那个钮（用户 12-25 点头的范围：不做演出，不改她的模型和动作）。站姿用“一支舞”那版的“站”。
 
 房间的数据和 `stage.gd`、多数 shader 是从重打光那条线的“五间_自己走一遍”拿来的。
 

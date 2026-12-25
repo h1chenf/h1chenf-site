@@ -29,6 +29,8 @@ const TINT := {
 ## 濡墨鹤站在第几米
 const FOES := {"空壳静海": [20.0, 46.0], "针尖栈道": [18.0, 72.0], "蜡根石阶": [25.0], "蜡根桥": [27.0]}            # 黑湖里它身后大多太黑，不放
 
+const GUEST := ["空壳静海", 12.6]            ## 裁缝站在哪一间第几米：开头那几步就碰得到
+
 var stage: Stage
 var room := ""
 var cam: Camera3D
@@ -37,6 +39,7 @@ var hero: MeshInstance3D
 var shade: MeshInstance3D
 var ink: MeshInstance3D
 var foes: Array[Foe] = []
+var guest: Guest            ## 只有她站的那一间才有
 var way: Dictionary = {}
 var foot: Array = []
 var eye: Array = []
@@ -98,6 +101,9 @@ func enter(to: String, metre: float, dir := 1.0) -> void:
 	for f in foes:
 		f.free()
 	foes.clear()
+	if guest:
+		guest.free()
+		guest = null
 	room = to
 	stage = Stage.new()
 	add_child(stage)
@@ -121,6 +127,10 @@ func enter(to: String, metre: float, dir := 1.0) -> void:
 		f.setup(self, u)
 		foes.append(f)
 		add_child(f)
+	if room == GUEST[0]:
+		guest = Guest.new()
+		add_child(guest)
+		guest.setup(self, GUEST[1])
 	went = clampf(metre, 0.0, long())
 	follow(dir)
 
@@ -160,6 +170,8 @@ func step(dt: float, dir: float, slow: bool, enter_door: bool) -> Array:
 	follow(signf(dir))
 	for f in foes:
 		f.live(dt)
+	if guest:
+		guest.live(dt)
 	var link: Dictionary = LINKS[room]
 	if over > long() and link.has("right"):
 		return [link["right"][0], link["right"][1], 1.0]
@@ -289,3 +301,5 @@ func dress(k: Knobs, block: int) -> void:
 	(hero.material_override as ShaderMaterial).set_shader_parameter("edge", 0.85 if k.line > 0 else 0.0)
 	for f in foes:
 		f.mat.set_shader_parameter("body", k.body)
+	if guest:
+		guest.dress(k.body)
