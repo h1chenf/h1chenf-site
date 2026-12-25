@@ -30,6 +30,8 @@ uniform vec2 cut_dir = vec2(0.0, -1.0);
 uniform float cut_deep = 0.9;
 uniform float cut_back = 5.0;
 uniform vec4 seam = vec4(0.0); // 台阶是一块块石条拼的：一条多长、缝半宽几米、一级多高
+uniform vec4 paving = vec4(0.0); // 台面铺成一块块：绕着哪一点（x、z）、一排多宽、一块多长
+uniform float paving_from = 0.0; // 第一排从离那一点几米起
 uniform float water = -1000.0;
 varying vec3 world;
 varying vec3 facing;
@@ -88,6 +90,17 @@ void fragment() {
 		float off = abs(fract(g) - 0.5) * seam.x;
 		float wide = max(length(fwidth(world.xz)) * 0.7, 0.001);
 		tone *= (0.90 + 0.20 * fract(sin(floor(g + 0.5) * 12.9 + row * 78.2) * 43758.5)) * (1.0 - 0.6 * (1.0 - smoothstep(seam.y, seam.y + wide, 0.5 * seam.x - off)) * min(seam.y * 2.0 / wide, 1.0));
+	}
+	if (paving.z > 0.0) {
+		vec2 q = world.xz - paving.xy;
+		float r = (length(q) - paving_from) / paving.z;
+		float row = floor(r);
+		float mid = (row + 0.5) * paving.z + paving_from;
+		float num = max(floor(6.2831853 * mid / paving.w + 0.5), 1.0);
+		float g = (atan(q.y, q.x) / 6.2831853 + 0.5) * num + 0.37 * row;
+		float off = min(min(fract(r), 1.0 - fract(r)) * paving.z, min(fract(g), 1.0 - fract(g)) * 6.2831853 * mid / num);
+		float wide = max(length(fwidth(world.xz)) * 0.7, 0.001);
+		tone *= (0.93 + 0.14 * fract(sin(mod(floor(g), num) * 12.9 + row * 78.2) * 43758.5)) * (1.0 - 0.6 * (1.0 - smoothstep(0.007, 0.007 + wide, off)) * min(0.014 / wide, 1.0));
 	}
 	vec3 base = body * tone * (1.0 + wear * 0.6 * smoothstep(0.05, 0.35, edge));
 	float dark = 1.0 - clamp(dot(light, vec3(0.3333)) * 1.7, 0.0, 1.0);

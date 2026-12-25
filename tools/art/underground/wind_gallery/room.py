@@ -78,16 +78,18 @@ def ground(B, own, shape):
 
 
 # ---------- 配 ----------
-WHAT = [('线', '线'), ('栏', '栏'), ('桥_转角地', '面'), ('桥_露台地', '面'), ('桥_圆台地', '面'), ('桥_圆骨', '弦骨'), ('桥', '桥'), ('墙_肋', '肋'), ('墙_枝', '枝'), ('墙_前', '花后'), ('墙_后', '花后'), ('墙', '座'), ('地', '地'), ('台_沿', '沿'), ('台_墩', '沿'), ('台', '石'), ('蜡芯', '芯'), ('蜡', '蜡'), ('', '石')]
+WHAT = [('线', '线'), ('栏', '栏'), ('桥_转角地', '角面'), ('桥_露台地', '面'), ('桥_圆台地', '圆面'), ('桥_圆骨', '弦骨'), ('桥', '桥'), ('墙_肋', '肋'), ('墙_枝', '枝'), ('墙_前', '花后'), ('墙_后', '花后'), ('墙', '座'), ('地', '地'), ('台_沿', '沿'), ('台_墩', '沿'), ('台', '石'), ('蜡芯', '芯'), ('蜡', '蜡'), ('', '石')]
 SHEEN = (*pack.turn(unit(A(.80, -.30, .52))).tolist(), .55)          # 右边那片亮天在光滑的面上留下的一道亮
 STONE = dict(shader='day', sheen=SHEEN, gloss=40.0, tex='纹_银', tile=1.6, body=(.50, .49, .515), bump=.35, tone_on=.6, wear=.6, metal=.30, coat=.25, blur=2.0, fibre=(0, 1, 0, 5.0))
 MATS = {'线': dict(shader='thread'), '栏': dict(STONE, tex='纹_白石', tile=2.0, fibre=(0, 1, 0, 1.0), body=(.345, .338, .355), metal=.36, coat=.45, tone_on=.5, bump=.16, wear=1.3), '桥': dict(STONE, tex='纹_白石', tile=2.4, fibre=(0, 1, 0, 1.0), body=(.39, .382, .405), metal=.20, coat=.4, tone_on=.5, bump=.2, wear=1.2), '弦骨': dict(STONE, tex='纹_白石', tile=2.4, fibre=(0, 1, 0, 1.0), body=(.56, .55, .575), metal=.14, coat=.4, tone_on=.4, bump=.1, wear=.6), '面': dict(STONE, tex='纹_白石', tile=2.4, fibre=(0, 1, 0, 1.0), body=(.56, .555, .58), metal=.10, coat=.45, tone_on=.7, bump=.2, wear=.6), '肋': dict(STONE, body=(.42, .412, .425), metal=.32, coat=.5, blur=1.5, cookie_on=0.0, sheen=(*SHEEN[:3], .95), gloss=16.0), '枝': dict(STONE, body=(.42, .412, .425), metal=.32, coat=.5, blur=1.5, cookie_on=0.0, sheen=(*SHEEN[:3], .95), gloss=16.0), '花后': dict(STONE, body=(.305, .30, .314), metal=.22, coat=.4, blur=2.0, cookie_on=0.0, tile=2.4, sheen=(*SHEEN[:3], .55), gloss=14.0), '座': dict(STONE, cookie_on=0.0), '石': dict(STONE, tex='纹_白石', tile=2.4, fibre=(0, 1, 0, 1.0), body=(.80, .795, .82), gain=1.25, metal=.12, coat=.5, tone_on=.9, bump=.2, wear=1.1, seam=(1.9, .009, p.STEP_H, 0)),
         '沿': dict(STONE, tex='纹_白石', tile=3.2, fibre=(0, 1, 0, 1.0), body=(.50, .492, .52), metal=.10, coat=.3, tone_on=.8, bump=.25, wear=1.0),
         '蜡': dict(shader='day', sheen=(*SHEEN[:3], .42), gloss=70.0, tex='纹_蜡', tile=.9, body=(.87, .82, .765), bump=.14, tone_on=.12, gain=1.35, coat=.6, blur=1.0, wear=.3, deep_col=(1.0, .95, .90), through_col=(.62, .50, .37)), '芯': dict(STONE, body=(.05, .04, .04), metal=0.0, coat=0.0),
         '地': dict(shader='slab', tex='纹_石板', lightmap='图_风廊_地光', chart=(CHART[0], -(CHART[1] + CHART[3]), CHART[2], CHART[3]), use_mirror=True, body=(.43, .423, .443), vein_col=(.30, .30, .35), shine=1.6, sunny_gain=1.34), '膜': dict(shader='veil', tex='图_风廊_细格', order=1, fill=.94, melt=.20, puff='纹_雾', body=(.30, .31, .36), mist=(.22, .28, .39), mist_up=(.35, .41, .53), cloud=(.57, .60, .67), rise=(2, 22)), '天': dict(shader='dome', sky='图_风廊_天')}
+PAVED = {'圆面': (*p.RING[:2], 1.11, 1.55, p.RING_IN), '面': (11.0 - 216, 29.0 + 336, 1.05, 1.7, 0.0), '角面': (3.7, 13.6 + 400, .95, 1.5, 0.0)}          # 台面铺的石板：绕着哪一点（放得很远就是直的）、一排多宽、一块多长、从离那一点几米起
+MATS.update({n: dict(MATS['面'], paving=(x, -y, w, l), paving_from=f) for n, (x, y, w, l, f) in PAVED.items()})
 BEHIND = ([0, 12, 19, 27, 34], [.42, .50, .84, 1.0, 1.0])          # 花窗后头有多亮：(沿墙第几米, 几成)。近处那几间后头是塔里的暗，往里才透出天
 FOG = dict(low=(.70, .71, .775), high=(.455, .485, .57), band=(0, 36), far=(14, 60), top=.62)
-PUNCH = {'肋': (.45, .34), '枝': (.45, .34), '花后': (.35, .40), '座': (.3, .30), '石': (.4, .34), '沿': (.5, .45), '栏': (.75, .36), '桥': (.75, .34), '弦骨': (.4, .36), '面': (.3, .38), '蜡': (.45, .25)}          # 光的反差再拉大几成、以多亮为准
+PUNCH = {'肋': (.45, .34), '枝': (.45, .34), '花后': (.35, .40), '座': (.3, .30), '石': (.4, .34), '沿': (.5, .45), '栏': (.75, .36), '桥': (.75, .34), '弦骨': (.4, .36), '面': (.3, .38), '角面': (.3, .38), '圆面': (.3, .38), '蜡': (.45, .25)}          # 光的反差再拉大几成、以多亮为准
 def about(sun, fires):
     C, E, L, _ = p.path(.5); cam = pack.lens(p.CAM, A(1, 0, 0), -p.UP3, p.FWD, p.F, (p.W, p.H))
     return dict(mats=MATS, flames=[[*pack.turn(f[:3]).round(3).tolist(), round(float(f[3]), 3)] for f in fires], flame=dict(wide=1.0, glow=.10, tall=.3), void=(.6, .66, .78), all=dict(sun, sun_dir=pack.turn(SUN).tolist(), sun_col=SUN_COL.tolist(), cookie='图_风廊_花影', cookie_far='图_风廊_花远', around='图_风廊_四周', sun_soft=.0036), fog=FOG, water=0.0, mirror=dict(mats=['地'], scale=.5, skip=['墙_后', '墙_拱', '桥_圆', '桥_花', '桥_撑', '桥_小墩', '台_', '栏_圆台', '栏_露台', '栏_小墩', '线_网', '线_长', '蜡芯']), cams={'图': dict(hero=False, **cam, shift=(0, 0))}, way=dict(step=.5, foot=pack.turn(C).round(4).tolist(), eye=pack.turn(E).round(4).tolist(), look=pack.turn(L).round(5).tolist(), lens=p.F / p.W, shift=(0, 0), cut=[0.0] * len(C), mirror=(36, 44)), sun=sun)
@@ -109,6 +111,7 @@ def mix():
     for n, (V, F, _, N) in parts.items():
         if n.startswith('图_'): continue
         e, q, o = B[n]; m = next(m for w, m in WHAT if n.startswith(w)); e = e / np.pi; j = tight[at[n]]; X = hot = 0.0
+        if n.startswith(('桥', '栏')): e, q, o = l.unbury(V, np.c_[e, own[at[n]]], q, o, keep=.6); own[at[n]] = e[:, 3]; e = e[:, :3]          # 埋在柱里、梁里的点是黑的，拿旁边露着的填
         if n.startswith('蜡'): e, o = waxed(V, F, e, o, j); X = np.sqrt(np.clip(l.soften(V, F, glow[at[n]], 2)[:, 0], 0, 1)); hot = warm(V, fires)
         elif j.any(): e, o = e * (1 - .72 * ss(.10, .75, j))[:, None], o * (1 - .8 * ss(.10, .75, j))          # 柱和柱当中的缝压暗，一根根才分得开
         if m in PUNCH: y = e @ LUM; q0, mid = PUNCH[m]; e = e * (np.clip(y / mid, .05, 1.5 if m == '蜡' else 2.2) ** q0)[:, None]          # 明暗再拉开一点

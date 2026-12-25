@@ -107,8 +107,8 @@ def rails():
 def flight(P, wide, fine=1, ends=((1, 1), (1, 1))):
     """一段楼梯。P：踏面中线，wide：(底下宽, 顶上宽)，ends：(左边, 右边) 两头立不立柱。返回 (踏步和斜梁, 栏杆)。"""
     w = Way(P); a, b = wide if np.ndim(wide) else (wide, wide); n = max(3, round((P[-1][2] - P[0][2]) / .172)); r = (P[-1][2] - P[0][2]) / n; zz = P[0][2] + r * np.arange(n + 1); q = np.interp(zz, w.C[:, 2], w.q); q[0], q[-1] = 0, w.L; W = lambda u: a + (b - a) * np.asarray(u) / w.L; g, f = M(), M()
-    for i in range(n):          # 踏步：一块薄板探出来一点，底下一道立面。立面上下两头埋在踏板里是黑的，露出来的地方得另有点
-        u0, u1 = q[i] - .045, q[i + 1] + .02; z = zz[i + 1]; h = float(W(q[i])) / 2; S = [(u0, z - .055), (u0, z - .012), (u0 + .012, z), (u1, z), (u1, z - .055), (q[i] + .04, z - .055), (q[i] + .04, z - r - .02), (q[i] + .01, z - r - .02), (q[i] + .01, z - r + .025), (q[i] + .01, z - .085), (q[i] + .01, z - .055), (u0, z - .055)]; X = np.array([[(u, v, y) for u, y in S] for v in (-h, 0, h)]); m = k.grid(X); [m.add(X[j], [[0, 1, 2], [0, 2, 3], [0, 3, 4], [5, 6, 7], [5, 7, 8], [5, 8, 9], [5, 9, 10]]) for j in (0, 2)]; V, F, _ = m.tris(); F = k.outward(V, F); w.put(g, M().add(V, F), True)
+    for i in range(n):          # 踏步：一块薄板探出来一点，底下一道立面。埋在踏板、斜梁、柱里的点是黑的，露出来的地方得另有点
+        u0, u1 = q[i] - .045, q[i + 1] + .02; z = zz[i + 1]; h = float(W(q[i])) / 2; S = [(u0, z - .055), (u0, z - .012), (u0 + .012, z), (u1, z), (u1, z - .055), (q[i] + .04, z - .055), (q[i] + .04, z - r - .02), (q[i] + .01, z - r - .02), (q[i] + .01, z - r + .025), (q[i] + .01, z - .085), (q[i] + .01, z - .055), (u0, z - .055)]; X = np.array([[(u, v, y) for u, y in S] for v in (-h, .13 - h, 0, h - .13, h)]); m = k.grid(X); [m.add(X[j], [[0, 1, 2], [0, 2, 3], [0, 3, 4], [5, 6, 7], [5, 7, 8], [5, 8, 9], [5, 9, 10]]) for j in (0, 4)]; V, F, _ = m.tris(); F = k.outward(V, F); w.put(g, M().add(V, F), True)
     u = np.linspace(0, w.L, max(6, int(w.L / 1.0))); st = np.array([(-.10, .16), (.10, .16), (.13, .10), (.13, .04), (.08, .0), (.08, -.30), (.13, -.36), (.13, -.44), (0, -.54), (-.13, -.44), (-.13, -.36), (-.08, -.30), (-.08, .0), (-.13, .04), (-.13, .10)])
     for e, end in zip((-1, 1), ends):
         s = beam(st, u); V, F, _ = s.tris(); g_ = M().add(V, F); V[:, 1] += e * (W(V[:, 0]) / 2 + .03); w.put(g, M().add(V, F)); at = np.linspace(0, w.L, max(1, round(w.L / 1.95)) + 1); off = lambda x: e * (float(W(x)) / 2 + .03)
@@ -128,7 +128,7 @@ def deck(P, z, skip=(), more=(), h=1.10, thick=1.0):
         if e in skip: continue
         d = unit(P[j] - P[i]); q = A(d[1], -d[0]) * .14; a_, b_ = P[i] - q, P[j] - q; w = Way([[*a_, z], [*((a_ + b_) / 2), z], [*b_, z]], 12); fence(w, f, np.linspace(0, w.L, max(1, round(w.L / 1.9)) + 1), h, w=.17, fine=1)
     for a_, b_ in more: a_, b_ = np.asarray(a_, float), np.asarray(b_, float); w = Way([[*a_, z], [*((a_ + b_) / 2), z], [*b_, z]], 12); fence(w, f, [0, w.L], h, w=.17, fine=1)
-    return g, flat(P, z + .006), f          # 地面高六毫米，免得和楼梯最后一级抢
+    return g, flat(P, z + .006, area=.35), f          # 地面高六毫米，免得和楼梯最后一级抢
 
 
 def arcade(f, X, spring, top, r, m=5, inner=.40, eye=.0, spandrel=.0):
@@ -182,16 +182,24 @@ def funnel(t, h, o=0.0):
     T = p.TAIL - p.RING; h = np.asarray(h, float); v = np.clip(h / T[2], 0, 1); R = p.TAIL_R + (p.RING_R - .35 - p.TAIL_R) * ((1 - v) ** 1.22 * .80 + .20 * np.clip(1 - v / .20, 0, 1) ** 1.3) + o; a = np.asarray(t, float) * TAU; return p.RING + np.stack([T[0] * v + R * np.cos(a), T[1] * v + R * np.sin(a), np.broadcast_to(h, a.shape) + 0.0], -1)
 def ring():
     """一圈能走的台面，当中一个洞，看得见底下的云。返回 {名: 网格}。"""
-    C = p.RING; R, r = p.RING_R, p.RING_IN; n = 44; a = np.linspace(GAP[1], GAP[0] + TAU, n + 1); ci = lambda q, h: C + np.stack([q * np.cos(a), q * np.sin(a), np.full(n + 1, h)], -1); top = k.grid(np.stack([ci(q, .006) for q in np.linspace(r, R, 4)], 1)); g, f, lacy, bone = M(), M(), M(), M()
-    pf = [(R, 0), (R + .10, -.03), (R + .10, -.16), (R, -.21), (R - .03, -.46), (R + .07, -.52), (R + .07, -.62), (R - .10, -.72), (R - .30, -.92), (R - 1.0, -1.02), (r + .9, -1.02), (r + .2, -.80), (r - .10, -.62), (r - .10, -.10), (r, 0)]; X = np.stack([ci(q, h) for q, h in pf], 1); g.put(k.grid(X)); [g.add(X[j], [[0, i, i + 1][::s_] for i in range(1, len(pf) - 1)]) for j, s_ in ((0, -1), (n, 1))]
-    for b0, b1 in ((GAP[1], math.pi - .16), (math.pi + .16, GAP[0] + TAU)): b = np.linspace(b0, b1, 40); w = Way(C + np.c_[(R - .16) * np.cos(b), (R - .16) * np.sin(b), 0 * b], 160); fence(w, f, np.linspace(0, w.L, round(w.L / 1.75) + 1), 1.12, w=.19, fine=1)
+    C = p.RING; R, r = p.RING_R, p.RING_IN; n = 44; a = np.linspace(GAP[1], GAP[0] + TAU, n + 1); g, f, lacy, bone = M(), M(), M(), M()
+    pf = A((R, 0), (R + .10, -.03), (R + .10, -.16), (R, -.21), (R - .03, -.46), (R + .07, -.52), (R + .07, -.62), (R - .10, -.72), (R - .30, -.92), (R - 1.0, -1.02), (r + .9, -1.02), (r + .2, -.80), (r - .10, -.62), (r - .10, -.10), (r, 0)); pf = p.resample(pf, .30); Q = np.linspace(r, R, 15)
+    def at(q, h):          # 一圈点；两头是断口，参差着多出去几寸
+        q, h = np.broadcast_arrays(np.asarray(q, float), np.asarray(h, float)); t = np.broadcast_to(a.reshape(-1, *[1] * q.ndim), (n + 1, *q.shape)).copy(); t[0] -= torn(q, h, 0) / q; t[-1] += torn(q, h, 1) / q; return C + np.stack([q * np.cos(t), q * np.sin(t), np.broadcast_to(h, t.shape)], -1)
+    def torn(q, h, end): B = np.stack([q * .95 + 40 * end, h * 1.5, 0 * q], -1); return .16 + .30 * ss(-.35, .45, k.fbm(B, 5, 2)) + .10 * k.fbm(B * 3.1, 9, 2)
+    top = k.grid(at(Q, .006)); g.put(k.grid(at(pf[:, 0], pf[:, 1])))
+    import triangle
+    E = np.vstack([pf, np.c_[Q[1:-1], np.full(13, .0)]]); i = np.arange(len(E)); T = triangle.triangulate(dict(vertices=E, segments=np.c_[i, np.roll(i, -1)]), 'pYYqa.05'); X = at(T['vertices'][:, 0], T['vertices'][:, 1]); cut = M()
+    for j, s_ in ((0, -1), (n, 1)): f_ = T['triangles']; t = X[j][f_]; q = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]).sum(0) @ A(-math.sin(a[j]), math.cos(a[j]), 0) * s_; cut.add(X[j], f_ if q > 0 else f_[:, ::-1])          # 断面，朝断开的那边
+    for b0, b1 in ((GAP[1] + .02, math.pi - .16), (math.pi + .16, GAP[0] + TAU - .02)): b = np.linspace(b0, b1, 40); w = Way(C + np.c_[(R - .16) * np.cos(b), (R - .16) * np.sin(b), 0 * b], 160); fence(w, f, np.linspace(0, w.L, round(w.L / 1.75) + 1), 1.12, w=.19, fine=1)
     b = np.linspace(GAP[1] + .1, GAP[0] + TAU - .1, 40); w = Way(C + np.c_[(r + .14) * np.cos(b), (r + .14) * np.sin(b), 0 * b], 100); fence(w, f, np.linspace(0, w.L, 9), 1.0, w=.15, fine=1)
     m = 24; per = m * 1.8; q_ = lambda x, h, o: funnel(np.asarray(x) / per, h, o); X = np.arange(m + 1) * 1.8; lacy.put(arcade(q_, X, -3.35, -1.10, .075, 6, .42, .165, .15)); lacy.put(arcade(q_, X[::2], -4.6, -1.30, .062, 5, 0)); [lacy.put(rod(funnel(np.linspace(0, 1, 73), np.full(73, h), .0), r0, 6)) for h, r0 in ((-1.02, .095), (-3.35, .045))]          # 台沿底下一圈尖拱：一道小的、一道大的，互相穿过去
     H = np.r_[-.95, -1.8, -2.8, -4.2, -6.5, -9, -12, -16, -20, (p.TAIL - C)[2] + .2]
     Y = np.r_[-1.05, -2.2, -3.6, -5.2, -8, -12.5, -17.5, (p.TAIL - C)[2] + .1]; [bone.put(rod(funnel(np.full(len(Y), i / 96), Y, -.03), np.interp(Y, [Y[-1], -9, -3.6, -1.0], [.034, .040, .050, .042]), 4)) for i in range(72) if i % 3]; [bone.put(rod(funnel(np.full(len(H), (i + .5) / 12), H, .02), np.interp(H, [H[-1], -5, -.9], [.055, .080, .125]), 6)) for i in range(12)]          # 当中的细弦、次一等的骨
     for i in range(12): bone.put(rod(funnel(np.full(len(H), i / 12), H, .05), np.interp(H, [H[-1], -5, -.9], [.09, .13, .22]), 8))
-    for i in range(48): a_ = TAU * (i + .5) / 48; h = .30 + .34 * (i % 4 == 0) + .12 * (i % 2); bone.put(k.lathe([(.002, -h), (.035, -h * .55), (.075, -h * .22), (.04, -.08), (.075, .0), (.05, .06)], 5), k.move(C + [(R + .02) * math.cos(a_), (R + .02) * math.sin(a_), -.60]))          # 沿上挂着的一颗颗坠子
-    return {'桥_圆台': shut(g), '桥_圆台地': top, '栏_圆台': f, '桥_圆花': lacy, '桥_圆骨': bone}
+    for i in range(48):          # 沿上挂着的一颗颗坠子；断开的那一截没有沿，不挂
+        a_ = TAU * (i + .5) / 48; h = .30 + .34 * (i % 4 == 0) + .12 * (i % 2); GAP[0] - .03 < a_ < GAP[1] + .03 or bone.put(k.lathe([(.002, -h), (.035, -h * .55), (.075, -h * .22), (.04, -.08), (.075, .0), (.05, .06)], 5), k.move(C + [(R + .02) * math.cos(a_), (R + .02) * math.sin(a_), -.60]))
+    return {'桥_圆台': shut(g), '桥_断面': cut, '桥_圆台地': top, '栏_圆台': f, '桥_圆花': lacy, '桥_圆骨': bone}
 
 
 def crowns():
