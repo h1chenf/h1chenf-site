@@ -88,7 +88,8 @@ def panel(L, H, fine=2, r=.030, step=.52):
     return _P[key]
 def fence(way, g, at, h, side=0.0, w=.27, fine=2, posts=None, lift=0.0, level=False):
     """顺着路立一道栏杆，柱在 at 那几处。返回时直接摆进 g。"""
-    at = np.asarray(at, float); s = w / .27; dig = lambda a, b: np.linspace(a, b, max(2, int((b - a) / .9) + 1)); m = M(); U = dig(at[0], at[-1]); m.put(beam(boxy(.30 * s, .13, .025), U)); m.put(beam(hand(.21 * s, .14 * s, h - .14 * s), U))
+    at = np.asarray(at, float); s = w / .27; m = M(); U = np.r_[at[0], np.concatenate([[a + .66 * w, *np.linspace(a + .40, b - .40, max(2, int((b - a) / .95))), b - .66 * w] if b - a > 1.0 else [(a + b) / 2] for a, b in zip(at[:-1], at[1:])]), at[-1]];          # 点都落在两根柱当中，离柱四十厘米再来一个：埋在柱里（转角上还有隔壁那根）的点是黑的，会把整截扶手带黑
+    m.put(beam(boxy(.30 * s, .13, .025), U)); m.put(beam(hand(.21 * s, .14 * s, h - .14 * s), U))
     for a, b in zip(at[:-1], at[1:]):
         a, b = a + w * .5, b - w * .5
         if b - a > .3: V, F, L = panel(b - a, h - .14 * s - .12, fine); m.add(V * [(b - a) / L, max(s, .7), 1] + [a, 0, .125], F)
@@ -115,7 +116,7 @@ def flight(P, wide, fine=1, ends=((1, 1), (1, 1))):
             if (j == 0 and not end[0]) or (j == len(at) - 1 and not end[1]): continue
             q_ = newel(.115, 1.05, 1); V, F, _ = q_.tris(); w.put(f, M().add(V + [x, off(x), .12], F))
         for x0, x1 in zip(at[:-1], at[1:]):          # 扶手是绷在柱上的一根粗绳，当中坠下来一点；底下几根细的交叉着
-            t = np.linspace(0, 1, 6); v = np.array([off(x) for x in x0 + (x1 - x0) * t]); X = x0 + (x1 - x0) * t; w.put(f, rod(np.c_[X, v, 1.10 - .17 * 4 * t * (1 - t) * .5], .034, 5)); w.put(f, rod(np.c_[X, v, .62 - .10 * 4 * t * (1 - t)], .020, 4)); G = k.rng(int(x0 * 100) + 7 * (e + 1)); [w.put(f, rod(np.c_[np.linspace(x0 + (x1 - x0) * c, x0 + (x1 - x0) * np.clip(c + G.uniform(-.35, .35), .05, .95), 4), np.full(4, off(x0)), np.linspace(.18, 1.02, 4) + [0, .05, -.04, 0]], .013, 3)) for c in G.uniform(.08, .92, 4)]
+            t = A(0, .06, .28, .5, .72, .94, 1); v = np.array([off(x) for x in x0 + (x1 - x0) * t]); X = x0 + (x1 - x0) * t; w.put(f, rod(np.c_[X, v, 1.10 - .17 * 4 * t * (1 - t) * .5], .034, 5)); w.put(f, rod(np.c_[X, v, .62 - .10 * 4 * t * (1 - t)], .020, 4)); G = k.rng(int(x0 * 100) + 7 * (e + 1)); [w.put(f, rod(np.c_[np.linspace(x0 + (x1 - x0) * c, x0 + (x1 - x0) * np.clip(c + G.uniform(-.35, .35), .05, .95), 4), np.full(4, off(x0)), np.linspace(.18, 1.02, 4) + [0, .05, -.04, 0]], .013, 3)) for c in G.uniform(.08, .92, 4)]
     X = np.stack([w.at(u, v, -.38) for v in np.linspace(.5, -.5, 3)[:, None] * W(u)], 1); g.put(k.grid(X)); return g, f
 
 
@@ -127,7 +128,7 @@ def deck(P, z, skip=(), more=(), h=1.10, thick=1.0):
         if e in skip: continue
         d = unit(P[j] - P[i]); q = A(d[1], -d[0]) * .14; a_, b_ = P[i] - q, P[j] - q; w = Way([[*a_, z], [*((a_ + b_) / 2), z], [*b_, z]], 12); fence(w, f, np.linspace(0, w.L, max(1, round(w.L / 1.9)) + 1), h, w=.17, fine=1)
     for a_, b_ in more: a_, b_ = np.asarray(a_, float), np.asarray(b_, float); w = Way([[*a_, z], [*((a_ + b_) / 2), z], [*b_, z]], 12); fence(w, f, [0, w.L], h, w=.17, fine=1)
-    return g, flat(P, z), f
+    return g, flat(P, z + .006), f          # 地面高六毫米，免得和楼梯最后一级抢
 
 
 def arcade(f, X, spring, top, r, m=5, inner=.40, eye=.0, spandrel=.0):
@@ -155,7 +156,7 @@ def under(t, h, o):
 
 def climb():
     """两段楼梯、转角台、小露台、窄桥，连着底下的撑架和镂空。返回 {名: 网格}。"""
-    a, af = flight(p.FLIGHT1, p.WIDE1, ends=((1, 1), (1, 0))); b, bf = flight(p.FLIGHT2, p.WIDE2, ends=((0, 0), (0, 0))); c, cf = flight(p.BRIDGE, p.WIDE3); L, lt, lf = deck(p.LAND, p.LAND_Z, skip=(5,), thick=.62); D, dt, df = deck(p.DECK, p.DECK_Z, skip=(0, 5), more=[((14.45, 32.76), (15.1, 32.65)), ((12.0, 33.18), (10.72, 33.40))]); g, lacy = M(), M()
+    a, af = flight(p.FLIGHT1, p.WIDE1); b, bf = flight(p.FLIGHT2, p.WIDE2); c, cf = flight(p.BRIDGE, p.WIDE3); L, lt, lf = deck(p.LAND, p.LAND_Z, skip=(5,), thick=.62); D, dt, df = deck(p.DECK, p.DECK_Z, skip=(0, 5), more=[((14.45, 32.76), (15.1, 32.65)), ((12.0, 33.18), (10.72, 33.40))]); g, lacy = M(), M()
     # 第一段底下：一排尖拱，越往上越深，外侧一片；底边是一道弧
     w = Way(p.FLIGHT1); X = w.L; deep = lambda u: .42 + 3.3 * ss(.20 * X, .97 * X, u); off = lambda u: (p.WIDE1[0] + (p.WIDE1[1] - p.WIDE1[0]) * np.asarray(u) / X) / 2 + .03; f = lambda u, z, o: w.at(u, off(u) + o, z - .52); U = np.linspace(.20 * X, .965 * X, 13); lacy.put(arcade(f, U, lambda u: -.74 * deep(u), lambda u: -.05 * deep(u) - .02, .058, 6, .42, .16, .13)); x = np.linspace(.12 * X, .965 * X, 30); g.put(rod(f(x, -deep(x), 0 * x), .10, 7)); lacy.put(rod(f(x, -.74 * deep(x), 0 * x), .040, 5)); [lacy.put(rod(f(np.full(5, u), np.linspace(0, -deep(u), 5), np.zeros(5)), (.085 if i % 3 == 0 else .055), 6)) for i, u in enumerate(U)]; lacy.put(arcade(f, np.linspace(U[4], U[-1], 17), lambda u: -deep(u) + .04, lambda u: -.77 * deep(u), .032, 4, 0))
     def brace(y, to, r0):          # 从石台外头的墙上长出来，贴着栏杆外头直着往上，到台底下才弯出去托住
@@ -181,7 +182,7 @@ def funnel(t, h, o=0.0):
     T = p.TAIL - p.RING; h = np.asarray(h, float); v = np.clip(h / T[2], 0, 1); R = p.TAIL_R + (p.RING_R - .35 - p.TAIL_R) * ((1 - v) ** 1.22 * .80 + .20 * np.clip(1 - v / .20, 0, 1) ** 1.3) + o; a = np.asarray(t, float) * TAU; return p.RING + np.stack([T[0] * v + R * np.cos(a), T[1] * v + R * np.sin(a), np.broadcast_to(h, a.shape) + 0.0], -1)
 def ring():
     """一圈能走的台面，当中一个洞，看得见底下的云。返回 {名: 网格}。"""
-    C = p.RING; R, r = p.RING_R, p.RING_IN; n = 44; a = np.linspace(GAP[1], GAP[0] + TAU, n + 1); ci = lambda q, h: C + np.stack([q * np.cos(a), q * np.sin(a), np.full(n + 1, h)], -1); top = k.grid(np.stack([ci(q, 0) for q in np.linspace(r, R, 4)], 1)); g, f, lacy, bone = M(), M(), M(), M()
+    C = p.RING; R, r = p.RING_R, p.RING_IN; n = 44; a = np.linspace(GAP[1], GAP[0] + TAU, n + 1); ci = lambda q, h: C + np.stack([q * np.cos(a), q * np.sin(a), np.full(n + 1, h)], -1); top = k.grid(np.stack([ci(q, .006) for q in np.linspace(r, R, 4)], 1)); g, f, lacy, bone = M(), M(), M(), M()
     pf = [(R, 0), (R + .10, -.03), (R + .10, -.16), (R, -.21), (R - .03, -.46), (R + .07, -.52), (R + .07, -.62), (R - .10, -.72), (R - .30, -.92), (R - 1.0, -1.02), (r + .9, -1.02), (r + .2, -.80), (r - .10, -.62), (r - .10, -.10), (r, 0)]; X = np.stack([ci(q, h) for q, h in pf], 1); g.put(k.grid(X)); [g.add(X[j], [[0, i, i + 1][::s_] for i in range(1, len(pf) - 1)]) for j, s_ in ((0, -1), (n, 1))]
     for b0, b1 in ((GAP[1], math.pi - .16), (math.pi + .16, GAP[0] + TAU)): b = np.linspace(b0, b1, 40); w = Way(C + np.c_[(R - .16) * np.cos(b), (R - .16) * np.sin(b), 0 * b], 160); fence(w, f, np.linspace(0, w.L, round(w.L / 1.75) + 1), 1.12, w=.19, fine=1)
     b = np.linspace(GAP[1] + .1, GAP[0] + TAU - .1, 40); w = Way(C + np.c_[(r + .14) * np.cos(b), (r + .14) * np.sin(b), 0 * b], 100); fence(w, f, np.linspace(0, w.L, 9), 1.0, w=.15, fine=1)

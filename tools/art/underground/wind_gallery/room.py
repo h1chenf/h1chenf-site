@@ -55,7 +55,7 @@ def heaven():
     def f(d): return S[min(int((.5 - np.arcsin(np.clip(d[2], -1, 1)) / np.pi) * h), h - 1), int((np.arctan2(d[0], d[1]) / (2 * np.pi) % 1) * w) % w] * SKY
     return f
 DEEP = .11          # 光在蜡里走这么深（米）剩三分之一
-SKY, BLUE = 1.12, .12          # 天光多亮；天的蓝照到东西上剩几成（他图上的石头是灰白的，只带一点紫）
+SKY, BLUE = 1.25, .12          # 天光多亮；天的蓝照到东西上剩几成（他图上的石头是灰白的，只带一点紫）
 
 
 # ---------- 光 ----------
