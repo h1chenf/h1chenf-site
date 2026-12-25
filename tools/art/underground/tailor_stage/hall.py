@@ -78,9 +78,15 @@ def glazing(K):
     """大窗和长窗的玻璃，一整片。大窗底下留出一对门的地方，门开了看得见外头。"""
     G = K['窗']; g = M(); g.put(plate([(-GW, GB), *ARCH(), (GW, GB), (GW, GT + .1), (-GW, GT + .1)], [], .02, area=1.6)); G.put(g, lambda V: V + [0, YE + .42, 0]); vista(K)
     for t in (-1, 1): G.put(k.grid(np.array([[(b, YE + .42, a) for b in np.linspace(t * LX - LW, t * LX + LW, 3)] for a in np.linspace(LB, LT + .1, 18)])[::-1])); K['暗'].put(k.grid(np.array([[(b, YE + .88, a) for b in (t * NX - 1.4, t * NX + 1.4)] for a in (4.8, 2, 0)])))
+def taper(r, h, lean, n=8):
+    """远处的一座烛塔：一支烛化下来，一圈圈蜡叠成底下宽、上头窄的一堆，顶上剩一小截，歪着口，一根灯芯。"""
+    g = M(); a = A(math.cos(lean), math.sin(lean)); C = [(4.4, -.3), (3.1, .02), (2.35, .09), (1.95, .19), (2.05, .22), (1.55, .30), (1.32, .42), (1.40, .45), (1.02, .53), (.90, .64), (.98, .67), (.70, .73), (.66, .86), (.78, .89), (.66, .905), (.13, .895), (.11, .96), (.04, 1.0)]
+    tip = lambda V: V + np.c_[0 * V[:, :2], (V[:, :2] @ a) * .7 * ss(.70 * h, .88 * h, V[:, 2])]; g.put(lathe([(r * a, h * b) for a, b in C], n), tip)
+    for i, (at, long) in enumerate(((.895, .13), (.68, .16), (.46, .15), (.23, .13)) if n > 6 else ()): q = lean + 2.4 * i + .6; R = r * float(np.interp(at, [b for _, b in C[:14]], [a for a, _ in C[:14]])); g.put(lathe([(r * a, h * b) for a, b in ((.05, -long), (.24, .025 - long), (.20, .06 - long), (.34, -.02), (.12, .015))], 5), lambda V, q=q, R=R, at=at: tip(V * [1, 1, 1] + [R * math.cos(q), R * math.sin(q), h * at]))
+    return g
 def vista(K):
-    """那对门外头：一条石桥伸进雾里，远处几座蜡烛一样的尖塔，一层比一层淡（多亮见 room.py 的 misty）。隔着六十米、一扇门看出去只有巴掌大，每样几十个面就够。"""
-    g = K['外']; put = lambda x, y, h, r, s: g.put(lathe([(r * a, h * b) for a, b in ((3.2, -.3), (2.6, .05), (1.5, .16), (1.05, .27), (.95, .60), (1.45, .625), (1.45, .645), (.72, .68), (.66, .86), (1.05, .88), (.90, .90), (.30, .93), (.05, 1.0))], 8), move((x, YE + y, 0))) and [g.put(lathe([(r * .55, h * .10), (r * .42, h * q * .8), (r * .62, h * q * .82), (r * .30, h * q * .88), (.03, h * q)], 6), move((x + t * r * 2.1, YE + y, 0))) for t, q in ((-1, .46 + s), (1, .60 - s))]
+    """那对门外头：一条石桥伸进雾里，远处几座烛塔，一层比一层淡（多亮见 room.py 的 misty）。隔着六十米、一扇门看出去只有巴掌大，每样几十个面就够。"""
+    g = K['外']; put = lambda x, y, h, r, s: [g.put(taper(r * a, h * b, 9 * x + y + i, 8 if i == 0 else 6), move((x + o * r, YE + y - abs(o) * .1, 0))) for i, (o, a, b) in enumerate(((0, 1, 1), (-2.3, .62, .44 + s), (2.1, .55, .60 - s)))]
     g.put(k.grid(np.array([[(x, YE + 44, z) for x in np.linspace(-12, 12, 9)] for z in np.r_[-4, np.linspace(0, 22, 14)]]))); g.put(k.grid(np.array([[(x, YE + y, GB - .06) for x in np.linspace(-1.5, 1.5, 4)] for y in np.r_[.6, 2, 4, 7, 11, 16, 22]])))
     for x, y, h, r, s in ((-1.75, 15, 4.6, .20, .0), (1.75, 18, 3.5, .17, .1), (-3.5, 17, 5.9, .24, .1), (3.9, 18, 5.4, .22, .0), (.52, 29, 7.3, .30, .04), (-2.3, 31, 5.6, .26, .12), (2.9, 32, 7.9, .32, .0), (-5.0, 32, 7.6, .32, .1), (1.75, 39, 5.4, .24, .1), (-.95, 40, 7.4, .30, .02), (-3.9, 40, 6.6, .28, .0)): put(x, y, h, r, s)
     for t in (-1, 1): [g.put(lathe([(.11, GB - .1), (.11, GB + .75), (.16, GB + .79), (.16, GB + .86), (.07, GB + .90), (.10, GB + 1.0), (.01, GB + 1.16)], 6), move((t * 1.12, YE + y, 0))) for y in (2.2, 4.2, 6.6, 9.4, 12.8, 17)]; g.put(k.block((t * 1.12 - .05, YE + 1.2, GB + .50), (t * 1.12 + .05, YE + 21, GB + .62), .01))

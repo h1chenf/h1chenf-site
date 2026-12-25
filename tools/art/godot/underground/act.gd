@@ -35,16 +35,16 @@ func step(dt: float, t: float) -> void:
 	for name: String in moves:
 		var m: Dictionary = moves[name]
 		if m["kind"] == "轮":
-			turned[name] = fposmod(turned.get(name, 0.0) + dt * have["轮"] * m["speed"], TAU)
+			turned[name] = _spin(turned.get(name, 0.0), dt * m["speed"], "轮")
 		elif m["kind"] == "裙":
-			turned[name] = _spin(turned.get(name, 0.0), dt * m["speed"], want["裙转"] > 0.5)
+			turned[name] = _spin(turned.get(name, 0.0), dt * m["speed"], "裙转")
 	pose(t)
 
 
-## 裙子转：叫停以后接着转回正面才停，快到的时候慢下来
-func _spin(was: float, by: float, on: bool) -> float:
-	if on:
-		return fposmod(was + by * have["裙转"], TAU)
+## 裙子、弦轮转：叫停以后接着转回正面才停，快到的时候慢下来
+func _spin(was: float, by: float, kind: String) -> float:
+	if want[kind] > 0.5:
+		return fposmod(was + by * have[kind], TAU)
 	if was == 0.0:
 		return 0.0
 	var left := TAU - was
@@ -65,6 +65,7 @@ func pose(t: float) -> void:
 				stage.pose(name, _late(have["门"], m["late"]) * m["open"])
 			"轮":
 				stage.pose(name, turned.get(name, 0.0))
+				stage.mats[name].set_shader_parameter("worn", smoothstep(0.3, 0.9, have["轮"]))
 	for name: String in pulls:
 		stage.mats[name].set_shader_parameter("pull", have["幕"])
 	for name: String in stage.info.get("lit", {}):            # 跟着一样东西亮起来的：门一开，过道里透出光来

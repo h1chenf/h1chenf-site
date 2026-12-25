@@ -37,7 +37,7 @@ def parts():
         if n[0] == '肩': solid(n, Z[n + '|点'], Z[n + '|面'], np.ones(len(Z[n + '|点'])))
         else: cloth(n, Z[n + '|点'], Z[n + '|面'], Z[n + '|uv'], str(Z[n + '|层']), '兜')
     Z = np.load(f'{BOX}/盒皮.npz'); cloth('件_盒皮', Z['点'], Z['面'], Z['位'], '盒补', '盒皮', 前=int(Z['前'])); one = lambda n, v=1.0: np.full(n, v)
-    for i in (0, 1): b = f'轮{i}|'; n = len(Z[b + '点']); cloth(f'轮_{i}', Z[b + '点'], Z[b + '面'], Z[b + '位'], '轮补', '轮', 1.0, '轮', 前=int(Z[b + '前']), 实=Z[b + '实'], 边=one(n), 露=one(n), 偏=one(n, 0.0))
+    for i in (0, 1, 2): b = f'轮{i}|'; n = len(Z[b + '点']); cloth(f'轮_{i}', Z[b + '点'], Z[b + '面'], Z[b + '位'], '轮补', '轮', 1.0, '轮', 前=int(Z[b + '前']), 实=Z[b + '实'], 边=one(n), 露=Z[b + '露'], 偏=one(n, 0.0), 换=one(n), 布2=(Z[b + '位2'], '轮补'))
     Z = np.load(f'{BOX}/裙.npz')
     for q in Z.files:
         if q.startswith('裙') and q.endswith('|点'):
