@@ -14,7 +14,7 @@ uniform float hollow = 0.35; // 裙子里头剩几成亮
 uniform float range = 3.0;
 uniform float pull = 0.0; // 幕布拉上几成
 uniform float clock = -1.0;
-uniform float sway = 1.0;
+uniform float sway = 0.0; // 停着的时候起伏多少
 uniform float water = -1000.0;
 varying vec3 world;
 varying vec3 facing;
@@ -32,10 +32,14 @@ void vertex() {
 	tone = unpack(CUSTOM0.x).a * 2.0;
 	shut = 0.0;
 	closed = lit.rgb;
+	float t = clock < 0.0 ? TIME : clock;
+	float loose = sway * pow(clamp(1.0 - at.y / 12.0, 0.0, 1.0), 2.0) * smoothstep(0.0, 2.5, at.y); // 顶上挂着的、底下拖在地上的不动
+	float phase = at.x * 1.3 + at.y * 0.9; // 只看位置：束起来的地方几层布叠着，各动各的会穿插
+	at.z += loose * (0.060 * sin(t * 0.9 + phase) + 0.022 * sin(t * 1.7 + phase * 2.3));
+	at.x += loose * 0.045 * sin(t * 0.7 + at.y * 0.8);
 	if (pull > 0.0) { // 靠台中央、靠上头的先走，拖在地上的最后到
 		float lag = 0.55 * (1.0 - sort.r) + 0.45 * sort.g;
 		shut = smoothstep(0.0, 1.0, clamp(pull * 1.5 - 0.5 * lag, 0.0, 1.0));
-		float t = clock < 0.0 ? TIME : clock;
 		at = mix(at, CUSTOM2.xyz, shut);
 		at.z += 4.0 * shut * (1.0 - shut) * 0.30 * sort.g * sin(sort.r * 9.0 + sort.g * 4.0 - t * 2.6);
 		at.y += 4.0 * shut * (1.0 - shut) * 0.10 * sort.g;

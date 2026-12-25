@@ -72,6 +72,6 @@ void fragment() {
 	c *= mix(vec3(1.0), exp2((band - 0.5) * 6.0), drawn_on);
 	c = airy(c, world, eye);
 	vec2 at = (px - behind_box.xy) / behind_box.zw;
-	c = mix(c, to_linear(texture(behind, min(at, vec2(1.0, 0.985))).rgb), smoothstep(melt.x, melt.y, -q.z) * 0.94);
+	c = mix(c, to_linear(texture(behind, min(at, vec2(1.0, 0.990))).rgb), smoothstep(melt.x, melt.y, -q.z) * 0.94 + smoothstep(melt.y, melt.y + 16.0, -q.z) * 0.06); // 到头全化进去，不然台面的尽头是一道横线
 	ALBEDO = finish(c * dim, OUTPUT_IS_SRGB, FRAGCOORD.xy);
 }
