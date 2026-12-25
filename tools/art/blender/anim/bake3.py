@@ -28,11 +28,19 @@ act.json（长度都是像素世界的像素，60 像素 = 1.75 米；x 朝前�
   lead    从别的招接过来时从第几个 tick 放起                enter {别的招: [它放到第几个 tick 起能接, 这边从第几个 tick 放]}
   pts     {名字: [[x, y], ...]}  每帧的几个点（刀柄、刀尖、右肩），给拽线这类特效用
   thread  拽线（穿针）：{from: 砍中第几下以后出现, tight: [从, 到] 绷紧, cut: 第几个 tick 断}
-  fly     （在 px / oil 里）刀脱手的招（飞梭）：[null 或 [和 rects 一样的几个数, 1 = 在身子前面], ...]  飞在外面的刀单独一格，同一套图集
+  fly     （在 px / oil 里）刀脱手的招（飞梭、追刀）：[null 或 [和 rects 一样的几个数, 1 = 在身子前面], ...]  飞在外面的刀单独一格，同一套图集
   rope    刀环到手里那根线：[null 或 [x, y, x, y, ...], ...]  每帧一串点
   guard   架刀反击（回针）：{from, to: 这几个 tick 里架得住正面的轻攻击, end: 没人打就在这个 tick 收完, free: 没人打时从哪起能走开, go: 架住了跳到第几个 tick}
   safe    [[从, 到]]  这几个 tick 挨不着打
   gap     往前冲时离敌人身子留几个像素（不写 = 10；撞肩要贴近就写小）
+  aim     [{from, to, by, side, keep, min, max, fast}]  from 到 to 这几个 tick 里走的路按敌人的远近收放，放到第 by 个 tick 时离它身子正好 keep 像素。
+          side：front 停在它跟前，past 从它身边过去、停在它身后（配 through），back 倒回来找它（人已经过去了，它在身后）。
+          min、max = 最少收到几成、最多放到几倍（不写 = 0、1）；放到 max 还够不着、前头没人，都照原样走。
+          fast = 路收短了就把这一段动作也放快，最多几倍（不写 = 不放快）：跑步用，免得在敌人跟前原地空跑
+          skip = [a, b], short：剩下要走的不到 short 像素，就放完 a − 1 直接接 b（跑步跳过整整一个来回，脚正好对得上）
+          add = 不按倍数，按像素补：最多多走这么多，匀在这几个 tick 里（人在半空时用，等于起跳时多蹬了一点）
+  toss    {from, to, speed}  这几个 tick 刀在外面自己飞（追刀）：照直飞到前头最近的敌人身上（每个 tick speed 像素），砍中了弹回来，
+          到第 to 个 tick 正好落回手里；前头没人就照图里的路飞。这几格刀单独裁一格（fly），判定框跟着它走
 
 别的线程也能用：自己写的 body3 动作直接 bake(clip_from_move(mv), 目录)，循环动作先多跑几圈让下摆稳下来，
 再 clip_from_move(mv, t0=最后一圈开头, t1=结尾, loop=True)。
@@ -110,11 +118,13 @@ def raster(V, T, I, N, scale, W, H, ox, oy):
 class Clip:
     """每个 tick 一份顶点 + 胯在哪 + 几个点。所有来源都先变成它，后面的步骤就不管是哪个引擎做的了。"""
 
-    def __init__(self, name, V, T, I, nbody, root, pts, mid, loop=False, cycle=0.0, rope=None):
+    def __init__(self, name, V, T, I, nbody, root, pts, mid, loop=False, cycle=0.0, rope=None, loose=None):
         self.name, self.V, self.T, self.I, self.nbody = name, V, np.asarray(T), np.asarray(I), nbody
         self.root, self.pts, self.mid, self.loop, self.cycle = np.asarray(root, float), pts, mid, loop, cycle
         self.n = len(V)
         self.rope = rope if rope is not None else [None] * self.n      # 每个 tick 一串点（刀环 → 手），没有就是 None
+        self.toss = None                                               # (从, 到) 这几个 tick 刀在游戏里自己飞（act.json 的 toss）
+        self.loose = loose if loose is not None else [r is not None for r in self.rope]      # 每个 tick 刀在不在手里（线放出去了、自己转着飞）
         body = (self.T < nbody).all(1)
         self.parts = dict(all=(slice(None), slice(None)), body=(slice(0, nbody), body), blade=(slice(nbody, None), ~body))
         # 法线用“位置相同的顶点并在一起”算，接缝处不会断
@@ -157,27 +167,34 @@ def clip_from_move(mv, t0=0, t1=None, loop=False, period_m=None):
         nxt = mv.frames[t1] if t1 is not None and t1 < len(mv.frames) else None
         cyc = period_m if period_m is not None else float(nxt["head"][i["hips"]][0] - root[0]) if nxt is not None else 0.0
     rope = getattr(mv, "rope", None)
+    rope = rope[t0:t1] if rope is not None else [None] * len(fr)
+    toss = getattr(mv, "tossed", [])                                      # 抛起来自己转的（追刀）：没有线，刀也不在手里
+    loose = [q is not None or any(w["t0"] < t0 + k < w["t1"] for w in toss) for k, q in enumerate(rope)]
     return Clip(mv.name, V, np.concatenate([r.T, r.ST + len(r.V)]), np.concatenate([r.I, r.SI]), len(r.V), root,
-                {k: np.array(v) for k, v in pts.items()}, r.mid, loop, cyc, rope[t0:t1] if rope is not None else None)
+                {k: np.array(v) for k, v in pts.items()}, r.mid, loop, cyc, rope, loose)
 
 
 def join(name, clips):
     """几段接成一段（回针：架刀 + 反击，游戏里架住了才跳到后一段）。"""
     a = clips[0]
     return Clip(name, [v for c in clips for v in c.V], a.T, a.I, a.nbody, np.concatenate([c.root for c in clips]),
-                {k: np.concatenate([c.pts[k] for c in clips]) for k in a.pts}, a.mid, rope=[r for c in clips for r in c.rope])
+                {k: np.concatenate([c.pts[k] for c in clips]) for k in a.pts}, a.mid, rope=[r for c in clips for r in c.rope],
+                loose=[r for c in clips for r in c.loose])
 
 
 def flying(c, k):
-    """这一格刀是不是在外面（线放出去了，而且离身子够远，和身子裁在一格里太浪费）：是就单独裁一格。返回 None 或者在不在身子前面。"""
-    if c.rope[k] is None:
+    """这一格刀是不是在外面（不在手里，而且离身子够远，和身子裁在一格里太浪费）：是就单独裁一格。返回 None 或者在不在身子前面。"""
+    if not c.loose[k]:
         return None
+    front = int(c.V[k][c.nbody:, 1].mean() < c.pts["hips"][k][1])
+    if c.toss and c.toss[0] <= k < c.toss[1]:
+        return front                                                      # 这几格刀在游戏里自己飞（toss）：不管离身子多近都单独裁
     box = lambda p: (c.V[k][c.parts[p][0]][:, [0, 2]].min(0), c.V[k][c.parts[p][0]][:, [0, 2]].max(0))
     (a0, a1), (b0, b1) = box("body"), box("blade")
     area = lambda lo, hi: float(np.prod(hi - lo + 0.03))
     if area(np.minimum(a0, b0), np.maximum(a1, b1)) < 1.25 * (area(a0, a1) + area(b0, b1)):
         return None
-    return int(c.V[k][c.nbody:, 1].mean() < c.pts["hips"][k][1])
+    return front
 
 
 # ================================================================ 一帧
@@ -394,6 +411,8 @@ def bake(c: Clip, out, meta=None, merge_cm=1.2, hold=2, oil=True, procs=None):
     """把一段 Clip 烘成动作包，写进 out/<名字>/。meta = acts_lib 里登记的那一条（没有也行：循环动作、走跑）。"""
     global _C, _ARGS
     meta = dict(meta or {})
+    if meta.get("toss"):
+        c.toss = (meta["toss"]["from"], meta["toss"]["to"])
     d = os.path.join(out, c.name)
     hits = [dict(h) for h in meta.get("hits", [])]
     bad = honest(c, hits)
@@ -453,7 +472,7 @@ def bake(c: Clip, out, meta=None, merge_cm=1.2, hold=2, oil=True, procs=None):
         act["hits"].append(q)
     last = max([h["t"] + h["n"] for h in act["hits"]], default=0)
     act["free"] = meta.get("free", min(last + 8, act["total"]))
-    for k, dflt in (("through", []), ("turn", 0), ("lead", 0), ("enter", {}), ("thread", None), ("guard", None), ("safe", []), ("gap", 0)):
+    for k, dflt in (("through", []), ("turn", 0), ("lead", 0), ("enter", {}), ("thread", None), ("guard", None), ("safe", []), ("gap", 0), ("aim", []), ("toss", None)):
         v = meta.get(k, dflt)
         if v:
             act[k] = v
@@ -481,7 +500,7 @@ def retune(out, name, meta):
             q.pop(k, None)
             if k in h:
                 q[k] = h[k]
-    for k in ("title", "desc", "free", "through", "turn", "lead", "enter", "thread", "guard", "safe", "gap"):
+    for k in ("title", "desc", "free", "through", "turn", "lead", "enter", "thread", "guard", "safe", "gap", "aim", "toss"):
         if k in meta:
             act[k] = meta[k]
     with open(path, "w", encoding="utf-8") as f:

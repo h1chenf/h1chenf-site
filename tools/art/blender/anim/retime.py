@@ -202,12 +202,13 @@ def body_tables(src, ck, tt):
     x = None
     for t in tt:
         tg, tu, tc = ck("go", t), ck("turn", t), ck("chest", t)
+        tl = ck("lean", t) if "lean" in ck.tab else tc         # 胯往前俯：一般跟着胸走，单写了 lean 那张表就听它的
         pel = src.pel(tg)
         col["pel"].append(pel)
         for k in ("yaw", "roll", "tilt", "flip", "spin"):
             col[k].append(g(k, tu, S0["turn"]))
-        col["lean"].append(g("lean", tc, S0["turn"]))
-        Rn = src.R(tu, tc)
+        col["lean"].append(g("lean", tl, S0["turn"]))
+        Rn = src.R(tu, tl)
         Q = Rn.T @ src.chest(tc)                               # 胸在世界里朝哪照原样（按胸的表）；胯先走掉的那一截由腰补上
         x = src.torso(tc) if x is None else x
         for _ in range(3):

@@ -107,6 +107,8 @@ def bent(Rf, ball_z, toe_len):
 
 def press(sg, t):
     """迈步的脚：脚踝有几成还按“绕脚掌根立着”算（1 = 刚离地或马上落地，0 = 在半空，照引擎绕脚尖）。"""
+    if "press" in sg:                                               # 自己写的（tempo.track 按离地多高算）
+        return sg["press"](t)
     n = max(1e-6, sg["t1"] - sg["t0"])
     n0, n1 = min(LIFT_OFF, 0.4 * n), min(TOUCH, 0.3 * n)
     return max(1.0 - smooth((t - sg["t0"]) / n0), smooth((t - sg["t1"] + n1) / n1))

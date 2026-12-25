@@ -512,6 +512,7 @@ func _step_move(delta: float) -> void:
 	elif _move == "duanyue" and _mv_frame < _at("duanyue", "抡") and tick >= int(start[_at("duanyue", "抡")]):
 		tick = int(start[_at("duanyue", "贯落")])   # 还没落地：贯落那两帧来回放
 		_mv_t = float(tick) / TICK
+	tick = skills.skip(tick)                # 12-24 追刀：敌人近，跳过中间一个来回
 	if tick >= int(m["total"]):
 		var again: bool = _combo_queued
 		_end_move()
@@ -537,10 +538,11 @@ func _step_move(delta: float) -> void:
 	var prev: float = float(adv[f - 1]) if f > 0 else 0.0
 	var u: float = 1.0 - float(k) / float(n)
 	var target: float = lerpf(prev, float(adv[f]), 1.0 - u * u)
-	var dx: float = target - _mv_adv
+	var dx: float = skills.stride(target - _mv_adv, _mv_adv)      # 12-24 跑、滑的那一段按敌人的远近收放
 	_mv_adv = target
 	if dx > 0.0 and not skills.through():
 		dx = minf(dx, _room_ahead(_mv_face, skills.gap()))
+	skills.fly(dx)                          # 12-24 掷出去的刀自己飞
 	_mv_vx = float(_mv_face) * dx / maxf(delta, 0.0001)
 
 
@@ -832,7 +834,7 @@ func _physics_process(delta: float) -> void:
 			_end_move()
 	if swinging:
 		_move_hits()
-		_mv_t += delta
+		_mv_t += delta * float(skills.pace)
 		_chain_moves()
 		skills.tick(delta)
 	elif skills.want != "":
