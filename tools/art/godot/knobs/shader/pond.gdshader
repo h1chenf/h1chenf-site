@@ -132,14 +132,14 @@ void fragment() {
 	// 蜡皮上的亮线
 	vec3 q = world - from;
 	vec2 at = vec2(0.5 + shot.x * q.x / -q.z, shot.z - shot.x * shot.y * q.y / -q.z);
-	vec3 line = to_linear(texture(skin, (at - box.xy) / box.zw, -0.7).rgb);
+	vec3 line = to_linear(texture(skin, (at - box.xy) / box.zw, -0.7).rgb) * smoothstep(5.0, 9.5, from.z - world.z); // 水皮是从 from 那里投下来的，投到它脚边就拉成一道道，淡掉
 	float r = length((world.xz - beat.yz) * vec2(1.0, 0.62));
 	float age = fract(t / beat.x);
 	float wide = 0.9 + age * 2.6;
 	float pulse = exp(-pow((r - age * 21.0) / wide, 2.0)) * (1.0 - age) * smoothstep(0.0, 0.06, age); // 一圈亮从针尖荡出去，走到哪，哪儿的线亮一下
 	c += line * skin_gain * (1.0 + beat.w * pulse) + foam * ring * 0.3;
 	if (veil > 0.0) { // 人身后水面上一缕缕薄雾。花按离镜头多远（取对数）铺，近处和天边看着才一样碎；离白针近的被它照亮，皮上的亮线从雾里透出来一半
-		float far = from.z - world.z;
+		float far = max(from.z - world.z, 0.5);
 		vec2 o = vec2(world.x / (6.1 * pow(far, 0.36)) + t * 0.010, log(far) * 1.4);
 		float n = texture(puff, o + 0.05 * texture(puff, o * 0.7 - t * 0.003).rg).r * 0.62 + texture(puff, o * vec2(2.1, 2.7) + vec2(t * 0.006, 0.37)).r * 0.38;
 		float k = smoothstep(veil_band.x, veil_band.y, world.z + (texture(puff, vec2(world.x / 40.0 + t * 0.002, 0.18)).r - 0.42) * 15.0); // 边上伸进来几条，不是一条直线

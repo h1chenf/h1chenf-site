@@ -1,16 +1,20 @@
 extends Node
-## 边走边拧：地底五间连着走，四个钮当场换画风。
+## 边走边拧：地底三间连着走，镜头正对侧面，四个钮当场换画风。
 ##   godot --path .                               玩
 ##   godot --path . -- --room 蜡根桥 --go 20 --set 1,1,1,0,2 …     从哪开始；钮依次是 底子,密度,线,颜色,人物，各从 0 数起
 ##     --shot 图.png                              出一张图就关
 ##     --roll 目录 [--run 60 --slow 8]             录两段：slow 镜头每格挪四分之一像素，run 照跑步的快慢
+##       --zoom                                    再录镜头推近、拉远，每处八格
 ##     --clear 数.json [--every 2.5]              沿路量人和濡墨鹤身后有多亮（0–10）
 ##     --bench 数.json [--sec 3]                   一档一档量帧
-##     --nohero 不画主角   --size 1920x1080 画面多大   --nomsaa 关去锯齿
+##     --nohero 不画主角   --size 1920x1080 画面多大   --nomsaa 关去锯齿   --near 1.333 镜头推近几倍   --deep 0 纵深压平
 
 const SAMPLES := 1080            ## 像素画法先画到差不多这么高，再几个小点并一格
 const STEPS := 26.0            ## 像素画法从黑到白分几档
+const ZOOMS := [1.333, 0.75]        ## 量推拉时停在哪几处：1.333 是特写（一屏竖着 7.9 米），0.75 是看景（14 米）
 const TURN := {KEY_Q: "base", KEY_T: "dense", KEY_W: "line", KEY_E: "color", KEY_R: "body"}
+## 镜头三种远近，照新工程 taper/camera/follow_cam.gd：view 一屏竖着装下多少米，pace 越大推拉越快
+const SHOTS := [["平时", 10.5, 7.0], ["特写", 7.875, 15.0], ["看景", 14.0, 3.2]]
 const FILE := "我拧的画风.txt"
 
 var knobs := Knobs.new()
@@ -23,6 +27,9 @@ var grade: ShaderMaterial
 var hud: Label
 var note: Label
 var veil: ColorRect
+var shot := 0                    ## 镜头现在要去哪一种远近
+var tall := 10.5                ## 眼下一屏装下多少米
+var rush := 0.0
 var fixed := Vector2i.ZERO
 var busy := true
 var fade: Tween
@@ -80,6 +87,8 @@ func _ready() -> void:
 	before = Knobs.START[3].set
 	get_tree().root.size_changed.connect(fit)
 	walk.hero.visible = not _has("--nohero")
+	walk.zoom = float(_arg("--near", "1"))
+	walk.deep = int(_arg("--deep", "1"))
 	_go(_arg("--room", Walk.ROOMS[0]), float(_arg("--go", "3")), 1.0)
 	if _has("--shot"):
 		await _settle()
@@ -139,6 +148,14 @@ func _say(area: Vector2i) -> void:
 		for i in Knobs.NAMES[k].size():
 			opts.append(("【%s】" if i == knobs.get(k) else "　%s　") % Knobs.NAMES[k][i])
 		rows.append("%s　%s　%s" % [OS.get_keycode_string(TURN.find_key(k)), Knobs.TITLE[k], "".join(opts)])
+	var far := PackedStringArray()
+	for i in SHOTS.size():
+		far.append(("【%s】" if i == shot else "　%s　") % SHOTS[i][0])
+	rows.append("\nZ　远近　" + "".join(far))
+	far.clear()
+	for i in Walk.DEPTH.size():
+		far.append(("【%s】" if i == walk.deep else "　%s　") % Walk.DEPTH[i][0])
+	rows.append("C　纵深　" + "".join(far))
 	for k: String in Knobs.FAIL:
 		if Knobs.FAIL[k].has(knobs.get(k)):
 			rows.append("× " + Knobs.FAIL[k][knobs.get(k)])
@@ -163,11 +180,9 @@ func _process(dt: float) -> void:
 		return
 	var key := str(knobs.give())
 	tour[key] = tour.get(key, 0.0) + dt
+	_zoom(minf(dt, 0.05))
 	var dir := Input.get_axis("ui_left", "ui_right")
-	var to := walk.step(minf(dt, 0.05), dir, Input.is_key_pressed(KEY_SHIFT), Input.is_action_just_pressed("ui_down"))
-	if note.modulate.a <= 0.01 or note.text.begins_with("↓"):
-		note.text = "↓ 进左边的拱门" if walk.at_door() else ""
-		note.modulate.a = 1.0 if walk.at_door() else 0.0
+	var to := walk.step(minf(dt, 0.05), dir, Input.is_key_pressed(KEY_SHIFT))
 	if not to.is_empty():
 		busy = true
 		var t := create_tween()
@@ -177,6 +192,18 @@ func _process(dt: float) -> void:
 		await _settle(2)
 		busy = false
 		create_tween().tween_property(veil, "color:a", 0.0, 0.4)
+
+
+## 推拉：慢起、慢停、不过头，和新工程同一个算法。像素画法的格子在屏幕上一直一样大，推近了人占的格子多，拉远了少
+func _zoom(dt: float) -> void:
+	var to: float = SHOTS[shot][1]
+	var pace: float = SHOTS[shot][2]
+	var off := tall - to
+	var j := (rush + pace * off) * dt
+	var e := exp(-pace * dt)
+	tall = to + (off + j) * e
+	rush = (rush - pace * j) * e
+	walk.zoom = SHOTS[0][1] / tall
 
 
 func _unhandled_key_input(e: InputEvent) -> void:
@@ -201,6 +228,13 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		knobs.take(Knobs.START[code - KEY_1].set)
 	elif code == KEY_SPACE:
 		knobs.take(before)
+	elif code == KEY_Z:
+		shot = (shot + 1) % SHOTS.size()
+		_say(Vector2i(screen.size))
+	elif code == KEY_C:
+		walk.deep = 1 - walk.deep
+		walk.follow()
+		_say(Vector2i(screen.size))
 	elif code == KEY_S:
 		_save()
 	elif code == KEY_H:
@@ -228,7 +262,7 @@ func _save() -> void:
 		_tell("没存成：%s 写不进去" % path)
 		return
 	f.seek_end()
-	f.store_string("%s　%s 第 %d 米\r\n%s\r\n编号 %s\r\n到现在各组走了多久：" % [Time.get_datetime_string_from_system(false, true), walk.room, int(walk.went), knobs.say(), ",".join(knobs.give().map(func(v: int) -> String: return str(v)))])
+	f.store_string("%s　%s 第 %d 米，远近：%s，纵深：%s\r\n%s\r\n编号 %s\r\n到现在各组走了多久：" % [Time.get_datetime_string_from_system(false, true), walk.room, int(walk.went), SHOTS[shot][0], Walk.DEPTH[walk.deep][0], knobs.say(), ",".join(knobs.give().map(func(v: int) -> String: return str(v)))])
 	for k: String in tour:
 		if tour[k] > 10.0:
 			f.store_string("%s %d 分 %d 秒；" % [k, int(tour[k]) / 60, int(tour[k]) % 60])
@@ -245,6 +279,19 @@ func _settle(n := 3) -> void:
 # ---- 量 ----
 
 func _roll(dir: String) -> void:
+	hud.hide()                        # 像素画法录的是整个窗口，字不能录进去
+	for z: float in ZOOMS if _has("--zoom") else []:
+		var at := "%s/zoom_%d" % [dir, roundi(z * 100)]
+		DirAccess.make_dir_recursive_absolute(at)
+		walk.went = float(_arg("--go", "3"))
+		walk.gait = Walk.STAND
+		walk.stage.set_all("clock", 0.0)
+		for i in 8:
+			walk.zoom = z * (1.0 + (i - 4) * 0.00045)      # 画面上的点平均挪四分之一像素，和 slow 一样快
+			walk.follow(1.0)
+			await _settle(1)
+			_grab().save_png("%s/%04d.png" % [at, i])
+	walk.zoom = 1.0
 	var width := 9.7 * 2.0            # 人走的那条线上一屏多宽（米），五间都差不多
 	for part: Array in [["slow", int(_arg("--slow", "8")), width / 1920.0 / 4.0], ["run", int(_arg("--run", "60")), Walk.PACE / 60.0]]:
 		if part[1] == 0:
@@ -263,9 +310,12 @@ func _roll(dir: String) -> void:
 					f.live(1.0 / 60.0)
 			walk.follow(1.0)
 			await _settle(1)            # 画面会晚一格，每一格都一样晚，不碍事
-			var im := small.get_texture().get_image() if knobs.base == 0 else get_tree().root.get_texture().get_image()
-			im.save_png("%s/%04d.png" % [to, i])
+			_grab().save_png("%s/%04d.png" % [to, i])
 	get_tree().quit()
+
+
+func _grab() -> Image:
+	return small.get_texture().get_image() if knobs.base == 0 else get_tree().root.get_texture().get_image()
 
 
 ## 人和濡墨鹤都先藏起来，只看他们上身那一块身后有多亮。鹤量它站在主角前头 4 米时
@@ -282,8 +332,7 @@ func _clear(out: String) -> void:
 		walk.shade.hide()
 		await _settle(2)
 		var im := small.get_texture().get_image()
-		var side := walk.on(walk.look, u + 4.0) * Vector3(1, 0, 1)
-		rows.append({at = u, hero = _value(im, walk.on(walk.foot, u), 0.8, 1.75, 0.25), foe = _value(im, walk.on(walk.foot, minf(u + 4.0, walk.long())) + side.normalized() * Foe.ASIDE, 1.7, 3.0, 0.35)})
+		rows.append({at = u, hero = _value(im, walk.on(walk.foot, u), 0.8, 1.75, 0.25), foe = _value(im, walk.on(walk.foot, minf(u + 4.0, walk.long())) + Walk.BACK * Foe.ASIDE, 1.7, 3.0, 0.35)})
 		u += float(_arg("--every", "2.5"))
 	var f := FileAccess.open(out, FileAccess.WRITE)
 	f.store_string(JSON.stringify({room = walk.room, set = knobs.give(), rows = rows}))

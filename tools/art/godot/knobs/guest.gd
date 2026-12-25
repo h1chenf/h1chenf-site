@@ -57,10 +57,8 @@ func setup(walk: Walk, metre: float) -> void:
 	_load()
 	_bones = RenderingServer.skeleton_create()
 	RenderingServer.skeleton_allocate_data(_bones, int(_info["bones"]))
-	var back := (walk.on(walk.look, metre) * Vector3(1, 0, 1)).normalized()
-	position = walk.on(walk.foot, metre) + back * ASIDE
-	var ahead := -walk.along(metre) * Vector3(1, 0, 1)            # 她脸朝 +X，面向主角走来的那一头
-	basis = Basis(ahead.normalized(), Vector3.UP, -ahead.normalized().cross(Vector3.UP))            # 左右翻着放：姿势是照脸让给镜头摆的，光转过去只看得见背
+	position = walk.on(walk.foot, metre) + Walk.BACK * ASIDE
+	basis = Basis(Vector3.LEFT, Vector3.UP, Vector3.BACK)            # 她脸朝 +X，转过来面向主角走来的那一头。            # 左右翻着放：姿势是照脸让给镜头摆的，光转过去只看得见背
 	var skin := _piece(_mesh, "皮", 0.0, walk)
 	skin.custom_aabb = AABB(Vector3(-3, -1, -3), Vector3(6, 5, 6))
 	RenderingServer.instance_attach_skeleton(skin.get_instance(), _bones)

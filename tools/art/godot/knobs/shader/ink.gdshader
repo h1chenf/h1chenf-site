@@ -43,9 +43,10 @@ void fragment() {
 	}
 	sum *= 0.25;
 	float z = 1.0 / max(zc, 1e-4);
+	float deep = z - skip.w; // 镜头退出去的那一截不算远
 	vec4 v = INV_PROJECTION_MATRIX * vec4(at * 2.0 - 1.0, 0.0, 1.0);
 	vec3 world = (INV_VIEW_MATRIX * vec4(v.xyz / -v.z * z, 1.0)).xyz;
-	float near = 1.0 - smoothstep(away.x, away.y, z);
+	float near = 1.0 - smoothstep(away.x, away.y, deep);
 	float glow = 0.0;
 	for (int i = 0; i < 24; i++) {
 		if (lamps[i].w <= 0.0) {
@@ -57,7 +58,7 @@ void fragment() {
 	glow = smoothstep(0.0, 0.75, glow);
 	vec3 here = textureLod(under, at, 3.0).rgb;
 	float lit = dot(here, vec3(0.2126, 0.7152, 0.0722));
-	float soft = smoothstep(0.20, 0.50, lit) * (1.0 - smoothstep(10.0, 22.0, z)); // 没登记的光照亮的地方也算灯边
+	float soft = smoothstep(0.20, 0.50, lit) * (1.0 - smoothstep(10.0, 22.0, deep)); // 没登记的光照亮的地方也算灯边
 	float where_ = mix(max(glow, soft * 0.8), max(0.55, glow), full);
 	ALBEDO = mix(cool * mix(0.72, 1.0, smoothstep(0.05, 0.4, lit)), warm, glow * 0.85);
 	ALPHA = clamp(sum * near * where_ * strong, 0.0, 1.0);

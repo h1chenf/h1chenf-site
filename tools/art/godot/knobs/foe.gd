@@ -123,11 +123,9 @@ func _put() -> void:
 	var u := at
 	if clip == "walk":            # 图里那一圈自己带着往前走，扣掉
 		u -= dir * -float(c["move"]) * fmod(t * float(_info["fps"]), n) / n
-	var run := walk.along(u) * Vector3(1, 0, 1)
-	var x_axis := -run.normalized() * dir            # 模型脸朝 -X
+	var x_axis := Vector3.LEFT * dir            # 模型脸朝 -X；只在正对镜头的那个面上走
 	basis = Basis(x_axis, Vector3.UP, x_axis.cross(Vector3.UP))
-	var back := walk.on(walk.look, u) * Vector3(1, 0, 1)
-	position = walk.on(walk.foot, u) + back.normalized() * ASIDE
+	position = walk.on(walk.foot, u) + Walk.BACK * ASIDE
 	var l := walk.lamp_at(position + Vector3(0, 1.8, 0))
 	mat.set_shader_parameter("lamp_dir", l[0])
 	mat.set_shader_parameter("lamp_col", l[1])
