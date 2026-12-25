@@ -13,6 +13,7 @@ extends RefCounted
 ## 半空里往回按：人在空中拧过去（八九格），不是一下子翻面；拧到一半又反悔，就倒着拧回来。
 ## 规则和仓库 loco_lib.py 的 Player 一样，loco_test.gd 拿那边的记录逐格对过。
 
+const Clock = preload("res://lab/clock.gd")
 const ArtCache: GDScript = preload("res://art_cache.gd")
 const DIR: String = "loco/"
 const PX: PackedStringArray = [DIR + "px_color", DIR + "px_normal", DIR + "px_mask"]      # 像素房间用的三张图
@@ -441,4 +442,4 @@ static func oil_names() -> PackedStringArray:
 func show_oil(room: Node) -> void:
 	var i: int = _img[id] * 7
 	room.show_cell(DIR + "oil", _oil_r[i], Rect2(_oil_r[i + 1], _oil_r[i + 2], _oil_r[i + 3], _oil_r[i + 4]), Vector2(_oil_r[i + 5], _oil_r[i + 6]),
-			_deep, float((Engine.get_physics_frames() / BOIL_TICKS) % 97), lift * _oil_k)
+			_deep, float((Clock.frames() / BOIL_TICKS) % 97), lift * _oil_k)
