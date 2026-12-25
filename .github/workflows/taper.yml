@@ -1,0 +1,50 @@
+name: 新工程自检
+
+on:
+  pull_request:
+    paths:
+      - "taper/**"
+      - ".github/workflows/taper.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "taper/**"
+      - ".github/workflows/taper.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: taper-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: "4.7.2"
+  GODOT_NAME: Godot_v4.7.2-stable_linux.x86_64
+
+jobs:
+  selftest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: ~/godot
+          key: ${{ env.GODOT_NAME }}
+
+      - name: 下载 Godot
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          url="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          mkdir -p ~/godot && cd ~/godot
+          curl -fsSLO --retry 3 "$url/$GODOT_NAME.zip"
+          curl -fsSL --retry 3 "$url/SHA512-SUMS.txt" | grep " $GODOT_NAME.zip\$" | sha512sum -c -
+          unzip -q "$GODOT_NAME.zip" && rm "$GODOT_NAME.zip"
+
+      - name: 自检
+        run: GODOT="$HOME/godot/$GODOT_NAME" bash taper/check.sh
