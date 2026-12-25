@@ -14,7 +14,7 @@
 
 怎么连是我定的，对着全图地图 U2、U5、U7、U8、T16 排的，用户还没表态。放不放 BOSS、放什么人也没定。
 
-云上风廊不在地底，用的是同一套搭法和试走工程，单独写在 `wind_gallery/README.md`。
+云上风廊、裁缝戏台不在地底，用的是同一套搭法和试走工程，单独写在 `wind_gallery/README.md`、`tailor_stage/README.md`。
 
 ## 怎么跑
 
@@ -78,7 +78,7 @@ python check.py 规范 a.png b.png          # docs/08 第 7.4 节能量的几条
 
 ## 针尖黑湖：直接拿用户的图拆
 
-后来做的裁缝戏台也是拆图，办法更齐：图先放大到两倍、边更干净、吊着的东西会晃。再拆新的一间照 `../cutout/README.md` 做。
+再拆新的一间照 `../cutout/README.md` 做，办法更齐：图先放大到两倍、边更干净、吊着的东西会晃。
 
 这一间只留一屏、镜头钉着（用户定的），不搭模型、不打光：把他那张图从近到远拆成十二层立起来，停在图上那个镜头和原图一样，人走到两头镜头跟着挪一米半，远近才错开。
 
@@ -115,7 +115,7 @@ python room.py             # 立起来，存给游戏；room.py 只改 只换水
 | `tex.py` | 岩、砌石、蜡、壳、根、水、雾的细纹，四边接得上；`蜡皱`、`壳丝` 是顺着根、顺着拱板走的细丝，`沫网` 是连成网的白沫 |
 | `check.py` | 交图前的检查：漏光的缝、人看不看得清、规范里能量的几条，还有画面上一个点是谁搭的 |
 | `hero_sheet.py` | 试走用的主角剪影，从 `game/loco/` 里挑的跑、走、站 |
-| `godot/underground/shader/` | `solid` 是实心的东西，`lake` 是水，`cloud` 是雾团，`flame` 是火苗；`photo` 是直接用图立起来的一层，`boards` 是戏台那种亮地板 |
+| `godot/underground/shader/` | `solid` 是实心的东西，`lake` 是水，`cloud` 是雾团，`flame` 是火苗；`photo` 是直接用图立起来的一层；`onto`、`grille`、`cloth`、`dress`、`marble`、`thread`、`spark` 是裁缝戏台的（图投上去的、铁花门、幕布、裙子、台面、吊线、吊钩上的星光） |
 
 坐标：X 右，Y 往图里头，Z 上，单位米。Godot 里是 (x, z, −y)。
 

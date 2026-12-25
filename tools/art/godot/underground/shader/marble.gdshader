@@ -12,6 +12,7 @@ uniform float drawn_on = 1.0;
 uniform sampler2D behind : filter_linear_mipmap, repeat_disable; // 后厅那张图：台面往里走，化进它里头
 uniform vec4 behind_box = vec4(0.0, 0.0, 1.0, 1.0);
 uniform vec2 melt = vec2(26.0, 32.0); // 离镜头几米开始化、到几米化完
+uniform vec2 walls = vec2(1000.0, -1000.0); // 后厅的侧墙离中线几米、尽头那面墙在哪（Godot 的 z）
 uniform vec3 from; // 那张图的镜头在哪
 uniform vec3 shot; // 焦距、中线在第几列、地平线在第几行
 uniform vec3 body = vec3(0.60, 0.61, 0.65);
@@ -71,7 +72,10 @@ void fragment() {
 	vec3 band = texture(drawn, (px - drawn_box.xy) / drawn_box.zw, -0.5).rgb;
 	c *= mix(vec3(1.0), exp2((band - 0.5) * 6.0), drawn_on);
 	c = airy(c, world, eye);
-	vec2 at = (px - behind_box.xy) / behind_box.zw;
-	c = mix(c, to_linear(texture(behind, min(at, vec2(1.0, 0.990))).rgb), smoothstep(melt.x, melt.y, -q.z) * 0.94 + smoothstep(melt.y, melt.y + 16.0, -q.z) * 0.06); // 到头全化进去，不然台面的尽头是一道横线
+	// 化进去的那一段当成墙接着往下长：顺着视线找到墙上那一点，再问它在图上哪儿。直接拿地上这一点去问，镜头一挪，墙根的竖线会歪着倒下来
+	float reach = min((walls.y - eye.z) / min(-v.z, -1e-4), (sign(-v.x) * walls.x - eye.x) / (abs(v.x) < 1e-4 ? 1e-4 : -v.x));
+	vec3 w = eye - v * max(reach, far) - from;
+	vec2 at = (vec2(shot.y + shot.x * w.x / -w.z, shot.z - shot.x * w.y / -w.z) - behind_box.xy) / behind_box.zw;
+	c = mix(c, misty(to_linear(texture(behind, min(at, vec2(1.0, 0.990))).rgb), world, eye), smoothstep(melt.x, melt.y, -q.z) * 0.94 + smoothstep(melt.y, melt.y + 16.0, -q.z) * 0.06); // 到头全化进去，不然台面的尽头是一道横线
 	ALBEDO = finish(c * dim, OUTPUT_IS_SRGB, FRAGCOORD.xy);
 }

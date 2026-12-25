@@ -6,8 +6,9 @@
 
 | 场地 | 在哪 | 有多重 |
 | --- | --- | --- |
-| 裁缝戏台 | `tailor/` | 25 块、8 万面、一帧 26 次绘制、贴图 94 MB |
-| 针尖黑湖 | `../underground/needle_lake/`（更早一间，拆法自己写在里头） | 7.6 万面、25 次绘制、127 MB |
+| 针尖黑湖 | `../underground/needle_lake/`（拆法自己写在里头） | 7.6 万面、25 次绘制、127 MB |
+
+裁缝戏台也拆过，用户要裙子能转、门能开、幕能拉，改用真的模型搭（`../underground/tailor_stage/`）。`tailor/` 里抠好的一层层还在用：它是往模型上投的颜色。
 
 ## 怎么跑
 
@@ -19,10 +20,9 @@ mkdir -p ~/work/tailor
 $P tools/art/cutout/up.py 概念图.png ~/work/tailor/ref2.png          # 放大到两倍，两分钟；要先装的写在文件开头
 cd tools/art/cutout/tailor
 $P cut.py              # 抠、补，存 ~/work/tailor/层.npz，一分四十秒；cut.py 看：把中间的也存下来，查毛病用
-$P room.py             # 立起来，存给游戏；room.py 只改：只换材质、镜头，一秒
 ```
 
-看结果用 `tools/art/godot/underground/` 那个试走工程，房间名写 `裁缝戏台`，用法见 `../underground/README.md`。和原图对的时候加 `--still`，裙子不晃。
+抠好的层怎么立起来、存给游戏，照 `../underground/needle_lake/room.py`；看结果用 `tools/art/godot/underground/` 那个试走工程，用法见 `../underground/README.md`。和原图对的时候加 `--still`，吊着的东西不晃。
 
 ## 每份管什么
 
@@ -33,7 +33,6 @@ $P room.py             # 立起来，存给游戏；room.py 只改：只换材�
 | `tailor/plan.py` | 图上那个镜头、台面哪一行离镜头多远、镜头能挪多少 |
 | `tailor/shapes.py` | 每样东西的轮廓，照图手描 |
 | `tailor/cut.py` | 从近到远抠，再从远到近叠回去核对 |
-| `tailor/room.py` | 每层离镜头几米、裙子怎么晃、人走到暗处身后提亮多少 |
 
 ## 换一张图怎么做
 
