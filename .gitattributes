@@ -1,2 +1,4 @@
 # 游戏工程和用户电脑上的那份要逐字节一样，不换行尾
 game/** -text
+# Windows 的批处理要 CRLF
+taper/*.bat -text

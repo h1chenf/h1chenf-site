@@ -1,6 +1,6 @@
 extends RefCounted
 ## 他试的时候挑了什么：人多大、动作隔不隔格、每招用新版还是旧版。
-## 每改一次就写进包旁边的“我挑的.txt”，给人看；另存一份给下次打开时接着用。
+## 每改一次就写进“我挑的.txt”（exe 旁边，或者工程文件夹里），给人看；另存一份给下次打开时接着用。
 
 const TXT: String = "我挑的.txt"
 const KEEP: String = "user://picks.json"
@@ -39,8 +39,9 @@ func save() -> void:
 	if f != null:
 		f.store_string(JSON.stringify(d))
 		f.close()
-	var beside: String = OS.get_executable_path().get_base_dir().path_join(TXT)
-	for p: String in ([beside] if not OS.has_feature("editor") else []) + [ProjectSettings.globalize_path("user://" + TXT)]:
+	# 打成包的写在 exe 旁边，直接开工程的写在工程文件夹里；写不进去就写进用户目录
+	var beside: String = ProjectSettings.globalize_path("res://" + TXT) if OS.has_feature("editor") else OS.get_executable_path().get_base_dir().path_join(TXT)
+	for p: String in [beside, ProjectSettings.globalize_path("user://" + TXT)]:
 		f = FileAccess.open(p, FileAccess.WRITE)
 		if f != null:
 			f.store_buffer(PackedByteArray([0xEF, 0xBB, 0xBF]))      # 记事本靠这三个字节认出是 UTF-8
