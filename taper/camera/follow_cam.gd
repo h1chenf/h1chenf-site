@@ -1,26 +1,36 @@
 extends Camera3D
-## 跟着人的镜头。长焦、正侧面，换“人在屏幕上多大”只推拉它，人和房间的尺寸不变。
+## 跟着人的镜头。长焦、正侧面。人在屏幕上多大只靠它推拉，人和房间的尺寸不变，手感也不变。
+##
+## 用户定的：平时是“中”；有特写就推近到“大”；要展现场景、有必要的时候才拉远到“小”。
+## 每一格自己看该用哪个，不用谁来开关：
+##   特写   主角说这一格是特写（hero 的 close_up）
+##   看景   人站在这间房要看景的地方（room 的 sights）
+## 两样都占着，特写先。
 
-## 三档：一屏竖着装下多少米。人高 1.75 米，所以 10.5 就是人占屏幕高的六分之一。
-const SIZES: Array[Dictionary] = [
-	{"name": "小", "view": 14.0, "say": "人高占屏幕八分之一"},
-	{"name": "中", "view": 10.5, "say": "人高占屏幕六分之一，旧版就是这么大"},
-	{"name": "大", "view": 7.875, "say": "人高占屏幕四分半之一"},
+enum { PLAY, CLOSE, WIDE }
+## view = 一屏竖着装下多少米，人高 1.75 米；pace 越大推拉越快。
+const SHOTS: Array[Dictionary] = [
+	{"name": "平时", "view": 10.5, "pace": 7.0},      # 人高占屏幕六分之一
+	{"name": "特写", "view": 7.875, "pace": 15.0},    # 四分半之一
+	{"name": "看景", "view": 14.0, "pace": 3.2},      # 八分之一
 ]
 const FOV: float = 20.0
-const FOOT_AT: float = 0.30          ## 脚站在屏幕从下往上三成的地方
+const FOOT_AT: float = 0.30          ## 脚站在屏幕从下往上三成的地方，推拉的时候也在那儿
 const TILT: float = 0.055            ## 镜头比画面中心高一点往下看，看得见一窄条地面
 const FOLLOW: float = 6.0
 const LEAD: float = 0.55             ## 往脸朝的那边多看多少米
+const SIGHT_SLACK: float = 1.0       ## 走出看景的地方这么远才收回来，站在边上不会来回拉
 
 var target: Node3D
 var room: Node3D
-var size_index: int = 1
-var view: float = SIZES[1].view      ## 眼下一屏装下多少米，换档时慢慢过去
+var shot: int = PLAY
+var force: int = PLAY                ## 按 F1 硬要看的那一种；PLAY = 不硬要，自己看着办
+var view: float = SHOTS[PLAY].view   ## 眼下一屏装下多少米
 var kick: Vector2 = Vector2.ZERO     ## 砍中时镜头顶一下，自己弹回来（米）
+var _view_v: float = 0.0
 var _kick_a: Vector2 = Vector2.ZERO
 var _kick_t: float = 9.0
-var _at: Vector2
+var _at: Vector2                     # 跟到哪了：人的左右、脚下那块地的高低
 var _lead: float = 0.0
 var _floor_y: float = 0.0
 
@@ -32,14 +42,11 @@ func _init() -> void:
 	far = 400.0
 
 
-func pick_size(i: int, now: bool = false) -> void:
-	size_index = posmod(i, SIZES.size())
-	if now:
-		view = SIZES[size_index].view
-		snap()
-
-
+## 一下子到位，不慢慢过去。
 func snap() -> void:
+	shot = _which()
+	view = SHOTS[shot].view
+	_view_v = 0.0
 	_lead = 0.0
 	_floor_y = target.position.y
 	_at = _goal()
@@ -56,7 +63,8 @@ func push(dir: Vector2, amount: float) -> void:
 
 ## 每一格走一下。由 main 按顺序叫，这样练功房停住时镜头也停。
 func step(delta: float) -> void:
-	view = lerpf(view, SIZES[size_index].view, 1.0 - exp(-7.0 * delta))
+	shot = _which()
+	_zoom(SHOTS[shot].view, SHOTS[shot].pace, delta)
 	_lead = lerpf(_lead, float(target.facing) * LEAD, 1.0 - exp(-3.0 * delta))
 	if target.is_on_floor():
 		_floor_y = target.position.y
@@ -69,13 +77,35 @@ func step(delta: float) -> void:
 	_place()
 
 
+func _which() -> int:
+	if force != PLAY:
+		return force
+	if target.close_up():
+		return CLOSE
+	if room.in_sight(Vector2(target.position.x, target.position.y), SIGHT_SLACK if shot == WIDE else 0.0):
+		return WIDE
+	return PLAY
+
+
+## 推拉：慢起、慢停、不过头，半路改主意也不跳一下。
+func _zoom(to: float, pace: float, delta: float) -> void:
+	var off: float = view - to
+	var j: float = (_view_v + pace * off) * delta
+	var e: float = exp(-pace * delta)
+	view = to + (off + j) * e
+	_view_v = (_view_v - pace * j) * e
+
+
 func _goal() -> Vector2:
+	return Vector2(_inside(target.position.x + _lead), _floor_y)
+
+
+## 镜头的左右收在房间里，两头照不到外面。
+func _inside(x: float) -> float:
 	var half: float = view * 0.5 * _aspect()
-	var x: float = target.position.x + _lead
 	var lo: float = room.left + half
 	var hi: float = room.right - half
-	x = clampf(x, lo, hi) if lo < hi else (room.left + room.right) * 0.5
-	return Vector2(x, _floor_y + view * (0.5 - FOOT_AT))
+	return clampf(x, lo, hi) if lo < hi else (room.left + room.right) * 0.5
 
 
 func _aspect() -> float:
@@ -85,6 +115,6 @@ func _aspect() -> float:
 
 func _place() -> void:
 	var dist: float = view * 0.5 / tan(deg_to_rad(FOV) * 0.5)
-	var c: Vector3 = Vector3(_at.x + kick.x, _at.y + kick.y, 0.0)
+	var c: Vector3 = Vector3(_inside(_at.x) + kick.x, _at.y + view * (0.5 - FOOT_AT) + kick.y, 0.0)
 	position = c + Vector3(0.0, sin(TILT), cos(TILT)) * dist
 	rotation = Vector3(-TILT, 0.0, 0.0)

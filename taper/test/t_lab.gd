@@ -1,5 +1,5 @@
 extends RefCounted
-## 练功房走一格就是一格；隔一格动一次只改画面不改手感；挑的东西写得出来。
+## 练功房：走一格就是一格，慢放照原样慢；按 Esc 停住的时候按的键不算数。
 
 
 func run(t: Node) -> void:
@@ -23,26 +23,11 @@ func run(t: Node) -> void:
 	t.ok(h.mt == 10, "四分之一速：二十个物理帧走五格", h.mt)
 	m.lab.toggle()
 
-	var at: Array[int] = []
-	for every: int in [1, 2]:
-		h.figure.hold_every = every
-		await t.put(1.8)
-		h.hits_log.clear()
-		await t.tap("attack")
-		var changed: int = 0
-		for i: int in 40:
-			var was: int = h.figure.shown
-			await t.ticks(1)
-			changed += int(h.figure.shown != was)
-		at.append(int(h.hits_log[0][2]) if not h.hits_log.is_empty() else -1)
-		at.append(changed)
-	h.figure.hold_every = 1
-	t.ok(at[0] >= 0 and at[0] == at[2], "隔一格动一次，砍中还是同一格", at)
-	t.ok(at[3] < at[1] * 0.7, "隔一格动一次，画面换得少了一半上下", at)
-
-	m.apply_choice("duanshui", 0)
-	t.ok(h.moves.pick("duanshui")["ver"] == "old", "点旧版就当场换上旧版")
-	m.apply_choice("duanshui", 1)
-	m.picks.pick("断水", "新版")
-	var s: String = m.picks.text()
-	t.ok("断水：新版" in s and "一闪：还没挑" in s and s.count("：") >= 19, "挑的写得出来，没挑的也写着")
+	await t.put(0.0)
+	m.pause.open()
+	await t.tap("attack")
+	await t.ticks(5)
+	t.ok(h.mv.is_empty(), "停住的时候人不动")
+	m.pause.close()
+	await t.ticks(5)
+	t.ok(h.mv.is_empty(), "接着玩，停住时按的 J 不会冒出来")

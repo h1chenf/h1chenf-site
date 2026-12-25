@@ -1,7 +1,6 @@
 extends Node3D
 ## 看得见的主角：一副带骨架的模型，每一格把 31 根骨头摆成数据里那一格的样子。
 ## 朝左就是整个镜像（和旧版把图左右翻过来是一回事，剪影一样）。
-## hold_every = 2 时动作隔一格才换一次，人往前走照旧每格都动；手感不变，只是看着一顿一顿。
 
 const MODEL: String = "res://hero/data/hero.glb"
 const TABLE: String = "res://hero/data/moves.json"
@@ -9,9 +8,6 @@ const POSES: String = "res://hero/data/poses.bin.gz"
 const PER_BONE: int = 7              ## 位置 xyz、朝向 xyzw
 const FEET: PackedStringArray = ["shin_R", "foot_R", "shin_L", "foot_L", "chest", "head", "hand_R", "farm_L"]
 
-var hold_every: int = 1
-var frame: int = 0                   ## 现在该是数据里的第几格
-var shown: int = 0                   ## 屏幕上画着的是第几格（隔一格动的时候会落后一格）
 var ink: ShaderMaterial
 
 var _sk: Skeleton3D
@@ -21,7 +17,6 @@ var _n: int = 0                      # 几根骨头
 var _at: PackedInt32Array = []       # 数据里第几根 → 引擎里第几根（引擎会自己重排）
 var _step: int = 0                   # 一格几个数
 var _face: int = 1
-var _beat: int = 0
 var _pos: Array[Vector3] = []
 var _rot: Array[Quaternion] = []
 var _was_pos: Array[Vector3] = []    # 接招时从哪个姿势揉过来
@@ -77,15 +72,9 @@ func blend(n: int) -> void:
 	_mix_n = n
 
 
-## 走一格。must = 这一格一定要画出来（砍中的那一格不能被隔过去）。
-func show_frame(f: int, face: int, must: bool = false) -> void:
-	frame = f
+## 走一格，每一格都换（用户定的，不隔格）。
+func show_frame(f: int, face: int) -> void:
 	_mix += 1
-	_beat += 1
-	if _beat < hold_every and not must:
-		return
-	_beat = 0
-	shown = f
 	_face = face
 	scale.x = float(face)
 	read(f, _pos, _rot)

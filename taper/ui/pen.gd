@@ -25,7 +25,9 @@ func wide(s: String, px: int) -> float:
 	return font().get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 
 
-## 写一行（at = 左上角），返回写到哪儿了。
+## 写一行（at = 左上角），返回写到哪儿了。亮的字底下垫一圈暗边，后面是亮的雾也看得清。
 func write(at: Vector2, s: String, px: int, c: Color = PAPER) -> float:
+	if c.v > 0.5:
+		draw_string_outline(font(), at + Vector2(0.0, font().get_ascent(px)), s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, maxi(4, px / 4), Color(PLATE, 0.45))
 	draw_string(font(), at + Vector2(0.0, font().get_ascent(px)), s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, c)
 	return at.x + wide(s, px)

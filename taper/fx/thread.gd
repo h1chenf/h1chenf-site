@@ -2,10 +2,9 @@ extends MeshInstance3D
 ## 引线：飞梭牵着刀的那根（每格的形状在招式表的 rope 里），穿针缠住人再拽的那根（这里现算）。
 ## 松的时候往下垂，拽紧那一下绷直，断了以后落下去、越来越细。画成平时的黑线；拉紧时要不要亮，画风那一轮再定。
 
-const WIDE: float = 2.2                      ## 线有多粗，像素（按 1080p）
+const WIDE: float = 0.0214                   ## 线有多粗，米。平时在 1080p 上是两个像素出头
 
 var hero: CharacterBody3D
-var cam: Camera3D
 var _im: ImmediateMesh = ImmediateMesh.new()
 var _drawn: int = 0
 
@@ -69,7 +68,7 @@ func _ribbon(line: PackedVector3Array, thick: float) -> void:
 	if line.size() < 2 or thick <= 0.02:
 		return
 	_drawn += 1
-	var half: float = WIDE * thick * cam.SIZES[cam.size_index].view / 1080.0 * 0.5
+	var half: float = WIDE * thick * 0.5
 	_im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i: int in line.size() - 1:
 		var a: Vector3 = line[i]

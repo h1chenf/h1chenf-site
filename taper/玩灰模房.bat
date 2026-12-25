@@ -1,5 +1,5 @@
 @echo off
-rem Grey-box room. F1 size, F2 frame hold, R old/new move, F3 pick, Tab lab, Esc menu and quit.
+rem Grey-box room. Keys are shown on screen. F1 camera, Tab lab, Esc pause and quit.
 set "G="
 set "N=Godot_v4.7.2-stable_win64.exe"
 if exist "%~dp0%N%" set "G=%~dp0%N%"

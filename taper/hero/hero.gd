@@ -26,7 +26,6 @@ var running: bool = false
 var mv: Dictionary = {}              ## 正在出的招，空的 = 没在出招
 var mt: int = 0                      ## 放到第几格，从 0 数
 var mface: int = 1                   ## 出招时朝哪边；招里转了身，位移和判定还按这个算
-var last_move: String = ""           ## 最近按出来的是哪一招（切新旧版用）
 var stop: int = 0                    ## 砍中顿住，还剩几格
 var dodge_t: int = -1                ## 影穿走了几格，-1 = 没在闪
 var parry_t: int = -1                ## 架刀按下几格了，-1 = 挡不住
@@ -34,7 +33,7 @@ var parry_pose: int = 0
 var parry_n: int = 0                 ## 架刀这个动作放到第几格
 var hurt_t: int = 0
 var safe_t: int = 0
-var hits_log: Array[Array] = []      ## 最近砍中的：[招, 哪一版, 第几格]
+var hits_log: Array[Array] = []      ## 最近砍中的：[招, 第几格]
 var move_log: PackedStringArray = []
 
 var _mult: float = 1.0
@@ -161,7 +160,7 @@ func _listen() -> void:
 				_run_off = 0
 			_tap_dir = side
 			_tap_t = 0
-	for id: String in moves.skills():
+	for id: String in moves.SKILLS:
 		if pad.hit(id):
 			_want = id
 			_want_t = Nums.BUFFER_SKILL
@@ -315,7 +314,7 @@ func attack() -> void:
 			start("tayun")
 		return
 	if _riposte > 0:
-		start("chuanlin", int(moves.pick("chuanlin")["riposte"]), Nums.RIPOSTE_MULT)
+		start("chuanlin", int(moves.get_move("chuanlin")["riposte"]), Nums.RIPOSTE_MULT)
 		return
 	if parry_pose > 0:
 		return
@@ -354,11 +353,11 @@ func _try_skill() -> void:
 		return
 	if busy() or parry_pose > 0 or not is_on_floor():
 		return
-	var m: Dictionary = moves.pick(_want)
+	var m: Dictionary = moves.get_move(_want)
 	var from: int = 0
 	if not mv.is_empty():
 		var over: bool = mt > _last_cut(mv)
-		var door: Array = moves.door(mv, m)
+		var door: Array = moves.door(mv["id"], _want)
 		if not door.is_empty() and mt >= int(door[0]) and mt < int(door[0]) + 8:
 			from = int(door[1])
 		elif _in_recovery() or (over and mv.has("chain")):
@@ -373,10 +372,8 @@ func _try_skill() -> void:
 # ---------------- 招式 ----------------
 
 func start(id: String, from: int = 0, mult: float = 1.0) -> void:
-	var m: Dictionary = moves.pick(id, mv)
-	if m.is_empty():
-		return
-	var joined: bool = not mv.is_empty() and moves.seamless(mv, m, mt, from)
+	var m: Dictionary = moves.get_move(id)
+	var joined: bool = not mv.is_empty() and moves.seamless(mv["id"], id, mt, from)
 	var same: bool = joined and _seg >= 0 and _open(m, from) >= 0
 	var seg: int = _seg if same else -1    # 岔口正好在刀还砍着的时候：这一刀算同一刀，不重打
 	var cut: Array[Node3D] = _hit_now.duplicate() if same else ([] as Array[Node3D])
@@ -398,7 +395,6 @@ func start(id: String, from: int = 0, mult: float = 1.0) -> void:
 	parry_pose = 0
 	parry_t = -1
 	_landed = 0
-	last_move = moves.family(id)
 	move_log.append(id)
 	if move_log.size() > 32:
 		move_log.remove_at(0)
@@ -452,7 +448,6 @@ func _step_move() -> float:
 		var g: Array = mv["gate"]
 		if mt >= int(g[0]) and mt <= int(g[1]) and _queued:
 			_queued = false
-			mt = maxi(mt, int(g[1]) + 1) if bool(g[2]) else mt
 			mv = mv.duplicate()
 			mv.erase("gate")
 		elif mt > int(g[1]):
@@ -544,6 +539,11 @@ func hurt_rect() -> Rect2:
 	return Rect2(position.x - Nums.HURT.x * 0.5, position.y + _lift, Nums.HURT.x, Nums.HURT.y)
 
 
+## 这一格是不是特写：有特写的招砍中了或者架住了，到它该放开的那一格。镜头自己来问。
+func close_up() -> bool:
+	return not mv.is_empty() and mt < int(mv["close"]) and (_caught or not marked.is_empty())
+
+
 func safe() -> bool:
 	return dodge_t >= 0 or safe_t > 0 or (not mv.is_empty() and _in(mv["safe"]))
 
@@ -582,7 +582,7 @@ func _cut() -> void:
 		if mv["id"] == "tayun" and not is_on_floor():
 			_hang = Nums.HANG
 			_vy = 0.0
-		hits_log.append([mv["id"], mv["ver"], mt])
+		hits_log.append([mv["id"], mt])
 		if hits_log.size() > 32:
 			hits_log.pop_front()
 		var touch: Rect2 = r.intersection(f.hurt_rect())
@@ -608,8 +608,7 @@ func _chain() -> void:
 				start("duanyue")
 			else:
 				_air_used = true
-				var j: Array = moves.after_jinghong(mv)
-				start(j[0], j[1])
+				start("jingyun", int(moves.door(id, "jingyun")[1]))
 		return
 	if not is_on_floor():
 		return
@@ -621,9 +620,8 @@ func _chain() -> void:
 	if mt < int(mv["chain"]):
 		return
 	var nxt: String = _ground_move(mv["next"])
-	var m: Dictionary = moves.pick(nxt, mv)
-	var door: Array = moves.door(mv, m)
-	start(nxt, int(door[1]) if not door.is_empty() else int(m["lead"]))
+	var door: Array = moves.door(id, nxt)
+	start(nxt, int(door[1]) if not door.is_empty() else int(moves.get_move(nxt)["lead"]))
 
 
 # ---------------- 身子往哪走 ----------------
@@ -694,10 +692,10 @@ func _land(dir: int) -> void:
 		if mv["id"] == "duanyue" and mt < int(mv["slam"]) and fell:
 			mt = int(mv["slam"])
 			_vy = 0.0
-		elif mv["air"] and mv["id"] != "duanyue" and mt >= int(mv.get("rise", 0)) + 3:
-			if mv.has("land") and mt > _last_cut(mv):
+		elif mv.has("land") and mt >= int(mv.get("rise", 0)) + 3:
+			if mt > _last_cut(mv):
 				mt = maxi(mt, int(mv["land"]))   # 刀都出完了：接着放落地、收刀
-			elif not mv.has("land") or mt < int(mv["land"]):
+			elif mt < int(mv["land"]):
 				_drop_move()
 				_landed = 12
 	elif loco.active and loco.flying:
@@ -827,14 +825,14 @@ func _draw() -> void:
 			up = -l                             # 人自己在往上走，画里抬起来的那一截要减掉
 		else:
 			_lift = l
-		figure.show_frame(int(mv["start"]) + mt, mface, _window() >= 0)
+		figure.show_frame(int(mv["start"]) + mt, mface)
 	elif hurt_t > 0:
-		var h: Dictionary = moves.clip("hurt")
+		var h: Dictionary = moves.get_move("hurt")
 		figure.show_frame(int(h["start"]) + mini(Nums.HURT_TICKS - hurt_t, int(h["n"]) - 1), facing)
 	elif parry_pose > 0:
 		if _by != "parry":
 			_take("parry", 2)
-		var p: Dictionary = moves.clip("parry")
+		var p: Dictionary = moves.get_move("parry")
 		figure.show_frame(int(p["start"]) + mini(parry_n, 10), facing)
 	elif loco.active:
 		up = loco.lift - moves.loco_lift(loco.id) if loco.aloft() else 0.0

@@ -83,7 +83,7 @@ func watch() -> void:
 	var h: CharacterBody3D = main.hero
 	var now: Dictionary = {}
 	if not h.mv.is_empty():
-		now = _row("%s%s%s" % [h.mv["id"], h.mv["ver"], h._caught], "%s（%s）" % [h.mv["title"], h.moves.VER[h.mv["ver"]]], h._end(), h.mt)
+		now = _row("%s%s" % [h.mv["id"], h._caught], h.mv["title"], h._end(), h.mt)
 		if now["new"]:
 			_paint(h, now)
 	elif h.dodge_t >= 0:
@@ -115,9 +115,9 @@ func _last_hit() -> Array:
 func _note_hit(x: Array) -> void:
 	_hit_seen = x
 	for r: Dictionary in rows:
-		if String(r["key"]).begins_with(String(x[0]) + String(x[1])):
-			if not int(x[2]) in (r["hits"] as Array):
-				r["hits"].append(int(x[2]))
+		if String(r["key"]).begins_with(x[0]):
+			if not int(x[1]) in (r["hits"] as Array):
+				r["hits"].append(int(x[1]))
 			return
 
 

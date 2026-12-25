@@ -9,17 +9,14 @@ extends Node3D
 ##   --script=<路径.gd>  跑一段脚本（func run(main)），云端拍图用
 
 const Keys: GDScript = preload("res://core/keys.gd")
-const Picks: GDScript = preload("res://core/picks.gd")
 const Sound: GDScript = preload("res://core/sound.gd")
 const Hero: GDScript = preload("res://hero/hero.gd")
 const FollowCam: GDScript = preload("res://camera/follow_cam.gd")
 const Ink: GDScript = preload("res://fx/ink.gd")
 const Thread_: GDScript = preload("res://fx/thread.gd")
 const Hud: GDScript = preload("res://ui/hud.gd")
-const Panel_: GDScript = preload("res://ui/panel.gd")
+const Pause: GDScript = preload("res://ui/pause.gd")
 const Lab: GDScript = preload("res://lab/lab.gd")
-const SIZE_ROW: String = "人的大小"
-const EVERY_ROW: String = "动作"
 
 var room: Node3D
 var hero: CharacterBody3D
@@ -27,10 +24,9 @@ var cam: Camera3D
 var ink: Ink
 var thread: Thread_
 var hud: Hud
-var panel: Panel_
+var pause: Pause
 var lab: Lab
 var sound: Sound
-var picks: Picks = Picks.new()
 var _script: RefCounted              # 留着，不然跑到一半就没了
 var args: Dictionary[String, String] = {}
 
@@ -46,7 +42,6 @@ func _ready() -> void:
 	ink = Ink.new()
 	thread = Thread_.new()
 	thread.hero = hero
-	thread.cam = cam
 	sound = Sound.new()
 	sound.add_to_group("sound")
 	for n: Node in [hero, cam, ink, thread, sound]:
@@ -58,21 +53,17 @@ func _ready() -> void:
 	enter_room(args.get("room", "grey"))
 	_build_ui()
 	if args.has("selftest"):
-		picks.keep = false
 		sound.on = false
 		var t: Node = (load("res://test/selftest.gd") as GDScript).new()
 		t.main = self
 		add_child(t)
 	elif args.has("shot"):
-		picks.keep = false
 		_shot(args["shot"])
 	elif args.has("script"):
-		picks.keep = false
 		_script = (load(args["script"]) as GDScript).new()
 		_script.run(self)
 	else:
 		_small_window()
-		_restore()
 
 
 ## 用户要一打开就是小窗口，不占满屏幕：宽占屏幕六成，放在正中间。能拖大拖小，F11 才全屏。
@@ -96,13 +87,11 @@ func _build_ui() -> void:
 	add_child(layer)
 	hud = Hud.new()
 	lab = Lab.new()
-	panel = Panel_.new()
-	for c: Control in [hud, lab, panel]:
-		c.main = self
+	hud.main = self
+	lab.main = self
+	pause = Pause.new()
+	for c: Control in [hud, lab, pause]:
 		layer.add_child(c)
-	picks.titles = [SIZE_ROW, EVERY_ROW]
-	for id: String in hero.moves.judged():
-		picks.titles.append(hero.moves.title(id))
 
 
 func enter_room(id: String) -> void:
@@ -127,10 +116,12 @@ func home() -> void:
 
 func _physics_process(_delta: float) -> void:
 	hero.pad.poll()
-	if not panel.visible and lab.go():
+	if pause.visible:
+		hero.pad.clear()                    # 停住的时候按的不算数
+	elif lab.go():
 		tick()
 		hero.pad.clear()
-	hud.visible = not panel.visible
+	hud.visible = not pause.visible
 	hud.queue_redraw()
 
 
@@ -148,62 +139,26 @@ func _on_struck(_foe: Node3D, info: Dictionary) -> void:
 	cam.push(Vector2(info["dir"], 0.15), 3.5 if info["heavy"] else 1.0)
 
 
-# ---------------- 三个开关 ----------------
-
-func every_name() -> String:
-	return "每一格都动" if hero.figure.hold_every == 1 else "隔一格动一次"
-
-
-func version_name() -> String:
-	return hero.moves.version_say(hero.last_move)
-
-
-## 在“你挑哪个”里点了一样：当场换上。
-func apply_choice(kind: String, i: int) -> void:
-	match kind:
-		"size":
-			cam.pick_size(i)
-		"every":
-			hero.figure.hold_every = i + 1
-		_:
-			hero.moves.use[kind] = "new" if i == 1 else "old"
-
-
-## 上次挑过的，这次一打开就照着来。
-func _restore() -> void:
-	picks.load_kept()
-	for r: Dictionary in panel._rows:
-		for i: int in r["buttons"].size() - 1:
-			if picks.d.get(r["what"], "") == r["buttons"][i].text:
-				apply_choice(r["kind"], i)
-	cam.pick_size(cam.size_index, true)
-
+# ---------------- 按键（打斗以外的） ----------------
 
 func _unhandled_input(e: InputEvent) -> void:
 	var j: InputEventJoypadButton = e as InputEventJoypadButton
-	if j != null and j.pressed:
-		if j.button_index == JOY_BUTTON_START:
-			_menu()
-		elif j.button_index == JOY_BUTTON_BACK:
-			hero.moves.swap(hero.last_move)
+	if j != null and j.pressed and j.button_index == JOY_BUTTON_START:
+		_menu()
 	var k: InputEventKey = e as InputEventKey
 	if k == null or not k.pressed:
 		return
 	if k.physical_keycode == KEY_F11 and not k.echo:
 		_full_screen()
 		return
-	if k.physical_keycode in [KEY_ESCAPE, KEY_F3] and not k.echo:
+	if k.physical_keycode == KEY_ESCAPE and not k.echo:
 		_menu()
 		return
-	if panel.visible or lab.key(k) or k.echo:
+	if pause.visible or lab.key(k) or k.echo:
 		return
 	match k.physical_keycode:
 		KEY_F1:
-			cam.pick_size(cam.size_index + 1)
-		KEY_F2:
-			hero.figure.hold_every = 3 - hero.figure.hold_every
-		KEY_R:
-			hero.moves.swap(hero.last_move)
+			cam.force = (cam.force + 1) % cam.SHOTS.size()
 		KEY_Z:
 			home()
 		KEY_E:
@@ -211,11 +166,10 @@ func _unhandled_input(e: InputEvent) -> void:
 
 
 func _menu() -> void:
-	if panel.visible:
-		panel.close()
+	if pause.visible:
+		pause.close()
 	else:
-		panel.open()
-	hero.pad.clear()
+		pause.open()
 
 
 func _shot(path: String) -> void:
