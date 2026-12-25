@@ -22,6 +22,7 @@ Tripo 的密钥只从环境变量 `TRIPO_API_KEY` 读，不要贴进聊天，也
 | 目录 | 做什么 | 出到游戏哪里 |
 | --- | --- | --- |
 | `blender/diaojiao/` | 开场的寄居巷、村子、村民、崖边路、崖脚 | `game/art/` |
+| `blender/lamp/` | 油灯：石龛、黄铜灯，没点和点着两张 | `game/art/lamp.png` |
 | `blender/ruomohe/` | 濡墨鹤：建模、绑骨、动作、笔锋化 | `game/oil/art/crane/` |
 | `blender/foes/` | 伏闩、负笼、悬帷、缄伞、倾担、滞渡 | `game/oil/art/foes/` |
 | `blender/oil/`、`godot/oil_live/` | 残亭这几屏的油画画面 | `game/oil/art/painted/` |

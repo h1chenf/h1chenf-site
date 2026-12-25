@@ -22,8 +22,9 @@ extends RefCounted
 
 const OilRoom: GDScript = preload("res://oil/oil_room.gd")
 
+const Lamps = preload("res://lamp/lamps.gd")
+
 const START: String = "kaichang"
-const RESPAWN_ROOM: String = "kaichang"      # 灰盒里死了从台阶口（Level.RESPAWN，崖边路上）重来 = 回到开场房间，再走下台阶进崖脚房间
 
 const ROOMS: Dictionary = {
 	"kaichang": {
@@ -82,4 +83,6 @@ static func art_of(id: String) -> PackedStringArray:
 		names.append("terrace")
 	if bool(d.get("strips", false)):
 		names.append_array(PackedStringArray(["paving", "trim", "canopy"]))
+	if not Lamps.in_room(id).is_empty():
+		names.append("lamp")
 	return names

@@ -21,7 +21,6 @@ const STAIR_TOP: Vector2 = Vector2(3330, 220)   # 下崖台阶：塌方前往下
 const STAIR_BOT: Vector2 = Vector2(3480, 330)
 const LOW_G: float = 330.0                  # 崖脚 / 空寨坡入口的地面
 const WALL_X: float = 4050.0                # 落壁影那面残墙的中线
-const RESPAWN: Vector2 = Vector2(3290, 220) # 灰盒里死了从台阶口重来
 const END_X: float = 4700.0                 # 这一段的尽头（再往前是空寨坡里面，待做）
 const CAM_MIN: float = 37.0                 # 镜头最左：正好是开局雨巷那一屏的构图
 

@@ -15,6 +15,13 @@ extends Node
 ##   xin 她多出这一幕还没露过的招（录整场的片子用，一场里招出得最全）；jia 能架的都架；log 印出招流水；pop 印哪一格身子一跳；kong 印哪几刀砍空了、差多少；jiao 量脚踝折没折、鞋底扎没扎地
 ##   idle    站着不动：每一招都该打得到人（不然那一招是空的）
 ##   greedy  只管贴脸乱砍，不躲：应该打不过
+##   验脑子用的（12-25，脑子是 game/mind/）。只会一招的，应该越往后的幕越吃亏；会换办法的不该变差：
+##   backstab  只会影穿，穿到背后就砍           parryonly 只会架，架不住的也去架
+##   evade     影穿完不贪，接着跑开             adapt     爱穿背，但影穿没缓过来时来的是金芒就架
+##             （adapt 后面写 still：穿过去不砍、站着等；mash：影穿里也乱按架刀）
+##   reader    像人：和 fight 一样打，但只认预警；预警亮了以后要过 r 格才反应得过来（不写是 12 格，r16 = 16 格）
+##   开关：lao 把表里的旋钮全摘掉，照 12-22 的老打法打（对照用）；d:旋钮=数 临时改所有幕的一个旋钮（d:feint=0）；
+##         tiao 每挑一次招印一行；why 挨刀时印前两格他在干什么
 
 var main: Node = null
 var args: PackedStringArray
@@ -46,6 +53,22 @@ var _paced: bool = false
 var _act_t: int = 0
 var _act_no: int = 1
 var _lens: Array[int] = []
+var _flee: int = 0                           # evade 假人影穿完还要跑开多少格
+var _took: Array[int] = [0, 0, 0, 0]         # 这一局各幕挨了几刀
+var _took_all: Array[int] = [0, 0, 0, 0]     # 所有局加起来
+var _acts_t: Array[int] = [0, 0, 0, 0]       # 所有局加起来，各幕打了多少格
+var _sent_all: Array[int] = [0, 0, 0, 0]     # 所有局加起来，各幕她出了几刀
+var _sent0: int = 0
+var _reads_all: Dictionary = {}              # 她冲着哪个习惯出了几回招
+var _tally_all: Dictionary = {}              # 裁判的账，所有局加起来
+var _feints_all: int = 0
+var _how: Dictionary = {}                    # 挨刀前一格他在干什么 → 几回
+var _dbg: String = ""
+var _dbg2: String = ""
+var _was_doing: String = ""
+var _glint_key: String = ""                  # reader：正亮着预警的是哪一刀、从第几格亮起的
+var _glint_at: int = 0
+var _slow: int = 12                          # reader：预警亮了以后过几格才反应得过来
 
 
 func _ready() -> void:
@@ -61,6 +84,11 @@ func _ready() -> void:
 				_lens.append(int(q) * 60)
 			_act_len = _lens[0]
 			_paced = true
+		if a.begins_with("r") and a.substr(1).is_valid_int():
+			_slow = int(a.substr(1))
+	if kind == "reader":
+		_limit = 60 * 60 * 9
+		_paced = false
 	_start()
 
 
@@ -75,6 +103,22 @@ func _start() -> void:
 	var p: CharacterBody2D = main.player
 	var b: Node2D = boss()
 	b._rng.seed = _seed * 100 + _round
+	var redo: bool = false
+	for t: Dictionary in b.fight["mind"]:
+		if args.has("lao") and t.has("dial"):        # 老打法：旋钮全摘掉
+			t.erase("dial")
+			redo = true
+		for a: String in args:
+			if a.begins_with("d:") and t.has("dial"):
+				var kv: PackedStringArray = a.substr(2).split("=")
+				t["dial"][kv[0]] = kv[1].to_float() if kv[1].is_valid_float() else kv[1]
+				redo = true
+	if redo:
+		b.mind.phase(b.fight["mind"][0])
+	b.mind.trace = args.has("tiao")
+	_took = [0, 0, 0, 0]
+	_sent0 = 0
+	_flee = 0
 	_act_t = 0
 	for n: int in range(2, 5):               # 直接从第几幕打起
 		if args.has("p%d" % n) and b.book != null:
@@ -108,9 +152,21 @@ func _physics_process(_d: float) -> void:
 		var on: Dictionary = b.book._touching(8.0) if b.book != null else {}
 		var who: String = "%s-%s@%d" % [str(b.clip["name"]), _strike(b), int(b.tf)] if on.is_empty() else "台上 %s（第 %.1f 秒，她 %s@%d，影穿还要歇 %.2f 秒）" % [str(on["id"]).trim_prefix("caifeng-"), _t / 60.0, b.clip["name"], int(b.tf), p._dodge_cd]
 		_hurt[who] = int(_hurt.get(who, 0)) + 1
-		if kind not in ["fight", "show", "greedy"]:
+		_took[clampi(b.phase, 1, 4) - 1] += _hp0 - p.hp
+		_how[_was_doing] = int(_how.get(_was_doing, 0)) + 1
+		if args.has("why"):
+			print("[why] 第%d格挨刀 %s 前两格 %s | 前一格 %s" % [_t, who, _dbg2, _dbg])
+		if kind not in ["fight", "show", "greedy", "reader"]:
 			p.hp = 3                         # 只数挨了几下，不让他死
+			if on.is_empty():
+				b.mind.ref.hit()             # 血当场补回去了，她看不见这一刀中了：裁判那本账这里替她记
 	_hp0 = p.hp
+	_was_doing = "正在出刀" if p.swinging else ("正在影穿" if p._dodge_t >= 0.0 else ("架刀的姿势里" if p._parry_pose > 0.0 else "空着手"))
+	if b.book == null or b.book.cue == "fight":
+		_acts_t[clampi(b.phase, 1, 4) - 1] += 1
+	var sent: int = int(b.mind.ref.tally["sent"])
+	_sent_all[clampi(b.phase, 1, 4) - 1] += maxi(sent - _sent0, 0)
+	_sent0 = sent
 	if b._serial != _ser or b.clip["name"] != _was or b.facing != _side:
 		_before = _was
 		_was = b.clip["name"]
@@ -153,6 +209,14 @@ func _physics_process(_d: float) -> void:
 		if not over and b.book != null:
 			_log.append("    停在 %s 这一段（过了 %d 格）：%s 第 %d 格，%s，她在 %.1f" % [b.book.cue, int(b.book.t), b.clip["name"], int(b.tf), b.state, b.shown_x()])
 		_log.append("    架住 %d 失衡 %d 抓到 %d 封 %d 砍中她 %d" % [b.stats["parried"], b.stats["breaks"], b.stats["grabs"], b.stats["seals"], b.stats["hits"]])
+		_log.append("    各幕挨刀 %s；她冲着他的习惯出招 %s，用假的 %d 回；最后记着 %s；裁判：%s" % [str(_took), str(b.mind.reads), b.mind.feints, str(b.mind.mem.seen), b.mind.ref.line()])
+		for i: int in range(4):
+			_took_all[i] += _took[i]
+		for k: String in b.mind.reads:
+			_reads_all[k] = int(_reads_all.get(k, 0)) + int(b.mind.reads[k])
+		for k: String in b.mind.ref.tally:
+			_tally_all[k] = int(_tally_all.get(k, 0)) + int(b.mind.ref.tally[k])
+		_feints_all += b.mind.feints
 		_round += 1
 		if _round >= rounds:
 			_report()
@@ -417,6 +481,15 @@ func _report() -> void:
 		print("[bot] 每一刀 ", " | ".join(_miss))
 	print("[bot] 她站着最久 %.1f 秒（%s）%s" % [int(_dull[0]) / 60.0, _dull[1], "  ← 太久，有漏洞" if int(_dull[0]) > 260 else ""])
 	print("[bot] 出过的刀 ", _seen)
+	var per: Array = []
+	for i: int in range(4):
+		per.append("%.1f" % (_took_all[i] * 3600.0 / maxf(float(_acts_t[i]), 1.0)))
+	var secs: Array = []
+	for i: int in range(4):
+		secs.append(int(_acts_t[i] / 60.0))
+	print("[bot] 合计 各幕挨刀 %s，折成每分钟 %s；各幕打了 %s 秒，她出了 %s 刀；她冲着他的习惯出招 %s，用假的 %d 回" % [str(_took_all), str(per), str(secs), str(_sent_all), str(_reads_all), _feints_all])
+	print("[bot] 裁判的账 ", _tally_all)
+	print("[bot] 挨刀前一格他在 ", _how)
 	print("[bot] 打中人的 ", _hurt)
 	get_tree().quit()
 
@@ -516,6 +589,21 @@ func _soft(b: Node2D) -> bool:
 
 func _defend(b: Node2D, p: CharacterBody2D) -> void:
 	var e: Array = _eta(b, p)
+	_dbg2 = _dbg
+	_dbg = "eta=%s 影穿歇%.2f 影穿中%s 架刀歇%.2f 架着%s 出刀%s 她%s@%d 离她%.2f" % [(str(e[0]) + str(e[1]["kind"])) if not e.is_empty() else "无", p._dodge_cd, str(p._dodge_t >= 0.0), p._parry_cd, str(p._parry_t >= 0.0), str(p.swinging), b.clip["name"], int(b.tf), b.ahead()]
+	if kind == "evade":
+		if p._dodge_t >= 0.0:
+			_flee = 40
+		elif _flee > 0:
+			_flee -= 1
+	if kind == "reader":                         # 像人：预警没亮，或者亮了还没反应过来，就当没看见
+		var w: Dictionary = b.warned()
+		var key: String = "%d-%s" % [b._serial, w["id"]] if not w.is_empty() else ""
+		if key != _glint_key:
+			_glint_key = key
+			_glint_at = _t
+		if key == "" or _t - _glint_at < _slow:
+			e = []
 	if b.book != null:                           # 台上的裙子、影子也要防：哪个先到先管哪个
 		var s: Array = b.book.eta(p.hurt_rect().grow(3.0))
 		if not s.is_empty() and (e.is_empty() or int(s[0]) < int(e[0])):
@@ -528,9 +616,16 @@ func _defend(b: Node2D, p: CharacterBody2D) -> void:
 				_close(b, p, 2.3)
 				if absf(b.px - p.position.x) < 1.6 * 34.285714:
 					p.ai_axis = -signf(b.px - p.position.x)
-		elif (kind == "fight" or (kind == "show" and not away) or (kind == "seal" and b.sealed != "")) and b.is_hittable():
+		elif (kind in ["fight", "reader"] or (kind == "show" and not away) or (kind == "seal" and b.sealed != "")) and b.is_hittable():
 			_close(b, p, 1.0)
 			if absf(b.px - p.position.x) < 52.0 and b.hurt_rect().end.y > 280.0 and _t % 6 == 0:
+				p.do_attack()
+		elif kind == "evade" and _flee > 0:      # 影穿完不贪，接着跑开
+			p.ai_axis = -signf(b.px - p.position.x)
+			p.ai_run = true
+		elif kind in ["backstab", "adapt"] and not args.has("still") and b.is_hittable() and b.ahead() < 0.0:      # 穿到背后就砍（带 still：穿过去不砍，站着等）
+			_close(b, p, 1.0)
+			if absf(b.px - p.position.x) < 52.0 and _t % 6 == 0:
 				p.do_attack()
 		elif kind == "far" or away:
 			var d: float = b.px - p.position.x
@@ -548,20 +643,39 @@ func _defend(b: Node2D, p: CharacterBody2D) -> void:
 			_close(b, p, 1.6)
 			if p.is_on_floor() and _t % 50 == 0:
 				p.do_jump()
-		elif kind != "fight" and kind != "show":
+		elif kind not in ["fight", "show", "reader"]:
 			_close(b, p, 1.6)
 		return
 	var h: Dictionary = e[1]
 	var eta: int = int(e[0])
 	if kind == "seal" and h["kind"] == "grab" and b.sealed == "":
 		return                                   # 送上去给她抓
-	var can_parry: bool = (kind in ["parry", "fight", "show", "seal"] or args.has("jia")) and h["kind"] == "gold" and b.sealed != "parry"
+	var can_parry: bool = (kind in ["parry", "fight", "show", "seal", "parryonly", "reader"] or args.has("jia")) and h["kind"] == "gold" and b.sealed != "parry"
 	if can_parry:
 		if eta <= 4 and not p.swinging:
 			p._set_facing(1 if (float(h["from"]) if h.has("from") else b._side_of(h)) >= p.position.x else -1)
 			p.do_parry()
 		elif eta <= 9 and p.swinging and not p._mid_cut():
 			p._end_move()
+		return
+	if kind == "adapt" and p._dodge_t >= 0.0 and not args.has("mash"):
+		return                                   # 还在影穿里：别乱按，按了会存着、一出来就把架刀用掉（带 mash：照样乱按）
+	if kind == "adapt" and h["kind"] == "gold" and (p._dodge_cd > 0.0 or p._dodge_t >= 0.0):
+		# 爱穿背，但影穿没缓过来时来的是金芒就架（学会了接她回身那一脚）
+		if eta <= 4 and not p.swinging:
+			p._set_facing(1 if (float(h["from"]) if h.has("from") else b._side_of(h)) >= p.position.x else -1)
+			p.do_parry()
+		elif eta <= 9 and p.swinging and not p._mid_cut():
+			p._end_move()
+		return
+	if kind == "parryonly":                      # 只会架：架不住的也去架
+		if eta <= 4 and not p.swinging:
+			p._set_facing(1 if b.px >= p.position.x else -1)
+			p.do_parry()
+		return
+	if kind == "evade" and (p._dodge_cd > 0.0 or p._dodge_t >= 0.0):      # 影穿还没缓过来：跑
+		p.ai_axis = signf(p.position.x - b.px)
+		p.ai_run = true
 		return
 	if b.sealed == "dodge":
 		# 影穿被封：能架的上面架了，这里只剩走开
@@ -573,3 +687,4 @@ func _defend(b: Node2D, p: CharacterBody2D) -> void:
 		p.ai_axis = signf(d) if absf(d) > 1.0 else float(p.facing)      # 往她身后穿
 		p._set_facing(int(p.ai_axis))
 		p.do_dodge()
+

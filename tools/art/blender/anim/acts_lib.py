@@ -14,6 +14,8 @@ rect 不写 = 按刀扫过的范围自动算；写了 = 米，[后, 下, 前, �
 push = 砍中把敌人推开几米（精英、BOSS 推不动）：不能超过“下一刀还够得着”，也就是 下一刀够到的 − 这一刀够到的 + 两刀之间人往前走的。
 fin = True：收尾的重击，小怪会被打飞（战斗手感那套 feel/ 在的时候由它管）。body = True：这一下是拿身子撞的，不是刀砍的。
 line = True：绷直的线带着刀抡过来，贴身的敌人挨的是线。
+least = 出伤害那一刻刀尖至少多快（米每秒）。不写 = 8；只给烘的时候查规矩用，不进 act.json。
+aim（写在招上）= 走的那一段路按敌人的远近收放，格式见 bake3.py 开头；from、to、by 都是 tick，keep 是像素。
 
 规矩（用户 12-22 定）：刀碰到身上的那一刻就出伤害，敌人当场有反应；不许一刀过去、停下来摆姿势、再出伤害。
 所以 t 写“刀正压在敌人身上”的那个 tick，不写挥完、落地以后的；bake3.honest 烘的时候会查，不合规矩不给烘。
@@ -63,6 +65,16 @@ def fly_round(c, t, n):
     for i in range(t, t + n):
         a, b, off = _swept(c, i)
         out.append(None if off > 1.0 else (0.0, 0.3, b + 0.05, 1.4) if a + b > 0 else (a - 0.05, 0.3, b, 1.4))
+    return out
+
+
+def fly_over(c, t, n):
+    """追刀第一下：松手那一格从身子一直到刀尖；飞出去以后，框就是刀自己占的那一块，高低也照实（游戏里再跟着刀挪）。"""
+    out = []
+    for i in range(t, t + n):
+        a, b, _ = _swept(c, i)
+        z = [c.pts[k][j][2] for k in ("blade0", "tip") for j in (i - 1, i)]
+        out.append((0.0, 0.1, b + 0.02, 1.6) if i == t else (a - 0.02, min(z), b + 0.02, max(z)))
     return out
 
 
@@ -128,6 +140,47 @@ LIB = {
         hits=[dict(t=17, dmg=1.0, stop=2, name="甩", push=0.5), dict(t=34, dmg=1.0, stop=3, name="倒劈", push=0.1),
               dict(t=49, dmg=1.0, stop=3, name="扫", push=0.9), dict(t=81, dmg=2.5, stop=7, name="栽", push=1.2, fin=True)],
         free=100, lead=4, safe=[[4, 13], [29, 40], [61, 73]]),
+    # 下面两条是 12-24 给用户试手感的：同一招走针，一版按“力从地起”重排（skills_force.py），一版是 12-22 的原样。
+    # 伤害、顿帧两版一样，差别只在动作的先后和快慢。前四下砍不死，留给最后一下，好看全五下。数都是暂定的。
+    # 重排的这版前三下扎得慢（刀尖最快 6 米每秒上下，旧版 25），所以写了 least。t 都写刀尖最快的那一格；
+    # 第五下是把扎在人身上的刀横着豁出来，t 写刀已经带起来的那一格（比 skills_force.HIT 里“刀刚离开人”晚两格，那时刀尖才 3.5 米每秒）。
+    # 试过让前四下的框跟着刀尖走（along）：小怪挨打的框比画出来的身子大一圈，对着悬帷、缄伞量，掉血比刀碰到身子早 3 到 12 格；
+    # 定在最快那一格是晚 3 格到早 6 格，所以没用 along。
+    "zouzhen": dict(
+        title="走针", src="score:skills_force",
+        desc="按“力从地起”排的：扎腿、扎胸、扎喉咙，抽回来憋住，扑出去一记钉着人往前走，横着豁开，五下；头一下和扑出去那下从后脚蹬起，中间两下是轻的补刀",
+        hits=[dict(t=26, dmg=1.0, stop=3, name="扎腿", push=0.3, spare=True, least=5.0), dict(t=47, dmg=0.6, stop=2, name="扎胸", push=0.3, spare=True, least=5.0),
+              dict(t=66, dmg=0.6, stop=2, name="扎喉", push=0.3, spare=True, least=5.0), dict(t=106, dmg=1.5, stop=4, name="扑刺", push=0.3, spare=True),
+              dict(t=124, dmg=2.0, stop=6, name="豁开", push=0.8, fin=True)],
+        free=138, lead=4),
+    "zouzhen_old": dict(
+        title="走针旧版", src="score:skills_force",
+        desc="12-22 那版走针原样（全身同一格到位），只为了和重排的来回比",
+        hits=[dict(t=13, dmg=1.0, stop=3, name="扎腿", push=0.3, spare=True), dict(t=22, dmg=0.6, stop=2, name="扎胸", push=0.3, spare=True),
+              dict(t=30, dmg=0.6, stop=2, name="扎喉", push=0.3, spare=True), dict(t=56, dmg=1.5, stop=4, name="扑刺", push=0.15, spare=True),
+              dict(t=67, dmg=2.0, stop=6, name="豁开", push=0.8, fin=True)],
+        free=81, lead=4),
+    # 追刀、踩水：12-24 用户看了灰模，“这两套真棒”。伤害、顿帧、推多远、从第几格能走开都是暂定的。
+    # 追刀掷出去的刀自己飞到敌人身上，弹回来正好落进手里（toss）。跑的那一段（30–60）按敌人的远近收放：远了跑满，近了少跑、动作放快，
+    # 再近就跳过一个来回直接拧身，停在离它身子 28 像素（0.8 米）的地方接着往下打，不原地空跑。最后一跳也朝它补一点。
+    # 踩水滑的那一段（10–44）收放到正好从它身边过去、停在它身后 0.8 米；最后跳回来那一段再对一次，它追过来、退开了都砍得到。
+    "zhuidao": dict(
+        title="追刀", src="score:skills_ground",
+        desc="侧身把刀掷出去，人从刀底下抢到前头，拧身接住、转过来斜劈，撩上天撒手，跳起来两手接住劈到底，四下",
+        hits=[dict(t=28, n=33, dmg=1.0, stop=3, name="掷", rects=fly_over, push=0.1), dict(t=80, dmg=1.5, stop=4, name="斜劈", push=0.3),
+              dict(t=97, dmg=1.0, stop=3, name="撩", push=0.2), dict(t=157, dmg=3.0, stop=7, name="劈到底", push=1.2, fin=True)],
+        free=172, lead=4, gap=28, toss=dict(**{"from": 29}, to=66, speed=15),
+        aim=[dict(**{"from": 30}, to=60, by=80, side="front", keep=28, max=1.2, fast=3.5, skip=[31, 54], short=45),
+             dict(**{"from": 119}, to=153, by=157, side="front", keep=28, add=60)]),
+    "caishui": dict(
+        title="踩水", src="score:skills_ground",
+        desc="跪着滑进去平斩，从敌人身边过去，拧起来回身斩，倒着滑出去、左手摸地，一脚踩死，横着甩起来再斩一刀，三下；收招时人转过来",
+        hits=[dict(t=31, n=4, dmg=1.0, stop=3, name="平斩", rect=(-0.15, 0.1, 1.08, 1.6), push=0.05),
+              dict(t=60, n=4, dmg=1.5, stop=4, name="回身斩", rect=(-1.70, 0.1, 0.0, 1.7), push=0.1),
+              dict(t=121, n=4, dmg=2.5, stop=7, name="甩斩", rect=(-1.70, 0.05, 0.0, 1.7), push=1.2, fin=True)],
+        free=136, lead=4, through=[[8, 62]], turn=48,
+        aim=[dict(**{"from": 10}, to=44, by=60, side="past", keep=28, min=0.12, max=1.3),
+             dict(**{"from": 95}, to=115, by=121, side="back", keep=28, add=60)]),
 }
 
 _RIG = _HR = None
