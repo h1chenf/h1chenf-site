@@ -7,7 +7,7 @@
 会转的裙子、弦轮不能把光存死：量那一处四面八方来的光，拟合成 9 个数一组，由着色器按这会儿的朝向现算。"""
 import math, os, pickle, sys, time, numpy as np, cv2
 from scipy import ndimage as ni
-import plan as p, scene, drape, box, onto, hall, tower
+import plan as p, scene, drape, box, onto, hall, tower, wire
 import kit as k, light as l, pack
 from kit import ss, unit
 from light import LUM
@@ -94,7 +94,7 @@ def dyes(w, light):
     for L, Q in own.items():
         c, a, at = drape.layer(L); b = lim[L]; b = np.r_[np.maximum(b[:2], [at[0], -40]), np.minimum(b[2:], [at[0] + c.shape[1] / 2, at[1] + c.shape[0] / 2])]; b = np.round(b * 2) / 2; h, wd = round((b[3] - b[1]) * 2), round((b[2] - b[0]) * 2); y, x = np.mgrid[:h, :wd]; yy, xx = (np.clip(y + round((b[1] - at[1]) * 2), 0, c.shape[0] - 1), np.clip(x + round((b[0] - at[0]) * 2), 0, c.shape[1] - 1)); sure = drape._L.get(L + '信', np.zeros(a.shape, bool)); C = drape.bleed(c, a, trust(a) | sure if L[0] in '裙轮' else a >= .9)[yy, xx]; al, sure = a[yy, xx], sure[yy, xx]; E, M, near = np.zeros((h, wd, 3), np.float32), np.zeros((h, wd), bool), np.full((h, wd), 1e9)
         for q in Q: e, m = spread(q['布'][0], q['F'][:q.get('前')], np.c_[light[q['名']] * q['C'][:, None], p.seen(q['V'])[:, 2]], b); far = float(np.median(e[m][:, 3])) if m.any() else far; m &= e[..., 3] < near; E[m] = e[m][:, :3]; near[m] = e[m][:, 3]; M |= m
-        E = fill(E, M); g = np.array([ni.gaussian_filter(E[..., i], 1.2) for i in range(3)]).transpose(1, 2, 0); T = 1 - (1 - 2 ** (-max(far - FOG['far'][0], 0) / FOG['far'][1])) * FOG['top']; thick = A(*FOG['low']) * (1 - T); y_ = np.maximum(g @ LUM, 1e-4); X = np.maximum(C - thick, .0006) / (np.maximum(g, .4 * y_[..., None]) * T); lum = X @ LUM; ok = M & (sure | (al > min(.8, .6 * al[M].max()))); X = X if L[0] in '轮盒' else lum[..., None] * np.clip(X / np.maximum(lum, 1e-6)[..., None], *((.80, 1.24) if L[0] == '裙' else (.72, 1.32))); mid = np.median(lum[ok]); keep = np.clip(lum, mid * .10, mid * {'裙': 8.0, '轮': 12.0}.get(L[0], 60.0)); X = X * (keep / np.maximum(lum, 1e-6))[..., None]; hi = np.percentile(X[ok].max(1), 99.7); o[L] = (np.dstack([np.clip(X / hi, 0, 1), al if L[0] in '裙轮' else 1 + 0 * al]), b[:2], hi, X[ok].mean(0)); w.setdefault('账', {})[L] = (float(np.median(y_[ok])), float(mid), float(hi))
+        E = fill(E, M); g = np.array([ni.gaussian_filter(E[..., i], 1.2) for i in range(3)]).transpose(1, 2, 0); T = 1 - (1 - 2 ** (-max(far - FOG['far'][0], 0) / FOG['far'][1])) * FOG['top']; thick = A(*FOG['low']) * (1 - T); y_ = np.maximum(g @ LUM, 1e-4); X = np.maximum(C - thick, .0006) / (np.maximum(g, .4 * y_[..., None]) * T); lum = X @ LUM; ok = M & (sure | (al > min(.8, .6 * al[M].max()))); X = X if L[0] in '轮盒' else lum[..., None] * np.clip(X / np.maximum(lum, 1e-6)[..., None], *((.80, 1.24) if L[0] == '裙' else (.72, 1.32))); mid = np.median(lum[ok]); keep = np.clip(lum, mid * .10, mid * {'裙': 8.0, '轮': 12.0}.get(L[0], 250.0)); X = X * (keep / np.maximum(lum, 1e-6))[..., None]; hi = np.percentile(X[ok].max(1), 99.7 if L[0] in '裙轮盒' else 99.98); o[L] = (np.dstack([np.clip(X / hi, 0, 1), al if L[0] in '裙轮' else 1 + 0 * al]), b[:2], hi, X[ok].mean(0)); w.setdefault('账', {})[L] = (float(np.median(y_[ok])), float(mid), float(hi))
     return o
 def atlas(D, W=4096, H=2048):
     """拼成一张大图。返回 (图, {层: (左上角像素, 图上的左上角)})。"""
@@ -122,14 +122,6 @@ def seen(w, which, still=False):
 def tube(C, r):
     """一根线：四面的细管子。返回 (点, 面, 朝向)。"""
     T = unit(np.gradient(C, axis=0)); a = unit(np.cross(T, A(.31, .87, .13))); b = np.cross(T, a); t = np.linspace(0, 2 * np.pi, 5); N = a[:, None] * np.cos(t)[None, :, None] + b[:, None] * np.sin(t)[None, :, None]; V = (C[:, None] + N * r).reshape(-1, 3); N = N.reshape(-1, 3); F = drape.tris(len(C), 5); f = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); return V, F if (f * N[F[:, 0]]).sum() > 0 else F[:, ::-1], N
-BRIGHT = {'裙A': .45, '裙B': .75, '裙C': .85, '裙D': .30, '裙E': .30}          # 吊线多亮：后头几件的线图上淡得快看不见，往上和墙一样亮，再暗就成了黑线
-def strings():
-    """每件裙子的吊线：上头钉死（跟着走 0 成），下头跟着裙子。{名: [(点, 面, 朝向, 多亮, (多粗, 跟着走几成))…]}。"""
-    Z = np.load(f'{scene.BOX}/裙.npz'); o = {}
-    for q in Z.files:
-        if '|线' in q and not q.endswith('粗'): n = q.split('|')[0]; C, r = Z[q], float(Z[q + '|粗']); C = C if C[0, 2] < C[-1, 2] else C[::-1]; C = np.vstack([C, C[-1] + [0, 0, 26 - C[-1, 2]]]); w = np.clip((26 - C[:, 2]) / (26 - C[0, 2]), 0, 1); o.setdefault(n, []).append((*tube(C, r), np.repeat(np.maximum(BRIGHT.get(n, .10) * (.40 + .60 * np.exp(-np.abs(C[:, 2] - Z[n + '|轴'][2]) / 1.6)), .115), 5), np.stack([np.full(len(C) * 5, r), np.repeat(w, 5)], 1)))
-    return o
-def stars(): Z = np.load(f'{scene.BOX}/裙.npz'); return {q[:-2]: Z[q] for q in Z.files if q.endswith('|星')}
 
 
 # ---------- 配 ----------
@@ -196,10 +188,7 @@ def mix():
             if m in ('窗', '外', '过道', '铁'): o['亮'] = dict(窗=pane, 外=misty, 过道=deep_, 铁=lambda V: np.ones(len(V)))[m](q['V'])
         o.pop('纹2', 0); items.append(o); mean.setdefault(m, []).append(float(np.median(o.get('光', np.zeros((1, 3))) @ LUM)))
     for m, Q in suit.items(): at = np.cumsum([0] + [len(o['V']) for o in Q]); items.append(dict(名=m, 材=m, 架=m, 块=99.0, F=np.vstack([o['F'] + a for o, a in zip(Q, at)]), **{k_: np.concatenate([np.asarray(o[k_], float) for o in Q]) for k_ in ('V', 'N', '深浅', '光', '敞', '湿', '亮', '暖', '杂', '纹', '纹2')}))          # 一件裙子一张网：先背面后正面
-    for n, c in stars().items(): items.append(dict(名=f'星_{n}', 材=f'星_{n}', 架=n, 块=99.0, V=np.broadcast_to(c[:3], (4, 3)), N=np.broadcast_to(A(0, -1, 0), (4, 3)), F=np.array([[0, 1, 2], [0, 2, 3]]), 纹=A((-1, -1), (1, -1), (1, 1), (-1, 1)))); M[f'星_{n}'] = dict(shader='spark', size=round(float(c[3]) * .24, 3))
-    for n, Q in strings().items():
-        for i, (V, F, N, e, uv) in enumerate(Q): items.append(dict(名=f'线_{n}_{i}', 材=f'线_{n}', V=V, N=N, F=F, 光=np.repeat(e[:, None], 3, 1), 纹=uv, 架=n, 块=99.0))
-        M[f'线_{n}'] = dict(M['线'], hang=1.0, home=pack.turn(w['R'][n][0]).tolist())
+    for n, (V, F, uv, go) in wire.sheets().items(): items.append(dict(名=f'线_{n}', 材=f'线_{n}', V=V, N=np.broadcast_to(A(0, -1, 0), V.shape), F=F, 纹=uv, 纹2=np.stack([go, go * 0], 1), 架=n, 块=99.0)); M[f'线_{n}'] = dict(shader='wire', wires='图_戏台_线', home=pack.turn(w['R'][n][0]).tolist())
     for i, (C, r, b) in enumerate(box.ropes()): r, b = (np.repeat(np.broadcast_to(q, len(C)), 5).astype(float) for q in (r, b)); V, F, N = tube(C, r.reshape(-1, 5, 1)); items.append(dict(名=f'吊线_{i}', 材='线', V=V, N=N, F=F, 光=np.repeat(b[:, None], 3, 1), 纹=np.stack([r, np.ones(len(V))], 1), 块=99.0))
     for n, which in (('后厅', onto.is_hall), ('台口', onto.is_frame)): V, F, _, N, O = seen(w, which, still=True); items.append(dict(名=n, 材=n, V=V, N=N, F=F, 敞=O, 块=999.0))
     c = CHART; V = A((c[0], c[1], 0), (c[0] + c[2], c[1], 0), (c[0] + c[2], c[1] + c[3], 0), (c[0], c[1] + c[3], 0)); V, F, C = l.refine(V, np.array([[0, 1, 2], [0, 2, 3]]), np.ones(4), lambda q: np.full(len(q), 4.0)); items.append(dict(名='地', 材='地', V=V, N=np.broadcast_to(A(0, 0, 1), V.shape), F=F, 块=999.0)); print({m: round(float(np.mean(v)), 3) for m, v in mean.items()}); pack.save(f'{STAGE}/{NAME}', items, about(w, M), size=99.0); print('配好', round(time.time() - t, 1), 's')

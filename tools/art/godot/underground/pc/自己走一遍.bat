@@ -1,5 +1,5 @@
 @echo off
-rem Walk through the four underground rooms. Left / Right to run, hold Shift to go slower, Esc to quit.
+rem Walk through the rooms in stage.pck. Opens in a window, F toggles full screen. Left / Right to run, hold Shift to go slower, Esc to quit.
 set "G="
 set "N=Godot_v4.7.2-stable_win64.exe"
 if exist "%~dp0%N%" set "G=%~dp0%N%"

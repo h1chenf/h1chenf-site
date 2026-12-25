@@ -79,12 +79,11 @@ func _ready() -> void:
 	if _free() or _has("--msaa"):
 		get_viewport().msaa_3d = Viewport.MSAA_4X
 	if _free():
-		if get_window().mode != Window.MODE_FULLSCREEN:
-			get_window().mode = Window.MODE_FULLSCREEN
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
 		_cover()
 		if not next:
-			_hint("← →  走        Shift  慢走        %sEsc  关" % (act.SAYS + "        " if act else ""))
+			_window()
+			_hint("← →  走        Shift  慢走        F  全屏        Esc  关%s" % ("\n" + act.SAYS if act else ""))
 			opening = 2.5 + GLIDE
 			behind = 99.0
 	if _arg("--eye"):
@@ -188,6 +187,16 @@ func _first() -> String:
 ## 直接开着玩，不是出图、录像、量帧
 func _free() -> bool:
 	return not (_arg("--shot") or _arg("--shots") or _arg("--film") or _arg("--frames"))
+
+
+## 一打开是个小窗口，占屏幕六成宽，放在当中；按 F 才全屏
+func _window() -> void:
+	var w := get_window()
+	var area := DisplayServer.screen_get_usable_rect(w.current_screen)
+	var wide := minf(area.size.x * 0.6, area.size.y * 0.8 * 16.0 / 9.0)
+	w.mode = Window.MODE_WINDOWED
+	w.size = Vector2i(int(wide), int(wide * 9.0 / 16.0))
+	w.position = area.position + (area.size - w.size) / 2
 
 
 func _shoot(path: String) -> void:
@@ -369,7 +378,7 @@ func _hint(text: String) -> void:
 
 
 func _label(text: String, where := Control.PRESET_BOTTOM_LEFT) -> Label:
-	var big := DisplayServer.screen_get_size().y / 1080.0
+	var big := maxf(get_window().size.y / 1080.0, DisplayServer.screen_get_dpi() / 96.0 * 0.62)            # 窗口小、屏幕密，字也不能小到看不清
 	var l := Label.new()
 	l.text = text
 	l.add_theme_font_size_override("font_size", int(27 * big))
@@ -412,9 +421,14 @@ func _go(to: Array, dir: float) -> void:
 func _unhandled_key_input(e: InputEvent) -> void:
 	if e.is_action_pressed("ui_cancel"):
 		get_tree().quit()
-	var k: int = (e as InputEventKey).keycode - KEY_1
-	if act and e.is_pressed() and not e.is_echo() and k >= 0 and k < act.LAG.size():
-		act.toggle(act.LAG.keys()[k])
+	if not e.is_pressed() or e.is_echo():
+		return
+	var code: int = (e as InputEventKey).keycode
+	if code == KEY_F or code == KEY_F11:
+		var w := get_window()
+		w.mode = Window.MODE_WINDOWED if w.mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
+	elif act and code >= KEY_1 and code < KEY_1 + act.LAG.size():
+		act.toggle(act.LAG.keys()[code - KEY_1])
 
 
 func _process(dt: float) -> void:

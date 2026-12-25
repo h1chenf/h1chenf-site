@@ -114,7 +114,7 @@ def small(n):
 
 def train():
     """裙A 腰后拖出去的一大片黑纱：从腰往左后方淌下来，边上碎开。颜色和透明在“裙A纱”那一层。"""
-    n, m = 46, 24; t = np.linspace(0, 1, n)[:, None]; s = np.linspace(0, 1, m); L = k.spline(A((453, 289), (432, 324), (409, 364), (390, 406), (374, 450), (365, 492)), 20); R = k.spline(A((462, 292), (459, 325), (454, 368), (451, 415), (450, 455), (450, 490)), 20); f = lambda C, t: np.stack([np.interp(t, np.linspace(0, 1, len(C)), C[:, i]) for i in (0, 1)], -1); E = f(L, t[:, 0])[:, None] * (1 - s[None, :, None]) + f(R, t[:, 0])[:, None] * s[None, :, None]; w = .010 + .030 * t; d = SPEC['A']['far'] + .20 + .75 * t * (1 - s) + .30 * t + w * np.sin(2 * math.pi * (s * 3.4 + .5 * fbm(np.stack([s * 3 + 0 * t, t * 1.5 + 0 * s, 0 * E[..., 0]], -1), 5, 2))); return dict(点=p.at(E[..., 0], E[..., 1], d).reshape(-1, 3), 面=drape.tris(n, m), 图='裙A纱', 位=E.reshape(-1, 2), 露=np.broadcast_to(ss(0, .08, s) * ss(1, .94, t), (n, m)).ravel())
+    n, m = 46, 24; t = np.linspace(0, 1, n)[:, None]; s = np.linspace(0, 1, m); L = k.spline(A((448, 287), (427, 324), (404, 364), (385, 406), (369, 450), (360, 492)), 20); R = k.spline(A((462, 292), (459, 325), (454, 368), (451, 415), (450, 455), (450, 490)), 20); f = lambda C, t: np.stack([np.interp(t, np.linspace(0, 1, len(C)), C[:, i]) for i in (0, 1)], -1); E = f(L, t[:, 0])[:, None] * (1 - s[None, :, None]) + f(R, t[:, 0])[:, None] * s[None, :, None]; w = .010 + .030 * t; d = SPEC['A']['far'] + .20 + .75 * t * (1 - s) + .30 * t + w * np.sin(2 * math.pi * (s * 3.4 + .5 * fbm(np.stack([s * 3 + 0 * t, t * 1.5 + 0 * s, 0 * E[..., 0]], -1), 5, 2))); return dict(点=p.at(E[..., 0], E[..., 1], d).reshape(-1, 3), 面=drape.tris(n, m), 图='裙A纱', 位=E.reshape(-1, 2), 露=np.broadcast_to(ss(0, .08, s) * ss(1, .94, t), (n, m)).ravel())
 
 
 # ---------- 线 ----------
@@ -126,13 +126,12 @@ def lines():
 
 
 def taut(P): P = A(*P); t = np.unique(np.r_[np.linspace(P[0, 1], P[-1, 1], 24), P[:, 1]]); return np.stack([np.interp(t, P[::-1, 1], P[::-1, 0]), t], 1)          # 绷直的，一段一段
-STAR = {'裙A': (473, 228, 1.0), '裙C': (767, 300, 1.25), '裙D': (926.3, 300, .7)}          # 吊钩上那颗星光：在图上哪儿、多大
+STAR = {'裙A': (473, 228, 1.0), '裙C': (767, 300, 1.25), '裙D': (926.3, 300, .7)}          # 吊钩上那颗星光：在图上哪儿、多大（wire.py 从图上取）
 def build():
-    """{名: dict(壳=[…], 线=[(点, 粗米)…], 轴=(x, y, z), 星=(x, y, z, 多大) 或没有)}。"""
+    """{名: dict(壳=[…], 线=[(点, 粗米)…], 轴=(x, y, z))}。"""
     o = {}; Ln = lines()
     for n, q in SPEC.items(): S, e = gown(n); far = q['far']; o['裙' + n] = dict(壳=S, 线=[(p.at(*taut(P).T, far), r * 1e-3) for P, r in Ln[n]], 轴=p.at(e.C(e.v[0]), e.v[0], far))
     for n, (v0, _, far) in SMALL.items(): S, e = small(n); u = e.C(v0); o[n] = dict(壳=S, 线=[(p.at(A(u, u - .6, u - 1.5), A(v0, (v0 - 80) / 2, -80), far), 2.5e-3)], 轴=p.at(u, v0, far))
-    for n, (u, v, r) in STAR.items(): o[n]['星'] = np.r_[p.at(u, v, SPEC[n[-1]]['far'] - .05), r]
     return o
 
 
@@ -140,7 +139,6 @@ if __name__ == '__main__':
     o = build(); os.makedirs(f'{p.WORK}/stage', exist_ok=True); Z = {}; tot = 0
     for n, q in o.items():
         Z[f'{n}|轴'] = q['轴']; c = 0
-        if '星' in q: Z[f'{n}|星'] = q['星']
         for i, h in enumerate(q['壳']): m = len(h['点']); Z.update({f'{n}|{i}|{w}': np.asarray(h[w]) for w in ('点', '面', '图', '位')}); Z.update({f'{n}|{i}|图2': np.array(h.get('图2', h['图'])), f'{n}|{i}|位2': np.asarray(h.get('位2', h['位']))}); Z.update({f'{n}|{i}|{w}': np.broadcast_to(np.asarray(h.get(w, d), np.float32), (m,)) for w, d in (('深', 1), ('实', 0), ('边', 1), ('露', 1), ('偏', 0), ('换', 0))}); Z[f'{n}|{i}|照'] = np.array(h.get('照', 1)); c += len(h['面'])
         for i, (C, r) in enumerate(q['线']): Z[f'{n}|线{i}'], Z[f'{n}|线{i}|粗'] = C, np.array(r)
         tot += c; print(n, c, '面', end='；')

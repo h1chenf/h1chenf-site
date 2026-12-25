@@ -8,8 +8,6 @@ uniform vec3 edge_col = vec3(0.42, 0.42, 0.50); // 背着光的那一侧
 uniform float range = 3.0;
 uniform float thin = 0.75; // 最少半个线宽占几个像素
 uniform float by_light = 0.0; // 1：线有多亮听点上的光
-uniform float hang = 0.0; // 1：吊着裙子的线。上头钉死、下头跟着裙子转和升降，UV.y 是跟着走几成
-uniform vec3 home = vec3(0.0); // 裙子的轴心本来在哪
 uniform float fat = 2.6; // 最多半个线宽占几个像素（按 1080 高算）：贴着镜头过去的线不变成一根白柱子
 varying vec3 world;
 varying vec3 facing;
@@ -19,11 +17,6 @@ varying float faint;
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	facing = mat3(MODEL_MATRIX) * NORMAL;
-	if (hang > 0.5) {
-		world = mix(VERTEX + home, world, UV.y);
-		facing = mix(NORMAL, facing, UV.y);
-		VERTEX = (inverse(MODEL_MATRIX) * vec4(world, 1.0)).xyz;
-	}
 	lit = vec4(COLOR.rgb * COLOR.rgb * range, COLOR.a);
 	float away = length(world - CAMERA_POSITION_WORLD);
 	float px = away * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);

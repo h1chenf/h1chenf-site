@@ -13,6 +13,9 @@ DARK = ((4.5, .030), (9, .075), (18, .12), (36, .14))
 FOOT_INK = A((150, 540), (186.5, 540), (187, 560), (188.5, 569), (193, 572.4), (198, 571.6), (205, 575), (210, 581), (215, 592), (219, 603), (225, 614), (235, 620), (246, 625.5), (254, 630), (254, 640), (150, 640))          # 左边黑幕拖到白幕跟前的那一角：抠图的时候漏了，照图描的
 TRIM = A((834.5, -2), (836.5, 16), (839.5, 38), (844, 60), (849.5, 80), (855.5, 98), (861.5, 114), (868, 129), (875.5, 145), (883, 160.5), (889.5, 175), (893, 184), (906, 186), (884, 130), (868, 80), (858, 40), (853, -2))          # 右边白幕外头那道深边和白线，抠图的时候也漏了
 NOT = {'裙A': [[(411, 411.8), (416.5, 411.8), (419.5, 412.8), (424, 415), (425.5, 415.4), (425.6, 420), (425.9, 425), (426.2, 431), (425.3, 438), (424.8, 448), (420, 452), (411, 452)], [(378, 284), (402, 284), (402, 312), (378, 312)]], '裙B': [[(595.6, 335), (598.4, 340), (599.7, 350), (599.4, 362), (600.2, 376), (597.6, 380), (594.9, 366), (592.2, 356), (591.4, 349), (593.8, 341)], [(589.5, 446), (597.4, 441.5), (597.4, 457.5), (589, 457.5)]]}          # 裙子当中、胳膊底下看得见后厅的几块，抠的时候当成布了
+SILVER = A((449.5, 291), (440.8, 307), (432, 321), (423.5, 337.7), (416.7, 351), (409, 364.6), (404, 374), (399.5, 383))          # 裙A 黑纱左边上的一道银边
+CORD = A((397.6, 62), (393.6, 84), (388.8, 104), (383.6, 124), (378.5, 142), (373.2, 160), (367.8, 178), (362.6, 196), (358, 212))          # 左边白幕外头单独的一根亮绳，在灰幕上
+HEM = A((1003.5, 97), (1006.5, 112), (1009.5, 127), (1012.7, 142), (1016.6, 158), (1021, 173), (1025.6, 187), (1029.6, 201), (1033, 215), (1037, 228), (1041.2, 240), (1045.2, 251), (1048.6, 260))          # 右边黑幕搭在白幕上的那道毛边，亮的
 VEIL = [(452, 288), (433, 322), (412, 362), (393, 404), (377, 446), (368, 486), (368, 506), (450, 506), (450, 440), (456, 300)]          # 裙A 腰后拖出去的黑纱在哪一片
 TRAIN = [(288, 452, 461), (308, 440, 460), (321.5, 431.5, 459), (348, 417.5, 457), (366.5, 408, 455), (383, 398, 454), (408, 390.5, 453), (433, 384.5, 452), (452, 379.5, 451), (474, 374, 451), (500, 370, 451)]          # 那片纱从第几行到第几行、左右边在第几列
 _L = {}
@@ -26,6 +29,8 @@ def clear(n):
     if n == '裙A':
         solid = cv2.morphologyEx(((a > .5) & ~gone).astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)); _, l, st, _ = cv2.connectedComponentsWithStats(solid, connectivity=4); near = cv2.GaussianBlur(cv2.dilate((l == 1 + st[1:, 4].argmax()).astype(np.uint8), np.ones((3, 3), np.uint8)).astype(np.float32), (0, 0), .8); _L['裙A身'] = near; box = np.zeros((h, w), bool); box[int((288 - at[1]) * SC):int((506 - at[1]) * SC), :int((449 - at[0]) * SC)] = True; keep = np.where(box, np.minimum(keep, near), keep)
     q[..., 3] = (a * np.clip(keep, 0, 1) * ss(616.5, 612.5, np.arange(h)[:, None] / SC + at[1]) * 255).astype(np.uint8)          # 最底下两行是台面映的，不要
+    if n == '裙A':          # 左边上那道银边，抠的时候半边漏在外头：照图补上
+        line = np.zeros((h, w), np.uint8); cv2.polylines(line, [((SILVER - at) * SC).round().astype(np.int32)], False, 1, 7); y0, x0 = (int(round(v * SC)) for v in at[::-1]); C = cv2.imread(f'{p.WORK}/ref2.png')[y0:y0 + h, x0:x0 + w, ::-1]; l = C @ W / 255; glow = np.clip((l - ni.median_filter(l, 21) - .03) / .16, 0, 1) * cv2.GaussianBlur(line.astype(np.float32), (0, 0), .8); q[..., :3] = np.where((glow > .1)[..., None], C, q[..., :3]); q[..., 3] = np.maximum(q[..., 3], glow * 255); q[..., 3] = np.where(line, ni.grey_closing(q[..., 3], 5), q[..., 3]); _L['裙A信'] = glow > .1
 def veil(wall, corner):
     """裙A 的黑纱：图上看不出它有多透，先定一个密度：从腰上拢着的一束往下散开（TRAIN），顺着一道道褶子一密一疏，底下碎成一条条；再按“纱盖在后头的墙上正好是图上那个颜色”反推纱是什么颜色，所以停着的时候和图一样，换个背景也还是一片纱。让裙子挡住的那一片图上看不见，用平均的颜色。wall：后厅那张图（线性，两倍大），corner：它的左上角在图上哪儿。存成“裙A纱”那一层。"""
     layer('裙A'); more = 16; at = np.array(_L['裙A_框'][:2], float) - [more, 0]; body = np.pad(_L['裙A身'] > .05, ((0, 0), (more * SC, 0))); h, w = body.shape; y, x = np.arange(h) + int(round(at[1] * SC)), np.arange(w) + int(round(at[0] * SC)); im = cv2.imread(f'{p.WORK}/ref2.png')[..., ::-1]; pick = lambda q, x0, y0: q[np.ix_(np.clip(y - y0, 0, q.shape[0] - 1), np.clip(x - x0, 0, q.shape[1] - 1))]; C = pick(im, 0, 0) / np.float32(255); g = pick(wall, int(corner[0] * SC), int(corner[1] * SC)); P = np.where(g < .0031308, g * 12.92, 1.055 * np.maximum(g, 1e-9) ** (1 / 2.4) - .055); W = np.array([.2126, .7152, .0722], np.float32); INK = .055
@@ -37,7 +42,7 @@ def veil(wall, corner):
         S, r = np.linspace(0, 1, 240, dtype=np.float32), np.arange(h, dtype=np.float32)[:, None]; X_ = ((L + S * (R - L) - at[0]) * SC).astype(np.float32); take = lambda z: cv2.remap(z.astype(np.float32), X_, np.broadcast_to(r, X_.shape).astype(np.float32), cv2.INTER_LINEAR); D, H = ni.maximum_filter1d(take(q), 17, axis=0), take(hid) > .5
         for j in range(h - 2, -1, -1): D[j] = np.where(H[j], np.maximum(D[j], D[j + 1] * math.exp(-1 / 230)), D[j])
         return cv2.remap(cv2.GaussianBlur(D, (0, 0), sigmaX=2.5, sigmaY=4), (np.clip(s, 0, 1) * 239).astype(np.float32), np.broadcast_to(r, s.shape).astype(np.float32), cv2.INTER_LINEAR) * ((s > 0) & (s < 1)) * hid
-    near = np.zeros((h, w), np.uint8); cv2.fillPoly(near, [((np.array(VEIL) - at) * SC).round().astype(np.int32)], 1); near = cv2.GaussianBlur(near.astype(np.float32), (0, 0), 3) * ss(500, 480, Y); c_, p_ = C @ W, P @ W; dark = np.clip((p_ - c_ - .02) / np.maximum(p_ - INK, .02), 0, 1); lit = np.clip((c_ - p_ - .03) / .5, 0, 1); far = ss(1, 5, ni.distance_transform_edt(~body)); more_ = np.maximum(ni.gaussian_filter(keep(dark), .7) * ss(480, 464, Y), keep(lit) * (X < 424)) * near * far; gap, i = ni.distance_transform_edt(body | (far < .9), return_indices=True); up = pleat(np.where(gap > 0, 0, more_ * (dark > lit)), gap > 0); a = np.maximum(a, np.maximum(np.where(gap > 0, 0, more_), up))
+    near = np.zeros((h, w), np.uint8); cv2.fillPoly(near, [((np.array(VEIL) - at) * SC).round().astype(np.int32)], 1); near = cv2.GaussianBlur(near.astype(np.float32), (0, 0), 3) * ss(500, 480, Y); c_, p_ = C @ W, P @ W; dark = np.clip((p_ - c_ - .02) / np.maximum(p_ - INK, .02), 0, 1); lit = np.clip((c_ - p_ - .03) / .5, 0, 1); far = ss(1, 5, ni.distance_transform_edt(~body)); more_ = np.maximum(ni.gaussian_filter(keep(dark), .7) * ss(480, 464, Y), keep(lit) * (X < 424)) * near * far; gap, i = ni.distance_transform_edt(body | (far < .9), return_indices=True); up = pleat(np.where(gap > 0, 0, more_ * (dark > lit)), gap > 0); a = np.maximum(a, np.maximum(np.where(gap > 0, 0, more_), up));
     c = np.clip((C - (1 - a[..., None]) * P) / np.maximum(a, .05)[..., None], 0, 1); ok = (a > .22) & ~body & (far > .9); mid = np.median(c[ok], 0); i = ni.distance_transform_edt(~ok, return_distances=False, return_indices=True); off = ss(0, 26, ni.distance_transform_edt(~ok))[..., None]; c = np.where(ok[..., None], c, c[tuple(i)] * (1 - off) + mid * (.75 + .5 * grain[..., None]) * off); c = c + (INK * np.array([1, 1, 1.15]) - c) * np.clip(up / np.maximum(a, .05), 0, 1)[..., None]; _L['裙A纱'], _L['裙A纱_框'], _L['裙A纱信'] = (np.dstack([np.clip(c, 0, 1), a]) * 255 + .5).astype(np.uint8), np.r_[at, at + [w / SC, h / SC]], np.ones((h, w), bool)
 def layer(n):
     """抠好的一层：(颜色 线性, 透明, 左上角在图上哪儿)。"""
@@ -47,6 +52,7 @@ def layer(n):
             q = _L[m] = _L[m].copy(); x, y = (int(round(v * SC)) for v in _L[m + '_框'][:2]); M = np.zeros(q.shape[:2], np.uint8); cv2.fillPoly(M, [((FOOT_INK - _L[m + '_框'][:2]) * SC).round().astype(np.int32)], 1); h, w = q.shape[:2]; part = im[max(y, 0):y + h, max(x, 0):x + w]; M = M[max(-y, 0):, max(-x, 0):][:part.shape[0], :part.shape[1]] > 0; r = q[max(-y, 0):, max(-x, 0):][:part.shape[0], :part.shape[1]]
             if keep: r[M] = np.c_[part[M], np.full(M.sum(), 255)]
             else: r[M, 3] = 0
+        for m, C, wide in (('后幕左', CORD, 9), ('黑幕右', HEM, 11)): q = _L[m] = _L[m].copy(); at = _L[m + '_框'][:2]; M = np.zeros(q.shape[:2], np.uint8); cv2.polylines(M, [((C - at) * SC).round().astype(np.int32)], False, 1, wide); y, x = np.nonzero(M); q[y, x] = np.c_[im[y + int(round(at[1] * SC)), x + int(round(at[0] * SC))], np.full(len(y), 255)]          # 抠图的时候漏了，照图补
         q = _L['白幕右'] = _L['白幕右'].copy(); at = _L['白幕右_框'][:2]; h, w = q.shape[:2]; x0 = int(max(np.ceil((at[0] - 830) * SC), 0)); q = _L['白幕右'] = np.pad(q, ((0, 0), (x0, 0), (0, 0))); _L['白幕右_框'] = np.r_[at[0] - x0 / SC, _L['白幕右_框'][1:]]; at = _L['白幕右_框'][:2]; h, w = q.shape[:2]; M = np.zeros((h, w), np.uint8); cv2.fillPoly(M, [((TRIM - at) * SC).round().astype(np.int32)], 1); y, x = np.nonzero((M > 0) & (q[..., 3] < 250)); v, u = y + int(round(at[1] * SC)), x + int(round(at[0] * SC)); i = (v >= 0) & (u >= 0) & (v < im.shape[0]) & (u < im.shape[1]); q[y[i], x[i]] = np.c_[im[v[i], u[i]], np.full(i.sum(), 255)]
         for m in [m for m in _L if m[0] == '裙' and not m.endswith('_框')]: clear(m)
     q = _L[n].astype(np.float32) / 255; return np.where(q[..., :3] < .04045, q[..., :3] / 12.92, ((q[..., :3] + .055) / 1.055) ** 2.4), q[..., 3], _L[n + '_框'][:2]
@@ -95,7 +101,7 @@ def normals(P):
 # ---------- 台口上头搭下来的几兜 ----------
 SWAG = {
     '左': dict(小=[(226, 74), (250, 60), (271, 50), (270, 66), (266, 84), (258, 98), (248, 102), (238, 97), (230, 86)], 垂=[(275, 46), (302, 38), (304, 56), (300, 72), (294, 82), (287, 96), (283, 102), (278, 88), (275, 66)], 大=[(302, 38), (322, 28), (346, 11), (372, -4), (463, -4), (447, 19), (431, 38), (416, 54), (401, 63), (386, 76), (366, 83), (345, 83), (330, 76), (316, 62), (306, 50)]),
-    '右': dict(小=[(1072, 47), (1090, 55), (1116, 72), (1113, 84), (1104, 98), (1092, 103), (1081, 97), (1075, 82), (1071, 62)], 垂=[(1038, 38), (1069, 46), (1068, 62), (1063, 86), (1056, 109), (1050, 92), (1044, 78), (1039, 58)], 大=[(885, -4), (977, -4), (1003, 12), (1022, 27), (1042, 38), (1038, 52), (1030, 70), (1018, 88), (1005, 101), (994, 95), (984, 93), (964, 88), (949, 79), (934, 69), (921, 56), (914, 41), (904, 26), (896, 13)]),
+    '右': dict(小=[(1072, 47), (1090, 55), (1116, 72), (1113, 84), (1104, 98), (1092, 103), (1081, 97), (1075, 82), (1071, 62)], 垂=[(1038, 38), (1069, 46), (1068, 62), (1063, 86), (1056, 109), (1050, 92), (1044, 78), (1039, 58)], 大=[(885, -4), (977, -4), (1003, 12), (1022, 27), (1042, 38), (1038, 52), (1030, 70), (1018, 88), (1015.5, 92), (1008, 95), (1003.7, 97.6), (999, 97.4), (994, 95), (984, 93), (964, 88), (949, 79), (934, 69), (921, 56), (914, 41), (904, 26), (896, 13)]),
 }
 SHOULDER = {          # 台口两个上角：拱肋、肋当中绷着的布、大柱边上那根细柱，连成一片，挡在黑幕顶上前头
     '左': [(139, -14), (139, 92), (144, 104), (147, 121), (147, 186), (143, 196), (143, 214), (147, 234), (147, 330), (149.5, 330), (149.5, 234), (153, 214), (153, 190), (151, 182), (152, 168), (156, 152), (163, 140), (169, 130), (179, 119), (192, 114), (200, 106), (207, 100), (214, 90), (221, 80), (229, 70), (240, 61), (252, 54), (264, 51), (273, 50), (281, 45), (298, 47), (312, 42), (324, 34), (334, 27), (345, 19), (358, 7), (372, -14)],
@@ -112,12 +118,17 @@ def flap(name, poly, far, step=2.6, belly=.22, much=.8, grow=.8, up=0.0, ragged=
 
 def house(side):
     """台口两边的黑幕：顶上藏在几兜后头，绑带那儿收拢，再一直拖到地上。"""
-    n = f'黑幕{side}'; c, a, at = layer(n); Q = SWAG[side]; m = np.zeros(a.shape, np.uint8); [cv2.fillPoly(m, [((A(*q) - at) * SC).round().astype(np.int32)], 1) for q in Q.values()]; m = cv2.dilate(m, np.ones((7, 7), np.uint8)) > 0          # 被几兜挡着的地方没有图：拿底下露出来的那一行接着往上
-    b = a * ~m; C2, A2 = c.copy(), b.copy()
+    n = f'黑幕{side}'; c, a, at = layer(n); Q = SWAG[side]; m = np.zeros(a.shape, np.uint8); [cv2.fillPoly(m, [((A(*q) - at) * SC).round().astype(np.int32)], 1) for q in Q.values()]; m = cv2.dilate(m, np.ones((3, 3), np.uint8)) > 0          # 被几兜挡着的地方没有图：拿底下露出来的那一行接着往上
+    b = a * ~m; near = bleed(c, b); C2, A2 = c.copy(), b.copy()
     for j in range(a.shape[1]):
         v = np.nonzero(m[:, j])[0]
-        if len(v) and v[-1] + 3 < a.shape[0] and b[min(v[-1] + 6, a.shape[0] - 1), j] > .5: e = v[-1] + 4; src = e + np.abs((np.arange(e) - e) % 180 - 90) // 2; C2[:e, j] = c[np.minimum(src, a.shape[0] - 1), j]; A2[:e, j] = 1
+        if len(v) and v[-1] + 3 < a.shape[0] and b[min(v[-1] + 6, a.shape[0] - 1), j] > .5: e = v[-1] + 4; src = e + np.abs((np.arange(e) - e) % 180 - 90) // 2; C2[:e, j] = near[np.minimum(src, a.shape[0] - 1), j]; A2[:e, j] = 1
     C2 = bleed(C2, A2); _L[n + '补'] = (np.dstack([np.where(C2 < .0031308, C2 * 12.92, 1.055 * np.maximum(C2, 1e-9) ** (1 / 2.4) - .055), np.ones_like(A2)]) * 255 + .5).astype(np.uint8); _L[n + '补_框'] = _L[n + '_框']; return C2, A2, at
+
+
+def tuck(P, side):
+    """黑幕挨着大柱的那一边让到柱子后头：图上哪儿是塔在前，幕就退过去。顺着视线退，停着的样子不变。"""
+    q = p.seen(P); r = np.arange(60., 640.); L, R = edges(*layer('台口' + side)[1:], r, '右' if side == '左' else '左'); x = q[..., 0] - np.interp(q[..., 1], r, R) if side == '左' else np.interp(q[..., 1], r, L) - q[..., 0]; return p.at(q[..., 0], q[..., 1], q[..., 2] + .55 * ss(13, 1, x) * ss(150, 210, q[..., 1]))
 
 
 # ---------- 没有图可照的几幅：直直垂下来，一道道褶 ----------
@@ -136,7 +147,7 @@ def build():
     o, f = {}, {}; r = np.arange(TOP, 640.0, 1.0); side = lambda n, hide, i: edges(*layer(n)[1:], r, hide)[i]; ink = {'左': ni.gaussian_filter1d(side('黑幕左', '左', 1), 3) - 16, '右': ni.gaussian_filter1d(side('黑幕右', '右', 0), 3) + 16}; pale = ni.gaussian_filter1d(side('白幕左', '左', 1), 3) - 16; behind = {'白幕左': ink['左'], '白幕右': ink['右'], '后幕左': pale}          # 藏着的那一边：伸到前头那幅的边后面
     for n, (hide, foot, cols, far, bulge, much) in CURTAINS.items(): q = cloth(n, hide, foot, cols, far=far, bulge=bulge, much=much, wall=lambda v, n=n: np.interp(v, r, behind[n]), **(dict(down=611.5, back=22.9) if n == '后幕左' else {})); o[n] = dict(P=q['P'], uv=q['uv'], 层=n, **({'合': closed(q, n[-1])} if n[0] == '白' else {}))
     for s, foot, w in (('左', p.FOOT, 128), ('右', p.FOOT_R, 1216)):
-        src = house(s); q = cloth(f'黑幕{s}', s, foot, 118, far=19.4, bulge=.40, much=1.0, src=src, wall=w, dark=True); o[f'黑幕{s}'] = dict(P=q['P'], uv=q['uv'], 层=f'黑幕{s}补')
+        src = house(s); q = cloth(f'黑幕{s}', s, foot, 118, far=19.4, bulge=.40, much=1.0, src=src, wall=w, dark=True); o[f'黑幕{s}'] = dict(P=tuck(q['P'], s), uv=q['uv'], 层=f'黑幕{s}补')
         for k_, P in SWAG[s].items(): f[f'兜_{s}{k_}'] = (*flap(f'黑幕{s}', P, 18.55 if k_ == '大' else 18.45, step=2.0, ragged=True), f'黑幕{s}')
         f[f'肩_{s}'] = (*flap(None, SHOULDER[s], 18.62, step=4.0, belly=.10, much=.7, grow=0.0), '')          # 颜色照图投（onto.py），不用染
         o[f'侧幕{s}'] = dict(P=(lambda P: P if s == '左' else P[:, ::-1] * [-1, 1, 1])(hang(-14.6, -8.85, 0, 12.4, 7.0, 76, 34, .62, .16, 21, .5)), uv=None, 层=None)          # 白幕后头再一层
