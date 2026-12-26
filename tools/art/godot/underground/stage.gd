@@ -310,6 +310,13 @@ func set_all(key: String, v: Variant) -> void:
 		m.set_shader_parameter(key, v)
 
 
+## 立体的主角身上的料子也算一份：雾、灯边的亮跟着一起换
+func with_man(man: Node3D) -> void:
+	for i in (man.mat as Array).size():
+		mats["人%d" % i] = man.mat[i]
+	air(info.get("fog", {}))
+
+
 # ---------------- 火苗：一次画完 ----------------
 
 func _flames(L: Array) -> void:

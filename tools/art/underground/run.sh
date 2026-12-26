@@ -18,6 +18,7 @@ for r in "${@:-空壳静海 针尖栈道 蜡根石阶 蜡根桥 针尖黑湖}"; 
     echo "== $n"
     case "$n" in
       空壳静海) (cd shell_sea && "$P" build.py && "$P" room.py) ;;
+      空壳静海新) (cd shell_sea && "$P" ../style/man.py && "$P" look.py 搭 && "$P" look.py) ;;          # 新的料子和光，见 style/README.md
       针尖栈道) (cd needle_ring && "$P" rock.py && "$P" walk.py && "$P" shore.py && "$P" room.py) ;;
       蜡根石阶) (cd root_stair && "$P" build.py && "$P" room.py) ;;
       蜡根桥) (cd root_bridge && "$P" build.py && "$P" room.py) ;;

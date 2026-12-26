@@ -12,7 +12,7 @@ from PIL import Image
 from scipy import ndimage as nd
 
 HERE = os.path.dirname(os.path.abspath(__file__)); GODOT = os.path.join(HERE, '..', 'godot', 'underground')
-ROOMS = {'空壳静海': ('SEA_WORK', 'shell_sea'), '蜡根石阶': ('ROOT_WORK', 'root_stair'), '针尖栈道': ('RING_WORK', 'needle_ring'), '蜡根桥': ('BRIDGE_WORK', 'root_bridge'), '针尖黑湖': ('LAKE_WORK', 'needle_lake'), '云上风廊': ('WIND_WORK', 'wind_gallery'), '裁缝戏台': ('TAILOR_WORK', 'tailor_stage')}
+ROOMS = {'空壳静海': ('SEA_WORK', 'shell_sea'), '空壳静海新': ('SEA_WORK', 'shell_sea'), '蜡根石阶': ('ROOT_WORK', 'root_stair'), '针尖栈道': ('RING_WORK', 'needle_ring'), '蜡根桥': ('BRIDGE_WORK', 'root_bridge'), '针尖黑湖': ('LAKE_WORK', 'needle_lake'), '云上风廊': ('WIND_WORK', 'wind_gallery'), '裁缝戏台': ('TAILOR_WORK', 'tailor_stage')}
 STONE = '崖岸滩石洞门塔街阶地柱壁深'          # 名字以这些字开头的是石头
 
 
@@ -83,7 +83,7 @@ def hero(name, metres):
         for m in metres:
             a, b = grey(f'{tmp}/{m}.png'), grey(f'{tmp}/{m}n.png'); lab, n = nd.label(nd.binary_closing(nd.binary_opening(b - a > .30), iterations=2)); found = [(-int((lab[q] == i).sum()), i, q) for i, q in enumerate(nd.find_objects(lab), 1) if q[0].stop - q[0].start > 40 and (lab[q] == i).sum() > 500 and np.median(a[q][lab[q] == i]) < 1.0]
             if not found: print(m, '没找到人'); continue
-            _, i, q = min(found, key=lambda f: f[2][0].start if name in ('空壳静海', '针尖黑湖') else f[0]); man = lab == i; upper = man.copy(); upper[(q[0].start * 2 + q[0].stop) // 3:] = False; ring = nd.binary_dilation(upper, iterations=18) & ~nd.binary_dilation(man, iterations=3)          # 静海、黑湖的水里有倒影，也会被抠出来，取高的那个；别处取最大的那块
+            _, i, q = min(found, key=lambda f: f[2][0].start if name in ('空壳静海', '空壳静海新', '针尖黑湖') else f[0]); man = lab == i; upper = man.copy(); upper[(q[0].start * 2 + q[0].stop) // 3:] = False; ring = nd.binary_dilation(upper, iterations=18) & ~nd.binary_dilation(man, iterations=3)          # 静海、黑湖的水里有倒影，也会被抠出来，取高的那个；别处取最大的那块
             body = np.median(a[upper]); print(f'{m} 米  人 {body:.2f}  上身后头 {b[ring].mean():.2f}  差 {b[ring].mean() - body:.2f}')          # 人只量上身：连着脚下的影子、水里的倒影一起平均，会把差数压低半格到一格半
 
 

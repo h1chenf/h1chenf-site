@@ -173,6 +173,7 @@ def collar(b, T, N, half, spring, crown):
     V = np.stack([np.c_[b[:2] + (L[:, :1] + n[:, :1] * o) * T + y * N, b[2] + L[:, 1] + n[:, 1] * o] for o, y in ((.30, -.50), (.70, -.70), (1.2, -1.0))], 1); V, F, _ = k.grid(V).tris(); q = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])[:, :2] @ N; return V, F if np.median(q) > 0 else F[:, ::-1], np.ones(len(V))
 
 
+ALONG = [(-13.6, 12.4, 1.6, -70), (-17.8, 13.2, 1.9, -50), (-19.6, 8.0, 1.3, -30), (-12.4, 7.0, 1.2, -60), (35.6, 13.9, 1.5, 10), (31.0, 7.4, 1.25, -30), (11.6, 7.0, .95, -20)]          # 路两边另外摆的几只空壳：x、y、多宽、口朝哪
 def build():
     import walk as w
     t = time.time(); g = k.rng(1); o = {n: [] for n in ('塔', '中塔', '中塔_近', '远塔', '壳', '小壳', '顶', '帘', '帘_远', '挂', '滩', '石', '街', '城', '门', '洞')}; lit = {n: [] for n in o}; coat = []
@@ -197,7 +198,7 @@ def build():
     lay = lambda x, y: float(np.clip(flat(A(x, y)[None], shore(A(x, y)[None]))[0], -.12, .8)) - .05
     for i, (u, v, wd, face, fire) in enumerate(p.SHELLS): c = p.at(u, v); R = wd / p.F * c[1]; cocoon(500 + i, c[0], c[1] + R * .42, R, math.radians(face), bool(fire), lay(c[0], c[1] + R * .4) if v > 540 else -.05)
     for i, (x, y, wd) in enumerate(p.QUEUE): cocoon(540 + i, x, y, wd, math.radians(-14 + 6 * math.sin(i * 2.1)), i % 3 != 1)
-    for i, (x, y, wd, face) in enumerate([(-13.6, 12.4, 1.6, -70), (-17.8, 13.2, 1.9, -50), (-19.6, 8.0, 1.3, -30), (-12.4, 7.0, 1.2, -60), (35.6, 13.9, 1.5, 10), (31.0, 7.4, 1.25, -30), (11.6, 7.0, .95, -20)]): cocoon(560 + i, x, y, wd, math.radians(face), i % 4 != 3, lay(x, y))
+    for i, (x, y, wd, face) in enumerate(ALONG): cocoon(560 + i, x, y, wd, math.radians(face), i % 4 != 3, lay(x, y))
     for i, (u, v, wd) in enumerate(p.PEARLS): c = p.at(u, v); r = wd / p.F * c[1] / 2; V, F, C = pearl(600 + i, r); q = A(c[0], c[1], max(lay(c[0], c[1]), -.05)); put('壳', (V + q, F, C), bead(V + q, q, r), -2)
     V, F, C, height = isles(); put('滩', (V, F, C)); P = np.c_[g.uniform(-190, 230, 6000), 46 + 214 * g.random(6000) ** 1.5]; h = height(P); P = P[(h > -.10) & (h < .9) & (np.abs(P[:, 0]) < .95 * P[:, 1] + 45)][:760]; Q = np.c_[g.uniform(-60, 90, 5000), 27 + 50 * g.random(5000)]; hq = height(Q); Q = Q[(hq > -.06) & (hq < .7) & (np.abs(Q[:, 0]) < .95 * Q[:, 1] + 8)][:150]; P = np.vstack([P, Q]); h = height(P)          # 近一点的滩上也散着一些
     for i, (x, y) in enumerate(P):

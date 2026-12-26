@@ -27,6 +27,7 @@ const LINKS := {
 
 const Stage := preload("res://stage.gd")
 const Act := preload("res://act.gd")
+const Man := preload("res://man.gd")
 
 static var next := []            ## 从隔壁走过来的：哪一间、第几米、脸朝哪边
 
@@ -35,7 +36,7 @@ var act: Act            ## 能动的件：裙子、门、幕、弦轮；有的�
 var room := ""
 var cam: Camera3D
 var world: Environment
-var hero: MeshInstance3D
+var hero: Node3D            ## 平的一张剪影；房间 json 里有 man 的，是立体的 man.gd
 var shade: MeshInstance3D
 var way: Dictionary = {}
 var foot: Array = []
@@ -247,18 +248,31 @@ func _shift(c: Dictionary) -> Vector2:
 # ---------------- 沿路走 ----------------
 
 func _hero() -> void:
-	hero = MeshInstance3D.new()
+	if stage.info.has("man") and FileAccess.file_exists("res://stage/人模.json"):
+		hero = Man.new("res://stage", 1 | Stage.HERO_LAYER)
+		hero.room(stage.info["man"])
+		stage.with_man(hero)
+		hero.visible = not _has("--nohero")
+		add_child(hero)
+		_shade()
+		return
+	var flat_ := MeshInstance3D.new()
+	hero = flat_
 	var q := QuadMesh.new()            # 一格 528×400 像素，一米 205.7 像素，脚在 (288, 384)
 	q.size = Vector2(528, 400) / 205.714
 	q.center_offset = Vector3((264.0 - 288.0) / 205.714, (384.0 - 200.0) / 205.714, 0)
-	hero.mesh = q
+	flat_.mesh = q
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shader/hero.gdshader")
 	m.set_shader_parameter("tex", Stage.picture("res://stage", "人"))
-	hero.material_override = m
-	hero.layers = 1 | Stage.HERO_LAYER
+	flat_.material_override = m
+	flat_.layers = 1 | Stage.HERO_LAYER
 	hero.visible = not _has("--nohero")
 	add_child(hero)
+	_shade()
+
+
+func _shade() -> void:
 	shade = MeshInstance3D.new()
 	var p := PlaneMesh.new()
 	p.size = Vector2(1.35, 0.85)
@@ -348,7 +362,9 @@ func _follow(dir: float) -> void:
 	hero.visible = behind < 4.5 and not _has("--nohero")
 	shade.visible = hero.visible
 	_place()
-	if dir != 0.0:
+	if dir != 0.0 and hero is Man:
+		hero.scale.x = signf(dir)
+	elif dir != 0.0:
 		(hero.material_override as ShaderMaterial).set_shader_parameter("flip", 0.0 if dir > 0.0 else 1.0)
 
 
@@ -359,14 +375,34 @@ func _place() -> void:
 		hero.position += (foot[0] - foot[1]).normalized() * behind
 	if way.has("wet"):
 		_ripple()
+	if hero is Man:
+		_walk()
+		return
 	hero.rotation = Vector3(0, atan2(cam.position.x - hero.position.x, cam.position.z - hero.position.z), 0)
 	var cell := 36 + int(clock * 4.5) % 12            # 图上头 18 格是跑，再 18 格是走，后 12 格是站着喘气
 	if gait != STAND:
 		cell = gait * 18 + posmod(int(floorf((went - behind) / (2.6 if gait == RUN else 1.75) * 18.0)), 18)
 	(hero.material_override as ShaderMaterial).set_shader_parameter("cell", float(cell))
+	_under()
+
+
+func _under() -> void:
 	var ahead := (_on(foot, went + 0.6) - _on(foot, went - 0.6)).normalized()
 	var side := ahead.cross(Vector3.UP).normalized()
 	shade.transform = Transform3D(Basis(ahead, side.cross(ahead), side), hero.position + Vector3(0, 0.05, 0))
+
+
+## 立体的主角：顺着路侧着身，骨头照动作摆，身上的光照场地里的灯换
+func _walk() -> void:
+	var ahead := (_on(foot, went + 0.6) - _on(foot, went - 0.6)) * Vector3(1, 0, 1)
+	hero.rotation = Vector3(0, atan2(-ahead.z, ahead.x), 0)
+	if gait == STAND:
+		hero.pose("idle", clock / 2.667)
+	else:
+		var clip := "run" if gait == RUN else "walk"
+		hero.pose(clip, (went - behind) / float(Man.STRIDE[clip]))
+	hero.light(went)
+	_under()
 
 
 ## 踩在水里：最近六步，一步一圈
@@ -490,7 +526,8 @@ func _film(dir: String) -> void:
 		stage.set_all("clock", t)
 		_follow(1.0)
 		await RenderingServer.frame_post_draw
-		await RenderingServer.frame_post_draw
+		if not _has("--once"):            # 云端录得慢：一张只画一遍，快一倍
+			await RenderingServer.frame_post_draw
 		_shoot("%s/%04d.jpg" % [dir, i])
 
 
