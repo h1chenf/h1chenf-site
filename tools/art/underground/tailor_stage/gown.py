@@ -4,7 +4,7 @@
 用法：gown.py C [几厘米一个点] [停]     存 WORK/cloth/裙C.npz；停：只垂好，不转"""
 import functools, math, os, sys, time, numpy as np
 from scipy.interpolate import PchipInterpolator as Pchip
-from scipy.ndimage import gaussian_filter1d as g1
+from scipy.ndimage import gaussian_filter1d as g1, label
 import plan as p, cloth, dress, light
 from kit import ss, fbm, unit
 A = p.A; FPS, EVERY = 60, 6
@@ -21,15 +21,19 @@ def knob(at, r, n=11):
 
 class Layer:
     """一层布：格子、每个点离撕口多远、什么颜色、钉着的点相对身子在哪、往捏好的样子收回几成、透过去几成。"""
-    def __init__(s, name, panel, away, dye, pin, at, hug=0.0, sheer=0.0): s.sheer = np.broadcast_to(sheer, away.shape); s.name, s.panel, s.away, s.dye, s.pin, s.at, s.hug = name, panel, away, dye, pin, at, np.broadcast_to(hug, away.shape); H = panel.home; w = np.linalg.norm(np.diff(H, axis=1), axis=2).mean(); d = np.linalg.norm(np.diff(H, axis=0), axis=2).mean(); r, c = np.mgrid[:H.shape[0], :H.shape[1]]; s.on = np.stack([r * d, c * w] if name.endswith('兜') else [c * w, r * d], -1)          # 细褶顺着布垂的方向；兜着的那块顺着弧褶
+    def __init__(s, name, panel, away, dye, pin, at, hug=0.0, sheer=0.0): away = whole(np.asarray(away, float), pin); s.sheer = np.broadcast_to(sheer, away.shape); s.name, s.panel, s.away, s.dye, s.pin, s.at, s.hug = name, panel, away, dye, pin, at, np.broadcast_to(hug, away.shape); H = panel.home; w = np.linalg.norm(np.diff(H, axis=1), axis=2).mean(); d = np.linalg.norm(np.diff(H, axis=0), axis=2).mean(); r, c = np.mgrid[:H.shape[0], :H.shape[1]]; s.on = np.stack([r * d, c * w] if name.endswith('兜') else [c * w, r * d], -1)          # 细褶顺着布垂的方向；兜着的那块顺着弧褶
 
 
+def whole(d, pin):
+    """撕断了、和钉着的地方不连着的碎片不要，不然悬在半空。d：(行, 列) 离撕口多远；首尾接着的一圈也认得。"""
+    m = d.shape[1]; k = label(np.hstack([d, d]) > 0)[0]; keep = np.unique(k[np.unravel_index(np.r_[pin, pin], d.shape)[0], np.r_[pin % m, pin % m + m]]); ok = np.isin(k, keep[keep > 0]); return np.where((d > 0) & ~(ok[:, :m] | ok[:, m:]), -.01 - d, d)
 def torn(s, t, wide, pieces, seed, rough=.03):
     """每个点离撕口多远（米，负的是撕掉了）。s 绕了几成（0 朝着看戏的、.25 右手边、.5 背后、.75 左手边），t 离腰几米，wide 这一行一圈多长；pieces：[(左边, 右边, 左边从几米开始裂, 右边从几米开始裂, 尖在几成, 尖到几米)…]。"""
     d = np.full(s.shape, -9.0); n = lambda f, q: fbm(np.stack([s * wide * f, t * f * .8, 0 * s + q], -1), seed + q, 3); jag = rough * (2.2 * n(4.0, 0) + 1.2 * n(11.0, 3)) + .5 * rough * np.abs(n(23.0, 5)) * 3
     for a, b, qa, qb, tip, end in pieces:
-        x = (s - a) % 1.0; w = (b - a) % 1.0 or 1.0; tip = tip * w; u = lambda q: np.clip((t - q) / (end - q), 0, 1) ** 1.35; L = np.where(t > qa, (x - tip * u(qa)) * wide, 9.0); R = np.where(t > qb, (w - (w - tip) * u(qb) - x) * wide, 9.0); e = np.minimum(np.minimum(L, R) * .93, (end - t) * .5); e = np.where(x < w, e, -9.0); d = np.maximum(d, e)
-    return np.where(d > 8, 1.0, d + jag * ss(.2, .9, t))
+        x = (s - a) % 1.0; w = (b - a) % 1.0 or 1.0; tip = tip * w; u = lambda q: np.clip((t - q) / (end - q), 0, 1) ** 1.35; qa, qb = qa - .12, qb - .12; v = lambda q: .15 * ss(.32, 0, t - q); L = np.where(t > qa, (x - tip * u(qa)) * wide + v(qa), 9.0); R = np.where(t > qb, (w - (w - tip) * u(qb) - x) * wide + v(qb), 9.0); e = np.minimum(np.minimum(L, R) * .93, (end - t) * .5); e = np.where(x < w, e, -9.0); d = np.maximum(d, e)
+    N = max(int(np.max(wide) / .34), 1); g = np.random.default_rng(seed + 5); at, deep, gap = (np.arange(N) + g.uniform(.2, .8, N)) / N, g.uniform(.06, .24, N), g.uniform(.012, .050, N); i = np.minimum((s * N).astype(int), N - 1); slit = np.abs(s - at[i]) * wide - gap[i] * np.clip(1 - d / deep[i], 0, 1) ** .8          # 顺着布纹豁的口子，越往下越开
+    d = np.where(d < deep[i], np.minimum(d, slit), d); return np.where(d > 8, 1.0, d + jag * ss(.2, .9, t))
 
 
 class Doll:
@@ -71,9 +75,6 @@ class Doll:
     def hole(s, at, way, high, wide, r=.007, deep=.05):
         """断口：胳膊该接的地方，一个朝着 way 的椭圆，黑的，一圈亮边，后头鼓着一截肩膀。at：图上哪儿，第三个数是往里几米。"""
         w = unit(A(*way)); a = unit(np.cross(A(0, 0, 1), w)); b = np.cross(w, a); C = A(s.X(at[0]), at[2] if len(at) > 2 else 0, s.Z(at[1])); h = np.linspace(0, 2 * math.pi, 33); R = lambda k, d=0.0: C + w * d + np.cos(h)[:, None] * a * wide * k + np.sin(h)[:, None] * b * high * k; V = np.vstack([R(1)[:-1], C[None] - w * .012]); i = np.arange(32); cap = V, np.c_[i, (i + 1) % 32, np.full(32, 32)]; n = 7; q = np.linspace(0, 1, n); U = np.vstack([R(1 - .10 * x * x, -deep * x)[:-1] for x in q]); k = np.arange(n - 1)[:, None] * 32; j = (i + 1) % 32; F = np.vstack([np.c_[(k + i).ravel(), (k + 32 + i).ravel(), (k + j).ravel()], np.c_[(k + j).ravel(), (k + 32 + i).ravel(), (k + 32 + j).ravel()]]); return [(*cap, '黑'), (*cord(R(1.0, .002), r), '亮'), (U, F, '身')]
-    def disc(s, phi, v, high, wide, off=.004):
-        """袖窿、断口：贴在身上的一片椭圆。phi 朝哪边，v 图上第几行，high、wide 半高半宽（米）。"""
-        h = np.linspace(0, 2 * math.pi, 25)[:-1]; R = [np.stack([s.ring(phi + wide * k * np.cos(a) / max(np.interp(s.Z(v), s.trunk[:, 0], s.trunk[:, 4]), .05), off, s.Z(v) + high * k * np.sin(a)) for a in h]) for k in (1.0, .6)] + [s.ring(phi, off, s.Z(v))[None]]; V = np.vstack(R); i = np.arange(24); j = (i + 1) % 24; return V, np.vstack([np.c_[i, j, i + 24], np.c_[j, j + 24, i + 24], np.c_[i + 24, j + 24, np.full(24, 48)]])
 
     # ---------- 裁法 ----------
     def skirt(s, name, full, flare, long, m, grow, pieces, dye, seed, step=.04, rough=.03, bend=1.2e-4, pleats=24, lean=None, flute=(11, .05), hold=0.0):

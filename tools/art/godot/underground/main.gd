@@ -526,5 +526,4 @@ func _perform(dir: String, fps: float, show: Dictionary) -> void:
 		if not nailed:
 			_follow(signf(pace))
 		await RenderingServer.frame_post_draw
-		await RenderingServer.frame_post_draw
 		_shoot("%s/%04d.jpg" % [dir, i])
