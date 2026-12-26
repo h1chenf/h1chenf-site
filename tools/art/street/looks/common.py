@@ -8,7 +8,7 @@ W, H = 3840, 2160; WORK = layers.WORK; OUT = f'{WORK}/画'
 T0 = time.time()
 def say(*a): print(f'{time.time() - T0:6.1f}', *a, flush=True)
 ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
-mix = lambda a, b, t: a + (b - a) * (t[..., None] if np.ndim(t) == 2 and (np.ndim(a) == 3 or np.ndim(b) == 3 or np.shape(a) == (3,) or np.shape(b) == (3,)) else t)
+mix = lambda a, b, t: a + (b - a) * (t[..., None] if np.shape(t) == (H, W) else t)
 rgb = lambda h: (np.array([int(h[i:i + 2], 16) for i in (0, 2, 4)], np.float32) / 255) ** 2.2          # 'c8a050' → 线性
 def blur(a, s): return cv2.GaussianBlur(a, (0, 0), s) if s < 12 else cv2.resize(cv2.GaussianBlur(cv2.resize(a, None, fx=.25, fy=.25, interpolation=cv2.INTER_AREA), (0, 0), s / 4), (a.shape[1], a.shape[0]), interpolation=cv2.INTER_LINEAR)
 
@@ -62,6 +62,22 @@ def smooth(I, s):
     for i in range(len(u)):
         x0, y0, x1, y1 = max(b[i, 0] - p, 0), max(b[i, 1] - p, 0), min(b[i, 2] + p + 1, L.shape[1]), min(b[i, 3] + p + 1, L.shape[0]); m = blur((L[y0:y1, x0:x1] == i).astype(np.float32), s); q = best[y0:y1, x0:x1]; k = m > q; q[k] = m[k]; out[y0:y1, x0:x1][k] = i
     return u[out]
+@njit(parallel=True, fastmath=True)
+def _cells(X, Y, sx, sy):
+    h, w = X.shape; I = np.empty((h, w), np.int32); E = np.empty((h, w), np.float32); n, m = sx.shape
+    for y in prange(h):
+        for x in range(w):
+            u, v = X[y, x], Y[y, x]; a, b = int(np.floor(u)), int(np.floor(v)); d1 = d2 = 1e9; k = 0
+            for j in range(b - 1, b + 2):
+                for i in range(a - 1, a + 2):
+                    p, q = i % m, j % n; r = np.hypot(u - i - sx[q, p], v - j - sy[q, p])
+                    if r < d1: d2 = d1; d1 = r; k = q * m + p
+                    elif r < d2: d2 = r
+            I[y, x] = k; E[y, x] = d2 - d1
+    return I, E
+def cells(X, Y, seed):
+    """裂开的格子：X、Y 是按格子数的坐标。返回 (第几格, 离裂缝多远，按格子数)。"""
+    r = np.random.default_rng(seed); return _cells(np.asarray(X, np.float32), np.asarray(Y, np.float32), r.random((256, 256)).astype(np.float32), r.random((256, 256)).astype(np.float32))
 def border(I):
     """不同的块挨着的地方。"""
     e = np.zeros(I.shape, bool); a = I[:, 1:] != I[:, :-1]; e[:, 1:] |= a; e[:, :-1] |= a; a = I[1:] != I[:-1]; e[1:] |= a; e[:-1] |= a; return e
@@ -107,13 +123,16 @@ def _lic(N, D, n):
 def strokes(D, n, seed, cell=2.0):
     """顺着方向 D 拉出来的一道道笔痕，大约 -1 到 1。n：往两头各拉多少像素；cell：多粗。"""
     return _lic(noise(cell, seed), D.astype(np.float32), n) * .8
-def keep(name, make):
+def keep(name, make, kind=np.float16):
     """算一次存着，下回直接取。街改了就把 STREET_WORK/画/存/ 删掉。"""
     p = f'{OUT}/存/{name}.npy'
-    if not os.path.exists(p): os.makedirs(os.path.dirname(p), exist_ok=True); np.save(p, np.asarray(make(), np.float16))
-    return np.load(p).astype(np.float32)
+    if not os.path.exists(p): os.makedirs(os.path.dirname(p), exist_ok=True); np.save(p, np.asarray(make(), kind))
+    a = np.load(p); return a.astype(np.float32) if kind == np.float16 else a
 def flat(h):          # 把起伏换成 0 到 1 里均匀的数，拿来当门槛：多深的调子就正好露多少
     q = np.quantile(h[::7, ::7], np.linspace(0, 1, 513)); return np.interp(h, q, np.linspace(0, 1, 513)).astype(np.float32)
+def ground(z=-.014):
+    """每个像素看过去，落在高 z 的平面上是哪一点：(横, 纵, 离镜头多深)。画水纹用。"""
+    X, Y = np.meshgrid((np.arange(W) + .5) / 2, (np.arange(H) + .5) / 2); k = np.minimum((540 + cam.SHIFT[1] * 1920 - Y) / cam.F, -1e-4); d = (z - cam.EYE[2]) / k; x = (X - 960 + cam.SHIFT[0] * 1920) / cam.F * d; c, s = np.cos(np.radians(cam.YAW)), np.sin(np.radians(cam.YAW)); return (x * c + d * s).astype(np.float32), (-x * s + d * c).astype(np.float32), d.astype(np.float32)
 def head():
     """头上的点（person.py 里的坐标，米）→ 4K 画面上的 (横, 竖)。画脸用。"""
     import math, build
@@ -129,6 +148,13 @@ def draw(lines, w=W, h=H):
 def bend(P, n=14):          # 几个点之间走一条圆滑的弯
     from scipy.interpolate import CubicSpline
     P = np.asarray(P, float); return CubicSpline(np.arange(len(P)), P)(np.linspace(0, len(P) - 1, n * (len(P) - 1) + 1)) if len(P) > 2 else P
+
+
+class On:
+    """只在一样东西身上算：把它的像素抽出来排成一列，算完再放回去，比整幅算快得多。On(遮罩, 名字=整幅的数…)，用 o.名字 取。"""
+    def __init__(o, m, **q): o.at = np.flatnonzero(m); [setattr(o, n, v.reshape(m.size, -1)[o.at].squeeze(-1) if v.ndim == 2 else v.reshape(m.size, -1)[o.at]) for n, v in q.items()]
+    def paint(o, img, col, a=1.0): f = img.reshape(-1, img.shape[-1]); a = np.clip(np.broadcast_to(np.asarray(a, np.float32), o.at.shape), 0, 1)[:, None]; f[o.at] += (np.asarray(col, np.float32) - f[o.at]) * a
+    def top(o, img, a): f = img.reshape(-1); f[o.at] = np.maximum(f[o.at], np.clip(a, 0, 1))
 
 
 def save(img, name, half=True, q=None):

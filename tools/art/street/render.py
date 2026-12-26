@@ -34,7 +34,9 @@ def lights(s, on):
     w = bpy.data.worlds.new('天'); s.world = w; w.use_nodes = True; T = w.node_tree; b = T.nodes['Background']; b.inputs[1].default_value = .0
     if '天' in on: x = T.nodes.new('ShaderNodeTexCoord'); y = T.nodes.new('ShaderNodeSeparateXYZ'); r = T.nodes.new('ShaderNodeValToRGB'); T.links.new(x.outputs['Generated'], y.inputs[0]); T.links.new(y.outputs[2], r.inputs[0]); r.color_ramp.elements[0].color = (.62, .62, .62, 1); r.color_ramp.elements[1].color = (.95, .95, .95, 1); T.links.new(r.outputs[0], b.inputs[0]); b.inputs[1].default_value = .75
     if '日' in on: l = bpy.data.lights.new('日', 'SUN'); l.energy = 3.4; l.angle = math.radians(1.2); o = bpy.data.objects.new('日', l); o.rotation_euler = cam.SUN; s.collection.objects.link(o)
-    if '灯' in on: l = bpy.data.lights.new('灯', 'POINT'); l.energy = cam.LAMP_W; l.shadow_soft_size = .035; o = bpy.data.objects.new('灯', l); o.location = cam.lamp(); s.collection.objects.link(o)
+    if '灯' in on or '火' in on: l = bpy.data.lights.new('灯', 'POINT'); l.energy = cam.LAMP_W; l.shadow_soft_size = .035; o = bpy.data.objects.new('灯', l); o.location = cam.lamp(); s.collection.objects.link(o)
+    if '火' in on:          # 只当那儿有一团火：灯架子、灯壳不挡它，光能一直铺到街面上
+        for n in ('铁_灯', '铁_灯臂', '铁_灯芯座', '玻璃_灯', '亮_灯芯'): s.collection.objects[n].visible_shadow = False
     for m in bpy.data.materials:
         if m.name == '亮' and '灯' not in on: m.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 0
 
