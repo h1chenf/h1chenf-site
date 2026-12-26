@@ -33,11 +33,11 @@ def cut():
             if m.sum() < 900: put(m, 0); continue
             d = max(np.median(S.far[m]), 1); wide = 1 / max(np.median(np.abs(np.diff(along, axis=1))[e]), 1e-6); r = max(.50, 84 / (2 * cam.F / d)); w1 = noise(300, 11 + int(i), 2); row = np.floor(S.p[..., 2] / r + .16 * w1 + per(np.array([i]), 9)[0]).astype(int); col = np.floor(along / max(r * 1.6, 118 / wide) + per(row + 900 + int(i) * 31, 6) * 3 + .12 * noise(260, 40 + int(i), 2)).astype(int); put(m, row + 40, col + 900)
     road = S.of('路', '土'); y = S.p[..., 1]; far = road & (S.far > 9.6); put(road & ~far & S.of('路'), S.kind, S.id % 4096, S.id // 4096); r = np.floor(np.log(np.maximum(y, .1)) * 11 + .2 * noise(260, 71, 2, stretch=2)).astype(int); put(far, r + 60, np.floor(S.p[..., 0] / (y * .085) + per(r + 60, 12) * 2 + .2 * noise(200, 72)).astype(int) + 900)
-    tile = S.of('瓦'); a = S.id - 1 - (1 << 20); rf = a // 20000; big = tile & (a >= 0); near_ = big & (S.far < 13)          # 近处的瓦切成一排压一排的鱼鳞，远处的一条一条
+    tile = S.of('瓦'); a = S.id - 1 - (1 << 20); rf = a // 20000; big = tile & (a >= 0); eave = near('瓦_右一') & big & (S.far < 13); put(eave, S.id % 4096, S.id // 4096); big &= ~eave; near_ = big & (S.far < 13)          # 右边那片只看得见檐口，一片瓦一块； 近处的瓦切成一排压一排的鱼鳞，远处的一条一条
     u, w_ = np.zeros((2, H, W), np.float32)
     for q in np.unique(rf[near_]): m = near_ & (rf == q); a, b = flat_uv(S.uv, m); u[m], w_[m] = a[m] / .46, b[m] / .44
     r = np.floor(w_); f = w_ - r; q = u + .5 * (r % 2); r = r - (f < .46 * np.sqrt(np.clip(1 - (2 * (q % 1) - 1) ** 2, 0, 1))); q = u + .5 * (r % 2); put(near_, rf, r.astype(int) + 9, np.floor(q).astype(int) + 9)
-    put(big & ~near_, rf, np.floor(S.uv[..., 1] / np.maximum(.55, 60 / (2 * cam.F / np.maximum(S.far, 1)) / .5)).astype(int), np.floor(S.uv[..., 0] / 1.7 + .5 * np.floor(S.uv[..., 1] / .9)).astype(int) + 9); put(tile & ~big, S.kind)
+    put(big & ~near_, rf, np.floor(S.uv[..., 1] / np.maximum(.55, 60 / (2 * cam.F / np.maximum(S.far, 1)) / .5)).astype(int), np.floor(S.uv[..., 0] / 1.7 + .5 * np.floor(S.uv[..., 1] / .9)).astype(int) + 9); put(tile & ~big & ~eave, S.kind)
     leaf = S.of('叶'); lm = blur(leaf.astype(np.float32), 7) > .30; lm &= ~S.of('树皮') | leaf
     g = 46; jx, jy = np.meshgrid(np.arange(-1, W // g + 2), np.arange(-1, H // g + 2)); sx, sy = (jx + G.uniform(.1, .9, jx.shape)) * g, (jy + G.uniform(.1, .9, jx.shape)) * g; an = G.uniform(0, np.pi, jx.shape)
     pet = petals(H, W, sx, sy, an, g)
