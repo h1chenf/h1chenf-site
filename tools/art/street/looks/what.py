@@ -80,8 +80,9 @@ def sketch():
     moon_ = blur(cv2.medianBlur(L['月'].astype(np.float32), 5), 5); hatch = strokes(np.broadcast_to(np.float32([.80, -.60]), (H, W, 2)).astype(np.float32), 90, 116, 3.4); tone = ss(.12, .55, moon_) * np.where(sky | leaf_, 0, 1) * (.06 + .94 * gl(2660, 1560, 480, 330) + .85 * gl(2330, 480, 220, 420) + .34 * gl(1560, 330, 330, 260) + .40 * gl(2560, 1180, 420, 260)) * np.where(of('瓦'), .4, 1); side = ss(.34, .90, .5 + .34 * (paper - .5) * 2 + .15 * hatch + .50 * (tone - .5)) * ss(.04, .40, tone) * .52
     return np.clip(np.maximum(out, side), 0, 1)
 def by_new():
-    a, _ = ruled(real_fire(), layer('真_月')); solid_ = shine_real(features(film_(a * 9.0, 1.0), .55)); line = keep('粉笔线', sketch); drawn = mix(pit, chalk, line); drawn = mix(drawn, chalk, star)
-    hot = blur(np.where(sky, 0, lg(e, 60) ** 1.6 * bars_ * np.exp(-np.maximum(gap - 2.1, 0) / .75) * 1.05).astype(np.float32), 1.2); t = ss(-.026, .026, (hot - .150) * 1.2 + .042 * noise(120, 91, 4) + .020 * noise(420, 92, 2) + .022 * (.5 - paper)); t = np.where(glass | near('铁_灯', '亮', '铁_灯链'), 1, t * ~sky); lip = np.exp(-((t - .45) / .25) ** 2) * (hot > .05)
+    a, _ = ruled(real_fire(), layer('真_月')); solid_ = shine_real(features(film_(a * 9.0, 1.0), .55)); line = keep('粉笔线', sketch); skin_ = cv2.erode(near('皮_头').astype(np.uint8), np.ones((9, 9), np.uint8)) > 0; line = np.where(skin_, .70 * blur(draw(face()), .9) * (.58 + .66 * paper), line).astype(np.float32); drawn = mix(pit, chalk, line);          # 脸上只勾眉眼口鼻
+    drawn = mix(drawn, chalk, star)
+    hot = blur(np.where(sky, 0, lg(e, 60) ** 1.6 * bars_ * np.exp(-np.maximum(gap - 2.1, 0) / .75) * 1.05).astype(np.float32), 1.2); t = ss(-.026, .026, (hot - .150) * 1.2 + .042 * noise(120, 91, 4) + .020 * noise(420, 92, 2) + .022 * (.5 - paper)); t = np.where(near('皮_头', '发_'), ss(-6, 6, xx - fx + 5 * noise(70, 95, 2)), t); t = np.where(glass | near('铁_灯', '亮', '铁_灯链'), 1, t * ~sky); lip = np.exp(-((t - .45) / .25) ** 2) * (hot > .05)
     return mix(drawn, solid_, t) * (1 - .55 * lip)[..., None] + (line * t * ss(.62, .20, hot) * .28)[..., None] * cream          # 真东西的边上还留着几根起稿的线
 
 

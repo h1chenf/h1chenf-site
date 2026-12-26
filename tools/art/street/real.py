@@ -62,7 +62,7 @@ def leaf(n, name): c = n.pick(LEAVES, n.rnd()) * (n.rnd(1) * .7 + .5); n.done(n.
 def pot(n, name): P = n.P; run = n.ss(.02, -.02, n.z - .24 - (n.noise(n.join(n.x, n.y), 26, 2) - .5) * .20); m = n.noise(P, 21, 5, .6); n.done(n.body(n.mix(hexed('8c3a1c') * (m * .5 + .7), hexed('c88a5c') * (m * .7 + .6), run), .22 + run * .55, m * .0024 + n.op('SINE', n.z * 420) * .0004, spec=.55))
 def gold(n, name): P = n.P; m = n.noise(P, 60, 4, .62); dirt = n.ss(.50, .72, n.noise(P, 24, 5, .62)); n.done(n.body(n.mix((.92, .58, .18), hexed('5c3c1c'), dirt * .75), .24 + m * .22, m * .0014, metal=1 - dirt * .5))
 def enamel(n, name): P = n.P; c = dragon(n) * 1.5 if '圆' in name else hexed('1c3f9c') * (n.noise(P, 40, 5, .6) * .6 + .72); chip = n.ss(.70, .712, n.noise(P, 14, 6, .66)); n.done(n.body(n.mix(c, hexed('2c1a12'), chip), .18 + chip * .5, n.noise(P, 26, 3) * .0012 - chip * .0010, spec=.6, coat=(1 - chip) * .45, coat_rough=.06))
-def letters(n, name): n.done(n.body((.95, .62, .20), .26, n.noise(n.P, 90, 3) * .0008, metal=1.0))
+def letters(n, name): n.done(n.body((.95, .62, .20), .38, n.noise(n.P, 90, 3) * .0008, metal=.40))          # 全当金属会照出背后的黑，笔画断掉
 def tower(n, name): P = n.P; m = n.noise(P, .35, 7, .62); n.done(n.body(hexed(own(name)) * (m * .9 + .5), .9, m * .5 + n.noise(P, 2.0, 3) * .10, spec=.2))
 def water(n, name): P = n.join(n.x, n.y); n.done(n.body((.010, .010, .009), .012, n.noise(P, 5.0, 2) * .0011 + n.noise(P, 21, 2) * .00016, ior=1.333))
 def earth(n, name): P = n.P; n.done(n.body(hexed('4a3c2c') * (n.noise(P, 9, 6, .65) * .9 + .4), .45, n.noise(P, 14, 5, .6) * .02, spec=.5))
