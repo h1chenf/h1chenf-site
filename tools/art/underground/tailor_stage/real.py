@@ -2,6 +2,7 @@
 每一格的褶子不一样，光就一格一格重新照：灯一盏盏打过去（布自己挡自己、台上的东西挡它），四周弹过来的光按朝向和多敞亮给，缝里再添一点布和布之间来回弹的。颜色不从图上来，只有布本来什么颜色。
 用法：real.py            全都照，存 STAGE/裁缝戏台_真布.bin、.json
       real.py 幕右 A C   只照这几样（别的用上回照好的）；加“快”少打一半光线，加“格=0,20,60”只照这几格
+      real.py 身 A C     只重照人台和袖子，布的颜色接着用上回的
       real.py 存         不照，拿上回照好的重新存一遍"""
 import json, math, multiprocessing as mp, os, pickle, sys, time, numpy as np
 from scipy import ndimage as ni
@@ -36,33 +37,34 @@ _G = {}
 def normals(P, side): return unit(np.cross(P[side[:, 1]] - P[side[:, 0]], P[side[:, 3]] - P[side[:, 2]]) + 1e-12)
 def one(i):
     """第 i 格照成什么样：每个点，从看戏的镜头看过去的颜色。骰子每一格用同一套，放起来才不闪。"""
-    g = _G; V = g['P'][i].astype(float); N = normals(V, g['side']) if 'N' not in g else g['N'][i]; F = g['F'][g['solid']]; T = g['tint']; n = len(V); S = l.scene([(V, F)] + ([(g['mate'][0][i].astype(float), g['mate'][1])] if g['mate'] else []))[0]; r = np.random.default_rng(7); E = np.zeros((2, n, 3)); gl = np.zeros((n, 3)); v = unit(p.CAM - V); face = (N * v).sum(1); lift = g['lift']; run = lambda S, O, d, far: S.run(O.astype(np.float32), d.astype(np.float32), dists=np.asarray(far, np.float32), query='OCCLUDED') < 0
+    g = _G; V = g['P'][i].astype(float); N = normals(V, g['side']) if 'N' not in g else g['N'][i]; F = g['F'][g['solid']]; T = g['tint']; n = len(V); S = l.scene([(V, F)] + ([(g['mate'][0][i].astype(float), g['mate'][1])] if g['mate'] else []))[0]; V, N = V[g['just']], N[g['just']]; n = len(V); r = np.random.default_rng(7); E = np.zeros((2, n, 3)); gl = np.zeros((n, 3)); v = unit(p.CAM - V); face = (N * v).sum(1); lift = g['lift']; run = lambda S, O, d, far: S.run(O.astype(np.float32), d.astype(np.float32), dists=np.asarray(far, np.float32), query='OCCLUDED') < 0
     nb = g['side']; w = np.clip((N[nb] * N[:, None]).sum(2), 0, 1) ** 6 * (nb != np.arange(n)[:, None]); w = np.concatenate([np.ones((n, 1)), w], 1); w = (w / w.sum(1, keepdims=True))[..., None]
     def even(a, k=3):          # 光线打得少会有麻点：和朝向差不多的邻居匀一匀，褶子的亮暗不糊
         for _ in range(k): a = a * w[:, 0] + (a[nb] * w[:, 1:]).sum(1)
         for _ in range(g['along']): a = .5 * a + .25 * (a[nb[:, 2]] + a[nb[:, 3]])          # 幕上的褶一道道从上通到下，顺着它匀，缝里才不会一节黑一节白
         return a
-    for at, col, size, reach, calm, cue in g['lamps']:
-        d = at - V; col = col if cue is None else col * cue[i]; rr = np.linalg.norm(d, axis=1); u = d / rr[:, None]; c = (N * u).sum(1); s = np.nonzero((np.abs(c) > .01) & (rr < reach))[0]
+    for (at, col, size, reach, calm, cue), skin in zip(g['lamps'], g['skin']):
+        d = at - V; col = np.where(g['shut'][:, None], skin, 1) * (col if cue is None else col * cue[i]); rr = np.linalg.norm(d, axis=1); u = d / rr[:, None]; c = (N * u).sum(1); s = np.nonzero((np.abs(c) > .01) & (rr < reach))[0]
         if not len(s): continue
         sg = np.sign(c[s]); O = V[s] + N[s] * (sg * lift)[:, None]; see = np.zeros(len(s))
         for _ in range(SOFT): t = at + unit(r.normal(size=(len(s), 3))) * size * .8 - O; m = np.linalg.norm(t, axis=1); t /= m[:, None]; see += np.where(run(S, O, t, m - .05), 1, g['veil']) * (1 if g['still'] is None else run(g['still'], O, t, m - .05))
-        fall = (1 - (rr[s] / reach) ** 4) ** 2 / (rr[s] ** 2 + 2 * size * size + calm) * see / SOFT; e = (np.clip((np.abs(c[s]) + .10) / 1.10, 0, 1) * fall)[:, None] * col; f = sg > 0; E[0, s[f]] += e[f]; E[1, s[~f]] += e[~f]; h = unit(u[s] + v[s]); hit = np.abs((h * N[s]).sum(1)) ** g['gloss'] * (np.sign(face[s]) == sg); gl[s] += (hit * fall)[:, None] * col
+        fall = (1 - (rr[s] / reach) ** 4) ** 2 / (rr[s] ** 2 + 2 * size * size + calm) * see / SOFT; e = (np.clip((np.abs(c[s]) + .10) / 1.10, 0, 1) * fall)[:, None] * col[s]; f = sg > 0; E[0, s[f]] += e[f]; E[1, s[~f]] += e[~f]; h = unit(u[s] + v[s]); hit = np.abs((h * N[s]).sum(1)) ** g['gloss'] * (np.sign(face[s]) == sg); gl[s] += (hit * fall)[:, None] * col[s]
     open_ = np.zeros((2, n)); back = ~g['shut']
     for q, sg, m in ((0, 1.0, np.arange(n)), (1, -1.0, np.nonzero(back)[0])):
         O = V[m] + N[m] * sg * lift
         for _ in range(AROUND): d = unit(unit(r.normal(size=(len(m), 3))) + N[m] * sg * 1.0001); h = S.run(O.astype(np.float32), d.astype(np.float32), output=1); open_[q, m] += np.where(h['primID'] >= 0, g['veil'] + (1 - g['veil']) * np.clip(h['tfar'] / g['near'], 0, 1), 1)
-    open_ = np.stack([even(q[:, None])[:, 0] for q in open_ / AROUND]); Ea = np.stack([around(g['kind'], V, N, g['W']), around(g['kind'], V, -N, g['W'])]) * open_[..., None]; E = np.stack([even(q) for q in E]) + AMBIENT * Ea; near = E.copy()
+    open_ = np.stack([even(q[:, None])[:, 0] for q in open_ / AROUND]); Ea = np.stack([around(g['kind'], V, N, g['W']), around(g['kind'], V, -N, g['W'])]) * open_[..., None]; E = np.stack([even(q) for q in E]) + AMBIENT * np.where(g['shut'][:, None], g['skin'][-1], 1) * Ea; near = E.copy()
     for _ in range(g['round'][0]): near = .4 * near + .15 * near[:, nb].sum(2)
-    E += g['round'][1] * T[None] * (1 - open_[..., None]) * near; k_ = np.where(back, ss(-.15, .15, face), 1)[:, None]; a, b = E[1] * (1 - k_) + E[0] * k_, (E[0] * (1 - k_) + E[1] * k_) * back[:, None]; o = (T * (a + g['through'] * b) + g['sheen'] * even(gl, 1)) / np.pi
+    E += g['round'][1] * T[None] * (1 - open_[..., None]) * near; k_ = np.where(back, ss(-.15, .15, face), 1)[:, None]; a, b = E[1] * (1 - k_) + E[0] * k_, (E[0] * (1 - k_) + E[1] * k_) * back[:, None]; o = (T * (a + g['through'] * b) + g['sheen'] * np.where(g['shut'][:, None], 2.5, 1) * even(gl, 1)) / np.pi
     c = np.abs(face); e = ss(.10, .42, c)[:, None] if g['along'] else ss(.04, .22, c)[:, None]; own, m = o, nb[:, :2] if g['along'] else nb          # 侧对着镜头的那一溜挤得不到一个像素宽，时隐时现的：颜色从两边正着的地方借过来，才不会描出一串点
     for _ in range(10): o = own * e + o[m].mean(1) * (1 - e)
     if g['along']:          # 两层布贴着的地方，后头那层会从前头那层里一点点冒出来：给它前头那层的颜色，冒出来也看不见
         h = S.run((V + v * .004).astype(np.float32), v.astype(np.float32), output=1); m = np.nonzero((h['geomID'] == 0) & (h['tfar'] < .06))[0]; f = F[h['primID'][m]]; own = (f == m[:, None]).any(1); m, f = m[~own], f[~own]; x, y = h['u'][m][:, None], h['v'][m][:, None]; e = (1 - ss(.03, .06, h['tfar'][m]))[:, None]; o[m] = o[m] * (1 - e) + ((1 - x - y) * o[f[:, 0]] + x * o[f[:, 1]] + y * o[f[:, 2]]) * e
     return o.astype(np.float32)
-def shine(kind, P, side, F, tint, solid_, lamps, still, N=None, shut=None, lift=.03, near=1.6, gloss=9.0, sheen=.08, mate=None, along=0, through=.16, round_=(7, .6), veil=0.0):
-    """一格格照。P：(格, 点, 3)；mate：对面那幅幕 (格×点×3, 面)，也挡光。along：顺着褶匀几遍；through：背后的光透过来几成；round_：布和布之间来回弹，传多远、给几成；veil：布薄，挡住的光还漏过来几成。返回 (格, 点, 3) 的颜色。"""
-    _G.clear(); _G.update(mate=mate, along=along, through=through, round=round_, veil=veil, kind=kind, P=P, side=side, F=F, tint=tint, solid=solid_, lamps=lamps, still=still, W=probes(), lift=lift, near=near, gloss=gloss, sheen=sheen, shut=np.zeros(P.shape[1], bool) if shut is None else shut)
+def shine(kind, P, side, F, tint, solid_, lamps, still, N=None, shut=None, lift=.03, near=1.6, gloss=9.0, sheen=.08, mate=None, along=0, through=.16, round_=(7, .6), veil=0.0, skin=1, just=None):
+    """一格格照。P：(格, 点, 3)；mate：对面那幅幕 (格×点×3, 面)，也挡光。along：顺着褶匀几遍；through：背后的光透过来几成；round_：布和布之间来回弹，传多远、给几成；veil：布薄，挡住的光还漏过来几成；skin：每盏灯照人台给几成，最后一个是四周的光；just：只照这几个点（邻居也都得在里头），别的只管挡光。返回 (格, 点, 3) 的颜色。"""
+    shut = np.zeros(P.shape[1], bool) if shut is None else shut; to = np.full(P.shape[1], -1); just = np.arange(len(to)) if just is None else just; to[just] = np.arange(len(just))
+    _G.clear(); _G.update(mate=mate, just=just, skin=np.broadcast_to(np.asarray(skin, float), len(lamps) + 1), along=along, through=through, round=round_, veil=veil, kind=kind, P=P, side=to[side[just]], F=F, tint=tint[just], solid=solid_, lamps=lamps, still=still, W=probes(), lift=lift, near=near, gloss=gloss, sheen=sheen, shut=shut[just])
     if N is not None: _G['N'] = N
     t = time.time()
     with mp.get_context('fork').Pool(4) as pool: o = np.stack(pool.map(one, range(len(P)), 1))
@@ -86,8 +88,8 @@ def drapes(side):
 
 
 # ---------- 裙子 ----------
-DYE = dict(白=((.76, .71, .71), (.72, .67, .69)), 里=((.62, .58, .60), (.42, .39, .44)), 兜=((.78, .73, .71),) * 2, 身=((.70, .64, .62),) * 2, 肩=((.66, .61, .59),) * 2, 黑=((.035, .033, .04),) * 2, 亮=((.74, .73, .76),) * 2,
-           薄=((.60, .565, .58), (.54, .50, .53)), 米=((.64, .58, .54), (.56, .50, .48)), 灰=((.25, .235, .25), (.22, .208, .225)), 暗=((.098, .093, .109),) * 2, 纱=((.046, .043, .055), (.074, .070, .090)), 紫=((.088, .081, .104), (.104, .095, .124)), 藕=((.56, .51, .60),) * 2, 旧=((.47, .435, .435), (.41, .38, .39)))          # 每样料子：上头、下头什么颜色
+DYE = dict(白=((.76, .71, .71), (.72, .67, .69)), 里=((.62, .58, .60), (.42, .39, .44)), 兜=((.78, .73, .71),) * 2, 身=((.63, .575, .56),) * 2, 肩=((.66, .61, .59),) * 2, 黑=((.035, .033, .04),) * 2, 亮=((.74, .73, .76),) * 2,
+           薄=((.60, .565, .58), (.54, .50, .53)), 米=((.64, .58, .54), (.56, .50, .48)), 灰=((.25, .235, .25), (.22, .208, .225)), 暗=((.098, .093, .109),) * 2, 纱=((.046, .043, .055), (.074, .070, .090)), 紫=((.088, .081, .104), (.104, .095, .124)), 藕=((.56, .51, .60),) * 2, 旧=((.47, .435, .435), (.41, .38, .39)), 袖=((.42, .39, .405), (.37, .345, .365)))          # 每样料子：上头、下头什么颜色
 RANK = (('里', '中', '外'), ('片', '瓣', '碎', '纱'), ('兜',))          # 从里到外；没写的（长布条、袖子）自己待着
 def beside(F, n):
     """每个点挑四个邻居，匀光用；不够的拿自己顶。"""
@@ -111,10 +113,10 @@ def dress_(name):
     P = tuck(P, F, away, layer, [str(q) for q in Z['名']]); last = P[0]; e = ss(len(P) - 16, len(P) - 1, np.arange(len(P)))[:, None, None]; P = P * (1 - e) + last * e; N = np.stack([normals(q.astype(float), side) for q in P]); n = len(use); T = np.zeros((n, 3)); down = d.waist - P[0][:, 2]
     for i, q in enumerate(dye): m = layer == i; e = ss(.3, 1.7, down[m])[:, None]; T[m] = A(*DYE[q][0]) * (1 - e) + A(*DYE[q][1]) * e
     T *= (1 + .10 * fbm(np.stack([P[0][:, 0] * 9, P[0][:, 1] * 9, P[0][:, 2] * 1.6], -1), 5, 3))[:, None]; VV, NN, FF, TT = [], [], [F], [T]; sides = [side]
-    for V, f, c in pattern.trim(d):
-        q = np.zeros_like(V); g = np.cross(V[f[:, 1]] - V[f[:, 0]], V[f[:, 2]] - V[f[:, 0]]); [np.add.at(q, f[:, k_], g) for k_ in range(3)]; m = len(V); VV.append(V); NN.append(unit(q + 1e-12)); FF.append(f + n); TT.append(np.broadcast_to(A(*DYE[c][0]), (m, 3))); sides.append(beside(f, m) + n); n += m
-    VV, NN = np.vstack(VV), np.vstack(NN); TT = [np.vstack(TT) * (A(.90, .98, 1.14) if name in FAR else 1)]; m = len(VV); on = np.vstack([Z['布上'][use], np.full((m, 2), -9.0)]); hard = np.stack([gown.spun(VV, q) for q in a]).astype(np.float32); P = np.concatenate([P, hard], 1) + d.O; N = np.concatenate([N, np.stack([gown.spun(NN, q) for q in a])], 1); F = np.vstack(FF); away = np.r_[away, np.ones(m)]; sheer = np.r_[sheer, np.zeros(m)]; j = np.unique(np.round(np.r_[layer * 100 + Z['布上'][use][:, 0], np.full(m, -1.0)], 4), return_inverse=True)[1].ravel(); far = (np.bincount(j, P[0][:, 1]) / np.bincount(j))[j]; s = pickle.load(open(room.WARMED, 'rb')); still = l.scene([(q['V'], q['F']) for q in solid(s)])[0]; kind = '裙' + name
-    q = dict(name=kind, kind=kind, P=P.astype(np.float32), N=N, side=np.vstack(sides), F=F, tint=np.vstack(TT), clips={'起': (0, i1), '转': (i1, i2), '停': (i2, len(P) - 1)}, still=still, away=away, sheer=sheer, far=far, shut=np.arange(n) >= n - m, lift=.010, near=.8, rig=kind, at=d.axis, on=on, instead=[kind], more=dict(hem=.03, fine=.22, late=LATE.get(name, 0)))
+    for V, f, c, much in pattern.trim(d):
+        q = np.zeros_like(V); g = np.cross(V[f[:, 1]] - V[f[:, 0]], V[f[:, 2]] - V[f[:, 0]]); [np.add.at(q, f[:, k_], g) for k_ in range(3)]; m = len(V); VV.append(V); NN.append(unit(q + 1e-12)); FF.append(f + n); TT.append(np.broadcast_to(A(*DYE[c][0]) * much, (m, 3))); sides.append(beside(f, m) + n); n += m
+    VV, NN = np.vstack(VV), np.vstack(NN); TT = [np.vstack(TT) * (A(.90, .98, 1.14) if name in FAR else 1)]; m = len(VV); on = np.vstack([Z['布上'][use], np.full((m, 2), -9.0)]); names = [str(q) for q in Z['名']]; again = np.r_[np.isin(layer, [i for i, q in enumerate(names) if '袖' in q]), np.ones(m, bool)]; hard = np.stack([gown.spun(VV, q) for q in a]).astype(np.float32); P = np.concatenate([P, hard], 1) + d.O; N = np.concatenate([N, np.stack([gown.spun(NN, q) for q in a])], 1); F = np.vstack(FF); away = np.r_[away, np.ones(m)]; sheer = np.r_[sheer, np.zeros(m)]; j = np.unique(np.round(np.r_[layer * 100 + Z['布上'][use][:, 0], np.full(m, -1.0)], 4), return_inverse=True)[1].ravel(); far = (np.bincount(j, P[0][:, 1]) / np.bincount(j))[j]; s = pickle.load(open(room.WARMED, 'rb')); still = l.scene([(q['V'], q['F']) for q in solid(s)])[0]; kind = '裙' + name
+    q = dict(name=kind, kind=kind, P=P.astype(np.float32), N=N, side=np.vstack(sides), F=F, tint=np.vstack(TT), clips={'起': (0, i1), '转': (i1, i2), '停': (i2, len(P) - 1)}, still=still, away=away, sheer=sheer, far=far, shut=np.arange(n) >= n - m, again=again, lift=.010, near=.8, rig=kind, at=d.axis, on=on, instead=[kind], more=dict(hem=.03, fine=.22, late=LATE.get(name, 0)))
     if name in FAR: who = [n_ for n_, (f, _) in pattern.FAR.items() if f == name]; q.update(still=None, instead=who); q['more'].update(fine=.0, many=[small(n_) for n_ in who])
     return q
 def small(n):
@@ -182,17 +184,21 @@ OWN = [(A(.3, .8, 12.6), 38, 1.0, 40.0), (A(-5.5, -2.4, 8.6), 48, .8, 60.0), (A(
 SPOTS = A((0, -1.2, 2.6), (0, 1.2, 2.6), (-2, 1.5, .6), (2, 1.5, .6), (-2.2, -2.2, 1.6), (2.2, -2.2, 1.6), (-2, -1, -2.2), (2, -1, -2.2), (-2.6, -.25, -.9), (2.6, -.25, -.9), (0, -.35, 1.5))          # 照裙子的灯，离腰那一点往右、往里、往上几米：头顶前后、两侧背后（勾边）、左前上右前上、底下左右、裙摆两侧、吊线上那颗星
 HER = dict(A=(12, 8, 20, 32, 1.5, 4.5, 3, 10, 3, 15, 3), B=(12, 8, 16, 32, 1, 5, 5, 12, 4, 20, 3), C=(13, 9, 28, 28, 1.5, 3, 8, 9, 8, 10, 3), D=(12, 8, 30, 22, 3.5, 1.5, 8, 7, 16, 7, 3), E=(12, 8, 18, 22, 1.5, 3, 6, 8, 6, 8, 3), F=(6.5, 5, 9, 11, 1.5, 1.5, 2.5, 2.5, 2.5, 4, 0), G=(8, 6, 13, 12, 2, 2, 3.5, 3.5, 4, 3.5, 0))          # 每条裙子各给多亮。都是一边亮一边暗，和图上一个方向；正面给得少，胸口、弧褶才有明有暗。远处的小裙子隔着雾，不勾边
 REST = .35          # 房间里背后来的那些灯算几成
+SKIN = dict(A=(1.6, .6, .6, .5, .6, 1.5, .1, .08, .5, .25, .45), B=(1.2, .6, .5, .4, 9, .1, .1, .06, .4, .10, .40), C=(1.4, .6, .5, .4, 6.5, .2, .1, .06, .4, .15, .40), D=(1.25, .6, .5, .4, 3.8, .1, .1, .06, .4, .15, .40), E=(1.5, .6, .6, .4, 5, .6, .1, .08, .5, .25, .45), F=(2.2, 1, 1, .8, 4, .7, .3, .3, .7, .4, 1), G=(2.2, 1, 1, .8, 4, .7, .3, .3, .7, .4, 1))          # 同一盏灯照人台给几成：人台没有褶子，灯照得匀就是一团白石膏。只留头顶和图上那一边斜着来的，胸口、衣边才有明有暗。远处的隔着雾，匀一些
 
 
-def lit(q, few=None):
-    """照好一样。few：只照这几格，别的借最近的那一格，调颜色时用。"""
-    P = q['P']; pick = np.arange(len(P)) if few is None else np.array(few); C = shine(q['kind'], P[pick], q['side'], q['F'], q['tint'], (q['away'][q['F']] > 0).any(1), lamps(q['kind'], None if 'cue' not in q else q.pop('cue')[pick]), q.pop('still'), N=q['N'][pick] if 'N' in q else None, shut=q.get('shut'), lift=q['lift'], near=q['near'], mate=(q['mate'][0][pick], q['mate'][1]) if 'mate' in q else None, **(dict(along=4, through=.30, round_=(24, .9), veil=.35) if q['kind'] == '幕' else {})); q.pop('N', 0); q.pop('shut', 0); q['C'] = C if few is None else C[np.abs(np.arange(len(P))[:, None] - pick).argmin(1)]; q['fps'] = curtain.FPS / curtain.EVERY; return q
+def _onto(old, C, again):
+    """上回照好的布，加上这回重照的人台、袖子。布的点数没变，人台可以变。"""
+    o = np.zeros((len(C), len(again), 3), np.float32); n = np.nonzero(~again)[0][-1] + 1; o[:, :n] = old['C'][:, :n]; o[:, again] = C; return o
+def lit(q, few=None, old=None):
+    """照好一样。few：只照这几格，别的借最近的那一格，调颜色时用。old：上回照好的，只重照人台和袖子，布的颜色接着用。"""
+    P = q['P']; n = q['name'][1:]; again = q.pop('again', None); bulbs = lamps(q['kind'], None if 'cue' not in q else q.pop('cue')[slice(None) if few is None else np.array(few)]); pick = np.arange(len(P)) if few is None else np.array(few); C = shine(q['kind'], P[pick], q['side'], q['F'], q['tint'], (q['away'][q['F']] > 0).any(1), bulbs, q.pop('still'), N=q['N'][pick] if 'N' in q else None, shut=q.get('shut'), lift=q['lift'], near=q['near'], mate=(q['mate'][0][pick], q['mate'][1]) if 'mate' in q else None, just=None if old is None else np.nonzero(again)[0], **(dict(along=4, through=.30, round_=(24, .9), veil=.35) if q['kind'] == '幕' else dict(skin=np.r_[SKIN.get(n, SKIN['C']), np.full(len(bulbs) - len(SPOTS), .30), .55]))); q.pop('N', 0); q.pop('shut', 0); C = C if few is None else C[np.abs(np.arange(len(P))[:, None] - pick).argmin(1)]; q['C'] = C if old is None else _onto(old, C, again); q['fps'] = curtain.FPS / curtain.EVERY; return q
 
 
 if __name__ == '__main__':
-    probes(); keep = lambda n: f'{cloth.HOME}/照好_{n}.pkl'; few = next(([int(i) for i in q[2:].split(',')] for q in sys.argv if q.startswith('格=')), None); every = ('幕右', '幕左', *BIG, *FAR); want = [n for n in every if n in sys.argv] or (() if '存' in sys.argv else every)
+    probes(); keep = lambda n: f'{cloth.HOME}/照好_{n}.pkl'; few = next(([int(i) for i in q[2:].split(',')] for q in sys.argv if q.startswith('格=')), None); every = ('幕右', '幕左', *BIG, *FAR); want = [n for n in every if n in sys.argv] or (() if '存' in sys.argv else (*BIG, *FAR) if '身' in sys.argv else every)
     for n in want:
-        q = lit(drapes(n[1]) if n[0] == '幕' else dress_(n), few)
+        q = lit(drapes(n[1]) if n[0] == '幕' else dress_(n), few, pickle.load(open(keep(n), 'rb')) if '身' in sys.argv else None)
         if n[0] == '幕' and few is None: q['under'] = underfoot(q)
         q.pop('mate', 0); pickle.dump(q, open(keep(n), 'wb'), 4)
     store([pickle.load(open(keep(n), 'rb')) for n in every if os.path.exists(keep(n))])

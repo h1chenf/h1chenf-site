@@ -38,7 +38,7 @@ def torn(s, t, wide, pieces, seed, rough=.03):
 
 class Doll:
     """一个人台。身子每一行多宽从图上量（dress.SPEC；远处的小裙子借裙C 的身子），布都从它身上裁。返回的点一律相对轴心。"""
-    def __init__(s, name): q = s.Q = dress.SPEC.get(name, dress.SPEC['C']); t = q['trunk'][0]; s.name, s.far, s.M = name, q['far'], q['far'] / p.F; s.axis = p.at((t[1] + t[2]) / 2, t[0], s.far); s.waist = float(s.Z(q['waist'])); s.O = A(s.axis[0], s.axis[1], 0); s.g = np.random.default_rng(ord(name)).uniform(0, 6.28, 6)          # M：图上一个像素几米
+    def __init__(s, name): q = s.Q = dress.SPEC.get(name, dress.SPEC['C']); t = q['trunk'][0]; s.name, s.far, s.M = name, q['far'], q['far'] / p.F; s.axis = p.at((t[1] + t[2]) / 2, t[0], s.far); s.waist = float(s.Z(q['waist'])); s.O = A(s.axis[0], s.axis[1], 0); s.g = np.random.default_rng(ord(name)).uniform(0, 6.28, 6); s.lines = []          # M：图上一个像素几米
     def Z(s, v): return p.TALL + (p.HORIZON - np.asarray(v, float)) * s.M          # 图上第几行 → 离地几米
     def X(s, u): return (np.asarray(u, float) - p.W / 2) * s.M - s.axis[0]          # 图上第几列 → 离轴心几米
     @functools.cached_property
@@ -54,18 +54,25 @@ class Doll:
     @functools.cached_property
     def bust(s):
         """人台的上身，画出来的那一层：比 trunk 细，胸是鼓的，衣裳上的褶、缝鼓起一道。返回 (点, 面)。"""
-        B, M = s.trunk, s.M; z = np.r_[np.linspace(s.waist - .30, s.waist, 8)[:-1], np.linspace(s.waist, B[-1, 0], 66)]; phi = np.linspace(-math.pi, math.pi, 89)[:-1]; q = Pchip(B[:, 0], B[:, 1:])(z); V = np.stack([q[:, :1] + q[:, 2:3] * np.sin(phi), q[:, 1:2] - q[:, 3:] * np.cos(phi), np.broadcast_to(z[:, None], (len(z), len(phi)))], -1); near = V[..., 1] < q[:, 1:2]
+        B, M = s.trunk, s.M; n, m = (40, 48) if s.name in 'FG' else (84, 112); z = np.r_[np.linspace(s.waist - .30, s.waist, 8)[:-1], np.linspace(s.waist, B[-1, 0], n)]; phi = np.linspace(-math.pi, math.pi, m + 1)[:-1]; q = Pchip(B[:, 0], B[:, 1:])(z); V = np.stack([q[:, :1] + q[:, 2:3] * np.sin(phi), q[:, 1:2] - q[:, 3:] * np.cos(phi), np.broadcast_to(z[:, None], (len(z), len(phi)))], -1); near = V[..., 1] < q[:, 1:2]
         for u, v, r, h in s.Q['bust']: d = np.hypot((V[..., 0] - s.X(u)) * 1.12, (V[..., 2] - s.Z(v)) * np.where(V[..., 2] > s.Z(v), .72, 1.55)) / (r * M); V[..., 1] -= np.where(near, 1.25 * h * np.exp(-d ** 2.4), 0)          # 上头缓，底下收得陡
-        for P, w, h in s.Q.get('ridge', ()):          # 鼓起来的一道道：衣裳搭过来的边、抽出来的褶。照着图上的折线，w 宽几个像素，h 高几米
-            P = A(*P); a, b = np.stack([s.X(P[:, 0]), s.Z(P[:, 1])], 1), None; X = V[..., [0, 2]]; d = np.full(X.shape[:2], 9.0)
-            for a0, a1 in zip(a, a[1:]): e = a1 - a0; t = np.clip(((X - a0) @ e) / (e @ e), 0, 1); d = np.minimum(d, np.linalg.norm(X - a0 - t[..., None] * e, axis=2))
-            V[..., 1] -= np.where(near, h * np.exp(-(d / (w * M)) ** 2), 0)
+        for P, w, h in s.Q.get('ridge', ()): V[..., 1] -= np.where(near, h * np.exp(-(s.to(V, P) / (w * M)) ** 2), 0)          # 鼓起来的一道道：衣裳搭过来的边、抽出来的褶。照着图上的折线，w 宽几个像素，h 高几米，负的是凹下去
         n, m = V.shape[:2]; r, c = np.mgrid[:n - 1, :m]; k = (c + 1) % m; a, b, d, e = (x.ravel() for x in (r * m + c, r * m + k, (r + 1) * m + c, (r + 1) * m + k)); F = np.vstack([np.c_[a, b, d], np.c_[b, e, d]]); top = V[-1].mean(0) + [0, 0, .012]; V = np.vstack([V.reshape(-1, 3), V[-1] * [1, 1, 0] + (top * [1, 1, 0] - V[-1] * [1, 1, 0]) * .25 + [0, 0, z[-1] + .010], top[None]]); i = np.arange(m); j = (i + 1) % m; o = (n - 1) * m; F = np.vstack([F, np.c_[o + i, o + j, o + m + i], np.c_[o + j, o + m + j, o + m + i], np.c_[o + m + i, o + m + j, np.full(m, n * m + m)]]); return V, F
+    def to(s, V, P):
+        """从正面看，每个点离图上那根折线多远，米。"""
+        P = A(*P); a = np.stack([s.X(P[:, 0]), s.Z(P[:, 1])], 1); X = V[..., [0, 2]]; d = np.full(X.shape[:-1], 9.0)
+        for a0, a1 in zip(a, a[1:]): e = a1 - a0; t = np.clip(((X - a0) @ e) / (e @ e), 0, 1); d = np.minimum(d, np.linalg.norm(X - a0 - t[..., None] * e, axis=-1))
+        return d
+    def worn(s):
+        """人台上身每个点的颜色乘几成：领口往下是衣裳，比脖子灰一点；衣边、缝跟前压暗一道；料子深一块浅一块。"""
+        V = s.bust[0]; near = V[:, 1] < np.interp(V[:, 2], s.trunk[:, 0], s.trunk[:, 2]); P = A(*s.Q.get('collar', [(0, 0), (1, 0)])); below = ss(.3, -.5, (V[:, 2] - np.interp(V[:, 0], s.X(P[:, 0]), s.Z(P[:, 1]))) / s.M) if 'collar' in s.Q else 0 * V[:, 0]; o = 1 - .20 * below
+        for P, back in s.lines: o *= 1 - np.where(near ^ back, .40 * np.exp(-(s.to(V, P) / (1.15 * s.M)) ** 2), 0)
+        return (o * (1 + .10 * fbm(V * [11, 11, 5], 31, 3) + .06 * fbm(V * 34, 32, 2)))[:, None] * (1 - below[:, None] * [.03, .0, -.02])
     @functools.cached_property
     def skin(s): return light.scene([s.bust])[0]
     def on(s, P, back=False, off=.007):
         """图上的折线贴到身上去：从镜头照着图上那一点打过去，碰到身子哪儿就贴在哪儿；back：贴背后。"""
-        P = A(*P); t = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]; q = np.linspace(0, t[-1], 30); u, v = np.interp(q, t, P[:, 0]), np.interp(q, t, P[:, 1]); z = s.Z(v); B = s.trunk; cx, a = np.interp(z, B[:, 0], B[:, 1]), np.interp(z, B[:, 0], B[:, 3]); x = cx + np.clip(s.X(u) - cx, -.93 * a, .93 * a)
+        s.lines.append((P, back)); P = A(*P); t = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]; q = np.linspace(0, t[-1], 30); u, v = np.interp(q, t, P[:, 0]), np.interp(q, t, P[:, 1]); z = s.Z(v); B = s.trunk; cx, a = np.interp(z, B[:, 0], B[:, 1]), np.interp(z, B[:, 0], B[:, 3]); x = cx + np.clip(s.X(u) - cx, -.93 * a, .93 * a)
         if back: O, D = np.stack([x, 0 * x + 2, z], 1), np.broadcast_to(A(0, -1, 0), (30, 3))
         else: E = np.stack([x, 0 * x, z], 1); O = np.broadcast_to(p.CAM - s.O, (30, 3)); D = unit(E - O)
         h = s.skin.run(O.astype(np.float32), D.astype(np.float32), output=1); d = np.where(h['primID'] >= 0, h['tfar'], np.median(h['tfar'][h['primID'] >= 0])) - off; return O + D * g1(d, .8)[:, None]
