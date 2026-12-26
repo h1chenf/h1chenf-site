@@ -72,7 +72,8 @@ func _go_on(c: Dictionary, s: Array, dt: float) -> void:
 		stage.play(c, s[0], maxf(s[1] - c["late"], 0.0))
 		return
 	if not s[2]:
-		if want["裙转"] < 0.5:
+		s[1] = s[1] + dt if want["裙转"] > 0.5 else 0.0            # 停着的时候拿它数还差几秒轮到自己
+		if s[1] <= c["late"]:
 			return
 		s[0] = "起"
 		s[1] = 0.0

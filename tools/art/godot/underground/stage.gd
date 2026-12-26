@@ -114,18 +114,19 @@ func _cloths(dir: String, room: String) -> void:
 		a[Mesh.ARRAY_VERTEX] = v
 		a[Mesh.ARRAY_TEX_UV] = _vec2(get_.call(c["uv"]))
 		a[Mesh.ARRAY_TEX_UV2] = _vec2(get_.call(c["on"]))
-		a[Mesh.ARRAY_INDEX] = (get_.call(c["idx"]) as PackedByteArray).to_int32_array()
 		var mesh := ArrayMesh.new()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		for part: String in ["idx", "edge"]:            # 实的一片；撕口的软边和纱另画一遍，只画跟前那些三角
+			a[Mesh.ARRAY_INDEX] = (get_.call(c[part]) as PackedByteArray).to_int32_array()
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 		var mid := Vector3(c["mid"][0], c["mid"][1], c["mid"][2]) if c["rig"] == "" else Vector3.ZERO
 		var lo := Vector3(c["box"][0][0], c["box"][0][1], c["box"][0][2])
 		mesh.custom_aabb = AABB(mid + lo, Vector3(c["box"][1][0], c["box"][1][1], c["box"][1][2]) - lo).grow(0.3)
 		var high := int(c["rows"]) * int(c["keys"])
 		var pose_ := ImageTexture.create_from_image(Image.create_from_data(int(c["wide"]), high, false, Image.FORMAT_RGBAH, get_.call(c["pose"])))
 		var light := ImageTexture.create_from_image(Image.create_from_data(int(c["wide"]), high, false, Image.FORMAT_RGBA8, get_.call(c["light"])))
-		for side: float in ([1.0, -1.0] if c.get("both", false) else [1.0]):            # 幕两边一样，左边照镜子
-			var name_: String = "真布_%s%s" % [c["name"], "" if side > 0.0 else "_镜"]
-			var both := []            # 实的一片，撕口的软边另画一遍
+		for who: Dictionary in c.get("many", [{"rig": c["rig"]}]):            # 远处的小裙子一种裁法好几条用，大小、左右、快慢各不一样
+			var name_: String = "真布_" + (c["name"] if who["rig"] in ["", c["rig"]] else who["rig"])
+			var both := []
 			for shader: String in ["real", "real_edge"]:
 				var m := ShaderMaterial.new()
 				m.shader = load("res://shader/%s.gdshader" % shader)
@@ -138,25 +139,28 @@ func _cloths(dir: String, room: String) -> void:
 				m.set_shader_parameter("crease", crease)
 				mats[name_ + ("" if both.is_empty() else "_边")] = m
 				both.append(m)
-			both[0].next_pass = both[1]
 			var n := MeshInstance3D.new()
 			n.name = name_
 			n.mesh = mesh
-			n.material_override = both[0]
-			n.scale.x = side
+			for i in 2:
+				n.set_surface_override_material(i, both[i])
 			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			(rigs[c["rig"]] if c["rig"] != "" else self).add_child(n)
+			(rigs[who["rig"]] if who["rig"] != "" else self).add_child(n)
+			if who.has("size"):
+				n.scale = Vector3(who["size"][0], who["size"][1], who["size"][2])
 			var d := c.duplicate()
+			d["rig"] = who["rig"]
+			d["fps"] = float(c["fps"]) * float(who.get("pace", 1.0))
 			d["mats"] = both
 			if c.has("under"):
-				d["mats"].append(_under(c["under"], get_.call(c["under"]), side))
-			d["late"] = 0.0 if side > 0.0 else 0.16            # 左边晚一点点，两边才不像一个模子
+				d["mats"].append(_under(c["under"], get_.call(c["under"])))
+			d["late"] = who.get("late", c.get("late", 0.0))            # 各有先后，才不像一个模子
 			cloths.append(d)
 			play(d, c["clips"].keys()[0], 0.0)
 
 
 ## 幕落在台面上的影子：贴着台面的一片，只压暗。to：存在哪、图多宽多高、从哪儿起、几列几行、一格几米
-func _under(to: Array, raw: PackedByteArray, side: float) -> ShaderMaterial:
+func _under(to: Array, raw: PackedByteArray) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shader/under.gdshader")
 	m.set_shader_parameter("shade", ImageTexture.create_from_image(Image.create_from_data(int(to[2]), int(to[3]), false, Image.FORMAT_L8, raw)))
@@ -166,7 +170,7 @@ func _under(to: Array, raw: PackedByteArray, side: float) -> ShaderMaterial:
 	var q := ArrayMesh.new()
 	var a := []
 	a.resize(Mesh.ARRAY_MAX)
-	var x := [float(to[4]) * side, (float(to[4]) + size.x) * side]
+	var x := [float(to[4]), float(to[4]) + size.x]
 	var z := [-float(to[5]), -float(to[5]) - size.y]            # 纵深往里是负的
 	a[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(x[0], 0.008, z[0]), Vector3(x[1], 0.008, z[0]), Vector3(x[0], 0.008, z[1]), Vector3(x[1], 0.008, z[1])])
 	a[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(0, 1), Vector2(1, 1)])

@@ -1,4 +1,4 @@
-// 真布怎么摆、什么颜色，幕和裙子共用。real.gdshader 画实的那一片，real_edge.gdshader 画撕口上半个像素的软边。
+// 真布怎么摆、什么颜色，幕和裙子共用。real.gdshader 画实的那一片，real_edge.gdshader 画撕口上半个像素的软边和透得过去的纱。
 // 软边要等所有实的画完了再盖上去。和实的一起画，它会先占住深度，后头那层布画不上来，撕口就描出一圈断断续续的黑线。
 #include "common.gdshaderinc"
 #include "playing.gdshaderinc"
@@ -28,9 +28,9 @@ float away_(vec2 uv) {
 	return own.a > 0.0 && fwidth(uv.x) > 0.03 ? own.a : uv.x;
 }
 
-// 这个像素盖住几成
-float cover(float away) {
-	return clamp(away / max(fwidth(away), 1e-5) + 0.5, 0.0, 1.0);
+// 这个像素盖住几成；薄的布（纱）本来就透过去几成（sheer），叠几层自己就厚了
+float cover(float away, float sheer) {
+	return clamp(away / max(fwidth(away), 1e-5) + 0.5, 0.0, 1.0) * (1.0 - sheer);
 }
 
 vec3 look(float away, vec2 on, vec3 eye, bool srgb, vec2 at) {
