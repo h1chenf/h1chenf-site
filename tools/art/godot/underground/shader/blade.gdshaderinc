@@ -12,6 +12,24 @@ uniform vec3 blade_a_to = vec3(0.0, 1.0, 0.0); // 往光那边看
 uniform vec3 blade_b_to = vec3(0.0, 1.0, 0.0);
 uniform vec3 blade_a_col = vec3(0.0); // 正对着光、底色 1 的东西有多亮；0 是没有这束光
 uniform vec3 blade_b_col = vec3(0.0);
+// 人也挡光：stage.gd 每帧从光那边给人拍一张小剪影，落在人后头的东西查一下在不在剪影里。人自己身上不查
+uniform sampler2D blade_a_man : filter_linear, repeat_disable, hint_default_transparent;
+uniform sampler2D blade_b_man : filter_linear, repeat_disable, hint_default_transparent;
+uniform vec4 blade_a_man_x = vec4(0.0); // 场地里的一点 → 剪影上的横、竖（0 到 1），离人多远（米，顺着光往后）
+uniform vec4 blade_a_man_y = vec4(0.0);
+uniform vec4 blade_a_man_z = vec4(0.0);
+uniform vec4 blade_b_man_x = vec4(0.0);
+uniform vec4 blade_b_man_y = vec4(0.0);
+uniform vec4 blade_b_man_z = vec4(0.0);
+
+float past_man(sampler2D t, vec4 x, vec4 y, vec4 z, vec3 p) {
+	vec4 w = vec4(p, 1.0);
+	vec2 q = vec2(dot(x, w), dot(y, w));
+	if (dot(z, w) < 0.0 || min(q.x, q.y) < 0.0 || max(q.x, q.y) > 1.0 || x == vec4(0.0)) {
+		return 1.0;
+	}
+	return 1.0 - textureLod(t, q, 0.0).a;
+}
 
 float blade_hit(sampler2D t, vec4 x, vec4 y, vec4 z, vec3 p, float slack) {
 	vec4 w = vec4(p, 1.0);
@@ -35,11 +53,11 @@ float blade_hit(sampler2D t, vec4 x, vec4 y, vec4 z, vec3 p, float slack) {
 
 // 照到几成。slack：往光那边让出几米，纸、布自己挡不住自己
 float in_a(vec3 p, float slack) {
-	return blade_a_col.g > 0.0 ? blade_hit(blade_a, blade_a_x, blade_a_y, blade_a_z, p, slack) : 0.0;
+	return blade_a_col.g > 0.0 ? blade_hit(blade_a, blade_a_x, blade_a_y, blade_a_z, p, slack) * past_man(blade_a_man, blade_a_man_x, blade_a_man_y, blade_a_man_z, p) : 0.0;
 }
 
 float in_b(vec3 p, float slack) {
-	return blade_b_col.g > 0.0 ? blade_hit(blade_b, blade_b_x, blade_b_y, blade_b_z, p, slack) : 0.0;
+	return blade_b_col.g > 0.0 ? blade_hit(blade_b, blade_b_x, blade_b_y, blade_b_z, p, slack) * past_man(blade_b_man, blade_b_man_x, blade_b_man_y, blade_b_man_z, p) : 0.0;
 }
 
 // 湿的东西被光刀照到：底子吃进去的一份，加上水膜上映出来的一份。m 是带细纹的朝向，n 是大面的

@@ -16,6 +16,10 @@ def chisel():
     """湿黑石，一铺 3 米：一面面斜着劈开又被水磨过的面，大的当中套小的，面和面之间是折过去的，没有裂纹、没有台阶。亮不亮全看哪个面朝着光。"""
     some = ss(-.7, .9, wave(411, 2.4, 2, 24)); h = .150 * facets(401, 5, (1, 1.2)) + .040 * facets(403, 12, (1, 1.2)) * (.4 + .6 * some) + .0100 * facets(405, 30) * some + .012 * wave(407, 2.8, 2, 40)
     h = blur(h, 2.2); pit = wave(408, 1.7, 30, 300); h = h + .0007 * pit; tone = .52 + .09 * wave(441, 2.6, 2, 30) + .05 * np.clip(bulge(h, 40), -2, 2); dry = .22 + .14 * wave(451, 2.6, 2, 30) + .03 * pit; return pack(h, 3.0, tone, dry, 1.0)
+def slab():
+    """人凿过、踩过的石板，一铺 3 米：面是平的，只有很缓的起伏和一片片錾子印，再加几个小坑。湿了是一整块光，不碎。"""
+    a = wave(421, 2.6, 2, 14); b = wave(422, 2.0, 12, 80); c = wave(423, 1.2, 60, 420); cut = wave(424, 1.3, 30, 200, (9, 1)); some = ss(.1, 1.3, wave(425, 2.4, 2, 16)); pit = ss(1.6, 2.6, wave(426, 1.6, 40, 200))
+    h = .0085 * a + .0016 * b + .00022 * c + .0011 * cut * some - .0016 * pit; return pack(h, 3.0, .52 + .075 * a + .035 * b + .020 * c + .030 * cut * some - .16 * pit, .30 + .16 * wave(427, 2.8, 2, 14) + .04 * b + .10 * pit, 1.0)
 def pearl():
     """蜡壳的皮，横着是顺着拱的方向，一铺长 1.6 米、宽 .75 米：细细的丝，一缕亮一缕暗；几乎是平的，花纹在料子里头，不在面上。B 是丝，A 是薄厚（透出来的光被它打花）。"""
     a = wave(501, 1.9, 3, 60, (4.5, 1)); b = wave(502, 1.5, 12, 200, (7, 1)); c = wave(503, 1.1, 60, 500, (9, 1)); q = wave(504, 2.6, 1, 9, (1.3, 1)); bend = 26 * wave(505, 3.0, 1, 5); u, v = np.meshgrid(np.arange(N, dtype=float), np.arange(N, dtype=float)); f = lambda x: pick(x, u, v + bend); a, b, c = f(a), f(b), f(c); some = ss(-1.0, 1.0, wave(506, 2.4, 1, 10))          # 有的地方丝密，有的地方几乎是光的
@@ -38,6 +42,6 @@ def wicker():
 
 if __name__ == '__main__':
     out = sys.argv[1]; os.makedirs(out, exist_ok=True); t = time.time()
-    for n, f in dict(湿石=chisel, 珠=pearl, 布=cloth, 木=wood, 泥=daub, 编=wicker).items():
+    for n, f in dict(湿石=chisel, 石板=slab, 珠=pearl, 布=cloth, 木=wood, 泥=daub, 编=wicker).items():
         if len(sys.argv) > 2 and n not in sys.argv[2].split(','): continue
         a = (f() * 255 + .5).astype(np.uint8); Image.fromarray(a).save(f'{out}/纹_{n}.png'); print(n, a.shape, round(time.time() - t, 1), 's', a.reshape(-1, 4).mean(0).round(), a.reshape(-1, 4).std(0).round())

@@ -252,6 +252,7 @@ func _hero() -> void:
 		hero = Man.new("res://stage", 1 | Stage.HERO_LAYER)
 		hero.room(stage.info["man"])
 		stage.with_man(hero)
+		stage.cast_ready()
 		hero.visible = not _has("--nohero")
 		add_child(hero)
 		_shade()
@@ -346,7 +347,12 @@ func _follow(dir: float) -> void:
 	_stand(at, to, up, l, off)
 	stage.part(at, to, (_on(foot, went) - at).dot(to), k)
 	if way.has("mirror"):            # 走到第几米以后看不见磨光的地面了
-		stage.mirror_fade(1.0 - smoothstep(way["mirror"][0], way["mirror"][1], went))
+		var m := 1.0 - smoothstep(way["mirror"][0], way["mirror"][1], went)
+		if way.has("mirror_up"):            # 有两层路：上了台阶，换成照上头那层。[从第几米, 到第几米, 上头多高, 底下多高]
+			var up_: Array = way["mirror_up"]
+			stage.mirror_level(up_[2] if went > up_[0] else up_[3])
+			m = maxf(m, smoothstep(up_[0], up_[1], went))
+		stage.mirror_fade(m)
 	if way.has("cut"):            # 崖挡在人前头就剖开
 		var x := clampf(went / float(way["step"]), 0.0, eye.size() - 1.001)
 		var c: float = lerpf(way["cut"][int(x)], way["cut"][int(x) + 1], x - int(x)) * k
@@ -403,6 +409,7 @@ func _walk() -> void:
 		hero.pose(clip, (went - behind) / float(Man.STRIDE[clip]))
 	hero.light(went)
 	_under()
+	stage.cast_from(hero)
 
 
 ## 踩在水里：最近六步，一步一圈

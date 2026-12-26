@@ -420,6 +420,13 @@ func mirror_fade(k: float) -> void:
 	set_all("mirror_on", k)
 
 
+## 有两层路的房间：倒影一回只照一层。上了台阶就换成照上头那层
+func mirror_level(y: float) -> void:
+	if absf(float(info.get("water", 0.0)) - y) > 0.001:
+		info["water"] = y
+		set_all("water", y)
+
+
 ## 倒影镜头跟着主镜头翻到水底下。每帧叫一次；lens 是焦距 ÷ 画面宽
 func reflect_from(cam: Camera3D, lens: float, aspect: float) -> void:
 	if _below == null:
@@ -444,3 +451,59 @@ func reflect_from(cam: Camera3D, lens: float, aspect: float) -> void:
 			mats[name].set_shader_parameter("mirror_view", flip)
 	else:
 		lake.set_shader_parameter("mirror_view", flip)
+
+
+# ---------------- 光刀里人的影子 ----------------
+# 光刀的图是离线烤的，里头没有人。所以每帧从光那边给人拍一张小剪影，墙、地、雨、光柱都拿它查一下，人走进光里影子就切在后头。
+
+const CAST := 2.9            ## 剪影盖住几米见方
+var _casts: Array = []            ## 一束光一份：哪一束、画布、镜头
+
+
+func cast_ready() -> void:
+	for k: String in ["a", "b"]:
+		if not info.get("all", {}).has("blade_%s" % k):
+			continue
+		var v := SubViewport.new()
+		v.name = "人影_%s" % k
+		v.size = Vector2i(448, 448)
+		v.transparent_bg = true
+		v.msaa_3d = Viewport.MSAA_4X
+		add_child(v)
+		var c := Camera3D.new()
+		c.projection = Camera3D.PROJECTION_ORTHOGONAL
+		c.size = CAST
+		c.near = 0.1
+		c.far = 12.0
+		c.cull_mask = HERO_LAYER
+		v.add_child(c)
+		_casts.append([k, v, c])
+		for name: String in mats:            # 人自己身上不查，不然自己挡自己
+			if not name.begins_with("人"):
+				mats[name].set_shader_parameter("blade_%s_man" % k, v.get_texture())
+
+
+## 每帧叫一次。人不在这束光的地界里就不拍
+func cast_from(hero: Node3D) -> void:
+	for q: Array in _casts:
+		var k: String = q[0]
+		var a: Dictionary = info["all"]
+		var feet := hero.global_position
+		var mid := feet + Vector3(0, 0.95, 0)
+		var into := func(row: Array) -> float: return row[0] * mid.x + row[1] * mid.y + row[2] * mid.z + row[3]
+		var x_: float = into.call(a["blade_%s_x" % k])
+		var y_: float = into.call(a["blade_%s_y" % k])
+		var on: bool = hero.is_visible_in_tree() and minf(x_, y_) > -0.1 and maxf(x_, y_) < 1.1
+		(q[1] as SubViewport).render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+		var rows := [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]
+		if on:
+			var to := Vector3(a["blade_%s_to" % k][0], a["blade_%s_to" % k][1], a["blade_%s_to" % k][2])
+			var c: Camera3D = q[2]
+			c.look_at_from_position(mid + to * 6.0, mid)
+			var r := c.global_basis.x / CAST
+			var u := -c.global_basis.y / CAST
+			rows = [Vector4(r.x, r.y, r.z, 0.5 - r.dot(mid)), Vector4(u.x, u.y, u.z, 0.5 - u.dot(mid)), Vector4(-to.x, -to.y, -to.z, to.dot(feet) - 0.02)]
+		for name: String in mats:
+			if not name.begins_with("人"):
+				for i in 3:
+					mats[name].set_shader_parameter("blade_%s_man_%s" % [k, "xyz"[i]], rows[i])

@@ -15,6 +15,7 @@ uniform float bump_wide = 0.35;
 uniform float gain = 1.0;
 uniform float film = 1.0;
 uniform float lamp_film = 1.0;
+uniform float ground = 0.0; // 这一层路面多高
 uniform float level = -0.004; // 积水面多高（对着石板的平均高低）
 uniform float uneven = 0.030; // 路面大块起伏几米
 uniform float mirror_gain = 1.0;
@@ -86,7 +87,7 @@ void fragment() {
 	vec3 m = normalize(n + s - n * dot(s, n));
 
 	// 哪儿积着水
-	float low = world.y + (a.x - 0.5) * 0.020 + (texture(puff, world.xz / vec2(11.0, 6.0) + 0.13).r - 0.5) * uneven;
+	float low = world.y - ground + (a.x - 0.5) * 0.020 + (texture(puff, world.xz / vec2(11.0, 6.0) + 0.13).r - 0.5) * uneven;
 	float pud = smoothstep(0.0035, -0.0035, low - level) * smoothstep(0.7, 0.95, n.y);
 	vec3 rip = rain > 0.0 ? rings(world.xz, t) * smoothstep(22.0, 9.0, far) : vec3(0.0);
 	for (int i = 0; i < 6; i++) {
@@ -116,17 +117,17 @@ void fragment() {
 
 	// 映出来的
 	vec3 seen = mist_seen * 0.35;
-	if (mirror_on > 0.0) {
+	if (mirror_on > 0.0 && abs(water - ground) < 0.05) { // 倒影一回只照一层路，照的是哪层看 water
 		vec4 q = mirror_view * vec4(world.x, water, world.z, 1.0);
 		vec2 uv = q.xy / q.w * 0.5 + 0.5 + (m.xz - n.xz * (1.0 - pud)) * vec2(0.16, 0.34) * (1.0 - 0.4 * pud);
 		float jit = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
 		vec3 sum = vec3(0.0);
-		for (int i = 0; i < 6; i++) {
-			float o = (float(i) + jit) / 6.0 - 0.5;
-			vec2 w = clamp(uv + vec2(0.020 * sin(o * 19.0), 0.26 * o) * rough, vec2(0.003), vec2(0.997));
+		for (int i = 0; i < 8; i++) {
+			float o = (float(i) + jit) / 8.0 - 0.5;
+			vec2 w = clamp(uv + vec2(0.020 * sin(o * 19.0), 0.20 * o) * rough, vec2(0.003), vec2(0.997));
 			sum += min(to_linear(texture(mirror, vec2(w.x, 1.0 - w.y)).rgb), vec3(1.0));
 		}
-		seen = mix(seen, sum / 6.0 * mirror_gain, mirror_on * smoothstep(0.55, 0.9, n.y));
+		seen = mix(seen, sum / 8.0 * mirror_gain, mirror_on * smoothstep(0.55, 0.9, n.y));
 	}
 	c += seen * tint * f * film * mix(1.0, open, 0.8) * (1.0 - 0.35 * dry);
 	float g = mix(140.0, 8.0, sqrt(rough));

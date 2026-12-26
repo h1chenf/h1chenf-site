@@ -70,7 +70,9 @@ def roof(w, front, back, rise, seed=1, flick=.75, rib=.29, course=.40, level=2, 
             low = .050 + .095 * np.clip(1 - off / .42, 0, 1) + .035 * up_; rows.append(np.stack([X, y + N[1] * q - .0 * s, z + N[2] * q + up_ * .078 - low - up_ * .078], -1)); shade.append(np.full(len(X), .95)); rows.append(np.stack([X, y - s * .05, z - low * .6], -1)); shade.append(np.full(len(X), .5))
         else: rows.append(np.stack([X, y, z - .12], -1)); shade.append(np.full(len(X), .7))
         tiles.append(face(np.stack(rows), n_(s), np.stack(shade)))
-        Y = [surf(X[::4] if level else X, t, s) for t in (1.0, .72, .42, .05)]; X_ = X[::4] if level else X; out['檐底'] = face(np.stack([np.stack([X_, y, z - (.075 if i == 0 else .10)], -1) for i, (y, z) in enumerate(Y)]), (0, -.3, -1), .8)
+        Y = [surf(X[::4] if level else X, t, s) for t in (1.0, .72, .42, .05)]; X_ = X[::4] if level else X; under = [face(np.stack([np.stack([X_, y, z - (.075 if i == 0 else .10)], -1) for i, (y, z) in enumerate(Y)]), (0, -.3, -1), .8)]
+        if not single: X_ = np.linspace(-W, W, 13); under.append(face(np.stack([np.stack([X_, *(np.array(surf(X_, t, 1)) - [[0], [.10]])], -1) for t in (.02, .35, .7, 1)]), (0, -.5, -1), .8))          # 后坡的底：从前头、从山墙边上看得见
+        out['檐底'] = join(under)
         if level:
             L = []
             for x in np.arange(-W + .16, W - .1, .30 if level == 2 else .55): y, z = surf(np.full(3, x), np.array([.40, .72, .985]), s); L.append(loft(np.c_[np.full(3, x), y, z - .155], slab(.075, .115), (0, 0, 1), 1.0, .9 + .2 * g.random()))

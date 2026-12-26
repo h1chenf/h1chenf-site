@@ -23,7 +23,9 @@ LANE = np.array([(16.3, 3.4), (16.9, 7.0), (18.3, 11.5), (20.0, 16.0), (21.4, 20
 LANE_RISE, LANE_RUN = .185, .43
 BIG = (21.9, 40.6, -.7, 8.8)          # 大吊脚楼：左右、前沿（挑到路上头）、后沿
 BIG_UNDER = 3.15          # 楼板底离上街多高
-TOWER = (88.0, 330.0)          # 针塔
+TOWER = (6.0, 330.0)          # 针塔：在豁口正当中，比所有山都高
+BRIDGE = (16.6, 33.0, 22.2, 7.4)          # 风雨廊桥：左头、右头、多靠里、桥面多高。横在石阶尽头上
+DOOR_LAMP = (5.55, 1.72, 2.06)          # 门边檐下那盏点着的油灯
 def lane_z(y): return LANE_RISE / LANE_RUN * 1.02 * np.clip(np.asarray(y, float) - LANE[0, 1], 0, None)
 
 # ---------- 镜头 ----------
@@ -34,20 +36,18 @@ def view(s):
 
 
 # ---------- 光刀：两束冷光，边是利的 ----------
-# 一束从街对面的屋顶上头斜着照过来，打在左边两栋的墙根；一束从豁口后上方落下来，顺着石阶一路铺下来。
-# to：往光那边看的方向；mask：东西上一点顺着光挪到某个面上，落在不在这块光里（1 在里头）。
-def _roofs(x):
-    """街对面那排屋脊的影子，落在墙根上有多高。"""
-    out = np.full(np.shape(x), .10)
-    for a, b, top in ((-13, -5.6, .55), (-3.2, 3.6, 3.4), (3.6, 6.4, .62), (8.6, 14.5, .34)): u = (np.asarray(x) - (a + b) / 2) / ((b - a) / 2); out = np.maximum(out, np.where(np.abs(u) < 1, top * (.72 + .28 * np.abs(u) ** 3), 0))
-    return out
+# 一束从街对面几栋屋的空当里低低地斜过来，打在左边两栋的墙上和石阶右手的坎上，一截亮、一截黑；一束从雨云的口子里落下来，砸在石阶脚下。
+# to：往光那边看的方向；mask：东西上一点顺着光挪到某个面上，落在光里几成。
 def _wall(P, D): s = (FRONT - P[..., 1]) / -D[1]; return P[..., 0] - s * D[0], P[..., 2] - s * D[2]          # 顺着光挪到墙面上
 def _floor(P, D): return P[..., 0] - D[0] / D[2] * P[..., 2], P[..., 1] - D[1] / D[2] * P[..., 2]
 def mask_front(P, D):
-    x, z = _wall(P, D); g = x + .55 * z; hit = ((x > -9.4) & (g < -4.6)) | ((g > 6.9) & (g < 12.3)) | (x > 13.2) & (g < 13.9); return hit & (z > _roofs(x)) & (z < 6.0) & (P[..., 1] < 9.0) & (P[..., 0] < 14.0)
+    x, z = _wall(P, D); g = x + .42 * z; hit = (g > -9.7) & (g < -4.7) | (g > 7.0) & (g < 12.6) & ~((g > 11.0) & (g < 11.42)); more = (g > 18.9) & (g < 23.2) & (z < 2.6) & (P[..., 0] > 16.5); return np.where(P[..., 0] < 13.2, hit, .62 * more) * ((z > -1.15) & (z < 6.6) & (P[..., 1] < 9.0)).astype(np.float32)
+BEAM = (14.85, 1.02, -3.4, 6.9)          # 那一根光柱落在地上：正中、半宽、从多靠前到多靠里
+SLIT = (16.62, .10, -2.2, 4.6)          # 旁边再漏下来细细一道
 def mask_back(P, D):
-    x, y = _floor(P, D); q = np.array([(a - D[0] / D[2] * z, b - D[1] / D[2] * z) for (a, b), z in zip(LANE, lane_z(LANE[:, 1]))]); m = np.interp(y, np.r_[-6, q[:, 1]], np.r_[q[0, 0] - .5, q[:, 0]]); w = np.interp(y, [-3.2, 1.0, 8.0, 14.0], [1.05, .95, .80, .55]); return (np.abs(x - m) < w) & (y > -3.3) & (y < 14.0)
+    x, y = _floor(P, D); box = lambda q: (np.abs(x - q[0]) < q[1]) & (y > q[2]) & (y < q[3]); q = np.array([(a - D[0] / D[2] * z, b - D[1] / D[2] * z) for (a, b), z in zip(LANE, lane_z(LANE[:, 1]))]); m = np.interp(y, q[:, 1], q[:, 0]); up = (np.abs(x - m - .1) < np.interp(y, [6.9, 14], [.62, .42])) & (y > 7.15) & (y < 13.5); return np.maximum((box(BEAM) | box(SLIT)).astype(np.float32), .5 * up)
 def unit_(v): v = np.asarray(v, float); return v / np.linalg.norm(v)
-D1, D2 = unit_((-.42, -.72, .55)), unit_((.40, .42, 1.0))
-BLADES = [dict(to=D1, mask=lambda P: mask_front(P, D1), box=((-13.5, -8.0, -.2), (14.5, 10.0, 11.0)), col=(.80, .93, 1.10), power=2.2),
-          dict(to=D2, mask=lambda P: mask_back(P, D2), box=((12.0, -4.5, -.2), (25.0, 22.0, 13.0)), col=(.84, .95, 1.08), power=5.2)]
+D1, D2 = unit_((-.40, -.82, .36)), unit_((.40, .42, 1.0))
+BLADES = [dict(to=D1, mask=lambda P: mask_front(P, D1), box=((-13.5, -8.0, -.2), (26.5, 10.0, 8.2)), col=(.70, .92, 1.20), power=3.1),
+          dict(to=D2, mask=lambda P: mask_back(P, D2), box=((13.4, -4.2, -.2), (25.6, 21.0, 16.5)), col=(.72, .95, 1.15), power=17.0)]
+SHEETS = (24, 140, 172, 2.10, 17.0)          # 光柱切成几片、每片图多宽多高（格）、管正中左右各几米、管到多高

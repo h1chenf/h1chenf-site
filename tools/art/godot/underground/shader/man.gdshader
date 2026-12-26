@@ -17,6 +17,8 @@ uniform vec3 pale_ = vec3(0.0048, 0.0058, 0.0074); // 离灯远：偏冷、偏�
 uniform float rim = 14.0; // 边上那一道多亮
 uniform float cold_rim = 1.6; // 头顶、天边的冷光在边上亮多少
 uniform float cloth = 0.016; // 布吃进去以后还剩几成
+uniform float blade_soak = 0.30; // 走进光刀里：布面吃进去几成、边上那一道多亮。人还是黑的，只在朝光那边亮一条
+uniform float blade_rim = 0.11;
 uniform float back = 1.6; // 旁边发亮的壳在边上映过来多少
 uniform float range = 1.0;
 uniform float water = -1000.0;
@@ -88,7 +90,7 @@ void fragment() {
 		}
 		float s = i == 0 ? in_a(world, 0.0) : in_b(world, 0.0);
 		float nl = dot(n, to);
-		c += col * s * open * (cloth * 0.55 * pow(clamp((nl + 0.2) / 1.2, 0.0, 1.0), 1.5) + 0.20 * fuzz * hair_ * smoothstep(-0.10, 0.45, nl) + 0.10 * gloss * pow(max(dot(n, normalize(to + v)), 0.0), sharp));
+		c += col * s * open * (cloth * blade_soak * pow(clamp((nl + 0.2) / 1.2, 0.0, 1.0), 1.5) + blade_rim * fuzz * hair_ * smoothstep(0.05, 0.60, nl) + 0.10 * gloss * pow(max(dot(n, normalize(to + v)), 0.0), sharp));
 	}
 	ALBEDO = finish(airy(c, world, eye) * dim, OUTPUT_IS_SRGB, FRAGCOORD.xy);
 }
