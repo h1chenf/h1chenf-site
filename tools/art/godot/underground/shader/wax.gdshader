@@ -4,6 +4,7 @@ shader_type spatial;
 render_mode unshaded, cull_back, shadows_disabled, ambient_light_disabled, fog_disabled;
 #include "common.gdshaderinc"
 #include "wet.gdshaderinc"
+#include "blade.gdshaderinc"
 uniform sampler2D along : filter_linear_mipmap_anisotropic, repeat_enable, hint_default_black; // 纹_珠：料子里头顺着拱走的丝
 uniform float grain = 1.0; // 丝多明显；没有 UV 的小壳填 0
 uniform float silk = 0.10; // 丝在面上鼓出来多少
@@ -15,6 +16,9 @@ uniform float glow = 1.0;
 uniform float film = 1.0;
 uniform float hue = 0.035; // 珠母色：青一点、紫一点
 uniform float gain = 1.0;
+uniform float swing = 0.0; // 挂着的灯笼：摆多大。UV 里存着离挂钩多远、各自的拍子
+uniform float slack = 0.0; // 光刀往前让几米：灯笼自己挡不住自己，背着光的那半边透亮
+uniform float clock = -1.0;
 uniform float range = 6.0;
 uniform float water = -1000.0;
 varying vec3 world;
@@ -24,6 +28,11 @@ varying vec4 from;
 varying vec4 sort;
 
 void vertex() {
+	if (swing > 0.0) { // 动 VERTEX，不写 POSITION：一写 POSITION，不晃的东西也得自己算
+		float t = clock < 0.0 ? TIME : clock;
+		float a = swing * (sin(t * 1.3 + UV.y * 6.283) + 0.45 * sin(t * 2.3 + UV.y * 17.0));
+		VERTEX += vec3(a, 0.0, 0.5 * swing * sin(t * 0.9 + UV.y * 9.0)) * UV.x;
+	}
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	facing = mat3(MODEL_MATRIX) * NORMAL;
 	lit = vec4(COLOR.rgb * COLOR.rgb * range, COLOR.a);
@@ -60,6 +69,13 @@ void fragment() {
 	float turn = 6.283 * (g.b * 1.3 + g.a * 0.9 + 0.8 * nv);
 	vec3 skin = body * (1.0 + hue * vec3(cos(turn), cos(turn + 2.4), cos(turn + 4.4)));
 	vec3 c = skin * tone * light;
+	// 光刀：照着的一面，和从背面透过来的一份
+	if (blade_a_col.g > 0.0) {
+		c += skin * tone * blade_a_col * in_a(world, slack) * mix(max(dot(m, blade_a_to), 0.0), 0.55, soft);
+	}
+	if (blade_b_col.g > 0.0) {
+		c += skin * tone * blade_b_col * in_b(world, slack) * mix(max(dot(m, blade_b_to), 0.0), 0.55, soft);
+	}
 	// 从里头透出来的火
 	float t = sort.g * (0.80 + 0.40 * g.a) * mix(1.0, from.a, 0.7);
 	c += glow * t * mix(deep, fire, smoothstep(0.02, 0.55, t));

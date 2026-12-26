@@ -4,6 +4,7 @@ shader_type spatial;
 render_mode unshaded, cull_back, shadows_disabled, ambient_light_disabled, fog_disabled;
 #include "common.gdshaderinc"
 #include "wet.gdshaderinc"
+#include "blade.gdshaderinc"
 uniform sampler2D tex : filter_linear_mipmap_anisotropic, repeat_enable, hint_default_black; // 纹_湿石：RG 朝向，B 深浅，A 干不干
 uniform vec3 body = vec3(0.0060, 0.0059, 0.0063);
 uniform float tile = 2.6;
@@ -16,6 +17,10 @@ uniform float film = 1.0; // 映出来的整个乘几倍
 uniform float lamp_film = 1.0; // 灯映在湿面上乘几倍
 uniform float ridge = 0.0; // 棱上磨得更滑，多映一点光
 uniform float gain = 1.0;
+uniform vec3 moss = vec3(0.010, 0.016, 0.008); // 点上“暖”的地方长苔
+uniform float swing = 0.0; // 挂着的布：摆多大。UV 里存着离挂的地方多远、各自的拍子
+uniform float slack = 0.0; // 光刀往前让几米：薄布自己挡不住自己
+uniform float clock = -1.0;
 uniform float range = 6.0;
 uniform float water = -1000.0;
 varying vec3 world;
@@ -25,6 +30,11 @@ varying vec4 from;
 varying vec4 sort;
 
 void vertex() {
+	if (swing > 0.0) { // 动 VERTEX，不写 POSITION：一写 POSITION，不晃的东西也得自己算
+		float t = clock < 0.0 ? TIME : clock;
+		float a = swing * (sin(t * 1.15 + UV.y * 6.283 - UV.x * 1.4) + 0.5 * sin(t * 2.1 + UV.y * 17.0 - UV.x * 2.6));
+		VERTEX += vec3(a * 0.6, 0.0, a) * UV.x;
+	}
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	facing = mat3(MODEL_MATRIX) * NORMAL;
 	lit = vec4(COLOR.rgb * COLOR.rgb * range, COLOR.a);
@@ -53,7 +63,8 @@ void fragment() {
 	vec3 light = shone * gain * ((1.0 - k) + k * min(bent, 2.0));
 	float edge_ = sort.a - 0.5; // 棱 +，缝 -
 	float open = lit.a * max(1.0 + 1.8 * min(edge_, 0.0), 0.0);
-	vec3 c = body * (0.35 + 1.1 * a.x) * (0.55 + 0.9 * b.x) * from.a * light * (1.0 + ridge * 1.5 * smoothstep(0.03, 0.30, edge_));
+	vec3 skin = mix(body, moss, sort.b * smoothstep(0.30, 0.62, b.x + 0.3 * sort.b)) * (0.35 + 1.1 * a.x) * (0.55 + 0.9 * b.x) * from.a * (1.0 + ridge * 1.5 * smoothstep(0.03, 0.30, edge_));
+	vec3 c = skin * light;
 
 	// 水膜
 	vec3 mx = dFdx(m), my = dFdy(m);
@@ -67,5 +78,6 @@ void fragment() {
 	c += mirrored(r, rough) * f * film * down * open * (1.0 - 0.55 * dry) * (1.0 + ridge * 6.0 * smoothstep(0.03, 0.30, edge_));
 	float g = mix(120.0, 7.0, sqrt(rough));
 	c += shone * k * lamp_film * pow(max(dot(m, normalize(d + v)), 0.0), g) * (g + 2.0) * 0.125 * (0.045 + 0.5 * pow(1.0 - nv, 5.0)) * (1.0 - 0.6 * dry);
+	c += blade_on(world, n, m, v, skin * gain, rough, film * (1.0 - 0.55 * dry) * (1.0 + ridge * 2.0 * smoothstep(0.03, 0.30, edge_)), slack);
 	ALBEDO = finish(airy(c, world, eye) * dim, OUTPUT_IS_SRGB, FRAGCOORD.xy);
 }

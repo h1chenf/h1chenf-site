@@ -14,12 +14,14 @@ var lake: ShaderMaterial
 var mist: Array = []            ## 每团雾：材质、在哪、原来多浓
 var rigs: Dictionary = {}            ## 能动的件：名字 → 轴心上的那个点，门、裙子、轮子挂在它底下
 var cloths: Array = []            ## 真布：一格格存好的，act.gd 说放到第几秒
+var dir_ := ""            ## 这一间的文件在哪
 var _pics: Dictionary = {}
 var _mirror: SubViewport
 var _below: Camera3D
 
 
 func open(dir: String, room: String) -> void:
+	dir_ = dir
 	info = JSON.parse_string(FileAccess.get_file_as_string("%s/%s.json" % [dir, room]))
 	var bin := FileAccess.open("%s/%s.bin" % [dir, room], FileAccess.READ)
 	for name: String in info["mats"]:
@@ -35,7 +37,7 @@ func open(dir: String, room: String) -> void:
 		m.mesh = _mesh(bin, p)
 		m.material_override = mats[p["mat"]]
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if info["mats"][p["mat"]]["shader"] == "dome":            # 天跟着镜头走，别按位置剔掉
+		if info["mats"][p["mat"]]["shader"] in ["dome", "rain"]:            # 天和雨跟着镜头走，别按位置剔掉
 			m.extra_cull_margin = 16000.0
 		if info.has("mirror") and p["mat"] in info["mirror"]["mats"]:            # 磨光的地面自己不进倒影
 			m.layers = WATER_LAYER
@@ -314,6 +316,8 @@ func set_all(key: String, v: Variant) -> void:
 func with_man(man: Node3D) -> void:
 	for i in (man.mat as Array).size():
 		mats["人%d" % i] = man.mat[i]
+	for k: String in info.get("all", {}):
+		man.set_all(k, _value(dir_, info["all"][k]))
 	air(info.get("fog", {}))
 
 

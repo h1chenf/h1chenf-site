@@ -3,6 +3,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, ambient_light_disabled, fog_disabled;
 #include "common.gdshaderinc"
+#include "blade.gdshaderinc"
 uniform int kind = 0; // 0 布 1 皮、铜 2 头发 3 皮肤 4 黑线 5 刀身 6 刀刃
 uniform vec4 lamp[8]; // 在哪、多亮
 uniform vec4 see[8]; // 腿、腰、头各露出几成；第四个：1 是冷光
@@ -79,6 +80,15 @@ void fragment() {
 		float line = hair_ * smoothstep(-0.15, 0.55, nl); // 朝灯那一侧的边
 		float spot = gloss * pow(max(dot(n, normalize(l + v)), 0.0), sharp);
 		c += col * e * open * (cloth * soak * (see[i].w > 0.5 ? 1.0 : 1.6) + (see[i].w > 0.5 ? cold_rim : rim) * fuzz * line + spot * 2.0);
+	}
+	for (int i = 0; i < 2; i++) { // 走进光刀里：照到的那一半有一层冷的，边上一道亮，界线是利的
+		vec3 to = i == 0 ? blade_a_to : blade_b_to, col = i == 0 ? blade_a_col : blade_b_col;
+		if (col.g <= 0.0) {
+			continue;
+		}
+		float s = i == 0 ? in_a(world, 0.0) : in_b(world, 0.0);
+		float nl = dot(n, to);
+		c += col * s * open * (cloth * 0.55 * pow(clamp((nl + 0.2) / 1.2, 0.0, 1.0), 1.5) + 0.20 * fuzz * hair_ * smoothstep(-0.10, 0.45, nl) + 0.10 * gloss * pow(max(dot(n, normalize(to + v)), 0.0), sharp));
 	}
 	ALBEDO = finish(airy(c, world, eye) * dim, OUTPUT_IS_SRGB, FRAGCOORD.xy);
 }
