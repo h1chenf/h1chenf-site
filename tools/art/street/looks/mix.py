@@ -5,21 +5,18 @@
 用法：STREET_WORK=~/work/street_mix mix.py 光|物|黑|火
 墙上的画、牌子上的龙直接取自大都会博物馆放开版权的照片，放在 STREET_WORK/图/（壁画.jpg 是 42716 号，龙.jpg 是 464565 号，拿法见 README）。"""
 from common import *
-import build, math
-S = Street(); yy, xx = np.mgrid[0:H, 0:W].astype(np.float32); near = lambda *q: S.named(*q); of = S.of; sky = ~S.hit; P = S.p; hexes = lambda s: np.stack([rgb(h) for h in s.split()]); lum = lambda c: c @ np.float32([.30, .59, .11])
-q = np.array(cam.lamp()); lx, ly = 2 * cam.view(q)[:2]; f = head(); fx, fy = f([(0, -.1, 1.6)])[0]; TURN = math.radians(build.turn_of(build.L2)); ALONG = np.float32([math.cos(TURN), math.sin(TURN)]); OUTW = np.float32([math.sin(TURN), -math.cos(TURN)]); O = np.float32(build.L2[0])
+from loose import ALONG, DRAGON, LEAVES, MURAL, O, OUTW, STONES, TURN, hexes, lum, mural as painted, own as colour, pane, photo
+import math
+S = Street(); yy, xx = np.mgrid[0:H, 0:W].astype(np.float32); near = lambda *q: S.named(*q); of = S.of; sky = ~S.hit; P = S.p;
+q = np.array(cam.lamp()); lx, ly = 2 * cam.view(q)[:2]; f = head(); fx, fy = f([(0, -.1, 1.6)])[0]
 gl = lambda x, y, a, b: np.exp(-(((xx - x) / a) ** 2 + ((yy - y) / b) ** 2))
 wx, wy = (P[..., :2] - O) @ ALONG, (P[..., :2] - O) @ OUTW          # 主屋那面墙上：往右几米、往外几米
-photo = lambda n: (cv2.imread(f'{WORK}/图/{n}.jpg')[..., ::-1].astype(np.float32) / 255) ** 2.2
 def look(img, u, v, m): return np.maximum(cv2.remap(img, np.where(m, u, 0).astype(np.float32), np.where(m, v, 0).astype(np.float32), cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT), 0) * m[..., None]
 
 # ---------- 一、六张散图 ----------
-wall = near('灰泥_左二') & (wy > -.06) & (np.abs(S.n[..., :2] @ OUTW) > .8); a = photo('壁画'); a = a / (.45 * cv2.GaussianBlur(lum(a), (0, 0), 60)[..., None] + .55 * float(np.median(lum(a)[420:960, 710:1560]))) * .30; g_ = lum(a)[..., None]; a = np.maximum(g_ + (a - g_) * 1.9, 0); mural = look(a, 705 + wx * 185.5, 965 - (P[..., 2] - .52) * 185.5, wall)          # C3：站着的那几个人刚好落在门、窗两边
-near_tub = S.pool & (yy < 1670) & (xx < 800); face_ = near('牌_圆'); D = look(photo('龙'), 935 - (wy - .54) * -800 / (.33 * .90), 933 - (P[..., 2] - 2.50) * 800 / (.33 * .90), face_)          # H2：街口看过去，右手边是往外
+wall = near('灰泥_左二') & (wy > -.06) & (np.abs(S.n[..., :2] @ OUTW) > .8); mural = look(painted(), MURAL[0] + wx * MURAL[2], MURAL[1] - (P[..., 2] - .52) * MURAL[2], wall)          # C3：站着的那几个人刚好落在门、窗两边
+near_tub = S.pool & (yy < 1670) & (xx < 800); face_ = near('牌_圆'); u0, v0, r_, r, out, up = DRAGON; D = look(photo('龙'), u0 + (wy - out) * r_ / r, v0 - (P[..., 2] - up) * r_ / r, face_)          # H2：街口看过去，右手边是往外
 glass = near('彩_'); R0 = .20; zc = q[2] - 1.62 * R0; prof = np.array([(.10, .30), (.42, .42), (.72, .64), (.90, .92), (.94, 1.28), (.94, 2.10), (.90, 2.24), (.76, 2.46), (.52, 2.70), (.33, 2.94), (.23, 3.16), (.19, 3.34)])
-def pane(a, z, seed=3):
-    """灯罩上一点（绕着轴的角、多高，按肚子的半径算）是什么颜色，离铅条多远。上头竖着一条条，当中一圈睡莲，底下一片片。"""
-    a = a / (2 * np.pi); k = np.select([z > 2.10, z > 1.22], [0, 1], 2); n = np.choose(k, (22, 18, 16)); y = np.choose(k, ((z - 2.1) * 2.3 + 40, (z - 1.22) * 3.5 + 80, (z - .3) * 4.2 + 120)); i, e = cells((a % 1) * n, y.astype(np.float32), seed); r = per(i, 17, 2); C = np.stack([hexes('1f6b45 4d9a48 7a3f92 b8322a d9782a 2f7f86 9cb84a 5a2f7a'), hexes('fff0d2 ffd2c0 ff9c88 ffe08a f4f0dc 4f9a52 ffb8a8 ffe9c0'), hexes('2350b8 2aa0a8 2f8a4c e0b444 3a6ad0 1f7a86 6cb060 f0dca0')]); return C[k, (r[..., 0] * 7.99).astype(int)] * (.75 + .5 * r[..., 1])[..., None], e
 o = On(glass, p=P); ga = np.arctan2(o.p[:, 1] - q[1], o.p[:, 0] - q[0]) - TURN; gc, ge = pane(ga[None].astype(np.float32), ((o.p[:, 2] - zc) / R0)[None].astype(np.float32)); GLASS = np.zeros((H, W, 3), np.float32); LEAD = np.zeros((H, W), np.float32); GLASS.reshape(-1, 3)[o.at] = gc[0]; LEAD.reshape(-1)[o.at] = ss(.16, .06, ge[0])          # H4
 d = P - np.float32(q); el = d[..., 2] / np.maximum(np.hypot(d[..., 0], d[..., 1]), 1e-3); t = (prof[:, 1] - 1.62) / prof[:, 0]; cast, ce = pane(np.arctan2(d[..., 1], d[..., 0]) - TURN, np.interp(el, t, prof[:, 1]).astype(np.float32)); cast = blur(cast * ss(.02, .30, ce)[..., None], 3) + .05          # 光穿过灯罩，落到别处是什么颜色
 b = (540 + cam.SHIFT[1] * 1920 - (yy + .5) / 2) / cam.F; b = np.where(S.pool, -b, b); u = ((xx + .5) / 2 - 960) / cam.F; k = np.sqrt(1 + u * u + b * b); c_, s_ = math.cos(math.radians(cam.YAW)), math.sin(math.radians(cam.YAW)); ray = np.stack([(u * c_ + s_) / k, (c_ - u * s_) / k, b / k], -1).astype(np.float32); az, up_ = math.atan2(36.4, 168), math.radians(60); pole = np.float32([math.sin(az) * math.cos(up_), math.cos(az) * math.cos(up_), math.sin(up_)]); e1 = np.float32([math.cos(az), -math.sin(az), 0]); e2 = np.cross(pole, e1)
@@ -51,12 +48,11 @@ cream, black = rgb('efe0bd'), rgb('0d0b0c'); chalk = cream * (1 + .035 * noise(8
 
 # ---------- 三、三种拼法 ----------
 def by_none(): w, eye = soften(rub()); return chalk + (pit - chalk) * (coal(w, eye) * .997)[..., None]
-OWN = {'石': 'b0a898', '石_阶': 'c4b8a0', '路': '9a8c7c', '土': '6c5a48', '木': 'a04428', '木_板窗': '2f7a68', '木_窗': '2f7a68', '木_凳': 'b88448', '木_桶': '8c6038', '木_椽': '8c3a24', '木_檐': '7c3422', '瓦': '50525c', '玻璃': 'ffd070', '铁': '3c3430', '布': '4f7ca0', '麻': 'dcc498', '皮': 'f4c8a0', '发': '3a2418', '衣': 'b02a1c', '裤': '46587c', '靴': '4a3224', '巾': 'f6ead0', '树皮': '8c6448', '叶': '7c9a4c', '屋里': '40241a', '牌': '1c3f9c', '字': 'f4c04c', '金': 'e8a83c', '陶': 'c0603a', '塔': '8c94a8', '亮': 'fff0c0', '水': '3a4a5a', '灰泥': 'd8b890'}
 def own():
     """每样东西自己的颜色。"""
     T = np.ones((256, 3), np.float32) * .3
-    for i, n in enumerate(S.names): T[i] = rgb(next(OWN[k] for k in (n[:4], n[:3], n.split('_')[0]) if k in OWN)) if n.split('_')[0] != '彩' else 1
-    c = T[np.where(S.hit, S.kind, 255)]; r = per(S.id, 5, 3); m = of('路'); c[m] = (hexes('a08c70 7e8890 ac9068 868c84 b49c74 94806e')[(r[m, 0] * 5.99).astype(int)]); c = c * np.clip(1 + 1.6 * (S.tone - 1), .5, 1.6)[..., None]; m = of('石'); c[m] *= (.8 + .4 * r[m, 1])[:, None]; m = of('叶'); c[m] = hexes('5c8a44 8aa04a b09a3c 6c9a5c')[(r[m, 0] * 3.99).astype(int)]; c = np.where(wall[..., None], mural * 1.25, c); return np.where(face_[..., None], D * 1.3, c)
+    for i, n in enumerate(S.names): T[i] = rgb(colour(n)) if n.split('_')[0] != '彩' else 1
+    c = T[np.where(S.hit, S.kind, 255)]; r = per(S.id, 5, 3); m = of('路'); c[m] = (hexes(STONES)[(r[m, 0] * 5.99).astype(int)]); c = c * np.clip(1 + 1.6 * (S.tone - 1), .5, 1.6)[..., None]; m = of('石'); c[m] *= (.8 + .4 * r[m, 1])[:, None]; m = of('叶'); c[m] = hexes(LEAVES)[(r[m, 0] * 3.99).astype(int)]; c = np.where(wall[..., None], mural * 1.25, c); return np.where(face_[..., None], D * 1.3, c)
 def touch():
     """近看才有的东西：粉笔道子、石头的麻面和磨亮的边、木纹、衣褶。乘在颜色上。"""
     mark = keep('黑_笔', marks); d1 = away(border(np.where(of('叶'), 0, S.id))); key = blur(np.clip(S.n @ np.float32([-.40, -.62, .67]), 0, 1), 1.6); fold = blur(key, 2.5) - blur(key, 14); f_ = 1 + np.where(wall, .11, .24) * mark; rock = of('石', '路'); f_ = np.where(rock, f_ * (1 + .22 * noise(30, 61, 3) + .20 * noise(6, 62, 2) - .30 * ss(.9, 1.6, noise(5, 63)) + .30 * np.exp(-((d1 - 5) / 3.5) ** 2) - .45 * np.exp(-d1 / 1.8)), f_); wood = of('木', '树皮'); f_ = np.where(wood, f_ * (1 - .34 * ss(.55, .95, np.sin(S.uv[..., 1] * 190 + 2.4 * noise(90, 64, 3)) * .5 + .5) * ss(22, 7, S.far) + .16 * np.exp(-((d1 - 4) / 3) ** 2)), f_); return np.where(of('衣', '巾', '裤', '布', '麻', '靴'), f_ * np.clip(1 + 5.5 * fold, .30, 1.7) * (.62 + .55 * key), f_)

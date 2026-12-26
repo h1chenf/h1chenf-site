@@ -34,6 +34,7 @@ def lights(s, on):
     w = bpy.data.worlds.new('天'); s.world = w; w.use_nodes = True; T = w.node_tree; b = T.nodes['Background']; b.inputs[1].default_value = .0
     if '天' in on: x = T.nodes.new('ShaderNodeTexCoord'); y = T.nodes.new('ShaderNodeSeparateXYZ'); r = T.nodes.new('ShaderNodeValToRGB'); T.links.new(x.outputs['Generated'], y.inputs[0]); T.links.new(y.outputs[2], r.inputs[0]); r.color_ramp.elements[0].color = (.62, .62, .62, 1); r.color_ramp.elements[1].color = (.95, .95, .95, 1); T.links.new(r.outputs[0], b.inputs[0]); b.inputs[1].default_value = .75
     if '日' in on: l = bpy.data.lights.new('日', 'SUN'); l.energy = 3.4; l.angle = math.radians(1.2); o = bpy.data.objects.new('日', l); o.rotation_euler = cam.SUN; s.collection.objects.link(o)
+    if '月' in on: from mathutils import Vector; l = bpy.data.lights.new('月', 'SUN'); l.energy = 3.0; l.angle = math.radians(.8); o = bpy.data.objects.new('月', l); o.rotation_euler = Vector(cam.MOON).to_track_quat('Z', 'Y').to_euler(); s.collection.objects.link(o)
     if '灯' in on or '火' in on: l = bpy.data.lights.new('灯', 'POINT'); l.energy = cam.LAMP_W; l.shadow_soft_size = .035; o = bpy.data.objects.new('灯', l); o.location = cam.lamp(); s.collection.objects.link(o)
     if '火' in on:          # 只当那儿有一团火：灯架子、灯壳不挡它，光能一直铺到街面上
         for o in s.collection.objects:
@@ -42,8 +43,8 @@ def lights(s, on):
         if m.name == '亮' and '灯' not in on: m.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 0
 
 
-def go(s, w, spp, path=None, box=None):
-    r = s.render; b = box or (0, 0, 1920, 1080); r.use_border = r.use_crop_to_border = bool(box); r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = b[0] / 1920, b[2] / 1920, 1 - b[3] / 1080, 1 - b[1] / 1080; r.engine = 'CYCLES'; r.resolution_x, r.resolution_y = w, round(w * 9 / 16); r.resolution_percentage = 100; y = s.cycles; y.device = 'CPU'; y.samples = spp; y.use_adaptive_sampling = True; y.adaptive_threshold = .02; y.use_denoising = True; y.denoiser = 'OPENIMAGEDENOISE'; y.max_bounces = 5; y.diffuse_bounces = 3; y.glossy_bounces = 3; y.sample_clamp_indirect = 4; r.threads_mode = 'AUTO'; r.film_transparent = False; s.view_settings.view_transform = 'Standard'; r.image_settings.file_format = 'OPEN_EXR' if path.endswith('.exr') else 'PNG'; r.filepath = path; t = time.time(); bpy.ops.render.render(write_still=True); print(path, round(time.time() - t, 1), '秒', flush=True)
+def go(s, w, spp, path=None, box=None, clear=False):          # clear：没东西的地方留空，多存一层“盖住多少”
+    r = s.render; b = box or (0, 0, 1920, 1080); r.use_border = r.use_crop_to_border = bool(box); r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = b[0] / 1920, b[2] / 1920, 1 - b[3] / 1080, 1 - b[1] / 1080; r.engine = 'CYCLES'; r.resolution_x, r.resolution_y = w, round(w * 9 / 16); r.resolution_percentage = 100; y = s.cycles; y.device = 'CPU'; y.samples = spp; y.use_adaptive_sampling = True; y.adaptive_threshold = .02; y.use_denoising = True; y.denoiser = 'OPENIMAGEDENOISE'; y.max_bounces = 5; y.diffuse_bounces = 3; y.glossy_bounces = 3; y.sample_clamp_indirect = 4; r.threads_mode = 'AUTO'; r.film_transparent = clear; r.image_settings.color_mode = 'RGBA' if clear else 'RGB'; s.view_settings.view_transform = 'Standard'; r.image_settings.file_format = 'OPEN_EXR' if path.endswith('.exr') else 'PNG'; r.filepath = path; t = time.time(); bpy.ops.render.render(write_still=True); print(path, round(time.time() - t, 1), '秒', flush=True)
 
 
 if __name__ == '__main__':

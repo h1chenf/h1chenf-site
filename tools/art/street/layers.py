@@ -1,6 +1,6 @@
 """把这条街拆成一层一层的数，哪种画风都从这儿接着画。
 用法：layers.py 形      每个像素是哪一块、哪样东西、朝哪边、在哪儿、顺着哪个方向（3840×2160，不带抗锯齿）；水里倒着的那一份另存
-      layers.py 天|日|灯|火 [采=48]      一盏光一份：全白的东西照成什么样（1920×1080，线性）；水当镜子。火 是同一盏灯，只是灯壳不挡光，采 16 就够
+      layers.py 天|日|灯|火|月 [采=48]      一盏光一份：全白的东西照成什么样（1920×1080，线性）；水当镜子。火 是同一盏灯，只是灯壳不挡光，采 16 就够
 存在 STREET_WORK/层/。读：import layers; A = layers.load()"""
 import glob, json, math, os, sys, time, numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); WORK = os.path.expanduser(os.environ.get('STREET_WORK', '~/work/street')); OUT = f'{WORK}/层'
