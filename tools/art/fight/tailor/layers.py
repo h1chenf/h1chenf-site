@@ -20,6 +20,18 @@ def load(P):
     for n, a, b in zip(names, k, k[1:]):
         if np.ptp(P[n][3]) > 0: G['uv'][a:b] = P[n][3]; G['long'][a:b] = grain(np.asarray(P[n][0], float), P[n][1], P[n][3])
     return names
+def round_off(A, s=2.4):
+    """衣裳下摆撕开的边在模型上是一格一格的小台阶，这里磨圆：每一条布的形状糊一下再收紧，多出来、少掉的像素照最近的抄。"""
+    import cv2
+    kind, hit = A['样'].astype(int), A['有']; names = [str(q) for q in A['名']]
+    for i in [i for i, q in enumerate(names) if q.startswith('白_裙')]:
+        m = hit & (kind == i)
+        if not m.any(): continue
+        y, x = np.nonzero(m); z = np.s_[max(y.min() - 12, 0):y.max() + 13, max(x.min() - 12, 0):x.max() + 13]; q = m[z]; new = cv2.GaussianBlur(q.astype(np.float32), (0, 0), s) > .46
+        for src, ch in ((q, new & ~q), (~q, q & ~new)):
+            _, lab = cv2.distanceTransformWithLabels((~src).astype(np.uint8), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL); at = np.zeros(lab.max() + 1, np.int64); at[lab[src]] = np.flatnonzero(src); f = at[lab[ch]]
+            for k in ('有', '样', '块', '朝', '在', '深浅', '顺', '量'): a = A[k][z]; v = a.reshape(-1, *a.shape[2:])[f] if a.flags['C_CONTIGUOUS'] else a.copy().reshape(-1, *a.shape[2:])[f]; a[ch] = v
+    return A
 def _some(a):
     """一小把点：四周一米二以内有多空（0 全挡着，1 全敞着）；大窗的光照到多少（窗在尽头，软的影子也算在里头）。"""
     P, N, seed, n = a; g = np.random.default_rng(seed); S = cast.scene(); o = (P + N * .006).astype(np.float32); air, win = np.zeros(len(P), np.float32), np.zeros(len(P), np.float32); t = np.where(np.abs(N[:, 2:3]) < .9, np.float32([[0, 0, 1]]), np.float32([[1, 0, 0]])); X = np.cross(t, N); X /= np.linalg.norm(X, axis=1, keepdims=True); Y = np.cross(N, X)
@@ -35,4 +47,4 @@ def light(A, n=24):
 
 
 if __name__ == '__main__':
-    t = time.time(); say = lambda *a: print(round(time.time() - t, 1), *a, flush=True); P = pickle.load(open(f'{OUT}/件.pkl', 'rb')); P['地_面'] = floor(); load(P); say('收好', len(cast.G['T']), '面'); cast.scene(); A = cast.shape(); np.savez(f'{OUT}/台.npz', **A); say('打完光线', A['有'].mean().round(3)); A = cast.shape(step=2.0); np.savez(f'{OUT}/光.npz', 光=light(A), 块=A['块']); say('四周挡掉多少，窗光照到多少')
+    t = time.time(); say = lambda *a: print(round(time.time() - t, 1), *a, flush=True); P = pickle.load(open(f'{OUT}/件.pkl', 'rb')); P['地_面'] = floor(); load(P); say('收好', len(cast.G['T']), '面'); cast.scene(); A = round_off(cast.shape()); np.savez(f'{OUT}/台.npz', **A); say('打完光线', A['有'].mean().round(3)); A = cast.shape(step=2.0); np.savez(f'{OUT}/光.npz', 光=light(A), 块=A['块']); say('四周挡掉多少，窗光照到多少')
