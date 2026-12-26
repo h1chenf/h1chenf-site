@@ -39,7 +39,7 @@ PROF = np.array([(-5, 3.6), (-2, 2.8), (0, 2.35), (1.2, 2.12), (2.2, 1.88), (3.0
 def pile(th, z):
     """石柱的皮：方位 th（0 是 +X，逆时针），高 z → 点。"""
     from kit import fbm
-    th, z = np.broadcast_arrays(np.asarray(th, float), np.asarray(z, float)); r = np.interp(z, *PROF.T); c = PILE + np.stack([.16 * np.exp(-((z - .5) / 2.0) ** 2), 0 * z], -1); q = np.stack([np.cos(th) * 1.5, np.sin(th) * 1.5, z / 1.9], -1); r = r * (1 + .16 * fbm(q, 71, 3) + .12 * np.cos(3 * th + .8 * z + 1.0)) + .35 * np.exp(-((z - 3.1) / .9) ** 2) * np.maximum(np.cos(th - 2.9), 0) ** 2; return np.concatenate([c + r[..., None] * np.stack([np.cos(th), np.sin(th)], -1), z[..., None]], -1)
+    th, z = np.broadcast_arrays(np.asarray(th, float), np.asarray(z, float)); r = np.interp(z, *PROF.T); c = PILE + np.stack([.16 * np.exp(-((z - .5) / 2.0) ** 2), 0 * z], -1); q = np.stack([np.cos(th) * 1.5, np.sin(th) * 1.5, z / 1.9], -1); r = r * (1 + .16 * fbm(q, 71, 3) + .12 * np.cos(3 * th + .8 * z + 1.0)) + .35 * np.exp(-((z - 3.1) / .9) ** 2) * np.maximum(np.cos(th - 2.9), 0) ** 2 - .46 * np.exp(-((z - .2) / 2.0) ** 2) * np.maximum(np.cos(th + .15), 0) ** 2; return np.concatenate([c + r[..., None] * np.stack([np.cos(th), np.sin(th)], -1), z[..., None]], -1)
 
 # ---------- 右边那道弯石阶（通往更深处，眼下走不过去） ----------
 SIDE = np.array([(*at(1010, 800, 18.4), .72), (*at(968, 710, 19.8), .72), (*at(945, 640, 21.0), .72), (*at(938, 590, 21.8), .70), (*at(940, 552, 23.0), .66), (*at(962, 508, 24.5), .62), (*at(1008, 484, 26.0), .60), (*at(1040, 450, 27.0), .60), (*at(1030, 405, 28.0), .60), (*at(1004, 362, 29.2), .60), (*at(986, 336, 30.4), .62), (11.82, 31.05, 6.80, .64), (11.68, 31.95, 7.13, .66)])

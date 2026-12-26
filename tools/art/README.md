@@ -62,6 +62,7 @@ Tripo 的密钥只从环境变量 `TRIPO_API_KEY` 读，不要贴进聊天，也
 | `blender/needle_gallery/`、`godot/needle_gallery/` | 巨针线轴长廊，赶路用 | `boss-arenas/巨针线轴长廊/` |
 | `blender/needle_lake/` | 地底针尖黑湖，一屏 | `boss-arenas/地底针尖黑湖/` |
 | `underground/`、`godot/underground/` | 地底连着的四间：空壳静海、针尖栈道、蜡根石阶、蜡根桥 | `boss-arenas/地底四间/` |
+| `cutout/` | 停着的一屏场地：把用户那张图从近到远拆成一层层立起来，光就是图上的 | `boss-arenas/` |
 | `blender/ash_sea/` | 灰海裂壳，不是 BOSS 场景，以后放一个野外碰见的人 | `boss-arenas/灰海裂壳/` |
 | `blender/fire_world/`、`godot/fire_world/` | 入火世界四处：球桌间、长路、裂地、白岸 | `入火世界/` |
 | `blender/silk_sanctuary/` | 千线雕像大殿，不是 BOSS 场景，停在大形，不再细化 | `boss-arenas/千线雕像大殿/` |

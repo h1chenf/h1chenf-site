@@ -1,5 +1,5 @@
 """白针、岸边的石头、两根断柱、远处的旧城残影。
-岸是一片石柱的顶：一格格多边形，高高低低，往湖里一级级低下去，和崖壁是同一种石头。
+湖两边和对岸是崖脚往水里斜下来的整块岩石（bank）；桥底下近处是一片断石柱的顶，一格格多边形（shelf）。
 用法：shore.py      存 WORK/针.npz、WORK/岸.npz、WORK/岸线.npy，和 STAGE/图_岸距.png（俯视，离岸多远，水边那圈白沫用）"""
 import math, sys, numpy as np
 import plan as p
@@ -10,7 +10,7 @@ import rock, walk
 
 # ---------- 白针：八个面，越往下越细，尖离水一米 ----------
 TIP = .95
-FACES = np.array([(-168, .90), (-118, 1.0), (-62, .97), (-14, 1.0), (28, .93), (78, 1.0), (128, .96), (165, 1.0)], float)          # 每条棱朝哪边（度，0 是 +X）、离中轴几成
+FACES = np.array([(-172, .97), (-92, 1.0), (-34, .98), (-6, 1.0), (48, .95), (104, 1.0), (158, .97)], float)          # 每条棱朝哪边（度，0 是 +X）、离中轴几成
 def girth(z): return .088 * (np.asarray(z, float) - TIP) * (1 + .10 * np.exp(-(np.asarray(z, float) - TIP) / 6))          # 多高处多粗（半径）
 def needle(top=52.0):
     g = k.rng(2); z = np.r_[TIP, TIP + .25, TIP + .7, np.arange(2.4, top, 1.15)]; a = np.radians(FACES[:, 0]); V = np.zeros((len(z), len(a), 3))
@@ -38,13 +38,13 @@ def feet():
     for n, w in rock.WALLS.items(): out.append(rock.Wall(w['curves']).up(0.5)[::4])
     return np.vstack(out)
 def shelf():
-    """岸上的石柱顶。近处小格，远处大格。"""
+    """桥底下那片岸：一格格断石柱的顶。"""
     from scipy.spatial import Voronoi, cKDTree
     L, W = line(), feet(); g = k.rng(17); tl, tw = cKDTree(L), cKDTree(W); P = []
-    for size, box in ((1.25, (-50, 50, -46, 14)), (2.0, (-56, 62, 14, 70)), (3.4, (-70, 80, 70, 172))):
+    for size, box in ((1.25, (-50, 50, -52, -6)),):
         n = (int((box[1] - box[0]) / size), int((box[3] - box[2]) / size)); q = np.stack(np.meshgrid(np.arange(n[0]), np.arange(n[1])), -1).reshape(-1, 2).astype(float); q[:, 0] += .5 * (q[:, 1] % 2); P.append(np.c_[A(box[0], box[2]) + (q + .5 + g.uniform(-.34, .34, q.shape)) * size, np.full(len(q), size)])
-    P = np.vstack(P); d, e = tl.query(P[:, :2])[0], tw.query(P[:, :2])[0]; land = ~inside(P[:, :2], L); d = np.where(land, d, -d); V = Voronoi(P[:, :2]); m, tone = M(), []
-    h = np.where(land, .10 + .20 * d ** .9 + .9 * ss(4.0, 0, e) * np.minimum(d / 3, 1), .02 + d * .42); near = P[:, 1] < 14; h += np.where(land, 1.0, .35) * P[:, 2] * (.26 * fbm(np.c_[P[:, :2] / 6, 0 * d], 7, 3) + .15 * g.normal(0, 1, len(P))); h = np.where(land, np.maximum(h, .05), np.minimum(h, .22))
+    P = np.vstack(P); P = P[g.random(len(P)) > .26]; d, e = tl.query(P[:, :2])[0], tw.query(P[:, :2])[0]; land = ~inside(P[:, :2], L); d = np.where(land, d, -d); V = Voronoi(P[:, :2]); m, tone = M(), []
+    h = np.where(land, .10 + .20 * d ** .9 + .9 * ss(4.0, 0, e) * np.minimum(d / 3, 1), .02 + d * .42); near = P[:, 1] < 14; h += np.where(land, 1.0, .35) * P[:, 2] * (.26 * fbm(np.c_[P[:, :2] / 6, 0 * d], 7, 3) + .24 * g.normal(0, 1, len(P))); h = np.where(land, np.maximum(h, .05), np.minimum(h, .22))
     for i in range(len(P)):
         r = V.regions[V.point_region[i]]; s = P[i, 2]
         if -1 in r or not r or h[i] < -.35 or (land[i] and d[i] > 26) or (e[i] > 9 and d[i] > 12): continue
@@ -52,9 +52,24 @@ def shelf():
         if np.linalg.norm(q - c, axis=1).max() > 2.2 * s: continue
         q = q[np.argsort(np.arctan2(*(q - c).T[::-1]))]; q = walk.tidy(q, .16 * s); n = len(q)
         if n < 3: continue
-        t = g.normal(0, .045, 2); f = lambda P_, z: np.c_[P_, z + (P_ - c) @ t]; e_ = s * g.uniform(.05, .13, (n, 1)); a = c + (q - c) * (1 - .02 * s / np.linalg.norm(q - c, axis=1, keepdims=True)); b = c + (q - c) * (1 - e_ / np.linalg.norm(q - c, axis=1, keepdims=True)); top = f(b, h[i]); X = np.vstack([top, f(a, h[i] - e_[:, 0] * .8), np.c_[a + (a - c) * .04, np.full(n, min(h[i] - .9 * s, -.4))]]); u = np.arange(n); v = (u + 1) % n; o = float(np.clip(1 + g.normal(0, .12), .7, 1.35))
+        t = g.normal(0, .10, 2); f = lambda P_, z: np.c_[P_, z + (P_ - c) @ t]; e_ = s * g.uniform(.05, .13, (n, 1)); a = c + (q - c) * (1 - .02 * s / np.linalg.norm(q - c, axis=1, keepdims=True)); b = c + (q - c) * (1 - e_ / np.linalg.norm(q - c, axis=1, keepdims=True)); top = f(b, h[i]); X = np.vstack([top, f(a, h[i] - e_[:, 0] * .8), np.c_[a + (a - c) * .04, np.full(n, min(h[i] - .9 * s, -.4))]]); u = np.arange(n); v = (u + 1) % n; o = float(np.clip(1 + g.normal(0, .12), .7, 1.35))
         m.add(X, np.vstack([np.stack([u + n, v + n, v, u], 1), np.stack([u + 2 * n, v + 2 * n, v + n, u + n], 1)]), o); m.add(top, np.stack([np.zeros(n - 2, int), np.arange(1, n - 1), np.arange(2, n)], 1), o)
     return m, L
+
+
+def facets(X, a, g, tilt, drop, crack, thin):
+    """一片碎岩面：每块是个歪着的平面，高低错开，块和块当中一道缝。返回每点高多少。"""
+    from scipy.spatial import cKDTree
+    lo, hi = X.min(0) - 2 * a, X.max(0) + 2 * a; n = np.ceil((hi - lo) / a).astype(int); q = np.stack(np.meshgrid(np.arange(n[0]), np.arange(n[1])), -1).reshape(-1, 2) + g.uniform(-.42, .42, (n[0] * n[1], 2)); q = lo + q * a; q = q[g.random(len(q)) > .22]; d, i = cKDTree(q).query(X, 2); edge = (d[:, 1] ** 2 - d[:, 0] ** 2) / (2 * np.linalg.norm(q[i[:, 1]] - q[i[:, 0]], axis=1)); return g.normal(0, drop, len(q))[i[:, 0]] + ((X - q[i[:, 0]]) * g.normal(0, tilt, (len(q), 2))[i[:, 0]]).sum(1) - crack * np.exp(-edge / thin)
+def bank():
+    """湖两边和对岸：崖脚往水里斜下来的整块岩石，水边一道矮坎，顺坡一道道沟，面上碎成一块块。"""
+    from scipy.spatial import cKDTree
+    L, W = line(), feet(); g = k.rng(19); tl, tw = cKDTree(L), cKDTree(W); m = M(); far = np.r_[0, np.cumsum(np.linalg.norm(np.diff(L, axis=0), axis=1))]
+    for size, x0, x1, y0, y1 in ((.62, -58, 66, -8, 72), (1.5, -78, 98, 71, 214)):
+        x, y = np.arange(x0, x1, size), np.arange(y0, y1, size); X = np.stack(np.meshgrid(x, y), -1); q = X.reshape(-1, 2) + g.uniform(-.28, .28, (X.shape[0] * X.shape[1], 2)) * size; d, i = tl.query(q); e = tw.query(q)[0]; d = np.where(inside(q, L), -d, d); w = np.c_[q, 0 * d]; warp = q + 1.1 * np.stack([fbm(w / 3.4, 41, 2), fbm(w / 3.4, 42, 2)], 1); n1 = fbm(w / 7.5, 43, 3); s = far[i] + 1.6 * n1; flute = np.abs(k.noise1(s / 4.6, 5)) + .35 * np.abs(k.noise1(s / 1.9, 6)); big = 1.0 if y0 < 70 else 1.8
+        h = -.9 + big * (1.9 + 1.0 * n1) * ss(-1.0, .8, d) + .26 * np.clip(d, 0, 16) ** .92 + 3.4 * np.exp(-e / 2.3) * ss(.5, 3, d) - .85 * flute * ss(.1, 1.8, d) * ss(16, 4, d) * big + facets(warp, 3.1 * big, g, .15, .42 * big, .40, .22 * big) * ss(-.3, 1.6, d)
+        F = np.arange(len(q)).reshape(X.shape[:2]); F = np.stack([F[:-1, :-1], F[:-1, 1:], F[1:, 1:], F[1:, :-1]], -1).reshape(-1, 4); keep = (d > -1.3 * big) & (d < (26 if y0 < 70 else 90)) & ((e < 9) | (d < 12) | (y0 > 70)); F = F[keep[F].all(1)]; m.add(np.c_[q, h], np.vstack([F[:, [0, 1, 2]], F[:, [0, 2, 3]]]), 1.0)
+    return m
 
 
 def boulder(g, size):
@@ -73,11 +88,13 @@ def rubble():
     top, m = m, M()          # 拱门边上的几块跟着拱门一起剖
     for x, y, s in [(-15.2, -36.5, 1.15), (-20.5, -31.5, .9), (-9.0, -37.5, .8), (-24.0, -24.0, .9), (-32.6, -7.5, 1.0), (-36.8, 5.5, 1.3), (-38.6, 14.5, 1.0), (-26.8, 53, 1.5), (-33.5, 36.5, 1.2), (36.5, 6, 1.4), (37.5, 18, 1.2), (40.5, 30.5, 1.5), (46, 44, 1.6), (35.5, -5, 1.1), (50, 62, 1.9), (55, 90, 2.4), (-35, 97, 2.4), (-2, 113, 2.6)]: put(x, y, .3 * s, s)
     return m, top
-def spire(g, x, y, r, h, seed, lean=(.0, .0)):
-    """断柱：几根石柱并着，断得一高一低，最高那根收成一个尖。"""
+def spire(g, x, y, r, h, lean=(.0, .0)):
+    """断柱：几条尖石头挤着往上长，断得一高一低，当中那条最高、收成一个尖。"""
     m = M()
-    for i in range(5):
-        a = i * 2.4 + g.random(); o = A(math.cos(a), math.sin(a)) * r * (.62 if i else 0); t = h * (1 if i == 0 else g.uniform(.32, .74)); n = 7; w = r * g.uniform(.5, .62); z = np.r_[-1.0, np.linspace(0, t, 9)]; s = np.where(z < t * .55, 1, 1 - (.86 if i == 0 else .25) * ((z - t * .55) / (t * .45)).clip(0) ** 1.2) * (1.25 - .25 * ss(-1, t * .3, z)); q = np.arange(n) * 2 * math.pi / n; V = np.stack([x + o[0] + w * s[:, None] * np.cos(q) + lean[0] * z[:, None], y + o[1] + w * s[:, None] * np.sin(q) + lean[1] * z[:, None], np.repeat(z[:, None], n, 1)], -1); V[..., :2] += .16 * r * np.stack([fbm(V / (r * .8), seed + i, 2), fbm(V / (r * .8) + 7, seed + i, 2)], -1); c = V[-1].mean(0) + [0, 0, .3 * r * (.2 + (i > 0))]; W = np.concatenate([V, V[:, :1]], 1); m.put(k.grid(W)); u = np.arange(n); m.add(np.vstack([V[-1], c]), np.stack([u, (u + 1) % n, np.full(n, n)], 1))
+    for i in range(6):
+        a = i * 2.4 + g.random(); o = A(math.cos(a), math.sin(a)) * r * (.78 if i else 0); t = h * (1 if i == 0 else g.uniform(.26, .66)); w = r * (.72 if i == 0 else g.uniform(.40, .60)); n = 6; u = (np.arange(n) + g.uniform(-.3, .3, n)) / n * 2 * np.pi; tip = lean if i == 0 else A(*lean) + o / r * -.04; P = []
+        for z, s in ((-1.0, 1.35), (.12 * t, 1.12), (.42 * t, .86), (.72 * t, .55), (t, .10 if i == 0 else .26)): P.append(np.c_[A(x, y) + o + np.array(tip) * z + np.c_[np.cos(u), np.sin(u)] * (w * s * g.uniform(.84, 1.16, (n, 1))), np.full(n, z) + g.normal(0, .03 * t, n)])
+        for lo, hi in zip(P[:-1], P[1:]): m.add(*rock.hull(np.vstack([lo, hi])), float(np.clip(1.1 + g.normal(0, .08), .9, 1.35)))
     return m
 def ruins():
     """远处雾里旧城的两座残塔。"""
@@ -94,8 +111,8 @@ def chart(L, n=1024, reach=6.0):
     from PIL import Image
     x, y = np.meshgrid(MAP[0] + (np.arange(n) + .5) / n * MAP[2], MAP[1] + (np.arange(n) + .5) / n * MAP[2]); P = np.stack([x, y], -1); d = cKDTree(L).query(P.reshape(-1, 2), workers=-1)[0].reshape(n, n); d = np.where(inside(P, L), -d, d); Image.fromarray((np.clip(d / reach * .5 + .5, 0, 1) * 255 + .5).astype(np.uint8)[::-1]).save(f'{p.STAGE}/图_岸距.png')
 def build():
-    g = k.rng(31); s, L = shelf(); V, F, C = s.tris(); low, top = rubble(); r = M().put(low); sp = M().put(spire(g, 34.6, 30.5, 1.35, 8.6, 70, (.05, .02))).put(spire(g, 33.6, 9.0, 1.15, 5.0, 80, (.05, -.03))).put(spire(g, 38.0, 22.0, .8, 3.0, 90)); N = needle()
-    k.save(f'{p.WORK}/针.npz', {'针': (*N.tris(), None)}); k.save(f'{p.WORK}/岸.npz', {'岸_石格': (V, F, C, None), '岸_石块': (*r.tris(), None), '岸_门边石': (*top.tris(), None), '岸_断柱': (*sp.tris(), None), '岸_残塔': (*ruins().tris(), None)}); np.save(f'{p.WORK}/岸线.npy', L); chart(L); return V, F, L
+    g = k.rng(31); s, L = shelf(); V, F, C = s.tris(); low, top = rubble(); r = M().put(low); sp = M().put(spire(g, 34.6, 30.0, 2.1, 11.0, (.05, .02))).put(spire(g, 34.0, 9.4, 1.9, 7.0, (.07, .02))).put(spire(g, 37.6, 37.0, .7, 5.4, (.03, .03))).put(spire(g, 37.6, 20.0, .8, 3.4)); N = needle()
+    k.save(f'{p.WORK}/针.npz', {'针': (*N.tris(), None)}); k.save(f'{p.WORK}/岸.npz', {'岸_石格': (V, F, C, None), '岸_坡': (*bank().tris(), None), '岸_石块': (*r.tris(), None), '岸_门边石': (*top.tris(), None), '岸_断柱': (*sp.tris(), None), '岸_残塔': (*ruins().tris(), None)}); np.save(f'{p.WORK}/岸线.npy', L); chart(L); return V, F, L
 
 
 if __name__ == '__main__': build()

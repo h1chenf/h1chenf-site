@@ -44,7 +44,7 @@ def tread(x):
 def _eyes():
     rows = []
     for x, dx, back, up, yaw, tilt in [(-26.6, 5.6, 11.6, 2.6, 76, 9), (-23, 5.0, 11.4, 2.6, 77, 9), (-19.5, 4.0, 11.2, 2.7, 80, 9), (-15, 2.6, 11.1, 2.9, 84, 10), (-10, 1.6, 11.1, 2.8, 87, 9), (-4, .8, 11.1, 2.5, 90, 8), (2, .3, 11.1, 2.3, 91, 7), (8, -.6, 11.1, 2.2, 94, 7), (13, -1.7, 11.2, 2.3, 98, 7.5), (18, -2.8, 11.3, 2.4, 102, 8), (23, -3.6, 11.4, 2.5, 104, 8.5), (26.6, -4.2, 11.5, 2.5, 105, 8.5)]:
-        q = np.linspace(-2.2, 2.2, 9); z = float(np.mean(walk(x + q))); rows.append((s_at(x), x + dx * .62, lane(x) - back, z + up, yaw, tilt, 0))
+        q = np.linspace(-2.2, 2.2, 9); z = float(np.mean(walk(x + q))); rows.append((s_at(x), x + dx * .62, lane(x) - back, z + up, yaw, tilt, float(x < -14)))          # 左边崖沿上立着几块石头，走到那儿剖开
     return np.array(rows, float)
 EYES = _eyes(); FROM, TO = EYES[0, 0], EYES[-1, 0]
 
