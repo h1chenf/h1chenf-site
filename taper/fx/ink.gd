@@ -1,11 +1,13 @@
 extends Node3D
 ## 墨：顺着刀甩出去的、敌人出招溅起来的、滴下来的、落在地上的。灰模里只有黑的一种，没有刀光。
-## 唯一有颜色的是金芒（docs/08 的 vfx_parry_gold）：架得住的招出手前，尖上亮一点；架住的那一格，碰上的地方闪一下。
+## 有颜色的只有两样：金芒（docs/08 的 vfx_parry_gold），架得住的招出手前，尖上亮一点，架住的那一格，碰上的地方闪一下；
+## 红芒（vfx_crimson），架不住、要闪的招出手前亮。
 ## 谁要溅墨，叫一声 get_tree().call_group("ink", "splash", …)，不用认得这个文件。长度是米，快慢是米每秒。
 
 const MOST: int = 320                ## 最多同时飞多少点
 const SPOTS: int = 72                ## 地上最多留多少块
 const GOLD: Color = Color(1.0, 0.86, 0.44)
+const RED: Color = Color(0.88, 0.34, 0.30)
 const GLINT: int = 25                ## 金芒亮几格
 const Z: float = 0.25                ## 都在人前面一点
 const Warm: GDScript = preload("res://look/warm.gd")
@@ -140,9 +142,9 @@ func drip(at: Vector2, vy: float, ground: float) -> void:
 	_drops.append({"at": at, "vy": vy, "floor": ground})
 
 
-## 金芒，跟着某个点走。where 返回那个点这会儿在哪。
-func glint(where: Callable) -> void:
-	_star(where, GLINT, 0.36, false)
+## 金芒，跟着某个点走。where 返回那个点这会儿在哪。red：架不住的招，亮红的。
+func glint(where: Callable, red: bool = false) -> void:
+	_star(where, GLINT, 0.36, false, red)
 
 
 ## 架住了：碰上的那一点闪一下，一出来就最亮，很快没了。
@@ -150,10 +152,12 @@ func clash(at: Vector2) -> void:
 	_star(func() -> Vector2: return at, 9.0, 0.62, true)
 
 
-func _star(where: Callable, life: float, big: float, now: bool) -> void:
+func _star(where: Callable, life: float, big: float, now: bool, red: bool = false) -> void:
 	var m: MeshInstance3D = MeshInstance3D.new()
 	m.mesh = _spark
 	m.material_override = _gold.duplicate()
+	if red:
+		m.material_override.albedo_color = RED
 	add_child(m)
 	_stars.append({"where": where, "age": 0.0, "life": life, "big": big, "now": now, "node": m})
 	_shine(_stars[-1])

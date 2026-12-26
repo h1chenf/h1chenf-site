@@ -2,7 +2,7 @@ extends "res://ui/pen.gd"
 ## 按 Esc 停住：接着玩、重来、换一间、退出；底下是要用户定的两样，镜头的开关和每招顺不顺手，点一下就当场生效、当场记下。
 ## 鼠标点，或者方向键选、回车定，手柄也行。
 
-const NAMES: Dictionary[String, String] = {"crane": "打濡墨鹤", "grey": "木桩和台子"}
+const NAMES: Dictionary[String, String] = {"crane": "打濡墨鹤", "grey": "木桩和台子", "town": "开局小镇", "loom": "打裁缝"}
 
 var main: Node3D
 var _first: Button

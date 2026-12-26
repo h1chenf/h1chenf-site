@@ -760,8 +760,8 @@ func _land(dir: int) -> void:
 
 ## 踩着地走一格，返回往右挪几米。
 func _walk(dir: int) -> float:
-	if dodge_t < 0 and dir != 0 and test_move(global_transform, Vector3(0.04 * dir, 0.0, 0.0)):
-		dir = 0                                 # 顶着墙：站住，不在原地蹬腿
+	if dodge_t < 0 and dir != 0 and test_move(global_transform.translated(Vector3(0.0, 0.05, 0.0)), Vector3(0.04 * dir, 0.0, 0.0)):
+		dir = 0                                 # 顶着墙：站住，不在原地蹬腿。抬起一点再探，坡不算墙
 	var air: bool = dodge_t >= 0 and not test_move(global_transform, Vector3(0.0, -0.12, 0.0))
 	if not loco.active or _by != "loco":
 		var drawn: int = _drawn_face()

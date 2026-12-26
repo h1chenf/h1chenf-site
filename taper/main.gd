@@ -19,7 +19,7 @@ const Thread_: GDScript = preload("res://fx/thread.gd")
 const Hud: GDScript = preload("res://ui/hud.gd")
 const Pause: GDScript = preload("res://ui/pause.gd")
 const Lab: GDScript = preload("res://lab/lab.gd")
-const ROOMS: PackedStringArray = ["crane", "grey"]
+const ROOMS: PackedStringArray = ["crane", "grey", "town", "loom"]
 
 const GRAZED: Array = [0.3, 21]      ## 慢镜：擦着刀躲开，放到几成快、慢几个物理帧
 ## 倒下以后：碎开给人看、暗下去、黑着（这时候重新摆好）、亮起来，各几格
