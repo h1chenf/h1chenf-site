@@ -6,7 +6,7 @@ import bpy
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import cam
 WORK = os.path.expanduser(os.environ.get('STREET_WORK', '~/work/street'))
-GREY = dict(灰泥=.62, 石=.42, 路=.34, 土=.18, 木=.30, 瓦=.30, 玻璃=.06, 铁=.10, 布=.60, 麻=.55, 皮=.60, 发=.10, 衣=.24, 裤=.18, 靴=.10, 巾=.62, 叶=.30, 树皮=.24, 塔=.50, 水=.02, 屋里=.05, 牌=.60, 字=.04, 陶=.36, 亮=.8)
+GREY = dict(灰泥=.62, 石=.42, 路=.34, 土=.18, 木=.30, 瓦=.30, 玻璃=.06, 铁=.10, 布=.60, 麻=.55, 皮=.60, 发=.10, 衣=.24, 裤=.18, 靴=.10, 巾=.62, 叶=.30, 树皮=.24, 塔=.50, 水=.02, 屋里=.05, 牌=.60, 字=.04, 陶=.36, 亮=.8, 彩=.5)
 
 
 def material(kind, flat):
@@ -17,7 +17,7 @@ def material(kind, flat):
     if kind == '亮': b.inputs['Emission Color'].default_value = (1, .74, .42, 1); b.inputs['Emission Strength'].default_value = 60
     if kind == '叶':          # 叶子薄，背着光也透一点
         t = N.new('ShaderNodeBsdfTranslucent'); t.inputs['Color'].default_value = (g, g, g, 1); x = N.new('ShaderNodeMixShader'); x.inputs[0].default_value = .35; T.links.new(b.outputs[0], x.inputs[1]); T.links.new(t.outputs[0], x.inputs[2]); T.links.new(x.outputs[0], N['Material Output'].inputs['Surface'])
-    if kind == '玻璃_灯': g = N.new('ShaderNodeBsdfTransparent'); T.links.new(g.outputs[0], N['Material Output'].inputs['Surface'])
+    if kind in ('玻璃_灯', '彩'): g = N.new('ShaderNodeBsdfTransparent'); T.links.new(g.outputs[0], N['Material Output'].inputs['Surface'])
     return m
 
 
@@ -36,7 +36,8 @@ def lights(s, on):
     if '日' in on: l = bpy.data.lights.new('日', 'SUN'); l.energy = 3.4; l.angle = math.radians(1.2); o = bpy.data.objects.new('日', l); o.rotation_euler = cam.SUN; s.collection.objects.link(o)
     if '灯' in on or '火' in on: l = bpy.data.lights.new('灯', 'POINT'); l.energy = cam.LAMP_W; l.shadow_soft_size = .035; o = bpy.data.objects.new('灯', l); o.location = cam.lamp(); s.collection.objects.link(o)
     if '火' in on:          # 只当那儿有一团火：灯架子、灯壳不挡它，光能一直铺到街面上
-        for n in ('铁_灯', '铁_灯臂', '铁_灯芯座', '玻璃_灯', '亮_灯芯'): s.collection.objects[n].visible_shadow = False
+        for o in s.collection.objects:
+            if o.name.split('_')[-1].startswith('灯'): o.visible_shadow = False
     for m in bpy.data.materials:
         if m.name == '亮' and '灯' not in on: m.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 0
 

@@ -204,8 +204,14 @@ def lengthwise(V, i, c):
     n = np.maximum(np.bincount(i, minlength=c), 1)[:, None]; m = np.stack([np.bincount(i, V[:, a], c) for a in range(3)], 1) / n; q = V - m[i]; K = np.stack([np.stack([np.bincount(i, q[:, a] * q[:, b], c) for b in range(3)], 1) for a in range(3)], 1) + np.eye(3) * 1e-9; _, E = np.linalg.eigh(K); one, two = E[:, :, 2], E[:, :, 1]; one = one * np.where(one[:, 2:] + .3 * one[:, :1] < 0, -1, 1); return one[i].astype(np.float32), np.stack([(q * one[i]).sum(1), (q * two[i]).sum(1)], 1).astype(np.float32)
 
 
-if __name__ == '__main__':
+def store(P, out=WORK, **more):
+    """存成 街.npz；more：另外几样小数（比如灯挪到哪儿），各存一个 json。"""
+    import json
     from light import pieces
-    out = sys.argv[1] if len(sys.argv) > 1 else WORK; os.makedirs(out, exist_ok=True); P = build(); D = {}; base = 0
+    os.makedirs(out, exist_ok=True); D = {}; base = 0
     for n, (V, F, C) in P.items(): c, i = pieces(V, F); D[n + '|T'], D[n + '|U'] = lengthwise(V, i, c); D[n + '|V'] = V.astype(np.float32); D[n + '|F'] = F.astype(np.int32); D[n + '|C'] = C.astype(np.float32); D[n + '|I'] = (i + base).astype(np.int32); base += c
-    import json; json.dump(ROOFS, open(f'{out}/瓦顶.json', 'w'), ensure_ascii=False); np.savez(f'{out}/街.npz', **D); print(len(P), '样', sum(len(p[1]) for p in P.values()), '面', base, '块'); [print(f'{n} {len(p[1])}', end='  ') for n, p in sorted(P.items(), key=lambda q: -len(q[1][1]))[:14]]
+    for n, v in dict(瓦顶=ROOFS, **more).items(): json.dump(v, open(f'{out}/{n}.json', 'w'), ensure_ascii=False)
+    np.savez(f'{out}/街.npz', **D); print(len(P), '样', sum(len(p[1]) for p in P.values()), '面', base, '块'); [print(f'{n} {len(p[1])}', end='  ') for n, p in sorted(P.items(), key=lambda q: -len(q[1][1]))[:14]]
+
+
+if __name__ == '__main__': store(build(), sys.argv[1] if len(sys.argv) > 1 else WORK)
