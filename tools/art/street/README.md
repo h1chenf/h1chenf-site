@@ -40,6 +40,24 @@ cd looks && for a in plain glass black lacquer fire line; do ../../.venv/bin/pyt
 
 费时间的几步存在 `画/存/`，街或者切块的办法改了就把它删掉。
 
+## 拼：黑底、夜火，加上六张散图
+
+用户留下黑底、夜火两套，另外散着留了六张图。`mix.py` 还是这条街、这个镜头，只把六张散图放进去：石板路铺地，香炉做成门口那盏灯和远处的塔，彩玻璃镶在灯上，珐琅龙做招牌，壁画在杂货铺墙上，星空在天上。`looks/mix.py` 按“颜色归谁管”画了三种拼法，四张图，哪种都还没定。
+
+```bash
+export STREET_WORK=~/work/street_mix                  # 和上面那条街分开放
+mkdir -p $STREET_WORK/图; M=https://storage.googleapis.com/gcs-public-data--met
+curl -o $STREET_WORK/图/壁画.jpg $M/42716/0.jpg; curl -o $STREET_WORK/图/龙.jpg $M/464565/0.jpg      # 大都会博物馆放开版权的照片，原样存，别缩
+../.venv/bin/python mix.py
+for a in 形 倒 天 灯; do ../.venv/bin/python layers.py $a; done; ../.venv/bin/python layers.py 火 采=16
+cd looks && ../../.venv/bin/python mix.py 光 物 黑 火                    # 一张三十秒上下
+```
+
+- 光：没光的地方是黑底，火照到哪儿，哪儿才有颜色。
+- 物：整张是黑底，只有灯、招牌、墙上的画、天自己带颜色。
+- 黑、火：两套不混，各画一整张。夜火那张不画灯上的烟，只拿它的颜色和光。
+- 墙上的画和牌子上的龙是把照片贴上去看效果，进游戏要自己画。
+
 ## 改的时候
 
 - 两汪积水叠着的地方要错开一点高，不然互相挡住，照出一块死黑。

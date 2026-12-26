@@ -72,7 +72,7 @@ def jewel(img):          # 招牌：珐琅的龙，蓝底金字，金边。珐�
     img = np.where(face_[..., None], D * 1.35 + .10 * gloss[..., None], img); gold = rgb('d99a34') * (.18 + 1.0 * np.clip(n @ np.float32([-.30, -.72, .60]), 0, 1) ** 1.6 + .5 * lamp)[..., None] + rgb('fff0c0') * (.7 * sheen + .6 * gloss)[..., None]; img = np.where(of('金')[..., None], gold, img); img = np.where(near('牌_牌面')[..., None], rgb('1c3f9c') * (1.0 + .12 * noise(3, 51) + .12 * noise(9, 52, 2))[..., None] + .15 * gloss[..., None], img); return np.where(of('字')[..., None], rgb('f0b848') * 1.1, img)
 def by_thing():
     w, eye = soften(rub()); img = chalk + (pit - chalk) * (coal(w, eye, 0.0, False) * .997)[..., None]; grain = .5 * noise(3, 51) + .5 * noise(9, 52, 2)
-    v = np.clip(yy / 900, 0, 1); blue = np.stack([np.interp(np.where(S.pool, .55, v), np.linspace(0, 1, 5), x) for x in hexes('060d34 0d1c5c 1c3a92 3f66b4 7f9cc4').T], -1).astype(np.float32) * (1 + .10 * grain + .10 * keep('黑_天', lambda: strokes(np.dstack([np.ones((H, W)), .05 * noise(300, 4)]).astype(np.float32), 130, 5, 3.0)))[..., None]; blue = np.where(near_tub[..., None], blue * .16, blue); img = np.where(sky[..., None], blue, img); img = mix(img, rgb('ffe7a0') * 1.15, star)
+    v = np.clip(yy / 900, 0, 1); blue = np.stack([np.interp(np.where(S.pool, .55, v), np.linspace(0, 1, 5), x) for x in hexes('060d34 0d1c5c 1c3a92 3f66b4 7f9cc4').T], -1).astype(np.float32) * (1 + .10 * grain + .10 * keep('黑_天', lambda: strokes(np.dstack([np.ones((H, W)), .05 * noise(300, 4)]).astype(np.float32), 130, 5, 3.0)))[..., None]; img = np.where((sky & ~near_tub)[..., None], blue, img); img = mix(img, rgb('ffe7a0') * 1.15, star)
     m = mural * (.34 + 1.7 * np.clip(lamp, 0, 1.1))[..., None] * (1 + .05 * grain)[..., None]; img = np.where(wall[..., None], m, img)
     img = jewel(img)
     img = np.where(glass[..., None], GLASS * 1.35 * (1 - .97 * LEAD)[..., None], img); return shine(img, .8, 'c8c0b0')
@@ -80,7 +80,7 @@ def by_thing():
 def by_fire():
     import fire
     def own_(loc): loc = loc.copy(); loc[wall] = (rgb('f4dcb0') * np.clip(PIC, .12, 1.6)[..., None])[wall]; loc[face_] = (rgb('ffe6b8') * (.07 + 1.1 * np.maximum(ss(.0, .10, D[..., 0] - D[..., 2]), ss(.35, .6, lum(D))))[..., None])[face_]; m = of('路'); loc[m] *= np.clip(1 + 2.2 * (S.tone[m] - 1), .5, 1.6)[:, None]; return loc
-    out = fire.paint(S, own_, star, 176, gl(2330, 420, 520, 560)); g = noise(3.2, 11); v = np.clip(.52 + .62 * lum(GLASS) + .05 * g, 0, 1); R = hexes('641c18 a03416 d8661e f2a044 fad692 fff6d8'); i = np.clip(v * 5, 0, 4.999); k = i.astype(int); c = R[k] + (R[k + 1] - R[k]) * ss(.3, .7, i - k)[..., None]; out = np.where(near('铁_灯')[..., None], rgb('2a120a') * (.5 + 1.2 * np.clip(S.n @ np.float32([-.4, -.6, .6]), 0, 1))[..., None], out); return shine(np.where(glass[..., None], c * (1 - .97 * LEAD)[..., None], out), .7)
+    out = fire.paint(S, own_, star, False, gl(2330, 420, 520, 560)); g = noise(3.2, 11); v = np.clip(.52 + .62 * lum(GLASS) + .05 * g, 0, 1); R = hexes('641c18 a03416 d8661e f2a044 fad692 fff6d8'); i = np.clip(v * 5, 0, 4.999); k = i.astype(int); c = R[k] + (R[k + 1] - R[k]) * ss(.3, .7, i - k)[..., None]; out = np.where(near('铁_灯')[..., None], rgb('2a120a') * (.5 + 1.2 * np.clip(S.n @ np.float32([-.4, -.6, .6]), 0, 1))[..., None], out); return shine(np.where(glass[..., None], c * (1 - .97 * LEAD)[..., None], out), .7)
 
 
 if __name__ == '__main__':

@@ -4,8 +4,8 @@
 from common import *
 
 
-def paint(S, own=None, star=None, tall=84, pale=0):
-    """own：把每样东西的底色再改一道；star：换一片星星；tall：灯顶比灯心高多少像素，烟从那儿起；pale：天上哪儿亮一点，好衬出远处的塔。改了底色的，灯苗自己另画。"""
+def paint(S, own=None, star=None, smoke=True, pale=0):
+    """own：把每样东西的底色再改一道；star：换一片星星；smoke：灯顶上那缕烟画不画；pale：天上哪儿亮一点，好衬出远处的塔。改了底色的，灯苗自己另画。"""
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float32); near = lambda *q: S.named(*q); of = S.of; sky = ~S.hit; P = S.p; q = np.array(cam.lamp()); lx, ly = 2 * cam.view(q)[:2]; hexes = lambda s: np.stack([rgb(h) for h in s.split()]); upright = lambda c, s, o=1, st=1.0: noise(c, s, o, h=W, w=H, stretch=st).T
 
     # ---------- 一、火照到多少 ----------
@@ -35,9 +35,9 @@ def paint(S, own=None, star=None, tall=84, pale=0):
     t = ss(.12, .34, warm + g * .10) * np.where(sky, .8, 1); out = dark * (1 - t)[..., None] + glowing * t[..., None]; out = np.where(near('字')[..., None], out * .10, out); out = np.where(tub[..., None], rgb('1c2a34') * (1 + .5 * g + .12 * wood)[..., None], out); say('夜好了')
 
     # ---------- 四、烟、火苗 ----------
-    r = np.random.default_rng(9); e = np.linspace(0, 1, 60); mid = lx + 26 * np.sin(e * 9.5) * e ** .5 + 560 * e ** 2.1; top = ly - tall - 930 * e; L = [[], []]          # 一缕烟：灯顶上起，先是一根，往上散成几根
+    r = np.random.default_rng(9); e = np.linspace(0, 1, 60); mid = lx + 26 * np.sin(e * 9.5) * e ** .5 + 560 * e ** 2.1; top = ly - 84 - 930 * e; L = [[], []]          # 一缕烟：灯顶上起，先是一根，往上散成几根
     for k in range(15): p = r.uniform(0, 6.28); w = r.normal(0, 1); L[k % 2].append((np.c_[mid + w * (3 + 150 * e ** 1.5) + (4 + 60 * e ** 1.3) * np.sin(e * (7 + 4 * r.random()) + p) * r.uniform(.4, 1), top], (2.2 + 26 * e ** 1.4 * r.uniform(.4, 1.3)) * ss(1.02, .72, e)))
-    veil = np.clip(.55 * blur(draw(L[0]), 5) + .55 * blur(draw(L[1]), 14), 0, 1) * (1 + .35 * noise(60, 41, 3)) * ss(1000, 420, np.abs(yy - ly)) * (S.far > 6.4); veil = np.clip(veil, 0, 1); warm_ = .52 * np.exp(-rr / 330) + .10
+    veil = np.clip(.55 * blur(draw(L[0]), 5) + .55 * blur(draw(L[1]), 14), 0, 1) * (1 + .35 * noise(60, 41, 3)) * ss(1000, 420, np.abs(yy - ly)) * (S.far > 6.4) * smoke; veil = np.clip(veil, 0, 1); warm_ = .52 * np.exp(-rr / 330) + .10
     sm = steps(np.clip(warm_ + .12 * veil, 0, 1), R); cs = steps(np.clip(.30 + .55 * veil, 0, 1), hexes('0d141a 1c2830 36464f 5c6c72 8c9698'), .3, .4); sm = cs + (sm - cs) * ss(.12, .34, warm_ + g * .10)[..., None]; out = out + (sm - out) * (veil * .30 + .42 * ss(.25, .85, veil * 1.1 + g * .6))[..., None]
     fl = lambda dx, dy, w, h: ss(1.05, .75, np.hypot((xx - lx - dx - 5 * np.sin((yy - ly) / 26)) / (w * np.clip(.30 + .9 * ss(-h, h * .75, yy - ly - dy), .05, 1.2)), (yy - ly - dy) / h)); say('烟好了'); return out if own else mix(mix(out, rgb('ffd27a'), fl(0, -8, 15, 58)), rgb('fffbe8'), fl(0, 2, 9, 40))
 
