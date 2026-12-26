@@ -154,6 +154,9 @@ def underfoot(q):
 # ---------- 存 ----------
 NEAR = .03          # 离撕口这么近的三角才画软边
 KNEE, WHITE = .50, .84          # 亮过 KNEE 就慢慢压，再亮也到不了 WHITE：裙子转到灯跟前褶子还在，不是一片死白
+FLOOR = .036          # 褶缝、破口里头再暗也有布本来颜色的这几成：图上最暗的地方也是深灰，不是死黑
+SHADE = dict(右=((0, 1), (2.4, 1), (3.4, .68), (6.6, .70), (8.2, .97), (10, 1)), 左=((0, .86), (2.6, .86), (4.0, .95), (5.8, .92), (7.6, .72), (10, .72), (12, .85)))          # 图上两幅白幕挨着黑幕的那一段压暗了：(离地几米, 剩几成)，只管台口两边
+def shade(P, side): h, k_ = zip(*SHADE[side]); return 1 - (1 - np.interp(P[..., 2], h, k_)) * ss(3.6, 5.2, P[..., 0])
 def soft(C): l = C.max(2); return C * (np.where(l > KNEE, KNEE + (WHITE - KNEE) * (1 - np.exp(-np.maximum(l - KNEE, 0) / (WHITE - KNEE))), l) / np.maximum(l, 1e-6))[..., None]
 def store(items):
     """items：[dict(name, kind, P 格×点×3, C 格×点×3, F, away, clips, rig, instead)]。"""
@@ -164,7 +167,7 @@ def store(items):
     fold = crease(); lines = [*push(fold), fold.shape[1], fold.shape[0]]
     for q in items:
         f_ = q.get('flip', 1); P, C, n = q['P'] * np.float32([f_, 1, 1]), q['C'], q['P'].shape[1]; mid = (P.reshape(-1, 3).min(0) + P.reshape(-1, 3).max(0)) / 2 if not q.get('rig') else np.asarray(q['at'], float); G = pack.turn(P - mid); sheer = q.get('sheer', 0 * q['away']); f = np.asarray(q['F'])[:, [0, 2, 1] if f_ > 0 else [0, 1, 2]].astype(np.uint32); u = q['away'][f]; core = f[(sheer[f].min(1) < .01) & (u.max(1) > 0)]; edge = f[(u.max(1) > 0) & ((u.min(1) < NEAR) | (sheer[f].max(1) >= .01))]; edge = edge[np.argsort(np.where(sheer[edge].max(1) < .01, -1e3, -q['far'][edge].mean(1) if 'far' in q else 0), kind='stable')];          # 薄的一溜溜从远到近画，叠起来才不花
-        rows = -(-n // WIDE); H = rows * len(P); C = soft(C); top = float(C.max()); big = np.zeros((len(P), rows * WIDE, 4), np.float16); big[:, :n, :3] = G; lit = np.zeros((len(P), rows * WIDE, 4), np.uint8); lit[:, :n, :3] = pack.u8(np.sqrt(np.clip(C / top, 0, 1)), np.random.default_rng(2)); lit[..., 3] = 255; print(q['name'], '一格', n, '点', len(P), '格', len(core), '面，软边', len(edge), '面；图', WIDE, '×', H, round((big.nbytes + lit.nbytes) / 1e6), 'MB；最亮', round(top, 3))
+        rows = -(-n // WIDE); H = rows * len(P); C = soft(np.hypot(C * (shade(q['P'], q['name'][-1])[..., None] if q['kind'] == '幕' else 1), FLOOR * q['tint'])); top = float(C.max()); big = np.zeros((len(P), rows * WIDE, 4), np.float16); big[:, :n, :3] = G; lit = np.zeros((len(P), rows * WIDE, 4), np.uint8); lit[:, :n, :3] = pack.u8(np.sqrt(np.clip(C / top, 0, 1)), np.random.default_rng(2)); lit[..., 3] = 255; print(q['name'], '一格', n, '点', len(P), '格', len(core), '面，软边', len(edge), '面；图', WIDE, '×', H, round((big.nbytes + lit.nbytes) / 1e6), 'MB；最亮', round(top, 3))
         head.append(dict(name=q['name'], kind=q['kind'], n=n, wide=WIDE, rows=rows, keys=len(P), clips=q['clips'], fps=q['fps'], top=top, mid=pack.turn(mid).tolist(), box=[G.reshape(-1, 3).min(0).tolist(), G.reshape(-1, 3).max(0).tolist()], pose=push(big), light=push(lit), idx=push(core), edge=push(edge), uv=push(np.stack([q['away'], sheer], 1).astype(np.float32)), on=push(q['on'].astype(np.float32)), rig=q.get('rig', ''), instead=q['instead'], **q.get('more', {})))
         if 'under' in q:          # 一格一小张，十张一排；四边各留一格，免得取到隔壁那张
             u = q['under'][..., ::f_]; m_, h_, w_ = u.shape; T = np.full((-(-m_ // 10) * h_, 10 * w_), 255, np.uint8)
