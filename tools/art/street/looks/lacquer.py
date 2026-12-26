@@ -59,9 +59,7 @@ cloud(2050, 215, 66); cloud(2170, 640, 58, -1); cloud(2470, 60, 44, 1); say('花
 o = On(of('瓦') & ~plate & (S.far < 14), d1=d1, uv=S.uv); o.paint(c, rgb('4a2016')); o.paint(c, rgb('7a3a26'), ss(6, 30, o.d1) * .8); o.top(gold, line(np.abs(o.d1 - 7), 1.6) * .9)
 
 # 脸
-E = []; near_h = near('皮_头')
-for q in (-1, 1): E += [(bend(f_([(q * .013, -.0965, 1.6425), (q * .030, -.0945, 1.6500), (q * .050, -.078, 1.6430)])), 1.5) for f_ in (head(),)] + [(bend(f_([(q * .015, -.0940, 1.6225), (q * .031, -.0955, 1.6275), (q * .049, -.0820, 1.6235)])), 1.5) for f_ in (head(),)] + [(f_([(q * .031, -.0945, 1.6245), (q * .031, -.0945, 1.6215)]), 2.0) for f_ in (head(),)]
-f = head(); E += [(bend(f([(.010, -.1050, 1.6200), (.013, -.1120, 1.5975), (.002, -.1130, 1.5935), (-.010, -.1080, 1.5965)])), .9), (bend(f([(-.020, -.0980, 1.5690), (0, -.1035, 1.5670), (.020, -.0980, 1.5690)])), 1.0)]; ink = np.where(near_h, line(d2, 1.6), ink); ink = np.maximum(ink, draw(E)); ck = sum(np.exp(-((xx - q[0]) ** 2 + (yy - q[1]) ** 2) / 90) for q in f([(-.036, -.085, 1.596), (.036, -.085, 1.596)])); o = On(near_h, k=ck.astype(np.float32)); o.paint(c, rgb('cf6a50'), o.k * .55); lip = draw([(f([(-.012, -.1, 1.5665), (.012, -.1, 1.5665)]), 2.6)]); o = On(near_h, k=lip); o.paint(c, rgb('b03a2a'), o.k)
+f = head(); near_h = near('皮_头'); ink = np.where(near_h, line(d2, 1.6), ink); ink = np.maximum(ink, draw(face())); ck = sum(np.exp(-((xx - q[0]) ** 2 + (yy - q[1]) ** 2) / 90) for q in f([(-.036, -.085, 1.596), (.036, -.085, 1.596)])); o = On(near_h, k=ck.astype(np.float32)); o.paint(c, rgb('cf6a50'), o.k * .55); lip = draw([(f([(-.012, -.1, 1.5665), (.012, -.1, 1.5665)]), 2.6)]); o = On(near_h, k=lip); o.paint(c, rgb('b03a2a'), o.k)
 
 # ---------- 四、旧：裂、掉、灰 ----------
 wx, wy = xx + 26 * n1(120, 51), yy + 26 * n1(120, 52); _, k1 = cells(wx / 150, wy / 190, 1); _, k2 = cells(wx / 44, wy / 52, 2); pat = ss(-.2, .7, n1(520, 53)); crack = np.maximum(ss(.020, .004, k1) * .75, ss(.05, .012, k2) * .42 * pat) * np.select([sky, soft | of('发')], [.35, .30], 1)
