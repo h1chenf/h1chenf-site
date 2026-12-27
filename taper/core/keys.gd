@@ -21,6 +21,9 @@ const TABLE: Array[Array] = [
 	["yishan", [KEY_M], [JOY_BUTTON_DPAD_LEFT], []],
 	["feisuo", [KEY_Y], [], []],
 	["huizhen", [KEY_P], [], []],
+	["look_1", [KEY_1], [], []],           # 送行驿门口那条街：换画法
+	["look_2", [KEY_2], [], []],
+	["look_3", [KEY_3], [], []],
 ]
 
 

@@ -34,7 +34,14 @@ func _draw() -> void:
 		y -= px * 2.2
 	var x: float = write(Vector2(LEFT, y), "镜头：", px + 5, DIM)
 	x = write(Vector2(x, y), main.cam.SHOTS[main.cam.shot]["name"], px + 5)
-	write(Vector2(x + 14.0, y + 5.0), "F1 换着看" if main.cam.force == main.cam.PLAY else "F1 按出来的，再按换下一种", px, DIM)
+	x = write(Vector2(x + 14.0, y + 5.0), "F1 换着看" if main.cam.force == main.cam.PLAY else "F1 按出来的，再按换下一种", px, DIM)
+	var looks: PackedStringArray = main.room.looks()
+	if not looks.is_empty():
+		x = write(Vector2(x + 40.0, y), "画法：", px + 5, DIM)
+		x = write(Vector2(x, y), looks[main.room.look], px + 5)
+		x += 14.0
+		for i: int in looks.size():
+			x = write(Vector2(x, y + 5.0), "%d %s" % [i + 1, looks[i]], px, DIM) + 14.0
 
 
 ## 还有几滴血：还在的是实的，没了的只剩一圈边。用纸白不用墨黑，黑的叠在黑墙上看着像空的。

@@ -12,6 +12,7 @@ var floor_min: float = 0.0           ## 最低的一块地有多高，镜头不�
 var spawn: Vector2 = Vector2.ZERO
 var solids: Array[Rect2] = []        ## 能站的方块：position 是左下角，y 往上
 var sights: Array[Rect2] = []        ## 要看景的地方，写法同上：脚在里面，镜头就拉远
+var look: int = 0                    ## 有几套画法的房间，现在是第几套
 
 
 func build() -> void:
@@ -34,6 +35,15 @@ func moment() -> String:
 	return ""
 
 
+## 这间房要是有几套画法，各叫什么；现在是第几套记在 look 里。按 1、2、3 或者在 Esc 那一页换，换的只是样子，人和敌人都不动。没有就空着。
+func looks() -> PackedStringArray:
+	return []
+
+
+func wear(_i: int) -> void:
+	pass
+
+
 ## 脚在这儿，要不要看景。slack = 往外放宽多少米。
 func in_sight(foot: Vector2, slack: float = 0.0) -> bool:
 	return sights.any(func(r: Rect2) -> bool: return r.grow(slack).has_point(foot))
@@ -52,6 +62,26 @@ func solid(r: Rect2, z_back: float = -5.0, z_front: float = 1.3) -> StaticBody3D
 	add_child(b)
 	dress_solid(b, r, z_back, z_front)
 	return b
+
+
+## 一段往右上走的坡，连着坡顶那块平地（到 to 为止）：从 a 走到 b，再平着走。只管碰撞，样子房间自己画。
+## 坡和坡顶是一整块，坡脚还往前一块地里多埋一截。要是坡和两头的平地各是各的、边正好对齐，人走过接头，十回里有一两回会绊住。
+func rise(a: Vector2, b: Vector2, to: float) -> StaticBody3D:
+	var foot: Vector2 = a - (b - a).normalized() * 0.6
+	var down: float = a.y - 6.0
+	solids.append(Rect2(b.x, down, to - b.x, b.y - down))
+	var pts: PackedVector3Array = PackedVector3Array()
+	for z: float in [-1.0, 1.0]:
+		for p: Vector2 in [foot, b, Vector2(to, b.y), Vector2(to, down), Vector2(foot.x, down)]:
+			pts.append(Vector3(p.x, p.y, z))
+	var c: ConvexPolygonShape3D = ConvexPolygonShape3D.new()
+	c.points = pts
+	var s: CollisionShape3D = CollisionShape3D.new()
+	s.shape = c
+	var body: StaticBody3D = StaticBody3D.new()
+	body.add_child(s)
+	add_child(body)
+	return body
 
 
 func dress_solid(b: StaticBody3D, r: Rect2, z_back: float, z_front: float) -> void:

@@ -2,7 +2,7 @@ extends "res://ui/pen.gd"
 ## 按 Esc 停住：接着玩、重来、换一间、退出；底下是要用户定的两样，镜头的开关和每招顺不顺手，点一下就当场生效、当场记下。
 ## 鼠标点，或者方向键选、回车定，手柄也行。
 
-const NAMES: Dictionary[String, String] = {"crane": "打濡墨鹤", "grey": "木桩和台子", "town": "开局小镇", "loom": "打裁缝"}
+const NAMES: Dictionary[String, String] = {"crane": "打濡墨鹤", "grey": "木桩和台子", "town": "开局小镇", "loom": "打裁缝", "street": "送行驿门口（三套画法）"}
 
 var main: Node3D
 var _first: Button
@@ -41,6 +41,10 @@ func _build() -> void:
 				main.enter_room(id)
 				close())
 	_button(top, "退出", get_tree().quit)
+	if not main.room.looks().is_empty():
+		var looks: HBoxContainer = _box(col, HBoxContainer.new(), 14)
+		_label(looks, "这条街的画法", PAPER)
+		_row(looks, main.room.looks(), func() -> int: return main.room.look, func(i: int) -> void: main.room.wear(i))
 	_label(col, "镜头：点掉不想要的，回去打几下比比看", PAPER)
 	var cams: GridContainer = _grid(col, 4)
 	for k: String in main.cam.on:

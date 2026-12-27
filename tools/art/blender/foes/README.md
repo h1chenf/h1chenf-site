@@ -22,6 +22,16 @@ SAMPLES=12 ../../bin/blender-py fushuan.py 帧目录
 ../../.venv/bin/python pack_foe.py 帧目录 ../../../../game/oil/art/foes/fushuan fushuan
 ```
 
+## 给新工程出一份
+
+`taper/` 不用图，用带骨头的模型。同一个脚本里的模型和动作，换成每秒 60 格存出来，进 `taper/foes/<名字>/data/`：
+
+```bash
+../../bin/blender-py engine_pack.py qingdan
+```
+
+现在只搬了倾担。它在新工程里怎么打写在 `taper/foes/qingdan/`。
+
 ## 加一只新的
 
 1. 照 `fushuan.py` 写一个脚本，烘帧、打图集，放进 `game/oil/art/foes/<名字>/`。
