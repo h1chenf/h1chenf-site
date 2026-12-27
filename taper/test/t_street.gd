@@ -30,6 +30,8 @@ func _dressed() -> void:
 		r.relook(i)
 		for id: String in r.skin:
 			var mat: ShaderMaterial = r.skin[id]
+			if mat.shader.get_shader_uniform_list().is_empty():
+				none.append(id + " 编不过")         # 写错一个字，那一层就整片变黑，画面不出来看不见
 			for u: Dictionary in mat.shader.get_shader_uniform_list():
 				if u["hint"] == PROPERTY_HINT_RESOURCE_TYPE and mat.get_shader_parameter(u["name"]) == null:
 					none.append("%d %s.%s" % [i + 1, id, u["name"]])
@@ -37,7 +39,10 @@ func _dressed() -> void:
 		if c is MeshInstance3D and (c.mesh == null or c.mesh.get_surface_count() == 0):
 			none.append(str(c.name))
 	r.relook(0)
-	t.ok(none.is_empty(), "三套的画和网格一样不缺", none)
+	for s: Shader in [r.FIGURE, r.Mirror.GLASS]:
+		if s.get_shader_uniform_list().is_empty():
+			none.append(s.resource_path + " 编不过")
+	t.ok(none.is_empty(), "三套的画和网格一样不缺，画它们的那几段都编得过", none)
 	var near: ArrayMesh = load(r.ART + "near.res")
 	var kind: int = (near.surface_get_format(0) >> Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT) & Mesh.ARRAY_FORMAT_CUSTOM_MASK
 	t.ok(kind == Mesh.ARRAY_CUSTOM_RGB_FLOAT, "外头那圈线往哪鼓，存成整精度的小数（八位的在这个渲染器里传不全）", kind)

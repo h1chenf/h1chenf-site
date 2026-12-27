@@ -30,7 +30,7 @@ const FOE_ROOM: Vector2 = Vector2(-4.2, 4.2)
 const LOOKS: Array[Dictionary] = [
 	{
 		"id": "line", "name": "勾线剪影",
-		"near": {"haze": Vector3(7.0, 6.0, 0.0), "low": Vector4(-0.6, 5.2, 3.2, 0.16), "mid_x": Vector3(-7.2, -4.2, 0.4), "wall": Vector4(0.25, 1.3, 3.0, 0.12), "wall_else": 0.6, "yard": Vector2(0.16, 6.0), "mist": Color(0.545, 0.570, 0.605), "lost": Color(0.470, 0.495, 0.525)},
+		"near": {"haze": Vector3(7.0, 6.0, 0.0), "low": Vector4(-0.6, 5.2, 3.2, 0.16), "mid_x": Vector3(-7.2, -4.2, 0.4), "wall": Vector4(0.25, 1.3, 3.0, 0.12), "wall_else": 0.6, "yard": Vector2(0.16, 6.0), "mist": Color(0.545, 0.570, 0.605), "lost": Color(0.470, 0.495, 0.525), "pool": Vector4(1.0, 1.0, 1.0, 0.0)},
 		"sky": {"cloud": 0.11, "grain": Vector2(0.55, 1.5), "band": 0.9},
 		"card": {"flow": 0.22},
 		"water": {"near_col": Color(0.330, 0.350, 0.378), "far_col": Color(0.425, 0.447, 0.478), "rip": 0.045, "dark": Color(0.235, 0.252, 0.275), "boat": Vector4(0.0, 0.0, 0.0, 0.55)},
@@ -44,7 +44,7 @@ const LOOKS: Array[Dictionary] = [
 	},
 	{
 		"id": "fog", "name": "雾里三维",
-		"near": {"haze": Vector3(-3.0, 71.0, 0.0), "low": Vector4(-0.6, 6.5, 3.0, 0.14), "mid_x": Vector3(-7.2, -4.2, 0.6), "wall": Vector4(0.4, 2.7, 4.6, 0.10), "wall_else": 0.25, "yard": Vector2(0.25, 6.5), "mist": Color(0.62, 0.62, 0.62), "lost": Color(0.58, 0.58, 0.58)},
+		"near": {"haze": Vector3(-3.0, 71.0, 0.0), "low": Vector4(-0.6, 6.5, 3.0, 0.14), "mid_x": Vector3(-7.2, -4.2, 0.6), "wall": Vector4(0.4, 2.7, 4.6, 0.10), "wall_else": 0.25, "yard": Vector2(0.25, 6.5), "mist": Color(0.62, 0.62, 0.62), "lost": Color(0.58, 0.58, 0.58), "pool": Vector4(0.84, 0.84, 0.84, 0.95)},
 		"sky": {"cloud": 0.10, "grain": Vector2(0.6, 1.3), "band": 0.7},
 		"card": {"flow": 0.22},
 		"water": {"near_col": Color(0.49, 0.49, 0.49), "far_col": Color(0.57, 0.57, 0.57), "rip": 0.05, "dark": Color(0.36, 0.36, 0.36), "boat": Vector4(0.0, 0.0, 0.0, 0.5)},
@@ -56,7 +56,7 @@ const LOOKS: Array[Dictionary] = [
 	},
 	{
 		"id": "real", "name": "写实三维",
-		"near": {"haze": Vector3(3.0, 45.0, 0.0), "low": Vector4(0.0, 6.5, 2.4, 0.08), "mid_x": Vector3(-7.2, -4.2, 0.6), "wall": Vector4(0.4, 2.7, 4.6, 0.08), "wall_else": 0.0, "yard": Vector2(0.0, 6.0), "mist": Color(0.48, 0.52, 0.545), "lost": Color(0.42, 0.46, 0.485)},
+		"near": {"haze": Vector3(3.0, 45.0, 0.0), "low": Vector4(0.0, 6.5, 2.4, 0.08), "mid_x": Vector3(-7.2, -4.2, 0.6), "wall": Vector4(0.4, 2.7, 4.6, 0.08), "wall_else": 0.0, "yard": Vector2(0.0, 6.0), "mist": Color(0.48, 0.52, 0.545), "lost": Color(0.42, 0.46, 0.485), "pool": Vector4(0.74, 0.74, 0.755, 0.95)},
 		"sky": {"cloud": 0.10, "grain": Vector2(0.5, 1.4), "band": 0.6},
 		"card": {"flow": 0.18},
 		"water": {"near_col": Color(0.445, 0.475, 0.505), "far_col": Color(0.515, 0.550, 0.585), "rip": 0.04, "dark": Color(0.23, 0.25, 0.27), "boat": Vector4(0.0, 0.0, 0.0, 0.5)},
@@ -151,6 +151,7 @@ func _near() -> void:
 	var i: MeshInstance3D = MeshInstance3D.new()
 	i.mesh = load(ART + "near.res") as Mesh
 	i.material_override = _skin("near", "near", 0)
+	skin["near"].set_shader_parameter("wet", _pic("wet"))
 	i.extra_cull_margin = 4.0
 	add_child(i)
 	_skin("edge", "edge", 0)
