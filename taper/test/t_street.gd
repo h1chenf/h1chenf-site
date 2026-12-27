@@ -27,7 +27,7 @@ func _dressed() -> void:
 	var r: Node3D = m.room
 	var none: PackedStringArray = []
 	for i: int in r.LOOKS.size():
-		r.wear(i)
+		r.relook(i)
 		for id: String in r.skin:
 			var mat: ShaderMaterial = r.skin[id]
 			for u: Dictionary in mat.shader.get_shader_uniform_list():
@@ -36,7 +36,7 @@ func _dressed() -> void:
 	for c: Node in r.get_children():
 		if c is MeshInstance3D and (c.mesh == null or c.mesh.get_surface_count() == 0):
 			none.append(str(c.name))
-	r.wear(0)
+	r.relook(0)
 	t.ok(none.is_empty(), "三套的画和网格一样不缺", none)
 	var near: ArrayMesh = load(r.ART + "near.res")
 	var kind: int = (near.surface_get_format(0) >> Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT) & Mesh.ARRAY_FORMAT_CUSTOM_MASK

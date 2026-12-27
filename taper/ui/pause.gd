@@ -44,7 +44,7 @@ func _build() -> void:
 	if not main.room.looks().is_empty():
 		var looks: HBoxContainer = _box(col, HBoxContainer.new(), 14)
 		_label(looks, "这条街的画法", PAPER)
-		_row(looks, main.room.looks(), func() -> int: return main.room.look, func(i: int) -> void: main.room.wear(i))
+		_row(looks, main.room.looks(), func() -> int: return main.room.look, func(i: int) -> void: main.room.relook(i))
 	_label(col, "镜头：点掉不想要的，回去打几下比比看", PAPER)
 	var cams: GridContainer = _grid(col, 4)
 	for k: String in main.cam.on:

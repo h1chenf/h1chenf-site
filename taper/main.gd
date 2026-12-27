@@ -296,7 +296,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	for i: int in room.looks().size():
 		if k.is_action_pressed("look_%d" % (i + 1)):
-			room.wear(i)
+			room.relook(i)
 	match k.physical_keycode:
 		KEY_F1:
 			cam.force = (cam.force + 1) % cam.SHOTS.size()

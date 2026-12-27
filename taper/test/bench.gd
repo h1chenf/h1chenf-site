@@ -26,7 +26,7 @@ func run(main: Node3D) -> void:
 	var view: RID = m.get_viewport().get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(view, true)
 	if m.args.has("look"):
-		m.room.wear(int(m.args["look"]))
+		m.room.relook(int(m.args["look"]))
 	m.set_physics_process(false)             # 改由这里叫，好掐表
 	tree.physics_frame.connect(_think)
 	for i: int in WARM:

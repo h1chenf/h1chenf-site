@@ -40,7 +40,7 @@ func looks() -> PackedStringArray:
 	return []
 
 
-func wear(_i: int) -> void:
+func relook(_i: int) -> void:
 	pass
 
 

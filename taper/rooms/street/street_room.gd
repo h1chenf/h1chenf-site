@@ -98,7 +98,7 @@ func build() -> void:
 	_hero = get_tree().get_first_node_in_group("cam").target
 	_hero_was = _hero.figure.ink.shader
 	_hero.figure.ink.shader = FIGURE
-	wear(look)
+	relook(look)
 
 
 func populate() -> void:
@@ -183,7 +183,7 @@ func _far() -> void:
 
 # ---------------- 换画法 ----------------
 
-func wear(i: int) -> void:
+func relook(i: int) -> void:
 	look = i
 	var l: Dictionary = LOOKS[i]
 	var id: String = l["id"]
