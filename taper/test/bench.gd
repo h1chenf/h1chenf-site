@@ -78,7 +78,7 @@ func _doing() -> String:
 
 ## 每一格假人按一回键，再走这一格；打完了，歇一秒再来一场。
 func _think() -> void:
-	if BOTS.has(m.room_id):
+	if BOTS.has(m.room_id.get_slice("_", 0)):
 		_fight()
 	else:
 		_walk()
@@ -93,7 +93,7 @@ func _fight() -> void:
 			_bot.done()
 			m.home()
 		_games += 1
-		_bot = BOTS[m.room_id].new(m.hero, m.foes()[0], ("poke" if _games % 2 == 1 else "fight") if m.room_id == "crane" else ("mix" if _games % 2 == 1 else "hack"))
+		_bot = BOTS[m.room_id.get_slice("_", 0)].new(m.hero, m.foes()[0], ("poke" if _games % 2 == 1 else "fight") if m.room_id == "crane" else ("mix" if _games % 2 == 1 else "hack"))
 	_bot.think()
 
 

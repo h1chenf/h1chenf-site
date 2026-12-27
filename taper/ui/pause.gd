@@ -3,6 +3,8 @@ extends "res://ui/pen.gd"
 ## 鼠标点，或者方向键选、回车定，手柄也行。
 
 const NAMES: Dictionary[String, String] = {"crane": "打濡墨鹤", "grey": "木桩和台子", "town": "开局小镇", "loom": "打裁缝"}
+## 小镇和打裁缝各有几种画法，房间名后头跟的是哪种。这一排只在这两处才有，换了画法人还站在原地，好对着看。
+const LOOKS: Dictionary[String, String] = {"": "天光", "_bw": "黑白片", "_lamp": "一道光"}
 
 var main: Node3D
 var _first: Button
@@ -35,12 +37,18 @@ func _build() -> void:
 	_button(top, "重来（Z）", func() -> void:
 		main.home()
 		close())
-	for id: String in main.ROOMS:
-		if id != main.room_id:
+	var here: String = main.room_id.get_slice("_", 0)
+	for id: String in NAMES:
+		if id != here:
 			_button(top, "去" + NAMES[id], func() -> void:
 				main.enter_room(id)
 				close())
 	_button(top, "退出", get_tree().quit)
+	if here + LOOKS.keys()[1] in main.ROOMS:
+		var looks: HBoxContainer = _box(col, HBoxContainer.new(), 14)
+		_label(looks, NAMES[here] + "的画法", PAPER)
+		var ids: Array = LOOKS.keys().map(func(k: String) -> String: return here + k)
+		_row(looks, LOOKS.values(), func() -> int: return ids.find(main.room_id), func(i: int) -> void: _relook(ids[i]))
 	_label(col, "镜头：点掉不想要的，回去打几下比比看", PAPER)
 	var cams: GridContainer = _grid(col, 4)
 	for k: String in main.cam.on:
@@ -125,6 +133,16 @@ func _row(to: Container, choices: PackedStringArray, now: Callable, pick: Callab
 		b.toggle_mode = true
 		all.append(b)
 	_rows.append({"now": now, "buttons": all})
+
+
+## 换一种画法。没有敌人的地方，人留在原地；有敌人的重新开打。
+func _relook(id: String) -> void:
+	var at: Vector2 = Vector2(main.hero.position.x, main.hero.position.y)
+	main.enter_room(id)
+	if main.foes().is_empty():
+		main.hero.reset(at)
+		main.cam.snap()
+	close()
 
 
 func _refresh() -> void:
