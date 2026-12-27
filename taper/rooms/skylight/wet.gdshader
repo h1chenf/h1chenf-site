@@ -8,11 +8,14 @@ uniform vec4 box = vec4(-14.0, 68.0, -3.6, 14.6);
 uniform sampler2D lo : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D hi : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec4 sky_box = vec4(-92.0, 162.0, -22.0, 44.0);
-uniform vec2 fire = vec2(77.0, 27.5);
+uniform float sky_x = 0.0;                                                     // 天要是跟着镜头走，这儿填镜头现在在哪
+uniform float sky_z = -230.0;                                                  // 天挂多远
+uniform vec3 sky_y = vec3(0.0, 24.0, 30.0);                                    // 水里照见天的哪一段：从多高起、往上到哪、压得多扁
 uniform float tilt = 0.055;
 uniform float plane = -1.0;
 uniform float facade = 1.35;         // 屋的正脸在人后头多远
 uniform float wet_all = 1.0;
+uniform vec4 veil = vec4(0.0);           // 雾气罩在水面上：什么颜色、多厚。黑屋照进水洼里就不会黑得像油
 uniform sampler2D grain : filter_linear_mipmap, repeat_enable;                 // 一小块笔触，四边接得上，平均是 0.5
 
 varying vec3 at;
@@ -28,8 +31,8 @@ void vertex() {
 }
 
 vec3 sky_at(vec2 p, float lod) {
-	p.y = 24.0 * (1.0 - exp(-max(p.y - at.y, 0.0) / 30.0));      // 天顶压着黑云，水里只照得见黑云底下那一片光
-	vec2 uv = vec2((p.x - sky_box.x) / (sky_box.y - sky_box.x), (sky_box.w - p.y) / (sky_box.w - sky_box.z));
+	p.y = sky_y.x + sky_y.y * (1.0 - exp(-max(p.y - at.y, 0.0) / sky_y.z));      // 天顶压着黑云，水里只照得见黑云底下那一片光
+	vec2 uv = vec2((p.x - sky_x - sky_box.x) / (sky_box.y - sky_box.x), (sky_box.w - p.y) / (sky_box.w - sky_box.z));
 	return mix(textureLod(lo, uv, lod).rgb, textureLod(hi, uv, lod).rgb, 0.55);
 }
 
@@ -65,11 +68,11 @@ void fragment() {
 			r.y = at.y + sqrt(h * h + 0.16);                             // 墙根往上半尺以内照见的是路自己，画里那儿是一条亮的，会在水里切出一道横线；往上让一让
 			vec4 s = street_at(r, 2.0 + k * 0.6);
 			float o = smoothstep(0.90, 0.995, s.a);
-			vec3 sky = sky_at(at.xy + q.xy * ((-230.0 - at.z) / q.z), 3.0 + k * 0.4);
+			vec3 sky = sky_at(at.xy + q.xy * ((sky_z - at.z) / q.z), 3.0 + k * 0.4);
 			vec3 got = mix(s.rgb, sky, o);
 			sum += got;
 		}
-		vec3 mirror = sum / 5.0;
+		vec3 mirror = mix(sum / 5.0, veil.rgb, veil.a);
 		float wet = clamp(g.a * wet_all, 0.0, 1.0);
 		float rub = 0.55 + 0.9 * clamp(rough * 1.6 + 0.5, 0.0, 1.0);
 		col = mix(col, mirror * rub, wet);

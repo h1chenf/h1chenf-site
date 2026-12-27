@@ -6,7 +6,7 @@ extends "res://rooms/room.gd"
 const Shaders: Dictionary[String, Shader] = {
 	"scroll": preload("res://rooms/skylight/scroll.gdshader"), "back": preload("res://rooms/skylight/back.gdshader"), "wet": preload("res://rooms/skylight/wet.gdshader"),
 	"sky": preload("res://rooms/skylight/sky.gdshader"), "card": preload("res://rooms/skylight/card.gdshader"), "mist": preload("res://rooms/skylight/mist.gdshader"),
-	"rain": preload("res://rooms/skylight/rain.gdshader"), "marble": preload("res://rooms/skylight/marble.gdshader"), "gown": preload("res://rooms/skylight/gown.gdshader"),
+	"glade": preload("res://rooms/skylight/glade.gdshader"), "rain": preload("res://rooms/skylight/rain.gdshader"), "marble": preload("res://rooms/skylight/marble.gdshader"), "gown": preload("res://rooms/skylight/gown.gdshader"),
 	"iron": preload("res://rooms/skylight/iron.gdshader"),
 }
 

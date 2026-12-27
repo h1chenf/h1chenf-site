@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://7mdpkn72xew5"
-path="res://.godot/imported/sky_hi.webp-ab0952ae2d43c020975b43477bc7aa78.ctex"
+uid="uid://drqramoffvot6"
+path="res://.godot/imported/heaven.webp-c3bcc5b21df959ea6ed61a8684af13de.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://rooms/town/art/sky_hi.webp"
-dest_files=["res://.godot/imported/sky_hi.webp-ab0952ae2d43c020975b43477bc7aa78.ctex"]
+source_file="res://rooms/town/art/heaven.webp"
+dest_files=["res://.godot/imported/heaven.webp-c3bcc5b21df959ea6ed61a8684af13de.ctex"]
 
 [params]
 
