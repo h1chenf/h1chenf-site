@@ -1,5 +1,5 @@
 extends RefCounted
-## “天光”两间房：画和网格都在；小镇从头走得到崖边，不卡脚，出了寨门镜头拉远，天和烛塔一路跟着；戏台两头是墙；地里照出来的人跟得上，台阶上照不出。
+## “天光”两间房：画和网格都在；小镇从头走得到崖边，不卡脚，换着地方起步上下坡也不绊，出了寨门镜头拉远，天和烛塔一路跟着；戏台两头是墙；地里照出来的人跟得上，台阶上照不出。
 
 var t: Node
 var m: Node3D
@@ -61,6 +61,30 @@ func _town() -> void:
 	await t.ticks(4)
 	t.near(sky.global_position.x - m.cam.global_position.x, over, 0.05, "走到崖边，烛塔还压在原来那个地方")
 	t.near(r.skin["ground"].get_shader_parameter("sky_x"), m.cam.global_position.x, 0.05, "地上照见的天跟着走")
+	await _slopes()
+
+
+## 绊不绊脚看人踩在接头上的那一格差多少毫米，走一趟碰不上。所以换着起步的地方，两处坡，上去下来、走的跑的，一共四十八回。
+func _slopes() -> void:
+	var road: Array[Vector3] = m.room.ROAD
+	var bad: PackedStringArray = []
+	for k: int in 48:
+		var i: int = k % 2
+		var up: bool = k % 4 < 2
+		var foot: Vector2 = Vector2(road[i].y - 1.0, road[i].z)
+		var top: Vector2 = Vector2(road[i + 1].x + 1.5, road[i + 1].z)
+		h.reset((foot if up else top) + Vector2(k * 0.0137, 0.0))
+		t.hold("right" if up else "left")
+		if k % 8 < 4:
+			t.hold("run")
+		var n: int = 0
+		while n < 260 and (h.position.x < top.x if up else h.position.x > foot.x):
+			await t.ticks(1)
+			n += 1
+		t.release()
+		if n >= 260:
+			bad.append("第 %d 回停在 %.2f 米" % [k, h.position.x])
+	t.ok(bad.is_empty(), "换着地方起步，两处坡上下四十八回都不绊脚", bad)
 
 
 func _loom() -> void:

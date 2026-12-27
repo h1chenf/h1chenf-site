@@ -28,28 +28,13 @@ func _init() -> void:
 
 
 func build() -> void:
-	for r: Vector3 in ROAD:
-		solid(Rect2(r.x, r.z - 8.0, r.y - r.x, 8.0))
+	solid(Rect2(ROAD[0].x, ROAD[0].z - 8.0, ROAD[0].y - ROAD[0].x, 8.0))
 	for i: int in ROAD.size() - 1:
-		_slope(Vector2(ROAD[i].y, ROAD[i].z), Vector2(ROAD[i + 1].x, ROAD[i + 1].z))
+		rise(Vector2(ROAD[i].y, ROAD[i].z), Vector2(ROAD[i + 1].x, ROAD[i + 1].z), ROAD[i + 1].y)
 	solid(Rect2(-6.0, 0.0, 2.6, 24.0))
 	solid(Rect2(END, 2.35, 4.0, 24.0))
 	_street()
 	_far()
-
-
-func _slope(a: Vector2, b: Vector2) -> void:
-	var s: CollisionShape3D = CollisionShape3D.new()
-	var c: ConvexPolygonShape3D = ConvexPolygonShape3D.new()
-	var pts: PackedVector3Array = PackedVector3Array()
-	for z: float in [-1.0, 1.0]:
-		for p: Vector2 in [a, b, Vector2(b.x, a.y - 6.0), Vector2(a.x, a.y - 6.0)]:
-			pts.append(Vector3(p.x, p.y, z))
-	c.points = pts
-	s.shape = c
-	var body: StaticBody3D = StaticBody3D.new()
-	body.add_child(s)
-	add_child(body)
 
 
 func _street() -> void:

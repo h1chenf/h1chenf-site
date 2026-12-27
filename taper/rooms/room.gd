@@ -54,6 +54,26 @@ func solid(r: Rect2, z_back: float = -5.0, z_front: float = 1.3) -> StaticBody3D
 	return b
 
 
+## 一段往右上走的坡，连着坡顶那块平地（到 to 为止）：从 a 走到 b，再平着走。只管碰撞，样子房间自己画。
+## 坡和坡顶是一整块，坡脚还往前一块地里多埋一截。要是坡和两头的平地各是各的、边正好对齐，人走过接头，十回里有一两回会绊住。
+func rise(a: Vector2, b: Vector2, to: float) -> StaticBody3D:
+	var foot: Vector2 = a - (b - a).normalized() * 0.6
+	var down: float = a.y - 6.0
+	solids.append(Rect2(b.x, down, to - b.x, b.y - down))
+	var pts: PackedVector3Array = PackedVector3Array()
+	for z: float in [-1.0, 1.0]:
+		for p: Vector2 in [foot, b, Vector2(to, b.y), Vector2(to, down), Vector2(foot.x, down)]:
+			pts.append(Vector3(p.x, p.y, z))
+	var c: ConvexPolygonShape3D = ConvexPolygonShape3D.new()
+	c.points = pts
+	var s: CollisionShape3D = CollisionShape3D.new()
+	s.shape = c
+	var body: StaticBody3D = StaticBody3D.new()
+	body.add_child(s)
+	add_child(body)
+	return body
+
+
 func dress_solid(b: StaticBody3D, r: Rect2, z_back: float, z_front: float) -> void:
 	var m: MeshInstance3D = MeshInstance3D.new()
 	var box: BoxMesh = BoxMesh.new()
