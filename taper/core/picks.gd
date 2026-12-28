@@ -18,6 +18,7 @@ func load_kept(m: Node3D) -> void:
 	if keep and FileAccess.file_exists(KEEP):
 		var j: Variant = JSON.parse_string(FileAccess.get_file_as_string(KEEP))
 		if j is Dictionary:
+			main.thrift = bool(j.get("thrift", main.thrift))
 			for k: String in j.get("cam", {}):
 				if main.cam.on.has(k):
 					main.cam.on[k] = bool(j["cam"][k])
@@ -35,7 +36,7 @@ func text() -> String:
 	var o: PackedStringArray = ["《烛城》打鹤那间，我挑的", "", "镜头"]
 	for k: String in main.cam.on:
 		o.append("　%s：%s" % [say_cam(k), "要" if main.cam.on[k] else "不要"])
-	o.append_array(["", "招式"])
+	o.append_array(["", "技能要攒线，绷直了才能用：%s" % ("要" if main.thrift else "不要"), "", "招式"])
 	for id: String in main.hero.moves.known():
 		o.append("　%s：%s（出了 %d 次，砍中 %d 下）" % [main.hero.moves.get_move(id)["title"], moves.get(id, "还没点"), count.get("出招" + id, 0), count.get("砍中" + id, 0)])
 	o.append_array(["", "打赢 %d 次，倒下 %d 次" % [count.get("打赢", 0), count.get("倒下", 0)]])
@@ -54,7 +55,7 @@ func save() -> void:
 		return
 	var f: FileAccess = FileAccess.open(KEEP, FileAccess.WRITE)
 	if f != null:
-		f.store_string(JSON.stringify({"cam": main.cam.on, "moves": moves, "count": count}))
+		f.store_string(JSON.stringify({"cam": main.cam.on, "thrift": main.thrift, "moves": moves, "count": count}))
 		f.close()
 	# 打成包的写在 exe 旁边，直接开工程的写在工程文件夹里；写不进去就写进用户目录
 	var beside: String = ProjectSettings.globalize_path("res://" + TXT) if OS.has_feature("editor") else OS.get_executable_path().get_base_dir().path_join(TXT)

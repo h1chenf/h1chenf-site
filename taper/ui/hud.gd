@@ -32,7 +32,7 @@ func reset(mend: bool) -> void:
 
 ## 每个物理帧走一格，慢镜里照原速走。
 func step() -> void:
-	var busy: bool = not main.hero.dead and main.foes().any(func(f: Node3D) -> bool: return f.fighting())
+	var busy: bool = not main.hero.dead and main.fighting()
 	if busy and not _met:
 		_met = true
 		help = false
@@ -86,6 +86,8 @@ func _say() -> Array[PackedStringArray]:
 	var skills: PackedStringArray = []
 	for id: String in main.hero.moves.SKILLS:
 		skills.append("%s %s" % [k[id], main.hero.moves.get_move(id)["title"]])
+	if main.hero.lead_on:
+		skills.append("（身后那根线绷直发亮了才能用，砍中、架住、擦着刀躲开往回收）")
 	var walk: PackedStringArray = ["{left} {right} 走，连按两下跑".format(k), "{jump} 跳".format(k), "{dodge} 闪".format(k), "{parry} 架".format(k)]
 	if main.room_id == "grey":
 		walk.append("E 让木桩抡一下")

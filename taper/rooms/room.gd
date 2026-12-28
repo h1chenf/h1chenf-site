@@ -11,6 +11,7 @@ var right: float = 10.0
 var floor_min: float = 0.0           ## 最低的一块地有多高，镜头不会再往下
 var spawn: Vector2 = Vector2.ZERO
 var solids: Array[Rect2] = []        ## 能站的方块：position 是左下角，y 往上
+var practice: bool = false           ## 练招的房间：技能不用攒线，想用就用
 var sights: Array[Rect2] = []        ## 要看景的地方，写法同上：脚在里面，镜头就拉远
 
 

@@ -8,6 +8,7 @@ const STEP_RISE: float = 1.2         ## 一级多高。人原地跳能到 1.80 �
 
 func _init() -> void:
 	title = "灰模房"
+	practice = true
 	left = -15.0
 	right = 27.0
 	spawn = Vector2(0.0, 0.0)
