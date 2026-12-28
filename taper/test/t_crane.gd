@@ -68,7 +68,7 @@ func _until(state: String, most: int = 600) -> int:
 
 ## 照主角砍中时的那一包，直接给它一刀。
 func _cut(part: String, dmg: float = 1.0) -> void:
-	c.take_hit({"move": "duanshui", "dmg": dmg, "heavy": false, "kind": "轻", "crit": false, "dir": 1, "at": c.at("hips"), "part": part, "stop": 4, "push": -1.0})
+	c.take_hit({"move": "pi", "dmg": dmg, "heavy": false, "kind": "轻", "crit": false, "dir": 1, "at": c.at("hips"), "part": part, "stop": 4, "push": -1.0})
 
 
 func _bones() -> void:
