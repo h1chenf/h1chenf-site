@@ -1,8 +1,8 @@
 extends RefCounted
 ## 拿假人打濡墨鹤（假人怎么打见 bot.gd）。先是不还手的四种，前半场、后半场各打一段，血当场补回去，只数挨了几刀：
 ## 照趋势查，不照死数查，换随机种子也该过（命令行加 --seed=7；加 --trace 印每一段的数）。旧试玩版的 oil/crane_bot.gd 量出来的趋势一样。
-## 再是会还手的，从进门照面打到鹤化成墨，几场下来每样机关都得出来过。手熟的趁头一次跪折就能一口气斩颈，上不上檐看不到，
-## 旧试玩版一样；所以还要手生的。
+## 再是会还手的，从进门照面打到鹤化成墨，几场下来跪折、上檐、扎住、斩颈都得出来过。手熟的说不定趁头一次跪折就一口气斩颈，
+## 看不到它上檐，所以还要手生的。架住、连踢不在这里查：砍得准的假人整场都用不着，t_crane.gd 里单查过了。
 
 const Bot: GDScript = preload("res://test/bot.gd")
 const KINDS: PackedStringArray = ["through", "parry", "jump", "mix"]
@@ -46,7 +46,7 @@ func run(test: Node) -> void:
 		t.ok(r["won"] and r["secs"] > 12.0 and r["secs"] < 120.0, "第 %d 场：从照面打到它化成墨" % (i + 1), r)
 		for k: String in r["stats"]:
 			all[k] = all.get(k, 0) + int(r["stats"][k])
-	t.ok(all["parried"] + all["hebu"] > 0 and all["kneel"] >= 4 and all["xuanzhen"] > 0 and all["stuck"] > 0 and all["executed"] == FIGHTS.size(),
+	t.ok(all["kneel"] >= FIGHTS.size() and all["xuanzhen"] > 0 and all["stuck"] > 0 and all["executed"] == FIGHTS.size(),
 		"跪折、上檐、扎住、斩颈，几场下来都有", all)
 	t.ok(_late.is_empty(), "打到一半才用上的材质，开头都先画过（look/warm.gd），不会卡一下", _late.keys())
 	m.enter_room("grey")
