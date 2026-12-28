@@ -43,6 +43,7 @@ $PYTHON preview.py kuai1 t=0,16,28,41,54,62 cols=6
 ```bash
 $PYTHON bake_game.py all          # 动作、伤害框、模型烘成游戏读的数据，四核约四分钟；只改了几招就 clips 招名 …，只改了数就 pack
 $PYTHON bake_game.py reach        # 每一刀在她面前多远挨得着，看有没有贴身的死角
+$PYTHON bake_act1.py all          # 第一幕那一个来回，直接写进新工程 taper/foes/tailor/data/，半分钟
 ./try.sh build                    # 拼一份试打副本，底是仓库的 game/（要和用户电脑上的一样；不一样就用 BASE 指过去）
 ./try.sh bot fight 3 60 log       # 假人打一遍，不开窗口；假人有哪几种、能加什么选项，见 game/zz_test/tailor_bot.gd 开头
 ./try.sh bot dodge 1 11 tu        # 查图：有没有哪张图漏了登记、打的时候才现读（要报“没有”）
@@ -149,6 +150,7 @@ ffmpeg -framerate 60 -start_number 4 -i 目录/%05d.jpg -ss 16.067 -t 26.583 -i 
 - `moves_flow1.py`、`moves_set1.py`：一阶段现在用的动作，前一个是架子、步法、连打、挡和被架开，后一个是四个大招（合剪、踩线滑斩、飞刃回线、邀舞）。
 - `moves_flow2.py`：大剪的动作，第三幕用。
 - `moves_show.py`：整场演出新添的 16 段（开场、行礼、三次剪线、双人舞、提着舞伴走、拽幕、影子剪、影子行礼、群舞、落幕，和第四幕的三招）。
+- `moves_act1.py`：第一幕的一个来回，照“穿过亮起来的重手，就轮到你打”编的，八秒一整段，踩着拍子；剪空以后有四种走法。`bake_act1.py` 把它导进新工程，怎么打写在 `taper/foes/tailor/act1.gd`。
 - `moves_dance.py`：第三版动作（一支舞）：姿势册和样片，见上面那节。
 - `shadow_view.py`：摆影子那几段的时候用，从油灯那儿看影子落在幕上是什么样，几秒出一张。
 - `moves_phase1.py`、`moves_phase2.py`、`moves_extra.py`：第一版的招，大半不用了；还在用的是邀舞抓住人那段、瘫、剪尽、落败，和几个公共的手型、挂线函数。等用户说完撤掉的两招要不要留，再一起清。

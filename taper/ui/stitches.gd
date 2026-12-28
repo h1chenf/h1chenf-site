@@ -60,6 +60,8 @@ func step() -> void:
 	_next -= 1
 	if left > _due() and _next <= 0:
 		_pull()
+	elif left < _due() and left > 0:
+		_mend()
 	_jolt += 1
 	_swing()
 	keep(now == foe and not main.hero.dead)
@@ -92,6 +94,14 @@ func _pull() -> void:
 	_next = PULL
 	if left in _turns():
 		_jolt = 0
+
+
+## 血涨回来了：从拆到的地方接着往右缝。
+func _mend() -> void:
+	_sewn = left + SEW - 1.0
+	for i: int in range(left, _due()):
+		_off[i] = -1
+	left = _due()
 
 
 ## 哪几针打叉。

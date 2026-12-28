@@ -663,14 +663,15 @@ func _wound(f: Foe, part: String, h: Dictionary, r: Rect2, threaded: bool) -> vo
 	if mv["id"] == "tayun" and not is_on_floor():
 		_hang = Nums.HANG
 		_vy = 0.0
-	if not mv["id"] in moves.SKILLS:
-		reel(Nums.LEAD_HEAVY if heavy else Nums.LEAD_CUT)
 	hits_log.append([mv["id"], mt])
 	if hits_log.size() > 32:
 		hits_log.pop_front()
 	f.take_hit(hit)
+	var warded: bool = hit.get("warded", false)
+	if not warded and not mv["id"] in moves.SKILLS:
+		reel(Nums.LEAD_HEAVY if heavy else Nums.LEAD_CUT)
 	stop = maxi(stop, mini(n + (Nums.STOP_HEAVY if hit["kill"] or hit["broke"] else 0), Nums.STOP_MAX))
-	get_tree().call_group("sound", "play", "heavy" if heavy else "cut")
+	get_tree().call_group("sound", "play", "parry" if warded else ("heavy" if heavy else "cut"))
 	struck.emit(f, hit)
 
 

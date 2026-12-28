@@ -307,11 +307,14 @@ func _foe_row(b: Dictionary, y: float) -> void:
 ## 一招排成一条，一格就是 1/60 秒。放过的亮，没放到的暗，白框是现在这一格；小三角 = 这一格砍中了。
 func _bar(at: Vector2, r: Dictionary, cell: float, tall: float, big: bool) -> void:
 	var gap: float = 1.0 if cell > 5.0 else 0.0
+	var every: int = 10                      # 每几格写一个数：排得太长，十格一个会叠在一起
+	while cell * every < wide("000", _z(16)) * 1.3:
+		every *= 2
 	for i: int in int(r["total"]):
 		draw_rect(Rect2(at.x + cell * i, at.y, cell - gap, tall), Color(INK[r["ph"][i]], 1.0 if i <= int(r["at"]) else 0.32))
 		if big and r["free"][i] > 0:
 			draw_rect(Rect2(at.x + cell * i, at.y + tall + 2, cell, 6.0 if r["free"][i] == 2 else 2.5), FREE)
-		if big and (i + 1) % 10 == 0:
+		if big and (i + 1) % every == 0:
 			var s: String = str(i + 1)
 			write(Vector2(at.x + cell * (i + 0.5) - wide(s, _z(16)) * 0.5, at.y + tall + 6), s, _z(16), DIM)
 	for i: int in r["hits"]:

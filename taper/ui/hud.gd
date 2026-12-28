@@ -91,7 +91,13 @@ func _say() -> Array[PackedStringArray]:
 	var walk: PackedStringArray = ["{left} {right} 走，连按两下跑".format(k), "{jump} 跳".format(k), "{dodge} 闪".format(k), "{parry} 架".format(k)]
 	if main.room_id == "grey":
 		walk.append("E 让木桩抡一下")
-	return [walk, moves, skills, ["Tab 练功房（慢放、一格一格走、看判定框）", "Z 重来", "F11 全屏", "F2 收掉、叫回这几行", "Esc 停住：镜头开关、血条、每招顺不顺手、换一间"]]
+	var here: PackedStringArray = []
+	for s: String in main.room.hint:
+		here.append(s.format(k))
+	var out: Array[PackedStringArray] = [walk, moves, skills, ["Tab 练功房（慢放、一格一格走、看判定框）", "Z 重来", "F11 全屏", "F2 收掉、叫回这几行", "Esc 停住：镜头开关、血条、每招顺不顺手、换一间"]]
+	if not here.is_empty():
+		out.push_front(here)
+	return out
 
 
 ## 一组一行，太长就折下去。

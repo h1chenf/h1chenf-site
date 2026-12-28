@@ -20,7 +20,7 @@ const Lead: GDScript = preload("res://fx/lead.gd")
 const Hud: GDScript = preload("res://ui/hud.gd")
 const Pause: GDScript = preload("res://ui/pause.gd")
 const Lab: GDScript = preload("res://lab/lab.gd")
-const ROOMS: PackedStringArray = ["crane", "grey"]
+const ROOMS: PackedStringArray = ["crane", "tailor", "grey"]
 
 const GRAZED: Array = [0.3, 21]      ## 慢镜：擦着刀躲开，放到几成快、慢几个物理帧
 ## 倒下以后：碎开给人看、暗下去、黑着（这时候重新摆好）、亮起来，各几格
@@ -136,6 +136,7 @@ func _build_ui() -> void:
 
 func enter_room(id: String) -> void:
 	if room != null:
+		picks.save()
 		_clear_foes()
 		remove_child(room)
 		room.queue_free()
@@ -154,6 +155,7 @@ func home() -> void:
 	for f: Node3D in foes():
 		f.player = hero
 		f.fell.connect(_on_won)
+		f.noted.connect(picks.add)
 	hero.full = hero.Nums.blood(deaths)
 	hero.reset(room.spawn)
 	set_thrift(thrift)
@@ -197,6 +199,11 @@ func _clear_foes() -> void:
 
 
 # ---------------- 一格 ----------------
+
+## 不管怎么退出的，走以前先把数记下来。
+func _exit_tree() -> void:
+	picks.save()
+
 
 func _physics_process(_delta: float) -> void:
 	hero.pad.poll()
@@ -263,6 +270,10 @@ func slow(rate: float, frames: int) -> void:
 
 
 func _on_struck(f: Node3D, hit: Dictionary) -> void:
+	if hit.get("warded", false):
+		ink.clash(hit["at"])
+		cam.push(Vector2(-hit["dir"], 0.0), 1.5)
+		return
 	picks.add("砍中" + str(hit["move"]))
 	ink.slash(hit["at"], hit["dir"], 2 if hit["kill"] else int(hit["heavy"]))
 	cam.push(Vector2(hit["dir"], 0.15), 4.5 if hit["kill"] else (3.5 if hit["heavy"] else 1.0))
