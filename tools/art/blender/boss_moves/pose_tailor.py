@@ -67,6 +67,7 @@ if __name__ == '__main__':
     with get_context('spawn').Pool(4) as pool:
         for nm, o in pool.imap_unordered(build, names): out = {k: v for k, v in out.items() if not k.startswith(nm + '_')}; out.update(o)
     np.savez(f, **out); r = Rig(); ims = []
+    np.savez(where.OUT + 'pose/top_tailor.npz', F=r.F, FUV=r.FUV, SV=r.SV, SF=r.SF, SUV=r.SUV)      # 网格怎么连、贴图坐标：rend.tailor 要读
     for n in names:
         q = [(out[n + '_V'], r.F, np.clip(r.FC * .9 + .2, 0, 1))] + [(out[f'{n}_{s}'], r.SF, np.array([[.9, .9, .86]])  .repeat(len(r.SF), 0)) for s in 'RL' if f'{n}_{s}' in out]
         ims.append(view(q, 440, 330, 88, -2.5, -.2, note=n))
