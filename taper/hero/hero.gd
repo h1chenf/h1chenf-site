@@ -286,6 +286,8 @@ func parry() -> void:
 	_parry_cd = Nums.PARRY_CD
 	parry_pose = Nums.PARRY_POSE
 	parry_n = 0
+	if _by == "parry":                      # 上一下的架势还摆着就又架：从现在的样子揉过去
+		figure.blend(2)
 	_strike_t = 0
 
 
@@ -778,6 +780,7 @@ func _parry_ok(f: Node3D, r: Rect2) -> void:
 		_take("move", 4)
 		return
 	parry_t = -1
+	_parry_cd = maxi(Nums.PARRY_AGAIN - stop, 0)       # 架中了马上能再架，按空了才等满。顿住的几格不走数，先扣掉
 	_push = -float(facing) * Nums.PARRY_PUSH
 	parry_pose = 10
 	_riposte = Nums.RIPOSTE
