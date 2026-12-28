@@ -23,7 +23,8 @@ const DODGE_STRIKE: int = 9          ## 影穿完这么多格里按 J，穿过�
 const HUIMA_REACH: float = 2.8       ## 回马：穿过去的敌人在身后这么近才回身（旧 96）
 
 const PARRY_OPEN: int = 6            ## 架刀按下后几格里挡得住（旧裸影 0.11 秒）
-const PARRY_CD: int = 33             ## 架刀冷却（旧 0.55 秒）
+const PARRY_CD: int = 33             ## 架刀按空了，过几格才能再架（旧 0.55 秒）
+const PARRY_AGAIN: int = 7           ## 架中了，从碰上那一格起过几格能再架（0.12 秒，顿住的几格算在里头）
 const PARRY_POSE: int = 13           ## 架刀姿势停几格（旧 0.22 秒）
 const PARRY_PUSH: float = 3.5        ## 架住后被震退的初速度（旧 120）
 const PUSH_DECAY: float = 12.3667    ## 震退每秒减多少（旧 424）
