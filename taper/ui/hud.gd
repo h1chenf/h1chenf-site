@@ -60,8 +60,14 @@ func _won(px: int) -> void:
 func _say() -> Array[PackedStringArray]:
 	var k: Dictionary[String, String] = Keys.names()
 	var moves: PackedStringArray = []
+	var plain: PackedStringArray = []
 	for id: String in main.hero.moves.HOW:
-		moves.append("%s %s" % [main.hero.moves.HOW[id].format(k), main.hero.moves.get_move(id)["title"]])
+		var title: String = main.hero.moves.get_move(id)["title"]
+		if id in main.hero.moves.SLASH:
+			plain.append(title)
+		else:
+			moves.append("%s %s" % [main.hero.moves.HOW[id].format(k), title])
+	moves.insert(0, "%s 平砍（%s轮着出）" % [k["attack"], "、".join(plain)])
 	var skills: PackedStringArray = []
 	for id: String in main.hero.moves.SKILLS:
 		skills.append("%s %s" % [k[id], main.hero.moves.get_move(id)["title"]])

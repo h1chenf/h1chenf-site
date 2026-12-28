@@ -123,9 +123,14 @@ func _under(gap: float) -> void:
 		_hack(tip - h.position.x, 0.8)
 
 
+## 手上这一刀还没完。手熟的，刀一停住就能干别的；手生的，要等架势散了才想起来动。
+func _cutting() -> bool:
+	return not h.mv.is_empty() and not (h._in_recovery() and (kind == "fight" or h.mt >= int(h.mv.get("until", 9999))))
+
+
 ## 走到跟前，砍；它没空还手的时候接着往下连。gap = 要砍的地方在哪边多远。
 func _hack(gap: float, reach: float) -> void:
-	if not h.mv.is_empty():
+	if _cutting():
 		if kind == "fight" and gap * h.mface > 0.0 and absf(gap) < 1.6 and e.state in ["dianmo_stuck", "kneel_hold", "struggle", "stuck"]:
 			h.pad.press("attack")
 		return

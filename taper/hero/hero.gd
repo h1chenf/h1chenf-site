@@ -1,5 +1,5 @@
 extends CharacterBody3D
-## 主角：走跑跳闪、架刀、九招、技能。规矩照旧试玩版的 player.gd，重写成按格走、按米算。
+## 主角：走跑跳闪、架刀、平砍和另外六招、技能。规矩照旧试玩版的 player.gd，重写成按格走、按米算。
 ## main 每一格叫一次 step()，中间什么都不自己跑，练功房才能一格一格放。
 ##
 ## 身子归谁管：loco（走、跑、停、转身、影穿、跳）、出招（mv）、架刀、挨打。看得见的人是 figure。
@@ -44,6 +44,7 @@ var hits_log: Array[Array] = []      ## 最近砍中的：[招, 第几格]
 var move_log: PackedStringArray = []
 
 var _mult: float = 1.0
+var _slash: String = ""              # 平砍上一下出的是哪个，这一下换下一个
 var _queued: bool = false            # 这一招里又按过 J
 var _want: String = ""               # 提前按的技能
 var _want_t: int = 0
@@ -110,6 +111,7 @@ func reset(at: Vector2, face: int = 1) -> void:
 		set(v, 0)
 	marked = {}
 	_hit_now = []
+	_slash = ""
 	hp = Nums.HP
 	dead = false
 	crit = false
@@ -139,8 +141,8 @@ func step() -> void:
 	_count_down()
 	_listen()
 	_retry()
-	if not mv.is_empty() and _in_recovery() and pad.side() != 0:
-		_drop_move()                        # 收招那几格按方向：直接走开
+	if not mv.is_empty() and _in_recovery() and pad.side() != 0 and not _queued:
+		_drop_move()                        # 收招那几格按方向：直接走开。这一格也按了 J 的，先接着砍
 	var dir: int = pad.side()
 	var push_x: float = _step_move() if not mv.is_empty() else 0.0
 	_move_body(dir, push_x)
@@ -344,16 +346,16 @@ func attack() -> void:
 	if _strike_t > 0 and _passed_foe():
 		start("huima")
 		return
-	start(_ground_move("duanshui"))
+	start(_ground_move(moves.slash_after(_slash)))
 
 
-## 地上这一下 J 出哪一招：按住上 = 惊鸿，按住下 = 穿林，跑着 = 掠影，不然是 normal。
+## 地上这一下 J 出哪一招：按住上 = 惊鸿，按住下 = 穿林，跑着 = 掠影，不然是 normal，也就是平砍。
 func _ground_move(normal: String) -> String:
 	if pad.held("up"):
 		return "jinghong"
 	if pad.held("down"):
 		return "chuanlin"
-	if normal == "duanshui" and running and pad.side() != 0:
+	if normal in moves.SLASH and running and pad.side() != 0:
 		return "lueying"
 	return normal
 
@@ -407,6 +409,8 @@ func start(id: String, from: int = 0, mult: float = 1.0) -> void:
 	if pad.side() != 0 and id != "huima":
 		facing = pad.side()
 	mv = m
+	if m["id"] in moves.SLASH:
+		_slash = m["id"]
 	mt = from - 1                           # 按下去的这一格就放第一格：_step_move 会先加一
 	mface = facing
 	_mult = mult
@@ -423,10 +427,10 @@ func start(id: String, from: int = 0, mult: float = 1.0) -> void:
 	parry_pose = 0
 	parry_t = -1
 	_landed = 0
-	move_log.append(id)
+	move_log.append(m["id"])
 	if move_log.size() > 32:
 		move_log.remove_at(0)
-	swung.emit(id)
+	swung.emit(m["id"])
 	var n: int = 0 if joined else (int(m["blend"]) if from == 0 else 4)
 	_take("move", n)
 	mt = from
@@ -652,7 +656,7 @@ func _heavy(h: Dictionary) -> bool:
 	return bool(h.get("fin", false)) or h["feel"] == "重" or h["feel"] == "拽" or _mult > 1.0
 
 
-## 收招时又按过 J：断水 → 逆鳞 → 折竹；按着上、下改接惊鸿、穿林；惊鸿离地后接踏云（按着下 = 断岳）。
+## 收招时又按过 J：平砍接下一个平砍；按着上、下改接惊鸿、穿林；惊鸿离地后接踏云（按着下 = 断岳）。
 func _chain() -> void:
 	if mv.is_empty() or not _queued or mv.has("gate"):
 		return
@@ -674,9 +678,9 @@ func _chain() -> void:
 		return
 	if mt < int(mv["chain"]):
 		return
-	var nxt: String = _ground_move(mv["next"])
-	var door: Array = moves.door(id, nxt)
-	start(nxt, int(door[1]) if not door.is_empty() else int(moves.get_move(nxt)["lead"]))
+	var nxt: String = _ground_move(mv["next"] if mt <= int(mv["until"]) else mv["late"])
+	start(nxt, int(moves.get_move(nxt)["lead"]))
+	_first = false                          # 上一刀这一格已经走完了，下一格接着往下走，不多停一格：从哪儿接都是八格打到
 
 
 # ---------------- 身子往哪走 ----------------

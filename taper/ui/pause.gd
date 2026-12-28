@@ -52,6 +52,8 @@ func _build() -> void:
 	var keys: Dictionary[String, String] = main.hud.Keys.names()
 	for id: String in main.hero.moves.known():
 		var how: String = main.hero.moves.HOW[id].format(keys) if main.hero.moves.HOW.has(id) else keys[id]
+		if id in main.hero.moves.SLASH:
+			how += "，轮着出"
 		_label(moves, "%s（%s）" % [main.hero.moves.get_move(id)["title"], how])
 		_row(moves, main.picks.SAY, func() -> int: return main.picks.SAY.find(main.picks.moves.get(id, "")),
 			func(i: int) -> void: main.picks.moves[id] = main.picks.SAY[i])
