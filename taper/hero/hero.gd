@@ -35,7 +35,8 @@ var dodge_t: int = -1                ## 影穿走了几格，-1 = 没在闪
 var parry_t: int = -1                ## 架刀按下几格了，-1 = 挡不住
 var parry_pose: int = 0
 var parry_n: int = 0                 ## 架刀这个动作放到第几格
-var hp: int = Nums.HP
+var full: int = Nums.HP              ## 满血几滴，死得越多越多。main 重来的时候给
+var hp: int = full
 var dead: bool = false
 var crit: bool = false               ## 刚擦着刀躲开：下一刀暴击
 var hurt_t: int = 0
@@ -112,7 +113,7 @@ func reset(at: Vector2, face: int = 1) -> void:
 	marked = {}
 	_hit_now = []
 	_slash = ""
-	hp = Nums.HP
+	hp = full
 	dead = false
 	crit = false
 	figure.visible = true

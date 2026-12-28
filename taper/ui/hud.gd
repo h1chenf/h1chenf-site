@@ -1,14 +1,43 @@
 extends "res://ui/pen.gd"
-## 屏幕上的字：左上角几滴血，左下角镜头现在是哪一种、按什么出什么。站到看景的地方，按键说明收起来；练功房开着就全收起来。
+## 打架的时候屏幕上只有两样：左下角他的血（blood.gd），正中间底下一排针脚，是 BOSS 的命（stitches.gd）。不打就全收掉。
+## 按键说明是给试玩看的，不算游戏里的：进门的时候在最上面，头一次打起来就收掉，F2 叫回来、再按收掉。
 ## 键名从按键表里来，招名从招式表里来，这里不另外抄。
 
 const Keys: GDScript = preload("res://core/keys.gd")
+const Blood: GDScript = preload("res://ui/blood.gd")
+const Stitches: GDScript = preload("res://ui/stitches.gd")
 const LEFT: float = 48.0
 const SMALL: float = 15.0            ## 窗口拖小了，字在屏幕上也不小于这么多像素
 
 var main: Node3D
+var blood: Blood = Blood.new()
+var stitches: Stitches = Stitches.new()
+var help: bool = true                ## 按键说明亮着没有
+var _met: bool = false               # 打起来过没有
 var _lines: PackedStringArray = []
 var _cut_for: Array = []             # 上回折行的时候：窗口多宽、字多大、在哪间
+
+
+func _ready() -> void:
+	for c: Control in [stitches, blood]:
+		c.main = main
+		add_child(c)
+
+
+## 重来、换一间。mend = 刚死过：血条在黑屏里就亮着，一格一格缝回来。
+func reset(mend: bool) -> void:
+	stitches.reset()
+	blood.reset(mend)
+
+
+## 每个物理帧走一格，慢镜里照原速走。
+func step() -> void:
+	var busy: bool = not main.hero.dead and main.foes().any(func(f: Node3D) -> bool: return f.fighting())
+	if busy and not _met:
+		_met = true
+		help = false
+	blood.step(busy)
+	stitches.step()
 
 
 ## 字在屏幕上不小于 SMALL 像素，要写多大。
@@ -21,40 +50,26 @@ func _draw() -> void:
 	if _cut_for != [size.x, px, main.room_id]:
 		_cut_for = [size.x, px, main.room_id]
 		_lines = _wrap(_say(), px)
-	if main.lab.on:                          # 练功房要整个屏幕，这里的都收起来
-		return
-	_blood()
+	var cam: Camera3D = main.cam
+	var lines: PackedStringArray = []
+	if (help and not cam.sight) or cam.force != cam.PLAY:         # F1 按出来的镜头，得写着是哪一种
+		lines.append("镜头：%s　%s" % [cam.SHOTS[cam.shot]["name"], "F1 换着看" if cam.force == cam.PLAY else "F1 按出来的，再按换下一种"])
+	if help and not cam.sight:
+		lines.append_array(_lines)
+	var y: float = 24.0
+	if not lines.is_empty():
+		draw_rect(Rect2(LEFT - 16.0, y, size.x - (LEFT - 16.0) * 2.0, lines.size() * px * 1.5 + 20.0), PLATE)
+		for i: int in lines.size():
+			write(Vector2(LEFT, y + 10.0 + i * px * 1.5), lines[i], px, PAPER if i == 0 else DIM)
+		y += lines.size() * px * 1.5 + 44.0
 	if main.won > 40:
-		_won(px + 9)
-	var y: float = size.y - 92.0
-	if not main.cam.sight:
-		y = size.y - 24.0 - _lines.size() * px * 1.5
-		for i: int in _lines.size():
-			write(Vector2(LEFT, y + i * px * 1.5), _lines[i], px, DIM)
-		y -= px * 2.2
-	var x: float = write(Vector2(LEFT, y), "镜头：", px + 5, DIM)
-	x = write(Vector2(x, y), main.cam.SHOTS[main.cam.shot]["name"], px + 5)
-	write(Vector2(x + 14.0, y + 5.0), "F1 换着看" if main.cam.force == main.cam.PLAY else "F1 按出来的，再按换下一种", px, DIM)
+		_won(px + 9, maxf(size.y * 0.16, y))
 
 
-## 还有几滴血：还在的是实的，没了的只剩一圈边。用纸白不用墨黑，黑的叠在黑墙上看着像空的。
-func _blood() -> void:
-	var r: float = least(21) * 0.62
-	for i: int in main.hero.Nums.HP:
-		var c: Vector2 = Vector2(LEFT + r + i * r * 3.0, 64.0)
-		var drop: PackedVector2Array = [c + Vector2(0.0, -r * 2.1)]
-		for k: int in 19:
-			drop.append(c + Vector2.from_angle(lerpf(-0.55, PI + 0.55, k / 18.0)) * r)
-		if i < main.hero.hp:
-			draw_colored_polygon(drop, Color(PAPER, 0.85))
-		drop.append(drop[0])
-		draw_polyline(drop, Color(PAPER, 0.85 if i < main.hero.hp else 0.4), 2.0, true)
-
-
-func _won(px: int) -> void:
+func _won(px: int, y: float) -> void:
 	var s: int = int(main.tally["ticks"] / 60)
 	var line: String = "打赢了　用了 %d 分 %02d 秒，挨了 %d 下　Z 再打一场" % [s / 60, s % 60, main.tally["hurt"]]
-	write(Vector2((size.x - wide(line, px)) * 0.5, size.y * 0.16), line, px)
+	write(Vector2((size.x - wide(line, px)) * 0.5, y), line, px)
 
 
 func _say() -> Array[PackedStringArray]:
@@ -74,7 +89,7 @@ func _say() -> Array[PackedStringArray]:
 	var walk: PackedStringArray = ["{left} {right} 走，连按两下跑".format(k), "{jump} 跳".format(k), "{dodge} 闪".format(k), "{parry} 架".format(k)]
 	if main.room_id == "grey":
 		walk.append("E 让木桩抡一下")
-	return [walk, moves, skills, ["Tab 练功房（慢放、一格一格走、看判定框）", "Z 重来", "F11 全屏", "Esc 停住：镜头开关、每招顺不顺手、换一间"]]
+	return [walk, moves, skills, ["Tab 练功房（慢放、一格一格走、看判定框）", "Z 重来", "F11 全屏", "F2 收掉、叫回这几行", "Esc 停住：镜头开关、血条、每招顺不顺手、换一间"]]
 
 
 ## 一组一行，太长就折下去。

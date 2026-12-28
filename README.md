@@ -15,9 +15,9 @@
 
 ## 新工程 `taper/`
 
-用 Godot 4.7.2 导入 `taper/project.godot`，按 F5。世界用米和秒，打斗都在一个平面上，镜头从侧面看，不转。按键写在屏幕左下角，全的在 `tools/taper/先看我.txt`。Windows 上不用开编辑器，双击 `taper/玩灰模房.bat` 就能玩。
+用 Godot 4.7.2 导入 `taper/project.godot`，按 F5。世界用米和秒，打斗都在一个平面上，镜头从侧面看，不转。按键写在屏幕最上面，头一次打起来自己收掉，按 F2 叫回来；全的在 `tools/taper/先看我.txt`。Windows 上不用开编辑器，双击 `taper/玩灰模房.bat` 就能玩。
 
-现在有两间：打开就是打濡墨鹤那间，按 Esc 能去木桩和台子那间。Esc 那一页还有镜头的开关和每招顺不顺手，点了就记进 `taper/打鹤那间_我挑的.txt`。F1 换着看镜头的三种远近，Tab 开练功房。
+现在有两间：打开就是打濡墨鹤那间，按 Esc 能去木桩和台子那间。Esc 那一页还有镜头的开关和每招顺不顺手，点了就记进 `taper/打鹤那间_我挑的.txt`；血条死过几次有多长，也在那一页点着看。F1 换着看镜头的三种远近，Tab 开练功房。
 
 不开窗口的自检，改了 `taper/` 就要跑，要“全部通过”。合并请求动到 `taper/` 时，GitHub 会自动跑同一条：
 
@@ -49,7 +49,8 @@ bash tools/taper/pack.sh /tmp/out    # 出 /tmp/out/烛城灰模房.zip。要先
 | `foes/` | 敌人都从 `foe.gd` 长出来。`body.gd`、`tiers.gd` 是挨打的身体和四级反应；`crane/` 是濡墨鹤，它的模型和动作由 `tools/art/blender/ruomohe/engine_pack.py` 导出 |
 | `mind/` | BOSS、精英共用的脑子，接法见 `说明.md` |
 | `fx/` | 溅开的墨、金芒、引线 |
-| `lab/`、`ui/` | 练功房；屏幕上的字、停住那一页 |
+| `lab/` | 练功房 |
+| `ui/` | 打架时的血条（`blood.gd`）和 BOSS 的针脚（`stitches.gd`）；按键说明、停住那一页。`ui/data/` 里的料子是 `tools/taper/ui_cloth.py` 画的，别手改 |
 | `test/` | 自检，一条一个 `t_<名字>.gd`；`bot.gd` 是打鹤的假人，`bench.gd` 量帧（`-- --bench=30`，要能渲染） |
 
 `godot --path taper --resolution 1920x1080 -- --shot=/tmp/a.png` 走一秒截一张图就退出，云端看画面用。

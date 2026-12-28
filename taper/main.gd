@@ -39,6 +39,7 @@ var picks: Picks = Picks.new()
 var slow_ok: bool = true             ## 自检里关掉慢镜，一个物理帧就是一格
 var won: int = -1                    ## 这一场打赢以后过了几格，-1 = 还没赢
 var tally: Dictionary[String, int] = {}          ## 这一场：ticks 打了几格、hurt 挨了几下
+var deaths: int = 0                  ## 这回打开以后倒下过几次，血条跟着变长；按 Z 重来不算。存档还没搬，关了就从头数
 var _black: ColorRect
 var _fall: int = -1                  # 倒下以后走到第几格，-1 = 没倒
 var _slow: int = 0                   # 慢镜还有几个物理帧
@@ -140,19 +141,29 @@ func enter_room(id: String) -> void:
 	home()
 
 
-## 人回到进门的地方，敌人全换新的，它记住的事也跟着没了。
+## 人回到进门的地方，满血，敌人全换新的，它记住的事也跟着没了。
 func home() -> void:
 	_clear_foes()
 	room.populate()
 	for f: Node3D in foes():
 		f.player = hero
 		f.fell.connect(_on_won)
+	hero.full = hero.Nums.blood(deaths)
 	hero.reset(room.spawn)
+	hud.reset(_fall >= 0)
 	ink.clear()
 	cam.snap()
 	_slow = 0
 	won = -1
 	tally = {"ticks": 0, "hurt": 0}
+
+
+## 当他死过这么多次：血当场变多或者变少，加满，血条露出来看一眼。
+func set_deaths(n: int) -> void:
+	deaths = n
+	hero.full = hero.Nums.blood(n)
+	hero.hp = hero.full
+	hud.blood.out()
 
 
 func foes() -> Array[Node]:
@@ -178,7 +189,7 @@ func _physics_process(_delta: float) -> void:
 		_crawl()
 	else:
 		tick()
-	hud.visible = not pause.visible
+	hud.visible = not pause.visible and not lab.on             # 练功房要整个屏幕
 	hud.queue_redraw()
 
 
@@ -208,11 +219,12 @@ func _act() -> void:
 	won += int(won >= 0)
 
 
-## 人以外的：墨点跟着慢，镜头和黑场照原速走。
+## 人以外的：墨点跟着慢，镜头、血条和黑场照原速走。
 func _around(rate: float) -> void:
 	ink.step(rate)
 	thread.step()
 	cam.step(1.0 / 60.0)
+	hud.step()
 	lab.watch()
 	if _fall >= 0:
 		_fade()
@@ -258,6 +270,7 @@ func _on_won() -> void:
 
 func _on_died() -> void:
 	_fall = 0
+	deaths += 1
 	picks.add("倒下")
 	picks.save()
 	ink.shatter(hero.position, hero.facing)
@@ -297,6 +310,8 @@ func _unhandled_input(e: InputEvent) -> void:
 	match k.physical_keycode:
 		KEY_F1:
 			cam.force = (cam.force + 1) % cam.SHOTS.size()
+		KEY_F2:
+			hud.help = not hud.help
 		KEY_Z:
 			if _fall < 0:
 				home()
