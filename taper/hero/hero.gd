@@ -320,8 +320,11 @@ func parry() -> void:
 	parry_pose = Nums.PARRY_POSE
 	parry_n = 0
 	_keep = Nums.KEEP_LOW
-	stance.go(Stance.GUARD)
-	_take("stance", 2 if _by == "stance" else 3)
+	var up: int = 0
+	if _by == "stance" and stance.part in [Stance.GUARD, Stance.TOOK]:      # 上一下还没放下就又架：刀接着举着，别落下去再抬
+		up = figure.nearest(PackedInt32Array(range(Nums.GUARD_UP + 1)), stance.first(Stance.GUARD), facing != figure.face())
+	stance.go(Stance.GUARD, up)
+	_take("stance", 2 if _by == "stance" and up == 0 else 3)
 	_strike_t = 0
 
 

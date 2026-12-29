@@ -152,6 +152,14 @@ func _took() -> void:
 	foe.free()
 	await t.ticks(1)
 	t.ok(h.stance.part == "stance_took", "架住了，手被顶回来", h.stance.part)
+	while not h._can_parry():
+		await t.ticks(1)
+	await t.tap("parry")
+	var dip: float = INF
+	for i: int in 8:
+		dip = minf(dip, _tip())
+		await t.ticks(1)
+	t.ok(h.stance.part == "stance_guard" and dip > 1.5, "刚架住一下又架，刀一直举着，不先落下去", [h.stance.part, dip])
 	await t.ticks(60)
 	t.ok(h.stance.part == "stance" and _hips() < LOW, "退完落回架势", [h.stance.part, _hips()])
 	await t.tap("attack")
