@@ -231,9 +231,8 @@ func _pass() -> void:
 	for way: String in ["lit", "right"]:
 		await _fresh()
 		await _dance(way, 1, 325)
-		h.lead = 0
 		await _dance("stand", 1, 350)
-		t.ok(her.state == "open" and hurt.is_empty() and h.lead == h.Nums.LEAD, "%s：归他，身后那根线绷直" % WAYS[way], [her.state, h.lead])
+		t.ok(her.state == "open" and hurt.is_empty(), "%s：归他" % WAYS[way], [her.state, hurt])
 	await _fresh()
 	await _dance("right", 1, 292)
 	h.reset(Vector2(her.position.x - 0.1, 0.0))
@@ -253,9 +252,8 @@ func _pass() -> void:
 func _ward() -> void:
 	await _fresh()
 	await _dance("right", 1, 60)
-	h.lead = 3
 	await _swing()
-	t.ok(cut.size() == 1 and cut[0]["warded"] and her.hp == her.full and h.lead == 3, "转着的时候砍上去磕开，不掉血，也不收线", [cut, her.hp, h.lead])
+	t.ok(cut.size() == 1 and cut[0]["warded"] and her.hp == her.full, "转着的时候砍上去磕开，不掉血", [cut, her.hp])
 	await _fresh()
 	await _dance("right", 1, 108)
 	var beat: int = her.beat

@@ -123,11 +123,6 @@ func bone_at(bone_name: String) -> Vector3:
 	return Vector3(o.x * _face, o.y, o.z)
 
 
-## 某根骨头在世界里的位置和朝向。
-func bone(bone_name: String) -> Transform3D:
-	return _sk.global_transform * _sk.get_bone_global_pose(_sk.find_bone(bone_name))
-
-
 ## 一格里几个要紧的点在哪：比姿势像不像用。
 func marks(f: int) -> PackedVector3Array:
 	if not _marks.has(f):

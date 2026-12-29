@@ -8,7 +8,7 @@ extends Node3D
 ##   moment()     这会儿镜头该不该推近、拉远（名字见 camera/follow_cam.gd 的 MOMENTS），平时是空的
 ##   turns()      血剩几成的时候换打法，屏幕底下那排针脚在这儿打叉（ui/stitches.gd）。从头到尾一个打法的不用写
 ##   bar()        练功房里排成一条的那段动作，见 lab/lab.gd
-## 刀砍在它架起来的刃上：wounded 里把 hit["dmg"] 清零、写上 hit["warded"] = true，主角和画面就当磕了一下，不溅墨、不收线。
+## 刀砍在它架起来的刃上：wounded 里把 hit["dmg"] 清零、写上 hit["warded"] = true，主角和画面就当磕了一下，不溅墨。
 
 const Body: GDScript = preload("res://foes/body.gd")
 const Tiers: GDScript = preload("res://foes/tiers.gd")

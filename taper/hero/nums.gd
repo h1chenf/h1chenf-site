@@ -49,14 +49,6 @@ const SAFE_AFTER_HURT: int = 48      ## 挨打后多久不再挨（旧 0.8 秒�
 const HURT_PUSH: float = 4.03        ## 挨打往后退的初速度，一共退 0.66 米（和旧版一样远）
 const HURT_HOP: float = 3.5          ## 挨打身子往上颠一下的初速度（旧 120）
 
-## 八个技能共用他那根引线（暂定）：用一个，线就松到底；砍中、架住、擦着刀躲开往回收，收满 LEAD 格绷直了才能再用。
-## 技能自己砍中的不算。一刀就擦着躲开的，当场收满
-const LEAD: int = 6
-const LEAD_CUT: int = 1              ## 砍中一刀收几格
-const LEAD_HEAVY: int = 2            ## 重刀、暴击、架住以后的反击
-const LEAD_PARRY: int = 3
-const LEAD_GRAZE: int = LEAD
-
 const STOP_CREEP: float = 0.35       ## 砍中顿住的那几格里，招式还走几成
 const STOP_HEAVY: int = 1            ## 重刀多顿几格；暴击、砍死、打瘫也各多这么多
 const STOP_MAX: int = 7

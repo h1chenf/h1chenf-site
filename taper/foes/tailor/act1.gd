@@ -314,7 +314,6 @@ func _judge() -> void:
 	var past: bool = _gap() < 0.0
 	if _slip == 1 and past and _ok():
 		state = "open"
-		player.reel(Nums.LEAD)               # 身后那根线绷直，和擦着刀躲开一样：看见它亮，就是轮到他打
 		_count("归他")
 		return
 	state = "turn"
