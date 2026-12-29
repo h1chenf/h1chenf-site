@@ -444,6 +444,8 @@ func start(id: String, from: int = 0, mult: float = 1.0) -> void:
 		move_log.remove_at(0)
 	swung.emit(m["id"])
 	var n: int = 0 if joined else (int(m["blend"]) if from == 0 else 4)
+	if not joined and not m["id"] in moves.SLASH and figure.bone_at("hips").y < Nums.LOW and is_on_floor():
+		n = Nums.FROM_LOW                   # 这些招都是从站直编起的：从压低的身子里出，慢一点揉过去，别先弹起来再蹲下去
 	_take("move", n)
 	mt = from
 	_first = true
@@ -803,14 +805,12 @@ func _settle(dir: int) -> bool:
 		stance.go(Stance.HOLD)                  # 刚落地、刚闪完，人本来就蹲着：直接沉进架势
 		_take("stance", 10)
 		return true
-	if on_foot and (loco.kind() != "idle" or absf(velocity.x) > 0.5):
-		return false                            # 还在走，或者停步停到一半
-	var down: int = figure.nearest(stance.way_down(), stance.first(Stance.DOWN), facing != figure.face())
-	var off: float = figure.feet_off(stance.first(Stance.DOWN) + down)
-	if on_foot and off > 0.06:
-		return false                            # 脚还没收到地方
-	stance.go(Stance.DOWN, down)
-	_take("stance", clampi(6 + roundi(off * 20.0), 6, 12))
+	if on_foot and (loco.kind() != "idle" or absf(velocity.x) > 1.2):
+		return false                            # 还在走，或者刚开始停步
+	if on_foot:
+		_push = velocity.x * 0.8                # 剩下这点惯性接着往前滑完，别一下钉住
+	stance.go(Stance.DOWN, figure.nearest(stance.way_down(), stance.first(Stance.DOWN), facing != figure.face()))
+	_take("stance", 10)
 	return true
 
 
@@ -967,6 +967,7 @@ func _drawn_face() -> int:
 func _draw() -> void:
 	_lift = 0.0
 	var up: float = 0.0
+	figure.on_ground = is_on_floor() and _vy <= 0.0 and not _aloft()
 	if not mv.is_empty():
 		var l: float = mv["lift"][mt]
 		if mv["air"]:

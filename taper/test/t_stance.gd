@@ -31,6 +31,7 @@ func run(test: Node) -> void:
 	await _go()
 	await _away()
 	await _smooth()
+	await _tread()
 
 
 # ---------------- 动作数据 ----------------
@@ -216,6 +217,52 @@ func _smooth() -> void:
 			was = _head()
 		t.release()
 		t.ok(far < MOST, "收进架势、再走出来，头不跳：%s" % a, far)
+
+
+## 换动作的时候：踩着地的脚不贴着地蹭过去，刀尖不扎进地里，身子也不先弹起来再蹲下去。
+func _tread() -> void:
+	for a: String in ["jump", "dodge", "right", "yishan", "chuanzhen", "huizhen"]:
+		await t.put(-6.0)
+		h._keep = 600
+		await t.ticks(40)
+		var low: float = _hips()
+		if a == "right":
+			t.hold(a)
+			t.hold("run")
+			await t.ticks(30)
+			t.release()
+		else:
+			await t.tap(a)
+		var was: Dictionary = _soles()
+		var scrape: float = 0.0
+		var tip: float = INF
+		var up: float = 0.0
+		for i: int in 14 if a in h.moves.SKILLS else 60:
+			await t.ticks(1)
+			var now: Dictionary = _soles()
+			if h._by == "stance" or a in h.moves.SKILLS:
+				for s: String in now:
+					if now[s].y < 0.024 and was[s].y < 0.024:
+						scrape += absf(now[s].x - was[s].x)
+				tip = minf(tip, _tip())
+				up = maxf(up, _hips() - low)
+			was = now
+		t.ok(scrape < 0.06, "换动作，脚是迈过去的，不贴着地蹭：%s" % a, scrape)
+		t.ok(tip > 0.0, "换动作，刀尖不扎进地里：%s" % a, tip)
+		t.ok(up < 0.07, "换动作，身子不先弹起来：%s" % a, up)
+
+
+func _soles() -> Dictionary:
+	var out: Dictionary = {}
+	for nm: String in ["toe_R", "toe_L"]:
+		var b: Vector3 = h.figure.bone_at(nm)
+		out[nm] = Vector2(h.position.x + b.x, h.position.y + b.y)
+	return out
+
+
+func _tip() -> float:
+	var b: Transform3D = h.figure._sk.get_bone_global_pose(h.figure._sk.find_bone("sword"))
+	return h.position.y + b.origin.y + b.basis.y.normalized().y * h.figure.BLADE
 
 
 func _head() -> Vector3:
