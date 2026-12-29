@@ -32,6 +32,8 @@ func run(test: Node) -> void:
 	await _away()
 	await _smooth()
 	await _tread()
+	await _back()
+	await _air()
 
 
 # ---------------- 动作数据 ----------------
@@ -250,6 +252,54 @@ func _tread() -> void:
 		t.ok(scrape < 0.06, "换动作，脚是迈过去的，不贴着地蹭：%s" % a, scrape)
 		t.ok(tip > 0.0, "换动作，刀尖不扎进地里：%s" % a, tip)
 		t.ok(up < 0.07, "换动作，身子不先弹起来：%s" % a, up)
+
+
+## 正打着，别的招打完也直接收回架势，不先站直；没人打的时候照旧放完、站直。
+func _back() -> void:
+	for a: String in h.moves.SKILLS:
+		await t.put(-6.0)
+		h._keep = 900
+		await t.ticks(30)
+		await t.tap(a)
+		while not h.mv.is_empty():
+			await t.ticks(1)
+		var top: float = 0.0
+		for i: int in 40:
+			await t.ticks(1)
+			top = maxf(top, _hips())
+		t.ok(h.stance.part == "stance" and top < 0.82, "正打着，%s打完直接收回架势，不站直" % h.moves.get_move(a)["title"], top)
+	await t.put(-6.0)
+	await t.tap("yishan")
+	while not h.mv.is_empty():
+		await t.ticks(1)
+	t.ok(_hips() > 0.86, "没人打架，招放完就站直了", _hips())
+
+
+## 半空出招、砍到落地：身子不会有一格蹿高一截又掉回来。
+func _air() -> void:
+	for keys: Array in [["attack"], ["down", "attack"]]:
+		await t.put(-6.0)
+		await t.tap("jump")
+		await t.ticks(9)
+		var last: float = _head().y
+		await t.ticks(1)
+		var fast: float = _head().y - last
+		last = _head().y
+		for k: String in keys:
+			t.hold(k)
+		var worst: float = 0.0
+		var id: String = ""
+		for i: int in 70:
+			await t.ticks(1)
+			if i == 2:
+				id = h.mv.get("id", "")
+				t.release()
+			var v: float = _head().y - last
+			worst = maxf(worst, absf(v - fast))
+			fast = v
+			last = _head().y
+		var want: String = "duanyue" if "down" in keys else "tayun"
+		t.ok(id == want and worst < (0.36 if want == "duanyue" else 0.12), "半空里出%s，人不会一格里蹿高一截" % h.moves.get_move(want)["title"], [id, worst])
 
 
 func _soles() -> Dictionary:

@@ -77,6 +77,7 @@ var _dodge_dir: int = 1
 var _seen: Dictionary[String, int] = {}          # 影穿起步时，敌人的哪一块在前面（1）还是后面（-1）
 var _graze_done: bool = false        # 这一次影穿已经擦过一刀了
 var _broken: bool = false            # 硬架重招，架崩了
+var _tail: Vector2i = Vector2i.ZERO  # 刚停下的那一招画到动作数据里第几格、放完是第几格
 var _keep: int = 0                   # 刚挥过刀、架过刀：没敌人在打，也再压着身子几格
 var _tap_dir: int = 0
 var _tap_t: int = 999
@@ -146,8 +147,8 @@ func step() -> void:
 	_count_down()
 	_listen()
 	_retry()
-	if not mv.is_empty() and _in_recovery() and pad.side() != 0 and not _queued:
-		_drop_move()                        # 收招那几格按方向：直接走开。这一格也按了 J 的，先接着砍
+	if not mv.is_empty() and _in_recovery() and not _queued and (pad.side() != 0 or (_tense() and not mv["id"] in moves.SLASH)):
+		_drop_move()                        # 收招那几格按方向：直接走开；没按、又正打着：不站直，就地收回架势。这一格也按了 J 的，先接着砍
 	var dir: int = pad.side()
 	var push_x: float = _step_move() if not mv.is_empty() else 0.0
 	_move_body(dir, push_x)
@@ -468,6 +469,7 @@ func _drop_move() -> void:
 		return
 	var was: Dictionary = mv
 	mv = {}
+	_tail = Vector2i(int(was["start"]) + mt, int(was["start"]) + int(was["n"]) - 1)
 	if was["id"] in moves.SLASH:
 		_keep = Nums.KEEP_LOW
 	if int(was["turn"]) >= 0 and mt >= int(was["turn"]):
@@ -793,8 +795,8 @@ func _tense() -> bool:
 
 ## 站着没按方向的时候，这一格是不是压着身子摆架势。是就不用走跑跳那一套。
 func _settle(dir: int) -> bool:
-	if dir != 0 or dodge_t >= 0 or loco.ask != 0 or not is_on_floor():
-		return false
+	if dir != 0 or dodge_t >= 0 or loco.ask != 0 or not is_on_floor() or _landed > 0:
+		return false                            # 半空的招砍到落地：先照常落稳，再沉进架势
 	if _by == "stance":
 		stance.ease(not _tense())
 		return stance.part != ""
@@ -804,6 +806,11 @@ func _settle(dir: int) -> bool:
 	if on_foot and (loco.kind() == "land" and loco.id - int(loco.clip()[1]) >= 4 or loco.kind() == "dash" and not loco.gliding()):
 		stance.go(Stance.HOLD)                  # 刚落地、刚闪完，人本来就蹲着：直接沉进架势
 		_take("stance", 10)
+		return true
+	if _by == "move" and figure.bone_at("hips").y < Nums.LOW:
+		stance.go(Stance.HOLD)                  # 招打完，人还蹲着：直接收回架势
+		_push = velocity.x
+		_take("stance", Nums.TO_LOW, _tail)
 		return true
 	if on_foot and (loco.kind() != "idle" or absf(velocity.x) > 1.2):
 		return false                            # 还在走，或者刚开始停步
@@ -949,11 +956,11 @@ func _die() -> void:
 # ---------------- 画 ----------------
 
 ## 身子换给另一套动作管：从现在的样子用 n 格揉过去。
-func _take(who: String, n: int) -> void:
+func _take(who: String, n: int, tail: Vector2i = Vector2i(-1, -1)) -> void:
 	_by = who
 	if who != "loco":
 		loco.active = false
-	figure.blend(n)
+	figure.blend(n, tail)
 
 
 func _drawn_face() -> int:
@@ -966,15 +973,12 @@ func _drawn_face() -> int:
 
 func _draw() -> void:
 	_lift = 0.0
-	var up: float = 0.0
 	figure.on_ground = is_on_floor() and _vy <= 0.0 and not _aloft()
 	if not mv.is_empty():
 		var l: float = mv["lift"][mt]
-		if mv["air"]:
-			up = -l                             # 人自己在往上走，画里抬起来的那一截要减掉
-		else:
+		if not mv["air"]:
 			_lift = l
-		figure.show_frame(int(mv["start"]) + mt, mface)
+		figure.show_frame(int(mv["start"]) + mt, mface, -l if mv["air"] else 0.0)      # 半空的招，人自己在往上走，画里抬起来的那一截要减掉
 	elif hurt_t > 0:
 		var h: Dictionary = moves.get_move("parry_break" if _broken else "hurt")
 		var k: int = (Nums.HURT_TICKS - hurt_t) * (2 if _broken else 1)          # 架崩那段长，放快一倍，僵的时间一样
@@ -982,9 +986,7 @@ func _draw() -> void:
 	elif _by == "stance" and stance.part != "":
 		figure.show_frame(stance.frame(), facing)
 	elif loco.active:
-		up = loco.lift - moves.loco_lift(loco.id) if loco.aloft() else 0.0
-		figure.show_frame(moves.loco_start + loco.id, loco.face)
-	figure.position = Vector3(0.0, up, 0.0)
+		figure.show_frame(moves.loco_start + loco.id, loco.face, loco.lift - moves.loco_lift(loco.id) if loco.aloft() else 0.0)
 	_was_at = _now_at
 	_now_at = position + figure.position
 

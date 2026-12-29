@@ -40,6 +40,7 @@ const RIPOSTE_MULT: float = 1.5
 
 const LOW: float = 0.82              ## 胯低过这个高度，算压着身子（站直 0.88）
 const FROM_LOW: int = 10             ## 压着身子出别的招，用几格揉过去。最快的一下也在第 17 格才打到
+const TO_LOW: int = 16               ## 别的招打完，用几格收回架势
 const KEEP_LOW: int = 90             ## 挥过刀、架过刀，周围没敌人在打了，还压着身子多久才松下来
 
 const PLUNGE: Vector2 = Vector2(1.75, 13.4167)   ## 断岳往前、往下多快（旧 60、460）

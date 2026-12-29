@@ -29,6 +29,9 @@ var _last_face: int = 1
 var _was_pos: Array[Vector3] = []    # 接招时从哪个姿势揉过来
 var _was_rot: Array[Quaternion] = []
 var _was_face: int = 1
+var _was_up: float = 0.0
+var _tail: Vector2i = Vector2i(-1, -1)           # 旧动作接着放到第几格、最多放到第几格
+var _half: bool = false              # 旧姿势转过半圈了
 var _mix: int = 0                    # 揉了几格、一共几格
 var _mix_n: int = 0
 var _leg: Array[PackedInt32Array] = []           # 右腿、左腿：大腿、小腿、脚、脚尖，在引擎里第几根
@@ -92,21 +95,25 @@ func face() -> int:
 
 
 ## 换到另一段动作：从现在的样子用 n 格揉过去。
-func blend(n: int) -> void:
+## tail = 旧动作底下还接着放：从哪一格（画着的这格）到哪一格。身子正往上起的时候接过去，才不会顿一下。
+func blend(n: int, tail: Vector2i = Vector2i(-1, -1)) -> void:
+	_tail = tail
+	_half = false
+	_was_up = position.y
 	_was_pos = _pos.duplicate()
 	_was_rot = _rot.duplicate()
 	var g: Array[Transform3D] = _globals(_pos, _rot)
 	for s: int in 2:
 		var at: Vector3 = g[_leg[s][2]].origin
-		_stood[s] = Vector3(_drawn_x + _face * at.x, at.y, at.z)
-		_down[s] = g[_leg[s][3]].origin.y < ON_GROUND
+		_stood[s] = Vector3(_drawn_x + _face * at.x, at.y + _was_up, at.z)
+		_down[s] = g[_leg[s][3]].origin.y + _was_up < ON_GROUND
 	_was_face = _face
 	_mix = 0
 	_mix_n = n
 
 
-## 走一格，每一格都换（用户定的，不隔格）。
-func show_frame(f: int, to: int) -> void:
+## 走一格，每一格都换（用户定的，不隔格）。up = 整个人抬高多少：半空里的招，动作自己带着高度，要减掉。
+func show_frame(f: int, to: int, up: float = 0.0) -> void:
 	_mix += 1
 	_last_face = _face
 	_face = to
@@ -117,51 +124,64 @@ func show_frame(f: int, to: int) -> void:
 	_pos = p
 	_rot = r
 	scale.x = float(to)
+	position = Vector3(0.0, up, 0.0)
 	read(f, _pos, _rot)
 	_drawn_x = global_position.x
+	if _mix < _mix_n and _tail.x >= 0:
+		_tail.x = mini(_tail.x + 1, _tail.y)
+		read(_tail.x, _was_pos, _was_rot)
+		if _half:
+			_spin_was()
 	if _mix < _mix_n and _was_face != to:
 		_turn_was(to)
 	if _mix < _mix_n and _was_face == to:
 		var goal: Array[Transform3D] = _globals(_pos, _rot)
 		var k: float = smoothstep(0.0, 1.0, float(_mix) / float(_mix_n))
+		position.y = lerpf(_was_up, up, k)          # 抬高多少也一起揉，不然换动作那一格人会蹿高一截
 		for b: int in _n:
 			_pos[b] = _was_pos[b].lerp(_pos[b], k)
 			_rot[b] = _was_rot[b].slerp(_rot[b], k)
 		if on_ground:
-			_tread(goal)
+			_tread(goal, up)
 	_apply(_pos, _rot, f)
 
 
 ## 招里转过身的，收招时朝向翻过来，动作数据里也跟着转回去：剪影是同一个，只是左右手、前后脚对调。把旧姿势绕竖轴转半圈，就能照常揉。
 ## 转完胯还差得远（真的背对着翻过来）就不揉，剪影本来也对得上。
 func _turn_was(to: int) -> void:
-	var half: Quaternion = Quaternion(Vector3.UP, PI)
 	var hips: int = _sk.find_bone("hips")
-	if (half * _was_rot[hips]).angle_to(_rot[hips]) > 1.6:
+	if (Quaternion(Vector3.UP, PI) * _was_rot[hips]).angle_to(_rot[hips]) > 1.6:
 		return
-	for b: int in _n:
-		if _sk.get_bone_parent(b) == _sk.get_bone_parent(hips):
-			_was_pos[b] = half * _was_pos[b]
-			_was_rot[b] = half * _was_rot[b]
+	_spin_was()
+	_half = true
 	for s: int in 2:
 		_stood[s].z = -_stood[s].z
 	_was_face = to
 
 
+func _spin_was() -> void:
+	var half: Quaternion = Quaternion(Vector3.UP, PI)
+	var root: int = _sk.get_bone_parent(_sk.find_bone("hips"))
+	for b: int in _n:
+		if _sk.get_bone_parent(b) == root:
+			_was_pos[b] = half * _was_pos[b]
+			_was_rot[b] = half * _was_rot[b]
+
+
 ## 揉的时候脚不许蹭着地挪。踩着地的要挪就抬起来迈过去，两只都要挪就先迈远的那只；原来抬着、这就要踩下去的，先到地方再落。
 ## goal = 新动作这一格的样子。
-func _tread(goal: Array[Transform3D]) -> void:
+func _tread(goal: Array[Transform3D], up: float) -> void:
 	var to: Array[Vector3] = []
 	for s: int in 2:
 		var at: Vector3 = goal[_leg[s][2]].origin
-		to.append(Vector3(_drawn_x + _face * at.x, at.y, at.z))
+		to.append(Vector3(_drawn_x + _face * at.x, at.y + up, at.z))
 	if _mix == 1:
 		var far: Array[float] = [absf(to[0].x - _stood[0].x), absf(to[1].x - _stood[1].x)]
 		var slow: bool = _mix_n >= 6            # 两三格就揉完的，来不及一只一只迈
 		var both: bool = slow and _down[0] and _down[1] and minf(far[0], far[1]) > 0.04
 		var first: int = 0 if far[0] >= far[1] else 1
 		for s: int in 2:
-			_lands[s] = slow and not _down[s] and goal[_leg[s][3]].origin.y < ON_GROUND
+			_lands[s] = slow and not _down[s] and goal[_leg[s][3]].origin.y + up < ON_GROUND
 			_span[s] = Vector2(0.0, 1.0) if not both else (Vector2(0.0, 0.6) if s == first else Vector2(0.4, 1.0))
 			_lift[s] = 0.0 if far[s] < 0.04 else clampf(0.02 + far[s] * 0.2, 0.03, 0.08)
 	var g: Array[Transform3D] = _globals(_pos, _rot)
@@ -173,11 +193,12 @@ func _tread(goal: Array[Transform3D]) -> void:
 			at = _stood[s].lerp(to[s], smoothstep(0.0, 1.0, u))
 			at.y += _lift[s] * sin(PI * u)
 		elif _lands[s]:
-			at = _stood[s].lerp(to[s], smoothstep(0.0, 0.7, t))
-			at.y = lerpf(_stood[s].y, to[s].y, smoothstep(0.3, 1.0, t))
+			at = _stood[s].lerp(to[s], smoothstep(0.0, 0.6, t))
+			at.y = lerpf(_stood[s].y, to[s].y, smoothstep(0.1, 0.8, t))
 		else:
 			continue
 		at.x = (at.x - _drawn_x) * _face
+		at.y -= position.y
 		_reach(g, _leg[s], at)
 	if minf(_stood[0].y, _stood[1].y) < 0.25 and minf(to[0].y, to[1].y) < 0.25:
 		_clear(g)
@@ -187,7 +208,7 @@ func _tread(goal: Array[Transform3D]) -> void:
 func _clear(g: Array[Transform3D]) -> void:
 	var at: Vector3 = g[_hilt].origin
 	var way: Vector3 = g[_hilt].basis.y.normalized()
-	var down: float = (0.03 - at.y) / BLADE
+	var down: float = (0.03 - position.y - at.y) / BLADE
 	if way.y >= down or down <= -1.0:
 		return
 	var x: float = clampf(way.x, -sqrt(1.0 - down * down), sqrt(1.0 - down * down))
