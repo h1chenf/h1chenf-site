@@ -1,6 +1,6 @@
 extends "res://ui/pen.gd"
 ## 按 Esc 停住：接着玩、重来、换一间、退出；底下是要用户定的两样，镜头的开关和每招顺不顺手，点一下就当场生效、当场记下。
-## 中间还有一排是看血条的：不用真死那么多次，点一下就是死过那么多次的样子。最后一格是技能要不要攒线，关了就想用就用。
+## 中间还有一排是看血条的：不用真死那么多次，点一下就是死过那么多次的样子。
 ## 鼠标点，或者方向键选、回车定，手柄也行。
 
 const NAMES: Dictionary[String, String] = {"crane": "打濡墨鹤", "grey": "木桩和台子"}
@@ -66,8 +66,6 @@ func _build() -> void:
 		_label(moves, "%s（%s）" % [main.hero.moves.get_move(id)["title"], how])
 		_row(moves, main.picks.SAY, func() -> int: return main.picks.SAY.find(main.picks.moves.get(id, "")),
 			func(i: int) -> void: main.picks.moves[id] = main.picks.SAY[i])
-	_label(moves, "技能要攒线才能用", PAPER)
-	_row(moves, ["要", "不要"], func() -> int: return 0 if main.thrift else 1, func(i: int) -> void: main.set_thrift(i == 0))
 	_note = _label(col, "")
 	_refresh()
 

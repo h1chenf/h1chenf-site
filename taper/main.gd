@@ -16,7 +16,6 @@ const Hero: GDScript = preload("res://hero/hero.gd")
 const FollowCam: GDScript = preload("res://camera/follow_cam.gd")
 const Ink: GDScript = preload("res://fx/ink.gd")
 const Thread_: GDScript = preload("res://fx/thread.gd")
-const Lead: GDScript = preload("res://fx/lead.gd")
 const Hud: GDScript = preload("res://ui/hud.gd")
 const Pause: GDScript = preload("res://ui/pause.gd")
 const Lab: GDScript = preload("res://lab/lab.gd")
@@ -32,7 +31,6 @@ var hero: CharacterBody3D
 var cam: Camera3D
 var ink: Ink
 var thread: Thread_
-var lead: Lead
 var hud: Hud
 var pause: Pause
 var lab: Lab
@@ -41,7 +39,6 @@ var picks: Picks = Picks.new()
 var slow_ok: bool = true             ## 自检里关掉慢镜，一个物理帧就是一格
 var won: int = -1                    ## 这一场打赢以后过了几格，-1 = 还没赢
 var tally: Dictionary[String, int] = {}          ## 这一场：ticks 打了几格、hurt 挨了几下
-var thrift: bool = true              ## 技能要攒线。Esc 那一页能关，关了想用就用；没有对手的房间一直不用攒
 var deaths: int = 0                  ## 这回打开以后倒下过几次，血条跟着变长；按 Z 重来不算。存档还没搬，关了就从头数
 var _black: ColorRect
 var _fall: int = -1                  # 倒下以后走到第几格，-1 = 没倒
@@ -64,11 +61,9 @@ func _ready() -> void:
 	ink = Ink.new()
 	thread = Thread_.new()
 	thread.hero = hero
-	lead = Lead.new()
-	lead.hero = hero
 	sound = Sound.new()
 	sound.add_to_group("sound")
-	for n: Node in [hero, cam, ink, thread, lead, sound]:
+	for n: Node in [hero, cam, ink, thread, sound]:
 		add_child(n)
 	cam.current = true
 	cam.add_to_group("cam")
@@ -78,7 +73,6 @@ func _ready() -> void:
 	hero.parried.connect(_on_parried)
 	hero.was_hit.connect(_on_hurt)
 	hero.grazed.connect(func() -> void: slow(GRAZED[0], GRAZED[1]))
-	hero.balked.connect(lead.twitch)
 	hero.died.connect(_on_died)
 	_build_ui()
 	picks.keep = not alone
@@ -156,7 +150,6 @@ func home() -> void:
 		f.fell.connect(_on_won)
 	hero.full = hero.Nums.blood(deaths)
 	hero.reset(room.spawn)
-	set_thrift(thrift)
 	hud.reset(_fall >= 0)
 	ink.clear()
 	cam.snap()
@@ -171,14 +164,6 @@ func set_deaths(n: int) -> void:
 	hero.full = hero.Nums.blood(n)
 	hero.hp = hero.full
 	hud.blood.out()
-
-
-## 技能要不要攒线。木桩那间是练招的，一直想用就用。
-func set_thrift(on: bool) -> void:
-	thrift = on
-	hero.lead_on = on and not room.practice
-	hero.lead = hero.Nums.LEAD
-	lead.reset()
 
 
 func foes() -> Array[Node]:
@@ -243,7 +228,6 @@ func _act() -> void:
 func _around(rate: float) -> void:
 	ink.step(rate)
 	thread.step()
-	lead.step(fighting())
 	cam.step(1.0 / 60.0)
 	hud.step()
 	lab.watch()

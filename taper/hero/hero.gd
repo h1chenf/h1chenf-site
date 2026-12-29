@@ -11,7 +11,6 @@ signal parried(at: Vector2)
 signal grazed                                     ## 擦着刀躲开了
 signal was_hit
 signal died                                       ## 血没了，碎开
-signal balked                                     ## 线没收紧就按了技能，出不来
 
 const Nums: GDScript = preload("res://hero/nums.gd")
 const Loco: GDScript = preload("res://hero/loco.gd")
@@ -40,8 +39,6 @@ var full: int = Nums.HP              ## 满血几滴，死得越多越多。main
 var hp: int = full
 var dead: bool = false
 var crit: bool = false               ## 刚擦着刀躲开：下一刀暴击
-var lead: int = Nums.LEAD            ## 引线收了几格，收满了才能用技能
-var lead_on: bool = false            ## 这间房技能要不要攒线。main 进门的时候给
 var hurt_t: int = 0
 var safe_t: int = 0
 var hits_log: Array[Array] = []      ## 最近砍中的：[招, 第几格]
@@ -117,7 +114,6 @@ func reset(at: Vector2, face: int = 1) -> void:
 	_hit_now = []
 	_slash = ""
 	hp = full
-	lead = Nums.LEAD
 	dead = false
 	crit = false
 	figure.visible = true
@@ -191,8 +187,6 @@ func _listen() -> void:
 		if pad.hit(id):
 			_want = id
 			_want_t = Nums.BUFFER_SKILL
-			if not taut():
-				balked.emit()
 	if pad.hit("dodge"):
 		dodge()
 	if pad.hit("parry"):
@@ -385,7 +379,7 @@ func _try_skill() -> void:
 	if _want_t < 0:
 		_want = ""
 		return
-	if busy() or parry_pose > 0 or not is_on_floor() or not taut():
+	if busy() or parry_pose > 0 or not is_on_floor():
 		return
 	var m: Dictionary = moves.get_move(_want)
 	var from: int = 0
@@ -403,16 +397,6 @@ func _try_skill() -> void:
 	start(id, from)
 
 
-## 技能能不能用：线绷直了没有。
-func taut() -> bool:
-	return not lead_on or lead >= Nums.LEAD
-
-
-## 线往回收几格。
-func reel(n: int) -> void:
-	lead = mini(lead + n, Nums.LEAD)
-
-
 # ---------------- 招式 ----------------
 
 func start(id: String, from: int = 0, mult: float = 1.0) -> void:
@@ -428,8 +412,6 @@ func start(id: String, from: int = 0, mult: float = 1.0) -> void:
 	mv = m
 	if m["id"] in moves.SLASH:
 		_slash = m["id"]
-	if id in moves.SKILLS and lead_on:
-		lead = 0
 	mt = from - 1                           # 按下去的这一格就放第一格：_step_move 会先加一
 	mface = facing
 	_mult = mult
@@ -661,8 +643,6 @@ func _wound(f: Foe, part: String, h: Dictionary, r: Rect2, threaded: bool) -> vo
 	if mv["id"] == "tayun" and not is_on_floor():
 		_hang = Nums.HANG
 		_vy = 0.0
-	if not mv["id"] in moves.SKILLS:
-		reel(Nums.LEAD_HEAVY if heavy else Nums.LEAD_CUT)
 	hits_log.append([mv["id"], mt])
 	if hits_log.size() > 32:
 		hits_log.pop_front()
@@ -844,7 +824,6 @@ func _foes_strike() -> void:
 					_attacks_seen[id] = true
 					_graze_done = true
 					crit = true
-					reel(Nums.LEAD_GRAZE)
 					f.on_dodged()
 					grazed.emit()
 				continue
@@ -865,12 +844,11 @@ func _parry_ok(f: Foe, r: Rect2) -> void:
 	f.on_parried()
 	get_tree().call_group("sound", "play", "parry")
 	parried.emit(Vector2(position.x + facing * 0.35, clampf(r.get_center().y, position.y + 0.6, position.y + 1.35)))
-	if not mv.is_empty():                   # 回针：跳到还手那一段。技能自己架住的不收线
+	if not mv.is_empty():                   # 回针：跳到还手那一段
 		_caught = true
 		mt = int(mv["guard"]["go"]) - 1
 		_take("move", 4)
 		return
-	reel(Nums.LEAD_PARRY)
 	parry_t = -1
 	_push = -float(facing) * Nums.PARRY_PUSH
 	parry_pose = 10
