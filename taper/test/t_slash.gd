@@ -1,8 +1,8 @@
 extends RefCounted
 ## 平砍：地上按 J，劈、撩、刺三个轮着出。快慢、框、伤害、往前走多远一格不差，从哪儿接着按都是第八格打到。
-## 用户看着动作提过三处，也在这里查：撩接在劈后面，刀不往身后抽；劈起手，刀不在腰前横着；刺完停住，刀尖平着指前面。
+## 用户看着动作提过三处，也在这里查：撩接在劈后面，刀不往身后抽；劈起手，刀不在腰前端平；刺完停住，刀尖平着指前面。
 
-const LAST: int = 52                 ## 没人按，架势停到第几格；再往后就慢慢站直了
+const LAST: int = 30                 ## 没人按，刀停到第几格；再往后就收回架势
 
 var t: Node
 var h: CharacterBody3D
@@ -24,10 +24,10 @@ func run(test: Node) -> void:
 	await _keep_off()
 
 
-## 三个，连同接在前一个后面的那三版，除了名字和动作，数都一样。
+## 三个，连同接在前一个后面的、从站直起手的，除了名字和动作，数都一样。
 func _same() -> void:
 	var one: Dictionary = h.moves.get_move("pi")
-	for id: String in ["liao", "ci", "pijie", "liaojie", "cijie"]:
+	for id: String in ["liao", "ci", "pijie", "liaojie", "cijie", "pizhan", "liaozhan", "cizhan"]:
 		var m: Dictionary = h.moves.get_move(id)
 		var differ: PackedStringArray = []
 		for x: String in ["n", "free", "chain", "until", "blend", "adv"]:
@@ -60,12 +60,12 @@ func _blade() -> void:
 	t.ok(back.is_empty(), "撩接在劈后面，刀一直在身前", back)
 	t.ok(low > 0.0 and low < _sword("liaojie", 0)["tip"] - 0.1, "先往下沉一点再撩，刀尖不扎进地里", low)
 
-	var flat: PackedInt32Array = []
-	for k: int in 7:
-		var s: Dictionary = _sword("pi", k)
-		if absf(s["deg"]) < 15.0:
-			flat.append(k)
-	t.ok(flat.is_empty(), "劈起手，没有一格刀是横着的", flat)
+	for id: String in ["pi", "pizhan"]:
+		var flat: PackedInt32Array = []
+		for k: int in 7:
+			if absf(_sword(id, k)["deg"]) < 15.0:
+				flat.append(k)
+		t.ok(flat.size() <= (1 if id == "pi" else 0), "劈起手，刀直接扬上去，不在腰前端平（%s）" % id, flat)      # 架势里刀尖朝下，往上扬总要路过一格
 
 	var up: float = 0.0
 	for k: int in range(8, LAST + 1):
@@ -95,13 +95,13 @@ func _mash() -> void:
 	t.ok(even, "每 22 格打到一下，每下往前 0.32 米", [at, x])
 
 
-## 按一下、停一会儿再按：照样换下一个。站着、架势里、快站直了，按下去都是一样久打到。
+## 按一下、停一会儿再按：照样换下一个。站直了、刀还停着、收回架势了，按下去都是一样久打到。
 func _one_by_one() -> void:
 	await t.put(clear)
 	h.move_log.clear()
 	var took: PackedInt32Array = []
 	var from: PackedStringArray = []
-	for wait: int in [0, 23, 40, 58, 70, 95]:            # 上一刀按下去以后，过几格再按
+	for wait: int in [0, 23, 40, 58, 95, 230]:           # 上一刀按下去以后，过几格再按
 		await t.ticks(maxi(wait - 9, 0))
 		t.hold("attack")
 		var n: int = 0
@@ -111,7 +111,7 @@ func _one_by_one() -> void:
 			n += 1
 			if n == 2:
 				t.release()
-				for k: String in ["pi", "liao", "ci", "pijie", "liaojie", "cijie"]:
+				for k: String in h.moves.ids():
 					if h.mv.get("start", -1) == h.moves.get_move(k)["start"]:
 						id = k
 			if n > 2 and h.mt == 8:
@@ -119,7 +119,7 @@ func _one_by_one() -> void:
 		took.append(n)
 		from.append(id)
 	t.ok(h.move_log == PackedStringArray(["pi", "liao", "ci", "pi", "liao", "ci"]), "歇一会儿再按，也是换下一个", h.move_log)
-	t.ok(from == PackedStringArray(["pi", "liaojie", "cijie", "pijie", "liao", "ci"]), "架势还在就从刀停住的地方接，在站直了就从站着起手", from)
+	t.ok(from == PackedStringArray(["pizhan", "liaojie", "ci", "pi", "liao", "cizhan"]), "刀还停着就从停住的地方接，收回架势就从架势里出，站直了就从站着起手", from)
 	t.ok(took.count(took[0]) == took.size(), "从哪儿按，按下去到打到都一样久", took)
 
 
@@ -164,7 +164,7 @@ func _leave() -> void:
 	await t.ticks(5)
 	t.ok(not h.mv.is_empty(), "刀还没收住，按方向走不开", h.mt)
 	await t.ticks(10)
-	t.ok(h.mv.is_empty(), "停进架势以后，按方向就走开")
+	t.ok(h.mv.is_empty(), "刀停住以后，按方向就走开")
 	t.release()
 	await t.put(clear)
 	await t.tap("attack")

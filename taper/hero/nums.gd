@@ -34,8 +34,11 @@ const PARRY_AGAIN: int = 7           ## 架中了，从碰上那一格起过几�
 const PARRY_POSE: int = 13           ## 架刀姿势停几格（旧 0.22 秒）
 const PARRY_PUSH: float = 3.5        ## 架住后被震退的初速度（旧 120）
 const PUSH_DECAY: float = 12.3667    ## 震退每秒减多少（旧 424）
+const SPARK: Vector3 = Vector3(0.47, 1.30, 1.52)       ## 架住那一下两把刀在哪碰上：身前多远，最低多高、最高多高
 const RIPOSTE: int = 27              ## 架住后这么多格里按 J 是反击（旧 0.45 秒）
 const RIPOSTE_MULT: float = 1.5
+
+const KEEP_LOW: int = 90             ## 挥过刀、架过刀，周围没敌人在打了，还压着身子多久才松下来
 
 const PLUNGE: Vector2 = Vector2(1.75, 13.4167)   ## 断岳往前、往下多快（旧 60、460）
 const RISE: float = 7.1458           ## 惊鸿把人挑起来多快（旧 245）

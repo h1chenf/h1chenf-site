@@ -2,7 +2,7 @@ extends CharacterBody3D
 ## 主角：走跑跳闪、架刀、平砍和另外六招、技能。规矩照旧试玩版的 player.gd，重写成按格走、按米算。
 ## main 每一格叫一次 step()，中间什么都不自己跑，练功房才能一格一格放。
 ##
-## 身子归谁管：loco（走、跑、停、转身、影穿、跳）、出招（mv）、架刀、挨打。看得见的人是 figure。
+## 身子归谁管：loco（走、跑、停、转身、影穿、跳）、stance（压着身子的战斗架势，架刀也在里头）、出招（mv）、挨打。看得见的人是 figure。
 ## 招的数在 moves.gd，手感的数在 nums.gd。敌人那边认哪几样，看 foes/foe.gd。
 
 signal swung(id: String)                          ## 出了一招
@@ -15,6 +15,7 @@ signal died                                       ## 血没了，碎开
 const Nums: GDScript = preload("res://hero/nums.gd")
 const Loco: GDScript = preload("res://hero/loco.gd")
 const Moves: GDScript = preload("res://hero/moves.gd")
+const Stance: GDScript = preload("res://hero/stance.gd")
 const Figure: GDScript = preload("res://hero/figure.gd")
 const Pad: GDScript = preload("res://core/pad.gd")
 const Foe: GDScript = preload("res://foes/foe.gd")
@@ -23,6 +24,7 @@ const TICK: float = 60.0
 var pad: Pad = Pad.new()
 var loco: Loco = Loco.new()
 var moves: Moves = Moves.new()
+var stance: Stance = Stance.new(moves)
 var figure: Figure
 var facing: int = 1
 var running: bool = false
@@ -33,8 +35,8 @@ var mface: int = 1                   ## 出招时朝哪边；招里转了身，�
 var stop: int = 0                    ## 砍中顿住，还剩几格
 var dodge_t: int = -1                ## 影穿走了几格，-1 = 没在闪
 var parry_t: int = -1                ## 架刀按下几格了，-1 = 挡不住
-var parry_pose: int = 0
-var parry_n: int = 0                 ## 架刀这个动作放到第几格
+var parry_pose: int = 0              ## 架刀以后还有几格不能走开、不能砍
+var parry_n: int = 0                 ## 架刀按下几格了，练功房要看
 var full: int = Nums.HP              ## 满血几滴，死得越多越多。main 重来的时候给
 var hp: int = full
 var dead: bool = false
@@ -75,6 +77,7 @@ var _dodge_dir: int = 1
 var _seen: Dictionary[String, int] = {}          # 影穿起步时，敌人的哪一块在前面（1）还是后面（-1）
 var _graze_done: bool = false        # 这一次影穿已经擦过一刀了
 var _broken: bool = false            # 硬架重招，架崩了
+var _keep: int = 0                   # 刚挥过刀、架过刀：没敌人在打，也再压着身子几格
 var _tap_dir: int = 0
 var _tap_t: int = 999
 var _run_lock: bool = false
@@ -108,8 +111,9 @@ func reset(at: Vector2, face: int = 1) -> void:
 	loco.enter(face, 0, false, face, false, false, func(_l: PackedInt32Array) -> int: return 0)
 	loco.id = loco.at("idle", 0)
 	for v: String in ["_coyote", "_jump_buf", "_atk_buf", "_dodge_buf", "_parry_buf", "_dodge_cd", "_parry_cd", "_strike_t",
-			"_riposte", "hurt_t", "safe_t", "stop", "parry_pose", "_landed", "_hang", "_air_n"]:
+			"_riposte", "hurt_t", "safe_t", "stop", "parry_pose", "_landed", "_hang", "_air_n", "_keep"]:
 		set(v, 0)
+	stance.clear()
 	marked = {}
 	_hit_now = []
 	_slash = ""
@@ -160,8 +164,10 @@ func step() -> void:
 
 func _count_down() -> void:
 	for v: String in ["_dodge_cd", "_parry_cd", "_strike_t", "_riposte", "_atk_buf", "_jump_buf", "_dodge_buf", "_parry_buf",
-			"hurt_t", "safe_t", "_hang", "_landed"]:
+			"hurt_t", "safe_t", "_hang", "_landed", "_keep"]:
 		set(v, maxi(int(get(v)) - 1, 0))
+	if _by == "stance":
+		stance.step()
 	_push = move_toward(_push, 0.0, Nums.PUSH_DECAY / TICK)
 	_glide_v = move_toward(_glide_v, 0.0, 26.25 / TICK)
 	_tap_t += 1
@@ -312,8 +318,9 @@ func parry() -> void:
 	_parry_cd = Nums.PARRY_CD
 	parry_pose = Nums.PARRY_POSE
 	parry_n = 0
-	if _by == "parry":                      # 上一下的架势还摆着就又架：从现在的样子揉过去
-		figure.blend(2)
+	_keep = Nums.KEEP_LOW
+	stance.go(Stance.GUARD)
+	_take("stance", 2 if _by == "stance" else 3)
 	_strike_t = 0
 
 
@@ -402,6 +409,8 @@ func _try_skill() -> void:
 # ---------------- 招式 ----------------
 
 func start(id: String, from: int = 0, mult: float = 1.0) -> void:
+	if id in moves.SLASH:
+		id = _opening(id)
 	var m: Dictionary = moves.get_move(id)
 	var joined: bool = not mv.is_empty() and moves.seamless(mv["id"], id, mt, from)
 	var same: bool = joined and _seg >= 0 and _open(m, from) >= 0
@@ -443,12 +452,22 @@ func start(id: String, from: int = 0, mult: float = 1.0) -> void:
 var _first: bool = false
 
 
+## 平砍有两种起手：从架势里、从站直。看现在的身子更像哪个，就从哪个出来。
+func _opening(id: String) -> String:
+	var low: int = int(moves.get_move(id)["start"])
+	var tall: int = int(moves.get_move(moves.tall(id))["start"])
+	var to: int = pad.side() if pad.side() != 0 else facing
+	return id if figure.nearest([low, tall], 0, to != figure.face()) == low else moves.tall(id)
+
+
 ## 招停在这里：收完了，或者被打断。人还在画里的半空，就从那个高度往下落。
 func _drop_move() -> void:
 	if mv.is_empty():
 		return
 	var was: Dictionary = mv
 	mv = {}
+	if was["id"] in moves.SLASH:
+		_keep = Nums.KEEP_LOW
 	if int(was["turn"]) >= 0 and mt >= int(was["turn"]):
 		facing = -mface
 	if _lift > 0.12 and not was["air"]:
@@ -765,8 +784,41 @@ func _land(dir: int) -> void:
 		loco.touch(dir, _wants_run(dir), facing)
 
 
+## 正打着，或者刚动过刀。
+func _tense() -> bool:
+	return _keep > 0 or _foes().any(func(f: Foe) -> bool: return f.fighting())
+
+
+## 站着没按方向的时候，这一格是不是压着身子摆架势。是就不用走跑跳那一套。
+func _settle(dir: int) -> bool:
+	if dir != 0 or dodge_t >= 0 or loco.ask != 0 or not is_on_floor():
+		return false
+	if _by == "stance":
+		stance.ease(not _tense())
+		return stance.part != ""
+	if not _tense():
+		return false
+	var on_foot: bool = _by == "loco" and loco.active
+	if on_foot and (loco.kind() == "land" and loco.id - int(loco.clip()[1]) >= 4 or loco.kind() == "dash" and not loco.gliding()):
+		stance.go(Stance.HOLD)                  # 刚落地、刚闪完，人本来就蹲着：直接沉进架势
+		_take("stance", 10)
+		return true
+	if on_foot and (loco.kind() != "idle" or absf(velocity.x) > 0.5):
+		return false                            # 还在走，或者停步停到一半
+	var down: int = figure.nearest(stance.way_down(), stance.first(Stance.DOWN), facing != figure.face())
+	var off: float = figure.feet_off(stance.first(Stance.DOWN) + down)
+	if on_foot and off > 0.06:
+		return false                            # 脚还没收到地方
+	stance.go(Stance.DOWN, down)
+	_take("stance", clampi(6 + roundi(off * 20.0), 6, 12))
+	return true
+
+
 ## 踩着地走一格，返回往右挪几米。
 func _walk(dir: int) -> float:
+	if _settle(dir):
+		_landed = 0
+		return 0.0
 	if dodge_t < 0 and dir != 0 and test_move(global_transform, Vector3(0.04 * dir, 0.0, 0.0)):
 		dir = 0                                 # 顶着墙：站住，不在原地蹬腿
 	var air: bool = dodge_t >= 0 and not test_move(global_transform, Vector3(0.0, -0.12, 0.0))
@@ -845,8 +897,8 @@ func _parry_ok(f: Foe, r: Rect2) -> void:
 		f.body.freeze(Nums.STOP_PARRY, 0.05)
 	f.on_parried()
 	get_tree().call_group("sound", "play", "parry")
-	parried.emit(Vector2(position.x + facing * 0.35, clampf(r.get_center().y, position.y + 0.6, position.y + 1.35)))
 	if not mv.is_empty():                   # 回针：跳到还手那一段
+		parried.emit(Vector2(position.x + facing * 0.35, clampf(r.get_center().y, position.y + 0.6, position.y + 1.35)))
 		_caught = true
 		mt = int(mv["guard"]["go"]) - 1
 		_take("move", 4)
@@ -855,7 +907,11 @@ func _parry_ok(f: Foe, r: Rect2) -> void:
 	_parry_cd = maxi(Nums.PARRY_AGAIN - stop, 0)       # 架中了马上能再架，按空了才等满。顿住的几格不走数，先扣掉
 	_push = -float(facing) * Nums.PARRY_PUSH
 	parry_pose = 10
+	_keep = Nums.KEEP_LOW
 	_riposte = Nums.RIPOSTE
+	stance.go(Stance.TOOK)
+	_take("stance", 0)
+	parried.emit(Vector2(position.x + facing * Nums.SPARK.x, position.y + clampf(r.get_center().y - position.y + 0.12, Nums.SPARK.y, Nums.SPARK.z)))
 
 
 ## broke = 硬架一下重的：照样挨满，换成架崩的动作。
@@ -922,11 +978,8 @@ func _draw() -> void:
 		var h: Dictionary = moves.get_move("parry_break" if _broken else "hurt")
 		var k: int = (Nums.HURT_TICKS - hurt_t) * (2 if _broken else 1)          # 架崩那段长，放快一倍，僵的时间一样
 		figure.show_frame(int(h["start"]) + mini(k, int(h["n"]) - 1), facing)
-	elif parry_pose > 0:
-		if _by != "parry":
-			_take("parry", 2)
-		var p: Dictionary = moves.get_move("parry")
-		figure.show_frame(int(p["start"]) + mini(parry_n, 10), facing)
+	elif _by == "stance" and stance.part != "":
+		figure.show_frame(stance.frame(), facing)
 	elif loco.active:
 		up = loco.lift - moves.loco_lift(loco.id) if loco.aloft() else 0.0
 		figure.show_frame(moves.loco_start + loco.id, loco.face)

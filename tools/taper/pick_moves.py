@@ -13,11 +13,13 @@ import shutil
 import sys
 from pathlib import Path
 
-NEW = ["pi", "liao", "ci", "pijie", "liaojie", "cijie",             # 平砍三个；带 jie 的是接在前一个后面的那一版
+NEW = ["pi", "liao", "ci", "pijie", "liaojie", "cijie",             # 平砍三个，从战斗架势起手；带 jie 的接在前一个后面
+       "pizhan", "liaozhan", "cizhan",                              # 带 zhan 的是人站直着起手
        "jinghong", "jingyun", "chuanlin", "lueying", "huima", "tayun",
        "chansi", "fanyao", "chuanzhen", "huifeng", "yishan", "feisuo", "huizhen"]
 OLD = ["duanyue", "liebei"]
-BASE = ["parry", "parry_break", "hurt", "loco"]     # 不分新旧
+BASE = ["stance_in", "stance", "stance_guard", "stance_took",       # 战斗架势：压下去、定住、架刀、架住了落回来
+        "parry_break", "hurt", "loco"]                              # 不分新旧
 
 
 def main() -> None:

@@ -68,7 +68,12 @@ func read(f: int, pos: Array[Vector3], rot: Array[Quaternion]) -> void:
 		i += PER_BONE
 
 
-## 换到另一段动作：从现在的样子用 n 格揉过去。朝向也变了的不揉，剪影本来就对得上。
+## 画着的人朝哪边。
+func face() -> int:
+	return _face
+
+
+## 换到另一段动作：从现在的样子用 n 格揉过去。
 func blend(n: int) -> void:
 	_was_pos = _pos.duplicate()
 	_was_rot = _rot.duplicate()
@@ -78,24 +83,40 @@ func blend(n: int) -> void:
 
 
 ## 走一格，每一格都换（用户定的，不隔格）。
-func show_frame(f: int, face: int) -> void:
+func show_frame(f: int, to: int) -> void:
 	_mix += 1
 	_last_face = _face
-	_face = face
+	_face = to
 	var p: Array[Vector3] = _last_pos
 	var r: Array[Quaternion] = _last_rot
 	_last_pos = _pos
 	_last_rot = _rot
 	_pos = p
 	_rot = r
-	scale.x = float(face)
+	scale.x = float(to)
 	read(f, _pos, _rot)
-	if _mix < _mix_n and _was_face == face:
+	if _mix < _mix_n and _was_face != to:
+		_turn_was(to)
+	if _mix < _mix_n and _was_face == to:
 		var k: float = smoothstep(0.0, 1.0, float(_mix) / float(_mix_n))
 		for b: int in _n:
 			_pos[b] = _was_pos[b].lerp(_pos[b], k)
 			_rot[b] = _was_rot[b].slerp(_rot[b], k)
 	_apply(_pos, _rot, f)
+
+
+## 招里转过身的，收招时朝向翻过来，动作数据里也跟着转回去：剪影是同一个，只是左右手、前后脚对调。把旧姿势绕竖轴转半圈，就能照常揉。
+## 转完胯还差得远（真的背对着翻过来）就不揉，剪影本来也对得上。
+func _turn_was(to: int) -> void:
+	var half: Quaternion = Quaternion(Vector3.UP, PI)
+	var hips: int = _sk.find_bone("hips")
+	if (half * _was_rot[hips]).angle_to(_rot[hips]) > 1.6:
+		return
+	for b: int in _n:
+		if _sk.get_bone_parent(b) == _sk.get_bone_parent(hips):
+			_was_pos[b] = half * _was_pos[b]
+			_was_rot[b] = half * _was_rot[b]
+	_was_face = to
 
 
 ## 慢镜：上一格到这一格之间，走了几成。
@@ -145,6 +166,16 @@ func _measure(p: Array[Vector3], r: Array[Quaternion]) -> PackedVector3Array:
 	for nm: String in FEET:
 		out.append(g[_sk.find_bone(nm)].origin)
 	return out
+
+
+## 现在两只脚离某一格里的位置多远，取大的那只。
+func feet_off(f: int) -> float:
+	var now: PackedVector3Array = _measure(_pos, _rot)
+	var to: PackedVector3Array = marks(f)
+	var far: float = 0.0
+	for i: int in [FEET.find("foot_R"), FEET.find("foot_L")]:
+		far = maxf(far, Vector2(now[i].x - to[i].x, now[i].y - to[i].y).length())
+	return far
 
 
 ## 这些格里哪一格最像现在画着的样子。mirror = 朝向要翻过来比。

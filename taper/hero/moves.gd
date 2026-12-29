@@ -10,6 +10,7 @@ const HOW: Dictionary[String, String] = {
 	"tayun": "空中 {attack} {attack}", "duanyue": "空中 {down}+{attack}",
 }
 ## 平砍：地上按 J 就这三个轮着出，按一下换下一个。快慢、往前走多远、框、伤害一格不差，只是动作不一样。
+## 每个有三版：从战斗架势里起手的（就叫 pi）、接在前一个后面的（pijie）、从站直起手的（pizhan）。砍完都收回架势。
 const SLASH: PackedStringArray = ["pi", "liao", "ci"]
 ## 技能：各有一个键，动作名就是招名。
 const SKILLS: PackedStringArray = ["chansi", "fanyao", "chuanzhen", "huifeng", "liebei", "yishan", "feisuo", "huizhen"]
@@ -32,7 +33,7 @@ func _init() -> void:
 ## lift = 这一格人离地多高：空中的招和走跑跳看表里的 lift，地上的招看脚（foot）。
 ## 里头除了表里的数，还有几样玩法用的：
 ##   chain  从第几格起能接下一刀
-##   next、until、late   平砍：到第 until 格还在架势里，再按 J 从刀停住的地方接 next；过了就是站着起手的 late
+##   next、until、late   平砍：到第 until 格刀还停着，再按 J 从刀停住的地方接 next；过了就从架势里起手，出 late
 ##   rise   第几格离地                  land  第几格脚沾地：人没落下来就停在前一格等
 ##   gate   [从, 到] 这几格里再按 J 才出第二刀，过了就收
 ##   plunge、slam   断岳：贯落从哪起来回放、落地从哪接
@@ -85,7 +86,12 @@ func slash_after(last: String) -> String:
 	return SLASH[(SLASH.find(last) + 1) % SLASH.size()]
 
 
-## 走跑跳、架刀、挨打也在里头：loco、parry、hurt。
+## 同一个平砍，从站直起手的那一版叫什么。
+func tall(id: String) -> String:
+	return id + "zhan"
+
+
+## 走跑跳、战斗架势、挨打也在里头：loco、stance、hurt。
 func get_move(id: String) -> Dictionary:
 	return _all.get(id, {})
 

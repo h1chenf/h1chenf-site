@@ -30,7 +30,8 @@ func run(test: Node) -> void:
 
 ## 招式表、按键表对得上：该有的都有，没有多出来的。
 func _table() -> void:
-	var want: Array[String] = ["pijie", "liaojie", "cijie", "jingyun", "parry", "parry_break", "hurt", "loco"]
+	var want: Array[String] = ["pijie", "liaojie", "cijie", "pizhan", "liaozhan", "cizhan", "jingyun",
+		"stance_in", "stance", "stance_guard", "stance_took", "parry_break", "hurt", "loco"]
 	want.append_array(h.moves.HOW.keys())
 	want.append_array(Array(h.moves.SKILLS))
 	want.sort()
