@@ -294,16 +294,6 @@ func _measure(p: Array[Vector3], r: Array[Quaternion]) -> PackedVector3Array:
 	return out
 
 
-## 现在两只脚离某一格里的位置多远，取大的那只。
-func feet_off(f: int) -> float:
-	var now: PackedVector3Array = _measure(_pos, _rot)
-	var to: PackedVector3Array = marks(f)
-	var far: float = 0.0
-	for i: int in [FEET.find("foot_R"), FEET.find("foot_L")]:
-		far = maxf(far, Vector2(now[i].x - to[i].x, now[i].y - to[i].y).length())
-	return far
-
-
 ## 这些格里哪一格最像现在画着的样子。mirror = 朝向要翻过来比。
 func nearest(list: PackedInt32Array, base: int, mirror: bool) -> int:
 	var now: PackedVector3Array = _measure(_pos, _rot)
