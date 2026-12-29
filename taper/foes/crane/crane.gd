@@ -185,6 +185,10 @@ func moment() -> String:
 	return ""
 
 
+func turns() -> PackedFloat32Array:
+	return [SECOND]
+
+
 func bar() -> Dictionary:
 	if state == "melt" or state == "gone":
 		return {}

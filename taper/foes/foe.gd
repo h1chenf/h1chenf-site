@@ -6,6 +6,7 @@ extends Node3D
 ##   on_parried() 被架住了　on_dodged() 被擦着刀躲开了
 ##   live(rate)   走一格。砍中的停顿里 rate 不到 1，慢慢往前蹭，不定住
 ##   moment()     这会儿镜头该不该推近、拉远（名字见 camera/follow_cam.gd 的 MOMENTS），平时是空的
+##   turns()      血剩几成的时候换打法，屏幕底下那排针脚在这儿打叉（ui/stitches.gd）。从头到尾一个打法的不用写
 ##   bar()        练功房里排成一条的那段动作，见 lab/lab.gd
 
 const Body: GDScript = preload("res://foes/body.gd")
@@ -53,6 +54,10 @@ func live(_rate: float) -> void:
 
 func moment() -> String:
 	return ""
+
+
+func turns() -> PackedFloat32Array:
+	return []
 
 
 ## 慢镜：上一格到这一格之间，走了几成。要慢着给人看的敌人才写。

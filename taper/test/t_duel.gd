@@ -108,10 +108,12 @@ func _fight(kind: String, n: int) -> Dictionary:
 	return out
 
 
-## 场上这会儿用着哪几种材质。
+## 场上这会儿画着哪几种材质。藏着的、还没东西可画的不算。
 func _paints() -> PackedStringArray:
 	var out: PackedStringArray = []
 	for n: GeometryInstance3D in m.find_children("*", "GeometryInstance3D", true, false):
+		if not n.is_visible_in_tree() or n is MeshInstance3D and (n.mesh == null or n.mesh.get_surface_count() == 0):
+			continue
 		var p: Material = n.material_override
 		if p is ShaderMaterial:
 			out.append((p as ShaderMaterial).shader.resource_path)

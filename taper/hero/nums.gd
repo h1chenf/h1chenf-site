@@ -16,7 +16,9 @@ const BODY: Vector2 = Vector2(0.35, 1.575)       ## 身子的碰撞框，宽和�
 const HURT: Vector2 = Vector2(0.4083, 1.575)     ## 挨打的框（旧 14×54）
 const BODY_GAP: float = 0.2917       ## 出刀往前冲，离敌人身子至少留多少（旧 10）
 
-const HP: int = 3                    ## 裸影几滴血（旧版一样）。壳搬过来以后，缝一块多几滴
+const HP: int = 3                    ## 裸影几滴血（旧版一样）
+## 死过几次起、有几滴血，暂时照旧版那张表：裸影、缝腕、裹躯、披衣、完人壳。只搬了血，跟着壳变的伤害、架刀还没搬
+const SHELL: Array[Array] = [[0, HP], [1, 4], [2, 5], [6, 7], [12, 9]]
 
 const DODGE_TICKS: int = 13          ## 影穿这么多格里刀砍不到（旧 0.22 秒）
 const DODGE_CD: int = 21             ## 影穿完歇多久（旧 0.35 秒）
@@ -51,3 +53,12 @@ const STOP_HEAVY: int = 1            ## 重刀多顿几格；暴击、砍死、�
 const STOP_MAX: int = 7
 const STOP_PARRY: int = 5
 const STOP_HURT: int = 5
+
+
+## 死过 deaths 次，满血几滴。
+static func blood(deaths: int) -> int:
+	var out: int = HP
+	for row: Array in SHELL:
+		if deaths >= int(row[0]):
+			out = int(row[1])
+	return out

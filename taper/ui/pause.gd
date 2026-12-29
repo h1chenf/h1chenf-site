@@ -1,5 +1,6 @@
 extends "res://ui/pen.gd"
 ## 按 Esc 停住：接着玩、重来、换一间、退出；底下是要用户定的两样，镜头的开关和每招顺不顺手，点一下就当场生效、当场记下。
+## 中间还有一排是看血条的：不用真死那么多次，点一下就是死过那么多次的样子。
 ## 鼠标点，或者方向键选、回车定，手柄也行。
 
 const NAMES: Dictionary[String, String] = {"crane": "打濡墨鹤", "grey": "木桩和台子"}
@@ -35,6 +36,9 @@ func _build() -> void:
 	_button(top, "重来（Z）", func() -> void:
 		main.home()
 		close())
+	_button(top, "按键说明（F2）", func() -> void:
+		main.hud.help = not main.hud.help
+		close())
 	for id: String in main.ROOMS:
 		if id != main.room_id:
 			_button(top, "去" + NAMES[id], func() -> void:
@@ -47,6 +51,11 @@ func _build() -> void:
 		_label(cams, main.picks.say_cam(k))
 		_row(cams, ["要", "不要"], func() -> int: return 0 if main.cam.on[k] else 1,
 			func(i: int) -> void: main.cam.on[k] = i == 0)
+	var blood: HBoxContainer = _box(col, HBoxContainer.new(), 14)
+	_label(blood, "血条：他死过几次，看看有多长", PAPER)
+	var steps: Array = main.hero.Nums.SHELL.map(func(row: Array) -> int: return row[0])
+	_row(blood, steps.map(func(n: int) -> String: return "%d 次" % n), func() -> int: return steps.rfind_custom(func(n: int) -> bool: return main.deaths >= n),
+		func(i: int) -> void: main.set_deaths(steps[i]))
 	_label(col, "招式：打着顺不顺手", PAPER)
 	var moves: GridContainer = _grid(col, 4)
 	var keys: Dictionary[String, String] = main.hud.Keys.names()

@@ -17,6 +17,7 @@ func run(test: Node) -> void:
 	t = test
 	m = t.main
 	h = m.hero
+	m.deaths = 0
 	m.enter_room("crane")
 	t.get_tree().physics_frame.connect(_watch)
 	await _bones()
@@ -281,14 +282,15 @@ func _again() -> void:
 	await t.ticks(40)
 	var new: Node3D = m.foes()[0]
 	t.ok(m.foes().size() == 1 and new != c and new.hp == new.full and new.mind.mem.seen.is_empty(), "换了一只新的鹤，满血，什么都不记得")
-	t.ok(not h.dead and h.hp == 3 and absf(h.position.x - m.room.spawn.x) < 0.5 and m._black.color.a == 0.0, "人回到门口，满血，亮了")
+	t.ok(not h.dead and h.hp == 4 and absf(h.position.x - m.room.spawn.x) < 0.5 and m._black.color.a == 0.0, "人回到门口，亮了，满血还多一格", h.hp)
 	c = new
 	c._wake()
 	c.passive = true
 	h.reset(Vector2(c.position.x - 2.4, 0.0))
 	_do("dianmo")
 	await t.ticks(90)
-	t.ok(h.hp == 2, "新的鹤打得到他", h.hp)
+	t.ok(h.hp == 3, "新的鹤打得到他", h.hp)
+	m.deaths = 0
 
 
 ## 慢镜：真的慢下来；画面是连着的，不会一顿一顿，也不往回晃。

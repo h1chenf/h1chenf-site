@@ -25,6 +25,7 @@ func run(test: Node) -> void:
 	await _through()
 	await _guard()
 	await _leave_midair()
+	await _again()
 
 
 ## 招式表、按键表对得上：该有的都有，没有多出来的。
@@ -208,3 +209,18 @@ func _leave_midair() -> void:
 	t.ok(h.position.y > 0.6, "翻鹞半空影穿，从半空闪出去", h.position.y)
 	await t.ticks(60)
 	t.ok(h.is_on_floor(), "闪完落回地上")
+
+
+## 招放到一半重来：一闪收招要转身、翻鹞人在半空，都不能带到重来以后。
+func _again() -> void:
+	for id: String in ["yishan", "fanyao"]:
+		await _stand(1.2)
+		await t.tap(id)
+		for i: int in 120:
+			if h._lift > 0.8 if id == "fanyao" else h.mt >= int(h.moves.get_move(id)["turn"]) and not h.mv.is_empty():
+				break
+			await t.ticks(1)
+		t.ok(not h.mv.is_empty(), "%s正放着" % _title(id), h.mt)
+		h.reset(Vector2(-2.0, 0.0))
+		t.ok(h.facing == 1 and h.position == Vector3(-2.0, 0.0, 0.0), "%s放到一半重来，脸朝右、站在地上" % _title(id), [h.facing, h.position])
+	await t.ticks(20)
