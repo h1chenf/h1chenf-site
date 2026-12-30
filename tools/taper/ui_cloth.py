@@ -159,8 +159,15 @@ def twisted(d, along, side, width, twist, color, shine, thin=1.0):
     return light(c, height, shine, 14, 0.45, 0.80, 1.0), 1 - ease(half - 0.9 / S, half + 0.9 / S, d)
 
 
-def thread(on, points, width, color, shine=0.30, twist=3.0, ends=(0, 0), shadow=0.5, eyes=False, a=1.0):
-    """一根线。ends 是两头各有多长收细；eyes 是两头扎进针眼里。"""
+def bed(solid, much, wide):
+    """线底下垫的一圈黑：后头是映着天、映着灯的水，也看得清。真在黑里看不出来。"""
+    r = max(1, round(wide * 0.5 * S))
+    fat = cv2.dilate(solid.astype(np.float32), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1)))
+    return soften(fat, wide * 0.32) * much
+
+
+def thread(on, points, width, color, shine=0.30, twist=3.0, ends=(0, 0), shadow=0.5, eyes=False, a=1.0, dark=0.0):
+    """一根线。ends 是两头各有多长收细；eyes 是两头扎进针眼里；dark 是底下垫的黑有多实。"""
     path = curve(points, 60) if len(points) > 2 else np.array(points, float)
     lo, hi = path.min(0) - width - 5, path.max(0) + width + 5
     at, xx, yy = on.window(*(lo + hi) / 2, *(hi - lo))
@@ -183,6 +190,8 @@ def thread(on, points, width, color, shine=0.30, twist=3.0, ends=(0, 0), shadow=
     if ends[1]:
         thin *= 0.12 + 0.88 * ease(0, ends[1], start[-1] - along)
     c, solid = twisted(d, along, side, width, twist, color, shine, thin)
+    if dark:
+        on.put(at, np.zeros(3, np.float32), bed(solid, dark, BED))
     on.shadow(at, solid, 0.6, 1.0, 1.0, shadow)
     on.put(at, c, solid * a)
 
@@ -406,6 +415,7 @@ DROPS = [(52, 0.20, 15.2, 101, 0.5), (55, 0.12, 16.2, 108, -1.0), (51, 0.24, 14.
 KEEP = 0.27                                         # 撕掉以后剩几成
 DROP_STEP, PATCH_FROM, PATCH_STEP = 40.0, 122.0, 41.0
 STITCH, CROSS = 20.5, 7.5                           # 一针多长；打叉的那一针半边多大
+DARK, BED = 0.78, 3.2                               # BOSS 的线底下垫的黑多实、往外多宽
 
 
 # ---------------- 拼成一张图 ----------------
@@ -447,11 +457,11 @@ def pieces():
     for n in range(4):
         way, half, bright = r.uniform(-0.055, 0.055), STITCH / 2 * r.uniform(0.95, 1.05), r.uniform(0.92, 1.04)
         d = np.array([np.cos(way), np.sin(way)]) * half
-        one(f"stitch{n}", 40, 20, lambda on: thread(on, [-d, d], 3.7, np.array(PALE_THREAD) * bright, 0.03, 1.9, (2.6, 2.6)))
+        one(f"stitch{n}", 40, 20, lambda on: thread(on, [-d, d], 3.7, np.array(PALE_THREAD) * bright, 0.03, 1.9, (2.6, 2.6), dark=DARK))
 
     def cross(on):
         for y in (-CROSS, CROSS):
-            thread(on, [(-CROSS, y), (CROSS, -y)], 3.7, PALE_THREAD, 0.03, 1.9, (2.4, 2.4), 0.6)
+            thread(on, [(-CROSS, y), (CROSS, -y)], 3.7, PALE_THREAD, 0.03, 1.9, (2.4, 2.4), 0.6, dark=DARK)
     one("cross", 40, 40, cross)
 
     def eye(on):
@@ -486,19 +496,20 @@ def pack(all_, wide=1024, gap=8):
 
 
 def rope():
-    """拧着的线，一个来回长。上下各空出半根线，边才不发锯齿。"""
-    h, turns = 16, 3
+    """拧着的线，一个来回长。上下各空出一根线，垫一圈黑（bed），边也才不发锯齿。"""
+    h, turns = 24, 3
     width, twist = 3.0, 2.125
-    room = width * 2.0
+    room = width * 3.0
     scale = 12 * h / room
     yy, xx = np.mgrid[0:12 * h, 0:round(turns * width * twist * scale)].astype(np.float32)
     v = (yy + 0.5) / scale - room / 2
     global S
     keep, S = S, scale
     c, a = twisted(np.abs(v), (xx + 0.5) / scale, np.sign(v), width, twist, PALE_THREAD, 0.03)
+    under = bed(a, DARK, BED * 0.8)
     S = keep
     one = xx.shape[1] // turns
-    im = np.dstack([c * a[..., None], a])[:, one:2 * one]
+    im = np.dstack([c * a[..., None], a + under * (1 - a)])[:, one:2 * one]
     im = cv2.resize(im, (round(width * twist / room * h), h), interpolation=cv2.INTER_AREA)
     c = im[..., :3] / np.maximum(im[..., 3:], 1e-4)
     return np.dstack([np.clip(np.where(c > 0.68, 0.68 + (c - 0.68) * 0.5, c), 0, TOP), im[..., 3]]), room

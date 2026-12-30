@@ -46,6 +46,7 @@ const NEAR: float = 3.2              ## 东西跟前的几句，离多近写出�
 const FAR: float = 5.0               ## 路上的几句：他多半跑着过去，早点写出来，跑着也看得完
 const LINGER: float = 0.8            ## 写出来以后，再走远这么多才收，不在边上一闪一闪
 const SIZE: int = 32                 ## 字多大。走着看的，比坐着看的菜单大一号
+const TONE: Color = Color(0.78, 0.79, 0.795)      ## 字多亮，键名再亮一点
 const DEEP: float = 1.15             ## 字的正中在地面底下多深。上半村的石阶口，正落在背着光的那三级石阶上（tools/taper/world/chapter1.py 的 stairs）
 const RISE: float = 20.0             ## 慢慢出来用几格
 const SINK: float = 30.0             ## 会了、走远了，沉下去用几格
@@ -244,11 +245,17 @@ func _draw() -> void:
 		var r: Rect2 = it["rect"]
 		var a: float = smoothstep(0.0, 1.0, s["a"])
 		draw_set_transform(r.position + Vector2(0.0, r.size.y * 0.5))       # 整句一起挪，字和字之间不会一格一格地跳
+		for rim: Vector2 in RIM:             # 先把一整句的黑垫好，后一个字的黑不会压到前一个字上
+			for b: Array in it["bits"]:
+				draw_string_outline(f, Vector2(b[1], base), b[0], HORIZONTAL_ALIGNMENT_LEFT, -1, px, roundi(rim.x * px), Color(0.0, 0.0, 0.0, rim.y * a))
+				if b[2].has_area():
+					for k: int in 8:             # 圈是一张图，没有描边，往八面各挪一点叠出来
+						_ring(Rect2(b[2].position + Vector2.from_angle(TAU * k / 8.0) * rim.x * px * 0.5, b[2].size), Color(0.0, 0.0, 0.0, rim.y * 0.4 * a))
 		for b: Array in it["bits"]:
 			var cap: Rect2 = b[2]
 			if cap.has_area():
-				_ring(cap, Color(Page.LIGHT, 0.70 * a))
-			draw_string(f, Vector2(b[1], base), b[0], HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color(Page.LIGHT if cap.has_area() else Color(0.70, 0.71, 0.715), a))
+				_ring(cap, Color(Page.LIGHT, 0.74 * a))
+			draw_string(f, Vector2(b[1], base), b[0], HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color(Page.LIGHT if cap.has_area() else TONE, a))
 		draw_set_transform(Vector2.ZERO)
 
 
