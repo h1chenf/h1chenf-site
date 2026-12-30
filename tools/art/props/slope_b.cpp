@@ -1,6 +1,6 @@
 // 枯灰岗的坡（人身后，十六米宽、六米多高、九米深）：风堆起来的一道灰岗，两边都是往里凹的，凹到顶上夹成一道刀刃一样的脊。
 // 那道脊从岗顶弯弯扭扭往人跟前走下来：脊左边背光，整片是暗的；脊右边一大片斜着往右缓下去，接着背光，是整面坡上唯一亮的一片。明和暗就在这道脊上分开。
-// 亮的那片上只有一道雨水冲出来的沟，从右脚往左上裂，一根主干分成枝，枝再分成梢，沟壁是立着的，照不进光：惨白的坡上像倒着一棵黑的枯树。
+// 亮的那片上只有一道雨水冲出来的深沟，从右脚往左上裂，分出两枝，沟壁是立着的，照不进光。坡上横着几道踩出来的矮坎，坡脚躺着两块半人高的土：看得出这坡有多高。
 // 脊走到最前头叫水掏掉了一块，露出一道两米来高的断脸，看得见一层一层的灰。
 // 岗子两边要往里凹、脊要尖：往外鼓、顶上圆，就成了坟包（头两版都是）。沟窄、壁陡、坡面素，才是人跟前的坡；满坡是沟就成了缩小的大山（那一版放大了，是 far_c）。
 // 原点在底边正中，埋 30 厘米；坡脚在 z 0，往后往上爬。
@@ -59,21 +59,16 @@ static float cutbank(float x, float t) {
 	const float y = whole(x, t), s = bank(x, t); if (s > 2.0f) return y; const float foot = -0.14f + 0.62f * step01(-1.35f, 0.10f, s + 0.35f * gn(V(x * 0.8f, 2, t * 0.8f), 40)) + 0.10f * gn(V(x * 1.3f, 2, t * 1.3f), 46) * step01(-1.2f, -0.3f, s);
 	return std::fmin(y, foot + 3.4f * std::fmax(s, 0.0f));
 }
-// ---- 沟：一根主干从右脚往左上，分枝，枝再分梢，窄窄的，壁是立着的。每个点：横、往里、多深、半宽 ----
+// ---- 沟：就三道，深的。主干从右脚往左上，一枝往后、一枝往跟前，壁是立着的。多了、细了、匀了，人站在跟前就像巨人站在小雪山边上。每个点：横、往里、多深、半宽 ----
 struct vein { int n; float p[8][4]; };
 static const vein V_[] = {
-	{8, {{6.35f, -0.60f, 0.02f, 0.40f}, {5.70f, 0.55f, 0.36f, 0.26f}, {5.15f, 1.55f, 0.70f, 0.18f}, {4.05f, 2.35f, 0.92f, 0.15f}, {3.30f, 3.45f, 0.95f, 0.12f}, {2.15f, 4.15f, 0.80f, 0.09f}, {1.50f, 5.25f, 0.48f, 0.06f}, {0.55f, 6.05f, 0.08f, 0.02f}}},
-	{6, {{4.05f, 2.35f, 0.88f, 0.11f}, {2.90f, 2.25f, 0.74f, 0.09f}, {2.00f, 2.75f, 0.56f, 0.07f}, {1.15f, 2.60f, 0.38f, 0.05f}, {0.55f, 2.95f, 0.20f, 0.03f}, {0.10f, 2.80f, 0.05f, 0.02f}}},
-	{4, {{2.00f, 2.75f, 0.52f, 0.05f}, {1.35f, 3.35f, 0.34f, 0.04f}, {0.70f, 3.50f, 0.18f, 0.03f}, {0.25f, 3.95f, 0.05f, 0.02f}}},
-	{4, {{5.15f, 1.55f, 0.66f, 0.11f}, {4.15f, 1.25f, 0.46f, 0.07f}, {3.25f, 1.45f, 0.24f, 0.04f}, {2.45f, 1.20f, 0.05f, 0.02f}}},
-	{5, {{3.30f, 3.45f, 0.90f, 0.09f}, {3.70f, 4.55f, 0.66f, 0.07f}, {3.35f, 5.45f, 0.42f, 0.05f}, {3.65f, 6.25f, 0.22f, 0.03f}, {3.45f, 6.95f, 0.05f, 0.02f}}},
-	{4, {{2.15f, 4.15f, 0.76f, 0.07f}, {1.05f, 4.35f, 0.46f, 0.05f}, {0.35f, 4.95f, 0.22f, 0.03f}, {-0.45f, 5.05f, 0.05f, 0.02f}}},
-	{4, {{1.50f, 5.25f, 0.46f, 0.05f}, {1.75f, 6.15f, 0.26f, 0.04f}, {1.45f, 6.80f, 0.12f, 0.03f}, {1.60f, 7.30f, 0.04f, 0.02f}}},
-	{4, {{5.15f, 1.55f, 0.60f, 0.08f}, {5.55f, 2.65f, 0.40f, 0.06f}, {5.35f, 3.65f, 0.22f, 0.04f}, {5.60f, 4.55f, 0.05f, 0.02f}}},
+	{8, {{6.35f, -0.60f, 0.02f, 0.46f}, {5.70f, 0.55f, 0.42f, 0.34f}, {5.15f, 1.55f, 0.82f, 0.27f}, {4.05f, 2.35f, 1.08f, 0.23f}, {3.30f, 3.45f, 1.08f, 0.19f}, {2.15f, 4.15f, 0.90f, 0.14f}, {1.50f, 5.25f, 0.52f, 0.08f}, {0.55f, 6.05f, 0.08f, 0.02f}}},
+	{5, {{3.30f, 3.45f, 1.02f, 0.13f}, {3.70f, 4.55f, 0.78f, 0.11f}, {3.35f, 5.45f, 0.52f, 0.08f}, {3.65f, 6.25f, 0.26f, 0.05f}, {3.45f, 6.95f, 0.05f, 0.02f}}},
+	{4, {{5.15f, 1.55f, 0.74f, 0.15f}, {4.05f, 1.15f, 0.54f, 0.11f}, {3.05f, 1.45f, 0.30f, 0.07f}, {2.20f, 1.10f, 0.05f, 0.02f}}},
 };
 static float cutdown(float x, float t, float top, float* in) {  // 沟底那一溜和两边立着的壁；in = 离沟多近
 	const float wx = x + 0.17f * gn(V(x * 1.0f, 0, t * 1.0f), 41) + 0.085f * gn(V(x * 2.7f, 0, t * 2.7f), 42) + 0.03f * gn(V(x * 7.0f, 0, t * 7.0f), 47), wt = t + 0.17f * gn(V(x * 1.0f, 7, t * 1.0f), 43) + 0.085f * gn(V(x * 2.7f, 7, t * 2.7f), 44) + 0.03f * gn(V(x * 7.0f, 7, t * 7.0f), 48); float y = top; *in = 0;
-	for (int j = 0; j < 8; j++) {
+	for (int j = 0; j < 3; j++) {
 		const vein& v = V_[j];
 		for (int i = 0; i + 1 < v.n; i++) {
 			const float *a = v.p[i], *b = v.p[i + 1], dx = b[0] - a[0], dt = b[1] - a[1], q = sat(((wx - a[0]) * dx + (wt - a[1]) * dt) / (dx * dx + dt * dt)), r = std::hypot(wx - a[0] - q * dx, wt - a[1] - q * dt); if (r > 1.6f) continue;
@@ -91,6 +86,22 @@ static const ground& LAND() {
 		[](float x, float t) { return t < -0.55f; });
 	return g;
 }
+// 坡上横着踩出来的三道矮坎：一脚来宽，走几步就断，高低、长短、隔多远都不一样。每道：在多高、从哪儿到哪儿、多深
+static const float STEP[3][4] = {{2.62f, 0.35f, 2.30f, 0.12f}, {1.20f, 1.90f, 3.60f, 0.14f}, {1.92f, 4.70f, 6.00f, 0.10f}};
+static float tread(float x, float t) {
+	static const ground W = [] { ground g; g.x0 = -0.4f; g.t0 = -0.8f; g.d = 0.035f; g.nx = 240; g.nt = 250; g.h.resize((size_t)g.nx * g.nt);
+		#pragma omp parallel for schedule(dynamic, 4)
+		for (int j = 0; j < g.nt; j++) for (int i = 0; i < g.nx; i++) {
+			const float a = g.x0 + g.d * i, b = g.t0 + g.d * j, y = whole(a, b); float in, o = 0; cutdown(a, b, 9, &in);
+			for (const auto& q : STEP) {
+				const float u = y + 0.20f * gn(V(a * 0.55f, 1, b * 0.55f), 82) + 0.05f * gn(V(a * 1.9f, 1, b * 1.9f), 83) + 0.10f * (a - q[1]) - q[0]; if (u < -0.46f || u > 0.05f) continue;
+				o -= q[3] * (1 - in) * step01(q[1], q[1] + 0.55f, a) * step01(q[2] + 0.2f, q[2] - 0.5f, a) * (sat((u + 0.46f) / 0.42f) - step01(-0.045f, 0.0f, u));
+			}
+			g.h[(size_t)j * g.nx + i] = o;
+		}
+		return g; }();
+	return x < -0.2f || x > 7.8f || t < -0.6f || t > 7.8f ? 0 : W.at(x, t);
+}
 struct clod_ { float x, t, w, l, yaw, up, back, side; };       // 沟口的土块：从沟壁上掉下来，顺着沟滚出来的；断脸脚下的：从脸上掉下来的
 static std::vector<clod_> strew() {
 	std::vector<clod_> o;
@@ -107,19 +118,22 @@ static std::vector<clod_> strew() {
 static const std::vector<clod_>& CLODS() { static const std::vector<clod_> c = strew(); return c; }
 static float land(float x, float t) {
 	auto fan = [&](float cx, float w, float h) { const float r = std::hypot((x - cx) / w, (t + 0.30f) / 0.95f) + 0.12f * gn(V(x * 1.5f, 5, t * 1.5f), 71); return h * step01(1.0f, 0.0f, r); };     // 沟里冲出来的灰，在沟口摊成一片
-	const float y = smax(LAND().at(x, t), -0.13f + fan(5.25f, 1.7f, 0.34f), 0.09f); float o = y;
+	const float y = smax(LAND().at(x, t) + tread(x, t), -0.13f + fan(5.25f, 1.7f, 0.34f), 0.09f); float o = y;
 	for (const clod_& c : CLODS()) {
 		const float dx = x - c.x, dt = t - c.t; if (dx * dx + dt * dt > sqr(c.w + c.l)) continue; const float k = std::cos(c.yaw), s = std::sin(c.yaw), u = dx * k + dt * s, v = -dx * s + dt * k;
 		const float cut = 0.86f * std::fabs(u) / c.w + 0.55f * std::fabs(v) / c.l, e = std::fmin(std::fmin(1 - std::fabs(u) / c.w, 1 - std::fabs(v) / c.l), 1.12f - cut) * std::fmin(c.w, c.l); if (e > 0) o = std::fmax(o, std::fmin(y + c.up - c.back * v + c.side * u, y - 0.03f + 3.0f * e));
 	}
 	return o;
 }
+// 坡脚两块半人高的土，从上头整块滚下来的，摔裂了：人站在旁边，坡有多高一眼就知道
+static const lumpq BIG[] = { knock({{1.55f, 0.21f, 0.30f}, {0.58f, 0.50f, 0.44f}, 0.45f, 0.22f, -0.30f, 641}), knock({{2.72f, 0.02f, 0.12f}, {0.36f, 0.30f, 0.30f}, -0.70f, -0.15f, 0.26f, 643}), knock({{2.18f, -0.04f, 0.58f}, {0.17f, 0.13f, 0.15f}, 0.9f, 0.2f, 0.1f, 647}), knock({{0.92f, -0.06f, 0.52f}, {0.13f, 0.10f, 0.11f}, 0.2f, 0.1f, 0.3f, 653}) };
 // 切开的脸上一层一层的灰：高低一样的地方是同一层，往右微微抬。硬的一层凸出来两三厘米，软的凹进去
 static float layer(v3 p) { const float h = p.y - 0.085f * p.x + 0.05f * gn(V(p.x * 0.5f, 0, p.z * 0.5f), 421); return 0.9f * gn(V(3, h * 4.6f, 1), 423) + 0.55f * gn(V(5, h * 12.0f, 2), 424); }
 static float cutface(v3 p) { return step01(0.08f, 0.30f, whole(p.x, -p.z) - p.y); }
 static float base(v3 p) {
 	const float t = -p.z, y = land(p.x, t); float d = (p.y - y) * 0.50f; if (std::fabs(d) < 0.30f) d -= 0.045f * cutface(p) * layer(p);
 	d += 0.010f * fbm(p * 1.9f, 3, 77);
+	for (const lumpq& b : BIG) if (len(p - b.at) < b.far + 0.30f) d = smin(d, lump_d(p, b) + 0.035f * chips(p, 0.30f, 43) + 0.012f * chips(p, 0.11f, 44), 0.035f);
 	return smax(smax(d, std::fabs(p.x) - 8.38f, 0.05f), -9.40f - p.z, 0.05f);
 }
 static float fresh(v3 p) { return 0.0f; }
@@ -127,7 +141,7 @@ static const earth& MAIN() { static const earth c{coat("excavated_soil_wall", 0.
 #include "dress.hpp"
 extern "C" void prepare() {
 	EDGE = 0.10f; SHUT = 0.06f; SLIM = 0.12f;
-	quarry(BOX, {0.045f, 0.0175f, 2.4f, 420, 0.0020f, 0.080f, 2.2f}, base, [](v3 p, v3 n) { float in; cutdown(p.x, -p.z, 9, &in); return (n.y > -0.25f ? 1.0f : 0.0f) * step01(0.10f, 0.70f, p.y) * mix(0.02f + 0.07f * step01(0.05f, 0.35f, gn(V(p.x * 0.45f, 0, p.z * 0.35f), 73)), 0.20f, in); });      // 坡面上不让雨啃：满坡细沟远看像毛
+	quarry(BOX, {0.045f, 0.0175f, 2.4f, 420, 0.0020f, 0.080f, 2.2f}, base, [](v3 p, v3 n) { float in; cutdown(p.x, -p.z, 9, &in); return (n.y > -0.25f ? 1.0f : 0.0f) * step01(0.10f, 0.70f, p.y) * mix(mix(0.02f, 0.004f, step01(-1.4f, -0.4f, p.x)) + mix(0.07f, 0.012f, step01(-1.4f, -0.4f, p.x)) * step01(0.05f, 0.35f, gn(V(p.x * 0.45f, 0, p.z * 0.35f), 73)), 0.14f, in); });      // 坡面上不让雨啃：满坡细沟远看像毛
 }
 // ==== 往下只管细处和颜色，改了不用重新淋雨 ====
 static float body(v3 p) { return G.at(p); }

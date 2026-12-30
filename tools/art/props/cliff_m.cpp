@@ -51,7 +51,7 @@ static float zone(v3 p) { return 0.10f + 0.90f * step01(0.02f, 0.26f, gn(V(p.x *
 static const crag& MAIN() { static const crag c("coastal_cliff_01", 0.0f, V(78.0f, 8.6f, 0), V(80.0f, 6.0f, 0), V(79.0f, 6.0f, 0), 5.0f, 0.0f, 1.10f, 0.70f, 0.18f); return c; }
 extern "C" void prepare() {
 	SHUT = 0.09f; EDGE = 0.7f;
-	hew(BOX, {0.028f, 0.0110f, 2.2f, 460, 0.0010f, 0.090f, 1.4f}, base, [](v3 p, v3 n) { return (n.y > -0.25f ? 1.0f : 0.0f) * zone(p) * step01(HIGH - 0.75f, HIGH - 1.1f, p.y); });
+	hew(BOX, {0.028f, 0.0110f, 2.2f, 460, 0.0010f, 0.090f, 1.4f}, base, [](v3 p, v3 n) { return (n.y > -0.25f ? 1.0f : 0.0f) * zone(p) * step01(HIGH - 0.75f, HIGH - 1.1f, p.y) * mix(0.05f, 1.0f, step01(0.12f, 0.40f, -dot(p, N))); });      // 靠梯子的那一面几乎不淋，道理同铁梯那面
 }
 // ==== 往下只管细处和颜色，改了不用重新淋雨 ====
 static float body(v3 p) { return G.at(p); }
