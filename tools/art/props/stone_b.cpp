@@ -4,8 +4,8 @@ static const box BOX = {{-1.20f, -0.10f, -0.66f}, {1.24f, 0.78f, 0.78f}};
 #include "erode.hpp"
 
 // 每一层：底、顶、往哪儿错开、每个方向伸多远（右、右前、前、左前、左、左后、后、右后）。厚薄差得多，薄的软，缩进去
-struct slab { float lo, hi, x, z, r[8]; };
-static const slab S[] = {
+struct layer { float lo, hi, x, z, r[8]; };
+static const layer S[] = {
 	{-0.30f, 0.190f,  0.00f, 0.00f, {1.00f, 0.88f, 0.46f, 0.84f, 1.02f, 0.80f, 0.46f, 0.84f}},
 	{ 0.180f, 0.245f, -0.02f, -0.03f, {0.90f, 0.80f, 0.38f, 0.76f, 0.93f, 0.74f, 0.42f, 0.74f}},
 	{ 0.240f, 0.520f, -0.05f, 0.03f, {0.96f, 0.78f, 0.45f, 0.72f, 0.97f, 0.76f, 0.44f, 0.76f}},

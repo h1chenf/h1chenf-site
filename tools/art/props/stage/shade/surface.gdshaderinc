@@ -19,7 +19,21 @@ uniform float rough_mul : hint_range(0.0, 2.0) = 1.0;
 uniform float wet : hint_range(0.0, 1.0) = 0.0;      // 淋湿了几成：颜色压深、变滑
 uniform float no_fire : hint_range(0.0, 1.0) = 0.0;  // 1 = 火照不到（屋面上头这类）
 uniform float damp_map : hint_range(0.0, 1.0) = 0.0; // 1 = arm 的蓝当湿痕用（1 最湿，0 是干的），0 = 照旧当金属
+uniform float water_top = -1000.0;                   // 水面多高：插进水里的东西，水底下那一截不往倒影里画
 uniform vec3 tile = vec3(1.0);                       // 一张贴图铺几米（左右、上下、前后）
+// 远处的崖、山坡自己带一层雾，往天里化：照残石古亭左后那片石崖的做法（主美压石崖那一版），名字也一样
+uniform float key_gain : hint_range(0.0, 1.0) = 1.0;  // 逆光照上来几成（火不算）
+uniform float sheen : hint_range(0.0, 1.0) = 1.0;     // 面上反出来的天光有几成
+uniform float haze : hint_range(0.0, 1.0) = 0.0;      // 整块化掉几成
+uniform float haze_foot : hint_range(0.0, 1.0) = 0.0; // 脚下再多化几成，往上每 haze_high 米淡掉六成
+uniform float haze_from = 0.0;                        // 脚在多高
+uniform float haze_high = 4.0;
+uniform float haze_light = 0.15;                      // 那层雾多亮：和后头的天一样
+// 贴近看的细粒：一张小图反复铺，补上两厘米以下的高低、深浅（grain.py 出的 zc_grain_…png）
+uniform sampler2D grain_tex : hint_default_white, filter_linear_mipmap, repeat_enable;
+uniform float grain_tile = 2.0;                       // 一张铺几米
+uniform float grain_bump : hint_range(0.0, 2.0) = 0.0;
+uniform float grain_tone : hint_range(0.0, 1.0) = 0.0;
 
 varying vec3 w_pos;
 varying vec3 w_nor;
@@ -78,6 +92,14 @@ vec2 rings(vec2 p, float t) {
 void vertex() {
 	w_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	w_nor = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+	// 倒影是从水底下往上拍的，水下的桩子会挡在前头，多映出一根影子：那一遍里把它们压平到水面上（船和码头那条串试出来的）
+	if (CAMERA_POSITION_WORLD.y < water_top && w_pos.y < water_top) {
+		// 顺着东西自己的 y 轴滑到水面上：竖着压的话，斜插的杆子水下那头是笔直提上来的，倒影的根会离开杆脚（技术美术试出来的）
+		vec3 up = normalize(MODEL_MATRIX[1].xyz);
+		up = abs(up.y) > 0.3 ? up : vec3(0.0, 1.0, 0.0);
+		w_pos += up * ((water_top - w_pos.y) / up.y);
+		VERTEX = (inverse(MODEL_MATRIX) * vec4(w_pos, 1.0)).xyz;
+	}
 }
 
 void fragment() {
@@ -140,6 +162,20 @@ void fragment() {
 	NORMAL_MAP_DEPTH = bump;
 #endif
 #endif
+#ifndef GROUND
+	if (grain_bump + grain_tone > 0.0) {
+		vec3 gn = normalize(w_nor);
+		vec3 gk = pow(abs(gn), vec3(6.0));
+		gk /= gk.x + gk.y + gk.z;
+		vec4 gx = texture(grain_tex, vec2(w_pos.z, -w_pos.y) / grain_tile);
+		vec4 gy = texture(grain_tex, w_pos.xz / grain_tile);
+		vec4 gz = texture(grain_tex, vec2(w_pos.x, -w_pos.y) / grain_tile);
+		vec3 lean = vec3(0.0, gx.g - 0.5, gx.r - 0.5) * gk.x + vec3(gy.r - 0.5, 0.0, 0.5 - gy.g) * gk.y + vec3(gz.r - 0.5, gz.g - 0.5, 0.0) * gk.z;
+		NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(lean * 2.0 * grain_bump, 0.0)).xyz);
+		col *= mix(1.0, dot(vec3(gx.b, gy.b, gz.b), gk) * 2.0, grain_tone);
+		arm.g = clamp(arm.g + (dot(vec3(gx.a, gy.a, gz.a), gk) - 0.5) * grain_tone, 0.03, 1.0);
+	}
+#endif
 	// 颜色：先乘底色，再按规矩变灰；本色和灰的比留给 light()
 	col *= base * lift;
 	float y = luma(col);
@@ -161,6 +197,12 @@ void fragment() {
 	AO = mix(arm.r, 1.0, water * 0.6);
 	AO_LIGHT_AFFECT = 0.35;
 	SPECULAR = mix(0.5, 0.36, water);                 // 水比石头反光弱一点点，贴着看才亮
+	if (haze + haze_foot > 0.0) {
+		float veil = clamp(haze + haze_foot * exp(-max(w_pos.y - haze_from, 0.0) / haze_high), 0.0, 1.0);
+		ALBEDO *= 1.0 - veil;
+		SPECULAR *= sheen * sqrt(1.0 - veil);
+		EMISSION = vec3(haze_light * veil);
+	}
 	f0v = mix(vec3(0.16 * SPECULAR * SPECULAR), shown, METALLIC);
 }
 
@@ -181,6 +223,7 @@ void light() {
 	if (warm * no_fire > 0.5) {
 		ndl = 0.0;
 	}
+	ndl *= mix(key_gain, 1.0, warm);
 	float fire = warm * fire_color;
 	vec3 hue = mix(vec3(1.0), mix(chroma, vec3(1.0), 1.0 - grey), fire);
 	DIFFUSE_LIGHT += ndl * ATTENUATION * LIGHT_COLOR * hue * 0.3183099;
