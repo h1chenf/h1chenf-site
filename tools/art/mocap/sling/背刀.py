@@ -11,7 +11,7 @@ import importlib, json, os, struct, sys
 sys.dont_write_bytecode = True
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); TOOL = next(p for p in (os.path.join(HERE, "..", q) for q in ("reskin", "换模型")) if os.path.exists(os.path.join(p, "换模型.py"))); sys.path.insert(0, TOOL); K = importlib.import_module("换模型")
-STOW = json.load(open(os.environ.get("STOW") or os.path.join(HERE, "刀背在哪.json"), encoding="utf-8")); BACK = tuple(tuple(STOW[k]) for k in ("mouth", "d", "e"))          # 三个岗位只认这一份（仓库里这份照总包 导进引擎/刀背在哪.json 抄的）。从右肩胛斜到左胯后头，柄不过肩（用户 12-30：再高，跑起来刀和头连成一条，像长辫子）
+STOW = json.load(open(next(p for p in (os.environ.get("STOW"), os.path.join(HERE, "刀背在哪.json"), os.path.join(HERE, "..", "..", "hero-blade-moves", "重排总包_12-25", "导进引擎", "刀背在哪.json")) if p and os.path.exists(p)), encoding="utf-8")); BACK = tuple(tuple(STOW[k]) for k in ("mouth", "d", "e"))          # 三个岗位只认这一份（仓库里这份照总包 导进引擎/刀背在哪.json 抄的）。从右肩胛斜到左胯后头，柄不过肩（用户 12-30：再高，跑起来刀和头连成一条，像长辫子）
 GRIP, BLADE = 0.088, 0.98                                                                  # 刀骨头（手心）到护手、护手到刀尖
 C = np.array([[1.0, 0, 0], [0, 0, 1], [0, -1, 0]]); unit = lambda v: np.asarray(v, float) / np.linalg.norm(v); up_ = lambda t: t * t * (3 - 2 * t)
 
@@ -27,9 +27,9 @@ def carry(sk, place=BACK):
 
 def back(sk, P, Q, place=BACK, left=0.40, lo=0.30, hi=0.60, drop=0.09, lift=0.05):
     """每一格：背着的刀的护手在哪、三根轴。left 竖起来时往纵深里仰多少，drop 竖起来时低多少，lift 刀尖快扎地时顺着自己最多提多少。"""
-    M, d, e = np.asarray(place[0], float), unit(place[1]), place[2]; c, s = sk.i["chest"], sk.i["spine"]; Dc, Ds = Q[:, c] @ sk.r[c].T, Q[:, s] @ sk.r[s].T
+    M, d, e = np.asarray(place[0], float), unit(place[1]), place[2]; c, s = sk.i["chest"], sk.i["spine"]; Ds = Q[:, s] @ sk.r[s].T
     w = up_(np.clip((np.abs(Ds[:, 0, 2]) - lo) / (hi - lo), 0, 1)); B = Ds @ K.slerp(np.broadcast_to(bone(d, e), Ds.shape), np.broadcast_to(bone([d[0] - left, 0, d[2]], [0, 1.0, 0]), Ds.shape), w)
-    m = M * (1 - w)[:, None] + np.array([M[0], 0, M[2] - drop]) * w[:, None]; g = P[:, c] + K.mv(Dc, m @ C.T - sk.p[c]); t = B[:, :, 1]; g = g - t * np.clip(-(g + t * BLADE)[:, 1] / np.maximum(-t[:, 1], 0.2), 0, lift)[:, None]; return g, B
+    m = M * (1 - w)[:, None] + np.array([M[0], 0, M[2] - drop]) * w[:, None]; g = P[:, c] + K.mv(Ds, m @ C.T - sk.p[c]); t = B[:, :, 1]; g = g - t * np.clip(-(g + t * BLADE)[:, 1] / np.maximum(-t[:, 1], 0.2), 0, lift)[:, None]; return g, B
 
 
 def read(sk, path):

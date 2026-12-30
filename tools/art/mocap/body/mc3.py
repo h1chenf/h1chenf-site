@@ -246,7 +246,7 @@ def solve(T,H,o,legs_only=False):
         W,po,fw=hands[f]; d=blade(math.radians(th[f])); e=unit(fp(fw,d)); c.update(G=W+unit(fw*0.8+e*0.35)*B.PALM,d=d,e=e,pole_R=po,Rfree=None)
         W,po,fw=hand("L",f); Rc=Rcs[f]; s_=unit(np.cross(fw,Rc@X)); fg=unit(fw+Rc@X*0.12); c["Lfree"]=(W,fg,B.rot(fg,o["palmL"])@(-s_ if s_@(Rc@Y)>0 else s_)); c["pole_L"]=po
         if sh:                                                   # 刀在鞘里：鞘钉在胯上或者背上，右手跟左手一样空着摆
-            bn,M,dd,ee=sh; Rb,hb,b0=(Rh[f],pel[f],r.rh[i["hips"]]) if bn=="hips" else (Rcs[f],Hc[f],r.rh[i["chest"]]); m=hb+Rb@(M-b0); Rk=Rb if bn=="hips" else J[f][0]; d=Rk@unit(dd); c.update(G=m-d*r.blade_from,d=d,e=Rk@ee,rw=0.0,fist=(o["fistR"],o["fistL"]))
+            bn,M,dd,ee=sh; Rb,hb,b0=(Rh[f],pel[f],r.rh[i["hips"]]) if bn=="hips" else (Rcs[f],Hc[f],r.rh[i["chest"]]); Rk=Rb if bn=="hips" else J[f][0]; m=hb+Rk@(M-b0); d=Rk@unit(dd); c.update(G=m-d*r.blade_from,d=d,e=Rk@ee,rw=0.0,fist=(o["fistR"],o["fistL"]))
             W,po,fw=hand("R",f); s_=unit(np.cross(fw,Rc@X)); fg=unit(fw+Rc@X*0.12); c["Rfree"]=(W,fg,B.rot(fg,-o["palmR"])@(s_ if s_@(Rc@Y)>0 else -s_)); c["pole_R"]=po
         for sd in "RL":
             F=feet[sd]; a,q,Rz=ankle(sd,f,F["P"][f]); a=a+F["pull"][f]; c["ank_"+sd],c["foot_"+sd]=a,q; kn=T["knee"+sd][f]; nv=unit(a-hip(sd,f)); fwd=Rz@X

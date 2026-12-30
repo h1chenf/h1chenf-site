@@ -1,6 +1,6 @@
 """背着刀的主角：站、走、停、慢慢拔刀、拿着刀站、慢慢收刀，一整条。
 身子：走取自 CMU 104_35，站着的晃取自 113_21，抬手过肩取自 81_01，放手取自 81_18。刀翻过肩那一段的路线是编的，数在 KEY 里。
-刀的事都按胸口的坐标写（主角站直时的位置，米，x 前 y 左 z 上），身子怎么晃刀都跟着。背着的时候柄不过肩，右手从肩上够不着：左手拽一把背带，刀顺着自己往上蹿 SLIDE 米，手才握得住（mc3.py 里的数）。"""
+刀的事都按胸口的坐标写（主角站直时的位置，米，x 前 y 左 z 上），身子怎么晃刀都跟着；背在背上的时候位置跟胸口、朝向跟脊背。背着的时候柄不过肩，右手从肩上够不着：左手拽一把背带，刀顺着自己往上蹿 SLIDE 米，手才握得住（mc3.py 里的数）。"""
 from mc3 import *
 from scipy.interpolate import CubicSpline, PchipInterpolator
 def sheath_json(H,k="back",L=0.20):                              # 背上那一小截扣，写成跟着 chest 骨头走的数（工程的坐标）
@@ -40,7 +40,7 @@ class Plan:
         s.KS=KS or [(8,GI,s.idle[0],s.idle[1],(-.90,-.25,-.35)),(30,(.37,-.25,1.20),-338,-4,(.0,-.55,-.83)),(48,(.27,-.285,1.56),-262,-7,(.50,-.60,-.62)),(67,(-.03,-.28,1.65),-160,6,(.84,-.42,.34)),(87,G1_,ph0-3,la0-1,(.48,-.68,.55)),(106,s.G0,ph0,la0,PK)]
         s.cd,s.cs=[s.curve(K) for K in (s.KD,s.KS)]; s.grip=s.KD[0][0]; s.rel=s.KS[-1][0]; s.wrap=int(s.KD[-1][0]); s.tail=52
         s.reach=(o.get('reach') or (24,57)); s.away=o.get('away') or 34; s.slip=o.get('slip') or (26,6,28); s.over=o.get('over') or (.0,.0,.0); s.hz=o.get('hz') or (38,18); s.lead=o.get('lead') or (22,34,4,40)          # 刀往上蹿：搭上前几格开始；松手后等几格、几格滑下来
-    TUG=(np.array([.170,-.005,1.275]),np.array([.168,.095,1.115]))      # 左手抓背带的地方：拽之前、拽到底（拳心，胸口坐标）
+    TUG=tuple(np.array(p,float) for p in STOW.get("strap",([.170,-.005,1.275],[.168,.095,1.115])))      # 左手抓背带的地方：拽之前、拽到底（拳心，胸口坐标）。身子厚薄不一样，tryon/贴.py 会量好写进 刀背在哪.json
     def tug(s,D,S):
         """→ 左手去几成、拳心在哪、拳握几成。拔：6 到 28 格手过去，跟着刀一起往下拽，刀离了背再放开；收：松手前先抓住，刀滑到底再放。"""
         g,rl=s.grip,s.rel; a,b,c_=s.slip
@@ -78,7 +78,7 @@ class Plan:
         def frame(q): f_=unit(q[1]); p=unit(q[2]-f_*(q[2]@f_)); return np.stack([-p,f_,np.cross(-p,f_)],1)
         if D<s.grip or S>=s.rel:                                 # 刀在背上
             up=float(sm((D-s.grip+s.slip[0])/s.slip[0])) if S<s.rel else float(1-sm((S-s.rel-s.slip[1])/s.slip[2]))      # 蹿上去几成
-            Rk=B.slerp_m(c["Rs"],Rc,up); d,e=Rk@s.d0,Rk@s.e0; G=w2(s.G0+s.d0*(r.blade_from+SLIDE*(1-up)))-d*r.blade_from; c.update(G=G,d=d,e=e,rw=0.0)      # 背着照 spine，蹿上去的时候慢慢换成照 chest，搭上那一格正好全照 chest
+            Rk=c["Rs"]; d,e=Rk@s.d0,Rk@s.e0; G=hc+Rk@(s.G0+s.d0*SLIDE*(1-up)-s.b0); c.update(G=G,d=d,e=e,rw=0.0)      # 背着一直照 spine，搭上那一格也是：照 chest 的话，胸口一拧刀尖就从肚子前头穿出来
             if S>=s.rel: k=1-sm((S-s.rel-3)/s.away); fi=1-.75*sm((S-s.rel)/7)+.27*sm((S-s.rel-8)/14)+(s.o["fistR"]-.52)*sm((S-s.rel-24)/22)      # 手指：松开，离了柄就半握着，别叉着五根手指
             else: k=sm((D-s.reach[0])/(s.reach[1]-s.reach[0])); fi=s.o["fistR"]+(.52-s.o["fistR"])*sm((D-8)/16)-.27*sm((D-s.grip+20)/11)+.75*sm((D-s.grip+9)/8)
             k=float(k); c["fist"]=(float(fi),c["fist"][1])
@@ -104,8 +104,9 @@ class Plan:
         elif S<TS: v=vi; ro=0.0
         else: K=s.cs; v=K(S); u=1-sm((S-TS)/40); v=v+(vi-K(TS))*u; ro=sm((S-s.rel+30)/30)
         # 刃跟着抡的方向走（刀背在后），刚握住、快插回去的时候慢慢过到平贴后背那个朝向；手跟刀是死的，不在掌心里转
-        d=Rc@Dc(v[3],v[4]); ph=math.radians(v[3]); e=Rc@np.array([math.sin(ph),0,-math.cos(ph)]); e=unit(e-d*(e@d)); e0=Rc@s.e0; e0=unit(e0-d*(e0@d)); an=math.degrees(math.atan2(np.cross(e,e0)@d,e@e0)); e=B.rot(d,an*ro)@e
-        G=w2(v[:3]); base={q:np.array(c[q],float) for q in ("G","d","e","pole_R","clav_R")}; c.update(G=G,d=d,e=e,fist=(1.0,c["fist"][1])); grasp(G,d,e,ro,unit(v[5:8])); c["_an"]=an*ro
+        Rk=B.slerp_m(Rc,c["Rs"],float(1-sm((D-s.grip)/18)) if D<TE else float(sm((S-s.rel+18)/18)) if S>=TS else 0.0)      # 刚握住、快松手那十几格：从照 spine 慢慢换成照 chest
+        d=Rk@Dc(v[3],v[4]); ph=math.radians(v[3]); e=Rk@np.array([math.sin(ph),0,-math.cos(ph)]); e=unit(e-d*(e@d)); e0=Rk@s.e0; e0=unit(e0-d*(e0@d)); an=math.degrees(math.atan2(np.cross(e,e0)@d,e@e0)); e=B.rot(d,an*ro)@e
+        G=hc+Rk@(v[:3]-s.b0); base={q:np.array(c[q],float) for q in ("G","d","e","pole_R","clav_R")}; c.update(G=G,d=d,e=e,fist=(1.0,c["fist"][1])); grasp(G,d,e,ro,unit(v[5:8])); c["_an"]=an*ro
         # 快到“拿着刀站”那一头，慢慢换成平时拿刀站着的算法，头尾就跟站定一格不差
         end=float(sm((D-TE+16)/16)) if D<TE else (float(1-sm((S-TS)/16)) if S>=TS else 1.0)
         if getattr(s,"exact",False) and end>0:

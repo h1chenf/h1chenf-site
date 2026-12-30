@@ -13,6 +13,8 @@ from concurrent.futures import ProcessPoolExecutor
 sys.dont_write_bytecode = True
 import numba as nb
 import numpy as np
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 
 PX = 0.005                                                        # 影子一个小格几米
@@ -55,7 +57,13 @@ def parts(m):
     """每个面归哪一块：看它的点最听哪根骨头的。刀分成柄（带环）和刀身。"""
     lab = np.array(m["joints"])[m["I"][np.arange(len(m["V"])), m["W"].argmax(1)]]; s = m["joints"].index("sword"); loc = m["V"] @ m["bind"][s][:3, :3].T + m["bind"][s][:3, 3]
     v = np.array([G["柄"] if b == "sword" and y < 0.083 else G["刀身"] if b == "sword" else G["下摆"] if b.startswith("skirt") else G[OF.get(b, "身子")] for b, y in zip(lab, loc[:, 1])]); f = v[m["F"]]
-    out = np.where(f[:, 1] == f[:, 2], f[:, 1], f[:, 0]); out[(out == G["头"]) & (f != G["头"]).any(1)] = G["身子"]; sw = np.isin(f, (G["柄"], G["刀身"])); out[sw.any(1)] = np.where((loc[m["F"]][sw.any(1)][:, :, 1].mean(1) < 0.083), G["柄"], G["刀身"]); return out, lab, loc
+    out = np.where(f[:, 1] == f[:, 2], f[:, 1], f[:, 0]); out[(out == G["头"]) & (f != G["头"]).any(1)] = G["身子"]; sw = np.isin(f, (G["柄"], G["刀身"])); out[sw.any(1)] = np.where((loc[m["F"]][sw.any(1)][:, :, 1].mean(1) < 0.083), G["柄"], G["刀身"])
+    p = pieces(m); sk = v == G["下摆"]; coat = [c for c in np.unique(p[sk]) if (sk & (p == c)).sum() > 20]; out[np.isin(p[m["F"][:, 0]], coat) & np.isin(out, (G["右腿"], G["左腿"]))] = G["下摆"]; return out, lab, loc        # 衣服的前片有的是跟着大腿走的：跟下摆连成一片的都算下摆，不算腿
+
+
+def pieces(m):
+    """每个点在哪一片上。挨在一起的点算同一个（接缝两边各有一个点）。"""
+    u, k = np.unique(np.round(m["V"] * 1e4).astype(int), axis=0, return_inverse=True); k = k.ravel(); f = k[m["F"]]; return connected_components(coo_matrix((np.ones(2 * len(f)), (np.r_[f[:, 0], f[:, 1]], np.r_[f[:, 1], f[:, 2]])), (len(u), len(u))), directed=False)[1][k]
 
 
 def sprinkle(V, F, gap):

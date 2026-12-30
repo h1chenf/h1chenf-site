@@ -3,13 +3,13 @@
     python 贴.py 模型.glb 记账文件夹 [出.json] [--从 刀背在哪.json]
 
 记账文件夹是“演一遍.gd”记下来的，只看站、走、跑那几段的身子（刀在哪由这里重新摆）。还是从右肩胛斜到左胯后头，只调：
-  整个往前往后挪多少、柄那头往后让还是刀尖那头往后让、高低两厘米以内。
+  整个往前往后挪多少、柄那头往后让还是刀尖那头往后让、高低两厘米以内。顺带量出左手拽背带该在身前多远（strap）。
 要的是：贴着背，影子里又看得出是一把长刀。刀尖那头太往前，下半截就全躲到身子后头去了，只剩一截柄戳在外头。
 出来的跟 刀背在哪.json 一个写法，直接能盖上去；最后一行是新身子上量出来的数。"""
 import importlib, json, os, sys
 sys.dont_write_bytecode = True
 import numpy as np
-HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, os.path.join(HERE, "..", "sling")]; Q = importlib.import_module("量一遍"); S = importlib.import_module("背刀")
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, os.path.join(HERE, "..", "sling"), os.path.join(HERE, "..", "刀不挨头")]; Q = importlib.import_module("量一遍"); S = importlib.import_module("背刀")
 CLOSE, CLEAR, HEAD, SEEN = 0.004, 0.010, 0.080, 0.80              # 刀面最多陷进衣服多少、平时离衣服多少、柄离头发脖子至少多少（米）；刀身至少几成露在影子外头
 SHOW = 6.0                                                         # “看得出是长刀”有多要紧
 KINDS = {"站": (0, 390, 39), "走": (60, 140, 5), "跑": (60, 110, 3)}       # 哪一段的第几格到第几格、隔几格看一眼
@@ -49,6 +49,11 @@ def score(B, F, rest, hilt, blade, place, full=False):
     return (cost, r) if full else cost
 
 
+def front(B, y, z):
+    """胸口上左 y、高 z 那一点，衣服在身前多远。"""
+    T = B.m["V"][B.m["F"][np.isin(B.part, (Q.G["身子"], Q.G["下摆"]))]]; a = T[:, :, 1:] - np.array([z, -y]); d = lambda u, v: u[:, 0] * v[:, 1] - u[:, 1] * v[:, 0]; w = np.stack([d(a[:, 1], a[:, 2]), d(a[:, 2], a[:, 0]), d(a[:, 0], a[:, 1])], 1); s = w.sum(1); ok = ((w >= 0).all(1) | (w <= 0).all(1)) & (np.abs(s) > 1e-12); return float((T[ok][:, :, 0] * (w[ok] / s[ok][:, None])).sum(1).max()) if ok.any() else 0.135
+
+
 def words(r):
     f = lambda v, m=100: "%.1f" % (v * m); return "；".join("%s：透光最多 %s 厘米，陷进衣服 %s（负的是离着），柄离头 %s，斜 %.0f 到 %.0f 度，离左胳膊 %s，刀身露着 %.0f 成" % (k, f(max(r["gap"][k])), f(max(r["deep"][k])), f(min(r["head"][k])), min(r["lean"][k]), max(r["lean"][k]), f(min(r["arm"][k])), np.mean(r["seen"][k]) * 10) for k in r["gap"])
 
@@ -63,5 +68,5 @@ if __name__ == "__main__":
     mx, dx, dz = best[1]
     for x in np.arange(mx - 0.005, mx + 0.0051, 0.00125):
         for y in np.arange(dx - 0.02, dx + 0.0201, 0.005): p = (np.array([x, M0[1], M0[2] + dz]), S.unit([y, d0[1], d0[2]]), e0); c = score(B, F, rest, hilt, blade, p) + abs(dz) * 20; best = min(best, (c, (x, y, dz)), key=lambda q: q[0])
-    x, y, dz = best[1]; d = S.unit([y, d0[1], d0[2]]); e = S.unit(e0 - d * (e0 @ d)); M = np.array([x, M0[1], M0[2] + dz]); print("重新贴过——", words(score(B, F, rest, hilt, blade, (M, d, e), True)[1])); new = dict(src, mouth=[round(float(v), 4) for v in M], d=[round(float(v), 4) for v in d], e=[round(float(v), 4) for v in e]); print(json.dumps({q: new[q] for q in ("mouth", "d", "e")}))
+    x, y, dz = best[1]; d = S.unit([y, d0[1], d0[2]]); e = S.unit(e0 - d * (e0 @ d)); M = np.array([x, M0[1], M0[2] + dz]); print("重新贴过——", words(score(B, F, rest, hilt, blade, (M, d, e), True)[1])); new = dict(src, mouth=[round(float(v), 4) for v in M], d=[round(float(v), 4) for v in d], e=[round(float(v), 4) for v in e], strap=[[round(front(B, y, z) + 0.034, 3), y, z] for y, z in ((-0.005, 1.275), (0.095, 1.115))]); print(json.dumps({q: new[q] for q in ("mouth", "d", "e", "strap")}))
     if len(a) > 2 and not a[2].startswith("--"): json.dump(new, open(a[2], "w", encoding="utf-8"), ensure_ascii=False, indent=1)
