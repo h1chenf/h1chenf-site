@@ -1,5 +1,5 @@
 extends RefCounted
-## 脚踩在石阶上：踩稳了的脚不滑、不陷进石头，抬着的脚不伸进石棱；站着两只脚都放平。人走多快跟平地上一样，平地上腿一点不动。
+## 脚踩在石阶上：踩稳了的脚不滑、不陷进石头，抬着的脚不伸进石棱，膝盖不往后折；站着两只脚都放平。人走多快跟平地上一样，平地上腿一点不动。
 ## 顺带一条：翻鹞翻到头朝下按闪，人接着翻过去，不是一格翻正。
 
 const Nums: GDScript = preload("res://hero/nums.gd")
@@ -12,6 +12,7 @@ var h: CharacterBody3D
 var _slid: Array = [0.0]             # 踩稳了的脚，一步里最多滑多少米
 var _sunk: Array = [0.0]             # 踩着的脚最多陷进石头多少米
 var _cut: Array = [0.0]              # 抬着的脚最多伸进石头多少米
+var _knee: Array = [0.0]             # 膝盖最多往后折多少度
 var _began: Array[Vector2] = [Vector2.INF, Vector2.INF]            # 这一步踩稳的时候脚掌在哪
 
 
@@ -67,6 +68,7 @@ func _measure(n: int, what: String) -> void:
 			_began = [Vector2.INF, Vector2.INF]
 		var o: Vector2 = Vector2(h.position.x, h.position.y + h.figure.position.y)
 		for s: int in 2:
+			_most(_knee, _back("RL"[s]), what, i)
 			var b: Vector3 = h.figure.bone_at(["toe_R", "toe_L"][s])
 			var ball: Vector2 = o + Vector2(b.x, b.y)
 			var deep: float = m.room.tread(ball.x).z + SOLE - ball.y
@@ -83,6 +85,13 @@ func _measure(n: int, what: String) -> void:
 					_began[s] = ball
 				else:
 					_most(_slid, absf(ball.x - _began[s].x), what, i)
+
+
+## 膝盖往后折了多少度，往前弯的是负的：小腿那根骨头只绕自己的 x 弯，动作数据里全是负的。
+func _back(side: String) -> float:
+	var sk: Skeleton3D = h.figure._sk
+	var q: Quaternion = sk.get_bone_pose_rotation(sk.find_bone("shin_" + side))
+	return rad_to_deg(2.0 * atan2(q.x, absf(q.w)) * (1.0 if q.w >= 0.0 else -1.0))
 
 
 func _most(top: Array, v: float, what: String, i: int) -> void:
@@ -113,6 +122,7 @@ func _walk() -> void:
 	t.ok(_slid[0] < 0.02, "走上、走下、跑上、跑下石阶，踩稳了的脚不滑", _slid)
 	t.ok(_sunk[0] < 0.01, "踩着的脚不陷进石头", _sunk)
 	t.ok(_cut[0] < 0.01, "抬着的脚不伸进石棱", _cut)
+	t.ok(_knee[0] < 3.0, "上下石阶，膝盖不往后折", _knee)
 	t.ok(slow[0] < 0.08, "石阶上步子收小了，人走得一样快", slow)
 
 
@@ -135,6 +145,7 @@ func _stand() -> void:
 func _moves() -> void:
 	_sunk = [0.0]
 	_cut = [0.0]
+	_knee = [0.0]
 	for x: float in [50.9, 51.4, 51.9, 52.4]:
 		for face: int in [1, -1]:
 			for k: String in ["attack", "dodge", "jump", "chansi", "fanyao", "liebei", "yishan"]:
@@ -143,6 +154,7 @@ func _moves() -> void:
 				_measure(100, "%s %.1f %+d" % [k, x, face])
 	t.ok(_sunk[0] < 0.03, "石阶上出招，踩着的脚不陷进石头", _sunk)
 	t.ok(_cut[0] < 0.03, "石阶上出招，抬着的脚不伸进石头", _cut)
+	t.ok(_knee[0] < 3.0, "石阶上出招，膝盖不往后折", _knee)
 
 
 func _flat() -> void:
