@@ -13,18 +13,17 @@ import shutil
 import sys
 from pathlib import Path
 
-NEW = ["duanshui", "nilin", "jinghong", "jingyun", "chuanlin", "lueying", "huima", "tayun",
+NEW = ["pi", "liao", "ci", "pijie", "liaojie", "cijie",             # 平砍三个；带 jie 的是接在前一个后面的那一版
+       "jinghong", "jingyun", "chuanlin", "lueying", "huima", "tayun",
        "chansi", "fanyao", "chuanzhen", "huifeng", "yishan", "feisuo", "huizhen"]
 OLD = ["duanyue", "liebei"]
-OTHER = {"zhezhu_jie": "zhezhu"}                    # 折竹是锁过的旧版，前几格换成从新版逆鳞接过来
 BASE = ["parry", "parry_break", "hurt", "loco"]     # 不分新旧
-TITLE = {"zhezhu": "折竹"}
 
 
 def main() -> None:
     src = Path(sys.argv[1])
     out = Path(__file__).resolve().parents[2] / "taper/hero/data"
-    names = {f"{m}_new": m for m in NEW} | {f"{m}_old": m for m in OLD} | OTHER | {b: b for b in BASE}
+    names = {f"{m}_new": m for m in NEW} | {f"{m}_old": m for m in OLD} | {b: b for b in BASE}
     table = json.loads((src / "moves.json").read_text("utf-8"))
     poses = gzip.decompress((src / "poses.bin.gz").read_bytes())
     row = table["floats"] * 4
@@ -33,12 +32,18 @@ def main() -> None:
         if old not in names:
             continue
         a, n = c["start"], c["n"]
+        move = c.get("move", names[old])
         c = {k: v for k, v in c.items() if k not in ("move", "ver")}
         c["start"] = len(body) // row
-        c["title"] = TITLE.get(names[old], c["title"])
+        if move != names[old]:
+            c["as"] = move                          # 是哪一招的另一版：算次数、说名字都按那一招
         for k in ("next", "next_air"):
             if k in c:
-                c[k] = c[k] | {"clip": names[c[k]["clip"]]}
+                c[k] = c[k] | {x: names[c[k][x]] for x in ("clip", "late") if x in c[k]}
+        if "enter" in c:                            # 从哪几招能接进来：没挑进游戏的那几招不写
+            c["enter"] = {names[f"{m}_new"]: v for m, v in c["enter"].items() if f"{m}_new" in names}
+            if not c["enter"]:
+                del c["enter"]
         clips[names[old]] = c
         body += poses[a * row:(a + n) * row]
     lost = set(names) - set(table["clips"])

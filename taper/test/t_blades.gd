@@ -13,7 +13,7 @@ func run(test: Node) -> void:
 	h = t.main.hero
 	post = t.get_tree().get_first_node_in_group("foe")
 	_table()
-	await _one(["attack"], "duanshui")
+	await _one(["attack"], "pi")
 	await _one(["up", "attack"], "jinghong")
 	await _one(["down", "attack"], "chuanlin")
 	for id: String in h.moves.SKILLS:
@@ -25,11 +25,12 @@ func run(test: Node) -> void:
 	await _through()
 	await _guard()
 	await _leave_midair()
+	await _again()
 
 
 ## 招式表、按键表对得上：该有的都有，没有多出来的。
 func _table() -> void:
-	var want: Array[String] = ["jingyun", "parry", "parry_break", "hurt", "loco"]
+	var want: Array[String] = ["pijie", "liaojie", "cijie", "jingyun", "parry", "parry_break", "hurt", "loco"]
 	want.append_array(h.moves.HOW.keys())
 	want.append_array(Array(h.moves.SKILLS))
 	want.sort()
@@ -95,18 +96,18 @@ func _on_time(id: String) -> void:
 	t.ok(fits, "%s每一段都打到，开在 %s" % [_title(id), str(want)], got)
 
 
-## J J J：断水、逆鳞、折竹。
+## J J J：劈、撩、刺，三下都打到。快慢、怎么接、刀走哪儿在 t_slash.gd。
 func _combo() -> void:
 	await _stand(1.2)
 	for i: int in 45:
 		await t.tap("attack")
 		await t.ticks(3)
-		if "zhezhu" in h.move_log:
+		if "ci" in h.move_log:
 			break
-	t.ok(h.move_log == PackedStringArray(["duanshui", "nilin", "zhezhu"]), "连按 J 是断水、逆鳞、折竹", h.move_log)
+	t.ok(h.move_log == PackedStringArray(["pi", "liao", "ci"]), "连按 J 是劈、撩、刺", h.move_log)
 	await _wait_idle()
-	_on_time("nilin")
-	_on_time("zhezhu")
+	for id: String in h.moves.SLASH:
+		_on_time(id)
 
 
 func _run_cut() -> void:
@@ -169,14 +170,14 @@ func _through() -> void:
 func _guard() -> void:
 	await _stand(0.95)
 	await t.tap("huizhen")
-	post.strike(h.position.x)
+	post.poke(h.position.x)
 	await t.ticks(16)
 	await _wait_idle()
 	await t.ticks(70)
 	t.ok(_hits("huizhen").is_empty(), "回针没等到就不还手", _hits("huizhen"))
 
 	await _stand(0.95)
-	post.strike(h.position.x)
+	post.poke(h.position.x)
 	await t.ticks(24)
 	await t.tap("huizhen")
 	await _wait_idle()
@@ -184,7 +185,7 @@ func _guard() -> void:
 	await t.ticks(60)
 
 	await _stand(0.95)
-	post.strike(h.position.x)
+	post.poke(h.position.x)
 	await t.ticks(32)
 	await t.tap("parry")
 	await t.ticks(10)
@@ -208,3 +209,18 @@ func _leave_midair() -> void:
 	t.ok(h.position.y > 0.6, "翻鹞半空影穿，从半空闪出去", h.position.y)
 	await t.ticks(60)
 	t.ok(h.is_on_floor(), "闪完落回地上")
+
+
+## 招放到一半重来：一闪收招要转身、翻鹞人在半空，都不能带到重来以后。
+func _again() -> void:
+	for id: String in ["yishan", "fanyao"]:
+		await _stand(1.2)
+		await t.tap(id)
+		for i: int in 120:
+			if h._lift > 0.8 if id == "fanyao" else h.mt >= int(h.moves.get_move(id)["turn"]) and not h.mv.is_empty():
+				break
+			await t.ticks(1)
+		t.ok(not h.mv.is_empty(), "%s正放着" % _title(id), h.mt)
+		h.reset(Vector2(-2.0, 0.0))
+		t.ok(h.facing == 1 and h.position == Vector3(-2.0, 0.0, 0.0), "%s放到一半重来，脸朝右、站在地上" % _title(id), [h.facing, h.position])
+	await t.ticks(20)
