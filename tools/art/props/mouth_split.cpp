@@ -47,15 +47,15 @@ static float scar_at(v3 w) {
 	return std::fmax(std::fmax(v - 0.62f + 0.12f * u, -u - 0.95f - 0.45f * v), std::fmax(u - 1.7f, -v - 0.95f)) + 0.03f * gn(w * 4.0f, 95);
 }
 static const plane PIER[] = {                                                       // 左头一根矮些的，缩在后头
-	through(-0.34f, 0.05f, 1.0f,  -3.55f, 3.0f, -0.58f), through(-0.30f, 1.0f, 0.10f, -3.70f, 5.62f, 0), through(1, 0, 0, -2.6f, 0, 0), through(-1.0f, 0.03f, 0.10f, -4.16f, 3.0f, 0)};
+	through(-0.34f, 0.05f, 1.0f,  -3.55f, 3.0f, -0.58f), through(-0.30f, 1.0f, 0.10f, -3.70f, 5.62f, 0), through(1, 0, 0, -2.6f, 0, 0), through(-1.0f, 0.03f, 0.10f, -4.10f, 3.0f, 0)};
 static const plane PIER2[] = {
 	through(-0.20f, 0.02f, 1.0f,  -3.60f, 2.0f, -0.22f), through(-0.34f, 1.0f, 0.35f, -3.55f, 3.30f, -0.3f), through(1, 0, 0, -2.6f, 0, 0), through(-1.0f, 0.16f, 0.30f, -4.00f, 2.0f, -0.4f)};
 static const plane FOOT[] = {                                                       // 船头底下那一层，矮，往前多出来一截
 	through(0.10f, 0.10f, 1.0f,  -2.60f, 0.70f, 0.54f), through(0.20f, 1.0f, 0.24f, -2.50f, 1.26f, 0.3f), through(1.0f, 0.25f, 0.55f, -1.34f, 0.6f, 0.2f), through(-1.0f, 0.10f, 0.45f, -3.72f, 0.6f, 0.1f)};
 static const plane RG[] = {                                                         // 右头缩在后头的
-	through(0.22f, 0.05f, 1.0f,   3.70f, 2.0f, -0.92f), {SLANT, dot(SLANT, V(3.55f, 3.70f, -0.95f))}, through(-1, 0, 0, 2.6f, 0, 0), through(1.0f, 0.03f, 0.10f, 4.16f, 3.0f, 0)};
+	through(0.22f, 0.05f, 1.0f,   3.70f, 2.0f, -0.92f), {SLANT, dot(SLANT, V(3.55f, 3.70f, -0.95f))}, through(-1, 0, 0, 2.6f, 0, 0), through(1.0f, 0.03f, 0.10f, 4.10f, 3.0f, 0)};
 static const plane CORE[] = {                                                       // 后头垫着的
-	through(0.0f, 0.03f, 1.0f, 0, 3.0f, -1.30f), through(0.158f, 1.0f, 0.0f, 0.0f, 5.75f, 0), through(-1, 0, 0, -4.16f, 0, 0), through(1, 0, 0, 3.7f, 0, 0)};
+	through(0.0f, 0.03f, 1.0f, 0, 3.0f, -1.30f), through(0.158f, 1.0f, 0.0f, 0.0f, 5.75f, 0), through(-1, 0, 0, -4.10f, 0, 0), through(1, 0, 0, 3.7f, 0, 0)};
 static const plane PLUG[] = {                                                       // 裂缝顶上后头堵着的，不透天
 	through(0.1f, 0.0f, 1.0f, 0.5f, 6.0f, -0.80f), through(0.25f, 1.0f, 0.1f, 0.4f, 6.75f, 0), through(1, 0.3f, 0, 1.35f, 6.0f, 0), through(-1, 0, 0, -3.6f, 0, 0), through(0, -1, 0, 0, 4.9f, 0)};
 static const fallen SLAB = {{3.28f, 4.32f, -0.42f}, {0.60f, 0.10f, 0.46f}, 0.42f, 0.36f, -0.72f, 23, 0.02f};      // 从上头滑下来、搭在第二级台上的一块板
@@ -68,8 +68,10 @@ static float rocks(v3 p, float* in_hole = nullptr) {
 	float facet = 0.028f * facets(p * V(1, 0.8f, 1), 0.36f, 9);
 	float top = crest(w, 0.42f), k = 0.045f;
 	rl -= 0.20f * step01(0.02f, -0.03f, scar_at(w)) * (1.0f + 0.35f * facets(w * V(1, 1, 0.4f), 0.42f, 96));
+	const float jag = 0.12f * strata(w.x < 0 ? bl : br, w, 0.62f, 33, 1.4f) + 0.05f * strata(w.x < 0 ? bl : br, w, 0.21f, 34, 0.9f);
+	const v3 e = V(w.x + (w.x < 0 ? jag : -jag), w.y, w.z);                               // 两头的边也一层一层地出来进去，不是一刀切齐
 	// 左
-	float rim_l = 9, a = pile(bl, LAY, [&](int i) {
+	float a = pile(bl, LAY, [&](int i) {
 		float jz = 0.13f * gn(V(w.z * 1.0f, i * 3.7f, 1.0f), 201) + 0.05f * gn(V(w.z * 3.1f, i * 3.7f, w.y), 202), jx = 0.05f * gn(V(w.x * 0.8f, i * 2.9f, 4.0f), 203);
 		float f1 = 0.300f * (w.x + 1.90f) - 0.055f * (w.y - 4.5f) + 0.95f * (w.z - 0.32f), f2 = -0.260f * (w.x + 1.90f) - 0.045f * (w.y - 4.5f) + 0.965f * (w.z - 0.32f);
 		float front = smax(f1, f2, 0.05f) - LZ[i] - jx - rl + tl;
@@ -81,8 +83,6 @@ static float rocks(v3 p, float* in_hole = nullptr) {
 	});
 	a = smax(a, bl - 8.02f + top + 0.35f * step01(-1.6f, -2.6f, w.x), k);
 	a = smax(a, slant(w, 0.18f, 7.32f, 0.20f) + 0.10f * (top - 0.2f) + 0.05f * facets(p, 0.5f, 98), 0.03f);
-	(void)rim_l;
-	v3 e = V(w.x + 0.10f * strata(bl, w, 0.62f, 33, 1.4f), w.y, w.z);                      // 左头的边也一层一层地出来进去
 	a = std::fmin(a, mass(e, PIER, rl * 0.8f, 0.45f * top, k));
 	a = std::fmin(a, mass(e, PIER2, rl * 0.6f, 0.25f * top, k));
 	a = std::fmin(a, mass(w, FOOT, rl * 0.7f, 0.10f * top, k));
@@ -99,9 +99,9 @@ static float rocks(v3 p, float* in_hole = nullptr) {
 		return s;
 	});
 	b = smax(b, br - 7.25f + 0.7f * top, k);
-	b = std::fmin(b, mass(w, RG, 0.0f, 0.1f * top, k));
+	b = std::fmin(b, mass(e, RG, 0.0f, 0.1f * top, k));
 	b = std::fmin(b, fallen_d(p, SLAB));
-	float core = std::fmin(mass(w, CORE, 0.0f, 0.3f * top, k), mass(w, PLUG, 0.0f, 0.4f * top, k));
+	float core = std::fmin(mass(e, CORE, 0.0f, 0.3f * top, k), mass(w, PLUG, 0.0f, 0.4f * top, k));
 	// 洞：左边贴着船头的里侧，右边跟着一级一级的岩层，往里走往左拐，后头是死的
 	float in = std::fmax(-0.15f - w.z, 0.0f);
 	float xa = lip_l(w.y) - 0.35f - 0.10f * in, xb = 1.62f - 0.031f * w.y * w.y - 0.10f * in + 0.45f * step01(-0.95f, -0.25f, w.z);
@@ -150,7 +150,7 @@ static float fresh(v3 p) { return slid(p) ? 0.0f : step01(0.03f, -0.02f, scar_at
 // 雨冲出沟来的只有几处：船头顶上那一圈，左头和右头各一道；别处的层和平面留着
 static float gutter(v3 p) {
 	float b = lay_of(p), hang = gn(V(p.x * 1.7f, p.y * 0.25f, p.z * 1.7f), 89);
-	float cap = slid(p) ? 0.7f * step01(4.9f, 5.6f, b + 0.5f * hang) : step01(6.5f, 7.3f, b + 1.3f * hang);
+	float cap = slid(p) ? 0.45f * step01(5.2f, 5.9f, b + 0.7f * hang) * step01(0.05f, 0.35f, gn(V(p.x * 1.9f, 0.3f, p.z * 1.2f), 86)) : step01(6.5f, 7.3f, b + 1.3f * hang);
 	float run = bell(p.x + 2.95f + 0.10f * gn(V(p.y * 0.8f, 0, 0), 87), 0.24f) * step01(2.2f, 3.4f, p.y) + 0.8f * bell(p.x - 3.30f, 0.30f) * step01(1.0f, 1.8f, p.y);
 	return sat(std::fmax(cap, run)) * (1.0f - fresh(p));
 }
@@ -186,7 +186,7 @@ static const seam SEAM[] = {{2.05f, 0.030f, 0.028f, 171}, {6.45f, 0.026f, 0.024f
 static const float LOW = 0.35f;
 // 黑水痕从薄层那道坎底下挂下来，一宽三细，长短不一
 static const inkline INK[] = {{1, -2.42f, 0.15f, 5.30f, 2.9f, 1}, {1, -2.02f, 0.045f, 5.22f, 3.8f, 2}, {1, -2.78f, 0.035f, 5.36f, 4.3f, 3}, {1, 2.30f, 0.09f, 4.05f, 2.4f, 4}, {1, -1.45f, 0.030f, 5.14f, 4.4f, 5}};
-static float crown(v3 p) { return slid(p) ? 0.55f * step01(0.7f, 0.0f, 7.25f - bed(p)) : step01(1.9f, 0.1f, 8.05f - bed(p)); }
+static float crown(v3 p) { return slid(p) ? 0.35f * step01(0.5f, 0.0f, 7.25f - bed(p)) : step01(1.9f, 0.1f, 8.05f - bed(p)); }
 static float sore(v3 p) { return step01(0.10f, 0.35f, gn(p * 0.7f + V(2, 0, 5), 113)) * std::fmax(bell(bed(p) - 1.62f, 0.28f), bell(bed(p) - 4.92f, 0.16f)); }
 static float polish(v3 p) { return 0.0f; }
 static float flood(v3 p) { return 0.0f; }

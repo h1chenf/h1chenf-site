@@ -3,7 +3,8 @@ extends "res://main.gd"
 ## 人就站在那片亮前头；水面映着它。别处黑到底。只是看地底那些件用的，不是游戏里的房间。
 ## 用法跟 shot.sh 一样，前头加 SCENE=cave：SCENE=cave stage/shot.sh 清单 出图文件夹
 ## 清单里另外认得几样：
-##   air：{"beam": [光柱落在哪 x, z], "from": [光从哪儿来 x, y, z], "power": 多亮, "wide": 光柱多宽（度）, "haze": 潮气多浓, "low": 四下里多暗}
+##   air：{"beams": [{"from": [光从哪儿来 x, y, z], "to": [照到哪 x, y, z], "power": 多亮, "wide": 光柱多宽（度）, "shaft": 潮气里显多少}, …], "haze": 潮气多浓, "fog_z": [潮气从 z 几, 到 z 几], "low": 四下里多暗,
+##        "beam": [光柱落在哪 x, z] 只有一柱的简单写法；"spill" 开头的几样是光落地以后散开的那点亮}
 ##   rocks：[[x, y, z, 宽, 高, 厚], …] 垫在后头、头顶上的黑石头，只挡光、只当影子，不是资产
 ##   water：[[x0, x1, z0, z1, y], …] 平着的水面
 ##   件里写 "water": true 的，整件当水面画
@@ -43,20 +44,22 @@ func _lights() -> void:
 	sun.visible = false
 	var q: Dictionary = cave.get("air", {})
 	var at: Array = q.get("beam", [-1.5, -6.0])
-	var from: Array = q.get("from", [1.5, 12.0, -8.0])
-	beam = SpotLight3D.new()
-	beam.light_energy = float(q.get("power", 60.0))
-	beam.light_volumetric_fog_energy = float(q.get("shaft", 1.6))
-	beam.spot_range = 30.0
-	beam.spot_attenuation = 0.6
-	beam.spot_angle = float(q.get("wide", 14.0))
-	beam.spot_angle_attenuation = 0.55
-	beam.light_size = 0.12
-	beam.shadow_enabled = true
-	beam.shadow_bias = 0.04
-	beam.shadow_blur = 1.4
-	add_child(beam)
-	beam.look_at_from_position(Vector3(from[0], from[1], from[2]), Vector3(at[0], 0.0, at[1]), Vector3.FORWARD)
+	for b: Dictionary in q.get("beams", [{"from": q.get("from", [1.5, 12.0, -8.0]), "to": [at[0], 0.0, at[1]], "power": q.get("power", 60.0), "wide": q.get("wide", 14.0), "shaft": q.get("shaft", 1.6)}]):
+		beam = SpotLight3D.new()
+		beam.light_energy = float(b.get("power", 60.0))
+		beam.light_volumetric_fog_energy = float(b.get("shaft", 1.6))
+		beam.spot_range = 34.0
+		beam.spot_attenuation = 0.6
+		beam.spot_angle = float(b.get("wide", 14.0))
+		beam.spot_angle_attenuation = float(b.get("soft", 0.55))
+		beam.light_size = 0.12
+		beam.shadow_enabled = true
+		beam.shadow_bias = 0.04
+		beam.shadow_blur = 1.4
+		add_child(beam)
+		var f: Array = b["from"]
+		var t: Array = b["to"]
+		beam.look_at_from_position(Vector3(f[0], f[1], f[2]), Vector3(t[0], t[1], t[2]), Vector3.FORWARD)
 	# 光柱落地以后散开的那点亮：一盏很软的灯，照不出影子
 	var spill: OmniLight3D = OmniLight3D.new()
 	spill.light_energy = float(q.get("spill", 1.1))
@@ -88,8 +91,9 @@ void fog() {
 """
 	var v: FogVolume = FogVolume.new()
 	v.shape = RenderingServer.FOG_VOLUME_SHAPE_BOX
-	v.position = Vector3(0.0, 5.0, -9.0)
-	v.size = Vector3(60.0, 18.0, 17.0)
+	var span: Array = cave.get("air", {}).get("fog_z", [-17.5, -0.5])         # 潮气从多远到多近
+	v.position = Vector3(0.0, 5.0, (span[0] + span[1]) * 0.5)
+	v.size = Vector3(60.0, 18.0, span[1] - span[0])
 	var fm: ShaderMaterial = ShaderMaterial.new()
 	fm.shader = sh
 	fm.set_shader_parameter("density", haze)
@@ -101,8 +105,9 @@ var air_box: FogVolume
 
 
 func _land(q: Dictionary) -> void:
-	if not q.is_empty() and q.get("tex", "") != "" and (q.get("path", false) or q.get("back", false) or q.get("bank", false)):
-		super._land(q)
+	var mine: Dictionary = {"path": false, "back": false, "bank": false, "water": false}       # 地底自己带地，要哪一样在清单的 land 里写上
+	mine.merge(q, true)
+	super._land(mine)
 	for r: Array in cave.get("rocks", []):
 		_lump(r)
 	for r: Array in cave.get("water", []):
@@ -164,6 +169,10 @@ func _lump(r: Array) -> void:
 	n.noise_type = FastNoiseLite.TYPE_CELLULAR
 	n.cellular_return_type = FastNoiseLite.RETURN_DISTANCE2_SUB
 	n.frequency = 0.45
+	var soft: FastNoiseLite = FastNoiseLite.new()
+	soft.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	soft.frequency = 0.05
+	soft.seed = int(r[6]) if r.size() > 6 else int(absf(r[0] * 31.0 + r[1] * 7.0))
 	var bm: BoxMesh = BoxMesh.new()
 	bm.size = Vector3(r[3], r[4], r[5])
 	bm.subdivide_width = clampi(int(r[3] * 5), 1, 120)
@@ -176,7 +185,11 @@ func _lump(r: Array) -> void:
 	for i: int in md.get_vertex_count():
 		var p: Vector3 = md.get_vertex(i) + Vector3(r[0], r[1], r[2])
 		var k: float = n.get_noise_3dv(p) * 0.9 + n.get_noise_3dv(p * 2.7) * 0.35
-		md.set_vertex(i, md.get_vertex(i) + (md.get_vertex(i) * Vector3(0.3, 1, 1)).normalized() * k * 0.55)
+		var v: Vector3 = md.get_vertex(i)
+		var end: float = smoothstep(0.35, 0.5, absf(v.x) / float(r[3])) * signf(v.x)              # 两头：一层出来一层进去，不是一刀切的方头
+		var step_: float = soft.get_noise_2d(floorf(p.y * 1.7 + soft.get_noise_2d(p.x, p.z) * 1.5) * 13.7, p.z * 2.0) * 1.6 + soft.get_noise_2d(p.y * 9.0, p.z * 5.0) * 0.7
+		var lip: float = soft.get_noise_2d(p.x * 6.0, p.z * 4.0 + 50.0) * 0.8 + soft.get_noise_2d(floorf(p.x * 1.1) * 9.0, 7.0) * 0.55                # 上下的边：高高低低
+		md.set_vertex(i, v + (v * Vector3(0.3, 1, 1)).normalized() * k * 0.55 + Vector3(end * step_, lip * signf(v.y) * smoothstep(0.3, 0.5, absf(v.y) / float(r[4])), 0.0))
 	am.clear_surfaces()
 	md.commit_to_surface(am)
 	var st: SurfaceTool = SurfaceTool.new()

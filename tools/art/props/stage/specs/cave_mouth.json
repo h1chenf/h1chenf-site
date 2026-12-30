@@ -1,10 +1,45 @@
 {
-  "land": {"tex": "@STOCK@/tex"},
-  "items": [
-    {"glb": "@MODELS@/zc_mouth_split.glb", "tex": "@TEX@", "at": [0, 0, -1.6], "damp": 1, "wet": 0.45}
-  ],
-  "shots": [
-    {"name": "mouth_play", "view": 14, "at": [0, 0, 0], "hero": [-2.6, 0.2], "foot": 0.24},
-    {"name": "mouth_near", "view": 3.2, "at": [-0.6, 0.4, -1.6], "foot": 0.16, "dof": false}
-  ]
+ "land": {
+  "tex": "@STOCK@/tex"
+ },
+ "items": [
+  {
+   "glb": "@MODELS@/zc_mouth_split.glb",
+   "tex": "@TEX@",
+   "at": [
+    0,
+    0,
+    -1.6
+   ],
+   "damp": 1,
+   "wet": 0.45
+  }
+ ],
+ "shots": [
+  {
+   "name": "mouth_play",
+   "view": 14,
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "hero": [
+    -2.6,
+    0.2
+   ],
+   "foot": 0.24
+  },
+  {
+   "name": "mouth_near",
+   "view": 3.2,
+   "at": [
+    -0.6,
+    0.4,
+    -1.6
+   ],
+   "foot": 0.16,
+   "dof": false
+  }
+ ]
 }

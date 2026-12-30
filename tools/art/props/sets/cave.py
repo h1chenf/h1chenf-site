@@ -1,8 +1,21 @@
-"""洞口和地底的石头这条串的清单。写法见 sets/nature.py。
-大件（八米的洞口）网格照 3 厘米一格建，贴图 2048，一像素大约 1 厘米；两三米的细一倍。"""
+"""洞口和地底的石头这条串的清单，用 cave_make.py 做。写法见 sets/nature.py，多出来的 near、crowd、reach 见 cave_make.py 开头。
+near(正中, 朝向) 答每个三角分几成像素：凑近看的那一截 1，人头顶往上的一半不到，后背和洞里只要一点。"""
+import numpy as np
+
+
+def front(low, back=-9.0, high=0.42, hide=0.16, soft=0.62):
+    """朝镜头的：low 米以下 1，往上 high；朝上朝侧的台面 soft；朝后、朝下、比 back 还靠后的 hide"""
+    def look(c, n):
+        face = n[:, 2] + 0.25 * n[:, 1]
+        k = np.where(c[:, 1] < low, 1.0, high)
+        k = np.where((face < 0.30) & (c[:, 1] < low), soft, k)
+        return np.where((n[:, 2] < -0.25) | ((n[:, 1] < -0.8) & (c[:, 1] < 0.6)) | (c[:, 2] < back) | (c[:, 1] < -0.12), hide, k)
+    return look
+
+
 SETS = {
-    'zc_mouth_split': dict(size=2048, rays=16, pieces=[dict(src='mouth_split', faces=16000, dense=1.0, step=0.032, far=1.2, rain=(160000, 0.020, 500, 0.998))]),
-    'zc_cavewall_scoop': dict(size=2048, rays=16, pieces=[dict(src='cavewall_scoop', faces=9000, dense=1.0, step=0.020, far=0.9, rain=(120000, 0.014, 500, 0.998))]),
+    'zc_mouth_split': dict(size=2048, rays=16, pieces=[dict(src='mouth_split', faces=20000, dense=1.0, step=0.032, far=1.2, near=front(3.3, -1.25), crowd=(3.0, 4.2, 1.9, -1.3, 0.35), rain=(160000, 0.020, 500, 0.998))]),
+    'zc_cavewall_scoop': dict(size=2048, rays=16, pieces=[dict(src='cavewall_scoop', faces=11000, dense=1.0, step=0.020, far=0.9, near=front(3.3, -9.0, 0.6), crowd=(3.2, 4.0, 1.4, -0.9, 0.4), rain=(120000, 0.014, 500, 0.998))]),
     'zc_drip_seam': dict(size=2048, rays=16, pieces=[dict(src='drip_seam', faces=11000, dense=1.0, step=0.011, far=0.5, close=True, rain=(40000, 0.012, 300, 0.998))]),
     'zc_rim_dam': dict(size=2048, rays=16, pieces=[dict(src='rim_dam', faces=10000, dense=[1.0, 1.0, 0.8], step=0.011, far=0.4, rain=(40000, 0.012, 300, 0.998))]),
 }
