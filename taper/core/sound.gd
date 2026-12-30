@@ -16,6 +16,8 @@ const SNIPS: Dictionary[String, int] = {"first": 4, "wake": 4, "burst": 4}
 const RAIN_BUS: StringName = &"雨"
 const CLEAR: float = 20500.0         ## 低通开到这儿就等于没有
 const HUSH: Vector2 = Vector2(400.0, -11.0)      ## 碎了、黑下去：雨闷到多少赫兹以下、再小几分贝。别收到没有，雨声骤停留给假开场和真结局
+const PAPER: Vector3 = Vector3(2400.0, -5.0, 0.4)          ## 停住那页、地图开着，外头退到一层纸后头：闷到多少赫兹以下、再小几分贝、灯火剩几成
+const SHEET: int = 18                ## 退过去、回来，各用几格
 const CROSS: int = 30                ## 换一种雨，两段叠几格
 const DRIFT: Dictionary[String, int] = {"wind": 90, "stream": 90, "flame": 20}           ## 四周的声音从没有到最大，用几格
 const BURST_LATE: int = 3            ## 架崩：打铁声以后几格线才绷断
@@ -25,6 +27,7 @@ var on: bool = true
 var heard: Array[String] = []        ## 刚放过哪些，自检看这个。关着声音也记
 var air: String = ""                 ## 现在是哪种地方
 var hush: bool = false
+var sheet: bool = false              ## 正隔着一层纸
 var rain_db: float = 0.0             ## 他在设置里把雨调小了几分贝
 var table: Dictionary = {}
 var _snd: Dictionary[String, Array] = {}
@@ -44,6 +47,7 @@ var _bed_amount: Dictionary[String, float] = {}  # 风、水、灯火，放着�
 var _near: float = 0.0               # 离得最近的那团灯火，该有几成
 var _steel: AudioStreamPlayer = AudioStreamPlayer.new()        # 拔刀收刀的
 var _paper: AudioStreamPlayer = AudioStreamPlayer.new()        # 菜单的
+var _chart: AudioStreamPlayer = AudioStreamPlayer.new()        # 地图的
 var _cross: float = 1.0 / CROSS
 var _bus: int = -1
 var _pass: AudioEffectLowPassFilter = AudioEffectLowPassFilter.new()
@@ -81,6 +85,7 @@ func _ready() -> void:
 		(_players if i < 12 else _crew).append(p)
 	add_child(_steel)
 	add_child(_paper)
+	add_child(_chart)
 	var top: AudioEffectHardLimiter = AudioEffectHardLimiter.new()
 	top.ceiling_db = table["master"]["limiter_ceiling_db"]
 	top.pre_gain_db = table["master"]["db"]                  # 总线自己的音量排在限幅后头，在那儿减的话，单独一下重的也会先碰顶
@@ -137,7 +142,7 @@ func step() -> void:
 	for k: String in _bed:
 		var to: float = db_to_linear(beds[k]) if beds.has(k) else 0.0
 		if k == "flame":
-			to = 0.0 if hush else _near * db_to_linear(beds.get(k, 0.0))          # 屋里静，同样一团火听着响得多，得收一截
+			to = 0.0 if hush else _near * db_to_linear(beds.get(k, 0.0)) * (PAPER.z if sheet else 1.0)          # 屋里静，同样一团火听着响得多，得收一截
 		_bed_amount[k] = move_toward(_bed_amount[k], to, 1.0 / DRIFT[k])
 		_keep(_bed[k], table["beds"][k]["db"], _bed_amount[k])
 
@@ -188,10 +193,21 @@ func veil(down: bool, frames: int) -> void:
 	_aim(frames)
 
 
+## 停住那页、地图开着：外头的声音退到一层纸后头，合上再回来。标题和设置不用：标题就是要听雨，设置里他正拖着雨声，得听见真有多大。
+func behind(on: bool) -> void:
+	if on == sheet:
+		return
+	sheet = on
+	_aim(SHEET)
+
+
 func _aim(frames: int) -> void:
 	var at: Dictionary = _place()
 	var hz: float = at.get("lowpass_hz", CLEAR)
 	var db: float = at.get("rain_db", 0.0)
+	if sheet:
+		hz = minf(hz, PAPER.x)
+		db += PAPER.y
 	if hush:
 		hz = minf(hz, HUSH.x)
 		db = minf(db, HUSH.y)
@@ -250,6 +266,12 @@ func draw_lead() -> int:
 ## 菜单：open 打开、move 换一个、press 定了、back 退回去。后一声顶掉前一声，按一下带出好几样来，听见的只有最后那样。
 func menu(k: String) -> void:
 	_act("menu_" + k, _paper)
+
+
+## 地图那张白蜡纸，比菜单大一张：open 摊开、wide 整张铺开、turn 凑近一处、back 合上。后一声顶掉前一声，摊到一半反悔也收得住。
+## 不跟菜单合用一个：刚铺开就换地区，轻轻那一下（menu 的 move）不该把还没落定的纸声掐断。
+func chart(k: String) -> void:
+	_act("map_" + k, _chart)
 
 
 func _act(k: String, p: AudioStreamPlayer = null) -> void:

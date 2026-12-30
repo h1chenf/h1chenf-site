@@ -1,7 +1,7 @@
 extends RefCounted
 ## 声音：脚一沾地响一声，踩什么地、穿哪一段壳响哪一套；雨照地方换，屋里小，翻窗落地一下打开；
 ## 碎了雨闷下去，黑屏正中剪线，亮起来雨回来；架崩多一声线绷断。两只怪照时间表响，没使完的招被架住就收掉。自检里不真放，看记下来的名字和雨的大小。
-## 刀离开背、落回背的那一格响；跳、闪照壳放；崖边有风，廊桥底下有水，灯火走到跟前才有；菜单里他自己动了才响。
+## 刀离开背、落回背的那一格响；跳、闪照壳放；崖边有风，廊桥底下有水，灯火走到跟前才有；菜单里他自己动了才响，停住那页开着，外头退到一层纸后头。地图的在 t_map.gd。
 
 const Rival: GDScript = preload("res://test/t_sheath.gd").Rival
 
@@ -34,6 +34,7 @@ func run(test: Node) -> void:
 	await _crane()
 	await _waver()
 	await _menus()
+	await _behind()
 	m.save.wipe()
 	m.deaths = 0
 	m.enter_room("grey")
@@ -207,10 +208,16 @@ func _window() -> void:
 	t.ok(s._amount["indoor"] == 1.0 and s._veil.y == s.table["places"]["indoor"]["rain_db"], "屋里是屋里的雨，小一截", [s._amount, s._veil])
 	await t.put(4.2)
 	t.hold("right")
-	await t.tap("jump")
 	s.heard.clear()
-	var out: int = await _until(func() -> bool: return m.room_id == "village", 200)
-	t.ok(s.heard.count("act/window") == 1, "翻窗响一声", s.heard)
+	await t.tap("jump")
+	var when: Dictionary = {}                 # 哪一声，响在翻到第几格
+	var out: int = await _until(func() -> bool:
+		for k: String in s.heard:
+			when[k] = h.vault_t
+		s.heard.clear()
+		return m.room_id == "village", 200)
+	var sill: Dictionary = h._vault_clip()["sill"]
+	t.ok(when == {"act/window": int(sill["touch"]), "wood/0/walk_l": int(sill["catch"])} or when == {"act/window": int(sill["touch"]), "wood/0/walk_r": int(sill["catch"])}, "翻窗：手撑上去响一声，脚踩上窗台再响一声木头", when)
 	t.ok(out >= 0 and m._dropping and s._amount["indoor"] == 1.0, "翻出窗，脚没沾地，还是屋里的雨", [out, s._amount])
 	s.heard.clear()
 	await _until(func() -> bool: return not m._dropping, 120)
@@ -444,6 +451,38 @@ func _menus() -> void:
 	m._menu()
 	t.ok(m.title.visible and paper.call().is_empty(), "标题上再按 Esc 什么也没有，也不响")
 	m.title.close()
+
+
+## 停住那页开着，雨和灯火退到一层纸后头，不停；合上就回来。设置里他拖着雨声，得听见真有多大；标题也照旧听雨。
+func _behind() -> void:
+	m.enter_room("shop")
+	h.reset(Vector2(m.room.flames[0], 0.0))
+	await t.ticks(60)
+	var out: Vector2 = s._veil
+	var flame: float = s._bed_amount["flame"]
+	var back: Callable = func() -> bool: return s._veil.is_equal_approx(out) and is_equal_approx(s._bed_amount["flame"], flame)
+	var far: Callable = func() -> bool: return is_equal_approx(s._pass.cutoff_hz, s.PAPER.x) and is_equal_approx(s._veil.y, out.y + s.PAPER.y) and s._bed_amount["flame"] < flame * 0.5 and s._amount["indoor"] == 1.0
+	m._menu()
+	await t.ticks(s.SHEET + 1)
+	t.ok(flame > 0.0 and far.call(), "停住那页开着，雨和灯火退到纸后头，没停", [s._veil, s._bed_amount["flame"]])
+	m.options.open_from(m.pause)
+	await t.ticks(s.SHEET + 1)
+	t.ok(back.call(), "设置里雨有多大就多大", [s._veil, s._bed_amount["flame"]])
+	m._menu()
+	await t.ticks(s.SHEET + 1)
+	t.ok(m.pause.visible and far.call(), "退回停住那页，又隔着纸", [s._veil, s._bed_amount["flame"]])
+	m._menu()
+	await t.ticks(s.SHEET + 1)
+	t.ok(not m.halted() and back.call(), "合上，全回来", [s._veil, s._bed_amount["flame"]])
+	m.to_title()
+	await t.ticks(s.SHEET + 1)
+	t.ok(m.title.visible and not s.sheet and s._pass.cutoff_hz > 20000.0, "标题上照旧听雨", s._veil)
+	m.title.close()
+	s.on = true
+	s.chart("wide")
+	s.menu("move")
+	t.ok(s._chart.playing and s._paper.playing, "地图刚铺开就换地区，没落定的纸声不掐断")
+	_silence()
 
 
 ## 真放过的，走之前都停住，不然退出的时候引擎说还有东西占着。

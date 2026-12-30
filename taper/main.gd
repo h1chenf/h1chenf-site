@@ -386,6 +386,7 @@ func _listen_around() -> void:
 	elif hero.is_on_floor() and _door != DOOR[0]:            # 刚换过来那一格，他还记着自己踩在窗台上，不算
 		_step_out()
 	sound.warm(_to_flame())
+	sound.behind(pause.visible or map.to > 0)
 	sound.step()
 
 

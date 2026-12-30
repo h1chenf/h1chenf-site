@@ -403,6 +403,7 @@ func _vault(dir: int, from: int, n: int) -> void:
 	collision_mask = 0                      # 人要从窗台上头过去，碰撞框不管
 	if from > int(_vault_clip()["sill"]["touch"]):
 		sound.act("window")
+		trod.emit(false, false)             # 半空里扒住的，手和脚一起到
 	_take("vault", 8)
 
 
@@ -424,6 +425,8 @@ func _over_sill(dir: int) -> void:
 	vault_t = mini(vault_t + 1, int(c["n"]) - 1)
 	if vault_t == int(c["sill"]["touch"]) and not _out:
 		sound.act("window")                 # 手撑上窗台那一格响
+	elif vault_t == int(c["sill"]["catch"]) and not _out:
+		trod.emit(false, false)             # 右脚踩上去，窗台也是木头
 	if collision_mask == 0:
 		var to: Vector2 = _vault_at(vault_t) + _off * (1.0 - smoothstep(_off_t.x, _off_t.y, vault_t))
 		velocity = Vector3(to.x - position.x, to.y - position.y, 0.0) * TICK
