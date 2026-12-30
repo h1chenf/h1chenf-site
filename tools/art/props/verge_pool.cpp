@@ -41,7 +41,7 @@ static float LAND(float x, float z, float y) {
 	y = smax(y, mound(0.70f, 7.05f, 1.10f, 0.75f, 0.200f, 2), 0.04f);
 	return y;
 }
-static float WATER(float x, float z) { return inside(x, z) < 1.35f && z < 10.25f ? FLAT : -9.0f; }
+static float WATER(float x, float z) { return inside(x, z) < 1.35f && z < 10.25f ? FLAT + 0.0262f : -9.0f; }                    // 雨水自己灌到这么高，跟它写成一样，不然石头底下和敞着的地方是两个水面
 static const float STONE_LIT = 0.64f;
 static float BRIGHT(float x, float z) { return step01(1.06f, 0.96f, inside(x, z)); }
 static float SPARED(float x, float z) { return mix(1.0f, 0.3f, tufts(x, z)) * step01(0.95f, 1.10f, inside(x, z)) * (z > 8.0f && x > 4.4f ? 0.30f : 1.0f); }

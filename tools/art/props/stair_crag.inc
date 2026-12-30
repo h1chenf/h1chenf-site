@@ -1,6 +1,6 @@
 // 往后山上去的长石阶，第二道（上廊桥的那道）：从一道石梁当中劈出来的路。
 // 石层往右下斜（跟下崖那段石阶是同一种石头、同一个斜法），稍稍仰着朝镜头：左边一层一层揭开，层面冲着光，亮成几大片斜的；右边是断茬，一层压一层，背着光，全黑。
-// 半道上一大块从左边层面上溜下来，卡在右边的石坎上，横在头顶，人从底下过。
+// 半道上一大块从左边层面上溜下来，半路自己折断了：左半截悬在头顶上，右半截斜插在右边台阶外头，当中敞着天。
 // 谁做的：开路的人顺着石层的缝劈的，台阶就着石底凿，凿到哪儿算哪儿，前沿跟着石纹往右下歪，一截高一截低。怎么坏的：石层自己往下溜，溜一层塌一层。
 #define ROUGH_PITS 0.24f
 #include "core.hpp"
@@ -34,7 +34,7 @@ struct frame { v3 X, Y, Z; };
 static frame tilted(float yaw, float pitch, float roll) { return {out_of(V(1, 0, 0), yaw, pitch, roll), out_of(V(0, 1, 0), yaw, pitch, roll), out_of(V(0, 0, 1), yaw, pitch, roll)}; }
 static const frame BED = tilted(0.0f, TIP, -DIP);
 static inline float bed_at(v3 p) { return dot(p, BED.Y); }
-struct plate { v3 at, half; frame f; int seed; float peel, wedge = 0; };           // peel：顶上那一薄层揭掉几成；wedge：左头比右头厚几成
+struct plate { v3 at, half; frame f; int seed; float peel, wedge = 0, rip = 0; };      // peel：顶上那一薄层揭掉几成；wedge：左头比右头厚几成；rip：断口斜多少米，正的断在右头（底下的唇探出去），负的断在左头
 static std::vector<plate> lay_plates() {
 	std::vector<plate> q; int s = 3200;
 	// 右沿（往下斜的那头）搁在路边：x、u 是右沿顶上那条棱的正中，h 比路面高多少，a 顺着斜往左上多长，b 多厚，c 往里多长
@@ -63,8 +63,10 @@ static std::vector<plate> lay_plates() {
 	scarp(2.05f, 12.75f, 1.34f, 0.95f, 0.40f, 0.86f, 0.10f, 0.6f);
 	scarp(1.40f, 14.35f, 0.66f, 1.45f, 0.52f, 1.40f, 0.04f, 0.4f);
 	scarp(1.26f, 17.20f, 0.94f, 1.30f, 0.60f, 1.05f, -0.05f, 0.5f);
-	// 横在头顶上的那一大块：左头厚、右头薄，顺着层面的斜法往右下冲，叫右边的石坎顶住了
-	{ frame f = tilted(0.21f, 0.12f, -0.445f); q.push_back({V(-0.42f, line(11.35f) + 3.05f, -11.35f), V(2.24f, 0.56f, 0.86f), f, 3240, 0.4f, 0.34f}); }
+	// 从左边崖顶上溜下来的那一大块，半路上自己折断了：左半截还压在崖顶上，断头悬在台阶左半边的头上；
+	// 右半截掉下去，斜着插在右边台阶外头。当中敞着，露着天，人走到顶上正好衬在那块亮里（别搭到右边去，两边立着、上头横一块，头一眼就是个门框）
+	{ const frame f = tilted(0.21f, 0.12f, -0.49f); const v3 C = V(-0.42f, line(11.35f) + 3.05f, -11.35f); q.push_back({C - f.X * 1.10f, V(1.14f, 0.61f, 0.86f), f, 3240, 0.4f, 0.15f, 0.80f}); }
+	{ const frame f = tilted(-0.16f, 0.20f, -0.90f); q.push_back({V(2.46f, line(10.55f) + 1.10f, -10.55f), V(1.12f, 0.43f, 0.80f), f, 3241, 0.4f, 0.30f, -0.50f}); }
 	return q;
 }
 static const std::vector<plate> PLATES = lay_plates();
@@ -72,7 +74,8 @@ static float rocks(v3 p) {
 	float d = 0.60f;
 	const v3 w = p + V(gn(p * 0.9f, 3101), gn(p * 0.9f, 3102), gn(p * 0.9f, 3103)) * 0.085f + V(gn(p * 2.7f, 3104), gn(p * 2.7f, 3105), gn(p * 2.7f, 3106)) * 0.022f;
 	for (const plate& b : PLATES) {
-		const v3 o = w - b.at, e = V(dot(o, b.f.X), dot(o, b.f.Y), dot(o, b.f.Z)), a = V(std::fabs(e.x) - b.half.x, std::fabs(e.y) - b.half.y * (1.0f - b.wedge * (e.y < 0 ? e.x / b.half.x : 0.25f * e.x / b.half.x)), std::fabs(e.z) - b.half.z);
+		const v3 o = w - b.at, e = V(dot(o, b.f.X), dot(o, b.f.Y), dot(o, b.f.Z)); const float torn = b.rip != 0.0f && e.x * b.rip > 0.0f ? 1.0f : 0.0f;
+		const v3 a = V(std::fabs(e.x) - b.half.x + (torn > 0.0f ? std::fabs(b.rip) * sat(0.5f + 0.5f * e.y / b.half.y * (b.rip > 0.0f ? 1.0f : -1.0f)) + 0.20f * facets(p, 0.46f, 3125) + 0.10f * gn(p * 1.9f, 3126) : 0.0f), std::fabs(e.y) - b.half.y * (1.0f - b.wedge * (e.y < 0 ? e.x / b.half.x : 0.25f * e.x / b.half.x)), std::fabs(e.z) - b.half.z);
 		const float rude = std::fmax(a.x, std::fmax(a.y, a.z));
 		if (rude > 0.42f) { d = std::fmin(d, rude - 0.20f); continue; }
 		if (rude < -0.45f) return rude + 0.25f;

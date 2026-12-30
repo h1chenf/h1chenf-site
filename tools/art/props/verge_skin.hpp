@@ -43,6 +43,7 @@ static const float LOW = 0.045f;
 static const inkline INK[] = {{0, 0, 0, 0, 0, 0}};
 #define SOIL_STONES 0.0f
 #define POND_MOST 0.30f
+#define POND_SHORE 0.0001f
 #define POND_SPILL 1000000
 #define POND_OWN(x, z) WATER(x, z)
 #include "water.hpp"

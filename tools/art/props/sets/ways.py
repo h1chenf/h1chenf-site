@@ -14,6 +14,10 @@ def stair(src, faces, z0, z1, y0, y1, **k):                       # 往后山上
     return dict(dict(src=src, faces=faces, dense=[1.0, 1.0, 0.55], step=0.0125, see=(1.0, 1.4, 0.6), far=0.50, window={0: (-2.70, 2.22), 1: (y0, y1), 2: (z0, z1)}, front=True, wet=True, least=0.0015, core=600), **k)
 
 
+def dirt(src, faces=12000, front=1.66, low=-0.66, **k):            # 泥路，荒径上用的：四米一截，两头收在 zc_dirt_rut 那个断面上（dirt.hpp）
+    return way(src, faces, **dict(dict(window={0: (-0.012, 4.012), 1: (low, 0.13), 2: (-1.10, front)}), **k))
+
+
 def pave(src, faces=10000, front=1.62, low=-0.66, **k):            # 平路，安静的那种：四米一截，样子变在朝镜头那面的路基上（pave.hpp）
     return way(src, faces, **dict(dict(window={0: (-0.012, 4.012), 1: (low, 0.12), 2: (-1.10, front)}), **k))
 
@@ -62,4 +66,10 @@ SETS = {
     'zc_pave_boulder': dict(size=2048, rays=6, pieces=[pave('pave_boulder', 11000, front=1.96, low=-0.76)]),
     'zc_pave_mill': dict(size=2048, rays=6, pieces=[pave('pave_mill', 11000, front=1.78, low=-0.70)]),
     'zc_pave_silt': dict(size=2048, rays=6, pieces=[pave('pave_silt', 10000, front=1.98, low=-0.72)]),
+    'zc_dirt_log': dict(size=2048, rays=6, pieces=[dirt('dirt_log', 13000, front=1.66)]),
+    'zc_dirt_flood': dict(size=2048, rays=6, pieces=[dirt('dirt_flood', 12000, front=1.80)]),
+    'zc_dirt_cobble': dict(size=2048, rays=6, pieces=[dirt('dirt_cobble', 14000, front=1.80)]),
+    'zc_dirt_wattle': dict(size=2048, rays=6, pieces=[dirt('dirt_wattle', 14000, front=1.88, low=-0.69, step=0.008)]),
+    'zc_dirt_slump': dict(size=2048, rays=6, pieces=[dirt('dirt_slump', 12000, front=2.00, low=-0.73)]),
+    'zc_dirt_turf': dict(size=2048, rays=6, pieces=[dirt('dirt_turf', 11000, front=1.58)]),
 }

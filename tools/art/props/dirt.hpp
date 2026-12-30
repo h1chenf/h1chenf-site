@@ -17,6 +17,9 @@
 #ifndef MUD_BLACK
 #define MUD_BLACK(p) 0.0f
 #endif
+#ifndef MUD_MORE
+#define MUD_MORE(x, z, y) (y)                                          // 路面再改一手：y 是算好的高低，答改过的（围一道矮泥埂把水兜住……）
+#endif
 static inline float loose(float x) { return step01(0.0f, 0.80f, x) * step01(LEN, LEN - 0.80f, x); }                   // 离接缝远了才许晃
 static inline float rut_z(float x, int k) { return (k ? 0.500f : -0.430f) + loose(x) * (0.075f * gn(V(x * 0.85f, k * 3.1f, VAR * 1.7f), 701) + 0.018f * gn(V(x * 3.1f, k * 3.1f, VAR * 1.7f), 702)); }
 static float rut(float x, float z, float* edge) {                                      // 往下压了多深；edge = 辙沿上挤起来的那一圈
@@ -78,6 +81,7 @@ static float mud_top(v3 p) {
 	y += (0.016f * gnl(V(p.x, 0, p.z * 0.7f), 1.1f, 706) + 0.007f * gnl(V(p.x, 0, p.z), 4.6f, 707)) * (1.0f - 0.75f * in);
 	y = mix(y, -0.032f, 0.92f * in) - r * (1.0f - 0.55f * in) + e * (1.0f - 0.8f * step01(1.15f, 0.9f, q));
 	y += 0.010f * bell(q - 1.12f, 0.16f) - 0.034f * step01(1.02f, 0.55f, q);
+	y = MUD_MORE(p.x, p.z, y);
 	y += loose(p.x) * (0.006f * rim - 0.024f * f);
 	y -= 0.045f * sqr(step01(0.78f, 1.02f, p.z));                                      // 路沿上塌下去一点
 	if (p.z + MUD_EDGE(p.x) > 0.44f) {                                                 // 沿口那几块皮：浅的是一块块的台阶；深的是水从车辙里漫出来冲的口子，慢慢往下斜，朝天敞着，照得亮

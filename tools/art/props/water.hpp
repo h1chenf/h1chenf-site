@@ -18,6 +18,10 @@ static std::once_flag WET_ONCE;
 #define POND_MOST 0.045f                // 深过这个数的存不住：水从石头缝里漏走，只剩底下这么一汪
 #endif
 
+#ifndef POND_SHORE
+#define POND_SHORE (POND_LEAST * 0.5f)  // 水面铺到多深的地方为止。留着这一点，水边就断出一毫米半的直坎，平平的泥滩上贴近了看是一圈圈小白边；路前头的地写成差不多 0，铺到真挨着泥的地方
+#endif
+
 static void flood() {
 	const float h = 0.008f;
 	const int nx = (int)((BOX.hi.x - BOX.lo.x) / h) + 1, nz = (int)((BOX.hi.z - BOX.lo.z) / h) + 1;
@@ -58,7 +62,7 @@ static void flood() {
 			for (int g = 0; g < 4; g++) {
 				if ((g == 0 && !x) || (g == 1 && x == nx - 1) || (g == 2 && !z) || (g == 3 && z == nz - 1)) continue;
 				int e = c + go[g];
-				if (!tag[e] && w[e] - top[e] >= POND_LEAST * 0.5f && std::fabs(w[e] - w[c]) < 0.0005f) { tag[e] = n; some.push_back(e); }
+				if (!tag[e] && w[e] - top[e] >= POND_SHORE && std::fabs(w[e] - w[c]) < 0.0005f) { tag[e] = n; some.push_back(e); }
 			}
 		}
 		if (deep < POND_LEAST || some.size() * h * h < 0.0030f) continue;
@@ -76,24 +80,24 @@ static void flood() {
 		if (spill > POND_SPILL) { for (int c : some) WET.lev[c] = -9.0f; dry += left * h * h; continue; }
 		all += left * h * h; WET.most = std::fmax(WET.most, deep - leak);
 	}
+#ifdef POND_OWN                                                      // 自己定的水面（沟里、塘里的）：POND_OWN(x, z) 答这儿水有多高，没有就答 -9
+	#pragma omp parallel for schedule(dynamic, 4)
+	for (int k = 0; k < nz; k++) for (int i = 0; i < nx; i++) {
+		const float x = BOX.lo.x + i * h, z = BOX.lo.z + k * h, w = POND_OWN(x, z); float& l = WET.lev[(size_t)k * nx + i];
+		if (w > -8.0f && l < w + 0.012f) l = w;                                  // 泥滩上自己积的小水洼跟大水面只差几毫米的，都算大水面的：两片水差一两毫米，当中就是一道直坎，烘出来是一圈小白边
+	}
+#endif
 	// 水面往石头底下伸几格：岸上细小的坑洼也接得上水。翻过一道坎就停
 	for (int r = 0; r < 5; r++) {
 		std::vector<float> b = WET.lev;
 		for (int k = 1; k + 1 < nz; k++) for (int i = 1; i + 1 < nx; i++) {
 			int c = k * nx + i;
-			if (WET.lev[c] > -8.0f) continue;
+			if (WET.lev[c] > -8.0f && WET.lev[c] > top[c] + 0.0001f) continue;                 // 真有水的不动；旱着的格子，挨着谁就跟谁（高处的小水洼四周也要伸进泥里去）
 			float v = std::fmax(std::fmax(WET.lev[c - 1], WET.lev[c + 1]), std::fmax(WET.lev[c - nx], WET.lev[c + nx]));
-			if (v > -8.0f && top[c] >= v - 0.0004f) b[c] = v;
+			if (v > -8.0f && v > WET.lev[c] && top[c] >= v - 0.0004f) b[c] = v;
 		}
 		WET.lev.swap(b);
 	}
-#ifdef POND_OWN                                                      // 自己定的水面（沟里、塘里的）：POND_OWN(x, z) 答这儿水有多高，没有就答 -9
-	#pragma omp parallel for schedule(dynamic, 4)
-	for (int k = 0; k < nz; k++) for (int i = 0; i < nx; i++) {
-		const float x = BOX.lo.x + i * h, z = BOX.lo.z + k * h, w = POND_OWN(x, z); float& l = WET.lev[(size_t)k * nx + i];
-		if (w > -8.0f && w > l && body(V(x, w, z)) > 0.0f) l = w;
-	}
-#endif
 	WET.x0 = BOX.lo.x; WET.z0 = BOX.lo.z; WET.h = h; WET.nz = nz; WET.nx = nx;
 	std::fprintf(stderr, "    水洼合起来 %.2f 平米，最深 %.1f 厘米；底下是空的、存不住的 %.2f 平米\n", all, WET.most * 100, dry);
 }

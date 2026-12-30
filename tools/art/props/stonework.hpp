@@ -94,8 +94,17 @@ static float dry_skin(v3 p) {
 	SOIL_SKIN(p, d);
 	return d;
 }
+// 平平的泥滩，大形跟水面只差几毫米，细处的疙瘩东冒一个西冒一个，贴图上就是一圈圈小白点。这种地方水边照大形走，疙瘩收掉；陡一点的岸还是毛的
+static float land_skin(v3 p) {
+	const float d = dry_skin(p), w = d < 0.05f ? pond(p) : 9.0f;
+	if (std::fabs(w) > 0.012f) return d;
+	const float g = body(p), b = std::fabs(g - w);
+	if (b > 0.014f) return d;
+	const v3 u = G.up(p, 0.020f);
+	return mix(d, mix(g, d, 0.08f), step01(0.014f, 0.006f, b) * step01(0.34f, 0.16f, std::sqrt(std::fmax(1.0f - u.y * u.y, 0.0f))));
+}
 static float skin(v3 p) {
-	float d = dry_skin(p);
+	float d = land_skin(p);
 	return d < 0.05f ? std::fmin(d, pond(p)) : d;
 }
 static float filled(v3 p) { float d = body(p); return d < 0.05f ? std::fmin(d, pond(p)) : d; }          // 网格照这个建：水把洼填平了
@@ -146,23 +155,15 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 	if (h < 0.05f) {                                                                 // 水边一圈湿的，发黑；水本身又黑又滑，亮不亮看天
 		float rim = step01(0.016f, 0.0f, h);
 		c.alb = c.alb * mix(1.0f, 0.55f, rim); c.damp = std::fmax(c.damp, 0.85f * rim);
-		const float under = step01(0.0014f, 0.0002f, h), keep = 1.0f - 0.55f * step01(0.36f, 0.48f, gn(p * 5.0f, 357)); LEANING *= 1.0f - under;      // 留几小截亮的，别的糊住
+		// 在不在水底下：看这一点离泥有多远、比水面高多少，差多少换成横着离水边几毫米。平平的泥滩上高低只差一两毫米，光看高低，半湿不干的一条能有几厘米宽，不糙不滑的正好把光晃进镜头
+		const v3 u = G.up(p, 0.020f); const float keep = 1.0f - 0.55f * step01(0.36f, 0.48f, gn(p * 5.0f, 357)), dry = land_skin(p), tilt = std::fmax(std::sqrt(std::fmax(1.0f - u.y * u.y, 0.0f)), 0.03f);      // keep：留几小截亮的，别的糊住
+		const float under = step01(-0.0015f, 0.0015f, (dry - h) / tilt); LEANING *= 1.0f - under;
 		WATERY = step01(0.0050f, 0.0010f, h) * keep;
-		// 水面挨着岸的那一指宽也糊住：从又滑又平的水翻到又糙又歪的岸，中间隔着的一两个像素不滑不糙，照见整片天，就亮成一道像描出来的白边。
-		// 所以岸边这一圈朝镜头歪得比别处都狠，那一两个像素就跟着低头，照不见天了
-		// 从水里往岸上走，三样东西一样一样来：先不照天，再变糙，最后才歪过来。哪怕只差一个像素，又滑又歪的那一点就会照见整片天，亮成一道像描出来的白边
-		float gritty = 0.0f, shore = 0.0f, dim = 0.85f * keep * step01(0.0060f, 0.0015f, h) * (1.0f - under);
-		if (under > 0.0f) {
-			const float dry = dry_skin(p);
-			if (dry < 0.035f) {
-				const float e = 0.004f, gx = dry_skin(p + V(e, 0, 0)) - dry_skin(p - V(e, 0, 0)), gy = dry_skin(p + V(0, e, 0)) - dry_skin(p - V(0, e, 0)), gz = dry_skin(p + V(0, 0, e)) - dry_skin(p - V(0, 0, e)), tilt = std::sqrt((gx * gx + gz * gz) / std::fmax(gx * gx + gy * gy + gz * gz, 1e-12f));
-				const float off = std::fmax(dry, 0.0f) / std::fmax(tilt, 0.02f);                   // 离岸多远
-				shore = keep * step01(0.018f, 0.008f, off); gritty = keep * step01(0.042f, 0.027f, off); dim = std::fmax(dim, 0.85f * keep * step01(0.062f, 0.040f, off) * under);
-			}
-		}
-		DIMMED = std::fmax(DIMMED, dim);
-		c = blend(c, {V(0.030f, 0.031f, 0.032f) * mix(1.0f, 0.8f, gritty), mix(0.13f, 0.90f, gritty), mix(1.0f, 0.10f, gritty)}, under);
-		LEANING = mix(LEANING, 0.80f, std::fmax(shore, 0.9f * WATERY * (1.0f - under)) * step01(0.80f, 0.95f, n.y));
+		// 水边那道白边：从又滑又平的水翻到又糙又歪的岸，贴图上当中隔着的一两个像素两头都沾一点，照见整片天，就亮成一道像描出来的线。
+		// 别在水面上拿糙的去垫（平放着的一圈糙的，自己又接着光，亮成一条裙边）；让水和岸两头挨着的那两三厘米都不照天，本来岸影子也压在那儿，是黑的
+		DIMMED = std::fmax(DIMMED, mix(0.90f * keep * step01(0.030f, 0.014f, h / tilt), 0.92f * keep * step01(0.055f, 0.020f, std::fmax(dry, 0.0f) / tilt), under));
+		c = blend(c, {V(0.030f, 0.031f, 0.032f), 0.13f, 1.0f}, under);
+		LEANING = mix(LEANING, 0.80f, 0.9f * WATERY * (1.0f - under) * step01(0.80f, 0.95f, n.y));
 	}
 	return c;
 }
