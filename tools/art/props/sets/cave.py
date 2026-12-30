@@ -13,9 +13,10 @@ def front(low, back=-9.0, high=0.42, hide=0.16, soft=0.62):
     return look
 
 
+SEE = (1, 1.3, 0.45)          # 只从正面看：减面时先保左右和高低的轮廓
 SETS = {
-    'zc_mouth_split': dict(size=2048, rays=16, pieces=[dict(src='mouth_split', faces=20000, dense=1.0, step=0.030, far=1.6, front=True, near=front(3.3, -1.25), crowd=(3.0, 4.2, 1.5, -1.3, 0.35), rain=(160000, 0.020, 500, 0.998))]),
-    'zc_cavewall_scoop': dict(size=2048, rays=16, pieces=[dict(src='cavewall_scoop', faces=12000, dense=1.0, step=0.018, far=1.1, front=True, near=front(3.3, -9.0, 0.6), crowd=(3.2, 4.0, 1.3, -0.9, 0.4), rain=(120000, 0.014, 500, 0.998))]),
+    'zc_mouth_split': dict(size=2048, rays=16, pieces=[dict(src='mouth_split', faces=20000, dense=1.0, step=0.028, far=1.6, careful=True, see=SEE, near=front(3.3, -1.25), crowd=(3.0, 4.2, 1.5, -1.3, 0.35), rain=(160000, 0.020, 500, 0.998))]),
+    'zc_cavewall_scoop': dict(size=2048, rays=16, pieces=[dict(src='cavewall_scoop', faces=14000, dense=1.0, step=0.018, far=1.1, careful=True, see=SEE, near=front(3.3, -9.0, 0.6), crowd=(3.2, 4.0, 1.3, -0.9, 0.4), rain=(120000, 0.014, 500, 0.998))]),
     'zc_drip_seam': dict(size=2048, rays=16, pieces=[dict(src='drip_seam', faces=11000, dense=1.0, step=0.011, far=0.5, close=True, rain=(40000, 0.012, 300, 0.998))]),
     'zc_rim_dam': dict(size=2048, rays=16, pieces=[dict(src='rim_dam', faces=10000, dense=[1.0, 1.0, 0.8], step=0.011, far=0.4, rain=(40000, 0.012, 300, 0.998))]),
 }

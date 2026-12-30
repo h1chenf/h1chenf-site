@@ -8,6 +8,7 @@
 //   flood(p)       水泡过的（0 到 1）：罩一层泥，横着一道道水位线。FLOOD_Y 是最高那道线
 //   gloom(p)       照不进光的深处（0 到 1）：1 就是黑到底
 //   sore(p)        长蚀坑的地方
+//   pale(p)        干净的浅石头（0 到 1），写了 #define PALE 才要
 //   MAIN() FINE() grit(p)  扫描那几样，见 cave_scan.hpp
 #pragma once
 #define OWN_SKIN
@@ -99,6 +100,10 @@ static Paint rock_coat(v3 p, v3 n, float flow, float ao, float cave, float edge)
 	a = a * (1.0f + 0.50f * edge) * mix(1.0f, 0.34f, cave);
 	a = mix(a, V(0.060f, 0.055f, 0.050f), 0.80f * bell(sut(p), 0.0030f) * step01(-0.05f, 0.15f, gn(p * 2.6f, 159)));
 	// 顶上常年淋雨，发黑；从顶上往下挂，一缕长一缕短
+#ifdef PALE                                                                      // 洞口那一圈干净的浅石头
+	const float white = pale(p);
+	a = a * (1.0f + 1.15f * white); ink *= 1.0f - 0.85f * white; film *= 1.0f - 0.8f * white;
+#endif
 	float cap = step01(0.22f, 0.62f, crown(p) + 0.26f * drip + 0.18f * hang + 0.16f * rag + 0.10f * up) * (1 - 0.6f * f);
 	a = mix(a, V(0.130f, 0.133f, 0.123f) * (1.0f + 0.75f * edge + 0.40f * rag) * mix(1.0f, 0.45f, cave), 0.90f * cap);
 	a = a * mix(1.0f, 0.80f, film * FILM);

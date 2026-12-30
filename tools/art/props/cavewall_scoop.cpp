@@ -7,7 +7,7 @@ static const box BOX = {{-2.26f, -0.34f, -1.36f}, {2.26f, 5.40f, 0.80f}};
 #include "cave.hpp"
 #include "cave_drip.hpp"
 #define OWN_TURN
-#define SQUASH 0.40f
+#define SQUASH 0.25f
 #include "cave_scan.hpp"
 
 static const float DIP = -0.120f;                                                  // 这一带岩层左低右高

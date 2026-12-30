@@ -66,6 +66,7 @@ func _lights() -> void:
 	spill.light_volumetric_fog_energy = float(q.get("spill_fog", 0.6))
 	spill.omni_range = float(q.get("spill_far", 15.0))
 	spill.omni_attenuation = 1.1
+	spill.light_cull_mask = 1                                     # 不照水面：平水面会把这盏灯映成一粒圆亮点，像颗铬球
 	spill.position = Vector3(at[0], float(q.get("spill_y", 1.6)), at[1])
 	spill.shadow_enabled = true
 	spill.shadow_blur = 2.0
@@ -117,6 +118,7 @@ func _land(q: Dictionary) -> void:
 		m.mesh = pm
 		m.position = Vector3((r[0] + r[1]) * 0.5, r[4], (r[2] + r[3]) * 0.5)
 		m.material_override = _wet()
+		m.layers = 2
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		m.add_to_group("地")
 		add_child(m)
@@ -159,6 +161,7 @@ func _put(it: Dictionary) -> void:
 			m.remove_from_group("件")
 			m.add_to_group("地")
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			m.layers = 2
 			for i: int in m.mesh.get_surface_count():
 				m.set_surface_override_material(i, _wet())
 

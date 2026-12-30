@@ -10,13 +10,14 @@
 static const coat& MAIN();
 static const coat& FINE();
 static float grit(v3 p);
-// 只从正面看的件：侧面、台面都是斜着瞟过去的，石纹照真尺寸贴会挤成一条条木头似的竖纹。前后压短一点再贴，瞟过去才像石头
+// 只从正面看的件（写了 SQUASH 小于 1）：侧面、台面都是斜着瞟过去的，石纹照真尺寸贴会挤成一条条木头似的竖纹。
+// 转过去不到七十度的面都照正面那样贴，看着不挤也不拉；再往后转的才从侧面贴，前后压短
 #ifndef SQUASH
 #define SQUASH 1.0f
 #endif
-static inline v3 facing(v3 p) { p.z *= SQUASH; return p; }
+static inline v3 facing(v3 p, v3& n) { if (SQUASH < 1.0f) { p.z *= SQUASH; n.z *= 2.6f; } return p; }
 #ifndef OWN_TURN
-static inline v3 turned(v3 p, v3&) { return facing(p); }
+static inline v3 turned(v3 p, v3& n) { return facing(p, n); }
 #else
 static v3 turned(v3 p, v3& n);
 #endif
@@ -28,7 +29,7 @@ template <int N> static v3 follow(const fallen (&F)[N], v3 p, v3& n) {
 		float d = fallen_d(p, F[i]);
 		if (d < m) { m = d; k = i; }
 	}
-	if (k < 0) return facing(p);
+	if (k < 0) return facing(p, n);
 	const fallen& f = F[k];
 	n = into(n, f.yaw + 0.5f, f.pitch, f.roll + 1.1f);
 	return into(p - f.at, f.yaw + 0.5f, f.pitch, f.roll + 1.1f) + V(5.3f + 3.1f * k, 2.2f + 1.7f * k, 3.7f);

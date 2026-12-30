@@ -49,6 +49,30 @@ def mesh_(self, *a, **k):
     finally:
         fs.simplify = plain
 lib.Shape.mesh = mesh_
+slow = lib.thin                                            # careful 那条路是一条边一条边挑着并，每个三角带轻重：要紧的地方直接加重
+def thin_(v, f, w, faces, see=(1, 1, 1), rim=1.0):
+    crowd = next((q['crowd'] for q in want if q.get('careful') and 'crowd' in q), None)
+    if crowd:
+        y0, y1, k, z0, kz = crowd
+        c = v[f].mean(1)
+        w = w * (np.interp(c[:, 1], [y0, y1], [k, 1.0]) * np.interp(c[:, 2], [z0 - 0.6, z0], [kz, 1.0])).astype(np.float32) ** 3
+    return crumbs(*slow(v, f, w, faces, see, rim))
+lib.thin = thin_
+def crumbs(v, f, least=0.03):
+    """去掉看不见的面以后，洞里头剩下些孤零零的碎三角，一片不到巴掌大：黑里飘着几粒白，扔掉"""
+    from scipy.sparse import csr_matrix
+    from scipy.sparse.csgraph import connected_components
+    e = np.concatenate([f[:, [0, 1]], f[:, [1, 2]]])
+    _, lab = connected_components(csr_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(len(v), len(v))), directed=False)
+    big = np.bincount(lab[f[:, 0]], np.linalg.norm(np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]), axis=1) / 2)
+    ok = big[lab[f[:, 0]]] > least
+    print('    飘着的碎片扔了 %d 个三角' % (~ok).sum())
+    return v, f[ok]
+# 洞口、檐底是从下往上看得见的：多看一个仰着头的方向，檐底才不会缺一块
+import inspect
+src = inspect.getsource(lib.in_sight)
+assert '[-4, 8, 20]' in src and 'range(2)' in src
+exec(compile(src.replace('[-4, 8, 20]', '[-16, -4, 8, 20]').replace('range(2)', 'range(6)'), lib.__file__, 'exec'), lib.__dict__)      # 缝里头多留一圈，走近了斜着瞟也不漏光
 
 
 # ---------------- 二：一件按看得见多少拆成几截去摊，摊完再合回来 ----------------
