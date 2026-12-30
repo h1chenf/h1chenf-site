@@ -91,7 +91,7 @@ var _dodge_from: int = 1             # 按影穿的时候画着朝哪边：往�
 var _seen: Dictionary[String, int] = {}          # 影穿起步时，敌人的哪一块在前面（1）还是后面（-1）
 var _graze_done: bool = false        # 这一次影穿已经擦过一刀了
 var _broken: bool = false            # 硬架重招，架崩了
-var _guard: String = ""              # 架刀放的是哪一段：刀在手里的 guard、背着的 guard_back、架住了的 guard_took
+var _guard: String = ""              # 架刀放的是哪一段：刀在手里的 guard、背着的 guard_back、架住了的 guard_took（往后滑）、guard_stay（脚下不动）
 var _guard_t: int = 0                # 放到第几格
 var _keep: int = 0                   # 没敌人在打、也没动过刀，再过几格把刀收起来
 var _tap_dir: int = 0
@@ -1000,7 +1000,7 @@ func _parry_ok(f: Foe, r: Rect2) -> void:
 	_push = -float(facing) * float(shell["push"])
 	parry_pose = 10
 	_riposte = Nums.RIPOSTE
-	_on_guard("guard_took", 0, 0 if blade.held else 2)
+	_on_guard("guard_took" if shell["push"] > 0.0 else "guard_stay", 0, 0 if blade.held else 2)
 	blade.hold(true)
 	parried.emit(Vector2(position.x + facing * Nums.SPARK.x, position.y + clampf(r.get_center().y - position.y + 0.12, Nums.SPARK.y, Nums.SPARK.z)))
 

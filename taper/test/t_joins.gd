@@ -34,7 +34,7 @@ func _ends() -> void:
 	var stand: Array[Transform3D] = _pose(h.moves.loco_start + h.loco.at("idle", 0))
 	var off: PackedStringArray = []
 	for id: String in ["pi", "liao", "ci", "pijie", "liaojie", "cijie", "pi_back", "jinghong", "jingyun", "chuanlin", "lueying", "huima", "tayun", "guard", "guard_back",
-			"guard_took"] + Array(h.moves.SKILLS):
+			"guard_took", "guard_stay"] + Array(h.moves.SKILLS):
 		var m: Dictionary = h.moves.get_move(id)
 		var last: Array[Transform3D] = _pose(int(m["start"]) + int(m["n"]) - 1)
 		var turned: Vector3 = Vector3(-1, 1, -1) if int(m["turn"]) >= 0 else Vector3.ONE

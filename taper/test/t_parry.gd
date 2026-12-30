@@ -9,6 +9,7 @@ var t: Node
 var h: CharacterBody3D
 var caught: int = 0
 var slid: float = 0.0                ## 上一回 _meet，人往后退了多远
+var skate: float = 0.0               ## 上一回 _meet，架住以后踩着地的脚一格最多蹭了多远
 
 
 ## 假对手：就是木桩，只是横杆第几格碰到人由 at 写死。被架住了也不顿，好量准隔几格。
@@ -75,6 +76,8 @@ func _shells() -> void:
 		var early: int = -int(row["open"])
 		var got: int = await _meet([0], [early])
 		t.ok(got == 1 and (slid > 0.05) == (row["push"] > 0.0), "%s：提前 %d 格架得住，%s" % [row["name"], -early, "退半步" if row["push"] > 0.0 else "不退"], [got, slid])
+		if row["push"] == 0.0:
+			t.ok(skate < 0.006, "%s：架住了，脚钉在原地，不来回蹭" % row["name"], skate)
 		got = await _meet([0], [early - 1])
 		t.ok(got == 0, "%s：再早一格架不住" % row["name"], got)
 		got = await _meet([0], [-int(row["cd"]) - 2, -2])
@@ -142,12 +145,23 @@ func _meet(blades: Array, presses: Array) -> int:
 	foe.at = blades.map(func(k: int) -> int: return LEAD + k)
 	t.main.room.add_child(foe)
 	caught = 0
+	skate = 0.0
+	var was: Array[Vector3] = _toes()
 	for i: int in LEAD + 60:
 		if i + 1 - LEAD in presses:          # 按下去，下一格才收到
 			t.hold("parry")
 		else:
 			t.release("parry")
 		await t.ticks(1)
+		var now: Array[Vector3] = _toes()
+		for s: int in 2:
+			if caught > 0 and was[s].y < 0.024 and now[s].y < 0.024:
+				skate = maxf(skate, absf(now[s].x - was[s].x))
+		was = now
 	slid = absf(h.position.x + 6.0)
 	foe.free()
 	return caught
+
+
+func _toes() -> Array[Vector3]:
+	return [h.position + h.figure.bone_at("toe_R"), h.position + h.figure.bone_at("toe_L")]
