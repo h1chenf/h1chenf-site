@@ -48,7 +48,8 @@ void fragment() {
 	ALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(albedo_tex, 0));
 	vec3 arm = texture(arm_tex, UV).rgb;
 	vec3 w = texture(weave_tex, UV * size / (thread * 64.0)).rgb;
-	vec3 tn = texture(normal_tex, UV).rgb * 2.0 - 1.0;
+	vec3 tn = vec3(texture(normal_tex, UV).rg * 2.0 - 1.0, 0.0);
+	tn.z = sqrt(max(1.0 - dot(tn.xy, tn.xy), 0.0));                          // 引擎导入凹凸图只留红绿两路，第三路自己算回来
 	float damp = wet * arm.b;
 	tn.xy = tn.xy * bump + (w.rg * 2.0 - 1.0) * weave_bump * (1.0 - 0.45 * damp);
 	float side = FRONT_FACING ? 1.0 : -1.0;

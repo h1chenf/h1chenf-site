@@ -2,11 +2,12 @@ extends Node3D
 ## 晒坪上晾着没收的三块旧布，连绳子、夹子、三根木桩。原点是左边歪着那根桩的脚，往右 9.1 米、往里 1.2 米。
 ## 布跟着一圈 14 秒的风走：停着，来一阵大的，喘口气，再来一小阵，慢慢停下。不算骨头，不占处理器。
 ##
-## 看样台里：dry_stage.gd 会用。残石古亭那套房间（taper/rooms/film/）里：这个文件放 rooms/film/，shade/dry_* 放 rooms/film/shade/，模型贴图放 rooms/film/assets/，然后
-##   var d: Node3D = Dry.put(kit)          # kit = 那间房的 Kit
-##   d.position = Vector3(20.0, 0.0, -2.3)       # 人走在 z 0 的话，摆在他身后两米三往里
+## 看样台里：dry_stage.gd 会用。新工程残石古亭那套房间（taper/rooms/film/）里：python3 tools/art/props/into_room.py dry --to <仓库>，引擎导入一遍，然后
+##   var d: Node3D = Dry.put(kit)                # kit = 那间房的 Kit
+##   d.position = Vector3(20.0, 0.0, -2.3)       # 人走在 z 0 的话，摆在他身后两米三往里。地要平
 ##   add_child(d)
 ## 规矩（主美 12-30 定的）：布透着天光的地方 2.8 到 3.5 格，褶子里 1.2 到 2，哪儿都别过 4；不许发白，白布挂着像办丧事。换了天、换了太阳，拿 d.glow(几倍) 往回调。
+## 背后要有天光，别贴着崖壁或者墙挂；一间房只挂一处，别成排。
 ## 风从右往左，跟雨、草一个方向。左右翻过来用的话风也跟着反了，别翻。
 
 const S_CLOTH: Shader = preload("shade/dry_cloth.gdshader")
@@ -79,6 +80,12 @@ func glow(k: float) -> void:
 func hold(frame: float) -> void:
 	for s: ShaderMaterial in skins:
 		s.set_shader_parameter("still", frame)
+
+
+## 晚几秒起：两间房都挂的话错开
+func late(sec: float) -> void:
+	for s: ShaderMaterial in skins:
+		s.set_shader_parameter("late", sec)
 
 
 ## 残石古亭那套房间里摆一副：连三根木桩

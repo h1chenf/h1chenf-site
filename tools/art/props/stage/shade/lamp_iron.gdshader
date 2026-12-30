@@ -23,7 +23,8 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 tn = texture(normal_tex, UV).xyz * 2.0 - 1.0;
+	vec3 tn = vec3(texture(normal_tex, UV).rg * 2.0 - 1.0, 0.0);
+	tn.z = sqrt(max(1.0 - dot(tn.xy, tn.xy), 0.0));                          // 引擎导入凹凸图只留红绿两路，第三路自己算回来
 	vec3 n = normalize(TANGENT * tn.x + BINORMAL * tn.y + NORMAL * tn.z);
 	mat4 look = VIEW_MATRIX * MODEL_MATRIX;
 	vec3 arm = texture(arm_tex, UV).rgb;
