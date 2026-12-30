@@ -46,6 +46,7 @@ static const float LOW = 0.045f;
 static const inkline INK[] = {{0, 0, 0, 0, 0, 0}};
 #define SOIL_STONES 0.0f
 #define POND_MOST 0.30f
+#define POND_THICK 0.40f
 #define POND_SHORE 0.0001f
 #define POND_SPILL 1000000
 #define POND_OWN(x, z) WATER(x, z)
@@ -162,10 +163,15 @@ static void hush(v3 p, v3 n, Paint& c);
 #ifndef TIDE
 #define TIDE(p, n, c)                                                 // 泡在水里、刚让水打湿的那一圈（brink.hpp）
 #endif
+// 正冲着光的小斜面又湿又滑，会亮过 8 格（8 格往上只给火）：越冲着光越糙、越干，浅石头再压暗一点
+static void tame(v3 n, Paint& c) {
+	const float f = step01(0.84f, 0.97f, dot(n, V(0.557f, 0.746f, 0.368f)));
+	c.rough = mix(c.rough, std::fmax(c.rough, 0.80f), f); c.damp *= mix(1.0f, 0.25f, f); c.alb = c.alb * mix(1.0f, 0.80f, f * step01(0.10f, 0.28f, c.alb.y));
+}
 static void hush(v3 p, v3 n, Paint& c) {
-	if (AT.kind != 3) { TIDE(p, n, c); return; }
+	if (AT.kind != 3) { TIDE(p, n, c); tame(n, c); return; }
 	const float k = 1.0f - BRIGHT(p.x, p.z), up = step01(0.25f, 0.75f, n.y);
-	c.alb = c.alb * mix(STONE_LIT, 0.50f, k); c.rough = mix(c.rough, std::fmax(c.rough, 0.86f), k * up); c.damp *= mix(1.0f, 0.5f, k * up); LEANING = 0.40f * k * up; TIDE(p, n, c);
+	c.alb = c.alb * mix(STONE_LIT, 0.50f, k); c.rough = mix(c.rough, std::fmax(c.rough, 0.86f), k * up); c.damp *= mix(1.0f, 0.5f, k * up); LEANING = 0.40f * k * up; TIDE(p, n, c); tame(n, c);
 }
 static float walk(v3 p) { return AT.kind == 3 && STONE_WALK(AT.id) ? AT.e.y - BLOCK[AT.id].half.y : -1.0f; }
 extern "C" void grid_limb(float ox, float oy, float oz, float h, int nx, int ny, int nz, float* out) {

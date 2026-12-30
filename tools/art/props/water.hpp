@@ -22,6 +22,10 @@ static std::once_flag WET_ONCE;
 #define POND_SHORE (POND_LEAST * 0.5f)  // 水面铺到多深的地方为止。留着这一点，水边就断出一毫米半的直坎，平平的泥滩上贴近了看是一圈圈小白边；路前头的地写成差不多 0，铺到真挨着泥的地方
 #endif
 
+#ifndef POND_THICK
+#define POND_THICK 0.05f                // 水往下算多厚。路面上的小洼五厘米够了；路前头的水有深过五厘米的，得写到比最深还深，不然水面底下是空的，水面破出洞来，露着底下黑的泥
+#endif
+
 static void flood() {
 	const float h = 0.008f;
 	const int nx = (int)((BOX.hi.x - BOX.lo.x) / h) + 1, nz = (int)((BOX.hi.z - BOX.lo.z) / h) + 1;
@@ -109,6 +113,6 @@ static inline float water_at(float x, float z) {
 // 比水面高多少；水面叫雨点打出一点点皱
 static inline float pond(v3 p) {
 	float y = water_at(p.x, p.z);
-	if (y < -8.0f || p.y < y - 0.05f || p.y > y + 0.07f) return 9.0f;
+	if (y < -8.0f || p.y < y - POND_THICK || p.y > y + 0.07f) return 9.0f;
 	return p.y - y - 0.0006f * gn(p * 23.0f, 341) - 0.0003f * gn(p * 60.0f, 342);
 }

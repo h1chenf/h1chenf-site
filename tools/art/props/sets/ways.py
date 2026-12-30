@@ -31,6 +31,9 @@ SETS = {
     'zc_step_rock': dict(size=2048, rays=6, pieces=[way('step_rock', 12000, top=2.2, window={0: (-0.012, 4.012), 1: (-0.66, 2.30), 2: (-1.10, 1.70)})]),
     'zc_step_mono': dict(size=2048, rays=6, calm=True, pieces=[way('step_mono', 14000, top=2.2, window={0: (-0.012, 4.012), 1: (-0.66, 2.30), 2: (-1.10, 1.70)})]),
     'zc_step_fault': dict(size=2048, rays=6, calm=True, pieces=[way('step_fault', 14000, top=2.2, window={0: (-0.012, 4.012), 1: (-0.66, 2.30), 2: (-1.10, 1.70)})]),
+    'zc_step_ramp': dict(size=2048, rays=6, calm=True, pieces=[way('step_ramp', 16000, top=1.0, window={0: (-0.012, 4.012), 1: (-0.66, 1.10), 2: (-1.10, 1.74)})]),
+    'zc_step_silt': dict(size=2048, rays=6, calm=True, pieces=[way('step_silt', 16000, top=2.2, window={0: (-0.012, 4.012), 1: (-0.66, 2.30), 2: (-1.10, 2.36)})]),
+    'zc_step_slime': dict(size=2048, rays=6, calm=True, pieces=[way('step_slime', 16000, top=1.0, straw=True, window={0: (-0.012, 4.012), 1: (-0.66, 1.10), 2: (-1.10, 1.80)})]),
     'zc_step_mend': dict(size=2048, rays=6, pieces=[way('step_mend', 13000, window={0: (-0.012, 4.012), 1: (-1.66, 0.12), 2: (-1.10, 1.60)})]),
     'zc_step_root': dict(size=2048, rays=6, pieces=[way('step_root', 16000, window={0: (-0.012, 4.012), 1: (-2.66, 0.20), 2: (-1.10, 1.70)})]),
     # 下崖的石阶，左右两截，原点都在左头那个高度：上半截 x 从 -2 到 2，下半截挪 4 米接着放

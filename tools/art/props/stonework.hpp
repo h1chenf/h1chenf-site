@@ -105,9 +105,9 @@ static float land_skin(v3 p) {
 }
 static float skin(v3 p) {
 	float d = land_skin(p);
-	return d < 0.05f ? std::fmin(d, pond(p)) : d;
+	return d < POND_THICK ? std::fmin(d, pond(p)) : d;
 }
-static float filled(v3 p) { float d = body(p); return d < 0.05f ? std::fmin(d, pond(p)) : d; }          // 网格照这个建：水把洼填平了
+static float filled(v3 p) { float d = body(p); return d < POND_THICK ? std::fmin(d, pond(p)) : d; }          // 网格照这个建：水把洼填平了
 
 static Paint blend(Paint a, Paint b, float t) { return {mix(a.alb, b.alb, t), mix(a.rough, b.rough, t), mix(a.damp, b.damp, t)}; }
 static Paint soil(v3 p, float cave, float edge, float low) {
