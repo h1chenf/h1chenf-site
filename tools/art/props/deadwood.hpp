@@ -115,7 +115,7 @@ static float bunch(v3 p, spot* out, bool thick_only = false) {
 			d = smax(std::fabs(y) - w, std::fabs(x) - t, 0.6f * t) * 0.92f;
 			d = smax(d, -rift * r * 0.45f, 0.35f * t);
 		}
-		if (q.torn) d = smax(d, (h.s - q.s.back() + r * jag(a, b, r, q.seed, jag_tall(r) * q.tear)) * 0.30f / std::max(q.tear, 1.0f), 0.002f);
+		if (q.torn) d = smax(d, (h.s - q.s.back() + r * jag(a, b, r, q.seed, jag_tall(q.r.back()) * q.tear)) * 0.30f / std::max(q.tear, 1.0f), 0.002f);
 		if (thick_only) d = smax(d, h.s - q.till, 0.002f);
 		h.end = q.torn ? q.s.back() - h.s : 9.0f;
 #ifdef REND

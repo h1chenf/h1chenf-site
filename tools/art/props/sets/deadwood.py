@@ -19,4 +19,8 @@ SETS = {
     'zc_root_bank': dict(size=2048, rays=6, pieces=[dict(src='root_bank', careful='round', faces=11500, dense=1.0, step=0.0070, far=0.40, thick=True, rain=(40000, 0.010, 200, 0.998), twig=0.8)]),
     'zc_root_run': dict(size=2048, rays=6, pieces=[dict(src='root_run', careful='round', faces=10000, dense=1.0, step=0.0060, far=0.35, thick=True, rain=(40000, 0.009, 200, 0.998), twig=0.8)]),
     'zc_root_wall': dict(size=2048, rays=6, pieces=[dict(src='root_wall', careful='round', faces=14500, dense=1.0, step=0.0070, far=0.40, thick=True, rain=(40000, 0.010, 200, 0.998), twig=0.7)]),
+    'zc_vine_wall': dict(size=2048, rays=5, pieces=[dict(src='vine_wall', careful='round', faces=9500, dense=1.0, step=0.0055, far=0.20, thick=True, twig=0.75, rain=(30000, 0.008, 300, 0.998))]),
+    'zc_vine_swag': dict(size=2048, rays=5, pieces=[dict(src='vine_swag', careful='round', faces=8500, dense=1.0, step=0.0060, far=0.22, thick=True, twig=0.75, rain=(30000, 0.008, 300, 0.998))]),
+    'zc_vine_coil': dict(size=2048, rays=5, pieces=[dict(src='vine_coil', careful='round', faces=8000, dense=1.0, step=0.0055, far=0.22, thick=True, twig=0.8, rain=(30000, 0.008, 300, 0.998))]),
+    'zc_vine_bramble': dict(size=2048, rays=5, pieces=[dict(src='vine_bramble', careful='round', faces=4000, dense=1.0, step=0.0050, far=0.22, thick=True, twig=0.8, rain=(30000, 0.008, 300, 0.998))]),
 }

@@ -102,7 +102,8 @@ static inline float jag(float a, float b, float r, int seed, float tall) {
 	float l = std::sqrt(a * a + b * b) + 1e-6f, th = 2.3f;
 	cell c = worley(V(a / l * th, l / r * 2.6f, b / l * th), seed + 611, 0.9f), e = worley(V(a / l * th * 2.7f, l / r * 5.0f, b / l * th * 2.7f), seed + 613, 0.9f);
 	float lean = 0.5f + 0.5f * (a * std::cos(seed * 1.7f) + b * std::sin(seed * 1.7f)) / r;          // 折的时候一边先断，一边连着皮扯长
-	return tall * (0.55f * (1.0f - sqr(rnd(c.id))) + 0.50f * (1.0f - lean) + 0.30f * c.f1 + 0.22f * rnd(e.id) + 0.16f * e.f1);
+	const float fine = step01(0.05f, 0.15f, r);                                                    // 细枝的断口不再往碎里分：再分就比一厘米还细，断成一截一截悬着
+	return tall * (0.55f * (1.0f - sqr(rnd(c.id))) + 0.50f * (1.0f - lean) + mix(0.16f, 0.30f, fine) * c.f1 + fine * (0.22f * rnd(e.id) + 0.16f * e.f1) + (1.0f - fine) * 0.11f);
 }
 // 断头上支棱着的细木刺：从茬口里扎出来，顺着纹理，长短不一，根上宽、头上尖。网格做不了这么细，照细枝那样扫
 static void sliver(v3 a, v3 k, float length, float r, int seed, int from = -1) {
@@ -330,6 +331,9 @@ extern "C" int tubes(float* out, int cap) {                 // 一行一个点�
 		for (int i = 0; i < m; i++) {
 			float r = q.r[i];
 			if (q.kind && i && q.from >= 0 && off(T[q.from], q.p[i]) > -0.3f * r) r = clampf(-body(q.p[i]) / 1.30f, r, 1.45f * r);      // lib.py 看这一点深不深，深的当作埋在母枝里丢掉。已经出来了的别让它丢：粗一点点
+			if (!q.torn && i && i + 1 == m) {                             // 梢头：lib.py 会从倒数第二个点一路收尖，最后一节长的话半截都细得断成点。离头两厘米再垫一个点，只收最后那一点
+				const float l = len(q.p[i] - q.p[i - 1]); if (l > 0.045f) { const float f = 1.0f - 0.020f / l; put(t, mix(q.p[i - 1], q.p[i], f), std::max(r, mix(q.r[i - 1], q.r[i], f)), mix(q.s[i - 1], q.s[i], f), q.n[i]); }
+			}
 			put(t, q.p[i], r, q.s[i], q.n[i]);
 			// 粗股露在外头的那截细尾巴，lib.py 会隔一个点丢一个：这里每两点中间垫一个，丢的就是垫的，弯和岔口不会跑
 			if (q.kind == 0 && i + 1 < m && q.s[i] > q.till + 0.05f) put(t, (q.p[i] + q.p[i + 1]) * 0.5f, 0.5f * (q.r[i] + q.r[i + 1]), 0.5f * (q.s[i] + q.s[i + 1]), norm(q.n[i] + q.n[i + 1]));
