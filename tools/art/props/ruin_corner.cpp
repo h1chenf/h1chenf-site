@@ -1,4 +1,5 @@
-// 塌了的墙角：两面乱石墙拐成的一个角。拐角那一溜大石头一长一短咬着，所以它还立着；两头没有东西咬，一路塌下来。
+// 塌了的墙角：两面乱石墙拐成的一个角。拐角那一溜大石头一长一短咬着，所以它还立着；两头没有东西咬，塌得只剩半人高。
+// 影子：右边一溜直上直下的角，断口上长的那几块像牙一样龇着，左边拖一截矮墙。
 // 整个转过二十来度：左边那面背着光是黑的，右边那面朝右、迎着光。墙里头、墙脚下是塌下来的石头和土。
 // 没有门窗，看不出是房子还是圈。前后都能看，两头能接矮墙。
 #include "core.hpp"
@@ -12,14 +13,14 @@ static const box BOX = {{-2.30f, -0.14f, -2.02f}, {1.72f, 2.42f, 1.12f}};
 static const float HALF = 0.31f, YAW = 22.0f;                                                         // 墙厚的一半，整个转多少度
 static const v3 CORNER = {0.34f, 0.0f, 0.42f};                                                        // 拐角的外棱站在哪儿
 static float half(float y) { return HALF - 0.055f * sat(y / 2.0f); }
-static float top1(float x) { return 2.02f + 0.86f * std::fmin(x + 0.55f, 0.0f) + 0.34f * std::fmax(-1.35f - x, 0.0f) + 0.13f * gn(V(x * 2.1f, 0.3f, 0.2f), 11); }      // 左边那面墙的顶：x 从 -2.2（左头）到 0（拐角）
+static float top1(float x) { return 2.10f - 0.92f * step01(-0.66f, -1.06f, x) - 0.40f * step01(-1.40f, -2.05f, x) + 0.12f * gn(V(x * 2.1f, 0.3f, 0.2f), 11); }      // 左边那面墙的顶：x 从 -2.2（左头）到 0（拐角）。拐角边上一下子塌下去，长的那几块大石头就从断口里一颗一颗龇出来
 static float top2(float u) { return 1.94f - 0.98f * std::fmax(u - 0.50f, 0.0f) + 0.12f * gn(V(u * 2.3f, 5.3f, 0.2f), 12); }                                           // 右边往后去的那面：u 从 0（拐角）到 2
 // 拐角的大石头：一层长边朝左，一层长边朝后。每层多高
 static const float LAYER[] = {0.0f, 0.37f, 0.69f, 0.98f, 1.24f, 1.47f, 1.69f, 1.89f, 2.07f, 2.22f};
 static float fill1(float x) { return std::fmin(top1(x) - 0.24f, 1.55f * (x + 2.16f)); }                 // 墙当中填的土有多高：比石头矮一拃，到头上塌下去
 static float fill2(float u) { return std::fmin(top2(u) - 0.24f, 1.55f * (1.95f - u)); }
 static int level(float y) { int k = 0; while (k < 8 && y > LAYER[k + 1]) k++; return k; }
-static float arm(int k, bool left) { return ((k & 1) == (left ? 0 : 1) ? 0.80f : 0.40f) - 0.012f * k + 0.05f * (rnd1(k, left ? 31 : 32) - 0.5f); }      // 这一层的大石头往左、往后伸多远
+static float arm(int k, bool left) { if (left && k == 6) return 0.62f; return ((k & 1) == (left ? 0 : 1) ? 0.80f : 0.40f) - 0.012f * k + 0.05f * (rnd1(k, left ? 31 : 32) - 0.5f); }      // 这一层的大石头往左、往后伸多远
 
 static void lay() {
 	std::vector<ash> all;
@@ -43,7 +44,7 @@ static void lay() {
 	hearting(0.5f, 1.8f, 0.35f, 1.6f, 0, 0.14f, 36, 6600, 0.085f);
 	move(second, -90.0f, V(-HALF, 0, 0));
 	// 拐角
-	for (int k = 0; k < 9; k++) {
+	for (int k = 0; k < 8; k++) {
 		const float y0 = LAYER[k], y1 = LAYER[k + 1], h = (y1 - y0) * 0.5f, a = arm(k, true), b = arm(k, false), in = 0.018f * k * 0.5f;
 		const bool left = !(k & 1);
 		const v3 r = V((left ? a : 0.36f) * 0.5f + 0.012f, h + 0.012f, (left ? 0.36f : b) * 0.5f + 0.012f);

@@ -153,7 +153,8 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 	int k = stuff(p, t);
 	Paint c;
 #ifdef WOODY
-	if (k == 3) return wood_paint(p, n, flow, cave, edge);
+	if (k == 3 && body(p) < 0.012f) return wood_paint(p, n, flow, cave, edge);
+	if (k == 3) k = 1;
 #endif
 	if (k == 0) {
 		const ash& s = STONES[t.i];
@@ -178,6 +179,9 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 		float m = step01(0.02f, 0.30f, gn(p * 3.3f, 173) + 0.3f * gn(p * 13.0f, 547)) * step01(0.0f, 0.5f, n.y);
 		c.alb = mix(c.alb, V(0.080f, 0.102f, 0.050f) * (1.0f + 0.8f * gn(p * 75.0f, 335) + 0.5f * edge) * mix(1.0f, 0.35f, cave), 0.85f * m);
 	}
+	// 建网格时填平的深空当（见 grid_limb）：烘的时候往里找不着面，停在半空，朝向是乱的，迎着光会亮成一条条拉长的丝。那儿本来就是黑窟窿，涂黑
+	const float hollow = step01(0.008f, 0.016f, body(p));
+	c.alb = c.alb * mix(1.0f, 0.08f, hollow); c.rough = mix(c.rough, 1.0f, hollow); c.damp *= 1.0f - hollow;
 	return c;
 }
 #include "kernels.hpp"

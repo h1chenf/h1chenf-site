@@ -19,7 +19,7 @@ static float marks(const ash& s, v3 q, v3 u, float d) {
 	if (s.kind != 0) return d;
 	if (s.seed == RAW_BLOCK) {                                                                          // 楔眼：沿着上沿一排，石头从这儿劈开，留下半边
 		const float x = q.x + 0.045f, k = std::floor(x / 0.092f + 0.5f), e = x - k * 0.092f + 0.004f * gn(V(k * 3.1f, 0.5f, 0.5f), 551), deep = 0.075f + 0.030f * rnd1((int)k + 40, 8891);
-		if (std::fabs(k) < 4) d = std::fmax(d, -std::fmax(std::hypot(e, (q.z - s.r.z - 0.012f)) - 0.0215f, s.r.y - deep - q.y));
+		if (std::fabs(k) < 4) d = std::fmax(d, -std::fmax(std::hypot(e, (q.z - s.r.z + 0.016f)) - 0.0245f, s.r.y - deep - q.y));
 		return d;
 	}
 	if (rnd1(s.seed, 554) < 0.40f) for (int k = 0; k < 2; k++) {                                        // 夹钳咬的坑：前后各一个，偏上；夹过的才有

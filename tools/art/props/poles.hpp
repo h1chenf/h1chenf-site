@@ -14,9 +14,14 @@ struct pole {
 	bool round;
 	v3 na, nb;                        // 两头锯成什么斜面（朝外；写 0 就是齐着锯）
 	float bow;                        // 弯多少（米）：没有一根木头是直的
+	float melt = 0;                   // 从前头那根身上长出来的（树杈）：接口抹多圆（米）
 };
 static const std::vector<pole>& poles();
 static float spikes(float a, float b, float big, float tall, int s);
+// 不是直杆的（绕着的绳子）、要再抠掉一点的（磨出来的槽）：写之前 #define EXTRA，自己给 extra(p, d, q)，d 是杆子算出来的，返回改过的
+#ifdef EXTRA
+static float extra(v3 p, float d, tim* q);
+#endif
 
 static float one_pole(const pole& k, v3 p, tim* q) {
 	const v3 ba = k.b - k.a; const float l = len(ba); const v3 t = ba * (1.0f / l), x = norm(cross(std::fabs(t.y) < 0.9f ? V(0, 1, 0) : V(1, 0, 0), t)), y = cross(t, x), e = p - k.a;
@@ -51,7 +56,10 @@ static float one_pole(const pole& k, v3 p, tim* q) {
 static int which(v3 p, tim* q, float* d) {
 	int w = 0; float m = 9.0f;
 	const std::vector<pole>& P = poles();
-	for (size_t i = 0; i < P.size(); i++) { tim t; const float e = one_pole(P[i], p, &t); if (e < m) { m = e; w = (int)i; if (q) *q = t; } }
+	for (size_t i = 0; i < P.size(); i++) { tim t; const float e = one_pole(P[i], p, &t); if (e < m) { w = (int)i; if (q) *q = t; } m = P[i].melt > 0 ? smin(m, e, P[i].melt) : std::fmin(m, e); }
+#ifdef EXTRA
+	m = extra(p, m, q);
+#endif
 	if (d) *d = m;
 	return w;
 }

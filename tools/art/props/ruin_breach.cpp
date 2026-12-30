@@ -18,7 +18,7 @@ static float topline(float x) {
 }
 static float hollow(float x, float y) { return std::fabs(x - 0.42f - 0.10f * y) - (0.13f + 0.40f * y + 0.07f * gn(V(x * 3.0f, y * 3.0f, 0.5f), 12)); }      // 豁口：负的在里头
 // 墙当中填的土：顶比石头矮一拃，到塌口和两头就塌下去
-static float core(float x) { return std::fmin(topline(x) - 0.20f, std::fmax(std::fmin(1.5f * (x + 2.20f), 1.35f * (0.22f - x)), std::fmin(1.8f * (x - 1.05f), 1.3f * (2.42f - x)))); }
+static float core(float x) { return std::fmin(topline(x) - 0.20f, std::fmax(std::fmin(2.4f * (x + 2.20f), 1.35f * (0.22f - x)), std::fmin(1.8f * (x - 1.05f), 1.3f * (2.42f - x)))); }
 static const v3 ROCK = {1.36f, 0.24f, 0.04f}, ROCKR = {0.52f, 0.42f, 0.44f};
 static bool rock(float x, float y, float k) { return sqr((x - ROCK.x) / (ROCKR.x * k)) + sqr((y - ROCK.y) / (ROCKR.y * k)) < 1.0f; }
 

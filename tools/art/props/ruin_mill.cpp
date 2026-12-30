@@ -33,6 +33,8 @@ static float marks(const ash& s, v3 q, v3 u, float d) {
 	return d;
 }
 
+// 墩子里头填的土有多高：往右塌下去，前头也陷了一块。正对着光又正好侧着给人看的一片平土会亮成一条条拉长的丝，所以让它朝前斜，再嵌上垫芯的碎石头
+static float plug(float x, float z) { return 0.47f - 0.95f * std::fmax(x + 0.06f, 0.0f) - 0.85f * std::fmax(z + 0.05f, 0.0f); }
 static void lay() {
 	// 墩子：先垒成一面直的，再卷起来。右边塌了一个口
 	const float R = 0.60f, L = 6.2831853f * 0.60f;
@@ -60,6 +62,11 @@ static void lay() {
 #ifndef UNSETTLED
 	#include "settled/ruin_mill.inc"
 #endif
+	for (int i = 0; i < 13; i++) {                                                                       // 墩子芯里垫的碎石头，露着半个头
+		const float x = -0.02f + 0.40f * (i + rnd1(i, 5421)) / 13.0f, z = -0.24f + 0.50f * rnd1(i, 5422), r = 0.042f + 0.034f * rnd1(i, 5423);
+		if (std::hypot(x, z) < 0.10f || std::hypot(x, z) > 0.42f) continue;
+		lump(MID + V(x, plug(x, z) + 0.25f * r, z), V(r * 1.45f, r * 0.85f, r), 5400 + i, 360.0f * rnd1(i, 5424), 34.0f * (rnd1(i, 5425) - 0.5f), -24.0f + 40.0f * (rnd1(i, 5426) - 0.5f)).mud = 0;
+	}
 }
 static float soil(v3 p) {
 	if (p.y > 0.80f) return 9.0f;
@@ -67,7 +74,7 @@ static float soil(v3 p) {
 		{-0.42f, -0.04f, 0.86f, 0.82f, 0.075f}, { 0.22f, 0.02f, 0.66f, 0.72f, 0.120f}, { 1.12f, 0.56f, 0.52f, 0.46f, 0.055f}, { 0.72f, 0.16f, 0.60f, 0.60f, 0.045f},
 	};
 	float d = mound(p, M), x = p.x - MID.x, z = p.z - MID.z, w = 0.030f * gn(p * 3.7f, 66) + 0.012f * gn(p * 11.0f, 67);
-	return smin(d, smax((std::hypot(x, z) - 0.43f + w) * 0.95f, (p.y - 0.47f + 0.95f * std::fmax(x + 0.06f, 0.0f) + w) * 0.70f, 0.05f), 0.07f);      // 墩子里头填的土，跟着往右塌
+	return smin(d, smax((std::hypot(x, z) - 0.43f + w) * 0.95f, (p.y - plug(x, z) + w) * 0.62f, 0.05f), 0.07f);      // 墩子里头填的土，跟着往右塌
 }
 
 // ---------------- 木头：折断的轴桩、碾砣里的断轴、拉碾砣的横杆 ----------------

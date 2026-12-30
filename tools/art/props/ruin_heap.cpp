@@ -41,6 +41,10 @@ static void lay() {
 #ifndef UNSETTLED
 	#include "settled/ruin_heap.inc"
 	for (ash& s : STONES) if (s.loose == 11) swing(s, s.at, 0.0f, -10.0f, 36.0f, V(-0.03f, -0.055f, 0.0f));      // 滚到最前头立住的那块方石头，推倒它：直直立着像块碑
+	for (ash& s : STONES) {                                                                             // 断墙最上头：拿掉一块，剩下那块往右错开半块、歪过去，不然两块正正叠着像人垒的石塔
+		if (s.loose == 56) s.at.y = -9.0f;
+		if (s.loose == 45) swing(s, s.at, -8.0f, 2.0f, -13.0f, V(0.17f, -0.045f, 0.10f));
+	}
 #endif
 }
 static float soil(v3 p) {
