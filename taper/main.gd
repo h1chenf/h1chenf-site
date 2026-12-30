@@ -329,6 +329,7 @@ func _crawl() -> void:
 func _act() -> void:
 	hero.step()
 	get_tree().call_group("foe", "step")
+	sound.follow(foes())
 	if room.kept and not _beaten.has(room_id) and _all_down():          # 倒下的那一刻就记，不等它化完墨
 		_beaten[room_id] = true
 		save.beat(room_id)

@@ -198,6 +198,12 @@ func bar() -> Dictionary:
 		"note": "血 %s / %d　失衡 %d%%　%s%s" % [str(snappedf(hp, 0.1)), int(full), roundi(stagger * 100.0), "前半场" if phase == 1 else "后半场", "　能斩颈了" if executable else ""]}
 
 
+func cue() -> Dictionary:
+	if state == "melt" or state == "gone":
+		return {"who": "crane", "clip": "melt", "t": _melt * MELT, "n": 0.0}
+	return {"who": "crane", "clip": clip, "t": t, "n": float(Clips.clip(clip)["n"])}
+
+
 func between(k: float) -> void:
 	figure.between(k)
 
