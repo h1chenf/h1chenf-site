@@ -92,13 +92,13 @@ func struck(hit: Dictionary, busy: bool = false, front: bool = false) -> int:
 	return SHIVER
 
 
-## 亮金芒的招被架住了。dir = 往哪边退。
-func parried(dir: int) -> int:
+## 亮金芒的招被架住了。dir = 往哪边退；keep = 僵足了的几成，主角的壳越厚越长（nums.gd 的 daze）。
+func parried(dir: int, keep: float) -> int:
 	_quiet = 0
 	if broken <= 0.0 and _gain("parried"):
 		_sway(dir, true)
 		return BREAK
-	t = float(rule["parried"]) * Tiers.PARRIED_BARE
+	t = float(rule["parried"]) * keep
 	phase = "stun"
 	at = 0.0
 	_sway(dir, true)

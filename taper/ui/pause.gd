@@ -58,9 +58,9 @@ func _build() -> void:
 		_row(cams, ["要", "不要"], func() -> int: return 0 if main.cam.on[k] else 1,
 			func(i: int) -> void: main.cam.on[k] = i == 0)
 	var blood: HBoxContainer = _box(col, HBoxContainer.new(), 14)
-	_label(blood, "血条：他死过几次，看看有多长", PAPER)
-	var steps: Array = main.hero.Nums.SHELL.map(func(row: Array) -> int: return row[0])
-	_row(blood, steps.map(func(n: int) -> String: return "%d 次" % n), func() -> int: return steps.rfind_custom(func(n: int) -> bool: return main.deaths >= n),
+	_label(blood, "壳：当他死过几次，血、伤害、架刀跟着换", PAPER)
+	var steps: Array = main.hero.Nums.SHELL.map(func(row: Dictionary) -> int: return row["from"])
+	_row(blood, main.hero.Nums.SHELL.map(func(row: Dictionary) -> String: return "%d 次 %s" % [row["from"], row["name"]]), func() -> int: return steps.rfind_custom(func(n: int) -> bool: return main.deaths >= n),
 		func(i: int) -> void: main.set_deaths(steps[i]))
 	_label(col, "招式：打着顺不顺手", PAPER)
 	var moves: GridContainer = _grid(col, 4)

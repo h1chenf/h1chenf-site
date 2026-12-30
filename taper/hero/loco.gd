@@ -110,6 +110,11 @@ func aloft() -> bool:
 	return flying or _air >= 0
 
 
+## 这一格踩着地的那只脚在身前多远，往脸朝的那边算；NAN = 脚都不在地上。
+func foot() -> float:
+	return _foot[id]
+
+
 ## 起跳头几格：身子已经往上走了，脚还踩着地。这时候按影穿，当贴着地闪。
 func planted() -> bool:
 	return active and flying and _rose and not is_nan(_foot[id])

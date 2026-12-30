@@ -8,6 +8,7 @@ extends CharacterBody3D
 signal swung(id: String)                          ## 出了一招
 signal struck(foe: Node3D, hit: Dictionary)       ## 砍中了，hit 里有什么见 foes/foe.gd 的 take_hit
 signal parried(at: Vector2)
+signal trod(run: bool, land: bool)               ## 一只脚沾地：跑着的、跳下来落地的
 signal grazed                                     ## 擦着刀躲开了
 signal was_hit
 signal died                                       ## 血没了，碎开
@@ -19,9 +20,12 @@ const Figure: GDScript = preload("res://hero/figure.gd")
 const Pad: GDScript = preload("res://core/pad.gd")
 const Foe: GDScript = preload("res://foes/foe.gd")
 const TICK: float = 60.0
+const NEW_FOOT: float = 0.3         ## 踩着的脚一格里挪开这么远，就是换了一只
+const TROD_GAP: int = 8              ## 两声脚步至少隔几格
 const SNAP: float = 0.17             ## 脚离地这么近就算踩着
 
 var pad: Pad = Pad.new()
+var sound: Node                      ## 挥刀声要问它提前几格。main 给
 var loco: Loco = Loco.new()
 var moves: Moves = Moves.new()
 var figure: Figure
@@ -37,7 +41,8 @@ var dodge_t: int = -1                ## 影穿走了几格，-1 = 没在闪
 var parry_t: int = -1                ## 架刀按下几格了，-1 = 挡不住
 var parry_pose: int = 0
 var parry_n: int = 0                 ## 架刀这个动作放到第几格
-var full: int = Nums.HP              ## 满血几滴，死得越多越多。main 重来的时候给
+var shell: Dictionary = Nums.SHELL[0]    ## 身上的壳是哪一段。main 重来的时候叫 wear() 换
+var full: int = Nums.HP              ## 满血几滴，壳越厚越多
 var hp: int = full
 var dead: bool = false
 var crit: bool = false               ## 刚擦着刀躲开：下一刀暴击
@@ -51,6 +56,7 @@ var _slash: String = ""              # 平砍上一下出的是哪个，这一�
 var _queued: bool = false            # 这一招里又按过 J
 var _want: String = ""               # 提前按的技能
 var _want_t: int = 0
+var _blown: int = 0                  # 这一招前几段的挥刀声已经放过了
 var _seg: int = -1
 var _hit_now: Array[Node3D] = []     # 这一段已经砍中的
 var marked: Dictionary[Node3D, String] = {}      ## 这一招里砍中过谁、最后砍中哪一块（拽线那一下打的是它们）
@@ -73,6 +79,9 @@ var _air_used: bool = false
 var _air_n: int = 0
 var _jumping: bool = false
 var _landed: int = 0
+var _sole: float = NAN                # 踩着地的那只脚在房间里的左右，NAN = 脚都不在地上
+var _sole_mine: bool = false         # 上一格身子归走跑跳那一套管
+var _trod: int = 99                  # 上一次脚沾地过了几格
 var _dodge_dir: int = 1
 var _seen: Dictionary[String, int] = {}          # 影穿起步时，敌人的哪一块在前面（1）还是后面（-1）
 var _graze_done: bool = false        # 这一次影穿已经擦过一刀了
@@ -115,6 +124,7 @@ func reset(at: Vector2, face: int = 1) -> void:
 		set(v, 0)
 	marked = {}
 	_hit_now = []
+	_sole_mine = false
 	_slash = ""
 	hp = full
 	dead = false
@@ -136,6 +146,7 @@ func reset(at: Vector2, face: int = 1) -> void:
 ## 换房间：手上的事都不停，只把人挪到新房间的坐标里。
 func carry(by: Vector3) -> void:
 	position += by
+	_sole += by.x
 	_was_at += by
 	_now_at += by
 
@@ -164,6 +175,7 @@ func step() -> void:
 	var dir: int = pad.side()
 	var push_x: float = _step_move() if not mv.is_empty() else 0.0
 	_move_body(dir, push_x)
+	_tread()
 	if not mv.is_empty():
 		_cut()
 		_chain()
@@ -187,7 +199,7 @@ func _count_down() -> void:
 		parry_n += 1
 	if parry_t >= 0:
 		parry_t += 1
-		if parry_t > Nums.PARRY_OPEN:
+		if parry_t > int(shell["open"]):
 			parry_t = -1
 
 
@@ -222,6 +234,18 @@ func _retry() -> void:
 		dodge()
 	if _jump_buf > 0 and is_on_floor():
 		jump()
+
+
+## 脚沾地出一声。动作表里每一格写着踩着的那只脚在身前多远，一下跳开了，就是换了只脚踩下去。
+func _tread() -> void:
+	_trod += 1
+	var mine: bool = loco.active and _by == "loco"
+	var now: float = position.x + loco.foot() * loco.face if mine else NAN
+	if mine and _sole_mine and not is_nan(now) and (is_nan(_sole) or absf(now - _sole) > NEW_FOOT) and _trod >= TROD_GAP:
+		_trod = 0
+		trod.emit(running or loco.kind() in ["run", "dash"], false)
+	_sole = now
+	_sole_mine = mine
 
 
 func _wants_run(dir: int) -> bool:
@@ -313,6 +337,17 @@ func dodge() -> void:
 	dodge_t = 0
 
 
+## 碎过 deaths 次，换上那一段壳。血不在这儿补。
+func wear(deaths: int) -> void:
+	shell = Nums.shell(deaths)
+	full = shell["hp"]
+
+
+## 身上的壳是第几段，0 是裸影。
+func shell_at() -> int:
+	return Nums.SHELL.find(shell)
+
+
 func _can_parry() -> bool:
 	return not busy() and _parry_cd <= 0 and is_on_floor() and not _mid_cut()
 
@@ -326,7 +361,7 @@ func parry() -> void:
 	_parry_buf = 0
 	stop = 0
 	parry_t = 0
-	_parry_cd = Nums.PARRY_CD
+	_parry_cd = shell["cd"]
 	parry_pose = Nums.PARRY_POSE
 	parry_n = 0
 	if _by == "parry":                      # 上一下的架势还摆着就又架：从现在的样子揉过去
@@ -435,6 +470,7 @@ func start(id: String, from: int = 0, mult: float = 1.0) -> void:
 	mface = facing
 	_mult = mult
 	_seg = seg
+	_blown = seg + 1
 	_queued = false
 	_caught = false
 	marked = {}
@@ -624,6 +660,7 @@ func guarding() -> bool:
 func _cut() -> void:
 	if mv.is_empty() or (mv.has("guard") and not _caught):
 		return
+	_whoosh()
 	var i: int = _window()
 	if i < 0:
 		return
@@ -631,7 +668,6 @@ func _cut() -> void:
 	if i != _seg:
 		_seg = i
 		_hit_now.clear()
-		get_tree().call_group("sound", "play", "swing", -6.0 if _heavy(h) else -10.0)
 	var threaded: bool = h.get("who", "") == "threaded"
 	var r: Rect2 = cut_rect()
 	for f: Foe in (marked.keys() if threaded else _foes()):
@@ -655,6 +691,20 @@ func _touched(f: Foe, r: Rect2, threaded: bool) -> String:
 	return ""
 
 
+## 挥刀的风声要赶在砍中人那一格之前起来，一段一声。从半截接进来、提前不了那么多的，从声音中间放起。
+func _whoosh() -> void:
+	var hs: Array = mv["hits"]
+	while _blown < hs.size() and mt >= int(hs[_blown]["t"]) + int(hs[_blown]["n"]):
+		_blown += 1
+	if _blown >= hs.size() or (mv.has("slam") and mt < int(mv["slam"])):          # 断岳贯落多久说不准，落地了再放
+		return
+	var heavy: bool = _heavy(hs[_blown])
+	var skip: int = mt - int(hs[_blown]["t"]) + sound.swing_lead(heavy)
+	if skip >= 0:
+		_blown += 1
+		sound.swing(heavy, skip)
+
+
 ## 砍中了：碰到的这一格就掉血、溅墨，两边一起顿。
 func _wound(f: Foe, part: String, h: Dictionary, r: Rect2, threaded: bool) -> void:
 	var box: Rect2 = f.hurts()[part]
@@ -663,7 +713,7 @@ func _wound(f: Foe, part: String, h: Dictionary, r: Rect2, threaded: bool) -> vo
 	var heavy: bool = crit or _heavy(h)
 	var n: int = int(h["stop"]) + (Nums.STOP_HEAVY if heavy else 0) + (Nums.STOP_HEAVY if crit else 0)
 	var touch: Rect2 = r.intersection(box)
-	var hit: Dictionary = {"move": mv["id"], "dmg": float(h["dmg"]) * _mult * (Nums.CRIT if crit else 1.0), "heavy": heavy, "kind": h["feel"], "crit": crit,
+	var hit: Dictionary = {"move": mv["id"], "dmg": float(h["dmg"]) * float(shell["dmg"]) * _mult * (Nums.CRIT if crit else 1.0), "heavy": heavy, "kind": h["feel"], "crit": crit,
 		"dir": -dir if threaded else dir, "at": touch.get_center() if touch.has_area() else box.get_center(), "part": part,
 		"stop": mini(n, Nums.STOP_MAX), "push": float(h.get("push", -1.0))}
 	if h["feel"] == "拽":
@@ -775,6 +825,9 @@ func _aloft() -> bool:
 
 func _land(dir: int) -> void:
 	var fell: bool = _air_n > 2
+	if fell:
+		_trod = 0
+		trod.emit(true, true)
 	_jumping = false
 	_air_n = 0
 	_air_used = false
@@ -881,7 +934,7 @@ func _parry_ok(f: Foe, r: Rect2) -> void:
 		return
 	parry_t = -1
 	_parry_cd = maxi(Nums.PARRY_AGAIN - stop, 0)       # 架中了马上能再架，按空了才等满。顿住的几格不走数，先扣掉
-	_push = -float(facing) * Nums.PARRY_PUSH
+	_push = -float(facing) * float(shell["push"])
 	parry_pose = 10
 	_riposte = Nums.RIPOSTE
 
@@ -903,7 +956,9 @@ func _take_hit(from_x: float, dmg: int, broke: bool, f: Foe) -> void:
 	_vy = Nums.HURT_HOP
 	_queued = false
 	_take("hurt", 3)
-	get_tree().call_group("sound", "play", "hurt")
+	if broke:
+		get_tree().call_group("sound", "burst")
+	get_tree().call_group("sound", "hurt", shell_at(), broke, hp <= 0)
 	was_hit.emit()
 	if hp <= 0:
 		_die()

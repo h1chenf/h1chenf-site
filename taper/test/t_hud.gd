@@ -70,7 +70,7 @@ func _pieces() -> void:
 		var p: Array = hud.blood.info["pieces"].get(id, [0, 0, 0, 0])
 		return not sheet.encloses(Rect2(p[0], p[1], p[2], p[3])) or p[2] * p[3] == 0)
 	t.ok(lost.is_empty(), "血条和针脚用的料子，图上一块不缺", lost)
-	t.ok(h.Nums.SHELL.all(func(row: Array) -> bool: return int(row[1]) <= cells), "死得最多的那一档，格子也够", cells)
+	t.ok(h.Nums.SHELL.all(func(row: Dictionary) -> bool: return int(row["hp"]) <= cells), "死得最多的那一档，格子也够", cells)
 
 
 func _quiet() -> void:
@@ -107,28 +107,28 @@ func _stitches() -> void:
 
 
 func _tear() -> void:
-	m.deaths = 2
+	m.deaths = h.Nums.SHELL[2]["from"]
 	await _face()
-	t.ok(h.hp == 5 and _whole() == [true, true, true, true, true], "死过两次，满血五格：三滴墨，两块她缝的", _whole())
+	t.ok(h.hp == 6 and _whole() == [true, true, true, true, true, true], "穿着裹躯，满血六格：三滴墨，三块她缝的", _whole())
 	_hurt()
 	await t.ticks(3)
-	t.ok(_whole() == [true, true, true, true, false], "挨一下，从右边撕起", _whole())
-	_hurt(2)
+	t.ok(_whole() == [true, true, true, true, true, false], "挨一下，从右边撕起", _whole())
+	_hurt(3)
 	await t.ticks(3)
-	t.ok(_whole() == [true, true, false, false, false], "撕完她缝的，才洒他自己的墨", _whole())
+	t.ok(_whole() == [true, true, false, false, false, false], "撕完她缝的，才洒他自己的墨", _whole())
 	m.home()
 	await t.ticks(2)
-	t.ok(h.hp == 5 and m.deaths == 2 and not hud.blood.visible, "按 Z 重来：满血，不算死，当场收掉", [h.hp, m.deaths])
+	t.ok(h.hp == 6 and m.deaths == h.Nums.SHELL[2]["from"] and not hud.blood.visible, "按 Z 重来：满血，不算死，当场收掉", [h.hp, m.deaths])
 	m.deaths = 0
 
 
-## Esc 那一页点“死过 12 次”：当场缝上去给他看，看完收掉。
+## Esc 那一页一段一段点过去：当场缝上去给他看，看完收掉。
 func _sew() -> void:
 	m.home()
-	for row: Array in h.Nums.SHELL:
-		m.set_deaths(int(row[0]))
+	for row: Dictionary in h.Nums.SHELL:
+		m.set_deaths(int(row["from"]))
 		await t.ticks(80)
-		t.ok(h.hp == int(row[1]) and _whole().size() == h.hp and not _whole().has(false), "死过 %d 次，%d 格" % row, _whole())
+		t.ok(h.hp == int(row["hp"]) and _whole().size() == h.hp and not _whole().has(false), "死过 %d 次，%d 格" % [row["from"], row["hp"]], _whole())
 		t.ok(hud.blood.visible, "点了就看得到")
 	await t.ticks(hud.blood.stay + hud.blood.OUT)
 	t.ok(not hud.blood.visible, "看完自己收掉")

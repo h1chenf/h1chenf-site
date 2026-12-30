@@ -1,0 +1,375 @@
+{
+ "step": {
+  "wet": [
+   -18.8,
+   -11.2,
+   -8.7,
+   -2.1
+  ],
+  "dry": [
+   -18.8,
+   -22.4,
+   -15.3,
+   -3.1
+  ],
+  "shell": [
+   -18.8,
+   -18.4,
+   -16.8,
+   -4.3
+  ],
+  "contact_at": 0.012,
+  "jitter": {
+   "db": 0.8,
+   "pitch": 0.03
+  },
+  "walk_gap": 0.4417,
+  "run_gap": 0.3,
+  "land": {
+   "wet": [
+    -23.9,
+    -16.0,
+    -12.0,
+    -3.8
+   ],
+   "dry": [
+    -23.9,
+    -22.5,
+    -14.4,
+    -5.6
+   ],
+   "shell": [
+    -23.9,
+    -19.0,
+    -16.3,
+    -5.7
+   ]
+  }
+ },
+ "snip": {
+  "first": {
+   "db": -8.7,
+   "cut_at": 0.34
+  },
+  "wake": {
+   "db": -12.0,
+   "cut_at": 0.2
+  },
+  "burst": {
+   "db": -8.1,
+   "cut_at": 0.02
+  }
+ },
+ "rain": {
+  "db": -7.0,
+  "loop": true,
+  "near": {
+   "indoor": "indoor",
+   "street": "street",
+   "open": "open",
+   "eaves": "eaves"
+  }
+ },
+ "places": {
+  "indoor": {
+   "rain": "indoor",
+   "rain_db": -10,
+   "step": "shell"
+  },
+  "street": {
+   "rain": "street",
+   "step": "wet"
+  },
+  "open": {
+   "rain": "open",
+   "step": "wet"
+  },
+  "eaves": {
+   "rain": "eaves",
+   "step": "dry"
+  },
+  "crane_fight": {
+   "rain": [
+    "street",
+    "open"
+   ],
+   "by": "鹤剩多少血，越少越往 open 靠",
+   "step": "dry"
+  }
+ },
+ "hit": {
+  "parry": 2.0,
+  "cut": 2.0,
+  "heavy": 2.0,
+  "pitch": 0.05
+ },
+ "master": {
+  "db": -3.0,
+  "limiter_ceiling_db": -0.5
+ },
+ "swing": {
+  "db": -11.0,
+  "peak_at": {
+   "light": 0.09,
+   "heavy": 0.14
+  },
+  "n": {
+   "light": 5,
+   "heavy": 3
+  },
+  "pitch": 0.05
+ },
+ "hurt": {
+  "db": -3.0,
+  "hit_at": 0.004,
+  "n": 4,
+  "pitch": 0.04,
+  "fatal_db": -3.0,
+  "guard_break": {
+   "late": 0.067,
+   "db": -4.0
+  }
+ },
+ "shatter": {
+  "db": -2.0,
+  "start_at": 0.004,
+  "n": 3,
+  "pitch": 0.03
+ },
+ "burn": {
+  "db": -4.0,
+  "start_at": 0.004,
+  "n": 4,
+  "pitch": 0.04
+ },
+ "foes": {
+  "db": {
+   "gold": -5.8,
+   "red": -14.3,
+   "red2": -13.5,
+   "drip": -16.0,
+   "slide": -14.7,
+   "rise": -13.8,
+   "wring": -15.9,
+   "sweep": -13.6,
+   "push": -12.6,
+   "flop": -10.2,
+   "die": -10.8,
+   "sink": -14.9,
+   "step": -14.7,
+   "turn": -18.0,
+   "coil": -15.4,
+   "stab": -11.3,
+   "stuck": -4.6,
+   "pop": -7.4,
+   "dip": -11.0,
+   "drag": -10.3,
+   "flick": -8.1,
+   "kick": -10.7,
+   "skid": -14.2,
+   "dive": -11.1,
+   "burst": -6.3,
+   "leap": -7.5,
+   "grab": -9.0,
+   "claw": -11.0,
+   "drop": -8.0,
+   "strike": -2.4,
+   "tug": -5.9,
+   "bead": -11.9,
+   "struggle": -5.8,
+   "land": -5.8,
+   "kneel": -6.3,
+   "getup": -12.9,
+   "neck": -11.4,
+   "melt": -11.1
+  },
+  "n": {
+   "gold": 4,
+   "red": 3,
+   "red2": 3,
+   "drip": 2,
+   "slide": 3,
+   "rise": 2,
+   "wring": 4,
+   "sweep": 4,
+   "push": 3,
+   "flop": 3,
+   "die": 3,
+   "sink": 2,
+   "step": 6,
+   "turn": 3,
+   "coil": 3,
+   "stab": 3,
+   "stuck": 3,
+   "pop": 3,
+   "dip": 2,
+   "drag": 3,
+   "flick": 2,
+   "kick": 4,
+   "skid": 2,
+   "dive": 3,
+   "burst": 3,
+   "leap": 2,
+   "grab": 2,
+   "claw": 4,
+   "drop": 3,
+   "strike": 3,
+   "tug": 2,
+   "bead": 5,
+   "struggle": 2,
+   "land": 2,
+   "kneel": 2,
+   "getup": 2,
+   "neck": 2,
+   "melt": 2
+  },
+  "pitch": 0.03,
+  "fade_ticks": 3,
+  "fade_always": [
+   "slide"
+  ],
+  "fade_never": [
+   "bead",
+   "step"
+  ],
+  "far": {
+   "from_m": 5.0,
+   "db_per_m": -1.0,
+   "most_db": -12.0
+  },
+  "waver": {
+   "drip": [
+    [0, "drip"]
+   ],
+   "slide": [
+    [0, "slide"]
+   ],
+   "back": [
+    [0, "slide"],
+    [75, "slide"]
+   ],
+   "near": [
+    [0, "slide", -6],
+    [75, "slide", -6]
+   ],
+   "rise": [
+    [0, "rise"]
+   ],
+   "sweep": [
+    [0, "gold"],
+    [0, "wring"],
+    [20, "sweep"]
+   ],
+   "push": [
+    [0, "gold"],
+    [0, "wring"],
+    [23, "push"]
+   ],
+   "landed": [
+    [0, "flop"]
+   ],
+   "landed_dead": [
+    [0, "flop", -6]
+   ],
+   "dead": [
+    [3, "die"]
+   ],
+   "sink": [
+    [0, "sink"]
+   ],
+   "climb": [
+    [0, "drip", -6]
+   ]
+  },
+  "crane": {
+   "walk": [
+    [41, "step"],
+    [86, "step"]
+   ],
+   "turn": [
+    [0, "turn"]
+   ],
+   "dianmo": [
+    [0, "coil"],
+    [45, "gold"],
+    [61, "stab"]
+   ],
+   "dianmo_stuck": [
+    [9, "stuck"],
+    [80, "pop"]
+   ],
+   "tuobi": [
+    [31, "dip"],
+    [35, "red"],
+    [60, "drag"],
+    [106, "flick"]
+   ],
+   "hebu": [
+    [0, "red2"],
+    [6, "kick"],
+    [23, "kick"],
+    [44, "skid"],
+    [78, "red"],
+    [95, "dive"],
+    [108, "burst"]
+   ],
+   "xuanzhen_up": [
+    [42, "leap"],
+    [79, "grab"]
+   ],
+   "hang_fwd": [
+    [21, "claw"],
+    [40, "claw"]
+   ],
+   "hang_back": [
+    [21, "claw"],
+    [40, "claw"]
+   ],
+   "strike": [
+    [30, "claw"],
+    [36, "red"],
+    [48, "drop"],
+    [53, "dive"],
+    [58, "claw"],
+    [66, "strike"],
+    [88, "pop", -8],
+    [103, "claw"]
+   ],
+   "stuck": [
+    [30, "claw"],
+    [36, "red"],
+    [48, "drop"],
+    [53, "dive"],
+    [58, "claw"],
+    [66, "strike"],
+    [75, "tug"]
+   ],
+   "struggle": [
+    [0, "struggle"]
+   ],
+   "free": [
+    [10, "pop"],
+    [59, "land"]
+   ],
+   "kneel": [
+    [25, "kneel"]
+   ],
+   "getup": [
+    [0, "getup"]
+   ],
+   "death": [
+    [37, "neck"]
+   ],
+   "melt": [
+    [0, "melt"]
+   ]
+  },
+  "bead": {
+   "idle": [70, 130],
+   "walk": [70, 130],
+   "hang": [70, 130],
+   "kneel_hold": [45, 90],
+   "idle_shaky": [20, 42]
+  }
+ }
+}

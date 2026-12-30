@@ -1,11 +1,14 @@
 extends RefCounted
-## 架刀：架中了马上能再架，一串快刀可以一刀一刀接；按空了要等 0.55 秒。
+## 架刀：架中了马上能再架，一串快刀可以一刀一刀接；按空了要等 0.55 秒。这是裸影的；壳越厚越好架，砍得越重。
 
 const Nums: GDScript = preload("res://hero/nums.gd")
+const Body: GDScript = preload("res://foes/body.gd")
+const Foe: GDScript = preload("res://foes/foe.gd")
 
 var t: Node
 var h: CharacterBody3D
 var caught: int = 0
+var slid: float = 0.0                ## 上一回 _meet，人往后退了多远
 
 
 ## 假对手：就是木桩，只是横杆第几格碰到人由 at 写死。被架住了也不顿，好量准隔几格。
@@ -28,7 +31,7 @@ func run(test: Node) -> void:
 	h = t.main.hero
 	h.parried.connect(_note)
 	var again: int = Nums.PARRY_AGAIN
-	var wait: int = Nums.PARRY_CD
+	var wait: int = h.shell["cd"]
 	var got: int = await _meet([0, 12, 24], [-3, 9, 21])
 	t.ok(got == 3, "0.2 秒一刀的三刀，一刀一刀都架住", got)
 	got = await _meet([0, again], [-3, 2])
@@ -39,7 +42,54 @@ func run(test: Node) -> void:
 	t.ok(got == 1, "按空了，等满 %d 格又能架" % wait, got)
 	got = await _meet([0], [1 - wait, -2])
 	t.ok(got == 0, "按空了，没等满架不住", got)
+	await _shells()
 	h.parried.disconnect(_note)
+
+
+## 壳的四段：几次换哪一段，架刀、伤害、架住人家僵多久跟着换。
+func _shells() -> void:
+	t.ok(Nums.SHELL.map(func(row: Dictionary) -> String: return row["name"]) == ["裸影", "缝腕", "裹躯", "披衣"] and Nums.SHELL[0]["from"] == 0, "壳就这四段")
+	for i: int in range(1, Nums.SHELL.size()):          # 次数照表里的查，改了表这儿不用跟着改
+		var from: int = Nums.SHELL[i]["from"]
+		t.ok(Nums.shell(from - 1) == Nums.SHELL[i - 1] and Nums.shell(from) == Nums.SHELL[i], "碎到第 %d 次换上%s" % [from, Nums.SHELL[i]["name"]])
+	t.ok(Nums.shell(999) == Nums.SHELL[-1], "碎得再多也是最后一段")
+	var dmg: Array[float] = []
+	var daze: Array[float] = []
+	for row: Dictionary in Nums.SHELL:
+		h.wear(int(row["from"]))
+		var early: int = -int(row["open"])
+		var got: int = await _meet([0], [early])
+		t.ok(got == 1 and (slid > 0.05) == (row["push"] > 0.0), "%s：提前 %d 格架得住，%s" % [row["name"], -early, "退半步" if row["push"] > 0.0 else "不退"], [got, slid])
+		got = await _meet([0], [early - 1])
+		t.ok(got == 0, "%s：再早一格架不住" % row["name"], got)
+		got = await _meet([0], [-int(row["cd"]) - 2, -2])
+		t.ok(got == 1, "%s：按空了，等满 %d 格又能架" % [row["name"], row["cd"]], got)
+		dmg.append(await _one_cut())
+		var b: Body = Body.new("小怪")
+		b.parried(1, h.shell["daze"])
+		daze.append(b.t)
+	for i: int in range(1, dmg.size()):
+		t.near(dmg[i] / dmg[0], Nums.SHELL[i]["dmg"], 0.001, "%s：平砍重几成" % Nums.SHELL[i]["name"])
+		t.ok(daze[i] > daze[i - 1], "%s：架住人家，僵得更久" % Nums.SHELL[i]["name"], daze)
+	t.main.set_deaths(0)
+
+
+## 平砍一刀，砍中的那一下多少伤害。
+func _one_cut() -> float:
+	await t.put(-6.0)
+	var foe: Foe = preload("res://foes/post.gd").new()
+	foe.position.x = h.position.x + 1.0
+	t.main.room.add_child(foe)
+	var seen: Array[float] = []
+	var note: Callable = func(_f: Node3D, hit: Dictionary) -> void: seen.append(hit["dmg"])
+	h.struck.connect(note)
+	t.hold("attack")
+	await t.ticks(1)
+	t.release("attack")
+	await t.ticks(60)
+	h.struck.disconnect(note)
+	foe.free()
+	return seen[0] if not seen.is_empty() else 0.0
 
 
 func _note(_at: Vector2) -> void:
@@ -61,5 +111,6 @@ func _meet(blades: Array, presses: Array) -> int:
 		else:
 			t.release("parry")
 		await t.ticks(1)
+	slid = absf(h.position.x + 6.0)
 	foe.free()
 	return caught
