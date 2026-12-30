@@ -25,6 +25,7 @@ func run(test: Node) -> void:
 	t.ok(h.figure.soles._d.size() == h.figure.frames() * 4, "脚下一步落在哪，那张表跟动作一格对一格（tools/taper/soles.py）", [h.figure.soles._d.size() / 4, h.figure.frames()])
 	_flat()
 	_walk()
+	_brake()
 	_stand()
 	_moves()
 	_armed()
@@ -125,6 +126,33 @@ func _walk() -> void:
 	t.ok(_cut[0] < 0.01, "抬着的脚不伸进石棱", _cut)
 	t.ok(_knee[0] < 3.0, "上下石阶，膝盖不往后折", _knee)
 	t.ok(slow[0] < 0.08, "石阶上步子收小了，人走得一样快", slow)
+
+
+## 走着跑着下石阶，走到哪儿都能松手停住：后脚拖在身后，别翻到胯那么高。
+func _brake() -> void:
+	_cut = [0.0]
+	_sunk = [0.0]
+	_knee = [0.0]
+	var high: Array = [-INF]
+	for s: Array in STEPS:
+		var way: int = 1 if m.room_id == s[0] and m.room.height(s[1]) > m.room.height(s[2]) or s[0] == "cliff" else -1
+		for run: bool in [false, true]:
+			for k: int in 7:
+				for off: int in [14, 19, 24, 30]:
+					_put(s[0], (s[1] if way > 0 else s[2]) + way * (k * 0.3 - 0.4), way)
+					_hold(PackedStringArray(["right" if way > 0 else "left"] + (["run"] if run else [])))
+					var what: String = "%s %.0f %s 第 %d 个起点 第 %d 格松手" % [s[0], s[1], "跑" if run else "走", k, off]
+					for i: int in off + 36:
+						if i == off:
+							h.pad.fake.clear()
+						_measure(1, what)
+						if m.room_id != s[0]:
+							break
+						var hip: float = h.figure.bone_at("hips").y
+						_most(high, maxf(h.figure.bone_at("toe_R").y, h.figure.bone_at("toe_L").y) - hip, what, i)
+	t.ok(high[0] < -0.22, "下石阶急停，后脚不翻到胯那么高", high)
+	t.ok(_cut[0] < 0.03 and _sunk[0] < 0.03, "停的时候脚不伸进石头", [_cut, _sunk])
+	t.ok(_knee[0] < 3.0, "停的时候膝盖不往后折", _knee)
 
 
 func _stand() -> void:

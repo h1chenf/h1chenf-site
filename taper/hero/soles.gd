@@ -28,11 +28,14 @@ const NEARER: float = 0.08           ## 下石阶，脚落得离身子近一点
 const STRETCH: float = 2.0           ## 挑哪一级踩：够不着的一米，抵得上远这么多米
 const FOLD: float = 0.36             ## 抬着的脚，踝骨离胯最近多少，米
 const CALM: float = 0.55             ## 下石阶，后脚抬起来比平地上少几成
+const BEHIND: float = 0.45           ## 看身后这么远的路高不高：高，就是脸朝下坡
+const TRAIL: Vector2 = Vector2(0.22, 0.14)                         ## 下石阶，抬着的后脚拖在身后，过了前一个数就收着，最多再远后一个数：身后的石阶高，拖远了脚就翻到胯那么高
 const SPRING: float = 0.35           ## 胯坐下去、起来跟得多紧
 
 var ground: Node3D                   ## 这间房：石阶在哪（rooms/room.gd 的 stairs、tread、along、height）
 var rest: Vector2 = Vector2.INF      ## 再过几格、往前走几米，步子才收小；已经收着 = 0
 var then: float = 1.0                ## 收到平地的几成（石阶上步子迈得小、迈得密）
+var plain: bool = false              ## 这一格是走、跑、停、转身这些，不是闪、不是出招
 var gone: float = 0.0                ## 落在两格中间的：过了这一格又往前走了几米，照平地算
 var hips: float = 0.0                ## 胯比平地上低多少，负的
 var ankles: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]          ## 右脚、左脚的踝骨该在哪：房间里的左右、高低
@@ -141,6 +144,7 @@ func fit(f: int, part: float, last: int, root: Vector2, face: int, on: bool, fee
 			for a: Array in [_off, _spot, _want, _from, _down, _since, _raise, _point, _even, _calm]:
 				a.reverse()
 	var moves: float = clampf(absf(way) / 0.02, 0.0, 1.0)
+	var behind: float = _over(root, -face * BEHIND).y - root.y          # 身后的路比脚底下高多少
 	var roof: float = 0.0                # 两条腿要胯低到多少
 	if on and way != 0.0:
 		for k: int in range(0, AHEAD + 1, 2):
@@ -148,6 +152,7 @@ func fit(f: int, part: float, last: int, root: Vector2, face: int, on: bool, fee
 	var balls: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]
 	var arms: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]
 	var flats: Array[float] = [0.0, 0.0]
+	var frees: Array[float] = [0.0, 0.0]                              # 抬着的脚离开、要落的那两处多远了：1 = 走在半道上，得让着石棱
 	for s: int in 2:
 		var hip: Vector3 = feet[s][0]
 		var ball: Vector3 = feet[s][2]
@@ -178,9 +183,12 @@ func fit(f: int, part: float, last: int, root: Vector2, face: int, on: bool, fee
 		flats[s] = maxf(-bent, 0.0) * flat
 		var press: float = flat * smoothstep(0.0, 0.12, -bent)
 		var high: float = lerpf(ball.y, minf(ball.y, SOLE), press)
-		var down: bool = keep < 1.0 and not stands and when < 90.0 and _from[s] != Vector2.INF and _spot[s].y < _from[s].y - 0.02
+		var down: bool = plain and not stands and when < 90.0 and (behind > 0.05 or _from[s] != Vector2.INF and _spot[s].y < _from[s].y - 0.02)
 		_calm[s] = move_toward(_calm[s], CALM if down else 0.0, 0.09)                         # 走着跑着下石阶，后脚不往后甩那么高
 		high -= maxf(high - SOLE, 0.0) * _calm[s]
+		var trail: float = -ball.x * keep - TRAIL.x
+		if _calm[s] > 0.0 and trail > 0.0:
+			at = _over(root, -face * (TRAIL.x + lerpf(trail, TRAIL.y * (1.0 - exp(-trail / TRAIL.y)), _calm[s] / CALM)))
 		flats[s] -= maxf(bent, 0.0) * _calm[s]
 		if stands:
 			var to: Vector2 = _spot[s] + Vector2(face * (ball.x - land) * (1.0 - press), 0.0) - at
@@ -203,7 +211,8 @@ func fit(f: int, part: float, last: int, root: Vector2, face: int, on: bool, fee
 		if not stands:
 			var went: float = maxf(_since[s] / 5.0, absf(balls[s].x - _from[s].x) / 0.12 if _from[s] != Vector2.INF else 1.0)
 			var to_go: float = maxf(left / 4.0, absf(balls[s].x - _spot[s].x) / 0.12) if when < 90.0 else 1.0
-			balls[s].y += _clear(balls[s], arms[s], face) * smoothstep(0.0, 1.0, minf(went, to_go))
+			frees[s] = smoothstep(0.0, 1.0, minf(went, to_go))
+			balls[s].y += _clear(balls[s], arms[s], face) * frees[s]
 			var under: float = ground.tread(balls[s].x).z
 			if when < 90.0 and under < _spot[s].y + 0.001:
 				balls[s].y = maxf(balls[s].y, under + SOLE)
@@ -240,7 +249,8 @@ func fit(f: int, part: float, last: int, root: Vector2, face: int, on: bool, fee
 			var least: float = minf(FOLD, bend)
 			var far: float = ankles[s].distance_to(hip)
 			if far < least + 0.08:
-				ankles[s] = ankles[s].lerp(hip + (ankles[s] - hip).normalized() * (least + 0.08 * exp((far - least - 0.08) / 0.08)), _calm[s] / CALM)
+				var out: Vector2 = (ankles[s] - hip).normalized() * (least + 0.08 * exp((far - least - 0.08) / 0.08) - far) * _calm[s] / CALM
+				ankles[s] += out + Vector2(0.0, _clear(balls[s] + out, arms[s], face) * frees[s])          # 推开也别推进石头里
 	hips += root.y - body
 
 
