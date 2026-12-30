@@ -9,6 +9,7 @@ const World: GDScript = preload("res://world/world.gd")
 const ROOMS: Array[Array] = [["village", -38.0, 112.0], ["upper", 0.1, 72.9], ["cliff", 112.0, 152.0], ["pavilion", -19.0, 15.3]]          ## 四间房，各从哪儿走到哪儿
 const SLOPES: Array[Array] = [["village", 50.0, 53.6], ["village", 76.3, 79.0], ["village", 110.0, 112.5], ["cliff", 110.0, 116.2], ["upper", 27.0, 30.0]]          ## 几处坡：[哪间, 从, 到]
 const MOST: int = 150000             ## 第一章身后那片地最多多少个面
+const WIDE: float = 16.0 / 9.0       ## 自检里的窗口是方的，量画面左右的时候照这个算
 
 var t: Node
 var m: Node3D
@@ -305,6 +306,7 @@ func _tower() -> void:
 	for p: Array in [[World.TIP, "塔尖"], [World.TOWER, "塔脚"], [h.position, "人"]]:
 		t.ok(all.has_point(m.cam.unproject_position(p[0])), "见塔的时候，%s在画面里" % p[1], [m.cam.unproject_position(p[0]), all.size])
 	t.ok(m.cam.rotation.is_equal_approx(was), "镜头没有转")
+	t.ok(_far_seen(m.cam.position + m.room.origin, m.cam.size / m.cam.near * 0.5 * WIDE).size() == 1, "见塔的时候，对岸那盏灯看得见")
 	m.cam.force = m.cam.CLOSE
 	await t.ticks(300)
 	t.ok(m.cam.open < 0.01, "按 F1 看特写，框收回来", m.cam.open)
@@ -361,28 +363,29 @@ func _lamps() -> void:
 	t.ok(cut.is_empty(), "画面边上没有切剩半团的光晕", cut)
 
 
-## 打架的两间里，对岸远处的灯别碍眼：三种远近、镜头走到哪儿，都不落在画面当中那一半（那儿要看金芒）；
-## 站在没点的灯跟前，也不正好贴着灯笼，看着像灯笼漏光。
+## 崖脚、残亭要打架：镜头挪到哪儿、远近哪一种，画面里都看不见对岸远处的灯。它跟金芒一个颜色，夹在没点的灯笼后头又像漏光。
 func _far_lamps() -> void:
-	var bad: Array = []
+	var half: float = tan(deg_to_rad(m.cam.FOV) * 0.5)
 	for id: String in ["cliff", "pavilion"]:
 		await _enter(id)
-		var all: Array = Array(m.room.world.lamps)
-		var ends: Vector2 = Vector2(m.room.left, m.room.right) + Vector2.ONE * m.room.origin.x
+		var bad: Array = []
 		for shot: Dictionary in m.cam.SHOTS:
-			var half: float = shot["view"] * 0.5 * 16.0 / 9.0
-			var back: float = shot["view"] * 0.5 / tan(deg_to_rad(m.cam.FOV) * 0.5)
-			var at: Callable = func(p: Vector3, c: float) -> float: return (p.x - c) / (back - p.z) * back / half        # 画面正中是 0，两边是 1
-			for p: Vector3 in all:
-				if p.z > -10.0:
-					continue
-				if at.call(p, ends.y - half) < 0.5 and at.call(p, ends.x + half) > -0.5:
-					bad.append([id, shot["name"], "当中", p])
-				for q: Vector3 in all:
-					var c: float = clampf(q.x, ends.x + half, ends.y - half)
-					if q.z > -10.0 and absf(at.call(p, c) - at.call(q, c)) < 0.06:
-						bad.append([id, shot["name"], "贴着灯笼", p])
-	t.ok(bad.is_empty(), "对岸远处的灯不落在打架的地方，也不贴着没点的灯笼", bad)
+			var back: float = shot["view"] * 0.5 / half
+			var x: float = m.room.left + back * half * WIDE
+			while x < m.room.right - back * half * WIDE:
+				var eye: Vector3 = m.room.origin + Vector3(x, m.room.height(x) + shot["view"] * (0.5 - m.cam.FOOT_AT) + sin(m.cam.TILT) * back, cos(m.cam.TILT) * back)
+				for p: Vector3 in _far_seen(eye, half * WIDE):
+					bad.append([shot["name"], x, p])
+				x += 0.5
+		t.ok(bad.is_empty(), "%s里看不见对岸远处的灯" % m.room.title, bad.slice(0, 3))
+
+
+## 镜头在 eye（地图上的位置），隔一米往一边看得见 wide 米：对岸远处哪几盏灯露在画面里。光晕亮的那一圈一米来宽，中间和四边都给山、墙挡住了才算看不见。
+func _far_seen(eye: Vector3, wide: float) -> Array:
+	var land: Array = m.room.world.find_children("*", "MeshInstance3D", true, false).filter(func(c: Node) -> bool: return c.name.begins_with("near") or c.name.begins_with("far"))
+	var hid: Callable = func(p: Vector3) -> bool: return land.any(func(c: Node) -> bool: return not c.mesh.generate_triangle_mesh().intersect_segment(eye, p).is_empty())
+	return Array(m.room.world.lamps).filter(func(p: Vector3) -> bool:
+		return p.z < -10.0 and absf(p.x - eye.x) < (eye.z - p.z) * wide and not [Vector3.ZERO, Vector3.UP, Vector3.DOWN, Vector3.LEFT, Vector3.RIGHT].all(func(o: Vector3) -> bool: return hid.call(p + o)))
 
 
 func _crane() -> void:
