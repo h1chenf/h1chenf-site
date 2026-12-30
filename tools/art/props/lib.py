@@ -123,6 +123,9 @@ class Shape:
         if focus:
             x = np.interp(v2[:, 0] / see[0], X, xs); kv = np.interp(x, xs, k); v2 = np.stack([x * see[0], v2[:, 1] / kv, v2[:, 2] / kv], 1)
         v2, f2 = tidy(np.asarray(v2, np.float32) / see, np.asarray(f2, np.int32))
+        if front:                                              # 背面去掉以后剩下的一星半点，悬在半空，不要
+            lab, area = touching(f2, np.arange(len(f2))), np.linalg.norm(np.cross(v2[f2[:, 1]] - v2[f2[:, 0]], v2[f2[:, 2]] - v2[f2[:, 0]]), axis=1) / 2
+            v2, f2 = tidy(v2, f2[np.bincount(lab, area)[lab] > 8e-4])
         return v2, f2
 
 

@@ -12,19 +12,15 @@ for name in names:
     m = read_glb('%s/%s.glb' % (root, name))[0]
     V.append(m['v'][:, [2, 1, 0]] * [-1, 1, 1]); F.append(m['f'].reshape(-1, 3)[:, ::1] + at); at += len(m['v'])      # 前后当左右用：往里走是正的（翻一次面，三角的转法正好还是朝上）
 V, F = np.concatenate(V).astype(float), np.concatenate(F).astype(int)
+V[:, 2] -= np.interp(V[:, 0], bend[:, 0], bend[:, 1])        # 把弯的线拉直，一条偏法一次量完
 us = np.arange(0.0, u0 + run * n + 0.6, 0.01)
-bad = 0
-for off in (-0.4, -0.2, 0.0, 0.2, 0.4):
-    h = np.full(len(us), -np.inf)
-    for i, u in enumerate(us):
-        x = np.interp(u, bend[:, 0], bend[:, 1]) + off
-        k = np.abs(us - u) < 0.006
-        h[k] = height(V, F, us[k], x) if k.any() else h[k]
+for off in (-0.45, -0.3, -0.15, 0.0, 0.15, 0.3, 0.45):
+    h = height(V, F, us, off)
     nose, top = [], []
     for k in range(1, int(n) + 1):
         want, y = u0 + run * k, rise * k                      # 第 k 级的前沿在多深、踏面多高
         w = (us > want - 0.20) & (us < want + 0.20) & np.isfinite(h) & (h < y + 0.6)
-        lift = np.flatnonzero(h[w] > y - rise * 0.55)
+        lift = np.flatnonzero(h[w] > y - rise * 0.36)
         nose.append((us[w][lift[0]] - want) * 100 if len(lift) else np.nan)
         t = (us > want + 0.10) & (us < want + run - 0.08) & np.isfinite(h) & (h < y + 0.6)
         top.append((np.median(h[t]) - y) * 100 if t.any() else np.nan)

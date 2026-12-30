@@ -99,7 +99,7 @@ static float rocks(v3 p) {
 	return d;
 }
 // ---------------- 就着石底凿的台阶 ----------------
-struct piece_ { float a, b, y, z, tilt, yaw, lean; };                               // 从 x 几到几；高低、前后差多少；往右下歪多少；前沿转多少
+struct piece_ { float a, b, y, z, tilt, yaw, lean, whole; };                        // 从 x 几到几；高低、前后差多少；往右下歪多少；前沿转多少；whole：这一级总的歪多少
 static std::vector<std::vector<piece_>> hew() {
 	std::vector<std::vector<piece_>> q(NSTEP + 1);
 	for (int k = 0; k <= NSTEP; k++) {
@@ -108,10 +108,10 @@ static std::vector<std::vector<piece_>> hew() {
 		if (k && u > 0.22f) c.push_back(mix(-0.75f, 0.05f, rnd1(k, 3131)) + (k % 2 ? 0.45f : 0.0f));
 		if (k && u > 0.62f) c.push_back(c.back() + 0.55f + 0.35f * rnd1(k, 3132));
 		c.push_back(1.75f);
-		const float common = k ? 0.105f + 0.055f * r(0, 0) : 0.02f;                        // 这一级总的歪多少
+		const float common = k ? 0.095f + 0.035f * r(0, 0) : 0.02f;                        // 这一级总的歪多少
 		for (size_t i = 0; i + 1 < c.size(); i++) {
 			const float mid = 0.5f * (std::fmax(c[i], -1.1f) + std::fmin(c[i + 1], 1.1f)), t = common + 0.030f * r(i, 1);
-			q[k].push_back({c[i], c[i + 1], -common * mid * 0.55f + 0.022f * r(i, 2), 0.045f * r(i, 3), t, 0.060f * r(i, 4), 0.16f + 0.16f * r(i, 5)});
+			q[k].push_back({c[i], c[i + 1], -common * mid * 0.55f + 0.022f * r(i, 2), 0.045f * r(i, 3), t, 0.060f * r(i, 4), 0.16f + 0.16f * r(i, 5), common});
 		}
 	}
 	return q;
@@ -120,12 +120,13 @@ static const std::vector<std::vector<piece_>> HEW = hew();
 static float hewn(v3 p, int* on, float* over) {
 	const float u = -p.z; const int k0 = tread_at(u); float d = 9.0f;
 	const float rag = 0.028f * facets(p * V(1.0f, 1.0f, 1.0f), 0.26f, 3115) + 0.016f * gn(p * V(4.0f, 4.0f, 4.0f), 3116), step = 0.030f * strata(bed_at(p), p, 0.085f, 3117, 0.8f);
+	const float calm = mix(0.25f, 1.0f, step01(0.35f, 0.85f, std::fabs(p.x)));         // 当中人走的那一米是齐的，一块高一块低、一截进一截出都放到两边去
 	for (int k = std::max(k0 - 1, 0); k <= std::min(k0 + 1, NSTEP); k++) {
 		for (size_t i = 0; i < HEW[k].size(); i++) {
-			const piece_& s = HEW[k][i]; const float m = 0.5f * (std::fmax(s.a, -1.1f) + std::fmin(s.b, 1.1f)), y0 = RISE * k + 0.045f + s.y - s.tilt * (p.x - m);
-			const float back = u - nose(k) - s.z - s.yaw * (p.x - m), worn = bell(p.x, 0.55f);
+			const piece_& s = HEW[k][i]; const float m = 0.5f * (std::fmax(s.a, -1.1f) + std::fmin(s.b, 1.1f)), y0 = RISE * k + 0.045f + mix(-0.75f * s.whole * p.x, s.y - s.tilt * (p.x - m), calm);
+			const float back = u - nose(k) - (s.z + s.yaw * (p.x - m)) * calm, worn = bell(p.x, 0.55f);
 			const float y = y0 + 0.030f * std::fmin(back, 0.45f) - worn * 0.030f * sqr(step01(0.16f, 0.0f, back)) + 0.011f * gn(V(p.x * 3.3f, k * 2.1f + i, u * 3.3f), 3118);
-			const float top = p.y - y, face = k ? -(back) - s.lean * (p.y - y0) * -1.0f + rag + step : 0.34f + 0.20f * gn(V(p.x * 0.9f, 0.5f, 0.5f), 3143) - u + 0.5f * (p.y - y0) + 2.2f * rag;      // 脚下这一片石底，前头那条边碎着没进土里
+			const float top = p.y - y, face = k ? -(back) - s.lean * (p.y - y0) * -1.0f + (rag + step) * mix(0.55f, 1.0f, calm) : 0.34f + 0.20f * gn(V(p.x * 0.9f, 0.5f, 0.5f), 3143) - u + 0.5f * (p.y - y0) + 2.2f * rag;      // 脚下这一片石底，前头那条边碎着没进土里
 			const float side = std::fmax(s.a - p.x, p.x - s.b) + 0.020f * gn(V(p.y * 3.0f, k * 1.7f, u * 3.0f), 3119);
 			const float v = smax(smax(top, face * 0.92f, 0.014f + 0.020f * worn), side, 0.012f);
 			if (v < d) { d = v; if (on) *on = k * 4 + (int)i; if (over) *over = top; }
