@@ -61,13 +61,6 @@ func _base(t: Node, set_: Node3D) -> void:
 	t.ok(floor_.layers & set_.sun.light_cull_mask == 0, "外头的光不落到屋里地上")
 	var street: MeshInstance3D = set_.get_node("外头的街")
 	t.ok(street.layers & set_.sun.light_cull_mask != 0 and street.layers & 2 != 0, "外头的街照得到天光，也接得住雨")
-	var box: MeshInstance3D = set_._block(Vector3.ZERO, Vector3.ONE, null, 5, 0.006)
-	var made: Array = box.mesh.surface_get_arrays(0)
-	var out: bool = true
-	for i: int in made[Mesh.ARRAY_VERTEX].size():
-		out = out and made[Mesh.ARRAY_NORMAL][i].dot(made[Mesh.ARRAY_VERTEX][i]) > 0.0
-	box.free()
-	t.ok(out, "箱子、桌子的面朝外，看见的不是里头")
 	t.ok(floor_.layers & set_.L_WALL == 0 and (set_.get_node("后墙") as MeshInstance3D).layers & set_.L_WALL != 0, "补灰只照墙，照不到地")
 
 

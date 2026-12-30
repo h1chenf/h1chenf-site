@@ -7,7 +7,7 @@ extends "res://rooms/film/film_room.gd"
 const Indoor: GDScript = preload("res://rooms/indoor/indoor_set.gd")
 
 
-var _cast: Array[Array] = []         # [主角的、墨点的网格, 原来投不投影子]
+var _cast: Array[Array] = []         # [主角的网格, 原来投不投影子]
 
 
 func _init() -> void:
@@ -35,10 +35,7 @@ func build() -> void:
 	(drops.process_material as ParticleProcessMaterial).emission_box_extents = Vector3(8.0, 0.4, 6.4) if hole else Vector3(12.0, 0.4, 10.6)
 	# 设定：他自己就是影子，照不出影子来（docs/02）。屋里墙近，不关掉就看得见
 	var still: Array[Node] = main.hero.figure.find_children("*", "MeshInstance3D", true, false)
-	# 墨点那两堆（fx/ink.gd）空着也照画，五万面，投影子的灯还要各画六遍，占了这间一多半的面数
-	for ink: Node in main.get_tree().get_nodes_in_group("ink"):
-		still.append_array(ink.find_children("*", "MultiMeshInstance3D", true, false))
-	for m: GeometryInstance3D in still:
+	for m: MeshInstance3D in still:
 		_cast.append([m, m.cast_shadow])
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 

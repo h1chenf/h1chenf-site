@@ -118,7 +118,7 @@ func _house() -> void:
 	if how.has("rear"):                          # 平顶：一根根方檩子，衬在亮墙前头是黑的
 		logs = []
 		for k: int in 8:
-			add_child(_block(Vector3(-3.85 + 1.1 * k, TALL - 0.10, (BACK + FRONT) * 0.5), Vector3(0.15, 0.20, deep - 0.3), wood, 60 + k, 0.006))
+			add_child(kit.block(Vector3(-3.85 + 1.1 * k, TALL - 0.10, (BACK + FRONT) * 0.5), Vector3(0.15, 0.20, deep - 0.3), wood, 60 + k, 0.006))
 	for x: float in logs:
 		if how.has("hole") and x > HOLE.position.x and x < HOLE.end.x:
 			var snap_: float = 0.55 if x < 0.5 else 1.2            # 破洞那儿的断了，剩两截茬子
@@ -300,14 +300,14 @@ func _things() -> void:
 	iron.roughness = 0.45
 	# 工作台、凳子、台子底下的箱子
 	var top: float = 0.75
-	add_child(_block(Vector3(-0.03, top - 0.045, -2.45), Vector3(2.5, 0.09, 0.94), wood, 1, 0.008))
+	add_child(kit.block(Vector3(-0.03, top - 0.045, -2.45), Vector3(2.5, 0.09, 0.94), wood, 1, 0.008))
 	for q: Vector2 in [Vector2(-1.17, -2.08), Vector2(1.11, -2.08), Vector2(-1.17, -2.82), Vector2(1.11, -2.82)]:
-		add_child(_block(Vector3(q.x, 0.33, q.y), Vector3(0.10, 0.68, 0.10), wood, int(q.x * 9.0 + q.y * 5.0), 0.006))
-	add_child(_block(Vector3(-1.75, 0.41, -2.35), Vector3(0.40, 0.05, 0.36), wood, 9, 0.006))
+		add_child(kit.block(Vector3(q.x, 0.33, q.y), Vector3(0.10, 0.68, 0.10), wood, int(q.x * 9.0 + q.y * 5.0), 0.006))
+	add_child(kit.block(Vector3(-1.75, 0.41, -2.35), Vector3(0.40, 0.05, 0.36), wood, 9, 0.006))
 	for q: Vector2 in [Vector2(-1.89, -2.23), Vector2(-1.61, -2.23), Vector2(-1.89, -2.47), Vector2(-1.61, -2.47)]:
-		add_child(_block(Vector3(q.x, 0.19, q.y), Vector3(0.05, 0.40, 0.05), wood, 12, 0.004))
+		add_child(kit.block(Vector3(q.x, 0.19, q.y), Vector3(0.05, 0.40, 0.05), wood, 12, 0.004))
 	for q: Array in [[-0.62, 0.52, 0.30], [0.35, 0.60, 0.36]]:
-		add_child(_block(Vector3(q[0], q[2] * 0.5, -2.55), Vector3(q[1], q[2], 0.42), wood, 15, 0.01))
+		add_child(kit.block(Vector3(q[0], q[2] * 0.5, -2.55), Vector3(q[1], q[2], 0.42), wood, 15, 0.01))
 	if how.has("rear"):
 		_back_things(wood, clay)
 		_locksmith(wood, iron)
@@ -328,8 +328,8 @@ func _things() -> void:
 	if how.has("rear"):                          # 旧门板发白一点：人走到左头，身后就是它
 		door = wood.duplicate()
 		door.set_shader_parameter("lift", 1.8)
-	_soft(_block(Vector3(-HALF + 0.08, 1.12, -1.23), Vector3(0.10, 2.24, 1.85), door, 30, 0.006))
-	add_child(_block(Vector3(-HALF + 0.18, 1.12, -1.23), Vector3(0.10, 0.13, 2.1), wood, 40, 0.008))
+	_soft(kit.block(Vector3(-HALF + 0.08, 1.12, -1.23), Vector3(0.10, 2.24, 1.85), door, 30, 0.006))
+	add_child(kit.block(Vector3(-HALF + 0.18, 1.12, -1.23), Vector3(0.10, 0.13, 2.1), wood, 40, 0.008))
 	# 油灯：一只陶盏，一截灯芯，一点火
 	_pot(Vector3(LAMP.x, 0.75, LAMP.z), 0.045, 0.16, clay)
 	_pot(Vector3(LAMP.x, 0.90, LAMP.z), 0.10, 0.045, clay)
@@ -351,7 +351,7 @@ func _back_things(wood: Material, clay: Material) -> void:
 	var dark: ShaderMaterial = clay.duplicate()
 	dark.set_shader_parameter("lift", 0.22)
 	_pot(Vector3(3.42, 0.0, -7.2), 0.36, 0.86, dark)
-	var lid: MeshInstance3D = _block(Vector3(3.42, 0.89, -7.2), Vector3(0.62, 0.05, 0.62), wood, 70, 0.008)
+	var lid: MeshInstance3D = kit.block(Vector3(3.42, 0.89, -7.2), Vector3(0.62, 0.05, 0.62), wood, 70, 0.008)
 	lid.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF        # 贴得太近，影子在缸口底下是一串麻点
 	add_child(lid)
 
@@ -380,7 +380,7 @@ func _locksmith(wood: Material, iron: Material) -> void:
 	var board: Vector3 = Vector3(0.98, 2.06, BACK + 0.05)
 	var plank: ShaderMaterial = wood.duplicate()
 	plank.set_shader_parameter("lift", 0.35)
-	add_child(_block(board, Vector3(0.86, 0.56, 0.05), plank, 80, 0.006))
+	add_child(kit.block(board, Vector3(0.86, 0.56, 0.05), plank, 80, 0.006))
 	for i: int in 12:
 		if i == 9:
 			continue
@@ -411,7 +411,7 @@ func _locksmith(wood: Material, iron: Material) -> void:
 
 ## 土灶和上头的锅。
 func _stove(clay: Material, iron: Material) -> void:
-	_soft(_block(Vector3(-3.25, 0.36, -3.30), Vector3(1.35, 0.76, 0.95), clay, 21, 0.03))
+	_soft(kit.block(Vector3(-3.25, 0.36, -3.30), Vector3(1.35, 0.76, 0.95), clay, 21, 0.03))
 	var mouth: MeshInstance3D = MeshInstance3D.new()
 	var bm: QuadMesh = QuadMesh.new()
 	bm.size = Vector2(0.44, 0.40)
@@ -447,26 +447,6 @@ void fragment() {
 	mouth.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mouth)
 	_pot(Vector3(-3.25, 0.74, -3.30), 0.34, 0.24, iron)
-
-
-## 一块方料。残亭那份 kit.gd 的 block 面是朝里的（那边早不用它了，没人看出来），直接用会看见箱子的里头，这里翻过来。
-func _block(at: Vector3, size: Vector3, mat: Material, seed_: int, worn: float) -> MeshInstance3D:
-	var m: MeshInstance3D = kit.block(at, size, mat, seed_, worn)
-	var a: Array = m.mesh.surface_get_arrays(0)
-	var turn: PackedInt32Array = a[Mesh.ARRAY_INDEX]
-	for i: int in range(0, turn.size(), 3):
-		var q: int = turn[i + 1]
-		turn[i + 1] = turn[i + 2]
-		turn[i + 2] = q
-	var face: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
-	for i: int in face.size():
-		face[i] = -face[i]
-	a[Mesh.ARRAY_INDEX] = turn
-	a[Mesh.ARRAY_NORMAL] = face
-	var out: ArrayMesh = ArrayMesh.new()
-	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-	m.mesh = out
-	return m
 
 
 ## 贴着墙的大件跟墙一样吃弹光：人走到它前头，腿才看得见。
@@ -533,16 +513,16 @@ func _alley() -> void:
 	(get_node("外头的街") as MeshInstance3D).layers |= L_OUT | 2           # 2：雨打在它身上要溅起来
 	var wood: ShaderMaterial = _mat(["tri", "rough_wood", 0.9, 0.5, 0.5, 0.1, 0.75], false)
 	var out: float = HALF + THICK
-	var leaf: MeshInstance3D = _block(Vector3(out + 0.40, TOP - 0.21, -0.1), Vector3(0.88, 0.045, 1.5), wood, 91, 0.004)
+	var leaf: MeshInstance3D = kit.block(Vector3(out + 0.40, TOP - 0.21, -0.1), Vector3(0.88, 0.045, 1.5), wood, 91, 0.004)
 	leaf.rotation.z = -0.56
-	for m: MeshInstance3D in [leaf, _block(Vector3(out + 0.55, STREET + 0.28, -0.05), Vector3(0.62, 0.60, 1.0), wood, 90, 0.012),
+	for m: MeshInstance3D in [leaf, kit.block(Vector3(out + 0.55, STREET + 0.28, -0.05), Vector3(0.62, 0.60, 1.0), wood, 90, 0.012),
 			_stick(Vector3(out + 0.02, SILL + 0.04, 0.55), Vector3(out + 0.70, TOP - 0.42, 0.55), 0.016, wood)]:
 		m.layers |= L_OUT | 2
 		add_child(m)
 
 
 func _outside() -> void:
-	_far(["tower", "cliff"])
+	_far(["tower", "cliff", "karst_1", "karst_2", "karst_3", "karst_4"])         # 远山用户叫拿掉了，这儿跟着残石古亭
 	_blocks([["外头的地", Vector3(0, STREET - 0.5, -6.45), Vector3(60, 1.0, 16.0)]])
 	(get_node("外头的地") as MeshInstance3D).material_override = _mat(["ground", "brown_mud_03", 3.0, 0.45, 0.8, 0.21, 0.85], false)
 	var set_: Node3D = _load_glb(Kit.DIR + "set.glb")
