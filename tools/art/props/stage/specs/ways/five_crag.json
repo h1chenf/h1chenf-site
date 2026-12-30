@@ -36,7 +36,7 @@
   ["zc_verge_rut", 12, 0]
  ],
  "shots": [
-  {"name": "five_crag", "view": 10.5, "at": [0, 0, 0], "hero": [-5.8, 0.1], "wait": 6},
-  {"name": "five_crag_far", "view": 14, "at": [0, 0, 0], "hero": [-5.8, 0.1], "wait": 6}
+  {"name": "five_crag", "view": 10.5, "at": [0, 0, 0], "hero": [-7.0, 0.1], "wait": 6},
+  {"name": "five_crag_far", "view": 14, "at": [0, 0, 0], "hero": [-7.0, 0.1], "wait": 6}
  ]
 }

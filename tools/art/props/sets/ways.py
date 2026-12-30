@@ -14,6 +14,10 @@ def stair(src, faces, z0, z1, y0, y1, **k):                       # 往后山上
     return dict(dict(src=src, faces=faces, dense=[1.0, 1.0, 0.55], step=0.0125, see=(1.0, 1.4, 0.6), far=0.50, window={0: (-2.70, 2.22), 1: (y0, y1), 2: (z0, z1)}, front=True, wet=True, least=0.0015, core=600), **k)
 
 
+def pave(src, faces=10000, front=1.62, low=-0.66, **k):            # 平路，安静的那种：四米一截，样子变在朝镜头那面的路基上（pave.hpp）
+    return way(src, faces, **dict(dict(window={0: (-0.012, 4.012), 1: (low, 0.12), 2: (-1.10, front)}), **k))
+
+
 SETS = {
     'zc_step_slab': dict(size=2048, rays=6, pieces=[way('step_slab', 9000, top=1.0)]),
     'zc_step_rock': dict(size=2048, rays=6, pieces=[way('step_rock', 12000, top=2.2, window={0: (-0.012, 4.012), 1: (-0.66, 2.30), 2: (-1.10, 1.70)})]),
@@ -40,4 +44,18 @@ SETS = {
     'zc_verge_rut': dict(size=2048, rays=6, pieces=[verge('verge_rut', 18000)]),
     'zc_verge_drain': dict(size=2048, rays=6, pieces=[verge('verge_drain', 20000)]),
     'zc_verge_pool': dict(size=2048, rays=6, pieces=[verge('verge_pool', 18000)]),
+    'zc_pave_rock': dict(size=2048, rays=6, pieces=[pave('pave_rock', 10000, front=1.72)]),
+    'zc_pave_down': dict(size=2048, rays=6, pieces=[pave('pave_down', 11000, front=2.05, low=-0.72)]),
+    'zc_pave_fall': dict(size=2048, rays=6, pieces=[pave('pave_fall', 12000, front=2.05, low=-0.72)]),
+    'zc_pave_hole': dict(size=2048, rays=6, pieces=[pave('pave_hole', 11000, front=2.05, low=-0.72)]),
+    'zc_pave_hang': dict(size=2048, rays=6, pieces=[pave('pave_hang', 10000, front=1.72, low=-0.70)]),
+    'zc_pave_wall': dict(size=2048, rays=6, pieces=[pave('pave_wall', 13000, front=1.76, low=-0.70)]),
+    'zc_pave_drum': dict(size=2048, rays=6, pieces=[pave('pave_drum', 11000, front=1.72, low=-0.70)]),
+    'zc_pave_patch': dict(size=2048, rays=6, pieces=[pave('pave_patch', 13000, front=1.62, low=-0.68)]),
+    'zc_pave_long': dict(size=2048, rays=6, pieces=[pave('pave_long', 8500, front=1.58)]),
+    'zc_pave_log': dict(size=2048, rays=6, pieces=[pave('pave_log', 12000, front=1.82, low=-0.72)]),
+    'zc_pave_slant': dict(size=2048, rays=6, pieces=[pave('pave_slant', 12000, front=1.66, low=-0.70)]),
+    'zc_pave_boulder': dict(size=2048, rays=6, pieces=[pave('pave_boulder', 11000, front=1.96, low=-0.76)]),
+    'zc_pave_mill': dict(size=2048, rays=6, pieces=[pave('pave_mill', 11000, front=1.78, low=-0.70)]),
+    'zc_pave_silt': dict(size=2048, rays=6, pieces=[pave('pave_silt', 10000, front=1.98, low=-0.72)]),
 }
