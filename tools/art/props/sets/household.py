@@ -1,13 +1,14 @@
 """灯和家什这条串的清单。怎么写见 nature.py 开头。每件自己一套贴图，不共用。"""
-def one(src, faces, step=0.0042, far=0.22, size=1024, **k):
-    return dict(size=size, rays=8, pieces=[dict(src=src, faces=faces, step=step, far=far, dense=1.0, **k)])
+def one(src, faces, step, top, far=0.22, size=1024, low=-0.018, **k):
+    """top = 多高（米）。底下只埋到 low，坐在地里的那面不建，贴图省给看得见的"""
+    return dict(size=size, rays=8, pieces=[dict(src=src, faces=faces, step=step, far=far, dense=1.0, window={1: (low, top)}, **k)])
 
 
 SETS = {
-    'zc_trunk_rope': one('trunk_rope', 7200, 0.0042),
-    'zc_seat_bench': one('seat_bench', 5200, 0.0045, close=True),
-    'zc_jar_brim': one('jar_brim', 4200, 0.0055, 0.30),
-    'zc_pail_rope': one('pail_rope', 5600, 0.0036, 0.20, close=True),
-    'zc_cord_coil': one('cord_coil', 6800, 0.0044, 0.12),
-    'zc_bundle_sack': one('bundle_sack', 4600, 0.0046, 0.20, close=True),
+    'zc_trunk_rope': one('trunk_rope', 7600, 0.0042, 0.60),
+    'zc_seat_bench': one('seat_bench', 5200, 0.0045, 0.56),
+    'zc_jar_brim': one('jar_brim', 4200, 0.0055, 0.90, 0.30),
+    'zc_pail_rope': one('pail_rope', 6400, 0.0034, 0.49, 0.20),
+    'zc_cord_coil': one('cord_coil', 6800, 0.0044, 0.22, 0.12),
+    'zc_bundle_sack': one('bundle_sack', 7200, 0.0036, 0.50, 0.20),
 }

@@ -40,11 +40,11 @@ static hit staves(v3 q) {
 		jm = o == 0 ? m : (o < 0 ? m + hf + jh : m - hf - jh);
 		float R = wide_at(q.y), s = jm * R, w = jh * R - 0.0010f, push = 0.0022f * (rnd1(j, 742) - 0.5f) * 2.0f + 0.0040f * (rnd1(j, 743) - 0.5f) * (q.y / H);
 		// 每片外头是弧的，里头近乎平
-		float r = rho - R - push, tall = H + 0.010f * (rnd1(j, 744) - 0.5f), cut_ = 0;
+		float r = rho - R - push, tall = H + 0.010f * (rnd1(j, 744) - 0.5f);
 		if (j == e0 || j == e1) tall = H + 0.082f;
 		if (j == BROKE_AT) { tall = 0.205f + 0.020f * gn(V(s * 60.0f, 0.5f, r * 60.0f), 745) + 0.55f * s + 0.010f * gn(V(s * 190.0f, 0.5f, r * 120.0f), 746); }
 		if (j == (e0 + N - 2) % N) { r -= 0.006f * step01(0.12f, 0.34f, q.y); }                                  // 箍一松，有一片往外张
-		float d = smax(std::fmax(std::fabs(s) - w, cut_), std::fabs(r + TH * 0.5f) - TH * 0.5f, 0.0045f);
+		float d = smax(std::fabs(s) - w, std::fabs(r + TH * 0.5f) - TH * 0.5f, 0.0045f);
 		float top = q.y - tall;
 		if (j == e0 || j == e1) top = std::fmax(top, std::sqrt(sqr(s) + sqr(std::fmax(q.y - (H + 0.052f), 0.0f) * 1.15f)) - 0.036f - 9.0f * step01(0, 1, H + 0.030f - q.y));
 		d = smax(d, top, j == BROKE_AT ? 0.0008f : 0.0045f);

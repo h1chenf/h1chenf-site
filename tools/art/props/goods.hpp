@@ -64,7 +64,7 @@ static inline hit board(v3 p, const plank& k) {
 	h.d = brick(q, r, kr) + 0.0022f * R * gn(V(q.x * 5.0f + s, q.y * 14.0f, q.z * 14.0f), 704);
 	if (h.d < 0.012f && h.d > -0.02f) {                              // 磕碰：只在棱上，一口一口的
 		float e = brick(q, r - V(0.007f, 0.007f, 0.007f), 0.0f);          // 离棱近不近：缩一圈的方块外头，角上最远
-		h.d += 0.0060f * R * step01(0.0015f, 0.0045f, e - 0.007f) * step01(0.05f, 0.30f, gn(V(q.x * 13.0f + s, q.y * 22.0f, q.z * 22.0f), 705)) + 0.0014f * R * chips(V(q.x * 0.55f + s, q.y, q.z), 0.060f, 706);
+		h.d += 0.0060f * R * step01(0.0015f, 0.0045f, e - 0.007f) * step01(0.05f, 0.30f, gn(V(q.x * 13.0f + s, q.y * 22.0f, q.z * 22.0f), 705)) + 0.0005f * R * chips(V(q.x * 0.55f + s, q.y, q.z), 0.085f, 706);
 	}
 	return h;
 }
@@ -385,7 +385,6 @@ static inline v3 mud_tone(v3 p, float edge, float cave) { return V(0.135f, 0.112
 static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 	Paint c;
 	hit q; build(p, q);
-	(void)ao;
 	float low = low_of(p), wet = std::fmax(std::fmax(low, soak(p)), q.wet), hang = gn(V(p.x * 34.0f, p.y * 1.9f, p.z * 34.0f), 221);
 	float run = step01(0.55f, 1.4f, flow * (1.0f + 0.9f * hang)) * step01(0.85f, 0.4f, n.y);
 	v3 a = V(0.3f, 0.3f, 0.3f);
@@ -396,15 +395,21 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 		float t = 0.50f * (0.52f + 0.58f * h + 0.18f * h2) * (1.0f + 0.22f * gn(V(q.a * 150.0f, q.t * 4.0f + s, q.b * 150.0f), 531) + 0.32f * fbm(V(q.a * 5.0f, q.t * 1.1f + s, q.b * 5.0f), 3, 532));
 		t *= (0.80f + 0.40f * rnd1(q.id, 991)) * q.tone;                                                                   // 一块板一个深浅
 		t = mix(t, 0.40f * (1.0f + 0.25f * h + 0.20f * fbm(V(q.a * 6.0f, q.t * 2.0f + s, q.b * 6.0f), 3, 533)), 0.75f * q.worn);   // 人磨的地方：纹淡、发亮
+		cave = step01(0.12f, 0.80f, cave);                               // 只认真的缝：削得不平的那点浅坑不算
 		t *= (1.0f + 0.60f * edge) * mix(1.0f, 0.18f, cave);
 		a = mix(V(0.97f, 1.0f, 1.03f), V(1.14f, 1.0f, 0.82f), step01(-0.1f, 0.4f, gn(V(q.a * 4.0f, q.t * 1.7f + s, q.b * 4.0f), 533)) * 0.7f) * t;
 		a = mix(a, a * 0.45f, kn * 0.8f + 0.5f * rim);
 		a = mix(a, a * 0.20f, checks(q));
 		float comb = gn(V(q.a * 60.0f, q.t * 1.8f + s, q.b * 60.0f), 534) + 0.6f * gn(V(q.a * 16.0f, q.t * 1.2f + s, q.b * 16.0f), 535);
-		float w = sat(step01(0.30f, 0.72f, wet + 0.30f * comb));
+		// 朝天的面淋透了：深，滑一阵涩一阵；立着的、背雨的面还干着，灰白
+		float up = step01(0.25f, 0.85f, n.y + 0.20f * comb), w = sat(step01(0.30f, 0.72f, wet * (1.0f + 0.9f * comb)));
+		a = a * mix(1.0f, 0.44f + 0.10f * comb, up);
+		// 雨水顺着纹往下洇的印子，淡，一道一道
+		a = a * (1.0f - 0.26f * step01(0.10f, 0.55f, gn(V(p.x * 30.0f, p.y * 1.6f, p.z * 30.0f), 536) + 0.35f * comb) * step01(0.6f, 0.1f, std::fabs(n.y)));
 		a = mix(a, V(0.088f, 0.084f, 0.075f) * (0.75f + 0.8f * h + 0.9f * edge) * mix(1.0f, 0.4f, cave), 0.86f * w);
 		a = a * mix(1.0f, 0.62f, run);
-		rough = mix(mix(0.86f, 0.46f, q.worn), 0.66f, w); damp = 0.25f + 0.65f * w + 0.4f * sat(flow) + 0.3f * cave - 0.3f * edge;
+		rough = mix(mix(0.86f, 0.52f, q.worn), 0.66f, w); rough = mix(rough, 0.60f + 0.22f * comb + 0.12f * h, 0.8f * up);
+		damp = 0.25f + 0.65f * w + 0.4f * sat(flow) + 0.3f * cave - 0.3f * edge + 0.35f * up;
 		break; }
 	case IRON: c = iron_paint(p, edge, cave, flow, wet, q.worn, q.tone); a = c.alb; rough = c.rough; damp = c.damp; break;
 	case BRASS: {
@@ -438,7 +443,7 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 		break; }
 	case CLOTH: {
 		float yarn = 0.5f * gn(V(q.t * 70.0f, q.a * 330.0f, 0.5f), 771) + 0.5f * gn(V(q.t * 330.0f, q.a * 70.0f, 4.5f), 772);
-		float t = 0.44f * q.tone * (1.0f + 0.18f * fbm(V(q.t * 7.0f, q.a * 7.0f, q.id), 3, 795) + 0.30f * yarn + 0.10f * gn(V(q.t * 6.0f, q.a * 60.0f, 0.5f), 797));
+		float t = 0.56f * q.tone * mix(0.42f, 1.06f, std::sqrt(sat(ao))) * (1.0f + 0.18f * fbm(V(q.t * 7.0f, q.a * 7.0f, q.id), 3, 795) + 0.30f * yarn + 0.10f * gn(V(q.t * 6.0f, q.a * 60.0f, 0.5f), 797));
 		float w = sat(std::fmax(step01(0.25f, 0.70f, wet + 0.25f * gn(p * 24.0f, 798)), 0.8f * step01(0.45f, 1.3f, flow)));
 		a = V(1.03f, 1.0f, 0.93f) * (t * (1.0f + 0.30f * edge) * mix(1.0f, 0.30f, cave) * mix(1.0f, 0.42f, w));
 		rough = mix(0.95f, 0.72f, w); damp = 0.20f + 0.6f * w;

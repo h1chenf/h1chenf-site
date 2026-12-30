@@ -1,0 +1,16 @@
+{
+  "land": {"tex": "@STOCK@/tex"},
+  "items": [
+    {"glb": "@MODELS@/zc_jar_brim.glb", "tex": "@TEX@", "at": [-4.3, 0, -1.15], "turn": [0, 0, 0], "damp": 1, "wet": 0.45},
+    {"glb": "@MODELS@/zc_pail_rope.glb", "tex": "@TEX@", "at": [-3.45, 0, -0.85], "turn": [0, 0, 0], "damp": 1, "wet": 0.45},
+    {"glb": "@MODELS@/zc_seat_bench.glb", "tex": "@TEX@", "at": [-1.75, 0, -0.95], "turn": [0, 0, 0], "damp": 1, "wet": 0.45},
+    {"glb": "@MODELS@/zc_trunk_rope.glb", "tex": "@TEX@", "at": [2.05, 0, -1.05], "turn": [0, 0, 0], "damp": 1, "wet": 0.45},
+    {"glb": "@MODELS@/zc_bundle_sack.glb", "tex": "@TEX@", "at": [3.1, 0, -0.85], "turn": [0, 0, 0], "damp": 1, "wet": 0.45},
+    {"glb": "@MODELS@/zc_cord_coil.glb", "tex": "@TEX@", "at": [4.15, 0, -0.85], "turn": [0, 0, 0], "damp": 1, "wet": 0.45}
+  ],
+  "shots": [
+    {"name": "play", "view": 10.5, "at": [0, 0, 0], "hero": [0.4, 0.2], "rain": true, "wait": 30},
+    {"name": "n1", "view": 3.2, "at": [-3.0, 0, -0.9], "foot": 0.24, "tilt": 0.05, "dof": false},
+    {"name": "n2", "view": 3.2, "at": [3.1, 0, -0.9], "foot": 0.24, "tilt": 0.05, "dof": false}
+  ]
+}

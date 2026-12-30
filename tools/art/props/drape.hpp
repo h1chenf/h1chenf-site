@@ -2,7 +2,7 @@
 // 包袱、铺盖、油布、渔网都用它。用法（写在 .cpp 的 prepare() 里，cast() 前头）：
 //   sheet s; s.flat(140, 140, 0.0076f, 左下角, 往右, 往上);          一张平的，多少点、隔多远
 //   s.stiff = …; s.fall(步数, 实心东西的形状函数, [&](int 第几步) { 这一步要拽哪儿 });
-//   CLOTH_.add(s); CLOTH_.take(0.0022f, 0.0026f);                   量成形状；半个布厚、格子多密
+//   CLOTH_.add(s); CLOTH_.take(0.0022f, 0.0026f);                   量成形状；半个布厚、格子多密。扎了口的先塞住口子：CLOTH_.cork = {口子正中}; CLOTH_.cork_r = 0.04f;
 // 然后 build() 里 put(h, CLOTH_.at(p, 号)); hit 的 t、a 是布上的位置（米），顺着布纹走。
 #pragma once
 #include "core.hpp"
@@ -116,6 +116,7 @@ struct woven {                                                       // 落定�
 	v3 o{}; float h = 0.0026f, th = 0.0022f; int nx = 0, ny = 0, nz = 0;
 	struct tri { v3 a, b, c; float ua, va, ub, vb, uc, vc; };
 	std::vector<tri> T; std::vector<int> who; std::vector<float> F;         // 每格最近的那片三角、离表面多远
+	std::vector<v3> cork; float cork_r = 0;                              // 塞子：扎口中间会漏一个洞，球从那儿滚进去里头就空了；在洞里塞几个球
 	static float gap(v3 p, const tri& t, float* u, float* v) {                  // 点到三角多远（平方），落在布上哪儿
 		v3 ab = t.b - t.a, ac = t.c - t.a, ap = p - t.a;
 		float d1 = dot(ab, ap), d2 = dot(ac, ap), s, r;
@@ -177,7 +178,7 @@ struct woven {                                                       // 落定�
 		#pragma omp parallel for
 		for (size_t z = 0; z < N; z++) D[z] = D[z] < 1e8f ? std::sqrt(D[z]) : reach;
 		std::vector<uint8_t> out(N, 0); std::vector<size_t> go;               // 从外头往里灌一个个球，灌不进去的就是里头
-		auto push = [&](int i, int j, int k) { size_t z = at_(i, j, k); if (!out[z] && D[z] > R) { out[z] = 1; go.push_back(z); } };
+		auto push = [&](int i, int j, int k) { size_t z = at_(i, j, k); if (out[z] || D[z] <= R) return; for (v3 c : cork) if (len(o + V((float)i, (float)j, (float)k) * h - c) < cork_r) return; out[z] = 1; go.push_back(z); };
 		for (int k = 0; k < nz; k++) for (int j = 0; j < ny; j++) for (int i = 0; i < nx; i++) if (!i || !j || !k || i == nx - 1 || j == ny - 1 || k == nz - 1) push(i, j, k);
 		const size_t Y = nx, Z = (size_t)nx * ny;
 		for (size_t z = 0; z < go.size(); z++) {

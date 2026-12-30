@@ -146,10 +146,7 @@ static void build(v3 p, hit& h) {
 }
 extern "C" void prepare() { cast(1.7f, false); }
 // ==== 往下只管细处和颜色 ====
-static float soak(v3 p) {
-	v3 q = local(p);
-	return 0.75f * step01(0.05f, 0.0f, std::fabs(q.y - 0.2325f)) * step01(0.0f, 0.4f, gn(q * V(6, 2, 6), 818)) + 0.5f * step01(0.0f, 0.12f, q.y - 0.02f) * 0.0f;
-}
+static float soak(v3 p) { v3 q = local(p); return 0.62f * step01(0.075f, 0.015f, q.y + 0.030f * gn(q * V(7, 3, 7), 818)); }
 static void stain(v3 p, v3 n, const hit& q, Paint& c) {
 	v3 l = local(p);
 	if (q.mat == WOOD) {
