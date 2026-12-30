@@ -106,6 +106,22 @@ func _feet() -> void:
 	t.ok(_steps().is_empty(), "起跳、在半空都不响", _steps())
 	await t.ticks(50)
 	t.ok(_steps().size() == 1 and "land" in _steps()[0], "落地响一声", _steps())
+	var odd: Array = []
+	for late: int in 18:                                  # 跑一步 18 格，每一格上跳一回
+		await t.put(-12.0)
+		t.hold("right")
+		t.hold("run")
+		await t.ticks(50 + late)
+		s.heard.clear()
+		t.hold("jump")
+		await t.ticks(2)
+		t.release("jump")
+		await _until(func() -> bool: return _steps().any(func(k: String) -> bool: return "land" in k), 90)
+		t.release()
+		var after: Array = s.heard.slice(s.heard.find("act/jump_0") + 1)
+		if after.size() != 1 or not "land" in after[0]:
+			odd.append([late, after])
+	t.ok(odd.is_empty(), "跑着跳，哪一格跳都一样：蹬地、伸脚够地都不另外响，只有落地那一声", odd)
 
 
 ## 壳换到第几段，脚步就是第几套。

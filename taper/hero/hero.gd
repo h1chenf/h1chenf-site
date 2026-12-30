@@ -319,10 +319,11 @@ func _retry() -> void:
 
 
 ## 脚沾地出一声：哪只脚哪一格踩下去，照落脚表（soles.gd），跟画出来的是同一格。灯底下退半步、走过来伸手站住，照揉着迈的那一步。
+## 人在半空里不算：起跳蹬地、落地，各有各的一声，不然紧挨着多响一步。
 func _tread() -> void:
 	_trod += 1
 	for s: int in 2:
-		var due: float = figure.soles.due(moves.loco_start + loco.id, s) if loco.active and _by == "loco" else NAN
+		var due: float = figure.soles.due(moves.loco_start + loco.id, s) if loco.active and _by == "loco" and not _aloft() else NAN
 		if due <= 0.0 and _due[s] > 0.0 and _high[s] > TROD_UP and _trod >= TROD_GAP:
 			_trod = 0
 			if figure.soles.due(moves.loco_start + loco.id, 1 - s) <= -figure.soles.NEVER:
