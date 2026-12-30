@@ -31,6 +31,37 @@ func run(t: Node) -> void:
 	t.ok(not m.hud.help and not room.look.table, "进门先看画面：按键说明和开关表都收着")
 	t.ok(room.stage != null and room.stage.env != null and room.stage.sun != null and not room.stage.lamps.is_empty(), "布景搭起来了：有天、有逆光、有灯")
 	t.ok(room.stage.kit.missing.size() >= 0 and not room.stage.kit.surfaces.is_empty(), "素材在不在都有材质可用", room.stage.kit.missing)
+	# 自家资产库的件：照看样台那样穿；插在水里的换成会剪倒影的那份，扫描来的、没下水的不动；风雨一处改
+	var kit: RefCounted = room.stage.kit
+	var how: Callable = kit.Dress.of
+	t.ok(how.call("zc_cliff_e")["grain_bump"] == 0.7 and how.call("zc_cliff_h")["wet"] == 0.5 and how.call("zc_cliff_e")["wet"] == 0.6, "穿法照最长的那个开头找")
+	t.ok(how.call("zc_dock_a")["as"] == "plant" and not how.call("zc_dock_end").has("as") and how.call("zc_ruin_gable_tuft")["as"] == "leaf", "酸模是草，码头不是；墙上长的草照草叶穿")
+	t.ok(how.call("zc_reed_a_far")["near"] == 0.0 and not how.call("zc_reed_a").has("near") and not how.call("zc_reed_a")["shadow"], "远处的芦苇不画水往下淌，草木都不投影子")
+	var tub: Array[MeshInstance3D] = []
+	for q: Array in [[kit.S_UV, 1.0, -1.0], [kit.S_UV, 1.0, 3.0], [kit.S_UV, 0.0, -1.0], [kit.S_PLANT, 0.0, 3.0]]:          # [着色器, 是不是自家的, 比水面高多少]
+		var box: MeshInstance3D = MeshInstance3D.new()
+		box.mesh = BoxMesh.new()
+		var paint: ShaderMaterial = kit._surface(q[0], "没有这套", Vector3.ONE)
+		paint.set_shader_parameter("damp_map", q[1])
+		box.set_surface_override_material(0, paint)
+		box.position.y = room.stage.water.top + q[2]
+		room.stage.add_child(box)
+		tub.append(box)
+	kit.settle(room.stage, room.stage.water.top)
+	var worn: Array = tub.map(func(x: MeshInstance3D) -> Shader: return (x.get_surface_override_material(0) as ShaderMaterial).shader)
+	t.ok(worn == [kit.S_WADE, kit.S_UV, kit.S_UV, kit.S_PLANT], "资产库的件只有插进水里的才换材质", worn.map(func(x: Shader) -> String: return x.resource_path.get_file()))
+	t.near(tub[0].get_surface_override_material(0).get_shader_parameter("water_top"), room.stage.water.top, 0.001, "剪在水面上")
+	room.look.on["雨"] = false
+	room.look.apply()
+	var dry: float = tub[3].get_surface_override_material(0).get_shader_parameter("rain")
+	room.look.on["雨"] = true
+	room.look.apply()
+	t.ok(kit.greens.size() == 1 and dry == 0.0 and tub[3].get_surface_override_material(0).get_shader_parameter("rain") == 1.0, "雨一关，草叶上也不再有雨点砸", dry)
+	for x: MeshInstance3D in tub:
+		x.free()
+	kit.settle(room.stage, room.stage.water.top)
+	t.ok(kit.greens.is_empty(), "残石古亭自己没用资产库的草木")
+	kit.missing.erase("没有这套")
 	await t.put(-7.9)
 	t.near(m.hero.position.y, 0.0, 0.02, "人站在地上")
 	t.ok(m.hero.figure.ink.shader != FLAT, "主角换成了照得到光的材质")

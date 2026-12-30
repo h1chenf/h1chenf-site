@@ -8,6 +8,11 @@ const S_TRI: Shader = preload("res://rooms/film/shade/surface_tri.gdshader")
 const S_FAR: Shader = preload("res://rooms/film/shade/surface_far.gdshader")
 const S_GROUND: Shader = preload("res://rooms/film/shade/surface_ground.gdshader")
 const S_LEAF: Shader = preload("res://rooms/film/shade/surface_leaf.gdshader")
+const S_GRIME: Shader = preload("res://rooms/film/shade/surface_lime.gdshader")
+const S_WADE: Shader = preload("res://rooms/film/shade/surface_wade.gdshader")
+const S_PLANT: Shader = preload("res://rooms/film/shade/surface_plant.gdshader")
+const S_MOSS: Shader = preload("res://rooms/film/shade/surface_moss.gdshader")
+const Dress: GDScript = preload("res://rooms/film/dress.gd")
 const S_GLASS: Shader = preload("res://rooms/film/shade/glass.gdshader")
 const Mirror: GDScript = preload("res://rooms/film/mirror.gd")
 const S_FLAME: Shader = preload("res://rooms/film/shade/flame.gdshader")
@@ -20,6 +25,10 @@ const STAND_IN: Dictionary[String, Array] = {
 
 var surfaces: Array[ShaderMaterial] = []     ## 所有石头木头地面的材质，一起调“火光带出本色”“淋湿几成”
 var missing: PackedStringArray = []          ## 哪几套贴图没取到
+var greens: Array[ShaderMaterial] = []       ## 屋里的草木、青苔，一起调风和雨；settle() 收进来的
+var wind: float = 1.0                        ## 草木吃多大的风、多大的雨：1 = 残石古亭现在这么大，0 = 停，最大 2。要改叫 weather()
+var rain: float = 1.0
+var falling: bool = true                     ## 雨丝这会儿开没开；关了，草叶上也不该再有雨点砸。look.gd 的开关管它
 
 
 ## 取一张贴图：assets/tex/<套>_<哪张>.(png|jpg|webp)。没有就是 null，着色器里有默认的顶着。
@@ -106,17 +115,71 @@ func metric(set_: String, tile: float, wet: float = 0.6) -> ShaderMaterial:
 
 ## 扫描来的模型：assets/models/<名字>.glb。一套里有几块的，piece 写哪一块（“rock03”“_e”，照 素材来源.md 里写的），不写就是头一块。
 ## 材质照模型里的材质名配它自己那套贴图；同一个材质只做一份，摆一百块石头也只有一份。没取到返回 null。
-func scan(name_: String, piece: String = "", wet: float = 0.6) -> MeshInstance3D:
+## 资产库的件（zc_ 开头）自己照 dress.gd 穿，跟看样台一样，草木、青苔、小件不投影子也管了。wet 不写就照那张表（扫描来的 0.6）；
+## more 是这一处要改的，名字照着色器里的：{"lift": 0.35}、{"haze": 0.45, "haze_foot": 0.5, "haze_from": -3.2, "key_gain": 0.3}。
+func scan(name_: String, piece: String = "", wet: float = -1.0, more: Dictionary = {}) -> MeshInstance3D:
 	var mesh: Mesh = _scan_mesh(name_, piece)
 	if mesh == null:
 		return null
+	var ours: bool = name_.begins_with("zc_")
+	if ours and piece == "" and _scans[name_].size() > 1:
+		push_warning("%s 一套有 %d 块，这里只拿了头一块；要整件用 kit.whole()" % [name_, _scans[name_].size()])
+	var how: Dictionary = Dress.of(name_) if ours else {"wet": 0.6}
+	if wet >= 0.0:
+		how["wet"] = wet
+	how.merge(more, true)
 	var out: MeshInstance3D = MeshInstance3D.new()
 	out.name = name_ + piece
 	out.mesh = mesh
+	if not how.get("shadow", true):
+		out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for i: int in mesh.get_surface_count():
 		var had: Material = mesh.surface_get_material(i)
-		out.set_surface_override_material(i, _scan_skin(had.resource_name if had != null and had.resource_name != "" else name_, wet))
+		out.set_surface_override_material(i, _scan_skin(had.resource_name if had != null and had.resource_name != "" else name_, how))
 	return out
+
+
+## 一件东西分成几块网格的（船身和篙、码头的面和桩），整个拿来，几块照原来的样子对着。石头那种一套里几块各是一件的，还是用 scan 一块一块拿。
+func whole(name_: String, wet: float = -1.0, more: Dictionary = {}) -> Node3D:
+	var all: PackedStringArray = pieces(name_)
+	if all.is_empty():
+		return null
+	var out: Node3D = Node3D.new()
+	out.name = name_
+	for p: String in all:
+		out.add_child(scan(name_, p, wet, more))
+	return out
+
+
+## 布景全摆好以后收个尾，set.gd 的 build() 最后自己叫一次；后来又添了资产库的件，添完再叫一次。top = 水面多高，没有水就不写。
+## 插在水里的（底下比水面低），水底下那截不许进倒影：倒影是从水底下往上拍的，不剪掉会黑压压地挡在前头。草木、青苔记进 greens。
+func settle(root: Node3D, top: float = -1000.0) -> void:
+	greens.clear()
+	for g: GeometryInstance3D in root.find_children("*", "GeometryInstance3D", true, false):
+		var skins: Array = [g.material_override]
+		if g.material_override == null and g is MeshInstance3D:
+			skins = range(g.get_surface_override_material_count()).map(func(i: int) -> Material: return g.get_surface_override_material(i))
+		for m: Variant in skins:
+			if not m is ShaderMaterial:
+				continue
+			if m.shader == S_PLANT or m.shader == S_MOSS:
+				m.set_shader_parameter("water_top", top)
+				if not m in greens:
+					greens.append(m)
+			elif m.shader == S_UV and m.get_shader_parameter("damp_map") == 1.0 and (g.global_transform * g.get_aabb()).position.y < top:
+				m.shader = S_WADE
+			if m.shader == S_WADE:
+				m.set_shader_parameter("water_top", top)
+	weather(wind, rain)
+
+
+## 草木吃多大的风、多大的雨。
+func weather(wind_: float, rain_: float) -> void:
+	wind = wind_
+	rain = rain_
+	for m: ShaderMaterial in greens:
+		m.set_shader_parameter("wind", wind)
+		m.set_shader_parameter("rain", rain if falling else 0.0)
 
 
 ## 一套里有哪几块（名字去掉前头那截模型名）。
@@ -147,8 +210,8 @@ func _scan_mesh(name_: String, piece: String) -> Mesh:
 	return all.get(piece, all.get("_" + piece, all.values()[0] if piece == "" else null))
 
 
-func _scan_skin(mat: String, wet: float) -> ShaderMaterial:
-	var key: String = "%s|%.2f" % [mat, wet]
+func _scan_skin(mat: String, how: Dictionary) -> ShaderMaterial:
+	var key: String = "%s|%s" % [mat, how]
 	if not _skins.has(key):
 		var m: ShaderMaterial
 		if mat.ends_with("_glass"):
@@ -157,8 +220,21 @@ func _scan_skin(mat: String, wet: float) -> ShaderMaterial:
 		else:
 			var alb: Texture2D = tex(mat, "alb")
 			# 要镂空的草叶，取素材的脚本把颜色图存成 .png（别的都是 .jpg）。压缩过的贴图问 has_alpha() 永远说没有，不能靠它
-			m = _surface(S_LEAF if alb != null and alb.resource_path.ends_with(".png") else S_UV, mat, Vector3.ONE)
-			m.set_shader_parameter("wet", wet)
+			var as_: String = how.get("as", "leaf" if alb != null and alb.resource_path.ends_with(".png") else "")
+			m = _surface({"leaf": S_LEAF, "plant": S_PLANT, "moss": S_MOSS, "grime": S_GRIME}.get(as_, S_UV), mat, Vector3.ONE)
+			for k: String in how:
+				if not k in ["as", "shadow"]:
+					m.set_shader_parameter(k, how[k])
+			if mat.begins_with("zc_"):           # 自家资产库的贴图，蓝的那路记的是湿痕，不是金属
+				m.set_shader_parameter("damp_map", 1.0)
+			if how.has("grain_bump"):
+				var fine: Texture2D = tex("zc_grain", "dark_rock_02")
+				m.set_shader_parameter("grain_tex", fine)
+				if fine == null:
+					m.set_shader_parameter("grain_bump", 0.0)
+					m.set_shader_parameter("grain_tone", 0.0)
+					if not "zc_grain" in missing:
+						missing.append("zc_grain")
 		_skins[key] = m
 	return _skins[key]
 

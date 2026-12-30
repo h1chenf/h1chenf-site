@@ -4,6 +4,9 @@
 //   surface_tri     照世界里的位置从三个方向贴（自己搭的柱子、梁、墙，不用展开）
 //   surface_far     同上，自己再带一层雾，往天里退（左后那片石崖）
 //   surface_ground  从正上方贴（地面），外加积水和雨点打出来的水纹
+//   surface_wade    照展开，外加水底下那一截不进倒影（资产库的件插在水里的，kit.wade() 自己换上）
+// 草木和青苔另有自己的一份：surface_plant、surface_moss。
+// 资产库的件（zc_…）要的那几样（湿痕、细粒、自己带的雾）跟看样台那份 surface.gdshaderinc 名字、算法都一样，主美点头时看的就是那一份；平时都是关着的。
 // 两条规矩写在这里：
 //   1. 贴图进来先变成灰的（grey = 1）。颜色只从火来。
 //   2. fire_color = 1 时，只有暖色的灯（火）照到的地方，贴图本来的颜色才露出来；别的光只照出灰。不用后期遮罩。
@@ -18,20 +21,45 @@ uniform float fire_color : hint_range(0.0, 1.0) = 0.0;
 uniform float bump : hint_range(0.0, 3.0) = 1.0;
 uniform float rough_mul : hint_range(0.0, 2.0) = 1.0;
 uniform float wet : hint_range(0.0, 1.0) = 0.0;      // 淋湿了几成：颜色压深、变滑
+uniform float damp_map : hint_range(0.0, 1.0) = 0.0; // 1 = arm 的蓝当湿痕用（1 最湿，0 是干的），资产库的贴图都这样；0 = 照旧当金属
 uniform float no_fire : hint_range(0.0, 1.0) = 0.0;  // 1 = 火照不到（屋面上头：灯在檐下，影子贴图细不到瓦缝，会漏出几个橙点）
 uniform vec3 tile = vec3(1.0);                       // 一张贴图铺几米（左右、上下、前后）
 
-#ifdef HAZE
+// 远处的大石头自己带一层雾：前头那几块体积雾照旧，这一层只管把它往天里化。水里映的那一遍没有体积雾，靠它才对得上。
 uniform float key_gain : hint_range(0.0, 1.0) = 1.0;        // 逆光照上来几成（火不算）
 uniform float sheen : hint_range(0.0, 1.0) = 1.0;           // 面上反出来的天光有几成
-// 远处的大石头自己带一层雾：前头那几块体积雾照旧，这一层只管把它往天里化。水里映的那一遍没有体积雾，靠它才对得上。
 uniform float haze : hint_range(0.0, 1.0) = 0.0;            // 整块化掉几成
 uniform float haze_foot : hint_range(0.0, 1.0) = 0.0;       // 脚下再多化几成，往上每 haze_high 米淡掉六成
 uniform float haze_high = 4.0;
-uniform float haze_side : hint_range(0.0, 1.0) = 0.0;       // 靠亭子那头再多化几成
-uniform vec2 haze_from = vec2(-32.0, -10.0);                // 从 x 几米开始化，到几米化满
-uniform float grain = 1.0;                                  // 石头自己的花纹加重几倍
+uniform float haze_side : hint_range(0.0, 1.0) = 0.0;       // 往一边再多化几成
 uniform float haze_light = 0.15;                            // 那层雾多亮：和崖后头的天一样
+#ifdef HAZE
+uniform vec2 haze_from = vec2(-32.0, -10.0);                // 往一边化：从 x 几米开始化，到几米化满。只有 surface_far 是这个意思
+uniform float grain = 1.0;                                  // 石头自己的花纹加重几倍
+#else
+uniform float haze_from = 0.0;                              // 脚在多高。看样台叫这个名字，照抄；往一边化从哪儿到哪儿，看 haze_span
+uniform vec2 haze_span = vec2(-32.0, -10.0);                // 往一边化：从 x 几米开始化，到几米化满
+// 崖壁自己要的几样（栈道后头的石层、竖褶崖）。凹进去的、沉下去的雾厚，一道一道才分得开
+uniform float haze_deep = 0.0;                              // 从 haze_front 往后每米再多化几成
+uniform float haze_front = 0.0;                             // 最靠前的面在哪儿（世界里的 z）
+uniform float haze_rise = 0.0;                              // 从 haze_from 往上，每高一米再多化几成：近处的崖柱脚下实，越往上越淡
+uniform float haze_sink = 0.0;                              // 从 haze_sink_from 往下，每低一米再多化几成，凹进去的沟里加倍
+uniform float haze_sink_from = -2.3;
+uniform float haze_gap : hint_range(0.0, 1.0) = 0.0;        // 从 haze_gap_from 往下这一段少化几成：栈道底下得看得见山，不能是空的
+uniform float haze_gap_from = 0.0;                          // 从多高往下开始少，一米二之内少够
+uniform float haze_gap_to = -3.5;                           // 到多低又往雾里化
+uniform float haze_gap_fade = 4.0;                          // 再往下几米全化回去
+uniform float haze_low = 0.0;                               // 贴着 haze_gap_from（桥板）那一带的雾再亮几成，往上每 2.2 米淡掉六成：人正好衬在上头
+#endif
+#ifndef GROUND
+// 贴近看的细粒：一张小图反复铺，补上贴图里没有的两厘米以下的高低、深浅。崖壁都靠它，不然近看是糊的
+uniform sampler2D grain_tex : hint_default_white, filter_linear_mipmap, repeat_enable;      // 红绿 = 往哪边歪，蓝 = 深浅，透明 = 糙不糙，一半是不动
+uniform float grain_tile = 2.0;                             // 一张铺几米
+uniform float grain_bump : hint_range(0.0, 2.0) = 0.0;
+uniform float grain_tone : hint_range(0.0, 1.0) = 0.0;
+#endif
+#ifdef WADE
+uniform float water_top = -1000.0;                          // 水面多高
 #endif
 
 varying vec3 w_pos;
@@ -90,6 +118,16 @@ vec2 rings(vec2 p, float t) {
 void vertex() {
 	w_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	w_nor = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+#ifdef WADE
+	// 倒影是从水底下往上拍的：贴着水面剪一刀，水底下的岸、桩子一概不画，不然会黑压压地挡在倒影前头。
+	// 剪法是把近平面斜过来贴在水面上（深浅改成离水面多高），显卡自己就剪了，像素上不多花。
+	// 单做一份着色器：自己写 POSITION 的材质，引擎投影子那几遍就不能拿省过点的网格、几样东西合着画了，不插在水里的别用
+	vec4 at = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(w_pos, 1.0));
+	if (CAMERA_POSITION_WORLD.y < water_top) {
+		at.z = at.w - 0.05 * (w_pos.y - water_top);          // 乘 0.05：贴着水面剪的位置不变，高崖顶上也不会超出远平面
+	}
+	POSITION = at;
+#endif
 }
 
 void fragment() {
@@ -152,6 +190,20 @@ void fragment() {
 #ifdef HAZE
 	col = max(mix(vec3(0.12), col, grain), vec3(0.01));
 #endif
+#ifndef GROUND
+	if (grain_bump + grain_tone > 0.0) {
+		vec3 gn = normalize(w_nor);
+		vec3 gk = pow(abs(gn), vec3(6.0));
+		gk /= gk.x + gk.y + gk.z;
+		vec4 gx = texture(grain_tex, vec2(w_pos.z, -w_pos.y) / grain_tile);
+		vec4 gy = texture(grain_tex, w_pos.xz / grain_tile);
+		vec4 gz = texture(grain_tex, vec2(w_pos.x, -w_pos.y) / grain_tile);
+		vec3 lean = vec3(0.0, gx.g - 0.5, gx.r - 0.5) * gk.x + vec3(gy.r - 0.5, 0.0, 0.5 - gy.g) * gk.y + vec3(gz.r - 0.5, gz.g - 0.5, 0.0) * gk.z;
+		NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(lean * 2.0 * grain_bump, 0.0)).xyz);
+		col *= mix(1.0, dot(vec3(gx.b, gy.b, gz.b), gk) * 2.0, grain_tone);
+		arm.g = clamp(arm.g + (dot(vec3(gx.a, gy.a, gz.a), gk) - 0.5) * grain_tone, 0.03, 1.0);
+	}
+#endif
 	// 颜色：先乘底色，再按规矩变灰；本色和灰的比留给 light()
 	col *= base * lift;
 	float y = luma(col);
@@ -161,14 +213,15 @@ void fragment() {
 	shown *= COLOR.r;                // 墙脚溅的泥、檐水淌下来的道子、木头边上的暗，搭模型时写在顶点色里
 #endif
 	// 淋湿：石头吃了水颜色变深，面上多一层滑的；积水更深更滑
-	float soak = max(wet, water);
+	float damp = wet * mix(1.0, arm.b, damp_map);
+	float soak = max(damp, water);
 	shown *= mix(1.0, 0.52, soak);
 	float r0 = clamp(arm.g * rough_mul, 0.03, 1.0);
-	float rough = mix(r0, r0 * 0.42, wet);
+	float rough = mix(r0, r0 * 0.42, damp);
 	rough = mix(rough, 0.03, water);
 	ALBEDO = shown;
 	ROUGHNESS = rough;
-	METALLIC = arm.b * (1.0 - water);
+	METALLIC = arm.b * (1.0 - water) * (1.0 - damp_map);
 	AO = mix(arm.r, 1.0, water * 0.6);
 	AO_LIGHT_AFFECT = 0.35;
 	SPECULAR = mix(0.5, 0.36, water);                 // 水比石头反光弱一点点，贴着看才亮
@@ -181,6 +234,17 @@ void fragment() {
 	ALBEDO *= 1.0 - k_;
 	SPECULAR *= sheen * sqrt(1.0 - k_);
 	EMISSION = vec3(haze_light * k_);
+#else
+	if (haze + haze_foot + haze_side + haze_deep + haze_rise + haze_sink > 0.0) {
+		float veil = clamp(haze + haze_foot * exp(-max(w_pos.y - haze_from, 0.0) / haze_high) + haze_deep * max(haze_front - w_pos.z, 0.0) + haze_rise * max(w_pos.y - haze_from, 0.0)
+			+ haze_side * smoothstep(haze_span.x, haze_span.y, w_pos.x), 0.0, 1.0);
+		veil *= 1.0 - haze_gap * (1.0 - smoothstep(haze_gap_from - 1.2, haze_gap_from, w_pos.y)) * smoothstep(haze_gap_to - haze_gap_fade, haze_gap_to, w_pos.y);
+		veil = min(veil + haze_sink * max(haze_sink_from - w_pos.y, 0.0) * (1.0 + 2.0 * max(haze_front - w_pos.z, 0.0)), 1.0);
+		ALBEDO *= 1.0 - veil;
+		SPECULAR *= sqrt(1.0 - veil);
+		EMISSION = vec3(haze_light * veil * (1.0 + haze_low * exp(-max(w_pos.y - haze_gap_from, 0.0) / 2.2)));
+	}
+	SPECULAR *= sheen;
 #endif
 	f0v = mix(vec3(0.16 * SPECULAR * SPECULAR), shown, METALLIC);
 }
@@ -202,9 +266,9 @@ void light() {
 	if (warm * no_fire > 0.5) {
 		ndl = 0.0;
 	}
-#ifdef HAZE
-	ndl *= mix(key_gain, 1.0, warm);
-#endif
+	if (key_gain < 1.0) {
+		ndl *= mix(key_gain, 1.0, warm);
+	}
 	float fire = warm * fire_color;
 	vec3 hue = mix(vec3(1.0), mix(chroma, vec3(1.0), 1.0 - grey), fire);
 	DIFFUSE_LIGHT += ndl * ATTENUATION * LIGHT_COLOR * hue * 0.3183099;

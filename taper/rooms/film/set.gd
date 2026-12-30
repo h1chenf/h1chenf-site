@@ -82,6 +82,7 @@ func build() -> void:
 	_props()
 	_mist()
 	_drips()
+	kit.settle(self, water.top if water != null else -1000.0)
 
 
 # ---------------- 天、空气 ----------------
