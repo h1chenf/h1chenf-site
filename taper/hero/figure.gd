@@ -17,6 +17,7 @@ const ROLL_MOST: float = 4.2         ## 接着翻要翻这么多，就算了，�
 const ROLL_STEP: float = 0.42        ## 接着翻，一格最多转多少
 const ON_GROUND: float = 0.05        ## 脚尖低过这么高，算踩着地
 const TOE_DOWN: float = 3.0          ## 迈的时候脚尖往下垂：脚抬高一米，垂这么多弧度
+const SCUFF: float = 0.005           ## 揉到半道，抬着的脚鞋底最多比地低这么多，再低就把脚踝提上去
 const UNHURRIED: int = 12            ## 揉的格数到这么多，脚就一只一只好好迈：踩着的钉死，抬起来才挪、才转，落稳了才轮到另一只
 const BLADE: float = 1.068           ## 刀从握着的地方到刀尖多长
 const SWEEP: float = 0.6             ## 刀尖贴着地绕的时候，一格最多转多少（弧度）
@@ -135,6 +136,8 @@ var _stood: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]      # 开始揉的时
 var _set: Array[Quaternion] = [Quaternion.IDENTITY, Quaternion.IDENTITY]          # 那时候脚掌朝哪、脚尖在哪
 var _tip: Array[float] = [0.0, 0.0]
 var _down: Array[bool] = [false, false]          # 那时候踩没踩着地
+var _sunk: Array[float] = [0.0, 0.0]             # 那时候鞋底已经比地低多少（负的），没低 = 0
+var _under: Array[PackedVector3Array] = []       # 右脚、左脚的鞋底：脚跟（记在脚上）、脚掌和脚尖（记在脚尖那根上）
 var _lands: Array[bool] = [false, false]         # 那时候抬着，新动作里踩着地
 var _span: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]       # 揉到几成起迈，到几成落下
 var _lift: Array[float] = [0.0, 0.0]             # 迈的时候抬多高
@@ -167,6 +170,11 @@ func _init() -> void:
 		for nm: String in LEG:
 			l.append(_sk.find_bone(nm + side))
 		_leg.append(l)
+		var foot: Transform3D = _sk.get_bone_global_rest(l[2])          # 骨架自己站直的时候，鞋底是平贴着地的
+		var toe: Transform3D = _sk.get_bone_global_rest(l[3])
+		var ball: Vector3 = Vector3(toe.origin.x, 0.0, toe.origin.z)
+		var way: Vector3 = ball.direction_to(Vector3(foot.origin.x, 0.0, foot.origin.z))
+		_under.append(PackedVector3Array([foot.affine_inverse() * (ball + way * Soles.HEEL), toe.affine_inverse() * ball, toe.affine_inverse() * (ball - way * Soles.TOE)]))
 	_arms[0].append(names.find("sword"))
 	for k: int in _arms[0]:
 		_right.append(_at[k])
@@ -287,6 +295,7 @@ func blend(n: int, most: int = 8) -> void:
 		_set[s] = g[_leg[s][2]].basis.get_rotation_quaternion()
 		_tip[s] = _drawn_x + _face * g[_leg[s][3]].origin.x
 		_down[s] = g[_leg[s][3]].origin.y + _was_up < ON_GROUND
+		_sunk[s] = minf(0.0, _lowest(s, g[_leg[s][2]], g[_leg[s][3]]) + _was_up)
 	_was_face = _face
 	_spun = false
 	_ways.clear()
@@ -820,7 +829,14 @@ func _tread(goal: Array[Transform3D], to_up: float) -> void:
 		spots[s].y -= up
 	if neat:
 		_crouch(g, spots)
-	for s: int in 2:
+	for s: int in 2:                            # 跑着、闪着出招，抬着的脚从身子底下带过去，脚尖是朝下的：半道不许扎进地里
+		var foot: Transform3D = g[_leg[s][2]]
+		var toe: int = _leg[s][3]
+		var at: Vector3 = foot.origin if spots[s] == Vector3.INF else spots[s]
+		var low: float = _lowest(s, foot, foot * Transform3D(Basis(_rot[toe]), _pos[toe])) + at.y - foot.origin.y + up
+		var deep: float = minf(_sunk[s], _lowest(s, goal[_leg[s][2]], goal[toe]) + to_up) - SCUFF - low
+		if deep > 0.0:
+			spots[s] = at + Vector3(0.0, deep, 0.0)
 		if spots[s] != Vector3.INF:
 			_reach(g, _leg[s], spots[s])
 	if neat:
@@ -853,6 +869,11 @@ func _sole(g: Array[Transform3D], goal: Array[Transform3D], s: int, by: float, t
 	var toe: int = _leg[s][3]
 	g[foot].basis = Basis(Vector3.BACK, tip) * Basis(_set[s].slerp(goal[foot].basis.get_rotation_quaternion(), by))
 	_rot[toe] = _was_rot[toe].slerp((goal[foot].basis.inverse() * goal[toe].basis).get_rotation_quaternion(), by)
+
+
+## 脚和脚尖摆成这样，鞋底最低到哪。
+func _lowest(s: int, foot: Transform3D, toe: Transform3D) -> float:
+	return minf((foot * _under[s][0]).y, minf((toe * _under[s][1]).y, (toe * _under[s][2]).y))
 
 
 ## 两脚叉开了，腿不够长，脚就踩不到地：把胯放低一点。

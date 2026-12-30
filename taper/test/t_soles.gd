@@ -1,6 +1,6 @@
 extends RefCounted
 ## 脚踩在石阶上：踩稳了的脚不滑、不陷进石头，抬着的脚不伸进石棱，膝盖不往后折；站着两只脚都放平。人走多快跟平地上一样，平地上腿一点不动。
-## 顺带一条：招断开往前闪、往回闪，头朝下的也一样，人接着翻过去，不是一格翻正。
+## 顺带三条：招断开往前闪、往回闪，头朝下的也一样，人接着翻过去，不是一格翻正；跑着、闪着出招，带过去的那只脚不扎进地里；哪一段动作里脚尖都不折到脚后跟那头去。
 
 const Nums: GDScript = preload("res://hero/nums.gd")
 const STEPS: Array[Array] = [["village", 50.6, 52.9], ["village", 76.9, 78.3], ["cliff", 113.4, 115.4], ["upper", 27.6, 29.5]]          ## 四处石阶：[哪间, 从, 到]。崖脚那处上半截在隔壁那间
@@ -30,6 +30,8 @@ func run(test: Node) -> void:
 	_moves()
 	_armed()
 	_roll()
+	_scuff()
+	_toes()
 	h.pad.ghost = false
 	h.pad.fake.clear()
 	m.set_physics_process(true)
@@ -288,3 +290,69 @@ func _break_off(worst: Array, first: String, at: int, back: bool, then: String) 
 func _bow() -> float:
 	var up: Vector3 = h.figure.bone_at("head") - h.figure.bone_at("hips")
 	return atan2(up.x, up.y)
+
+
+## 跑着、走着、闪着、上一刀还没收完就出招，往前、掉头都试：抬着的那只脚从身子底下带过去，脚尖是朝下的，半道不许扎进地里。
+## 动作自己踩低的那两厘米多（劈完收脚）不算。
+func _scuff() -> void:
+	var worst: Array = [0.0]
+	for c: Array in [["right+run", 16, 52, 6], ["right", 28, 56, 6], ["dodge", 4, 16, 4], ["down+attack", 30, 36, 3]]:
+		for at: int in range(c[1], c[2], c[3]):
+			for back: bool in [false, true]:
+				for then: String in ["attack", "parry", "liebei", "yishan"]:
+					_put("grey", -6.0, 1)
+					_hold(String(c[0]).split("+"))
+					_tick()
+					if not "right" in c[0]:
+						h.pad.fake.clear()
+					_tick(at - 1)
+					h.pad.fake.clear()
+					if back:
+						h.pad.fake["left"] = true
+						h.pad.press("left")
+					h.pad.press(then)
+					for i: int in 12:
+						_tick()
+						if h.figure.on_ground:
+							_most(worst, _deep(), "%s 第 %d 格%s按 %s" % [c[0], at, "往回" if back else "往前", then], i)
+	t.ok(worst[0] < 0.03, "跑着、闪着出招，掉头出招，带过去的那只脚不扎进地里", worst)
+
+
+## 鞋底最低的那点比平地低多少米。骨架自己站直的时候，脚跟、脚掌、脚尖平贴着地：看那三个点现在到哪了。
+func _deep() -> float:
+	var sk: Skeleton3D = h.figure._sk
+	var low: float = INF
+	for side: String in ["R", "L"]:
+		var foot: int = sk.find_bone("foot_" + side)
+		var toe: int = sk.find_bone("toe_" + side)
+		var ball: Vector3 = sk.get_bone_global_rest(toe).origin * Vector3(1.0, 0.0, 1.0)
+		var ahead: Vector3 = (sk.get_bone_global_rest(foot).origin * Vector3(1.0, 0.0, 1.0)).direction_to(ball)
+		for p: Array in [[foot, ball - ahead * 0.165], [toe, ball], [toe, ball + ahead * 0.08]]:
+			low = minf(low, (sk.get_bone_global_pose(p[0]) * sk.get_bone_global_rest(p[0]).affine_inverse() * (p[1] as Vector3)).y)
+	return -low - h.figure.position.y
+
+
+## 动作数据里每一格，脚尖跟脚掌折了多少度：再怎么踮脚，也就七八十度。平地上的招，脚尖也不扎进地里。
+func _toes() -> void:
+	var worst: Array = [0.0]
+	var dug: Array = [0.0]
+	var pos: Array[Vector3] = h.figure._pos.duplicate()
+	var rot: Array[Quaternion] = h.figure._rot.duplicate()
+	for f: int in h.figure.frames():
+		h.figure.read(f, pos, rot)
+		for l: PackedInt32Array in h.figure._leg:
+			_most(worst, rad_to_deg((rot[l[3]] * Vector3.UP).angle_to(Vector3.UP)), "", f)
+	t.ok(worst[0] < 85.0, "哪一段动作里，脚尖都不折到脚后跟那头去", worst)
+	var sk: Skeleton3D = h.figure._sk
+	for id: String in h.moves.ids():
+		var mv: Dictionary = h.moves.get_move(id)
+		if id.begins_with("loco") or mv.has("sill"):          # 走跑跳、翻窗，脚底下不是同一块平地
+			continue
+		for i: int in int(mv["n"]):
+			h.figure.read(int(mv["start"]) + i, pos, rot)
+			var g: Array[Transform3D] = h.figure._globals(pos, rot)
+			for l: PackedInt32Array in h.figure._leg:
+				var toe: Vector3 = sk.get_bone_global_rest(l[3]).origin * Vector3(1.0, 0.0, 1.0)
+				var tip: Vector3 = toe + (sk.get_bone_global_rest(l[2]).origin * Vector3(1.0, 0.0, 1.0)).direction_to(toe) * 0.08
+				_most(dug, -(g[l[3]] * sk.get_bone_global_rest(l[3]).affine_inverse() * tip).y, id, i)
+	t.ok(dug[0] < 0.025, "哪一招里，脚尖都不扎进地里", dug)
