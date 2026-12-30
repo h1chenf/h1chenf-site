@@ -843,8 +843,9 @@ class Steps:
         self.t = float(t1)
         return self
 
-    def off(self, t1, keys=(), out=2.0, yaw=None):
-        self.segs.append(dict(on=False, t0=self.t, t1=float(t1), keys=list(keys), out=out, yaw=yaw))
+    def off(self, t1, keys=(), out=2.0, yaw=None, clear=None):
+        """clear = 人可能还蹲着：头一个、第二个……关节角那一格，鞋底至少离地多高（米，最后一个数管到底），见 _tuck。"""
+        self.segs.append(dict(on=False, t0=self.t, t1=float(t1), keys=list(keys), out=out, yaw=yaw, clear=clear))
         self.t = float(t1)
         return self
 
@@ -937,16 +938,39 @@ class Steps:
                 t = sg["t0"] - e * d
                 T.append(t)
                 V.append(self._stance(self.segs[j - 1], t)[0] if j else q.a.leg(self.sd, q.phi_a(t))["ang"])
+            clear, back = list(sg["clear"] or ()), self._stance(self.segs[j - 1], sg["t0"])[3][0] if j else -math.inf
             for k in sg["keys"]:
                 out = k[4] if len(k) > 4 else sg["out"]
+                fl, kn, pl = k[1:4] if sg["clear"] is None else self._tuck(sg, float(k[0]), k[1:4], out, clear.pop(0) if len(clear) > 1 else clear[0], back)
                 T.append(float(k[0]))
-                V.append(np.array([k[1], out, k[2], k[1] - k[2] - k[3]]))
+                V.append(np.array([fl, out, kn, fl - kn - pl]))
             for e in (0, 1, 2, 3):
                 t = sg["t1"] + e * d
                 T.append(t)
                 V.append(self._stance(self.segs[j + 1], t)[0] if j + 1 < len(self.segs) else q.b.leg(self.sd, q.phi_b(t))["ang"])
             sg["f"] = spline(T, V)
         return self
+
+    TUCK = (92.0, 144.0, -14.0)                                 # 收到底：大腿抬平，膝盖弯到底，脚尖勾着
+
+    def _tuck(self, sg, t, a, out, clear, back):
+        """迈步的关节角是照站直的胯编的。人还蹲着就照着走，脚会伸进地里，被地面顶着往后蹭：
+        脚尖勾一点，大腿多抬、膝盖多弯一点，正好让鞋底离地 clear 米，脚掌也不比离地那一下更靠后（back）。本来就够的不动。"""
+        q, k = self.q, self.q.m.k
+        H, F, yw, ge = q._hip(self.sd, t), rz(q.yaw(t)), self._yw(sg, t), self.q.m.k.geom[self.sd]
+
+        def at(w):
+            b = [x + (y - x) * min(1.0, w * g) for x, y, g in zip(a, self.TUCK, (1.0, 1.0, 4.0))]      # 先勾脚尖，还不够再收腿
+            A, _ = k.leg_pos(self.sd, H, F, b[0], out, b[1])
+            foot = k.foot_rot(np.eye(3), yw, b[0] - b[1] - b[2])
+            return b, min(q.m.sole(self.sd, A, foot) - q.ground(t) - clear, (A - foot @ ge["ank"])[0] - back) >= 0.0
+        if at(0.0)[1]:
+            return a
+        lo, hi = 0.0, 1.0
+        for _ in range(20):
+            w = (lo + hi) / 2
+            lo, hi = (lo, w) if at(w)[1] else (w, hi)
+        return at(hi)[0]
 
     def _finish_arc(self, j, sg, d):
         q, k = self.q, self.q.m.k
@@ -1234,7 +1258,7 @@ class Set:
             bl=[(tl, (200, 10)), (t(3), (212, 12)), (t(6), (246, 14)), (t(9), (304, 10)), (t(11.5), (326, 4)), (t(14), (318, 1))],
             wl=[(t(4), (-10, 0)), (t(10), (0, 0))], fist=[(tl, (1, 0.9)), (t(4), (1, 0.5)), (t(10), (1, 1))]))
         E, F = X[:2] * s.X, IDLE_FEET
-        s.foot[N].off(tl, self._swing_keys(L, N, q, tl)).on(n, E + F[N]["ball"], [(tl, 19, -7), (tl + 3.5, 0, 0)], slide=[(tl, (-0.10, 0), (0.040, 0)), (tl + 5, (0, 0), (0, 0))])
+        s.foot[N].off(tl, self._swing_keys(L, N, q, tl)).on(n, E + F[N]["ball"], [(tl, 19, -7), (tl + 3.5, 0, 0)], slide=[(tl, (-0.10, 0), (0.040, 0)) if N == "R" else (tl, (-0.02, 0), (0.008, 0)), (tl + 5, (0, 0), (0, 0))])
         to = 1.4
         s.foot[P].on_a(to, [(to, -57, -8)]) if L.leg(P, q)["on"] else None
         if P == "L":
@@ -1879,7 +1903,7 @@ class Set:
         keys = [(6.3 * k, 8, 84, 10), (10.2 * k, 42, 101, -1), (14.2 * k, 59, 89, -9), (18.2 * k, 56, 66, -12)]
         if o["on"]:
             s.foot[O].on_a(1.2, [(1.2, min(o["ang"][3], -14) - 10, -9)])
-        s.foot[O].off(n, keys)
+        s.foot[O].off(n, keys, clear=(0.03, 0.08))
         s.cloth_kw = self.FLOW
         s.build()
         return s
@@ -1898,7 +1922,7 @@ class Set:
         k = n / 22.0
         if o["on"]:
             s.foot[O].on_a(1.8, [(1.8, min(o["ang"][3], -20) - 12, -8)])
-        s.foot[O].off(n, [(8 * k, 4, 64, 2), (12.8 * k, 28, 63, -11), (17.6 * k, 34, 22, -7)])
+        s.foot[O].off(n, [(8 * k, 4, 64, 2), (12.8 * k, 28, 63, -11), (17.6 * k, 34, 22, -7)], clear=(0.015,))
         s.cloth_kw = dict(stiff=0.030, drag=0.045)
         s.build()
         return s
@@ -1963,7 +1987,7 @@ class Set:
                 accent=[("pel", 2, [(0, 0), (3.5, -0.035), (11, 0)]), ("rot", 1, [(0, 0), (4, -8.0), (11, 0), (n, 0)]), ("bl", 1, [(0, 0), (5, 16.0), (11, 14.0), (n, 0)])])
         s.foot[lead].on(n, R0, [(0, 14, -8), (2.5, 0, 0)] + [(t, W.leg(lead, s.phi_b(t))["ang"][3]) for t in (9.0, 12.0, 15.0)] + [(n, W.leg(lead, pb)["ang"][3], self._slope(W, lead, pb))],
                         slide=[(0, (0, 0)), (n, (0.0, W.leg(lead, pb)["ball"][1] - R0[1]))])
-        s.foot[O].off(n, [(4.5, -20, 60, 18), (9.0, 12, 70, 0), (13.5, 33, 34, -9)])
+        s.foot[O].off(n, [(4.5, -20, 60, 18), (9.0, 12, 70, 0), (13.5, 33, 34, -9)], clear=(0.01, 0.02))
         s.build()
         return s
 
