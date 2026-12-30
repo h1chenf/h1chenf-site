@@ -69,11 +69,26 @@ class Shape:
 
     # ---------------- 网格：形状函数直接落到游戏里跑的面数 ----------------
 
-    def mesh(self, faces, step=0.008, smooth=0.6, close=False, window=None, front=False, thick=False, least=0.02, focus=None, see=(1, 1, 1), careful=False):
+    def mesh(self, *a, **k):
+        """大形没改、写法没改，就用上回减好的（只调颜色的时候省一分钟）。怎么写见 mesh_new"""
+        mine = open(os.path.join(HERE, 'lib.py'), encoding='utf8').read()
+        mine = mine[mine.index('def mesh_new'):mine.index('# ---------------- 粗芯子')] + mine[mine.index('def biggest'):mine.index('def used')] + open(os.path.join(HERE, 'thin.cpp'), encoding='utf8').read()
+        path = self.kept[:-4] + '-mesh%s.npz' % hashlib.md5((mine + repr((a, sorted(k.items()), RIM))).encode()).hexdigest()[:10]
+        if os.path.exists(path):
+            z = np.load(path)
+            return z['v'], z['f']
+        v, f = self.mesh_new(*a, **k)
+        np.savez(path, v=v, f=f)
+        return v, f
+
+    def mesh_new(self, faces, step=0.008, smooth=0.6, close=False, window=None, front=False, thick=False, least=0.02, focus=None, see=(1, 1, 1), careful=False, eye=None, seal=0.0, crumb=0.10):
         """faces = 要多少个三角；step = 问形状的格子多密（米）；smooth = 小于一格的起伏先抹掉，留给贴图；least = 面数不到最大那块几成的零碎不要；
         focus = [(左, 右, 几倍)…]，这几段细看的地方多分些面（绳扣、榫头），别处匀给它；
         see = 减面时三个方向各看重几倍：只从正面看的大件，左右、高低差一点就看得出，前后差一点看不出，写 (1, 1.4, 0.6)，同样的面数轮廓细得多；
-        careful = 一条边一条边地挑着并（thin.cpp），慢几秒，轮廓准一倍。'round' 是四面都看得到的件，一面不去；True 是只从正面看的大件，镜头哪儿都看不见的地方先去掉"""
+        careful = 一条边一条边地挑着并（thin.cpp），慢几秒，轮廓准一倍。'round' 是四面都看得到的件，一面不去；True 是只从正面看的大件，镜头哪儿都看不见的地方先去掉；
+        eye = 镜头会从哪几个地方看它：[(x, y, z)…]，件自己的坐标、米。知道摆在哪儿的件照实写，去得干净得多；不写就照一圈方向猜；
+        seal = 比这个两倍还窄的缝先抹平（米），缝里的黑留给贴图：一堆东西挨着堆的，面全耗在看不见的缝里；
+        crumb = 去掉看不见的面时，多大一片（平米）往下的窟窿补回来：崖壁这样连着的皮留大些，一堆箱子缝多，写小"""
         import fast_simplification as fs
         from scipy.ndimage import gaussian_filter
         from skimage.measure import marching_cubes
@@ -88,6 +103,9 @@ class Shape:
         ask.argtypes = self.L.grid.argtypes
         ask(*[float(x) for x in o], step, int(n[0]), int(n[1]), int(n[2]), g)
         g = g.reshape(n[2], n[1], n[0])
+        if seal:                                               # 先胀出去再缩回来：窄缝填上了，别处不动
+            from scipy.ndimage import distance_transform_edt
+            g = np.minimum(g, seal + 0.75 * step - distance_transform_edt(g < seal).astype(np.float32) * step)
         if smooth:
             g = gaussian_filter(g, smooth, mode='nearest')
         v, f, _, _ = marching_cubes(g, 0.0)
@@ -103,7 +121,7 @@ class Shape:
         if careful == 'round':
             v, f = no_hollows(v, f)
         if careful and careful != 'round':
-            v, f, w = in_sight(v, f, step)
+            v, f, w = in_sight(v, f, step, eye, crumb)
             return tidy(*thin(v, f, w, faces, see))
         if front:                                              # 镜头只从前头、上头看：朝后、朝下的面不要
             n = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
@@ -126,6 +144,41 @@ class Shape:
             x = np.interp(v2[:, 0] / see[0], X, xs); kv = np.interp(x, xs, k); v2 = np.stack([x * see[0], v2[:, 1] / kv, v2[:, 2] / kv], 1)
         v2, f2 = tidy(np.asarray(v2, np.float32) / see, np.asarray(f2, np.int32))
         return v2, f2
+
+
+    # ---------------- 粗芯子：正面的大件背后是空的，拿它挡光 ----------------
+
+    def heart(self, faces=2400, step=0.022, seal=0.035, inset=0.07):
+        """里头一颗实心的，比外皮缩进去 inset 米，朝哪边都封着。只取正面的大件背后是空的：逆光从后头漏进来把缝照亮，去面留下的小窟窿里透出天。
+        有它在后头挡着，缝里就是黑的。返回点、三角；印出来的那个数该是 0，大了就是芯子快戳到外头来了"""
+        import fast_simplification as fs
+        from scipy.ndimage import distance_transform_edt, gaussian_filter, label, map_coordinates
+        from skimage.measure import marching_cubes
+        n = np.ceil((self.hi - self.lo) / step - 1e-3).astype(int) + 1
+        g = np.zeros(int(np.prod(n)), np.float32)
+        ask = self.L.grid_limb if hasattr(self.L, 'grid_limb') else self.L.grid
+        ask.argtypes = self.L.grid.argtypes
+        ask(*[float(x) for x in self.lo], step, int(n[0]), int(n[1]), int(n[2]), g)
+        g = np.pad(g.reshape(n[2], n[1], n[0]), 2, constant_values=1.0)
+        full = distance_transform_edt(g < seal).astype(np.float32) * step > seal      # 窄缝先填上
+        lab, _ = label(~full)                                  # 跟前头、上头的空气连着的才算空，藏在里头的空洞都算实的
+        front = np.unique(np.concatenate([lab[-1].ravel(), lab[:, -1].ravel()]))
+        full = ~np.isin(lab, front[front > 0])
+        full[:2], full[-2:], full[:, :2], full[:, -2:], full[:, :, :2], full[:, :, -2:] = (False,) * 6
+        deep = distance_transform_edt(full).astype(np.float32) * step
+        v, f, _, _ = marching_cubes(gaussian_filter(inset - deep, 1.2)[::2, ::2, ::2], 0.0)
+        v = (v[:, ::-1] * 2 * step + self.lo - 2 * step).astype(np.float32)
+        v, f = biggest(v, f[:, ::-1].astype(np.int32), 0.02)
+        if ((v[f[:, 0]] * np.cross(v[f[:, 1]], v[f[:, 2]])).sum()) < 0:
+            f = f[:, ::-1].copy()
+        with ONE:
+            v, f = fs.simplify(v, f, target_count=faces, agg=4)
+        v, f = tidy(np.asarray(v, np.float32), np.asarray(f, np.int32))
+        q = np.random.default_rng(3).dirichlet((1, 1, 1), len(f) * 12).astype(np.float32)
+        p = np.einsum('ij,ijk->ik', q, v[np.repeat(f, 12, 0)]).astype(np.float32)
+        d = map_coordinates(deep, ((p - self.lo) / step + 2)[:, ::-1].T, order=1)
+        print('    粗芯子 %d 个三角，离外皮不到一公分的 %.2f%%' % (len(f), 100 * (d < 0.01).mean()))
+        return v, f
 
 
     # ---------------- 细枝：顺着走一圈一圈扫出来，面数全花在看得见的弯上 ----------------
@@ -269,6 +322,9 @@ def open_side(v, f, ok, rounds=6):
     return f[ok]
 
 
+RIM = float(os.environ.get('TAPER_RIM', 40))             # 减面时轮廓边上的面看重几倍：大件离近了，先露馅的是一截一截的折线
+
+
 def tool(name):
     """不带形状的小工具（thin.cpp）：没编过、改过就编一回"""
     so = os.path.join(OUT, name + '.so')
@@ -277,20 +333,26 @@ def tool(name):
     return C.CDLL(so)
 
 
-def in_sight(v, f, step):
-    """左右各偏 24 度、从低头到抬头三十五个方向望过去，哪儿都看不见的面不要（留两圈边）；巴掌大的窟窿补回来。返回点、三角、每个三角的轻重"""
+def in_sight(v, f, step, eye=None, crumb=0.10, rim=RIM):
+    """左右各偏 24 度、从低头到抬头七十八个方向望过去（eye 写了镜头在哪儿就照实看，近大远小），哪儿都看不见的面不要（留三圈边）；巴掌大的窟窿补回来。返回点、三角、每个三角的轻重"""
     from scipy.sparse import coo_matrix
     from scipy.sparse.csgraph import connected_components
     dirs = []
-    for yaw in np.radians([-24, -12, 0, 12, 24]):
-        for pitch in np.radians([-6, -2, 2, 6, 10, 14, 18]):      # 隔得疏了，斜着才透得过的窄口会漏掉，成品里就是一个洞
+    for yaw in np.radians(np.arange(-24, 25, 4)):               # 十二度一档漏过：窄缝只从六度那儿看得进去，成品里就是一粒亮三角
+        for pitch in np.radians([-5, -1, 3, 7, 11, 16]):      # 隔得疏了，斜着才透得过的窄口会漏掉，成品里就是一个洞
             dirs += [np.sin(yaw) * np.cos(pitch), np.sin(pitch), np.cos(yaw) * np.cos(pitch), np.cos(yaw), 0.0, -np.sin(yaw)]      # 从东西指向镜头、朝右
     L, best = tool('thin'), np.zeros(len(f), np.float32)
     v, f = np.ascontiguousarray(v, np.float32), np.ascontiguousarray(f, np.int32)
-    L.sight.argtypes = [C.c_int, F, C.c_int, I, C.c_int, F, C.c_float, C.c_float, F]
-    L.sight(len(v), v, len(f), f, len(dirs) // 6, np.float32(dirs), 0.45 * step, 2.0, best)      # 侧着的面管着轮廓，看重些
+    L.sight.argtypes = [C.c_int, F, C.c_int, I, C.c_int, F, C.c_float, C.c_float, C.c_float, C.c_float, F]
+    if eye is None:
+        L.sight(len(v), v, len(f), f, len(dirs) // 6, np.float32(dirs), 0.45 * step, 2.0, rim, max(0.20, 6 * step), best)      # 侧着的面看重些；真露在轮廓上的最看重
+    for x, y, z in eye or ():                                  # 近大远小：先把东西照镜头的样子捏一下，捏完就是平着看
+        one, far = np.zeros(len(f), np.float32), z - v[:, 2]
+        w = np.stack([(v[:, 0] - x) * z / far, (v[:, 1] - y) * z / far, z * z / far], 1).astype(np.float32)
+        L.sight(len(w), np.ascontiguousarray(w), len(f), f, 1, np.float32([0, 0, 1, 1, 0, 0]), 0.45 * step, 2.0, rim, max(0.20, 6 * step), one)
+        best = np.maximum(best, one)
     ok = best > 0
-    for _ in range(2):
+    for _ in range(3):
         s = np.zeros(len(v), bool)
         s[f[ok]] = True
         ok = s[f].any(1)
@@ -299,7 +361,13 @@ def in_sight(v, f, step):
     _, lab = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1] + len(out))), shape=(len(out) + len(v),) * 2), directed=False)
     lab = lab[:len(out)]
     area = np.linalg.norm(np.cross(v[f[out, 1]] - v[f[out, 0]], v[f[out, 2]] - v[f[out, 0]]), axis=1) / 2
-    ok[out[np.bincount(lab, area)[lab] < 0.10]] = True
+    ok[out[np.bincount(lab, area)[lab] < crumb]] = True
+    got = np.flatnonzero(ok)                                   # 反过来：从窄缝里才看得见、跟谁也不挨着的小片扔掉，减完面剩一片单个的三角悬在那儿
+    e = np.concatenate([np.stack([np.arange(len(got)), f[got, k]], 1) for k in range(3)])
+    _, lab = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1] + len(got))), shape=(len(got) + len(v),) * 2), directed=False)
+    lab = lab[:len(got)]
+    area = np.linalg.norm(np.cross(v[f[got, 1]] - v[f[got, 0]], v[f[got, 2]] - v[f[got, 0]]), axis=1) / 2
+    ok[got[np.bincount(lab, area)[lab] < 0.02]] = False
     f, w = f[ok], 0.04 + best[ok]
     u, inv = np.unique(f, return_inverse=True)
     return v[u], inv.reshape(-1, 3).astype(np.int32), w.astype(np.float32)
@@ -336,8 +404,7 @@ def unwrap(meshes, size, padding=6, cost=5.0, density=None, strips=None):
     strips = 每块先从左到右裁成几截再摊：又宽又扁的一整片（泥滩）塞不进方图，裁开才用得满。
     返回每块 (点, 三角, uv, 原来是哪个点)"""
     import xatlas
-    at = xatlas.Atlas()
-    cuts = []                                                  # 每截：是第几块的、用了原来的哪些点
+    cuts, put = [], []                                         # 每截：是第几块的、用了原来的哪些点
     for i, (v, f) in enumerate(meshes):
         s = np.float32(1.0 if density is None else density[i])
         q, N = (v * s).astype(np.float32), smooth_normals(v * s, f).astype(np.float32)
@@ -346,22 +413,50 @@ def unwrap(meshes, size, padding=6, cost=5.0, density=None, strips=None):
         lane = np.clip(((x - x.min()) / max(float(np.ptp(x)), 1e-6) * k).astype(int), 0, k - 1)
         for j in range(k):
             u, g = np.unique(f[lane == j], return_inverse=True)
-            at.add_mesh(q[u], g.reshape(-1, 3).astype(np.uint32), N[u])
+            put.append((q[u], g.reshape(-1, 3).astype(np.uint32), N[u]))
             cuts.append((i, u))
-    co, po = xatlas.ChartOptions(), xatlas.PackOptions()
-    co.max_cost = cost
-    co.normal_deviation_weight = 1.6
-    co.roundness_weight = 0.02
-    co.straightness_weight = 4.0
-    co.max_iterations = 4
-    po.resolution = size
-    po.padding = padding
-    po.bilinear = True
-    po.rotate_charts = True
-    po.bruteForce = False
-    lo, hi, best = 0.0, 0.0, None
-    at.generate(co, po)
-    print('    展开：%d 片，用上 %.0f%%，图 %dx%d，%d 张' % (at.chart_count, 100 * float(np.max(at.utilization)), at.width, at.height, at.atlas_count))
+    total = sum(float(np.linalg.norm(np.cross(q[g[:, 1]] - q[g[:, 0]], q[g[:, 2]] - q[g[:, 0]]), axis=1).sum()) / 2 for q, g, _ in put)
+
+    def lay(share):
+        """share = 一片最多占总面积的几成，0 = 不管"""
+        at = xatlas.Atlas()
+        for m in put:
+            at.add_mesh(*m)
+        co, po = xatlas.ChartOptions(), xatlas.PackOptions()
+        co.max_cost = cost
+        co.normal_deviation_weight = 1.6
+        co.roundness_weight = 0.02
+        co.straightness_weight = 4.0
+        co.max_iterations = 4
+        co.max_chart_area = total * share
+        po.resolution = size
+        po.padding = padding
+        po.bilinear = True
+        po.rotate_charts = True
+        po.bruteForce = False
+        at.generate(co, po)
+        fine, area = [], []                                    # 每个三角摊到多细（一米几个像素）
+        for j, (q, _, _) in enumerate(put):
+            vm, idx, uv = at[j]
+            p, t = q[vm][idx], uv[idx] * [at.width, at.height]
+            area.append(np.linalg.norm(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]), axis=1) / 2)
+            a, b = t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]
+            fine.append(np.sqrt(np.abs(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]) / 2 / np.maximum(area[-1], 1e-12)))
+        fine, area = np.concatenate(fine), np.concatenate(area)
+        o = np.argsort(fine)
+        c = np.cumsum(area[o]) / area.sum()
+        low, mid = (float(fine[o][min(np.searchsorted(c, x), len(o) - 1)]) for x in (0.10, 0.50))
+        print('    展开：%d 片，用上 %.0f%%，图 %dx%d，%d 张；一米 %.0f 个像素，最糊的一成 %.0f' % (at.chart_count, 100 * float(np.max(at.utilization)), at.width, at.height, at.atlas_count, mid, low))
+        return at, low, mid
+
+    at, low, mid = lay(0)
+    if low < 0.6 * mid or np.max(at.utilization) < 0.35 or at.atlas_count > 1:      # 有一片大得塞不下，整片给缩小了，烘出来一大块是糊的：把大片裁开再摊
+        for share in (0.16, 0.08, 0.04):
+            t = lay(share)
+            if t[0].atlas_count == 1 and (t[1] > low or at.atlas_count > 1):
+                at, low, mid = t
+            if low > 0.6 * mid and np.max(at.utilization) > 0.45:
+                break
     assert at.atlas_count == 1, '一张放不下'
     got = [[] for _ in meshes]
     for j, (i, u) in enumerate(cuts):
@@ -514,6 +609,13 @@ def write_maps(name, folder, size, fine, parts):
     Image.fromarray(u8(nor * 0.5 + 0.5)).save(p('nor.png'), compress_level=6)
     Image.fromarray(u8(np.stack([full[:, :, 4], full[:, :, 8], full[:, :, 9]], 2))).save(p('arm.jpg'), quality=95, subsampling=0)
     return full
+
+
+def darkest(full):
+    """贴图里最黑的那一小块在哪儿：粗芯子没有自己的图，整个都指着这一点"""
+    from scipy.ndimage import maximum_filter
+    y, x = np.unravel_index(np.argmin(maximum_filter((full[:, :, 5:8].mean(2) * (0.2 + full[:, :, 4])).astype(np.float32), 9)), full.shape[:2])
+    return np.float32([(x + 0.5) / full.shape[1], (y + 0.5) / full.shape[0]])
 
 
 # ---------------- 写 .glb：只有网格和材质名 ----------------
