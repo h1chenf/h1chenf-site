@@ -102,22 +102,7 @@ func _shop() -> void:
 	t.ok(crown > 2.6 and crown < m.room.TALL, "跳到最高，头也不插进顶里", crown)
 	await _vault()
 	t.ok(m.cam.shot == m.cam.PLAY, "出了门，镜头回到平时", m.cam.shot)
-	for held: bool in [false, true]:
-		await t.put(10.1)
-		h.hp = 2
-		if held:
-			h.blade.hold(true)
-			h._keep = Nums.SHEATHE
-			await t.ticks(4)
-		await t.tap("up")
-		await t.ticks(5)
-		t.ok(m.room_id == "village" and h._still == "up_out" and m._black.color.a < 0.5, "亮着的窗下按上，先转过身走过去", [m.room_id, h._still, m._black.color.a])
-		await t.ticks(m.DOOR[0] + m.DOOR[1] - 4)
-		var toe: float = h.position.y + h.figure.position.y + h.figure.bone_at("toe_R").y - m.room.SILL
-		t.ok(m.room_id == "shop" and h.vault_t > 0 and absf(toe) < 0.03 and m._black.color.a > 0.9, "亮起来的时候，他正踩着窗台往屋里跨", [m.room_id, h.vault_t, toe, m._black.color.a])
-		await t.ticks(50)
-		t.ok(m.room_id == "shop" and h.is_on_floor() and h.position.x > 3.0 and h.position.x < 4.2 and h.facing == -1 and h.hp == 2 and h.vault_t < 0 and h.collision_mask == 1, "落到屋里，站在窗跟前，血没变", [m.room_id, h.position, h.facing, h.hp])
-		t.ok(h.blade.held == held or h.blade.part != "", "刀照旧，在手里的还在手里", [h.blade.held, h.blade.part])
+	await _back_in()
 	var bad: Array = []
 	for c: Array in [["chuanzhen", 3.6, 1], ["yishan", 3.9, 1], ["yishan", -3.8, -1], ["liebei", 3.9, 1], ["feisuo", 0.0, -1], ["fanyao", 4.1, 1], ["jinghong", 0.0, 1], ["fanyao", -4.0, -1]]:
 		for up: int in [0, 8]:
@@ -195,17 +180,49 @@ func _vault() -> void:
 	await t.ticks(20)
 
 
-## 从按下跳量到落在街上：went 第几格换到街上，down 第几格落地，high 在街上最高到哪，slip 踩着窗台那只脚挪了多少，jerk 胯一格最多挪多少。
+## 从街上翻回来：亮着的窗下按上，转过身朝窗走，黑一下，亮起来右脚踩着窗台往屋里跨，落到地上站住。
+func _back_in() -> void:
+	for c: Array in [["刀背着", false, 10.1, 1], ["刀在手里", true, 10.7, -1]]:
+		await _enter("village")
+		h.reset(Vector2(c[2], m.room.height(c[2])), c[3])
+		await t.ticks(20)
+		h.hp = 2
+		if c[1]:
+			h.blade.hold(true)
+			h._keep = 999
+			await t.ticks(2)
+		await t.tap("up")
+		await t.ticks(8)
+		var r: Vector3 = h.figure.bone_at("uarm_R") - h.figure.bone_at("uarm_L")
+		var away: float = r.x * h.figure.face() / Vector2(r.x, r.z).length()          # 1 = 背对镜头，0 = 侧着
+		t.ok(m.room_id == "village" and h._by == "rest" and away > 0.7 and m._black.color.a < 0.75, c[0] + "，亮着的窗下按上：先转过身去，还没黑透", [m.room_id, h._by, away, m._black.color.a])
+		while m.room_id == "village" and m._door >= 0:
+			await t.ticks(1)
+		await t.ticks(1)
+		var toe: float = h.position.y + h.figure.position.y + h.figure.bone_at("toe_R").y - h._sill.y
+		t.ok(m.room_id == "shop" and h.vault_t > 0 and absf(toe) < 0.03 and m._black.color.a > 0.9, c[0] + "，亮起来的时候右脚正踩着窗台", [m.room_id, h.vault_t, toe, m._black.color.a])
+		var got: Dictionary = await _over()
+		t.ok(got["down"] <= 22 and got["high"] > 0.3 and got["slip"] < 0.01 and got["jerk"] < 0.13, c[0] + "，往屋里跨：窗台上的脚钉得住，人不跳格", got)
+		t.ok(h.blade.held == c[1], c[0] + "，刀还在原来那儿")
+		await t.ticks(50)
+		t.ok(m.room_id == "shop" and h.is_on_floor() and h.position.x > 3.0 and h.position.x < 4.2 and absf(h.position.y) < 0.02 and h.facing == -1 and h.hp == 2 and h.vault_t < 0 and h.collision_mask == 1,
+			c[0] + "，落到屋里，站在窗跟前，血没变", [m.room_id, h.position, h.facing, h.hp, h.vault_t, h.collision_mask])
+
+
+## 从按下跳量到落地：went 第几格换到另一间，down 第几格落地，high 在那一间最高到哪，slip 踩着窗台那只脚挪了多少，jerk 胯一格最多挪多少。
+## 已经在窗台上的（从街上翻回来），就从这会儿量起。
 func _over() -> Dictionary:
 	var out: Dictionary = {"went": 999, "down": 999, "high": 0.0, "slip": 0.0, "jerk": 0.0}
 	var hips: Vector3 = Vector3.INF
 	var foot: Vector3 = Vector3.INF
 	var room: String = m.room_id
+	var there: bool = h._out and h.vault_t >= 0          # 翻完了 _out 还留着，要正翻着才算
 	for i: int in 130:
 		var at: Vector3 = h.position + h.figure.position
 		var now: Vector3 = at + h.figure.bone_at("hips")
 		if m.room_id != room:                # 换过来那一格还没重画，下一格起再量
 			room = m.room_id
+			there = true
 			out["went"] = i
 			hips = Vector3.INF
 			foot = Vector3.INF
@@ -218,7 +235,7 @@ func _over() -> Dictionary:
 				if foot != Vector3.INF:
 					out["slip"] = maxf(out["slip"], foot.distance_to(toe))
 				foot = toe
-		if room == "village":
+		if there:
 			out["high"] = maxf(out["high"], h.position.y)
 			if h.is_on_floor():
 				out["down"] = i
