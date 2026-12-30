@@ -7,6 +7,7 @@ render_mode cull_disabled;
 uniform vec3 tint = vec3(0.045, 0.048, 0.060);       // 这里只当“正在挨刀”的记号，颜色不用它
 uniform float burst = 0.0;                           // 轮廓顺着法线推几米，0 = 平常；法线朝里的网格给负数
 uniform float roll = 0.0;                            // 每一格换一副毛边
+uniform float away = 1.0;                            // 刀把墨往哪边带：1 往右，-1 往左
 uniform float rough : hint_range(0.05, 1.0) = 0.62;
 uniform float sheen : hint_range(0.0, 1.0) = 0.42;   // 反光多强。0 = 纯黑的影子，只挡光
 
@@ -22,8 +23,13 @@ float dice(vec3 p) {
 
 void vertex() {
 	if (burst != 0.0) {
-		float r = dice(VERTEX * 41.0);
-		VERTEX += NORMAL * burst * (0.15 + 1.35 * r * r);
+		// 不是匀匀的一圈疙瘩：身子只胀开一点，七处里有一处顺着刀去的方向甩出一条墨舌头，最长两拃，朝下的多
+		vec3 q = VERTEX * 15.0;
+		float r = dice(q);
+		float tip = clamp(1.0 - length(fract(q) - 0.5) * 1.5, 0.0, 1.0);
+		vec3 fling = vec3(away, 0.25 - 0.95 * fract(r * 17.0), 0.0);
+		fling = (fling * mat3(MODEL_MATRIX)) / dot(MODEL_MATRIX[0].xyz, MODEL_MATRIX[0].xyz);
+		VERTEX += NORMAL * burst * (0.15 + 0.35 * r) + fling * abs(burst) * smoothstep(0.84, 0.97, r) * tip * tip * 9.0;
 	}
 }
 

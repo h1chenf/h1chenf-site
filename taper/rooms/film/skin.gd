@@ -46,7 +46,7 @@ func sweep() -> void:
 			var m: ShaderMaterial = x.material_override as ShaderMaterial
 			if m != null:
 				_change(m, BODY_MELT if m.shader == MELT else BODY)
-				_tear(m)
+				_tear(m, signf(f.global_position.x - main.hero.position.x))
 	for id: int in _known.keys():
 		if not alive.has(id):
 			_known.erase(id)
@@ -55,7 +55,7 @@ func sweep() -> void:
 
 
 ## 挨刀的那几格灰模是把 tint 调亮，这里认的就是它：亮着就炸开，暗下去以后几格收回来。几块网格共用一份材质，一格只算一回。
-func _tear(m: ShaderMaterial) -> void:
+func _tear(m: ShaderMaterial, away: float) -> void:
 	var id: int = m.get_instance_id()
 	var tint: Variant = m.get_shader_parameter("tint") if m.shader == BODY else null
 	if tint is Vector3 and tint.x > 0.15:
@@ -69,6 +69,7 @@ func _tear(m: ShaderMaterial) -> void:
 	var k: int = _torn[id]
 	m.set_shader_parameter("burst", BURST if k == 0 else (BURST * BACK[k - 1] if k <= BACK.size() else 0.0))
 	m.set_shader_parameter("roll", float(tick % 97))
+	m.set_shader_parameter("away", away)
 	_torn[id] = k + 1
 	if k > BACK.size():
 		_torn.erase(id)
