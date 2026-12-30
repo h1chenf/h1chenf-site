@@ -187,7 +187,7 @@ def ladder_iron(k):
     """崖上钉的铁梯，爬 4 米，正对镜头：一根根弯成门字的粗铁棍钉进石头里，锈得厉害。有一根叫石头砸弯了，有一根只剩一条腿还插着、整个转下来，有一根掉了，留两个锈眼，拿一截木棍架在两根铁钎上顶着。
     右边从顶上一只大铁环垂下来一根铁链给人拽。原点在梯子脚下，崖面在 z = 0，铁棍伸出来 17 厘米、往里插 25 厘米"""
     r = np.random.default_rng(503)
-    k.cord('棍', .0190, kind=IRON, P=1.2, high=70, old=.5, tone=1.9); k.cord('环', .0125, kind=IRON, P=.9, high=54, old=.6); k.cord('扎', .0120, old=.7)
+    k.cord('棍', .0190, kind=IRON, P=1.2, high=70, old=.5, tone=1.9); k.cord('环', .0065, kind=IRON, P=.6, high=32, old=.6); k.cord('扎', .0120, old=.7)
     N = 'a'
 
     def hole(x, y, sd, size=.21, deep=True):
@@ -238,8 +238,8 @@ def ladder_iron(k):
     a = np.linspace(0, 2 * pi, 22)
     o = c + [0.0, -.062, .152]
     k.rope(o + .062 * (np.cos(a)[:, None] * np.array([.93, 0, .37]) + np.sin(a)[:, None] * np.array([0, 1.0, 0])), '棍', N, sides=6, tol=.0028, scale=.8, cap=(False, False))
-    p = smooth(np.array([o + [0, -.062, 0], [.508, 3.0, .075], [.520, 2.0, .070], [.515, 1.0, .075], [.53, .16, .09], [.56, .028, .16], [.66, .022, .25], [.80, .022, .24]]), .03)
-    chain(k, p, '环', N, link=.172, wide=.094, seed=7, sides=4, n=9, tol=.0060, hang=lambda c: .30 * np.sin(np.clip((o[1] - c[1]) / 3.6, 0, 1) * pi))
+    p = smooth(np.array([o + [0, -.062, 0], [.508, 3.0, .075], [.520, 2.0, .070], [.515, 1.0, .075], [.53, .16, .09], [.56, .018, .16], [.66, .015, .25], [.80, .015, .24]]), .02)
+    chain(k, p, '环', N, link=.082, wide=.048, seed=7, sides=3, n=8, tol=.0022, hang=lambda c: .30 * np.sin(np.clip((o[1] - c[1]) / 3.6, 0, 1) * pi))
 
 
 # ---------------- 栏杆 ----------------

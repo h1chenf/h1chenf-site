@@ -18,7 +18,7 @@ def gallery_chain(k):
     """栈道，4 米，窄的：不用大梁，崖上隔一截打进去一根短橛子，粗细长短都不一样，有两处换成了一对铁棍，有一个眼空着。顺着走铺三溜长板，外头那溜断了一块。
     靠里插着四根歪铁钎，头上弯个圈，穿一根铁链给人扶；右头那一挂断了，搭过板边垂下去。原点在这一段正中、走的面上"""
     r = np.random.default_rng(405)
-    k.cord('扎', .0140); k.cord('铁', .0115, kind=IRON, P=.9, high=44, old=.5); k.cord('钎', .0150, kind=IRON, P=1.2, high=60, old=.6); k.cord('棍', .0225, kind=IRON, P=1.2, high=80, old=.6)
+    k.cord('扎', .0088); k.cord('铁', .0063, kind=IRON, P=.6, high=30, old=.5); k.cord('钎', .0150, kind=IRON, P=1.2, high=60, old=.6); k.cord('棍', .0225, kind=IRON, P=1.2, high=80, old=.6)
     N, FR = 'a', (.42, 1, 1)
     top = -.064                                                            # 橛子的背在哪：板搁在上头
     PEG = [(-1.76, .140, .60, ROUND, AXED, .04), (-.66, .125, .78, ROUND, ROTTEN, .05), (.10, .150, .56, HEWN, SAWN, 0), (1.30, .160, .86, ROUND, AXED, .06), (1.84, .120, .52, ROUND, SNAPPED, .09)]
@@ -57,22 +57,22 @@ def gallery_chain(k):
         o = eye(b, [1, 0, .15 * (-1) ** i])
         k.rope(join(smooth(np.array([a, m, b]), .05), o[1:]), '钎', N, sides=6, tol=.003)
         eyes.append(b + [0, .036, 0])
-    # 铁链：一挂一挂坠着；第二挂断过两环，拿麻绳穿着；最右头断了，掉到板上，搭过板边垂下去
+    # 铁链：人手抓的那种，一环八公分。一挂一挂坠着；第二挂断过一截，拿麻绳穿着；最右头断了，掉到板上，搭过板边垂下去
     e = eyes
     l1 = np.linalg.norm(np.array([-1.985, e[0][1] - .10, e[0][2] - .02]) - e[0])         # 左头剩一截，从圈里直直挂下来
     p1 = smooth(np.array([e[0] + [-.052, -l1 * .93, .012], e[0] + [-.050, -l1 * .50, .012], e[0] + [-.036, -.028, .006], e[0]]), .02)
     path = join(p1, sag(e[0], e[1], .19, 24)[1:], sag(e[1], e[2], .10, 16)[1:], sag(e[2], e[3], .24, 24)[1:])
     s_ = np.r_[0, np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]
-    got = chain(k, path, '铁', N, link=.155, wide=.086, seed=5, skip=(12, 13), sides=4, n=9, tol=.0055)
-    drop = smooth(np.array([e[3] + [.02, -.02, .01], e[3] + [.06, -.35, .02], [1.47, .40, -.86], [1.50, .045, -.70], [1.46, .030, -.45], [1.53, .030, -.12], [1.60, .032, .20], [1.625, .020, .375], [1.63, -.10, .415], [1.625, -.50, .42], [1.63, -1.16, .42]]), .03)
-    chain(k, drop, '铁', N, link=.155, wide=.086, seed=6, face=(1, .3, .4), sides=4, n=9, tol=.0055, hang=lambda c: -.45 * (c[1] + .06))
-    c0, c1 = got[11], got[14]
+    got = chain(k, path, '铁', N, link=.080, wide=.046, seed=5, skip=(24, 25, 26), sides=3, n=8, tol=.0022)
+    drop = smooth(np.array([e[3] + [.02, -.02, .01], e[3] + [.06, -.35, .02], [1.47, .40, -.86], [1.50, .030, -.70], [1.46, .018, -.45], [1.53, .018, -.12], [1.60, .019, .20], [1.625, .012, .375], [1.63, -.10, .405], [1.625, -.50, .41], [1.63, -1.16, .41]]), .02)
+    chain(k, drop, '铁', N, link=.080, wide=.046, seed=6, face=(1, .3, .4), sides=3, n=8, tol=.0022, hang=lambda c: -.45 * (c[1] + .06))
+    c0, c1 = got[23], got[27]
     w = np.linspace(0, 1, 50)
     u = unit(c1 - c0)
     v = unit(np.cross(u, [0, 0, 1]))
     L_ = np.linalg.norm(c1 - c0) / 2 + .012
-    ring = (c0 + c1) / 2 + (u * L_) * np.cos(w * 2 * pi * 3.4)[:, None] + v * (.028 * np.sin(w * 2 * pi * 3.4))[:, None] + np.array([0, 0, 1.]) * (.014 * np.sin(w * 2 * pi * 3.4 + 1.1))[:, None]
-    wrap = coil((c0 + c1) / 2, u, .044, 2.6, .029, start=0, n=10, up=v)
+    ring = (c0 + c1) / 2 + (u * L_) * np.cos(w * 2 * pi * 3.4)[:, None] + v * (.018 * np.sin(w * 2 * pi * 3.4))[:, None] + np.array([0, 0, 1.]) * (.010 * np.sin(w * 2 * pi * 3.4 + 1.1))[:, None]
+    wrap = coil((c0 + c1) / 2, u, .028, 3.6, .0185, start=0, n=10, up=v)
     t = dangle(wrap[-1], [.3, -.6, .6], .30, n=8, stiff=.25, seed=9, wob=.07)
     k.rope(join(smooth(ring[::3], .02), smooth(np.array([ring[-1], wrap[0]]), .02), wrap, t), '扎', N, sides=5, tol=.004)
     k.fray(t[-1], t[-1] - t[-2], '扎', N, n=3, long=.10, scale=.7, seed=4)

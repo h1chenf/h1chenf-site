@@ -66,22 +66,21 @@ def gallery_dn1(k):
     tx, tn = np.array([c14, -c14 / 4]), np.array([c14 / 4, c14])
     R = k.cords['编']['R']
 
-    def strand(z, s, off, i0, i1, angs, much=1.0):
+    def strand(z, s, off, i0, i1, angs, low=None):                        # low = 从底下兜过去的时候走哪几个点（不写就跟上头一样多）
         out = []
         for i in range(i0, i1):
             if i == gone or (i == slip and z > 0):                         # 空的那一格：绳子松着走过去
-                m = (C[i - 1] + C[i + 1]) / 2
-                g = (i + s) % 2 == 0
-                out.append([*(m + tn * (.030 if g else -.105 * much)), z + off])
+                m, d = (C[i - 1] + C[i + 1]) / 2, .030 if (i + s) % 2 == 0 else -.105
+                out += [[*(m + tx * u + tn * d * w), z + off] for u, w in ((-.042, .74), (0, 1), (.042, .74))]
                 continue
             g = 1 if (i + s) % 2 == 0 else -1
-            for a in angs:
+            for a in angs if g > 0 or low is None else low:
                 w = np.radians(a)
                 q = C[i] + (D[i] / 2 + R * .92) * (tx * np.cos(w) + tn * np.sin(w) * g)
                 out.append([*q, z + off + r.normal(0, .003)])
         return np.array(out)
     front = [strand(Zf, s, (R * 1.05) * (1 if s else -1), 0, 23, (152, 115, 65, 28)) for s in (0, 1)]
-    back = [strand(Zb, 0, 0, 0, 23, (150, 90, 30))]                     # 后头看不见，只编一根
+    back = [strand(Zb, 0, 0, 0, 23, (155, 122, 90, 58, 25), (90,))]     # 后头那排只编一根：露在木头上头的那半圈照样要圆，兜底的那半圈看不见
     # 梁：左边砍方的粗的，当中一根带杈的树，右边圆的
     y = lambda x, d: top(x) - .136 - d / 2
     b1 = k.wood((BX[0] + .03, y(BX[0], .25) + .01, -1.95), (BX[0] - .03, y(BX[0], .25), 1.06), (0, 1, 0), .245, .255, N, 460, FR, kind=HEWN, edge=.022, wane=.06, facet=.0045, e1=AXED, x1=.06, la1=.12, soak1=.85, soak1l=.15, soak0=.9, soak0l=.7, seed=651, tone=.92)
@@ -123,7 +122,7 @@ def gallery_dn1(k):
                    soak=.35, soak1=.8, soak1l=.2, seed=sd)
         p.split(r.uniform(0, 360), p.L - .6, p.L + .2, .010, d * .4, sd % 7).split(r.uniform(180, 360), p.L - .5, p.L + .2, .008, d * .4, sd % 5)
         hang.append((p, d))
-    for z, group, sides in ((Zf, front, 4), (Zb, back, 3)):
+    for z, group, sides, bend in ((Zf, front, 4, None), (Zb, back, 4, 4)):
         for i, p in enumerate(group):
             s_ = 1 if i else -1
             pts = [p[-1], p[-1] + [.035, -.05, 0]]
@@ -133,7 +132,7 @@ def gallery_dn1(k):
                 pts += [c + [e * (d / 2 + R) * .92, d * .30, s_ * R * 1.05], c + [e * (d / 2 + R) * .92, -d * .30, s_ * R * 1.05]]
             t = dangle(pts[-1], [-.2 * s_, -1, .1], .30 + .28 * (i ^ (z < 0)), n=8, stiff=.2, seed=50 + i + (z < 0) * 3, wob=.06)
             full = join(np.asarray(p) if z > 0 else smooth(p, .02), smooth(np.array(pts), .018), t)
-            k.rope(full, '编', N, sides=sides, tol=.0054 if z > 0 else .0300, far=.3)
+            k.rope(full, '编', N, sides=sides, bend=bend, tol=.0054 if z > 0 else .0075, far=.3)
             if z > 0: k.fray(t[-1], t[-1] - t[-2], '扎', N, n=3, long=.13, scale=.85, seed=60 + i)
 
 
