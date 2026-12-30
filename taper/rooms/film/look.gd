@@ -4,7 +4,7 @@ extends "res://ui/pen.gd"
 ##
 ##   0 收起、叫出这张表    5 6 上下挑一样    7 开关它    8 换档（1060 档、高档）    9 量一遍
 ##
-## 命令行（-- 后面）：--film-off=雾,反射,颗粒 进门就关掉这几样；--film-on=火光带出本色 进门就开；--film-tier=1 用高档；--film-fine=1 不放大了画。
+## 命令行（-- 后面）：--film-off=雾,反射,颗粒 进门就关掉这几样；--film-on=火光带出本色 进门就开；--film-tier=1 用高档；--film-fine=1 不放大了画；--film-aa=3 换一种抗锯齿（照 AA 的顺序数）。
 
 const FILM: Shader = preload("res://rooms/film/shade/film.gdshader")
 const Rain: GDScript = preload("res://rooms/film/rain.gd")
@@ -117,7 +117,7 @@ func start(m: Node3D, set_: Node3D) -> void:
 	pm.shader = FILM
 	_post.material = pm
 	_layer.add_child(_post)
-	aa = TIERS[tier]["aa"]
+	aa = clampi(int(main.args.get("film-aa", str(TIERS[tier]["aa"]))), 0, AA.size() - 1)
 	_new_rain()
 	RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), true)
 	apply()
@@ -280,6 +280,12 @@ func gpu_frame() -> float:
 	if stage.get("water") != null:
 		ms += stage.water.gpu()
 	return ms
+
+
+## 上一帧处理器花的：[排画面, 一格的逻辑和物理]，毫秒。
+func cpu_frame() -> Vector2:
+	var ms: float = RenderingServer.viewport_get_measured_render_time_cpu(main.get_viewport().get_viewport_rid()) + RenderingServer.get_frame_setup_time_cpu()
+	return Vector2(ms, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)
 
 
 func mid(list: Array[float], at: float = 0.5) -> float:

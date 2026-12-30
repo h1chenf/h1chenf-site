@@ -247,6 +247,8 @@ func _fight(m: Node3D, secs: float) -> PackedStringArray:
 	var games: int = 0
 	var gpu: Array[float] = []
 	var whole: Array[float] = []
+	var cpu: Array[float] = []
+	var think: Array[float] = []
 	m.cam.force = 0
 	m.home()
 	m.slow_ok = true
@@ -262,6 +264,9 @@ func _fight(m: Node3D, secs: float) -> PackedStringArray:
 		var now: int = Time.get_ticks_usec()
 		whole.append((now - last) / 1000.0)
 		gpu.append(look.gpu_frame())
+		var c: Vector2 = look.cpu_frame()
+		cpu.append(c.x)
+		think.append(c.y)
 		last = now
 		if Engine.get_physics_frames() == tick:
 			continue
@@ -276,4 +281,5 @@ func _fight(m: Node3D, secs: float) -> PackedStringArray:
 	look.rush(false)
 	bot.done()
 	return ["", "真打 %.0f 秒，%d 场，一共 %d 帧：显卡 %.2f 毫秒，一百帧里最慢的 %.2f，最慢的一帧 %.2f；整帧 %.2f，一百帧里最慢的 %.2f，最慢的一帧 %.2f" % [secs, games, gpu.size(),
-		look.mid(gpu), look.mid(gpu, 0.99), look.mid(gpu, 1.0), look.mid(whole), look.mid(whole, 0.99), look.mid(whole, 1.0)]]
+		look.mid(gpu), look.mid(gpu, 0.99), look.mid(gpu, 1.0), look.mid(whole), look.mid(whole, 0.99), look.mid(whole, 1.0)],
+		"处理器：排画面 %.2f 毫秒（最慢 %.2f），一格的逻辑和物理 %.2f 毫秒（最慢 %.2f）" % [look.mid(cpu), look.mid(cpu, 0.99), look.mid(think), look.mid(think, 0.99)]]
