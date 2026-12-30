@@ -1,0 +1,606 @@
+"""木料、麻绳拼东西：吊桥、栈道、梯子、栏杆都用它。别路要一根老木板、一截绳子也可以直接拿。
+
+    from joinery import *
+    k = Kit('zc_某某')                                                     # 一套一张贴图
+    k.cord('粗', R=0.045)                                                   # 这一套里用几种绳子，先说好粗细
+    p = k.wood((0, 0, -.7), (0, 0, .7), up=(0, 1, 0), w=.26, h=.055, piece='b')   # 从哪到哪、哪面朝上、多宽多厚
+    p.knot(.4, 90, .018).split(80, -.1, .5, .008, .04).nail(90, .2, .05)       # 往上加节疤、干裂、钉子
+    k.rope([(x, y, z), …], '粗', piece='b')                                  # 照一串点走的绳子
+    k.make(size=2048)                                                       # 出 .glb 和三张贴图
+
+一根料自己的坐标：t 顺着长，a 是宽，b 是厚（up 那面是 +b）。朝哪边用度数：0 = +a，90 = 上面，180 = -a，270 = 底下。"""
+import argparse, time
+from lib import *
+
+FIELDS = ('Ox Oy Oz Tx Ty Tz Ax Ay Az Bx By Bz L ha hb sa sb edge kind seed bowa bowb wava wavb twist cup wane facet pitha pithb ringw relief '
+          'e0 e1 x0 x1 la0 la1 lb0 lb1 rot tone moss soak soak0 soak0l soak1 soak1l calm warm fine flare f0 fn').split()
+PLAIN = dict(sa=1, sb=1, edge=.012, kind=0, seed=0, bowa=0, bowb=0, wava=.004, wavb=.003, twist=0, cup=0, wane=.012, facet=.0032, pitha=.0, pithb=-.07, ringw=.021, relief=.0056,
+             e0=0, e1=0, x0=0, x1=0, la0=0, la1=0, lb0=0, lb1=0, rot=0, tone=1, moss=1, soak=0, soak0=.5, soak0l=.12, soak1=.5, soak1l=.12, calm=0, warm=0, fine=1, flare=0)
+SAWN, AXED, ROTTEN, SNAPPED, TENON, STAKE = range(6)
+BOARD, ROUND, HALF, HEWN = range(4)
+KNOT, SPLIT, HOLE, GROOVE, CHOP, BITE, NAIL, SHINE, HOUSE, STAIN = range(1, 11)
+f_, i_ = C.c_float, C.c_int
+
+
+def engine():
+    import fcntl
+    os.makedirs(OUT, exist_ok=True)
+    so = os.path.join(OUT, 'joinery.so')
+    with open(so + '.lock', 'w') as lock:                               # 几件一起做的时候，只让一个去编
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if not os.path.exists(so) or os.path.getmtime(so) < max(os.path.getmtime(os.path.join(HERE, x)) for x in ('joinery.cpp', 'joinery.hpp', 'core.hpp', 'kernels.hpp')):
+            subprocess.run([os.path.join(HERE, 'build.sh'), 'joinery'], check=True)
+    L = C.CDLL(so)
+    L.widths.argtypes = [I]
+    L.parts.argtypes = [i_, F, i_, F]
+    L.part_grid.argtypes = [i_, F, F, I, F]
+    for k in ('part_out', 'part_in', 'part_ask'):
+        getattr(L, k).argtypes = [i_, i_, F, F]
+    L.gather.argtypes = [F, F, f_, f_, i_, F]
+    L.sky.argtypes = [i_, F, F, f_, i_, f_, F]
+    L.inside.argtypes = [i_, F, F]
+    L.part_bake.argtypes = [i_, I, F, F, f_, f_, i_, f_, F]
+    L.cord_strip.argtypes = [i_, i_, F, F]
+    L.raster.argtypes = [i_, F, i_, i_, f_, I, F]
+    L.look.argtypes = [i_, i_, f_, f_, f_, f_, f_, f_, i_, i_, F]
+    n = np.zeros(3, np.int32)
+    L.widths(n)
+    assert n[0] == len(FIELDS) and n[1] == 10, (n, len(FIELDS))
+    return L
+
+
+def fl(x):
+    return np.ascontiguousarray(x, np.float32)
+
+
+def unit(x):
+    x = np.asarray(x, float)
+    return x / np.maximum(np.linalg.norm(x, axis=-1, keepdims=True), 1e-12)
+
+
+# ---------------- 一根木料 ----------------
+
+class Wood:
+    def __init__(self, a, b, up, w, h, piece, faces, dense, **kw):
+        a, b = np.asarray(a, float), np.asarray(b, float)
+        T = unit(b - a)
+        A = unit(np.cross(np.asarray(up, float), T))
+        B = np.cross(T, A)
+        bad = set(kw) - set(PLAIN)
+        assert not bad, bad
+        self.q = dict(PLAIN, **kw)
+        self.q.update(L=float(np.linalg.norm(b - a)), ha=w / 2, hb=(h or w) / 2)
+        for k, v in zip('OTAB', (a, T, A, B)):
+            for c, x in zip('xyz', v):
+                self.q[k + c] = float(x)
+        self.f, self.piece, self.faces, self.dense, self.kit, self.bone = [], piece, faces, dense, None, None
+
+    def __getattr__(self, k):
+        q = self.__dict__.get('q', {})
+        if k in q:
+            return q[k]
+        raise AttributeError(k)
+
+    def add(self, *k):
+        self.f.append(list(k) + [0.0] * (10 - len(k)))
+        return self
+
+    def knot(self, t, ang, size): return self.add(KNOT, t, ang, size)
+    def split(self, ang, t0, t1, wide=.008, deep=.05, seed=0): return self.add(SPLIT, ang, t0, t1, wide, deep, seed or len(self.f) + 3 * self.q['seed'])
+    def hole(self, t, c, r, through_width=False): return self.add(HOLE, float(through_width), t, c, r, r, 1.0)
+    def mortise(self, t, c, ht, hc, through_width=False): return self.add(HOLE, float(through_width), t, c, ht, hc, 0.0)
+    def groove(self, t, wide, deep, side=-1, slant=0): return self.add(GROOVE, side, t, wide, deep, slant)
+    def house(self, side, t, half, deep, slant=0): return self.add(HOUSE, side, t, half, deep, slant)
+    def chop(self, ang, t, deep, rise, slope=.15): return self.add(CHOP, ang, t, deep, rise, slope)
+    def bite(self, ang, t, half, deep, wide, seed=1): return self.add(BITE, ang, t, half, deep, wide, seed)
+    def nail(self, side, t, c, r=.011, proud=.004): return self.add(NAIL, side, t, c, r, proud)
+    def shine(self, side, t, half, much=1.0, wide=.2): return self.add(SHINE, side, t, half, much, wide)
+    def stain(self, side, t0, t1, c, wide=.02, much=.9): return self.add(STAIN, side, t0, t1, c, wide, much)
+
+    def row(self, f0):
+        return [self.q.get(k, 0.0) for k in FIELDS[:-2]] + [float(f0), float(len(self.f))]
+
+    def at(self, t, a=0.0, b=0.0):
+        """这根料上的一点在外头是哪儿"""
+        n = np.broadcast_arrays(np.atleast_1d(np.asarray(t, float)), a, b)
+        p = fl(np.stack(n, 1))
+        out = np.zeros_like(p)
+        self.kit.sync()
+        self.kit.L.part_out(self.i, len(p), p, out)
+        return out.astype(float) if np.ndim(t) else out[0].astype(float)
+
+    def reach(self, p, d, far=.6):
+        """从外头的 p（可以一串）顺着 d 往里走，碰到这根料的面在哪儿"""
+        self.kit.sync()
+        p, d = np.array(np.atleast_2d(p), float), unit(np.atleast_2d(d))
+        s, h = np.zeros(len(p)), np.zeros(len(p), np.float32)
+        for _ in range(60):
+            self.kit.L.part_ask(self.i, len(p), fl(p + d * s[:, None]), h)
+            s = np.minimum(s + np.maximum(h, 0) * 0.8, far)
+        return p + d * s[:, None]
+
+    def loop(self, t, r, n=24, slack=0.0, turns=1.0, start=0.0, pitch=0.0):
+        """绕着这根料转 turns 圈：每一步在 t + pitch × 圈数，离面 r 米；绳子绷直了走，凹的地方跨过去"""
+        m = max(int(n * turns), 2)
+        ph = start + np.linspace(0, turns, m + 1) * 2 * np.pi
+        tt = t + pitch * (ph - start) / (2 * np.pi)
+        far = 1.6 * max(self.ha * max(1, self.sa), self.hb * max(1, self.sb)) + r + .05
+        rr = np.zeros(m + 1)
+        for j in range(0, m + 1, n):                               # 一圈一圈：这一圈的截面求个外包
+            tm = float(np.clip(tt[j:j + n].mean(), 0.02, self.L - 0.02))
+            g = np.linspace(0, 2 * np.pi, 48, endpoint=False)
+            c = self.at(np.full(48, tm))
+            A = self.at(np.full(48, tm), np.cos(g) * far, np.sin(g) * far)
+            hit = self.reach(A, c - A, far)
+            e = hit - c
+            x, y = e @ np.array([self.Ax, self.Ay, self.Az]), e @ np.array([self.Bx, self.By, self.Bz])
+            h = hull2(np.stack([x, y], 1))
+            for k in range(j, min(j + n, m + 1)):
+                rr[k] = ray2(h, np.array([np.cos(ph[k]), np.sin(ph[k])])) + r + slack
+        return self.at(tt, np.cos(ph) * rr, np.sin(ph) * rr)
+
+
+def knot(w, t, R, turns, pitch, start=0.0, n=26, back=.62, tail=1.0):
+    """在木料 w 上绕 turns 圈，最后一道斜着压在前头几圈外面，再从头一圈底下穿出来。返回一串点，尾上朝外"""
+    a = w.loop(t, R, turns=turns, start=start, pitch=pitch, n=n)
+    e = start + turns * 2 * np.pi
+    rise = pitch * turns
+    b = w.loop(t + rise, R * 2.95, turns=back, start=e, pitch=-rise / back * 1.02, n=n)
+    m = len(b)
+    lift = np.clip(np.minimum(np.arange(m) / 4.0, (m - 1 - np.arange(m)) / 4.0), 0, 1)[:, None]      # 两头落回面上，中间骑在外头
+    c = w.loop(t + rise, R, turns=back, start=e, pitch=-rise / back * 1.02, n=n)
+    return smooth(np.concatenate([a, (c + (b - c) * lift)[1:]]), .015) if tail else a
+
+
+def hull2(p):
+    from scipy.spatial import ConvexHull
+    return p[ConvexHull(p).vertices]
+
+
+def ray2(h, d):
+    """从原点朝 d 走，碰到外包的哪儿"""
+    a, b = h, np.roll(h, -1, 0)
+    e = b - a
+    den = d[0] * e[:, 1] - d[1] * e[:, 0]
+    s = (a[:, 0] * e[:, 1] - a[:, 1] * e[:, 0]) / np.where(np.abs(den) < 1e-9, 1e-9, den)
+    u = (a[:, 0] * d[1] - a[:, 1] * d[0]) / np.where(np.abs(den) < 1e-9, 1e-9, den)
+    ok = (s > 0) & (u >= -1e-6) & (u <= 1 + 1e-6)
+    return float(s[ok].max()) if ok.any() else float(np.linalg.norm(h, axis=1).max())
+
+
+# ---------------- 线 ----------------
+
+def smooth(p, step=.02, tight=.5):
+    """过这几个点的顺溜的线，隔 step 一个点"""
+    p = np.asarray(p, float)
+    if len(p) < 3:
+        n = max(int(np.linalg.norm(p[-1] - p[0]) / step), 1)
+        return p[0] + (p[-1] - p[0]) * np.linspace(0, 1, n + 1)[:, None]
+    q = np.concatenate([[2 * p[0] - p[1]], p, [2 * p[-1] - p[-2]]])
+    k = np.r_[0, np.cumsum(np.maximum(np.linalg.norm(np.diff(q, axis=0), axis=1), 1e-6) ** tight)]
+    out = []
+    for i in range(1, len(q) - 2):
+        a, b, c, d = q[i - 1:i + 3]
+        ka, kb, kc, kd = k[i - 1:i + 3]
+        n = max(int(np.linalg.norm(c - b) / step), 1)
+        t = (kb + (kc - kb) * np.arange(n) / n)[:, None]
+        A1, A2, A3 = (kb - t) / (kb - ka) * a + (t - ka) / (kb - ka) * b, (kc - t) / (kc - kb) * b + (t - kb) / (kc - kb) * c, (kd - t) / (kd - kc) * c + (t - kc) / (kd - kc) * d
+        B1, B2 = (kc - t) / (kc - ka) * A1 + (t - ka) / (kc - ka) * A2, (kd - t) / (kd - kb) * A2 + (t - kb) / (kd - kb) * A3
+        out.append((kc - t) / (kc - kb) * B1 + (t - kb) / (kc - kb) * B2)
+    return np.concatenate(out + [p[-1:]])
+
+
+def join(*ps):
+    out = [np.atleast_2d(np.asarray(ps[0], float))]
+    for p in ps[1:]:
+        p = np.atleast_2d(np.asarray(p, float))
+        out.append(p[1:] if np.linalg.norm(p[0] - out[-1][-1]) < 1e-4 else p)
+    return np.concatenate(out)
+
+
+def coil(at, axis, R, turns, pitch=.03, start=0.0, n=10, up=(0, 1, 0)):
+    """绕着一根直的轴转圈：R 是绳子正中离轴多远；角度从 up 那边数起"""
+    axis = unit(np.asarray(axis, float))
+    x = unit(np.asarray(up, float) - axis * (np.asarray(up, float) @ axis))
+    y = np.cross(axis, x)
+    m = max(int(abs(turns) * n), 2)
+    a = start + np.linspace(0, turns, m + 1) * 2 * np.pi
+    return np.asarray(at, float) + axis * (np.linspace(-.5, .5, m + 1) * pitch * abs(turns))[:, None] + R * (np.cos(a)[:, None] * x + np.sin(a)[:, None] * y)
+
+
+def sag(a, b, drop, n=40, off=0.0):
+    """两头拴着、中间坠 drop 的绳子；off 让最低点往一头偏"""
+    a, b = np.asarray(a, float), np.asarray(b, float)
+    u = np.linspace(0, 1, n + 1)
+    v = u ** (1 + off) if off >= 0 else 1 - (1 - u) ** (1 - off)
+    return a + (b - a) * u[:, None] - np.array([0, 1.0, 0]) * (drop * 4 * v * (1 - v))[:, None]
+
+
+def dangle(p, d, long, n=14, stiff=.25, swing=(0, 0, 0), floor=None, seed=1, wob=.012):
+    """从 p 朝 d 出去、往下耷拉的一截绳头，长 long"""
+    r = np.random.default_rng(seed)
+    q, d = [np.asarray(p, float)], unit(np.asarray(d, float))
+    s = long / n
+    for i in range(n):
+        d = unit(d + np.array([0, -1.0, 0]) * min(s / stiff, 1) + np.asarray(swing, float) * s + r.normal(0, wob, 3))
+        x = q[-1] + d * s
+        if floor is not None and x[1] < floor:
+            x[1] = floor + r.uniform(0, .004)
+            d = unit([d[0], 0, d[2]] if abs(d[0]) + abs(d[2]) > .1 else [r.normal(), 0, r.normal()])
+        q.append(x)
+    return np.array(q)
+
+
+def thin_out(p, tol, far):
+    """弯的地方点多，直的地方点少"""
+    s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]
+    keep = {0, len(p) - 1}
+
+    def cut(i, j):
+        if j - i < 2:
+            return
+        e = p[j] - p[i]
+        l = np.linalg.norm(e)
+        q = p[i + 1:j] - p[i]
+        d = np.linalg.norm(np.cross(q, e / l) if l > 1e-9 else q, axis=1)
+        k = int(d.argmax()) + i + 1
+        if d.max() > tol:
+            keep.add(k); cut(i, k); cut(k, j)
+        elif s[j] - s[i] > far:
+            k = int(np.searchsorted(s, (s[i] + s[j]) / 2))
+            if i < k < j:
+                keep.add(k); cut(i, k); cut(k, j)
+    cut(0, len(p) - 1)
+    return np.array(sorted(keep))
+
+
+# ---------------- 一套 ----------------
+
+class Kit:
+    L = None
+
+    def __init__(self, name, ground=-1e9, seed=1):
+        Kit.L = Kit.L or engine()
+        self.name, self.ground, self.r = name, ground, np.random.default_rng(seed)
+        self.woods, self.ropes, self.cords, self.stale, self.bones = [], [], {}, True, []
+
+    def wood(self, a, b, up=(0, 1, 0), w=.2, h=None, piece='a', faces=180, dense=(1, 1, 1), **kw):
+        x = Wood(a, b, up, w, h, piece, faces, dense, **dict(dict(seed=len(self.woods) + 1), **kw))
+        x.kit, x.i, self.stale = self, len(self.woods), True
+        self.woods.append(x)
+        return x
+
+    def sync(self):
+        """把所有料的数送过去"""
+        if not self.stale and self.sent == sum(len(w.f) for w in self.woods):
+            return
+        rows, feats = [], []
+        for w in self.woods:
+            rows.append(w.row(len(feats)))
+            feats += w.f
+        self.L.parts(len(rows), fl(rows), len(feats), fl(feats if feats else [[0.0] * 10]))
+        self.stale, self.sent = False, len(feats)
+
+    def cord(self, key, R, high=None, P=None, lay=3.3, yarn=.0052, old=.5, dirt=.45, tone=1.0, seed=None):
+        """一种绳子：半径 R；贴图上占 high 个像素高（按 2048 算），横着一个循环 P 米"""
+        P = P or (4.2 if R > .035 else 3.0 if R > .02 else 2.1)
+        lays = max(1, round(P / (lay * 2 * R)))
+        self.cords[key] = dict(R=R, P=P, lays=lays, yarns=max(9, round(2 * np.pi * R / max(yarn, R * .13))), seed=seed or 10 * (len(self.cords) + 1), old=old, dirt=dirt, tone=tone,
+                               high=high or int(np.clip(2 * np.pi * R * 430, 40, 150)))
+
+    def rope(self, p, cord, piece='a', sides=None, tol=None, far=.40, taper=(1, 1), scale=1.0, cap=(True, True), bone=None):
+        """照 p 这一串点走的绳子。taper = 两头缩到几成（散开的绳股用），tol = 弯的地方许差几米（不写就按粗细来）"""
+        R = self.cords[cord]['R'] * scale
+        tol = tol or R * (.042 if R > .025 else .10 if R > .018 else .20)
+        self.ropes.append(dict(p=np.asarray(p, float), cord=cord, piece=piece, sides=sides, tol=tol, far=far, taper=taper, scale=scale, cap=cap, bone=bone, s0=float(self.r.uniform(0, 9)), a0=float(self.r.uniform(0, 1))))
+        return self.ropes[-1]
+
+    def fray(self, p, d, cord, piece='a', n=3, long=.20, spread=.20, scale=.9, seed=1, floor=None, **kw):
+        """绳头散成几股：先贴在一块儿，走一截才各自张开，有长有短；floor = 地在多高（拖在地上的）"""
+        r = np.random.default_rng(seed)
+        p, d = np.asarray(p, float), unit(np.asarray(d, float))
+        x = unit(np.cross(d, [0.3, 0.2, 1.0]))
+        y = np.cross(d, x)
+        R = self.cords[cord]['R'] * scale
+        for i in range(n):
+            a = 2 * np.pi * (i + r.uniform(-.3, .3)) / n
+            o = x * np.cos(a) + y * np.sin(a)
+            l, m = long * (1.0, .62, .80, .45, .9)[i % 5] * r.uniform(.8, 1.15), 7
+            q, e = [p - d * .025 + o * R * .55], unit(d + o * spread * r.uniform(.2, .7))
+            for j in range(m):
+                c = q[-1] + e * l / m
+                if floor is not None and c[1] < floor + R:
+                    c[1] = floor + R
+                q.append(c)
+                e = unit(e + o * spread * r.uniform(-.1, .55) + np.array([0, -.10, 0]) * l / .2 + r.normal(0, .07, 3))
+            self.rope(smooth(q, .012), cord, piece, sides=4, tol=.003, taper=(1, .50), scale=scale * r.uniform(.85, 1.1), **kw)
+
+    # ---------------- 出网格 ----------------
+
+    def shape_wood(self, w, tight=1.0):
+        import fast_simplification as fs
+        from skimage.measure import marching_cubes
+        ra, rb = w.ha * max(1, w.sa), w.hb * max(1, w.sb)
+        ma, mb = ra * .12 + w.wane * (ra if w.kind else 1) + .012, rb * .12 + (w.wane * ra if w.kind else .3 * w.wane) + abs(w.cup) + .012
+        ma, mb = ma + 1.6 * w.flare * ra, mb + 1.6 * w.flare * rb
+        h = np.array([.012, max(.0045, min(.010, ra / 10)), max(.0045, min(.010, rb / 6))]) * tight
+        x0, x1 = (w.x0 * .8 if w.e0 == SNAPPED else .02), (w.x1 * .8 if w.e1 == SNAPPED else .02)
+        lo = np.array([-x0 - 2 * h[0], -ra - ma, -rb - mb])
+        n = np.ceil((np.array([w.L + x1 + 2 * h[0], ra + ma, rb + mb]) - lo) / h).astype(np.int32) + 1
+        g = np.zeros(int(np.prod(n)), np.float32)
+        self.L.part_grid(w.i, fl(lo), fl(h), n, g)
+        g = g.reshape(n[2], n[1], n[0])
+        v, f, _, _ = marching_cubes(g, 0.0)
+        v = v[:, ::-1] * h + lo
+        f = f[:, ::-1].astype(np.int32)
+        if signed(v.astype(np.float32), f) < 0:
+            f = f[:, ::-1].copy()
+        v, f = biggest(v.astype(np.float32), f)
+        v, f = fs.simplify(v, f, target_count=min(w.faces, len(f) - 1), agg=5)
+        return tidy(np.asarray(v, np.float32), np.asarray(f, np.int32))
+
+    def shape_rope(self, r, hidden=True):
+        c = self.cords[r['cord']]
+        R = c['R'] * r['scale']
+        p = r['p']
+        k = thin_out(p, r['tol'], r['far'])
+        s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]
+        tan = unit(np.gradient(p, axis=0))
+        q, T, S = p[k], tan[k], s[k]
+        side = r['sides'] or (8 if R > .035 else 6 if R > .018 else 5)
+        N = np.zeros_like(q)                                       # 横着那根轴一路带过去，不打转
+        n0 = unit(np.cross(T[0], [0.13, 0.31, 0.94] if abs(T[0][2]) < .9 else [0.9, 0.3, 0.1]))
+        for i in range(len(q)):
+            n0 = unit(n0 - T[i] * (n0 @ T[i]))
+            N[i] = n0
+        B = np.cross(T, N)
+        u = S / S[-1]
+        w = np.interp(u, [0, .12, .88, 1], [r['taper'][0], 1, 1, r['taper'][1]]) if r['taper'] != (1, 1) else np.ones(len(q))
+        a = np.arange(side + 1) * 2 * np.pi / side
+        rr = R * w * (np.pi / (side * np.sin(np.pi / side))) ** .5
+        d = np.cos(a)[None, :, None] * N[:, None] + np.sin(a)[None, :, None] * B[:, None]
+        v = q[:, None] + rr[:, None, None] * d
+        m, z = len(q), side + 1
+        src = (np.arange(m)[:, None] * side + np.arange(z)[None] % side).ravel()
+        U = np.stack([np.repeat((S + r['s0']) / c['P'], z), np.tile(a / (2 * np.pi), m)], 1)
+        nn = d.reshape(-1, 3)
+        v = v.reshape(-1, 3)
+        j, i = np.meshgrid(np.arange(m - 1), np.arange(side), indexing='ij')
+        o = (j * z + i).ravel()
+        tri = [np.stack([o, o + 1, o + z], 1), np.stack([o + 1, o + z + 1, o + z], 1)]
+        for e, (end, sg) in enumerate(((0, -1), (m - 1, 1))):         # 两头各收一个小尖顶
+            if not r['cap'][e]:
+                continue
+            tip = len(v)
+            v = np.concatenate([v, [q[end] + sg * T[end] * R * w[end] * .55]])
+            nn = np.concatenate([nn, [sg * T[end]]])
+            U = np.concatenate([U, [[(S[end] + sg * R * .5 + r['s0']) / c['P'], .5]]])
+            src = np.concatenate([src, [m * side + e]])
+            l = end * z + np.arange(side)
+            tri.append(np.stack([l + 1, l, np.full(side, tip)], 1) if sg < 0 else np.stack([l, l + 1, np.full(side, tip)], 1))
+        f = np.concatenate(tri).astype(np.int32)
+        v = v.astype(np.float32)
+        if hidden:                                                  # 贴着木头、埋在别的绳圈里的面看不见，不要
+            fn = unit(np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]))
+            q4 = np.concatenate([v[f], v[f].mean(1, keepdims=True)], 1) + fn[:, None] * min(.012, R * .8)
+            deep = np.zeros(len(f) * 4, np.float32)
+            self.L.inside(len(deep), fl(q4.reshape(-1, 3)), deep)
+            keep = deep.reshape(-1, 4).max(1) > -.002
+            f = f[keep] if keep.sum() > 6 else f
+        uu, inv = np.unique(f, return_inverse=True)
+        return v[uu], inv.reshape(-1, 3).astype(np.int32), U[uu].astype(np.float32), nn[uu].astype(np.float32), src[uu]
+
+    def segs(self):
+        out = []
+        for r in self.ropes:
+            R = self.cords[r['cord']]['R'] * r['scale']
+            p = r['p'][thin_out(r['p'], .006, 1.0)]
+            for a, b in zip(p[:-1], p[1:]):
+                out.append([*a, R, *b, R])
+        return fl(out) if out else np.zeros((1, 8), np.float32)
+
+    def gather(self, h=.016, box=None):
+        self.sync()
+        s = self.segs()
+        pts = [s[:, :3], s[:, 4:7]] if self.ropes else []
+        for w in self.woods:
+            r = max(w.ha, w.hb) * 1.2
+            pts.append(np.concatenate([w.at(np.linspace(0, w.L, 5)) - r, w.at(np.linspace(0, w.L, 5)) + r]))
+        p = np.concatenate(pts)
+        lo, hi = (p.min(0) - .12, p.max(0) + .12) if box is None else box
+        self.lo, self.hi = lo, hi
+        self.L.gather(fl(lo), fl(hi), h, float(self.ground), len(s) if self.ropes else 0, s)
+
+    def look(self, path, at, view, turns=(0,), size=(960, 640), tilt=.055):
+        """只看形：灰的小图"""
+        rows = []
+        for t in turns:
+            o = np.zeros(size[0] * size[1], np.float32)
+            self.L.look(size[0], size[1], *[float(x) for x in at], float(view), float(np.radians(t)), tilt, 0, 1, o)
+            rows.append(o.reshape(size[1], size[0]))
+        save(np.concatenate(rows, 1), path)
+
+    # ---------------- 展开、烘、写 ----------------
+
+    def make(self, size=2048, fine=2, rays=18, out=None, tight=1.0, far=.42, only_mesh=False):
+        out = out or os.path.join(OUT, 'kit')
+        t0 = time.time()
+        say = lambda x: print('%5.1f 秒　%s' % (time.time() - t0, x), flush=True)
+        self.gather()
+        say('攒成一整件：%d 根料，%d 截绳子' % (len(self.woods), len(self.ropes)))
+        with ThreadPoolExecutor(4) as ex:
+            raw = list(ex.map(lambda w: self.shape_wood(w, tight), self.woods))
+        say('木料 %d 个三角' % sum(len(f) for _, f in raw))
+        tubes = [self.shape_rope(r) for r in self.ropes]
+        say('绳子 %d 个三角' % sum(len(t[1]) for t in tubes))
+        # 绳子的长条码在最上头，横着通栏（一直接着走），剩下的给木料
+        k = size / 2048
+        y, rows = 0, {}
+        for key, c in self.cords.items():
+            hi = max(int(round(c['high'] * k)), 16)
+            rows[key] = (y + 2, hi)
+            y += hi + 4
+        laid = self.unwrap(raw, size, y) if raw else []
+        say('展开了')
+        parts, solid = [], []
+        for key, (y0, hi) in rows.items():
+            c = self.cords[key]
+            W, H = size * fine, hi * fine
+            o = np.zeros(W * H * 12, np.float32)
+            self.L.cord_strip(W, H, fl([c[x] for x in ('R', 'P', 'lays', 'yarns', 'seed', 'old', 'dirt', 'tone')]), o)
+            o = o.reshape(H, W, 12)
+            pad = 2 * fine
+            o = np.concatenate([o[-pad:], o, o[:pad]])                # 上下各多铺两行，接得上
+            at = (np.arange((y0 - 2) * fine, (y0 + hi + 2) * fine)[:, None] * W + np.arange(W)[None]).ravel()
+            parts.append((at, o.reshape(-1, 12)))
+        if raw:
+            parts.append(self.bake_woods(laid, size * fine, rays, far, solid))
+        say('木料烘好了')
+        for w, m in zip(self.woods, solid):
+            m['piece'], m['bone'] = w.piece, w.bone
+        for r, (v, f, uv, n, src) in zip(self.ropes, tubes):
+            y0, hi = rows[r['cord']]
+            sky = np.zeros(len(v) * 2, np.float32)
+            self.L.sky(len(v), fl(v), fl(n), .02, 24, .5, sky)
+            sky = sky.reshape(-1, 2)
+            uv = uv.copy()
+            uv[:, 1] = (y0 + uv[:, 1] * hi) / size
+            col = np.ones((len(v), 4), np.float32)
+            col[:, 0] = np.clip(.18 + .95 * sky[:, 0], 0, 1)
+            m = dict(v=v, f=f, uv=uv, n=n, t=tangents(v, f, uv, n), col=col, piece=r['piece'], bone=r['bone'])
+            solid.append(m)
+        say('绳子的明暗量好了')
+        write_maps(self.name, os.path.join(out, 'tex'), size, fine, parts)
+        pieces = []
+        for q in sorted({m['piece'] for m in solid}):
+            ms = [m for m in solid if m['piece'] == q]
+            off = np.cumsum([0] + [len(m['v']) for m in ms])
+            pieces.append(('%s_%s' % (self.name, q), dict({x: np.concatenate([m[x] for m in ms]) for x in ('v', 'n', 't', 'uv', 'col')}, f=np.concatenate([m['f'] + o for m, o in zip(ms, off)]).astype(np.int32))))
+        write_glb(os.path.join(out, 'models', self.name + '.glb'), self.name, pieces)
+        for name, m in pieces:
+            e = m['v'].max(0) - m['v'].min(0)
+            print('    %s　%d 个三角　宽 %.2f 高 %.2f 厚 %.2f 米' % (name, len(m['f']), *e))
+        say('写好了，一共 %d 个三角' % sum(len(m['f']) for _, m in pieces))
+        return pieces
+
+    def unwrap(self, raw, size, top, pad=3):
+        """每根料在自己的坐标里展开，再自己码进贴图剩下的那一块（xatlas 只会码成方的）"""
+        import xatlas
+        from scipy.sparse import coo_matrix
+        from scipy.sparse.csgraph import connected_components
+        at = xatlas.Atlas()
+        for (v, f), w in zip(raw, self.woods):
+            s = v * np.float32(w.dense)
+            at.add_mesh(s.astype(np.float32), f.astype(np.uint32), smooth_normals(s, f).astype(np.float32))
+        co, po = xatlas.ChartOptions(), xatlas.PackOptions()
+        co.max_cost, co.normal_deviation_weight, co.roundness_weight, co.straightness_weight, co.max_iterations = 5.0, 1.6, 0.02, 4.0, 4
+        po.texels_per_unit, po.resolution, po.padding, po.bilinear, po.rotate_charts, po.bruteForce = 256.0, 0, 2, True, True, False
+        at.generate(co, po)
+        charts, meshes = [], []
+        for i, ((v, f), w) in enumerate(zip(raw, self.woods)):
+            vm, idx, uv = at[i]
+            uv = uv * [at.width, at.height] / 256.0                     # 米（按 dense 缩过的）
+            e = np.concatenate([idx[:, [0, 1]], idx[:, [1, 2]]])
+            n, lab = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(len(uv), len(uv))), directed=False)
+            for c in range(n):
+                m = np.flatnonzero(lab == c)
+                p = uv[m]
+                lo, hi = p.min(0), p.max(0)
+                p = p - lo
+                if hi[1] - lo[1] > hi[0] - lo[0]:                         # 长的那一向放横
+                    p = np.stack([p[:, 1], (hi - lo)[0] - p[:, 0]], 1)
+                charts.append((i, m, p, p.max(0)))
+            meshes.append([v[vm], idx.astype(np.int32), np.zeros((len(vm), 2), np.float32), vm])
+        W, H = size, size - top
+        need = sum(c[3][0] * c[3][1] for c in charts)
+        lo, hi, best = .3 * np.sqrt(W * H / need), 1.15 * np.sqrt(W * H / need), None
+        for _ in range(9):
+            mid = (lo + hi) / 2
+            got = skyline([(c[3][0] * mid + 2 * pad, c[3][1] * mid + 2 * pad) for c in charts], W, H)
+            if got is None:
+                hi = mid
+            else:
+                lo, best = mid, (mid, got)
+        assert best, '木料码不下'
+        s, pos = best
+        print('    展开：%d 片，一米 %d 个像素（按 1 算），用上 %.0f%%' % (len(charts), s, 100 * need * s * s / (W * H)))
+        for (i, m, p, _), (x, y) in zip(charts, pos):
+            meshes[i][2][m] = (p * s + [x + pad, y + pad + top]) / size
+        return meshes
+
+    def bake_woods(self, laid, S, rays, far, solid):
+        V, Fc, Uv, N, NL, T, VL, who, nv = [], [], [], [], [], [], [], [], 0
+        for w, (v, f, uv, src) in zip(self.woods, laid):
+            o = np.zeros_like(v, np.float32)
+            self.L.part_out(w.i, len(v), fl(v), o)
+            n, nl = normals(o, f, src), normals(v, f, src)
+            t = tangents(o, f, uv, n)
+            solid.append(dict(v=o, f=f, uv=uv, n=n, t=t, col=np.ones((len(v), 4), np.float32)))
+            for a, x in ((V, o), (Uv, uv), (N, n), (NL, nl), (T, t), (VL, v)):
+                a.append(x)
+            Fc.append(f + nv); who.append(np.full(len(f), w.i, np.int32)); nv += len(v)
+        V, Fc, Uv, N, NL, T, VL, who = [np.concatenate(x) for x in (V, Fc, Uv, N, NL, T, VL, who)]
+        tri, ba = np.zeros(S * S, np.int32), np.zeros(S * S * 2, np.float32)
+        self.L.raster(len(Fc), fl(Uv[Fc].reshape(-1)), S, S, 1.5, tri, ba)
+        at = np.flatnonzero(tri >= 0)
+        b = ba.reshape(-1, 2)[at]
+        b = np.concatenate([b, 1 - b.sum(1, keepdims=True)], 1)
+        ft = Fc[tri[at]]
+        mixin = lambda x: np.einsum('ij,ijk->ik', b, x[ft])
+        n, t = unit(mixin(N)), unit(mixin(T[:, :3]))
+        bt = unit(mixin(np.cross(N, T[:, :3]) * T[:, 3:4]))
+        o = np.zeros((len(at), 12), np.float32)
+        self.L.part_bake(len(at), np.ascontiguousarray(who[tri[at]], np.int32), fl(mixin(VL)), fl(unit(mixin(NL))), .022, .0009, rays, far, o)
+        q = np.linalg.solve(np.stack([t, bt, n], 2), o[:, 1:4].astype(np.float64)[:, :, None])[:, :, 0]
+        q[:, 2] = np.maximum(q[:, 2], .04)
+        o[:, 1:4] = unit(q)
+        return at, o
+
+
+def skyline(rects, W, H):
+    """把一堆长方块码进 W×H：每次挑最低的地方放。放不下返回 None"""
+    order = sorted(range(len(rects)), key=lambda i: (-rects[i][1], -rects[i][0]))
+    line = [[0.0, 0.0, float(W)]]                                      # 从哪儿起、多高、多宽
+    pos = [None] * len(rects)
+    for i in order:
+        w, h = rects[i]
+        best = None
+        for a in range(len(line)):
+            x = line[a][0]
+            if x + w > W:
+                break
+            y, b, left = 0.0, a, w
+            while left > 1e-6:
+                y = max(y, line[b][1])
+                if best and y + h >= best[0]:
+                    break
+                left -= line[b][2]
+                b += 1
+            else:
+                if y + h <= H and (best is None or y + h < best[0]):
+                    best = (y + h, x, y, a)
+        if best is None:
+            return None
+        top, x, y, a = best
+        pos[i] = (x, y)
+        new, end = [[x, top, w]], x + w
+        rest = []
+        for s in line[a:]:
+            if s[0] + s[2] <= end + 1e-6:
+                continue
+            if s[0] < end:
+                rest.append([end, s[1], s[0] + s[2] - end])
+            else:
+                rest.append(s)
+        line = line[:a] + new + rest
+        k = 0
+        while k + 1 < len(line):
+            if abs(line[k][1] - line[k + 1][1]) < 1e-6:
+                line[k][2] += line[k + 1][2]
+                del line[k + 1]
+            else:
+                k += 1
+    return pos
+
+
+from concurrent.futures import ThreadPoolExecutor
