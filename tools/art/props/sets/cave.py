@@ -39,6 +39,11 @@ def beach(c, n):
     return np.where((n[:, 1] < -0.3) | (c[:, 1] < -0.68), 0.16, k)
 
 
+def basin(c, n):
+    """破了口的大石盆：盆底泡在湖水里，只要一点"""
+    return np.where(c[:, 1] < -0.63, 0.16, dam(c, n))
+
+
 def roof(c, n):
     """洞顶：朝镜头的面和底面给足，往上就进了黑里，后背、顶上、两头只要一点"""
     k = np.where((n[:, 2] > 0.25) | (n[:, 1] < -0.3), 1.0, 0.6)
@@ -64,8 +69,14 @@ SETS = {
     'zc_drip_seam': dict(size=2048, rays=16, pieces=[dict(src='drip_seam', faces=11000, dense=1.0, step=0.011, far=0.5, close=True, rain=(40000, 0.012, 300, 0.998))]),
     'zc_skylight': dict(size=2048, rays=16, pieces=[dict(src='skylight', faces=15000, dense=1.0, step=0.0100, far=0.6, careful='round', least=0.001, near=hole, rain=(40000, 0.012, 300, 0.998))]),
     'zc_rim_dam': dict(size=2048, rays=16, pieces=[dict(src='rim_dam', faces=13000, dense=1.0, step=0.011, far=0.4, careful=True, see=(1, 1.4, 0.7), near=dam, rain=(40000, 0.012, 300, 0.998))]),
+    'zc_rim_dam_bowl': dict(size=2048, rays=16, pieces=[dict(src='rim_dam_bowl', faces=13000, dense=1.0, step=0.011, far=0.4, careful=True, see=(1, 1.4, 0.7), near=basin, rain=(40000, 0.012, 300, 0.998))]),
+    'zc_rim_dam_fan': dict(size=2048, rays=16, pieces=[dict(src='rim_dam_fan', faces=14000, dense=1.0, step=0.011, far=0.4, careful=True, see=(1, 1.4, 0.7), near=dam, rain=(40000, 0.012, 300, 0.998))]),
     'zc_rim_shelf': dict(size=2048, rays=16, pieces=[dict(src='rim_shelf', faces=11000, dense=1.0, step=0.0105, far=0.5, careful=True, see=(1, 1.4, 0.7), near=shelf, rain=(40000, 0.012, 300, 0.998))]),
+    'zc_rim_shelf_bay': dict(size=2048, rays=16, pieces=[dict(src='rim_shelf_bay', faces=11500, dense=1.0, step=0.0105, far=0.5, careful=True, see=(1, 1.4, 0.7), near=shelf, rain=(40000, 0.012, 300, 0.998))]),
+    'zc_rim_shelf_nose': dict(size=2048, rays=16, pieces=[dict(src='rim_shelf_nose', faces=13000, dense=1.0, step=0.0105, far=0.5, careful=True, see=(1, 1.4, 0.7), near=shelf, rain=(40000, 0.012, 300, 0.998))]),
     'zc_rim_mud': dict(size=2048, rays=16, pieces=[dict(src='rim_mud', faces=11000, dense=1.0, step=0.0105, far=0.4, careful=True, see=(1, 1.4, 0.7), near=beach, rain=(40000, 0.012, 300, 0.998))]),
+    'zc_rim_mud_cut': dict(size=2048, rays=16, pieces=[dict(src='rim_mud_cut', faces=12000, dense=1.0, step=0.0105, far=0.4, careful=True, see=(1, 1.4, 0.7), near=beach, rain=(40000, 0.012, 300, 0.998))]),
+    'zc_rim_mud_spit': dict(size=2048, rays=16, pieces=[dict(src='rim_mud_spit', faces=12000, dense=1.0, step=0.0105, far=0.4, careful=True, see=(1, 1.4, 0.7), near=beach, rain=(40000, 0.012, 300, 0.998))]),
     'zc_roof_slope': dict(size=2048, rays=16, pieces=[dict(src='roof_slope', faces=15000, dense=1.0, step=0.017, far=0.9, careful=True, see=(1, 1.4, 0.6), near=roof, rain=(40000, 0.014, 300, 0.998))]),
     'zc_roof_step': dict(size=2048, rays=16, pieces=[dict(src='roof_step', faces=15000, dense=1.0, step=0.0155, far=0.9, careful=True, least=0.001, see=(1, 1.4, 0.6), near=roof, rain=(40000, 0.014, 300, 0.998))]),
     'zc_roof_pots': dict(size=2048, rays=16, pieces=[dict(src='roof_pots', faces=15000, dense=1.0, step=0.0155, far=0.9, careful=True, least=0.001, see=(1, 1.4, 0.6), near=pots, rain=(40000, 0.014, 300, 0.998))]),
