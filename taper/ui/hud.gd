@@ -83,10 +83,15 @@ func _draw() -> void:
 		for i: int in lines.size():
 			write(Vector2(LEFT, y + 10.0 + i * px * 1.5), lines[i], px, PAPER if i == 0 else DIM)
 		y += lines.size() * px * 1.5 + 44.0
-	if main.won > 40:
+	if main.won > 40 and trying():
 		_won(px + 9, maxf(size.y * 0.16, y))
 	if _flash_t > 0:
 		write(Vector2((size.x - wide(_flash, px + 9)) * 0.5, maxf(size.y * 0.08, y)), _flash, px + 9)
+
+
+## 试玩用的字还写不写。从标题进来的是给玩家的样子，不写，按 F2 才写。
+func trying() -> bool:
+	return help or not main.args.has("title")
 
 
 func _won(px: int, y: float) -> void:

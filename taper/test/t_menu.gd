@@ -261,6 +261,21 @@ func _halt() -> void:
 	await t.ticks(60)
 
 
+## 手柄上印的字各家不一样：认得出是哪家，键名就照那家的写，页开着的时候换手柄也当场换；认不出的照微软的写。
+func _makers() -> void:
+	for who: Array in [["PS5 Controller", "", ["圈", "R1", "L2", "创建键"]], ["Wireless Controller", "1356", ["圈", "R1", "L2", "SHARE"]], ["Nintendo Switch Pro Controller", "", ["A", "R", "ZL", "减号键"]],
+			["Xbox Series X Controller", "1118", ["B", "RB", "LT", "Back"]], ["谁家的都不是", "", ["B", "RB", "LT", "Back"]]]:
+		m._met_pad(Keys.meet(Keys.maker_of(who[0], who[1])))
+		var said: Array = ["attack", "parry", "map", "use"].map(func(a: String) -> String: return m.options._cells[a][1].text)
+		t.ok(said == who[2], "%s，键名照它那家印的写" % who[0], said)
+	var lost: PackedStringArray = []
+	for who: String in Keys.PRINTED:
+		for ch: String in "".join(Keys.PRINTED[who].values()):
+			if not Page.SONG.has_char(ch.unicode_at(0)):
+				lost.append(ch)
+	t.ok(lost.is_empty(), "各家的键名，每个字字体里都有", lost)
+
+
 func _options() -> void:
 	m.pause.open()
 	_button(m.pause, "设置").grab_focus()
@@ -293,6 +308,7 @@ func _options() -> void:
 	m.options._input(b)
 	t.ok(Keys.say_pad("attack") == "B" and Keys.say_pad("dodge") == "X" and m.options._cells["dodge"][1].text == "X", "手柄也能改，两个对调", [Keys.say_pad("attack"), Keys.say_pad("dodge")])
 	t.ok(m.options._cells["left"][1].disabled, "手柄上的方向不能改")
+	_makers()
 	m._menu()
 	t.ok(m.pause.visible and not m.options.visible and m.get_viewport().gui_get_focus_owner() == _button(m.pause, "设置"), "退回去还是停住那页，还停在设置上", m.get_viewport().gui_get_focus_owner())
 	t.ok(m.pause.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return "G" in l.text), "停住那页的招式跟着写新的键")

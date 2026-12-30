@@ -160,6 +160,13 @@ func _win() -> void:
 	t.ok(c.dead() and hud.stitches.left == 0, "斩了颈，剩下的一口气全拆完", hud.stitches.left)
 	await t.ticks(300)
 	t.ok(m.won > 0 and not hud.blood.visible and not hud.stitches.visible, "打赢了，都收掉")
+	hud.help = false
+	t.ok(hud.trying(), "单独试打的，打赢了写用了多久")
+	m.args["title"] = ""
+	t.ok(not hud.trying(), "从标题进来的，打赢了一个字没有")
+	hud.help = true
+	t.ok(hud.trying(), "他按 F2 叫回来，照旧写")
+	m.args.erase("title")
 
 
 ## 木桩不是对手，不给针脚；练功房和停住的时候什么都不露。

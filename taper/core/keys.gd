@@ -36,8 +36,18 @@ const PLAIN: Dictionary[Key, String] = {KEY_SPACE: "空格", KEY_LEFT: "左方�
 const BUTTONS: Dictionary[int, String] = {JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y", JOY_BUTTON_LEFT_SHOULDER: "LB", JOY_BUTTON_RIGHT_SHOULDER: "RB", JOY_BUTTON_BACK: "Back", JOY_BUTTON_LEFT_STICK: "左摇杆按下",
 	JOY_BUTTON_RIGHT_STICK: "右摇杆按下", JOY_BUTTON_DPAD_UP: "十字键上", JOY_BUTTON_DPAD_DOWN: "十字键下", JOY_BUTTON_DPAD_LEFT: "十字键左", JOY_BUTTON_DPAD_RIGHT: "十字键右"}
 const TRIGGERS: Dictionary[int, String] = {JOY_AXIS_TRIGGER_LEFT: "LT", JOY_AXIS_TRIGGER_RIGHT: "RT"}
+## 按钮号认的是手指按在哪儿，上头印的字各家不一样。上面写的是微软的，电脑上多半是它，认不出是哪家的也照它写。
+const PRINTED: Dictionary[String, Dictionary] = {
+	"sony": {["b", JOY_BUTTON_A]: "叉", ["b", JOY_BUTTON_B]: "圈", ["b", JOY_BUTTON_X]: "方块", ["b", JOY_BUTTON_Y]: "三角", ["b", JOY_BUTTON_LEFT_SHOULDER]: "L1", ["b", JOY_BUTTON_RIGHT_SHOULDER]: "R1", ["a", JOY_AXIS_TRIGGER_LEFT]: "L2", ["a", JOY_AXIS_TRIGGER_RIGHT]: "R2",
+		["b", JOY_BUTTON_LEFT_STICK]: "L3", ["b", JOY_BUTTON_RIGHT_STICK]: "R3", ["b", JOY_BUTTON_BACK]: "SHARE", ["b", JOY_BUTTON_START]: "OPTIONS"},
+	"ps5": {["b", JOY_BUTTON_BACK]: "创建键", ["b", JOY_BUTTON_START]: "选项键"},
+	"nintendo": {["b", JOY_BUTTON_A]: "B", ["b", JOY_BUTTON_B]: "A", ["b", JOY_BUTTON_X]: "Y", ["b", JOY_BUTTON_Y]: "X", ["b", JOY_BUTTON_LEFT_SHOULDER]: "L", ["b", JOY_BUTTON_RIGHT_SHOULDER]: "R", ["a", JOY_AXIS_TRIGGER_LEFT]: "ZL", ["a", JOY_AXIS_TRIGGER_RIGHT]: "ZR",
+		["b", JOY_BUTTON_BACK]: "减号键", ["b", JOY_BUTTON_START]: "加号键"},
+}
 
 static var now: Array[Array] = TABLE.duplicate(true)
+static var maker: PackedStringArray = []         ## 手上的手柄是哪家的：PRINTED 里先查前头那份，没有再查后头的。空的就照微软的写
+static var _held: int = -1                       # 手上是第几个手柄
 
 
 static func actions() -> PackedStringArray:
@@ -71,7 +81,50 @@ static func say_pad(action: String) -> String:
 	var at: Array = pad_of(action)
 	if at.is_empty():
 		return "没有"
+	return say_at(at)
+
+
+## 手柄上这个键怎么叫，照手上那个手柄印的写。
+static func say_at(at: Array) -> String:
+	for who: String in maker:
+		if PRINTED[who].has(at):
+			return PRINTED[who][at]
+	if at == ["b", JOY_BUTTON_START]:
+		return "Start"
 	return BUTTONS.get(at[1], "第 %d 个键" % at[1]) if at[0] == "b" else TRIGGERS.get(at[1], "左摇杆")
+
+
+## 照系统报上来的名字、厂家号认是哪家的。
+static func maker_of(title: String, vendor: String = "") -> PackedStringArray:
+	var said: Callable = func(w: String) -> bool: return w in title.to_lower()
+	if ["ps5", "dualsense"].any(said):
+		return ["ps5", "sony"]
+	if vendor.to_lower() in ["1356", "054c", "0x054c"] or ["ps3", "ps4", "playstation", "dualshock", "sony"].any(said):
+		return ["sony"]
+	if vendor.to_lower() in ["1406", "057e", "0x057e"] or ["nintendo", "switch", "joy-con"].any(said):
+		return ["nintendo"]
+	return []
+
+
+## 手上拿的是第几个手柄。换了一家，返回 true，写着键名的地方要重写。
+static func hold(device: int) -> bool:
+	if device == _held:
+		return false
+	_held = device
+	return meet(maker_of(Input.get_joy_name(device), str(Input.get_joy_info(device).get("vendor_id", ""))))
+
+
+static func meet(who: PackedStringArray) -> bool:
+	var was: PackedStringArray = maker
+	maker = who
+	return maker != was
+
+
+## 插上、拔掉了一个：号可能换了人，重新认。
+static func plugged(device: int, on: bool) -> bool:
+	_held = -1
+	var left: Array[int] = Input.get_connected_joypads()
+	return hold(device) if on else (not left.is_empty() and hold(left[0]))
 
 
 static func pad_of(action: String) -> Array:
