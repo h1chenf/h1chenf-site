@@ -39,7 +39,7 @@ const SIGHT_SLACK: float = 1.0       ## 走出看景的地方这么远才收回�
 
 const FRAME_PACE: float = 2.6        ## 从一个画框移到下一个有多快：慢起慢停，两秒左右到
 const FRAME_SLACK: float = 0.8       ## 跨过线这么远才换画框，在线上来回踩镜头不会跟着晃
-const FRAME_EDGE: float = 0.14       ## 人离画面左右边最近几成：移得再慢也不会把人丢在画外
+const FRAME_EDGE: float = 0.05       ## 人离画面左右边最近几成：移得再慢也不会把人丢在画外
 
 const HUSH_WAIT: int = 100           ## 站住不动多少格以后切第一下
 const HUSH_HOLD: int = 84            ## 切一下停多少格再切下一下

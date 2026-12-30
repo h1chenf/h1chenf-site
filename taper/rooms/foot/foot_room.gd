@@ -11,7 +11,7 @@ func _init() -> void:
 	title = "崖脚（试验）"
 	left = -17.0
 	right = 17.4
-	spawn = Vector2(-15.0, 0.0)
+	spawn = Vector2(-13.0, 0.0)
 	sights = []
 	# 三个停得住的画面。人在里头走，镜头不动；走出去了才横着移到下一个
 	frames = [
