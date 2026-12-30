@@ -141,6 +141,24 @@ struct flowgrid {
 	}
 };
 static flowgrid FLOW;
+// 烘的时候挨着的几个像素共用一次“淋不淋得着”（limestone.hpp 的 rained）：上回在哪儿问的、答多少；-1 = 还没问
+static thread_local float RAINED = -1;
+static thread_local v3 RAINED_AT;
+static float body(v3 p);                                     // 大形，各个 .cpp 自己写
+// 雨淋不淋得着：迎着雨来的方向看出去有没有东西挡着。1 敞着，0 躲在檐底下
+static float rained(v3 p, v3 n) {
+	if (RAINED >= 0 && len(p - RAINED_AT) < 0.004f) return RAINED;
+	float open = 0;
+	const float sx = 0.30f * gn(p * 6.0f, 241) + 0.16f * gn(p * 21.0f, 243), sz = 0.30f * gn(p * 6.0f, 242);      // 雨是斜着飘的，淋着淋不着的边是毛的，不是一条直线
+	for (int k = 0; k < 4; k++) {
+		v3 d = norm(V(0.17f + 0.30f * ((k & 1) - 0.5f) + sx, 1.0f, 0.30f * ((k >> 1) - 0.5f) + sz)), o = p + n * std::fmax(0.010f, 0.006f - body(p));
+		float s = 0.006f; bool hit = false;
+		while (s < 0.9f) { float h = body(o + d * s); if (h < 0.0015f) { hit = true; break; } s += std::fmax(h * 0.9f, 0.007f); }
+		open += hit ? 0.0f : 0.25f;
+	}
+	RAINED_AT = p;
+	return RAINED = open;
+}
 
 // ---------------- 地面上常用的（ground.hpp 用） ----------------
 
