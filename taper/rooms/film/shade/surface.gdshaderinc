@@ -2,6 +2,7 @@
 //   surface_uv      照模型自己的展开（扫描来的石头、枯木，主美的亭子）
 //   surface_leaf    同上，再照颜色图的第四路镂空（草、叶子），光能从背后透过来一点
 //   surface_tri     照世界里的位置从三个方向贴（自己搭的柱子、梁、墙，不用展开）
+//   surface_far     同上，自己再带一层雾，往天里退（左后那片石崖）
 //   surface_ground  从正上方贴（地面），外加积水和雨点打出来的水纹
 // 两条规矩写在这里：
 //   1. 贴图进来先变成灰的（grey = 1）。颜色只从火来。
@@ -19,6 +20,19 @@ uniform float rough_mul : hint_range(0.0, 2.0) = 1.0;
 uniform float wet : hint_range(0.0, 1.0) = 0.0;      // 淋湿了几成：颜色压深、变滑
 uniform float no_fire : hint_range(0.0, 1.0) = 0.0;  // 1 = 火照不到（屋面上头：灯在檐下，影子贴图细不到瓦缝，会漏出几个橙点）
 uniform vec3 tile = vec3(1.0);                       // 一张贴图铺几米（左右、上下、前后）
+
+#ifdef HAZE
+uniform float key_gain : hint_range(0.0, 1.0) = 1.0;        // 逆光照上来几成（火不算）
+uniform float sheen : hint_range(0.0, 1.0) = 1.0;           // 面上反出来的天光有几成
+// 远处的大石头自己带一层雾：前头那几块体积雾照旧，这一层只管把它往天里化。水里映的那一遍没有体积雾，靠它才对得上。
+uniform float haze : hint_range(0.0, 1.0) = 0.0;            // 整块化掉几成
+uniform float haze_foot : hint_range(0.0, 1.0) = 0.0;       // 脚下再多化几成，往上每 haze_high 米淡掉六成
+uniform float haze_high = 4.0;
+uniform float haze_side : hint_range(0.0, 1.0) = 0.0;       // 靠亭子那头再多化几成
+uniform vec2 haze_from = vec2(-32.0, -10.0);                // 从 x 几米开始化，到几米化满
+uniform float grain = 1.0;                                  // 石头自己的花纹加重几倍
+uniform float haze_light = 0.15;                            // 那层雾多亮：和崖后头的天一样
+#endif
 
 varying vec3 w_pos;
 varying vec3 w_nor;
@@ -135,6 +149,9 @@ void fragment() {
 	NORMAL_MAP_DEPTH = bump;
 #endif
 #endif
+#ifdef HAZE
+	col = max(mix(vec3(0.12), col, grain), vec3(0.01));
+#endif
 	// 颜色：先乘底色，再按规矩变灰；本色和灰的比留给 light()
 	col *= base * lift;
 	float y = luma(col);
@@ -159,6 +176,12 @@ void fragment() {
 	SPECULAR *= sqrt(COLOR.r);       // 长了苔的瓦不反光：亮的是一片片的，不是一道道白杠
 	ROUGHNESS = mix(0.9, ROUGHNESS, COLOR.r);
 #endif
+#ifdef HAZE
+	float k_ = clamp(haze + haze_foot * exp(-max(w_pos.y, 0.0) / haze_high) + haze_side * smoothstep(haze_from.x, haze_from.y, w_pos.x), 0.0, 1.0);
+	ALBEDO *= 1.0 - k_;
+	SPECULAR *= sheen * sqrt(1.0 - k_);
+	EMISSION = vec3(haze_light * k_);
+#endif
 	f0v = mix(vec3(0.16 * SPECULAR * SPECULAR), shown, METALLIC);
 }
 
@@ -179,6 +202,9 @@ void light() {
 	if (warm * no_fire > 0.5) {
 		ndl = 0.0;
 	}
+#ifdef HAZE
+	ndl *= mix(key_gain, 1.0, warm);
+#endif
 	float fire = warm * fire_color;
 	vec3 hue = mix(vec3(1.0), mix(chroma, vec3(1.0), 1.0 - grey), fire);
 	DIFFUSE_LIGHT += ndl * ATTENUATION * LIGHT_COLOR * hue * 0.3183099;

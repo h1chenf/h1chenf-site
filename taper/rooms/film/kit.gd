@@ -5,6 +5,7 @@ extends RefCounted
 const DIR: String = "res://rooms/film/assets/"
 const S_UV: Shader = preload("res://rooms/film/shade/surface_uv.gdshader")
 const S_TRI: Shader = preload("res://rooms/film/shade/surface_tri.gdshader")
+const S_FAR: Shader = preload("res://rooms/film/shade/surface_far.gdshader")
 const S_GROUND: Shader = preload("res://rooms/film/shade/surface_ground.gdshader")
 const S_LEAF: Shader = preload("res://rooms/film/shade/surface_leaf.gdshader")
 const S_GLASS: Shader = preload("res://rooms/film/shade/glass.gdshader")
@@ -67,6 +68,33 @@ func stone(set_: String, tile: float = 1.6, wet: float = 0.6) -> ShaderMaterial:
 	var m: ShaderMaterial = _surface(S_TRI, set_, Vector3.ONE * tile)
 	m.set_shader_parameter("wet", wet)
 	return m
+
+
+## 模型一面一个法线，远看一块一块切开。同一个位置上、朝向差不到 deg 度的几个法线并成一个：硬边没了，真的大棱还在。
+static func soften(src: Mesh, deg: float) -> ArrayMesh:
+	var a: Array = src.surface_get_arrays(0)
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	var at: Dictionary[Vector3i, PackedInt32Array] = {}
+	for i: int in v.size():
+		var k: Vector3i = Vector3i((v[i] * 200.0).round())
+		var l: PackedInt32Array = at.get(k, PackedInt32Array())
+		l.append(i)
+		at[k] = l
+	var out: PackedVector3Array = n.duplicate()
+	var lim: float = cos(deg_to_rad(deg))
+	for l: PackedInt32Array in at.values():
+		for i: int in l:
+			var sum: Vector3 = Vector3.ZERO
+			for j: int in l:
+				if n[i].dot(n[j]) >= lim:
+					sum += n[j]
+			out[i] = sum.normalized()
+	a[Mesh.ARRAY_NORMAL] = out
+	a[Mesh.ARRAY_TANGENT] = null
+	var mesh: ArrayMesh = ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	return mesh
 
 
 ## 已经展开、贴图坐标按米铺的模型（主美的亭子）：tile = 一张贴图铺几米。
@@ -186,10 +214,10 @@ func column(at: Vector3, r: float, h: float, mat: Material, seed_: int) -> MeshI
 			var b: Vector3 = grid[j * seg + (i + 1) % seg]
 			var c: Vector3 = grid[(j + 1) * seg + i]
 			var d: Vector3 = grid[(j + 1) * seg + (i + 1) % seg]
-			for q: Vector3 in [a, c, b, b, c, d]:
+			for q: Vector3 in [a, b, c, b, d, c]:
 				st.add_vertex(q)
 	for i: int in seg:                       # 顶
-		for q: Vector3 in [Vector3(0.0, h, 0.0), grid[rings * seg + (i + 1) % seg], grid[rings * seg + i]]:
+		for q: Vector3 in [Vector3(0.0, h, 0.0), grid[rings * seg + i], grid[rings * seg + (i + 1) % seg]]:
 			st.add_vertex(q)
 	st.index()
 	st.generate_normals()
@@ -238,9 +266,9 @@ func _lump(size: Vector3, bevel: float, amp: float, seed_: int, grain: float) ->
 				var b: Vector3 = pts[j * (nu + 1) + i + 1]
 				var c: Vector3 = pts[(j + 1) * (nu + 1) + i]
 				var d2: Vector3 = pts[(j + 1) * (nu + 1) + i + 1]
-				var tri: Array[Vector3] = [a, b, c, b, d2, c]
+				var tri: Array[Vector3] = [a, c, b, b, c, d2]        # 引擎认顺着钟走的那一面是外头
 				if sgn < 0.0:
-					tri = [a, c, b, b, c, d2]
+					tri = [a, b, c, b, d2, c]
 				for w: Vector3 in tri:
 					st.add_vertex(w)
 	st.index()

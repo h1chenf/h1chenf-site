@@ -20,9 +20,12 @@ const SLOPE_BUMP: float = 1.6        ## 水边泥坡的凹凸放大多少：高�
 const HALO_BACK: Vector3 = Vector3(0.0, 0.0, -1.0)     ## 灯晕放在灯背后：摆在一处的话灯前头也糊一层亮雾，灯罩发白
 const CORD: float = 1.05             ## 灯绳多长，灯绕着绳头晃
 const CLIFF_AT: Vector3 = Vector3(20.0, 0.0, 0.0)      ## 左后那片石崖从模型里的位置挪多少：斜着迎光的几面要落在画面左边三分之一
+## 那片石崖不跟檐下的灯抢：逆光只收到不到四成，隔着一层雾，脚下多化一点。量出来坡面比原来暗三成，比天暗一档多
+const CLIFF: Dictionary[String, float] = {"key_gain": 0.38, "sheen": 0.35, "grain": 1.7, "haze": 0.12, "haze_foot": 0.28, "haze_high": 4.5, "haze_side": 0.08, "haze_light": 0.15}
+const CLIFF_SOFT: float = 45.0       ## 石崖上相邻两面差不到几度就抹平
 const STELE_AT: Vector3 = Vector3(-2.1, 0.0, 0.0)       ## 左头那块石碑往外挪多少：不挪的话人站在左头，黑身子叠在黑碑上，看不出人
 const WIND: Vector3 = Vector3(-0.45, 0.0, 0.08)          ## 雾一秒飘几米。风从右往左，和雨斜的方向一样
-## 层：1 人和敌人，2 布景（量檐高也靠它），4 雨，8 水，16 草木，64 天边的山（水里不映），128 亭子后头的草（水里不映：映了也让田埂挡住，白花一半面数）。
+## 层：1 人和敌人，2 布景（量檐高也靠它），4 雨，8 水，16 草木，64 天边的谷底和山（水里不映），128 亭子后头的草（水里不映：映了也让田埂挡住，白花一半面数）。
 const L_PLANT: int = 1 | 16
 const L_BACK: int = 128
 const L_TILE: int = 256              ## 瓦垄、瓦当：逆光要它们自己挡自己，不然前坡一道道反白；灯照不到屋面上头，灯影里不画；水里只映屋面
@@ -47,7 +50,7 @@ const NEAR: Dictionary[String, Array] = {
 	"tree": ["tri", "chinese_cedar_bark", 1.0, 0.6, 0.7, 0.15, 0.8], "mud": ["ground", "brown_mud_03", 2.0, 0.95, 0.8, 0.16, 0.6],
 }
 const FAR: Dictionary[String, Array] = {
-	"cliff": ["tri", "mossy_rock", 7.0, 0.5, 0.7, 0.19, 0.9],
+	"cliff": ["far", "mossy_rock", 7.0, 0.5, 0.7, 0.19, 0.9],
 	"karst_1": ["tri", "marble_cliff_05", 40.0, 0.2, 0.8, 0.30, 0.95], "karst_2": ["tri", "marble_cliff_05", 70.0, 0.2, 0.8, 0.32, 0.95],
 	"karst_3": ["tri", "marble_cliff_05", 120.0, 0.2, 0.8, 0.34, 0.95],
 }
@@ -242,7 +245,8 @@ func _models() -> void:
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		elif n in ["roof_under", "rafters", "paving", "road", "mud", "bank", "paddy_bed", "ground"]:
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_far(["tower"])                              # 塔正在重做，等挑定了新样子再放
+	# 塔正在重做，等挑定了新样子再放。峰林埋在雾里，平时只比天暗一丝，这间不要；谷底要留着，芦苇后头那一带靠它压深
+	_far(["tower", "karst_1", "karst_2", "karst_3", "karst_4"])
 
 
 ## 天边那一包：石崖、峰林、谷底。skip = 哪几件不要。
@@ -255,7 +259,7 @@ func _far(skip: PackedStringArray) -> void:
 	for m: MeshInstance3D in far.find_children("*", "MeshInstance3D", true, false):
 		var n: String = str(m.name)
 		if n in skip:
-			m.visible = false
+			m.queue_free()
 			continue
 		if FAR.has(n):
 			m.material_override = _mat(FAR[n], false)
@@ -267,6 +271,9 @@ func _far(skip: PackedStringArray) -> void:
 			m.material_override = plain
 		if n == "cliff":
 			m.position = CLIFF_AT
+			m.mesh = Kit.soften(m.mesh, CLIFF_SOFT)
+			for k: String in CLIFF:
+				(m.material_override as ShaderMaterial).set_shader_parameter(k, CLIFF[k])
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON      # 留在第 1 层：水里也要映出来
 		else:
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -285,6 +292,8 @@ func _mat(q: Array, dry_floor: bool) -> ShaderMaterial:
 			m.set_shader_parameter("rough_mul", 0.88)
 		"uv":
 			m = kit._surface(Kit.S_UV, q[1], Vector3.ONE * float(q[2]))
+		"far":
+			m = kit._surface(Kit.S_FAR, q[1], Vector3.ONE * float(q[2]))
 		_:
 			m = kit.stone(q[1], q[2])
 	m.set_shader_parameter("wet", q[3])

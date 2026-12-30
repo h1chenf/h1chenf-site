@@ -17,6 +17,7 @@ var _s: PackedFloat32Array = []      # 多粗
 var _g: PackedFloat32Array = []      # 往下掉多快
 var _life: PackedFloat32Array = []
 var _next: int = 0
+var _flying: bool = false            # 这一格有没有墨在飞
 
 var _spots: MultiMesh
 var _spot: Array[Dictionary] = []    # {x, y, w, d, age, life, grow}
@@ -73,8 +74,15 @@ func _many(m: Mesh, n: int) -> MultiMesh:
 	mat.shader = preload("res://look/silhouette.gdshader")
 	i.material_override = mat
 	i.custom_aabb = AABB(Vector3(-500, -50, -5), Vector3(1000, 100, 10))
+	i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF       # 这么小的点看不见影子，投影子的灯却要一盏一盏把它们各画几遍
 	add_child(i)
 	return mm
+
+
+## 有几粒画几粒，没有的时候也留一粒（大小是零，看不见）：一粒都不画，头一回溅墨那一格显卡要现编着色器，会卡一下。
+func _few() -> void:
+	_dots.visible_instance_count = MOST if _flying else 1
+	_spots.visible_instance_count = maxi(_spot.size(), 1)
 
 
 func clear() -> void:
@@ -86,6 +94,8 @@ func clear() -> void:
 		_spots.set_instance_transform(i, none)
 	_spot.clear()
 	_drops.clear()
+	_flying = false
+	_few()
 	for q: Dictionary in _stars:
 		q["node"].queue_free()
 	_stars.clear()
@@ -164,9 +174,11 @@ func _star(where: Callable, life: float, big: float, now: bool) -> void:
 ## 走 rate 格。慢镜里一次不到一格，墨跟着慢。
 func step(rate: float = 1.0) -> void:
 	var dt: float = rate / 60.0
+	_flying = false
 	for i: int in MOST:
 		if _life[i] <= 0.0:
 			continue
+		_flying = true
 		_life[i] -= rate
 		_v[i].y -= _g[i] * dt
 		_v[i] *= pow(0.965, rate)
@@ -189,6 +201,7 @@ func step(rate: float = 1.0) -> void:
 			stain(d["at"].x, d["floor"], 0.36, 0.5, 144.0)
 	_drops = _drops.filter(func(d: Dictionary) -> bool: return d["at"].y > d["floor"])
 	_step_spots(rate)
+	_few()
 	for q: Dictionary in _stars:
 		q["age"] += rate
 		if q["age"] >= q["life"]:
