@@ -4,7 +4,8 @@ extends Node3D
 ##
 ## 命令行（写在 -- 后面）：
 ##   --room=<名字>       直接进 rooms/<名字>/ 那一间，不写就是打鹤那间
-##   --walk              接着走第一章：从最后用过的灯边醒，没点过灯就在修锁铺屋里
+##   --title             从标题那页开始：接着走第一章、选档、设置
+##   --walk              不过标题，直接接着走第一章：从最后用过的灯边醒，没点过灯就在修锁铺屋里
 ##   --selftest[=a,b]    自检，跑完自己退出；写了名字就只跑那几条
 ##   --bench=<秒数>      假人和鹤一直打，量每帧要多久，写进 user://量帧.txt，退出（要能渲染）
 ##   --shot=<路径.png>   走一秒，截一张图，退出（要能渲染，不能用 --headless）
@@ -14,6 +15,7 @@ const Keys: GDScript = preload("res://core/keys.gd")
 const Sound: GDScript = preload("res://core/sound.gd")
 const Picks: GDScript = preload("res://core/picks.gd")
 const Save: GDScript = preload("res://core/save.gd")
+const Settings: GDScript = preload("res://core/settings.gd")
 const Lamps: GDScript = preload("res://world/lamps.gd")
 const Hero: GDScript = preload("res://hero/hero.gd")
 const FollowCam: GDScript = preload("res://camera/follow_cam.gd")
@@ -21,6 +23,8 @@ const Ink: GDScript = preload("res://fx/ink.gd")
 const Thread_: GDScript = preload("res://fx/thread.gd")
 const Hud: GDScript = preload("res://ui/hud.gd")
 const Pause: GDScript = preload("res://ui/pause.gd")
+const Title: GDScript = preload("res://ui/title.gd")
+const Options: GDScript = preload("res://ui/options.gd")
 const Lab: GDScript = preload("res://lab/lab.gd")
 const ROOMS: PackedStringArray = ["crane", "tailor", "grey"]           ## Esc 那一页上能直接去的，单独试打的房间。第一章从 carry_on() 进
 
@@ -41,15 +45,20 @@ var ink: Ink
 var thread: Thread_
 var hud: Hud
 var pause: Pause
+var title: Title
+var options: Options
 var lab: Lab
 var sound: Sound
 var picks: Picks = Picks.new()
 var save: Save = Save.new()
+var settings: Settings = Settings.new()
+var _slot: int = 0                   # save 是第几个档，0 = 还没读
 var slow_ok: bool = true             ## 自检里关掉慢镜，一个物理帧就是一格
 var won: int = -1                    ## 这一场打赢以后过了几格，-1 = 还没赢
 var tally: Dictionary[String, int] = {}          ## 这一场：ticks 打了几格、hurt 挨了几下
 var deaths: int = 0                  ## 这回打开以后倒下过几次，血条跟着变长；按 Z 重来不算。接着走第一章的时候从存档里接着数
 var _black: ColorRect
+var _shut: bool = false              # 上一格菜单还开着：关菜单的那一下不算在他头上
 var _fall: int = -1                  # 倒下以后走到第几格，-1 = 没倒
 var _door: int = -1                  # 换房间走到第几格，-1 = 没在换
 var _way: Dictionary = {}            # 正要走的那个口子
@@ -63,13 +72,14 @@ var args: Dictionary[String, String] = {}
 
 
 func _ready() -> void:
-	Keys.install()
 	Engine.max_fps = Engine.physics_ticks_per_second         # 人和镜头一秒只动这么多格，屏幕刷得再快，多画的也是一样的，白让机器发热。要改只能是它的整倍数，不然会抖
 	get_tree().auto_accept_quit = true
 	for a: String in OS.get_cmdline_user_args():
 		var kv: PackedStringArray = a.trim_prefix("--").split("=", true, 1)
 		args[kv[0]] = kv[1] if kv.size() > 1 else ""
 	var alone: bool = args.has("selftest") or args.has("shot") or args.has("script") or args.has("bench")
+	settings.on = not alone
+	settings.fetch()
 	hero = Hero.new()
 	cam = FollowCam.new()
 	ink = Ink.new()
@@ -90,12 +100,15 @@ func _ready() -> void:
 	hero.trod.connect(func(run: bool, land: bool) -> void: sound.tread(hero.shell_at(), run, land))
 	hero.grazed.connect(func() -> void: slow(GRAZED[0], GRAZED[1]))
 	hero.died.connect(_on_died)
+	set_loud()
 	_build_ui()
 	picks.keep = not alone
 	picks.load_kept(self)
 	save.on = not alone
-	save.fetch()
-	if args.has("walk"):
+	take_slot(settings.slot, false)
+	if args.has("title"):
+		to_title()
+	elif args.has("walk"):
 		carry_on()
 	else:
 		enter_room(args.get("room", "grey" if args.has("selftest") else ROOMS[0]))
@@ -128,7 +141,7 @@ func _small_window() -> void:
 	w.position = free.position + (free.size - w.size) / 2
 
 
-func _full_screen() -> void:
+func full_screen() -> void:
 	var w: Window = get_window()
 	w.mode = Window.MODE_WINDOWED if w.mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
 
@@ -143,7 +156,9 @@ func _build_ui() -> void:
 	hud = Hud.new()
 	lab = Lab.new()
 	pause = Pause.new()
-	for c: Control in [_black, hud, lab, pause]:
+	title = Title.new()
+	options = Options.new()
+	for c: Control in [_black, hud, lab, pause, title, options]:
 		if c != _black:
 			c.main = self
 		layer.add_child(c)
@@ -187,6 +202,11 @@ func home() -> void:
 
 ## 接着走第一章：碎过几次、打赢过谁，都照存档。
 func carry_on() -> void:
+	if _fall >= 0:                          # 正倒着就换了档、回了标题：不等它黑完，不然醒了又黑一回
+		_fall = -1
+		_black.color.a = 0.0
+		hero.pad.deaf = false
+		sound.veil(false, BACK)
 	deaths = save.deaths
 	for id: String in save.beaten:
 		_beaten[id] = true
@@ -198,6 +218,56 @@ func start_over() -> void:
 	save.wipe()
 	_beaten.clear()
 	carry_on()
+
+
+# ---------------- 标题、选档、设置 ----------------
+
+## 哪一页菜单开着，游戏停着。
+func halted() -> bool:
+	return pause.visible or title.visible or options.visible
+
+
+## 第几个档。正在走的那个就是 save，别的现从盘上读。
+func slot(n: int) -> Save:
+	if n == _slot:
+		return save
+	var s: Save = Save.new()
+	s.on = save.on
+	s.path = Save.file(n)
+	s.fetch()
+	return s
+
+
+## 换到这个档，接着它走。go = false 只换档，人先不动。
+func take_slot(n: int, go: bool = true) -> void:
+	save = slot(n)
+	_slot = n
+	if settings.slot != n:
+		settings.slot = n
+		settings.write()
+	if go:
+		_beaten.clear()
+		carry_on()
+
+
+## 清掉这个档。清的是正在走的那个，人也跟着回到开头。
+func wipe_slot(n: int) -> void:
+	if n == _slot:
+		start_over()
+	else:
+		slot(n).wipe()
+
+
+## 回标题。走到哪儿都已经当场存过了，底下摆的就是他接着走时醒来的地方。
+func to_title() -> void:
+	pause.close()
+	_beaten.clear()
+	carry_on()
+	title.open()
+
+
+func set_loud() -> void:
+	sound.set_loud(settings.loud, settings.rain)
 
 
 ## 在最后用过的那盏灯边醒来，灯火晃一下；头一次碎，或者一盏都没点过，就在修锁铺屋里。打赢过的不再站起来。
@@ -284,8 +354,11 @@ func _exit_tree() -> void:
 
 func _physics_process(_delta: float) -> void:
 	hero.pad.poll()
-	if pause.visible:
-		hero.pad.clear()                    # 停住的时候按的不算数
+	if _shut:
+		hero.pad.clear()                    # 停住的时候按的不算数，关掉菜单的那一下也不算
+	_shut = halted()
+	if _shut:
+		hero.pad.clear()
 	elif lab.on:
 		if lab.go():
 			tick()
@@ -294,7 +367,7 @@ func _physics_process(_delta: float) -> void:
 	else:
 		tick()
 	_listen_around()
-	hud.visible = not pause.visible and not lab.on             # 练功房要整个屏幕
+	hud.visible = not halted() and not lab.on             # 练功房要整个屏幕
 	hud.queue_redraw()
 
 
@@ -517,18 +590,18 @@ func _fade() -> void:
 
 func _unhandled_input(e: InputEvent) -> void:
 	var j: InputEventJoypadButton = e as InputEventJoypadButton
-	if j != null and j.pressed and j.button_index == JOY_BUTTON_START:
+	if j != null and j.pressed and (j.button_index == JOY_BUTTON_START or j.button_index == JOY_BUTTON_B and halted()):
 		_menu()
 	var k: InputEventKey = e as InputEventKey
 	if k == null or not k.pressed:
 		return
 	if k.physical_keycode == KEY_F11 and not k.echo:
-		_full_screen()
+		full_screen()
 		return
 	if k.physical_keycode == KEY_ESCAPE and not k.echo:
 		_menu()
 		return
-	if pause.visible or lab.key(k) or k.echo:
+	if halted() or lab.key(k) or k.echo:
 		return
 	match k.physical_keycode:
 		KEY_F1:
@@ -539,11 +612,13 @@ func _unhandled_input(e: InputEvent) -> void:
 			again()
 
 
+## Esc、手柄 Start：开着菜单就退一层，没开就停住。
 func _menu() -> void:
-	if pause.visible:
-		pause.close()
-	else:
-		pause.open()
+	for page: Control in [options, title, pause]:
+		if page.visible:
+			page.back()
+			return
+	pause.open()
 
 
 func _shot(path: String) -> void:

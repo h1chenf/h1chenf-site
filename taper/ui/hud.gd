@@ -40,6 +40,11 @@ func step() -> void:
 	stitches.step()
 
 
+## 键改了，按键说明重写一遍。
+func reword() -> void:
+	_cut_for = []
+
+
 ## 字在屏幕上不小于 SMALL 像素，要写多大。
 func least(px: int) -> int:
 	return maxi(px, ceili(SMALL / get_viewport().get_final_transform().get_scale().y))

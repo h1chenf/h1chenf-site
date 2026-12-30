@@ -2,17 +2,39 @@ extends RefCounted
 ## 存档：第一章走到哪儿了。记最后用过哪盏灯、点过哪些、碎过几次、哪几间的精英和 BOSS 打赢了。血不记，醒来总是满的。
 ## 点灯、歇脚、打赢、碎的那一刻当场写盘，关掉游戏躲不掉。
 ## 怕写坏：先写 .tmp，上一份改名成 .bak，再换上来；读的时候正本坏了就用 .bak。照旧试玩版搬的。
-## 旧版有三个档，选档要等标题菜单，现在只用头一个。壳穿到哪一段不另外记，照 deaths 算（hero/nums.gd 的 SHELL）。
+## 三个档，一个档一个文件，在标题那页挑（ui/title.gd）；上回用的是哪个记在 core/settings.gd。档没有别的抄本，也没有“读回上一次”：碎了就是碎了。壳穿到哪一段不另外记，照 deaths 算（hero/nums.gd 的 SHELL）。
 
 const VERSION: int = 1
+const SLOTS: int = 3
 
-var path: String = "user://save/slot_1.json"
+static var dir: String = "user://save"
+
+var path: String = file(1)
 var on: bool = true                  ## 自检、拍图的时候只在内存里记，不写盘
 var lamp: String = ""                ## 最后点过、歇过的那盏（world/lamps.gd 的名字），空的 = 一盏都没有
 var home: bool = false               ## 头一次碎，被拉回修锁铺，还没再歇过灯。点过的灯照旧亮着、记着，再碎就回灯边
 var lit: PackedStringArray = []
 var deaths: int = 0
 var beaten: PackedStringArray = []   ## 房间的名字
+var seen: PackedStringArray = []     ## 走过的房间，写地图上的编号（tools/taper/map/map.json 的 V1、K2），地图照它洇开
+
+
+## 自检换个文件夹存，别碰真的。返回原来的。
+static func keep_in(to: String) -> String:
+	var was: String = dir
+	dir = to
+	return was
+
+
+static func file(n: int) -> String:
+	return "%s/slot_%d.json" % [dir, n]
+
+
+## 最后存盘是什么时候，本地时间的秒数。还没存过是 0。
+func when() -> int:
+	if not on or not FileAccess.file_exists(path):
+		return 0
+	return FileAccess.get_modified_time(path) + int(Time.get_time_zone_from_system()["bias"]) * 60
 
 
 func fresh() -> bool:
@@ -52,6 +74,13 @@ func beat(room: String) -> void:
 		write()
 
 
+## 走进一间没去过的。
+func see(id: String) -> void:
+	if not id in seen:
+		seen.append(id)
+		write()
+
+
 ## 他要再打一场：又站起来了，存档里也别再算赢。
 func unbeat(room: String) -> void:
 	var i: int = beaten.find(room)
@@ -74,7 +103,7 @@ func write() -> void:
 	if f == null:
 		push_warning("存不了盘：%s（%s）" % [path, error_string(FileAccess.get_open_error())])
 		return
-	f.store_string(JSON.stringify({"v": VERSION, "lamp": lamp, "home": home, "lit": lit, "deaths": deaths, "beaten": beaten}, "\t"))
+	f.store_string(JSON.stringify({"v": VERSION, "lamp": lamp, "home": home, "lit": lit, "deaths": deaths, "beaten": beaten, "seen": seen}, "\t"))
 	var bad: Error = f.get_error()
 	f.close()
 	if bad == OK:
@@ -102,6 +131,7 @@ func _put(d: Dictionary) -> void:
 	deaths = maxi(int(d["deaths"]), 0) if d.get("deaths") is float else 0
 	lit = _names(d.get("lit"))
 	beaten = _names(d.get("beaten"))
+	seen = _names(d.get("seen"))
 
 
 func _names(a: Variant) -> PackedStringArray:
