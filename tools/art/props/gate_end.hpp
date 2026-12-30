@@ -4,7 +4,7 @@ static const shards S = shatter(V(-2.0f, 5.0f, -5.5f), V(14.5f, 10.5f, 7.5f), LA
 // 崖脚塌下来的：洞口两边各一堆，往外散；路上（z -0.7 往前）不放
 static const lumpq BITS[] = { knock({{-9.75f, 0.22f, -1.55f}, {0.72f, 0.42f, 0.50f}, 0.4f, 0.10f, 0.22f, 23}), knock({{-10.85f, 0.10f, -1.35f}, {0.42f, 0.26f, 0.34f}, -0.5f, 0.0f, -0.2f, 31}), knock({{-8.95f, 0.06f, -1.25f}, {0.26f, 0.17f, 0.22f}, 0.9f, 0.1f, 0.3f, 37}),
 	knock({{3.35f, 0.30f, -1.60f}, {0.80f, 0.50f, 0.56f}, -0.3f, 0.08f, -0.30f, 41}), knock({{4.35f, 0.12f, -1.30f}, {0.44f, 0.27f, 0.36f}, 0.6f, 0.0f, 0.18f, 43}), knock({{6.55f, 0.34f, -1.55f}, {1.05f, 0.56f, 0.62f}, 0.2f, 0.06f, -0.36f, 47}), knock({{7.75f, 0.14f, -1.25f}, {0.46f, 0.30f, 0.36f}, -0.7f, 0.1f, 0.2f, 53}),
-	knock({{9.45f, 0.26f, -1.75f}, {0.70f, 0.44f, 0.52f}, 0.5f, 0.0f, 0.25f, 59}), knock({{-12.6f, 0.24f, -1.45f}, {0.66f, 0.38f, 0.48f}, 0.1f, 0.05f, -0.25f, 61}) };
+	knock({{8.75f, 0.26f, -1.70f}, {0.70f, 0.44f, 0.52f}, 0.5f, 0.0f, 0.25f, 59}), knock({{-12.6f, 0.24f, -1.45f}, {0.66f, 0.38f, 0.48f}, 0.1f, 0.05f, -0.25f, 61}) };
 static float bits(v3 w) { float d = 9; for (const lumpq& q : BITS) d = std::fmin(d, lump_d(w, q)); return d + 0.022f * chips(w, 0.26f, 49); }
 static float mud(v3 w) {                                     // 脚边挤起来的泥：洞口两边高、洞口当中平，往前低到路面底下去
 	const float side = step01(0.2f, 1.6f, poly_d(w.x, 0.6f, HOLE, 13));
@@ -20,7 +20,7 @@ static inline float joint(v3 w) {
 static float base(v3 p) {
 	const v3 o = W(p), w = warped(o, 2.6f, 0.07f, 1);
 	float d = cracked(w, S, form);
-	d += 0.045f * chips(o * V(1.0f, 0.65f, 1.0f), 1.5f, 21) + 0.040f * fbm(o * 0.5f, 2, 77);
+	d += 0.022f * chips(o * V(1.0f, 0.65f, 1.0f), 0.8f, 21) + 0.035f * fbm(o * 0.5f, 2, 77);
 	d = smin(d, bits(o), 0.012f); d = smin(d, mud(o), 0.05f);
 #if SIDE < 0
 	return std::fmax(d, joint(w) - 0.10f);                       // 左边那件伸十厘米的舌头，缩在右边那件的脸后头

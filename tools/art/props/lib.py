@@ -287,6 +287,12 @@ def in_sight(v, f, step, rim=RIM):
     lab = lab[:len(out)]
     area = np.linalg.norm(np.cross(v[f[out, 1]] - v[f[out, 0]], v[f[out, 2]] - v[f[out, 0]]), axis=1) / 2
     ok[out[np.bincount(lab, area)[lab] < 0.10]] = True
+    got = np.flatnonzero(ok)                                   # 反过来：从窄缝里才看得见、跟谁也不挨着的小片扔掉，减完面剩一片单个的三角悬在那儿
+    e = np.concatenate([np.stack([np.arange(len(got)), f[got, k]], 1) for k in range(3)])
+    _, lab = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1] + len(got))), shape=(len(got) + len(v),) * 2), directed=False)
+    lab = lab[:len(got)]
+    area = np.linalg.norm(np.cross(v[f[got, 1]] - v[f[got, 0]], v[f[got, 2]] - v[f[got, 0]]), axis=1) / 2
+    ok[got[np.bincount(lab, area)[lab] < 0.02]] = False
     f, w = f[ok], 0.04 + best[ok]
     u, inv = np.unique(f, return_inverse=True)
     return v[u], inv.reshape(-1, 3).astype(np.int32), w.astype(np.float32)

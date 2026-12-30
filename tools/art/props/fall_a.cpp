@@ -95,9 +95,11 @@ static float base(v3 p) {
 static float fresh(v3 p) { const v3 z = lie(p - B_[1].at, B_[1]); return step01(0.18f, 0.02f, std::fabs(out(z, Q_[13]))) * step01(-0.5f, 0.1f, gn(p * 0.8f, 91)); }      // 长石板的断头
 static float zone(v3 p) { return 0.10f + 0.90f * step01(0.02f, 0.26f, gn(V(p.x * 0.75f, p.y * 0.10f, p.z * 0.4f + 5.0f), 87)); }
 
-// 泥上不贴崖的起伏；侧面、顶面少贴点，棱才是直着断的。人停下来正对着的那一处（右边一米、齐眼高）真崖上有一片鼓起来的石皮，上下两道亮边夹一道黑，像一只眼睛，这儿压平
-static inline float eye_(v3 p) { return step01(0.62f, 0.22f, std::hypot((p.x - 1.08f) * 0.8f + (p.y - 1.72f) * 0.6f, 1.9f * ((p.y - 1.72f) * 0.8f - (p.x - 1.08f) * 0.6f))) * step01(-0.4f, 0.2f, p.z); }
-#define LULL(p) (V(0.25f, 0.25f, 1.0f - 0.92f * eye_(p)) * step01(0.05f, 0.35f, mud(p)))
+// 泥上不贴崖的起伏；侧面、顶面少贴点，棱才是直着断的
+#define LULL(p) (V(0.25f, 0.25f, 1.0f) * step01(0.05f, 0.35f, mud(p)))
+// 人停下来正对着的那一处（右边一米、齐眼高），头一块的两层在这儿错开十厘米。错口底下的朝向是歪的，真崖的起伏推不到位，鼓出一片两头尖的，中间夹一道黑，像一只眼睛。这一片一律当成朝前的推
+static inline float eye_(v3 p) { return step01(0.85f, 0.55f, std::fabs(p.x * 0.8f + p.y * 0.6f - 1.95f)) * step01(0.40f, 0.22f, std::fabs(p.y * 0.8f - p.x * 0.6f - 0.79f)) * step01(0.0f, 0.3f, p.z); }
+#define STEER(p, n) n = norm(mix(n, V(0, 0, 1), eye_(p)))
 #include "crag.hpp"
 static const crag& MAIN() { static const crag c("coastal_cliff_01", 3.6f, V(12.0f, 5.0f, 0), V(5.0f, 7.4f, 0), V(15.5f, 3.4f, 0), 7.5f, 0.0f, 1.20f, 0.60f, 0.17f); return c; }
 extern "C" void prepare() {

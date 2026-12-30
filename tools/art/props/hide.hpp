@@ -42,13 +42,13 @@ static float hide_skin(v3 p) {
 	return d - FINE().high(q, n, 0) * mix(0.10f, 1.0f, see);
 }
 
-// 塔外的光永远从右后上方来。朝着光、可近处就给别的石头挡住的小台子，影子图常漏一条碎亮边：先涂黑、涂毛，漏了也不亮。
+// 朝着光、可近处就给别的石头挡住的小台子，影子图常漏一条碎亮边：先涂黑、涂毛，朝向也背开光（SHY，见 core.hpp），漏了也不亮。
 // 往光那头放一束四根线，一米二以内全挡住才算；正好在影子边上的不动
 #ifndef SUNK
 #define SUNK 0.28f
 #endif
 static float sunk(v3 p, v3 n) {
-	static const v3 L = norm(V(0.45f, 0.55f, -0.70f)), A = norm(cross(L, V(0, 1, 0))), B = cross(L, A);
+	static const v3 L = SUN, A = norm(cross(L, V(0, 1, 0))), B = cross(L, A);
 	if (dot(n, L) < 0.02f) return 0;
 	const v3 o = p + n * 0.030f; float least = 1;
 	for (int i = 0; i < 4 && least > 0; i++) {
@@ -106,7 +106,7 @@ static Paint hide_paint(v3 p, v3 n, float flow, float ao, float cave, float edge
 	a = a * mix(1.0f, 0.12f, DEEP(p));                           // 说好黑到底的地方
 #endif
 	const float blind = std::fmax(sunk(p, N), sunk(p, n));         // n 是法线贴图里的那个朝向：裂缝的唇上大面背着光、细处翻过来朝着光，光漏下来就是一道亮丝
-	a = a * mix(1.0f, SUNK, blind);
+	a = V(std::fmin(a.x, 0.80f), std::fmin(a.y, 0.80f), std::fmin(a.z, 0.80f)) * mix(1.0f, SUNK, blind); SHY = blind;
 	c.alb = V(clampf(a.x, 0.015f, 0.80f), clampf(a.y, 0.015f, 0.80f), clampf(a.z, 0.015f, 0.80f)) * TONE;
 	c.rough = clampf(mix(mix(mix(0.82f, 0.62f, dark), 0.42f, foot), 0.96f, m) + 0.7f * mix(0.35f, 1.0f, see) * MAIN().rough(q, A, 0), 0.25f, 1.0f);
 	c.damp = sat(0.22f + 0.60f * sat(flow) + 0.42f * dark + 0.45f * foot + 0.30f * cave - 0.40f * edge + 0.14f * gn(p * 2.2f, 229)) * mix(1.0f, 0.5f, m);

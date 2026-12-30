@@ -127,7 +127,9 @@ static float lip(v3 p) { return 99.0f; }
 static float inside_(v3 p) { return step01(0.55f, 1.7f, -p.z) * step01(0.16f, 0.05f, mouth(p)) * step01(0.05f, 0.25f, mud(p)); }
 static float wetfoot(v3 p) { return step01(0.9f, 0.1f, p.y) * (1.0f - 0.7f * inside_(p)); }
 // 口子里：越往里、越靠顶越黑，底下半截淡一点（以后有水汽和漏进来的光），不然是平平一面墙，看不出是个洞
-#define SHADE(p) mix(1.0f, mix(0.13f, 1.7f, step01(1.45f, 0.0f, p.y)), inside_(p))
+// 漏光那道缝自己的墙：光是贴着墙擦过去的，扫描的高低把它擦成一片碎亮点。墙涂黑，只留落在地上那条光
+static float slot_(v3 p) { static const v3 L = norm(V(0.45f, 0.55f, -0.70f)); const v3 q = p - V(-3.20f, -0.02f, -0.40f); const float t = dot(q, L); return step01(0.62f, 0.45f, len(q - L * t)) * step01(3.6f, 4.0f, t); }
+#define SHADE(p) mix(mix(1.0f, mix(0.13f, 1.7f, step01(1.45f, 0.0f, p.y)), inside_(p)), 0.06f, slot_(p))
 #include "hide.hpp"
 #include "kernels.hpp"
 #include "peek.hpp"

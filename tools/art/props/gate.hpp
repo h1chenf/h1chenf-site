@@ -16,7 +16,8 @@ static float bed(v3 p) { const v3 w = W(p); return lvl(w) + 0.06f * w.z + 0.07f 
 
 // 洞口一圈（关卡策划从白墙房子那条的黑影子里量的），右沿一条
 static const float HOLE[][2] = {{-8.6f, -1.5f}, {2.6f, -1.5f}, {2.6f, 0.0f}, {2.5f, 1.4f}, {2.0f, 3.5f}, {1.0f, 5.3f}, {-0.8f, 6.7f}, {-3.1f, 7.8f}, {-5.4f, 8.2f}, {-7.3f, 7.5f}, {-8.4f, 5.7f}, {-8.9f, 3.0f}, {-8.6f, 0.0f}};
-static const float EDGE_[][2] = {{10.2f, -1.0f}, {10.2f, 0.0f}, {9.4f, 1.0f}, {8.9f, 2.4f}, {9.1f, 4.4f}, {8.0f, 6.2f}, {8.2f, 8.4f}, {7.4f, 10.4f}, {7.5f, 13.5f}, {7.3f, 16.0f}};
+// 右沿比关卡策划给的线往里收了二十到七十厘米：断口、真崖的起伏、崩口还要往外长这么多，长完正好在线上
+static const float EDGE_[][2] = {{9.45f, -1.0f}, {9.45f, 0.0f}, {8.95f, 1.0f}, {8.60f, 2.4f}, {8.92f, 4.4f}, {7.68f, 6.2f}, {7.95f, 8.4f}, {6.98f, 10.4f}, {7.10f, 13.5f}, {6.90f, 16.0f}};
 static float edge_x(float y) { for (int i = 1; i < 10; i++) if (y < EDGE_[i][1]) return mix(EDGE_[i - 1][0], EDGE_[i][0], sat((y - EDGE_[i - 1][1]) / (EDGE_[i][1] - EDGE_[i - 1][1]))); return EDGE_[9][0]; }
 
 // 一层一层：顶、底（lvl）、前脸比 z -1.5 探出来多少、洞口在这一层上往外退多少（正的是洞大一点）
@@ -46,17 +47,23 @@ static const sheet C_[] = {                                  // 三米厚的大�
 static inline float behind(v3 w) { return -0.439f * (w.x + 9.6f) - 0.898f * (w.z + 2.4f); }
 // 洞：离洞壁多远，洞里是负的。洞口一圈照关卡策划的点；往里不是一圈一圈缩小（那样像隧道），是一层一层来的：
 // 顶上塌剩的石层到一米半深就矮下来一级；左边一道立着的裂面，退一步；右边一块一块往里错着收，每层石头错在不一样深的地方。石墙后头全是实的
-static inline float inward(v3 w, int seed) { const float s = lvl(w); return -1.55f - w.z + 1.5f * (notches(s + 40.0f, 1.25f, seed) - 0.5f) + 0.25f * gn(w * V(0.9f, 0.9f, 0.3f), seed + 1); }
+static inline float inward(v3 w, int seed) { const float s = lvl(w); return -1.55f - w.z + 1.7f * (notches(s + 40.0f, 1.75f, seed) - 0.5f) + 0.25f * gn(w * V(0.9f, 0.9f, 0.3f), seed + 1); }
+// 洞口两边不是照着那圈点剪出来的弯线：石头一层一层断，每个断头都垂直着石层。所以先把高低归成一级一级的，再去问那圈点
+static inline v3 blocky(v3 w) {
+	const float t = along(w), s = lvl(w) + 0.55f * gn(V(t * 0.12f, w.z * 0.20f, 3.0f), 93) + 40.0f, h = 1.75f, k = s / h, i = std::floor(k), q = h * (i + 0.5f + step01(0.86f, 0.97f, k - i)) - 40.0f;
+	return V(CD * t + SD * q, CD * q - SD * t, w.z);
+}
 static float hollow(v3 w, float open, int id) {
-	const float s = lvl(w), t = along(w), jag = 0.26f * (notches(s + 40.0f, 0.62f, 300 + id) - 0.5f) + 0.10f * (notches(w.z + 40.0f + 0.3f * s, 0.85f, 320 + id) - 0.5f), q = inward(w, 91);
-	const float right = 0.42f * step01(0.95f, 1.05f, q) + 0.26f * step01(2.9f, 3.0f, q) + 0.50f * step01(5.0f, 5.15f, q) + 0.4f * step01(7.0f, 7.15f, q), left = 0.40f * step01(0.75f, 0.85f, q);
-	const float ring = poly_d(w.x + mix(-left, right, step01(-7.0f, -2.5f, w.x)), w.y, HOLE, 13) - open + jag;
+	const float s = lvl(w), t = along(w), jag = 0.34f * (notches(s + 40.0f, 1.45f, 300 + id) - 0.5f) + 0.12f * (notches(s + 40.0f, 0.41f, 310 + id) - 0.5f) + 0.10f * (notches(w.z + 40.0f + 0.3f * s, 0.85f, 320 + id) - 0.5f), q = inward(w, 91);
+	const float right = 0.50f * step01(1.15f, 1.25f, q) + 0.85f * step01(4.6f, 4.75f, q), left = 0.40f * step01(0.75f, 0.85f, q);
+	const v3 b = w + (blocky(w) - w) * mix(0.45f, 0.80f, step01(-7.0f, -2.5f, w.x));       // 左边那面几乎是立着的，全照层理断会断成一排锯齿，像一张侧脸
+	 const float ring = poly_d(b.x + mix(-left, right, step01(-7.0f, -2.5f, w.x)), std::fmax(b.y, std::fmin(w.y, 0.6f)), HOLE, 13) - open + jag;
 	const float deep = -1.5f - w.z - 1.1f * (notches(t + 40.0f, 2.3f, 350) - 0.3f), roof = s - mix(9.0f, 5.05f, step01(0.55f, 0.62f, deep)) - 0.10f * (notches(t + 40.0f + 0.4f * w.z, 1.1f, 360) - 0.5f);
-	return smax(smax(ring, roof, 0.03f), behind(w) - 2.9f - 0.7f * (notches(t + 40.0f, 1.9f, 340) - 0.5f), 0.05f);
+	return smax(smax(ring * 0.8f, roof, 0.03f), behind(w) - 2.9f - 0.7f * (notches(t + 40.0f, 1.9f, 340) - 0.5f), 0.05f);
 }
 // 掉下去的块：从门额、右边的石层上崩走的，让长长的斜线断开（lvl、along、z、三个半长、歪多少）
 struct chip_ { float s, t, z, hs, ht, hz, lean; };
-static const chip_ GONE[] = { {5.86f, -3.2f, -0.95f, 0.36f, 1.05f, 0.55f, 0.3f}, {8.62f, 1.8f, -0.85f, 0.46f, 1.6f, 0.45f, -0.2f}, {10.2f, -5.4f, -0.95f, 0.50f, 1.5f, 0.45f, 0.4f}, {4.75f, 5.4f, -1.0f, 0.42f, 1.3f, 0.45f, 0.3f}, {2.0f, 8.4f, -1.1f, 0.42f, 0.9f, 0.5f, -0.4f},
+static const chip_ GONE[] = { {8.62f, 1.8f, -0.85f, 0.46f, 1.6f, 0.45f, -0.2f}, {10.2f, -5.4f, -0.95f, 0.50f, 1.5f, 0.45f, 0.4f}, {4.75f, 5.4f, -1.0f, 0.42f, 1.3f, 0.45f, 0.3f}, {2.0f, 8.4f, -1.1f, 0.42f, 0.9f, 0.5f, -0.4f},
 	{1.30f, -11.6f, -0.95f, 0.55f, 1.1f, 0.5f, 0.3f}, {13.5f, -2.4f, -0.9f, 0.7f, 1.8f, 0.5f, -0.3f}, {-2.2f, -13.0f, -1.0f, 0.5f, 0.9f, 0.5f, 0.2f} };
 static float missing(v3 w) {
 	const float s = lvl(w), t = along(w); float d = 9;

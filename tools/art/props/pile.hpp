@@ -18,10 +18,18 @@ struct tumbled { v3 at; float yaw, pitch, roll; int from, n; float far, big; int
 static inline v3 lie(v3 p, const tumbled& b) { return into(p, b.yaw, b.pitch, b.roll); }
 
 // 这一点归哪块管：真崖的起伏跟着那块一起歪。0 = 不歪的（站着的崖、泥、小石头）
-struct whom { v3 o; float h = 0.08f; int nx = 0, ny = 0, nz = 0; std::vector<uint8_t> a;
-	int at(v3 p) const { const v3 q = (p - o) * (1.0f / h); return a[((size_t)clampi((int)(q.z + 0.5f), 0, nz - 1) * ny + clampi((int)(q.y + 0.5f), 0, ny - 1)) * nx + clampi((int)(q.x + 0.5f), 0, nx - 1)]; } };
-template <class F> static whom owned(const box& b, float cell, F f) {
-	whom g; g.h = cell; g.o = b.lo - V(0.4f, 0.4f, 0.4f); const v3 s = b.hi + V(0.4f, 0.4f, 0.4f) - g.o; g.nx = (int)(s.x / g.h) + 2; g.ny = (int)(s.y / g.h) + 2; g.nz = (int)(s.z / g.h) + 2; g.a.assign((size_t)g.nx * g.ny * g.nz, 0);
+// 八厘米一格记着，四周八格都归同一块就直接用；挨着两块交界的当场再算一遍：照格子用，交界是一级一级的小方台阶，像砌的砖
+struct whom { v3 o; float h = 0.08f; int nx = 0, ny = 0, nz = 0; std::vector<uint8_t> a; int (*f)(v3) = nullptr;
+	int at(v3 p) const {
+		static thread_local v3 was = V(1e9f, 0, 0); static thread_local const whom* by = nullptr; static thread_local int got = 0;       // 一个点接连问好几回，算一次就够
+		if (by == this && p.x == was.x && p.y == was.y && p.z == was.z) return got;
+		const v3 q = (p - o) * (1.0f / h); const int i = clampi((int)q.x, 0, nx - 2), j = clampi((int)q.y, 0, ny - 2), k = clampi((int)q.z, 0, nz - 2);
+		const uint8_t* b = &a[((size_t)k * ny + j) * nx + i]; const size_t X = 1, Y = nx, Z = (size_t)nx * ny; int w = b[0];
+		if (b[X] != w || b[Y] != w || b[X + Y] != w || b[Z] != w || b[Z + X] != w || b[Z + Y] != w || b[Z + X + Y] != w) w = f(p);
+		was = p; by = this; return got = w;
+	} };
+static whom owned(const box& b, float cell, int (*f)(v3)) {
+	whom g; g.f = f; g.h = cell; g.o = b.lo - V(0.4f, 0.4f, 0.4f); const v3 s = b.hi + V(0.4f, 0.4f, 0.4f) - g.o; g.nx = (int)(s.x / g.h) + 2; g.ny = (int)(s.y / g.h) + 2; g.nz = (int)(s.z / g.h) + 2; g.a.assign((size_t)g.nx * g.ny * g.nz, 0);
 	#pragma omp parallel for schedule(dynamic, 1)
 	for (int k = 0; k < g.nz; k++) for (int j = 0; j < g.ny; j++) for (int i = 0; i < g.nx; i++) g.a[((size_t)k * g.ny + j) * g.nx + i] = (uint8_t)f(g.o + V((float)i, (float)j, (float)k) * g.h);
 	return g;

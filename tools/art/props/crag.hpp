@@ -134,8 +134,11 @@ static void aimed(float wide) {
 		}
 	}
 }
+#ifndef STEER
+#define STEER(p, n)                                           // 哪儿的朝向要自己改：十来厘米的错层底下，朝向量出来是歪的，起伏推得深浅不一样，鼓出一片两头尖的，像眼睛
+#endif
 static inline v3 shove(v3 p, float l) {
-	v3 n = WAY.up(p, WAY.h); const v3 q = turned(p, n), h = MAIN().push(q, n, l);
+	v3 n = WAY.up(p, WAY.h); STEER(p, n); const v3 q = turned(p, n), h = MAIN().push(q, n, l);
 	if (q.x == p.x && q.y == p.y && q.z == p.z) return h * LULL(p);
 	v3 x = V(1, 0, 0), y = V(0, 1, 0), z = V(0, 0, 1); turned(p, x); turned(p, y); turned(p, z);         // 掉下来的石块歪着，推的方向跟着它歪
 	return V(dot(h, x), dot(h, y), dot(h, z));

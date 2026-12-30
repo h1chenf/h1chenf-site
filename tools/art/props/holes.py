@@ -17,8 +17,8 @@ def read(path):
 PX = 0.012
 bad = 0
 for s in sys.argv[1:]:
-	for name, v, t in read(f'{KIT}/models/{s}.glb'):
-		if name.endswith('_shell'): continue
+	name, all_ = s, list(read(f'{KIT}/models/{s}.glb')); at = np.cumsum([0] + [len(m[1]) for m in all_])             # 后头的粗壳也算：洞里补过的黑里子朝着前头
+	for v, t in [(np.concatenate([m[1] for m in all_]), np.concatenate([m[2].astype(np.int64) + k for m, k in zip(all_, at)]))]:
 		back = 'cliff_b' in s or 'cliff_c' in s
 		seen, loose = [], []
 		for x in (-6.0, 0.0, 6.0):

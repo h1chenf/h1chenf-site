@@ -124,6 +124,8 @@ static inline float seg(v3 p, v3 a, v3 b, float ra, float rb, float* t_out = nul
 
 struct box { v3 lo, hi; };
 struct Paint { v3 alb; float rough, damp; };                 // 本色（线性的）、多糙、多湿
+static const v3 SUN = norm(V(0.45f, 0.55f, -0.70f));          // 塔外的光永远从右后上方来
+static thread_local float SHY = 0;                            // paint() 里填：这一点紧跟前就有石头把光挡掉了几成。烘的时候把它的朝向背开光，影子图漏了也照不亮
 
 // 雨水流过多少，记在格子里（kernels.hpp 的 rain 来填）
 struct flowgrid {

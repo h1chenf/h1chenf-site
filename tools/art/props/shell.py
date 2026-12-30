@@ -69,8 +69,39 @@ def tuck(front, w, f, rounds=8, k=4):
 
 full = len(f)
 f = tuck(pieces[0][1], w, f)
-w['uv'] = np.tile(pieces[0][1]['uv'][:1], (len(w['v']), 1)).astype(np.float32)
+
+
+def darkest(front):
+    """贴图上最黑的那一处：粗壳整片用它"""
+    from PIL import Image
+    im = np.asarray(Image.open(os.path.join(o.out, 'tex', o.set + '_alb.jpg')).convert('L').resize((256, 256), Image.BOX), np.float32)
+    at = (np.clip(front['uv'], 0, 0.9999) * 256).astype(int)
+    return front['uv'][[np.argmin(im[at[:, 1], at[:, 0]])]]
+
+
+def lined(front, w, f):
+    """前头缺一小块的地方，正对着的那几片粗壳翻个面再补一层：从洞里望进去是黑的里子，不是一粒亮三角。故意透天的口子后头没有壳，照样透"""
+    if not len(f):
+        return f
+    dirs = []
+    for yaw in np.radians(np.arange(-24, 25, 4)):
+        for pitch in np.radians([-5, -1, 3, 7, 11, 16]):
+            dirs += [np.sin(yaw) * np.cos(pitch), np.sin(pitch), np.cos(yaw) * np.cos(pitch), np.cos(yaw), 0.0, -np.sin(yaw)]
+    v = np.ascontiguousarray(np.concatenate([front['v'], w['v']]), np.float32)
+    g = np.ascontiguousarray(np.concatenate([front['f'], f + len(front['v'])]), np.int32)
+    hits, L = np.zeros(len(g), np.int32), tool('thin')
+    L.lining.argtypes = [C.c_int, F, C.c_int, I, C.c_int, C.c_int, F, C.c_float, I]
+    L.lining(len(v), v, len(g), g, len(front['f']), len(dirs) // 6, np.float32(dirs), 0.014, hits)
+    return f[hits[len(front['f']):] > 1]
+
+
+w['uv'] = np.tile(darkest(pieces[0][1]), (len(w['v']), 1)).astype(np.float32)
 w['t'] = np.tile(np.float32([1, 0, 0, 1]), (len(w['v']), 1))
+back = lined(pieces[0][1], w, f)
+if len(back):
+    u, k = np.unique(back, return_inverse=True)
+    f = np.concatenate([f, k.reshape(-1, 3)[:, ::-1] + len(w['v'])]).astype(np.int32)
+    w = dict(v=np.concatenate([w['v'], w['v'][u]]), n=np.concatenate([w['n'], -w['n'][u]]), uv=np.concatenate([w['uv'], w['uv'][u]]), t=np.concatenate([w['t'], w['t'][u]]))
 pieces.append((o.set + '_shell', dict(w, f=f)))
 write_glb(path, doc['materials'][0]['name'], pieces)
-print('%s 后头封了 %d 个三角%s' % (o.set, len(f), '，露在前头推不进去的 %d 片扔了' % (full - len(f)) if full > len(f) else ''))
+print('%s 后头封了 %d 个三角%s%s' % (o.set, len(f), '，露在前头推不进去的 %d 片扔了' % (full - len(f) + len(back)) if full > len(f) - len(back) else '', '，洞里补了 %d 片黑里子' % len(back) if len(back) else ''))
