@@ -15,6 +15,7 @@ var splash: float = 1.0
 var fat: float = 0.0042
 var pull: Vector3 = Vector3(0, -G, 0)       ## 露天的写 (-1.6, -9.8, 0)，让风带着走
 var pool: ShaderMaterial = null             ## 底下那盆水（shade/pool.gdshader），没有就不起圈
+var at_pool: Vector2 = Vector2.ZERO         ## 砸在那盆水的哪儿（那片水面自己的坐标）
 var _s: ShaderMaterial = ShaderMaterial.new()
 var _since: float = -1.0
 var _gap: float = 1.0
@@ -26,6 +27,7 @@ var _held: bool = false
 
 func _ready() -> void:
 	mesh = _ball()
+	layers = 3
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	custom_aabb = AABB(Vector3(-0.4, -down - 0.1, -0.4), Vector3(0.8, down + 0.5, 0.8))
 	add_to_group("件")
@@ -45,13 +47,17 @@ func let_go() -> void:
 	_s.set_shader_parameter("seed", randf() * 100.0)
 
 
+func falling() -> bool:
+	return _since >= 0.0
+
+
 ## 停在松手以后第几秒（拍照用；负的 = 还挂着，-99 = 照常动）
 func hold(sec: float) -> void:
 	_held = sec > -90.0
 	if _held:
 		var land: float = sqrt(2.0 * down / G)
 		_since = sec
-		_hit = Vector4(position.x, position.z, sec - land, 1.0 if sec > land else 0.0)
+		_hit = Vector4(at_pool.x, at_pool.y, sec - land, 1.0 if sec > land else 0.0)
 		_show()
 
 
@@ -70,7 +76,7 @@ func _process(delta: float) -> void:
 	if _since >= land and not _down:
 		_down = true
 		_was = _hit
-		_hit = Vector4(position.x, position.z, _since - land, 1.0)
+		_hit = Vector4(at_pool.x, at_pool.y, _since - land, 1.0)
 		hit.emit(global_position + Vector3(0, -down, 0))
 	if _down and _since > land + 0.45:           # 溅起来的都落回去了，攒下一颗
 		if every > 0.0:

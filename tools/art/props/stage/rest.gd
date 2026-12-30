@@ -15,6 +15,7 @@ signal fell
 
 const S_CLOTH: Shader = preload("shade/dry_cloth.gdshader")
 const S_DROP: Shader = preload("shade/dry_drop.gdshader")
+const Drop: GDScript = preload("drop.gd")
 const SIZE: Vector2 = Vector2(2.175, 1.80)     ## 毯子铺平了多大
 const THREAD: float = 0.0023                   ## 一根毛线多粗
 const THROUGH: float = 0.042                   ## 太阳那边透过来几成
@@ -22,6 +23,7 @@ const SKY: float = 0.110                       ## 身后的天透过来几成
 const CALM: Vector2 = Vector2(136.0, 205.0)    ## 没风的那一段：在这两格当中来回走
 const UP: float = 24.0                         ## 第几格掀起来
 const DOWN: float = 92.0                       ## 第几格拍回去
+const HEM: Array[Vector3] = [Vector3(0.150, 0.190, 0.250), Vector3(-0.370, 0.355, 0.090), Vector3(0.402, 0.190, 0.187)]      ## 下摆最低的几处，没风的时候从这儿滴
 
 @export var every: float = 16.0                ## 隔几秒来一口大风，0 = 不自己来
 
@@ -32,6 +34,7 @@ var _way: float = 1.0
 var _wait: float = 6.0
 var _due: bool = false
 var _held: bool = false
+var _taps: Array[MeshInstance3D] = []
 
 
 ## load_ = 打开 .glb 的函数（套名 -> 场景），pic = 打开贴图的函数（贴图名, 是不是凹凸 -> 贴图），move = 打开 .res 的函数（名字 -> 贴图）
@@ -72,6 +75,16 @@ func build(load_: Callable, pic: Callable, move: Callable) -> void:
 		skins.append(s)
 		add_child(c)
 	scene.free()
+	for i: int in HEM.size():
+		var d: MeshInstance3D = Drop.new()
+		d.down = HEM[i].y - 0.01
+		d.every = [2.3, 4.1, 5.6][i]
+		d.loose = 0.35
+		d.splash = 0.35
+		d.fat = 0.0038
+		d.position = HEM[i]
+		_taps.append(d)
+		add_child(d)
 	glow(1.0)
 	_show(_at)
 
@@ -98,6 +111,8 @@ func hold(frame: float) -> void:
 func _show(f: float) -> void:
 	for s: ShaderMaterial in skins:
 		s.set_shader_parameter("still", f)
+	for d: MeshInstance3D in _taps:                 # 毯子掀着的时候，这几处底下没有布
+		d.visible = f >= CALM.x and f <= CALM.y
 
 
 func _process(delta: float) -> void:

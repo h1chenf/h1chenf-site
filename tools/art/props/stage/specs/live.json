@@ -1,0 +1,18 @@
+{
+ "land": {"tex": "@STOCK@/tex"},
+ "items": [
+  {"live": "rest", "at": [0.0, 0, -1.0], "models": "@MODELS@", "tex": "@TEX@", "lib_tex": "@LIB@/贴图"},
+  {"live": "leak", "at": [8.0, 0, -0.9], "models": "@MODELS@", "tex": "@TEX@"},
+  {"live": "wheel", "at": [16.0, 0, -1.2], "models": "@MODELS@", "tex": "@TEX@"},
+  {"live": "hung", "at": [23.0, 3.35, -1.2], "models": "@MODELS@", "tex": "@TEX@", "wet": 0.6}
+ ],
+ "shots": [
+  {"name": "leak_now", "view": 1.9, "at": [7.75, 0, -0.9], "size": [2200, 1240], "foot": 0.24, "beat": {"leak": 0.86}},
+  {"name": "leak_hit", "view": 0.62, "at": [7.95, 0, -0.9], "size": [1700, 900], "foot": 0.20, "beat": {"leak": 1.09}},
+  {"name": "leak_top", "view": 0.9, "at": [7.9, 0, -0.9], "size": [1700, 900], "foot": 0.40, "tilt": 0.42, "beat": {"leak": 1.25}},
+  {"name": "wheel_a", "view": 2.3, "at": [16.0, 0, -1.2], "size": [1400, 1200], "foot": 0.12, "beat": {"wheel": 0.9}},
+  {"name": "wheel_b", "view": 2.3, "at": [16.0, 0, -1.2], "size": [1400, 1200], "foot": 0.12, "beat": {"wheel": 2.9}},
+  {"name": "wheel_c", "view": 2.3, "at": [16.0, 0, -1.2], "size": [1400, 1200], "foot": 0.12, "beat": {"wheel": 4.7}},
+  {"name": "hung_a", "view": 3.6, "at": [23.0, 0, -1.2], "size": [900, 1100], "foot": 0.06, "beat": {"hung": 5.7}}
+ ]
+}

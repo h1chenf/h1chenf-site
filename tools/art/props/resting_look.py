@@ -118,7 +118,7 @@ def model():
     book = M.Book(frames); o = book.add(P, Nn, Tu); out = [dict(name=NAME, col=o, f=F, uv=np.stack([u / R.W, 1 - v / R.H], -1), n=len(u))]; out.append(drops(book, G, edge)); pack(book, out)
 
 
-def drops(book, G, edge):                                     # 下摆的水珠：只在来风那几秒里甩掉、拍掉的（1.6 到 9 秒）；没风的时候是来回走的，平时滴的那几滴归 stage/drip.gd
+def drops(book, G, edge):                                     # 下摆的水珠：只在来风那几秒里甩掉、拍掉的（1.6 到 9 秒）；没风的时候是来回走的，平时滴的那几滴归 stage/leak.gd
     r = np.random.default_rng(79); h, w = edge.shape; g = G[0]; at, off, uv, F = [], [], [], []; n = 0; ring = [(np.sin(b) * np.cos(a), np.cos(b), np.sin(b) * np.sin(a)) for b in (0.0, 0.75, 1.5, 2.3, np.pi) for a in np.linspace(0, 2 * np.pi, 7)[:-1]]; T = []
     for i in range(4):
         for k in range(6): a, b, c, d = i * 6 + k, i * 6 + (k + 1) % 6, i * 6 + 6 + (k + 1) % 6, i * 6 + 6 + k; T += ([] if i == 0 else [[a, b, c]]) + ([] if i == 3 else [[a, c, d]])

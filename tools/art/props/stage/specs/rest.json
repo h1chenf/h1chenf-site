@@ -1,8 +1,7 @@
 {
  "land": {"tex": "@STOCK@/tex"},
  "items": [
-  {"glb": "@MODELS@/zc_pack_rest.glb", "tex": "@TEX@", "at": [0.0, 0, -1.0], "damp": 1, "wet": 0.5},
-  {"rest": true, "at": [0.0, 0, -1.0], "models": "@MODELS@", "tex": "@TEX@", "lib_tex": "@LIB@/贴图"}
+  {"live": "rest", "at": [0.0, 0, -1.0], "models": "@MODELS@", "tex": "@TEX@", "lib_tex": "@LIB@/贴图"}
  ],
  "shots": [
   {"name": "rest_play", "view": 5.0, "at": [-0.4, 0, 0], "hero": [-2.6, 0.1], "beat": 0, "rain": true, "wait": 30, "size": [1920, 900], "foot": 0.24},

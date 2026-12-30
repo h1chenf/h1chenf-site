@@ -1,21 +1,27 @@
 #!/usr/bin/env python3
-"""把要用脚本装的家什（灯、晾着的布）整套放进新工程的 taper/rooms/film/：模型、贴图、脚本、着色器一次放好。普通的件用房间那条串的 tools/taper/film/take.py 就行，不用这个。
+"""把要用脚本装的家什（灯、晾着的布、歇着的背架、接漏的一溜、石轮、挂着的箱子）整套放进新工程的 taper/rooms/film/：模型、贴图、脚本、着色器一次放好。普通的件用房间那条串的 tools/taper/film/take.py 就行，不用这个。
 
 用法：
-    python3 tools/art/props/into_room.py dry lamp --to <仓库的那份拷贝>        dry = 晒坪的布连三根木桩，lamp = 吊着的、立着的两盏灯
+    python3 tools/art/props/into_room.py dry lamp --to <仓库的那份拷贝>        dry = 晒坪的布连三根木桩，lamp = 吊着的、立着的两盏灯，
+                                                                            rest = 蒙着毯子的背架，leak = 接漏的一溜，wheel = 石轮，hung = 挂在崖外的箱子
     …… --lib <文件夹>                                                      从哪儿拿，里头要有 模型/ 和 贴图/；不写就是云端的资产库
 放完让引擎导入一遍：godot --headless --path taper --import
-然后照 stage/dry.gd、stage/lamp.gd 开头写的那几行摆。
+然后照 stage/ 里那一份脚本开头写的那几行摆。
 """
 import argparse, os, shutil, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LIB = '/mnt/project-files/art-tools/烛城资产库_12-30'
 KITS = {
-    'dry': dict(models=['zc_dry', 'zc_dry_post_lean', 'zc_dry_post_fork', 'zc_dry_post_snap'], moves=['zc_dry_move.res', 'zc_dry_turn.res'], fine=['zc_dry_weave.png'], script='dry.gd',
+    'dry': dict(models=['zc_dry', 'zc_dry_post_lean', 'zc_dry_post_fork', 'zc_dry_post_snap'], moves=['zc_dry_move.res', 'zc_dry_turn.res'], fine=['zc_dry_weave.png'], script=['dry.gd'],
                 shade=['dry_cloth.gdshader', 'dry_bits.gdshader', 'dry_drop.gdshader', 'dry_move.gdshaderinc']),
-    'lamp': dict(models=['zc_lamp_cage', 'zc_lamp_cage_horn', 'zc_lamp_post', 'zc_lamp_bask', 'zc_lamp_bask_horn', 'zc_lamp_lash'], moves=[], fine=[], script='lamp.gd',
+    'lamp': dict(models=['zc_lamp_cage', 'zc_lamp_cage_horn', 'zc_lamp_post', 'zc_lamp_bask', 'zc_lamp_bask_horn', 'zc_lamp_lash'], moves=[], fine=[], script=['lamp.gd'],
                  shade=['lamp_flame.gdshader', 'lamp_frame.gdshader', 'lamp_horn.gdshader', 'lamp_iron.gdshader']),
+    'rest': dict(models=['zc_rest_cloth', 'zc_pack_rest'], moves=['zc_rest_move.res', 'zc_rest_turn.res'], fine=['zc_dry_weave.png'], script=['rest.gd', 'drop.gd'],
+                 shade=['dry_cloth.gdshader', 'dry_drop.gdshader', 'dry_move.gdshaderinc', 'drop.gdshader']),
+    'leak': dict(models=['zc_leak_pot', 'zc_leak_mortar', 'zc_leak_drawer', 'zc_leak_basin', 'zc_leak_base', 'zc_leak_bowl', 'zc_leak_cord'], moves=[], fine=[], script=['leak.gd', 'drop.gd'], shade=['drop.gdshader', 'pool.gdshader']),
+    'wheel': dict(models=['zc_wheel_grind', 'zc_wheel_grind_stone', 'zc_wheel_grind_tread', 'zc_wheel_grind_rod', 'zc_wheel_grind_horn'], moves=[], fine=[], script=['wheel.gd', 'drop.gd'], shade=['drop.gdshader']),
+    'hung': dict(models=['zc_trunk_hung'], moves=[], fine=[], script=['hung.gd', 'drop.gd'], shade=['drop.gdshader']),
 }
 
 
@@ -40,10 +46,12 @@ def main():
         for f in q['fine']:                                      # 四路都是数，压粗了细纹会一格一格的
             to = os.path.join(fetch.OUT, 'tex', f); shutil.copyfile(os.path.join(lib, '贴图', f), to); fetch.write_import(to, 'fine')
             had = open(to + '.import', encoding='utf-8').read(); open(to + '.import', 'w', encoding='utf-8', newline='\n').write(had.replace('compress/high_quality=false', 'compress/high_quality=true'))
-        shutil.copyfile(os.path.join(HERE, 'stage', q['script']), os.path.join(film, q['script'])); os.makedirs(os.path.join(film, 'shade'), exist_ok=True)
+        for f in q['script']:
+            shutil.copyfile(os.path.join(HERE, 'stage', f), os.path.join(film, f))
+        os.makedirs(os.path.join(film, 'shade'), exist_ok=True)
         for f in q['shade']:
             shutil.copyfile(os.path.join(HERE, 'stage', 'shade', f), os.path.join(film, 'shade', f))
-        print('%s 放好了，用法看 rooms/film/%s 开头' % (k, q['script']))
+        print('%s 放好了，用法看 rooms/film/%s 开头' % (k, q['script'][0]))
 
 
 if __name__ == '__main__':
