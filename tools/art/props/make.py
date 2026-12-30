@@ -88,6 +88,10 @@ if __name__ == '__main__':
     if S.get('calm'):
         from hem import hem
         hem(o.set, o.out, o.out)
+    if S.get('quiet'):                                                       # 朝天的亮面压到几格以下（quiet.py）
+        from quiet import quiet, keep
+        keep(o.set, o.out)
+        quiet(o.set, o.out, o.out, S['quiet'])
     for name, m in out:
         size_m = m['v'].max(0) - m['v'].min(0)
         print('    %s　%d 个三角　宽 %.2f 高 %.2f 厚 %.2f 米' % (name, len(m['f']), *size_m))

@@ -52,8 +52,8 @@ static std::vector<plate> lay_plates() {
 	scarp(1.36f, 7.05f, 0.42f, 0.90f, 0.40f, 0.90f, 0.05f, 0.4f);
 	scarp(1.24f, 8.70f, 0.80f, 1.00f, 0.52f, 0.60f, -0.08f, 0.5f);
 	// 上半截：出了房子，石梁铺开。左边整整一堵，横石就是从它顶上溜下来的
-	lee(-1.24f, 10.95f, 2.72f, 1.20f, 1.36f, 1.34f, -0.03f, 0.4f);                     // 左头别伸太长：跟横石的左头一样高，涂黑了像两只耳朵
-	lee(-1.95f, 10.10f, 1.70f, 1.35f, 0.62f, 0.90f, 0.12f, 0.5f);
+	lee(-1.24f, 10.95f, 1.50f, 2.05f, 1.05f, 1.34f, -0.03f, 0.4f);                     // 顶面顺着石层从石阶边上往左上抬，别叠高：高了、细了，涂黑就是个伸着脖子的兽
+	lee(-1.95f, 10.10f, 1.30f, 1.90f, 0.62f, 0.90f, 0.12f, 0.5f);
 	lee(-1.36f, 13.55f, 0.96f, 1.75f, 0.62f, 1.18f, 0.06f, 0.5f);
 	lee(-2.55f, 13.20f, 2.20f, 1.05f, 0.40f, 1.30f, 0.10f, 0.6f);
 	lee(-1.28f, 16.40f, 0.30f, 1.60f, 0.42f, 1.75f, -0.05f, 0.4f);
@@ -66,15 +66,19 @@ static std::vector<plate> lay_plates() {
 	// 从左边崖顶上溜下来的那一大块，半路上自己折断了：左半截还压在崖顶上；
 	// 右半截掉下去，斜着插在右边台阶外头。当中敞着，露着天，人走到顶上正好衬在那块亮里（别搭到右边去，两边立着、上头横一块，头一眼就是个门框）
 	// 左半截的断口从石阶左边上起，往左上斜着退回去：探到台阶头上去，涂黑了是个张着嘴的兽头
-	{ const frame f = tilted(0.21f, 0.12f, -0.49f); const v3 C = V(-0.42f, line(11.35f) + 3.05f, -11.35f); q.push_back({C - f.X * 1.95f, V(1.13f, 0.61f, 0.86f), f, 3240, 0.4f, 0.15f, 1.72f}); }
+	{ const frame f = tilted(0.21f, 0.12f, -0.49f); q.push_back({V(-2.23f, line(11.35f) + 2.42f, -11.35f), V(1.00f, 0.42f, 0.86f), f, 3240, 0.4f, 0.15f, 0.96f}); }
 	{ const frame f = tilted(-0.16f, 0.20f, -0.90f); q.push_back({V(2.46f, line(10.55f) + 1.10f, -10.55f), V(1.12f, 0.43f, 0.80f), f, 3241, 0.4f, 0.30f, -0.50f}); }
-	// 左边那一堵底下再垫两层，一层比一层往外坐：底下空着，上头就成了脖子上顶着个脑袋
-	lee(-2.28f, 10.75f, 0.78f, 1.30f, 0.74f, 1.12f, 0.04f, 0.4f);
-	lee(-2.75f, 10.95f, -0.30f, 1.10f, 0.72f, 1.25f, -0.06f, 0.5f);
+	// 左边那一堵底下再垫两层，一直垫到坡里：底下空着，上头就成了脖子上顶着个脑袋
+	lee(-2.28f, 10.75f, 0.30f, 1.80f, 0.74f, 1.12f, 0.04f, 0.4f);
+	lee(-2.75f, 10.95f, -0.75f, 1.60f, 0.72f, 1.25f, -0.06f, 0.5f);
 	return q;
 }
 static const std::vector<plate> PLATES = lay_plates();
 static float rocks(v3 p) {
+	// 石梁两头顺着竖节理断掉：断面跟层面垂直，参差着，不是一刀切
+	const float jag = 0.16f * gn(p * 0.8f, 3122) + 0.075f * facets(p, 0.42f, 3123) + 0.05f * strata(bed_at(p), p, 0.21f, 3124, 0.7f), u = -p.z;
+	const float l = mix(-2.62f, -4.42f, step01(8.9f, 9.6f, u)), r = mix(2.86f, 4.02f, step01(8.9f, 9.6f, u)), up = p.y - line(u);
+	const float ends = smax(l + (0.18f + 0.10f * step01(9.5f, 10.1f, u)) * up - p.x + jag, p.x - r - 0.30f * up + jag, 0.03f);
 	float d = 0.60f;
 	const v3 w = p + V(gn(p * 0.9f, 3101), gn(p * 0.9f, 3102), gn(p * 0.9f, 3103)) * 0.085f + V(gn(p * 2.7f, 3104), gn(p * 2.7f, 3105), gn(p * 2.7f, 3106)) * 0.022f;
 	for (const plate& b : PLATES) {
@@ -84,7 +88,7 @@ static float rocks(v3 p) {
 		const v3 a = V(deep ? std::fmax(std::fabs(e.x) - b.half.x, (b.rip > 0.0f ? e.x : -e.x) - b.half.x + gone) : std::fabs(e.x) - b.half.x + gone, std::fabs(e.y) - b.half.y * (1.0f - b.wedge * (e.y < 0 ? e.x / b.half.x : 0.25f * e.x / b.half.x)), std::fabs(e.z) - b.half.z);
 		const float rude = std::fmax(a.x, std::fmax(a.y, a.z));
 		if (rude > 0.42f) { d = std::fmin(d, rude - 0.20f); continue; }
-		if (rude < -0.45f) return rude + 0.25f;
+		if (rude < -0.45f) return smax(rude + 0.25f, ends, 0.03f);                    // 埋得深的地方也要问两头断没断，不然断口外头留着一个方芯子
 		// 一层一层：厚薄不一，每一层又断成长长短短几截，进进出出
 		// 厚的一层半米多，整整一块；厚的当中夹着几页薄的，薄的才看得见一道一道
 		const float yy = e.y + b.half.y, T = yy / 0.58f + 0.55f * gn(V(0.3f, yy * 1.7f, b.seed * 0.7f), 3107) + 0.10f * gn(V(e.x * 0.6f, 0.5f, e.z * 0.6f), 3106); const int J = (int)std::floor(T); const float gg = T - J, cut = 0.26f + 0.34f * rnd1(J, b.seed + 120);      // 每一厚层顶上那 cut 成是薄页
@@ -101,11 +105,7 @@ static float rocks(v3 p) {
 		v += 0.022f * facets(p, 0.30f, 3113) + 0.012f * std::fmax(chips(p, 0.12f, 3114), 0.0f);
 		d = std::fmin(d, v);
 	}
-	// 石梁两头顺着竖节理断掉：断面跟层面垂直，参差着，不是一刀切
-	const float jag = 0.16f * gn(p * 0.8f, 3122) + 0.075f * facets(p, 0.42f, 3123) + 0.05f * strata(bed_at(p), p, 0.21f, 3124, 0.7f), u = -p.z;
-	const float l = mix(-2.62f, -4.42f, step01(8.9f, 9.6f, u)), r = mix(2.86f, 4.02f, step01(8.9f, 9.6f, u)), up = p.y - line(u);
-	d = smax(d, smax(l + (0.18f + 0.10f * step01(9.5f, 10.1f, u)) * up - p.x + jag, p.x - r - 0.30f * up + jag, 0.03f), 0.03f);
-	return d;
+	return smax(d, ends, 0.03f);
 }
 // ---------------- 就着石底凿的台阶 ----------------
 struct piece_ { float a, b, y, z, tilt, yaw, lean, whole; };                        // 从 x 几到几；高低、前后差多少；往右下歪多少；前沿转多少；whole：这一级总的歪多少

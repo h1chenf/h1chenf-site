@@ -1,6 +1,6 @@
 // 拿旧城的料垒的石阶：十一级，一级一个来路。倒扣的石槽、滚圆的石柱、带卯眼的门楣、接檐水的石水槽、垫在角上的柱础，缝里塞着一摞一摞的碎瓦。四米升两米。
 // 谁做的：旧城没人住了以后，后山的人把能搬的石料搬出来修路，哪块合适搁哪儿，没有重新打过。怎么坏的：倒扣的石槽让上头的石头压破了，前脸破了个大窟窿，里头是空的；石水槽头重，往下耷拉。
-// 看点：黑乎乎的前脸上认得出东西来：一个圆柱头正对着人，当中一个方卯眼；往左是破了口的石槽；右上头伸出来半截石水槽。
+// 看点：黑乎乎的前脸上认得出东西来：一个圆柱头正对着人，崩了一角，面上斜着一道卯眼；往左是破了口的石槽；右上头伸出来半截石水槽。
 #define TAME
 #include "core.hpp"
 #include "block.hpp"
@@ -56,7 +56,7 @@ static const std::vector<block> LIST = make();
 static const block* const BLOCK = LIST.data();
 static const int NB = (int)LIST.size();
 static inline v3 in_block(v3 p, int i) { return to_block(p, BLOCK[i], LAID[i]); }
-// 石柱：横躺着，头正对镜头，顶上凿平了当一级；朝镜头的那头当中一个方卯眼。往里头收细一点
+// 石柱：横躺着，头正对镜头，顶上凿平了当一级；朝镜头的那头斜着一道卯眼，左下角崩了。往里头收细一点
 static const v3 CC = {2.705f, 1.4565f - 0.186f, 0.0f};
 static const float CR = 0.238f, CZ = 1.045f;
 static float shaft(v3 p) {
@@ -68,7 +68,9 @@ static float shaft(v3 p) {
 	v += 0.050f * std::fmax(chips(p, 0.13f, 2057) - 0.03f, 0.0f) * step01(-0.10f, 0.0f, p.z - CZ) * step01(-0.05f, 0.03f, r - R);
 	const float flat = e.y - 0.183f - 0.020f * e.x + 0.004f * gn(p * 7.0f, 2058) + 0.003f * facets(p, 0.05f, 2059) + 0.018f * bell(p.z - 0.10f, 0.40f);                                                                          // 顶上凿平，踩出一个洼
 	v = smax(v, flat, 0.012f);
-	return smax(v, -std::fmax(std::fmax(std::fabs(e.x + 0.010f) - 0.050f, std::fabs(e.y + 0.014f) - 0.050f), CZ - 0.110f - p.z), 0.007f);
+	v = smax(v, -0.62f * e.x - 0.78f * e.y - 0.172f - 0.80f * (CZ - p.z) + 0.030f * facets(p, 0.10f, 2060) + 0.008f * gn(p * 18.0f, 2061), 0.008f);              // 柱头左下角崩掉一块，断面斜着进去
+	const float sx = 0.82f * (e.x - 0.030f) + 0.57f * (e.y + 0.020f), sy = -0.57f * (e.x - 0.030f) + 0.82f * (e.y + 0.020f);                                  // 卯眼是一道斜着的长槽，不在正中：方的、正中的，圆柱头就成了一枚铜钱
+	return smax(v, -std::fmax(std::fmax(std::fabs(sx) - 0.066f - 0.006f * gn(p * 21.0f, 2062), std::fabs(sy) - 0.023f - 0.005f * gn(p * 26.0f, 2063)), CZ - 0.110f - p.z), 0.007f);
 }
 // 柱础：方座子上一个鼓肚子的圆墩，垫在左边角上
 static float plinth(v3 p) {
