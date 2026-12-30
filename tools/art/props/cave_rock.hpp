@@ -17,6 +17,9 @@
 #ifndef FLOOD_Y
 #define FLOOD_Y -99.0f
 #endif
+#ifndef MAIN_TONE                                                                // 大张扫描的深浅留几成：扫描里的长裂缝也在里头，水磨过的地方留多了像拿东西划过
+#define MAIN_TONE(p) mix(0.75f, 1.0f, grit(p))
+#endif
 #ifdef UNDER                                                                     // 地底终年是湿的，石头本来就暗；渗水的地方结一层白，别处发黑。没有光，不长苔
 static const float BASE = 0.33f;
 #else
@@ -88,7 +91,7 @@ static Paint rock_coat(v3 p, v3 n, float flow, float ao, float cave, float edge)
 	// 本色：一大片一大片深浅不同，再细下去；干着的浅，新崩开的更浅
 	v3 m0 = G.up(p, 0.045f), q = turned(p, m0);
 	#ifdef UNDER
-	float tone = std::pow(MAIN().tone(q, m0, 0), mix(0.75f, 1.0f, grit(p))) * std::pow(FINE().tone(q, m0, 0), 0.85f);
+	float tone = std::pow(MAIN().tone(q, m0, 0), MAIN_TONE(p)) * std::pow(FINE().tone(q, m0, 0), 0.85f);
 #else
 	float tone = std::pow(MAIN().tone(q, m0, 0), 0.85f * grit(p)) * std::pow(FINE().tone(q, m0, 0), 0.55f);
 #endif

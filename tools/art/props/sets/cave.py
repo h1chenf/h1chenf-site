@@ -39,6 +39,20 @@ def beach(c, n):
     return np.where((n[:, 1] < -0.3) | (c[:, 1] < -0.68), 0.16, k)
 
 
+def roof(c, n):
+    """洞顶：朝镜头的面和底面给足，往上就进了黑里，后背、顶上、两头只要一点"""
+    k = np.where((n[:, 2] > 0.25) | (n[:, 1] < -0.3), 1.0, 0.6)
+    k = np.where(c[:, 1] > 6.0, 0.45, k)
+    return np.where((n[:, 1] > 0.55) | (n[:, 2] < -0.45) | (c[:, 2] < -2.9), 0.16, k)
+
+
+def pots(c, n):
+    """水冲过的洞顶：前沿一直探到六米多，朝镜头的都给足，六米六往上才进黑里"""
+    k = np.where((n[:, 2] > 0.10) | (n[:, 1] < -0.3), 1.0, 0.6)
+    k = np.where(c[:, 1] > 6.6, 0.4, k)
+    return np.where((n[:, 1] > 0.55) | (n[:, 2] < -0.45) | (c[:, 2] < -2.9), 0.16, k)
+
+
 ROUND = front(9.0, -9.0, 1.0, 0.45, 0.85)          # 立着的小件：正面、侧面都给足，后背一半不到
 SEE = (1, 1.3, 0.45)          # 只从正面看：减面时先保左右和高低的轮廓
 SETS = {
@@ -52,6 +66,9 @@ SETS = {
     'zc_rim_dam': dict(size=2048, rays=16, pieces=[dict(src='rim_dam', faces=13000, dense=1.0, step=0.011, far=0.4, careful=True, see=(1, 1.4, 0.7), near=dam, rain=(40000, 0.012, 300, 0.998))]),
     'zc_rim_shelf': dict(size=2048, rays=16, pieces=[dict(src='rim_shelf', faces=11000, dense=1.0, step=0.0105, far=0.5, careful=True, see=(1, 1.4, 0.7), near=shelf, rain=(40000, 0.012, 300, 0.998))]),
     'zc_rim_mud': dict(size=2048, rays=16, pieces=[dict(src='rim_mud', faces=11000, dense=1.0, step=0.0105, far=0.4, careful=True, see=(1, 1.4, 0.7), near=beach, rain=(40000, 0.012, 300, 0.998))]),
+    'zc_roof_slope': dict(size=2048, rays=16, pieces=[dict(src='roof_slope', faces=15000, dense=1.0, step=0.017, far=0.9, careful=True, see=(1, 1.4, 0.6), near=roof, rain=(40000, 0.014, 300, 0.998))]),
+    'zc_roof_step': dict(size=2048, rays=16, pieces=[dict(src='roof_step', faces=15000, dense=1.0, step=0.0155, far=0.9, careful=True, least=0.001, see=(1, 1.4, 0.6), near=roof, rain=(40000, 0.014, 300, 0.998))]),
+    'zc_roof_pots': dict(size=2048, rays=16, pieces=[dict(src='roof_pots', faces=15000, dense=1.0, step=0.0155, far=0.9, careful=True, least=0.001, see=(1, 1.4, 0.6), near=pots, rain=(40000, 0.014, 300, 0.998))]),
     'zc_cavewall_fall': dict(size=2048, rays=16, pieces=[dict(src='cavewall_fall', faces=15000, dense=1.0, step=0.018, far=1.1, careful=True, see=SEE, near=front(3.3, -9.0, 0.6), crowd=(3.2, 4.0, 1.3, -0.9, 0.4), rain=(120000, 0.014, 500, 0.998))]),
     'zc_cavewall_flow': dict(size=2048, rays=16, pieces=[dict(src='cavewall_flow', faces=17000, dense=1.0, step=0.018, far=1.1, careful=True, see=SEE, near=front(3.6, -9.0, 0.7), crowd=(3.6, 4.4, 1.2, -0.9, 0.4), rain=(120000, 0.014, 500, 0.998))]),
     'zc_drip_spear': dict(size=1024, rays=16, pieces=[dict(src='drip_spear', faces=6500, dense=1.0, step=0.0090, far=0.5, careful='round', least=0.001, near=lambda c, n: np.where(n[:, 2] < -0.25, 0.45, np.where(n[:, 2] < 0.3, 0.85, 1.0)), rain=(40000, 0.012, 300, 0.998))]),

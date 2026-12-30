@@ -5,7 +5,8 @@ extends "res://main.gd"
 ## 清单里另外认得几样：
 ##   air：{"beams": [{"from": [光从哪儿来 x, y, z], "to": [照到哪 x, y, z], "power": 多亮, "wide": 光柱多宽（度）, "shaft": 潮气里显多少}, …], "haze": 潮气多浓, "fog_z": [潮气从 z 几, 到 z 几], "low": 四下里多暗,
 ##        "beam": [光柱落在哪 x, z] 只有一柱的简单写法；"spill" 开头的几样是光落地以后散开的那点亮}
-##   rocks：[[x, y, z, 宽, 高, 厚], …] 垫在后头、头顶上的黑石头，只挡光、只当影子，不是资产
+##        一盏灯里写 "dry": true 就不照水面；写 "ripple": 几成（0 到 1）就带着水纹：从水沿前头往上照洞顶，像水面反上来的光；"gloss" 湿石头上的亮点留几成，"blur" 影子边多软（1.4 是一盏灯，水面那么大一片光写 5）
+##   rocks：[[x, y, z, 宽, 高, 厚, 随机数, 两头参差几成], …] 垫在后头、头顶上的黑石头，只挡光、只当影子，不是资产。后两样可以不写
 ##   water：[[x0, x1, z0, z1, y], …] 平着的水面
 ##   件里写 "water": true 的，整件当水面画
 
@@ -52,10 +53,15 @@ func _lights() -> void:
 		beam.spot_attenuation = 0.6
 		beam.spot_angle = float(b.get("wide", 14.0))
 		beam.spot_angle_attenuation = float(b.get("soft", 0.55))
-		beam.light_size = 0.12
+		beam.light_size = float(b.get("size", 0.12))
+		beam.light_specular = float(b.get("gloss", 1.0))
 		beam.shadow_enabled = true
 		beam.shadow_bias = 0.04
-		beam.shadow_blur = 1.4
+		beam.shadow_blur = float(b.get("blur", 1.4))
+		if b.get("dry", false):
+			beam.light_cull_mask = 1
+		if b.has("ripple"):
+			beam.light_projector = _ripple(float(b["ripple"]))
 		add_child(beam)
 		var f: Array = b["from"]
 		var t: Array = b["to"]
@@ -66,11 +72,33 @@ func _lights() -> void:
 	spill.light_volumetric_fog_energy = float(q.get("spill_fog", 0.6))
 	spill.omni_range = float(q.get("spill_far", 15.0))
 	spill.omni_attenuation = 1.1
+	spill.light_specular = float(q.get("spill_gloss", 1.0))
 	spill.light_cull_mask = 1                                     # 不照水面：平水面会把这盏灯映成一粒圆亮点，像颗铬球
 	spill.position = Vector3(at[0], float(q.get("spill_y", 1.6)), at[1])
 	spill.shadow_enabled = true
 	spill.shadow_blur = 2.0
 	add_child(spill)
+
+
+## 水纹：一格一格的亮网，边上亮、当中暗，揉弯了。how 是亮暗差几成
+func _ripple(how: float) -> ImageTexture:
+	var n: FastNoiseLite = FastNoiseLite.new()
+	n.noise_type = FastNoiseLite.TYPE_CELLULAR
+	n.cellular_return_type = FastNoiseLite.RETURN_DISTANCE2_SUB
+	n.frequency = 0.030
+	n.domain_warp_enabled = true
+	n.domain_warp_amplitude = 26.0
+	n.domain_warp_frequency = 0.014
+	var slow: FastNoiseLite = FastNoiseLite.new()
+	slow.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	slow.frequency = 0.009
+	var img: Image = Image.create_empty(384, 384, false, Image.FORMAT_L8)
+	for y: int in 384:
+		for x: int in 384:
+			var d: float = clampf((n.get_noise_2d(x, y * 1.9) + 1.0) * 1.1, 0.0, 1.0)              # 0 在网的线上
+			var line: float = pow(1.0 - d, 5.0) * smoothstep(-0.35, 0.45, slow.get_noise_2d(x, y))
+			img.set_pixel(x, y, Color.from_hsv(0, 0, clampf(lerpf(1.0, 0.42 + 0.95 * line, how), 0.0, 1.0)))
+	return ImageTexture.create_from_image(img)
 
 
 func _mist() -> void:
@@ -111,6 +139,7 @@ func _land(q: Dictionary) -> void:
 	super._land(mine)
 	if water != null:
 		water.mat.set_shader_parameter("ripple", float(cave.get("air", {}).get("drip", 0.0)))          # 洞里不下雨：水面上没有雨圈
+		water.env.volumetric_fog_enabled = true                   # 地底亮的全是潮气里那柱光，倒影那一遍也得算上，不然水是死黑的
 	for r: Array in cave.get("rocks", []):
 		_lump(r)
 	for r: Array in cave.get("water", []):
@@ -178,6 +207,7 @@ func _lump(r: Array) -> void:
 	soft.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	soft.frequency = 0.05
 	soft.seed = int(r[6]) if r.size() > 6 else int(absf(r[0] * 31.0 + r[1] * 7.0))
+	var rag: float = float(r[7]) if r.size() > 7 else 1.0              # 两头参差几成：两块对着夹出一道口子的，写小一点
 	var bm: BoxMesh = BoxMesh.new()
 	bm.size = Vector3(r[3], r[4], r[5])
 	bm.subdivide_width = clampi(int(r[3] * 5), 1, 120)
@@ -193,6 +223,7 @@ func _lump(r: Array) -> void:
 		var v: Vector3 = md.get_vertex(i)
 		var end: float = smoothstep(0.35, 0.5, absf(v.x) / float(r[3])) * signf(v.x)              # 两头：一层出来一层进去，不是一刀切的方头
 		var step_: float = soft.get_noise_2d(floorf(p.y * 1.7 + soft.get_noise_2d(p.x, p.z) * 1.5) * 13.7, p.z * 2.0) * 1.6 + soft.get_noise_2d(p.y * 9.0, p.z * 5.0) * 0.7
+		step_ *= rag
 		var lip: float = soft.get_noise_2d(p.x * 6.0, p.z * 4.0 + 50.0) * 0.8 + soft.get_noise_2d(floorf(p.x * 1.1) * 9.0, 7.0) * 0.55                # 上下的边：高高低低
 		md.set_vertex(i, v + (v * Vector3(0.3, 1, 1)).normalized() * k * 0.55 + Vector3(end * step_, lip * signf(v.y) * smoothstep(0.3, 0.5, absf(v.y) / float(r[4])), 0.0))
 	am.clear_surfaces()
@@ -207,5 +238,6 @@ func _lump(r: Array) -> void:
 	d.albedo_color = Color(0.09, 0.09, 0.09)
 	d.roughness = 0.85
 	m.material_override = d
+	m.layers = 2                                                  # 水面反上来的光（"dry"）不照它：它只当黑影子
 	m.add_to_group("地")
 	add_child(m)

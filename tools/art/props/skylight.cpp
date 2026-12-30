@@ -1,5 +1,5 @@
-// 洞顶·塌开的天窗：几层岩石压着的洞顶，当中塌开一个口，下小上大，往左上敞着。左边一级一级退上去，级面朝着光；右边一层比一层往外探，整个压在暗里。
-// 口子后头也是一级一级的台子，光落在台面上。树的老根从右边的口沿上挂下来，几根穿过亮处，最长的一根垂到人头顶上；有两根是断的。
+// 洞顶·塌开的天窗：几层岩石压着的洞顶，当中塌透了一道口，下小上大，往左上敞着。左边一级一级退上去，正面、侧面都是直着断的，压在黑里，只有每一级的边上接着一道光；右边一层比一层往外探。
+// 口子一直通到后头，不留横着的台子（留了就像一块板子横飘在光里），只有左后头还剩半圈。树的老根从右边的口沿上挂下来，几根穿过亮处，最长的一根垂到人头顶上；有两根是断的。
 // 四米三宽，原点在最长那条根的尖底下，洞顶的底面大约在 1.0。两头是齐的，接着垫黑石头。
 #include "core.hpp"
 static const box BOX = {{-2.24f, -0.06f, -1.76f}, {2.24f, 2.72f, 1.10f}};
@@ -22,6 +22,7 @@ static const float RX[] = { 0.00f,  0.98f,  1.20f,  0.84f,  1.10f,  0.70f};     
 static const float FL[] = { 0.00f,  0.70f,  0.34f,  0.52f,  0.24f,  0.62f};         // 左边正面
 static const float FR[] = { 0.00f,  0.56f,  0.26f,  0.74f,  0.40f,  0.66f};         // 右边正面
 static const float BZ[] = { 0.00f, -0.50f, -0.80f, -0.56f, -1.10f, -0.94f};         // 后头那几层的前沿（在这一层的底上）
+static const float EX[] = { 0.00f,  2.00f,  1.84f,  2.08f,  1.90f,  1.96f};         // 两头每一层断的地方不齐
 static float cutout(v3 w, int i, float run, float amp, int s) {                      // 断面一截一截，进出不一
 	float q = w.x / run + 3.7f * i + 0.12f * gn(V(w.x * 2.0f, w.y * 3.0f, 0.3f), s);
 	auto edge = [&](int k) { return k + 0.70f * (rnd1(k, s + i) - 0.5f) + 0.8f * w.y * (rnd1(k, s + 10 + i) - 0.5f); };
@@ -35,15 +36,16 @@ static float rocks(v3 p) {
 	float d = pile(b, LAY, [&](int i) {
 		if (i == 0) return 9.0f;                                                       // 洞顶底下是空的
 		const float step_ = 0.16f * gn(V(w.z * 1.1f, i * 3.1f, 0.7f), 41);
-		const float left = std::fmax(0.55f * slant(w, LX[i] + step_, 0.5f * (LAY[i - 1].hi + std::fmin(LAY[i].hi, 2.7f)) - 0.125f * LX[i], 0.0f) + 0.45f * (w.x - LX[i] - step_ + 0.35f * (w.z - 0.1f)) + jag + lump, (w.z - FL[i] - cutout(w, i, 0.92f, 0.24f, 100)) * 0.92f);
+		const float left = std::fmax(0.12f * slant(w, LX[i] + step_, 0.5f * (LAY[i - 1].hi + std::fmin(LAY[i].hi, 2.7f)) - 0.125f * LX[i], 0.0f) + 0.86f * (w.x - LX[i] - step_ + 0.45f * (w.z - 0.1f)) + jag + lump, (w.z - FL[i] - cutout(w, i, 0.92f, 0.24f, 100)) * 0.92f);
 		const float right = std::fmax((RX[i] + 0.8f * step_ - w.x + 0.30f * (b - LAY[i - 1].hi) - 0.22f * (w.z - 0.1f)) * 0.90f + 0.8f * jag + lump, (w.z - FR[i] - cutout(w, i, 0.80f, 0.24f, 200)) * 0.92f);
-		if (i == 1) return std::fmin(left, right);                                     // 后头最底下那层整个塌没了，洞顶的边在这儿豁上去一截
+		const float ends = 0.92f * (std::fabs(w.x + 0.05f * (i & 1)) - EX[i]) + 0.10f * w.z + jag + lump;
+		if (i == 1) return std::fmax(std::fmin(left, right), ends);                    // 后头最底下那层整个塌没了，洞顶的边在这儿豁上去一截
 		const float back = dot(w - V(0.2f, LAY[i - 1].hi, BZ[i]), norm(V(0.10f, 0.66f, 0.76f))) - 0.16f * gn(V(w.x * 1.0f, i * 2.7f, 0.2f), 43) + 0.7f * jag + lump;          // 后头的断面往后仰，天光正好摊在上头
-		return smin(std::fmin(left, right), back, 0.05f);
+		return std::fmax(ends, std::fmin(std::fmin(left, right), std::fmax(back, 0.90f * (w.x + 0.62f + 0.30f * (b - 1.9f)) + 0.12f * w.z + jag + lump)));          // 只在左后头剩半圈，当中和右后头是通的
 	});
 	// 洞顶的底面：一片一片掉下来过，高低错开
 	const shard s = shards(w.x, w.z, -2.6f, -1.8f, 2.6f, 1.4f, 7, 67, 0.25f, 0.1f, [](float, float, float a, float c) { return step01(0.9f, 0.4f, std::fmin(a, c)); });
-	const float under = LAY[0].hi + shard_out(s, w.x, w.z, 0.18f, 0.28f, -0.11f, -0.03f) + 1.45f * std::pow(step01(1.25f, 2.25f, std::fabs(p.x + 0.10f * gn(p * 1.6f, 75))), 1.4f);          // 两头往上收，好插进洞顶里
+	const float under = LAY[0].hi + shard_out(s, w.x, w.z, 0.18f, 0.28f, -0.11f, -0.03f) + 0.38f * std::pow(step01(1.25f, 2.25f, std::fabs(p.x + 0.10f * gn(p * 1.6f, 75))), 1.4f);          // 两头往上收一点，旁边的洞顶压上来盖住
 	d = smax(d, (under - b) * 0.88f, 0.02f);
 	d = smax(d, -1.66f - p.z, 0.03f);
 	d = smax(d, p.y - 2.52f + 0.07f * facets(p * V(1, 0.3f, 1), 0.5f, 74), 0.02f);
