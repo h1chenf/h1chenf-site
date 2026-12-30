@@ -26,6 +26,7 @@ SETS = {
     'zc_ruin_hatch_lid': dict(size=1024, rays=12, pieces=[dict(src='ruin_hatch_lid', faces=5000, wet=True, dense=1.0, step=0.0046, far=0.35, least=0.0050)]),
     'zc_ruin_barred_base': dict(size=2048, rays=10, pieces=[dict(src='ruin_barred_base', faces=12000, wet=True, dense=1.0, step=0.0074, window={1: (-0.09, 1.20)}, far=0.40, least=0.0010)]),
     'zc_ruin_barred_bar': dict(size=2048, rays=12, pieces=[dict(src='ruin_barred_bar', faces=8000, wet=True, dense=1.0, step=0.0060, window={1: (-0.09, 1.62)}, far=0.35, least=0.0020)]),
+    'zc_ruin_barred_one': dict(size=2048, rays=12, pieces=[dict(src='ruin_barred_one', faces=8000, wet=True, dense=1.0, step=0.0064, window={1: (-0.09, 2.26)}, far=0.35, least=0.0040)], after=[dict(rough=0.9, tone=0.92)]),      # 单根的：崖脚前一间山石底下的口子用
     # ---- 第四批：采石头、运石头 ----
     'zc_ruin_quarry': dict(size=2048, rays=10, pieces=[dict(src='ruin_quarry', faces=16000, wet=True, dense=1.0, step=0.0070, window={1: (-0.09, 1.66)}, far=0.40, least=0.0008)]),
     'zc_ruin_sledge': dict(size=2048, rays=10, pieces=[dict(src='ruin_sledge', faces=14000, wet=True, dense=1.0, step=0.0056, window={1: (-0.09, 1.34)}, far=0.35, least=0.0012)]),
@@ -36,4 +37,8 @@ SETS = {
     'zc_ruin_split': dict(size=2048, rays=10, pieces=[dict(src='ruin_split', faces=15000, wet=True, dense=1.0, step=0.0076, window={1: (-0.09, 1.70)}, far=0.35, least=0.0008)]),
     'zc_ruin_weir': dict(size=2048, rays=10, pieces=[dict(src='ruin_weir', faces=18000, wet=True, dense=1.0, step=0.0092, window={1: (-0.05, 1.08)}, far=0.35, least=0.0008)]),
     'zc_ruin_dugout': dict(size=2048, after=[dict(rough=0.6)], rays=10, pieces=[dict(src='ruin_dugout', faces=17000, wet=True, dense=1.0, step=0.0070, window={1: (-0.07, 1.62)}, far=0.35, least=0.0008)]),
+    # ---- 第七批。石壁用 ruin_wallbake.py 烘，背面少占地方 ----
+    'zc_ruin_face': dict(size=2048, after=[dict(rough=0.8, tone=0.9)], rays=8, pieces=[dict(src='ruin_face', faces=20000, wet=True, dense=1.0, step=0.0125, window={1: (-0.09, 3.15)}, far=0.45, least=0.0004)]),
+    'zc_ruin_cage': dict(size=2048, rays=10, pieces=[dict(src='ruin_cage', faces=20000, thick=True, dense=1.0, step=0.0078, window={1: (-0.07, 1.68)}, far=0.35, least=0.0004)], after=[dict(rough=0.85, tone=0.9)]),      # 用 ruin_seen.py 烘：荆条一根一根扫成圆条子
+    'zc_ruin_hammer': dict(size=2048, after=[dict(rough=0.7, tone=0.92)], rays=10, pieces=[dict(src='ruin_hammer', faces=16000, wet=True, dense=1.0, step=0.0068, window={1: (-0.09, 1.34)}, far=0.35, least=0.0008)]),
 }

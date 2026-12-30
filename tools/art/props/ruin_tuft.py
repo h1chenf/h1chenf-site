@@ -27,6 +27,10 @@ PLAN = {
     'split': dict(seed=109, foot=(4, 11), joint=0, top=0, zones=[(-1.60, -1.15), (1.05, 1.45), (0.10, 0.35)]),
     'weir': dict(seed=113, foot=(0, 0), joint=5, top=3, zones=[(-1.10, -0.55), (1.75, 2.15), (-1.80, -1.35)]),      # 脚在水里，只在缝里和顶上长
     'dugout': dict(seed=127, foot=(3, 9), joint=0, top=0, zones=[(-1.90, -1.45), (1.25, 1.65), (-0.95, -0.65)]),
+    'face': dict(seed=131, foot=(4, 11), joint=3, top=3, zones=[(-2.95, -2.35), (2.05, 2.55), (-0.75, -0.35)]),
+    'cage': dict(seed=137, foot=(4, 11), joint=2, top=0, zones=[(-1.60, -1.15), (1.45, 1.85), (-0.45, -0.10)]),
+    'hammer': dict(seed=139, foot=(3, 9), joint=0, top=0, zones=[(-1.95, -1.50), (-0.60, -0.20), (1.30, 1.60)]),
+    'barred_one': dict(seed=149, foot=(4, 11), joint=0, top=0, zones=[(2.35, 2.70), (1.62, 1.84), (1.18, 1.34)], keep_off=(-2.0, 1.12)),      # 梁底下人要钻，不长草
     'gable': dict(seed=67, foot=(5, 16), joint=8, top=3, zones=[(-3.3, -2.7), (0.7, 1.3), (-1.3, -0.8), (2.5, 2.9)]),
     'window': dict(seed=71, foot=(4, 10), joint=3, top=3, zones=[(-8.3, -7.8), (-7.0, -6.6), (-9.0, -8.6)], keep_off=(-6.35, -4.35)),      # 影子怪贴墙那一段不长草
     'drywell_base': dict(seed=73, foot=(3, 10), joint=3, top=0, zones=[(-0.90, -0.50), (1.05, 1.40), (0.10, 0.40)]),
