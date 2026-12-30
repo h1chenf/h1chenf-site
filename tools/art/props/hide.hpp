@@ -1,0 +1,74 @@
+// 大石头的皮：形状和断面是自己的，指甲盖到半米的高低、深浅、糙度从真石头的扫描里来（scan.hpp），雨水、黑垢、泥、苔按这块石头自己的形状长。
+// 用它的 .cpp 先写好：
+//   fresh(p)            新断口几成
+//   MAIN()  FINE()      两层扫描：大的（几米一张）、细的（一两米一张）
+//   lip(p)              离头顶上那道淌水的沿往下几米（没有就 99）
+//   wetfoot(p)          靠水、泥溅得到的地方（0 到 1）
+//   TONE                整块多深
+//   SHADE(p) DEEP(p)    可写可不写的宏：哪一片乘深浅几倍；哪儿黑到底（1 是全黑）
+#pragma once
+#include "core.hpp"
+#include "dress.hpp"
+
+static inline v3 face_of(v3 p) { return G.up(p, 0.040f); }
+
+static float hide_skin(v3 p) {
+	v3 in = V(clampf(p.x, BOX.lo.x, BOX.hi.x), clampf(p.y, BOX.lo.y, BOX.hi.y), clampf(p.z, BOX.lo.z, BOX.hi.z));
+	if (in.x != p.x || in.y != p.y || in.z != p.z) return len(p - in) + 0.05f;
+	float d = G.at(p);
+	const float far = LOD_G > 50 ? 0.35f : 0.08f;                 // 草稿里扫描的高低一点没贴进格子，得早点开始问
+	if (d > far || d < -far) return d;
+	v3 n = face_of(p), q = turned(p, n);
+	d -= MAIN().high(q, n, 0) - MAIN().high(q, n, LOD_G);
+	return d - FINE().high(q, n, 0);
+}
+
+// 一缕一缕往下挂的水痕：长的长短的短，边是毛的。s 离沿多远，返回几成
+static inline float drips(v3 p, float s, float longest, int seed) {
+	float r = 0;
+	const float f[3] = {1.7f, 4.6f, 12.0f}, k[3] = {1.0f, 0.75f, 0.50f};
+	for (int i = 0; i < 3; i++) {
+		v3 q = V(p.x * f[i] + 0.35f * gn(p * V(1.3f, 0.5f, 1.3f), seed + 9), p.y * 0.10f * f[i], p.z * f[i]);
+		float a = gn(q, seed + i) + 0.30f * gn(q * V(3.1f, 5.0f, 3.1f), seed + 20 + i), run = longest * k[i] * (0.15f + 1.1f * sat(0.5f + 1.3f * gn(V(p.x * f[i] * 0.6f, 0.5f, p.z * f[i] * 0.6f), seed + 40 + i)));
+		r = std::fmax(r, step01(0.02f, 0.30f, a) * step01(1.05f, 0.35f, s / run));
+	}
+	return r;
+}
+
+static Paint hide_paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
+	Paint c;
+	v3 N = face_of(p), M = N, q = turned(p, M);
+	float f = fresh(p), tone = MAIN().tone(q, M, 0), fine = FINE().tone(q, M, 0), s = lip(p), e = jut(G, p, 0.05f), wide = jut(G, p, 0.15f);
+	edge = sat(edge * 0.6f + sat(e * 1.8f)); cave = sat(std::fmax(cave, std::fmax(-e * 2.0f, -wide * 1.3f)));
+	float big = fbm(p * 0.55f, 3, 201), t = 0.46f * std::pow(tone, 0.95f) * std::pow(fine, 0.55f) * (1.0f + 0.30f * big);
+	t = mix(t, t * 1.22f + 0.03f, f);
+#ifdef SHADE
+	t *= SHADE(p);                                                // 哪一片深、哪一片浅：正面照不到光，几层石头全靠这个分开
+#endif
+	t *= (1.0f + 0.38f * edge) * mix(1.0f, 0.34f, cave) * mix(0.42f, 1.0f, step01(0.05f, 0.70f, ao));       // 掏空的地方再压一档：背光里全靠这个显形
+	// 淋雨的地方结一层黑垢：从沿口往下挂；水常走的道上也有
+	float steep = step01(0.80f, 0.45f, std::fabs(N.y)), old = 1.0f - 0.75f * f;
+	float hang = drips(p, s, 4.2f, 231) * steep * old, cap = step01(0.50f, 0.0f, s + 0.35f * gn(p * V(3.0f, 0.8f, 3.0f), 229)) * old;
+	float film = step01(0.30f, 1.3f, flow * (1.0f + 0.8f * gn(p * V(7.0f, 0.6f, 7.0f), 221))) * steep;
+	float dark = sat(std::fmax(0.80f * cap, 0.72f * hang) + 0.45f * film);
+	t *= mix(1.0f, 0.36f, dark);
+	float lime = drips(p + V(3.7f, 0, 1.3f), s - 0.4f, 2.6f, 281) * steep * (1 - dark);                             // 有几缕是白的水碱
+	t *= 1.0f + 0.35f * lime * lime;
+	float foot = wetfoot(p);
+	t = mix(t, 0.085f * std::pow(fine, 0.7f) * mix(1.0f, 0.5f, cave), 0.88f * foot);
+	v3 a = mix(V(0.965f, 1.0f, 1.03f), V(1.06f, 1.0f, 0.90f), step01(-0.1f, 0.4f, gn(p * 0.6f, 209)) * 0.6f) * t;
+	// 苔：朝天、存得住水的地方
+	float m = step01(0.50f, 0.85f, N.y + 0.25f * n.y - 0.15f) * step01(-0.05f, 0.25f, gn(p * 1.3f, 173) + 0.35f * gn(p * 6.0f, 174) + 0.5f * cave);
+	a = mix(a, V(0.080f, 0.100f, 0.052f) * (1.0f + 0.9f * gn(p * 30.0f, 227) + 0.6f * edge) * mix(1.0f, 0.4f, cave), 0.85f * m);
+#ifdef DEEP
+	a = a * mix(1.0f, 0.12f, DEEP(p));                           // 说好黑到底的地方
+#endif
+	c.alb = V(clampf(a.x, 0.015f, 0.80f), clampf(a.y, 0.015f, 0.80f), clampf(a.z, 0.015f, 0.80f)) * TONE;
+	c.rough = clampf(mix(mix(mix(0.82f, 0.62f, dark), 0.42f, foot), 0.96f, m) + 0.7f * MAIN().rough(q, M, 0), 0.25f, 1.0f);
+	c.damp = sat(0.22f + 0.60f * sat(flow) + 0.42f * dark + 0.45f * foot + 0.30f * cave - 0.40f * edge + 0.14f * gn(p * 2.2f, 229)) * mix(1.0f, 0.5f, m);
+	return c;
+}
+#ifndef OWN_SKIN
+static float skin(v3 p) { return hide_skin(p); }
+static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) { return hide_paint(p, n, flow, ao, cave, edge); }
+#endif

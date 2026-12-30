@@ -230,7 +230,7 @@ func _skin(it: Dictionary, mat: String) -> ShaderMaterial:
 	var name_: String = it.get("mat", mat)
 	if not FileAccess.file_exists(dir.path_join(name_ + "_alb.jpg")) and not FileAccess.file_exists(dir.path_join(name_ + "_alb.png")):
 		name_ = str(it["glb"]).get_file().get_basename()      # 扫描件的网格名后头多一截，贴图照文件名找
-	var key: String = "%s/%s|%s" % [dir, name_, [it.get("wet", 0.35), it.get("damp", 0), it.get("lift", 1.0), it.get("bump", 1.0), it.get("rough", 1.0), it.get("leaf", false), it.get("grime", 0)]]
+	var key: String = "%s/%s|%s" % [dir, name_, [it.get("wet", 0.35), it.get("damp", 0), it.get("lift", 1.0), it.get("bump", 1.0), it.get("rough", 1.0), it.get("leaf", false), it.get("grime", 0), it.get("far", {}), it.get("grain", {})]]
 	if skins.has(key):
 		return skins[key]
 	var m: ShaderMaterial = ShaderMaterial.new()
@@ -246,6 +246,15 @@ func _skin(it: Dictionary, mat: String) -> ShaderMaterial:
 	m.set_shader_parameter("lift", float(it.get("lift", 1.0)))
 	m.set_shader_parameter("bump", float(it.get("bump", 1.0)))
 	m.set_shader_parameter("rough_mul", float(it.get("rough", 1.0)))
+	var far: Dictionary = it.get("far", {})                 # 远处的自己带一层雾："far": {"haze": 0.12, "haze_foot": 0.28, "haze_from": -0.6, …}，名字照 surface.gdshaderinc
+	for k: String in far:
+		m.set_shader_parameter(k, float(far[k]))
+	var fine: Dictionary = it.get("grain", {})              # 贴近看的细粒："grain": {"tex": "@TEX@/zc_grain_….png", "tile": 2.7, "bump": 0.6, "tone": 0.6}
+	if not fine.is_empty():
+		m.set_shader_parameter("grain_tex", _tex(fine["tex"], false))
+		m.set_shader_parameter("grain_tile", float(fine.get("tile", 2.0)))
+		m.set_shader_parameter("grain_bump", float(fine.get("bump", 0.6)))
+		m.set_shader_parameter("grain_tone", float(fine.get("tone", 0.6)))
 	skins[key] = m
 	return m
 
