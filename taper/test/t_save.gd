@@ -235,6 +235,7 @@ func _again() -> void:
 		if id == "cliff":
 			b.pressed.emit()
 			t.ok(m.save.lamp == "yajiao" and m.pause.visible, "点一下只是问一句")
+			t.ok(_button("算了").has_focus(), "问话一出来，选中的是算了")
 			await t.get_tree().process_frame
 			var all: Array[Rect2] = [b.get_global_rect(), _button("退出").get_global_rect()]
 			t.ok(not all.any(func(r: Rect2) -> bool: return r.intersects(_button("清掉").get_global_rect())), "确定的那一格不压在别的按钮上", all)

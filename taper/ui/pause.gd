@@ -93,7 +93,9 @@ func _start_over(to: Container, col: Container) -> void:
 	no.pressed.connect(func() -> void:
 		show_it.call(false)
 		_first.grab_focus())
-	_button(to, "从头走第一章", func() -> void: show_it.call(true))
+	_button(to, "从头走第一章", func() -> void:
+		show_it.call(true)
+		no.grab_focus())             # 拿键盘、手柄选的，再按一下是算了
 
 
 func _look(px: int) -> Theme:
