@@ -42,6 +42,12 @@ static const float PITH[2] = {0.014f, -0.012f};
 static const float RINGW = 0.015f, RELIEF = 0.0048f;
 static const knot KNOT[] = {{0.62f, 70.0f, 0.022f}, {4.55f, 250.0f, 0.020f}, {7.90f, 80.0f, 0.022f}, {13.4f, 95.0f, 0.020f}, {30.55f, 60.0f, 0.030f}, {42.3f, 90.0f, 0.018f}, {47.1f, 80.0f, 0.018f}, {73.3f, 88.0f, 0.016f}, {81.35f, 95.0f, 0.018f}};
 static const split SPLIT[] = {{85.0f, 0.10f, 0.95f, 0.0080f, 0.040f, 1}, {80.0f, 3.90f, 5.00f, 0.0080f, 0.040f, 2}, {95.0f, 9.10f, 10.2f, 0.0070f, 0.035f, 3}, {75.0f, 30.0f, 31.2f, 0.0120f, 0.080f, 4}, {200.0f, 30.2f, 31.3f, 0.0100f, 0.070f, 5}, {85.0f, 41.3f, 41.9f, 0.0065f, 0.035f, 6}, {92.0f, 45.0f, 45.7f, 0.0065f, 0.035f, 7}, {88.0f, 52.4f, 53.0f, 0.0065f, 0.035f, 8}};
+// 锯断的头上年轮别凸得太高：拨水板的头会像一根螺丝杆，轴的头会像靶子。轴头上靠几道往芯子里走的干裂
+static float sawn(const tim& q) {
+	if (q.t > 29.0f && q.t < 33.0f) return 0.9f * step01(0.126f, 0.108f, std::hypot(q.a, q.b));
+	const float i = q.t - 70.0f; return i > -0.5f && i < 20.5f ? 0.95f * step01(0.280f, 0.292f, std::fabs(i - std::round(i))) : 0.0f;
+}
+#define CALM(q) sawn(q)
 #include "poles.hpp"
 static const std::vector<pole>& poles() {
 	static const std::vector<pole> P = []() {
@@ -120,10 +126,22 @@ static float extra(v3 p, float d, tim* q) {
 }
 static float damp_at(v3 p, const tim&) { return clampf(step01(0.52f, 0.04f, p.y + 0.08f * gn(p * 3.5f, 41)), 0.34f, 0.66f); }      // 封顶六成多：烂成小块的只留几片
 #include "timber.hpp"
+// 轴头上的干裂：外沿最宽，往芯子里尖下去，有长有短，顺着轴往里走越来越窄。一道大的，两道小的，多了像切好的饼
+static float checks(float d, const tim& q) {
+	if (q.t < 30.5f || q.t > 33.0f || d > 0.03f) return d;
+	static const float K[][4] = {{52.0f, 0.0105f, 0.004f, 0.90f}, {186.0f, 0.0068f, 0.045f, 0.55f}, {287.0f, 0.0052f, 0.066f, 0.35f}};      // 朝哪边、外沿半宽、从离芯子多远起、往里走多长
+	const float r = std::hypot(q.a, q.b);
+	for (auto& k : K) {
+		const float c = std::cos(k[0] * 0.01745329f), s = std::sin(k[0] * 0.01745329f); if (q.a * c + q.b * s < 0) continue;
+		const float lat = -q.a * s + q.b * c + 0.0060f * gn(V(r * 28.0f, k[0], q.t * 3.0f), 521) + 0.0022f * gn(V(r * 90.0f, k[0], q.t * 9.0f), 522), w = k[1] * sat((r - k[2]) / (0.130f - k[2])) * step01(31.42f - k[3], 31.42f - 0.2f * k[3], q.t);
+		if (w > 0.0008f) d = smax(d, w - std::fabs(lat), 0.0020f);
+	}
+	return d;
+}
 static float woodwork(v3 p) {
 	tim q; float d; which(p, &q, &d);
 	if (d > 0.05f) return d;
-	return cracks(d + 0.0050f * gullies({q.t + 5.0f, q.a * 1.6f, q.b * 1.6f}), q);
+	return checks(cracks(d + 0.0050f * gullies({q.t + 5.0f, q.a * 1.6f, q.b * 1.6f}), q), q);
 }
 // ==== 往下只管细处和颜色，改了不用重新淋雨 ====
 static const crack CRACK[] = {{norm(V(0.42f, 0.10f, 0.90f)), 0.46f, 0.030f, 0.9f, 341}};

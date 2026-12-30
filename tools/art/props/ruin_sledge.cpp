@@ -148,8 +148,8 @@ static float lash(v3 p, int leg, tim* q) {
 	float d = 9.0f;
 	for (int i = 0; i < 2; i++) for (int j = -1; j < 2; j++) {
 		const float x = dot(e, a.o), y = dot(e, a.g[i]), z = dot(e, a.k[i]) - j * 0.0215f - 0.10f * y * j, A = a.A + 0.004f * i, B = 0.071f + 0.003f * i, r = std::sqrt(sqr(x / A) + sqr(y / B)), f = r < 0.05f ? -0.05f : (r - 1.0f) * r / std::sqrt(sqr(x / (A * A)) + sqr(y / (B * B)));
-		const float t = std::atan2(y / B, x / A) * 0.085f, h = laid(std::hypot(f, z), std::atan2(z, f), t, 0.0110f);
-		if (h < d) { d = h; if (q) *q = {44.0f + 0.7f * i + 0.2f * j + t, 0.010f * std::cos(t * 90.0f), 0.010f * std::sin(t * 90.0f)}; }
+		const float t = std::atan2(y / B, x / A) * 0.085f, an = std::atan2(z, f), h = laid(std::hypot(f, z), an, t, 0.0110f);
+		if (h < d) { d = h; if (q) *q = {44.0f + 0.7f * i + 0.2f * j + t, 0.009f * std::cos(an + t * 60.0f), 0.009f * std::sin(an + t * 60.0f)}; }
 	}
 	return d;
 }
@@ -176,8 +176,8 @@ static float rope(v3 p, tim* q) {
 	if (q) *q = {40.0f + t, 0.012f * std::cos(an + t * 55.0f), 0.012f * std::sin(an + t * 55.0f)};
 	const v3 e = p - M; const float z = dot(e, W);                                                       // 绕在横木上的两道
 	if (std::fabs(z) < 0.10f && len(e) < 0.16f) for (int i = -1; i < 2; i += 2) {
-		const v3 r = e - W * z; const float a = std::atan2(r.y, dot(r, FR)), f = len(r) - 0.050f, g = z - i * 0.0165f - 0.006f * std::sin(a), h = laid(std::hypot(f, g), std::atan2(g, f), a * 0.050f, 0.0150f);
-		if (h < d) { d = h; if (q) *q = {42.0f + 0.3f * i + a * 0.05f, 0.012f * std::cos(a * 9.0f), 0.012f * std::sin(a * 9.0f)}; }
+		const v3 r = e - W * z; const float a = std::atan2(r.y, dot(r, FR)), f = len(r) - 0.050f, g = z - i * 0.0165f - 0.006f * std::sin(a), an = std::atan2(g, f), h = laid(std::hypot(f, g), an, a * 0.050f, 0.0150f);
+		if (h < d) { d = h; if (q) *q = {42.0f + 0.3f * i + a * 0.05f, 0.012f * std::cos(an + a * 2.75f), 0.012f * std::sin(an + a * 2.75f)}; }
 	}
 	return d;
 }
@@ -215,6 +215,9 @@ static const crack CRACK[] = {{norm(V(0.42f, 0.10f, 0.90f)), 0.46f, 0.030f, 0.9f
 static const seam SEAM[] = {{0.62f, 0.012f, 0.014f, 371}, {0.95f, 0.010f, 0.012f, 377}};
 static const inkline INK[] = {{0, 0, 0, 0, 0, 0}};
 #define OWN_RELIEF
+// 绳子是浅色麻绳：黑线只留给主角手上那一根
+static float hemp(v3 p) { return frame(p).t > 39.0f ? 1.60f : 0.56f; }
+#define WOODTONE hemp(p)
 #define OWN_PAINT
 #include "masonry_skin.hpp"
 // 毛坯上尖镐啃的印子：一面一个斜向，一排一排，进得深出得浅。只在没崩掉的面上有
@@ -233,9 +236,10 @@ static float own_relief(const touch& t, v3, v3, float, float r) {
 	return r + k * 0.0046f * pecked(STONES[t.i], t.q) + (1.0f - k) * 0.0060f * facets(t.q, 0.070f, 681) + 0.0012f * facets(t.q, 0.024f, 682);
 }
 static void own_paint(const touch& t, v3 p, v3, float cave, float, Paint& c) {      // 镐啃过的地方发白
+	if (STONES[t.i].seed >= 9961 && STONES[t.i].seed <= 9963) { c.alb = c.alb * 0.58f; c.rough = mix(c.rough, std::fmax(c.rough, 0.92f), 0.85f); c.damp *= 0.28f; }      // 右边那三块散石头，湿亮的面过了八格
 	if (STONES[t.i].seed != BLOCK) return;
 	const float w = whole(t.q) * (0.55f * pecked(STONES[t.i], t.q) + 0.03f) + 0.08f * gn(t.q * 2.6f, 683);
 	c.alb = c.alb * (1.0f + w * (1.0f - 0.6f * cave)); c.rough = mix(c.rough, 0.92f, sat(w));
 	const float lay = dot(p, V(0.3148f, 0.8849f, 0.3432f)) - 1.0346f, k = step01(-0.075f, -0.035f, lay) * step01(0.075f, 0.055f, lay);      // 顶面正接着光，湿亮的地方压下来（跟 ruin_retone.py 里的 sledge() 是同一个公式）
-	c.alb = c.alb * (1.0f - 0.42f * k); c.rough = mix(c.rough, std::fmax(c.rough, 0.92f), 0.80f * k);
+	c.alb = c.alb * (1.0f - 0.48f * k); c.rough = mix(c.rough, std::fmax(c.rough, 0.92f), 0.80f * k); c.damp *= 1.0f - 0.68f * k;
 }

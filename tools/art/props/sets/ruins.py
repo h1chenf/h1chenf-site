@@ -33,4 +33,7 @@ SETS = {
     'zc_ruin_wheel': dict(size=2048, rays=10, pieces=[dict(src='ruin_wheel', faces=17000, wet=True, dense=1.0, step=0.0068, window={1: (-0.09, 2.12)}, far=0.35, least=0.0008)]),
     'zc_ruin_flume': dict(size=2048, rays=10, pieces=[dict(src='ruin_flume', faces=14000, wet=True, dense=1.0, step=0.0074, window={1: (-0.09, 2.04)}, far=0.35, least=0.0008)]),
     'zc_ruin_winch': dict(size=2048, rays=10, pieces=[dict(src='ruin_winch', faces=15000, wet=True, dense=1.0, step=0.0064, window={1: (-0.09, 1.76)}, far=0.35, least=0.0008)]),
+    'zc_ruin_split': dict(size=2048, rays=10, pieces=[dict(src='ruin_split', faces=15000, wet=True, dense=1.0, step=0.0076, window={1: (-0.09, 1.70)}, far=0.35, least=0.0008)]),
+    'zc_ruin_weir': dict(size=2048, rays=10, pieces=[dict(src='ruin_weir', faces=18000, wet=True, dense=1.0, step=0.0092, window={1: (-0.05, 1.08)}, far=0.35, least=0.0008)]),
+    'zc_ruin_dugout': dict(size=2048, rays=10, pieces=[dict(src='ruin_dugout', faces=17000, wet=True, dense=1.0, step=0.0070, window={1: (-0.07, 1.62)}, far=0.35, least=0.0008)]),
 }
