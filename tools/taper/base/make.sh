@@ -35,6 +35,7 @@ for n in sheets over overview; do node "$here/shoot.js" "$tmp/$n.json" > "$tmp/$
 "$bpy" "$here/blend.py" "$shots" "$out" "$tmp" 2>&1 | grep "Blender 的镜头\|^面\|Error\|line "
 mkdir "$tmp/empty"; echo 'config_version=5' > "$tmp/empty/project.godot"       # 读回引擎核对，用一个空工程，不碰 taper/
 "$godot" --headless --path "$tmp/empty" --script "$here/glb.gd" -- "$out/第一章_底子.glb" "$shots" | grep "^镜头"
+"$py" "$here/behind.py" "$shots" | grep "看不见"                                     # 他走到哪儿会糊进黑里
 "$py" "$here/readme.py" "$shots" "$out"
 cp "$here/崖脚_断墙到灯.md" "$out/"
 echo "好了：$out"

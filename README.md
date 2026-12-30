@@ -61,7 +61,7 @@ bash tools/taper/pack.sh /tmp/out    # 出 /tmp/out/烛城灰模房.zip。要先
 | `ui/` | 打架时的血条（`blood.gd`）和 BOSS 的针脚（`stitches.gd`）；按键说明、停住那一页。`ui/data/` 里的料子是 `tools/taper/ui_cloth.py` 画的，别手改 |
 | `test/` | 自检，一条一个 `t_<名字>.gd`；`bot.gd` 是打鹤的假人，`bench.gd` 量帧（`-- --bench=30`，要能渲染） |
 
-给关卡和美术用的两样在 `tools/taper/`：`map/` 是定了的地图，69 间房、88 条连线，改了跑 `check.py`，它跟总表的房间表对一遍；`base/` 用一条命令出第一章的底图，写着每块地多大、什么不能动、镜头在哪。
+给关卡和美术用的两样在 `tools/taper/`：`map/` 是定了的地图，69 间房、88 条连线，改了跑 `check.py`，它跟总表的房间表对一遍；`base/` 用一条命令出第一章的底图，写着每块地多大、什么不能动、镜头在哪。画面搭出来以后跑 `base/behind.py`，沿主角走的那条线量一遍，哪一段他会糊进黑里看不见。
 
 `godot --path taper --resolution 1920x1080 -- --shot=/tmp/a.png` 走一秒截一张图就退出，云端看画面用。
 
