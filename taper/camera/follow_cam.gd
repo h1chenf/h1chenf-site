@@ -133,7 +133,7 @@ func step(delta: float) -> void:
 	if frame >= 0:
 		v = _glide(Vector2(_at.x, _pan_v), _goal().x, FRAME_PACE, delta)
 		var room_for: float = view * 0.5 * _aspect() * (1.0 - 2.0 * FRAME_EDGE)
-		_at = Vector2(clampf(v.x, target.position.x - room_for, target.position.x + room_for), lerpf(_at.y, _floor_y, 1.0 - exp(-FOLLOW * delta)))
+		_at = Vector2(clampf(v.x, target.position.x - room_for, target.position.x + room_for), lerpf(_at.y, _ground(), 1.0 - exp(-FOLLOW * delta)))
 		_pan_v = v.y
 	else:
 		_at = _at.lerp(_goal(), 1.0 - exp(-FOLLOW * delta))
@@ -164,9 +164,9 @@ func _which() -> int:
 	return WIDE if wide else PLAY
 
 
-## 这会儿该在第几个画框里。推近、硬要看哪一种、房里有活着的敌人，都先放开画框。
+## 这会儿该在第几个画框里。推近、硬要看哪一种、有敌人正跟他打，都先放开画框。贴在墙上没动手的不算。
 func _framed() -> int:
-	if room.frames.is_empty() or force != PLAY or shot == CLOSE or not get_tree().get_nodes_in_group("foe").is_empty():
+	if room.frames.is_empty() or force != PLAY or shot == CLOSE or get_tree().get_nodes_in_group("foe").any(func(f: Node) -> bool: return f.fighting()):
 		return -1
 	var x: float = target.position.x
 	if frame >= 0 and x > float(room.frames[frame]["from"]) - FRAME_SLACK and x < float(room.frames[frame]["to"]) + FRAME_SLACK:
@@ -213,7 +213,12 @@ func _glide(now: Vector2, to: float, pace: float, delta: float) -> Vector2:
 
 
 func _goal() -> Vector2:
-	return Vector2(_inside(float(room.frames[frame]["x"]) if frame >= 0 else target.position.x + _lead), _floor_y)
+	return Vector2(_inside(float(room.frames[frame]["x"]) if frame >= 0 else target.position.x + _lead), _ground())
+
+
+## 镜头照着多高的地摆。画框里写了 "y" 就钉在那儿：人顺着台阶往下走，画面不跟着沉。
+func _ground() -> float:
+	return float(room.frames[frame].get("y", _floor_y)) if frame >= 0 else _floor_y
 
 
 ## 镜头的左右收在房间里，两头照不到外面。

@@ -40,10 +40,7 @@ func build() -> void:
 	main.picks.keep = false              # 这间里出的招不混进打鹤那间的记录
 	_help = main.hud.help                # 这间是看画面的，进门先不铺那几行字，F2 叫得出来
 	main.hud.help = false
-	# 能站的：一整块平地，两头各一堵看不见的墙
-	solid(Rect2(left - 14.0, -8.0, right - left + 28.0, 8.0))
-	solid(Rect2(left - 14.0, 0.0, 14.4, 24.0))
-	solid(Rect2(right - 0.4, 0.0, 14.4, 24.0))
+	_floor()
 	stage = _new_stage()
 	stage.name = "布景"
 	add_child(stage)
@@ -60,6 +57,13 @@ func build() -> void:
 	layer.add_child(look)
 	look.start(main, stage)
 	main.hero.parried.connect(_on_parried)
+
+
+## 能站的：一整块平地，两头各一堵看不见的墙。有坡的房间改这一处（rooms/edge/）。
+func _floor() -> void:
+	solid(Rect2(left - 14.0, -8.0, right - left + 28.0, 8.0))
+	solid(Rect2(left - 14.0, 0.0, 14.4, 24.0))
+	solid(Rect2(right - 0.4, 0.0, 14.4, 24.0))
 
 
 ## 看得见的那一半用哪一套。照着这间再做一间的，改这一处（rooms/street/）。
