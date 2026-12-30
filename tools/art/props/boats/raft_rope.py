@@ -8,7 +8,7 @@ A, B, UP, DOWN, R = 0.65, 0.50, 0.200, 0.45, 0.0155
 
 def make():
     k = Kit('zc_raft_rope', 62)
-    k.moss = 0.55; k.deep = -0.12; k.lift, k.airy = 2.7, 0.42
+    k.moss = 0.55; k.deep = -0.24; k.lift, k.airy = 2.7, 0.42
     rng = k.rng
     wood = dict(crack=1.4, chip=0.008, round=0.006, oil=0.20, soak=1.0)
     top = UP - 0.028

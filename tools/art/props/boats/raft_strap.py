@@ -8,7 +8,7 @@ A, B, UP, DOWN = 0.56, 0.41, 0.180, 0.42                             # 半长、
 
 def make():
     k = Kit('zc_raft_strap', 61)
-    k.moss = 0.40; k.deep = -0.12; k.lift, k.airy = 2.7, 0.42
+    k.moss = 0.40; k.deep = -0.24; k.lift, k.airy = 2.7, 0.42
     rng = k.rng
     wood = dict(crack=1.3, chip=0.006, round=0.005, oil=0.25, soak=1.0)
     lid, rim = 0.095, 0.016                                           # 盒盖的边多深、比箱身宽出多少

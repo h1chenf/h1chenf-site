@@ -8,7 +8,7 @@ B = 0.385
 
 def make():
     k = Kit('zc_raft_pair', 64)
-    k.moss = 0.50; k.deep = -0.13; k.lift, k.airy = 2.7, 0.42
+    k.moss = 0.50; k.deep = -0.24; k.lift, k.airy = 2.7, 0.42
     rng = k.rng
     wood = dict(crack=1.3, chip=0.007, round=0.006, oil=0.22, soak=1.0)
     # ---- 左边一口：高，盖板横着铺，前后两条木档压着 ----

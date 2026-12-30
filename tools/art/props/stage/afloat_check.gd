@@ -1,6 +1,6 @@
 extends SceneTree
-## 漂箱子会不会动的自检，不开窗口：godot --headless --path stage --script res://afloat_check.gd -- <模型文件夹>
-## 模型在哪儿够高，跟 afloat.gd 那张表对不对得上；人从一米二高落上去，坐到水面就停；人走了浮回来。
+## 漂箱子会不会动的自检，不开窗口：godot --headless --path stage --script res://afloat_check.gd -- <模型文件夹> [只查哪几口]
+## 模型在哪儿够高，跟 afloat.gd 那张表对不对得上；人从一米二高落上去，坐到水面就停；人走了浮回来，水底下没做的那截不许晃出水面。
 
 const Afloat: Script = preload("res://afloat.gd")
 var bad: int = 0
@@ -27,9 +27,10 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	var dir: String = OS.get_cmdline_user_args()[0]
+	var args: PackedStringArray = OS.get_cmdline_user_args()
 	for name_: String in Afloat.BOXES:
-		await _one(dir.path_join(name_ + ".glb"), name_)
+		if args.size() < 2 or name_ in args:
+			await _one(args[0].path_join(name_ + ".glb"), name_)
 	print("全部通过" if bad == 0 else "有 %d 处不对" % bad)
 	quit(mini(bad, 1))
 
@@ -71,6 +72,8 @@ func _one(path: String, name_: String) -> void:
 	var still: float = 0.0
 	var lost: int = 0
 	var gap: float = 0.0
+	var cut: PackedVector3Array = _cut(b)
+	var peep: float = _top(b, cut)
 	for i: int in 180:
 		await physics_frame
 		low = minf(low, m.position.y)
@@ -78,6 +81,7 @@ func _one(path: String, name_: String) -> void:
 			still = i / 60.0
 		lost += 1 if i > 60 and not m.is_on_floor() else 0
 		gap = maxf(gap, _torn(b))
+		peep = maxf(peep, _top(b, cut))
 	_ok(absf(m.position.y) < 0.03, "人站住以后，脚离水面 %.3f 米" % m.position.y)
 	_ok(low < -0.015 and low > -0.10, "落上去那一下最深沉到 %.3f 米" % low)
 	_ok(still < 1.6 and lost == 0, "从半空算起 %.2f 秒坐稳，站着的时候没离过地" % still)
@@ -91,7 +95,9 @@ func _one(path: String, name_: String) -> void:
 		await physics_frame
 		high = maxf(high, b._now.y)
 		gap = maxf(gap, _torn(b))
+		peep = maxf(peep, _top(b, cut))
 	_ok(high > 0.01 and high < 0.09 and absf(b._now.y) < 0.03, "人走了浮回来，最高冒过头 %.3f 米，七秒后差 %.3f 米" % [high, b._now.y])
+	_ok(cut.size() > 100 and peep < -0.015, "箱身的底边，晃得最高的一回还在水底下 %.3f 米（四面一共 %d 处）" % [-peep, cut.size()])
 	if b.set_.has("tail"):
 		_ok(gap < 0.002, "漂着的那截跟箱子最多错开 %.3f 米" % gap)
 	b.queue_free()
@@ -123,3 +129,36 @@ func _torn(b: AnimatableBody3D) -> float:
 		return 0.0
 	var near: Vector3 = b.set_["tail"][0]
 	return (b._tail.global_transform * near).distance_to(b.global_transform * (b._look.basis * near))
+
+
+## 沉在水里的板没有做到底。箱子四面的板，每隔两厘米取一处最低的地方（扳平了的位置）：这些点一露出水面，箱子就像悬着
+func _cut(b: AnimatableBody3D) -> PackedVector3Array:
+	var low: Dictionary = {}
+	for m: MeshInstance3D in b._look.find_children("*", "MeshInstance3D", true, false):
+		var a: Array = m.mesh.surface_get_arrays(0)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var x: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		for i: int in x.size():
+			var p: Vector3 = b._look.basis * v[x[i]]
+			var q: Vector3 = b._look.basis * v[x[i + 1 if i % 3 < 2 else i - 2]]
+			for t: int in int(p.distance_to(q) / 0.01) + 1:
+				var o: Vector3 = p.move_toward(q, t * 0.01)
+				for n: int in b.set_["lids"].size():
+					var d: Array = b.set_["lids"][n]
+					var side: Vector2 = Vector2((o.x - d[0]) / d[2], (o.z - d[1]) / d[3])
+					var ends: bool = absf(side.x) > absf(side.y)                 # 左右两头的板，还是前后的板
+					var out: float = absf(side.x) if ends else absf(side.y)
+					var col: int = roundi((o.z - d[1] if ends else o.x - d[0]) / 0.02)
+					if out > 1.06 or out < 0.84 or absf(col * 0.02) + 0.01 > 0.84 * (d[3] if ends else d[2]):
+						continue                                      # 不挨着四面的板：里头垫的、伸出去的竿子；四个角上只有盖子的边，也不算
+					var k: Vector4i = Vector4i(n, 0 if ends else 1, int(signf(side.x if ends else side.y)), col)
+					if not low.has(k) or low[k].y > o.y:
+						low[k] = o
+	return PackedVector3Array(low.values())
+
+
+func _top(b: AnimatableBody3D, cut: PackedVector3Array) -> float:
+	var y: float = -9.0
+	for p: Vector3 in cut:
+		y = maxf(y, (b.global_transform * p).y)
+	return y

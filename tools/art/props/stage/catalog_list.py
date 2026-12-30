@@ -61,7 +61,8 @@ PAGES = [
     ('10_船和码头', '船和码头', [
         ('zc_boat_ferry', '篙钉住的渡船'), ('zc_hulk_stern', '竖起来的船尾'), ('zc_raft_logs', '散了架的木排'), ('zc_hulk_sunk', '半沉的船'), ('zc_boat_over', '翻过来修的船'), ('zc_hulk_lying', '翻倒在泥里的船'), ('zc_hulk_ribs', '只剩肋骨的船'),
         ('zc_dock_root', '码头的根', {'up': 0.6}), ('zc_dock_gap', '塌了一截的码头', {'up': 0.6}), ('zc_dock_end', '断头的码头', {'up': 0.6}), ('zc_dock_gang', '上船的跳板', {'up': 0.6}), ('zc_pile_brace', '散了架的栈桥腿'),
-        ('zc_moor_three', '靠成一堆的三根桩'), ('zc_pile_row', '一排烂桩'), ('zc_moor_post', '系船的老桩'), ('zc_oar_rest', '架着的长桨和篙'), ('zc_moor_anchor', '木爪石锚'), ('zc_moor_stone', '系船的石头'), ('zc_boat_dugout', '独木舟')]),
+        ('zc_moor_three', '靠成一堆的三根桩'), ('zc_pile_row', '一排烂桩'), ('zc_moor_post', '系船的老桩'), ('zc_oar_rest', '架着的长桨和篙'), ('zc_moor_anchor', '木爪石锚'), ('zc_moor_stone', '系船的石头'), ('zc_boat_dugout', '独木舟'),
+        ('zc_boat_slump', '篷塌到一边的船'), ('zc_boat_hoops', '只剩篷架子的船'), ('zc_raft_strap', '漂着的皮条箱', {'note': '踩上去沉到齐水'}), ('zc_raft_rope', '漂着的绳捆箱', {'note': '踩上去沉到齐水'}), ('zc_raft_iron', '漂着的包铁小箱', {'note': '踩上去沉到齐水'}), ('zc_raft_pair', '两口箱子扎的筏', {'note': '踩上去沉到齐水'})]),
     ('11_灯和大件家什', '灯和家什（一）：灯、行李、晒坪上的布', [
         ('zc_dry', '晾着没收的三块旧布', {'also': [('zc_dry_post_lean', [0, 0, 0]), ('zc_dry_post_fork', [4.42, 0, -1.15]), ('zc_dry_post_snap', [9.06, 0, -0.25])], 'note': '连三根桩，会动；这儿是停住的'}),
         ('zc_dry_post_fork_a', '晾布的桩，带杈的'), ('zc_dry_post_lean_a', '晾布的桩，拽歪的'),
