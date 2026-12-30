@@ -19,6 +19,7 @@ func run(test: Node) -> void:
 	await _hand()
 	await _feet()
 	await _not_now()
+	await _run_past()
 	await _wake()
 	await _rise()
 	await _apart()
@@ -265,6 +266,29 @@ func _not_now() -> void:
 		top = maxf(top, l.power())
 		await t.ticks(1)
 	t.ok(top > 0.4 and l.power() == 0.0 and not l.lit, "灯火窜一下又灭，看得出是现在不行", [top, l.power()])
+
+
+## 崖脚的灯离右边的口子不到三米：走着、跑着快到口子了才按的，冲过去也不换房间，停下来回头点。
+func _run_past() -> void:
+	_new()
+	var bad: Array = []
+	for fast: bool in [false, true]:
+		for off: float in [1.6, 2.0, 2.3, 2.55]:
+			await _by("yajiao", off - (3.0 if fast else 1.5))
+			for f: Node3D in m.foes():
+				f.queue_free()
+			var to: float = Lamps.ALL["yajiao"]["x"] + off - m.room.origin.x
+			t.hold("right")
+			if fast:
+				t.hold("run")
+			await _until(func() -> bool: return h.position.x >= to, 200)
+			t.release()
+			await t.tap("use")
+			var n: int = await _until(func() -> bool: return h._lit or m.room_id != "cliff", 200)
+			if n < 0 or m.room_id != "cliff" or h.facing != -1:
+				bad.append(["跑着" if fast else "走着", off, n, m.room_id, h.position.x])
+			await t.ticks(4)
+	t.ok(bad.is_empty(), "快冲出口子才按点灯，不换房间，停下来回头点着", bad)
 
 
 func _wake() -> void:

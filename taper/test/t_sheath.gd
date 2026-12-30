@@ -40,6 +40,7 @@ func run(test: Node) -> void:
 	await _rival()
 	await _meet()
 	await _change_mind()
+	await _about_turn()
 	await _midway()
 	await _broken()
 	await _press()
@@ -267,6 +268,71 @@ func _change_mind() -> void:
 			await t.tap(a)
 			t.ok(h.mv.get("id", "") == "pi" and h.blade.held and h.blade.part == "", "收到一半按攻击，马上劈", h.mv.get("id", ""))
 			await t.ticks(90)
+
+
+## 拔到一半、收到一半掉头走：手和刀从屏幕上原来的地方接着走，刀尖不从头顶甩过去，刀不离手；转过去了接着拔完、收完。
+func _about_turn() -> void:
+	var m: Node3D = t.main
+	await t.put(0.0)
+	m.set_physics_process(false)
+	h.pad.ghost = true
+	var tip: Array = [0.0]
+	var off: Array = [0.0]
+	var bad: Array = []
+	for c: Array in [["draw", [], ["left"]], ["draw", ["right"], ["left"]], ["draw_run", ["right", "run"], ["left", "run"]],
+			["sheathe", [], ["left"]], ["sheathe", ["right"], ["left"]], ["sheathe_run", ["right", "run"], ["left", "run"]]]:
+		var draw: bool = c[0].begins_with("draw")
+		for k: int in range(2, 64, 4):
+			var what: String = "%s %s第 %d 格掉头" % [c[0], "走着，" if c[1] == ["right"] else "", k]
+			_keys([])
+			h.reset(Vector2.ZERO, 1)
+			if not draw:
+				h.blade.hold(true)
+				h.blade.swap = 1.0
+			h._keep = Nums.SHEATHE
+			_run(4)
+			_keys(c[1])
+			_run(12 if not c[1].is_empty() else 0)
+			if not draw:
+				h._keep = 0
+			h.blade.go(c[0])
+			while h.blade.part != "" and h.blade.k < k:
+				_run(1)
+			_keys(c[2])
+			var seen: Callable = func() -> Vector2: return Vector2(h.position.x + _tip().x, _tip().y)          # 画面里的刀尖
+			var was: Vector2 = seen.call()
+			var n: int = 0
+			while (h.blade.part != "" or n < 40) and n < 160:
+				_run(1)
+				n += 1
+				var now: Vector2 = seen.call()
+				if was.distance_to(now) > tip[0]:
+					tip = [was.distance_to(now), what, n]
+				was = now
+				var apart: float = h.figure.bone_at("hand_R").distance_to(h.figure.bone_at("sword"))
+				if h.blade.held and apart > off[0]:
+					off = [apart, what, n]
+			if n == 160 or h.blade.held != draw or h.facing != -1:
+				bad.append([what, n, h.blade.held, h.facing])
+	_keys([])
+	h.pad.ghost = false
+	m.set_physics_process(true)
+	t.ok(tip[0] < 0.7, "拔到一半、收到一半掉头，刀尖不从头顶甩过去", tip)
+	t.ok(off[0] < 0.1, "刀没离开手", off)
+	t.ok(bad.is_empty(), "转过去了，接着拔完、收完", bad)
+
+
+func _run(n: int) -> void:
+	for i: int in n:
+		h.pad.poll()
+		t.main.tick()
+
+
+func _keys(what: Array) -> void:
+	h.pad.fake.clear()
+	for k: String in what:
+		h.pad.fake[k] = true
+		h.pad.press(k)
 
 
 ## 侧面看刀指着哪边（弧度）：0 = 身前，正的 = 往上抬。
