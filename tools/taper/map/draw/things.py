@@ -65,8 +65,8 @@ class Cut(S):
     def poly(s, p, tone=0.05, am=0.4, seed=0):
         s.put(s.fill(s.rough(Polygon(p), am, 4, seed)), tone)
 
-    def picture(s, f, x, y, one):
-        """贴一张黑白图（白的是影子）。x、y 是它左下角，one 图上一个点是几个单位"""
+    def picture(s, f, x, y, one, thick=1.0):
+        """贴一张黑白图（白的是影子）。x、y 是它左下角，one 图上一个点是几个单位，thick 细的地方添几成浓，不然缩小了就淡没了"""
         M = np.asarray(Image.open(f).convert("L"))
         im = skia.Image.fromarray(np.ascontiguousarray(np.dstack([M * 0, M * 0, M * 0, M]).astype(np.uint8)))
 
@@ -74,7 +74,7 @@ class Cut(S):
             c.translate(float(s.X(x)), float(s.Y(y)))
             c.scale(one * s.uq, one * s.uq)
             c.drawImage(im, 0, -M.shape[0], skia.SamplingOptions(skia.FilterMode.kLinear, skia.MipmapMode.kLinear))
-        s.put(s.mask(go))
+        s.put(np.clip(s.mask(go) * thick, 0, 1))
 
     def lamp(s, x, y, q=1.0):
         """灯的黑架子。火和光是游戏里点的"""
@@ -225,7 +225,7 @@ def village(k, far=False):
     way = ([1100, 1488, 1492, 1492, 1500, 1500, 1508, 1508, 1516, 1516, 1524, 1524, 1532, 1532, 1540, 1540, 2400], [830, 830, 830, 836.5, 836.5, 843, 843, 849.5, 849.5, 856, 856, 862, 862, 868, 868, 868, 868])
     s.put(s.fill(s.land(1176, 1552, way, 9.5, 10, (9, 3), 0.8, 2.6)))
     o["V7g"] = s.got()
-    s.model("zc_tree", 1246, 830.6, 22)
+    s.picture(f"{HERE}/in/tree.png", 1276 - 663 * 0.11, 831.4, 0.11, 1.9 if far else 1.5)          # 往左倒，右边一截断枝，树干当中透着天。缩小了这三样还得在
     xs = [1310, 1340, 1371, 1402, 1433, 1462, 1487]
     for x, l in zip(xs, [rg.uniform(-1.6, 1.6) for _ in xs]):
         s.line([(x, 831), (x + l, 808)], 3.0)
