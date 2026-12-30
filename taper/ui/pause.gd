@@ -1,10 +1,14 @@
 extends "res://ui/page.gd"
-## 按 Esc 停住：左边一列接着玩、重来、设置、回标题、退出。右边是给用户试的：换一间，镜头的开关，每招顺不顺手，点一下圈起来，当场生效、当场记下。
-## 中间还有一排是看血条的：不用真死那么多次，点一下就是死过那么多次的样子。
-## 鼠标点，或者方向键选、回车定，手柄也行。
+## 按 Esc 停住：接着玩、设置、回标题、退出。鼠标点，或者方向键选、回车定，手柄也行。
+## 右边一大片是给用户试的：重来、换一间，镜头的开关，每招顺不顺手，点一下圈起来，当场生效、当场记下。中间还有一排是看血条的：不用真死那么多次，点一下就是死过那么多次的样子。
+## 从标题进来的，这一片先收成一行“试玩开关”，点了才摊开。
 
 const NAMES: Dictionary[String, String] = {"crane": "打濡墨鹤", "tailor": "打裁缝", "grey": "木桩和台子"}
 
+const ASIDE: float = 0.36            ## 就几个字的时候，写在左边几成里的正中
+
+var spread: bool = true              ## 给用户试的那一片摊着没有
+var _fold: Button                    # 收起、摊开那一片的那一行
 var _note: Label
 var _rows: Array[Dictionary] = []    # 每一排开关：{now: 问现在是哪个, buttons}
 
@@ -14,7 +18,11 @@ func _init() -> void:
 	on_paper = true
 
 
-## 左边一列是菜单，右边一大片是给用户试的开关；正式的时候右边整个拿掉，左边照旧。
+func _ready() -> void:
+	super()
+	spread = not main.args.has("title")
+
+
 func _build() -> void:
 	_rows.clear()
 	var px: int = main.hud.least(22)
@@ -23,16 +31,31 @@ func _build() -> void:
 	var menu: VBoxContainer = _box(two, VBoxContainer.new(), 10)
 	menu.theme = _look(ceili(px * 1.4), INK, GREY, PALE)
 	_first = _button(menu, "接着玩（Esc）", close)
-	_button(menu, "重来（Z）", func() -> void:
-		main.again()
-		close())
 	_button(menu, "设置", func() -> void: main.options.open_from(self))
 	_button(menu, "回标题", main.to_title)
 	_button(menu, "退出", get_tree().quit)
-	for b: Node in menu.get_children():
+	_gap(menu, px * 0.5)
+	_fold = _button(menu, "收起试玩开关" if spread else "试玩开关", func() -> void:
+		spread = not spread
+		_build()
+		_pick(_fold))
+	_fold.add_theme_font_size_override("font_size", px)
+	for b: Node in menu.find_children("*", "Button", true, false):
 		(b as Button).alignment = HORIZONTAL_ALIGNMENT_LEFT
+	sheer = 0.0 if spread else 1.0           # 就几个字的时候，隔着纸看得清他停在哪儿；字靠左边写
+	if spread:
+		_tries(two, col)
+	else:
+		_words.set_anchor(SIDE_RIGHT, ASIDE, true)
+
+
+## 给用户试的那一片。
+func _tries(two: Container, col: Container) -> void:
 	var tries: VBoxContainer = _box(two, VBoxContainer.new(), 8)
 	var top: HBoxContainer = _line_up(tries, 6)
+	_button(top, "重来（Z）", func() -> void:
+		main.again()
+		close())
 	_button(top, "按键说明（F2）", func() -> void:
 		main.hud.help = not main.hud.help
 		close())

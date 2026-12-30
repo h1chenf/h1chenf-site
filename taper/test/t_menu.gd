@@ -28,6 +28,7 @@ func run(test: Node) -> void:
 	await _title()
 	await _fits()
 	await _halt()
+	await _fold()
 	await _options()
 	_keys()
 	_kept()
@@ -177,6 +178,36 @@ func _pane() -> void:
 	t.ok(foot > 0.8, "猫的影子一直到台子上", foot)
 
 
+## 从标题进来的（main.args 里有 title）：停住那页只有菜单，试玩的开关收成一行，点了才摊开，再点收回去。
+func _fold() -> void:
+	var says: Callable = func() -> Array: return m.pause._spots().map(func(c: Control) -> String: return c.text)
+	m.args["title"] = ""
+	m.pause._ready()
+	m.args.erase("title")
+	m.pause.open()
+	t.ok(says.call() == ["接着玩（Esc）", "设置", "回标题", "退出", "试玩开关"], "从标题进来，停住那页只有菜单", says.call())
+	_button(m.pause, "试玩开关").pressed.emit()
+	await t.ticks(2)
+	t.ok(says.call().has("重来（Z）") and says.call().size() > 60 and _button(m.pause, "收起试玩开关").has_focus(), "点开，试玩的开关都在，还停在这一行上", says.call().size())
+	_button(m.pause, "收起试玩开关").pressed.emit()
+	await t.ticks(2)
+	t.ok(says.call().size() == 5 and _button(m.pause, "试玩开关").has_focus(), "再点，收回去", says.call())
+	await t.ticks(20)
+	t.ok(m.pause._paper.material.get_shader_parameter("sheer") == 1.0, "就几个字的时候，隔着纸看得清那一幕")
+	m.options.open_from(m.pause)
+	t.ok(m.options._paper.material.get_shader_parameter("sheer") > 0.8, "换到设置，纸一点一点厚起来，不跳")
+	await t.ticks(20)
+	t.ok(m.options._paper.material.get_shader_parameter("sheer") == 0.0, "字多的页，纸是厚的")
+	m.options.back()
+	await t.ticks(2)
+	m.pause.close()
+	m.pause._ready()
+	m.pause.open()
+	t.ok(says.call().size() > 60, "走第一章.bat 那几个进来的，照旧摊着", says.call().size())
+	m.pause.close()
+	await t.ticks(20)
+
+
 ## 几种窗口：字都在屏幕里，能点的不叠在一起，屏幕上不小于 15 个点，字体里都有这个字。
 func _fits() -> void:
 	var w: Window = m.get_window()
@@ -202,6 +233,11 @@ func _fits() -> void:
 			t.ok(m.pause._spots()[2].has_focus() and m.pause._spots()[2] != spot, "开着的时候拖了窗口，照新的大小重搭，选着哪个还选哪个")
 			await _fit(m.pause, "拖过的停住", Vector2i(960, 540), song)
 		m.pause.close()
+		m.pause.spread = false
+		m.pause.open()
+		await _fit(m.pause, "收着开关的停住", big, song)
+		m.pause.close()
+		m.pause.spread = true
 	w.size = Vector2i(1920, 1080)
 	await t.ticks(2)
 
