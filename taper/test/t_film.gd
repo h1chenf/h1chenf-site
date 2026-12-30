@@ -235,14 +235,20 @@ func run(t: Node) -> void:
 	t.ok(bare.is_empty(), "主角带法线图的网格都有切线，不然凹凸是反的", bare)
 	room.skin.restore()
 	var doll: Array[MeshInstance3D] = []
-	for nm: String in ["body", "sword", "thread"]:
+	for nm: String in ["body", "sword", "thread", "shell"]:
 		var x: MeshInstance3D = MeshInstance3D.new()
 		var own: StandardMaterial3D = StandardMaterial3D.new()
 		if nm == "body":
 			own.albedo_texture = ImageTexture.create_from_image(Image.create_empty(4, 4, false, Image.FORMAT_RGB8))
 		x.name = "m_" + nm
-		x.mesh = BoxMesh.new()
-		x.mesh.material = own
+		x.mesh = ArrayMesh.new()
+		x.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, BoxMesh.new().get_mesh_arrays())
+		x.mesh.surface_set_material(0, own)
+		if nm == "shell":                    # 背刀的带子绕到壳外头，跟壳是一块网格、两份料子
+			var strap: StandardMaterial3D = StandardMaterial3D.new()
+			strap.resource_name = "strap"
+			x.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, BoxMesh.new().get_mesh_arrays())
+			x.mesh.surface_set_material(1, strap)
 		x.material_override = m.hero.figure.ink
 		m.hero.figure.add_child(x)
 		doll.append(x)
@@ -251,12 +257,15 @@ func run(t: Node) -> void:
 	var got: Array = doll.map(func(x: MeshInstance3D) -> Variant:
 		var c: ShaderMaterial = x.get_surface_override_material(0)
 		return null if c == null or c.shader != room.skin.COAT or x.material_override != null else c.get_shader_parameter("real"))
-	t.ok(got == [0.0, 1.0, 1.0], "带贴图的主角一块网格一份料子，刀和线是真东西，身子不是", got)
+	t.ok(got == [0.0, 1.0, 1.0, 1.0], "带贴图的主角一块网格一份料子，刀、线、缝上去的壳是真东西，身子不是", got)
 	if not null in got:
 		var glow: Array = doll.map(func(x: MeshInstance3D) -> Variant: return x.get_surface_override_material(0).get_shader_parameter("gloss"))
+		var damp: Array = doll.map(func(x: MeshInstance3D) -> Variant: return x.get_surface_override_material(0).get_shader_parameter("dry"))
+		t.ok(damp.slice(0, 3) == [0.0, 0.0, 0.0] and damp[3] > 0.5, "壳少反天光，刀照旧", damp)
+		t.ok(doll[3].get_surface_override_material(1).get_shader_parameter("real") == 0.0, "绕在壳外头的背带还是他身上那一条，照样压黑")
 		t.ok(glow[2] < glow[1] * 0.5, "她那根线平时是黑的，反光比刀少一大半", glow)
 		var thin: Array = doll.map(func(x: MeshInstance3D) -> Variant: return x.get_surface_override_material(0).get_shader_parameter("thin"))
-		t.ok(thin == [0.0, 1.0, 0.0], "只有刀管着刀背那条窄边，不冒一串白点", thin)
+		t.ok(thin == [0.0, 1.0, 0.0, 0.0], "只有刀管着刀背那条窄边，不冒一串白点", thin)
 	# 新老两副身子都挂着、换着看：只给带记号的穿
 	room.skin.restore()
 	for x: MeshInstance3D in doll:

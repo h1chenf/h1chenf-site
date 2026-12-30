@@ -9,7 +9,9 @@ const BODY: Shader = preload("res://rooms/film/shade/body.gdshader")
 const BODY_MELT: Shader = preload("res://rooms/film/shade/melt.gdshader")
 const INK: Shader = preload("res://rooms/film/shade/ink.gdshader")
 const COAT: Shader = preload("res://rooms/film/shade/coat.gdshader")
-const REAL: Dictionary[String, float] = {"sword": 1.6, "thread": 0.3}  ## 主角身上的真东西：网格名字里带这几个字的，照它自己的颜色画，淋得湿、照得亮，比他浅。数是光照上去反多亮：刀是铁；她那根线平时是黑的，反多了像一截弹簧
+const REAL: Dictionary[String, float] = {"sword": 1.6, "thread": 0.3, "shell": 1.0}  ## 主角身上的真东西：网格名字里带这几个字的，照它自己的颜色画，照得亮，比他浅。数是光照上去反多亮：刀是铁；她那根线平时是黑的，反多了像一截弹簧；壳是缝上去的旧麻布、旧皮，灯那侧照样留一条暖边
+const DRY: float = 0.8               ## 壳上天光反出来的亮去掉几成。不去的话，长衣背后的褶子一条一条发亮，比他身后的雾还亮
+const HIS: String = "strap"          ## 背刀的带子绕到壳外头去了，跟壳是一块网格，可它还是他身上那一条，照样压黑
 const DEEP: float = 0.10             ## 他自己（身子、衣服、头发）的底色压到几成
 const STAR: Color = Color(2.6, 1.55, 0.55)       ## 金芒在这间换成檐下那盏灯的颜色，画面里才只有一种火；亮过 1 才起光晕
 const BURST: float = -0.04           ## 敌人挨刀，轮廓往外炸开四厘米（见 shade/body.gdshader）。负的：鹤那份网格的法线全是朝里的，量过
@@ -50,7 +52,8 @@ func dress(who: Node3D) -> void:
 			if k in str(x.name):
 				real = k
 		for i: int in x.mesh.get_surface_count():
-			x.set_surface_override_material(i, _coat(_own(x, i), real))
+			var own: BaseMaterial3D = _own(x, i)
+			x.set_surface_override_material(i, _coat(own, "" if own.resource_name == HIS else real))
 		x.material_override = null           # 它压着别的材质，得先拿掉
 		_worn.append(x)
 
@@ -70,6 +73,7 @@ func _coat(own: BaseMaterial3D, real: String) -> ShaderMaterial:
 	if real != "":
 		m.set_shader_parameter("gloss", REAL[real])
 	m.set_shader_parameter("thin", float(real == "sword"))
+	m.set_shader_parameter("dry", DRY * float(real == "shell"))
 	m.set_shader_parameter("rough", own.roughness)
 	m.set_shader_parameter("iron", own.metallic)
 	m.set_shader_parameter("sheen", sheen)

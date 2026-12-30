@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled;
 // 主角带贴图的料子。一身近黑、是干的：天光在他身上只剩一小半，灯照得到的那一侧留一条暖边。
-// 刀、右臂的线、以后缝上去的壳是真东西（real = 1）：该湿的湿，该反光的反光，比他浅。
+// 刀、右臂的线、缝上去的壳是真东西（real = 1）：照自己的颜色画，比他浅。刀该反光就反光，壳是旧布旧皮，少反天光（dry）。
 // 贴图照正常深浅烘，压多黑只看 ink 一个数。挨刀那几样（tint burst roll away）的名字和做法照 body.gdshader。
 
 uniform sampler2D alb_tex : source_color, hint_default_white, filter_linear_mipmap_anisotropic, repeat_disable;
@@ -22,6 +22,7 @@ uniform float iron : hint_range(0.0, 1.0) = 0.0;     // 是铁几成（乘贴图
 uniform float rough : hint_range(0.0, 1.0) = 1.0;    // 糙度再乘几，没有贴图的零件（刀）靠它
 uniform float bump : hint_range(0.0, 2.0) = 1.0;
 uniform float inside : hint_range(0.0, 1.0) = 0.45;  // 下摆是单层的：里头那一面剩几成亮
+uniform float dry : hint_range(0.0, 1.0) = 0.0;      // 真东西里头干几成。干的少反天光，灯照上去照旧：旧麻布、旧皮的褶子背着天光会一条一条发亮，像淋湿的绸子
 uniform float thin : hint_range(0.0, 1.0) = 0.0;     // 1 = 刀。刀背不到一个像素宽，逆光一照，隔几个像素亮一点，像缝了一串白线：斜着的窄面当它朝着镜头画，跟刀面一个颜色
 
 uniform vec3 tint = vec3(0.045, 0.048, 0.060);       // 只当“正在挨刀”的记号
@@ -82,7 +83,7 @@ void light() {
 	float ndl = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
 	float in_ = mix(1.0, inside, back);
 	float keep = (LIGHT_IS_DIRECTIONAL ? mix(sky, 1.0, real) : mix(fire, 1.0, real)) * in_;
-	float glint = (LIGHT_IS_DIRECTIONAL ? mix(shine, 1.0, real) : mix(fire, 1.0, real)) * in_;
+	float glint = (LIGHT_IS_DIRECTIONAL ? mix(shine, 1.0 - dry, real) : mix(fire, 1.0, real)) * in_;
 	DIFFUSE_LIGHT += ndl * ATTENUATION * LIGHT_COLOR * 0.3183099 * keep;
 	if (ndl > 0.0) {
 		vec3 h = normalize(VIEW + LIGHT);
