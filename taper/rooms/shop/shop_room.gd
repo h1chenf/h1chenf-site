@@ -35,6 +35,7 @@ func build() -> void:
 	var all: Node3D = SCENE.instantiate()
 	add_child(all)
 	var lamp: Vector3 = (all.get_node("lamp_0") as Marker3D).position
+	flames = [lamp.x]
 	var room_: ShaderMaterial = _paint(preload("res://rooms/shop/lamp.gdshader"), {"lamp": lamp, "pane": Vector3(HALF, 1.55, 0.0)})
 	var flat: ShaderMaterial = _paint(preload("res://rooms/shop/lamp.gdshader"), {"lit": 0.0})
 	var shade: Shader = preload("res://rooms/shop/shade.gdshader")

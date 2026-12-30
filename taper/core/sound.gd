@@ -1,7 +1,8 @@
 extends Node
 ## 游戏里的声音。都是音频总监给的，脚本算出来的，没有录音。
 ## 每样放多大、剪断在第几秒、什么样的地方用哪种雨和脚步，都在 sfx/sfx_table.json，那是一整套对好的，别单独改哪一个。
-## 地方只认样子，不认房间名：房间在 airs 里填 street、open、eaves、indoor，见 rooms/room.gd。没填就没有雨。
+## 地方只认样子，不认房间名：房间在 airs 里填 street、open、ledge、eaves、indoor、boards、deck，见 rooms/room.gd。没填就没有雨。
+## 风、廊桥底下淌走的雨水也照地方换，跟雨走一条总线：碎了一起闷下去，他把雨调小，它们也小。灯火只有走到跟前才听得见。
 ## 架住、砍中、挥刀、挨打、碎掉、落地先放的是推荐的那种；挑了别的，同名盖过去就行，个数要一样。hit、swing、hurt、shatter 这几个文件夹导入时设成不压缩（compress/mode=0）。
 ## 怪的声音照时间表响：它的动作走到第几格响哪一声，都在表里的 foes 那一段。能架的招，亮金芒那一格有一声灯芯爆；架不住的，水先贴着地往回吸。
 ## 总音量放小几分贝，末了挂一个硬限幅，只有两下重的叠在一起才碰得到。别挂压缩、别把限幅的门槛往下拉：打铁声的头几毫秒会被压小。
@@ -9,13 +10,14 @@ extends Node
 const DIR: String = "res://core/sfx/"
 const HITS: Dictionary[String, int] = {"parry": 4, "cut": 5, "heavy": 3}
 const RAINS: PackedStringArray = ["indoor", "street", "open", "eaves"]
-const GROUNDS: PackedStringArray = ["wet", "dry", "shell"]
+const GROUNDS: PackedStringArray = ["wet", "dry", "shell", "wood"]
 const PACE: Dictionary[String, int] = {"walk_l": 4, "walk_r": 4, "run_l": 3, "run_r": 3, "land": 4}          ## 各有几个
 const SNIPS: Dictionary[String, int] = {"first": 4, "wake": 4, "burst": 4}
 const RAIN_BUS: StringName = &"雨"
 const CLEAR: float = 20500.0         ## 低通开到这儿就等于没有
 const HUSH: Vector2 = Vector2(400.0, -11.0)      ## 碎了、黑下去：雨闷到多少赫兹以下、再小几分贝。别收到没有，雨声骤停留给假开场和真结局
 const CROSS: int = 30                ## 换一种雨，两段叠几格
+const DRIFT: Dictionary[String, int] = {"wind": 90, "stream": 90, "flame": 20}           ## 四周的声音从没有到最大，用几格
 const BURST_LATE: int = 3            ## 架崩：打铁声以后几格线才绷断
 const CREW: int = 12                 ## 怪另有这么多个放声音的，不跟主角抢
 
@@ -37,6 +39,11 @@ var _ringing: Array[Dictionary] = []             # 怪还响着的
 var _later: Array[Dictionary] = []   # 过几格再放的
 var _rain: Dictionary[String, AudioStreamPlayer] = {}
 var _amount: Dictionary[String, float] = {}      # 每种雨放着几成
+var _bed: Dictionary[String, AudioStreamPlayer] = {}
+var _bed_amount: Dictionary[String, float] = {}  # 风、水、灯火，放着几成
+var _near: float = 0.0               # 离得最近的那团灯火，该有几成
+var _steel: AudioStreamPlayer = AudioStreamPlayer.new()        # 拔刀收刀的
+var _paper: AudioStreamPlayer = AudioStreamPlayer.new()        # 菜单的
 var _cross: float = 1.0 / CROSS
 var _bus: int = -1
 var _pass: AudioEffectLowPassFilter = AudioEffectLowPassFilter.new()
@@ -66,10 +73,14 @@ func _ready() -> void:
 				_gather("%s/%d/%s" % [g, s, how], "step/%s/%d/%s_" % [g, s, how], PACE[how], "ogg")
 	for k: String in table["foes"]["n"]:
 		_gather("foe/" + k, "foes/%s_" % k, int(table["foes"]["n"][k]), "ogg")
+	for k: String in table["acts"]["n"]:
+		_gather("act/" + k, "acts/%s_" % k, int(table["acts"]["n"][k]), "ogg")
 	for i: int in 12 + CREW:
 		var p: AudioStreamPlayer = AudioStreamPlayer.new()
 		add_child(p)
 		(_players if i < 12 else _crew).append(p)
+	add_child(_steel)
+	add_child(_paper)
 	var top: AudioEffectHardLimiter = AudioEffectHardLimiter.new()
 	top.ceiling_db = table["master"]["limiter_ceiling_db"]
 	top.pre_gain_db = table["master"]["db"]                  # 总线自己的音量排在限幅后头，在那儿减的话，单独一下重的也会先碰顶
@@ -80,14 +91,22 @@ func _ready() -> void:
 	_pass.cutoff_hz = CLEAR
 	AudioServer.add_bus_effect(_bus, _pass)
 	for k: String in RAINS:
-		var s: AudioStreamOggVorbis = load("%srain/%s.ogg" % [DIR, k])
-		s.loop = true
-		var p: AudioStreamPlayer = AudioStreamPlayer.new()
-		p.stream = s
-		p.bus = RAIN_BUS
-		add_child(p)
-		_rain[k] = p
+		_rain[k] = _round("rain/" + k, RAIN_BUS)
 		_amount[k] = 0.0
+	for k: String in table["beds"]:
+		_bed[k] = _round("around/" + k, &"Master" if k == "flame" else RAIN_BUS)          # 屋里那条总线整个小下去一截，灯火就在屋里，不能跟着小
+		_bed_amount[k] = 0.0
+
+
+## 头尾接得上、一直放着的。
+func _round(path: String, bus: StringName) -> AudioStreamPlayer:
+	var s: AudioStreamOggVorbis = load("%s%s.ogg" % [DIR, path])
+	s.loop = true
+	var p: AudioStreamPlayer = AudioStreamPlayer.new()
+	p.stream = s
+	p.bus = bus
+	add_child(p)
+	return p
 
 
 func _gather(k: String, from: String, n: int, ext: String = "wav") -> void:
@@ -113,13 +132,24 @@ func step() -> void:
 	var want: String = _place().get("rain", "")
 	for k: String in RAINS:
 		_amount[k] = move_toward(_amount[k], float(k == want), _cross)
-		var p: AudioStreamPlayer = _rain[k]
-		if _amount[k] <= 0.0:
-			p.stop()
-			continue
-		p.volume_db = float(table["rain"]["db"]) + linear_to_db(sqrt(_amount[k]))       # 两段雨互不相干，这么叠着换，听着一直一样大
-		if on and not p.playing:
-			p.play(randf() * p.stream.get_length())
+		_keep(_rain[k], table["rain"]["db"], sqrt(_amount[k]))                          # 两段雨互不相干，这么叠着换，听着一直一样大
+	var beds: Dictionary = _place().get("beds", {})
+	for k: String in _bed:
+		var to: float = db_to_linear(beds[k]) if beds.has(k) else 0.0
+		if k == "flame":
+			to = 0.0 if hush else _near * db_to_linear(beds.get(k, 0.0))          # 屋里静，同样一团火听着响得多，得收一截
+		_bed_amount[k] = move_toward(_bed_amount[k], to, 1.0 / DRIFT[k])
+		_keep(_bed[k], table["beds"][k]["db"], _bed_amount[k])
+
+
+## 一直放着的，放到几成。收到没有就停住，再要的时候从随便哪儿接着放。
+func _keep(p: AudioStreamPlayer, db: float, amount: float) -> void:
+	if amount <= 0.0:
+		p.stop()
+		return
+	p.volume_db = db + linear_to_db(amount)
+	if on and not p.playing:
+		p.play(randf() * p.stream.get_length())
 
 
 func _place() -> Dictionary:
@@ -144,6 +174,12 @@ func enter(place: String, frames: int = CROSS) -> void:
 	air = place
 	_cross = 1.0 / frames
 	_aim(frames)
+
+
+## 离最近的灯火几米远，没有就是 INF。走到跟前听得见它烧着，远一点就没了。
+func warm(away: float) -> void:
+	var f: Dictionary = table["beds"]["flame"]
+	_near = pow(clampf(inverse_lerp(f["far_m"], f["near_m"], away), 0.0, 1.0), 2.0)
 
 
 ## 碎了：雨闷下去；放开：慢慢回来。
@@ -190,6 +226,34 @@ func hurt(shell: int, broke: bool, fatal: bool) -> void:
 func shatter(shell: int) -> void:
 	var k: String = "shatter/%d" % shell
 	_put(k, _fresh(k), table["shatter"]["db"], _pitch("shatter"))
+
+
+## 身上、手边别的动静：raise 刀举起来架着、dash 影穿、graze 擦着刀躲开、jump 起跳、window 翻窗、light 灯点着、sway 灯火晃一下、gasp 点不着。
+## dash 和 jump 分壳，shell = 第几段；别的不分。
+func act(k: String, shell: int = -1) -> void:
+	_act(k if shell < 0 else "%s_%d" % [k, shell])
+
+
+## 拔刀收刀：draw 没人催、慢慢拔，quick 一把抽出来，sheathe 收回背上。刀就一把，后一声顶掉前一声；写空的就是手松开了，不拔了。
+func blade(k: String) -> void:
+	if k == "":
+		_steel.stop()
+	else:
+		_act(k, _steel)
+
+
+## 慢慢拔，手搭上刀柄之前有一段抓背带的，要提前这么多格放。
+func draw_lead() -> int:
+	return roundi(float(table["acts"]["lead"]["draw"]) * Engine.physics_ticks_per_second)
+
+
+## 菜单：open 打开、move 换一个、press 定了、back 退回去。后一声顶掉前一声，按一下带出好几样来，听见的只有最后那样。
+func menu(k: String) -> void:
+	_act("menu_" + k, _paper)
+
+
+func _act(k: String, p: AudioStreamPlayer = null) -> void:
+	_put("act/" + k, _fresh("act/" + k), table["acts"]["db"][k], _pitch("acts"), 0.0, p)
 
 
 func _pitch(k: String) -> float:

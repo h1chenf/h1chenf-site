@@ -19,10 +19,12 @@ func open_from(page: Control) -> void:
 func back() -> void:
 	if not waiting.is_empty():
 		_stop("没改")
+		main.sound.menu("back")
 		return
 	close()
 	if _from != null:
 		_from.open()
+	main.sound.menu("back")
 
 
 func _build() -> void:
@@ -60,11 +62,13 @@ func _volume(to: Container, what: String, now: int, put: Callable) -> void:
 	bar.custom_minimum_size = Vector2(420.0, 0.0)
 	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	to.add_child(bar)
+	_heed(bar)
 	var n: Label = _label(to, str(now), PAPER)
 	bar.value_changed.connect(func(v: float) -> void:
 		put.call(int(v))
 		n.text = str(int(v))
 		main.set_loud()
+		main.sound.menu("move")
 		main.settings.write())
 	if _first == null:
 		_first = bar
@@ -104,6 +108,7 @@ func _stop(say: String) -> void:
 
 func _kept(say: String) -> void:
 	_stop(say)
+	main.sound.menu("press")
 	main.hud.reword()
 	main.settings.write()
 
@@ -135,7 +140,7 @@ func _input(e: InputEvent) -> void:
 
 func _took_key(k: Key) -> void:
 	if k == KEY_ESCAPE:
-		_stop("没改")
+		back()
 	elif waiting[1] == "pad":
 		_note.text = "这一格是手柄的，按手柄上的键；Esc 不改了"
 	elif not Keys.rebind(waiting[0], k):
@@ -146,7 +151,7 @@ func _took_key(k: Key) -> void:
 
 func _took_pad(at: Array) -> void:
 	if at == ["b", int(JOY_BUTTON_START)]:
-		_stop("没改")
+		back()
 	elif waiting[1] == "key":
 		_note.text = "这一格是键盘的，按键盘上的键；手柄 Start 不改了"
 	elif not Keys.rebind_pad(waiting[0], at):

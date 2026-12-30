@@ -24,7 +24,11 @@ var origin: Vector3 = Vector3.ZERO   ## 这间房的原点在第一章那张地�
 ##   {"to": 哪间, "x": 正中, "key": "up" 往里上石阶、"down" 往外下石阶}
 ## 翻窗这种两边对不上左右的，再写 "at": 落在那间的哪一点，"face": 朝哪边
 var ways: Array[Dictionary] = []
-var airs: Array[Array] = []          ## 从左到右 [从哪儿起, 是哪种地方]，雨和脚步照它换：street 巷子街上、open 没遮挡、eaves 有顶没墙、indoor 屋里。不填就没有雨
+## 从左到右 [从哪儿起, 是哪种地方]，雨、脚步、风和水声照它换，不填就没有雨：
+##   street 巷子街上，open 没遮挡，ledge 崖边、没遮挡、风大，eaves 有顶没墙，indoor 屋里
+##   boards 露天的木板，deck 有顶的木桥，底下有雨水淌走
+var airs: Array[Array] = []
+var flames: PackedFloat32Array = []  ## 一直烧着、走到跟前听得见的灯火，在房间里的左右。能点的灯不用写在这儿
 var places: Array[Array] = []        ## 从左到右 [从哪儿起, 叫什么]，写在按键说明里，说起来知道是哪儿
 
 

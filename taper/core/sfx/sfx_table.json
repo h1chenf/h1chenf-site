@@ -43,8 +43,20 @@
     -19.0,
     -16.3,
     -5.7
+   ],
+   "wood": [
+    -38.3,
+    -23.7,
+    -12.4,
+    -3.9
    ]
-  }
+  },
+  "wood": [
+   -38.9,
+   -25.9,
+   -14.5,
+   -3.5
+  ]
  },
  "snip": {
   "first": {
@@ -74,7 +86,10 @@
   "indoor": {
    "rain": "indoor",
    "rain_db": -10,
-   "step": "shell"
+   "step": "wood",
+   "beds": {
+    "flame": -12
+   }
   },
   "street": {
    "rain": "street",
@@ -82,11 +97,37 @@
   },
   "open": {
    "rain": "open",
-   "step": "wet"
+   "step": "wet",
+   "beds": {
+    "wind": -6
+   }
+  },
+  "ledge": {
+   "rain": "open",
+   "step": "wet",
+   "beds": {
+    "wind": 0
+   }
   },
   "eaves": {
    "rain": "eaves",
    "step": "dry"
+  },
+  "boards": {
+   "rain": "open",
+   "step": "wood",
+   "beds": {
+    "wind": -6,
+    "stream": -9
+   }
+  },
+  "deck": {
+   "rain": "eaves",
+   "step": "wood",
+   "beds": {
+    "stream": 0,
+    "wind": -9
+   }
   },
   "crane_fight": {
    "rain": [
@@ -370,6 +411,75 @@
    "hang": [70, 130],
    "kneel_hold": [45, 90],
    "idle_shaky": [20, 42]
+  }
+ },
+ "acts": {
+  "db": {
+   "draw": -15.5,
+   "quick": -8.9,
+   "sheathe": -15.0,
+   "raise": -23.9,
+   "dash_0": -21.4,
+   "dash_1": -20.5,
+   "dash_2": -17.4,
+   "dash_3": -13.9,
+   "graze": -8.7,
+   "jump_0": -27.9,
+   "jump_1": -22.3,
+   "jump_2": -18.9,
+   "jump_3": -13.5,
+   "light": -13.1,
+   "sway": -21.3,
+   "gasp": -18.2,
+   "window": -11.2,
+   "menu_open": -11.4,
+   "menu_move": -7.8,
+   "menu_press": -11.3,
+   "menu_back": -16.5
+  },
+  "n": {
+   "draw": 4,
+   "quick": 5,
+   "sheathe": 4,
+   "raise": 4,
+   "dash_0": 4,
+   "dash_1": 4,
+   "dash_2": 4,
+   "dash_3": 4,
+   "graze": 4,
+   "jump_0": 4,
+   "jump_1": 4,
+   "jump_2": 4,
+   "jump_3": 4,
+   "light": 3,
+   "sway": 3,
+   "gasp": 3,
+   "window": 4,
+   "menu_open": 3,
+   "menu_move": 6,
+   "menu_press": 4,
+   "menu_back": 3
+  },
+  "lead": {
+   "draw": 0.2,
+   "quick": 0.016,
+   "sheathe": 0.012,
+   "raise": 0.03,
+   "graze": 0.045
+  },
+  "pitch": 0.03
+ },
+ "beds": {
+  "wind": {
+   "db": -11.0
+  },
+  "stream": {
+   "db": -8.0
+  },
+  "flame": {
+   "db": -7.0,
+   "near_m": 1.0,
+   "far_m": 5.0
   }
  }
 }

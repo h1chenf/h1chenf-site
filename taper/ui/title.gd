@@ -9,6 +9,10 @@ const NUM: PackedStringArray = ["一", "二", "三"]
 var picking: bool = false            ## 在挑档那一层
 
 
+func _init() -> void:
+	_quiet = true                        # 一开游戏就是这一页，先只有雨声
+
+
 func open() -> void:
 	picking = false
 	super()
@@ -16,13 +20,14 @@ func open() -> void:
 
 func back() -> void:
 	if picking:
+		main.sound.menu("back")
 		_turn(false)
 
 
 func _turn(to_slots: bool) -> void:
 	picking = to_slots
 	_build()
-	_first.grab_focus()
+	_pick(_first)
 
 
 func _build() -> void:

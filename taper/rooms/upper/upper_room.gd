@@ -11,7 +11,7 @@ func _init() -> void:
 	right = 73.4
 	spawn = Vector2(20.9, 0.0)
 	places = [[-99.0, "晒坪"], [29.0, "风雨廊桥"]]
-	airs = [[-99.0, "open"], [29.0, "eaves"]]
+	airs = [[-99.0, "boards"], [29.0, "deck"]]
 	ways = [{"to": "village", "x": 20.9, "key": "down"}, {"to": "village", "x": 59.9, "key": "down"}]
 	hint = ["有石阶的地方按 {down}，下到街上"]
 

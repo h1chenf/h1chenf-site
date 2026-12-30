@@ -97,8 +97,8 @@ func _ready() -> void:
 	hero.struck.connect(_on_struck)
 	hero.parried.connect(_on_parried)
 	hero.was_hit.connect(_on_hurt)
-	hero.trod.connect(func(run: bool, land: bool) -> void: sound.tread(hero.shell_at(), run, land))
-	hero.grazed.connect(func() -> void: slow(GRAZED[0], GRAZED[1]))
+	hero.trod.connect(_on_trod)
+	hero.grazed.connect(_on_grazed)
 	hero.died.connect(_on_died)
 	set_loud()
 	_build_ui()
@@ -372,14 +372,30 @@ func _physics_process(_delta: float) -> void:
 	hud.queue_redraw()
 
 
-## 人在哪种地方，雨就换成哪种。从屋里翻窗出来，脚一沾地雨一下全打开：闷雨变成清晰的大雨。
+## 人在哪种地方，雨就换成哪种。从屋里翻窗出来，脚一沾地雨一下全打开：闷雨变成清晰的大雨。走到灯火跟前，听得见它烧着。
 func _listen_around() -> void:
 	if not _dropping:
 		sound.enter(room.air(hero.position.x))
 	elif hero.is_on_floor() and _door != DOOR[0]:            # 刚换过来那一格，他还记着自己踩在窗台上，不算
-		_dropping = false
-		sound.enter(room.air(hero.position.x), OUT)
+		_step_out()
+	sound.warm(_to_flame())
 	sound.step()
+
+
+func _step_out() -> void:
+	_dropping = false
+	sound.enter(room.air(hero.position.x), OUT)
+
+
+## 最近的一团灯火离他几米：点着的灯，还有房间里一直烧着的。没有就是 INF。
+func _to_flame() -> float:
+	var away: float = INF
+	for x: float in room.flames:
+		away = minf(away, absf(hero.position.x - x))
+	for l: Node3D in lamps():
+		if l.lit:
+			away = minf(away, absf(hero.position.x + room.origin.x - Lamps.ALL[l.id]["x"]))
+	return away
 
 
 ## 原速走一格。
@@ -460,6 +476,18 @@ func _on_parried(at: Vector2) -> void:
 	cam.push(Vector2(-hero.facing, 0.0), 2.0)
 
 
+## 一只脚沾地。翻窗出来的头一脚已经踩在外头了，先换成外头的地再响。
+func _on_trod(run: bool, land: bool) -> void:
+	if _dropping:
+		_step_out()
+	sound.tread(hero.shell_at(), run, land)
+
+
+func _on_grazed() -> void:
+	sound.act("graze")
+	slow(GRAZED[0], GRAZED[1])
+
+
 func _on_hurt() -> void:
 	ink.splash(Vector2(hero.position.x, hero.position.y + 1.0), 8, 1.8)
 	cam.push(Vector2(-hero.facing, 0.3), 3.5)
@@ -489,8 +517,10 @@ func _rest() -> bool:
 		var at: Dictionary = Lamps.ALL[l.id]
 		if at["room"] == room_id and absf(hero.position.x + room.origin.x - at["x"]) < Lamps.REACH:
 			if fighting():
+				sound.act("sway" if l.lit else "gasp")
 				l.refuse()
 				return true
+			sound.act("sway" if l.lit else "light")
 			save.rest(l.id)
 			l.touch()
 			hero.hp = hero.full
@@ -511,6 +541,8 @@ func _look_for_way() -> void:
 		if go:
 			_way = w
 			_door = 0
+			if w.has("at"):
+				sound.act("window")
 			hero.pad.take(w.get("dir", 0), hero.running)
 			return
 

@@ -203,7 +203,9 @@ func _count_down() -> void:
 	for v: String in ["_dodge_cd", "_parry_cd", "_strike_t", "_riposte", "_atk_buf", "_jump_buf", "_dodge_buf", "_parry_buf",
 			"hurt_t", "safe_t", "_hang", "_landed", "_keep"]:
 		set(v, maxi(int(get(v)) - 1, 0))
+	var had: bool = blade.held
 	blade.step()
+	_ring_blade(had)
 	if _by == "guard":
 		_guard_t += 1
 	_push = move_toward(_push, 0.0, Nums.PUSH_DECAY / TICK)
@@ -216,6 +218,15 @@ func _count_down() -> void:
 		parry_t += 1
 		if parry_t > int(shell["open"]):
 			parry_t = -1
+
+
+## 刀单独拔、单独收的声音。慢慢拔的，手一抓上背带就响起来；一把抽出来的、送回背上的，响在刀离开背、落回背的那一格。
+func _ring_blade(had: bool) -> void:
+	if blade.part.begins_with("draw"):
+		if blade.k == int(moves.get_move("draw")["grab"]) - sound.draw_lead():
+			sound.blade("draw")
+	elif blade.held != had:
+		sound.blade("quick" if blade.held else "sheathe")
 
 
 ## 这一格按下了什么。
@@ -308,6 +319,7 @@ func jump() -> void:
 	_coyote = 0
 	_jump_buf = 0
 	_jumping = true
+	sound.act("jump", shell_at())
 	var dir: int = pad.side()
 	var drawn: int = _drawn_face()
 	if dir != 0:
@@ -351,6 +363,7 @@ func dodge() -> void:
 	_riposte = 0
 	_glide_v = 0.0
 	dodge_t = 0
+	sound.act("dash", shell_at())
 
 
 ## 碎过 deaths 次，换上那一段壳。血不在这儿补。
@@ -380,6 +393,8 @@ func parry() -> void:
 	_parry_cd = shell["cd"]
 	parry_pose = Nums.PARRY_POSE
 	parry_n = 0
+	if blade.held and _by != "guard":
+		sound.act("raise")
 	if _by == "guard" and blade.held:       # 上一下还没放下就又架：刀接着举着，别落下去再抬
 		_on_guard("guard", figure.nearest(PackedInt32Array(range(Nums.GUARD_UP + 1)), int(moves.get_move("guard")["start"]), facing != figure.face()), 2)
 	elif blade.held and figure.raised():    # 正拔到一半、收到一半，刀还在肩上：直接递到身前，别先落到腰那儿再抬
@@ -1024,6 +1039,8 @@ func _take_hit(from_x: float, dmg: int, broke: bool, f: Foe) -> void:
 	_vy = Nums.HURT_HOP
 	_queued = false
 	_keep = Nums.SHEATHE
+	if blade.part.begins_with("draw") and not blade.held:
+		sound.blade("")                         # 刀还没拔出来就挨了一下
 	blade.clear()
 	if broke:
 		blade.hold(true)
@@ -1069,6 +1086,8 @@ func _draw() -> void:
 	figure.on_ground = is_on_floor() and _vy <= 0.0 and not _aloft()
 	var clip: Dictionary = mv if not mv.is_empty() else (moves.get_move(_guard) if _by == "guard" and hurt_t <= 0 else {})
 	if not clip.is_empty() and int(clip["grab"]) > 0 and (mt if not mv.is_empty() else _guard_t) >= int(clip["grab"]):
+		if not blade.held:
+			sound.blade("quick")
 		blade.hold(true)                        # 手搭上刀柄了
 	blade.shift(clip, mt if not mv.is_empty() else _guard_t)
 	figure.held = blade.held

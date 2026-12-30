@@ -1,9 +1,12 @@
 extends "res://ui/pen.gd"
 ## 一整页菜单的底子：标题（title.gd）、停住（pause.gd）、设置（options.gd）都从它长出来。开着的时候游戏停着，见 main.gd 的 halted()。
 ## 每次打开重新搭：窗口拖大拖小了，字要跟着变。鼠标点，或者方向键选、回车定，手柄也行；Esc、手柄 B 退回去。
+## 声音也在这儿：open() 摊开一声，按钮按下去一声，他自己挪到别的按钮上一声，back() 合上一声。按钮用 _button() 摆、替他选用 _pick()，就都有了。
 
 var main: Node3D
 var _first: Control                  ## 打开时选中哪个
+var _quiet: bool = false             ## 打开时不出声
+var _picking: bool = false           # 正替他选，不是他自己挪过去的
 
 
 func _ready() -> void:
@@ -12,10 +15,12 @@ func _ready() -> void:
 
 
 func open() -> void:
+	if not _quiet:
+		main.sound.menu("open")
 	_build()
 	visible = true
 	if _first != null:
-		_first.grab_focus()
+		_pick(_first)
 
 
 func close() -> void:
@@ -24,7 +29,22 @@ func close() -> void:
 
 ## 按 Esc、手柄 B：退一层。
 func back() -> void:
+	main.sound.menu("back")
 	close()
+
+
+## 替他选中这一个，不出声。
+func _pick(c: Control) -> void:
+	_picking = true
+	c.grab_focus()
+	_picking = false
+
+
+## 他自己挪到这一个上，响一声。
+func _heed(c: Control) -> void:
+	c.focus_entered.connect(func() -> void:
+		if not _picking:
+			main.sound.menu("move"))
 
 
 func _build() -> void:
@@ -64,13 +84,13 @@ func _ask(col: Container, yes: String) -> Callable:
 	show_it.call(false)
 	no.pressed.connect(func() -> void:
 		show_it.call(false)
-		(from[0] if is_instance_valid(from[0]) else _first).grab_focus())
+		_pick(from[0] if is_instance_valid(from[0]) else _first))
 	return func(say: String, act: Callable) -> void:
 		words.text = say
 		todo[0] = act
 		from[0] = get_viewport().gui_get_focus_owner()
 		show_it.call(true)
-		no.grab_focus()                  # 拿键盘、手柄选的，再按一下是算了
+		_pick(no)                        # 拿键盘、手柄选的，再按一下是算了
 
 
 func _look(px: int) -> Theme:
@@ -122,6 +142,8 @@ func _label(to: Container, s: String, c: Color = DIM) -> Label:
 func _button(to: Container, s: String, act: Callable) -> Button:
 	var b: Button = Button.new()
 	b.text = s
+	_heed(b)
+	b.pressed.connect(main.sound.menu.bind("press"))         # 先响再办事：办的事自己有声音的，顶掉这一声
 	if act.is_valid():
 		b.pressed.connect(act)
 	to.add_child(b)
