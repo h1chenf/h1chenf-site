@@ -9,6 +9,8 @@ const GLB: String = "res://rooms/foot/assets/foot.glb"
 const FLAME: Vector3 = Vector3(7.5, 2.17, -2.6)          ## 火苗。第一章那盏灯就在这儿
 const WALLS: Vector3 = Vector3(0.0, 0.0, -3.6)           ## 两面墙的原点，不转
 const TREE: Vector3 = Vector3(9.9, 0.0, -2.65)           ## 挂灯的枯树，根在灯右边，往左斜过去
+const Lamp: GDScript = preload("res://rooms/film/lamp.gd")
+const KNOT: Vector3 = FLAME + Vector3(0.0, 1.48, 0.0)    ## 绳头，正好是枝子的底下。绳结是照这棵树这个位置绕的，树一挪就对不上
 const PARTS: Dictionary[String, Array] = {
 	"road": ["ground", "monastery_stone_floor", 2.4, 0.85, 1.0, 0.25, 0.45], "ground": ["ground", "brown_mud_03", 3.0, 0.8, 0.8, 0.21, 0.85],
 	"mud": ["ground", "brown_mud_03", 2.0, 0.95, 0.8, 0.16, 0.6], "bed": ["ground", "brown_mud_03", 3.0, 1.0, 0.5, 0.10, 0.9],
@@ -125,8 +127,20 @@ func _plants() -> void:
 		tall.free()
 
 
-## 灯还是残石古亭那盏黑框风灯，挂在枯树横着的那截干底下。绳子接长一截。
+var lantern: Node3D                  ## 吊着的铁笼灯（rooms/film/lamp.gd）；模型没到就是空的
+
+
+## 铁笼灯系在枯树横着的那截干底下，灯芯正好在 FLAME。模型没到，先用残石古亭那盏黑框风灯，绳子接长一截。
 func _props() -> void:
+	if ResourceLoader.exists(Kit.DIR + "models/zc_lamp_cage.glb"):
+		lantern = Lamp.hang(kit, "cage")
+		_hang(lantern, KNOT, 1.0, 0.030, 0.0)
+		lantern.lit = 1.0
+		var lash: MeshInstance3D = kit.scan("zc_lamp_lash", "", 0.45)          # 绳子在枝子上绕的两圈和两个半结，灯晃它不晃
+		lash.position = KNOT
+		lash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(lash)
+		return
 	super()
 	if _hung.is_empty():
 		return
@@ -141,6 +155,13 @@ func _props() -> void:
 	cord.material_override = black
 	cord.layers = L_TWIG
 	(_hung[0]["node"] as Node3D).add_child(cord)
+
+
+func _process(dt: float) -> void:
+	super(dt)
+	if lantern != null:
+		lamps[0].position = lantern.transform * lantern.fire
+		halo.position = lamps[0].position + HALO_BACK
 
 
 ## 墙头、枯树没有檐，不滴水。
@@ -169,7 +190,7 @@ func _fogs() -> Array[Array]:
 	return [
 		["后雾", Vector3(0, 6.0, -52.0), Vector3(260, 40, 70), 0.0080, 0.56, 9.0, 0.35, 1000.0],
 		["墙脚的雾", Vector3(0.0, 1.0, -2.45), Vector3(60, 3.4, 2.0), 0.075, 0.9, 0.9, 0.6, 0.9],
-		["高墙跟前的雾", Vector3(-0.3, 1.7, -2.4), Vector3(6.4, 4.4, 1.9), 0.075, 0.9, 0.9, 0.35, 2.2],
+		["高墙跟前的雾", Vector3(-0.3, 1.7, -2.4), Vector3(6.4, 4.4, 1.9), 0.075, 0.9, 0.9, 0.10, 2.2],
 		["人身后的亮", Vector3(-9.5, 2.0, -9.5), Vector3(17.0, 9.0, 7.0), 0.075, 0.9, 3.5, 0.4, 5.0],
 		["灯边的潮气", Vector3(7.3, 2.3, -4.4), Vector3(9.5, 5.2, 3.6), 0.030, 0.6, 1.6, 0.35, 1000.0],
 		["地气", Vector3(0, 1.6, -11.0), Vector3(260, 7.0, 11.0), 0.050, 0.60, 2.0, 0.55, 4.0],
