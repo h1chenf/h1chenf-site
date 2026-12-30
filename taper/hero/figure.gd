@@ -19,6 +19,8 @@ const ON_GROUND: float = 0.05        ## 脚尖低过这么高，算踩着地
 const BACKSTEP: float = -0.7          ## 腿能往身后伸多远：大腿、小腿连成的那条线，离身子往下的方向多少弧度
 const BACKSTEP_OFF: float = 0.8      ## 再往后，膝盖就得弯着，最多再过这么多
 const TIPTOE: float = 0.1            ## 踮脚踮到顶：脚尖比小腿那条线还往前这么多弧度
+const HEEL_UP: float = 0.7           ## 揉的时候留在身后的那只脚，脚跟最多踮起来这么多弧度，再不够胯才往下坐
+const RISE: float = 0.015            ## 揉的时候胯坐下去了，一格最多起来这么多
 const TOE_DOWN: float = 3.0          ## 迈的时候脚尖往下垂：脚抬高一米，垂这么多弧度
 const SCUFF: float = 0.005           ## 揉到半道，抬着的脚鞋底最多比地低这么多，再低就把脚踝提上去
 const UNHURRIED: int = 12            ## 揉的格数到这么多，脚就一只一只好好迈：踩着的钉死，抬起来才挪、才转，落稳了才轮到另一只
@@ -145,6 +147,7 @@ var _set: Array[Quaternion] = [Quaternion.IDENTITY, Quaternion.IDENTITY]        
 var _tip: Array[float] = [0.0, 0.0]
 var _down: Array[bool] = [false, false]          # 那时候踩没踩着地
 var _sunk: Array[float] = [0.0, 0.0]             # 那时候鞋底已经比地低多少（负的），没低 = 0
+var _sat: float = 0.0                            # 揉的时候胯正坐下去多少
 var _under: Array[PackedVector3Array] = []       # 右脚、左脚的鞋底：脚跟（记在脚上）、脚掌和脚尖（记在脚尖那根上）
 var _lands: Array[bool] = [false, false]         # 那时候抬着，新动作里踩着地
 var _span: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]       # 揉到几成起迈，到几成落下
@@ -306,6 +309,7 @@ func blend(n: int, most: int = 8) -> void:
 		_down[s] = g[_leg[s][3]].origin.y + _was_up < ON_GROUND
 		_sunk[s] = minf(0.0, _lowest(s, g[_leg[s][2]], g[_leg[s][3]]) + _was_up + _drawn_y - _floor)
 	_was_face = _face
+	_sat = 0.0
 	_spun = false
 	_ways.clear()
 	_mix = 0
@@ -889,13 +893,15 @@ func _tread(goal: Array[Transform3D], to_up: float) -> void:
 			done[s] = smoothstep(0.0, 0.75, u)
 			spots[s] = _stood[s].lerp(to[s], done[s])
 			spots[s].y = lerpf(_stood[s].y, to[s].y, smoothstep(0.125, 1.0, u))
-			if neat:
+			if neat:                            # 离落脚的地方还远的，路上再抬一抬，不贴着地扫过去
+				spots[s].y += maxf(_lift[s] - (_stood[s].y - to[s].y) * 0.5, 0.0) * sin(PI * minf(u / 0.75, 1.0))
 				_sole(g, goal, s, done[s], 0.0)
 		else:
 			continue
 		spots[s].x = (spots[s].x - _drawn_x) * _face
 		spots[s].y -= up
 	if neat:
+		_tiptoe(g, spots)
 		_crouch(g, spots)
 	_shallow(g, goal, to_up, spots, 0.0)
 	if neat:
@@ -924,7 +930,7 @@ func _plan_steps(goal: Array[Transform3D], to_up: float, far: Array[float], neat
 	for s: int in 2:
 		_lands[s] = slow and not _down[s] and goal[_leg[s][3]].origin.y + to_up < ON_GROUND
 		_span[s] = Vector2(0.0, 1.0) if _down[s] else Vector2(0.0, 0.8)
-		_lift[s] = 0.0 if far[s] < least else (minf(0.028 + far[s] * 0.08, 0.05) if neat else clampf(0.02 + far[s] * 0.2, 0.03, 0.08))
+		_lift[s] = 0.0 if far[s] < least else (minf(0.028 + far[s] * 0.08, 0.08) if neat else clampf(0.02 + far[s] * 0.2, 0.03, 0.08))
 	if slow and _down[0] and _down[1] and minf(far[0], far[1]) > least:
 		var first: int = 0 if far[0] >= far[1] else 1
 		if to_go != 0.0 and absf(far[0] - far[1]) < 0.02:
@@ -932,9 +938,10 @@ func _plan_steps(goal: Array[Transform3D], to_up: float, far: Array[float], neat
 		_span[first] = Vector2(0.0, 0.52 if neat else 0.6)
 		_span[1 - first] = Vector2(0.48 if neat else 0.4, 1.0)
 	for s: int in 2:
-		if neat and _lands[s] and _down[1 - s] and far[1 - s] > least:            # 抬着的先落稳，踩着的再挪
-			_span[s] = Vector2(0.0, 0.55)
-			_span[1 - s] = Vector2(0.45, 1.0)
+		if neat and _lands[s] and _down[1 - s] and far[1 - s] > least:            # 抬着的先落稳，踩着的再挪；谁的路远，谁多占几格
+			var part: float = clampf(far[s] / (far[s] + far[1 - s]), 0.45, 0.72)
+			_span[s] = Vector2(0.0, part)
+			_span[1 - s] = Vector2(part - 0.1, 1.0)
 
 
 ## 脚掌跟着迈的那一步转，不跟着身子揉：踩着的时候一点不拧。by = 转了几成，tip = 脚尖再往上抬多少弧度（负的是往下垂）。
@@ -950,16 +957,45 @@ func _lowest(s: int, foot: Transform3D, toe: Transform3D) -> float:
 	return minf((foot * _under[s][0]).y, minf((toe * _under[s][1]).y, (toe * _under[s][2]).y))
 
 
-## 两脚叉开了，腿不够长，脚就踩不到地：把胯放低一点。
-func _crouch(g: Array[Transform3D], spots: Array[Vector3]) -> void:
-	var low: float = 0.0
+## 脚踝在 to，胯要放低多少这条腿才够得着。负的 = 够得着，还有富余。
+func _short(g: Array[Transform3D], s: int, to: Vector3) -> float:
+	var hip: Vector3 = g[_leg[s][0]].origin
+	var long: float = (hip.distance_to(g[_leg[s][1]].origin) + g[_leg[s][1]].origin.distance_to(g[_leg[s][2]].origin)) * 0.996
+	var side: float = Vector2(to.x - hip.x, to.z - hip.z).length()
+	return hip.y - to.y - sqrt(maxf(long * long - side * side, 0.0))
+
+
+## 人往前去了，留在身后的那只脚够不着：先踮脚跟，脚掌前头照旧贴着地，脚踝抬起来往前送，够得着就不再踮。不然整个人往下一蹲，那只脚一迈开又猛地弹起来。
+func _tiptoe(g: Array[Transform3D], spots: Array[Vector3]) -> void:
 	for s: int in 2:
-		if spots[s] == Vector3.INF:
+		if spots[s] == Vector3.INF or spots[s].x > g[_leg[s][0]].origin.x or _short(g, s, spots[s]) <= 0.0:
 			continue
-		var hip: Vector3 = g[_leg[s][0]].origin
-		var long: float = (hip.distance_to(g[_leg[s][1]].origin) + g[_leg[s][1]].origin.distance_to(g[_leg[s][2]].origin)) * 0.996
-		var side: float = Vector2(spots[s].x - hip.x, spots[s].z - hip.z).length()
-		low = maxf(low, hip.y - spots[s].y - sqrt(maxf(long * long - side * side, 0.0)))
+		var foot: int = _leg[s][2]
+		var toe: int = _leg[s][3]
+		var ball: Vector3 = spots[s] + g[foot].basis * _pos[toe]
+		var at: Callable = func(a: float) -> Vector3: return ball + (spots[s] - ball).rotated(Vector3.BACK, -a)
+		var a: float = HEEL_UP
+		if _short(g, s, at.call(a)) < 0.0:
+			var less: float = 0.0
+			for i: int in 10:
+				var mid: float = (less + a) * 0.5
+				if _short(g, s, at.call(mid)) < 0.0:
+					a = mid
+				else:
+					less = mid
+		var flat: Quaternion = g[foot].basis.get_rotation_quaternion() * _rot[toe]
+		spots[s] = at.call(a)
+		g[foot].basis = Basis(Vector3.BACK, -a) * g[foot].basis
+		_rot[toe] = (g[foot].basis.get_rotation_quaternion().inverse() * flat).normalized()
+
+
+## 两脚叉开了，腿不够长，脚就踩不到地：把胯放低一点。身后那只脚一迈开就够得着了，胯慢慢起来，不猛地弹起来，揉完正好站直。
+func _crouch(g: Array[Transform3D], spots: Array[Vector3]) -> void:
+	var low: float = maxf(_sat - maxf(RISE, _sat / float(maxi(_mix_n - _mix + 1, 1))), 0.0)
+	for s: int in 2:
+		if spots[s] != Vector3.INF:
+			low = maxf(low, _short(g, s, spots[s]))
+	_sat = low
 	_pos[_hips] += g[_sk.get_bone_parent(_hips)].basis.inverse() * Vector3(0.0, -low, 0.0)
 	for b: int in _n:
 		g[b].origin.y -= low

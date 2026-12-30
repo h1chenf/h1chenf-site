@@ -154,12 +154,14 @@ func _hand() -> void:
 
 
 ## 边抬手边挪的那几步（往后退半步、走过来停下、掉过头来），脚踩着地就钉在原地，要挪就抬起来迈；也不许两只脚一起悬着。
+## 隔着几米走过来的，走到哪一步停下都一样，身子不猛地一蹲一弹。
 func _feet() -> void:
 	_new()
 	var slid: Array = [0.0]
 	var hung: Array = [0.0]
+	var bob: Array = [0.0]
 	for id: String in Lamps.ALL:
-		for off: float in [-0.8, -0.65, -0.5, -0.25, -0.15, 0.0, 0.15, 0.3]:
+		for off: float in [-3.9, -3.5, -3.1, -2.9, -2.7, -2.3, -2.1, -1.5, -1.2, -0.8, -0.65, -0.5, -0.25, -0.15, 0.0, 0.15, 0.3]:
 			for face: int in [1, -1]:
 				await _by(id, off)
 				h.reset(h_at(h.position.x), face)
@@ -169,10 +171,15 @@ func _feet() -> void:
 				await t.tap("use")
 				var was: Array[Vector2] = [_toe("R"), _toe("L")]
 				var gone: Array[float] = [0.0, 0.0]
-				for i: int in 120:
+				var high: float = h.position.y + h.figure.bone_at("head").y
+				for i: int in 180:
 					if h._lit:
 						break
 					await t.ticks(1)
+					var head: float = h.position.y + h.figure.bone_at("head").y
+					if h._by == "rest" and absf(head - high) > bob[0]:
+						bob = [snappedf(absf(head - high), 0.001), what, h._still_t]
+					high = head
 					var now: Array[Vector2] = [_toe("R"), _toe("L")]
 					for s: int in 2:
 						if h._by == "rest" and h._still_t > 0 and was[s].y < low[s] and now[s].y < low[s]:
@@ -184,6 +191,7 @@ func _feet() -> void:
 					slid = [maxf(gone[0], gone[1]), what]
 	t.ok(slid[0] < 0.03, "点灯以前挪的那几步，脚不贴着地滑", slid)
 	t.ok(hung[0] < 0.03, "总有一只脚踩着地", hung)
+	t.ok(bob[0] < 0.025, "走到哪一步停下来，身子都不猛地一蹲一弹", bob)
 
 
 ## 脚尖在房间里的哪儿（横着的）、离他站的地多高。
