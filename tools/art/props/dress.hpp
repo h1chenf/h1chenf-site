@@ -48,7 +48,7 @@ static void trim(field& f, float R, float least = 0.095f) {
 	for (size_t i = 0; i < a.size(); i++) if (std::fabs(f.a[i]) < 0.25f) f.a[i] = std::max(f.a[i], 4.0f * R * (least - a[i]));
 }
 // 又窄又深的缝、里头的空肚子填上：比 2r 窄的口子，从口上算起只留 deep 深。不填的话网格从缝里钻进去，正面看是一块一块死黑的多边形，面数也白白花在看不见的地方
-static float PLUG = 0.09f;                                     // r（米）；窄缝留 0.8 r 深
+static float SHUT = 0.09f;                                     // r（米）；窄缝留 0.8 r 深
 static void plug(field& f, float r) {
 	if (r <= 0) return;
 	field c; c.size(f.o, f.o + V(f.nx - 1.0f, f.ny - 1.0f, f.nz - 1.0f) * f.h, std::fmax(f.h, r / 3.2f));
@@ -79,14 +79,14 @@ template <class S, class T> static void quarry(const box& all, const work& k, S 
 	if (draft()) {
 		#pragma omp parallel for
 		for (size_t i = 0; i < near.a.size(); i++) near.a[i] += WORN.a[i];
-		G = std::move(near); plug(G, PLUG); trim(G, 0.085f); keep_big(G); redistance(G, 4); return;
+		G = std::move(near); plug(G, SHUT); trim(G, 0.085f); keep_big(G); redistance(G, 4); return;
 	}
 	redistance(near, 4);
 	soften(near, 2, 0.6f, [](v3) { return 1.0f; });
 	LOD_G = MAIN().lod(k.fine);
 	pour(G, B.lo, B.hi, k.fine, [&](v3 p) { return dress(base(p) + WORN.at(p), near, p); }, k.slack + 0.4f);
 	tell("细格子填完");
-	plug(G, PLUG);
+	plug(G, SHUT);
 	tell("窄缝填浅");
 	drizzle(G, drops(B, k.per * 7.0f), 260, k.bite * 0.2f, k.fine * 2.7f, 0.65f, 0.012f, 2, where);
 	trim(G, 0.065f);
