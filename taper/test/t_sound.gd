@@ -160,6 +160,8 @@ func _broke() -> void:
 	s.heard.clear()
 	h._take_hit(1.0, 1, true, m.foes()[0])
 	t.ok(", ".join(s.heard) == "parry", "架崩：铁先响", s.heard)
+	var late: int = await _until(func() -> bool: return "burst" in s.heard, 20)
+	t.ok(late - 1 == s.BURST_LATE, "隔 %d 格绷断" % s.BURST_LATE, late - 1)            # 响了，要到下一格才看得见
 	await t.ticks(8)
 	t.ok(", ".join(s.heard) == "parry, burst, hurt/0", "紧跟着线绷断，挨打声最后", s.heard)
 	await t.put(0.0)

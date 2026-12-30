@@ -100,9 +100,9 @@ func _gather(k: String, from: String, n: int, ext: String = "wav") -> void:
 func step() -> void:
 	for d: Dictionary in _later:
 		d["wait"] -= 1
-		if d["wait"] <= 0:
+		if d["wait"] < 0:                   # 放进来的那一格自己也走到这儿，不算
 			(d["go"] as Callable).call()
-	_later = _later.filter(func(d: Dictionary) -> bool: return d["wait"] > 0)
+	_later = _later.filter(func(d: Dictionary) -> bool: return d["wait"] >= 0)
 	_fade()
 	_veil.x = move_toward(_veil.x, _veil_to.x, _veil_by.x)
 	_veil.y = move_toward(_veil.y, _veil_to.y, _veil_by.y)
