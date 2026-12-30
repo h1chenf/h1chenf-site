@@ -181,6 +181,8 @@ func apply() -> void:
 	_attr.dof_blur_far_enabled = on["景深"] and forward
 	_attr.dof_blur_near_enabled = on["景深"] and forward
 	rain.set_on(on["雨"])
+	stage.kit.falling = on["雨"]
+	stage.kit.weather(stage.kit.wind, stage.kit.rain)
 	_post.visible = on["胶片"]
 	var mode: int = aa if on["抗锯齿"] else 0
 	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_DISABLED][mode]

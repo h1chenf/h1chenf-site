@@ -17,7 +17,7 @@ const PARTS: Dictionary[String, Array] = {
 	"cliff_left": ["far", "mossy_rock", 7.0, 0.5, 0.8, 0.19, 0.9], "cliff_right": ["far", "mossy_rock", 7.0, 0.5, 0.8, 0.19, 0.9],
 }
 const PALE: Dictionary[String, Dictionary] = {
-	"under": {"key_gain": 0.05, "sheen": 0.25},
+	"under": {"key_gain": 0.45, "sheen": 0.45},
 	"cliff_left": {"key_gain": 0.35, "sheen": 0.3, "grain": 1.6, "haze": 0.64, "haze_foot": 0.4, "haze_high": 7.0, "haze_side": 0.5, "haze_light": 0.15, "haze_from": Vector2(-30.0, 2.0)},
 	"cliff_right": {"key_gain": 0.3, "sheen": 0.3, "grain": 1.6, "haze": 0.45, "haze_foot": 0.55, "haze_high": 3.2, "haze_side": 0.0, "haze_light": 0.15},
 }
