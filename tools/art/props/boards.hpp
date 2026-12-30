@@ -20,7 +20,7 @@ struct Part {
 };
 // flags：1 = 上头那条边（+u）跟别的板对缝，2 = 下头那条边（-u）对缝，4 = 这一件一直泡着，8 = 刚换上的新板
 struct Water { v3 n; float d, now, scum, slime, wob, tide, stain; };              // 一道水线：面朝哪、多高；now = 1 现在的水面，0 是从前的；tide 是水面上头常年湿着的一截有多高，stain 是发黑的水渍爬到多高
-struct World { int nw; float floor_y, mud, moss, soot; int seed; v3 rain; float pad; Water w[4]; };
+struct World { int nw; float floor_y, lift, moss, airy; int seed; v3 rain; float pad; Water w[4]; };      // lift 背着光的木头本色乘几，airy 缝里的暗松掉几成
 
 static const Part* PARTS; static const Node* NODES; static const Feat* FEATS; static int NPART; static World W;
 
@@ -404,12 +404,14 @@ static float detail(const Part& P, float s, float u, float v, float ex, float sm
 			float ds = s - e.s, dl;
 			if (log_ && flat < 0.5f) { float g = std::atan2(v, u) - e.u; g -= 6.2831853f * std::floor(g / 6.2831853f + 0.5f); dl = g * R; } else { if (log_ && flat < 0.5f) continue; dl = u - e.u; }
 			if (std::fabs(dl) > 0.05f) continue;
-			if (e.kind == F_PLUG) {                                                   // 铲钉眼：斜着凿的小槽，钉子打进去再拿桐油灰抹平
-				float y = dl / e.l, wide = e.w * (0.72f - 0.38f * y) * (1.0f + 0.25f * gn(V(dl * 90.0f, ds * 90.0f, 0), e.seed));
-				float x = std::fmax(std::fabs(ds) / wide, std::fabs(y)), in = step01(1.05f, 0.88f, x), lip = bell(x - 1.02f, 0.10f);
-				bool full = e.d > 0;
-				if (full) { float c = gn(V(dl * 150.0f, ds * 150.0f, 0), e.seed + 5); H += in * (0.0008f + 0.0006f * c) + lip * 0.0012f; k.plug = std::fmax(k.plug, in * (1.0f - 0.8f * step01(0.35f, 0.5f, c))); }
-				else { H += in * 0.0065f * (0.6f + 0.4f * y); k.hole = std::fmax(k.hole, in); }
+			if (e.kind == F_PLUG) {                                                   // 铲钉眼：凿子斜着铲几下的小槽，上宽下窄，钉子打进去再拿桐油灰抹平。一个一个歪的、长短不一样，边上顺着木纹撕掉几丝，灰掉了半边
+				const float th = 0.62f * (rnd1(1, e.seed) - 0.5f), ct = std::cos(th), sn = std::sin(th), L_ = e.l * (0.80f + 0.55f * rnd1(2, e.seed)), y = (dl * ct + ds * sn) / L_, xs = ds * ct - dl * sn;
+				const float tear = gn(V(dl * 520.0f, xs > 0 ? 1.5f : 7.5f, 0), e.seed + 2), rag = 1.0f + 0.30f * gn(V(dl * 95.0f, xs > 0 ? 0.5f : 3.5f, 0), e.seed) + 0.55f * std::fmax(tear, 0.0f);
+				const float wide = e.w * mix(0.86f, 0.34f + 0.30f * rnd1(3, e.seed), step01(-1.0f, 1.0f, y)) * rag, top = 1.0f + 0.22f * gn(V(ds * 260.0f, 2.5f, 0), e.seed + 3);
+				const float x = std::pow(std::pow(std::fabs(xs) / wide, 2.6f) + std::pow(std::fabs(y) / top, 2.6f), 1.0f / 2.6f), in = step01(1.06f, 0.86f, x), lip = bell(x - 1.04f, 0.10f);
+				const float c = gn(V(dl * 150.0f, ds * 150.0f, 0), e.seed + 5), left = e.d > 0 ? step01(0.02f, 0.16f, 0.62f * gn(V(dl * 58.0f, ds * 58.0f, 0), e.seed + 6) + 0.45f * c + 0.55f * (rnd1(4, e.seed) - 0.18f)) : 0.0f;      // 灰还剩哪几块
+				H += in * (left * (0.0010f + 0.0007f * c) + (1.0f - left) * 0.0062f * (0.62f + 0.38f * y)) + left * lip * 0.0010f;
+				k.plug = std::fmax(k.plug, in * left); k.hole = std::fmax(k.hole, in * (1.0f - left));
 			} else {
 				float x = std::sqrt(ds * ds + dl * dl) / e.w + 0.12f * gn(V(ds * 220.0f, dl * 220.0f, 0), e.seed);
 				if (e.kind == F_HOLE) { float in = step01(1.05f, 0.75f, x); H += in * 0.0080f; k.hole = std::fmax(k.hole, in); }

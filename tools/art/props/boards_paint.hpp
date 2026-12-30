@@ -144,7 +144,7 @@ static Paint paint(const Part& P, const Mark& m, Ctx& c, v3 nn) {
 	t *= (1.0f - 0.55f * seam) * mix(0.50f, 1.0f, step01(0.05f, 0.55f, c.ao));
 	// 桐油灰
 	float pt = std::fmax(putty_at(P, c, c.p, c.u, c.v), m.plug);
-	if (pt > 0) { float g = gn(c.p * 120.0f, 831), k = 0.42f * (0.84f + 0.35f * g + 0.25f * big) * mix(0.70f, 1.0f, ex * 0.6f + 0.4f * c.ao); t = mix(t, k, 0.90f * pt); hue = mix(hue, V(1.09f, 1.0f, 0.82f), pt); rough = mix(rough, 0.93f, pt); damp *= 1.0f - 0.5f * pt; }
+	if (pt > 0) { float g = gn(c.p * 120.0f, 831), k = 0.42f * (0.84f + 0.35f * g + 0.25f * big) * mix(0.70f, 1.0f, ex * 0.6f + 0.4f * c.ao) * (1.0f - 0.40f * A * m.plug); t = mix(t, k, 0.90f * pt); hue = mix(hue, V(1.09f, 1.0f, 0.82f), pt); rough = mix(rough, 0.93f, pt); damp *= 1.0f - 0.5f * pt; }
 	t *= 1.0f - 0.86f * m.hole;
 	// 钉子和锈
 	float spot, run = rust_at(P, c, &spot);
@@ -165,8 +165,11 @@ static Paint paint(const Part& P, const Mark& m, Ctx& c, v3 nn) {
 	// 平处凹的地方汪着雨水
 	c.puddle = step01(0.991f, 0.998f, up) * ex * step01(0.12f, 0.26f, fbm(V(c.p.x * 4.2f, 0.5f, c.p.z * 4.2f), 3, W.seed + 841) + 55.0f * (c.H - 0.0025f)) * (1.0f - ms) * (1.0f - m.knot);
 	if (c.puddle > 0) { t *= mix(1.0f, 0.62f, c.puddle); rough = mix(rough, 0.12f, c.puddle); damp = mix(damp, 1.0f, c.puddle); }
+	// 整件侧着、背着光的，正面黑成一片：只把照不到直射光的那几面提起来，朝右上迎着光的棱照旧，不然棱白过了头
+	if (W.lift != 1.0f && !stone) t *= mix(mix(W.lift, 1.0f + 0.15f * (W.lift - 1.0f), step01(-0.15f, 0.25f, dot(c.n, V(0.45f, 0.55f, -0.70f)))), 1.0f, 0.85f * pt);
 	o.alb = hue * clampf(t, 0.010f, 0.80f); o.rough = clampf(rough, 0.05f, 1.0f); o.damp = sat(damp);
 	c.dark = mix(0.30f, 1.0f, c.ao) * (1.0f - 0.72f * m.crack) * (1.0f - 0.55f * m.hole) * (1.0f - 0.30f * m.rim) * (1.0f - 0.30f * (1.0f - hard) * mix(0.4f, 1.0f, ex)) * (1.0f - 0.35f * seam);
+	if (!stone) c.dark = 1.0f - (1.0f - c.dark) * (1.0f - W.airy);
 	return o;
 }
 
@@ -238,7 +241,7 @@ static Paint sheet_skin(const Part& P, Ctx& c, v3* wn, float* disp) {
 		litter = std::fmax(litter, on * bell(up - at_, 0.0034f) * step01(-0.10f, 0.25f, gn(c.p * V(64.0f, 0, 64.0f), sd + 57) + 0.5f * g)); froth = std::fmax(froth, on * bell(up - at_ - 0.0062f, 0.0030f) * (0.6f + 0.5f * mid));
 	}
 	float t = 0.032f * (1.0f + 0.55f * mid + 0.25f * g + 30.0f * clampf(h, -0.012f, 0.012f)) * mix(1.0f, 0.60f, std::fmax(low, wet)) * (1.0f - 0.50f * scarp) * (1.0f - 0.62f * litter) * (1.0f + 0.85f * froth);
-	o.alb = V(1.12f, 1.0f, 0.80f) * t; o.rough = mix(mix(std::fmin(0.94f + 0.12f * mid, 1.0f), 0.76f, std::fmax(wash, 0.6f * wet)), 0.42f, low); o.damp = mix(0.08f, 0.45f, std::fmax(low, 0.75f * wet));      // 泥是黑的，亮全是反光：糙一点，不然朝着光那一头白成一片
+	o.alb = V(1.12f, 1.0f, 0.80f) * t; o.rough = mix(mix(std::fmin(0.94f + 0.12f * mid, 1.0f), 0.76f, std::fmax(wash, 0.6f * wet)), 0.60f, low); o.damp = mix(0.08f, 0.45f, std::fmax(low, 0.75f * wet));      // 泥是黑的，亮全是反光：糙一点，不然朝着光那一头白成一片
 	if (low + wash > 0) *wn = norm(mix(*wn, n, std::fmax(0.85f * low, 0.45f * wash)));
 	c.dark = mix(0.35f, 1.0f, c.ao) * (1.0f - 0.25f * low);
 	c.rain = low;

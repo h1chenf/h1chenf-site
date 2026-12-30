@@ -9,6 +9,7 @@ SIZE = 2048
 def make():
     k = Kit('zc_pile_row', 163)
     k.moss = 0.9
+    k.lift, k.airy = 3.2, 0.5                                                   # 八根都是正面朝人，不提就跟旁边站着的人一样黑
     rng = k.rng
     k.water(0.0, scum=0.8, slime=1.0, wob=0.016, tide=0.24)
     q = dict(crack=2.0, soak=1.1, relief=0.0040, tol=0.0045, deep=0.22)

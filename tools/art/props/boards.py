@@ -24,7 +24,7 @@ END = np.dtype([('kind', i4), ('slu', f4), ('slv', f4), ('deep', f4), ('big', f4
 PART = np.dtype([(n, i4) for n in 'kind n0 nn f0 nf seed flags mat'.split()] + [(n, f4) for n in 'L round chip cup pu pv ring relief age tone oil crack wander adze soak putty'.split()]
                 + [('e', END, 2), ('lo', f4, 3), ('hi', f4, 3), ('rag', f4), ('twist', f4), ('hol0', f4), ('hol1', f4)])
 WATER = np.dtype([('n', f4, 3), ('d', f4), ('now', f4), ('scum', f4), ('slime', f4), ('wob', f4), ('tide', f4), ('stain', f4)])
-WORLD = np.dtype([('nw', i4), ('floor_y', f4), ('mud', f4), ('moss', f4), ('soot', f4), ('seed', i4), ('rain', f4, 3), ('pad', f4), ('w', WATER, 4)])
+WORLD = np.dtype([('nw', i4), ('floor_y', f4), ('lift', f4), ('moss', f4), ('airy', f4), ('seed', i4), ('rain', f4, 3), ('pad', f4), ('w', WATER, 4)])
 _F = np.ctypeslib.ndpointer(np.float32, flags='C')
 _I = np.ctypeslib.ndpointer(np.int32, flags='C')
 _B = np.ctypeslib.ndpointer(np.uint8, flags='C')
@@ -124,6 +124,7 @@ class Kit:
         self.parts, self.waters, self.sheets = [], [], {}
         self.floor, self.moss, self.rain = -9.0, 0.0, (-0.16, -1.0, 0.06)
         self.old = 1.0                                             # 多旧多脏：0 新木头，1 泡了几十年
+        self.lift, self.airy = 1.0, 0.0                            # 正面死黑、木纹看不见的才动：背着光的木头本色乘几；缝里的暗松掉几成。朝着光的棱、绳子、铁、泥不跟着提
         self.thrift = 1.0                                          # 省面：每一件许偏的那点数都乘它，1.3 大约少两成面
         self.deep = None                                           # 沉在水里的：整片都比这还深的面不要（米），水底下看不见
         self.origin = (0.0, 0.0, 0.0)                              # 出文件时哪一点当原点
@@ -305,7 +306,7 @@ class Kit:
                 feats.append(np.array(p['feats'], FEAT))
             n0, f0 = n0 + len(n), f0 + len(p['feats'])
         W = np.zeros(1, WORLD)
-        W['nw'], W['floor_y'], W['moss'], W['seed'], W['rain'] = len(self.waters), self.floor, self.moss, self.seed, self.rain
+        W['nw'], W['floor_y'], W['moss'], W['seed'], W['rain'], W['lift'], W['airy'] = len(self.waters), self.floor, self.moss, self.seed, self.rain, self.lift, self.airy
         for i, q in enumerate(self.waters):
             for k, v in zip(WATER.names, q):
                 W['w'][k][0, i] = v
