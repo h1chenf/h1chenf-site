@@ -19,7 +19,7 @@ func lay_world() -> void:
 	far = World.FAR
 	world = World.new()
 	add_child(world)
-	world.lay(origin)
+	world.lay(origin, Vector2(left, right) + Vector2(origin.x, origin.x))
 
 
 ## 一条路：从左到右一串点。

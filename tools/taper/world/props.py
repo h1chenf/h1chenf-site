@@ -198,13 +198,13 @@ def village():
     f.tree(8.6, 4.0, 12, 5, lean=-.12)
     for d in np.arange(6.2, 24.5, 2.6): f.box(d, 4.9, f.r.y(d) - .4, (.26, 1.35, .26), "rock", roll=rng.uniform(-6, 6))
     for d in np.arange(6.2, 22, 2.6): f.cyl((d, 4.9, f.r.y(d) + .62), (d + 2.6, 4.9, f.r.y(d) + .62), .05, .05, "wood", 4)
-    f.lamp(20.5, 2.9)
+    f.lamp(20.1, 2.9)                                                                              # 再往右，崖脚那间的左边沿会露出一丝灯笼
 
 
 def east():
     """崖脚、残亭、空寨、雾涧吊桥。"""
     cur["place"] = "K1"; f = F("K1")                                                                # 残墙、拦路的横木在 chapter1.py
-    f.rock(33, 4.4, 1.4, 62); f.lamp(30.6, 2.6); f.tree(4.5, 5.0, 7, 31)
+    f.rock(33, 4.4, 1.4, 62); f.lamp(34.4, 2.6); f.tree(4.5, 5.0, 7, 31)
     cur["place"] = "K2"; f = F("K2")                                                                # 亭子在游戏里（taper/rooms/crane/ruin.gd），鹤要上它的檐
     for k in range(5): f.rock(rng.uniform(2, 34), rng.uniform(5.5, 8), rng.uniform(.5, 1.2), 80 + k)
     f.tree(31, 6.4, 8, 33, lean=.1)

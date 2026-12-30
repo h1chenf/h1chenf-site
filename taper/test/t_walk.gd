@@ -30,6 +30,7 @@ func run(test: Node) -> void:
 	await _dashes()
 	await _tower()
 	await _ends()
+	await _lamps()
 	await _crane()
 	m.enter_room("grey")
 	await t.put(0.0)
@@ -320,6 +321,20 @@ func _ends() -> void:
 		t.release()
 		t.near(h.position.x, e[2] - signf(e[2] - e[3]) * Nums.BODY.x * 0.5, 0.06, "%s 的%s头走不过去" % [e[0], "左" if e[1] == "left" else "右"])
 		t.ok(m.room_id == e[0], "也没换到别处去", m.room_id)
+
+
+## 路边的灯：崖脚那盏离落壁影立起来亮金芒的地方（x 146 上下）三米开外，它也够不着灯底下的人；哪间房的画面边上都不露半团光晕。
+func _lamps() -> void:
+	var cut: Array = []
+	for id: String in ["village", "upper", "cliff", "pavilion"]:
+		await _enter(id)
+		for p: Vector3 in m.room.world.lamps:
+			var off: float = maxf(m.room.left + m.room.origin.x - p.x, p.x - m.room.right - m.room.origin.x)
+			if p.z > -10.0 and off > 0.0 and off < 3.0:
+				cut.append([id, p])
+			if id == "cliff" and p.z > -10.0 and p.x > m.room.left and p.x < m.room.right:
+				t.ok(p.x > 149.2 and p.x < m.room.right - 1.0, "崖脚的灯离影子够远，又没贴着出口", p.x)
+	t.ok(cut.is_empty(), "画面边上没有切剩半团的光晕", cut)
 
 
 func _crane() -> void:

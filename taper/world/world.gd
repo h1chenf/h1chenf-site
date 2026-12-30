@@ -16,21 +16,24 @@ const THIN: Array[Vector2] = [Vector2(85, 0.16), Vector2(93, 0.02), Vector2(113,
 const THIN_UP: Array[Vector2] = [Vector2(40, 0.10), Vector2(48, 0.03)]
 
 var ink: ShaderMaterial              ## 剪影的料子，房间自己搭的东西也用它：点上的颜色要先开方
+var lamps: PackedVector3Array = []   ## 这间房里点着光晕的灯，地图上的位置
 var _all: Array[ShaderMaterial] = []
 
 
-## origin = 房间的原点在地图上哪儿。upper = 站在上头那条路上，挡在前面的街就不画了。
-func lay(origin: Vector3) -> void:
+## origin = 房间的原点在地图上哪儿，站在上头那条路上的，挡在前面的街就不画了。ends = 画面左右到哪儿为止（地图的 x）：
+## 灯刚好在画面外头一点的，光晕会切剩一条边，像一块脏，这间就不点它。
+func lay(origin: Vector3, ends: Vector2) -> void:
 	position = -origin
 	var upper: bool = origin.z < -1.0
 	var mist: ImageTexture = _thin(THIN_UP if upper else THIN)
 	ink = _paint(preload("res://world/world.gdshader"), mist, origin.z)
 	var land: Node3D = LAND.instantiate()
 	add_child(land)
-	var lamps: PackedVector3Array = []
 	for n: Node3D in land.get_children():
 		if n is Marker3D:
-			lamps.append(n.position)
+			var off: float = maxf(ends.x - n.position.x, n.position.x - ends.y)
+			if n.position.z < -10.0 or off < 0.0 or off > 3.0:
+				lamps.append(n.position)
 			n.free()
 		elif upper and n.name.begins_with("near"):
 			n.free()
