@@ -84,7 +84,11 @@ func _shoot(spec: Dictionary) -> void:
 		var size: Array = s.get("size", [1920, 1080])
 		get_window().size = Vector2i(int(size[0]), int(size[1]))
 		_aim(s)
+		# 雾是一帧帧攒匀的，换了机位就从零攒，头几十帧是薄的。先足量算一帧不给看，后头几帧再平均进去（技术美术 5682018 的办法）
+		env.volumetric_fog_temporal_reprojection_amount = 0.0
+		RenderingServer.force_draw(false)
 		for i: int in int(s.get("wait", 12)):
+			env.volumetric_fog_temporal_reprojection_amount = minf((i + 1.0) / (i + 2.0), 0.9)
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		var img: Image = get_viewport().get_texture().get_image()
