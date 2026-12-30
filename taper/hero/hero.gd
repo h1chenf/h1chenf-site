@@ -8,6 +8,7 @@ extends CharacterBody3D
 signal swung(id: String)                          ## 出了一招
 signal struck(foe: Node3D, hit: Dictionary)       ## 砍中了，hit 里有什么见 foes/foe.gd 的 take_hit
 signal parried(at: Vector2)
+signal trod(run: bool, land: bool)               ## 一只脚沾地：跑着的、跳下来落地的
 signal grazed                                     ## 擦着刀躲开了
 signal was_hit
 signal died                                       ## 血没了，碎开
@@ -19,6 +20,8 @@ const Figure: GDScript = preload("res://hero/figure.gd")
 const Pad: GDScript = preload("res://core/pad.gd")
 const Foe: GDScript = preload("res://foes/foe.gd")
 const TICK: float = 60.0
+const NEW_FOOT: float = 0.3         ## 踩着的脚一格里挪开这么远，就是换了一只
+const TROD_GAP: int = 8              ## 两声脚步至少隔几格
 const SNAP: float = 0.17             ## 脚离地这么近就算踩着
 
 var pad: Pad = Pad.new()
@@ -74,6 +77,9 @@ var _air_used: bool = false
 var _air_n: int = 0
 var _jumping: bool = false
 var _landed: int = 0
+var _sole: float = NAN                # 踩着地的那只脚在房间里的左右，NAN = 脚都不在地上
+var _sole_mine: bool = false         # 上一格身子归走跑跳那一套管
+var _trod: int = 99                  # 上一次脚沾地过了几格
 var _dodge_dir: int = 1
 var _seen: Dictionary[String, int] = {}          # 影穿起步时，敌人的哪一块在前面（1）还是后面（-1）
 var _graze_done: bool = false        # 这一次影穿已经擦过一刀了
@@ -116,6 +122,7 @@ func reset(at: Vector2, face: int = 1) -> void:
 		set(v, 0)
 	marked = {}
 	_hit_now = []
+	_sole_mine = false
 	_slash = ""
 	hp = full
 	dead = false
@@ -137,6 +144,7 @@ func reset(at: Vector2, face: int = 1) -> void:
 ## 换房间：手上的事都不停，只把人挪到新房间的坐标里。
 func carry(by: Vector3) -> void:
 	position += by
+	_sole += by.x
 	_was_at += by
 	_now_at += by
 
@@ -165,6 +173,7 @@ func step() -> void:
 	var dir: int = pad.side()
 	var push_x: float = _step_move() if not mv.is_empty() else 0.0
 	_move_body(dir, push_x)
+	_tread()
 	if not mv.is_empty():
 		_cut()
 		_chain()
@@ -223,6 +232,18 @@ func _retry() -> void:
 		dodge()
 	if _jump_buf > 0 and is_on_floor():
 		jump()
+
+
+## 脚沾地出一声。动作表里每一格写着踩着的那只脚在身前多远，一下跳开了，就是换了只脚踩下去。
+func _tread() -> void:
+	_trod += 1
+	var mine: bool = loco.active and _by == "loco"
+	var now: float = position.x + loco.foot() * loco.face if mine else NAN
+	if mine and _sole_mine and not is_nan(now) and (is_nan(_sole) or absf(now - _sole) > NEW_FOOT) and _trod >= TROD_GAP:
+		_trod = 0
+		trod.emit(running or loco.kind() in ["run", "dash"], false)
+	_sole = now
+	_sole_mine = mine
 
 
 func _wants_run(dir: int) -> bool:
@@ -782,6 +803,9 @@ func _aloft() -> bool:
 
 func _land(dir: int) -> void:
 	var fell: bool = _air_n > 2
+	if fell:
+		_trod = 0
+		trod.emit(true, true)
 	_jumping = false
 	_air_n = 0
 	_air_used = false
@@ -910,6 +934,8 @@ func _take_hit(from_x: float, dmg: int, broke: bool, f: Foe) -> void:
 	_vy = Nums.HURT_HOP
 	_queued = false
 	_take("hurt", 3)
+	if broke:
+		get_tree().call_group("sound", "burst")
 	get_tree().call_group("sound", "play", "hurt")
 	was_hit.emit()
 	if hp <= 0:

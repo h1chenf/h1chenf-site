@@ -29,6 +29,8 @@ const GRAZED: Array = [0.3, 21]      ## 慢镜：擦着刀躲开，放到几成�
 const DIE: PackedInt32Array = [19, 11, 4, 22]
 ## 走到头换一间：暗下去、黑着、亮起来，各几格。快慢照旧试玩版，用户认过的
 const DOOR: PackedInt32Array = [15, 3, 18]
+const BACK: int = 55                 ## 碎了醒来，雨用几格回到原来那么大，不到一秒
+const OUT: int = 6                   ## 翻窗落地，雨用几格全打开
 const LOST: float = 12.0             ## 掉到最低那块地底下这么多米，就是漏出去了，摆回进门的地方
 
 var room: Node3D
@@ -51,6 +53,7 @@ var _black: ColorRect
 var _fall: int = -1                  # 倒下以后走到第几格，-1 = 没倒
 var _door: int = -1                  # 换房间走到第几格，-1 = 没在换
 var _way: Dictionary = {}            # 正要走的那个口子
+var _dropping: bool = false          # 刚翻出窗，脚还没沾地：雨先闷着
 var _beaten: Dictionary[String, bool] = {}       # 哪几间的对手打赢过了，走回去它不再站起来；按 Z 能再打
 var _slow: int = 0                   # 慢镜还有几个物理帧
 var _slow_rate: float = 1.0
@@ -83,6 +86,7 @@ func _ready() -> void:
 	hero.struck.connect(_on_struck)
 	hero.parried.connect(_on_parried)
 	hero.was_hit.connect(_on_hurt)
+	hero.trod.connect(func(run: bool, land: bool) -> void: sound.tread(Hero.Nums.SHELL.find(hero.shell), run, land))
 	hero.grazed.connect(func() -> void: slow(GRAZED[0], GRAZED[1]))
 	hero.died.connect(_on_died)
 	_build_ui()
@@ -217,6 +221,7 @@ func _stand(at: Vector2) -> void:
 		_door = -1
 		_black.color.a = 0.0
 		hero.pad.give_back()
+	_dropping = false
 	_people()
 	hero.wear(deaths)
 	hero.reset(at)
@@ -287,8 +292,19 @@ func _physics_process(_delta: float) -> void:
 		_crawl()
 	else:
 		tick()
+	_listen_around()
 	hud.visible = not pause.visible and not lab.on             # 练功房要整个屏幕
 	hud.queue_redraw()
+
+
+## 人在哪种地方，雨就换成哪种。从屋里翻窗出来，脚一沾地雨一下全打开：闷雨变成清晰的大雨。
+func _listen_around() -> void:
+	if not _dropping:
+		sound.enter(room.air(hero.position.x))
+	elif hero.is_on_floor() and _door != DOOR[0]:            # 刚换过来那一格，他还记着自己踩在窗台上，不算
+		_dropping = false
+		sound.enter(room.air(hero.position.x), OUT)
+	sound.step()
 
 
 ## 原速走一格。
@@ -449,6 +465,7 @@ func _through() -> void:
 		hero.hp = hp
 	elif _way.has("at"):
 		hero.climb(_way["at"])
+		_dropping = sound.air == "indoor"
 	else:
 		hero.carry(Vector3(by.x, by.y, 0.0))
 	_people()
@@ -474,6 +491,13 @@ func _fade() -> void:
 	var dark: int = DIE[0] + DIE[1]
 	var lit: int = dark + DIE[2]
 	var end: int = lit + DIE[3]
+	var cut: String = "first" if room.kept and save.home else "wake"
+	if _fall == DIE[0]:
+		sound.veil(true, DIE[1])
+	if _fall == dark + DIE[2] / 2 - sound.lead(cut):         # 剪断的那一下落在全黑正中
+		sound.snip(cut)
+	if _fall == lit:
+		sound.veil(false, BACK)
 	if _fall == dark:
 		if room.kept:
 			wake()

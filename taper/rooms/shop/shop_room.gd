@@ -21,6 +21,7 @@ func _init() -> void:
 	spawn = Vector2(1.9, 0.0)
 	origin = Vector3(6.4, 0.5, -5.0)
 	places = [[-99.0, "修锁铺"]]
+	airs = [[-99.0, "indoor"]]
 	ways = [{"to": "village", "x": HALF + 0.05, "dir": 1, "at": Vector2(10.1, 1.20)}]
 	hint = ["屋里随便挥刀、闪避，先试试手", "门闩着，只有右边那扇窗出得去：到窗下 {jump}，翻过窗台"]
 
