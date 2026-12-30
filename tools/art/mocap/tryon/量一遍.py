@@ -1,6 +1,6 @@
 """把“演一遍.gd”记下来的每一格套上模型，量毛病。
 
-    python 量一遍.py 模型.glb 记账文件夹 出文件夹 [--比 现在这副.json] [--存 现在这副.json]
+    python 量一遍.py 模型.glb 记账文件夹 出文件夹 [--比 现在这副.json] [--存 现在这副.json] [--不量 鞋底最低,踩住的脚滑]
 
 量什么（每样都说最糟的是哪一段、第几格；括号里是现在这副身子的数）：
   背着的时候  柄和环离头发、脖子的影子多远；刀陷进身子多深；刀和后背之间透出多宽一条光；刀从身前穿出来没有
@@ -40,17 +40,17 @@ def load(path):
         if "sparse" in a: s = a["sparse"]; at = raw(s["indices"]["bufferView"], s["indices"].get("byteOffset", 0), s["count"], {5123: np.uint16, 5121: np.uint8, 5125: np.uint32}[s["indices"]["componentType"]], 1)[:, 0]; q[at] = raw(s["values"]["bufferView"], s["values"].get("byteOffset", 0), s["count"], T, k)
         return q / np.iinfo(T).max if a.get("normalized") else q
     skin = g["skins"][0]; joints = [g["nodes"][j]["name"] for j in skin["joints"]]; bind = acc(skin["inverseBindMatrices"]).reshape(-1, 4, 4).transpose(0, 2, 1).astype(float)
-    V, W, I, F, M, Fi, name = [], [], [], [], [], [], []; off = 0
+    V, W, I, F, M, Fi, Sl, name = [], [], [], [], [], [], [], []; off = 0
     for q in g["nodes"]:
         if "mesh" not in q or "skin" not in q: continue
         m = g["meshes"][q["mesh"]]
         for p in m["primitives"]:
             t = p["attributes"]; v = acc(t["POSITION"]).astype(float); w = [acc(t["WEIGHTS_0"]).astype(float)]; j = [acc(t["JOINTS_0"]).astype(int)]
             w += [acc(t["WEIGHTS_1"]).astype(float) if "WEIGHTS_1" in t else np.zeros((len(v), 4))]; j += [acc(t["JOINTS_1"]).astype(int) if "JOINTS_1" in t else np.zeros((len(v), 4), int)]
-            tg = [acc(x["POSITION"]).astype(float) if "POSITION" in x else np.zeros((len(v), 3)) for x in p.get("targets", [])]; tg = (tg + [np.zeros((len(v), 3))] * 2)[:2]
+            tg = [acc(x["POSITION"]).astype(float) if "POSITION" in x else np.zeros((len(v), 3)) for x in p.get("targets", [])]; sl = tg.pop(0) if m["name"] == "m_holder" and tg else np.zeros((len(v), 3)); tg = (tg + [np.zeros((len(v), 3))] * 2)[:2]; Sl.append(sl)          # 背上托刀的薄皮（新身子第六版起），它的形状是刀拿走以后塌下去的样子，不是握拳
             V.append(v); W.append(np.concatenate(w, 1)); I.append(np.concatenate(j, 1)); Fi.append(np.stack(tg, 1)); F.append(acc(p["indices"]).reshape(-1, 3).astype(int) + off if "indices" in p else np.arange(len(v)).reshape(-1, 3) + off); name += [m["name"]] * len(F[-1]); off += len(v)
-    V, W, I, F, Fi = (np.concatenate(q) for q in (V, W, I, F, Fi)); W = W / np.maximum(W.sum(1, keepdims=True), 1e-9)
-    return dict(V=V, W=W, I=I, F=F, fist=Fi, joints=joints, bind=bind, name=np.array(name))
+    V, W, I, F, Fi, Sl = (np.concatenate(q) for q in (V, W, I, F, Fi, Sl)); W = W / np.maximum(W.sum(1, keepdims=True), 1e-9)
+    return dict(V=V, W=W, I=I, F=F, fist=Fi, slack=Sl, joints=joints, bind=bind, name=np.array(name))
 
 
 def parts(m):
@@ -164,10 +164,10 @@ class Body:
         sw = np.flatnonzero(np.isin(s.part, (G["柄"], G["刀身"]))); who, bc = sprinkle(m["V"], F[sw], 0.03); s.wf, s.wb = sw[who], bc; s.hiltf = s.part[s.wf] == G["柄"]
         s.sole = {d: np.flatnonzero(np.isin(s.lab, ("foot_" + d, "toe_" + d))) for d in "RL"}; s.fing = np.flatnonzero(s.lab == "hand_R"); s.swv = np.flatnonzero(s.lab == "sword"); s.rest = np.linalg.inv(m["bind"])
 
-    def pose(s, L, fist):
-        """L：按 joints 排好的 [31, 7]。"""
+    def pose(s, L, fist, held=0.0):
+        """L：按 joints 排好的 [31, 7]。held = 刀拿在手里（背上托刀的薄皮塌下去；真游戏里用六格塌，这里不算那六格）。"""
         m = s.m; M = mats(L); T = np.empty_like(M); T[:, :, :3] = M[:, :, :3] @ m["bind"][:, :3, :3]; T[:, :, 3] = np.einsum("nij,nj->ni", M[:, :, :3], m["bind"][:, :3, 3]) + M[:, :, 3]
-        return _skin(m["V"] + m["fist"][:, 0] * fist[0] + m["fist"][:, 1] * fist[1], m["W"], m["I"], T), M
+        return _skin(m["V"] + m["fist"][:, 0] * fist[0] + m["fist"][:, 1] * fist[1] + m["slack"] * held, m["W"], m["I"], T), M
 
     def pts(s, v, f, b):
         t = v[s.m["F"][f]]; n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]); return (t * b[:, :, None]).sum(1), n / np.maximum(np.linalg.norm(n, axis=1), 1e-12)[:, None]
@@ -190,7 +190,7 @@ KEYS = ["柄离头", "刀陷身子", "透光", "刀尖扎地", "手离柄", "胳
 
 def one(B, L, more, calm):
     """量一格。长度都是米。"""
-    fist, up, held, ground = more[:2], more[2], more[4] > 0.5, more[5] > 0.5; v, M = B.pose(L, fist); at = B.at; hip = M[at["hips"], 0, 3]; w = v + np.array([0, up, 0]); img = B.shade(w, hip); r = dict.fromkeys(KEYS, np.nan)
+    fist, up, held, ground = more[:2], more[2], more[4] > 0.5, more[5] > 0.5; v, M = B.pose(L, fist, more[4]); at = B.at; hip = M[at["hips"], 0, 3]; w = v + np.array([0, up, 0]); img = B.shade(w, hip); r = dict.fromkeys(KEYS, np.nan)
     Q, _ = B.pts(w, B.wf, B.wb); P, N = B.pts(w, B.sf, B.sb); soft = tree(P[B.soft])
     if held:
         r["刀陷身子"] = _near(Q, tree(P[B.hard]), N[B.hard], w, B.fhard); h = M[at["sword"]]; f = v[B.fing].mean(0) - h[:, 3]; ax = h[:, 1]; r["手离柄"] = float(np.linalg.norm(f - ax * (f @ ax)))
@@ -222,7 +222,7 @@ def moves(B, D, names, seg):
     for k, p in (("刀尖一格挪", tip), ("右手一格挪", hand)): d = np.r_[0, np.linalg.norm(np.diff(p, axis=0)[:, :2], axis=1)]; out[k] = np.where(same, d, 0.0)
     slip = np.zeros(n); prev = {}
     for i in range(n):
-        v, _ = B.pose(L[i], more[i, :2]); got = []
+        v, _ = B.pose(L[i], more[i, :2], more[i, 4]); got = []
         for d in "RL":
             w = v[B.sole[d]]; y = w[:, 1] + more[i, 2]; x = more[i, 6] + more[i, 3] * w[:, 0]; k = int(y.argmin())
             if d in prev and more[i, 5] > 0.5 and same[i]:
@@ -277,11 +277,11 @@ def sums(J, R):
     return out
 
 
-def table(J, S, old):
+def table(J, S, old, skip=()):
     """一样一行。过不过：先看站走跑（要求严），再看别的；比现在这副还好的不算毛病。"""
     say, bad = [], []
     for k, sg, mul, unit, calm, rest, words in RULES:
-        if k not in S: continue
+        if k not in S or k in skip: continue
         worst = max(S[k].items(), key=lambda q: q[1][0] * sg); hits = []
         for nm, (v, t) in S[k].items():
             lim = calm if nm in CALM else rest; o = (old or {}).get(k, {}).get(nm, [None])[0]
@@ -295,4 +295,4 @@ def table(J, S, old):
 if __name__ == "__main__":
     a = sys.argv[1:]; opt = lambda q: a[a.index(q) + 1] if q in a else None; glb, rec, out = a[:3]; os.makedirs(out, exist_ok=True); J, D, R = run(glb, rec); S = sums(J, R); old = json.load(open(opt("--比"), encoding="utf-8")) if opt("--比") else None
     if opt("--存"): json.dump(S, open(opt("--存"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
-    np.savez_compressed(os.path.join(out, "每一格.npz"), **{k: v.astype(np.float32) for k, v in R.items()}); t, bad = table(J, S, old); open(os.path.join(out, "表.md"), "w", encoding="utf-8").write("\n".join(t) + "\n"); print("\n".join(t)); json.dump(bad, open(os.path.join(out, "毛病.json"), "w", encoding="utf-8"), ensure_ascii=False)
+    np.savez_compressed(os.path.join(out, "每一格.npz"), **{k: v.astype(np.float32) for k, v in R.items()}); t, bad = table(J, S, old, (opt("--不量") or "").split(",")); open(os.path.join(out, "表.md"), "w", encoding="utf-8").write("\n".join(t) + "\n"); print("\n".join(t)); json.dump(bad, open(os.path.join(out, "毛病.json"), "w", encoding="utf-8"), ensure_ascii=False)

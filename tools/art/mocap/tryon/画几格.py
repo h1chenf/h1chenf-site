@@ -15,7 +15,7 @@ TINT = {"头": (52, 52, 58), "身子": (30, 30, 34), "下摆": (74, 78, 92), "�
 
 def draw(B, L, more, tint=False, behind=False, px=200, w=1.5, high=2.0, ss=3):
     """一格一张。px 一米几个像素。脸朝哪边照游戏里的来。"""
-    v, M = B.pose(L, more[:2]); hip = M[B.at["hips"]][:, 3]; face = more[3] if not behind else 1; P = px * ss; W, H = int(w * P), int((high + 0.12) * P); I = Image.new("RGB", (W, H), (134, 142, 150)); D = ImageDraw.Draw(I); g = H - int(0.12 * P); D.rectangle((0, g, W, H), fill=(92, 98, 104))
+    v, M = B.pose(L, more[:2], more[4]); hip = M[B.at["hips"]][:, 3]; face = more[3] if not behind else 1; P = px * ss; W, H = int(w * P), int((high + 0.12) * P); I = Image.new("RGB", (W, H), (134, 142, 150)); D = ImageDraw.Draw(I); g = H - int(0.12 * P); D.rectangle((0, g, W, H), fill=(92, 98, 104))
     h = (v[:, 0] - hip[0]) * face if not behind else v[:, 2]; a = np.stack([h * P + W * 0.5, g - (v[:, 1] + more[2]) * P], 1); F = B.m["F"]; dep = (v[:, 2] if not behind else -v[:, 0])[F].mean(1); od = np.argsort(dep) if tint or behind else range(len(F))
     for k in od: D.polygon([tuple(a[j]) for j in F[k]], fill=TINT[Q.GROUPS[B.part[k]]] if tint else (10, 10, 12))
     return I.resize((W // ss, H // ss), Image.LANCZOS)
