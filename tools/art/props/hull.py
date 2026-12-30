@@ -121,7 +121,7 @@ def seam_plugs(k, p, u, step=0.15, full=0.6, rust=0.65, start=0.10, jig=0.35, si
         s += step * (1 + k.rng.uniform(-jig, jig))
 
 
-def staple(k, p, s, u, along_=0.10, turn=90.0, r=0.0065, side=1, rust=0.8, run=0.14, below=None):
+def staple(k, p, s, u, along_=0.10, turn=90.0, r=0.0065, side=1, rust=1.0, run=0.30, below=None):
     """铁锔子：横跨一条裂口，两只脚钉进木头。turn = 跟木头走向的夹角"""
     a = np.radians(turn)
     d = np.array([np.cos(a), np.sin(a)]) * along_ / 2
@@ -134,7 +134,7 @@ def staple(k, p, s, u, along_=0.10, turn=90.0, r=0.0065, side=1, rust=0.8, run=0
     face = [-T, unit(out - T), out, out, out, unit(out + T), T]
     i = k.iron(q, face, r, 0.0075, piece=p['piece'], round=0.002, seed=int(k.rng.integers(1000)))
     for e in (-1, 1):
-        k.feat(p, RUST, s + e * d[0], u + e * d[1], side, run * k.rng.uniform(0.6, 1.2), r * 1.2, rust * 0.8)
+        k.feat(p, RUST, s + e * d[0], u + e * d[1], side, run * k.rng.uniform(0.7, 1.3), r * k.rng.uniform(1.6, 2.4), rust)
         if below is not None:
             k.drip(below, k.spot(p, s + e * d[0], u + e * d[1], side), run, r * 1.6, rust)
     return i

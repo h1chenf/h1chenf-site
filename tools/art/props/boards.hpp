@@ -19,7 +19,7 @@ struct Part {
 	v3 lo, hi; float rag, twist, hol0, hol1;                                       // TROUGH：两头各留多长不挖；ROCK：方还是圆、切掉多少
 };
 // flags：1 = 上头那条边（+u）跟别的板对缝，2 = 下头那条边（-u）对缝，4 = 这一件一直泡着，8 = 刚换上的新板
-struct Water { v3 n; float d, now, scum, slime, wob, tide; };                     // 一道水线：面朝哪、多高；now = 1 现在的水面，0 是从前的；tide 是水面上头常年湿着的一截有多高
+struct Water { v3 n; float d, now, scum, slime, wob, tide, stain; };              // 一道水线：面朝哪、多高；now = 1 现在的水面，0 是从前的；tide 是水面上头常年湿着的一截有多高，stain 是发黑的水渍爬到多高
 struct World { int nw; float floor_y, mud, moss, soot; int seed; v3 rain; float pad; Water w[4]; };
 
 static const Part* PARTS; static const Node* NODES; static const Feat* FEATS; static int NPART; static World W;
@@ -157,7 +157,7 @@ static float rock(const Part& P, const Node& q, float s, float u, float v) {
 static float end_off(const Part& P, int w, float u, float v, float R) {
 	const End& e = P.e[w];
 	float d = e.slu * u + e.slv * v;
-	if (e.kind == E_SAWN) d += 0.0012f * gn(V(u * 40.0f, v * 40.0f, 0), e.seed);
+	if (e.kind == E_SAWN) d += 0.0012f * gn(V(u * 40.0f, v * 40.0f, 0), e.seed) + e.deep * (0.45f + 0.80f * fbm(V(u * 13.0f, v * 13.0f, 2.5f), 2, e.seed + 9));
 	else if (e.kind == E_SNAP && P.kind == BOARD) {                               // 板子折断：几条长舌头，舌头和舌头之间顺着木纹裂进去，头上再毛一毛
 		float x = (u + 0.55f * v + 0.004f * gn(V(u * 60.0f, v * 90.0f, 0), e.seed + 1)) / e.big, d1 = 9, d2 = 9; int k1 = 0;
 		for (int j = (int)std::floor(x) - 2; j <= (int)std::floor(x) + 2; j++) {
@@ -232,7 +232,8 @@ static float base(const Part& P, float s, float u, float v, float* corner = null
 		te = std::fmin(te, -de);
 		float b = e.bev;
 		if (e.kind == E_SNAP) d = smax(d, de, 0.0012f + e.bev);
-		else d = smax(smax(d, de, e.kind == E_ROT ? 0.010f : 0.0016f), (d + de + b) * 0.70710678f, b * 0.5f + 0.0005f);
+		else if (b > 0.0055f) { float x1 = d + b, y1 = de + b; d = std::fmin(std::fmax(x1, y1), 0.0f) + std::sqrt(sqr(std::fmax(x1, 0.0f)) + sqr(std::fmax(y1, 0.0f))) - b; }      // 烂圆了的头
+		else d = smax(smax(d, de, 0.0016f), (d + de + b) * 0.70710678f, b * 0.5f + 0.0005f);
 		if (corner) *corner = std::fmax(*corner, e.kind == E_SNAP ? 0.0f : sat(1.0f + (d + de + b) * 0.7071f / 0.010f) * 0.8f);
 	}
 	if (toend) *toend = te;
@@ -319,11 +320,12 @@ static float detail(const Part& P, float s, float u, float v, float ex, float sm
 		const Feat& f = FEATS[i];
 		if (f.kind != F_KNOT || std::fabs(s - f.s) > f.w * 9.0f) continue;
 		float ds = s - f.s, dl;
-		if (log_) { float a = std::atan2(v, u) - f.u; a -= 6.2831853f * std::floor(a / 6.2831853f + 0.5f); dl = a * R; } else dl = u - f.u;
+		if (P.kind == HALF && (flat >= 0.5f) != (std::fabs(f.u) < 0.13f)) continue;              // 对半劈的：平面上按米记，圆皮上按角度记
+		if (log_ && flat < 0.5f) { float a = std::atan2(v, u) - f.u; a -= 6.2831853f * std::floor(a / 6.2831853f + 0.5f); dl = a * R; } else dl = u - f.u;
 		float g = f.w * 1.25f * std::exp(-sqr(ds / (f.w * 3.0f))) * std::exp(-std::fabs(dl) / (f.w * 2.6f)) * clampf(dl / (f.w * 0.5f), -1.0f, 1.0f);
 		su -= g;
-		float r = std::sqrt(sqr(ds * 0.72f) + dl * dl) + f.w * 0.12f * gn(V(ds * 60.0f, dl * 60.0f, 0), f.seed);
-		kn = std::fmax(kn, step01(f.w * 1.02f, f.w * 0.86f, r)); rim = std::fmax(rim, bell(r - f.w * 0.98f, f.w * 0.14f));
+		float r = std::sqrt(sqr(ds * 0.58f) + dl * dl) + f.w * (0.26f * gn(V(ds * 0.7f / f.w, dl / f.w, 0), f.seed) + 0.12f * gn(V(ds * 2.4f / f.w, dl * 2.4f / f.w, 0), f.seed + 1));
+		kn = std::fmax(kn, step01(f.w * 1.10f, f.w * 0.72f, r)); rim = std::fmax(rim, 0.75f * bell(r - f.w * 0.98f, f.w * 0.20f) * step01(-0.5f, 0.3f, gn(V(ds / f.w, dl / f.w, 3.0f), f.seed + 2)));
 	}
 	float drift = 0.016f * gn(V(s * 0.55f, 1.5f, 0), sd + 1);
 	float a = su - P.pu - drift, b = v - P.pv - 0.012f * gn(V(s * 0.55f, 7.5f, 0), sd + 2);
@@ -349,6 +351,15 @@ static float detail(const Part& P, float s, float u, float v, float ex, float sm
 	H += 0.0016f * wear * gn(V(lu * 21.0f, s * 0.9f, lv * 21.0f), sd + 7);
 	k.fibre = 0.6f * gn(V(lu * 165.0f, s * 5.0f, lv * 165.0f), sd + 8) + 0.4f * gn(V(lu * 330.0f, s * 11.0f, lv * 330.0f), sd + 9);
 	H += 0.00085f * mix(0.4f, 1.0f, wear) * k.fibre;
+	if (P.age > 0) {
+		float fz = P.age * step01(0.13f, 0.0f, nearest + 0.05f * gn(V(lu * 30.0f, 0.5f, lv * 30.0f), sd + 14));
+		H += fz * (0.0019f * gn(V(lu * 120.0f, s * 3.0f, lv * 120.0f), sd + 15) + 0.0011f * k.fibre);
+		H += P.age * endg * (0.0034f * (1.0f - k.h) + 0.0022f * gn(V(u * 190.0f, v * 190.0f, 0.5f), sd + 16) + 0.0020f * gn(V(u * 70.0f, v * 70.0f, 0.5f), sd + 17));
+		// 泡软了的皮一条一条揭掉：浅浅一层，边是毛的
+		float pl = gn(V(lu * 16.0f, s * 0.65f, lv * 16.0f), sd + 18) + 0.45f * gn(V(lu * 58.0f, s * 1.7f, lv * 58.0f), sd + 19) + 0.25f * k.fibre;
+		k.hewn = std::fmax(k.hewn, 0.0f); k.strand = P.age * step01(0.16f, 0.24f, pl) * (1.0f - endg);
+		H += 0.0016f * k.strand;
+	}
 	// 斧子、锛子留下的浅窝
 	if (P.adze > 0 && inner > 0) {
 		float w = s * 11.0f + 0.9f * gn(V(s * 2.0f, u * 7.0f, v * 7.0f), sd + 10), z = w - std::floor(w);

@@ -23,7 +23,7 @@ FEAT = np.dtype([('kind', i4), ('s', f4), ('u', f4), ('side', f4), ('l', f4), ('
 END = np.dtype([('kind', i4), ('slu', f4), ('slv', f4), ('deep', f4), ('big', f4), ('bev', f4), ('seed', i4), ('hollow', f4)])
 PART = np.dtype([(n, i4) for n in 'kind n0 nn f0 nf seed flags mat'.split()] + [(n, f4) for n in 'L round chip cup pu pv ring relief age tone oil crack wander adze soak putty'.split()]
                 + [('e', END, 2), ('lo', f4, 3), ('hi', f4, 3), ('rag', f4), ('twist', f4), ('hol0', f4), ('hol1', f4)])
-WATER = np.dtype([('n', f4, 3), ('d', f4), ('now', f4), ('scum', f4), ('slime', f4), ('wob', f4), ('tide', f4)])
+WATER = np.dtype([('n', f4, 3), ('d', f4), ('now', f4), ('scum', f4), ('slime', f4), ('wob', f4), ('tide', f4), ('stain', f4)])
 WORLD = np.dtype([('nw', i4), ('floor_y', f4), ('mud', f4), ('moss', f4), ('soot', f4), ('seed', i4), ('rain', f4, 3), ('pad', f4), ('w', WATER, 4)])
 _F = np.ctypeslib.ndpointer(np.float32, flags='C')
 _I = np.ctypeslib.ndpointer(np.int32, flags='C')
@@ -43,6 +43,7 @@ def kernel():
         L = C.CDLL(so)
         f, i, v = C.c_float, C.c_int, C.c_void_p
         L.load.argtypes = [i, v, v, v, v]
+        L.land.argtypes = [i, i, i, f, f, f, v]
         L.tree.argtypes = [i, _F, _I]
         L.sections.argtypes = [i, i, _F, _F]
         L.radii.argtypes = [i, i, _F, _F, _F]
@@ -122,6 +123,8 @@ class Kit:
         self.name, self.seed = name, seed
         self.parts, self.waters, self.sheets = [], [], {}
         self.floor, self.moss, self.rain = -9.0, 0.0, (-0.16, -1.0, 0.06)
+        self.old = 1.0                                             # 多旧多脏：0 新木头，1 泡了几十年
+        self.deep = None                                           # 沉在水里的：整片都比这还深的面不要（米），水底下看不见
         self.origin = (0.0, 0.0, 0.0)                              # 出文件时哪一点当原点
         self.rng = np.random.default_rng(seed * 1009 + 7)
 
@@ -140,7 +143,18 @@ class Kit:
                  age=0.0, tone=1.0, oil=0.0, crack=1.0, wander=0.0025, adze=0.0, soak=1.0, putty=0.0, rag=0.0, twist=0.0, hol0=0.0, hol1=0.0)
         assert not set(kw) - set(p), set(kw) - set(p)
         p.update(kw)
+        if 'age' not in kw and kind in (BOARD, LOG, HALF, TROUGH):
+            p['age'] = self.old
         e = [dict(sawn() if q is None else q) for q in ends]
+        if p['age'] > 0 and kind in (BOARD, LOG, HALF):             # 板头、桩顶都烂圆了，不平
+            wear, least = p['age'], float(min(np.mean(n['hb'] if kind == BOARD else n['e1']), np.mean(n['e0'] + n['e1']) / 2))
+            p['round'] *= 1 + 0.5 * wear; p['chip'] *= 1 + 0.6 * wear
+            for q in e:
+                r_ = np.random.default_rng(p['seed'] * 131 + len(e) + int(q['kind'] * 7) + (17 if q is e[1] else 0))
+                if q['kind'] in (SAWN, AXE, ROT):
+                    q['bev'] = max(q['bev'], wear * least * r_.uniform(0.22, 0.42))
+                if q['kind'] == SAWN and q['deep'] == 0 and kind != BOARD:
+                    q['deep'] = wear * r_.uniform(0.06, 0.15) * least
         for j, q in enumerate(e):
             q['seed'] = q['seed'] or p['seed'] * 7 + j + 1
         p.update(e=e, nodes=n, feats=[], piece=piece, tol=tol, dens=dens, cols=cols, keep=keep, under=under, deep=deep, tips=tips, cap=cap, id=len(self.parts))
@@ -191,11 +205,13 @@ class Kit:
         kw.setdefault('round', 0.0025); kw.setdefault('chip', 0.001); kw.setdefault('wander', 0.0008); kw.setdefault('tol', 0.0012)
         return self.add(IRON, pts, face, half, half, np.multiply(thick, 0.5) if np.ndim(thick) else thick * 0.5, cup=0.0, cols=0, **kw)
 
-    def sheet(self, v, f, mat=0, piece='_a', dens=0.8, **kw):
-        """一张现成的面（泥、积水）：点和三角自己给，朝上"""
+    def sheet(self, v, f, mat=0, piece='_a', dens=0.8, H=None, **kw):
+        """一张现成的面（泥、积水）：点和三角自己给，朝上。H(x, z) 是真正的高低，给了的话细坎细沟就从它算进贴图里，网格可以疏一些"""
         v = np.array(v, float)
         p = self.add(SHEET, [v.min(0), v.max(0)], [0, 1, 0.01], 0.1, 0.1, 0.1, piece=piece, dens=dens, mat=mat, **kw)
         self.sheets[p['id']] = (v, np.array(f, int))
+        if H is not None:
+            self.land = (p['id'], H, v.min(0), v.max(0))
         return p
 
     def pose(self, yaw=0.0, pitch=0.0, roll=0.0, shift=(0, 0, 0), parts=None):
@@ -255,10 +271,11 @@ class Kit:
         e = at - n['c'][i]
         return s, float(e @ n['a'][i]), float(e @ n['b'][i])
 
-    def water(self, y, now=True, scum=0.8, slime=1.0, wob=0.012, normal=(0, 1, 0), tide=0.05):
+    def water(self, y, now=True, scum=0.8, slime=1.0, wob=0.012, normal=(0, 1, 0), tide=0.05, stain=None):
         """一道水线。tide：水面上头常年湿着、长着滑腻的一截有多高（船自己浮着，几厘米；桩子不动水在动，二三十厘米）"""
         n = unit(np.array(normal, float))
-        self.waters.append((tuple(n), y, 1.0 if now else 0.0, scum, slime, wob, tide))
+        stain = (0.50 if now else 0.0) if stain is None else stain              # 发黑的水渍爬到水面上头多高
+        self.waters.append((tuple(n), y, 1.0 if now else 0.0, scum, slime, wob, tide, stain))
 
     # ---------------- 交给 C++ ----------------
 
@@ -288,7 +305,21 @@ class Kit:
                 W['w'][k][0, i] = v
         self._keep = (P, np.concatenate(nodes), np.concatenate(feats) if feats else np.zeros(1, FEAT), W)
         L.load(len(P), *[x.ctypes.data for x in self._keep])
+        self._land(L)
         return L
+
+    def _land(self, L, step=0.006):
+        q = getattr(self, 'land', None)
+        if q is None:
+            L.land(-1, 0, 0, 0.0, 0.0, 1.0, None)
+            return
+        if not hasattr(self, '_grid'):
+            i, H, lo, hi = q
+            x, z = np.arange(lo[0] - 0.03, hi[0] + 0.04, step), np.arange(lo[2] - 0.03, hi[2] + 0.04, step)
+            h = np.concatenate([H(*np.meshgrid(x[a:a + 64], z, indexing='ij')) for a in range(0, len(x), 64)])
+            self._grid = (i, len(x), len(z), float(x[0]), float(z[0]), step, F32(h))
+        g = self._grid
+        L.land(*g[:6], g[6].ctypes.data)
 
     # ---------------- 网格：一圈一圈套起来 ----------------
 
@@ -504,6 +535,11 @@ class Kit:
             half_u, half_v = (uu.max() - uu.min()) / 2, (vv.max() - vv.min()) / 2
             iu, iv = cu + (uu - cu) * max(1 - e['bev'] / half_u, 0.5), cv + (vv - cv) * max(1 - e['bev'] / half_v, 0.5)
             rings = [(iu, iv)]
+            if e['bev'] > 0.0055 and kind in (BOARD, LOG, HALF, TROUGH):
+                b7 = e['bev'] * 0.293
+                mu, mv = cu + (uu - cu) * max(1 - b7 / half_u, 0.5), cv + (vv - cv) * max(1 - b7 / half_v, 0.5)
+                o = off(w, mu, mv, R); o[-1] = o[0]
+                out.append((np.stack([sgn(o + b7), mu, mv], 1), arc)); tag.append(-1)
             if e['kind'] == ROT:
                 rings += [(cu + (iu - cu) * q, cv + (iv - cv) * q) for q in ((0.80, 0.55, 0.28) if kind != BOARD else (0.72, 0.36))]
             elif kind == LOG and nominal[w] > 0.05 or e['kind'] == AXE:
@@ -659,6 +695,8 @@ class Kit:
             for i, p in enumerate(self.parts):
                 if p['keep']:
                     keep[prt == i] = True
+            if self.deep is not None:
+                keep &= wp[f][:, :, 1].max(1) > self.deep
             if not quiet:
                 print('    %d 根，%d 面，藏在里头的去掉 %d 面' % (len(self.parts), len(f), (~keep).sum()))
                 if os.environ.get('COUNT'):

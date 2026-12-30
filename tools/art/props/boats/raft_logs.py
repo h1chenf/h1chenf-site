@@ -10,7 +10,7 @@ def make():
     k = Kit('zc_raft_logs', 251)
     k.moss = 0.8
     rng = k.rng
-    k.water(0.0, scum=0.7, slime=1.0, wob=0.012, tide=0.055)
+    k.water(0.0, scum=0.7, slime=1.0, wob=0.012, tide=0.055, stain=0.26)
     q = dict(crack=1.8, soak=1.1, relief=0.0036, wander=0.015, tol=0.0048, deep=0.35, under=0.45, oil=0.0)
     # 八根：从远到近。粗细、长短、伸出多少都不一样；浮得高低也不一样
     Z = [-0.86, -0.63, -0.38, -0.12, 0.10, 0.36]

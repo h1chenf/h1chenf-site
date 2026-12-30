@@ -6,22 +6,26 @@
 struct Ctx {
 	v3 p, n; float ao, rain, near; int part;                                  // 世界里在哪、朝哪、看得见多少天、淋着多少雨、离挨着的木头多远
 	float s, u, v, corner, toend, H, dark, puddle, smooth;                    // 局部坐标；是不是棱上；离断头多远；凹多少；缝里多暗；汪着水；磨平了几成
-	float under, band, scum, slime, low; Node nd;                             // 水下、水边上湿的一条、白垢、滑腻的一层、从前泡过的
+	float under, band, scum, slime, low, stain, ring; Node nd;                // 水下、水边上湿的一条、白垢、滑腻的一层、从前泡过的、爬上来的黑水渍和它干了留下的边
 };
 
 // 水线：上头一道道白垢，边是毛的；底下发黑发滑。now = 1 是现在的水面，0 是从前的（船歪了，老水线也跟着歪）
 static void waterlines(const Part& P, Ctx& c) {
-	c.under = c.band = c.scum = c.slime = c.low = 0;
+	c.under = c.band = c.scum = c.slime = c.low = c.stain = c.ring = 0;
 	for (int i = 0; i < W.nw; i++) {
 		const Water& w = W.w[i];
 		float h = dot(w.n, c.p) - w.d;
-		if (h > 0.5f) continue;
+		if (h > 0.5f + w.stain) continue;
 		int sd = W.seed * 17 + i * 50 + 300;
 		float wob = w.wob * (0.8f * gn(V(c.p.x * 2.1f, 3.1f, c.p.z * 2.1f), sd) + 0.5f * gn(V(c.p.x * 8.0f, c.p.y * 1.5f, c.p.z * 8.0f), sd + 1) + 0.35f * gn(V(c.p.x * 31.0f, c.p.y * 5.0f, c.p.z * 31.0f), sd + 2)), y = h + wob;
 		float a = step01(-0.25f, 0.25f, gn(V(c.p.x * 1.9f, 0.7f, c.p.z * 1.9f), sd + 3)), b = step01(-0.05f, 0.35f, gn(V(c.p.x * 2.7f, 5.7f, c.p.z * 2.7f), sd + 4)), grit = 0.6f + 0.8f * gn(c.p * V(46.0f, 90.0f, 46.0f), sd + 5);
 		if (w.now > 0.5f) { c.under = std::fmax(c.under, step01(0.004f, -0.004f, h)); c.band = std::fmax(c.band, step01(w.tide + 0.040f, w.tide - 0.030f, y)); }
 		c.scum = std::fmax(c.scum, w.scum * grit * (bell(y - w.tide - 0.010f, 0.015f) * mix(0.35f, 1.0f, a) + 0.75f * bell(y - w.tide - 0.052f, 0.008f) * b + 0.5f * bell(y - w.tide - 0.098f, 0.006f) * a * b));
 		c.slime = std::fmax(c.slime, w.slime * step01(w.tide * 0.72f + 0.004f, w.tide * 0.72f - 0.044f - w.tide * 0.30f, y + 0.18f * w.tide * gn(V(c.p.x * 23.0f, c.p.y * 4.0f, c.p.z * 23.0f), sd + 6)));
+		if (w.stain > 0) {                                                       // 水顺着木纹往上爬，一条高一条低，越往上越淡，干了留下一道深边
+			float x = h + w.stain * (0.42f * gn(V(c.p.x * 6.0f, 0.3f, c.p.z * 6.0f), sd + 7) + 0.26f * gn(V(c.p.x * 21.0f, c.p.y * 1.1f, c.p.z * 21.0f), sd + 8) + 0.12f * gn(V(c.p.x * 68.0f, c.p.y * 3.0f, c.p.z * 68.0f), sd + 9)), z = step01(w.stain * 1.02f, w.stain * 0.12f, x);
+			c.stain = std::fmax(c.stain, std::sqrt(z)); c.ring = std::fmax(c.ring, bell(x - w.stain * 0.93f, 0.011f) + 0.6f * bell(x - w.stain * 0.66f, 0.008f));
+		}
 		if (w.now < 0.5f) c.low = std::fmax(c.low, step01(0.02f, -0.02f, y));
 	}
 	c.smooth = sat(0.8f * c.under + 0.7f * c.slime);
@@ -30,7 +34,8 @@ static void waterlines(const Part& P, Ctx& c) {
 static inline float moss_at(const Part& P, const Ctx& c, v3 p) {
 	if (W.moss <= 0 || c.n.y < 0.15f) return 0.0f;
 	float a = fbm(p * 5.2f, 3, W.seed + 801, 0.6f), b = gn(p * 26.0f, W.seed + 802);
-	return W.moss * step01(0.15f, 0.65f, c.n.y) * step01(0.10f, 0.34f, a + 0.16f * b + 0.25f * step01(0.05f, 0.0f, c.near) - 0.10f);
+	float nook = std::fmax(std::fmax(step01(0.045f, 0.0f, c.near), 0.8f * step01(0.10f, 0.0f, c.toend)), 0.9f * step01(0.0020f, 0.0060f, c.H));      // 苔长在缝里、断头上、裂口里，光溜溜的板面上没有
+	return W.moss * step01(0.15f, 0.65f, c.n.y) * step01(0.10f, 0.34f, a + 0.16f * b + 0.34f * nook - 0.27f);
 }
 // 桐油灰：板缝上抹的一道，有的地方掉光了。两边的板按世界里的位置问，对得上
 static inline float putty_at(const Part& P, const Ctx& c, v3 p, float u, float v) {
@@ -97,12 +102,23 @@ static Paint paint(const Part& P, const Mark& m, Ctx& c, v3 nn) {
 		return o;
 	}
 	bool stone = P.kind == ROCK;
-	const float n3 = m.fibre, big = stone ? fbm(c.p * 3.1f, 3, sd + 1) : fbm(V(c.u * 4.5f, c.s * 0.9f, c.v * 4.5f), 3, sd + 1), mid = stone ? fbm(c.p * 13.0f, 3, sd + 2) : fbm(V(c.u * 17.0f, c.s * 3.3f, c.v * 17.0f), 3, sd + 2), small = stone ? gn(c.p * 47.0f, sd + 3) : gn(V(c.u * 60.0f, c.s * 14.0f, c.v * 60.0f), sd + 3);
+	const float n3 = m.fibre, big = stone ? fbm(c.p * 3.1f, 3, sd + 1) : fbm(V(c.u * 4.5f, c.s * 0.55f, c.v * 4.5f), 3, sd + 1), mid = stone ? fbm(c.p * 13.0f, 3, sd + 2) : fbm(V(c.u * 19.0f, c.s * 0.75f, c.v * 19.0f), 3, sd + 2), small = stone ? gn(c.p * 47.0f, sd + 3) : gn(V(c.u * 60.0f, c.s * 2.6f, c.v * 60.0f), sd + 3);
 	const float hard = 0.72f * m.h + 0.28f * m.h2, ex = c.rain, up = c.n.y;
 	// 露天多年的灰木头：硬纹亮，软纹暗
-	float t = 0.60f * P.tone * (0.36f + 0.90f * hard) * (1.0f + 0.26f * n3) * (1.0f + 0.38f * big + 0.18f * mid) * mix(0.80f, 1.05f, ex) * mix(1.0f, 0.56f, step01(0.45f, 0.95f, up) * ex);      // 朝天的面让雨泡着，深一点
+	const float A = P.age, flank = step01(0.80f, 0.40f, std::fabs(up));
+	float see = step01(-0.30f, 0.40f, 0.9f * big + 0.6f * mid);                   // 木纹不是处处都看得清
+	float t = 0.60f * P.tone * mix(0.36f + 0.90f * hard, mix(0.70f, 0.40f + 0.66f * hard, 0.25f + 0.75f * see), A) * (1.0f + mix(0.26f, 0.42f, A) * n3) * (1.0f + 0.38f * big + 0.18f * mid) * mix(0.80f, 1.05f, ex) * mix(1.0f, 0.56f, step01(0.45f, 0.95f, up) * ex);      // 朝天的面让雨泡着，深一点
+	if (A > 0 && !stone) {                                                        // 几十年的脏：一片一片的黑霉、雨水带下来的黑道子，只有凸着的丝还是银灰的
+		float lane = gn(V(c.u * 34.0f, c.s * 0.8f, c.v * 34.0f), sd + 10) + 0.6f * gn(V(c.u * 88.0f, c.s * 2.0f, c.v * 88.0f), sd + 11);      // 一缕一缕顺着长的
+		float grime = step01(-0.30f, 0.50f, 0.80f * big + 0.34f * mid + 0.52f * lane + 0.22f * n3 - 0.10f * ex);
+		float tall = 2 * c.nd.hb * std::fabs(c.nd.b.y) + (c.nd.e0 + c.nd.e1) * std::fabs(c.nd.a.y) + P.L * std::fabs(c.nd.t.y);      // 这一面从上到下有多高：矮的板边上淌不出长道子
+		float runs_ = flank * mix(0.30f, 1.0f, step01(0.05f, 0.22f, tall)) * step01(0.02f, 0.46f, 0.72f * gn(V(c.p.x * 31.0f, c.p.y * 1.7f, c.p.z * 31.0f), sd + 7) + 0.55f * gn(V(c.p.x * 9.0f, c.p.y * 0.8f, c.p.z * 9.0f), sd + 8) + 0.42f * gn(V(c.p.x * 87.0f, c.p.y * 5.0f, c.p.z * 87.0f), sd + 12) + 0.24f * n3);
+		float specks = step01(0.20f, 0.42f, gn(V(c.u * 210.0f, c.s * 16.0f, c.v * 210.0f), sd + 9) + 0.35f * mid);
+		t *= mix(1.0f, 0.60f * (1.0f - 0.52f * grime) * (1.0f - 0.45f * runs_) * (1.0f - 0.30f * specks) * (1.0f - 0.35f * (1.0f - m.h2) * see) * (1.0f + 0.55f * ex * step01(0.15f, 0.65f, n3 + 0.5f * small) * (1.0f - grime)), A);
+		t *= 1.0f + 0.30f * m.strand * (0.4f + 0.6f * ex);                         // 刚揭掉皮的地方，里头的木头浅一点
+	}
 	v3 hue = mix(V(1.07f, 1.0f, 0.88f), V(0.98f, 1.0f, 1.03f), ex);
-	float rough = 0.90f - 0.10f * hard, damp = 0.30f + 0.25f * ex * step01(0.2f, 0.9f, up);
+	float rough = 0.90f - 0.12f * hard - 0.07f * step01(0.05f, 0.45f, mid + 0.5f * big) + 0.05f * step01(0.05f, 0.45f, -mid), damp = 0.30f + 0.25f * ex * step01(0.2f, 0.9f, up);
 	if (stone) {                                                                  // 石灰岩：浅灰，朝天的面发黑，顺着往下淌几道黑水痕
 		float ink = sat(step01(0.05f, 0.45f, gn(V(c.p.x * 9.0f, c.p.y * 1.1f, c.p.z * 9.0f), sd + 5) + 0.35f * up) * (0.35f + 0.65f * ex));
 		t = 0.40f * P.tone * (1.0f + 0.28f * big + 0.20f * mid + 0.10f * n3) * (0.78f + 0.34f * m.h) * (1.0f - 0.55f * ink) * (1.0f - 0.22f * m.h2);
@@ -118,32 +134,36 @@ static Paint paint(const Part& P, const Mark& m, Ctx& c, v3 nn) {
 	if (m.groove > 0) { t *= 1.0f - 0.35f * m.groove; rough = mix(rough, 0.55f, m.groove); }
 	// 断头：水从木头的管子里往里洇，一缕一缕的
 	float wick = P.soak * step01(0.24f, 0.00f, c.toend + 0.12f * gn(V(c.u * 48.0f, c.s * 1.3f, c.v * 48.0f), sd + 4) + 0.08f * big);
-	t *= mix(1.0f, 0.46f, wick); damp += 0.30f * wick;
-	t *= mix(1.0f, mix(0.80f, 0.42f, P.soak), m.endgrain); rough = mix(rough, 0.95f, m.endgrain);
+	t *= mix(1.0f, mix(0.46f, 0.36f, A), wick); damp += 0.30f * wick;
+	t *= 1.0f - 0.62f * A * step01(0.060f, 0.004f, c.toend + 0.022f * gn(V(c.u * 60.0f, c.s * 4.0f, c.v * 60.0f), sd + 6));      // 头上一指宽烂黑了
+	t *= mix(1.0f, mix(0.80f, mix(0.42f, 0.55f, A), P.soak), m.endgrain); rough = mix(rough, 0.95f, m.endgrain);
 	if ((c.s < P.L * 0.5f ? P.e[0].kind : P.e[1].kind) == E_SNAP) { float z = step01(0.03f, -0.01f, c.toend); t = mix(t, t * 0.55f, z); rough = mix(rough, 0.96f, z); }
-	t *= (1.0f - 0.50f * m.knot) * (1.0f - 0.45f * m.rim) * (1.0f - 0.88f * m.crack);
+	t *= (1.0f - 0.62f * m.knot) * (1.0f - 0.35f * m.rim) * (1.0f - 0.88f * m.crack);
 	// 脏：挨着别的木头的那一溜、背着天的地方
 	float seam = step01(0.015f, 0.001f, c.near + 0.004f * small) * step01(-0.014f, -0.005f, c.near);
 	t *= (1.0f - 0.55f * seam) * mix(0.50f, 1.0f, step01(0.05f, 0.55f, c.ao));
 	// 桐油灰
 	float pt = std::fmax(putty_at(P, c, c.p, c.u, c.v), m.plug);
-	if (pt > 0) { float g = gn(c.p * 120.0f, 831), k = 0.70f * (0.84f + 0.35f * g + 0.25f * big) * mix(0.70f, 1.0f, ex * 0.6f + 0.4f * c.ao); t = mix(t, k, 0.90f * pt); hue = mix(hue, V(1.09f, 1.0f, 0.82f), pt); rough = mix(rough, 0.93f, pt); damp *= 1.0f - 0.5f * pt; }
+	if (pt > 0) { float g = gn(c.p * 120.0f, 831), k = 0.42f * (0.84f + 0.35f * g + 0.25f * big) * mix(0.70f, 1.0f, ex * 0.6f + 0.4f * c.ao); t = mix(t, k, 0.90f * pt); hue = mix(hue, V(1.09f, 1.0f, 0.82f), pt); rough = mix(rough, 0.93f, pt); damp *= 1.0f - 0.5f * pt; }
 	t *= 1.0f - 0.86f * m.hole;
 	// 钉子和锈
 	float spot, run = rust_at(P, c, &spot);
 	if (m.nail > 0) { t = mix(t, 0.036f * (1 + 0.4f * n3), m.nail); hue = mix(hue, V(1.45f, 0.95f, 0.62f), m.nail); rough = mix(rough, 0.58f, m.nail); }
-	{ float r = std::fmax(run * 0.80f, spot * 0.70f) * (1.0f - 0.5f * pt) * (1.0f - m.nail); t = mix(t, 0.055f * (1.0f + 0.4f * n3), r); hue = mix(hue, V(1.62f, 0.92f, 0.42f), r); }
+	{ float r = std::fmax(run * 0.90f, spot * 0.80f) * (1.0f - 0.5f * pt) * (1.0f - m.nail); t = mix(t, mix(0.055f, 0.030f, A) * (1.0f + 0.4f * n3), r); hue = mix(hue, V(1.62f, 0.92f, 0.42f), r); }
 	// 从前泡过的那一截：油掉了，糊着干了的泥浆，发灰发白，一块块的
 	if (c.low > 0) { float g = c.low * step01(-0.20f, 0.25f, mid + 0.6f * big + 0.15f); t = mix(t, 0.40f * (1.0f + 0.35f * small + 0.3f * mid), 0.62f * g); rough = mix(rough, 0.95f, g); hue = mix(hue, V(1.10f, 1.0f, 0.80f), g); }
+	// 爬上来的黑水渍
+	if (c.stain > 0) { float z = c.stain * (0.80f + 0.35f * mid); t *= mix(1.0f, 0.30f, sat(z)); damp = mix(damp, 0.85f, 0.7f * sat(z)); rough = mix(rough, 0.74f, 0.7f * sat(z)); }
+	t *= 1.0f - 0.40f * sat(c.ring);
 	// 水线
-	t = mix(t, 0.55f * (1.0f + 0.25f * small), 0.80f * sat(c.scum)); rough = mix(rough, 0.95f, sat(c.scum));
+	t = mix(t, 0.27f * (1.0f + 0.25f * small), 0.60f * sat(c.scum)); rough = mix(rough, 0.95f, sat(c.scum));
 	t *= mix(1.0f, 0.44f, c.band * (1.0f - 0.7f * sat(c.scum))); damp = mix(damp, 0.95f, c.band); rough = mix(rough, 0.58f, 0.8f * c.band * (1.0f - sat(c.scum)));
-	{ float g = sat(c.slime); t = mix(t, 0.075f * (1.0f + 0.60f * mid + 0.45f * n3), 0.88f * g); hue = mix(hue, V(0.98f, 1.03f, 0.70f), g); rough = mix(rough, 0.40f, g); damp = mix(damp, 1.0f, g); }
+	{ float g = sat(c.slime); t = mix(t, 0.075f * (1.0f + 0.60f * mid + 0.45f * n3), 0.88f * g); hue = mix(hue, V(0.98f, 1.03f, 0.70f), g); rough = mix(rough, 0.54f, g); damp = mix(damp, 0.80f, g); }
 	// 苔
 	float ms = moss_at(P, c, c.p) * (1.0f - m.worn);
 	if (ms > 0) { t = mix(t, 0.085f * (1.0f + 0.5f * gn(c.p * 85.0f, 832)), 0.88f * ms); hue = mix(hue, V(0.90f, 1.08f, 0.52f), ms); rough = mix(rough, 0.97f, ms); damp *= 1.0f - 0.55f * ms; }
 	// 平处凹的地方汪着雨水
-	c.puddle = step01(0.955f, 0.990f, up) * ex * step01(0.12f, 0.26f, fbm(V(c.p.x * 4.2f, 0.5f, c.p.z * 4.2f), 3, W.seed + 841) + 55.0f * (c.H - 0.0025f)) * (1.0f - ms) * (1.0f - m.knot);
+	c.puddle = step01(0.991f, 0.998f, up) * ex * step01(0.12f, 0.26f, fbm(V(c.p.x * 4.2f, 0.5f, c.p.z * 4.2f), 3, W.seed + 841) + 55.0f * (c.H - 0.0025f)) * (1.0f - ms) * (1.0f - m.knot);
 	if (c.puddle > 0) { t *= mix(1.0f, 0.62f, c.puddle); rough = mix(rough, 0.12f, c.puddle); damp = mix(damp, 1.0f, c.puddle); }
 	o.alb = hue * clampf(t, 0.010f, 0.80f); o.rough = clampf(rough, 0.05f, 1.0f); o.damp = sat(damp);
 	c.dark = mix(0.30f, 1.0f, c.ao) * (1.0f - 0.72f * m.crack) * (1.0f - 0.55f * m.hole) * (1.0f - 0.30f * m.rim) * (1.0f - 0.30f * (1.0f - hard) * mix(0.4f, 1.0f, ex)) * (1.0f - 0.35f * seam);
@@ -152,6 +172,7 @@ static Paint paint(const Part& P, const Mark& m, Ctx& c, v3 nn) {
 
 // ---------------- 泥、积在船底的水：一张高低不平的面 ----------------
 // mat：0 湿泥，1 积水（死水面上漂着浮渣）
+static float shore() { float d = 1e9f; for (int i = 0; i < W.nw; i++) if (W.w[i].now > 0.5f) d = std::fmin(d, W.w[i].d); return d; }      // 最低的那道水面
 static float mud_h(const Part& P, v3 p) {
 	const int sd = P.seed * 131 + 9500;
 	if (P.mat == 1) return 0.0f;
@@ -166,30 +187,58 @@ static float mud_h(const Part& P, v3 p) {
 		float fx = i ? 9.5f : 4.0f, g = std::fabs(gn(V(q.x * fx + (i ? 0.8f : 1.3f) * gn(p * V(2.2f, 0, 2.6f), sd + 20 + i), 0.5f, q.z * (i ? 1.9f : 0.8f)), sd + 22 + i)), on = step01(0.02f, 0.40f, gn(p * V(1.7f, 0, 2.1f) + V(i * 5.0f, 0, 1), sd + 26 + i));
 		a -= (i ? 0.0034f : 0.0070f) * on * step01(i ? 0.085f : 0.070f, 0.012f, g);
 	}
+	{                                                                                                                         // 水退一点停一停，沿着岸留下一道一道的小坎，越往上越淡
+		float y = p.y - shore() + 0.011f * gn(p * V(2.3f, 0, 2.3f), sd + 30) + 0.0045f * gn(p * V(9.0f, 0, 9.0f), sd + 31), on = step01(0.115f, 0.030f, y) * step01(-0.012f, 0.004f, y) * step01(-0.35f, 0.15f, gn(p * V(1.9f, 0, 1.9f), sd + 32));
+		if (on > 0) { float x = std::pow(std::fmax(y, 0.0f) / 0.115f, 0.70f) * 6.5f, z = x - std::floor(x); a += on * 0.0052f * (z * z - 0.35f - 0.9f * step01(0.90f, 1.0f, z)); }
+	}
 	cell w = worley(V(p.x, 0, p.z) * 23.0f, sd + 24);
 	a -= 0.0050f * step01(0.12f, 0.05f, w.f1) * (rnd(w.id) < 0.10f ? 1.0f : 0.0f);                                            // 泥里小虫的眼
 	a += 0.0050f * step01(0.28f, 0.10f, w.f1) * (rnd(w.id) > 0.94f ? 1.0f : 0.0f);                                            // 碎石子、碎木渣
 	return a;
 }
+// 泥面真正的高低：网格只抓得住大形，水舔出来的一级一级小坎从一张密格子里问
+struct Relief {
+	const float* h = nullptr; int part = -1, nx = 0, nz = 0; float x0 = 0, z0 = 0, step = 1;
+	float at(float x, float z) const {
+		float a = clampf((x - x0) / step, 0.0f, nx - 1.001f), b = clampf((z - z0) / step, 0.0f, nz - 1.001f); int i = (int)a, j = (int)b; a -= i; b -= j;
+		const float* q = h + (size_t)i * nz + j;
+		return mix(mix(q[0], q[1], b), mix(q[nz], q[nz + 1], b), a);
+	}
+};
+static Relief LAND;
 static Paint sheet_skin(const Part& P, Ctx& c, v3* wn, float* disp) {
 	const int sd = P.seed * 131 + 9500;
 	Paint o;
 	const float e = 0.0012f;
+	float sunk = 0;
+	if (LAND.h && PARTS + LAND.part == &P) {
+		const float g = LAND.step * 1.25f, x = c.p.x, z = c.p.z, y = LAND.at(x, z);
+		c.n = norm(V(LAND.at(x - g, z) - LAND.at(x + g, z), 2 * g, LAND.at(x, z - g) - LAND.at(x, z + g)));
+		sunk = c.p.y - y; c.p.y = y;
+	}
 	v3 n = c.n, a = norm(std::fabs(n.y) < 0.9f ? cross(V(0, 1, 0), n) : cross(V(1, 0, 0), n)), b = cross(n, a);
 	float h = mud_h(P, c.p), ha = (mud_h(P, c.p + a * e) - mud_h(P, c.p - a * e)) / (2 * e), hb = (mud_h(P, c.p + b * e) - mud_h(P, c.p - b * e)) / (2 * e);
-	*disp = h; *wn = norm(n - a * ha - b * hb);
+	*disp = h + sunk; *wn = norm(n - a * ha - b * hb);
 	float mid = fbm(c.p * 9.0f, 3, sd + 30), g = gn(c.p * 60.0f, sd + 31);
 	float low = std::fmax(step01(-0.0030f, -0.0062f, h + 0.0012f * mid), step01(0.045f, 0.012f, c.near + 0.012f * mid) * step01(0.80f, 0.97f, c.n.y));      // 沟里、木头脚边一圈汪着水
 	float wash = 0;                                                                                                           // 水边上一条，水刚舔过，亮的、平的
-	for (int i = 0; i < W.nw; i++) if (W.w[i].now > 0.5f) wash = std::fmax(wash, step01(0.040f, 0.010f, c.p.y - W.w[i].d + 0.012f * mid));
+	if (shore() < 1e8f) wash = step01(0.024f, 0.004f, c.p.y - shore() + 0.010f * mid);
 	if (P.mat == 1) {
 		float scum = step01(0.10f, 0.30f, fbm(c.p * V(6.0f, 1.0f, 6.0f), 4, sd + 40, 0.6f) - 0.10f + 0.5f * step01(0.05f, 0.0f, c.near));
 		o.alb = mix(V(0.018f, 0.019f, 0.015f), V(0.085f, 0.082f, 0.060f) * (1.0f + 0.4f * g), scum); o.rough = mix(0.04f, 0.80f, scum); o.damp = 1.0f - 0.6f * scum; c.dark = mix(0.4f, 1.0f, c.ao);
 		if (scum < 0.5f) *wn = n;
 		return o;
 	}
-	float t = 0.066f * (1.0f + 0.45f * mid + 0.20f * g + 14.0f * clampf(h, -0.012f, 0.012f)) * mix(1.0f, 0.60f, std::fmax(low, 0.8f * wash));
-	o.alb = V(1.12f, 1.0f, 0.80f) * t; o.rough = mix(mix(0.50f + 0.14f * mid, 0.26f, wash), 0.10f, low); o.damp = mix(0.80f, 1.0f, std::fmax(low, wash));
+	const float scarp = step01(0.975f, 0.80f, c.n.y);                                                                          // 小坎的立面：湿的、深的
+	// 离水越近越湿越深；水停过的地方留一线碎渣草屑，上头镶一线干了的白沫
+	const float up = shore() < 1e8f ? c.p.y - shore() + 0.010f * gn(c.p * V(1.7f, 0, 1.7f), sd + 50) + 0.0035f * gn(c.p * V(11.0f, 0, 11.0f), sd + 51) : 9.0f, wet = std::fmax(wash, 0.75f * step01(0.075f, 0.012f, up + 0.012f * mid));
+	float litter = 0, froth = 0;
+	for (int i = 0; i < 4; i++) {
+		const float at_ = 0.017f + 0.0215f * i + 0.004f * gn(V(i * 3.7f, 0.5f, 0), sd + 52), on = step01(-0.18f, 0.22f, gn(c.p * V(1.4f, 0, 1.4f) + V(i * 7.0f, 0, 0), sd + 53 + i));
+		litter = std::fmax(litter, on * bell(up - at_, 0.0034f) * step01(-0.10f, 0.25f, gn(c.p * V(64.0f, 0, 64.0f), sd + 57) + 0.5f * g)); froth = std::fmax(froth, on * bell(up - at_ - 0.0062f, 0.0030f) * (0.6f + 0.5f * mid));
+	}
+	float t = 0.032f * (1.0f + 0.55f * mid + 0.25f * g + 30.0f * clampf(h, -0.012f, 0.012f)) * mix(1.0f, 0.60f, std::fmax(low, wet)) * (1.0f - 0.50f * scarp) * (1.0f - 0.62f * litter) * (1.0f + 0.85f * froth);
+	o.alb = V(1.12f, 1.0f, 0.80f) * t; o.rough = mix(mix(0.84f + 0.14f * mid, 0.50f, std::fmax(wash, 0.6f * wet)), 0.20f, low); o.damp = mix(0.14f, 0.60f, std::fmax(low, 0.75f * wet));
 	if (low + wash > 0) *wn = norm(mix(*wn, n, std::fmax(0.85f * low, 0.45f * wash)));
 	c.dark = mix(0.35f, 1.0f, c.ao) * (1.0f - 0.25f * low);
 	c.rain = low;

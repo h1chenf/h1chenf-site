@@ -79,6 +79,7 @@ extern "C" void load(int np, const Part* p, const Node* n, const Feat* f, const 
 		if (a.x - m < d.x && b.x + m > c.x && a.y - m < d.y && b.y + m > c.y && a.z - m < d.z && b.z + m > c.z) NEAR[i].push_back(j);
 	}
 }
+extern "C" void land(int part, int nx, int nz, float x0, float z0, float step, const float* h) { LAND.part = part; LAND.nx = nx; LAND.nz = nz; LAND.x0 = x0; LAND.z0 = z0; LAND.step = step; LAND.h = nx > 0 ? h : nullptr; }
 extern "C" int sizes(int which) { return which == 0 ? sizeof(Part) : which == 1 ? sizeof(Node) : which == 2 ? sizeof(Feat) : sizeof(World); }
 extern "C" void tree(int nt, const float* w, const int* part) { TREE.build(nt, w, part); }
 
@@ -229,12 +230,13 @@ extern "C" void cook(int S, int fine, int nt, const float* uv, const int* part, 
 				float corner, te; base(P, x.x, x.y, x.z, &corner, &te);
 				cx.s = x.x; cx.u = x.y; cx.v = x.z; cx.corner = corner; cx.toend = te; cx.nd = nd;
 				waterlines(P, cx);
+				Mark mk; float H = detail(P, x.x, x.y, x.z, cx.rain, cx.smooth, &mk);
+				cx.H = H;                                                              // 苔、水洼要先知道这儿凹不凹
 				const v3 k1 = V(1, -1, -1), k2 = V(-1, -1, 1), k3 = V(-1, 1, -1), k4 = V(1, 1, 1);
 				auto gb = [&](v3 e, float h) { v3 y = x + e * h; return base(P, y.x, y.y, y.z); };
 				auto gd = [&](v3 e, float h) { v3 y = x + e * h; return detail(P, y.x, y.y, y.z, cx.rain, cx.smooth, nullptr) + grown(P, cx, world(at(P, clampf(y.x, 0, P.L)), y.y, y.z)); };
 				const float e1 = 0.0011f, e2 = 0.0008f;
 				v3 g1 = (k1 * gb(k1, e1) + k2 * gb(k2, e1) + k3 * gb(k3, e1) + k4 * gb(k4, e1)) * (0.25f / e1), g2 = (k1 * gd(k1, e2) + k2 * gd(k2, e2) + k3 * gd(k3, e2) + k4 * gd(k4, e2)) * (0.25f / e2);
-				Mark mk; float H = detail(P, x.x, x.y, x.z, cx.rain, cx.smooth, &mk);
 				v3 b1 = norm(g1), g = norm(b1 + g2);
 				v3 wb = norm(nd.t * b1.x + nd.a * b1.y + nd.b * b1.z);
 				wnrm = norm(nd.t * g.x + nd.a * g.y + nd.b * g.z);
