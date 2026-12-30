@@ -7,9 +7,11 @@ extends Node3D
 ##   land：地和水，照残石古亭那一间：石板路（z -0.9 到 2）、路后头往下溜的荒地、路前头的泥坡、水。{"tex": 贴图文件夹, "path": 假, "bank": 假, "back": 假, "water": 水面多高，假 = 没有, "water_z": [从, 到]}
 ##   items：glb（路径，绝对的也行）、piece（哪一块，不写 = 全部）、at [x,y,z]、turn [左右转,前后倒,左右歪]（度）、scale、flip（左右翻过来）、
 ##          tex（贴图文件夹）、wet（淋湿几成）、damp（1 = 用湿痕图）、lift（明暗乘几）、bump、rough、leaf（草叶：两面都画，背光透一点亮）、
-##          grime（1 = 顶点色的红当暗）、shadow（假 = 不投影子）
+##          grime（1 = 顶点色的红当暗）、shadow（假 = 不投影子）、
+##          plant（1 = 草木：跟着风动、淋雨、背光透亮，点色怎么用写在 surface_plant.gdshader 开头；不投影子）、sway（多爱动）、through（透几成）、
+##          moss（1 = 青苔 zc_moss：点色的红 = 长满几成，边上照贴图里的高低去露，见 surface_moss.gdshader；不投影子）
 ##   shots：name、view（一屏竖着几米：平时 10.5，特写 7.875，近看 3.2）、at [x, 脚下的 y, z]（画面里那块地的中间）、foot（脚在画面从下往上几成，默认 0.30）、
-##          hero（[x, z]，不写就没有人）、lamp（[x,y,z] 点一盏灯）、rain（真假）、black（涂黑看影子）、dof（假 = 别虚）、tilt、turn（镜头绕着看的角度，只有近看用）、size [宽,高]
+##          hero（[x, z]，不写就没有人）、lamp（[x,y,z] 点一盏灯）、rain（真假）、wind（草木吃多大的风，1 是平时，0 停）、black（涂黑看影子）、dof（假 = 别虚）、tilt、turn（镜头绕着看的角度，只有近看用）、size [宽,高]
 ##   老写法，换地面用：ground 套名、ground_y、ground_z、pool（见 specs/road.json）
 
 const KEY_DIR: Vector3 = Vector3(-0.45, -0.55, 0.70)
@@ -21,6 +23,8 @@ const BODY: Shader = preload("res://shade/body.gdshader")
 const Rain: GDScript = preload("res://rain.gd")
 const Mirror: GDScript = preload("res://mirror.gd")
 const S_GRIME: Shader = preload("res://shade/surface_lime.gdshader")
+const S_PLANT: Shader = preload("res://shade/surface_plant.gdshader")
+const S_MOSS: Shader = preload("res://shade/surface_moss.gdshader")
 const FOV: float = 20.0
 const LAMP_FOG: float = 0.45         ## 雾的格子细了灯跟前会过亮，照试验房高档压下来
 const L_TWIG: int = 32               ## 细枝：一两个像素粗，光照上去断成一串白珠子，所以光不照它
@@ -149,6 +153,9 @@ func _aim(s: Dictionary) -> void:
 	for m: ShaderMaterial in skins.values():
 		m.set_shader_parameter("fire_color", 1.0 if s.get("fire", false) else 0.0)
 		m.set_shader_parameter("grey", 0.0 if s.get("true_color", false) else 1.0)
+		if m.shader == S_PLANT:
+			m.set_shader_parameter("wind", float(s.get("wind", 1.0)))
+			m.set_shader_parameter("rain", 1.0 if s.get("rain", false) else 0.0)
 
 
 ## 涂黑看影子：东西是平涂的黑，身后一片平的亮灰，地、水、雾、胶片全收起来。
@@ -169,9 +176,22 @@ func _black(yes: bool) -> void:
 		if n is FogVolume or n.is_in_group("地"):
 			(n as Node3D).visible = not yes
 		elif n is MeshInstance3D and n.is_in_group("件"):
-			(n as MeshInstance3D).material_override = black if yes else null
+			(n as MeshInstance3D).material_override = (_black_moss(n) if yes else null) if _is_moss(n) else (black if yes else null)
 	if yes:
 		post.visible = false
+
+
+func _is_moss(n: MeshInstance3D) -> bool:
+	var m: ShaderMaterial = n.get_active_material(0) as ShaderMaterial
+	return m != null and m.shader == S_MOSS
+
+
+## 青苔的边是像素上一粒一粒露出来的，涂黑也得照着露，不然影子胖一圈
+func _black_moss(n: MeshInstance3D) -> ShaderMaterial:
+	var m: ShaderMaterial = n.get_active_material(0).duplicate()
+	m.set_shader_parameter("base", Color.BLACK)
+	m.set_shader_parameter("fuzz", 0.0)
+	return m
 
 
 # ---------------- 摆东西 ----------------
@@ -198,7 +218,7 @@ func _put(it: Dictionary) -> void:
 		c.transform = keep
 		c.layers = 3
 		c.add_to_group("件")
-		if it.get("shadow", true) == false:
+		if it.get("shadow", true) == false or it.get("plant", 0) or it.get("moss", 0):
 			c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(c)
 		for i: int in c.mesh.get_surface_count():
@@ -230,12 +250,18 @@ func _skin(it: Dictionary, mat: String) -> ShaderMaterial:
 	var name_: String = it.get("mat", mat)
 	if not FileAccess.file_exists(dir.path_join(name_ + "_alb.jpg")) and not FileAccess.file_exists(dir.path_join(name_ + "_alb.png")):
 		name_ = str(it["glb"]).get_file().get_basename()      # 扫描件的网格名后头多一截，贴图照文件名找
-	var key: String = "%s/%s|%s" % [dir, name_, [it.get("wet", 0.35), it.get("damp", 0), it.get("lift", 1.0), it.get("bump", 1.0), it.get("rough", 1.0), it.get("leaf", false), it.get("grime", 0)]]
+	var key: String = "%s/%s|%s" % [dir, name_, [it.get("wet", 0.35), it.get("damp", 0), it.get("lift", 1.0), it.get("bump", 1.0), it.get("rough", 1.0), it.get("leaf", false), it.get("grime", 0), it.get("far", {}), it.get("grain", {}), it.get("plant", 0), it.get("moss", 0), it.get("sway", 1.0), it.get("through", 0.9)]]
 	if skins.has(key):
 		return skins[key]
 	var m: ShaderMaterial = ShaderMaterial.new()
 	var alb: String = _find(dir, name_, "alb")
 	m.shader = S_LEAF if alb.ends_with(".png") or it.get("leaf", false) else (S_GRIME if it.get("grime", 0) else S_UV)
+	if it.get("plant", 0):
+		m.shader = S_PLANT
+		m.set_shader_parameter("sway", float(it.get("sway", 1.0)))
+		m.set_shader_parameter("through", float(it.get("through", 0.9)))
+	if it.get("moss", 0):
+		m.shader = S_MOSS
 	m.set_shader_parameter("tile", Vector3.ONE)
 	m.set_shader_parameter("water_top", water_top)
 	m.set_shader_parameter("albedo_tex", _tex(alb, false))
@@ -247,6 +273,15 @@ func _skin(it: Dictionary, mat: String) -> ShaderMaterial:
 	m.set_shader_parameter("lift", float(it.get("lift", 1.0)))
 	m.set_shader_parameter("bump", float(it.get("bump", 1.0)))
 	m.set_shader_parameter("rough_mul", float(it.get("rough", 1.0)))
+	var far: Dictionary = it.get("far", {})                 # 远处的自己带一层雾："far": {"haze": 0.12, "haze_foot": 0.28, "haze_from": -0.6, …}，名字照 surface.gdshaderinc
+	for k: String in far:
+		m.set_shader_parameter(k, float(far[k]))
+	var fine: Dictionary = it.get("grain", {})              # 贴近看的细粒："grain": {"tex": "@TEX@/zc_grain_….png", "tile": 2.7, "bump": 0.6, "tone": 0.6}
+	if not fine.is_empty():
+		m.set_shader_parameter("grain_tex", _tex(fine["tex"], false))
+		m.set_shader_parameter("grain_tile", float(fine.get("tile", 2.0)))
+		m.set_shader_parameter("grain_bump", float(fine.get("bump", 0.6)))
+		m.set_shader_parameter("grain_tone", float(fine.get("tone", 0.6)))
 	skins[key] = m
 	return m
 

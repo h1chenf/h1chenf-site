@@ -215,11 +215,12 @@ static void no_fins(field& f, float r) {
 	for (float& a : f.a) a -= r;
 }
 
-// 冲断了悬在空中的渣子去掉：连成一块的留下，太小的（不到最大那块的百分之三）扔掉
-static void keep_big(field& f) {
+// 冲断了悬在空中的渣子去掉：连成一块的留下，太小的扔掉（不到最大那块的几成、不到几格）。散着的一摊把 share 写 0，滚远的小石头才留得住
+static void keep_big(field& f, float share = 0.03f, size_t least = 4000) {
 	const size_t Y = f.nx, Z = (size_t)f.nx * f.ny, N = f.a.size();
 	std::vector<uint8_t> seen(N, 0);
 	std::vector<std::vector<uint32_t>> all;
+	std::vector<uint32_t> gone;
 	size_t most = 0;
 	for (size_t s = 0; s < N; s++) {
 		if (seen[s] || f.a[s] >= 0) continue;
@@ -231,10 +232,23 @@ static void keep_big(field& f) {
 			go(x > 0, i - 1); go(x < f.nx - 1, i + 1); go(y > 0, i - Y); go(y < f.ny - 1, i + Y); go(z > 0, i - Z); go(z < f.nz - 1, i + Z);
 		}
 		most = std::max(most, part.size());
-		if (part.size() < most * 0.03 || part.size() < 4000) for (uint32_t i : part) f.a[i] = 4 * f.h;
+		if (part.size() < most * share || part.size() < least) gone.insert(gone.end(), part.begin(), part.end());
 		else all.push_back(std::move(part));
 	}
-	for (auto& part : all) if (part.size() < most * 0.03) for (uint32_t i : part) f.a[i] = 4 * f.h;
+	for (auto& part : all) if (part.size() < most * share) gone.insert(gone.end(), part.begin(), part.end());
+	const float out = 4 * f.h;
+	for (uint32_t i : gone) f.a[i] = out;
+	// 扔掉的渣子四周还留着一圈“离表面很近”的数，细处的纹一加上去又冒出一团黑点。一起抹掉，挨着留下的石头的不动
+	auto near = [&](uint32_t i, int r, auto fn) {
+		int x = i % Y, y = (i / Y) % f.ny, z = i / Z;
+		for (int c = std::max(0, z - r); c <= std::min(f.nz - 1, z + r); c++) for (int b = std::max(0, y - r); b <= std::min(f.ny - 1, y + r); b++) for (int a = std::max(0, x - r); a <= std::min(f.nx - 1, x + r); a++) fn((size_t)c * Z + b * Y + a);
+	};
+	for (uint32_t i : gone) near(i, 3, [&](size_t j) {
+		if (f.a[j] < 0 || f.a[j] >= out) return;
+		bool kept = false;
+		near((uint32_t)j, 1, [&](size_t k) { kept |= f.a[k] < 0; });
+		if (!kept) f.a[j] = out;
+	});
 }
 
 // 一块石头从大形到成品的一整套，几块石头都这么走，看着才是同一座山上的：
@@ -254,6 +268,7 @@ struct wear {
 	float drizzle = 0.00008f;                                // 最后那遍细雨多狠
 	int chips = 360; float chip_lo = 0.010f, chip_hi = 0.050f, chip_any = 0.25f;     // 新磕碰：几口、多大；断面以外的地方几成
 	float foot = 0.10f;                                      // 离地多高以下不磨（米）
+	float share = 0.03f; size_t least = 4000;                // 不连着的渣子多小就扔（见 keep_big）
 	int seed = 1;
 };
 template <class L, class N, class U> static void weather(float (*base)(v3), L lie, N torn, U gutter, const wear& w) {
@@ -274,7 +289,7 @@ template <class L, class N, class U> static void weather(float (*base)(v3), L li
 	erode(G, 220000, 200, w.drizzle, 0.0110f, 0.14f, 0.45f, w.seed * 10 + 3, [&](v3 p, v3 n) { return old(p, n) * mix(0.35f, 1.0f, gutter(p)); });
 	soften(G, 1, 0.40f, keep);
 	knock(G, w.chips, w.chip_lo, w.chip_hi, w.seed * 10 + 6, [&](v3 p, v3 n) { return step01(w.foot - 0.07f, w.foot, p.y) * std::fmax(w.chip_any, torn(p)) * step01(-0.05f, 0.25f, gn(p * 2.4f, 88) + 0.25f * torn(p)); }, true);
-	keep_big(G);
+	keep_big(G, w.share, w.least);
 	redistance(G, 5);
 }
 

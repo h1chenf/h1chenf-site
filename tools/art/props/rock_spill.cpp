@@ -1,13 +1,13 @@
 // 碎石摊：上头掉下来一块，砸在地上碎成一摊。大的留在左边，越往右越碎，滚到最右头只剩拳头大的。最大那块还带着老皮和冲出来的几道沟，别的都是断茬。
 // 每块停在哪儿是 settle.py 真滚出来的。矮、平、散，跟成块的石头不一样：轮廓是一串大小不等的棱角，往右矮下去。
 #include "core.hpp"
-static const box BOX = {{-1.18f, -0.10f, -0.72f}, {1.24f, 0.56f, 0.76f}};
+static const box BOX = {{-1.18f, -0.10f, -0.90f}, {1.24f, 0.50f, 0.78f}};
 #include "erode.hpp"
 #include "pile.hpp"
 #include "settled/rock_spill.inc"
 
 #ifndef TOSS
-#define TOSS 701
+#define TOSS 705
 #endif
 static void toss() {
 	struct lot { int n; float lo, hi, x0, x1, push; };                                    // 几块、多大、从哪儿掉、往右推多快
@@ -52,9 +52,16 @@ static float base(v3 p) {
 	return smin(d, soil, 0.014f);
 }
 static float lie(v3 p) { const owner& o = whose(p); return o.d < 0.05f && o.i >= 0 ? o.q.y + 0.37f * o.i : p.y; }       // 每块各有各的层，跟着自己躺
-static float torn(v3) { return 0.0f; }
+// 一多半的面是刚砸开的：平、棱利，不磨；剩下的是老面。全磨过一遍就成了一堆揉圆的泥团
+static float torn(v3 p) { const owner& o = whose(p); return o.i < 0 || o.d > 0.03f || rnd1(o.face, o.i * 7 + 91) < 0.30f ? 0.0f : 0.75f; }
 static float gutter(v3 p) { const owner& o = whose(p); return o.i == 0 && o.q.y > 0 ? 0.8f : 0.0f; }
-extern "C" void ready() { PILE.clear(); toss(); settled_at(SETTLED, SETTLED_N); }
+// 滚得太远的两块，拿回来一点：49 滚到镜头跟前去了，44 孤零零一块在最右头，挪近、改小
+static void fetch() {
+	PILE[49].at.x -= 0.10f; PILE[49].at.z = 0.62f;
+	loose& s = PILE[44]; s.at = V(0.960f, 0.008f, -0.190f); s.r = s.r * 0.62f; s.rad *= 0.62f;
+	for (int i = 0; i < s.n; i++) s.h[i].d *= 0.62f;
+}
+extern "C" void ready() { PILE.clear(); toss(); settled_at(SETTLED, SETTLED_N); fetch(); }
 extern "C" void prepare() {
 	if (form_only(base)) return;
 	wear w;
@@ -66,7 +73,7 @@ extern "C" void prepare() {
 	w.leaf = 0.0026f; w.leaf_thick = 0.026f; w.crumb = 0.0022f;
 	w.drizzle = 0.00003f;
 	w.chips = 520; w.chip_lo = 0.006f; w.chip_hi = 0.028f; w.chip_any = 0.7f;
-	w.foot = 0.0f;
+	w.foot = 0.0f; w.share = 0; w.least = 160;
 	weather(base, lie, torn, gutter, w);
 }
 // ==== 往下只管细处和颜色，改了不用重新淋雨 ====
