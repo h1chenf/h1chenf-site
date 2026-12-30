@@ -147,6 +147,14 @@ func _top() -> void:
 	_button(row, "退出", get_tree().quit)
 	for b: Node in row.find_children("*", "Button", true, false):
 		(b as Button).mouse_entered.connect((b as Button).grab_focus)
+	if main.guest != null:               # 记不记、记在哪，先说清楚
+		var tell: Label = _label(row.get_parent(), main.guest.TELL, GONE.lerp(DUSK, 0.6))
+		tell.add_theme_font_size_override("font_size", main.hud.least(20))
+		tell.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+		tell.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		tell.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		tell.offset_right = -84.0
+		tell.offset_bottom = -58.0
 
 
 # ---------------- 选档 ----------------

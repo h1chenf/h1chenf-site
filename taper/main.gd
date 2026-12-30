@@ -5,6 +5,7 @@ extends Node3D
 ## 命令行（写在 -- 后面）：
 ##   --room=<名字>       直接进 rooms/<名字>/ 那一间，不写就是打鹤那间
 ##   --title             从标题那页开始：接着走第一章、选档、设置
+##   --guest             给没玩过的人试：从标题进来，存档另放，试玩用的键和开关都不管用，记一份流水，见 core/guest.gd
 ##   --walk              不过标题，直接接着走第一章：从最后用过的灯边醒，没点过灯就在修锁铺屋里
 ##   --selftest[=a,b]    自检，跑完自己退出；写了名字就只跑那几条
 ##   --bench=<秒数>      假人和鹤一直打，量每帧要多久，写进 user://量帧.txt，退出（要能渲染）
@@ -16,6 +17,7 @@ const Sound: GDScript = preload("res://core/sound.gd")
 const Picks: GDScript = preload("res://core/picks.gd")
 const Save: GDScript = preload("res://core/save.gd")
 const Settings: GDScript = preload("res://core/settings.gd")
+const Guest: GDScript = preload("res://core/guest.gd")
 const Lamps: GDScript = preload("res://world/lamps.gd")
 const Hero: GDScript = preload("res://hero/hero.gd")
 const FollowCam: GDScript = preload("res://camera/follow_cam.gd")
@@ -54,6 +56,7 @@ var sound: Sound
 var picks: Picks = Picks.new()
 var save: Save = Save.new()
 var settings: Settings = Settings.new()
+var guest: Guest                     ## 给没玩过的人试的时候才有，平时是空的
 var _slot: int = 0                   # save 是第几个档，0 = 还没读
 var slow_ok: bool = true             ## 自检里关掉慢镜，一个物理帧就是一格
 var won: int = -1                    ## 这一场打赢以后过了几格，-1 = 还没赢
@@ -82,6 +85,9 @@ func _ready() -> void:
 		args[kv[0]] = kv[1] if kv.size() > 1 else ""
 	var alone: bool = args.has("selftest") or args.has("shot") or args.has("script") or args.has("bench")
 	settings.on = not alone
+	if args.has("guest"):
+		guest = Guest.new()
+		guest.begin(self, not alone)        # 换个地方存，要赶在读设置前头
 	settings.fetch()
 	hero = Hero.new()
 	cam = FollowCam.new()
@@ -108,6 +114,8 @@ func _ready() -> void:
 	_build_ui()
 	picks.keep = not alone
 	picks.load_kept(self)
+	if guest != null:
+		guest.start()
 	save.on = not alone
 	Input.joy_connection_changed.connect(func(device: int, on: bool) -> void: _met_pad(Keys.plugged(device, on)))
 	for device: int in Input.get_connected_joypads().slice(0, 1):
@@ -679,7 +687,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	if k.physical_keycode == KEY_ESCAPE and not k.echo:
 		_menu()
 		return
-	if halted() or lab.key(k) or k.echo:
+	if halted() or guest != null or lab.key(k) or k.echo:         # 往下都是试玩用的键
 		return
 	match k.physical_keycode:
 		KEY_F1:

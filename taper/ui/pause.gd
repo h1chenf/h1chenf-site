@@ -1,7 +1,7 @@
 extends "res://ui/page.gd"
 ## 按 Esc 停住：接着玩、设置、回标题、退出。鼠标点，或者方向键选、回车定，手柄也行。
 ## 右边一大片是给用户试的：重来、换一间，镜头的开关，每招顺不顺手，点一下圈起来，当场生效、当场记下。中间还有一排是看血条的：不用真死那么多次，点一下就是死过那么多次的样子。
-## 从标题进来的，这一片先收成一行“试玩开关”，点了才摊开。
+## 从标题进来的，这一片先收成一行“试玩开关”，点了才摊开；给没玩过的人试的时候（core/guest.gd）连这一行也没有。
 
 const NAMES: Dictionary[String, String] = {"crane": "打濡墨鹤", "tailor": "打裁缝", "grey": "木桩和台子"}
 
@@ -34,16 +34,18 @@ func _build() -> void:
 	_button(menu, "设置", func() -> void: main.options.open_from(self))
 	_button(menu, "回标题", main.to_title)
 	_button(menu, "退出", get_tree().quit)
-	_gap(menu, px * 0.5)
-	_fold = _button(menu, "收起试玩开关" if spread else "试玩开关", func() -> void:
-		spread = not spread
-		_build()
-		_pick(_fold))
-	_fold.add_theme_font_size_override("font_size", px)
+	if main.guest == null:
+		_gap(menu, px * 0.5)
+		_fold = _button(menu, "收起试玩开关" if spread else "试玩开关", func() -> void:
+			spread = not spread
+			_build()
+			_pick(_fold))
+		_fold.add_theme_font_size_override("font_size", px)
 	for b: Node in menu.find_children("*", "Button", true, false):
 		(b as Button).alignment = HORIZONTAL_ALIGNMENT_LEFT
-	sheer = 0.0 if spread else 1.0           # 就几个字的时候，隔着纸看得清他停在哪儿；字靠左边写
-	if spread:
+	var all: bool = spread and main.guest == null
+	sheer = 0.0 if all else 1.0              # 就几个字的时候，隔着纸看得清他停在哪儿；字靠左边写
+	if all:
 		_tries(two, col)
 	else:
 		_words.set_anchor(SIDE_RIGHT, ASIDE, true)
