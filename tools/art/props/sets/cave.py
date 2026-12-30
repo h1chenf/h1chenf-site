@@ -13,10 +13,15 @@ def front(low, back=-9.0, high=0.42, hide=0.16, soft=0.62):
     return look
 
 
+ROUND = front(9.0, -9.0, 1.0, 0.45, 0.85)          # 立着的小件：正面、侧面都给足，后背一半不到
 SEE = (1, 1.3, 0.45)          # 只从正面看：减面时先保左右和高低的轮廓
 SETS = {
     'zc_mouth_split': dict(size=2048, rays=16, pieces=[dict(src='mouth_split', faces=20000, dense=1.0, step=0.028, far=1.6, careful=True, see=SEE, near=front(3.3, -1.25), crowd=(3.0, 4.2, 1.5, -1.3, 0.35), rain=(160000, 0.020, 500, 0.998))]),
     'zc_cavewall_scoop': dict(size=2048, rays=16, pieces=[dict(src='cavewall_scoop', faces=14000, dense=1.0, step=0.018, far=1.1, careful=True, see=SEE, near=front(3.3, -9.0, 0.6), crowd=(3.2, 4.0, 1.3, -0.9, 0.4), rain=(120000, 0.014, 500, 0.998))]),
     'zc_drip_seam': dict(size=2048, rays=16, pieces=[dict(src='drip_seam', faces=11000, dense=1.0, step=0.011, far=0.5, close=True, rain=(40000, 0.012, 300, 0.998))]),
     'zc_rim_dam': dict(size=2048, rays=16, pieces=[dict(src='rim_dam', faces=10000, dense=[1.0, 1.0, 0.8], step=0.011, far=0.4, rain=(40000, 0.012, 300, 0.998))]),
+    'zc_mite_lean': dict(size=1024, rays=16, pieces=[dict(src='mite_lean', faces=5200, dense=1.0, step=0.0085, far=0.5, careful='round', near=ROUND, rain=(40000, 0.012, 300, 0.998))]),
+    'zc_mite_snap': dict(size=1024, rays=16, pieces=[dict(src='mite_snap', faces=5200, dense=1.0, step=0.0080, far=0.4, careful='round', least=0.001, near=ROUND, rain=(40000, 0.012, 300, 0.998))]),
+    'zc_mite_kin': dict(size=1024, rays=16, pieces=[dict(src='mite_kin', faces=5200, dense=1.0, step=0.0080, far=0.4, careful='round', least=0.001, near=ROUND, rain=(40000, 0.012, 300, 0.998))]),
+    'zc_column_slip': dict(size=2048, rays=16, pieces=[dict(src='column_slip', faces=11000, dense=1.0, step=0.0140, far=0.8, careful='round', least=0.001, near=front(3.4, -9.0, 0.7, 0.34, 0.85), rain=(60000, 0.016, 400, 0.998))]),
 }
