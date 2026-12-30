@@ -61,6 +61,24 @@ func run(t: Node) -> void:
 	await t.ticks(12)
 	t.ok(out == room.skin.BURST and skin.get_shader_parameter("burst") == 0.0 and room.skin._torn.is_empty(), "鹤挨刀那几格轮廓炸开，过后收干净", [out, skin.get_shader_parameter("burst")])
 	m._clear_foes()
+	# 天边只留石崖和谷底：峰林平时埋在雾里看不见，用户叫拿掉了
+	var far: Node = room.stage.find_child("远处", false, false)
+	if far != null:                          # 没有素材的时候没有这一包
+		var left: Array = far.find_children("*", "MeshInstance3D", true, false).map(func(x: Node) -> String: return str(x.name))
+		left.sort()
+		t.ok(left == ["cliff", "valley"], "天边只有石崖和谷底，没有远山", left)
+	# 抹平石崖用的那一手：浅折的地方并成一个朝向，贴图才不会一块块断开；真的大棱要留着，不然糊成圆柱
+	var bent: Callable = func(deg: float) -> int:      # 两块板子搭成一道折，折多少度；数折线上一个点有几个朝向
+		var up: Vector3 = Vector3(sin(deg_to_rad(deg)), cos(deg_to_rad(deg)), 0.0)
+		var a: Array = []
+		a.resize(Mesh.ARRAY_MAX)
+		a[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(-1, 0, 0), Vector3(0, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, 0), Vector3(up.y, -up.x, 0), Vector3(0, 0, 1)])
+		a[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP, up, up, up])
+		var hard: ArrayMesh = ArrayMesh.new()
+		hard.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		var n: PackedVector3Array = room.stage.Kit.soften(hard, room.stage.CLIFF_SOFT).surface_get_arrays(0)[Mesh.ARRAY_NORMAL]
+		return 1 if n[1].distance_to(n[3]) < 0.01 else 2
+	t.ok(bent.call(20.0) == 1 and bent.call(80.0) == 2, "石崖上浅折抹平，大棱留着", [bent.call(20.0), bent.call(80.0)])
 	# 每样效果单独关、再开，不报错；档位来回换
 	var look: Node = room.look
 	var was: Dictionary = look.on.duplicate()
@@ -80,6 +98,17 @@ func run(t: Node) -> void:
 	look.to_tier(0)
 	await t.ticks(1)
 	t.ok(deep and look.on == was, "换到高档，虚化和湿地反光都开着，换回来又关了", look.on)
+	# 窗口一变形，雾当场重算，不从零慢慢攒。无头的时候没有体积雾，当它有，只看数对不对
+	var air: Environment = room.stage.env
+	look.forward = true
+	vp.size_changed.emit()
+	var asked: bool = look._fog_new
+	look._fog()
+	t.ok(asked and not look._fog_new and is_equal_approx(air.volumetric_fog_temporal_reprojection_amount, 0.5), "拖窗口的那一帧，雾先足量算一遍，再掺半遍进来", air.volumetric_fog_temporal_reprojection_amount)
+	for k: int in 8:
+		look._fog()
+	t.ok(look._fog_n == -1 and is_equal_approx(air.volumetric_fog_temporal_reprojection_amount, look.KEEP), "攒够九帧，回到平时的数", air.volumetric_fog_temporal_reprojection_amount)
+	look.forward = false
 	for p: Array in look.STYLE:
 		look.style[p[0]] = not p[2]
 	look.apply()

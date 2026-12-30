@@ -47,6 +47,7 @@ const TIERS: Array[Dictionary] = [
 ## 一秒最多画几张：跟游戏的格数一样。人、鹤、镜头一格才动一回，多画的那几张只有雨和水汽在变，看不出更顺；
 ## 显卡白白多跑一倍，笔记本几分钟就烫得处理器自己降速，那才是真的卡（12-30 在飞宇电脑上限 120 时量到的）。要改只能改成六十的整倍数，不然一格画一张、一格画两张，看着抖。
 const MOST: int = 60
+const KEEP: float = 0.9              ## 雾每一帧留几成上一帧的，剩下的现算。引擎原来就是这个数，雾靠它才不闪
 const SAY: float = 10.0              ## 进门头几秒在左下角写一行有哪几个键，写完就收，画面上不留字
 const WARM: int = 40                 ## 换了开关以后头几帧不算
 const TAKE: int = 120                ## 每样量几帧
@@ -75,6 +76,8 @@ var _gpu: Array[float] = []
 var _was: Dictionary = {}
 var _lamp_energy: Array[float] = []
 var _lamp_fog: Array[float] = []
+var _fog_new: bool = false                       # 雾的格子刚重开，下一帧要补，见 _fog()
+var _fog_n: int = -1                             # 重开以后攒了几帧，-1 = 攒够了
 var _noise: FastNoiseLite = FastNoiseLite.new()
 var _t: float = 0.0
 
@@ -213,6 +216,26 @@ func _size() -> void:
 	fine = clampf(sqrt(TIERS[tier]["pixels"] * 1000000.0 / maxf(n.x * n.y, 1.0)), 1.0, float(main.args.get("film-fine", "1.5"))) if on["抗锯齿"] else 1.0
 	vp.scaling_3d_scale = fine
 	rain.set_fine(fine)
+	_fog_new = true
+
+
+## 雾是一帧一帧攒匀的。窗口的长宽比一变、换一档，引擎就把攒着的全扔了从零开始：三十来帧里雾是薄的，藏在后头的东西全露出来；
+## 天还要更晚一帧，头一帧一点雾都没有。所以重开的那一帧先画一遍不给看，算几成就是几成，后头几帧再一点点平均进去。
+func _fog() -> void:
+	if _fog_new:
+		_fog_new = false
+		if not (forward and on["雾"]):
+			return
+		_fog_n = 0
+		stage.env.volumetric_fog_temporal_reprojection_amount = 0.0
+		RenderingServer.force_draw(false)
+	if _fog_n < 0:
+		return
+	_fog_n += 1
+	var old: float = _fog_n / (_fog_n + 1.0)                 # 攒了几帧就按几帧平均：头一回对半，再往后三分之二、四分之三……
+	stage.env.volumetric_fog_temporal_reprojection_amount = minf(old, KEEP)
+	if old >= KEEP:
+		_fog_n = -1
 
 
 func restore() -> void:
@@ -250,6 +273,7 @@ func _process(delta: float) -> void:
 		var k: float = 1.0 + 0.10 * _noise.get_noise_1d(_t * 5.3 + i * 40.0) + 0.05 * _noise.get_noise_1d(_t * 17.0 + i * 9.0)
 		stage.lamps[i].light_energy = _lamp_energy[i] * k
 	rain.follow(cam.position.x)
+	_fog()
 	_gpu.append(gpu_frame())
 	if _gpu.size() > 120:
 		_gpu.pop_front()
