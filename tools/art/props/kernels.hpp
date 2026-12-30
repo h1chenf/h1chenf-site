@@ -9,7 +9,7 @@
 #include <cstdio>
 #include <omp.h>
 #ifndef FLOOR_Y
-#define FLOOR_Y 0.0f                 // 地面在哪个高度（地面这类东西自己往下长，地就在它底下）
+#define FLOOR_Y 0.0f                 // 地面在哪个高度：淋雨淋到这儿为止，往底下看的天光也到这儿为止。东西长在 y = 0 底下的（路底下的崖、水边）一定要自己先写，不然整块烘成死黑、一道水痕也没有
 #endif
 
 static inline v3 slope(float (*f)(v3), v3 p, float e) {
@@ -182,23 +182,44 @@ static inline void relief(v3 q, v3 g, float& cave, float& edge) {
 
 // 每个像素：从低面往外往里找到真正的表面，记下朝向、高低、缝暗、颜色、糙度、湿痕。
 // p、n 低面上的位置和朝向；out 每个像素 12 个数：位置差、朝向 3、缝暗、颜色 3、糙、湿、水流、凹凸
-extern "C" void bake(int n, const float* p, const float* nn, float reach, float eps, int rays, float ao_reach, float* out) {
-	#pragma omp parallel for schedule(dynamic, 256)
-	for (int i = 0; i < n; i++) {
-		v3 a = V(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]), d = norm(V(nn[i * 3], nn[i * 3 + 1], nn[i * 3 + 2]));
-		// 从外头往里走，碰到的第一个面
-		float t = reach; bool hit = false;
-		for (int s = 0; s < 40; s++) { float h = skin(a + d * t); if (h < eps * 0.25f) { hit = true; break; } t -= std::max(h * 0.8f, eps * 0.4f); if (t < -reach) break; }
-		if (!hit) t = -clampf(body(a), -reach, reach);
-		v3 q = a + d * t;
-		v3 g = slope(skin, q, eps);
-		if (dot(g, d) < 0.05f) { v3 c = g + d * (0.05f - dot(g, d)); g = norm(c); }      // 翻到背面去的收回来，不然法线图里装不下
-		float ao = open_sky(q + g * (eps + std::max(0.0f, 0.002f - body(q))), g, rays, ao_reach, mixh(i), body, 0.006f);      // 坑底比大形还低几毫米，先抬到大形外头再看，不然头一步就算撞上，烘成一块死黑
-		float cave, edge; relief(q, g, cave, edge);
-		float flow = FLOW.at(q + g * (FLOW.h * 0.3f));
-		Paint c = paint(q, g, flow, ao, cave, edge);
-		float* o = out + (size_t)i * 12;
-		o[0] = t; o[1] = g.x; o[2] = g.y; o[3] = g.z; o[4] = sat(ao * mix(1.0f, 0.45f, cave)); o[5] = c.alb.x; o[6] = c.alb.y; o[7] = c.alb.z; o[8] = c.rough; o[9] = c.damp; o[10] = flow; o[11] = cave;
+// run：最后要缩成一个像素的那几个排在一起，第 j 伙是 run[j] 到 run[j+1]。朝向、颜色一个一个算；看天、量凹凸一伙算一回（这两样最慢，又本来就是平缓的）
+extern "C" void bake(int m, const int* run, const float* p, const float* nn, float reach, float eps, int rays, float ao_reach, float* out) {
+	#pragma omp parallel for schedule(dynamic, 64)
+	for (int j = 0; j < m; j++) {
+		float ao = 0, cave = 0, edge = 0;
+		RAINED = -1;
+		for (int i = run[j]; i < run[j + 1]; i++) {
+			v3 a = V(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]), d = norm(V(nn[i * 3], nn[i * 3 + 1], nn[i * 3 + 2]));
+			// 从外头往里走，碰到的第一个面
+			float t = reach, t0 = reach, h0 = -1; bool hit = false;
+			for (int s = 0; s < 40; s++) {
+				float h = skin(a + d * t);
+				if (h < eps * 0.25f) {
+					hit = true;
+					// 细处的深浅跟着厚薄走（木纹就是），一步会跨过头，停在面底下一两毫米，烘出来是一块块黑斑：在上一步和这一步当中把真正的面找回来
+					for (int k = 0; k < 7 && h0 > 0 && h < -eps * 0.25f; k++) {
+						float m = mix(t0, t, clampf(h0 / (h0 - h), 0.1f, 0.9f)), hm = skin(a + d * m);
+						if (hm > eps * 0.25f) { t0 = m; h0 = hm; } else { t = m; h = hm; }
+					}
+					break;
+				}
+				t0 = t; h0 = h;
+				t -= std::max(h * 0.8f, eps * 0.4f);
+				if (t < -reach) break;
+			}
+			if (!hit) t = -clampf(body(a), -reach, reach);
+			v3 q = a + d * t;
+			v3 g = slope(skin, q, eps);
+			if (dot(g, d) < 0.05f) { v3 c = g + d * (0.05f - dot(g, d)); g = norm(c); }      // 翻到背面去的收回来，不然法线图里装不下
+			if (i == run[j]) {
+				ao = open_sky(q + g * (eps + std::max(0.0f, 0.002f - body(q))), g, rays, ao_reach, mixh(j), body, 0.006f);      // 坑底比大形还低几毫米，先抬到大形外头再看，不然头一步就算撞上，烘成一块死黑
+				relief(q, g, cave, edge);
+			}
+			float flow = FLOW.at(q + g * (FLOW.h * 0.3f));
+			Paint c = paint(q, g, flow, ao, cave, edge);
+			float* o = out + (size_t)i * 12;
+			o[0] = t; o[1] = g.x; o[2] = g.y; o[3] = g.z; o[4] = sat(ao * mix(1.0f, 0.45f, cave)); o[5] = c.alb.x; o[6] = c.alb.y; o[7] = c.alb.z; o[8] = c.rough; o[9] = c.damp; o[10] = flow; o[11] = cave;
+		}
 	}
 }
 
@@ -235,6 +256,7 @@ extern "C" void look(int w, int h, float cx, float cy, float cz, float view, flo
 				v3 p = eye + d * t, n = slope(f, p, 0.0009f);
 				float ao = open_sky(p + n * std::max(0.002f, 0.002f - body(p)), n, 14, 0.5f, mixh(x * 9973 + y * 131 + s), body, 0.006f);
 				float cave, edge; relief(p, n, cave, edge);
+				RAINED = -1;
 				Paint m = paint(p, n, FLOW.at(p + n * (FLOW.h * 0.3f)), ao, cave, edge);
 				float alb = (m.alb.x * 0.2126f + m.alb.y * 0.7152f + m.alb.z * 0.0722f) * mix(1.0f, 0.52f, m.damp * 0.45f);
 				float sh = dot(n, key) > 0 ? (march(p + n * std::max(0.004f, 0.004f - body(p)), key, 0.004f, 2.6f, body, 0.0008f) < 0 ? 1.0f : 0.0f) : 0.0f;
