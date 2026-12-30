@@ -243,6 +243,10 @@ func _look(px: int, strong: Color, plain: Color, off: Color) -> Theme:
 		t.set_stylebox(state, "Button", b)
 	t.set_color("font_color", "Button", plain)
 	t.set_color("font_disabled_color", "Button", off)
+	if strong.v > 0.5:                   # 写在黑里的，底下垫一圈黑：灯在水边的那几处，标题那行字底下是映着天的水
+		for kind: String in ["Button", "Label"]:
+			t.set_constant("outline_size", kind, roundi(px * 0.30))
+			t.set_color("font_outline_color", kind, Color(0.0, 0.0, 0.0, 0.50))
 	for c: String in ["font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
 		t.set_color(c, "Button", strong)
 	for s: Array in [["slider", "track", plain], ["grabber_area", "fill", plain], ["grabber_area_highlight", "fill", strong]]:

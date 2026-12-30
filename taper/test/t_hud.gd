@@ -70,6 +70,19 @@ func _pieces() -> void:
 		var p: Array = hud.blood.info["pieces"].get(id, [0, 0, 0, 0])
 		return not sheet.encloses(Rect2(p[0], p[1], p[2], p[3])) or p[2] * p[3] == 0)
 	t.ok(lost.is_empty(), "血条和针脚用的料子，图上一块不缺", lost)
+	var all: Image = hud.blood.SHEET.get_image()
+	all.decompress()
+	var bare: Array = ["stitch0", "stitch1", "stitch2", "stitch3", "cross"].filter(func(id: String) -> bool:
+		var p: Array = hud.blood.info["pieces"][id]
+		var pale: int = 0
+		var dark: int = 0
+		for y: int in int(p[3]):
+			for x: int in int(p[2]):
+				var c: Color = all.get_pixel(p[0] + x, p[1] + y)
+				pale += int(c.a > 0.9 and c.v > 0.4)
+				dark += int(c.a > 0.4 and c.v < 0.1)
+		return pale == 0 or dark < pale)
+	t.ok(bare.is_empty(), "每一针底下都垫着黑，压在灯的倒影上也断不了", bare)
 	t.ok(h.Nums.SHELL.all(func(row: Dictionary) -> bool: return int(row["hp"]) <= cells), "死得最多的那一档，格子也够", cells)
 
 

@@ -129,6 +129,8 @@ func _title() -> void:
 		var foot: float = m.cam.unproject_position(m.hero.position).y
 		var words: Button = _button(m.title, "换一个档")
 		t.ok(words.get_global_rect().position.y > foot, "字写在他脚底下的黑里，不压在人身上", [lamp, foot, words.get_global_rect().position.y])
+		if lamp == "":
+			t.ok(words.get_theme_constant("outline_size", "Button") > 0 and words.get_theme_constant("outline_size", "Label") > 0, "标题的字底下垫着一圈黑，灯在水边的那几处也看得清")
 		var head: float = m.cam.unproject_position(m.hero.position + Vector3(0.0, 1.75, 0.0)).y
 		if lamp != "":
 			t.ok(m.cam.title == 1.0 and foot - head < 1080.0 * 1.75 / 10.5 * 0.9, "标题上镜头停得比平时远", [lamp, foot - head])

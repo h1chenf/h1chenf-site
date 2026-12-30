@@ -366,6 +366,11 @@ func _fits() -> void:
 						bad.append("%s %s %s" % [a[0], s["id"], r])
 			t.ok(bad.is_empty() and least >= 14.9, "窗口 %s，%s的几句都在屏幕里、在脚底下，字不小于 15 个点" % [w, "手柄" if pad else "键盘"], [bad, snappedf(least, 0.1)])
 	m.get_window().size = SIZES[0]
+	var wet: float = 0.40                # 新画风的房间，脚底下是水，映着天的地方有这么亮
+	for rim: Vector2 in teach.RIM:
+		wet *= 1.0 - rim.y
+	var clear: float = (teach.TONE.srgb_to_linear().get_luminance() + 0.05) / (Color(wet, wet, wet).srgb_to_linear().get_luminance() + 0.05)
+	t.ok(clear > 7.0, "写在映着天的水上，垫了黑的字也看得清", snappedf(clear, 0.1))
 	await t.ticks(2)
 	for x: float in [36.9, 75.9]:                # 石阶口那句写在石阶上，两头不出石阶的边。石阶多宽照 tools/taper/world/chapter1.py 的 stairs
 		_at("upper", x, ["walk", "run"])
