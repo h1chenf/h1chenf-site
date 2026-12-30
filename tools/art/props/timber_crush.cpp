@@ -63,18 +63,22 @@ static float plank_d(v3 p, int i, tim* at) {
 	// 断在石头底下的那头：长茬，扎进泥里
 	return smax(d, (-t - 0.02f - spikes(w * 1.4f, v, 0.034f, 0.22f, 21 + i) - 0.4f * spikes(w * 1.4f, v, 0.012f, 0.09f, 31 + i)) * 0.36f, 0.003f);
 }
-// 石头：方墩墩的，一个角朝下压着板，朝右上的那面让光照着。跟“砸进泥里的石头”不一样：矮、宽、三角的顶
-static const v3 REST = {-0.160f, 0.385f, 0.060f};
-static inline v3 stone(v3 p) { return into(p - REST, 0.42f, 0.12f, -0.24f); }
+// 石头：从坡上翻下来，一头栽在板上，整块往右歪着，右下角扎进泥里，左边底下离了地，压断的板头就塞在那道缝里；左上角磕飞了一大块。
+// 别让它四平八稳坐着：底平顶平、四角都在，就是一只箱子，看不出是砸下来的
+static const v3 REST = {-0.150f, 0.335f, 0.050f};
+static inline v3 stone(v3 p) { return into(p - REST, 0.42f, 0.12f, -0.470f); }
 static const plane P[] = {
-	side(0.10f, 1.0f, 0.06f, 0.290f), side(-0.06f, -1.0f, 0.10f, 0.330f), side(1.0f, 0.22f, 0.10f, 0.415f), side(-1.0f, 0.10f, 0.16f, 0.430f), side(0.10f, 0.16f, 1.0f, 0.330f), side(-0.12f, -0.06f, -1.0f, 0.330f),
-	side(0.72f, 0.70f, 0.18f, 0.430f), side(-0.66f, 0.52f, 0.54f, 0.450f), side(0.60f, -0.62f, 0.50f, 0.500f), side(-0.40f, 0.62f, -0.66f, 0.460f), side(0.52f, 0.20f, 0.84f, 0.440f), side(-0.62f, 0.78f, 0.05f, 0.405f)};
+	side(0.10f, 1.0f, 0.06f, 0.300f), side(-0.06f, -1.0f, 0.10f, 0.330f), side(1.0f, 0.22f, 0.10f, 0.440f), side(-1.0f, 0.10f, 0.16f, 0.440f), side(0.10f, 0.16f, 1.0f, 0.330f), side(-0.12f, -0.06f, -1.0f, 0.330f),
+	side(0.72f, 0.70f, 0.18f, 0.450f), side(0.60f, -0.62f, 0.50f, 0.520f), side(-0.40f, 0.62f, -0.66f, 0.460f), side(0.52f, 0.20f, 0.84f, 0.440f)};
+static const v3 OFF = norm(V(-0.72f, 0.60f, 0.34f));                                        // 左上角磕飞的那一大块：断面朝哪边（世界里的方向）
+static inline float chop(v3 p) { return dot(OFF, p - REST) - 0.262f + 0.055f * facets(p, 0.24f, 48) + 0.014f * facets(p, 0.08f, 49); }
 static float block(v3 p) {
 	v3 q = stone(p);
 	if (len(q) > 0.95f) return len(q) - 0.70f;
 	v3 w = q + V(gn(q * 2.6f, 41), gn(q * 2.6f, 42), gn(q * 2.6f, 43)) * 0.030f;
-	float d = hull(w, P, 12, 0.012f) + 0.026f * facets(q, 0.38f, 44) + 0.007f * chips(q, 0.110f, 45);                     // 小的一层用接着的棱面。用一格一格的，满身都是拼起来的多边形，像龟壳
+	float d = hull(w, P, 10, 0.012f) + 0.026f * facets(q, 0.38f, 84) + 0.0025f * chips(q, 0.110f, 45);                     // 小的一层用接着的棱面。用一格一格的，满身都是拼起来的多边形，像龟壳
 	d -= 0.012f * strata(q.y + 0.10f * q.x + 1.0f, q, 0.110f, 46, 0.42f) * step01(0.27f, 0.20f, q.y);
+	d = smax(d, chop(p), 0.004f);
 	// 砸下来磕掉的一个角：右前下方，新茬
 	return smax(d, dot(q, norm(V(0.62f, -0.40f, 0.68f))) - 0.425f + 0.030f * facets(q, 0.16f, 47), 0.006f);
 }
@@ -109,7 +113,10 @@ static tim frame(v3 p) { return where(p).q; }
 // 泥：石头砸下来，四周挤起来一圈，朝镜头这边高些；板的断头都埋在里头
 static float mud_y(v3 p) {
 	auto hill = [&](float x, float z, float rx, float rz) { float a = (p.x - x) / rx, b = (p.z - z) / rz; return std::exp(-a * a - b * b); };
-	float y = 0.125f * hill(-0.240f, 0.100f, 0.460f, 0.340f) + 0.060f * hill(0.240f, 0.300f, 0.300f, 0.200f) + 0.050f * hill(-0.640f, 0.240f, 0.260f, 0.200f);
+	float y = 0.125f * hill(-0.240f, 0.100f, 0.460f, 0.340f) + 0.050f * hill(0.250f, 0.260f, 0.300f, 0.220f) + 0.050f * hill(-0.640f, 0.240f, 0.260f, 0.200f);
+	// 右前头拱起来的泥：裂成几块往外翻着，顶是平的、有棱。圆圆一个小包又裂着缝，看着像个蛋
+	float k = hill(0.300f, 0.300f, 0.250f, 0.190f);
+	if (k > 0.03f) { y += step01(0.10f, 0.45f, k) * (0.040f + 0.085f * facets(V(p.x + 0.4f * p.z, 0.3f, p.z), 0.170f, 196) + 0.022f * facets(V(p.x, 0.8f, p.z), 0.060f, 197)); }
 	y *= 1.0f + 0.50f * gn(p * V(3.0f, 0, 3.0f), 191);
 	float r = len(V((p.x + 0.06f) * 0.78f, 0, (p.z - 0.06f) * 1.22f)) + 0.12f * gn(p * V(2.2f, 0, 2.2f), 192);
 	y += 0.014f * gn(p * V(7.0f, 0, 7.0f), 193) + 0.006f * gn(p * V(19.0f, 0, 19.0f), 194);
@@ -127,18 +134,30 @@ static float damp_at(v3 p, const tim& q) {
 static float raw(v3 p, const tim& q) { int k = where(p).k; float t = q.t - 4.0f * k; return 0.45f * std::fmax(step01(0.10f, -0.02f, t), (k == 2 || k == 4) ? step01(PL[k].len - 0.30f, PL[k].len - 0.12f, t) : 0.0f); }
 static v3 along(v3 p) { return T_[where(p).k]; }
 extern "C" void ready() { setup(); }
-static inline float hurt(v3 p) { return step01(0.030f, 0.010f, std::fabs(dot(stone(p), norm(V(0.62f, -0.40f, 0.68f))) - 0.425f)) * step01(0.05f, 0.02f, block(p)); }      // 新磕的那面
+static inline float hurt(v3 p) {                                                             // 新磕的那两面
+	return std::fmax(step01(0.030f, 0.010f, std::fabs(dot(stone(p), norm(V(0.62f, -0.40f, 0.68f))) - 0.425f)), step01(0.030f, 0.012f, std::fabs(chop(p)))) * step01(0.05f, 0.02f, block(p));
+}
+// 雨沟：就四道，宽窄深浅都不一样，都在朝光的那面（右边、右上），顺着坡往右下走。十几道一样宽的就成了瓦
+struct lane { float z, w, deep; };
+static const lane LANE[] = {{0.190f, 0.034f, 0.55f}, {0.060f, 0.062f, 1.00f}, {-0.105f, 0.026f, 0.35f}, {-0.215f, 0.046f, 0.80f}};
+static int NOW = 0;                                                                          // 正在冲哪一道
+static float lanes(v3 p, v3 n) {
+	if (block(p) > 0.030f) return 0.0f;
+	const lane& k = LANE[NOW]; float z = p.z + 0.030f * gn(V(p.x * 3.0f, p.y * 3.0f, 0.5f + NOW), 35);
+	return k.deep * step01(1.15f * k.w, 0.55f * k.w, std::fabs(z - k.z - 0.10f * (p.x + 0.1f))) * step01(0.05f, 0.35f, n.x + 0.45f * n.y) * (1.0f - hurt(p)) * step01(0.10f, 0.22f, p.y);
+}
 extern "C" void prepare() {
 	if (form_only(base)) return;
 	fill(G, BOX.lo, BOX.hi, 0.0040f, base, 2.5f);
 	knock(G, 200, 0.006f, 0.020f, 12, [](v3 p, v3 n) { return is_wood(p) ? step01(-0.06f, 0.05f, p.y) * (n.y > -0.4f ? 1.0f : 0.4f) : 0.0f; }, false, 1.0f, along);
 	knock(G, 190, 0.010f, 0.050f, 13, [](v3 p, v3 n) { return !is_wood(p) && rocks(p) < 0.012f && p.y > 0.0f && n.y > -0.6f ? 1.0f : 0.0f; });
-	for (int k = 0; k < 4; k++) {                                                             // 分四回冲，冲一回把死窝填平一回，不然顶上磨出一个黑窝，像只眼睛
-		erode(G, 6500, 240, 0.00020f, 0.021f, 0.30f, 0.55f, 33 + k * 7, [](v3 p, v3 n) { return !is_wood(p) && block(p) < 0.030f ? step01(0.56f, 0.80f, n.y + 0.10f * gn(p * 5.0f, 34)) * (1.0f - hurt(p)) * step01(0.10f, 0.22f, p.y) : 0.0f; });      // 顶上、右边让雨冲出顺着坡的沟
+	for (int k = 0; k < 8; k++) {                                                             // 一道一道冲，一道就是一条沟；每道分两回，冲一回把死窝填平一回，不然顶上磨出一个黑窝，像只眼睛
+		NOW = k % 4;
+		erode(G, 24000, 240, 0.00022f, LANE[NOW].w * 0.85f, 0.50f, 0.60f, 33 + k * 7, [](v3 p, v3 n) { return is_wood(p) ? 0.0f : lanes(p, n); });
 		no_pans(G, 0.003f, 0.30f, is_wood);
 	}
 	redistance(G, 4);
-	erode(G, 60000, 160, 0.00005f, 0.012f, 0.14f, 0.45f, 31, [](v3 p, v3 n) { return !is_wood(p) && block(p) < 0.020f ? (n.y > -0.3f ? 1.0f : 0.0f) * (1.0f - hurt(p)) : 0.0f; });
+	erode(G, 60000, 160, 0.00002f, 0.012f, 0.14f, 0.45f, 31, [](v3 p, v3 n) { return !is_wood(p) && block(p) < 0.020f ? (n.y > -0.3f ? 1.0f : 0.0f) * (1.0f - hurt(p)) : 0.0f; });
 	soften(G, 1, 0.35f, [](v3) { return 1.0f; });
 	keep_big(G, 0.008f);
 	redistance(G, 6);
@@ -147,7 +166,7 @@ extern "C" void prepare() {
 static float body(v3 p) { return G.at(p); }
 static float bed(v3 p) { v3 q = stone(p); return bits(p) < block(p) ? 1.7f + p.y * 0.4f : 1.0f + q.y + 0.10f * q.x; }
 static float fresh(v3 p) { return bits(p) < block(p) ? 0.35f : 0.80f * hurt(p); }
-static const crack CRACK[] = {{norm(V(0.80f, 0.36f, 0.46f)), -0.060f, 0.022f, 0.9f, 141}};
+static const crack CRACK[] = {{norm(V(0.86f, 0.10f, 0.50f)), 0.020f, 0.060f, 0.45f, 141}};
 static const seam SEAM[] = {{9.0f, 0.012f, 0.013f, 171}};                                 // 不要缝合线：横在正面像一排牙
 static const float LOW = 0.100f;
 #define FOOT(p) ((p).y - mud_y(p))
@@ -159,6 +178,8 @@ static const float PITS = 0.60f;
 #define DENT 0.25f
 #define WETROUGH 0.55f
 #define DRYCUT 0.8f
+#define MUD_WET 0.22f
+#define MUD_SLICK 0.62f
 #define OWN_SKIN
 #include "limestone.hpp"
 #include "mud.hpp"

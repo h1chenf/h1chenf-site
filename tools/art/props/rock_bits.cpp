@@ -141,5 +141,9 @@ static float skin(v3 p) {
 	if (d > 0.04f || d < -0.04f) return r;
 	return mix(r, d + 0.0011f * fbm(p * 60.0f, 3, 401, 0.6f) + 0.0004f * gn(p * 230.0f, 403), 0.9f * fresh(p));
 }
-static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) { return rock_paint(p, n, flow, ao, cave, edge); }
+static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
+	Paint c = rock_paint(p, n, flow, ao, cave, edge);
+	if (who(p) == 0) { float f = fresh(p); c.alb = c.alb * mix(1.0f, 0.62f, f); c.rough = mix(c.rough, std::fmax(c.rough, 0.86f), f); c.damp *= mix(1.0f, 0.55f, f); }      // 圆石头的断面正对着光，照实做白得抢眼：压深、弄毛，拍出来在 5 以下
+	return c;
+}
 #include "kernels.hpp"

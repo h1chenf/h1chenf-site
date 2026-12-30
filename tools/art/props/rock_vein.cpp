@@ -1,12 +1,12 @@
 // 带白筋的石头：石头从前裂过，缝里长满了白的方解石，长得比石头还硬。雨把石头冲下去，白筋留着，一道道鼓在外头，像手背上的筋。
-// 最粗的一道从右脚斜着穿到左上，顶上的石头全冲没了，只剩这一片白筋戳着，就是它的尖。横着的一道让它错开了一截（先裂的横缝，后裂的斜缝）。
-// 影子是一块斜尖的石头，尖上一片薄的，豁着口。
+// 最粗的一道从右脚斜着穿到左上，在肩膀上鼓出来一道棱。横着的一道让它错开了一截（先裂的横缝，后裂的斜缝）。
+// 顶上崩掉了一角，断口平着往右斜下来，影子是一块左高右低、肩膀断成两级的石头。它不高，单摆在空地上像个小堆，要靠着大石头或者墙摆。
 #include "core.hpp"
 static const box BOX = {{-0.86f, -0.12f, -0.62f}, {0.92f, 1.10f, 0.66f}};
 #include "erode.hpp"
 
 static const plane H[] = {
-	side( 0.60f, 0.76f, -0.06f, 0.400f), side( 0.86f, 0.30f, 0.30f, 0.560f), side(-0.93f, 0.26f, 0.10f, 0.430f), side(-0.55f, 0.10f, 0.80f, 0.450f),
+	side( 0.62f, 0.74f, 0.10f, 0.560f), side( 0.90f, 0.20f, 0.30f, 0.590f), side(-0.95f, 0.16f, 0.10f, 0.470f), side(-0.55f, 0.10f, 0.80f, 0.450f),
 	side( 0.10f, 0.20f, 1.0f, 0.375f), side( 0.62f, 0.22f, 0.72f, 0.500f), side(-0.30f, 0.93f, 0.24f, 0.700f), side(-0.40f, 0.24f, -0.90f, 0.400f), side(0.40f, 0.12f, -0.95f, 0.430f),
 };
 static inline float lie0(v3 p) { return p.y - 0.16f * p.x + 0.06f * p.z + 0.015f * gn(p * 2.1f, 71); }
@@ -36,15 +36,19 @@ static float vein_d(v3 p) {
 	for (int i = 0; i < 3; i++) d = std::fmin(d, std::fabs(vein_j(p, i)) - vein_t(p, i));
 	return d;
 }
+// 顶上是顺着那道大白筋裂开的：筋左边留得高，右边整块掉了，低下去一截。坎子正好是筋的侧面，一片白，朝着右上，是这块石头最亮的地方
+static float top(v3 p) {
+	v3 q = p + V(gn(p * 3.1f, 341), gn(p * 3.1f + V(9, 0, 0), 342), gn(p * 3.1f + V(0, 7, 0), 343)) * 0.034f;
+	float high = dot(norm(V(0.26f, 0.95f, 0.12f)), q) - 0.505f + 0.015f * facets(p, 0.260f, 354), low = dot(norm(V(0.24f, 0.94f, 0.18f)), q) - 0.400f + 0.030f * facets(p + V(5, 0, 0), 0.190f, 346);
+	return std::fmax(high, std::fmin(low, vein_j(p, 0) - 0.25f * vein_t(p, 0))) + 0.007f * facets(p + V(2, 0, 0), 0.065f, 345);
+}
 static float block(v3 p) {
 	v3 w = p + V(gn(p * 1.6f, 1), 0.5f * gn(p * 1.6f + V(31, 0, 0), 2), gn(p * 1.6f + V(0, 47, 0), 3)) * 0.070f;
 	float rim, d = hull(w, H, 9, 0.032f, &rim);
 	if (d > 0.35f || d < -0.45f) return d;
-	d -= 0.022f * strata(lie0(p), p, 0.190f, 21, 0.75f, 0.12f) + 0.008f * strata(lie0(p) + 0.02f, p, 0.056f, 22, 0.40f);
+	d -= 0.022f * mix(1.0f, 0.25f, step01(0.34f, 0.44f, p.y)) * strata(lie0(p), p, 0.190f, 21, 0.75f, 0.12f) + 0.008f * strata(lie0(p) + 0.02f, p, 0.056f, 22, 0.40f);
 	d += 0.030f * facets(p, 0.36f, 23) + 0.010f * facets(p + V(3, 0, 0), 0.13f, 24);
-	// 挨着尖那一片，两边的石头冲下去一大截
-	float j = vein_j(p, 0);
-	d += 0.115f * step01(0.50f, 0.80f, p.y) * step01(0.0f, 0.05f, std::fabs(j)) * step01(0.60f, 0.10f, std::fabs(j));
+	d = smax(d, top(p), 0.010f);
 	return d;
 }
 static float ribs(v3 p, float d) {
@@ -52,15 +56,9 @@ static float ribs(v3 p, float d) {
 	for (int i = 0; i < 3; i++) {
 		float j = std::fabs(vein_j(p, i)), t = vein_t(p, i);
 		if (t < 0.002f) continue;
-		float high = -1, out = V_[i].out * sat(0.70f + 0.9f * gn(p * 3.3f, V_[i].seed + 5));             // 有的地方鼓得高，有的地方跟石头平了
-		if (i == 0) {
-			// 尖上那一片：比两边的石头高出一巴掌，断口是平的小棱面，前高后低。别伸太长，伸长了像耳朵
-			float z = p.z + 0.05f * gn(p * 5.0f, 331), top = step01(0.52f, 0.70f, p.y);
-			float tall = 0.050f, edge = 0.715f + 0.16f * clampf(z, -0.20f, 0.20f) + 0.065f * facets(V(0.5f, 0.5f, p.z), 0.070f, 332) + 0.030f * facets(V(p.y, 0.5f, p.z), 0.030f, 334);
-			t *= mix(1.0f, 0.55f, step01(-0.12f, 0.0f, p.y - edge)); high = p.y - edge;                // 越到边上越薄
-			out += top * tall;
-		}
-		r = std::fmin(r, smax(smax(j - t, d - out - 0.006f * facets(p, 0.055f, 335), 0.004f), high * 0.8f, 0.003f));
+		float out = V_[i].out * sat(0.70f + 0.9f * gn(p * 3.3f, V_[i].seed + 5));             // 有的地方鼓得高，有的地方跟石头平了
+		out *= mix(1.0f, 0.35f, step01(0.50f, 0.62f, p.y));                                   // 到了顶上跟石头一块儿断的，不立着：立着一片，石头就成了个小尖堆
+		r = std::fmin(r, smax(j - t, d - out - 0.006f * facets(p, 0.055f, 335), 0.004f));
 	}
 	return std::fmin(d, r);
 }
@@ -82,18 +80,19 @@ static float base(v3 p) {
 	float soil = std::fmax(ring, p.y + 0.030f - 0.024f * gn(p * 4.0f, 67) - 0.040f * step01(0.0f, -0.24f, ring));
 	return smin(d, soil, 0.022f);
 }
-static float torn(v3 p) { (void)p; return 0.0f; }
-static float gutter(v3 p) { return step01(0.12f, 0.26f, p.x) * step01(0.60f, 0.48f, p.x) * step01(0.20f, 0.30f, p.y) * step01(-0.05f, 0.20f, gn(p * 2.3f, 89) + 0.10f) * step01(0.030f, 0.060f, vein_d(p)); }       // 右坡上几道沟，绕着白筋走
+static float torn(v3 p) { return step01(-0.100f, -0.055f, top(p)) * step01(0.26f, 0.32f, p.y); }              // 掉了块的两层往下一巴掌都不磨：磨出来全是黑窝
+static float gutter(v3 p) { return step01(0.12f, 0.26f, p.x) * step01(0.60f, 0.48f, p.x) * step01(0.16f, 0.26f, p.y) * step01(-0.05f, 0.20f, gn(p * 2.3f, 89) + 0.10f) * step01(0.030f, 0.060f, vein_d(p)) * step01(-0.020f, -0.060f, top(p)); }       // 只冲右前头那面，掉了块的那一层是平的，冲了全是窝
 extern "C" void prepare() {
 	if (form_only(base)) return;
 	wear w;
-	w.seed = 11; w.fin = 0.0075f; w.soft = 2; w.old = 220; w.old_hi = 0.050f; w.chips = 260; w.chip_hi = 0.034f; w.crumb = 0.0030f; w.foot = 0.06f;
+	w.seed = 11; w.fin = 0.0075f; w.soft = 2; w.old = 220; w.old_hi = 0.050f; w.chips = 260; w.chip_hi = 0.034f; w.crumb = 0.0022f; w.foot = 0.06f; w.gut = 0.00012f;
 	weather(base, lie, torn, gutter, w);
+	no_pans(G, 0.004f, 0.22f);
 }
 // ==== 往下只管细处和颜色，改了不用重新淋雨 ====
 static float body(v3 p) { return G.at(p); }
 static float bed(v3 p) { return lie(p); }
-static float fresh(v3 p) { (void)p; return 0.0f; }
+static float fresh(v3 p) { return 0.75f * step01(-0.030f, -0.004f, top(p)) * step01(0.30f, 0.36f, p.y); }
 static const crack CRACK[] = {{norm(V(0.94f, -0.20f, 0.26f)), -0.180f, 0.026f, 0.9f, 141}};
 static const seam SEAM[] = {{1.200f, 0.012f, 0.013f, 171}, {1.560f, 0.012f, 0.013f, 177}};
 static const float LOW = 0.13f;
@@ -108,14 +107,14 @@ static const float PITS = 0.70f;
 // 细筋：几毫米宽，满身走，都躲着大的走一段断一段
 struct hair { v3 n; float at, half; int seed; };
 static const hair HAIR[] = {
-	{norm(V( 0.72f, 0.66f, 0.10f)), 0.090f, 0.0044f, 401}, {norm(V( 0.88f, 0.44f, 0.16f)), 0.440f, 0.0034f, 411},
+	{norm(V( 0.72f, 0.66f, 0.10f)), -0.030f, 0.0044f, 401}, {norm(V( 0.88f, 0.44f, 0.16f)), 0.440f, 0.0034f, 411},
 	{norm(V(-0.10f, 0.98f, 0.20f)), 0.170f, 0.0030f, 431}, {norm(V(-0.42f, 0.88f, 0.10f)), 0.520f, 0.0040f, 441}, {norm(V( 0.96f,-0.05f, 0.20f)), 0.060f, 0.0022f, 461},
 };
 static float hair_d(v3 p) {                                                             // 离最近一条细筋的边多远，负的在里头
 	float r = 9;
 	for (const hair& k : HAIR) {
 		float j = std::fabs(dot(k.n, p) - k.at + 0.034f * gn(p * 2.1f, k.seed) + 0.011f * gn(p * 7.0f, k.seed + 1) + 0.0030f * gn(p * 24.0f, k.seed + 2));
-		r = std::fmin(r, j - k.half * step01(-0.08f, 0.20f, gn(p * 2.6f, k.seed + 3)) * (1.0f + 0.5f * gn(p * 12.0f, k.seed + 4)) + 0.0004f);
+		r = std::fmin(r, j - k.half * step01(-0.08f, 0.20f, gn(p * 2.6f, k.seed + 3)) * (1.0f + 0.5f * gn(p * 12.0f, k.seed + 4)) * (k.seed == 401 ? step01(0.0f, 0.02f, vein_j(p, 1)) : 1.0f) + 0.0004f);      // 头一道走到横着的大筋就停，穿过去是个叉
 	}
 	return r;
 }

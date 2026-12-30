@@ -42,6 +42,7 @@ SETS = {
     'zc_rock_vein': dict(size=1024, rays=7, pieces=[dict(src='rock_vein', faces=8000, dense=1.0, step=0.0065, far=0.40)]),
     'zc_rock_bits': dict(size=1024, rays=7, pieces=[dict(src='rock_bits', faces=5800, dense=1.0, step=0.0030, far=0.15, least=0.0004, close=True, split=[-1.245, -0.715, -0.285, 0.285])]),
     'zc_rock_fold': dict(size=2048, rays=7, pieces=[dict(src='rock_fold', faces=9500, dense=1.0, step=0.0070, far=0.45)]),
+    'zc_rock_scour': dict(size=2048, rays=7, pieces=[dict(src='rock_scour', faces=9800, dense=1.0, step=0.0070, far=0.45, least=0.0010)]),
     'zc_rock_skirt_stone': dict(size=1024, rays=7, pieces=[dict(src='rock_skirt_stone', faces=7000, dense=1.0, step=0.0045, far=0.20, least=0.0008)]),
     'zc_rock_skirt_wall': dict(size=1024, rays=7, pieces=[dict(src='rock_skirt_wall', faces=9000, dense=1.0, step=0.0042, far=0.20, least=0.0004)]),
     'zc_timber_core': dict(size=2048, rays=7, pieces=[dict(src='timber_core', faces=7000, dense=1.0, step=0.0050, far=0.25, careful='round')]),

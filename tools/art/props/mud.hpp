@@ -3,8 +3,12 @@
 //   MUD_WET   整块多湿几成（不写 0.45）：刚下过、汪着水的写大些
 #pragma once
 #include "core.hpp"
+//   MUD_SLICK 湿了有多滑（不写 0.36）：朝着光的泥坡挂着水，拍出来是一粒粒反光的疙瘩，像一堆黑葡萄，写到 0.6 以上就压住了
 #ifndef MUD_WET
 #define MUD_WET 0.45f
+#endif
+#ifndef MUD_SLICK
+#define MUD_SLICK 0.36f
 #endif
 static inline float mud_grit(v3 p, cell* at) {                                       // 裹在泥里的碎石子：五颗里头一颗
 	*at = worley((p + V(gn(p * 60.0f, 713), gn(p * 60.0f, 714), gn(p * 60.0f, 715)) * 0.005f) * 38.0f, 703);      // 揉一下，不然颗颗是圆珠子
@@ -25,7 +29,7 @@ static Paint mud_paint(v3 p, v3 n, float flow, float cave, float edge) {
 	a = mix(a, V(0.23f, 0.22f, 0.20f) * (0.6f + 0.6f * rnd(mixh(g.id + 5))), 0.6f * grit);
 	float low = step01(0.045f, -0.020f, p.y + 0.015f * gn(p * 9.0f, 710)), wet = sat(MUD_WET + 0.50f * low + 0.35f * gn(p * 5.0f, 711) + 0.25f * n.y + 0.30f * sat(flow));
 	c.alb = a * mix(1.15f, 0.80f, wet);
-	c.rough = mix(0.88f, 0.36f, wet * (1.0f - 0.5f * sat(edge * 1.5f)));
+	c.rough = mix(0.88f, MUD_SLICK, wet * (1.0f - 0.5f * sat(edge * 1.5f)));
 	c.damp = sat(0.35f + 0.65f * wet);
 	return c;
 }

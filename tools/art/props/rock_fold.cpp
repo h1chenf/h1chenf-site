@@ -1,66 +1,63 @@
-// 弯了层的石头：山压弯了的石灰岩，层跟层一道套一道地弯着，从山上掉下来，弯处朝右上。左边一层一层平平地伸出来，断得长短不一，像台阶；右边陡陡地弯下去。
-// 软的薄层让雨掏空了，一道道黑的弧；最外头一层只剩左半边，弯过来的那截早脱开掉在右边脚下，仰着。弯得最狠的地方外沿绷出几道朝外张开的裂口。
-// 影子：左边一级一级，右上一个圆肩，肩膀上崩了口。当中别掏出洞来（圆包中间开门），弧也别做得左右一样（像彩虹、像桥洞），右边别斜靠一片弯的（像老汽车的挡泥板）。
+// 弯了层的石头：山压弯了的石灰岩，从山上掉下来。弯子的正中在左下角的地底下，露出来的只是半边弧：右头从地里陡陡地起来，往左上一路平过去。
+// 右边迎光的那个肩膀断掉了大半：外头几层各断在各的地方，一层比一层短，露出一级一级参差的茬；左头也断得长短不一。脱下来的一截掉在右边脚下，仰着。
+// 软的薄层让雨掏空了，一道道黑的弧。最里头是整块的实石头，别留黑道：一圈套一圈的弧正对着镜头，最里头再黑一块，就是土包上一个封死的门洞，是坟。
+// 右边的肩也别留整的：又光又匀像面包皮。
 #include "core.hpp"
-static const box BOX = {{-1.36f, -0.14f, -1.02f}, {1.42f, 1.16f, 0.98f}};
+static const box BOX = {{-1.40f, -0.14f, -1.02f}, {1.46f, 1.14f, 0.98f}};
 #include "erode.hpp"
 
-static const v3 HINGE = {0.100f, 0.250f, 0.0f};
-static const float OUT = 0.470f;
+static const v3 CORE = {-0.800f, -0.330f, 0.0f};                                           // 弯子的正中，在地底下
+static const float OUT = 1.230f, FLAT = 0.720f;                                             // 最外一层离正中多远；横着拉长多少
 // 整块往左转二十四度：陡的那面（迎着光的）朝镜头让出来一点
 static inline v3 spin(v3 p) { return V(0.9135f * p.x + 0.4067f * p.z, p.y, -0.4067f * p.x + 0.9135f * p.z); }
-// 换到弯子自己的方向：x 顺着弯的正中往外，y 横过去（大的在右下）
-static v3 bend(v3 p) {
+struct arc { float r, th; };                                                                 // 离正中多远；转到哪儿了（0 贴着地朝右，1.57 正上头）
+static arc bend(v3 p) {
 	p = spin(p);
-	v3 q = p - HINGE;
-	q = q + V(gn(p * 1.3f, 1), gn(p * 1.3f, 2), 0) * 0.070f;
-	float a = 1.02f + 0.24f * q.z, c = std::cos(a), s = std::sin(a);                       // 往里走弯子慢慢扭过去一点
-	return V(q.x * c + q.y * s, q.x * s - q.y * c, q.z);
+	v3 q = p - CORE + V(gn(p * 1.3f, 1), gn(p * 1.3f, 2), 0) * 0.075f;
+	const float t = 0.16f * q.z, c = std::cos(t), s = std::sin(t); q = V(c * q.x + s * q.y, -s * q.x + c * q.y, q.z);     // 往里走弯子慢慢扭过去一点
+	const float x = FLAT * q.x, y = q.y;
+	return {std::sqrt(x * x + y * y) + 0.018f * gn(p * V(2.2f, 2.2f, 1.2f), 3), std::atan2(y, x)};
 }
-static float fold(v3 p) { v3 b = bend(p); return 0.72f * b.x + std::sqrt(sqr(0.72f * b.y) + sqr(0.120f)) - 0.120f; }     // 越往外越大
-// 每层：外沿在哪、多厚（里头那个大的不算）；往右下包到哪；左头伸到哪
-struct layer { float top, thick, wrap, left, front; int seed; };
+static float fold(v3 p) { return bend(p).r - OUT + 0.470f; }                              // 越往外越大（上色认层用）
+// 每层：外沿离正中多远、多厚（里头那个大的不算）；往右下包到哪个角度就断了；左头伸到哪；前脸到哪
+struct layer { float top, thick, stop, left, front, skew; int seed; };
 static const layer LAY[] = {
-	{OUT,          0.078f, -0.170f, -0.780f, 0.360f, 31},
-	{OUT - 0.092f, 0.060f,  0.170f, -1.050f, 0.430f, 41},
-	{OUT - 0.168f, 0.105f,  0.660f, -0.860f, 0.385f, 51},
-	{OUT - 0.290f, 0.070f,  0.900f, -1.010f, 0.440f, 61},
-	{OUT - 0.376f, 0.110f,  0.900f, -0.760f, 0.400f, 71},
-	{OUT - 0.500f, 0.900f,  0.900f, -0.930f, 0.430f, 81},
+	{OUT,          0.080f,  1.120f, -0.820f, 0.360f,  0.20f, 31},
+	{OUT - 0.094f, 0.058f,  0.930f, -1.080f, 0.430f, -0.30f, 41},
+	{OUT - 0.168f, 0.110f,  0.600f, -0.880f, 0.385f,  0.34f, 51},
+	{OUT - 0.294f, 0.066f,  0.490f, -1.040f, 0.440f, -0.10f, 61},
+	{OUT - 0.374f, 0.120f,  0.330f, -0.780f, 0.400f,  0.22f, 71},
+	{OUT - 0.500f, 0.900f, -1.000f, -0.960f, 0.430f,  0.00f, 81},
 };
 static const int NL = 6;
 static float gap_at(v3 p, int i) { return 0.045f + 0.030f * gn(p * V(2.6f, 2.6f, 2.6f), 91 + i); }        // 软层掏进去多深
 static float rock(v3 p) {
-	float f = fold(p); v3 b = bend(p); p = spin(p);
-	float d = 9;
+	arc b = bend(p); p = spin(p);
+	float d = 9, deep = OUT - 0.088f;                                                      // deep = 这个角度上，还剩着的最外一层底下
 	for (int i = 0; i < NL; i++) {
 		const layer& k = LAY[i];
-		float slab = smax(f - k.top, k.top - k.thick - f, 0.010f);
+		float slab = smax(b.r - k.top, k.top - k.thick - b.r, 0.010f);
+		float jag = 0.085f * facets(p + V(0, i * 1.3f, 0), 0.30f, k.seed) + 0.030f * facets(p + V(0, i * 1.3f, 0), 0.10f, k.seed + 1);
+		float x1 = (k.stop + k.skew * p.z - b.th) * b.r + 1.35f * jag;                          // 往右下断在哪：每层断口斜着走，斜得都不一样
+		if (i + 1 < NL) deep -= (k.top - k.thick - LAY[i + 1].top + LAY[i + 1].thick + 0.018f) * step01(-0.055f, 0.045f, x1);
 		if (slab > 0.20f) { d = std::fmin(d, slab); continue; }
-		v3 e = V(p.x, p.y, p.z);
-		float jag = 0.075f * facets(e + V(0, i * 1.3f, 0), 0.34f, k.seed) + 0.022f * facets(e + V(0, i * 1.3f, 0), 0.10f, k.seed + 1);
 		float x0 = k.left - p.x + 0.20f * p.z + jag;                                      // 左头
-		float x1 = b.y - k.wrap + (i == 1 && p.z < -0.10f ? -0.016f - 0.25f * (p.z + 0.10f) : 0.16f * p.z) + jag;      // 往右下包到哪。第二层后头收短些，不然右边探出一片卷的，像只耳朵
 		float z1 = p.z + 0.26f * p.y - 0.10f * p.x - k.front - 0.06f + jag * 0.8f, z0 = -p.z - 0.50f + 0.14f * p.y + 0.10f * std::fabs(p.x) + jag;      // 前脸往后仰，后背
 		d = std::fmin(d, smax(slab, std::fmax(std::fmax(x0, x1), std::fmax(z1, z0)), 0.012f));
 	}
-	// 层跟层之间：软的薄层，缩进去一截
-	float in = smax(f - OUT + 0.09f + 0.085f * step01(0.14f, 0.30f, b.y) + 0.120f * step01(0.50f, 0.68f, b.y), std::fmax(std::fmax(-0.700f - p.x + 0.20f * p.z, b.y - 0.80f), std::fmax(p.z + 0.26f * p.y - 0.10f * p.x - 0.445f + gap_at(p, 0), -p.z - 0.44f + 0.14f * p.y + 0.10f * std::fabs(p.x))), 0.010f);
-	d = std::fmin(d, in);
-	// 弯处外沿绷开的裂口：朝外张着，往里收没；当中一块顺着裂口掉了
-	struct split { float ang, open, deep; int seed; };
-	static const split S[] = {{-0.30f, 0.017f, 0.21f, 131}, {0.36f, 0.018f, 0.24f, 133}};           // 就两道，一高一低。裂成一块摞一块，右边就是一张脸：眼窝、颧骨、牙
-	float r = std::sqrt(sqr(b.x + 0.10f) + sqr(b.y)), th = std::atan2(b.y, b.x + 0.10f), in_ = OUT - 0.082f - f;                  // 从外头往里多深
-	for (const split& k : S) {
-		float w = (th - k.ang) * r + 0.030f * gn(p * V(5.0f, 5.0f, 3.0f), k.seed) + 0.030f * facets(p, 0.16f, k.seed + 5), o = k.open * (1.0f - in_ / k.deep);
-		if (b.x > 0.0f) d = smax(d, o - std::fabs(w), 0.005f);
-	}
-	return d;
+	// 层跟层之间：软的薄层，缩进去一截；最里头两道不掏，是实的
+	float rot = gap_at(p, 0) * step01(OUT - 0.46f, OUT - 0.36f, b.r) * step01(-0.35f, 0.05f, gn(V(b.th * 2.3f, b.r * 9.0f, 0.5f), 96) + 0.25f);
+	rot *= mix(1.0f, 0.35f, step01(OUT - 0.115f, OUT - 0.090f, b.r));                        // 最上头那道掏得浅，不然顶上一片像悬着的
+	// 露出来的层面上，薄皮没脱干净，一片一片差着一两厘米；顺着坡裂了两道
+	deep += 0.015f * step01(-0.03f, 0.03f, facets(p, 0.26f, 97)) + 0.008f * step01(-0.02f, 0.02f, facets(p, 0.12f, 98)) - 0.010f;
+	for (int k = 0; k < 2; k++) deep -= 0.030f * bell(p.z - (k ? 0.200f : -0.170f) + 0.035f * gn(V(b.th * 3.0f, k * 5.0f, 0.5f), 99) + 0.02f * facets(p, 0.14f, 100), 0.008f);
+	float in = smax(b.r - deep, std::fmax(-0.720f - p.x + 0.20f * p.z, std::fmax(p.z + 0.26f * p.y - 0.10f * p.x - 0.455f + rot, -p.z - 0.44f + 0.14f * p.y + 0.10f * std::fabs(p.x))), 0.012f);
+	return std::fmin(d, in);
 }
 // 滑下去的那片：弯处的外层，还弯着，斜靠在右边
 struct flake { v3 at; float yaw, pitch, roll; v3 r; float thick, bow; int seed; };
 static const flake F[] = {
-	{{ 1.030f, 0.105f, 0.120f},  0.34f, 0.10f,  0.300f, {0.330f, 0.000f, 0.250f}, 0.040f, -0.55f, 101},
+	{{ 1.090f, 0.100f, 0.200f},  0.34f, 0.10f,  0.260f, {0.310f, 0.000f, 0.240f}, 0.040f, -0.55f, 101},
 	{{ 0.060f, 0.030f, 0.740f},  0.50f, 0.10f, -0.040f, {0.170f, 0.000f, 0.115f}, 0.028f, 0.30f, 111},
 };
 static float flake_d(v3 p, const flake& f) {
@@ -97,12 +94,11 @@ static float base(v3 p) {
 }
 static inline bool loose(v3 p) { return bits(p) < rock(p); }
 static float lie(v3 p) { return loose(p) ? 1.6f + p.y * 0.4f : 1.0f + 0.9f * fold(p); }
-// 断口：各层的左头、外层弯过来断开的那道沿
+// 断口：外头几层往右下断开的那道沿
 static float torn(v3 p) {
 	if (loose(p)) return 0.0f;
-	v3 b = bend(p); float f = fold(p), t = 0;
-	t = std::fmax(t, step01(0.11f, 0.05f, std::fabs(b.y - LAY[0].wrap + 0.16f * p.z)) * step01(OUT - 0.10f, OUT - 0.07f, f));
-	t = std::fmax(t, step01(0.11f, 0.05f, std::fabs(b.y - LAY[1].wrap + 0.16f * p.z)) * step01(OUT - 0.18f, OUT - 0.15f, f) * step01(OUT - 0.06f, OUT - 0.09f, f));
+	arc b = bend(p); float z = spin(p).z, t = 0;
+	for (int i = 0; i < 4; i++) { const layer& k = LAY[i]; t = std::fmax(t, step01(0.13f, 0.06f, std::fabs((k.stop + k.skew * z - b.th) * b.r)) * step01(0.012f, 0.0f, std::fmax(b.r - k.top, k.top - k.thick - b.r))); }
 	return t * step01(0.05f, 0.12f, p.y);
 }
 static float gutter(v3 p) { (void)p; return 0.0f; }

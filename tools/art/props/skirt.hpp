@@ -4,6 +4,7 @@
 //   BOX、LONG    盒子；从正中往两边多远收没（米）
 //   toss()       每块多大、从哪儿掉（pile.hpp）
 //   silt(p)      泥面有多高（米），两头和外沿自己要落到地底下去
+//   #define CLODS 再写 clods(p)：泥不光是一溜坡，还有一块一块拱起来的大泥块
 //   #include "settled/<名字>.inc" 写在 pile.hpp 后头
 #pragma once
 #include "erode.hpp"
@@ -68,7 +69,12 @@ static float stones(v3 p) {
 	}
 	return d;
 }
+#ifdef CLODS
+static float clods(v3 p);                                                                       // 泥里拱起来的大泥块自己有形（断面是平的），.cpp 里写
+static inline float mud_d(v3 p) { float m = (p.y - silt(p)) * 0.78f; return m > 0.35f ? m : smin(m, clods(p), 0.010f); }
+#else
 static inline float mud_d(v3 p) { return (p.y - silt(p)) * 0.78f; }
+#endif
 #ifdef NOWALL
 static float base(v3 p) { return smin(stones(p), mud_d(p), 0.010f); }
 #else
