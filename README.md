@@ -45,7 +45,8 @@ godot --headless --path taper --fixed-fps 60 -- --selftest=duel --seed=7 --trace
 打成 Windows 包，解压就能双击开：
 
 ```bash
-bash tools/taper/pack.sh /tmp/out    # 出 /tmp/out/烛城灰模房.zip。要先装 Godot 4.7.2 的导出模板
+bash tools/taper/pack.sh /tmp/out           # 出 /tmp/out/烛城灰模房.zip：打开就是打濡墨鹤那间，试手感用。要先装 Godot 4.7.2 的导出模板
+bash tools/taper/pack.sh /tmp/out 第一章    # 出 /tmp/out/烛城_第一章试玩.zip：给没玩过的人，从标题进来，没有试玩用的键；存档和流水在 exe 旁边的 试玩记录/，玩完发回来。画面换好以前别往外发
 ```
 
 | 文件夹 | 放什么 |

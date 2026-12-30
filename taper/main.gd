@@ -87,7 +87,7 @@ func _ready() -> void:
 		args[kv[0]] = kv[1] if kv.size() > 1 else ""
 	var alone: bool = args.has("selftest") or args.has("shot") or args.has("script") or args.has("bench")
 	settings.on = not alone
-	if args.has("guest"):
+	if args.has("guest") or OS.has_feature(Guest.PACKED):
 		guest = Guest.new()
 		guest.begin(self, not alone)        # 换个地方存，要赶在读设置前头
 	settings.fetch()
