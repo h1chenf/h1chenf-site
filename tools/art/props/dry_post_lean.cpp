@@ -14,6 +14,7 @@ static const spine SP{&POLE};
 static const limb STUB = grow({V(0.450f, 2.40f, 0.008f), V(0.392f, 2.495f, 0.030f), V(0.318f, 2.590f, 0.046f), V(0.262f, 2.700f, 0.048f)}, {0.040f, 0.031f, 0.026f, 0.022f}, 6, 0.86f, 6);
 static hit pole(v3 p) {
 	hit h = branch(p, POLE, 1.35f); if (h.d > 0.06f) return h;
+	hewn(h, SP, 0.52f, 2.86f, 0.80f, 1);
 	hit b = branch(p, STUB, 0.4f); b.d = smax(b.d, (p.y - 2.655f - 0.55f * (p.x - 0.29f) + 0.010f * gn(p * 60.0f, 861)) * 0.8f, 0.002f); if (b.d < h.d + 0.02f) { float d = smin(h.d, b.d, 0.026f); if (b.d < h.d) h = b; h.d = d; }
 	h.deep = 1.20f; h.W = 0.066f; v3 tip = V(0.700f, 3.655f, 0.010f), n = norm(V(-0.62f, 1.0f, 0.18f)); h.d = smax(h.d, dot(p - tip, n) + 0.0030f * std::cos(p.z * 95.0f) + 0.0020f * gn(p * 55.0f, 862), 0.0035f);      // 桩头斜着两三斧子砍下来的
 	float s = p.y; h.d += 0.0050f * step01(0.022f, 0.004f, std::fabs(s - 3.372f)) - 0.0f; h.worn = 0.55f * bell(s - 1.36f, 0.20f) * step01(-0.04f, 0.05f, p.z);              // 齐胸那一段让手扶光了；拴绳的地方勒进去半指深
@@ -39,6 +40,7 @@ extern "C" void prepare() { cast_thin(1.7f, true); }
 // ==== 往下只管细处和颜色 ====
 static float soak(v3 p) { return 0.0f; }
 static void stain(v3 p, v3 n, const hit& q, Paint& c) {
+	if (q.mat == WOOD && q.id < 20) c.alb = c.alb * mix(1.0f, 0.62f, step01(0.20f, 0.70f, n.x) * step01(1.25f, 0.55f, p.y));      // 脚底下溅得透湿，更黑：削平的那一面正对着太阳，亮棱才压得在 3 到 4 格
 	if (q.mat == WOOD && q.id < 20) { float w = step01(0.42f, 0.10f, std::fabs(p.y - 3.05f + 0.10f * gn(p * V(9, 3, 9), 863)) * 1.0f) * step01(0.10f, 0.45f, gn(V(p.x * 40.0f, p.y * 2.2f, p.z * 40.0f), 864)); c.alb = c.alb * mix(1.0f, 0.55f, w); }      // 绳子底下滴下来的水，一道道深的
 }
 #include "goods_end.hpp"

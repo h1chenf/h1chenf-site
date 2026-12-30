@@ -80,7 +80,7 @@ def peg_shape(seed, short=False):
     """夹子：两片劈开的木条，头上拿细绳扎着，骑在绳子和布上。原点在绳心，y 朝头，z 是前后"""
     r = np.random.default_rng(seed); top, low = 0.050 + r.uniform(-0.006, 0.010), -0.088 + r.uniform(-0.012, 0.012); parts = []
     for side in (1, -1):
-        L = low * (0.35 if short and side > 0 else 1) + r.uniform(-0.006, 0.006); parts.append(slat([(r.normal(0, 0.001), L, side * 0.0230), (0, 0.45 * L, side * 0.0212), (0, 0.004, side * 0.0202), (0, 0.024, side * 0.0125), (r.normal(0, 0.001), top + r.uniform(-0.005, 0.005), side * 0.0072)], 0.0195 + r.uniform(-0.002, 0.003), 0.0072, seed * 7 + side))
+        L = low * (0.35 if short and side > 0 else 1) + r.uniform(-0.006, 0.006); parts.append(slat([(r.normal(0, 0.001), L, side * 0.0325), (0, 0.45 * L, side * 0.0300), (0, 0.004, side * 0.0262), (0, 0.024, side * 0.0150), (r.normal(0, 0.001), top + r.uniform(-0.005, 0.005), side * 0.0080)], 0.0195 + r.uniform(-0.002, 0.003), 0.0072, seed * 7 + side))
     a = np.linspace(0, 2 * np.pi, 9); V, N, UV, F = [], [], [], []                                                                                        # 扎的那几圈细绳
     for i, (y, k) in enumerate(((0.021, 0.80), (0.0245, 1.0), (0.033, 1.02), (0.037, 0.80))):
         for q in a: V.append((0.0125 * k * np.cos(q), y, 0.0185 * k * np.sin(q))); N.append((np.cos(q), (-0.6, -0.1, 0.1, 0.6)[i], np.sin(q))); UV.append((0.5 * q / 6.2832, y * 12))
@@ -106,14 +106,16 @@ def onb(n):                                                 # 从朝向搭一套
 
 def drops(book, L, X, grids):
     """下沿挂着的水珠：每一颗记着挂在布上哪一点、一圈里什么时候掉。大风那一阵甩得多"""
-    r = np.random.default_rng(77); many = {'a': [(0.22, 1.2), (0.74, 4.35), (1.18, 3.55), (1.63, 9.7), (2.06, 4.05), (2.42, 4.7), (2.85, 3.80), (3.18, 11.9), (3.46, 4.45), (3.71, 3.30)], 'b': [(0.35, 3.9), (0.88, 10.8), (1.31, 4.6), (1.92, 7.4)], 'c': [(0.28, 5.0), (0.70, 12.6), (1.12, 4.2)]}; at, off, uv, F = [], [], [], []; q = 0
+    r = np.random.default_rng(77); at, off, uv, F = [], [], [], []; q = 0
+    many = {'a': [(0.22, 1.2), (0.74, 4.95), (1.18, 3.55), (1.63, 9.7), (1.40, 5.10), (2.15, 5.02), (2.42, 4.7), (2.85, 3.80), (3.18, 11.9), (3.02, 5.14), (3.46, 4.86), (3.71, 3.30)], 'b': [(0.35, 3.9), (0.62, 5.08), (0.88, 10.8), (1.44, 4.90), (1.92, 7.4)], 'c': [(0.28, 5.06), (0.70, 12.6), (1.12, 4.2), (0.92, 4.93)]}
     ring = [(np.sin(b) * np.cos(a), np.cos(b), np.sin(b) * np.sin(a)) for b in (0.0, 0.75, 1.5, 2.3, np.pi) for a in np.linspace(0, 2 * np.pi, 7)[:-1]]; T = []
     for i in range(4):
         for k in range(6): a, b, c, d = i * 6 + k, i * 6 + (k + 1) % 6, i * 6 + 6 + (k + 1) % 6, i * 6 + 6 + k; T += ([] if i == 0 else [[a, b, c]]) + ([] if i == 3 else [[a, c, d]])
     for name, lot in many.items():
         W, H = D.SIZE[name]; G, N, _ = grids[name]
         for u, t in lot:
-            v = np.arange(0, H, 0.001); v = v[np.argmax(D.whole(name, np.full_like(v, u), v) > 0.001)] + 0.001; size = r.uniform(0.85, 1.25); P = pick(G, np.array([u]), np.array([v]), 0.022); c = book.add(P, np.broadcast_to(np.array([0, 0, 1.0]), P.shape), np.broadcast_to(np.array([1.0, 0, 0]), P.shape))
+            x, v = np.meshgrid(np.arange(u - 0.035, u + 0.0351, 0.001), np.arange(0, 0.40, 0.001)); on = D.whole(name, x, v) > 0.0008; low = np.where(on.any(0), np.argmax(on, 0), 9999); u, v = x[0, int(low.argmin())], low.min() * 0.001 + 0.001;          # 水往最低的那根线头上聚
+            size = r.uniform(0.85, 1.25); P = pick(G, np.array([u]), np.array([v]), 0.022); c = book.add(P, np.broadcast_to(np.array([0, 0, 1.0]), P.shape), np.broadcast_to(np.array([1.0, 0, 0]), P.shape))
             for x in ring: at.append(c); off.append(np.array(x) * size); uv.append((t / D.LOOP, size))
             F += [[a + q for a in f] for f in T]; q += len(ring)
     return dict(name='zc_dry_drop', col=np.array(at), off=np.array(off), f=np.array(F), uv=np.array(uv), n=len(at))

@@ -17,7 +17,7 @@ const S_DROP: Shader = preload("shade/dry_drop.gdshader")
 const SHEET: Dictionary = {
 	"zc_dry_a": {"size": Vector2(4.30, 2.36), "thread": 0.0017, "bump": 0.62, "through": 0.088, "sky": 0.175},
 	"zc_dry_b": {"size": Vector2(2.26, 1.72), "thread": 0.0013, "bump": 0.50, "through": 0.088, "sky": 0.175},
-	"zc_dry_c": {"size": Vector2(1.72, 1.62), "thread": 0.0010, "bump": 0.40, "through": 0.100, "sky": 0.195},
+	"zc_dry_c": {"size": Vector2(1.72, 1.62), "thread": 0.0010, "bump": 0.40, "through": 0.096, "sky": 0.186},
 }
 const POSTS: Dictionary = {"zc_dry_post_lean": Vector3.ZERO, "zc_dry_post_fork": Vector3(4.42, 0.0, -1.15), "zc_dry_post_snap": Vector3(9.06, 0.0, -0.25)}
 

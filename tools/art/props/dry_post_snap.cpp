@@ -12,12 +12,12 @@ static const limb TOP_ = grow({V(-0.020f, 2.470f, 0.020f), V(0.075f, 2.300f, 0.0
 static const spine SP{&POLE}, ST{&TOP_};
 static float shards(float a, float b, int s) { return 0.6f * gn(V(a * 52.0f, b * 52.0f, 0.5f), s) + 0.4f * gn(V(a * 140.0f, b * 140.0f, 3.5f), s + 1); }
 static hit pole(v3 p) {
-	hit h = branch(p, POLE, 1.35f); h.deep = 1.25f; h.W = 0.078f;
+	hit h = branch(p, POLE, 1.35f); h.deep = 1.25f; h.W = 0.078f; hewn(h, SP, 0.46f, 2.36f, 0.79f, 4);
 	if (h.d < 0.06f && p.y > 1.9f) {                                       // 断口：左边撕起来一片高的，右边低，当中劈下去一道缝
 		float u = p.x + 0.066f, f = shards(p.x, p.z, 861), top = 2.300f + 0.190f * step01(0.012f, -0.052f, u + 0.012f * f) + 0.075f * f - 0.060f * step01(0.0f, 0.05f, u), split = 0.150f * step01(0.0075f, 0.0010f, std::fabs(u + 0.004f - 0.06f * (p.y - 2.2f) + 0.004f * f)); h.d = smax(h.d, (p.y - top + split) * 0.34f, 0.0014f);
 	}
 	if (p.x > -0.16f && p.y > 0.7f) {
-		hit t = branch(p, TOP_, 1.2f); t.deep = 1.2f; t.W = 0.062f;
+		hit t = branch(p, TOP_, 1.2f); t.deep = 1.2f; t.W = 0.062f; hewn(t, ST, 0.06f, 1.34f, 0.82f, 5, -1.0f);
 		if (t.d < 0.06f) { float s = t.t + t.L, f = shards(t.a, t.b, 865); t.d = smax(t.d, (0.085f + 0.050f * f + 0.55f * (t.b) - s) * 0.34f, 0.0014f); v3 e = V(0.548f, 0.965f, 0.060f), n = norm(V(0.52f, -1.0f, 0.22f)); t.d = smax(t.d, dot(p - e, n) + 0.0025f * gn(p * 55.0f, 867), 0.0035f); }      // 朝下的那头还是当年砍斜了的桩头
 		put(h, t);
 	}
@@ -40,6 +40,7 @@ static float soak(v3 p) { return 0.0f; }
 static void stain(v3 p, v3 n, const hit& q, Paint& c) {
 	if (q.mat != WOOD || q.id > 60) return;
 	if (p.y > 2.12f && q.id == 5) { float in = step01(0.060f, 0.045f, std::sqrt(sqr(p.x + 0.068f) + sqr(p.z - 0.012f))) * step01(2.18f, 2.26f, p.y); c.alb = c.alb * mix(1.0f, 1.35f, in); }                     // 断口里头的木头没晒到，浅一点
+	if (p.x < 0.25f) c.alb = c.alb * mix(1.0f, 0.66f, step01(0.20f, 0.70f, n.x));                                    // 削平的那一面正对着太阳，泡得更透、更黑，亮棱才压得在 3 到 4 格
 	float w = step01(0.10f, 0.45f, gn(V(p.x * 40.0f, p.y * 2.2f, p.z * 40.0f), 864)) * step01(1.1f, 2.0f, p.y); c.alb = c.alb * mix(1.0f, 0.60f, w);
 }
 #include "goods_end.hpp"

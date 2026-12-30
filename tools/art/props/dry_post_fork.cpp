@@ -12,7 +12,7 @@ static const limb TL = grow({V(0.190f, 3.42f, 0.002f), V(0.150f, 3.585f, 0.006f)
 static const limb TR = grow({V(0.196f, 3.42f, 0.002f), V(0.250f, 3.560f, -0.004f), V(0.318f, 3.670f, -0.012f), V(0.356f, 3.800f, -0.010f), V(0.372f, 3.930f, 0.002f)}, {0.043f, 0.031f, 0.026f, 0.023f, 0.021f}, 7, 0.90f, 7);
 static const spine SP{&POLE};
 static hit pole(v3 p) {
-	hit h = branch(p, POLE, 1.5f); if (p.y > 3.2f) for (const limb* t : {&TL, &TR}) { hit b = branch(p, *t, 0.7f); if (t == &TR) b.d = smax(b.d, (p.y - 3.880f + 0.9f * (p.x - 0.365f) + 0.012f * gn(p * V(90, 20, 90), 861)) * 0.6f, 0.0015f); else b.d = smax(b.d, (p.y - 4.02f - 0.3f * (p.x - 0.045f)) * 0.9f, 0.002f); float d = smin(h.d, b.d, 0.020f); if (b.d < h.d) h = b; h.d = d; }
+	hit h = branch(p, POLE, 1.5f); hewn(h, SP, 0.50f, 2.44f, 0.80f, 2); hewn(h, SP, 2.70f, 3.36f, 0.82f, 3); if (p.y > 3.2f) for (const limb* t : {&TL, &TR}) { hit b = branch(p, *t, 0.7f); if (t == &TR) b.d = smax(b.d, (p.y - 3.880f + 0.9f * (p.x - 0.365f) + 0.012f * gn(p * V(90, 20, 90), 861)) * 0.6f, 0.0015f); else b.d = smax(b.d, (p.y - 4.02f - 0.3f * (p.x - 0.045f)) * 0.9f, 0.002f); float d = smin(h.d, b.d, 0.020f); if (b.d < h.d) h = b; h.d = d; }
 	if (h.d > 0.06f) return h;
 	h.deep = 1.0f; h.W = 0.052f; h.worn = std::fmax(0.6f * bell(p.y - 1.30f, 0.24f) * step01(-0.03f, 0.04f, p.z), 0.8f * bell(len(V(p.x - 0.205f, p.y - 3.545f, 0)), 0.045f));      // 杈口里让绳子磨得发亮
 	return h;

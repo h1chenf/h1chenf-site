@@ -19,3 +19,10 @@ static strand coil(const spine& k, float s, float turns, float R, int id, float 
 	for (int i = 0; i <= n; i++) { float a = i * 0.5235988f + from, e = i / 12.0f, w = s + (e - 0.5f * turns) * pitch + 0.004f * std::sin(a * 1.3f + id), r = k.r(w) + R * 0.86f + 0.0022f * std::sin(a * 2.0f + id) + slack * (0.5f - 0.5f * std::cos(a - from)); q.push_back(k.at(w) + x * (r * std::cos(a)) + z * (r * std::sin(a)) - u * (slack * 1.6f * (0.5f - 0.5f * std::cos(a - from)))); }
 	v3 e = q.back(); for (v3 t : tail) q.push_back(e + t); return lay(q, R, id, tone, fray, false, 3);
 }
+// 桩子朝右那一侧拿斧子削平过一面。逆光从右后头来，圆木头只有细细一线接得住光，削平了才有一条看得见的亮棱。
+// 走到 from..to 这一段才有；keep 剩下几成粗；way 木头往上走是 1，往下走是 -1。一斧一斧的，斧痕的小台阶朝上
+static void hewn(hit& h, const spine& S, float from, float to, float keep, int id, float way = 1.0f) {
+	float s = h.t + h.L, r = S.r(s), on = step01(from, from + 0.16f, s) * step01(to, to - 0.16f, s); if (h.d > 0.05f || on < 0.01f) return;
+	float a = 0.20f + 0.16f * gn(V(s * 1.1f, id * 3.1f, 0.5f), 881), e = -h.b * std::cos(a) - way * h.a * std::sin(a), u = s * way / 0.115f + 0.55f * gn(V(s * 5.0f, id * 1.7f, 2.5f), 882), f = u - std::floor(u);
+	float cut = e - r * mix(1.12f, keep, on) - 0.0042f * f + 0.0022f * gn(V(s * 14.0f, (h.a + h.b) * 22.0f, id * 2.3f), 883); h.d = smax(h.d, cut * 0.85f, 0.0030f);
+}

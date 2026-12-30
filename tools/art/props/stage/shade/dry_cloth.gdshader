@@ -68,7 +68,7 @@ void fragment() {
 	float thr = arm.r * 1.4 * (w.b * 2.5);
 	leak = thr * through / y;                      // 引擎最后会乘上颜色，这里先除掉：透过来多少跟面上多白没关系
 	vec3 wn = (INV_VIEW_MATRIX * vec4(-n, 0.0)).xyz;
-	float open = 0.72 + 0.28 * dot(wn, toward) + 0.06 * wn.y;                // 背后那一面朝着亮的天，透得多
+	float open = 0.78 + 0.21 * dot(wn, toward) + 0.06 * wn.y;                // 背后那一面朝着亮的天，透得多
 	EMISSION = vec3(sky * 0.114 * thr * clamp(open, 0.05, 1.2));
 }
 
@@ -87,9 +87,10 @@ void light() {
 	float ndl = clamp(s, 0.0, 1.0);
 	float warm = clamp((LIGHT_COLOR.r - LIGHT_COLOR.b) / max(LIGHT_COLOR.r, 0.00001) * 2.2, 0.0, 1.0);
 	vec3 hue = mix(vec3(1.0), mix(chroma, vec3(1.0), 1.0 - grey), warm * fire_color);
+	// 光从背后散着透过来，侧过去的地方也还透一点，所以不是一转过去就全黑
 	// 太阳不认影子：布自己的影子会把整块压黑，薄布在影子图里分不出前后
 	float att = LIGHT_IS_DIRECTIONAL ? mix(1.0, ATTENUATION, 0.15) : ATTENUATION;
-	DIFFUSE_LIGHT += (ndl * ATTENUATION + clamp(-s, 0.0, 1.0) * leak * att) * LIGHT_COLOR * hue * 0.3183099;
+	DIFFUSE_LIGHT += (ndl * ATTENUATION + clamp((0.18 - s) / 1.18, 0.0, 1.0) * leak * att) * LIGHT_COLOR * hue * 0.3183099;
 	if (ndl > 0.0) {
 		vec3 h = normalize(VIEW + LIGHT);
 		float ndh = clamp(dot(NORMAL, h), 0.0, 1.0);

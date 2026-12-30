@@ -17,7 +17,7 @@ from PIL import Image, ImageDraw
 import drying as D
 from drying import smooth
 KIT = os.path.join(os.environ.get('TAPER_PROPS', '/tmp/taper-props'), 'kit')
-PIX = {'a': (2048, 1152), 'b': (1152, 896), 'c': (896, 832)}         # 一个像素两毫米；再细的经纬线归 weave 那张小图
+PIX = {'a': (2048, 1152), 'b': (1152, 896), 'c': (1152, 1088)}       # 一个像素两毫米（薄的那块一毫米半）；再细的经纬线归 weave 那张小图
 HANG = {'a': (2.02, 1.0), 'b': (1.40, 9.0), 'c': (0.92, -6.5)}       # 前头垂多少、搭歪了几度：跟 drying.py 的 lines() 对着
 SHIFT = {'a': (0.0, 0.0), 'b': (23.7, 11.3), 'c': (41.1, 37.9)}; here = ['a']                    # 三块布各用各的一片乱数，水渍、霉点没有一处一样
 u8 = lambda x: (np.clip(x, 0, 1) * 255 + 0.5).astype(np.uint8)
@@ -59,17 +59,17 @@ def stain(s, seed, scale, cuts, thin=0.060):               # 一圈套一圈的�
     return g, inn
 
 
-def fringe(s, d, seed, every=0.0042, long=0.010, most=0.045):
-    """毛边：从布边上抽出来的线头，多半往下耷拉。返回线头画在哪儿 0..1"""
-    r = np.random.default_rng(seed); out = []; edge = np.argwhere((d[1:-1:3, 1:-1:3] > 0) & ((d[2::3, 1:-1:3][:len(d[1:-1:3])] <= 0) | (d[1:-1:3, 2::3][:, :d[1:-1:3, 1:-1:3].shape[1]] <= 0) | (d[1:-1:3, 0:-2:3] <= 0) | (d[0:-2:3, 1:-1:3] <= 0))) * 3 + 1
-    n = int(len(edge) * 3 * s.mm / 1000 / every); pick = edge[r.choice(len(edge), min(n, len(edge)), replace=False)]
-    for y, x in pick:
+def fringe(s, d, seed, every=0.0046, long=0.012, most=0.060, wide=0.0019):
+    """毛边：从布边上抽出来的线头，多半往下耷拉，隔一阵有一根特别长的。返回线头画在哪儿 0..1"""
+    r = np.random.default_rng(seed); out = []; on = d > 0; e = np.zeros_like(on); e[:-1] |= on[:-1] & ~on[1:]; e[1:] |= on[1:] & ~on[:-1]; e[:, :-1] |= on[:, :-1] & ~on[:, 1:]; e[:, 1:] |= on[:, 1:] & ~on[:, :-1]; edge = np.argwhere(e)
+    n = int(len(edge) * s.mm / 1000 / every)
+    for y, x in edge[r.choice(len(edge), min(n, len(edge)), replace=False)]:
         u, v = (x + 0.5) / s.w * s.W, (1 - (y + 0.5) / s.h) * s.H
         if min(u, s.W - u) < 0.004 or v > s.H - 0.01: continue
-        L = min(r.exponential(long) + 0.002, most); a = -np.pi / 2 + r.normal(0, 0.42); q = [(u, v + 0.003)]
-        for i in range(5): a += r.normal(0, 0.28); a += (-np.pi / 2 - a) * 0.15; q.append((q[-1][0] + L / 5 * np.cos(a), q[-1][1] + L / 5 * np.sin(a)))
+        L = min((r.exponential(long) + 0.002) * (3.0 if r.random() < 0.10 else 1), most); a = -np.pi / 2 + r.normal(0, 0.42); q = [(u, v + 0.004)]
+        for i in range(6): a += r.normal(0, 0.30); a += (-np.pi / 2 - a) * 0.15; q.append((q[-1][0] + L / 6 * np.cos(a), q[-1][1] + L / 6 * np.sin(a)))
         out.append(q)
-    return s.lines(out, 0.0011)
+    return s.lines(out, wide)
 
 
 def seams(s, name):
@@ -79,7 +79,7 @@ def seams(s, name):
 
 def paint(name):
     here[0] = name; s = Page(name); U, V, r = s.U, s.V, np.random.default_rng({'a': 51, 'b': 52, 'c': 53}[name]); d = D.whole(name, U, V).astype(np.float32); N = lambda a, b, seed, o=3, g=0.55: noise(U * a, V * b, seed, o, g)
-    thr = np.ones_like(U); tone = np.ones_like(U); hgt = np.zeros_like(U); damp = np.zeros_like(U); rough = np.full_like(U, 0.86)
+    hair = fringe(s, d, 72, wide={'a': 0.0021, 'b': 0.0019, 'c': 0.0014}[name]); thr = np.ones_like(U); tone = np.ones_like(U); hgt = np.zeros_like(U); damp = np.zeros_like(U); rough = np.full_like(U, 0.86)
     # 线：横竖都有粗细不匀的，粗麻最厉害
     slub = {'a': 0.17, 'b': 0.12, 'c': 0.13}[name]; wf, wp = N(2.4, 260, 21, 2), N(230, 2.0, 22, 2); thick = np.clip(N(5.0, 120, 23, 2) - 0.25, 0, 1) * 1.6 + np.clip(N(105, 4.2, 24, 2) - 0.42, 0, 1) * 0.9
     thr *= 1 - slub * (0.62 * wf + 0.30 * wp) - slub * 0.9 * thick; hgt += 0.00022 * thick + 0.00007 * (wf + wp); tone *= 1 + 0.10 * wf + 0.08 * wp + 0.10 * thick
@@ -93,7 +93,9 @@ def paint(name):
             w0 = 0.0085 * float(noise(np.array([q * 1.7 + at * 9]), np.zeros(1), 31)[0]); a, b = (q, at + w0 - 0.0052 + r.normal(0, 0.0006)), (q + 0.0030, at + w0 + 0.0052 + r.normal(0, 0.0006)); st.append([a, b] if way == 'v' else [a[::-1], b[::-1]])
         k = s.lines(st, 0.0013); thr *= 1 - 0.40 * k; hgt += 0.0005 * k; tone *= 1 + 0.25 * k
     if name == 'a':                                          # 有一段接缝开了线，张着一条缝，只剩几根线还拽着
-        e = V - 0.782 - 0.0085 * noise(U * 1.7 + 0.782 * 9, 0 * U, 31) - 0.0016 * noise(U * 11, 0 * U + 0.782, 32, 2); x = np.clip((U - 3.04) / 0.27, 0, 1); gape = 0.0105 * np.maximum(np.sin(np.pi * x), 0) ** 0.7 * (1 + 0.25 * noise(U * 30, 0 * U, 131, 2)) * (np.abs(U - 3.175) < 0.135); keep = np.abs(np.mod(U + 0.004 * noise(U * 9, 0 * U, 132, 1), 0.037) - 0.018) < 0.0011; d = np.where((np.abs(e) < gape) & ~keep, np.abs(e) - gape, d); thr *= 1 + 0.25 * smooth(0.03, 0.0, np.abs(e) - gape) * (gape > 0)
+        e = V - 0.782 - 0.0085 * noise(U * 1.7 + 0.782 * 9, 0 * U, 31) - 0.0016 * noise(U * 11, 0 * U + 0.782, 32, 2); x = np.clip((U - 2.99) / 0.40, 0, 1); f = np.power(x, 0.7) * np.power(1 - x, 1.3) / 0.274; low = 0.037 * f * (1 + 0.14 * noise(U * 22, 0 * U, 131, 2)); slot = np.where((x > 0) & (x < 1), np.maximum(e - 0.0040 * np.sqrt(f), -low - e), 9.0)
+        hair = np.maximum(hair, s.lines([[(q + k * t + 0.0015 * np.sin(t * 160 + q * 50), 0.782 + 0.0085 * float(noise(np.array([q * 1.7 + 0.782 * 9]), np.zeros(1), 31)[0]) + t) for t in np.linspace(0.008, -low_ - 0.004, 9)] for q, k, low_ in ((3.058, 0.10, 0.034), (3.108, -0.05, 0.040), (3.152, -0.16, 0.040), (3.247, 0.10, 0.030), (3.301, 0.22, 0.020))], 0.0021))          # 上头那幅绷着，底下那幅坠下去一点，几根线还拽着
+        d = np.minimum(d, slot); thr *= 1 + 0.22 * np.exp(-np.maximum(slot, 0) / 0.012) * (slot < 1)
     # 搭绳的那一道：磨得发白、压出一道折，顺着它有硬褶
     fold = V - slant(name, U); front = smooth(0.004, -0.004, fold); thr *= 1 + 0.10 * bell(fold, 0.05); tone *= 1 + 0.35 * bell(fold, 0.035) * (0.6 + 0.5 * N(12, 12, 34, 2)); hgt += 0.0016 * bell(fold, 0.007)
     flap = s.H - slant(name, U); back = noise(U * 2.3, 0 * V, 35, 3) * 0.030 + N(9, 9, 135, 3) * 0.010; under = front * smooth(-0.006, 0.006, fold + flap - 0.02 + back)                 # 后头那片垂下来，逆着光看得见它的影子
@@ -115,17 +117,17 @@ def paint(name):
         run = bell(U - u0 - 0.030 * noise(V * 2.3, 0 * V + u0, 69, 2), w0 * (0.7 + 0.5 * noise(V * 3.1, 0 * V + u0, 70, 2))) * front; damp += a * run; thr *= 1 - 0.32 * a * run
     damp = np.clip(np.maximum(damp, wet), 0, 1); g, _ = np.maximum(0, bell(V - soak - 0.006, 0.005)), 0; thr *= 1 - 0.30 * g; thr *= 1 - 0.62 * wet - 0.20 * climb * (1 - wet); tone *= 1 - 0.42 * wet - 0.18 * climb * (1 - wet); rough = 0.86 - 0.52 * damp ** 1.5
     # 洞和撕口边上：线松了，透得多；抽出来的线头
-    near = np.exp(-np.maximum(d, 0) / 0.016); thr *= 1 + 0.20 * near * (1 - wet) * N(40, 40, 71, 2); hair = fringe(s, d, 72);
+    near = np.exp(-np.maximum(d, 0) / 0.016); thr *= 1 + 0.20 * near * (1 - wet) * N(40, 40, 71, 2);
     if name == 'b': d, thr, tone, hgt = patch(s, d, thr, tone, hgt, r)
     if name == 'c': d, thr, tone, hgt = darn(s, d, thr, tone, hgt, r)
     thr = np.where(thr > 0.92, 0.92 + (thr - 0.92) * 0.42, thr)
-    whole = np.maximum(np.clip(0.5 + d / (3.0 * s.mm / 1000), 0, 1), hair)
+    whole = np.clip(0.5 + d / (3.0 * s.mm / 1000), 0, 1)
     # 颜色：蓝靛染过，洗得发灰。画面里照规矩是灰的，火照着才看得出一点蓝
     base, fade = {'a': ((0.052, 0.064, 0.086), (0.125, 0.140, 0.158)), 'b': ((0.050, 0.058, 0.066), (0.118, 0.128, 0.134)), 'c': ((0.076, 0.088, 0.104), (0.165, 0.178, 0.190))}[name]; pale = np.clip(0.36 + 0.30 * N(1.6, 1.2, 73) + 0.45 * bell(fold, 0.05), 0, 1)[..., None]
     col = (np.array(base) * (1 - pale) + np.array(fade) * pale) * tone[..., None]
     if name == 'b': m = s.mend[..., None]; col = col * (1 - m) + np.array([0.105, 0.094, 0.078]) * tone[..., None] * m                          # 补丁是没染过的麻
     gy, gx = np.gradient(hgt, s.mm / 1000); n = np.stack([-gx, gy, np.ones_like(gx)], -1)                                                  # 图上往上是布上往上
-    a, n, col, thr, rough, damp = [shrink(q, s.k) for q in (whole, n, col, thr, rough, damp)]; n /= np.linalg.norm(n, axis=-1, keepdims=True)
+    a, hair, n, col, thr, rough, damp = [shrink(q, s.k) for q in (whole, hair, n, col, thr, rough, damp)]; a = np.maximum(a, np.clip(hair * 1.9, 0, 1)); n /= np.linalg.norm(n, axis=-1, keepdims=True)
     f = os.path.join(KIT, 'tex', 'zc_dry_%s_' % name); Image.fromarray(np.dstack([u8(srgb(col)), u8(a)])).save(f + 'alb.png', compress_level=6); Image.fromarray(u8(n * 0.5 + 0.5)).save(f + 'nor.png', compress_level=6); Image.fromarray(u8(np.stack([np.clip(thr, 0, 1.4) / 1.4, rough, damp], -1))).save(f + 'arm.png', compress_level=6)
     return name, float(thr.mean()), float((a > 0.5).mean())
 
@@ -133,8 +135,8 @@ def paint(name):
 def patch(s, d, thr, tone, hgt, r):
     """中间那块打的补丁：另一种布，斜着贴上去，四边折进去缝了一圈大针脚。底下原来的破洞逆着光还看得见"""
     c, half, turn = (0.62, 0.545), (0.172, 0.132), 0.13; x, y = s.U - c[0], s.V - c[1]; p, q = x * np.cos(turn) + y * np.sin(turn), y * np.cos(turn) - x * np.sin(turn); p, q = p + 0.0055 * noise(q * 11, 0 * q, 81, 3) + 0.42 * q * p + 0.10 * q, q + 0.0055 * noise(p * 11, 0 * p, 82, 3) + 0.030 * p
-    e = np.minimum(half[0] - np.abs(p), half[1] - np.abs(q)); m = smooth(-0.0010, 0.0014, e); lap = m * smooth(0.0150, 0.0125, e); old = smooth(-0.004, 0.004, 1.0 * (0.062 - np.hypot(p * 0.80 - 0.018, q * 1.1 + 0.030)) + 0.016 * noise(s.U * 24, s.V * 24, 83, 3))
-    own = 0.80 * (1 - 0.15 * noise(p * 210, q * 4, 84, 2) - 0.15 * noise(p * 4, q * 200, 85, 2)); inside = own * (0.66 + 0.40 * old) * (1 - 0.36 * lap); thr = thr * (1 - m) + inside * m * (0.45 + 0.55 * np.minimum(thr, 1.1)); hgt = hgt * (1 - 0.6 * m) + 0.0020 * m + 0.0009 * lap
+    e = np.minimum(half[0] - np.abs(p), half[1] - np.abs(q)); m = smooth(-0.0010, 0.0014, e); lap = m * smooth(0.0150, 0.0125, e); old = smooth(-0.005, 0.005, 0.050 - np.hypot(p * 0.62 - 0.020, q * 1.15 + 0.022) + 0.030 * noise(s.U * 13, s.V * 17, 83, 2) + 0.010 * noise(s.U * 70, s.V * 70, 87, 2)); old *= 1 - 0.75 * (np.abs(np.mod(q + 0.004 * noise(p * 20, 0 * p, 88, 1), 0.017) - 0.008) < 0.0011)
+    own = 0.80 * (1 - 0.15 * noise(p * 210, q * 4, 84, 2) - 0.15 * noise(p * 4, q * 200, 85, 2)); inside = own * (0.74 + 0.22 * old) * (1 - 0.36 * lap); thr = thr * (1 - m) + inside * m * (0.45 + 0.55 * np.minimum(thr, 1.1)); hgt = hgt * (1 - 0.6 * m) + 0.0020 * m + 0.0009 * lap
     st, t, eye = [], 0.0, []; corners = [(-1, -1), (1, -1), (1, 1), (-1, 1)]; back = lambda a, b: (c[0] + a * np.cos(turn) - b * np.sin(turn), c[1] + a * np.sin(turn) + b * np.cos(turn))
     for i in range(4):
         a, b = np.array(corners[i]) * (np.array(half) - 0.0075), np.array(corners[(i + 1) % 4]) * (np.array(half) - 0.0075); L = np.hypot(*(b - a)); t = 0.004; k = (b - a) / L
@@ -146,7 +148,8 @@ def patch(s, d, thr, tone, hgt, r):
 
 def darn(s, d, thr, tone, hgt, r):
     """小的那块：当中磨稀了，横线断了一片，只剩竖线挂着；旁边有一处拿粗线来回织补过"""
-    U, V = s.U, s.V; w = smooth(0.10, 0.55, np.exp(-((U - 1.06) / 0.19) ** 2 - ((V - 0.315) / 0.115) ** 2) + 0.22 * noise(U * 6, V * 6, 91, 3)); thr *= 1 + 0.26 * w; gap = w * smooth(0.50, 0.66, noise(U * 230, V * 5.0, 92, 2) * 0.5 + noise(U * 9, V * 9, 93, 2) * 0.35 + 0.42); thr *= 1 + 0.35 * gap; d = np.where((gap > 0.93) & (noise(U * 300, V * 14, 94, 2) > 0.30), -0.002, d)
+    U, V = s.U, s.V; w = smooth(0.10, 0.62, np.exp(-((U - 1.06) / 0.20) ** 2 - ((V - 0.315) / 0.120) ** 2) + 0.22 * noise(U * 6, V * 6, 91, 3)); thr *= 1 + 0.30 * w; p = 0.0043; k = np.floor(U / p + 0.35 * noise(U * 3, V * 7, 92, 2)); mid = (k + 0.5 - 0.35 * noise(U * 3, V * 7, 92, 2)) * p          # 竖线一根挨一根，断了横线的地方张成一道道细缝
+    f = noise(k * 17.31, V * 13, 93, 2) + 0.35 * noise(U * 14, V * 14, 94, 2); open_ = np.clip((f - (1.10 - 1.12 * w)) / 0.40, 0, 1); weft = np.abs(np.mod(V + 0.006 * noise(U * 12, V * 0, 96, 2), 0.0165) - 0.008) < 0.0010; gap = np.abs(U - mid) - 0.5 * p * 0.74 * np.sqrt(open_); d = np.where((w > 0.02) & (open_ > 0) & ~(weft & (noise(k * 5.7, np.floor(V / 0.0165) * 3.1, 97, 1) > -0.25)), np.minimum(d, gap), d)
     c, half = (0.36, 0.215), (0.066, 0.046); p, q = U - c[0] + 0.12 * (V - c[1]), V - c[1]; e = 1 - np.maximum(np.abs(p) / half[0], np.abs(q) / half[1]) + 0.16 * noise(U * 30, V * 30, 95, 2); m = smooth(0.0, 0.10, e); a, b = np.sin(p / 0.0052 * np.pi), np.sin(q / 0.0052 * np.pi); over = np.sign(np.sin(p / 0.0104 * np.pi + 0.5 * np.pi) * np.sin(q / 0.0104 * np.pi + 0.5 * np.pi)); g = np.where(over > 0, a * a, b * b)
     thr *= 1 - m * (0.14 + 0.30 * g); hgt += 0.0011 * m * g; tone *= 1 + 0.30 * m * g; d = np.where(m > 0.5, np.maximum(d, 0.01), d); return d, thr, tone, hgt
 

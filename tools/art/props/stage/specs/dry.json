@@ -11,6 +11,7 @@
   {"name": "near_big_gust", "view": 3.1, "at": [-2.6, 0.75, -2.6], "foot": 0.0, "rain": true, "beat": 78, "size": [1920, 1400]},
   {"name": "near_corner", "view": 1.25, "at": [-3.55, 2.15, -2.4], "foot": 0.0, "beat": 0, "size": [1400, 1300]},
   {"name": "near_patch", "view": 1.9, "at": [1.05, 1.35, -3.0], "foot": 0.0, "beat": 0, "size": [1500, 1500]},
+  {"name": "near_seam", "view": 0.9, "at": [-1.1, 1.45, -2.2], "foot": 0.0, "beat": 0, "size": [1300, 1000]},
   {"name": "near_thin", "view": 1.75, "at": [3.1, 0.95, -2.6], "foot": 0.0, "beat": 0, "size": [1700, 1400]},
-  {"name": "near_hem", "view": 0.62, "at": [-2.4, 0.78, -2.6], "foot": 0.0, "beat": 58, "size": [1500, 1100]},
-  {"name": "near_drop", "view": 0.34, "at": [-2.45, 0.8, -2.6], "foot": 0.0, "beat": 58, "size": [900, 620], "wait": 4}]}
+  {"name": "near_hem", "view": 0.75, "at": [-3.0, 0.78, -2.4], "foot": 0.0, "beat": 0, "size": [1500, 1100]},
+  {"name": "near_drop", "view": 0.42, "at": [-3.94, 0.83, -1.9], "foot": 0.0, "beat": 0, "size": [1200, 900], "wait": 4}]}

@@ -112,12 +112,19 @@ SIZE = {'a': (4.30, 2.36), 'b': (2.26, 1.72), 'c': (1.72, 1.62)}
 
 def whole(name, u, v):                                      # 离布边多远（米，正的在布里）
     W, H = SIZE[name]; n1, n2 = noise(u * 6, v * 6, 11), noise(u * 28, v * 28, 12, 3); rag = 0.012 * n1 + 0.008 * n2
-    hem = v - 0.012 - np.abs(0.020 * noise(u * 5, 0 * v, 13) + 0.016 * noise(u * 30, 0 * v, 14)); side = np.minimum(u, W - u) - 0.004 - 0.4 * np.abs(rag); d = np.minimum(np.minimum(hem, side), H - v)
-    torn = 1.5 * rag + 0.011 * noise(u * 62, v * 62, 20, 2); hole = lambda x, y, a, b, t=0.0: (np.hypot((np.cos(t) * (u - x) + np.sin(t) * (v - y)) / a, (np.cos(t) * (v - y) - np.sin(t) * (u - x)) / b) - 1) * min(a, b) + torn
+    hem = v - 0.012 - np.abs(0.020 * noise(u * 5, 0 * v, 13) + 0.016 * noise(u * 30, 0 * v, 14)) - 0.0035 * noise(u * 150, 0 * v, 21, 2); side = np.minimum(u, W - u) - 0.004 - 0.4 * np.abs(rag)
+    for at, wide, deep, strips in {'a': [(1.36, 0.34, 0.135, ((1.22, 0.0085, 0.015), (1.52, 0.0050, 0.060))), (3.05, 0.19, 0.070, ((3.10, 0.0055, 0.008),))], 'b': [(1.50, 0.22, 0.095, ((1.43, 0.0070, 0.010),))], 'c': [(0.63, 0.18, 0.075, ((0.69, 0.0060, 0.008),))]}[name]:
+        q = np.clip(np.abs(u - at) / wide, 0, 1); h = v - 0.012 - deep * (1 - q ** 3) * (0.80 + 0.45 * noise(u * 9, 0 * v, 22, 3)) - 0.010 * noise(u * 55, 0 * v, 23, 3); tail = np.full(np.shape(h), -9.0, np.float32)          # 下沿撕掉一截；当中留着一两条没断干净的布条
+        for x, half, low in strips: bend = x + 0.010 * noise(v * 11, 0 * v + x, 24, 2) + 0.10 * (deep - v) * np.sign(at - x); tail = np.maximum(tail, np.minimum(half * (0.75 + 0.35 * noise(v * 40, 0 * v + x, 25, 2)) - np.abs(u - bend), v - low))
+        hem = np.where(q < 1, np.minimum(hem, np.maximum(h, tail)), hem)
+    d = np.minimum(np.minimum(hem, side), H - v); torn = 0.55 * rag + 0.0040 * noise(u * 62, v * 62, 20, 2)
+    hole = lambda x, y, a, b, t=0.0: (np.hypot((np.cos(t) * (u - x) + np.sin(t) * (v - y)) / a, (np.cos(t) * (v - y) - np.sin(t) * (u - x)) / b) - 1) * min(a, b) + torn
     if name == 'a':                                          # 右下角顺着纹扯掉一块；左边磨穿一个洞，底下挨着一个小的
         cut = ((W - u) - 0.42 + 0.62 * v + 0.030 * noise(u * 9, v * 9, 15) + 0.012 * noise(u * 40, v * 40, 16)) * 0.85; d = np.minimum(d, np.where(v < 0.52, cut, 9)); d = np.minimum(d, hole(0.86, 0.62, 0.090, 0.042, 0.5)); d = np.minimum(d, hole(2.52, 1.02, 0.020, 0.030, -0.5))
     if name == 'b': cut = (u - 0.16 + 0.55 * v + 0.022 * noise(u * 10, v * 10, 17)) * 0.85; d = np.minimum(d, np.where(v < 0.30, cut, 9)); d = np.minimum(d, hole(1.30, 0.46, 0.030, 0.052, 0.2))
-    if name == 'c': cut = ((W - u) - 0.30 + 0.9 * v + 0.026 * noise(u * 9, v * 9, 18) + 0.010 * noise(u * 40, v * 40, 19)) * 0.75; d = np.minimum(d, np.where(v < 0.34, cut, 9)); d = np.minimum(d, hole(0.52, 0.40, 0.046, 0.024, 0.9))
+    if name == 'c':                                          # 右下角扯掉一块；左边让树枝勾破的一个三角口子：顺着横线、竖线各裂一道，角上的布往下耷拉
+        cut = ((W - u) - 0.30 + 0.9 * v + 0.026 * noise(u * 9, v * 9, 18) + 0.010 * noise(u * 40, v * 40, 19)) * 0.75; d = np.minimum(d, np.where(v < 0.34, cut, 9)); x, y = u - 0.47 - 0.05 * (v - 0.52), 0.52 - v + 0.04 * (u - 0.47); j = 0.0016 * noise(u * 120, v * 120, 26, 2)
+        a, b = np.clip(x / 0.105, -1, 2), np.clip(y / 0.135, -1, 2); g1 = np.where((a >= 0) & (a <= 1), 0.030 * np.clip(1 - a, 0, 1) ** 1.4 + j, -0.001); g2 = np.where((b >= 0) & (b <= 1), 0.019 * np.clip(1 - b, 0, 1) ** 1.4 + j, -0.001); r1 = np.maximum(-y, y - g1) + np.where((a < 0) | (a > 1), 0.004, 0); r2 = np.maximum(-x, x - g2) + np.where((b < 0) | (b > 1), 0.004, 0); d = np.minimum(d, np.minimum(r1, r2))
     return d
 
 
