@@ -1,35 +1,46 @@
-// 塌墙底下的空壳：坐着缝影子的人，抽到最后一缕，人成了一副空壳，手还停在往外抽线的那一下。壳一块块裂开，后背、后脑勺都空了，亮从里头透过来。
-// 只出了形，拿去问主美归谁做、是不是这个样子。
+// 塌墙底下的空壳：侧着坐在断墙根上的一个人，膝盖蜷着，两只手搭在膝盖上往下耷拉，头低着。里头是空的：胸口到肚子裂开窄窄一条，天光从那头透过来。
+// 壳只有两三公分厚，后脑勺缺一块，看得见断口；没有肋骨，不烂。旁边那件背架（pack_*.cpp）是一样的朝向、一样的低头。
 #include "core.hpp"
-static const box BOX{V(-0.60f, -0.06f, -0.56f), V(0.92f, 1.30f, 0.70f)};
-static const float CELL = 0.0058f, LOW = 0.16f;
+static const box BOX{V(-0.66f, -0.06f, -0.46f), V(0.62f, 1.02f, 0.48f)};
+static const float CELL = 0.0052f, LOW = 0.16f;
 #define OWNED
 #include "case.hpp"
 #include "posts.hpp"
-static float ball(v3 p, v3 c, v3 r) { v3 q = p - c; q = V(q.x / r.x, q.y / r.y, q.z / r.z); return (len(q) - 1.0f) * std::fmin(r.x, std::fmin(r.y, r.z)); }
+static float ball(v3 q, v3 r) { float k0 = len(V(q.x / r.x, q.y / r.y, q.z / r.z)), k1 = len(V(q.x / (r.x * r.x), q.y / (r.y * r.y), q.z / (r.z * r.z))); return k1 < 1e-6f ? -std::fmin(r.x, std::fmin(r.y, r.z)) : k0 * (k0 - 1.0f) / k1; }
+static float chain(v3 p, const std::vector<v3>& q, const std::vector<float>& r, float k) { float d = 9; for (size_t i = 1; i < q.size(); i++) d = smin(d, seg(p, q[i - 1], q[i], r[i - 1], r[i]), k); return d; }
+static const v3 HEAD = V(-0.052f, 0.838f, 0.004f);
+static float skull(v3 p) {                                              // 低着头：脸朝左下
+	v3 h = into(p - HEAD, 0.0f, 0.0f, 0.72f); float d = ball(h - V(0.012f, 0.022f, 0), V(0.100f, 0.102f, 0.078f)); d = smin(d, ball(h - V(-0.036f, -0.050f, 0), V(0.058f, 0.072f, 0.054f)), 0.035f);
+	d = smin(d, seg(h, V(-0.094f, -0.002f, 0), V(-0.106f, -0.026f, 0), 0.011f, 0.014f), 0.018f); return smin(d, seg(h, V(-0.070f, -0.098f, 0), V(-0.050f, -0.100f, 0), 0.020f, 0.022f), 0.020f);
+}
 static float figure(v3 p) {
-	v3 h = into(p - V(-0.145f, 1.005f, 0.0f), 0.0f, 0.0f, 0.62f); float head = smin(ball(h, V(0, 0.012f, 0), V(0.096f, 0.112f, 0.080f)), ball(h, V(-0.040f, -0.060f, 0), V(0.052f, 0.062f, 0.056f)), 0.03f);
-	float d = seg(p, V(0.085f, 0.36f, 0), V(0.035f, 0.70f, 0), 0.150f, 0.135f); d = smin(d, seg(p, V(0.020f, 0.79f, 0.110f), V(0.020f, 0.79f, -0.110f), 0.070f, 0.070f), 0.08f); d = smin(d, seg(p, V(0.000f, 0.84f, 0), V(-0.090f, 0.945f, 0), 0.052f, 0.044f), 0.035f); d = smin(d, head, 0.018f);
-	for (float g : {1.0f, -1.0f}) { float l = seg(p, V(0.070f, 0.345f, g * 0.080f), V(-0.330f, 0.425f, g * 0.120f), 0.108f, 0.076f); l = smin(l, seg(p, V(-0.330f, 0.420f, g * 0.120f), V(-0.300f, 0.09f, g * 0.125f), 0.074f, 0.062f), 0.03f); d = smin(d, l, 0.07f); d = smin(d, seg(p, V(-0.290f, 0.035f, g * 0.125f), V(-0.430f, 0.022f, g * 0.140f), 0.044f, 0.032f), 0.02f); }
-	d = smin(d, smax(seg(p, V(0.030f, 0.40f, 0), V(-0.020f, 0.04f, 0), 0.200f, 0.300f), p.y - 0.42f, 0.06f), 0.05f);          // 长衣拖到地上
-	float a = seg(p, V(0.010f, 0.795f, 0.165f), V(0.030f, 0.545f, 0.245f), 0.062f, 0.050f); a = smin(a, seg(p, V(0.030f, 0.545f, 0.245f), V(-0.215f, 0.520f, 0.110f), 0.052f, 0.036f), 0.03f); a = smin(a, seg(p, V(-0.235f, 0.520f, 0.100f), V(-0.300f, 0.528f, 0.060f), 0.030f, 0.020f), 0.02f); d = smin(d, a, 0.022f);
-	float b = seg(p, V(0.010f, 0.795f, -0.165f), V(0.050f, 0.560f, -0.285f), 0.062f, 0.050f); b = smin(b, seg(p, V(0.050f, 0.560f, -0.285f), V(-0.205f, 0.470f, -0.120f), 0.052f, 0.036f), 0.03f); b = smin(b, seg(p, V(-0.225f, 0.470f, -0.110f), V(-0.290f, 0.478f, -0.050f), 0.030f, 0.020f), 0.02f); return smin(d, b, 0.022f);
+	float d = chain(p, {V(0.150f, 0.150f, 0), V(0.196f, 0.330f, 0), V(0.176f, 0.520f, 0), V(0.105f, 0.655f, 0)}, {0.150f, 0.128f, 0.132f, 0.098f}, 0.05f);
+	d = smin(d, seg(p, V(0.105f, 0.640f, 0.135f), V(0.105f, 0.640f, -0.135f), 0.066f, 0.066f), 0.07f); d = smin(d, seg(p, V(0.085f, 0.690f, 0), V(0.010f, 0.780f, 0), 0.056f, 0.050f), 0.035f); d = smin(d, skull(p), 0.016f);
+	for (float g : {1.0f, -1.0f}) {
+		float back = g < 0 ? 0.070f : 0.0f; v3 hip = V(0.110f, 0.130f, g * 0.085f), knee = V(-0.262f + back * 0.4f, 0.470f + 0.030f * (g < 0), g * 0.128f), ankle = V(-0.306f - back, 0.085f, g * 0.120f);
+		float l = seg(p, hip, knee, 0.098f, 0.066f); l = smin(l, seg(p, knee, ankle, 0.064f, 0.044f), 0.025f); l = smin(l, seg(p, ankle + V(0.018f, -0.034f, 0), ankle + V(-0.150f, -0.052f, g * 0.012f), 0.042f, 0.028f), 0.025f); d = smin(d, l, 0.035f);
+		v3 sh = V(0.100f, 0.640f, g * 0.178f), el = V(0.020f - back * 0.5f, 0.395f, g * 0.232f), wr = V(-0.250f - back * 0.3f, 0.540f, g * 0.150f); float a = seg(p, sh, el, 0.058f, 0.045f); a = smin(a, seg(p, el, wr, 0.046f, 0.030f), 0.025f);
+		a = smin(a, seg(p, wr + V(-0.006f, 0.004f, 0), wr + V(-0.082f, -0.020f, -g * 0.012f), 0.027f, 0.022f), 0.018f); for (int f = 0; f < 4; f++) { v3 r = wr + V(-0.080f + 0.006f * f, -0.020f - 0.002f * f, g * (0.014f - 0.0115f * f)), m = r + V(-0.030f, -0.034f - 0.004f * f, 0), t = m + V(0.000f - 0.004f * (f % 2), -0.036f, 0); a = smin(a, std::fmin(seg(p, r, m, 0.0108f, 0.0098f), seg(p, m, t, 0.0098f, 0.0078f)), 0.006f); }
+		d = smin(d, a, 0.020f);
+	}
+	return smin(d, smax(ball(p - V(0.070f, 0.040f, 0), V(0.270f, 0.200f, 0.270f)), p.y - 0.20f, 0.05f), 0.05f);       // 衣裳堆在身子底下
 }
-// 裂成一块一块：离最近的缝多远；哪几块掉了
-static float plates(v3 p, int* who, v3* where) {
-	const float S = 0.125f; v3 g = p * (1.0f / S) + V(3.3f, 1.7f, 5.1f); int bx = (int)std::floor(g.x), by = (int)std::floor(g.y), bz = (int)std::floor(g.z); float f1 = 9, f2 = 9; v3 c1{}, c2{};
-	for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) for (int k = -1; k <= 1; k++) { int X = bx + i, Y = by + j, Z = bz + k, n = X * 73 + Y * 179 + Z * 283; v3 c = V(X + 0.1f + 0.8f * rnd1(n, 841), Y + 0.1f + 0.8f * rnd1(n, 842), Z + 0.1f + 0.8f * rnd1(n, 843)); float d = len(g - c); if (d < f1) { f2 = f1; c2 = c1; f1 = d; c1 = c; *who = n; } else if (d < f2) { f2 = d; c2 = c; } }
-	*where = (c1 - V(3.3f, 1.7f, 5.1f)) * S; return dot(g - (c1 + c2) * 0.5f, norm(c1 - c2)) * S;
+// 裂口：从胸口到肚子窄长一条，两边都裂透了，正对着看过去是一道天光；t 是顺着缝往下走多远
+static float slit(v3 p) {
+	float t = sat((0.625f - p.y) / 0.345f), mid = mix(0.118f, 0.196f, std::pow(t, 0.8f)) + 0.016f * gn(V(p.y * 13.0f, 0.5f, 0), 841) + 0.007f * gn(V(p.y * 41.0f, 2.5f, 0), 842), w = 0.0265f * std::pow(std::sin(3.14159f * clampf(t * 0.94f + 0.05f, 0.0f, 1.0f)), 0.60f) * (1.0f + 0.35f * gn(V(p.y * 21.0f, 4.5f, 0), 843));
+	return std::fmax(std::fabs(p.x - mid) - w, std::fabs(p.y - 0.452f) - 0.172f);
 }
-struct lost_ { v3 c; float r; }; static const lost_ GONE[] = {{V(-0.110f, 0.655f, 0.020f), 0.085f}, {V(0.185f, 0.650f, 0.010f), 0.105f}, {V(-0.080f, 0.560f, 0.050f), 0.060f}, {V(0.170f, 0.560f, 0.040f), 0.080f}, {V(-0.090f, 1.120f, -0.075f), 0.050f}, {V(-0.270f, 0.200f, 0.050f), 0.080f}};
-static const rock_ FALL[] = {{V(0.250f, 0.150f, 0.420f), V(0.210f, 0.200f, 0.190f), 0.3f, 0.35f, 81}, {V(0.700f, 0.090f, 0.120f), V(0.190f, 0.160f, 0.170f), 1.2f, -0.1f, 82}, {V(0.300f, 0.040f, 0.330f), V(0.140f, 0.100f, 0.110f), 2.0f, 0.1f, 83}, {V(-0.060f, 0.015f, 0.420f), V(0.075f, 0.050f, 0.060f), 0.7f, 0.0f, 84}, {V(0.560f, 0.060f, -0.330f), V(0.160f, 0.120f, 0.130f), 0.3f, 0.0f, 85}, {V(0.160f, 0.420f, 0.400f), V(0.150f, 0.120f, 0.130f), 0.9f, 0.55f, 86}};
+static float gone(v3 p) {                                              // 后脑勺掉了一块；裂口岔出去的细缝
+	float d = len(p - HEAD - V(0.118f, 0.060f, 0.020f)) - 0.078f * (1.0f + 0.35f * gn(p * 22.0f, 844)); float y = p.y - 0.500f - 0.030f * gn(V(p.x * 12.0f, 0.5f, p.z * 9.0f), 845); d = std::fmin(d, std::fmax(std::fabs(y - 0.25f * (p.x - 0.13f)) - 0.0035f, std::fabs(p.x - 0.200f) - 0.090f));
+	return d;
+}
+static const rock_ FALL[] = {{V(0.180f, 0.028f, 0.380f), V(0.075f, 0.050f, 0.060f), 2.0f, 0.1f, 83}, {V(0.420f, 0.050f, 0.300f), V(0.120f, 0.078f, 0.092f), 1.2f, -0.10f, 82}};
 static void build(v3 p, hit& h) {
-	{ int n = 0; v3 c; float e = plates(p, &n, &c), B = figure(p); float lost = 9; for (const lost_& g : GONE) lost = std::fmin(lost, len(c - g.c) - g.r); float open = step01(0.18f, 0.0f, lost), gap = 0.0016f + 0.0085f * open; hit k; k.mat = CLAY; k.id = 1; k.t = p.x; k.a = p.y; k.b = p.z; k.tone = 1.6f; k.L = 0.5f;
-		float puff = 0.010f * open * (rnd1(n, 844) - 0.3f); k.d = smax(std::fabs(B - puff) - 0.0085f, gap - e, 0.0012f); if (lost < 0.0f) k.d = std::fmax(k.d, 0.004f + e); k.d *= 0.8f; put(h, k); }
+	{ float B = figure(p), d = std::fabs(B + 0.0125f) - 0.0125f; d = smax(d, -slit(p), 0.0015f); d = smax(d, -gone(p), 0.0015f); hit k; k.mat = CLAY; k.id = 1; k.t = p.x; k.a = p.y; k.b = p.z; k.tone = 1.5f; k.L = 0.5f; k.d = d * 0.85f; put(h, k); }
 	for (const rock_& k : FALL) put(h, stone(p, k));
-	if (p.y < 0.16f) { float o = std::sqrt(sqr(std::fmax(std::fabs(p.x - 0.18f) - 0.36f, 0.0f)) + sqr(std::fmax(std::fabs(p.z) - 0.16f, 0.0f))) - 0.02f; put(h, silt(p, o, 0.060f, 0.20f, 91)); }
+	if (p.y < 0.14f) { float o = std::sqrt(sqr(std::fmax(std::fabs(p.x - 0.10f) - 0.20f, 0.0f)) + sqr(std::fmax(std::fabs(p.z) - 0.12f, 0.0f))) - 0.05f; put(h, silt(p, o, 0.050f, 0.16f, 91)); }
 }
-extern "C" void prepare() { cast(1.6f, false); }
+extern "C" void prepare() { cast(1.6f, true); }
 // ==== 往下只管细处和颜色 ====
 static float soak(v3 p) { (void)p; return 0.0f; }
 static float own_in(v3 p, const hit& q) { return case_in(p, q); }

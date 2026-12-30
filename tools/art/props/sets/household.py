@@ -52,4 +52,14 @@ SETS = {
     'zc_bundle_roll': one('bundle_roll', 6800, 0.0036, 0.42, 0.20),
     'zc_creel': one('creel_torn', 6800, 0.0036, 0.56, 0.20),
     'zc_bundle_sack': one('bundle_sack', 7200, 0.0036, 0.50, 0.20),
+    # 第三批：第一章每一幅画一样说话的东西
+    'zc_drag_line': one('drag_line', 15000, 0.0050, 0.74, 0.30, size=2048, least=0.004),
+    # 石轮：架子不动，另外四件各转各的，原点在自己的轴上（wheel_grind.hpp 里的数，stage/wheel.gd 照着转）
+    'zc_wheel_grind': one('wheel_frame', 11000, 0.0060, 1.90, 0.28, size=2048, least=0.004),
+    'zc_wheel_grind_stone': dict(size=1024, rays=8, pieces=[dict(src='wheel_stone', faces=4600, step=0.0050, far=0.22, dense=1.0, careful='round', shift=[0, -0.770, 0])]),
+    'zc_wheel_grind_tread': dict(size=512, rays=8, pieces=[dict(src='wheel_tread', faces=900, step=0.0046, far=0.18, dense=1.0, careful='round', shift=[0.640, -0.085, -0.585])]),
+    'zc_wheel_grind_rod': dict(size=512, rays=8, pieces=[dict(src='wheel_rod', faces=1100, step=0.0034, far=0.12, dense=1.0, careful='round', shift=[-0.0653, -0.8522, -0.585])]),
+    'zc_wheel_grind_horn': dict(size=512, rays=8, pieces=[dict(src='wheel_horn', faces=2000, step=0.0026, far=0.12, dense=1.0, careful='round', least=0.05, shift=[0, -1.812, 0])]),
+    'zc_tool_anvil': one('tool_anvil', 6000, 0.0044, 0.98, 0.22),
+    'zc_trunk_hung': dict(size=2048, rays=8, pieces=[dict(src='trunk_hung', faces=12000, step=0.0050, far=0.28, dense=1.0, careful='round', least=0.004)]),
 }

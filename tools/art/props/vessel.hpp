@@ -1,15 +1,5 @@
-// 盛水的、漂着的家什共用的几样：转出来的罐子（躺着、立着都行）、木板箍的桶。放在 case.hpp、posts.hpp 后头包。
+// 盛水的家什共用的几样：木板箍的桶、转出来的敞口家什（锅、碗、石臼、缸底）、一碗水。放在 case.hpp、posts.hpp 后头包。
 #pragma once
-// 一只封了口的陶罐，躺着当浮子：轴顺着自己的 x，底在 -L/2，口在 +L/2 那头；口上蒙着布、拿绳扎紧
-struct jug { seat at; float L, R, neck; int id; };
-static float jug_r(const jug& k, float x) { float t = sat((x + 0.5f * k.L) / k.L), belly = std::pow(std::sin(3.14159f * std::pow(clampf(t * 0.94f + 0.06f, 0, 1), 0.86f)), 0.62f); return std::fmax(k.R * belly, t > 0.5f ? k.neck : 0.0f); }
-static void jugged(v3 p, hit& h, const jug& k) {
-	v3 q = in_(p, k.at); float far = std::fmax(std::sqrt(q.y * q.y + q.z * q.z) - k.R, std::fabs(q.x) - 0.5f * k.L - 0.06f); if (far > 0.06f) { h.d = std::fmin(h.d, far); return; }
-	float th = std::atan2(q.z, q.y), rho = std::sqrt(q.y * q.y + q.z * q.z), R = jug_r(k, q.x) + 0.004f * gn(V(std::cos(th) * 1.3f, q.x * 4.0f + k.id, std::sin(th) * 1.3f), 791); hit c; c.mat = CLAY; c.id = k.id; c.t = th * k.R; c.a = q.x + 0.5f * k.L; c.b = rho - R; c.L = 0.3f;
-	c.d = smax(rho - R, std::fabs(q.x) - 0.5f * k.L, 0.010f) * 0.72f; put(h, c);
-	v3 e = V(q.x - 0.5f * k.L - 0.004f, q.y, q.z); hit s; s.mat = CLOTH; s.id = k.id + 1; s.t = th * 0.05f; s.a = q.x; s.d = (std::sqrt(sqr(e.x * 1.15f) + sqr(rho * 0.86f)) - k.neck * 0.98f - 0.004f * std::sin(th * 9.0f + k.id) * step01(0.0f, 0.03f, -e.x + 0.02f)) * 0.8f; put(h, s);           // 蒙着的布
-	float o = std::sqrt(sqr(rho - k.neck - 0.006f) + sqr(e.x + 0.030f)) - 0.0075f; hit r; r.mat = ROPE; r.id = k.id + 2; r.t = th * k.neck; r.a = std::atan2(e.x + 0.03f, rho - k.neck - 0.006f); r.L = 1; r.W = 0.0075f; r.d = o; put(h, r);
-}
 // 木板箍的桶：轴顺着自己的 y，底在 0。r0 底半径、r1 口半径、belly 当中鼓出多少；open = 敞口（里头是空的），不然两头都堵着；tall(片号) 每片多出来多高
 struct cask { seat at; float r0, r1, belly, H, th; int n, id; bool open; std::vector<float> hoop; std::vector<std::pair<int, float>> tall; };
 static float cask_r(const cask& k, float y) { float t = sat(y / k.H); return mix(k.r0, k.r1, t) + k.belly * 4.0f * t * (1.0f - t); }

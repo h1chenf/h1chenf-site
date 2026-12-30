@@ -1,0 +1,19 @@
+{"land": {"tex": "@STOCK@/tex"},
+ "items": [
+  {"glb": "@MODELS@/zc_drag_line.glb", "tex": "@TEX@", "at": [0.0, 0, -1.0], "damp": 1, "wet": 0.45},
+  {"glb": "@MODELS@/zc_wheel_grind.glb", "tex": "@TEX@", "at": [6.0, 0, -1.2], "damp": 1, "wet": 0.45},
+  {"glb": "@MODELS@/zc_wheel_grind_stone.glb", "tex": "@TEX@", "at": [6.0, 0.770, -1.2], "damp": 1, "wet": 0.45},
+  {"glb": "@MODELS@/zc_wheel_grind_tread.glb", "tex": "@TEX@", "at": [5.36, 0.085, -0.615], "damp": 1, "wet": 0.45},
+  {"glb": "@MODELS@/zc_wheel_grind_rod.glb", "tex": "@TEX@", "at": [6.0653, 0.8522, -0.615], "damp": 1, "wet": 0.45},
+  {"glb": "@MODELS@/zc_wheel_grind_horn.glb", "tex": "@TEX@", "at": [6.0, 1.812, -1.2], "damp": 1, "wet": 0.45},
+  {"glb": "@MODELS@/zc_tool_anvil.glb", "tex": "@TEX@", "at": [7.55, 0, -1.1], "damp": 1, "wet": 0.45},
+  {"glb": "@MODELS@/zc_trunk_hung.glb", "tex": "@TEX@", "at": [11.5, 3.35, -1.2], "damp": 1, "wet": 0.45}],
+ "shots": [
+  {"name": "play_drag", "view": 5.0, "at": [-0.6, 0, 0], "hero": [-2.9, 0.1], "rain": true, "wait": 30, "size": [1920, 900], "foot": 0.24},
+  {"name": "n_drag", "view": 1.5, "at": [-0.35, 0, -1.0], "size": [2400, 1000], "foot": 0.25, "rain": true, "wait": 20},
+  {"name": "n_dragbox", "view": 0.95, "at": [0.15, 0.05, -1.0], "size": [1800, 1100], "foot": 0.2, "rain": true, "wait": 20},
+  {"name": "play_wheel", "view": 5.0, "at": [6.4, 0, 0], "hero": [4.3, 0.1], "rain": true, "wait": 30, "size": [1920, 900], "foot": 0.24},
+  {"name": "n_wheel", "view": 2.3, "at": [6.45, 0, -1.1], "size": [1900, 1300], "foot": 0.12, "rain": true, "wait": 20},
+  {"name": "n_anvil", "view": 1.25, "at": [7.5, 0, -1.1], "size": [1300, 1200], "foot": 0.14, "rain": true, "wait": 20},
+  {"name": "play_hung", "view": 5.6, "at": [11.5, 0, 0], "hero": [9.4, 0.1], "rain": true, "wait": 30, "size": [1920, 1080], "foot": 0.18},
+  {"name": "n_hung", "view": 1.7, "at": [11.6, 0.15, -1.2], "size": [1500, 1500], "foot": 0.08, "rain": true, "wait": 20}]}
