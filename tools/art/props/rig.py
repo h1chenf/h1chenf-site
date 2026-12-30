@@ -71,6 +71,12 @@ def post(k, foot, head, r, piece='_a', bend=0.02, **kw):
     return k.log([foot, foot * 0.65 + head * 0.35 + w * 0.9, foot * 0.35 + head * 0.65 + w * 0.7, head], r, face=[0, 0, 1.0], piece=piece, **kw)
 
 
+def knob(k, p, *at):
+    """竖着的木头侧面留几个砍掉枝杈的疙瘩，黑影子的边才不是一条直线。at 一个个写：(多高, 1 右边 ／ -1 左边, 多大)"""
+    for i, (y, side, w) in enumerate(at):
+        k.feat(p, KNOT, upto(p, y), (0.0 if side > 0 else np.pi) + 0.35 * np.sin(p['seed'] * 1.7 + i * 2.1), 1, 0, w, w * 0.62)
+
+
 def upto(p, y):
     """这根木头走到多高的地方，是顺着长的第几米"""
     n = p['nodes']; o = np.argsort(n['c'][:, 1])

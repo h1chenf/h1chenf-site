@@ -2,6 +2,7 @@
 挡土的木头烂断了一根，里头的土和石头漏出来，流到水边。土面踩得实实的，跟木码头接头的地方横着一根门槛木，当中让人踩凹了。没有砌石头。
 y = 0 是人走的面，水在 -0.60。_a 木头，_b 土、泥和石头。"""
 from quay import *
+import silt
 
 SIZE = 2048
 
@@ -35,6 +36,7 @@ def make():
     stakes = []
     for x, z, top, r, lx, lz, e in ((-1.70, 1.245, 0.10, 0.060, 0.03, -0.06, axe(0.5, bev=0.008)), (-0.92, 1.285, -0.115, 0.066, -0.05, 0.05, rot(0.05, 0.04, bev=0.012)), (-0.36, 1.250, 0.52, 0.064, 0.06, -0.03, rot(0.06, 0.04, bev=0.012, hollow=0.03))):
         stakes.append(pile(k, x, z, top, r, lx, lz, e, deep=-1.7, cols=12, wander=0.009, tol=0.005))
+    knob(k, stakes[2], (0.02, -1, 0.026), (0.40, 1, 0.022))
     k.feat(stakes[2], SPLIT, stakes[2]['L'] - 0.05, 1.7, 0, 0.5, 0.008, 0.026)
     w, f = girdle(k, stakes[2], upto(stakes[2], 0.20), 2.4, 0.026, 0.0125, start=2.4, n=16)
     e = w[-1]; t = unit(w[-1] - w[-2])
@@ -43,7 +45,7 @@ def make():
     sill = k.log([[-0.130, -0.075, -1.14], [-0.125, -0.070, 0.0], [-0.120, -0.074, 1.20]], [0.092, 0.096, 0.094], ends=(sawn(), sawn(bev=0.012, slv=0.1)), cols=15, cap=(0.4, 1.7), **q)
     k.feat(sill, BITE, 1.16, -np.pi / 2 if sill['nodes']['b'][0][1] < 0 else np.pi / 2, 0, 0.52, 0, 0.032); k.feat(sill, WORN, 1.16, np.pi / 2, 1, 0.5, 1.2, 0.002)
     # ---- 右半边：木码头 ----
-    pile(k, 1.36, 1.17, 0.30, 0.100, 0.04, 0.02, rot(0.06, 0.045, bev=0.012, hollow=0.05))
+    knob(k, pile(k, 1.36, 1.17, 0.30, 0.100, 0.04, 0.02, rot(0.06, 0.045, bev=0.012, hollow=0.05)), (0.10, 1, 0.034))
     pile(k, 1.28, -1.18, -0.30, 0.094, 0.0, 0.0, sawn())
     bear(k, 1.32, -1.40, 1.36, 0.085, tilt=0.006)
     run(k, [[-0.32, -0.176, 0.70], [0.8, -0.180, 0.73], [2.0, -0.172, 0.72]], [0.074, 0.078, 0.075], (sawn(), sawn()))
@@ -61,28 +63,33 @@ def make():
     U, Z_ = np.linspace(-2.0, -0.13, 26), np.linspace(-1.12, 0.985, 22)
     P = [[x, float(earth(x, z)), z] for x in U for z in Z_]; m = len(Z_)
     k.sheet(P, [t for i in range(len(U) - 1) for j in range(m - 1) for t in ((i * m + j, i * m + j + 1, i * m + j + m), (i * m + j + 1, i * m + j + m + 1, i * m + j + m))], mat=0, dens=0.55, piece='_b')
-    # 墙后头的土：从断了的缺口里漏出来，堆成一摊，往水里斜下去
-    def slump(x, v):
-        """v 从墙里头 0 到水底 1"""
-        c = np.exp(-((x + 0.98) / 0.34) ** 2)                            # 缺口那儿漏得多
-        z = 0.88 + (1.75 + 0.35 * c) * v
-        a = np.interp(v, [0, 0.10, 0.20, 0.34, 0.60, 1.0], [-0.20, -0.36, -0.60, -0.76, -0.92, -1.30])
-        b = np.interp(v, [0, 0.10, 0.20, 0.34, 0.60, 1.0], [-0.62, -0.68, -0.74, -0.80, -0.93, -1.30])
-        return z, b + (a - b) * c + 0.022 * np.sin(x * 4.3 + v * 7) * np.sin(v * 11 + x) * (v > 0.1) + 0.012 * np.sin(x * 9.7 - v * 21), c
-    U, V = np.linspace(-2.0, 0.55, 40), np.linspace(0, 1, 20) ** 1.25
-    P = []
-    for x in U:
-        for v in V:
-            z, y, c = slump(x, v)
-            y -= 0.40 * np.clip((x + 0.05) / 0.60, 0, 1) ** 1.5             # 转角外头落到水底下
-            P.append([x, y, z])
-    m = len(V)
-    k.sheet(P, [t for i in range(len(U) - 1) for j in range(m - 1) for t in ((i * m + j, i * m + j + 1, i * m + j + m), (i * m + j + 1, i * m + j + m + 1, i * m + j + m))], mat=0, dens=0.6, piece='_b')
-    # 漏出来的石头：半埋着，大的在缺口底下
-    for x, v, a, b, c, n in ((-1.06, 0.15, 0.115, 0.085, 0.080, 7), (-0.80, 0.24, 0.085, 0.070, 0.055, 6), (-1.30, 0.30, 0.070, 0.055, 0.050, 5), (-0.98, 0.40, 0.100, 0.075, 0.060, 6), (-0.55, 0.36, 0.055, 0.045, 0.040, 5), (0.16, 0.20, 0.120, 0.090, 0.075, 7), (0.34, 0.33, 0.075, 0.060, 0.050, 5)):
-        z, y, _ = slump(x, v)
-        if x > 0: y = -0.70
-        g = rng.uniform(-0.9, 0.9); d = np.array([np.cos(g), rng.uniform(-0.15, 0.15), np.sin(g)]) * a
-        k.rock(np.array([x, y + c * 0.25, z]) - d, np.array([x, y + c * 0.25, z]) + d, [rng.uniform(-0.3, 0.3), 1, rng.uniform(0.0, 0.4)], b, c * 2, block=rng.uniform(2.8, 3.8), n=n, piece='_b')
+    # 墙后头的土：从断了的缺口里漏出来，摊成一个扇面，雨水从上往下冲出几道细沟，脚下让水舔成一级一级的，再往外沉到水底
+    n1, n2, n3 = silt._noise(np.random.default_rng(2631), 0.55, 3), silt._noise(np.random.default_rng(2632), 0.13, 2), silt._noise(np.random.default_rng(2633), 1.4, 2)
+    GX, GZ = -0.98, 0.70                                                 # 土是从这儿往外撒的
+    def spill(x, z):
+        x, z = np.asarray(x, float), np.asarray(z, float)
+        out = np.maximum(z - 0.86, 0)
+        c = np.exp(-(np.abs((x - GX - 0.06 * out) / (0.25 + 0.42 * out)) ** 2.4))          # 越往外摊得越开
+        a = np.interp(z, [0.80, 0.98, 1.16, 1.42, 1.85, 2.6], [-0.18, -0.30, -0.46, -0.60, -0.78, -1.25])
+        b = np.interp(z, [0.80, 0.98, 1.16, 1.42, 1.85, 2.6], [-0.60, -0.655, -0.68, -0.74, -0.86, -1.25])
+        wall = np.interp(z, [0.80, 0.87, 0.93, 0.99, 1.07], [-0.13, -0.20, -0.37, -0.53, -0.66]) + 0.018 * n1(x, z * 2)      # 缺口里头露出来的土壁，不然从缝里看见天
+        b = np.maximum(b, b + (wall - b) * np.clip((0.62 - np.abs(x - GX)) / 0.12, 0, 1) * (z < 1.07))
+        g = np.arctan2(x - GX, np.maximum(z - GZ, 0.02))
+        r = np.hypot(x - GX, z - GZ)
+        rill = np.abs(np.sin(g * 6.3 + 0.9 * n1(x, z) + 1.1)) ** 0.6 - 0.72                # 细沟：从缺口往外散，沟尖脊圆
+        y = b + (a - b) * c + c * (0.020 * rill * np.clip(r / 0.5, 0.3, 1) + 0.016 * n1(z, x) + 0.007 * n2(x, z)) + (1 - c) * 0.012 * n1(x, z)
+        w = y / 0.019 + 0.6 * n3(x, z); f = w - np.floor(w); t = np.clip((f - 0.5) / 0.18 + 0.5, 0, 1)
+        k_ = (np.floor(w) + t * t * (3 - 2 * t) - 0.6 * n3(x, z)) * 0.019
+        on = np.clip((-0.515 - y) / 0.03, 0, 1) * np.clip((y + 0.70) / 0.03, 0, 1) * (0.55 + 0.45 * np.tanh(2 * n1(x * 0.5, z)))
+        y = y * (1 - on) + k_ * on
+        return y - 0.40 * np.clip((x + 0.05) / 0.60, 0, 1) ** 1.5        # 转角外头落到水底下
+    V_, f = silt.lay(spill, (-2.0, 0.55), (0.80, 2.0), n=700, grid=0.020, floor=WATER)
+    k.sheet(V_, f, mat=0, dens=0.72, piece='_b', H=spill)
+    # 漏出来的石头：半埋着，大的在缺口底下，滚得远的小。敲开的碎石，有棱
+    for x, z, a, b, c, n, t in ((-1.10, 1.17, 0.125, 0.090, 0.085, 9, 0.62), (-0.80, 1.27, 0.088, 0.066, 0.060, 7, 0.54), (-1.34, 1.33, 0.070, 0.055, 0.050, 6, 0.58), (-0.97, 1.47, 0.105, 0.078, 0.062, 8, 0.50), (-0.56, 1.42, 0.056, 0.045, 0.042, 6, 0.60),
+                                (-0.93, 1.06, 0.050, 0.040, 0.036, 6, 0.66), (0.16, 1.24, 0.125, 0.092, 0.080, 9, 0.56), (0.36, 1.46, 0.078, 0.060, 0.052, 6, 0.50)):
+        y = float(spill(x, z)) if x < 0 else -0.68
+        g = rng.uniform(-0.9, 0.9); d = np.array([np.cos(g), rng.uniform(-0.25, 0.25), np.sin(g)]) * a
+        k.rock(np.array([x, y + c * 0.22, z]) - d, np.array([x, y + c * 0.22, z]) + d, [rng.uniform(-0.4, 0.4), 1, rng.uniform(0.0, 0.5)], b, c * 2, block=rng.uniform(3.4, 4.4), cut=rng.uniform(0.34, 0.46), n=n, soft=0.06, tone=t, piece='_b')
     k.water(WATER, scum=0.95, slime=1.0, wob=0.022, tide=0.15)
     return k
