@@ -2,8 +2,9 @@
   ../.venv/bin/python ropeways_walk.py [模型文件夹] [出到哪个 .json]
 每一座：line = 一串 (左右, 高低)，踩的面，照模型自己的原点；deck = 头一块板从哪儿起、末一块到哪儿；
 holes = 中间板没了的地方从哪儿到哪儿（宽过 25 厘米才写）。
+rock = 插进崖里的那几处 [左右, 高低, 多宽, 多高]，这几处后头的石头要留实；steps = 一级一级的踏步 [从哪儿, 到哪儿, 多高]。
 梯子没有面，climb = 爬的那条线两头各在哪 (左右, 高低, 前后)，step = 一级大概多高。"""
-import json, struct, sys, warnings
+import json, os, struct, sys, warnings
 import numpy as np
 from ropeways import OUT, SETS
 
@@ -14,8 +15,8 @@ FLAT = {'zc_gallery_strut': (-2, 2, 0, 0), 'zc_gallery_chain': (-2, 2, 0, 0), 'z
 CLIMB = {'zc_ladder_log': dict(climb=[[.62, 0, 0], [-.62, 3.0, 0]], step=.36), 'zc_ladder_pole': dict(climb=[[0, 0, .15], [0, 4.0, -.75]], step=.35), 'zc_ladder_iron': dict(climb=[[0, 0, .17], [0, 4.0, .17]], step=.32), 'zc_ladder_rope': dict(climb=[[0, -6.0, .10], [0, 0, .05]], step=.38)}
 
 
-def read(path):
-    """glb 里所有的三角，照节点摆好（带骨架的就是静止时的样子）"""
+def read(path, ropes=True):
+    """glb 里所有的三角（带骨架的就是静止时的样子）。ropes = 假：绳子、铁链不要（点色的绿、蓝不是 0 的）"""
     b = open(path, 'rb').read()
     n = struct.unpack_from('<I', b, 12)[0]
     j, base = json.loads(b[20:20 + n]), 20 + n + 8
@@ -29,7 +30,10 @@ def read(path):
     out = []
     for m in j['meshes']:
         for p in m['primitives']:
-            out.append(arr(p['attributes']['POSITION'])[arr(p['indices']).ravel().astype(int)].reshape(-1, 3, 3))
+            f = arr(p['indices']).ravel().astype(int).reshape(-1, 3)
+            if not ropes and 'COLOR_0' in p['attributes']:
+                f = f[arr(p['attributes']['COLOR_0'])[f][:, :, 1:3].max((1, 2)) == 0]
+            out.append(arr(p['attributes']['POSITION'])[f])
     return np.concatenate(out).astype(float)
 
 
@@ -56,7 +60,7 @@ def line(name, T):
     n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
     T = T[n[:, 1] > .35 * np.linalg.norm(n, axis=1)]
     xs = np.arange(x0 + .02, x1, .04)
-    room = .30 if name == 'zc_gallery_up2' else .22
+    room = .34 if name == 'zc_gallery_up2' else .22
     lo, hi = T[:, :, 0].min(1), T[:, :, 0].max(1)
     y = np.array([np.nanmedian([top_at(T[(lo <= x) & (hi >= x)], x, z, want(x) - room, want(x) + room) for z in (-.30, -.15, 0, .15, .30)]) for x in xs])
     holes, i = [], 0
@@ -70,13 +74,53 @@ def line(name, T):
     ok = ~np.isnan(y)
     deck = [round(float(xs[ok][0]) - .02, 2), round(float(xs[ok][-1]) + .02, 2)]
     y = np.interp(xs, xs[ok], y[ok])
-    if name == 'zc_gallery_up2':                                            # 一级一级的，照原样给
-        keep = np.r_[True, np.abs(np.diff(y)) > .03, True][:len(xs)] | np.r_[np.abs(np.diff(y)) > .03, True]
-        return [[round(float(a), 2), round(float(b), 3)] for a, b in zip(xs[keep], y[keep])], deck, holes
     step = .5
     px = np.arange(x0, x1 + .01, step)                                       # 板高低不平，半米取一个点，取附近的中间数，走起来不磕
     py = [float(np.median(y[np.abs(xs - x) < .32])) for x in px]
     return [[round(float(a), 2), round(b, 3)] for a, b in zip(px, py)], deck, holes
+
+
+def treads(T):
+    """一级一级的踏步：[从哪儿, 到哪儿, 多高]"""
+    n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+    T = T[n[:, 1] > .8 * np.linalg.norm(n, axis=1)]
+    xs = np.arange(-1.99, 2, .02)
+    y = np.array([np.nanmedian([top_at(T, x, z, (x + 2) / 2 - .4, (x + 2) / 2 + .4) for z in (-.3, -.1, .1, .3)]) for x in xs])
+    out, i = [], 0
+    while i < len(xs):
+        k = i + 1
+        while k < len(xs) and abs(y[k] - y[k - 1]) < .025:
+            k += 1
+        if k - i > 4 and not np.isnan(y[i]):
+            out.append([round(float(xs[i]) - .01, 2), round(float(xs[k - 1]) + .01, 2), round(float(np.median(y[i:k])), 2)])
+        i = k
+    return out
+
+
+def rock(T, face):
+    """穿过崖面（z = face）的那几处：在那个深浅切一刀，挨着的算一处"""
+    a = T[(T[:, :, 2].min(1) < face) & (T[:, :, 2].max(1) > face)]
+    q = []
+    for i, j in ((0, 1), (1, 2), (2, 0)):
+        p0, p1 = a[:, i], a[:, j]
+        m = (p0[:, 2] - face) * (p1[:, 2] - face) < 0
+        t = ((face - p0[m, 2]) / (p1[m, 2] - p0[m, 2]))[:, None]
+        q.append((p0[m] + (p1[m] - p0[m]) * t)[:, :2])
+    q = np.concatenate(q) if q else np.zeros((0, 2))
+    out, left = [], np.ones(len(q), bool)
+    while left.any():
+        near = np.zeros(len(q), bool)
+        near[np.flatnonzero(left)[0]] = True
+        while True:
+            k = left & ~near & (np.abs(q[:, None] - q[near][None]).max(2).min(1) < .07)
+            if not k.any():
+                break
+            near |= k
+        left &= ~near
+        lo, hi = q[near].min(0), q[near].max(0)
+        if (hi - lo).max() > .03:
+            out.append([round(float(v), 2) for v in (*(lo + hi) / 2, *(hi - lo))])
+    return sorted(out)
 
 
 if __name__ == '__main__':
@@ -85,12 +129,16 @@ if __name__ == '__main__':
     out = {}
     for name in SETS:
         if name in CLIMB:
-            out[name] = CLIMB[name]
+            out[name] = dict(CLIMB[name])
+            if name == 'zc_ladder_iron' and os.path.exists('%s/%s.glb' % (src, name)):
+                out[name]['rock'] = rock(read('%s/%s.glb' % (src, name), False), -.03)
         elif name in HALF or name in FLAT:
-            try:
-                l, d, h = line(name, read('%s/%s.glb' % (src, name)))
-            except FileNotFoundError:
+            if not os.path.exists('%s/%s.glb' % (src, name)):
                 continue
-            out[name] = dict(line=l, deck=d, holes=h)
+            T = read('%s/%s.glb' % (src, name))
+            l, d, h = line(name, T)
+            out[name] = dict(line=l, deck=d, holes=h, **(dict(rock=rock(read('%s/%s.glb' % (src, name), False), -1.36)) if name in FLAT else {}))
+            if name == 'zc_gallery_up2':
+                out[name]['steps'] = treads(T)
     s = '{\n' + ',\n'.join('  %s: %s' % (json.dumps(k), json.dumps(v)) for k, v in out.items()) + '\n}\n'
     (open(sys.argv[2], 'w').write(s) if len(sys.argv) > 2 else print(s))
