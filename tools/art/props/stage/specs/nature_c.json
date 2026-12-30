@@ -1,0 +1,149 @@
+{
+ "land": {
+  "tex": "@STOCK@/tex"
+ },
+ "items": [
+  {
+   "glb": "@MODELS@/zc_rock_waist.glb",
+   "at": [
+    -4.7,
+    -0.05,
+    -3.6
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
+   "glb": "@MODELS@/zc_rock_stack.glb",
+   "at": [
+    -2.15,
+    -0.05,
+    -1.7
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
+   "glb": "@MODELS@/zc_timber_heap.glb",
+   "at": [
+    5.75,
+    -0.02,
+    -1.2
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
+   "glb": "@MODELS@/zc_rock_book.glb",
+   "at": [
+    8.15,
+    -0.05,
+    -3.0
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
+   "glb": "@LIB@/模型/zc_sward_a.glb",
+   "tex": "@LIB@/贴图",
+   "at": [
+    -6.15,
+    0.0,
+    -4.3
+   ],
+   "turn": [
+    160,
+    0,
+    0
+   ],
+   "damp": 1,
+   "wet": 0.5,
+   "plant": 1,
+   "shadow": false
+  },
+  {
+   "glb": "@LIB@/模型/zc_sward_a.glb",
+   "tex": "@LIB@/贴图",
+   "at": [
+    1.35,
+    0.0,
+    -4.4
+   ],
+   "turn": [
+    0,
+    0,
+    0
+   ],
+   "damp": 1,
+   "wet": 0.5,
+   "plant": 1,
+   "shadow": false
+  },
+  {
+   "glb": "@LIB@/模型/zc_typha_a.glb",
+   "tex": "@LIB@/贴图",
+   "at": [
+    6.55,
+    0.0,
+    -4.2
+   ],
+   "turn": [
+    0,
+    0,
+    0
+   ],
+   "damp": 1,
+   "wet": 0.5,
+   "plant": 1,
+   "shadow": false
+  }
+ ],
+ "shots": [
+  {
+   "name": "play",
+   "view": 10.5,
+   "at": [
+    0.6,
+    0,
+    0
+   ],
+   "hero": [
+    1.15,
+    0.2
+   ],
+   "rain": true
+  },
+  {
+   "name": "left",
+   "view": 7.875,
+   "at": [
+    -3.2,
+    0,
+    0
+   ],
+   "hero": [
+    1.15,
+    0.2
+   ],
+   "rain": true
+  },
+  {
+   "name": "right",
+   "view": 7.875,
+   "at": [
+    4.4,
+    0,
+    0
+   ],
+   "hero": [
+    1.15,
+    0.2
+   ],
+   "rain": true
+  }
+ ]
+}

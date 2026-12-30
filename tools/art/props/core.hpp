@@ -146,6 +146,9 @@ static thread_local float RAINED = -1;
 static thread_local v3 RAINED_AT;
 static float body(v3 p);                                     // 大形，各个 .cpp 自己写
 // 雨淋不淋得着：迎着雨来的方向看出去有没有东西挡着。1 敞着，0 躲在檐底下
+#ifndef SHELTER
+#define SHELTER 1.0f                     // 头上有东西挡着就干几成。细东西（一根节疤、一根棍）底下会晒出一道笔直的白印子，嫌假就在 include 前面把它定小
+#endif
 static float rained(v3 p, v3 n) {
 	if (RAINED >= 0 && len(p - RAINED_AT) < 0.004f) return RAINED;
 	float open = 0;
@@ -157,7 +160,7 @@ static float rained(v3 p, v3 n) {
 		open += hit ? 0.0f : 0.25f;
 	}
 	RAINED_AT = p;
-	return RAINED = open;
+	return RAINED = 1.0f - SHELTER * (1.0f - open);
 }
 
 // ---------------- 地面上常用的（ground.hpp 用） ----------------

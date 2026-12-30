@@ -96,7 +96,7 @@ void vertex() {
 	// 剪法是把近平面斜过来贴在水面上（深浅改成离水面多高），显卡自己就剪了，像素上不多花
 	vec4 at = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(w_pos, 1.0));
 	if (CAMERA_POSITION_WORLD.y < water_top) {
-		at.z = at.w - (w_pos.y - water_top);
+		at.z = at.w - 0.05 * (w_pos.y - water_top);          // 乘 0.05：贴着水面剪的位置不变，高崖顶上也不会超出远平面
 	}
 	POSITION = at;
 }

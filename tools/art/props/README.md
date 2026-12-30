@@ -25,7 +25,7 @@ bash tools/art/setup.sh                                                         
 
 | 这一样 | 谁写 |
 | --- | --- |
-| `core.hpp` `kernels.hpp` `erode.hpp` `lib.py` `make.py` `look.py` `build.sh` `stage/`，石头的配方 `limestone.hpp`，老木头的配方 `timber.hpp` | 只有石头和断木那条串（场景资产师）改。要加什么，发一句过去 |
+| `core.hpp` `kernels.hpp` `erode.hpp` `lib.py` `make.py` `look.py` `pile.py` `audit.py` `build.sh` `stage/`，石头的配方 `limestone.hpp`，老木头的配方 `timber.hpp`，泥的配方 `mud.hpp` | 只有石头和断木那条串（场景资产师）改。要加什么，发一句过去 |
 | 自己的 `.cpp`、自己的配方 `.hpp`、自己的 `sets/某某.py`、`stage/specs/某某_*.json` | 各条串自己。别人的配方只包进来用，不改 |
 
 - 套名（也是材质名、贴图名）用 `zc_` 打头，后头跟自己占的词：`zc_ruin_wall`。`.cpp` 用套名去掉 `zc_`：`ruin_wall_a.cpp`。
@@ -46,6 +46,7 @@ bash tools/art/setup.sh                                                         
 4. **出模型和贴图**，两三分钟一套，出在 `/tmp/taper-props/kit/`：
    ```
    ../.venv/bin/python make.py zc_stone            # 加 --size 1024 --fine 1 就是半分钟的草稿，够在台子上看影子和明暗
+   ../.venv/bin/python audit.py zc_stone           # 三秒查一遍：翻面、悬着的碎渣、没封口的边、从侧面戳出来的水（灯和家什写的）
    ```
 5. **照 `stage/specs/template.json` 改一份清单，拍照**，云端一张二十秒到一分半：
    ```
@@ -101,16 +102,20 @@ bash tools/art/setup.sh                                                         
 - `w.share`、`w.least`：不连着的渣子多小就扔。滚了一地的碎石写 `w.share = 0; w.least = 160;`，不然滚远的小石头会被当渣子扔掉。
 
 **一堆散的**（碎石、断板条），抄 `rock_spill.cpp`：`toss()` 里把每块放在半空，`settle.py 名字` 用 Blender 真的让它们落一遍、滚一遍，停在哪儿写进 `settled/名字.inc`。谁压着谁都是滚出来的，摆是摆不像的。换个种子十几秒一遍，多滚几遍挑一遍好的；挑之前先看一眼大块有没有立着的，立着像碑。
+木板、木条、方料这种见棱见角的，用 `pile.py`：给每根的长宽厚和从哪儿撒手，一秒钟掉一堆，几十种掉法的影子排成一张图给你挑，挑中的写成 `某某_pose.hpp`。抄 `timber_heap.cpp`。
 
 **石头的皮**（`limestone.hpp`）：自己填岩层往哪边斜 `bed`、哪儿是新断口 `fresh`、几道大裂缝 `CRACK`、几道黑水痕 `INK`、苔长到多高 `LOW`、顶上哪儿发黑 `crown`、哪儿长蚀坑 `sore`，每样什么意思写在文件开头。淋得着的地方自己会发黑、发滑，檐底下自己是干的、浅的，不用画；嫌太滑太糙改 `WETROUGH`。
 
-整块泡在泥水里的石头写一句 `#define SOGGY 0.26f`，正面也跟着黑。
+整块泡在泥水里的石头写一句 `#define SOGGY 0.26f`，正面也跟着黑。要大片素净的平面，写 `#define DENT 0.35f`，把手指印那么大的雨坑压浅。
+
+**泥**（`mud.hpp`）：砸进泥里、栽在泥里的东西，脚下那一圈用它：细的，裹着碎石子，凹处湿、滑。一件里头混两种料子（木头加石头、石头加泥），先 `#define OWN_SKIN` 再包配方，自己写 `skin()`、`paint()`，按哪儿是哪种料子分着叫，抄 `timber_fork.cpp`（木头加石头）、`rock_drop.cpp`（石头加泥）。
 
 **老木头**（`timber.hpp`）：自己填 `frame`（这一点顺着木头走到哪儿、离芯子多远，弯和拧都写在这儿）、树芯偏在哪儿 `PITH`、节疤 `KNOT`、干裂的长缝 `SPLIT`、年轮多宽 `RINGW`、哪儿潮 `damp_at`。撕断的茬用 `spikes`。
 
 - `damp_at` 到 0.75 往上就是烂透了，自己裂成一小块一小块；脚下、断头写上去。
 - 新撕开的茬浅一点、毛一点：先 `#define RAW`，再写 `raw(p, q)`。
 - 淋着雨的发黑、顺着纹挂几丝亮，背着雨的干、银灰，都自己来。嫌亮嫌暗改 `WETWOOD`。
+- **立着的、斜着的，得看得出是什么撑着它。** 埋进土里的那截要有泥拱起来，脚边塞的石头要真挨着；两边一样大的两块石头看着像摆的，一大一小才像真的。泥别堆成一个小尖包，像坟。
 - **断木头要硬。** 老木头不会像橡皮那样弯：折下去的地方，受拉的那面一定扯开、茬子长短不齐，受压的那面挤着连着。弯成一道圆弧，看着就是树根、鸟脖子。茬子要宽、要直、差不多顺着纹，细的、散开的像须子。样子看 `timber_kink.cpp`、`timber_fork.cpp`。
 
 ## 交货规矩

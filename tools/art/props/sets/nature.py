@@ -34,6 +34,14 @@ SETS = {
     'zc_rock_spill': dict(size=2048, rays=7, pieces=[dict(src='rock_spill', faces=9000, dense=1.0, step=0.006, far=0.30, least=0.001)]),
     'zc_timber_kink': dict(size=2048, rays=7, pieces=[dict(src='timber_kink', faces=6000, dense=1.0, step=0.0050, far=0.25, careful='round')]),
     'zc_timber_fork': dict(size=2048, rays=7, pieces=[dict(src='timber_fork', faces=6000, dense=1.0, step=0.0050, far=0.25, careful='round')]),
+    # ---- 第二批第二组 ----
+    'zc_rock_waist': dict(size=2048, rays=7, pieces=[dict(src='rock_waist', faces=9000, dense=1.0, step=0.008, far=0.50)]),
+    'zc_rock_book': dict(size=2048, rays=7, pieces=[dict(src='rock_book', faces=8500, dense=1.0, step=0.007, far=0.35)]),
+    'zc_rock_stack': dict(size=2048, rays=7, pieces=[dict(src='rock_stack', faces=9000, dense=1.0, step=0.006, far=0.35)]),
+    'zc_rock_drop': dict(size=2048, rays=7, pieces=[dict(src='rock_drop', faces=8500, dense=1.0, step=0.007, far=0.40)]),
+    'zc_timber_core': dict(size=2048, rays=7, pieces=[dict(src='timber_core', faces=7000, dense=1.0, step=0.0050, far=0.25, careful='round')]),
+    'zc_timber_heap': dict(size=2048, rays=7, pieces=[dict(src='timber_heap', faces=8000, dense=1.0, step=0.0045, far=0.25, careful='round', least=0.004)]),
+    'zc_timber_panel': dict(size=2048, rays=7, pieces=[dict(src='timber_panel', faces=7000, dense=1.0, step=0.0050, far=0.25, careful='round')]),
     'zc_tree': dict(size=2048, rays=6, pieces=[
         dict(src='tree_a', faces=5900, dense=1.0, step=0.009, far=0.45, thick=True, rain=(40000, 0.012, 260, 0.998)),
     ]),

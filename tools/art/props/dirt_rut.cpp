@@ -113,7 +113,7 @@ static float extra(v3 p, int* k) {
 	return d;
 }
 #include "way.hpp"
-#include "mud.hpp"
+#include "dirt.hpp"
 // ==== 往下只管细处和颜色，改了不用重新淋雨 ====
 static float body(v3 p) {
 	float w = hand(p.x);
@@ -127,7 +127,7 @@ static const float LOW = 0.05f;
 static const inkline INK[] = {{0, 0, 0, 0, 0, 0}};
 static float extra_skin(v3 p, float d, int) { on_cord o = cords(p); return o.which < 0 ? d : bark_skin(d, o); }
 static Paint extra_paint(v3 p, v3, float, float cave, float edge, int) { on_cord o = cords(p); return o.which < 0 ? Paint{V(0.1f, 0.1f, 0.1f), 0.9f, 0.5f} : bark_paint(p, o, cave, edge); }
-#include "mudskin.hpp"
+#include "dirtskin.hpp"
 #include "stonework.hpp"
 static float walk(v3 p) { return AT.kind == 3 ? (AT.id < 3 ? AT.e.y - BLOCK[AT.id].half.y : -0.5f) : p.y - mud_top(p); }
 extern "C" void grid_limb(float ox, float oy, float oz, float h, int nx, int ny, int nz, float* out) {

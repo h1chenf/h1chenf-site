@@ -38,7 +38,7 @@ void vertex() {
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec4 at = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(w, 1.0));
 	if (CAMERA_POSITION_WORLD.y < water_top) {
-		at.z = at.w - (w.y - water_top);
+		at.z = at.w - 0.05 * (w.y - water_top);          // 乘 0.05：贴着水面剪的位置不变，高崖顶上也不会超出远平面
 	}
 	POSITION = at;
 	v_n = normalize((VIEW_MATRIX * vec4(MODEL_NORMAL_MATRIX * NORMAL, 0.0)).xyz);
