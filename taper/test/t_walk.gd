@@ -31,6 +31,7 @@ func run(test: Node) -> void:
 	await _tower()
 	await _ends()
 	await _lamps()
+	await _far_lamps()
 	await _crane()
 	m.enter_room("grey")
 	await t.put(0.0)
@@ -336,6 +337,30 @@ func _lamps() -> void:
 			if id == "cliff" and p.z > -10.0 and p.x > m.room.left and p.x < m.room.right:
 				t.ok(p.x > 149.2 and p.x < m.room.right - 1.0, "崖脚的灯离影子够远，又没贴着出口", p.x)
 	t.ok(cut.is_empty(), "画面边上没有切剩半团的光晕", cut)
+
+
+## 打架的两间里，对岸远处的灯别碍眼：三种远近、镜头走到哪儿，都不落在画面当中那一半（那儿要看金芒）；
+## 站在没点的灯跟前，也不正好贴着灯笼，看着像灯笼漏光。
+func _far_lamps() -> void:
+	var bad: Array = []
+	for id: String in ["cliff", "pavilion"]:
+		await _enter(id)
+		var all: Array = Array(m.room.world.lamps)
+		var ends: Vector2 = Vector2(m.room.left, m.room.right) + Vector2.ONE * m.room.origin.x
+		for shot: Dictionary in m.cam.SHOTS:
+			var half: float = shot["view"] * 0.5 * 16.0 / 9.0
+			var back: float = shot["view"] * 0.5 / tan(deg_to_rad(m.cam.FOV) * 0.5)
+			var at: Callable = func(p: Vector3, c: float) -> float: return (p.x - c) / (back - p.z) * back / half        # 画面正中是 0，两边是 1
+			for p: Vector3 in all:
+				if p.z > -10.0:
+					continue
+				if at.call(p, ends.y - half) < 0.5 and at.call(p, ends.x + half) > -0.5:
+					bad.append([id, shot["name"], "当中", p])
+				for q: Vector3 in all:
+					var c: float = clampf(q.x, ends.x + half, ends.y - half)
+					if q.z > -10.0 and absf(at.call(p, c) - at.call(q, c)) < 0.06:
+						bad.append([id, shot["name"], "贴着灯笼", p])
+	t.ok(bad.is_empty(), "对岸远处的灯不落在打架的地方，也不贴着没点的灯笼", bad)
 
 
 func _crane() -> void:
