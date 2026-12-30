@@ -113,11 +113,13 @@ static float skin(v3 p) {
 	return g - (1.0f - up) * 0.0042f * layers(p);
 }
 static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
-	if (!is_ash(p)) { Paint r = rock_paint(p, n, flow, ao, cave, edge); r.alb = r.alb * 0.52f; return r; }      // 石头压暗，灰提亮，差一格半，不然两样粘成一块
+	const float facing = step01(0.02f, 0.32f, dot(n, V(0.45f, 0.55f, -0.70f)));                  // 朝光的（1）还是背光的（0）：背光那面两样都黑，颜色得拉开了给，朝光的照平常
+	if (!is_ash(p)) { Paint r = rock_paint(p, n, flow, ao, cave, edge); r.alb = r.alb * mix(0.38f, 0.54f, facing); return r; }      // 石头压暗，灰提亮，不然两样粘成一块
 	Paint c; float a, b, cut = cutface(p, n); pock(p, 13.0f, 821, 0.10f, &a); pock(p, 27.0f, 831, 0.60f, &b);
 	float t = 0.600f * (1.0f + 0.22f * fbm(p * 5.0f, 3, 191) + 0.20f * gn(p * 90.0f, 192)) * (1.0f + 0.5f * edge) * mix(1.0f, 0.45f, cave);
 	t *= mix(1.0f - 0.22f * a - 0.12f * b, 1.0f + 0.85f * layers(p), cut);
 	t *= mix(0.22f, 1.0f, step01(0.030f, 0.150f, p.y + 0.055f * gn(p * V(5.0f, 0, 5.0f), 194) + 0.030f * gn(p * V(17.0f, 0, 17.0f), 195)));      // 脚下吃饱了水，黑一圈，跟泥地接得上
+	t = std::fmin(t * mix(1.55f, 1.0f, facing), 0.88f);
 	c.alb = V(1.0f, 0.99f, 0.97f) * t;
 	c.rough = 0.97f; c.damp = 0.10f + 0.10f * a;                                              // 灰吃水，湿了也是哑的：写湿了反光，脚下反而亮一圈
 	return c;
