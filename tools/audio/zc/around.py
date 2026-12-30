@@ -109,7 +109,7 @@ def l_gasp(rng, parts=None):
     add('breath', unit(_slide(rng.standard_normal(n), 360 + 800 * e, 1.0, FS) * np.exp(wander(rng, n, 34, .35)) * e, 30), -4, 0, -4, 1.4); add('smoke', unit(bp(rng.standard_normal(n), 2200, 8000, 1) * np.exp(wander(rng, n, 220, .4)) * np.clip((t - .30) / .06, 0, 1) * np.exp(-np.maximum(t - .36, 0) / .085), 25), -10, 6, 0, 1.4, False); return _fin(rng, n, L, .217, 0., .02, 1.3, -18, .28, 3200, -54, parts)
 
 # ================= 翻窗 =================
-def w_window(rng, T=.05, parts=None):
+def w_window(rng, T=.005, parts=None):          # 手一沾窗台就响，前头不留空
     """翻窗：手在窗台上一撑，"啪"，衣裳蹭着窗框过去，撑着的那半扇窗晃一下，木轴"嘎"地响半声"""
     D = .82; n = smp(D); L, z, add = _lay(rng, n, 0.); s = rng.choice([-1, 1]); m = smp(.3); add('sill', z(unit(board(rng, m, .0026, .006, 235 * rng.uniform(.93, 1.07), .8, -2.), 6), T), -2, 8 * s, -24, 1.4); add('palm', z(palm(rng, 1.2), T), -5, 8 * s, -20, 1.4); add('drag', z(unit(rub(rng, .30, 380, 3400, bell(.42, .17), 62, .8), 25), T + .035), -4, -6 * s, -14, 1.4)
     add('axle', z(unit(groan(rng, .15 * rng.uniform(.85, 1.2), 4, 900), 6), T + .10), -9, 24 * s, 6, 1.5); c = .20 + rng.uniform(0, .04); add('leaf', z(unit(board(rng, m, .0018, .004, 330 * rng.uniform(.93, 1.07), .7, -1.), 6), T + c), -7, 26 * s, 8, 1.5); add('leaf2', z(unit(board(rng, m, .0018, .004, 345, .6, -2.), 6), T + c + rng.uniform(.06, .09)), -14, 26 * s, 8, 1.5); return _fin(rng, n, L, T, .1, .012, 1.4, -15, .28, 2800, -56, parts)
@@ -170,5 +170,5 @@ AROUND = {
  'graze': (h_graze, '15_身子/擦着刀躲开', 4, 34, .045, 'air'),
  **{f'jump_{i}': ((lambda r, i=i, parts=None: h_jump(r, i, parts=parts)), f'15_身子/起跳_{b}', 4, w, .065, 'cloth') for i, (b, w) in enumerate(zip(('0裸影', '1缝腕', '2裹躯', '3披衣'), (3, 7, 15, 34)))},
  'light': (l_light, '16_灯/点着', 3, 34, .16, 'fire'), 'sway': (l_sway, '16_灯/晃一下', 3, 15, .14, 'fire'), 'gasp': (l_gasp, '16_灯/点不着', 3, 22, .217, 'fire'),
- 'window': (w_window, '17_翻窗', 4, 28, .05, 'wood'),
+ 'window': (w_window, '17_翻窗', 4, 28, .005, 'wood'),
  'm_open': (m_open, '19_菜单/摊开', 3, 16, .085, 'paper'), 'm_move': (m_move, '19_菜单/换一个', 6, 6, .003, 'wood'), 'm_press': (m_press, '19_菜单/定了', 4, 16, .003, 'wood'), 'm_back': (m_back, '19_菜单/合上', 3, 11, .05, 'paper')}
