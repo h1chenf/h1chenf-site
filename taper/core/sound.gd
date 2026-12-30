@@ -1,23 +1,21 @@
 extends Node
-## 游戏里的声音。雨、脚步、剪线、架住、砍中是音频总监给的（脚本算出来的）；挥刀、挨打还是旧试玩版搬来的临时货。
+## 游戏里的声音。都是音频总监给的，脚本算出来的，没有录音。
 ## 每样放多大、剪断在第几秒、什么样的地方用哪种雨和脚步，都在 sfx/sfx_table.json，那是一整套对好的，别单独改哪一个。
 ## 地方只认样子，不认房间名：房间在 airs 里填 street、open、eaves、indoor，见 rooms/room.gd。没填就没有雨。
-## 架住、砍中飞宇还没挑，先放推荐的；挑了别的，同名盖进 sfx/hit/ 就行，个数要一样。这几个导入时设成不压缩（compress/mode=0）。
+## 架住、砍中、挥刀、挨打、碎掉、落地先放的是推荐的那种；挑了别的，同名盖过去就行，个数要一样。hit、swing、hurt、shatter 这几个文件夹导入时设成不压缩（compress/mode=0）。
 ## 总音量放小几分贝，末了挂一个硬限幅，只有两下重的叠在一起才碰得到。别挂压缩、别把限幅的门槛往下拉：打铁声的头几毫秒会被压小。
 
 const DIR: String = "res://core/sfx/"
-const KINDS: Dictionary[String, int] = {"swing": 3, "hurt": 2}         ## 临时的
 const HITS: Dictionary[String, int] = {"parry": 4, "cut": 5, "heavy": 3}
 const RAINS: PackedStringArray = ["indoor", "street", "open", "eaves"]
 const GROUNDS: PackedStringArray = ["wet", "dry", "shell"]
-const PACE: Dictionary[String, int] = {"walk": 4, "run": 3}          ## 一只脚各有几个
+const PACE: Dictionary[String, int] = {"walk_l": 4, "walk_r": 4, "run_l": 3, "run_r": 3, "land": 4}          ## 各有几个
 const SNIPS: Dictionary[String, int] = {"first": 4, "wake": 4, "burst": 4}
 const RAIN_BUS: StringName = &"雨"
 const CLEAR: float = 20500.0         ## 低通开到这儿就等于没有
 const HUSH: Vector2 = Vector2(400.0, -11.0)      ## 碎了、黑下去：雨闷到多少赫兹以下、再小几分贝。别收到没有，雨声骤停留给假开场和真结局
 const CROSS: int = 30                ## 换一种雨，两段叠几格
 const BURST_LATE: int = 3            ## 架崩：打铁声以后几格线才绷断
-const LAND_LOUD: float = 2.0         ## 落地先拿跑步的顶着，加几分贝
 
 var on: bool = true
 var heard: Array[String] = []        ## 刚放过哪些，自检看这个。关着声音也记
@@ -25,7 +23,6 @@ var air: String = ""                 ## 现在是哪种地方
 var hush: bool = false
 var table: Dictionary = {}
 var _snd: Dictionary[String, Array] = {}
-var _turn: Dictionary[String, int] = {}
 var _last: Dictionary[String, int] = {}
 var _players: Array[AudioStreamPlayer] = []
 var _i: int = 0
@@ -43,16 +40,13 @@ var _veil_by: Vector2 = Vector2.ZERO
 
 func _ready() -> void:
 	table = JSON.parse_string(FileAccess.get_file_as_string(DIR + "sfx_table.json"))
-	for k: String in KINDS:
-		var list: Array = []
-		for i: int in KINDS[k]:
-			list.append(load("%s%s_%d.wav" % [DIR, k, i + 1]))
-		_snd[k] = list
 	for k: String in HITS:
-		var list: Array = []
-		for i: int in HITS[k]:
-			list.append(load("%shit/%s_%d.wav" % [DIR, k, i + 1]))
-		_snd[k] = list
+		_gather(k, "hit/%s_" % k, HITS[k])
+	for k: String in table["swing"]["n"]:
+		_gather("swing/" + k, "swing/%s_" % k, int(table["swing"]["n"][k]))
+	for k: String in ["hurt", "shatter"]:
+		for s: int in (table["step"]["wet"] as Array).size():
+			_gather("%s/%d" % [k, s], "%s/%d/%s_" % [k, s, k], int(table[k]["n"]))
 	for k: String in SNIPS:
 		var list: Array = []
 		for ear: String in ["l", "r"]:
@@ -62,11 +56,7 @@ func _ready() -> void:
 	for g: String in GROUNDS:
 		for s: int in (table["step"][g] as Array).size():
 			for how: String in PACE:
-				for foot: String in ["l", "r"]:
-					var list: Array = []
-					for i: int in PACE[how]:
-						list.append(load("%sstep/%s/%d/%s_%s_%d.ogg" % [DIR, g, s, how, foot, i + 1]))
-					_snd["%s/%d/%s_%s" % [g, s, how, foot]] = list
+				_gather("%s/%d/%s" % [g, s, how], "step/%s/%d/%s_" % [g, s, how], PACE[how], "ogg")
 	for i: int in 12:
 		var p: AudioStreamPlayer = AudioStreamPlayer.new()
 		add_child(p)
@@ -89,6 +79,13 @@ func _ready() -> void:
 		add_child(p)
 		_rain[k] = p
 		_amount[k] = 0.0
+
+
+func _gather(k: String, from: String, n: int, ext: String = "wav") -> void:
+	var list: Array = []
+	for i: int in n:
+		list.append(load("%s%s%d.%s" % [DIR, from, i + 1, ext]))
+	_snd[k] = list
 
 
 ## 每个物理帧走一格。慢镜、停住的时候雨照样下。
@@ -145,30 +142,57 @@ func _aim(frames: int) -> void:
 	_veil_by = (_veil_to - _veil).abs() / maxf(frames, 1.0)
 
 
-## 打击那几样。正式的照表里的数，不跟上回一样；临时的几个轮着放。
-func play(k: String, db: float = 0.0) -> void:
-	if HITS.has(k):
-		var j: float = table["hit"]["pitch"]
-		_put(k, _fresh(k), float(table["hit"][k]) + db, 1.0 + randf_range(-j, j))
-		return
-	_turn[k] = (_turn.get(k, 0) + 1) % _snd[k].size()
-	_put(k, _snd[k][_turn[k]], db - 5.0, randf_range(0.94, 1.06))
+## 碰上的那一下：架住 parry、轻刀砍中 cut、重刀砍中 heavy。
+func play(k: String) -> void:
+	_put(k, _fresh(k), table["hit"][k], _pitch("hit"))
 
 
-## 一只脚沾地。shell = 壳的第几段；land = 跳下来落地。左右脚轮着来，同一个声音不连着放两次。
+## 挥刀。风声先起来，最响的一刻要落在能砍中人的第一格上，所以提前 swing_lead 格放；提前不了那么多的，跳过开头 skip 格。
+func swing(heavy: bool, skip: int = 0) -> void:
+	var k: String = "swing/" + ("heavy" if heavy else "light")
+	_put(k, _fresh(k), table["swing"]["db"], _pitch("swing"), float(skip) / Engine.physics_ticks_per_second)
+
+
+func swing_lead(heavy: bool) -> int:
+	return roundi(float(table["swing"]["peak_at"]["heavy" if heavy else "light"]) * Engine.physics_ticks_per_second)
+
+
+## 自己挨打，shell = 壳的第几段。架崩的那一下晚几格、小一点，不然盖着打铁声发闷；要了命的那一下也小一点，让碎掉的声音出来。
+func hurt(shell: int, broke: bool, fatal: bool) -> void:
+	var h: Dictionary = table["hurt"]
+	var db: float = float(h["db"]) + (float(h["guard_break"]["db"]) if broke else 0.0) + (float(h["fatal_db"]) if fatal else 0.0)
+	var k: String = "hurt/%d" % shell
+	_after(roundi(float(h["guard_break"]["late"]) * Engine.physics_ticks_per_second) if broke else 0, func() -> void: _put(k, _fresh(k), db, _pitch("hurt")))
+
+
+## 碎了。shell 是碎之前身上那一段。
+func shatter(shell: int) -> void:
+	var k: String = "shatter/%d" % shell
+	_put(k, _fresh(k), table["shatter"]["db"], _pitch("shatter"))
+
+
+func _pitch(k: String) -> float:
+	var j: float = table[k]["pitch"]
+	return 1.0 + randf_range(-j, j)
+
+
+## 一只脚沾地。shell = 壳的第几段；land = 跳下来落地，不分左右脚。左右脚轮着来，同一个声音不连着放两次。
 func tread(shell: int, run: bool, land: bool) -> void:
 	var g: String = _place().get("step", "dry")
-	var row: Array = table["step"][g]
-	shell = mini(shell, row.size() - 1)
-	_side = 1 - _side
-	var k: String = "%s/%d/%s_%s" % [g, shell, "run" if run or land else "walk", "lr"[_side]]
+	var row: Array = table["step"]["land"][g] if land else table["step"][g]
+	if not land:
+		_side = 1 - _side
+	var k: String = "%s/%d/%s" % [g, shell, "land" if land else ("run_" if run else "walk_") + "lr"[_side]]
 	var j: Dictionary = table["step"]["jitter"]
-	_put(k, _fresh(k), float(row[shell]) + randf_range(-j["db"], j["db"]) + (LAND_LOUD if land else 0.0), 1.0 + randf_range(-j["pitch"], j["pitch"]))
+	_put(k, _fresh(k), float(row[shell]) + randf_range(-j["db"], j["db"]), 1.0 + randf_range(-j["pitch"], j["pitch"]))
 
 
 ## 剪线：first 头一次碎、wake 以后每次碎、burst 架刀被打崩。wait = 过几格再放。
 func snip(k: String, wait: int = 0) -> void:
-	var go: Callable = func() -> void: _put(k, _fresh(k), table["snip"][k]["db"], 1.0)
+	_after(wait, func() -> void: _put(k, _fresh(k), table["snip"][k]["db"], 1.0))
+
+
+func _after(wait: int, go: Callable) -> void:
 	if wait <= 0:
 		go.call()
 	else:
@@ -193,7 +217,7 @@ func _fresh(k: String) -> AudioStream:
 	return _snd[k][_last[k]]
 
 
-func _put(k: String, s: AudioStream, db: float, pitch: float) -> void:
+func _put(k: String, s: AudioStream, db: float, pitch: float, from: float = 0.0) -> void:
 	heard.append(k)
 	if heard.size() > 64:
 		heard.pop_front()
@@ -204,4 +228,4 @@ func _put(k: String, s: AudioStream, db: float, pitch: float) -> void:
 	p.stream = s
 	p.volume_db = db
 	p.pitch_scale = pitch
-	p.play()
+	p.play(from)

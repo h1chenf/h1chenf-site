@@ -77,6 +77,7 @@ func _ready() -> void:
 	thread.hero = hero
 	sound = Sound.new()
 	sound.add_to_group("sound")
+	hero.sound = sound
 	for n: Node in [hero, cam, ink, thread, sound]:
 		add_child(n)
 	cam.current = true
@@ -86,7 +87,7 @@ func _ready() -> void:
 	hero.struck.connect(_on_struck)
 	hero.parried.connect(_on_parried)
 	hero.was_hit.connect(_on_hurt)
-	hero.trod.connect(func(run: bool, land: bool) -> void: sound.tread(Hero.Nums.SHELL.find(hero.shell), run, land))
+	hero.trod.connect(func(run: bool, land: bool) -> void: sound.tread(hero.shell_at(), run, land))
 	hero.grazed.connect(func() -> void: slow(GRAZED[0], GRAZED[1]))
 	hero.died.connect(_on_died)
 	_build_ui()
@@ -475,6 +476,7 @@ func _through() -> void:
 # ---------------- 倒下，重来 ----------------
 
 func _on_died() -> void:
+	sound.shatter(hero.shell_at())
 	_fall = 0
 	_door = -1
 	hero.pad.give_back()

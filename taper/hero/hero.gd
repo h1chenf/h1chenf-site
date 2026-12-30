@@ -25,6 +25,7 @@ const TROD_GAP: int = 8              ## 两声脚步至少隔几格
 const SNAP: float = 0.17             ## 脚离地这么近就算踩着
 
 var pad: Pad = Pad.new()
+var sound: Node                      ## 挥刀声要问它提前几格。main 给
 var loco: Loco = Loco.new()
 var moves: Moves = Moves.new()
 var figure: Figure
@@ -55,6 +56,7 @@ var _slash: String = ""              # 平砍上一下出的是哪个，这一�
 var _queued: bool = false            # 这一招里又按过 J
 var _want: String = ""               # 提前按的技能
 var _want_t: int = 0
+var _blown: int = 0                  # 这一招前几段的挥刀声已经放过了
 var _seg: int = -1
 var _hit_now: Array[Node3D] = []     # 这一段已经砍中的
 var marked: Dictionary[Node3D, String] = {}      ## 这一招里砍中过谁、最后砍中哪一块（拽线那一下打的是它们）
@@ -341,6 +343,11 @@ func wear(deaths: int) -> void:
 	full = shell["hp"]
 
 
+## 身上的壳是第几段，0 是裸影。
+func shell_at() -> int:
+	return Nums.SHELL.find(shell)
+
+
 func _can_parry() -> bool:
 	return not busy() and _parry_cd <= 0 and is_on_floor() and not _mid_cut()
 
@@ -463,6 +470,7 @@ func start(id: String, from: int = 0, mult: float = 1.0) -> void:
 	mface = facing
 	_mult = mult
 	_seg = seg
+	_blown = seg + 1
 	_queued = false
 	_caught = false
 	marked = {}
@@ -652,6 +660,7 @@ func guarding() -> bool:
 func _cut() -> void:
 	if mv.is_empty() or (mv.has("guard") and not _caught):
 		return
+	_whoosh()
 	var i: int = _window()
 	if i < 0:
 		return
@@ -659,7 +668,6 @@ func _cut() -> void:
 	if i != _seg:
 		_seg = i
 		_hit_now.clear()
-		get_tree().call_group("sound", "play", "swing", -6.0 if _heavy(h) else -10.0)
 	var threaded: bool = h.get("who", "") == "threaded"
 	var r: Rect2 = cut_rect()
 	for f: Foe in (marked.keys() if threaded else _foes()):
@@ -681,6 +689,20 @@ func _touched(f: Foe, r: Rect2, threaded: bool) -> String:
 		if r.intersects(parts[part]):
 			return part
 	return ""
+
+
+## 挥刀的风声要赶在砍中人那一格之前起来，一段一声。从半截接进来、提前不了那么多的，从声音中间放起。
+func _whoosh() -> void:
+	var hs: Array = mv["hits"]
+	while _blown < hs.size() and mt >= int(hs[_blown]["t"]) + int(hs[_blown]["n"]):
+		_blown += 1
+	if _blown >= hs.size() or (mv.has("slam") and mt < int(mv["slam"])):          # 断岳贯落多久说不准，落地了再放
+		return
+	var heavy: bool = _heavy(hs[_blown])
+	var skip: int = mt - int(hs[_blown]["t"]) + sound.swing_lead(heavy)
+	if skip >= 0:
+		_blown += 1
+		sound.swing(heavy, skip)
 
 
 ## 砍中了：碰到的这一格就掉血、溅墨，两边一起顿。
@@ -935,9 +957,8 @@ func _take_hit(from_x: float, dmg: int, broke: bool, f: Foe) -> void:
 	_queued = false
 	_take("hurt", 3)
 	if broke:
-		get_tree().call_group("sound", "burst")              # 现在的挨打声低处太重，一起放打铁声就闷了；等新的挨打声来了再加回来
-	else:
-		get_tree().call_group("sound", "play", "hurt")
+		get_tree().call_group("sound", "burst")
+	get_tree().call_group("sound", "hurt", shell_at(), broke, hp <= 0)
 	was_hit.emit()
 	if hp <= 0:
 		_die()

@@ -22,6 +22,8 @@ func run(test: Node) -> void:
 	await _window()
 	await _death()
 	await _broke()
+	await _swings()
+	await _shatters()
 	m.save.wipe()
 	m.deaths = 0
 	m.enter_room("grey")
@@ -40,7 +42,7 @@ func _files() -> void:
 
 
 func _steps() -> Array:
-	return s.heard.filter(func(k: String) -> bool: return "/" in k)
+	return s.heard.filter(func(k: String) -> bool: return k.get_slice("/", 0) in s.GROUNDS)
 
 
 ## 走 27 格一步，跑 18 格一步，站着没声，左右脚轮着来。
@@ -78,7 +80,7 @@ func _feet() -> void:
 	await t.ticks(20)
 	t.ok(_steps().is_empty(), "起跳、在半空都不响", _steps())
 	await t.ticks(50)
-	t.ok(_steps().size() == 1 and "run" in _steps()[0], "落地响一声", _steps())
+	t.ok(_steps().size() == 1 and "land" in _steps()[0], "落地响一声", _steps())
 
 
 ## 壳换到第几段，脚步就是第几套；挥刀站在原地不带出脚步来。
@@ -151,16 +153,60 @@ func _death() -> void:
 
 func _broke() -> void:
 	m.enter_room("grey")
+	m.set_deaths(0)
 	await t.put(0.0)
 	s.heard.clear()
 	h._take_hit(1.0, 1, true, m.foes()[0])
-	t.ok("parry" in s.heard and not "burst" in s.heard, "架崩：铁先响", s.heard)
-	await t.ticks(s.BURST_LATE + 1)
-	t.ok("burst" in s.heard and not "hurt" in s.heard, "紧跟着线绷断，不放挨打声", s.heard)
+	t.ok(", ".join(s.heard) == "parry", "架崩：铁先响", s.heard)
+	await t.ticks(8)
+	t.ok(", ".join(s.heard) == "parry, burst, hurt/0", "紧跟着线绷断，挨打声最后", s.heard)
 	await t.put(0.0)
 	s.heard.clear()
 	h._take_hit(1.0, 1, false, m.foes()[0])
-	t.ok("hurt" in s.heard and not "parry" in s.heard, "平常挨打照放", s.heard)
+	t.ok("hurt/0" in s.heard and not "parry" in s.heard, "平常挨打当格就响", s.heard)
+
+
+## 每一段能砍中人的，风声都提前起来，不多不少一声；来不及提前那么多的也照样有。
+func _swings() -> void:
+	m.enter_room("grey")
+	var bad: Array = []
+	for id: String in h.moves.known():
+		if id == "huizhen":
+			continue                                                # 架住了才还手
+		var sky: bool = id in h.moves.AIR and id != "jinghong"
+		await t.put(-12.0)
+		if sky:
+			h.jump()
+			await t.ticks(14)
+		s.heard.clear()
+		h.start(id)
+		h._queued = id == "tayun"                                  # 踏云要再按一下才有第二刀
+		var hs: Array = h.mv["hits"].duplicate(true)
+		var at: Array[int] = []
+		for i: int in 220:
+			if h.mv.is_empty() or h.mv["id"] != id:
+				break
+			var had: int = s.heard.filter(func(k: String) -> bool: return k.begins_with("swing")).size()
+			while at.size() < had:
+				at.append(h.mt)
+			await t.ticks(1)
+		var want: Array = hs.map(func(x: Dictionary) -> int: return maxi(int(x["t"]) - s.swing_lead(h._heavy(x)), 16 if id == "duanyue" else 0))
+		if at.size() != want.size() or range(want.size()).any(func(i: int) -> bool: return absi(at[i] - want[i]) > 1):
+			bad.append([id, at, want])
+	t.ok(bad.is_empty(), "每一段刀都有风声，提前的格数对", bad)
+	await t.put(0.0)
+
+
+## 碎掉和挨打都用碎之前身上那一段。
+func _shatters() -> void:
+	for i: int in h.Nums.SHELL.size():
+		m.enter_room("grey")
+		m.set_deaths(int(h.Nums.SHELL[i]["from"]))
+		await t.put(0.0)
+		s.heard.clear()
+		h._take_hit(1.0, 99, false, m.foes()[0])
+		t.ok(", ".join(s.heard) == "hurt/%d, shatter/%d" % [i, i], "%s碎掉，放第 %d 套" % [h.Nums.SHELL[i]["name"], i], s.heard)
+		await t.ticks(80)
 
 
 ## 等到为止，返回等了几格，等不到 -1。
