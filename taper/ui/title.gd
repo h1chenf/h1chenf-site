@@ -19,8 +19,8 @@ const FIRE_BOX: Vector2 = Vector2(72.0, 144.0)       ## 火苗那张图多大
 const FIRE_AT: Vector2 = Vector2(36.0, 106.0)        ## 火苗正中在那张图的哪儿
 const HUSH: float = 0.30             ## 没指着的那几扇亮几成
 const COLD: float = 0.085            ## 指着一扇没点灯的，窗里那点冷光多亮，看得见里头空着
-## 她的影子还剩几成，照壳的四段（hero/nums.gd 的 SHELL）：裸影是满的，缝腕少了一条，裹躯比猫的淡，披衣几乎没了。
-const HER: PackedFloat32Array = [1.0, 0.86, 0.42, 0.12]
+## 她的影子还剩几成，照壳的四段（hero/nums.gd 的 SHELL）：裸影是满的，缝腕、裹躯一段比一段淡，披衣几乎没了。看着一段一段差不多远。
+const HER: PackedFloat32Array = [1.0, 0.82, 0.52, 0.13]
 ## 挑中以后各用几格：空的档先把灯点上，别的暗下去，火挪过去，那一幕亮起来（这时候他已经能动了）。
 const KINDLE: int = 26
 const DARKEN: int = 14
@@ -38,7 +38,6 @@ var _now: int = 0                    # 指着第几扇
 var _on: Vector3 = Vector3.ZERO      # 三盏灯这会儿多亮
 var _cold: Vector3 = Vector3.ZERO    # 没点灯的窗里那点冷光
 var _her: Vector3 = Vector3.ONE      # 她的影子还剩几成
-var _cut: Vector3 = Vector3.ZERO     # 她的影子少没少那一条
 var _used: Array[bool] = [false, false, false]       # 哪几个档有人在走
 var _days: Array[Label] = []
 var _wall: ColorRect
@@ -161,9 +160,7 @@ func _slots() -> void:
 		var s: RefCounted = main.slot(i + 1)
 		_used[i] = not s.fresh()
 		if _used[i]:                     # 刚清掉的先不动，等灯灭了再说，不然她的影子会忽然跳一下
-			var worn: int = main.hero.Nums.SHELL.find(main.hero.Nums.shell(s.deaths))
-			_her[i] = HER[worn]
-			_cut[i] = float(worn > 0)
+			_her[i] = HER[main.hero.Nums.SHELL.find(main.hero.Nums.shell(s.deaths))]
 		_window(words, i, s, px, ask)
 	for i: int in 3:
 		var b: Button = windows[i]
@@ -276,7 +273,6 @@ func _glow() -> void:
 	m.set_shader_parameter("on", _on)
 	m.set_shader_parameter("cold", _cold)
 	m.set_shader_parameter("her", _her)
-	m.set_shader_parameter("cut", _cut)
 	m.set_shader_parameter("cover", smoothstep(0.0, 8.0, _t))
 	m.set_shader_parameter("night", minf(smoothstep(4.0, 20.0, _t), 1.0 - _gone()))
 	_fires.queue_redraw()
@@ -315,7 +311,6 @@ func _choose(i: int) -> void:
 	if not _used[i]:
 		_go = -KINDLE
 		_her[i] = 1.0
-		_cut[i] = 0.0
 	for b: Node in _words.find_children("*", "Button", true, false):
 		(b as Button).focus_mode = Control.FOCUS_NONE
 		(b as Button).mouse_filter = Control.MOUSE_FILTER_IGNORE

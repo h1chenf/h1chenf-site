@@ -149,11 +149,32 @@ func _title() -> void:
 		m.save.deaths = n
 		m.title.open()
 		m.title._turn(true)
-		said.append([m.title._her[m.settings.slot - 1], m.title._cut[m.settings.slot - 1]])
-	t.ok(said[0] == [1.0, 0.0] and range(1, 4).all(func(i: int) -> bool: return said[i][0] < said[i - 1][0] and said[i][1] == 1.0), "碎得越多，窗里她的影子越淡，头一次先少一条", said)
+		said.append(m.title._her[m.settings.slot - 1])
+	t.ok(said[0] == 1.0 and said[3] < 0.2 and range(1, 4).all(func(i: int) -> bool: return said[i] < said[i - 1] - 0.15), "碎得越多，窗里她的影子越淡，最重的那一段几乎看不见", said)
+	_pane()
 	m.title.close()
 	await t.ticks(20)
 	t.ok(m.title.get_parent().get_children().all(func(c: Node) -> bool: return c.get_script() == null or not c is Page.Bye), "关掉的那一页自己收拾干净")
+
+
+## 窗里那张画：离火苗一百二十五个点以外没有颜色，火苗边上有；猫的影子落在台子上，不悬着。
+func _pane() -> void:
+	var one: Image = m.title.ROOM.get_image()
+	var z: float = one.get_width() / (m.title.HALF * 2.0)
+	var fire: Vector2 = (m.title.FIRE + Vector2(m.title.HALF, 0.0)) * z
+	var odd: Array = []
+	for y: int in range(4, one.get_height(), 24):
+		for x: int in range(4, one.get_width(), 24):
+			var c: Color = one.get_pixel(x, y)
+			if c.s * c.v > 0.015 and fire.distance_to(Vector2(x, y)) > 125.0 * z:
+				odd.append([x, y, c])
+	var warm: float = one.get_pixelv(Vector2i(fire) + Vector2i(roundi(-30.0 * z), 0)).s
+	t.ok(odd.is_empty() and warm > 0.15, "窗里只有火苗边上有颜色", [odd.slice(0, 3), warm])
+	var two: Image = m.title.SHADE.get_image()
+	var foot: float = 0.0
+	for x: int in two.get_width():
+		foot = maxf(foot, two.get_pixel(x, 538).g)
+	t.ok(foot > 0.8, "猫的影子一直到台子上", foot)
 
 
 ## 几种窗口：字都在屏幕里，能点的不叠在一起，屏幕上不小于 15 个点，字体里都有这个字。
