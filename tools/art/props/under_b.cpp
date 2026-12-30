@@ -21,6 +21,8 @@ static float mass(v3 z) {
 	float d = z.z + 2.95f + 0.13f * (z.y - up_(z.x) + 2.0f);
 	for (int i = 0; i < 4; i++) d = smin(d, one(z, B_[i], i), 0.06f);
 	const float y = z.y + 1.55f + 0.20f * gn(V(z.x * 1.3f, 0, z.z * 1.3f), 96), edge = 3.62f + 0.62f * (notches(-y + 0.22f * z.x, 1.05f, 741) - 0.5f) - 0.14f * y + 0.10f * gn(V(z.y * 1.6f, 0, z.z * 1.6f), 97);      // 右头接高了三米的那段，它的脚只到这儿；再往下是露在外头的，得是一道自己断的边，不能一刀切齐
+	const float h = z.y + 0.30f * z.x - 1.2f + 0.05f * gn(V(z.y * 2.3f, 9, z.z * 1.3f), 99), side = 4.34f - 0.50f * (step01(1.20f, 1.08f, h) - step01(0.38f, 0.24f, h)) - 0.66f * step01(-0.52f, -0.66f, h) + 0.08f * gn(V(z.y * 1.9f, 3, z.z * 1.3f), 98);        // 上半截右边压在后头那段崖上，边也得是一截一截断的：一刀切齐了，看着是靠墙立着一块板
+	d = carve(d, (side - z.x - 0.35f * (z.z + 2.0f)) * 0.90f, 0.05f);
 	return carve(d, smax((edge - z.x - 0.30f * (z.z + 2.0f)) * 0.92f, y * 0.92f, 0.10f), 0.06f);
 }
 static const shards S = shatter(V(0, -0.8f, -2.4f), V(5.0f, 4.2f, 1.7f), LAY, 5, {V(3.2f, 2.8f, 1.3f), V(0.8f, 0.6f, 0.4f), 0.045f, 4.0f, 0.12f, 0.16f}, 101, [](v3 p) { return 0.4f * step01(0.20f, 0.42f, gn(p * 0.5f + V(13, 0, 7), 95)); });

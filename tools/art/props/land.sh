@@ -6,7 +6,7 @@ python3 - "$P/$n.cpp" $T/$n.cpp <<'PY'
 import re, sys
 s = open(sys.argv[1]).read()
 s = s[:re.search(r'static float base\(v3 \w\)', s).start()]
-s = '\n'.join(l for l in s.split('\n') if not l.startswith(('#include "cliff.hpp"', '#include "scan.hpp"')))
+s = '\n'.join(l for l in s.split('\n') if not l.startswith(('#include "cliff.hpp"', '#include "scan.hpp"', 'static float clods(')))
 open(sys.argv[2], 'w').write(s + '\n#include "land_view.hpp"\n')
 PY
 [ -x $T/$n ] && cmp -s $T/$n.cpp $T/$n.old || g++ -std=c++20 -O3 -march=native -ffast-math -fopenmp ${LOW:+-DLAND_LOW=-0.905f} -I"$P" -o $T/$n $T/$n.cpp || exit 1

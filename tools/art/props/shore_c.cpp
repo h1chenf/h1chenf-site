@@ -10,7 +10,7 @@ static const box BOX = {{-4.17f, -1.24f, 1.20f}, {4.17f, 0.06f, 4.62f}};
 static const float WATER = -0.90f;
 static float ends(float x) { return step01(2.75f, 4.05f, std::fabs(x)); }                                                 // 两头往里收、往下落
 struct rut { float x0, z0, x1, z1, bow, half, deep, curl; };      // 一道槽：上头、下头、弯多少、半宽、多深、卷边多高
-static const rut RUT[2] = { {-0.75f, 1.45f, 1.30f, 4.75f, 0.24f, 0.66f, 0.290f, 0.125f}, {-3.05f, 1.55f, -2.05f, 4.70f, -0.16f, 0.50f, 0.105f, 0.050f} };
+static const rut RUT[2] = { {-0.95f, 1.45f, 1.55f, 4.75f, 0.26f, 0.68f, 0.350f, 0.165f}, {-3.05f, 1.55f, -2.05f, 4.70f, -0.16f, 0.50f, 0.105f, 0.050f} };
 static inline float along(const rut& r, float x, float z, float* u) {                                                     // 答离槽正中多远（右正左负），u = 顺着走了几成
 	const float dx = r.x1 - r.x0, dz = r.z1 - r.z0, l = std::hypot(dx, dz), q = ((x - r.x0) * dx + (z - r.z0) * dz) / (l * l); *u = q;
 	return ((x - r.x0) * dz - (z - r.z0) * dx) / l - r.bow * 4.0f * q * (1 - q);
@@ -56,7 +56,7 @@ static const earth& MAIN() { static const earth c{coat("brown_mud_03", 0.26f, 1.
 #include "dress.hpp"
 extern "C" void prepare() {
 	EDGE = 0.06f; SHUT = 0.04f;
-	quarry(BOX, {0.020f, 0.0085f, 1.8f, 500, 0.0010f, 0.045f, 0.8f}, base, [](v3 p, v3 n) { return (n.y > -0.25f ? 1.0f : 0.0f) * step01(WATER, WATER + 0.10f, p.y); });
+	quarry(BOX, {0.020f, 0.0085f, 1.8f, 500, 0.0010f, 0.045f, 0.8f}, base, [](v3 p, v3 n) { return (n.y > -0.25f ? 1.0f : 0.0f) * step01(WATER, WATER + 0.10f, p.y) * mix(0.02f, 0.10f, step01(0.0f, 0.35f, gn(V(p.x * 0.9f, 0, p.z * 0.9f), 74))); });      // 雨啃多了整面坡一排细沟，像一排牙
 }
 // ==== 往下只管细处和颜色，改了不用重新淋雨 ====
 static float body(v3 p) { return G.at(p); }
