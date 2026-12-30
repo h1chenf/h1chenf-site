@@ -15,7 +15,7 @@ def main(src, out, near=''):
     q = json.load(open(src))
     close = q.pop('near', [])
     if near:
-        q['shots'] = [dict(view=3.2, dof=False, wait=6, **{k: v for k, v in s.items() if k != 'scan'}) for s in close]
+        q['shots'] = [{**dict(view=3.2, dof=False, wait=6), **{k: v for k, v in s.items() if k != 'scan'}} for s in close]
         q['items'] = q.get('items', []) + [dict(glb='@STOCK@/models/%s.glb' % c['glb'], tex='@STOCK@/tex', wet=0.6, name='scan%d' % i, **{k: v for k, v in c.items() if k != 'glb'}) for i, c in enumerate(s['scan'] for s in close if 'scan' in s)]
     items, b = [], q.pop('bed', None)
     pair = lambda s: [float(v) for v in s.split(',')]
@@ -32,7 +32,7 @@ def main(src, out, near=''):
             high = lambda x, z: float(Y[np.abs(Z - z).argmin(), np.abs(X - x).argmin()])
         for n, x, z, turn, size, *up in grown:                                  # 一棵一棵点着摆的草、枯树、石头，都是资产库里的：[名字, 左右, 前后, 转几度, 多大, 往上提多少]
             green = n.split('_')[1] in ('sward', 'umbel', 'dock', 'thistle', 'teasel', 'fern', 'reed', 'rush', 'typha', 'calamus')
-            items.append(dict(glb='@LIB@/模型/%s.glb' % n, tex='@LIB@/贴图', at=[x, round(high(x, z) + (up[0] if up else -0.04), 3), z], turn=[turn, 0, 0], scale=size, name='%s%d' % (n, len(items)), **(dict(plant=1, sway=1) if green else dict(damp=1, wet=0.5))))
+            items.append(dict(glb='@LIB@/模型/%s.glb' % n, tex='@LIB@/贴图', at=[x, round(high(x, z) + (up[0] if up else -0.04), 3), z], turn=[turn, 0, 0], scale=size, name='%s%d' % (n, len(items)), **(dict(plant=1, sway=1) if green else dict(damp=0.6, wet=0.12, rough=1.35, lift=0.85))))        # 陪衬的石头别淋得太湿，不然晃得比正主还亮
         if d:
             r = np.random.RandomState(d.get('seed', 1))
             span = d.get('span', [-9.5, 9.5])

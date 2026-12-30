@@ -150,9 +150,18 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 		WATERY = step01(0.0050f, 0.0010f, h) * keep;
 		// 水面挨着岸的那一指宽也糊住：从又滑又平的水翻到又糙又歪的岸，中间隔着的一两个像素不滑不糙，照见整片天，就亮成一道像描出来的白边。
 		// 所以岸边这一圈朝镜头歪得比别处都狠，那一两个像素就跟着低头，照不见天了
-		float shore = 0.0f;
-		if (under > 0.0f) { const float dry = dry_skin(p); if (dry < 0.014f) { const float e = 0.004f, gx = dry_skin(p + V(e, 0, 0)) - dry_skin(p - V(e, 0, 0)), gy = dry_skin(p + V(0, e, 0)) - dry_skin(p - V(0, e, 0)), gz = dry_skin(p + V(0, 0, e)) - dry_skin(p - V(0, 0, e)), tilt = std::sqrt((gx * gx + gz * gz) / std::fmax(gx * gx + gy * gy + gz * gz, 1e-12f)); shore = keep * step01(0.020f, 0.010f, std::fmax(dry, 0.0f) / std::fmax(tilt, 0.02f)); } }
-		c = blend(c, {V(0.030f, 0.031f, 0.032f) * mix(1.0f, 0.8f, shore), mix(0.13f, 0.86f, shore), mix(1.0f, 0.20f, shore)}, under);
+		// 从水里往岸上走，三样东西一样一样来：先不照天，再变糙，最后才歪过来。哪怕只差一个像素，又滑又歪的那一点就会照见整片天，亮成一道像描出来的白边
+		float gritty = 0.0f, shore = 0.0f, dim = 0.85f * keep * step01(0.0060f, 0.0015f, h) * (1.0f - under);
+		if (under > 0.0f) {
+			const float dry = dry_skin(p);
+			if (dry < 0.035f) {
+				const float e = 0.004f, gx = dry_skin(p + V(e, 0, 0)) - dry_skin(p - V(e, 0, 0)), gy = dry_skin(p + V(0, e, 0)) - dry_skin(p - V(0, e, 0)), gz = dry_skin(p + V(0, 0, e)) - dry_skin(p - V(0, 0, e)), tilt = std::sqrt((gx * gx + gz * gz) / std::fmax(gx * gx + gy * gy + gz * gz, 1e-12f));
+				const float off = std::fmax(dry, 0.0f) / std::fmax(tilt, 0.02f);                   // 离岸多远
+				shore = keep * step01(0.018f, 0.008f, off); gritty = keep * step01(0.042f, 0.027f, off); dim = std::fmax(dim, 0.85f * keep * step01(0.062f, 0.040f, off) * under);
+			}
+		}
+		DIMMED = std::fmax(DIMMED, dim);
+		c = blend(c, {V(0.030f, 0.031f, 0.032f) * mix(1.0f, 0.8f, gritty), mix(0.13f, 0.90f, gritty), mix(1.0f, 0.10f, gritty)}, under);
 		LEANING = mix(LEANING, 0.80f, std::fmax(shore, 0.9f * WATERY * (1.0f - under)) * step01(0.80f, 0.95f, n.y));
 	}
 	return c;

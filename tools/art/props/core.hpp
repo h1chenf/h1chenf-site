@@ -151,6 +151,8 @@ static thread_local float ASLANT = 0;
 static inline v3 leant(v3 n) { return LEANING > 0 || ASLANT > 0 ? norm(n + V(ASLANT, 0, LEANING)) : n; }
 // 水贴着岸的那一线，朝向是从平的一点点斜到岸上去的，水又滑，逆光里会亮成一圈白边，像拿笔描的。paint 里写这一点有几成是水边上的，烘的时候凡是没放平的就弄糙。0 就是不管
 static thread_local float WATERY = 0;
+// 这一点别照见天：0 照常，1 完全照不见（烘进遮蔽那张图里）。水边用：先不照天，再变糙、再歪过来，中间那一两个像素就亮不起来
+static thread_local float DIMMED = 0;
 static thread_local v3 RAINED_AT;
 static float body(v3 p);                                     // 大形，各个 .cpp 自己写
 // 雨淋不淋得着：迎着雨来的方向看出去有没有东西挡着。1 敞着，0 躲在檐底下
