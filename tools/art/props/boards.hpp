@@ -344,7 +344,7 @@ static float detail(const Part& P, float s, float u, float v, float ex, float sm
 		kn = std::fmax(kn, step01(f.w * 1.10f, f.w * 0.72f, r)); rim = std::fmax(rim, 0.75f * bell(r - f.w * 0.98f, f.w * 0.20f) * step01(-0.5f, 0.3f, gn(V(ds / f.w, dl / f.w, 3.0f), f.seed + 2)));
 	}
 	float drift = 0.016f * gn(V(s * 0.55f, 1.5f, 0), sd + 1);
-	float a = su - P.pu - drift, b = v - P.pv - 0.012f * gn(V(s * 0.55f, 7.5f, 0), sd + 2);
+	float a = su - P.pu - drift, b = v - P.pv - 0.012f * gn(V(s * 0.55f, 7.5f, 0), sd + 2) - (P.kind == BOARD ? P.twist * (s - 0.5f * P.L) : 0.0f);      // 板的 twist：斜着下的锯，一头深一头浅，板面上就是一层套一层的尖拱
 	float r = std::sqrt(a * a + b * b) + 0.010f * gn(V(su * 5.0f, s * 0.8f, v * 5.0f), sd + 3) + 0.0022f * gn(V(su * 21.0f, s * 2.6f, v * 21.0f), sd + 4);
 	if (kn > 0) r = mix(r, l * 0.2f + kn * 0.03f, kn);
 	float f = r / P.ring; f += 0.45f * gn(V(f * 0.6f, 3.3f, 0), sd + 5);

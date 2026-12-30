@@ -60,7 +60,7 @@ def build():
     P, A = frame(h)
     def hoop(x, s0=-0.03, s1=1.03, ends=None, r=0.022, **q):
         s = np.linspace(s0, s1, 28)
-        return k.half(P(x, s, 0.0, **q), P(x, s, -0.2, **q) - P(x, s, 0.0, **q), r, 0.004, ends=ends or (rot(0.01, 0.02, bev=0.006), rot(0.01, 0.02, bev=0.006)), dens=1.0, crack=1.6, chip=0.004, tol=0.0060, cols=6)
+        return k.half(P(x, s, 0.0, **q), P(x, s, -0.2, **q) - P(x, s, 0.0, **q), r, 0.004, ends=ends or (rot(0.01, 0.02, bev=0.006), rot(0.01, 0.02, bev=0.006)), dens=1.0, crack=1.6, chip=0.004, tol=0.0036, cols=6)
     Hs = [hoop(**B[0]), hoop(**B[1]), hoop(s1=0.46, ends=(rot(0.01, 0.02), snap(0.16, 0.014)), **B[2]), hoop(**B[3]), hoop(s1=0.40, ends=(rot(0.01, 0.02), snap(0.12, 0.012)), **B[4]), hoop(s0=0.74, ends=(snap(0.10, 0.012), rot(0.01, 0.02)), **B[4])]
     # 顶上那条长篾：绑在一根根架子外头，过了最后一根就折了，头耷拉着
     free = lambda q: {a: b for a, b in q.items() if a != 'x'}

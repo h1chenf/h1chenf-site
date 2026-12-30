@@ -8,7 +8,7 @@ B = 0.385
 
 def make():
     k = Kit('zc_raft_pair', 64)
-    k.moss = 0.50; k.deep = -0.13; k.lift, k.airy = 1.8, 0.3
+    k.moss = 0.50; k.deep = -0.13; k.lift, k.airy = 2.7, 0.42
     rng = k.rng
     wood = dict(crack=1.3, chip=0.007, round=0.006, oil=0.22, soak=1.0)
     # ---- 左边一口：高，盖板横着铺，前后两条木档压着 ----
@@ -16,7 +16,7 @@ def make():
     lid = up - 0.026
     for z in (1, -1): F = planks(k, [c, (lid - 0.32) / 2, z * b], Y, Z * z, a, (lid + 0.32) / 2, 3, 0.024, uneven=0.35, **wood); L = F if z > 0 else L
     for x in (1, -1): planks(k, [c + x * (a - 0.004), (lid - 0.32) / 2, 0], Y, X * x, b - 0.025, (lid + 0.32) / 2, 3, 0.024, uneven=0.35, **wood)
-    top = planks(k, [c, up, 0], X, Y, b + 0.026, a + 0.020, 5, 0.026, uneven=0.3, jig=0.004, tone=1.06, ends=lambda i: (rot(0.03, 0.05, bev=0.006) if i == 1 else sawn(slu=rng.uniform(-0.05, 0.05), bev=0.004), sawn(slu=rng.uniform(-0.05, 0.05), bev=0.004)), **{**wood, 'crack': 1.8, 'relief': 0.0026})
+    top = planks(k, [c, up, 0], X, Y, b + 0.026, a + 0.020, 5, 0.026, uneven=0.3, jig=0.004, tone=1.06, ends=lambda i: (rot(0.03, 0.05, bev=0.006) if i == 1 else sawn(slu=rng.uniform(-0.05, 0.05), bev=0.004), sawn(slu=rng.uniform(-0.05, 0.05), bev=0.004)), **{**wood, 'crack': 1.5, 'relief': 0.0016})
     bar = [k.board([[c - a + 0.01, up + 0.011, z], [c, up + 0.012, z + rng.uniform(-0.004, 0.004)], [c + a - 0.015, up + 0.011, z]], Y, 0.032, 0.024, ends=(sawn(bev=0.006, slu=0.1), sawn(bev=0.006)), **{**wood, 'tone': 0.90}) for z in (0.27, -0.27)]
     k.board([[c - a + 0.02, up - 0.055, 0], [c + a - 0.02, up - 0.055, 0]], Y, b - 0.02, 0.030, dens=0.15, cols=0, crack=0)
     # ---- 右边一口：矮，盖子是两块顺长的板，错开了三四厘米 ----
@@ -25,11 +25,12 @@ def make():
     for z in (1, -1): F = planks(k, [c2, (l2 - 0.30) / 2, z * b2], Y, Z * z, a2, (l2 + 0.30) / 2, 2, 0.026, **{**wood, 'tone': 0.88}); R = F if z > 0 else R
     for x in (1, -1): planks(k, [c2 + x * (a2 - 0.004), (l2 - 0.30) / 2, 0], Y, X * x, b2 - 0.027, (l2 + 0.30) / 2, 2, 0.026, **{**wood, 'tone': 0.88})
     n0 = len(k.parts)
-    cap = planks(k, [0, 0, 0], -Z, Y, a2 + 0.022, b2 + 0.020, 2, 0.030, uneven=0.25, tone=1.14, **{**wood, 'crack': 1.7, 'relief': 0.0024, 'oil': 0.1})
+    cap = planks(k, [0, 0, 0], -Z, Y, a2 + 0.022, b2 + 0.020, 2, 0.030, uneven=0.25, tone=1.14, **{**wood, 'crack': 0.9, 'relief': 0.0012, 'oil': 0.1})
+    k.feat(cap[0], WORN, 0.40, 0, 1, 0.17, 0.09, 0.5); nick(k, cap[0], [0.10, 0, b2 + 0.02], 0.06, 0.010); nick(k, cap[0], [-0.30, 0, b2 + 0.02], 0.03, 0.007)
     k.pose(yaw=4.5, shift=(c2 + 0.028, up2, 0.012), parts=k.parts[n0:])
     k.board([[c2 - a2 + 0.02, up2 - 0.055, 0], [c2 + a2 - 0.02, up2 - 0.055, 0]], Y, b2 - 0.02, 0.030, dens=0.15, cols=0, crack=0)
     # 右边那口的铁锁片和一只皮提手（在右头）
-    k.iron([[c2 - 0.02, l2 - 0.062, b2 + 0.002], [c2 - 0.02, l2 + 0.004, b2 + 0.002]], Z, 0.030, 0.006, tol=0.002)
+    k.iron([[c2 - 0.02, l2 - 0.062, b2 + 0.002], [c2 - 0.02, l2 + 0.004, b2 + 0.002]], Z, 0.030, 0.006, tol=0.002, mat=2)
     eye(k, [c2 - 0.02, l2 - 0.030, b2 + 0.004], Z, X, half=0.0060, wide=0.013, high=0.018)
     x, y = c2 + a2 - 0.002, 0.060
     H = rounded([[x - 0.01, y, 0.105], [x + 0.018, y + 0.004, 0.100], [x + 0.056, y - 0.010, 0.050], [x + 0.062, y - 0.016, 0.0], [x + 0.054, y - 0.012, -0.050], [x + 0.018, y + 0.002, -0.100], [x - 0.01, y, -0.105]], 0.05, 0.012)

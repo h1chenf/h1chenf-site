@@ -8,7 +8,7 @@ A, B, UP, DOWN, R = 0.65, 0.50, 0.200, 0.45, 0.0155
 
 def make():
     k = Kit('zc_raft_rope', 62)
-    k.moss = 0.55; k.deep = -0.12; k.lift, k.airy = 1.8, 0.3
+    k.moss = 0.55; k.deep = -0.12; k.lift, k.airy = 2.7, 0.42
     rng = k.rng
     wood = dict(crack=1.4, chip=0.008, round=0.006, oil=0.20, soak=1.0)
     top = UP - 0.028
@@ -20,7 +20,7 @@ def make():
     k.board([[-A + 0.02, UP - 0.060, 0], [A - 0.02, UP - 0.060, 0]], Y, B - 0.02, 0.030, dens=0.15, cols=0, crack=0)      # 里头垫一层，缝里才不透光
     k.board([[-A + 0.02, -0.05, 0], [A - 0.02, -0.05, 0]], Y, B - 0.02, 0.030, dens=0.10, cols=0, crack=0)
     # 盖板：横着七块，宽窄不一，当中两块短一截，缺口里看得见黑的
-    lid = planks(k, [0, UP, 0], X, Y, B + 0.030, A + 0.015, 7, 0.028, uneven=0.35, jig=0.005, tone=1.08, ends=lambda i: (sawn(slu=rng.uniform(-0.05, 0.05), bev=0.004), rot(0.035, 0.05, bev=0.006) if i == 4 else sawn(slu=rng.uniform(-0.05, 0.05), bev=0.004)), **{**wood, 'crack': 1.8, 'relief': 0.0026, 'chip': 0.010})
+    lid = planks(k, [0, UP, 0], X, Y, B + 0.030, A + 0.015, 7, 0.028, uneven=0.35, jig=0.005, tone=1.08, ends=lambda i: (sawn(slu=rng.uniform(-0.05, 0.05), bev=0.004), rot(0.035, 0.05, bev=0.006) if i == 4 else sawn(slu=rng.uniform(-0.05, 0.05), bev=0.004)), **{**wood, 'crack': 1.5, 'relief': 0.0016, 'chip': 0.010})
     clt = [k.board([[x, UP + 0.012, -B + 0.02], [x + rng.uniform(-0.006, 0.006), UP + 0.013, B - 0.015]], Y, 0.036, 0.026, ends=(sawn(bev=0.006, slu=0.1), sawn(bev=0.006, slu=-0.08)), **{**wood, 'tone': 0.92}) for x in (-A + 0.085, A - 0.080)]
     for p in lid:
         for s in (0.030, p['L'] - 0.030):

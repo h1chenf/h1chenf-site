@@ -102,12 +102,14 @@ static Paint paint(const Part& P, const Mark& m, Ctx& c, v3 nn) {
 		t = mix(t, 0.24f * (1.0f + 0.3f * m.fibre), 0.85f * m.nail);              // 针脚是麻线，浅一点
 		t = mix(t, t * 0.5f, low); t = mix(t, 0.030f, 0.8f * c.slime);
 		float spot, run = rust_at(P, c, &spot); t = mix(t, 0.034f, std::fmax(run, spot) * 0.8f);
+		if (W.lift != 1.0f) t *= mix(0.3f + 0.7f * W.lift, 1.0f, step01(-0.15f, 0.25f, dot(c.n, V(0.45f, 0.55f, -0.70f))));
 		o.alb = V(1.12f, 1.0f, 0.84f) * t; o.rough = clampf(mix(0.60f + 0.10f * m.h, 0.84f, dry) + 0.15f * m.crack, 0.4f, 0.95f); o.damp = mix(0.35f, 0.95f, low); c.dark = mix(0.45f, 1.0f, c.ao) * (1.0f - 0.5f * m.crack);
 		return o;
 	}
 	if (P.kind == IRON) {
 		float t = 0.046f * (1.0f + 0.55f * m.h + 0.35f * m.fibre) * (1.0f + 0.7f * c.corner);
-		o.alb = V(1.45f, 0.95f, 0.62f) * t; o.rough = clampf(0.56f + 0.22f * m.h - 0.10f * c.corner, 0.35f, 0.85f); o.damp = 0.6f; c.dark = mix(0.5f, 1.0f, c.ao);
+		if (P.mat == 2) t *= 1.3f * mix(W.lift, 1.0f, step01(-0.15f, 0.25f, dot(c.n, V(0.45f, 0.55f, -0.70f)))) * (1.0f - 0.30f * c.corner);      // 家什上的铁：手常摸，亮一点；背着光的跟着木头一起提
+		o.alb = V(1.45f, 0.95f, 0.62f) * t; o.rough = clampf(0.56f + 0.22f * m.h - 0.10f * c.corner + (P.mat == 2 ? 0.16f + 0.08f * c.corner : 0.0f), 0.35f, 0.85f); o.damp = 0.6f; c.dark = mix(0.5f, 1.0f, c.ao);
 		return o;
 	}
 	bool stone = P.kind == ROCK;
@@ -299,7 +301,7 @@ static Paint mat_skin(const Part& P, Ctx& c, v3 q, v3 Ta, v3 Tl, v3* wn, float* 
 		return h;
 	};
 	const float e = 0.0009f;
-	float h = 0, t, rough, damp = 0.25f + 0.20f * ex; v3 hue = V(1.06f, 1.0f, 0.88f); v3 n = c.n;
+	float h = 0, t, rough, damp = 0.22f + 0.10f * ex; v3 hue = V(1.06f, 1.0f, 0.88f); v3 n = c.n;
 	if (rim) { t = 0.085f * (1.0f + 0.5f * gn(c.p * 260.0f, sd + 40)); rough = 0.95f; }
 	else {
 		h = H(q.x, q.y); const float ga = (H(q.x + e, q.y) - H(q.x - e, q.y)) / (2 * e), gl = (H(q.x, q.y + e) - H(q.x, q.y - e)) / (2 * e);
@@ -309,7 +311,8 @@ static Paint mat_skin(const Part& P, Ctx& c, v3 q, v3 Ta, v3 Tl, v3* wn, float* 
 		float raw = 0.235f * P.tone * (1.0f + 0.55f * each) * (1.0f + 0.22f * w.fibre) * (1.0f + 0.30f * big + 0.12f * mid) * mix(0.75f, 1.10f, ex) * mix(1.0f, 0.70f, step01(0.55f, 0.98f, up) * ex);
 		// 刷过的黑桐油：缝里、背阴的里子还在，朝天的、凸着的先掉
 		float keep = step01(-0.10f, 0.14f, 0.40f - 0.62f * ex * mix(0.6f, 1.0f, crown) + 1.15f * big + 0.45f * mid + 0.55f * each + (back ? 0.30f : 0.0f) + 0.30f * gap - 0.25f * step01(0.2f, 0.6f, w.fibre));
-		t = mix(raw, 0.052f * (1.0f + 0.35f * each + 0.18f * w.fibre + 0.2f * mid), 0.92f * keep); rough = mix(0.90f - 0.06f * w.fibre, 0.60f + 0.10f * mid, keep); hue = mix(hue, V(1.18f, 1.0f, 0.78f), keep);
+		t = mix(raw, 0.052f * (1.0f + 0.35f * each + 0.18f * w.fibre + 0.2f * mid), 0.92f * keep); rough = mix(0.92f - 0.05f * w.fibre, 0.78f + 0.08f * mid, keep);      // 再滑，斜着看过去就白得跟天一样亮了
+		 hue = mix(hue, V(1.18f, 1.0f, 0.78f), keep);
 		// 雨水顺着弯往下带的黑道子
 		float lane = gn(V(q.y * 26.0f, q.x * 1.1f, 0.5f), sd + 23) + 0.6f * gn(V(q.y * 70.0f, q.x * 2.2f, 0.5f), sd + 24); t *= 1.0f - 0.52f * step01(0.06f, 0.50f, lane + 0.3f * big) * step01(0.99f, 0.72f, std::fabs(up));
 		t *= (1.0f - 0.46f * gap) * (w.miss ? 0.62f : 1.0f); t *= mix(1.0f, 0.46f + 0.18f * w.fibre, rot * 0.85f); rough = mix(rough, 0.95f, 0.7f * rot);
