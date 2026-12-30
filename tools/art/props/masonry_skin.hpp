@@ -77,9 +77,10 @@ static const float FILM = FILMY, PITS = PITTED, LOW = MOSS_UP;
 #define OWN_SKIN
 #include "limestone.hpp"
 
-// 0 石头，1 石头缝里的泥，2 脚下的土
+// 0 石头，1 石头缝里的泥，2 脚下的土，3 木头
 static inline int stuff(v3 p, const touch& t) {
 	float s = soil(p), k = t.i >= 0 ? t.d : 9.0f;
+	if (woodwork(p) < std::fmin(k, std::fmin(t.mud, s)) + 0.002f) return 3;
 	if (k < std::fmin(t.mud, s) + 0.003f) return 0;
 	return t.mud < s ? 1 : 2;
 }
@@ -108,6 +109,9 @@ static float skin(v3 p) {
 	if (d > 0.04f || d < -0.04f) return d;
 	const touch t = on(p);
 	int k = stuff(p, t);
+#ifdef WOODY
+	if (k == 3) return wood_skin(p, d);
+#endif
 	if (k) return d + grit(p, k == 2 ? 1.0f : 0.5f);
 	float r = rock_skin(p), w, cut = step01(0.006f, 0.020f, t.cut), h = chisel(STONES[t.i], t.q, &w);
 	return r + 0.0019f * h * w * cut * (1.0f - 0.8f * step01(0.4f, 0.9f, crown(p)));
@@ -116,6 +120,9 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 	const touch t = on(p);
 	int k = stuff(p, t);
 	Paint c;
+#ifdef WOODY
+	if (k == 3) return wood_paint(p, n, flow, cave, edge);
+#endif
 	if (k == 0) {
 		const ash& s = STONES[t.i];
 		c = rock_paint(p, n, flow, ao, cave, edge);

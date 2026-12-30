@@ -1,0 +1,60 @@
+// 碎石堆：左边那道乱石墙横着断了，看得见墙里头：左排还站着，右排整片朝右倒下来，淌成一摊；大块滚得最远，半腰斜戳着一块盖顶的长石板。
+// 左头高、齐着断，往右越来越低、越来越散，一眼看得出是从左边倒过来的。
+#include "core.hpp"
+static const box BOX = {{-1.62f, -0.14f, -1.25f}, {2.24f, 1.46f, 1.25f}};
+#ifndef CELL
+#define CELL 0.0055f
+#endif
+#include "erode.hpp"
+#include "rubble.hpp"
+
+static const float WX = -0.92f, H = 0.43f;                                                            // 断墙站在哪儿（墙顺着前后走）、半截厚
+static float topline(float u) { return 1.10f - 0.50f * std::fmax(u + 0.10f, 0.0f) - 0.35f * std::fmax(-0.55f - u, 0.0f) + 0.07f * gn(V(u * 2.3f, 0.3f, 0.2f), 11); }      // u 是墙自己的长：往镜头这头矮下来
+static void lay() {
+	// 先照平常砌：墙顺着 x 走，朝 z 正的那排是右排；砌完整个转过来
+	auto keep = [](float u, float y, float h) { return y + 0.2f * h < 1.85f && u > -1.05f && u < 0.66f; };
+	auto front = [&](float, float y) { return H - 0.06f * y; };
+	auto back = [&](float, float y) { return -H + 0.06f * y; };
+	std::vector<cellstone> F = dry(-1.05f, 0.66f, 0.0f, 1.85f, keep, front, 1.0f, 0.190f, 3307), B = dry(-1.05f, 0.66f, 0.0f, 1.85f, keep, back, -1.0f, 0.205f, 3412);
+	hearting(-0.9f, 0.5f, 0.30f, 1.5f, 0, 0.16f, 60, 3700, 0.085f);
+	shove(0, V(0, 0, 0), -90.0f, 0, 0, V(WX, 0, 0));                                                     // 右排朝右
+	for (ash& s : STONES) {
+		if (s.at.y < -0.05f) continue;
+		const float u = -s.at.z, x = s.at.x - WX, up = topline(u);
+		const bool stand = x < -0.05f ? s.at.y < up : s.at.y < 0.56f * up - 0.30f * std::fmax(u + 0.3f, 0.0f);      // 左排站到一人腰高，右排只剩底下两三块
+		if (stand && s.at.y < up - 0.16f) continue;
+		freed(s);
+		if (!stand) s.kick = V((0.15f + 0.62f * s.at.y) * (0.7f + 0.6f * rnd1(s.seed, 51)), 0.0f, 0.35f * (rnd1(s.seed, 52) - 0.45f));
+	}
+	// 盖顶的长石板：斜着扎在当中，底下垫着一块；最大的一块滚到最外头，半埋着
+	flag(V(0.27f, 0.42f, 0.16f), 0.54f, 0.35f, 0.105f, 3805, -34.0f, 20.0f, 28.0f);
+	crag(V(0.34f, 0.12f, -0.02f), V(0.30f, 0.20f, 0.28f), {{V(0.2f, 1, 0.1f), 0.17f}, {V(-0.1f, -1, 0), 0.16f}, {V(1, 0.2f, 0.2f), 0.27f}, {V(-1, 0.1f, 0.3f), 0.28f}, {V(0, 0.1f, 1), 0.24f}, {V(0.1f, 0, -1), 0.24f}}, 3801, 24.0f);
+	crag(V(1.50f, 0.15f, 0.12f), V(0.36f, 0.27f, 0.29f), {{V(0.30f, 0.94f, 0.1f), 0.23f}, {V(-0.55f, 0.80f, 0.1f), 0.27f}, {V(-0.1f, -1, 0), 0.24f}, {V(1, 0.15f, 0.2f), 0.33f}, {V(-1, 0.1f, 0.3f), 0.32f}, {V(0.1f, 0.1f, 1), 0.27f}, {V(0.1f, 0, -1), 0.27f}}, 3802, -24.0f, 4.0f, -11.0f);
+	freed(flag(V(-0.20f, 1.50f, -0.42f), 0.36f, 0.27f, 0.085f, 3806, -25.0f, 6.0f, -28.0f)).kick = V(0.5f, 0, -0.1f);
+	for (int i = 0; i < 34; i++) {
+		float r = 0.040f + 0.060f * sqr(rnd1(i, 71));
+		falling(V(-0.30f + 1.7f * rnd1(i, 72), 1.90f + 0.09f * i, -0.70f + 1.40f * rnd1(i, 73)), V(r * 1.35f, r * 0.85f, r), 3900 + i, 360 * rnd1(i, 74), 60 * rnd1(i, 75), 0);
+	}
+	guard(V(WX - 0.12f, -0.2f, -0.62f), V(WX + 0.10f, 0.66f, 0.70f));
+	guard(V(-0.72f, -0.46f, -0.66f), V(0.60f, 0.12f, 0.66f), -15.0f);                                     // 底下的土坡
+#ifndef UNSETTLED
+	#include "settled/ruin_heap.inc"
+#endif
+}
+static float soil(v3 p) {
+	if (p.y > 1.0f) return 9.0f;
+	static const float M[][5] = {
+		{-0.95f, 0.02f, 0.60f, 1.00f, 0.130f}, {-0.40f, 0.02f, 0.70f, 0.84f, 0.330f}, { 0.30f, 0.06f, 0.80f, 0.78f, 0.160f}, { 1.10f, 0.04f, 0.80f, 0.72f, 0.050f},
+	};
+	float d = mound(p, M), x = p.x - WX;
+	if (std::fabs(x) < 0.6f) {                                                                         // 断墙里头的土芯
+		float w = 0.030f * gn(p * 3.7f, 66) + 0.012f * gn(p * 11.0f, 67), up = topline(-p.z) - 0.24f - 0.9f * std::fmax(p.z - 0.55f, 0.0f) * 2.0f - 1.6f * std::fmax(-0.95f - p.z, 0.0f);
+		d = smin(d, smax((std::fabs(x) - 0.215f + 0.07f * p.y + w) * 0.95f, (p.y - up + 1.5f * std::fmax(x + 0.06f, 0.0f) + 2.0f * w) * 0.60f, 0.05f), 0.08f);
+	}
+	return d;
+}
+// ==== 往下只管细处和颜色，改了不用重新淋雨 ====
+static const crack CRACK[] = {{norm(V(0.80f, 0.58f, 0.10f)), 0.62f, 0.040f, 0.9f, 241}};
+static const seam SEAM[] = {{0.05f, 0.014f, 0.015f, 271}, {0.55f, 0.011f, 0.012f, 277}};
+static const inkline INK[] = {{0, 0, 0, 0, 0, 0}};
+#include "masonry_skin.hpp"

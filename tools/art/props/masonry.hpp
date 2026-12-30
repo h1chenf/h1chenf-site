@@ -8,7 +8,6 @@
 // 最后包 masonry_skin.hpp（细处和颜色）。
 #pragma once
 #include "core.hpp"
-#include <array>
 
 // 每一层的顶有多高。底下几层又厚又大，越往上越薄越碎
 static const float LV[] = {-0.50f, 0.05f, 0.60f, 1.08f, 1.48f, 1.82f, 2.11f, 2.36f, 2.59f, 2.80f, 3.00f, 3.19f, 3.38f, 3.56f, 3.74f, 3.92f, 4.10f, 4.28f, 4.46f, 4.64f};
@@ -17,7 +16,7 @@ static const float WALL = 0.36f;                      // 墙厚的一半
 enum { PX = 1, NX = 2, PY = 4, NY = 8, PZ = 16, NZ = 32 };      // 哪几面是露在外头的（泥缩进去），别的面跟邻居挨着（泥填出来）
 struct snapped { v3 n; float d, sg; };                // 断掉的一刀：朝哪边、离正中多远；sg = 断口的起伏朝哪边（两半对得上）
 struct ash {
-	int kind = 0;                                     // 0 方的，1 圆鼓（轴是自己的上下），2 拱石（自己的上头朝外，两侧朝着拱心收），3 乱石，4 填在当中的一团泥
+	int kind = 0;                                     // 0 方的，1 圆鼓（轴是自己的上下），2 拱石（自己的上头朝外，两侧朝着拱心收），3 乱石，4 填在当中的一团泥，5 只在滚石头的时候挡一挡、不画出来的
 	v3 at{}, r{};                                     // 正中；半宽、半高、半厚。圆鼓：底半径、半高、顶半径
 	v3 ax{1, 0, 0}, ay{0, 1, 0}, az{0, 0, 1};         // 自己的右、上、前
 	float arc = 0, R = 0;                             // 拱石：占多少弧度的一半，正中离拱心多远
@@ -30,11 +29,14 @@ struct ash {
 	float rough = 1.0f;                               // 断口多糙
 	float tone = 1.0f, old = 1.0f;                    // 深浅；断了多久（1 = 断口也长黑了）
 	float hole = 0;                                   // 圆鼓端面正中的方眼（对榫用的），半宽
+	float bore = 0;                                   // 圆鼓当中通的，内圈半径（井圈、碾盘的轴眼）
+	bool either = false;                              // 两刀之间的那一牙没了，剩大半圈（平时是两刀夹着的那一牙留下）
 	int loose = 0, hull = -1;                         // 掉下来的第几块：落在哪儿由 tumble.py 真的让它滚一遍算出来；乱石的那圈面在 HULLS 里第几个
+	v3 kick{};                                        // 掉的时候先往哪边倒（米每秒）
 	float reach = 0;
 };
 static std::vector<ash> STONES;
-static std::vector<std::array<plane, 11>> HULLS;
+static std::vector<std::vector<plane>> HULLS;
 
 static inline void aim(ash& s, float yaw, float pitch, float roll) {            // 左右转、前后倒、左右歪（度），和 into() 一个转法
 	const float k = 0.01745329f; yaw *= k; pitch *= k; roll *= k;
@@ -58,9 +60,10 @@ static ash& put(v3 at, v3 r, int seed, float yaw = 0, float pitch = 0, float rol
 static ash& lump(v3 at, v3 r, int seed, float yaw = 0, float pitch = 0, float roll = 0) {
 	ash& s = put(at, r, seed, yaw, pitch, roll);
 	s.kind = 3; s.show = 63; s.mud = 0.026f; s.face = s.flake = 0;
-	std::array<plane, 11> h;
-	for (int i = 0; i < 11; i++) {
-		float y = 1.0f - 2.0f * (i + 0.5f) / 11, a = i * 2.39996f + 6.28f * rnd1(seed, 931), l = std::sqrt(1 - y * y);
+	const int N = 12;
+	std::vector<plane> h(N);
+	for (int i = 0; i < N; i++) {
+		float y = 1.0f - 2.0f * (i + 0.5f) / N, a = i * 2.39996f + 6.28f * rnd1(seed, 931), l = std::sqrt(1 - y * y);
 		v3 n = norm(V(l * std::cos(a), y, l * std::sin(a)) + V(rnd1(i, seed + 1) - 0.5f, rnd1(i, seed + 2) - 0.5f, rnd1(i, seed + 3) - 0.5f) * 0.75f);
 		h[i] = {n, len(V(n.x * r.x, n.y * r.y, n.z * r.z)) * (0.70f + 0.30f * rnd1(i, seed + 4))};
 	}
@@ -70,6 +73,7 @@ static ash& lump(v3 at, v3 r, int seed, float yaw = 0, float pitch = 0, float ro
 static void fillmud(v3 lo, v3 hi, int seed) {            // 当中填的泥和碎渣：里头是实的，不留空洞
 	ash& s = put((lo + hi) * 0.5f, (hi - lo) * 0.5f, seed); s.kind = 4;
 }
+static void guard(v3 lo, v3 hi, float roll = 0) { ash& s = put((lo + hi) * 0.5f, (hi - lo) * 0.5f, 1, 0, 0, roll); s.kind = 5; }
 static void snap(ash& s, v3 n, float d, float sg = 1.0f) { if (s.cuts < 3) s.cut[s.cuts++] = {norm(n), d, sg}; }      // 断一刀：朝 n 那头、离正中 d 米以外的没了
 
 // 整个挪一挪：这几块绕着 pivot 转（度），再平移
@@ -169,7 +173,13 @@ struct touch { int i = -1; float d = 9, mud = 9, cut = 9; v3 q{}; };          //
 static inline v3 tint(const ash& s, v3 q) { return q + V((s.seed % 97) * 0.37f, (s.seed % 53) * 0.61f, (s.seed % 31) * 0.83f); }
 static inline float broke(v3 u, float k) { return k * (0.050f * facets(u, 0.27f, 511) + 0.020f * facets(u, 0.105f, 512)) + 0.011f * chips(u, 0.060f, 513); }
 
+// 这一件自己的磨痕（绳子勒的、碾砣碾的）：写之前 #define MARKS，自己给 marks()
+static float marks(const ash& s, v3 q, v3 u, float d);
+#ifndef MARKS
+static float marks(const ash&, v3, v3, float d) { return d; }
+#endif
 static float stone_d(const ash& s, v3 p, touch* t) {
+	if (s.kind == 5) return 9.0f;
 	v3 e = p - s.at;
 	float far = len(e) - s.reach;
 	if (far > 0.15f) return far;
@@ -182,9 +192,9 @@ static float stone_d(const ash& s, v3 p, touch* t) {
 		if (t) { t->mud = m; t->q = q; }
 		return 9.0f;
 	}
-	if (s.kind == 1) { a = std::sqrt(q.x * q.x + q.z * q.z) - mix(s.r.x, s.r.z, sat(q.y / (2 * s.r.y) + 0.5f)); b = std::fabs(q.y) - s.r.y; c = -9.0f; }
+	if (s.kind == 1) { float k = std::sqrt(q.x * q.x + q.z * q.z); a = k - mix(s.r.x, s.r.z, sat(q.y / (2 * s.r.y) + 0.5f)); if (s.bore > 0) a = std::fmax(a, s.bore - k); b = std::fabs(q.y) - s.r.y; c = -9.0f; }
 	else if (s.kind == 2) { a = (std::fabs(q.x) - (q.y + s.R) * std::tan(s.arc)) * std::cos(s.arc) + 0.0035f; b = std::fabs(q.y) - s.r.y; c = std::fabs(q.z) - s.r.z; }
-	else if (s.kind == 3) { a = -9.0f; for (const plane& h : HULLS[s.hull]) a = smax(a, dot(h.n, q) - h.d, 0.010f); b = c = -9.0f; }
+	else if (s.kind == 3) { a = -9.0f; const float k = clampf(s.wear, 0.006f, 0.030f); for (const plane& h : HULLS[s.hull]) a = smax(a, dot(h.n, q) - h.d, k); b = c = -9.0f; }
 	else {
 		a = std::fmax(q.x - s.r.x - s.kr * q.y, -q.x - s.r.x + s.kl * q.y);
 		b = std::fmax(q.y - s.r.y - s.kt * q.x, -q.y - s.r.y); c = std::fabs(q.z) - s.r.z;
@@ -219,16 +229,22 @@ static float stone_d(const ash& s, v3 p, touch* t) {
 		float ed = (a + b) * R2 + w;
 		if (c > -8.0f) { ed = std::fmax(ed, std::fmax((b + c) * R2 + w, (a + c) * R2 + w)); ed = std::fmax(ed, (a + b + c) * R3 + corner); }
 		d = smax(d, ed, 0.006f);
-	} else d += 0.010f * chips(u, 0.055f, 504);
+	} else {                                                                      // 乱石：大处是一格一格的断面，边上崩口，当中安静
+		const float w = step01(-0.15f, 0.30f, gn(u * 3.1f, 503));
+		d += (0.0035f + 0.0075f * w) * chips(u, 0.095f, 504) + 0.012f * w * facets(u, 0.17f, 505);
+	}
+	d = marks(s, q, u, d);
 	if (s.hole > 0) d = std::fmax(d, -std::fmax(std::fmax(std::fabs(q.x) - s.hole, std::fabs(q.z) - s.hole), s.r.y - 0.11f - std::fabs(q.y)));
 	float k = 9.0f;
 	if (s.cuts) {
 		float f = broke(u, s.rough);
+		float all = s.either ? 9.0f : -9.0f;
 		for (int i = 0; i < s.cuts; i++) {
 			float x = dot(s.cut[i].n, q) - s.cut[i].d + f * s.cut[i].sg;
-			d = smax(d, x, 0.004f); k = std::fmin(k, std::fabs(x));
-			if (s.mud > 0) m = std::fmax(m, x + 0.012f);
+			all = s.either ? std::fmin(all, x) : std::fmax(all, x); k = std::fmin(k, std::fabs(x));
 		}
+		d = smax(d, all, 0.004f);
+		if (s.mud > 0) m = std::fmax(m, all + 0.012f);
 	}
 	if (t) { t->q = q; t->mud = m; t->cut = k; }
 	return d;
@@ -305,9 +321,15 @@ static float soil_near(v3 p, float d) {                       // 石头压着的
 	if (s < 0.16f && d < 0.13f) s -= 0.034f * std::exp(-sqr(std::fmax(d, 0.0f) / 0.050f)) * sat(0.75f + 0.9f * gn(p * V(5.0f, 0.5f, 5.0f), 65));
 	return s;
 }
+// 这一件里还有木头的话（碾子的轴、断木架）：写之前 #define WOODY，自己给 woodwork(p)，细处和颜色用 timber.hpp
+#ifdef WOODY
+static float woodwork(v3 p);
+#else
+static inline float woodwork(v3) { return 9.0f; }
+#endif
 static float base(v3 p) {
-	float d = pile_d(p), s = soil_near(p, d);
-	return s > 0.10f + d ? d : smin(d, s, 0.018f);
+	float d = pile_d(p), s = soil_near(p, d), w = woodwork(p);
+	return std::fmin(s > 0.10f + d ? d : smin(d, s, 0.018f), w);
 }
 static const bool LAID = []() { lay(); index_stones(); return true; }();
 
@@ -335,7 +357,7 @@ static void keep_parts(field& f, float least) {
 extern "C" void prepare() {
 	auto any = [](v3 p, v3 n) {                                  // 土不磨；新断的少磨；朝天的平面少磨；脚下不磨
 		touch t; float d = pile_d(p, &t);
-		if (soil(p) < d + 0.004f) return 0.0f;
+		if (std::fmin(soil(p), woodwork(p)) < d + 0.004f) return 0.0f;
 		float f = t.i >= 0 ? step01(0.03f, 0.01f, t.cut) * (1.0f - 0.6f * STONES[t.i].old) : 0.0f;
 		return (n.y > -0.3f ? 1.0f : 0.0f) * (1.0f - 0.8f * f) * step01(0.02f, 0.20f, p.y + 0.05f) * mix(1.0f, 0.35f, step01(0.80f, 0.97f, n.y));
 	};
@@ -350,14 +372,15 @@ extern "C" void prepare() {
 	keep_parts(G, 0.00025f);
 	redistance(G, 5);
 }
-// 给 tumble.py：每块石头在哪、怎么转着、会不会滚（14 个数），再从正中往四面八方量出外皮上的点（滚的时候拿来当外形）
+// 给 tumble.py：每块石头在哪、怎么转着、会不会滚、往哪边倒（17 个数），再从正中往四面八方量出外皮上的点（滚的时候拿来当外形）
 extern "C" int stones_out(float* pose, float* skin_pts, int dirs, int most) {
 	int n = (int)STONES.size();
 	#pragma omp parallel for schedule(dynamic, 4)
 	for (int i = 0; i < std::min(n, most); i++) {
-		const ash& s = STONES[i]; float* o = pose + i * 14;
-		const float v[14] = {s.at.x, s.at.y, s.at.z, s.ax.x, s.ax.y, s.ax.z, s.ay.x, s.ay.y, s.ay.z, s.az.x, s.az.y, s.az.z, (float)s.loose, (float)s.kind};
+		const ash& s = STONES[i]; float* o = pose + i * 17;
+		const float v[17] = {s.at.x, s.at.y, s.at.z, s.ax.x, s.ax.y, s.ax.z, s.ay.x, s.ay.y, s.ay.z, s.az.x, s.az.y, s.az.z, (float)s.loose, (float)s.kind, s.kick.x, s.kick.y, s.kick.z};
 		std::memcpy(o, v, sizeof v);
+		if (s.kind == 5) { for (int k = 0; k < dirs; k++) { float* w = skin_pts + ((size_t)i * dirs + k) * 3; w[0] = k & 1 ? s.r.x : -s.r.x; w[1] = k & 2 ? s.r.y : -s.r.y; w[2] = k & 4 ? s.r.z : -s.r.z; } continue; }
 		v3 mid = V(0, 0, 0);                                                        // 断过的：正中往里挪，挪到还在石头里
 		for (int k = 0; k < s.cuts; k++) mid = mid - s.cut[k].n * std::fmax(0.0f, 0.5f * (std::fmax(s.r.x, std::fmax(s.r.y, s.r.z)) - s.cut[k].d));
 		for (int k = 0; k < dirs; k++) {
