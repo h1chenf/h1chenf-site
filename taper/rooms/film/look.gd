@@ -220,7 +220,7 @@ func _process(delta: float) -> void:
 	var far_: float = cam.position.z            # 镜头离打斗的面多远
 	_attr.dof_blur_far_distance = far_ + 5.5
 	_attr.dof_blur_far_transition = 26.0
-	_attr.dof_blur_amount = 0.075
+	_attr.dof_blur_amount = 0.03
 	for i: int in stage.lamps.size():
 		var k: float = 1.0 + 0.10 * _noise.get_noise_1d(_t * 5.3 + i * 40.0) + 0.05 * _noise.get_noise_1d(_t * 17.0 + i * 9.0)
 		stage.lamps[i].light_energy = _lamp_energy[i] * k

@@ -22,11 +22,11 @@ void vertex() {
 	float pixel = 2.0 * -(VIEW_MATRIX * vec4(origin, 1.0)).z / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
 	float want = abs(VERTEX.x) * 2.0 * wid * soft;
 	float back = smoothstep(2.0, 9.0, -origin.z);         // 亭子后头、天上那些：主美要细三成、淡四成，不然右上角一片白道子
-	float real = max(want * mix(1.0, 0.7, back), pixel * fine * mix(2.0, 1.4, back));
+	float real = max(want * mix(1.0, 0.7, back), pixel * fine * mix(2.0, 2.8, back));
 	vec3 wp = origin + side * sign(VERTEX.x) * real * 0.5 + along * VERTEX.y * len;
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(wp, 1.0);
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(eye - origin), 0.0)).xyz);
-	fade = COLOR.a * want / max(want, pixel * fine * 2.0) * mix(1.0, 0.6, back);
+	fade = COLOR.a * want / max(want, pixel * fine * mix(2.0, 2.8, back)) * mix(1.0, 0.55, back);
 }
 
 void fragment() {
