@@ -69,6 +69,7 @@ func _coat(own: BaseMaterial3D, real: String) -> ShaderMaterial:
 	m.set_shader_parameter("ink", own.albedo_color.srgb_to_linear().get_luminance() * (1.0 if real != "" else DEEP))
 	if real != "":
 		m.set_shader_parameter("gloss", REAL[real])
+	m.set_shader_parameter("thin", float(real == "sword"))
 	m.set_shader_parameter("rough", own.roughness)
 	m.set_shader_parameter("iron", own.metallic)
 	m.set_shader_parameter("sheen", sheen)
