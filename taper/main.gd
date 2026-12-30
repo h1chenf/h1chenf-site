@@ -32,7 +32,7 @@ const Lab: GDScript = preload("res://lab/lab.gd")
 const ROOMS: PackedStringArray = ["crane", "tailor", "grey"]           ## Esc 那一页上能直接去的，单独试打的房间。第一章从 carry_on() 进
 
 const GRAZED: Array = [0.3, 21]      ## 慢镜：擦着刀躲开，放到几成快、慢几个物理帧
-## 倒下以后：碎开给人看、暗下去、黑着（这时候重新摆好）、亮起来，各几格
+## 倒下以后：碎开给人看、暗下去、黑着（这时候重新摆好）、亮起来，各几格。换一段壳的那几回，摆好以前多黑一会儿，看血条缝长（ui/blood.gd）
 const DIE: PackedInt32Array = [19, 11, 4, 22]
 ## 走到头换一间：暗下去、黑着、亮起来，各几格。快慢照旧试玩版，用户认过的
 const DOOR: PackedInt32Array = [15, 3, 18]
@@ -69,6 +69,7 @@ var deaths: int = 0                  ## 这回打开以后倒下过几次，血�
 var _black: ColorRect
 var _shut: bool = false              # 上一格菜单还开着：关菜单的那一下不算在他头上
 var _fall: int = -1                  # 倒下以后走到第几格，-1 = 没倒
+var _sew: int = 0                    # 这一回多黑几格，0 = 壳没换，不等
 var _door: int = -1                  # 换房间走到第几格，-1 = 没在换
 var _way: Dictionary = {}            # 正要走的那个口子
 var _dropping: bool = false          # 刚翻出窗，脚还没沾地：雨先闷着
@@ -651,6 +652,7 @@ func _on_died() -> void:
 	_door = -1
 	hero.pad.give_back()
 	deaths += 1
+	_sew = hud.blood.takes(_next_full())
 	if room.kept:
 		save.die()
 	picks.add("倒下")
@@ -658,19 +660,32 @@ func _on_died() -> void:
 	ink.shatter(hero.position, hero.facing)
 
 
+## 醒来以后血一共几格。
+func _next_full() -> int:
+	return hero.Nums.shell(deaths)["hp"]
+
+
+## 倒下到又看得见东西，一共几格。
+func falls() -> int:
+	return DIE[0] + DIE[1] + _sew + DIE[2] + DIE[3]
+
+
 func _fade() -> void:
 	_fall += 1
 	var dark: int = DIE[0] + DIE[1]
-	var lit: int = dark + DIE[2]
+	var up: int = dark + _sew
+	var lit: int = up + DIE[2]
 	var end: int = lit + DIE[3]
 	var cut: String = "first" if room.kept and save.home else "wake"
 	if _fall == DIE[0]:
 		sound.veil(true, DIE[1])
-	if _fall == dark + DIE[2] / 2 - sound.lead(cut):         # 剪断的那一下落在全黑正中
+	if _fall == dark and _sew > 0:
+		hud.sew(_next_full())
+	if _fall == (dark if cut == "first" else up) + DIE[2] / 2 - sound.lead(cut):      # 剪断的那一下落在全黑里。头一次是把他拽回来的那根线，断了才缝；往后是缝完了剪线
 		sound.snip(cut)
 	if _fall == lit:
 		sound.veil(false, BACK)
-	if _fall == dark:
+	if _fall == up:
 		if room.kept:
 			wake()
 		else:

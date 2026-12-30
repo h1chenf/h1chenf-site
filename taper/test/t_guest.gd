@@ -194,7 +194,7 @@ func _play() -> void:
 		h._take_hit(foe.position.x, 3, true, foe)
 		await t.ticks(1)
 	t.ok(_said("碎了，第 1 回，在崖脚，跟落壁影打了") and g._died == {"崖脚，落壁影": 1}, "碎在哪、跟谁、打了多久", [g._died, g.told])
-	await t.ticks(m.DIE[0] + m.DIE[1] + m.DIE[2] + m.DIE[3] + 10)
+	await t.ticks(m.falls() + 10)
 
 
 ## 打赢了走到落石跟前，算到头；关掉的时候写最后一笔，文件是给人看的。

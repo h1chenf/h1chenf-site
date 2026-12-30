@@ -88,7 +88,7 @@ func _slots() -> void:
 	m.to_title()
 	m.take_slot(1)
 	m.title.close()
-	await t.ticks(m.DIE[0] + m.DIE[1] + m.DIE[2] + m.DIE[3] + 10)
+	await t.ticks(m.falls() + 10)
 	t.ok(m.save.deaths == 2 and m.room_id == "cliff" and not m.hero.dead and m._black.color.a == 0.0 and not m.hero.pad.deaf and _disk(2).deaths == 1, "正碎着就回标题换档：不串档，也不会醒了又黑一回，碎的那次还在", [m.save.deaths, m._black.color.a, _disk(2).deaths])
 	m.to_title()
 	_button(m.title, "换一个档").pressed.emit()
