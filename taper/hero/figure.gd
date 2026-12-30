@@ -9,6 +9,7 @@ const PER_BONE: int = 7              ## 位置 xyz、朝向 xyzw
 const FEET: PackedStringArray = ["shin_R", "foot_R", "shin_L", "foot_L", "chest", "head", "hand_R", "farm_L"]
 
 var ink: ShaderMaterial
+var up: float = 0.0                  ## 画的时候整个人抬高多少。半空里的招，动作自己带着高度，要减掉
 
 var _sk: Skeleton3D
 var _body: MeshInstance3D
@@ -19,9 +20,13 @@ var _step: int = 0                   # 一格几个数
 var _face: int = 1
 var _pos: Array[Vector3] = []
 var _rot: Array[Quaternion] = []
+var _last_pos: Array[Vector3] = []   # 上一格的样子，慢镜里要两格之间的
+var _last_rot: Array[Quaternion] = []
+var _last_face: int = 1
 var _was_pos: Array[Vector3] = []    # 接招时从哪个姿势揉过来
 var _was_rot: Array[Quaternion] = []
 var _was_face: int = 1
+var _was_up: float = 0.0
 var _mix: int = 0                    # 揉了几格、一共几格
 var _mix_n: int = 0
 var _marks: Dictionary[int, PackedVector3Array] = {}
@@ -48,6 +53,8 @@ func _init() -> void:
 	_pos.resize(_n)
 	_rot.resize(_n)
 	read(0, _pos, _rot)
+	_last_pos = _pos.duplicate()
+	_last_rot = _rot.duplicate()
 	_apply(_pos, _rot, 0)
 
 
@@ -68,22 +75,42 @@ func blend(n: int) -> void:
 	_was_pos = _pos.duplicate()
 	_was_rot = _rot.duplicate()
 	_was_face = _face
+	_was_up = up
 	_mix = 0
 	_mix_n = n
 
 
 ## 走一格，每一格都换（用户定的，不隔格）。
-func show_frame(f: int, face: int) -> void:
+## to_up = 这一格要抬高多少。和姿势一起揉：旧姿势里还带着旧的高度，一个马上换、一个慢慢换，人就会蹿一截。
+func show_frame(f: int, face: int, to_up: float = 0.0) -> void:
 	_mix += 1
+	_last_face = _face
 	_face = face
+	var p: Array[Vector3] = _last_pos
+	var r: Array[Quaternion] = _last_rot
+	_last_pos = _pos
+	_last_rot = _rot
+	_pos = p
+	_rot = r
 	scale.x = float(face)
+	up = to_up
 	read(f, _pos, _rot)
 	if _mix < _mix_n and _was_face == face:
 		var k: float = smoothstep(0.0, 1.0, float(_mix) / float(_mix_n))
+		up = lerpf(_was_up, to_up, k)
 		for b: int in _n:
 			_pos[b] = _was_pos[b].lerp(_pos[b], k)
 			_rot[b] = _was_rot[b].slerp(_rot[b], k)
 	_apply(_pos, _rot, f)
+
+
+## 慢镜：上一格到这一格之间，走了几成。
+func between(k: float) -> void:
+	if _last_face != _face:
+		return
+	for b: int in _n:
+		_sk.set_bone_pose_position(b, _last_pos[b].lerp(_pos[b], k))
+		_sk.set_bone_pose_rotation(b, _last_rot[b].slerp(_rot[b], k))
 
 
 func _apply(pos: Array[Vector3], rot: Array[Quaternion], f: int) -> void:

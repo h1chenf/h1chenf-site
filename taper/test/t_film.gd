@@ -1,0 +1,182 @@
+extends RefCounted
+## 残石古亭试验房：没有素材也搭得起来；只有他一个人，没有怪；人、敌人、墨点换成照得到光的材质，出了房间全换回去；每样效果都能单独开关；
+## 架住的火星亮一下就灭；两头有墙；不往打鹤那间的记录里写东西。画面对不对这里看不了（无头不画），要另外真渲染一遍。
+
+const FLAT: Shader = preload("res://look/silhouette.gdshader")
+const MELT: Shader = preload("res://look/melting.gdshader")
+
+
+## 替飞宇那份记录挨着的：只数写了几次，不真写。那份存在 user:// 里，几份工程共用，自检碰了就把他的次数清空了。
+class NoWrite extends "res://core/picks.gd":
+	var wrote: int = 0
+	func save() -> void:
+		wrote += int(keep)
+
+
+func run(t: Node) -> void:
+	var m: Node3D = t.main
+	var vp: Viewport = m.get_viewport()
+	var before: Array = [vp.scaling_3d_scale, vp.msaa_3d, vp.screen_space_aa, vp.use_taa, vp.positional_shadow_atlas_size, m.cam.attributes, m.ink._gold.albedo_color, Engine.max_fps]
+	var helped: bool = m.hud.help
+	var real: RefCounted = m.picks
+	var spy: NoWrite = NoWrite.new()
+	spy.main = m
+	m.picks = spy
+	m.enter_room("film")
+	var room: Node3D = m.room
+	var door: int = spy.wrote                # 进门以前存的是上一间的，不算
+	m.picks.add("出招试一下")
+	m.picks.save()
+	t.ok(not spy.keep and spy.wrote == door, "进了试验房，出的招不往记录里写")
+	t.ok(not m.hud.help and not room.look.table, "进门先看画面：按键说明和开关表都收着")
+	t.ok(room.stage != null and room.stage.env != null and room.stage.sun != null and not room.stage.lamps.is_empty(), "布景搭起来了：有天、有逆光、有灯")
+	t.ok(room.stage.kit.missing.size() >= 0 and not room.stage.kit.surfaces.is_empty(), "素材在不在都有材质可用", room.stage.kit.missing)
+	await t.put(-7.9)
+	t.near(m.hero.position.y, 0.0, 0.02, "人站在地上")
+	t.ok(m.hero.figure.ink.shader != FLAT, "主角换成了照得到光的材质")
+	t.ok(absf(m.ink._gold.albedo_color.h - room.stage.lamps[0].light_color.h) < 0.02, "架住那颗火星和檐下的灯是一种颜色的火", [m.ink._gold.albedo_color.h, room.stage.lamps[0].light_color.h])
+	t.ok(m.foes().is_empty(), "这间只有他一个人，没有怪", m.foes())
+	t.ok(m.cam.shot == m.cam.WIDE, "进门头一眼是看景的镜头，整座亭子都在里头")
+	await t.put(5.0)
+	t.ok(m.cam.shot == m.cam.PLAY, "走过了灯，镜头推回平时")
+	await t.put(-7.9)
+	# 敌人的料子还留着，这间不用。自检自己放一只进来看它还管不管用，看完就请走
+	var crane: Node3D = load("res://foes/crane/crane.gd").new()
+	room.put(crane, Vector2(8.0, 0.0))
+	crane.player = m.hero
+	await t.ticks(2)
+	var old: int = 0
+	var seen: int = 0
+	for x: Node in crane.find_children("*", "MeshInstance3D", true, false):
+		var sm: ShaderMaterial = x.material_override as ShaderMaterial
+		if sm != null:
+			seen += 1
+			old += int(sm.shader == FLAT or sm.shader == MELT)
+	t.ok(seen > 0 and old == 0, "放只鹤进来，它身上也都换了", [seen, old])
+	# 挨刀：身子一直是黑的，轮廓炸开一圈毛边，几格就收回去
+	var skin: ShaderMaterial = crane.figure._ink
+	crane._flash = 3.0
+	await t.ticks(2)
+	var out: float = skin.get_shader_parameter("burst")
+	await t.ticks(12)
+	t.ok(out == room.skin.BURST and skin.get_shader_parameter("burst") == 0.0 and room.skin._torn.is_empty(), "鹤挨刀那几格轮廓炸开，过后收干净", [out, skin.get_shader_parameter("burst")])
+	m._clear_foes()
+	# 天边只留石崖和谷底：峰林平时埋在雾里看不见，用户叫拿掉了
+	var far: Node = room.stage.find_child("远处", false, false)
+	if far != null:                          # 没有素材的时候没有这一包
+		var left: Array = far.find_children("*", "MeshInstance3D", true, false).map(func(x: Node) -> String: return str(x.name))
+		left.sort()
+		t.ok(left == ["cliff", "valley"], "天边只有石崖和谷底，没有远山", left)
+	# 抹平石崖用的那一手：浅折的地方并成一个朝向，贴图才不会一块块断开；真的大棱要留着，不然糊成圆柱
+	var bent: Callable = func(deg: float) -> int:      # 两块板子搭成一道折，折多少度；数折线上一个点有几个朝向
+		var up: Vector3 = Vector3(sin(deg_to_rad(deg)), cos(deg_to_rad(deg)), 0.0)
+		var a: Array = []
+		a.resize(Mesh.ARRAY_MAX)
+		a[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(-1, 0, 0), Vector3(0, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, 0), Vector3(up.y, -up.x, 0), Vector3(0, 0, 1)])
+		a[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP, up, up, up])
+		var hard: ArrayMesh = ArrayMesh.new()
+		hard.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		var n: PackedVector3Array = room.stage.Kit.soften(hard, room.stage.CLIFF_SOFT).surface_get_arrays(0)[Mesh.ARRAY_NORMAL]
+		return 1 if n[1].distance_to(n[3]) < 0.01 else 2
+	t.ok(bent.call(20.0) == 1 and bent.call(80.0) == 2, "石崖上浅折抹平，大棱留着", [bent.call(20.0), bent.call(80.0)])
+	# 自己搭的石块、石头、柱子，面都朝外。朝里的话，近处看见的是箱子里头，受光也是反的
+	var stand: Material = StandardMaterial3D.new()
+	var inside: Array = []
+	for q: Array in [["石块", room.stage.kit.block(Vector3.ZERO, Vector3(1.0, 0.6, 0.8), stand, 3)], ["石头", room.stage.kit.rock(Vector3.ZERO, 0.6, stand, 5)], ["柱子", room.stage.kit.column(Vector3.ZERO, 0.2, 2.0, stand, 7)]]:
+		var a: Array = q[1].mesh.surface_get_arrays(0)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		var full: float = 0.0                    # 照引擎认的正面算围出来多大一块，面朝里就是负的
+		for i: int in range(0, ix.size(), 3):
+			full += v[ix[i]].dot((v[ix[i]] - v[ix[i + 2]]).cross(v[ix[i]] - v[ix[i + 1]])) / 6.0
+		if full <= 0.0:
+			inside.append(q[0])
+		q[1].free()
+	t.ok(inside.is_empty(), "石块、石头、柱子的面都朝外", inside)
+	# 每样效果单独关、再开，不报错；档位来回换
+	var look: Node = room.look
+	var was: Dictionary = look.on.duplicate()
+	t.ok(Engine.max_fps == look.MOST and look.MOST % Engine.physics_ticks_per_second == 0, "一秒画几张是格数的整倍数，走起来不会一快一慢", Engine.max_fps)
+	for p: Array in look.PARTS:
+		look.on[p[0]] = not was[p[0]]
+		look.apply()
+		await t.ticks(1)
+		look.on[p[0]] = was[p[0]]
+	# 灯晕和弹光：一盏只照雾，一盏只照台基，都不能把别的东西照亮，不然黑的地方就灰了
+	t.ok(room.stage.halo.light_cull_mask == 0 and not room.stage.halo.shadow_enabled and not room.stage.halo in room.stage.lamps, "放大灯晕的那盏灯只照雾，不照东西")
+	t.ok(room.stage.bounce.light_cull_mask == room.stage.L_STEP and room.stage.bounce.light_volumetric_fog_energy == 0.0, "台上弹回来的暖光只照台基、台阶、柱础")
+	t.ok(not look.on["景深"] and not look.on["反射"], "1060 档不虚化，湿地反光也关着")
+	look.to_tier(1)
+	await t.ticks(1)
+	var deep: bool = look.on["景深"] and look.on["反射"]
+	look.to_tier(0)
+	await t.ticks(1)
+	t.ok(deep and look.on == was, "换到高档，虚化和湿地反光都开着，换回来又关了", look.on)
+	# 窗口一变形，雾当场重算，不从零慢慢攒。无头的时候没有体积雾，当它有，只看数对不对
+	var air: Environment = room.stage.env
+	look.forward = true
+	vp.size_changed.emit()
+	var asked: bool = look._fog_new
+	look._fog()
+	t.ok(asked and not look._fog_new and is_equal_approx(air.volumetric_fog_temporal_reprojection_amount, 0.5), "拖窗口的那一帧，雾先足量算一遍，再掺半遍进来", air.volumetric_fog_temporal_reprojection_amount)
+	for k: int in 8:
+		look._fog()
+	t.ok(look._fog_n == -1 and is_equal_approx(air.volumetric_fog_temporal_reprojection_amount, look.KEEP), "攒够九帧，回到平时的数", air.volumetric_fog_temporal_reprojection_amount)
+	look.forward = false
+	for p: Array in look.STYLE:
+		look.style[p[0]] = not p[2]
+	look.apply()
+	t.ok(room.stage.kit.surfaces[0].get_shader_parameter("fire_color") == 1.0, "“火光带出本色”这个开关传到了材质上")
+	for p: Array in look.STYLE:
+		look.style[p[0]] = p[2]
+	look.apply()
+	# 水田倒影：开着有一台反过来的机位，关了就拆掉，来回开关不留东西；量帧从头到尾走得完
+	if room.stage.get("water") != null:
+		var w: Node3D = room.stage.water
+		await t.ticks(2)
+		t.ok(w.view != null and w.eye.global_position.y < w.top and absf(w.eye.global_position.y + m.cam.global_position.y - 2.0 * w.top) < 0.01, "倒影的机位在水面底下一样深的地方")
+		m.cam.force = m.cam.WIDE
+		m.cam.snap()
+		await t.ticks(2)
+		t.ok(w.haze == Vector2.ZERO or absf(w.env.fog_depth_begin - m.cam.global_position.z - w.haze.x) < 0.02, "镜头拉远，水里的雾还是从人身后那么远起")
+		m.cam.force = m.cam.PLAY
+		m.cam.snap()
+		look.on["倒影"] = false
+		look.apply()
+		await t.ticks(2)
+		t.ok(w.view == null and w.find_children("*", "SubViewport", true, false).is_empty(), "关了倒影，那台机位拆干净")
+		look.on["倒影"] = true
+		look.apply()
+		await t.ticks(2)
+		t.ok(w.view != null, "再开又架起来")
+	m.args["quick"] = ""
+	await look.measure()
+	m.args.erase("quick")
+	t.ok(look.report.size() > look.PARTS.size() * 2 and look.measuring == "" and look.on == was, "量帧走得完，量完开关回到原样", look.report.size())
+	# 架住：火星亮一下，十来格就灭
+	var lights: int = room.find_children("*", "OmniLight3D", false, false).size()
+	m.hero.parried.emit(Vector2(-7.0, 1.2))
+	await t.ticks(2)
+	t.ok(room.find_children("*", "OmniLight3D", false, false).size() == lights + 1, "架住的那一下多一盏火星的光")
+	await t.ticks(int(room.SPARK[3]) + 3)
+	t.ok(room.find_children("*", "OmniLight3D", false, false).size() == lights, "火星灭了，灯没留下")
+	# 两头有墙
+	t.hold("left")
+	await t.ticks(240)
+	t.release()
+	t.ok(m.hero.position.x > room.left - 0.6, "左头走不出去", snappedf(m.hero.position.x, 0.01))
+	await t.put(room.right - 2.0)
+	t.hold("right")
+	await t.ticks(240)
+	t.release()
+	t.ok(m.hero.position.x < room.right + 0.6, "右头走不出去", snappedf(m.hero.position.x, 0.01))
+	m.again()
+	await t.ticks(6)
+	t.ok(m.foes().is_empty() and m.hero.figure.ink.shader != FLAT, "按 Z 重来，还是只有他一个人，料子还在")
+	# 出了这间，全换回去
+	m.enter_room("grey")
+	await t.put(0.0)
+	t.ok(m.hero.figure.ink.shader == FLAT, "出了试验房，主角的材质换回原样")
+	t.ok(m.hud.help == helped, "按键说明也还原了")
+	t.ok([vp.scaling_3d_scale, vp.msaa_3d, vp.screen_space_aa, vp.use_taa, vp.positional_shadow_atlas_size, m.cam.attributes, m.ink._gold.albedo_color, Engine.max_fps] == before, "渲染的开关也都还原了")
+	m.picks = real

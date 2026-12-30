@@ -1,11 +1,10 @@
 extends Camera3D
-## 跟着人的镜头。长焦、正侧面。人在屏幕上多大只靠它推拉，人和房间的尺寸不变，手感也不变。
+## 跟着人的镜头。长焦、正侧面，永远不转，只左右上下平移、推近拉远。人在屏幕上多大只靠它推拉，人和房间的尺寸不变，手感也不变。
 ##
-## 用户定的：平时是“中”；有特写就推近到“大”；要展现场景、有必要的时候才拉远到“小”。
-## 每一格自己看该用哪个，不用谁来开关：
-##   特写   主角说这一格是特写（hero 的 close_up）
-##   看景   人站在这间房要看景的地方（room 的 sights）
-## 两样都占着，特写先。
+## 用户定的：平时和打斗都正对侧面；平时是“中”；有特写就推近到“大”；要展现场景、有必要的时候才拉远到“小”。
+## 每一格自己看该用哪个，不用谁来开关：主角、敌人、房间各自回答 moment()，说现在是哪个时刻，这里查 MOMENTS 决定推还是拉；
+## 房间还能划几块看景的地方（room 的 sights），脚在里面就拉远。推近和拉远都占着，推近先。
+## 另有一处见塔（room 的 vista）：镜头还是不转、不退，只把取景框往上放大，看得见整座塔。
 
 enum { PLAY, CLOSE, WIDE }
 ## view = 一屏竖着装下多少米，人高 1.75 米；pace 越大推拉越快。
@@ -14,6 +13,19 @@ const SHOTS: Array[Dictionary] = [
 	{"name": "特写", "view": 7.875, "pace": 15.0},    # 四分半之一
 	{"name": "看景", "view": 14.0, "pace": 3.2},      # 八分之一
 ]
+## 哪些时刻推近、哪些拉远。留哪几样还没定，先都做成开关给用户试（Esc 那一页），最多六个。
+const MOMENTS: Dictionary[String, int] = {
+	"一闪砍中": CLOSE,
+	"回针架住还手": CLOSE,
+	"鹤倒下": CLOSE,
+	"鹤上檐": WIDE,
+	"进门照面": WIDE,
+}
+const SPARSE: String = "推近别太密"  ## 第六个开关：两次推近至少隔 APART 格，BIG 里的不受管
+const APART: int = 600
+const BIG: PackedStringArray = ["鹤倒下"]
+## 见塔：取景框底下、顶上各看到镜头正前方的几度；脚落在从下往上几成；往前多看几米；pace 越小越慢。数是主美和关卡试出来的，等用户点。
+const VISTA: Dictionary[String, float] = {"low": -9.0, "high": 43.6, "foot": 0.093, "ahead": 8.0, "pace": 1.7}
 const FOV: float = 20.0
 const FOOT_AT: float = 0.30          ## 脚站在屏幕从下往上三成的地方，推拉的时候也在那儿
 const TILT: float = 0.055            ## 镜头比画面中心高一点往下看，看得见一窄条地面
@@ -23,11 +35,18 @@ const SIGHT_SLACK: float = 1.0       ## 走出看景的地方这么远才收回�
 
 var target: Node3D
 var room: Node3D
+var on: Dictionary[String, bool] = {}            ## 开关：MOMENTS 里的五样，加上 SPARSE
 var shot: int = PLAY
+var sight: bool = false              ## 人正站在房间里看景的地方
 var force: int = PLAY                ## 按 F1 硬要看的那一种；PLAY = 不硬要，自己看着办
 var view: float = SHOTS[PLAY].view   ## 眼下一屏装下多少米
+var open: float = 0.0                ## 见塔的框放开了几成，0 = 平时，1 = 整座塔都在里面
 var kick: Vector2 = Vector2.ZERO     ## 砍中时镜头顶一下，自己弹回来（米）
+var _close: String = ""              # 正在为哪个时刻推近（或者忍着没推）
+var _close_ok: bool = false
+var _since: int = APART              # 上次推近收回来以后过了几格
 var _view_v: float = 0.0
+var _open_v: float = 0.0
 var _kick_a: Vector2 = Vector2.ZERO
 var _kick_t: float = 9.0
 var _at: Vector2                     # 跟到哪了：人的左右、脚下那块地的高低
@@ -36,17 +55,25 @@ var _floor_y: float = 0.0
 
 
 func _init() -> void:
-	fov = FOV
+	projection = PROJECTION_FRUSTUM
 	keep_aspect = Camera3D.KEEP_HEIGHT
 	near = 1.0
 	far = 400.0
+	for m: String in MOMENTS:
+		on[m] = true
+	on[SPARSE] = true
 
 
 ## 一下子到位，不慢慢过去。
 func snap() -> void:
+	far = room.far
+	_close = ""
+	_since = APART
 	shot = _which()
 	view = SHOTS[shot].view
 	_view_v = 0.0
+	open = float(_sees_tower())
+	_open_v = 0.0
 	_lead = 0.0
 	_floor_y = target.position.y
 	_at = _goal()
@@ -64,7 +91,13 @@ func push(dir: Vector2, amount: float) -> void:
 ## 每一格走一下。由 main 按顺序叫，这样练功房停住时镜头也停。
 func step(delta: float) -> void:
 	shot = _which()
-	_zoom(SHOTS[shot].view, SHOTS[shot].pace, delta)
+	_since = 0 if shot == CLOSE else _since + 1
+	var v: Vector2 = _glide(Vector2(view, _view_v), SHOTS[shot].view, SHOTS[shot].pace, delta)
+	view = v.x
+	_view_v = v.y
+	v = _glide(Vector2(open, _open_v), float(_sees_tower()), VISTA["pace"], delta)
+	open = v.x
+	_open_v = v.y
 	_lead = lerpf(_lead, float(target.facing) * LEAD, 1.0 - exp(-3.0 * delta))
 	if target.is_on_floor():
 		_floor_y = target.position.y
@@ -78,22 +111,37 @@ func step(delta: float) -> void:
 
 
 func _which() -> int:
+	sight = room.in_sight(Vector2(target.position.x, target.position.y), SIGHT_SLACK if sight else 0.0)
 	if force != PLAY:
 		return force
-	if target.close_up():
+	var close: String = ""
+	var wide: bool = sight
+	for who: Node in [target, room] + get_tree().get_nodes_in_group("foe"):
+		var m: String = who.moment()
+		if m == "" or not on[m]:
+			continue
+		if MOMENTS[m] == WIDE:
+			wide = true
+		elif close == "" or m in BIG:
+			close = m
+	if close != _close:                 # 推不推在开头定，定了就管到这一刻过完，不会半截才推上去
+		_close = close
+		_close_ok = close in BIG or not on[SPARSE] or _since >= APART
+	if close != "" and _close_ok:
 		return CLOSE
-	if room.in_sight(Vector2(target.position.x, target.position.y), SIGHT_SLACK if shot == WIDE else 0.0):
-		return WIDE
-	return PLAY
+	return WIDE if wide else PLAY
 
 
-## 推拉：慢起、慢停、不过头，半路改主意也不跳一下。
-func _zoom(to: float, pace: float, delta: float) -> void:
-	var off: float = view - to
-	var j: float = (_view_v + pace * off) * delta
+func _sees_tower() -> bool:
+	return shot == WIDE and force == PLAY and room.in_vista(Vector2(target.position.x, target.position.y), SIGHT_SLACK if open > 0.5 else 0.0)
+
+
+## 推拉：慢起、慢停、不过头，半路改主意也不跳一下。now = 现在在哪、多快。
+func _glide(now: Vector2, to: float, pace: float, delta: float) -> Vector2:
+	var off: float = now.x - to
+	var j: float = (now.y + pace * off) * delta
 	var e: float = exp(-pace * delta)
-	view = to + (off + j) * e
-	_view_v = (_view_v - pace * j) * e
+	return Vector2(to + (off + j) * e, (now.y - pace * j) * e)
 
 
 func _goal() -> Vector2:
@@ -116,5 +164,18 @@ func _aspect() -> float:
 func _place() -> void:
 	var dist: float = view * 0.5 / tan(deg_to_rad(FOV) * 0.5)
 	var c: Vector3 = Vector3(_inside(_at.x) + kick.x, _at.y + view * (0.5 - FOOT_AT) + kick.y, 0.0)
-	position = c + Vector3(0.0, sin(TILT), cos(TILT)) * dist
+	position = c + Vector3(VISTA["ahead"] * open, sin(TILT), cos(TILT)) * Vector3(1.0, dist, dist)
 	rotation = Vector3(-TILT, 0.0, 0.0)
+	_frame()
+
+
+## 取景框。平时上下各 10 度，见塔时往上放大；脚在画面里的高低跟着一起匀着变，所以看着是人慢慢沉下去、天慢慢打开。
+func _frame() -> void:
+	var half: float = tan(deg_to_rad(FOV) * 0.5)
+	var low: float = tan(deg_to_rad(VISTA["low"]))
+	var high: float = tan(deg_to_rad(VISTA["high"]))
+	var tall: float = 2.0 * half * pow((high - low) / (2.0 * half), open)
+	var foot: float = (2.0 * FOOT_AT - 1.0) * half                    # 脚在镜头正前方往下多少
+	var bottom: float = foot - lerpf(FOOT_AT, VISTA["foot"], open) * tall
+	size = tall * near
+	frustum_offset = Vector2(0.0, (bottom + tall * 0.5) * near)
