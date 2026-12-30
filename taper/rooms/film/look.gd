@@ -1,0 +1,310 @@
+extends "res://ui/pen.gd"
+## 试验房的渲染开关和耗时表。每样效果能单独开关，屏幕左上角写着这一帧显卡花了几毫秒；按 9 把每样轮流关一遍，量出各自花多少。
+## 档位都在运行时设，不改 project.godot；出这间房时全部还原。
+##
+##   0 收起、叫出这张表    5 6 上下挑一样    7 开关它    8 换档（1060 档、高档）    9 量一遍
+##
+## 命令行（-- 后面）：--film-off=雾,反射 进门就关掉这几样；--film-tier=1 用高档。
+
+const FILM: Shader = preload("res://rooms/film/shade/film.gdshader")
+const Rain: GDScript = preload("res://rooms/film/rain.gd")
+## 一样效果：[名字, 写给人看的话]。顺序就是量帧时一样一样往上加的顺序。
+const PARTS: Array[Array] = [
+	["灯影", "油灯投的影子"],
+	["逆光影", "逆光投的影子"],
+	["雾", "体积雾：灯和逆光照得进去的雾"],
+	["反射", "湿地反光：屏幕反射"],
+	["暗缝", "缝里和接地处压暗"],
+	["光晕", "火苗和火星周围的光晕"],
+	["景深", "前景和远景虚掉"],
+	["雨", "雨丝和水点"],
+	["胶片", "反差的弯、颗粒、暗角"],
+	["抗锯齿", "边缘抹平"],
+]
+const AA: PackedStringArray = ["关", "FXAA", "SMAA", "MSAA 2 倍", "MSAA 4 倍", "TAA"]
+## 两档。1060 档是照 GTX 1060 6 GB、1080p、60 帧定的起手数，量完再调。
+const TIERS: Array[Dictionary] = [
+	{"name": "1060 档", "fog_size": 64, "fog_depth": 64, "ssr_half": true, "ssr_steps": 32, "atlas": 2048, "soft": RenderingServer.SHADOW_QUALITY_SOFT_LOW,
+		"sun_atlas": 2048, "dof": RenderingServer.DOF_BLUR_QUALITY_LOW, "aa": 1, "aniso": Viewport.ANISOTROPY_8X, "rain": 3600, "ssao": RenderingServer.ENV_SSAO_QUALITY_LOW},
+	{"name": "高档", "fog_size": 128, "fog_depth": 128, "ssr_half": false, "ssr_steps": 64, "atlas": 4096, "soft": RenderingServer.SHADOW_QUALITY_SOFT_HIGH,
+		"sun_atlas": 4096, "dof": RenderingServer.DOF_BLUR_QUALITY_HIGH, "aa": 2, "aniso": Viewport.ANISOTROPY_16X, "rain": 7000, "ssao": RenderingServer.ENV_SSAO_QUALITY_HIGH},
+]
+const WARM: int = 40                 ## 换了开关以后头几帧不算
+const TAKE: int = 90                 ## 每样量几帧
+
+var main: Node3D
+var stage: Node3D                    ## 布景（set.gd）
+var forward: bool = false            ## 是不是用 Forward+ 开的；不是的话雾、反射、景深都没有
+var on: Dictionary[String, bool] = {}
+var tier: int = 0
+var aa: int = 1
+var fire_color: bool = false         ## 火光带出贴图本色（关着 = 灯下也只是暖灰）
+var rain: Rain
+var cost: Dictionary[String, float] = {}         ## 上回量出来的：每样花几毫秒
+var total: Vector2 = Vector2.ZERO                ## 上回量的：全关、全开各几毫秒
+var measuring: String = ""
+var report: PackedStringArray = []
+var _post: ColorRect
+var _layer: CanvasLayer
+var _attr: CameraAttributesPractical
+var _pick: int = 0
+var _gpu: Array[float] = []
+var _was: Dictionary = {}
+var _lamp_energy: Array[float] = []
+var _noise: FastNoiseLite = FastNoiseLite.new()
+var _t: float = 0.0
+
+
+func start(m: Node3D, set_: Node3D) -> void:
+	main = m
+	stage = set_
+	forward = RenderingServer.get_current_rendering_method() == "forward_plus"
+	for p: Array in PARTS:
+		on[p[0]] = true
+	tier = clampi(int(main.args.get("film-tier", "0")), 0, TIERS.size() - 1)
+	for off: String in main.args.get("film-off", "").split(",", false):
+		if on.has(off):
+			on[off] = false
+	var vp: Viewport = main.get_viewport()
+	_was = {"msaa": vp.msaa_3d, "ssaa": vp.screen_space_aa, "taa": vp.use_taa, "deband": vp.use_debanding, "aniso": vp.anisotropic_filtering_level,
+		"atlas": vp.positional_shadow_atlas_size, "attr": main.cam.attributes}
+	_attr = CameraAttributesPractical.new()
+	main.cam.attributes = _attr
+	for l: OmniLight3D in stage.lamps:
+		_lamp_energy.append(l.light_energy)
+	_noise.frequency = 1.0
+	# 后期铺在三维画面上面、界面底下
+	_layer = CanvasLayer.new()
+	_layer.layer = -1
+	add_child(_layer)
+	_post = ColorRect.new()
+	_post.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_post.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var pm: ShaderMaterial = ShaderMaterial.new()
+	pm.shader = FILM
+	_post.material = pm
+	_layer.add_child(_post)
+	aa = TIERS[tier]["aa"]
+	_new_rain()
+	RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), true)
+	apply()
+
+
+func _new_rain() -> void:
+	if rain != null:
+		rain.queue_free()
+	rain = Rain.new(TIERS[tier]["rain"])
+	stage.add_child(rain)
+
+
+## 照 on 和档位，把每样设一遍。
+func apply() -> void:
+	var t: Dictionary = TIERS[tier]
+	var vp: Viewport = main.get_viewport()
+	var env: Environment = stage.env
+	for l: OmniLight3D in stage.lamps:
+		l.shadow_enabled = on["灯影"]
+	stage.sun.shadow_enabled = on["逆光影"]
+	env.volumetric_fog_enabled = on["雾"] and forward
+	env.ssr_enabled = on["反射"] and forward
+	env.ssr_max_steps = t["ssr_steps"]
+	# 引擎默认贴着脚的倒影只有四成半，离得远的倒影又淡得快；这间要的是一面镜子：脚下就是实的，远处的亮雾也映得到
+	env.ssr_fade_in = 0.02
+	env.ssr_fade_out = 0.3
+	env.ssr_depth_tolerance = 0.5
+	env.ssao_enabled = on["暗缝"] and forward
+	env.glow_enabled = on["光晕"]
+	_attr.dof_blur_far_enabled = on["景深"] and forward
+	_attr.dof_blur_near_enabled = on["景深"] and forward
+	rain.set_on(on["雨"])
+	_post.visible = on["胶片"]
+	var mode: int = aa if on["抗锯齿"] else 0
+	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_DISABLED][mode]
+	if forward:
+		vp.screen_space_aa = [Viewport.SCREEN_SPACE_AA_DISABLED, Viewport.SCREEN_SPACE_AA_FXAA, Viewport.SCREEN_SPACE_AA_SMAA, Viewport.SCREEN_SPACE_AA_DISABLED, Viewport.SCREEN_SPACE_AA_DISABLED, Viewport.SCREEN_SPACE_AA_DISABLED][mode]
+		vp.use_taa = mode == 5
+	vp.use_debanding = true
+	vp.anisotropic_filtering_level = t["aniso"]
+	vp.positional_shadow_atlas_size = t["atlas"]
+	RenderingServer.positional_soft_shadow_filter_set_quality(t["soft"])
+	RenderingServer.directional_soft_shadow_filter_set_quality(t["soft"])
+	RenderingServer.directional_shadow_atlas_set_size(t["sun_atlas"], true)
+	RenderingServer.environment_set_volumetric_fog_volume_size(t["fog_size"], t["fog_depth"])
+	RenderingServer.environment_set_volumetric_fog_filter_active(true)
+	RenderingServer.environment_set_ssr_half_size(t["ssr_half"])
+	RenderingServer.environment_set_ssao_quality(t["ssao"], true, 0.5, 2, 50.0, 300.0)
+	RenderingServer.camera_attributes_set_dof_blur_quality(t["dof"], false)
+	RenderingServer.camera_attributes_set_dof_blur_bokeh_shape(RenderingServer.DOF_BOKEH_HEXAGON)
+	for sm: ShaderMaterial in stage.kit.surfaces:
+		sm.set_shader_parameter("fire_color", 1.0 if fire_color else 0.0)
+	queue_redraw()
+
+
+func restore() -> void:
+	var vp: Viewport = main.get_viewport()
+	vp.msaa_3d = _was["msaa"]
+	vp.screen_space_aa = _was["ssaa"]
+	vp.use_taa = _was["taa"]
+	vp.use_debanding = _was["deband"]
+	vp.anisotropic_filtering_level = _was["aniso"]
+	vp.positional_shadow_atlas_size = _was["atlas"]
+	main.cam.attributes = _was["attr"]
+	var ps: Callable = func(k: String) -> Variant: return ProjectSettings.get_setting(k)
+	RenderingServer.positional_soft_shadow_filter_set_quality(ps.call("rendering/lights_and_shadows/positional_shadow/soft_shadow_filter_quality"))
+	RenderingServer.directional_soft_shadow_filter_set_quality(ps.call("rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality"))
+	RenderingServer.directional_shadow_atlas_set_size(ps.call("rendering/lights_and_shadows/directional_shadow/size"), true)
+	RenderingServer.environment_set_volumetric_fog_volume_size(ps.call("rendering/environment/volumetric_fog/volume_size"), ps.call("rendering/environment/volumetric_fog/volume_depth"))
+	RenderingServer.environment_set_ssr_half_size(ps.call("rendering/environment/screen_space_reflection/half_size"))
+	RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), false)
+
+
+## 每一帧：景深跟着镜头的远近走，灯芯轻轻晃，雨跟着镜头。
+func _process(delta: float) -> void:
+	_t += delta
+	var cam: Camera3D = main.cam
+	var far_: float = cam.position.z            # 镜头离打斗的面多远
+	_attr.dof_blur_near_distance = far_ - 2.6
+	_attr.dof_blur_near_transition = 7.0
+	_attr.dof_blur_far_distance = far_ + 5.5
+	_attr.dof_blur_far_transition = 26.0
+	_attr.dof_blur_amount = 0.075
+	for i: int in stage.lamps.size():
+		var k: float = 1.0 + 0.10 * _noise.get_noise_1d(_t * 5.3 + i * 40.0) + 0.05 * _noise.get_noise_1d(_t * 17.0 + i * 9.0)
+		stage.lamps[i].light_energy = _lamp_energy[i] * k
+	rain.follow(cam.position.x)
+	_gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(main.get_viewport().get_viewport_rid()))
+	if _gpu.size() > 120:
+		_gpu.pop_front()
+	if visible and Engine.get_process_frames() % 6 == 0:
+		queue_redraw()
+
+
+func _unhandled_input(e: InputEvent) -> void:
+	var k: InputEventKey = e as InputEventKey
+	if k == null or not k.pressed or k.echo or measuring != "":
+		return
+	match k.physical_keycode:
+		KEY_0:
+			visible = not visible
+		KEY_5:
+			_pick = posmod(_pick - 1, PARTS.size() + 1)
+		KEY_6:
+			_pick = posmod(_pick + 1, PARTS.size() + 1)
+		KEY_7:
+			if _pick == PARTS.size():
+				fire_color = not fire_color
+			elif PARTS[_pick][0] == "抗锯齿" and on["抗锯齿"] and aa < AA.size() - 1:
+				aa += 1                     # 抗锯齿先一种一种换，换到头再关
+			else:
+				on[PARTS[_pick][0]] = not on[PARTS[_pick][0]]
+				if PARTS[_pick][0] == "抗锯齿" and on["抗锯齿"]:
+					aa = 1
+			apply()
+		KEY_8:
+			tier = (tier + 1) % TIERS.size()
+			aa = TIERS[tier]["aa"]
+			_new_rain()
+			apply()
+		KEY_9:
+			measure()
+		_:
+			return
+	queue_redraw()
+	get_viewport().set_input_as_handled()
+
+
+# ---------------- 量 ----------------
+
+## 这会儿显卡画一帧几毫秒：最近一百来帧里居中的那个。
+func gpu_now() -> float:
+	return _mid(_gpu)
+
+
+func _mid(list: Array[float], at: float = 0.5) -> float:
+	if list.is_empty():
+		return 0.0
+	var s: Array[float] = list.duplicate()
+	s.sort()
+	return s[mini(int(s.size() * at), s.size() - 1)]
+
+
+## 这会儿的开关下量一回：先空几帧，再记 TAKE 帧。返回 [居中的, 一百帧里最慢的]。
+func sample() -> Vector2:
+	var rid: RID = main.get_viewport().get_viewport_rid()
+	for i: int in WARM:
+		await get_tree().process_frame
+	var got: Array[float] = []
+	for i: int in TAKE:
+		await get_tree().process_frame
+		got.append(RenderingServer.viewport_get_measured_render_time_gpu(rid))
+	return Vector2(_mid(got), _mid(got, 0.99))
+
+
+## 量一遍：全关起，一样一样往上加，记每加一样多花多少；再从全开一样一样单独关，记省下多少。
+func measure() -> void:
+	if measuring != "":
+		return
+	var keep: Dictionary[String, bool] = on.duplicate()
+	report = ["%s，%s，%s" % [RenderingServer.get_video_adapter_name(), "Forward+" if forward else "不是 Forward+，雾、反射、景深都没开", TIERS[tier]["name"]],
+		"画面 %d×%d，抗锯齿用 %s" % [main.get_viewport().size.x, main.get_viewport().size.y, AA[aa]], ""]
+	for p: Array in PARTS:
+		on[p[0]] = false
+	apply()
+	measuring = "全关"
+	var base: Vector2 = await sample()
+	var last: float = base.x
+	report.append("全关：%.2f 毫秒" % base.x)
+	for p: Array in PARTS:
+		on[p[0]] = true
+		apply()
+		measuring = p[0]
+		queue_redraw()
+		var v: Vector2 = await sample()
+		report.append("加上%s：%.2f 毫秒（多 %.2f）" % [p[0], v.x, v.x - last])
+		last = v.x
+	total = Vector2(base.x, last)
+	report.append_array(["", "全开：%.2f 毫秒" % last])
+	for p: Array in PARTS:
+		on[p[0]] = false
+		apply()
+		measuring = p[0]
+		queue_redraw()
+		var v: Vector2 = await sample()
+		cost[p[0]] = last - v.x
+		report.append("单关%s：%.2f 毫秒（省 %.2f）" % [p[0], v.x, last - v.x])
+		on[p[0]] = true
+	on = keep
+	apply()
+	measuring = ""
+	queue_redraw()
+
+
+# ---------------- 写在屏幕上 ----------------
+
+func _draw() -> void:
+	var s: float = size.y / 1080.0
+	var px: int = int(clampf(21.0 * s, 15.0, 40.0))
+	var x: float = 26.0 * s
+	var y: float = 150.0 * s
+	var lines: Array[Array] = []         # [字, 颜色]
+	var ms: float = gpu_now()
+	lines.append(["显卡画一帧 %.2f 毫秒，这会儿每秒 %d 帧　%s　%s" % [ms, Engine.get_frames_per_second(), TIERS[tier]["name"], RenderingServer.get_video_adapter_name()], PAPER])
+	if not forward:
+		lines.append(["这间要用“残石古亭试验房.bat”开才有雾、反射和景深，现在不是", Color(1.0, 0.86, 0.44)])
+	if measuring != "":
+		lines.append(["正在量：%s……" % measuring, Color(1.0, 0.86, 0.44)])
+	for i: int in PARTS.size() + 1:
+		var name_: String = PARTS[i][0] if i < PARTS.size() else "火光带出本色"
+		var yes: bool = on[name_] if i < PARTS.size() else fire_color
+		var say: String = "%s %s　%s" % ["▶" if i == _pick else "　", "开" if yes else "关", PARTS[i][1] if i < PARTS.size() else "火照到的地方露出石头木头自己的颜色（关着就只是暖灰）"]
+		if name_ == "抗锯齿" and yes:
+			say += "：" + AA[aa]
+		if cost.has(name_):
+			say += "　%.2f 毫秒" % cost[name_]
+		lines.append([say, PAPER if yes else DIM])
+	if total != Vector2.ZERO:
+		lines.append(["上回量的：全关 %.2f，全开 %.2f 毫秒。60 帧要每帧不超过 16.7 毫秒" % [total.x, total.y], DIM])
+	lines.append(["0 收起这张表　5 6 上下挑　7 开关　8 换档　9 量一遍", DIM])
+	for l: Array in lines:
+		write(Vector2(x, y), l[0], px, l[1])
+		y += px * 1.42

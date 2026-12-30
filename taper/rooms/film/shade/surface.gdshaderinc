@@ -1,0 +1,175 @@
+// 试验房里石头、木头、地面共用的表面。三种取贴图的办法各有一个薄薄的 .gdshader，都把这份包进去：
+//   surface_uv      照模型自己的展开（扫描来的石头、枯木）
+//   surface_tri     照世界里的位置从三个方向贴（自己搭的柱子、梁、墙，不用展开）
+//   surface_ground  从正上方贴（地面），外加积水和雨点打出来的水纹
+// 两条规矩写在这里：
+//   1. 贴图进来先变成灰的（grey = 1）。颜色只从火来。
+//   2. fire_color = 1 时，只有暖色的灯（火）照到的地方，贴图本来的颜色才露出来；别的光只照出灰。不用后期遮罩。
+
+uniform sampler2D albedo_tex : source_color, hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D arm_tex : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;      // 红 = 缝里暗多少，绿 = 多糙，蓝 = 是不是金属
+uniform vec3 base : source_color = vec3(0.5);        // 整体乘上去的颜色
+uniform float lift = 1.0;                            // 明暗整体乘几
+uniform float grey : hint_range(0.0, 1.0) = 1.0;
+uniform float fire_color : hint_range(0.0, 1.0) = 0.0;
+uniform float bump : hint_range(0.0, 3.0) = 1.0;
+uniform float rough_mul : hint_range(0.0, 2.0) = 1.0;
+uniform float wet : hint_range(0.0, 1.0) = 0.0;      // 淋湿了几成：颜色压深、变滑
+uniform vec3 tile = vec3(1.0);                       // 一张贴图铺几米（左右、上下、前后）
+
+varying vec3 w_pos;
+varying vec3 w_nor;
+varying vec3 chroma;                 // 贴图本色除以它的明暗，给 light() 用
+varying vec3 f0v;
+
+#ifdef GROUND
+uniform float puddle : hint_range(0.0, 1.0) = 0.45;  // 积水占多少
+uniform float puddle_size = 3.2;                     // 一洼大概几米
+uniform float ripple : hint_range(0.0, 1.0) = 0.6;   // 雨点打出的水纹多强
+uniform sampler2D height_tex : hint_default_black, filter_linear_mipmap, repeat_enable;
+uniform float height_pull = 0.35;                    // 贴图里低的地方（砖缝）先积水
+#endif
+
+float luma(vec3 c) {
+	return dot(c, vec3(0.2126, 0.7152, 0.0722));
+}
+
+vec3 hash3(vec2 p) {
+	vec3 q = vec3(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)), dot(p, vec2(419.2, 371.9)));
+	return fract(sin(q) * 43758.5453);
+}
+
+float vnoise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	float a = hash3(i).x;
+	float b = hash3(i + vec2(1.0, 0.0)).x;
+	float c = hash3(i + vec2(0.0, 1.0)).x;
+	float d = hash3(i + vec2(1.0, 1.0)).x;
+	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+#ifdef GROUND
+// 雨点落进积水：一格一个圈，圈往外走、越走越淡。返回水面往哪边歪。
+vec2 rings(vec2 p, float t) {
+	vec2 acc = vec2(0.0);
+	for (int layer = 0; layer < 2; layer++) {
+		float cell = layer == 0 ? 0.47 : 0.71;
+		vec2 q = p / cell + float(layer) * 17.3;
+		vec2 id = floor(q);
+		vec3 h = hash3(id + float(layer) * 31.0);
+		float life = fract(t * (0.85 + 0.5 * h.z) + h.x * 7.0);
+		vec2 d = fract(q) - 0.5 - (h.xy - 0.5) * 0.45;
+		float r = length(d);
+		float w = (r - life * 0.42) * 46.0;
+		float env = exp(-w * w * 0.07) * (1.0 - life) * (1.0 - life);
+		acc += d / max(r, 0.0001) * cos(w) * env;
+	}
+	return acc;
+}
+#endif
+
+void vertex() {
+	w_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	w_nor = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+}
+
+void fragment() {
+	vec3 col;
+	vec3 arm;
+	float water = 0.0;               // 这一点上是不是积着水
+#ifdef TRIPLANAR
+	// 从三个方向各贴一遍，按面朝哪边掺起来。贴图的上边朝世界的上边。
+	vec3 n = normalize(w_nor);
+	vec3 k = pow(abs(n), vec3(6.0));
+	k /= k.x + k.y + k.z;
+	vec2 ux = vec2(w_pos.z, -w_pos.y) / tile.zy;
+	vec2 uy = w_pos.xz / tile.xz;
+	vec2 uz = vec2(w_pos.x, -w_pos.y) / tile.xy;
+	col = texture(albedo_tex, ux).rgb * k.x + texture(albedo_tex, uy).rgb * k.y + texture(albedo_tex, uz).rgb * k.z;
+	arm = texture(arm_tex, ux).rgb * k.x + texture(arm_tex, uy).rgb * k.y + texture(arm_tex, uz).rgb * k.z;
+	vec3 tx = texture(normal_tex, ux).rgb * 2.0 - 1.0;
+	vec3 ty = texture(normal_tex, uy).rgb * 2.0 - 1.0;
+	vec3 tz = texture(normal_tex, uz).rgb * 2.0 - 1.0;
+	// 贴图里的凹凸转回世界方向，叠在面本来的朝向上
+	vec3 wn = n + (vec3(0.0, tx.y, tx.x) * k.x + vec3(ty.x, 0.0, -ty.y) * k.y + vec3(tz.x, tz.y, 0.0) * k.z) * bump;
+	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(wn), 0.0)).xyz);
+#else
+#ifdef GROUND
+	vec2 uv = w_pos.xz / tile.xz;
+#else
+	vec2 uv = UV / tile.xy;
+#endif
+	col = texture(albedo_tex, uv).rgb;
+	arm = texture(arm_tex, uv).rgb;
+	vec3 tn = texture(normal_tex, uv).rgb;
+#ifdef GROUND
+	// 积水：大块的高低起伏定哪儿成洼，贴图里的缝先满
+	float lay = vnoise(w_pos.xz / puddle_size) * 0.65 + vnoise(w_pos.xz / puddle_size * 2.7 + 11.0) * 0.35;
+	float deep = texture(height_tex, uv).r;
+	float level = lay + (deep - 0.5) * height_pull;
+	water = smoothstep(puddle + 0.035, puddle - 0.035, level) * step(0.001, puddle);
+	vec2 slope = (tn.xy * 2.0 - 1.0) * bump * (1.0 - water);
+	if (water > 0.01 && ripple > 0.0) {
+		slope += rings(w_pos.xz, TIME) * ripple * 0.22 * water;
+	}
+	// 地面不靠模型的切线：贴图的右是世界的右，贴图的上是往里
+	vec3 wn = normalize(w_nor) + vec3(slope.x, 0.0, -slope.y);
+	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(wn), 0.0)).xyz);
+#else
+	NORMAL_MAP = tn;
+	NORMAL_MAP_DEPTH = bump;
+#endif
+#endif
+	// 颜色：先乘底色，再按规矩变灰；本色和灰的比留给 light()
+	col *= base * lift;
+	float y = luma(col);
+	chroma = col / max(y, 0.0001);
+	vec3 shown = mix(col, vec3(y), grey);
+	// 淋湿：石头吃了水颜色变深，面上多一层滑的；积水更深更滑
+	float soak = max(wet, water);
+	shown *= mix(1.0, 0.52, soak);
+	float r0 = clamp(arm.g * rough_mul, 0.03, 1.0);
+	float rough = mix(r0, r0 * 0.42, wet);
+	rough = mix(rough, 0.03, water);
+	ALBEDO = shown;
+	ROUGHNESS = rough;
+	METALLIC = arm.b * (1.0 - water);
+	AO = mix(arm.r, 1.0, water * 0.6);
+	AO_LIGHT_AFFECT = 0.35;
+	SPECULAR = mix(0.5, 0.36, water);                 // 水比石头反光弱一点点，贴着看才亮
+	f0v = mix(vec3(0.16 * SPECULAR * SPECULAR), shown, METALLIC);
+}
+
+float d_ggx(float ndh, float a) {
+	float q = ndh * a;
+	float k = a / (1.0 - ndh * ndh + q * q);
+	return k * k * 0.3183099;
+}
+
+float v_ggx(float ndl, float ndv, float a) {
+	return 0.5 / mix(2.0 * ndl * ndv, ndl + ndv, a);
+}
+
+void light() {
+	float ndl = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
+	// 是不是火：暖色的光（红比蓝多）才算
+	float fire = clamp((LIGHT_COLOR.r - LIGHT_COLOR.b) / max(LIGHT_COLOR.r, 0.00001) * 2.2, 0.0, 1.0) * fire_color;
+	vec3 hue = mix(vec3(1.0), mix(chroma, vec3(1.0), 1.0 - grey), fire);
+	DIFFUSE_LIGHT += ndl * ATTENUATION * LIGHT_COLOR * hue * 0.3183099;
+	if (ndl > 0.0) {
+		vec3 h = normalize(VIEW + LIGHT);
+		float ndh = clamp(dot(NORMAL, h), 0.0, 1.0);
+		float ndv = max(dot(NORMAL, VIEW), 0.0001);
+		float ldh = clamp(dot(LIGHT, h), 0.0, 1.0);
+		float a = max(ROUGHNESS * ROUGHNESS, 0.0008);
+		float m = 1.0 - ldh;
+		float m2 = m * m;
+		float f5 = m2 * m2 * m;
+		float f90 = clamp(dot(f0v, vec3(16.5)), METALLIC, 1.0);
+		vec3 f = f0v + (f90 - f0v) * f5;
+		SPECULAR_LIGHT += ndl * d_ggx(ndh, a) * v_ggx(ndl, ndv, a) * f * LIGHT_COLOR * ATTENUATION * SPECULAR_AMOUNT;
+	}
+}
