@@ -40,6 +40,7 @@ const WAKE: float = 6.2              ## 主角走到这么近就醒
 const STEP: float = 1.072            ## 走一步多远
 const DROP: float = 43.0             ## 檐口甩下来的那滴墨，几格落地。针比它晚 23 格
 const MELT: float = 96.0             ## 化成墨用几格
+const GIVE: int = 16                 ## 走到半步腿一软跪下去：两只脚还岔着，用这么多格收到跪的地方
 
 var left: float = -2.8               ## 鹤脚能到的左右两头，放它的房间给
 var right: float = 2.3
@@ -287,7 +288,8 @@ func _commit(k: float) -> void:
 	position.x -= float(Clips.clip(clip)["move"]) * k * facing
 
 
-func _play(c: String, s: String) -> void:
+## slow = 从旧样子揉过去用几格，0 = 照平常那么快。
+func _play(c: String, s: String, slow: int = 0) -> void:
 	clip = c
 	state = s
 	t = 0.0
@@ -296,7 +298,12 @@ func _play(c: String, s: String) -> void:
 	_state_t = 0.0
 	_trail = NAN
 	_skid = NAN
-	figure.blend()
+	figure.blend(slow)
+
+
+## 下一段起头的时候脚不在现在这儿：鹤整个挪多少米，脚才留在原地，不贴着地滑过去。
+func _planted(next: String) -> float:
+	return (Clips.point(_row(), "ankF").x - Clips.point(Clips.row(next, 0), "ankF").x) * -facing
 
 
 func _show() -> void:
@@ -370,7 +377,7 @@ func _pending() -> bool:
 		_pend_kneel = false
 		_pend_hebu = false
 		stats["kneel"] += 1
-		_play("kneel", "kneel")
+		_play("kneel", "kneel", GIVE if clip == "walk" else 0)
 		return true
 	if _pend_hebu:
 		if _front() < -0.3:
@@ -394,6 +401,7 @@ func _own_move() -> bool:
 		_xz_ready = false
 		_strikes = 0
 		stats["xuanzhen"] += 1
+		position.x += _planted("xuanzhen_up")
 		_play("xuanzhen_up", "up")
 		return true
 	if _close > 36.0:                        # 他钻到喙底下、两腿之间：跨过去两步再回身；到头了跨不过去就踢

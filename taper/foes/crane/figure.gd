@@ -28,6 +28,7 @@ var _last_x: float = 0.0
 var _from_x: float = 0.0
 var _side: float = 1.0
 var _mix: int = MIX
+var _mix_n: int = MIX                # 这一回揉几格
 
 
 func _init() -> void:
@@ -53,8 +54,9 @@ func _init() -> void:
 		_whole.append(int(b in Clips.info["whole"]))
 
 
-## 换一段动作了：从现在的样子揉过去。
-func blend() -> void:
+## 换一段动作了：从现在的样子揉过去，用 n 格。0 = 平常那么快。
+func blend(n: int = 0) -> void:
+	_mix_n = n if n > 0 else MIX
 	_from = _now.duplicate()
 	_from_x = _now_x
 	_mix = 0
@@ -70,8 +72,8 @@ func show_row(at: int, x: float, face: int) -> void:
 	_spin.rotation.y = Clips.turned(at)
 	_now = Clips.d.slice(at + Clips.bones_at, at + Clips.wide)
 	_mix += 1
-	if _mix < MIX and not _from.is_empty():
-		_now = _between(_from, _from_x, _now, smoothstep(0.0, 1.0, float(_mix) / MIX))
+	if _mix < _mix_n and not _from.is_empty():
+		_now = _between(_from, _from_x, _now, smoothstep(0.0, 1.0, float(_mix) / _mix_n))
 	_pose(_now)
 
 

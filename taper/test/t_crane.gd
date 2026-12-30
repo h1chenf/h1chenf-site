@@ -27,6 +27,7 @@ func run(test: Node) -> void:
 	await _red()
 	await _legs()
 	await _kneel()
+	await _feet()
 	await _eave()
 	await _neck()
 	await _again()
@@ -209,6 +210,41 @@ func _kneel() -> void:
 	await _until("idle")
 	_cut("腿")
 	t.ok(c.stagger == 0.0, "刚站起来，不攒失衡", c.stagger)
+
+
+## 脚不贴着地滑：起跳上檐，脚留在原地蹬；走到半步腿一软跪下去，岔着的两只脚是慢慢收过去的。
+func _feet() -> void:
+	var slid: Array = [0.0]
+	for wait: int in [10, 35, 65]:
+		await _fresh()
+		await t.ticks(wait)
+		c.phase = 2
+		c._xz_ready = true
+		var was: Array[Vector2] = [c.figure.bone_at("foot_F"), c.figure.bone_at("foot_B")]
+		c._own_move()
+		for i: int in 8:
+			await t.ticks(1)
+			for k: int in 2:
+				var off: float = absf(c.figure.bone_at(["foot_F", "foot_B"][k]).x - was[k].x)
+				if off > slid[0]:
+					slid = [snappedf(off, 0.001), wait, i]
+	t.ok(c.state == "up" and slid[0] < 0.05, "上檐之前，脚留在原地", slid)
+	var quick: Array = [0.0]
+	for step: int in [12, 30, 50, 75]:
+		await _fresh()
+		c._steps = 2
+		c._play("walk", "walk")
+		await t.ticks(step)
+		c._pend_kneel = true
+		var was: Array[Vector2] = [c.figure.bone_at("foot_F"), c.figure.bone_at("foot_B")]
+		for i: int in 20:
+			await t.ticks(1)
+			for k: int in 2:
+				var now: Vector2 = c.figure.bone_at(["foot_F", "foot_B"][k])
+				if absf(now.x - was[k].x) > quick[0]:
+					quick = [snappedf(absf(now.x - was[k].x), 0.001), step, i]
+				was[k] = now
+	t.ok(c.state == "kneel" and quick[0] < 0.08, "走到半步跪下去，脚不一下滑过去", quick)
 
 
 ## 半血上檐：倒挂着砍不到，镜头拉远；滴墨落在哪，喙就啄在哪；架不住、伤两滴；第三下扎住，砍得到；拔出来落地。
