@@ -5,7 +5,7 @@ extends "res://rooms/film/set.gd"
 ## 石板是占位，正式的到了换掉。左边以后会露出残亭右后角一截檐，这里先空着。
 
 const GLB: String = "res://rooms/fall/assets/fall.glb"
-const ROCK: Dictionary[String, Variant] = {"key_gain": 0.30, "sheen": 0.35}
+const ROCK: Dictionary[String, Variant] = {"key_gain": 0.60, "sheen": 0.6}
 const PARTS: Dictionary[String, Array] = {
 	"road": ["ground", "monastery_stone_floor", 2.4, 0.85, 1.0, 0.25, 0.45], "ground": ["ground", "brown_mud_03", 3.0, 0.8, 0.5, 0.21, 0.85],
 	"mud": ["tri", "lichen_rock", 1.8, 0.7, 0.35, 0.25, 0.6], "slab": ["tri", "lichen_rock", 2.4, 0.55, 0.26, 0.25, 0.7],
@@ -19,7 +19,7 @@ const PALE: Dictionary[String, Dictionary] = {
 ## [哪件, 哪一块, 放哪, 左右转几度, 放大几倍, 明暗乘几]
 const THINGS: Array[Array] = [
 	["zc_snag_reach", "", Vector3(2.2, 2.3, -2.6), 0.0, 1.0, 0.35],
-	["zc_cart_stuck", "", Vector3(-0.8, -0.03, -1.2), 0.0, 1.2, 0.45],
+	["zc_cart_stuck", "", Vector3(-0.1, -0.03, -1.15), 0.0, 1.2, 0.45],
 	["zc_slab_lip", "", Vector3(-8.6, 0.0, 0.44), 0.0, 1.0, 0.8], ["zc_slab_end", "", Vector3(-2.2, 0.0, 0.40), 0.0, 1.0, 0.8],
 	["zc_slab_lip", "", Vector3(1.6, 0.0, 0.42), 0.0, 1.0, 0.8],
 ]

@@ -27,8 +27,9 @@ const THINGS: Array[Array] = [
 	["zc_snag_rock", "", Vector3(16.9, -3.26, -3.0), 0.0, 1.0, 0.35],
 	# 路沿的石板，断两处：一处整块掉了，一处翘着断头
 	["zc_slab_lip", "", Vector3(-14.6, 0.0, 0.66), 0.0, 1.0, 0.8], ["zc_slab_lip", "", Vector3(-10.5, 0.0, 0.62), 0.0, 1.0, 0.8],
-	["zc_slab_lip", "", Vector3(-4.9, -0.01, 0.66), 0.0, 1.0, 0.8], ["zc_slab_end", "", Vector3(-1.2, 0.0, 0.58), 0.0, 1.0, 0.8],
-	["zc_slab_lip", "", Vector3(2.5, 0.0, 0.64), 0.0, 1.0, 0.8],
+	["zc_slab_lip", "", Vector3(-4.9, -0.01, 0.66), 0.0, 1.0, 0.8], ["zc_slab_end", "", Vector3(-2.6, 0.0, 0.58), 0.0, 1.0, 0.8],
+	["zc_slab_lip", "", Vector3(0.9, 0.0, 0.64), 0.0, 1.0, 0.8],
+	["zc_step_ledge_up", "", Vector3(4.0, 0.0, 0.0), 0.0, 1.0, 0.6], ["zc_step_ledge_low", "", Vector3(8.0, 0.0, 0.0), 0.0, 1.0, 0.6],
 	["root_cluster_01", "", Vector3(-7.9, -0.50, 1.0), 0.0, 0.35, 0.4],
 	["zc_fence_edge", "_a", Vector3(-10.0, 0.03, -4.8), 0.0, 1.0, 0.25], ["zc_fence_edge", "_b", Vector3(0.2, 0.03, -4.8), 0.0, 1.0, 0.25],
 	["zc_seat_bench", "", Vector3(-3.1, 0.0, -2.2), 0.0, 1.0, 0.25],
@@ -46,6 +47,9 @@ func _models() -> void:
 		add_child(near)
 		for m: MeshInstance3D in near.find_children("*", "MeshInstance3D", true, false):
 			var n: String = str(m.name)
+			if n == "steps" and ResourceLoader.exists(Kit.DIR + "models/zc_step_ledge_up.glb"):
+				m.queue_free()                   # 正式的石阶到了，自己垒的不要
+				continue
 			m.material_override = _mat(PARTS[n], false)
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			if n.begins_with("cliff"):
