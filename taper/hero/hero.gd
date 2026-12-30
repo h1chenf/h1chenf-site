@@ -1374,6 +1374,7 @@ func _draw() -> void:
 		var last: int = -1 if bool(part[3]) else base + int(part[1]) + int(part[2]) - 1
 		figure.toward = base + loco.after(1)
 		figure.part = loco.part
+		figure.soles.plain = loco.kind() != "dash"
 		figure.soles.rest = loco.rest()
 		figure.soles.then = 1.0 / loco.pace
 		figure.soles.gone = loco.part * loco.stride()
@@ -1386,6 +1387,7 @@ func _draw() -> void:
 ## 摆成这一段第 t 格的样子。
 func _pose(clip: Dictionary, t: int, to: int, to_up: float = 0.0, over: Array[Array] = []) -> void:
 	var start: int = clip["start"]
+	figure.soles.plain = false
 	figure.soles.rest = Vector2.INF
 	figure.soles.gone = 0.0
 	figure.show_frame(start + t, to, to_up, over, start + int(clip["n"]) - 1)
