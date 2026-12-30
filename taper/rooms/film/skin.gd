@@ -35,8 +35,13 @@ func _init(m: Node3D) -> void:
 ## 主角的模型自己带着贴图，就照贴图画，一块网格一份料子；没带就什么也不做，还是一身黑影（现在这副就没带）。
 ## 模型里的材质照 glTF 的老规矩：底色一张，法线一张，三合一一张（红 = 缝里暗多少，绿 = 多糙，蓝 = 是不是铁）。
 ## 有法线图的网格，文件里得带切线，不然凹凸是反的。
+## 新老两副身子都挂在他身上、换着看的时候，新的那几块写个记号（meta 叫 new）：只管带记号的，老的还是一身黑影。
 func dress(who: Node3D) -> void:
 	var parts: Array[Node] = who.find_children("*", "MeshInstance3D", true, false)
+	var fresh: Array[Node] = []
+	fresh.assign(parts.filter(func(x: Node) -> bool: return x.has_meta("new")))
+	if not fresh.is_empty():
+		parts = fresh
 	if not parts.any(func(x: MeshInstance3D) -> bool: return _own(x, 0).albedo_texture != null):
 		return
 	for x: MeshInstance3D in parts:
