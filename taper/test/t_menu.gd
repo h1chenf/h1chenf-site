@@ -1,10 +1,12 @@
 extends RefCounted
 ## 标题、选档、设置：三个档各走各的；改键两个对调、不会有动作没了键；设置写盘再读回来一样；菜单开着游戏停着，关菜单那一下不算出招。
+## 样子：标题的字不压在人身上，接着走以后镜头回到平时；她的影子跟着壳变淡；窗口多大字都不出屏幕、不叠在一起、每个字字体里都有。
 
 const Lamps: GDScript = preload("res://world/lamps.gd")
 const Save: GDScript = preload("res://core/save.gd")
 const Settings: GDScript = preload("res://core/settings.gd")
 const Keys: GDScript = preload("res://core/keys.gd")
+const Page: GDScript = preload("res://ui/page.gd")
 const DIR: String = "user://自检菜单"
 
 var t: Node
@@ -15,12 +17,16 @@ func run(test: Node) -> void:
 	t = test
 	m = t.main
 	_clean()
+	var big: Vector2i = m.get_window().size
+	m.get_window().size = Vector2i(1920, 1080)          # 不开窗口跑的时候，窗口只有 64 个点见方
 	var was: String = Save.keep_in(DIR)
 	m.settings.path = DIR + "/settings.json"
 	m._slot = 0
 	m.save.on = true
 	m.take_slot(1)
 	await _slots()
+	await _title()
+	await _fits()
 	await _halt()
 	await _options()
 	_keys()
@@ -35,6 +41,7 @@ func run(test: Node) -> void:
 	m.save.on = false
 	m.deaths = 0
 	m._beaten.clear()
+	m.get_window().size = big
 	m.enter_room("grey")
 	await t.put(0.0)
 
@@ -56,12 +63,18 @@ func _slots() -> void:
 	t.ok(on_ != null and "崖脚" in on_.text and m.room_id == "cliff", "走过的写接着走、在哪盏灯边，底下就是那儿", on_.text if on_ != null else "")
 	t.ok(not m.title.find_children("*", "Button", true, false).any(func(b: Button) -> bool: return "2" in b.text or "二" in b.text), "碎过几次不写在标题上")
 	_button(m.title, "换一个档").pressed.emit()
-	var rows: Array = [_button(m.title, "一　"), _button(m.title, "二　"), _button(m.title, "三　")]
-	t.ok(rows.all(func(b: Button) -> bool: return b != null) and "崖脚" in rows[0].text and "空的" in rows[1].text and "空的" in rows[2].text, "三个档，走到哪、空不空，写得对", rows.map(func(b: Button) -> String: return b.text if b != null else ""))
+	var rows: Array[Button] = m.title.windows
+	t.ok(rows.size() == 3 and "崖脚" in rows[0].text and rows[1].text == "空的" and rows[2].text == "空的", "三扇窗，走到哪、空不空，写得对", rows.map(func(b: Button) -> String: return b.text))
 	t.ok(rows[0].has_focus(), "选中的是上回走的那个")
 	rows[1].pressed.emit()
+	rows[2].pressed.emit()
 	await t.ticks(4)
+	m._menu()
+	t.ok(m.halted() and m.title.going == 1, "挑中了就过去，路上再点、按 Esc 都不算", m.title.going)
+	await t.ticks(m.title.KINDLE + m.title.DARKEN + m.title.DRIFT)
 	t.ok(not m.halted() and m.room_id == "shop" and m.deaths == 0 and m.settings.slot == 2 and m.hero.full == int(m.hero.Nums.shell(0)["hp"]), "换到空档，从头走，壳也是裸的", [m.room_id, m.deaths, m.settings.slot])
+	var at: Vector2 = m.cam.unproject_position(m.room.find_child("lamp_0", true, false).global_position)
+	t.ok(m.title._to.distance_to(at) < 60.0, "那点火停在她桌上那盏灯上", [m.title._to, at])
 	m.save.rest("yakou")
 	t.ok(_disk(1).lamp == "yajiao" and _disk(1).deaths == 2 and _disk(2).lamp == "yakou" and _disk(2).deaths == 0, "两个档各写各的", [_disk(1).lamp, _disk(2).lamp])
 	m.enter_room("cliff")
@@ -77,17 +90,132 @@ func _slots() -> void:
 	t.ok(m.save.deaths == 2 and m.room_id == "cliff" and not m.hero.dead and m._black.color.a == 0.0 and not m.hero.pad.deaf and _disk(2).deaths == 1, "正碎着就回标题换档：不串档，也不会醒了又黑一回，碎的那次还在", [m.save.deaths, m._black.color.a, _disk(2).deaths])
 	m.to_title()
 	_button(m.title, "换一个档").pressed.emit()
-	var wipes: Array = m.title.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == "清掉")
+	var wipes: Array[Button] = m.title.wipes
+	m.title.windows[0].grab_focus()
+	var walk: Array = []
+	for go: String in ["right", "down", "up", "right", "right", "left"]:
+		_go(go)
+		walk.append(m.get_viewport().gui_get_focus_owner())
+	t.ok(walk == [m.title.windows[1], wipes[1], m.title.windows[1], m.title.windows[2], m.title.windows[0], m.title.windows[2]], "键盘、手柄：左右挑窗，往下是清掉，往上回来，到头了绕回去", walk)
+	var mouse: Array = []
+	for c: Control in [m.title.windows[1], wipes[1], wipes[0], m.title.windows[2]]:
+		_point(c)
+		mouse.append(m.get_viewport().gui_get_focus_owner() == c)
+	t.ok(mouse == [true, true, true, true], "鼠标指着哪扇窗、哪个清掉，就是哪个，不用先点", mouse)
+	await t.ticks(40)
+	t.ok(m.title._on[2] < 0.01 and m.title._on[0] > 0.2 and m.title._on[0] < 0.4 and m.title._cold[2] > 0.05, "指着空的那扇：灯不亮，里头看得见空着；别的暗下去", [m.title._on, m.title._cold])
 	t.ok(wipes.size() == 3 and not wipes[1].disabled and wipes[2].disabled, "空档没有东西可清")
 	wipes[1].pressed.emit()
 	t.ok(_disk(2).deaths == 1 and _button(m.title, "算了").has_focus(), "清档先问一句，选中的是算了")
 	_button(m.title, "清掉，不要了").pressed.emit()
 	t.ok(_disk(2).fresh() and not _disk(1).fresh() and m.title.visible, "清的是那一个，别的不动")
+	t.ok(m.title.windows[1].has_focus() and m.title.windows[1].text == "空的", "清完还指着那扇窗，写着空的", m.title.windows[1].text)
 	m._menu()
 	t.ok(m.title.visible and _button(m.title, "接着走") != null, "Esc 退回标题")
 	m._menu()
 	t.ok(m.title.visible, "标题上再按 Esc 不会掉进游戏")
 	m.title.close()
+
+
+## 标题：画面拉远了，字在他脚底下；接着走，镜头自己回到平时。碎得越多，窗里她的影子越淡。
+func _title() -> void:
+	for lamp: String in ["yakou", "yajiao", ""]:
+		m.save.lamp = lamp
+		m.save.home = false
+		m.save.deaths = 0
+		m.to_title()
+		await t.ticks(2)
+		var foot: float = m.cam.unproject_position(m.hero.position).y
+		var words: Button = _button(m.title, "换一个档")
+		t.ok(words.get_global_rect().position.y > foot, "字写在他脚底下的黑里，不压在人身上", [lamp, foot, words.get_global_rect().position.y])
+		var head: float = m.cam.unproject_position(m.hero.position + Vector3(0.0, 1.75, 0.0)).y
+		if lamp != "":
+			t.ok(m.cam.title == 1.0 and foot - head < 1080.0 * 1.75 / 10.5 * 0.9, "标题上镜头停得比平时远", [lamp, foot - head])
+		m.title.close()
+		t.ok(not m.halted(), "点了接着走，当场就能动")
+		var last: float = m.cam.size
+		var jump: float = 0.0
+		for i: int in 240:
+			await t.ticks(1)
+			jump = maxf(jump, absf(log(m.cam.size / last)))
+			last = m.cam.size
+		var now: Array = [m.cam.position, m.cam.size, m.cam.frustum_offset]
+		m.cam.snap()
+		t.ok(m.cam.position.distance_to(now[0]) < 0.02 + absf(m.cam.LEAD) and absf(m.cam.size - now[1]) < 0.001 and m.cam.frustum_offset.distance_to(now[2]) < 0.001 and m.cam.title == 0.0, "过一会儿镜头跟平时一模一样", [lamp, now, m.cam.position])
+		t.ok(jump < 0.05, "镜头是推回去的，中间不跳", [lamp, jump])
+	m.save.lamp = "yajiao"
+	var said: Array = []
+	for n: int in [0, 1, 9, 17]:
+		m.save.deaths = n
+		m.title.open()
+		m.title._turn(true)
+		said.append([m.title._her[m.settings.slot - 1], m.title._cut[m.settings.slot - 1]])
+	t.ok(said[0] == [1.0, 0.0] and range(1, 4).all(func(i: int) -> bool: return said[i][0] < said[i - 1][0] and said[i][1] == 1.0), "碎得越多，窗里她的影子越淡，头一次先少一条", said)
+	m.title.close()
+	await t.ticks(20)
+	t.ok(m.title.get_parent().get_children().all(func(c: Node) -> bool: return c.get_script() == null or not c is Page.Bye), "关掉的那一页自己收拾干净")
+
+
+## 几种窗口：字都在屏幕里，能点的不叠在一起，屏幕上不小于 15 个点，字体里都有这个字。
+func _fits() -> void:
+	var w: Window = m.get_window()
+	var song: FontFile = Page.song()
+	for big: Vector2i in [Vector2i(1920, 1080), Vector2i(960, 540), Vector2i(900, 700), Vector2i(1200, 900), Vector2i(2560, 1080)]:
+		w.size = big
+		await t.ticks(2)
+		m.to_title()
+		await _fit(m.title, "标题", big, song)
+		m.title._turn(true)
+		m.title.wipes[0].pressed.emit()
+		await _fit(m.title, "选档", big, song)
+		m.options.open_from(m.title)
+		await _fit(m.options, "设置", big, song)
+		m.options.close()
+		m.pause.open()
+		await _fit(m.pause, "停住", big, song)
+		if big.x == 1200:                # 开着的时候拖窗口
+			var spot: Control = m.pause._spots()[2]
+			spot.grab_focus()
+			w.size = Vector2i(960, 540)
+			await t.ticks(20)
+			t.ok(m.pause._spots()[2].has_focus() and m.pause._spots()[2] != spot, "开着的时候拖了窗口，照新的大小重搭，选着哪个还选哪个")
+			await _fit(m.pause, "拖过的停住", Vector2i(960, 540), song)
+		m.pause.close()
+	w.size = Vector2i(1920, 1080)
+	await t.ticks(2)
+
+
+func _fit(page: Control, what: String, big: Vector2i, song: FontFile) -> void:
+	await t.get_tree().process_frame
+	await t.get_tree().process_frame
+	var all: Rect2 = Rect2(Vector2.ZERO, m.get_viewport().get_visible_rect().size)
+	var one: float = m.get_viewport().get_final_transform().get_scale().y
+	var out: Array = []
+	var small: Array = []
+	var lost: Array = []
+	var held: Array[Control] = []
+	for c: Control in page.find_children("*", "Control", true, false):
+		var says: String = c.text if c is Label or c is Button else ""
+		if says.strip_edges() == "" and not c is Slider:
+			continue
+		if not all.encloses(c.get_global_rect()):
+			out.append([says, c.get_global_rect()])
+		if says != "":
+			var kind: String = "Button" if c is Button else "Label"
+			var f: Font = c.get_theme_font("font", kind)
+			if c.get_theme_font_size("font_size", kind) * one < 14.9:
+				small.append([says, c.get_theme_font_size("font_size", kind) * one])
+			for ch: String in says:
+				if not (f if f == Page.FANG else song).has_char(ch.unicode_at(0)):
+					lost.append(ch)
+		if c is Button or c is Slider:
+			held.append(c)
+	var over: Array = []
+	for i: int in held.size():
+		for j: int in i:
+			if held[i].get_global_rect().grow(-1.0).intersects(held[j].get_global_rect().grow(-1.0)):
+				over.append([held[i], held[j]])
+	t.ok(out.is_empty() and small.is_empty() and over.is_empty() and lost.is_empty(), "%s，窗口 %d×%d：字都在屏幕里、不叠、够大、字体里都有" % [what, big.x, big.y], [out, small, over, lost])
 
 
 func _halt() -> void:
@@ -114,6 +242,7 @@ func _halt() -> void:
 
 func _options() -> void:
 	m.pause.open()
+	_button(m.pause, "设置").grab_focus()
 	_button(m.pause, "设置").pressed.emit()
 	t.ok(m.options.visible and not m.pause.visible and m.halted(), "停住那页能进设置")
 	var bars: Array[Node] = m.options.find_children("*", "HSlider", true, false)
@@ -144,7 +273,7 @@ func _options() -> void:
 	t.ok(Keys.say_pad("attack") == "B" and Keys.say_pad("dodge") == "X" and m.options._cells["dodge"][1].text == "X", "手柄也能改，两个对调", [Keys.say_pad("attack"), Keys.say_pad("dodge")])
 	t.ok(m.options._cells["left"][1].disabled, "手柄上的方向不能改")
 	m._menu()
-	t.ok(m.pause.visible and not m.options.visible, "退回去还是停住那页")
+	t.ok(m.pause.visible and not m.options.visible and m.get_viewport().gui_get_focus_owner() == _button(m.pause, "设置"), "退回去还是停住那页，还停在设置上", m.get_viewport().gui_get_focus_owner())
 	t.ok(m.pause.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return "G" in l.text), "停住那页的招式跟着写新的键")
 	m._menu()
 	t.ok(not m.halted(), "再退就接着玩")
@@ -206,6 +335,23 @@ func _kept() -> void:
 		f.close()
 		got.fetch()
 		t.ok(got.loud == 10 and got.slot in [1, 3] and Keys.now == Keys.TABLE, "设置写坏了，用原来的", odd)
+
+
+## 按一下方向，挪到哪儿算哪儿。
+func _go(way: String) -> void:
+	for down: bool in [true, false]:
+		var e: InputEventAction = InputEventAction.new()
+		e.action = "ui_" + way
+		e.pressed = down
+		m.get_viewport().push_input(e)
+
+
+## 鼠标挪到它正中。
+func _point(c: Control) -> void:
+	var e: InputEventMouseMotion = InputEventMouseMotion.new()
+	e.position = c.get_global_rect().get_center()
+	e.global_position = e.position
+	m.get_viewport().push_input(e, true)
 
 
 func _disk(n: int) -> Save:

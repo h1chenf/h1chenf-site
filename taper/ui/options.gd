@@ -6,14 +6,21 @@ const Keys: GDScript = preload("res://core/keys.gd")
 
 var waiting: Array = []              ## 等他按键：[动作名, "key" 或 "pad"]，空的 = 没在等
 var _from: Control                   # 从哪一页进来的
+var _spot: int = -1                  # 那一页上选着第几个
 var _cells: Dictionary[String, Array] = {}       # 动作名 → 键盘那一格、手柄那一格
 var _note: Label
 
 
+func _init() -> void:
+	super()
+	on_paper = true
+
+
 func open_from(page: Control) -> void:
 	_from = page
-	page.close()
-	open()
+	_spot = page._spots().find(get_viewport().gui_get_focus_owner())
+	page.close(page.on_paper)
+	open(page.on_paper)
 
 
 func back() -> void:
@@ -21,31 +28,40 @@ func back() -> void:
 		_stop("没改")
 		main.sound.menu("back")
 		return
-	close()
+	var laid: bool = _from != null and _from.on_paper
+	close(laid)
 	if _from != null:
-		_from.open()
+		_from.open(laid)
+		var all: Array[Node] = _from._spots()
+		if _spot >= 0 and _spot < all.size():
+			_from._pick(all[_spot])      # 从哪儿进来的，退回去还停在哪儿
 	main.sound.menu("back")
 
 
 func _build() -> void:
 	waiting = []
 	_cells.clear()
-	var col: VBoxContainer = _sheet(0.86, 14)
-	_label(col, "设置", PAPER)
-	var loud: GridContainer = _grid(col, 3)
+	var px: int = main.hud.least(27)
+	var col: VBoxContainer = _sheet(12, px)
+	_head(col, "设置", ceili(px * 2.0), INK)
+	_gap(col, 2)
+	var loud: GridContainer = _grid(col, 3, 34)
 	_first = null
 	_volume(loud, "总音量", main.settings.loud, func(n: int) -> void: main.settings.loud = n)
 	_volume(loud, "雨声", main.settings.rain, func(n: int) -> void: main.settings.rain = n)
-	_label(col, "按键：点一格，再按想要的键；这个键别的动作在用，两个就对调。方向在手柄上是左摇杆，不能改", PAPER)
+	_gap(col, 10)
+	var say: HBoxContainer = _box(col, HBoxContainer.new(), 34)
+	_label(say, "按键", INK)
+	_label(say, "点一格，再按想要的键。别的动作正用着的，两个就对调")
 	var all: PackedStringArray = Keys.actions()
 	var tall: int = ceili(all.size() / 2.0)
-	var table: GridContainer = _grid(col, 6)
-	for i: int in tall * 2:              # 两栏，先从上往下排完左边一栏
-		var j: int = i / 2 + (tall if i % 2 == 1 else 0)
-		if j < all.size():
-			_line(table, all[j])
-	_note = _label(col, " ")
-	var foot: HBoxContainer = _box(col, HBoxContainer.new(), 14)
+	var two: HBoxContainer = _box(col, HBoxContainer.new(), px * 3)
+	for half: int in 2:                  # 两栏，先从上往下排完左边一栏
+		var table: GridContainer = _grid(two, 3, 10)
+		for i: int in range(half * tall, mini(all.size(), (half + 1) * tall)):
+			_line(table, all[i])
+	_note = _label(col, " ", INK)
+	var foot: HBoxContainer = _line_up(col, 14)
 	_button(foot, "回去（Esc）", back)
 	_button(foot, "按键换回原来的", func() -> void:
 		Keys.reset()
@@ -55,15 +71,15 @@ func _build() -> void:
 
 
 func _volume(to: Container, what: String, now: int, put: Callable) -> void:
-	_label(to, what)
+	_label(to, what, INK)
 	var bar: HSlider = HSlider.new()
 	bar.max_value = main.settings.FULL
 	bar.value = now
-	bar.custom_minimum_size = Vector2(420.0, 0.0)
+	bar.custom_minimum_size = Vector2(theme.default_font_size * 20.0, theme.default_font_size * 1.6)
 	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	to.add_child(bar)
 	_heed(bar)
-	var n: Label = _label(to, str(now), PAPER)
+	var n: Label = _label(to, str(now), INK)
 	bar.value_changed.connect(func(v: float) -> void:
 		put.call(int(v))
 		n.text = str(int(v))
@@ -75,13 +91,15 @@ func _volume(to: Container, what: String, now: int, put: Callable) -> void:
 
 
 func _line(to: Container, action: String) -> void:
-	_label(to, Keys.SAY[action] if Keys.SAY.has(action) else main.hero.moves.get_move(action)["title"])
+	var what: Label = _label(to, Keys.SAY[action] if Keys.SAY.has(action) else main.hero.moves.get_move(action)["title"])
+	what.custom_minimum_size.x = theme.default_font_size * 5.4
 	var pair: Array = []
 	for kind: String in ["key", "pad"]:
 		var b: Button = _button(to, "", _wait.bind(action, kind))
-		b.custom_minimum_size.x = main.hud.least(24) * 6.5
+		b.custom_minimum_size.x = theme.default_font_size * 6.0
 		b.disabled = kind == "pad" and Keys.walks(action)
 		b.focus_mode = Control.FOCUS_NONE if b.disabled else Control.FOCUS_ALL
+		b.add_theme_color_override("font_color", INK)
 		pair.append(b)
 	_cells[action] = pair
 
