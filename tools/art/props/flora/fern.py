@@ -1,5 +1,6 @@
 """蕨。一根细轴两排小叶，像蜈蚣。小叶一片四个三角（当中宽、梢子自己弯；远处那份两个），不用透明贴图。
-zc_fern_a 石缝里长出来的：背后墙上一道斜缝（原点在缝当中，墙在 z = 0），三处各长出几片，长的有一米，短的一拃，全让风带着往左；三根嫩头还卷着。"""
+zc_fern_a 石缝里长出来的：背后墙上一道斜缝（原点在缝当中，墙在 z = 0），三处各长出几片，长的有一米，短的一拃，全让风带着往左；三根嫩头还卷着。
+zc_fern_b 地上长的大蕨，两米宽：里头几片还拱着，外头一圈枯了塌在地上，有的从半腰折了。一片小叶自己又是一排裂片（画在贴图里）。"""
 import argparse, sys
 from kit import *
 import paint
@@ -16,15 +17,16 @@ def sheet(seed):
     return a
 
 
-def leaflets(p, pairs, size, tile, r, lay=24, droop=0.22, miss=0.05, curl=0.0, t0=0.12, wide=0.0155, fat=1.0, every=1, cup=0.25, front=(0.0, 0.50, 0.86), fine=False, blow=0.0):
-    """两排小叶。lay 往梢上斜多少度，droop 自己往下耷多少，miss 掉了几成，curl 枯了往里卷几成，blow 让风扯过去几成。front 叶面朝哪边（长在墙上的朝外朝上，朝着镜头）。
+def leaflets(p, pairs, size, tile, r, lay=24, droop=0.22, miss=0.05, curl=0.0, t0=0.12, wide=0.0155, fat=1.0, every=1, cup=0.25, front=(0.0, 0.50, 0.86), fine=False, blow=0.0, form=None):
+    """两排小叶。form 从根到梢小叶有多长（不给就照石缝蕨）。lay 往梢上斜多少度，droop 自己往下耷多少，miss 掉了几成，curl 枯了往里卷几成，blow 让风扯过去几成。front 叶面朝哪边（长在墙上的朝外朝上，朝着镜头）。
     fine = 一片四个三角（梢子自己弯），不然两个。返回 v, f, n, uv, 走到轴的几成, 小叶上走到几成"""
     front = unit(front)
     x0, y0, x1, y1 = tile
     V, N_, U, S, T = [], [], [], [], []
-    cut = [0, 0.30, 0.30, 0.68, 0.68, 1] if fine else [0, 0.42, 0.42, 1]
+    a0, a1 = (0.30, 0.68) if form is None else (0.13, 0.62)                # 哪儿最宽：大蕨的小叶根上就宽
+    cut = [0, a0, a0, a1, a1, 1] if fine else [0, 0.42, 0.42, 1]
     for k in range(0, pairs, every):
-        g = t0 + (1 - t0) * (k + 0.5) / pairs
+        g = t0 + (1 - t0) * ((k + 0.5) / pairs) ** (1 if form is None else 0.86)
         for sd in (-1, 1):
             u = min(max(g + r.uniform(-0.25, 0.25) / pairs, 0), 1)
             a, b, l0 = r.uniform(), r.normal(0, 6), r.uniform(0.85, 1.12)
@@ -33,17 +35,17 @@ def leaflets(p, pairs, size, tile, r, lay=24, droop=0.22, miss=0.05, curl=0.0, t
             q, d, side = p.at(u)
             side = unit(np.cross(d, front) + side * (0.25 if side @ np.cross(d, front) > 0 else -0.25))
             up = unit(np.cross(side, d))
-            l = size * (0.26 + 0.74 * step(0.0, 0.50, g)) * (1 - 0.45 * step(0.78, 1.0, g)) * l0 * (1 - 0.45 * curl * r.uniform(0.3, 1))
+            l = size * ((0.26 + 0.74 * step(0.0, 0.50, g)) * (1 - 0.45 * step(0.78, 1.0, g)) if form is None else form(g)) * l0 * (1 - 0.45 * curl * r.uniform(0.3, 1))
             c, s = np.cos(np.radians(lay + b)), np.sin(np.radians(lay + b))
             go = unit(side * sd * c + d * s + up * r.normal(0.06, 0.10) - UP * droop * r.uniform(0.6, 1.4) + LEFT * blow * r.uniform(0.5, 1.4))
             tip = unit(go - UP * (0.35 + 1.4 * curl) + d * 0.15 - side * sd * 0.8 * curl + LEFT * blow * 0.8)
-            w = unit(np.cross(up, go)) * wide * fat * l0 * (0.75 + 0.25 * step(0, 0.4, g)) / 2 * (1 - 0.45 * curl)
+            w = unit(np.cross(up, go)) * wide * fat * l0 * (0.75 + 0.25 * step(0, 0.4, g) if form is None else 0.40 + 0.60 * form(g)) / 2 * (1 - 0.45 * curl)
             nn = unit(up * (1 if up[1] >= 0 else -1) + go * 0.1)
             ww = w / np.linalg.norm(w) * cup
             if fine:
-                m = q + go * l * 0.30 + up * l * 0.03
-                h = m + unit(go + tip) * l * 0.38
-                e = h + tip * l * 0.32
+                m = q + go * l * a0 + up * l * 0.03
+                h = m + unit(go + tip) * l * (a1 - a0)
+                e = h + tip * l * (1 - a1)
                 V.append([q, m - w, m + w, h - w * 0.74, h + w * 0.74, e])
                 N_.append([nn, unit(nn - ww), unit(nn + ww), unit(nn - ww + go * 0.2), unit(nn + ww + go * 0.2), unit(nn + go * 0.45)])
             else:
@@ -59,7 +61,7 @@ def leaflets(p, pairs, size, tile, r, lay=24, droop=0.22, miss=0.05, curl=0.0, t
     return np.array(V).reshape(-1, 3), f, np.array(N_).reshape(-1, 3), np.array(U).reshape(-1, 2), np.array(S).reshape(-1), np.array(T).reshape(-1)
 
 
-def frond(c, root, d, long, soft, pairs, size, kind, wind=0.5, curl=0.0, miss=0.05, weak=(), rank=0.0, tip=True, thick=0.0062, droop=0.22, wide=0.0155, floor=None, front=(0.0, 0.50, 0.86), fine=True, blow=0.0):
+def frond(c, root, d, long, soft, pairs, size, kind, wind=0.5, curl=0.0, miss=0.05, weak=(), rank=0.0, tip=True, thick=0.0062, droop=0.22, wide=0.0155, floor=None, front=(0.0, 0.50, 0.86), fine=True, blow=0.0, form=None):
     """一整片：轴、两排小叶、梢上顶着的一片长的"""
     r = c.r
     ph = r.uniform()
@@ -67,14 +69,19 @@ def frond(c, root, d, long, soft, pairs, size, kind, wind=0.5, curl=0.0, miss=0.
     ride = 0.22 * long / 0.7
     c.add(Ribbon(p, thick * (1 - 0.65 * p.s), c.where['轴'], 40, show=0.95), ride=(0, ride), phase=ph, rank=rank, least=5, heed=2.0)
     seed = int(r.integers(1 << 30))
-    v, f, n, uv, s, t = leaflets(p, pairs, size, c.where[kind], np.random.default_rng(seed), droop=droop, miss=miss, curl=curl, wide=wide, front=front, fine=fine, blow=blow)
-    v2, f2, n2, uv2, s2, t2 = leaflets(p, pairs, size, c.where[kind], np.random.default_rng(seed), droop=droop, miss=miss * 0.5, curl=curl, wide=wide, fat=1.75, every=2, front=front, blow=blow)
+    how = dict(droop=droop, curl=curl, wide=wide, front=front, blow=blow, form=form)
+    v, f, n, uv, s, t = leaflets(p, pairs, size, c.where[kind], np.random.default_rng(seed), miss=miss, fine=fine, **how)
+    v2, f2, n2, uv2, s2, t2 = leaflets(p, pairs, size, c.where[kind], np.random.default_rng(seed), miss=miss * 0.5, fat=1.75, every=2, **how)
+    if floor is not None:                                              # 趴在地上的，小叶也不许扎进地里
+        for a, b in ((v, t), (v2, t2)):
+            up = floor + 0.004 + 0.030 * b * (0.5 + 0.5 * noise(a[:, 0] * 23, a[:, 2] * 23, seed % 97))
+            a[:, 1] = np.maximum(a[:, 1], up)
     x = Patch(v, f, n, uv, ride * s ** 1.5 + 0.02 * t, far=(v2, f2, n2, uv2), shake=0.25 + 0.75 * t)
     x.far_ride, x.far_shake = ride * s2 ** 1.5 + 0.02 * t2, 0.25 + 0.75 * t2
     c.add(x, phase=ph, flutter=0.45, rank=rank)
     if tip:
-        q = grow(p.p[-1], p.d[-1], size * 0.9, 6, wind=0.5, wob=0.5, rng=r)
-        c.add(Ribbon(q, wide * np.sin(np.pi * np.clip(q.s * 0.86 + 0.14, 0, 1)) ** 0.8, c.where[kind], 50, show=0.9), ride=(ride, ride + 0.03), phase=ph, flutter=0.5, rank=rank + 0.3, least=2)
+        q = grow(p.p[-1], p.d[-1], size * (0.9 if form is None else 0.36), 6, wind=0.5, wob=0.5, rng=r)
+        c.add(Ribbon(q, wide * (1 if form is None else 0.45) * np.sin(np.pi * np.clip(q.s * 0.86 + 0.14, 0, 1)) ** 0.8, c.where[kind], 50, show=0.9), ride=(ride, ride + 0.03), phase=ph, flutter=0.5, rank=rank + 0.3, least=2)
     return p
 
 
@@ -173,8 +180,86 @@ def fern_a(z=lambda x, y: 0.0, crack=((0.30, 0.17), (0.00, -0.05), (-0.27, -0.24
     return c
 
 
+def comb(seed, real, tone=0.24, dry=0.3, dim=False):
+    """大蕨的一片小叶：当中一根细轴，两边一排一排裂片，裂片边上带齿；裂片和裂片之间是空的，涂黑"""
+    def paint_(w, h):
+        x, s = paint.grid(w, h)
+        mw, ml = real
+        ax, side = np.abs(x), np.sign(x)
+        v = (s * ml - ax * mw / 2 * 0.60) / 8.5 + 0.5 * (side > 0)
+        i = np.floor(v)
+        f = v - i - 0.5
+        long = 0.86 + 0.16 * noise(i * 3.7 + side * 9, 0 * s + 1.5, seed)
+        half = 0.43 * (1 - 0.70 * step(0.45, 1.0, ax / long)) + 0.05 * np.cos(ax * mw / 2 / 1.5 * 2 * np.pi)
+        on = step(half + 0.06, half - 0.06, np.abs(f)) * step(long + 0.05, long - 0.05, ax)
+        rib = bell(x * mw / 2, 1.0)
+        on = np.maximum(on, rib)
+        mid = bell(f, 0.055) * on
+        vein = 0.5 + 0.5 * np.cos((np.abs(f) * 9 + ax * mw / 2 / 1.5) * 2 * np.pi)
+        old = step(-0.15, 0.35, fbm(x * 1.6, s * 6, seed, 3) + dry - 0.45 + 0.6 * step(0.5, 1.0, ax) * dry + 0.3 * noise(i * 1.9, side * 3.3, seed + 5))
+        spore = bell(np.abs(f) - 0.19, 0.06) * step(0.2, 0.6, np.cos(ax * mw / 2 / 1.7 * 2 * np.pi)) * step(0.85, 0.7, ax)
+        t = tone * (0.58 + 0.42 * old) * (1 + 0.45 * mid + 0.16 * (vein - 0.5) + 0.25 * fbm(x * 4, s * 20, seed + 1, 3)) * (1 - 0.45 * spore) * (0.5 + 0.5 * step(0.0, 0.2, s)) * (1 + 0.5 * rib)
+        bead = step(0.30, 0.55, noise(x * 4, s * ml / 7, seed + 2)) * on
+        rough = 0.62 + 0.12 * old - 0.22 * bead
+        if dim:
+            t, rough = t * 0.42, np.full_like(t, 0.92)
+        return dict(c=paint.tint(np.maximum(t * on, 0.004), paint.GREEN, paint.BROWN, old), h=(0.7 * on + 0.35 * mid + 0.25 * spore) - 0.4 * ax ** 2, rough=rough * on + 0.95 * (1 - on), damp=(0.35 + 0.35 * bead) * on * (0.1 if dim else 1), ao=0.25 + 0.75 * on, real=real)
+    return paint_
+
+
+def sheet_b(seed):
+    a = Atlas(512, 384)
+    a.column(72, ('羽一', 512, comb(seed + 1, (40, 165), tone=0.29, dry=0.25)))
+    a.column(72, ('羽二', 512, comb(seed + 2, (40, 165), tone=0.25, dry=0.6)))
+    a.column(72, ('羽暗', 512, comb(seed + 3, (40, 165), tone=0.26, dim=True)))
+    a.column(72, ('羽枯', 512, comb(seed + 4, (40, 165), tone=0.21, dry=1.2)))
+    a.column(40, ('轴', 512, paint.cane(seed + 5, (22, 1200), [], tone=0.12, foot=(0.0, 0.30))))
+    a.column(40, ('根毛', 256, paint.lock(seed + 6, (14, 60), tone=0.07)), ('叶暗', 256, paint.pinna(seed + 7, (13, 60), tone=0.18, dim=True)))
+    return a
+
+
+def fern_b():
+    c = Clump(73)
+    c.where = atlas.where
+    r = c.r
+    form = lambda g: float((0.45 + 0.55 * step(0.0, 0.30, g)) * (1 - 0.80 * step(0.42, 1.05, g)))
+    # 离开竖直几度（负的朝右）、转到哪边、多长、多软、几对、小叶多长、哪种、风、折在哪儿、卷几成、塌在地上
+    for lean, face, long, soft, k, size, kind, wind, weak, curl, down in [
+            (10, 0, 1.42, 2.6, 27, 0.165, '羽一', 0.75, (), 0.0, False),                    # 领头的，拱起来往左
+            (28, 48, 1.30, 3.6, 25, 0.155, '羽二', 0.65, (), 0.0, False),
+            (-14, -30, 1.18, 2.0, 24, 0.145, '羽暗', 0.70, (), 0.0, False),
+            (-36, 26, 1.06, 3.0, 22, 0.140, '羽一', 0.95, (), 0.0, False),                  # 右边的，让风拽回来
+            (46, -24, 1.26, 4.0, 24, 0.150, '羽暗', 0.50, (), 0.0, False),
+            (50, 84, 0.98, 5.0, 20, 0.135, '羽二', 0.35, (), 0.0, False),
+            (12, -70, 1.05, 2.4, 21, 0.135, '羽暗', 0.5, [(0.62, 0.0030)], 0.0, False),     # 折了的
+            (-52, 60, 0.98, 2.4, 21, 0.130, '羽二', 0.4, [(0.46, 0.0015)], 0.10, True),
+            (58, 22, 1.02, 6.0, 20, 0.135, '羽枯', 0.35, [(0.42, 0.010)], 0.20, True),      # 塌在地上的一圈
+            (-62, -14, 0.88, 8.0, 18, 0.120, '羽枯', 0.2, [(0.35, 0.010)], 0.30, True),
+            (66, 66, 0.86, 9.0, 17, 0.125, '羽枯', 0.3, (), 0.35, True),
+            (-60, 110, 0.74, 9.0, 16, 0.110, '羽暗', 0.2, (), 0.20, True),
+            (72, -30, 0.80, 9.0, 16, 0.115, '羽枯', 0.3, (), 0.40, True)]:
+        f = np.radians(face)
+        out = np.array([-np.cos(f) * np.sign(lean), 0, np.sin(f)]) * 0.045
+        frond(c, np.array([0.10, 0.045, 0.0]) + out + r.normal(0, 0.008, 3), aim(lean, face), long, soft, k, size, kind, miss=0.04 + 0.25 * curl, wind=wind, weak=weak, curl=curl, front=(-0.15, 0.62, 0.77), blow=0.16, form=form, wide=0.038, thick=0.0125, droop=0.20, floor=0.006 if down else None)
+    # 当中还没醒的几个卷头，裹着褐毛
+    for x, z, lean, big in [(0.09, 0.03, 6, 0.030), (0.14, 0.01, -14, 0.026), (0.06, -0.02, 18, 0.024)]:
+        crook(c, (x, 0.03, z), aim(lean, 30), 0.075, big, turns=1.2, thick=0.018)
+    # 老叶柄的茬：一圈黑尖，朝外张着，把根挡住
+    m = 30
+    a = r.uniform(0, 2 * np.pi, m)
+    root = np.stack([0.10 + np.cos(a) * r.uniform(0.01, 0.075, m), np.full(m, 0.0), np.sin(a) * r.uniform(0.01, 0.07, m)], 1)
+    go = unit(np.stack([np.cos(a) * 0.7, r.uniform(0.5, 1.3, m), np.sin(a) * 0.7], 1))
+    c.add(spikes(root, go * r.uniform(0.06, 0.15, m)[:, None], 0.020, c.where['根毛'], 0.0, r), phase=0.5, rank=0.2, dark=0.6)
+    return c
+
+
 if __name__ == '__main__':
-    """fern.py　一面平墙上的。　fern.py on 石头.glb 出的名字 --crack "x,y x,y x,y" [--piece 哪一块]　长在那块石头的三个地方（头一处最旺，第三处最小），深浅照石头的面，原点跟石头一样"""
+    """fern.py　一面平墙上的。　fern.py b　地上的大蕨。　fern.py on 石头.glb 出的名字 --crack "x,y x,y x,y" [--piece 哪一块]　长在那块石头的三个地方（头一处最旺，第三处最小），深浅照石头的面，原点跟石头一样"""
+    if sys.argv[1:] == ['b']:
+        atlas = sheet_b(940)
+        c = fern_b()
+        save('zc_fern_b', atlas, c.mesh(2650), c.mesh(860, far=True))
+        sys.exit()
     atlas = sheet(900)
     if len(sys.argv) > 1 and sys.argv[1] == 'on':
         a = argparse.ArgumentParser()
