@@ -12,4 +12,8 @@ SETS = {
     'zc_snag_shrub': dict(size=2048, rays=5, pieces=[dict(src='snag_shrub', faces=6500, dense=1.0, step=0.0065, far=0.35, thick=True, rain=RAIN, twig=0.60)]),
     'zc_snag_sapling': dict(size=2048, rays=5, pieces=[dict(src='snag_sapling', faces=6500, dense=1.0, step=0.0065, far=0.35, thick=True, rain=RAIN, twig=0.65)]),
     'zc_fallen_snap': dict(size=2048, rays=5, pieces=[dict(src='fallen_snap', faces=12500, dense=1.0, step=0.0085, far=0.45, thick=True, rain=RAIN, twig=0.55)]),
+    'zc_fallen_bough': dict(size=2048, rays=5, pieces=[dict(src='fallen_bough', faces=8000, dense=1.0, step=0.0075, far=0.40, thick=True, rain=RAIN, twig=0.60)]),
+    'zc_stump_hollow': dict(size=2048, rays=6, pieces=[dict(src='stump_hollow', faces=9500, dense=1.0, step=0.0065, far=0.40, thick=True, rain=(40000, 0.010, 200, 0.998), twig=0.9)]),
+    'zc_fallen_log': dict(size=2048, rays=6, pieces=[dict(src='fallen_log', faces=11500, dense=1.0, step=0.0065, far=0.40, thick=True, rain=(40000, 0.010, 200, 0.998), twig=0.9)]),
+    'zc_stump_saw': dict(size=2048, rays=6, pieces=[dict(src='stump_saw', faces=8000, dense=1.0, step=0.0055, far=0.35, thick=True, rain=(40000, 0.009, 200, 0.998), twig=0.9)]),
 }

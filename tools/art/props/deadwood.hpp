@@ -4,7 +4,8 @@
 //   static float cover(v3 at, const spot& h)   这一块皮还在不在，大于 0 在
 //   static const hide HIDE                      皮是哪种（一块多宽多长多厚、缝多宽）
 //   可选，写在 #include 这个文件之前：#define EXTRA，再写 static float extra(v3 p, float d, spot* h, bool thick)，这件自己独有的形（尖茬、土坨、石头）；
-//   #define TRIM(t, p, a, b, r, d, end) 只切某一股的断口，返回切完离表面多远；#define MOSS(p, up) 哪儿长苔；#define FLESH(q, s, x, u, v, r) 粗细再乘几（藤的节）；#define REND(t, s, a, b, r, d, end) 照着表撕开的茬（见 rend.hpp）
+//   #define TRIM(t, p, a, b, r, d, end) 只切某一股的断口，返回切完离表面多远；#define MOSS(p, up) 哪儿长苔；#define FLESH(q, s, x, u, v, r) 粗细再乘几（藤的节）；#define REND(t, s, a, b, r, d, end) 照着表撕开的茬（见 rend.hpp）；
+//   #define OTHER，再写 other_skin、other_paint：这件自己的料子（蘑菇、锯开的面），extra 里把 h->mat 写成 3 往上
 #pragma once
 #include "grow.hpp"
 
@@ -107,8 +108,8 @@ static float bunch(v3 p, spot* out, bool thick_only = false) {
 		float collar = q.root > 0 && h.s < q.root * 0.9f + 12.0f * r ? 1.0f + (q.kind ? 0.12f : 0.42f) * std::exp(-std::max(h.s - q.root * 0.9f, 0.0f) / (r * 1.7f)) : 1.0f;      // 枝从母枝上长出来的地方粗一圈；扫出来的细枝这里少粗一点，不然 lib.py 会当它还埋在母枝里，从半空里起头
 		float d = (std::sqrt(l * l + sqr(dot(e, k))) - girth(q, h.s, mix(q.x[bi], q.x[bi + 1], bt), a / l, b / l, r) * collar) * 0.86f;
 		if (q.flat > 0) {                                                                          // 扁的：边是毛的，顺着丝裂成几缕，越近头裂得越开
-			const float f = q.turn * h.s, c = std::cos(f), z = std::sin(f), y = b * c - a * z, sd = q.seed * 0.7f, head = q.torn ? sat(1.0f - (q.s.back() - h.s) / (0.45f * q.s.back())) : 0.0f;
-			const float w = r * (0.88f + 0.50f * gn(V(h.s * 3.5f, sd, y > 0 ? 0.0f : 5.0f), 607) + 0.34f * gn(V(h.s * 11.0f, sd, y > 0 ? 3.0f : 8.0f), 608) + 0.24f * gn(V(h.s * 34.0f, sd, y > 0 ? 3.0f : 8.0f), 610)), x = a * c + b * z + q.cup * y * y / r + 0.35f * r * q.flat * gn(V(h.s * 5.0f, sd, 2.0f * y / r), 617);
+			const float f = q.face + q.turn * h.s, c = std::cos(f), z = std::sin(f), y = b * c - a * z, sd = q.seed * 0.7f, head = q.torn ? sat(1.0f - (q.s.back() - h.s) / (0.45f * q.s.back())) : 0.0f;
+			const float rag = std::min(1.0f, 0.065f / r), w = r * (0.88f + 0.50f * gn(V(h.s * 3.5f, sd, y > 0 ? 0.0f : 5.0f), 607) + rag * (0.34f * gn(V(h.s * 11.0f, sd, y > 0 ? 3.0f : 8.0f), 608) + 0.24f * gn(V(h.s * 34.0f, sd, y > 0 ? 3.0f : 8.0f), 610))), x = a * c + b * z + q.cup * y * y / r + 0.35f * r * q.flat * gn(V(h.s * 5.0f, sd, 2.0f * y / r), 617);
 			const float t = std::max(r * q.flat * (1.0f + 0.6f * gn(V(h.s * 6.0f, sd, y * 1.6f / r), 609)), 0.0055f);
 			const float rift = std::fabs(gn(V(y / r * 1.35f + sd, h.s * 1.1f, 0.0f), 618) + 0.10f * gn(V(y / r * 5.0f, h.s * 9.0f, sd), 619)) - 0.03f - 0.16f * head * head;      // 裂缝离这儿多远（按半边宽算）
 			d = smax(std::fabs(y) - w, std::fabs(x) - t, 0.6f * t) * 0.92f;
@@ -352,6 +353,10 @@ static inline float lichen_at(v3 p, float* in = nullptr) {           // 一朵�
 	if (in) *in = c.f1 / size;
 	return step01(size, size - 0.05f, c.f1);
 }
+#ifdef OTHER                                                                                       // 这件自己的料子（蘑菇、锯开的面）：extra 里把 h->mat 写成 3 往上
+static float other_skin(v3 p, const spot& h, float d);
+static Paint other_paint(v3 p, v3 n, const spot& h, float cave, float edge);
+#endif
 #ifndef EXTRA_SKIN
 #define EXTRA_SKIN(p, h, d) (d)
 #endif
@@ -367,6 +372,9 @@ static float skin(v3 p) {
 		const v3 K = V(4.2f, 2.6f, 4.2f); plate c = plates(p * K + V(gn(p * 3.0f, 861), gn(p * 3.0f, 862), gn(p * 3.0f, 863)) * 0.10f, K, 836, 0.95f);
 		return d + 0.0028f * fbm(p * 24.0f, 3, 835) + 0.0038f * step01(0.0055f, 0.0008f, c.e + 0.0016f * gn(p * 45.0f, 839)) * step01(0.02f, 0.30f, gn(p * 2.3f, 838)) - 0.0008f * gn(p * 150.0f, 837);
 	}
+#ifdef OTHER
+	if (h.mat >= 3) return other_skin(p, h, d);
+#endif
 	if (d < -0.05f) return d;
 	fibre g = fibres(p, h); crust c = bark_at(p, h);
 	float wd = d + wood_wear(g).cut * (h.raw ? 0.40f : 1.0f);          // 撕开的生木头平一些，只有一条条细长的丝
@@ -381,6 +389,9 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 	(void)ao;
 	spot h; form(p, &h, false);
 	float low = step01(0.45f, 0.0f, p.y);
+#ifdef OTHER
+	if (h.mat >= 3) return other_paint(p, n, h, cave, edge);
+#endif
 	if (h.mat == 1 || (h.t < 0 && h.mat != 2)) {                       // 泥：黑的，低处汪着水
 		cell c = worley(p * 34.0f, 683, 1.0f); float grit = rnd(c.id) < 0.22f && c.f1 < 0.26f ? 1.6f : 0.0f, dry = step01(-0.10f, 0.35f, gn(p * 3.7f, 704) + 0.35f * n.y + 0.4f * edge - 0.3f * cave);
 		float t = 0.074f * mix(1.0f, 1.65f, dry) * (1.0f + 0.5f * gn(p * 11.0f, 701) + 0.6f * gn(p * 70.0f, 702) + grit) * mix(1.0f, 0.34f, cave) * (1.0f + 0.7f * edge);      // 底下湿的是黑的，翘起来那层干了，浅一点

@@ -50,7 +50,7 @@ static int plant(int sd) {
 	habit r; r.seed = sd; r.role = 1; r.pull = V(0.05f, -0.9f, 0); r.drag = 0.46f; r.longy = 0.62f; r.ang0 = 26; r.ang1 = 62; r.side = 0.36f; r.snap = 0.42f; r.lost = 0.05f; r.stub = 0.28f; r.kink = 0.56f; r.flat = 1.0f; r.room = 0.055f; r.wig = 0.20f; r.gap = 0.105f;
 	r.in = [](v3 p) { return p.y > 0.03f && p.x < 3.05f && p.y < 2.66f && p.z < 1.25f && p.z > -1.05f ? 1.0f : 0.0f; };
 	grower g(r);
-	for (int t : roots) { g.dress(t, 0.50f, 0.98f, 0.30f, 0.26f, 0.52f, 0.0f); g.lead(t); }
+	for (int t : roots) { bool right = T[t].p.back().x > 2.20f; g.dress(t, right ? 0.60f : 0.50f, 0.98f, right ? 0.55f : 0.34f, 0.26f, 0.52f, 0.0f); if (!right) g.lead(t); }      // 朝右那圈细须只留一半，省得像一团毛线
 	g.run();
 	habit h; h.seed = sd + 100; h.pull = V(-0.35f, 0.25f, 0); h.drag = 0.20f; h.longy = 0.95f; h.ang0 = 28; h.ang1 = 60; h.side = 0.60f; h.snap = 0.42f; h.lost = 0.20f; h.room = 0.10f;
 	h.in = [](v3 p) { return p.y > 0.05f && p.y < 2.60f && p.x > -3.65f && p.z > -1.65f && p.z < 0.85f ? 1.0f : 0.0f; };
