@@ -7,6 +7,6 @@
 static const box BOX = {{-5.6f, -6.60f, -3.10f}, {5.0f, -1.40f, 3.15f}};
 #include "brow.hpp"
 #include "crag.hpp"
-static const crag& MAIN() { static const crag c("coastal_cliff_04", -3.9f, V(30.0f, 6.4f, 0), V(27.5f, 6.2f, 0), V(32.0f, 6.0f, 0), 5.0f, 27.0f, 1.60f, 0.80f, 0.26f); return c; }
+static const crag& MAIN() { static const crag c("coastal_cliff_04", -3.9f, V(30.0f, 6.4f, 0), V(27.5f, 6.2f, 0), V(32.0f, 6.0f, 0), 5.0f, 27.0f, 1.60f, 0.62f, 0.20f); return c; }
 static const coat& FINE() { static const coat c("rock_face_03", 0.25f, 1.0f, -35.0f, 0.9f, 0.5f, 0.8f, 0.3f); return c; }
 #include "brow_end.hpp"

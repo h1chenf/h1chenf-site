@@ -35,6 +35,15 @@ static inline float notches(float y, float h, int seed) {
 	float t = y / h; int i = (int)std::floor(t); float f = t - i;
 	return mix(rnd1(i, seed), rnd1(i + 1, seed), step01(0.80f, 0.97f, f)) + 0.22f * (f - 0.5f) * (rnd1(i, seed + 7) - 0.35f);
 }
+// 照着画好的轮廓立起来：离这个多边形多远（里头是负的），点按顺序排，x 往右 y 往上
+static inline float poly_d(float x, float y, const float (*q)[2], int n) {
+	float d = 1e9f; bool in_ = false;
+	for (int i = 0, j = n - 1; i < n; j = i++) {
+		const float ex = q[j][0] - q[i][0], ey = q[j][1] - q[i][1], wx = x - q[i][0], wy = y - q[i][1], t = clampf((wx * ex + wy * ey) / (ex * ex + ey * ey), 0.0f, 1.0f);
+		d = std::fmin(d, sqr(wx - ex * t) + sqr(wy - ey * t)); if ((q[i][1] > y) != (q[j][1] > y) && x < q[i][0] + (y - q[i][1]) / (q[j][1] - q[i][1]) * ex) in_ = !in_;
+	}
+	return in_ ? -std::sqrt(d) : std::sqrt(d);
+}
 // 断面不是镜子一样平的：大的弯一点，小的再弯一点
 static inline v3 warped(v3 p, float big, float amt, int s) {
 	v3 q = p * (1.0f / big);
