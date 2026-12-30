@@ -2,7 +2,7 @@
 """几件烘好的摆一张：glance_sheet.py 出图.png 件,件,件 [--yaw 0] [--cell 宽x高] [--mode 0] [--zoom 1]：每件自己量好大小，正好装满一格"""
 import sys,json,struct,subprocess,argparse,os
 from PIL import Image,ImageDraw
-q=argparse.ArgumentParser(); q.add_argument('out'); q.add_argument('names'); q.add_argument('--yaw',default='0'); q.add_argument('--cell',default='960x540'); q.add_argument('--mode',default='0'); q.add_argument('--cols',type=int,default=2); q.add_argument('--kit',default='/tmp/taper-props/kit'); a=q.parse_args([' '+x if x[:1]=='-' and x[1:2].isdigit() else x for x in sys.argv[1:]])
+q=argparse.ArgumentParser(); q.add_argument('out'); q.add_argument('names'); q.add_argument('--yaw',default='0'); q.add_argument('--cell',default='960x540'); q.add_argument('--mode',default='0'); q.add_argument('--cols',type=int,default=2); q.add_argument('--kit',default=os.environ.get('TAPER_PROPS','/tmp/taper-props')+'/kit'); a=q.parse_args([' '+x if x[:1]=='-' and x[1:2].isdigit() else x for x in sys.argv[1:]])
 W,H=map(int,a.cell.split('x')); here=os.path.dirname(os.path.abspath(__file__)); jobs=[]
 for n in a.names.split(','):
     b=open(f'{a.kit}/models/zc_{n}.glb','rb').read(); g=json.loads(b[20:20+struct.unpack('<I',b[12:16])[0]]); lo=[9e9]*3; hi=[-9e9]*3

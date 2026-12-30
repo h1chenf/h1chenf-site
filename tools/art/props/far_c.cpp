@@ -72,9 +72,14 @@ static const coat& FINE() { static const coat c("excavated_soil_wall", 5.0f, 1.0
 static const float TONE = 1.15f;
 static float lip(v3 p) { return 99.0f; }
 static float wetfoot(v3 p) { return 0.0f; }
-static float tint(v3 p) {                                    // 隔着雾看：朝右浅、朝左深，沟底黑，几道硬土层比别处深一线
+// 主美定的：山脊只许比山身亮一点点，不然缩小了一看是积雪。照得到光的地方颜色压深，细脊压得最狠，只有最上头三分之一放松些
+static float unsnow(v3 p, float top) {
+	const float lit = step01(-0.05f, 0.25f, dot(G.up(p, 0.14f), SUN)), broad = step01(0.0f, 0.40f, dot(MID.up(p, 2.2f), SUN)), high = step01(0.52f * top, 0.80f * top, p.y);
+	return mix(1.0f, mix(0.12f, mix(0.24f, 0.55f, high), broad), lit);
+}
+static float tint(v3 p) {                                    // 隔着雾看：朝左深，沟底黑，几道硬土层比别处深一线
 	const v3 n = MID.up(p, 0.9f), q = p * (1.0f / BIG);
-	return (1.0f + 0.45f * step01(0.10f, 0.65f, n.x) - 0.30f * step01(0.10f, 0.65f, -n.x)) * (1.0f - 0.35f * hardband(q.x, q.y)) * mix(0.55f, 1.0f, step01(-0.5f, 0.3f, jut(G, p, 1.8f)));
+	return unsnow(p, 37.0f) * (1.0f - 0.30f * step01(0.10f, 0.65f, -n.x)) * (1.0f - 0.35f * hardband(q.x, q.y)) * mix(0.55f, 1.0f, step01(-0.5f, 0.3f, jut(G, p, 1.8f)));
 }
 #define SHADE(p) tint(p)
 #include "hide.hpp"

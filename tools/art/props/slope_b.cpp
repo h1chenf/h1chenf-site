@@ -12,11 +12,11 @@ static const box BOX = {{-8.45f, -0.34f, -9.60f}, {8.45f, 7.10f, 1.05f}};
 
 #include "gully.hpp"
 // ---- 三道脊：从岗顶往跟前弯下来的一道、往右缓下去的一道、往左陡下去的一道。每个点：横、往里、多高 ----
-struct rib { int n; float p[10][3]; };
+struct rib { int n; float p[11][3]; };
 static const rib RIB[] = {
-	{7, {{-2.35f, 7.70f, 6.25f}, {-2.95f, 6.55f, 5.72f}, {-2.35f, 5.30f, 5.12f}, {-1.05f, 4.25f, 4.55f}, {-0.75f, 3.10f, 3.98f}, {-1.75f, 2.10f, 3.45f}, {-2.30f, 0.95f, 2.72f}}},
-	{10, {{-2.35f, 7.70f, 6.25f}, {-1.35f, 7.95f, 5.78f}, {-0.35f, 7.95f, 5.86f}, {0.85f, 7.75f, 5.28f}, {2.00f, 7.60f, 4.55f}, {2.95f, 7.45f, 4.32f}, {3.75f, 7.05f, 3.42f}, {5.10f, 6.35f, 2.35f}, {6.90f, 5.35f, 1.12f}, {8.70f, 4.35f, 0.10f}}},
-	{7, {{-2.35f, 7.70f, 6.25f}, {-3.15f, 7.75f, 5.48f}, {-4.05f, 7.45f, 4.72f}, {-5.05f, 7.05f, 4.45f}, {-5.85f, 6.40f, 3.05f}, {-7.10f, 5.45f, 1.45f}, {-8.70f, 4.55f, 0.05f}}},
+	{7, {{-2.90f, 7.70f, 6.20f}, {-3.40f, 6.55f, 5.70f}, {-2.80f, 5.40f, 5.12f}, {-1.40f, 4.35f, 4.55f}, {-0.95f, 3.15f, 3.95f}, {-1.95f, 2.10f, 3.40f}, {-2.55f, 0.95f, 2.66f}}},
+	{11, {{-2.90f, 7.70f, 6.20f}, {-2.10f, 7.95f, 5.70f}, {-1.15f, 8.05f, 5.42f}, {0.00f, 7.90f, 4.68f}, {1.05f, 7.75f, 4.34f}, {2.10f, 7.60f, 4.52f}, {3.05f, 7.30f, 4.00f}, {4.10f, 6.75f, 2.80f}, {5.50f, 6.05f, 2.02f}, {7.10f, 5.20f, 1.02f}, {8.70f, 4.35f, 0.08f}}},
+	{7, {{-2.90f, 7.70f, 6.20f}, {-3.60f, 7.65f, 5.18f}, {-4.40f, 7.35f, 4.12f}, {-5.40f, 6.85f, 2.82f}, {-6.60f, 6.15f, 1.55f}, {-7.70f, 5.45f, 0.72f}, {-8.70f, 4.75f, 0.18f}}},
 };
 static std::vector<v3> spine() {                                // 把每道脊抽成一串点，顺溜地弯
 	std::vector<v3> o;
@@ -30,12 +30,12 @@ static std::vector<v3> spine() {                                // 把每道脊�
 static float drift(float x, float t) {                          // 离脊越远越缓，两边都凹；几道脊夹着的地方自己成了一个洼
 	static const std::vector<v3> S = spine(); const float wx = x + 0.22f * gn(V(x * 0.45f, 0, t * 0.45f), 33), wt = t + 0.22f * gn(V(x * 0.45f, 6, t * 0.45f), 34); float y = -9;
 	for (const v3& s : S) {
-		const float dx = wx - s.x, dt = wt - s.z, r = std::sqrt(dx * dx + dt * dt + 0.0016f), c = dx / r, e = dt / r, k = 0.93f - 0.12f * c - 0.05f * e, b = 0.036f - 0.007f * c, u = std::fmin(r, 5.5f); y = std::fmax(y, s.y - k * u + b * u * u - (k - 11.0f * b) * (r - u));
+		const float dx = wx - s.x, dt = wt - s.z, r = std::sqrt(dx * dx + dt * dt + 0.0016f), c = dx / r, e = dt / r, l = std::fmax(-c, 0.0f), k = 0.93f - 0.12f * std::fmax(c, 0.0f) + 0.47f * l - 0.05f * e, b = 0.036f - 0.007f * std::fmax(c, 0.0f) + 0.029f * l, u = std::fmin(r, 5.5f); y = std::fmax(y, s.y - k * u + b * u * u - (k - 11.0f * b) * (r - u));
 	}
 	return y;
 }
 static float whole_(float x, float t) {
-	const float y = drift(x, t) + 0.045f * gn(V(x * 0.8f, 0, t * 0.8f), 35); return smax(mix(-0.30f, y, step01(8.5f, 6.6f, x + 0.10f * t) * step01(-0.75f, 1.1f, t + 0.55f * std::fmax(3.0f - std::fabs(x + 2.0f), 0.0f))), -0.14f, 0.25f) - 0.55f * std::fmax(t - 8.6f, 0.0f) - 0.35f * std::fmax(-0.3f - t, 0.0f);
+	const float y = drift(x, t) + 0.045f * gn(V(x * 0.8f, 0, t * 0.8f), 35); return smax(mix(-0.30f, y, step01(8.6f, 7.2f, x + 0.06f * t) * step01(-8.6f, -7.4f, x) * step01(-0.75f, 1.1f, t + 0.55f * std::fmax(3.0f - std::fabs(x + 2.0f), 0.0f))), -0.14f, 0.25f) - 0.55f * std::fmax(t - 8.6f, 0.0f) - 0.35f * std::fmax(-0.3f - t, 0.0f);
 }
 static float whole(float x, float t) {                          // 算一回存下来，后头要问几百万回
 	static const ground W = [] { ground g; g.x0 = -8.8f; g.t0 = -1.5f; g.d = 0.04f; g.nx = 441; g.nt = 286; g.h.resize((size_t)g.nx * g.nt);
@@ -47,7 +47,7 @@ static float whole(float x, float t) {                          // 算一回存�
 // ---- 脊走到最前头，叫水掏掉的那一块：外头往里弯进去的一道断脸，脚下堆着塌下来的灰 ----
 static float bank(float x, float t) {                           // 离断脸的边多远：正的在坡里头
 	const float wx = x + 0.20f * gn(V(x * 0.9f, 1, t * 0.9f), 36) + 0.07f * gn(V(x * 2.9f, 1, t * 2.9f), 37), wt = t + 0.16f * gn(V(x * 0.9f, 4, t * 0.9f), 38) + 0.05f * gn(V(x * 2.9f, 4, t * 2.9f), 39);
-	return (std::hypot((wx + 2.75f) / 2.75f, (wt + 0.75f) / 2.30f) - 1.0f) * 2.4f;
+	return (std::hypot((wx + 3.05f) / 2.70f, (wt + 0.75f) / 2.30f) - 1.0f) * 2.4f;
 }
 static float cutbank(float x, float t) {
 	const float y = whole(x, t), s = bank(x, t); if (s > 2.0f) return y; const float foot = -0.14f + 0.62f * step01(-1.35f, 0.10f, s + 0.35f * gn(V(x * 0.8f, 2, t * 0.8f), 40)) + 0.10f * gn(V(x * 1.3f, 2, t * 1.3f), 46) * step01(-1.2f, -0.3f, s);
@@ -89,7 +89,7 @@ struct clod_ { float x, t, w, l, yaw, up, back, side; };       // 沟口的土�
 static std::vector<clod_> strew() {
 	std::vector<clod_> o;
 	for (int i = 0; i < 26; i++) {
-		auto R = [&](int q) { return rnd(hsh(i, q, 9, 61)); }; const float q = R(0) * R(1), x = mix(5.70f, 5.30f, q) + mix(0.85f, 0.16f, sat(q * 2.5f)) * (2 * R(2) - 1), t = mix(-0.70f, 1.0f, q), size = 0.05f + 0.15f * R(3) * R(4);
+		auto R = [&](int q) { return rnd(hsh(i, q, 9, 61)); }; const float q = R(0) * R(1), x = mix(5.35f, 5.15f, q) + mix(0.80f, 0.16f, sat(q * 2.5f)) * (2 * R(2) - 1), t = mix(-0.55f, 1.2f, q), size = 0.05f + 0.15f * R(3) * R(4);
 		o.push_back({x, t, size, size * (0.6f + 0.35f * R(5)), 6.28f * R(6), size * (0.5f + 0.6f * R(7)), 0.8f * (R(8) - 0.4f), 0.9f * (R(10) - 0.5f)});
 	}
 	for (int i = 0; i < 60 && o.size() < 58; i++) {
@@ -101,15 +101,18 @@ static std::vector<clod_> strew() {
 static const std::vector<clod_>& CLODS() { static const std::vector<clod_> c = strew(); return c; }
 static float land(float x, float t) {
 	auto fan = [&](float cx, float w, float h) { const float r = std::hypot((x - cx) / w, (t + 0.30f) / 0.95f) + 0.12f * gn(V(x * 1.5f, 5, t * 1.5f), 71); return h * step01(1.0f, 0.0f, r); };     // 沟里冲出来的灰，在沟口摊成一片
-	const float y = smax(LAND().at(x, t), -0.13f + fan(5.60f, 1.6f, 0.30f), 0.09f); float o = y;
+	const float y = smax(LAND().at(x, t), -0.13f + fan(5.25f, 1.7f, 0.34f), 0.09f); float o = y;
 	for (const clod_& c : CLODS()) {
 		const float dx = x - c.x, dt = t - c.t; if (dx * dx + dt * dt > sqr(c.w + c.l)) continue; const float k = std::cos(c.yaw), s = std::sin(c.yaw), u = dx * k + dt * s, v = -dx * s + dt * k;
 		const float cut = 0.86f * std::fabs(u) / c.w + 0.55f * std::fabs(v) / c.l, e = std::fmin(std::fmin(1 - std::fabs(u) / c.w, 1 - std::fabs(v) / c.l), 1.12f - cut) * std::fmin(c.w, c.l); if (e > 0) o = std::fmax(o, std::fmin(y + c.up - c.back * v + c.side * u, y - 0.03f + 3.0f * e));
 	}
 	return o;
 }
+// 切开的脸上一层一层的灰：高低一样的地方是同一层，往右微微抬。硬的一层凸出来两三厘米，软的凹进去
+static float layer(v3 p) { const float h = p.y - 0.085f * p.x + 0.05f * gn(V(p.x * 0.5f, 0, p.z * 0.5f), 421); return 0.9f * gn(V(3, h * 4.6f, 1), 423) + 0.55f * gn(V(5, h * 12.0f, 2), 424); }
+static float cutface(v3 p) { return step01(0.08f, 0.30f, whole(p.x, -p.z) - p.y); }
 static float base(v3 p) {
-	const float t = -p.z, y = land(p.x, t); float d = (p.y - y) * 0.50f;
+	const float t = -p.z, y = land(p.x, t); float d = (p.y - y) * 0.50f; if (std::fabs(d) < 0.30f) d -= 0.045f * cutface(p) * layer(p);
 	d += 0.010f * fbm(p * 1.9f, 3, 77);
 	return smax(smax(d, std::fabs(p.x) - 8.38f, 0.05f), -9.40f - p.z, 0.05f);
 }
@@ -118,7 +121,7 @@ static const earth& MAIN() { static const earth c{coat("excavated_soil_wall", 0.
 #include "dress.hpp"
 extern "C" void prepare() {
 	EDGE = 0.10f; SHUT = 0.06f; SLIM = 0.12f;
-	quarry(BOX, {0.045f, 0.0175f, 2.4f, 420, 0.0020f, 0.080f, 2.2f}, base, [](v3 p, v3 n) { float in; cutdown(p.x, -p.z, 9, &in); return (n.y > -0.25f ? 1.0f : 0.0f) * step01(0.10f, 0.70f, p.y) * mix(0.05f + 0.16f * step01(0.05f, 0.35f, gn(V(p.x * 0.45f, 0, p.z * 0.35f), 73)), 0.60f, in); });      // 坡面上不让雨啃：满坡细沟远看像毛
+	quarry(BOX, {0.045f, 0.0175f, 2.4f, 420, 0.0020f, 0.080f, 2.2f}, base, [](v3 p, v3 n) { float in; cutdown(p.x, -p.z, 9, &in); return (n.y > -0.25f ? 1.0f : 0.0f) * step01(0.10f, 0.70f, p.y) * mix(0.02f + 0.07f * step01(0.05f, 0.35f, gn(V(p.x * 0.45f, 0, p.z * 0.35f), 73)), 0.20f, in); });      // 坡面上不让雨啃：满坡细沟远看像毛
 }
 // ==== 往下只管细处和颜色，改了不用重新淋雨 ====
 static float body(v3 p) { return G.at(p); }
@@ -129,6 +132,12 @@ static float wetfoot(v3 p) { return 0.0f; }
 static float under(v3 p) { return 0.30f; }
 static float wet_at(v3 p) { return 0.0f; }
 #define OWN_SKIN
+#define OWN_SOIL
 #include "soil.hpp"
+static float skin(v3 p) { return hide_skin(p); }
+static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
+	Paint c = soil_paint(p, n, flow, ao, cave, edge); const float f = cutface(p), l = layer(p);
+	c.alb = c.alb * (1.0f + f * clampf(0.85f * l, -0.50f, 0.42f)); c.damp = sat(c.damp + 0.25f * f * step01(0.0f, -0.4f, l)); return c;      // 潮的那几层深
+}
 #include "kernels.hpp"
 #include "peek.hpp"

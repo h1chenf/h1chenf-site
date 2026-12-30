@@ -3,8 +3,8 @@
 yaw 0 = 正面看过去；yaw 70 = 绕到右边去看朝右的面。一两秒一张，看料子、看接缝用，不算交的图。"""
 import sys, json, struct, argparse, ctypes as C, numpy as np, os
 from PIL import Image
-q=argparse.ArgumentParser(); q.add_argument('name'); q.add_argument('at'); q.add_argument('view',type=float); q.add_argument('out'); q.add_argument('--yaw',type=float,default=0); q.add_argument('--pitch',type=float,default=3.2); q.add_argument('--size',default='1200x900'); q.add_argument('--mode',default='0'); q.add_argument('--sun',type=float,default=9.0); q.add_argument('--amb',type=float,default=0.9); q.add_argument('--kit',default='/tmp/taper-props/kit'); a=q.parse_args([' '+x if x[:1]=='-' and x[1:2].isdigit() else x for x in sys.argv[1:]])
-here=os.path.dirname(os.path.abspath(__file__)); so='/tmp/taper-props/glance.so'
+q=argparse.ArgumentParser(); q.add_argument('name'); q.add_argument('at'); q.add_argument('view',type=float); q.add_argument('out'); q.add_argument('--yaw',type=float,default=0); q.add_argument('--pitch',type=float,default=3.2); q.add_argument('--size',default='1200x900'); q.add_argument('--mode',default='0'); q.add_argument('--sun',type=float,default=9.0); q.add_argument('--amb',type=float,default=0.9); q.add_argument('--kit',default=os.environ.get('TAPER_PROPS','/tmp/taper-props')+'/kit'); a=q.parse_args([' '+x if x[:1]=='-' and x[1:2].isdigit() else x for x in sys.argv[1:]])
+here=os.path.dirname(os.path.abspath(__file__)); so=os.environ.get('TAPER_PROPS','/tmp/taper-props')+'/glance.so'
 if not os.path.exists(so) or os.path.getmtime(so)<os.path.getmtime(here+'/glance.cpp'): os.system(f'g++ -std=c++20 -O3 -march=native -fopenmp -shared -fPIC -o {so} {here}/glance.cpp')
 raw=open(f'{a.kit}/models/{a.name}.glb','rb').read(); jl=struct.unpack('<I',raw[12:16])[0]; j=json.loads(raw[20:20+jl]); B=raw[28+jl:]
 def acc(i):
