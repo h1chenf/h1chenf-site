@@ -1,0 +1,150 @@
+// 砌石头的细处和颜色：石头那一层直接用 limestone.hpp（跟崖边的石头是一座山上的），这里添砌石头才有的：
+// 凿子留下的道道、石头和石头之间的泥、每一块自己的层理和深浅、断口、顶上淋黑的一圈、脚下的土。
+// 用它的 .cpp 先写好 CRACK[]、SEAM[]、INK[]（见 limestone.hpp），LOW、FILM、PITS 不写就用这儿的。
+#pragma once
+static float body(v3 p) { return G.at(p); }
+
+// 同一个点要问好几遍是哪块石头，记住上一回的
+static inline const touch& on(v3 p) {
+	static thread_local v3 last{1e9f, 0, 0};
+	static thread_local touch t;
+	if (p.x != last.x || p.y != last.y || p.z != last.z) { t = touch(); pile_d(p, &t); last = p; }
+	return t;
+}
+// 每一块石头的层理：多数平着躺，七块里有一块是立着砌的
+static float bed(v3 p) {
+	const touch& t = on(p);
+	if (t.i < 0) return 9.0f + p.y;
+	const ash& s = STONES[t.i];
+	float lean = 0.24f * (rnd1(s.seed, 911) - 0.5f), y = t.q.y + lean * t.q.x - 0.5f * lean * t.q.z;
+	if (rnd1(s.seed, 914) < 0.14f) y = t.q.x + 0.3f * lean * t.q.y;
+	return y + 1.9f * (rnd1(s.seed, 912) - 0.5f);
+}
+static float fresh(v3 p) {
+	const touch& t = on(p);
+	if (t.i < 0) return 0.0f;
+	const ash& s = STONES[t.i];
+	return step01(0.024f, 0.006f, t.cut) * (1.0f - 0.62f * s.old);
+}
+
+// 往上看，离露天的顶多近（1 就在顶上）：从上往下量一遍，记在一张平面图里
+static struct { int nx = 0, nz = 0; float h = 0.03f; std::vector<float> a; } ROOF;
+static void find_roof() {
+	ROOF.nx = (int)std::ceil((BOX.hi.x - BOX.lo.x) / ROOF.h) + 1; ROOF.nz = (int)std::ceil((BOX.hi.z - BOX.lo.z) / ROOF.h) + 1;
+	std::vector<float> t((size_t)ROOF.nx * ROOF.nz, BOX.lo.y);
+	#pragma omp parallel for schedule(dynamic, 4)
+	for (int k = 0; k < ROOF.nz; k++) for (int i = 0; i < ROOF.nx; i++) {
+		v3 p = V(BOX.lo.x + i * ROOF.h, BOX.hi.y, BOX.lo.z + k * ROOF.h);
+		for (int s = 0; s < 200 && p.y > BOX.lo.y; s++) { float d = pile_d(p); if (d < 0.004f) { t[(size_t)k * ROOF.nx + i] = p.y; break; } p.y -= std::fmax(d * 0.8f, 0.004f); }
+	}
+	ROOF.a = t;
+	const int r = 3;                                                          // 墙面正好在边上：往旁边十来厘米里找最高的
+	for (int k = 0; k < ROOF.nz; k++) for (int i = 0; i < ROOF.nx; i++) {
+		float m = BOX.lo.y;
+		for (int c = std::max(0, k - r); c <= std::min(ROOF.nz - 1, k + r); c++) for (int a = std::max(0, i - 1); a <= std::min(ROOF.nx - 1, i + 1); a++) m = std::fmax(m, t[(size_t)c * ROOF.nx + a]);
+		ROOF.a[(size_t)k * ROOF.nx + i] = m;
+	}
+}
+static const bool ROOFED = []() { find_roof(); return true; }();
+static float below_roof(v3 p) {
+	float x = clampf((p.x - BOX.lo.x) / ROOF.h, 0.0f, ROOF.nx - 1.01f), z = clampf((p.z - BOX.lo.z) / ROOF.h, 0.0f, ROOF.nz - 1.01f);
+	int i = (int)x, k = (int)z; float u = x - i, w = z - k;
+	const float* q = &ROOF.a[(size_t)k * ROOF.nx + i];
+	return mix(mix(q[0], q[1], u), mix(q[ROOF.nx], q[ROOF.nx + 1], u), w) - p.y;
+}
+#ifndef CROWN
+#define CROWN 0.95f                  // 顶上淋黑到几成
+#endif
+static float crown(v3 p) { return CROWN * step01(0.34f, 0.01f, below_roof(p)) * step01(0.10f, 0.45f, p.y); }
+// 蚀坑：有几块天生就松，坑多；别的只在下沿有
+static float sore(v3 p) {
+	const touch& t = on(p);
+	if (t.i < 0) return 0.0f;
+	const ash& s = STONES[t.i];
+	float soft = rnd1(s.seed, 915);
+	return sat(0.10f + (soft > 0.76f ? 0.75f : 0.0f) + 0.55f * step01(-0.45f, -0.95f, t.q.y / s.r.y));
+}
+#ifndef FILMY
+#define FILMY 0.8f
+#endif
+#ifndef PITTED
+#define PITTED 0.62f
+#endif
+#ifndef MOSS_UP
+#define MOSS_UP 0.22f
+#endif
+static const float FILM = FILMY, PITS = PITTED, LOW = MOSS_UP;
+#define OWN_SKIN
+#include "limestone.hpp"
+
+// 0 石头，1 石头缝里的泥，2 脚下的土
+static inline int stuff(v3 p, const touch& t) {
+	float s = soil(p), k = t.i >= 0 ? t.d : 9.0f;
+	if (k < std::fmin(t.mud, s) + 0.003f) return 0;
+	return t.mud < s ? 1 : 2;
+}
+// 凿子打的道道：一块石头一个方向，隔两三厘米一道，磨得只剩一半
+static float chisel(const ash& s, v3 q, float* where) {
+	float a = std::fabs(q.x) - s.r.x, b = std::fabs(q.y) - s.r.y, c = std::fabs(q.z) - s.r.z, u, v;
+	if (s.kind == 1) { u = std::atan2(q.z, q.x) * s.r.x; v = q.y; if (b > -0.02f) { u = q.x; v = q.z; } }
+	else if (s.kind == 2) { if (c > b) { u = q.x; v = q.y; } else { u = q.z; v = q.x; } }
+	else if (c >= a && c >= b) { u = q.x; v = q.y; } else if (a >= b) { u = q.z; v = q.y; } else { u = q.x; v = q.z; }
+	static const float TO[] = {18.0f, 62.0f, 90.0f, 118.0f, 74.0f, 105.0f};
+	float th = (TO[s.seed % 6] + 16.0f * (rnd1(s.seed, 921) - 0.5f)) * 0.01745329f, co = std::cos(th), si = std::sin(th);
+	v3 z = tint(s, q);
+	float x = (co * v - si * u) / (0.021f + 0.012f * rnd1(s.seed, 922)) + 0.55f * gn(z * 5.0f, 531), y = co * u + si * v;
+	int i = (int)std::floor(x); float f = x - i;
+	float hit = step01(-0.10f, 0.30f, gn(V(i * 1.37f, y * 7.0f, (s.seed % 41) * 0.7f), 532));                 // 一下一下打的，走一段断一段
+	*where = step01(-0.02f, 0.30f, gn(z * 2.1f, 533) + 0.10f) * step01(0.0f, 0.03f, -std::fmax(std::fmax(std::fmin(a, b), std::fmin(b, c)), std::fmin(a, c)) );
+	return hit * (0.35f + 0.65f * rnd1(i, s.seed + 9)) * std::pow(std::fmax(1.0f - std::fabs(f - 0.42f) * 2.3f, 0.0f), 1.3f);
+}
+static float grit(v3 p, float k) {                      // 泥和土的面：一团一团，嵌着砂粒和碎石头
+	cell c = worley(p * 34.0f, 311), g = worley(p * 95.0f, 313), b = worley(p * V(12.0f, 15.0f, 12.0f), 317);
+	return -k * 0.0110f * step01(0.36f, 0.20f, b.f1 + 0.10f * gn(p * 60.0f, 318)) * (rnd(b.id) < 0.30f ? 1.0f : 0.0f) - 0.0050f * fbm(p * 17.0f, 3, 315, 0.55f)
+		- 0.0035f * step01(0.6f, 0.1f, c.f1) - 0.0024f * step01(0.45f, 0.1f, g.f1) * (rnd(g.id) < 0.5f ? 1.0f : 0.0f);
+}
+static float skin(v3 p) {
+	float d = body(p);
+	if (d > 0.04f || d < -0.04f) return d;
+	const touch t = on(p);
+	int k = stuff(p, t);
+	if (k) return d + grit(p, k == 2 ? 1.0f : 0.5f);
+	float r = rock_skin(p), w, cut = step01(0.006f, 0.020f, t.cut), h = chisel(STONES[t.i], t.q, &w);
+	return r + 0.0019f * h * w * cut * (1.0f - 0.8f * step01(0.4f, 0.9f, crown(p)));
+}
+static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
+	const touch t = on(p);
+	int k = stuff(p, t);
+	Paint c;
+	if (k == 0) {
+		const ash& s = STONES[t.i];
+		c = rock_paint(p, n, flow, ao, cave, edge);
+		// 每块自己的深浅；贴着缝的一圈吃进了泥
+		float seam = step01(0.020f, -0.002f, t.mud + 0.010f * gn(p * 23.0f, 541));
+		c.alb = c.alb * s.tone * mix(1.0f, 0.52f, seam);
+		// 朝天的肩上、缝沿上长苔
+		float lip = step01(0.10f, 0.42f, gn(p * 3.1f, 543) + 0.22f * gn(p * 14.0f, 544) + 0.30f * cave - 0.10f) * step01(0.25f, 0.75f, n.y);
+		c.alb = mix(c.alb, V(0.085f, 0.108f, 0.055f) * (1.0f + 0.8f * gn(p * 75.0f, 545) + 0.5f * edge) * mix(1.0f, 0.35f, cave), 0.80f * lip);
+		c.rough = mix(c.rough, 0.96f, 0.8f * lip);
+		c.damp = sat(c.damp + 0.20f * seam);
+	} else {
+		float low = k == 2 ? 1.0f : 0.0f;
+		float q = (k == 2 ? 0.088f : 0.105f) * (1.0f + 0.40f * fbm(p * 4.0f, 3, 321) + 0.22f * gn(p * 46.0f, 323)) * (1.0f + 0.7f * edge) * mix(1.0f, 0.50f, cave);
+		c.alb = V(1.12f, 1.0f, 0.84f) * q; c.rough = 0.93f; c.damp = 0.50f + 0.25f * low;
+		cell b = worley(p * V(12.0f, 15.0f, 12.0f), 317);
+		c.alb = mix(c.alb, V(0.20f, 0.197f, 0.188f) * (0.65f + 0.6f * rnd(mixh(b.id + 3))) * mix(1.0f, 0.5f, cave), step01(0.36f, 0.27f, b.f1 + 0.10f * gn(p * 60.0f, 318)) * (rnd(b.id) < 0.30f ? 1.0f : 0.0f));
+		float m = step01(0.02f, 0.30f, gn(p * 3.3f, 173) + 0.3f * gn(p * 13.0f, 547)) * step01(0.0f, 0.5f, n.y);
+		c.alb = mix(c.alb, V(0.080f, 0.102f, 0.050f) * (1.0f + 0.8f * gn(p * 75.0f, 335) + 0.5f * edge) * mix(1.0f, 0.35f, cave), 0.85f * m);
+	}
+	return c;
+}
+#include "kernels.hpp"
+extern "C" int stones_out(float* out, int most) {        // 给 tumble.py：每块石头在哪、多大、怎么转着、会不会滚
+	int n = (int)STONES.size();
+	for (int i = 0; i < n && i < most; i++) {
+		const ash& s = STONES[i]; float* o = out + i * 20;
+		const float v[20] = {(float)s.kind, s.at.x, s.at.y, s.at.z, s.r.x, s.r.y, s.r.z, s.ax.x, s.ax.y, s.ax.z, s.ay.x, s.ay.y, s.ay.z, s.az.x, s.az.y, s.az.z, s.arc, s.R, (float)s.loose, (float)s.seed};
+		std::memcpy(o, v, sizeof v);
+	}
+	return n;
+}
