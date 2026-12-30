@@ -9,7 +9,7 @@ static const box BOX = {{-47.0f, -1.2f, -41.0f}, {47.0f, 36.0f, 1.0f}};
 
 struct peak { float x, t, r, h, fat, lean; };                    // 哪儿、半径、多高、多圆（大 = 顶平坡陡）、往右歪多少
 static const peak P_[] = {                                       // 从左往右一座比一座低，最右头只剩雾里一个小包
-	{-14.5f, 22.0f, 13.5f, 30.0f, 2.3f, 0.05f}, {-27.5f, 25.5f, 11.5f, 24.0f, 2.1f, -0.04f}, {-39.0f, 28.0f, 9.5f, 20.5f, 2.2f, 0.02f}, {-3.4f, 27.0f, 10.0f, 20.5f, 2.0f, 0.10f}, {-20.5f, 10.5f, 8.0f, 11.0f, 1.9f, 0.00f},
+	{-14.5f, 22.0f, 13.5f, 30.0f, 2.3f, 0.05f}, {-27.5f, 25.5f, 11.5f, 24.0f, 2.1f, -0.04f}, {-36.8f, 28.0f, 8.2f, 20.0f, 2.2f, 0.02f}, {-3.4f, 27.0f, 10.0f, 20.5f, 2.0f, 0.10f}, {-20.5f, 10.5f, 8.0f, 11.0f, 1.9f, 0.00f},
 	{5.5f, 32.0f, 8.0f, 11.5f, 1.9f, 0.00f}, {14.8f, 21.5f, 10.5f, 14.5f, 2.1f, 0.07f}, {25.5f, 26.0f, 8.5f, 9.6f, 1.9f, 0.03f}, {8.5f, 11.5f, 6.0f, 5.6f, 1.8f, 0.05f},
 	{34.5f, 20.0f, 7.0f, 6.2f, 1.9f, 0.04f}, {42.0f, 25.0f, 5.0f, 3.4f, 1.9f, 0.0f}, {-33.0f, 12.0f, 6.0f, 6.0f, 1.8f, 0.0f}, {24.0f, 9.5f, 5.0f, 3.2f, 1.8f, 0.0f},
 };
@@ -20,23 +20,28 @@ static float mound(float x, float t) {
 		const float r = std::hypot(x - p.x, t - p.t) / (p.r * wob); if (r > 1.6f) continue;
 		const float h = r < 1 ? p.h * std::pow(1.0f - std::pow(r, p.fat), 0.95f) : 0; o = smax(o, h + 0.10f * p.h * step01(1.55f, 0.6f, r), 1.6f);
 	}
-	return o;
+	return mix(0.4f, o, step01(-46.3f, -42.5f, x) * step01(46.3f, 43.5f, x));
 }
 static float seam(float x, float y, float t) { const float s = y + 0.13f * x - 0.05f * t + 0.7f * gn(V(x * 0.05f, y * 0.05f, t * 0.05f), 15); const float u = (s + 40.0f) / 3.1f, k = std::floor(u), f = u - k; return mix(rnd1((int)k, 17), rnd1((int)k + 1, 17), step01(0.80f, 1.0f, f)); }      // 岩层：0 软 1 硬，往左下歪一点
 #include "gully.hpp"
 static float env(const char* n, float d) { const char* e = getenv(n); return e ? (float)atof(e) : d; }
+static ground blunt(ground g, int R, float up) {                // 单立着的小尖角削平：四个方向上两边都低下去的才算尖角，山脊、崖沿不动
+	const std::vector<float> h = g.h; static const int d[4][2] = {{1, 0}, {0, 1}, {1, 1}, {1, -1}};
+	for (int j = R; j < g.nt - R; j++) for (int i = R; i < g.nx - R; i++) { float m = -1e9f; for (const auto& e : d) { const int k = (j * g.nx + i), s = (e[1] * g.nx + e[0]) * (e[0] && e[1] ? (R * 7 + 5) / 10 : R); m = std::fmax(m, std::fmin(h[k + s], h[k - s])); } float& y = g.h[j * g.nx + i]; y = std::fmin(y, m + up); }
+	return g;
+}
 static const ground& LAND() {
-	static const ground g = gullied(-47.0f, 47.0f, -1.5f, 42.0f, 0.30f, (int)env("GS", 60), env("GC", 0.010f),
+	static const ground g = blunt(blunt(blunt(gullied(-47.0f, 47.0f, -1.5f, 42.0f, 0.30f, (int)env("GS", 60), env("GC", 0.010f),
 		[](float x, float t) { return mound(x, t) + 0.5f * fbm(V(x * 0.22f, 0, t * 0.22f), 4, 61); },
 		[](float x, float y, float t) { const float s = seam(x, y, t); return soilkind{mix(1.1f, 0.5f, s), mix(env("GA", 1.3f), env("GB", 5.5f), step01(0.30f, 0.55f, s)) * (1.0f + 0.4f * gn(V(x * 0.15f, y * 0.15f, t * 0.15f), 69)), 0.03f, env("GN", 0.6f)}; },
-		[](float x, float t) { return t < 0.0f; });
+		[](float x, float t) { return t < 0.0f; }), 14, 0.7f), 7, 0.4f), 4, 0.3f);
 	return g;
 }
 static float smooth(float x, float t) { const float e = 0.30f; return 0.36f * LAND().at(x, t) + 0.16f * (LAND().at(x + e, t) + LAND().at(x - e, t) + LAND().at(x, t + e) + LAND().at(x, t - e)); }        // 陡壁上格子的横纹抹掉
 static float bush(float x, float t) {                           // 矮树林：缓的地方才长，大大小小挤着，有的地方秃着
 	const float e = 0.6f, sl = std::hypot(LAND().at(x + e, t) - LAND().at(x - e, t), LAND().at(x, t + e) - LAND().at(x, t - e)) / (2 * e), on = step01(3.0f, 1.2f, sl) * step01(-0.22f, 0.22f, gn(V(x * 0.13f, 2, t * 0.13f), 81) + 0.35f * gn(V(x * 0.4f, 2, t * 0.4f), 82)); if (on < 0.02f) return 0;
 	const float wx = x + 0.30f * gn(V(x * 1.3f, 0, t * 1.3f), 86), wt = t + 0.30f * gn(V(x * 1.3f, 5, t * 1.3f), 87); float o = 0;
-	static const float C[3][3] = {{2.1f, 1.7f, 0.45f}, {1.2f, 1.0f, 0.75f}, {0.65f, 0.55f, 0.9f}};        // 树多大、多高、几成的格子里有
+	static const float C[3][3] = {{2.1f, 1.25f, 0.45f}, {1.2f, 0.85f, 0.75f}, {0.65f, 0.50f, 0.9f}};        // 树多大、多高、几成的格子里有
 	for (int k = 0; k < 3; k++) { const cell a = worley(V(wx / C[k][0], 0.5f, wt / C[k][0]), 83 + k, 0.95f); if (rnd(mixh(a.id + 7)) > C[k][2]) continue; const float r = a.f1 / 0.60f; if (r < 1) o = std::fmax(o, C[k][1] * (0.45f + 0.75f * rnd(mixh(a.id + 3))) * std::pow(1.0f - r * r, 0.65f)); }
 	return on * o * (1.0f + 0.30f * gn(V(x * 2.6f, 0, t * 2.6f), 88));
 }

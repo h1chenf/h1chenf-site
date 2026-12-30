@@ -103,5 +103,8 @@ if len(back):
     f = np.concatenate([f, k.reshape(-1, 3)[:, ::-1] + len(w['v'])]).astype(np.int32)
     w = dict(v=np.concatenate([w['v'], w['v'][u]]), n=np.concatenate([w['n'], -w['n'][u]]), uv=np.concatenate([w['uv'], w['uv'][u]]), t=np.concatenate([w['t'], w['t'][u]]))
 pieces.append((o.set + '_shell', dict(w, f=f)))
+zoom = read_sets()[o.set].get('zoom', 1.0)              # 雾里的远山照真大小做，出来缩一半：看样台和房间里的雾只有八十来米厚，摆太远就全化没了
+if zoom != 1.0:
+    pieces = [(k, dict(m, v=m['v'] * zoom)) for k, m in pieces]
 write_glb(path, doc['materials'][0]['name'], pieces)
 print('%s 后头封了 %d 个三角%s%s' % (o.set, len(f), '，露在前头推不进去的 %d 片扔了' % (full - len(f) + len(back)) if full > len(f) - len(back) else '', '，洞里补了 %d 片黑里子' % len(back) if len(back) else ''))

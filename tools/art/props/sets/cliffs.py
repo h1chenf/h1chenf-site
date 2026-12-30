@@ -108,10 +108,10 @@ SETS = {
         dict(src='slope_c', reach=0.09, faces=20000, dense=NEAR, step=0.040, far=3.4, careful=True, see=SEE, rain=(200000, 0.050, 700, 0.998)),
     ]),
     # 雾里的远山
-    'zc_far_b': dict(size=2048, rays=6, pieces=[
+    'zc_far_b': dict(size=2048, rays=6, zoom=0.50, pieces=[
         dict(src='far_b', reach=0.60, faces=10000, dense=[1, 1, 0.5], step=0.24, far=9.0, careful=True, see=SEE, rain=(120000, 0.40, 300, 0.998)),
     ]),
-    'zc_far_c': dict(size=2048, rays=6, pieces=[
+    'zc_far_c': dict(size=2048, rays=6, zoom=0.42, pieces=[
         dict(src='far_c', reach=0.60, faces=10000, dense=[1, 1, 0.5], step=0.26, far=9.0, careful=True, see=SEE, rain=(120000, 0.40, 300, 0.998)),
     ]),
     # 出城门洞那座山：a 左半、b 右半，同一个形状切开的；c 是右边退进雾里的三层
