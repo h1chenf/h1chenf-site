@@ -23,4 +23,7 @@ SETS = {
     'zc_vine_swag': dict(size=2048, rays=5, pieces=[dict(src='vine_swag', careful='round', faces=8500, dense=1.0, step=0.0060, far=0.22, thick=True, twig=0.75, rain=(30000, 0.008, 300, 0.998))]),
     'zc_vine_coil': dict(size=2048, rays=5, pieces=[dict(src='vine_coil', careful='round', faces=8000, dense=1.0, step=0.0055, far=0.22, thick=True, twig=0.8, rain=(30000, 0.008, 300, 0.998))]),
     'zc_vine_bramble': dict(size=2048, rays=5, pieces=[dict(src='vine_bramble', careful='round', faces=4000, dense=1.0, step=0.0050, far=0.22, thick=True, twig=0.8, rain=(30000, 0.008, 300, 0.998))]),
+    # 往下两样是拍照用的架子，不进资产库：挂藤的一对枯树、爬藤的一堵石墙
+    'zc_prop_pair': dict(size=2048, rays=5, pieces=[dict(src='prop_pair', careful='round', faces=11000, dense=1.0, step=0.010, far=0.45, thick=True, rain=RAIN, twig=0.55)]),
+    'zc_prop_wall': dict(size=2048, rays=6, pieces=[dict(src='prop_wall', careful='round', faces=9000, dense=1.0, step=0.010, far=0.40, thick=True, rain=RAIN, twig=0.9)]),
 }
