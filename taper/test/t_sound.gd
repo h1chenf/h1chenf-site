@@ -1,7 +1,7 @@
 extends RefCounted
 ## 声音：脚一沾地响一声，踩什么地、穿哪一段壳响哪一套；雨照地方换，屋里小，翻窗落地一下打开；
 ## 碎了雨闷下去，黑屏正中剪线，亮起来雨回来；架崩多一声线绷断。两只怪照时间表响，没使完的招被架住就收掉。自检里不真放，看记下来的名字和雨的大小。
-## 刀离开背、落回背的那一格响；跳、闪照壳放；崖边有风，廊桥底下有水，灯火走到跟前才有；菜单里他自己动了才响，停住那页开着，外头退到一层纸后头。地图的在 t_map.gd。
+## 刀离开背、落回背的那一格响；跳、闪照壳放；崖边有风，廊桥底下有水，灯火走到跟前才有；菜单里他自己动了才响，停住那页开着，外头退到一层纸后头；选档站在窗外头听雨，挑中一个，全黑里只剩那点火。地图的在 t_map.gd，招里头的脚步、刀进地、线在 t_cues.gd。
 
 const Rival: GDScript = preload("res://test/t_sheath.gd").Rival
 
@@ -34,6 +34,7 @@ func run(test: Node) -> void:
 	await _crane()
 	await _waver()
 	await _menus()
+	await _slots()
 	await _behind()
 	m.save.wipe()
 	m.deaths = 0
@@ -96,7 +97,7 @@ func _feet() -> void:
 	t.ok(_steps().size() == 1 and "land" in _steps()[0], "落地响一声", _steps())
 
 
-## 壳换到第几段，脚步就是第几套；挥刀站在原地不带出脚步来。
+## 壳换到第几段，脚步就是第几套。
 func _shells() -> void:
 	for i: int in h.Nums.SHELL.size():
 		m.set_deaths(int(h.Nums.SHELL[i]["from"]))
@@ -270,8 +271,8 @@ func _swings() -> void:
 	m.enter_room("grey")
 	var bad: Array = []
 	for id: String in h.moves.known():
-		if id == "huizhen":
-			continue                                                # 架住了才还手
+		if id == "huizhen" or not h.moves.get_move(id)["swing"]:
+			continue                                                # 架住了才还手；飞梭的风声自己有一套，在 t_cues.gd
 		var sky: bool = id in h.moves.AIR and id != "jinghong"
 		await t.put(-12.0)
 		if sky:
@@ -369,7 +370,7 @@ func _steel() -> void:
 	await cut.call("拔着")
 	t.ok(h.hurt_t > 0 and not h.blade.held and not s._steel.playing, "没拔出来就挨了一下，拔刀声停住", [h.hurt_t, h.blade.held, s._steel.playing])
 	foe.free()
-	_silence()
+	t.mute()
 	await t.ticks(80)
 
 
@@ -412,45 +413,92 @@ func _legs() -> void:
 func _menus() -> void:
 	m.enter_room("grey")
 	await t.ticks(2)
-	var paper: Callable = func() -> Array:
-		var got: Array = s.heard.filter(func(k: String) -> bool: return k.begins_with("act/menu_")).map(func(k: String) -> String: return k.trim_prefix("act/menu_"))
-		s.heard.clear()
-		return got
-	var button: Callable = func(page: Control, begins: String) -> Button:
-		for b: Button in page.find_children("*", "Button", true, false):
-			if b.text.begins_with(begins):
-				return b
-		return null
-	paper.call()
+	_paper()
 	m._menu()
-	t.ok(m.pause.visible and paper.call() == ["open"], "停住那页打开，只有摊开一声")
+	t.ok(m.pause.visible and _paper() == ["open"], "停住那页打开，只有摊开一声")
 	var next: InputEventAction = InputEventAction.new()
 	next.action = "ui_focus_next"
 	next.pressed = true
 	m.get_viewport().push_input(next)
-	t.ok(not button.call(m.pause, "接着玩").has_focus() and paper.call() == ["move"], "他自己挪到下一个，响一声")
-	button.call(m.pause, "设置").pressed.emit()
-	t.ok(m.options.visible and paper.call().back() == "open", "进设置，听见的是摊开")
+	t.ok(not _button(m.pause, "接着玩").has_focus() and _paper() == ["move"], "他自己挪到下一个，响一声")
+	_button(m.pause, "设置").pressed.emit()
+	t.ok(m.options.visible and _paper().back() == "open", "进设置，听见的是摊开")
 	m.options.find_children("*", "HSlider", true, false)[0].value = 9
-	t.ok(paper.call() == ["move"], "拖音量，挪一格响一声")
+	t.ok(_paper() == ["move"], "拖音量，挪一格响一声")
 	m.options.find_children("*", "HSlider", true, false)[0].value = 10
 	m.options._cells["attack"][0].pressed.emit()
-	paper.call()
+	_paper()
 	m._menu()
-	t.ok(m.options.visible and paper.call() == ["back"], "等着按键，按 Esc 是退")
+	t.ok(m.options.visible and _paper() == ["back"], "等着按键，按 Esc 是退")
 	m._menu()
-	t.ok(m.pause.visible and paper.call().back() == "back", "从设置退回来，听见的是合上")
-	button.call(m.pause, "接着玩").pressed.emit()
-	t.ok(not m.halted() and paper.call() == ["press"], "点接着玩，响一声")
+	t.ok(m.pause.visible and _paper().back() == "back", "从设置退回来，听见的是合上")
+	_button(m.pause, "接着玩").pressed.emit()
+	t.ok(not m.halted() and _paper() == ["press"], "点接着玩，响一声")
 	m.to_title()
-	t.ok(m.title.visible and paper.call().is_empty(), "标题自己出来，不响")
-	button.call(m.title, "换一个档").pressed.emit()
-	t.ok(m.title.picking and paper.call() == ["press"], "点换一个档，只有按下去一声")
+	t.ok(m.title.visible and _paper().is_empty(), "标题自己出来，不响")
+	_button(m.title, "换一个档").pressed.emit()
+	t.ok(m.title.picking and _paper() == ["press"], "点换一个档，只有按下去一声")
 	m._menu()
-	t.ok(not m.title.picking and paper.call() == ["back"], "退回标题，响一声")
+	t.ok(not m.title.picking and _paper() == ["back"], "退回标题，响一声")
 	m._menu()
-	t.ok(m.title.visible and paper.call().is_empty(), "标题上再按 Esc 什么也没有，也不响")
+	t.ok(m.title.visible and _paper().is_empty(), "标题上再按 Esc 什么也没有，也不响")
 	m.title.close()
+
+
+## 选档那三扇窗：人在雨里隔着窗看，屋里的灯火听不见。空的那扇先点上灯；别的灯灭了，雨闷下去，只剩那点火，挪过来一声；到了那儿雨再回来。清掉一个，灯灭一声。
+func _slots() -> void:
+	var was: int = m._slot
+	m.enter_room("shop")
+	h.reset(Vector2(m.room.flames[0], 0.0))
+	await t.ticks(60)
+	m.save.rest("yajiao")                 # 正走着的这个档有人，另外两个空着
+	m.title.open()
+	m.title._turn(true)
+	await t.ticks(s.CROSS + 2)
+	var out: Vector2 = s._veil
+	t.ok(s._amount["street"] == 1.0 and s._amount["indoor"] == 0.0 and s._bed_amount["flame"] == 0.0 and s._pass.cutoff_hz > 20000.0, "选档的时候站在窗外头：街上的雨，屋里的灯火听不见", [s._amount, s._bed_amount["flame"]])
+	_paper()
+	m.title.windows[was % 3].pressed.emit()
+	t.ok(_paper() == ["press", "kindle"], "挑中空的那扇，灯点上一声")
+	await _until(func() -> bool: return m.title._go >= 0, 60)
+	t.ok(s._veil == out and _paper().is_empty(), "灯点着了，雨还照旧", s._veil)
+	await _until(func() -> bool: return m.title._go >= m.title.DARKEN, 60)
+	var early: Array = _paper()
+	await t.ticks(1)
+	t.ok(is_equal_approx(s._pass.cutoff_hz, s.HUSH.x) and is_equal_approx(s._veil.y, s.HUSH.y) and s._amount["street"] == 1.0 and s._bed_amount["flame"] > 0.5, "别的灯灭了：雨闷下去，没停，那点火在耳朵边上", [s._veil, s._amount["street"], s._bed_amount["flame"]])
+	t.ok(early.is_empty() and m.title._go == m.title.DARKEN + 1 and _paper() == ["ember"], "火刚要挪过来，响一声", [early, m.title._go])
+	await _until(func() -> bool: return not m.halted(), 60)
+	await t.ticks(s.CROSS + 2)
+	t.ok(m._slot == was % 3 + 1 and s.air == "indoor" and s._amount["indoor"] == 1.0 and s._pass.cutoff_hz > 20000.0 and is_equal_approx(s._veil.y, float(s.table["places"]["indoor"]["rain_db"])) and s._bed_amount["flame"] < 0.5, "到了修锁铺，雨和灯火都回到屋里该有的样子", [s.air, s._veil, s._bed_amount["flame"]])
+	m.save.rest("yajiao")
+	m.title.open()
+	m.title._turn(true)
+	_paper()
+	m.title.windows[m._slot - 1].pressed.emit()
+	await _until(func() -> bool: return not m.halted(), 90)
+	t.ok(_paper() == ["press", "ember"], "有人在走的，灯本来就点着，不再点一回")
+	m.title.open()
+	m.title._turn(true)
+	m.title.wipes[m._slot - 1].pressed.emit()
+	_paper()
+	_button(m.title, "清掉，不要了").pressed.emit()
+	t.ok(m.save.fresh() and _paper().back() == "out", "清掉一个，那扇窗的灯灭了")
+	m.title.close()
+	m.take_slot(was, false)
+
+
+## 菜单刚响过哪几声。
+func _paper() -> Array:
+	var got: Array = s.heard.filter(func(k: String) -> bool: return k.begins_with("act/menu_")).map(func(k: String) -> String: return k.trim_prefix("act/menu_"))
+	s.heard.clear()
+	return got
+
+
+func _button(page: Control, begins: String) -> Button:
+	for b: Button in page.find_children("*", "Button", true, false):
+		if b.text.begins_with(begins) and not b.disabled:
+			return b
+	return null
 
 
 ## 停住那页开着，雨和灯火退到一层纸后头，不停；合上就回来。设置里他拖着雨声，得听见真有多大；标题也照旧听雨。
@@ -482,14 +530,7 @@ func _behind() -> void:
 	s.chart("wide")
 	s.menu("move")
 	t.ok(s._chart.playing and s._paper.playing, "地图刚铺开就换地区，没落定的纸声不掐断")
-	_silence()
-
-
-## 真放过的，走之前都停住，不然退出的时候引擎说还有东西占着。
-func _silence() -> void:
-	s.on = false
-	for p: AudioStreamPlayer in s.get_children():
-		p.stop()
+	t.mute()
 
 
 func _foe() -> Array:
@@ -546,7 +587,7 @@ func _crane() -> void:
 	await t.ticks(70)
 	t.ok(s._ringing.is_empty() and not s.heard.any(func(k: String) -> bool: return k.begins_with("foe/")), "黑下去，怪不出声", s.heard)
 	s.veil(false, 10)
-	_silence()
+	t.mute()
 
 
 ## 落壁影：在墙上没有声音；淌下来、拖过来、立起来，两招都是灯芯先爆，半空摔下来响一声，散开比刀晚几格。

@@ -71,6 +71,11 @@ func back() -> void:
 		_turn(false)
 
 
+func close(stay: bool = false) -> void:
+	main.sound.only_flame(false, DAWN)
+	super(stay)
+
+
 ## 正过去的时候窗口变了也不重搭，等到了那儿再说。
 func _fit() -> void:
 	if going < 0:
@@ -205,6 +210,7 @@ func _window(to: Control, i: int, s: RefCounted, px: int, ask: Callable) -> void
 		_now = i
 		ask.call("%s这个档，点过的灯和进度都会清掉" % where(s), func() -> void:
 			main.wipe_slot(i + 1)
+			main.sound.menu("out")
 			_build()                     # 就地重搭：那扇窗的灯自己灭掉，别的不动
 			_pick(windows[i])))
 	w.add_theme_font_size_override("font_size", small)
@@ -310,6 +316,7 @@ func _choose(i: int) -> void:
 	_go = 0
 	if not _used[i]:
 		_go = -KINDLE
+		main.sound.menu("kindle")
 		_her[i] = 1.0
 	for b: Node in _words.find_children("*", "Button", true, false):
 		(b as Button).focus_mode = Control.FOCUS_NONE
@@ -328,6 +335,10 @@ func _drift() -> float:
 
 func _pass() -> void:
 	_go += 1
+	if _go == 1:
+		main.sound.only_flame(true, DARKEN)          # 雨跟着暗下去，只听得见那点火
+	elif _go == DARKEN + 1:
+		main.sound.menu("ember")
 	_words.modulate.a = 1.0 - smoothstep(0.0 if _used[going] else -KINDLE * 1.0, DARKEN * 0.7, _go)
 	if _go == DARKEN:                    # 全黑了才换：读房间要是顿一下，他看见的是一点静着的火
 		main.take_slot(going + 1)

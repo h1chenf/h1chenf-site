@@ -380,12 +380,16 @@ func _physics_process(_delta: float) -> void:
 
 
 ## 人在哪种地方，雨就换成哪种。从屋里翻窗出来，脚一沾地雨一下全打开：闷雨变成清晰的大雨。走到灯火跟前，听得见它烧着。
+## 选档那一页，人是站在雨里隔着窗看：听的是街上的雨，屋里的灯火听不见。
 func _listen_around() -> void:
-	if not _dropping:
+	var outside: bool = title.visible and title.picking
+	if outside:
+		sound.enter("street")
+	elif not _dropping:
 		sound.enter(room.air(hero.position.x))
 	elif hero.is_on_floor() and _door != DOOR[0]:            # 刚换过来那一格，他还记着自己踩在窗台上，不算
 		_step_out()
-	sound.warm(_to_flame())
+	sound.warm(INF if outside else _to_flame())
 	sound.behind(pause.visible or map.to > 0)
 	sound.step()
 

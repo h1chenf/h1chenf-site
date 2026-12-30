@@ -3,6 +3,8 @@ extends RefCounted
 ## 那张表是工具从动作总包里挑出来的，别手改：换哪一版改 tools/taper/pick_moves.py 再跑一遍。
 
 const DATA: String = "res://hero/data/moves.json"
+## 每一段第几格响什么：脚踩下去、滑出去、刀砍进地里、线绷紧、从地上站起来。跟着动作一起重算，别手改，见 tools/taper/cues.py。
+const CUES: String = "res://hero/data/cues.json"
 ## 普通的招怎么按，屏幕上的按键说明照这个写。{} 里是动作名，显示的时候换成键。
 const HOW: Dictionary[String, String] = {
 	"pi": "{attack}", "liao": "{attack}", "ci": "{attack}",
@@ -30,8 +32,11 @@ var _loco_lift: PackedFloat32Array = []
 
 func _init() -> void:
 	var clips: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DATA))["clips"]
+	var cues: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(CUES))
 	for id: String in clips:
 		_add(id, clips[id])
+		_all[id]["cues"] = cues["clips"].get(id, [])
+		_all[id]["swing"] = not id in cues["no_swing"]
 
 
 ## lift = 这一格人离地多高：空中的招、走跑跳、翻窗看表里的 lift，地上的招看脚（foot）。
@@ -44,6 +49,7 @@ func _init() -> void:
 ##   plunge、slam   断岳：贯落从哪起来回放、落地从哪接
 ##   sill   翻窗：窗台在哪、第几格手撑上去、第几格出窗。怎么用见 hero.gd 的 _over_sill
 ##   lamp   点灯：第几格手碰到、停到第几格，那时候指头在身前多远、离地多高。怎么用见 hero.gd 的 _to_lamp
+##   cues   第几格响什么：[第几格, 哪一样, 再大小几分贝]      swing  要不要平常那种挥刀声，飞梭的风声自己有一套
 func _add(id: String, c: Dictionary) -> void:
 	var m: Dictionary = {"id": c.get("as", id), "title": c["title"], "start": int(c["start"]), "n": int(c["n"]),
 		"adv": PackedFloat32Array(c.get("adv", [])), "lift": PackedFloat32Array(c.get("lift" if id == "loco" or id in AIR or c.has("sill") else "foot", [])),

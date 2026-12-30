@@ -439,7 +439,10 @@
    "map_open": -8.1,
    "map_wide": -8.6,
    "map_turn": -13.7,
-   "map_back": -12.1
+   "map_back": -12.1,
+   "menu_kindle": -13.9,
+   "menu_out": -17.9,
+   "menu_ember": -19.3
   },
   "n": {
    "draw": 4,
@@ -466,7 +469,10 @@
    "map_open": 3,
    "map_wide": 3,
    "map_turn": 4,
-   "map_back": 3
+   "map_back": 3,
+   "menu_kindle": 3,
+   "menu_out": 3,
+   "menu_ember": 3
   },
   "lead": {
    "draw": 0.2,
@@ -489,5 +495,152 @@
    "near_m": 1.0,
    "far_m": 5.0
   }
+ },
+ "limbs": {
+  "by": {
+   "skid": {
+    "wet": [
+     ["skid_wet", -30.8],
+     ["skid_wet", -24.4],
+     ["skid_wet_big", -18.0],
+     ["skid_wet_big", -11.2]
+    ],
+    "dry": [
+     ["skid_dry", -29.4],
+     ["skid_dry", -23.1],
+     ["skid_dry_big", -18.8],
+     ["skid_dry_big", -12.1]
+    ],
+    "wood": [
+     ["skid_wood", -36.8],
+     ["skid_wood", -28.7],
+     ["skid_wood_big", -22.2],
+     ["skid_wood_big", -14.9]
+    ]
+   },
+   "slip": {
+    "wet": [
+     ["slip_wet", -32.6],
+     ["slip_wet", -26.3],
+     ["slip_wet_big", -21.7],
+     ["slip_wet_big", -15.6]
+    ],
+    "dry": [
+     ["slip_dry", -32.0],
+     ["slip_dry", -25.7],
+     ["slip_dry_big", -20.5],
+     ["slip_dry_big", -14.3]
+    ],
+    "wood": [
+     ["slip_wood", -39.0],
+     ["slip_wood", -30.8],
+     ["slip_wood_big", -24.5],
+     ["slip_wood_big", -17.4]
+    ]
+   },
+   "slam": {
+    "wet": [
+     ["slam_wet", -8.2],
+     ["slam_wet", -7.2],
+     ["slam_wet", -6.1],
+     ["slam_wet", -4.8]
+    ],
+    "dry": [
+     ["slam_dry", -5.8],
+     ["slam_dry", -4.8],
+     ["slam_dry", -3.6],
+     ["slam_dry", -2.3]
+    ],
+    "wood": [
+     ["slam_wood", -5.7],
+     ["slam_wood", -4.7],
+     ["slam_wood", -3.5],
+     ["slam_wood", -2.2]
+    ]
+   },
+   "ram": {
+    "any": [
+     ["ram", -10.3],
+     ["ram", -9.0],
+     ["ram", -7.7],
+     ["ram", -6.2]
+    ]
+   },
+   "fling": {
+    "any": [
+     ["fling", -13.7]
+    ]
+   },
+   "whirl": {
+    "any": [
+     ["whirl", -11.7]
+    ]
+   },
+   "yank": {
+    "any": [
+     ["yank", -10.2]
+    ]
+   },
+   "tug": {
+    "any": [
+     ["tug", -9.0]
+    ]
+   },
+   "catch": {
+    "any": [
+     ["catch", -13.5]
+    ]
+   },
+   "taut": {
+    "any": [
+     ["taut", -14.8]
+    ]
+   },
+   "rise": {
+    "any": [
+     ["rise_0", -24.3],
+     ["rise_1", -22.0],
+     ["rise_2", -18.2],
+     ["rise_3", -14.2]
+    ]
+   }
+  },
+  "n": {
+   "skid_wet": 3,
+   "skid_wet_big": 3,
+   "skid_dry": 3,
+   "skid_dry_big": 3,
+   "skid_wood": 3,
+   "skid_wood_big": 3,
+   "slip_wet": 3,
+   "slip_wet_big": 3,
+   "slip_dry": 3,
+   "slip_dry_big": 3,
+   "slip_wood": 3,
+   "slip_wood_big": 3,
+   "slam_wet": 3,
+   "slam_dry": 3,
+   "slam_wood": 3,
+   "ram": 4,
+   "fling": 3,
+   "whirl": 3,
+   "yank": 4,
+   "tug": 4,
+   "catch": 4,
+   "taut": 3,
+   "rise_0": 3,
+   "rise_1": 3,
+   "rise_2": 3,
+   "rise_3": 3
+  },
+  "pitch": 0.03,
+  "fade": [
+   "skid",
+   "slip",
+   "fling",
+   "whirl",
+   "taut",
+   "rise"
+  ]
  }
 }

@@ -79,6 +79,13 @@ func light() -> int:
 	return -1
 
 
+## 真放过声音的，看完就全停住，后头的自检接着不出声。
+func mute() -> void:
+	main.sound.on = false
+	for p: AudioStreamPlayer in main.sound.get_children():
+		p.stop()
+
+
 ## 把人放到某处，站稳。
 func put(x: float, y: float = 0.0) -> void:
 	release()
