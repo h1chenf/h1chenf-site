@@ -29,7 +29,7 @@ func run(test: Node) -> void:
 	var his: PackedStringArray = _his()
 	_begin()
 	await _title()
-	_dead_keys()
+	await _dead_keys()
 	await _play()
 	await _end()
 	await _packed()
@@ -133,6 +133,13 @@ func _dead_keys() -> void:
 	t.ok([m.lab.on, m.cam.force, m.hud.help, h.hp, h.figure.now if "now" in h.figure else 0] == was, "Tab、F1、F2、B、Z 都不管用", was)
 	t.ok(g._lost == {"Tab": 1, "F1": 1, "F2": 1, "B": 1, "Z": 2} and not m.hud.trying(), "没用的键数着，有用的不数", g._lost)
 	h.hp = h.full
+	m.wary = true
+	m.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	await t.ticks(130)
+	m.notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+	await t.ticks(2)
+	m.wary = false
+	t.ok(_said("切到别的窗口 2 秒") and g._stay < 60, "切出去的那一会儿单记，不算他站在那儿发呆", [g.told, g._stay])
 	_press(KEY_ESCAPE)
 	var says: Array = m.pause._spots().map(func(c: Control) -> String: return c.text)
 	t.ok(m.pause.visible and says == ["接着玩（Esc）", "设置", "回标题", "退出"], "停住那页只有菜单", says)

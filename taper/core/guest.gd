@@ -17,7 +17,7 @@ const ROOT: String = "给别人试"
 const KEEP: String = "试玩记录"
 const TELL: String = "试玩：走到哪、倒在哪会记在这台电脑上，不联网"
 const WHO: Dictionary[String, String] = {"crane": "濡墨鹤", "waver": "落壁影"}      ## foes/ 底下的文件夹 → 怎么叫
-const PAGES: Dictionary[String, String] = {"title": "看标题", "options": "看设置", "pause": "停住", "map": "看地图"}
+const PAGES: Dictionary[String, String] = {"title": "看标题", "options": "看设置", "pause": "停住", "map": "看地图", "gone": "切到别的窗口"}
 const STILL: float = 2.5             ## 在这么几米里打转，算没动地方
 const STUCK: int = 20                ## 这么多秒没动地方，记一笔
 const SLOW: int = 50                 ## 一秒画不满这么多张，算卡
@@ -140,7 +140,7 @@ func _physics_process(_delta: float) -> void:
 ## 开着哪一页，合上的时候记看了多久。
 func _pages() -> void:
 	for id: String in PAGES:
-		var up: bool = main.get(id).visible
+		var up: bool = main.gone if id == "gone" else main.get(id).visible
 		if up and not _open.has(id):
 			_open[id] = _n
 			_leave()
