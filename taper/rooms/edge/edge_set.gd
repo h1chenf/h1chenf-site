@@ -7,6 +7,7 @@ extends "res://rooms/film/set.gd"
 ## 崖和台阶是占位，正式的到了换掉。
 
 const Lamp: GDScript = preload("res://rooms/film/lamp.gd")
+const UVFAR: Shader = preload("res://rooms/film/shade/surface_uvfar.gdshader")
 const GLB: String = "res://rooms/edge/assets/edge.glb"
 const POST: Vector3 = Vector3(0.265, 0.0, -2.83)         ## 灯杆的脚，火苗正好落在 (1, 2.16, -2.7)
 const POND: float = -3.58
@@ -16,10 +17,12 @@ const PARTS: Dictionary[String, Array] = {
 	"inner": ["tri", "lichen_rock", 2.2, 0.6, 0.9, 0.25, 0.7],
 	"cliff_left": ["far", "mossy_rock", 7.0, 0.5, 0.8, 0.19, 0.9], "cliff_right": ["far", "mossy_rock", 7.0, 0.5, 0.8, 0.19, 0.9],
 }
+## 自己垒的哪几件，正式的到了就撤
+const DONE: Dictionary[String, String] = {"steps": "zc_step_ledge_up", "under": "zc_brow_b", "inner": "zc_brow_b", "cliff_right": "zc_far_a"}
 const PALE: Dictionary[String, Dictionary] = {
 	"under": {"key_gain": 0.45, "sheen": 0.45},
 	"cliff_left": {"key_gain": 0.35, "sheen": 0.3, "grain": 1.6, "haze": 0.64, "haze_foot": 0.4, "haze_high": 7.0, "haze_side": 0.5, "haze_light": 0.15, "haze_from": Vector2(-30.0, 2.0)},
-	"cliff_right": {"key_gain": 0.3, "sheen": 0.3, "grain": 1.6, "haze": 0.45, "haze_foot": 0.55, "haze_high": 3.2, "haze_side": 0.0, "haze_light": 0.15},
+	"cliff_right": {"key_gain": 0.3, "sheen": 0.3, "grain": 1.6, "haze": 0.45, "haze_foot": 0.55, "haze_high": 3.2, "haze_side": 0.0, "haze_light": 0.17},
 }
 ## [哪件, 哪一块, 放哪, 左右转几度, 放大几倍, 明暗乘几]
 const THINGS: Array[Array] = [
@@ -47,8 +50,8 @@ func _models() -> void:
 		add_child(near)
 		for m: MeshInstance3D in near.find_children("*", "MeshInstance3D", true, false):
 			var n: String = str(m.name)
-			if n == "steps" and ResourceLoader.exists(Kit.DIR + "models/zc_step_ledge_up.glb"):
-				m.queue_free()                   # 正式的石阶到了，自己垒的不要
+			if ResourceLoader.exists("%smodels/%s.glb" % [Kit.DIR, DONE.get(n, "没有")]):
+				m.queue_free()                   # 正式的到了，自己垒的不要
 				continue
 			m.material_override = _mat(PARTS[n], false)
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -56,6 +59,22 @@ func _models() -> void:
 				m.layers = L_FAR                 # 水里不映：映了整片水是黑的
 			for k: String in PALE.get(n, {}):
 				(m.material_override as ShaderMaterial).set_shader_parameter(k, PALE[n][k])
+	for q: Array in [["zc_brow_a", Vector3(-11.0, 0.0, 0.0)], ["zc_brow_b", Vector3(-5.0, 0.0, 0.0)], ["zc_far_a", Vector3(19.85, -3.2, -15.0)]]:
+		if not ResourceLoader.exists("%smodels/%s.glb" % [Kit.DIR, q[0]]):
+			continue
+		var big: Node3D = kit.whole(q[0])
+		big.position = q[1]
+		add_child(big)
+		if q[0] == "zc_far_a":
+			for m: MeshInstance3D in big.find_children("*", "MeshInstance3D", true, false):
+				m.layers = L_FAR
+				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				for i: int in m.mesh.get_surface_count():
+					var mist: ShaderMaterial = m.get_surface_override_material(i).duplicate() as ShaderMaterial
+					mist.shader = UVFAR
+					for k: String in PALE["cliff_right"]:
+						mist.set_shader_parameter(k, PALE["cliff_right"][k] if k != "grain" else 1.0)
+					m.set_surface_override_material(i, mist)
 	for q: Array in THINGS:
 		var m: MeshInstance3D = kit.scan(q[0], q[1], 0.5)
 		if m == null:
@@ -177,7 +196,7 @@ func _lights() -> void:
 ## 凹口里头逆光照不进去，雾自己亮一点：只亮左边三分之一，越往右越黑，并进黑石头里。
 func _mist() -> void:
 	super()
-	((get_node("凹口里的水光") as FogVolume).material as ShaderMaterial).set_shader_parameter("own", 1.5)
+	((get_node("凹口里的水光") as FogVolume).material as ShaderMaterial).set_shader_parameter("own", 3.0)
 
 
 func _fogs() -> Array[Array]:
@@ -186,5 +205,5 @@ func _fogs() -> Array[Array]:
 		["人身后的亮", Vector3(-5.5, 1.5, -10.5), Vector3(16.0, 9.0, 8.0), 0.050, 0.9, 3.5, 0.4, 5.0],
 		["灯边的潮气", Vector3(1.2, 2.3, -4.6), Vector3(9.5, 5.2, 3.6), 0.055, 0.6, 1.6, 0.35, 1000.0],
 		["水上的雾", Vector3(0, -0.2, -11.5), Vector3(260, 11.0, 12.0), 0.060, 0.9, 4.5, 0.45, 1000.0],
-		["凹口里的水光", Vector3(-8.6, -3.5, -2.6), Vector3(7.0, 3.6, 7.0), 0.040, 0.9, 2.4, 0.5, 1000.0],
+		["凹口里的水光", Vector3(-6.6, -3.0, -2.6), Vector3(7.0, 3.6, 7.0), 0.040, 0.9, 2.4, 0.5, 1000.0],
 	]
