@@ -77,6 +77,10 @@ func _shop() -> void:
 	await _enter("shop")
 	var half: float = Nums.BODY.x * 0.5
 	t.ok(m.cam.shot == m.cam.CLOSE, "屋里镜头用近的那一档", m.cam.shot)
+	# 猫的影子一直到台子上：最低那一圈藏在台面后头，不悬在台子上头，也不从台面底下露出来。台面高 0.68 到 0.75，前沿 z -1.98，后沿 z -2.92，墙在 z -4
+	var low: float = (m.room.find_child("shade_cat", true, false) as MeshInstance3D).get_aabb().position.y
+	var behind: Callable = func(y: float, z: float) -> float: return y - (m.cam.position.y - y) * (z + 4.0) / (m.cam.position.z - z)          # 顺着镜头看过去，擦着台面这条边落到墙上多高
+	t.ok(low < behind.call(0.75, -2.92) and low > behind.call(0.68, -1.98), "猫的影子落在台子上，不悬空", [low, behind.call(0.75, -2.92), behind.call(0.68, -1.98)])
 	for e: Array in [["left", -4.2 + half, "门闩着，左头出不去"], ["right", m.room.HALF - half, "光走，窗台拦着"]]:
 		t.hold(e[0])
 		t.hold("run")
