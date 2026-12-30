@@ -334,7 +334,7 @@ def palisade():
     for h in (1.05, 2.95): box(a, b, y + h - .1, y + h + .1, -2.86, -2.72, WOOD * 1.35)
     for x in (a, b): box(x - .13, x + .13, y + 3.62, y + 3.86, -3.0, 1.56, WOOD * .8)
     box(a - .5, b + .5, y + 3.40, y + 3.62, -2.9, -2.62, WOOD); slab(up + [(px, py - .27) for px, py in up[::-1]], 1.56, -3.7, C(.082, .089, .102)); slab([(a, y + 3.62), (b, y + 3.62), (b, y + 3.86), (a, y + 3.86)], 1.56, 1.40, WOOD * .8); slab(rect(m - .1, y + 3.8, m + .1, y + 5.4), 1.4, 1.3, WOOD * .8)
-    for x0, x1, z in ((90.45, 92.2, -2.62),): planks(x0, x1, y + .08, y + 3.1, z, DOOR, .35); [box(x0, x1, y + h - .08, y + h + .08, z, z + .07, WOOD * 1.35) for h in (.6, 2.5)]; slab(LineString([(x0 + .1, y + .7), (x1 - .1, y + 2.4)]).buffer(.07, cap_style=2), z + .06, z, WOOD * 1.35, side=False)
+    for x0, x1, z in ((90.45, 92.2, -2.62),): planks(x0, x1, y + .08, y + 3.1, z, DOOR * 1.12, .35); [box(x0, x1, y + h - .08, y + h + .08, z, z + .07, WOOD * 1.6) for h in (.6, 2.5)]; slab(LineString([(x0 + .1, y + .7), (x1 - .1, y + 2.4)]).buffer(.07, cap_style=2), z + .06, z, WOOD * 1.6, side=False)
     lantern(m, y + 2.98, -1.2, .95)
     for i in range(15): z = -3.3 - i * .42; x = m + .3 + rng.uniform(-.06, .06); t = y + rng.uniform(2.3, 3.0); pole((x, y - .8, z), (x, t, z), .19, WOOD * 1.25, 6); pole((x, t, z), (x, t + .36, z), .19, WOOD * 1.25, 6, .01)
 

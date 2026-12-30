@@ -351,6 +351,8 @@ func _pass() -> void:
 
 
 func _through() -> void:
+	if won < 0 and not foes().is_empty() and foes().all(func(f: Node3D) -> bool: return f.dead()):
+		_on_won()                           # 砍倒了，没等它化完墨就走，也算赢
 	var was: Vector3 = room.origin
 	_open(_way["to"])
 	var by: Vector3 = was - room.origin

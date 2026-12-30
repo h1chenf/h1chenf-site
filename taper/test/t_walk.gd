@@ -261,11 +261,28 @@ func _ends() -> void:
 func _crane() -> void:
 	await _enter("pavilion")
 	t.ok(m.foes().size() == 1, "头一回进残亭，鹤在", m.foes().size())
+	m.foes()[0].hp = 5.0
+	h.hp = 2
+	await _out_and_back()
+	t.ok(m.foes().size() == 1 and m.foes()[0].hp == m.foes()[0].full and h.hp == 2, "打到一半走开算重打：鹤回满，主角还是剩下的血", [m.foes().size(), h.hp])
+	m.foes()[0]._play("death", "death")
+	await _out_and_back()
+	t.ok(m.foes().is_empty(), "砍倒了马上就走，没等它化完墨，回来它也不再站着", m.foes().size())
+	m._beaten.clear()
+	await _enter("pavilion")
 	m.foes()[0].fell.emit()
-	h.reset(Vector2(-18.6, 0.0))
-	await _go("left", func() -> bool: return m.room_id == "cliff" and m._door < 0, 200)
-	await _go("right", func() -> bool: return m.room_id == "pavilion" and m._door < 0, 200)
-	t.ok(m.room_id == "pavilion" and m.foes().is_empty(), "打赢了，出去再回来，它不再站着", [m.room_id, m.foes().size()])
+	await _out_and_back()
+	t.ok(m.foes().is_empty(), "打赢了，出去再回来，它不再站着", m.foes().size())
 	m.home()
 	await t.ticks(2)
 	t.ok(m.foes().size() == 1, "按 Z，再打一场", m.foes().size())
+
+
+## 从残亭左头出去到崖脚，再走回来。
+func _out_and_back() -> void:
+	var hp: int = h.hp
+	h.reset(Vector2(-18.6, 0.0))
+	h.hp = hp
+	await _go("left", func() -> bool: return m.room_id == "cliff" and m._door < 0, 200)
+	await _go("right", func() -> bool: return m.room_id == "pavilion" and m._door < 0, 200)
+	t.ok(m.room_id == "pavilion", "出去又回到残亭", m.room_id)

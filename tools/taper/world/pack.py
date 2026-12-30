@@ -89,13 +89,21 @@ def road_y(x):
         r = W.R[i]; d0 = float(np.dot((r.x - OX, r.n - ON), U)); pts += [(d0 + a, b - VIL) for a, b in r.floor]
     a, b = zip(*pts); return np.interp(x, a, b)
 
-def land():
+def under(t):
+    """屋子、台子底下的地有多背光，0 到 1，一格地一个数。t [k,3,3] 是没转过的坐标。照这个把地压暗，东西看着才是落在地上的。"""
+    n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]); a = np.linalg.norm(n, axis=1); s = (abs(n[:, 1]) > .5 * a) & (a > .2) & (a < 120); t, a = t[s], a[s]
+    r = np.random.default_rng(3); i = np.repeat(np.arange(len(t)), np.ceil(a * 1.5).astype(int)); u = r.random((len(i), 2)); f = u.sum(1) > 1; u[f] = 1 - u[f]
+    p = t[i, 0] + (t[i, 1] - t[i, 0]) * u[:, :1] + (t[i, 2] - t[i, 0]) * u[:, 1:]; x, z = np.rint((p[:, 0] - T.X0) / T.STEP).astype(int), np.rint((p[:, 2] - T.N0) / T.STEP).astype(int)
+    ok = (x >= 0) & (x < T.NX) & (z >= 0) & (z < T.NN); x, z, y = x[ok], z[ok], p[ok, 1]; over = y - T.H[z, x]; o = np.zeros(T.H.shape); np.maximum.at(o, (z, x), np.where(over > -.3, np.exp(-np.maximum(over - 1.0, 0) / 3.0), 0))
+    return T.ndi.gaussian_filter(o, .6)
+
+def land(dim):
     H = T.H - VIL; P = np.stack([T.XX.ravel(), T.H.ravel(), T.NNN.ravel()], 1); P = frame(P); h = P[:, 1].copy()
     near = (P[:, 2] > -3.6) & (P[:, 2] < 4.0) & (P[:, 0] > -48) & (P[:, 0] < 200)
     low = np.min([road_y(P[:, 0] + e) for e in np.linspace(-2.2, 2.2, 9)], 0) - .07           # 路自己另铺，底下的地让一让
     P[near, 1] = np.minimum(h[near], low[near])
     gn, gx = np.gradient(T.H, T.STEP); n = np.stack([-gx.ravel(), np.ones(gx.size), -gn.ravel()], 1); n /= np.linalg.norm(n, axis=1)[:, None]
-    c = land_colour(P, n[:, 1])
+    c = land_colour(P, n[:, 1]) * (1 - .72 * dim.ravel())[:, None]
     nx, nn = T.NX, T.NN; i, j = np.meshgrid(np.arange(nx - 1), np.arange(nn - 1)); a = (j * nx + i).ravel(); b, q, d = a + 1, a + nx, a + nx + 1
     y = P[:, 1] + VIL; wet = np.max([y[a], y[b], y[q], y[d]], 0) < -1.5; a, b, q, d = (v[~wet] for v in (a, b, q, d))
     s = np.abs(y[a] - y[d]) < np.abs(y[b] - y[q])
@@ -123,14 +131,20 @@ def needle(add, t, k):
     s = (k == Pp.MAT["dark"]) & front & (h > 100); add("holes", t[s] + A(*STAND), np.zeros_like(t[s]))
     f = t[k == Pp.MAT["lamp"]]; m = f.reshape(-1, 3).mean(0); add("fire", (f - m) * 1.5 + m + A(*STAND), np.zeros_like(f))      # 塔顶那点火
 
+def lift(v):
+    """路边的东西，两米高以内至少 .23，黑剪影站在跟前才认得出来；再往上慢慢黑回去，看着像雾压在脚边。v [k,3,6]：位置、颜色。"""
+    p, c = v[:, :, :3], v[:, :, 3:]; lum = c @ A(.2126, .7152, .0722); want = np.maximum(.226 + .1 * lum, lum)
+    low = (1 - sm(1.9, 4.2, p[:, :, 1] - road_y(p[:, :, 0]))) * (p[:, :, 2] > -9) * (p[:, :, 2] < -1.2)
+    return np.concatenate([p, c + (A(.50, .56, .62) - c) * (low * (want - lum) / np.maximum(.55 - lum, .2))[:, :, None]], 2)
+
 def main(out):
     parts = {}
     def add(name, tri, col): parts.setdefault(name, []).append((tri, col))
-    L = land(); L = L[seen(L[:, :, :3])]
     p, m, place = Pp.build(); q = frame(p).reshape(-1, 3, 3); k = m[::3]; pl = place[::3]
+    L = land(under(p.reshape(-1, 3, 3)[(k != Pp.MAT["frame"]) & (pl != Pp.IDS["TOWER"]) & (pl != Pp.IDS["WATER"])])); L = L[seen(L[:, :, :3])]
     mine = pl == Pp.IDS["TOWER"]; needle(add, q[mine], k[mine])
     keep = seen(q) & (k != Pp.MAT["frame"]) & ~mine; q, k, pl = q[keep], k[keep], pl[keep]
-    S = np.concatenate([q, np.repeat(stuff_colour(q, k, pl)[:, None], 3, 1)], 2)
+    S = lift(np.concatenate([q, np.repeat(stuff_colour(q, k, pl)[:, None], 3, 1)], 2))
     near = {g: np.concatenate([t, np.repeat(c[:, None], 3, 1)], 2) for g, (t, c) in Near.build().items()}
     allt = np.concatenate([L, S, near.pop("")])
     for g, t in near.items(): add(g, t[:, :, :3], t[:, :, 3:])

@@ -99,6 +99,7 @@ def house(x, n, yaw, w=7.0, dp=5.0, floors=2, stilt=1.3, light=0, ruin=0.0, base
         for sn in (-1, 1):
             p = c + M @ np.array([sx * w * .44, 0, sn * dp * .42]); gy = min(G(p[0], p[2]), y) - .4
             cyl((p[0], gy, p[2]), p, .15, .13, "wood", 4); k += 1
+            if y - gy > 1.0: box((p[0], gy + .12, p[2]), (.74, .54, .74), "rock", M)                  # 垫脚的石头，不然柱子像悬在坡前头
     box(c, (w + .5, .22, dp + .5), "wood", M)
     h = .22
     for f in range(floors):
@@ -326,7 +327,7 @@ def links():
                 box((x, y - .34, n), (max(L / k * 1.25, .3), .34, 2.0), m, rot(yw))
             for j in range(2, k, 5):
                 t = j / k; x, n, y = (p[i] + (q[i] - p[i]) * t for i in range(3)); g = max(G(x, n), -3)
-                if y - .4 - g > .6: cyl((x, g - .5, n), (x, y - .3, n), .16, .14, "wood", 4)
+                if y - .4 - g > .6: cyl((x, g - .5, n), (x, y - .3, n), .16, .14, "wood", 4); box((x, g - .3, n), (.84, .56, .84), "rock", rot(yw))
 
 
 def boat(x, n, yaw, seed):
