@@ -183,16 +183,18 @@ func _not_now() -> void:
 	await t.ticks(4)
 	await t.tap("use")
 	t.ok(m.save.lamp == "", "出着招按不算")
+	var post: Node3D = load("res://foes/post.gd").new()
 	for k: String in ["jump", "dodge", "attack", "parry", ""]:
 		await _by("yakou", -0.35)
 		await t.tap("use")
 		await t.ticks(6)
 		if k == "":
-			h._take_hit(h.position.x + 1.0, 1, false, load("res://foes/post.gd").new())
+			h._take_hit(h.position.x + 1.0, 1, false, post)
 		else:
 			await t.tap(k)
 		await t.ticks(60)
 		t.ok(m.save.lamp == "" and not h.lighting(), "手抬到一半%s，不点了" % (("按" + str(h.pad.Keys.SAY[k])) if k != "" else "挨了一下"), [m.save.lamp, h.lighting()])
+	post.free()
 	await _by("yajiao")
 	var w: Node3D = m.foes()[0]
 	w._go("idle")
