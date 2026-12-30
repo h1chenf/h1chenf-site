@@ -53,7 +53,10 @@ PAGES = [
         ('zc_ladder_rope', '绳梯，6 米', {'half': 1, 'up': 6.3}), ('zc_ladder_pole_a', '绑档的木梯，爬 4 米', H), ('zc_ladder_iron_a', '钉在崖上的铁梯，爬 4 米', {'half': 1, 'note': '后头得有崖'}), ('zc_ladder_log_a', '独木梯，爬 3 米', H)]),
     ('09_栈道和栏杆', '吊桥和栈道（二）：贴着崖的栈道、栏杆', [
         ('zc_gallery_up2_a', '戳出来的木头当台阶', {'up': 0.48, 'note': '后头得有崖'}), ('zc_gallery_up1_a', '劈开的树干，上坡', {'up': 1.16, 'note': '后头得有崖'}), ('zc_gallery_strut_a', '两根梁带斜撑', {'up': 1.82, 'note': '后头得有崖'}), ('zc_gallery_gap_a', '断过，搭一根长板', {'up': 1.81, 'note': '后头得有崖'}),
-        ('zc_gallery_chain_a', '窄的，穿铁链', {'up': 1.17, 'note': '后头得有崖'}), ('zc_gallery_head_a', '栈道起头', {'up': 0.78, 'note': '后头得有崖'}), ('zc_fence_rail_a', '穿杆的木栏杆'), ('zc_fence_rope_a', '绳栏杆'), ('zc_fence_edge', '矮栏杆，左右两段'), ('zc_fence_down_a', '整排倒了的木栏杆')]),
+        ('zc_gallery_chain_a', '窄的，穿铁链', {'up': 1.17, 'note': '后头得有崖'}), ('zc_gallery_head_a', '栈道起头', {'up': 0.78, 'note': '后头得有崖'}), ('zc_fence_rail_a', '穿杆的木栏杆'), ('zc_fence_rope_a', '绳栏杆'), ('zc_fence_edge', '矮栏杆，左右两段'), ('zc_fence_down_a', '整排倒了的木栏杆'),
+        ('zc_gallery_dn1_a', '圆木编的帘子，往右下坡', {'up': 2.7, 'note': '降 1 米，后头得有崖'}), ('zc_gallery_dn2_a', '整根树干砍的踏步，往右下坡', {'up': 3.64, 'note': '降 2 米，后头得有崖'}), ('zc_gallery_rib_a', '翻过石棱的肩膀', {'up': 1.78, 'note': '后头得有崖'}),
+        ('zc_gallery_tail_a', '栈道的尾巴，接石板路', {'up': 0.98, 'note': '后头得有崖'}), ('zc_shaft_deck_a', '井里的落脚台', {'up': 1.67, 'note': '两头插进井壁'}),
+        ('zc_gallery_rest_a', '歇脚台', {'half': 1, 'up': 2.85, 'note': '枝头上挂灯，后头得有崖'}), ('zc_gallery_hang_a', '从头顶吊着的一段', {'half': 1, 'up': 1.23, 'note': '头顶得有石层'}), ('zc_shaft_ladder_a', '井里断成两截的梯子，爬 5.6 米', {'half': 1, 'up': 0.22, 'also': [('zc_shaft_ladder_b', [0, 0, 0])], 'note': '_a 和 _b 一起放'}), ('zc_shaft_tub_a', '卡在半空的提水大桶', {'half': 1, 'up': 1.6, 'note': '绳子往上 6 米'})]),
     ('10_船和码头', '船和码头', [
         ('zc_boat_ferry', '篙钉住的渡船'), ('zc_hulk_stern', '竖起来的船尾'), ('zc_raft_logs', '散了架的木排'), ('zc_hulk_sunk', '半沉的船'), ('zc_boat_over', '翻过来修的船'), ('zc_hulk_lying', '翻倒在泥里的船'), ('zc_hulk_ribs', '只剩肋骨的船'),
         ('zc_dock_root', '码头的根', {'up': 0.6}), ('zc_dock_gap', '塌了一截的码头', {'up': 0.6}), ('zc_dock_end', '断头的码头', {'up': 0.6}), ('zc_dock_gang', '上船的跳板', {'up': 0.6}), ('zc_pile_brace', '散了架的栈桥腿'),
