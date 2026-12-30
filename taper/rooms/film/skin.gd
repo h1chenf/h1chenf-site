@@ -8,6 +8,10 @@ const MELT: Shader = preload("res://look/melting.gdshader")
 const BODY: Shader = preload("res://rooms/film/shade/body.gdshader")
 const BODY_MELT: Shader = preload("res://rooms/film/shade/melt.gdshader")
 const INK: Shader = preload("res://rooms/film/shade/ink.gdshader")
+const COAT: Shader = preload("res://rooms/film/shade/coat.gdshader")
+const REAL: Array[String] = ["sword", "thread"]  ## 主角身上的真东西：网格名字里带这几个字的，淋得湿、照得亮，比他浅
+const DEEP: float = 0.10             ## 他自己（身子、衣服、头发）的底色压到几成
+const PALE: float = 0.30             ## 真东西的底色压到几成
 const STAR: Color = Color(2.6, 1.55, 0.55)       ## 金芒在这间换成檐下那盏灯的颜色，画面里才只有一种火；亮过 1 才起光晕
 const BURST: float = -0.04           ## 敌人挨刀，轮廓往外炸开四厘米（见 shade/body.gdshader）。负的：鹤那份网格的法线全是朝里的，量过
 const BACK: Array[float] = [0.7, 0.42, 0.2]      ## 挨完以后一格一格收回来，还剩几成
@@ -18,13 +22,50 @@ var _done: Array = []                # [材质（只是指着，不攥着，敌�
 var _gold: Color
 var _known: Dictionary[int, Array] = {}          # 敌人的编号 → 它身上的网格
 var _torn: Dictionary[int, int] = {}             # 正炸着毛边的材质（编号）→ 收到第几格了，0 = 还在挨
+var _worn: Array[MeshInstance3D] = []            # 主角身上照贴图画的那几块网格
 
 
 func _init(m: Node3D) -> void:
 	main = m
 	_gold = main.ink._gold.albedo_color
 	main.ink._gold.albedo_color = Color(STAR, _gold.a)
+	dress(main.hero.figure)
 	sweep()
+
+
+## 主角的模型自己带着贴图，就照贴图画，一块网格一份料子；没带就什么也不做，还是一身黑影（现在这副就没带）。
+## 模型里的材质照 glTF 的老规矩：底色一张，法线一张，三合一一张（红 = 缝里暗多少，绿 = 多糙，蓝 = 是不是铁）。
+## 有法线图的网格，文件里得带切线，不然凹凸是反的。
+func dress(who: Node3D) -> void:
+	var parts: Array[Node] = who.find_children("*", "MeshInstance3D", true, false)
+	if not parts.any(func(x: MeshInstance3D) -> bool: return _own(x, 0).albedo_texture != null):
+		return
+	for x: MeshInstance3D in parts:
+		var real: bool = REAL.any(func(k: String) -> bool: return k in str(x.name))
+		for i: int in x.mesh.get_surface_count():
+			x.set_surface_override_material(i, _coat(_own(x, i), real))
+		x.material_override = null           # 它压着别的材质，得先拿掉
+		_worn.append(x)
+
+
+## 这块网格在模型文件里是什么材质。没写的给一份白的。
+func _own(x: MeshInstance3D, i: int) -> BaseMaterial3D:
+	var m: BaseMaterial3D = x.mesh.surface_get_material(i) as BaseMaterial3D
+	return m if m != null else StandardMaterial3D.new()
+
+
+func _coat(own: BaseMaterial3D, real: bool) -> ShaderMaterial:
+	var m: ShaderMaterial = ShaderMaterial.new()
+	m.shader = COAT
+	m.set_shader_parameter("real", float(real))
+	m.set_shader_parameter("ink", own.albedo_color.srgb_to_linear().get_luminance() * (PALE if real else DEEP))
+	m.set_shader_parameter("rough", own.roughness)
+	m.set_shader_parameter("iron", own.metallic)
+	m.set_shader_parameter("sheen", sheen)
+	for q: Array in [["alb_tex", own.albedo_texture], ["nor_tex", own.normal_texture], ["arm_tex", own.roughness_texture]]:
+		if q[1] != null:
+			m.set_shader_parameter(q[0], q[1])
+	return m
 
 
 ## 扫一遍，把还是旧 shader 的换掉。每一格叫一次，很便宜：只看几个网格的材质。
@@ -91,9 +132,18 @@ func set_sheen(v: float) -> void:
 		var m: ShaderMaterial = q[0].get_ref() as ShaderMaterial
 		if m != null and m.shader in [BODY, BODY_MELT]:
 			m.set_shader_parameter("sheen", v)
+	for x: MeshInstance3D in _worn:
+		for i: int in x.mesh.get_surface_count():
+			x.get_surface_override_material(i).set_shader_parameter("sheen", v)
 
 
 func restore() -> void:
+	for x: MeshInstance3D in _worn:
+		if is_instance_valid(x):
+			for i: int in x.mesh.get_surface_count():
+				x.set_surface_override_material(i, null)
+			x.material_override = main.hero.figure.ink
+	_worn.clear()
 	for q: Array in _done:
 		var m: ShaderMaterial = q[0].get_ref() as ShaderMaterial
 		if m != null:
