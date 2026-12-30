@@ -74,8 +74,11 @@ PAGES = [
         ('zc_trunk_rope_a', '捆死的大箱'), ('zc_trunk_new_a', '刚搁下的扁木箱'), ('zc_trunk_seat_a', '当凳子坐的箱'), ('zc_trunk_small_a', '孩子的小箱'), ('zc_seat_stool_a', '三脚凳'),
         ('zc_jar_brim_a', '满缸'), ('zc_jar_broken_a', '半边缸'), ('zc_jar_small_a', '绳网兜着的坛子'), ('zc_pail_rope_a', '绳提的木桶'), ('zc_creel_a', '柳条鱼篓'), ('zc_cord_coil_a', '盘着的粗绳'), ('zc_bowls_a', '一摞碗'),
         ('zc_book_craft_a', '手艺本'), ('zc_book_roll_a', '名册'), ('zc_blade_toy_a', '没送出去的小木刀')]),
-    ('13_崖壁和水岸', '崖壁和水岸：第一章那几块大的', [
-        ('zc_lean_a', '斜压石', H), ('zc_fall_a', '塌石，路断在这儿', H), ('zc_far_a', '雾里那面灰崖', {'quarter': 1, 'note': '只在远处用'}), ('zc_brow_b', '崖边路底下的崖身，右截', {'half': 1, 'up': 3.2}), ('zc_brow_a', '崖身，左截', {'half': 1, 'up': 3.2}), ('zc_toe_a', '伸进水里的黑石头', H)]),
+    ('13_崖壁和水岸', '崖壁和水岸', [
+        ('zc_lean_a', '斜压石', H), ('zc_fall_a', '塌石，路断在这儿', H), ('zc_far_a', '雾里那面灰崖', {'quarter': 1, 'note': '只在远处用'}), ('zc_brow_b', '崖边路底下的崖身，右截', {'half': 1, 'up': 3.2}), ('zc_brow_a', '崖身，左截', {'half': 1, 'up': 3.2}), ('zc_toe_a', '伸进水里的黑石头', H),
+        ('zc_back_a', '竖褶崖', {'quarter': 1, 'up': 9.0, 'note': '栈道后头，化在雾里'}), ('zc_cliff_b', '剥皮崖', {'half': 1, 'note': '人身后'}),
+        ('zc_cliff_a', '探头崖', {'half': 1, 'up': 8.5, 'note': '路底下'}), ('zc_cliff_d', '左崖头', {'half': 1, 'up': 8.5, 'note': '路底下，断口左边'}), ('zc_cliff_g', '右崖头', {'half': 1, 'up': 8.5, 'note': '路底下，断口右边'}),
+        ('zc_shore_a', '石台岸', {'half': 1, 'up': 0.87, 'note': '路和水之间'}), ('zc_shore_b', '塌岸', {'half': 1, 'up': 0.87, 'note': '路和水之间'}), ('zc_mud_a', '沟汊滩', {'half': 1, 'up': 0.87, 'note': '露出水面一拃高'})]),
     ('14_洞口洞壁洞顶', '洞口和地底的石头（一）：洞口、洞壁、洞顶', [
         ('zc_mouth_split', '大洞口', H), ('zc_mouth_side', '从侧面走出去的洞口', H), ('zc_mouth_brow', '矮洞口', H), ('zc_mouth_spring', '扁洞口，贴着水', {'half': 1, 'up': 0.6}),
         ('zc_cavewall_fall', '洞壁：塌过的', H), ('zc_cavewall_flow', '洞壁：流石盖住的', H), ('zc_cavewall_scoop', '洞壁：水磨的', H),
