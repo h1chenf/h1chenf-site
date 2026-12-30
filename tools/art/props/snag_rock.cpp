@@ -60,6 +60,10 @@ static int plant(int sd) {
 	habit h; h.seed = sd; h.pull = V(-0.30f, 0.62f, 0); h.drag = 0.30f; h.longy = 0.90f; h.ang0 = 24; h.ang1 = 54; h.side = 0.55f; h.snap = 0.40f; h.lost = 0.18f; h.stub = 0.26f; h.room = 0.105f; h.kink = 0.38f;
 	h.in = [](v3 p) { return p.y > 2.35f && p.y < 4.60f && p.x > -1.88f && p.x < 1.82f && std::fabs(p.z) < 0.85f ? 1.0f : 0.0f; };
 	grower g(h); g.dress(a, 0.66f, 0.98f, 0.32f, 0.32f, 0.56f, 0.5f); g.dress(b, 0.30f, 0.98f, 0.32f, 0.34f, 0.58f, 0.5f); g.dress(c, 0.35f, 0.75f, 0.30f, 0.26f, 0.42f, 0.9f); g.lead(a); g.lead(b); g.run();
+	for (strand& q : T) if (q.kind == 2 && len(q.p[0] - V(1.43f, 3.84f, -0.07f)) < 0.03f && q.s.back() > 0.35f) {      // 右边枝上有一根细条长得笔直朝天，像根针：折弯它
+		const int m = (int)q.p.size(); for (int i = 0; i < m; i++) { const float f = i / (m - 1.0f); q.p[i] = q.p[i] + V(0.24f * f * f - 0.10f * std::sin(3.1416f * std::fmin(f * 1.25f, 1.0f)), -0.07f * f * f, 0); }
+		finish(q);
+	}
 	return (int)T.size();
 }
 static const int PLANTED = plant(10);

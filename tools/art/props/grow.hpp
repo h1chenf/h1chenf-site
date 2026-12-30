@@ -16,6 +16,7 @@ struct strand {
 	float bulk = 1;               // 肉棱鼓多少
 	float root = 0;               // 根埋在母枝里多深（母枝在那儿多粗）
 	float tear = 1;               // 断头扯得多长（一般的几倍）
+	bool dead = false;            // 木刺坐不实、不要了：号留着，后头的号才不会错位
 	float flat = 0, turn = 0, cup = 0, face = 0;      // 扁的一条（撕下来的木片、皮）：厚是宽的几成（0 = 圆的）、一米拧多少、两边往里卷多少、起头转过去多少（弧度；0 = 侧着对镜头，1.57 = 宽面对镜头）
 };
 static inline float hide_scale(float r) { return std::sqrt(0.20f / std::max(r, 0.012f)); }      // 皮块多大跟着粗细走
@@ -319,15 +320,18 @@ static float off(const strand& q, v3 p) {                    // 离一股的面�
 	for (size_t i = 0; i + 1 < q.p.size(); i++) { v3 a = q.p[i], d = q.p[i + 1] - a; float t = sat(dot(p - a, d) / std::max(dot(d, d), 1e-12f)); m = std::min(m, len(p - a - d * t) - mix(q.r[i], q.r[i + 1], t)); }
 	return m;
 }
-extern "C" void kin(int t, float* o) { const strand& q = T[t]; o[0] = (float)q.from; o[1] = q.born; o[2] = (float)q.kind; o[3] = q.torn; o[4] = q.till; o[5] = q.s.back(); o[6] = q.r[0]; o[7] = q.r.back(); }      // 自检用：从哪一股、走到哪儿长出来的
+static std::vector<int> ID;                                  // 交出去的第几股 → T 里的第几股（不要了的木刺跳过去）
+extern "C" void kin(int t, float* o) { const strand& q = T[ID[t]]; int up = -1; if (q.from >= 0) for (int i = 0; i < (int)ID.size(); i++) if (ID[i] == q.from) up = i; o[0] = (float)up; o[1] = q.born; o[2] = (float)q.kind; o[3] = q.torn; o[4] = q.till; o[5] = q.s.back(); o[6] = q.r[0]; o[7] = q.r.back(); }      // 自检用：从哪一股、走到哪儿长出来的
 extern "C" int tubes(float* out, int cap) {                 // 一行一个点：第几股、哪种、断没断、从多远起扫、位置 3、粗、走了多远、横轴 3
 	int n = 0;
 	auto put = [&](int t, v3 p, float r, float s, v3 u) {
-		if (out && n < cap) { const strand& q = T[t]; float* o = out + n * 12; o[0] = (float)t; o[1] = (float)q.kind; o[2] = q.torn; o[3] = q.till; o[4] = p.x; o[5] = p.y; o[6] = p.z; o[7] = r; o[8] = s; o[9] = u.x; o[10] = u.y; o[11] = u.z; }
+		if (out && n < cap) { const strand& q = T[t]; float* o = out + n * 12; o[0] = (float)ID.size() - 1.0f; o[1] = (float)q.kind; o[2] = q.torn; o[3] = q.till; o[4] = p.x; o[5] = p.y; o[6] = p.z; o[7] = r; o[8] = s; o[9] = u.x; o[10] = u.y; o[11] = u.z; }
 		n++;
 	};
+	ID.clear();
 	for (int t = 0; t < (int)T.size(); t++) {
-		const strand& q = T[t]; int m = (int)q.p.size();
+		const strand& q = T[t]; int m = (int)q.p.size(); if (q.dead) continue;
+		ID.push_back(t);
 		for (int i = 0; i < m; i++) {
 			float r = q.r[i];
 			if (q.kind && i && q.from >= 0 && off(T[q.from], q.p[i]) > -0.3f * r) r = clampf(-body(q.p[i]) / 1.30f, r, 1.45f * r);      // lib.py 看这一点深不深，深的当作埋在母枝里丢掉。已经出来了的别让它丢：粗一点点

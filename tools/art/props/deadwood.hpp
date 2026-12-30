@@ -32,7 +32,7 @@ static void hash_raw(const box& b) {
 		int x0 = std::max(0, (int)((c.p.x - R - HO.x) / WIDE)), x1 = std::min(HX - 1, (int)((c.p.x + R - HO.x) / WIDE)), y0 = std::max(0, (int)((c.p.y - R - HO.y) / WIDE)), y1 = std::min(HY - 1, (int)((c.p.y + R - HO.y) / WIDE)), z0 = std::max(0, (int)((c.p.z - R - HO.z) / WIDE)), z1 = std::min(HZ - 1, (int)((c.p.z + R - HO.z) / WIDE));
 		for (int z = z0; z <= z1; z++) for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) if (len(HO + V(x + 0.5f, y + 0.5f, z + 0.5f) * WIDE - c.p) < R) MARKS[((size_t)z * HY + y) * HX + x].push_back(i);
 	}
-	for (int t = 0; t < (int)T.size(); t++) for (int i = 0; i + 1 < (int)T[t].p.size(); i++) {
+	for (int t = 0; t < (int)T.size(); t++) for (int i = 0; !T[t].dead && i + 1 < (int)T[t].p.size(); i++) {
 		v3 A = T[t].p[i], B = T[t].p[i + 1];
 		float R = std::max(T[t].r[i], T[t].r[i + 1]) * 1.55f + 0.02f + SEE + WIDE * 0.87f;
 		int lo[3], hi[3]; const float a[3] = {A.x, A.y, A.z}, c[3] = {B.x, B.y, B.z}, o[3] = {HO.x, HO.y, HO.z}; const int m[3] = {HX, HY, HZ};
@@ -231,11 +231,11 @@ static float limb(v3 p) {                                          // 只要粗�
 static void hash_all(const box& b) {                               // 顺手把断口上的木刺坐实：根上没扎进木头的往里挪，挪不进去的不要
 	hash_raw(b); bool moved = false;
 	for (int t = (int)T.size(); t-- > 0;) {
-		strand& q = T[t]; if (q.role != 3) continue;
+		strand& q = T[t]; if (q.role != 3 || q.dead) continue;
 		v3 c = q.from >= 0 ? q.p[0] : V(0, q.p[0].y, 0); if (q.from >= 0) { const strand& m = T[q.from]; float best = 1e9f; for (size_t i = 0; i + 1 < m.p.size(); i++) { v3 d = m.p[i + 1] - m.p[i]; v3 e = m.p[i] + d * sat(dot(q.p[0] - m.p[i], d) / std::max(dot(d, d), 1e-12f)); float l = len(e - q.p[0]); if (l < best) { best = l; c = e; } } }
 		v3 in = norm(c - q.p[0]), k = norm(q.p[1] - q.p[0]); const v3 a0 = q.p[0]; float R = q.r[0], go = -1;
 		for (int i = 0; i <= 14 && go < 0; i++) { v3 a = a0 + in * (0.005f * i) - k * (0.004f * i); if (limb(a) < -0.45f * R && limb(a + k * (0.8f * R)) < -0.25f * R) go = (float)i; }
-		if (go < 0) { T.erase(T.begin() + t); moved = true; continue; }      // 后头的号会往前挪：木刺都排在别的后面、谁也不从木刺上长，所以不碍事
+		if (go < 0) { q.dead = true; moved = true; continue; }      // 只记一笔不要了，不真的拿掉：拿掉了后头的号全往前错，表里记的、这件自己记的号就都指错了
 		if (go > 0) { v3 o = in * (0.005f * go) - k * (0.004f * go); for (v3& e : q.p) e = e + o; moved = true; }
 	}
 	if (moved) hash_raw(b);
@@ -441,7 +441,7 @@ extern "C" void grid_limb(float ox, float oy, float oz, float h, int nx, int ny,
 }
 extern "C" void around(int n, const float* in, float* out) {  // 每行：第几股、走了多远、角度、粗；返回那个方向上多粗
 	for (int i = 0; i < n; i++) {
-		const float* q = in + i * 4; const strand& t = T[(int)q[0]]; size_t j = 1;
+		const float* q = in + i * 4; const strand& t = T[ID[(int)q[0]]]; size_t j = 1;
 		while (j + 1 < t.s.size() && t.s[j] < q[1]) j++;
 		float x = mix(t.x[j - 1], t.x[j], sat((q[1] - t.s[j - 1]) / std::max(t.s[j] - t.s[j - 1], 1e-6f)));
 		out[i] = girth(t, q[1], x, std::cos(q[2]), std::sin(q[2]), q[3]) * (t.root > 0 ? 1.0f + 0.42f * std::exp(-std::max(q[1] - t.root * 0.9f, 0.0f) / (q[3] * 1.7f)) : 1.0f);
