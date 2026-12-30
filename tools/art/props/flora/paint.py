@@ -40,12 +40,12 @@ def leaf(seed, real, tone=0.17, dry=0.3, fold=0.30, rib=1.0, dim=False, foot=(0.
         fibre = fbm(sway * 7 * fine, y / 90, seed + 1, 3) * 0.6 + noise(sway * 14 * fine, y / 210, seed + 2) * 0.4
         t = tone * (0.50 + 0.50 * old) * (1 + 0.24 * fibre + 0.20 * (vein - 0.5)) * (1 - 0.55 * fine * rim) * (1 + 0.55 * rib * bell(sway, 0.085)) * (1 - 0.28 * bell(ax - 0.17, 0.06))
         t = t * (1 + 0.20 * step(0.70, 0.98, ax))
-        # 病斑：顺着脉长的长点子，中间浅，外头一圈深
+        # 病斑：顺着脉长的长点子，实心、毛边，外头淡淡一圈浅
         for k in range(spots):
             cx, cy = r.uniform(-0.95, 0.95), r.uniform(0.10, 0.99) * ml
-            a, b = r.uniform(0.07, 0.24), r.uniform(4, 22)
-            q = np.sqrt(((sway - cx) / a) ** 2 + ((y - cy) / b) ** 2) * (1 + 0.35 * noise(sway * 6, y / 7, seed + 40 + k))
-            t = t * (1 - 0.62 * bell(q - 0.95, 0.38)) * (1 + 0.30 * step(0.7, 0.2, q))
+            a, b = r.uniform(0.05, 0.16), r.uniform(6, 30)
+            q = np.sqrt(((sway - cx) / a) ** 2 + ((y - cy) / b) ** 2) + 0.55 * noise(sway * 9, y / 5, seed + 40 + k) + 0.35 * noise(sway * 3, y / 16, seed + 60 + k)
+            t = t * (1 - r.uniform(0.35, 0.66) * step(1.15, 0.45, q)) * (1 + 0.22 * bell(q - 1.45, 0.3))
             hgt = hgt - 0.12 * step(1.1, 0.4, q)
         bad = step(0.62 - rot, 0.80 - rot, 0.5 + 0.5 * fbm(sway * 1.6 + 9, y / 55, seed + 12, 4)) if rot else 0 * s      # 沤烂了的地方
         t = t * (1 - 0.70 * bad)
@@ -66,8 +66,8 @@ def leaf(seed, real, tone=0.17, dry=0.3, fold=0.30, rib=1.0, dim=False, foot=(0.
     return paint
 
 
-def cane(seed, real, nodes, tone=0.20, foot=(0.06, 0.38), sheath=0.55, mould=1.0, ring=1.0, scale=1.0):
-    """杆子。x 是绕着一圈，nodes 是节在几成高。每个节上头包着一截叶鞘，鞘口一道边；节底下一圈发黑"""
+def cane(seed, real, nodes, tone=0.20, foot=(0.06, 0.38), sheath=0.55, mould=1.0, ring=1.0, scale=1.0, mark=1.0):
+    """杆子。x 是绕着一圈，nodes 是节在几成高。每个节上头包着一截叶鞘，鞘口一道边；节底下一圈发黑，mark 黑多少（重了像竹子）"""
     def paint(w, h):
         x, s = grid(w, h)
         mw, ml = real
@@ -86,7 +86,7 @@ def cane(seed, real, nodes, tone=0.20, foot=(0.06, 0.38), sheath=0.55, mould=1.0
             wrap = np.maximum(wrap, on)
             d = (s - n) * ml
             hgt = hgt + ring * (0.85 * bell(d, 3.2) - 0.30 * bell(d + 5.5, 3.0))
-            t = t * (1 - 0.62 * bell(d + 7, 7) - 0.25 * bell(d - 3, 2.0)) * (1 - 0.40 * bell((s - lip) * ml, 2.2))
+            t = t * (1 - 0.62 * mark * bell(d + 7, 7) - 0.25 * mark * bell(d - 3, 2.0)) * (1 - 0.40 * mark * bell((s - lip) * ml, 2.2))
         hgt = hgt + 0.55 * wrap
         t = t * (0.80 + 0.32 * wrap)
         spot = step(0.35, 0.62, noise(cx * 2.4, cy * 2.4 + y / 16, seed + 3)) * step(0.0, 0.5, noise(cx, cy + y / 130, seed + 4))      # 霉点

@@ -22,6 +22,7 @@ uniform float sway = 1.0;                            // 这一种草多爱动：
 uniform float through : hint_range(0.0, 2.0) = 0.9;  // 逆光透过来几成。干了的、浅的地方透得多，暗的几乎不透
 uniform float upward : hint_range(0.0, 1.0) = 0.22;  // 叶面的朝向往上掰一点，接得住天光
 uniform float near : hint_range(0.0, 1.0) = 1.0;     // 近处的才画水淌
+uniform float dip : hint_range(0.0, 1.0) = 0.0;      // 1 = 站在水里的：原点就是水面，水面底下那一截不进倒影（倒影的机位在水底下，不收的话那一截会倒着冒出来）
 
 varying vec3 v_t;
 varying vec3 v_b;
@@ -63,6 +64,9 @@ void vertex() {
 		float since = (t - k) / pace;
 		float hit = step(1.0 - 0.55 * min(rain, 1.6), hash(vec2(k, leaf_id * 16.0 + id * 256.0)));
 		go.y -= hit * 0.022 * exp(-since * 5.5) * sin(since * 24.0) * f * f * min(sway * 1.5, 1.0);
+	}
+	if (dip > 0.5 && CAMERA_POSITION_WORLD.y < root.y) {
+		go.y += max(root.y - (MODEL_MATRIX * vec4(VERTEX, 1.0)).y - go.y, 0.0);
 	}
 	vec3 ax = MODEL_MATRIX[0].xyz;
 	VERTEX += (go * mat3(MODEL_MATRIX)) / dot(ax, ax);

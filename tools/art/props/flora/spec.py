@@ -13,6 +13,8 @@ def plant(name, x, y, z, **k):
     if name.startswith('zc_moss'):
         del q['plant'], q['sway']
         q['moss'] = 1
+    elif abs(y - W) < 0.03:                     # 站在水里的
+        q['dip'] = 1
     return dict(q, **k)
 
 

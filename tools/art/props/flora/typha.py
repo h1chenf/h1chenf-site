@@ -1,12 +1,13 @@
 """水烛（香蒲）。叶子是一把一把的长剑，硬，一折就是一个死角；棒子高矮不齐。
-zc_typha_a 四根棒子：一根最高，一根往右歪，一根炸了絮往左飘，一根连着叶子一起折下来，头快挨着水。"""
+zc_typha_a 四根棒子：一根最高，一根往右歪，一根炸了絮往左飘，一根连着叶子一起折下来，头快挨着水。
+zc_typha_b 连根翻倒的一把：右头一团泥根，叶子朝左散成一片扇骨。"""
 import sys
 from kit import *
 import paint
 
 
-def sheet(seed):
-    a = Atlas(1024, 512)
+def sheet(seed, clod_=False):
+    a = Atlas(1024, 768 if clod_ else 512)
     a.column(56, ('亮一', 1024, paint.leaf(seed + 1, (26, 1500), tone=0.27, dry=0.50, fold=0.25, foot=(0.02, 0.36), black=0.80, spots=30, veins=2, fine=0.35)))
     a.column(56, ('亮二', 1024, paint.leaf(seed + 2, (26, 1500), tone=0.31, dry=0.80, fold=0.20, foot=(0.02, 0.28), black=0.76, spots=36, veins=2, fine=0.35)))
     a.column(48, ('暗一', 1024, paint.leaf(seed + 3, (26, 1500), tone=0.16, dry=0.50, dim=True, fold=0.25, veins=2, fine=0.35)))
@@ -15,6 +16,8 @@ def sheet(seed):
     a.column(40, ('秆', 1024, paint.cane(seed + 6, (32, 1700), [0.10, 0.30], tone=0.17, foot=(0.08, 0.45), sheath=0.2)))
     a.column(96, ('棒', 512, paint.velvet(seed + 7, (95, 190))), ('棒二', 512, paint.velvet(seed + 8, (95, 190), tone=0.055)))
     a.column(56, ('絮', 512, paint.lock(seed + 9, (24, 90), tone=0.62)), ('尖', 512, paint.lock(seed + 10, (9, 120), tone=0.24)))
+    if clod_:
+        a.column(256, ('泥', 1024, mud(seed + 11, (420, 1200))))
     return a
 
 
@@ -97,7 +100,101 @@ def typha_a():
     return c
 
 
+def clod(c, at, size, seed, tile='泥', flat=(1.0, 0.8, 0.8), tilt=None, rings=7, sides=11, rank=0, ride=0.0, lump=0.42, far=(4, 6)):
+    """一团连泥带根的疙瘩：椭球，照噪声鼓瘪，大的鼓、小的疙瘩两层"""
+    def make(rings, sides):
+        th = np.linspace(0.10, np.pi - 0.10, rings)
+        ph = np.arange(sides + 1) * 2 * np.pi / sides
+        T, P = np.meshgrid(th, ph, indexing='ij')
+        o = np.stack([np.sin(T) * np.cos(P), np.cos(T), np.sin(T) * np.sin(P)], 2).reshape(-1, 3)
+        w = 1 + lump * fbm(o[:, 0] * 1.9 + seed, o[:, 1] * 1.9 + o[:, 2] * 1.5, seed, 3) + 0.55 * lump * noise(o[:, 0] * 5 + o[:, 2] * 4, o[:, 1] * 5 - o[:, 2] * 2, seed + 1)
+        v = o * w[:, None] * np.array(flat) * size
+        v = v if tilt is None else v @ tilt.T
+        v = v + at
+        f = []
+        for i in range(rings - 1):
+            for j in range(sides):
+                a = i * (sides + 1) + j
+                f += [[a, a + 1, a + sides + 2], [a, a + sides + 2, a + sides + 1]]
+        f = np.array(f)
+        x0, y0, x1, y1 = c.where[tile]
+        part = min(size / 0.195, 1.0)                                   # 小疙瘩只用贴图的一块，泥的粗细才一样
+        uv = np.stack([np.repeat(x0 + (x1 - x0) * (0.5 + (np.linspace(0, 1, rings) - 0.5) * part), sides + 1), np.tile(y1 + (y0 - y1) * ph / (2 * np.pi) * part, rings)], 1)      # 绕圈顺着图的长边
+        n = np.zeros_like(v)
+        fn = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
+        for k in range(3):
+            np.add.at(n, f[:, k], fn)
+        n = n.reshape(rings, sides + 1, 3)
+        n[:, 0] = n[:, -1] = n[:, 0] + n[:, -1]
+        n = unit(n.reshape(-1, 3))
+        n = np.where(np.einsum('ij,ij->i', n, v - at)[:, None] < 0, -n, n)
+        return v, f, n, uv
+    c.add(Patch(*make(rings, sides), ride, far=make(*far), shake=0.0), phase=0.4, rank=rank)
+
+
+def typha_b():
+    """连根掀倒的一把：右头一片泥根翘起来一个角，叶子朝左扑过去，拱着的、贴水的、折了的，层层压着；一根棒子还斜支着，一根栽进水里。
+    当中三片没倒，直直戳着，才看得出别的是倒了"""
+    c = Clump(67)
+    c.where = atlas.where
+    r = c.r
+    a = np.radians(24)
+    tilt = np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1.0]])
+    clod(c, np.array([0.86, 0.030, 0.00]), 0.195, 5, flat=(1.50, 0.50, 1.10), tilt=tilt, rings=7, sides=12)
+    for x, y, z, big, seed in [(0.52, -0.01, 0.12, 0.105, 9), (1.14, 0.12, 0.06, 0.080, 14), (0.98, -0.02, 0.19, 0.085, 21), (0.70, 0.045, -0.12, 0.075, 33)]:
+        clod(c, np.array([x, y, z]), big, seed, flat=(1.35, 0.62, 1.1), rings=5, sides=7, rank=0.35 if big > 0.1 else 0.6, lump=0.55, far=(3, 5))
+    # 扯断的老根：一截一截从泥里支出来，朝右、朝下
+    for k in range(9):
+        root = np.array([0.80 + 0.045 * k + r.normal(0, 0.02), 0.02 + 0.014 * k, r.uniform(0.02, 0.20)])
+        q = grow(root, unit([r.uniform(0.2, 1.0), r.uniform(-0.9, 0.5), r.uniform(-0.2, 0.7)]), r.uniform(0.10, 0.24), 3, wind=0.0, wob=2.2, rng=r)
+        c.add(Tube(q, r.uniform(0.0095, 0.0140) * (1 - 0.25 * q.s), c.where['秆'], sides=3, v0=0.17, v1=0.23, cap=True), ride=(0, 0.02), phase=0.5, rank=0.3 + 0.07 * k, least=2, heed=0.5)
+    on = lambda t: np.array([0.46 + 0.62 * t, 0.045 + 0.13 * t, r.normal(0.02, 0.07)])      # 泥根上从左到右
+    club(c, on(0.45), 38, 6, 1.95, 1.9, head=0.185, fat=0.044, wind=0.35)
+    club(c, on(0.15), 66, 16, 1.62, 1.6, head=0.165, fat=0.040, kind='棒二', wind=0.3, burst=True)
+    club(c, on(0.75), 52, -14, 1.50, 1.2, head=0.150, fat=0.038, wind=0.2, weak=[(0.60, 0.0010)])
+    for t, lean, face, long, soft, kind, weak in [
+            (0.9, 4, 10, 1.05, 1.2, '暗一', ()), (0.6, -7, 20, 0.86, 1.2, '亮二', ()), (1.0, 17, -10, 1.28, 1.6, '暗二', ()),      # 没倒的
+            (0.8, 38, -12, 1.72, 4.2, '亮一', ()), (0.5, 46, 14, 1.80, 4.8, '暗一', ()), (0.95, 52, 4, 1.66, 3.6, '亮二', [(0.52, 0.0006)]), (0.3, 50, -26, 1.62, 5.5, '暗二', ()), (0.7, 58, 22, 1.92, 4.0, '亮一', ()),
+            (0.2, 60, -6, 1.74, 3.2, '暗一', ()), (0.55, 64, 36, 1.58, 4.4, '枯', ()), (0.85, 66, -30, 1.86, 3.0, '暗二', ()), (0.1, 72, 10, 1.70, 2.6, '亮二', [(0.66, 0.0008)]), (0.4, 76, -16, 1.88, 2.0, '暗一', ()),
+            (0.65, 79, 28, 1.60, 2.0, '枯', ()), (0.0, 82, -4, 1.62, 2.0, '暗二', ()), (0.3, 84, 44, 1.36, 2.4, '亮一', ()), (0.5, 85, -40, 1.44, 2.0, '枯', ())]:
+        q = grow(on(t), aim(lean, face), long, soft, wind=0.4, taper=0.30, power=2.2, weak=weak, wob=0.6, rng=r, floor=0.006)
+        s = q.s
+        w = r.uniform(0.021, 0.027) * (0.72 + 0.28 * step(0, 0.20, s)) * np.maximum(1 - np.clip((s - 0.70) / 0.30, 0, 1) ** 1.8, 0)
+        c.add(Ribbon(q, w, c.where[kind], r.uniform(20, 70) * r.choice([-1, 1]) + r.uniform(-150, 150) * s), ride=(0, 0.10 + 0.26 * (1 - lean / 90)), phase=r.uniform(), flutter=0.5, least=3, heed=1.2)
+    # 根上的短叶子，和从掀起来的那一角垂下来的须根
+    for k in range(12):
+        sword(c, on(r.uniform()), r.uniform(-30, 70), r.uniform(-50, 50), r.uniform(0.22, 0.60), 0.026, r.uniform(2, 7), ['暗一', '暗二', '枯'][k % 3], rank=0.2 + 0.06 * k, heed=0.6)
+    for k in range(24):
+        root = np.array([r.uniform(0.86, 1.20), r.uniform(0.0, 0.15), r.uniform(-0.02, 0.22)])
+        q = grow(root, unit([r.normal(0.3, 0.5), r.uniform(-0.9, 0.2), r.normal(0.2, 0.4)]), r.uniform(0.10, 0.30), r.uniform(8, 40), wind=0.25, wob=3.0, rng=r, floor=-0.10)
+        c.add(Ribbon(q, r.uniform(0.012, 0.016) * (1 - 0.75 * q.s ** 2), c.where['尖'], r.uniform(30, 150), show=0.8), ride=(0.0, 0.05), phase=0.5, rank=0.3 + 0.03 * k, least=2, heed=0.4, dark=0.5)
+    return c
+
+
+def mud(seed, real, tone=0.040):
+    """根疙瘩：黑泥、断根、小石子。泥是糙的，只有窝里的水是滑的"""
+    def paint_(w, h):
+        x, s = paint.grid(w, h)
+        a = s * 2 * np.pi                                              # 绕一圈接得上
+        k = real[1] / 1000 / (2 * np.pi)                               # 米
+        cx, cy, z = np.cos(a) * k, np.sin(a) * k, x * real[0] / 2000
+        big = fbm(cx * 13 + z * 5, cy * 13 + z * 11, seed, 4)
+        fine = fbm(cx * 60 + z * 31, cy * 60 + z * 52, seed + 1, 3)
+        way = 0.5 * fbm(cx * 9 + z * 4, cy * 9 - z * 7, seed + 5, 2)
+        vein = np.maximum(0, 1 - np.abs(noise(cx * 26 + z * 15 + way, cy * 26 + z * 24 + way, seed + 2)) * 7)
+        vein = np.maximum(vein, 0.8 * np.maximum(0, 1 - np.abs(noise(cx * 40 - z * 38, cy * 40 + z * 20 + way * 2, seed + 3)) * 8))
+        wet = step(-0.10, -0.42, big)
+        t = tone * (1 + 0.7 * big + 0.8 * fine) * (1 + 1.6 * vein) * (1 - 0.5 * wet)
+        return dict(c=paint.tint(np.maximum(t, 0.004), paint.BROWN, paint.STRAW, vein), h=5.0 * big + 2.6 * fine + 3.0 * vein, rough=0.93 - 0.26 * step(-0.30, -0.52, big) + 0.05 * fine, damp=0.05 + 0.2 * wet, ao=(0.35 + 0.65 * step(-0.5, 0.25, big)) * (0.7 + 0.3 * step(-0.5, 0.1, fine)), real=real)
+    return paint_
+
+
+# 哪一件：种子、近处几面、远处几面
+MAKE = {'a': (typha_a, 700, 1500, 520), 'b': (typha_b, 740, 1750, 540)}
+
 if __name__ == '__main__':
-    atlas = sheet(700)
-    c = typha_a()
-    save('zc_typha_a', atlas, c.mesh(1500), c.mesh(520, far=True))
+    for k in sys.argv[1:] or MAKE:
+        make, seed, near, far = MAKE[k]
+        atlas = sheet(seed, k != 'a')
+        c = make()
+        save('zc_typha_' + k, atlas, c.mesh(near), c.mesh(far, far=True))

@@ -8,7 +8,7 @@ extends Node3D
 ##   items：glb（路径，绝对的也行）、piece（哪一块，不写 = 全部）、at [x,y,z]、turn [左右转,前后倒,左右歪]（度）、scale、flip（左右翻过来）、
 ##          tex（贴图文件夹）、wet（淋湿几成）、damp（1 = 用湿痕图）、lift（明暗乘几）、bump、rough、leaf（草叶：两面都画，背光透一点亮）、
 ##          grime（1 = 顶点色的红当暗）、shadow（假 = 不投影子）、
-##          plant（1 = 草木：跟着风动、淋雨、背光透亮，点色怎么用写在 surface_plant.gdshader 开头；不投影子）、sway（多爱动）、through（透几成）、
+##          plant（1 = 草木：跟着风动、淋雨、背光透亮，点色怎么用写在 surface_plant.gdshader 开头；不投影子）、sway（多爱动）、through（透几成）、dip（1 = 站在水里的，水下那截不进倒影）、
 ##          moss（1 = 青苔 zc_moss：点色的红 = 长满几成，边上照贴图里的高低去露，见 surface_moss.gdshader；不投影子）
 ##   shots：name、view（一屏竖着几米：平时 10.5，特写 7.875，近看 3.2）、at [x, 脚下的 y, z]（画面里那块地的中间）、foot（脚在画面从下往上几成，默认 0.30）、
 ##          hero（[x, z]，不写就没有人）、lamp（[x,y,z] 点一盏灯）、rain（真假）、wind（草木吃多大的风，1 是平时，0 停）、black（涂黑看影子）、dof（假 = 别虚）、tilt、turn（镜头绕着看的角度，只有近看用）、size [宽,高]
@@ -243,7 +243,7 @@ func _glb(path: String) -> Node:
 func _skin(it: Dictionary, mat: String) -> ShaderMaterial:
 	var dir: String = it.get("tex", str(it["glb"]).get_base_dir().path_join("../tex"))
 	var name_: String = it.get("mat", mat)
-	var key: String = "%s/%s|%s" % [dir, name_, [it.get("wet", 0.35), it.get("damp", 0), it.get("lift", 1.0), it.get("bump", 1.0), it.get("rough", 1.0), it.get("leaf", false), it.get("grime", 0), it.get("plant", 0), it.get("moss", 0), it.get("sway", 1.0), it.get("through", 0.9)]]
+	var key: String = "%s/%s|%s" % [dir, name_, [it.get("wet", 0.35), it.get("damp", 0), it.get("lift", 1.0), it.get("bump", 1.0), it.get("rough", 1.0), it.get("leaf", false), it.get("grime", 0), it.get("plant", 0), it.get("moss", 0), it.get("sway", 1.0), it.get("through", 0.9), it.get("dip", 0)]]
 	if skins.has(key):
 		return skins[key]
 	var m: ShaderMaterial = ShaderMaterial.new()
@@ -253,6 +253,7 @@ func _skin(it: Dictionary, mat: String) -> ShaderMaterial:
 		m.shader = S_PLANT
 		m.set_shader_parameter("sway", float(it.get("sway", 1.0)))
 		m.set_shader_parameter("through", float(it.get("through", 0.9)))
+		m.set_shader_parameter("dip", float(it.get("dip", 0)))
 	if it.get("moss", 0):
 		m.shader = S_MOSS
 	m.set_shader_parameter("tile", Vector3.ONE)
