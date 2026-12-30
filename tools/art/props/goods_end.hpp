@@ -34,3 +34,4 @@ extern "C" void black(int w, int h, float cx, float cy, float cz, float view, fl
 	}
 	EXACT = false;
 }
+#include "glow.hpp"

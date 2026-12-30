@@ -1,0 +1,12 @@
+{
+ "ground": "brown_mud_03", "ground_tex": "@STOCK@/tex", "ground_tile": [4.0, 4.0], "ground_y": 0.0, "ground_z": -1.0, "ground_wet": 0.25, "ground_puddle": 0.0, "ground_bump": 0.5, "ground_lift": 1.5,
+ "items": [
+  {"live": "jar", "at": [0.0, 0, -1.2], "models": "@MODELS@", "tex": "@TEX@", "wet": 0.35}
+ ],
+ "shots": [
+  {"name": "jar_play", "at": [0.0, 0, 0], "hero": [-2.6, 0.1], "size": [1920, 1080], "foot": 0.30, "beat": 1, "lamp": [-0.305, 0.317, -1.115], "haze": [-0.9, 0.1, -0.9], "wait": 30},
+  {"name": "jar_n", "view": 2.0, "at": [-0.15, 0, -1.2], "size": [1700, 1100], "foot": 0.20, "beat": 1, "lamp": [-0.305, 0.317, -1.115], "haze": [-0.9, 0.1, -0.9], "wait": 24},
+  {"name": "jar_off", "view": 2.0, "at": [-0.15, 0, -1.2], "size": [1700, 1100], "foot": 0.20, "beat": 0, "wait": 24},
+  {"name": "jar_black", "at": [0.0, 0, 0], "hero": [-2.6, 0.1], "size": [1920, 1080], "foot": 0.30, "beat": 1, "black": true, "wait": 8}
+ ]
+}

@@ -13,6 +13,8 @@
   {"name": "n_drag", "view": 1.5, "at": [-0.35, 0, -1.0], "size": [2400, 1000], "foot": 0.25, "rain": true, "wait": 20},
   {"name": "n_dragbox", "view": 0.95, "at": [0.15, 0.05, -1.0], "size": [1800, 1100], "foot": 0.2, "rain": true, "wait": 20},
   {"name": "play_wheel", "view": 5.0, "at": [6.4, 0, 0], "hero": [4.3, 0.1], "rain": true, "wait": 30, "size": [1920, 900], "foot": 0.24},
+  {"name": "fig_wheel", "rain_back": true, "view": 3.0, "at": [5.96, 0, 0], "hero": [4.3, 0.1], "rain": true, "wait": 41, "size": [1431, 960], "foot": 0.215},
+  {"name": "fig_drag", "rain_back": true, "view": 3.15, "at": [-0.99, 0, 0], "hero": [-2.9, 0.1], "rain": true, "wait": 41, "size": [1431, 960], "foot": 0.205},
   {"name": "n_wheel", "view": 2.3, "at": [6.45, 0, -1.1], "size": [1900, 1300], "foot": 0.12, "rain": true, "wait": 20},
   {"name": "n_anvil", "view": 1.25, "at": [7.5, 0, -1.1], "size": [1300, 1200], "foot": 0.14, "rain": true, "wait": 20},
   {"name": "play_hung", "view": 5.6, "at": [11.5, 0, 0], "hero": [9.4, 0.1], "rain": true, "wait": 30, "size": [1920, 1080], "foot": 0.18},

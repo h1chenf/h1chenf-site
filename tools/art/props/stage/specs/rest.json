@@ -5,6 +5,9 @@
  ],
  "shots": [
   {"name": "rest_play", "view": 5.0, "at": [-0.4, 0, 0], "hero": [-2.6, 0.1], "beat": 0, "rain": true, "wait": 30, "size": [1920, 900], "foot": 0.24},
+  {"name": "rest_lift", "view": 5.0, "at": [-0.4, 0, 0], "hero": [-2.6, 0.1], "beat": 52, "rain": true, "wait": 30, "size": [1920, 900], "foot": 0.24},
+  {"name": "rest_fig0", "rain_back": true, "view": 3.0, "at": [-1.07, 0, 0], "hero": [-2.6, 0.1], "beat": 0, "rain": true, "wait": 41, "size": [1431, 960], "foot": 0.215},
+  {"name": "rest_fig1", "rain_back": true, "view": 3.0, "at": [-1.07, 0, 0], "hero": [-2.6, 0.1], "beat": 52, "rain": true, "wait": 36, "size": [1431, 960], "foot": 0.215},
   {"name": "rest_n0", "view": 1.55, "at": [0.0, 0, -1.0], "beat": 0, "size": [1300, 1300], "foot": 0.14, "rain": true, "wait": 20},
   {"name": "rest_n52", "view": 1.75, "at": [-0.25, 0, -1.0], "beat": 52, "size": [1500, 1300], "foot": 0.14, "rain": true, "wait": 20},
   {"name": "rest_head", "view": 0.62, "at": [-0.06, 0.62, -1.0], "beat": 0, "size": [1200, 1200], "foot": 0.0, "rain": true, "wait": 20}

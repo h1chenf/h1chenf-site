@@ -72,5 +72,11 @@ SETS = {
     'zc_wheel_grind_pot': dict(size=768, rays=8, pieces=[dict(src='wheel_pot', faces=2600, step=0.0026, far=0.12, dense=1.0, careful='round', least=0.05, shift=[0.066, -1.640, 0.052])]),
     'zc_tool_anvil': one('tool_anvil', 6000, 0.0044, 0.98, 0.22),
     'zc_trunk_hung': dict(size=2048, rays=8, pieces=[dict(src='trunk_hung', faces=12000, step=0.0050, far=0.28, dense=1.0, careful='round', least=0.004)]),
+    # 第四批的灯：枯灰岗的破缸。缸、灰、泥盏一件，火苗和里头那层暖归 stage/lamp_open.gd
+    'zc_lamp_jar': one('lamp_jar', 9000, 0.0065, 0.92, 0.30, least=0.004),
+    # 第四批另外三样：吊桥桥头的铜盆灯（灯归 stage/lamp_open.gd）、渡口叫船的铁、修栈道的吊板（原点在绳子最上头，底下是负的）
+    'zc_lamp_basin': one('lamp_basin', 9000, 0.0055, 2.02, 0.28, least=0.004),
+    'zc_call_iron': one('call_iron', 8000, 0.0055, 1.95, 0.28, least=0.004),
+    'zc_sling_board': dict(size=1024, rays=8, pieces=[dict(src='sling_board', faces=10000, step=0.0050, far=0.25, dense=1.0, careful='round', least=0.004)]),
     'zc_trunk_snag': one('hung_snag', 4600, 0.0046, 0.80, 0.24, low=-0.24, least=0.004),                  # 崖外箱子的绳子卡住的那一截，原点跟箱子对着
 }
