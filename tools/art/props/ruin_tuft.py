@@ -12,6 +12,13 @@ PLAN = {
     'heap': dict(seed=11, foot=(3, 10), joint=3, top=2, zones=[(-1.5, -1.15), (0.1, 0.5), (1.75, 2.1)]),
     'mill': dict(seed=17, foot=(3, 9), joint=0, top=0, zones=[(-0.75, -0.35), (0.75, 1.0), (1.5, 1.85)]),
     'well': dict(seed=29, foot=(3, 10), joint=0, top=0, zones=[(-1.75, -1.35), (-0.45, -0.15), (0.95, 1.4)]),
+    'corner': dict(seed=37, foot=(4, 11), joint=4, top=2, zones=[(-0.55, -0.1), (-1.9, -1.4), (0.9, 1.4)]),
+    'prop': dict(seed=41, foot=(3, 11), joint=4, top=2, zones=[(0.75, 1.15), (-2.0, -1.5), (2.2, 2.6)]),
+    'stack': dict(seed=43, foot=(3, 9), joint=0, top=0, zones=[(0.45, 0.85), (-1.7, -1.35), (1.85, 2.1)]),
+    'trough': dict(seed=47, foot=(3, 10), joint=0, top=0, zones=[(-0.25, 0.15), (1.1, 1.45), (-1.45, -1.1)]),
+    'quern': dict(seed=53, foot=(3, 8), joint=0, top=0, zones=[(0.0, 0.3), (-0.9, -0.6), (0.8, 1.05)]),
+    'slip': dict(seed=59, foot=(3, 10), joint=3, top=5, zones=[(-0.6, 0.6), (1.4, 2.1), (-2.2, -1.8)]),
+    'sweep': dict(seed=61, foot=(3, 8), joint=0, top=0, zones=[(-0.95, -0.35), (1.1, 1.7)]),
 }
 
 

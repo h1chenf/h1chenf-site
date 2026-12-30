@@ -8,4 +8,12 @@ SETS = {
     'zc_ruin_heap': dict(size=2048, rays=8, pieces=[dict(src='ruin_heap', faces=18000, wet=True, dense=1.0, step=0.0085, window={1: (-0.09, 1.78)}, far=0.45, least=0.0006)]),
     'zc_ruin_mill': dict(size=2048, rays=10, pieces=[dict(src='ruin_mill', faces=12000, wet=True, dense=1.0, step=0.0065, window={1: (-0.09, 1.20)}, far=0.40, least=0.0010)]),
     'zc_ruin_well': dict(size=2048, rays=10, pieces=[dict(src='ruin_well', faces=10000, wet=True, dense=1.0, step=0.0065, window={1: (-0.09, 0.90)}, far=0.40, least=0.0010)]),
+    # ---- 第二批 ----
+    'zc_ruin_corner': dict(size=2048, rays=8, pieces=[dict(src='ruin_corner', faces=20000, wet=True, dense=1.0, step=0.0095, window={1: (-0.09, 2.42)}, far=0.45, least=0.0006)]),
+    'zc_ruin_prop': dict(size=2048, rays=8, pieces=[dict(src='ruin_prop', faces=20000, wet=True, dense=1.0, step=0.0090, window={1: (-0.09, 2.56)}, far=0.45, least=0.0006)]),
+    'zc_ruin_stack': dict(size=2048, rays=8, pieces=[dict(src='ruin_stack', faces=10000, wet=True, dense=1.0, step=0.0080, window={1: (-0.09, 1.62)}, far=0.45, least=0.0010)]),
+    'zc_ruin_trough': dict(size=2048, rays=10, pieces=[dict(src='ruin_trough', faces=9000, wet=True, dense=1.0, step=0.0065, window={1: (-0.09, 0.98)}, far=0.40, least=0.0010)]),
+    'zc_ruin_quern': dict(size=1024, rays=14, pieces=[dict(src='ruin_quern', faces=8000, wet=True, dense=1.0, step=0.0048, window={1: (-0.09, 0.92)}, far=0.35, least=0.0015)]),
+    'zc_ruin_slip': dict(size=2048, rays=8, pieces=[dict(src='ruin_slip', faces=18000, wet=True, dense=1.0, step=0.0090, window={1: (-0.09, 1.66)}, far=0.45, least=0.0008)]),
+    'zc_ruin_sweep': dict(size=2048, rays=10, pieces=[dict(src='ruin_sweep', faces=10000, wet=True, dense=1.0, step=0.0062, window={1: (-0.09, 4.02)}, far=0.35, least=0.0015)]),
 }

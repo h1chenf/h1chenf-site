@@ -52,6 +52,7 @@ static void lay() {
 #ifndef UNSETTLED
 	#include "settled/ruin_breach.inc"
 #endif
+	lump(V(1.485f, 0.850f, -0.02f), V(0.062f, 0.046f, 0.060f), 5941, 25.0f).mud = 0;                       // 右边那截墙头上还有一个针眼大的透光，拿碎石头塞上
 }
 static float soil(v3 p) {
 	if (p.y > 1.30f) return 9.0f;

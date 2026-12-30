@@ -1,6 +1,6 @@
 // 没砌完的石料垛：打好了的方石头码在两根垫木上，四面都凿平了，边上留着夹钳咬的小坑，等着砌。没人来砌。
-// 右边那根垫木泡软了，陷下去，整垛往右歪，上头三块滑下来。最右边还有一块在滚木上，推到半路停了：它只劈开、没凿，上沿一排劈石头的楔眼。
-// 影子是一级一级的方块，跟那几堆乱石头不一样。
+// 右边那根垫木泡软了，陷下去，整垛往右歪，一块一块往外滑：最上头那块滑出来，歪着搭在下一层的肩上；第二层右头那块整个溜下来，一头杵在地上，斜靠着垛子。
+// 滑的时候磕的，每块都缺一两个角。最右边还有一块在滚木上，推到半路停了：它只劈开、没凿，上沿一排劈石头的楔眼。
 #include "core.hpp"
 static const box BOX = {{-1.74f, -0.14f, -0.92f}, {2.18f, 1.62f, 1.02f}};
 #ifndef CELL
@@ -17,6 +17,13 @@ static const v3 HINGE = {-1.12f, 0.13f, 0.0f};                                  
 static const float LEAN = -4.6f;
 static float marks(const ash& s, v3 q, v3 u, float d) {
 	if (s.kind != 0) return d;
+	for (int k = 0; k < 2; k++) {                                                                       // 磕掉的角：一块缺一两个，多半在上头、在前头
+		if (s.seed == RAW_BLOCK || (k && rnd1(s.seed, 571) < 0.45f)) continue;
+		const float x = rnd1(s.seed, 572 + k) < 0.5f ? -1.0f : 1.0f, y = rnd1(s.seed, 574 + k) < 0.75f ? 1.0f : -1.0f, z = rnd1(s.seed, 576 + k) < 0.75f ? 1.0f : -1.0f;
+		const v3 n = norm(V(x * (0.45f + rnd1(s.seed, 578 + k)), y * (0.45f + rnd1(s.seed, 580 + k)), z * (0.45f + rnd1(s.seed, 582 + k))));
+		const float f = dot(n, q - V(x * s.r.x, y * s.r.y, z * s.r.z)) + 0.045f + 0.075f * rnd1(s.seed, 584 + k) + 0.015f * facets(u, 0.055f, 586) + 0.012f * gn(u * 9.0f, 587);
+		d = smax(d, f, 0.003f); TORN = std::fmin(TORN, std::fabs(f));
+	}
 	if (s.seed == RAW_BLOCK) {                                                                          // 楔眼：沿着上沿一排，石头从这儿劈开，留下半边
 		const float x = q.x + 0.045f, k = std::floor(x / 0.092f + 0.5f), e = x - k * 0.092f + 0.004f * gn(V(k * 3.1f, 0.5f, 0.5f), 551), deep = 0.075f + 0.030f * rnd1((int)k + 40, 8891);
 		if (std::fabs(k) < 4) d = std::fmax(d, -std::fmax(std::hypot(e, (q.z - s.r.z + 0.016f)) - 0.0245f, s.r.y - deep - q.y));
@@ -35,22 +42,24 @@ static ash& block(float x0, float x1, float y0, float y1, float z0, float z1, in
 	return s;
 }
 static void lay() {
-	const float Y0 = 0.135f, Y1 = 0.470f, Y2 = 0.760f, Y3 = 1.045f, Y4 = 1.290f;
-	// 头一层：前后两排
-	block(-1.50f, -0.88f, Y0, Y1, 0.02f, 0.45f, 8101, 0.8f); block(-0.87f, -0.34f, Y0, Y1 - 0.004f, 0.00f, 0.42f, 8102, -1.0f); block(-0.33f, 0.31f, Y0, Y1, 0.02f, 0.44f, 8103, 0.6f);
-	block(-1.44f, -0.92f, Y0, Y1, -0.44f, 0.00f, 8104, -0.7f); block(-0.90f, -0.20f, Y0, Y1, -0.43f, -0.02f, 8105, 0.9f); block(-0.19f, 0.27f, Y0, Y1, -0.41f, 0.00f, 8106, -1.2f);
-	// 第二层：缝错开，右头少一块
-	block(-1.46f, -1.03f, Y1, Y2, 0.00f, 0.42f, 8111, -1.5f); block(-1.02f, -0.29f, Y1, Y2 - 0.003f, 0.03f, 0.44f, 8112, 0.7f);
-	block(-1.47f, -0.80f, Y1, Y2, -0.42f, -0.01f, 8114, 0.6f); block(-0.79f, -0.24f, Y1, Y2, -0.40f, 0.01f, 8115, -1.0f);
-	// 第三层：一块横着压两排，一块顺着
-	block(-1.42f, -1.00f, Y2, Y3, -0.40f, 0.41f, 8121, 1.4f); block(-0.97f, -0.42f, Y2, Y3 - 0.03f, -0.02f, 0.38f, 8122, -3.5f);
-	// 顶上随手搁的一块
-	block(-1.37f, -0.90f, Y3, Y4, -0.22f, 0.15f, 8131, 13.0f);
+	const float Y0 = 0.135f, Y1 = 0.470f, Y2 = 0.760f, Y3 = 1.045f;
+	// 头一层：前后两排。越往上越往右错
+	block(-1.50f, -0.88f, Y0, Y1, 0.03f, 0.46f, 8101, 1.6f); block(-0.86f, -0.34f, Y0, Y1 - 0.012f, -0.02f, 0.40f, 8102, -2.4f); block(-0.32f, 0.31f, Y0, Y1, 0.03f, 0.45f, 8103, 1.9f);
+	block(-1.44f, -0.92f, Y0, Y1, -0.44f, 0.00f, 8104, -0.7f); block(-0.90f, -0.20f, Y0, Y1, -0.45f, -0.04f, 8105, 1.5f); block(-0.19f, 0.27f, Y0, Y1 - 0.008f, -0.41f, 0.00f, 8106, -1.2f);
+	// 第二层
+	block(-1.38f, -0.95f, Y1, Y2, -0.02f, 0.40f, 8111, -4.0f); block(-0.92f, -0.19f, Y1, Y2 - 0.010f, 0.05f, 0.46f, 8112, 3.6f);
+	block(-1.42f, -0.75f, Y1, Y2, -0.43f, -0.03f, 8114, 1.4f); block(-0.72f, -0.17f, Y1, Y2 - 0.006f, -0.40f, 0.01f, 8115, -2.2f);
+	// 第三层：只剩一块横着压两排
+	block(-1.40f, -0.97f, Y2, Y3, -0.38f, 0.43f, 8121, 2.8f);
+	const size_t top = STONES.size();                                                                   // 本来在它上头的那块：滑出来，一头还挂在它右肩上，一头杵在第二层顶上
+	block(-0.985f, -0.515f, 0.888f, 1.133f, -0.05f, 0.33f, 8131, 9.0f);
+	swing(STONES[top], STONES[top].at, 0, 0, -42.0f, V(0, 0, 0));
 	shove(0, HINGE, 0, 0, LEAN, V(0, 0, 0));
-	// 滑下来的三块
-	{ ash& s = freed(block(-0.20f, 0.36f, Y1 + 0.03f, Y2 + 0.03f, 0.02f, 0.42f, 8201, -8.0f)); swing(s, s.at, 0, 0, -13.0f, V(0.20f, 0.02f, 0.05f)); s.kick = V(0.55f, 0, 0.15f); }
-	{ ash& s = freed(block(-0.16f, 0.30f, Y1 + 0.02f, Y2 + 0.01f, -0.40f, -0.02f, 8202, 10.0f)); swing(s, s.at, 0, 0, -10.0f, V(0.26f, 0.03f, -0.06f)); s.kick = V(0.6f, 0, -0.35f); }
-	{ ash& s = freed(block(-0.30f, 0.14f, Y3 + 0.16f, Y3 + 0.42f, 0.04f, 0.40f, 8203, 24.0f)); swing(s, s.at, 0, 0, -20.0f, V(0.36f, 0.0f, 0.10f)); s.kick = V(0.35f, 0, 0.6f); }
+	freed(STONES[top]);
+	// 第二层右头滑下来的：斜靠着垛子；后排那块、第三层那块滚到地上
+	{ ash& s = block(0.236f, 0.916f, 0.201f, 0.471f, 0.04f, 0.44f, 8201); swing(s, s.at, 0, 0, -37.0f, V(0, 0, 0)); swing(s, s.at, -15.0f, 0, 0, V(0.01f, 0, 0.02f)); }
+	{ ash& s = freed(block(0.26f, 0.72f, 0.42f, 0.70f, -0.46f, -0.08f, 8202, 26.0f)); swing(s, s.at, 0, 0, -30.0f, V(0.20f, 0, 0)); s.kick = V(0.5f, 0, -0.35f); }
+	{ ash& s = freed(block(0.62f, 1.05f, 0.72f, 0.98f, 0.30f, 0.66f, 8203, 38.0f)); swing(s, s.at, 0, 20.0f, -64.0f, V(0, 0, 0)); s.kick = V(0.35f, 0, 0.35f); }
 	for (int i = 0; i < 9; i++) { const float r = 0.035f + 0.030f * rnd1(i, 8301); falling(V(0.30f + 0.55f * rnd1(i, 8302), 0.9f + 0.1f * i, -0.35f + 0.85f * rnd1(i, 8303)), V(r * 1.3f, r * 0.7f, r), 8310 + i, 360 * rnd1(i, 8304)); }      // 磕下来的碎渣
 	// 滚木上的那块
 	{ ash& s = put(V(1.56f, 0.300f, 0.10f), V(0.345f, 0.178f, 0.225f), RAW_BLOCK, -7.0f, 1.0f, -7.0f); s.show = 63; s.mud = 0; s.face = 0.016f; s.flake = 0.012f; s.wear = 0.024f; s.tone = 0.86f; s.grime = 0.6f; }

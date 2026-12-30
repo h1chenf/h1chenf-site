@@ -10,7 +10,7 @@ from lib import *
 W, H, TILT = 720, 470, 0.055
 keep = os.path.join(OUT, 'sheet'); os.makedirs(keep, exist_ok=True)
 F20 = ImageFont.truetype('/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc', 22)
-NAMES = dict(ruin_corner='塌了的墙角', ruin_prop='撑着的墙', ruin_stack='没砌完的石料垛', ruin_trough='断了的石槽', ruin_quern='滑开的小磨', ruin_slip='让土埋了半截的墙', ruin_sweep='汲水的吊杆', ruin_breach='乱石矮墙塌口', ruin_heap='碎石堆', ruin_mill='石碾子', ruin_well='井圈')
+NAMES = dict(ruin_corner='塌了的墙角', ruin_prop='撑着的墙', ruin_stack='没砌完的石料垛', ruin_trough='断了的石槽', ruin_quern='滑开的小磨', ruin_slip='让土顶歪了的墙', ruin_sweep='汲水的吊杆', ruin_breach='乱石矮墙塌口', ruin_heap='碎石堆', ruin_mill='石碾子', ruin_well='井圈')
 
 
 def cells(name, view):

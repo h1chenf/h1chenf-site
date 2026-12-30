@@ -1,54 +1,57 @@
-// 断了的石槽：一整块石头掏出来的水槽，两头各架在一块垫石上，给牲口喝水的。槽当中断了，断口落在地上，两半往当中塌成一个“人”字倒过来的样子。
-// 左半截横着，槽口往镜头这边栽；右半截断口朝着镜头，看得见里头是空的，光从背后漫进来，照着里头那一侧和槽底。
-// 前沿让牲口的脖子磨得一凹一凹，那一头有个豁口，水满了从那儿淌出去。槽里积着泥。
+// 断了的石槽：一块小石头掏出来的水槽，给羊和鸡喝水的。不大，一抱长，壁很厚；一头是圆的，一头是方的，方的那头槽沿正中有个出水口。
+// 冻裂了，从当中错着断开：后头的壁断在右边，前头的壁断在左边，两半的断口咬得上。左半截圆的那头还搁在垫石上，断口杵在地上；
+// 右半截滑开半步，断口转过来朝着镜头，看得见里头是空的，光从出水口漏进来。槽里积着泥。
 #include "core.hpp"
-static const box BOX = {{-1.52f, -0.14f, -1.12f}, {1.50f, 0.98f, 0.98f}};
+static const box BOX = {{-0.94f, -0.14f, -0.70f}, {0.94f, 0.70f, 0.72f}};
 #ifndef CELL
-#define CELL 0.0046f
+#define CELL 0.0031f
 #endif
 #include "erode.hpp"
 #define MARKS
-#define NICKS 130
+#define NICKS 70
 #include "rubble.hpp"
 
 enum { TROUGH = 9501 };
-static const float LL = 0.90f, HH = 0.235f, WW = 0.365f;                                              // 半长、半高、半宽
+static const float LL = 0.50f, HH = 0.212f, WW = 0.285f;                                              // 半长、半高、半宽
+static float dee(v3 q, float in) {                                                                    // 从上往下看的样子：左头圆、右头方；in = 往里收多少
+	const float R = WW - in, side = q.x < WW - LL ? std::hypot(q.x - (WW - LL), q.z) - R : std::fabs(q.z) - R;
+	return smax(side, q.x - LL + in, 0.060f);
+}
+static float tear(v3 q, v3 u) { return q.x - 0.020f + 0.070f * std::tanh((q.z + 0.02f) * 13.0f) - 0.18f * q.y + broke(u, 0.95f); }      // 断在哪儿：前后错开一拃
 static float marks(const ash& s, v3 q, v3 u, float d) {
 	if (s.seed != TROUGH) return d;
-	d = std::fmax(d, smax(std::fabs(q.x) - LL + 0.012f, std::fabs(q.z) - WW + 0.012f, 0.080f) + 0.010f * gn(u * 4.0f, 561) + 0.0065f * chips(u, 0.060f, 564) * step01(HH - 0.02f, HH - 0.10f, q.y));      // 外头没磨平，留着一凿一凿的坑；四个角磕圆了
-	const float up = sat((q.y + HH) / (2 * HH)), hx = LL - 0.175f + 0.022f * up, hz = WW - 0.150f + 0.028f * up;      // 掏空的那一块：上头宽、底下窄，底是圆的
-	const float in = smax(smax(std::fabs(q.x) - hx, std::fabs(q.z) - hz, 0.095f), -HH + 0.170f - q.y, 0.080f) + 0.004f * chips(u, 0.050f, 562);
+	const float up = sat((q.y + HH) / (2 * HH));
+	d = std::fmax(d, dee(q, 0.012f + 0.035f * (1.0f - up)) + 0.009f * gn(u * 4.5f, 561) + 0.0060f * chips(u, 0.055f, 564) * step01(HH - 0.02f, HH - 0.08f, q.y));      // 外头没磨平，留着一凿一凿的坑；底下收一点
+	const float in = smax(dee(q, 0.168f - 0.020f * up), -HH + 0.140f - q.y, 0.080f) + 0.0040f * chips(u, 0.045f, 562);      // 掏空的那一块：底是圆的
 	d = std::fmax(d, -in);
-	float dip = 0.0f;                                                                                       // 槽沿磨凹的地方
-	static const float DIP[][3] = {{-0.52f, 0.10f, 0.020f}, {-0.20f, 0.08f, 0.013f}, {0.34f, 0.12f, 0.022f}};
+	float dip = 0.0f;                                                                                       // 槽沿让脖子磨凹的地方
+	static const float DIP[][3] = {{-0.23f, 0.09f, 0.017f}, {0.20f, 0.08f, 0.021f}};
 	for (const float* k : DIP) dip += k[2] * std::exp(-sqr((q.x - k[0]) / k[1]));
-	d = smax(d, q.y - HH + dip * step01(-0.12f, 0.08f, q.z) + 0.007f * gn(u * 6.0f, 563), 0.012f);
-	if (q.x > LL - 0.28f) d = smax(d, -(std::hypot((q.y - HH - 0.010f) * 0.8f, q.z - 0.03f) - 0.058f), 0.012f);                               // 溢水的豁口
-	return d;
+	d = smax(d, q.y - HH + dip * step01(-0.10f, 0.08f, q.z) + 0.006f * gn(u * 7.0f, 563), 0.012f);
+	if (q.x > LL - 0.23f) d = smax(d, -(std::hypot((q.y - HH + 0.018f) * 0.72f, q.z - 0.02f) - 0.055f - 0.12f * (q.x - LL + 0.08f)), 0.010f);      // 出水口：往外敞着
+	const float f = tear(q, u) * s.arc;
+	TORN = std::fabs(f);
+	return smax(d, f, 0.004f);
 }
 // 把石头自己身上的一点 a 放到 to 那儿
 static void pin(ash& s, v3 a, v3 to) { s.at = to - (s.ax * a.x + s.ay * a.y + s.az * a.z); }
 static void lay() {
-	// 垫石
-	crag(V(-0.92f, 0.075f, -0.02f), V(0.20f, 0.155f, 0.33f), {{V(0.10f, 1, 0.04f), 0.150f}, {V(0, -1, 0), 0.15f}, {V(1, 0.12f, 0.05f), 0.185f}, {V(-1, 0.10f, 0.1f), 0.19f}, {V(0.05f, 0.10f, 1), 0.31f}, {V(0, 0.1f, -1), 0.31f}}, 9601, 6.0f);
-	crag(V(0.83f, 0.085f, -0.62f), V(0.33f, 0.160f, 0.19f), {{V(-0.05f, 1, 0.12f), 0.152f}, {V(0, -1, 0), 0.15f}, {V(1, 0.12f, 0.05f), 0.31f}, {V(-1, 0.10f, 0.1f), 0.31f}, {V(0.05f, 0.10f, 1), 0.178f}, {V(0, 0.1f, -1), 0.18f}}, 9602, -12.0f);
-	// 两半：同一个断面
-	const v3 n = norm(V(1.0f, 0.16f, 0.24f)); const float off = 0.035f;
-	auto half = [&](float yaw, float pitch, float roll, float side) -> ash& { ash& s = put(V(0, 0, 0), V(LL, HH, WW), TROUGH, yaw, pitch, roll); s.show = 63; s.mud = 0; s.face = s.flake = 0; s.wear = 0.014f; s.tone = 0.86f; s.grime = 0.45f; s.old = 0.55f; s.rough = 0.85f; snap(s, n * side, off * side, side); return s; };
-	{ ash& s = half(-9.0f, 13.0f, -19.0f, 1.0f); pin(s, V(-LL + 0.17f, -HH, 0), V(-0.93f, 0.222f, -0.03f)); }
-	{ ash& s = half(-68.0f, -4.0f, 17.0f, -1.0f); pin(s, V(LL - 0.17f, -HH, 0), V(0.80f, 0.235f, -0.58f)); }
-	{ const ash b = STONES[STONES.size() - 2]; ash s = b; s.kind = 4; s.cuts = 0; s.r = V(0.34f, 0.050f, 0.200f); pin(s, V(0.40f, HH - 0.195f, 0), b.at); s.seed = 9611; STONES.push_back(s); }      // 左半截里积的泥
+	crag(V(-0.47f, 0.020f, -0.05f), V(0.155f, 0.095f, 0.245f), {{V(0.12f, 1, 0.04f), 0.088f}, {V(0, -1, 0), 0.09f}, {V(1, 0.12f, 0.05f), 0.145f}, {V(-1, 0.10f, 0.1f), 0.145f}, {V(0.05f, 0.10f, 1), 0.230f}, {V(0, 0.1f, -1), 0.23f}}, 9601, 9.0f);      // 垫石
+	auto half = [&](float yaw, float pitch, float roll, float side) -> ash& { ash& s = put(V(0, 0, 0), V(LL, HH, WW), TROUGH, yaw, pitch, roll); s.show = 63; s.mud = 0; s.face = s.flake = 0; s.wear = 0.012f; s.tone = 0.86f; s.grime = 0.45f; s.old = 0.55f; s.arc = side; return s; };
+	{ ash& s = half(-6.0f, 8.0f, -9.5f, 1.0f); pin(s, V(-LL + 0.17f, -HH, 0), V(-0.45f, 0.098f, -0.04f)); }
+	{ ash& s = half(-40.0f, 8.0f, 9.0f, -1.0f); pin(s, V(LL - 0.05f, -HH, 0), V(0.515f, 0.075f, -0.25f)); }
+	{ const ash b = STONES[STONES.size() - 2]; ash s = b; s.kind = 4; s.arc = 0; s.r = V(0.185f, 0.036f, 0.115f); pin(s, V(0.150f, HH - 0.158f, 0), b.at); s.seed = 9611; STONES.push_back(s); }      // 左半截里积的泥
 	// 断开时崩下来的
-	auto drop = [](int n, float x0, float x1, float z0, float z1, float big, int seed) { for (int i = 0; i < n; i++) { const float r = big * (0.40f + 0.75f * sqr(rnd1(i, seed))); falling(V(mix(x0, x1, rnd1(i, seed + 1)), 0.30f + 0.07f * i, mix(z0, z1, rnd1(i, seed + 2))), V(r * (1.2f + 0.5f * rnd1(i, seed + 3)), r * (0.50f + 0.25f * rnd1(i, seed + 4)), r), seed + 10 + i, 360.0f * rnd1(i, seed + 5), 50.0f * (rnd1(i, seed + 6) - 0.5f), 0); } };
-	drop(9, -0.22f, 0.24f, 0.10f, 0.62f, 0.105f, 9700);
-	drop(6, -1.20f, -0.55f, 0.36f, 0.62f, 0.085f, 9740);
+	auto drop = [](int n, float x0, float x1, float z0, float z1, float big, int seed) { for (int i = 0; i < n; i++) { const float r = big * (0.40f + 0.75f * sqr(rnd1(i, seed))); falling(V(mix(x0, x1, rnd1(i, seed + 1)), 0.22f + 0.05f * i, mix(z0, z1, rnd1(i, seed + 2))), V(r * (1.2f + 0.5f * rnd1(i, seed + 3)), r * (0.50f + 0.25f * rnd1(i, seed + 4)), r), seed + 10 + i, 360.0f * rnd1(i, seed + 5), 50.0f * (rnd1(i, seed + 6) - 0.5f), 0); } };
+	drop(8, -0.12f, 0.20f, 0.22f, 0.50f, 0.075f, 9700);
+	drop(4, -0.66f, -0.30f, 0.26f, 0.46f, 0.060f, 9740);
 #ifndef UNSETTLED
 	#include "settled/ruin_trough.inc"
 #endif
 }
 static float soil(v3 p) {
-	if (p.y > 0.5f) return 9.0f;
-	static const float M[][5] = {{-0.95f, 0.02f, 0.56f, 0.60f, 0.060f}, {-0.15f, 0.08f, 0.66f, 0.58f, 0.075f}, {0.62f, 0.12f, 0.60f, 0.62f, 0.060f}, {0.92f, -0.55f, 0.56f, 0.46f, 0.055f}};
+	if (p.y > 0.4f) return 9.0f;
+	static const float M[][5] = {{-0.46f, 0.02f, 0.42f, 0.46f, 0.045f}, {0.02f, 0.06f, 0.46f, 0.44f, 0.060f}, {0.42f, 0.02f, 0.44f, 0.46f, 0.055f}};
 	return mound(p, M);
 }
 // ==== 往下只管细处和颜色，改了不用重新淋雨 ====

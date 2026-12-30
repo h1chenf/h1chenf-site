@@ -20,10 +20,12 @@ static v3 go(v3 v) { return roty(v, -YAW * 0.01745329f) + AT; }                 
 static v3 leant(v3 v) { const float a = LEAN * 0.01745329f, c = std::cos(a), s = std::sin(a); const v3 e = v - V(END, 0, 0); return V(END + c * e.x - s * e.y, s * e.x + c * e.y - 0.03f, e.z); }      // 跟着右半截一起歪
 
 static void lay() {
-	auto keep = [](float x, float y, float h) { return y + 0.25f * h < topline(x) && x > -2.12f && x < END - 0.24f; };
+	auto keep = [](float x, float y, float h) { return y + 0.25f * h < topline(x) && x > -2.12f && x < END - 0.24f && !(x < -0.38f && y > 1.80f); };
 	auto front = [](float, float y) { return half(y); };
 	auto back = [](float, float y) { return -half(y); };
-	std::vector<cellstone> F = dry(-2.15f, END, 0.0f, 2.25f, keep, front, 1.0f, 0.170f, 7103, false, 2.35f), B = dry(-2.15f, END, 0.0f, 2.25f, keep, back, -1.0f, 0.165f, 7219, false, 2.35f);
+	std::vector<cellstone> F = dry(-2.15f, END, 0.0f, 2.25f, keep, front, 1.0f, 0.178f, 7103, true, 2.35f), B = dry(-2.15f, END, 0.0f, 2.25f, keep, back, -1.0f, 0.165f, 7219, false, 2.35f);      // 前面这一面厚的薄的上下混着来
+	// 石片是一锤一锤敲断的，两头是齐茬：四成的敲掉一头，斜着断；不敲的话两头都是圆的，像摞饼
+	for (ash& s : STONES) if (s.kind == 3 && s.r.x > 0.10f && rnd1(s.seed, 7121) < 0.42f) { const float e = rnd1(s.seed, 7122) < 0.5f ? -1.0f : 1.0f; s.rough = 0.45f; s.old = 0.8f; snap(s, V(e, 0.30f * (rnd1(s.seed, 7123) - 0.5f), 0.45f * (rnd1(s.seed, 7124) - 0.5f)), s.r.x * (0.66f + 0.22f * rnd1(s.seed, 7125))); }
 	pins(F, keep, front, 1.0f, 0.08f, 710); pins(B, keep, back, -1.0f, 0.06f, 720);
 	hearting(-1.7f, -0.62f, 0.9f, 1.75f, 0, 0.16f, 22, 7300, 0.075f); hearting(0.0f, 0.36f, 0.9f, 1.95f, 0, 0.16f, 14, 7340, 0.075f);
 	// 墙头：一层长一层短的大石片，前后穿透，压着两面
