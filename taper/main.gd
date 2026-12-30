@@ -403,6 +403,7 @@ func _listen_around() -> void:
 		_step_out()
 	sound.warm(INF if outside else _to_flame())
 	sound.behind(pause.visible or map.to > 0)
+	sound.away = 0.0 if outside else cam.opened()
 	sound.step()
 
 

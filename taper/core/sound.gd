@@ -3,6 +3,7 @@ extends Node
 ## 每样放多大、剪断在第几秒、什么样的地方用哪种雨和脚步，都在 sfx/sfx_table.json，那是一整套对好的，别单独改哪一个。
 ## 地方只认样子，不认房间名：房间在 airs 里填 street、open、ledge、eaves、indoor、boards、deck，见 rooms/room.gd。没填就没有雨。
 ## 风、廊桥底下淌走的雨水也照地方换，跟雨走一条总线：碎了一起闷下去，他把雨调小，它们也小。灯火只有走到跟前才听得见。
+## 镜头放开、整座塔露出来的时候，跟前的雨和风退远，谷里的风雨涌上来，镜头收回来它们也回来：退多少写在表里的 away，放开了几成问镜头。
 ## 架住、砍中、挥刀、挨打、碎掉、落地先放的是推荐的那种；挑了别的，同名盖过去就行，个数要一样。hit、swing、hurt、shatter 这几个文件夹导入时设成不压缩（compress/mode=0）。
 ## 主角招里的动静也照动作响：脚踩下去、滑出去、刀砍进地里、线绷紧，第几格响什么在 hero/data/cues.json，跟着动作一起重算，这边只管放哪个、放多大（表里的 limbs）。
 ## 怪的声音照时间表响：它的动作走到第几格响哪一声，都在表里的 foes 那一段。能架的招，亮金芒那一格有一声灯芯爆；架不住的，水先贴着地往回吸。
@@ -20,7 +21,8 @@ const HUSH: Vector2 = Vector2(400.0, -11.0)      ## 碎了、黑下去、只剩�
 const PAPER: Vector3 = Vector3(2400.0, -5.0, 0.4)          ## 停住那页、地图开着，外头退到一层纸后头：闷到多少赫兹以下、再小几分贝、灯火剩几成
 const SHEET: int = 18                ## 退过去、回来，各用几格
 const CROSS: int = 30                ## 换一种雨，两段叠几格
-const DRIFT: Dictionary[String, int] = {"wind": 90, "stream": 90, "flame": 20}           ## 四周的声音从没有到最大，用几格
+const DRIFT: Dictionary[String, int] = {"wind": 90, "stream": 90, "flame": 20, "valley": 150}          ## 四周的声音从没有到最大，用几格。谷里的比镜头慢一点，画面先开，风后到
+const OFF: int = 40                  ## 镜头一下子跳到放开的样子（醒在灯边、选好档那一幕亮起来），雨最快用这么多格退过去；镜头自己推拉都比这慢
 const BURST_LATE: int = 3            ## 架崩：打铁声以后几格线才绷断
 const CREW: int = 12                 ## 怪另有这么多个放声音的，不跟主角抢
 
@@ -31,6 +33,7 @@ var hush: bool = false
 var sheet: bool = false              ## 正隔着一层纸
 var alone: bool = false              ## 挑中了一个档，全黑里只剩一点火
 var rain_db: float = 0.0             ## 他在设置里把雨调小了几分贝
+var away: float = 0.0                ## 镜头放开了几成，0 = 平时，1 = 整座塔都在里面。main 每一格照镜头填
 var table: Dictionary = {}
 var _snd: Dictionary[String, Array] = {}
 var _last: Dictionary[String, int] = {}
@@ -53,6 +56,7 @@ var _chart: AudioStreamPlayer = AudioStreamPlayer.new()        # 地图的
 var _cross: float = 1.0 / CROSS
 var _bus: int = -1
 var _pass: AudioEffectLowPassFilter = AudioEffectLowPassFilter.new()
+var _away: float = 0.0               # 退到哪儿了
 var _veil: Vector2 = Vector2(log(CLEAR), 0.0)    # 闷到哪儿了：低通开到多少（取对数，听着才匀）、小了几分贝
 var _veil_to: Vector2 = _veil
 var _veil_by: Vector2 = Vector2.ZERO
@@ -135,9 +139,12 @@ func step() -> void:
 	_fade()
 	_veil.x = move_toward(_veil.x, _veil_to.x, _veil_by.x)
 	_veil.y = move_toward(_veil.y, _veil_to.y, _veil_by.y)
-	_pass.cutoff_hz = exp(_veil.x)
-	AudioServer.set_bus_effect_enabled(_bus, 0, _veil.x < log(CLEAR) - 0.001)
-	AudioServer.set_bus_volume_db(_bus, _veil.y + rain_db)
+	var off: Dictionary = table["away"]
+	_away = move_toward(_away, away, 1.0 / OFF)
+	var hz: float = minf(_veil.x, lerpf(log(CLEAR), log(off["lowpass_hz"]), _away))
+	_pass.cutoff_hz = exp(hz)
+	AudioServer.set_bus_effect_enabled(_bus, 0, hz < log(CLEAR) - 0.001)
+	AudioServer.set_bus_volume_db(_bus, _veil.y + rain_db + off["rain_db"] * _away)
 	var want: String = _place().get("rain", "")
 	for k: String in RAINS:
 		_amount[k] = move_toward(_amount[k], float(k == want), _cross)
@@ -147,6 +154,8 @@ func step() -> void:
 		var to: float = db_to_linear(beds[k]) if beds.has(k) else 0.0
 		if k == "flame":
 			to = 0.0 if hush else 1.0 if alone else _near * db_to_linear(beds.get(k, 0.0)) * (PAPER.z if sheet else 1.0)          # 屋里静，同样一团火听着响得多，得收一截
+		elif k == "valley":
+			to = away if beds.has("wind") else 0.0                    # 听得见风的地方才看得出去；屋里、巷子里镜头拉远一点，外头不变
 		_bed_amount[k] = move_toward(_bed_amount[k], to, 1.0 / DRIFT[k])
 		_keep(_bed[k], table["beds"][k]["db"], _bed_amount[k])
 

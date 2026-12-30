@@ -138,6 +138,13 @@ func step(delta: float) -> void:
 	_place()
 
 
+## 画面比平时放开了几成：0 = 平时或者更近，1 = 整座塔都在里面。四周的声音照它退远（core/sound.gd 的 away）。
+func opened() -> float:
+	var most: float = SHOTS[WIDE].view / SHOTS[PLAY].view * _times(VISTA)
+	var now: float = view / SHOTS[PLAY].view * pow(_times(VISTA), open) * pow(_times(_title), title)
+	return clampf(log(now) / log(most), 0.0, 1.0)
+
+
 func _which() -> int:
 	sight = room.in_sight(Vector2(target.position.x, target.position.y), SIGHT_SLACK if sight else 0.0)
 	if force != PLAY:

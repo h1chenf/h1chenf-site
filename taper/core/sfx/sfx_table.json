@@ -494,6 +494,9 @@
    "db": -7.0,
    "near_m": 1.0,
    "far_m": 5.0
+  },
+  "valley": {
+   "db": -7.5
   }
  },
  "limbs": {
@@ -642,5 +645,9 @@
    "taut",
    "rise"
   ]
+ },
+ "away": {
+  "rain_db": -3.5,
+  "lowpass_hz": 6000
  }
 }

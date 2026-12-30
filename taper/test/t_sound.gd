@@ -86,6 +86,15 @@ func _feet() -> void:
 		var gaps: Array = range(1, at.size()).map(func(i: int) -> int: return at[i] - at[i - 1])
 		t.ok(at.size() >= 4 and gaps.all(func(g: int) -> bool: return absi(g - how[1]) <= 1), "%s，约 %d 格一声" % how, gaps)
 		t.ok(not "ll" in feet and not "rr" in feet, "左右脚轮着来", feet)
+	await t.put(-12.0)
+	t.hold("right")
+	t.hold("run")
+	await t.ticks(90)
+	t.release()
+	s.heard.clear()
+	await t.ticks(60)
+	var stop: PackedStringArray = _steps().map(func(k: String) -> String: return k.get_slice("/", 2).left(-2))
+	t.ok(stop.size() >= 2 and stop[0] == "run" and stop[-1] == "walk", "跑着停下：先是撑住的那只脚，照跑的分量，再轻轻收拢一步", _steps())
 	await t.put(0.0)
 	s.heard.clear()
 	t.hold("jump")
@@ -143,6 +152,7 @@ func _around() -> void:
 	t.ok(s._bed_amount["wind"] > 0.1 and s._bed_amount["wind"] < 0.4, "走到崖边，风慢慢起来", s._bed_amount["wind"])
 	await t.ticks(s.DRIFT["wind"])
 	t.near(s._bed_amount["wind"], db_to_linear(at["ledge"]["beds"]["wind"]), 0.001, "崖边的风有多大")
+	await _tower()
 	m.enter_room("upper")
 	h.reset(Vector2(50.0, m.room.height(50.0)))
 	await t.ticks(s.DRIFT["stream"] + 2)
@@ -152,6 +162,32 @@ func _around() -> void:
 	await t.ticks(60)
 	t.release()
 	t.ok(not _steps().is_empty() and _steps().all(func(k: String) -> bool: return k.begins_with("wood/0/")), "廊桥上踩的是木板", _steps())
+
+
+## 崖边看见整座塔：镜头放开，跟前的雨退远，谷里的风雨涌上来；往前走，镜头收回来，雨也回来。没有风的地方镜头拉远，谷里那一层不出来。
+func _tower() -> void:
+	var off: Dictionary = s.table["away"]
+	var loud: Callable = func() -> float: return AudioServer.get_bus_volume_db(s._bus)
+	h.reset(Vector2(78.0, m.room.height(78.0)))
+	m.cam.snap()
+	await t.ticks(s.OFF + 2)
+	t.ok(m.cam.opened() == 0.0 and loud.call() == 0.0 and s._bed_amount["valley"] < 0.75, "镜头没放开，雨就在跟前", [m.cam.opened(), loud.call()])
+	h.reset(Vector2(92.0, m.room.height(92.0)))
+	await t.ticks(30)
+	var early: Vector2 = Vector2(m.cam.opened(), s._bed_amount["valley"])
+	await t.ticks(270)
+	t.ok(m.cam.opened() > 0.97 and early.x > early.y, "塔露出来：画面先开，谷里的风后到", [early, m.cam.opened()])
+	t.ok(absf(loud.call() - off["rain_db"]) < 0.15 and absf(s._pass.cutoff_hz - off["lowpass_hz"]) < 300.0 and s._bed_amount["valley"] > 0.95 and s._amount["open"] == 1.0, "跟前的雨退远了，没停", [loud.call(), s._pass.cutoff_hz, s._bed_amount["valley"]])
+	h.reset(Vector2(104.0, m.room.height(104.0)))
+	await t.ticks(300)
+	t.ok(m.cam.opened() < 0.02 and loud.call() > -0.1 and s._bed_amount["valley"] < 0.03, "镜头收回来，雨回到跟前", [m.cam.opened(), loud.call(), s._bed_amount["valley"]])
+	h.reset(Vector2(20.0, m.room.height(20.0)))
+	m.cam.force = m.cam.WIDE
+	m.cam.snap()
+	await t.ticks(s.DRIFT["valley"] + 2)
+	t.ok(m.cam.opened() > 0.1 and s._bed_amount["valley"] == 0.0 and loud.call() > -1.0, "巷子里镜头拉远一点，听不见谷里", [m.cam.opened(), s._bed_amount["valley"], loud.call()])
+	m.cam.force = m.cam.PLAY
+	m.cam.snap()
 
 
 ## 灯：没点的，按一下点着，走到跟前听得见它烧；再按晃一下；正打着，点不着的窜一下。碎了醒来只有剪线，灯不另外响。

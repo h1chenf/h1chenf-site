@@ -27,6 +27,7 @@ const TICK: float = 60.0
 const TROD_GAP: int = 8              ## 两声脚步至少隔几格
 const TROD_UP: float = 0.03          ## 脚掌抬过这么高再踩下去才算一步，原地拧一拧的不出声
 const SETTLE: float = -5.0           ## 站住之前收拢的那一步，分量没压上去，比走路轻几分贝
+const BRAKE: PackedStringArray = ["刹R", "刹L"]                   ## 跑着一松手，头一只撑住的脚：身子往前冲的劲全压在它上头，照跑的分量响
 const SNAP: float = 0.17             ## 脚离地这么近就算踩着
 
 var pad: Pad = Pad.new()
@@ -312,7 +313,7 @@ func _tread() -> void:
 			if figure.soles.due(moves.loco_start + loco.id, 1 - s) <= -figure.soles.NEVER:
 				sound.cue("walk", shell_at(), SETTLE)               # 另一只就这么站住了，这一步是收拢
 			else:
-				trod.emit(running or loco.kind() in ["run", "dash"], false)
+				trod.emit(running or loco.kind() in ["run", "dash"] or loco.clip()[0] in BRAKE, false)
 		_high[s] = maxf(_high[s], figure.toe(s)) if due > 0.0 else 0.0
 		_due[s] = due
 	if _by == "rest" and figure.steps() and _trod >= TROD_GAP:
