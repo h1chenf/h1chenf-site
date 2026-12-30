@@ -23,14 +23,14 @@ static const int PLANTED = plant(2);
 // 脚踩得着的地方：朝上、高出地面、在路当中
 static float trodden(v3 p, float up, float r) { return step01(0.045f, 0.075f, r) * step01(0.115f, 0.20f, p.y + 0.03f * gn(p * 5.0f, 851)) * step01(0.30f, 0.80f, up) * step01(1.25f, 0.95f, std::fabs(p.x + 0.1f)) * step01(0.62f, 0.45f, std::fabs(p.z)); }
 #define EXTRA
-#define STONE_TONE (p.x > 0.30f ? 0.052f : 0.066f)                                                  // 路面那种灰岩：踩了多年、湿着，朝光的面也只有两三格；右边那半正朝着光，再暗一点
+#define STONE_TONE (p.x > 0.30f ? 0.040f : 0.062f)                                                  // 路面那种灰岩：踩了多年、湿着，朝光的面也只有两三格；右边那半正朝着光，再暗一点
 #define STONE_RUN 0.85f
 #define STONE_PIT 0.9f
 #define STONE_SPECK 0.75f
 #define STONE_DEEP 0.35f
 #define STONE_FINE 0.5f
 #define STONE_CUT(p) hairline(p)
-#define STONE_WET 0.25f
+#define STONE_WET (p.x > 0.30f ? 0.0f : 0.25f)
 #define MOSS(p, up) (0.42f * (up) + 0.35f * step01(0.20f, 0.0f, (p).y) - 0.70f)
 #define TINT(p, n, h, o) polish(p, n, h, o)
 #include "core.hpp"
@@ -43,7 +43,7 @@ static Paint polish(v3 p, v3 n, const spot& h, Paint o) {
 }
 const hide HIDE = {0.042f, 0.18f, 0.014f, 0.008f, 0.5f, 0.7f};
 // 顶裂的石板：两半，中间那条断口照着岩层一层层错开，外头的边年头久了磨圆了
-static const paver FLAGS[] = {{V(-0.262f, 0.146f, 0.12f), norm(V(0.945f, 0.325f, 0.02f)), V(-0.32f, 0.94f, 0.07f), 0.66f, 0.60f, 0.104f, 1, 2.0f}, {V(0.560f, 0.150f, 0.08f), norm(V(0.90f, -0.42f, 0.03f)), V(0.41f, 0.90f, 0.05f), 0.43f, 0.57f, 0.104f, 2, -2.0f}};
+static const paver FLAGS[] = {{V(-0.262f, 0.146f, 0.12f), norm(V(0.945f, 0.325f, 0.02f)), V(-0.32f, 0.94f, 0.07f), 0.66f, 0.60f, 0.104f, 1, 2.0f}, {V(0.560f, 0.156f, 0.08f), norm(V(0.93f, -0.36f, 0.02f)), V(0.36f, 0.93f, -0.05f), 0.43f, 0.57f, 0.104f, 2, -2.0f}};
 // 边上磕掉的几处，照石板自己的方向写：哪块、顺着长、朝上、朝镜头、多大、三个方向各多扁。上下都咬穿（只咬掉上半截，坑底一亮就像只眼睛）；头一个特别大的是整个角斜着崩掉
 struct chip { int f; float x, y, z, r, sx, sy, sz; int seed; };
 static const chip CHIPS[] = {{0, 0.640f, 0.0f, 0.590f, 0.500f, 1.0f, 0.30f, 1.0f, 71}, {0, -0.060f, 0.0f, 0.360f, 0.090f, 0.8f, 0.30f, 1.0f, 72}, {0, -0.215f, 0.0f, 0.340f, 0.062f, 0.7f, 0.30f, 1.0f, 73}, {0, 0.110f, 0.0f, 0.352f, 0.068f, 1.0f, 0.30f, 1.0f, 74}, {0, 0.150f, 0.0f, -0.340f, 0.092f, 0.8f, 0.30f, 1.0f, 75}, {0, -0.110f, 0.0f, -0.330f, 0.058f, 0.7f, 0.30f, 1.0f, 76},
