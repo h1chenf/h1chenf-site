@@ -30,6 +30,12 @@ SETS = {
     'zc_jar_small': one('jar_sling', 9500, 0.0034, 0.46, 0.18),
     'zc_bowls': one('bowl_stack', 8000, 0.0026, 0.32, 0.12),
     'zc_cord_days': one('cord_days', 1400, 0.0030, 1.45, 0.12, low=0.05, thick=True),
+    # 寄居巷三家门口没拆封的行李：一家一堆，一整件
+    'zc_pile_tall': dict(size=2048, rays=8, pieces=[
+        dict(src='pile_tall', faces=8200, step=0.0052, far=0.28, dense=1.0, careful='round', window={1: (-0.018, 1.62)}, thick=True, least=0.004),
+        dict(src='pile_tall_chairs', faces=4200, step=0.0030, far=0.20, dense=1.0, careful='round', window={0: (-0.60, 0.46), 1: (0.32, 1.62), 2: (-0.36, 0.42)}, least=0.05)]),
+    'zc_pile_wait': one('pile_wait', 13000, 0.0058, 0.72, 0.28, size=2048, thick=True, least=0.004),
+    'zc_pile_lost': one('pile_lost', 13000, 0.0060, 1.18, 0.30, size=2048, thick=True, least=0.004),
     # 灯：框（铁）一套，罩子（牛角片）另外一套，火苗是着色器。原点：吊灯在绳头，路灯的灯头在针眼挂着的那一点，灯杆在脚下
     'zc_lamp_cage': dict(size=1024, rays=8, pieces=[
         dict(src='lamp_cage', faces=6200, step=0.0024, far=0.12, dense=1.0, careful='round', shift=[0, -2.48, 0]),

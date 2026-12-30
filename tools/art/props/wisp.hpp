@@ -39,3 +39,10 @@ static wisp knotted(const strand& s, const std::vector<float>& at, const std::ve
 	std::sort(k.begin(), k.end()); size_t i = 0; for (auto& e : k) { if (e.first < 0 || e.first > s.s.back()) continue; while (i + 2 < s.s.size() && s.s[i + 1] < e.first) i++; w.p.push_back(mix(s.q[i], s.q[i + 1], sat((e.first - s.s[i]) / std::fmax(s.s[i + 1] - s.s[i], 1e-6f)))); w.r.push_back(e.second); }
 	return w;
 }
+// cast() 会把不连着的小块当渣子扔掉，草、细绳头也跟着没了。细的多的件 prepare() 里改叫这一句：粗的照旧去渣子，细的原样留在格子里
+static void cast_thin(float slack = 1.6f, bool whole = true, float share = 0.0005f, size_t least = 600) {      // share、least：多小的零碎才算渣子
+	WHOLE = whole; field all, raw;
+	NO_THIN = false; fill(all, BOX.lo, BOX.hi, CELL, [](v3 p) { return base(p); }, slack);
+	NO_THIN = true; fill(G, BOX.lo, BOX.hi, CELL, [](v3 p) { return base(p); }, slack); NO_THIN = false; raw = G; keep_big(G, share, least);
+	for (size_t i = 0; i < G.a.size(); i++) if (all.a[i] < raw.a[i] - 1e-5f) G.a[i] = std::fmin(G.a[i], all.a[i]);
+}
