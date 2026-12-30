@@ -619,5 +619,5 @@ def main():
 
 if __name__ == '__main__':                                                # 别的几批挂在同一份 SETS 上，所以把自己当模块再请进来
     import ropeways
-    import ropeways_sling, ropeways_gallery, ropeways_climb
+    import ropeways_sling, ropeways_gallery, ropeways_climb, ropeways_more
     ropeways.main()
