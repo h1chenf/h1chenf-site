@@ -15,6 +15,7 @@ const SILL_DROP: float = 0.07        ## 半空里扒住的，一格最多往下�
 const LAMP_NEAR: Vector2 = Vector2(0.28, 0.42)   ## 离灯这么近到这么远，站着伸手就碰得到。再远自己走过去；再近，手抬起来挡着脸，往后退半步
 const LAMP_UNDER: float = 0.08       ## 差不多就在灯底下：脸朝哪边就朝哪边，不转身
 const LAMP_STOP: int = 14            ## 走着、跑着过来的，用几格站住。手抬上去要二十几格，得停在它前头
+const LAMP_BACK: float = 36.0        ## 往后退的，退一米多给这么多格：退二十八厘米正好迈两步
 const LAMP_LEAN: Vector2 = Vector2(0.12, 0.15)   ## 左手比动作里最多多伸、少伸多少，再多胳膊就不像样了
 const COYOTE: int = 5                ## 走出台子边还能跳的格数（旧 0.09 秒）
 const JUMP_BUFFER: int = 6           ## 落地前、影穿收完前提前按跳，记几格（旧 0.1 秒）

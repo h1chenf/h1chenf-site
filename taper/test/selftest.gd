@@ -22,6 +22,9 @@ func _ready() -> void:
 		bad += 1
 		print("一条都没跑")
 	print("全部通过（%d 条）" % count if bad == 0 else "有 %d 条没过" % bad)
+	for p: AudioStreamPlayer in main.find_children("*", "AudioStreamPlayer", true, false):
+		p.stop()
+	OS.delay_msec(100)                      # 声音在另一条线上放：停了还要等它转一圈才放手，不然退出时会报“还有东西没放掉”
 	get_tree().quit(0 if bad == 0 else 1)
 
 

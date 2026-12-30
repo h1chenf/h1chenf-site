@@ -524,18 +524,20 @@ func _to_lamp(dir: int) -> int:
 	if far - stop_in > Nums.LAMP_NEAR.y:
 		return side
 	facing = side
-	_stay("lamp", Nums.LAMP_STOP)
-	_shift = Vector2(far - clampf(far - stop_in, Nums.LAMP_NEAR.x, Nums.LAMP_NEAR.y), by)
-	_shift_n = Nums.LAMP_STOP
+	var on: float = far - clampf(far - stop_in, Nums.LAMP_NEAR.x, Nums.LAMP_NEAR.y)
+	var n: int = Nums.LAMP_STOP + roundi(maxf(-on, 0.0) * Nums.LAMP_BACK)
+	_stay("lamp", n)
+	_shift = Vector2(on, by)
+	_shift_n = n
 	return 0
 
 
-## 边抬手边挪的那几格，这一格往前挪几米：接着原来的快慢，匀着挪到，停稳。
-func _shifting() -> float:
-	if _still_t >= _shift_n:
-		return 0.0
-	var at: Callable = func(u: float) -> float: return _shift.x * u * u * (3.0 - 2.0 * u) + _shift.y * _shift_n * u * (1.0 - u) * (1.0 - u)
-	return at.call((_still_t + 1.0) / _shift_n) - at.call(float(_still_t) / _shift_n)
+## 边抬手边挪，从第 a 格到第 b 格往前挪几米：接着原来的快慢，匀着挪到，停稳。
+func _shifting(a: int, b: int) -> float:
+	var at: Callable = func(t: int) -> float:
+		var u: float = minf(float(t) / maxi(_shift_n, 1), 1.0)
+		return _shift.x * u * u * (3.0 - 2.0 * u) + _shift.y * _shift_n * u * (1.0 - u) * (1.0 - u)
+	return at.call(b) - at.call(a)
 
 
 ## 站在原地放一段，用 n 格揉过去。
@@ -543,7 +545,7 @@ func _stay(id: String, n: int) -> void:
 	blade.clear()
 	_still = id
 	_still_t = 0
-	_shift_n = 0
+	_shift = Vector2.ZERO
 	_take("rest", n, n)
 
 
@@ -1172,7 +1174,7 @@ func flip() -> String:
 ## 踩着地走一格，返回往右挪几米。
 func _walk(dir: int) -> float:
 	if _in_place() and dir == 0 and dodge_t < 0 and loco.ask == 0 and _still_t < int(moves.get_move(_still)["n"]):
-		return _shifting() * facing if _by == "rest" else 0.0          # 那段还没放完，又没按方向：接着放，放完人就站直了
+		return _shifting(_still_t, _still_t + 1) * facing if _by == "rest" else 0.0          # 那段还没放完，又没按方向：接着放，放完人就站直了
 	if dodge_t < 0 and dir != 0 and test_move(global_transform.translated(Vector3(0.0, 0.05, 0.0)), Vector3(0.04 * dir, 0.0, 0.0)):
 		dir = 0                                 # 顶着墙：站住，不在原地蹬腿。抬起一点再探，坡不算墙
 	var air: bool = dodge_t >= 0 and not test_move(global_transform, Vector3(0.0, -0.12, 0.0))
@@ -1358,6 +1360,7 @@ func _draw() -> void:
 	elif _in_place():                           # 正顿着的时候按了往身后闪：这一格还没轮到闪，先别翻过去
 		if lighting() and _still == "lamp":
 			figure.nudge = _lean_in()
+			figure.to_go = _shifting(_still_t + 1, _shift_n) * facing
 			if blade.held:                      # 刀还在手里：右胳膊照拿着刀站的样子
 				over = [[moves.loco_start + loco.at("idle", 0), 1.0, figure.RIGHT]]
 		_pose(clip, mini(_still_t, int(clip["n"]) - 1), facing if dodge_t < 0 else _dodge_from, 0.0, over)

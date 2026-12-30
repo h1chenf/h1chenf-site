@@ -1,6 +1,6 @@
 extends RefCounted
 ## 脚踩在石阶上：踩稳了的脚不滑、不陷进石头，抬着的脚不伸进石棱，膝盖不往后折；站着两只脚都放平。人走多快跟平地上一样，平地上腿一点不动。
-## 顺带一条：翻鹞翻到头朝下按闪，人接着翻过去，不是一格翻正。
+## 顺带一条：招断开往前闪、往回闪，头朝下的也一样，人接着翻过去，不是一格翻正。
 
 const Nums: GDScript = preload("res://hero/nums.gd")
 const STEPS: Array[Array] = [["village", 50.6, 52.9], ["village", 76.9, 78.3], ["cliff", 113.4, 115.4], ["upper", 27.6, 29.5]]          ## 四处石阶：[哪间, 从, 到]。崖脚那处上半截在隔壁那间
@@ -220,17 +220,39 @@ func _flat() -> void:
 
 func _roll() -> void:
 	var worst: Array = [0.0]
-	for at: int in range(44, 72, 3):
-		_put("village", 44.0, 1)
-		h.pad.press("fanyao")
-		_tick(at)
-		h.pad.press("dodge")
-		var was: float = INF
-		for i: int in 24:
-			_tick()
-			var up: Vector3 = h.figure.bone_at("head") - h.figure.bone_at("hips")
-			var now: float = atan2(up.x, up.y)
-			if was != INF:
-				_most(worst, absf(rad_to_deg(angle_difference(was, now))), "第 %d 格按闪" % at, i)
-			was = now
-	t.ok(worst[0] < 36.0, "翻鹞翻到头朝下按闪，人接着翻过去，不是一格翻正", worst)
+	for c: Array in [["fanyao", 44, 72], ["fanyao", 20, 32], ["chansi", 84, 100], ["attack", 10, 30]]:
+		for at: int in range(c[1], c[2], 3):
+			_break_off(worst, c[0], at, false, "dodge")
+			_break_off(worst, c[0], at, true, "dodge")
+	t.ok(worst[0] < 42.0, "招断开往前闪、往回闪，头朝下的也一样，人都是接着翻过去、转过去，不是一格掉头", worst)
+	worst = [0.0]
+	for c: Array in [["dodge", 10, 20], ["up+attack", 28, 42], ["attack", 24, 40]]:
+		for at: int in range(c[1], c[2], 3):
+			_break_off(worst, c[0], at, true, "attack")
+	t.ok(worst[0] < 36.0, "闪着、跳着、上一刀还没收完，掉头就砍，身子也是转过去的，不是一格换成新姿势", worst)
+
+
+## 出了 first，第 at 格按 then（back = 往回），接下来身子一格最多转多少度。
+func _break_off(worst: Array, first: String, at: int, back: bool, then: String) -> void:
+	_put("village", 44.0, 1)
+	for k: String in first.split("+"):
+		h.pad.fake[k] = true
+		h.pad.press(k)
+	_tick()
+	h.pad.fake.clear()
+	_tick(at - 1)
+	if back:
+		h.pad.fake["left"] = true
+		h.pad.press("left")
+	h.pad.press(then)
+	var was: float = _bow()
+	for i: int in 24:
+		_tick()
+		_most(worst, absf(rad_to_deg(angle_difference(was, _bow()))), "%s 第 %d 格%s按 %s" % [first, at, "往回" if back else "往前", then], i)
+		was = _bow()
+
+
+## 身子在屏幕上往哪边倒，弧度。
+func _bow() -> float:
+	var up: Vector3 = h.figure.bone_at("head") - h.figure.bone_at("hips")
+	return atan2(up.x, up.y)

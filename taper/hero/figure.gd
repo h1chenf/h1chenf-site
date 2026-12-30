@@ -11,10 +11,13 @@ const Soles: GDScript = preload("res://hero/soles.gd")
 const FEET: PackedStringArray = ["shin_R", "foot_R", "shin_L", "foot_L", "chest", "head", "hand_R", "farm_L"]
 const LEG: PackedStringArray = ["thigh_", "shin_", "foot_", "toe_"]
 const ARM: PackedStringArray = ["shoulder_", "uarm_", "farm_", "hand_"]
-const ROLL: float = 1.6              ## 断招的时候，身子跟下一段差这么多弧度，就接着翻过去，不折回来
+const ROLL: float = 1.0              ## 断招的时候，身子跟下一段差这么多弧度，就接着翻过去，不折回来
+const ACROSS: Vector3 = Vector3(-1.0, 1.0, 1.0)          ## 掉头的时候画面左右一翻：原来屏幕上那个地方，照新的朝向算在哪
 const ROLL_MOST: float = 4.2         ## 接着翻要翻这么多，就算了，抄近路
 const ROLL_STEP: float = 0.42        ## 接着翻，一格最多转多少
 const ON_GROUND: float = 0.05        ## 脚尖低过这么高，算踩着地
+const TOE_DOWN: float = 3.0          ## 迈的时候脚尖往下垂：脚抬高一米，垂这么多弧度
+const UNHURRIED: int = 12            ## 揉的格数到这么多，脚就一只一只好好迈：踩着的钉死，抬起来才挪、才转，落稳了才轮到另一只
 const BLADE: float = 1.068           ## 刀从握着的地方到刀尖多长
 const SWEEP: float = 0.6             ## 刀尖贴着地绕的时候，一格最多转多少（弧度）
 const RAISED: float = 1.2            ## 刀柄高过这么多米，算是举着
@@ -23,7 +26,6 @@ const SWING: float = 0.45            ## 换动作的时候刀尖要转的弯大�
 const SAVES: float = 0.8             ## 照原样揉过去，比直接奔揉完那一格的样子多绕这么多（弧度），就不绕了
 const LOOSE: float = 0.15            ## 刀柄离手这么远，就是飞出去了、还牵在线上
 enum { RIGHT, BOTH, LEFT }            ## 盖上来的胳膊换哪边
-const HOP: float = 0.08              ## 半空里掉头出招，身子一格就翻过来了：腰比原来高（低）出来的那截，一格最多挪回去多少米
 const LEAN: float = 0.10             ## 背着刀掉头，刀竖起来的时候刀尾往外仰一点
 const SINK: float = 0.10             ## 那时候再往下放多少米：柄正好转到脖子后头，不放低就顶着头
 const KEEP: float = 0.07             ## 急停转身胯压得低，背着的刀尖快扎进地里了，顺着自己往上提，最多提多少米
@@ -37,6 +39,7 @@ var on_ground: bool = true           ## 人踩在地上。跳起来以后脚不�
 var hitch: float = 0.0               ## 背着的刀顺着自己往上蹿了几米，见 blade.gd
 var held: bool = true                ## 刀在手里；不在就背在背上
 var soles: Soles = Soles.new()       ## 石阶上腿怎么踩
+var to_go: float = 0.0               ## 画完这一格，人还要接着往右挪几米（负的是往左）：脚照挪完的地方迈，不贴着地跟着滑。只管下一次 show_frame
 var part: float = 0.0                ## 石阶上走跑放得快，落在两格中间：往第 toward 格走了几成。只管下一次 show_frame
 var toward: int = 0
 var nudge: Vector2 = Vector2.ZERO    ## 左手比动作里多往前、往上伸几米（点灯）。只管下一次 show_frame
@@ -68,11 +71,11 @@ var _roll_n: int = 0                 # 用几格翻完
 var _was_pos: Array[Vector3] = []    # 接招时从哪个姿势揉过来
 var _was_rot: Array[Quaternion] = []
 var _was_face: int = 1
-var _flip: int = 0                   # 揉的时候身子真掉了头，掉到哪边；0 = 没有
+var _ways: Dictionary = {}           # 揉的时候，每根骨头往哪边转过去的（见 _turn）
+var _spun: bool = false              # 换动作的头一格就掉了头，刀还在屏幕上原来的地方：给足格数赶
 var _was_up: float = 0.0
 var _was_y: float = 0.0              # 接招的时候身子（管碰撞的那个）多高
 var _was_down: bool = true           # 接招的时候脚踩着地
-var _hop: float = 0.0                # 半空里一格就翻过来的，腰还差多少才回到这一段该在的高度
 var _last_up: float = 0.0
 var _was_blade: Quaternion           # 那时候刀朝哪、刀柄在哪（相对这个人的根）
 var _was_hilt: Vector3 = Vector3.ZERO
@@ -124,6 +127,8 @@ var _last_held: bool = true
 var _drawn_x: float = 0.0                        # 上一格画的时候，人在哪
 var _drawn_y: float = 0.0
 var _stood: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]      # 开始揉的时候，两只脚在哪（x 是房间里的）
+var _set: Array[Quaternion] = [Quaternion.IDENTITY, Quaternion.IDENTITY]          # 那时候脚掌朝哪、脚尖在哪
+var _tip: Array[float] = [0.0, 0.0]
 var _down: Array[bool] = [false, false]          # 那时候踩没踩着地
 var _lands: Array[bool] = [false, false]         # 那时候抬着，新动作里踩着地
 var _span: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]       # 揉到几成起迈，到几成落下
@@ -250,6 +255,7 @@ func carry(by: Vector3) -> void:
 	soles.carry(Vector2(by.x, by.y))
 	for s: int in 2:
 		_stood[s].x += by.x
+		_tip[s] += by.x
 
 
 ## 招在画里的半空断了，身子（管碰撞的那个）抬上去 by 米：画着的人还在原处。
@@ -273,9 +279,12 @@ func blend(n: int, most: int = 8) -> void:
 	for s: int in 2:
 		var at: Vector3 = g[_leg[s][2]].origin
 		_stood[s] = Vector3(_drawn_x + _face * at.x, at.y + _was_up, at.z)
+		_set[s] = g[_leg[s][2]].basis.get_rotation_quaternion()
+		_tip[s] = _drawn_x + _face * g[_leg[s][3]].origin.x
 		_down[s] = g[_leg[s][3]].origin.y + _was_up < ON_GROUND
 	_was_face = _face
-	_flip = 0
+	_spun = false
+	_ways.clear()
 	_mix = 0
 	_mix_n = n
 	_arm = 0
@@ -340,20 +349,14 @@ func show_frame(f: int, to: int, to_up: float = 0.0, over: Array[Array] = [], la
 	_fist = _fists(f)
 	_drawn_x = global_position.x - position.x
 	_drawn_y = global_position.y - position.y
-	if _was_face != to and _flip != to and _mix < maxi(_mix_n, _most):
+	if _was_face != to and _mix < maxi(_mix_n, _most):
 		_turn_was(to)
 	if _mix == 1:
-		_hop = 0.0
-		if _was_face != to and not on_ground and _mix_n > 0:
-			var hips: int = _sk.find_bone("hips")
-			_hop = _globals(_was_pos, _was_rot)[hips].origin.y + _was_up - _global(hips).origin.y - to_up
 		_roll_n = 0
 		if _was_face == to and _mix_n > 0:
 			_roll_on()
 	elif to != _last_face:
 		_roll = -_roll
-	_hop = move_toward(_hop, 0.0, HOP)
-	up += _hop
 	# 走着走着掉头，转到一半左右一翻，身子两边对得上，刀要是还没跟上那段动作（正赶着、或者胳膊单独放着）就对不上：从屏幕上原来那儿重新赶
 	var again: bool = _mix > 1 and to != _last_face and held and _last_held and (_arm < _arm_n or not over.is_empty())
 	if _mix == 1 or again:
@@ -369,11 +372,11 @@ func show_frame(f: int, to: int, to_up: float = 0.0, over: Array[Array] = [], la
 		var goal: Array[Transform3D] = _globals(_pos, _rot)
 		var k: float = smoothstep(0.0, 1.0, float(_mix) / float(_mix_n))
 		var from: float = _was_up + (_was_y - _drawn_y if _was_down and not on_ground else 0.0)         # 刚蹬起来：身子一格就上去了，脚还踩着地，旧姿势不跟着蹿
-		up = lerpf(from, to_up, k) + _hop
+		up = lerpf(from, to_up, k)
 		for b: int in _n:
 			if not _armed or not b in _right:
 				_pos[b] = _was_pos[b].lerp(_pos[b], k)
-				_rot[b] = _was_rot[b].slerp(_rot[b], k)
+				_rot[b] = _turn(_ways, b, _was_rot[b], _rot[b], k)
 		if on_ground:
 			_tread(goal, to_up)
 	if _mix < _roll_n:
@@ -387,6 +390,7 @@ func show_frame(f: int, to: int, to_up: float = 0.0, over: Array[Array] = [], la
 		var arm: Array[Transform3D] = _globals(_pos, _rot)
 		_reach(arm, _left, arm[_left[2]].origin + Vector3(nudge.x, nudge.y, 0.0))
 		nudge = Vector2.ZERO
+	to_go = 0.0
 	if held:
 		_clear(on_ground and (mixed or not over.is_empty()))
 	else:
@@ -450,24 +454,22 @@ func _about(a: float) -> Quaternion:
 	return (q.inverse() * Quaternion(Vector3.BACK, a) * q).normalized()
 
 
-## 换动作的头一格：右胳膊和刀从哪儿起。真掉头的那种，身子一格就翻过来了，刀不跟着翻：从屏幕上原来那儿接着走。
-## 刀尖要转多大的弯，就给它几格。掉了头的，手也要从那头过来，最少五格；刀飞在外头的，给足。
+## 换动作的头一格：右胳膊和刀从哪儿起。
+## 刀尖要转多大的弯，就给它几格。半道掉了头的，手也要从那头过来，最少五格；头一格就掉头的、刀飞在外头的，给足。
 ## 新动作头几格自己也在挥刀，跟着它一格一格绕太远的话，就直接奔揉完那一格的样子去。
 ## again = 不是换动作，是掉头掉到一半、画面左右一翻的那一格，刀还没赶到：从上一格的样子重新赶。
 func _plan(f: int, last: int, again: bool) -> void:
 	var goal: Array[Quaternion] = _rot.duplicate()
 	var place: Array[Vector3] = _pos.duplicate()
 	var to: Vector3 = _global(_hilt).basis.y.normalized()
-	var flip: bool = again or _was_face != _face
 	var most: int = maxi(_most, 8) if again else _most
 	_blade = _was_blade
 	_grip = Vector3(_was_hilt.x, _was_hilt.y + _was_up - up, _was_hilt.z)
 	if again:
 		var g: Array[Transform3D] = _globals(_last_pos, _last_rot)
-		_blade = g[_hilt].basis.get_rotation_quaternion()
-		_grip = g[_hilt].origin + Vector3(0.0, _last_up - up, 0.0)
-	if flip:
-		_trail()
+		var rise: Vector3 = Vector3(0.0, _last_up - up, 0.0)
+		_grip = (g[_hilt].origin + rise) * ACROSS
+		_blade = _trail(_pos, _rot, g[_hilt].basis.get_rotation_quaternion(), _grip, (g[_hand].origin + rise) * ACROSS)
 	else:
 		for b: int in _right:
 			_pos[b] = _was_pos[b]
@@ -481,7 +483,7 @@ func _plan(f: int, last: int, again: bool) -> void:
 	var from: Vector3 = (_blade * Vector3.UP).normalized()
 	var wide: float = from.angle_to(to)
 	_arm = 0
-	_arm_n = most if _loose else clampi(maxi(ceili(wide / SWING), 5 if flip else 0), 0 if again else _mix_n, most)
+	_arm_n = most if _loose or _spun else clampi(maxi(ceili(wide / SWING), 5 if again else 0), 0 if again else _mix_n, most)
 	_ahead = false
 	var end: int = mini(f + most - 1, last)
 	if wide > SAVES and end > f:                # 本来就差不多接得上的，老老实实照编好的走
@@ -544,15 +546,17 @@ func _bring(w: float) -> void:
 	_aside(sin(PI * w) * _round)
 
 
-## 身子已经掉过头了，右手还伸在屏幕上原来的地方，刀也还指着原来那边。够不着就伸直到最近的地方。
-func _trail() -> void:
-	var g: Array[Transform3D] = _globals(_pos, _rot)
-	var was: Vector3 = (_blade * Vector3.UP).normalized()
-	_blade = (Quaternion(g[_hilt].basis.y.normalized(), Vector3(-was.x, was.y, was.z)) * g[_hilt].basis.get_rotation_quaternion()).normalized()
-	_grip.x = -_grip.x
-	var hand: Quaternion = _blade * _rot[_hilt].inverse()
-	_reach(g, _right.slice(1), _grip - hand * _pos[_hilt])
-	_rot[_hand] = _global(_right[2]).basis.get_rotation_quaternion().inverse() * hand
+## pos、rot 那个身子已经掉过头了，右手还伸在屏幕上原来的地方，刀也还指着原来那边。够不着就伸直到最近的地方。回来的是刀朝哪。
+## blade = 掉头前刀朝哪；grip、palm = 刀柄和手在哪，照掉过头的算。刀飞在外头的，手待在它自己的地方，不去够刀。
+func _trail(pos: Array[Vector3], rot: Array[Quaternion], blade: Quaternion, grip: Vector3, palm: Vector3) -> Quaternion:
+	var g: Array[Transform3D] = _globals(pos, rot)
+	var way: Vector3 = (blade * Vector3.UP).normalized() * ACROSS
+	var turned: Quaternion = (Quaternion(g[_hilt].basis.y.normalized(), way) * g[_hilt].basis.get_rotation_quaternion()).normalized()
+	var hand: Quaternion = turned * rot[_hilt].inverse()
+	_reach(g, _right.slice(1), palm if _loose else grip - hand * pos[_hilt], rot)
+	if not _loose:
+		rot[_hand] = _globals(pos, rot)[_right[2]].basis.get_rotation_quaternion().inverse() * hand
+	return turned
 
 
 func _fists(f: int) -> Vector2:
@@ -616,7 +620,7 @@ func _turn(kept: Dictionary, e: int, a: Quaternion, b: Quaternion, w: float) -> 
 	if turn.dot(kept.get(e, Quaternion.IDENTITY)) < 0.0:
 		turn = -turn
 	kept[e] = turn
-	return (a * Quaternion.IDENTITY.slerpni(turn, w)).normalized()
+	return (a * (Quaternion.IDENTITY.slerp(turn, w) if turn.w > 0.0 else Quaternion.IDENTITY.slerpni(turn, w))).normalized()          # slerpni 碰上只差一两度的就不转了
 
 
 ## 刀从 a 往 b 转 w 成：刀尖走最近的那条弧，刀刃翻面另外算，两样不搅在一起。
@@ -675,57 +679,152 @@ func _global(b: int) -> Transform3D:
 
 
 ## 招里转过身的，收招时朝向翻过来，动作数据里也跟着转回去：剪影是同一个，只是左右手、前后脚对调。把旧姿势绕竖轴转半圈，就能照常揉。
-## 转完胯还差得远（真的背对着翻过来）就不揉身子，只揉刀（见 _trail）。
+## 转完胯还差得远，那是真的背对着翻过来，见 _tumble。
 func _turn_was(to: int) -> void:
-	var hips: int = _sk.find_bone("hips")
-	if (Quaternion(Vector3.UP, PI) * _was_rot[hips]).angle_to(_rot[hips]) > 1.6:
-		_flip = to
+	_ways.erase(_hips)                      # 左右一翻，胯往哪边转、身子往哪边翻都反过来
+	_rolling = -_rolling
+	if (Quaternion(Vector3.UP, PI) * _was_rot[_hips]).angle_to(_rot[_hips]) > 1.6:
+		_tumble(to)
 		return
+	var half: Quaternion = Quaternion(Vector3.UP, PI)
 	for s: int in 2:
 		_stood[s].z = -_stood[s].z
+		_set[s] = half * _set[s]
 	_was_face = to
-	var half: Quaternion = Quaternion(Vector3.UP, PI)
 	_was_blade = half * _was_blade
 	_was_hilt = half * _was_hilt
-	var root: int = _sk.get_bone_parent(_sk.find_bone("hips"))
+	var root: int = _sk.get_bone_parent(_hips)
 	for b: int in _n:
 		if _sk.get_bone_parent(b) == root:
 			_was_pos[b] = half * _was_pos[b]
 			_was_rot[b] = half * _was_rot[b]
 
 
+## 一格就掉头：旧姿势绕身子自己的长轴一拧，前胸后背对调，膝盖、手肘朝向新的前头；头、两只手、两只脚在屏幕上还在原来的地方，再照常揉。
+## 正头朝下、斜着的时候断了招，也不会一格就站直了；差得多的，_roll_on 照刚才转的方向接着翻完。手里有刀，刀也还指着原来那边。
+func _tumble(to: int) -> void:
+	var lean: float = _lean(_was_pos, _was_rot)
+	var was: Array[Transform3D] = _globals(_was_pos, _was_rot)
+	_was_face = to
+	_ways.clear()
+	_was_rot[_hips] = _about(PI - 2.0 * lean) * _was_rot[_hips]
+	_was_pos[_hips] *= ACROSS
+	var g: Array[Transform3D] = _globals(_was_pos, _was_rot)
+	_reach(g, _left, was[_left[2]].origin * ACROSS, _was_rot)
+	for l: PackedInt32Array in _leg:
+		_reach(g, l, was[l[2]].origin * ACROSS, _was_rot)
+		if _was_down:                       # 踩着地的，脚掌还是平的，只是脚尖掉了头
+			_was_rot[l[2]] = (_globals(_was_pos, _was_rot)[l[1]].basis.inverse() * was[l[2]].basis).get_rotation_quaternion()
+	if held and _mix == 1:
+		_spun = true
+		_was_hilt *= ACROSS
+		_was_blade = _trail(_was_pos, _was_rot, _was_blade, _was_hilt, was[_hand].origin * ACROSS)
+
+
 ## 揉的时候脚不许蹭着地挪。踩着地的要挪就抬起来迈过去，两只都要挪就先迈远的那只；原来抬着、这就要踩下去的，先到地方再落。
 ## goal = 新动作这一格的样子，to_up = 它要抬高多少。
 func _tread(goal: Array[Transform3D], to_up: float) -> void:
+	var neat: bool = _mix_n >= UNHURRIED
 	var to: Array[Vector3] = []
 	for s: int in 2:
 		var at: Vector3 = goal[_leg[s][2]].origin
-		to.append(Vector3(_drawn_x + _face * at.x, at.y + to_up, at.z))
+		to.append(Vector3(_drawn_x + to_go + _face * at.x, at.y + to_up, at.z))
 	if _mix == 1:
 		var far: Array[float] = [absf(to[0].x - _stood[0].x), absf(to[1].x - _stood[1].x)]
-		var slow: bool = _mix_n >= 6            # 两三格就揉完的，来不及一只一只迈
-		var both: bool = slow and _down[0] and _down[1] and minf(far[0], far[1]) > 0.04
-		var first: int = 0 if far[0] >= far[1] else 1
-		for s: int in 2:
-			_lands[s] = slow and not _down[s] and goal[_leg[s][3]].origin.y + to_up < ON_GROUND
-			_span[s] = Vector2(0.0, 1.0) if not both else (Vector2(0.0, 0.6) if s == first else Vector2(0.4, 1.0))
-			_lift[s] = 0.0 if far[s] < 0.04 else clampf(0.02 + far[s] * 0.2, 0.03, 0.08)
+		if neat:                                # 脚跟没动、脚掌要转过去的，也得抬起来转
+			for s: int in 2:
+				far[s] = maxf(far[s], absf(_drawn_x + to_go + _face * goal[_leg[s][3]].origin.x - _tip[s]))
+		_plan_steps(goal, to_up, far, neat)
 	var g: Array[Transform3D] = _globals(_pos, _rot)
 	var t: float = float(_mix) / float(_mix_n)
+	var spots: Array[Vector3] = [Vector3.INF, Vector3.INF]
+	var done: Array[float] = [1.0, 1.0]
 	for s: int in 2:
-		var at: Vector3
+		var u: float = clampf((t - _span[s].x) / (_span[s].y - _span[s].x), 0.0, 1.0)
 		if _down[s]:
-			var u: float = clampf((t - _span[s].x) / (_span[s].y - _span[s].x), 0.0, 1.0)
-			at = _stood[s].lerp(to[s], smoothstep(0.0, 1.0, u))
-			at.y += _lift[s] * sin(PI * u)
+			done[s] = smoothstep(0.1, 0.95, u) if neat else smoothstep(0.0, 1.0, u)
+			spots[s] = _stood[s].lerp(to[s], done[s])
+			spots[s].y += _lift[s] * sin(PI * u)
+			if neat:
+				_sole(g, goal, s, done[s], -TOE_DOWN * _lift[s] * sin(PI * u))
 		elif _lands[s]:
-			at = _stood[s].lerp(to[s], smoothstep(0.0, 0.6, t))
-			at.y = lerpf(_stood[s].y, to[s].y, smoothstep(0.1, 0.8, t))
+			done[s] = smoothstep(0.0, 0.75, u)
+			spots[s] = _stood[s].lerp(to[s], done[s])
+			spots[s].y = lerpf(_stood[s].y, to[s].y, smoothstep(0.125, 1.0, u))
+			if neat:
+				_sole(g, goal, s, done[s], 0.0)
 		else:
 			continue
-		at.x = (at.x - _drawn_x) * _face
-		at.y -= up
-		_reach(g, _leg[s], at)
+		spots[s].x = (spots[s].x - _drawn_x) * _face
+		spots[s].y -= up
+	if neat:
+		_crouch(g, spots)
+	for s: int in 2:
+		if spots[s] != Vector3.INF:
+			_reach(g, _leg[s], spots[s])
+	if neat:
+		_hem(g)
+
+
+## 揉的头一格定好：哪只脚先迈、哪只后迈，各抬多高。far = 两只脚各要挪多远。
+func _plan_steps(goal: Array[Transform3D], to_up: float, far: Array[float], neat: bool) -> void:
+	var slow: bool = _mix_n >= 6            # 两三格就揉完的，来不及一只一只迈
+	var least: float = 0.02 if neat else 0.04
+	for s: int in 2:
+		_lands[s] = slow and not _down[s] and goal[_leg[s][3]].origin.y + to_up < ON_GROUND
+		_span[s] = Vector2(0.0, 1.0) if _down[s] else Vector2(0.0, 0.8)
+		_lift[s] = 0.0 if far[s] < least else (minf(0.015 + far[s] * 0.1, 0.05) if neat else clampf(0.02 + far[s] * 0.2, 0.03, 0.08))
+	if slow and _down[0] and _down[1] and minf(far[0], far[1]) > least:
+		var first: int = 0 if far[0] >= far[1] else 1
+		if to_go != 0.0 and absf(far[0] - far[1]) < 0.02:
+			first = 0 if (_stood[0].x - _stood[1].x) * to_go > 0.0 else 1         # 一样远：人往哪边挪，那边的脚先走
+		_span[first] = Vector2(0.0, 0.52 if neat else 0.6)
+		_span[1 - first] = Vector2(0.48 if neat else 0.4, 1.0)
+	for s: int in 2:
+		if neat and _lands[s] and _down[1 - s] and far[1 - s] > least:            # 抬着的先落稳，踩着的再挪
+			_span[s] = Vector2(0.0, 0.55)
+			_span[1 - s] = Vector2(0.45, 1.0)
+
+
+## 脚掌跟着迈的那一步转，不跟着身子揉：踩着的时候一点不拧。by = 转了几成，tip = 脚尖再往上抬多少弧度（负的是往下垂）。
+func _sole(g: Array[Transform3D], goal: Array[Transform3D], s: int, by: float, tip: float) -> void:
+	var foot: int = _leg[s][2]
+	var toe: int = _leg[s][3]
+	g[foot].basis = Basis(Vector3.BACK, tip) * Basis(_set[s].slerp(goal[foot].basis.get_rotation_quaternion(), by))
+	_rot[toe] = _was_rot[toe].slerp((goal[foot].basis.inverse() * goal[toe].basis).get_rotation_quaternion(), by)
+
+
+## 两脚叉开了，腿不够长，脚就踩不到地：把胯放低一点。
+func _crouch(g: Array[Transform3D], spots: Array[Vector3]) -> void:
+	var low: float = 0.0
+	for s: int in 2:
+		if spots[s] == Vector3.INF:
+			continue
+		var hip: Vector3 = g[_leg[s][0]].origin
+		var long: float = (hip.distance_to(g[_leg[s][1]].origin) + g[_leg[s][1]].origin.distance_to(g[_leg[s][2]].origin)) * 0.996
+		var side: float = Vector2(spots[s].x - hip.x, spots[s].z - hip.z).length()
+		low = maxf(low, hip.y - spots[s].y - sqrt(maxf(long * long - side * side, 0.0)))
+	_pos[_hips] += g[_sk.get_bone_parent(_hips)].basis.inverse() * Vector3(0.0, -low, 0.0)
+	for b: int in _n:
+		g[b].origin.y -= low
+
+
+## 腿照落脚的地方重摆过了，四片下摆跟着大腿撩一撩，不然膝盖从衣服前头顶出来。各跟几成，是照走路那一圈量的。
+func _hem(g: Array[Transform3D]) -> void:
+	var was: Array[float] = []
+	var now: Array[float] = []
+	for l: PackedInt32Array in _leg:
+		var a: Vector3 = g[l[1]].origin - g[l[0]].origin
+		var b: Vector3 = g[_sk.get_bone_parent(l[0])].basis * (_rot[l[0]] * _pos[l[1]])
+		was.append(atan2(a.x, -a.y))
+		now.append(atan2(b.x, -b.y))
+	var by: Dictionary[String, float] = {
+		"skirt_F1": 0.85 * (maxf(now[0], now[1]) - maxf(was[0], was[1])), "skirt_B1": 0.3 * (minf(now[0], now[1]) - minf(was[0], was[1])),
+		"skirt_R1": 0.5 * (now[0] - was[0]), "skirt_L1": 0.7 * (now[1] - was[1])}
+	for nm: String in by:
+		var b: int = _sk.find_bone(nm)
+		var on: Quaternion = g[_sk.get_bone_parent(b)].basis.get_rotation_quaternion()
+		_rot[b] = on.inverse() * Quaternion(Vector3.BACK, by[nm]) * on * _rot[b]
 
 
 ## 刀从背后递到身前，或者一下转大半圈，路上往人右边让开一点（w 几成），不然要从身子里穿过去。
@@ -772,8 +871,8 @@ func _reach(g: Array[Transform3D], leg: PackedInt32Array, to: Vector3, rot: Arra
 	var far: float = clampf(hip.distance_to(to), absf(up - low) + 0.01, (up + low) * 0.998)
 	var was: Vector3 = way if leg[2] == _hand else (foot - hip).normalized()          # 不能直接照新的方向量：腿一抬，那条线转到了大腿前头，膝盖就往后折了
 	var bend: Vector3 = (knee - hip) - was * (knee - hip).dot(was)
-	if bend.length() < 0.01:
-		bend = g[leg[3]].origin - foot
+	if bend.length() < 0.01:                # 伸得笔直：膝盖朝脚尖那边弯，手肘朝身后弯
+		bend = g[leg[3]].origin - foot if leg.size() > 3 else Vector3.LEFT
 		bend -= was * bend.dot(was)
 	bend = Quaternion(was, way) * bend
 	var c: float = clampf((up * up + far * far - low * low) / (2.0 * up * far), -1.0, 1.0)
