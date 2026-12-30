@@ -4,7 +4,7 @@
 //   static float cover(v3 at, const spot& h)   这一块皮还在不在，大于 0 在
 //   static const hide HIDE                      皮是哪种（一块多宽多长多厚、缝多宽）
 //   可选，写在 #include 这个文件之前：#define EXTRA，再写 static float extra(v3 p, float d, spot* h, bool thick)，这件自己独有的形（尖茬、土坨、石头）；
-//   #define TRIM(t, p, a, b, r, d, end) 只切某一股的断口，返回切完离表面多远；#define MOSS(p, up) 哪儿长苔；#define FLESH(q, s, x, u, v, r) 粗细再乘几（藤的节）
+//   #define TRIM(t, p, a, b, r, d, end) 只切某一股的断口，返回切完离表面多远；#define MOSS(p, up) 哪儿长苔；#define FLESH(q, s, x, u, v, r) 粗细再乘几（藤的节）；#define REND(t, s, a, b, r, d, end) 照着表撕开的茬（见 rend.hpp）
 #pragma once
 #include "grow.hpp"
 
@@ -106,9 +106,20 @@ static float bunch(v3 p, spot* out, bool thick_only = false) {
 		float a = dot(e, N), b = dot(e, B), l = std::sqrt(a * a + b * b) + 1e-7f;
 		float collar = q.root > 0 && h.s < q.root * 0.9f + 12.0f * r ? 1.0f + (q.kind ? 0.12f : 0.42f) * std::exp(-std::max(h.s - q.root * 0.9f, 0.0f) / (r * 1.7f)) : 1.0f;      // 枝从母枝上长出来的地方粗一圈；扫出来的细枝这里少粗一点，不然 lib.py 会当它还埋在母枝里，从半空里起头
 		float d = (std::sqrt(l * l + sqr(dot(e, k))) - girth(q, h.s, mix(q.x[bi], q.x[bi + 1], bt), a / l, b / l, r) * collar) * 0.86f;
+		if (q.flat > 0) {                                                                          // 扁的：边是毛的，顺着丝裂成几缕，越近头裂得越开
+			const float f = q.turn * h.s, c = std::cos(f), z = std::sin(f), y = b * c - a * z, sd = q.seed * 0.7f, head = q.torn ? sat(1.0f - (q.s.back() - h.s) / (0.45f * q.s.back())) : 0.0f;
+			const float w = r * (0.88f + 0.50f * gn(V(h.s * 3.5f, sd, y > 0 ? 0.0f : 5.0f), 607) + 0.34f * gn(V(h.s * 11.0f, sd, y > 0 ? 3.0f : 8.0f), 608) + 0.24f * gn(V(h.s * 34.0f, sd, y > 0 ? 3.0f : 8.0f), 610)), x = a * c + b * z + q.cup * y * y / r + 0.35f * r * q.flat * gn(V(h.s * 5.0f, sd, 2.0f * y / r), 617);
+			const float t = std::max(r * q.flat * (1.0f + 0.6f * gn(V(h.s * 6.0f, sd, y * 1.6f / r), 609)), 0.0055f);
+			const float rift = std::fabs(gn(V(y / r * 1.35f + sd, h.s * 1.1f, 0.0f), 618) + 0.10f * gn(V(y / r * 5.0f, h.s * 9.0f, sd), 619)) - 0.03f - 0.16f * head * head;      // 裂缝离这儿多远（按半边宽算）
+			d = smax(std::fabs(y) - w, std::fabs(x) - t, 0.6f * t) * 0.92f;
+			d = smax(d, -rift * r * 0.45f, 0.35f * t);
+		}
 		if (q.torn) d = smax(d, (h.s - q.s.back() + r * jag(a, b, r, q.seed, jag_tall(r) * q.tear)) * 0.30f / std::max(q.tear, 1.0f), 0.002f);
 		if (thick_only) d = smax(d, h.s - q.till, 0.002f);
 		h.end = q.torn ? q.s.back() - h.s : 9.0f;
+#ifdef REND
+		d = REND(h.t, h.s, a, b, r, d, h.end);                                                     // 照着表撕开的茬（rend.hpp）：走到哪儿、横着在哪儿
+#endif
 #ifdef TRIM
 		d = TRIM(h.t, p, a, b, r, d, h.end);                                                       // 这件自己的断口：只切这一股，别的股（断口上的木刺）不动
 #endif
@@ -122,7 +133,7 @@ static float bunch(v3 p, spot* out, bool thick_only = false) {
 	for (int i = 0; i < n; i++) {
 		const hit& h = H[i]; if (!h.use) { second = std::fmin(second, h.lo); continue; }
 		const strand& q = T[h.t]; const float d = h.d, r = h.r;
-		if (d < near) { second = near; near = d; if (out) { out->d = d; out->t = h.t; out->s = h.s; out->a = h.a; out->b = h.b; out->r = r; out->w = mix(q.w[h.bi], q.w[h.bi + 1], h.bt); out->end = h.end; out->k = h.k; out->N = h.N; out->B = h.B; } }
+		if (d < near) { second = near; near = d; if (out) { out->d = d; out->t = h.t; out->s = h.s; out->a = h.a; out->b = h.b; out->r = q.flat > 0 ? std::max(1.6f * r * q.flat, 0.010f) : r; out->w = mix(q.w[h.bi], q.w[h.bi + 1], h.bt); out->end = h.end; out->k = h.k; out->N = h.N; out->B = h.B; } }
 		else second = std::fmin(second, d);
 		float kk = q.role == 1 ? clampf(1.25f * std::fmin(r, any ? rD : r), 0.010f, 0.13f) : clampf(0.80f * std::fmin(r, any ? rD : r), 0.004f, 0.08f);
 		if (!any || d < D) rD = r;
@@ -196,6 +207,9 @@ static float boulder(v3 p, const rock& q) {
 }
 #ifndef STONE_TONE
 #define STONE_TONE 0.33f                                                                           // 石头多白
+#endif
+#ifndef RAW_TONE
+#define RAW_TONE 1.35f                                                                             // 撕开的生木头比风吹旧了的白几倍
 #endif
 #ifndef MUD
 #define MUD(p) 1.0f                                                                                // 石头上糊不糊泥
@@ -349,10 +363,14 @@ static float skin(v3 p) {
 		cell c = worley(p * 34.0f, 683, 1.0f);
 		return d + 0.0075f * fbm(p * 30.0f, 4, 684, 0.62f) + 0.0045f * std::fabs(gn(p * 60.0f, 685)) - 0.0065f * step01(0.32f, 0.20f, c.f1) * (rnd(c.id) < 0.22f ? 1.0f : 0.0f) + 0.0014f * gn(p * 170.0f, 686);
 	}
-	if (h.mat == 2) return d + 0.0028f * fbm(p * 24.0f, 3, 835) + 0.0030f * step01(0.10f, 0.0f, std::fabs(gn(p * 9.0f, 836))) - 0.0008f * gn(p * 150.0f, 837);
+	if (h.mat == 2) {                                                  // 石头：直来直去、断断续续的裂纹，不是弯弯绕绕的虫道
+		const v3 K = V(4.2f, 2.6f, 4.2f); plate c = plates(p * K + V(gn(p * 3.0f, 861), gn(p * 3.0f, 862), gn(p * 3.0f, 863)) * 0.10f, K, 836, 0.95f);
+		return d + 0.0028f * fbm(p * 24.0f, 3, 835) + 0.0038f * step01(0.0055f, 0.0008f, c.e + 0.0016f * gn(p * 45.0f, 839)) * step01(0.02f, 0.30f, gn(p * 2.3f, 838)) - 0.0008f * gn(p * 150.0f, 837);
+	}
 	if (d < -0.05f) return d;
 	fibre g = fibres(p, h); crust c = bark_at(p, h);
-	float wd = d + wood_wear(g).cut;
+	float wd = d + wood_wear(g).cut * (h.raw ? 0.40f : 1.0f);          // 撕开的生木头平一些，只有一条条细长的丝
+	if (h.raw) wd += 0.0016f * step01(0.10f, 0.30f, gl(g, 58.0f, 1.1f, 646)) - 0.0022f * step01(0.22f, 0.34f, gl(g, 24.0f, 0.8f, 647));
 	if (h.burn > 0.01f) { plate k = char_at(p, h); wd += h.burn * (0.0065f * step01(0.0065f, 0.0006f, k.e) + 0.0045f * (rnd(k.id) - 0.4f)); }      // 烧焦的木头裂成一方一方的炭块
 	if (c.on > 0) wd = std::min(wd, d + 0.25f * wood_wear(g).cut - c.h);
 	float m = moss_at(p, h);
@@ -375,10 +393,11 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 		return {mix(o, V(1.10f, 1.0f, 0.86f) * 0.10f, mud), mix(mix(0.80f, 0.62f, run), 0.94f, mud), std::max(mix(0.45f, 0.8f, mud), 0.85f * run)};
 	}
 	fibre g = fibres(p, h); wear w = wood_wear(g); crust c = bark_at(p, h);
+	if (h.raw) { w.crack *= 0.30f; w.step *= 0.4f; cave *= 0.55f; }
 	float thin = T[h.t].role == 3 ? 0.0f : step01(0.050f, 0.014f, h.r);
 	// 光木头：银灰的底，一条条深浅；裂口里黑，棱上亮；外头那层剥了的地方颜色暖一点、浅一点
 	float tone = 0.420f * (1.0f + 0.42f * gl(g, 3.6f, 0.5f, 705) + 0.40f * gl(g, 30.0f, 1.3f, 706) + 0.34f * gl(g, 120.0f, 3.2f, 707) + 0.22f * fbm(p * 7.0f, 3, 708));
-	if (h.raw || T[h.t].role == 3) tone *= 1.35f;                      // 撕开的面比风吹了几十年的白
+	if (h.raw || T[h.t].role == 3) tone *= RAW_TONE;                      // 撕开的面比风吹了几十年的白
 	tone *= mix(1.0f, 1.22f, sat(w.step)) * mix(1.0f, 0.30f, sat(1.3f * cave)) * (1.0f + 0.85f * edge) * mix(1.0f, 0.16f, w.crack);
 	Paint o{V(1.05f, 1.0f, 0.90f) * tone, mix(0.86f, 0.70f, calm(g)), 0.40f};
 	o.alb = o.alb * mix(1.0f, 0.42f, step01(0.25f, 0.95f, flow)); o.damp = mix(o.damp, 0.9f, step01(0.2f, 0.9f, flow));      // 雨水老走的那几条是黑的

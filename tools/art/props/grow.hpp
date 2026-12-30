@@ -16,6 +16,7 @@ struct strand {
 	float bulk = 1;               // 肉棱鼓多少
 	float root = 0;               // 根埋在母枝里多深（母枝在那儿多粗）
 	float tear = 1;               // 断头扯得多长（一般的几倍）
+	float flat = 0, turn = 0, cup = 0;      // 扁的一条（撕下来的木片、皮）：厚是宽的几成（0 = 圆的）、一米拧多少、两边往里卷多少
 };
 static inline float hide_scale(float r) { return std::sqrt(0.20f / std::max(r, 0.012f)); }      // 皮块多大跟着粗细走
 struct scar { v3 p, n, k; float r, tall, lip, deep; };      // 掉了枝的疤、烂出来的洞：在哪、朝哪、纹理往哪走、多大、多长、唇多高、多深
@@ -81,6 +82,11 @@ static int thread(const std::vector<pin>& c, int seed, bend o = {}) {
 	return (int)T.size() - 1;
 }
 
+// 扁的一条：撕开的木片、扯下来的皮。pin 的 r 是半边宽，flat 是厚占宽几成
+static int strap(const std::vector<pin>& c, int seed, float flat, float turn = 0.0f, float cup = 0.0f, bool torn = true, int role = 0) {
+	int t = thread(c, seed, {0.010f, 0.05f, torn, 0.0f, 0.25f, role, 0.0f, 0.03f}); T[t].flat = flat; T[t].turn = turn; T[t].cup = cup; T[t].till = T[t].s.back() + 1.0f; T[t].kind = 0; return t;
+}
+
 static v3 along(const strand& q, float f, float* r = nullptr, v3* k = nullptr) {      // 走到几成的那一点
 	float at = f * q.s.back(); size_t i = 1;
 	while (i + 1 < q.s.size() && q.s[i] < at) i++;
@@ -116,8 +122,8 @@ static void fray(int t, int n, float longest, int seed) {
 }
 
 // 大枝上戳一截断桩：从母枝正中长出来，az 往哪边（度，0 右、90 上），dz 往前往后
-static int peg(int t, float f, float az, float dz, float length, float r0, float r1, int seed) {
-	float r; v3 p = along(T[t], f, &r), d = norm(V(std::cos(az * 0.01745329f), std::sin(az * 0.01745329f), dz)), u = norm(cross(d, V(0, 0, 1)));
+static int peg(int t, float f, float az, float dz, float length, float r0, float r1, int seed, float out = 0.0f) {      // out：从芯子往外挪几成再起头（母枝劈掉了半边的时候用）
+	float r; v3 p = along(T[t], f, &r), d = norm(V(std::cos(az * 0.01745329f), std::sin(az * 0.01745329f), dz)), u = norm(cross(d, V(0, 0, 1))); p = p + d * (out * r); r *= 1.0f - out;
 	v3 a = p + d * (r + length * 0.45f) + u * (length * 0.07f), b = p + d * (r + length) - u * (length * 0.06f);
 	int me = thread({{p.x, p.y, p.z, r0 * 1.05f}, {a.x, a.y, a.z, mix(r0, r1, 0.45f)}, {b.x, b.y, b.z, r1}}, seed, {0.010f, 0.4f, true});
 	T[me].from = t; T[me].born = f * T[t].s.back(); T[me].root = r;

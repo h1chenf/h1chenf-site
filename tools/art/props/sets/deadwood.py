@@ -9,4 +9,7 @@ SETS = {
     'zc_snag_rock': dict(size=2048, rays=5, pieces=[dict(src='snag_rock', faces=12500, dense=1.0, step=0.009, far=0.45, thick=True, rain=RAIN, twig=0.55)]),
     'zc_snag_lean': dict(size=2048, rays=5, pieces=[dict(src='snag_lean', faces=12000, dense=1.0, step=0.009, far=0.45, thick=True, rain=RAIN, twig=0.50)]),
     'zc_snag_drown': dict(size=2048, rays=5, pieces=[dict(src='snag_drown', faces=8500, dense=1.0, step=0.009, far=0.45, thick=True, rain=RAIN, twig=0.60)]),
+    'zc_snag_shrub': dict(size=2048, rays=5, pieces=[dict(src='snag_shrub', faces=6500, dense=1.0, step=0.0065, far=0.35, thick=True, rain=RAIN, twig=0.60)]),
+    'zc_snag_sapling': dict(size=2048, rays=5, pieces=[dict(src='snag_sapling', faces=6500, dense=1.0, step=0.0065, far=0.35, thick=True, rain=RAIN, twig=0.65)]),
+    'zc_fallen_snap': dict(size=2048, rays=5, pieces=[dict(src='fallen_snap', faces=12500, dense=1.0, step=0.0085, far=0.45, thick=True, rain=RAIN, twig=0.55)]),
 }
