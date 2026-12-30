@@ -1,0 +1,115 @@
+/* 首页：一路从崖边看塔，走过实机画面，再顺着塔壁爬到火跟前。背后是一整块画布（js/home.js 管镜头） */
+.night { position: fixed; z-index: 0; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 2.2s ease; }
+.night.lit { opacity: 1; }
+main { position: relative; z-index: 1; }
+main > section { position: relative; }
+
+/* ── 开场 ── */
+.open { height: 100vh; height: 100svh; min-height: 340px; overflow: hidden; }
+.open::before, .open::after { content: ""; position: absolute; z-index: 2; inset: 0 0 auto; height: 12.5svh; background: #000; animation: open-up 1.6s var(--slow) 1.5s both; }      /* 上下黑边先合着，再拉开 */
+.open::after { inset: auto 0 0; --to: 101%; }
+@keyframes open-up { to { translate: 0 var(--to, -101%); } }
+.name { position: absolute; left: var(--edge); bottom: clamp(20px, 4.6svh, 56px); animation: come 2.4s ease 1.8s both; }      /* 名字写在崖的黑影里，画面上不压字 */
+@keyframes come { from { opacity: 0; } }
+.name p { display: flex; flex-wrap: wrap; gap: 0 1.3em; margin-top: 4px; font-size: 15px; line-height: 1.7; color: var(--ash); }
+.down { position: absolute; right: calc(var(--edge) - 14px); bottom: 0; width: 32px; height: 96px; animation: come 1.6s ease 3s both; }
+.down::after { content: ""; position: absolute; left: 50%; bottom: 0; width: 3px; height: 72px; translate: -50%; background: linear-gradient(var(--bone), transparent); clip-path: polygon(0 0, 100% 0, 50% 100%); transform-origin: top; animation: drip 3.4s ease-in-out 3s infinite; }
+@keyframes drip { 0% { scale: 1 0; } 60%, 80% { scale: 1 1; opacity: 1; } 100% { scale: 1 1; opacity: 0; } }
+
+/* ── 一段话：读到哪句，哪句亮 ── */
+.brief { display: flex; flex-direction: column; justify-content: center; gap: 48px; min-height: 135svh; padding: 20svh var(--edge) 26svh; background: linear-gradient(transparent, rgb(5 5 5 / .62) 30%, rgb(5 5 5 / .7) 72%, var(--ink)); }
+.brief p:first-child { font: 400 clamp(21px, 2.1vw, 34px)/1.86 var(--head); }
+.brief span { display: block; word-break: keep-all; text-wrap: balance; }
+.brief .gloss { color: var(--ash); text-wrap: balance; }
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .brief span, .flame span { animation: light linear both; animation-timeline: view(); animation-range: cover 18% cover 44%; }
+    @keyframes light { from { color: rgb(236 231 220 / .16); } }
+  }
+}
+
+/* ── 实机画面：往下滚，他往右跑 ── */
+.walk { background: var(--ink); }
+.stage { position: relative; overflow: hidden; }
+.stage header { display: flex; align-items: baseline; gap: 22px; padding: 0 var(--edge); }
+.stage h2 { font-size: clamp(22px, 1.8vw, 28px); }
+.stage header p { font-size: 15px; color: var(--ash); }
+.road { overflow-x: auto; scrollbar-width: none; }
+.road ol { display: flex; gap: clamp(20px, 3.4vw, 60px); width: max-content; padding: 0 var(--edge); }
+.road figure { width: min(80vw, (100svh - 392px) * 16 / 9, 1180px); min-width: 270px; }
+.road a { display: block; overflow: hidden; background: #111; }
+.road img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; object-position: var(--focus, 50%); transition: scale 1.2s var(--slow); }
+.road a:hover img { scale: 1.025; }
+.road figcaption { padding-top: 14px; font-size: 16px; line-height: 1.6; color: var(--ash); }
+.ground { position: relative; height: 176px; margin-top: 10px; overflow: hidden; background: linear-gradient(transparent 0 6%, rgb(150 147 140 / .5) 84%, rgb(150 147 140 / .5)); -webkit-mask: linear-gradient(90deg, transparent, #000 12% 70%, transparent); mask: linear-gradient(90deg, transparent, #000 12% 70%, transparent); }
+.ground::after { content: ""; position: absolute; inset: auto 0 0; height: 74px; background: url(../../../assets/images/ground.fe17b8f8.svg) calc(var(--x, 0) * -1px) 100% / 1600px 74px repeat-x; }
+.runner { position: absolute; left: max(var(--edge), 21vw); bottom: 27px; width: 146px; height: 130px; background: 0 0 / auto 100% no-repeat; }
+.steps { position: absolute; right: var(--edge); bottom: 44px; display: flex; gap: 12px; }
+.steps button { display: grid; place-items: center; width: 46px; height: 46px; border: 1px solid var(--line); border-radius: 4px; font-size: 17px; color: var(--ash); background: var(--ink); transition: color .25s, border-color .25s, translate .1s; }
+.steps button:hover { color: var(--fire); border-color: var(--fire); }
+.steps button:active { translate: 0 2px; }
+@media (hover: none) { .steps { display: none; } }
+.steps button:disabled { opacity: .35; pointer-events: none; }
+.walk.pinned { height: calc(100svh + var(--len, 0) * 1px); }
+.walk.pinned .stage { position: sticky; top: 0; height: 100svh; display: grid; grid-template: 1fr auto auto / minmax(0, 1fr); }
+.walk.pinned .stage header { align-self: end; padding: 78px var(--edge) 20px; }
+.walk.pinned .road { overflow: visible; }
+.walk.pinned .road ol { will-change: transform; transform: translate3d(calc(var(--x, 0) * -1px), 0, 0); }
+.walk:not(.pinned) .stage { padding: 12svh 0 0; }
+.walk:not(.pinned) .road { padding-top: 40px; scrollbar-width: thin; }
+
+/* ── 爬塔：七章 ── */
+.climb { padding: 30svh 0 0; }
+.climb::before { content: ""; position: absolute; inset: 0 0 auto; height: 62svh; background: linear-gradient(var(--ink) 8%, transparent); pointer-events: none; }
+.stop { position: relative; display: flex; align-items: center; min-height: 100svh; padding: 0 var(--edge); }
+.stop::before { content: ""; position: absolute; z-index: -1; inset: 0; background: linear-gradient(90deg, rgb(5 5 5 / .76), rgb(5 5 5 / .64) calc(var(--edge) + 330px), transparent calc(var(--edge) + 580px)), linear-gradient(270deg, rgb(5 5 5 / .62), transparent 13%); }      /* 压暗的宽度跟着字走，小节名底下总够暗 */
+.stop > div { width: min(440px, 100%); }
+.stop h2 a { display: flex; align-items: baseline; gap: .5em; width: fit-content; font-size: clamp(28px, 2.6vw, 40px); }
+.stop .no { height: .7em; transition: color .3s; }
+.stop h2 span { line-height: 1.2; transition: color .3s; }
+.stop h2 a:hover :is(.no, span) { color: var(--fire); }
+.stop ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 0 28px; margin-top: 20px; }
+.stop li a { display: block; padding: 5px 0; font-size: 17px; line-height: 1.6; color: rgb(236 231 220 / .82); transition: color .25s; }
+.stop li a:hover { color: var(--fire); }
+
+/* 右边一根针：现在在塔的多高处 */
+.needle { position: fixed; z-index: 3; right: calc(var(--edge) - 8px); top: 50%; width: 9px; height: min(60svh, 560px); translate: 0 -50%; opacity: 0; pointer-events: none; transition: opacity .5s; background: rgb(236 231 220 / .55); clip-path: none; -webkit-mask: none; }
+.needle { background: none; }
+.needle::before { content: ""; position: absolute; inset: 0; background: rgb(236 231 220 / .5); clip-path: polygon(50% 0, 62% 6%, 58% 12%, 66% 60%, 90% 100%, 10% 100%, 34% 60%, 42% 12%, 38% 6%); }
+.climbing .needle { opacity: 1; pointer-events: auto; }
+.needle li a { position: absolute; right: -8px; bottom: calc(var(--rise) * 100%); translate: 0 50%; display: flex; align-items: center; justify-content: flex-end; height: 34px; padding-right: 36px; font-size: 14px; white-space: nowrap; }
+.needle li a::after { content: ""; position: absolute; right: 7px; width: 11px; height: 1px; background: var(--bone); }
+.needle li span { opacity: 0; translate: 6px; transition: opacity .25s, translate .25s; }
+.needle:hover li span, .needle:focus-within li span { opacity: 1; translate: 0; }
+.needle li a:hover { color: var(--fire); }
+.needle .me { position: absolute; left: 50%; bottom: calc(var(--at, 0) * 100%); width: 9px; height: 14px; translate: -50% 50%; background: var(--fire); clip-path: path("M4.5 0C7.2 4.4 9 7 9 9.6a4.5 4.5 0 0 1-9 0C0 7 1.8 4.4 4.5 0Z"); }
+
+/* ── 火跟前，和灭了影子以后 ── */
+.flame { height: 210svh; }
+.flame p { position: sticky; top: 34svh; padding: 0 var(--edge); font: 400 clamp(21px, 2vw, 32px)/1.9 var(--head); }
+.flame span { display: block; }
+.flame::after { content: ""; position: absolute; inset: auto 0 0; height: 96svh; background: linear-gradient(transparent, #f3ecdf 88%); pointer-events: none; }
+.end { position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-content: flex-end; align-items: flex-end; gap: 14px 44px; min-height: 100svh; padding: 0 var(--edge) 54px; background: #f3ecdf; color: #1a1815; font-size: 15px; line-height: 1.6; }
+.end .word { flex: 1 1 100%; }
+.end .word span { color: #615a4f; }
+
+@media (max-width: 900px) {
+  .needle { display: none; }
+  .stop { align-items: flex-end; padding-bottom: 13svh; }
+  .stop::before { inset: auto 0 0; height: 68svh; background: linear-gradient(transparent, rgb(5 5 5 / .84) 46%, rgb(5 5 5 / .84) 76%, transparent); }
+  .stop ul { grid-template-columns: 1fr 1fr; margin-top: 14px; }
+  .stop li a { padding: 7px 0; font-size: 16px; }
+}
+@media (orientation: portrait) {
+  .name p { max-width: 10em; }      /* 竖着的屏幕崖窄，分两行才不会写到雾上去 */
+  .road figure { width: min(82vw, (100svh - 390px) * .8, 760px); }
+  .road img { aspect-ratio: 4 / 5; }
+  .flame p { top: 17svh; }
+}
+@media (max-width: 560px) {
+  .name { bottom: max(18px, 2.6svh); }
+  .name p { font-size: 14px; }
+  .brief { min-height: 120svh; }
+}
+@media (max-height: 640px) and (max-width: 560px) { .name { bottom: 12px; } .name .word { font-size: 20px; } .name p { margin: 0; font-size: 13px; line-height: 1.6; } }
+@media (max-height: 600px) and (max-width: 560px), (max-height: 460px) and (orientation: landscape) { .name { bottom: 14px; } .name p { display: none; } }      /* 很小的手机、横着拿的手机：崖只剩一条，只放得下名字 */
