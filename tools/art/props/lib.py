@@ -70,10 +70,11 @@ class Shape:
 
     # ---------------- 网格：形状函数直接落到游戏里跑的面数 ----------------
 
-    def mesh(self, faces, step=0.008, smooth=0.6, close=False, window=None, front=False, thick=False, least=0.02, see=(1, 1, 1), careful=False):
+    def mesh(self, faces, step=0.008, smooth=0.6, close=False, window=None, front=False, thick=False, least=0.02, focus=None, see=(1, 1, 1), careful=False):
         """faces = 要多少个三角；step = 问形状的格子多密（米）；smooth = 小于一格的起伏先抹掉，留给贴图；least = 面数不到最大那块几成的零碎不要；
+        focus = [(左, 右, 几倍)…]，这几段细看的地方多分些面（绳扣、榫头），别处匀给它；
         see = 减面时三个方向各看重几倍：只从正面看的大件，左右、高低差一点就看得出，前后差一点看不出，写 (1, 1.4, 0.6)，同样的面数轮廓细得多；
-        careful = 只从正面看的大件用：镜头哪儿都看不见的地方先去掉，再一条边一条边地挑着并（thin.cpp），慢几秒，轮廓准一倍"""
+        careful = 一条边一条边地挑着并（thin.cpp），慢几秒，轮廓准一倍。'round' 是四面都看得到的件，一面不去；True 是只从正面看的大件，镜头哪儿都看不见的地方先去掉"""
         import fast_simplification as fs
         from scipy.ndimage import gaussian_filter
         from skimage.measure import marching_cubes
@@ -99,8 +100,8 @@ class Shape:
         at = lambda x: g[tuple(np.clip(np.round(x[:, k]).astype(int), 0, n[k] - 1) for k in (2, 1, 0))]
         if (at(r + 1.5 * m) - at(r - 1.5 * m)).sum() < 0:
             f = f[:, ::-1].copy()
-        v, f = biggest(v, f, least, careful)
-        if careful:
+        v, f = biggest(v, f, least, bool(careful))
+        if careful and careful != 'round':
             v, f, w = in_sight(v, f, step)
             return tidy(*thin(v, f, w, faces, see))
         if front:                                              # 镜头只从前头、上头看：朝后、朝下的面不要
@@ -108,7 +109,19 @@ class Shape:
             n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
             f = open_side(v, f, (n @ np.array([0.0, 0.34, 0.94])) > -0.35)
         see = np.asarray(see, np.float32)
-        v2, f2 = fs.simplify(v * see, f, target_count=faces, agg=4)
+        v = v * see
+        if focus:                                              # 减面看的是差多少米：把要紧的那几段先胀大再减，减完缩回来，面自然往那儿去
+            xs = np.linspace(lo[0] - 0.1, hi[0] + 0.1, 4000); k = np.ones_like(xs)
+            for a, b, m in focus:
+                k = np.maximum(k, 1 + (m - 1) * np.clip((xs - a) / 0.15 + 1, 0, 1) * np.clip((b - xs) / 0.15 + 1, 0, 1))
+            X = np.concatenate([[0], np.cumsum((k[1:] + k[:-1]) / 2 * np.diff(xs))]); kv = np.interp(v[:, 0] / see[0], xs, k)
+            v = np.stack([np.interp(v[:, 0] / see[0], xs, X) * see[0], v[:, 1] * kv, v[:, 2] * kv], 1).astype(np.float32)
+        if careful == 'round':
+            v2, f2 = thin(v, f, np.ones(len(f), np.float32), faces)
+        else:
+            v2, f2 = fs.simplify(v, f, target_count=faces, agg=4)
+        if focus:
+            x = np.interp(v2[:, 0] / see[0], X, xs); kv = np.interp(x, xs, k); v2 = np.stack([x * see[0], v2[:, 1] / kv, v2[:, 2] / kv], 1)
         v2, f2 = tidy(np.asarray(v2, np.float32) / see, np.asarray(f2, np.int32))
         return v2, f2
 

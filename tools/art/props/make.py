@@ -33,7 +33,7 @@ if __name__ == '__main__':
     say('形状淋好了')
     raw = []
     for s, p in zip(shapes, S['pieces']):
-        v, f = s.mesh(p['faces'], p['step'], close=p.get('close', False), window=p.get('window'), front=p.get('front', False), thick=p.get('thick', False) or p.get('wet', False), least=p.get('least', 0.02), see=p.get('see', (1, 1, 1)), careful=p.get('careful', False))
+        v, f = s.mesh(p['faces'], p['step'], close=p.get('close', False), window=p.get('window'), front=p.get('front', False), thick=p.get('thick', False) or p.get('wet', False), least=p.get('least', 0.02), focus=p.get('focus'), see=p.get('see', (1, 1, 1)), careful=p.get('careful', False))
         say('%s：%d 个三角，%d 个点' % (p['src'], len(f), len(v)))
         raw.append((v, f))
     twigs = [s.sweep(620.0 * size / 2048 * p.get('twig', 1), 330.0 * size / 2048 * p.get('twig', 1)) if p.get('thick') else [] for s, p in zip(shapes, S['pieces'])]
