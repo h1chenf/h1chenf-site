@@ -259,7 +259,7 @@ func _skin(it: Dictionary, mat: String) -> ShaderMaterial:
 	var name_: String = it.get("mat", mat)
 	if not FileAccess.file_exists(dir.path_join(name_ + "_alb.jpg")) and not FileAccess.file_exists(dir.path_join(name_ + "_alb.png")):
 		name_ = str(it["glb"]).get_file().get_basename()      # 扫描件的网格名后头多一截，贴图照文件名找
-	var key: String = "%s/%s|%s" % [dir, name_, [it.get("wet", 0.35), it.get("damp", 0), it.get("lift", 1.0), it.get("bump", 1.0), it.get("rough", 1.0), it.get("leaf", false), it.get("grime", 0), it.get("far", {}), it.get("grain", {}), it.get("plant", 0), it.get("moss", 0), it.get("sway", 1.0), it.get("through", 0.9)]]
+	var key: String = "%s/%s|%s" % [dir, name_, [it.get("wet", 0.35), it.get("damp", 0), it.get("lift", 1.0), it.get("bump", 1.0), it.get("rough", 1.0), it.get("leaf", false), it.get("grime", 0), it.get("far", {}), it.get("grain", {}), it.get("plant", 0), it.get("moss", 0), it.get("sway", 1.0), it.get("through", 0.9), it.get("clay", 0)]]
 	if skins.has(key):
 		return skins[key]
 	var m: ShaderMaterial = ShaderMaterial.new()
@@ -282,6 +282,12 @@ func _skin(it: Dictionary, mat: String) -> ShaderMaterial:
 	m.set_shader_parameter("lift", float(it.get("lift", 1.0)))
 	m.set_shader_parameter("bump", float(it.get("bump", 1.0)))
 	m.set_shader_parameter("rough_mul", float(it.get("rough", 1.0)))
+	if it.get("clay", 0):                                   # 没贴料子的灰模："clay": 0.2 = 一样深的灰，只看形和光
+		var plain: Image = Image.create(4, 4, false, Image.FORMAT_RGB8)
+		plain.fill(Color(float(it["clay"]), float(it["clay"]), float(it["clay"])).linear_to_srgb())
+		m.set_shader_parameter("albedo_tex", ImageTexture.create_from_image(plain))
+		m.set_shader_parameter("wet", 0.0)
+		m.set_shader_parameter("damp_map", 1.0)
 	var far: Dictionary = it.get("far", {})                 # 远处的自己带一层雾："far": {"haze": 0.12, "haze_foot": 0.28, "haze_from": -0.6, …}，名字照 surface.gdshaderinc
 	for k: String in far:
 		m.set_shader_parameter(k, float(far[k]))

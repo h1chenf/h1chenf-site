@@ -12,8 +12,12 @@ static inline v3 turned(v3 p, v3&) { return p; }
 // 哪儿是掉下来的石块、哪儿是崖：apart(p) = 离石块多远 - 离崖多远，先记进一层粗格子，用的时候只看正负，两种石纹正好在交界的凹缝里换
 template <class T> static field whose(T apart, float cell = 0.05f) { field f; fill(f, BOX.lo, BOX.hi, cell, apart, 40.0f); return f; }
 
+extern "C" void prepare();
+static bool WAKING = false;                                   // 大形用的是上次存的：prepare() 再走一遍，只摆好烘贴图要用的那几样，不淋雨
+extern "C" void woke() { WAKING = true; prepare(); WAKING = false; }
 static float LOD_G = 99.0f;                                    // 格子里已经贴到多细了；剩下更细的烘贴图时再补。草稿里一点没贴，全在后头补
 static float EDGE = 1.0f;                                     // 棱上崩得多厉害
+#ifndef CRAG
 static inline float dress(float d, const field& near, v3 p) {
 	if (std::fabs(d) > 0.32f) return d;
 	v3 n = near.up(p, 0.045f);
@@ -23,6 +27,7 @@ static inline float dress(float d, const field& near, v3 p) {
 	v3 q = turned(p, n);
 	return d - MAIN().high(q, n, LOD_G);
 }
+#endif
 // 细刺、薄得透光的尖片去掉：数一数周围 R 米见方里有几成是石头，平面上是一半，方角的尖上是八分之一，比这还少的就是刺，削掉。棱角不动
 static void trim(field& f, float R, float least = 0.095f) {
 	const int r = std::max(1, (int)(R / f.h + 0.5f)), n[3] = {f.nx, f.ny, f.nz};
@@ -68,8 +73,10 @@ static void plug(field& f, float r) {
 struct work { float rough, fine, slack; float per, bite, wide, run; };        // 大雨的格子、细格子（米）、形状函数虚报几倍；大雨一平米多少滴、一口多深、多宽、冲多远
 static inline double now_() { static const auto t0 = std::chrono::steady_clock::now(); return std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count(); }
 static inline void tell(const char* what) { if (std::getenv("TELL")) std::fprintf(stderr, "    %6.1f 秒 %s\n", now_(), what); }
+#ifndef CRAG
 template <class S, class T> static void quarry(const box& all, const work& k, S base, T where) {
 	const box B = part(all);
+	if (WAKING) { if (!draft() && !std::getenv("TAPER_FORM")) LOD_G = MAIN().lod(k.fine); return; }
 	if (std::getenv("TAPER_FORM")) { pour(G, B.lo, B.hi, std::fmax(0.030f, std::fmax(B.hi.x - B.lo.x, B.hi.y - B.lo.y) / 190.0f), base, k.slack); keep_big(G); redistance(G, 4); return; }                     // 只要个粗壳：不淋雨，几秒
 	const float c = draft() ? k.rough * 1.15f : k.rough;
 	field near;
@@ -94,3 +101,4 @@ template <class S, class T> static void quarry(const box& all, const work& k, S 
 	redistance(G, 5);
 	tell("小雨淋完");
 }
+#endif

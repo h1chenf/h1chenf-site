@@ -15,6 +15,9 @@
 #define CALM 0.95f
 #endif
 static inline v3 face_of(v3 p) { return G.up(p, 0.040f); }
+#ifndef AIM
+#define AIM(p) face_of(p)                                     // 大的那层扫描的深浅从哪个方向取；真崖的起伏（crag.hpp）看这一点原来在哪个面上
+#endif
 
 static float hide_skin(v3 p) {
 	v3 in = V(clampf(p.x, BOX.lo.x, BOX.hi.x), clampf(p.y, BOX.lo.y, BOX.hi.y), clampf(p.z, BOX.lo.z, BOX.hi.z));
@@ -22,8 +25,14 @@ static float hide_skin(v3 p) {
 	float d = G.at(p);
 	const float far = LOD_G > 50 ? 0.35f : 0.08f;                 // 草稿里扫描的高低一点没贴进格子，得早点开始问
 	if (d > far || d < -far) return d;
-	v3 n = face_of(p), q = turned(p, n);
+	v3 n = face_of(p);
+#ifdef CRAG
+	d -= dot(n, shove(p, 0) - shove(p, LOD_G));
+	const v3 q = turned(p, n);
+#else
+	const v3 q = turned(p, n);
 	d -= MAIN().high(q, n, 0) - MAIN().high(q, n, LOD_G);
+#endif
 	return d - FINE().high(q, n, 0);
 }
 
@@ -41,8 +50,8 @@ static inline float drips(v3 p, float s, float longest, int seed) {
 
 static Paint hide_paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 	Paint c;
-	v3 N = face_of(p), M = N, q = turned(p, M);
-	float f = fresh(p), tone = MAIN().tone(q, M, 0), fine = FINE().tone(q, M, 0), s = lip(p), e = jut(G, p, 0.05f), wide = jut(G, p, 0.15f);
+	v3 N = face_of(p), M = N, A = AIM(p), q = turned(p, M); turned(p, A);
+	float f = fresh(p), tone = MAIN().tone(q, A, 0), fine = FINE().tone(q, M, 0), s = lip(p), e = jut(G, p, 0.05f), wide = jut(G, p, 0.15f);
 	edge = sat(edge * 0.6f + sat(e * 1.8f)); cave = sat(std::fmax(cave, std::fmax(-e * 2.0f, -wide * 1.3f)));
 	float big = fbm(p * 0.55f, 3, 201), t = 0.46f * std::pow(0.40f, 0.95f - CALM) * std::pow(tone, CALM) * std::pow(fine, 0.55f) * (1.0f + 0.30f * big);
 	t = mix(t, t * 1.22f + 0.03f, f);
@@ -68,7 +77,7 @@ static Paint hide_paint(v3 p, v3 n, float flow, float ao, float cave, float edge
 	a = a * mix(1.0f, 0.12f, DEEP(p));                           // 说好黑到底的地方
 #endif
 	c.alb = V(clampf(a.x, 0.015f, 0.80f), clampf(a.y, 0.015f, 0.80f), clampf(a.z, 0.015f, 0.80f)) * TONE;
-	c.rough = clampf(mix(mix(mix(0.82f, 0.62f, dark), 0.42f, foot), 0.96f, m) + 0.7f * MAIN().rough(q, M, 0), 0.25f, 1.0f);
+	c.rough = clampf(mix(mix(mix(0.82f, 0.62f, dark), 0.42f, foot), 0.96f, m) + 0.7f * MAIN().rough(q, A, 0), 0.25f, 1.0f);
 	c.damp = sat(0.22f + 0.60f * sat(flow) + 0.42f * dark + 0.45f * foot + 0.30f * cave - 0.40f * edge + 0.14f * gn(p * 2.2f, 229)) * mix(1.0f, 0.5f, m);
 	return c;
 }

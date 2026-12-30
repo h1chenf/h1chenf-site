@@ -29,6 +29,8 @@ uniform float haze_foot : hint_range(0.0, 1.0) = 0.0; // 脚下再多化几成�
 uniform float haze_from = 0.0;                        // 脚在多高
 uniform float haze_high = 4.0;
 uniform float haze_light = 0.15;                      // 那层雾多亮：和后头的天一样
+uniform float haze_deep = 0.0;                        // 凹进去的地方雾厚：从 haze_front 往后每米再多化几成（大竖褶靠它分出一道一道）
+uniform float haze_front = 0.0;                       // 最靠前的面在哪儿（世界里的 z）
 // 贴近看的细粒：一张小图反复铺，补上两厘米以下的高低、深浅（grain.py 出的 zc_grain_…png）
 uniform sampler2D grain_tex : hint_default_white, filter_linear_mipmap, repeat_enable;
 uniform float grain_tile = 2.0;                       // 一张铺几米
@@ -197,8 +199,8 @@ void fragment() {
 	AO = mix(arm.r, 1.0, water * 0.6);
 	AO_LIGHT_AFFECT = 0.35;
 	SPECULAR = mix(0.5, 0.36, water);                 // 水比石头反光弱一点点，贴着看才亮
-	if (haze + haze_foot > 0.0) {
-		float veil = clamp(haze + haze_foot * exp(-max(w_pos.y - haze_from, 0.0) / haze_high), 0.0, 1.0);
+	if (haze + haze_foot + haze_deep > 0.0) {
+		float veil = clamp(haze + haze_foot * exp(-max(w_pos.y - haze_from, 0.0) / haze_high) + haze_deep * max(haze_front - w_pos.z, 0.0), 0.0, 1.0);
 		ALBEDO *= 1.0 - veil;
 		SPECULAR *= sheen * sqrt(1.0 - veil);
 		EMISSION = vec3(haze_light * veil);

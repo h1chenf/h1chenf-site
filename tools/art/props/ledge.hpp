@@ -1,5 +1,5 @@
-// 探石层的公共部分（栈道后头）：几片厚石板一片搭一片往右下斜，顶面往后往下斜，底下往后往上收。每件自己给出石板、立着的残块、掉了的地方。
-// 用法：先 #define FLOOR_Y、BOX，包 core/cliff/scan，再包这份；接着写 T、STUB、GONE 三张表和 SEED，最后包 ledge_end.hpp
+// 探石层的公共部分（栈道后头）：几片厚石板一片搭一片往右下斜，顶面往后往下斜，底下往后往上收。每件自己给出石板、掉了的地方。
+// 用法：先 #define FLOOR_Y、BOX，包 core/cliff/scan，再包这份；接着写 T、GONE 两张表和 SEED，最后包 ledge_end.hpp
 #pragma once
 static const float BACKFALL = 0.26f;                         // 顶面往后每米低多少：比镜头低头的角度陡，就看不见
 static const v3 LAY = norm(V(0.145f, 1.0f, -BACKFALL));

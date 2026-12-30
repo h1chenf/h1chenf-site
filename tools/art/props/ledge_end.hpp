@@ -28,21 +28,19 @@ static float base(v3 p) {
 	v3 w = warped(p, 1.6f, 0.060f, 1);
 	float d = cracked(w, S, form);
 	d += 0.050f * chips(p * V(0.8f, 1.5f, 0.9f), 0.90f, 21) + 0.032f * fbm(p * 0.8f, 2, 77);
-	for (const lumpq& q : STUB) d = smin(d, lump_d(w, q, 0.012f) + 0.022f * chips(p, 0.24f, 43), 0.012f);
 	// 层和层之间那道软的，雨抠进去一条缝，有深有浅
 	float y = dot(p, LAY) + 0.02f * gn(p * 1.3f, 61);
 	d += 0.050f * bell(std::fabs(std::fmod(y + 10.0f, 0.62f) - 0.31f) - 0.29f, 0.020f) * step01(0.0f, 0.30f, gn(p * V(0.7f, 2.0f, 0.7f), 63));
 	return d;
 }
 static float fresh(v3 p) { return step01(0.14f, 0.02f, gone(p)) * step01(-0.35f, 0.1f, gn(p * 0.9f, 91)); }
-#include "dress.hpp"
 extern "C" void prepare() {
 	EDGE = 0.75f; SHUT = 0.07f;
-	quarry(BOX, {0.024f, 0.0095f, 1.7f, 500, 0.0008f, 0.070f, 1.0f}, base, [](v3 p, v3 n) { return (n.y > -0.25f ? 1.0f : 0.0f) * (1 - 0.8f * fresh(p)); });
+	hew(BOX, {0.024f, 0.0095f, 1.7f, 500, 0.0008f, 0.070f, 1.0f}, base, [](v3 p, v3 n) { return (n.y > -0.25f ? 1.0f : 0.0f) * (1 - 0.8f * fresh(p)); });
 }
 // ==== 往下只管细处和颜色，改了不用重新淋雨 ====
 static float body(v3 p) { return G.at(p); }
-static const float TONE = 1.05f;
+static const float TONE = 0.80f;
 static float lip(v3 p) { return 99.0f; }
 static float wetfoot(v3 p) { return 0.0f; }
 #include "hide.hpp"

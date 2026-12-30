@@ -56,7 +56,7 @@ static float base(v3 p) {
 	float top = p.y - SHELF - 0.018f * gn(p * V(1.6f, 0, 1.6f), 9) + 0.12f * step01(1.62f, 2.4f, p.z) + gone * step01(1.62f, 1.76f, p.z + 0.05f * gn(p * 2.3f, 13));
 	float below = SHELF - p.y;
 	float d = cracked(w, S, form);
-	static const fan F1 = {-3.40f, -1.30f, 5, 2, 0.30f, 5.0f, 0.05f, 31};
+	static const fan F1 = {-3.40f, -1.30f, 5, 2, 0.20f, 5.0f, 0.05f, 31};
 	if (d < 0.8f && d > -0.8f) d += fan_d(w.x, below, F1);
 	float y = bed(p);
 	d += 0.20f * step01(-5.02f, -5.10f, y) * step01(-6.9f, -5.3f, y) * step01(-0.35f, 0.15f, gn(p * V(0.45f, 0.2f, 0.4f) + V(3, 0, 0), 75));              // 底下一级坎，坎下头缩进去
@@ -74,17 +74,18 @@ static float fresh(v3 p) {
 // 雨从哪几条道上往下冲：别处的面留着歇眼
 static float zone(v3 p) { return 0.10f + 0.90f * step01(0.02f, 0.26f, gn(V(p.x * 0.75f, p.y * 0.10f, p.z * 0.4f + 5.0f), 87)); }
 
-static const coat& MAIN() { static const coat c("marble_cliff_04", 0.80f, 1.0f, -5.0f, 2.2f, 1.0f); return c; }
-#include "dress.hpp"
+#define LULL(p) V(1, step01(-0.72f, -1.15f, (p).y), 1)                                                            // 台面是压路的，不许起伏
+#include "crag.hpp"
+static const crag& MAIN() { static const crag c("coastal_cliff_02", -4.5f, V(24.6f, 4.7f, 0), V(31.5f, 4.6f, 0), V(34.0f, 5.0f, 0), 6.5f, 6.0f, 1.15f, 0.80f, 0.30f); return c; }
 extern "C" void prepare() {
-	SHUT = 0.15f;
-	quarry(BOX, {0.030f, 0.0110f, 3.0f, 500, 0.0011f, 0.100f, 1.5f}, base, [](v3 p, v3 n) {
+	SHUT = 0.15f; EDGE = 0.7f;
+	hew(BOX, {0.030f, 0.0110f, 3.0f, 500, 0.0011f, 0.100f, 1.5f}, base, [](v3 p, v3 n) {
 		return (n.y > -0.25f ? 1.0f : 0.0f) * (1.0f - 0.80f * fresh(p)) * step01(1.30f, 1.70f, p.z + 4.0f * step01(-0.75f, -1.6f, p.y)) * zone(p); });
 }
 // ==== 往下只管细处和颜色，改了不用重新淋雨 ====
 static float body(v3 p) { return G.at(p); }
 static const coat& FINE() { static const coat c("rock_face_03", 0.25f, 1.0f, 20.0f, 0, 0, 0.8f, 0.3f); return c; }
-static const float TONE = 1.0f;
+static const float TONE = 0.66f;
 static float lip(v3 p) {                                      // 水从崖口往下挂；缺口底下那个台子的边又是一道
 	float s = SHELF - p.y;
 	if (inside(p, GAP, 4) < 0.25f || (p.x > 1.7f && p.y < -1.3f)) s = p.y < -3.35f ? -3.35f - p.y : 99.0f;

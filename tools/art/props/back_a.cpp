@@ -31,16 +31,16 @@ static float base(v3 p) {
 	return d;
 }
 static float fresh(v3 p) { return 0.0f; }
-static const coat& MAIN() { static const coat c("marble_cliff_05", 0.80f, 1.0f, 4.0f, 0.3f, 1.1f, 0.6f, 0.5f); return c; }
-#include "dress.hpp"
+#include "crag.hpp"
+static const crag& MAIN() { static const crag c("coastal_cliff_01", 1.5f, V(73.0f, 6.4f, 0), V(60.0f, 6.0f, 0), V(60.0f, 6.0f, 0), 9.0f, 5.0f, 1.90f, 0.55f, 0.35f); return c; }
 extern "C" void prepare() {
 	EDGE = 0.10f; SHUT = 0.20f;
-	quarry(BOX, {0.055f, 0.0280f, 1.6f, 60, 0.0014f, 0.200f, 2.0f}, base, [](v3 p, v3 n) { return 0.5f; });
+	hew(BOX, {0.055f, 0.0280f, 1.6f, 60, 0.0014f, 0.200f, 2.0f}, base, [](v3 p, v3 n) { return 0.5f; });
 }
 // ==== 往下只管细处和颜色，改了不用重新淋雨 ====
 static float body(v3 p) { return G.at(p); }
 static const coat& FINE() { static const coat c("rock_face_03", 0.60f, 0.7f, 15.0f, 0.2f, 0.5f, 0.6f, 0.3f); return c; }
-static const float TONE = 1.0f;
+static const float TONE = 0.8f;
 static float lip(v3 p) { return 99.0f; }
 static float wetfoot(v3 p) { return 0.0f; }
 #define CALM 0.45f

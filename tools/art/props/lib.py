@@ -47,6 +47,8 @@ class Shape:
                     if old.startswith(os.path.basename(path).rsplit('-', 1)[0] + '-'):
                         os.remove(os.path.join(os.path.dirname(path), old))
                 L.keep(path.encode())
+            elif hasattr(L, 'woke'):
+                L.woke()
         b = np.zeros(6, np.float32)
         L.bounds(b)
         self.lo, self.hi = b[:3], b[3:]

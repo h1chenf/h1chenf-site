@@ -81,17 +81,17 @@ static float behind(v3 p) { v3 q = lie(p - FELL); return len(q) > 3.4f || fallen
 #define CALM 0.62f
 static float zone(v3 p) { return 0.06f + 0.94f * step01(0.06f, 0.30f, gn(V(p.x * 0.6f, p.y * 0.08f, p.z * 0.3f + 5.0f), 87)); }
 
-static const coat& MAIN() { static const coat c("marble_cliff_03", 0.90f, 1.0f, -7.0f, 1.0f, 3.2f); return c; }
-#include "dress.hpp"
+#include "crag.hpp"
+static const crag& MAIN() { static const crag c("coastal_cliff_01", 5.0f, V(55.5f, 5.3f, 0), V(64.0f, 5.5f, 0), V(60.0f, 5.0f, 0), 9.0f, 7.0f, 1.10f, 0.80f, 0.28f); return c; }
 extern "C" void prepare() {
-	SHUT = 0.15f;
-	quarry(BOX, {0.036f, 0.0130f, 1.6f, 420, 0.0012f, 0.120f, 2.0f}, base, [](v3 p, v3 n) {
+	SHUT = 0.15f; EDGE = 0.7f;
+	hew(BOX, {0.036f, 0.0130f, 1.6f, 420, 0.0012f, 0.120f, 2.0f}, base, [](v3 p, v3 n) {
 		return (n.y > -0.25f ? 1.0f : 0.0f) * (1.0f - 0.9f * fresh(p)) * zone(p) * step01(0.4f, 1.2f, p.y) * step01(0.15f, -0.25f, p.z - 0.1f * (4.0f - p.y)); });
 }
 // ==== 往下只管细处和颜色，改了不用重新淋雨 ====
 static float body(v3 p) { return G.at(p); }
 static const coat& FINE() { static const coat c("rock_face_03", 0.25f, 1.1f, -30.0f, 0.4f, 0.9f, 0.8f, 0.3f); return c; }
-static const float TONE = 1.0f;
+static const float TONE = 0.80f;
 static float lip(v3 p) { return std::fmax(-top(p), 0.0f); }
 static float wetfoot(v3 p) { return step01(0.55f, 0.10f, p.y + 0.2f * gn(p * 1.3f, 233)); }
 #include "hide.hpp"
