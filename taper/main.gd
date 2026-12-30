@@ -174,6 +174,8 @@ func again() -> void:
 ## 人回到进门的地方，满血，敌人全换新的，它记住的事也跟着没了。
 func home() -> void:
 	_beaten.erase(room_id)
+	if room.kept:
+		save.unbeat(room_id)
 	_stand(room.spawn)
 
 
@@ -309,6 +311,9 @@ func _crawl() -> void:
 func _act() -> void:
 	hero.step()
 	get_tree().call_group("foe", "step")
+	if room.kept and not _beaten.has(room_id) and _all_down():          # 倒下的那一刻就记，不等它化完墨
+		_beaten[room_id] = true
+		save.beat(room_id)
 	if _fall < 0 and _door < 0:
 		if hero.pad.hit("use") and not _rest():
 			get_tree().call_group("foe", "poke", hero.position.x)
@@ -371,21 +376,28 @@ func _on_hurt() -> void:
 func _on_won() -> void:
 	won = 0
 	_beaten[room_id] = true
-	if room.kept:
-		save.beat(room_id)
 	picks.add("打赢")
 	picks.save()
 
 
+## 这间的精英、BOSS 全倒下了。小怪不算，回来它还在。
+func _all_down() -> bool:
+	var big: Array[Node] = foes().filter(func(f: Node3D) -> bool: return f.body != null and f.body.big())
+	return not big.is_empty() and big.all(func(f: Node3D) -> bool: return f.dead())
+
+
 # ---------------- 灯 ----------------
 
-## 跟前有灯就点上、歇脚：回满血，存盘，以后碎了在这儿醒。站稳了、没在打架才行。
+## 跟前有灯就点上、歇脚：回满血，存盘，以后碎了在这儿醒。站稳了才行；正打着不行，灯火窜一下给他看。
 func _rest() -> bool:
-	if not room.kept or not hero.is_on_floor() or hero.busy() or not hero.mv.is_empty() or fighting():
+	if not room.kept or not hero.is_on_floor() or hero.busy() or not hero.mv.is_empty():
 		return false
 	for l: Node3D in lamps():
 		var at: Dictionary = Lamps.ALL[l.id]
 		if at["room"] == room_id and absf(hero.position.x + room.origin.x - at["x"]) < Lamps.REACH:
+			if fighting():
+				l.refuse()
+				return true
 			save.rest(l.id)
 			l.touch()
 			hero.hp = hero.full
@@ -424,8 +436,7 @@ func _pass() -> void:
 
 
 func _through() -> void:
-	var big: Array[Node] = foes().filter(func(f: Node3D) -> bool: return f.body != null and f.body.big())           # 小怪不算，回来它还在
-	if won < 0 and not big.is_empty() and big.all(func(f: Node3D) -> bool: return f.dead()):
+	if won < 0 and _all_down():
 		_on_won()                           # 砍倒了，没等它化完墨就走，也算赢
 	var was: Vector3 = room.origin
 	_open(_way["to"])

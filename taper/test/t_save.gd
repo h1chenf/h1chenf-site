@@ -106,7 +106,13 @@ func _not_now() -> void:
 	w.position.x = w.right
 	h.hp = 1
 	await t.tap("use")
+	var l: Node3D = _lamp("yajiao")
 	t.ok(m.fighting() and m.save.lamp == "" and h.hp == 1, "正打着，灯跟前歇不了脚")
+	var top: float = 0.0
+	for i: int in int(l.GASP):
+		top = maxf(top, l.power())
+		await t.ticks(1)
+	t.ok(top > 0.4 and l.power() == 0.0 and not l.lit, "灯火窜一下又灭，看得出是现在不行", [top, l.power()])
 
 
 func _wake() -> void:
@@ -139,12 +145,17 @@ func _wake() -> void:
 	t.ok(_woke_by("yakou"), "回头再歇过前一盏，就回前一盏；同一间里碎的也一样", [m.room_id, h.position])
 	m.enter_room("pavilion")
 	await t.ticks(4)
-	m.foes()[0].fell.emit()
+	m.foes()[0]._play("death", "death")
+	await t.ticks(2)
+	t.ok(m.save.beaten == PackedStringArray(["pavilion"]), "鹤倒下的那一刻就记下打赢，不等化完墨")
 	await _die()
 	m._way = {"to": "pavilion"}
 	m._through()
 	await t.ticks(2)
 	t.ok(m.save.beaten == PackedStringArray(["pavilion"]) and m.foes().is_empty(), "打赢过的鹤，碎了再回去也不再站着", [m.save.beaten, m.foes().size()])
+	m.again()
+	await t.ticks(2)
+	t.ok(m.save.beaten.is_empty() and m.foes().size() == 1, "按 Z 再打一场，存档里也不算赢了", m.save.beaten)
 
 
 ## 单独试打的房间不沾存档：碎了回门口。木桩那间同一个键还是让木桩抡一下。
@@ -209,7 +220,7 @@ func _disk() -> void:
 	_clean()
 
 
-## 菜单里：从头走要点两下，点完灯都灭了。
+## 菜单里：从头走要再问一句，点完灯都灭了。
 func _again() -> void:
 	_new()
 	await _by("yajiao")
@@ -224,16 +235,22 @@ func _again() -> void:
 		if id == "cliff":
 			b.pressed.emit()
 			t.ok(m.save.lamp == "yajiao" and m.pause.visible, "点一下只是问一句")
+			await t.get_tree().process_frame
+			var all: Array[Rect2] = [b.get_global_rect(), _button("退出").get_global_rect()]
+			t.ok(not all.any(func(r: Rect2) -> bool: return r.intersects(_button("清掉").get_global_rect())), "确定的那一格不压在别的按钮上", all)
+			_button("算了").pressed.emit()
+			t.ok(_button("清掉").disabled, "算了，就收回去")
 			m.pause.close()
 		else:
 			b.pressed.emit()
 			await t.ticks(4)
 			t.ok(_woke_by("yajiao") and m.deaths == 2, "接着走，回到那盏灯边", [m.room_id, h.position])
 	m.pause.open()
+	t.ok(_button("清掉").disabled, "没问以前，确定那一格点不动")
 	_button("第一章").pressed.emit()
-	_button("从头走").pressed.emit()
+	_button("清掉").pressed.emit()
 	await t.ticks(4)
-	t.ok(not m.pause.visible and m.room_id == "shop" and m.save.fresh() and m.deaths == 0 and m.save.lit.is_empty(), "点两下，从修锁铺重新走", [m.room_id, m.deaths])
+	t.ok(not m.pause.visible and m.room_id == "shop" and m.save.fresh() and m.deaths == 0 and m.save.lit.is_empty(), "点了确定，从修锁铺重新走", [m.room_id, m.deaths])
 
 
 func _button(has: String) -> Button:

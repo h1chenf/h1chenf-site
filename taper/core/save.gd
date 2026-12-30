@@ -52,6 +52,14 @@ func beat(room: String) -> void:
 		write()
 
 
+## 他要再打一场：又站起来了，存档里也别再算赢。
+func unbeat(room: String) -> void:
+	var i: int = beaten.find(room)
+	if i >= 0:
+		beaten.remove_at(i)
+		write()
+
+
 ## 从头来。上一份还留在 .bak 里。
 func wipe() -> void:
 	_put({})
