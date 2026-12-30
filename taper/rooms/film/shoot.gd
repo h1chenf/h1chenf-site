@@ -22,7 +22,7 @@ func run(m: Node3D) -> void:
 		var q: PackedFloat64Array = a["sun"].split_floats(",")
 		m.room.stage.sun.look_at_from_position(Vector3(q[0], q[1], q[2]), Vector3(-1.0, 0.0, 2.0))
 	if a.has("fire"):
-		look.fire_color = true
+		look.style["火光带出本色"] = true
 		look.apply()
 	await tree.physics_frame
 	if a.has("hero"):

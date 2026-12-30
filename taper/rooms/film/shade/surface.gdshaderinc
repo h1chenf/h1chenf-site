@@ -1,5 +1,6 @@
-// 试验房里石头、木头、地面共用的表面。三种取贴图的办法各有一个薄薄的 .gdshader，都把这份包进去：
-//   surface_uv      照模型自己的展开（扫描来的石头、枯木）
+// 试验房里石头、木头、地面、草叶共用的表面。几种取贴图的办法各有一个薄薄的 .gdshader，都把这份包进去：
+//   surface_uv      照模型自己的展开（扫描来的石头、枯木，主美的亭子）
+//   surface_leaf    同上，再照颜色图的第四路镂空（草、叶子），光能从背后透过来一点
 //   surface_tri     照世界里的位置从三个方向贴（自己搭的柱子、梁、墙，不用展开）
 //   surface_ground  从正上方贴（地面），外加积水和雨点打出来的水纹
 // 两条规矩写在这里：
@@ -102,7 +103,17 @@ void fragment() {
 #else
 	vec2 uv = UV / tile.xy;
 #endif
+#ifdef LEAF
+	vec4 whole = texture(albedo_tex, uv);
+	col = whole.rgb;
+	ALPHA = whole.a;
+	ALPHA_SCISSOR_THRESHOLD = 0.45;
+	if (!FRONT_FACING) {
+		NORMAL = -NORMAL;
+	}
+#else
 	col = texture(albedo_tex, uv).rgb;
+#endif
 	arm = texture(arm_tex, uv).rgb;
 	vec3 tn = texture(normal_tex, uv).rgb;
 #ifdef GROUND
@@ -159,6 +170,10 @@ void light() {
 	float fire = clamp((LIGHT_COLOR.r - LIGHT_COLOR.b) / max(LIGHT_COLOR.r, 0.00001) * 2.2, 0.0, 1.0) * fire_color;
 	vec3 hue = mix(vec3(1.0), mix(chroma, vec3(1.0), 1.0 - grey), fire);
 	DIFFUSE_LIGHT += ndl * ATTENUATION * LIGHT_COLOR * hue * 0.3183099;
+#ifdef LEAF
+	// 叶子薄：光从背后来，朝镜头这面也透亮一点
+	DIFFUSE_LIGHT += clamp(-dot(NORMAL, LIGHT), 0.0, 1.0) * 0.45 * ATTENUATION * LIGHT_COLOR * hue * 0.3183099;
+#endif
 	if (ndl > 0.0) {
 		vec3 h = normalize(VIEW + LIGHT);
 		float ndh = clamp(dot(NORMAL, h), 0.0, 1.0);

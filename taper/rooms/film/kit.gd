@@ -6,10 +6,13 @@ const DIR: String = "res://rooms/film/assets/"
 const S_UV: Shader = preload("res://rooms/film/shade/surface_uv.gdshader")
 const S_TRI: Shader = preload("res://rooms/film/shade/surface_tri.gdshader")
 const S_GROUND: Shader = preload("res://rooms/film/shade/surface_ground.gdshader")
+const S_LEAF: Shader = preload("res://rooms/film/shade/surface_leaf.gdshader")
+const S_GLASS: Shader = preload("res://rooms/film/shade/glass.gdshader")
 const S_FLAME: Shader = preload("res://rooms/film/shade/flame.gdshader")
-## 每套贴图没到货时先顶着的颜色（屏幕上的灰度）和糙度
+## 每套贴图没到货时先顶着的颜色（屏幕上的灰度）和糙度。套名就是它在 Poly Haven 上的原名，清单见 素材来源.md
 const STAND_IN: Dictionary[String, Array] = {
-	"flagstone": [0.30, 0.55], "pillar": [0.34, 0.8], "rock": [0.27, 0.85], "wood": [0.22, 0.7],
+	"monastery_stone_floor": [0.30, 0.6], "large_grey_tiles": [0.34, 0.6], "lichen_rock": [0.34, 0.85], "mossy_rock": [0.27, 0.85],
+	"rough_wood": [0.22, 0.75], "marble_cliff_05": [0.33, 0.9], "chinese_cedar_bark": [0.20, 0.9], "grey_roof_tiles": [0.22, 0.7], "brown_mud_03": [0.20, 0.8],
 }
 
 var surfaces: Array[ShaderMaterial] = []     ## 所有石头木头地面的材质，一起调“火光带出本色”“淋湿几成”
@@ -61,25 +64,70 @@ func stone(set_: String, tile: float = 1.6, wet: float = 0.6) -> ShaderMaterial:
 	return m
 
 
-## 扫描来的模型：assets/models/<名字>.glb 里的第一个网格，配它自己那套贴图。没取到返回 null。
-func scan(name_: String, wet: float = 0.6) -> MeshInstance3D:
-	var p: String = "%smodels/%s.glb" % [DIR, name_]
-	if not ResourceLoader.exists(p):
-		if not name_ in missing:
-			missing.append(name_)
-		return null
-	var scene: Node = (load(p) as PackedScene).instantiate()
-	var found: Array[Node] = scene.find_children("*", "MeshInstance3D", true, false)
-	if found.is_empty():
-		scene.free()
+## 已经展开、贴图坐标按米铺的模型（主美的亭子）：tile = 一张贴图铺几米。
+func metric(set_: String, tile: float, wet: float = 0.6) -> ShaderMaterial:
+	var m: ShaderMaterial = _surface(S_UV, set_, Vector3.ONE * tile)
+	m.set_shader_parameter("wet", wet)
+	return m
+
+
+## 扫描来的模型：assets/models/<名字>.glb。一套里有几块的，piece 写哪一块（“rock03”“_e”，照 素材来源.md 里写的），不写就是头一块。
+## 材质照模型里的材质名配它自己那套贴图；同一个材质只做一份，摆一百块石头也只有一份。没取到返回 null。
+func scan(name_: String, piece: String = "", wet: float = 0.6) -> MeshInstance3D:
+	var mesh: Mesh = _scan_mesh(name_, piece)
+	if mesh == null:
 		return null
 	var out: MeshInstance3D = MeshInstance3D.new()
-	out.mesh = (found[0] as MeshInstance3D).mesh
-	scene.free()
-	var m: ShaderMaterial = _surface(S_UV, name_, Vector3.ONE)
-	m.set_shader_parameter("wet", wet)
-	out.material_override = m
+	out.name = name_ + piece
+	out.mesh = mesh
+	for i: int in mesh.get_surface_count():
+		var had: Material = mesh.surface_get_material(i)
+		out.set_surface_override_material(i, _scan_skin(had.resource_name if had != null and had.resource_name != "" else name_, wet))
 	return out
+
+
+## 一套里有哪几块（名字去掉前头那截模型名）。
+func pieces(name_: String) -> PackedStringArray:
+	_scan_mesh(name_, "")
+	return PackedStringArray(_scans.get(name_, {}).keys())
+
+
+var _scans: Dictionary[String, Dictionary] = {}              # 模型名 → {哪一块: 网格}
+var _skins: Dictionary[String, ShaderMaterial] = {}          # 材质名 → 材质
+
+
+func _scan_mesh(name_: String, piece: String) -> Mesh:
+	if not _scans.has(name_):
+		var got: Dictionary = {}
+		var p: String = "%smodels/%s.glb" % [DIR, name_]
+		if ResourceLoader.exists(p):
+			var scene: Node = (load(p) as PackedScene).instantiate()
+			for x: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+				got[str(x.name).trim_prefix(name_).trim_suffix("_LOD0")] = x.mesh
+			scene.free()
+		elif not name_ in missing:
+			missing.append(name_)
+		_scans[name_] = got
+	var all: Dictionary = _scans[name_]
+	if all.is_empty():
+		return null
+	return all.get(piece, all.get("_" + piece, all.values()[0] if piece == "" else null))
+
+
+func _scan_skin(mat: String, wet: float) -> ShaderMaterial:
+	var key: String = "%s|%.2f" % [mat, wet]
+	if not _skins.has(key):
+		var m: ShaderMaterial
+		if mat.ends_with("_glass"):
+			m = ShaderMaterial.new()
+			m.shader = S_GLASS
+		else:
+			var alb: Texture2D = tex(mat, "alb")
+			# 要镂空的草叶，取素材的脚本把颜色图存成 .png（别的都是 .jpg）。压缩过的贴图问 has_alpha() 永远说没有，不能靠它
+			m = _surface(S_LEAF if alb != null and alb.resource_path.ends_with(".png") else S_UV, mat, Vector3.ONE)
+			m.set_shader_parameter("wet", wet)
+		_skins[key] = m
+	return _skins[key]
 
 
 # ---------------- 形状 ----------------

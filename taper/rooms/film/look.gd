@@ -4,7 +4,7 @@ extends "res://ui/pen.gd"
 ##
 ##   0 收起、叫出这张表    5 6 上下挑一样    7 开关它    8 换档（1060 档、高档）    9 量一遍
 ##
-## 命令行（-- 后面）：--film-off=雾,反射 进门就关掉这几样；--film-tier=1 用高档。
+## 命令行（-- 后面）：--film-off=雾,反射,颗粒 进门就关掉这几样；--film-on=火光带出本色 进门就开；--film-tier=1 用高档。
 
 const FILM: Shader = preload("res://rooms/film/shade/film.gdshader")
 const Rain: GDScript = preload("res://rooms/film/rain.gd")
@@ -21,6 +21,14 @@ const PARTS: Array[Array] = [
 	["胶片", "反差的弯、颗粒、暗角"],
 	["抗锯齿", "边缘抹平"],
 ]
+## 只管样子、不单独算耗时的几样：[名字, 写给人看的话, 默认开不开]。都还没给飞宇看过，哪样留哪样不留等他定。
+const STYLE: Array[Array] = [
+	["火光带出本色", "火照到的地方露出石头木头自己的颜色（关着就只是暖灰）", false],
+	["颗粒", "胶片颗粒，和过场动画是一档", true],
+	["暗角", "四角压暗", true],
+	["反差", "反差的弯：暗的更沉，亮的更亮", true],
+]
+const POST: Dictionary[String, float] = {"grain": 0.015, "vignette": 0.32, "curve": 0.35}      ## 后三样开着时的数
 const AA: PackedStringArray = ["关", "FXAA", "SMAA", "MSAA 2 倍", "MSAA 4 倍", "TAA"]
 ## 两档。1060 档是照 GTX 1060 6 GB、1080p、60 帧定的起手数，量完再调。
 const TIERS: Array[Dictionary] = [
@@ -38,7 +46,7 @@ var forward: bool = false            ## 是不是用 Forward+ 开的；不是的
 var on: Dictionary[String, bool] = {}
 var tier: int = 0
 var aa: int = 1
-var fire_color: bool = false         ## 火光带出贴图本色（关着 = 灯下也只是暖灰）
+var style: Dictionary[String, bool] = {}         ## STYLE 里那几样这会儿开没开
 var rain: Rain
 var cost: Dictionary[String, float] = {}         ## 上回量出来的：每样花几毫秒
 var total: Vector2 = Vector2.ZERO                ## 上回量的：全关、全开各几毫秒
@@ -61,10 +69,17 @@ func start(m: Node3D, set_: Node3D) -> void:
 	forward = RenderingServer.get_current_rendering_method() == "forward_plus"
 	for p: Array in PARTS:
 		on[p[0]] = true
+	for p: Array in STYLE:
+		style[p[0]] = p[2]
 	tier = clampi(int(main.args.get("film-tier", "0")), 0, TIERS.size() - 1)
 	for off: String in main.args.get("film-off", "").split(",", false):
 		if on.has(off):
 			on[off] = false
+		elif style.has(off):
+			style[off] = false
+	for yes: String in main.args.get("film-on", "").split(",", false):
+		if style.has(yes):
+			style[yes] = true
 	var vp: Viewport = main.get_viewport()
 	_was = {"msaa": vp.msaa_3d, "ssaa": vp.screen_space_aa, "taa": vp.use_taa, "deband": vp.use_debanding, "aniso": vp.anisotropic_filtering_level,
 		"atlas": vp.positional_shadow_atlas_size, "attr": main.cam.attributes}
@@ -136,7 +151,11 @@ func apply() -> void:
 	RenderingServer.camera_attributes_set_dof_blur_quality(t["dof"], false)
 	RenderingServer.camera_attributes_set_dof_blur_bokeh_shape(RenderingServer.DOF_BOKEH_HEXAGON)
 	for sm: ShaderMaterial in stage.kit.surfaces:
-		sm.set_shader_parameter("fire_color", 1.0 if fire_color else 0.0)
+		sm.set_shader_parameter("fire_color", 1.0 if style["火光带出本色"] else 0.0)
+	var pm: ShaderMaterial = _post.material
+	pm.set_shader_parameter("grain", POST["grain"] if style["颗粒"] else 0.0)
+	pm.set_shader_parameter("vignette", POST["vignette"] if style["暗角"] else 0.0)
+	pm.set_shader_parameter("curve", POST["curve"] if style["反差"] else 0.0)
 	queue_redraw()
 
 
@@ -187,12 +206,13 @@ func _unhandled_input(e: InputEvent) -> void:
 		KEY_0:
 			visible = not visible
 		KEY_5:
-			_pick = posmod(_pick - 1, PARTS.size() + 1)
+			_pick = posmod(_pick - 1, PARTS.size() + STYLE.size())
 		KEY_6:
-			_pick = posmod(_pick + 1, PARTS.size() + 1)
+			_pick = posmod(_pick + 1, PARTS.size() + STYLE.size())
 		KEY_7:
-			if _pick == PARTS.size():
-				fire_color = not fire_color
+			if _pick >= PARTS.size():
+				var id: String = STYLE[_pick - PARTS.size()][0]
+				style[id] = not style[id]
 			elif PARTS[_pick][0] == "抗锯齿" and on["抗锯齿"] and aa < AA.size() - 1:
 				aa += 1                     # 抗锯齿先一种一种换，换到头再关
 			else:
@@ -293,10 +313,11 @@ func _draw() -> void:
 		lines.append(["这间要用“残石古亭试验房.bat”开才有雾、反射和景深，现在不是", Color(1.0, 0.86, 0.44)])
 	if measuring != "":
 		lines.append(["正在量：%s……" % measuring, Color(1.0, 0.86, 0.44)])
-	for i: int in PARTS.size() + 1:
-		var name_: String = PARTS[i][0] if i < PARTS.size() else "火光带出本色"
-		var yes: bool = on[name_] if i < PARTS.size() else fire_color
-		var say: String = "%s %s　%s" % ["▶" if i == _pick else "　", "开" if yes else "关", PARTS[i][1] if i < PARTS.size() else "火照到的地方露出石头木头自己的颜色（关着就只是暖灰）"]
+	for i: int in PARTS.size() + STYLE.size():
+		var row: Array = PARTS[i] if i < PARTS.size() else STYLE[i - PARTS.size()]
+		var name_: String = row[0]
+		var yes: bool = on[name_] if i < PARTS.size() else style[name_]
+		var say: String = "%s %s　%s" % ["▶" if i == _pick else "　", "开" if yes else "关", row[1]]
 		if name_ == "抗锯齿" and yes:
 			say += "：" + AA[aa]
 		if cost.has(name_):

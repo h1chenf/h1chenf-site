@@ -124,12 +124,12 @@ func _ground() -> void:
 	p.subdivide_width = 1
 	g.mesh = p
 	g.position = Vector3(0.0, 0.0, 1.0)
-	g.material_override = kit.ground("flagstone", Vector3(2.2, 1.0, 5.2))
+	g.material_override = kit.ground("monastery_stone_floor", Vector3(2.2, 1.0, 5.2))
 	add_child(g)
 
 
 func _pavilion() -> void:
-	var stone: ShaderMaterial = kit.stone("pillar")
+	var stone: ShaderMaterial = kit.stone("lichen_rock")
 	for x: float in [-4.1, -0.4, 3.3]:
 		add_child(kit.column(Vector3(x, 0.0, -2.7), 0.23, EAVE + 0.1, stone, int(x * 10.0)))
 	for x: float in [-4.6, 3.9]:
@@ -144,7 +144,7 @@ func _pavilion() -> void:
 
 
 func _rocks() -> void:
-	var rock: ShaderMaterial = kit.stone("rock")
+	var rock: ShaderMaterial = kit.stone("mossy_rock", 2.4)
 	for q: Array in [[-10.6, 3.1, 1.5], [-12.4, 2.4, 2.3], [11.2, 3.4, 1.7], [13.0, 2.6, 2.6], [-6.6, -3.4, 0.7], [5.4, -2.2, 0.45], [-15.5, -4.0, 2.8]]:
 		add_child(kit.rock(Vector3(q[0], 0.0, q[1]), q[2], rock, int(q[0] * 13.0)))
 

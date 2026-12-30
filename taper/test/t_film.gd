@@ -40,10 +40,12 @@ func run(t: Node) -> void:
 		look.tier = i
 		look.apply()
 		await t.ticks(1)
-	look.fire_color = true
+	for p: Array in look.STYLE:
+		look.style[p[0]] = not p[2]
 	look.apply()
 	t.ok(room.stage.kit.surfaces[0].get_shader_parameter("fire_color") == 1.0, "“火光带出本色”这个开关传到了材质上")
-	look.fire_color = false
+	for p: Array in look.STYLE:
+		look.style[p[0]] = p[2]
 	look.tier = 0
 	look.apply()
 	# 架住：火星亮一下，十来格就灭

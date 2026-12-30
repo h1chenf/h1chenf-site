@@ -1,0 +1,34 @@
+{
+  "说明": "残石古亭试验房用的扫描素材，全部来自 Poly Haven（CC0）。清单是主美 12-30 挑的，名字就用它在 Poly Haven 上的原名。改了这张表就重跑 fetch.py。",
+  "贴图怎么写": "name 原名；res 取多大；for 用在哪儿",
+  "模型怎么写": "name 原名；res 贴图取多大；tris 整个减到多少三角面（一套几块的，按原来各自的面数分），不写就不减：草和叶子是一片一片的，减了就断；join = true 是几个零件拼成的一件东西，合成一块；drop 是不要的材质（火苗）",
+  "textures": [
+    {"name": "monastery_stone_floor", "res": "2k", "for": "路面"},
+    {"name": "large_grey_tiles", "res": "2k", "for": "亭子台面"},
+    {"name": "lichen_rock", "res": "2k", "for": "台基条石、柱础、石凳、残碑、田埂"},
+    {"name": "mossy_rock", "res": "2k", "for": "近处石崖和散石"},
+    {"name": "rough_wood", "res": "2k", "for": "柱、梁、檩、椽和塌下来的木头"},
+    {"name": "marble_cliff_05", "res": "1k", "for": "远山"},
+    {"name": "chinese_cedar_bark", "res": "1k", "for": "枯树"},
+    {"name": "grey_roof_tiles", "res": "1k", "for": "瓦（瓦是一垄垄建的，只用它的质感）"},
+    {"name": "brown_mud_03", "res": "1k", "for": "亭后荒地和田埂"}
+  ],
+  "models": [
+    {"name": "vintage_oil_lamp", "res": "1k", "tris": 2500, "join": true, "drop": ["flame"], "for": "檐下那盏灯（和木灯笼二选一）"},
+    {"name": "wooden_lantern_01", "res": "1k", "tris": 2500, "join": true, "for": "檐下那盏灯（和油灯二选一）"},
+    {"name": "rock_moss_set_01", "res": "2k", "tris": 5400, "for": "右头堵路的落石和散石，六块"},
+    {"name": "rock_moss_set_02", "res": "2k", "tris": 6300, "for": "右头堵路的落石和散石，七块"},
+    {"name": "boulder_01", "res": "2k", "tris": 3000, "for": "大石头"},
+    {"name": "dead_tree_trunk_02", "res": "2k", "tris": 4000, "for": "倒在塌角上的枯干"},
+    {"name": "dry_branches_medium_01", "res": "1k", "tris": 2100, "for": "地上的枯枝，三根"},
+    {"name": "root_cluster_01", "res": "2k", "tris": 5000, "for": "地上的枯根"},
+    {"name": "grass_medium_01", "res": "1k", "for": "田埂和亭后的草，十七丛"},
+    {"name": "grass_medium_02", "res": "1k", "for": "田埂和亭后的草，五丛"},
+    {"name": "weed_plant_02", "res": "1k", "for": "田埂和亭后的野草，五棵"},
+    {"name": "fern_02", "res": "1k", "for": "田埂和亭后的蕨，四棵"},
+    {"name": "wooden_candlestick", "res": "1k", "tris": 800, "for": "碑前的残烛（不点）"},
+    {"name": "brass_candleholders", "res": "1k", "tris": 4500, "drop": ["flame"], "for": "碑前的残烛（不点），三件"},
+    {"name": "wicker_basket_02", "res": "1k", "tris": 2000, "join": true, "for": "亭里留下的竹篮"},
+    {"name": "wooden_bucket_01", "res": "1k", "tris": 1500, "join": true, "for": "亭里留下的木桶"}
+  ]
+}
