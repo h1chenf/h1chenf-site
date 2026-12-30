@@ -30,6 +30,7 @@ func run(test: Node) -> void:
 	await _death()
 	await _broke()
 	await _swings()
+	await _bites()
 	await _shatters()
 	await _steel()
 	await _legs()
@@ -399,6 +400,27 @@ func _swings() -> void:
 	await t.put(0.0)
 
 
+## 刀碰上了，挥过来的风声几格里收掉，不盖着砍中声、打铁声。砍空了、接着出下一招，风声照样响完；抡着飞梭的那一圈也不收。
+func _bites() -> void:
+	var n: int = int(s.table["foes"]["fade_ticks"]) + 1
+	var going: Callable = func() -> Array: return s._ringing.filter(func(r: Dictionary) -> bool: return r["fade"] < 0).map(func(r: Dictionary) -> String: return r["k"])
+	var bad: Array = []
+	s.on = true
+	for k: String in ["cut", "heavy", "parry"]:
+		s.swing(k == "heavy")
+		s.drop()
+		s.cue("whirl", 2)
+		var before: Array = going.call()
+		s.play(k)
+		await t.ticks(n)
+		if before != ["swing", "whirl"] or going.call() != ["whirl"] or s._ringing.size() != 1:
+			bad.append([k, before, going.call()])
+		s.drop()
+		await t.ticks(n)
+	t.mute()
+	t.ok(bad.is_empty(), "刀碰上了，风声就收，没碰上的响完", bad)
+
+
 ## 碎掉和挨打都用碎之前身上那一段。
 func _shatters() -> void:
 	for i: int in h.Nums.SHELL.size():
@@ -765,6 +787,17 @@ func _tailor() -> void:
 	t.ok(_when(got, "pawl") == range(-40, her.AGAIN + her.SINK + 1, 40).filter(func(b: int) -> bool: return b != her.OVER), "八音盒一拍走一齿，他的刀被夹住、拍子往前跳的那一下没有", _when(got, "pawl"))
 	var once: Array = ["whirl", "over", "spin", "stamp", "skim", "lift", "mate", "gape", "shut", "ebb", "home"].filter(func(k: String) -> bool: return _when(got, k).size() != 1)
 	t.ok(once.is_empty(), "从半当中接回那段舞，前头的不再响一遍", once)
+
+	var rung: Array = []                        # 架住的那一刻，她身上哪几样还响着，哪几样在收
+	var look: Callable = func(_at: Vector2) -> void: rung.append(s._ringing.filter(func(r: Dictionary) -> bool: return r["id"] != 0).map(func(r: Dictionary) -> Array: return [r["k"], r["fade"] >= 0]))
+	d._fresh()
+	s.on = true
+	h.parried.connect(look)
+	await d._dance("right", 1, 100)
+	h.parried.disconnect(look)
+	t.mute()
+	var met: Array = s.table["foes"]["fade_met"]
+	t.ok(rung.size() == 3 and range(3).all(func(i: int) -> bool: return [met[i], true] in rung[i] and rung[i].all(func(r: Array) -> bool: return r[1] == (r[0] in met))), "裁缝架住了还接着跳，碰上的那片刃的风声也收，鞋跟、灯芯照样响完", rung)
 
 	d._fresh(3.0, 0.6, 9)
 	got = await _dance(d, "stand")

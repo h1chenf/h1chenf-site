@@ -47,7 +47,7 @@ var _side: int = 0                   # 下一步是哪只脚
 var _crew: Array[AudioStreamPlayer] = []
 var _j: int = 0
 var _at: Dictionary[int, Dictionary] = {}        # 每只怪上一格放到哪段动作的第几格
-var _ringing: Array[Dictionary] = []             # 怪还响着的，还有主角招里那几样长的（id 是 0）
+var _ringing: Array[Dictionary] = []             # 怪还响着的，还有主角挥刀的风声、招里那几样长的（id 是 0）
 var _later: Array[Dictionary] = []   # 过几格再放的
 var _rain: Dictionary[String, AudioStreamPlayer] = {}
 var _amount: Dictionary[String, float] = {}      # 每种雨放着几成
@@ -232,15 +232,21 @@ func _aim(frames: int) -> void:
 	_veil_by = (_veil_to - _veil).abs() / maxf(frames, 1.0)
 
 
-## 碰上的那一下：架住 parry、轻刀砍中 cut、重刀砍中 heavy。
+## 碰上的那一下：架住 parry、轻刀砍中 cut、重刀砍中 heavy。刀停在那儿了，挥过来的风声几格里收掉，不然正好盖在打铁声、砍中声上头：
+## 自己这一刀的一定收；架住的，怪那一刀的也收（换了动作的本来就收，裁缝架住了还接着跳，得在这儿收）。
 func play(k: String) -> void:
+	var met: Array = table["foes"]["fade_met"] if k == "parry" else []
+	_let_go(func(r: Dictionary) -> bool: return r["k"] == "swing" or r["id"] != 0 and r["k"] in met)
 	_put(k, _fresh(k), table["hit"][k], _pitch("hit"))
 
 
 ## 挥刀。风声先起来，最响的一刻要落在能砍中人的第一格上，所以提前 swing_lead 格放；提前不了那么多的，跳过开头 skip 格。
 func swing(heavy: bool, skip: int = 0) -> void:
 	var k: String = "swing/" + ("heavy" if heavy else "light")
-	_put(k, _fresh(k), table["swing"]["db"], _pitch("swing"), float(skip) / Engine.physics_ticks_per_second)
+	var db: float = table["swing"]["db"]
+	var p: AudioStreamPlayer = _put(k, _fresh(k), db, _pitch("swing"), float(skip) / Engine.physics_ticks_per_second)
+	if p != null:
+		_ringing.append({"on": p, "id": 0, "turn": 0, "k": "swing", "db": db, "fade": -1})
 
 
 func swing_lead(heavy: bool) -> int:
@@ -291,7 +297,7 @@ func cue(k: String, shell: int, more: float = 0.0) -> void:
 
 ## 主角手上这一段停了、换成别的：滑步、抡着的刀、绷着的线、起身，还在响的几格收掉。
 func drop() -> void:
-	_let_go(func(r: Dictionary) -> bool: return r["id"] == 0)
+	_let_go(func(r: Dictionary) -> bool: return r["id"] == 0 and r["k"] != "swing")
 
 
 ## 拔刀收刀：draw 没人催、慢慢拔，quick 一把抽出来，sheathe 收回背上。刀就一把，后一声顶掉前一声；写空的就是手松开了，不拔了。
