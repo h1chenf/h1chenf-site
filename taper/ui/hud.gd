@@ -1,11 +1,13 @@
 extends "res://ui/pen.gd"
 ## 打架的时候屏幕上只有两样：左下角他的血（blood.gd），正中间底下一排针脚，是 BOSS 的命（stitches.gd）。不打就全收掉。
-## 按键说明是给试玩看的，不算游戏里的：进门的时候在最上面，头一次打起来就收掉，F2 叫回来、再按收掉。
+## 不打的时候，还不会的那几样写在脚底下那条黑里（teach.gd）。
+## 按键说明是给试玩看的，不算游戏里的：进门的时候在最上面，头一次打起来就收掉，F2 叫回来、再按收掉。从标题进来的一开始就收着。
 ## 键名从按键表里来，招名从招式表里来，这里不另外抄。
 
 const Keys: GDScript = preload("res://core/keys.gd")
 const Blood: GDScript = preload("res://ui/blood.gd")
 const Stitches: GDScript = preload("res://ui/stitches.gd")
+const Teach: GDScript = preload("res://ui/teach.gd")
 const LEFT: float = 48.0
 const SMALL: float = 15.0            ## 窗口拖小了，字在屏幕上也不小于这么多像素
 const FLASH: int = 90                ## 闪一下的字亮几格
@@ -13,6 +15,7 @@ const FLASH: int = 90                ## 闪一下的字亮几格
 var main: Node3D
 var blood: Blood = Blood.new()
 var stitches: Stitches = Stitches.new()
+var teach: Teach = Teach.new()
 var help: bool = true                ## 按键说明亮着没有
 var _met: bool = false               # 打起来过没有
 var _flash: String = ""               # 正中间闪一下的字：按 B 换成了哪个主角。还亮几格
@@ -22,7 +25,7 @@ var _cut_for: Array = []             # 上回折行的时候：窗口多宽、�
 
 
 func _ready() -> void:
-	for c: Control in [stitches, blood]:
+	for c: Control in [teach, stitches, blood]:
 		c.main = main
 		add_child(c)
 
@@ -31,6 +34,7 @@ func _ready() -> void:
 func reset(mend: bool) -> void:
 	stitches.reset()
 	blood.reset(mend)
+	teach.reset()
 
 
 ## 每个物理帧走一格，慢镜里照原速走。
@@ -41,6 +45,7 @@ func step() -> void:
 		help = false
 	blood.step(busy)
 	stitches.step()
+	teach.step(busy)
 	_flash_t = maxi(_flash_t - 1, 0)
 
 

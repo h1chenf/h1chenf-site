@@ -17,6 +17,7 @@ var lit: PackedStringArray = []
 var deaths: int = 0
 var beaten: PackedStringArray = []   ## 房间的名字
 var seen: PackedStringArray = []     ## 走过的房间，写地图上的编号（tools/taper/map/map.json 的 V1、K2），地图照它洇开
+var knows: PackedStringArray = []    ## 自己按出来过哪几样，会了的不再写提示（ui/teach.gd）
 
 
 ## 自检换个文件夹存，别碰真的。返回原来的。
@@ -103,7 +104,7 @@ func write() -> void:
 	if f == null:
 		push_warning("存不了盘：%s（%s）" % [path, error_string(FileAccess.get_open_error())])
 		return
-	f.store_string(JSON.stringify({"v": VERSION, "lamp": lamp, "home": home, "lit": lit, "deaths": deaths, "beaten": beaten, "seen": seen}, "\t"))
+	f.store_string(JSON.stringify({"v": VERSION, "lamp": lamp, "home": home, "lit": lit, "deaths": deaths, "beaten": beaten, "seen": seen, "knows": knows}, "\t"))
 	var bad: Error = f.get_error()
 	f.close()
 	if bad == OK:
@@ -132,6 +133,7 @@ func _put(d: Dictionary) -> void:
 	lit = _names(d.get("lit"))
 	beaten = _names(d.get("beaten"))
 	seen = _names(d.get("seen"))
+	knows = _names(d.get("knows"))
 
 
 func _names(a: Variant) -> PackedStringArray:

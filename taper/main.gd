@@ -110,6 +110,7 @@ func _ready() -> void:
 	picks.load_kept(self)
 	save.on = not alone
 	take_slot(settings.slot, false)
+	hud.help = not args.has("title")        # 从标题进来，看见的就是给玩家的样子
 	if args.has("title"):
 		to_title()
 	elif args.has("walk"):
@@ -570,6 +571,7 @@ func _look_for_way() -> void:
 		if go:
 			_way = w
 			_door = 0
+			hud.teach.know(w.get("key", ""))
 			if w.has("at") and hero.vault_t < 0:
 				sound.act("window")         # 冲着、跳着出去的；手撑着翻的，撑上窗台那一格 hero 自己响
 			hero.pad.take(w.get("dir", 0), hero.running)
