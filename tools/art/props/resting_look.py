@@ -60,6 +60,9 @@ def maps():
     holes = [(find(G0, q, *at), a, b, t) for at, a, b, t in (((0.085, 0.455), 0.026, 0.017, 0.4), ((0.150, 0.420), 0.011, 0.009, 0.0), ((-0.02, 0.50), 0.007, 0.010, 0.8))]
     for (x, y), a, b, t in holes: d = np.minimum(d, (np.hypot((np.cos(t) * (U - x) + np.sin(t) * (V - y)) / a, (np.cos(t) * (V - y) - np.sin(t) * (U - x)) / b) - 1) * min(a, b) + 0.35 * rag + 0.003 * N(120, 120, 15, 2))
     thr, tone, hgt = np.ones_like(U), np.ones_like(U), np.zeros_like(U)
+    # 喉咙底下那道绳是穿过毯子系在架子上的：绳子钻进去的地方戳了一道竖口子，口沿磨毛了，布从那儿往四面扯出褶子
+    ex, ey = find(G0, q, -0.036, 0.874); au, av = U - ex, V - ey; far = np.hypot(au, av); slit = smooth(1.0, 0.72, np.hypot(au / 0.0085, av / 0.0200) + 0.25 * N(70, 70, 16, 2)); lip = np.exp(-((np.hypot(au / 0.0085, av / 0.0200) - 1.25) / 0.22) ** 2); pull = np.cos(7 * np.arctan2(av, au) + 0.8) * smooth(0.006, 0.020, far) * np.exp(-far / 0.034)
+    tone *= (1 - 0.82 * slit) * (1 + 0.55 * lip) * (1 + 0.16 * pull); thr *= (1 - 0.9 * slit) * (1 + 0.20 * lip); hgt += 0.0011 * lip - 0.0030 * slit + 0.0026 * pull
     # 线：粗毛线，粗细不匀；起了球，磨过的地方光
     wf, wp = N(3.0, 210, 21, 2), N(190, 2.6, 22, 2); slub = np.clip(N(6, 110, 23, 2) - 0.30, 0, 1) * 1.5 + np.clip(N(100, 5, 24, 2) - 0.45, 0, 1); pill = np.clip(N(130, 130, 25, 2) - 0.42, 0, 1) * 2.0; tone *= 1 + 0.10 * wf + 0.09 * wp + 0.10 * slub; thr *= 1 - 0.10 * wf - 0.08 * wp - 0.12 * slub; hgt += 0.00025 * slub + 0.00010 * (wf + wp) + 0.0006 * pill; tone *= 1 + 0.16 * pill
     # 靠边三道暗条，织进去的，歪一点；浅的那道细
@@ -141,7 +144,7 @@ def pack(book, out):
     for q in out:
         col = q['col'] + np.arange(q['n']) if np.isscalar(q['col']) else q['col']; p, n, t = P[0][col], N[0][col], T[0][col]; mine = P[:, np.unique(col)]; lo, hi = mine.min((0, 1)) - 0.03, mine.max((0, 1)) + 0.03
         if 'off' in q: p = q['off']; n = M.unit(q['off']); lo[1] = -0.1; t = M.unit(np.cross([0, 1, 0.02], n) + 1e-6)
-        info['box'][q['name']] = [float(x) for x in (*lo, *(hi - lo))]; pieces.append((q['name'], dict(v=p, n=n, t=np.concatenate([t, np.ones((len(t), 1))], 1), uv=q['uv'], uv2=np.stack([(col % W) / W, (col // W) / rows], -1), f=q['f']))); print('    %s　%d 个三角　%d 个点' % (q['name'], len(q['f']), len(col)))
+        info['box'][q['name']] = [float(x) for x in (*lo, *(hi - lo))]; pieces.append((q['name'], dict(v=p, n=n, t=np.concatenate([t, np.ones((len(t), 1))], 1), uv=q['uv'], uv2=np.stack([(col % W) / W, (col // W) / rows], -1), f=q['f'], mat=NAME)))          # 水珠有自己的着色器，材质名写毯子的，take.py 才不会去找一套没有的贴图; print('    %s　%d 个三角　%d 个点' % (q['name'], len(q['f']), len(col)))
     M.write(os.path.join(KIT, 'models', NAME + '.glb'), pieces); A.tofile(OUT + '/move.bin'); B.tofile(OUT + '/turn.bin'); json.dump(dict(info, high=frames * rows, out=os.path.join(KIT, 'models')), open(OUT + '/pack.json', 'w'))
     godot = os.environ.get('GODOT') or sorted(glob.glob(os.path.expanduser('~/.cache/taper-tools/godot-*/Godot_v*_linux.x86_64')))[-1]; subprocess.run([godot, '--headless', '--path', D.HERE + '/stage', '--script', 'res://dry_pack.gd', '--', OUT], check=True, stdout=subprocess.DEVNULL); print('一共 %d 个点，%d 格，走法图 %d×%d' % (P.shape[1], frames, W, frames * rows))
 

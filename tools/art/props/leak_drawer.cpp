@@ -8,6 +8,7 @@ static const float CELL = 0.0040f, LOW = 0.05f;
 #include "vessel.hpp"
 static const seat DR = {V(0.0f, 0.108f, 0.0f), 0.32f, 0.030f, 0.105f}; static const v3 R = V(0.262f, 0.076f, 0.186f); static const float T = 0.0075f, LEVEL = 0.110f;
 static float inner(v3 q) { return std::fmax(std::fabs(q.x) - R.x + 2 * T, std::fabs(q.z) - R.z + 2 * T); }
+static float pool(v3 q) { float a = std::fabs(q.x) - R.x + 2 * T + 0.030f - 0.003f, b = std::fabs(q.z) - R.z + 2 * T + 0.030f - 0.003f; return std::sqrt(std::pow(std::fmax(a, 0.0f), 2.0f) + std::pow(std::fmax(b, 0.0f), 2.0f)) + std::fmin(std::fmax(a, b), 0.0f) - 0.030f; }          // 水的边：四个角收圆，别从裂开的榫头里戳到外头
 static void build(v3 p, hit& h) {
 	v3 q = in_(p, DR); float far = brick(q, R + V(0.05f, 0.03f, 0.03f), 0.0f);
 	if (far > 0.05f) h.d = std::fmin(h.d, far); else {
@@ -16,7 +17,7 @@ static void build(v3 p, hit& h) {
 		put(h, board(q, {V(R.x + 0.006f, 0.006f, 0.0f), V(R.z + 0.012f, R.y + 0.010f, 0.0110f), Q, 0, 0, 4, false, 0.006f}));                                   // 脸板厚一点，四边都宽出来
 		put(h, board(q, {V(0.0f, -R.y + 0.010f, 0.0f), V(R.x - 2 * T, 0.0050f, R.z - 2 * T), 0, 0, 0, 5, true, 0.002f}));
 		v3 k = q - V(R.x + 0.020f, -0.004f, 0.030f); float o = std::sqrt(sqr(std::sqrt(sqr(k.y + 0.026f) + sqr(k.z)) - 0.026f) + sqr(k.x - 0.006f - 0.10f * std::fmax(-k.y, 0.0f))) - 0.0052f; put(h, iron(o, k, 11, 0.7f)); put(h, nail(q, V(R.x + 0.019f, -0.002f, 0.030f), V(1, 0, 0), 0.014f, 12));     // 铁环拉手
-		put(h, water(p, std::fmax(inner(q) - 0.003f, -R.y + 0.010f - q.y), LEVEL));
+		put(h, water(p, std::fmax(pool(q), -R.y + 0.010f - q.y), LEVEL));
 	}
 	{ hit b; b.mat = STONE; b.id = 21; b.tone = 0.7f; v3 l = into(p - V(0.215f, 0.034f, -0.060f), 0.7f, 0.0f, 0.02f); b.t = l.x; b.a = l.y; b.b = l.z; b.d = smax(brick(l, V(0.085f, 0.040f, 0.058f), 0.006f), -(l.x + 0.030f + 0.030f * gn(l * 24.0f, 803)), 0.003f) + 0.003f * gn(l * 40.0f, 804); put(h, b); }
 }

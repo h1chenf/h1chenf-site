@@ -19,9 +19,9 @@ KITS = {
                  shade=['lamp_flame.gdshader', 'lamp_frame.gdshader', 'lamp_horn.gdshader', 'lamp_iron.gdshader']),
     'rest': dict(models=['zc_rest_cloth', 'zc_pack_rest'], moves=['zc_rest_move.res', 'zc_rest_turn.res'], fine=['zc_dry_weave.png'], script=['rest.gd', 'drop.gd'],
                  shade=['dry_cloth.gdshader', 'dry_drop.gdshader', 'dry_move.gdshaderinc', 'drop.gdshader']),
-    'leak': dict(models=['zc_leak_pot', 'zc_leak_mortar', 'zc_leak_drawer', 'zc_leak_basin', 'zc_leak_base', 'zc_leak_bowl', 'zc_leak_cord'], moves=[], fine=[], script=['leak.gd', 'drop.gd'], shade=['drop.gdshader', 'pool.gdshader']),
+    'leak': dict(models=['zc_leak_pot', 'zc_leak_mortar', 'zc_leak_drawer', 'zc_leak_basin', 'zc_leak_base', 'zc_leak_bowl', 'zc_leak_cord'], moves=[], fine=[], script=['leak.gd', 'drop.gd'], shade=['drop.gdshader', 'pool.gdshader', 'run.gdshader']),
     'wheel': dict(models=['zc_wheel_grind', 'zc_wheel_grind_stone', 'zc_wheel_grind_tread', 'zc_wheel_grind_rod', 'zc_wheel_grind_horn'], moves=[], fine=[], script=['wheel.gd', 'drop.gd'], shade=['drop.gdshader']),
-    'hung': dict(models=['zc_trunk_hung'], moves=[], fine=[], script=['hung.gd', 'drop.gd'], shade=['drop.gdshader']),
+    'hung': dict(models=['zc_trunk_hung', 'zc_trunk_snag'], moves=[], fine=[], script=['hung.gd', 'drop.gd'], shade=['drop.gdshader']),
 }
 
 
@@ -37,14 +37,15 @@ def main():
         raise SystemExit('那份仓库里没有 tools/taper/film/take.py，分支太旧，先跟上')
     sys.path.insert(0, tools)
     import fetch
-    lib = a.lib or LIB
+    def pick(sub, f):                                            # --lib 里没有的（细纹那张三套布共用），再去资产库找
+        return next(p for p in (os.path.join(d, sub, f) for d in (a.lib, LIB) if d) if os.path.exists(p))
     for k in a.kits:
         q = KITS[k]
         subprocess.run([sys.executable, take, *q['models'], *(['--lib', a.lib] if a.lib else [])], check=True)
         for f in q['moves']:                                     # 引擎自己的格式，不用导入
-            shutil.copyfile(os.path.join(lib, '模型', f), os.path.join(fetch.OUT, 'models', f))
+            shutil.copyfile(pick('模型', f), os.path.join(fetch.OUT, 'models', f))
         for f in q['fine']:                                      # 四路都是数，压粗了细纹会一格一格的
-            to = os.path.join(fetch.OUT, 'tex', f); shutil.copyfile(os.path.join(lib, '贴图', f), to); fetch.write_import(to, 'fine')
+            to = os.path.join(fetch.OUT, 'tex', f); shutil.copyfile(pick('贴图', f), to); fetch.write_import(to, 'fine')
             had = open(to + '.import', encoding='utf-8').read(); open(to + '.import', 'w', encoding='utf-8', newline='\n').write(had.replace('compress/high_quality=false', 'compress/high_quality=true'))
         for f in q['script']:
             shutil.copyfile(os.path.join(HERE, 'stage', f), os.path.join(film, f))

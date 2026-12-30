@@ -1,0 +1,22 @@
+{
+ "land": {"tex": "@STOCK@/tex", "back": false, "water": -0.55, "water_z": [-30, 18]},
+ "items": [
+  {"glb": "@MODELS@/zc_drag_line.glb", "tex": "@TEX@", "at": [-4.6, 0, -0.75], "damp": 1, "wet": 0.5},
+  {"live": "rest", "at": [4.3, 0, -0.55], "models": "@MODELS@", "tex": "@TEX@", "lib_tex": "@LIB@/贴图"},
+  {"live": "wheel", "at": [24.2, 0, -0.45], "models": "@MODELS@", "tex": "@TEX@"},
+  {"glb": "@MODELS@/zc_tool_anvil.glb", "tex": "@TEX@", "at": [26.1, 0, -0.4], "damp": 1, "wet": 0.5},
+  {"live": "leak", "at": [34.0, 0, -0.45], "models": "@MODELS@", "tex": "@TEX@", "roof": 2.75},
+  {"glb": "@LIB@/模型/zc_ruin_window.glb", "tex": "@LIB@/贴图", "at": [40.3, -0.02, -1.55], "damp": 1, "wet": 0.45}
+ ],
+ "shots": [
+  {"name": "t1", "at": [0.0, 0, 0], "hero": [0.2, 0.1], "rain": true, "wait": 30, "size": [1920, 1080], "foot": 0.24, "beat": {"rest": 0}},
+  {"name": "t2", "at": [30.0, 0, 0], "hero": [29.4, 0.1], "rain": true, "wait": 30, "size": [1920, 1080], "foot": 0.24, "beat": {"leak": 0.86, "wheel": 0.9}},
+  {"name": "t1_black", "at": [0.0, 0, 0], "hero": [0.2, 0.1], "black": true, "wait": 12, "size": [1920, 1080], "foot": 0.24, "beat": {"rest": 0}},
+  {"name": "t2_black", "at": [30.0, 0, 0], "hero": [29.4, 0.1], "black": true, "wait": 12, "size": [1920, 1080], "foot": 0.24, "beat": {"leak": 0.86, "wheel": 0.9}},
+  {"name": "t1_lift", "at": [0.0, 0, 0], "hero": [0.2, 0.1], "rain": true, "wait": 30, "size": [1920, 1080], "foot": 0.24, "beat": {"rest": 52}},
+  {"name": "t1_lift_black", "at": [0.0, 0, 0], "hero": [0.2, 0.1], "black": true, "wait": 12, "size": [1920, 1080], "foot": 0.24, "beat": {"rest": 52}},
+  {"name": "leak_hit", "view": 0.62, "at": [33.95, 0, -0.45], "size": [1700, 900], "foot": 0.2, "beat": {"leak": 1.09}},
+  {"name": "leak_top", "view": 0.9, "at": [33.9, 0, -0.45], "size": [1700, 900], "foot": 0.4, "tilt": 0.42, "beat": {"leak": 1.25}},
+  {"name": "throat", "view": 0.62, "at": [4.24, 0.62, -0.55], "beat": {"rest": 0}, "size": [1200, 1200], "foot": 0.0, "wait": 20}
+ ]
+}

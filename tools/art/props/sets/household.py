@@ -72,4 +72,5 @@ SETS = {
     'zc_wheel_grind_horn': dict(size=512, rays=8, pieces=[dict(src='wheel_horn', faces=2000, step=0.0026, far=0.12, dense=1.0, careful='round', least=0.05, shift=[0, -1.812, 0])]),
     'zc_tool_anvil': one('tool_anvil', 6000, 0.0044, 0.98, 0.22),
     'zc_trunk_hung': dict(size=2048, rays=8, pieces=[dict(src='trunk_hung', faces=12000, step=0.0050, far=0.28, dense=1.0, careful='round', least=0.004)]),
+    'zc_trunk_snag': one('hung_snag', 4600, 0.0046, 0.80, 0.24, low=-0.24, least=0.004),                  # 崖外箱子的绳子卡住的那一截，原点跟箱子对着
 }

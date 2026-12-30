@@ -10,8 +10,8 @@ static hit horn(v3 p) {
 	hit t = branch(p, HORN, 0.0f); v3 c = V(-0.0526f, 1.560f, 0.016f), u = norm(V(-0.002f, 0.055f, 0.001f)); float up = dot(p - c, u) + 0.004f * gn(p * 30.0f, 767); t.d = smax(t.d, up, 0.002f);                                // 口是锯平的
 	t.d = smax(t.d, -(seg(p, c + u * 0.02f, V(-0.040f, 1.440f, 0.013f), 0.0510f, 0.0330f)), 0.002f); t.id = 70; t.mat = OWN; return t;
 }
-static const strand WIRE[] = {lay({V(-0.106f, 1.535f, 0.016f), V(-0.098f, 1.600f, 0.015f), V(-0.030f, 1.740f, 0.012f), V(-0.004f, 1.800f, 0.012f)}, 0.0040f, 31, 0.6f), lay({V(0.002f, 1.535f, 0.016f), V(0.004f, 1.590f, 0.015f), V(0.004f, 1.700f, 0.012f), V(0.002f, 1.800f, 0.012f)}, 0.0040f, 32, 0.6f), lay({V(-0.052f, 1.540f, 0.070f), V(-0.046f, 1.600f, 0.062f), V(-0.018f, 1.710f, 0.024f), V(0.0f, 1.800f, 0.014f)}, 0.0040f, 33, 0.6f)};
-static const strand HOOK = lay({V(0.000f, 1.792f, 0.012f), V(0.002f, 1.806f, 0.026f), V(0.002f, 1.822f, 0.020f), V(0.002f, 1.822f, 0.000f), V(0.002f, 1.804f, -0.006f), V(0.000f, 1.790f, 0.006f)}, 0.0042f, 34, 0.6f);
+static const strand WIRE[] = {lay({V(-0.106f, 1.535f, 0.016f), V(-0.098f, 1.600f, 0.015f), V(-0.030f, 1.740f, 0.012f), V(-0.004f, 1.800f, 0.012f)}, 0.0058f, 31, 0.6f), lay({V(0.002f, 1.535f, 0.016f), V(0.004f, 1.590f, 0.015f), V(0.004f, 1.700f, 0.012f), V(0.002f, 1.800f, 0.012f)}, 0.0058f, 32, 0.6f), lay({V(-0.052f, 1.540f, 0.070f), V(-0.046f, 1.600f, 0.062f), V(-0.018f, 1.710f, 0.024f), V(0.0f, 1.800f, 0.014f)}, 0.0058f, 33, 0.6f)};
+static const strand HOOK = lay({V(0.000f, 1.792f, 0.012f), V(0.002f, 1.806f, 0.026f), V(0.002f, 1.822f, 0.020f), V(0.002f, 1.822f, 0.000f), V(0.002f, 1.804f, -0.006f), V(0.000f, 1.790f, 0.006f)}, 0.0060f, 34, 0.6f);
 static void build(v3 p, hit& h) { put(h, horn(p)); for (const strand& k : WIRE) { hit w = rope(p, k); w.mat = IRON; put(h, w); } { hit w = rope(p, HOOK); w.mat = IRON; put(h, w); } }
 extern "C" void prepare() { cast(1.6f, true); }
 // ==== 往下只管细处和颜色 ====

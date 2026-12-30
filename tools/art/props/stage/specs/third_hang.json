@@ -1,0 +1,13 @@
+{
+ "land": {"tex": "@STOCK@/tex", "path": false, "bank": false, "back": false, "water": false},
+ "items": [
+  {"glb": "@LIB@/模型/zc_brow_a.glb", "tex": "@LIB@/贴图", "at": [-1.9, 0.2, 0], "damp": 1, "wet": 0.5, "lift": 0.9},
+  {"live": "hung", "at": [0.36, 0.0, 0.35], "models": "@MODELS@", "tex": "@TEX@", "wet": 0.6}
+ ],
+ "shots": [
+  {"name": "h1", "at": [0.0, 0, 0], "hero": [-1.4, 0.1], "rain": true, "wait": 30, "size": [1920, 1080], "foot": 0.62, "beat": {"hung": 5.7}},
+  {"name": "h1_black", "at": [0.0, 0, 0], "hero": [-1.4, 0.1], "black": true, "wait": 12, "size": [1920, 1080], "foot": 0.62, "beat": {"hung": 5.7}},
+  {"name": "h_snag", "view": 1.3, "at": [0.05, 0, 0.35], "rain": true, "wait": 20, "size": [1500, 1100], "foot": 0.52, "tilt": 0.14, "beat": {"hung": 5.7}},
+  {"name": "h_near", "view": 3.6, "at": [0.75, 0, 0], "rain": true, "wait": 20, "size": [1100, 1300], "foot": 1.0, "beat": {"hung": 5.7}}
+ ]
+}

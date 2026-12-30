@@ -45,4 +45,24 @@ func _aim(s: Dictionary) -> void:
 	for d: Node3D in live:
 		var beat: Variant = s.get("beat", CALM)
 		d.hold(float(beat.get(live[d], CALM[live[d]])) if beat is Dictionary else float(beat))
+	for d: Node3D in live:                             # 水滴、水圈是着色器撑开的，涂黑的时候会变成一个大球，收起来
+		for m: MeshInstance3D in d.find_children("*", "MeshInstance3D", true, false):
+			var skin: ShaderMaterial = m.get_active_material(0) as ShaderMaterial
+			if skin != null and str(skin.shader.resource_path).get_file() in ["drop.gdshader", "pool.gdshader", "run.gdshader", "dry_drop.gdshader"]:
+				m.visible = not s.get("black", false)
 	super._aim(s)
+
+
+## 会动的布涂黑：换成平涂的黑它就不动了，留着它自己的着色器，只把颜色、透过来的光压没
+func _black(yes: bool, buried: bool) -> void:
+	super._black(yes, buried)
+	sun.visible = not yes
+	for d: Node3D in live:
+		for m: MeshInstance3D in d.find_children("*", "MeshInstance3D", true, false):
+			m.material_override = null if not yes else m.material_override
+			var skin: ShaderMaterial = m.get_surface_override_material(0) as ShaderMaterial
+			if yes and skin != null and str(skin.shader.resource_path).get_file() == "dry_cloth.gdshader":
+				var dark: ShaderMaterial = skin.duplicate()
+				for k: String in ["lift", "through", "sky"]:
+					dark.set_shader_parameter(k, 0.0)
+				m.material_override = dark
