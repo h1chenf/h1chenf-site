@@ -42,6 +42,7 @@ const FRAME_SLACK: float = 0.8       ## 跨过线这么远才换画框，在线�
 const FRAME_EDGE: float = 0.05       ## 人离画面左右边最近几成：移得再慢也不会把人丢在画外
 const FRAME_FREE: float = 1.2        ## 换画框、放开画框以后，这么多秒里从 FRAME_PACE 慢慢收紧到 FREE_PACE 去追他，追上了才照旧跟着，不一下子甩过去
 const FREE_PACE: float = 9.0
+const DRAWN: float = 16.0 / 9.0      ## 画框是照这个宽高排的。屏幕比它方（笔记本多是 16 比 10），左右和底边照样露到那儿，只在头顶多露一条：画不切边，人不会走出画去，镜头也就不用跟着挪
 
 const HUSH_WAIT: int = 100           ## 站住不动多少格以后切第一下
 const HUSH_HOLD: int = 84            ## 切一下停多少格再切下一下
@@ -244,7 +245,12 @@ func _inside(x: float) -> float:
 	return clampf(x, lo, hi) if lo < hi else (room.left + room.right) * 0.5
 
 
+## 左右露多宽，是一屏高（view）的几倍。填了画框的房间最窄也是 DRAWN；别的房间照旧，屏幕多宽就露多宽。
 func _aspect() -> float:
+	return _screen() if room.frames.is_empty() else maxf(_screen(), DRAWN)
+
+
+func _screen() -> float:
 	var s: Vector2 = get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(1920, 1080)
 	return s.x / s.y
 
@@ -265,5 +271,6 @@ func _frame() -> void:
 	var tall: float = 2.0 * half * pow((high - low) / (2.0 * half), open)
 	var foot: float = (2.0 * FOOT_AT - 1.0) * half                    # 脚在镜头正前方往下多少
 	var bottom: float = foot - lerpf(FOOT_AT, VISTA["foot"], open) * tall
+	tall *= _aspect() / _screen()                                      # 屏幕比画方，多出来的全在头顶。底下不能多露：水的近边、沟坎都收在画面底边外头一点点
 	size = tall * near
 	frustum_offset = Vector2(0.0, (bottom + tall * 0.5) * near)
