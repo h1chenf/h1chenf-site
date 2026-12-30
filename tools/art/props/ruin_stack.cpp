@@ -143,10 +143,37 @@ static const seam SEAM[] = {{0.05f, 0.014f, 0.015f, 271}, {0.55f, 0.011f, 0.012f
 static const inkline INK[] = {{0, 0, 0, 0, 0, 0}};
 #define RETONE {8131, 0.60f}, {8201, 0.70f}, {8890, 0.70f}
 #define DULL {8131, 0.60f}, {8890, 0.70f}
+#define OWN_RELIEF
 #define OWN_PAINT
 #include "masonry_skin.hpp"
+// 石匠的手法：每一面先沿着四边用平凿走一圈，留一道三指宽的平边，一下一下的细道子垂直于棱；当中用尖凿一排一排斜着剔，比平边高出一点点。
+// 尖凿啃过的地方石头是新茬，发白。只有劈开没凿的那块没有这些
+static float hewn(const touch& t, float* white) {
+	const ash& s = STONES[t.i]; const v3 q = t.q; *white = 0;
+	const float a = std::fabs(q.x) - s.r.x, b = std::fabs(q.y) - s.r.y, c = std::fabs(q.z) - s.r.z;
+	float u, v, U, W; int f;
+	if (c >= a && c >= b) { u = q.x; v = q.y; U = s.r.x; W = s.r.y; f = q.z > 0 ? 0 : 1; } else if (a >= b) { u = q.z; v = q.y; U = s.r.z; W = s.r.y; f = q.x > 0 ? 2 : 3; } else { u = q.x; v = q.z; U = s.r.x; W = s.r.z; f = q.y > 0 ? 4 : 5; }
+	const int k = s.seed * 7 + f; const float eu = U - std::fabs(u), ev = W - std::fabs(v), e = std::fmin(eu, ev), z = k * 0.37f;
+	const float side = eu < ev ? (u > 0 ? 0 : 1) : (v > 0 ? 2 : 3), wide = (0.027f + 0.012f * rnd1((int)side, k)) * step01(0.10f, 0.12f, rnd1((int)side, k + 3)) + 0.0025f * gn(V(u * 21.0f, v * 21.0f, z), 711);      // 十道边里有一道偷懒没走
+	const float in = step01(wide - 0.0015f, wide + 0.0035f, e);
+	const float th = (52.0f + 20.0f * (rnd1(k, 712) - 0.5f)) * (rnd1(k, 713) < 0.5f ? 1.0f : -1.0f) * 0.01745329f, co = std::cos(th), si = std::sin(th);
+	const float x = (co * v - si * u) / (0.0185f + 0.006f * rnd1(k, 714)) + 0.75f * gn(V(u * 6.0f, v * 6.0f, z), 715), y = co * u + si * v, row = std::floor(x), g = x - row;
+	const float beat = y / (0.050f + 0.030f * rnd1((int)row, k + 9)) + 7.0f * rnd1((int)row, k + 5), h = beat - std::floor(beat);                                          // 一排里一凿一凿的：进得深、出得浅
+	const float gone = step01(-0.42f, -0.15f, gn(V(u * 5.0f, v * 5.0f, z + 3.0f), 716)), hit = gone * (0.45f + 0.55f * rnd1((int)std::floor(beat), (int)row * 13 + k)) * step01(1.0f, 0.55f, h) * step01(0.0f, 0.10f, h);
+	const float tooth = hit * std::pow(std::fmax(1.0f - std::fabs(g - 0.45f) * 2.2f, 0.0f), 1.25f);
+	const float m = (eu < ev ? v : u) / 0.0078f + 0.5f * gn(V(u * 9.0f, v * 9.0f, z), 717), n = m - std::floor(m), fine = (1.0f - std::fabs(2.0f * n - 1.0f)) * (0.35f + 0.65f * rnd1((int)std::floor(m), k + 11));
+	*white = in * (0.60f * tooth - 0.08f) + (1.0f - in) * (0.10f + 0.10f * fine);
+	return in * (0.0036f * tooth - 0.0016f) + (1.0f - in) * 0.0008f * fine;
+}
+static bool is_hewn(const touch& t) { return t.i >= 0 && STONES[t.i].kind == 0 && STONES[t.i].seed != RAW_BLOCK && t.cut > 0.004f; }
+static float own_relief(const touch& t, v3 p, v3, float, float r) {
+	if (!is_hewn(t)) return r;
+	float w, white; const float h = chisel(STONES[t.i], t.q, &w), cut = step01(0.006f, 0.020f, t.cut);
+	return r - 0.0019f * h * w * cut * (1.0f - 0.8f * step01(0.4f, 0.9f, crown(p))) + cut * hewn(t, &white);      // 通用的那套顺道子像木纹，去掉，换成上头这套
+}
 // 上头滴下来的水顺着平石面淌，淌出来的湿印子是一条笔直的带子：拆成几股细的，断断续续，两边毛开
 static void own_paint(const touch& t, v3 p, v3 n, float, float, Paint& c) {
+	if (is_hewn(t)) { float white; hewn(t, &white); c.alb = c.alb * (1.0f + 1.15f * white); c.rough = mix(c.rough, 0.92f, sat(1.5f * white)); }
 	if (STONES[t.i].kind != 0 || n.y > 0.5f) return;
 	const float k = step01(0.04f, 0.40f, FLOW.at(p + n * (FLOW.h * 0.3f))) * step01(-0.16f, 0.12f, gn(V(p.x * 52.0f, p.y * 4.5f, p.z * 52.0f), 701) + 0.55f * gn(V(p.x * 120.0f, p.y * 17.0f, p.z * 120.0f), 702));
 	c.damp *= 1.0f - 0.85f * k; c.rough = mix(c.rough, 0.90f, 0.75f * k); c.alb = c.alb * mix(1.0f, 1.20f, k);

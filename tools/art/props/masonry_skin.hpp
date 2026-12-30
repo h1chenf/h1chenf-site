@@ -169,6 +169,11 @@ static float skin(v3 p) {
 	const float m = mud_on(p, G.up(p, 0.012f));                                                               // 泥糊上去，底下的坑纹看不见了，自己是一层疙瘩
 	return m > 0.01f ? mix(r, d - 0.0045f + 0.6f * grit(p, 0.35f), 0.85f * m) : r;
 }
+// 水迹是照着格子一路往下淌出来的，边是一条直上直下的线，像贴图拼的缝。取的时候跟着高低左右晃一晃，边就毛了、弯了
+static float dribble(v3 p, v3 n) {
+	const float w = 0.024f * gn(V(p.x * 3.0f, p.y * 11.0f, p.z * 3.0f), 571) + 0.010f * gn(V(p.x * 9.0f, p.y * 34.0f, p.z * 9.0f), 572);
+	return FLOW.at(p + n * (FLOW.h * 0.3f) + V(n.z, 0, -n.x) * w);
+}
 static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 	const touch t = on(p);
 	int k = stuff(p, t);
@@ -179,7 +184,7 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 #endif
 	if (k == 0) {
 		const ash& s = STONES[t.i];
-		c = rock_paint(p, n, flow, ao, cave, edge);
+		c = rock_paint(p, n, dribble(p, n), ao, cave, edge);
 		// 每块自己的深浅；贴着缝的一圈吃进了泥
 		float seam = step01(0.020f, -0.002f, t.mud + 0.010f * gn(p * 23.0f, 541));
 		c.alb = c.alb * (TONE * tone_of(s) * mix(1.0f, 0.52f, seam));

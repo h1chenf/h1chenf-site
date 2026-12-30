@@ -26,4 +26,7 @@ SETS = {
     'zc_ruin_hatch_lid': dict(size=1024, rays=12, pieces=[dict(src='ruin_hatch_lid', faces=5000, wet=True, dense=1.0, step=0.0046, far=0.35, least=0.0050)]),
     'zc_ruin_barred_base': dict(size=2048, rays=10, pieces=[dict(src='ruin_barred_base', faces=12000, wet=True, dense=1.0, step=0.0074, window={1: (-0.09, 1.20)}, far=0.40, least=0.0010)]),
     'zc_ruin_barred_bar': dict(size=2048, rays=12, pieces=[dict(src='ruin_barred_bar', faces=8000, wet=True, dense=1.0, step=0.0060, window={1: (-0.09, 1.62)}, far=0.35, least=0.0020)]),
+    # ---- 第四批：采石头、运石头 ----
+    'zc_ruin_quarry': dict(size=2048, rays=10, pieces=[dict(src='ruin_quarry', faces=16000, wet=True, dense=1.0, step=0.0070, window={1: (-0.09, 1.66)}, far=0.40, least=0.0008)]),
+    'zc_ruin_sledge': dict(size=2048, rays=10, pieces=[dict(src='ruin_sledge', faces=14000, wet=True, dense=1.0, step=0.0056, window={1: (-0.09, 1.34)}, far=0.35, least=0.0012)]),
 }
