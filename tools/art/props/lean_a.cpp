@@ -62,17 +62,27 @@ static float stand(v3 w) {
 // 口子：山脚上掏进去的一间空，比看得见的口子大，所以上沿是石板的锯齿、右沿是垫着的那块石头，只有左沿是山脚自己的斜边。底往里低，越往里越窄
 static const float HOLE[][2] = {{-3.98f, -1.2f}, {-3.84f, 0.10f}, {-3.64f, 0.62f}, {-3.72f, 0.98f}, {-3.52f, 1.55f}, {-3.22f, 1.98f}, {-2.60f, 2.55f}, {-1.60f, 3.05f}, {-0.55f, 2.95f}, {-0.45f, -1.2f}};
 static float mouth(v3 p) {
-	const float in_ = -p.z, t = sat((in_ - 0.8f) / 2.7f), a = 0.16f * (notches(p.y + 20.0f + 0.25f * in_ + 0.2f * p.x, 0.40f, 645) - 0.5f), low = -0.06f - 0.60f * t;
-	const float x = (p.x + 2.4f) / (1.0f - 0.38f * t * t) - 2.4f + a, y = p.y / (1.0f - 0.16f * t * t);
-	return smax(poly_d(x, y, HOLE, 10) * 0.62f, std::fmax(low - p.y, in_ - 3.55f), 0.10f);
+	const float in_ = -p.z, t = sat((in_ - 0.8f) / 2.7f), s = p.y + 20.0f + 0.22f * in_ + 0.16f * p.x, low = -0.06f - 0.60f * t;
+	// 左墙斜着看进去，平了就是一片拉长的花纹：一层厚的缩进去、一层薄的探出来，每层又断成几截，一截比一截深
+	const float b = notches(s, 0.52f, 645), a = 0.52f * (b - 0.35f) + 0.12f * (notches(s, 0.15f, 646) - 0.5f) + 0.34f * (notches(in_ + 9.0f + 2.6f * b, 0.85f, 647) - 0.45f) * step01(0.2f, 0.9f, in_);
+	const float x = (p.x + 2.4f) / (1.0f - 0.38f * t * t) - 2.4f + a * step01(-1.9f, -2.7f, p.x), y = (p.y + 0.16f * (b - 0.5f)) / (1.0f - 0.16f * t * t);
+	return smax(poly_d(x, y, HOLE, 10) * 0.60f, std::fmax(low - p.y, in_ - 3.55f + 0.45f * (notches(s + 3.0f, 0.60f, 649) - 0.5f)), 0.05f);
 }
 // 人要走过去的那一条，石板、垫石、碎石头都不许伸进来
-static float pass_(v3 p) { return smax(smax(std::fabs(p.x + 2.4f) - 1.20f, p.y - 2.02f, 0.02f), 0.72f * (std::fabs(p.x + 2.4f) + p.y) - 0.72f * 2.85f, 0.05f); }
-// 漏光的那道缝：顺着光来的方向（右后上方）从口子里的地上穿到山脚背后，两拃宽、一臂高，边是毛的。它往上斜，镜头往下看，看不见天，只看见地上那条光
+static float pass_(v3 p) {                                   // 右边那块垫石也是一层一层断的，只许往外缩，不许往里探
+	const float s = p.y + 20.0f - 0.10f * p.x, k = 0.30f * notches(s, 0.44f, 655) + 0.10f * notches(s, 0.14f, 656) + 0.22f * notches(9.0f - p.z + 1.7f * notches(s, 0.44f, 655), 0.8f, 657), dx = p.x + 2.4f;
+	return smax(smax(std::fmax(-dx - 1.20f, dx - 1.17f - k * step01(0.1f, 0.5f, 2.3f - p.y)), p.y - 2.02f, 0.02f), 0.72f * (std::fabs(dx) + p.y) - 0.72f * 2.85f, 0.04f);
+}
+// 斜压石跟垫石当中那道缝：塞着一层碎石头，几乎跟脸齐平：缩深了，缝里一级一级的小台子全在漏光
+static float wedge(v3 p) {
+	const float s = p.x + 0.5f * p.y + 30.0f, d = smax(smax(std::fabs(p.x - 1.9f) - 2.9f, std::fabs(p.y - 2.45f - 0.30f * p.x) - 0.95f, 0.05f), smax(p.z + 0.12f + 0.14f * notches(s, 0.62f, 661) + 0.40f * step01(0.9f, 2.2f, p.x), -2.6f - p.z, 0.05f), 0.05f);
+	return smax(d, 0.12f - pass_(p), 0.04f) * 0.85f;
+}
+// 漏光的那道缝：顺着光来的方向（右后上方）从口子里的地上穿到山脚背后，两拃宽、一臂高，边是毛的。进口高过口子的上沿，镜头里看不见，只看见落在地上那条光
 static float gleam(v3 p) {
 	static const v3 L = norm(V(0.45f, 0.55f, -0.70f)), A = norm(V(0.84f, 0.0f, 0.54f)), B = cross(L, A);
-	const v3 q = p - V(-2.42f, -0.12f, -1.75f); const float t = dot(q, L), a = dot(q, A), b = dot(q, B);
-	return std::fmax(std::fmax(std::fabs(a + 0.10f * (notches(b + 5.0f, 0.22f, 641) - 0.5f)) - 0.17f, std::fabs(b) - 0.42f + 0.8f * std::fabs(a)), 0.9f - t);
+	const v3 q = p - V(-3.20f, -0.02f, -0.40f); const float t = dot(q, L), a = dot(q, A), b = dot(q, B);
+	return std::fmax(std::fmax(std::fabs(a + 0.10f * (notches(b + 5.0f, 0.22f, 641) - 0.5f)) - 0.20f, std::fabs(b) - 0.24f + 0.5f * std::fabs(a)), 4.05f - t);
 }
 static const lumpq BITS[] = { knock({{-0.72f, 0.02f, 0.92f}, {0.34f, 0.22f, 0.26f}, 0.5f, 0.1f, 0.2f, 23}), knock({{-4.62f, 0.02f, -0.30f}, {0.36f, 0.24f, 0.28f}, 1.2f, 0.0f, 0.3f, 31}), knock({{-4.30f, -0.05f, 0.10f}, {0.19f, 0.13f, 0.16f}, -0.4f, 0.1f, -0.1f, 19}),
 	knock({{1.55f, 0.02f, 1.02f}, {0.42f, 0.27f, 0.30f}, 0.7f, 0.1f, -0.2f, 37}), knock({{2.45f, -0.06f, 1.10f}, {0.21f, 0.14f, 0.18f}, 1.4f, 0.1f, 0.1f, 43}), knock({{5.95f, 0.05f, 0.75f}, {0.40f, 0.30f, 0.32f}, 0.3f, 0.1f, 0.3f, 53}), knock({{-5.35f, -0.05f, -0.75f}, {0.24f, 0.16f, 0.20f}, 0.9f, 0.0f, 0.1f, 59}) };
@@ -84,7 +94,7 @@ static float mud(v3 p) {                                     // 脚边的泥：�
 }
 static const whom& WHO() {
 	static const whom f = owned(BOX, 0.08f, [](v3 p) {
-		const v3 w = bow(p); float m = std::fmin(std::fmin(std::fmax(stand(w), -mouth(p)), mud(p)), bits(p)); int w_ = 0;
+		const v3 w = bow(p); float m = std::fmin(std::fmin(std::fmin(std::fmax(stand(w), -mouth(p)), wedge(w)), mud(p)), bits(p)); int w_ = 0;
 		for (int b = 0; b < N_B; b++) { const float d = one(w, b); if (d < m) m = d, w_ = b + 1; }
 		return w_;
 	});
@@ -95,7 +105,7 @@ static inline v3 turned(v3 p, v3& n) { const int i = WHO().at(p); if (!i) return
 static float base(v3 p) {
 	const v3 w = bow(p);
 	float d = 9; for (int i = 0; i < N_B; i++) d = std::fmin(d, one(w, i));
-	d = std::fmin(smax(d, -pass_(p), 0.02f), smax(smax(stand(w), -mouth(p), 0.03f), -gleam(p), 0.02f));
+	d = std::fmin(smax(std::fmin(d, wedge(w)), -pass_(p), 0.02f), smax(smax(stand(w), -mouth(p), 0.03f), -gleam(p), 0.02f));
 	d = smin(d, bits(p), 0.010f);
 	return smin(d, mud(p), 0.03f) + 0.020f * fbm(p * 0.7f, 2, 77);
 }
@@ -114,7 +124,10 @@ static float body(v3 p) { return G.at(p); }
 static const coat& FINE() { static const coat c("rock_face_03", 0.25f, 1.0f, 75.0f, 0.5f, 0.4f, 0.8f, 0.3f); return c; }
 static const float TONE = 0.72f;
 static float lip(v3 p) { return 99.0f; }
-static float wetfoot(v3 p) { return step01(0.9f, 0.1f, p.y); }
+static float inside_(v3 p) { return step01(0.55f, 1.7f, -p.z) * step01(0.16f, 0.05f, mouth(p)) * step01(0.05f, 0.25f, mud(p)); }
+static float wetfoot(v3 p) { return step01(0.9f, 0.1f, p.y) * (1.0f - 0.7f * inside_(p)); }
+// 口子里：越往里、越靠顶越黑，底下半截淡一点（以后有水汽和漏进来的光），不然是平平一面墙，看不出是个洞
+#define SHADE(p) mix(1.0f, mix(0.13f, 1.7f, step01(1.45f, 0.0f, p.y)), inside_(p))
 #include "hide.hpp"
 #include "kernels.hpp"
 #include "peek.hpp"

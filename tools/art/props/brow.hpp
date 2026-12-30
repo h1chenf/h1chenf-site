@@ -49,14 +49,17 @@ static float missing(v3 w) {
 }
 // 掏空的地方里头那面石壁：z -3 到 -5，一块一块前后错着，把后头的天挡死。看穿了就成一座天生桥，那是设定里不许的。右头跟着顶往前收，收到水边
 static inline float deep_z(v3 w, float t, int id) { const float k = step01(94.8f, 97.6f, w.x) * step01(107.7f, 104.9f, w.x); return -1.10f - k * (2.75f + 1.15f * (notches(t + 0.25f * lvl(w) + 71.0f, 2.3f, 1300 + id) - 0.45f)); }
+static inline float steps(float y, float h) { const float t = y / h, i = std::floor(t); return h * (i + 0.5f + step01(0.80f, 0.97f, t - i)); }          // 一级一级的
 static float strata(v3 w) {
 	const float s = lvl(w), t = along(w), rim = -9.0f; float d = 9;
 	for (const sheet& c : C_) {
 		const float up = s - c.hi, low = c.lo - s; if (std::fmax(up, low) > std::fmin(d, 0.9f) + 0.1f) continue;
 		const int id = (int)(c.hi * -10);
 		const float jog = 0.13f * (notches(t + 0.3f * w.z + 60.0f, 2.9f, 900 + id) - 0.45f);                                                   // 同一层里一块一块前后错一点
-		const float end = (t - c.end - c.lean * (s - c.hi) - c.twist * (1.6f - w.z) - 0.30f * (notches(w.z + 20.0f + 0.3f * s, 0.80f, 700 + id) - 0.4f) - 0.12f * (notches(s + 60.0f, 0.21f, 720 + id) - 0.5f)) / std::sqrt(1.0f + c.lean * c.lean + c.twist * c.twist);
-		const float front = w.z - c.z - jog - 0.28f * step01(-4.75f, -4.45f, 0.5f * (c.hi + c.lo)) * step01(107.4f, 106.0f, w.x) * step01(-1.9f, -0.7f, w.y), back = std::fmax(w.z - deep_z(w, t, id % 7) - 0.9f * (c.z - 1.55f) - 1.6f * jog, rim);                              // 里头那面也是同样的层，也一道一道进出
+		const float end = (t - c.end - c.lean * (s - c.hi) - c.twist * (21.6f + 0.3f * s - steps(w.z + 20.0f + 0.3f * s, 0.80f)) - 0.30f * (notches(w.z + 20.0f + 0.3f * s, 0.80f, 700 + id) - 0.4f) - 0.12f * (notches(s + 60.0f, 0.21f, 720 + id) - 0.5f)) / std::sqrt(1.0f + c.lean * c.lean + c.twist * c.twist);
+		// 崖沿：离路面一米以内往外探，探到 z 2.04，路沿的石板（厚七十厘米、前沿 1.94）整块坐在石头上，底下不露一截板底；软的那几道照样缩进去
+		const float brim = step01(-1.35f, -0.62f, w.y) * step01(107.4f, 106.4f, w.x), face = mix(c.z, 2.04f - (c.hi - c.lo < 0.6f ? 0.24f : 0.0f), brim);
+		const float front = w.z - face - jog * (1.0f - 0.45f * brim), back = std::fmax(w.z - deep_z(w, t, id % 7) - 0.9f * (c.z - 1.55f) - 1.6f * jog, rim);                              // 里头那面也是同样的层，也一道一道进出
 		d = std::fmin(d, smax(smax(up, low, 0.02f), std::fmin(smax(end, front, 0.02f), back), 0.02f));
 	}
 	return carve(d, missing(w), 0.02f);
@@ -71,7 +74,8 @@ static float horns(v3 w) {
 		const float s = SD * q.x + CD * q.y, t = CD * q.x - SD * q.y, n = notches(t + 20.0f, 0.42f, id);
 		const float top = s + 0.10f * (n - 0.3f), left = -t - 0.10f * notches(s + 20.0f, 0.23f, id + 1), right = t - h.run + 0.4f * (notches(s + 9.0f, 0.2f, id + 3) - 0.5f);
 		const float face = w.z - h.z + 0.14f * notches(t + 9.0f + 0.4f * s, 0.55f, id + 2) + 0.06f * std::fmax(t, 0.0f), back = 1.625f - w.z;
-		d = std::fmin(d, smax(smax(smax(top, -s - h.thick, 0.015f), std::fmax(left, right), 0.015f), std::fmax(face, back), 0.02f));
+		const float blunt = q.y + 0.09f + 0.07f * notches(q.x + 9.0f, 0.22f, id + 5) + 0.10f * q.x;                                                      // 尖上磕掉一块
+		d = std::fmin(d, smax(smax(smax(std::fmax(top, blunt), -s - h.thick, 0.015f), std::fmax(left, right), 0.015f), std::fmax(face, back), 0.02f));
 	}
 	return d;
 }
@@ -86,7 +90,12 @@ static float roof(v3 w) {                                     // 顶上。路底
 	const float t = along(w), out_ = step01(1.56f, 1.62f, w.z), n = notches(t + 30.0f + 0.2f * w.z, 0.85f, 151);
 	return w.y + mix(0.20f, 0.36f - 0.17f * n + 0.05f * gn(w * V(2.1f, 0, 2.1f), 9), out_);
 }
-static inline float joint(v3 w, float t) { return along(w) - t + 0.11f * gn(w * 0.8f, 31) + 0.04f * gn(w * 2.6f, 32); }                     // 两件中间那道缝：两边用同一条。放在左边整块实心的地方，掏空那三口全在 brow_b 里
+// 两件中间那道缝：两边用同一条，每层石头各断在各的地方，错在层理上，看着就是石头自己的竖缝。放在左边整块实心的地方，掏空那三口全在 brow_b 里
+static inline float joint(v3 w, float t) {
+	static const float J[][2] = {{-7.75f, 0.62f}, {-8.91f, -0.50f}, {-9.21f, -0.24f}, {-10.41f, 0.42f}, {-10.75f, 0.24f}};
+	const float s = lvl(w); float o = -0.28f; for (const auto& j : J) o += j[1] * step01(0.03f, -0.03f, s - j[0]);
+	return along(w) - t - o + 0.06f * gn(w * 0.8f, 31) + 0.025f * gn(w * 2.6f, 32);
+}
 static float base(v3 p) {
 	const v3 o = W(p), w = warped(o, 1.9f, 0.05f, 1);
 	float d = cracked(w, S, form);
@@ -95,10 +104,10 @@ static float base(v3 p) {
 	d = smax(d, 92.3f + 0.45f * (notches(o.y + 11.0f, 1.3f, 125) - 0.4f) + 0.35f * std::fmax(o.z - 0.6f, 0.0f) - o.x, 0.03f);                   // 左头往里折
 	const float in = o.x - 107.92f + 0.05f * gn(o * 1.9f, 33);                                                                                   // 右头搭进路和桥那件三十来厘米，搭进去的缩在人家的脸后头
 	d = smax(d, std::fmax(in - 0.36f, std::fmin(in * 3.0f, o.z - 1.20f)), 0.03f); d = smax(d, std::fmin(o.x - 107.1f, o.y + 0.60f), 0.02f);              // 右头半米让出来：路和桥那件的左头是露着路基的
-	return std::fmax(d, std::fmax(joint(w, TO), -joint(w, FROM)) + 0.012f);
+	d = std::fmax(d, -joint(w, FROM)); const float j = joint(w, TO); return std::fmin(std::fmax(d, j), std::fmax(d + 0.03f, j - 0.07f));                   // 右头伸七厘米的舌头，缩在人家脸后头三厘米：缝里看不见天
 }
 static float fresh(v3 p) { const v3 w = W(p); return step01(0.16f, 0.02f, std::fabs(missing(w))) * step01(-0.45f, 0.05f, gn(w * 0.9f, 91)); }
 static float zone(v3 p) { const v3 w = W(p); return 0.10f + 0.90f * step01(0.02f, 0.26f, gn(V(w.x * 0.75f, w.y * 0.10f, w.z * 0.4f + 5.0f), 87)); }
 // 台面要平：路压在上头；两件相接的缝跟前不贴起伏，两边才对得上；断口和底下的面只贴四成，不然一层一层的断头揉成圆的，像手指头
-static inline v3 lull(v3 p) { const v3 w = W(p); const float k = step01(0.05f, 0.55f, std::fmin(std::fabs(joint(w, FROM)), std::fabs(joint(w, TO)))); return V(0.22f, 0.22f * step01(-0.45f, -0.80f, p.y), 1) * (k * step01(1.52f, 1.60f, p.z + 9.0f * step01(-0.24f, -0.40f, p.y))); }
+static inline v3 lull(v3 p) { const v3 w = W(p); const float k = step01(0.05f, 0.55f, std::fmin(std::fabs(joint(w, FROM)), std::fabs(joint(w, TO)))); const float in = mix(0.35f, 1.0f, step01(0.6f, 1.4f, p.z)); return V(0.22f * in, 0.22f * in * step01(-0.45f, -0.80f, p.y), 1) * (k * step01(1.52f, 1.60f, p.z + 9.0f * step01(-0.24f, -0.40f, p.y))); }
 #define LULL(p) lull(p)

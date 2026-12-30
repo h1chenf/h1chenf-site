@@ -71,6 +71,15 @@ static void plug(field& f, float r) {
 		if (a > -0.02f && a < 0.4f) a = std::fmin(a, c.at(f.o + V((float)i, (float)j, (float)k) * f.h) + 1.8f * r);
 	}
 }
+// 比两格还窄的缝，格子记不住：断断续续漏成一串黑点，像拉链。干脆填平到口上；两格以上宽的缝照旧
+static void darn(field& f, float cells = 1.0f) {
+	const float r = cells * f.h; const int rounds = (int)std::ceil(cells * 2.5f) + 3; field c = f; remeasure(c, rounds);
+	#pragma omp parallel for schedule(static)
+	for (size_t i = 0; i < c.a.size(); i++) c.a[i] -= r;
+	remeasure(c, rounds);
+	#pragma omp parallel for schedule(static)
+	for (size_t i = 0; i < c.a.size(); i++) f.a[i] = std::fmin(f.a[i], c.a[i] + r);
+}
 struct work { float rough, fine, slack; float per, bite, wide, run; };        // 大雨的格子、细格子（米）、形状函数虚报几倍；大雨一平米多少滴、一口多深、多宽、冲多远
 static inline double now_() { static const auto t0 = std::chrono::steady_clock::now(); return std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count(); }
 static inline void tell(const char* what) { if (std::getenv("TELL")) std::fprintf(stderr, "    %6.1f 秒 %s\n", now_(), what); }

@@ -79,8 +79,8 @@ extern "C" int thin(int nv, float* V, int nf, int32_t* F, const float* W, int wa
 	for (size_t k = 0; k < P.size(); k++) V[k] = (float)P[k];
 	return n;
 }
-// 从 m 个方向望过去，每个三角看不看得见：dirs 每个方向六个数（指向镜头的、朝右的），px 画多细（米）。best 每个三角：0 = 哪儿都看不见，1 = 看得见，侧着露在边上的再大些（最大 1 + edgy）
-extern "C" void sight(int nv, const float* V, int nf, const int32_t* F, int m, const float* dirs, float px, float edgy, float* best) {
+// 从 m 个方向望过去，每个三角看不看得见：dirs 每个方向六个数（指向镜头的、朝右的），px 画多细（米）。best 每个三角：0 = 哪儿都看不见，1 = 看得见，侧着的再大些（最大 1 + edgy），露在轮廓边上的最大（1 + rim，旁边两格以内深出去 gap 米以上才算）
+extern "C" void sight(int nv, const float* V, int nf, const int32_t* F, int m, const float* dirs, float px, float edgy, float rim, float gap, float* best) {
 	std::fill(best, best + nf, 0.0f);
 	#pragma omp parallel for schedule(dynamic, 1)
 	for (int w = 0; w < m; w++) {
@@ -103,6 +103,12 @@ extern "C" void sight(int nv, const float* V, int nf, const int32_t* F, int m, c
 			if (c < -0.30f) continue;
 			float a = 0, b = 0, z = -1e9f; for (int k = 0; k < 3; k++) { int i = F[3 * t + k]; a += A[i] / 3; b += B[i] / 3; z = std::max(z, Z[i]); }
 			if (z >= top[(size_t)(int)(b - b0 + 0.5f) * W + (int)(a - a0 + 0.5f)] - 1.2f * px) mine[t] = 1 + edgy * std::max(0.0f, 1 - 1.4f * std::fabs(c));
+			// 真的露在边上的（两格以内就是天，或者后头差出一大截）：轮廓全靠这几面，看得最重。轮廓是一条线，多花不了几面
+			if (rim > 0 && mine[t] > 0) for (int k = 0; k < 3; k++) {
+				const int i = F[3 * t + k], x = (int)(A[i] - a0 + 0.5f), y = (int)(B[i] - b0 + 0.5f); float low = 1e9f;
+				for (int v = -2; v <= 2; v++) for (int u_ = -2; u_ <= 2; u_++) { const int X = x + u_, Y = y + v; low = std::min(low, X < 0 || Y < 0 || X >= W || Y >= H ? -1e9f : top[(size_t)Y * W + X]); }
+				if (Z[i] >= top[(size_t)std::min(y, H - 1) * W + std::min(x, W - 1)] - 2.5f * px && Z[i] - low > gap) { mine[t] = 1 + rim; break; }
+			}
 		}
 		#pragma omp critical
 		for (int t = 0; t < nf; t++) best[t] = std::max(best[t], mine[t]);

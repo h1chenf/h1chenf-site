@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
 """第一章那几块大的摆进各自那一屏：ch1.py 出三张清单（ch1_edge 崖边路和台阶、ch1_foot 崖脚、ch1_fall 塌石），坐标照第一章底图，挪到这一屏的正中当原点。
-只为了看件：路用资产库的，树、灯、栏杆那些归别的串，不摆。改了数再跑一遍就行。"""
+贴近看的细粒不开：游戏那套房间里没有它，开了会看走眼。只为了看件：路用资产库的，树、灯、栏杆那些归别的串，不摆。改了数再跑一遍就行。"""
 import json, os
 HERE = os.path.dirname(os.path.abspath(__file__))
-GRAIN = {"tex": "@TEX@/zc_grain_dark_rock_02.png", "tile": 2.0, "bump": 0.7, "tone": 0.55}
 LAND = {"tex": "@STOCK@/tex", "path": False, "bank": False, "back": False, "water": False}
-ORIGIN = {"brow_a": (95, 2.33, 0), "brow_b": (101, 2.33, 0), "toe_a": (116, -.87, 9), "lean_a": (129, -.87, -3.8), "far_a": (124.4, -.87, -15), "fall_a": (186.1, -.87, 0)}
+ORIGIN = {"brow_a": (95, 2.33, 0), "brow_b": (101, 2.33, 0), "toe_a": (116, -.87, 9), "lean_a": (129, -.87, -3.8), "far_a": (125.55, -.87, -15), "fall_a": (186.1, -.87, 0)}
 
 
 def piece(n, cx, g, **k):
-    x, y, z = ORIGIN[n]; return dict({"glb": "@MODELS@/zc_%s.glb" % n, "tex": "@TEX@", "at": [round(x - cx, 3), round(y - g, 3), z], "damp": 1, "wet": 0.6, "grain": GRAIN}, **k)
+    x, y, z = ORIGIN[n]; return dict({"glb": "@MODELS@/zc_%s.glb" % n, "tex": "@TEX@", "at": [round(x - cx, 3), round(y - g, 3), z], "damp": 1, "wet": 0.6}, **k)
 
 
 def road(x0, x1, cx, y=0.0):

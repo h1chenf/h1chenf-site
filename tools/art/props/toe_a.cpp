@@ -65,7 +65,16 @@ extern "C" void prepare() {
 static float body(v3 p) { return G.at(p); }
 static const float TONE = 0.42f;                              // 湿透的黑石头
 static float lip(v3 p) { return 99.0f; }
-static float wetfoot(v3 p) { return 0.35f + 0.65f * step01(0.35f, -0.10f, p.y + 0.10f * gn(p * V(1.5f, 0, 1.5f), 83)); }
+static float wetfoot(v3 p) { return 0.25f + 0.60f * step01(0.35f, -0.10f, p.y + 0.10f * gn(p * V(1.5f, 0, 1.5f), 83)); }
+// 主美要的：整块 1 以下，只有朝右上的棱到 2。朝着光的面长一层水边的黑垢，又黑又不反光；背光的正面反倒浅一点，层理才看得出
+#define OWN_SKIN
 #include "hide.hpp"
+static float skin(v3 p) { return hide_skin(p); }
+static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
+	static const v3 L = norm(V(0.45f, 0.55f, -0.70f)); Paint c = hide_paint(p, n, flow, ao, cave, edge);
+	const float lit = step01(-0.05f, 0.45f, dot(face_of(p), L)), rim = step01(0.02f, 0.10f, jut(G, p, 0.06f));
+	c.alb = c.alb * mix(1.45f, mix(0.24f, 0.42f, rim), lit); c.rough = mix(c.rough, 0.92f, 0.85f * lit); c.damp *= mix(0.7f, 0.15f, lit);
+	return c;
+}
 #include "kernels.hpp"
 #include "peek.hpp"

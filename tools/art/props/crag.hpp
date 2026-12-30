@@ -177,7 +177,7 @@ template <class S, class T> static void hew(const box& all, const work& k, S bas
 	tell("大雨淋完");
 	#pragma omp parallel for
 	for (size_t i = 0; i < near.a.size(); i++) near.a[i] += WORN.a[i];
-	if (draft()) { G = std::move(near); plug(G, SHUT); trim(G, 0.085f); keep_big(G); remeasure(G, 4); return; }
+	if (draft()) { G = std::move(near); darn(G); plug(G, SHUT); trim(G, 0.085f); keep_big(G); remeasure(G, 4); return; }
 	remeasure(near, 6);
 	recast(G, B.lo, B.hi, k.fine, near, 0.13f, [&](v3 p) {
 		float d = rock(p, LOD_G) + WORN.at(p);
@@ -185,6 +185,7 @@ template <class S, class T> static void hew(const box& all, const work& k, S bas
 		return d + edge * (0.050f * std::fmax(chips(p * V(1.0f, 1.25f, 1.0f), 0.21f, 503) + 0.10f, 0.0f) + 0.020f * std::fmax(chips(p, 0.080f, 505) + 0.15f, 0.0f));          // 棱上一片一片崩掉
 	});
 	tell("细格子填完");
+	darn(G);
 	plug(G, SHUT);
 	tell("窄缝填浅");
 	drizzle(G, drops(B, k.per * 7.0f), 260, k.bite * 0.2f, k.fine * 2.7f, 0.65f, 0.012f, 2, [&](v3 p, v3 n) { return where(p, n) * step01(-0.05f, 0.30f, n.y); });      // 小雨只在朝天、往后仰的面上刻细沟；立着的面刻出来像木纹

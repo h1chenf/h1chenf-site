@@ -66,6 +66,6 @@ SETS = {
         dict(src='fall_a', reach=0.09, faces=20000, dense=NEAR, step=0.030, far=2.6, careful=True, see=SEE, rain=FALL),
     ]),
     'zc_far_a': dict(size=2048, rays=6, pieces=[
-        dict(src='far_a', reach=0.30, faces=3000, dense=NEAR, step=0.10, far=5.0, careful=True, see=SEE, rain=(120000, 0.10, 500, 0.998)),
+        dict(src='far_a', reach=0.22, faces=6000, dense=NEAR, step=0.070, far=5.0, careful=True, see=SEE, rain=(120000, 0.10, 500, 0.998)),
     ]),
 }

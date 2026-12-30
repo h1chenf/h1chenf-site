@@ -87,13 +87,7 @@
     0
    ],
    "damp": 1,
-   "wet": 0.6,
-   "grain": {
-    "tex": "@TEX@/zc_grain_dark_rock_02.png",
-    "tile": 2.0,
-    "bump": 0.7,
-    "tone": 0.55
-   }
+   "wet": 0.6
   }
  ],
  "shots": [

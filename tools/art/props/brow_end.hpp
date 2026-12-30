@@ -11,7 +11,9 @@ static float lip(v3 p) { return std::fmax(SHELF - p.y, 0.0f); }
 static float wetfoot(v3 p) { return step01(-3.1f, -3.65f, p.y); }                                                        // 贴水的一截是湿的（水在路面往下 3.58）
 // 掏空的地方里头那面：水淘出来不久，没有那层黑垢，淡一些；背着光还得看得见（主美要 1.5 到 2.5）
 static float inner(v3 p) { return step01(0.6f, -1.2f, p.z) * step01(-0.55f, -0.75f, p.y); }
-#define SHADE(p) (1.0f + 1.1f * inner(p))
+// 往右一层一层黑下去，接住台阶底下那块：崖边路那屏的右下角要压着一块黑（主美），两件当中也看不出一条缝
+static float dusk(v3 p) { const v3 w = W(p); return mix(1.0f, 0.27f, step01(103.4f, 107.5f, w.x + 1.1f * (notches(lvl(w) + 60.0f, 0.95f, 811) - 0.5f))); }
+#define SHADE(p) mix(0.80f * dusk(p), 3.6f, inner(p))
 #include "hide.hpp"
 #include "kernels.hpp"
 #include "peek.hpp"

@@ -19,21 +19,49 @@ static inline v3 face_of(v3 p) { return G.up(p, 0.040f); }
 #define AIM(p) face_of(p)                                     // 大的那层扫描的深浅从哪个方向取；真崖的起伏（crag.hpp）看这一点原来在哪个面上
 #endif
 
+// 镜头永远从正面看。侧着、躺着的面在画面里压成窄窄一条，上头的细花纹跟着压扁，看着像毛、像木纹：越侧越素，只留大的高低和深浅
+#ifndef CALM_SIDE
+#define CALM_SIDE 1.0f
+#endif
+static inline float facing(v3 n) { return mix(1.0f, step01(0.10f, 0.52f, std::fabs(n.z)), CALM_SIDE); }
+
 static float hide_skin(v3 p) {
 	v3 in = V(clampf(p.x, BOX.lo.x, BOX.hi.x), clampf(p.y, BOX.lo.y, BOX.hi.y), clampf(p.z, BOX.lo.z, BOX.hi.z));
 	if (in.x != p.x || in.y != p.y || in.z != p.z) return len(p - in) + 0.05f;
 	float d = G.at(p);
 	const float far = LOD_G > 50 ? 0.35f : 0.08f;                 // 草稿里扫描的高低一点没贴进格子，得早点开始问
 	if (d > far || d < -far) return d;
-	v3 n = face_of(p);
+	v3 n = face_of(p); const float see = facing(n);
 #ifdef CRAG
-	d -= dot(n, shove(p, 0) - shove(p, LOD_G));
+	d -= dot(n, shove(p, 0) - shove(p, LOD_G)) * mix(0.35f, 1.0f, see);
 	const v3 q = turned(p, n);
 #else
 	const v3 q = turned(p, n);
 	d -= MAIN().high(q, n, 0) - MAIN().high(q, n, LOD_G);
 #endif
-	return d - FINE().high(q, n, 0);
+	return d - FINE().high(q, n, 0) * mix(0.20f, 1.0f, see);
+}
+
+// 塔外的光永远从右后上方来。朝着光、可近处就给别的石头挡住的小台子，影子图常漏一条碎亮边：先涂黑、涂毛，漏了也不亮。
+// 往光那头放一束四根线，一米二以内全挡住才算；正好在影子边上的不动
+#ifndef SUNK
+#define SUNK 0.28f
+#endif
+static float sunk(v3 p, v3 n) {
+	static const v3 L = norm(V(0.45f, 0.55f, -0.70f)), A = norm(cross(L, V(0, 1, 0))), B = cross(L, A);
+	if (dot(n, L) < 0.02f) return 0;
+	const v3 o = p + n * 0.030f; float least = 1;
+	for (int i = 0; i < 4 && least > 0; i++) {
+		const v3 d = norm(L + A * (i & 1 ? 0.09f : -0.09f) + B * (i & 2 ? 0.09f : -0.09f)); float k = 1;
+		for (float t = 0.02f; t < 1.2f;) {
+			const float h = G.at(o + d * t);
+			k = std::fmin(k, sat(h / (0.004f + 0.06f * t)));
+			if (h < 0.003f) { k = 0; break; }
+			t += std::fmax(h * 0.9f, 0.015f);
+		}
+		least = std::fmin(least, 1.0f - k);
+	}
+	return least;
 }
 
 // 一缕一缕往下挂的水痕：长的长短的短，边是毛的。s 离沿多远，返回几成
@@ -51,7 +79,8 @@ static inline float drips(v3 p, float s, float longest, int seed) {
 static Paint hide_paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 	Paint c;
 	v3 N = face_of(p), M = N, A = AIM(p), q = turned(p, M); turned(p, A);
-	float f = fresh(p), tone = MAIN().tone(q, A, 0), fine = FINE().tone(q, M, 0), s = lip(p), e = jut(G, p, 0.05f), wide = jut(G, p, 0.15f);
+	const float see = facing(N);
+	float f = fresh(p), tone = std::pow(MAIN().tone(q, A, 0), mix(0.35f, 1.0f, see)), fine = std::pow(FINE().tone(q, M, 0), mix(0.25f, 1.0f, see)), s = lip(p), e = jut(G, p, 0.05f), wide = jut(G, p, 0.15f);
 	edge = sat(edge * 0.6f + sat(e * 1.8f)); cave = sat(std::fmax(cave, std::fmax(-e * 2.0f, -wide * 1.3f)));
 	float big = fbm(p * 0.55f, 3, 201), t = 0.46f * std::pow(0.40f, 0.95f - CALM) * std::pow(tone, CALM) * std::pow(fine, 0.55f) * (1.0f + 0.30f * big);
 	t = mix(t, t * 1.22f + 0.03f, f);
@@ -76,9 +105,12 @@ static Paint hide_paint(v3 p, v3 n, float flow, float ao, float cave, float edge
 #ifdef DEEP
 	a = a * mix(1.0f, 0.12f, DEEP(p));                           // 说好黑到底的地方
 #endif
+	const float blind = sunk(p, N);
+	a = a * mix(1.0f, SUNK, blind);
 	c.alb = V(clampf(a.x, 0.015f, 0.80f), clampf(a.y, 0.015f, 0.80f), clampf(a.z, 0.015f, 0.80f)) * TONE;
-	c.rough = clampf(mix(mix(mix(0.82f, 0.62f, dark), 0.42f, foot), 0.96f, m) + 0.7f * MAIN().rough(q, A, 0), 0.25f, 1.0f);
+	c.rough = clampf(mix(mix(mix(0.82f, 0.62f, dark), 0.42f, foot), 0.96f, m) + 0.7f * mix(0.35f, 1.0f, see) * MAIN().rough(q, A, 0), 0.25f, 1.0f);
 	c.damp = sat(0.22f + 0.60f * sat(flow) + 0.42f * dark + 0.45f * foot + 0.30f * cave - 0.40f * edge + 0.14f * gn(p * 2.2f, 229)) * mix(1.0f, 0.5f, m);
+	c.rough = mix(c.rough, 0.96f, blind); c.damp *= 1.0f - blind;
 	return c;
 }
 #ifndef OWN_SKIN
