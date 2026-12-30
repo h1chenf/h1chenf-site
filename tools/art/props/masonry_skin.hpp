@@ -139,12 +139,6 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 	return c;
 }
 #include "kernels.hpp"
-extern "C" int stones_out(float* out, int most) {        // 给 tumble.py：每块石头在哪、多大、怎么转着、会不会滚
-	int n = (int)STONES.size();
-	for (int i = 0; i < n && i < most; i++) {
-		const ash& s = STONES[i]; float* o = out + i * 20;
-		const float v[20] = {(float)s.kind, s.at.x, s.at.y, s.at.z, s.r.x, s.r.y, s.r.z, s.ax.x, s.ax.y, s.ax.z, s.ay.x, s.ay.y, s.ay.z, s.az.x, s.az.y, s.az.z, s.arc, s.R, (float)s.loose, (float)s.seed};
-		std::memcpy(o, v, sizeof v);
-	}
-	return n;
-}
+#ifdef DRAFT
+#include "ruin_black.hpp"
+#endif
