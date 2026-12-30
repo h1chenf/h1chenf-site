@@ -61,6 +61,7 @@ var args: Dictionary[String, String] = {}
 
 func _ready() -> void:
 	Keys.install()
+	Engine.max_fps = Engine.physics_ticks_per_second         # 人和镜头一秒只动这么多格，屏幕刷得再快，多画的也是一样的，白让机器发热。要改只能是它的整倍数，不然会抖
 	get_tree().auto_accept_quit = true
 	for a: String in OS.get_cmdline_user_args():
 		var kv: PackedStringArray = a.trim_prefix("--").split("=", true, 1)
