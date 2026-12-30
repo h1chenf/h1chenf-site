@@ -80,7 +80,8 @@ def at(q):
 
 
 g = 6.0
-body('ground', [(x, y, z) for x in (-g, g) for y in (o.ground - 0.5, o.ground) for z in (-g, g)], Matrix.Identity(4), False)
+mid = float(BOX[0] + BOX[3]) / 2                                # 盒子不在正当中的（崖脚那两面墙），地面跟着盒子走
+body('ground', [(mid + x, y, z) for x in (-g, g) for y in (o.ground - 0.5, o.ground) for z in (-g, g)], Matrix.Identity(4), False)
 moving = {}
 for i in range(n):
     q = pose[i]
@@ -109,7 +110,7 @@ rows, stir = {}, []
 gone, out = 0, []
 for k in sorted(moving):
     m = moving[k].matrix_world.copy()
-    if m[1][3] < o.ground - 0.3 or max(abs(m[0][3]), abs(m[2][3])) > o.far:      # 一开始就卡在别的石头里、弹飞了的：不要了
+    if m[1][3] < o.ground - 0.3 or max(abs(m[0][3] - mid), abs(m[2][3])) > o.far:      # 一开始就卡在别的石头里、弹飞了的：不要了
         m.translation = (0, -90, 0)
         gone += 1
     else:                                                       # 滚到盒子外头去的：会被盒子切一刀，也不要
@@ -128,6 +129,6 @@ for k, d in zip(sorted(moving), stir):
     c = moving[k].matrix_world.translation
     if 0.004 < d < 50:
         print('  第 %d 块没停稳：动了 %.3f 米，在 %.2f, %.2f, %.2f' % (k, d, *c))
-xz = np.array([q for q in (moving[k].matrix_world.translation for k in sorted(moving)) if q.y > o.ground - 0.3])
+xz = np.array([q for q in (moving[k].matrix_world.translation for k in sorted(moving)) if q.y > o.ground - 0.3]).reshape(-1, 3)
 print('落在 x %.2f 到 %.2f，z %.2f 到 %.2f' % (xz[:, 0].min(), xz[:, 0].max(), xz[:, 2].min(), xz[:, 2].max()))
 print('滚完了，%.1f 秒；弹飞不要的 %d 块，滚出盒子不要的 %d 块 %s' % (time.time() - t0, gone, len(out), out))
