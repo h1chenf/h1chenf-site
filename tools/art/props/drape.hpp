@@ -116,6 +116,7 @@ struct woven {                                                       // 落定�
 	v3 o{}; float h = 0.0026f, th = 0.0022f; int nx = 0, ny = 0, nz = 0;
 	struct tri { v3 a, b, c; float ua, va, ub, vb, uc, vc; };
 	std::vector<tri> T; std::vector<int> who; std::vector<float> F;         // 每格最近的那片三角、离表面多远
+	bool soft = false;                                              // 格子粗的大布写 true：在各件自己的 .cpp 里写一句 static const bool SOFT_ = (CLOTH_.soft = true);
 	std::vector<v3> cork; float cork_r = 0;                              // 塞子：扎口中间会漏一个洞，球从那儿滚进去里头就空了；在洞里塞几个球
 	static float gap(v3 p, const tri& t, float* u, float* v) {                  // 点到三角多远（平方），落在布上哪儿
 		v3 ab = t.b - t.a, ac = t.c - t.a, ap = p - t.a;
@@ -128,33 +129,39 @@ struct woven {                                                       // 落定�
 		return dot(e, e);
 	}
 	size_t at_(int i, int j, int k) const { return ((size_t)k * ny + j) * nx + i; }
-	// 收一张布进来：先揉一遍，再加密一倍，折子才圆。ou、ov 是这张布的位置从哪儿数起
-	void add(const sheet& s, float ou = 0, float ov = 0) {
-		int n = s.nx * s.ny; std::vector<v3> p = s.x, t = p;
-		for (int j = 0; j < s.ny; j++) for (int i = 0; i < s.nx; i++) {
-			int m = s.id(i, j); if (s.hole[m]) continue;
-			v3 g = V(0, 0, 0); int c = 0;
-			for (int e = 0; e < 4; e++) { int a = i + (e == 0) - (e == 1), b = j + (e == 2) - (e == 3); if (a < 0 || b < 0 || a >= s.nx || b >= s.ny || s.hole[s.id(a, b)]) continue; g = g + p[s.id(a, b)]; c++; }
-			if (c == 4) t[m] = mix(p[m], g * 0.25f, 0.55f);
+	// 收一张布进来：先揉一遍，再加密一倍，折子才圆。ou、ov 是这张布的位置从哪儿数起；times = 加密几回、knead = 揉几遍：格子粗（两厘米往上）的大布写 2、4，不然让光一擦看得见一格一格的
+	void add(const sheet& s, float ou = 0, float ov = 0, int times = 1, int knead = 1) {
+		std::vector<v3> p = s.x, t = p; std::vector<uint8_t> no = s.hole; int W = s.nx, H_ = s.ny; float z = s.s;
+		for (int k_ = 0; k_ < knead; k_++) {
+			t = p;
+			for (int j = 0; j < s.ny; j++) for (int i = 0; i < s.nx; i++) {
+				int m = s.id(i, j); if (s.hole[m]) continue;
+				v3 g = V(0, 0, 0); int c = 0;
+				for (int e = 0; e < 4; e++) { int a = i + (e == 0) - (e == 1), b = j + (e == 2) - (e == 3); if (a < 0 || b < 0 || a >= s.nx || b >= s.ny || s.hole[s.id(a, b)]) continue; g = g + p[s.id(a, b)]; c++; }
+				if (c == 4) t[m] = mix(p[m], g * 0.25f, 0.55f);
+			}
+			p.swap(t);
 		}
-		p.swap(t); (void)n;
-		auto P = [&](int i, int j, int a, int b) { int m = s.id(std::min(std::max(i, 0), s.nx - 1), std::min(std::max(j, 0), s.ny - 1)); return s.hole[m] ? p[s.id(a, b)] : p[m]; };
-		const int W = s.nx * 2 - 1, H_ = s.ny * 2 - 1;
-		std::vector<v3> f(W * H_); std::vector<uint8_t> no(W * H_, 0);
-		for (int j = 0; j < H_; j++) for (int i = 0; i < W; i++) {
-			int a = i / 2, b = j / 2; bool x = i & 1, y = j & 1;
-			bool gone = s.hole[s.id(a, b)] || (x && s.hole[s.id(a + 1, b)]) || (y && s.hole[s.id(a, b + 1)]) || (x && y && s.hole[s.id(a + 1, b + 1)]);
-			no[j * W + i] = gone; if (gone) continue;
-			auto row = [&](int r) { return x ? (P(a, r, a, b) + P(a + 1, r, a, b)) * 0.5625f - (P(a - 1, r, a, b) + P(a + 2, r, a + 1, b)) * 0.0625f : P(a, r, a, b); };
-			f[j * W + i] = y ? (row(b) + row(b + 1)) * 0.5625f - (row(b - 1) + row(b + 2)) * 0.0625f : row(b);
+		for (int r_ = 0; r_ < times; r_++) {
+			const int w = W, h_ = H_; auto id = [&](int i, int j) { return j * w + i; };
+			auto P = [&](int i, int j, int a, int b) { int m = id(std::min(std::max(i, 0), w - 1), std::min(std::max(j, 0), h_ - 1)); return no[m] ? p[id(a, b)] : p[m]; };
+			W = w * 2 - 1; H_ = h_ * 2 - 1; z *= 0.5f;
+			std::vector<v3> f(W * H_); std::vector<uint8_t> n2(W * H_, 0);
+			for (int j = 0; j < H_; j++) for (int i = 0; i < W; i++) {
+				int a = i / 2, b = j / 2; bool x = i & 1, y = j & 1;
+				bool gone = no[id(a, b)] || (x && no[id(a + 1, b)]) || (y && no[id(a, b + 1)]) || (x && y && no[id(a + 1, b + 1)]);
+				n2[j * W + i] = gone; if (gone) continue;
+				auto row = [&](int r) { return x ? (P(a, r, a, b) + P(a + 1, r, a, b)) * 0.5625f - (P(a - 1, r, a, b) + P(a + 2, r, a + 1, b)) * 0.0625f : P(a, r, a, b); };
+				f[j * W + i] = y ? (row(b) + row(b + 1)) * 0.5625f - (row(b - 1) + row(b + 2)) * 0.0625f : row(b);
+			}
+			p.swap(f); no.swap(n2);
 		}
-		float z = s.s * 0.5f;
 		for (int j = 0; j + 1 < H_; j++) for (int i = 0; i + 1 < W; i++) {
 			int a = j * W + i, b = a + 1, c = a + W, d = c + 1;
 			if (no[a] || no[b] || no[c] || no[d]) continue;
 			float u = ou + i * z, v = ov + j * z;
-			if ((i + j) & 1) { T.push_back({f[a], f[b], f[c], u, v, u + z, v, u, v + z}); T.push_back({f[b], f[d], f[c], u + z, v, u + z, v + z, u, v + z}); }
-			else { T.push_back({f[a], f[b], f[d], u, v, u + z, v, u + z, v + z}); T.push_back({f[a], f[d], f[c], u, v, u + z, v + z, u, v + z}); }
+			if ((i + j) & 1) { T.push_back({p[a], p[b], p[c], u, v, u + z, v, u, v + z}); T.push_back({p[b], p[d], p[c], u + z, v, u + z, v + z, u, v + z}); }
+			else { T.push_back({p[a], p[b], p[d], u, v, u + z, v, u + z, v + z}); T.push_back({p[a], p[d], p[c], u, v, u + z, v + z, u, v + z}); }
 		}
 	}
 	// 量成格子。half 是半个布厚，cell 格子多密；窄过 ball 的缝拿一个球滚一遍填平（里头封死的空也当实心），折子之间就不会留下见不着底的黑缝
@@ -228,6 +235,14 @@ struct woven {                                                       // 落定�
 		const float* q = &F[at_(i, j, k)]; const size_t Y = nx, Z = (size_t)nx * ny;
 		float d = mix(mix(mix(q[0], q[1], x), mix(q[Y], q[Y + 1], x), y), mix(mix(q[Z], q[Z + 1], x), mix(q[Z + Y], q[Z + Y + 1], x), y), z);
 		if (d > 0.008f || d < -0.008f) return d;
+		if (soft) {                                                    // 直着连格子，光一擦一鳞一鳞的；换成二次的曲线，面就顺了
+			int a = (int)std::floor(e.x + 0.5f), b = (int)std::floor(e.y + 0.5f), c = (int)std::floor(e.z + 0.5f);
+			if (a > 0 && b > 0 && c > 0 && a + 1 < nx && b + 1 < ny && c + 1 < nz) {
+				auto w = [](float t, float* o_) { o_[0] = 0.5f * sqr(0.5f - t); o_[1] = 0.75f - t * t; o_[2] = 0.5f * sqr(0.5f + t); };
+				float X[3], Y_[3], Z_[3]; w(e.x - a, X); w(e.y - b, Y_); w(e.z - c, Z_); d = 0;
+				for (int r = 0; r < 3; r++) for (int m = 0; m < 3; m++) { const float* l = &F[at_(a - 1, b + m - 1, c + r - 1)]; d += Z_[r] * Y_[m] * (X[0] * l[0] + X[1] * l[1] + X[2] * l[2]); }
+			}
+		}
 		int seen[8], ns = 0; float best = 1e9f;
 		for (int c = 0; c < 8; c++) {
 			int t = who[at_(i + (c & 1), j + (c >> 1 & 1), k + (c >> 2))];

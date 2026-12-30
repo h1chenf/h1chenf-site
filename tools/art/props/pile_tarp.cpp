@@ -1,19 +1,32 @@
-// 盖着的行李堆：一村人的箱子码在一处，拿一块旧油布盖着，两道绳勒在箱子跟箱子的缝里，绳头压着石头。箱角一个个顶出来。
+// 盖着的行李堆：一村人的箱子码在一处，拿一块旧油布盖着，两道绳勒在箱子跟箱子的缝里，绳头压着石头。箱角一个个顶出来，右边扣着的凳子把布顶出尖来。
 // 右前角的油布早烂掉了，露出一只木箱；箱子前脸烂穿了一块，里头是空的。
 #include "core.hpp"
 static const box BOX{V(-1.62f, -0.03f, -0.92f), V(1.16f, 1.27f, 1.00f)};
 static const float CELL = 0.0085f, LOW = 0.22f;
 #define SEWN
 #include "goods.hpp"
+#include "rods.hpp"
 
 struct bx { v3 c, r; float yaw, roll; int id; };
 static const bx B[] = {
-	{V(-0.330f, 0.265f, -0.040f), V(0.430f, 0.285f, 0.290f), 0.05f, 0.0f, 11}, {V(-0.290f, 0.745f, -0.070f), V(0.300f, 0.195f, 0.225f), -0.13f, 0.030f, 12}, {V(-0.335f, 1.025f, -0.060f), V(0.165f, 0.085f, 0.135f), 0.30f, -0.075f, 13},
-	{V(0.540f, 0.215f, 0.020f), V(0.370f, 0.235f, 0.270f), -0.10f, 0.0f, 14}, {V(0.545f, 0.540f, -0.060f), V(0.235f, 0.090f, 0.185f), 0.24f, -0.055f, 15}, {V(-1.050f, 0.400f, -0.020f), V(0.190f, 0.420f, 0.225f), 0.14f, 0.055f, 16}};
+	{V(-0.330f, 0.265f, -0.040f), V(0.430f, 0.285f, 0.290f), 0.05f, 0.0f, 11}, {V(-0.290f, 0.745f, -0.070f), V(0.300f, 0.195f, 0.225f), -0.13f, 0.030f, 12}, {V(-0.440f, 1.030f, -0.060f), V(0.160f, 0.092f, 0.140f), 0.22f, -0.060f, 13},
+	{V(0.540f, 0.215f, 0.020f), V(0.370f, 0.235f, 0.270f), -0.10f, 0.0f, 14}, {V(0.560f, 0.4680f, 0.040f), V(0.188f, 0.0170f, 0.150f), 0.24f, 0.0f, 15}, {V(-1.050f, 0.400f, -0.020f), V(0.190f, 0.420f, 0.225f), 0.14f, 0.055f, 16}};
 static inline v3 in_box(v3 p, const bx& b) { return into(p - b.c, b.yaw, 0.0f, -b.roll); }
+// 右边木箱上头扣着一只四条腿的凳子：腿朝天，把油布顶出尖来；右前那条腿从烂掉的布角里露着
+static v3 st(float x, float y, float z) { return V(0.560f, 0.468f, 0.040f) + roty(V(x, y, z), -0.24f); }
+static limb leg(int k) {
+	float a = k & 1 ? 1.0f : -1.0f, b = k & 2 ? 1.0f : -1.0f, h_ = k == 0 ? 0.285f : 0.345f + 0.012f * (rnd1(k, 771) - 0.5f);           // 左后那条断短了一截
+	return grow({st(a * 0.140f, 0.008f, b * 0.106f), st(a * 0.149f, 0.45f * h_, b * 0.115f), st(a * (0.160f + 0.006f * (rnd1(k, 772) - 0.5f)), h_, b * 0.126f)}, {0.0190f, 0.0178f, 0.0145f}, 61 + k, 0.95f + 0.2f * rnd1(k, 773));
+}
+static const limb LG[4] = {leg(0), leg(1), leg(2), leg(3)};
+static const limb RUNG[3] = {grow({st(-0.150f, 0.175f, -0.112f), st(-0.152f, 0.172f, 0.114f)}, {0.0098f, 0.0090f}, 66, 1.1f), grow({st(0.150f, 0.186f, -0.112f), st(0.152f, 0.180f, 0.114f)}, {0.0098f, 0.0092f}, 67, 1.1f), grow({st(-0.150f, 0.174f, 0.004f), st(0.151f, 0.183f, -0.004f)}, {0.0095f, 0.0095f}, 68, 1.0f)};
+static float legs(v3 p) {                                              // 只给落布的时候碰
+	v3 l = roty(p - V(0.560f, 0.468f, 0.040f), 0.24f); if (std::fabs(l.x) > 0.26f || std::fabs(l.z) > 0.23f || l.y > 0.45f || l.y < -0.10f) return std::fmax(std::fmax(std::fabs(l.x) - 0.19f, std::fabs(l.z) - 0.15f), std::fmax(l.y - 0.37f, -l.y));
+	float d = 9.0f; for (const limb& m : LG) { v3 a = m.k.q.front(), b = m.k.q.back(), ba = b - a, pa = p - a; float t = sat(dot(pa, ba) / dot(ba, ba)); d = std::fmin(d, len(pa - ba * t) - 0.0175f); } return d;
+}
 static float boxes(v3 p) {
 	float d = 9.0f; for (const bx& b : B) d = std::fmin(d, brick(in_box(p, b), b.r, 0.012f));
-	v3 l = p - V(-0.066f, 1.000f, -0.030f), r = V(0.096f, 0.074f, 0.150f), u = V(l.x / r.x, l.y / r.y, l.z / r.z); return std::fmin(d, (len(u) - 1.0f) * 0.074f);          // 箱子顶上还塞着一个软包袱，不全是方的
+	v3 l = p - V(-0.128f, 0.972f, -0.030f), r = V(0.118f, 0.066f, 0.150f), u = V(l.x / r.x, l.y / r.y, l.z / r.z); return std::fmin(std::fmin(d, legs(p)), (len(u) - 1.0f) * 0.066f);          // 最高那只箱子靠左，右边的台子上塞着一个软包袱：一级一级往下斜，正正一个圆顶立着像碑
 }
 // 看得见的那只箱子：四面横板，一块一块的
 static inline float hollow(v3 l) { return brick(l - V(0.075f, -0.005f, 0.150f), V(0.215f, 0.180f, 0.098f), 0.010f); }        // 前脸后头掏空的一块
@@ -56,8 +69,8 @@ static const hoop_ HP[2] = {taut(TX[0], 0.600f, -0.560f), taut(TX[1], 0.620f, -0
 
 // 油布：一开头就顺着箱子一级一级折好（只在左右方向折，布没拉长），再让前后两头垂下来
 static const float SP = 0.0235f, ST = 0.0085f;
-static const v3 STEP[] = {V(-2.27f, 0.885f, 0), V(-0.775f, 0.885f, 0), V(-0.760f, 0.610f, 0), V(-0.650f, 0.610f, 0), V(-0.640f, 0.990f, 0), V(-0.560f, 0.990f, 0), V(-0.550f, 1.160f, 0), V(-0.118f, 1.160f, 0), V(-0.108f, 1.090f, 0), V(0.062f, 1.090f, 0),
-	V(0.074f, 0.610f, 0), V(0.150f, 0.605f, 0), V(0.165f, 0.505f, 0), V(0.240f, 0.505f, 0), V(0.250f, 0.680f, 0), V(0.850f, 0.680f, 0), V(0.862f, 0.500f, 0), V(1.120f, 0.500f, 0)};
+static const v3 STEP[] = {V(-2.27f, 0.885f, 0), V(-0.775f, 0.885f, 0), V(-0.760f, 0.610f, 0), V(-0.650f, 0.610f, 0), V(-0.640f, 1.170f, 0), V(-0.232f, 1.170f, 0), V(-0.222f, 1.065f, 0), V(0.062f, 1.065f, 0),
+	V(0.074f, 0.610f, 0), V(0.150f, 0.605f, 0), V(0.165f, 0.505f, 0), V(0.335f, 0.505f, 0), V(0.345f, 0.880f, 0), V(0.780f, 0.880f, 0), V(0.790f, 0.505f, 0), V(1.120f, 0.500f, 0)};
 static float along(float s, v3* at) {                                // 顺着这条折线走 s 米到哪儿；答全长
 	float l = 0; const int n = sizeof STEP / sizeof STEP[0]; if (at) *at = STEP[n - 1];
 	bool got = !at; for (int i = 0; i + 1 < n; i++) { float d = len(STEP[i + 1] - STEP[i]); if (!got && s < l + d) { *at = mix(STEP[i], STEP[i + 1], std::fmax(s - l, 0.0f) / d); got = true; } l += d; }
@@ -68,9 +81,10 @@ static const float MID = 0.5f * (NY - 1) * SP - 0.03f;                          
 // 右前角烂掉的那条边：大于 0 就没布了。t 顺着左右，a 顺着前后
 static float gone(float t, float a) {
 	float z = a - MID, u = t - 3.90f;                                              // u：从右头那道绳算起，往右多远
-	float e = z - (0.800f - 0.620f * std::pow(sat(u / 1.15f), 0.80f)) - 9.0f * std::fmax(0.02f - u, 0.0f);
+	float e = z - (0.800f - 0.640f * std::pow(sat(u / 1.02f), 0.90f)) - 9.0f * std::fmax(0.02f - u, 0.0f);
 	return e + 0.045f * gn(V(t * 3.6f, a * 3.6f, 0.5f), 744) + 0.022f * gn(V(t * 11.0f, a * 11.0f, 0.5f), 745);
 }
+static const bool SOFT_ = (CLOTH_.soft = true);
 static float solid(v3 p) { return boxes(p); }
 static void cover() {
 	sheet c; c.stiff = 0.50f; c.thick = 0.0175f; c.stretch = 0.2f; c.rub = 0.55f; c.floor_y = 0.010f; c.dt = 1.0f / 600.0f;
@@ -87,7 +101,7 @@ static void cover() {
 			p.z -= gz / l * mv; p.y -= gy / l * mv;
 		}
 	});
-	CLOTH_.add(c); CLOTH_.take(0.0062f, 0.0078f, 0.009f);
+	CLOTH_.add(c, 0, 0, 2, 4); CLOTH_.take(0.0062f, 0.0066f, 0.009f);
 }
 static strand cord(int e) {
 	std::vector<v3> c; const hoop_& h = HP[e];
@@ -118,7 +132,9 @@ static float stitched(const hit& q) {
 	return -0.0022f * in + 0.0014f * bell(hem - 0.012f, 0.003f) - 0.0022f * bell(hem - 0.012f, 0.0035f) * step01(0.28f, 0.18f, f) - 0.0024f * step01(0.026f, 0.023f, e) - 0.0026f * step01(0.013f, 0.010f, seam_) + 0.0016f * bell(seam_ - 0.007f, 0.0018f);
 }
 static void build(v3 p, hit& h) {
-	put(h, crate(p, B[3], 3)); put(h, crate(p, B[4], 2));
+	put(h, crate(p, B[3], 3)); put(h, crate(p, B[4], 1));
+	for (const limb& m : LG) put(h, branch(p, m, 0.0f));
+	for (const limb& m : RUNG) put(h, branch(p, m, 0.0f));
 	hit core; core.id = 9; core.tone = 0.05f; core.d = std::fmax(std::fmax(boxes(p) + 0.018f, -hollow(in_box(p, B[3]))), -p.y); core.t = p.x; core.a = p.y; core.b = p.z; put(h, core);
 	hit c = cloth(p, CLOTH_, 1, 0.50f); c.deep = 0.06f;
 	if (std::fabs(c.d) < 0.0079f && c.t + c.a > 0) { cut(c, std::fmin(c.t, (NX - 1) * SP - c.t) - 0.006f - 0.010f * gn(V(c.a * 9.0f, 0.5f, 0), 742) - 0.004f * gn(V(c.a * 50.0f, 0.5f, 0), 743), 0.003f); cut(c, std::fmin(c.a, (NY - 1) * SP - c.a) - 0.006f - 0.010f * gn(V(c.t * 9.0f, 3.5f, 0), 744) - 0.004f * gn(V(c.t * 50.0f, 3.5f, 0), 745), 0.003f);
