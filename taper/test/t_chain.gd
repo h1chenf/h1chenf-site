@@ -1,7 +1,8 @@
 extends RefCounted
 ## 连着走：五间试验房首尾接起来（rooms/film/chain.gd）。没开的时候哪一间都跟原来一样，两头走不出去；
 ## 开了以后从崖边路跑到塌石、再走回来，一间不落，换过去站得稳、在画里，镜头已经停在那一幅上。
-## 换房间那一下是一块黑石头扫过去（ui/sweep.gd）：全盖严了才换，一共多长跟黑一下一样，哪种屏幕都盖得严。
+## 换房间那一下是一块黑石头扫过去（ui/sweep.gd）：全盖严了才换，一个口子一块石头，一共多长跟黑一下一样，哪种屏幕都盖得严。
+## 往右下完台阶那一处不黑也不扫，他一脚踩下去的那一格直接切；往回上台阶照旧扫。
 
 const Chain: GDScript = preload("res://rooms/film/chain.gd")
 const Sweep: GDScript = preload("res://ui/sweep.gd")
@@ -64,7 +65,10 @@ func run(t: Node) -> void:
 		var halt: int = 0
 		var miss: float = 0.0
 		var bare: int = 0                        # 换的那一格石头没盖严，几回
-		var long: PackedInt32Array = []          # 每换一回一共几格
+		var used: Array = []                     # 每回扫的是哪块石头
+		var cut: int = 0                         # 直接切了几回：没有石头、不黑，正好一脚踩下去
+		var sole: float = NAN                    # 上一格踩着地的那只脚在身前多远
+		var long: PackedInt32Array = []          # 每扫一回一共几格
 		var n: int = 0
 		if q[1]:                                 # 往右跑着去：点一下再按住
 			await t.tap(q[0])
@@ -79,8 +83,13 @@ func run(t: Node) -> void:
 				long.append(n)
 				n = 0
 			if m.room_id != got[-1]:
-				bare += int(absf(m._sweep.gone - 1.0) > 0.01 or not m._sweep.visible or m._black.color.a > 0.0)
 				var w: Dictionary = Chain.ROOMS[got[-1]]["ways"].filter(func(v: Dictionary) -> bool: return v["to"] == m.room_id)[0]
+				if w.has("cut"):
+					var now: float = h.loco.foot()
+					cut += int(m._door < 0 and not m._sweep.visible and m._black.color.a == 0.0 and not is_nan(now) and (is_nan(sole) or now - sole > 0.2))
+				else:
+					bare += int(absf(m._sweep.gone - 1.0) > 0.01 or not m._sweep.visible or m._black.color.a > 0.0)
+					used.append(m._sweep.rock)
 				if w.has("in"):
 					miss = maxf(miss, absf(h.position.x - w["in"]))
 				got.append(m.room_id)
@@ -99,6 +108,7 @@ func run(t: Node) -> void:
 				edge = minf(edge, minf(s, 1.0 - s))
 			stuck = stuck + 1 if absf(h.position.x - last) < 0.001 else 0
 			last = h.position.x
+			sole = h.loco.foot()
 			if stuck > 40 and m._door < 0:
 				break
 		t.release()
@@ -111,14 +121,20 @@ func run(t: Node) -> void:
 		t.ok(edge > 0.015, way + "，人一直在画里", edge)
 		t.ok(slip < 0.02, way + "，换过去镜头已经停在那一幅上，只差石头带着挪的那一点", slip)
 		t.ok(bare == 0, way + "，石头把旧的画面全盖住了才换，没有黑一下", bare)
-		t.ok(long.size() == 4 and Array(long).all(func(i: int) -> bool: return absi(i - DOOR) <= 1), way + "，换一回跟黑一下一样长", long)
+		if q[1]:
+			t.ok(cut == 1, way + "，台阶脚下那一处没有石头也不黑，一脚踩下去的那一格直接切", cut)
+		else:
+			t.ok(cut == 0, way + "，上台阶那一处照旧扫", cut)
+		var twin: Array = used.filter(func(r: Array) -> bool: return used.count(r) > 1)
+		t.ok(used.size() == (3 if q[1] else 4) and twin.is_empty(), way + "，一个口子一块石头，没有重样的", [used.size(), twin.size()])
+		t.ok(long.size() == used.size() and Array(long).all(func(i: int) -> bool: return absi(i - DOOR) <= 1), way + "，石头扫一回跟黑一下一样长", long)
 		t.ok(not m._sweep.visible and m.cam.slide == 0.0, way + "，换完石头收走了，镜头不多挪", [m._sweep.gone, m.cam.slide])
 	t.ok(m.room_id == "edge" and h.position.x < -12.0, "走回到崖边路最左头", [m.room_id, h.position.x])
 
 	# 按 Z 重来、倒下，正扫着也得收干净
 	for how: String in ["重来", "倒下"]:
-		m.enter_room("edge")
-		await t.put(10.6)
+		m.enter_room("shore")
+		await t.put(8.8)
 		t.hold("right")
 		for i: int in 60:
 			await t.ticks(1)
@@ -135,18 +151,48 @@ func run(t: Node) -> void:
 		await t.ticks(90)
 
 	# 换房间那一格机器愣一下，愣完一口气补好几格：石头得等画面又动起来再走，不然一睁眼已经过去半截
+	m.enter_room("shore")
+	await t.put(8.8)
+	t.hold("right")
+	for i: int in 60:
+		await t.ticks(1)
+		if m.room_id == "foot":
+			break
+	for i: int in 8:
+		m.tick()
+	t.ok(m.room_id == "foot" and absf(m._sweep.gone - 1.0) < 0.01, "愣完一口气补八格，石头还全盖着", m._sweep.gone)
+	t.release()
+	await t.ticks(60)
+
+	# 直接切的那一处：站着不动不换，一脚踩下去才换；机器愣着的时候他停在这一脚上，愣完不会往前跳一截
 	m.enter_room("edge")
-	await t.put(10.6)
+	await t.put(11.1, m.room.height(11.1))
+	await t.ticks(60)
+	var stood: String = m.room_id
 	t.hold("right")
 	for i: int in 60:
 		await t.ticks(1)
 		if m.room_id == "shore":
 			break
+	var foot: float = h.position.x
 	for i: int in 8:
-		m.tick()
-	t.ok(m.room_id == "shore" and absf(m._sweep.gone - 1.0) < 0.01, "愣完一口气补八格，石头还全盖着", m._sweep.gone)
+		m._physics_process(1.0 / 60.0)
+	t.ok(stood == "edge" and m.room_id == "shore", "站在台阶脚下不动不换，迈开一步踩下去才切", [stood, m.room_id])
+	t.ok(h.position.x == foot, "切过去机器愣着，一口气补八格，他还停在那一脚上", h.position.x - foot)
+	await t.ticks(20)
+	t.ok(h.position.x > foot + 0.2, "愣完接着往前走，手上按着的键没丢", h.position.x - foot)
 	t.release()
-	await t.ticks(60)
+	m.enter_room("edge")
+	await t.put(10.4, m.room.height(10.4))
+	t.hold("right")
+	for i: int in 60:
+		await t.ticks(1)
+		if h.position.x > 11.0:
+			break
+	t.release()
+	await t.tap("dodge")
+	await t.ticks(40)
+	t.ok(m.room_id == "shore" and m._door < 0, "影穿着冲过台阶脚下，也切得过去", [m.room_id, h.position.x])
 
 	Chain.turn(true, true)
 	m.enter_room("edge")
@@ -163,23 +209,31 @@ func run(t: Node) -> void:
 	Chain.turn(false)
 	win.size = was
 
-	# 石头够不够大：竖一点、方一点、带鱼屏都算上，盖住的时候一点不漏，没来和走了的时候一点不剩
+	# 石头够不够大：竖一点、方一点、带鱼屏都算上，盖住的时候一点不漏，没来和走了的时候一点不剩；边是斜的，不是一条竖线
 	var s: Sweep = Sweep.new()
 	s.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	off.clear()
 	for shape: float in [4.0 / 3.0, 16.0 / 10.0, 16.0 / 9.0, 21.0 / 9.0]:
 		s.size = Vector2(1000.0 * shape, 1000.0)
-		for q: Array in [[0.0, Sweep.FRONT, 1.0, false], [1.0, Sweep.FRONT, 1.0, true], [1.001, Sweep.BACK, -1.0, true], [2.0, Sweep.BACK, -1.0, false]]:
-			s.to(q[0])
-			var now: Vector2 = s.where()
-			for p: Vector2 in q[1]:
-				var a: float = now.x + q[2] * p.x                       # 实心的从哪儿到哪儿
-				var b: float = now.x + q[2] * (Sweep.DEEP + Sweep.BODY)
-				var haze: float = now.x + q[2] * (p.x - now.y)          # 糊开的边最远到哪儿
-				var full: bool = minf(a, b) <= 0.001 and maxf(a, b) >= shape - 0.001
-				var none: bool = minf(haze, b) >= shape - 0.001 or maxf(haze, b) <= 0.001
-				if full != q[3] or none == q[3]:
-					off.append("屏幕 %.2f，扫到 %.1f，高 %.2f 那儿" % [shape, q[0], p.y])
+		for id: String in Sweep.ROCKS:
+			for q: Array in [[0.0, 1.0, false], [1.0, 1.0, true], [1.001, -1.0, true], [2.0, -1.0, false]]:
+				for way: int in [1, -1]:
+					s.to(q[0], way, id)
+					var now: Vector2 = s.where()
+					var full: bool = true                                     # 从这条边到石头身子那头，实心的把整屏都占了
+					var none: bool = true                                     # 连糊开的边都在画外
+					for p: Vector2 in s.line():
+						var a: float = now.x + q[1] * p.x
+						var b: float = now.x + q[1] * Sweep.BODY
+						var haze: float = now.x + q[1] * (p.x - now.y)
+						full = full and minf(a, b) <= 0.001 and maxf(a, b) >= shape - 0.001
+						none = none and (minf(haze, b) >= shape - 0.001 or maxf(haze, b) <= 0.001)
+					if full != q[2] or none == q[2]:
+						off.append("屏幕 %.2f，%s，往 %d 扫到 %.1f" % [shape, id, way, q[0]])
+	for id: String in Sweep.ROCKS:
+		for l: Array in Sweep.ROCKS[id]:
+			if l[0].y != 0.0 or l[-1].y != 1.0 or l.size() < 8 or l.map(func(p: Vector2) -> float: return p.x).max() < 0.2 or l.map(func(p: Vector2) -> float: return p.x).min() != 0.0:
+				off.append(id + " 的外形不对")
 	s.free()
 	t.ok(off.is_empty(), "哪种屏幕都盖得严，来以前、走以后都干干净净在画外", [off.size(), off.slice(0, 3)])
 	m.enter_room("grey")

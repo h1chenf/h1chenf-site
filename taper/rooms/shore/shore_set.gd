@@ -19,7 +19,8 @@ const THINGS: Array[Array] = [
 	["zc_snag_rock", Vector3(3.9, -0.06, -3.0), Vector3.ZERO, 1.0, {"lift": 0.35}],
 	["zc_lean_a", Vector3(10.0, 0.0, -3.8), Vector3.ZERO, 1.0, {}],
 	["zc_toe_a", Vector3(-3.0, 0.0, 9.0), Vector3.ZERO, 1.0, {}],
-	["zc_ruin_barred_bar", Vector3(7.6, -0.02, -3.85), Vector3(-20, 0, 0), 1.0, {}],         # 拦在口子里的旧房梁，两头搭在洞口两边的石头上
+	["zc_ruin_barred_one", Vector3(7.6, -0.02, -3.85), Vector3(-20, 0, 0), 1.0, {"lift": 0.5, "wet": 0.2}],         # 斜卡在口子里的一根旧房梁。只许一根：两根交叉着，涂黑了像一张脸
+	["zc_ruin_barred_one_tuft", Vector3(7.6, -0.02, -3.85), Vector3(-20, 0, 0), 1.0, {}],
 	["zc_slab_end", Vector3(-0.8, 0.0, 0.42), Vector3.ZERO, 1.0, {"lift": 0.8}],
 	["zc_fence_slump", Vector3(2.05, 0.0, 0.0), Vector3.ZERO, 1.0, {}],         # 塌进水里的一段木头路沿，断开那条直黑边
 	["zc_stone:b", Vector3(5.8, -0.56, 2.5), Vector3(14, 0, 0), 1.0, {"lift": 0.4}],       # 路沿底下一块泡在水里的，免得路沿是一条直的黑边

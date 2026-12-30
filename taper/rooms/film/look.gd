@@ -47,7 +47,7 @@ const TIERS: Array[Dictionary] = [
 ## 一秒最多画几张：跟游戏的格数一样。人、鹤、镜头一格才动一回，多画的那几张只有雨和水汽在变，看不出更顺；
 ## 显卡白白多跑一倍，笔记本几分钟就烫得处理器自己降速，那才是真的卡（12-30 在飞宇电脑上限 120 时量到的）。要改只能改成六十的整倍数，不然一格画一张、一格画两张，看着抖。
 const MOST: int = 60
-const KEEP: float = 0.9              ## 雾每一帧留几成上一帧的，剩下的现算。引擎原来就是这个数，雾靠它才不闪
+const KEEP: float = 0.97             ## 雾每一帧留几成上一帧的，剩下的现算。引擎原来是 0.9：它每一帧换个地方取雾，墙脚那种一两米厚的薄雾就一秒明暗十来下，0.97 小到看不出
 const SAY: float = 10.0              ## 进门头几秒在左下角写一行有哪几个键，写完就收，画面上不留字
 const WARM: int = 40                 ## 换了开关以后头几帧不算
 const TAKE: int = 120                ## 每样量几帧
@@ -277,6 +277,7 @@ func _process(delta: float) -> void:
 		var k: float = 1.0 + 0.10 * _noise.get_noise_1d(_t * 5.3 + i * 40.0) + 0.05 * _noise.get_noise_1d(_t * 17.0 + i * 9.0)
 		stage.lamps[i].light_energy = _lamp_energy[i] * k
 	rain.follow(cam.position.x)
+	stage.seen_from(cam.global_position, TIERS[tier]["fog_depth"])
 	_fog()
 	_gpu.append(gpu_frame())
 	if _gpu.size() > 120:

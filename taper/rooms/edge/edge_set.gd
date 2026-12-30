@@ -18,13 +18,14 @@ const PARTS: Dictionary[String, Array] = {
 	"cliff_left": ["far", "mossy_rock", 7.0, 0.5, 0.8, 0.19, 0.9], "cliff_right": ["far", "mossy_rock", 7.0, 0.5, 0.8, 0.19, 0.9],
 }
 ## 自己垒的哪几件，正式的到了就撤
-const DONE: Dictionary[String, String] = {"steps": "zc_step_ledge_up", "under": "zc_brow_b", "inner": "zc_brow_b", "cliff_right": "zc_far_a"}
+const DONE: Dictionary[String, String] = {"steps": "zc_step_ledge_up", "under": "zc_brow_b", "inner": "zc_brow_b", "cliff_right": "zc_far_a", "cliff_left": "zc_far_b"}
 const PALE: Dictionary[String, Dictionary] = {
 	"under": {"key_gain": 0.45, "sheen": 0.45},
 	"cliff_left": {"key_gain": 0.35, "sheen": 0.3, "grain": 1.6, "haze": 0.64, "haze_foot": 0.4, "haze_high": 7.0, "haze_side": 0.5, "haze_light": 0.15, "haze_from": Vector2(-30.0, 2.0)},
+	"zc_far_b": {"key_gain": 0.35, "sheen": 0.3, "haze": 0.55, "haze_foot": 0.45, "haze_high": 6.0, "haze_side": 0.45, "haze_light": 0.19, "haze_from": Vector2(-16.0, 0.0)},
 	"cliff_right": {"key_gain": 0.3, "sheen": 0.3, "grain": 1.6, "haze": 0.60, "haze_foot": 0.40, "haze_high": 3.2, "haze_side": 0.0, "haze_light": 0.17},
 }
-## [哪件, 哪一块, 放哪, 左右转几度, 放大几倍, 明暗乘几]
+## [哪件, 哪一块, 放哪, 左右转几度, 放大几倍, 明暗乘几, 往右歪几度（不写就不歪）]
 const THINGS: Array[Array] = [
 	["zc_snag_gate", "", Vector3(-11.4, 0.0, -3.4), 0.0, 1.0, 0.35],
 	["zc_snag_rock", "", Vector3(16.9, -3.26, -3.0), 0.0, 1.0, 0.35],
@@ -38,7 +39,14 @@ const THINGS: Array[Array] = [
 	["root_cluster_01", "", Vector3(-7.9, -0.50, 1.0), 0.0, 0.35, 0.4],
 	["zc_fence_edge", "_a", Vector3(-10.0, 0.03, -4.8), 0.0, 1.0, 0.25], ["zc_fence_edge", "_b", Vector3(0.2, 0.03, -4.8), 0.0, 1.0, 0.25],
 	["zc_seat_bench", "", Vector3(-3.1, 0.0, -2.2), 0.0, 1.0, 0.25],
+	# 崖身和石阶底下那块石头在 x 2 对头，石阶那块往前多出半米，露一条笔直的竖边：顺着石层塞两块滑下来卡住的石头，把它断开
+	["zc_stone", "b", Vector3(1.95, -2.0, 1.08), 0.0, 1.0, 0.35, 36.0], ["zc_stone", "b", Vector3(2.15, -3.15, 1.2), 180.0, 0.7, 0.35, 28.0],
 ]
+
+## 左边雾里的大山：尖在画外左上角，坡一路下来领到灯上，右头矮一截的那座留出个缺口，灯正好在缺口里。
+## 放大了要把前后压扁、摆近：它的山脊比山脚靠后二十米，照原样放大，整条山脊都埋进后头的雾里，看不见
+const FAR_B: Vector3 = Vector3(-4.8, -12.5, -30.0)
+const FAR_B_BIG: Vector3 = Vector3(2.75, 2.75, 0.5)
 
 var lantern: Node3D
 
@@ -61,27 +69,30 @@ func _models() -> void:
 				m.layers = L_FAR                 # 水里不映：映了整片水是黑的
 			for k: String in PALE.get(n, {}):
 				(m.material_override as ShaderMaterial).set_shader_parameter(k, PALE[n][k])
-	for q: Array in [["zc_brow_a", Vector3(-11.0, 0.0, 0.0)], ["zc_brow_b", Vector3(-5.0, 0.0, 0.0)], ["zc_far_a", Vector3(19.85, -3.2, -15.0)]]:
+	for q: Array in [["zc_brow_a", Vector3(-11.0, 0.0, 0.0)], ["zc_brow_b", Vector3(-5.0, 0.0, 0.0)], ["zc_far_a", Vector3(19.85, -3.2, -15.0)], ["zc_far_b", FAR_B]]:
 		if not ResourceLoader.exists("%smodels/%s.glb" % [Kit.DIR, q[0]]):
 			continue
 		var big: Node3D = kit.whole(q[0], -1.0, {"lift": 0.7} if q[0] == "zc_brow_b" else {})          # 凹口里那两块大石面压暗，不然看得出是平板
 		big.position = q[1]
+		if q[0] == "zc_far_b":
+			big.scale = FAR_B_BIG
 		add_child(big)
-		if q[0] == "zc_far_a":
+		if str(q[0]).begins_with("zc_far"):
+			var pale: Dictionary = PALE["cliff_right" if q[0] == "zc_far_a" else "zc_far_b"]
 			for m: MeshInstance3D in big.find_children("*", "MeshInstance3D", true, false):
 				m.layers = L_FAR
 				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				for i: int in m.mesh.get_surface_count():
 					var mist: ShaderMaterial = m.get_surface_override_material(i).duplicate() as ShaderMaterial
 					mist.shader = UVFAR
-					for k: String in PALE["cliff_right"]:
-						mist.set_shader_parameter(k, PALE["cliff_right"][k] if k != "grain" else 1.0)
+					for k: String in pale:
+						mist.set_shader_parameter(k, pale[k] if k != "grain" else 1.0)
 					m.set_surface_override_material(i, mist)
 	for q: Array in THINGS:
 		var m: MeshInstance3D = kit.scan(q[0], q[1], 0.5)
 		if m == null:
 			continue
-		m.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(q[3])).scaled(Vector3.ONE * float(q[4])), q[2])
+		m.transform = Transform3D(Basis(Vector3.BACK, deg_to_rad(-float(q[6]) if q.size() > 6 else 0.0)) * Basis(Vector3.UP, deg_to_rad(q[3])).scaled(Vector3.ONE * float(q[4])), q[2])
 		for i: int in m.mesh.get_surface_count():
 			var skin: ShaderMaterial = m.get_surface_override_material(i).duplicate() as ShaderMaterial
 			skin.set_shader_parameter("lift", q[5])
@@ -202,7 +213,7 @@ func _mist() -> void:
 	# 水上那层雾顶上是平的，正好跟镜头一般高，横着看过去是一条尺子划的线，切在对岸的灰崖上。让它的顶一起一伏
 	var top: ShaderMaterial = (get_node("水上的雾") as FogVolume).material as ShaderMaterial
 	var wavy: Shader = Shader.new()
-	wavy.code = top.shader.code.replace("float edge =", ROLL + "	float edge =").replace("clamp(-SDF / soft", "clamp(min(-SDF, up) / soft")
+	wavy.code = top.shader.code.replace("float up = 1000.0;", ROLL)
 	top.shader = wavy
 
 

@@ -21,7 +21,7 @@ func run(t: Node) -> void:
 	for f: Dictionary in room.frames:
 		t.ok(float(f["x"]) - f["view"] * half >= room.left - 0.05 and float(f["x"]) + f["view"] * half <= room.right + 0.06, "画框“%s”照不到房间外面" % f["name"])
 	var fog: String = ((room.stage.get_node("水上的雾") as FogVolume).material as ShaderMaterial).shader.code
-	t.ok(fog.contains("float up =") and fog.contains("min(-SDF, up)"), "水上那层雾的顶一起一伏，不是一条直线")
+	t.ok(fog.contains("float up = OBJECT_POSITION.y") and not fog.contains("float up = 1000.0") and fog.contains("min(-SDF, up)"), "水上那层雾的顶一起一伏，不是一条直线")
 	for q: Array in Shore.THINGS:
 		if not q[0] in ["zc_slab_end", "zc_fence_slump", "zc_stone:b"]:
 			continue

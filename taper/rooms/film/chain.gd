@@ -2,21 +2,22 @@ extends RefCounted
 ## 连着走：崖边路、崖脚前一间、崖脚、残亭、塌石，五间试验房首尾接起来，从头走到路断的地方，也走得回来。
 ## 只有从“从崖边走到塌石.bat”进来才接（它启动时带 --chain）；单独开哪一间，都跟没有这个文件一样。第一章自己的房间一行没动。
 ## 在哪儿换房间、换过去站在哪儿，是关卡排的。以后这几间装进第一章，数从这儿抄。
-## 换房间是一块黑石头横着扫过去（ui/sweep.gd）；启动时写 --chain=black，就照旧黑一下，拿来比的。
+## 换房间不黑一下，是一块黑石头横着扫过去（ui/sweep.gd），用的就是那个口子跟前摆着的那块石头。只有下完台阶那一处直接切：两边是同一棵树、同一段台阶，镜头只近了一档。往回上台阶照旧扫。
+## 启动时写 --chain=black，就都照旧黑一下，拿来比的。
 
 ## at = 这间的原点在第一章地图上哪儿（左右、高低）。ways 的写法见 rooms/room.gd。
 ## frames 只有残亭写：它单独开的时候镜头跟着人，连着走才钉住。两个画面就是它单独开时站在左头、走过了灯看到的那两张，一格没挪。
 const ROOMS: Dictionary[String, Dictionary] = {
-	"edge": {"at": Vector2(106.0, 2.33), "ways": [{"to": "shore", "x": 11.0, "dir": 1}]},
-	"shore": {"at": Vector2(119.0, -0.87), "ways": [{"to": "edge", "x": -2.8, "dir": -1}, {"to": "foot", "x": 9.2, "dir": 1, "in": -15.6}]},
-	"foot": {"at": Vector2(142.0, -0.87), "ways": [{"to": "shore", "x": -16.2, "dir": -1, "in": 8.6}, {"to": "film", "x": 15.4, "dir": 1, "in": -14.5}]},
-	# 残亭和塌石以后是一间，镜头横着移过去；残亭最右头那几块石头要换成塌石，得先问飞宇，所以这儿先当两间换
-	"film": {"at": Vector2(170.7, -0.87), "ways": [{"to": "foot", "x": -15.3, "dir": -1, "in": 14.6}, {"to": "fall", "x": 10.3, "dir": 1}],
+	"edge": {"at": Vector2(106.0, 2.33), "ways": [{"to": "shore", "x": 11.0, "dir": 1, "cut": true}]},
+	"shore": {"at": Vector2(119.0, -0.87), "ways": [{"to": "edge", "x": -2.8, "dir": -1, "sweep": "edge"}, {"to": "foot", "x": 9.2, "dir": 1, "in": -15.6, "sweep": "shore"}]},
+	"foot": {"at": Vector2(142.0, -0.87), "ways": [{"to": "shore", "x": -16.2, "dir": -1, "in": 8.6, "sweep": "shore"}, {"to": "film", "x": 15.4, "dir": 1, "in": -14.5, "sweep": "foot"}]},
+	# 残亭和塌石就当两间换：石头扫过去正好盖住接缝，残亭一块石头都不用动
+	"film": {"at": Vector2(170.7, -0.87), "ways": [{"to": "foot", "x": -15.3, "dir": -1, "in": 14.6, "sweep": "foot"}, {"to": "fall", "x": 10.3, "dir": 1, "sweep": "fall"}],
 		"frames": [{"name": "整张亭子", "from": -99.0, "to": 1.5, "x": -3.55, "view": 14.0}, {"name": "亭子右头", "from": 1.5, "to": 99.0, "x": 6.66, "view": 10.5}]},
-	"fall": {"at": Vector2(186.0, -0.87), "ways": [{"to": "film", "x": -5.6, "dir": -1}]},
+	"fall": {"at": Vector2(186.0, -0.87), "ways": [{"to": "film", "x": -5.6, "dir": -1, "sweep": "fall"}]},
 }
 const STEP: float = 0.6              ## 按 Z 重来站的地方，离口子至少一步，不然一站上去就换走了
-const PAST: float = 4.0              ## 口子外头还有这么长的路：石头盖过来那四分之一秒他还在往前走，不能撞上看不见的墙
+const PAST: float = 4.0              ## 口子外头还有这么长的路：换的那一下他还在往前走，不能撞上看不见的墙
 
 static var fade: bool = "--chain=black" in OS.get_cmdline_user_args()
 static var on: bool = fade or "--chain" in OS.get_cmdline_user_args()
@@ -42,7 +43,11 @@ static func join(room: Node3D, id: String) -> void:
 	var q: Dictionary = ROOMS[id]
 	room.origin = Vector3(q["at"].x, q["at"].y, 0.0)
 	for w: Dictionary in q["ways"]:
-		room.ways.append(w if fade else w.merged({"sweep": true}))
+		var way: Dictionary = w.duplicate()
+		if fade:
+			way.erase("sweep")
+			way.erase("cut")
+		room.ways.append(way)
 	if q.has("frames"):
 		room.frames.assign(q["frames"])
 	for w: Dictionary in room.ways:

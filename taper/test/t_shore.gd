@@ -50,6 +50,9 @@ func run(t: Node) -> void:
 		if not lit:
 			bare.append(x)
 	t.ok(bare.is_empty(), "树和石头跟前，身后处处有雾衬着", bare)
+	# 这几块雾薄，要知道镜头在哪、远近分几格，才量得匀；不报给它，站着不动也一秒十二下地忽明忽暗
+	var told: Array = room.stage._puffs.map(func(f: ShaderMaterial) -> bool: return f.get_shader_parameter("eye") == m.cam.global_position and f.get_shader_parameter("cells") == 64.0)
+	t.ok(told.size() == room.stage._fogs().size() and not false in told, "镜头在哪、雾分几格，每块雾都知道", told)
 	win.size = was
 	m.enter_room("grey")
 	await t.put(0.0)

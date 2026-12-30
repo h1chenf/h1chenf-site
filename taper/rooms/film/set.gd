@@ -67,6 +67,7 @@ var water: Node3D                    ## 水田。开关表靠这个名字找它
 var _mats: Dictionary[String, ShaderMaterial] = {}
 var _toned: Dictionary[String, ShaderMaterial] = {}      ## 扫描件换了深浅的材质，一样的只做一份
 var _noise3: NoiseTexture3D
+var _puffs: Array[ShaderMaterial] = []     ## 一块一块雾的材质
 var _hung: Array[Dictionary] = []     ## 挂着会晃的：{node, at 绳头在哪, slow 晃得多慢, big 晃多大, seed}
 var _t: float = 0.0
 
@@ -184,19 +185,48 @@ uniform float own = 0.0;             // 雾自己亮多少：给逆光让墙挡�
 uniform vec3 grain = vec3(22.0, 9.0, 16.0);
 uniform vec3 wind = vec3(0.0);
 uniform sampler3D noise : repeat_enable, filter_linear, hint_default_white;
+uniform vec3 eye = vec3(0.0);        // 镜头在哪、远近上分几格，seen_from() 一格一格报进来；0 = 没报，就只量这一处
+uniform float cells = 0.0;
+const float REACH = 110.0;           // 雾管多远、格子越远越厚的那个数，跟环境里的 length、detail_spread 是同一对
+const float SPREAD = 0.9;
 vec4 dice(vec3 p) {
 	vec4 q = fract(vec4(p.xyzx) * vec4(0.1031, 0.1030, 0.0973, 0.1099));
 	q += dot(q, q.wzxy + 33.33);
 	return fract((q.xxyz + q.yzzw) * q.zywx);
 }
+float thick(vec3 p) {                // 这一处多浓，边上收干净的还没算
+	float n = texture(noise, (p - wind * TIME) / grain).r;
+	return density * exp(-max(p.y - 0.8, 0.0) / thin) * mix(1.0, smoothstep(0.25, 0.8, n) * 1.8, clump);
+}
+float rim(float deep) {              // 离边还有 deep 米，收掉几成
+	return smoothstep(0.0, 1.0, clamp(deep / soft, 0.0, 1.0));
+}
 void fog() {
-	float edge = smoothstep(0.0, 1.0, clamp(-SDF / soft, 0.0, 1.0));
-	float n = texture(noise, (WORLD_POSITION - wind * TIME) / grain).r;
-	float d = density * edge * exp(-max(WORLD_POSITION.y - 0.8, 0.0) / thin) * mix(1.0, smoothstep(0.25, 0.8, n) * 1.8, clump);
+	float up = 1000.0;                   // 离雾顶还有几米。要让顶一起一伏的房间换掉这一句（rooms/edge/）
+	float d = thick(WORLD_POSITION) * rim(min(-SDF, up));
+	float twice = d * d;
+	// 引擎把远近切成一格一格，1060 档一格快两米厚，每一帧只在格子里挑一个深浅去量，下一帧换一个，靠一帧一帧攒匀。
+	// 薄的雾五帧里只量得着两三回，站着不动也一秒十二下地忽明忽暗；刚换进一间，头几帧正好量不着，石头脚下就先黑一下。
+	// 所以自己亮的那几块（都是贴着石头脚的薄雾）把这一格从前到后量五处取平均，哪一帧来量都是同一个数。
+	// 别的雾照旧：它们靠灯照亮，灯也是挑一处照的，浓淡和灯各算各的反而更晃
+	if (own > 0.0 && cells > 0.5) {
+		float far_ = eye.z - WORLD_POSITION.z;
+		float k = floor(pow(far_ / REACH, 1.0 / SPREAD) * cells);
+		d = 0.0;
+		twice = 0.0;
+		for (int i = 0; i < 5; i++) {
+			float at = pow((k + 0.08 + float(i) * 0.19) / cells, SPREAD) * REACH;          // 引擎挑的那十六处，大致就是这五堆
+			vec3 p = eye + (WORLD_POSITION - eye) * (at / far_);
+			vec3 q = SIZE * 0.5 - abs(p - OBJECT_POSITION);
+			float one = thick(p) * rim(min(min(q.x, up), min(q.y, q.z)));
+			d += one * 0.2;
+			twice += one * one * 0.2;
+		}
+	}
 	// 引擎把雾按整数存（浓淡一格 1/1024，红绿 1/2047，蓝只有 1/1023），淡雾存下来会分层、还偏黄。先掺上乱数，几帧一叠就匀了，也不带颜色
 	vec4 r = dice(WORLD_POSITION * 13.7 + fract(TIME * 7.13) * 91.0);
 	DENSITY = d + r.x / 1024.0;
-	EMISSION = vec3(d * own);
+	EMISSION = vec3(own * (twice + d * r.x / 1024.0) / max(DENSITY, 0.0001));          // 引擎还要拿它再乘一遍 DENSITY，自己亮的雾是照浓淡的平方亮的，所以平方也照五处平均
 	ALBEDO = (vec3(d * bright) + r.yzw / vec3(2047.0, 2047.0, 1023.0)) / max(DENSITY, 0.0001) * step(0.0004, d);
 }
 """)
@@ -217,6 +247,14 @@ void fog() {
 		fm.set_shader_parameter("noise", _noise3)
 		v.material = fm
 		add_child(v)
+		_puffs.append(fm)
+
+
+## 镜头在哪、雾在远近上分几格（换一档就变），每画一张之前报一声，见 _mist() 里那段。
+func seen_from(eye: Vector3, cells: int) -> void:
+	for m: ShaderMaterial in _puffs:
+		m.set_shader_parameter("eye", eye)
+		m.set_shader_parameter("cells", float(cells))
 
 
 # ---------------- 模型和料子 ----------------

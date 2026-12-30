@@ -1,6 +1,6 @@
 @echo off
 rem Five film-look test rooms joined end to end: cliff edge, stairs, foot of the cliff (two rooms), ruined pavilion, rockfall. Walk right to the end; you can walk back too. Runs with the Forward+ renderer for this launch only; project settings are not changed.
-rem Between rooms a black rock sweeps across the screen. Change --chain in the last line to --chain=black for the plain fade to black.
+rem Between rooms a black rock sweeps across the screen, a different rock at each door; going down the stairs it cuts straight over. Change --chain in the last line to --chain=black for the plain fade to black.
 rem Keys are shown on screen. 0 render switches and frame cost, 5 6 pick, 7 toggle, 8 quality tier, 9 measure. Esc pause and quit.
 set "G="
 set "N=Godot_v4.7.2-stable_win64.exe"
