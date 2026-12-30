@@ -1,0 +1,409 @@
+{
+ "land": {
+  "tex": "@STOCK@/tex"
+ },
+ "items": [
+  {
+   "glb": "@MODELS@/zc_timber_kink.glb",
+   "at": [
+    -7.25,
+    -0.02,
+    -1.8
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
+   "glb": "@MODELS@/zc_rock_ramp.glb",
+   "at": [
+    -4.05,
+    -0.05,
+    -3.1
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
+   "glb": "@MODELS@/zc_rock_comb.glb",
+   "at": [
+    -0.95,
+    -0.06,
+    -2.1
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
+   "glb": "@MODELS@/zc_rock_spill.glb",
+   "at": [
+    3.25,
+    0.0,
+    -1.15
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
+   "glb": "@MODELS@/zc_rock_split.glb",
+   "at": [
+    5.95,
+    -0.05,
+    -2.8
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
+   "glb": "@MODELS@/zc_timber_fork.glb",
+   "at": [
+    8.65,
+    -0.02,
+    -1.9
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
+   "glb": "@LIB@/模型/zc_sward_a.glb",
+   "tex": "@LIB@/贴图",
+   "at": [
+    -5.55,
+    0.03,
+    -3.9
+   ],
+   "turn": [
+    160,
+    0,
+    0
+   ],
+   "damp": 1,
+   "wet": 0.5,
+   "plant": 1,
+   "shadow": false
+  },
+  {
+   "glb": "@LIB@/模型/zc_sward_a.glb",
+   "tex": "@LIB@/贴图",
+   "at": [
+    7.55,
+    0.0,
+    -3.4
+   ],
+   "turn": [
+    0,
+    0,
+    0
+   ],
+   "damp": 1,
+   "wet": 0.5,
+   "plant": 1,
+   "shadow": false
+  },
+  {
+   "glb": "@LIB@/模型/zc_typha_a.glb",
+   "tex": "@LIB@/贴图",
+   "at": [
+    4.15,
+    0.0,
+    -4.0
+   ],
+   "turn": [
+    0,
+    0,
+    0
+   ],
+   "damp": 1,
+   "wet": 0.5,
+   "plant": 1,
+   "shadow": false
+  },
+  {
+   "glb": "@MODELS@/zc_rock_split.glb",
+   "at": [
+    -27.45,
+    -0.05,
+    -1.9
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
+   "glb": "@STOCK@/models/rock_moss_set_01.glb",
+   "tex": "@STOCK@/tex",
+   "at": [
+    -24.58,
+    -0.08,
+    -2.0
+   ],
+   "turn": [
+    20,
+    0,
+    0
+   ],
+   "wet": 0.6,
+   "piece": "_rock04"
+  },
+  {
+   "glb": "@MODELS@/zc_rock_ramp.glb",
+   "at": [
+    -20.85,
+    -0.05,
+    -1.9
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
+   "glb": "@STOCK@/models/rock_moss_set_02.glb",
+   "tex": "@STOCK@/tex",
+   "at": [
+    -18.02,
+    -0.08,
+    -2.0
+   ],
+   "turn": [
+    0,
+    0,
+    0
+   ],
+   "wet": 0.6,
+   "piece": "_rock13"
+  },
+  {
+   "glb": "@MODELS@/zc_rock_comb.glb",
+   "at": [
+    -14.65,
+    -0.05,
+    -1.9
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
+   "glb": "@STOCK@/models/rock_moss_set_02.glb",
+   "tex": "@STOCK@/tex",
+   "at": [
+    -11.8,
+    -0.08,
+    -2.0
+   ],
+   "turn": [
+    0,
+    0,
+    0
+   ],
+   "wet": 0.6,
+   "piece": "_rock11"
+  },
+  {
+   "glb": "@MODELS@/zc_rock_spill.glb",
+   "at": [
+    12.15,
+    0.0,
+    -1.35
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
+   "glb": "@STOCK@/models/rock_moss_set_02.glb",
+   "tex": "@STOCK@/tex",
+   "at": [
+    14.950000000000001,
+    -0.08,
+    -1.4500000000000002
+   ],
+   "turn": [
+    0,
+    0,
+    0
+   ],
+   "wet": 0.6,
+   "piece": "_rock10"
+  },
+  {
+   "glb": "@MODELS@/zc_timber_kink.glb",
+   "at": [
+    17.849999999999998,
+    -0.02,
+    -1.9
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
+   "glb": "@STOCK@/models/dead_tree_trunk_02.glb",
+   "tex": "@STOCK@/tex",
+   "at": [
+    21.5,
+    -0.08,
+    -2.0
+   ],
+   "turn": [
+    0,
+    0,
+    0
+   ],
+   "wet": 0.6
+  },
+  {
+   "glb": "@MODELS@/zc_timber_fork.glb",
+   "at": [
+    25.35,
+    -0.02,
+    -1.9
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
+   "glb": "@STOCK@/models/dead_tree_trunk_02.glb",
+   "tex": "@STOCK@/tex",
+   "at": [
+    28.3,
+    -0.08,
+    -2.0
+   ],
+   "turn": [
+    180,
+    0,
+    0
+   ],
+   "wet": 0.6
+  }
+ ],
+ "shots": [
+  {
+   "name": "play",
+   "view": 10.5,
+   "at": [
+    0.6,
+    0,
+    0
+   ],
+   "hero": [
+    1.15,
+    0.2
+   ],
+   "rain": true
+  },
+  {
+   "name": "left",
+   "view": 7.875,
+   "at": [
+    -3.2,
+    0,
+    0
+   ],
+   "hero": [
+    1.15,
+    0.2
+   ],
+   "rain": true
+  },
+  {
+   "name": "right",
+   "view": 7.875,
+   "at": [
+    4.4,
+    0,
+    0
+   ],
+   "hero": [
+    1.15,
+    0.2
+   ],
+   "rain": true
+  },
+  {
+   "name": "near_split",
+   "view": 3.2,
+   "at": [
+    -26.2,
+    0,
+    -1.2
+   ],
+   "foot": 0.17,
+   "tilt": 0.055,
+   "dof": false,
+   "wait": 6
+  },
+  {
+   "name": "near_ramp",
+   "view": 3.2,
+   "at": [
+    -19.8,
+    0,
+    -1.2
+   ],
+   "foot": 0.17,
+   "tilt": 0.055,
+   "dof": false,
+   "wait": 6
+  },
+  {
+   "name": "near_comb",
+   "view": 3.2,
+   "at": [
+    -13.4,
+    0,
+    -1.2
+   ],
+   "foot": 0.17,
+   "tilt": 0.055,
+   "dof": false,
+   "wait": 6
+  },
+  {
+   "name": "near_spill",
+   "view": 3.2,
+   "at": [
+    13.4,
+    0,
+    -1.2
+   ],
+   "foot": 0.17,
+   "tilt": 0.055,
+   "dof": false,
+   "wait": 6
+  },
+  {
+   "name": "near_kink",
+   "view": 3.2,
+   "at": [
+    19.2,
+    0,
+    -1.2
+   ],
+   "foot": 0.17,
+   "tilt": 0.055,
+   "dof": false,
+   "wait": 6
+  },
+  {
+   "name": "near_fork",
+   "view": 3.2,
+   "at": [
+    26.5,
+    0,
+    -1.2
+   ],
+   "foot": 0.17,
+   "tilt": 0.055,
+   "dof": false,
+   "wait": 6
+  }
+ ]
+}

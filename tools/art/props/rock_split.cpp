@@ -48,6 +48,7 @@ static float base(v3 p) {
 	v3 q = right_half(p);
 	float a = whole(p), b = whole(q);
 	float d = std::fmin(smax(a, cut(p) + 0.006f, 0.010f), smax(b, 0.006f - cut(q), 0.010f));
+	d = smax(d, -(brick(into(p - V(0.040f, 1.215f, 0.475f), 0.20f, 0.10f, -0.30f), V(0.085f, 0.135f, 0.125f), 0.010f) + 0.010f * facets(p, 0.08f, 15)), 0.008f);      // 口子边上剩的一根薄片，留不住，掉了
 	for (int i = 0; i < 7; i++) {
 		v3 g = into(p - L[i].at, L[i].yaw, L[i].pitch, L[i].roll);
 		float h = brick(g, L[i].r, 0.010f);
