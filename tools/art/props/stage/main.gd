@@ -226,7 +226,7 @@ func _tex(path: String, normal: bool) -> Texture2D:
 
 
 func _hero() -> void:
-	hero = _glb(args.get("hero", "/home/user/work/film/taper/hero/data/hero.glb"))
+	hero = _glb(args.get("hero", ProjectSettings.globalize_path("res://") + "../../../../taper/hero/data/hero.glb"))
 	add_child(hero)
 	var ink: ShaderMaterial = ShaderMaterial.new()
 	ink.shader = BODY

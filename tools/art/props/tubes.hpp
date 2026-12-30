@@ -49,7 +49,7 @@ static void sprout(int from, float f, float az, float dz, float length, float r0
 	while (i + 1 < P.s.size() && P.s[i] < at) i++;
 	float t = sat((at - P.s[i - 1]) / (P.s[i] - P.s[i - 1]));
 	v3 p = mix(P.p[i - 1], P.p[i], t), d = norm(V(std::cos(az * 0.01745329f), std::sin(az * 0.01745329f), dz));
-	strand q; q.kind = kind; q.torn = roll() < 0.35f; q.till = -1.0f;
+	strand q; q.kind = kind; q.torn = roll() < 0.35f && r0 > 0.016f; q.till = -1.0f;
 	int n = std::max(3, (int)(length / (r0 > 0.030f ? 0.115f : 0.080f)));
 	float tip = q.torn ? 0.62f : r0 > 0.030f ? 0.21f : 0.36f;                                 // 中等粗的一路细下去，梢上再分叉，别收成一根刺
 	if (q.torn) length *= 0.72f;

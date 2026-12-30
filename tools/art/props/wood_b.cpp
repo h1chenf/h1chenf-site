@@ -135,7 +135,7 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 	(void)ao;
 	float a = 0, s = 0;
 	if (is_rope(p, &a, &s)) {                                                          // 麻绳：浅灰的，沟里黑，底下那半圈湿
-		float l = lay_of(a, s), wet = step01(0.09f, 0.01f, p.y), t = 0.315f * (0.46f + 0.56f * l) * (1.0f + 0.22f * gn(V(a * 9.0f + s * 480.0f, s * 60.0f, 0.5f), 51) + 0.20f * gn(p * 24.0f, 54)) * mix(1.0f, 0.45f, cave) * mix(1.0f, 0.50f, wet);
+		float l = lay_of(a, s), wet = step01(0.09f, 0.01f, p.y), t = 0.365f * (0.46f + 0.56f * l) * (1.0f + 0.22f * gn(V(a * 9.0f + s * 480.0f, s * 60.0f, 0.5f), 51) + 0.20f * gn(p * 24.0f, 54)) * mix(1.0f, 0.45f, cave) * mix(1.0f, 0.50f, wet);
 		Paint c; c.alb = V(1.05f, 1.0f, 0.88f) * t; c.rough = 0.92f; c.damp = 0.25f + 0.5f * wet;
 		return c;
 	}

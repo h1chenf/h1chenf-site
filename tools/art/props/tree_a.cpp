@@ -115,6 +115,10 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 	Paint c = wood_paint(p, n, flow, cave, edge);
 	float thin = step01(0.030f, 0.012f, h.r);
 	c.alb = c.alb * mix(0.66f * (1.0f + 0.55f * edge), 0.28f, thin);                          // 细梢是黑的，衬着雾才像墨线
+	if (h.t >= MAIN && T[h.t].torn) {                                                          // 断枝的茬是旧的，灰的，不许在天上亮成一点白
+		float old = step01(6.0f * h.r, 2.5f * h.r, h.end);
+		c.alb = c.alb * mix(1.0f, 0.40f, old); c.rough = mix(c.rough, 0.95f, old); c.damp = mix(c.damp, 0.0f, old);
+	}
 	if (bk > 0.001f) {
 		tim q = {h.s + 3.7f * h.t, h.a, h.b};
 		v3 u = V(q.a * 17.0f, q.t * 6.5f, q.b * 17.0f) + V(gn(p * 14.0f, 641), gn(p * 14.0f, 642), gn(p * 14.0f, 643)) * 0.45f;

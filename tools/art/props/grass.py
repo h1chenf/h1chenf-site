@@ -66,14 +66,19 @@ def strip(kind, w, seed):
             q = np.sqrt(((sway - cx) / a) ** 2 + ((s - cs) / b) ** 2) + 0.25 * lattice(sway * 9, s * 160, seed + k)
             t = t * (1 - 0.72 * step(1.0, 0.65, q)) * (1 + 0.22 * bell(q - 1.35, 0.25))
         # 根上一团黑，越往梢越亮：远看是黑的里头挑出几笔。只给梢留亮
-        foot = step(0.74, 0.16, s + 0.05 * fibre)
-        c = c * t[..., None] * (1 - 0.90 * foot)[..., None] * (1 + 0.45 * step(0.70, 0.98, s))[..., None]
+        foot = step(0.93, 0.38, s + 0.05 * fibre)
+        c = c * t[..., None] * (1 - 0.86 * foot)[..., None] * (1 + 0.45 * step(0.70, 0.98, s))[..., None]
         if dead or dim:
             c = c * 0.42
+        elif kind in ('叶丙', '叶丁'):                                  # 一半的叶子整片是暗的，另一半才留亮：远看是一团黑，上头挑出几笔
+            c = c * (0.40 + 0.25 * step(0.80, 0.98, s))[..., None]
         # 水顺着主脉淌：一段一段的，很滑，亮就亮在这儿
         run = step(0.34, 0.10, np.abs(sway + 0.06 * lattice(s * 12, s * 0 + 1, seed + 9))) * step(-0.15, 0.25, lattice(s * 13, s * 0 + 5, seed + 10))
         rough = 0.62 + 0.14 * old + 0.10 * fibre - 0.34 * run
         damp = 0.35 + 0.45 * run + 0.35 * foot
+        # 逆光里湿叶子会一根根反白，整丛就花了：暗的那一半和下半截都不反光，只留梢上几笔
+        mute = np.maximum(1.0 if dead or dim or kind in ('叶丙', '叶丁') else 0.0, step(0.80, 0.55, s))
+        rough, damp = rough + (0.93 - rough) * mute, damp * (1 - 0.92 * mute)
         ao = (1 - 0.45 * rib) * (1 - 0.65 * foot)
         return c, h, rough, damp, ao, (12.0, 700.0)
     if kind == '秆':                                                  # 圆的，一节一节，节上一圈箍，箍下头发黑
@@ -270,6 +275,7 @@ def tall(where):
         c.blade(at, r.uniform(0.24, 0.62) * (1.0 - 0.25 * abs(g - 0.45)), r.uniform(0.0145, 0.0210), -26 + 66 * g + r.uniform(-6, 6), r.normal(0, 40), r.uniform(20, 75), '暗叶', rings=4,
                 twist=(r.choice([-1, 1]) * r.uniform(45, 88), r.uniform(-50, 50)), power=r.uniform(1.4, 2.2), soft=0.7)
     litter(c, 13, 0.16, 0.36)
+    skirt(c, 15, 0.095, 0.10, 0.23)
     return c.done()
 
 
@@ -291,6 +297,7 @@ def low(where):
         c.blade(at, r.uniform(0.13, 0.34) * (1.0 - 0.25 * abs(g - 0.45)), r.uniform(0.0125, 0.0180), -30 + 78 * g + r.uniform(-7, 7), r.normal(0, 42), r.uniform(20, 70), '暗叶', rings=4,
                 twist=(r.choice([-1, 1]) * r.uniform(45, 88), r.uniform(-50, 50)), power=r.uniform(1.4, 2.2), soft=0.6)
     litter(c, 13, 0.12, 0.27)
+    skirt(c, 13, 0.080, 0.08, 0.17)
     return c.done()
 
 
@@ -301,6 +308,16 @@ def litter(c, many, a, b):
         face = r.normal(0, 60) if k % 3 else r.uniform(120, 240)
         root = (r.normal(-0.01, 0.045), r.uniform(0.004, 0.02), r.normal(0.01, 0.04))
         c.blade(root, r.uniform(a, b), r.uniform(0.016, 0.023), r.uniform(44, 74), face, r.uniform(20, 45), '枯叶', rings=4, twist=(r.uniform(-25, 25), r.uniform(-50, 50)), power=0.7, soft=0.10)
+
+
+def skirt(c, many, wide, a, b):
+    """贴着根朝镜头这边搭下来的一排短枯叶，把齐刷刷插在地上的那条线盖住"""
+    r = c.r
+    for k in range(many):
+        g = (k + r.uniform(0.1, 0.9)) / many * 2 - 1                       # -1 最左，1 最右
+        root = (-0.004 + g * wide + r.normal(0, 0.008), r.uniform(0.010, 0.040), 0.035 + 0.030 * (1 - g * g) + r.normal(0, 0.010))
+        c.blade(root, r.uniform(a, b), r.uniform(0.013, 0.021), r.uniform(48, 82), 90 + g * 74 * -1 + r.normal(0, 16), r.uniform(15, 50), '暗叶' if k % 3 else '枯叶', rings=4,
+                twist=(r.uniform(-30, 30), r.uniform(-60, 60)), power=0.8, soft=0.05)
 
 
 if __name__ == '__main__':
