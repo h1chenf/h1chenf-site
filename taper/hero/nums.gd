@@ -63,6 +63,7 @@ const SEAM_TICKS: int = 6            ## 用几格揉
 const SWAP: int = 10                 ## 刀一拿起来（或收好），左胳膊用几格换成拿着刀走（或空着手走）的样子
 const HITCH: int = 10                ## 手搭上刀柄前几格，背着的刀开始往上蹿，迎着手去
 const SETTLE: int = 16               ## 收好松了手，刀用几格落回平时背着的地方
+const AWAY: float = 0.05             ## 身子转得比这个多（0 = 侧着，1 = 正背对镜头），手先不搭刀柄、不松刀柄
 
 const PLUNGE: Vector2 = Vector2(1.75, 13.4167)   ## 断岳往前、往下多快（旧 60、460）
 const RISE: float = 7.1458           ## 惊鸿把人挑起来多快（旧 245）

@@ -581,7 +581,7 @@ func _look_for_way() -> void:
 		if w.has("key"):
 			go = absf(x - w["x"]) < 1.1 and hero.is_on_floor() and hero.mv.is_empty() and hero.pad.hit(w["key"])
 		else:
-			go = (x - w["x"]) * w["dir"] > 0.0 and (hero.ends_at() - w["x"]) * w["dir"] > 0.0
+			go = (x - w["x"]) * w["dir"] > 0.0 and (hero.ends_at() - w["x"]) * w["dir"] > 0.0 and not hero.lighting()          # 跑着按了点灯，冲过口子才停得住：回头去点，不换房间
 		if go:
 			_way = w
 			_door = 0

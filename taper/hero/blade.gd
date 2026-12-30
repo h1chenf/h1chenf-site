@@ -77,26 +77,33 @@ func reset() -> void:
 	clear()
 
 
+## 没人催、慢慢拔、慢慢收的那几段。
+func _calm() -> bool:
+	return part.begins_with("draw") or sheathing()
+
+
 ## 背着的刀这一格蹿到哪儿：手还差几格搭上刀柄就开始蹿，搭上的前一格正好到那一段要的地方；收好松了手，再落下去。clip、t = 身子正放着哪一段的第几格，没有就是空的。
-func shift(clip: Dictionary, t: int) -> void:
+## away = 身子转到正背对镜头几成：掉头掉到一半，刀得顺着脊梁竖着（figure.gd 的 _on_back），不蹿。急着出招的顾不上，照蹿。
+func shift(clip: Dictionary, t: int, away: float = 0.0) -> void:
 	var to: Dictionary = _clip if part != "" else clip
 	var left: int = int(to.get("grab", 0)) - (k if part != "" else t)
 	_fell += 1
 	if held:
 		hitch = float(_clip.get("slide", 0.0))
 	elif int(to.get("grab", 0)) > 0 and left <= Nums.HITCH:
-		hitch = move_toward(hitch, float(to["slide"]) * (1.0 - smoothstep(1.0, Nums.HITCH + 1.0, left)), float(to["slide"]) * 0.5)
+		hitch = move_toward(hitch, float(to["slide"]) * (1.0 - smoothstep(1.0, Nums.HITCH + 1.0, left)) * (1.0 - away if _calm() else 1.0), float(to["slide"]) * 0.5)
 	else:
-		hitch = _top * (1.0 - smoothstep(0.0, Nums.SETTLE, _fell))
+		hitch = minf(hitch, _top * minf(1.0 - smoothstep(0.0, Nums.SETTLE, _fell), 1.0 - away))
 		return
 	_top = hitch
 	_fell = 0
 
 
 ## 走一格。手搭上刀柄的那一格起刀跟着手走，送进扣里的那一格起刀回到背上。
-func step() -> void:
+## away 见 shift：掉头掉到一半，背上的刀竖着，手上的斜着，这几格不换手，等身子转过去再搭上、再松开。
+func step(away: float = 0.0) -> void:
 	swap = minf(swap + 1.0 / Nums.SWAP, 1.0)
-	if part == "":
+	if part == "" or (away > Nums.AWAY and _calm() and k + 1 == maxi(int(_clip["grab"]), int(_clip["drop"]))):
 		return
 	k += 1
 	if int(_clip["grab"]) > 0 and k >= int(_clip["grab"]):

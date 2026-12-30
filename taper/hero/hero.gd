@@ -260,8 +260,9 @@ func _count_down() -> void:
 			"hurt_t", "safe_t", "_hang", "_landed", "_keep"]:
 		set(v, maxi(int(get(v)) - 1, 0))
 	var had: bool = blade.held
-	blade.step()
-	_ring_blade(had)
+	var at: int = blade.k
+	blade.step(figure.away())
+	_ring_blade(had, blade.k != at)
 	if _in_place():
 		_still_t += 1
 	_push = move_toward(_push, 0.0, Nums.PUSH_DECAY / TICK)
@@ -276,10 +277,10 @@ func _count_down() -> void:
 			parry_t = -1
 
 
-## 刀单独拔、单独收的声音。慢慢拔的，手一抓上背带就响起来；一把抽出来的、送回背上的，响在刀离开背、落回背的那一格。
-func _ring_blade(had: bool) -> void:
+## 刀单独拔、单独收的声音。慢慢拔的，手一抓上背带就响起来；一把抽出来的、送回背上的，响在刀离开背、落回背的那一格。on = 这一格胳膊往前放了（掉头的时候会等几格）。
+func _ring_blade(had: bool, on: bool) -> void:
 	if blade.part.begins_with("draw"):
-		if blade.k == int(moves.get_move("draw")["grab"]) - sound.draw_lead():
+		if on and blade.k == int(moves.get_move("draw")["grab"]) - sound.draw_lead():
 			sound.blade("draw")
 	elif blade.held != had:
 		sound.blade("quick" if blade.held else "sheathe")
@@ -484,7 +485,8 @@ func _over_sill(dir: int) -> void:
 		_drop_vault()
 		_vy = 0.0
 		_land(dir)
-		loco.enter(facing, dir, running, facing, true, false, _best_door.bind(facing))
+		var on: int = dir if dir == facing else 0          # 按着往回走的，先脸朝前落稳，下一格起再转身：一落地就翻面，还拖在后头的那条腿成了平抬在身前
+		loco.enter(facing, on, running and on != 0, facing, true, false, _best_door.bind(facing))
 		_take("loco", 6)
 
 
@@ -531,13 +533,14 @@ func _appear(id: String) -> void:
 
 
 ## 从石阶、从亮着的窗换房间：转过身，朝那儿走进去，正走着、跑着的边转边停。way = up 往里，down 往外。正闪着、架着刀的来不及转，由他去。
+## 刀正拔着、正收着的，胳膊接着拔、接着收，边转边走；一下放掉的话，刀两格里从头顶甩到脚边。
 func leave(way: String) -> void:
 	if busy() or not mv.is_empty() or parry_pose > 0:
 		return
 	facing = _drawn_face()
 	var by: float = velocity.x / TICK * facing
 	_lamp = Vector2.INF
-	_stay(way + "_out", Nums.LEAVE_IN[int(by != 0.0)])
+	_stay(way + "_out", Nums.LEAVE_IN[int(by != 0.0)], true)
 	_shift = Vector2(by * Nums.LEAVE_STOP * 0.5, by)
 	_shift_n = Nums.LEAVE_STOP
 
@@ -589,9 +592,10 @@ func _shifting(a: int, b: int) -> float:
 	return at.call(b) - at.call(a)
 
 
-## 站在原地放一段，用 n 格揉过去。
-func _stay(id: String, n: int) -> void:
-	blade.clear()
+## 站在原地放一段，用 n 格揉过去。on = 单独放着的胳膊（拔刀、收刀）接着放，不停。
+func _stay(id: String, n: int, on: bool = false) -> void:
+	if not on:
+		blade.clear()
 	_still = id
 	_still_t = 0
 	_shift = Vector2.ZERO
@@ -1412,7 +1416,7 @@ func _draw() -> void:
 		if not blade.held:
 			sound.blade("quick")
 		blade.hold(true)                        # 手搭上刀柄了
-	blade.shift(clip, mt if not mv.is_empty() else _still_t)
+	blade.shift(clip, mt if not mv.is_empty() else _still_t, figure.away())
 	if not clip.is_empty():
 		_ring_cues(clip["cues"], mt if not mv.is_empty() else _still_t)
 	figure.held = blade.held
@@ -1435,11 +1439,13 @@ func _draw() -> void:
 			figure.nudge = _lean_in()
 			figure.to_go = _shifting(_still_t + 1, _shift_n) * facing
 		figure.slant = clip.has("like")
-		if _by == "rest" and blade.held:        # 刀还在手里：右胳膊照拿着刀站着、走着的样子
-			over = [[moves.loco_start + loco.at("idle", 0), 1.0, figure.RIGHT]]
+		if _by == "rest" and blade.held:        # 刀还在手里：右胳膊照拿着刀站着、走着的样子，正拔着、正收着的再盖在上头
+			var under: Array[Array] = [[moves.loco_start + loco.at("idle", 0), 1.0, figure.UNDER]]
 			if clip.has("like"):
 				var ease: float = clip["like"]["ease"]
-				over.append([moves.loco_start + int(clip["like"]["at"][mini(_still_t, int(clip["n"]) - 1)]), 1.0 if ease == 0.0 else smoothstep(0.0, ease, _still_t), figure.RIGHT])
+				under.append([moves.loco_start + int(clip["like"]["at"][mini(_still_t, int(clip["n"]) - 1)]), 1.0 if ease == 0.0 else smoothstep(0.0, ease, _still_t), figure.UNDER])
+			under.append_array(over)
+			over = under
 		_pose(clip, mini(_still_t, int(clip["n"]) - 1), facing if dodge_t < 0 else _dodge_from, 0.0, over)
 	elif loco.active:                           # 拿着刀、空着手是两套，身子一样，只差两条胳膊：刀刚拿起来（刚收好）的几格里揉过去
 		var base: int = moves.loco_start if blade.held else moves.loco_back

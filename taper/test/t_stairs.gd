@@ -5,6 +5,7 @@ extends RefCounted
 
 const Nums: GDScript = preload("res://hero/nums.gd")
 const WAYS: Array[Array] = [["village", 36.9, "up"], ["village", 75.9, "up"], ["upper", 20.9, "down"], ["upper", 59.9, "down"]]          ## 四处：[哪间, 石阶正中, 按什么]
+const WINDOW: Array = ["village", 10.1, "up"]          ## 街上那扇亮着的窗：按上翻回修锁铺，也是转过身走过去
 const TURNED: int = 10               ## 按下去到这一格，身子差不多转过去了，画面还没黑透
 
 var t: Node
@@ -19,8 +20,10 @@ func run(test: Node) -> void:
 	m.set_physics_process(false)
 	h.pad.ghost = true
 	_there()
+	_halfway()
 	_off_center()
 	_break_off()
+	_cut_back()
 	_busy()
 	h.pad.ghost = false
 	h.pad.fake.clear()
@@ -163,6 +166,38 @@ func _there() -> void:
 	t.ok(Array(long).all(func(n: int) -> bool: return n == m.DOOR[0] + m.DOOR[1] + m.DOOR[2] - 1), "一共多久没变", long)
 
 
+## 刀拔到一半、收到一半按下去：接着拔、接着收，边转边走进去。胳膊一下放掉的话，刀两格里从头顶甩到脚边。
+func _halfway() -> void:
+	var tip: Array = [0.0]
+	var bad: Array = []
+	for w: Array in WAYS + [WINDOW]:
+		for part: String in ["draw", "sheathe"]:
+			for walks: bool in [false, true]:
+				for k: int in range(6, 48, 6):
+					var what: String = "%s %.0f %s着%s到第 %d 格" % [w[0], w[1], "走" if walks else "站", "拔" if part == "draw" else "收", k]
+					_put(w, -0.8 if walks else 0.0, 1)
+					if part == "sheathe":
+						h.blade.hold(true)
+						h.blade.swap = 1.0
+					h._keep = 0 if part == "sheathe" else Nums.SHEATHE
+					if walks:
+						_hold(["right"])
+					h.blade.go(part)
+					_tick(k)
+					_hold([w[2]])
+					var was: Vector3 = _spots()[5]
+					for i: int in m.DOOR[0] - 1:
+						_tick()
+						h.pad.fake.clear()
+						if i == 0 and (m._door < 0 or h.blade.part != part):
+							bad.append(what)
+						var now: Vector3 = _spots()[5]
+						_most(tip, was.distance_to(now), what, i)
+						was = now
+	t.ok(bad.is_empty(), "刀拔到一半、收到一半按上、按下，转过身走进去，胳膊接着拔、接着收", bad)
+	t.ok(tip[0] < 0.7, "刀不从头顶一下甩到脚边", tip)
+
+
 ## 站在石阶边上按的，也从石阶正中那一段走出来，不从栏杆柱子里穿出来。
 func _off_center() -> void:
 	var far: float = 0.0
@@ -192,6 +227,26 @@ func _break_off() -> void:
 		var gone: bool = {"right": h.position.x > x + 0.05, "left": h.figure.face() < 0 or h.loco.turning() < 99 or h.position.x < x, "jump": h.position.y > m.room.height(h.position.x) + 0.3,
 			"attack": h.mv.get("id", "") == "pi", "dodge": h.dodge_t >= 0, "parry": h._by == "guard"}[key]
 		t.ok(gone, "刚从石阶上来就按 %s，马上听" % key, [h._by, h._still_t, h.position.x - x])
+
+
+## 刚从石阶出来，身子还没侧过来就往回砍：人原地转过去，不横着跳开。
+func _cut_back() -> void:
+	var jump: Array = [0.0]
+	for w: Array in WAYS:
+		for face: int in [1, -1]:
+			for k: int in [1, 5, 9, 14, 20]:
+				_put(w, 0.0, face)
+				_go(w[2])
+				_tick(m.DOOR[1] + k)
+				var was: Vector3 = _spots()[0]
+				_hold(["left" if face > 0 else "right", "attack"])
+				for i: int in 5:
+					_tick()
+					var now: Vector3 = _spots()[0]
+					_most(jump, absf(was.x - now.x), "%s %.0f 朝%s 第 %d 格" % [w[0], w[1], "右" if face > 0 else "左", k], i)
+					was = now
+				t.ok(h.mv.get("id", "").begins_with("pi") and h.facing == -face, "刚从石阶出来就往回砍，转过去砍", [h.mv.get("id", ""), h.facing])
+	t.ok(jump[0] < 0.2, "往回砍，人不横着跳开", jump)
 
 
 ## 正闪着、架着刀按的，来不及转身，照样换得过去。
