@@ -60,7 +60,7 @@ def land():
              plant('zc_sward_a', -8.3, 0.93, -2.3), plant('zc_sward_b', -6.95, 0.96, -1.47), plant('zc_litter_a', -6.3, 0.0, -0.62),
              plant('zc_umbel_a', -3.4, -0.03, -1.3), plant('zc_dock_a', -1.75, -0.03, -1.15), plant('zc_litter_b', -1.9, 0.02, 0.95),
              plant('zc_thistle_a', 1.75, -0.03, -1.35), plant('zc_sward_c', 3.2, -0.02, -1.0), plant('zc_teasel_a', 4.4, -0.04, -1.5), plant('zc_sward_d', 1.55, 0.0, 1.30), plant('zc_fern_b', 8.35, -0.03, -1.2)]
-    write('land', items + mossy('zc_stone_b', -5.45, 0.24, -2.45) + fern_on(6.55, -0.02, -1.7), [dict(SHOT, name='land')])
+    write('land', items + mossy('zc_stone_b', -5.45, 0.24, -2.45) + fern_on(6.55, -0.02, -1.7), [dict(SHOT, name='land', wait=15)])          # 等到 15：雨丝不从主角身上穿过去
 
 
 def row(names, name='row'):
