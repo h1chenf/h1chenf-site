@@ -5,6 +5,7 @@ render_mode blend_add, depth_draw_never, cull_disabled, shadows_disabled, specul
 
 uniform float seen : hint_range(0.0, 4.0) = 0.5;     // 整体看得见几成
 uniform float blur_per_m = 0.10;                     // 离打斗的面每远一米，糊开多少（假的景深，近处的雨丝又粗又淡）
+uniform float fine = 1.0;                            // 画面放大几倍画的（look.gd 的高档）：“两个像素宽”说的是屏幕上的像素
 varying float fade;
 varying float soft;
 
@@ -20,11 +21,13 @@ void vertex() {
 	// 雨丝比一个像素还细，照实画会断成虚线：最少画两个像素宽，宽了几倍就淡几倍，看上去一样细但是连着的
 	float pixel = 2.0 * -(VIEW_MATRIX * vec4(origin, 1.0)).z / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
 	float want = abs(VERTEX.x) * 2.0 * wid * soft;
-	float real = max(want, pixel * 2.0);
+	float back = smoothstep(2.0, 9.0, -origin.z);         // 亭子后头、天上那些：主美要细三成、淡四成，不然右上角一片白道子
+	float real = max(want * mix(1.0, 0.7, back), pixel * fine * mix(2.0, 2.8, back));
 	vec3 wp = origin + side * sign(VERTEX.x) * real * 0.5 + along * VERTEX.y * len;
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(wp, 1.0);
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(eye - origin), 0.0)).xyz);
-	fade = COLOR.a * want / real;
+	float front = smoothstep(1.6, 2.4, origin.z);         // 亭子和人前头那些再淡四分之一：白道子不能比人还显眼（主美定的）
+	fade = COLOR.a * want / max(want, pixel * fine * mix(2.0, 2.8, back)) * mix(1.0, 0.55, back) * mix(1.0, 0.75, front);
 }
 
 void fragment() {

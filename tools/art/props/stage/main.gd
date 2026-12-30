@@ -2,13 +2,15 @@ extends Node3D
 ## 资产看样台：只为了看一件东西好不好，不是游戏里的房间，也不放进任何地图。
 ## 光、天、雾、胶片后期照残石古亭试验房那一套（主美定的光、技术美术的着色器），去掉亭子，换成一块湿地。
 ##
-## 用法：godot --path tools/art/props/stage --rendering-method forward_plus --rendering-driver vulkan --resolution 1920x1080 --fixed-fps 60 -- --spec=<清单.json> --out=<文件夹>
-## 清单：{"items": [{…}], "shots": [{…}], "ground": "套名"}
-##   ground_y、ground_z：湿地在多高、最前头到哪儿（路面这类东西自己带断口，湿地退到它后头去）；pool：前头低处一片水，水面多高
+## 用法：shot.sh <清单.json> <出图文件夹> [--only=名字,名字]。照 specs/template.json 改一份自己的清单
+## 清单：{"land": {…}, "items": [{…}], "shots": [{…}]}
+##   land：地和水，照残石古亭那一间：石板路（z -0.9 到 2）、路后头往下溜的荒地、路前头的泥坡、水。{"tex": 贴图文件夹, "path": 假, "bank": 假, "back": 假, "water": 水面多高，假 = 没有}
 ##   items：glb（路径，绝对的也行）、piece（哪一块，不写 = 全部）、at [x,y,z]、turn [左右转,前后倒,左右歪]（度）、scale、flip（左右翻过来）、
-##          tex（贴图文件夹）、wet、damp（1 = 用湿痕图）、lift、leaf（镂空的草叶）、sway
-##   shots：name、view（一屏竖着几米；平时 10.5，特写 7.875）、at [x, 脚下的 y]（画面里那块地的中间）、foot（脚在画面从下往上几成，默认 0.30）、
-##          hero（[x, z]，不写就没有人）、lamp（[x,y,z] 点一盏灯）、rain（真假）、tilt、turn（镜头绕着看的角度，只有近看用）、size [宽,高]
+##          tex（贴图文件夹）、wet（淋湿几成）、damp（1 = 用湿痕图）、lift（明暗乘几）、bump、rough、leaf（草叶：两面都画，背光透一点亮）、
+##          grime（1 = 顶点色的红当暗）、shadow（假 = 不投影子）
+##   shots：name、view（一屏竖着几米：平时 10.5，特写 7.875，近看 3.2）、at [x, 脚下的 y, z]（画面里那块地的中间）、foot（脚在画面从下往上几成，默认 0.30）、
+##          hero（[x, z]，不写就没有人）、lamp（[x,y,z] 点一盏灯）、rain（真假）、black（涂黑看影子）、dof（假 = 别虚）、tilt、turn（镜头绕着看的角度，只有近看用）、size [宽,高]
+##   老写法，换地面用：ground 套名、ground_y、ground_z、pool（见 specs/road.json）
 
 const KEY_DIR: Vector3 = Vector3(-0.45, -0.55, 0.70)
 const S_UV: Shader = preload("res://shade/surface_uv.gdshader")
@@ -17,19 +19,25 @@ const S_GROUND: Shader = preload("res://shade/surface_ground.gdshader")
 const FILM: Shader = preload("res://shade/film.gdshader")
 const BODY: Shader = preload("res://shade/body.gdshader")
 const Rain: GDScript = preload("res://rain.gd")
+const Mirror: GDScript = preload("res://mirror.gd")
+const S_GRIME: Shader = preload("res://shade/surface_lime.gdshader")
 const FOV: float = 20.0
+const LAMP_FOG: float = 0.45         ## 雾的格子细了灯跟前会过亮，照试验房高档压下来
+const L_TWIG: int = 32               ## 细枝：一两个像素粗，光照上去断成一串白珠子，所以光不照它
 
 var args: Dictionary = {}
 var env: Environment
 var sun: DirectionalLight3D
-var fill: DirectionalLight3D
 var cam: Camera3D
 var hero: Node3D
 var lamp: OmniLight3D
+var halo: OmniLight3D
+var damp: FogVolume                  # 灯跟前的潮气
 var post: ColorRect
 var rain: Node3D
+var water: Node3D
+var black: StandardMaterial3D           # 涂黑影子用的
 var skins: Dictionary[String, ShaderMaterial] = {}
-var _clouds: NoiseTexture2D
 var _imgs: Dictionary[String, Texture2D] = {}
 
 
@@ -49,14 +57,14 @@ func _ready() -> void:
 	_film()
 	cam = Camera3D.new()
 	add_child(cam)
-	cam.fov = FOV
 	cam.keep_aspect = Camera3D.KEEP_HEIGHT
-	cam.near = 0.2
-	cam.far = 900.0
+	cam.set_frustum(2.0 * tan(deg_to_rad(FOV) * 0.5), Vector2.ZERO, 1.0, 900.0)
 	cam.make_current()
 	_quality()
 	if spec.get("ground", "") != "":
 		_ground(spec)
+	if spec.has("land"):
+		_land(spec["land"])
 	for it: Dictionary in spec["items"]:
 		_put(it)
 	await _shoot(spec)
@@ -98,6 +106,9 @@ func _aim(s: Dictionary) -> void:
 	cam.rotation = Vector3(-tilt, turn, 0.0)
 	# 景深照试验房：只虚远处
 	var a: CameraAttributesPractical = CameraAttributesPractical.new()
+	a.dof_blur_near_enabled = bool(s.get("dof", true)) and view > 5.0
+	a.dof_blur_near_distance = dist - 4.0
+	a.dof_blur_near_transition = 14.0
 	a.dof_blur_far_enabled = bool(s.get("dof", true))
 	a.dof_blur_far_distance = dist + float(s.get("dof_from", 5.5))
 	a.dof_blur_far_transition = float(s.get("dof_over", 26.0))
@@ -109,25 +120,53 @@ func _aim(s: Dictionary) -> void:
 		if hero == null:
 			_hero()
 		hero.position = Vector3(s["hero"][0], 0.0, s["hero"][1])
-	lamp.visible = s.has("lamp")
+	for n: Node3D in [lamp, halo, damp]:
+		n.visible = s.has("lamp")
 	if s.has("lamp"):
 		lamp.position = Vector3(s["lamp"][0], s["lamp"][1], s["lamp"][2])
+		halo.position = lamp.position + Vector3(0, 0, -1.0)
+		damp.position = lamp.position + Vector3(1.1, -0.3, -1.05)
 		lamp.light_energy = float(s.get("lamp_power", 9.0))
 	sun.light_energy = float(s.get("sun", 1.7))
-	fill.light_energy = float(s.get("fill", 0.30))
 	if s.has("sun_dir"):
 		sun.look_at_from_position(Vector3.ZERO, Vector3(s["sun_dir"][0], s["sun_dir"][1], s["sun_dir"][2]))
 	else:
 		sun.look_at_from_position(Vector3.ZERO, KEY_DIR)
 	post.visible = bool(s.get("film", true))
+	if rain == null and s.get("rain", false):
+		rain = Rain.new(3600)
+		rain.cover(-16.0, 16.0)
+		add_child(rain)
 	if rain != null:
 		rain.visible = bool(s.get("rain", false))
-	elif s.get("rain", false):
-		rain = Rain.new(3600)
-		add_child(rain)
+		rain.follow(cam.position.x)
+	_black(bool(s.get("black", false)))
 	for m: ShaderMaterial in skins.values():
 		m.set_shader_parameter("fire_color", 1.0 if s.get("fire", false) else 0.0)
 		m.set_shader_parameter("grey", 0.0 if s.get("true_color", false) else 1.0)
+
+
+## 涂黑看影子：东西是平涂的黑，身后一片平的亮灰，地、水、雾、胶片全收起来。
+func _black(yes: bool) -> void:
+	if black == null:
+		if not yes:
+			return
+		black = StandardMaterial3D.new()
+		black.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		black.albedo_color = Color(0.01, 0.01, 0.01)
+		black.cull_mode = BaseMaterial3D.CULL_DISABLED
+	env.background_mode = Environment.BG_COLOR if yes else Environment.BG_SKY
+	env.background_color = Color(0.62, 0.62, 0.62)
+	env.volumetric_fog_enabled = not yes
+	env.fog_enabled = not yes
+	env.ssao_enabled = not yes
+	for n: Node in find_children("*", "", true, false):
+		if n is FogVolume or n.is_in_group("地"):
+			(n as Node3D).visible = not yes
+		elif n is MeshInstance3D and n.is_in_group("件"):
+			(n as MeshInstance3D).material_override = black if yes else null
+	if yes:
+		post.visible = false
 
 
 # ---------------- 摆东西 ----------------
@@ -153,6 +192,7 @@ func _put(it: Dictionary) -> void:
 		c.name = n
 		c.transform = keep
 		c.layers = 3
+		c.add_to_group("件")
 		if it.get("shadow", true) == false:
 			c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(c)
@@ -183,12 +223,12 @@ func _glb(path: String) -> Node:
 func _skin(it: Dictionary, mat: String) -> ShaderMaterial:
 	var dir: String = it.get("tex", str(it["glb"]).get_base_dir().path_join("../tex"))
 	var name_: String = it.get("mat", mat)
-	var key: String = "%s/%s|%s" % [dir, name_, [it.get("wet", 0.35), it.get("damp", 0), it.get("lift", 1.0), it.get("bump", 1.0)]]
+	var key: String = "%s/%s|%s" % [dir, name_, [it.get("wet", 0.35), it.get("damp", 0), it.get("lift", 1.0), it.get("bump", 1.0), it.get("rough", 1.0), it.get("leaf", false), it.get("grime", 0)]]
 	if skins.has(key):
 		return skins[key]
 	var m: ShaderMaterial = ShaderMaterial.new()
 	var alb: String = _find(dir, name_, "alb")
-	m.shader = S_LEAF if alb.ends_with(".png") or it.get("leaf", false) else S_UV
+	m.shader = S_LEAF if alb.ends_with(".png") or it.get("leaf", false) else (S_GRIME if it.get("grime", 0) else S_UV)
 	m.set_shader_parameter("tile", Vector3.ONE)
 	m.set_shader_parameter("albedo_tex", _tex(alb, false))
 	m.set_shader_parameter("normal_tex", _tex(_find(dir, name_, "nor"), true))
@@ -235,6 +275,77 @@ func _hero() -> void:
 		x.layers = 1
 
 
+## 地：照残石古亭那一间的摆法。人走的是一条石板路，路后头的荒地往下溜，化进雾里（不留一条横线卡在人头上），
+## 路前头一道泥坡下到水里，水映得出后头的东西。东西自己带路、带坡、带水岸的，把对应的那一样关掉。
+##   land：{"tex": 贴图文件夹, "path": 真假, "bank": 真假, "back": 真假, "water": 水面多高（不写就 -0.34，false = 没有水）}
+func _land(q: Dictionary) -> void:
+	var dir: String = q.get("tex", "")
+	var lump: FastNoiseLite = FastNoiseLite.new()
+	lump.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	lump.seed = 11
+	lump.frequency = 0.55
+	lump.fractal_octaves = 3
+	var top: Variant = q.get("water", -0.34)
+	if q.get("back", true):
+		_field(dir, "brown_mud_03", 3.0, 0.6, 0.8, 0.8, -30.0, -0.8, 0.0, func(x: float, z: float) -> float:
+			var back: float = -1.0 - z
+			return 0.02 + 0.03 * minf(back, 5.0) - 0.022 * pow(maxf(0.0, back - 5.0), 1.7) + (0.07 * lump.get_noise_2d(x, z * 1.4) + 0.30 * smoothstep(-3.5, -7.0, z) * lump.get_noise_2d(x * 0.22, z * 0.35 + 50.0)) * smoothstep(-0.7, -1.8, z))
+	if q.get("path", true):
+		_field(dir, "monastery_stone_floor", 2.4, 0.85, 1.0, 1.0, -0.9, 2.05, 0.45, func(_x: float, _z: float) -> float: return 0.0)
+	if q.get("bank", true):
+		_field(dir, "brown_mud_03", 2.0, 0.95, 0.8, 1.6, 1.95, 3.6, 0.0, func(x: float, z: float) -> float:
+			var t: float = (z - 2.0) / 1.25
+			return 0.035 * smoothstep(0.0, 0.15, t) - 0.62 * smoothstep(0.10, 1.15, t + 0.16 * lump.get_noise_2d(x * 0.8, 40.0)) + 0.06 * lump.get_noise_2d(x * 1.7, z * 2.6 + 9.0))
+	if top is float:
+		water = Mirror.new(top, 2.1, 18.0)
+		water.use_air(env)
+		water.add_to_group("地")
+		add_child(water)
+		water.set_cost(1.0, 1024, 1.0)
+		water.mat.set_shader_parameter("gain", 0.85)
+		water.mat.set_shader_parameter("ripple", 1.2)
+
+
+## 一片高高低低的地：从 z0 铺到 z1，贴图从正上方贴。
+func _field(dir: String, set_: String, tile: float, wet: float, lift: float, bump: float, z0: float, z1: float, puddle: float, high: Callable) -> void:
+	var m: ShaderMaterial = ShaderMaterial.new()
+	m.shader = S_GROUND
+	m.set_shader_parameter("tile", Vector3(tile, 1.0, tile))
+	m.set_shader_parameter("albedo_tex", _tex(_find(dir, set_, "alb"), false))
+	m.set_shader_parameter("normal_tex", _tex(_find(dir, set_, "nor"), true))
+	m.set_shader_parameter("arm_tex", _tex(_find(dir, set_, "arm"), false))
+	m.set_shader_parameter("height_tex", _tex(_find(dir, set_, "hgt"), false))
+	m.set_shader_parameter("base", Color.WHITE)
+	m.set_shader_parameter("wet", wet)
+	m.set_shader_parameter("lift", lift)
+	m.set_shader_parameter("bump", bump)
+	m.set_shader_parameter("puddle", puddle)
+	m.set_shader_parameter("rough_mul", 0.88)
+	skins["地 %s %f" % [set_, z0]] = m
+	var nx: int = 200
+	var nz: int = maxi(int((z1 - z0) / 0.12), 4) if z1 - z0 < 6.0 else 60
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for j: int in nz + 1:
+		for i: int in nx + 1:
+			var x: float = lerpf(-30.0, 30.0, float(i) / nx)
+			var z: float = lerpf(z0, z1, float(j) / nz)
+			st.add_vertex(Vector3(x, high.call(x, z), z))
+	for j: int in nz:
+		for i: int in nx:
+			var k: int = j * (nx + 1) + i
+			for d: int in [k, k + 1, k + nx + 1, k + 1, k + nx + 2, k + nx + 1]:
+				st.add_index(d)
+	st.generate_normals()
+	var g: MeshInstance3D = MeshInstance3D.new()
+	g.mesh = st.commit()
+	g.material_override = m
+	g.layers = 3
+	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	g.add_to_group("地")
+	add_child(g)
+
+
 ## 湿地：一大块平的，从正上方贴。只是垫着看东西，不是资产。
 func _ground(spec: Dictionary) -> void:
 	var m: ShaderMaterial = ShaderMaterial.new()
@@ -278,44 +389,41 @@ func _ground(spec: Dictionary) -> void:
 		add_child(w)
 	g.layers = 3
 	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	g.add_to_group("地")
 	add_child(g)
 
 
-# ---------------- 天、光、雾、胶片：照 rooms/film/set.gd、look.gd ----------------
+# ---------------- 天、光、雾、胶片：照 rooms/film/set.gd、look.gd（飞宇定的 313f6f4 那一版，后来没改过画面） ----------------
 
 func _air() -> void:
 	env = Environment.new()
 	var sky: Sky = Sky.new()
 	var sm: ShaderMaterial = ShaderMaterial.new()
 	var sh: Shader = Shader.new()
-	sh.code = "shader_type sky;" + SKY + """
-uniform float over = 0.10;
+	sh.code = """
+shader_type sky;
+uniform vec3 toward;                 // 朝着光看是哪个方向
+uniform float low = 0.114;           // 贴着地平线那片雾多亮
+uniform float high = 0.030;          // 头顶多暗
+uniform float glow = 0.097;
 void sky() {
-	vec3 d = normalize(EYEDIR);
-	COLOR = vec3(mix(sky_tone(d, 1.0), over, smoothstep(0.19, 0.50, d.y)));
+	float up = clamp(EYEDIR.y, -0.3, 1.0);
+	float t = smoothstep(0.10, 0.75, up);
+	float c = mix(low, high, t) * (1.0 - 0.2 * smoothstep(0.0, 0.14, up));
+	float g = max(dot(normalize(EYEDIR), normalize(toward)), 0.0);
+	c += glow * pow(g, 4.0);
+	COLOR = vec3(c);
 }
 """
 	sm.shader = sh
-	var cn: FastNoiseLite = FastNoiseLite.new()
-	cn.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	cn.seed = 5
-	cn.frequency = 0.008
-	cn.fractal_octaves = 4
-	_clouds = NoiseTexture2D.new()
-	_clouds.width = 512
-	_clouds.height = 512
-	_clouds.seamless = true
-	_clouds.generate_mipmaps = true
-	_clouds.noise = cn
 	sm.set_shader_parameter("toward", -KEY_DIR.normalized())
-	sm.set_shader_parameter("clouds", _clouds)
 	sky.sky_material = sm
 	sky.radiance_size = Sky.RADIANCE_SIZE_128
 	sky.process_mode = Sky.PROCESS_MODE_QUALITY
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.8
+	env.ambient_light_energy = 1.7
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	env.tonemap_exposure = 1.0
@@ -330,10 +438,21 @@ void sky() {
 	env.glow_hdr_threshold = 1.2
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
 	env.ssr_enabled = true
-	env.ssr_max_steps = 48
+	env.ssr_max_steps = 64
 	env.ssr_fade_in = 0.02
 	env.ssr_fade_out = 0.3
 	env.ssr_depth_tolerance = 0.5
+	env.fog_enabled = true
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_light_color = Color(1, 1, 1)
+	env.fog_light_energy = 0.114
+	env.fog_sun_scatter = 0.06
+	env.fog_density = 0.86
+	env.fog_depth_begin = 40.0
+	env.fog_depth_end = 1600.0
+	env.fog_depth_curve = 0.62
+	env.fog_sky_affect = 1.0
+	env.fog_aerial_perspective = 0.0
 	env.volumetric_fog_enabled = true
 	env.volumetric_fog_density = 0.0
 	env.volumetric_fog_albedo = Color(1, 1, 1)
@@ -346,50 +465,21 @@ void sky() {
 	var we: WorldEnvironment = WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
-	# 天幕：湿地的屏幕反射只认实在的面
+	# 天幕：最后头立一大块暗的板，雾把它盖成跟天一样；湿地的屏幕反射只认实在的面
 	var q: QuadMesh = QuadMesh.new()
 	q.size = Vector2(1600.0, 520.0)
 	var b: MeshInstance3D = MeshInstance3D.new()
 	b.mesh = q
 	b.position = Vector3(0.0, 200.0, -320.0)
-	var back: ShaderMaterial = ShaderMaterial.new()
-	var bs: Shader = Shader.new()
-	bs.code = "shader_type spatial;\nrender_mode unshaded, cull_disabled, shadows_disabled;" + SKY + """
-varying vec3 w;
-void vertex() { w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
-void fragment() { ALBEDO = vec3(sky_tone(normalize(w - CAMERA_POSITION_WORLD), 1.0)); }
-"""
-	back.shader = bs
-	back.set_shader_parameter("toward", -KEY_DIR.normalized())
-	back.set_shader_parameter("clouds", _clouds)
-	b.material_override = back
+	var dark: StandardMaterial3D = StandardMaterial3D.new()
+	dark.albedo_color = Color(0.012, 0.012, 0.013)
+	dark.roughness = 1.0
+	dark.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	b.material_override = dark
 	b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	b.layers = 64
+	b.add_to_group("地")
 	add_child(b)
-
-
-const SKY: String = """
-uniform vec3 toward;
-uniform sampler2D clouds : repeat_enable, filter_linear_mipmap;
-uniform float horizon = 0.190;
-uniform float dusk = 0.42;
-uniform float crown = 0.20;
-uniform float cloud = 0.75;
-float sky_tone(vec3 d, float puff) {
-	float side = dot(normalize(d.xz + vec2(1e-5)), normalize(toward.xz));
-	float c = horizon * mix(dusk, 1.0, smoothstep(0.60, 0.985, side));
-	float up = d.y;
-	c *= mix(1.0, crown, smoothstep(0.012, 0.135, up));
-	vec2 q = vec2(d.x / max(abs(d.z), 0.15), up);
-	vec2 s = vec2(q.x * 0.80 - q.y * 0.7, q.y * 3.9);
-	s += (textureLod(clouds, s * 0.35 + 0.13, 0.0).r - 0.5) * vec2(0.50, 0.30);
-	float n = textureLod(clouds, s, 0.0).r * 0.58 + textureLod(clouds, s * 2.3 + 0.31, 0.0).r * 0.27 + textureLod(clouds, s * 5.7 + 0.7, 0.0).r * 0.15;
-	c *= 1.0 + puff * cloud * (smoothstep(0.22, 0.78, n) - 0.5) * 2.0 * smoothstep(-0.01, 0.075, up);
-	float veil = textureLod(clouds, vec2((q.x + q.y * 0.30) * 3.1, q.y * 0.30 + 0.5), 0.0).r;
-	c *= 1.0 + puff * 0.30 * (veil - 0.5) * smoothstep(-0.02, 0.03, up) * (1.0 - smoothstep(0.05, 0.12, up));
-	return max(c, 0.0);
-}
-"""
 
 
 func _lights() -> void:
@@ -397,8 +487,8 @@ func _lights() -> void:
 	add_child(sun)
 	sun.look_at_from_position(Vector3.ZERO, KEY_DIR)
 	sun.light_energy = 1.7
-	sun.light_volumetric_fog_energy = 2.6
-	sun.light_cull_mask = 0xFFFFF & ~64
+	sun.light_volumetric_fog_energy = 1.2
+	sun.light_cull_mask = 0xFFFFF & ~L_TWIG
 	sun.shadow_enabled = true
 	sun.shadow_bias = 0.03
 	sun.shadow_normal_bias = 1.2
@@ -412,21 +502,23 @@ func _lights() -> void:
 	lamp.omni_range = 6.5
 	lamp.omni_attenuation = 2.2
 	lamp.light_size = 0.05
-	lamp.light_volumetric_fog_energy = 1.2
+	lamp.light_volumetric_fog_energy = 1.2 * LAMP_FOG
+	lamp.light_cull_mask = 0xFFFFF & ~L_TWIG
 	lamp.shadow_enabled = true
 	lamp.shadow_bias = 0.04
 	lamp.shadow_blur = 1.6
 	lamp.visible = false
 	add_child(lamp)
-	fill = DirectionalLight3D.new()
-	add_child(fill)
-	fill.look_at_from_position(Vector3.ZERO, Vector3(0.42, -0.38, -0.82))
-	fill.light_energy = 0.30
-	fill.light_specular = 0.25
-	fill.light_volumetric_fog_energy = 0.0
-	fill.light_cull_mask = 2 | 16
-	fill.shadow_enabled = false
-	fill.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+	# 灯晕：只照雾，不照东西。放在灯背后，不然灯前头糊一层亮雾
+	halo = OmniLight3D.new()
+	halo.light_color = Color(1.0, 0.64, 0.22)
+	halo.light_energy = 1.0
+	halo.light_volumetric_fog_energy = 8.6
+	halo.light_cull_mask = 0
+	halo.omni_range = 4.6
+	halo.omni_attenuation = 1.0
+	halo.visible = false
+	add_child(halo)
 
 
 func _mist() -> void:
@@ -447,7 +539,6 @@ uniform float density = 0.02;
 uniform float bright = 1.0;
 uniform float soft = 6.0;
 uniform float clump = 0.6;
-uniform float thin = 1000.0;
 uniform vec3 grain = vec3(22.0, 9.0, 16.0);
 uniform sampler3D noise : repeat_enable, filter_linear, hint_default_white;
 vec4 dice(vec3 p) {
@@ -458,26 +549,30 @@ vec4 dice(vec3 p) {
 void fog() {
 	float edge = smoothstep(0.0, 1.0, clamp(-SDF / soft, 0.0, 1.0));
 	float n = texture(noise, WORLD_POSITION / grain).r;
-	float d = density * edge * exp(-max(WORLD_POSITION.y - 0.8, 0.0) / thin) * mix(1.0, smoothstep(0.25, 0.8, n) * 1.8, clump);
+	float d = density * edge * mix(1.0, smoothstep(0.25, 0.8, n) * 1.8, clump);
 	vec4 r = dice(WORLD_POSITION * 13.7 + fract(TIME * 7.13) * 91.0);
 	DENSITY = d + r.x / 1024.0;
 	ALBEDO = (vec3(d * bright) + r.yzw / vec3(2047.0, 2047.0, 1023.0)) / max(DENSITY, 0.0001) * step(0.0004, d);
 }
 """
+	# 正中、长宽高、多浓、多白、边上几米收干净、团不团。最后那块是灯跟前的潮气（亭子里那一块），点灯才有，跟着灯走
 	for q: Array in [
-			[Vector3(0, 6.0, -52.0), Vector3(260, 40, 70), 0.0105, 0.36, 9.0, 0.45, 4.2],
-			[Vector3(0, 0.2, -12.0), Vector3(260, 3.0, 13.0), 0.075, 0.45, 1.4, 0.55, 1000.0]]:
+			[Vector3(0, 6.0, -52.0), Vector3(260, 40, 70), 0.0080, 0.66, 9.0, 0.35],
+			[Vector3(0, 0.2, -12.0), Vector3(260, 3.0, 13.0), 0.075, 0.9, 1.4, 0.55],
+			[Vector3(0, 0, 0), Vector3(14, 5.0, 6.1), 0.047, 0.86, 1.5, 0.35]]:
 		var v: FogVolume = FogVolume.new()
 		v.shape = RenderingServer.FOG_VOLUME_SHAPE_BOX
 		v.position = q[0]
 		v.size = q[1]
 		var fm: ShaderMaterial = ShaderMaterial.new()
 		fm.shader = sh
-		for i: int in 5:
-			fm.set_shader_parameter(["density", "bright", "soft", "clump", "thin"][i], q[2 + i])
+		for i: int in 4:
+			fm.set_shader_parameter(["density", "bright", "soft", "clump"][i], q[2 + i])
 		fm.set_shader_parameter("noise", n3)
 		v.material = fm
 		add_child(v)
+		damp = v
+	damp.visible = false
 
 
 func _film() -> void:
