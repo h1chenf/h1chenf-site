@@ -115,5 +115,6 @@ SETS = {
     'zc_well_shift': dict(size=2048, rays=16, pieces=[dict(src='well_shift', faces=17000, dense=1.0, step=0.019, far=1.1, careful=True, least=0.001, see=SEE, near=shaft, dull=butt, rain=(120000, 0.018, 500, 0.998))]),
     'zc_well_seep': dict(size=2048, rays=16, pieces=[dict(src='well_seep', faces=19000, dense=1.0, step=0.019, far=1.1, careful=True, least=0.001, see=SEE, near=shaft, dull=butt, rain=(120000, 0.018, 500, 0.998))]),
     'zc_well_solid': dict(size=1024, rays=16, pieces=[dict(src='well_solid', faces=7000, dense=1.0, step=0.022, far=1.1, careful=True, least=0.001, see=SEE, near=outward, dull=butt_solid, rain=(50000, 0.018, 500, 0.998))]),
+    'zc_well_solid_rift': dict(size=1024, rays=16, pieces=[dict(src='well_solid_rift', faces=7000, dense=1.0, step=0.022, far=1.1, careful=True, least=0.001, see=SEE, near=outward, dull=butt_solid, rain=(50000, 0.018, 500, 0.998))]),
     'zc_well_burst': dict(size=2048, rays=16, pieces=[dict(src='well_burst', faces=19000, dense=1.0, step=0.019, far=1.1, careful=True, least=0.001, see=SEE, near=shaft, dull=butt, rain=(120000, 0.018, 500, 0.998))]),
 }

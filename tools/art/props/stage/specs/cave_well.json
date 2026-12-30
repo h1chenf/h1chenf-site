@@ -20,11 +20,11 @@
   {"glb": "@MODELS@/zc_shaft_ladder.glb", "tex": "@TEX@", "at": [1.12, -5.62, 0], "damp": 1, "wet": 0.4, "grain": {"tex": "@TEX@/zc_grain_dark_rock_02.png", "tile": 2.0, "bump": 0.6, "tone": 0.5}},
   {"glb": "@MODELS@/zc_shaft_ladder.glb", "tex": "@TEX@", "at": [1.12, 0.0, 0], "damp": 1, "wet": 0.4, "grain": {"tex": "@TEX@/zc_grain_dark_rock_02.png", "tile": 2.0, "bump": 0.6, "tone": 0.5}},
   {"glb": "@MODELS@/zc_well_solid.glb", "tex": "@TEX@", "at": [-6.06, -5.62, 0.22], "damp": 1, "wet": 0.6, "grain": {"tex": "@TEX@/zc_grain_dark_rock_02.png", "tile": 2.0, "bump": 0.6, "tone": 0.5}, "flip": true},
-  {"glb": "@MODELS@/zc_well_solid.glb", "tex": "@TEX@", "at": [6.06, -5.62, 0.22], "damp": 1, "wet": 0.6, "grain": {"tex": "@TEX@/zc_grain_dark_rock_02.png", "tile": 2.0, "bump": 0.6, "tone": 0.5}},
-  {"glb": "@MODELS@/zc_well_solid.glb", "tex": "@TEX@", "at": [-6.06, 0.0, 0.22], "damp": 1, "wet": 0.6, "grain": {"tex": "@TEX@/zc_grain_dark_rock_02.png", "tile": 2.0, "bump": 0.6, "tone": 0.5}, "flip": true},
+  {"glb": "@MODELS@/zc_well_solid_rift.glb", "tex": "@TEX@", "at": [6.06, -5.62, 0.22], "damp": 1, "wet": 0.6, "grain": {"tex": "@TEX@/zc_grain_dark_rock_02.png", "tile": 2.0, "bump": 0.6, "tone": 0.5}},
+  {"glb": "@MODELS@/zc_well_solid_rift.glb", "tex": "@TEX@", "at": [-6.06, 0.0, 0.22], "damp": 1, "wet": 0.6, "grain": {"tex": "@TEX@/zc_grain_dark_rock_02.png", "tile": 2.0, "bump": 0.6, "tone": 0.5}, "flip": true},
   {"glb": "@MODELS@/zc_well_solid.glb", "tex": "@TEX@", "at": [6.06, 0.0, 0.22], "damp": 1, "wet": 0.6, "grain": {"tex": "@TEX@/zc_grain_dark_rock_02.png", "tile": 2.0, "bump": 0.6, "tone": 0.5}},
   {"glb": "@MODELS@/zc_well_solid.glb", "tex": "@TEX@", "at": [-6.06, 5.62, 0.22], "damp": 1, "wet": 0.6, "grain": {"tex": "@TEX@/zc_grain_dark_rock_02.png", "tile": 2.0, "bump": 0.6, "tone": 0.5}, "flip": true},
-  {"glb": "@MODELS@/zc_well_solid.glb", "tex": "@TEX@", "at": [6.06, 5.62, 0.22], "damp": 1, "wet": 0.6, "grain": {"tex": "@TEX@/zc_grain_dark_rock_02.png", "tile": 2.0, "bump": 0.6, "tone": 0.5}}
+  {"glb": "@MODELS@/zc_well_solid_rift.glb", "tex": "@TEX@", "at": [6.06, 5.62, 0.22], "damp": 1, "wet": 0.6, "grain": {"tex": "@TEX@/zc_grain_dark_rock_02.png", "tile": 2.0, "bump": 0.6, "tone": 0.5}}
  ],
  "shots": [
   {"name": "well_play", "view": 10.5, "at": [-3.1, 0, 0], "hero": [-0.9, 0.0], "foot": 0.24},

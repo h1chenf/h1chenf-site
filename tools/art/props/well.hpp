@@ -39,6 +39,12 @@
 #ifndef GROWN
 #define GROWN(p) 9.0f
 #endif
+#ifndef GROWN_GRIT
+#define GROWN_GRIT 0.12f                                                            // 另外长出来的、水磨过的那些面，天生的糙劲留几成
+#endif
+#ifndef BOTTOM
+#define BOTTOM 0.0f                                                                 // 整件最底下在哪。井底那截底下不接别的，往下多带一段山
+#endif
 #include "erode.hpp"
 #include "cave.hpp"
 #define OWN_TURN
@@ -47,7 +53,7 @@
 
 static const float TALL = 5.62f, HALF = 2.0f, BACK = 2.35f, FACE = 1.16f, LIP = 0.62f, OUTER = 4.06f;            // 一截多高、井半宽、后墙多靠后、前头的断面在哪、沿从哪儿开始往外撇、整件半宽
 static const float JOIN = 0.40f;                                                                                // 上下接头各四十公分，四截全一样，左右也一样
-static inline float seam_near(float y) { return step01(JOIN + 0.10f, 0.14f, std::fmin(y, TALL - y)); }
+static inline float seam_near(float y) { return step01(JOIN + 0.10f, 0.14f, BOTTOM < 0.0f ? TALL - y : std::fmin(y, TALL - y)); }
 static inline float own(float y) { return 1.0f - seam_near(y); }
 static inline float wave(float x, float z) { const float a = std::fabs(x); return 0.060f * gn(V(a * 0.8f, 3.3f, z * 0.8f), 301) + 0.022f * gn(V(a * 2.9f, 3.3f, z * 2.9f), 302); }      // 接头是一道层面，不是一刀平的
 static float bed(v3 p) { return p.y - wave(p.x, p.z) + own(p.y) * (0.055f * p.x + 0.05f * gn(p * V(0.5f, 0.8f, 0.5f), 71) + 0.016f * gn(p * V(1.9f, 1.2f, 1.9f), 72)); }          // 当中的岩层右边低三度
@@ -185,8 +191,8 @@ static float shape(v3 p) { return SOLID(p); }
 static float shape(v3 p) {
 	float d = solid(p);
 	d = MORE(p, d);
-	const float v = wave(p.x, p.z), y0 = p.y - v, y1 = p.y - TALL - v;
-	d += 0.050f * std::fmax(bell(y0, 0.028f), y1 > 0 ? 1.0f : bell(y1, 0.028f)) * step01(0.2f, 0.5f, p.z);                 // 前头断面上，接头是一道缩进去的软层
+	const float v = wave(p.x, p.z), y0 = p.y - v - BOTTOM, y1 = p.y - TALL - v;
+	d += 0.050f * std::fmax(BOTTOM < 0.0f ? 0.0f : bell(y0, 0.028f), y1 > 0 ? 1.0f : bell(y1, 0.028f)) * step01(0.2f, 0.5f, p.z);                 // 前头断面上，接头是一道缩进去的软层
 	d = std::fmax(d, std::fmax(y1 - 0.055f, -y0));                                                                     // 顶上多出五公分，插进上头那截里藏着：两截的边都磨圆了一点，正对着放会露出一条亮线
 	d = std::fmax(d, std::fabs(p.x) - OUTER + 0.05f * gn(V(p.y * 1.3f, 0.2f, p.z), 361));
 	return std::fmax(d, -BACK - 0.86f - p.z);
@@ -205,7 +211,7 @@ static float hewn_at(v3 p, spot* where = nullptr) {
 }
 static const coat& MAIN() { static const coat c("marble_cliff_05", 0.90f, 0.62f, 2.0f + 3.0f * OFF, 1.9f + 2.0f * OFF, 5.4f); return c; }          // 跟洞口、洞壁、崖壁同一张，取另一处
 static const coat& FINE() { static const coat c("rock_2", 0.30f, 1.05f, -5.0f + 2.0f * OFF, 0.7f, 2.1f, 1.0f, 0.55f); return c; }
-static float grit(v3 p) { return mix(1.0f, 0.24f, hewn_at(p)) * mix(0.12f, 1.0f, step01(0.010f, 0.045f, GROWN(p))); }                      // 凿过的面是平的，天生的起伏只剩一点
+static float grit(v3 p) { return mix(1.0f, 0.24f, hewn_at(p)) * mix(GROWN_GRIT, 1.0f, step01(0.010f, 0.045f, GROWN(p))); }                      // 凿过的面是平的，天生的起伏只剩一点
 extern "C" void prepare() {
 	const float c = DRY ? 0.030f : QUICK ? 0.024f : 0.0165f;
 	fill(G, BOX.lo, BOX.hi, c, [](v3 p) { return shape(p) + 0.002f * gn(p * 11.0f, 81); }, 2.6f);
