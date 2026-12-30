@@ -95,6 +95,8 @@ func _say() -> Array[PackedStringArray]:
 	var walk: PackedStringArray = ["{left} {right} 走，连按两下跑".format(k), "{jump} 跳".format(k), "{dodge} 闪".format(k), "{parry} 架".format(k)]
 	if main.room_id == "grey":
 		walk.append("{use} 让木桩抡一下".format(k))
+	if main.room.kept:
+		walk.append("{map} 看地图".format(k))
 	var here: PackedStringArray = []
 	var at: String = main.room.place(main.hero.position.x)
 	if at != "":
