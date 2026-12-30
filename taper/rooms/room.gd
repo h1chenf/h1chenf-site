@@ -15,6 +15,7 @@ var spawn: Vector2 = Vector2.ZERO
 var solids: Array[Rect2] = []        ## 能站的方块：position 是左下角，y 往上
 var hint: PackedStringArray = []     ## 这间怎么玩，写在按键说明最上面，一格一句。键名写 {parry} 这样，照按键表填
 var sights: Array[Rect2] = []        ## 要看景的地方，写法同上：脚在里面，镜头就拉远
+var vista: Rect2 = Rect2()           ## 见塔的那一处，写法同上：画面慢慢放到最大，整座塔露出来。全章只有崖边路有
 var origin: Vector3 = Vector3.ZERO   ## 这间房的原点在第一章那张地图上哪儿（怎么量见 world/world.gd）。单独的一间不用填
 ## 通到别处的口子，走过去或者按一下就换房间，人在地图上还是原来那个左右：
 ##   {"to": 哪间, "x": 走过这儿, "dir": 1 往右出去、-1 往左}
@@ -59,7 +60,11 @@ func height(_x: float) -> float:
 
 ## 脚在这儿，要不要看景。slack = 往外放宽多少米。
 func in_sight(foot: Vector2, slack: float = 0.0) -> bool:
-	return sights.any(func(r: Rect2) -> bool: return r.grow(slack).has_point(foot))
+	return in_vista(foot, slack) or sights.any(func(r: Rect2) -> bool: return r.grow(slack).has_point(foot))
+
+
+func in_vista(foot: Vector2, slack: float = 0.0) -> bool:
+	return vista.has_area() and vista.grow(slack).has_point(foot)
 
 
 ## 一块实心的地。返回碰撞体；样子由 dress_solid 管，换画风的房间改那个就行。

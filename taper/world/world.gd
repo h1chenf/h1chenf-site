@@ -8,6 +8,8 @@ extends Node3D
 const LAND: PackedScene = preload("res://world/chapter1.scn")
 const UPPER: float = -25.0           ## 晒坪、风雨廊桥那条路，比主路靠里这么多米
 const FAR: float = 1000.0            ## 要看得见烛塔，镜头得看这么远
+const TOWER: Vector3 = Vector3(215, 2, -700)                     ## 第一章里塔脚画在哪儿，比地图上的真位置远一倍，为什么见 pack.py 的 STAND
+const TIP: Vector3 = TOWER + Vector3(58.5, 577.5, 19.0)          ## 塔尖
 
 ## 街上垫多浓的一层薄雾：[地图的左右, 多浓]，中间匀着过渡。屋子一排挨一排的地方要垫，一排才比一排淡；崖边、桥上空着，不用。
 const THIN: Array[Vector2] = [Vector2(85, 0.16), Vector2(93, 0.02), Vector2(113, 0.02), Vector2(118, 0.08), Vector2(152, 0.08), Vector2(180, 0.12)]
@@ -33,10 +35,40 @@ func lay(origin: Vector3) -> void:
 		elif upper and n.name.begins_with("near"):
 			n.free()
 		else:
-			(n as MeshInstance3D).material_override = ink if n.name != "tower" else _paint(preload("res://world/tower.gdshader"), mist, origin.z)
-	_sheet([Vector3(-900, -500, -900), Vector3(1200, -500, -900), Vector3(1200, 500, -900), Vector3(-900, 500, -900)], _paint(preload("res://world/sky.gdshader"), mist, origin.z))
-	_sheet([Vector3(-700, -28, -18), Vector3(900, -28, -18), Vector3(900, -28, -880), Vector3(-700, -28, -880)], _paint(preload("res://world/water.gdshader"), mist, origin.z))
+			(n as MeshInstance3D).material_override = ink
+	_sheet([Vector3(-2000, -500, -900), Vector3(2300, -500, -900), Vector3(2300, 1100, -900), Vector3(-2000, 1100, -900)], _paint(preload("res://world/sky.gdshader"), mist, origin.z))
+	_sheet([Vector3(-2000, -28, -18), Vector3(2300, -28, -18), Vector3(2300, -28, -880), Vector3(-2000, -28, -880)], _paint(preload("res://world/water.gdshader"), mist, origin.z))
+	_tower(land, mist, origin.z)
 	_glows(lamps, _paint(preload("res://world/glow.gdshader"), mist, origin.z))
+
+
+## 烛塔：塔身、风廊那一列小洞、塔顶的火和火外头一圈亮、腰上横过去的云。
+func _tower(land: Node3D, mist: Texture2D, line_z: float) -> void:
+	var fire: MeshInstance3D = land.get_node("fire")
+	(land.get_node("tower") as MeshInstance3D).material_override = _paint(preload("res://world/tower.gdshader"), mist, line_z)
+	(land.get_node("holes") as MeshInstance3D).material_override = _flat(Color(0.16, 0.18, 0.21))
+	fire.material_override = _flat(Color(1.0, 0.94, 0.76))
+	var glow: MeshInstance3D = MeshInstance3D.new()
+	var q: QuadMesh = QuadMesh.new()
+	q.size = Vector2(40.0, 40.0)
+	glow.mesh = q
+	glow.position = fire.mesh.get_aabb().get_center() + Vector3(-1.5, 0.0, 14.0)
+	var halo: ShaderMaterial = ShaderMaterial.new()
+	halo.shader = preload("res://world/fire.gdshader")
+	glow.material_override = halo
+	add_child(glow)
+	var mid: Vector3 = TOWER + Vector3(26.6, 262.0, 70.0)
+	var belt: ShaderMaterial = _paint(preload("res://world/belt.gdshader"), mist, line_z)
+	belt.set_shader_parameter("mid", mid)
+	_sheet([mid + Vector3(-520, -50, 0), mid + Vector3(520, -50, 0), mid + Vector3(520, 50, 0), mid + Vector3(-520, 50, 0)], belt)
+
+
+func _flat(c: Color) -> StandardMaterial3D:
+	var m: StandardMaterial3D = StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.albedo_color = c
+	return m
 
 
 func _paint(s: Shader, mist: Texture2D, line_z: float) -> ShaderMaterial:

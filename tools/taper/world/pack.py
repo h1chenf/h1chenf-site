@@ -14,6 +14,8 @@ def frame(p):
 
 FRONT = 1.6                     # 主角这条路，剖面切在人前面多远
 UP_Z = -25.0                    # 晒坪、廊桥那条路在后头多远
+TOWER = (140.04, -16.0, -374.09)   # 塔脚在地图上的真位置
+STAND = (215.0, 2.0, -700.0)       # 第一章里画在这儿：照真位置近得像堵墙，看不出是根针。往后的关一间比一间近，走到跟前才是真的
 CUTS = [FRONT, UP_Z + FRONT]
 
 def clip(tri, c, keep):
@@ -69,6 +71,9 @@ def stuff_colour(tri, k, pl):
 # ───────── 看得见的才要：把第一章里镜头能站的地方全走一遍，框外头的扔掉 ─────────
 def seen(tri, asp=2.4, view=14.0):
     lo, hi = tri.min(1), tri.max(1); dist = view * .5 / math.tan(math.radians(10)); ok = np.zeros(len(tri), bool); t = math.tan(math.radians(10))
+    # 崖边路见塔那一下：镜头不动，框往上放大。数照 camera/follow_cam.gd 的 VISTA，房间的 vista
+    lw, hg = math.tan(math.radians(9) + .055), math.tan(math.radians(43.6) - .055); far = dist - lo[:, 2]; side = far * (lw + hg) * asp * .5; y = 2.33 + view * .2 + .055 * dist
+    ok |= (hi[:, 0] > 97 - side) & (lo[:, 0] < 120 + side) & (lo[:, 1] < y + far * hg) & (hi[:, 1] > y - far * lw) & (lo[:, 2] < FRONT)
     for x0, x1, y0, y1, z in ((-36, 188, -1, 2.4, 0.0), (12, 92, 5.9, 7.3, UP_Z)):
         far = z + dist - lo[:, 2]                               # 最远的一角离镜头多远
         side = far * t * asp; mid = (y1 + view * .2 + .055 * dist, y0 + view * .2 + .055 * dist)
@@ -110,14 +115,22 @@ def blocks(tri):
     c = tri.mean(1); z = c[:, 2]; band = np.where(z > UP_Z + FRONT, 0, np.where(z > -70, 1, np.where(z > -200, 2, 3))); step = np.array([24, 40, 80, 140])[band]
     return band, np.floor((c[:, 0] + 400) / step).astype(int)
 
+def needle(add, t, k):
+    """烛塔。外形一点不动，只挪地方。背着人的那半边不要；塔门、塔根埋在雾里，也不要。"""
+    t = t - A(*TOWER); c = t.mean(1); h = c[:, 1]; front = (c[:, 2] > .033 * h - 3) | (h > 480); s = (k == Pp.MAT["tower"]) & front & (h > -2)
+    n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]); n /= np.maximum(np.linalg.norm(n, axis=1), 1e-9)[:, None]; n[(n * (c - A(-115, 4, 740))).sum(1) > 0] *= -1
+    add("tower", t[s] + A(*STAND), np.repeat((n[s] * .5 + .5)[:, None], 3, 1) ** 2)              # 塔的颜色在游戏里算，这里存的是朝向
+    s = (k == Pp.MAT["dark"]) & front & (h > 100); add("holes", t[s] + A(*STAND), np.zeros_like(t[s]))
+    f = t[k == Pp.MAT["lamp"]]; m = f.reshape(-1, 3).mean(0); add("fire", (f - m) * 1.5 + m + A(*STAND), np.zeros_like(f))      # 塔顶那点火
+
 def main(out):
     parts = {}
     def add(name, tri, col): parts.setdefault(name, []).append((tri, col))
     L = land(); L = L[seen(L[:, :, :3])]
     p, m, place = Pp.build(); q = frame(p).reshape(-1, 3, 3); k = m[::3]; pl = place[::3]
-    keep = seen(q) & (k != Pp.MAT["frame"]); q, k, pl = q[keep], k[keep], pl[keep]
-    tower = k == Pp.MAT["tower"]
-    S = np.concatenate([q[~tower], np.repeat(stuff_colour(q[~tower], k[~tower], pl[~tower])[:, None], 3, 1)], 2)
+    mine = pl == Pp.IDS["TOWER"]; needle(add, q[mine], k[mine])
+    keep = seen(q) & (k != Pp.MAT["frame"]) & ~mine; q, k, pl = q[keep], k[keep], pl[keep]
+    S = np.concatenate([q, np.repeat(stuff_colour(q, k, pl)[:, None], 3, 1)], 2)
     near = {g: np.concatenate([t, np.repeat(c[:, None], 3, 1)], 2) for g, (t, c) in Near.build().items()}
     allt = np.concatenate([L, S, near.pop("")])
     for g, t in near.items(): add(g, t[:, :, :3], t[:, :, 3:])
@@ -127,9 +140,6 @@ def main(out):
         band, cell = blocks(t[:, :, :3])
         for b in np.unique(band):
             for e in np.unique(cell[band == b]): s = (band == b) & (cell == e); add("%s_%d_%d" % (name, b, e), t[s, :, :3], t[s, :, 3:])
-    tw = q[tower]; n = np.cross(tw[:, 1] - tw[:, 0], tw[:, 2] - tw[:, 0]); n /= np.maximum(np.linalg.norm(n, axis=1), 1e-9)[:, None]
-    c = tw.mean(1); flip = (n * (c - A(100, 6, 30))).sum(1) > 0; n[flip] *= -1
-    add("tower", tw, np.repeat((n * .5 + .5)[:, None], 3, 1) ** 2)                              # 塔的颜色在游戏里算，这里存的是朝向
     f = open(out, "wb"); names = sorted(parts); f.write(struct.pack("<I", len(names))); tot = 0
     for nme in names:
         t = np.concatenate([a for a, _ in parts[nme]]); col = np.concatenate([b for _, b in parts[nme]]); v, c, i = weld(t, col)
