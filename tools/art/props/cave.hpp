@@ -1,24 +1,85 @@
-// 洞口和地底的石头共用的：一层一层的大岩壁、贝壳窝、老水位的横槽、塌下来的大块、钟乳石、断口的一圈圈纹。
+// 洞口和地底的石头共用的：节理把石头切成块、一整块一整块的大石头、贝壳窝、老水位的横槽、塌下来的块。
 // 石头还是 limestone.hpp 那一种。跟蜡分开靠三样：棱是利的、窝是往里凹的、断口看得见一层层的纹；没有一处是圆头光面。
 // 大件（四米到八米）的大形存在粗格子里（1.2 到 1.6 厘米一格），再细的坑和纹烘贴图时现算。
 #pragma once
 #include "core.hpp"
+#include <cstdlib>
+static const bool QUICK = std::getenv("QUICK") != nullptr;      // 先看一眼用的粗格子：QUICK=1 TAPER_PROPS=/tmp/tp-quick …，别和细的混着存
+static const bool DRY = std::getenv("DRY") != nullptr;          // 只看大形，不淋雨
 
-// ---------------- 岩层 ----------------
+// ---------------- 一整块大石头：几个面围出来的 ----------------
 
-// 一层岩石：底和顶在岩层坐标里的高度、往外探多少、竖缝大约隔多远一道、几成的块掉了、种子
-struct stratum { float lo, hi, out, wide, lost; int seed; };
-// 这一层在 x 处的前沿往外多少米：竖缝切成一块一块，每块各自探出、各自歪一点；掉了的那块缩进去
-static inline float front_of(float x, const stratum& s, float rough, bool* gone = nullptr) {
-	float q = x / s.wide + 0.37f * s.seed;
-	auto edge = [&](int i) { return i + 0.62f * (rnd1(i, s.seed) - 0.5f); };
+static inline plane through(float nx, float ny, float nz, float px, float py, float pz) { v3 n = norm(V(nx, ny, nz)); return {n, dot(n, V(px, py, pz))}; }
+// 头一个面是朝镜头的那一面，push = 那一面在这一点往外鼓多少；top = 第二个面（顶）往下啃多少
+template <int N> static inline float mass(v3 p, const plane (&q)[N], float push, float top, float k) {
+	float r = dot(q[0].n, p) - q[0].d - push;
+	r = smax(r, dot(q[1].n, p) - q[1].d + top, k);
+	for (int i = 2; i < N; i++) r = smax(r, dot(q[i].n, p) - q[i].d, k);
+	return r;
+}
+
+// ---------------- 节理：大的先裂，小的裂到大缝上就停，留下丁字口。不像干泥，也不像砌的墙 ----------------
+
+struct shard { uint32_t id; float edge, w, h, cx, cy; int deep; };         // 哪一块、离最近的缝多远（米）、这一块多大、正中在哪、那条缝是第几回裂的
+// (x, y) 在一面石头上的位置，lo hi 这一面多大；most 最多裂几回；lean 竖缝往右歪多少，dip 横缝往右沉多少；
+// calm(cx, cy, w, h) 答这一块裂到这儿就算了的可能（0 到 1）：安静的大面给大些，碎的地方给小些
+template <class T> static inline shard shards(float x, float y, float x0, float y0, float x1, float y1, int most, int seed, float lean, float dip, T calm) {
+	shard s{mixh(seed * 7919u + 13u), 9.0f, x1 - x0, y1 - y0, 0, 0, 0};
+	const float wx = 0.085f * gn(V(x * 0.9f, y * 1.1f, seed * 0.37f), 611) + 0.030f * gn(V(x * 3.1f, y * 3.1f, seed * 0.37f), 615) + 0.012f * gn(V(x * 9.0f, y * 9.0f, seed * 0.37f), 612);
+	const float wy = 0.070f * gn(V(x * 0.8f, y * 1.3f, seed * 0.37f + 5), 613) + 0.026f * gn(V(x * 2.7f, y * 3.9f, seed * 0.37f + 5), 616) + 0.011f * gn(V(x * 8.0f, y * 10.0f, seed * 0.37f + 5), 614);
+	for (int i = 0; i < most; i++) {
+		float w = x1 - x0, h = y1 - y0, mx = 0.5f * (x0 + x1), my = 0.5f * (y0 + y1);
+		if (i > 0 && rnd(mixh(s.id + 1)) < calm(mx, my, w, h)) break;
+		float t = mix(0.28f, 0.72f, rnd(mixh(s.id + 3))), q, slant = rnd(mixh(s.id + 5));
+		// 多数缝顺着岩层或者竖着；三条里一条是斜着崩开的
+		float skew = i > 0 && slant < 0.34f ? (slant < 0.17f ? 0.75f : -0.75f) * (0.6f + 0.7f * rnd(mixh(s.id + 6))) : 0.0f;
+		if (w * mix(0.75f, 1.35f, rnd(mixh(s.id + 2))) > h) {
+			float at = mix(x0, x1, t), k = lean + skew + 0.30f * (rnd(mixh(s.id + 4)) - 0.5f);
+			q = (x + wx - at - k * (y - my)) / std::sqrt(1 + k * k);
+			if (q < 0) x1 = at; else x0 = at;
+		} else {
+			float at = mix(y0, y1, t), k = -dip + 0.6f * skew + 0.14f * (rnd(mixh(s.id + 4)) - 0.5f);
+			q = (y + wy - at - k * (x - mx)) / std::sqrt(1 + k * k);
+			if (q < 0) y1 = at; else y0 = at;
+		}
+		s.id = mixh(s.id * 2u + (q > 0 ? 1u : 0u) + 77u);
+		if (std::fabs(q) < s.edge) { s.edge = std::fabs(q); s.deep = i; }
+	}
+	s.w = x1 - x0; s.h = y1 - y0; s.cx = 0.5f * (x0 + x1); s.cy = 0.5f * (y0 + y1);
+	return s;
+}
+// 这一块比旁边凸多少。石头崩开多半是一头翘起来，一两边有坎、另两边是平着接上的；四边都有坎的看着像窗框。
+// amp 翘多高，lost 几成的块崩掉了一片（一头深一头浅，最深 pit 米），gap 缝口收进去多深
+static inline float shard_out(const shard& s, float x, float y, float amp, float lost, float pit, float gap) {
+	float big = std::fmin(1.0f, 0.30f + 0.45f * std::sqrt(s.w * s.h));
+	float a = rnd(mixh(s.id + 21)) - 0.5f, g = 6.2831853f * rnd(mixh(s.id + 22)), u = (std::cos(g) * (x - s.cx) + std::sin(g) * (y - s.cy)) / (0.5f * std::sqrt(s.w * s.w + s.h * s.h));
+	float r = amp * big * (0.55f * a + 0.75f * clampf(u, -1.0f, 1.0f));
+	if (rnd(mixh(s.id + 24)) < lost) { float e = 6.2831853f * rnd(mixh(s.id + 26)); r -= pit * step01(-0.75f, 0.55f, (std::cos(e) * (x - s.cx) + std::sin(e) * (y - s.cy)) / (0.5f * std::fmin(s.w, s.h))); }
+	return r - gap * mix(1.0f, 0.45f, sat(s.deep * 0.18f)) * bell(s.edge, 0.022f + 0.010f * std::fmax(0.0f, 3.0f - s.deep));
+}
+
+// 夹在两层厚石头中间的一摞薄层：软，风雨掏得深，一片一片伸出来的长短不一。b 岩层里的高低，返回往里凹多少米
+static inline float thin_beds(float b, float x, float lo, float hi, float deep, int s) {
+	float t = (b - lo) / (hi - lo);
+	if (t < -0.15f || t > 1.15f) return 0.0f;
+	float q = t * 5.0f + 0.35f * gn(V(x * 0.8f, 0.5f, (float)s), 621), f = q - std::floor(q);
 	int i = (int)std::floor(q);
-	if (q < edge(i)) i--; else if (q >= edge(i + 1)) i++;
-	float a = edge(i), b = edge(i + 1), u = q - 0.5f * (a + b);
-	float off = (rnd1(i, s.seed + 5) - 0.5f) * 0.9f, yaw = (rnd1(i, s.seed + 9) - 0.5f) * 1.3f;
-	bool lost = rnd1(i, s.seed + 13) < s.lost;
-	if (gone) *gone = lost;
-	return s.out + rough * (off + yaw * u * s.wide) - (lost ? 0.16f + 0.22f * rnd1(i, s.seed + 17) : 0.0f);
+	float u = x * mix(0.8f, 1.7f, rnd1(i, s)) + 7.0f * rnd1(i, s + 3);                // 每一片自己断成几截，断口错开
+	float out = 0.55f * rnd(hsh((int)std::floor(u + 0.16f * gn(V(x * 7, b * 7, 0.3f), 622)), i, 2, s));
+	return deep * step01(-0.10f, 0.08f, t) * step01(1.10f, 0.92f, t) * (1.0f - out * step01(0.02f, 0.16f, f) * step01(0.98f, 0.80f, f));
+}
+// 崩开的断面：一片一片各自斜着的平面，片和片之间接得上，不是坑。返回 -1 到 1 上下
+static inline float flakes(v3 p, float big, int s) {
+	cell c = worley(p * (1.0f / big), s, 0.95f);
+	v3 t = V(rnd(mixh(c.id + 11)) - 0.5f, rnd(mixh(c.id + 12)) - 0.5f, rnd(mixh(c.id + 13)) - 0.5f) * 2.4f;
+	return clampf(dot(t, p * (1.0f / big) - c.at) + 0.35f * (rnd(mixh(c.id + 14)) - 0.5f), -0.8f, 0.8f) * step01(0.0f, 0.22f, c.f2 - c.f1);
+}
+// 棱上磕碰：凸出来的边一块一块地崩掉一点，平的面不动。field 是已经存好的大形；返回往里啃多少米
+template <class FD> static inline float nicks(const FD& g, v3 p, float d, float r, float bite, int s) {
+	float m = (g.at(p + V(r, 0, 0)) + g.at(p - V(r, 0, 0)) + g.at(p + V(0, r, 0)) + g.at(p - V(0, r, 0)) + g.at(p + V(0, 0, r)) + g.at(p - V(0, 0, r))) / 6.0f - d;
+	float edge = step01(0.05f, 0.20f, m / r);
+	if (edge <= 0) return 0.0f;
+	return edge * bite * (0.25f + std::fmax(0.0f, 0.55f + 0.9f * facets(p, r * 2.1f, s)) + 0.35f * std::fmax(0.0f, facets(p, r * 0.9f, s + 1)));
 }
 
 // ---------------- 水磨出来的 ----------------

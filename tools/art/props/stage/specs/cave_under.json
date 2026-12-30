@@ -1,0 +1,14 @@
+{
+  "air": {"beam": [-1.6, -7.0], "from": [2.2, 13.0, -9.5], "power": 60, "wide": 13, "haze": 0.032, "low": 0.016},
+  "rocks": [[-9.5, 3.0, -3.0, 8, 12, 4], [10.5, 3.0, -3.5, 10, 12, 5], [0, 8.2, -1.0, 30, 3.6, 7], [0, 4.0, -17.0, 44, 16, 3]],
+  "water": [[-30, 30, 1.9, 14, -0.62], [-30, 30, -16, -2.6, -0.10]],
+  "items": [
+    {"glb": "@MODELS@/zc_cavewall_scoop.glb", "tex": "@TEX@", "at": [3.6, 0, -2.6], "damp": 1, "wet": 0.6},
+    {"glb": "@MODELS@/zc_drip_seam.glb", "tex": "@TEX@", "at": [-1.2, 4.1, -1.6], "damp": 1, "wet": 0.6},
+    {"glb": "@MODELS@/zc_rim_dam.glb", "tex": "@TEX@", "at": [-2.0, 0, 0], "damp": 1, "wet": 0.6},
+    {"glb": "@MODELS@/zc_rim_dam.glb", "tex": "@TEX@", "at": [2.2, 0, 0], "damp": 1, "wet": 0.6}
+  ],
+  "shots": [
+    {"name": "under_play", "view": 10.5, "at": [0, 0, 0], "hero": [-1.4, 0.0], "foot": 0.24}
+  ]
+}
