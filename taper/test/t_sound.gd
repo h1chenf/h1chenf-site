@@ -58,6 +58,9 @@ func _files() -> void:
 	t.ok(Array(s.GROUNDS).all(func(g: String) -> bool: return s.table["step"][g].size() == h.Nums.SHELL.size()), "壳有几段，脚步就有几套")
 	var trod: Array = m.sound.table["places"].values().map(func(p: Dictionary) -> String: return p["step"])
 	t.ok(trod.all(func(g: String) -> bool: return range(h.Nums.SHELL.size()).all(func(i: int) -> bool: return ["walk_l", "walk_r", "run_l", "run_r"].all(func(k: String) -> bool: return s._snd["%s/%d/%s" % [g, i, k]].size() >= 6))), "踩得到的地，走、跑一只脚各有六个声音")
+	var rate: int = ProjectSettings.get_setting("audio/driver/mix_rate")
+	var slow: Array = s._snd.keys().filter(func(k: String) -> bool: return s._snd[k].any(func(a: AudioStream) -> bool: return (a.mix_rate if a is AudioStreamWAV else a.packet_sequence.sampling_rate) != rate))
+	t.ok(slow.is_empty(), "引擎照文件本来的速率混，不来回换算，高的那一截不掉", [rate, slow])
 	var again: Array = []
 	for k: String in s._snd:
 		var n: int = s._snd[k].size()
