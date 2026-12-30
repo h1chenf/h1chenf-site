@@ -1,5 +1,5 @@
 """篙钉住的渡船：平底、方头，船头甲板上一个眼，篙从眼里插到河底，船就钉在那儿不走。用了几十年，补过一块板，打过锔子。
-_a 船身，_b 篙和绳子，_c 橹（搁在船尾，出去一截）。出文件时水面是 y = 0，吃水 0.13。"""
+_a 船身，_b 篙和绳子，_c 长桨（搁在船尾，出去一截）。出文件时水面是 y = 0，吃水 0.13。"""
 from hull import *
 from rig import fray
 
@@ -113,7 +113,7 @@ def build():
     for s in np.linspace(0.022, pt['L'] - 0.022, 5):
         for u in (-0.072, 0.072):
             k.nail(pt, s + rng.uniform(-0.006, 0.006), u + rng.uniform(-0.004, 0.004), r=0.0055, run=0.07, rust=0.9, below=a if u < 0 else None)
-    # 船头那个矮桩、船尾支橹的桩
+    # 船头那个矮桩、船尾支桨的桩
     pb = h.side(np.array(h.t_at(1.62)), 1.0)
     bol = k.log([[1.60, pb[1] - 0.10, 0.36], [1.615, pb[1] + 0.25, 0.365]], 0.043, ends=(hid(), rot(0.010, 0.03, bev=0.010, hollow=0.012)), oil=0.3, crack=1.4, wander=0.004)
     k.feat(bol, GROOVE, 0.20, 0, 0, 0, 0.030, 0.006)

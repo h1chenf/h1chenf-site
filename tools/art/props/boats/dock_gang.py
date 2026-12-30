@@ -37,8 +37,10 @@ def make():
         sk = rng.uniform(-0.018, 0.018)
         lift = lambda z: float(np.interp(z, [pb[2], pa[2]], [pb[1], pa[1]])) + h / 2 - 0.002
         if i == 5:                                                       # 转开的那根
-            c = pb + [0, h / 2 - 0.001, 0.02]; d = unit(np.array([0.62, 0.0, 1.0]))
-            q = k.board([c - d * 0.13, c + d * 0.15 + [0, 0.014, 0], c + d * 0.42 + [0, 0.026, 0]], [0.0, 1, 0], w, h, ends=(sawn(bev=0.003), snap(0.05, 0.012, bev=0.002)), crack=1.3, chip=0.008, round=0.005, soak=0.6, tone=1.15, tol=0.003)
+            c = pb + [0, 0, 0.02]; d = unit(np.array([0.70, 0.0, 1.0])); r = np.array([c + d * t for t in (-0.14, 0.02, 0.18, 0.34)])
+            on = [at(a if z > 0.01 else b, x_)[1] + (0.028 if z > 0.01 else 0.026) for x_, _, z in r]      # 平平地躺在两块板上头，头子翘起来一点
+            r[:, 1] = np.polyval(np.polyfit(r[:, 2], on, 1), r[:, 2]); r[:, 1] += max(np.array(on) - r[:, 1]) + h / 2 + 0.001 + np.array([0, 0, 0.002, 0.010])
+            q = k.board(r, [0.0, 1, 0], w, h, ends=(sawn(bev=0.003), snap(0.05, 0.012, bev=0.002)), crack=1.3, chip=0.008, round=0.005, soak=0.6, tone=1.15, tol=0.003)
             k.nail(q, 0.13, 0.0, r=0.0068, up=0.004, run=0.05, rust=1.0); continue
         q = k.board([[x - sk, lift(z0) + 0.001, z0], [x, lift(0.02) + 0.001, 0.02], [x + sk, lift(z1), z1]], [0.05, 1, 0], w, h, ends=(sawn(bev=0.003, slu=rng.uniform(-0.2, 0.2)), sawn(bev=0.003, slu=rng.uniform(-0.2, 0.2))), crack=1.2, chip=0.009, round=0.005, soak=0.6, tone=rng.uniform(0.95, 1.25), tol=0.003)
         k.feat(q, WORN, q['L'] * 0.5, 0, 1, 0.20, 0.03, 0.0030)

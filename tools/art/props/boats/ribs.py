@@ -109,7 +109,7 @@ def make():
         a, b = np.array([m[0], m[1], -m[2] - 0.02]), np.array([m[0], m[1], m[2] + 0.02])
         if i == 3:
             b = b + [0.05, -0.17, -0.03]; a = a + [0.03, 0.02, 0]
-        q = k.board([a, b], face, half - 0.003, 0.040, ends=(sawn(slu=-sl), sawn(slu=-sl) if i != 2 else snap(0.12, 0.034)), rag=0.006, tol=0.0055, tips=14, **pl)
+        q = k.board([a, b], face, half - 0.003, 0.040, ends=(sawn(slu=-sl), sawn(slu=-sl) if i != 2 else snap(0.12, 0.034)), rag=0.006, tol=0.0055, tips=14, pv=-0.30, ring=0.0055, **pl)      # 亮的是板边：年轮的芯子离远点，板边上才是一条条顺着走的细纹
         for s in (0.05, q['L'] - 0.06):
             for u in (-0.05, 0.05):
                 k.nail(q, s, u, r=0.008, up=0.003, run=0.14, rust=1.0)

@@ -92,7 +92,7 @@ static Paint paint(const Part& P, const Mark& m, Ctx& c, v3 nn) {
 		float t = 0.34f * P.tone * (0.50f + 0.75f * (1.0f - m.strand)) * (1.0f + 0.30f * m.fibre) * (1.0f + 0.35f * gn(V(c.s * 3.0f, 0.5f, 0), sd));
 		float low = std::fmax(c.band * 0.8f, c.under);
 		t = mix(t, t * 0.35f, low); t = mix(t, 0.026f, 0.8f * c.slime);
-		o.alb = V(1.10f, 1.0f, 0.80f) * t; o.rough = mix(0.94f, 0.50f, low); o.damp = mix(0.55f, 1.0f, low);
+		o.alb = V(1.10f, 1.0f, 0.80f) * t; o.rough = mix(0.94f, 0.68f, low); o.damp = mix(0.55f, 1.0f, low);
 		c.dark = (1.0f - 0.65f * m.strand) * mix(0.5f, 1.0f, c.ao);
 		return o;
 	}
@@ -157,8 +157,8 @@ static Paint paint(const Part& P, const Mark& m, Ctx& c, v3 nn) {
 	t *= 1.0f - 0.40f * sat(c.ring);
 	// 水线
 	t = mix(t, 0.27f * (1.0f + 0.25f * small), 0.60f * sat(c.scum)); rough = mix(rough, 0.95f, sat(c.scum));
-	t *= mix(1.0f, 0.44f, c.band * (1.0f - 0.7f * sat(c.scum))); damp = mix(damp, 0.95f, c.band); rough = mix(rough, 0.58f, 0.8f * c.band * (1.0f - sat(c.scum)));
-	{ float g = sat(c.slime); t = mix(t, 0.075f * (1.0f + 0.60f * mid + 0.45f * n3), 0.88f * g); hue = mix(hue, V(0.98f, 1.03f, 0.70f), g); rough = mix(rough, 0.54f, g); damp = mix(damp, 0.80f, g); }
+	t *= mix(1.0f, 0.44f, c.band * (1.0f - 0.7f * sat(c.scum))); damp = mix(damp, 0.95f, c.band); rough = mix(rough, 0.74f, 0.8f * c.band * (1.0f - sat(c.scum)));      // 再滑，逆光里就白得跟火一样亮了
+	{ float g = sat(c.slime); t = mix(t, 0.075f * (1.0f + 0.60f * mid + 0.45f * n3), 0.88f * g); hue = mix(hue, V(0.98f, 1.03f, 0.70f), g); rough = mix(rough, 0.72f, g); damp = mix(damp, 0.80f, g); }
 	// 苔
 	float ms = moss_at(P, c, c.p) * (1.0f - m.worn);
 	if (ms > 0) { t = mix(t, 0.085f * (1.0f + 0.5f * gn(c.p * 85.0f, 832)), 0.88f * ms); hue = mix(hue, V(0.90f, 1.08f, 0.52f), ms); rough = mix(rough, 0.97f, ms); damp *= 1.0f - 0.55f * ms; }
