@@ -1,6 +1,6 @@
 extends RefCounted
 ## 声音：脚一沾地响一声，踩什么地、穿哪一段壳响哪一套；雨照地方换，屋里小，翻窗落地一下打开；
-## 碎了雨闷下去，黑屏正中剪线，亮起来雨回来；架崩多一声线绷断。自检里不真放，看记下来的名字和雨的大小。
+## 碎了雨闷下去，黑屏正中剪线，亮起来雨回来；架崩多一声线绷断。两只怪照时间表响，没使完的招被架住就收掉。自检里不真放，看记下来的名字和雨的大小。
 
 var t: Node
 var m: Node3D
@@ -24,6 +24,8 @@ func run(test: Node) -> void:
 	await _broke()
 	await _swings()
 	await _shatters()
+	await _crane()
+	await _waver()
 	m.save.wipe()
 	m.deaths = 0
 	m.enter_room("grey")
@@ -207,6 +209,95 @@ func _shatters() -> void:
 		h._take_hit(1.0, 99, false, m.foes()[0])
 		t.ok(", ".join(s.heard) == "hurt/%d, shatter/%d" % [i, i], "%s碎掉，放第 %d 套" % [h.Nums.SHELL[i]["name"], i], s.heard)
 		await t.ticks(80)
+
+
+func _foe() -> Array:
+	return s.heard.filter(func(k: String) -> bool: return k.begins_with("foe/") and k != "foe/bead")
+
+
+## 跟着一只怪走 n 格，记下每一声响在这段动作的第几格。
+func _cues(foe: Node3D, n: int) -> Array:
+	var got: Array = []
+	s.heard.clear()
+	for i: int in n:
+		await t.ticks(1)
+		for k: String in _foe():
+			got.append([int(foe.t), k.trim_prefix("foe/")])
+		s.heard.clear()
+	return got
+
+
+## 濡墨鹤：每段动作，每一声都落在表上写的那一格；架住了，刺出来的那一声马上收掉，收之前响着的墨滴不掐；离远了小下去；黑下去不出声。
+func _crane() -> void:
+	m.set_deaths(0)
+	m.enter_room("crane")
+	var c: Node3D = m.foes()[0]
+	c._wake()
+	c.passive = true
+	h.reset(Vector2(c.position.x - 2.4, 0.0))
+	var f: Dictionary = s.table["foes"]
+	var bad: Array = []
+	for id: String in f["crane"]:
+		if id == "melt":
+			continue
+		c._play(id, "只放动作")
+		var got: Array = await _cues(c, int(c.cue()["n"]) - 2)
+		var want: Array = f["crane"][id].map(func(e: Array) -> Array: return [maxi(int(e[0]), 1), e[1]])      # 这里是在两格中间换的动作，头一眼看到的是第 1 格
+		if got != want:
+			bad.append([id, got, want])
+	t.ok(bad.is_empty(), "鹤的每一声都落在表上那一格", bad)
+	s.on = true
+	c._play("dianmo", "dianmo")
+	await _until(func() -> bool: return c.t >= 63.0, 90)
+	s._ring(c, s._at[c.get_instance_id()]["turn"], [0, "bead"])
+	var ringing: Callable = func() -> Array: return s._ringing.map(func(r: Dictionary) -> String: return r["k"])
+	t.ok("stab" in ringing.call(), "刺出来，风声响着", ringing.call())
+	c.on_parried()
+	await t.ticks(int(f["fade_ticks"]) + 1)
+	t.ok(not "stab" in ringing.call() and "bead" in ringing.call(), "架住了，风声收掉，滴下来的墨照样响完", ringing.call())
+	h.reset(Vector2(c.position.x - f["far"]["from_m"] - 4.0, 0.0))
+	s._ring(c, -1, [0, "gold"])
+	t.near(s._ringing.back()["db"], f["db"]["gold"] + 4.0 * f["far"]["db_per_m"], 0.05, "离远四米，小几分贝")
+	s.veil(true, 10)
+	await t.ticks(int(f["fade_ticks"]) + 1)
+	c._play("tuobi", "只放动作")
+	s.heard.clear()
+	await t.ticks(70)
+	t.ok(s._ringing.is_empty() and s.heard.is_empty(), "黑下去，怪不出声", s.heard)
+	s.veil(false, 10)
+	s.on = false
+	for p: AudioStreamPlayer in s.get_children():
+		p.stop()
+
+
+## 落壁影：在墙上没有声音；淌下来、拖过来、立起来，两招都是灯芯先爆，半空摔下来响一声，散开比刀晚几格。
+func _waver() -> void:
+	m.enter_room("cliff")
+	var w: Node3D = m.foes()[0]
+	w.passive = true
+	var at: float = w.position.x - 1.5
+	h.reset(Vector2(at, m.room.height(at)))
+	t.ok((await _cues(w, 60)).is_empty(), "它在墙上挥手，没有声音")
+	var bad: Array = []
+	for id: String in ["drip", "rise", "sweep", "push", "sink", "dead"]:
+		w._face()
+		w._go(id)
+		var got: Array = (await _cues(w, 26 if id in ["rise", "sink"] else 55)).filter(func(e: Array) -> bool: return e[1] != "slide")
+		var want: Array = s.table["foes"]["waver"][id].map(func(e: Array) -> Array: return [int(e[0]), e[1]])
+		if got.map(func(e: Array) -> String: return e[1]) != want.map(func(e: Array) -> String: return e[1]) or range(want.size()).any(func(i: int) -> bool: return absi(got[i][0] - want[i][0]) > 1):
+			bad.append([id, got, want])
+	t.ok(bad.is_empty(), "落壁影的每一声都落在表上那一格", bad)
+	m.home()
+	w = m.foes()[0]
+	w.passive = true
+	h.reset(Vector2(at, m.room.height(at)))
+	await t.ticks(3)
+	w._wait(9999.0)
+	s.heard.clear()
+	w.take_hit({"move": "pi", "dmg": 1.0, "heavy": true, "kind": "挑", "crit": false, "dir": 1, "at": Vector2(w.position.x, 1.0), "part": "身子", "stop": 3, "push": -1.0})
+	var up: bool = w.body.airborne()
+	await _until(func() -> bool: return not w.body.airborne(), 120)
+	t.ok(up and ", ".join(_foe()) == "foe/flop", "打飞了，摔下来响一声", s.heard)
 
 
 ## 等到为止，返回等了几格，等不到 -1。

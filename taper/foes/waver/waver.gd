@@ -126,6 +126,11 @@ func bar() -> Dictionary:
 	return {"name": m["name"], "total": int(m["wind"] + m["open"] + m["rest"]), "at": int(t), "hits": [[int(m["wind"]), int(m["open"]), false]]}
 
 
+func cue() -> Dictionary:
+	var m: Dictionary = _move()
+	return {"who": "waver", "clip": state, "t": t, "n": 0.0 if m.is_empty() else m["wind"] + m["open"] + m["rest"]}
+
+
 func wounded(hit: Dictionary) -> void:
 	hp = maxf(hp - float(hit["dmg"]), 0.0)
 	if hp < 0.01:
@@ -185,6 +190,7 @@ func live(rate: float) -> void:
 	var x: float = position.x + body.move(rate)
 	if flew and not body.airborne():
 		get_tree().call_group("ink", "splash", Vector2(position.x, position.y + 0.05), 10, 1.6)
+		get_tree().call_group("sound", "mark", self, "landed_dead" if state == "dead" else "landed")
 	if body.go(rate) == "end":
 		_come_to()
 	if state == "dead" and body.airborne():
