@@ -58,11 +58,14 @@ static float strata(v3 w) {
 		const float jog = 0.13f * (notches(t + 0.3f * w.z + 60.0f, 2.9f, 900 + id) - 0.45f);                                                   // 同一层里一块一块前后错一点
 		const float end = (t - c.end - c.lean * (s - c.hi) - c.twist * (21.6f + 0.3f * s - steps(w.z + 20.0f + 0.3f * s, 0.80f)) - 0.30f * (notches(w.z + 20.0f + 0.3f * s, 0.80f, 700 + id) - 0.4f) - 0.12f * (notches(s + 60.0f, 0.21f, 720 + id) - 0.5f)) / std::sqrt(1.0f + c.lean * c.lean + c.twist * c.twist);
 		// 崖沿：离路面一米以内往外探，探到 z 2.04，路沿的石板（厚七十厘米、前沿 1.94）整块坐在石头上，底下不露一截板底；软的那几道照样缩进去
-		const float brim = step01(-1.35f, -0.62f, w.y) * step01(107.4f, 106.4f, w.x), face = mix(c.z, 2.04f - (c.hi - c.lo < 0.6f ? 0.24f : 0.0f), brim);
+		const float brim = step01(-1.35f, -0.62f, w.y) * step01(107.4f, 106.4f, w.x), face = mix(c.z, 2.04f - (c.hi - c.lo < 0.6f ? 0.12f : 0.0f), brim);
 		const float front = w.z - face - jog * (1.0f - 0.45f * brim), back = std::fmax(w.z - deep_z(w, t, id % 7) - 0.9f * (c.z - 1.55f) - 1.6f * jog, rim);                              // 里头那面也是同样的层，也一道一道进出
 		d = std::fmin(d, smax(smax(up, low, 0.02f), std::fmin(smax(end, front, 0.02f), back), 0.02f));
 	}
-	return carve(d, missing(w), 0.02f);
+	d = carve(d, missing(w), 0.02f);
+	// 最深那口顶到路底下（x 99.4 到 100.9）：石板底下卡着一块石头托住，底边顺着层理斜，断成两截，不露一条平直的板底
+	const float q = w.x - 100.15f + 0.10f * gn(V(1.0f, w.y * 1.7f, w.z * 1.3f), 41), hem = 0.92f + 0.24f * q + 0.17f * step01(0.0f, 0.04f, q - 0.16f + 0.30f * (w.z - 1.6f)) + 0.03f * gn(w * 2.3f, 43);
+	return std::fmin(d, smax(smax(-w.y - hem, w.y + 0.55f, 0.02f), smax(std::fabs(q) - 1.45f, std::fmax(w.z - 1.98f + 0.09f * notches(w.x + 70.0f, 0.62f, 44), -1.2f - w.z), 0.02f), 0.02f));
 }
 // 路沿外头翘上来的几道石层头（z 1.62 往前，最高到路面往下十二厘米）：路基坐在石头里，不是搁在一条直线上。左边是立着的断口，顶上顺着层理往右下斜
 struct horn { float x, top, z, thick, run; };                 // 尖在哪儿、多高、探到哪儿、这一层多厚、往右下多长

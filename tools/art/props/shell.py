@@ -38,8 +38,39 @@ fn = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
 fn /= np.maximum(np.linalg.norm(fn, axis=1, keepdims=True), 1e-12)
 w, f = used(dict(v=v, n=N.astype(np.float32)), f[fn @ np.array([0.0, 0.34, 0.94]) < 0.25])
 f = f if len(f) else np.zeros((0, 3), np.int32)
+
+
+def tuck(front, w, f, rounds=8, k=4):
+    """粗壳是大块拼的，拐弯的地方会从细脸前头戳出来，近看是几片没有花纹的平灰。镜头看得见哪片，就把哪片往后推（只往后，不挪左右：挪了会从边上冒出个尖）；
+    推了半米还看得见的不要。返回留下的三角"""
+    if not len(f):
+        return f
+    dirs, n0, m0 = [], len(front['v']), len(front['f'])
+    for yaw in np.radians(np.arange(-18, 19, 6)):
+        for pitch in np.radians([-5, 3, 11]):
+            dirs += [np.sin(yaw) * np.cos(pitch), np.sin(pitch), np.cos(yaw) * np.cos(pitch), np.cos(yaw), 0.0, -np.sin(yaw)]
+    ij = [(i, j) for i in range(k) for j in range(k - i)]
+    bits = [[(i, j), (i + 1, j), (i, j + 1)] for i, j in ij] + [[(i + 1, j), (i + 1, j + 1), (i, j + 1)] for i, j in ij if i + j < k - 1]      # 一片切成十六小片再看：整片一起看，只要一个角靠前就全算露着
+    B = np.array([[(1 - (i + j) / k, i / k, j / k) for i, j in t] for t in bits], np.float32)
+    L = tool('thin')
+    L.sight.argtypes = [C.c_int, F, C.c_int, I, C.c_int, F, C.c_float, C.c_float, C.c_float, C.c_float, F]
+    for r in range(rounds + 1):
+        small = np.einsum('tcb,fbx->ftcx', B, w['v'][f]).reshape(-1, 3)
+        v = np.ascontiguousarray(np.concatenate([front['v'], small]), np.float32)
+        g = np.ascontiguousarray(np.concatenate([front['f'], np.arange(len(small)).reshape(-1, 3) + n0]), np.int32)
+        best = np.zeros(len(g), np.float32)
+        L.sight(len(v), v, len(g), g, len(dirs) // 6, np.float32(dirs), 0.014, 2.0, 0.0, 0.2, best)
+        out = (best[m0:] > 0).reshape(len(f), -1).any(1)
+        if not out.any() or r == rounds:
+            break
+        w['v'][np.unique(f[out]), 2] -= 0.06
+    return f[~out]
+
+
+full = len(f)
+f = tuck(pieces[0][1], w, f)
 w['uv'] = np.tile(pieces[0][1]['uv'][:1], (len(w['v']), 1)).astype(np.float32)
 w['t'] = np.tile(np.float32([1, 0, 0, 1]), (len(w['v']), 1))
 pieces.append((o.set + '_shell', dict(w, f=f)))
 write_glb(path, doc['materials'][0]['name'], pieces)
-print('%s 后头封了 %d 个三角' % (o.set, len(f)))
+print('%s 后头封了 %d 个三角%s' % (o.set, len(f), '，露在前头推不进去的 %d 片扔了' % (full - len(f)) if full > len(f) else ''))

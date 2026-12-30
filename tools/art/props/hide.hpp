@@ -19,7 +19,7 @@ static inline v3 face_of(v3 p) { return G.up(p, 0.040f); }
 #define AIM(p) face_of(p)                                     // 大的那层扫描的深浅从哪个方向取；真崖的起伏（crag.hpp）看这一点原来在哪个面上
 #endif
 
-// 镜头永远从正面看。侧着、躺着的面在画面里压成窄窄一条，上头的细花纹跟着压扁，看着像毛、像木纹：越侧越素，只留大的高低和深浅
+// 镜头永远从正面看。侧着、躺着的面在画面里压成窄窄一条，上头的细花纹、一缕一缕的水痕跟着压扁，看着像毛、像木纹、像化开的蜡：越侧越素，只留大的高低和深浅
 #ifndef CALM_SIDE
 #define CALM_SIDE 1.0f
 #endif
@@ -33,13 +33,13 @@ static float hide_skin(v3 p) {
 	if (d > far || d < -far) return d;
 	v3 n = face_of(p); const float see = facing(n);
 #ifdef CRAG
-	d -= dot(n, shove(p, 0) - shove(p, LOD_G)) * mix(0.35f, 1.0f, see);
+	d -= dot(n, shove(p, 0) - shove(p, LOD_G)) * mix(0.20f, 1.0f, see);
 	const v3 q = turned(p, n);
 #else
 	const v3 q = turned(p, n);
 	d -= MAIN().high(q, n, 0) - MAIN().high(q, n, LOD_G);
 #endif
-	return d - FINE().high(q, n, 0) * mix(0.20f, 1.0f, see);
+	return d - FINE().high(q, n, 0) * mix(0.10f, 1.0f, see);
 }
 
 // 塔外的光永远从右后上方来。朝着光、可近处就给别的石头挡住的小台子，影子图常漏一条碎亮边：先涂黑、涂毛，漏了也不亮。
@@ -80,7 +80,7 @@ static Paint hide_paint(v3 p, v3 n, float flow, float ao, float cave, float edge
 	Paint c;
 	v3 N = face_of(p), M = N, A = AIM(p), q = turned(p, M); turned(p, A);
 	const float see = facing(N);
-	float f = fresh(p), tone = std::pow(MAIN().tone(q, A, 0), mix(0.35f, 1.0f, see)), fine = std::pow(FINE().tone(q, M, 0), mix(0.25f, 1.0f, see)), s = lip(p), e = jut(G, p, 0.05f), wide = jut(G, p, 0.15f);
+	float f = fresh(p), tone = std::pow(MAIN().tone(q, A, 0), mix(0.12f, 1.0f, see)), fine = std::pow(FINE().tone(q, M, 0), mix(0.10f, 1.0f, see)), s = lip(p), e = jut(G, p, 0.05f), wide = jut(G, p, 0.15f);
 	edge = sat(edge * 0.6f + sat(e * 1.8f)); cave = sat(std::fmax(cave, std::fmax(-e * 2.0f, -wide * 1.3f)));
 	float big = fbm(p * 0.55f, 3, 201), t = 0.46f * std::pow(0.40f, 0.95f - CALM) * std::pow(tone, CALM) * std::pow(fine, 0.55f) * (1.0f + 0.30f * big);
 	t = mix(t, t * 1.22f + 0.03f, f);
@@ -90,11 +90,11 @@ static Paint hide_paint(v3 p, v3 n, float flow, float ao, float cave, float edge
 	t *= (1.0f + 0.38f * edge) * mix(1.0f, 0.34f, cave) * mix(0.42f, 1.0f, step01(0.05f, 0.70f, ao));       // 掏空的地方再压一档：背光里全靠这个显形
 	// 淋雨的地方结一层黑垢：从沿口往下挂；水常走的道上也有
 	float steep = step01(0.80f, 0.45f, std::fabs(N.y)), old = 1.0f - 0.75f * f;
-	float hang = drips(p, s, 4.2f, 231) * steep * old, cap = step01(0.50f, 0.0f, s + 0.35f * gn(p * V(3.0f, 0.8f, 3.0f), 229)) * old;
-	float film = step01(0.30f, 1.3f, flow * (1.0f + 0.8f * gn(p * V(7.0f, 0.6f, 7.0f), 221))) * steep;
+	float hang = drips(p, s, 4.2f, 231) * steep * old * mix(0.15f, 1.0f, see), cap = step01(0.50f, 0.0f, s + 0.35f * gn(p * V(3.0f, 0.8f, 3.0f), 229)) * old;
+	float film = step01(0.30f, 1.3f, flow * (1.0f + 0.8f * see * gn(p * V(7.0f, 0.6f, 7.0f), 221))) * steep;
 	float dark = sat(std::fmax(0.80f * cap, 0.72f * hang) + 0.45f * film);
 	t *= mix(1.0f, 0.36f, dark);
-	float lime = drips(p + V(3.7f, 0, 1.3f), s - 0.4f, 2.6f, 281) * steep * (1 - dark);                             // 有几缕是白的水碱
+	float lime = drips(p + V(3.7f, 0, 1.3f), s - 0.4f, 2.6f, 281) * steep * (1 - dark) * see;                             // 有几缕是白的水碱
 	t *= 1.0f + 0.35f * lime * lime;
 	float foot = wetfoot(p);
 	t = mix(t, 0.085f * std::pow(fine, 0.7f) * mix(1.0f, 0.5f, cave), 0.88f * foot);

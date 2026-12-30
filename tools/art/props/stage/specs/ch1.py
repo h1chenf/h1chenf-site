@@ -4,7 +4,7 @@
 import json, os
 HERE = os.path.dirname(os.path.abspath(__file__))
 LAND = {"tex": "@STOCK@/tex", "path": False, "bank": False, "back": False, "water": False}
-ORIGIN = {"brow_a": (95, 2.33, 0), "brow_b": (101, 2.33, 0), "toe_a": (116, -.87, 9), "lean_a": (129, -.87, -3.8), "far_a": (125.55, -.87, -15), "fall_a": (186.1, -.87, 0)}
+ORIGIN = {"brow_a": (95, 2.33, 0), "brow_b": (101, 2.33, 0), "toe_a": (116, -.87, 9), "lean_a": (129, -.87, -3.8), "far_a": (125.85, -.87, -15), "fall_a": (186.1, -.87, 0)}
 
 
 def piece(n, cx, g, **k):
