@@ -61,6 +61,7 @@ func _init() -> void:
 
 ## 一下子到位，不慢慢过去。
 func snap() -> void:
+	far = room.far
 	_close = ""
 	_since = APART
 	shot = _which()

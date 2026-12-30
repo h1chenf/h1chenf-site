@@ -14,7 +14,7 @@ func _init() -> void:
 	var m: ShaderMaterial = ShaderMaterial.new()
 	m.shader = preload("res://look/silhouette.gdshader")
 	material_override = m
-	custom_aabb = AABB(Vector3(-100, -20, -5), Vector3(200, 60, 10))
+	custom_aabb = AABB(Vector3(-400, -60, -5), Vector3(800, 160, 10))
 
 
 func lines() -> int:

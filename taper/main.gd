@@ -19,11 +19,13 @@ const Thread_: GDScript = preload("res://fx/thread.gd")
 const Hud: GDScript = preload("res://ui/hud.gd")
 const Pause: GDScript = preload("res://ui/pause.gd")
 const Lab: GDScript = preload("res://lab/lab.gd")
-const ROOMS: PackedStringArray = ["crane", "tailor", "grey"]
+const ROOMS: PackedStringArray = ["crane", "tailor", "grey", "village"]           ## Esc 那一页上能直接去的
 
 const GRAZED: Array = [0.3, 21]      ## 慢镜：擦着刀躲开，放到几成快、慢几个物理帧
 ## 倒下以后：碎开给人看、暗下去、黑着（这时候重新摆好）、亮起来，各几格
 const DIE: PackedInt32Array = [19, 11, 4, 22]
+## 走到头换一间：暗下去、黑着、亮起来，各几格。快慢照旧试玩版，用户认过的
+const DOOR: PackedInt32Array = [15, 3, 18]
 
 var room: Node3D
 var room_id: String = ""
@@ -42,6 +44,9 @@ var tally: Dictionary[String, int] = {}          ## 这一场：ticks 打了几�
 var deaths: int = 0                  ## 这回打开以后倒下过几次，血条跟着变长；按 Z 重来不算。存档还没搬，关了就从头数
 var _black: ColorRect
 var _fall: int = -1                  # 倒下以后走到第几格，-1 = 没倒
+var _door: int = -1                  # 换房间走到第几格，-1 = 没在换
+var _way: Dictionary = {}            # 正要走的那个口子
+var _beaten: Dictionary[String, bool] = {}       # 哪几间的对手打赢过了，走回去它不再站起来；按 Z 能再打
 var _slow: int = 0                   # 慢镜还有几个物理帧
 var _slow_rate: float = 1.0
 var _part: float = 0.0               # 慢镜里，这一格放到几成
@@ -129,6 +134,15 @@ func _build_ui() -> void:
 
 
 func enter_room(id: String) -> void:
+	if _door >= 0:                          # 正换着房间，从菜单里点去了别处
+		_door = -1
+		_black.color.a = 0.0
+		hero.pad.give_back()
+	_open(id)
+	home()
+
+
+func _open(id: String) -> void:
 	if room != null:
 		picks.save()
 		_clear_foes()
@@ -139,19 +153,28 @@ func enter_room(id: String) -> void:
 	add_child(room)
 	room.build()
 	cam.room = room
-	home()
 
 
 ## 人回到进门的地方，满血，敌人全换新的，它记住的事也跟着没了。
 func home() -> void:
+	_beaten.erase(room_id)
+	_people()
+	hero.full = hero.Nums.blood(deaths)
+	hero.reset(room.spawn)
+	_begin()
+
+
+func _people() -> void:
 	_clear_foes()
-	room.populate()
+	if not _beaten.has(room_id):
+		room.populate()
 	for f: Node3D in foes():
 		f.player = hero
 		f.fell.connect(_on_won)
 		f.noted.connect(picks.add)
-	hero.full = hero.Nums.blood(deaths)
-	hero.reset(room.spawn)
+
+
+func _begin() -> void:
 	hud.reset(_fall >= 0)
 	ink.clear()
 	cam.snap()
@@ -226,6 +249,8 @@ func _crawl() -> void:
 func _act() -> void:
 	hero.step()
 	get_tree().call_group("foe", "step")
+	if _fall < 0 and _door < 0:
+		_look_for_way()
 	hero.pad.clear()
 	tally["ticks"] += int(won < 0 and fighting())
 	won += int(won >= 0)
@@ -240,6 +265,8 @@ func _around(rate: float) -> void:
 	lab.watch()
 	if _fall >= 0:
 		_fade()
+	elif _door >= 0:
+		_pass()
 
 
 ## 慢下来：放到 rate 成快，慢这么多个物理帧。几处一起要慢，听更慢的那个。
@@ -278,14 +305,62 @@ func _on_hurt() -> void:
 
 func _on_won() -> void:
 	won = 0
+	_beaten[room_id] = true
 	picks.add("打赢")
 	picks.save()
+
+
+# ---------------- 走到头，换一间 ----------------
+
+func _look_for_way() -> void:
+	var x: float = hero.position.x
+	for w: Dictionary in room.ways:
+		var go: bool = false
+		if w.has("key"):
+			go = absf(x - w["x"]) < 1.1 and hero.is_on_floor() and hero.mv.is_empty() and hero.pad.hit(w["key"])
+		else:
+			go = (x - w["x"]) * w["dir"] > 0.0
+		if go:
+			_way = w
+			_door = 0
+			hero.pad.take(w.get("dir", 0), hero.running)
+			return
+
+
+## 黑下去，换房间，亮起来。走过去的口子，人在黑场里自己接着走；上下石阶的，站在那头的石阶跟前。
+func _pass() -> void:
+	_door += 1
+	var lit: int = DOOR[0] + DOOR[1]
+	if _door == DOOR[0]:
+		_through()
+	if _door == lit:
+		hero.pad.give_back()
+	_black.color.a = smoothstep(0.0, DOOR[0], _door) if _door < lit else 1.0 - smoothstep(lit, lit + DOOR[2], _door)
+	if _door >= lit + DOOR[2]:
+		_door = -1
+
+
+func _through() -> void:
+	var was: Vector3 = room.origin
+	_open(_way["to"])
+	var by: Vector3 = was - room.origin
+	if _way.has("key"):
+		var x: float = hero.position.x + by.x
+		var hp: int = hero.hp
+		hero.reset(Vector2(x, room.height(x)), hero.facing)
+		hero.hp = hp
+	else:
+		hero.carry(Vector3(by.x, by.y, 0.0))
+	_people()
+	_begin()
 
 
 # ---------------- 倒下，重来 ----------------
 
 func _on_died() -> void:
 	_fall = 0
+	_door = -1
+	hero.pad.give_back()
 	deaths += 1
 	picks.add("倒下")
 	picks.save()
@@ -329,7 +404,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		KEY_F2:
 			hud.help = not hud.help
 		KEY_Z:
-			if _fall < 0:
+			if _fall < 0 and _door < 0:
 				home()
 		KEY_E:
 			get_tree().call_group("foe", "poke", hero.position.x)

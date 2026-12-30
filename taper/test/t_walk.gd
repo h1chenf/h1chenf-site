@@ -1,0 +1,179 @@
+extends RefCounted
+## 走第一章：从修锁铺跑到残亭，再跑回来；石阶上去、从上头那条岔路绕一段、再下来。
+## 换房间的时候人在地图上不挪窝，坡上不绊脚、不悬空，走到头拦得住，打赢的鹤走回来不再站着。
+
+const Nums: GDScript = preload("res://hero/nums.gd")
+const ROOMS: Array[Array] = [["village", -38.0, 112.0], ["upper", 0.1, 72.9], ["cliff", 112.0, 152.0], ["pavilion", -19.0, 15.3]]          ## 四间房，各从哪儿走到哪儿
+const SLOPES: Array[Array] = [["village", 50.0, 53.6], ["village", 76.3, 79.0], ["village", 110.0, 112.5], ["cliff", 110.0, 116.2], ["upper", 27.0, 30.0]]          ## 几处坡：[哪间, 从, 到]
+const MOST: int = 150000             ## 第一章身后那片地最多多少个面
+
+var t: Node
+var m: Node3D
+var h: CharacterBody3D
+var _worst: float = 0.0              # 脚离路面最多差多少米
+var _jump: float = 0.0               # 一格里在地图上最多挪多少米
+var _stuck: int = 0                  # 按着往前跑，却没动的格数
+
+
+func run(test: Node) -> void:
+	t = test
+	m = t.main
+	h = m.hero
+	m.deaths = 0
+	await _ground()
+	await _there_and_back()
+	await _stairs()
+	await _slopes()
+	await _ends()
+	await _crane()
+	m.enter_room("grey")
+	await t.put(0.0)
+
+
+func _enter(id: String) -> void:
+	t.release()
+	m.enter_room(id)
+	await t.ticks(4)
+
+
+## 人在第一章那张地图上的哪儿。
+func _map() -> Vector3:
+	return h.position + m.room.origin
+
+
+## 四间房脚下的路，碰撞和写的一样高，中间没有洞；接头的地方两间一样高。
+func _ground() -> void:
+	var off: float = 0.0
+	for r: Array in ROOMS:
+		await _enter(r[0])
+		for f: Node3D in m.foes():
+			f.queue_free()
+		var x: float = r[1]
+		while x < r[2]:
+			h.reset(Vector2(x, m.room.height(x) + 0.01))
+			await t.ticks(3)
+			off = maxf(off, absf(h.position.y - m.room.height(h.position.x)) if h.is_on_floor() else 9.0)
+			x += 1.13
+		if r[0] == "village":
+			var n: int = 0
+			for c: Node in m.room.world.find_children("*", "MeshInstance3D", true, false):
+				n += (c as MeshInstance3D).mesh.get_faces().size() / 3
+			t.ok(n > 60000 and n < MOST, "身后那片地的面数", n)
+	t.ok(off < 0.02, "四间房脚下的路没有洞，跟写的一样高", off)
+
+
+## 按住往一头跑，跑到 done 说停。每一格都量。
+func _go(way: String, done: Callable, most: int) -> bool:
+	t.hold(way)
+	t.hold("run")
+	var was: Vector3 = _map()
+	var sign_: float = 1.0 if way == "right" else -1.0
+	for i: int in most:
+		await t.ticks(1)
+		var now: Vector3 = _map()
+		_jump = maxf(_jump, absf(now.x - was.x))
+		var gap: float = absf(now.y - m.room.origin.y - m.room.height(h.position.x))
+		_worst = maxf(_worst, gap)
+		if i > 20 and (now.x - was.x) * sign_ < 0.3 * Nums.RUN / 60.0:
+			_stuck += 1
+		was = now
+		if done.call():
+			t.release()
+			return true
+	t.release()
+	return false
+
+
+func _there_and_back() -> void:
+	await _enter("village")
+	m._beaten["pavilion"] = true                  # 先不跟它打
+	var seen: PackedStringArray = [m.room_id]
+	var note: Callable = func() -> void:
+		if seen[-1] != m.room_id:
+			seen.append(m.room_id)
+	var ok: bool = await _go("right", func() -> bool:
+		note.call()
+		return m.room_id == "pavilion" and m._door < 0 and h.position.x > -8.0, 2600)
+	t.ok(ok and seen == PackedStringArray(["village", "cliff", "pavilion"]), "从修锁铺窗下一口气跑到残亭", seen)
+	t.ok(m.foes().is_empty(), "打赢过的鹤不再站着")
+	ok = await _go("left", func() -> bool:
+		note.call()
+		return m.room_id == "village" and m._door < 0 and h.position.x < 90.0, 1600)
+	t.ok(ok and seen.slice(2) == PackedStringArray(["pavilion", "cliff", "village"]), "再从残亭跑回崖边路", seen)
+	t.ok(_jump < Nums.RUN / 60.0 * 1.6, "换房间的时候人在地图上不挪窝", _jump)
+	t.ok(_worst < 0.06, "一路上脚都踩在路面上", _worst)
+	t.ok(_stuck == 0, "一路上没有绊住过一格", _stuck)
+	m._beaten.clear()
+
+
+func _stairs() -> void:
+	await _enter("village")
+	await t.put(30.0)
+	await t.tap("up")
+	await t.ticks(20)
+	t.ok(m.room_id == "village" and m._door < 0, "没有石阶的地方，按上没反应")
+	await t.put(36.5)
+	h.hp = 2
+	await t.tap("up")
+	await t.ticks(50)
+	t.ok(m.room_id == "upper", "按上，上到晒坪", m.room_id)
+	t.near(_map().x, 36.5, 0.03, "上去还是原来那个左右")
+	t.near(_map().y, 6.0, 0.03, "站在晒坪上")
+	t.ok(h.hp == 2 and m.hud.blood._cells.filter(func(c: Dictionary) -> bool: return c["on"]).size() == 2, "上石阶不回血", h.hp)
+	var ok: bool = await _go("right", func() -> bool: return _map().x > 75.6, 900)
+	t.ok(ok and m.room_id == "upper", "从晒坪走上廊桥", _map())
+	await t.ticks(12)
+	await t.tap("down")
+	await t.ticks(50)
+	t.ok(m.room_id == "village", "按下，回到村街", m.room_id)
+	t.near(_map().y, 1.34, 0.03, "站在村街上")
+	t.ok(absf(_map().x - 75.9) < 1.2, "从茶嫂门口那处石阶下来", _map().x)
+	t.ok(_stuck == 0 and _worst < 0.06, "上头那条路也没绊住", [_stuck, _worst])
+
+
+## 坡上每隔一厘米搁一回，往左往右、走着跑着各迈一格。引擎漏算只在碰巧的那几毫米上出，跑一趟碰不着。
+func _slopes() -> void:
+	var bad: PackedStringArray = []
+	m.set_physics_process(false)
+	for s: Array in SLOPES:
+		await _enter(s[0])
+		for i: int in int((s[2] - s[1]) / 0.01):
+			for v: float in [Nums.WALK, -Nums.WALK, Nums.RUN, -Nums.RUN]:
+				var x: float = s[1] + i * 0.01
+				h.position = Vector3(x, m.room.height(x) + 0.004, 0.0)
+				h.velocity = Vector3.ZERO
+				h.apply_floor_snap()
+				h.velocity = Vector3(v, -0.5, 0.0)
+				h.move_and_slide()
+				var off: float = h.position.y - m.room.height(h.position.x)
+				if not h.is_on_floor() or off < -0.02 or off > 0.05 or (h.position.x - x) / v * 60.0 < 0.6:
+					bad.append("%s %.2f %+.1f" % [s[0], x, v])
+	m.set_physics_process(true)
+	t.ok(bad.is_empty(), "坡上每一厘米都踩得实、迈得动", bad.slice(0, 6))
+
+
+func _ends() -> void:
+	for e: Array in [["village", "left", -38.2, -30.0], ["upper", "left", 0.0, 6.0], ["upper", "right", 73.0, 66.0], ["pavilion", "right", 15.4, 9.0]]:
+		await _enter(e[0])
+		for f: Node3D in m.foes():
+			f.queue_free()
+		h.reset(Vector2(e[3], m.room.height(e[3])))
+		t.hold(e[1])
+		t.hold("run")
+		await t.ticks(160)
+		t.release()
+		t.near(h.position.x, e[2] - signf(e[2] - e[3]) * Nums.BODY.x * 0.5, 0.06, "%s 的%s头走不过去" % [e[0], "左" if e[1] == "left" else "右"])
+		t.ok(m.room_id == e[0], "也没换到别处去", m.room_id)
+
+
+func _crane() -> void:
+	await _enter("pavilion")
+	t.ok(m.foes().size() == 1, "头一回进残亭，鹤在", m.foes().size())
+	m.foes()[0].fell.emit()
+	h.reset(Vector2(-18.6, 0.0))
+	await _go("left", func() -> bool: return m.room_id == "cliff" and m._door < 0, 200)
+	await _go("right", func() -> bool: return m.room_id == "pavilion" and m._door < 0, 200)
+	t.ok(m.room_id == "pavilion" and m.foes().is_empty(), "打赢了，出去再回来，它不再站着", [m.room_id, m.foes().size()])
+	m.home()
+	await t.ticks(2)
+	t.ok(m.foes().size() == 1, "按 Z，再打一场", m.foes().size())

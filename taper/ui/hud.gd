@@ -15,7 +15,7 @@ var stitches: Stitches = Stitches.new()
 var help: bool = true                ## 按键说明亮着没有
 var _met: bool = false               # 打起来过没有
 var _lines: PackedStringArray = []
-var _cut_for: Array = []             # 上回折行的时候：窗口多宽、字多大、在哪间
+var _cut_for: Array = []             # 上回折行的时候：窗口多宽、字多大、在哪间、走到哪儿了
 
 
 func _ready() -> void:
@@ -47,8 +47,9 @@ func least(px: int) -> int:
 
 func _draw() -> void:
 	var px: int = least(21)
-	if _cut_for != [size.x, px, main.room_id]:
-		_cut_for = [size.x, px, main.room_id]
+	var at: String = main.room.place(main.hero.position.x)
+	if _cut_for != [size.x, px, main.room_id, at]:
+		_cut_for = [size.x, px, main.room_id, at]
 		_lines = _wrap(_say(), px)
 	var cam: Camera3D = main.cam
 	var lines: PackedStringArray = []
@@ -90,6 +91,9 @@ func _say() -> Array[PackedStringArray]:
 	if main.room_id == "grey":
 		walk.append("E 让木桩抡一下")
 	var here: PackedStringArray = []
+	var at: String = main.room.place(main.hero.position.x)
+	if at != "":
+		here.append("这儿是" + at)
 	for s: String in main.room.hint:
 		here.append(s.format(k))
 	var out: Array[PackedStringArray] = [walk, moves, skills, ["Tab 练功房（慢放、一格一格走、看判定框）", "Z 重来", "F11 全屏", "F2 收掉、叫回这几行", "Esc 停住：镜头开关、血条、每招顺不顺手、换一间"]]

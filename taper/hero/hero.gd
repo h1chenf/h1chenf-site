@@ -89,6 +89,7 @@ var _now_at: Vector3
 func _init() -> void:
 	axis_lock_linear_z = true
 	floor_snap_length = 0.17
+	floor_constant_speed = true                 # 上下坡顺着坡面走一样长，脚不打滑
 	var s: CollisionShape3D = CollisionShape3D.new()
 	var box: BoxShape3D = BoxShape3D.new()
 	box.size = Vector3(Nums.BODY.x, Nums.BODY.y, 0.4)
@@ -128,6 +129,13 @@ func reset(at: Vector2, face: int = 1) -> void:
 	figure.blend(0)
 	_draw()
 	_was_at = _now_at
+
+
+## 换房间：手上的事都不停，只把人挪到新房间的坐标里。
+func carry(by: Vector3) -> void:
+	position += by
+	_was_at += by
+	_now_at += by
 
 
 # ---------------- 一格 ----------------
@@ -767,8 +775,8 @@ func _land(dir: int) -> void:
 
 ## 踩着地走一格，返回往右挪几米。
 func _walk(dir: int) -> float:
-	if dodge_t < 0 and dir != 0 and test_move(global_transform, Vector3(0.04 * dir, 0.0, 0.0)):
-		dir = 0                                 # 顶着墙：站住，不在原地蹬腿
+	if dodge_t < 0 and dir != 0 and test_move(global_transform.translated(Vector3(0.0, 0.05, 0.0)), Vector3(0.04 * dir, 0.0, 0.0)):
+		dir = 0                                 # 顶着墙：站住，不在原地蹬腿。抬起一点再探，坡不算墙
 	var air: bool = dodge_t >= 0 and not test_move(global_transform, Vector3(0.0, -0.12, 0.0))
 	if not loco.active or _by != "loco":
 		var drawn: int = _drawn_face()

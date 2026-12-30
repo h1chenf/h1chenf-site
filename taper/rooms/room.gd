@@ -9,10 +9,17 @@ var title: String = ""
 var left: float = -10.0              ## 镜头最左、最右能看到哪
 var right: float = 10.0
 var floor_min: float = 0.0           ## 最低的一块地有多高，镜头不会再往下
+var far: float = 400.0               ## 镜头看得见多远
 var spawn: Vector2 = Vector2.ZERO
 var solids: Array[Rect2] = []        ## 能站的方块：position 是左下角，y 往上
 var hint: PackedStringArray = []     ## 这间怎么玩，写在按键说明最上面，一格一句。键名写 {parry} 这样，照按键表填
 var sights: Array[Rect2] = []        ## 要看景的地方，写法同上：脚在里面，镜头就拉远
+var origin: Vector3 = Vector3.ZERO   ## 这间房的原点在第一章那张地图上哪儿（怎么量见 world/world.gd）。单独的一间不用填
+## 通到别处的口子，走过去或者按一下就换房间，人在地图上还是原来那个左右：
+##   {"to": 哪间, "x": 走过这儿, "dir": 1 往右出去、-1 往左}
+##   {"to": 哪间, "x": 正中, "key": "up" 往里上石阶、"down" 往外下石阶}
+var ways: Array[Dictionary] = []
+var places: Array[Array] = []        ## 从左到右 [从哪儿起, 叫什么]，写在按键说明里，说起来知道是哪儿
 
 
 func build() -> void:
@@ -33,6 +40,20 @@ func put(foe: Node3D, at: Vector2) -> void:
 ## 这会儿镜头要不要为这间房推近、拉远（名字见 camera/follow_cam.gd 的 MOMENTS），平时是空的。
 func moment() -> String:
 	return ""
+
+
+## 人在 x 这儿，这地方叫什么。
+func place(x: float) -> String:
+	var out: String = ""
+	for p: Array in places:
+		if x >= float(p[0]):
+			out = p[1]
+	return out
+
+
+## 这儿的地有多高。上下石阶换房间用。
+func height(_x: float) -> float:
+	return 0.0
 
 
 ## 脚在这儿，要不要看景。slack = 往外放宽多少米。
