@@ -15,6 +15,7 @@ const M: float = 1.75 / 60.0
 const GLIDE: Array[float] = [6.6 * M, 5.9 * M, 5.2 * M, 4.5 * M, 3.7 * M, 3.0 * M, 2.2 * M, 1.5 * M, 1.0 * M, 0.6 * M]
 const TOP: float = 21.8              ## 起跳那条带子的第几格是最高点
 const REACH: float = 42.0            ## 第几格腿就伸好了：平地上起跳，正好放到这一格落地
+const SPARSE: int = 30               ## 站着轻轻晃的那一圈有几百格，前后差得很少，找姿势最像的时候隔这么多格看一格
 enum { IDLE, WALK, RUN, BACKWALK, BACKRUN, DODGE, BACKDODGE }
 const GOALS: PackedStringArray = ["idle", "walk", "run", "backwalk", "backrun", "dodge", "backdodge"]
 const FROM: Dictionary[String, Array] = {"idle": ["idle", 0], "walk": ["起步走", 0], "run": ["起步跑", 0], "backwalk": ["站转", 0],
@@ -101,6 +102,12 @@ func clip() -> Array:
 	return clips[_of[id]]
 
 
+## 站着轻轻晃的那一圈，正晃到第几格；没站着 = -1。
+func sway() -> int:
+	var k: int = id - _from["idle"]
+	return k if k >= 0 and k < int(clips[_of[_from["idle"]]][2]) else -1
+
+
 ## 归哪一类：idle、walk、run、dash、land、air。
 func kind() -> String:
 	return clips[_of[id]][4]
@@ -128,7 +135,7 @@ func doors(goal: int) -> PackedInt32Array:
 		var c: Array = clips[i]
 		if c[4] != want or _half[i] == 1 or "转" in String(c[0]):
 			continue
-		for k: int in int(c[2]):
+		for k: int in range(0, int(c[2]), SPARSE if want == "idle" and bool(c[3]) else 1):
 			out.append(int(c[1]) + k)
 	return out
 

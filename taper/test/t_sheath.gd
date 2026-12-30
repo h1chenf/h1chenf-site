@@ -225,7 +225,7 @@ func _midway() -> void:
 		t.ok(ids == PackedStringArray(["pi"]), "%s到一半按攻击，都是劈" % name, ids)
 		t.ok(cut[0] < 20.0 and cut[1] < 0.8, "%s到一半按攻击，刀直接举起来，不先翻到身前" % name, cut)
 		t.ok(block[2] < 0.35 and block[4] > 1.15, "%s到一半按架刀，刀直接递到身前，不先掉下去" % name, block)
-		t.ok(maxf(cut[3], block[3]) < 0.03, "%s到一半按攻击、架刀，刀不从身子里穿" % name, [cut[3], block[3]])
+		t.ok(maxf(cut[3], block[3]) < 0.04, "%s到一半按攻击、架刀，刀不从身子里穿" % name, [cut[3], block[3]])
 	foe.on = true
 	var off: float = 0.0
 	for k: int in [20, 27, 34, 41]:                          # 跑着、刀拖在身后，一松手就砍

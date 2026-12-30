@@ -18,8 +18,6 @@ const AIR: PackedStringArray = ["jinghong", "tayun", "jingyun", "duanyue"]
 ## 刀还背着就放技能，右胳膊怎么把刀拔出来（blade.gd 里的哪一段），看那一招起手把刀摆在哪：front 摆在身前，high 举在身后上方，别的都是拖在身后。
 const OUT: Dictionary[String, String] = {"chuanlin": "front", "huima": "front", "chuanzhen": "front", "feisuo": "front", "huizhen": "front",
 	"lueying": "high", "tayun": "high", "duanyue": "high"}
-## 起手先把刀摆到身后的招，第几格摆到头。刀本来就举着、拖在身后（拔到一半、收到一半、跑着停下）就按了，胳膊直接奔那一格去：照原样从身前起手的话，刀会先翻到前头，再甩回来。
-const WIND: Dictionary[String, int] = {"pi": 6, "liao": 6, "jinghong": 8}
 ## 有特写的招：砍中了（回针是架住了）镜头就推近，到第几格放开。名字对着 camera/follow_cam.gd 的 MOMENTS。
 const CLOSE: Dictionary[String, Array] = {"yishan": ["一闪砍中", 58], "huizhen": ["回针架住还手", 100]}
 

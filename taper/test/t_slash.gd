@@ -30,9 +30,12 @@ func _same() -> void:
 	for id: String in ["liao", "ci", "pijie", "liaojie", "cijie", "pi_back"]:
 		var m: Dictionary = h.moves.get_move(id)
 		var differ: PackedStringArray = []
-		for x: String in ["n", "free", "chain", "until", "blend", "adv"]:
+		for x: String in ["n", "free", "chain", "until", "blend"]:
 			if m[x] != one[x]:
 				differ.append(x)
+		for k: int in one["adv"].size():
+			if absf(m["adv"][k] - one["adv"][k]) > 0.005 or k <= int(one["until"]) - 4 and m["adv"][k] != one["adv"][k]:
+				differ.append("adv%d" % k)      # 收完站回去那几格，脚落在哪各自量的，差几毫米不算
 		for x: String in ["t", "n", "rect", "dmg", "stop", "feel"]:
 			if m["hits"][0][x] != one["hits"][0][x]:
 				differ.append(x)
@@ -43,7 +46,7 @@ func _same() -> void:
 func _sword(id: String, k: int) -> Dictionary:
 	var f: Node3D = h.figure
 	f.held = true
-	f.blend(0)
+	f.blend(0, 0)
 	f.show_frame(int(h.moves.get_move(id)["start"]) + k, 1)
 	var b: Transform3D = f._sk.get_bone_global_pose(f._sk.find_bone("sword"))
 	var way: Vector3 = b.basis.y.normalized()

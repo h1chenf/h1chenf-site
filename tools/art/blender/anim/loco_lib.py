@@ -117,8 +117,8 @@ class Lib:
     def cached(cls):
         """算一遍要十几秒：脚本没改过就直接读上次的。"""
         here = os.path.dirname(os.path.abspath(__file__))
-        key = tuple(os.path.getmtime(os.path.join(here, f)) for f in ("loco.py", "loco_air.py", "loco_lib.py", "body3.py"))
-        p = os.path.join(os.path.expanduser("~"), ".cache", "taper_loco_lib.pkl")
+        key = tuple(os.path.getmtime(os.path.join(here, f)) for f in ("loco.py", "loco_air.py", "loco_lib.py", "body3.py", "toes.py", "loco_human.json"))
+        p = os.path.join(os.path.expanduser("~"), ".cache", "taper_loco_lib%s.pkl" % ("_empty" if LO.EMPTY else ""))
         if os.path.exists(p):
             with open(p, "rb") as f:
                 k, d = pickle.load(f)
