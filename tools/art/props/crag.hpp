@@ -180,7 +180,7 @@ template <class S, class T> static void hew(const box& all, const work& k, S bas
 	if (WAKING) return;
 	if (form) { pour(G, B.lo, B.hi, c, [&](v3 p) { return rock(p, l0); }, 4.0f); keep_big(G); remeasure(G, 4); return; }
 	field near;
-	storm(B, c, [&](v3 p) { return rock(p, l0); }, drops(B, k.per), 230, k.bite, k.wide, k.run, 1, where, 4.0f, &near);
+	storm(B, c, [&](v3 p) { return rock(p, l0); }, drops(B, k.per), 230, k.bite, k.wide, k.run, 1, [&](v3 p, v3 n) { return where(p, n) * (SIDE_U < 0.99f ? mix(1.0f, 0.25f, step01(0.62f, 0.86f, std::fabs(n.x))) : 1.0f); }, 4.0f, &near);      // 侧面上的雨沟也淡掉，道理见 hide.hpp 的 planky
 	tell("大雨淋完");
 	#pragma omp parallel for
 	for (size_t i = 0; i < near.a.size(); i++) near.a[i] += WORN.a[i];
@@ -194,7 +194,8 @@ template <class S, class T> static void hew(const box& all, const work& k, S bas
 	tell("细格子填完");
 	darn(G);
 	plug(G, SHUT);
-	tell("窄缝填浅");
+	back_up(G);
+	tell("窄缝填浅，薄皮垫实");
 	drizzle(G, drops(B, k.per * 7.0f), 260, k.bite * 0.2f, k.fine * 2.7f, 0.65f, 0.012f, 2, [&](v3 p, v3 n) { return where(p, n) * step01(-0.05f, 0.30f, n.y); });      // 小雨只在朝天、往后仰的面上刻细沟；立着的面刻出来像木纹
 	trim(G, SLIM);
 	keep_big(G);

@@ -19,6 +19,15 @@ struct field {
 		const size_t Y = nx, Z = (size_t)nx * ny;
 		return mix(mix(mix(q[0], q[1], u), mix(q[Y], q[Y + 1], u), v), mix(mix(q[Z], q[Z + 1], u), mix(q[Z + Y], q[Z + Y + 1], u), v), w);
 	}
+	// 揉圆了再读（三次样条，六十四个格点）：直接线性读，两三厘米的起伏在斜光里会显出一格一格的布纹
+	inline float soft(v3 p) const {
+		float x = clampf((p.x - o.x) / h, 1.0f, nx - 2.001f), y = clampf((p.y - o.y) / h, 1.0f, ny - 2.001f), z = clampf((p.z - o.z) / h, 1.0f, nz - 2.001f);
+		const int i = (int)x, j = (int)y, k = (int)z; float U[3][4]; const float t[3] = {x - i, y - j, z - k};
+		for (int c = 0; c < 3; c++) { const float u = t[c], v = 1 - u; U[c][0] = v * v * v / 6; U[c][1] = (3 * u * u * u - 6 * u * u + 4) / 6; U[c][2] = (3 * v * v * v - 6 * v * v + 4) / 6; U[c][3] = u * u * u / 6; }
+		float r = 0;
+		for (int c = 0; c < 4; c++) for (int b = 0; b < 4; b++) { const float* q = &a[((size_t)(k + c - 1) * ny + (j + b - 1)) * nx + i - 1]; r += U[2][c] * U[1][b] * (U[0][0] * q[0] + U[0][1] * q[1] + U[0][2] * q[2] + U[0][3] * q[3]); }
+		return r;
+	}
 	inline v3 up(v3 p, float e) const { return norm(V(at(p + V(e, 0, 0)) - at(p - V(e, 0, 0)), at(p + V(0, e, 0)) - at(p - V(0, e, 0)), at(p + V(0, 0, e)) - at(p - V(0, 0, e)))); }
 	void size(v3 lo, v3 hi, float cell) {
 		static const float COARSE = std::getenv("TAPER_COARSE") ? (float)std::atof(std::getenv("TAPER_COARSE")) : 1.0f;       // 试形状时格子放粗几倍，快

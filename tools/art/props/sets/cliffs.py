@@ -94,6 +94,10 @@ SETS = {
     'zc_far_a': dict(size=2048, rays=6, pieces=[
         dict(src='far_a', reach=0.22, faces=6000, dense=NEAR, step=0.070, far=5.0, careful=True, see=SEE, rain=(120000, 0.10, 500, 0.998)),
     ]),
+    # 人身后的坡
+    'zc_slope_a': dict(size=2048, rays=6, pieces=[
+        dict(src='slope_a', reach=0.11, faces=20000, dense=NEAR, step=0.040, far=3.4, careful=True, see=SEE, rain=(200000, 0.050, 700, 0.998)),
+    ]),
     # 出城门洞那座山：a 左半、b 右半，同一个形状切开的；c 是右边退进雾里的三层
     'zc_gate_a': dict(size=2048, rays=6, pieces=[
         dict(src='gate_a', reach=0.12, faces=18000, dense=NEAR, step=0.040, far=3.4, careful=True, see=SEE, rain=(200000, 0.050, 700, 0.998)),

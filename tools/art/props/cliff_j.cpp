@@ -3,7 +3,7 @@
 // 原点在正面、桥板那么高：y 从 -4.2 到 11.8；z = 0 是最靠前的棱，往后三米插进山里。摆的时候放在 z = -2.6，开影子。
 #include "core.hpp"
 #define FLOOR_Y -4.20f
-static const box BOX = {{-5.60f, -4.20f, -3.00f}, {6.90f, 11.80f, 1.10f}};
+static const box BOX = {{-6.95f, -4.20f, -3.00f}, {6.90f, 11.80f, 1.10f}};
 #include "cliff.hpp"
 #include "scan.hpp"
 

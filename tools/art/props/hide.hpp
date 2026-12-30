@@ -14,6 +14,9 @@
 #ifndef CALM
 #define CALM 0.95f
 #endif
+#ifndef SIDE_U
+#define SIDE_U 1.0f
+#endif
 static inline v3 face_of(v3 p) { return G.up(p, 0.040f); }
 #ifndef AIM
 #define AIM(p) face_of(p)                                     // 大的那层扫描的深浅从哪个方向取；真崖的起伏（crag.hpp）看这一点原来在哪个面上
@@ -31,6 +34,7 @@ static float hide_skin(v3 p) {
 	float d = G.at(p);
 	const float far = LOD_G > 50 ? 0.35f : 0.08f;                 // 草稿里扫描的高低一点没贴进格子，得早点开始问
 	if (d > far || d < -far) return d;
+	d = G.soft(p);
 	v3 n = face_of(p); const float see = facing(n);
 #ifdef CRAG
 	d -= dot(n, shove(p, 0) - shove(p, LOD_G)) * mix(0.20f, 1.0f, see);
@@ -64,9 +68,11 @@ static float sunk(v3 p, v3 n) {
 	return least;
 }
 
+// 朝右转了六七十度、要让人看清的面（写了 SIDE_U 的）：水痕也顺着深处拉宽，再淡掉大半。不然镜头里三四厘米宽的一道一道竖着排，石头看着成了木板
+static inline float planky(v3 n) { return SIDE_U < 0.99f ? mix(0.30f, 1.0f, step01(0.42f, 0.72f, std::fabs(n.z) + 0.6f * std::fabs(n.y))) : 1.0f; }
 // 一缕一缕往下挂的水痕：长的长短的短，边是毛的。s 离沿多远，返回几成
 static inline float drips(v3 p, float s, float longest, int seed) {
-	float r = 0;
+	float r = 0; p.z *= SIDE_U;
 	const float f[3] = {1.7f, 4.6f, 12.0f}, k[3] = {1.0f, 0.75f, 0.50f};
 	for (int i = 0; i < 3; i++) {
 		v3 q = V(p.x * f[i] + 0.35f * gn(p * V(1.3f, 0.5f, 1.3f), seed + 9), p.y * 0.10f * f[i], p.z * f[i]);
@@ -90,11 +96,12 @@ static Paint hide_paint(v3 p, v3 n, float flow, float ao, float cave, float edge
 	t *= (1.0f + 0.38f * edge) * mix(1.0f, 0.34f, cave) * mix(0.42f, 1.0f, step01(0.05f, 0.70f, ao));       // 掏空的地方再压一档：背光里全靠这个显形
 	// 淋雨的地方结一层黑垢：从沿口往下挂；水常走的道上也有
 	float steep = step01(0.80f, 0.45f, std::fabs(N.y)), old = 1.0f - 0.75f * f;
-	float hang = drips(p, s, 4.2f, 231) * steep * old * mix(0.15f, 1.0f, see), cap = step01(0.50f, 0.0f, s + 0.35f * gn(p * V(3.0f, 0.8f, 3.0f), 229)) * old;
-	float film = step01(0.30f, 1.3f, flow * (1.0f + 0.8f * see * gn(p * V(7.0f, 0.6f, 7.0f), 221))) * steep;
+	const float plank = planky(N);
+	float hang = drips(p, s, 4.2f, 231) * steep * old * mix(0.15f, 1.0f, see) * plank, cap = step01(0.50f, 0.0f, s + 0.35f * gn(p * V(3.0f, 0.8f, 3.0f), 229)) * old;
+	float film = step01(0.30f, 1.3f, flow * (1.0f + 0.8f * see * gn(p * V(7.0f, 0.6f, 7.0f), 221))) * steep * plank;
 	float dark = sat(std::fmax(0.80f * cap, 0.72f * hang) + 0.45f * film);
 	t *= mix(1.0f, 0.36f, dark);
-	float lime = drips(p + V(3.7f, 0, 1.3f), s - 0.4f, 2.6f, 281) * steep * (1 - dark) * see;                             // 有几缕是白的水碱
+	float lime = drips(p + V(3.7f, 0, 1.3f), s - 0.4f, 2.6f, 281) * steep * (1 - dark) * see * plank;                             // 有几缕是白的水碱
 	t *= 1.0f + 0.35f * lime * lime;
 	float foot = wetfoot(p);
 	t = mix(t, 0.085f * std::pow(fine, 0.7f) * mix(1.0f, 0.5f, cave), 0.88f * foot);
@@ -109,7 +116,7 @@ static Paint hide_paint(v3 p, v3 n, float flow, float ao, float cave, float edge
 	a = V(std::fmin(a.x, 0.80f), std::fmin(a.y, 0.80f), std::fmin(a.z, 0.80f)) * mix(1.0f, SUNK, blind); SHY = blind;
 	c.alb = V(clampf(a.x, 0.015f, 0.80f), clampf(a.y, 0.015f, 0.80f), clampf(a.z, 0.015f, 0.80f)) * TONE;
 	c.rough = clampf(mix(mix(mix(0.82f, 0.62f, dark), 0.42f, foot), 0.96f, m) + 0.7f * mix(0.35f, 1.0f, see) * MAIN().rough(q, A, 0), 0.25f, 1.0f);
-	c.damp = sat(0.22f + 0.60f * sat(flow) + 0.42f * dark + 0.45f * foot + 0.30f * cave - 0.40f * edge + 0.14f * gn(p * 2.2f, 229)) * mix(1.0f, 0.5f, m);
+	c.damp = sat(0.22f + 0.60f * sat(flow) * plank + 0.42f * dark + 0.45f * foot + 0.30f * cave - 0.40f * edge + 0.14f * gn(p * 2.2f, 229)) * mix(1.0f, 0.5f, m);
 	c.rough = mix(c.rough, 0.96f, blind); c.damp *= 1.0f - blind;
 	return c;
 }

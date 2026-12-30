@@ -18,9 +18,10 @@ static const slab_ T_[] = { {-3.95f, -1.10f, 2.10f, 0.36f, 1}, {-2.62f, -2.30f, 
 static float form(v3 z) {                                    // z 是放平以后的：y 是第几层，0 = 沿口上头一米
 	float d = 9, last = -9.0f;
 	for (const slab_& t : T_) {
-		const float s = z.y + 20.0f, a = notches(s, 0.46f, 500 + t.seed) - 0.5f, b = notches(s, 0.14f, 510 + t.seed) - 0.5f, w = 0.05f * gn(V(z.x * 0.6f, t.seed * 7.0f, z.z * 0.8f), 73);
+		const float blk = notches(z.z + 9.0f + 0.37f * t.seed + (0.62f * rnd1(t.seed, 78) - 0.22f) * z.y, 0.95f + 0.65f * rnd1(t.seed, 77), 520 + t.seed) - 0.5f, loose = t.seed == 7 ? step01(0.46f, 0.80f, std::fabs(z.z)) : 1.0f;      // 断面往里也是一块一块错开的，各断各的；只有绳子搭着的那一截沿是直的
+		const float s = z.y + 20.0f + 2.9f * blk * loose, a = notches(s, 0.46f, 500 + t.seed) - 0.5f, b = notches(s, 0.14f, 510 + t.seed) - 0.5f, w = 0.05f * gn(V(z.x * 0.6f, t.seed * 7.0f, z.z * 0.8f), 73);
 		const float lean = t.seed <= 3 ? 0.34f * clampf(z.y - t.top, -1.6f, 0.0f) : 0.0f;                                    // 掏空的那一片越往下越往里收；最底下一层往外出
-		const float r = (z.x - t.x + t.turn * z.z + (t.seed == 1 ? lean : -lean * 0.5f) + 0.16f * a + 0.05f * b + 0.10f * (notches(z.z + 9.0f, 0.75f, 520 + t.seed) - 0.5f) * step01(0.4f, 0.8f, std::fabs(z.z))) / std::sqrt(1 + t.turn * t.turn);
+		const float r = (z.x - t.x + t.turn * z.z + (t.seed == 1 ? lean : -lean * 0.5f) + 0.16f * a + 0.05f * b + (t.seed == 7 ? 0.17f * (blk + 0.5f) : 0.36f * blk) * loose + 0.10f * gn(V(1.0f, z.y * 0.5f, z.z * 1.6f), 74 + t.seed) * loose) / std::sqrt(1 + t.turn * t.turn);
 		const float f = z.z - t.z - 0.22f * (notches(z.x + 40.0f + 0.35f * z.y, 2.3f, 530 + t.seed) - 0.5f) - 0.06f * a;
 		d = std::fmin(d, smax(smax(r, f, 0.02f), std::fmax(z.y - t.top - w, last - 0.05f - z.y), 0.02f)); last = t.top;
 	}

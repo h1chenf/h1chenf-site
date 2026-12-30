@@ -16,6 +16,7 @@ static const plane SOCKET = thru(V(0.985f, 0.055f, 0.12f), V(1.70f, -3.0f, 0.2f)
 // 角上掉了的一大片：上头齐着硬层的底，里头是一个大斜面
 static const plane CAPBED = thru(V(0.20f, 1.0f, 0.10f), V(1.4f, -1.42f, 1.4f)), FACET = thru(V(0.80f, 0.34f, 0.50f), V(0.30f, -1.45f, 1.62f));
 static const plane NICK[] = { thru(V(-0.70f, -0.60f, -0.2f), V(-0.95f, -0.6f, 1.6f)), thru(V(0.75f, -0.60f, -0.1f), V(0.05f, -0.62f, 1.7f)), thru(V(0.1f, -0.50f, -0.86f), V(-0.4f, -0.86f, 1.66f)) };      // 上沿磕掉一口
+static const plane BEHIND = thru(V(0.72f, 0.03f, -0.69f), V(2.10f, -0.6f, -0.95f));                           // 右边那面往里走一米就往左收：再往后的石头镜头只看得见一条边，立在右上角像片叶子
 static const plane SILL = thru(V(0.14f, 1.0f, 0.62f), V(-0.8f, -6.05f, 2.0f));                              // 底下一级坎：往外多出来半米
 static const plane LEFT = thru(V(-0.92f, 0.03f, 0.39f), V(-1.56f, -2.0f, 1.66f));
 static float ends(v3 p) { return std::fmax(out(p, LEFT) + 0.42f * (notches(p.y, 1.65f, 125) - 0.4f), -p.x - 2.12f - 0.34f * notches(p.y, 1.25f, 135)); }
@@ -28,7 +29,7 @@ static float broken(v3 p) {
 }
 static const shards S = shatter(V(0, -4.4f, 0.0f), V(4.0f, 6.4f, 4.0f), LAY, -7, {V(3.4f, 3.0f, 1.3f), V(0.36f, 0.28f, 0.26f), 0.050f, 5.0f, 0.16f, 0.14f}, 41, broken);
 static float form(v3 z) {
-	float d = smax(out(z, FRONT), out(z, RIGHT), 0.03f);
+	float d = smax(smax(out(z, FRONT), out(z, RIGHT), 0.03f), out(z, BEHIND), 0.06f);
 	d = carve(d, smax(-out(z, SOCKET), out(z, OVER), 0.03f), 0.02f);                                               // 石柱走了以后留下的坑
 	d = carve(d, smax(out(z, CAPBED), -out(z, FACET), 0.02f), 0.02f);
 	d = std::fmin(d, smax(smax(out(z, FRONT) - 0.40f, out(z, SILL), 0.05f), smax(out(z, FACET) - 0.10f, out(z, SOCKET), 0.03f), 0.04f));

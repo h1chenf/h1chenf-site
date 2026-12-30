@@ -80,6 +80,31 @@ static void darn(field& f, float cells = 1.0f) {
 	#pragma omp parallel for schedule(static)
 	for (size_t i = 0; i < c.a.size(); i++) f.a[i] = std::fmin(f.a[i], c.a[i] + r);
 }
+// 薄皮垫实：石头正面有的地方只剩几厘米厚的一层皮，后头隔一道窄空才又是石头。减完面，这种皮一片一片戳出来，近看是撕破的纸、带尖角的黑片。把皮后头那道窄空填成石头。
+// 只填镜头看不见的空：敞着口的缝、探出来的厚沿不动。先从正面往里查，再从右边（接光的那面）往里查
+static void back_up(field& f, float skin = 0.080f, float gap = 0.24f) {
+	const int T = std::max(1, (int)(skin / f.h + 0.5f)), W = std::max(1, (int)(gap / f.h + 0.5f)); const size_t sy = f.nx, sz = (size_t)f.nx * f.ny; std::vector<int> front(sz, -1);
+	#pragma omp parallel for schedule(dynamic, 8)
+	for (int j = 0; j < f.ny; j++) for (int i = 0; i < f.nx; i++) {
+		float* a = &f.a[(size_t)j * sy + i]; int k = f.nz - 1;
+		while (k >= 0 && a[k * sz] >= 0) k--;
+		front[(size_t)j * sy + i] = k;
+		while (k >= 0) {
+			const int s0 = k; while (k >= 0 && a[k * sz] < 0) k--;                                  // 这一层石头从 s0 到 k+1
+			const int e0 = k; while (k >= 0 && a[k * sz] >= 0) k--;                                 // 后头的空从 e0 到 k+1
+			if (k < 0 || s0 - e0 > T) { if (s0 - e0 > T) break; continue; }
+			if (e0 - k <= W) for (int q = e0; q > k; q--) a[q * sz] = -0.5f * f.h; else break;
+		}
+	}
+	#pragma omp parallel for schedule(dynamic, 4)
+	for (int k = 0; k < f.nz; k++) for (int j = 0; j < f.ny; j++) {
+		float* a = &f.a[(size_t)k * sz + (size_t)j * sy]; int i = f.nx - 1; while (i >= 0 && a[i] >= 0) i--;
+		if (i < 0) continue;
+		const int s0 = i; while (i >= 0 && a[i] < 0) i--;
+		const int e0 = i; bool hid = true; while (i >= 0 && a[i] >= 0) { hid = hid && front[(size_t)j * sy + i] > k + 1; i--; }
+		if (i >= 0 && hid && s0 - e0 <= T && e0 - i <= W) for (int q = e0; q > i; q--) a[q] = -0.5f * f.h;
+	}
+}
 struct work { float rough, fine, slack; float per, bite, wide, run; };        // 大雨的格子、细格子（米）、形状函数虚报几倍；大雨一平米多少滴、一口多深、多宽、冲多远
 static inline double now_() { static const auto t0 = std::chrono::steady_clock::now(); return std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count(); }
 static inline void tell(const char* what) { if (std::getenv("TELL")) std::fprintf(stderr, "    %6.1f 秒 %s\n", now_(), what); }
