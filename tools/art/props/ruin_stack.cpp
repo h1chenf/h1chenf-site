@@ -15,8 +15,26 @@ static const box BOX = {{-1.74f, -0.14f, -0.92f}, {2.18f, 1.62f, 1.02f}};
 enum { RAW_BLOCK = 8890 };
 static const v3 HINGE = {-1.12f, 0.13f, 0.0f};                                                        // 左边那根垫木的顶：整垛绕着它往右歪
 static const float LEAN = -4.6f;
+// 棱上磕掉的：装车、卸车、撬棍别的，一块石头十来处，有的一小口，有的连着崩下去一溜。真从形上拿掉，影子的边才不是一条直线
+static float gnawed(const ash& s, v3 q, v3 u, float d) {
+	const float a = s.r.x - std::fabs(q.x), b = s.r.y - std::fabs(q.y), c = s.r.z - std::fabs(q.z), lo = std::fmin(a, std::fmin(b, c)), hi = std::fmax(a, std::fmax(b, c));
+	if (d > 0.04f || a + b + c - lo - hi > 0.12f) return d;                                             // 离哪条棱都远
+	const float R[3] = {s.r.x, s.r.y, s.r.z}, Q[3] = {q.x, q.y, q.z};
+	for (int k = 0; k < 17; k++) {
+		auto r = [&](int i) { return rnd1(k * 7 + i, s.seed + 600); };
+		const int e = (int)(11.99f * r(0)), ax = e / 4, i = (ax + 1) % 3, j = (ax + 2) % 3;                // 十二条棱里的哪一条
+		const float si = e & 1 ? 1.0f : -1.0f, sj = e & 2 ? 1.0f : -1.0f, big = sqr(r(1)), deep = 0.012f + 0.038f * big, half = deep * (2.2f + 3.8f * r(2)), along = Q[ax] - (2.0f * r(3) - 1.0f) * 0.94f * R[ax];
+		if (std::fabs(along) > half * 1.4f) continue;
+		const float lean = 0.30f + 0.40f * r(4), l = std::hypot(lean, 1.0f - lean), skew = 0.35f * (r(5) - 0.5f);      // 口子朝哪边斜
+		const float f = ((Q[i] * si - R[i]) * lean + (Q[j] * sj - R[j]) * (1.0f - lean)) / l + skew * along + deep * (1.0f - sqr(along / half)) + 0.30f * deep * gn(u * (0.9f / deep), 604) + 0.0035f * chips(u, 0.028f, 606);
+		if (f > d - 0.003f && r(6) < 0.4f) TORN = std::fmin(TORN, std::fabs(f));                              // 有几处是后来磕的，颜色浅
+		d = smax(d, f, 0.0025f);
+	}
+	return d;
+}
 static float marks(const ash& s, v3 q, v3 u, float d) {
 	if (s.kind != 0) return d;
+	d = gnawed(s, q, u, d);
 	for (int k = 0; k < 2; k++) {                                                                       // 磕掉的角：一块缺一两个，多半在上头、在前头
 		if (s.seed == RAW_BLOCK || (k && rnd1(s.seed, 571) < 0.45f)) continue;
 		const float x = rnd1(s.seed, 572 + k) < 0.5f ? -1.0f : 1.0f, y = rnd1(s.seed, 574 + k) < 0.75f ? 1.0f : -1.0f, z = rnd1(s.seed, 576 + k) < 0.75f ? 1.0f : -1.0f;
@@ -37,7 +55,7 @@ static float marks(const ash& s, v3 q, v3 u, float d) {
 }
 static ash& block(float x0, float x1, float y0, float y1, float z0, float z1, int seed, float yaw = 0) {      // 一块凿好的方石头
 	ash& s = put(V((x0 + x1) * 0.5f, (y0 + y1) * 0.5f, (z0 + z1) * 0.5f), V((x1 - x0) * 0.5f - 0.003f, (y1 - y0) * 0.5f - 0.002f, (z1 - z0) * 0.5f - 0.003f), seed, yaw, 1.2f * (rnd1(seed, 61) - 0.5f), 1.0f * (rnd1(seed, 62) - 0.5f));
-	s.show = 63; s.mud = 0; s.face = 0; s.wear = 0.009f + 0.016f * sqr(rnd1(seed, 63)); s.tone = 0.80f + 0.30f * (rnd1(seed, 64) - 0.5f); s.grime = 0.45f;
+	s.show = 63; s.mud = 0; s.face = 0; s.wear = 0.004f + 0.010f * sqr(rnd1(seed, 63)); s.tone = 0.80f + 0.30f * (rnd1(seed, 64) - 0.5f); s.grime = 0.45f;
 	if (rnd1(seed, 65) > 0.25f) s.flake = 0;
 	return s;
 }
@@ -101,4 +119,6 @@ static float woodwork(v3 p) {
 static const crack CRACK[] = {{norm(V(0.80f, 0.58f, 0.10f)), 0.62f, 0.040f, 0.9f, 241}};
 static const seam SEAM[] = {{0.05f, 0.014f, 0.015f, 271}, {0.55f, 0.011f, 0.012f, 277}};
 static const inkline INK[] = {{0, 0, 0, 0, 0, 0}};
+#define RETONE {8131, 0.60f}, {8201, 0.70f}, {8890, 0.70f}
+#define DULL {8131, 0.60f}, {8890, 0.45f}
 #include "masonry_skin.hpp"

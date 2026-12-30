@@ -374,6 +374,52 @@ static void keep_parts(field& f, float least) {
 	}
 }
 
+// 敲掉一口。跟 erode.hpp 的 knock 一样，多两条：
+// 一、敲哪块石头就只掉哪块的。刀是个大球，敲在小石头朝里的那面，会把背后挨着的大石头也挖掉一个坑
+// 二、口子又大又平的时候不许歪着切进去，不然不是磕一口，是挖进去十来厘米
+static std::vector<uint16_t> WHO;                             // 每一格挨着的是第几块石头（加一；0 = 离得远，没量）
+template <class T> static int flake_off(field& f, int many, float lo, float hi, int seed, T where, bool mark, float flat) {
+	const float h = f.h;
+	const size_t Y = f.nx, Z = (size_t)f.nx * f.ny;
+	std::vector<uint32_t> at;
+	for (size_t i = 0; i < f.a.size(); i++) if (f.a[i] <= 0 && f.a[i] > -h) at.push_back((uint32_t)i);
+	if (at.empty()) return 0;
+	if (mark && SCAR.a.size() != f.a.size()) SCAR.like(f);
+	int done = 0;
+	for (int i = 0; i < many * 60 && done < many; i++) {
+		uint32_t s = mixh((uint32_t)i * 7919u + (uint32_t)seed * 104729u);
+		size_t c = at[(size_t)(((uint64_t)mixh(s + 1) * at.size()) >> 32)];
+		v3 p = f.o + V((float)(c % Y), (float)((c / Y) % f.ny), (float)(c / Z)) * h;
+		if (p.x < f.o.x + 6 * h || p.z < f.o.z + 6 * h || p.y < f.o.y + 6 * h) continue;
+		const float r = lo * std::pow(hi / lo, std::pow(rnd(mixh(s + 2)), 2.2f));
+		const v3 n = f.up(p, std::fmax(r * 0.7f, h)), t = norm(std::fabs(n.y) < 0.9f ? cross(n, V(0, 1, 0)) : cross(n, V(1, 0, 0))), b = cross(n, t);
+		const float e = ((f.at(p + t * r) + f.at(p - t * r) + f.at(p + b * r) + f.at(p - b * r)) * 0.25f - f.at(p)) / r;       // 越凸越大
+		if (rnd(mixh(s + 3)) >= sat((e - 0.10f) / 0.22f) * where(p, n)) continue;
+		if (f.at(p - n * (r * 2.0f)) > -r * 0.9f) continue;                  // 后头是薄的就别敲了
+		done++;
+		const uint16_t me = WHO[c];
+		const float deep = r * mix(0.22f, 0.50f, rnd(mixh(s + 4))), R = r * mix(1.6f, 4.5f, rnd(mixh(s + 5))) * flat, tilt = 1.4f * std::sqrt(deep / R);      // 歪多少看球多大：最深也就一口半
+		const v3 d = norm(n + V(rnd(mixh(s + 6)) - 0.5f, rnd(mixh(s + 7)) - 0.5f, rnd(mixh(s + 8)) - 0.5f) * tilt), ball = p + d * (R - deep);
+		const float wide = std::sqrt(2.0f * R * deep) * 1.25f + r * 0.35f, reach = wide + deep * 1.5f + 2 * h;
+		int x0 = std::max(0, (int)((p.x - reach - f.o.x) / h)), x1 = std::min(f.nx - 1, (int)((p.x + reach - f.o.x) / h) + 1);
+		int y0 = std::max(0, (int)((p.y - reach - f.o.y) / h)), y1 = std::min(f.ny - 1, (int)((p.y + reach - f.o.y) / h) + 1);
+		int z0 = std::max(0, (int)((p.z - reach - f.o.z) / h)), z1 = std::min(f.nz - 1, (int)((p.z + reach - f.o.z) / h) + 1);
+		#pragma omp parallel for schedule(static) if ((z1 - z0) > 24)
+		for (int z = z0; z <= z1; z++) for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) {
+			const v3 q = f.o + V((float)x, (float)y, (float)z) * h;
+			float cut = R - len(q - ball) - std::fmax(len(q - p) - wide, 0.0f) * 1.5f;
+			const size_t w = z * Z + y * Y + x;
+			float& a = f.a[w];
+			if (cut < a - deep || (me && WHO[w] && WHO[w] != me)) continue;
+			cut += deep * 0.22f * gn(q * (2.6f / r), seed + 40);
+			if (cut <= a) continue;
+			a = cut;
+			if (mark && std::fabs(cut) < 2.5f * h) SCAR.a[w] = 255;
+		}
+	}
+	return done;
+}
+
 // 从大形到成品：先只有石头——去薄刺，棱上敲老磕碰，磨钝一点，细细淋一遍，再敲几处新的（记进 SCAR，颜色浅）；然后才把土和木头并进来，它们不挨敲。
 // 不让雨冲沟：一块块散石头是翻着滚着落下来的，竖着的沟一道道冲下来就成蜡了
 #ifndef DENT
@@ -395,17 +441,32 @@ extern "C" void prepare() {
 	if (WASH > 0) {
 		float many = 0;
 		for (const ash& s : STONES) if (s.kind == 3 && s.at.y > -0.1f) many += clampf(26.0f * len(s.r), 2.0f, 22.0f);
-		fill(G, BOX.lo, BOX.hi, CELL, [](v3 p) { return pile_d(p); }, slack);
+		G.size(BOX.lo, BOX.hi, CELL);
+		WHO.assign(G.a.size(), 0);
+		fill(G, BOX.lo, BOX.hi, CELL, [&](v3 p) {
+			touch t; const float d = pile_d(p, &t);
+			const v3 q = (p - G.o) * (1.0f / G.h);
+			const int i = (int)std::lround(q.x), j = (int)std::lround(q.y), k = (int)std::lround(q.z);
+			if (t.i >= 0 && i < G.nx && j < G.ny && k < G.nz) WHO[((size_t)k * G.ny + j) * G.nx + i] = (uint16_t)(t.i + 1);
+			return d;
+		}, slack);
+		field core = G;
 		no_fins(G, 0.0065f);
-		knock(G, (int)(DENT * many), 0.009f, 0.036f, 5, [&](v3 p, v3 n) { return (n.y > -0.5f ? 1.0f : 0.5f) * step01(-0.04f, 0.05f, p.y) * (kind(p) == 3 ? 1.0f : 0.0f); }, false, 2.4f);
-		if (NICKS) knock(G, NICKS, 0.010f, 0.032f, 7, [&](v3 p, v3 n) {
+		flake_off(G, (int)(DENT * many), 0.009f, 0.036f, 5, [&](v3 p, v3 n) { return (n.y > -0.5f ? 1.0f : 0.5f) * step01(-0.04f, 0.05f, p.y) * (kind(p) == 3 ? 1.0f : 0.0f); }, false, 2.4f);
+		if (NICKS) flake_off(G, NICKS, 0.010f, 0.032f, 7, [&](v3 p, v3 n) {
 			touch t; pile_d(p, &t);
 			return t.i < 0 || STONES[t.i].kind == 3 ? 0.0f : (n.y > -0.5f ? 1.0f : 0.5f) * step01(-0.02f, 0.05f, p.y) * NICK_AT(STONES[t.i], t.q);
 		}, false, 2.0f);
 		soften(G, 2, 0.45f, [](v3) { return 1.0f; });
 		redistance(G, 3);
 		erode(G, (int)(16000 * area), 160, 0.00006f * WASH, 0.011f, 0.14f, 0.45f, 2, [](v3 p, v3 n) { return (n.y > -0.3f ? 1.0f : 0.0f) * step01(0.02f, 0.20f, p.y + 0.05f) * step01(-0.10f, 0.35f, gn(p * 2.9f, 89)); });
-		knock(G, (int)(0.7f * DENT * many), 0.007f, 0.022f, 6, [&](v3 p, v3 n) { return (n.y > -0.5f ? 1.0f : 0.4f) * step01(0.00f, 0.08f, p.y) * step01(-0.15f, 0.25f, gn(p * 2.4f, 88)) * (kind(p) == 3 ? 1.0f : 0.25f); }, true, 1.8f);
+		flake_off(G, (int)(0.7f * DENT * many), 0.007f, 0.022f, 6, [&](v3 p, v3 n) { return (n.y > -0.5f ? 1.0f : 0.4f) * step01(0.00f, 0.08f, p.y) * step01(-0.15f, 0.25f, gn(p * 2.4f, 88)) * (kind(p) == 3 ? 1.0f : 0.25f); }, true, 1.8f);
+		// 小石头经不起敲，几口下去就剩一片弯皮。照原来的石头缩进去一圈垫回来：小的缩六七毫米，大的缩三厘米，敲得再狠也不进这一圈
+		std::vector<float> lean(STONES.size() + 1, 0.030f);
+		for (size_t i = 0; i < STONES.size(); i++) lean[i + 1] = clampf(0.20f * std::fmin(STONES[i].r.x, std::fmin(STONES[i].r.y, STONES[i].r.z)), 0.0065f, 0.030f);
+		#pragma omp parallel for schedule(static)
+		for (size_t i = 0; i < G.a.size(); i++) G.a[i] = std::fmin(G.a[i], core.a[i] + lean[WHO[i]]);
+		core.a.clear(); core.a.shrink_to_fit();
 		no_fins(G, 0.0060f);
 		keep_parts(G, 0.00025f);
 		redistance(G, 5);

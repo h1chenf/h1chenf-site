@@ -52,6 +52,7 @@ static void lay() {
 #ifndef UNSETTLED
 	#include "settled/ruin_breach.inc"
 #endif
+	STONES[143].at.y -= 9.0f;                                                                              // 右边大石头肩上那一小块，看着像个小人儿，不要
 	lump(V(1.485f, 0.850f, -0.02f), V(0.062f, 0.046f, 0.060f), 5941, 25.0f).mud = 0;                       // 右边那截墙头上还有一个针眼大的透光，拿碎石头塞上
 }
 static float soil(v3 p) {

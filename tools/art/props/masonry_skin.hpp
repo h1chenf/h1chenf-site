@@ -89,6 +89,12 @@ static const float FILM = FILMY, PITS = PITTED, LOW = MOSS_UP;
 #endif
 static const float RETONED[][2] = {RETONE};
 static inline float tone_of(const ash& s) { for (const float* t : RETONED) if ((int)t[0] == s.seed) return t[1]; return s.tone; }
+// 哪几块另外压掉几成湿亮（{种子, 0 到 1}）：朝右上的大平面，雨水的反光正对着镜头，压深浅没用，得让它干一点、糙一点
+#ifndef DULL
+#define DULL {-1.0f, 0.0f}
+#endif
+static const float DULLED[][2] = {DULL};
+static inline float dull_of(const ash& s) { for (const float* t : DULLED) if ((int)t[0] == s.seed) return t[1]; return 0.0f; }
 // 0 石头，1 石头缝里的泥，2 脚下的土，3 木头
 static inline int stuff(v3 p, const touch& t) {
 	float s = soil(p), k = t.i >= 0 ? t.d : 9.0f;
@@ -134,6 +140,18 @@ static float grit(v3 p, float k) {                      // 泥和土的面：捏
 	uint32_t id;
 	return 0.0052f * loose * facets(w, 0.043f, 311) + (0.0010f + 0.0020f * loose) * facets(w, 0.017f, 313) + 0.0070f * fbm(p * 11.0f, 5, 315, 0.58f) - 0.0085f * k * pebble(p, &id);
 }
+// 一件自己的细处，不写就没有。包这份之前先声明，再写在后头也行（改了不用重新淋雨）：
+//   #define OWN_RELIEF   float own_relief(const touch& t, v3 p, v3 n, float d, float r)　石头的凹凸最后再改一手：d 是大形，r 是凹凸做好以后的，改完还回来
+//   #define OWN_PAINT    void own_paint(const touch& t, v3 p, v3 n, float cave, float edge, Paint& c)　石头的颜色最后再改一手（泥糊上去之前）
+#ifdef OWN_RELIEF
+static float own_relief(const touch& t, v3 p, v3 n, float d, float r);
+#endif
+#ifdef OWN_PAINT
+static void own_paint(const touch& t, v3 p, v3 n, float cave, float edge, Paint& c);
+#endif
+#ifndef WOODTONE
+#define WOODTONE 0.56f               // 木头压暗：看样台里背光的木头要落在 0.5 到 1.5，迎光的棱 3 到 4.5
+#endif
 static float skin(v3 p) {
 	float d = body(p);
 	if (d > 0.04f || d < -0.04f) return d;
@@ -145,6 +163,9 @@ static float skin(v3 p) {
 	if (k) return d + grit(p, k == 2 ? 1.0f : 0.5f);
 	float r = rock_skin(p), w, cut = step01(0.006f, 0.020f, t.cut), h = chisel(STONES[t.i], t.q, &w);
 	r += 0.0019f * h * w * cut * (1.0f - 0.8f * step01(0.4f, 0.9f, crown(p)));
+#ifdef OWN_RELIEF
+	r = own_relief(t, p, G.up(p, 0.012f), d, r);
+#endif
 	const float m = mud_on(p, G.up(p, 0.012f));                                                               // 泥糊上去，底下的坑纹看不见了，自己是一层疙瘩
 	return m > 0.01f ? mix(r, d - 0.0045f + 0.6f * grit(p, 0.35f), 0.85f * m) : r;
 }
@@ -153,7 +174,7 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 	int k = stuff(p, t);
 	Paint c;
 #ifdef WOODY
-	if (k == 3 && body(p) < 0.012f) return wood_paint(p, n, flow, cave, edge);
+	if (k == 3 && body(p) < 0.012f) { c = wood_paint(p, n, flow, cave, edge); c.alb = c.alb * WOODTONE; return c; }
 	if (k == 3) k = 1;
 #endif
 	if (k == 0) {
@@ -167,6 +188,10 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 		c.alb = mix(c.alb, V(0.085f, 0.108f, 0.055f) * (1.0f + 0.8f * gn(p * 75.0f, 545) + 0.5f * edge) * mix(1.0f, 0.35f, cave), 0.80f * lip);
 		c.rough = mix(c.rough, 0.96f, 0.8f * lip);
 		c.damp = sat(c.damp + 0.20f * seam);
+		if (const float k = dull_of(s); k > 0) { c.rough = mix(c.rough, 0.95f, k); c.damp *= 1.0f - k; }
+#ifdef OWN_PAINT
+		own_paint(t, p, n, cave, edge, c);
+#endif
 		const float m = mud_on(p, n), dry = 0.064f * (1.0f + 0.40f * fbm(p * 4.0f, 3, 321) + 0.25f * gn(p * 46.0f, 323)) * (1.0f + 0.7f * edge) * mix(1.0f, 0.50f, cave);
 		c.alb = mix(c.alb, V(1.12f, 1.0f, 0.84f) * dry, 0.90f * m);
 		c.rough = mix(c.rough, 0.94f, m); c.damp = mix(c.damp, 0.30f, m);

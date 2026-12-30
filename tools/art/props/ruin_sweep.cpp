@@ -110,4 +110,5 @@ static float woodwork(v3 p) {
 static const crack CRACK[] = {{norm(V(0.80f, 0.58f, 0.10f)), 0.62f, 0.040f, 0.9f, 241}};
 static const seam SEAM[] = {{0.05f, 0.014f, 0.015f, 271}, {0.35f, 0.011f, 0.012f, 277}};
 static const inkline INK[] = {{0, 0, 0, 0, 0, 0}};
+#define RETONE {8601, 0.66f}
 #include "masonry_skin.hpp"

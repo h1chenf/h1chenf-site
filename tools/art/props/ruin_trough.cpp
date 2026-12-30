@@ -58,4 +58,43 @@ static float soil(v3 p) {
 static const crack CRACK[] = {{norm(V(0.80f, 0.58f, 0.10f)), 0.62f, 0.040f, 0.9f, 241}};
 static const seam SEAM[] = {{0.05f, 0.014f, 0.015f, 271}, {0.35f, 0.011f, 0.012f, 277}};
 static const inkline INK[] = {{0, 0, 0, 0, 0, 0}};
+#define OWN_RELIEF
+#define OWN_PAINT
 #include "masonry_skin.hpp"
+static float spout(v3 q) { return std::hypot((q.y - HH + 0.018f) * 0.72f, q.z - 0.02f) - 0.055f - 0.12f * (q.x - LL + 0.08f); }      // 离出水口的槽面多远
+static float dips(v3 q) { return std::fmax(std::exp(-sqr((q.x + 0.23f) / 0.13f)), std::exp(-sqr((q.x - 0.20f) / 0.12f))) * step01(-0.06f, 0.06f, q.z); }       // 前头槽沿上，脖子蹭凹的那两处
+static float drool(v3 q, v3 p) { return step01(LL - 0.09f, LL - 0.03f, q.x) * step01(0.085f, 0.030f, std::fabs(q.z - 0.02f + 0.03f * gn(V(p.x * 3.0f, p.y * 5.0f, p.z * 3.0f), 597)) + 0.10f * (HH - q.y) * gn(p * 9.0f, 598)); }      // 出水口底下，水老往下淌的那一溜
+// 磨亮了几成：水从出水口流了多少年，牲口的脖子在槽沿上蹭了多少年
+static float polished(v3 q, v3 p) {
+	const float lip = step01(HH - 0.050f, HH - 0.012f, q.y + 0.010f * gn(p * 11.0f, 595)), inner = step01(0.050f, 0.120f, -dee(q, 0.0f));
+	const float rim = lip * sat(0.30f + 0.85f * dips(q) + 0.45f * inner + 0.35f * step01(0.0f, 0.4f, q.x) + 0.45f * gn(p * 5.0f, 596));
+	const float lead = q.x > LL - 0.26f ? step01(0.026f, 0.006f, std::fabs(spout(q))) * step01(LL - 0.25f, LL - 0.16f, q.x) : 0.0f;
+	return sat(std::fmax(rim, std::fmax(lead, 0.55f * drool(q, p))));
+}
+static float belly(v3 q, v3 p) { return step01(HH - 0.03f, HH - 0.10f, q.y + 0.03f * gn(p * 4.0f, 594)) * step01(-0.055f, -0.030f, dee(q, 0.0f)) * (1.0f - polished(q, p)); }      // 外壁，槽沿往下
+static float own_relief(const touch& t, v3 p, v3 n, float d, float r) {
+	if (STONES[t.i].seed != TROUGH) return r;
+	const v3 q = t.q; const float shine = polished(q, p), raw = belly(q, p) * step01(0.004f, 0.016f, t.cut);
+	if (raw > 0.01f) {                                                                                    // 肚子上没磨过：尖凿子啄的坑，深的一片、浅的一片，还有几道凿子拖过去的长痕
+		const float rough = step01(-0.30f, 0.30f, gn(p * 5.2f, 591) + 0.35f * gn(p * 13.0f, 592));
+		const v3 w = q + V(gn(p * 30.0f, 586), gn(p * 30.0f, 587), gn(p * 30.0f, 588)) * 0.006f; const cell c = worley(w * V(36.0f, 27.0f, 36.0f), 589);
+		r += raw * (0.35f + 0.65f * rough) * (0.0095f * (0.35f + 0.65f * rnd(mixh(c.id + 2))) * step01(0.62f, 0.08f, c.f1) + 0.0042f * facets(p, 0.034f, 590));
+		const float x = (q.x * 0.55f + q.y * 0.83f + q.z * 0.55f) / 0.041f + 0.5f * gn(p * 4.0f, 599), y = x - std::floor(x);
+		r += raw * 0.0060f * rough * step01(0.05f, 0.35f, gn(V(std::floor(x) * 1.7f, q.x * 5.0f - q.y * 4.0f, q.z * 5.0f), 585)) * std::pow(std::fmax(1.0f - std::fabs(y - 0.5f) * 2.6f, 0.0f), 1.2f);
+	}
+	return mix(r, d + 0.0009f * fbm(p * 14.0f, 3, 584) + 0.0004f * gn(p * 90.0f, 583), 0.86f * shine);
+}
+static void own_paint(const touch& t, v3 p, v3 n, float cave, float edge, Paint& c) {
+	if (STONES[t.i].seed != TROUGH) return;
+	const v3 q = t.q; const float shine = polished(q, p), raw = belly(q, p), y = sat((HH - q.y) / (2 * HH));
+	// 外壁：槽沿凹的地方老往外溢水，底下挂着几缕黑的；当中有几片是干的、浅的；挨着地的一圈吃了泥水，深
+	const float comb = gn(V(p.x * 26.0f, p.y * 2.2f, p.z * 26.0f), 581) + 0.6f * gn(V(p.x * 60.0f, p.y * 4.0f, p.z * 60.0f), 582), seep = raw * step01(0.35f, 0.85f, 0.75f * std::fmax(dips(q + V(0.05f * gn(p * 3.0f, 580), 0, 0)), 0.45f) + 0.38f * comb - 0.30f * y);
+	const float pale = raw * step01(0.05f, 0.35f, gn(p * 3.7f, 579) + 0.35f * gn(p * 12.0f, 578)), soak = raw * step01(0.62f, 0.95f, y + 0.16f * gn(p * 6.0f, 577));
+	c.alb = c.alb * mix(1.0f, 1.30f, pale) * mix(1.0f, 0.40f, seep) * mix(1.0f, 0.55f, soak);
+	c.rough = mix(c.rough, 0.97f, 0.6f * raw * (1.0f - seep)); c.damp = mix(c.damp, 0.80f, 0.7f * std::fmax(seep, soak));
+	// 出水口底下结的一层水垢：灰白，一层压一层
+	const float crust = drool(q, p) * step01(0.0f, 0.045f, spout(q)) * step01(-0.25f, 0.25f, gn(V(p.x * 22.0f, p.y * 7.0f, p.z * 22.0f), 576) + 0.2f);
+	c.alb = mix(c.alb, V(0.60f, 0.60f, 0.56f) * (0.8f + 0.3f * gn(p * 40.0f, 575)) * mix(1.0f, 0.5f, cave), 0.55f * crust);
+	// 磨亮的：颜色深一点，挂着一层水
+	c.alb = c.alb * mix(1.0f, 0.78f, shine); c.rough = mix(c.rough, 0.26f + 0.10f * gn(p * 30.0f, 574), 0.85f * shine); c.damp = mix(c.damp, 0.85f, 0.7f * shine);
+}

@@ -29,7 +29,9 @@ static float marks(const ash& s, v3 q, v3 u, float d) {
 		if (q.y > 0) {
 			d = smax(d, -(k - 0.046f - 0.95f * std::fmax(q.y - s.r.y + 0.052f, 0.0f)), 0.008f);              // 漏斗
 			d = smax(d, q.y - s.r.y + 0.018f * step01(UR * 0.80f, UR, k) + 0.004f * gn(u * 7.0f, 573), 0.012f);      // 边上塌下去一点，手推得滑了
-			d = std::fmax(d, -std::fmax(std::hypot(q.x - 0.205f, q.z + 0.03f) - 0.021f, s.r.y - 0.055f - q.y));      // 插磨手的眼
+			const float ring = std::fmax(std::fabs(k - 0.112f) - 0.018f, std::fmax(q.y - s.r.y - 0.012f * step01(-0.55f, 0.35f, gn(V(q.x / k * 1.4f, 0.5f, q.z / k * 1.4f), 579)), s.r.y - 0.03f - q.y));
+			d = smin(d, ring + 0.0030f * chips(u, 0.030f, 580), 0.012f);                                     // 漏斗口外头留着一圈高沿，磨秃了，断一截续一截
+			d = std::fmax(d, -std::fmax(std::hypot(q.x + 0.202f, q.z - 0.02f) - 0.021f, s.r.y - 0.055f - q.y));      // 插磨手的眼
 		} else d = std::fmax(d, -q.y - s.r.y + furrows(q, u, UR, 575));
 	}
 	return d;
@@ -37,7 +39,7 @@ static float marks(const ash& s, v3 q, v3 u, float d) {
 static const v3 TOP = {-0.26f, 0.425f, -0.02f};                                                       // 大石头的平顶：正中在哪儿
 static const float TIP = -9.0f;                                                                        // 大石头往右歪多少
 static void lay() {
-	crag(V(-0.24f, 0.185f, -0.03f), V(0.50f, 0.27f, 0.40f), {{V(std::sin(-TIP * 0.01745329f), std::cos(TIP * 0.01745329f), 0.05f), 0.245f}, {V(0, -1, 0), 0.26f}, {V(1, 0.10f, 0.12f), 0.46f}, {V(-0.95f, 0.30f, 0.20f), 0.44f}, {V(0.12f, 0.14f, 1), 0.37f}, {V(0.62f, 0.10f, 0.70f), 0.43f}, {V(0, 0.1f, -1), 0.37f}, {V(-0.55f, 0.72f, 0.42f), 0.34f}}, 9410, 7.0f).wear = 0.016f;
+	crag(V(-0.24f, 0.185f, -0.03f), V(0.50f, 0.27f, 0.40f), {{V(std::sin(-TIP * 0.01745329f), std::cos(TIP * 0.01745329f), 0.05f), 0.245f}, {V(0, -1, 0), 0.26f}, {V(1, 0.10f, 0.12f), 0.46f}, {V(-0.95f, 0.30f, 0.20f), 0.44f}, {V(0.12f, 0.14f, 1), 0.37f}, {V(0.62f, 0.10f, 0.70f), 0.43f}, {V(0, 0.1f, -1), 0.37f}, {V(-0.55f, 0.72f, 0.42f), 0.34f}}, 9410, 9.0f).wear = 0.016f;
 	{ ash& s = put(V(-0.245f, 0.520f, -0.01f), V(LR, LH, LR * 0.985f), LOWER, 20.0f, 3.0f, TIP); s.kind = 1; s.show = 63; s.mud = 0; s.bore = 0.022f; s.wear = 0.013f; s.tone = 0.80f; s.grime = 0.5f; s.old = 0.8f; s.rough = 0.5f; snap(s, V(-0.80f, 0.35f, 0.62f), 0.268f); }
 	// 上片：一边落在地上，靠着大石头的右沿；断掉一角
 	{ ash& s = put(V(0.398f, 0.262f, 0.10f), V(UR, UH, UR * 0.98f), UPPER, 16.0f, 6.0f, -53.0f); s.kind = 1; s.show = 63; s.mud = 0; s.bore = 0.040f; s.wear = 0.013f; s.tone = 0.74f; s.grime = 0.35f; s.old = 0.7f; s.rough = 0.6f; snap(s, V(0.35f, 0.10f, -1.0f), 0.205f); }
@@ -69,7 +71,7 @@ static const std::vector<pole>& poles() {
 		const v3 c = V(-0.245f, 0.520f, -0.01f);
 		return std::vector<pole>{
 			{c - l.ay * 0.03f, c + l.ay * 0.128f, 0.0185f, 0.0130f, 0, 0.0f, 0, 41, true, {}, {}, 0.0f},
-			{on(V(0.205f, UH - 0.05f, -0.03f)), on(V(0.216f, UH + 0.165f, -0.040f)), 0.0195f, 0.0170f, 0, 5.0f, 1, 43, true, {}, {}, 0.004f},
+			{on(V(-0.202f, UH - 0.05f, 0.020f)), on(V(-0.224f, UH + 0.150f, 0.032f)), 0.0195f, 0.0165f, 0, 5.0f, 0, 43, true, {}, {}, 0.004f},
 		};
 	}();
 	return P;
@@ -81,4 +83,6 @@ static float woodwork(v3 p) { tim q; float d; which(p, &q, &d); return d > 0.03f
 static const crack CRACK[] = {{norm(V(0.80f, 0.58f, 0.10f)), 0.62f, 0.040f, 0.9f, 241}};
 static const seam SEAM[] = {{0.05f, 0.014f, 0.015f, 271}, {0.35f, 0.011f, 0.012f, 277}};
 static const inkline INK[] = {{0, 0, 0, 0, 0, 0}};
+#define RETONE {9401, 0.50f}, {9402, 0.72f}
+#define DULL {9401, 0.75f}
 #include "masonry_skin.hpp"
