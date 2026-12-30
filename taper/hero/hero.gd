@@ -824,6 +824,8 @@ func start(id: String, from: int = 0, mult: float = 1.0) -> void:
 	blade.clear()
 	if not blade.held and int(m["grab"]) == 0:
 		blade.go(moves.way_out(id))         # 这一招是拿着刀编的：头几格右胳膊先把刀拔出来，再接进去
+	elif m.has("guard"):
+		sound.act("raise")                  # 回针先举着刀等，跟按架刀一样，举起来响一声
 	var most: int = 10
 	for hit: Dictionary in m["hits"]:
 		if int(hit["t"]) > from:                # 刀得在打到之前摆好
