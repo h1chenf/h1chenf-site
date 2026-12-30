@@ -38,6 +38,7 @@ static void lay() {
 	};
 	side(-2.26f, -1.17f, -1.0f, 10110);
 	side(1.17f, 2.24f, 1.0f, 10140);
+	for (ash& s : STONES) if (s.seed == 59300) s.at.y = -90.0f;                                         // 左边墙头外沿孤零零剩的一小块，底下没有东西托着
 	// 口子两边的角石：一长一短码着，一边三块；木头就压在顶上那块的里口上
 	auto quoin = [](float x, float y, float rx, float ry, int seed, float yaw, float roll) {
 		return &crag(V(x, y, -0.5f * DEEP + 0.01f), V(rx, ry, 0.5f * DEEP + 0.02f), {{V(0, 1, 0.03f), ry * 0.96f}, {V(0, -1, 0), ry * 0.96f}, {V(1, 0.05f, 0), rx * 0.95f}, {V(-1, 0.03f, 0.04f), rx * 0.95f}, {V(0.05f, 0.06f, 1), 0.5f * DEEP + 0.012f}, {V(0, 0, -1), 0.5f * DEEP + 0.01f}}, seed, yaw, 0, roll);
@@ -69,7 +70,7 @@ static float soil(v3 p) {
 	static const float M[][5] = {{0.98f, 0.52f, 0.60f, 0.40f, 0.11f}, {-0.78f, 0.42f, 0.55f, 0.34f, 0.09f}, {0.40f, 0.46f, 0.40f, 0.26f, 0.05f}};
 	return p.y < 0.5f ? mound(p, M) + 0.4f * w : 9.0f;
 #else
-	static const float M[][5] = {{-1.72f, 0.22f, 0.72f, 0.46f, 0.12f}, {1.78f, 0.26f, 0.70f, 0.50f, 0.14f}, {0.0f, 0.18f, 1.45f, 0.28f, 0.045f}, {-1.75f, -0.62f, 0.60f, 0.34f, 0.08f}, {1.75f, -0.62f, 0.60f, 0.34f, 0.08f}};
+	static const float M[][5] = {{-1.78f, 0.18f, 0.90f, 0.56f, 0.080f}, {1.86f, 0.20f, 0.95f, 0.62f, 0.075f}, {0.0f, 0.18f, 1.45f, 0.28f, 0.045f}, {-1.75f, -0.62f, 0.60f, 0.34f, 0.08f}, {1.75f, -0.62f, 0.60f, 0.34f, 0.08f}};
 	float d = p.y < 0.6f ? mound(p, M) : 9.0f;
 	const float in = std::fmax(1.24f - std::fabs(p.x), std::fabs(p.x) - 2.16f), top = crest(p.x + 0.03f * gn(p * 4.0f, 68));      // 墙心的泥
 	return smin(d, smax(std::fmax(std::fabs(p.z + 0.5f * DEEP) - 0.5f * DEEP + 0.10f, in + 0.05f) + w, p.y - top + 0.13f + w, 0.05f), 0.05f);

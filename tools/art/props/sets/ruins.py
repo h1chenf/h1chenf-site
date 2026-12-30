@@ -19,4 +19,11 @@ SETS = {
     # ---- 崖脚那间的两面大断墙：用 ruin_wallbake.py 烘，背面少占地方 ----
     'zc_ruin_gable': dict(size=2048, rays=8, pieces=[dict(src='ruin_gable', faces=20000, wet=True, dense=1.0, step=0.0160, window={1: (-0.09, 8.10)}, far=0.45, least=0.0004)]),
     'zc_ruin_window': dict(size=2048, rays=8, pieces=[dict(src='ruin_window', faces=20000, wet=True, dense=1.0, step=0.0120, window={1: (-0.09, 3.75)}, far=0.45, least=0.0004)]),
+    # ---- 第三批：第一章底图上点名的三处。每处两件，原点是同一个，后头那件以后要拿走 ----
+    'zc_ruin_drywell_base': dict(size=2048, rays=10, pieces=[dict(src='ruin_drywell_base', faces=12000, wet=True, dense=1.0, step=0.0064, window={1: (-0.09, 1.42)}, far=0.40, least=0.0010)]),
+    'zc_ruin_drywell_lid': dict(size=1024, rays=12, pieces=[dict(src='ruin_drywell_lid', faces=4500, wet=True, dense=1.0, step=0.0046, far=0.40, least=0.0100)]),
+    'zc_ruin_hatch_base': dict(size=2048, rays=10, pieces=[dict(src='ruin_hatch_base', faces=12000, wet=True, dense=1.0, step=0.0064, window={1: (-0.09, 1.36)}, far=0.40, least=0.0010)]),
+    'zc_ruin_hatch_lid': dict(size=1024, rays=12, pieces=[dict(src='ruin_hatch_lid', faces=5000, wet=True, dense=1.0, step=0.0046, far=0.35, least=0.0050)]),
+    'zc_ruin_barred_base': dict(size=2048, rays=10, pieces=[dict(src='ruin_barred_base', faces=12000, wet=True, dense=1.0, step=0.0074, window={1: (-0.09, 1.20)}, far=0.40, least=0.0010)]),
+    'zc_ruin_barred_bar': dict(size=2048, rays=12, pieces=[dict(src='ruin_barred_bar', faces=8000, wet=True, dense=1.0, step=0.0060, window={1: (-0.09, 1.62)}, far=0.35, least=0.0020)]),
 }

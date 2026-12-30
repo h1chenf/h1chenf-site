@@ -1,56 +1,55 @@
-// 盖着板的废梯井（第一章底图 10 号）：地上一个口子，四面用乱石头垒了一圈，左高右低，斜着盖一扇厚木板；底下是石阶，早没人走了。
-// 板子烂了一块，看得见底下是黑的；右下头让一块大石头顶着。
-// 井圈和板是两件（以后主角从底下把板顶开），原点是同一个，摆在同一处就对上。
-//   PART 0 两件一起，只拿来看样子；1 井圈（ruin_hatch_base.cpp）；2 板（ruin_hatch_lid.cpp）
+// 盖着板的废梯井（第一章底图 10 号）：地上一个圆口子，大块乱石头垒了一圈矮井台，压着一圈扁石头；朝镜头偏右的那一角整个塌了，看得见里头是黑的。
+// 一架木梯子从里头伸上来，两根杆子一高一低，一根断了。口上原来并着盖四块厚板：靠后的一块还横着，当中两块断开，左半截让人推到左边叠着，右半截顺着塌口滑下来。
+// 井台（带梯子）和板是两件（以后主角从底下把板顶开），原点是同一个（井口正中），摆在同一处就对上。
+//   PART 0 两件一起，只拿来看样子；1 井台和梯子（ruin_hatch_base.cpp）；2 板（ruin_hatch_lid.cpp）
+// 井口里半径 0.44，朝上是空的，往下也是空的，底下接别的。
 #ifndef PART
 #define PART 0
 #endif
 #include "core.hpp"
 #if PART == 2
-static const box BOX = {{-1.16f, 0.24f, -0.72f}, {1.14f, 1.36f, 0.80f}};
+static const box BOX = {{-1.34f, -0.08f, -0.62f}, {1.30f, 1.06f, 1.00f}};
 #else
-static const box BOX = {{-1.36f, -0.14f, -1.12f}, {1.42f, 1.36f, 1.22f}};
+static const box BOX = {{-1.36f, -0.14f, -1.04f}, {1.44f, 1.30f, 1.30f}};
 #endif
 #ifndef CELL
 #define CELL 0.0052f
 #endif
 #include "erode.hpp"
-#if PART != 1
 #define WOODY
-#endif
 #include "rubble.hpp"
 
-static const float INX = 0.58f, INZ = 0.39f, WIDE = 0.31f;                                           // 口子半宽、半深，墙多厚
-static float rim(float x, float z) { return 0.80f - 0.330f * x - 0.20f * z; }                          // 石头垒到多高：左高右低，往镜头这边再低一点
-static const v3 UP = norm(V(0.330f, 1.0f, 0.20f));                                                    // 板子朝哪边
+static const float IN = 0.46f, OUT = 0.70f, RM = 0.5f * (IN + OUT), TOP = 0.66f;                       // 井口里半径、外半径、当中、井台多高
+// 井台垒到多高：绕着圈走（0 右，90 朝镜头，180 左），朝镜头偏右那一角一级一级塌下去
+static const float STEP_AT[][2] = {{-180, 0.64f}, {-24, 0.50f}, {4, 0.33f}, {30, 0.12f}, {82, 0.27f}, {104, 0.46f}, {126, 0.64f}, {181, 0.64f}};
+static float crest(float x, float z) {
+	const float a = std::atan2(z, x) * 57.29578f + 5.0f * gn(V(x * 2.3f, 0.5f, z * 2.3f), 69);
+	for (int i = 6; i > 0; i--) if (a >= STEP_AT[i][0]) return STEP_AT[i][1];
+	return STEP_AT[0][1];
+}
 static void lay() {
 #if PART != 2
-	auto wall = [](float x0, float x1, v3 at, float yaw, int seed) {                                  // 一面墙：外头一层、里头一层，转到位
-		const size_t from = STONES.size();
-		const float c = std::cos(yaw * 0.01745329f), s = std::sin(yaw * 0.01745329f);
-		auto world = [&](float u, float w) { return V(at.x + c * u + s * w, 0, at.z - s * u + c * w); };
-		auto keep = [&](float u, float y, float h) { const v3 q = world(u, 0); return y + 0.50f * h < rim(q.x, q.z) - 0.012f && u > x0 + 0.07f && u < x1 - 0.07f && !(q.z > INZ - 0.05f && std::fabs(q.x) > INX - 0.04f); };      // 前头两个角让给角石
-		auto out = [](float, float y) { return 0.5f * WIDE + 0.05f * (1.0f - y); };
-		auto in = [](float, float) { return -0.5f * WIDE; };
-		std::vector<cellstone> F = dry(x0, x1, 0.0f, 1.10f, keep, out, 1.0f, 0.175f, seed);
-		dry(x0, x1, 0.0f, 1.10f, keep, in, -1.0f, 0.13f, seed + 10);
-		pins(F, keep, out, 1.0f, 0.14f, seed + 20);
-		shove(from, V(0, 0, 0), -yaw, 0, 0, V(at.x, 0, at.z));
-	};
-	wall(-INX - WIDE, INX + WIDE, V(0, 0, INZ + 0.5f * WIDE), 0.0f, 9810);                             // 朝镜头
-	wall(-INX - WIDE, INX + WIDE, V(0, 0, -INZ - 0.5f * WIDE), 180.0f, 9840);                          // 朝后
-	wall(-INZ, INZ, V(-INX - 0.5f * WIDE, 0, 0), -90.0f, 9870);                                        // 左
-	wall(-INZ, INZ, V(INX + 0.5f * WIDE, 0, 0), 90.0f, 9900);                                          // 右
-	// 前头两个角：大石头一长一短咬着，左边三层半，右边两层
-	auto quoin = [](float x, float y, float z, float rx, float ry, float rz, int seed, float yaw, float roll) {
-		crag(V(x, y, z), V(rx, ry, rz), {{V(0, 1, 0.03f), ry * 0.96f}, {V(0, -1, 0), ry * 0.96f}, {V(1, 0.04f, 0), rx * 0.96f}, {V(-1, 0.05f, 0.05f), rx * 0.95f}, {V(0.04f, 0.06f, 1), rz * 0.96f}, {V(0, 0.02f, -1), rz * 0.96f}}, seed, yaw, 0, roll);
-	};
-	quoin(-0.700f, 0.150f, 0.540f, 0.215f, 0.155f, 0.165f, 9921, 2.0f, 0.6f); quoin(-0.755f, 0.420f, 0.480f, 0.150f, 0.118f, 0.225f, 9922, -3.0f, -1.0f); quoin(-0.690f, 0.655f, 0.545f, 0.225f, 0.120f, 0.160f, 9923, 1.5f, -1.5f); quoin(-0.765f, 0.838f, 0.500f, 0.140f, 0.066f, 0.195f, 9924, -4.0f, -9.0f);
-	quoin(0.735f, 0.130f, 0.535f, 0.175f, 0.140f, 0.170f, 9926, -2.0f, -0.6f); quoin(0.700f, 0.345f, 0.540f, 0.205f, 0.088f, 0.160f, 9927, 3.0f, -7.0f);
-	// 往下的石阶，头两级看得见；右下头顶着板子的大石头
-	for (int i = 0; i < 2; i++) crag(V(-0.22f + 0.36f * i, 0.02f - 0.20f * i, 0.0f), V(0.24f, 0.10f, INZ - 0.02f), {{V(0, 1, 0), 0.10f}, {V(0, -1, 0), 0.10f}, {V(1, 0.05f, 0), 0.235f}, {V(-1, 0, 0), 0.235f}, {V(0, 0, 1), INZ - 0.03f}, {V(0, 0, -1), INZ - 0.03f}}, 9930 + i);
-	crag(V(1.13f, 0.17f, 0.34f), V(0.24f, 0.21f, 0.27f), {{V(0.5f, 1, 0.12f), 0.185f}, {V(-1, 0.55f, 0.0f), 0.185f}, {V(1, 0.25f, 0.2f), 0.215f}, {V(0.15f, 0.1f, 1), 0.245f}, {V(0, 0, -1), 0.25f}, {V(0, -1, 0), 0.20f}}, 9941);
-	for (int i = 0; i < 7; i++) { const float r = 0.13f * (0.45f + 0.65f * sqr(rnd1(i, 9951))); falling(V(-1.05f + 0.50f * rnd1(i, 9952), 0.22f + 0.15f * i, 0.86f + 0.22f * rnd1(i, 9953)), V(r * 1.5f, r * 0.72f, r), 9960 + i, 360.0f * rnd1(i, 9954), 30.0f * (rnd1(i, 9955) - 0.5f), 0); }
+	const float L = 6.2831853f * RM, FROM = 262.0f;                                                    // 先垒成一面直的，再卷起来；接缝藏在后头
+	auto at = [&](float u, float r) { const float a = (FROM - u / RM * 57.29578f) * 0.01745329f; return V(r * std::cos(a), 0, r * std::sin(a)); };
+	auto keep = [&](float u, float y, float h) { const v3 q = at(u, RM); return y + 0.22f * h < crest(q.x, q.z) && u > 0.0f && u < L; };
+	auto face = [&](float, float y) { return 0.5f * (OUT - IN) + 0.045f * (1.0f - y / TOP); };
+	auto back = [&](float, float) { return -0.5f * (OUT - IN); };
+	std::vector<cellstone> F = dry(0.0f, L, 0.0f, TOP, keep, face, 1.0f, 0.235f, 9815);
+	const size_t inner = STONES.size();
+	dry(0.0f, L, 0.0f, TOP, keep, back, -1.0f, 0.15f, 9825);
+	for (size_t i = inner; i < STONES.size(); i++) STONES[i].tone = 0.42f;                              // 里头那一面常年不见光，又潮
+	pins(F, keep, face, 1.0f, 0.16f, 9835);
+	curl(0, V(0, 0, 0), RM, 0.0f, FROM);
+	// 顶上压的一圈扁石头：没塌的那大半圈才有，缺了两块；塌口边上那块歪出去，眼看要掉
+	static const float CAP[][5] = {{139, 0.00f, 0.0f, 0.0f, 1.00f}, {171, 0.00f, 1.0f, -1.5f, 1.06f}, {204, 0.00f, -1.5f, 1.0f, 0.96f}, {268, 0.00f, 1.0f, 1.0f, 1.05f}, {301, 0.00f, 0.0f, -1.0f, 0.95f}};
+	for (int i = 0; i < 5; i++) {
+		const float a = CAP[i][0] * 0.01745329f, r = RM + 0.020f + 0.02f * rnd1(i, 9841);
+		ash& s = flag(V(r * std::cos(a), 0.668f + CAP[i][1] + 0.012f * rnd1(i, 9842), r * std::sin(a)), 0.172f * CAP[i][4], 0.165f, 0.078f + 0.018f * rnd1(i, 9843), 9845 + i, -90.0f - CAP[i][0], CAP[i][2], CAP[i][3]);
+		s.mud = 0;
+	}
+	{ const float a = 113.0f * 0.01745329f; flag(V(0.63f * std::cos(a), 0.535f, 0.63f * std::sin(a)), 0.185f, 0.160f, 0.080f, 9851, -90.0f - 106.0f, 9.0f, -16.0f).mud = 0; }
+	// 塌下来的：大的是井台上的，扁的是压顶的
+	for (int i = 0; i < 12; i++) { const float r = 0.135f * (0.45f + 0.70f * sqr(rnd1(i, 9861))); falling(V(0.40f + 0.62f * rnd1(i, 9862), 0.25f + 0.15f * i, 0.62f + 0.34f * rnd1(i, 9863)), V(r * (1.30f + 0.5f * rnd1(i, 9864)), r * (0.60f + 0.25f * rnd1(i, 9865)), r), 9870 + i, 360.0f * rnd1(i, 9866), 40.0f * (rnd1(i, 9867) - 0.5f), 0); }
 #else
 	guard(V(-0.1f, 0.5f, -0.1f), V(0.1f, 0.6f, 0.1f));
 #endif
@@ -64,40 +63,42 @@ static float soil(v3 p) {
 #if PART == 2
 	(void)p; return 9.0f;
 #else
-	static const float M[][5] = {{-0.80f, 0.86f, 0.80f, 0.42f, 0.10f}, {0.75f, 0.88f, 0.62f, 0.40f, 0.08f}, {1.10f, -0.10f, 0.40f, 0.85f, 0.09f}, {-1.05f, -0.10f, 0.42f, 0.85f, 0.10f}};
-	const float w = 0.024f * gn(p * 3.7f, 66) + 0.010f * gn(p * 11.0f, 67);
+	static const float M[][5] = {{0.72f, 0.72f, 0.72f, 0.50f, 0.085f}, {-0.62f, 0.52f, 0.78f, 0.50f, 0.075f}, {-0.80f, -0.35f, 0.50f, 0.60f, 0.09f}, {0.80f, -0.30f, 0.50f, 0.60f, 0.09f}};
+	const float k = std::hypot(p.x, p.z), w = 0.024f * gn(p * 3.7f, 66) + 0.010f * gn(p * 11.0f, 67);
 	float d = p.y < 0.7f ? mound(p, M) : 9.0f;
-	const float hole = std::fmax(std::fabs(p.x) - INX, std::fabs(p.z) - INZ);                          // 口子里没有土
-	d = std::fmax(d, -hole + 0.03f);
-	const float ring = std::fmax(std::fmax(std::fabs(p.x) - INX - WIDE, std::fabs(p.z) - INZ - WIDE), -hole);
-	return smin(d, smax(ring + 0.10f + w, p.y - rim(p.x, p.z) + 0.10f + w, 0.05f), 0.05f);
+	d = std::fmax(d, IN + 0.05f - k);                                                                  // 井口里没有土
+	const float top = crest(p.x, p.z);
+	return smin(d, smax(std::fabs(k - RM) - 0.5f * (OUT - IN) + 0.105f + w, p.y - top + 0.12f + w, 0.05f), 0.05f);      // 两层石头当中填的泥
 #endif
 }
-#if PART != 1
-// ---------------- 板：四块厚板并着，底下两根横档；第三块烂断了 ----------------
+// ---------------- 木头：板（当中两块断了）、梯子 ----------------
 #include "poles.hpp"
 static const float PITH[2] = {0.030f, -0.060f};
 static const float RINGW = 0.018f, RELIEF = 0.0040f;
-static const knot KNOT[] = {{0.62f, 90.0f, 0.020f}, {5.95f, 90.0f, 0.024f}, {11.10f, 90.0f, 0.018f}, {15.60f, 90.0f, 0.022f}};
-static const split SPLIT[] = {{90.0f, -0.1f, 0.85f, 0.0060f, 0.030f, 1}, {90.0f, 6.0f, 7.1f, 0.0070f, 0.034f, 2}, {90.0f, 11.3f, 12.0f, 0.0060f, 0.030f, 3}, {90.0f, 15.0f, 15.9f, 0.0055f, 0.028f, 4}};
-static float damp_at(v3 p, const tim& q) { return sat(0.42f + 0.55f * step01(0.35f, 1.0f, p.x) + 0.25f * gn(V(q.t * 2.0f, q.a * 9.0f, 0.5f), 41)); }
+static const knot KNOT[] = {{0.62f, 90.0f, 0.020f}, {5.55f, 90.0f, 0.024f}, {10.70f, 90.0f, 0.018f}, {15.60f, 90.0f, 0.020f}, {30.70f, 40.0f, 0.014f}, {35.90f, 120.0f, 0.013f}};
+static const split SPLIT[] = {{90.0f, -0.1f, 0.85f, 0.0060f, 0.030f, 1}, {90.0f, 5.6f, 6.6f, 0.0070f, 0.034f, 2}, {90.0f, 10.0f, 10.7f, 0.0060f, 0.030f, 3}, {90.0f, 15.0f, 15.9f, 0.0055f, 0.028f, 4}, {70.0f, 30.2f, 31.4f, 0.0045f, 0.020f, 5}, {110.0f, 35.1f, 36.3f, 0.0045f, 0.020f, 6}};
+static float damp_at(v3 p, const tim& q) { return sat(0.40f + 0.50f * step01(0.60f, 0.10f, p.y) + 0.25f * gn(V(q.t * 2.0f, q.a * 9.0f, 0.5f), 41)); }
 static const std::vector<pole>& poles() {
-	static const std::vector<pole> P = []() {
-		std::vector<pole> P;
-		const v3 along = norm(cross(UP, V(0, 0, 1)) * 1.0f), side = norm(cross(along, UP));             // 顺着坡往右下；横着
-		auto at = [&](float a, float s, float up) { return V(0, 0.80f, 0) + along * a + side * s + UP * up; };
-		const float Z[4] = {-0.455f, -0.155f, 0.150f, 0.462f}, W[4] = {0.148f, 0.140f, 0.152f, 0.146f}, A[4] = {-1.00f, -0.90f, -1.07f, -0.95f}, B[4] = {0.90f, 1.10f, 0.14f, 1.00f};
-		for (int i = 0; i < 4; i++) P.push_back({at(A[i], Z[i], 0.060f + 0.006f * i), at(B[i], Z[i] + (i == 3 ? 0.028f : (i == 1 ? 0.004f : -0.012f)), 0.052f + 0.012f * (i & 1)), W[i], 0.030f, 0.0f, 5.0f * i, i == 2 ? 1 : 0, 31 + i, false, V(0, 0, 0), V(0, 0, 0), 0.010f});
-		P.push_back({at(0.60f, 0.158f, 0.022f), at(0.99f, 0.142f, 0.056f), 0.140f, 0.028f, 0.0f, 25.0f, 2, 41, false, V(0, 0, 0), V(0, 0, 0), 0.0f});      // 断掉那块剩在下头的一截
-		P.push_back({at(-0.62f, -0.60f, 0.002f), at(-0.60f, 0.60f, 0.004f), 0.052f, 0.030f, 0.0f, 30.0f, 0, 42, false, V(0, 0, 0), V(0, 0, 0), 0.0f});      // 横档
-		P.push_back({at(0.52f, -0.59f, 0.002f), at(0.55f, 0.61f, 0.004f), 0.052f, 0.030f, 0.0f, 35.0f, 0, 43, false, V(0, 0, 0), V(0, 0, 0), 0.0f});
-		return P;
-	}();
+	static const std::vector<pole> P = {
+#if PART != 1
+		{V(-0.90f, 0.768f, -0.100f), V(0.80f, 0.612f, -0.030f), 0.150f, 0.030f, 0.0f, 0.0f, 0, 31, false, V(0, 0, 0), V(0, 0, 0), 0.010f},          // 靠后的一块，还横在口上
+		{V(-1.13f, 0.640f, 0.410f), V(-0.11f, 0.838f, 0.110f), 0.142f, 0.030f, 0.0f, 5.0f, 1, 32, false, V(0, 0, 0), V(0, 0, 0), 0.008f},           // 断了的左半截，推到左边，断口悬在口子上头
+		{V(-0.74f, 0.765f, 0.720f), V(-0.40f, 0.905f, -0.150f), 0.146f, 0.031f, -9.0f, 10.0f, 1, 33, false, V(0, 0, 0), V(0, 0, 0), 0.008f},          // 又一块断的，斜着压在它上头
+		{V(1.12f, 0.055f, 0.720f), V(0.24f, 0.470f, 0.260f), 0.140f, 0.030f, 6.0f, 15.0f, 1, 34, false, V(0, 0, 0), V(0, 0, 0), 0.008f},           // 右半截，顺着塌口滑下来，断口朝着井里
+#endif
+#if PART != 2
+		{V(-0.150f, -0.120f, -0.250f), V(0.030f, 1.170f, -0.405f), 0.036f, 0.031f, 0.0f, 30.0f, 0, 51, true, V(0, 0, 0), V(0.15f, 1.0f, 0.3f), 0.012f},      // 梯子左边那根
+		{V(0.190f, -0.120f, -0.250f), V(0.352f, 0.985f, -0.385f), 0.034f, 0.030f, 0.0f, 35.0f, 1, 52, true, V(0, 0, 0), V(0, 0, 0), 0.012f},                 // 右边那根，断了
+		{V(-0.135f, 0.115f, -0.278f), V(0.245f, 0.095f, -0.276f), 0.018f, 0.017f, 0.0f, 40.0f, 0, 53, true, V(0, 0, 0), V(0, 0, 0), 0.004f},
+		{V(-0.095f, 0.405f, -0.313f), V(0.285f, 0.385f, -0.311f), 0.018f, 0.017f, 0.0f, 41.0f, 0, 54, true, V(0, 0, 0), V(0, 0, 0), 0.004f},
+		{V(-0.030f, 0.890f, -0.371f), V(0.360f, 0.868f, -0.370f), 0.018f, 0.017f, 0.0f, 42.0f, 0, 55, true, V(0, 0, 0), V(0, 0, 0), 0.004f},
+		{V(-0.010f, 1.085f, -0.395f), V(0.115f, 1.075f, -0.393f), 0.018f, 0.016f, 0.0f, 43.0f, 1, 56, true, V(0, 0, 0), V(0, 0, 0), 0.0f},           // 断得只剩一截的横档
+#endif
+	};
 	return P;
 }
 #include "timber.hpp"
 static float woodwork(v3 p) { tim q; float d; which(p, &q, &d); return d > 0.03f ? d : cracks(d, q); }
-#endif
 // ==== 往下只管细处和颜色，改了不用重新淋雨 ====
 static const crack CRACK[] = {{norm(V(0.42f, 0.10f, 0.90f)), 0.16f, 0.030f, 0.9f, 341}};
 static const seam SEAM[] = {{0.05f, 0.012f, 0.014f, 371}, {0.55f, 0.010f, 0.012f, 377}};

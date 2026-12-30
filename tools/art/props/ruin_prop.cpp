@@ -56,7 +56,7 @@ static void lay() {
 	flag(V(2.26f, 0.015f, 0.16f), 0.27f, 0.22f, 0.095f, 7611, 8.0f, 0.0f, 34.0f);
 	flag(V(1.86f, -0.01f, -0.24f), 0.21f, 0.17f, 0.080f, 7612, -14.0f, 0.0f, 30.0f);
 	for (ash& s : STONES) swing(s, V(0, 0, 0), YAW, 0, 0, AT);
-	for (ash& s : STONES) if (s.seed == 26079) s.at.y -= 9.0f;      // 裂口边上探出去一大截的那片，从正面看像悬在天上，不要了
+	for (ash& s : STONES) if (s.seed == 26079 || s.seed == 19216) s.at.y -= 9.0f;      // 裂口边上探出去一大截的那片、墙头左边单搭着的那片，从正面看都像悬在天上，不要了
 #ifndef UNSETTLED
 	#include "settled/ruin_prop.inc"
 	STONES[52].at.y -= 9.0f; STONES[144].at.y -= 9.0f;      // 本来搭在它上头的两小块，也跟着不要
@@ -67,10 +67,10 @@ static float soil(v3 p) {
 	const v3 q = roty(p - AT, YAW * 0.01745329f);
 	static const float M[][5] = {{-1.65f, 0.20f, 0.80f, 0.60f, 0.095f}, {-0.50f, 0.05f, 0.90f, 0.60f, 0.070f}, {0.55f, 0.02f, 0.62f, 0.58f, 0.055f}, {2.12f, 0.05f, 0.62f, 0.52f, 0.085f}, {1.35f, 0.10f, 0.60f, 0.50f, 0.030f}};
 	float d = mound(q, M), w = 0.030f * gn(p * 3.7f, 66) + 0.012f * gn(p * 11.0f, 67);
-	if (q.x < 0.6f && q.x > -2.2f) d = smin(d, smax(smax((std::fabs(q.z) - 0.145f + 0.02f * p.y + w) * 0.95f, (p.y - fill(q.x) + 2.0f * w) * 0.55f, 0.05f), (q.x - rent(q.y) + 0.09f + w) * 0.85f, 0.04f), 0.06f);
+	if (q.x < 0.6f && q.x > -2.2f) d = smin(d, smax(smax(smax((std::fabs(q.z) - 0.145f + 0.02f * p.y + w) * 0.95f, (p.y - fill(q.x) + 2.0f * w) * 0.55f, 0.05f), (q.x - rent(q.y) + 0.09f + w) * 0.85f, 0.04f), (-1.47f - q.x + 0.10f * gn(V(0.3f, p.y * 5.0f, p.z * 5.0f), 69) + w) * 0.8f, 0.05f), 0.06f);      // 左头收在石头里：露在外头就是一片切齐的黑斜坡
 	const float a = -LEAN * 0.01745329f, c = std::cos(a), s = std::sin(a);
 	const v3 e = q - V(END, -0.03f, 0), u = V(END + c * e.x - s * e.y, s * e.x + c * e.y, e.z);                  // 右半截里头的，跟着它一起歪
-	d = smin(d, smax(smax((std::fabs(u.z) - 0.150f + 0.02f * u.y + w) * 0.95f, u.y - topline(u.x) + 0.34f + w, 0.05f), std::fmax((rent(u.y) + 0.10f - u.x + w) * 0.85f, u.x - END + 0.22f), 0.04f), 0.05f);
+	d = smin(d, smax(smax((std::fabs(u.z) - 0.150f + 0.02f * u.y + w) * 0.95f, u.y - topline(u.x) + 0.24f + w, 0.05f), std::fmax((rent(u.y) + 0.10f - u.x + w) * 0.85f, u.x - END + 0.22f), 0.04f), 0.05f);
 	return d;
 }
 

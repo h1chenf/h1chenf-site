@@ -21,6 +21,9 @@ PLAN = {
     'sweep': dict(seed=61, foot=(3, 8), joint=0, top=0, zones=[(-0.95, -0.35), (1.1, 1.7)]),
     'gable': dict(seed=67, foot=(5, 16), joint=8, top=3, zones=[(-3.3, -2.7), (0.7, 1.3), (-1.3, -0.8), (2.5, 2.9)]),
     'window': dict(seed=71, foot=(4, 10), joint=3, top=3, zones=[(-8.3, -7.8), (-7.0, -6.6), (-9.0, -8.6)], keep_off=(-6.35, -4.35)),      # 影子怪贴墙那一段不长草
+    'drywell_base': dict(seed=73, foot=(3, 10), joint=3, top=0, zones=[(-0.90, -0.50), (1.05, 1.40), (0.10, 0.40)]),
+    'hatch_base': dict(seed=79, foot=(4, 11), joint=3, top=1, zones=[(-1.00, -0.60), (0.05, 0.35), (1.00, 1.35)]),
+    'barred_base': dict(seed=83, foot=(4, 12), joint=2, top=1, zones=[(-2.40, -1.90), (1.90, 2.30), (1.15, 1.50)], keep_off=(-1.05, 1.05)),      # 口子当中人要走，不长草
 }
 
 
