@@ -2,7 +2,7 @@ extends CharacterBody3D
 ## 主角：走跑跳闪、架刀、平砍和另外六招、技能。规矩照旧试玩版的 player.gd，重写成按格走、按米算。
 ## main 每一格叫一次 step()，中间什么都不自己跑，练功房才能一格一格放。
 ##
-## 身子归谁管：loco（走、跑、停、转身、影穿、跳）、出招（mv）、架刀、挨打。看得见的人是 figure。
+## 身子归谁管：loco（走、跑、停、转身、影穿、跳）、出招（mv）、架刀、挨打、翻窗。看得见的人是 figure。
 ## 没事刀背在背上，两手空着；有敌人冲他来、或者按了出招架刀，才拔出来（blade.gd）。
 ## 招的数在 moves.gd，手感的数在 nums.gd。敌人那边认哪几样，看 foes/foe.gd。
 
@@ -35,6 +35,7 @@ var figure: Figure
 var facing: int = 1
 var running: bool = false
 var grade: float = 0.0               ## 这间最陡的坡（room 的 grade），main 换房间的时候给
+var sill: Vector2 = Vector2.INF      ## 这间翻得过去的窗台（room 的 sill），也是 main 给
 
 var mv: Dictionary = {}              ## 正在出的招，空的 = 没在出招
 var mt: int = 0                      ## 放到第几格，从 0 数
@@ -50,6 +51,7 @@ var hp: int = full
 var dead: bool = false
 var crit: bool = false               ## 刚擦着刀躲开：下一刀暴击
 var hurt_t: int = 0
+var vault_t: int = -1                ## 翻窗翻到第几格，-1 = 没在翻
 var safe_t: int = 0
 var hits_log: Array[Array] = []      ## 最近砍中的：[招, 第几格]
 var move_log: PackedStringArray = []
@@ -94,6 +96,11 @@ var _broken: bool = false            # 硬架重招，架崩了
 var _guard: String = ""              # 架刀放的是哪一段：刀在手里的 guard、背着的 guard_back、架住了的 guard_took（往后滑）、guard_stay（脚下不动）
 var _guard_t: int = 0                # 放到第几格
 var _keep: int = 0                   # 没敌人在打、也没动过刀，再过几格把刀收起来
+var _run_up: int = 0                 # 按了跳，正往窗台跑：往哪边；0 = 没有
+var _sill: Vector2                   # 正翻着的那个窗台
+var _out: bool = false               # 已经换到窗外那间了
+var _off: Vector2                    # 起翻的时候，人离动作里该在的地方差多少
+var _off_t: Vector2i                 # 从第几格起补、到第几格补完
 var _tap_dir: int = 0
 var _tap_t: int = 999
 var _run_lock: bool = false
@@ -122,6 +129,7 @@ func _init() -> void:
 ## 回到某处站好，手上的事全放下。
 func reset(at: Vector2, face: int = 1) -> void:
 	_drop_move()                            # 先停招：停招会改朝向、改高低
+	_drop_vault()
 	position = Vector3(at.x, at.y, 0.0)
 	velocity = Vector3.ZERO
 	facing = face
@@ -159,11 +167,21 @@ func carry(by: Vector3) -> void:
 	_sole += by.x
 	_was_at += by
 	_now_at += by
+	_run_up = 0
 	figure.carry(by)
 
 
-## 翻窗：手上的事不停，人到了那头的窗口，往下落。
+## 换到窗外那间，窗台在 at：正翻着的，从脚踩在窗台上那儿接着翻完，落到外头；跳着、冲着出去的，人到了窗口往下落。
 func climb(at: Vector2) -> void:
+	if vault_t >= 0:
+		_sill = at
+		_out = true
+		_off = Vector2.ZERO
+		vault_t = int(_vault_clip()["sill"]["cross"])
+		var to: Vector2 = _vault_at(vault_t)
+		carry(Vector3(to.x - position.x, to.y - position.y, 0.0))
+		figure.blend(0, 0)
+		return
 	carry(Vector3(at.x - position.x, at.y - position.y, 0.0))
 	_vy = Nums.CLIMB
 	_jumping = true
@@ -184,14 +202,19 @@ func step() -> void:
 	if not mv.is_empty() and _in_recovery() and pad.side() != 0 and not _queued:
 		_drop_move()                        # 收招那几格按方向：直接走开。这一格也按了 J 的，先接着砍
 	var dir: int = pad.side()
+	if _run_up != 0:
+		_rush(dir)
 	var push_x: float = _step_move() if not mv.is_empty() else 0.0
-	_move_body(dir, push_x)
+	if vault_t >= 0:
+		_over_sill(dir)
+	else:
+		_move_body(dir, push_x)
 	_tread()
 	if not mv.is_empty():
 		_cut()
 		_chain()
 	_foes_strike()
-	if mv.is_empty() and _atk_buf > 0 and hurt_t <= 0 and dodge_t < 0:
+	if mv.is_empty() and _atk_buf > 0 and not busy():
 		attack()
 	if _want != "":
 		_try_skill()
@@ -281,7 +304,7 @@ func _wants_run(dir: int) -> bool:
 		_run_off += 1
 		return false
 	_run_off = 0
-	return pad.held("run") or _run_lock
+	return pad.held("run") or _run_lock or _run_up != 0
 
 
 ## 砍中顿住的那几格：人几乎不动，招式还慢慢往前蹭，刀像是从身子里拖过去的。影穿、架刀马上能解开。
@@ -302,7 +325,7 @@ func _stopped() -> void:
 # ---------------- 按键想做的事 ----------------
 
 func busy() -> bool:
-	return hurt_t > 0 or dodge_t >= 0
+	return hurt_t > 0 or dodge_t >= 0 or vault_t >= 0
 
 
 func jump() -> void:
@@ -315,6 +338,8 @@ func jump() -> void:
 	if not is_on_floor() and _coyote <= 0:
 		_jump_buf = Nums.JUMP_BUFFER
 		return
+	if _at_sill():
+		return
 	_vy = Nums.JUMP
 	_coyote = 0
 	_jump_buf = 0
@@ -326,6 +351,107 @@ func jump() -> void:
 		facing = dir
 	loco.jump(dir != 0 and _wants_run(dir), facing, drawn)
 	_take("loco", 4)
+
+
+# ---------------- 翻窗 ----------------
+
+## 跟前就是窗台：不跳，翻过去。还差几步、又按着那边的，先跑过去。
+func _at_sill() -> bool:
+	var dir: int = pad.side() if pad.side() != 0 else facing
+	var far: float = (sill.x - position.x) * dir
+	if not is_on_floor() or far <= 0.0 or far > (Nums.SILL_FAR if pad.side() != 0 else Nums.SILL_NEAR):
+		return false
+	_jump_buf = 0
+	if far <= Nums.SILL_NEAR and _drawn_face() == dir:
+		_vault(dir, 0, int(_vault_clip()["sill"]["touch"]))
+	else:
+		_run_up = dir
+	return true
+
+
+## 跳在半空、按着窗那边，够得着窗台了：扒住翻过去。
+func _grab_sill(dir: int) -> void:
+	var far: float = (sill.x - position.x) * dir
+	var s: Dictionary = _vault_clip()["sill"]
+	var high: float = position.y - (sill.y - float(s["high"]))
+	if far > 0.0 and far <= Nums.SILL_GRAB.x and high < Nums.SILL_GRAB.y:
+		_vault(dir, int(s["catch"]), clampi(ceili(high / Nums.SILL_DROP), int(s["touch"]), int(s["fall"]) - int(s["catch"]) - 3))
+
+
+## 正往窗台跑：到了跟前、脸也转过来了，就翻。半路松了方向，就在这儿跳；干了别的，就算了。
+func _rush(dir: int) -> void:
+	if busy() or not mv.is_empty() or parry_pose > 0 or not is_on_floor():
+		_run_up = 0
+	elif dir != _run_up:
+		_run_up = 0
+		jump()
+	elif (sill.x - position.x) * dir <= Nums.SILL_NEAR and _drawn_face() == dir:
+		_vault(dir, 0, int(_vault_clip()["sill"]["touch"]))
+
+
+## 起翻，往 dir 那边，动作从第 from 格放起。人离动作里该在的地方差的那点，n 格里补上。
+func _vault(dir: int, from: int, n: int) -> void:
+	_run_up = 0
+	_jumping = false
+	facing = dir
+	blade.clear()
+	vault_t = from
+	_sill = sill
+	_out = false
+	_off = Vector2(position.x, position.y) - _vault_at(from)
+	_off_t = Vector2i(from, from + n)
+	collision_mask = 0                      # 人要从窗台上头过去，碰撞框不管
+	if from > int(_vault_clip()["sill"]["touch"]):
+		sound.act("window")
+	_take("vault", 8)
+
+
+func _vault_clip() -> Dictionary:
+	return moves.get_move("vault" if blade.held else "vault_back")
+
+
+## 翻到第 t 格，动作里人该在哪。
+func _vault_at(t: int) -> Vector2:
+	var c: Dictionary = _vault_clip()
+	return _sill + Vector2((float(c["sill"]["x"]) + c["adv"][t]) * facing, c["lift"][t] - float(c["sill"]["high"]))
+
+
+## 翻窗走一格：人照动作里写的走，什么都不碰，手、脚才钉得住窗台。换到窗外那间、放到出窗那一格，人自己往下掉，脚一沾地就接着走。
+func _over_sill(dir: int) -> void:
+	var c: Dictionary = _vault_clip()
+	if dir != 0:
+		running = _wants_run(dir)
+	vault_t = mini(vault_t + 1, int(c["n"]) - 1)
+	if vault_t == int(c["sill"]["touch"]) and not _out:
+		sound.act("window")                 # 手撑上窗台那一格响
+	if collision_mask == 0:
+		var to: Vector2 = _vault_at(vault_t) + _off * (1.0 - smoothstep(_off_t.x, _off_t.y, vault_t))
+		velocity = Vector3(to.x - position.x, to.y - position.y, 0.0) * TICK
+		move_and_slide()
+		if vault_t == int(c["n"]) - 1 or (_out and vault_t >= int(c["sill"]["fall"])):
+			collision_mask = 1
+		return
+	velocity.y = maxf(velocity.y - Nums.GRAVITY / TICK, -Nums.FALL_MAX)
+	move_and_slide()
+	position.z = 0.0
+	_air_n += 1
+	if is_on_floor():
+		_drop_vault()
+		_vy = 0.0
+		_land(dir)
+		loco.enter(facing, dir, running, facing, true, false, _best_door.bind(facing))
+		_take("loco", 6)
+
+
+## 翻窗停在这儿：落了地，挨了打，或者重来。人还嵌在窗台里的，站到台面上去。
+func _drop_vault() -> void:
+	_run_up = 0
+	if vault_t < 0:
+		return
+	vault_t = -1
+	if collision_mask == 0 and not _out and absf(position.x - _sill.x) < 0.65:
+		position.y = maxf(position.y, _sill.y)
+	collision_mask = 1
 
 
 func _can_dodge() -> bool:
@@ -698,6 +824,8 @@ func moment() -> String:
 
 ## 手上这一招放完，人在哪儿。穿针冲出去还会自己回来，换房间要先看这个。
 func ends_at() -> float:
+	if vault_t >= 0:
+		return position.x + facing
 	if mv.is_empty() or mv["adv"].is_empty():
 		return position.x
 	var adv: PackedFloat32Array = mv["adv"]
@@ -876,6 +1004,7 @@ func _move_body(dir: int, push_x: float) -> void:
 			loco.fall(facing)
 			_take("loco", 6)
 		loco.fly(_vy, _ground_in(), facing)
+		_grab_sill(dir)
 
 
 func _aloft() -> bool:
@@ -910,7 +1039,7 @@ func _mind_blade() -> void:
 	var fight: bool = _foes().any(func(f: Foe) -> bool: return f.fighting())
 	if fight:
 		_keep = Nums.SHEATHE
-	if not mv.is_empty() or hurt_t > 0 or _by == "guard":
+	if not mv.is_empty() or hurt_t > 0 or vault_t >= 0 or _by == "guard":
 		return
 	var how: String = "_run" if running and not _aloft() else ""
 	if blade.sheathing() and blade.held and _keep > 0:
@@ -1025,6 +1154,7 @@ func _parry_ok(f: Foe, r: Rect2) -> void:
 ## broke = 硬架一下重的：照样挨满，换成架崩的动作。
 func _take_hit(from_x: float, dmg: int, broke: bool, f: Foe) -> void:
 	_drop_move()
+	_drop_vault()
 	loco.ask = 0
 	hp = maxi(hp - dmg, 0)
 	_broken = broke
@@ -1084,6 +1214,8 @@ func _drawn_face() -> int:
 func _draw() -> void:
 	_lift = 0.0
 	figure.on_ground = is_on_floor() and _vy <= 0.0 and not _aloft()
+	if vault_t >= 0:
+		figure.on_ground = not _out and vault_t < int(_vault_clip()["sill"]["leave"])
 	var clip: Dictionary = mv if not mv.is_empty() else (moves.get_move(_guard) if _by == "guard" and hurt_t <= 0 else {})
 	if not clip.is_empty() and int(clip["grab"]) > 0 and (mt if not mv.is_empty() else _guard_t) >= int(clip["grab"]):
 		if not blade.held:
@@ -1102,6 +1234,9 @@ func _draw() -> void:
 		var h: Dictionary = moves.get_move("parry_break" if _broken else "hurt")
 		var k: int = (Nums.HURT_TICKS - hurt_t) * (2 if _broken else 1)          # 架崩那段长，放快一倍，僵的时间一样
 		_pose(h, mini(k, int(h["n"]) - 1), facing)
+	elif vault_t >= 0:
+		var v: Dictionary = _vault_clip()
+		_pose(v, vault_t, facing, -v["lift"][vault_t])
 	elif _by == "guard":                        # 正顿着的时候按了往身后闪：这一格还没轮到闪，先别翻过去
 		_pose(clip, mini(_guard_t, int(clip["n"]) - 1), facing if dodge_t < 0 else _dodge_from)
 	elif loco.active:                           # 拿着刀、空着手是两套，身子一样，只差两条胳膊：刀刚拿起来（刚收好）的几格里揉过去

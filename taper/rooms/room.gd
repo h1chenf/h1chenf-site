@@ -24,6 +24,7 @@ var origin: Vector3 = Vector3.ZERO   ## 这间房的原点在第一章那张地�
 ##   {"to": 哪间, "x": 正中, "key": "up" 往里上石阶、"down" 往外下石阶}
 ## 翻窗这种两边对不上左右的，再写 "at": 落在那间的哪一点，"face": 朝哪边
 var ways: Array[Dictionary] = []
+var sill: Vector2 = Vector2.INF      ## 翻得过去的窗台：正中在左右哪儿、台面多高。走到跟前按跳，手撑着翻过去（hero.gd 的 _over_sill）；外头是另一间的，再在 ways 里写一条带 "at" 的
 ## 从左到右 [从哪儿起, 是哪种地方]，雨、脚步、风和水声照它换，不填就没有雨：
 ##   street 巷子街上，open 没遮挡，ledge 崖边、没遮挡、风大，eaves 有顶没墙，indoor 屋里
 ##   boards 露天的木板，deck 有顶的木桥，底下有雨水淌走

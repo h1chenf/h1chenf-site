@@ -96,20 +96,7 @@ func _shop() -> void:
 			await t.ticks(1)
 			crown = maxf(crown, h.position.y + h.figure.position.y + h.figure.bone_at("head").y + 0.23)
 	t.ok(crown > 2.6 and crown < m.room.TALL, "跳到最高，头也不插进顶里", crown)
-	await _enter("shop")
-	await t.put(4.2)
-	h.hp = 2
-	t.hold("right")
-	await t.tap("jump")
-	var high: float = 0.0
-	for i: int in 70:
-		await t.ticks(1)
-		if m.room_id == "village":
-			high = maxf(high, h.position.y)
-	t.release()
-	t.ok(m.room_id == "village" and h.is_on_floor() and absf(h.position.y) < 0.02, "跳过窗台，落到街上", [m.room_id, h.position])
-	t.ok(high > 1.1 and h.hp == 2 and h.facing == 1, "是从窗口那么高跳下来的，血没变", [high, h.hp, h.facing])
-	await t.ticks(20)
+	await _vault()
 	t.ok(m.cam.shot == m.cam.PLAY, "出了门，镜头回到平时", m.cam.shot)
 	await t.put(10.1)
 	h.hp = 2
@@ -131,6 +118,98 @@ func _shop() -> void:
 			if not h.is_on_floor() or (m.room_id == "shop" and (absf(home_.x) > 4.45 or home_.y > m.room.SILL + 0.02 or home_.y < -0.02)) or not m.room_id in ["shop", "village"]:
 				bad.append([c, up, m.room_id, home_])
 	t.ok(bad.is_empty(), "屋里怎么出招，都穿不出墙、卡不进顶上", bad.slice(0, 3))
+
+
+## 翻窗：站在窗台边、走着、跑着、刀在手里、从半空扒住，都是手撑、脚踩、跨过去，落到街上。踩着窗台的脚钉得住，人不跳格。
+func _vault() -> void:
+	for c: Array in [["顶着窗台站着", 4.22, "", false], ["离开半步站着，不按方向", 3.7, "", false], ["往窗走着", 2.6, "right", false], ["往窗跑着", 1.6, "run", false], ["刀在手里", 4.0, "", true]]:
+		await _enter("shop")
+		await t.put(c[1])
+		h.hp = 2
+		if c[3]:
+			h.blade.hold(true)
+			h._keep = 999
+		if c[2] != "":
+			t.hold("right")
+			if c[2] == "run":
+				t.hold("run")
+			while h.position.x < m.room.sill.x - 1.7:
+				await t.ticks(1)
+		t.hold("jump")
+		await t.ticks(1)
+		t.release("jump")
+		var got: Dictionary = await _over()
+		t.release()
+		t.ok(got["went"] <= (60 if c[2] != "" else 38) and got["down"] - got["went"] <= 28 and m.room_id == "village" and h.is_on_floor() and absf(h.position.y) < 0.02 and h.hp == 2 and h.facing == 1,
+			c[0] + "，按跳：翻过窗台，落到街上，血没变", [got["went"], got["down"], m.room_id, h.position, h.hp, h.facing])
+		t.ok(got["high"] > 0.80, c[0] + "，在街上是从窗口那么高下来的", got["high"])
+		t.ok(got["slip"] < 0.01, c[0] + "，踩着窗台的脚钉得住", got["slip"])
+		t.ok(got["jerk"] < 0.13, c[0] + "，胯一格挪不过这么多", got["jerk"])
+		t.ok(h.blade.held == c[3], c[0] + "，刀还在原来那儿")
+	await t.ticks(20)
+	await _enter("shop")
+	h.reset(Vector2(3.9, 0.0), -1)
+	await t.ticks(4)
+	await t.tap("jump")
+	await t.ticks(4)
+	t.ok(h.vault_t < 0 and h.position.y > 0.3, "背对着窗按跳，还是平常的跳", [h.vault_t, h.position])
+	await t.put(2.7)
+	t.hold("right")
+	await t.ticks(2)
+	await t.tap("jump")
+	t.ok(h._run_up == 1 and h.is_on_floor(), "按着窗那边按跳，差几步，先往窗跑", [h._run_up, h.position])
+	t.release("right")
+	await t.ticks(4)
+	t.ok(h._run_up == 0 and h.position.y > 0.2, "跑到一半松了方向，就在那儿跳", [h._run_up, h.position])
+	await t.ticks(50)
+	t.ok(m.room_id == "shop" and h.is_on_floor(), "没翻出去", [m.room_id, h.position])
+	await t.put(3.9)
+	h.facing = 1
+	h._vy = 9.0
+	h._jumping = true
+	h.position.y = 0.3
+	t.hold("right")
+	for i: int in 20:
+		await t.ticks(1)
+		if h.vault_t >= 0:
+			break
+	t.ok(h.vault_t >= 0 and h.position.y > 0.4, "跳在半空够着窗台，扒住翻过去", [h.vault_t, h.position])
+	var last: Dictionary = await _over()
+	t.release()
+	t.ok(m.room_id == "village" and h.is_on_floor() and last["jerk"] < 0.13, "落到街上，人没被一把拽下来", [m.room_id, h.position, last["jerk"]])
+	await t.ticks(20)
+
+
+## 从按下跳量到落在街上：went 第几格换到街上，down 第几格落地，high 在街上最高到哪，slip 踩着窗台那只脚挪了多少，jerk 胯一格最多挪多少。
+func _over() -> Dictionary:
+	var out: Dictionary = {"went": 999, "down": 999, "high": 0.0, "slip": 0.0, "jerk": 0.0}
+	var hips: Vector3 = Vector3.INF
+	var foot: Vector3 = Vector3.INF
+	var room: String = m.room_id
+	for i: int in 130:
+		var at: Vector3 = h.position + h.figure.position
+		var now: Vector3 = at + h.figure.bone_at("hips")
+		if m.room_id != room:                # 换过来那一格还没重画，下一格起再量
+			room = m.room_id
+			out["went"] = i
+			hips = Vector3.INF
+			foot = Vector3.INF
+		elif h.vault_t >= 0:
+			if hips != Vector3.INF:
+				out["jerk"] = maxf(out["jerk"], hips.distance_to(now))
+			hips = now
+			if h.vault_t >= 15 and h.vault_t <= 30 and h.vault_t >= h._off_t.y:
+				var toe: Vector3 = at + h.figure.bone_at("toe_R")
+				if foot != Vector3.INF:
+					out["slip"] = maxf(out["slip"], foot.distance_to(toe))
+				foot = toe
+		if room == "village":
+			out["high"] = maxf(out["high"], h.position.y)
+			if h.is_on_floor():
+				out["down"] = i
+				return out
+		await t.ticks(1)
+	return out
 
 
 ## 按住往一头跑，跑到 done 说停。每一格都量。

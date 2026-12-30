@@ -183,6 +183,7 @@ func _open(id: String) -> void:
 	add_child(room)
 	room.build()
 	hero.grade = room.grade
+	hero.sill = room.sill
 	hero.figure.soles.ground = room
 	cam.room = room
 	ink.ground = room.height
@@ -549,8 +550,8 @@ func _look_for_way() -> void:
 		if go:
 			_way = w
 			_door = 0
-			if w.has("at"):
-				sound.act("window")
+			if w.has("at") and hero.vault_t < 0:
+				sound.act("window")         # 冲着、跳着出去的；手撑着翻的，撑上窗台那一格 hero 自己响
 			hero.pad.take(w.get("dir", 0), hero.running)
 			return
 

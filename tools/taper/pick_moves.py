@@ -22,6 +22,7 @@ NEW = ["pi", "liao", "ci", "pijie", "liaojie", "cijie",             # 平砍三�
 OLD = ["duanyue", "liebei"]
 BASE = ["guard", "guard_back", "guard_took", "guard_stay",          # 架刀：刀在手里、刀还背着、架住了往后滑（裸影）、架住了脚下不动（后三段壳）
         "draw", "sheathe",                                          # 没人催的时候拔出来、收回去，只用右胳膊
+        "vault", "vault_back",                                      # 翻窗：刀在手里、刀在背上
         "parry_break", "hurt", "loco", "loco_back"]                 # 不分新旧；loco_back 是空着手走跑跳闪的那一套
 
 

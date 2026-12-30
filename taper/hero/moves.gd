@@ -34,7 +34,7 @@ func _init() -> void:
 		_add(id, clips[id])
 
 
-## lift = 这一格人离地多高：空中的招和走跑跳看表里的 lift，地上的招看脚（foot）。
+## lift = 这一格人离地多高：空中的招、走跑跳、翻窗看表里的 lift，地上的招看脚（foot）。
 ## 里头除了表里的数，还有几样玩法用的：
 ##   chain  从第几格起能接下一刀
 ##   next、until、late   平砍：到第 until 格还在架势里，再按 J 从刀停住的地方接 next；过了就是站着起手的 late
@@ -42,14 +42,15 @@ func _init() -> void:
 ##   rise   第几格离地                  land  第几格脚沾地：人没落下来就停在前一格等
 ##   gate   [从, 到] 这几格里再按 J 才出第二刀，过了就收
 ##   plunge、slam   断岳：贯落从哪起来回放、落地从哪接
+##   sill   翻窗：窗台在哪、第几格手撑上去、第几格出窗。怎么用见 hero.gd 的 _over_sill
 func _add(id: String, c: Dictionary) -> void:
 	var m: Dictionary = {"id": c.get("as", id), "title": c["title"], "start": int(c["start"]), "n": int(c["n"]),
-		"adv": PackedFloat32Array(c.get("adv", [])), "lift": PackedFloat32Array(c.get("lift" if id == "loco" or id in AIR else "foot", [])),
+		"adv": PackedFloat32Array(c.get("adv", [])), "lift": PackedFloat32Array(c.get("lift" if id == "loco" or id in AIR or c.has("sill") else "foot", [])),
 		"hits": c.get("hits", []), "free": int(c.get("free", c["n"])), "lead": int(c.get("lead", 0)),
 		"through": c.get("through", []), "safe": c.get("safe", []), "turn": int(c.get("turn", -1)), "air": id in AIR,
 		"blend": int(c.get("blend", 5)), "grab": int(c.get("grab", 0)), "drop": int(c.get("drop", 0)),
 		"slide": float(c.get("slide", 0.0))}
-	for x: String in ["guard", "gap", "rope", "thread", "riposte", "land"]:
+	for x: String in ["guard", "gap", "rope", "thread", "riposte", "land", "sill"]:
 		if c.has(x):
 			m[x] = c[x]
 	if c.has("next_air"):
