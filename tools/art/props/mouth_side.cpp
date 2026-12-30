@@ -30,9 +30,9 @@ static v3 chip(v3 w, float b) {
 }
 //                              墙脚   软     墙     墙头   檐下   檐上   软     上一   软     上二
 static const float FZ[] = {-1.08f, -1.46f, -1.22f, -1.27f, 1.10f, 1.02f, 0.62f, 0.72f, 0.30f, 0.38f};      // 正面各层的进出
-static const float RX[] = { 1.56f,  0.90f,  1.02f,  1.10f, 3.30f, 2.70f, -1.42f, -1.36f, -2.30f, -2.46f};    // 右头断在哪儿
+static const float RX[] = { 1.12f,  0.84f,  1.10f,  1.72f, 2.52f, 3.30f, -1.42f, -1.36f, -2.30f, -2.46f};    // 右头断在哪儿：从墙脚到檐头一层比一层往外探。檐下比檐上长、底下再堆一坡石头，涂黑就是张开的嘴
 static const float RY[] = { 0.62f,  1.39f,  2.10f,  3.30f, 4.27f, 5.02f, 5.46f, 6.06f, 6.76f, 7.27f};
-static const float RK[] = { 0.60f,  0.50f,  0.46f,  0.34f, 0.20f, 0.52f, 0.60f, 0.66f, 0.60f, 0.60f};      // 断面朝上仰几成：檐头是方的，别收成一个尖嘴
+static const float RK[] = { 0.40f,  0.50f,  0.40f,  0.22f, 0.12f, 0.22f, 0.60f, 0.66f, 0.60f, 0.60f};      // 断面朝上仰几成：檐头是方的，别收成一个尖嘴
 static const float LX[] = {-9.00f, -9.00f, -9.00f, -9.00f, -5.74f, -5.34f, -3.70f, -3.40f, -2.60f, -2.30f};    // 上头几层的左头也断了，往左下一级一级退：最底下那层搭在旁边的崖头上
 static const float LB[] = { 0.00f,  0.00f,  0.00f,  0.00f,  4.47f,  5.19f,  5.62f,  6.27f,  6.88f,  7.30f};    // 左头断面正中在岩层里多高
 static const float LK[] = { 0.00f,  0.00f,  0.00f,  0.00f, -0.22f,  0.42f,  0.30f,  0.52f,  0.30f,  0.85f};    // 左头断面往哪边歪：几层歪得不一样，才不像台阶
@@ -52,7 +52,7 @@ static float stack(v3 p, int from, int to) {
 		if (i >= WALL) right = std::fmax(right, 0.93f * (LX[i] - w.x - jz) + LK[i] * (b - LB[i]) - 0.16f * w.z + jag * 0.8f + 0.15f * facets(w * V(1, 0.7f, 1), 0.72f, 268));
 		return std::fmax(std::fmax(front, right) + shed(chip(w, b) + V(0.13f * i, 0, 0), std::fabs(front - right), V(0.36f, 0.24f, 0.32f), 221 + i, 0.40f, 0.48f, 0.17f), -2.90f - w.z);
 	});
-	if (to == 9) d = smax(d, b - 7.64f + 0.6f * crest(w, 0.30f) * step01(0.3f, -0.5f, w.z) + 0.10f * std::fmax(w.x + 2.6f, 0.0f) + 0.24f * step01(-1.7f, -2.3f, w.x) + 0.035f * facets(w * V(1, 0.6f, 1), 0.62f, 99), 0.03f);
+	if (to == 9) d = smax(d, b - 7.64f + 0.6f * crest(w, 0.30f) * step01(0.3f, -0.5f, w.z) + 0.10f * std::fmax(w.x + 2.6f, 0.0f) + 0.20f * step01(-2.45f, -1.80f, w.x) + 0.035f * facets(w * V(1, 0.6f, 1), 0.62f, 99), 0.03f);
 	if (from == WALL) {                                                               // 檐底：一片一片掉下来过，高低错开
 		const shard s = shards(w.x, w.z, -4.8f, -3.2f, 3.6f, 1.6f, 7, 67, 0.25f, 0.1f, [](float, float, float a, float c) { return step01(1.4f, 0.6f, std::fmin(a, c)); });
 		d = smax(d, (4.08f + shard_out(s, w.x, w.z, 0.20f, 0.30f, -0.12f, -0.03f) + 0.20f * step01(0.2f, 1.2f, w.z) + 0.22f * step01(2.2f, 3.2f, w.x + 0.25f * gn(w * 1.6f, 269)) - b) * 0.88f, 0.03f);
@@ -87,8 +87,8 @@ static float rocks(v3 p) {
 	return std::fmax(d + facet, std::fmin(-4.02f - p.x, low - lay_of(p)));
 }
 static const fallen F[] = {
-	{{ 2.62f, 0.42f, -1.62f}, {0.74f, 0.44f, 0.46f},  0.35f,  0.14f, -0.46f, 1, 0.03f},          // 檐头上早先掉下来的，都滚到路后头去了
-	{{ 2.02f, 0.14f, -1.42f}, {0.42f, 0.26f, 0.34f}, -0.40f,  0.18f,  0.22f, 2, 0.03f},
+	{{ 2.30f, 0.12f, -1.62f}, {0.72f, 0.20f, 0.44f},  0.35f,  0.10f, -0.12f, 1, 0.03f},          // 檐头上早先掉下来的，都滚到路后头去了；躺平的，别堆高
+	{{ 1.62f, 0.10f, -1.44f}, {0.36f, 0.22f, 0.32f}, -0.40f,  0.18f,  0.22f, 2, 0.03f},
 	{{ 3.74f, 0.08f, -1.04f}, {0.34f, 0.22f, 0.26f},  0.70f,  0.10f,  0.16f, 3, 0.02f},
 	{{ 3.40f, 0.14f, -1.52f}, {0.40f, 0.19f, 0.30f},  0.20f,  0.16f, -0.20f, 4, 0.02f},
 	{{ 3.36f, 0.05f, -0.80f}, {0.17f, 0.11f, 0.14f}, -0.20f,  0.12f,  0.30f, 5, 0.02f},
@@ -100,7 +100,7 @@ static v3 turned(v3 p, v3& n) { return follow(F, p, n); }
 static const coat& MAIN() { static const coat c("marble_cliff_05", 0.95f, 0.80f, -8.0f, 12.4f, 9.6f, 1.35f); return c; }      // 跟崖壁同一张，取另一处
 static const coat& FINE() { static const coat c("rock_face_03", 0.28f, 0.95f, 35.0f, 1.9f, 0.1f, 0.9f, 0.4f); return c; }
 static float grit(v3 p) { return mix(0.55f, 1.0f, step01(-0.12f, 0.22f, gn(p * 0.55f, 94))); }
-static float floor_y(float x, float z) { return 0.10f - 0.42f * step01(-1.15f, -0.70f, z) - 0.36f * step01(3.4f, 4.5f, x) + 0.08f * gn(V(x * 1.3f, 0, z * 1.3f), 61) + 0.04f * gn(V(x * 3.1f, 0, z * 3.1f), 62) + 0.20f * bell(x - 2.7f, 0.9f) * step01(-0.9f, -1.5f, z); }
+static float floor_y(float x, float z) { return 0.10f - 0.42f * step01(-1.15f, -0.70f, z) - 0.36f * step01(3.4f, 4.5f, x) + 0.08f * gn(V(x * 1.3f, 0, z * 1.3f), 61) + 0.04f * gn(V(x * 3.1f, 0, z * 3.1f), 62) + 0.06f * bell(x - 2.7f, 0.9f) * step01(-0.9f, -1.5f, z); }
 static float shape(v3 p) {
 	float d = rocks(p);
 	for (const fallen& f : F) { float e = fallen_d(p, f); d = smin(d, e, 0.02f); }
@@ -114,7 +114,7 @@ static float fresh(v3 p) { return p.x > -0.2f && p.x < 1.9f && p.y > 3.6f ? 0.8f
 static float gutter(v3 p) {
 	const float b = lay_of(p), hang = gn(V(p.x * 1.7f, p.y * 0.25f, p.z * 1.7f), 89);
 	const float cap = 0.8f * step01(6.0f, 7.0f, b + 1.0f * hang) * step01(0.02f, 0.30f, gn(V(p.x * 1.5f, 0.7f, p.z * 0.9f), 85));
-	const float run = bell(p.x + 2.30f + 0.10f * gn(V(p.y * 0.8f, 0, 0), 87), 0.24f) * step01(4.2f, 5.0f, p.y) + 0.7f * bell(p.x - 1.75f + 0.1f * hang, 0.20f) * step01(3.7f, 4.3f, p.y);
+	const float run = bell(p.x + 2.30f + 0.10f * gn(V(p.y * 0.8f, 0, 0), 87), 0.24f) * step01(4.2f, 5.0f, p.y) * step01(7.1f, 6.8f, b) + 0.7f * bell(p.x - 1.75f + 0.1f * hang, 0.20f) * step01(3.7f, 4.3f, p.y);
 	return sat(std::fmax(cap, run)) * (1.0f - fresh(p)) * (1.0f - sheltered(p));
 }
 extern "C" void prepare() {

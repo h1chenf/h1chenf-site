@@ -35,27 +35,50 @@ def ledges(name, pieces):
     skin = pieces[0][1]
     tree = BVHTree.FromPolygons([Vector(p) for p in skin['v'].astype(float)], [tuple(map(int, t)) for t in skin['f']], epsilon=0.0)
 
-    def hidden(v, t, face=None):                              # face：这片朝哪；背着镜头的本来就看不见
-        for p in [v[t].mean(0)] + [v[t].mean(0) * 0.1 + v[i] * 0.9 for i in t]:
+    CORNERS = np.array([[1, 1, 1], [28, 1, 1], [1, 28, 1], [1, 1, 28]]) / np.array([[3], [30], [30], [30]])
+    DENSE = np.array([[i, j, 5 - i - j] for i in range(6) for j in range(6 - i)]) / 5 * 0.94 + 0.02          # 大三角只有当中一小块戳出来的，只看三个角会漏掉
+
+    def hidden(v, t, face=None, deep=0.0):                    # face：这片朝哪，背着镜头的本来就看不见；deep：至少藏在石头皮后头多深
+        for p in (CORNERS if face is None else DENSE) @ v[t]:
             p = Vector(p.astype(float))
             for e in EYES:
                 to = (e - p).normalized()
-                if (face is None or face.dot(to) > 0) and tree.ray_cast(p, to, 60.0)[0] is None:
-                    return False
+                if face is None or face.dot(to) > 0:
+                    hit = tree.ray_cast(p, to, 60.0)
+                    if hit[0] is None or hit[3] < deep:
+                        return False
         return True
     q = pieces[-1][1]; w, g = q['v'], q['f']
 
-    def poking():                                             # 粗壳从檐底下、沿口探到镜头这边来的角
-        m = np.cross(w[g[:, 1]] - w[g[:, 0]], w[g[:, 2]] - w[g[:, 0]])
-        return np.flatnonzero([not hidden(w, t, Vector(k.astype(float))) for t, k in zip(g, m)])
-    out = first = poking()
-    for _ in range(6):                                        # 往后推，推到看不见为止；光拿掉的话那儿又漏光
+    def poking(which, deep=0.0):                              # 粗壳从檐底下、沿口探到镜头这边来的角
+        m = np.cross(w[g[which, 1]] - w[g[which, 0]], w[g[which, 2]] - w[g[which, 0]])
+        return which[[not hidden(w, g[i], Vector(k.astype(float)), deep) for i, k in zip(which, m)]]
+    def slip(ids, back, under):                               # 往后推；推不掉的多半在轮廓边上，塞到最近那块皮底下去
+        w[ids, 2] = np.maximum(w[ids, 2] - back, lo[2])
+        for i in ids if under else []:
+            at, m, _, _ = tree.find_nearest(Vector(w[i].astype(float)))
+            w[i] = np.clip(np.array(at - m * under), lo, hi)
+    every = np.arange(len(g)); first = poking(every); out = poking(every, 0.025)          # 贴着皮的也算：特写镜头站得近，斜着一看就露出来
+    for back, under in ((0.035, 0), (0.05, 0), (0.07, 0), (0.07, 0), (0, 0.05), (0, 0.08), (0, 0.12), (0, 0.16)):          # 光拿掉的话那儿又漏光
         if not len(out):
             break
-        ids = np.unique(g[out]); w[ids, 2] = np.maximum(w[ids, 2] - 0.07, lo[2]); out = poking()
-    q['f'] = np.delete(g, out, 0)
-    print('    探出来的 %d 个三角推回去了，推不回去的 %d 个去掉' % (len(first) - len(out), len(out)))
-    return v, n, f[[i for i in rest if hidden(v, f[i])]]
+        ids = np.unique(g[out]); slip(ids, back, under)
+        out = poking(np.flatnonzero(np.isin(g, ids).any(1)), 0.0 if under else 0.025)
+    out = poking(every); q['f'] = np.delete(g, out, 0)
+    print('    探出来的 %d 个三角藏回去了，藏不住的 %d 个去掉' % (max(len(first) - len(out), 0), len(out)))
+    keep = f[[i for i in rest if hidden(v, f[i])]]
+    ahead = Vector((0.0, 0.0, 1.0))                           # 贴着皮的台子一样往皮底下塞；一片一片各塞各的，不牵连旁边
+    keep = keep.reshape(-1, 3); v = v[keep.ravel()]; n = n[np.repeat(np.arange(len(keep)), 3)] if len(keep) else n; keep = np.arange(len(v), dtype=np.int32).reshape(-1, 3)
+    for under in (0.04, 0.07, 0.11, 0.15):
+        for t in keep:
+            if hidden(v, t, ahead, 0.02):
+                continue
+            for i in t:
+                at, m, _, _ = tree.find_nearest(Vector(v[i].astype(float)))
+                if (Vector(v[i].astype(float)) - at).dot(m) > -under:
+                    v[i] = np.clip(np.array(at - m * under), lo, hi)
+    seen = np.array([not hidden(v, t, ahead) for t in keep], bool); print('    台子藏不住的 %d 个，去掉' % seen.sum())
+    return v, n, keep[~seen] if len(keep) else keep
 
 
 def dark(path, name, pieces):
