@@ -163,10 +163,13 @@ static void hush(v3 p, v3 n, Paint& c);
 #ifndef TIDE
 #define TIDE(p, n, c)                                                 // 泡在水里、刚让水打湿的那一圈（brink.hpp）
 #endif
+#ifndef STONE_DIM
+#define STONE_DIM 0.50f                                               // 亮线以外的石头压到几成
+#endif
 static void hush(v3 p, v3 n, Paint& c) {
 	if (AT.kind != 3) { TIDE(p, n, c); tame(n, c); return; }
 	const float k = 1.0f - BRIGHT(p.x, p.z), up = step01(0.25f, 0.75f, n.y);
-	c.alb = c.alb * mix(STONE_LIT, 0.50f, k); c.rough = mix(c.rough, std::fmax(c.rough, 0.86f), k * up); c.damp *= mix(1.0f, 0.5f, k * up); LEANING = 0.40f * k * up; TIDE(p, n, c); tame(n, c);
+	c.alb = c.alb * mix(STONE_LIT, STONE_DIM, k); c.rough = mix(c.rough, std::fmax(c.rough, 0.86f), k * up); c.damp *= mix(1.0f, 0.5f, k * up); LEANING = 0.40f * k * up; TIDE(p, n, c); tame(n, c);
 }
 static float walk(v3 p) { return AT.kind == 3 && STONE_WALK(AT.id) ? AT.e.y - BLOCK[AT.id].half.y : -1.0f; }
 extern "C" void grid_limb(float ox, float oy, float oz, float h, int nx, int ny, int nz, float* out) {

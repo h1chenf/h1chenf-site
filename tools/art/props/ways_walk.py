@@ -9,7 +9,7 @@ import numpy as np
 
 STEP = 0.02
 NARROW = {'zc_log_fork': 0.05}                                             # 独木桥只有一拃宽，量当中那一条
-SUNK = {'zc_hop_ford': -0.16, 'zc_step_rock': -0.20, 'zc_step_mend': -1.40, 'zc_step_root': -2.40, 'zc_step_ledge_up': -2.20, 'zc_step_ledge_low': -3.70}      # 低过这个就不是走的地方：踏脚石两块当中是水；往下去的几截放得低些
+SUNK = {'zc_hop_ford': -0.16, 'zc_step_rock': -0.20, 'zc_step_mend': -1.40, 'zc_step_root': -2.40, 'zc_step_giant': -2.40, 'zc_step_whale': -1.40, 'zc_step_scree': -2.40, 'zc_step_ledge_up': -2.20, 'zc_step_ledge_low': -3.70}      # 低过这个就不是走的地方：踏脚石两块当中是水；往下去的几截放得低些
 
 
 def read_glb(path):                                                         # 只读自己写的那种（lib.write_glb）：点和三角
@@ -55,6 +55,13 @@ def thin(P, eps):                                                            # �
     return np.array([a, b]) if d[i] < eps else np.vstack([thin(P[:i + 1], eps)[:-1], thin(P[i:], eps)])
 
 
+def bridge(run, n=3):                                                        # 两块石板当中十来厘米的缝，一只脚就盖过去了，不算坑（先胀后缩，台阶不动）
+    h = np.pad(run[:, 1], 2 * n, 'edge')
+    up = np.array([h[max(i - n, 0):i + n + 1].max() for i in range(len(h))])
+    run[:, 1] = np.array([up[max(i - n, 0):i + n + 1].min() for i in range(len(h))])[2 * n:-2 * n]
+    return run
+
+
 def line(path, name):
     V, F = [], []
     for m in read_glb(path):
@@ -73,6 +80,7 @@ def line(path, name):
             run.append([x, h])
         elif run:
             if len(run) > 7:
+                run = bridge(np.array(run))
                 out.append([[round(float(a), 2), round(float(b), 3)] for a, b in thin(np.array(run), 0.012)])
             run = []
     return out
