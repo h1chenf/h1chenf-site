@@ -32,6 +32,7 @@ func run(test: Node) -> void:
 	await _options()
 	_keys()
 	_kept()
+	await _away()
 	_clean()
 	Save.keep_in(was)
 	Keys.reset()
@@ -87,7 +88,7 @@ func _slots() -> void:
 	m.to_title()
 	m.take_slot(1)
 	m.title.close()
-	await t.ticks(m.DIE[0] + m.DIE[1] + m.DIE[2] + m.DIE[3] + 10)
+	await t.ticks(m.falls() + 10)
 	t.ok(m.save.deaths == 2 and m.room_id == "cliff" and not m.hero.dead and m._black.color.a == 0.0 and not m.hero.pad.deaf and _disk(2).deaths == 1, "正碎着就回标题换档：不串档，也不会醒了又黑一回，碎的那次还在", [m.save.deaths, m._black.color.a, _disk(2).deaths])
 	m.to_title()
 	_button(m.title, "换一个档").pressed.emit()
@@ -299,6 +300,76 @@ func _halt() -> void:
 	await t.ticks(60)
 
 
+## 他切到别的窗口、手柄断了：停住等他。切回来接着走；正打着的等他按下头一个键，那一下照算。
+func _away() -> void:
+	m.enter_room("grey")
+	await t.put(0.0)
+	var h: Node3D = m.hero
+	m.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	t.ok(not m.gone, "自检、拍图的时候没人坐在跟前，切不切窗口不管")
+	m.wary = true
+	t.hold("right")
+	await t.ticks(20)
+	m.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	await t.ticks(2)
+	var x: float = h.position.x
+	await t.ticks(20)
+	t.ok(h.position.x == x and m.halted() and not m.paged() and m.hud.visible and m.sound.sheet, "切到别的窗口，当场停住，画面不盖东西，雨退远", [h.position.x - x, m.hud.visible, m.sound.sheet])
+	m.notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+	await t.ticks(20)
+	t.ok(h.position.x > x + 0.3 and not m.gone and not m.sound.sheet, "切回来，接着走", h.position.x - x)
+	t.release()
+	m.pause.open()
+	m.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	m.pause.close()
+	await t.ticks(2)
+	t.ok(not m.halted(), "开着菜单切出去的，回来关掉菜单就走")
+	m.enter_room("crane")
+	var c: Node3D = m.foes()[0]
+	h.reset(Vector2(c.position.x - 5.0, m.room.height(c.position.x - 5.0)), 1)
+	var guard: int = 0
+	while not m.fighting() and guard < 300:
+		guard += 1
+		await t.ticks(1)
+	await t.ticks(30)
+	m.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	await t.ticks(2)
+	var was: Array = [c.position, c.state, h.position, m.tally["ticks"]]
+	await t.ticks(60)
+	m.notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+	await t.ticks(60)
+	t.ok(guard < 300 and m.gone and was == [c.position, c.state, h.position, m.tally["ticks"]], "正打着的，切回来还停着，等他手放稳", [guard, m.gone, was, m.tally["ticks"]])
+	var e: InputEventKey = _event(Keys.row("dodge")[1][0])
+	e.pressed = false
+	m._input(e)
+	t.ok(m.gone, "松开的那一下不算：切窗口的时候手上那个键总要松的")
+	e.pressed = true
+	await t.get_tree().process_frame
+	m._input(e)
+	t.hold("dodge")
+	await t.ticks(3)
+	t.ok(not m.gone and m.tally["ticks"] > was[3] and h.position != was[2], "按下头一个键就接着打，那一下照算", [m.tally["ticks"] - was[3], h.position - was[2]])
+	t.release()
+	m.enter_room("grey")
+	await t.put(0.0)
+	m.hud.teach.with_pad = false
+	m._on_pad(Keys._held, false)
+	t.ok(not m.pause.visible, "拿键盘玩着的，手柄断了不碍事")
+	m.hud.teach.with_pad = true
+	m._on_pad(Keys._held + 1, false)
+	t.ok(not m.pause.visible, "断的是另一个手柄，不碍事")
+	m._on_pad(Keys._held, false)
+	var said: Button = _button(m.pause, m.pause.why) if m.pause.why != "" else null
+	t.ok(m.pause.visible and said != null and said.disabled and m.get_viewport().gui_get_focus_owner() == m.pause._first, "正拿着的手柄断了，停住，写一句为什么，选着的还是接着玩", m.pause.why)
+	m.pause.close()
+	m.pause.open()
+	t.ok(m.pause.why == "", "下回自己停的，没有这一句")
+	m.pause.close()
+	m.hud.teach.with_pad = false
+	m.wary = false
+	await t.ticks(4)
+
+
 ## 手柄上印的字各家不一样：认得出是哪家，键名就照那家的写，页开着的时候换手柄也当场换；认不出的照微软的写。
 func _makers() -> void:
 	for who: Array in [["PS5 Controller", "", ["圈", "R1", "L2", "创建键"]], ["Wireless Controller", "1356", ["圈", "R1", "L2", "SHARE"]], ["Nintendo Switch Pro Controller", "", ["A", "R", "ZL", "减号键"]],
@@ -426,6 +497,7 @@ func _point(c: Control) -> void:
 	var e: InputEventMouseMotion = InputEventMouseMotion.new()
 	e.position = c.get_global_rect().get_center()
 	e.global_position = e.position
+	e.relative = Vector2(40.0, 0.0)          # 挪得够远，指针才出来，见 ui/pointer.gd
 	m.get_viewport().push_input(e, true)
 
 

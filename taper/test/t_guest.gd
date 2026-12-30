@@ -29,7 +29,7 @@ func run(test: Node) -> void:
 	var his: PackedStringArray = _his()
 	_begin()
 	await _title()
-	_dead_keys()
+	await _dead_keys()
 	await _play()
 	await _end()
 	await _packed()
@@ -133,6 +133,20 @@ func _dead_keys() -> void:
 	t.ok([m.lab.on, m.cam.force, m.hud.help, h.hp, h.figure.now if "now" in h.figure else 0] == was, "Tab、F1、F2、B、Z 都不管用", was)
 	t.ok(g._lost == {"Tab": 1, "F1": 1, "F2": 1, "B": 1, "Z": 2} and not m.hud.trying(), "没用的键数着，有用的不数", g._lost)
 	h.hp = h.full
+	await t.ticks(h.pad.SETTLE + 2)
+	var hop: InputEventKey = InputEventKey.new()
+	hop.physical_keycode = KEY_SPACE
+	hop.ctrl_pressed = true
+	m._input(hop)
+	t.ok(g._taken == {"Ctrl 加空格": 1} and "没传过来（多半是输入法拿去切中英文了），游戏自己补上了：Ctrl 加空格 1 下" in g.text(), "输入法拿走了几下，也记", g._taken)
+	h.pad.clear()
+	m.wary = true
+	m.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	await t.ticks(130)
+	m.notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+	await t.ticks(2)
+	m.wary = false
+	t.ok(_said("切到别的窗口 2 秒") and g._stay < 60, "切出去的那一会儿单记，不算他站在那儿发呆", [g.told, g._stay])
 	_press(KEY_ESCAPE)
 	var says: Array = m.pause._spots().map(func(c: Control) -> String: return c.text)
 	t.ok(m.pause.visible and says == ["接着玩（Esc）", "设置", "回标题", "退出"], "停住那页只有菜单", says)
@@ -187,7 +201,7 @@ func _play() -> void:
 		h._take_hit(foe.position.x, 3, true, foe)
 		await t.ticks(1)
 	t.ok(_said("碎了，第 1 回，在崖脚，跟落壁影打了") and g._died == {"崖脚，落壁影": 1}, "碎在哪、跟谁、打了多久", [g._died, g.told])
-	await t.ticks(m.DIE[0] + m.DIE[1] + m.DIE[2] + m.DIE[3] + 10)
+	await t.ticks(m.falls() + 10)
 
 
 ## 打赢了走到落石跟前，算到头；关掉的时候写最后一笔，文件是给人看的。

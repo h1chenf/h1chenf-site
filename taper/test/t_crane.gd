@@ -337,7 +337,7 @@ func _again() -> void:
 	t.ok(h.dead and not h.figure.visible, "血没了，人碎开")
 	await t.ticks(m.DIE[0] + m.DIE[1] - 6)
 	t.ok(m._black.color.a > 0.9 or m._fall < 0, "黑下去", m._black.color.a)
-	await t.ticks(40)
+	await t.ticks(m._sew + 40)
 	var new: Node3D = m.foes()[0]
 	t.ok(m.foes().size() == 1 and new != c and new.hp == new.full and new.mind.mem.seen.is_empty(), "换了一只新的鹤，满血，什么都不记得")
 	t.ok(not h.dead and h.hp == 4 and absf(h.position.x - m.room.spawn.x) < 0.5 and m._black.color.a == 0.0, "人回到门口，亮了，满血还多一格", h.hp)

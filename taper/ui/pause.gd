@@ -8,6 +8,7 @@ const NAMES: Dictionary[String, String] = {"crane": "打濡墨鹤", "tailor": "�
 const ASIDE: float = 0.36            ## 就几个字的时候，写在左边几成里的正中
 
 var spread: bool = true              ## 给用户试的那一片摊着没有
+var why: String = ""                 ## 不是他自己停的，写一句为什么。合上就没了
 var _fold: Button                    # 收起、摊开那一片的那一行
 var _note: Label
 var _rows: Array[Dictionary] = []    # 每一排开关：{now: 问现在是哪个, buttons}
@@ -30,6 +31,12 @@ func _build() -> void:
 	var two: HBoxContainer = _box(col, HBoxContainer.new(), px * 3)
 	var menu: VBoxContainer = _box(two, VBoxContainer.new(), 10)
 	menu.theme = _look(ceili(px * 1.4), INK, GREY, PALE)
+	if why != "":                            # 跟下面几行一样写，只是点不了，才对得齐
+		var say: Button = _button(menu, why, Callable())
+		say.disabled = true
+		say.focus_mode = Control.FOCUS_NONE
+		say.add_theme_color_override("font_disabled_color", INK)
+		_gap(menu, px * 0.5)
 	_first = _button(menu, "接着玩（Esc）", close)
 	_button(menu, "设置", func() -> void: main.options.open_from(self))
 	_button(menu, "回标题", main.to_title)
@@ -49,6 +56,11 @@ func _build() -> void:
 		_tries(two, col)
 	else:
 		_words.set_anchor(SIDE_RIGHT, ASIDE, true)
+
+
+func close(stay: bool = false) -> void:
+	super(stay)
+	why = ""
 
 
 ## 给用户试的那一片。

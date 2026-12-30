@@ -56,7 +56,29 @@
    -25.9,
    -14.5,
    -3.5
-  ]
+  ],
+  "n": {
+   "wet": {
+    "walk": 6,
+    "run": 6,
+    "land": 4
+   },
+   "dry": {
+    "walk": 6,
+    "run": 6,
+    "land": 4
+   },
+   "shell": {
+    "walk": 4,
+    "run": 3,
+    "land": 4
+   },
+   "wood": {
+    "walk": 6,
+    "run": 6,
+    "land": 4
+   }
+  }
  },
  "snip": {
   "first": {

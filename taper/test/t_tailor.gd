@@ -217,7 +217,7 @@ func _wrong() -> void:
 	await _fresh()
 	await _dance("stand", 1, 300)
 	t.ok(h.dead and hurt.size() == 3, "站着不动，挨三下倒下", hurt)
-	await t.ticks(90)                        # 等黑场过去，人重新摆好
+	await t.ticks(m._sew + 90)               # 等黑场过去，人重新摆好
 	t.ok(not h.dead and m.foes()[0].state == "wait", "倒下重来，她又抱着空位置等着")
 	await _fresh(3.0, 0.6, 9)
 	await _dance("parry", 1, 400)

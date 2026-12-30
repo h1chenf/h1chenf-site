@@ -120,6 +120,11 @@ static func meet(who: PackedStringArray) -> bool:
 	return maker != was
 
 
+## 手上正拿着的是不是这一个。
+static func holding(device: int) -> bool:
+	return device == _held
+
+
 ## 插上、拔掉了一个：号可能换了人，重新认。
 static func plugged(device: int, on: bool) -> bool:
 	_held = -1

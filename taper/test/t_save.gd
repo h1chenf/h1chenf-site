@@ -56,7 +56,7 @@ func _by(id: String, off: float = 0.0) -> void:
 func _die() -> void:
 	h.hp = 0
 	h._die()
-	await t.ticks(m.DIE[0] + m.DIE[1] + m.DIE[2] + m.DIE[3] + 10)
+	await t.ticks(m.falls() + 10)
 
 
 ## 人这会儿是不是站在这盏灯边上，能动了。
@@ -215,7 +215,7 @@ func _rise() -> void:
 	for go: bool in [false, true]:
 		h.hp = 0
 		h._die()
-		await t.ticks(m.DIE[0] + m.DIE[1] + 2)
+		await t.ticks(m.DIE[0] + m.DIE[1] + m._sew + 2)
 		var x: float = h.position.x
 		t.ok(hips.call() < 0.5 and h.is_on_floor() and not h.blade.held, "醒来的时候单膝着地，刀在背上", hips.call())
 		if go:
