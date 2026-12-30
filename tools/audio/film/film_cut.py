@@ -1,10 +1,11 @@
 """把 录招.gd 录下来的长片子切成一招一段，四段壳各一套，给试听页用；顺手记下每一段第几秒响什么。
-film_cut.py [哪几段壳，不写就是录好了的都切]   出 /tmp/sfx/page/clips/招_壳.mp4、cover.jpg、m_film.json"""
+film_cut.py [哪几段壳，不写就是录好了的都切]   出 /tmp/sfx/page/clips/招_壳.mp4、cover.jpg、m_film.json
+FILM=别的文件夹/ film_cut.py   只重录了几招的时候：片子从那个文件夹拿，m_film.json 里只换这几招"""
 import json,os,subprocess,sys
 from concurrent.futures import ThreadPoolExecutor
-F='/tmp/sfx/film/'; P='/tmp/sfx/page/'; os.makedirs(P+'clips',exist_ok=True)
-NAME={'run':'脚步','walk':'脚步','land':'落地','skid':'滑出去','slip':'脚底一滑','slam':'刀进地','ram':'肩膀撞','fling':'脱手','whirl':'抡一圈','yank':'拽回来','catch':'接住','taut':'线绷紧','tug':'一拽','rise':'撑起来','cut':'砍中','heavy':'重刀','parry':'架住','swing':'挥刀','jump':'蹬地'}
-CROP='crop=640:400:160:70'
+F=os.environ.get('FILM','/tmp/sfx/film/'); P='/tmp/sfx/page/'; os.makedirs(P+'clips',exist_ok=True)
+NAME={'run':'脚步','walk':'脚步','land':'落地','skid':'滑出去','slip':'脚底一滑','slam':'刀进地','ram':'肩膀撞','fling':'脱手','whirl':'抡一圈','yank':'拽回来','catch':'接住','taut':'线绷紧','tug':'一拽','rise':'撑起来','raise':'举刀','cut':'砍中','heavy':'重刀','parry':'架住','swing':'挥刀','jump':'蹬地'}
+CROP='scale=960:540:flags=area,crop=640:400:160:70'          # 工程里写死了窗口大小以后，录出来是 1280 宽的
 def what(k):
     if k.startswith(('limb/','act/')): return k.split('/')[1].split('_')[0]
     if k.startswith('swing/'): return 'swing'
@@ -34,6 +35,7 @@ for t in tiers:
             '-c:v','libx264','-preset','slow','-crf','24','-profile:v','high','-pix_fmt','yuv420p','-g','120','-threads','1','-c:a','aac','-b:a','256k','-movflags','+faststart',o])
 with ThreadPoolExecutor(4) as ex:
     for j in ex.map(lambda j:(subprocess.run(j,check=True),j)[1],jobs): size+=os.path.getsize(j[-1])
-if 0 in tiers:
+if 'FILM' in os.environ: M={**json.load(open(P+'m_film.json'))['film'],**M}
+elif 0 in tiers:
     c=clips(0)['chuanzhen']; subprocess.run(['ffmpeg','-y','-loglevel','error','-ss',f"{(c['a']+103)/60:.4f}",'-i',f'{F}壳0.avi','-vf',CROP,'-frames:v','1','-q:v','3',P+'clips/cover.jpg'],check=True)
 json.dump(dict(film=M),open(P+'m_film.json','w'),ensure_ascii=False); print(len(M),'招',len(tiers),'段壳',size//1024,'KB'); [print(k,v) for k,v in M.items()]
