@@ -1,7 +1,10 @@
 extends Node
-## 给没玩过的人试（命令行 --guest，双击 taper/给别人试.bat）：跟玩家拿到的一样，从标题进来，空的档，原来的键；试玩用的键和开关都不管用。
-## 每开一回算一个人，存档、设置、一份流水放在他自己的文件夹里：工程旁边的 给别人试/几月几日_几点几分/，写不进去就放进用户目录。
-## 用户自己的三个档、设置、挑的那份文本都不碰；镜头的开关照用户挑的。
+## 给没玩过的人试：跟玩家拿到的一样，从标题进来，原来的键；试玩用的键和开关都不管用。用户自己的三个档、设置、挑的那份文本都不碰；镜头的开关照用户挑的。
+##
+## 两种开法：
+##   在这台电脑上轮流试（命令行 --guest，双击 taper/给别人试.bat）：每开一回算一个人，空的档。存档、设置、一份流水放在他自己的文件夹里：工程旁边的 给别人试/几月几日_几点几分/。
+##   打成包发给别人（tools/taper/pack.sh 的“第一章”，包里带着 guest 这个记号）：一台电脑就是一个人，关了再开接着玩。存档、设置放在 exe 旁边的 试玩记录/，每开一回添一份流水，玩完把这个文件夹发回来。
+## 旁边写不进去，就放进用户目录。
 ##
 ## 流水记的是：几分几秒头一回走到哪、在哪儿站住了、跟谁打了多久、碎在哪、哪句提示说了几回才会、按了哪些没用的键、在哪儿按了没反应。看的是哪一步卡住人。
 ## 只写在这台电脑上，不联网，标题那页写着。别的文件不用替它报信：它自己每一格看一眼，不改游戏里的任何东西。
@@ -9,9 +12,10 @@ extends Node
 const Save: GDScript = preload("res://core/save.gd")
 const Keys: GDScript = preload("res://core/keys.gd")
 const Lamps: GDScript = preload("res://world/lamps.gd")
+const PACKED: String = "guest"       ## 打包时给包带上的记号，写在 export_presets.cfg 的 custom_features
 const ROOT: String = "给别人试"
-const TXT: String = "流水.txt"
-const TELL: String = "试玩：走到哪、碎在哪会记在这台电脑上，不联网"
+const KEEP: String = "试玩记录"
+const TELL: String = "试玩：走到哪、倒在哪会记在这台电脑上，不联网"
 const WHO: Dictionary[String, String] = {"crane": "濡墨鹤", "waver": "落壁影"}      ## foes/ 底下的文件夹 → 怎么叫
 const PAGES: Dictionary[String, String] = {"title": "看标题", "options": "看设置", "pause": "停住", "map": "看地图"}
 const STILL: float = 2.5             ## 在这么几米里打转，算没动地方
@@ -22,6 +26,8 @@ const PLAIN: Array[Key] = [KEY_ESCAPE, KEY_F11, KEY_ALT, KEY_META, KEY_PRINT]   
 
 var main: Node3D
 var home: String = ""                ## 这个人的文件夹
+var txt: String = "流水.txt"         ## 这一回的流水叫什么
+var stays: bool = false              ## 打成包的：下回再开还是这个人
 var on: bool = true                  ## 自检、拍图的时候不写盘
 var told: Array[Array] = []          ## 从头到尾，一行一件事：[第几格, 第几件, 什么事]
 var over: bool = false               ## 走到头了
@@ -48,9 +54,10 @@ var _slow: int = 0                   # 有几秒画不满
 
 
 ## 换个地方存。要赶在读设置前头。
-func begin(m: Node3D, writes: bool = true, root: String = "") -> void:
+func begin(m: Node3D, writes: bool = true, root: String = "", packed: bool = OS.has_feature(PACKED)) -> void:
 	main = m
 	on = writes
+	stays = packed
 	main.args["title"] = ""              # 一定从标题进来
 	_when = Time.get_datetime_dict_from_system()
 	home = _own(root) if on else "user://" + ROOT
@@ -61,19 +68,29 @@ func begin(m: Node3D, writes: bool = true, root: String = "") -> void:
 ## 给这个人开一个文件夹。先试工程旁边（打成包的，exe 旁边），看得见，好找好删。
 func _own(root: String) -> String:
 	var beside: String = ProjectSettings.globalize_path("res://") if OS.has_feature("editor") else OS.get_executable_path().get_base_dir()
-	var name_: String = "%d月%d日_%02d点%02d分" % [_when["month"], _when["day"], _when["hour"], _when["minute"]]
-	for r: String in [root] if root != "" else [beside.path_join(ROOT), "user://" + ROOT]:
-		var at: String = r.path_join(name_)
-		var n: int = 1
-		while DirAccess.dir_exists_absolute(at):
-			n += 1
-			at = r.path_join("%s_第%d回" % [name_, n])
-		if DirAccess.make_dir_recursive_absolute(at) == OK:
-			var f: FileAccess = FileAccess.open(r.path_join(".gdignore"), FileAccess.WRITE)         # 引擎导入的时候别往里看
-			if f != null:
-				f.close()
-				return at
+	var now: String = "%d月%d日_%02d点%02d分" % [_when["month"], _when["day"], _when["hour"], _when["minute"]]
+	var under: String = KEEP if stays else ROOT
+	for r: String in [root] if root != "" else [beside.path_join(under), "user://" + under]:
+		var at: String = r if stays else _unused(r.path_join(now))
+		if DirAccess.make_dir_recursive_absolute(at) != OK:
+			continue
+		if stays:
+			txt = _unused(at.path_join("流水_" + now), ".txt").get_file()
+		var f: FileAccess = FileAccess.open(at.path_join(txt) if stays else r.path_join(".gdignore"), FileAccess.WRITE)         # 有了 .gdignore，引擎导入的时候不往里看
+		if f != null:
+			f.close()
+			return at
 	return "user://" + ROOT
+
+
+## 还没人用的名字：一分钟里开两回的，后头那个添上第几回。
+func _unused(at: String, tail: String = "") -> String:
+	var to: String = at + tail
+	var n: int = 1
+	while DirAccess.dir_exists_absolute(to) or FileAccess.file_exists(to):
+		n += 1
+		to = "%s_第%d回%s" % [at, n, tail]
+	return to
 
 
 ## 都搭好了，开始记。
@@ -98,6 +115,9 @@ func _add(what: String) -> void:
 func _physics_process(_delta: float) -> void:
 	_n += 1
 	_pages()
+	if main.title.visible:               # 在标题上挑哪个档，就从那个档接着记：以前会的、点着的不算新的
+		_knows = PackedStringArray(main.save.get("knows") if main.save.get("knows") != null else [])
+		_lit = main.save.lit.duplicate()
 	if _n % 60 == 0 and _n > 300 and Engine.get_frames_per_second() < SLOW:
 		_slow += 1
 	if main.halted():
@@ -239,7 +259,7 @@ func say(what: String, at: int = -1) -> void:
 	told.append([_n if at < 0 else at, told.size(), what])
 	if not on:
 		return
-	var f: FileAccess = FileAccess.open(home.path_join(TXT), FileAccess.WRITE)
+	var f: FileAccess = FileAccess.open(home.path_join(txt), FileAccess.WRITE)
 	if f != null:
 		f.store_buffer(PackedByteArray([0xEF, 0xBB, 0xBF]))          # 记事本靠这三个字节认出是 UTF-8
 		f.store_string(text())
@@ -247,9 +267,13 @@ func say(what: String, at: int = -1) -> void:
 
 
 func text() -> String:
-	var o: PackedStringArray = ["《烛城》给别人试的流水", "%d 月 %d 日 %02d:%02d 开始，一共%s，%s" % [_when["month"], _when["day"], _when["hour"], _when["minute"], _lasting(_n), "走到头了" if over else "没走到头"],
-		"只在这台电脑上，不联网。不要了，把这个文件夹整个删掉就行。", "", "一眼看完"]
-	o.append("　碎了 %d 回%s" % [main.deaths, "：" + _list(_died, "%s %d 回") if not _died.is_empty() else ""])
+	var o: PackedStringArray = ["《烛城》给别人试的流水，%s 版" % ProjectSettings.get_setting("application/config/version"),
+		"%d 月 %d 日 %02d:%02d 开始，一共%s，%s" % [_when["month"], _when["day"], _when["hour"], _when["minute"], _lasting(_n), "走到头了" if over else "没走到头"],
+		"只在这台电脑上，不联网。" + ("玩完了，把“%s”这个文件夹整个发回去就行。" % KEEP if stays else "不要了，把这个文件夹整个删掉就行。"), "", "一眼看完"]
+	var broke: int = 0
+	for w: String in _died:
+		broke += _died[w]
+	o.append("　碎了 %d 回%s%s" % [broke, "：" + _list(_died, "%s %d 回") if broke > 0 else "", "（从头算起 %d 回）" % main.deaths if main.deaths > broke else ""])
 	o.append("　每个地方待了多久：" + "，".join(_spent.keys().map(func(k: String) -> String: return "%s %s" % [k, _clock(_spent[k])])))
 	_stops.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
 	if not _stops.is_empty():

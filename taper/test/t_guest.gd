@@ -1,5 +1,6 @@
 extends RefCounted
 ## 给没玩过的人试：存档、设置另放一处，用户自己的一个字节不动；试玩用的键都不管用，停住那页没有开关；标题上写明了要记；流水记得对，写得出来。
+## 打成包发给别人的那一种：关了再开还是同一个人，接着玩。
 
 const Guest: GDScript = preload("res://core/guest.gd")
 const Save: GDScript = preload("res://core/save.gd")
@@ -9,6 +10,7 @@ const Page: GDScript = preload("res://ui/page.gd")
 const Lamps: GDScript = preload("res://world/lamps.gd")
 const HIS: String = "user://自检别人/用户的"
 const ROOT: String = "user://自检别人/试的"
+const PACK: String = "user://自检别人/包旁边"
 
 var t: Node
 var m: Node3D
@@ -30,6 +32,7 @@ func run(test: Node) -> void:
 	_dead_keys()
 	await _play()
 	await _end()
+	await _packed()
 	t.ok(_his() == his, "用户自己的档、设置，一个字节没动", _his())
 	m.guest = null
 	m.args.erase("title")
@@ -137,7 +140,7 @@ func _dead_keys() -> void:
 
 
 func _log() -> String:
-	return FileAccess.get_file_as_string(g.home.path_join(g.TXT))
+	return FileAccess.get_file_as_string(g.home.path_join(g.txt))
 
 
 func _said(what: String) -> bool:
@@ -199,7 +202,7 @@ func _end() -> void:
 	t.ok(g.over and _said("走到头了"), "走到落石跟前，算到头了")
 	m.remove_child(g)
 	var s: String = _log()
-	t.ok(FileAccess.get_file_as_bytes(g.home.path_join(g.TXT)).slice(0, 3) == PackedByteArray([0xEF, 0xBB, 0xBF]), "记事本认得出是 UTF-8")
+	t.ok(FileAccess.get_file_as_bytes(g.home.path_join(g.txt)).slice(0, 3) == PackedByteArray([0xEF, 0xBB, 0xBF]), "记事本认得出是 UTF-8")
 	t.ok(["走到头了\r\n", "碎了 1 回：崖脚，落壁影 1 回", "站住最久的：修锁铺", "按了没用的键：Z 2 下", "按了没反应：在修锁铺按“点灯、歇脚” 1 下", "关掉了"].all(func(w: String) -> bool: return w in s), "写出来的文件里都有", s)
 	var when: Array = Array(s.get_slice("从头到尾\r\n", 1).split("\r\n", false)).map(func(l: String) -> int: return int(l.strip_edges().get_slice(":", 0)) * 60 + int(l.get_slice(":", 1).left(2)))
 	var sorted: Array = when.duplicate()
@@ -208,6 +211,43 @@ func _end() -> void:
 	if OS.is_stdout_verbose() or m.args.has("say"):
 		print(s)
 	g.free()
+
+
+## 打成包发出去的：一台电脑一个人，关了再开接着玩；每开一回添一份流水，上回会了的、点着的、碎的不重记。
+func _packed() -> void:
+	var logs: Array[String] = []
+	for i: int in 2:
+		m.settings = Settings.new()
+		g = Guest.new()
+		g.begin(m, true, PACK, true)
+		m.guest = g
+		m.settings.fetch()
+		m.save = Save.new()
+		m._slot = 0
+		g.start()
+		m.take_slot(m.settings.slot, false)
+		m.to_title()
+		await t.ticks(3)
+		m.title.close()
+		await t.ticks(3)
+		logs.append(g.txt)
+		if i == 0:
+			t.ok(g.home == PACK and m.save.fresh() and not DirAccess.get_files_at(PACK).has(".gdignore"), "存在 exe 旁边那一个文件夹里，头一回是空的档", [g.home, DirAccess.get_files_at(PACK)])
+			m.settings.loud = 4
+			m.settings.write()
+			m.save.knows = PackedStringArray(["walk", "run", "light", "rest"])
+			m.save.deaths = 7
+			m.save.rest("yakou")
+		else:
+			t.ok(m.settings.loud == 4 and m.save.deaths == 7 and m.room_id == "village", "关了再开，接着上回的玩", [m.settings.loud, m.save.deaths, m.room_id])
+			t.ok(logs[0] != logs[1] and logs.all(func(n: String) -> bool: return FileAccess.file_exists(PACK.path_join(n))), "每开一回添一份流水，不盖掉上一份", logs)
+			await t.ticks(60)
+			await t.light()
+			t.ok(not _said("会了") and _said("在崖边路的灯跟前歇脚"), "上回会了的、点着的，不算新的", g.told)
+			g.say("看一眼")
+			t.ok("碎了 0 回（从头算起 7 回）" in _log() and "把“试玩记录”这个文件夹整个发回去" in _log(), "这一回碎了几次、从头算几次，分得开；写着怎么发回去", _log())
+		m.remove_child(g)
+		g.free()
 
 
 func _wipe(dir: String) -> void:
