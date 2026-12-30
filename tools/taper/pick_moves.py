@@ -1,6 +1,6 @@
 """从动作总包里挑出用户定下的那些招，写进 taper/hero/data/。
 
-总包新旧两版都有，游戏里只留挑中的那一版，段名里也不再带 _old、_new。
+总包新旧两版都有，游戏里只留挑中的那一版，段名里也不再带 _old、_new。走跑的那张表（loco.json）一起抄过来，脚落在哪那张表（soles.py）一起重算。
 改主意换哪一版、总包重打过，都是改下面几张表再跑一遍：
 
     python3 tools/taper/pick_moves.py <总包的“导进引擎”文件夹>
@@ -12,6 +12,8 @@ import json
 import shutil
 import sys
 from pathlib import Path
+
+import soles
 
 NEW = ["pi", "liao", "ci", "pijie", "liaojie", "cijie",             # 平砍三个；带 jie 的是接在前一个后面的那一版
        "pi_back",                                                   # 刀还背在背上就按了平砍：手过右肩拔出来直接劈
@@ -57,7 +59,9 @@ def main() -> None:
     lines.append('"clips":{\n' + ",\n".join(f' "{k}":{say(v)}' for k, v in clips.items()) + "\n}")
     (out / "moves.json").write_text("{\n" + ",\n".join(lines) + "\n}\n", "utf-8")
     (out / "poses.bin.gz").write_bytes(gzip.compress(bytes(body), 9, mtime=0))
-    shutil.copyfile(src / "hero.glb", out / "hero.glb")
+    for f in ("hero.glb", "loco.json"):
+        shutil.copyfile(src / f, out / f)
+    soles.write(out)                                # 两只脚下一步落在哪，跟着动作一起重算
     print(f"{len(clips)} 段，{head['frames']} 格")
 
 

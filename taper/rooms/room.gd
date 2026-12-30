@@ -71,6 +71,21 @@ func height(_x: float) -> float:
 	return 0.0
 
 
+## 从 from 到 to 这一段有没有石阶。没有的话脚下当是平的（hero/soles.gd）。
+func stairs(_from: float, _to: float) -> bool:
+	return false
+
+
+## x 这儿踩的是哪一级：左边到哪、右边到哪、石面多高。
+func tread(x: float) -> Vector3:
+	return Vector3(-INF, INF, height(x))
+
+
+## 顺着路面从 x 走 by 米（往右是正的），走到哪。
+func along(x: float, by: float) -> float:
+	return x + by
+
+
 ## 脚在这儿，要不要看景。slack = 往外放宽多少米。
 func in_sight(foot: Vector2, slack: float = 0.0) -> bool:
 	return in_vista(foot, slack) or sights.any(func(r: Rect2) -> bool: return r.grow(slack).has_point(foot))

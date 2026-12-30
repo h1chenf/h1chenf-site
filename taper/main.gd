@@ -165,6 +165,7 @@ func _open(id: String) -> void:
 	add_child(room)
 	room.build()
 	hero.grade = room.grade
+	hero.figure.soles.ground = room
 	cam.room = room
 	ink.ground = room.height
 	for l: Node3D in lamps():

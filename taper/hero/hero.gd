@@ -148,6 +148,7 @@ func reset(at: Vector2, face: int = 1) -> void:
 	_want = ""
 	_by = "loco"
 	figure.blend(0, 0)
+	figure.soles.forget()
 	_draw()
 	_was_at = _now_at
 
@@ -921,6 +922,7 @@ func _walk(dir: int) -> float:
 		_take("loco", 6)
 	if dir == 0 and loco.ask == 0:
 		loco.look = facing
+	loco.pace = move_toward(loco.pace, Nums.STEPS if figure.soles.climbing(position.x, dir) else 1.0, 0.05)
 	return loco.step(dir, running, not air)
 
 
@@ -1094,6 +1096,11 @@ func _draw() -> void:
 			over.push_front([before, 1.0 - smoothstep(0.0, 1.0, blade.swap), figure.BOTH])
 		var part: Array = loco.clip()
 		var last: int = -1 if bool(part[3]) else base + int(part[1]) + int(part[2]) - 1
+		figure.toward = base + loco.after(1)
+		figure.part = loco.part
+		figure.soles.rest = loco.rest()
+		figure.soles.then = 1.0 / loco.pace
+		figure.soles.gone = loco.part * loco.stride()
 		figure.show_frame(now, loco.face, loco.lift - moves.loco_lift(loco.id) if loco.aloft() else 0.0, over, last)
 	figure.position = Vector3(0.0, figure.up, 0.0)
 	_was_at = _now_at
@@ -1103,6 +1110,8 @@ func _draw() -> void:
 ## 摆成这一段第 t 格的样子。
 func _pose(clip: Dictionary, t: int, to: int, to_up: float = 0.0, over: Array[Array] = []) -> void:
 	var start: int = clip["start"]
+	figure.soles.rest = Vector2.INF
+	figure.soles.gone = 0.0
 	figure.show_frame(start + t, to, to_up, over, start + int(clip["n"]) - 1)
 
 
