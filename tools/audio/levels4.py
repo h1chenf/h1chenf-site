@@ -1,6 +1,6 @@
 """两只怪的轻重：跟主角的打铁声、砍中排在一把尺子上（从大雨里露出来多少，FOES 里写着）。改 音量表.csv、levels.json"""
 import sys,os,csv,warnings; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); warnings.filterwarnings('ignore')
-from levels3 import *; from zc.foes import FOES
+from levels3 import *; from zc.tailor import FOES
 if __name__=='__main__':
     J=[(v[1],k+'_*',v[3]) for k,v in FOES.items() if len(sys.argv)<2 or k in sys.argv[1:]]; at={v[1]:v[4] for v in FOES.values()}; nm={v[1]:k for k,v in FOES.items()}
     with ProcessPoolExecutor(4) as ex: O=list(ex.map(solve,J))

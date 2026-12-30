@@ -41,7 +41,9 @@ elif job=='body':          # 不靠挑就先做的五样：挥刀、挨打、碎
 elif job=='foes':          # 两只怪，外加跟游戏共用的那张时间表
     from zc.foes import FOES; import foe_cues as C
     I=[]; T=[]; many=dict(gold=3,bead=4,step=4,claw=4,kick=4,red=3)
-    for k,v in FOES.items(): ps=sorted(glob.glob(f'{F}{v[1]}/{k}_*.wav'))[:many.get(k,2)]; T.append((k,L[v[1].split('_',1)[1]],len(ps),v[4])); I+=ps
+    for k,v in FOES.items():
+        if v[1].startswith('24_') or '绸' in v[1]: continue          # 裁缝那一套不在这页一声一声点，整段的片子里有
+        ps=sorted(glob.glob(f'{F}{v[1]}/{k}_*.wav'))[:many.get(k,2)]; T.append((k,L[v[1].split('_',1)[1]],len(ps),v[4])); I+=ps
     pos=sprite(I,'foes'); i=0; M['foe']={}
     for k,g,n,key in T: M['foe'][k]=dict(db=g,k=key,at=pos[i:i+n]); i+=n
     M['cue']=dict(w=C.WAVER,c=C.CRANE,bead=C.BEAD,always=C.FADE['always'],fade=C.FADE['ticks'],lw=C.LEN_W,lc=C.lens())

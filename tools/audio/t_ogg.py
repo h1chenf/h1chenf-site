@@ -1,6 +1,6 @@
 """存成 ogg 以后，头一下的位置和冲头走没走样"""
 import sys,glob,os; sys.path.insert(0,'/tmp/sfx/src')
-from zc.base import *; from zc.foes import FOES
+from zc.base import *; from zc.tailor import FOES
 e=lambda z,ms:np.sqrt(np.convolve((z**2).mean(1),np.ones(smp(ms/1e3))/smp(ms/1e3),'same'))
 B=[]
 for k,v in FOES.items():

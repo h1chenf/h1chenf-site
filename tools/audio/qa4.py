@@ -1,6 +1,6 @@
 """查两只怪的那一批：头尾、直流、左右、各遍之间差多少、最要紧的一刻对不对、跟主角的声音叠在一起还听不听得见"""
 import sys,os,glob,json,warnings; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); warnings.filterwarnings('ignore')
-from t_lv3 import *; from zc.foes import FOES
+from t_lv3 import *; from zc.tailor import FOES
 from scipy.signal import fftconvolve
 L=json.load(open(F+'levels.json')); BAD=[]; bad=lambda p,w:BAD.append((p,w))
 def env(x,ms=5): k=smp(ms/1e3); return np.sqrt(np.convolve((x**2).mean(1),np.ones(k)/k,'same'))

@@ -25,7 +25,7 @@ func hold(name: String, tag: String, plan: Array) -> void:
 			n += 1
 			for e: String in m.sound.heard:
 				if e.begins_with("wet") or e.begins_with("dry") or e.begins_with("wood") or e.begins_with("act") or e.begins_with("limb"):
-					out.append("%s%d(+%d)" % [e.get_slice("/", 2).left(4) if "/" in e and not e.begins_with("act") else e, n, n - last])
+					out.append("%s%d(+%d)" % [e.get_slice("/", 2).left(4) if "/" in e and not e.begins_with("act") else e, n, n - last] + ("" if not h.loco.active else "[%s 脚%.2f 速%.1f]" % [h.loco.clips[h.loco._of[h.loco.id]][0], h.loco.foot(), h.velocity.x]))
 					last = n
 			m.sound.heard.clear()
 	h.pad.fake["right"] = false
