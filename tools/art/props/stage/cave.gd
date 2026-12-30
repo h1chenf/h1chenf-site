@@ -131,7 +131,7 @@ func _wet() -> ShaderMaterial:
 		_wet_mat.shader = WATER
 		_wet_mat.set_shader_parameter("waves", _waves())
 		_wet_mat.set_shader_parameter("wave", 0.10)
-		_wet_mat.set_shader_parameter("ripple", 0.15)
+		_wet_mat.set_shader_parameter("ripple", 0.0)          # 洞里不下雨
 		_wet_mat.set_shader_parameter("body", Color(0.02, 0.02, 0.02))
 	return _wet_mat
 

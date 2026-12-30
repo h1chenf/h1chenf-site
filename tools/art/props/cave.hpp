@@ -87,18 +87,20 @@ template <class FD> static inline float nicks(const FD& g, v3 p, float d, float 
 // 贝壳窝：水贴着石壁流，磨出一窝挨一窝的浅碗，窝底圆、窝和窝之间是利棱；迎水那边陡，背水那边缓，看得出水往哪边流。
 // u 是顺水、w 是横着（都是米），big 是一窝多长；返回 0（棱上）到 1（窝底）
 static inline float scoop(float u, float w, float big, int s) {
-	float x = u / big, y = w / (big * 0.72f);
-	x += 0.35f * gn(V(x * 0.7f, y * 0.7f, (float)s), 501); y += 0.35f * gn(V(x * 0.7f + 9, y * 0.7f, (float)s), 502);
-	int ix = (int)std::floor(x), iy = (int)std::floor(y);
-	float r = 9.0f;
+	// 水斜着淌，窝就不跟画面的横竖对齐；一个窝一个大小，大的深小的浅，没轮到的地方还是平的
+	float x = (0.93f * u + 0.37f * w) / big, y = (-0.37f * u + 0.93f * w) / (big * 0.82f);
+	const float wx = x + 0.34f * gn(V(x * 0.8f, y * 0.8f, (float)s), 501) + 0.30f * gn(V(x * 2.1f, y * 2.1f, (float)s), 503) + 0.10f * gn(V(x * 5.3f, y * 5.3f, (float)s), 505);          // 棱要弯，直的一段一段像敲出来的
+	const float wy = y + 0.34f * gn(V(x * 0.8f + 9, y * 0.8f, (float)s), 502) + 0.30f * gn(V(x * 2.1f + 9, y * 2.1f, (float)s), 504) + 0.10f * gn(V(x * 5.3f + 9, y * 5.3f, (float)s), 506);
+	const int ix = (int)std::floor(wx), iy = (int)std::floor(wy);
+	float r = 0.0f;
 	for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) {
 		uint32_t h = hsh(ix + i, iy + j, 3, s);
-		float ex = x - (ix + i + 0.5f + 0.80f * (rnd(h) - 0.5f)), ey = y - (iy + j + 0.5f + 0.80f * (rnd(mixh(h + 1)) - 0.5f));
-		ex *= 1.12f - 0.42f * ex / std::sqrt(ex * ex + 0.05f);                     // 迎水陡，背水缓
-		float q = (ex * ex + ey * ey) * (0.75f + 0.6f * rnd(mixh(h + 2))) + 0.10f * rnd(mixh(h + 3));
-		r = std::fmin(r, q);
+		const float size = mix(0.50f, 1.45f, sqr(rnd(mixh(h + 2)))), ey = (wy - (iy + j + rnd(mixh(h + 1)))) / size;
+		float ex = (wx - (ix + i + rnd(h))) / size + 0.10f;
+		ex *= ex < 0 ? 1.45f : 0.86f;                                                // 迎水陡，背水缓
+		r = std::fmax(r, (0.45f + 0.40f * size) * (1.0f - (ex * ex + ey * ey) * 1.25f));
 	}
-	return 1.0f - sat(r * 2.0f);
+	return sat(r);
 }
 // 老水位咬进去的横槽：顶上平、底下斜着出来。y 是高低，返回往里凹几成（0 到 1）
 static inline float notch(float y, float tall) {

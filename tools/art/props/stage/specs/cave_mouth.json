@@ -12,7 +12,13 @@
     -1.6
    ],
    "damp": 1,
-   "wet": 0.45
+   "wet": 0.45,
+   "grain": {
+    "tex": "@TEX@/zc_grain_dark_rock_02.png",
+    "tile": 2.0,
+    "bump": 0.7,
+    "tone": 0.55
+   }
   }
  ],
  "shots": [
@@ -34,11 +40,11 @@
    "name": "mouth_near",
    "view": 3.2,
    "at": [
-    -0.6,
-    0.4,
+    -1.2,
+    0.35,
     -1.6
    ],
-   "foot": 0.16,
+   "foot": 0.1,
    "dof": false
   }
  ]

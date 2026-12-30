@@ -1,5 +1,5 @@
 // 洞口·斜裂口：左边一整块厚石头像船头一样探出来，右边那摞岩层滑下去大半米、一级一级往里缩，
-// 中间张开一道往右歪的口子，下宽上尖，顶上收成一条缝；口里卡着一块掉下来的大石，底下黑到底。
+// 中间张开一道往右歪的口子，下宽上尖，顶上收成一条缝，一直黑到底；口脚下斜靠着一块从右边滑下来的大板。
 // 口沿不是一条线：硬的岩层一层一个头，各自断在不一样的地方，软的缩进去，缩进去的地方挂着几根钟乳石。
 // 右边每一级的肩膀都顺着同一组斜节理断开，朝右、朝上、朝镜头，逆光正好扫亮这三片，别处留黑。
 // 八米宽八米高，两头照崖那条串的办法往里折成竖缝。
@@ -8,6 +8,9 @@ static const box BOX = {{-4.30f, -0.34f, -3.10f}, {4.30f, 8.70f, 1.40f}};
 #include "erode.hpp"
 #include "cave.hpp"
 #include "cave_drip.hpp"
+#define OWN_TURN
+#define SQUASH 0.40f
+#include "cave_scan.hpp"
 
 static const float DIP = 0.158f, LEAN = 0.185f;                                    // 岩层右低左高斜九度；竖缝往右歪
 static float lay_of(v3 p) { return p.y + DIP * p.x - 0.05f * p.z + 0.09f * gn(p * 0.42f, 71) + 0.022f * gn(p * 1.7f, 72); }
@@ -20,7 +23,7 @@ static inline float slant(v3 p, float x, float y, float z) { return dot(SLANT, p
 // ---------------- 左边：船头 ----------------
 static const float LX[] = {-1.25f, -1.10f, -0.76f, -0.80f,  0.02f, -0.02f, 0.68f, 0.52f, 0.86f};       // 每一层的头伸到哪儿
 static const float LY[] = {0.70f, 1.42f, 2.27f, 3.08f, 4.05f, 5.23f, 6.10f, 6.77f, 7.40f};             // 每一层的正中多高
-static const float LZ[] = { 0.00f,  0.00f, 0.03f, -0.10f, 0.00f, -0.02f, 0.06f, -0.12f, 0.02f};        // 正面各层的进出
+static const float LZ[] = { 0.04f, -0.10f, 0.05f, -0.16f, 0.00f, -0.10f, 0.11f, -0.20f, 0.02f};        // 正面各层的进出
 static const float LL[] = {-3.30f, -3.15f, -3.36f, -3.22f, -3.30f, -3.10f, -3.22f, -2.95f, -2.62f};     // 左头断在哪儿
 // ---------------- 右边：滑下去的那一摞 ----------------
 static const float RX[] = {1.62f, 1.74f, 1.40f, 1.56f, 0.98f, 1.12f, 0.82f, 0.95f, 0.88f};              // 裂口这边的头
@@ -37,9 +40,20 @@ static float relief_on(v3 w, float slip, int seed, float calm_, float amp) {    
 	});
 	return shard_out(s, w.x, y, amp, 0.12f + 0.12f * near_lip, 0.16f, 0.050f);
 }
-static float crest(v3 p, float tall) {                                              // 顶上让雨啃出来的尖和槽
+static float crest(v3 p, float tall) {                                              // 顶上让雨啃出来的尖和槽：只在后沿上，前头是斜着断开的大面
 	float a = ridge(V(p.x * 0.95f + 0.3f * p.z, 0.4f, p.z * 0.75f), 2, 65), b = std::fabs(gn(V(p.x * 2.9f, 0.2f, p.z * 1.4f), 67));
 	return tall * (0.62f - 0.75f * a + 0.55f * b);
+}
+// 顶上斜着断开的几片：从左到右一片比一片低，片和片之间是一道坎。朝右、朝前，逆光扫得到，镜头也看得见
+static const plane LID[] = {through(0.20f, 1.0f, 0.34f, -2.30f, 7.52f, -0.30f), through(0.30f, 1.0f, 0.30f, -0.75f, 8.00f, -0.30f), through(0.42f, 1.0f, 0.26f, 0.42f, 7.52f, -0.30f)};
+static const float CUTX[] = {-1.72f, 0.02f};                                       // 坎在哪儿
+static float lid(v3 p) {
+	float x = p.x + 0.16f * gn(V(p.z * 1.4f, p.y * 0.7f, 0.3f), 311) + 0.10f * p.z;
+	int i = x < CUTX[0] ? 0 : x < CUTX[1] ? 1 : 2;
+	auto at = [&](int k) { return dot(LID[k].n, p) - LID[k].d; };
+	float d = at(i);
+	for (int k = 0; k < 2; k++) { float v = std::fabs(x - CUTX[k]); int o = i == k ? k + 1 : i == k + 1 ? k : -1; if (o >= 0 && v < std::fabs(d)) { float e = at(o); d = d > 0 ? std::fmin(d, std::hypot(std::fmax(e, 0.0f), v)) : std::fmax(d, -std::hypot(std::fmax(-e, 0.0f), v)); } }
+	return d;
 }
 // 船头上新崩掉的一片：上头平着断，左边斜着断，往右下敞开。负的在里头
 static float scar_at(v3 w) {
@@ -71,18 +85,27 @@ static float rocks(v3 p, float* in_hole = nullptr) {
 	const float jag = 0.12f * strata(w.x < 0 ? bl : br, w, 0.62f, 33, 1.4f) + 0.05f * strata(w.x < 0 ? bl : br, w, 0.21f, 34, 0.9f);
 	const v3 e = V(w.x + (w.x < 0 ? jag : -jag), w.y, w.z);                               // 两头的边也一层一层地出来进去，不是一刀切齐
 	// 左
+	const float bite = w.x + 0.30f * gn(V(w.x * 0.5f, 0.3f, 4.4f), 207) + 0.16f * facets(V(w.x, 0.0f, w.z), 0.55f, 208);
+	const float shelf = step01(-1.55f, -1.95f, bite);                                     // 第三层往上缩进去半米，留下一级台子，朝前、朝右斜着，逆光扫得到
 	float a = pile(bl, LAY, [&](int i) {
 		float jz = 0.13f * gn(V(w.z * 1.0f, i * 3.7f, 1.0f), 201) + 0.05f * gn(V(w.z * 3.1f, i * 3.7f, w.y), 202), jx = 0.05f * gn(V(w.x * 0.8f, i * 2.9f, 4.0f), 203);
 		float f1 = 0.300f * (w.x + 1.90f) - 0.055f * (w.y - 4.5f) + 0.95f * (w.z - 0.32f), f2 = -0.260f * (w.x + 1.90f) - 0.045f * (w.y - 4.5f) + 0.965f * (w.z - 0.32f);
 		float front = smax(f1, f2, 0.05f) - LZ[i] - jx - rl + tl;
+		if (i >= 3) front += shelf * (i == 3 ? 0.60f : 0.46f);
 		if (i == 6) front += 0.42f * step01(-2.26f, -2.34f, w.x + 0.05f * gn(V(w.y * 2.0f, 0, 0), 204) + 0.10f * (w.y - 6.0f));       // 左上角掉了一大块
 		if (i < 2) front += (i ? 0.40f : 0.58f) * step01(-3.5f, -1.5f, w.x + 0.25f * gn(V(w.x * 1.3f, 0.7f, 0.2f), 206));       // 船头底下掏进去，越靠近口子越深
 		float lip = (w.x - (LX[i] + 0.11f * (w.y - LY[i]) - 0.22f * w.z + jz)) * 0.97f + 1.15f * tl;
 		float back = (LL[i] + 0.10f * gn(V(i * 5.1f, w.z, 0.3f), 205) - w.x - 0.05f * (w.y - 4.0f) + 0.2f * w.z) * 0.97f;
 		return std::fmax(std::fmax(front, lip), back);
 	});
-	a = smax(a, bl - 8.02f + top + 0.35f * step01(-1.6f, -2.6f, w.x), k);
-	a = smax(a, slant(w, 0.18f, 7.32f, 0.20f) + 0.10f * (top - 0.2f) + 0.05f * facets(p, 0.5f, 98), 0.03f);
+	a = smax(a, std::fmax(lid(w) + 0.035f * facets(w * V(1, 0.6f, 1), 0.62f, 99), bl - 8.10f + 0.6f * top * step01(-0.5f, -1.1f, w.z)), 0.03f);
+	a = smax(a, slant(w, 0.30f, 7.25f, 0.20f) + 0.05f * facets(p, 0.5f, 98), 0.03f);
+	{	// 台面：从里头的墙脚往前往右斜下来，一块一块断得高低不齐
+		static const v3 N = norm(V(0.24f, 1.0f, 0.40f));
+		const float in = 0.20f + 0.30f * (w.x + 1.90f) * (w.x > -1.90f ? -1.0f : 1.0f), step_ = 0.13f * (rnd1((int)std::floor(bite * 1.6f + 0.2f), 209) - 0.5f);
+		const float cut = dot(N, w - V(-2.8f, 3.06f + 0.158f * 2.8f + step_, in - 0.12f)) + 0.045f * facets(w * V(1, 0.6f, 1), 0.40f, 210);
+		if (bl < 3.20f) a = smax(a, std::fmin(cut, 9.0f) - 4.0f * (1.0f - shelf), 0.02f);
+	}
 	a = std::fmin(a, mass(e, PIER, rl * 0.8f, 0.45f * top, k));
 	a = std::fmin(a, mass(e, PIER2, rl * 0.6f, 0.25f * top, k));
 	a = std::fmin(a, mass(w, FOOT, rl * 0.7f, 0.10f * top, k));
@@ -98,7 +121,7 @@ static float rocks(v3 p, float* in_hole = nullptr) {
 		if (i == 6) s = smax(s, slant(w, 1.95f, 5.52f, -0.34f) + facet, 0.02f);
 		return s;
 	});
-	b = smax(b, br - 7.25f + 0.7f * top, k);
+	b = smax(b, br - 7.25f + 0.25f * top, k);
 	b = std::fmin(b, mass(e, RG, 0.0f, 0.1f * top, k));
 	b = std::fmin(b, fallen_d(p, SLAB));
 	float core = std::fmin(mass(e, CORE, 0.0f, 0.3f * top, k), mass(w, PLUG, 0.0f, 0.4f * top, k));
@@ -107,7 +130,7 @@ static float rocks(v3 p, float* in_hole = nullptr) {
 	float xa = lip_l(w.y) - 0.35f - 0.10f * in, xb = 1.62f - 0.031f * w.y * w.y - 0.10f * in + 0.45f * step01(-0.95f, -0.25f, w.z);
 	float hole = smax(xa - w.x, w.x - xb, 0.10f) * 0.93f;
 	hole = smax(hole, (0.02f + 0.13f * in + 0.07f * gn(p * 1.7f, 31)) - p.y, 0.16f);
-	hole = std::fmax(hole, -2.78f - p.z);
+	hole = std::fmax(hole, -2.50f - p.z);
 	if (in_hole) *in_hole = hole;
 	core = smax(core, -hole, 0.05f);
 	b = smax(b, -(hole + 0.05f), 0.05f);
@@ -117,7 +140,6 @@ static const fallen F[] = {
 	{{ 1.16f, 0.40f,  0.02f}, {0.74f, 0.15f, 0.44f},  0.35f, -0.30f,  0.86f, 1, 0.02f},          // 靠在右壁上的一块大板
 	{{-0.66f, 0.10f,  0.66f}, {0.40f, 0.22f, 0.30f}, -0.30f,  0.15f, -0.16f, 2, 0.03f},
 	{{ 2.02f, 0.12f,  0.80f}, {0.50f, 0.30f, 0.34f},  0.22f,  0.12f,  0.20f, 3, 0.03f},
-	{{ 0.54f, 4.42f, -0.40f}, {0.40f, 0.30f, 0.34f},  0.42f,  0.22f,  0.52f, 14, 0.02f},          // 卡在上头的一块
 	{{-3.12f, 0.02f,  0.86f}, {0.30f, 0.20f, 0.22f},  0.55f,  0.12f,  0.20f, 5, 0.03f},
 	{{ 0.24f, 0.03f,  0.94f}, {0.20f, 0.12f, 0.16f},  0.85f,  0.12f,  0.10f, 6, 0.02f},
 	{{ 2.95f, 0.04f,  0.92f}, {0.24f, 0.17f, 0.20f},  0.15f,  0.22f, -0.30f, 7, 0.02f},
@@ -132,6 +154,10 @@ static float drips(v3 p, on_drip* at = nullptr) {
 	for (const drip& k : D) { on_drip o{0, 0, 9, 1, 0, 0}; float e = drip_d(p, k, &o); if (at && e < d && o.i) *at = o; d = std::fmin(d, e); }
 	return d;
 }
+static v3 turned(v3 p, v3& n) { return follow(F, p, n); }
+static const coat& MAIN() { static const coat c("marble_cliff_05", 0.95f, 0.80f, -8.0f, 11.3f, 2.6f, 1.35f); return c; }      // 跟崖壁同一张，取另一处
+static const coat& FINE() { static const coat c("rock_face_03", 0.28f, 0.95f, 35.0f, 0.7f, 0.4f, 0.9f, 0.4f); return c; }            // 崖壁那几件的细处也是这一张
+static float grit(v3 p) { return drips(p) < 0.03f ? 0.15f : mix(0.55f, 1.0f, step01(-0.12f, 0.22f, gn(p * 0.55f, 93))); }      // 一片静一片碎
 static float floor_y(float x, float z) { return 0.14f - 0.40f * step01(0.10f, 1.20f, z) + 0.09f * gn(V(x * 1.3f, 0, z * 1.3f), 61) + 0.05f * gn(V(x * 3.1f, 0, z * 3.1f), 62); }
 static float shape(v3 p) {
 	float d = rocks(p);
@@ -150,7 +176,7 @@ static float fresh(v3 p) { return slid(p) ? 0.0f : step01(0.03f, -0.02f, scar_at
 // 雨冲出沟来的只有几处：船头顶上那一圈，左头和右头各一道；别处的层和平面留着
 static float gutter(v3 p) {
 	float b = lay_of(p), hang = gn(V(p.x * 1.7f, p.y * 0.25f, p.z * 1.7f), 89);
-	float cap = slid(p) ? 0.45f * step01(5.2f, 5.9f, b + 0.7f * hang) * step01(0.05f, 0.35f, gn(V(p.x * 1.9f, 0.3f, p.z * 1.2f), 86)) : step01(6.5f, 7.3f, b + 1.3f * hang);
+	float cap = slid(p) ? 0.45f * step01(5.2f, 5.9f, b + 0.7f * hang) * step01(0.05f, 0.35f, gn(V(p.x * 1.9f, 0.3f, p.z * 1.2f), 86)) : 0.8f * step01(6.6f, 7.5f, b + 1.3f * hang) * step01(0.02f, 0.30f, gn(V(p.x * 1.5f, 0.7f, p.z * 0.9f), 85));      // 一处一处地冲，中间留着完整的棱
 	float run = bell(p.x + 2.95f + 0.10f * gn(V(p.y * 0.8f, 0, 0), 87), 0.24f) * step01(2.2f, 3.4f, p.y) + 0.8f * bell(p.x - 3.30f, 0.30f) * step01(1.0f, 1.8f, p.y);
 	return sat(std::fmax(cap, run)) * (1.0f - fresh(p));
 }
@@ -165,10 +191,11 @@ extern "C" void prepare() {
 	erode(G, QUICK ? 40000 : 70000, QUICK ? 200 : 300, 0.0016f, 0.075f, 1.10f, 0.55f, 1, rainy);
 	redistance(G, 6);
 	field big = G;
+	LOD_G = MAIN().lod(c * 0.5f);
 	fill(G, BOX.lo, BOX.hi, c * 0.5f, [&](v3 p) {
 		float d = big.at(p);
 		if (std::fabs(d) > 0.12f) return d;
-		return d + 0.0040f * gn(p * 15.0f, 83) + 0.010f * facets(p * V(1.3f, 1, 1.3f), 0.20f, 97) * step01(-0.1f, 0.25f, gn(p * 1.4f, 98)) - 0.009f * strata(bed(p), p, 0.105f, 27, 0.7f) * step01(-0.1f, 0.3f, gn(p * 0.9f, 99));
+		return crust(big, p, d) + 0.010f * facets(p * V(1.3f, 1, 1.3f), 0.20f, 97) * step01(-0.1f, 0.25f, gn(p * 1.4f, 98)) - 0.022f * strata(bed(p), p, 0.150f, 27, 0.8f) * step01(-0.15f, 0.30f, gn(p * 0.7f, 99));
 	});
 	erode(G, QUICK ? 60000 : 130000, QUICK ? 200 : 300, 0.0006f, 0.036f, 0.60f, 0.45f, 2, drizzle);
 	knock(G, QUICK ? 600 : 1300, 0.025f, 0.13f, 7, [&](v3 p, v3 n) { return step01(0.08f, 0.2f, p.y) * std::fmax(0.35f, fresh(p)) * step01(-0.15f, 0.2f, gn(p * 1.3f, 88) + 0.3f * fresh(p)) * (drips(p) < 0.05f ? 0.0f : 1.0f); }, true);
@@ -186,7 +213,7 @@ static const seam SEAM[] = {{2.05f, 0.030f, 0.028f, 171}, {6.45f, 0.026f, 0.024f
 static const float LOW = 0.35f;
 // 黑水痕从薄层那道坎底下挂下来，一宽三细，长短不一
 static const inkline INK[] = {{1, -2.42f, 0.15f, 5.30f, 2.9f, 1}, {1, -2.02f, 0.045f, 5.22f, 3.8f, 2}, {1, -2.78f, 0.035f, 5.36f, 4.3f, 3}, {1, 2.30f, 0.09f, 4.05f, 2.4f, 4}, {1, -1.45f, 0.030f, 5.14f, 4.4f, 5}};
-static float crown(v3 p) { return slid(p) ? 0.35f * step01(0.5f, 0.0f, 7.25f - bed(p)) : step01(1.9f, 0.1f, 8.05f - bed(p)); }
+static float crown(v3 p) { return slid(p) ? 0.35f * step01(0.5f, 0.0f, 7.25f - bed(p)) : 0.55f * step01(1.1f, 0.05f, -lid(p)); }
 static float sore(v3 p) { return step01(0.10f, 0.35f, gn(p * 0.7f + V(2, 0, 5), 113)) * std::fmax(bell(bed(p) - 1.62f, 0.28f), bell(bed(p) - 4.92f, 0.16f)); }
 static float polish(v3 p) { return 0.0f; }
 static float flood(v3 p) { return 0.0f; }

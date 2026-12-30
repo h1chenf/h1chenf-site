@@ -6,6 +6,7 @@ static const box BOX = {{-2.24f, -0.06f, -1.00f}, {2.24f, 2.62f, 1.02f}};
 #include "erode.hpp"
 #include "cave.hpp"
 #include "cave_drip.hpp"
+#include "cave_scan.hpp"
 
 static float bed(v3 p) { return p.y + 0.09f * p.x + 0.05f * gn(p * 0.6f, 71) + 0.015f * gn(p * 2.1f, 72); }
 static const float ROOF = 1.72f;
@@ -31,9 +32,23 @@ static const drip D[] = {
 	hang( 1.70f, -0.03f, 0.19f, 0.034f,  0.00f, 0.00f, 5, 0.0f, 14),
 	hang( 1.82f,  0.02f, 0.10f, 0.032f,  0.01f, 0.00f, 5, 0.0f, 15),
 };
+// 细细的一丛管子：刚开始长的都是这样，挤在几处，长短不齐
+static inline float straws(v3 p) {
+	float d = 9.0f;
+	if (p.y > ROOF + 0.12f || p.y < ROOF - 0.42f) return d;
+	const float w = 0.052f; const int c = (int)std::floor(p.x / w);
+	for (int i = c - 1; i <= c + 1; i++) {
+		const float x = (i + 0.2f + 0.6f * rnd1(i, 301)) * w, many = step01(-0.05f, 0.30f, gn(V(x * 1.9f, 0.4f, 0.7f), 302));
+		if (rnd1(i, 303) > 0.75f * many || std::fabs(x) > 1.95f) continue;
+		const float z = seam_z(x) + 0.075f * (rnd1(i, 304) - 0.5f) * 2.0f, L = 0.04f + 0.27f * sqr(rnd1(i, 305)) * many, q = (ROOF + 0.02f - p.y) / L, dx = p.x - x - 0.006f * gn(V(p.y * 9.0f, i * 1.3f, 0.2f), 306), dz = p.z - z;
+		d = std::fmin(d, std::fmax(std::sqrt(dx * dx + dz * dz) - (0.0140f - 0.0045f * sat(q)) - 0.02f * sqr(sat(1.0f - q * L / 0.03f)), (q - 1.0f) * L * 0.9f));
+	}
+	return d;
+}
 static float stems(v3 p, on_drip* at = nullptr) {
 	float d = 9.0f;
 	if (p.y > ROOF + 0.30f) return d;
+	d = straws(p);
 	for (const drip& k : D) {
 		if (std::fabs(p.x - k.at.x - 0.5f * k.bx) > 3.0f * k.r + 0.16f) continue;
 		on_drip o{0, 0, 9, 1, 0, 0}; float e = drip_d(p, k, &o);
@@ -70,6 +85,9 @@ static float roof(v3 p) {
 	return d + 0.010f * facets(p, 0.20f, 73);
 }
 static float shape(v3 p) { return smin(roof(p), stems(p), 0.022f); }
+static const coat& MAIN() { static const coat c("marble_cliff_05", 0.70f, 0.70f, 4.0f, 2.1f, 6.3f, 1.0f, 0.5f); return c; }          // 跟洞壁、洞口同一张，取另一处
+static const coat& FINE() { static const coat c("rock_2", 0.20f, 0.85f, 0.0f, 0.4f, 0.2f, 0.8f, 0.5f); return c; }
+static float grit(v3 p) { return p.y > ROOF + 0.35f ? 1.0f : mix(0.22f, 1.0f, step01(0.015f, 0.06f, stems(p))); }                 // 钟乳石身上只贴一点岩石的纹
 extern "C" void prepare() {
 	const float c = QUICK ? 0.012f : 0.008f;
 	fill(G, BOX.lo, BOX.hi, c, shape, 2.4f);
@@ -79,8 +97,12 @@ extern "C" void prepare() {
 		knock(G, QUICK ? 160 : 260, 0.022f, 0.09f, 5, [&](v3 p, v3 n) { return rock(p); });
 		knock(G, QUICK ? 160 : 300, 0.012f, 0.05f, 7, [&](v3 p, v3 n) { return 0.5f * rock(p); }, true);
 	}
+	field big = G;
+	const float f = QUICK ? 0.010f : 0.0055f;
+	LOD_G = MAIN().lod(f);
+	fill(G, BOX.lo, BOX.hi, f, [&](v3 p) { return crust(big, p, big.at(p)); }, 1.8f);
 	keep_big(G);
-	redistance(G, 3);
+	redistance(G, 4);
 }
 // ==== 往下只管细处和颜色，改了不用重新淋雨 ====
 static float body(v3 p) { return G.at(p); }
@@ -118,7 +140,11 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 	Paint c = rock_coat(p, n, flow, ao, cave, edge);
 	if (p.y > ROOF + 0.05f) return c;
 	on_drip a{0, 0, 9, 1, 0, 0};
-	if (stems(p, &a) > 0.02f || !a.i || a.face < 0.05f) return c;
+	if (stems(p, &a) > 0.02f || !a.i) return c;
+	// 一绺一绺竖着的深浅：水从哪儿淌，哪儿就干净发白，两边沾着泥
+	float wash = gn(V(std::cos(a.ang) * 2.2f + a.i, p.y * 0.8f, std::sin(a.ang) * 2.2f), 753) + 0.5f * gn(V(std::cos(a.ang) * 6.0f + a.i, p.y * 1.6f, std::sin(a.ang) * 6.0f), 754);
+	c.alb = c.alb * (1.0f + 0.45f * wash) * mix(0.72f, 1.10f, step01(0.0f, 0.6f, a.t));
+	if (a.face < 0.05f) return c;
 	float hole; float ring = drip_rings(a, &hole);
 	c.alb = mix(c.alb, V(0.46f, 0.44f, 0.40f) * (1.0f + 0.42f * ring) * (1.0f - 0.85f * hole), 0.9f * a.face);
 	c.rough = mix(c.rough, 0.80f, a.face); c.damp *= 1.0f - 0.6f * a.face;

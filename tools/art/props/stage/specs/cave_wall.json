@@ -119,17 +119,17 @@
    3.0
   ],
   [
-   7.2,
-   0.5,
-   -0.9,
-   3.8,
-   3.0,
+   7.9,
+   0.55,
+   -1.25,
+   4.4,
+   3.4,
    1.6
   ],
   [
    -1.0,
-   7.35,
-   -3.3,
+   7.75,
+   -3.7,
    6.4,
    3.6,
    2.4
@@ -151,9 +151,9 @@
    2.6
   ],
   [
-   7.3,
+   6.95,
    5.0,
-   -1.9,
+   -1.7,
    3.4,
    5.6,
    2.2
@@ -178,7 +178,13 @@
     -2.6
    ],
    "damp": 1,
-   "wet": 0.6
+   "wet": 0.6,
+   "grain": {
+    "tex": "@TEX@/zc_grain_dark_rock_02.png",
+    "tile": 2.0,
+    "bump": 0.6,
+    "tone": 0.5
+   }
   },
   {
    "glb": "@MODELS@/zc_drip_seam.glb",
@@ -189,7 +195,13 @@
     -2.4
    ],
    "damp": 1,
-   "wet": 0.6
+   "wet": 0.6,
+   "grain": {
+    "tex": "@TEX@/zc_grain_dark_rock_02.png",
+    "tile": 2.0,
+    "bump": 0.6,
+    "tone": 0.5
+   }
   },
   {
    "glb": "@MODELS@/zc_rim_dam.glb",
@@ -200,7 +212,13 @@
     0
    ],
    "damp": 1,
-   "wet": 0.6
+   "wet": 0.6,
+   "grain": {
+    "tex": "@TEX@/zc_grain_dark_rock_02.png",
+    "tile": 2.0,
+    "bump": 0.6,
+    "tone": 0.5
+   }
   },
   {
    "glb": "@MODELS@/zc_rim_dam.glb",
@@ -211,7 +229,13 @@
     0
    ],
    "damp": 1,
-   "wet": 0.6
+   "wet": 0.6,
+   "grain": {
+    "tex": "@TEX@/zc_grain_dark_rock_02.png",
+    "tile": 2.0,
+    "bump": 0.6,
+    "tone": 0.5
+   }
   },
   {
    "glb": "@MODELS@/zc_rim_dam_water.glb",
