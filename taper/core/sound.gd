@@ -23,6 +23,7 @@ var on: bool = true
 var heard: Array[String] = []        ## 刚放过哪些，自检看这个。关着声音也记
 var air: String = ""                 ## 现在是哪种地方
 var hush: bool = false
+var rain_db: float = 0.0             ## 他在设置里把雨调小了几分贝
 var table: Dictionary = {}
 var _snd: Dictionary[String, Array] = {}
 var _last: Dictionary[String, int] = {}
@@ -108,7 +109,7 @@ func step() -> void:
 	_veil.y = move_toward(_veil.y, _veil_to.y, _veil_by.y)
 	_pass.cutoff_hz = exp(_veil.x)
 	AudioServer.set_bus_effect_enabled(_bus, 0, _veil.x < log(CLEAR) - 0.001)
-	AudioServer.set_bus_volume_db(_bus, _veil.y)
+	AudioServer.set_bus_volume_db(_bus, _veil.y + rain_db)
 	var want: String = _place().get("rain", "")
 	for k: String in RAINS:
 		_amount[k] = move_toward(_amount[k], float(k == want), _cross)
@@ -123,6 +124,17 @@ func step() -> void:
 
 func _place() -> Dictionary:
 	return table["places"].get(air, {})
+
+
+## 他在设置里调的，0 到 10，10 就是对好的那么大。总音量在限幅后头减，不改别的。
+func set_loud(all: int, rain: int) -> void:
+	AudioServer.set_bus_volume_db(0, _db(all))
+	AudioServer.set_bus_mute(0, all <= 0)
+	rain_db = _db(rain)
+
+
+static func _db(n: int) -> float:
+	return maxf(linear_to_db(pow(clampf(n / 10.0, 0.0, 1.0), 2.0)), -80.0)
 
 
 ## 走到哪种地方了，用几格换过去。
