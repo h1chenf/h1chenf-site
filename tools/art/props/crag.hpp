@@ -187,7 +187,7 @@ template <class S, class T> static void hew(const box& all, const work& k, S bas
 	plug(G, SHUT);
 	tell("窄缝填浅");
 	drizzle(G, drops(B, k.per * 7.0f), 260, k.bite * 0.2f, k.fine * 2.7f, 0.65f, 0.012f, 2, [&](v3 p, v3 n) { return where(p, n) * step01(-0.05f, 0.30f, n.y); });      // 小雨只在朝天、往后仰的面上刻细沟；立着的面刻出来像木纹
-	trim(G, 0.065f);
+	trim(G, NECK);
 	keep_big(G);
 	remeasure(G, 5);
 	tell("小雨淋完");

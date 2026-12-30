@@ -1,5 +1,6 @@
 """正面有没有漏洞：holes.py 套名 [套名…]。照游戏里的镜头（三十米外、左中右各站一次）把朝前的面画一遍，
-轮廓里头没盖住的地方就是洞：背光、封在后头的黑壳会从那儿露出来。印出每个洞在哪儿（米）、多大；比 3 厘米见方小的不算。"""
+轮廓里头没盖住的地方就是洞：背光、封在后头的黑壳会从那儿露出来。轮廓外头单独一粒、跟大块不挨着的，画面上就是一块悬在半空的石头，也报。
+印出每处在哪儿（米）、多大；比 3 厘米见方小的不算。"""
 import json, os, struct, sys
 import numpy as np
 from scipy.ndimage import binary_fill_holes, label
@@ -19,7 +20,7 @@ for s in sys.argv[1:]:
 	for name, v, t in read(f'{KIT}/models/{s}.glb'):
 		if name.endswith('_shell'): continue
 		back = 'cliff_b' in s or 'cliff_c' in s
-		seen = []
+		seen, loose = [], []
 		for x in (-6.0, 0.0, 6.0):
 			eye = np.array([x, 3.7 + (0.6 if back else 0), 29.8 + (8.0 if back else 0)]); r = v - eye; k = eye[2] / -r[:, 2]; q = r[:, :2] * k[:, None] + eye[:2]        # 投到 z = 0 那张平面上
 			lo = q.min(0); w, h = np.ceil((q.max(0) - lo) / PX).astype(int) + 3; m = np.zeros((h, w), bool); c = (q - lo) / PX + 1
@@ -33,7 +34,11 @@ for s in sys.argv[1:]:
 			for i in range(1, n + 1):
 				Y, X = np.nonzero(L == i); area = len(Y) * PX * PX
 				if area > 0.0009: seen.append((area, x, *(np.array([X.mean(), Y.mean()]) * PX + lo)))
-		bad += len(seen); seen.sort(reverse=True)
+			L, n = label(m, np.ones((3, 3))); size = np.bincount(L.ravel())[1:] * PX * PX
+			for i in np.flatnonzero((size > 0.0009) & (size < 0.08 * size.max())) + 1:
+				Y, X = np.nonzero(L == i); loose.append((size[i - 1], x, *(np.array([X.mean(), Y.mean()]) * PX + lo)))
+		bad += len(seen) + len(loose); seen.sort(reverse=True); loose.sort(reverse=True)
 		print('%s　%s' % (name, '没有洞' if not seen else '%d 处漏：' % len(seen)))
 		for area, x, X, Y in seen[:12]: print('   镜头在 x %+.0f：洞在 x %+.2f  y %+.2f，约 %.0f 厘米见方' % (x, X, Y, 100 * np.sqrt(area)))
+		for area, x, X, Y in loose[:12]: print('   镜头在 x %+.0f：悬着一粒，在 x %+.2f  y %+.2f，约 %.0f 厘米见方' % (x, X, Y, 100 * np.sqrt(area)))
 sys.exit(bad > 0)

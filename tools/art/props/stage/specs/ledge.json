@@ -13,24 +13,25 @@
    "at": [
     0,
     0,
-    -3.0
+    -5.8
    ],
    "damp": 1,
    "wet": 0.4,
    "far": {
     "key_gain": 0.06,
     "sheen": 0.2,
-    "haze": 0.9,
+    "haze": 0.74,
     "haze_foot": 0.0,
     "haze_from": -6.0,
     "haze_high": 3.0,
-    "haze_light": 0.255,
-    "haze_deep": 0.035,
-    "haze_front": -2.9,
-    "haze_gap": 0.93,
+    "haze_light": 0.252,
+    "haze_deep": 0.075,
+    "haze_front": -5.7,
+    "haze_gap": 0.945,
     "haze_gap_from": 0.0,
     "haze_gap_to": -3.5,
-    "haze_gap_fade": 5.0
+    "haze_gap_fade": 5.0,
+    "haze_low": 0.5
    },
    "shadow": false
   },
@@ -38,18 +39,18 @@
    "glb": "@MODELS@/zc_cliff_h.glb",
    "tex": "@TEX@",
    "at": [
-    4.3,
+    4.9,
     0,
-    -1.75
+    -2.6
    ],
    "damp": 1,
    "wet": 0.5,
    "far": {
-    "key_gain": 0.35,
-    "sheen": 0.4,
-    "haze": 0.1,
+    "key_gain": 0.14,
+    "sheen": 0.3,
+    "haze": 0.17,
     "haze_from": 0.0,
-    "haze_rise": 0.0115,
+    "haze_rise": 0.026,
     "haze_light": 0.255
    },
    "shadow": false,
@@ -64,12 +65,12 @@
    "block": [
     60,
     0.05,
-    5.0
+    9.4
    ],
    "at": [
     0,
     -0.22,
-    -3.7
+    -5.9
    ]
   },
   {
