@@ -43,6 +43,7 @@ func _init() -> void:
 ##   gate   [从, 到] 这几格里再按 J 才出第二刀，过了就收
 ##   plunge、slam   断岳：贯落从哪起来回放、落地从哪接
 ##   sill   翻窗：窗台在哪、第几格手撑上去、第几格出窗。怎么用见 hero.gd 的 _over_sill
+##   lamp   点灯：第几格手碰到、停到第几格，那时候指头在身前多远、离地多高。怎么用见 hero.gd 的 _to_lamp
 func _add(id: String, c: Dictionary) -> void:
 	var m: Dictionary = {"id": c.get("as", id), "title": c["title"], "start": int(c["start"]), "n": int(c["n"]),
 		"adv": PackedFloat32Array(c.get("adv", [])), "lift": PackedFloat32Array(c.get("lift" if id == "loco" or id in AIR or c.has("sill") else "foot", [])),
@@ -50,7 +51,7 @@ func _add(id: String, c: Dictionary) -> void:
 		"through": c.get("through", []), "safe": c.get("safe", []), "turn": int(c.get("turn", -1)), "air": id in AIR,
 		"blend": int(c.get("blend", 5)), "grab": int(c.get("grab", 0)), "drop": int(c.get("drop", 0)),
 		"slide": float(c.get("slide", 0.0))}
-	for x: String in ["guard", "gap", "rope", "thread", "riposte", "land", "sill"]:
+	for x: String in ["guard", "gap", "rope", "thread", "riposte", "land", "sill", "lamp"]:
 		if c.has(x):
 			m[x] = c[x]
 	if c.has("next_air"):

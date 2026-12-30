@@ -63,6 +63,19 @@ func tap(action: String) -> void:
 	release(action)
 
 
+## 在灯跟前按一下，等他的手碰到灯。返回等了几格，没点、点到一半不点了 = -1。
+func light() -> int:
+	var h: Node3D = main.hero
+	await tap("use")
+	for i: int in 150:
+		if not h.lighting():
+			return -1
+		if h._lit:
+			return i + 2
+		await ticks(1)
+	return -1
+
+
 ## 把人放到某处，站稳。
 func put(x: float, y: float = 0.0) -> void:
 	release()

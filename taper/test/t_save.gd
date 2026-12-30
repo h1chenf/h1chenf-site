@@ -1,5 +1,5 @@
 extends RefCounted
-## 灯和存档：灯跟前按一下点亮、回满血；碎了在最后用过的那盏边上醒，头一次碎、一盏没点过回修锁铺；写盘、读回来一样，写坏了用上一份。
+## 灯和存档：灯跟前按一下，伸手点亮、回满血；碎了在最后用过的那盏边上醒，头一次碎、一盏没点过回修锁铺；写盘、读回来一样，写坏了用上一份。
 
 const Lamps: GDScript = preload("res://world/lamps.gd")
 const Save: GDScript = preload("res://core/save.gd")
@@ -16,8 +16,10 @@ func run(test: Node) -> void:
 	h = m.hero
 	_new()
 	await _light()
+	await _hand()
 	await _not_now()
 	await _wake()
+	await _rise()
 	await _apart()
 	await _disk()
 	await _again()
@@ -73,12 +75,15 @@ func _light() -> void:
 		await _by(id, -0.5)
 		h.hp = 1
 		await t.tap("use")
-		t.ok(l.lit and h.hp == h.full and m.save.lamp == id, "%s：跟前按一下，点着，回满血，记下来" % id, [l.lit, h.hp, m.save.lamp])
+		t.ok(not l.lit and h.hp == 1 and m.save.lamp != id, "%s：按下去手才抬，灯还没亮" % id)
+		await _until(func() -> bool: return h._lit, 60)
+		t.ok(l.lit and h.hp == h.full and m.save.lamp == id, "%s：手一碰到，点着，回满血，记下来" % id, [l.lit, h.hp, m.save.lamp])
 		t.ok(l.power() < 0.3, "是慢慢亮起来的", l.power())
 		await t.ticks(int(l.LIGHT))
 		t.ok(l.power() == 1.0 and l.visible, "亮足了", l.power())
+		await t.ticks(60)
 		h.hp = 1
-		await t.tap("use")
+		await t.light()
 		t.ok(h.hp == h.full and l.power() < 0.8, "再按是歇脚：回满血，火晃一下", [h.hp, l.power()])
 		await t.ticks(int(l.SWAY))
 		t.ok(l.power() == 1.0, "晃完还亮着", l.power())
@@ -86,7 +91,86 @@ func _light() -> void:
 	t.ok(_lamp("yakou").power() == 1.0, "走开再回来，点过的一上来就亮着")
 
 
-## 半空里、出着招、正打着，都不算。
+func _until(done: Callable, most: int) -> int:
+	for i: int in most:
+		if done.call():
+			return i
+		await t.ticks(1)
+	return -1
+
+
+## 从哪儿按、脸朝哪边、手里有没有刀，手都正好碰到灯穗；人对着灯，站得不远不近。碰到以前不听方向，碰到以后马上能走。
+func _hand() -> void:
+	_new()
+	var c: Dictionary = h.moves.get_move("lamp")
+	var worst: Array = [0.0]
+	var slow: Array = [0]
+	var off_: Array = []
+	for id: String in Lamps.ALL:
+		for k: int in 11:
+			for face: int in [1, -1]:
+				var x: float = Lamps.ALL[id]["x"] + (k - 5) * 0.17 - m.room.origin.x
+				await _by(id, (k - 5) * 0.17)
+				h.reset(h_at(x), face)
+				if k % 2 == 0:
+					h.blade.hold(true)
+					h._keep = h.Nums.SHEATHE
+				await t.ticks(4)
+				var what: String = "%s 离灯 %.2f 朝%s" % [id, (k - 5) * 0.17, "右" if face > 0 else "左"]
+				var n: int = await t.light()
+				var wrist: Vector3 = h.figure.bone_at("hand_L")
+				var want: Vector2 = h._lamp - Vector2(0.039 * h.facing, 0.136)          # 手腕比指头低 13.6 厘米、靠后 3.9 厘米
+				var got: Vector2 = Vector2(h.position.x + wrist.x, h.position.y + wrist.y)
+				var far: float = (h._lamp.x - h.position.x) * h.facing
+				if n < 0 or far < 0.27 or far > 0.43:
+					off_.append([what, n, far])
+				if got.distance_to(want) > worst[0]:
+					worst = [got.distance_to(want), what]
+				if n > slow[0]:
+					slow = [n, what]
+	t.ok(off_.is_empty(), "离灯不到一米，哪儿按、脸朝哪边都点得着；停下来对着灯，离它三四十厘米", off_)
+	t.ok(worst[0] < 0.015, "手正好碰到灯穗", worst)
+	t.ok(slow[0] < 100, "最慢也用不了一秒半", slow)
+	await _by("yakou", -0.35)
+	await t.tap("use")
+	var at: float = h.position.x
+	t.hold("left")
+	await _until(func() -> bool: return h._lit, 60)
+	t.ok(h._lit and absf(h.position.x - at) < 0.02, "手没碰到以前按方向不走开，灯照样点着", [h._lit, h.position.x - at])
+	await t.ticks(2)
+	t.ok(h._by == "loco" and not h.lighting(), "碰到以后，按着方向的马上就走", h._by)
+	await t.ticks(40)
+	t.release()
+	t.ok(h.position.x < at - 0.5 and h.facing == -1, "走得开", h.position.x - at)
+
+
+func h_at(x: float) -> Vector2:
+	return Vector2(x, m.room.height(x))
+
+
+## 醒来：单膝着地，不按键就自己站起来，按着方向的，听得见键的那一格就走。
+func _rise() -> void:
+	_new()
+	await _by("yakou")
+	await t.light()
+	m.save.deaths = 1
+	var hips: Callable = func() -> float: return h.figure.bone_at("hips").y
+	for go: bool in [false, true]:
+		h.hp = 0
+		h._die()
+		await t.ticks(m.DIE[0] + m.DIE[1] + 2)
+		var x: float = h.position.x
+		t.ok(hips.call() < 0.5 and h.is_on_floor() and not h.blade.held, "醒来的时候单膝着地，刀在背上", hips.call())
+		if go:
+			t.hold("right")
+		await t.ticks(m.DIE[2] + m.DIE[3] / 2 + 3)
+		t.ok((h.position.x > x + 0.01) == go, "按着方向，听得见键的那一格就走" if go else "没按就不动", h.position.x - x)
+		t.release()
+		await t.ticks(90)
+		t.ok(hips.call() > 0.85 and h._by == "loco", "站起来了", [hips.call(), h._by])
+
+
+## 半空里、出着招、正打着，都不算。点到一半跳了、闪了、挨了打，也不算。
 func _not_now() -> void:
 	_new()
 	await _by("yakou")
@@ -99,6 +183,16 @@ func _not_now() -> void:
 	await t.ticks(4)
 	await t.tap("use")
 	t.ok(m.save.lamp == "", "出着招按不算")
+	for k: String in ["jump", "dodge", "attack", "parry", ""]:
+		await _by("yakou", -0.35)
+		await t.tap("use")
+		await t.ticks(6)
+		if k == "":
+			h._take_hit(h.position.x + 1.0, 1, false, load("res://foes/post.gd").new())
+		else:
+			await t.tap(k)
+		await t.ticks(60)
+		t.ok(m.save.lamp == "" and not h.lighting(), "手抬到一半%s，不点了" % (("按" + str(h.pad.Keys.SAY[k])) if k != "" else "挨了一下"), [m.save.lamp, h.lighting()])
 	await _by("yajiao")
 	var w: Node3D = m.foes()[0]
 	w._go("idle")
@@ -122,7 +216,7 @@ func _wake() -> void:
 	t.ok(m.room_id == "shop" and absf(h.position.x - m.room.spawn.x) < 0.02 and h.is_on_floor() and m.save.deaths == 1, "一盏没点过，回修锁铺屋里", [m.room_id, h.position])
 	_new()
 	await _by("yakou")
-	await t.tap("use")
+	await t.light()
 	await _die()
 	t.ok(m.room_id == "shop" and h.hp == h.full and m.save.lamp == "yakou", "头一次碎，点过灯也拉回修锁铺", [m.room_id, m.save.lamp])
 	m.enter_room("cliff")
@@ -130,7 +224,7 @@ func _wake() -> void:
 	await _die()
 	t.ok(_woke_by("yakou") and _lamp("yakou").lit, "再碎，不用重新歇，在崖脚碎了，回崖边路那盏边上醒", [m.room_id, h.position])
 	await _by("yajiao")
-	await t.tap("use")
+	await t.light()
 	m.enter_room("pavilion")
 	await t.ticks(4)
 	await _die()
@@ -139,7 +233,7 @@ func _wake() -> void:
 	await t.ticks(120)
 	t.ok(m.room_id == "cliff" and h.hp == h.full and m.foes()[0].state == "wall", "醒来站着不动没事：影子还在墙上，也没走出门")
 	await _by("yakou")
-	await t.tap("use")
+	await t.light()
 	await _by("yakou", -6.0)
 	await _die()
 	t.ok(_woke_by("yakou"), "回头再歇过前一盏，就回前一盏；同一间里碎的也一样", [m.room_id, h.position])
@@ -179,7 +273,7 @@ func _disk() -> void:
 	m.save.on = true
 	t.ok(not m.save.fetch() and m.save.fresh(), "盘上没有，就是从头开始")
 	await _by("yakou")
-	await t.tap("use")
+	await t.light()
 	m.save.deaths = 1
 	m.save.beat("pavilion")
 	m.enter_room("cliff")
@@ -231,7 +325,7 @@ func _again() -> void:
 	await _by("yajiao")
 	m.save.deaths = 1
 	m.save.die()
-	await t.tap("use")
+	await t.light()
 	for id: String in ["cliff", "crane"]:
 		m.enter_room(id)
 		m.pause.open()

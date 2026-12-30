@@ -65,6 +65,7 @@ var _fall: int = -1                  # 倒下以后走到第几格，-1 = 没倒
 var _door: int = -1                  # 换房间走到第几格，-1 = 没在换
 var _way: Dictionary = {}            # 正要走的那个口子
 var _dropping: bool = false          # 刚翻出窗，脚还没沾地：雨先闷着
+var _lamp: Node3D                    # 他正伸手去点的那盏灯
 var _beaten: Dictionary[String, bool] = {}       # 哪几间的对手打赢过了，走回去它不再站起来；按 Z 能再打
 var _slow: int = 0                   # 慢镜还有几个物理帧
 var _slow_rate: float = 1.0
@@ -102,6 +103,7 @@ func _ready() -> void:
 	hero.trod.connect(_on_trod)
 	hero.grazed.connect(_on_grazed)
 	hero.died.connect(_on_died)
+	hero.touched.connect(_on_touched)
 	set_loud()
 	_build_ui()
 	picks.keep = not alone
@@ -282,11 +284,9 @@ func wake() -> void:
 	var to: String = at.get("room", Lamps.HOME)
 	if to != room_id:
 		_open(to)
-	if at.is_empty():
-		_stand(room.spawn)
-		return
-	var x: float = at["x"] + Lamps.STAND - room.origin.x
-	_stand(Vector2(x, room.height(x)))
+	var x: float = room.spawn.x if at.is_empty() else at["x"] + Lamps.STAND - room.origin.x
+	_stand(room.spawn if at.is_empty() else Vector2(x, room.height(x)))
+	hero.wake()
 	for l: Node3D in lamps():
 		if l.id == save.lamp:
 			l.touch()
@@ -519,23 +519,38 @@ func _all_down() -> bool:
 
 # ---------------- 灯 ----------------
 
-## 跟前有灯就点上、歇脚：回满血，存盘，以后碎了在这儿醒。站稳了才行；正打着不行，灯火窜一下给他看。
+## 跟前有灯，他就伸手去点；点着的，是歇脚。站稳了才行；正打着不行，灯火窜一下给他看。
 func _rest() -> bool:
+	if hero.lighting():
+		return true
 	if not room.kept or not hero.is_on_floor() or hero.busy() or not hero.mv.is_empty():
 		return false
 	for l: Node3D in lamps():
 		var at: Dictionary = Lamps.ALL[l.id]
 		if at["room"] == room_id and absf(hero.position.x + room.origin.x - at["x"]) < Lamps.REACH:
+			_lamp = l
 			if fighting():
-				sound.act("sway" if l.lit else "gasp")
-				l.refuse()
-				return true
-			sound.act("sway" if l.lit else "light")
-			save.rest(l.id)
-			l.touch()
-			hero.hp = hero.full
+				_refuse()
+			else:
+				hero.light(cam.seen(l.at + Vector3(0.0, Lamps.TASSEL, 0.0) - room.origin))
 			return true
 	return false
+
+
+func _refuse() -> void:
+	sound.act("sway" if _lamp.lit else "gasp")
+	_lamp.refuse()
+
+
+## 手碰到灯了：亮起来（点着的晃一下），回满血，存盘，以后碎了在这儿醒。
+func _on_touched() -> void:
+	if fighting():                          # 走过去的这几步里打起来了
+		_refuse()
+		return
+	sound.act("sway" if _lamp.lit else "light")
+	save.rest(_lamp.id)
+	_lamp.touch()
+	hero.hp = hero.full
 
 
 # ---------------- 走到头，换一间 ----------------

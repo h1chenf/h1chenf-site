@@ -2,7 +2,7 @@ extends CharacterBody3D
 ## 主角：走跑跳闪、架刀、平砍和另外六招、技能。规矩照旧试玩版的 player.gd，重写成按格走、按米算。
 ## main 每一格叫一次 step()，中间什么都不自己跑，练功房才能一格一格放。
 ##
-## 身子归谁管：loco（走、跑、停、转身、影穿、跳）、出招（mv）、架刀、挨打、翻窗。看得见的人是 figure。
+## 身子归谁管：loco（走、跑、停、转身、影穿、跳）、出招（mv）、架刀、挨打、翻窗、点灯和醒来。看得见的人是 figure。
 ## 没事刀背在背上，两手空着；有敌人冲他来、或者按了出招架刀，才拔出来（blade.gd）。
 ## 招的数在 moves.gd，手感的数在 nums.gd。敌人那边认哪几样，看 foes/foe.gd。
 
@@ -11,6 +11,7 @@ signal struck(foe: Node3D, hit: Dictionary)       ## 砍中了，hit 里有什�
 signal parried(at: Vector2)
 signal trod(run: bool, land: bool)               ## 一只脚沾地：跑着的、跳下来落地的
 signal grazed                                     ## 擦着刀躲开了
+signal touched                                    ## 伸出去的手碰到灯了
 signal was_hit
 signal died                                       ## 血没了，碎开
 
@@ -93,8 +94,12 @@ var _dodge_from: int = 1             # 按影穿的时候画着朝哪边：往�
 var _seen: Dictionary[String, int] = {}          # 影穿起步时，敌人的哪一块在前面（1）还是后面（-1）
 var _graze_done: bool = false        # 这一次影穿已经擦过一刀了
 var _broken: bool = false            # 硬架重招，架崩了
-var _guard: String = ""              # 架刀放的是哪一段：刀在手里的 guard、背着的 guard_back、架住了的 guard_took（往后滑）、guard_stay（脚下不动）
-var _guard_t: int = 0                # 放到第几格
+var _still: String = ""              # 站在原地放的是哪一段。架刀：刀在手里的 guard、背着的 guard_back、架住了的 guard_took（往后滑）、guard_stay（脚下不动）；点灯 lamp、醒来 wake
+var _still_t: int = 0                # 放到第几格
+var _lamp: Vector2 = Vector2.INF     # 正去点的灯在哪儿；INF = 没有
+var _lit: bool = false               # 手碰到它了
+var _shift: Vector2 = Vector2.ZERO   # 边抬手边挪到站得正好的地方：往前一共挪几米（负的是退），起步的时候一格走几米
+var _shift_n: int = 0                # 用几格挪完
 var _keep: int = 0                   # 没敌人在打、也没动过刀，再过几格把刀收起来
 var _run_up: int = 0                 # 按了跳，正往窗台跑：往哪边；0 = 没有
 var _sill: Vector2                   # 正翻着的那个窗台
@@ -130,6 +135,7 @@ func _init() -> void:
 func reset(at: Vector2, face: int = 1) -> void:
 	_drop_move()                            # 先停招：停招会改朝向、改高低
 	_drop_vault()
+	_lamp = Vector2.INF
 	position = Vector3(at.x, at.y, 0.0)
 	velocity = Vector3.ZERO
 	facing = face
@@ -168,6 +174,7 @@ func carry(by: Vector3) -> void:
 	_was_at += by
 	_now_at += by
 	_run_up = 0
+	_lamp = Vector2.INF
 	figure.carry(by)
 
 
@@ -204,6 +211,8 @@ func step() -> void:
 	var dir: int = pad.side()
 	if _run_up != 0:
 		_rush(dir)
+	if _lamp != Vector2.INF:
+		dir = _to_lamp(dir)
 	var push_x: float = _step_move() if not mv.is_empty() else 0.0
 	if vault_t >= 0:
 		_over_sill(dir)
@@ -229,8 +238,8 @@ func _count_down() -> void:
 	var had: bool = blade.held
 	blade.step()
 	_ring_blade(had)
-	if _by == "guard":
-		_guard_t += 1
+	if _in_place():
+		_still_t += 1
 	_push = move_toward(_push, 0.0, Nums.PUSH_DECAY / TICK)
 	_glide_v = move_toward(_glide_v, 0.0, 26.25 / TICK)
 	_tap_t += 1
@@ -298,6 +307,8 @@ func _tread() -> void:
 
 
 func _wants_run(dir: int) -> bool:
+	if _lamp != Vector2.INF and not _lit:
+		return false                            # 走过去点灯，不跑
 	if _run_off > Nums.RUN_KEEP:
 		_run_lock = false
 	if dir == 0:
@@ -457,6 +468,93 @@ func _drop_vault() -> void:
 	collision_mask = 1
 
 
+# ---------------- 点灯、醒来 ----------------
+
+## 去点灯，at = 灯看着在哪儿。够不着的自己走到跟前，再伸手；手碰上去那一格喊 touched，main 那边灯才亮、才回血存盘。
+## 碰到以前不听方向键，按别的（跳、闪、架刀、出招）就不点了。碰到以后按什么都能走开。
+func light(at: Vector2) -> void:
+	_lamp = at
+	_lit = false
+
+
+## 正去点灯，或者手还没放下来。
+func lighting() -> bool:
+	return _lamp != Vector2.INF
+
+
+## 从单膝着地站起来，按什么都能马上走开。
+func wake() -> void:
+	_stay("wake", 0)
+	_draw()
+	_was_at = _now_at
+
+
+## 去点灯的这一格往哪边走。正走着的，走到这几格里停得下来的地方就伸手，边停边抬；跑过了的先停住再回头。
+func _to_lamp(dir: int) -> int:
+	var clip: Dictionary = moves.get_move("lamp")
+	if busy() or not mv.is_empty() or parry_pose > 0 or _aloft():
+		_lamp = Vector2.INF
+		return dir
+	if _by == "rest" and _still == "lamp":
+		if not _lit:
+			_lit = _still_t >= int(clip["lamp"]["touch"])
+			if _lit:
+				touched.emit()
+			return 0
+		if dir != 0 or _still_t >= int(clip["n"]):
+			_lamp = Vector2.INF
+		return dir
+	var far: float = _lamp.x - position.x
+	var side: int = _drawn_face() if absf(far) < Nums.LAMP_UNDER else int(signf(far))
+	far *= side
+	if pad.hit("left" if side > 0 else "right"):
+		_lamp = Vector2.INF                     # 改主意了，往另一边走
+		return dir
+	var by: float = velocity.x / TICK * side
+	var stop_in: float = by * Nums.LAMP_STOP * 0.5          # 照现在的快慢，匀着慢下来还要滑多远
+	if by < -0.005 or stop_in > maxf(far, 0.0):
+		return 0
+	if _drawn_face() != side:
+		facing = side
+		return side if far > Nums.LAMP_NEAR.y else 0
+	if far - stop_in > Nums.LAMP_NEAR.y:
+		return side
+	facing = side
+	_stay("lamp", Nums.LAMP_STOP)
+	_shift = Vector2(far - clampf(far - stop_in, Nums.LAMP_NEAR.x, Nums.LAMP_NEAR.y), by)
+	_shift_n = Nums.LAMP_STOP
+	return 0
+
+
+## 边抬手边挪的那几格，这一格往前挪几米：接着原来的快慢，匀着挪到，停稳。
+func _shifting() -> float:
+	if _still_t >= _shift_n:
+		return 0.0
+	var at: Callable = func(u: float) -> float: return _shift.x * u * u * (3.0 - 2.0 * u) + _shift.y * _shift_n * u * (1.0 - u) * (1.0 - u)
+	return at.call((_still_t + 1.0) / _shift_n) - at.call(float(_still_t) / _shift_n)
+
+
+## 站在原地放一段，用 n 格揉过去。
+func _stay(id: String, n: int) -> void:
+	blade.clear()
+	_still = id
+	_still_t = 0
+	_shift_n = 0
+	_take("rest", n, n)
+
+
+## 站在原地放着一段：架刀、点灯、醒来。
+func _in_place() -> bool:
+	return _by == "guard" or _by == "rest"
+
+
+## 灯挂得高低远近不一样，左手比动作里多伸多少，手才正好碰上。
+func _lean_in() -> Vector2:
+	var c: Dictionary = moves.get_move("lamp")["lamp"]
+	var w: float = minf(smoothstep(c["up"], c["touch"], _still_t), 1.0 - smoothstep(c["hold"], c["down"], _still_t))
+	return Vector2((_lamp.x - position.x) * facing - c["hand"][0], _lamp.y - position.y - c["hand"][1]).clamp(-Nums.LAMP_LEAN, Nums.LAMP_LEAN) * w
+
+
 func _can_dodge() -> bool:
 	return not busy() and _dodge_cd <= 0 and not (mv.get("id", "") == "duanyue" and mt < int(mv["free"]))
 
@@ -537,8 +635,8 @@ func parry() -> void:
 func _on_guard(id: String, from: int, n: int) -> void:
 	_keep = Nums.SHEATHE
 	blade.clear()
-	_guard = id
-	_guard_t = from
+	_still = id
+	_still_t = from
 	_take("guard", n, 4)
 
 
@@ -1042,7 +1140,7 @@ func _mind_blade() -> void:
 	var fight: bool = _foes().any(func(f: Foe) -> bool: return f.fighting())
 	if fight:
 		_keep = Nums.SHEATHE
-	if not mv.is_empty() or hurt_t > 0 or vault_t >= 0 or _by == "guard":
+	if not mv.is_empty() or hurt_t > 0 or vault_t >= 0 or _in_place():
 		return
 	var how: String = "_run" if running and not _aloft() else ""
 	if blade.sheathing() and blade.held and _keep > 0:
@@ -1056,8 +1154,8 @@ func _mind_blade() -> void:
 
 ## 踩着地走一格，返回往右挪几米。
 func _walk(dir: int) -> float:
-	if _by == "guard" and dir == 0 and dodge_t < 0 and loco.ask == 0 and _guard_t < int(moves.get_move(_guard)["n"]):
-		return 0.0                              # 架刀那段还没放完，又没按方向：接着放，放完人就站直了
+	if _in_place() and dir == 0 and dodge_t < 0 and loco.ask == 0 and _still_t < int(moves.get_move(_still)["n"]):
+		return _shifting() * facing if _by == "rest" else 0.0          # 那段还没放完，又没按方向：接着放，放完人就站直了
 	if dodge_t < 0 and dir != 0 and test_move(global_transform.translated(Vector3(0.0, 0.05, 0.0)), Vector3(0.04 * dir, 0.0, 0.0)):
 		dir = 0                                 # 顶着墙：站住，不在原地蹬腿。抬起一点再探，坡不算墙
 	var air: bool = dodge_t >= 0 and not test_move(global_transform, Vector3(0.0, -0.12, 0.0))
@@ -1066,7 +1164,7 @@ func _walk(dir: int) -> float:
 		loco.look = drawn
 		loco.enter(drawn, dir, running, facing, _landed > 0, air, _best_door.bind(drawn))
 		_landed = 0
-		_take("loco", 6)
+		_take("loco", 10 if _by == "rest" else 6)          # 跪着、举着手就走开的，差得远，多给几格
 	if dir == 0 and loco.ask == 0:
 		loco.look = facing
 	loco.pace = move_toward(loco.pace, Nums.STEPS if figure.soles.climbing(position.x, dir) else 1.0, 0.05)
@@ -1219,12 +1317,12 @@ func _draw() -> void:
 	figure.on_ground = is_on_floor() and _vy <= 0.0 and not _aloft()
 	if vault_t >= 0:
 		figure.on_ground = not _out and vault_t < int(_vault_clip()["sill"]["leave"])
-	var clip: Dictionary = mv if not mv.is_empty() else (moves.get_move(_guard) if _by == "guard" and hurt_t <= 0 else {})
-	if not clip.is_empty() and int(clip["grab"]) > 0 and (mt if not mv.is_empty() else _guard_t) >= int(clip["grab"]):
+	var clip: Dictionary = mv if not mv.is_empty() else (moves.get_move(_still) if _in_place() and hurt_t <= 0 else {})
+	if not clip.is_empty() and int(clip["grab"]) > 0 and (mt if not mv.is_empty() else _still_t) >= int(clip["grab"]):
 		if not blade.held:
 			sound.blade("quick")
 		blade.hold(true)                        # 手搭上刀柄了
-	blade.shift(clip, mt if not mv.is_empty() else _guard_t)
+	blade.shift(clip, mt if not mv.is_empty() else _still_t)
 	figure.held = blade.held
 	figure.hitch = blade.hitch
 	var over: Array[Array] = blade.over()
@@ -1240,8 +1338,12 @@ func _draw() -> void:
 	elif vault_t >= 0:
 		var v: Dictionary = _vault_clip()
 		_pose(v, vault_t, facing, -v["lift"][vault_t])
-	elif _by == "guard":                        # 正顿着的时候按了往身后闪：这一格还没轮到闪，先别翻过去
-		_pose(clip, mini(_guard_t, int(clip["n"]) - 1), facing if dodge_t < 0 else _dodge_from)
+	elif _in_place():                           # 正顿着的时候按了往身后闪：这一格还没轮到闪，先别翻过去
+		if lighting() and _still == "lamp":
+			figure.nudge = _lean_in()
+			if blade.held:                      # 刀还在手里：右胳膊照拿着刀站的样子
+				over = [[moves.loco_start + loco.at("idle", 0), 1.0, figure.RIGHT]]
+		_pose(clip, mini(_still_t, int(clip["n"]) - 1), facing if dodge_t < 0 else _dodge_from, 0.0, over)
 	elif loco.active:                           # 拿着刀、空着手是两套，身子一样，只差两条胳膊：刀刚拿起来（刚收好）的几格里揉过去
 		var base: int = moves.loco_start if blade.held else moves.loco_back
 		var now: int = base + loco.id

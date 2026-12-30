@@ -38,6 +38,7 @@ var held: bool = true                ## 刀在手里；不在就背在背上
 var soles: Soles = Soles.new()       ## 石阶上腿怎么踩
 var part: float = 0.0                ## 石阶上走跑放得快，落在两格中间：往第 toward 格走了几成。只管下一次 show_frame
 var toward: int = 0
+var nudge: Vector2 = Vector2.ZERO    ## 左手比动作里多往前、往上伸几米（点灯）。只管下一次 show_frame
 
 var _sk: Skeleton3D
 var _body: MeshInstance3D
@@ -97,6 +98,7 @@ var _hilt: int = 0                               # 刀、右手、胸口在引�
 var _hand: int = 0
 var _chest: int = 0
 var _right: PackedInt32Array = []                # 右肩、大臂、小臂、手、刀，在引擎里第几根
+var _left: PackedInt32Array = []                 # 左大臂、小臂、手，在引擎里第几根
 var _chain: PackedInt32Array = []                # 从根到刀这一串骨头，各是数据里第几根
 var _spine: int = 0
 var _carry: Transform3D                          # 背着的时候，刀在胸口的哪儿、朝哪
@@ -167,6 +169,8 @@ func _init() -> void:
 	_arms[0].append(names.find("sword"))
 	for k: int in _arms[0]:
 		_right.append(_at[k])
+	for k: int in _arms[1].slice(1):
+		_left.append(_at[k])
 	for a: Array in [_arm_pos, _arm_rot, _end_pos, _end_rot]:
 		a.resize(_right.size())
 	var up_from: int = _hilt
@@ -363,6 +367,10 @@ func show_frame(f: int, to: int, to_up: float = 0.0, over: Array[Array] = [], la
 			_lay(o[0], o[1], o[2])
 	elif _arm < _arm_n:
 		_bring(_pace(float(_arm) / float(_arm_n)))
+	if nudge != Vector2.ZERO:
+		var arm: Array[Transform3D] = _globals(_pos, _rot)
+		_reach(arm, _left, arm[_left[2]].origin + Vector3(nudge.x, nudge.y, 0.0))
+		nudge = Vector2.ZERO
 	if held:
 		_clear(on_ground and (mixed or not over.is_empty()))
 	else:

@@ -253,7 +253,7 @@ func _lets_go() -> void:
 	t.ok(n >= 0 and w.hp < w.full and m.fighting(), "他站着不过去，它挥手送别", [n, w.state])
 	n += await _until(func() -> bool: return not m.fighting(), 200)
 	t.ok(n > 130 and n < 170, "从够不着他到不打了，两秒半上下", n)
-	await t.tap("use")
+	await t.light()
 	t.ok(h.hp == h.full and m.save.lamp == "yajiao", "这就能歇脚了", [h.hp, m.save.lamp])
 	var look: Node3D = w.look
 	var jump: float = 0.0

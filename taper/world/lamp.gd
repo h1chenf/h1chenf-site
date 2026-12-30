@@ -7,6 +7,7 @@ const SWAY: float = 72.0             ## 晃一下用几格
 const GASP: float = 26.0             ## 点不着：窜一下又灭，用几格
 
 var id: String = ""
+var at: Vector3                      ## 灯笼正中，地图上的位置
 var lit: bool = false
 var _ink: ShaderMaterial             # 灯笼在的那块网格的料子
 var _glow: ShaderMaterial            # 光晕的料子，空的 = 这间房里不画光晕
@@ -15,8 +16,9 @@ var _sway: float = SWAY
 var _gasp: float = GASP
 
 
-func setup(name_: String, ink: ShaderMaterial, glow: ShaderMaterial) -> void:
+func setup(name_: String, where: Vector3, ink: ShaderMaterial, glow: ShaderMaterial) -> void:
 	id = name_
+	at = where
 	_ink = ink
 	_glow = glow
 	add_to_group("lamp")
