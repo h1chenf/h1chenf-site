@@ -214,10 +214,10 @@ func column(at: Vector3, r: float, h: float, mat: Material, seed_: int) -> MeshI
 			var b: Vector3 = grid[j * seg + (i + 1) % seg]
 			var c: Vector3 = grid[(j + 1) * seg + i]
 			var d: Vector3 = grid[(j + 1) * seg + (i + 1) % seg]
-			for q: Vector3 in [a, c, b, b, c, d]:
+			for q: Vector3 in [a, b, c, b, d, c]:
 				st.add_vertex(q)
 	for i: int in seg:                       # 顶
-		for q: Vector3 in [Vector3(0.0, h, 0.0), grid[rings * seg + (i + 1) % seg], grid[rings * seg + i]]:
+		for q: Vector3 in [Vector3(0.0, h, 0.0), grid[rings * seg + i], grid[rings * seg + (i + 1) % seg]]:
 			st.add_vertex(q)
 	st.index()
 	st.generate_normals()
@@ -266,9 +266,9 @@ func _lump(size: Vector3, bevel: float, amp: float, seed_: int, grain: float) ->
 				var b: Vector3 = pts[j * (nu + 1) + i + 1]
 				var c: Vector3 = pts[(j + 1) * (nu + 1) + i]
 				var d2: Vector3 = pts[(j + 1) * (nu + 1) + i + 1]
-				var tri: Array[Vector3] = [a, b, c, b, d2, c]
+				var tri: Array[Vector3] = [a, c, b, b, c, d2]        # 引擎认顺着钟走的那一面是外头
 				if sgn < 0.0:
-					tri = [a, c, b, b, c, d2]
+					tri = [a, b, c, b, d2, c]
 				for w: Vector3 in tri:
 					st.add_vertex(w)
 	st.index()

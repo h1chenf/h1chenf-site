@@ -79,6 +79,20 @@ func run(t: Node) -> void:
 		var n: PackedVector3Array = room.stage.Kit.soften(hard, room.stage.CLIFF_SOFT).surface_get_arrays(0)[Mesh.ARRAY_NORMAL]
 		return 1 if n[1].distance_to(n[3]) < 0.01 else 2
 	t.ok(bent.call(20.0) == 1 and bent.call(80.0) == 2, "石崖上浅折抹平，大棱留着", [bent.call(20.0), bent.call(80.0)])
+	# 自己搭的石块、石头、柱子，面都朝外。朝里的话，近处看见的是箱子里头，受光也是反的
+	var stand: Material = StandardMaterial3D.new()
+	var inside: Array = []
+	for q: Array in [["石块", room.stage.kit.block(Vector3.ZERO, Vector3(1.0, 0.6, 0.8), stand, 3)], ["石头", room.stage.kit.rock(Vector3.ZERO, 0.6, stand, 5)], ["柱子", room.stage.kit.column(Vector3.ZERO, 0.2, 2.0, stand, 7)]]:
+		var a: Array = q[1].mesh.surface_get_arrays(0)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		var full: float = 0.0                    # 照引擎认的正面算围出来多大一块，面朝里就是负的
+		for i: int in range(0, ix.size(), 3):
+			full += v[ix[i]].dot((v[ix[i]] - v[ix[i + 2]]).cross(v[ix[i]] - v[ix[i + 1]])) / 6.0
+		if full <= 0.0:
+			inside.append(q[0])
+		q[1].free()
+	t.ok(inside.is_empty(), "石块、石头、柱子的面都朝外", inside)
 	# 每样效果单独关、再开，不报错；档位来回换
 	var look: Node = room.look
 	var was: Dictionary = look.on.duplicate()
