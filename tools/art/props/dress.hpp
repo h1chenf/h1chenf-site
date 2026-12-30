@@ -62,8 +62,8 @@ static void plug(field& f, float r) {
 		for (int k = 0; k < c.nz; k++) for (int j = 0; j < c.ny; j++) for (int i = 0; i < c.nx; i++) { float& a = c.a[((size_t)k * c.ny + j) * c.nx + i]; a = fn(a, c.o + V((float)i, (float)j, (float)k) * c.h); }
 	};
 	const int rounds = (int)std::ceil(r / c.h * 2.5f) + 5;
-	each([&](float, v3 p) { return f.at(p); }); redistance(c, rounds);
-	each([&](float a, v3) { return a - r; }); redistance(c, rounds);
+	each([&](float, v3 p) { return f.at(p); }); remeasure(c, rounds);
+	each([&](float a, v3) { return a - r; }); remeasure(c, rounds);
 	#pragma omp parallel for schedule(static)
 	for (int k = 0; k < f.nz; k++) for (int j = 0; j < f.ny; j++) for (int i = 0; i < f.nx; i++) {
 		float& a = f.a[((size_t)k * f.ny + j) * f.nx + i];
@@ -77,7 +77,7 @@ static inline void tell(const char* what) { if (std::getenv("TELL")) std::fprint
 template <class S, class T> static void quarry(const box& all, const work& k, S base, T where) {
 	const box B = part(all);
 	if (WAKING) { if (!draft() && !std::getenv("TAPER_FORM")) LOD_G = MAIN().lod(k.fine); return; }
-	if (std::getenv("TAPER_FORM")) { pour(G, B.lo, B.hi, std::fmax(0.030f, std::fmax(B.hi.x - B.lo.x, B.hi.y - B.lo.y) / 190.0f), base, k.slack); keep_big(G); redistance(G, 4); return; }                     // 只要个粗壳：不淋雨，几秒
+	if (std::getenv("TAPER_FORM")) { pour(G, B.lo, B.hi, std::fmax(0.030f, std::fmax(B.hi.x - B.lo.x, B.hi.y - B.lo.y) / 190.0f), base, k.slack); keep_big(G); remeasure(G, 4); return; }                     // 只要个粗壳：不淋雨，几秒
 	const float c = draft() ? k.rough * 1.15f : k.rough;
 	field near;
 	tell("开工");
@@ -86,9 +86,9 @@ template <class S, class T> static void quarry(const box& all, const work& k, S 
 	if (draft()) {
 		#pragma omp parallel for
 		for (size_t i = 0; i < near.a.size(); i++) near.a[i] += WORN.a[i];
-		G = std::move(near); plug(G, SHUT); trim(G, 0.085f); keep_big(G); redistance(G, 4); return;
+		G = std::move(near); plug(G, SHUT); trim(G, 0.085f); keep_big(G); remeasure(G, 4); return;
 	}
-	redistance(near, 4);
+	remeasure(near, 4);
 	soften(near, 2, 0.6f, [](v3) { return 1.0f; });
 	LOD_G = MAIN().lod(k.fine);
 	pour(G, B.lo, B.hi, k.fine, [&](v3 p) { return dress(base(p) + WORN.at(p), near, p); }, k.slack + 0.4f);
@@ -98,7 +98,7 @@ template <class S, class T> static void quarry(const box& all, const work& k, S 
 	drizzle(G, drops(B, k.per * 7.0f), 260, k.bite * 0.2f, k.fine * 2.7f, 0.65f, 0.012f, 2, where);
 	trim(G, 0.065f);
 	keep_big(G);
-	redistance(G, 5);
+	remeasure(G, 5);
 	tell("小雨淋完");
 }
 #endif

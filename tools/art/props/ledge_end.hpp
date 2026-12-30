@@ -8,7 +8,7 @@ static float stepped(float x, float wide, int seed) {        // 下沿、上沿�
 static float bed_d(v3 p, const bed& b, int i) {
 	const float s = level(p) + b.tip * (p.x - 0.5f * (b.x0 + b.x1)), k = 1.0f / std::sqrt(1 + DIP * DIP + BACKFALL * BACKFALL), thick = b.s1 - b.s0, thin = step01(0.45f, 0.22f, thick);
 	const float zf = b.z + 0.055f * gn(V(p.x * 0.55f, i * 3.1f, 0), 11) * (1 - 0.5f * thin);
-	float top = b.s1 + 0.028f * gn(V(p.x * 0.8f, p.z * 0.8f, i * 5.0f), 12) + 0.018f * stepped(p.x + 0.4f * p.z, 0.9f, 100 + i), bot = b.s0 + 0.045f * stepped(p.x - 0.3f * p.z, 0.7f, 200 + i) * (1 - 0.6f * thin) + 0.32f * std::fmax(zf - p.z, 0.0f);
+	float top = b.s1 + 0.028f * gn(V(p.x * 0.8f, p.z * 0.8f, i * 5.0f), 12) + 0.018f * stepped(p.x + 0.4f * p.z, 0.9f, 100 + i), bot = b.s0 + 0.045f * stepped(p.x - 0.3f * p.z, 0.7f, 200 + i) * (1 - 0.6f * thin) + (thin > 0 && b.s0 < -1.9f ? 0.30f * std::fmax(zf - p.z, 0.0f) : 0.0f);      // 只有最底下吊着的薄片往后往上收；别的往后收了，层和层中间就看得穿
 	float up = (s - top) * k, low = (bot - s) * k, mid = (s - 0.5f * (top + b.s0)) / (0.5f * thick);
 	float front = p.z - zf + (0.060f * mid * mid + 0.035f * std::fmax(-mid, 0.0f)) * std::fmin(thick, 1.0f);                      // 前脸鼓一点，底下收得多一点
 	const float y0 = 0.5f * (b.s0 + b.s1) - DIP * b.x0, y1 = 0.5f * (b.s0 + b.s1) - DIP * b.x1;
@@ -29,7 +29,7 @@ static float form(v3 z) {
 }
 static float torn(v3 p) {                                    // 哪儿碎：两头、下沿的断口碎成小块，厚层中间整的
 	float r = std::fabs(gone(p)) + 0.05f;
-	for (const bed& b : T) { const float s = level(p), in = std::fmax(std::fmax(b.s0 - s, s - b.s1), 0.0f); r = std::fmin(r, std::fmin(std::fabs(p.x - b.x0), std::fabs(p.x - b.x1)) + in + (b.s1 - b.s0 > 0.45f ? 0.10f : 0.0f)); }
+	for (const bed& b : T) { if (b.s1 - b.s0 < 0.30f) continue; const float s = level(p), in = std::fmax(std::fmax(b.s0 - s, s - b.s1), 0.0f); r = std::fmin(r, std::fmin(std::fabs(p.x - b.x0), std::fabs(p.x - b.x1)) + in + 0.06f); }      // 薄石板的断口自己画，别再劈，劈出来都是渣
 	return step01(0.42f, 0.06f, r);
 }
 static const shards S = shatter(V(0, -1.2f, -2.6f), V(4.6f, 2.2f, 2.2f), LAY, -6, {V(4.2f, 1.5f, 1.7f), V(0.34f, 0.17f, 0.30f), 0.035f, 2.5f, 0.16f, 0.06f}, SEED, torn);
@@ -42,12 +42,12 @@ static float base(v3 p) {
 static float fresh(v3 p) { return step01(0.14f, 0.02f, gone(p)) * step01(-0.35f, 0.1f, gn(p * 0.9f, 91)); }
 extern "C" void prepare() {
 	EDGE = 0.75f; SHUT = 0.07f;
-	hew(BOX, {0.024f, 0.0095f, 1.7f, 500, 0.0008f, 0.070f, 1.0f}, base, [](v3 p, v3 n) { return (n.y > -0.25f ? 1.0f : 0.0f) * (1 - 0.8f * fresh(p)); });
+	hew(BOX, {0.024f, 0.0095f, 1.7f, 500, 0.0008f, 0.070f, 1.0f}, base, [](v3 p, v3 n) { return step01(-0.05f, 0.40f, n.y) * (1 - 0.8f * fresh(p)); });      // 栈道和上头的崖挡着雨，立着的面淋不着：只刻朝天的面
 }
 // ==== 往下只管细处和颜色，改了不用重新淋雨 ====
 static float body(v3 p) { return G.at(p); }
 #ifndef TONE_
-#define TONE_ 0.58f
+#define TONE_ 0.72f
 #endif
 static const float TONE = TONE_;
 static float lip(v3 p) { return 99.0f; }

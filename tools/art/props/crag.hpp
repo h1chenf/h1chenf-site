@@ -2,6 +2,7 @@
 // 三米以下的层理、裂缝、崩口、雨水冲的印子照真崖来。每件取不同的一段，所以没有重样的。
 // 用法跟 coat 一样：static const crag& MAIN() { static const crag c("coastal_cliff_02", …); return c; }，prepare() 里叫 hew(…)（不叫 quarry）。
 #pragma once
+#include <type_traits>
 #include "cliff.hpp"
 #include "scan.hpp"
 
@@ -49,6 +50,7 @@ struct relief {
 			a.push_back(std::move(z));
 		}
 	}
+	static void bend(float f, float* w) { const float g = 1 - f; w[0] = g * g * g / 6; w[1] = (4 - 6 * f * f + 3 * f * f * f) / 6; w[2] = (4 - 6 * g * g + 3 * g * g * g) / 6; w[3] = f * f * f / 6; }
 	// u 往右、v 往上，从这一块的左下角量（米）。出了边就照镜子折回来
 	template <class T> float read(const std::vector<T> level::*what, float u, float v, float lod) const {
 		lod = clampf(lod, 0.0f, (float)a.size() - 1.001f); int k = (int)lod; float t = lod - k, o[2] = {0, 0};
@@ -57,7 +59,10 @@ struct relief {
 			const level& g = a[k + q]; const float s = 1.0f / (px * (float)(1 << (k + q)));
 			float x = clampf(fold(u * s, (float)g.w) - 0.5f, 0.0f, g.w - 1.001f), y = clampf(fold(h * px * s - v * s, (float)g.h) - 0.5f, 0.0f, g.h - 1.001f);
 			int i = (int)x, j = (int)y; float fx = x - i, fy = y - j; const T* p = &(g.*what)[(size_t)j * g.w + i];
-			o[q] = mix(mix((float)p[0], (float)p[1], fx), mix((float)p[g.w], (float)p[g.w + 1], fx), fy);
+			if constexpr (std::is_same<T, float>::value) {           // 高低用圆滑的插法（三次样条）：直线插出来的折痕会在斜光底下织出一片布纹
+				float wx[4], wy[4]; bend(fx, wx); bend(fy, wy); o[q] = 0;
+				for (int b = 0; b < 4; b++) { const T* r = &(g.*what)[(size_t)clampi(j + b - 1, 0, g.h - 1) * g.w]; float e = 0; for (int c = 0; c < 4; c++) e += wx[c] * r[clampi(i + c - 1, 0, g.w - 1)]; o[q] += wy[b] * e; }
+			} else o[q] = mix(mix((float)p[0], (float)p[1], fx), mix((float)p[g.w], (float)p[g.w + 1], fx), fy);
 		}
 		return t > 0.01f ? mix(o[0], o[1], t) : o[0];
 	}
@@ -83,7 +88,7 @@ struct crag {
 	v3 push(v3 p, v3 n, float l) const {
 		const float a[3] = {n.x, n.y, n.z}; float o[3];
 		for (int k = 0; k < 3; k++) {
-			const float w = clampf(a[k] * 5.0f, -1.0f, 1.0f); if (std::fabs(w) < 0.02f) { o[k] = 0; continue; }
+			const float w = step01(0.22f, 0.55f, std::fabs(a[k])) * (a[k] < 0 ? -1.0f : 1.0f); if (std::fabs(w) < 0.0015f) { o[k] = 0; continue; }      // 稍微歪一点的立面不许吃朝天那张的起伏，不然竖着拉出一道一道的丝
 			v3 q = spot(k, p, a[k]); float e = gain * zoom * of(k).read(&relief::level::H, q.x, q.y, l) * (k == 1 ? flat : 1.0f); o[k] = w * cap * std::tanh(e / cap);
 		}
 		return V(o[0], o[1], o[2]);
@@ -104,9 +109,33 @@ static const crag& MAIN();
 #define LULL(p) V(1, 1, 1)                                    // 哪儿不许推：路压着的台面要平，两头要跟旁边接上（三个方向各几成）
 #endif
 // 自己设计的大形，没贴真崖以前的，存成格子
-static field MID;
+static field MID, WAY;                                       // WAY 是 MID 揉过的一份：只拿来问这一点朝哪边
+// 往哪边推得一点一点地变：直接在 MID 上量，相邻两格能差出十来度，推出来是一格一格的布纹
+static void aimed(float wide) {
+	const int S = 2, R = std::max(1, (int)(wide / (S * MID.h) + 0.5f));
+	WAY.o = MID.o + V(0.5f, 0.5f, 0.5f) * MID.h; WAY.h = MID.h * S; WAY.nx = MID.nx / S; WAY.ny = MID.ny / S; WAY.nz = MID.nz / S; WAY.a.assign((size_t)WAY.nx * WAY.ny * WAY.nz, 0.0f);
+	#pragma omp parallel for
+	for (int k = 0; k < WAY.nz; k++) for (int j = 0; j < WAY.ny; j++) for (int i = 0; i < WAY.nx; i++) {
+		float s = 0; for (int c = 0; c < 8; c++) s += MID.raw(i * S + (c & 1), j * S + (c >> 1 & 1), k * S + (c >> 2)); WAY.a[((size_t)k * WAY.ny + j) * WAY.nx + i] = clampf(s / 8, -0.5f, 0.5f);
+	}
+	const int n[3] = {WAY.nx, WAY.ny, WAY.nz}; const size_t d[3] = {1, (size_t)WAY.nx, (size_t)WAY.nx * WAY.ny};
+	for (int pass = 0; pass < 3; pass++) for (int e = 0; e < 3; e++) {
+		const int A = (e + 1) % 3, B = (e + 2) % 3;
+		#pragma omp parallel
+		{
+			std::vector<float> t(n[e]);
+			#pragma omp for collapse(2)
+			for (int b = 0; b < n[B]; b++) for (int c = 0; c < n[A]; c++) {
+				float* q = &WAY.a[b * d[B] + c * d[A]]; float s = 0;
+				for (int i = 0; i < n[e]; i++) t[i] = q[i * d[e]];
+				for (int i = -R; i <= R; i++) s += t[clampi(i, 0, n[e] - 1)];
+				for (int i = 0; i < n[e]; i++) { q[i * d[e]] = s / (2 * R + 1); s += t[std::min(i + R + 1, n[e] - 1)] - t[std::max(i - R, 0)]; }
+			}
+		}
+	}
+}
 static inline v3 shove(v3 p, float l) {
-	v3 n = MID.up(p, 0.16f); const v3 q = turned(p, n), h = MAIN().push(q, n, l);
+	v3 n = WAY.up(p, WAY.h); const v3 q = turned(p, n), h = MAIN().push(q, n, l);
 	if (q.x == p.x && q.y == p.y && q.z == p.z) return h * LULL(p);
 	v3 x = V(1, 0, 0), y = V(0, 1, 0), z = V(0, 0, 1); turned(p, x); turned(p, y); turned(p, z);         // 掉下来的石块歪着，推的方向跟着它歪
 	return V(dot(h, x), dot(h, y), dot(h, z));
@@ -136,17 +165,19 @@ template <class S, class T> static void hew(const box& all, const work& k, S bas
 	const float l0 = MAIN().lod(c), m = form ? c : std::fmax(0.020f, k.fine * 1.7f), out_ = MAIN().cap * 1.1f + 0.05f;
 	tell("开工");
 	pour(MID, B.lo - V(out_, out_, out_), B.hi + V(out_, out_, out_), m, base, std::fmax(k.slack, (out_ + 0.10f) / (m * 5.2f)));                    // 自己的形状函数算着慢，填到两厘米就够；真崖的起伏再一厘米一厘米地贴
+	remeasure(MID, (int)std::ceil((out_ + 0.18f) / (0.45f * m)));                                                       // 填的时候离表面远的一大块填一个数，这里量成连着变的
+	aimed(0.045f);
 	tell("大形填好");
 	LOD_G = form || draft() ? l0 : MAIN().lod(k.fine);
 	if (WAKING) return;
-	if (form) { pour(G, B.lo, B.hi, c, [&](v3 p) { return rock(p, l0); }, 4.0f); keep_big(G); redistance(G, 4); return; }
+	if (form) { pour(G, B.lo, B.hi, c, [&](v3 p) { return rock(p, l0); }, 4.0f); keep_big(G); remeasure(G, 4); return; }
 	field near;
 	storm(B, c, [&](v3 p) { return rock(p, l0); }, drops(B, k.per), 230, k.bite, k.wide, k.run, 1, where, 4.0f, &near);
 	tell("大雨淋完");
 	#pragma omp parallel for
 	for (size_t i = 0; i < near.a.size(); i++) near.a[i] += WORN.a[i];
-	if (draft()) { G = std::move(near); plug(G, SHUT); trim(G, 0.085f); keep_big(G); redistance(G, 4); return; }
-	redistance(near, 6);
+	if (draft()) { G = std::move(near); plug(G, SHUT); trim(G, 0.085f); keep_big(G); remeasure(G, 4); return; }
+	remeasure(near, 6);
 	recast(G, B.lo, B.hi, k.fine, near, 0.13f, [&](v3 p) {
 		float d = rock(p, LOD_G) + WORN.at(p);
 		float e = std::fmax(jut(near, p, 0.08f), 0.8f * jut(near, p, 0.18f)), edge = EDGE * step01(0.08f, 0.30f, e + 0.14f * gn(p * 2.3f, 501));
@@ -155,9 +186,9 @@ template <class S, class T> static void hew(const box& all, const work& k, S bas
 	tell("细格子填完");
 	plug(G, SHUT);
 	tell("窄缝填浅");
-	drizzle(G, drops(B, k.per * 7.0f), 260, k.bite * 0.2f, k.fine * 2.7f, 0.65f, 0.012f, 2, where);
+	drizzle(G, drops(B, k.per * 7.0f), 260, k.bite * 0.2f, k.fine * 2.7f, 0.65f, 0.012f, 2, [&](v3 p, v3 n) { return where(p, n) * step01(-0.05f, 0.30f, n.y); });      // 小雨只在朝天、往后仰的面上刻细沟；立着的面刻出来像木纹
 	trim(G, 0.065f);
 	keep_big(G);
-	redistance(G, 5);
+	remeasure(G, 5);
 	tell("小雨淋完");
 }

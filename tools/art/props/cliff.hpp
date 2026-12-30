@@ -281,6 +281,33 @@ template <class S, class T> static void storm(const box& B, float cell, S shape,
 	WORN = std::move(f);
 }
 
+// 重新量离表面多远，表面本身一点不动。redistance 每一轮都把表面挪一点点，跟格子歪着的平面会一格一格地起伏，斜光底下像织了一层布纹：
+// 这里先把挨着表面的那两三圈按“数 ÷ 坡度”一次量准、钉死，再往外推
+static void remeasure(field& f, int rounds) {
+	const std::vector<float> s0 = f.a; std::vector<float> t(f.a.size()); std::vector<uint8_t> pin(f.a.size(), 0);
+	const size_t Y = f.nx, Z = (size_t)f.nx * f.ny;
+	#pragma omp parallel for schedule(static)
+	for (int z = 1; z < f.nz - 1; z++) for (int y = 1; y < f.ny - 1; y++) for (int x = 1; x < f.nx - 1; x++) {
+		const size_t i = z * Z + y * Y + x; const float v = s0[i], a = s0[i - 1], b = s0[i + 1], c = s0[i - Y], d = s0[i + Y], e = s0[i - Z], g = s0[i + Z];
+		const bool beside = !(v * a > 0 && v * b > 0 && v * c > 0 && v * d > 0 && v * e > 0 && v * g > 0); float q = 0.5f * std::sqrt(sqr(b - a) + sqr(d - c) + sqr(g - e));
+		if (!beside && std::fabs(v) > 2.6f * q) continue;
+		if (beside) q = std::max({q, std::fabs(b - v), std::fabs(v - a), std::fabs(d - v), std::fabs(v - c), std::fabs(g - v), std::fabs(v - e), 1e-7f});
+		f.a[i] = v / q * f.h; pin[i] = 1;
+	}
+	for (int r = 0; r < rounds; r++) {
+		std::memcpy(t.data(), f.a.data(), t.size() * sizeof(float));
+		#pragma omp parallel for schedule(static)
+		for (int z = 1; z < f.nz - 1; z++) for (int y = 1; y < f.ny - 1; y++) for (int x = 1; x < f.nx - 1; x++) {
+			const size_t i = z * Z + y * Y + x; if (pin[i]) continue;
+			const float v = f.a[i], w0 = s0[i], a = v - f.a[i - 1], b = f.a[i + 1] - v, c = v - f.a[i - Y], d = f.a[i + Y] - v, e = v - f.a[i - Z], g = f.a[i + Z] - v; float G2;
+			if (w0 > 0) G2 = std::max(sqr(std::max(a, 0.f)), sqr(std::min(b, 0.f))) + std::max(sqr(std::max(c, 0.f)), sqr(std::min(d, 0.f))) + std::max(sqr(std::max(e, 0.f)), sqr(std::min(g, 0.f)));
+			else G2 = std::max(sqr(std::min(a, 0.f)), sqr(std::max(b, 0.f))) + std::max(sqr(std::min(c, 0.f)), sqr(std::max(d, 0.f))) + std::max(sqr(std::min(e, 0.f)), sqr(std::max(g, 0.f)));
+			t[i] = v - 0.45f * w0 / std::sqrt(w0 * w0 + f.h * f.h) * (std::sqrt(G2) - f.h);
+		}
+		f.a.swap(t);
+	}
+}
+
 // 细的那场雨：水都往窄缝里挤，一道缝里会磨出一串绳结一样的印子，所以一处最多只许磨掉 most 米
 template <class T> static void drizzle(field& f, int n, int steps, float bite, float wide, float fade, float most, int seed, T where) {
 	const std::vector<float> was = f.a;
