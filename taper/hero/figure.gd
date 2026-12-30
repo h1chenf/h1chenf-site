@@ -39,6 +39,7 @@ const SLACK: float = 6.0             ## 刀一拔走，背上托刀的那片薄�
 const STONE: float = 0.03            ## 石阶上，手里的刀离石棱至少多高
 const RAISE: float = 0.08            ## 让石阶把刀抬起来、放下去，一格最多转多少（弧度）
 const ELBOW: float = 0.8             ## 抬指着身前的刀，小臂跟着抬几成，剩下的归手腕；拖在身后的只转手腕
+const ELBOW_IN: float = 0.1          ## 刀从身前到了身后，或者反过来，小臂跟着抬的那几成一格最多添减多少
 const PERK: float = 1.3              ## 指着身前的，刀尖多抬几成：正好让开的话刀是平着的，像从胯上戳出来一根棍子
 
 var ink: ShaderMaterial
@@ -129,6 +130,7 @@ var _aim: float = 0.0                            # 刀从上往下看指着哪�
 var _aimed: int = -9
 var _late: bool = false
 var _tilt: Vector3 = Vector3.ZERO                # 让着石阶，手里的刀正抬着：绕哪根轴、多少弧度
+var _elbow: float = NAN                          # 小臂正跟着抬几成，NAN = 刀没抬着
 var _arms: Array[PackedInt32Array] = []          # 右胳膊连刀、左胳膊：各是数据里第几根
 var _fist: Vector2 = Vector2.ONE                 # 右拳、左拳握了几成
 var _was_held: bool = true                       # 这一格、上一格画的时候，刀在不在手里
@@ -374,6 +376,8 @@ func show_frame(f: int, to: int, to_up: float = 0.0, over: Array[Array] = [], la
 			_roll_on()
 	elif to != _last_face:
 		_roll = -_roll
+	if to != _last_face:
+		_tilt *= Vector3(1.0, -1.0, -1.0)   # 画面左右一翻，刀在屏幕上还得抬向原来那边
 	# 走着走着掉头，转到一半左右一翻，身子两边对得上，刀要是还没跟上那段动作（正赶着、或者胳膊单独放着）就对不上：从屏幕上原来那儿重新赶
 	var again: bool = _mix > 1 and to != _last_face and held and _last_held and (_arm < _arm_n or not over.is_empty())
 	if _mix == 1 or again:
@@ -473,16 +477,19 @@ func _off_stone(g: Array[Transform3D], rot: Array[Quaternion]) -> void:
 					want = mid
 	_tilt = _tilt.move_toward(axis * want * lerpf(1.0, PERK, maxf(axis.z, 0.0)), RAISE)          # 刀从身前甩到身后，抬的那边也跟着换：一点一点换过去
 	if _tilt == Vector3.ZERO:
+		_elbow = NAN
 		return
+	var share: float = _forearm(_tilt)
+	_elbow = share if is_nan(_elbow) else move_toward(_elbow, share, ELBOW_IN)
 	var farm: int = _right[2]
-	var fore: Quaternion = _spin(_forearm(_tilt)) * g[farm].basis.get_rotation_quaternion()
+	var fore: Quaternion = _spin(_tilt * _elbow) * g[farm].basis.get_rotation_quaternion()
 	rot[farm] = g[_right[1]].basis.get_rotation_quaternion().inverse() * fore
 	rot[_hand] = fore.inverse() * _spin(_tilt) * g[_hand].basis.get_rotation_quaternion()
 
 
-## 刀这么抬（绕哪根轴、多少弧度），小臂跟着抬多少：指着身前的才跟，拖在身后的只转手腕。
-func _forearm(by: Vector3) -> Vector3:
-	return by * ELBOW * maxf(by.normalized().z, 0.0)
+## 刀这么抬（绕哪根轴、多少弧度），小臂跟着抬几成：指着身前的才跟，拖在身后的只转手腕。
+func _forearm(by: Vector3) -> float:
+	return ELBOW * maxf(by.normalized().z, 0.0)
 
 
 func _spin(by: Vector3) -> Quaternion:
@@ -494,7 +501,7 @@ func _in_stone(g: Array[Transform3D], by: Vector3) -> bool:
 	var all: Quaternion = _spin(by)
 	var elbow: Vector3 = g[_right[2]].origin
 	var hand: Vector3 = g[_hand].origin
-	var hilt: Vector3 = elbow + _spin(_forearm(by)) * (hand - elbow) + all * (g[_hilt].origin - hand)
+	var hilt: Vector3 = elbow + _spin(by * _forearm(by)) * (hand - elbow) + all * (g[_hilt].origin - hand)
 	var way: Vector3 = all * g[_hilt].basis.y.normalized() * BLADE
 	for i: int in range(2, 7):
 		var p: Vector3 = hilt + way * (i / 6.0)

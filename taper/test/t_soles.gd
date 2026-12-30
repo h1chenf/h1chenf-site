@@ -1,7 +1,7 @@
 extends RefCounted
 ## 脚踩在石阶上：踩稳了的脚不滑、不陷进石头，抬着的脚不伸进石棱，膝盖不往后折；站着两只脚都放平。人走多快跟平地上一样，平地上腿一点不动。
 ## 顺带几条：招断开往前闪、往回闪，头朝下的也一样，人接着翻过去，不是一格翻正；掉过头来脚尖不朝后，腿不从头顶上甩过去；从台子边上出去，脚不一格换个地方；
-## 跑着、闪着出招，带过去的那只脚不扎进地里；哪一段动作里脚尖都不折到脚后跟那头去。
+## 跑着、闪着出招，带过去的那只脚不扎进地里；哪一段动作里脚尖都不折到脚后跟那头去；石阶上抬着刀转身，刀不一格翻到身后。
 
 const Nums: GDScript = preload("res://hero/nums.gd")
 const STEPS: Array[Array] = [["village", 50.6, 52.9], ["village", 76.9, 78.3], ["cliff", 113.4, 115.4], ["upper", 27.6, 29.5]]          ## 四处石阶：[哪间, 从, 到]。崖脚那处上半截在隔壁那间
@@ -207,13 +207,41 @@ func _armed() -> void:
 					var was: Vector2 = Vector2.INF
 					for i: int in 45:
 						_tick()
-						var tip: Vector3 = h.figure._sk.get_bone_global_pose(h.figure._hilt) * (Vector3.UP * 1.068)
-						var at: Vector2 = Vector2(tip.x * h.figure.face(), tip.y + h.figure.position.y)
+						var at: Vector2 = _point() - Vector2(h.position.x, h.position.y)
 						if was != Vector2.INF:
 							_most(worst, at.distance_to(was), "%s %.0f %s%s 第 %d 个起点" % [s[0], s[1], "跑" if run else "走", "右" if way > 0 else "左", k], i)
 						was = at
 	t.ok(worst[0] < 0.5, "拿着刀上下石阶，刀不乱甩", worst)
+	_turn_lifted()
 	_blade()
+
+
+## 脸朝上坡，刀让着石阶抬着的时候转身、往回扎、往回闪：刀从抬着的地方接着走，不一格从身前翻到身后。
+func _turn_lifted() -> void:
+	var worst: Array = [0.0]
+	for s: Array in STEPS:
+		m.enter_room(s[0])
+		var way: int = 1 if m.room.height(s[2]) > m.room.height(s[1]) else -1
+		for keys: Array in [[], ["down", "attack"], ["dodge"]]:
+			for k: int in 5:
+				_put(s[0], (s[1] if way > 0 else s[2]) + way * (0.2 + k * 0.25), way)
+				h.blade.hold(true)
+				h.blade.swap = 1.0
+				h._keep = Nums.SHEATHE
+				_tick(24)
+				var was: Vector2 = _point()
+				_hold(PackedStringArray(["left" if way > 0 else "right"] + keys))
+				for i: int in 12:
+					_tick()
+					_most(worst, _point().distance_to(was), "%s %.0f %s 第 %d 个起点" % [s[0], s[1], "转身" if keys.is_empty() else "往回扎" if keys.size() > 1 else "往回闪", k], i)
+					was = _point()
+	t.ok(worst[0] < 0.7, "刀在石阶上抬着，转身、往回扎、往回闪，不一格翻到身后", worst)
+
+
+## 刀尖在房间里哪儿。
+func _point() -> Vector2:
+	var tip: Vector3 = h.figure._sk.get_bone_global_pose(h.figure._hilt) * (Vector3.UP * 1.068)
+	return Vector2(h.position.x + tip.x * h.figure.face(), h.position.y + tip.y + h.figure.position.y)
 
 
 ## 手里的刀让着石阶：走上去、站在半道上，刀指着前头；跑下来，刀拖在身后。都不伸进石头里。离石阶远的，胳膊一点不动。
