@@ -22,7 +22,7 @@ const DONE: Dictionary[String, String] = {"steps": "zc_step_ledge_up", "under": 
 const PALE: Dictionary[String, Dictionary] = {
 	"under": {"key_gain": 0.45, "sheen": 0.45},
 	"cliff_left": {"key_gain": 0.35, "sheen": 0.3, "grain": 1.6, "haze": 0.64, "haze_foot": 0.4, "haze_high": 7.0, "haze_side": 0.5, "haze_light": 0.15, "haze_from": Vector2(-30.0, 2.0)},
-	"cliff_right": {"key_gain": 0.3, "sheen": 0.3, "grain": 1.6, "haze": 0.45, "haze_foot": 0.55, "haze_high": 3.2, "haze_side": 0.0, "haze_light": 0.17},
+	"cliff_right": {"key_gain": 0.3, "sheen": 0.3, "grain": 1.6, "haze": 0.60, "haze_foot": 0.40, "haze_high": 3.2, "haze_side": 0.0, "haze_light": 0.17},
 }
 ## [哪件, 哪一块, 放哪, 左右转几度, 放大几倍, 明暗乘几]
 const THINGS: Array[Array] = [
@@ -180,7 +180,7 @@ void fragment() {
 ## 水在崖底下，从掏空的那一口里也看得见。
 func _water() -> void:
 	_pond(POND, -13.0)
-	water.mat.set_shader_parameter("gain", 1.7)           # 映着天，不然人下到一半，腿糊在暗水里
+	water.mat.set_shader_parameter("gain", 1.4)           # 映着天，不然人下到一半，腿糊在暗水里
 
 
 func _lights() -> void:

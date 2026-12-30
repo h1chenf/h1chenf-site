@@ -19,7 +19,7 @@ const PALE: Dictionary[String, Dictionary] = {
 ## [哪件, 哪一块, 放哪, 左右转几度, 放大几倍, 明暗乘几]
 const THINGS: Array[Array] = [
 	["zc_snag_reach", "", Vector3(2.2, 2.3, -2.6), 0.0, 1.0, 0.35],
-	["zc_cart_stuck", "", Vector3(0.12, -0.03, -1.15), 0.0, 1.2, 0.45],
+	["zc_cart_stuck", "", Vector3(-0.22, -0.03, -1.15), 0.0, 1.2, 0.45],
 	["zc_slab_lip", "", Vector3(-8.6, 0.0, 0.44), 0.0, 1.0, 0.8], ["zc_slab_end", "", Vector3(-2.2, 0.0, 0.40), 0.0, 1.0, 0.8],
 	["zc_slab_lip", "", Vector3(1.6, 0.0, 0.42), 0.0, 1.0, 0.8],
 ]
@@ -34,12 +34,23 @@ func _models() -> void:
 		add_child(near)
 		for m: MeshInstance3D in near.find_children("*", "MeshInstance3D", true, false):
 			var n: String = str(m.name)
+			if (n.begins_with("slab") or n == "wet") and ResourceLoader.exists(Kit.DIR + "models/zc_fall_a.glb"):
+				m.queue_free()                   # 正式的塌石到了，占位的石板不要
+				continue
 			m.material_override = _mat(PARTS[n], false)
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if n.begins_with("slab") else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			if n in ["slab", "slab_back"]:
 				m.layers |= L_STEP
 			for k: String in PALE.get(n, {}):
 				(m.material_override as ShaderMaterial).set_shader_parameter(k, PALE[n][k])
+	if ResourceLoader.exists(Kit.DIR + "models/zc_fall_a.glb"):
+		# 它右头齐齐断在 x 11.5，镜头往右让的时候会露出一条直边：后头再叠一块一样的，高一点，把断口接过去
+		for at: Vector3 in [Vector3(0.1, 0.0, 0.0), Vector3(10.4, 4.6, -5.0)]:
+			var heap: Node3D = kit.whole("zc_fall_a")
+			heap.position = at
+			add_child(heap)
+			for m: MeshInstance3D in heap.find_children("*", "MeshInstance3D", true, false):
+				m.layers |= L_STEP
 	for q: Array in THINGS:
 		var m: MeshInstance3D = kit.scan(q[0], q[1], 0.5)
 		if m == null:
@@ -121,7 +132,7 @@ func _lights() -> void:
 	# 石头正面不是一整块平的黑：左前头一点很弱的白，只照石板，朝它的那两三个面浮出来一点
 	bounce.position = Vector3(-3.5, 4.5, 2.6)
 	bounce.light_color = Color.WHITE
-	bounce.light_energy = 11.0
+	bounce.light_energy = 1.1
 	bounce.light_specular = 0.2
 	bounce.omni_range = 13.0
 	bounce.omni_attenuation = 0.8
