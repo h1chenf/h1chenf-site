@@ -11,7 +11,9 @@
   note   名字底下多注一句
 _far（远处用的那份）和 _tuft（长在上头的草）不占格，有就自己注上。
 """
-H, Q = {'half': 1}, {'quarter': 1}
+H = {'half': 1}
+# 头两位页码 → 资产库 清单/ 里那一路的清单
+LIST = dict([(k, v) for ks, v in [(('01', '02', '03'), '石木草树'), (('04', '05'), '枯树和藤'), (('06',), '草和水边植物'), (('07',), '路和桥'), (('08', '09'), '吊桥和栈道'), (('10',), '船和码头'), (('11', '12'), '灯和家什'), (('13',), '崖壁和水岸'), (('14', '15'), '洞口和地底的石头'), (('16',), '废墟残件')] for k in ks])
 
 PAGES = [
     ('01_石头', '石头和断木（一）：石头', [
@@ -27,7 +29,7 @@ PAGES = [
         ('zc_rock_bits_d', '起了层的薄片', {'up': -0.03}), ('zc_rock_bits_e', '担在碎块上的石条', {'up': -0.03}), ('zc_timber_bits_a', '薄签', {'up': -0.008}), ('zc_timber_bits_b', '带年轮的断头', {'up': -0.008}), ('zc_timber_bits_c', '薄板片', {'up': -0.008}), ('zc_timber_bits_d', '带树皮棱的边料', {'up': -0.008}),
         ('zc_timber_bits_e', '劈开没断的两股', {'up': -0.008}), ('zc_timber_bits_f', '朽坨', {'up': -0.008}), ('zc_timber_bits_g', '掉出来的节疤', {'up': -0.008}), ('zc_timber_bits_h', '断过一层的粗劈', {'up': -0.008})]),
     ('04_枯树', '枯树和藤（一）：站着的树、倒下的树', [
-        ('zc_snag_gate', '寨门口的老枯树', H), ('zc_snag_reach', '塌石堆里挤出来的树', {'half': 1, 'up': 1.64}), ('zc_snag_drown', '泡死在水里的树', H), ('zc_snag_split', '雷劈开的树', H), ('zc_snag_lean', '斜搭在路上头的树', H),
+        ('zc_snag_gate', '寨门口的老枯树', H), ('zc_snag_reach', '塌石堆里挤出来的树', {'half': 1, 'up': 1.64, 'note': '根插在塌石堆里'}), ('zc_snag_drown', '泡死在水里的树', H), ('zc_snag_split', '雷劈开的树', H), ('zc_snag_lean', '斜搭在路上头的树', H),
         ('zc_snag_rock', '抱着石头长的树', H), ('zc_snag_sapling', '三根没长成的小树', H), ('zc_snag_wind', '让风压歪的树', H), ('zc_fallen_root', '连根倒下的树', H), ('zc_fallen_snap', '齐腰折断的树', H),
         ('zc_tree_a', '半腰看得穿的枯树', H), ('zc_snag_shrub', '一丛死灌木', H), ('zc_fallen_bough', '撕下来的一根大枝', H), ('zc_fallen_log', '烂空了的倒木', H)]),
     ('05_树桩根藤', '枯树和藤（二）：树桩、露出来的根、藤', [
@@ -36,7 +38,7 @@ PAGES = [
     ('06_草和水边植物', '草和水边植物', [
         ('zc_reed_a', '压弯的芦苇'), ('zc_reed_c', '稀稀四根光杆子'), ('zc_umbel_a', '枯伞花'), ('zc_typha_a', '水烛'), ('zc_lotus_a', '残荷'), ('zc_teasel_a', '起绒草'),
         ('zc_fern_stone_a', '石缝蕨，照立石长的', {'spot': (-0.3, 0.95), 'also': [('zc_stone_a', [0, 0, 0])]}), ('zc_reed_b', '压平的芦苇'), ('zc_typha_b', '连根歪倒的水烛'), ('zc_thistle_a', '枯蓟'), ('zc_fern_b', '大蕨'), ('zc_dock_a', '羊蹄草'),
-        ('zc_moss_stone_a', '青苔，照立石长的', {'spot': (-0.05, 0.32), 'also': [('zc_stone_a', [0, 0, 0])]}), ('zc_moss_stone_b', '青苔，照卧石长的', {'spot': (0.15, 0.32), 'also': [('zc_stone_b', [0, 0, 0])]}), ('zc_grass_a', '高草一丛'), ('zc_float_c', '挂满水草的沉枝'), ('zc_rush_a', '灯心草'),
+        ('zc_moss_stone_a', '青苔，照立石长的', {'spot': (0.42, 0.42), 'also': [('zc_stone_a', [0, 0, 0])]}), ('zc_moss_stone_b', '青苔，照卧石长的', {'spot': (-0.25, 0.42), 'also': [('zc_stone_b', [0, 0, 0])]}), ('zc_grass_a', '高草一丛'), ('zc_float_c', '挂满水草的沉枝'), ('zc_rush_a', '灯心草'),
         ('zc_sward_a', '一蓬茅草'), ('zc_calamus_a', '菖蒲'), ('zc_sward_b', '从沿上翻下来的长草', {'up': 1.2}), ('zc_fern_a', '石缝蕨', {'up': 0.8}), ('zc_reed_d', '割过的芦苇茬'), ('zc_grass_b', '矮草一丛'), ('zc_sward_c', '贴着路肩的一长条草'),
         ('zc_float_a', '萍蓬草'), ('zc_litter_a', '推到墙根的落叶'), ('zc_float_b', '冲到一处的断草'), ('zc_sward_d', '石板缝里的一小撮'), ('zc_litter_b', '散在石板上的落叶')]),
     ('07_路和桥', '路和桥', [
@@ -46,10 +48,10 @@ PAGES = [
         ('zc_road_a', '石板路，好的一截', {'up': 0.34}), ('zc_road_b', '石板路，塌了的一截', {'up': 0.34}), ('zc_slab_lip_a', '沟那边路又起头', {'up': 0.6}), ('zc_slab_heave_a', '树根拱起来的石板路', {'up': 0.34}), ('zc_slab_sunk_a', '底下暗沟塌了的石板路', {'up': 0.34}), ('zc_dirt_rut_a', '泥路', {'up': 0.34}), ('zc_dirt_stone_a', '石板路换泥路', {'up': 0.34})]),
     ('08_吊桥', '吊桥和栈道（一）：吊桥、梯子', [
         ('zc_sling16', '补了又补的长桥，跨 16 米', {'half': 1, 'up': 3.24}), ('zc_slingcut', '断了的吊桥，豁口 12 米', {'half': 1, 'up': 6.25}), ('zc_sling12', '木板吊桥，跨 12 米', {'half': 1, 'up': 1.92}), ('zc_sling8', '藤网桥，跨 8 米', {'half': 1, 'up': 1.31}),
-        ('zc_ladder_rope', '绳梯，6 米', {'half': 1, 'up': 6.3}), ('zc_ladder_pole_a', '绑档的木梯，爬 4 米', H), ('zc_ladder_iron_a', '钉在崖上的铁梯，爬 4 米', H), ('zc_ladder_log_a', '独木梯，爬 3 米', H)]),
+        ('zc_ladder_rope', '绳梯，6 米', {'half': 1, 'up': 6.3}), ('zc_ladder_pole_a', '绑档的木梯，爬 4 米', H), ('zc_ladder_iron_a', '钉在崖上的铁梯，爬 4 米', {'half': 1, 'note': '后头得有崖'}), ('zc_ladder_log_a', '独木梯，爬 3 米', H)]),
     ('09_栈道和栏杆', '吊桥和栈道（二）：贴着崖的栈道、栏杆', [
-        ('zc_gallery_up2_a', '戳出来的木头当台阶', {'up': 0.48}), ('zc_gallery_up1_a', '劈开的树干，上坡', {'up': 1.16}), ('zc_gallery_strut_a', '两根梁带斜撑', {'up': 1.82}), ('zc_gallery_gap_a', '断过，搭一根长板', {'up': 1.81}),
-        ('zc_gallery_chain_a', '窄的，穿铁链', {'up': 1.17}), ('zc_gallery_head_a', '栈道起头', {'up': 0.78}), ('zc_fence_rail_a', '穿杆的木栏杆'), ('zc_fence_rope_a', '绳栏杆'), ('zc_fence_edge', '矮栏杆，左右两段'), ('zc_fence_down_a', '整排倒了的木栏杆')]),
+        ('zc_gallery_up2_a', '戳出来的木头当台阶', {'up': 0.48, 'note': '后头得有崖'}), ('zc_gallery_up1_a', '劈开的树干，上坡', {'up': 1.16, 'note': '后头得有崖'}), ('zc_gallery_strut_a', '两根梁带斜撑', {'up': 1.82, 'note': '后头得有崖'}), ('zc_gallery_gap_a', '断过，搭一根长板', {'up': 1.81, 'note': '后头得有崖'}),
+        ('zc_gallery_chain_a', '窄的，穿铁链', {'up': 1.17, 'note': '后头得有崖'}), ('zc_gallery_head_a', '栈道起头', {'up': 0.78, 'note': '后头得有崖'}), ('zc_fence_rail_a', '穿杆的木栏杆'), ('zc_fence_rope_a', '绳栏杆'), ('zc_fence_edge', '矮栏杆，左右两段'), ('zc_fence_down_a', '整排倒了的木栏杆')]),
     ('10_船和码头', '船和码头', [
         ('zc_boat_ferry', '篙钉住的渡船'), ('zc_hulk_stern', '竖起来的船尾'), ('zc_raft_logs', '散了架的木排'), ('zc_hulk_sunk', '半沉的船'), ('zc_boat_over', '翻过来修的船'), ('zc_hulk_lying', '翻倒在泥里的船'), ('zc_hulk_ribs', '只剩肋骨的船'),
         ('zc_dock_root', '码头的根', {'up': 0.6}), ('zc_dock_gap', '塌了一截的码头', {'up': 0.6}), ('zc_dock_end', '断头的码头', {'up': 0.6}), ('zc_dock_gang', '上船的跳板', {'up': 0.6}), ('zc_pile_brace', '散了架的栈桥腿'),
@@ -67,8 +69,7 @@ PAGES = [
         ('zc_jar_brim_a', '满缸'), ('zc_jar_broken_a', '半边缸'), ('zc_jar_small_a', '绳网兜着的坛子'), ('zc_pail_rope_a', '绳提的木桶'), ('zc_creel_a', '柳条鱼篓'), ('zc_cord_coil_a', '盘着的粗绳'), ('zc_bowls_a', '一摞碗'),
         ('zc_book_craft_a', '手艺本'), ('zc_book_roll_a', '名册'), ('zc_blade_toy_a', '没送出去的小木刀')]),
     ('13_崖壁和水岸', '崖壁和水岸：第一章那几块大的', [
-        ('zc_lean_a', '斜压石', H), ('zc_fall_a', '塌石，路断在这儿', H), ('zc_brow_b', '崖边路底下的崖身，右截', {'half': 1, 'up': 3.2}), ('zc_brow_a', '崖身，左截', {'half': 1, 'up': 3.2}), ('zc_toe_a', '伸进水里的黑石头', H),
-        ('zc_far_a', '雾里那面灰崖', {'quarter': 1, 'note': '只在远处用，尺再缩一半'})]),
+        ('zc_lean_a', '斜压石', H), ('zc_fall_a', '塌石，路断在这儿', H), ('zc_far_a', '雾里那面灰崖', {'quarter': 1, 'note': '只在远处用'}), ('zc_brow_b', '崖边路底下的崖身，右截', {'half': 1, 'up': 3.2}), ('zc_brow_a', '崖身，左截', {'half': 1, 'up': 3.2}), ('zc_toe_a', '伸进水里的黑石头', H)]),
     ('14_洞口洞壁洞顶', '洞口和地底的石头（一）：洞口、洞壁、洞顶', [
         ('zc_mouth_split', '大洞口', H), ('zc_mouth_side', '从侧面走出去的洞口', H), ('zc_mouth_brow', '矮洞口', H), ('zc_mouth_spring', '扁洞口，贴着水', {'half': 1, 'up': 0.6}),
         ('zc_cavewall_fall', '洞壁：塌过的', H), ('zc_cavewall_flow', '洞壁：流石盖住的', H), ('zc_cavewall_scoop', '洞壁：水磨的', H),

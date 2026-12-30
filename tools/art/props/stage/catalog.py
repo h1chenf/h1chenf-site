@@ -1,6 +1,7 @@
 """挑件用的总图：资产库里每件一格，同一束光、同一把尺，格子里都站着主角，底下写名字和宽高，每页底下附一排涂黑的。
 
   catalog.py <出图文件夹> [--only 01_石头,04_枯树] [--lib 资产库] [--jobs 2] [--again] [--no-shoot]
+  catalog.py <出图文件夹> --one zc_rock_ramp_a,zc_fence_rail_a --lift zc_rock=0.8,zc_fence=0.75    只拍这几件，试试整体压暗几成是什么样；库里的不动
 
 哪些件、叫什么、怎么摆写在 catalog_list.py。拍过的一格存在 /tmp/taper-props/catalog/，件没动就不重拍，所以改一件只多花几秒。
 贴图从网盘上直接读很慢，先把资产库拷到本机再用 --lib 指过去。拍完顺手量一遍每件多亮，写在 量出来的.json。"""
@@ -8,14 +9,15 @@ import argparse, json, os, struct, subprocess, sys, hashlib, math
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
-from catalog_list import PAGES
+from catalog_list import PAGES, LIST
 
 here = os.path.dirname(os.path.abspath(__file__))
 stage = os.environ.get('STAGE', here)              # 看样台在哪儿：想拿别的分支上那份来拍就指过去
 a = argparse.ArgumentParser()
 a.add_argument('out'); a.add_argument('--only', default=''); a.add_argument('--lib', default='/mnt/project-files/art-tools/烛城资产库_12-30'); a.add_argument('--jobs', type=int, default=2)
-a.add_argument('--again', action='store_true'); a.add_argument('--no-shoot', action='store_true'); a.add_argument('--one', default=''); a.add_argument('--plan', action='store_true')
+a.add_argument('--again', action='store_true'); a.add_argument('--no-shoot', action='store_true'); a.add_argument('--one', default=''); a.add_argument('--plan', action='store_true'); a.add_argument('--lift', default='')
 o = a.parse_args()
+LIFT = {k: float(v) for k, v in (t.split('=') for t in o.lift.split(',') if t)}
 stash = os.path.join(os.environ.get('TAPER_PROPS', '/tmp/taper-props'), 'catalog'); os.makedirs(stash, exist_ok=True); os.makedirs(o.out, exist_ok=True)
 PX = 1080 / 10.5                                    # 平时镜头里一米多少像素
 EYE = np.array([0.0, 2.1 + 29.775 * math.sin(0.055), 29.775 * math.cos(0.055)])     # 平时镜头站在哪儿
@@ -32,6 +34,12 @@ GREEN = {k: 1.0 for k in ('zc_calamus', 'zc_dock_a', 'zc_float', 'zc_litter', 'z
 
 
 def dress(s):
+    d = suit(s); k = [q for q in LIFT if s.startswith(q)]
+    if k: d['lift'] = d.get('lift', 1.0) * LIFT[max(k, key=len)]
+    return d
+
+
+def suit(s):
     for k, v in GREEN.items():
         if s.startswith(k): return dict(plant=1, wet=0.35, sway=v, damp=1)
     if s.startswith('zc_moss'): return dict(moss=1, wet=0.35, damp=1)
@@ -77,7 +85,8 @@ class Cell:
                 pts.append(v + np.array(at))
         v = np.concatenate(pts) + np.array([0, up, 0]); v = v[v[:, 1] > -0.015]; self.up = up
         self.lo, self.hi = v.min(0), v.max(0); self.w = self.hi[0] - self.lo[0]; self.h = self.hi[1] - max(self.lo[1], 0) if self.lo[1] > 0.05 else self.hi[1]
-        self.near = max(self.w, self.h) < 0.95; self.under = bool(h.get('under')); self.spot = h.get('spot'); self.inset = 0
+        z = v[:, 2] - 0.5 * (self.lo[2] + self.hi[2]); far = EYE[2] * (2.0 if h.get('quarter') else 1.0); y = EYE[1] + (v[:, 1] - EYE[1]) * far / (far - z); self.top, self.dip = float(y.max()), max(0.0, float(-y.min()))      # 近的那头显得大一圈，照镜头投一遍再量
+        self.near = max(self.w, self.h) < 1.05; self.under = bool(h.get('under')); self.spot = h.get('spot'); self.inset = 0
         note = [h['note']] if h.get('note') else []; s0 = self.parts[0][0]; lib = '%s/模型/%s' % (o.lib, s0)
         if os.path.exists(lib + '_far.glb'): note.append('远处用 _far')
         if os.path.exists(lib + '_tuft.glb'): note.append('草另有 _tuft')
@@ -88,17 +97,17 @@ class Cell:
 
     def least(self, tall):
         w = self.need * self.px
-        if self.near: self.zoom = min(10.0, 0.80 * tall / (max(self.h, 0.02) * PX), 300 / (self.w * PX)); self.inset = int(max(150, self.w * PX * self.zoom + 44)); w += self.inset
+        if self.near: self.zoom = min(10.0, 0.74 * tall / (max(self.h, 0.02) * PX), 300 / (self.w * PX)); self.inset = int(max(150, self.w * PX * self.zoom + 44)); w += self.inset
         elif self.spot: self.zoom, self.inset = 3.3, 300; w += self.inset
         return max(w, self.text)
 
 
 def rows(cells):
     """从左往右排，一行里尺是一样的；先求行数最少，再求每行剩的空差不多宽，免得最后一行孤零零一件"""
-    height = lambda r: max(1.95, max(c.h if not c.lo[1] > 0.05 else c.hi[1] for c in r) + 0.22) * r[0].px + foot(r[0])
+    height = lambda r: sum(tall(r))
     out, left = [], list(cells)
     while left:
-        n = next((i for i, c in enumerate(left) if c.px != left[0].px), len(left)); t, left = left[:n], left[n:]; best = [(0, 0.0, 0)] + [None] * n
+        n = next((i for i, c in enumerate(left) if (c.px > 60) != (left[0].px > 60)), len(left)); t, left = left[:n], left[n:]; best = [(0, 0.0, 0)] + [None] * n
         for j in range(1, n + 1):
             for i in range(j - 1, -1, -1):
                 r = t[i:j]; over = sum(c.least(height(r)) for c in r) + GAP * (len(r) - 1) - (W - 2 * EDGE)
@@ -111,21 +120,23 @@ def rows(cells):
     return [(r, round(height(r))) for r in out]
 
 
-foot = lambda c: 0.30 * c.px if c.px > 60 else 0.42 * c.px
+def tall(r):
+    """一行地面往上、往下各留多少像素"""
+    return max(max(1.95 * c.px, c.top * c.px + (0.16 * c.px if c.px > 40 else 16)) for c in r), max(max(0.30 if c.px > 60 else 0.42, c.dip + 0.06) * c.px for c in r)
 
 
-def shots(c, w, h):
+def shots(c, w, h, down):
     """一格拍哪几张。人和件并排，件的前后正中放在 z = 0，那儿的一米正好是尺上的一米"""
-    px = c.px; tall = h / px; low = foot(c) / px; wide = (w - c.inset) / px; back = 2.0 if c.how.get('quarter') else 1.0
+    px = c.px; high = h / px; low = down / px; wide = (w - c.inset) / px; back = 2.0 if c.how.get('quarter') else 1.0
     zc = 0.5 * (c.lo[2] + c.hi[2]); room = max(0.0, wide - c.need)
     if c.under: man, x = -0.5 * wide + 0.75 + 0.2 * room, -0.5 * (c.lo[0] + c.hi[0])
     else: man = -0.5 * wide + 0.25 + 0.31 + 0.35 * room; x = man + 0.31 + 0.22 + 0.15 * room - c.lo[0]
-    eye = EYE * back; yc = 0.5 * tall - low; d = math.hypot(eye[1] - yc, eye[2]); flat = eye[2] / d
+    eye = EYE * back; yc = 0.5 * high - low; d = math.hypot(eye[1] - yc, eye[2]); flat = eye[2] / d
     items = [dict(dress(s), glb='%s/模型/%s.glb' % (o.lib, s), piece=p, tex=o.lib + '/贴图', at=[round(x + q[0], 4), round(c.up + q[1], 4), round(q[2] - zc, 4)]) for s, p, q in c.parts]
-    base = dict(eye=[0.0, *map(float, eye[1:])], look=[0.0, yc, 0.0], open=tall * flat / d, size=[int(round(wide * px)), h])
+    base = dict(eye=[0.0, *map(float, eye[1:])], look=[0.0, yc, 0.0], open=high * flat / d, size=[int(round(wide * px)), h])
     out = [dict(base, name=c.name, hero=[round(man, 3), 0.0, 0.0]), dict(base, name=c.name + '.black', black=True, floor=True)]
     if c.inset:
-        z = c.zoom * PX; mid_ = np.array([x + c.spot[0], c.up + c.spot[1], 0.0]) if c.spot else np.array([x + 0.5 * (c.lo[0] + c.hi[0]), 0.5 * (max(c.lo[1], 0) + c.hi[1]), 0.0]); tilt = math.atan2(EYE[1] - 0.3, EYE[2]); e = mid_ + 9.07 * np.array([0, math.sin(tilt), math.cos(tilt)]); t = h / z
+        z = c.zoom * PX; mid_ = np.array([x + c.spot[0], c.up + c.spot[1], 0.0]) if c.spot else np.array([x + 0.5 * (c.lo[0] + c.hi[0]), 0.5 * (max(c.lo[1], 0) + c.hi[1]), 0.0]); tilt = math.atan2(EYE[1] - 0.3, EYE[2]); e = mid_ + 9.07 * np.array([0, math.sin(tilt), math.cos(tilt)]); t = h / z; mid_[1] += 0 if c.spot else 0.025 * t      # 上头让出写“放大几倍”的地方
         near = dict(eye=[float(q) for q in e], look=[float(q) for q in mid_], open=t / 9.07, size=[c.inset - 4, h])
         out += [dict(near, name=c.name + '.near')] + ([] if c.spot else [dict(near, name=c.name + '.nearblack', black=True, floor=True)])
     c.base = h - low * px                                                      # 涂黑那张里地面在第几行
@@ -137,6 +148,7 @@ def shoot(todo):
     env = dict(os.environ, ALSA_CONFIG_PATH='/dev/null')
     if os.path.exists('/opt/lavapipe/lvp_icd.json'): env['VK_ICD_FILENAMES'] = '/opt/lavapipe/lvp_icd.json'
     hero = os.path.normpath(here + '/../../../../taper/hero/data/hero.glb')
+    if not os.path.exists(hero): sys.exit('找不到主角：' + hero + '，从仓库里的 stage/ 跑')
 
     def run(k):
         spec = '%s/spec%d.json' % (stash, k); mine = todo[k::o.jobs]
@@ -147,7 +159,7 @@ def shoot(todo):
         keys = {q['name']: key for q, key in mine}
         for l in p.stdout:
             if l.startswith('拍好了'): open('%s/%s.key' % (stash, l.split()[1]), 'w').write(keys[l.split()[1]]); print(l.strip(), flush=True)
-            elif 'rror' in l and 'cpu-note' not in l or 'WARNING' in l: print('  ' + l.strip()[:200], flush=True)
+            elif ('error' in l.lower() or 'WARNING' in l) and 'cpu-note' not in l: print('  ' + l.strip()[:200], flush=True)
         p.wait()
     with ThreadPoolExecutor(o.jobs) as ex: list(ex.map(run, range(o.jobs)))
 
@@ -196,28 +208,15 @@ def strip(cells):
 
 
 def whole(book):
-    """所有件的影子排成一张：一路一段，同一把尺；小件太小，单另放大三倍排"""
-    S, side, gap, gray = 26.0, 250, 24, 158; blocks = []
-    for file, title, cells, _ in book:
-        k = 4.0 if all(c.near for c in cells) or sum(c.near for c in cells) > len(cells) * 0.7 else 1.0; line, lines, x = [], [], 0
-        for c in cells:
-            m, b, p = black(c); z = S * k / p; w = max(m.shape[1] * z, 26)
-            if line and x + w > W - 2 * EDGE - side - 10: lines.append(line); line, x = [], 0
-            line.append((c.n, m, b, z, w)); x += w + gap
-        blocks.append((file.split('_', 1)[1] + ('（放大 4 倍）' if k > 1 else ''), lines + [line]))
-    ims = []
-    for name, lines in blocks:
-        rowsz = [(max(b * z for _, _, b, z, _ in l), max(max(m.shape[0] - b, 0) * z for _, m, b, z, _ in l)) for l in lines]; h = int(sum(u + d_ + 38 for u, d_ in rowsz) + 6); im = Image.new('L', (W - 2 * EDGE, h), gray); d = ImageDraw.Draw(im); y = 0; d.text((12, 12), name, font=small, fill=20)
-        for l, (u, d_) in zip(lines, rowsz):
-            x = side
-            for n, m, b, z, w in l:
-                q = Image.fromarray((255 * m).astype(np.uint8)).resize((max(1, round(m.shape[1] * z)), max(1, round(m.shape[0] * z))), Image.LANCZOS); im.paste(6, (round(x + (w - q.width) / 2), round(y + 8 + u - b * z)), q)
-                d.text((x + w / 2 - tiny.getlength(str(n)) / 2, y + 8 + u + d_ + 2), str(n), font=tiny, fill=40); x += w + gap
-            y += u + d_ + 38
-        ims.append(im)
-    P = Image.new('RGB', (W, HEAD + sum(q.height + 6 for q in ims) + EDGE), BACK); d = ImageDraw.Draw(P); d.text((EDGE, 17), '全部影子：号码就是那一页里的号码', font=big, fill=INK); t = '同一把尺，一米 26 个像素；头一个是主角，1.75 米'; d.text((W - EDGE - small.getlength(t), 32), t, font=small, fill=DIM); y = HEAD
-    for q in ims: P.paste(q.convert('RGB'), (EDGE, y)); y += q.height + 6
-    man = Image.open(here + '/hero.png').convert('L'); q = np.asarray(man) < 128; ys, xs = np.where(q); q = Image.fromarray((255 * q[ys.min():ys.max() + 1, xs.min():xs.max() + 1]).astype(np.uint8)); q = q.resize((round(q.width / q.height * 1.75 * S), round(1.75 * S)), Image.LANCZOS); P.paste((6, 6, 6), (EDGE + side - 40, HEAD + 14), q)
+    """索引：所有件的影子放到差不多大，一件一格，写着在哪一页第几号。找形状用；大小看各页"""
+    n, bw, bh = 15, (W - 2 * EDGE) / 15, 142; every = [(file, title, c, k) for k, (file, title, cells, _) in enumerate(book) for c in cells]; lines = math.ceil(len(every) / n)
+    P = Image.new('RGB', (W, HEAD + lines * bh + EDGE), BACK); d = ImageDraw.Draw(P); f = ImageFont.truetype(FONT, 17); g = ImageFont.truetype(FONT, 15)
+    d.text((EDGE, 17), '全部影子：想要什么形状，先在这儿找', font=big, fill=INK); t = '放到一样大了，真大小看各页。左上角是第几页、第几号；名字前头都省了 zc_'; d.text((W - EDGE - small.getlength(t), 32), t, font=small, fill=DIM)
+    for i, (file, title, c, k) in enumerate(every):
+        x, y = EDGE + i % n * bw, HEAD + i // n * bh; m, _, _ = black(c); s = min((bw - 18) / m.shape[1], (bh - 50) / m.shape[0]); q = Image.fromarray((255 * m).astype(np.uint8)).resize((max(1, round(m.shape[1] * s)), max(1, round(m.shape[0] * s))), Image.LANCZOS)
+        tone = (166, 166, 166) if k % 2 else (142, 142, 142); d.rectangle([x, y, x + bw - 1, y + bh - 3], fill=tone); P.paste((6, 6, 6), (round(x + (bw - q.width) / 2), round(y + bh - 26 - q.height)), q)
+        d.text((x + 6, y + 3), '%s·%d' % (file[:2], c.n), font=f, fill=(40, 40, 40)); t = c.name[3:]; e = g if g.getlength(t) < bw - 8 else ImageFont.truetype(FONT, 12); d.text((x + (bw - e.getlength(t)) / 2, y + bh - 23), t, font=e, fill=(20, 20, 20))
+        if c.n == 1: t = file.split('_', 1)[1]; d.text((x + bw - 6 - f.getlength(t), y + 3), t, font=f, fill=(20, 20, 20))
     P.save(o.out + '/00_全部影子.jpg', quality=92); print('00_全部影子', P.size)
 
 
@@ -239,7 +238,7 @@ def main():
         for r, h in rows(cells):
             need = [c.least(h) for c in r]; spare = W - 2 * EDGE - GAP * (len(r) - 1) - sum(need); each = max(0, min(spare / len(r), 230)); line = []
             for c, w in zip(r, need):
-                w = int(w + each); q = shots(c, w, h); k = key(q); f = '%s/%s.key' % (stash, c.name)
+                w = int(w + each); q = shots(c, w, h, tall(r)[1]); k = key(q); f = '%s/%s.key' % (stash, c.name)
                 if o.one and c.name not in o.one.split(','): pass
                 elif o.again or not os.path.exists(f) or open(f).read() != k: todo.append((q, k))
                 line.append((c, w))
@@ -253,7 +252,8 @@ def main():
     for file, title, cells, page in book:
         if o.one: continue
         S_, s = strip(cells); H_ = HEAD + sum(h + LAB for _, h in page) + 46 + S_.height + EDGE; P = Image.new('RGB', (W, H_), BACK); d = ImageDraw.Draw(P); y = HEAD
-        d.text((EDGE, 17), title, font=big, fill=INK); t = '格子里的人 1.75 米。写着“缩了一半”的那排，一米 51 个像素；别的一米 103 个，就是平时镜头里那么大'; d.text((W - EDGE - tiny.getlength(t), 32), t, font=tiny, fill=DIM)
+        d.text((EDGE, 17), title, font=big, fill=INK); half = any(c.px < 60 for c in cells); full = any(c.px > 60 for c in cells)
+        for t, yy in [('格子里的人 1.75 米。' + ('一米 103 个像素，就是平时镜头里那么大' if full else '') + ('；' if half and full else '') + ('写着“缩了一半”的一米 51 个像素' if half else ''), 14), ('每件多少面、放哪儿、怎么摆，看 清单/%s.md' % LIST[file[:2]], 41)]: d.text((W - EDGE - tiny.getlength(t), yy), t, font=tiny, fill=DIM)
         for line, h in page:
             x = EDGE
             for c, w in line:

@@ -8,6 +8,8 @@ extends "res://main.gd"
 ##        "size": [宽, 高], "hero": [x, y, z]（不写就没有人）, "black": 涂黑, "floor": 涂黑时埋在地里的不算}]}]}
 ## 布和灯有自己的着色器（dry.gd、lamp.gd，灯和家什写的）：件里写 "dry": true、"lamp": "cage"，照它们的 build() 装；那两个文件不在就当普通的件拍。
 
+var drops: Array[MeshInstance3D] = []
+
 
 func _ready() -> void:
 	for a: String in OS.get_cmdline_user_args():
@@ -42,6 +44,9 @@ func _ready() -> void:
 		for it: Dictionary in c["items"]:
 			_put(it)
 			roots.append(get_child(get_child_count() - 1))
+		drops.clear()
+		for n: Node in find_children("*dry_drop*", "MeshInstance3D", true, false):
+			drops.append(n)
 		for s: Dictionary in c["shots"]:
 			await _snap(s, out)
 		print("拍好了 ", c["name"], "　", (Time.get_ticks_msec() - t0) / 1000.0, " 秒")
@@ -87,12 +92,22 @@ func _snap(s: Dictionary, out: String) -> void:
 	cam.set_frustum(float(s["open"]), Vector2.ZERO, 1.0, 900.0)
 	var eye: Vector3 = Vector3(s["eye"][0], s["eye"][1], s["eye"][2])
 	cam.look_at_from_position(eye, Vector3(s["look"][0], s["look"][1], s["look"][2]))
-	var yes: bool = s.get("black", false)
-	env.volumetric_fog_temporal_reprojection_amount = 0.0
-	RenderingServer.force_draw(false)
-	for i: int in (2 if yes else int(s.get("wait", 10))):
-		env.volumetric_fog_temporal_reprojection_amount = minf((i + 1.0) / (i + 2.0), 0.9)
+	if s.get("black", false):
+		for n: MeshInstance3D in drops:                                          # 布上滴水那块网格平时看不见，一涂黑就成了一大坨
+			n.visible = false
 		await get_tree().process_frame
+		await get_tree().process_frame
+	else:
+		# 雾是一帧帧攒匀的。上一格攒下的先扔掉，等镜头、件都到了位再从头攒，不然上一格的雾会蒙在这一格的人身上
+		env.volumetric_fog_enabled = false
+		await get_tree().process_frame
+		await get_tree().process_frame
+		env.volumetric_fog_enabled = true
+		env.volumetric_fog_temporal_reprojection_amount = 0.0
+		await get_tree().process_frame
+		for i: int in int(s.get("wait", 10)):
+			env.volumetric_fog_temporal_reprojection_amount = minf((i + 1.0) / (i + 2.0), 0.9)
+			await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(out.path_join(str(s["name"]) + ".png"))
 
