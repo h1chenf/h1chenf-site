@@ -211,7 +211,10 @@ def draw(m, b, tone=None):
             for g in (-0.30, 0.30): m.cuboid(c + R @ np.array([g * w, h / 2, 0]), R, (0.024, h / 2 + 0.007, d / 2 + 0.021), 'iron', 'iron')
         if b['hand'] & 1:
             for g in (-1, 1): m.tube([c + R @ np.array([g * (w / 2 + 0.012 + 0.055 * math.sin(math.pi * t)), 0.62 * h - 0.02 - 0.05 * math.sin(math.pi * t), (t - 0.5) * 0.20]) for t in np.linspace(0, 1, 7)], 0.011, 'iron')
-        if b['hand'] & 2: m.tube([c + R @ np.array([(t - 0.5) * 0.46 * w, h + 0.004 + 0.15 * math.sin(math.pi * t) ** 0.8, 0.1 * d * math.sin(3 * t)]) for t in np.linspace(0, 1, 11)], 0.015, 'rope')
+        if b['hand'] & 2:                       # 提手：绳的塌下来，搭过盖沿垂在前头；皮的零星几个拱着，不过一巴掌高，往一边歪
+            if b['style'] in (IRONED, LEATHER) and b['seed'] % 3 != 1: m.tube([c + R @ np.array([(t - 0.5) * 0.46 * w, h + 0.004 + 0.066 * math.sin(math.pi * t) ** 0.7, 0.02 + 0.062 * math.sin(math.pi * t)]) for t in np.linspace(0, 1, 11)], 0.013, 'iron')
+            else:
+                a, sag, z = 0.17 * w, 0.12 + 0.03 * (b['seed'] % 5) / 4, d / 2 + 0.032; m.tube([c + R @ np.array(q) for q in [(-a, h, z - 0.10), (-a, h + 0.014, z - 0.02)] + [(-a * math.cos(math.pi * t), h - 0.012 - sag * math.sin(math.pi * t) ** 0.8, z) for t in np.linspace(0, 1, 9)] + [(a, h + 0.014, z - 0.02), (a, h, z - 0.10)]], 0.014, 'rope')
         return
     h2 = b['h2']; t = min(0.016 if b['k'] == FLAT else 0.022, 0.2 * min(h, h2)); q = lambda x, y, z: c + R @ np.array([x, y, z])
     def slab(u0, u1, l0, l1, z, mt, tp): m.hexa([q(sx * w / 2, (l0 if sx < 0 else l1) if not sy else (u0 if sx < 0 else u1), z if sz else -d / 2) for sz in (0, 1) for sy in (0, 1) for sx in (-1, 1)], mt, tp)

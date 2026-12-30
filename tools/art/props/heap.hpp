@@ -173,7 +173,19 @@ static void whole(const chest& b) {
 		line(f, {V(-w - r * 0.8f, ym + 0.004f, -d * 0.6f), V(-w - r * 0.8f, ym + 0.002f, d - 0.03f), V(-w - r * 0.5f, ym + 0.001f, zf + r * 0.5f), V(-w + 0.03f, ym, z0), V(-w * 0.2f, ym - 0.006f, z0 + 0.001f), V(w * 0.3f, ym - 0.004f, z0 + 0.001f), V(w - 0.03f, ym + 0.002f, z0), V(w + r * 0.5f, ym + 0.003f, zf + r * 0.5f), V(w + r * 0.8f, ym + 0.004f, d - 0.03f), V(w + r * 0.8f, ym + 0.006f, -d * 0.6f)}, r, ROPE, 0.97f, 3);
 	}
 	if (b.hand & 1) for (float e : {-1.0f, 1.0f}) ring_(f, e, e * w, hb * 0.66f, 0.0f, s, roped || batten, R);
-	if (b.hand & 2) { const float a = 0.25f * b.w, up = R.in(0.09f, 0.120f), tip = R.in(-0.05f, 0.05f); line(f, {V(-a, h - 0.004f, 0.02f), V(-a * 0.96f, h + up * 0.45f, 0.025f + tip * 0.4f), V(-a * 0.55f, h + up * 0.92f, 0.02f + tip * 0.9f), V(0, h + up, tip), V(a * 0.55f, h + up * 0.90f, -0.01f + tip * 0.9f), V(a * 0.96f, h + up * 0.42f, 0.0f + tip * 0.4f), V(a, h - 0.004f, 0.01f)}, skin_ ? 0.0135f : 0.0145f, skin_ ? HIDE : ROPE, skin_ ? 0.7f : 1.05f, 3, false, true); for (float e : {-1.0f, 1.0f}) line(f, {V(e * a - 0.020f, h + 0.008f, 0.0f), V(e * a, h + 0.020f, 0.022f), V(e * a + 0.020f, h + 0.008f, 0.0f)}, 0.0130f, skin_ ? HIDE : ROPE, 0.8f, 3); }
+	if (b.hand & 2) {                                                        // 提手：绳的没人拎就塌下来，搭过盖沿、垂在朝镜头那面，成一道往下的弯（主美定的：别一根根拱着，像礼品篮）；皮的硬一点，拱着，不过一巴掌高，往一边歪
+		const int m = skin_ ? HIDE : ROPE; const float a = (skin_ ? 0.24f : 0.165f) * b.w, r = skin_ ? 0.0130f : 0.0140f, top = h + r * 0.8f;
+		if (skin_) {
+			const float up = R.in(0.046f, 0.058f), tip = (R.chance(0.5f) ? 1.0f : -1.0f) * R.in(0.052f, 0.075f), z = 0.02f;
+			line(f, {V(-a, h - 0.004f, z), V(-a * 0.97f, h + up * 0.50f, z + tip * 0.42f), V(-a * 0.62f, h + up * 0.94f, z + tip * 0.88f), V(0, h + up, z + tip), V(a * 0.60f, h + up * 0.92f, z + tip * 0.86f), V(a * 0.97f, h + up * 0.46f, z + tip * 0.38f), V(a, h - 0.004f, z)}, r, m, 0.7f, 3, false, true);
+			for (float e : {-1.0f, 1.0f}) line(f, {V(e * a - 0.020f, h + 0.008f, z), V(e * a, h + 0.020f, z + 0.012f), V(e * a + 0.020f, h + 0.008f, z)}, 0.0125f, m, 0.8f, 3);
+		} else {
+			const float z = d + g - 0.085f, zo = zl + r * 0.9f, sag = R.in(0.115f, 0.165f), A = a * R.in(0.80f, 1.20f), B = a * R.in(0.80f, 1.20f), to = -f.X.y / std::max(f.Y.y, 0.5f) * sag + (R.chance(0.5f) ? 1.0f : -1.0f) * R.in(0.030f, 0.055f);      // 两头不一样宽，坠着的地方偏到一边：两边对称就成了纸袋子
+			line(f, {V(-A, h - 0.004f, z), V(-A * 1.01f, top + 0.004f, z + 0.034f), V(-A, top, zl - 0.010f), V(-A * 0.97f + 0.05f * to, h - 0.012f, zo + 0.003f), V(-A * 0.84f + 0.36f * to, h - 0.52f * sag, zo + 0.002f), V(-A * 0.44f + 0.88f * to, h - 0.92f * sag, zo), V(B * 0.10f + to, h - sag, zo),
+				V(B * 0.62f + 0.72f * to, h - 0.74f * sag, zo + 0.002f), V(B * 0.92f + 0.16f * to, h - 0.10f * sag - 0.012f, zo + 0.003f), V(B, top, zl - 0.012f), V(B * 1.02f, top + 0.003f, z + 0.028f), V(B, h - 0.004f, z - 0.006f)}, r, m, 1.05f, 3, false, true);
+			for (float x : {-A, B}) line(f, {V(x - 0.018f, top, z - 0.004f), V(x, top + 0.010f, z - 0.014f), V(x + 0.018f, top, z - 0.002f)}, 0.0130f, m, 0.8f, 3);
+		}
+	}
 	if (b.hand & 4) hasp(f, 0.0f, h - L * 0.55f, zl, s, 0.0f, R);
 	if (b.hand & 8 || b.style == 0) for (float e : {-1.0f, 1.0f}) corner(f, e, V(w + g, (L + 0.002f) * 0.5f, d + g), V(0, h - L * 0.5f, 0), 0.052f * s);
 }
@@ -359,18 +371,18 @@ static float ring_of(const hit& q, float* kn, float* rim) {
 	return r;
 }
 static inline float hard_of(float r, float w) { float f = r / w; f -= std::floor(f); return std::pow(f, 2.1f) * step01(1.0f, 0.94f, f); }
-static const float RINGW = 0.0165f;
+static const float RINGW = 0.0086f;
 static float checks(const hit& q) {
 	float c = 0;
-	for (int e = 0; e < 2; e++) for (int j = 0; j < 3; j++) { const int k = 950 + e * 10 + j; if (rnd1(q.id, k) < 0.30f) continue; const float in = q.L - (e ? q.t : -q.t), reach = std::min(0.05f + 0.24f * sqr(rnd1(q.id, k + 100)), q.L * 0.9f); if (in > reach || in < -0.02f) continue; const float at = (rnd1(q.id, k + 200) - 0.5f) * 1.6f * q.W + 0.010f * gn(V(q.t * 7.0f, q.id * 2.3f, j), 961) + 0.0016f * gn(V(q.t * 38.0f, q.id * 2.3f, j), 962), open = (0.0012f + 0.0030f * rnd1(q.id, k + 300)) * (1.0f - std::fmax(in, 0.0f) / reach); c = std::fmax(c, step01(open + 0.0011f, open * 0.35f, std::fabs(q.a - at))); }
-	for (int j = 0; j < 2; j++) { if (rnd1(q.id, 980 + j) < 0.45f) continue; const float t0 = (rnd1(q.id, 982 + j) * 1.3f - 0.65f) * q.L, half = (0.18f + 0.30f * rnd1(q.id, 984 + j)) * q.L, u = (q.t - t0) / half; if (std::fabs(u) > 1) continue; const float at = (rnd1(q.id, 986 + j) - 0.5f) * 1.4f * q.W + 0.012f * gn(V(q.t * 4.0f, q.id * 2.9f, j + 5), 963) + 0.0018f * gn(V(q.t * 30.0f, q.id * 2.9f, j + 5), 964), open = 0.0024f * std::sqrt(1 - u * u) * (0.6f + 0.8f * rnd1(q.id, 988 + j)); c = std::fmax(c, step01(open + 0.0010f, open * 0.3f, std::fabs(q.a - at))); }
+	for (int e = 0; e < 2; e++) for (int j = 0; j < 3; j++) { const int k = 950 + e * 10 + j; if (rnd1(q.id, k) < 0.30f) continue; const float in = q.L - (e ? q.t : -q.t), reach = std::min(0.05f + 0.24f * sqr(rnd1(q.id, k + 100)), q.L * 0.9f); if (in > reach || in < -0.02f) continue; const float at = (rnd1(q.id, k + 200) - 0.5f) * 1.6f * q.W + 0.010f * gn(V(q.t * 7.0f, q.id * 2.3f, j), 961) + 0.0016f * gn(V(q.t * 38.0f, q.id * 2.3f, j), 962), open = (0.0006f + 0.0012f * rnd1(q.id, k + 300)) * (1.0f - std::fmax(in, 0.0f) / reach); c = std::fmax(c, step01(open + 0.0008f, open * 0.35f, std::fabs(q.a - at))); }
+	for (int j = 0; j < 2; j++) { if (rnd1(q.id, 980 + j) < 0.45f) continue; const float t0 = (rnd1(q.id, 982 + j) * 1.3f - 0.65f) * q.L, half = (0.18f + 0.30f * rnd1(q.id, 984 + j)) * q.L, u = (q.t - t0) / half; if (std::fabs(u) > 1) continue; const float at = (rnd1(q.id, 986 + j) - 0.5f) * 1.4f * q.W + 0.012f * gn(V(q.t * 4.0f, q.id * 2.9f, j + 5), 963) + 0.0018f * gn(V(q.t * 30.0f, q.id * 2.9f, j + 5), 964), open = 0.0013f * std::sqrt(1 - u * u) * (0.6f + 0.8f * rnd1(q.id, 988 + j)); c = std::fmax(c, step01(open + 0.0008f, open * 0.3f, std::fabs(q.a - at))); }
 	return c;
 }
 static float wood_in(const hit& q) {
-	const float s = q.id * 3.71f, calm = 1.0f - 0.90f * q.worn; float kn, rim, r = ring_of(q, &kn, &rim); const float wear = (0.50f + 0.50f * step01(-0.25f, 0.35f, gn(V(q.a * 6.0f, q.t * 1.6f + s, q.b * 6.0f), 521))) * calm, R = 0.0021f * q.deep * wear * mix(1.0f, 0.35f, kn);
+	const float s = q.id * 3.71f, calm = 1.0f - 0.90f * q.worn; float kn, rim, r = ring_of(q, &kn, &rim); const float wear = (0.50f + 0.50f * step01(-0.25f, 0.35f, gn(V(q.a * 6.0f, q.t * 1.6f + s, q.b * 6.0f), 521))) * calm, R = 0.0014f * q.deep * wear * mix(1.0f, 0.35f, kn);
 	float d = R * (1.0f - hard_of(r, RINGW)) + 0.30f * R * (1.0f - hard_of(r + 0.0013f, RINGW * 0.31f)) - 0.0014f * kn * calm + 0.0024f * rim * mix(0.4f, 1.0f, calm);
 	d += (0.0007f * gn(V(q.a * 170.0f, q.t * 5.0f + s, q.b * 170.0f), 523) + 0.0006f * gn(V(q.a * 330.0f, q.t * 12.0f + s, q.b * 330.0f), 524)) * calm * std::fmin(q.deep + 0.2f, 1.0f);
-	d += 0.0020f * q.deep * calm * step01(0.050f, 0.0f, std::fabs(gn(V(q.a * 56.0f, q.t * 1.7f + s, q.b * 56.0f), 525))) * step01(0.04f, 0.32f, gn(V(q.a * 9.0f, q.t * 2.6f + s, q.b * 9.0f), 526)) + 0.0080f * std::fmin(q.deep, 1.0f) * checks(q);
+	d += 0.0012f * q.deep * calm * step01(0.055f, 0.0f, std::fabs(gn(V(q.a * 112.0f, q.t * 2.2f + s, q.b * 112.0f), 525))) * step01(0.04f, 0.32f, gn(V(q.a * 9.0f, q.t * 2.6f + s, q.b * 9.0f), 526)) + 0.0042f * std::fmin(q.deep, 1.0f) * checks(q);
 	return d;
 }
 static inline float lay_of(float around, float along, float r) { return std::pow(std::fabs(std::cos(around * 1.5f + along * 3.14159265f / (r * 1.75f))), 0.55f); }
@@ -406,13 +418,16 @@ static float skin(v3 p) {
 	return d;
 }
 
+// 路面往下一米照常，再往下一路暗下去：下半张画要能歇眼。朝天的那几道亮不动
+static float way_y(float x) { float y = TREAD[0].y; for (const tread& t : TREAD) y = mix(y, t.y, step01(t.a - 0.45f, t.a + 0.45f, x)); return y; }
+static float sunk(v3 p, v3 n) { return step01(-0.95f, -2.35f, p.y - way_y(p.x)) * step01(0.80f, 0.50f, n.y); }
 static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 	Paint c; hit q; build(p, q); const float s = q.id * 3.71f, up = step01(0.25f, 0.85f, n.y), hang = gn(V(p.x * 34.0f, p.y * 1.9f, p.z * 34.0f), 221), run = step01(0.55f, 1.4f, flow * (1.0f + 0.9f * hang)) * step01(0.85f, 0.4f, n.y); v3 a = V(0.3f, 0.3f, 0.3f); float rough = 0.8f, damp = 0.3f, pa, pb;
 	switch (q.mat) {
 	case WOOD: {
 		float kn, rim, r = ring_of(q, &kn, &rim), h = hard_of(r, RINGW), h2 = hard_of(r + 0.0013f, RINGW * 0.31f), t = 0.40f * (0.52f + 0.58f * h + 0.18f * h2) * (1.0f + 0.22f * gn(V(q.a * 150.0f, q.t * 4.0f + s, q.b * 150.0f), 531) + 0.32f * fbm(V(q.a * 5.0f, q.t * 1.1f + s, q.b * 5.0f), 3, 532)) * (0.78f + 0.44f * rnd1(q.id, 991)) * q.tone;
 		t = mix(t, 0.128f * (1.0f + 0.35f * h + 0.20f * fbm(V(q.a * 6.0f, q.t * 2.0f + s, q.b * 6.0f), 3, 533)), 0.75f * q.worn); cave = step01(0.12f, 0.80f, cave); t *= (1.0f + 0.60f * edge) * mix(1.0f, 0.18f, cave); a = mix(V(0.97f, 1.0f, 1.03f), V(1.14f, 1.0f, 0.82f), step01(-0.1f, 0.4f, gn(V(q.a * 4.0f, q.t * 1.7f + s, q.b * 4.0f), 533)) * 0.7f) * t; a = mix(a, a * 0.45f, kn * 0.8f + 0.5f * rim); a = mix(a, a * 0.20f, checks(q) * std::fmin(1.0f, 1.25f * q.deep));
-		const float comb = gn(V(q.a * 60.0f, q.t * 1.8f + s, q.b * 60.0f), 534) + 0.6f * gn(V(q.a * 16.0f, q.t * 1.2f + s, q.b * 16.0f), 535); a = a * mix(1.0f, 0.46f + 0.10f * comb, up); a = a * (1.0f - 0.24f * step01(0.15f, 0.60f, gn(V(p.x * 17.0f, p.y * 1.3f, p.z * 17.0f), 536) + 0.35f * comb + 0.45f * gn(p * V(2.1f, 1.0f, 2.1f), 537)) * step01(0.6f, 0.1f, std::fabs(n.y))); a = a * mix(1.0f, 0.62f, run);
+		const float comb = gn(V(q.a * 115.0f, q.t * 2.2f + s, q.b * 115.0f), 534) + 0.6f * gn(V(q.a * 31.0f, q.t * 1.5f + s, q.b * 31.0f), 535); a = a * mix(1.0f, 0.46f + 0.10f * comb, up); a = a * (1.0f - 0.24f * step01(0.15f, 0.60f, gn(V(p.x * 17.0f, p.y * 1.3f, p.z * 17.0f), 536) + 0.35f * comb + 0.45f * gn(p * V(2.1f, 1.0f, 2.1f), 537)) * step01(0.6f, 0.1f, std::fabs(n.y))); a = a * mix(1.0f, 0.62f, run);
 		rough = mix(0.86f, 0.60f, q.worn); rough = mix(rough, 0.62f + 0.22f * comb + 0.12f * h, 0.8f * up); damp = 0.25f + 0.4f * sat(flow) + 0.3f * cave - 0.3f * edge + 0.35f * up * (1.0f - 0.8f * q.worn); break; }
 	case IRON: {
 		const float r = rust_at(p) * (1.0f - 0.85f * q.worn), scab = gn(p * 38.0f, 753) + 0.5f * gn(p * 90.0f, 754), bk = 0.040f * (1.0f + 0.45f * gn(p * 55.0f, 784) + 0.25f * gn(p * 210.0f, 785)), rs = 0.088f * (1.0f + 0.55f * gn(p * 47.0f, 786) + 0.35f * gn(p * 170.0f, 787)) * mix(1.25f, 0.70f, step01(-0.10f, 0.05f, scab)), bright = sat(edge * 1.25f * (1.0f - 0.55f * r) + 0.55f * q.worn * (0.75f + 0.5f * gn(p * 30.0f, 788)));
@@ -432,7 +447,8 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 		const float strand = step01(0.10f, 0.60f, gn(V(p.x * 13.0f + 0.8f * gn(p * V(5, 1.2f, 5), 886), p.y * 0.9f, p.z * 13.0f), 881) + 0.50f * gn(V(p.x * 47.0f, p.y * 1.7f, p.z * 47.0f), 882) + 0.55f * gn(V(p.x * 2.3f, p.y * 1.1f, p.z * 2.3f), 887)), wall = step01(0.55f, 0.15f, std::fabs(n.y)), film = 0.42f * strand * wall * (1.0f - cave) + 0.55f * up * (1.0f - q.worn) * step01(-0.25f, 0.35f, gn(p * V(7, 7, 7), 883) + 0.5f * gn(p * 23.0f, 884)) * (1.0f - 0.85f * trodden(p.x, p.z));
 		const float k = film * (q.mat == IRON ? 0.6f : 1.0f); a = mix(a, V(1.0f, 0.99f, 0.97f) * (0.130f * (1.0f + 0.3f * gn(p * 60.0f, 885))), k); rough = mix(rough, 0.95f, k * 0.8f); damp = mix(damp, 0.18f, k * 0.6f);
 	}
-	c.alb = V(clampf(a.x, 0.010f, 0.60f), clampf(a.y, 0.010f, 0.60f), clampf(a.z, 0.010f, 0.60f)); c.rough = clampf(rough, 0.20f, 1.0f); c.damp = sat(damp); return c;
+	c.alb = V(clampf(a.x, 0.010f, 0.60f), clampf(a.y, 0.010f, 0.60f), clampf(a.z, 0.010f, 0.60f)); c.rough = clampf(rough, 0.20f, 1.0f); c.damp = sat(damp);
+	const float k = sunk(p, n); c.alb = c.alb * mix(1.0f, 0.24f, k); c.rough = mix(c.rough, 0.98f, k); c.damp *= mix(1.0f, 0.25f, k); return c;
 }
 
 #define grid grid_
