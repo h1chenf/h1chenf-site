@@ -711,6 +711,8 @@ func _notification(what: int) -> void:
 		gone = gone or (wary and not paged())
 	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
 		gone = gone and _fall < 0 and fighting()
+		if hero != null:
+			hero.pad.forget()
 
 
 ## 手柄插上了、断了。正拿它玩着，没电了、线掉了：停住，写一句为什么。
@@ -729,6 +731,9 @@ func _input(e: InputEvent) -> void:
 		_met_pad(Keys.hold(e.device))
 	if gone and Array(Keys.actions()).any(func(a: String) -> bool: return e.is_action_pressed(a)):
 		gone = false
+	var k: InputEventKey = e as InputEventKey
+	if k != null and hero.pad.heard(k) and guest != null and not halted():
+		guest.robbed(k)
 
 
 func _met_pad(other: bool) -> void:

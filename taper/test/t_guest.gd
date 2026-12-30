@@ -133,6 +133,13 @@ func _dead_keys() -> void:
 	t.ok([m.lab.on, m.cam.force, m.hud.help, h.hp, h.figure.now if "now" in h.figure else 0] == was, "Tab、F1、F2、B、Z 都不管用", was)
 	t.ok(g._lost == {"Tab": 1, "F1": 1, "F2": 1, "B": 1, "Z": 2} and not m.hud.trying(), "没用的键数着，有用的不数", g._lost)
 	h.hp = h.full
+	await t.ticks(h.pad.SETTLE + 2)
+	var hop: InputEventKey = InputEventKey.new()
+	hop.physical_keycode = KEY_SPACE
+	hop.ctrl_pressed = true
+	m._input(hop)
+	t.ok(g._taken == {"Ctrl 加空格": 1} and "没传过来（多半是输入法拿去切中英文了），游戏自己补上了：Ctrl 加空格 1 下" in g.text(), "输入法拿走了几下，也记", g._taken)
+	h.pad.clear()
 	m.wary = true
 	m.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
 	await t.ticks(130)
