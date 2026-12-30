@@ -77,6 +77,37 @@ def knob(k, p, *at):
         k.feat(p, KNOT, upto(p, y), (np.pi if side > 0 else 0.0) + 0.35 * np.sin(p['seed'] * 1.7 + i * 2.1), 1, 0, w, w * 0.62)
 
 
+def reeds(k, H, at, n, tall=(0.10, 0.50), blow=-0.35, wide=(0.12, 0.08), r=0.0078, leaf=0.7, piece='_b'):
+    """一小丛枯苇子，一根一根摆，不是一把。H(x, z) 是泥面多高，blow 让风压歪多少（负的往左）。
+    有的齐着半腰断了，有的折下来、上半截挂着，秆子上拖一两片烂叶子。叶子的宽面朝着镜头，侧着就看不见了"""
+    rng, up = k.rng, np.array([0, 1.0, 0])
+    dead = dict(piece=piece, crack=0, relief=0.0005, soak=0.7, age=0.5, wander=0.0, chip=0.0, deep=0.2, tol=0.0036)
+    slant = lambda: sawn(bev=0.0008, slu=rng.choice([-1, 1]) * rng.uniform(0.9, 2.0))
+    def droop(s, side, a0, a1, soft, l, m=8):
+        """从 s 出去，先朝 a0 翘着，越往外越耷拉，到头朝 a1。soft 小的是泡软了的"""
+        u = (np.arange(m - 1) + 0.5) / (m - 1); a = a0 + (a1 - a0) * (1 - np.exp(-u / soft)) / (1 - np.exp(-1 / soft))
+        q = np.array([side, 0, rng.uniform(-0.45, 0.45)]); q = q / np.linalg.norm(q)
+        Q = s + np.r_[[[0, 0, 0]], np.cumsum(np.cos(a)[:, None] * q + np.sin(a)[:, None] * up, 0)] * l / (m - 1)
+        Q[:, 1] = np.maximum(Q[:, 1], np.array([float(H(*w)) for w in Q[:, [0, 2]]]) + 0.007)
+        return Q
+    hs = np.sort(tall[0] + (tall[1] - tall[0]) * np.linspace(0.02, 1.0, n) ** 1.35 * rng.uniform(0.85, 1.12, n))[::-1]
+    for i, h in enumerate(hs):
+        x, z = at[0] + rng.normal(0, wide[0]), at[1] + rng.normal(0, wide[1])
+        to, tz, y = blow * rng.uniform(0.35, 1.7) + rng.normal(0, 0.07), rng.normal(0, 0.16), float(H(x, z))
+        t = np.linspace(0, 1, 5); wd = np.sign(blow)
+        P = np.stack([x + h * to * t ** 1.8, y + h * t * (1 - 0.16 * to * to * t), z + h * tz * t ** 1.5], 1)
+        P = np.concatenate([[[x - 0.012 * to, y - 0.07, z]], P])
+        k.log(P, [r * 1.08, r, r * 0.97, r * 0.93, r * 0.90, r * 0.86], ends=(hid(), slant()), cols=4, tone=rng.uniform(0.75, 1.15), **dead)
+        if h > 0.45 * tall[1] and i % 2 == 0:                            # 折了：茬口是个死弯，上半截挂着，越往梢越软
+            a = -rng.uniform(0.5, 1.15)
+            k.log(droop(P[-1] - unit(P[-1] - P[-2]) * 0.010, wd, a, a - 0.35, 0.8, max(h * rng.uniform(0.40, 0.75), 0.13), 5), [r * 0.86, r * 0.82, r * 0.80, r * 0.77, r * 0.74], ends=(slant(), slant()), cols=4, tone=rng.uniform(0.75, 1.1), **dead)
+        for j in range((int(rng.random() < leaf) + int(rng.random() < leaf * 0.5)) * int(h > 0.13)):
+            f, limp = rng.uniform(0.45, 0.98), rng.random() < 0.35
+            side = wd if rng.random() < 0.75 else -wd
+            Q = droop(np.array([np.interp(f, t, P[1:, m]) for m in range(3)]), side, rng.uniform(0.3, 1.1), -1.45 if limp else -rng.uniform(0.5, 1.25), 0.16 if limp else rng.uniform(0.4, 0.9), max(rng.uniform(0.13, 0.32) * min(1.0, 0.45 + h / tall[1]), 0.10))
+            k.board(Q, [0.15 * side, rng.uniform(0.35, 0.7), 1.0], np.interp(np.linspace(0, 1, 8), [0, 0.25, 0.65, 1], [0.0065, 0.0110, 0.0100, 0.0062]), 0.0050, ends=(hid(), slant()), cols=0, tone=rng.uniform(0.7, 1.05), round=0.001, cup=0.0, **dead)
+
+
 def upto(p, y):
     """这根木头走到多高的地方，是顺着长的第几米"""
     n = p['nodes']; o = np.argsort(n['c'][:, 1])

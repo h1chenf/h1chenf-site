@@ -2,6 +2,7 @@
 泥里的底板没烂，船帮中间那一截一会儿湿一会儿干，烂得最早；船头翘在外头，封板和两截船帮还在。远的那排肋骨高，近的这排矮、断的多。
 船舷的大木头从中间折了：前半截还钉在肋上，后半截顺着肋骨滑下来，一头扎进泥里。船头斜着朝右前方。y = 0 是泥面。"""
 from hull import *
+from rig import reeds
 import silt
 
 SIZE = 2048
@@ -147,7 +148,12 @@ def make():
         return np.clip(d + 0.085 * wide(x, z) + 0.035 * small(x, z), 0, 1.3)
     bank = silt.bank(37, lambda x, z: mud(x, z, foot), far)
     V_, f = silt.lay(bank, (-4.7, 4.7), (-3.2, 3.6), n=1250)
-    k.sheet(V_, f, mat=0, dens=0.62, piece='_b', H=bank)
+    # 干一点的地方起了一层碎渣、几颗小石子，水舔过的地方是光的
+    grit, patch = silt.clods(377, sizes=((0.082, 0.0042), (0.037, 0.0026)), gravel=0.05), silt._noise(np.random.default_rng(373), 0.9, 2)
+    def fine(x, z):
+        y = bank(x, z)
+        return y + grit(x, z) * np.clip((y + 0.022) / 0.040, 0, 1) * np.clip(0.55 + 0.75 * patch(x, z), 0.08, 1)
+    k.sheet(V_, f, mat=0, dens=0.62, piece='_b', H=fine)
     # 船肚子里那洼水：平的一片，泥高出来的地方就是岸
     u = np.linspace(-2.45, 2.35, 13); w = np.linspace(-0.62, 0.86, 5)
     G = np.stack(np.meshgrid(u, w, indexing='ij'), -1).reshape(-1, 2)
@@ -165,17 +171,9 @@ def make():
         for s in np.arange(0.12, q['L'] - 0.1, 0.42):
             for v in (-0.045, 0.045):
                 k.feat(q, HOLE, s, v, 1, 0, 0.007, 0); k.feat(q, RUST, s, v, 1, 0.03, 0.012, 0.9)
-    # ---- 断了的苇子秆，三小丛，都往一边倒；还有几块碎板立着扎在泥里 ----
-    for cx, cz, n in ((2.95, 2.35, 6), (-2.75, 0.75, 5), (0.35, 2.12, 4)):
-        for i in range(n):
-            x, z = cx + rng.normal(0, 0.13), cz + rng.normal(0, 0.10)
-            hh, to = rng.uniform(0.10, 0.46), rng.uniform(0.15, 0.55)
-            y0 = float(bank(x, z)) - 0.06
-            top = np.array([x + hh * to, y0 + 0.06 + hh, z + rng.uniform(-0.3, 0.3) * hh])
-            P = [[x, y0, z], [x + hh * to * 0.45, y0 + 0.06 + hh * 0.52, z], top]
-            if i % 3 == 0 and hh > 0.2:                                   # 折了，上半截耷拉下来
-                P = [[x, y0, z], [x + hh * to * 0.5, y0 + 0.06 + hh * 0.7, z], [x + hh * to * 0.62, y0 + 0.06 + hh * 0.74, z + 0.01], [x + hh * to * 0.62 + 0.17, y0 + 0.06 + hh * 0.38, z + 0.05]]
-            k.log(P, [0.0080, 0.0072, 0.0064] if len(P) == 3 else [0.0080, 0.0072, 0.0072, 0.0062], ends=(hid(), snap(0.03, 0.005)), cols=4, wander=0.0, crack=0, relief=0.0006, soak=0.6, age=0.6, tol=0.012, piece='_b', tone=rng.uniform(0.8, 1.15), deep=0.2)
+    # ---- 断了的苇子，三小丛，风从右往左压；还有几块碎板斜着扎在泥里 ----
+    for cx, cz, n, tall in ((3.05, 2.30, 7, 0.56), (-2.85, 0.80, 5, 0.36), (0.42, 2.16, 4, 0.30)):
+        reeds(k, bank, (cx, cz), n, tall=(0.08, tall), blow=-0.34, wide=(0.17, 0.09))
     for x, z, hh, lean, hw in ((2.42, 2.02, 0.16, 1.55, 0.036), (-1.95, 1.18, 0.13, -1.25, 0.032), (-3.15, -0.72, 0.19, 1.30, 0.040)):      # 斜着扎进去的，别立成一块牌子
         y0 = float(bank(x, z))
         k.board([[x - lean * 0.10, y0 - 0.10, z], [x + lean * hh, y0 + hh, z + rng.uniform(-0.06, 0.06)]], [-0.5 * np.sign(lean), 0.7, 0.6], hw, 0.028, ends=(hid(), snap(0.15, 0.022, bev=0.004)), rag=0.010, tips=10, piece='_b', **pl)

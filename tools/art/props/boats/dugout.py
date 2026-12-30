@@ -8,7 +8,7 @@ SIZE = 1024
 
 def make():
     k = Kit('zc_boat_dugout', 83)
-    k.floor, k.moss = 0.0, 0.7
+    k.floor, k.moss = 0.0, 0.35
     rng = k.rng
     old = dict(oil=0.10, soak=1.0, crack=2.0, chip=0.016, relief=0.0032)
     near = np.pi + 0.52                                               # 船帮上朝着镜头的那一边

@@ -112,9 +112,6 @@ def make():
     for z in (-0.13, 0.12):
         k.log([[-1.55, yd(-1.55) - 0.075, z * 1.3], [-2.30, 1.105, z]], [0.040, 0.036], ends=(hid(), rot(0.02, 0.03)), cols=10, **old)
     c = s0 + sd * float((np.array([0, 1.12, 0]) - s0)[1] / sd[1])
-    w, f = girdle(k, stock, float(np.linalg.norm(c - s0)) - 0.03, 3.3, 0.021, 0.0105, start=0.4, n=16)
-    e = w[-1]
-    k.rope(np.concatenate([w, [e + [0.05, 0.03, 0.05], [-2.02, 1.175, 0.13], [-1.93, 1.215, 0.10], [-1.84, 1.235, 0.03]]]), 0.0105, cols=5, piece='_b', tol=0.006)
     # ---- 锈 ----
     for i, p in S.items():
         n = p['nodes']
@@ -129,6 +126,12 @@ def make():
     k.water(0.0, scum=0.6, slime=1.0, wob=0.016, stain=0.42)
     up = T.R @ np.array([0, 1.0, 0])
     k.water(float(up @ T([0, 0.36, 0])), now=False, scum=0.5, slime=0.2, wob=0.018, normal=up)
+    # 箍舵杆的绳子：只剩三圈，断头直直往下垂
+    w, f = girdle(k, stock, float(np.linalg.norm(c - s0)) - 0.03, 3.3, 0.021, 0.0105, start=0.4, n=16)
+    e, o, t = w[-1], f[-1], unit(w[-1] - w[-2])
+    tail = np.array([e + t * 0.03 + o * 0.006, e + t * 0.055 + o * 0.022 + [0, -0.06, 0.02], e + t * 0.06 + o * 0.03 + [0.004, -0.22, 0.05], e + t * 0.055 + o * 0.03 + [0.012, -0.40, 0.055]])
+    k.rope(np.concatenate([w, tail]), 0.0105, cols=5, piece='_b', tol=0.006)
+    fray(k, tail[-1], tail[-1] - tail[-2], 0.0105, l=0.08, piece='_b', spread=0.3)
     # 桩上断了的缆：绕两圈，顺着甲板垂下来，断头搭在水面上
     w, f = girdle(k, po, po['L'] - 0.20, 2.5, 0.022, 0.0105, start=2.0, n=16)
     e = w[0]; g = T([-1.36, yd(-1.36) + 0.030, 0.80]); o = T([-1.20, yd(-1.2) + 0.012, 1.02])

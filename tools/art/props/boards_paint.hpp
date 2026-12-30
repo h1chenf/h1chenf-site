@@ -107,7 +107,7 @@ static Paint paint(const Part& P, const Mark& m, Ctx& c, v3 nn) {
 	// 露天多年的灰木头：硬纹亮，软纹暗
 	const float A = P.age, flank = step01(0.80f, 0.40f, std::fabs(up));
 	float see = step01(-0.30f, 0.40f, 0.9f * big + 0.6f * mid);                   // 木纹不是处处都看得清
-	float t = 0.60f * P.tone * mix(0.36f + 0.90f * hard, mix(0.70f, 0.40f + 0.66f * hard, 0.25f + 0.75f * see), A) * (1.0f + mix(0.26f, 0.42f, A) * n3) * (1.0f + 0.38f * big + 0.18f * mid) * mix(0.80f, 1.05f, ex) * mix(1.0f, 0.56f, step01(0.45f, 0.95f, up) * ex);      // 朝天的面让雨泡着，深一点
+	float t = 0.54f * P.tone * mix(0.36f + 0.90f * hard, mix(0.70f, 0.40f + 0.66f * hard, 0.25f + 0.75f * see), A) * (1.0f + mix(0.26f, 0.42f, A) * n3) * (1.0f + 0.38f * big + 0.18f * mid) * mix(0.80f, 1.05f, ex) * mix(1.0f, 0.48f, step01(0.45f, 0.95f, up) * ex);      // 朝天的面让雨泡着，深一点
 	if (A > 0 && !stone) {                                                        // 几十年的脏：一片一片的黑霉、雨水带下来的黑道子，只有凸着的丝还是银灰的
 		float lane = gn(V(c.u * 34.0f, c.s * 0.8f, c.v * 34.0f), sd + 10) + 0.6f * gn(V(c.u * 88.0f, c.s * 2.0f, c.v * 88.0f), sd + 11);      // 一缕一缕顺着长的
 		float grime = step01(-0.30f, 0.50f, 0.80f * big + 0.34f * mid + 0.52f * lane + 0.22f * n3 - 0.10f * ex);
@@ -118,7 +118,7 @@ static Paint paint(const Part& P, const Mark& m, Ctx& c, v3 nn) {
 		t *= 1.0f + 0.30f * m.strand * (0.4f + 0.6f * ex);                         // 刚揭掉皮的地方，里头的木头浅一点
 	}
 	v3 hue = mix(V(1.07f, 1.0f, 0.88f), V(0.98f, 1.0f, 1.03f), ex);
-	float rough = 0.90f - 0.12f * hard - 0.07f * step01(0.05f, 0.45f, mid + 0.5f * big) + 0.05f * step01(0.05f, 0.45f, -mid), damp = 0.30f + 0.25f * ex * step01(0.2f, 0.9f, up);
+	float rough = 0.92f - 0.11f * hard - 0.07f * step01(0.05f, 0.45f, mid + 0.5f * big) + 0.05f * step01(0.05f, 0.45f, -mid), damp = 0.30f + 0.10f * ex * step01(0.2f, 0.9f, up);
 	if (stone) {                                                                  // 石灰岩：浅灰，朝天的面发黑，顺着往下淌几道黑水痕
 		float ink = sat(step01(0.05f, 0.45f, gn(V(c.p.x * 9.0f, c.p.y * 1.1f, c.p.z * 9.0f), sd + 5) + 0.35f * up) * (0.35f + 0.65f * ex));
 		t = 0.40f * P.tone * (1.0f + 0.28f * big + 0.20f * mid + 0.10f * n3) * (0.78f + 0.34f * m.h) * (1.0f - 0.55f * ink) * (1.0f - 0.22f * m.h2);
