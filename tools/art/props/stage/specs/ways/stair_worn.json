@@ -1,146 +1,49 @@
 {
- "land": {
-  "tex": "@STOCK@/tex",
-  "path": false,
-  "bank": false,
-  "back": false,
-  "water": -0.95,
-  "water_z": [
-   -3,
-   14
-  ]
- },
- "bed": {
-  "line": "-20,0 20,0",
-  "gaps": [],
-  "water": -0.95,
-  "x": [
-   -20,
-   20
-  ],
-  "hill": {
-   "x": 1.0,
-   "half": 2.0,
-   "side": [
-    -0.15,
-    -0.3
-   ],
-   "wide": [
-    4.5,
-    40.0
-   ]
-  }
- },
- "dress": {
-  "back": 60,
-  "front": 10,
-  "stones": 4,
-  "seed": 5,
-  "span": [
-   -12,
-   13
-  ],
-  "deep": -12.0
- },
+ "land": {"tex": "@STOCK@/tex", "path": false, "bank": false, "back": false, "water": -0.95, "water_z": [-3, 14]},
+ "bed": {"line": "-20,0 20,0", "gaps": [], "water": -0.95, "x": [-20, 20], "wet": 0.1, "lift": 0.42, "rough": 1.5, "bump": 0.6, "hill": {"x": 1.0, "half": 2.15, "side": [-0.2, -0.1], "wide": [5.0, 60.0], "rise": [0.0, 0.13], "more": 0.1}},
+ "dress": {"back": 70, "front": 8, "stones": 3, "seed": 5, "span": [-12, 13], "deep": -15.0},
+ "grown": [
+  ["zc_sward_a", -1.75, -6.2, 0, 0.8],
+  ["zc_sward_a", -2.6, -9.0, 20, 0.9],
+  ["zc_sward_a", -2.2, -13.5, -15, 1.0],
+  ["zc_sward_a", -1.6, -18.6, 10, 1.0],
+  ["zc_thistle_a", -2.9, -6.8, 30, 0.9],
+  ["zc_umbel_a", -2.4, -16.2, 0, 0.9],
+  ["zc_sward_a", 3.9, -6.0, 15, 0.8],
+  ["zc_sward_a", 5.4, -9.2, -20, 1.0],
+  ["zc_sward_a", 7.6, -7.4, 30, 0.9],
+  ["zc_sward_a", 4.4, -13.0, 0, 1.0],
+  ["zc_sward_a", 6.6, -15.5, 25, 1.1],
+  ["zc_sward_a", 9.2, -12.0, -10, 1.1],
+  ["zc_umbel_a", 4.0, -10.2, 0, 0.8],
+  ["zc_dock_a", 5.0, -5.2, 0, 0.8],
+  ["zc_thistle_a", 3.4, -17.8, 0, 1.0],
+  ["zc_sward_a", 2.7, -20.8, 0, 1.0],
+  ["zc_sward_a", 0.4, -21.4, 20, 1.0],
+  ["zc_sward_a", 5.6, -20.5, 0, 1.1],
+  ["zc_sward_a", 8.6, -19.5, 15, 1.1],
+  ["zc_rock_comb", 6.2, -11.0, -8, 1.25, -0.1],
+  ["zc_rock_drop", 8.3, -5.6, 10, 0.95, -0.08],
+  ["zc_rock_stack", 4.9, -17.5, 12, 1.2, -0.1],
+  ["zc_rock_spill", -2.6, -3.6, 0, 0.7, -0.03]
+ ],
  "row": [
-  [
-   "road_b",
-   -12,
-   0
-  ],
-  [
-   "road_a",
-   -8,
-   0
-  ],
-  [
-   "road_b",
-   -4,
-   0
-  ],
-  [
-   "road_a",
-   0,
-   0
-  ],
-  [
-   "road_b",
-   4,
-   0
-  ],
-  [
-   "road_a",
-   8,
-   0
-  ],
-  [
-   "road_b",
-   12,
-   0
-  ],
-  [
-   "zc_stair_worn_low",
-   1.0,
-   0,
-   -2.5
-  ],
-  [
-   "zc_stair_worn_up",
-   1.0,
-   0,
-   -2.5
-  ]
+  ["road_a", -12, 0],
+  ["road_b", -8, 0],
+  ["road_a", -4, 0],
+  ["road_b", 0, 0],
+  ["road_a", 4, 0],
+  ["road_b", 8, 0],
+  ["road_a", 12, 0],
+  ["zc_stair_worn_low", 1.0, 0, -2.5],
+  ["zc_stair_worn_up", 1.0, 0, -2.5]
  ],
  "shots": [
-  {
-   "name": "stair",
-   "view": 10.5,
-   "at": [
-    0,
-    0,
-    0
-   ],
-   "hero": [
-    -3.4,
-    0.1
-   ],
-   "wait": 6
-  },
-  {
-   "name": "stair_far",
-   "view": 14,
-   "at": [
-    0,
-    0,
-    0
-   ],
-   "hero": [
-    -3.4,
-    0.1
-   ],
-   "wait": 6
-  }
+  {"name": "stair", "view": 10.5, "at": [0, 0, 0], "hero": [-5.4, 0.1], "wait": 6},
+  {"name": "stair_far", "view": 14, "at": [0, 0, 0], "hero": [-5.4, 0.1], "wait": 6}
  ],
  "near": [
-  {
-   "name": "stair_low_near",
-   "at": [
-    1.0,
-    0.9,
-    -5.6
-   ],
-   "foot": 0.5,
-   "tilt": 0.09
-  },
-  {
-   "name": "stair_mid_near",
-   "at": [
-    1.0,
-    3.2,
-    -11.8
-   ],
-   "foot": 0.5,
-   "tilt": 0.03
-  }
+  {"name": "stair_low_near", "at": [1.0, 0.62, -5.2], "foot": 0.35, "tilt": 0.1, "scan": {"glb": "boulder_01", "at": [-0.95, 0.52, -4.7], "turn": [70, 0, 0], "scale": 0.42}},
+  {"name": "stair_mid_near", "at": [0.8, 3.3, -13.0], "foot": 0.35, "tilt": 0.06}
  ]
 }

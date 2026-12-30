@@ -20,6 +20,7 @@
 #include <initializer_list>
 
 static float wander(float u);
+static float bend(float u);                                              // 整道石阶在这一段往左右挪了多少，直的就写 0
 static float wide(float u);
 static float wear(int k);
 static float lifted(int k);
@@ -30,11 +31,16 @@ static float extra(v3 p, int* k);
 static inline float line(float u) { return RISE * std::fmax(u - U0, 0.0f) / RUN; }                      // 人走的那条斜线：连着每一级的前沿
 static inline float nose(int k) { return U0 + RUN * k; }                                                // 第 k 级的前沿在哪儿，0 是平地
 static inline int tread_at(float u) { return std::max(0, std::min(NSTEP, (int)std::floor((u - U0) / RUN))); }
-static inline float slot(float x, float u) { const float t = std::fabs(x - wander(u)) / wide(u); return std::exp(-std::pow(t, 2.4f)); }      // 槽里是 1，外头是 0
+#ifndef SLOT_L
+#define SLOT_L 1.0f                                                       // 槽左边、右边那半各多宽（乘 wide）。左边缓、右边陡，左边那片朝右的坡就冲着光
+#define SLOT_R 1.0f
+#endif
+static inline v3 straight(v3 p) { p.x -= bend(-p.z); return p; }                                          // 弯的石阶先捋直了再算
+static inline float slot(float x, float u) { const float o = x - wander(u), t = std::fabs(o) / (wide(u) * (o < 0 ? SLOT_L : SLOT_R)); return std::exp(-std::pow(t, 2.4f)); }      // 槽里是 1，外头是 0。x 是捋直以后的
 // 磨过的第 k 级有多高。磨得最狠的是前沿那一拃：脚尖天天蹭
 static inline float worn_top(float x, float u, int k) {
 	const float s = u - nose(k), g = slot(x, u), a = wear(k) * g;
-	return RISE * k + lifted(k) - (k ? a * (0.034f + 0.100f * std::pow(sat(1.0f - s / 0.29f), 1.25f)) : a * 0.028f) + 0.18f * step01(0.10f, 0.015f, g);
+	return RISE * k + lifted(k) - (k ? a * (0.036f + 0.108f * std::pow(sat(1.0f - s / 0.32f), 1.20f)) : a * 0.028f) + 0.18f * step01(0.10f, 0.015f, g);
 }
 static float worn(v3 p) {
 	const float u = -p.z; const int k = tread_at(u); float d = 9.0f;
@@ -50,9 +56,9 @@ struct joints { float a = 99, b = 99; };
 static void treads(std::vector<block>& q, const std::vector<joints>& cut, float left, float right, int seed) {
 	for (int k = 1; k <= NSTEP; k++) {
 		auto r = [&](int i, int a) { return 2.0f * rnd1(k * 8 + i, seed + a) - 1.0f; };
-		std::vector<float> at{left + 0.07f * r(0, 0)};
+		std::vector<float> at{left + 0.12f * r(0, 0)};
 		if (k <= (int)cut.size()) { if (cut[k - 1].a < 50) at.push_back(cut[k - 1].a); if (cut[k - 1].b < 50) at.push_back(cut[k - 1].b); }
-		at.push_back(right + 0.06f * r(1, 0));
+		at.push_back(right + 0.11f * r(1, 0));
 		for (int i = 0; i + 1 < (int)at.size(); i++) {
 			const float x0 = at[i] + 0.004f, x1 = at[i + 1] - 0.004f, hz = 0.300f + 0.020f * r(i, 1), hy = 0.118f + 0.012f * r(i, 2);
 			block b{};

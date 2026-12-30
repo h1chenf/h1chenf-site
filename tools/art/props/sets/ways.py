@@ -11,7 +11,7 @@ def verge(src, faces, **k):                                         # 路前头�
 
 
 def stair(src, faces, z0, z1, y0, y1, **k):                       # 往后山上去的长石阶：背朝镜头往上爬，原点在脚下，上下两截都不挪，放在同一个地方就接上
-    return dict(dict(src=src, faces=faces, dense=[1.0, 1.0, 0.55], step=0.0125, see=(1.0, 1.4, 0.6), far=0.50, window={0: (-2.32, 2.20), 1: (y0, y1), 2: (z0, z1)}, front=True, wet=True, least=0.0015), **k)
+    return dict(dict(src=src, faces=faces, dense=[1.0, 1.0, 0.55], step=0.0125, see=(1.0, 1.4, 0.6), far=0.50, window={0: (-2.70, 2.22), 1: (y0, y1), 2: (z0, z1)}, front=True, wet=True, least=0.0015, core=600), **k)
 
 
 SETS = {
@@ -20,8 +20,8 @@ SETS = {
     'zc_step_mend': dict(size=2048, rays=6, pieces=[way('step_mend', 13000, window={0: (-0.012, 4.012), 1: (-1.66, 0.12), 2: (-1.10, 1.60)})]),
     'zc_step_root': dict(size=2048, rays=6, pieces=[way('step_root', 16000, window={0: (-0.012, 4.012), 1: (-2.66, 0.20), 2: (-1.10, 1.70)})]),
     # 下崖的石阶，左右两截，原点都在左头那个高度：上半截 x 从 -2 到 2，下半截挪 4 米接着放
-    'zc_step_ledge_up': dict(size=2048, rays=6, pieces=[way('step_ledge_a', 17000, dense=[1.0, 1.0, 0.70], far=0.6, step=0.0125, window={0: (-0.012, 4.012), 1: (-3.76, 0.14), 2: (-2.75, 1.86)})]),
-    'zc_step_ledge_low': dict(size=2048, rays=6, pieces=[way('step_ledge_b', 17000, dense=[1.0, 1.0, 0.70], far=0.6, step=0.0125, window={0: (3.988, 8.012), 1: (-3.76, -0.50), 2: (-2.75, 1.96)}, shift=[-6.0, 0, 0])]),
+    'zc_step_ledge_up': dict(size=2048, rays=6, pieces=[way('step_ledge_a', 17000, core=500, dense=[1.0, 1.0, 0.70], far=0.6, step=0.0125, window={0: (-0.012, 4.012), 1: (-3.76, 0.14), 2: (-2.75, 1.86)})]),
+    'zc_step_ledge_low': dict(size=2048, rays=6, pieces=[way('step_ledge_b', 17000, core=500, dense=[1.0, 1.0, 0.70], far=0.6, step=0.0125, window={0: (3.988, 8.012), 1: (-3.76, -0.50), 2: (-2.75, 1.96)}, shift=[-6.0, 0, 0])]),
     'zc_slab_heave': dict(size=2048, rays=6, pieces=[way('slab_heave', 12000, window={0: (-0.012, 4.012), 1: (-0.70, 0.46), 2: (-1.10, 1.62)})]),
     'zc_beam_snap': dict(size=2048, rays=6, pieces=[dict(src='beam_snap', faces=20000, dense=1.0, step=0.0088, careful='round', far=0.35, rain=(60000, 0.012, 260, 0.998))]),
     'zc_slab_end': dict(size=2048, rays=6, pieces=[way('slab_end', 10000, focus=[(3.75, 4.3, 1.8)], window={0: (-0.012, 4.33), 1: (-1.085, 0.12), 2: (-1.10, 1.58)})]),
@@ -33,10 +33,10 @@ SETS = {
     'zc_hop_ford': dict(size=2048, rays=6, pieces=[dict(src='hop_ford', faces=13000, dense=1.0, step=0.0095, far=0.35, wet=True, least=0.0015, window={0: (-4.22, 4.18), 1: (-0.62, 0.165), 2: (-0.97, 1.15)})]),
     'zc_dirt_rut': dict(size=2048, rays=6, pieces=[way('dirt_rut', 10000, window={0: (-0.012, 4.012), 1: (-0.66, 0.12), 2: (-1.10, 1.56)})]),
     'zc_dirt_stone': dict(size=2048, rays=6, pieces=[way('dirt_stone', 10000, window={0: (-0.012, 4.012), 1: (-0.66, 0.12), 2: (-1.10, 1.66)})]),
-    'zc_stair_worn_low': dict(size=2048, rays=6, pieces=[stair('stair_worn_a', 16000, -9.219, 0.06, -0.39, 3.76)]),
-    'zc_stair_worn_up': dict(size=2048, rays=6, pieces=[stair('stair_worn_b', 16000, -18.58, -9.195, 2.02, 7.10)]),
-    'zc_stair_crag_low': dict(size=2048, rays=6, pieces=[stair('stair_crag_a', 18000, -9.308, 0.06, -0.33, 5.05, window={0: (-2.08, 2.62), 1: (-0.33, 5.05), 2: (-9.308, 0.06)})]),
-    'zc_stair_crag_up': dict(size=2048, rays=6, pieces=[stair('stair_crag_b', 20000, -19.38, -9.284, 1.95, 9.55, step=0.0160, window={0: (-4.26, 4.06), 1: (1.95, 9.55), 2: (-19.38, -9.284)})]),
+    'zc_stair_worn_low': dict(size=2048, rays=6, pieces=[stair('stair_worn_a', 17000, -9.219, 0.06, -0.55, 3.76, rain=(160000, 0.009))]),
+    'zc_stair_worn_up': dict(size=2048, rays=6, pieces=[stair('stair_worn_b', 17000, -18.58, -9.195, 1.85, 7.00, window={0: (-2.70, 2.80), 1: (1.85, 7.00), 2: (-18.58, -9.195)}, rain=(160000, 0.009))]),
+    'zc_stair_crag_low': dict(size=2048, rays=6, pieces=[stair('stair_crag_a', 20000, -9.308, 0.06, -0.33, 5.05, window={0: (-3.26, 3.32), 1: (-0.46, 5.05), 2: (-9.308, 0.06)}, rain=(160000, 0.012))]),
+    'zc_stair_crag_up': dict(size=2048, rays=6, pieces=[stair('stair_crag_b', 20000, -19.38, -9.284, 1.95, 9.55, step=0.0160, window={0: (-4.82, 4.36), 1: (1.65, 9.55), 2: (-19.38, -9.284)}, rain=(200000, 0.014))]),
     'zc_verge_rut': dict(size=2048, rays=6, pieces=[verge('verge_rut', 18000)]),
     'zc_verge_drain': dict(size=2048, rays=6, pieces=[verge('verge_drain', 20000)]),
     'zc_verge_pool': dict(size=2048, rays=6, pieces=[verge('verge_pool', 18000)]),

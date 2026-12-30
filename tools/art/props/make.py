@@ -73,6 +73,11 @@ if __name__ == '__main__':
                 lo, hi = w['v'].min(0), w['v'].max(0)
                 w['v'] = w['v'] - [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2]
             w['v'] = w['v'] + np.float32(p.get('shift', [0, 0, 0]))
+            if p.get('core') and len(cut) == 2:                  # 背面去掉了的件，里头放个挡光的芯子（core.py）
+                from core import core, with_core
+                c = core(s, p)
+                if c:
+                    m = with_core(dict(w, f=g), c, p.get('shift', [0, 0, 0])); g = m.pop('f'); w = m
             out.append(('%s_%s' % (o.set, 'abcdefghijklmnopqrstuvwxyz'[len(out)]), dict(w, f=g)))
         say('%s 烘好了，%d 个像素' % (p['src'], len(parts[-1][0])))
     write_maps(o.set, os.path.join(o.out, 'tex'), size, o.fine, parts)

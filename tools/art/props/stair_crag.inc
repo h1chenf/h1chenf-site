@@ -7,22 +7,23 @@ static const float U0 = 2.10f, RUN = 0.48f, RISE = 0.167429f;               // �
 static const int NSTEP = 35, VAR = 31;
 static const float USPLIT = 2.10f + 0.48f * 15.0f - 0.004f;                    // 上下两截在第十五级的立面那儿断开
 #if HALF == 0
-static const box BOX = {{-2.12f, -0.34f, -9.72f}, {2.66f, 5.10f, 0.10f}};
+static const box BOX = {{-3.30f, -0.50f, -9.72f}, {3.36f, 5.10f, 0.10f}};
 #ifndef CELL
-#define CELL 0.0110f
+#define CELL 0.0125f
 #endif
 #elif HALF == 1
-static const box BOX = {{-4.30f, 1.90f, -19.42f}, {4.10f, 9.60f, -8.86f}};
+static const box BOX = {{-4.86f, 1.60f, -19.42f}, {4.40f, 9.60f, -8.86f}};
 #ifndef CELL
-#define CELL 0.0150f
+#define CELL 0.0155f
 #endif
 #else
-static const box BOX = {{-4.30f, -0.34f, -19.42f}, {4.10f, 9.60f, 0.10f}};
+static const box BOX = {{-4.86f, -0.50f, -19.42f}, {4.40f, 9.60f, 0.10f}};
 #endif
 #include "stair.hpp"
 #include "block.hpp"
 // 这一道没有踩塌的槽，这几样 stair.hpp 要，写个平的
 static float wander(float) { return 0.0f; }
+static float bend(float) { return 0.0f; }
 static float wide(float) { return 0.55f; }
 static float wear(int) { return 0.20f; }
 static float lifted(int) { return 0.05f; }
@@ -62,7 +63,7 @@ static std::vector<plate> lay_plates() {
 	scarp(1.40f, 14.35f, 0.66f, 1.45f, 0.52f, 1.40f, 0.04f, 0.4f);
 	scarp(1.26f, 17.20f, 0.94f, 1.30f, 0.60f, 1.05f, -0.05f, 0.5f);
 	// 横在头顶上的那一大块：左头厚、右头薄，顺着层面的斜法往右下冲，叫右边的石坎顶住了
-	{ frame f = tilted(0.21f, 0.12f, -0.445f); q.push_back({V(-0.42f, line(11.35f) + 2.98f, -11.35f), V(2.24f, 0.56f, 0.86f), f, 3240, 0.4f, 0.34f}); }
+	{ frame f = tilted(0.21f, 0.12f, -0.445f); q.push_back({V(-0.42f, line(11.35f) + 3.05f, -11.35f), V(2.24f, 0.56f, 0.86f), f, 3240, 0.4f, 0.34f}); }
 	return q;
 }
 static const std::vector<plate> PLATES = lay_plates();
@@ -75,9 +76,12 @@ static float rocks(v3 p) {
 		if (rude > 0.42f) { d = std::fmin(d, rude - 0.20f); continue; }
 		if (rude < -0.45f) return rude + 0.25f;
 		// 一层一层：厚薄不一，每一层又断成长长短短几截，进进出出
-		const float t = (e.y + b.half.y) / 0.155f + 0.70f * gn(V(0.3f, (e.y + b.half.y) * 4.1f, b.seed * 0.7f), 3107); const int j = (int)std::floor(t); const float g = t - j;
+		// 厚的一层半米多，整整一块；厚的当中夹着几页薄的，薄的才看得见一道一道
+		const float yy = e.y + b.half.y, T = yy / 0.58f + 0.55f * gn(V(0.3f, yy * 1.7f, b.seed * 0.7f), 3107) + 0.10f * gn(V(e.x * 0.6f, 0.5f, e.z * 0.6f), 3106); const int J = (int)std::floor(T); const float gg = T - J, cut = 0.26f + 0.34f * rnd1(J, b.seed + 120);      // 每一厚层顶上那 cut 成是薄页
+		const bool thin = gg > 1.0f - cut; const float tt = (gg - 1.0f + cut) / cut * (2.0f + std::floor(2.9f * rnd1(J, b.seed + 121)));
+		const int j = J * 8 + (thin ? 1 + (int)tt : 0); const float g = thin ? tt - std::floor(tt) : gg / (1.0f - cut);
 		auto out = [&](int i, float s, int side) { const float L = 0.42f + 0.95f * rnd1(i * 7 + side, b.seed); const float q = s / L + 9.1f * rnd1(i, b.seed + 40); const int c = (int)std::floor(q); const float r = rnd(hsh(i, c, side, b.seed)), n = rnd(hsh(i, c + 1, side, b.seed)); const float v = step01(0.965f, 1.0f, q - c); return 0.26f * (mix(r, n, v) - 0.55f) + 0.20f * (rnd1(i * 3 + side, b.seed + 80) - 0.5f); };
-		const float slack = 0.030f * step01(0.90f, 0.985f, g) + 0.018f * step01(0.10f, 0.015f, g);
+		const float slack = thin ? 0.034f * step01(0.80f, 0.97f, g) + 0.020f * step01(0.20f, 0.03f, g) + 0.030f * rnd1(j, b.seed + 122) : 0.040f * step01(0.975f, 0.998f, g) + 0.020f * step01(0.03f, 0.004f, g);
 		const float fx = a.x - out(j, e.z, e.x > 0 ? 1 : 2) + slack, fz = a.z - out(j, e.x, e.z > 0 ? 3 : 4) + slack;
 		// 顶上：薄薄的几层揭得一块一块的，边是碎的
 		const float n = gn(V(e.x * 0.95f, b.seed * 1.3f, e.z * 0.75f), 3108) + 0.40f * gn(V(e.x * 2.6f, b.seed * 1.3f, e.z * 2.2f), 3109) + 0.16f * facets(V(e.x, 0.0f, e.z), 0.17f, 3110) + 0.9f * (b.peel - 0.5f);
@@ -87,6 +91,10 @@ static float rocks(v3 p) {
 		v += 0.022f * facets(p, 0.30f, 3113) + 0.012f * std::fmax(chips(p, 0.12f, 3114), 0.0f);
 		d = std::fmin(d, v);
 	}
+	// 石梁两头顺着竖节理断掉：断面跟层面垂直，参差着，不是一刀切
+	const float jag = 0.16f * gn(p * 0.8f, 3122) + 0.075f * facets(p, 0.42f, 3123) + 0.05f * strata(bed_at(p), p, 0.21f, 3124, 0.7f), u = -p.z;
+	const float l = mix(-2.62f, -4.42f, step01(8.9f, 9.6f, u)), r = mix(2.86f, 4.02f, step01(8.9f, 9.6f, u)), up = p.y - line(u);
+	d = smax(d, smax(l + 0.18f * up - p.x + jag, p.x - r - 0.30f * up + jag, 0.03f), 0.03f);
 	return d;
 }
 // ---------------- 就着石底凿的台阶 ----------------
@@ -99,7 +107,7 @@ static std::vector<std::vector<piece_>> hew() {
 		if (k && u > 0.22f) c.push_back(mix(-0.75f, 0.05f, rnd1(k, 3131)) + (k % 2 ? 0.45f : 0.0f));
 		if (k && u > 0.62f) c.push_back(c.back() + 0.55f + 0.35f * rnd1(k, 3132));
 		c.push_back(1.75f);
-		const float common = k ? 0.085f + 0.050f * r(0, 0) : 0.02f;                        // 这一级总的歪多少
+		const float common = k ? 0.105f + 0.055f * r(0, 0) : 0.02f;                        // 这一级总的歪多少
 		for (size_t i = 0; i + 1 < c.size(); i++) {
 			const float mid = 0.5f * (std::fmax(c[i], -1.1f) + std::fmin(c[i + 1], 1.1f)), t = common + 0.030f * r(i, 1);
 			q[k].push_back({c[i], c[i + 1], -common * mid * 0.55f + 0.022f * r(i, 2), 0.045f * r(i, 3), t, 0.060f * r(i, 4), 0.16f + 0.16f * r(i, 5)});
@@ -116,7 +124,7 @@ static float hewn(v3 p, int* on, float* over) {
 			const piece_& s = HEW[k][i]; const float m = 0.5f * (std::fmax(s.a, -1.1f) + std::fmin(s.b, 1.1f)), y0 = RISE * k + 0.045f + s.y - s.tilt * (p.x - m);
 			const float back = u - nose(k) - s.z - s.yaw * (p.x - m), worn = bell(p.x, 0.55f);
 			const float y = y0 + 0.030f * std::fmin(back, 0.45f) - worn * 0.030f * sqr(step01(0.16f, 0.0f, back)) + 0.011f * gn(V(p.x * 3.3f, k * 2.1f + i, u * 3.3f), 3118);
-			const float top = p.y - y, face = k ? -(back) - s.lean * (p.y - y0) * -1.0f + rag + step : -1.0f;
+			const float top = p.y - y, face = k ? -(back) - s.lean * (p.y - y0) * -1.0f + rag + step : 0.34f + 0.20f * gn(V(p.x * 0.9f, 0.5f, 0.5f), 3143) - u + 0.5f * (p.y - y0) + 2.2f * rag;      // 脚下这一片石底，前头那条边碎着没进土里
 			const float side = std::fmax(s.a - p.x, p.x - s.b) + 0.020f * gn(V(p.y * 3.0f, k * 1.7f, u * 3.0f), 3119);
 			const float v = smax(smax(top, face * 0.92f, 0.014f + 0.020f * worn), side, 0.012f);
 			if (v < d) { d = v; if (on) *on = k * 4 + (int)i; if (over) *over = top; }
@@ -133,9 +141,9 @@ static float rock(v3 p) {
 }
 static float LAND(float x, float u) {
 	const float y = line(u), n = 0.10f * gn(V(x * 1.1f, 0.5f, u * 0.9f), 3140) + 0.045f * gn(V(x * 3.4f, 0.5f, u * 3.0f), 3141);
-	const float left = y - 0.06f + 0.62f * std::fmax(-1.30f - x, 0.0f) + n, right = y + 0.02f + 0.30f * step01(1.25f, 1.8f, x) - 0.42f * std::fmax(x - 1.9f, 0.0f) + n;
+	const float left = y - 0.06f - 1.5f * sqr(std::fmax(-1.95f - x, 0.0f)) + 0.62f * std::fmax(std::fmin(-1.30f - x, 0.75f), 0.0f) * step01(0.30f, 3.20f, u + 0.5f * gn(V(x * 0.8f, 1.5f, 0.0f), 3142)) + n, right = y - 0.04f + (0.36f * step01(1.25f, 1.8f, x) - 0.42f * std::fmax(x - 1.9f, 0.0f)) * step01(0.10f, 1.90f, u) - 0.9f * sqr(std::fmax(x - 2.55f, 0.0f)) + n;
 	const float low = 1.10f * step01(10.6f, 9.4f, u) * step01(8.2f, 9.2f, u) * step01(2.0f, 2.8f, std::fabs(x));                      // 上半截朝前那一刀：两边的土先矮下去，好埋进坡里
-	float h = mix(y - 0.30f, left - low, step01(-1.10f, -1.34f, x)); h = mix(h, right - low, step01(1.10f, 1.34f, x));
+	float h = mix(y - mix(0.05f, 0.30f, step01(0.15f, 0.75f, u)), left - low, step01(-1.10f, -1.34f, x)); h = mix(h, right - low, step01(1.10f, 1.34f, x));
 	return h - 0.12f * step01(0.10f, -0.08f, u);
 }
 static void STONES(std::vector<block>& q) {                                        // 溜下来的碎块：墙脚、横石底下塞着的、滚到路边的
@@ -145,7 +153,7 @@ static void STONES(std::vector<block>& q) {                                     
 	put(2.18f, 1.95f, 0.08f, V(0.26f, 0.20f, 0.30f), 0.20f, 0.05f, -0.20f, 3303, 2, 0.95f);
 	put(-1.40f, 8.42f, 0.30f, V(0.30f, 0.17f, 0.34f), 0.30f, 0.16f, -0.46f, 3304, 3, 1.05f);
 	put(1.46f, 9.10f, 0.62f, V(0.24f, 0.16f, 0.26f), -0.40f, 0.10f, -0.50f, 3305, 2, 0.95f);
-	put(1.36f, 10.80f, 1.58f, V(0.24f, 0.15f, 0.30f), 0.35f, 0.05f, -0.40f, 3306, 2, 0.95f);                    // 塞在横石右头底下的
+	put(1.34f, 10.86f, 1.64f, V(0.26f, 0.18f, 0.30f), 0.35f, 0.05f, -0.40f, 3306, 2, 0.95f);                    // 塞在横石右头底下的
 	put(-1.50f, 14.55f, 0.52f, V(0.30f, 0.19f, 0.26f), 0.50f, 0.12f, -0.42f, 3307, 3, 1.05f);
 	put(1.42f, 14.70f, 0.50f, V(0.22f, 0.16f, 0.24f), -0.25f, 0.12f, -0.36f, 3308, 2, 0.95f);
 	for (int i = 0; i < 34; i++) {

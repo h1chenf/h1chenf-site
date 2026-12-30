@@ -25,12 +25,16 @@ def main(src, out, near=''):
         glb = out.replace('.json', '_bed.glb')
         x0, x1 = b.get('x', [-16.0, 16.0])
         write_glb(glb, 'brown_mud_03', [('bed', bed(line, gaps, water, x0=x0, x1=x1, low=low, bare=b.get('bare', False), hill=b.get('hill')))])
-        items.append(dict(glb=glb, tex='@STOCK@/tex', at=[0, 0, 0], wet=b.get('wet', 0.6), lift=0.8, bump=b.get('bump', 0.8), name='bed'))
-        d = q.pop('dress', None)
-        if d:
+        items.append(dict(glb=glb, tex='@STOCK@/tex', at=[0, 0, 0], wet=b.get('wet', 0.6), lift=b.get('lift', 0.8), bump=b.get('bump', 0.8), rough=b.get('rough', 1.0), name='bed'))
+        d, grown = q.pop('dress', None), q.pop('grown', [])
+        if d or grown:
             X, Z, Y = ground(line, gaps, water, x0=x0, x1=x1, low=low, bare=b.get('bare', False), hill=b.get('hill'))
-            r = np.random.RandomState(d.get('seed', 1))
             high = lambda x, z: float(Y[np.abs(Z - z).argmin(), np.abs(X - x).argmin()])
+        for n, x, z, turn, size, *up in grown:                                  # 一棵一棵点着摆的草、枯树、石头，都是资产库里的：[名字, 左右, 前后, 转几度, 多大, 往上提多少]
+            green = n.split('_')[1] in ('sward', 'umbel', 'dock', 'thistle', 'teasel', 'fern', 'reed', 'rush', 'typha', 'calamus')
+            items.append(dict(glb='@LIB@/模型/%s.glb' % n, tex='@LIB@/贴图', at=[x, round(high(x, z) + (up[0] if up else -0.04), 3), z], turn=[turn, 0, 0], scale=size, name='%s%d' % (n, len(items)), **(dict(plant=1, sway=1) if green else dict(damp=1, wet=0.5))))
+        if d:
+            r = np.random.RandomState(d.get('seed', 1))
             span = d.get('span', [-9.5, 9.5])
             def scatter(n, near, far, what, size, sink):
                 put, tries = 0, 0

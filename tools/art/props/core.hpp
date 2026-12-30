@@ -146,7 +146,9 @@ static thread_local float RAINED = -1;
 // 这一点的朝向往镜头这边歪几成，paint 里写。平视着看，毛糙的地露给镜头的是一坨坨朝前的小面，照不着逆光；光靠贴图里的凹凸做不出这个，整片会泛天光。
 // 镜头一直正侧着，歪一点就跟真的一样；要亮的地方（水、踩光的面）别写。0 就是不歪
 static thread_local float LEANING = 0;
-static inline v3 leant(v3 n) { return LEANING > 0 ? norm(n + V(0, 0, LEANING)) : n; }
+// 同一个办法，往右歪几成：光从右后上方来，磨得滑的面稍稍朝右就亮。只给要它亮成一条的地方（脚磨出来的槽）写
+static thread_local float ASLANT = 0;
+static inline v3 leant(v3 n) { return LEANING > 0 || ASLANT > 0 ? norm(n + V(ASLANT, 0, LEANING)) : n; }
 // 水贴着岸的那一线，朝向是从平的一点点斜到岸上去的，水又滑，逆光里会亮成一圈白边，像拿笔描的。paint 里写这一点有几成是水边上的，烘的时候凡是没放平的就弄糙。0 就是不管
 static thread_local float WATERY = 0;
 static thread_local v3 RAINED_AT;

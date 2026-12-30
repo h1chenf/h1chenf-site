@@ -143,9 +143,12 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 	if (h < 0.05f) {                                                                 // 水边一圈湿的，发黑；水本身又黑又滑，亮不亮看天
 		float rim = step01(0.016f, 0.0f, h);
 		c.alb = c.alb * mix(1.0f, 0.55f, rim); c.damp = std::fmax(c.damp, 0.85f * rim);
-		const float under = step01(0.0014f, 0.0002f, h); LEANING *= 1.0f - under;
+		const float under = step01(0.0014f, 0.0002f, h); const float lean = LEANING; LEANING *= 1.0f - under;
 		WATERY = step01(0.0050f, 0.0010f, h) * (1.0f - 0.85f * step01(0.24f, 0.38f, gn(p * 5.0f, 357)));                    // 留几小截亮的，别的糊住
-		c = blend(c, {V(0.030f, 0.031f, 0.032f), 0.13f, 1.0f}, under);
+		// 水面挨着陡岸的那一指宽也糊住：朝向从平的翻到岸上去，中间隔着的几个像素要是还滑，就又亮成一道白边
+		float shore = 0.0f;
+		if (under > 0.0f) { const float dry = dry_skin(p); if (dry < 0.014f) { const float e = 0.004f, gx = dry_skin(p + V(e, 0, 0)) - dry_skin(p - V(e, 0, 0)), gy = dry_skin(p + V(0, e, 0)) - dry_skin(p - V(0, e, 0)), gz = dry_skin(p + V(0, 0, e)) - dry_skin(p - V(0, 0, e)), tilt = std::sqrt((gx * gx + gz * gz) / std::fmax(gx * gx + gy * gy + gz * gz, 1e-12f)); shore = tilt > 0.12f ? step01(0.022f, 0.011f, std::fmax(dry, 0.0f) / tilt) : 0.0f; } }
+		c = blend(c, {V(0.030f, 0.031f, 0.032f) * mix(1.0f, 0.8f, shore), mix(0.13f, 0.80f, shore), mix(1.0f, 0.35f, shore)}, under); LEANING = mix(LEANING, lean, shore);
 	}
 	return c;
 }

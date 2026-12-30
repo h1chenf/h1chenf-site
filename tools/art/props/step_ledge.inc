@@ -77,7 +77,9 @@ static float beds(v3 p) {
 			float out = L.out + 0.11f * (rnd(mixh(k + 3)) - 0.5f);
 			if (rnd(mixh(k + 4)) < L.miss) out -= 0.13f + 0.16f * rnd(mixh(k + 5));
 			const float z = p.z - F - out + 0.030f * facets(p, 0.33f, 1618 + j) + 0.10f * (rnd(mixh(k + 6)) - 0.5f) * (tw - 0.5f * (L.t0 + L.t1));
-			const float end = j < 3 ? 0.56f + 0.30f * j - p.x + 0.05f * gn(p * V(2.0f, 3.0f, 3.0f), 1604) : -9.0f;                               // 左头最上头那几层：一层一层断在不同的地方，不是一刀切齐
+			// 左头：一层一层断在不同的地方，不是一刀切齐。底下那几层接着崖壁那边的崖（它搭进来到 x 0.28），路面往下六十厘米以内还得封到头
+			const float ragged = 0.03f * gn(V(tw * 4.2f, j * 1.7f, 0.5f), 1637) + 0.026f * facets(p, 0.24f, 1638) + (j == 4 ? 0.10f : j == 5 ? 0.19f : j == 6 ? (tw < 2.05f ? 0.01f : 0.13f) : j == 7 ? 0.20f : j == 8 ? (tw < 2.98f ? 0.17f : 0.03f) : tw < 3.82f ? 0.20f : tw < 4.18f ? 0.05f : 0.16f);
+			const float end = (j < 3 ? 0.56f + 0.30f * j + 0.05f * gn(p * V(2.0f, 3.0f, 3.0f), 1604) : p.y < -0.60f ? mix(-0.20f, std::fmin(ragged, 0.215f), step01(-0.60f, -0.70f, p.y)) : -9.0f) - p.x;
 			d = std::fmin(d, smax(smax(smax(z * 0.95f, h, 0.014f), side, 0.010f), end * 0.9f, 0.012f));
 		}
 	}

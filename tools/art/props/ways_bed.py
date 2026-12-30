@@ -63,13 +63,17 @@ def ground(line, gaps, water, front=1.55, x0=-16.0, x1=16.0, low=(), bare=False,
         y = y * (1 - t) + np.minimum(y, h + 0.030 * noise(x * 1.7, z * 1.7, 5) + 0.030 * clods(x, z, 17, 0.36) - 0.030 * np.maximum(back - 1.0, 0)) * t
     if hill:                                                               # 路后头起一座坡，当中留一条槽给往里走的石阶：x 正中，half 槽半边多宽；side 左右两边比石阶高多少，wide 左右各铺多开才落下去（写大就一直铺到画外）
         cx, half, side, wide = hill['x'], hill.get('half', 1.80), hill.get('side', [0.5, 0.0]), hill.get('wide', [6.0, 40.0])
-        right = x > cx
-        off = np.maximum(np.abs(x - cx) + 0.6 * noise(z * 0.35, x * 0, 21) * smooth(half + 0.3, half + 2.5, np.abs(x - cx)), 0)
-        up = hill.get('slope', 0.375) * np.clip(hill.get('from', -4.6) - z, 0, hill.get('run', 16.0))
-        body = (up + np.where(right, side[1], side[0]) * smooth(half - 0.4, half + 1.6, off) + (0.34 * noise(x * 0.7, z * 0.6, 23) + 0.16 * clods(x, z, 25, 0.9)) * smooth(half, half + 0.8, off)) * np.exp(-(np.maximum(off - half, 0) / np.where(right, wide[1], wide[0])) ** 2.2)
+        far0, run, slope, more, rise = hill.get('from', -4.6), hill.get('run', 16.0), hill.get('slope', 0.375), hill.get('more', 0.10), hill.get('rise', [0.0, 0.0])      # more：石阶到顶以后，山还往上走多陡；rise：往左、往右一米高多少
+        right, a = x > cx, np.abs(x - cx)
+        off = np.maximum(a + 0.9 * noise(z * 0.35, x * 0, 21) * smooth(half + 0.3, half + 3.0, a), 0)
+        up = slope * np.clip(far0 - z, 0, run) + more * np.clip(far0 - run - z, 0, 40)
+        rough = 0.62 * noise(x * 0.42, z * 0.4, 23) + 0.10 * clods(x, z, 25, 1.7) + 0.05 * clods(x, z, 27, 0.6)
+        body = up + np.where(right, side[1], side[0]) * smooth(half - 0.4, half + 1.6, off) + np.where(right, rise[1], rise[0]) * np.maximum(off - half, 0) + rough * smooth(half, half + 1.6, off)
+        drop = np.maximum(off - half, 0) / np.where(right, wide[1], wide[0])
+        body = body * np.clip(1 - smooth(0.0, 1.0, drop * (1 + 0.22 * noise(x * 0 + 3.0, z * 0.6, 29))), 0, 1)
         t = smooth(-2.5, -3.6, z)
         y = y + np.where(z < 0, 0.022 * np.maximum(back - 5, 0) ** 1.6, 0) * (1 - smooth(20, 28, back))       # 平常后头是往下溜的，有坡就不溜
-        y = np.where(np.abs(x - cx) < half, np.where(z < -2.45, up - 0.50, y), y + body * t)
+        y = np.where(a < half, np.where(z < -2.45, up - 0.50, y), y + body * t)
     if bare:                                                               # 路前头不垫：那儿摆的是 zc_verge
         y = np.where(z > 0.90, walk[None] - 2.5, y)
     return X, Z, np.maximum(y, water - 1.2) if not bare else y

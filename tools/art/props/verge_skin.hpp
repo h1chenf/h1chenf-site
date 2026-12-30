@@ -51,7 +51,7 @@ static const inkline INK[] = {{0, 0, 0, 0, 0, 0}};
 struct skinned { float sod, grit, silt, mud, wet, bar, lap; };        // bar 泥埂有几成，lap 离水面近不近（0 = 就在水边上，让水抹平了）
 static skinned what(v3 p) {
 	const plain& M = map_(); const float x = p.x, z = p.z, w = loose(x);
-	const float low = M.at(M.low, x, z), run = M.at(M.run, x, z), silt = M.at(M.silt, x, z); const mixes t = TILT(x, z);
+	const float low = w * M.at(M.low, x, z), run = w * M.at(M.run, x, z), silt = w * M.at(M.silt, x, z); mixes t = TILT(x, z); t.sod *= w; t.grit *= w; t.litter *= w; t.bar *= w;      // 两头都归成一个样，哪块挨哪块都接得上
 	const float n = 0.55f * gn(V(x * 1.1f, 0.5f, z * 0.8f), 2101) + 0.30f * gn(V(x * 3.7f, 0.5f, z * 3.0f), 2102) + 0.16f * gn(V(x * 12.0f, 0.5f, z * 12.0f), 2103), m = 0.6f * gn(V(x * 1.7f, 1.5f, z * 1.3f), 2104) + 0.30f * gn(V(x * 6.0f, 1.5f, z * 6.0f), 2105) + 0.14f * gn(V(x * 17.0f, 1.5f, z * 17.0f), 2106);
 	skinned q;
 	q.bar = t.bar; q.silt = std::fmax(step01(0.0015f, 0.0080f, silt + 0.0020f * n) * step01(-0.010f, 0.012f, low), t.bar);
@@ -65,8 +65,8 @@ static skinned what(v3 p) {
 // 落叶、细枝：落下来的，贴着地；水退下去的地方留一溜。返回比地皮高多少（没有就是 0），id 是哪一片
 static float fallen(v3 p, uint32_t* id, float* rib) {
 	float got = 0.0f; *id = 0; *rib = 0.0f;
-	const mixes t = TILT(p.x, p.z); const plain& M = map_();
-	const float dense = sat(0.10f + t.litter + 5.0f * std::fmax(M.at(M.low, p.x, p.z), 0.0f) + 0.30f * gn(V(p.x * 1.3f, 2.5f, p.z * 1.0f), 2111));
+	const float all = loose(p.x); const mixes t = TILT(p.x, p.z); const plain& M = map_();
+	const float dense = sat(0.10f + all * t.litter + 5.0f * all * std::fmax(M.at(M.low, p.x, p.z), 0.0f) + 0.30f * gn(V(p.x * 1.3f, 2.5f, p.z * 1.0f), 2111));
 	if (dense <= 0.0f) return 0.0f;
 	for (int kind = 0; kind < 2; kind++) {
 		const float W = kind ? 0.17f : 0.085f; const int cx = (int)std::floor(p.x / W), cz = (int)std::floor(p.z / W);
@@ -90,7 +90,7 @@ static float fallen(v3 p, uint32_t* id, float* rib) {
 	return got;
 }
 static inline float stones_in(v3 p, float k, cell* c, int s) { *c = worley((p + V(gn(p * 40.0f, s + 2), 0, gn(p * 40.0f, s + 3)) * 0.006f) * V(k, k * 1.3f, k), s); return 0.0f; }
-static float ground_skin(v3 p, float d) {
+static float ground_skin_at(v3 p, float d) {
 	const skinned q = what(p); const float w = 1.0f;
 	// 黑土：一坨一坨，草根一丝一丝露着
 	if (q.sod > 0.0f) {
@@ -109,8 +109,14 @@ static float ground_skin(v3 p, float d) {
 	uint32_t id; float rib; const float f = fallen(p, &id, &rib);
 	return d - w * (f + 0.0006f * rib);
 }
+// 右头最后那一米慢慢换成左头的花纹（左右差一整块 8 米），两块挨着的地方花纹、颜色才是同一个，不会有一条直缝
+static inline float turn_over(float x) { return step01(LEN - 1.10f, LEN - 0.03f, x); }
+static float ground_skin(v3 p, float d) {
+	const float t = turn_over(p.x); const v3 q = p - V(LEN, 0, 0);
+	return t <= 0.0f ? ground_skin_at(p, d) : t >= 1.0f ? ground_skin_at(q, d) : mix(ground_skin_at(p, d), ground_skin_at(q, d), t);
+}
 #define SOIL_SKIN(p, d) d = ground_skin(p, d)
-static Paint ground_coat(v3 p, v3 n, float flow, float cave, float edge) {
+static Paint ground_coat_at(v3 p, v3 n, float flow, float cave, float edge) {
 	const skinned q = what(p); Paint c;
 	const float g = 1.0f + 0.30f * fbm(p * V(4.0f, 9.0f, 4.0f), 3, 2141) + 0.22f * gn(p * 33.0f, 2142) + 0.7f * edge;
 	const float hard = step01(-0.15f, 0.15f, chips(p * V(1.0f, 1.3f, 1.0f), 0.048f, 2126)), small = step01(-0.10f, 0.20f, chips(p, 0.021f, 2127));
@@ -125,10 +131,17 @@ static Paint ground_coat(v3 p, v3 n, float flow, float cave, float edge) {
 		const v3 a = stick ? V(0.120f, 0.104f, 0.086f) * (0.6f + 0.7f * old) : V(1.06f, 1.0f, 0.88f) * (0.050f + 0.150f * old * old) * (1.0f + 0.35f * gn(p * 90.0f, 2146)) * mix(1.0f, 1.45f, rib);
 		c.alb = a * mix(1.0f, 0.5f, cave); c.rough = stick ? 0.72f : 0.55f; c.damp = 0.55f;
 	}
-	const float off = 1.0f - BRIGHT(p.x, p.z);
+	const float off = 1.0f - loose(p.x) * BRIGHT(p.x, p.z);
 	c.alb = c.alb * mix(0.92f, 0.52f, off); c.rough = mix(c.rough, std::fmax(c.rough, 0.90f), off); c.damp *= mix(1.0f, 0.45f, off);
 	LEANING = off * (0.32f + 0.36f * q.sod + 0.20f * q.grit) * (f > 0.0f ? 0.6f : 1.0f);
 	return c;
+}
+static Paint ground_coat(v3 p, v3 n, float flow, float cave, float edge) {
+	const float t = turn_over(p.x); const v3 q = p - V(LEN, 0, 0);
+	if (t <= 0.0f) return ground_coat_at(p, n, flow, cave, edge);
+	const Paint b = ground_coat_at(q, n, flow, cave, edge); if (t >= 1.0f) return b;
+	const float lean = LEANING; const Paint a = ground_coat_at(p, n, flow, cave, edge); LEANING = mix(LEANING, lean, t);
+	return {mix(a.alb, b.alb, t), mix(a.rough, b.rough, t), mix(a.damp, b.damp, t)};
 }
 #define SOIL_COAT(p, n, c) c = ground_coat(p, n, flow, cave, edge)
 // 每件只留一条斜着的亮线，BRIGHT(x, z) 说哪儿是（1 在线上，0 在外头），STONE_LIT 是线上的石头压到几成。线外头的石头也压下去，不然东一颗西一颗地亮
