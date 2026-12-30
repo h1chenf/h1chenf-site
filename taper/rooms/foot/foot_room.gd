@@ -9,7 +9,7 @@ const Foot: GDScript = preload("res://rooms/foot/foot_set.gd")
 func _init() -> void:
 	super()
 	title = "崖脚（试验）"
-	left = -17.0
+	left = -16.74
 	right = 17.4
 	spawn = Vector2(-13.0, 0.0)
 	sights = []
