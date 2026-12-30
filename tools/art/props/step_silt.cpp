@@ -1,6 +1,7 @@
 // 泥里爬上来的石阶：下半截年年让水泡着，底下几级埋在一舌泥里，只剩石头的棱角露在外头；越往上泥越薄，退到踏步的墙角里去。四米升两米。
 // 谁做的：早年摆渡的人，一级两三块条石对着接，头没找齐。怎么坏的：没坏，是给埋了。水退一回留一道印子，一根漂来的木头横着搁在那儿，再没人挪。
 // 看点：左下一大片滑溜溜的泥，石头的角一个一个从里头冒出来；往右上越来越干净；石头脸上几道平平的退水印。水面归房间放，离左头的路面高 0.4 到 0.6 米正好。
+#define TAME
 #include "core.hpp"
 #include "block.hpp"
 #define ROUND
@@ -102,7 +103,7 @@ static Paint mud_paint(v3 p, float cave, float edge) {
 	return {V(1.08f, 1.0f, 0.88f) * t, mix(0.88f, 0.46f, wet), mix(0.30f, 0.85f, wet)};
 }
 static Paint extra_paint(v3 p, v3 n, float flow, float cave, float edge, int k) {
-	if (k == 40) { LEANING = 0.35f * step01(0.80f, 0.97f, n.y); return mud_paint(p, cave, edge); }
+	if (k == 40) { LEANING = 0.10f * step01(0.80f, 0.97f, n.y); return mud_paint(p, cave, edge); }          // 泥面留一点天光，不然台阶脚下一团黑，看不出是泥
 	if (k == 10) { const on_cord o = cords(p); return o.which < 0 ? Paint{V(0.1f, 0.1f, 0.1f), 0.9f, 0.5f} : bark_paint(p, o, cave, edge); }
 	return beam_paint(p, n, flow, cave, edge, k - 20);
 }

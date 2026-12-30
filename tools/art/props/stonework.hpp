@@ -110,6 +110,11 @@ static float skin(v3 p) {
 static float filled(v3 p) { float d = body(p); return d < POND_THICK ? std::fmin(d, pond(p)) : d; }          // 网格照这个建：水把洼填平了
 
 static Paint blend(Paint a, Paint b, float t) { return {mix(a.alb, b.alb, t), mix(a.rough, b.rough, t), mix(a.damp, b.damp, t)}; }
+// 正冲着光的小斜面又湿又滑，会亮过 8 格（8 格往上只给火）：越冲着光越糙、越干，浅石头再压暗一点。平的踏面不动，只管往右下歪的那些
+static inline void tame(v3 n, Paint& c) {
+	const float f = step01(0.84f, 0.97f, dot(n, V(0.557f, 0.746f, 0.368f)));
+	c.rough = mix(c.rough, std::fmax(c.rough, 0.80f), f); c.damp *= mix(1.0f, 0.25f, f); c.alb = c.alb * mix(1.0f, 0.80f, f * step01(0.10f, 0.28f, c.alb.y));
+}
 static Paint soil(v3 p, float cave, float edge, float low) {
 	Paint c;
 	float t = 0.098f * (1.0f + 0.40f * fbm(p * 4.0f, 3, 321) + 0.22f * gn(p * 46.0f, 323)) * (1.0f + 0.7f * edge) * mix(1.0f, 0.55f, cave) * mix(1.0f, 0.62f, low);
@@ -151,6 +156,9 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 	c.alb = mix(c.alb, V(0.080f, 0.102f, 0.050f) * (1.0f + 0.8f * gn(p * 75.0f, 335) + 0.5f * edge) * mix(1.0f, 0.35f, cave), 0.85f * moss);
 	c.rough = mix(c.rough, 0.96f, 0.85f * moss);
 	LAST_COAT(p, n, c);
+#ifdef TAME                                                                      // 新做的石阶都写上；早先过了的几件照旧，重烘出来跟原来一样
+	tame(n, c);
+#endif
 	float h = pond(p);
 	if (h < 0.05f) {                                                                 // 水边一圈湿的，发黑；水本身又黑又滑，亮不亮看天
 		float rim = step01(0.016f, 0.0f, h);

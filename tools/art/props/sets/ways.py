@@ -37,6 +37,9 @@ SETS = {
     'zc_step_mend': dict(size=2048, rays=6, pieces=[way('step_mend', 13000, window={0: (-0.012, 4.012), 1: (-1.66, 0.12), 2: (-1.10, 1.60)})]),
     'zc_step_root': dict(size=2048, rays=6, pieces=[way('step_root', 16000, window={0: (-0.012, 4.012), 1: (-2.66, 0.20), 2: (-1.10, 1.70)})]),
     # 下崖的石阶，左右两截，原点都在左头那个高度：上半截 x 从 -2 到 2，下半截挪 4 米接着放
+    'zc_step_giant': dict(size=2048, rays=6, calm=True, pieces=[way('step_giant', 13000, window={0: (-0.012, 4.012), 1: (-2.66, 0.12), 2: (-1.10, 1.70)})]),
+    'zc_step_whale': dict(size=2048, rays=6, calm=True, pieces=[way('step_whale', 12000, top=0.35, window={0: (-0.012, 4.012), 1: (-1.66, 0.40), 2: (-1.10, 1.74)})]),
+    'zc_step_scree': dict(size=2048, rays=6, calm=True, pieces=[way('step_scree', 18000, top=0.35, window={0: (-0.012, 4.012), 1: (-2.66, 0.40), 2: (-1.10, 1.98)})]),
     'zc_step_ledge_up': dict(size=2048, rays=6, pieces=[way('step_ledge_a', 17000, core=500, dense=[1.0, 1.0, 0.70], far=0.6, step=0.0125, window={0: (-0.012, 4.012), 1: (-3.76, 0.14), 2: (-2.75, 1.86)})]),
     'zc_step_ledge_low': dict(size=2048, rays=6, pieces=[way('step_ledge_b', 17000, core=500, dense=[1.0, 1.0, 0.70], far=0.6, step=0.0125, window={0: (3.988, 8.012), 1: (-3.76, -0.50), 2: (-2.75, 1.96)}, shift=[-6.0, 0, 0])]),
     'zc_slab_heave': dict(size=2048, rays=6, pieces=[way('slab_heave', 12000, window={0: (-0.012, 4.012), 1: (-0.70, 0.46), 2: (-1.10, 1.62)})]),

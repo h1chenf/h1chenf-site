@@ -163,11 +163,6 @@ static void hush(v3 p, v3 n, Paint& c);
 #ifndef TIDE
 #define TIDE(p, n, c)                                                 // 泡在水里、刚让水打湿的那一圈（brink.hpp）
 #endif
-// 正冲着光的小斜面又湿又滑，会亮过 8 格（8 格往上只给火）：越冲着光越糙、越干，浅石头再压暗一点
-static void tame(v3 n, Paint& c) {
-	const float f = step01(0.84f, 0.97f, dot(n, V(0.557f, 0.746f, 0.368f)));
-	c.rough = mix(c.rough, std::fmax(c.rough, 0.80f), f); c.damp *= mix(1.0f, 0.25f, f); c.alb = c.alb * mix(1.0f, 0.80f, f * step01(0.10f, 0.28f, c.alb.y));
-}
 static void hush(v3 p, v3 n, Paint& c) {
 	if (AT.kind != 3) { TIDE(p, n, c); tame(n, c); return; }
 	const float k = 1.0f - BRIGHT(p.x, p.z), up = step01(0.25f, 0.75f, n.y);
