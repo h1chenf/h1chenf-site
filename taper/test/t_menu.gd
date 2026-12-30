@@ -8,6 +8,7 @@ const Settings: GDScript = preload("res://core/settings.gd")
 const Keys: GDScript = preload("res://core/keys.gd")
 const Page: GDScript = preload("res://ui/page.gd")
 const DIR: String = "user://自检菜单"
+const LAPTOP: Vector2i = Vector2i(1152, 648)         ## 1080p 的笔记本，开出来的小窗口这么大
 
 var t: Node
 var m: Node3D
@@ -215,8 +216,9 @@ func _fold() -> void:
 func _fits() -> void:
 	var w: Window = m.get_window()
 	var song: FontFile = Page.song()
-	for big: Vector2i in [Vector2i(1920, 1080), Vector2i(960, 540), Vector2i(900, 700), Vector2i(1200, 900), Vector2i(2560, 1080)]:
+	for big: Vector2i in [Vector2i(1920, 1080), Vector2i(960, 540), Vector2i(900, 700), Vector2i(1200, 900), Vector2i(2560, 1080), LAPTOP]:
 		w.size = big
+		m.hud.dense = 1.5 if big == LAPTOP else 1.0
 		await t.ticks(2)
 		m.to_title()
 		await _fit(m.title, "标题", big, song)
@@ -241,7 +243,12 @@ func _fits() -> void:
 		await _fit(m.pause, "收着开关的停住", big, song)
 		m.pause.close()
 		m.pause.spread = true
+	t.ok(m.hud.least(22) == 30, "屏幕缩放开到一倍半的笔记本，小字跟着大，大到排得下为止", m.hud.least(22))
 	w.size = Vector2i(1920, 1080)
+	m.hud.dense = 1.5
+	await t.ticks(2)
+	t.ok(m.hud.least(22) == 23 and m.hud.least(28) == 28, "全屏的时候本来就够大，不动", [m.hud.least(22), m.hud.least(28)])
+	m.hud.dense = 1.0
 	await t.ticks(2)
 
 
