@@ -393,6 +393,43 @@ def thin_out(p, tol, far):
     return np.array(sorted(keep))
 
 
+def round_off(tan, k, turn):
+    """两圈之间最多拐 turn 度，拐多了就在当中再加一圈：绕桩的那几道不会是六角的，直的地方一圈不多"""
+    bend = np.r_[0, np.cumsum(np.degrees(np.arccos(np.clip((tan[1:] * tan[:-1]).sum(1), -1, 1))))]
+    out = [k[0]]
+    for i, j in zip(k[:-1], k[1:]):
+        n = int(np.ceil((bend[j] - bend[i]) / turn - 1e-6))
+        real = np.degrees(np.arccos(np.clip(tan[i] @ tan[j], -1, 1)))            # 只是来回抖、没真拐过去的不算
+        n = min(n, max(int(np.ceil(2 * real / turn)), 1)) if real < turn else n
+        for t in range(1, n):
+            m = int(np.searchsorted(bend, bend[i] + (bend[j] - bend[i]) * t / n))
+            if out[-1] < m < j:
+                out.append(m)
+        out.append(j)
+    return np.array(out)
+
+
+def crumbs(f, n, least):
+    """连在一起不到 least 个三角的碎块扔掉（全是碎块就都留着）"""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    e = np.concatenate([f[:, [0, 1]], f[:, [1, 2]]])
+    lab = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(n, n)), directed=False)[1][f[:, 0]]
+    keep = np.bincount(lab)[lab] >= least
+    return f[keep] if keep.any() else f
+
+
+def zip_rings(o0, n0, o1, n1):
+    """把挨着的两圈缝起来，两圈的边数可以不一样多"""
+    i, j, t = 0, 0, []
+    while i < n0 or j < n1:
+        if j == n1 or (i < n0 and (i + 1) * n1 <= (j + 1) * n0):
+            t.append((o0 + i, o0 + i + 1, o1 + j)); i += 1
+        else:
+            t.append((o0 + i, o1 + j + 1, o1 + j)); j += 1
+    return np.array(t)
+
+
 # ---------------- 一套 ----------------
 
 class Kit:
@@ -448,12 +485,12 @@ class Kit:
         self.cords[key] = dict(R=R, P=P, lays=lays, yarns=max(9, round(2 * np.pi * R / max(yarn, R * .13))), seed=seed or 10 * (len(self.cords) + 1), old=old, dirt=dirt, tone=tone, kind=kind,
                                high=high or int(np.clip(2 * np.pi * R * 430, 40, 150)))
 
-    def rope(self, p, cord, piece='a', sides=None, tol=None, far=.40, taper=(1, 1), scale=1.0, cap=(True, True), bone=None, free=None, swing=()):
-        """照 p 这一串点走的绳子。taper = 两头缩到几成（散开的绳股用），tol = 弯的地方许差几米（不写就按粗细来）。
+    def rope(self, p, cord, piece='a', sides=None, tol=None, far=.40, taper=(1, 1), scale=1.0, cap=(True, True), bone=None, free=None, swing=(), bend=None):
+        """照 p 这一串点走的绳子。sides = 截面几个边，bend = 绕桩打结的地方几个边（不写就按粗细来）。taper = 两头缩到几成（散开的绳股用），tol = 弯的地方许差几米（不写就按粗细来）。
         没拴着的那一截让着色器晃，离拴着的地方多远写进顶点色的绿：p 的末尾是 dangle 出来的，自己就算好了；swing = 两头拴着、当中荡着的那几段 [(这头, 那头, 正中当成离头多远)…]；free = 整根都当成离头多远（链子的一环）"""
         R = self.cords[cord]['R'] * scale
         tol = tol or R * (.050 if R > .025 else .13 if R > .018 else .27)
-        self.ropes.append(dict(p=np.asarray(p, float), cord=cord, piece=piece, sides=sides, tol=tol, far=far, taper=taper, scale=scale, cap=cap, bone=bone, s0=float(self.r.uniform(0, 9)), a0=float(self.r.uniform(0, 1)), long=getattr(p, 'long', 0.0), base=0.0, free=free, swing=swing, luck=len(self.ropes)))
+        self.ropes.append(dict(p=np.asarray(p, float), cord=cord, piece=piece, sides=sides, tol=tol, far=far, taper=taper, scale=scale, cap=cap, bone=bone, bend=bend, s0=float(self.r.uniform(0, 9)), a0=float(self.r.uniform(0, 1)), long=getattr(p, 'long', 0.0), base=0.0, free=free, swing=swing, luck=len(self.ropes)))
         return self.ropes[-1]
 
     def rig(self, piece, bones, skin):
@@ -510,7 +547,7 @@ class Kit:
         with THIN:
             v, f = fs.simplify(v, f, target_count=min(w.faces, len(f) - 1), agg=5)
             v, f = np.array(v, np.float32), np.array(f, np.int32)
-        return tidy(v, f)
+        return biggest(v, f, .25)                                  # 减面有时候会掐下来一小片，悬在空中
 
     def shape_rope(self, r, hidden=True):
         c = self.cords[r['cord']]
@@ -519,8 +556,13 @@ class Kit:
         k = thin_out(p, r['tol'], r['far'])
         s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]
         tan = unit(np.gradient(p, axis=0))
+        if R > .022 or c['kind'] == IRON:
+            k = round_off(tan, k, 45 if c['kind'] == IRON else 40)
         q, T, S = p[k], tan[k], s[k]
-        side = r['sides'] or (8 if R > .035 else 6 if R > .018 else 5)
+        side = np.full(len(q), r['sides'] or (8 if R > .035 else 6 if R > .018 else 5))
+        if R > .018:                                                # 绕桩、绕梁的那几道，两头看得见绳子的截面：边少了是六角的，多给几个；直的地方照旧
+            by = lambda d: unit(np.stack([np.interp(S + d, s, tan[:, j]) for j in range(3)], 1))
+            side[np.degrees(np.arccos(np.clip((by(-1.5 * R) * by(1.5 * R)).sum(1), -1, 1))) > 25] = r['bend'] or (10 if R > .035 else 8)
         N = np.zeros_like(q)                                       # 横着那根轴一路带过去，不打转
         n0 = unit(np.cross(T[0], [0.13, 0.31, 0.94] if abs(T[0][2]) < .9 else [0.9, 0.3, 0.1]))
         for i in range(len(q)):
@@ -532,18 +574,14 @@ class Kit:
         if c['kind'] == VINE:                                        # 藤不是一般粗的：一节一节鼓出来，朝哪边也不一定
             g = (S + r['s0']) * 2.1
             w = w * (1 + .11 * np.sin(g * 2.3 + 1.7 * np.sin(g * .9)) + .09 * np.sin(g * 5.1 + r['a0'] * 6))
-        a = np.arange(side + 1) * 2 * np.pi / side
-        rr = R * w * (np.pi / (side * np.sin(np.pi / side))) ** .5
-        d = np.cos(a)[None, :, None] * N[:, None] + np.sin(a)[None, :, None] * B[:, None]
-        v = q[:, None] + rr[:, None, None] * d
-        m, z = len(q), side + 1
-        src = (np.arange(m)[:, None] * side + np.arange(z)[None] % side).ravel()
-        U = np.stack([np.repeat((S + r['s0']) / c['P'], z), np.tile(a / (2 * np.pi), m)], 1)
-        nn = d.reshape(-1, 3)
-        v = v.reshape(-1, 3)
-        j, i = np.meshgrid(np.arange(m - 1), np.arange(side), indexing='ij')
-        o = (j * z + i).ravel()
-        tri = [np.stack([o, o + 1, o + z], 1), np.stack([o + 1, o + z + 1, o + z], 1)]
+        m, at = len(q), np.r_[0, np.cumsum(side + 1)]                  # 每一圈头一个点排第几（接缝那儿多一个）
+        ring = np.repeat(np.arange(m), side + 1)
+        a = np.concatenate([np.arange(n + 1) * 2 * np.pi / n for n in side])
+        rr = (R * w * (np.pi / (side * np.sin(np.pi / side))) ** .5)[ring]
+        nn = np.cos(a)[:, None] * N[ring] + np.sin(a)[:, None] * B[ring]
+        v = q[ring] + rr[:, None] * nn
+        U = np.stack([(S[ring] + r['s0']) / c['P'], a / (2 * np.pi)], 1)
+        tri = [zip_rings(at[j], side[j], at[j + 1], side[j + 1]) for j in range(m - 1)]
         for e, (end, sg) in enumerate(((0, -1), (m - 1, 1))):         # 两头各收一个小尖顶
             if not r['cap'][e]:
                 continue
@@ -551,9 +589,8 @@ class Kit:
             v = np.concatenate([v, [q[end] + sg * T[end] * R * w[end] * .55]])
             nn = np.concatenate([nn, [sg * T[end]]])
             U = np.concatenate([U, [[(S[end] + sg * R * .5 + r['s0']) / c['P'], .5]]])
-            src = np.concatenate([src, [m * side + e]])
-            l = end * z + np.arange(side)
-            tri.append(np.stack([l + 1, l, np.full(side, tip)], 1) if sg < 0 else np.stack([l, l + 1, np.full(side, tip)], 1))
+            l = at[end] + np.arange(side[end])
+            tri.append(np.stack([l + 1, l, np.full(len(l), tip)], 1) if sg < 0 else np.stack([l, l + 1, np.full(len(l), tip)], 1))
         f = np.concatenate(tri).astype(np.int32)
         v = v.astype(np.float32)
         if hidden:                                                  # 贴着木头、埋在别的绳圈里的面看不见，不要
@@ -563,8 +600,9 @@ class Kit:
             self.L.inside(len(deep), fl(q4.reshape(-1, 3)), deep)
             keep = deep.reshape(-1, 4).max(1) > -.002
             f = f[keep] if keep.sum() > 6 else f
+            f = crumbs(f, len(v), 6)                                 # 剩下三五个三角的碎渣也不要
         uu, inv = np.unique(f, return_inverse=True)
-        return v[uu], inv.reshape(-1, 3).astype(np.int32), U[uu].astype(np.float32), nn[uu].astype(np.float32), src[uu]
+        return v[uu], inv.reshape(-1, 3).astype(np.int32), U[uu].astype(np.float32), nn[uu].astype(np.float32)
 
     def slack(self, r, S):
         """绳子上走了 S 米的地方，离拴着的那头多远（米）；拴死了的是 0"""
@@ -581,10 +619,12 @@ class Kit:
     def segs(self):
         out = []
         for r in self.ropes:
-            R = self.cords[r['cord']]['R'] * r['scale']
-            p = r['p'][thin_out(r['p'], .006, 1.0)]
-            for a, b in zip(p[:-1], p[1:]):
-                out.append([*a, R, *b, R])
+            k = thin_out(r['p'], .006, 1.0)
+            s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(r['p'], axis=0), axis=1))]
+            R = self.cords[r['cord']]['R'] * r['scale'] * np.interp(s[k] / s[-1], [0, .12, .88, 1], [r['taper'][0], 1, 1, r['taper'][1]])      # 两头收细的照收细的算，不然自己把自己当成埋住了
+            p = r['p'][k]
+            for a, ra, b, rb in zip(p[:-1], R[:-1], p[1:], R[1:]):
+                out.append([*a, ra, *b, rb])
         return fl(out) if out else np.zeros((1, 8), np.float32)
 
     def gather(self, h=.016, box=None):
@@ -649,7 +689,7 @@ class Kit:
         for w, m in zip(self.woods, solid):
             m['piece'], m['bone'] = w.piece, w.bone
             m['col'][:, 1:3] = 0
-        for r, (v, f, uv, n, src) in zip(self.ropes, tubes):
+        for r, (v, f, uv, n) in zip(self.ropes, tubes):
             y0, hi = rows[r['cord']]
             sky = np.zeros(len(v) * 2, np.float32)
             self.L.sky(len(v), fl(v), fl(n), .02, 24, .5, sky)

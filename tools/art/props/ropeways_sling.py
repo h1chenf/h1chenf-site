@@ -407,13 +407,13 @@ def sling16(k):
             up = hitch(a, line(kx + .05) - line(kx - .05), RH, RV, tail=r.uniform(.05, .11), lean=r.uniform(-1, 1))
             if j in broken:
                 t = dangle(up[0], [.1, -1, 0], broken[j], n=9, seed=130 + j, wob=.05)
-                k.rope(join(t[::-1], up), '吊', 'b', sides=sides, tol=.0044)
+                k.rope(join(t[::-1], up), '吊', 'b', sides=sides, tol=.0044, bend=6)
                 k.fray(t[-1], t[-1] - t[-2], '扎', 'b', n=3, long=.15, scale=.78, seed=140 + j)
                 continue
             dn = hitch(b, foot(out)(b[0] + .05) - foot(out)(b[0] - .05), RC, RV, down=False, tail=.05, lean=r.uniform(-1, 1))
             mid2 = (up[0] + dn[0]) / 2 + np.array([r.normal(0, .014), 0, .008])
             t = dangle(dn[-1], [r.uniform(-.4, .4), -1, .3], r.uniform(.04, .28), n=5, seed=150 + j, wob=.06)
-            k.rope(join(up[::-1], smooth(np.array([up[0], mid2, dn[0]]), .04), dn, t), '吊', 'b', sides=sides, tol=.0060 if out > 0 else .0078)
+            k.rope(join(up[::-1], smooth(np.array([up[0], mid2, dn[0]]), .04), dn, t), '吊', 'b', sides=sides, tol=.0060 if out > 0 else .0078, bend=6)
     hb = lambda x: np.array([np.interp(x, [q_[0] for q_ in keys], [q_[i] for q_ in keys]) for i in range(3)])
     hangers(hb, -1, [q_[0] for q_ in keys], {3: .50, 7: .34}, 4)
 

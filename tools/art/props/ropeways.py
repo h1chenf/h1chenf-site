@@ -306,7 +306,7 @@ def sling12(k):
     for x0, way, n, sd in ((-2.62, 1, 6, 5), (-1.98, -1, 5, 6)):
         c = np.array([foot(1)(x0 + way * j * .055) + (RC + .004) * np.array([0, np.cos(2.2 + way * j * .75), np.sin(2.2 + way * j * .75)]) for j in range(n)])
         t = dangle(c[-1], c[-1] - c[-2] + [0, -.02, .03], .30 if way > 0 else .20, n=9, stiff=.18, seed=sd, wob=.10)
-        k.rope(smooth(join(c, t), .015), '吊', 'b', sides=5, taper=(.7, .8), scale=.95)
+        k.rope(smooth(join(c, t), .015), '吊', 'b', sides=5, taper=(.7, .8), scale=.95, bend=6)
     # ---- 扶手绳：后头那根高，跟桥身一样往下坠；前头那根松了，垂得低
     hang = {}
     for out, name, mid_y, end_y, knots, lean in ((-1, 'back', top(0) + 1.02, .86, [-5.1, -3.95, -2.5, -1.35, .1, 1.35, 2.95, 4.05, 5.2], 0.0), (1, 'front', top(0) + .50, .66, [-4.55, -2.05, .75, 4.4], -.09)):
@@ -344,13 +344,13 @@ def sling12(k):
                 continue
             if broken:                                                    # 断了：从扶手绳上耷拉下来一截
                 t = dangle(up[0], [.1, -1, 0], .44 if out < 0 else .30, n=9, seed=30 + j, wob=.05)
-                k.rope(join(t[::-1], up), '吊', 'b', sides=5 if out > 0 else 4, tol=.0060 if out > 0 else .0078)
+                k.rope(join(t[::-1], up), '吊', 'b', sides=5 if out > 0 else 4, tol=.0060 if out > 0 else .0078, bend=6)
                 k.fray(t[-1], t[-1] - t[-2], '扎', 'b', n=3, long=.15, scale=.78, seed=40 + j)
                 continue
             dn = hitch(b, foot(out)(b[0] + .05) - foot(out)(b[0] - .05), RC, RV, down=False, tail=.05, lean=r.uniform(-1, 1))
             mid2 = (up[0] + dn[0]) / 2 + np.array([r.normal(0, .012), 0, .008])
             t = dangle(dn[-1], [r.uniform(-.4, .4), -1, .3], r.uniform(.04, .26), n=5, seed=50 + j, wob=.06)
-            k.rope(join(up[::-1], smooth(np.array([up[0], mid2, dn[0]]), .04), dn, t), '吊', 'b', sides=5 if out > 0 else 4, tol=.0060 if out > 0 else .0078)
+            k.rope(join(up[::-1], smooth(np.array([up[0], mid2, dn[0]]), .04), dn, t), '吊', 'b', sides=5 if out > 0 else 4, tol=.0060 if out > 0 else .0078, bend=6)
     # ---- 耷拉着的那块板：前头一道绳扣还拴着它
     c = foot(1)(3.10)
     a, b = c + [.02, -.17, .035], c + [-.13, -1.36, .10]

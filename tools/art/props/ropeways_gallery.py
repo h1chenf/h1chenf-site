@@ -181,7 +181,7 @@ def gallery_up1(k):
     k.rope(join(ring, t), '捆', N, sides=6, tol=.004)
     k.fray(t[-1], t[-1] - t[-2], '扎', N, n=3, long=.14, scale=.85, seed=32)
     # 两爿大树干：里头那爿长，外头那爿右头短一截，露出底下的梁
-    ends = lambda x, z, d=0: (x, Y(x) - .115 - d, z)
+    ends = lambda x, z, d=0: (x, Y(x) - .060 - d, z)                          # 劈平的那面在心子往上 6 厘米，正好是走的线
     h1 = k.wood(ends(-1.985, -.50), ends(1.985, -.54), up, .60, .40, N, 900, (.5, 1, 1), kind=HALF, wane=.10, edge=.014, facet=.0025, e0=SAWN, e1=SAWN, sa=.90, bowb=-.02, warm=.3, tone=1.02, soak0=.5, soak0l=.2, soak1=.5, soak1l=.2, seed=545, pithb=-.05)
     h2 = k.wood(ends(-1.985, .16, .010), ends(1.80, .20, .010), up, .58, .39, N, 1500, (.5, 1, 1), kind=HALF, wane=.11, edge=.016, facet=.0025, e0=SAWN, e1=SNAPPED, x1=.20, sa=.86, bowb=-.03, bowa=.03, warm=.3, tone=.95, soak0=.5, soak0l=.2, soak1=.7, soak1l=.4, rot=.2, seed=546, pithb=-.05)
     for h, sd in ((h1, 1), (h2, 4)):
@@ -202,7 +202,7 @@ def gallery_up1(k):
             continue
         if ev in ('half', 'short'): z1 = -.06 if ev == 'half' else -.20
         rd = ev == 'round'
-        lift = .022 if rd else hh / 2 - .012
+        lift = .018 if rd else hh / 2 - .016
         q = k.wood((x - yaw, Y(x) + lift, z0), (x + yaw, Y(x) + lift, z1), up, w if not rd else .072, hh if not rd else None, N, 130 if ev != 'half' else 220, (.5, 1, 1), kind=ROUND if rd else BOARD, wane=.12 if rd else .008, edge=.010, facet=.0015, e0=AXED, x0=.02, e1=SNAPPED if ev == 'half' else AXED, x1=.09 if ev == 'half' else .02, twist=r.normal(0, .06), seed=560 + i, tone=r.uniform(.85, 1.15), warm=r.uniform(0, .6))
         for z in (-.52, .20):
             tt = (z - z0) / (z1 - z0) * q.L

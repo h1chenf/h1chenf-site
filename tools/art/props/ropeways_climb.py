@@ -177,7 +177,7 @@ def ladder_iron(k):
     """崖上钉的铁梯，爬 4 米，正对镜头：一根根弯成门字的粗铁棍钉进石头里，锈得厉害。有一根叫石头砸弯了，有一根只剩一条腿还插着、整个转下来，有一根掉了，留两个锈眼，拿一截木棍架在两根铁钎上顶着。
     右边从顶上一只大铁环垂下来一根铁链给人拽。原点在梯子脚下，崖面在 z = 0，铁棍伸出来 17 厘米、往里插 25 厘米"""
     r = np.random.default_rng(503)
-    k.cord('棍', .0190, kind=IRON, P=1.2, high=70, old=.7); k.cord('环', .0125, kind=IRON, P=.9, high=54, old=.6); k.cord('扎', .0120, old=.7)
+    k.cord('棍', .0190, kind=IRON, P=1.2, high=70, old=.5, tone=1.9); k.cord('环', .0125, kind=IRON, P=.9, high=54, old=.6); k.cord('扎', .0120, old=.7)
     N = 'a'
 
     def hole(x, y, sd, size=.21, deep=True):
@@ -220,7 +220,7 @@ def ladder_iron(k):
         if 'roll' in o:
             hole(b[0], b[1], 930, .22)
     # 顶上的大环：一根粗铁钎打进石头，头上弯个眼，套着环；链子从环上垂下来，底下几环堆在地上
-    c = np.array([.50, 4.22, 0.0])
+    c = np.array([.50, 3.68, 0.0])                                         # 打在崖沿底下三十来厘米，别高过台面
     hole(c[0], c[1], 940, .26, False)
     a = np.linspace(-pi / 2, 1.45 * pi, 14)
     ey = c + [0, 0, .115] + .036 * (np.cos(a)[:, None] * np.array([0, 0, 1.0]) + np.sin(a)[:, None] * np.array([0, 1.0, 0]))
@@ -228,8 +228,8 @@ def ladder_iron(k):
     a = np.linspace(0, 2 * pi, 22)
     o = c + [0.0, -.062, .152]
     k.rope(o + .062 * (np.cos(a)[:, None] * np.array([.93, 0, .37]) + np.sin(a)[:, None] * np.array([0, 1.0, 0])), '棍', N, sides=6, tol=.0028, scale=.8, cap=(False, False))
-    p = smooth(np.array([o + [0, -.062, 0], [.512, 3.4, .075], [.520, 2.2, .070], [.515, 1.0, .075], [.53, .16, .09], [.56, .028, .16], [.66, .022, .25], [.80, .022, .24]]), .03)
-    chain(k, p, '环', N, link=.172, wide=.094, seed=7, sides=4, n=9, tol=.0060, hang=lambda c: .30 * np.sin(np.clip((o[1] - c[1]) / 4.1, 0, 1) * pi))
+    p = smooth(np.array([o + [0, -.062, 0], [.508, 3.0, .075], [.520, 2.0, .070], [.515, 1.0, .075], [.53, .16, .09], [.56, .028, .16], [.66, .022, .25], [.80, .022, .24]]), .03)
+    chain(k, p, '环', N, link=.172, wide=.094, seed=7, sides=4, n=9, tol=.0060, hang=lambda c: .30 * np.sin(np.clip((o[1] - c[1]) / 3.6, 0, 1) * pi))
 
 
 # ---------------- 栏杆 ----------------

@@ -153,8 +153,10 @@ static float rock_fallen(const Timber& w, const tim& q, int sd) {
 		float side = dot(n, z) - (std::fabs(n.x) * h.x + std::fabs(n.z) * h.z) * (0.62f * rnd1(9, sd) - 0.16f) + 0.05f * m * gn(g * 11.0f, 771) + 0.04f * m * chips(g, 0.07f, 772);
 		r = smax(r, std::fmin(top + th + 0.012f * gn(g * 9.0f, 773), side), 0.004f);
 	}
-	const float yb = rock_bed(w, g) + 3.0f * rnd1(10, sd), far = step01(0.015f, 0.07f, -top) * (road ? 1.0f : step01(0.015f, 0.06f, std::fabs(top + th)));      // 岩层：大的一档两三层，小的一档再细分，每层自己伸出来多少；顶上那两级是层面，平的，不动
-	r -= far * m * (0.085f * strata(yb, g, 0.62f * m + 0.015f, sd + 14, 2.4f * m) + 0.026f * strata(yb + 0.31f, g, 0.20f * m + 0.012f, sd + 15, 1.2f * m));
+	auto slip = [&](float x, float wide, int salt) { float u = x / wide + 0.35f * gn(g * (0.9f / m), salt + 1); float i = std::floor(u), f = u - i, e = 0.022f / wide; return mix(rnd1((int)i, salt), rnd1((int)i + 1, salt), step01(1.0f - e, 1.0f, f)) - 0.5f; };      // 竖着的裂口把层错开：一条缝走不了多远就断
+	const float yb = rock_bed(w, g) + 3.0f * rnd1(10, sd) + 0.52f * m * slip(g.x + 0.45f * g.z + 0.20f * g.y, 0.95f * m, sd + 31) + 0.20f * m * slip(g.z - 0.40f * g.x - 0.25f * g.y, 1.30f * m, sd + 33), far = step01(0.015f, 0.07f, -top) * (road ? 1.0f : step01(0.015f, 0.06f, std::fabs(top + th)));      // 岩层：大的一档两三层，小的一档再细分，每层自己伸出来多少；顶上那两级是层面，平的，不动
+	r -= far * m * (0.080f * strata(yb, g, 0.80f * m + 0.015f, sd + 14, 0.9f * m) + 0.022f * step01(0.0f, 0.35f, gn(g * (1.6f / m) + V(4, 0, 0), 777)) * strata(yb + 0.31f, g, 0.24f * m + 0.012f, sd + 15, 0.6f * m));
+	r += far * m * (0.050f * chips(g * V(1.0f, 0.85f, 1.0f), 0.50f * m + 0.02f, 778) + 0.022f * chips(g * V(0.85f, 1.15f, 0.85f), 0.19f * m + 0.012f, 779));      // 敲开、崩开的斜面：一块石头是一片片斜面拼起来的，不是一道道横纹
 	{                                                                                      // 节理切出来的块：棱边上掉了两三成，口子是方的
 		float b = blocks(V(g.x + 0.2f * g.z, yb, g.z - 0.2f * g.x), V(0.95f, 0.62f, 0.95f) * (m + 0.03f), sd + 16);
 		r += 0.13f * m * step01(0.27f, 0.20f, b) * step01(0.42f * m, 0.02f * m, rim + 0.08f * m * gn(g * (2.0f / m), 776));
@@ -363,32 +365,33 @@ static float stone_skin(const Timber& w, const tim& q, float d) {
 	v3 p = rock_at(w, q);
 	float seam_, crack_; rock_lines(w, p, &seam_, &crack_);
 	d += (w.relief > 0 ? 0.5f : 1.0f) * (0.0034f * seam_ + 0.0085f * crack_);
-	d -= (w.relief > 0 ? 0.0026f : 0.0015f) * rock_leaf(w, p) * step01(-0.35f, 0.25f, gn(p * 3.1f, 119));                // 薄层
+	d -= (w.relief > 0 ? 0.0026f : 0.0005f) * rock_leaf(w, p) * step01(-0.35f, 0.25f, gn(p * 3.1f, 119));                // 薄层
 	cell sc = worley(p * V(19, 13, 19), 107);
 	d += 0.0036f * step01(0.70f, 0.05f, sc.f1) * step01(-0.10f, 0.25f, gn(p * 2.7f, 109));      // 水窝
-	float where = 0.78f * step01(-0.16f, 0.26f, gn(p * 2.4f + V(5, 0, 0), 113) + 0.30f * gn(V(0.7f, rock_bed(w, p) * 14.0f, 0.2f), 115));
+	const float rough = w.relief > 0 ? 1.0f : 1.5f;                                          // 天生的石头糙，坑深
+	float where = (w.relief > 0 ? 0.78f : 0.92f) * step01(-0.16f, 0.26f, gn(p * 2.4f + V(5, 0, 0), 113) + 0.30f * gn(V(0.7f, rock_bed(w, p) * 14.0f, 0.2f), 115));
 	v3 g = p + V(gn(p * 26.0f, 121), 0.6f * gn(p * 26.0f, 122), gn(p * 26.0f, 123)) * 0.016f;
-	d += 0.0045f * step01(mix(0.62f, 0.24f, where), mix(0.80f, 0.44f, where), fbm(g * V(25.0f, 17.0f, 25.0f), 2, 127, 0.45f));                  // 蚀坑
-	d += 0.0032f * step01(mix(0.46f, 0.10f, where), mix(0.60f, 0.28f, where), fbm(g * V(66.0f, 52.0f, 66.0f), 2, 129, 0.5f));
+	d += rough * 0.0045f * step01(mix(0.62f, 0.24f, where), mix(0.80f, 0.44f, where), fbm(g * V(25.0f, 17.0f, 25.0f), 2, 127, 0.45f));                  // 蚀坑
+	d += rough * 0.0032f * step01(mix(0.46f, 0.10f, where), mix(0.60f, 0.28f, where), fbm(g * V(66.0f, 52.0f, 66.0f), 2, 129, 0.5f));
 	float chip = step01(0.10f, 0.22f, gn(p * 4.2f + V(0, 6, 2), 135));
-	d -= chip * (0.0060f * chips(p * V(1.0f, 1.3f, 1.0f), 0.055f, 137) + 0.0032f * chips(p, 0.022f, 139));                              // 崩掉的小片
+	d -= (w.relief > 0 ? 1.0f : 1.35f) * chip * (0.0060f * chips(p * V(1.0f, 1.3f, 1.0f), 0.055f, 137) + 0.0032f * chips(p, 0.022f, 139));                              // 崩掉的小片
 	if (w.relief > 0) {                                                                     // 钎子凿的印：一道一道斜的
 		float x = (0.80f * p.x + 0.60f * p.y + 0.012f * gn(p * 7.0f, 741)) * 31.0f, f = x - std::floor(x);
 		d += w.relief * std::pow(std::fabs(std::sin(3.14159265f * f)), 0.6f) * step01(-0.25f, 0.20f, gn(p * 6.0f, 743));
 	}
-	return d + 0.0022f * fbm(p * 44.0f, 4, 161, 0.68f) + 0.0006f * gn(p * 230.0f, 167);
+	return d + (w.relief > 0 ? 0.0022f : 0.0032f) * fbm(p * 44.0f, 4, 161, 0.68f) + 0.0006f * gn(p * 230.0f, 167);
 }
 static Paint stone_paint(const Timber& w, const tim& q, v3 at, v3 n, float cave, float edge) {
 	Paint c; v3 p = rock_at(w, q);
 	bool cut = w.relief > 0;
-	float lay = ((cut ? 0.13f : 0.10f) * gn(V(1.7f, rock_bed(w, p) * 9.0f, 0.3f), 191) + (cut ? 0.12f : 0.06f) * rock_leaf(w, p)) * step01(0.92f, 0.70f, std::fabs(n.y));
-	float t = (cut ? 0.52f : 0.45f) * w.tone * (1.0f + lay + 0.24f * fbm(p * 3.4f, 3, 201) + 0.20f * fbm(p * 19.0f, 4, 203, 0.62f) + 0.12f * gn(p * 120.0f, 205));
+	float lay = ((cut ? 0.13f : 0.05f) * gn(V(1.7f, rock_bed(w, p) * 9.0f, 0.3f), 191) + (cut ? 0.12f : 0.02f) * rock_leaf(w, p)) * step01(0.92f, 0.70f, std::fabs(n.y));
+	float t = (cut ? 0.52f : 0.45f) * w.tone * (1.0f + lay + (cut ? 0.24f : 0.36f) * fbm(p * 3.4f, 3, 201) + 0.20f * fbm(p * 19.0f, 4, 203, 0.62f) + 0.12f * gn(p * 120.0f, 205));
 	v3 a = mix(V(0.965f, 1.0f, 1.03f), V(1.06f, 1.0f, 0.90f), step01(-0.1f, 0.4f, gn(p * 2.2f, 209)) * 0.6f) * t;
 	float rim, li = rock_lichen(p, n, &rim), seam_, crack_; rock_lines(w, p, &seam_, &crack_);
 	if (cut) { li *= 0.4f; rim *= 0.4f; seam_ *= 0.5f; crack_ *= 0.5f; }
 	a = mix(mix(a, V(0.66f, 0.67f, 0.61f) * (1 + 0.30f * gn(p * 90.0f, 219)), 0.55f * li), V(0.20f, 0.205f, 0.19f), 0.45f * rim);
 	a = a * (1.0f + 0.45f * edge) * mix(1.0f, 0.30f, cave);
-	a = mix(a, V(0.070f, 0.066f, 0.060f), std::fmax(0.55f * seam_, 0.62f * crack_));
+	a = mix(a, V(0.070f, 0.066f, 0.060f), std::fmax((cut ? 0.55f : 0.40f) * seam_, 0.62f * crack_));
 	// 顶上常年淋雨发黑，黑的往下挂，一缕长一缕短；再有几道墨一样的水痕。都照外头的上下走，跟石头怎么躺没关系
 	float ex = std::fabs(w.T.y) * w.L * 0.5f + std::fabs(w.B.y) * w.hb + std::fabs(w.A.y) * w.ha, up = (at.y - w.O.y - w.T.y * w.L * 0.5f) / std::fmax(ex, 0.05f);
 	v3 e = at + V(w.seed * 3.1f, 0, w.seed * 1.3f);
@@ -459,7 +462,7 @@ static Paint timber_paint(const Timber& w, const tim& q, v3 p, v3 n, float ao, f
 			run = std::fmax(run, k[6] * step01(1.05f, 0.40f, std::fabs(lat - k[4] - 0.010f * gn(V(N * 3.0f, 0.5f, k[2]), 652)) / k[5] + 0.45f * comb + 0.9f * sqr(x)) * step01(-0.01f, 0.01f, std::fabs(q.t - k[2])));
 		} else if ((int)k[0] == GROOVE) {
 			run = std::fmax(run, 0.55f * bell(q.t - k[2], k[3] * 1.5f));
-		} else if ((int)k[0] == HOLE) run = std::fmax(run, 0.7f * bell(std::fmax(std::fabs(q.t - k[2]) - k[4], 0.0f), 0.018f) * bell(std::fmax(std::fabs((k[1] > 0.5f ? q.b : q.a) - k[3]) - k[4], 0.0f), 0.014f));
+		} else if ((int)k[0] == HOLE) run = std::fmax(run, 0.7f * bell(std::fmax(std::fabs(q.t - k[2]) - k[4], 0.0f), 0.018f) * bell(std::fmax(std::fabs((k[1] > 0.5f ? q.b : q.a) - k[3]) - (k[6] > 0.5f ? k[4] : k[5]), 0.0f), 0.014f));
 	}
 	float soak = sat(step01(0.30f, 0.72f, std::fmax(wet, run) + 0.30f * comb));
 	a = mix(a, V(0.088f, 0.084f, 0.075f) * (0.75f + 0.8f * g.h + 0.9f * edge) * mix(1.0f, 0.4f, cave), 0.88f * soak);
