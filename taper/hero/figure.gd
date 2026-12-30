@@ -32,6 +32,10 @@ const KEEP: float = 0.07             ## 急停转身胯压得低，背着的刀�
 const FLIP: float = 1.0              ## 拿着刀跑，那一圈里有两处小臂一格拧半圈、手腕反着抵掉：转得比这个多，两格中间就没有样子可插，右胳膊和刀停在前一格，不然刀会乱甩
 const GRIP: float = 0.1              ## 背着的刀往上蹿到这么多米，就正好在手来搭的那个位置上了
 const SLACK: float = 6.0             ## 刀一拔走，背上托刀的那片薄皮用几格塌下去贴着背；刀插回来，也用这么多格撑起来
+const STONE: float = 0.03            ## 石阶上，手里的刀离石棱至少多高
+const RAISE: float = 0.08            ## 让石阶把刀抬起来、放下去，一格最多转多少（弧度）
+const ELBOW: float = 0.8             ## 抬指着身前的刀，小臂跟着抬几成，剩下的归手腕；拖在身后的只转手腕
+const PERK: float = 1.3              ## 指着身前的，刀尖多抬几成：正好让开的话刀是平着的，像从胯上戳出来一根棍子
 
 var ink: ShaderMaterial
 var up: float = 0.0                  ## 画的时候整个人抬高多少。半空里的招，动作自己带着高度，要减掉
@@ -120,6 +124,7 @@ var _shown: int = 0                              # 一共画了几格
 var _aim: float = 0.0                            # 刀从上往下看指着哪（弧度，0 = 前，正的 = 朝镜头），是第几格量的，还差一截没绕到
 var _aimed: int = -9
 var _late: bool = false
+var _tilt: Vector3 = Vector3.ZERO                # 让着石阶，手里的刀正抬着：绕哪根轴、多少弧度
 var _arms: Array[PackedInt32Array] = []          # 右胳膊连刀、左胳膊：各是数据里第几根
 var _fist: Vector2 = Vector2.ONE                 # 右拳、左拳握了几成
 var _was_held: bool = true                       # 这一格、上一格画的时候，刀在不在手里
@@ -405,9 +410,15 @@ func show_frame(f: int, to: int, to_up: float = 0.0, over: Array[Array] = [], la
 ## 石阶上：照真的石面把胯放低、把两条腿重摆一遍。底下那一份姿势不动，接招、挑格子都还照平地的来。
 func _step_on(f: int, last: int) -> bool:
 	var root: Vector2 = Vector2(_drawn_x, _drawn_y)
-	if not soles.near(root):
+	var near: bool = soles.near(root)
+	if not near and _tilt == Vector3.ZERO:
 		return false
 	var g: Array[Transform3D] = _globals(_pos, _rot)
+	if not near:                            # 几步蹿出去了，刀还没放下来
+		var arms: Array[Quaternion] = _rot.duplicate()
+		_off_stone(g, arms)
+		_apply(_pos.duplicate(), arms)
+		return true
 	var lift: Vector3 = Vector3(0.0, up, 0.0)
 	var feet: Array[PackedVector3Array] = []
 	for l: PackedInt32Array in _leg:
@@ -425,8 +436,51 @@ func _step_on(f: int, last: int) -> bool:
 		g[foot].basis = Basis(Vector3.BACK, -soles.tips[s]) * g[foot].basis
 		_reach(g, _leg[s], Vector3((to.x - _drawn_x) * _face, to.y - _drawn_y - up, feet[s][1].z), rot)
 		rot[toe] = (g[foot].basis.inverse() * Basis(Vector3.BACK, -soles.toes[s]) * g[toe].basis).get_rotation_quaternion()
+	_off_stone(g, rot)
 	_apply(pos, rot)
 	return true
+
+
+## 手里的刀要伸进石阶里了，把刀尖抬到刚好让开石棱：朝哪边指着还朝哪边，只抬高低。朝上走，刀指着前头；跑着往下，刀拖在身后，身后的石阶高。
+## 只管走、跑、站，出招和闪不管：招怎么挥照编好的来，抬着的慢慢放回去。
+func _off_stone(g: Array[Transform3D], rot: Array[Quaternion]) -> void:
+	var way: Vector3 = g[_hilt].basis.y.normalized()
+	var axis: Vector3 = way.cross(Vector3.UP)
+	var want: float = 0.0
+	if held and soles.plain and axis.length() > 0.05:
+		axis = axis.normalized()
+		while want < 1.3 and _in_stone(g, axis * want):
+			want += 0.02
+	_tilt = _tilt.move_toward(axis * want * lerpf(1.0, PERK, maxf(axis.z, 0.0)), RAISE)          # 刀从身前甩到身后，抬的那边也跟着换：一点一点换过去
+	if _tilt == Vector3.ZERO:
+		return
+	var farm: int = _right[2]
+	var fore: Quaternion = _spin(_forearm(_tilt)) * g[farm].basis.get_rotation_quaternion()
+	rot[farm] = g[_right[1]].basis.get_rotation_quaternion().inverse() * fore
+	rot[_hand] = fore.inverse() * _spin(_tilt) * g[_hand].basis.get_rotation_quaternion()
+
+
+## 刀这么抬（绕哪根轴、多少弧度），小臂跟着抬多少：指着身前的才跟，拖在身后的只转手腕。
+func _forearm(by: Vector3) -> Vector3:
+	return by * ELBOW * maxf(by.normalized().z, 0.0)
+
+
+func _spin(by: Vector3) -> Quaternion:
+	return Quaternion(by.normalized(), by.length()) if by != Vector3.ZERO else Quaternion.IDENTITY
+
+
+## 刀这么抬，还伸不伸进石阶：看石棱连成的那条斜线，不看一级一级的，走着刀才不跟着石阶一颠一颠。
+func _in_stone(g: Array[Transform3D], by: Vector3) -> bool:
+	var all: Quaternion = _spin(by)
+	var elbow: Vector3 = g[_right[2]].origin
+	var hand: Vector3 = g[_hand].origin
+	var hilt: Vector3 = elbow + _spin(_forearm(by)) * (hand - elbow) + all * (g[_hilt].origin - hand)
+	var way: Vector3 = all * g[_hilt].basis.y.normalized() * BLADE
+	for i: int in range(2, 7):
+		var p: Vector3 = hilt + way * (i / 6.0)
+		if _drawn_y + up + p.y < soles.ground.height(_drawn_x + _face * p.x) + STONE:
+			return true
+	return false
 
 
 ## 头朝下的时候断了招：一节一节揉过去，身子会从半道折过来，一格就翻正了。照刚才转的方向接着翻完，几格里慢下来。

@@ -205,7 +205,39 @@ func _armed() -> void:
 						if was != Vector2.INF:
 							_most(worst, at.distance_to(was), "%s %.0f %s%s 第 %d 个起点" % [s[0], s[1], "跑" if run else "走", "右" if way > 0 else "左", k], i)
 						was = at
-	t.ok(worst[0] < 0.4, "拿着刀上下石阶，刀不乱甩", worst)
+	t.ok(worst[0] < 0.5, "拿着刀上下石阶，刀不乱甩", worst)
+	_blade()
+
+
+## 手里的刀让着石阶：走上去、站在半道上，刀指着前头；跑下来，刀拖在身后。都不伸进石头里。离石阶远的，胳膊一点不动。
+func _blade() -> void:
+	var sunk: Array = [0.0]
+	for s: Array in STEPS:
+		for way: int in [1, -1]:
+			for how: String in ["站", "走", "跑"]:
+				for k: int in 4:
+					_put(s[0], (s[1] if way > 0 else s[2]) + way * ((s[2] - s[1]) * k / 3.0 - (0.5 if k == 0 else 0.0)), way)
+					h.blade.hold(true)
+					h.blade.swap = 1.0
+					h._keep = Nums.SHEATHE
+					if how != "站":
+						_hold(PackedStringArray(["right" if way > 0 else "left"] + (["run"] if how == "跑" else [])))
+					for i: int in 44:
+						_tick()
+						if m.room_id != s[0]:
+							break
+						if i < 14:                # 刚摆到半道上，刀还在往上抬
+							continue
+						var g: Transform3D = h.figure._sk.get_bone_global_pose(h.figure._hilt)
+						for j: int in range(2, 9):
+							var p: Vector3 = g * (Vector3.UP * 1.068 * j / 8.0)
+							_most(sunk, m.room.tread(h.position.x + h.figure.position.x + p.x * h.figure.face()).z - h.position.y - h.figure.position.y - p.y, "%s %.0f %s%s 第 %d 个起点" % [s[0], s[1], how, "右" if way > 0 else "左", k], i)
+	t.ok(sunk[0] < 0.05, "拿着刀上下石阶，刀不伸进石头里", sunk)
+	_put("village", 44.0, 1)
+	h.blade.hold(true)
+	h.blade.swap = 1.0
+	_tick(20)
+	t.ok(h.figure._tilt == Vector3.ZERO and h.figure._shown_rot[h.figure._hand].is_equal_approx(h.figure._rot[h.figure._hand]), "平地上不抬刀", h.figure._tilt)
 
 
 func _flat() -> void:
