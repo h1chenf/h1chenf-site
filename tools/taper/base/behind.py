@@ -22,11 +22,12 @@ def camera(cx, foot, view, he, w, h):
 
 def walk(path, c):
     """→ [(x, 身后几格)]"""
-    V = np.asarray(Image.open(path).convert("L"), float) / 25.5; h, w = V.shape; z = c["hero"][2]; where = {"upper": "up", "shop": "shop"}.get(c["room"], "low"); out = []
+    # project 出来的是 1920×1080 上的位置，图是别的大小就折过去
+    V = np.asarray(Image.open(path).convert("L"), float) / 25.5; h, w = V.shape; k = (w / 1920, h / 1080); z = c["hero"][2]; where = {"upper": "up", "shop": "shop"}.get(c["room"], "low"); out = []
     for x in np.arange(*STOP[where], .1):
         y = c["hero"][1] if where == "shop" else height(x, UP if where == "up" else LOW)
         if abs(x - c["hero"][0]) < .75: continue
-        p = project(c, np.array([[x - .22, y + 1.70, z], [x + .22, y + .05, z]]))[:, :2]; (x0, y0), (x1, y1) = p
+        p = project(c, np.array([[x - .22, y + 1.70, z], [x + .22, y + .05, z]]))[:, :2] * k; (x0, y0), (x1, y1) = p
         if x0 < 0 or x1 > w or y0 < 0 or y1 > h: continue
         out.append((float(x), float(np.median(V[int(y0):int(y1) + 1, int(x0):int(x1) + 1]))))
     return out
@@ -61,4 +62,6 @@ if __name__ == "__main__":
     else:
         if "--cam" not in opt: sys.exit("别处来的图要写 --cam 正中的x,脚下多高,一屏几米")
         for f in A:
-            w, h = Image.open(f).size; cx, foot, view = opt["--cam"]; tell(os.path.basename(f), walk(f, camera(cx, foot, view, opt.get("--he", [-999])[0], w, h)))
+            w, h = Image.open(f).size; cx, foot, view = opt["--cam"]
+            if abs(w / h - 16 / 9) > .01: sys.exit("%s 是 %d×%d，不是 16 比 9，对不上镜头" % (f, w, h))
+            tell(os.path.basename(f), walk(f, camera(cx, foot, view, opt.get("--he", [-999])[0], w, h)))
