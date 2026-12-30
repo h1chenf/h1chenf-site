@@ -18,7 +18,7 @@ void vertex() {
 	float off = abs(origin.z) * blur_per_m;
 	soft = 1.0 + off;
 	// 雨丝比一个像素还细，照实画会断成虚线：最少画两个像素宽，宽了几倍就淡几倍，看上去一样细但是连着的
-	float pixel = 2.0 * -(VIEW_MATRIX * vec4(origin, 1.0)).z / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
+	float pixel = 2.0 * -(VIEW_MATRIX * vec4(origin, 1.0)).z / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
 	float want = abs(VERTEX.x) * 2.0 * wid * soft;
 	float real = max(want, pixel * 2.0);
 	vec3 wp = origin + side * sign(VERTEX.x) * real * 0.5 + along * VERTEX.y * len;

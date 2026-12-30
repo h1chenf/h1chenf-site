@@ -27,6 +27,9 @@ float speck(vec2 cell, float tick) {
 void fragment() {
 	vec3 c = texture(screen, SCREEN_UV).rgb;
 	float y = dot(c, vec3(0.2126, 0.7152, 0.0722));
+	// 只有火有颜色：红比蓝多出一截的才是火照到的，别的（冷的、淡得几乎看不出的）一律变灰
+	float warm = (c.r - c.b) / max(max(c.r, c.g), 0.004);
+	c = mix(vec3(y), c, smoothstep(0.10, 0.26, warm));
 	// 反差：按明暗算一条 S 弯，颜色跟着明暗等比例走，色相不动
 	float s = y * y * (3.0 - 2.0 * y);
 	float y2 = mix(y, s, curve);

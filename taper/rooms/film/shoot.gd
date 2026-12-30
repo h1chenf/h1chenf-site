@@ -2,10 +2,11 @@ extends RefCounted
 ## 拍图：云端和不想弹窗口的时候用。用法（要能渲染，不能 --headless）：
 ##   godot --path taper --rendering-method forward_plus --resolution 1920x1080 -- --room=film --script=res://rooms/film/shoot.gd --out=<文件夹>
 ##     [--wait=格数] [--hero=x] [--foe=x] [--nofoe] [--panel] [--clean] [--act=attack,parry…] [--lead=提前几格按] [--cam=0|1|2]
-##     [--sun=x,y,z] [--fire] [--measure] [--name=文件名] [--strip=张数] [--every=隔几格] [--spark]
+##     [--sun=x,y,z] [--fire] [--measure] [--name=文件名] [--strip=张数] [--every=隔几格] [--at=x,x,…] [--spark]
 ## --clean 收掉界面只留画面；--panel 留着渲染开关那张表；--measure 把每样效果量一遍写成文本。
 ## --strip 连着拍：出招以后每隔几格拍一张，每张另存一张“人、刀、敌人各占哪儿”的图（<名字>_01_位.png），
-##   拿 tools/taper/film/see.py 量这一刻看不看得清；--spark 在头一张的时候当作架住了一下，炸一点火星。
+##   拿 tools/taper/film/see.py 量这一刻看不看得清；--at 站到这几个地方各来一遍，--act 里写了几招就每招单独来一遍；
+##   --spark 在头一张的时候当作架住了一下，炸一点火星。
 
 func run(m: Node3D) -> void:
 	var a: Dictionary = m.args
@@ -68,8 +69,26 @@ func run(m: Node3D) -> void:
 
 
 func _strip(m: Node3D, dir: String, a: Dictionary) -> void:
+	if not a.has("at"):
+		await _take(m, dir, a, a.get("name", "strip"))
+		return
+	for x: String in a["at"].split(",", false):
+		for act: String in a.get("act", "attack").split(",", false):
+			m.set_physics_process(true)
+			m.hero.reset(Vector2(float(x), 0.0))
+			m.cam.snap()
+			for k: int in 6:
+				await m.get_tree().physics_frame
+			m.cam.snap()
+			m.hero.pad.ghost = true
+			m.hero.pad.press(act)
+			for k: int in int(a.get("lead", "8")):
+				await m.get_tree().physics_frame
+			await _take(m, dir, a, "%s_%s_%s" % [a.get("name", "strip"), act, x])
+
+
+func _take(m: Node3D, dir: String, a: Dictionary, name_: String) -> void:
 	var tree: SceneTree = m.get_tree()
-	var name_: String = a.get("name", "strip")
 	for i: int in int(a["strip"]):
 		if i == 0 and a.has("spark"):
 			m.hero.parried.emit(Vector2(m.hero.position.x + 0.55 * m.hero.face, m.hero.position.y + 1.25))
