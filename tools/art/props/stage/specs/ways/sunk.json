@@ -1,0 +1,110 @@
+{
+  "land": {
+    "tex": "@STOCK@/tex",
+    "path": false,
+    "bank": false,
+    "back": false,
+    "water": -0.24,
+    "water_z": [
+      -40,
+      18
+    ]
+  },
+  "bed": {
+    "line": "-16,0 -6,0 16,0",
+    "gaps": [
+      "-1.4,1.4"
+    ],
+    "water": -0.24
+  },
+  "dress": {
+    "back": 26,
+    "front": 6,
+    "stones": 2,
+    "seed": 6
+  },
+  "row": [
+    [
+      "road_a",
+      -16,
+      0
+    ],
+    [
+      "road_b",
+      -12,
+      0
+    ],
+    [
+      "road_a",
+      -8,
+      0
+    ],
+    [
+      "road_b",
+      -4,
+      0
+    ],
+    [
+      "zc_slab_sunk",
+      0,
+      0
+    ],
+    [
+      "road_a",
+      4,
+      0
+    ],
+    [
+      "road_b",
+      8,
+      0
+    ],
+    [
+      "road_a",
+      12,
+      0
+    ]
+  ],
+  "shots": [
+    {
+      "name": "sunk",
+      "view": 10.5,
+      "at": [
+        0.6,
+        0,
+        0
+      ],
+      "hero": [
+        -2.6,
+        0.1
+      ],
+      "wait": 6
+    }
+  ],
+  "near": [
+    {
+      "name": "sunk_near",
+      "at": [
+        0.1,
+        0,
+        0.4
+      ],
+      "foot": 0.46,
+      "scan": {
+        "glb": "rock_moss_set_02",
+        "piece": "_rock05",
+        "at": [
+          2.35,
+          -0.45,
+          1.6
+        ],
+        "turn": [
+          20,
+          0,
+          0
+        ],
+        "scale": 0.8
+      }
+    }
+  ]
+}

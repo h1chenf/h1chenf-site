@@ -50,10 +50,15 @@ static const bool OPEN_L = false;
 #ifdef DIRT                                                           // 泥路：DIRT(x) 答这儿是不是泥路（0 石板路，1 泥路）；路面多高、路沿多靠外写在 mud.hpp
 static float mud_top(v3 p);
 static float mud_lean(v3 p, float y);
+static float crumbs(v3 p);
 #else
 #define DIRT(x) 0.0f
 static inline float mud_top(v3) { return 0.0f; }
 static inline float mud_lean(v3, float) { return 0.0f; }
+static inline float crumbs(v3) { return 9.0f; }
+#endif
+#ifndef MELT
+#define MELT 2                                                       // 雨冲完揉几遍（泥路的沿口要碎，揉一遍就够）
 #endif
 static inline float own(float x) { return step01(0.06f, 0.46f, x); }
 static inline float inner(v3 p) { return own(p.x) * (1.0f - hand(p.x)); }          // 只动中间：挨着接缝的地方原样留着，跟下一截才对得上
@@ -151,7 +156,8 @@ static float earth(v3 p) {
 	plug = mix(plug - PLUG, plug, ends);                                          // 台阶底下的土比踏面矮，让石头自己露出来
 	const float mud = DIRT(p.x);
 	if (mud > 0.0f) { plug = mix(plug, mud_top(p), mud); lean = mix(lean, mud_lean(p, y), mud); }
-	return smax(std::fmax((p.z - lean) * 0.72f, y - plug - 0.006f * gnl(p, 6.0f, 43)), -cut(p), 0.05f);
+	float d = smax(std::fmax((p.z - lean) * 0.72f, y - plug - 0.006f * gnl(p, 6.0f, 43)), -cut(p), 0.05f);
+	return mud > 0.5f ? smax(d, -crumbs(p), 0.012f) : d;
 }
 // 土里嵌着的石子：有棱有角，多数一两厘米，偶尔一块拳头大的，露半个
 static float pebbles(v3 p) {
@@ -187,7 +193,7 @@ static float base(v3 p) {
 	if (b < 0.16f && b > -0.18f) {
 		float s = p.y - ramp(p.x);
 		b += 0.020f * gnl(p, 6.0f, 55) + 0.010f * gnl(p, 15.0f, 56) + 0.005f * gnl(p, 33.0f, 59) + 0.010f * gnl(V(p.x * 0.10f, s, p.z * 0.10f), 15.0f, 60);
-		if (b < 0.05f && b > -0.05f && s < -0.10f) b = smin(b, loop(p, [](v3 q, int) { return pebbles(q); }) + 0.002f, 0.008f);
+		if (b < 0.05f && b > -0.05f && s < (DIRT(p.x) > 0.5f && p.z > 0.85f ? -0.045f : -0.10f)) b = smin(b, loop(p, [](v3 q, int) { return pebbles(q); }) + 0.002f, 0.008f);
 	}
 	d = smin(d, b, 0.016f);
 	int k; d = std::fmin(d, extra(p, &k));
@@ -200,7 +206,7 @@ extern "C" void prepare() {
 	// 雨只冲路肩和石头的迎雨面，走的面不冲
 	auto where = [](v3 p, v3 n) { return step01(0.03f, -0.05f, p.y - ramp(p.x)) * step01(-0.3f, 0.0f, n.y) * step01(0.95f, 0.6f, n.y) * step01(0.5f, 0.7f, p.z) * SPARE(p); };
 	erode(G, 110000, 220, 0.00010f * GULLY, 0.016f, 0.32f, 0.45f, 2 + VAR, where);
-	soften(G, 2, 0.35f, [](v3) { return 1.0f; });
+	soften(G, MELT, 0.35f, [](v3) { return 1.0f; });
 	redistance(G, 4);
 	knock(G, NICKS, 0.010f, 0.050f, 500 + VAR, [](v3 p, v3) { return inner(p) * step01(-0.45f, -0.25f, p.y - ramp(p.x)); }, true);          // 棱上磕出来的新茬，浅的
 	keep_big(G);

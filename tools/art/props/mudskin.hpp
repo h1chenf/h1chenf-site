@@ -1,7 +1,7 @@
 // 泥路的细处和颜色，挂在 stonework.hpp 的两个口子上（SOIL_SKIN、SOIL_COAT）。包在 stonework.hpp 前头。
 #pragma once
 static inline float on_road(v3 p) { return step01(-0.060f, -0.020f, p.y - mud_top(p)) * DIRT(p.x); }                // 是不是路面上
-static inline float black_of(v3 p) { return std::fmax(MUD_BLACK(p), step01(0.130f, 0.080f, ply_of(p) + 0.018f * gn(p * V(9.0f, 5.0f, 9.0f), 780))); }        // 上头那一拃黑土
+static inline float black_of(v3 p) { return std::fmax(MUD_BLACK(p), step01(0.170f, 0.110f, ply_of(p) + 0.030f * gn(p * V(6.0f, 4.0f, 6.0f), 780) + 0.016f * gn(p * 17.0f, 779))); }        // 上头那一拃黑土
 // 踩实、碾实的地方是滑的：把一团一团的土粒压平；车辙里顺着走有轮子拖出来的细道
 static float mud_skin(v3 p, float d) {
 	const float top = on_road(p), side = (1.0f - top) * DIRT(p.x);
@@ -9,8 +9,11 @@ static float mud_skin(v3 p, float d) {
 		// 石子层：带棱的碎石一粒挤一粒；黑土里缠着草根须，一丝一丝耷拉着
 		const float g = gravel(p) * side * (1.0f - MUD_BLACK(p)), b = black_of(p) * side;
 		if (g > 0.0f) d -= g * (0.0095f * std::fmax(chips(p * V(1.0f, 1.35f, 1.0f), 0.036f, 781), 0.0f) + 0.0050f * std::fmax(chips(p, 0.017f, 782), 0.0f) - 0.003f);
+		const float y = side * step01(0.300f, 0.250f, ply_of(p)) * (1.0f - b);                                              // 黄泥：干裂成一坨一坨的，竖着的细缝里往下淌过水
+		if (y > 0.0f) d += y * (0.0085f * chips(p * V(1.0f, 0.75f, 1.0f), 0.062f, 791) + 0.0060f * gn(p * V(11.0f, 5.0f, 11.0f), 792) + 0.0060f * step01(0.060f, 0.0f, std::fabs(gn(V(p.x * 9.0f, p.y * 2.2f, p.z * 9.0f), 793))));
 		if (b > 0.0f) {
 			v3 q = V(p.x * 60.0f + 5.0f * gn(p * V(7.0f, 11.0f, 7.0f), 783), p.y * 7.0f, p.z * 60.0f);
+			d += b * (0.0070f * chips(p, 0.044f, 789) + 0.0040f * gn(p * 36.0f, 790));                                       // 一粒一粒的土坷垃
 			d -= b * (0.0034f * step01(0.085f, 0.015f, std::fabs(gn(q, 784))) + 0.0024f * step01(0.075f, 0.010f, std::fabs(gn(p * V(16.0f, 44.0f, 16.0f), 785))));
 		}
 	}
@@ -29,7 +32,7 @@ static Paint mud_coat(v3 p, v3 n, float flow, float cave, float edge, Paint c) {
 	float q = ply_of(p), black = black_of(p), loam = 1.0f - MUD_BLACK(p), grit = gravel(p) * loam, blue = step01(0.350f, 0.390f, q) * loam;
 	float g = 1.0f + 0.22f * gn(p * 21.0f, 771) + 0.32f * fbm(p * V(5.0f, 9.0f, 5.0f), 3, 772) + 0.7f * edge;
 	float seep = step01(0.345f, 0.375f, q) * step01(0.375f + 0.26f * sat(0.5f + 1.1f * gn(V(p.x * 6.0f, 0.5f, p.z * 6.0f), 786)), 0.370f, q) * loam;
-	v3 a = V(1.09f, 1.0f, 0.82f) * (0.205f * g);
+	v3 a = V(1.09f, 1.0f, 0.82f) * (0.150f * g * (1.0f + 0.35f * gn(V(p.x * 3.1f, p.y * 6.0f, p.z * 3.1f), 794)));
 	a = mix(a, V(1.05f, 1.0f, 0.90f) * (0.052f * (1.0f + 0.5f * gn(p * 30.0f, 773) + 0.9f * edge)), black);
 	const float stone = step01(-0.15f, 0.15f, chips(p * V(1.0f, 1.35f, 1.0f), 0.036f, 781));
 	a = mix(a, mix(V(0.085f, 0.078f, 0.066f), V(0.30f, 0.30f, 0.29f) * (0.75f + 0.5f * gn(p * 13.0f, 787)), stone), grit);

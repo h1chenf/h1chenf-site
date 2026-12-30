@@ -10,12 +10,12 @@ a.add_argument('--view', type=float, default=0); a.add_argument('--at'); a.add_a
 a.add_argument('--size', default='620x860'); a.add_argument('--out'); a.add_argument('--tilt', type=float, default=0.10); a.add_argument('--samples', type=int, default=1)
 a.add_argument('--dry', action='store_true')
 a.add_argument('--coarse', type=float)                    # 淋雨的格子放粗几倍（1.6 差不多快四倍），试的时候用
-a.add_argument('--form', action='store_true')              # 只看大形：不淋雨、不磕碰、不上细处，几秒一张
+a.add_argument('--form', type=int, nargs='?', const=330, default=0)              # 只看大形：不淋雨、不磕碰、不上细处，几秒一张；后头可以跟一个数，最长一边分几格（默认 330，700 看得清小台阶）
 o = a.parse_args()
 if o.coarse:
     os.environ['TAPER_COARSE'] = str(o.coarse)
 if o.form:
-    os.environ['TAPER_FORM'] = '1'
+    os.environ['TAPER_FORM'] = str(o.form)
     o.rough = o.dry = True
 t = time.time()
 s = Shape(o.name)

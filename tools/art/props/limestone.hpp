@@ -21,6 +21,12 @@
 #ifndef WETROUGH
 #define WETROUGH 0.40f               // 挂着水的地方多滑
 #endif
+#ifndef HANG
+#define HANG(p) gn(V((p).x * 21.0f, (p).y * 1.7f, (p).z * 21.0f), 221)                              // 水从沿上往下挂的一缕一缕。又大又平的一面上会挂得太匀，像搓衣板，自己另写
+#endif
+#ifndef FLOWN
+#define FLOWN(p, f) (f)                                               // 淋雨算出来的水，在哪儿照用、哪儿收掉几成
+#endif
 // 苔和泥长在哪儿：脚下、朝天又背风的台子上
 static float moss_at(v3 p, v3 n) {
 	float low = step01(LOW, LOW * 0.08f, FOOT(p) + LOW * 0.38f * gn(p * 5.0f, 171)), top = step01(0.45f, 0.85f, n.y) * step01(LOW * 3.6f, LOW * 1.7f, FOOT(p)) * step01(0.0f, 0.25f, gn(p * 3.3f, 173));
@@ -104,6 +110,7 @@ static float rock_skin(v3 p) {
 
 static Paint rock_paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 	Paint c;
+	flow = FLOWN(p, flow);
 	float f = std::fmax(fresh(p), SCAR.at(p));
 	// 一层深一层浅，新断口亮
 	float lay = 0.13f * gn(V(1.7f, bed(p) * 9.0f, 0.3f), 191) + 0.16f * leaf_bed(p);
@@ -118,7 +125,7 @@ static Paint rock_paint(v3 p, v3 n, float flow, float ao, float cave, float edge
 	// 缝合线里是黑泥
 	a = mix(a, V(0.060f, 0.055f, 0.050f), 0.80f * bell(sut(p), 0.0026f) * step01(-0.05f, 0.15f, gn(p * 2.6f, 159)));
 	// 顶上常年淋雨，长满黑的；底边往下挂，一缕长一缕短
-	float hang = gn(V(p.x * 21.0f, p.y * 1.7f, p.z * 21.0f), 221), rag = fbm(p * V(30.0f, 12.0f, 30.0f), 3, 224, 0.6f);
+	float hang = HANG(p), rag = fbm(p * V(30.0f, 12.0f, 30.0f), 3, 224, 0.6f);
 	float cap = step01(0.22f, 0.62f, crown(p) + 0.22f * hang + 0.20f * rag + 0.10f * n.y) * (1 - 0.6f * f);
 	a = mix(a, V(0.140f, 0.143f, 0.132f) * (1.0f + 0.75f * edge + 0.35f * rag) * mix(1.0f, 0.45f, cave), 0.90f * cap);
 	// 墨一样的黑水痕：就那几道；别处水走过的只留一层淡灰

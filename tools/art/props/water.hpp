@@ -45,7 +45,7 @@ static void flood() {
 	std::vector<int> tag(top.size(), 0);
 	std::vector<int> some;
 	WET.lev.assign(top.size(), -9.0f);
-	int n = 0; float all = 0;
+	int n = 0; float all = 0, dry = 0;
 	for (int s = 0; s < (int)top.size(); s++) {
 		if (tag[s] || w[s] - top[s] < POND_LEAST * 0.5f) continue;
 		some.assign(1, s); tag[s] = ++n;
@@ -62,6 +62,15 @@ static void flood() {
 		float leak = std::fmax(deep - POND_MOST, 0.0f);
 		size_t left = 0;
 		for (int c : some) if (w[c] - leak > top[c]) { WET.lev[c] = w[c] - leak; left++; }
+		// 漏不漏：水边上那一格，在水面那么高的地方得是实的。悬着的根、探出来的石板，从天上看像一道坎，底下其实是空的，存不住
+		int spill = 0;
+		for (int c : some) if (WET.lev[c] > -8.0f) for (int g = 0; g < 4; g++) {
+			int x = c % nx, z = c / nx;
+			if ((g == 0 && !x) || (g == 1 && x == nx - 1) || (g == 2 && !z) || (g == 3 && z == nz - 1)) continue;
+			int e = c + go[g];
+			if (WET.lev[e] < -8.0f && body(V(BOX.lo.x + (e % nx) * h, WET.lev[c] - 0.006f, BOX.lo.z + (e / nx) * h)) > 0.006f) spill++;
+		}
+		if (spill > 3) { for (int c : some) WET.lev[c] = -9.0f; dry += left * h * h; continue; }
 		all += left * h * h; WET.most = std::fmax(WET.most, deep - leak);
 	}
 	// 水面往石头底下伸几格：岸上细小的坑洼也接得上水。翻过一道坎就停
@@ -76,7 +85,7 @@ static void flood() {
 		WET.lev.swap(b);
 	}
 	WET.x0 = BOX.lo.x; WET.z0 = BOX.lo.z; WET.h = h; WET.nz = nz; WET.nx = nx;
-	std::fprintf(stderr, "    水洼合起来 %.2f 平米，最深 %.1f 厘米\n", all, WET.most * 100);
+	std::fprintf(stderr, "    水洼合起来 %.2f 平米，最深 %.1f 厘米；底下是空的、存不住的 %.2f 平米\n", all, WET.most * 100, dry);
 }
 static inline float water_at(float x, float z) {
 	std::call_once(WET_ONCE, flood);

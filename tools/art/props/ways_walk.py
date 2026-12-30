@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+"""人走的那条线：从做好的模型上量，搭房间的人照它放碰撞，画面和脚底下就对得上。
+ways_walk.py 模型夹子 出去.json zc_slab_end zc_step_rock …
+每件一条折线，左右、高低（米），原点跟模型一样。量的是 z = 0 左右各二十厘米里最高的面（窄的取脚底下那一条），往上戳着的小茬子不算；断开的地方（空档）线也断开。"""
+import json
+import struct
+import sys
+import numpy as np
+
+STEP = 0.02
+NARROW = {'zc_log_fork': 0.05}                                             # 独木桥只有一拃宽，量当中那一条
+SUNK = {'zc_hop_ford': -0.16, 'zc_step_rock': -0.20}                         # 低过这个就不是走的地方：踏脚石两块当中是水
+
+
+def read_glb(path):                                                         # 只读自己写的那种（lib.write_glb）：点和三角
+    b = open(path, 'rb').read()
+    n = struct.unpack('<I', b[12:16])[0]
+    q, bin_ = json.loads(b[20:20 + n]), b[28 + n:]
+
+    def get(i):
+        a = q['accessors'][i]
+        o = q['bufferViews'][a['bufferView']].get('byteOffset', 0) + a.get('byteOffset', 0)
+        t, w = {5126: '<f4', 5123: '<u2', 5125: '<u4'}[a['componentType']], {'SCALAR': 1, 'VEC3': 3}[a['type']]
+        return np.frombuffer(bin_, t, a['count'] * w, o).reshape(-1, w)
+    return [dict(v=get(p['attributes']['POSITION']), f=get(p['indices'])) for m in q['meshes'] for p in m['primitives']]
+
+
+def height(V, F, xs, z):                                                     # 从天上往下看，z 这一条线上每个 x 碰到的头一个面
+    a, b, c = V[F[:, 0]], V[F[:, 1]], V[F[:, 2]]
+    lo, hi = np.minimum(np.minimum(a[:, 2], b[:, 2]), c[:, 2]), np.maximum(np.maximum(a[:, 2], b[:, 2]), c[:, 2])
+    k = (lo <= z) & (hi >= z)
+    a, b, c = a[k], b[k], c[k]
+    up = np.cross(b - a, c - a)
+    k = up[:, 1] / (np.linalg.norm(up, axis=1) + 1e-12) > 0.35                 # 朝上的才站得住
+    a, b, c = a[k], b[k], c[k]
+    out = np.full(len(xs), -np.inf)
+    d = (b[:, 2] - c[:, 2]) * (a[:, 0] - c[:, 0]) + (c[:, 0] - b[:, 0]) * (a[:, 2] - c[:, 2])
+    for i, x in enumerate(xs):
+        u = ((b[:, 2] - c[:, 2]) * (x - c[:, 0]) + (c[:, 0] - b[:, 0]) * (z - c[:, 2])) / d
+        v = ((c[:, 2] - a[:, 2]) * (x - c[:, 0]) + (a[:, 0] - c[:, 0]) * (z - c[:, 2])) / d
+        w = 1 - u - v
+        k = (u >= -1e-6) & (v >= -1e-6) & (w >= -1e-6)
+        if k.any():
+            out[i] = (u[k] * a[k, 1] + v[k] * b[k, 1] + w[k] * c[k, 1]).max()
+    return out
+
+
+def thin(P, eps):                                                            # 折线去掉多余的点
+    if len(P) < 3:
+        return P
+    a, b = P[0], P[-1]
+    n = np.array([-(b - a)[1], (b - a)[0]]) / (np.linalg.norm(b - a) + 1e-9)
+    d = np.abs((P - a) @ n)
+    i = int(d.argmax())
+    return np.array([a, b]) if d[i] < eps else np.vstack([thin(P[:i + 1], eps)[:-1], thin(P[i:], eps)])
+
+
+def line(path, name):
+    V, F = [], []
+    for m in read_glb(path):
+        F.append(np.asarray(m['f']).reshape(-1, 3) + sum(len(v) for v in V))
+        V.append(np.asarray(m['v'], float))
+    V, F = np.vstack(V), np.vstack(F)
+    xs = np.arange(np.ceil(V[:, 0].min() / STEP) * STEP, V[:, 0].max(), STEP)
+    wide = NARROW.get(name, 0.20)
+    H = np.stack([height(V, F, xs, z) for z in np.linspace(-wide, wide, 9)])
+    y = np.sort(H, 0)[-3]                                                   # 九条里第三高的：一粒石子、一根茬子顶起来的不算
+    y = np.where(y < SUNK.get(name, -0.60), -np.inf, y)
+    med = np.array([np.median(y[max(i - 2, 0):i + 3]) for i in range(len(y))])
+    out, run = [], []
+    for x, h in list(zip(xs, med)) + [(0, -np.inf)]:
+        if np.isfinite(h):
+            run.append([x, h])
+        elif run:
+            if len(run) > 7:
+                out.append([[round(float(a), 2), round(float(b), 3)] for a, b in thin(np.array(run), 0.012)])
+            run = []
+    return out
+
+
+if __name__ == '__main__':
+    q = {n: line('%s/%s.glb' % (sys.argv[1], n), n) for n in sys.argv[3:]}
+    with open(sys.argv[2], 'w') as f:
+        f.write('{\n' + ',\n'.join('  "%s": %s' % (k, json.dumps(v)) for k, v in q.items()) + '\n}\n')
+    for k, v in q.items():
+        print(k, '%d 段 %s 个点' % (len(v), [len(s) for s in v]))

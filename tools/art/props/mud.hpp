@@ -2,6 +2,7 @@
 // 几截泥路接得上：两道辙到了接缝那儿位置、深浅都是定死的，中间才晃。用它的 .cpp 先写 #define DIRT(x)，再包 way.hpp，再包这一份。
 //   MUD_DEEP(x, k)   这儿的辙比平常深多少（米），k = 0 靠里那道，1 朝镜头那道。低的地方自己会积水
 //   MUD_RUT(x)       这儿有没有车辙（0 没有，1 有）
+//   MUD_LIP          路沿那层皮一块一块怎么塌的（见下）
 //   MUD_BLACK(p)     1 = 这儿不管多深都是带草根的黑土（滑下去的草皮）
 #pragma once
 #ifndef MUD_DEEP
@@ -49,6 +50,28 @@ static float prints(float x, float z, float* rim) {
 struct pool_t { float x, z, rx, rz; };
 static const pool_t POOL = MUD_POOL;
 static inline float pool_at(float x, float z) { if (POOL.rx <= 0) return 9.0f; return std::sqrt(sqr((x - POOL.x) / POOL.rx) + sqr((z - POOL.z) / POOL.rz)) + 0.16f * gn(V(x * 2.1f, 0.5f, z * 2.1f), 708) + 0.05f * gn(V(x * 7.0f, 0.5f, z * 7.0f), 709); }
+// 路沿：草根网着的那一层皮，一块一块裂开了。有的让车轮挤得拱起来，有的塌下去半拃，有的整块没了。镜头差不多平着看，沿口只有上下参差才看得出来，光往里啃是看不见的
+//   MUD_LIP {{从哪儿起, 比路边低多少（负的是拱起来）, 往里缩多少, 皮有多厚}, …}，从左往右写，头一条从 0 起，末一条管到右头。往右下去的台阶朝着光，会亮
+struct sod { float x, drop, back, hem; };
+#ifndef MUD_LIP
+#define MUD_LIP {{0.0f, 0.0f, 0.0f, 0.125f}, {9.0f, 0.0f, 0.0f, 0.125f}}
+#endif
+static const sod LIP[] = MUD_LIP;
+static const int NLIP = sizeof(LIP) / sizeof(LIP[0]);
+#ifndef MUD_EDGE
+#define MUD_EDGE(x) 0.0f                                              // 沿口在这儿往里退了多少米（滑坡的地方：沿口就是弯口）
+#endif
+static inline float loose_lip(float x) { return step01(0.03f, 0.20f, x) * step01(LEN - 0.03f, LEN - 0.20f, x); }
+static sod lip_at(v3 p) {
+	const float x = p.x + loose_lip(p.x) * (0.030f * gn(V(p.y * 9.0f, p.z * 7.0f, 0.5f), 741) + 0.009f * gn(p * 30.0f, 742) - 0.05f * (p.z - 0.95f));
+	int i = 0; while (i + 2 < NLIP && x > LIP[i + 1].x) i++;
+	sod a = LIP[i];
+	auto lean_to = [&](const sod& b, float t) { a.drop = mix(a.drop, b.drop, t); a.back = mix(a.back, b.back, t); a.hem = mix(a.hem, b.hem, t); };
+	if (i + 1 < NLIP) lean_to(LIP[i + 1], 0.5f * step01(LIP[i + 1].x - 0.020f, LIP[i + 1].x, x));
+	if (i > 0) lean_to(LIP[i - 1], 0.5f * step01(LIP[i].x + 0.020f, LIP[i].x, x));
+	const float k = loose_lip(p.x); a.drop *= k; a.back *= k; a.hem = mix(0.125f, a.hem, k);
+	return a;
+}
 static float mud_top(v3 p) {
 	float e, r = rut(p.x, p.z, &e), rim, f = prints(p.x, p.z, &rim), q = pool_at(p.x, p.z), in = step01(1.45f, 1.05f, q);
 	float y = -0.036f - 0.034f * p.z + 0.014f * bell(p.z - 0.04f, 0.26f) - MUD_LOW(p.x);
@@ -57,18 +80,48 @@ static float mud_top(v3 p) {
 	y += 0.010f * bell(q - 1.12f, 0.16f) - 0.034f * step01(1.02f, 0.55f, q);
 	y += loose(p.x) * (0.006f * rim - 0.024f * f);
 	y -= 0.045f * sqr(step01(0.78f, 1.02f, p.z));                                      // 路沿上塌下去一点
+	if (p.z + MUD_EDGE(p.x) > 0.44f) {                                                 // 沿口那几块皮：浅的是一块块的台阶；深的是水从车辙里漫出来冲的口子，慢慢往下斜，朝天敞着，照得亮
+		const float z = p.z + MUD_EDGE(p.x), k = loose_lip(p.x), wob = k * (0.050f * gn(V(p.x * 4.3f, 0.5f, 0.5f), 743) + 0.020f * gn(V(p.x * 13.0f, 0.5f, 0.5f), 744));
+		const sod m = lip_at(p); const float wash = step01(0.050f, 0.080f, m.drop), from = 0.680f - 1.25f * m.drop + 0.6f * wob;
+		const float t = step01(0.0f, 0.045f, z - 0.785f - wob), w = sat((z - from) / (0.98f - from));
+		y -= mix(t, w * (0.70f + 0.30f * w), wash) * m.drop;
+		y += k * std::fmax(t, wash * step01(0.0f, 0.2f, w)) * (0.013f * facets(V(p.x, 0.5f, p.z), 0.082f, 745) + 0.014f * gn(V(p.x * 13.0f, 0.5f, p.z * 13.0f), 749) + 0.006f * gn(V(p.x * 31.0f, 0.5f, p.z * 31.0f), 750));
+		y -= wash * step01(0.05f, 0.4f, w) * 0.030f * step01(0.10f, 0.55f, gn(V(p.x * 12.0f + 1.5f * gn(V(p.z * 5.0f, 0.5f, 0.5f), 756), 0.5f, p.z * 1.3f), 757));                  // 口子里一道一道的小沟
+	}
 	return y + 0.045f * step01(-0.70f, -0.98f, p.z);
 }
 #ifndef MUD_BITE
 #define MUD_BITE(p, y) 0.0f                                           // 路肩在这儿多缺多少（塌过的地方），米
 #endif
 static float mud_lean(v3 p, float y) {
-	float n = gnl(V(p.x, 0, 0), 2.1f, 721), out = 0.975f + 0.045f * n + 0.020f * gnl(V(p.x, 0, 0), 6.3f, 722);
-	float hem = -0.135f + 0.040f * gnl(V(p.x, 0, 0), 3.7f, 725) + 0.022f * gnl(V(p.x, 0, 0), 11.0f, 726);                                  // 草根网着的那一层皮，底边一缕长一缕短地耷拉着
-	out += (0.080f + 0.045f * gnl(V(p.x, 0, 0), 4.6f, 723)) * step01(hem - 0.012f, hem + 0.020f, y);
-	out -= (0.095f + 0.060f * gnl(V(p.x, 0, 0), 1.6f, 724)) * bell(y + 0.265f, 0.125f);                                                  // 皮底下让水往里啃
+	const sod m = y > -0.42f ? lip_at(p) : sod{0, 0, 0, 0.125f};
+	const float k = loose_lip(p.x), n = gnl(V(p.x, 0, 0), 2.1f, 721); float out = 0.965f + 0.060f * n + 0.024f * gnl(V(p.x, 0, 0), 6.3f, 722);
+	const float hem = -0.050f - m.hem - 0.6f * m.drop + 0.028f * gnl(V(p.x, 0, 0), 9.5f, 726);                                             // 这层皮的底边，一缕长一缕短地耷拉着
+	const float skin_ = step01(hem - 0.012f, hem + 0.020f, y);
+	out += (0.052f - m.back + 0.026f * gnl(V(p.x, 0, 0), 8.3f, 727) + k * (0.020f * facets(p * V(1, 1.2f, 1), 0.088f, 728) + 0.014f * gn(p * 14.0f, 729))) * skin_;
+	out -= (0.095f + 0.060f * gnl(V(p.x, 0, 0), 1.6f, 724)) * bell(y + 0.300f, 0.125f);                                                  // 皮底下让水往里啃
 	return out + 0.32f * sqr(step01(-0.34f, -0.74f, y)) - MUD_BITE(p, y);
 }
+static float crumbs(v3 p) {                                                              // 沿口上再崩掉的碎口：里头是负的
+	if (p.z < 0.74f || p.y < -0.30f || p.y > 0.08f) return 9.0f;
+	float k = loose_lip(p.x); if (k < 0.2f) return 9.0f;
+	cell c = worley(V(p.x + 0.02f * gn(p * 11.0f, 746), p.y * 1.25f, p.z) * 9.5f, 747 + VAR);
+	return rnd(c.id) < 0.24f * k ? (c.f1 - 0.36f) * 0.075f + 0.010f * gn(p * 24.0f, 748) : 9.0f;
+}
+// 掉下来的摔在坎脚：沿上哪块没了，底下就有它的两三坨
+static float fallen_mud(v3 p) {
+	if (p.y > -0.36f) return p.y + 0.41f;
+	float d = 0.3f;
+	for (int i = 0; i + 1 < NLIP; i++) for (int k = 0; k < 3; k++) {
+		const sod& m = LIP[i]; const int h = i * 7 + k; const float w = LIP[i + 1].x - m.x;
+		if (m.drop < 0.055f + 0.025f * k || w > 0.6f) continue;
+		float r = (0.034f + 0.32f * m.drop) * (k ? 0.70f : 1.0f) * (0.75f + 0.5f * rnd1(h, 751 + VAR)); v3 c = V(m.x + 0.5f * w + (k - 0.8f) * 0.15f + 0.12f * (rnd1(h, 752 + VAR) - 0.5f), -0.655f + 0.45f * r, 1.24f + 0.10f * k + 0.12f * (rnd1(h, 753 + VAR) - 0.5f)), e = p - c;
+		float l = len(e * V(1.0f, 1.30f, 1.0f)) - r;
+		if (l > 0.08f) { d = std::fmin(d, l - 0.02f); continue; }
+		d = std::fmin(d, l + 0.30f * r * facets(e + c * 3.0f, r * 0.9f, 754) + 0.12f * r * gn(p * 16.0f, 755));
+	}
+	return d;
+}
 // 一层一层的土：上头一拃是黑的，草根多；往下是黄泥；当中夹着一道石子；底下是青灰的胶泥。0 到 3
-static inline float ply_of(v3 p) { return -(p.y - ramp(p.x)) + 0.020f * gnl(V(p.x, 0, p.z), 1.7f, 731) + 0.010f * gnl(p, 7.0f, 732); }
+static inline float ply_of(v3 p) { return -(p.y - ramp(p.x)) + 0.050f * gnl(V(p.x, 0, p.z), 1.7f, 731) + 0.026f * gnl(V(p.x, 0, p.z), 4.7f, 733) + 0.010f * gnl(p, 7.0f, 732); }
 static inline float gravel(v3 p) { float q = ply_of(p); return step01(0.255f, 0.285f, q) * step01(0.375f, 0.345f, q); }

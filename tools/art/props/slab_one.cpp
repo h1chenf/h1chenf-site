@@ -48,21 +48,31 @@ static float cut(v3 p) {
 	return std::fmax(std::fmax(l, r), p.y + 0.12f);
 }
 static float extra(v3, int* k) { *k = 10; return 9.0f; }
-// 錾眼：开石头的时候沿着一条线从上往下打一排眼，塞楔子撑开。石头顺着这排眼裂了，朝镜头的边上就留着一道道半圆的竖槽，有长有短，有几道连着崩掉的那块一起没了
+// 錾眼：开石头的时候沿着一条线从上往下打几个眼，塞楔子撑开，石头顺着裂了，朝镜头的边上留着半圆的竖槽。就剩三道，一长两短，隔得远近不一；别的连着崩掉的那几片一起没了
+struct drill { float x, deep, r; };
+static const drill DRILL[] = {{-1.020f, 0.150f, 0.0195f}, {-0.665f, 0.058f, 0.0165f}, {-0.105f, 0.102f, 0.0180f}};
 static float carve(v3 p, float d) {
 	if (std::fabs(d) > 0.05f || p.z < 0.70f) return d;
 	v3 e = to_block(p, BLOCK[0], LAID[0]);
-	if (std::fabs(e.y) > 0.16f || e.x < -1.15f || e.x > 0.48f || e.z < 0.80f) return d;
-	float t = (e.x + 0.02f * gn(V(e.x * 2.0f, 0, 0), 491)) / 0.186f;
-	int i = (int)std::floor(t);
-	if (i == -7 || i == -4 || i == -3 || i == 1) return d;
-	float u = (t - i - 0.5f) * 0.186f + 0.020f * (rnd1(i, 492) - 0.5f) + 0.03f * (rnd1(i, 495) - 0.5f) * (BLOCK[0].half.y - e.y) / 0.1f, deep = 0.075f + 0.075f * rnd1(i, 493), v = BLOCK[0].half.y - e.y;
-	const float r = 0.016f + 0.005f * rnd1(i, 496);
-	if (std::fabs(u) > r + 0.004f) return d;
-	float in = std::sqrt(std::fmax(r * r - u * u, 0.0f)) * (0.85f + 0.35f * gn(V(e.x * 9.0f, e.y * 14.0f, 0.5f), 494)) * step01(deep, deep - 0.018f, v) * step01(0.895f, 0.950f, e.z);
-	return d + in;
+	if (std::fabs(e.y) > 0.16f || e.x < -1.15f || e.x > 0.10f || e.z < 0.80f) return d;
+	const float v = BLOCK[0].half.y - e.y;
+	for (const drill& k : DRILL) {
+		float u = e.x - k.x - 0.05f * v;
+		if (std::fabs(u) > k.r + 0.004f) continue;
+		return d + std::sqrt(std::fmax(k.r * k.r - u * u, 0.0f)) * (0.85f + 0.35f * gn(V(e.x * 9.0f, e.y * 14.0f, 0.5f), 494)) * step01(k.deep, k.deep - 0.018f, v) * step01(0.895f, 0.950f, e.z);
+	}
+	return d;
 }
 #define CARVE(p, d) carve(p, d)
+// 正面的水只从几处下来：雨水照算是一条挨一条往下淌的，冲出来的沟、淌出来的黑道一样宽、一样远，像搓衣板。别处的水收掉，只留三道墨痕边上的，再加右头一小片
+static const float RUNS[][2] = {{1.045f, 0.058f}, {1.960f, 0.036f}, {3.300f, 0.040f}, {3.720f, 0.090f}};
+static float runs(v3 p) {
+	if (p.z < 0.78f || p.y < -0.30f || p.y > -0.004f) return 1.0f;
+	float k = 0.0f;
+	for (const float* r : RUNS) k = std::fmax(k, bell(p.x - r[0] - 0.03f * gn(V(p.y * 5.0f, 0.5f, r[0] * 7.0f), 223), r[1]));
+	return 0.05f + 0.95f * k;
+}
+#define SPARE(p) runs(p)
 #include "way.hpp"
 // ==== 往下只管细处和颜色，改了不用重新淋雨 ====
 static float body(v3 p) {
@@ -74,7 +84,10 @@ static float foot_worn(v3 p) { return bell(p.z - 0.12f, 0.55f); }
 static float FRESH(v3) { return 0.0f; }
 #define FOOT(p) ((p).y + 0.95f)
 static const float LOW = 0.07f;
-static const inkline INK[] = {{1, 0.98f, 0.032f, 0.01f, -0.22f, 1}, {1, 1.82f, 0.018f, 0.01f, -0.16f, 2}, {1, 3.22f, 0.024f, 0.0f, -0.20f, 3}, {1, 2.30f, 0.012f, 0.0f, -0.12f, 4}};
+// 正面的水痕一共四道：最左一道长的顺着錾眼到底，当中一道只到一半，裂缝里一道，右头一道细的。别的地方只留一点淡的，深浅成片，不排队
+static const inkline INK[] = {{1, 1.045f, 0.034f, 0.01f, -0.24f, 1}, {1, 1.960f, 0.020f, 0.01f, -0.130f, 2}, {1, 3.300f, 0.022f, 0.0f, -0.21f, 3}};
+#define HANG(p) ((p).z > 0.80f && (p).y > -0.27f ? 0.22f * gn(V((p).x * 21.0f, (p).y * 1.7f, (p).z * 21.0f), 221) + 0.34f * gn(V((p).x * 2.6f, (p).y * 2.2f, 0.5f), 222) - 0.10f : gn(V((p).x * 21.0f, (p).y * 1.7f, (p).z * 21.0f), 221))
+#define FLOWN(p, f) ((f) * runs(p))
 static float extra_skin(v3, float d, int) { return d; }
 static Paint extra_paint(v3, v3, float, float, float, int) { return {V(0.1f, 0.1f, 0.1f), 0.9f, 0.5f}; }
 #include "stonework.hpp"

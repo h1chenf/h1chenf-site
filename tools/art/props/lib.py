@@ -36,7 +36,7 @@ class Shape:
         L.look.argtypes = [i, i, f, f, f, f, f, f, i, i, F]
         src = big_shape(name + '.cpp', set())
         os.makedirs(os.path.join(OUT, 'keep'), exist_ok=True)
-        path = self.kept = os.path.join(OUT, 'keep', '%s%s-%s.bin' % (name, '@form' if os.environ.get('TAPER_FORM') else '@' + os.environ['TAPER_COARSE'] if os.environ.get('TAPER_COARSE') else '', hashlib.md5(src.encode()).hexdigest()[:10]))
+        path = self.kept = os.path.join(OUT, 'keep', '%s%s-%s.bin' % (name, '@form' + os.environ['TAPER_FORM'] if os.environ.get('TAPER_FORM') else '@' + os.environ['TAPER_COARSE'] if os.environ.get('TAPER_COARSE') else '', hashlib.md5(src.encode()).hexdigest()[:10]))
         if hasattr(L, 'prepare'):
             L.keep.argtypes = L.recall.argtypes = [C.c_char_p]
             if not L.recall(path.encode()):

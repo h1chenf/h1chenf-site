@@ -1,0 +1,100 @@
+{
+  "land": {
+    "tex": "@STOCK@/tex",
+    "path": false,
+    "bank": false,
+    "back": false,
+    "water": -0.9,
+    "water_z": [
+      -40,
+      18
+    ]
+  },
+  "bed": {
+    "line": "-16,0 16,0",
+    "gaps": [
+      "-4.1,4.1"
+    ],
+    "water": -0.9
+  },
+  "dress": {
+    "back": 24,
+    "front": 8,
+    "stones": 3,
+    "seed": 9
+  },
+  "row": [
+    [
+      "road_a",
+      -14,
+      0
+    ],
+    [
+      "road_b",
+      -10,
+      0
+    ],
+    [
+      "zc_slab_end",
+      -6,
+      0
+    ],
+    [
+      "zc_slab_lip",
+      6,
+      0
+    ],
+    [
+      "road_b",
+      10,
+      0
+    ],
+    [
+      "road_a",
+      14,
+      0
+    ]
+  ],
+  "shots": [
+    {
+      "name": "lip",
+      "view": 10.5,
+      "at": [
+        3.0,
+        0,
+        0
+      ],
+      "hero": [
+        6.6,
+        0.1
+      ],
+      "wait": 6
+    }
+  ],
+  "near": [
+    {
+      "name": "lip_near",
+      "at": [
+        5.2,
+        0,
+        0.4
+      ],
+      "foot": 0.46,
+      "scan": {
+        "glb": "rock_moss_set_02",
+        "piece": "_rock09",
+        "at": [
+          3.05,
+          -0.98,
+          1.2
+        ],
+        "turn": [
+          10,
+          0,
+          0
+        ],
+        "scale": 0.8
+      }
+    }
+  ]
+}

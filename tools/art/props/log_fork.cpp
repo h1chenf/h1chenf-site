@@ -72,14 +72,15 @@ static const v3 T1[] = {V(1.070f, -0.560f, 0.235f), V(1.090f, -0.640f, 0.285f), 
 static const v3 T1a[] = {V(1.078f, -0.910f, 0.283f), V(1.060f, -0.990f, 0.292f), V(1.035f, -1.060f, 0.300f)};
 static const v3 T1b[] = {V(1.078f, -0.910f, 0.283f), V(1.092f, -0.980f, 0.280f), V(1.082f, -1.080f, 0.288f)};
 static const v3 T2[] = {V(1.045f, -0.560f, 0.240f), V(1.010f, -0.620f, 0.300f), V(0.996f, -0.680f, 0.306f)};
-static const v3 T2a[] = {V(1.004f, -0.668f, 0.292f), V(0.986f, -0.690f, 0.318f)};                          // 疙瘩
 static const v3 T2b[] = {V(0.994f, -0.690f, 0.308f), V(0.982f, -0.742f, 0.312f)};
+static const v3 T3[] = {V(1.352f, -0.020f, 0.292f), V(1.372f, -0.115f, 0.356f), V(1.402f, -0.250f, 0.376f), V(1.452f, -0.370f, 0.356f), V(1.446f, -0.480f, 0.338f), V(1.470f, -0.560f, 0.340f)};
 static std::vector<v3> wound(v3 a, v3 b, float ra, float rb, int turns, float start) {     // 从 a 到 b 绕着缠几圈
 	std::vector<v3> out; v3 k = norm(b - a), x = norm(cross(k, V(0.3f, 0.1f, 1.0f))), y = cross(k, x);
 	const int M = 7;
 	for (int i = 0; i <= turns * M; i++) { float u = i / (float)(turns * M), w = start + 6.2831853f * i / M, r = mix(ra, rb, u); out.push_back(a + (b - a) * u + (x * std::cos(w) + y * std::sin(w)) * r); }
 	return out;
 }
+static const std::vector<v3> W2 = wound(V(1.010f, -0.652f, 0.294f), V(0.994f, -0.694f, 0.314f), 0.0165f, 0.0150f, 2, 0.4f);          // 收尾打的疙瘩：自己绕自己两圈
 static const std::vector<v3> W1 = wound(V(1.200f, -0.760f, 0.160f), V(1.115f, -0.615f, 0.130f), 0.100f, 0.108f, 4, 0.6f);
 // 大水冲来的枯枝，挂在丫杈上没下来
 static const v3 D1[] = {V(0.62f, -0.96f, 0.40f), V(1.04f, -0.88f, 0.34f), V(1.52f, -0.98f, 0.36f), V(2.02f, -1.02f, 0.46f), V(2.30f, -0.98f, 0.58f)};
@@ -88,7 +89,7 @@ static const strand STRAND[] = {
 	{R1, 6, 0.120f, 0.030f, 10, 1}, {R2, 6, 0.125f, 0.045f, 10, 2}, {R3, 6, 0.100f, 0.022f, 10, 3}, {R4, 4, 0.115f, 0.045f, 10, 4}, {R5, 5, 0.040f, 0.013f, 10, 5}, {R6, 5, 0.046f, 0.014f, 10, 6}, {R7, 4, 0.030f, 0.011f, 10, 7}, {R8, 4, 0.026f, 0.011f, 10, 8}, {R9, 3, 0.022f, 0.010f, 10, 9},
 	{B1, 3, 0.086f, 0.058f, 15, 21}, {B2, 4, 0.120f, 0.084f, 14, 22}, {B3, 3, 0.070f, 0.046f, 15, 23}, {B4, 4, 0.034f, 0.014f, 15, 24},
 	{F0, 6, 0.098f, 0.084f, 13, 31}, {F1, 5, 0.066f, 0.046f, 15, 32}, {F2, 5, 0.064f, 0.042f, 15, 33},
-	{L1, 6, 0.0185f, 0.0185f, 12, 41}, {L2, 6, 0.0185f, 0.0185f, 12, 42}, {L3, 5, 0.0185f, 0.0185f, 12, 43}, {T1, 5, 0.018f, 0.0145f, 12, 44}, {T1a, 3, 0.0095f, 0.0070f, 12, 47}, {T1b, 3, 0.0095f, 0.0070f, 12, 48}, {T2, 3, 0.018f, 0.017f, 12, 45}, {T2a, 2, 0.026f, 0.025f, 12, 49}, {T2b, 2, 0.0125f, 0.0085f, 12, 50}, {W1.data(), (int)W1.size(), 0.0185f, 0.0185f, 12, 46},
+	{L1, 6, 0.0185f, 0.0185f, 12, 41}, {L2, 6, 0.0185f, 0.0185f, 12, 42}, {L3, 5, 0.0185f, 0.0185f, 12, 43}, {T1, 5, 0.018f, 0.0145f, 12, 44}, {T1a, 3, 0.0095f, 0.0070f, 12, 47}, {T1b, 3, 0.0095f, 0.0070f, 12, 48}, {T2, 3, 0.018f, 0.017f, 12, 45}, {W2.data(), (int)W2.size(), 0.0150f, 0.0140f, 12, 49}, {T2b, 2, 0.0125f, 0.0085f, 12, 50}, {T3, 6, 0.0190f, 0.0185f, 12, 53}, {W1.data(), (int)W1.size(), 0.0185f, 0.0185f, 12, 46},
 	{D1, 5, 0.022f, 0.011f, 11, 51}, {D2, 4, 0.016f, 0.008f, 11, 52}};
 static const int CN = sizeof(STRAND) / sizeof(STRAND[0]);
 static const bool STRUNG = (string_up(STRAND, CN, 0.30f), true);
@@ -166,12 +167,21 @@ static float clod(v3 p) {
 	if (l > 0.14f) return l - 0.05f;
 	return l + 0.050f * gn(p * 4.5f, 691) + 0.026f * facets(p, 0.09f, 692) + 0.010f * gn(p * 21.0f, 693);
 }
+// 松下来的那个绳头：三股散开了，越往下越蓬，长短不齐
+static float tuft(v3 p) {
+	const v3 k = norm(V(0.16f, -1.0f, 0.03f)), x = norm(cross(k, V(0, 0, 1))), y = cross(k, x), e = p - (T3[5] - k * 0.006f);
+	const float t = dot(e, k), a = dot(e, x), b = dot(e, y), r = std::sqrt(a * a + b * b);
+	if (t < -0.02f || t > 0.17f || r > 0.08f) return 0.2f;
+	const float w = std::atan2(b, a) + 11.0f * t, u = sat(t / 0.10f), three = std::cos(3.0f * w), long_ = 0.105f + 0.030f * std::cos(w + 0.7f) + 0.018f * gn(V(std::cos(w) * 2.4f, std::sin(w) * 2.4f, 0.5f), 661);
+	const float R = mix(0.0180f, 0.0285f, u * u) * (1.0f + 0.34f * u * three + 0.12f * u * gn(V(std::cos(w) * 5.0f, t * 9.0f, std::sin(w) * 5.0f), 662));
+	return std::fmax((r - R) * 0.75f, t - long_ * (0.80f + 0.20f * three));
+}
 static float limbs(v3 p, on_cord* on) {                                               // 根、枝桩、丫杈、绳、枯枝
 	on_cord o = cords(p, 0.20f); *on = o;
 	if (o.which < 0) return o.d;
 	const cord& k = CORDS[o.which];
 	float e = o.d; const int n = (int)k.p.size();
-	if (k.kind == 12) return e;
+	if (k.kind == 12) return k.seed == 53 ? std::fmin(e, tuft(p)) : e;
 	if (o.r > 0.03f) e -= 0.30f * o.r * gn(V(std::cos(o.around) * 1.8f + o.which, o.along * 3.4f, std::sin(o.around) * 1.8f), 641);
 	v3 dir = norm(k.p[n - 1] - k.p[n - 2]); float past = dot(p - k.p[n - 1], dir);
 	if (past > -0.16f && len(p - k.p[n - 1]) < k.r[n - 1] * 2.5f + 0.05f) {
@@ -197,14 +207,22 @@ static float wood(v3 p, int* kind, on_cord* on, float* bare, float* limb = nullp
 	}
 	return d;
 }
-// 捆在树干上的麻绳：贴着木头绕，五道
-static const float WRAP0 = 1.105f, PITCH = 0.0400f; static const int TURNS = 5;
+// 捆在树干上的麻绳：绕了五圈，疏密不匀。当中一圈、末了一圈松了，在树肚子底下耷拉着，跟木头隔开一指宽
+static const float WRAP0 = 1.100f; static const int TURNS = 5;
+static const float WX[TURNS + 1] = {0.000f, 0.038f, 0.106f, 0.143f, 0.181f, 0.256f};          // 每绕一圈往右挪到哪儿
 static float rope(v3 p, float dw, float* along, float* phi) {
-	if (p.x < WRAP0 - 0.06f || p.x > WRAP0 + PITCH * (TURNS + 1) + 0.06f || dw > 0.10f || dw < -0.06f) return 0.2f;
-	float a = std::atan2(p.y - mid_y(p.x), p.z - mid_z(p.x)), u = (p.x - WRAP0 - 0.010f * gn(V(a * 1.7f, p.x * 9.0f, 0), 651)) / PITCH - a * 0.15915494f;
-	float n = clampf(std::floor(u + 0.5f), 0.0f, (float)TURNS), dx = (u - n) * PITCH, up = dw - 0.0145f;
-	*along = a * 0.33f + n * 2.1f; *phi = std::atan2(up, dx);
-	return std::sqrt(up * up + dx * dx) - 0.0185f;
+	*along = 0; *phi = 0;
+	if (p.x < WRAP0 - 0.07f || p.x > WRAP0 + WX[TURNS] + 0.09f || dw > 0.24f || dw < -0.06f || std::hypot(p.y - mid_y(p.x), p.z - mid_z(p.x)) > stout(p.x) + 0.26f) return 0.2f;
+	const float a = std::atan2(p.y - mid_y(p.x), p.z - mid_z(p.x)); float best = 0.2f;
+	for (int n = 0; n <= TURNS; n++) {
+		float s = n + a * 0.15915494f; if (s < -0.02f || s > TURNS + 0.02f) continue;                      // s：绕到第几圈了
+		s = clampf(s, 0.0f, TURNS); const int i = std::min((int)s, TURNS - 1); const float u = s - i;
+		const float slack = bell(s - 1.74f, 0.17f), loose_ = bell(s - 4.76f, 0.19f);
+		const float x = WRAP0 + mix(WX[i], WX[i + 1], u * u * (3.0f - 2.0f * u)) + 0.007f * gn(V(s * 2.3f, 0.5f, 0.5f), 651) + 0.030f * slack + 0.030f * loose_;
+		const float up = dw - 0.0145f - 0.070f * slack - 0.092f * loose_ - 0.004f * std::fmax(gn(V(s * 3.1f, 4.5f, 0.5f), 652), 0.0f), dx = (p.x - x) * 0.97f, d = std::sqrt(up * up + dx * dx) - 0.0185f;
+		if (d < best) { best = d; *along = s * 2.1f; *phi = std::atan2(up, dx); }
+	}
+	return best;
 }
 static float base(v3 p) {
 	int k; on_cord o; float bare, d = wood(p, &k, &o, &bare), a, f;
