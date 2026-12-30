@@ -5,6 +5,7 @@ extends "res://rooms/room.gd"
 
 const HALF: float = 4.4              ## 半边多宽。这几个数和 shop.py 开头的一样
 const TALL: float = 2.9
+const ROOF: float = 2.7              ## 头碰得到的顶，比画的低一截：他跳起来身子是伸直的，比碰撞框高，不留这一截半个头就插进顶里
 const SILL: float = 0.70
 const STREET: float = -0.5
 const SCENE: PackedScene = preload("res://rooms/shop/shop.scn")
@@ -27,7 +28,7 @@ func build() -> void:
 	solid(Rect2(-14.0, -8.0, 14.0 + HALF + 0.5, 8.0))                        # 楼板
 	solid(Rect2(-14.0, 0.0, 14.0 - HALF + 0.2, 12.0))                        # 左墙，门在这头
 	solid(Rect2(HALF, 0.0, 0.5, SILL))                                       # 窗台
-	solid(Rect2(-14.0, TALL, 30.0, 6.0))                                     # 顶
+	solid(Rect2(-14.0, ROOF, 30.0, 6.0))                                     # 顶
 	solid(Rect2(HALF + 0.5, -8.0, 12.0, 8.0 + STREET))                       # 外头的街
 	var all: Node3D = SCENE.instantiate()
 	add_child(all)

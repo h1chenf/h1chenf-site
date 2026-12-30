@@ -79,6 +79,20 @@ func _shop() -> void:
 		t.release()
 		t.near(h.position.x, e[1], 0.05, e[2])
 	t.ok(m.room_id == "shop", "还在屋里", m.room_id)
+	var crown: float = 0.0
+	for c: Array in [["", 0], ["pi", 8], ["tayun", 2]]:
+		await _enter("shop")
+		h.reset(Vector2(0.0, 0.0), 1)
+		await t.ticks(2)
+		h.jump()
+		for i: int in 60:
+			if c[0] != "" and i == c[1]:
+				h.start(c[0])
+			await t.ticks(1)
+			crown = maxf(crown, h.position.y + h.figure.position.y + h.figure.bone_at("head").y + 0.23)
+	t.ok(crown > 2.6 and crown < m.room.TALL, "跳到最高，头也不插进顶里", crown)
+	await _enter("shop")
+	await t.put(4.2)
 	h.hp = 2
 	t.hold("right")
 	await t.tap("jump")
