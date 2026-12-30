@@ -13,4 +13,4 @@ if not defined G (
 rem Import first, so a fresh copy or an update always starts with current files.
 echo Preparing, a few seconds...
 "%G%" --headless --path "%~dp0." --import >nul 2>&1
-start "" "%G%" --path "%~dp0." -- --room=village
+start "" "%G%" --path "%~dp0." -- --room=shop

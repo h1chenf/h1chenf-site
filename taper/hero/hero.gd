@@ -140,6 +140,13 @@ func carry(by: Vector3) -> void:
 	_now_at += by
 
 
+## 翻窗：手上的事不停，人到了那头的窗口，往下落。
+func climb(at: Vector2) -> void:
+	carry(Vector3(at.x - position.x, at.y - position.y, 0.0))
+	_vy = Nums.CLIMB
+	_jumping = true
+
+
 # ---------------- 一格 ----------------
 
 func step() -> void:

@@ -19,7 +19,7 @@ const Thread_: GDScript = preload("res://fx/thread.gd")
 const Hud: GDScript = preload("res://ui/hud.gd")
 const Pause: GDScript = preload("res://ui/pause.gd")
 const Lab: GDScript = preload("res://lab/lab.gd")
-const ROOMS: PackedStringArray = ["crane", "tailor", "grey", "village"]           ## Esc 那一页上能直接去的
+const ROOMS: PackedStringArray = ["crane", "tailor", "grey", "shop"]           ## Esc 那一页上能直接去的
 
 const GRAZED: Array = [0.3, 21]      ## 慢镜：擦着刀躲开，放到几成快、慢几个物理帧
 ## 倒下以后：碎开给人看、暗下去、黑着（这时候重新摆好）、亮起来，各几格
@@ -359,8 +359,10 @@ func _through() -> void:
 	if _way.has("key"):
 		var x: float = hero.position.x + by.x
 		var hp: int = hero.hp
-		hero.reset(Vector2(x, room.height(x)), hero.facing)
+		hero.reset(_way.get("at", Vector2(x, room.height(x))), _way.get("face", hero.facing))
 		hero.hp = hp
+	elif _way.has("at"):
+		hero.climb(_way["at"])
 	else:
 		hero.carry(Vector3(by.x, by.y, 0.0))
 	_people()

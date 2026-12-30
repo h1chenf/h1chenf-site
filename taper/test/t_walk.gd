@@ -1,5 +1,5 @@
 extends RefCounted
-## 走第一章：从修锁铺跑到残亭，再跑回来；石阶上去、从上头那条岔路绕一段、再下来。
+## 走第一章：在修锁铺里醒来，翻窗出去，跑到残亭，再跑回来；石阶上去、从上头那条岔路绕一段、再下来。
 ## 换房间的时候人在地图上不挪窝，坡上不绊脚、不悬空，走到头拦得住，打赢的鹤走回来不再站着。
 
 const Nums: GDScript = preload("res://hero/nums.gd")
@@ -22,6 +22,7 @@ func run(test: Node) -> void:
 	h = m.hero
 	m.deaths = 0
 	await _ground()
+	await _shop()
 	await _there_and_back()
 	await _stairs()
 	await _cut_short()
@@ -64,6 +65,53 @@ func _ground() -> void:
 				n += (c as MeshInstance3D).mesh.get_faces().size() / 3
 			t.ok(n > 60000 and n < MOST, "身后那片地的面数", n)
 	t.ok(off < 0.02, "四间房脚下的路没有洞，跟写的一样高", off)
+
+
+## 修锁铺屋里：左头门闩着，右头有窗台拦着，跳起来才翻得出去，从窗口落到街上；亮着的窗下按上，再翻回来。
+func _shop() -> void:
+	await _enter("shop")
+	var half: float = Nums.BODY.x * 0.5
+	t.ok(m.cam.shot == m.cam.CLOSE, "屋里镜头用近的那一档", m.cam.shot)
+	for e: Array in [["left", -4.2 + half, "门闩着，左头出不去"], ["right", m.room.HALF - half, "光走，窗台拦着"]]:
+		t.hold(e[0])
+		t.hold("run")
+		await t.ticks(130)
+		t.release()
+		t.near(h.position.x, e[1], 0.05, e[2])
+	t.ok(m.room_id == "shop", "还在屋里", m.room_id)
+	h.hp = 2
+	t.hold("right")
+	await t.tap("jump")
+	var high: float = 0.0
+	for i: int in 70:
+		await t.ticks(1)
+		if m.room_id == "village":
+			high = maxf(high, h.position.y)
+	t.release()
+	t.ok(m.room_id == "village" and h.is_on_floor() and absf(h.position.y) < 0.02, "跳过窗台，落到街上", [m.room_id, h.position])
+	t.ok(high > 1.1 and h.hp == 2 and h.facing == 1, "是从窗口那么高跳下来的，血没变", [high, h.hp, h.facing])
+	await t.ticks(20)
+	t.ok(m.cam.shot == m.cam.PLAY, "出了门，镜头回到平时", m.cam.shot)
+	await t.put(10.1)
+	h.hp = 2
+	await t.tap("up")
+	await t.ticks(50)
+	t.ok(m.room_id == "shop" and h.is_on_floor() and h.position.x > 3.0 and h.facing == -1 and h.hp == 2, "亮着的窗下按上，翻回屋里", [m.room_id, h.position, h.facing, h.hp])
+	var bad: Array = []
+	for c: Array in [["chuanzhen", 3.6, 1], ["yishan", 3.9, 1], ["yishan", -3.8, -1], ["liebei", 3.9, 1], ["feisuo", 0.0, -1], ["fanyao", 4.1, 1], ["jinghong", 0.0, 1], ["fanyao", -4.0, -1]]:
+		for up: int in [0, 8]:
+			await _enter("shop")
+			h.reset(Vector2(c[1], 0.0), c[2])
+			await t.ticks(2)
+			if up > 0:
+				h.jump()
+				await t.ticks(up)
+			h.start(c[0])
+			await t.ticks(110)
+			var home_: Vector2 = Vector2(h.position.x, h.position.y)
+			if not h.is_on_floor() or (m.room_id == "shop" and (absf(home_.x) > 4.45 or home_.y > m.room.SILL + 0.02 or home_.y < -0.02)) or not m.room_id in ["shop", "village"]:
+				bad.append([c, up, m.room_id, home_])
+	t.ok(bad.is_empty(), "屋里怎么出招，都穿不出墙、卡不进顶上", bad.slice(0, 3))
 
 
 ## 按住往一头跑，跑到 done 说停。每一格都量。
@@ -138,11 +186,13 @@ func _stairs() -> void:
 ## 换到一半点了重来：人站在进门的地方，不会掉到路底下去。真漏出去了也自己摆回来。
 func _cut_short() -> void:
 	var bad: Array = []
-	for w: Array in [["village", 112.0, "right"], ["village", 36.9, "up"], ["cliff", 151.8, "right"], ["cliff", 112.4, "left"], ["pavilion", -18.8, "left"], ["upper", 20.9, "down"]]:
+	for w: Array in [["village", 112.0, "right"], ["village", 36.9, "up"], ["cliff", 151.8, "right"], ["cliff", 112.4, "left"], ["pavilion", -18.8, "left"], ["upper", 20.9, "down"], ["shop", 4.1, "jump"], ["village", 10.1, "up"]]:
 		for wait: int in [1, 8, 14, 16, 20]:         # 刚开始暗、快黑透、刚换过去、快亮
 			await _enter(w[0])
 			h.reset(Vector2(w[1], m.room.height(w[1])))
-			if w[2] in ["up", "down"]:
+			if w[2] == "jump":
+				t.hold("right")
+			if w[2] in ["up", "down", "jump"]:
 				await t.tap(w[2])
 			else:
 				t.hold(w[2])

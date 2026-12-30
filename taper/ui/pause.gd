@@ -3,7 +3,7 @@ extends "res://ui/pen.gd"
 ## 中间还有一排是看血条的：不用真死那么多次，点一下就是死过那么多次的样子。
 ## 鼠标点，或者方向键选、回车定，手柄也行。
 
-const NAMES: Dictionary[String, String] = {"crane": "打濡墨鹤", "tailor": "打裁缝", "grey": "木桩和台子", "village": "走第一章"}
+const NAMES: Dictionary[String, String] = {"crane": "打濡墨鹤", "tailor": "打裁缝", "grey": "木桩和台子", "shop": "走第一章"}
 
 var main: Node3D
 var _first: Button

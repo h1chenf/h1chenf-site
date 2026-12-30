@@ -98,7 +98,7 @@ def bay(kind, a, b, y, h, z):
     if kind == "n": quad((a, y, z), (b, y, z), (b, t, z), (a, t, z), WALL)
     if kind == "b": planks(a, b, y, t, z, WALL)
     if kind in "wsl":
-        s, e = (y + .75, t - .08) if kind == "l" else (y + .95, min(y + 2.07, t - .12)); planks(a, b, y, s, z, WALL * .97); planks(a, b, e, t, z, WALL * .97, .9); box(a, b, s - .08, s, z - .02, z + .09, WOOD * 1.25)
+        s, e = (y + .70, t - .08) if kind == "l" else (y + .95, min(y + 2.07, t - .12)); planks(a, b, y, s, z, WALL * .97); planks(a, b, e, t, z, WALL * .97, .9); box(a, b, s - .08, s, z - .02, z + .09, WOOD * 1.25)
         if kind == "w": lattice(a + .12, b - .12, s, e, z + .01, PAPER)
         if kind == "s":
             k = np.array([(a + .1, s, z + .24), (b - .1, s, z + .24), (b - .1, e, z + .04), (a + .1, e, z + .04)]); quad(*k, WALL * 1.05)

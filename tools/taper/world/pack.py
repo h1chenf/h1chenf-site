@@ -118,6 +118,16 @@ def weld(tri, col):
     key = np.concatenate([v, c], 1); u, inv = np.unique(key, axis=0, return_inverse=True)
     return (u[:, :3] / 1000).astype("<f4"), u[:, 3:].astype(np.uint8), inv.reshape(-1).astype("<u4")
 
+def store(out, parts, lamps=()):
+    """parts = {名字: [(面 [k,3,3], 颜色 [k,3,3]), ...]}，写成 save.gd 认得的一包。lamps = 灯在哪。"""
+    f = open(out, "wb"); names = sorted(parts); f.write(struct.pack("<I", len(names))); tot = 0
+    for nme in names:
+        t = np.concatenate([a for a, _ in parts[nme]]); col = np.concatenate([b for _, b in parts[nme]]); v, c, i = weld(t, col)
+        i = i.reshape(-1, 3); i = i[(i[:, 0] != i[:, 1]) & (i[:, 1] != i[:, 2]) & (i[:, 0] != i[:, 2])].reshape(-1); tot += len(i) // 3
+        b = nme.encode(); f.write(struct.pack("<I", len(b))); f.write(b); f.write(struct.pack("<II", len(v), len(i))); f.write(v.tobytes()); f.write(c.tobytes()); f.write(i.tobytes())
+    f.write(struct.pack("<I", len(lamps))); f.write(np.array(lamps, "<f4").tobytes()); f.close()
+    print("%d 块，%d 个面，%d 盏灯" % (len(names), tot, len(lamps)))
+
 def blocks(tri):
     """每个面归哪一块：离路近的切得碎一点。"""
     c = tri.mean(1); z = c[:, 2]; band = np.where(z > UP_Z + FRONT, 0, np.where(z > -70, 1, np.where(z > -200, 2, 3))); step = np.array([24, 40, 80, 140])[band]
@@ -154,13 +164,6 @@ def main(out):
         band, cell = blocks(t[:, :, :3])
         for b in np.unique(band):
             for e in np.unique(cell[band == b]): s = (band == b) & (cell == e); add("%s_%d_%d" % (name, b, e), t[s, :, :3], t[s, :, 3:])
-    f = open(out, "wb"); names = sorted(parts); f.write(struct.pack("<I", len(names))); tot = 0
-    for nme in names:
-        t = np.concatenate([a for a, _ in parts[nme]]); col = np.concatenate([b for _, b in parts[nme]]); v, c, i = weld(t, col)
-        bad = (i.reshape(-1, 3)[:, 0] == i.reshape(-1, 3)[:, 1]) | (i.reshape(-1, 3)[:, 1] == i.reshape(-1, 3)[:, 2]) | (i.reshape(-1, 3)[:, 0] == i.reshape(-1, 3)[:, 2]); i = i.reshape(-1, 3)[~bad].reshape(-1); tot += len(i) // 3
-        b = nme.encode(); f.write(struct.pack("<I", len(b))); f.write(b); f.write(struct.pack("<II", len(v), len(i))); f.write(v.tobytes()); f.write(c.tobytes()); f.write(i.tobytes())
-    lamps = frame(np.array(Pp.LAMPS)); lamps = [l for l in lamps if seen(np.repeat(l[None, None], 3, 1))[0]]
-    f.write(struct.pack("<I", len(lamps))); f.write(np.array(lamps, "<f4").tobytes()); f.close()
-    print("%d 块，%d 个面，%d 盏灯" % (len(names), tot, len(lamps)))
+    lamps = frame(np.array(Pp.LAMPS)); store(out, parts, [l for l in lamps if seen(np.repeat(l[None, None], 3, 1))[0]])
 
 if __name__ == "__main__": main(sys.argv[1])

@@ -16,10 +16,12 @@ var solids: Array[Rect2] = []        ## 能站的方块：position 是左下角�
 var hint: PackedStringArray = []     ## 这间怎么玩，写在按键说明最上面，一格一句。键名写 {parry} 这样，照按键表填
 var sights: Array[Rect2] = []        ## 要看景的地方，写法同上：脚在里面，镜头就拉远
 var vista: Rect2 = Rect2()           ## 见塔的那一处，写法同上：画面慢慢放到最大，整座塔露出来。全章只有崖边路有
+var near: bool = false               ## 小屋子：镜头平时就用近的那一档。飞宇还没点头，只有修锁铺屋里用，别处先别填
 var origin: Vector3 = Vector3.ZERO   ## 这间房的原点在第一章那张地图上哪儿（怎么量见 world/world.gd）。单独的一间不用填
 ## 通到别处的口子，走过去或者按一下就换房间，人在地图上还是原来那个左右：
 ##   {"to": 哪间, "x": 走过这儿, "dir": 1 往右出去、-1 往左}
 ##   {"to": 哪间, "x": 正中, "key": "up" 往里上石阶、"down" 往外下石阶}
+## 翻窗这种两边对不上左右的，再写 "at": 落在那间的哪一点，"face": 朝哪边
 var ways: Array[Dictionary] = []
 var places: Array[Array] = []        ## 从左到右 [从哪儿起, 叫什么]，写在按键说明里，说起来知道是哪儿
 

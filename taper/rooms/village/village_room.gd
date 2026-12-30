@@ -11,11 +11,12 @@ func _init() -> void:
 	left = -41.0
 	right = 117.0
 	floor_min = -0.87
-	spawn = Vector2(6.0, 0.0)
+	spawn = Vector2(10.4, 0.0)               # 修锁铺那扇亮着的窗下
 	places = [[-99.0, "出城门洞"], [0.0, "修锁铺窗下"], [13.4, "寄居巷"], [48.9, "村街"], [86.4, "崖边路"]]
 	vista = Rect2(90.0, 1.8, 20.6, 12.0)                     # 出村见塔（docs/02 开场第三段）
-	ways = [{"to": "cliff", "x": 112.6, "dir": 1}, {"to": "upper", "x": 36.9, "key": "up"}, {"to": "upper", "x": 75.9, "key": "up"}]
-	hint = ["往右走到头，自己换到下一间", "有石阶的地方按 {up}，上到晒坪、风雨廊桥"]
+	ways = [{"to": "cliff", "x": 112.6, "dir": 1}, {"to": "upper", "x": 36.9, "key": "up"}, {"to": "upper", "x": 75.9, "key": "up"},
+		{"to": "shop", "x": 10.1, "key": "up", "at": Vector2(3.5, 0.0), "face": -1}]
+	hint = ["往右走到头，自己换到下一间", "有石阶的地方按 {up}，上到晒坪、风雨廊桥", "亮着的窗下按 {up}，翻回修锁铺"]
 
 
 func build() -> void:

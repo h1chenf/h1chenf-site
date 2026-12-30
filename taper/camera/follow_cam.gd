@@ -4,6 +4,7 @@ extends Camera3D
 ## 用户定的：平时和打斗都正对侧面；平时是“中”；有特写就推近到“大”；要展现场景、有必要的时候才拉远到“小”。
 ## 每一格自己看该用哪个，不用谁来开关：主角、敌人、房间各自回答 moment()，说现在是哪个时刻，这里查 MOMENTS 决定推还是拉；
 ## 房间还能划几块看景的地方（room 的 sights），脚在里面就拉远。推近和拉远都占着，推近先。
+## 小屋子里平时就用近的那一档（room 的 near）。
 ## 另有一处见塔（room 的 vista）：镜头还是不转、不退，只把取景框往上放大，看得见整座塔。
 
 enum { PLAY, CLOSE, WIDE }
@@ -129,7 +130,7 @@ func _which() -> int:
 		_close_ok = close in BIG or not on[SPARSE] or _since >= APART
 	if close != "" and _close_ok:
 		return CLOSE
-	return WIDE if wide else PLAY
+	return WIDE if wide else (CLOSE if room.near else PLAY)
 
 
 func _sees_tower() -> bool:
