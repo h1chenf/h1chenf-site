@@ -105,7 +105,7 @@ static void own_paint(const touch& t, v3 p, v3 n, float cave, float edge, Paint&
 	const ash& s = STONES[t.i];
 	if (s.kind == 3 && s.along && p.y > 5.0f) {                                                                   // 坡上的石片：湿的，水一汪一汪挂在上头，零碎地亮，当中隔着糙的
 		const float pool = step01(0.02f, 0.24f, fbm(p * V(7.0f, 7.0f, 4.0f), 3, 871, 0.55f) + 0.25f * gn(p * 23.0f, 872) - 0.10f);
-		c.alb = c.alb * mix(0.95f, 0.62f, pool); c.rough = mix(std::fmax(c.rough, 0.72f), 0.17f, pool * (1.0f - 0.5f * sat(edge))); c.damp = std::fmax(c.damp, pool);
-	} else if (s.seed >= 8300 && s.seed < 8440 && n.x > 0.35f) c.alb = c.alb * mix(1.0f, 1.35f, step01(0.35f, 0.75f, n.x));      // 右边那溜角石朝着灯那头的面：一条竖着的亮边
+		c.alb = c.alb * mix(0.86f, 0.56f, pool); c.rough = mix(std::fmax(c.rough, 0.74f), 0.22f, pool * (1.0f - 0.5f * sat(edge))); c.damp = std::fmax(c.damp, pool);
+	} else if (s.seed >= 8300 && s.seed < 8440 && n.x > 0.35f) { const float k = step01(0.30f, 0.70f, n.x); c.alb = c.alb * mix(1.0f, 0.36f, k); c.rough = mix(c.rough, std::fmax(c.rough, 0.93f), k); }      // 右边那溜角石朝着灯那头的面：一条竖着的亮边，比正面亮、比天暗（3 到 4.5），不压它就跟天混成一片
 	(void)cave;
 }
