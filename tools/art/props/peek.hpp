@@ -32,6 +32,8 @@ extern "C" void peek(int w, int h, float cx, float cy, float cz, float view, flo
 					float nh = std::max(dot(n, hv), 0.0f), dd = nh * nh * (a2 - 1) + 1;
 					float spec = a2 / (3.14159f * dd * dd) * 0.04f * (0.25f + 4.0f * std::pow(1 - std::max(dot(hv, key), 0.0f), 5.0f)) * std::max(dot(n, key), 0.0f) * sh * 1.7f * 3.14159f * 0.25f;
 					col = alb * (1.7f * std::max(dot(n, key), 0.0f) * sh + (0.17f + 0.07f * n.y) * ao) + spec;
+					v3 r = d - n * (2 * dot(d, n)); float shiny = step01(0.30f, 0.06f, rough);                                         // 滑的面照见天
+					if (shiny > 0 && r.y > 0) col += shiny * (0.04f + 0.96f * std::pow(1 - std::max(-dot(d, n), 0.0f), 5.0f)) * 0.26f * (march(p + n * 0.01f, r, 0.02f, 3.0f, f, 0.004f) < 0 ? 1.0f : 0.1f);
 				} else col = 0.42f * (0.95f * std::max(dot(n, key), 0.0f) * sh + (0.34f + 0.10f * n.y) * ao);
 			}
 			acc += col;

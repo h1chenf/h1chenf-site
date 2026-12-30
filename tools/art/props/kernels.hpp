@@ -9,7 +9,7 @@
 #include <cstdio>
 #include <omp.h>
 #ifndef FLOOR_Y
-#define FLOOR_Y 0.0f                 // 地面在哪个高度（地面这类东西自己往下长，地就在它底下）
+#define FLOOR_Y 0.0f                 // 地面在哪个高度：淋雨淋到这儿为止，往底下看的天光也到这儿为止。东西长在 y = 0 底下的（路底下的崖、水边）一定要自己先写，不然整块烘成死黑、一道水痕也没有
 #endif
 
 static inline v3 slope(float (*f)(v3), v3 p, float e) {

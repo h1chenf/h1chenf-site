@@ -169,6 +169,10 @@ template <class S> static inline float cracked(v3 p, const shards& s, const S& s
 	return piece_(s, 0, q, p, shape);
 }
 
+// ---------------- 土 ----------------
+// 土断开不走平面：一粒一粒揉圆了的疙瘩，疙瘩中间是尖沟。返回 -0.5（沟底）到 0.5（疙瘩顶），size 是一粒多大（米）
+static inline float crumbs(v3 p, float size, int s) { float f = worley(p * (1.0f / size), s).f1; return 0.5f - sat(1.45f * f * f); }
+
 // ---------------- 掉下来的石块 ----------------
 struct lump { v3 at, r; float yaw, pitch, roll; int seed; };       // 歪歪扭扭的方块，角和棱都敲掉一点，没有两块一样
 struct lumpq { v3 at; float yaw, pitch, roll, far; int n; plane q[16]; };

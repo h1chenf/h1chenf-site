@@ -3,6 +3,7 @@
 // 背光照亮的是每一圈朝天的那一溜，弯弯的几道；立着的土壁全黑。
 // 原点在路中线、走路的面上。水面 y = -0.90，台面 -0.60；z 1.58 往后、-0.60 往上空出来给路。两头落到台面，跟旁边一块接。
 #include "core.hpp"
+#define FLOOR_Y -0.90f
 static const box BOX = {{-4.17f, -1.24f, 1.20f}, {4.17f, 0.06f, 4.50f}};
 #include "cliff.hpp"
 #include "scan.hpp"
@@ -53,14 +54,18 @@ static float bank(v3 z) {
 	return smax(z.y - top, std::fmax(front, scar), 0.016f);
 }
 static float broken(v3 p) { spot s = at_(p); return step01(0.55f, 0.05f, std::fmin(std::fabs(p.z - brink(p.x)), std::fabs(ring(0, s.a) - s.e))); }
-static const shards S = shatter(V(0, -0.7f, 2.4f), V(4.6f, 1.1f, 2.2f), V(0.02f, 1, 0.05f), 7, {V(1.1f, 0.9f, 0.8f), V(0.20f, 0.30f, 0.17f), 0.060f, 5.0f, 0.45f, 0.10f}, 83, broken);
+static const shards S = shatter(V(0, -0.7f, 2.4f), V(4.6f, 1.1f, 2.2f), V(0.02f, 1, 0.05f), 7, {V(1.1f, 0.9f, 0.8f), V(0.26f, 0.40f, 0.20f), 0.045f, 5.0f, 0.45f, 0.10f}, 83, broken);
 static float base(v3 p) {
 	v3 w = warped(p, 0.9f, 0.045f, 1);
 	float d = cracked(w, S, bank);
 	d = std::fmin(d, slump(w));
 	d = smin(d, toe(p), 0.05f);
-	d += 0.018f * chips(p, 0.30f, 21) + 0.020f * fbm(p * 1.6f, 3, 77);
-	for (const lumpq& b : CLOD) d = smin(d, lump_d(p, b, 0.03f) + 0.012f * chips(p, 0.10f, 45), 0.018f);
+	d += 0.008f * chips(p, 0.30f, 21) + 0.026f * fbm(p * 1.6f, 3, 77);
+	for (const lumpq& b : CLOD) d = smin(d, lump_d(p, b, 0.07f), 0.018f);
+	if (d < 0.12f && d > -0.12f) {                             // 断口、土台的边都是疙瘩：大的一拳，小的一指节；往水里去就化开了
+		float dry = step01(-0.90f, -0.76f, p.y); v3 q = p + V(gn(p * 4.0f, 86), gn(p * 4.0f, 87), gn(p * 4.0f, 88)) * 0.03f;
+		d -= dry * (0.034f * crumbs(q * V(1.0f, 1.25f, 1.0f), 0.135f, 91) + 0.016f * crumbs(q, 0.056f, 92));
+	}
 	// 路底下那一溜：两头高低前后都一样，跟旁边的接得上
 	float at = 1.80f + 0.10f * gn(p * V(0.9f, 1.4f, 0.9f), 61) * step01(4.1f, 3.4f, std::fabs(p.x));
 	d = smin(d, smax(p.z - at, p.y + 0.64f, 0.05f), 0.04f);
@@ -72,13 +77,13 @@ static float fresh(v3 p) { return 0.0f; }
 static const earth& MAIN() { static const earth c{coat("excavated_soil_wall", 0.30f, 1.0f, 0.0f, 0.2f, 0.5f, 1.15f, 0.5f), coat("brown_mud_03", 0.24f, 1.0f, 25.0f, 0.3f, 0.1f, 0.9f, 0.5f), 0.45f, 0.80f}; return c; }
 #include "dress.hpp"
 extern "C" void prepare() {
-	EDGE = 0.45f;
+	EDGE = 0.10f; PLUG = 0.05f;
 	quarry(BOX, {0.020f, 0.0085f, 1.8f, 1100, 0.0013f, 0.045f, 0.8f}, base, [](v3 p, v3 n) { return (n.y > -0.25f ? 1.0f : 0.0f) * step01(WATER, WATER + 0.10f, p.y); });
 }
 // ==== 往下只管细处和颜色，改了不用重新淋雨 ====
 static float body(v3 p) { return G.at(p); }
 static const coat& FINE() { static const coat c("brown_mud_03", 0.06f, 0.7f, 70.0f, 0.4f, 0.9f, 0.6f, 0.4f); return c; }
-static const float TONE = 1.0f;
+static const float TONE = 2.2f;
 static float lip(v3 p) { return 99.0f; }
 static float wetfoot(v3 p) { return 0.0f; }
 static float under(v3 p) {

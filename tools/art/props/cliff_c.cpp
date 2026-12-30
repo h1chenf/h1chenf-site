@@ -15,6 +15,7 @@ static const plane IR[] = { thru(V(-0.970f, -0.225f, 0.08f), V(0.82f, NECK, 0.0f
 static const plane LIDL = thru(V(0.20f, 1.0f, 0.25f), V(-2.2f, 8.25f, -0.6f)), LIDR = thru(V(0.27f, 1.0f, 0.22f), V(2.4f, 6.95f, -0.4f)), LIDR2 = thru(V(0.20f, 1.0f, 0.25f), V(3.6f, 5.45f, -0.4f)), STEPR = thru(V(0.95f, 0.26f, 0.14f), V(3.22f, 6.0f, 0.0f));
 static const plane PLUG = thru(V(0.10f, 0.03f, 1.0f), V(0.0f, 2.0f, -1.95f)), PLID = thru(V(0.15f, 1.0f, 0.55f), V(0.0f, 4.75f, -2.1f));           // 缝底封死的后墙
 static const plane LEFT = thru(V(-0.92f, 0.07f, 0.39f), V(-3.45f, 4.0f, 0.10f)), RIGHT = thru(V(0.92f, 0.07f, 0.38f), V(3.55f, 3.0f, 0.30f));
+static const plane CORNER[] = { thru(V(0.66f, -0.75f, 0.05f), V(-3.30f, 7.60f, 0)), thru(V(-0.35f, -0.93f, 0.10f), V(-3.60f, 6.55f, 0)) };                 // 左边那堵的左上角早年崩掉了
 static const plane CUT[] = { thru(V(-0.95f, 0.25f, 0.0f), V(2.55f, 2.2f, 0)), thru(V(0.25f, -0.92f, 0.10f), V(3.0f, 2.35f, 0)), thru(V(0.05f, 0.05f, -1.0f), V(3.0f, 1.5f, 0.12f)) };       // 右边墙脚掰掉的一块
 
 static const lump WEDGE_ = {{0.50f, 5.86f, -0.15f}, {0.72f, 0.56f, 0.70f}, 0.42f, 0.20f, 0.30f, 12}, CHOCK_[] = { {{0.44f, 4.92f, 0.10f}, {0.27f, 0.19f, 0.23f}, -0.5f, 0.2f, 0.3f, 23}, {{1.08f, 6.52f, -0.45f}, {0.30f, 0.18f, 0.25f}, 0.8f, -0.1f, -0.30f, 31}, {{0.02f, 6.42f, -0.40f}, {0.19f, 0.13f, 0.16f}, 0.1f, 0.4f, 0.5f, 37},
@@ -25,19 +26,19 @@ static const lumpq WEDGE = knock(WEDGE_), CHOCK[STONES] = { knock(CHOCK_[0]), kn
 static float gapin(v3 p) { return -std::fmin(std::fmax(out(p, IL[0]), out(p, IL[1])), std::fmax(out(p, IR[0]), out(p, IR[1]))); }        // 在缝里头是负的
 static float topl(v3 p) { return out(p, LIDL); }
 static float topr(v3 p) { return std::fmin(smax(out(p, LIDR), out(p, STEPR), 0.03f), out(p, LIDR2)); }
-static float sides(v3 p) { return std::fmax(std::fmax(out(p, LEFT) + 0.42f * (notches(p.y, 1.75f, 5) - 0.4f), out(p, RIGHT) + 0.40f * (notches(p.y + 0.6f, 1.45f, 9) - 0.4f)), std::fabs(p.x) - 4.12f - 0.34f * notches(p.y + (p.x > 0 ? 3.1f : 0.0f), 1.3f, 15)); }
+static float sides(v3 p) { return std::fmax(std::fmax(out(p, LEFT) + 0.42f * (notches(p.y, 1.75f, 5) - 0.4f), out(p, RIGHT) + 0.40f * (notches(p.y + 0.6f, 1.45f, 9) - 0.4f)), std::fabs(p.x) - 4.12f - 0.34f * notches(p.y + (p.x > 0 ? 3.1f : 0.0f), 1.3f, 15) + 0.075f * std::fmax(p.y - 3.0f, 0.0f)); }
 static float broken(v3 p) {
 	float g = std::fmin(std::fabs(std::fmax(out(p, IL[0]), out(p, IL[1]))), std::fabs(std::fmax(out(p, IR[0]), out(p, IR[1]))));
 	g = std::fmin(g, std::fmin(std::fabs(topl(p)) + (p.x > 0.4f ? 3 : 0), std::fabs(topr(p)) + (p.x < 0.6f ? 3 : 0)));
-	g = std::fmin(g, std::fmin(std::fabs(inside(p, CUT, 3)), std::fabs(out(p, LE2)) + (p.x > 0.4f ? 3 : 0) + std::fmax(out(p, LF), 0.0f)));
+	g = std::fmin(g, std::fmin(std::fmin(std::fabs(inside(p, CUT, 3)), std::fabs(inside(p, CORNER, 2))), std::fabs(out(p, LE2)) + (p.x > 0.4f ? 3 : 0) + std::fmax(out(p, LF), 0.0f)));
 	g = std::fmin(g, std::fabs(sides(p)) + 0.1f);
 	return sat(step01(0.65f, 0.06f, g + 0.20f * std::fmax(-p.z - 0.6f, 0.0f)) + 0.30f * step01(0.15f, 0.40f, gn(p * 0.6f + V(4, 0, 2), 95)));
 }
-static const shards S = shatter(V(0, 4.3f, -1.0f), V(6.0f, 6.0f, 3.4f), LAY, 4, {V(2.4f, 2.6f, 1.1f), V(0.42f, 0.46f, 0.34f), 0.050f, 4.5f, 0.22f, 0.13f}, 317, broken);
+static const shards S = shatter(V(0, 4.3f, -1.0f), V(6.0f, 6.0f, 3.4f), LAY, 4, {V(2.4f, 2.6f, 1.1f), V(0.42f, 0.46f, 0.34f), 0.050f, 4.5f, 0.22f, 0.13f}, 417, broken);
 static float form(v3 z) {
 	const float in = std::fmax(out(z, IL[0]), out(z, IL[1]));
-	float l = std::fmin(out(z, LF2), smax(out(z, LF), out(z, LE2), 0.02f));
-	l = smax(smax(l, in, 0.03f), topl(z), 0.04f);
+	float l = std::fmin(out(z, LF2), smax(smax(out(z, LF), out(z, LE2), 0.02f), topl(z) + 1.35f, 0.03f));
+	l = carve(smax(smax(l, in, 0.03f), topl(z), 0.04f), inside(z, CORNER, 2), 0.02f);
 	float r = smax(smax(out(z, RF), std::fmax(out(z, IR[0]), out(z, IR[1])), 0.03f), topr(z), 0.04f);
 	r = carve(r, inside(z, CUT, 3), 0.02f);
 	float d = std::fmin(std::fmin(l, r), std::fmax(out(z, PLUG), out(z, PLID)));
@@ -74,7 +75,7 @@ static const coat& MAIN() { static const coat c("marble_cliff_05", 0.95f, 0.80f,
 #include "dress.hpp"
 static const field& APART() { static const field f = whose([](v3 p) { return loose(p) - cracked(warped(p, 2.0f, 0.13f, 1), S, form); }); return f; }
 extern "C" void prepare() {
-	quarry(BOX, {0.030f, 0.0100f, 1.7f, 520, 0.0011f, 0.100f, 1.8f}, base, [](v3 p, v3 n) {
+	quarry(BOX, {0.030f, 0.0100f, 2.2f, 520, 0.0011f, 0.100f, 1.8f}, base, [](v3 p, v3 n) {
 		return (n.y > -0.25f ? 1.0f : 0.0f) * (1.0f - 0.8f * fresh(p)) * zone(p) * step01(0.4f, 1.2f, p.y) * step01(-0.7f, -0.2f, p.z); });
 }
 // ==== 往下只管细处和颜色，改了不用重新淋雨 ====
@@ -89,6 +90,7 @@ static float wetfoot(v3 p) { return step01(0.50f, 0.08f, p.y + 0.18f * gn(p * 1.
 // 左边那堵外皮深、里头浅，右边那堵居中
 static float shade(v3 p) { float w = 0.10f * gn(p * 1.1f, 97) + 0.03f * gn(p * 5.0f, 98); return APART().at(p) < 0 ? 1.18f : p.x < 0.7f ? mix(0.70f, 1.12f, step01(-0.05f, 0.05f, out(p, LE2) + w)) : 0.92f; }
 #define SHADE(p) shade(p)
+#define CALM 0.70f
 #define DEEP(p) (step01(5.2f, 4.6f, (p).y) * step01(-0.45f, -1.35f, (p).z))                                              // 缝里头黑到底
 #include "hide.hpp"
 #include "kernels.hpp"
