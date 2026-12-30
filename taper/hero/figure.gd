@@ -449,8 +449,15 @@ func _off_stone(g: Array[Transform3D], rot: Array[Quaternion]) -> void:
 	var want: float = 0.0
 	if held and soles.plain and axis.length() > 0.05:
 		axis = axis.normalized()
-		while want < 1.3 and _in_stone(g, axis * want):
-			want += 0.02
+		if _in_stone(g, Vector3.ZERO):
+			var low: float = 0.0
+			want = 1.3
+			for i: int in 9:                  # 一半一半地试，找到刚好让开的那一点
+				var mid: float = (low + want) * 0.5
+				if _in_stone(g, axis * mid):
+					low = mid
+				else:
+					want = mid
 	_tilt = _tilt.move_toward(axis * want * lerpf(1.0, PERK, maxf(axis.z, 0.0)), RAISE)          # 刀从身前甩到身后，抬的那边也跟着换：一点一点换过去
 	if _tilt == Vector3.ZERO:
 		return
