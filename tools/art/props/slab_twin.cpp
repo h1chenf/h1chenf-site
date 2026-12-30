@@ -30,16 +30,26 @@ static const block BLOCK[] = {
 static const int NB = sizeof(BLOCK) / sizeof(BLOCK[0]);
 static const bool AWAKE = (lay(BLOCK, NB, BOX), true);
 // 卡在大石头后头的木头：一截发大水冲来的树，根朝左，枝子断得只剩几根茬
-static const v3 T0[] = {V(0.86f, -1.12f, -1.16f), V(1.36f, -0.70f, -1.20f), V(1.94f, -0.16f, -1.24f), V(2.44f, 0.24f, -1.22f), V(2.80f, 0.56f, -1.26f)};
-static const v3 T1[] = {V(1.86f, -0.24f, -1.23f), V(2.12f, 0.16f, -1.10f), V(2.20f, 0.46f, -1.14f)};
-static const v3 T2[] = {V(2.34f, 0.16f, -1.22f), V(2.70f, 0.20f, -1.14f), V(2.98f, 0.12f, -1.18f)};
+static const v3 T0[] = {V(0.80f, -1.16f, -1.14f), V(1.26f, -0.78f, -1.20f), V(1.66f, -0.44f, -1.27f), V(2.02f, -0.06f, -1.22f), V(2.34f, 0.20f, -1.28f), V(2.56f, 0.56f, -1.24f)};
+static const v3 T1[] = {V(1.92f, -0.17f, -1.23f), V(2.24f, 0.02f, -1.11f), V(2.60f, 0.10f, -1.15f), V(2.92f, 0.10f, -1.20f), V(3.20f, 0.24f, -1.16f)};      // 右边一根长的，先平着出去再翘起来
+static const v3 T2[] = {V(2.36f, 0.24f, -1.27f), V(2.30f, 0.38f, -1.22f), V(2.18f, 0.47f, -1.24f)};                                                         // 左边只剩一截短茬
+static const v3 T7[] = {V(2.66f, 0.10f, -1.16f), V(2.84f, 0.00f, -1.08f), V(3.04f, 0.01f, -1.12f)};
 static const v3 T3[] = {V(0.90f, -1.08f, -1.14f), V(0.72f, -0.78f, -1.06f), V(0.40f, -0.72f, -1.20f)};
 // 前头那条石板跟大石头当中也卡着几根
 static const v3 T4[] = {V(1.06f, -0.98f, 1.24f), V(1.30f, -0.62f, 1.10f), V(1.44f, -0.44f, 0.82f), V(1.36f, -0.26f, 0.52f)};
 static const v3 T5[] = {V(1.62f, -0.92f, 0.62f), V(1.40f, -0.66f, 0.84f), V(1.12f, -0.52f, 1.12f), V(0.92f, -0.60f, 1.30f)};
 static const v3 T6[] = {V(1.30f, -0.62f, 1.10f), V(1.50f, -0.52f, 1.26f), V(1.70f, -0.62f, 1.34f)};
-static const strand STRAND[] = {{T0, 5, 0.098f, 0.034f, 11, 5151}, {T1, 3, 0.036f, 0.013f, 11, 5152}, {T2, 3, 0.030f, 0.011f, 11, 5153}, {T3, 3, 0.052f, 0.018f, 11, 5154}, {T4, 4, 0.024f, 0.010f, 11, 5155}, {T5, 4, 0.019f, 0.008f, 11, 5156}, {T6, 3, 0.012f, 0.007f, 11, 5157}};
-static const bool STRUNG = (string_up(STRAND, 7, 0.30f), true);
+static const strand STRAND[] = {{T0, 6, 0.112f, 0.052f, 11, 5151}, {T1, 5, 0.044f, 0.011f, 11, 5152}, {T2, 3, 0.030f, 0.021f, 11, 5153}, {T7, 3, 0.015f, 0.007f, 11, 5158}, {T3, 3, 0.052f, 0.018f, 11, 5154}, {T4, 4, 0.024f, 0.010f, 11, 5155}, {T5, 4, 0.019f, 0.008f, 11, 5156}, {T6, 3, 0.012f, 0.007f, 11, 5157}};
+static const bool STRUNG = (string_up(STRAND, 8, 0.30f), true);
+// 断头：撕出来的长茬，不是锯平的
+static on_cord limbs(v3 p, float far = 0.12f) {
+	on_cord o = cords(p, far);
+	if (o.which == 0 || o.which == 2) {
+		const float left = CORDS[o.which].s.back() - o.along, k = o.which ? 0.45f : 1.0f, c = std::cos(o.around), e = std::sin(o.around);
+		o.d = std::fmax(o.d, (k * (0.085f + 0.10f * gn(V(c * 1.6f, 0.5f, e * 1.6f), 5159 + o.which) + 0.07f * gn(V(c * 5.0f, 0.5f, e * 5.0f), 5169)) - left) * 0.55f);
+	}
+	return o;
+}
 
 // ---------------- 山溪里原来就在的石头 ----------------
 static inline v3 warp(v3 p, float a) { return p + V(gn(p * 1.5f, 5161), 0.5f * gn(p * 1.5f, 5162), gn(p * 1.5f, 5163)) * a + V(gn(p * 5.0f, 5164), 0.5f * gn(p * 5.0f, 5165), gn(p * 5.0f, 5166)) * (0.18f * a); }
@@ -105,18 +115,18 @@ static hit nearest(v3 p) {
 	int w; v3 e = p;
 	float m = bed_of_creek(p, &w); if (w >= 0) h = {m, 4, w, p, 9};
 	float b = stones(p, &w, &e); if (b < h.d && w >= 0) h = {b, 3, w, e, 9};
-	on_cord o = cords(p, 0.05f); if (o.which >= 0 && o.d < h.d) h = {o.d, 10, o.which, p, 9};
+	on_cord o = limbs(p, 0.05f); if (o.which >= 0 && o.d < h.d) h = {o.d, 10, o.which, p, 9};
 	return h;
 }
-static float base(v3 p) { int w; return std::fmin(std::fmin(bed_of_creek(p, &w), stones(p, nullptr, nullptr)), cords(p, 0.10f).d); }
+static float base(v3 p) { int w; return std::fmin(std::fmin(bed_of_creek(p, &w), stones(p, nullptr, nullptr)), limbs(p, 0.10f).d); }
 extern "C" void prepare() {
 	if (form_only(base)) return;
 	fill(G, BOX.lo, BOX.hi, 0.0072f, base, 3.0f);
-	auto dry = [](v3 p, v3 n) { return cords(p, 0.03f).which >= 0 ? 0.0f : step01(-1.05f, -0.80f, p.y) * (n.y > 0.93f && std::fabs(p.z + 0.02f) < 0.30f ? 0.1f : 1.0f); };
+	auto dry = [](v3 p, v3 n) { return limbs(p, 0.03f).which >= 0 ? 0.0f : step01(-1.05f, -0.80f, p.y) * (n.y > 0.93f && std::fabs(p.z + 0.02f) < 0.30f ? 0.1f : 1.0f); };
 	knock(G, 620, 0.012f, 0.060f, 5201, dry);
-	soften(G, 5, 0.50f, [](v3 p) { return cords(p, 0.03f).which >= 0 ? 0.0f : step01(-0.78f, -0.94f, p.y + 0.05f * gn(p * 3.0f, 5202)); });      // 水底下磨得圆，水面上还有棱
+	soften(G, 5, 0.50f, [](v3 p) { return limbs(p, 0.03f).which >= 0 ? 0.0f : step01(-0.78f, -0.94f, p.y + 0.05f * gn(p * 3.0f, 5202)); });      // 水底下磨得圆，水面上还有棱
 	soften(G, 1, 0.40f, [](v3) { return 1.0f; });
-	erode(G, 90000, 200, 0.00010f, 0.0150f, 0.25f, 0.45f, 5203, [](v3 p, v3 n) { return cords(p, 0.03f).which >= 0 ? 0.0f : step01(-1.20f, -0.92f, p.y) * step01(-0.3f, 0.0f, n.y) * step01(0.97f, 0.75f, n.y); });
+	erode(G, 90000, 200, 0.00010f, 0.0150f, 0.25f, 0.45f, 5203, [](v3 p, v3 n) { return limbs(p, 0.03f).which >= 0 ? 0.0f : step01(-1.20f, -0.92f, p.y) * step01(-0.3f, 0.0f, n.y) * step01(0.97f, 0.75f, n.y); });
 	knock(G, 320, 0.010f, 0.034f, 5204, dry, true);
 	keep_big(G, 0.002f, 3000);
 	redistance(G, 5);
@@ -140,8 +150,8 @@ static inline float tide(v3 p) { return step01(-0.055f, -0.175f, p.y - WATER - 0
 	c.alb = mix(c.alb * mix(1.0f, 0.80f, sp), mix(c.alb * 0.36f, V(0.060f, 0.074f, 0.040f) * (1.0f + 0.7f * edge) * mix(1.0f, 0.4f, cave), 0.30f + 0.45f * g), t); \
 	c.rough = mix(mix(c.rough, 0.62f, 0.5f * sp), mix(0.46f, 0.62f, g), t); c.damp = std::fmax(c.damp, std::fmax(0.55f * sp, 0.95f * t)); \
 	if (AT.kind == 3 && AT.id == 3) { c.rough = std::fmax(c.rough, 0.70f); c.damp *= 0.7f; c.alb = c.alb * 0.86f; } }                       // 斜插下去的那条正冲着光，再滑就反成一块白板了
-static float extra_skin(v3 p, float d, int) { on_cord o = cords(p); return o.which < 0 ? d : bark_skin(d, o); }
-static Paint extra_paint(v3 p, v3, float, float cave, float edge, int) { on_cord o = cords(p); return o.which < 0 ? Paint{V(0.1f, 0.1f, 0.1f), 0.9f, 0.5f} : bark_paint(p, o, cave, edge); }
+static float extra_skin(v3 p, float d, int) { on_cord o = limbs(p); return o.which < 0 ? d : bark_skin(d, o); }
+static Paint extra_paint(v3 p, v3, float, float cave, float edge, int) { on_cord o = limbs(p); return o.which < 0 ? Paint{V(0.1f, 0.1f, 0.1f), 0.9f, 0.5f} : bark_paint(p, o, cave, edge); }
 #include "stonework.hpp"
 static float lie(v3 p) { return AT.id ? lieL(p - CL) + 3.0f : lieM(p - CM) + 0.8f; }
 static float walk(v3 p) {

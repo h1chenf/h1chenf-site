@@ -50,7 +50,7 @@ SETS = {
     'zc_slab_one': dict(size=2048, rays=6, pieces=[way('slab_one', 9500, window={0: (-0.012, 4.012), 1: (-1.05, 0.12), 2: (-1.10, 1.58)}, front=False)]),
     'zc_log_fork': dict(size=2048, rays=6, pieces=[dict(src='log_fork', faces=17000, dense=1.0, step=0.0080, careful='round', focus=[(0.88, 1.40, 3.0)], far=0.35, rain=(60000, 0.012, 260, 0.998)),
                                                   dict(src='log_rope', faces=2400, dense=1.1, step=0.0036, careful='round', far=0.20, rain=(3000, 0.010, 200, 0.998))]),        # 垂着的绳头另切，两块原点一样，一起放
-    'zc_slab_twin': dict(size=2048, rays=6, calm=True, pieces=[dict(src='slab_twin', faces=16000, dense=[1.0, 1.0, 0.7], step=0.0095, far=0.35, wet=True, least=0.0015, window={0: (-4.00, 4.00), 1: (-1.60, 0.72), 2: (-1.44, 1.70)})]),
+    'zc_slab_twin': dict(size=2048, rays=6, calm=True, pieces=[dict(src='slab_twin', faces=17000, careful='round', dense=[1.0, 1.0, 0.7], step=0.0095, far=0.35, wet=True, least=0.0015, window={0: (-4.00, 4.00), 1: (-1.60, 0.72), 2: (-1.44, 1.70)})]),
     'zc_hop_ford': dict(size=2048, rays=6, pieces=[dict(src='hop_ford', faces=13000, dense=1.0, step=0.0095, far=0.35, wet=True, least=0.0015, window={0: (-4.22, 4.18), 1: (-0.62, 0.165), 2: (-0.97, 1.15)})]),
     'zc_dirt_rut': dict(size=2048, rays=6, pieces=[way('dirt_rut', 10000, window={0: (-0.012, 4.012), 1: (-0.66, 0.12), 2: (-1.10, 1.56)})]),
     'zc_dirt_stone': dict(size=2048, rays=6, pieces=[way('dirt_stone', 10000, window={0: (-0.012, 4.012), 1: (-0.66, 0.12), 2: (-1.10, 1.66)})]),

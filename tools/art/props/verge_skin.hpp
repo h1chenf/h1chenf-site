@@ -169,8 +169,11 @@ static void hush(v3 p, v3 n, Paint& c);
 #ifndef STONE_LEAN
 #define STONE_LEAN 0.0f                                              // 亮线上的石头，朝向往镜头歪多少：又大又平的面平视着看反着光，光压颜色压不下去
 #endif
+#ifndef HUSH_ROCK
+#define HUSH_ROCK 0                                                   // 地里露出来的整块山石（kind 4）要不要也照上头那三个数压
+#endif
 static void hush(v3 p, v3 n, Paint& c) {
-	if (AT.kind != 3) { TIDE(p, n, c); tame(n, c); return; }
+	if (AT.kind != 3 && !(HUSH_ROCK && AT.kind == 4)) { TIDE(p, n, c); tame(n, c); return; }
 	const float k = 1.0f - BRIGHT(p.x, p.z), up = step01(0.25f, 0.75f, n.y);
 	c.alb = c.alb * mix(STONE_LIT, STONE_DIM, k); c.rough = mix(c.rough, std::fmax(c.rough, 0.86f), k * up); c.damp *= mix(1.0f, 0.5f, k * up); LEANING = mix(STONE_LEAN, std::fmax(STONE_LEAN, 0.40f), k) * up; TIDE(p, n, c); tame(n, c);
 }

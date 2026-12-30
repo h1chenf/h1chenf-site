@@ -26,9 +26,10 @@ static float LAND(float x, float z, float y) {
 	return y;
 }
 static float WATER(float, float) { return -9.0f; }
-static const float STONE_LIT = 0.34f;                                    // 石头面朝着天，又大又平，压到四格上下，不跟人抢
-#define STONE_DIM 0.15f
-#define STONE_LEAN 0.60f
+static const float STONE_LIT = 0.62f;                                    // 石头面朝着天，又大又平，压到四格上下，不跟人抢
+#define STONE_DIM 0.40f
+#define STONE_LEAN 0.20f
+#define HUSH_ROCK 1
 static float BRIGHT(float x, float z) { const float v = over(x, z) + 0.05f * gn(V(x * 4.0f, 0.5f, z * 4.0f), 3030), u = along(x, z); return step01(-0.62f, -0.44f, v) * step01(0.16f, 0.02f, v) * step01(-4.1f, -3.5f, u) * step01(4.4f, 3.7f, u); }
 static float SPARED(float x, float z) { return mix(1.0f, 0.3f, tufts(x, z)); }
 static mixes TILT(float x, float z) {
