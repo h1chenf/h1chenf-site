@@ -1,8 +1,9 @@
 // 洞口和地底石头的皮：石头还是 limestone.hpp 那一种（薄层、裂缝、缝合线、苔都用它的），多了几样洞边上才有的：
 // 檐底下淋不着的干白、水泡过的一层泥和一道道水位线、水磨光的窝、新崩开的亮面、发丝一样的细裂。
 // 不长地衣：一屏十来米高的大石头，地衣一多就是一身豹子点。
-// 用它的 .cpp 除了 limestone.hpp 要的那些，再写五样（没有就答 0）：
-//   dry(p, flow)   檐底下干着的（0 到 1）：发白
+// 干湿：露天的照 limestone.hpp 的算（雨淋得着的湿，檐底下干）；地底没有雨，写 #define UNDER，自己答 seep。
+// 用它的 .cpp 除了 limestone.hpp 要的那些，再写几样（没有就答 0）：
+//   seep(p, n, flow)  只有 UNDER 的要：地底哪儿渗着水（0 到 1）
 //   polish(p)      水磨光的（0 到 1）：没坑没棱，滑
 //   flood(p)       水泡过的（0 到 1）：罩一层泥，横着一道道水位线。FLOOD_Y 是最高那道线
 //   gloom(p)       照不进光的深处（0 到 1）：1 就是黑到底
@@ -30,7 +31,7 @@ static float rock_face(v3 p) {
 	float d = body(p);
 	if (d > 0.045f || d < -0.045f) return d;
 	v3 n = G.up(p, 0.014f);
-	float f = fresh(p), po = polish(p), old = (1.0f - f) * (1.0f - po), up = std::fabs(n.y);
+	float f = std::fmax(fresh(p), 0.7f * SCAR.at(p)), po = polish(p), old = (1.0f - f) * (1.0f - po), up = std::fabs(n.y);
 	// 薄层：竖着的面上一道凸一道凹，一片有一片没有
 	d -= (0.0022f + 0.0024f * f) * (1.0f - 0.8f * po) * leaf_bed(p) * step01(0.95f, 0.5f, up) * step01(-0.30f, 0.30f, gn(p * 1.7f, 119) + 0.5f * f);
 	// 崩口：平的，边利，一片一片聚着；新断面上全是
@@ -76,29 +77,34 @@ static inline float tide(v3 p, float* line) {
 }
 static Paint rock_coat(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 	Paint c;
-	float f = fresh(p), po = polish(p), up = n.y;
-	float lay = 0.12f * gn(V(1.7f, bed(p) * 7.0f, 0.3f), 191) + 0.13f * leaf_bed(p);
-	// 本色：一大片一大片深浅不同，再细下去
-	float t = 0.47f * (1.0f + lay + 0.26f * fbm(p * 0.9f, 3, 201) + 0.17f * fbm(p * 6.5f, 3, 202, 0.6f) + 0.15f * fbm(p * 27.0f, 3, 203, 0.62f) + 0.09f * gn(p * 120.0f, 205));
+	float f = std::fmax(fresh(p), SCAR.at(p)), po = polish(p), up = n.y, g = gloom(p);
 	float hang = gn(V(p.x * 17.0f, p.y * 1.3f, p.z * 17.0f), 221), rag = fbm(p * V(24.0f, 9.0f, 24.0f), 3, 224, 0.6f), drip = gn(V(p.x * 5.1f, p.y * 0.55f, p.z * 5.1f), 222);
-	// 淋得到的地方常年发灰，淋不到的发白；交界一缕一缕的
-	float dr = sat(dry(p, flow) + 0.20f * hang + 0.14f * rag);
-	t = mix(t * 0.84f, 0.66f * (1.0f + 0.7f * lay + 0.10f * fbm(p * 4.0f, 3, 231) + 0.10f * fbm(p * 30.0f, 3, 232, 0.6f)), step01(0.30f, 0.75f, dr));
-	t = mix(t, 0.68f * (1.0f + 0.7f * lay + 0.13f * fbm(p * 23.0f, 3, 207)), f * 0.85f);
+	float ink = 0;
+	for (const inkline& k : INK) ink = std::fmax(ink, ink_d(p, n, k));
+	// 水汇成一股的沟里发黑；别处水走过的淡灰一层
+	float steep = step01(0.80f, 0.35f, up) * step01(-0.55f, -0.1f, up);
+	float film = step01(0.45f, 1.3f, flow * (1.0f + 0.9f * hang)) * steep, run = step01(1.15f, 2.6f, flow * (1.0f + 0.7f * hang + 0.5f * drip)) * steep * (1.0f - 0.7f * f);
+	ink = std::fmax(ink, 0.85f * run * FILM);
+#ifdef UNDER
+	float wet = std::fmax(seep(p, n, flow), 0.85f * ink);
+#else
+	float wet = std::fmax(soaked(p, n, flow, hang, rag), 0.85f * ink);
+#endif
+	float lay = 0.12f * gn(V(1.7f, bed(p) * 7.0f, 0.3f), 191) + 0.13f * leaf_bed(p);
+	// 本色：一大片一大片深浅不同，再细下去；干着的浅，新崩开的更浅
+	float t = 0.47f * (1.0f + lay + 0.26f * fbm(p * 0.9f, 3, 201) + 0.17f * fbm(p * 6.5f, 3, 202, 0.6f) + 0.15f * fbm(p * 27.0f, 3, 203, 0.62f) + 0.09f * gn(p * 120.0f, 205));
+	t = mix(t, 0.56f * (1.0f + 0.7f * lay + 0.14f * fbm(p * 1.3f, 3, 230) + 0.10f * fbm(p * 5.0f, 3, 231) + 0.10f * fbm(p * 30.0f, 3, 232, 0.6f)), 0.75f * (1.0f - wet));
+	t = mix(t, 0.64f * (1.0f + 0.7f * lay + 0.13f * fbm(p * 23.0f, 3, 207)), f * 0.80f);
 	v3 a = mix(V(0.965f, 1.0f, 1.03f), V(1.06f, 1.0f, 0.90f), step01(-0.1f, 0.4f, gn(p * 1.6f, 209)) * 0.6f) * t;
 	a = a * (1.0f + 0.50f * edge) * mix(1.0f, 0.34f, cave);
 	a = mix(a, V(0.060f, 0.055f, 0.050f), 0.80f * bell(sut(p), 0.0030f) * step01(-0.05f, 0.15f, gn(p * 2.6f, 159)));
 	a = a * (1.0f - 0.62f * hairline(p, n));
 	// 顶上常年淋雨，发黑；从顶上往下挂，一缕长一缕短
 	float cap = step01(0.22f, 0.62f, crown(p) + 0.26f * drip + 0.18f * hang + 0.16f * rag + 0.10f * up) * (1 - 0.6f * f);
-	a = mix(a, V(0.130f, 0.133f, 0.123f) * (1.0f + 0.60f * edge + 0.40f * rag) * mix(1.0f, 0.45f, cave), 0.90f * cap);
-	// 水汇成一股的沟里发黑；别处水走过的淡灰一层
-	float steep = step01(0.80f, 0.35f, up) * step01(-0.55f, -0.1f, up);
-	float film = step01(0.45f, 1.3f, flow * (1.0f + 0.9f * hang)) * steep, run = step01(1.15f, 2.6f, flow * (1.0f + 0.7f * hang + 0.5f * drip)) * steep * (1.0f - 0.7f * f);
+	a = mix(a, V(0.130f, 0.133f, 0.123f) * (1.0f + 0.75f * edge + 0.40f * rag) * mix(1.0f, 0.45f, cave), 0.90f * cap);
 	a = a * mix(1.0f, 0.80f, film * FILM);
-	float ink = 0.85f * run * FILM;
-	for (const inkline& k : INK) ink = std::fmax(ink, ink_d(p, n, k));
-	a = mix(a, V(0.098f, 0.101f, 0.092f) * (1.0f + 0.40f * edge + 0.30f * rag) * mix(1.0f, 0.5f, cave), 0.92f * ink);
+	a = mix(a, V(0.098f, 0.101f, 0.092f) * (1.0f + 0.40f * edge + 0.30f * rag) * mix(1.0f, 0.5f, cave), 0.84f * ink);
+	a = a * mix(1.16f, 0.86f, wet);
 	// 水泡过的：一层泥，朝上的面厚，朝下的薄；一道道水位线
 	float fl = flood(p), line = 0;
 	if (fl > 0.01f) {
@@ -112,14 +118,16 @@ static Paint rock_coat(v3 p, v3 n, float flow, float ao, float cave, float edge)
 	a = mix(a, V(0.17f, 0.145f, 0.11f) * (1.0f + 0.5f * edge) * mix(1.0f, 0.4f, cave), mud);
 	float m = moss_at(p, n);
 	a = mix(a, V(0.095f, 0.120f, 0.060f) * (1.0f + 0.8f * gn(p * 75.0f, 227) + 0.5f * edge) * mix(1.0f, 0.35f, cave), m);
-	float g = gloom(p);
 	a = a * mix(1.0f, 0.05f, g);
 	c.alb = V(clampf(a.x, 0.008f, 0.78f), clampf(a.y, 0.008f, 0.78f), clampf(a.z, 0.008f, 0.78f));
-	c.rough = mix(mix(mix(mix(mix(0.84f, 0.74f, f), 0.50f, po), 0.70f, cap), 0.55f, ink), 0.97f, m);
-	c.rough = mix(c.rough + 0.05f * rag, 1.0f, g);
-	c.damp = sat(0.22f + 0.70f * sat(flow) + 0.35f * mud + 0.35f * cave + 0.35f * po + 0.25f * fl - 0.45f * edge - 0.55f * step01(0.30f, 0.75f, dr) * (1.0f - fl) + 0.10f * gn(p * 8.0f, 229)) * mix(1.0f, 0.55f, m) * (1.0f - g);
+	// 糙：干的 0.9；湿的挂一层水，凸出来的粒子把水顶破了还是糙的，高光才碎成一粒一粒。跟 limestone.hpp 一个算法
+	float slick = std::fmax(wet, 0.55f * po) * (1.0f - 0.45f * sat(edge * 1.6f)) * mix(0.72f, 1.0f, step01(-0.25f, 0.30f, gn(p * 31.0f, 233) + 0.6f * gn(p * 11.0f, 235)));
+	c.rough = mix(mix(mix(mix(0.92f, 0.80f, f), WETROUGH, slick), 0.95f, m), 1.0f, g);
+	c.damp = sat(wet + 0.25f * mud + 0.25f * cave * wet - 0.25f * edge) * mix(1.0f, 0.55f, m) * (1.0f - g);
 	(void)ao;
 	return c;
 }
+#ifndef OWN_COAT                    // 自己在这层皮上再加东西的（钟乳石的断口、流石的一层层）写 #define OWN_COAT，自己写 skin 和 paint，里头叫 rock_face、rock_coat
 static float skin(v3 p) { return rock_face(p); }
 static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) { return rock_coat(p, n, flow, ao, cave, edge); }
+#endif

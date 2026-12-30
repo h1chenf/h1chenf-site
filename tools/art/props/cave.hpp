@@ -94,11 +94,11 @@ static inline float scoop(float u, float w, float big, int s) {
 	for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) {
 		uint32_t h = hsh(ix + i, iy + j, 3, s);
 		float ex = x - (ix + i + 0.5f + 0.80f * (rnd(h) - 0.5f)), ey = y - (iy + j + 0.5f + 0.80f * (rnd(mixh(h + 1)) - 0.5f));
-		ex = ex < 0 ? ex * 1.55f : ex * 0.80f;                                    // 迎水陡
+		ex *= 1.12f - 0.42f * ex / std::sqrt(ex * ex + 0.05f);                     // 迎水陡，背水缓
 		float q = (ex * ex + ey * ey) * (0.75f + 0.6f * rnd(mixh(h + 2))) + 0.10f * rnd(mixh(h + 3));
 		r = std::fmin(r, q);
 	}
-	return 1.0f - sat(r * 1.25f);
+	return 1.0f - sat(r * 2.0f);
 }
 // 老水位咬进去的横槽：顶上平、底下斜着出来。y 是高低，返回往里凹几成（0 到 1）
 static inline float notch(float y, float tall) {
@@ -120,4 +120,67 @@ static inline float fallen_d(v3 p, const fallen& f) {
 		d = smax(d, dot(q, n) - far * (0.60f + 0.22f * rnd(mixh(h + 3))), f.sharp);
 	}
 	return d + 0.05f * f.r.y * facets(q + V(f.seed * 1.7f, 0, 0), 0.55f * f.r.x, 511 + f.seed);
+}
+
+// ---------------- 岩层：硬的厚、软的薄，软的缩进去；每一层的头断在不一样的地方 ----------------
+
+struct layer { float hi; bool soft; };                       // 这一层的顶有多高（岩层里的高低）、是不是软的。从下往上排
+// 一摞岩层：side(i) 答第 i 层的四面离这一点多远（只管前后左右，不管上下）。上头一层缩进去就露出台面，伸出来就露出檐底，远近都算得对
+template <int N, class S> static inline float pile(float b, const layer (&L)[N], S side) {
+	int i = 0;
+	while (i < N - 1 && b > L[i].hi) i++;
+	float s = side(i);
+	for (int k = -1; k <= 1; k += 2) {
+		if (i + k < 0 || i + k >= N) continue;
+		float v = k < 0 ? b - L[i - 1].hi : L[i].hi - b;
+		if (v > std::fabs(s)) continue;
+		float o = side(i + k);
+		s = s > 0 ? std::fmin(s, std::hypot(std::fmax(o, 0.0f), v)) : std::fmax(s, -std::hypot(std::fmax(-o, 0.0f), v));
+	}
+	return s;
+}
+static inline int layer_of(float b, const layer* L, int n) { int i = 0; while (i < n - 1 && b > L[i].hi) i++; return i; }
+// 几个面围出来的一块，另外答 *rim：离最近那条大棱多远（米）。push[i] 是第 i 个面往外鼓多少
+template <int N> static inline float hewn(v3 p, const plane (&q)[N], const float* push, float k, float* rim) {
+	float r = -1e9f, m = -1e9f, m2 = -1e9f;
+	for (int i = 0; i < N; i++) {
+		float d = dot(q[i].n, p) - q[i].d - (push ? push[i] : 0.0f);
+		r = i ? smax(r, d, k) : d;
+		if (d > m) { m2 = m; m = d; } else if (d > m2) m2 = d;
+	}
+	*rim = m - m2;
+	return r;
+}
+// 挨着大棱的地方顺着节理掉了几块：只掉靠边的，当中的面不动。big 一块多大，reach 离棱多远以内才掉，lost 掉几成，deep 最深多少米
+static inline float shed(v3 q, float rim, v3 big, int s, float reach, float lost, float deep) {
+	if (rim > reach) return 0.0f;
+	float e = blocks(q, big, s);
+	return step01(1.0f - lost, 1.0f - lost + 0.015f, e) * step01(reach, reach * 0.45f, rim + 0.04f * gn(q * 3.3f, s + 5)) * deep * (0.35f + 0.65f * (e - 1.0f + lost) / lost);
+}
+
+// ---------------- 脚下的碎石：大的少小的多，一颗一个样，半埋着 ----------------
+
+// where(x, z) 答这儿有多少（0 到 1）；ground(x, z) 地多高；big 最大的有多大（半宽，米）
+template <class W, class H> static inline float scree(v3 p, float big, int s, W where, H ground) {
+	const float cell_ = big * 2.4f;
+	float d = 9.0f;
+	int ix = (int)std::floor(p.x / cell_), iz = (int)std::floor(p.z / cell_);
+	for (int k = -1; k <= 1; k++) for (int i = -1; i <= 1; i++) {
+		uint32_t h = hsh(ix + i, 7, iz + k, s);
+		float cx = (ix + i + 0.5f + 0.8f * (rnd(h) - 0.5f)) * cell_, cz = (iz + k + 0.5f + 0.8f * (rnd(mixh(h + 1)) - 0.5f)) * cell_;
+		if (rnd(mixh(h + 2)) > where(cx, cz)) continue;
+		float r = big * mix(0.22f, 1.0f, sqr(sqr(rnd(mixh(h + 3))) * 1.0f + 0.0f));
+		v3 q = p - V(cx, ground(cx, cz) + r * mix(-0.10f, 0.35f, rnd(mixh(h + 4))), cz);
+		float far = len(q);
+		if (far > r * 2.2f) { d = std::fmin(d, far - r * 1.4f); continue; }
+		q = into(q, 6.28f * rnd(mixh(h + 5)), 0.9f * (rnd(mixh(h + 6)) - 0.5f), 0.9f * (rnd(mixh(h + 7)) - 0.5f));
+		float e = brick(q, V(r, r * mix(0.45f, 0.75f, rnd(mixh(h + 8))), r * mix(0.6f, 0.9f, rnd(mixh(h + 9)))), r * 0.10f);
+		for (int a = 0; a < 5; a++) {
+			uint32_t g = mixh(h + 20 + a * 3);
+			v3 n = norm(V((rnd(g) - 0.5f) * 2, (rnd(mixh(g + 1)) - 0.5f) * 2, (rnd(mixh(g + 2)) - 0.5f) * 2));
+			e = smax(e, dot(q, n) - r * (0.62f + 0.22f * rnd(mixh(g + 3))), r * 0.10f);
+		}
+		d = std::fmin(d, e);
+	}
+	return d;
 }

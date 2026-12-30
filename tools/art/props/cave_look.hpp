@@ -8,6 +8,8 @@ static inline float sky_of(v3 d) {
 	float up = clampf(d.y, -0.3f, 1.0f), c = mix(SKY_LOW, SKY_HIGH, step01(0.10f, 0.75f, up)) * (1.0f - 0.2f * step01(0.0f, 0.14f, up));
 	return c + SKY_GLOW * sqr(sqr(std::fmax(dot(d, SUN), 0.0f)));
 }
+// 换一套光看：太阳从哪儿来、多亮、天光剩几成。地底的件用一柱从头顶斜着下来的光看
+extern "C" void look_light(float x, float y, float z, float power, float amb) { SUN = V(x, y, z); SUNNY = power; AMBIENT = amb; if (amb < 0.5f) SKY_GLOW = 0; }
 static float AMB[9];                                      // 天光照在一个朝向上有多亮，先算成九个数
 static void amb_fit() {
 	SUN = norm(SUN);
@@ -83,7 +85,7 @@ extern "C" void look2(int w, int h, const float* at, float view, float turn, flo
 				v3 p = eye + d * tg;
 				float ao = open_sky(p + V(0, 0.004f, 0), V(0, 1, 0), 6, 1.0f, mixh(x * 7 + y * 31337 + s), body, 0.02f), sh = march(p + V(0, 0.004f, 0), SUN, 0.01f, 9.0f, body, 0.003f) < 0 ? 1.0f : 0.0f;
 				col = mix(0.075f * (0.85f * sh + 0.15f * ao), 0.10f, sat((-p.z - 3.0f) * 0.05f));
-			} else { if (mode == 2) { acc += 0.62f; continue; } float yy = c.y + py; col = mix(0.40f, 0.145f, step01(0.0f, 3.0f, yy)); }
+			} else { if (mode == 2) { acc += 0.62f; continue; } float yy = c.y + py; col = mix(0.40f, 0.145f, step01(0.0f, 3.0f, yy)) * (AMBIENT < 0.5f ? 0.02f : 1.0f); }
 			acc += develop(col);
 		}
 		out[(size_t)y * w + x] = acc / samples;
