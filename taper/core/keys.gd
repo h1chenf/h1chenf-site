@@ -31,7 +31,7 @@ const TABLE: Array[Array] = [
 ## 招式以外的动作怎么叫。招式的名字在招式表里。
 const SAY: Dictionary[String, String] = {"left": "往左", "right": "往右", "up": "上", "down": "下", "run": "跑", "jump": "跳", "attack": "砍", "dodge": "闪", "parry": "架刀", "use": "点灯、歇脚", "map": "看地图"}
 ## 留着有别的用，不能改成动作的（main.gd、练功房）。
-const FIXED: Array[Key] = [KEY_ESCAPE, KEY_TAB, KEY_F1, KEY_F2, KEY_F11, KEY_Z, KEY_PRINT, KEY_META]
+const FIXED: Array[Key] = [KEY_ESCAPE, KEY_TAB, KEY_F1, KEY_F2, KEY_F11, KEY_Z, KEY_B, KEY_PRINT, KEY_META]
 const PLAIN: Dictionary[Key, String] = {KEY_SPACE: "空格", KEY_LEFT: "左方向键", KEY_RIGHT: "右方向键", KEY_UP: "上方向键", KEY_DOWN: "下方向键", KEY_ENTER: "回车"}
 const BUTTONS: Dictionary[int, String] = {JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y", JOY_BUTTON_LEFT_SHOULDER: "LB", JOY_BUTTON_RIGHT_SHOULDER: "RB", JOY_BUTTON_BACK: "Back", JOY_BUTTON_LEFT_STICK: "左摇杆按下",
 	JOY_BUTTON_RIGHT_STICK: "右摇杆按下", JOY_BUTTON_DPAD_UP: "十字键上", JOY_BUTTON_DPAD_DOWN: "十字键下", JOY_BUTTON_DPAD_LEFT: "十字键左", JOY_BUTTON_DPAD_RIGHT: "十字键右"}
