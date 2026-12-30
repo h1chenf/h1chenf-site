@@ -5,7 +5,7 @@ static const float CELL = 0.0044f, LOW = 0.24f;
 #define OWNED
 #include "goods.hpp"
 #include "rods.hpp"
-#include "thin.hpp"
+#include "wisp.hpp"
 
 static const float Q = 1.5707963f;
 struct seat { v3 c; float yaw, pitch, roll; };

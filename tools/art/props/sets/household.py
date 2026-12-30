@@ -1,6 +1,7 @@
 """灯和家什这条串的清单。怎么写见 nature.py 开头。每件自己一套贴图，不共用。"""
 def one(src, faces, step, top, far=0.22, size=1024, low=-0.018, **k):
     """top = 多高（米）。底下只埋到 low，坐在地里的那面不建，贴图省给看得见的"""
+    k.setdefault('careful', 'round')                                 # 一条边一条边挑着并，同样的面数轮廓准两成（thin.cpp）
     return dict(size=size, rays=8, pieces=[dict(src=src, faces=faces, step=step, far=far, dense=1.0, window={1: (low, top)}, **k)])
 
 

@@ -6,7 +6,7 @@ static const float CELL = 0.0030f, LOW = 0.001f;
 #include "goods.hpp"
 #include "rods.hpp"
 #include "tangle.hpp"
-#include "thin.hpp"
+#include "wisp.hpp"
 
 static const v3 PEG0 = V(-0.052f, 1.390f, -0.045f), PEG1 = V(-0.045f, 1.412f, 0.064f);
 static const limb STICK = grow({V(-0.232f, 1.216f, 0.008f), V(-0.176f, 1.236f, 0.018f), V(-0.090f, 1.240f, 0.010f), V(-0.018f, 1.270f, 0.019f), V(0.060f, 1.276f, 0.012f), V(0.128f, 1.306f, 0.016f), V(0.206f, 1.316f, 0.006f)}, {0.0092f, 0.0108f, 0.0122f, 0.0114f, 0.0112f, 0.0096f, 0.0080f}, 6, 0.80f), STUB = grow({V(0.052f, 1.276f, 0.013f), V(0.066f, 1.298f, 0.017f), V(0.070f, 1.318f, 0.021f)}, {0.0085f, 0.0068f, 0.0058f}, 7, 0.80f);                // 一根歪棍，挂歪了：旧的几根全溜到低的那头挤着，最后那根单在一边

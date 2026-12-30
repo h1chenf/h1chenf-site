@@ -1,4 +1,4 @@
-// 鱼篓：柳条编的，大肚子细脖子，口往外翻。往右歪了，左边瘪进去一块；右前头让什么顶破了，断条子支棱着，里头是空的；口沿散了一截，背绳还拖着。
+// 鱼篓：柳条编的，大肚子细脖子，口往外翻。往右歪了，左边瘪进去一块；右边让什么顶穿了，前后透亮，立着的条子露在外头，断的支棱着；口沿散了一截，背绳还拖着。
 #include "core.hpp"
 static const box BOX{V(-0.36f, -0.03f, -0.26f), V(0.34f, 0.56f, 0.36f)};
 static const float CELL = 0.0032f, LOW = 0.07f;
@@ -8,7 +8,7 @@ static const float CELL = 0.0032f, LOW = 0.07f;
 static const int N = 26;                                              // 立着的条子几根
 static const float P = 0.0098f;                                       // 横编的一行多高
 static const int K = 12;
-static const float YR[K][2] = {{0.000f, 0.134f}, {0.022f, 0.150f}, {0.068f, 0.176f}, {0.120f, 0.186f}, {0.192f, 0.170f}, {0.258f, 0.138f}, {0.318f, 0.104f}, {0.362f, 0.085f}, {0.396f, 0.081f}, {0.430f, 0.095f}, {0.455f, 0.113f}, {0.480f, 0.134f}};
+static const float YR[K][2] = {{0.000f, 0.142f}, {0.022f, 0.156f}, {0.068f, 0.175f}, {0.120f, 0.182f}, {0.192f, 0.171f}, {0.258f, 0.148f}, {0.318f, 0.122f}, {0.362f, 0.108f}, {0.396f, 0.105f}, {0.430f, 0.118f}, {0.455f, 0.136f}, {0.480f, 0.156f}};
 static const float TOP = 0.456f;
 static float radius(float y, float* slope = nullptr) {               // 肚子的线条
 	int i = 0; while (i < K - 2 && y > YR[i + 1][0]) i++;
@@ -39,7 +39,7 @@ static spot place(v3 p) {
 static v3 on(float th, float y, float out = 0.0f) { float r = radius(clampf(y, 0.0f, 0.476f)) + swell(th, y) + out; return V(r * std::cos(th) + lean(y), y, r * std::sin(th)); }
 
 // 破洞：正中在哪个方向、顺着肚子走到哪儿、半宽半高
-static const float HT = 0.62f, HS = 0.245f, HW = 0.066f, HH = 0.050f;
+static const float HT = 0.05f, HS = 0.232f, HW = 0.140f, HH = 0.066f;            // 破在右边的轮廓上，前后透亮：涂黑了也看得出是编的，不是布袋子
 static float hole(const spot& q, float grow = 0.0f) {                // 正的 = 在洞里，负的 = 在没断的地方，离断口多远；每一行断在不同的地方
 	float x = wrapped(q.th - HT) * q.R, v = q.s / P;
 	int j = (int)std::floor(v);
@@ -62,7 +62,7 @@ static strand stake(int i, float y0, float y1, float bow, int id) {
 	for (int k = 0; k <= 7; k++) { float t = k / 7.0f; c.push_back(on(th + 0.02f * gn(V(t * 2.0f, i, 0), 783), mix(y0, y1, t), -0.0075f + bow * t * t)); }
 	return lay(c, 0.0056f, id, 0.80f, 0.0f, false, 3);
 }
-static const strand ST[4] = {stake(1, 0.130f, 0.285f, 0.0f, 11), stake(3, 0.130f, 0.285f, 0.003f, 12), stake(2, 0.130f, 0.205f, 0.040f, 13), stake(4, 0.285f, 0.222f, 0.012f, 14)};
+static const strand ST[8] = {stake(4, 0.115f, 0.300f, 0.0f, 11), stake(3, 0.115f, 0.300f, 0.003f, 12), stake(2, 0.115f, 0.212f, 0.045f, 13), stake(1, 0.300f, 0.205f, 0.012f, 14), stake(0, 0.115f, 0.300f, 0.0f, 15), stake(-1, 0.115f, 0.178f, 0.030f, 16), stake(-2, 0.115f, 0.300f, 0.002f, 17), stake(-3, 0.115f, 0.300f, 0.0f, 18)};
 // 口沿：两股粗条子拧成的，左边散了一截，翘起来
 static float brim(float a) { return TOP - TIP * radius(TOP) * std::cos(a); }
 static strand rim() {
@@ -90,8 +90,8 @@ static void build(v3 p, hit& h) {
 	if (w.d < 0.05f) {
 		// 口里头、洞里头是空的
 		float pit = std::fmax(q.rho - (q.R - 0.013f), 0.345f - p.y);
-		if (d > -0.075f && std::fabs(wrapped(q.th - HT)) < 1.2f) {
-			float open = -hole(q), wide = -hole(q, 0.020f), pocket = std::fmax(std::fmax(wide, d + 0.0125f), -0.062f - d);
+		if (d > -0.075f && std::fabs(wrapped(q.th - HT)) < 1.4f) {
+			float open = -hole(q), wide = -hole(q, 0.020f), pocket = std::fmax(std::fmax(wide, d + 0.0125f), -0.085f - d);
 			pit = std::fmin(pit, std::fmin(pocket, std::fmax(open, -0.030f - d)));
 		}
 		if (-pit > w.d) { w.d = -pit; if (d < -0.0105f) w.id = 2; }

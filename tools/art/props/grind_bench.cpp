@@ -5,7 +5,7 @@ static const box BOX{V(-0.66f, -0.03f, -0.29f), V(0.74f, 0.60f, 0.30f)};
 static const float CELL = 0.0040f, LOW = 0.13f;
 #define OWNED
 #include "goods.hpp"
-#include "thin.hpp"
+#include "wisp.hpp"
 
 static const float TOP = 0.440f, X0 = -0.555f, X1 = 0.560f;              // 平面多高，两头到哪儿
 static inline float RAD(float x) { return 0.124f + 0.010f * x / 0.55f + 0.006f * gn(V(x * 3.1f, 0.5f, 0), 731); }
