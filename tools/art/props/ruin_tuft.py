@@ -10,7 +10,7 @@ from lib import *
 PLAN = {
     'breach': dict(seed=5, foot=(4, 11), joint=5, top=3, zones=[(-2.35, -1.55), (0.95, 1.35), (-0.45, 0.05), (2.0, 2.45)]),
     'heap': dict(seed=11, foot=(3, 10), joint=3, top=2, zones=[(-1.5, -1.15), (0.1, 0.5), (1.75, 2.1)]),
-    'mill': dict(seed=17, foot=(3, 9), joint=2, top=0, zones=[(-0.75, -0.35), (0.75, 1.0), (1.5, 1.85)]),
+    'mill': dict(seed=17, foot=(3, 9), joint=0, top=0, zones=[(-0.75, -0.35), (0.75, 1.0), (1.5, 1.85)]),
     'well': dict(seed=29, foot=(3, 10), joint=0, top=0, zones=[(-1.75, -1.35), (-0.45, -0.15), (0.95, 1.4)]),
 }
 

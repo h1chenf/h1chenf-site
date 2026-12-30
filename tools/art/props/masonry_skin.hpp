@@ -48,13 +48,13 @@ static float below_roof(v3 p) {
 	return mix(mix(q[0], q[1], u), mix(q[ROOF.nx], q[ROOF.nx + 1], u), w) - p.y;
 }
 #ifndef CROWN
-#define CROWN 0.75f                  // 顶上淋黑到几成
+#define CROWN 0.62f                  // 顶上淋黑到几成
 #endif
 static float crown(v3 p) {
 	const touch& t = on(p);
 	const float own = t.i < 0 ? 0.5f : rnd1(STONES[t.i].seed, 917);                                            // 有的石头爱长黑，有的一直是白的
 	const float k = step01(0.42f, 0.02f, below_roof(p) + 0.18f * gn(p * 4.3f, 548)) * step01(0.10f, 0.45f, p.y) * step01(0.10f, 0.55f, own + 0.55f * gn(p * 2.1f, 549));
-	return CROWN * step01(0.20f, 0.95f, k + 0.55f * fbm(p * 8.0f, 4, 550, 0.6f));                                // 一块一块斑驳着黑下来，不是刷上去的一道
+	return CROWN * (t.i < 0 ? 1.0f : STONES[t.i].grime) * step01(0.20f, 0.95f, k + 0.55f * fbm(p * 8.0f, 4, 550, 0.6f));                                // 一块一块斑驳着黑下来，不是刷上去的一道
 }
 // 蚀坑：有几块天生就松，坑多；别的只在下沿有
 static float sore(v3 p) {
@@ -62,7 +62,7 @@ static float sore(v3 p) {
 	if (t.i < 0) return 0.0f;
 	const ash& s = STONES[t.i];
 	float soft = rnd1(s.seed, 915);
-	return sat(0.10f + (soft > 0.80f ? 0.50f : 0.0f) + 0.55f * step01(-0.45f, -0.95f, t.q.y / s.r.y));
+	return sat(0.10f + (soft > 0.80f ? 0.50f : 0.0f) + (s.loose ? 0.28f : 0.55f) * step01(-0.45f, -0.95f, t.q.y / s.r.y));
 }
 #ifndef FILMY
 #define FILMY 0.35f
@@ -70,13 +70,25 @@ static float sore(v3 p) {
 #ifndef PITTED
 #define PITTED 0.50f
 #endif
+#ifndef TONE
+#define TONE 0.80f                   // 石头整体多亮：看样台里朝光的面要落在 4.5 到 6.5
+#endif
 #ifndef MOSS_UP
 #define MOSS_UP 0.07f
 #endif
 static const float FILM = FILMY, PITS = PITTED, LOW = MOSS_UP;
 #define OWN_SKIN
+#ifndef WETROUGH
+#define WETROUGH 0.50f               // 立着、斜着的石头挂不住多少水，不像地面那么滑
+#endif
 #include "limestone.hpp"
 
+// 哪几块另外定深浅（{种子, 深浅}）：写在包这份之前，改了不用重新淋雨。正对着光的大面要压下来，不然比天还亮
+#ifndef RETONE
+#define RETONE {-1.0f, 1.0f}
+#endif
+static const float RETONED[][2] = {RETONE};
+static inline float tone_of(const ash& s) { for (const float* t : RETONED) if ((int)t[0] == s.seed) return t[1]; return s.tone; }
 // 0 石头，1 石头缝里的泥，2 脚下的土，3 木头
 static inline int stuff(v3 p, const touch& t) {
 	float s = soil(p), k = t.i >= 0 ? t.d : 9.0f;
@@ -110,10 +122,17 @@ static float chisel(const ash& s, v3 q, float* where) {
 	*where = step01(-0.02f, 0.30f, gn(z * 2.1f, 533) + 0.10f) * (s.kind == 3 ? 0.0f : step01(0.0f, 0.03f, -std::fmax(std::fmax(std::fmin(a, b), std::fmin(b, c)), std::fmin(a, c))));      // 乱石没凿过
 	return hit * (0.35f + 0.65f * rnd1(i, s.seed + 9)) * std::pow(std::fmax(1.0f - std::fabs(f - 0.42f) * 2.3f, 0.0f), 1.3f);
 }
-static float grit(v3 p, float k) {                      // 泥和土的面：一团一团，嵌着砂粒和碎石头
-	cell c = worley(p * 34.0f, 311), g = worley(p * 95.0f, 313), b = worley(p * V(12.0f, 15.0f, 12.0f), 317);
-	return -k * 0.0110f * step01(0.36f, 0.20f, b.f1 + 0.10f * gn(p * 60.0f, 318)) * (rnd(b.id) < 0.30f ? 1.0f : 0.0f) - 0.0050f * fbm(p * 17.0f, 3, 315, 0.55f)
-		- 0.0030f * step01(0.6f, 0.1f, c.f1) * step01(0.0f, 0.4f, gn(p * 6.0f, 319)) - 0.0024f * step01(0.45f, 0.1f, g.f1) * (rnd(g.id) < 0.5f ? 1.0f : 0.0f);
+static float pebble(v3 p, uint32_t* id) {               // 泥里嵌着的碎石子，有棱有角，稀稀拉拉的；返回露出来几成
+	const v3 w = p + V(gn(p * 24.0f, 312), gn(p * 24.0f, 314), gn(p * 24.0f, 316)) * 0.010f;
+	const cell b = worley(w * V(14.0f, 18.0f, 14.0f), 317);
+	*id = b.id;
+	return rnd(b.id) < 0.17f ? step01(0.10f, -0.02f, b.f1 - (0.16f + 0.20f * rnd(mixh(b.id + 5))) + 0.10f * facets(p, 0.018f, 318)) : 0.0f;
+}
+static float grit(v3 p, float k) {                      // 泥和土的面：捏不拢的坷垃，有棱有角、大小不一；有的地方让水抹平了
+	const float loose = step01(-0.30f, 0.30f, gn(p * 4.6f, 319) + 0.4f * gn(p * 15.0f, 320));
+	const v3 w = p + V(gn(p * 30.0f, 322), gn(p * 30.0f, 324), gn(p * 30.0f, 325)) * 0.007f;
+	uint32_t id;
+	return 0.0052f * loose * facets(w, 0.043f, 311) + (0.0010f + 0.0020f * loose) * facets(w, 0.017f, 313) + 0.0070f * fbm(p * 11.0f, 5, 315, 0.58f) - 0.0085f * k * pebble(p, &id);
 }
 static float skin(v3 p) {
 	float d = body(p);
@@ -141,21 +160,21 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 		c = rock_paint(p, n, flow, ao, cave, edge);
 		// 每块自己的深浅；贴着缝的一圈吃进了泥
 		float seam = step01(0.020f, -0.002f, t.mud + 0.010f * gn(p * 23.0f, 541));
-		c.alb = c.alb * s.tone * mix(1.0f, 0.52f, seam);
+		c.alb = c.alb * (TONE * tone_of(s) * mix(1.0f, 0.52f, seam));
 		// 朝天的肩上、缝沿上长苔
 		float lip = step01(0.10f, 0.42f, gn(p * 3.1f, 543) + 0.22f * gn(p * 14.0f, 544) + 0.30f * cave - 0.10f) * step01(0.25f, 0.75f, n.y);
 		c.alb = mix(c.alb, V(0.085f, 0.108f, 0.055f) * (1.0f + 0.8f * gn(p * 75.0f, 545) + 0.5f * edge) * mix(1.0f, 0.35f, cave), 0.80f * lip);
 		c.rough = mix(c.rough, 0.96f, 0.8f * lip);
 		c.damp = sat(c.damp + 0.20f * seam);
-		const float m = mud_on(p, n), dry = 0.092f * (1.0f + 0.40f * fbm(p * 4.0f, 3, 321) + 0.25f * gn(p * 46.0f, 323)) * (1.0f + 0.7f * edge) * mix(1.0f, 0.50f, cave);
+		const float m = mud_on(p, n), dry = 0.064f * (1.0f + 0.40f * fbm(p * 4.0f, 3, 321) + 0.25f * gn(p * 46.0f, 323)) * (1.0f + 0.7f * edge) * mix(1.0f, 0.50f, cave);
 		c.alb = mix(c.alb, V(1.12f, 1.0f, 0.84f) * dry, 0.90f * m);
 		c.rough = mix(c.rough, 0.94f, m); c.damp = mix(c.damp, 0.30f, m);
 	} else {
 		float low = k == 2 ? 1.0f : 0.0f;
-		float q = (k == 2 ? 0.088f : 0.105f) * (1.0f + 0.40f * fbm(p * 4.0f, 3, 321) + 0.22f * gn(p * 46.0f, 323)) * (1.0f + 0.7f * edge) * mix(1.0f, 0.50f, cave);
+		float q = (k == 2 ? 0.060f : 0.072f) * (1.0f + 0.40f * fbm(p * 4.0f, 3, 321) + 0.22f * gn(p * 46.0f, 323)) * (1.0f + 0.7f * edge) * mix(1.0f, 0.50f, cave);
 		c.alb = V(1.12f, 1.0f, 0.84f) * q; c.rough = 0.95f; c.damp = 0.22f + 0.20f * low;
-		cell b = worley(p * V(12.0f, 15.0f, 12.0f), 317);
-		c.alb = mix(c.alb, V(0.20f, 0.197f, 0.188f) * (0.65f + 0.6f * rnd(mixh(b.id + 3))) * mix(1.0f, 0.5f, cave), step01(0.36f, 0.27f, b.f1 + 0.10f * gn(p * 60.0f, 318)) * (rnd(b.id) < 0.30f ? 1.0f : 0.0f));
+		uint32_t id; const float stone = pebble(p, &id);
+		c.alb = mix(c.alb, V(0.15f, 0.148f, 0.141f) * (0.65f + 0.7f * rnd(mixh(id + 3))) * mix(1.0f, 0.5f, cave), 0.8f * stone);
 		float m = step01(0.02f, 0.30f, gn(p * 3.3f, 173) + 0.3f * gn(p * 13.0f, 547)) * step01(0.0f, 0.5f, n.y);
 		c.alb = mix(c.alb, V(0.080f, 0.102f, 0.050f) * (1.0f + 0.8f * gn(p * 75.0f, 335) + 0.5f * edge) * mix(1.0f, 0.35f, cave), 0.85f * m);
 	}
@@ -165,17 +184,25 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 #ifdef DRAFT
 #include "ruin_black.hpp"
 #endif
-// 建网格照的形：石头之间窄于三厘米的缝先填平。缝深处本来就看不见，烘贴图时照真的缝算黑；省下的面都给外头的棱。清单里写 wet=True 就用它
+// 建网格照的形：石头之间窄于三厘米的缝先填平；再往里、离外皮四五厘米深的空当全填实。缝深处本来就看不见，烘贴图时照真的缝算黑；
+// 省下的面都给外头的棱。清单里写 wet=True 就用它
 static field SHUT;
+static void close_up(field& f, float r) {                    // 先胖 r 再瘦 r：窄于 2r 的缝就合上了
+	const int rounds = (int)std::ceil(r / f.h * 2.5f) + 4;
+	redistance(f, rounds);
+	for (float& a : f.a) a -= r;
+	redistance(f, rounds);
+	for (float& a : f.a) a += r;
+}
 extern "C" void grid_limb(float ox, float oy, float oz, float h, int nx, int ny, int nz, float* out) {
 	if (SHUT.a.empty()) {
 		SHUT = G;
-		const float r = 0.014f;
-		const int rounds = (int)std::ceil(r / G.h * 2.5f) + 4;
-		redistance(SHUT, rounds);
-		for (float& a : SHUT.a) a -= r;
-		redistance(SHUT, rounds);
-		for (float& a : SHUT.a) a += r;
+		close_up(SHUT, 0.014f);
+		field far = SHUT;
+		close_up(far, 0.036f);
+		redistance(far, 24);
+		#pragma omp parallel for schedule(static)
+		for (size_t i = 0; i < far.a.size(); i++) SHUT.a[i] = std::fmin(SHUT.a[i], far.a[i] + 0.048f);
 	}
 	#pragma omp parallel for schedule(dynamic, 2)
 	for (int k = 0; k < nz; k++) for (int j = 0; j < ny; j++) for (int i = 0; i < nx; i++) out[((size_t)k * ny + j) * nx + i] = SHUT.at(V(ox + i * h, oy + j * h, oz + k * h));

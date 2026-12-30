@@ -52,10 +52,10 @@ static void lay() {
 	// 碾盘：一道裂口从前到后，两半的断面对得上
 	const v3 n = norm(V(1.0f, 0.10f, 0.26f));
 	const float off = 0.045f;
-	{ ash& s = put(MID + V(0, DY, 0), V(DR, DH, DR), DISC, 0, 1.2f, 2.2f); s.kind = 1; s.show = 63; s.mud = 0; s.bore = 0.075f; s.wear = 0.020f; s.tone = 1.0f; s.old = 0.6f; snap(s, n, off, 1.0f); s.at = s.at + V(-0.02f, 0.004f, 0); }
-	{ ash& s = put(MID + V(0.34f, 0.395f, 0.05f), V(DR, DH, DR), DISC, -7.0f, 3.0f, -33.0f); s.kind = 1; s.show = 63; s.mud = 0; s.bore = 0.075f; s.wear = 0.020f; s.tone = 1.0f; s.old = 0.6f; snap(s, -n, -off, -1.0f); }
+	{ ash& s = put(MID + V(0, DY, 0), V(DR, DH, DR), DISC, 0, 1.2f, 2.2f); s.kind = 1; s.show = 63; s.mud = 0; s.bore = 0.075f; s.wear = 0.020f; s.tone = 0.72f; s.old = 0.6f; snap(s, n, off, 1.0f); s.at = s.at + V(-0.02f, 0.004f, 0); }
+	{ ash& s = put(MID + V(0.34f, 0.395f, 0.05f), V(DR, DH, DR), DISC, -7.0f, 3.0f, -33.0f); s.kind = 1; s.show = 63; s.mud = 0; s.bore = 0.075f; s.wear = 0.020f; s.tone = 0.66f; s.old = 0.6f; snap(s, -n, -off, -1.0f); }
 	// 碾砣：一头粗一头细，躺着，一头陷下去
-	{ ash& s = put(ROLLAT, V(0.300f, 0.315f, 0.268f), ROLL, 0, 0, 0); s.ay = axle() * -1.0f; s.az = norm(cross(V(1, 0, 0), s.ay)); s.ax = cross(s.ay, s.az); s.kind = 1; s.show = 63; s.mud = 0; s.wear = 0.020f; s.hole = 0.044f; s.tone = 0.96f; }
+	{ ash& s = put(ROLLAT, V(0.300f, 0.315f, 0.268f), ROLL, 0, 0, 0); s.ay = axle() * -1.0f; s.az = norm(cross(V(1, 0, 0), s.ay)); s.ax = cross(s.ay, s.az); s.kind = 1; s.show = 63; s.mud = 0; s.wear = 0.020f; s.hole = 0.044f; s.tone = 1.02f; s.grime = 0.6f; }
 	guard(MID + V(-0.40f, -0.2f, -0.36f), MID + V(0.10f, 0.50f, 0.36f));
 #ifndef UNSETTLED
 	#include "settled/ruin_mill.inc"

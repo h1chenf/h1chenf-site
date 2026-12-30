@@ -17,7 +17,7 @@ enum { RING = 9101, ARC = 9102, BIT = 9103 };
 static const v3 MID = {0.26f, 0.0f, 0.0f};
 #ifndef NOD
 #define NOD 10.0f                    // 往镜头这边栽下去几度：前头的井台陷了，圈口跟着露出来，朝天的那一圈正好迎着光
-#define SUNK 0.010f                  // 圈底离地多高（正中）
+#define SUNK 0.040f                  // 圈底离地多高（正中）
 #endif
 static const float RO = 0.740f, RI = 0.420f, RH = 0.250f;                                             // 外半径（最厚的地方）、里半径、半高
 static const float SIDE[][3] = {{4, 0.655f, 0.10f}, {47, 0.600f, 0.30f}, {92, 0.675f, 0.09f}, {131, 0.605f, 0.24f}, {176, 0.665f, 0.14f}, {221, 0.625f, 0.08f}, {268, 0.690f, 0.17f}, {318, 0.610f, 0.12f}};      // 外头那几个面：朝哪边、离正中多远、越往上越往里收多少
@@ -78,11 +78,11 @@ static void lay() {
 		s.wear = 0.012f; s.show = 63;
 		const float x = s.at.x - MID.x, t = step01(0.34f, 0.95f, -x + 0.30f * s.at.z);                     // 左边、朝镜头那一角塌下去
 		const float r = rnd1(s.seed, 61) - 0.5f, e = rnd1(s.seed, 62) - 0.5f;
-		swing(s, s.at, 0, 7.0f * e * (1 + t) + 5.0f * t, 5.0f * r + 16.0f * t, V(-0.03f * t, 0.018f * r - 0.125f * t, 0.02f * t));
+		swing(s, s.at, 0, 7.0f * e * (1 + t) + 5.0f * t, 5.0f * r + 16.0f * t, V(-0.03f * t, 0.055f + 0.018f * r - 0.150f * t, 0.02f * t));
 	}
 	// 井圈：剩大半圈，往前栽、稍稍往左歪；裂口从左前转到左后，没裂到底
 	auto dir = [](float deg) { float a = deg * 0.01745329f; return V(std::cos(a), 0, std::sin(a)); };
-	auto ring = [&](v3 at, int seed) -> ash& { ash& s = put(at, V(RO, RH, RO), seed); s.kind = 1; s.bore = RI; s.show = 63; s.mud = 0; s.wear = 0.012f; s.tone = 1.03f; s.old = 0.55f; return s; };
+	auto ring = [&](v3 at, int seed) -> ash& { ash& s = put(at, V(RO, RH, RO), seed); s.kind = 1; s.bore = RI; s.show = 63; s.mud = 0; s.wear = 0.012f; s.tone = 1.03f; s.old = 0.55f; s.grime = seed == RING ? 0.22f : 0.35f; return s; };
 	aim(ring(MID + V(0, SUNK + RH, 0), RING), 0, NOD, 3.0f);
 	// 掉下来的：自己的 (cos mid, 0, sin mid) 是那块的正中，转到 out；圈的轴转到 axis
 	auto drop = [&](ash& s, float mid, v3 top, v3 out, v3 axis, float up) {
@@ -100,7 +100,7 @@ static void lay() {
 }
 static float soil(v3 p) {
 	if (p.y > 0.60f) return 9.0f;
-	static const float M[][5] = {{0.16f, 0.0f, 1.10f, 1.04f, 0.050f}, {-0.72f, 0.28f, 0.80f, 0.74f, 0.030f}, {-1.08f, 0.36f, 0.66f, 0.62f, 0.045f}, {-1.36f, 0.40f, 0.34f, 0.40f, 0.060f}};
+	static const float M[][5] = {{0.16f, 0.0f, 1.10f, 1.04f, 0.030f}, {-0.72f, 0.28f, 0.80f, 0.74f, 0.030f}, {-1.08f, 0.36f, 0.66f, 0.62f, 0.045f}, {-1.36f, 0.40f, 0.34f, 0.40f, 0.060f}};
 	float d = mound(p, M), k = std::hypot(p.x - MID.x, p.z);
 	if (k < 0.60f) d = std::fmin(std::fmax(d, 0.50f - k), std::fmax(p.y - 0.045f, k - 0.50f));             // 圈里头：一片黑的底，看不出多深
 	return d;

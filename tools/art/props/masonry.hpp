@@ -33,6 +33,7 @@ struct ash {
 	bool either = false;                              // 两刀之间的那一牙没了，剩大半圈（平时是两刀夹着的那一牙留下）
 	int loose = 0, hull = -1;                         // 掉下来的第几块：落在哪儿由 tumble.py 真的让它滚一遍算出来；乱石的那圈面在 HULLS 里第几个
 	v3 kick{};                                        // 掉的时候先往哪边倒（米每秒）
+	float grime = 1.0f;                               // 顶上淋黑几成（常年有人摸、有绳子磨的地方少）
 	bool along = false;                               // 岩层顺着自己的长走（长条石）；平时看种子，多数平着躺
 	float reach = 0;
 };
@@ -221,7 +222,7 @@ static float stone_d(const ash& s, v3 p, touch* t) {
 		float g = s.mud + 0.007f * gn(p * 6.0f, 521), in = -0.024f - 0.016f * gn(p * 4.0f, 522) - 0.055f * step01(0.10f, 0.42f, gn(p * 1.7f, 523));
 		auto side = [&](float x, float r, int hi, int lo) { return std::fmax(x - r - (s.show & hi ? in : g), -x - r - (s.show & lo ? in : g)); };
 		if (s.kind == 1) m = std::fmax(a - in, side(q.y, s.r.y, PY, NY));
-		else if (s.kind == 3) m = std::fmax(d - g, e.y - 0.30f * s.r.y);
+		else if (s.kind == 3) m = 9.0f;                                                // 乱石之间的泥要看两块离得多近，在 pile_d 里填
 		else m = std::fmax(s.kind == 2 ? a - g : side(q.x, s.r.x, PX, NX), std::fmax(side(q.y, s.r.y, PY, NY), side(q.z, s.r.z, PZ, NZ)));
 	}
 	// 面不是尺子画的：大处鼓一点凹一点
@@ -246,7 +247,7 @@ static float stone_d(const ash& s, v3 p, touch* t) {
 		const float size = std::fmin(1.0f, len(s.r) / 0.30f), near = step01(0.050f, 0.008f, rim), w = step01(-0.20f, 0.25f, gn(u * 3.1f, 503));
 		d += size * near * w * (0.013f * facets(u, 0.13f, 505) + 0.007f * chips(u, 0.060f, 504)) + 0.0075f * size * facets(u, 0.31f, 506);
 		const float leafy = rnd1(s.seed, 916);
-		d -= size * (leafy > 0.66f ? 0.011f : 0.0035f) * strata(layer(s, q), u, 0.062f, 507 + s.seed % 7, 0.40f);
+		d -= size * (leafy > 0.66f ? 0.011f : 0.0035f) * strata(layer(s, q) + 0.011f * gn(u * 3.6f, 508) + 0.0035f * gn(u * 14.0f, 509), u, 0.062f, 507 + s.seed % 7, 0.40f);
 	}
 	TORN = 9.0f;
 	d = marks(s, q, u, d);
@@ -296,15 +297,17 @@ static inline const std::vector<uint16_t>* around_here(v3 p) {
 #endif
 static float pile_d(v3 p, touch* best = nullptr) {
 	const auto* L = around_here(p);
-	float d = HOOD, d2 = HOOD, m = HOOD;
+	float d = HOOD, d2 = HOOD, m = HOOD, j1 = HOOD, j2 = HOOD;
 	if (L) for (uint16_t i : *L) {
 		touch t;
 		float x = stone_d(STONES[i], p, &t);
 		m = std::fmin(m, t.mud);
+		if (STONES[i].kind == 3 && STONES[i].mud > 0) { if (x < j1) { j2 = j1; j1 = x; } else if (x < j2) j2 = x; }
 		if (best && x < best->d) { *best = t; best->i = i; best->d = x; }
 		if (x < d) { d2 = d; d = x; } else if (x < d2) d2 = x;
 	}
 	if (d2 - d < 0.05f) d = std::fmax(d, GAP * (1.0f + 0.5f * gn(p * 7.0f, 528)) - 0.5f * (d2 - d));
+	if (j2 < 0.06f) m = std::fmin(m, j2 - 0.030f * step01(-0.40f, 0.30f, gn(p * 2.6f, 524)) + 0.007f * gn(p * 13.0f, 529));      // 乱石缝里的泥：只在两块都挨得近的地方填一点，往里凹；有的缝里早冲空了
 	if (best) best->mud = m;
 	return std::fmin(d, m);
 }
