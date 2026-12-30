@@ -140,6 +140,9 @@ void fragment() {
 	float y = luma(col);
 	chroma = col / max(y, 0.0001);
 	vec3 shown = mix(col, vec3(y), grey);
+#ifdef GRIME
+	shown *= COLOR.r;                // 墙脚溅的泥、檐水淌下来的道子、木头边上的暗，搭模型时写在顶点色里
+#endif
 	// 淋湿：石头吃了水颜色变深，面上多一层滑的；积水更深更滑
 	float soak = max(wet, water);
 	shown *= mix(1.0, 0.52, soak);
@@ -152,6 +155,10 @@ void fragment() {
 	AO = mix(arm.r, 1.0, water * 0.6);
 	AO_LIGHT_AFFECT = 0.35;
 	SPECULAR = mix(0.5, 0.36, water);                 // 水比石头反光弱一点点，贴着看才亮
+#ifdef GRIME_GLOSS
+	SPECULAR *= sqrt(COLOR.r);       // 长了苔的瓦不反光：亮的是一片片的，不是一道道白杠
+	ROUGHNESS = mix(0.9, ROUGHNESS, COLOR.r);
+#endif
 	f0v = mix(vec3(0.16 * SPECULAR * SPECULAR), shown, METALLIC);
 }
 

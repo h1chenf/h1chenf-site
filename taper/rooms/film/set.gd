@@ -52,9 +52,11 @@ const FAR: Dictionary[String, Array] = {
 	"karst_3": ["tri", "marble_cliff_05", 120.0, 0.2, 0.8, 0.34, 0.95],
 }
 
+var key: Vector3 = KEY_DIR           ## 这间的逆光往哪边照。照着它再做的房间（rooms/street/）换成自己的
 var env: Environment
 var sun: DirectionalLight3D          ## 逆光
-var lamps: Array[OmniLight3D] = []   ## 火：只有它们带颜色
+var lamps: Array[OmniLight3D] = []   ## 火：只有它们带颜色，跟着灯芯晃
+var casts: Array[Light3D] = []       ## 火里头投影子的那几盏，归“灯影”那个开关管
 var halo: OmniLight3D                ## 灯晕：只照雾
 var bounce: OmniLight3D              ## 台上的暖光弹回来的那一点
 var kit: Kit
@@ -100,7 +102,7 @@ void sky() {
 	COLOR = vec3(c);
 }
 """)
-	sm.set_shader_parameter("toward", -KEY_DIR.normalized())
+	sm.set_shader_parameter("toward", -key.normalized())
 	sky.sky_material = sm
 	sky.radiance_size = Sky.RADIANCE_SIZE_128
 	sky.process_mode = Sky.PROCESS_MODE_QUALITY
@@ -146,6 +148,15 @@ void sky() {
 	add_child(we)
 
 
+## 雾摆在哪几块：[名字, 正中, 长宽高, 多浓, 多白, 边上几米收干净, 团不团, 往上几米稀掉]
+func _fogs() -> Array[Array]:
+	return [
+		["后雾", Vector3(0, 6.0, -52.0), Vector3(260, 40, 70), 0.0080, 0.66, 9.0, 0.35, 1000.0],
+		["亭里的潮气", Vector3(0.5, 2.2, -4.25), Vector3(14, 5.0, 6.1), 0.047, 0.86, 1.5, 0.35, 1000.0],
+		["地气", Vector3(0, 0.2, -12.0), Vector3(260, 3.0, 13.0), 0.075, 0.9, 1.4, 0.55, 1000.0],
+	]
+
+
 ## 雾只放在人身后，镜头到人之间是清的，不然主角发灰。雾是一团一团的，顺着风慢慢飘。
 func _mist() -> void:
 	var n: FastNoiseLite = FastNoiseLite.new()
@@ -183,11 +194,7 @@ void fog() {
 	ALBEDO = (vec3(d * bright) + r.yzw / vec3(2047.0, 2047.0, 1023.0)) / max(DENSITY, 0.0001) * step(0.0004, d);
 }
 """)
-	# [名字, 正中, 长宽高, 多浓, 多白, 边上几米收干净, 团不团, 往上几米稀掉]
-	for q: Array in [
-			["后雾", Vector3(0, 6.0, -52.0), Vector3(260, 40, 70), 0.0080, 0.66, 9.0, 0.35, 1000.0],
-			["亭里的潮气", Vector3(0.5, 2.2, -4.25), Vector3(14, 5.0, 6.1), 0.047, 0.86, 1.5, 0.35, 1000.0],
-			["地气", Vector3(0, 0.2, -12.0), Vector3(260, 3.0, 13.0), 0.075, 0.9, 1.4, 0.55, 1000.0]]:
+	for q: Array in _fogs():
 		var v: FogVolume = FogVolume.new()
 		v.name = q[0]
 		v.shape = RenderingServer.FOG_VOLUME_SHAPE_BOX
@@ -235,6 +242,11 @@ func _models() -> void:
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		elif n in ["roof_under", "rafters", "paving", "road", "mud", "bank", "paddy_bed", "ground"]:
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_far(["tower"])                              # 塔正在重做，等挑定了新样子再放
+
+
+## 天边那一包：石崖、峰林、谷底。skip = 哪几件不要。
+func _far(skip: PackedStringArray) -> void:
 	var far: Node3D = _load_glb(Kit.DIR + "far.glb")
 	if far == null:
 		return
@@ -242,7 +254,7 @@ func _models() -> void:
 	add_child(far)
 	for m: MeshInstance3D in far.find_children("*", "MeshInstance3D", true, false):
 		var n: String = str(m.name)
-		if n == "tower":                        # 塔正在重做，等挑定了新样子再放
+		if n in skip:
 			m.visible = false
 			continue
 		if FAR.has(n):
@@ -290,8 +302,13 @@ func _mat(q: Array, dry_floor: bool) -> ShaderMaterial:
 
 ## 模型不在的时候：几块差不多大的方块，只为了房间搭得起来、自检不报错。
 func _stand_ins() -> void:
+	_blocks([["地", Vector3(0, -0.5, -6.0), Vector3(90, 1, 17)], ["台基", Vector3(0, 0.225, -3.8), Vector3(10.6, 0.45, 5.7)], ["顶", Vector3(0, 5.0, -3.8), Vector3(11.4, 2.6, 6.6)]])
+
+
+## list = [叫什么, 正中, 长宽高]
+func _blocks(list: Array[Array]) -> void:
 	var stone: ShaderMaterial = kit.stone("lichen_rock")
-	for it: Array in [["地", Vector3(0, -0.5, -6.0), Vector3(90, 1, 17)], ["台基", Vector3(0, 0.225, -3.8), Vector3(10.6, 0.45, 5.7)], ["顶", Vector3(0, 5.0, -3.8), Vector3(11.4, 2.6, 6.6)]]:
+	for it: Array in list:
 		var b: MeshInstance3D = MeshInstance3D.new()
 		var bm: BoxMesh = BoxMesh.new()
 		bm.size = it[2]
@@ -317,16 +334,23 @@ func _load_glb(path: String) -> Node3D:
 	return doc.generate_scene(st) as Node3D
 
 
+## 一个包里的网格，按名字拿。没有这个包就是空的。
+func _meshes(pack_name: String) -> Dictionary[String, Mesh]:
+	var out: Dictionary[String, Mesh] = {}
+	var pack: Node3D = _load_glb(Kit.DIR + pack_name)
+	if pack != null:
+		for m: MeshInstance3D in pack.find_children("*", "MeshInstance3D", true, false):
+			out[str(m.name)] = m.mesh
+		pack.free()
+	return out
+
+
 # ---------------- 草木 ----------------
 
 func _plants() -> void:
-	var pack: Node3D = _load_glb(Kit.DIR + "plants.glb")
-	if pack == null:
+	var mesh: Dictionary[String, Mesh] = _meshes("plants.glb")
+	if mesh.is_empty():
 		return
-	var mesh: Dictionary[String, Mesh] = {}
-	for m: MeshInstance3D in pack.find_children("*", "MeshInstance3D", true, false):
-		mesh[str(m.name)] = m.mesh
-	pack.free()
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = 41
 	var thick: FastNoiseLite = FastNoiseLite.new()          # 哪儿密哪儿稀
@@ -478,25 +502,42 @@ func _drips() -> void:
 	var x: float = -5.4
 	while x < 3.4:                               # 右边塌了，没有檐
 		for k: int in 2:
-			var ph: float = rng.randf()
-			var pace: float = rng.randf_range(1.15, 2.4)
+			var beat: Vector2 = Vector2(rng.randf(), rng.randf_range(1.15, 2.4))
 			var px: float = x + rng.randf_range(-0.03, 0.03)
 			var land: float = 0.185 if absf(px) < 1.63 else 0.0       # 正中有台阶
-			var pz: float = rng.randf_range(-0.62, -0.26)            # 风一吹，落点前后散开
-			for flower: float in [0.0, 1.0]:
-				st.set_color(Color(flower, rng.randf(), 0.0))
-				for c: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
-					st.set_uv(c)
-					st.set_uv2(Vector2(ph, pace))
-					st.set_normal(Vector3(0.0, land, EAVE - land))
-					st.add_vertex(Vector3(px, EAVE if flower < 0.5 else land, pz))
+			_drop(st, rng, beat, Vector3(px, EAVE, rng.randf_range(-0.62, -0.26)), land)       # 风一吹，落点前后散开
 		x += 0.2375
+	_hang_drips(st, AABB(Vector3(-6, -0.2, -1), Vector3(12, 4.5, 1)), LAMP_AT, 0.50)
+
+
+## 一滴水，加它落地溅起的那一朵。beat = [从一轮的哪儿起, 几秒一滴]，from = 从檐口哪儿掉，land = 落到多高。
+func _drop(st: SurfaceTool, rng: RandomNumberGenerator, beat: Vector2, from: Vector3, land: float) -> void:
+	for flower: float in [0.0, 1.0]:
+		st.set_color(Color(flower, rng.randf(), 0.0))
+		for c: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
+			st.set_uv(c)
+			st.set_uv2(beat)
+			st.set_normal(Vector3(0.0, land, from.y - land))
+			st.add_vertex(Vector3(from.x, from.y if flower < 0.5 else land, from.z))
+
+
+## 攒好的水珠一次挂上去。box = 它们落得到哪儿，lamp = 近处的灯，light = 水珠多亮。
+func _hang_drips(st: SurfaceTool, box: AABB, lamp: Vector3, light: float) -> void:
 	var m: MeshInstance3D = MeshInstance3D.new()
 	m.name = "滴水"
 	m.mesh = st.commit()
-	m.custom_aabb = AABB(Vector3(-6, -0.2, -1), Vector3(12, 4.5, 1))
+	m.custom_aabb = box
 	var sm: ShaderMaterial = ShaderMaterial.new()
-	sm.shader = _shader("""
+	sm.shader = _shader(DRIP)
+	sm.set_shader_parameter("lamp", lamp)
+	sm.set_shader_parameter("light", light)
+	m.material_override = sm
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.layers = L_PLANT
+	add_child(m)
+
+
+const DRIP: String = """
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never;
 uniform vec3 lamp;                   // 灯在哪儿：近灯的水珠闪一点暖
@@ -548,18 +589,18 @@ void fragment() {
 	ALBEDO = vec3(light) + vec3(1.0, 0.62, 0.28) * 0.9 / (1.0 + d * d);
 	ALPHA = a;
 }
-""")
-	sm.set_shader_parameter("lamp", LAMP_AT)
-	m.material_override = sm
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	m.layers = L_PLANT
-	add_child(m)
+"""
 
 
 # ---------------- 水田 ----------------
 
 func _water() -> void:
-	water = kit.water(WATER_Y, 2.7, 18.0, env)
+	_pond(WATER_Y, 2.7)
+
+
+## 水面：top = 多高，from = 从哪儿起往镜头这边铺。
+func _pond(top: float, from: float) -> void:
+	water = kit.water(top, from, 18.0, env)
 	add_child(water)
 	water.mat.set_shader_parameter("gain", 0.85)
 	water.mat.set_shader_parameter("ripple", 1.2)      # 水面在高档是轻轻虚着的，雨圈画强一点才留得住
@@ -579,14 +620,15 @@ func _process(dt: float) -> void:
 
 # ---------------- 灯 ----------------
 
-func _lights() -> void:
+## 逆光。shine = 湿石头上的亮粒子多亮。
+func _key_light(shine: float) -> void:
 	sun = DirectionalLight3D.new()
 	sun.name = "逆光"
 	add_child(sun)
-	sun.look_at_from_position(Vector3.ZERO, KEY_DIR)
+	sun.look_at_from_position(Vector3.ZERO, key)
 	sun.light_color = Color(1, 1, 1)
 	sun.light_energy = 1.7
-	sun.light_specular = 1.0
+	sun.light_specular = shine
 	sun.light_volumetric_fog_energy = 1.2
 	sun.light_cull_mask = 0xFFFFF & ~L_TWIG        # 细枝见 L_TWIG
 	sun.shadow_enabled = true
@@ -596,6 +638,10 @@ func _lights() -> void:
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	sun.directional_shadow_max_distance = 80.0
 	sun.directional_shadow_fade_start = 0.95
+
+
+func _lights() -> void:
+	_key_light(1.0)
 	var lamp: OmniLight3D = OmniLight3D.new()
 	lamp.name = "灯"
 	lamp.position = LAMP_AT
@@ -614,6 +660,7 @@ func _lights() -> void:
 	lamp.light_cull_mask = 0xFFFFF & ~L_TWIG
 	add_child(lamp)
 	lamps.append(lamp)
+	casts.append(lamp)
 	# 灯晕：灯照进雾里往外化开的那一大圈暖。只照雾，不照东西、不投影子；真照亮木头石头的是上面那盏
 	halo = OmniLight3D.new()
 	halo.name = "灯晕"
@@ -680,8 +727,12 @@ const ROCKS: Array[Array] = [
 ]
 
 
+func _rocks() -> Array[Array]:
+	return ROCKS
+
+
 func _scans() -> void:
-	for q: Array in ROCKS:
+	for q: Array in _rocks():
 		var fern: bool = str(q[0]).begins_with("fern")
 		var m: MeshInstance3D = kit.scan(q[0], q[1], 0.6 if not fern else 0.3)
 		if m == null:
@@ -708,8 +759,8 @@ func _scans() -> void:
 # ---------------- 挂着的灯和白纸灯笼 ----------------
 
 func _props() -> void:
-	var pack: Node3D = _load_glb(Kit.DIR + "props.glb")
-	if pack == null:
+	var mesh: Dictionary[String, Mesh] = _meshes("props.glb")
+	if mesh.is_empty():
 		var plain: Node3D = kit.lantern(Vector3.ZERO)       # 小件没到：用木框纸罩顶着，灯还是亮的
 		var hook: Node3D = Node3D.new()
 		hook.name = "风灯"
@@ -717,10 +768,6 @@ func _props() -> void:
 		hook.add_child(plain)
 		_hang(hook, LAMP_AT + Vector3(0.0, CORD, 0.0), 1.0, 0.045, 0.0)
 		return
-	var mesh: Dictionary[String, Mesh] = {}
-	for m: MeshInstance3D in pack.find_children("*", "MeshInstance3D", true, false):
-		mesh[str(m.name)] = m.mesh
-	pack.free()
 	# 灯框是黑的，雾也不糊它：一圈黑框托着，亮的那块才是灯。灯照不到自己的框（在细枝那一层）
 	var wood: StandardMaterial3D = StandardMaterial3D.new()
 	wood.albedo_color = Color(0.05, 0.05, 0.05)

@@ -1,13 +1,20 @@
 extends RefCounted
-## 拍图：云端和不想弹窗口的时候用。用法（要能渲染，不能 --headless）：
+## 拍图、量帧：云端和不想弹窗口的时候用。残石古亭（--room=film）和照它做的房间（--room=street）都用这一份。要能渲染，不能 --headless：
 ##   godot --path taper --rendering-method forward_plus --resolution 1920x1080 -- --room=film --script=res://rooms/film/shoot.gd --out=<文件夹>
 ##     [--wait=格数] [--hero=x] [--panel] [--clean] [--act=attack,parry…] [--lead=提前几格按] [--cam=0|1|2] [--view=一屏装下几米高]
-##     [--sun=x,y,z] [--fire] [--measure] [--name=文件名] [--strip=张数] [--every=隔几格] [--at=x,x,…] [--spark] [--shots] [--stroll=秒] [--play] [--quick]
-## --clean 收掉界面只留画面；--panel 留着渲染开关那张表。
-## 量帧的三样都写进 量帧.txt：--measure 每样效果量一遍；--shots 三种镜头、几个位置各量一回，各拍一张；--stroll 他从这头走到那头来回走这么多秒，边走边砍、跳、闪，记每一帧。
+##     [--sun=x,y,z] [--fire] [--measure] [--name=文件名] [--list=名字:站哪:镜头:脸朝哪,…] [--strip=张数] [--every=隔几格] [--at=x,x,…] [--spark] [--shots] [--stroll=秒] [--play] [--quick]
+## --clean 收掉界面只留画面；--panel 留着渲染开关那张表。--list 一口气连着拍好几张，省得每张都重开一遍；镜头 0 平时、1 特写、2 看景，不写就照玩的时候那样自己挑。
+## 量帧的三样都写进 量帧.txt：--measure 每样效果量一遍；--shots 房间里定好的几个地方（room 的 stops）各量一回，各拍一张；
+##   --stroll 他从这头走到那头来回走这么多秒，边走边砍、跳、闪，记每一帧，慢的几帧落在哪一段也写出来。
 ## --strip 连着拍：出招以后每隔几格拍一张，每张另存一张“人和刀各占哪儿”的图（<名字>_01_位.png），
 ##   拿 tools/taper/film/see.py 量这一刻看不看得清；--at 站到这几个地方各来一遍，--act 里写了几招就每招单独来一遍；
 ##   --spark 在头一张的时候当作架住了一下，炸一点火星。
+
+const SOFT_DRAW: int = 20                ## 云端等的时候不画，只画最后这么多格，让雾攒匀
+
+var _soft: bool = false                  # 云端软件渲染，一格要几秒
+var _sights: Array[Rect2] = []           # 房间自己哪儿看景。拍“平时”的时候先收起来，拍完放回去
+
 
 func run(m: Node3D) -> void:
 	var a: Dictionary = m.args
@@ -17,6 +24,7 @@ func run(m: Node3D) -> void:
 	m.slow_ok = false
 	m.sound.on = false
 	var look: Node = m.room.look
+	_sights = m.room.sights.duplicate()
 	look.visible = a.has("panel") or not a.has("clean")
 	look.table = a.has("panel")
 	if a.has("clean"):
@@ -37,12 +45,16 @@ func run(m: Node3D) -> void:
 	m.cam.snap()
 	var acts: PackedStringArray = a.get("act", "").split(",", false)
 	var n: int = int(a.get("wait", "40"))
-	var soft: bool = "llvmpipe" in RenderingServer.get_video_adapter_name()      # 云端软件渲染一格要几秒：等的时候不画，只画最后二十格让雾攒匀
-	if soft:
+	_soft = "llvmpipe" in RenderingServer.get_video_adapter_name()
+	if _soft:
 		Engine.max_fps = 0                   # 平时限六十帧，不画的时候也跟着限；云端用不着，放开了等得快
+	if a.has("list"):
+		await _list(m, dir, a["list"])
+		tree.quit()
+		return
 	for i: int in n:
-		if soft:
-			RenderingServer.render_loop_enabled = i >= n - 20
+		if _soft:
+			RenderingServer.render_loop_enabled = i >= n - SOFT_DRAW
 		if i == n - int(a.get("lead", "8")) and not acts.is_empty():
 			m.hero.pad.ghost = true
 			for act: String in acts:
@@ -87,10 +99,35 @@ func run(m: Node3D) -> void:
 	tree.quit()
 
 
+## 一口气连着拍几张：名字:站哪:镜头:脸朝哪，后两样能不写。旁边留一份 镜头.json，tools/taper/film/behind.py 照它量人身后有多亮。
+func _list(m: Node3D, dir: String, list: String) -> void:
+	var said: Dictionary[String, Array] = {}         # 图名 → [镜头在哪, 一屏几米高, 他在哪]
+	for q: String in list.split(",", false):
+		var a: PackedStringArray = q.split(":")
+		m.set_physics_process(true)
+		_lens(m, int(a[2]) if a.size() > 2 else -1)
+		m.hero.reset(Vector2(float(a[1]), 0.0))
+		m.hero.facing = int(a[3]) if a.size() > 3 else 1
+		m.cam.snap()
+		for i: int in 24 + SOFT_DRAW:
+			if _soft:
+				RenderingServer.render_loop_enabled = i >= 24
+			await m.get_tree().physics_frame
+		_hold(m)
+		for k: int in 2:
+			await RenderingServer.frame_post_draw
+		m.get_viewport().get_texture().get_image().save_png(dir.path_join(a[0] + ".png"))
+		said[a[0]] = [m.cam.position.x, m.cam.view, m.hero.position.x]
+		print("拍好了 %s　镜头在 x %.2f，一屏 %.1f 米高，三角面 %d" % [a[0], m.cam.position.x, m.cam.view, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+	var f: FileAccess = FileAccess.open(dir.path_join("镜头.json"), FileAccess.WRITE)
+	f.store_string(JSON.stringify(said))
+	f.close()
+
+
 ## 硬要哪一种镜头，-1 = 交还给游戏自己挑。人站在看景的地方镜头会自己拉远，要拍“平时”得先把那一块收起来。
 func _lens(m: Node3D, shot: int) -> void:
 	m.cam.force = maxi(shot, 0)
-	m.room.sights = m.room.SIGHTS.duplicate() if shot != m.cam.PLAY else []
+	m.room.sights.assign(_sights if shot != m.cam.PLAY else [])
 
 
 ## 停住这一格。游戏每走一格都会把界面重新亮出来，--clean 的时候停住了还得再收一次。
@@ -177,12 +214,12 @@ func _where(m: Node3D) -> Image:
 	return img
 
 
-## 三种镜头、几个站的地方，各量一回、各拍一张。
+## 房间定好的几个地方（room 的 stops），各量一回、各拍一张。
 func _shots(m: Node3D, dir: String) -> PackedStringArray:
 	var look: Node = m.room.look
 	var say: PackedStringArray = ["", "平时这样开着，站在哪儿、用哪种镜头："]
 	look.rush(true)
-	for q: Array in [[0, -0.95], [1, 0.4], [2, -0.95], [0, -9.0], [0, 9.0]]:
+	for q: Array in m.room.stops:
 		m.set_physics_process(true)
 		_lens(m, q[0])
 		m.hero.reset(Vector2(q[1], 0.0))
@@ -204,6 +241,8 @@ func _shots(m: Node3D, dir: String) -> PackedStringArray:
 ## 他一个人从这头走到那头，来回走，边走边砍、跳、闪，每一帧都记。平常是不限帧地量显卡；--play 照玩的时候那样等屏幕、限帧，看会不会卡。
 func _stroll(m: Node3D, secs: float, play: bool) -> PackedStringArray:
 	const LATE: float = 25.0             # 一帧超过一格半，人就要跳一下，看得出来
+	const SPAN: float = 4.0              # 看哪一段最慢：几米算一段
+	const TURN: float = 1.0              # 离房间两头这么近就掉头
 	const LOOP: int = 240                # 四秒一轮，轮里第几格按什么
 	const DO: Dictionary[int, String] = {30: "attack", 50: "attack", 72: "attack", 130: "jump", 185: "dodge", 215: "parry"}
 	var look: Node = m.room.look
@@ -213,7 +252,8 @@ func _stroll(m: Node3D, secs: float, play: bool) -> PackedStringArray:
 	var cpu: Array[float] = []
 	var think: Array[float] = []
 	var steps: Array[int] = [0, 0, 0]    # 一帧里走了零格、一格、不止一格的各有几帧
-	var bad: Dictionary[int, Array] = {} # 第几秒卡过 → [几帧, 最长的一帧, 那几帧里显卡最慢的, 排画面最慢的]
+	var where: Array[float] = []         # 每一帧他走到哪
+	var bad: Dictionary[int, Array] = {} # 第几秒卡过 → [几帧, 最长的一帧, 那几帧里显卡最慢的, 排画面最慢的, 最长那帧他在哪]
 	var late: int = 0
 	var stood: Dictionary[int, int] = {} # 每一秒画了几帧
 	_lens(m, -1)
@@ -237,6 +277,7 @@ func _stroll(m: Node3D, secs: float, play: bool) -> PackedStringArray:
 		var sec: int = int((now - from) / 1000000.0)
 		whole.append(ms)
 		gpu.append(look.gpu_frame())
+		where.append(m.hero.position.x)
 		var c: Vector2 = look.cpu_frame()
 		cpu.append(c.x)
 		think.append(c.y)
@@ -244,18 +285,20 @@ func _stroll(m: Node3D, secs: float, play: bool) -> PackedStringArray:
 		steps[clampi(Engine.get_physics_frames() - tick, 0, 2)] += 1
 		if ms > LATE:
 			late += 1
-			var q: Array = bad.get_or_add(sec, [0, 0.0, 0.0, 0.0])
+			var q: Array = bad.get_or_add(sec, [0, 0.0, 0.0, 0.0, 0.0])
 			q[0] += 1
-			q[1] = maxf(q[1], ms)
+			if ms > q[1]:
+				q[1] = ms
+				q[4] = where[-1]
 			q[2] = maxf(q[2], gpu[-1])
 			q[3] = maxf(q[3], c.x)
 		last = now
 		if Engine.get_physics_frames() == tick:
 			continue
 		tick = Engine.get_physics_frames()
-		if m.hero.position.x > m.room.right - 2.0:
+		if m.hero.position.x > m.room.right - TURN:
 			side = "left"
-		elif m.hero.position.x < m.room.left + 2.0:
+		elif m.hero.position.x < m.room.left + TURN:
 			side = "right"
 		pad.fake = {"left": side == "left", "right": side == "right"} as Dictionary[String, bool]
 		n += 1
@@ -271,5 +314,18 @@ func _stroll(m: Node3D, secs: float, play: bool) -> PackedStringArray:
 		"屏幕一秒刷 %.0f 回。一帧里没走格的 %d 帧，走一格的 %d 帧，走了不止一格的 %d 帧" % [DisplayServer.screen_get_refresh_rate(), steps[0], steps[1], steps[2]],
 		"卡得看得出来的（一帧超过 %.0f 毫秒）：%d 帧" % [LATE, late]]
 	for q: int in bad:
-		say.append("第 %d 秒：%d 帧，最长 %.0f 毫秒（那几帧里显卡最慢 %.1f，排画面最慢 %.1f），这一秒画了 %d 帧" % [q, bad[q][0], bad[q][1], bad[q][2], bad[q][3], stood[q]])
+		say.append("第 %d 秒，他在 x %.0f 附近：%d 帧，最长 %.0f 毫秒（那几帧里显卡最慢 %.1f，排画面最慢 %.1f），这一秒画了 %d 帧" % [q, bad[q][4], bad[q][0], bad[q][1], bad[q][2], bad[q][3], stood[q]])
+	# 哪一段最慢：照他走到哪儿分，一段一行
+	var slow: float = look.mid(gpu, 0.99)
+	var spans: Dictionary[int, Array] = {}           # 第几段 → [这一段每帧显卡几毫秒, 最慢那百分之一里有几帧在这儿]
+	for i: int in gpu.size():
+		var q: Array = spans.get_or_add(int(floorf((where[i] - m.room.left) / SPAN)), [[] as Array[float], 0])
+		q[0].append(gpu[i])
+		q[1] += int(gpu[i] >= slow)
+	say.append("照他走到哪儿分（显卡一帧：居中、最慢、最慢的那百分之一里有几帧在这儿）：")
+	var order: Array[int] = spans.keys()
+	order.sort()
+	for k: int in order:
+		var from_x: float = m.room.left + k * SPAN
+		say.append("  x %.0f 到 %.0f：%.2f、%.2f，%d 帧" % [from_x, from_x + SPAN, look.mid(spans[k][0]), look.mid(spans[k][0], 1.0), spans[k][1]])
 	return say

@@ -147,6 +147,7 @@ func _new_rain() -> void:
 	if rain != null:
 		rain.queue_free()
 	rain = Rain.new(TIERS[tier]["rain"])
+	rain.cover(main.room.left, main.room.right)
 	stage.add_child(rain)
 
 
@@ -156,8 +157,9 @@ func apply() -> void:
 	var vp: Viewport = main.get_viewport()
 	var env: Environment = stage.env
 	for i: int in stage.lamps.size():
-		stage.lamps[i].shadow_enabled = on["灯影"]
 		stage.lamps[i].light_volumetric_fog_energy = _lamp_fog[i] * t["lamp_fog"]
+	for l: Light3D in stage.casts:
+		l.shadow_enabled = on["灯影"]
 	stage.sun.shadow_enabled = on["逆光影"]
 	stage.sun.directional_shadow_mode = t["sun_splits"]
 	stage.sun.directional_shadow_max_distance = t["sun_far"]
@@ -409,7 +411,7 @@ func _draw() -> void:
 	var ms: float = gpu_now()
 	lines.append(["显卡画一帧 %.2f 毫秒，这会儿每秒 %d 帧　%s　%s" % [ms, Engine.get_frames_per_second(), TIERS[tier]["name"], RenderingServer.get_video_adapter_name()], PAPER])
 	if not forward:
-		lines.append(["这间要用“残石古亭试验房.bat”开才有雾、反射和景深，现在不是", Color(1.0, 0.86, 0.44)])
+		lines.append(["这间要从它自己的“……试验房.bat”开才有雾、反射和景深，现在不是", Color(1.0, 0.86, 0.44)])
 	if measuring != "":
 		lines.append(["正在量：%s……" % measuring, Color(1.0, 0.86, 0.44)])
 	for i: int in PARTS.size() + STYLE.size():

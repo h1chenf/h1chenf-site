@@ -47,7 +47,7 @@ func _init(many: int = 5200) -> void:
 	drops.sub_emitter = drops.get_path_to(splash)
 	# 从正上方量一遍场景有多高，雨丝碰到就停：檐底下、石头底下不下雨。只量一回，不跟着镜头走：它一挪引擎就把整个布景重画一遍
 	roof = GPUParticlesCollisionHeightField3D.new()
-	roof.size = Vector3(64.0, TALL + 2.0, 40.0)
+	roof.size = Vector3(64.0, TALL + 2.0, 40.0)          # 左右多长看房间，见 cover()
 	roof.position = Vector3(0.0, TALL * 0.5, 1.0)
 	roof.resolution = GPUParticlesCollisionHeightField3D.RESOLUTION_1024
 	roof.update_mode = GPUParticlesCollisionHeightField3D.UPDATE_MODE_WHEN_MOVED
@@ -77,6 +77,12 @@ func _system(many: int, life: float, size: Vector3) -> GPUParticles3D:
 	q.material = m
 	g.draw_pass_1 = q
 	return g
+
+
+## 这间从哪儿到哪儿。量高低的那张图两头各多盖十六米：后头的房子镜头看得比打斗的面宽，盖不到的地方雨会穿过屋顶。
+func cover(from: float, to: float) -> void:
+	roof.size.x = to - from + 32.0
+	roof.position.x = (from + to) * 0.5
 
 
 ## 雨丝跟着镜头左右走。

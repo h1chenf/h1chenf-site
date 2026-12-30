@@ -20,6 +20,7 @@ var stage: Stage
 var look: Look
 var skin: Coat
 var sparks: bool = true              ## 架住的火星照不照亮四周
+var stops: Array[Array] = [[0, -0.95], [1, 0.4], [2, -0.95], [0, -9.0], [0, 9.0]]        ## 量帧、拍图挨个站的地方：[哪种镜头, 站哪]，见 shoot.gd
 var _flashes: Array[Array] = []      # [灯, 走了几格]
 var _help: bool = true               # 进来以前按键说明亮着没有
 
@@ -43,7 +44,7 @@ func build() -> void:
 	solid(Rect2(left - 14.0, -8.0, right - left + 28.0, 8.0))
 	solid(Rect2(left - 14.0, 0.0, 14.4, 24.0))
 	solid(Rect2(right - 0.4, 0.0, 14.4, 24.0))
-	stage = Stage.new()
+	stage = _new_stage()
 	stage.name = "布景"
 	add_child(stage)
 	stage.build()
@@ -59,6 +60,11 @@ func build() -> void:
 	layer.add_child(look)
 	look.start(main, stage)
 	main.hero.parried.connect(_on_parried)
+
+
+## 看得见的那一半用哪一套。照着这间再做一间的，改这一处（rooms/street/）。
+func _new_stage() -> Node3D:
+	return Stage.new()
 
 
 ## 布景自己画，这里不画灰模的地。

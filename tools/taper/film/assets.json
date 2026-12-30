@@ -10,7 +10,8 @@
     {"name": "rough_wood", "res": "2k", "for": "柱、梁、檩、椽和塌下来的木头"},
     {"name": "marble_cliff_05", "res": "1k", "for": "远山"},
     {"name": "chinese_cedar_bark", "res": "1k", "for": "枯树"},
-    {"name": "brown_mud_03", "res": "1k", "for": "亭后荒地和田埂"}
+    {"name": "brown_mud_03", "res": "1k", "for": "亭后荒地和田埂"},
+    {"name": "worn_mossy_plasterwall", "res": "1k", "for": "修锁铺外头临街的白灰墙"}
   ],
   "models": [
     {"name": "vintage_oil_lamp", "res": "1k", "tris": 2500, "join": true, "drop": ["flame"], "for": "檐下那盏灯（和木灯笼二选一）"},
