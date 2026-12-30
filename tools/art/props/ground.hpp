@@ -44,7 +44,7 @@ static float slabs(v3 p, int* which, float* over) {
 		const slab& s = S[i];
 		v3 q = e - V((s.x0 + s.x1) * 0.5f + r * LEN, 0, (s.z0 + s.z1) * 0.5f);
 		float hx = (s.x1 - s.x0) * 0.5f, hz = (s.z1 - s.z0) * 0.5f, out = std::fmax(std::fabs(q.x) - hx, std::fabs(q.z) - hz);
-		if (out > 0.14f) { if (out - 0.07f < d) { d = out - 0.07f; w = i; o = p.y - s.up; } continue; }
+		if (out > 0.22f) { if (out - 0.17f < d) { d = out - 0.17f; w = i; o = p.y - s.up; } continue; }       // 断口最多往外鼓十七厘米
 		if (!got) {
 			got = true;
 			dip = 0.015f * groove(p); bump = 0.005f * gnl(p, 2.3f, 13) + 0.0025f * gnl(p, 7.0f, 17); thick = 0.90f + 0.45f * gnl(p, 2.7f, 14);
@@ -209,6 +209,7 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 			float top = k == 0 ? step01(-0.03f, -0.004f, o) * step01(0.5f, 0.9f, n.y) : 0.0f;
 			c.alb = c.alb * (k ? 0.50f : mix(0.88f, 0.125f * (1.0f + 0.9f * fbm(V(u.x * 2.3f, 0, u.z * 5.0f), 3, 351) + 0.5f * step01(0.1f, 0.4f, gn(V(u.x * 7.0f, 0, u.z * 13.0f), 353))), top));      // 路面让脚和雨磨得发黑，断口还是石头本来的颜色
 			c.rough = mix(c.rough, 1.0f, top); c.damp = mix(c.damp, 0.12f, top);
+			if (!k) c.alb = c.alb * mix(1.0f, 0.42f, step01(0.20f, 0.65f, n.x) * step01(0.0f, -0.02f, o));      // 朝着缝的侧面糊着泥，逆光正打在上头，不压就白得抢眼
 		} else {
 			float low = step01(-0.42f, -0.60f, q.y);
 			float t = 0.098f * (1.0f + 0.40f * fbm(u * 4.0f, 3, 321) + 0.22f * gn(u * 46.0f, 323)) * (1.0f + 0.7f * edge) * mix(1.0f, 0.35f, cave) * mix(1.0f, 0.62f, low);

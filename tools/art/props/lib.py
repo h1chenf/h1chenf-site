@@ -144,9 +144,11 @@ class Shape:
             r = np.zeros(len(ask), np.float32)
             self.L.around(len(ask), ask, r)
             r = r.reshape(m, sides + 1) * np.pi / (sides * np.sin(np.pi / sides))     # 棱柱比圆瘦，补回来
+            if not torn:
+                r[-1] *= 0.60                                                           # 梢头收尖
             r[0] *= 0.80                                                                # 头一圈缩进去，藏在粗的那截里
             v = P[:, None] + r[:, :, None] * (np.cos(a)[None, :, None] * N[:, None] + np.sin(a)[None, :, None] * B[:, None])
-            tip = P[-1] + K[-1] * R[-1] * (2.2 if torn else 1.3) + (N[-1] * R[-1] * 0.5 if torn else 0)
+            tip = P[-1] + K[-1] * R[-1] * (2.2 if torn else 4.5) + (N[-1] * R[-1] * 0.5 if torn else 0)
             v = np.concatenate([v.reshape(-1, 3), np.repeat(tip[None], sides, 0)])
             src = np.concatenate([(np.arange(m)[:, None] * sides + np.arange(sides + 1)[None] % sides).ravel(), np.full(sides, m * sides)])
             thin = kind == 2 or w < 0.012
@@ -374,13 +376,14 @@ def srgb(x):
 
 
 def write_maps(name, folder, size, fine, parts):
-    """parts = [(像素, 12 个数)…]；fine = 先按几倍大烘，再缩回来"""
-    S = size * fine
-    full, mask = np.zeros((S * S, 12), np.float32), np.zeros(S * S, bool)
+    """parts = [(像素, 12 个数)…]；size 一个数是方的，(高, 宽) 是长条的；fine = 先按几倍大烘，再缩回来"""
+    H, W = (size, size) if np.isscalar(size) else size
+    H, W = H * fine, W * fine
+    full, mask = np.zeros((H * W, 12), np.float32), np.zeros(H * W, bool)
     for at, o in parts:
         full[at] = o
         mask[at] = True
-    full, mask = spread(full.reshape(S, S, 12), mask.reshape(S, S)), None
+    full, mask = spread(full.reshape(H, W, 12), mask.reshape(H, W)), None
     full = shrink(full, fine)
     nor = full[:, :, 1:4]
     nor = nor / np.maximum(np.linalg.norm(nor, axis=2, keepdims=True), 1e-9)

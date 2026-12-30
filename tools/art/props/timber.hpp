@@ -101,14 +101,14 @@ static Paint wood_paint(v3 p, v3 n, float flow, float cave, float edge) {
 	tim q = grain(p);
 	float r = ringr(q), rim, kn = knot_at(q, &rim), h = ringh(q, r, RINGW, 551), h2 = ringh(q, r + 0.0013f, RINGW * 0.29f, 552);
 	// 风吹雨打多年，木头是银灰的；凸的亮，凹的积黑
-	float t = 0.40f * (0.50f + 0.60f * h + 0.18f * h2) * (1.0f + 0.22f * gn(V(q.a * 150.0f, q.t * 4.0f, q.b * 150.0f), 531) + 0.30f * fbm(V(q.a * 5.0f, q.t * 1.1f, q.b * 5.0f), 3, 532));
+	float t = 0.52f * (0.50f + 0.60f * h + 0.18f * h2) * (1.0f + 0.22f * gn(V(q.a * 150.0f, q.t * 4.0f, q.b * 150.0f), 531) + 0.30f * fbm(V(q.a * 5.0f, q.t * 1.1f, q.b * 5.0f), 3, 532));
 	t *= (1.0f + 0.60f * edge) * mix(1.0f, 0.18f, cave);
 	v3 a = mix(V(0.97f, 1.0f, 1.03f), V(1.14f, 1.0f, 0.82f), step01(-0.1f, 0.4f, gn(V(q.a * 4.0f, q.t * 1.7f, q.b * 4.0f), 533)) * 0.7f) * t;
 	a = mix(a, a * 0.45f, kn * 0.8f + 0.5f * rim);
 	// 潮气：从脚下、断头往里洇，边上一缕一缕的
 	float comb = gn(V(q.a * 60.0f, q.t * 1.8f, q.b * 60.0f), 534) + 0.6f * gn(V(q.a * 16.0f, q.t * 1.2f, q.b * 16.0f), 535);
 	float soak = sat(step01(0.30f, 0.72f, damp_at(p, frame(p)) + 0.30f * comb));
-	a = mix(a, V(0.055f, 0.052f, 0.046f) * (0.75f + 0.8f * h + 0.9f * edge) * mix(1.0f, 0.4f, cave), 0.88f * soak);
+	a = mix(a, V(0.088f, 0.084f, 0.075f) * (0.75f + 0.8f * h + 0.9f * edge) * mix(1.0f, 0.4f, cave), 0.88f * soak);
 	float run = step01(0.55f, 1.3f, flow * (1.0f + 0.8f * comb));
 	a = a * mix(1.0f, 0.62f, run);
 	// 朝天的面、裂缝里头长苔

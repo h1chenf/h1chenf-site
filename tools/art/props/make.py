@@ -21,7 +21,7 @@ SETS = {
         dict(src='wood_b', faces=3600, dense=1.0, step=0.0050, far=0.25),
     ]),
     'zc_tree': dict(size=2048, pieces=[
-        dict(src='tree_a', faces=5200, dense=1.0, step=0.009, far=0.45, thick=True, rain=(40000, 0.012, 260, 0.998)),
+        dict(src='tree_a', faces=5900, dense=1.0, step=0.009, far=0.45, thick=True, rain=(40000, 0.012, 260, 0.998)),
     ]),
 }
 
