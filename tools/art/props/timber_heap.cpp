@@ -15,18 +15,18 @@ static float damp_at(v3 p, const tim& q);
 static float raw(v3 p, const tim& q);
 
 // 一根一行。l、h、w 半长、半厚、半宽（跟 pile 里一样）；两头各是什么样：0 锯平的，1 折断的，2 烂的，3 顺着纹斜着劈下来的；
-// pa、pb 树芯偏在哪儿，定纹路；thin 往右头收细几成；wane 一条边还留着树皮底下的圆棱
-struct stick { float l, h, w; int e0, e1; float pa, pb, thin, wane; };
+// pa、pb 树芯偏在哪儿，定纹路；thin 往右头收细几成；wane 一条边还留着树皮底下的圆棱；tear 折断的茬子撕多长
+struct stick { float l, h, w; int e0, e1; float pa, pb, thin, wane, tear; };
 static const stick ST[] = {
-	{0.250f, 0.1050f, 0.1200f, 0, 1,  0.030f, -0.020f, 0.00f, 0.0f},
-	{0.860f, 0.0290f, 0.0470f, 1, 2,  0.150f,  0.020f, 0.10f, 0.0f},
-	{0.560f, 0.0170f, 0.0950f, 1, 0, -0.110f,  0.030f, 0.00f, 1.0f},
-	{0.700f, 0.0210f, 0.0600f, 3, 0,  0.080f, -0.090f, 0.05f, 0.0f},
-	{0.420f, 0.0380f, 0.0400f, 2, 1,  0.005f,  0.006f, 0.20f, 0.0f},
-	{0.360f, 0.0240f, 0.1100f, 1, 1, -0.060f, -0.060f, 0.00f, 0.0f},
-	{0.620f, 0.0150f, 0.0260f, 0, 3,  0.060f,  0.110f, 0.10f, 0.0f},
-	{0.470f, 0.0250f, 0.0300f, 1, 2, -0.080f,  0.040f, 0.12f, 1.0f},
-	{0.300f, 0.0170f, 0.0700f, 1, 3,  0.120f, -0.030f, 0.00f, 0.0f},
+	{0.250f, 0.1050f, 0.1200f, 0, 1,  0.030f, -0.020f, 0.00f, 0.0f, 0.105f},
+	{0.860f, 0.0290f, 0.0470f, 1, 2,  0.150f,  0.020f, 0.10f, 0.0f, 0.170f},
+	{0.560f, 0.0170f, 0.0950f, 1, 0, -0.110f,  0.030f, 0.00f, 1.0f, 0.120f},
+	{0.700f, 0.0210f, 0.0600f, 3, 0,  0.080f, -0.090f, 0.05f, 0.0f, 0.150f},
+	{0.420f, 0.0380f, 0.0400f, 2, 1,  0.005f,  0.006f, 0.20f, 0.0f, 0.090f},
+	{0.360f, 0.0240f, 0.1100f, 1, 1, -0.060f, -0.060f, 0.00f, 0.0f, 0.075f},
+	{0.620f, 0.0150f, 0.0260f, 0, 3,  0.060f,  0.110f, 0.10f, 0.0f, 0.120f},
+	{0.470f, 0.0250f, 0.0300f, 1, 2, -0.080f,  0.040f, 0.12f, 1.0f, 0.110f},
+	{0.300f, 0.0170f, 0.0700f, 1, 3,  0.120f, -0.030f, 0.00f, 0.0f, 0.085f},
 };
 static const int NS = sizeof(ST) / sizeof(ST[0]);
 // 节疤和干裂按根写：第 i 根的 t 从 4*i 数起
@@ -39,11 +39,11 @@ static const split SPLIT[] = {
 #include "timber.hpp"
 
 static inline v3 own(v3 p, int i) { v3 e = p - POSE[i].at; return V(dot(e, POSE[i].x), dot(e, POSE[i].y), dot(e, POSE[i].z)); }
-static float end_d(float over, float a, float b, int kind, int s, float w) {             // over：过了头多远
+static float end_d(float over, float a, float b, int kind, int s, float w, float tear) {             // over：过了头多远
 	if (kind == 0) return over + 0.004f * gn(V(a * 18.0f, b * 18.0f, (float)s), 21) + 0.03f * b;
-	if (kind == 1) return (over + 0.055f - spikes(a * 1.4f, b, 0.030f, 0.17f, s) - 0.45f * spikes(a * 1.4f, b, 0.011f, 0.08f, s + 1) + 0.35f * std::fabs(b - 0.3f * w)) * 0.34f;
+	if (kind == 1) return (over + 0.33f * tear - spikes(a * 1.4f, b, 0.022f + 0.10f * w, tear, s) - 0.40f * spikes(a * 1.4f, b, 0.011f, 0.45f * tear, s + 1) + 0.35f * std::fabs(b - 0.3f * w)) * 0.34f;
 	if (kind == 2) return (over + 0.030f + 0.055f * gn(V(a * 16.0f, b * 16.0f, (float)s), 22) + 0.030f * facets(V(over, a, b), 0.036f, s)) * 0.70f;
-	return (over + 0.020f + 2.6f * (b + w) * 0.5f + 1.2f * a - 0.6f * spikes(a, b, 0.014f, 0.14f, s)) * 0.30f;
+	return (over + 0.020f + 2.6f * (b + w) * 0.5f + 1.2f * a - 0.6f * spikes(a, b, 0.016f, 0.8f * tear, s)) * 0.30f;
 }
 static float stick_d(v3 q, int i) {
 	const stick& s = ST[i];
@@ -55,8 +55,8 @@ static float stick_d(v3 q, int i) {
 	if (s.wane > 0) d = smax(d, 0.80f * q.z + 0.60f * q.y - (0.80f * w - 0.006f + 0.010f * gn(V(t * 3.0f, 0.5f, 2.5f), 3)), 0.010f);
 	d += (0.0030f + 0.0045f * big) * chips(V(t * 0.45f, q.y, q.z), 0.050f + 0.05f * big, 5) + (0.0030f + 0.0070f * big) * gullies({t, q.y, q.z});
 	d = cracks(d, {t, q.y, q.z});
-	d = smax(d, end_d(-q.x - s.l, q.y, q.z, s.e0, 31 + i * 7, w), 0.003f);
-	d = smax(d, end_d(q.x - s.l, q.y, q.z, s.e1, 34 + i * 7, w), 0.003f);
+	d = smax(d, end_d(-q.x - s.l, q.y, q.z, s.e0, 31 + i * 7, w, s.tear), 0.003f);
+	d = smax(d, end_d(q.x - s.l, q.y, q.z, s.e1, 34 + i * 7, w, s.tear), 0.003f);
 	return d;
 }
 struct place { v3 p; tim q; int k; float d; };
@@ -73,7 +73,7 @@ static float damp_at(v3 p, const tim& q) {
 	int i = where(p).k; float x = q.t - 4.0f * i, end = 0;
 	if (ST[i].e0 == 2) end = step01(-ST[i].l + 0.13f, -ST[i].l, x);
 	if (ST[i].e1 == 2) end = std::fmax(end, step01(ST[i].l - 0.13f, ST[i].l, x));
-	return std::fmax(step01(0.075f, 0.005f, p.y + 0.03f * gn(p * 5.0f, 81)), 0.9f * end);
+	return std::fmax(0.62f * step01(0.075f, 0.005f, p.y + 0.03f * gn(p * 5.0f, 81)), 0.66f * end);
 }
 static float raw(v3 p, const tim& q) {
 	int i = where(p).k; float x = q.t - 4.0f * i, r = 0;

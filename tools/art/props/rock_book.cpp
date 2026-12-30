@@ -16,11 +16,12 @@ static inline float lie0(v3 q) { return q.y + 0.10f * q.z + 0.05f * q.x + 0.016f
 static const v3 KNOB = {0.0f, 0.560f, 0.170f};
 static float relief(float v, float w) {
 	v3 q = V(0.3f, v, w);
-	float r = 0.046f * gn(q * 1.5f, 11) + 0.020f * facets(q, 0.44f, 12);
-	r += 0.020f * strata(lie0(q), q, 0.105f, 15, 0.55f, 0.07f) + 0.007f * strata(lie0(q) + 0.01f, q, 0.032f, 16, 0.35f, 0.10f);        // 一层断在一处，层和层之间是一道道坎
+	float r = 0.046f * gn(q * 1.5f, 11) + 0.024f * facets(q, 0.50f, 12);
+	float busy = step01(0.02f, 0.22f, gn(q * 1.9f + V(0, 9, 0), 20));                                             // 细层只在一小片上看得出来，大半是平平的断面；满脸都是坎就成了瓦楞
+	r += 0.026f * strata(lie0(q), q, 0.230f, 15, 0.50f, 0.05f) + 0.006f * busy * strata(lie0(q) + 0.01f, q, 0.045f, 16, 0.35f, 0.10f);     // 一层断在一处，层和层之间是一道坎
 	float dy = v - 1.10f, dz = w + 0.46f, far = std::sqrt(dy * dy + dz * dz), a = std::atan2(dz, -dy);      // 从顶上靠后那个角裂起
 	float some = step01(-0.10f, 0.20f, gn(q * 2.1f, 17)) * step01(0.30f, 0.80f, far);                        // 羽毛纹只在离得远的几片上看得出来
-	r += 0.013f * ridge(V(a * 7.0f, far * 1.6f, 2.5f), 2, 13) * some;
+	r += 0.009f * ridge(V(a * 5.0f, far * 1.2f, 2.5f), 2, 13) * some * (1.0f - busy);
 	// 燧石疙瘩：扁的、一头大一头小，顺着岩层长
 	float ky = (lie0(q) - KNOB.y) / 0.045f + 0.5f * gn(q * 9.0f, 18), kz = (w - KNOB.z) / (0.115f + 0.05f * gn(q * 5.0f, 19));
 	float k = 1.0f - ky * ky - kz * kz;
@@ -28,8 +29,8 @@ static float relief(float v, float w) {
 	return r;
 }
 // 左半：躺在自己的背上，断面朝右上；右半躺得更平，转开一点，滑远半尺
-static inline v3 left_half(v3 p) { return into(p - V(-0.070f, 0.055f, 0.00f), 0.08f, 0.03f, 1.020f); }
-static inline v3 right_half(v3 p) { return into(p - V(0.150f, 0.030f, 0.06f), -0.17f, -0.05f, -1.350f); }
+static inline v3 left_half(v3 p) { return into(p - V(-0.070f, 0.055f, 0.00f), 0.34f, 0.03f, 1.020f); }
+static inline v3 right_half(v3 p) { return into(p - V(0.150f, 0.030f, 0.06f), -0.30f, -0.05f, -1.270f); }
 static float half(v3 q, float s) {                       // s = -1 左半（u < 0 那边），1 右半
 	v3 w = q + V(gn(q * 1.5f, 1), 0.4f * gn(q * 1.5f + V(31, 0, 0), 2), gn(q * 1.5f + V(0, 47, 0), 3)) * 0.070f;
 	float rim, d = hull(w, H, 15, 0.045f, &rim);
@@ -65,7 +66,7 @@ static inline bool is_left(v3 p) { return half(left_half(p), -1) < half(right_ha
 static inline v3 own(v3 p, bool l) { return l ? left_half(p) : right_half(p); }
 static inline float open_(v3 q) { return std::fabs(q.x - relief(q.y, q.z)); }                    // 离断面多远
 static float lie(v3 p) { return lie0(own(p, p.x < 0.04f)) + 1.0f; }
-static float torn(v3 p) { v3 q = own(p, p.x < 0.04f); return step01(0.024f, 0.010f, open_(q)) * step01(-0.02f, 0.06f, q.y); }
+static float torn(v3 p) { v3 q = own(p, p.x < 0.04f); return step01(0.050f, 0.026f, open_(q)) * step01(-0.04f, 0.02f, q.y); }
 static float gutter(v3 p) { return 0.0f; }
 extern "C" void prepare() {
 	if (form_only(base)) return;
@@ -94,6 +95,8 @@ static float crown(v3 p) {
 static float sore(v3 p) { return (1.0f - torn(p)) * sat(0.7f * step01(0.0f, 0.30f, gn(p * 2.2f, 90)) + 0.05f); }
 static const float FILM = 0.5f;
 static const float PITS = 0.70f;
+#define DENT 0.25f
+#define MOSSY(p) (1.0f - 0.92f * torn(p))
 #define OWN_SKIN
 #include "limestone.hpp"
 // 燧石：黑的、滑的，断开像玻璃，外头一圈白皮
@@ -112,8 +115,16 @@ static float skin(v3 p) {
 }
 static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 	Paint c = rock_paint(p, n, flow, ao, cave, edge);
+	// 断面朝着光，颜色得压下来，不然一片白；掰开有几年了，顶边上的黑水顺着断面往下淌了几道，低处糊着泥
+	float t = torn(p);
+	if (t > 0) {
+		v3 q = own(p, p.x < 0.04f);
+		float run = step01(0.10f, 0.42f, gn(V(q.z * 7.0f, q.y * 0.9f, 3.5f), 195) + 0.35f * gn(V(q.z * 24.0f, q.y * 2.0f, 1.5f), 196)) * step01(0.25f, 0.95f, q.y);
+		float silt = step01(0.26f, 0.05f, p.y + 0.06f * gn(p * 5.0f, 197));
+		c.alb = c.alb * mix(1.0f, 0.62f * (1.0f - 0.42f * run) * (1.0f - 0.35f * silt), t);
+	}
 	float rim, f = flint(p, &rim);
-	c.alb = mix(c.alb, V(0.62f, 0.61f, 0.57f), 0.6f * rim);
+	c.alb = mix(c.alb, V(0.44f, 0.43f, 0.40f), 0.6f * rim);
 	c.alb = mix(c.alb, V(0.060f, 0.062f, 0.066f) * (1.0f + 0.5f * gn(p * 21.0f, 193) + 0.6f * edge), f);
 	c.rough = mix(c.rough, 0.46f, f * 0.9f);
 	return c;

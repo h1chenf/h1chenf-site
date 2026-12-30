@@ -1,7 +1,8 @@
 // 只剩硬芯的木头：一根一尺半粗的大方料泡烂了大半。左头还是方的，往右外头那层一片片烂没了，只剩当中一根硬芯；
 // 节疤比木头还硬，烂不掉，一轮一轮支棱在芯子外头。它们的头都断在从前那个方料的面上，所以看得出整根料原来有多粗。
-// 整根料一直平平地趴在泥里没人动过：烂空的那截，芯子靠朝下的几根节疤垫着，往右慢慢塌下去，梢头搭在泥上。
+// 整根料一直平平地趴在泥里没人动过：烂空的那截，芯子靠朝下的几根节疤垫着，往右慢慢塌下去，梢头挨着泥。
 // 影子：左边一大截实的，往右忽然只剩一副骨头，底下透着亮。脚别做高、梢头别翘，不然像一只长脚的活物。
+#define SHELTER 0.30f
 #include "core.hpp"
 static const box BOX = {{-1.62f, -0.13f, -0.60f}, {1.56f, 0.62f, 0.66f}};
 #include "erode.hpp"
@@ -32,7 +33,7 @@ static void setup() {
 	v3 c = V(-1.330f, 0.150f, 0.030f);
 	for (int i = 0; i <= N; i++) {
 		float t = i * LONG / N, s = t / LONG, free = step01(0.40f, 0.70f, s);
-		float rise = 0.006f - 0.076f * free + free * (0.050f * std::sin(t * 6.3f) + 0.03f * std::sin(t * 13.0f)), yaw = 0.07f + free * 0.055f * std::sin(t * 5.1f + 1.0f);      // 方料是直的，芯子也就是直的，只有一点点拧
+		float rise = 0.006f - 0.088f * free + free * (0.050f * std::sin(t * 6.3f) + 0.03f * std::sin(t * 13.0f)), yaw = 0.07f + free * 0.055f * std::sin(t * 5.1f + 1.0f);      // 方料是直的，芯子也就是直的，只有一点点拧
 		v3 d = V(std::cos(rise) * std::cos(yaw), std::sin(rise), std::cos(rise) * std::sin(yaw)), u = norm(V(0, 1, 0) - d * d.y), z = cross(d, u);
 		float o = 0.30f;                                                        // 整根往镜头这边歪十几度，看得见两面
 		C[i] = c; T_[i] = d; A[i] = u * std::cos(o) + z * std::sin(o); B[i] = z * std::cos(o) - u * std::sin(o);
@@ -143,8 +144,8 @@ static const place& where(v3 p) {                                               
 	return o;
 }
 static tim frame(v3 p) { return where(p).q; }
-// 泥：左头陷得深，四周挤起来一圈，往右摊薄到没有；每只脚踩出来的一小坨
-static v3 FOOT_[8], TIP_; static int NFOOT = 0;
+// 泥：左头陷得深，四周挤起来一圈；往右是薄薄一道淤泥，节疤的脚陷在里头。别一只脚一小坨，太阳一照就是一个个亮点子
+static v3 FOOT_[8]; static int NFOOT = 0;
 static float mud_y(v3 p) {
 	float x = p.x + 0.05f * gn(p * V(2.0f, 0, 2.0f), 191), z = p.z - 0.03f - 0.07f * (p.x + 1.33f) + 0.03f * gn(p * V(3.0f, 0, 3.0f), 192);
 	float side = std::fabs(z), wide = 0.230f, n = gn(p * V(3.4f, 0, 3.4f), 193);
@@ -156,9 +157,10 @@ static float mud_y(v3 p) {
 		float q = std::sqrt(sqr(p.x - FOOT_[i].x) + sqr(p.z - FOOT_[i].z)) * (1.0f + 0.35f * gn(p * V(14.0f, 0, 14.0f), 197 + i));
 		y = std::fmax(y, (0.020f + std::fmax(FOOT_[i].y, 0.0f)) * step01(0.170f, 0.020f, q) - 0.006f - 0.10f * step01(0.130f, 0.220f, q));      // 泥要够着脚
 	}
-	{                                                                                   // 梢头搭着的地方，泥让它压出一道浅印，两边挤起来一点
-		float u = (p.x - 1.27f) / 0.22f, w = (p.z - TIP_.z) * (1.0f + 0.3f * gn(p * V(9.0f, 0, 9.0f), 199));
-		y = std::fmax(y, 0.040f * std::exp(-sqr(u) - sqr(w / 0.12f)) - 0.016f - 0.07f * step01(0.9f, 1.6f, std::sqrt(u * u + sqr(w / 0.15f))));
+	{                                                                                   // 从断口到梢头，底下积着一道淤泥，节疤的脚都陷在里头
+		int i = clampf((p.x - C[0].x) / (LONG / N), 0, N);
+		float u = step01(-0.62f, -0.30f, p.x) * step01(1.44f, 1.12f, p.x), w = std::fabs(p.z - C[i].z - 0.04f * gn(p * V(2.0f, 0, 2.0f), 187)) / (0.150f + 0.070f * gn(p * V(2.3f, 0, 2.3f), 188));
+		y = std::fmax(y, (0.036f + 0.024f * gn(p * V(4.2f, 0, 4.2f), 190)) * std::exp(-w * w) * u - 0.012f - 0.09f * step01(0.9f, 1.7f, w + 1.2f * (1.0f - u) + 0.45f * gn(p * V(7.0f, 0, 7.0f), 189)));
 	}
 	return y;
 }
@@ -179,7 +181,7 @@ static float damp_at(v3 p, const tim& q) {
 static float raw(v3 p, const tim& q) { return 0.0f; }
 static v3 along(v3 p) { tim q = on(p); return T_[(int)clampf(q.t / (LONG / N), 0, N)]; }
 extern "C" void ready() {
-	setup(); NFOOT = 0; TIP_ = C[N - 3];
+	setup(); NFOOT = 0;
 	for (peg& k : PEG) {
 		int i = clampf(k.t / (LONG / N), 0, N - 1); float a = k.ang * 0.01745329f;
 		k.p = C[i]; k.d = norm((A[i] * std::cos(a) + B[i] * std::sin(a)) + T_[i] * k.lean);

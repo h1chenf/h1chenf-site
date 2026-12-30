@@ -1,5 +1,6 @@
 // 细腰石：水面在它脚上咬了几百年，咬出一道平顶的深槽，后来脚底下一软，整块往右歪过去，槽也跟着斜了。
-// 往右探的那头悬着，已经掉了一角，掉下来的就靠在脚边。影子是一块歪着的砧子，头重脚轻。
+// 往右探的那头悬着，已经掉了一角，掉下来的滚到跟前。影子是一块歪着的砧子，头重脚轻。
+// 脚别做成圆包，右边也别紧挨着放石头：圆包加一个伸出来的头，背上再驮一块，就是驮碑的龟。
 #include "core.hpp"
 static const box BOX = {{-1.00f, -0.12f, -0.74f}, {1.20f, 1.72f, 0.80f}};
 #include "erode.hpp"
@@ -22,7 +23,7 @@ static float bite(v3 q) {
 	float l = std::sqrt(q.x * q.x + q.z * q.z) + 1e-5f, c = q.x / l;
 	float far = mix(0.250f, c > 0 ? 0.590f : 0.330f, c * c) + 0.070f * gn(V(q.x / l * 1.7f, 0.5f, q.z / l * 1.7f), 42);
 	float t = ROOF + 0.012f * gn(q * V(2.2f, 0, 2.2f), 43) - lie0(q);                      // 槽顶往下多少
-	float a = far * step01(-0.004f, 0.012f, t) * mix(0.26f, 1.0f, 1.0f - step01(0.02f, 0.40f, t)) * step01(ROOF + 0.10f, ROOF - 0.10f, t);
+	float a = far * step01(-0.004f, 0.012f, t) * mix(0.20f, 1.0f, 1.0f - step01(0.09f, 0.27f, t)) * step01(ROOF + 0.10f, ROOF - 0.10f, t);
 	// 上头还有一道老的、浅的
 	float u = ROOF + 0.215f - lie0(q);
 	a = std::fmax(a, 0.24f * far * step01(-0.010f, 0.015f, u) * (1.0f - step01(0.02f, 0.13f, u)) * step01(-0.25f, 0.15f, gn(q * 1.7f, 44)));
@@ -44,7 +45,7 @@ static float rock(v3 q) {
 	d = smax(d, std::fmin(y - 1.215f, ledge - 0.02f), 0.010f);
 	d = smax(d, std::fmin(y - 1.085f, ledge - 0.54f + 0.5f * q.z), 0.010f);
 	// 槽里头是水泡圆了的：没有棱面、没有一级一级的层，只有一窝一窝的浅坑
-	float t = ROOF - y, in = step01(-0.005f, 0.030f, t) * step01(ROOF * 0.96f, ROOF * 0.55f, t), wash = hull(w, H, 13, 0.10f);
+	float t = ROOF - y, in = step01(-0.005f, 0.030f, t) * step01(ROOF * 0.66f, ROOF * 0.36f, t), wash = hull(w, H, 13, 0.10f);
 	if (in > 0) d = mix(d, wash + 0.020f * gn(q * V(3.1f, 5.0f, 3.1f), 47) - 0.026f * step01(0.75f, 0.10f, worley(q * V(6.5f, 9.0f, 6.5f), 48).f1), 0.85f * in);
 	d += bite(q);
 	d = smax(d, std::fmin(lost(q), 0.900f - q.y), 0.008f);
@@ -52,10 +53,10 @@ static float rock(v3 q) {
 }
 struct lump { v3 at, r; float yaw, pitch, roll; };
 static const lump L[] = {
-	{{ 0.770f, 0.085f, 0.130f}, {0.235f, 0.125f, 0.170f},  0.25f,  0.10f, -0.30f},
-	{{ 0.480f, 0.010f, 0.560f}, {0.095f, 0.065f, 0.080f}, -0.45f,  0.20f,  0.20f},
-	{{ 1.060f, 0.000f, 0.380f}, {0.065f, 0.048f, 0.055f},  0.70f,  0.10f, -0.20f},
-	{{-0.560f, 0.000f, 0.580f}, {0.115f, 0.070f, 0.085f},  0.30f, -0.18f,  0.15f},
+	{{ 0.300f, 0.060f, 0.600f}, {0.200f, 0.115f, 0.150f},  0.95f,  0.16f, -0.24f},
+	{{ 0.700f, 0.006f, 0.480f}, {0.085f, 0.058f, 0.070f}, -0.45f,  0.20f,  0.20f},
+	{{ 1.000f, 0.000f, 0.180f}, {0.060f, 0.042f, 0.052f},  0.70f,  0.10f, -0.20f},
+	{{-0.660f, 0.000f, 0.520f}, {0.105f, 0.062f, 0.080f},  0.30f, -0.18f,  0.15f},
 };
 static float base(v3 p) {
 	float d = rock(up(p));

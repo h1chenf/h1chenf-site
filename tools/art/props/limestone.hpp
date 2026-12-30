@@ -28,9 +28,12 @@
 #define WETROUGH 0.40f               // 挂着水的地方多滑
 #endif
 // 苔和泥长在哪儿：脚下、朝天又背风的台子上
+#ifndef MOSSY
+#define MOSSY(p) 1.0f                    // 苔肯不肯长：新掰开的断面写小，苔是一粒粒鼓出来的，长在平断面上像鱼鳞
+#endif
 static float moss_at(v3 p, v3 n) {
 	float low = step01(LOW, LOW * 0.08f, FOOT(p) + LOW * 0.38f * gn(p * 5.0f, 171)), top = step01(0.45f, 0.85f, n.y) * step01(LOW * 3.6f, LOW * 1.7f, FOOT(p)) * step01(0.0f, 0.25f, gn(p * 3.3f, 173));
-	return sat(std::fmax(low * step01(-0.35f, 0.25f, n.y + 0.9f * gn(p * 9.0f, 175)), 0.9f * top));
+	return sat(std::fmax(low * step01(-0.35f, 0.25f, n.y + 0.9f * gn(p * 9.0f, 175)), 0.9f * top)) * MOSSY(p);
 }
 static float sut(v3 p) {
 	float y = bed(p), r = 9.0f;
