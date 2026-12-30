@@ -1,0 +1,97 @@
+{
+ "land": {
+  "tex": "@STOCK@/tex",
+  "path": false,
+  "bank": false,
+  "back": true,
+  "water": false
+ },
+ "items": [
+  {
+   "glb": "@MODELS@/zc_cliff_a.glb",
+   "tex": "@TEX@",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "damp": 1,
+   "wet": 0.6
+  },
+  {
+   "glb": "@LIB@/模型/zc_road.glb",
+   "tex": "@LIB@/贴图",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
+   "glb": "@STOCK@/models/boulder_01.glb",
+   "tex": "@STOCK@/tex",
+   "at": [
+    5.4,
+    -0.8,
+    1.6
+   ],
+   "wet": 0.6
+  }
+ ],
+ "shots": [
+  {
+   "name": "a_play",
+   "view": 10.5,
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "hero": [
+    0.4,
+    0.2
+   ],
+   "foot": 0.42,
+   "wait": 12
+  },
+  {
+   "name": "a_sight",
+   "view": 14,
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "hero": [
+    0.4,
+    0.2
+   ],
+   "foot": 0.62,
+   "wait": 12
+  },
+  {
+   "name": "a_near",
+   "view": 3.2,
+   "at": [
+    1.6,
+    -2.2,
+    1.6
+   ],
+   "foot": 0.5,
+   "dof": false
+  },
+  {
+   "name": "a_near2",
+   "view": 3.2,
+   "at": [
+    -2.0,
+    -2.2,
+    1.6
+   ],
+   "foot": 0.5,
+   "dof": false
+  }
+ ]
+}

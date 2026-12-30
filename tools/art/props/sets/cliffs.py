@@ -1,0 +1,10 @@
+"""崖壁和水岸这条串的清单。怎么写见 nature.py 开头。大件的格子、淋雨都放粗：一个像素五六毫米，格子三厘米够了。"""
+FALL = (260000, 0.030, 900, 0.998)          # 淋多少滴、格子多密、走多少步、一步剩几成
+SETS = {
+    'zc_cliff_a': dict(size=2048, rays=6, pieces=[
+        dict(src='cliff_a', faces=14000, dense=1.0, step=0.028, far=2.6, front=True, rain=FALL, window={1: (-8.5, -0.44)}),
+    ]),
+    'zc_cliff_b': dict(size=2048, rays=6, pieces=[
+        dict(src='cliff_b', faces=16000, dense=1.0, step=0.034, far=3.0, front=True, rain=FALL),
+    ]),
+}

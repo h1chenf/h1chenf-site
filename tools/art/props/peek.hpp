@@ -21,8 +21,8 @@ extern "C" void peek(int w, int h, float cx, float cy, float cz, float view, flo
 			float col = 0.165f;
 			if (t > 0) {
 				v3 p = eye + d * t, n = slope(f, p, px_m * 0.5f);
-				float ao = open_sky(p + n * 0.01f, n, 20, ao_reach, mixh(x * 9973 + y * 131 + s), body, 0.02f);
-				float sh = dot(n, key) > 0 ? (march(p + n * 0.02f, key, 0.02f, 7.0f, body, 0.004f) < 0 ? 1.0f : 0.0f) : 0.0f;
+				float ao = open_sky(p + n * 0.01f, n, 14, ao_reach, mixh(x * 9973 + y * 131 + s), f, 0.02f);
+				float sh = dot(n, key) > 0 ? (march(p + n * 0.02f, key, 0.02f, 7.0f, f, 0.004f) < 0 ? 1.0f : 0.0f) : 0.0f;
 				if (film) {
 					float cave, edge; relief(p, n, cave, edge);
 					Paint m = paint(p, n, FLOW.at(p + n * (FLOW.h * 0.3f)), ao, cave, edge);
