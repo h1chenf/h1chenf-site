@@ -440,6 +440,7 @@ class Kit:
         self.name, self.ground, self.r = name, ground, np.random.default_rng(seed)
         self.woods, self.ropes, self.cords, self.stale, self.rigs = [], [], {}, True, {}
         self.both = False                                                  # 两面都会给人看见的（能转半圈摆的），背面不省像素
+        self.origins = {}                                                  # 几块隔开摆着、一起烘的：每一块的原点在哪，写出去时各自挪回来
 
     def wood(self, a, b, up=(0, 1, 0), w=.2, h=None, piece='a', faces=180, dense=(1, 1, 1), **kw):
         x = Wood(a, b, up, w, h, piece, faces, dense, **dict(dict(seed=len(self.woods) + 1), **kw))
@@ -713,6 +714,8 @@ class Kit:
                 bones, skin = self.rigs[q]
                 J, W = zip(*(skin(m['v'].astype(float) if m['bone'] is None else np.repeat(np.atleast_2d(np.asarray(m['bone'], float)), len(m['v']), 0)) for m in ms))
                 pieces[-1][1].update(bones=bones, J=np.concatenate(J), W=np.concatenate(W))
+        for name, m in pieces:
+            m['v'] = m['v'] - np.asarray(self.origins.get(name[-1], (0, 0, 0)), np.float32)
         write_model(os.path.join(out, 'models', self.name + '.glb'), self.name, pieces)
         for name, m in pieces:
             e = m['v'].max(0) - m['v'].min(0)
