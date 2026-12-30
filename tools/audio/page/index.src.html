@@ -22,6 +22,8 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--fire);outline-o
 h1{font:900 clamp(32px,5.4vw,52px)/1.08 "Noto Serif SC",serif;margin:0 0 12px;max-width:12em;text-wrap:balance}
 #stage>.wrap{width:100%;margin-block:0}
 #stage p{margin:0;max-width:30em;color:#d9d6cf}
+#see{background:none;padding-inline:0;font-weight:500;text-decoration:underline;text-decoration-color:var(--fire);text-decoration-thickness:2px;text-underline-offset:7px}
+#see:hover{color:#ffd9a0}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 #go button{background:rgba(12,13,13,.82)}
 #go button:hover{background:#2f3334}
@@ -98,7 +100,8 @@ input[type=range]{accent-color:var(--fire);width:150px;height:44px}
 <div id="stage">
 <canvas id="c" aria-hidden="true"></canvas>
 <div class="wrap"><h1>戴上耳机，<br>从铺子走到打完鹤</h1>
-<p>头一个钮放三十多秒，第一章里碰得到的差不多都响一遍。想细听，往下一样一样点。标着“暂用”的已经装进游戏，打铁声先用铁砧，砍中先用利刀，哪种听着不对就点别的换上，抄下最底下那一行发给我。</p></div>
+<p>头一个钮放三十多秒，第一章里碰得到的差不多都响一遍。想细听，往下一样一样点。标着“暂用”的已经装进游戏，打铁声先用铁砧，砍中先用利刀，哪种听着不对就点别的换上，抄下最底下那一行发给我。</p>
+<button id="see">新添的一块：每一招，看着动作听</button></div>
 <div class="wrap"><p id="now" role="status">声音还在下</p>
 <div class="row" id="go">
 <button id="tour">从铺子走到打完鹤</button><button id="fight">打一段</button><button id="walk" aria-pressed="false">走</button><button id="run" aria-pressed="false">跑</button><button id="arc">从裸影走到披衣</button><button id="stop">停</button>
@@ -357,6 +360,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  else if(d.a)ACT[d.a](b);
  else if(b.id==='walk'||b.id==='run')move(b.id);
  else if(b.id==='arc'||b.id==='fight'||b.id==='tour')ACT[b.id]();
+ else if(b.id==='see')$('moves').scrollIntoView({behavior:calm?'auto':'smooth'});
  else if(b.id==='stop'){if(!ctx)return;halt();endSeq();rainNow=0;quiet=1;bed();if(rainSrc){rainSrc[1].gain.setTargetAtTime(0,ctx.currentTime,.15);rainSrc[0].stop(ctx.currentTime+1);rainSrc=null}marks()}
  else if(b.id==='dry'){S.off=!S.off;boot();rain();save();marks()}
  else if(b.id==='copy'){const ok=()=>{b.textContent='抄好了，去发给我';setTimeout(()=>b.textContent='抄下这一行',2400)},no=()=>{getSelection().selectAllChildren($('line'));b.textContent='已经选中，自己复制一下'};(navigator.clipboard?.writeText(line())||Promise.reject()).then(ok,no)}});

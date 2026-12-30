@@ -45,7 +45,7 @@ bash tools/audio/setup.sh
 | 选档三声 | `make5.py menu_kindle menu_out menu_ember`，`levels5.py`、`qa5.py` 同上 |
 | 崖边的风、廊桥底下的水、灯火 | `make_beds.py wind stream flame`，头尾接得上。`t_flame.py` 量灯火在屋里、崖边各露出多少 |
 | 给游戏的包 | `pack_game.py`，再 `pack3.py`、`pack4.py`、`pack5.py`（后头写 `table` 就只改表，写名字开头，比如 `map_`，就只压这几样）、`pack6.py`（招里头的动静，后头写 `table` 就只改表）。装哪一种改前两个里头的 `PICK`。`t_ogg.py` 查存成 ogg 走没走样 |
-| 试听页里带声音的片子 | 把 `taper/` 拷一份到 `/tmp/sfx/gm/`，先 `--import` 一遍，再 `film/all.sh`：四段壳各把十一招对着木桩放一遍，画面和声音一起录，一段六七分钟；`film/film_cut.py` 剪开，写好每一声在第几秒。`film/量多远.gd` 量桩子立多远每一下都砍得到 |
+| 试听页里带声音的片子 | 把 `taper/` 拷一份到 `/tmp/sfx/gm/`，先 `--import` 一遍，再 `film/all.sh`：四段壳各把十一招对着木桩放一遍，画面和声音一起录，一段六七分钟；`film/film_cut.py` 剪开，写好每一声在第几秒，`film/t_film.py` 查声音是不是真从那儿起来。`film/量多远.gd` 量桩子立多远每一下都砍得到 |
 | 试听页 | `page_audio.py rain`（再 `hit`、`a`、`b`、`d`、`body`、`foes`、`acts`、`beds`），`page_build.py`，网页源文件是 `page/index.src.html`。`page_test.js`、`page_test3.js`、`page_test4.js`、`page_test7.js`、`page_test8.js` 每个钮点一遍，`page_race.js` 试声音没下完就连着点，`page_rec.js` 把页面放出来的录下来，`t_page.py` 量它 |
 
 每样都是做十几到三十几遍，用听声模型刷掉像铃、像玩具枪、像放屁的，剩下的里头挑最稳的几个。机器只刷次品，好不好听听用户的。
@@ -68,6 +68,8 @@ bash tools/audio/setup.sh
 - 很短的声音，前后要垫一截空白再量。菜单里挪一格只有三十毫秒，比 `part` 的一个窗口还短，头一下落在窗口边上，会量小两三倍。`levels5.py` 垫了，`t_short.py` 把整包短的都查一遍。
 - `crisp.py`：脆不脆。看力气有多少在 2 千到 9 千赫兹，还有尖不尖。真铁砧是 81%、3.2。
 - `t_diff2.py`：两种备选像不像。
+- `t_speaker.py`：换成笔记本喇叭（250 赫兹以下出不来）、只剩一只喇叭，各还剩多少。
+- `t_duck.py`：打中那一下把雨压低有没有用。量过，压 6 分贝只多露出不到一成，雨会一抽一抽的，所以游戏里不压。
 - `t_stack.py`、`t_stack3.py`：几样叠在一起破不破、打铁声还脆不脆。
 - `rec3.py`、`rec_look.py`、`rec_steps.py`：量从 Godot 里录下来的一段。录的办法见 `引擎里录一段.gd`。
 
