@@ -7,7 +7,7 @@ SETS = {
     'zc_stump_torn': dict(size=2048, rays=5, pieces=[dict(src='stump_torn', careful='round', faces=8500, dense=1.0, step=0.0065, far=0.35, thick=True, rain=(40000, 0.010, 200, 0.998), twig=0.9)]),
     'zc_vine_hang': dict(size=2048, rays=5, pieces=[dict(src='vine_hang', careful='round', faces=7000, dense=1.0, step=0.0055, far=0.20, thick=True, twig=0.8, rain=(30000, 0.008, 300, 0.998))]),
     'zc_snag_rock': dict(size=2048, rays=5, pieces=[dict(src='snag_rock', careful='round', faces=12500, dense=1.0, step=0.009, far=0.45, thick=True, rain=RAIN, twig=0.55)]),
-    'zc_snag_lean': dict(size=2048, rays=5, pieces=[dict(src='snag_lean', careful='round', faces=12000, dense=1.0, step=0.009, far=0.45, thick=True, rain=RAIN, twig=0.50)]),
+    'zc_snag_lean': dict(size=2048, rays=5, pieces=[dict(src='snag_lean', careful='round', faces=10400, dense=1.0, step=0.009, far=0.45, thick=True, rain=RAIN, twig=0.50)]),
     'zc_snag_drown': dict(size=2048, rays=5, pieces=[dict(src='snag_drown', careful='round', faces=8500, dense=1.0, step=0.009, far=0.45, thick=True, rain=RAIN, twig=0.60)]),
     'zc_snag_shrub': dict(size=2048, rays=5, pieces=[dict(src='snag_shrub', careful='round', faces=6500, dense=1.0, step=0.0065, far=0.35, thick=True, rain=RAIN, twig=0.60)]),
     'zc_snag_sapling': dict(size=2048, rays=5, pieces=[dict(src='snag_sapling', careful='round', faces=6500, dense=1.0, step=0.0065, far=0.35, thick=True, rain=RAIN, twig=0.65)]),
