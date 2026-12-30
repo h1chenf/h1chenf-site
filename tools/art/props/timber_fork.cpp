@@ -168,7 +168,7 @@ static float wood_d(v3 p) { return std::fmin(std::fmin(strand_d(p, true), strand
 // 脚下的两块石头：大的塞在板子肚子底下，斜面正好贴着板子；小的压在右前脚上。再就是一两块碎的
 struct lump { v3 at, r; float yaw, pitch, roll; };
 static const lump L[] = {
-	{{-0.015f, 0.058f, 0.015f}, {0.200f, 0.100f, 0.165f},  0.26f,  0.06f,  0.34f},
+	{{-0.005f, 0.050f, 0.015f}, {0.190f, 0.100f, 0.165f},  0.26f,  0.06f,  0.46f},          // 左头扎进泥里，不然薄薄一片翘着接天光，亮得像张纸
 	{{ 0.520f, 0.062f, 0.190f}, {0.128f, 0.074f, 0.092f}, -0.42f, -0.46f, -0.24f},
 	{{ 0.800f, 0.012f, 0.120f}, {0.062f, 0.045f, 0.055f},  0.60f,  0.15f,  0.22f},
 	{{-0.215f, 0.004f, 0.190f}, {0.052f, 0.036f, 0.046f}, -0.40f,  0.20f, -0.15f},
@@ -190,12 +190,13 @@ static float stones(v3 p, int* which = nullptr) {
 static float mud_y(v3 p) {
 	auto hill = [&](float x, float z, float rx, float rz) { return std::exp(-sqr((p.x - x) / rx) - sqr((p.z - z) / rz)); };
 	float r = len(V((p.x - 0.30f) * 0.92f, 0, p.z * 1.42f)) + 0.09f * gn(p * V(2.4f, 0, 2.4f), 191);
-	float y = 0.048f * hill(0.36f, 0.0f, 0.34f, 0.26f) + 0.050f * hill(0.205f, -0.02f, 0.085f, 0.17f) - 0.075f * hill(0.735f, 0.0f, 0.050f, 0.13f) + 0.020f * hill(0.82f, 0.0f, 0.07f, 0.16f);
+	float y = 0.048f * hill(0.36f, 0.0f, 0.34f, 0.26f) + 0.050f * hill(0.205f, -0.02f, 0.085f, 0.17f) + 0.066f * hill(-0.175f, 0.01f, 0.110f, 0.170f) - 0.075f * hill(0.735f, 0.0f, 0.050f, 0.13f) + 0.020f * hill(0.82f, 0.0f, 0.07f, 0.16f);
 	return y - 0.012f + 0.020f * gn(p * V(5.0f, 0, 5.0f), 192) + 0.008f * gn(p * V(15.0f, 0, 15.0f), 193) - 0.10f * step01(0.44f, 0.72f, r);
 }
 static float ground_d(v3 p) { return smin(stones(p), (p.y - mud_y(p)) * 0.8f, 0.016f); }
 static float base(v3 p) { return std::fmin(wood_d(p), ground_d(p)); }
 static bool is_rock(v3 p) { return p.y < 0.34f && ground_d(p) < wood_d(p); }
+static bool is_mud(v3 p) { return p.y < 0.16f && (p.y - mud_y(p)) * 0.8f < stones(p); }
 static float damp_at(v3 p, const tim& q) {
 	float low = step01(0.20f, 0.02f, p.y + 0.04f * gn(p * 5.0f, 81));
 	float rust = step01(0.030f, 0.004f, nails(q)) + 0.85f * step01(0.012f, 0.003f, std::fabs(q.t - 0.42f + 0.006f * gn(V(q.a * 30.0f, 0.5f, 0.5f), 82)) * 0.8f) * step01(0.082f, 0.070f, q.a) * step01(-0.10f, 0.05f, q.a)
@@ -244,10 +245,17 @@ static const float FILM = 0.5f;
 static const float PITS = 0.55f;
 #define OWN_SKIN
 #include "limestone.hpp"
+#include "mud.hpp"
 static float skin(v3 p) {
 	float d = body(p);
 	if (d > 0.03f || d < -0.03f) return d;
-	return is_rock(p) ? rock_skin(p) : wood_skin(p, d);
+	return is_rock(p) ? (is_mud(p) ? mud_skin(p, d) : rock_skin(p)) : wood_skin(p, d);
 }
-static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) { return is_rock(p) ? rock_paint(p, n, flow, ao, cave, edge) : wood_paint(p, n, flow, cave, edge); }
+static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
+	if (!is_rock(p)) return wood_paint(p, n, flow, cave, edge);
+	if (is_mud(p)) return mud_paint(p, n, flow, cave, edge);
+	Paint c = rock_paint(p, n, flow, ao, cave, edge);
+	if (p.x < -0.12f) c.alb = c.alb * 0.70f;                                                  // 最左边那颗小石子正好接着天光，糊一层泥压暗
+	return c;
+}
 #include "kernels.hpp"

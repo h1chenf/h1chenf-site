@@ -7,8 +7,8 @@
 #define MUD_WET 0.45f
 #endif
 static inline float mud_grit(v3 p, cell* at) {                                       // 裹在泥里的碎石子：五颗里头一颗
-	*at = worley(p * 30.0f, 703);
-	return rnd(at->id) < 0.22f ? step01(0.45f, 0.18f, at->f1) : 0.0f;
+	*at = worley((p + V(gn(p * 60.0f, 713), gn(p * 60.0f, 714), gn(p * 60.0f, 715)) * 0.005f) * 38.0f, 703);      // 揉一下，不然颗颗是圆珠子
+	return rnd(at->id) < 0.16f ? step01(0.42f, 0.26f, at->f1) : 0.0f;
 }
 static float mud_skin(v3 p, float d) {
 	cell g; float grit = mud_grit(p, &g);
@@ -22,7 +22,7 @@ static Paint mud_paint(v3 p, v3 n, float flow, float cave, float edge) {
 	Paint c;
 	cell g; float grit = mud_grit(p, &g);
 	v3 a = V(0.150f, 0.128f, 0.100f) * (1.0f + 0.40f * fbm(p * 7.0f, 3, 708) + 0.25f * gn(p * 60.0f, 709) + 0.6f * edge) * mix(1.0f, 0.40f, cave);
-	a = mix(a, V(0.34f, 0.33f, 0.31f) * (0.8f + 0.5f * rnd(mixh(g.id + 5))), 0.7f * grit);
+	a = mix(a, V(0.23f, 0.22f, 0.20f) * (0.6f + 0.6f * rnd(mixh(g.id + 5))), 0.6f * grit);
 	float low = step01(0.045f, -0.020f, p.y + 0.015f * gn(p * 9.0f, 710)), wet = sat(MUD_WET + 0.50f * low + 0.35f * gn(p * 5.0f, 711) + 0.25f * n.y + 0.30f * sat(flow));
 	c.alb = a * mix(1.15f, 0.80f, wet);
 	c.rough = mix(0.88f, 0.36f, wet * (1.0f - 0.5f * sat(edge * 1.5f)));

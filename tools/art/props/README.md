@@ -25,7 +25,7 @@ bash tools/art/setup.sh                                                         
 
 | 这一样 | 谁写 |
 | --- | --- |
-| `core.hpp` `kernels.hpp` `erode.hpp` `lib.py` `make.py` `look.py` `pile.py` `build.sh` `stage/`，石头的配方 `limestone.hpp`，老木头的配方 `timber.hpp`，泥的配方 `mud.hpp` | 只有石头和断木那条串（场景资产师）改。要加什么，发一句过去 |
+| `core.hpp` `kernels.hpp` `erode.hpp` `lib.py` `make.py` `look.py` `pile.py` `audit.py` `build.sh` `stage/`，石头的配方 `limestone.hpp`，老木头的配方 `timber.hpp`，泥的配方 `mud.hpp` | 只有石头和断木那条串（场景资产师）改。要加什么，发一句过去 |
 | 自己的 `.cpp`、自己的配方 `.hpp`、自己的 `sets/某某.py`、`stage/specs/某某_*.json` | 各条串自己。别人的配方只包进来用，不改 |
 
 - 套名（也是材质名、贴图名）用 `zc_` 打头，后头跟自己占的词：`zc_ruin_wall`。`.cpp` 用套名去掉 `zc_`：`ruin_wall_a.cpp`。
@@ -46,6 +46,7 @@ bash tools/art/setup.sh                                                         
 4. **出模型和贴图**，两三分钟一套，出在 `/tmp/taper-props/kit/`：
    ```
    ../.venv/bin/python make.py zc_stone            # 加 --size 1024 --fine 1 就是半分钟的草稿，够在台子上看影子和明暗
+   ../.venv/bin/python audit.py zc_stone           # 三秒查一遍：翻面、悬着的碎渣、没封口的边、从侧面戳出来的水（灯和家什写的）
    ```
 5. **照 `stage/specs/template.json` 改一份清单，拍照**，云端一张二十秒到一分半：
    ```

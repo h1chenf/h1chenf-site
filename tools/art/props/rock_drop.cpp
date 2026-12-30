@@ -1,16 +1,16 @@
-// 砸进泥里的石头：从上头崖上刚掉下来不久，一个角朝下扎进泥里，斜着立住了；泥往左前翻起来一道沿，裂成几瓣，右后留着一道擦过去的槽。
-// 影子是一块歪立着的方石头，左脚边一道矮矮的卷沿。
+// 砸进泥里的石头：从上头崖上刚掉下来不久，方方的一大块，一个角朝下扎进泥里；泥往左前翻起来一道沿，裂成几瓣，右后留着一道擦过去的槽。
+// 右下角磕掉了一大块，就躺在边上抵着它。影子是一个菱形，角朝天，左脚边一道卷沿，右脚边一块碎的；别做成竖着的一片，像碑。
 #include "core.hpp"
 static const box BOX = {{-1.10f, -0.22f, -0.86f}, {1.05f, 1.16f, 0.90f}};
 #include "erode.hpp"
 
 // 石头自己的坐标：一块方方的、顺着节理断下来的石头，长的那头朝上
 static const plane H[] = {
-	side(1.0f, 0.06f, 0.05f, 0.360f), side(-1.0f, 0.05f, 0.10f, 0.350f), side(0.06f, 1.0f, -0.05f, 0.530f), side(0.05f, -1.0f, 0.04f, 0.500f),
-	side(-0.04f, 0.05f, 1.0f, 0.330f), side(0.10f, 0.02f, -1.0f, 0.340f),
-	side(0.70f, 0.72f, 0.10f, 0.580f), side(-0.72f, 0.40f, 0.62f, 0.500f), side(0.62f, -0.45f, 0.66f, 0.480f), side(-0.50f, -0.80f, -0.10f, 0.560f), side(0.30f, 0.66f, -0.72f, 0.560f),
+	side(1.0f, 0.05f, 0.06f, 0.410f), side(-1.0f, 0.10f, 0.08f, 0.430f), side(0.10f, 1.0f, -0.05f, 0.400f), side(0.02f, -1.0f, 0.06f, 0.430f),
+	side(-0.06f, 0.10f, 1.0f, 0.350f), side(0.10f, 0.02f, -1.0f, 0.360f),
+	side(0.62f, 0.78f, 0.16f, 0.520f), side(-0.74f, 0.50f, 0.45f, 0.520f), side(0.80f, -0.52f, 0.34f, 0.410f), side(-0.50f, -0.80f, -0.10f, 0.600f), side(0.30f, 0.66f, -0.72f, 0.520f),
 };
-static inline v3 stone(v3 p) { return into(p - V(0.060f, 0.420f, -0.020f), 0.50f, 0.30f, 0.620f); }
+static inline v3 stone(v3 p) { return into(p - V(0.020f, 0.400f, -0.020f), 0.42f, 0.24f, 0.720f); }
 static inline float lie0(v3 q) { return q.y + 0.10f * q.x - 0.06f * q.z + 0.014f * gn(q * 2.1f, 71); }
 static float rock(v3 q) {
 	v3 w = q + V(gn(q * 1.7f, 1), 0.6f * gn(q * 1.7f + V(31, 0, 0), 2), gn(q * 1.7f + V(0, 47, 0), 3)) * 0.055f;
@@ -45,21 +45,26 @@ static float mud(v3 p) {
 }
 struct lump { v3 at, r; float yaw, pitch, roll; };
 static const lump L[] = {
-	{{ 0.560f, 0.010f, 0.340f}, {0.085f, 0.060f, 0.070f},  0.40f,  0.15f, -0.20f},
-	{{ 0.720f, 0.000f, 0.120f}, {0.050f, 0.036f, 0.044f}, -0.30f,  0.10f,  0.25f},
+	{{ 0.660f, 0.075f, 0.170f}, {0.190f, 0.120f, 0.150f},  0.55f,  0.12f, -0.38f},          // 磕下来的那一大块
+	{{ 0.900f, 0.004f, 0.330f}, {0.060f, 0.042f, 0.052f}, -0.30f,  0.10f,  0.25f},
 	{{-0.870f, 0.000f, 0.300f}, {0.044f, 0.030f, 0.038f},  0.70f,  0.20f,  0.10f},
 };
-static float base(v3 p) {
+static float rocks(v3 p) {
 	float d = rock(stone(p));
 	for (int i = 0; i < 3; i++) {
+		if (len(p - L[i].at) > 0.45f) continue;
 		v3 g = into(p - L[i].at, L[i].yaw, L[i].pitch, L[i].roll);
 		float h = brick(g, L[i].r, 0.008f);
-		if (h < 0.12f) h += 0.30f * L[i].r.y * facets(g + V(i * 2.3f, 0, 0), L[i].r.x * 1.1f, 65 + i) + 0.10f * L[i].r.y * facets(g, L[i].r.x * 0.4f, 85 + i);
+		if (h < 0.12f) {
+			h = smax(h, dot(norm(V(0.72f, 0.66f, 0.20f - 0.3f * i)), g) - 0.92f * L[i].r.x, 0.008f);
+			h += 0.30f * L[i].r.y * facets(g + V(i * 2.3f, 0, 0), L[i].r.x * 1.1f, 65 + i) + 0.10f * L[i].r.y * facets(g, L[i].r.x * 0.4f, 85 + i) - 0.10f * L[i].r.y * strata(g.y + 3.0f * i, g, 0.052f, 95 + i, 0.3f);
+		}
 		d = std::fmin(d, h);
 	}
-	return smin(d, mud(p), 0.012f);
+	return d;
 }
-static bool is_mud(v3 p) { return p.y < 0.40f && mud(p) < rock(stone(p)) - 0.002f; }
+static float base(v3 p) { return smin(rocks(p), mud(p), 0.012f); }
+static bool is_mud(v3 p) { return p.y < 0.40f && mud(p) < rocks(p) - 0.002f; }
 static float lie(v3 p) { return lie0(stone(p)) + 1.0f; }
 // 朝右上那一面是刚从崖上脱下来的，还没长黑、没长苔
 static float torn(v3 p) { v3 q = stone(p); return step01(0.36f, 0.48f, dot(norm(V(1.0f, 0.06f, 0.05f)), q) + 0.16f) * (is_mud(p) ? 0.0f : 1.0f) * step01(-0.30f, -0.20f, q.y); }
@@ -67,8 +72,8 @@ static float gutter(v3 p) { return 0.0f; }
 extern "C" void prepare() {
 	if (form_only(base)) return;
 	wear w;
-	w.seed = 8; w.fin = 0.009f; w.old = 280; w.old_hi = 0.065f;
-	w.chips = 460; w.chip_hi = 0.045f; w.chip_any = 0.30f;
+	w.seed = 8; w.fin = 0.016f; w.old = 240; w.old_hi = 0.060f;
+	w.chips = 170; w.chip_hi = 0.034f; w.chip_any = 0.35f; w.crumb = 0.0030f;        // 新断面是整片的平面加一层一层的坎，敲多了就成一窝一窝的坑
 	w.foot = 0.16f;
 	weather(base, lie, torn, gutter, w);
 }
@@ -85,7 +90,7 @@ static const float LOW = 0.11f;
 #define FOOT(p) ((p).y - 0.03f)
 static const inkline INK[] = {{1, 0.0f, 0.0f, 0.0f, 0.0f, 1}};
 static float crown(v3 p) { v3 q = stone(p); return (1.0f - torn(p)) * step01(0.10f, 0.46f, q.y) * 0.9f; }                // 从前朝天的那头还黑着，现在歪到一边去了
-static float sore(v3 p) { return (1.0f - torn(p)) * sat(0.8f * step01(0.05f, 0.30f, gn(p * 2.4f, 90)) + 0.05f); }
+static float sore(v3 p) { v3 q = stone(p); return (1.0f - torn(p)) * sat(0.9f * step01(0.02f, 0.22f, gn(p * 2.4f, 90)) * step01(0.05f, -0.15f, q.x + 0.4f * q.y) + 0.04f); }        // 蚀坑只留在背着断面的那一头
 static const float FILM = 0.4f;
 static const float PITS = 0.75f;
 #define OWN_SKIN
