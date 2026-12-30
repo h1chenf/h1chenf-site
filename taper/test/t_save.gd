@@ -135,7 +135,7 @@ func _wake() -> void:
 	await t.ticks(4)
 	await _die()
 	t.ok(_woke_by("yajiao"), "两盏都点过，回最后用过的那盏", [m.room_id, h.position])
-	t.ok(h.full == h.Nums.blood(3) and m.deaths == 3 and m.save.deaths == 3, "碎过几次数着，血条照着变长", [h.full, m.deaths])
+	t.ok(h.full == int(h.Nums.shell(3)["hp"]) and m.deaths == 3 and m.save.deaths == 3, "碎过几次数着，血条照着变长", [h.full, m.deaths])
 	await t.ticks(120)
 	t.ok(m.room_id == "cliff" and h.hp == h.full and m.foes()[0].state == "wall", "醒来站着不动没事：影子还在墙上，也没走出门")
 	await _by("yakou")
@@ -194,7 +194,7 @@ func _disk() -> void:
 	m.save = got
 	m.carry_on()
 	await t.ticks(4)
-	t.ok(_woke_by("yakou") and m.deaths == 2 and h.full == h.Nums.blood(2) and _lamp("yakou").lit and m._beaten.has("pavilion"), "关了再开：在那盏灯边醒，灯亮着，都还记得", [m.room_id, h.position, m.deaths])
+	t.ok(_woke_by("yakou") and m.deaths == 2 and h.full == int(h.Nums.shell(2)["hp"]) and _lamp("yakou").lit and m._beaten.has("pavilion"), "关了再开：在那盏灯边醒，灯亮着，都还记得", [m.room_id, h.position, m.deaths])
 	_scribble(got.path)
 	got = _reopen()
 	t.ok(got.lamp == "yakou" and got.deaths == 1, "正本写坏了，用上一份", [got.lamp, got.deaths])

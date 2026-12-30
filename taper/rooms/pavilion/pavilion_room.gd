@@ -10,6 +10,7 @@ func _init() -> void:
 	right = 21.0
 	spawn = Vector2(-7.9, 0.0)
 	places = [[-99.0, "残亭"]]
+	airs = [[-99.0, "open"], [-4.6, "eaves"], [4.9, "open"]]
 	ways = [{"to": "cliff", "x": -19.3, "dir": -1}]
 
 
