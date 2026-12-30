@@ -2,7 +2,7 @@
   window.webp  点着灯的样子：土墙、台子的边、灯座，没有影子。只有火苗周围一圈是黄的，再远就是灰的
   shade.webp   影子：红的是她，绿的是猫
   flame.webp   灯上那点火：红的是外焰，绿的是里头亮的芯
-哪扇亮、她的影子剩几成、外头的墙和雨，都在 windows.gdshader 里算。她的脸就是修锁铺墙上那道影子的（tools/taper/world/shop.py），别处照这一页的大小重画过。跑法见 menu.sh。"""
+哪扇亮、她的影子剩几成、外头的墙和雨，都在 windows.gdshader 里算。她和猫的轮廓跟修锁铺墙上那两道影子是同一份，写在 tools/taper/world/shop.py。跑法见 menu.sh。"""
 import sys
 from pathlib import Path
 
@@ -58,37 +58,6 @@ def put(g, x, y, s):
     return af.translate(af.scale(g, s * M, -s * M, origin=(0, 0)), x, y)
 
 
-def her():
-    """灯芯低着头缝东西，脸朝右。脑后一个低低的髻，簪子从髻里穿过去，两头都露一点；手腕往下折，两根指头捏着一根针。
-    单位是米。分三样给：身子、手、簪子和针，越细的边越要清楚。"""
-    bow = lambda g: af.translate(af.rotate(g, -23, origin=(0, 0)), .318, 1.158)                                # 头低着，跟 shop.py 一样
-    old, limb = shop.her(), shop.limb
-    body = shop.curve((.268, 1.092), (.232, 1.056), (.190, 1.026), (.136, .990), (.084, .925), (.042, .835), (.006, .720), (-.016, .590), (-.026, .440),
-                      (.230, .440), (.236, .590), (.246, .700), (.258, .800), (.266, .900), (.284, .985), (.312, 1.030), (.345, 1.052))
-    knot = bow(af.rotate(af.scale(Point(-.118, -.078).buffer(1), .052, .043), 32))
-    sleeve = limb((.190, .930, .058), (.280, .752, .052), (.342, .768, .047))
-    big = unary_union([body, old["head"], old["hair"], knot, sleeve]).buffer(.016).buffer(-.016)                # 嘴唇那样的小缺口填平，不然边一化开像一排牙
-    hand = unary_union([limb((.300, .752, .040), (.342, .768, .036), (.405, .812, .031), (.468, .852, .024)),   # 小臂
-                        limb((.462, .850, .0240), (.502, .864, .0290), (.540, .858, .0260)),                    # 手背
-                        limb((.538, .858, .0170), (.584, .842, .0140), (.605, .810, .0120), (.601, .784, .0100)),
-                        limb((.496, .846, .0180), (.540, .814, .0145), (.578, .790, .0122), (.596, .780, .0100)),
-                        limb((.542, .866, .0165), (.602, .858, .0135), (.632, .832, .0118), (.637, .812, .0098)),
-                        limb((.540, .872, .0160), (.604, .876, .0130), (.644, .858, .0112), (.656, .840, .0092)),
-                        limb((.534, .876, .0140), (.590, .890, .0115), (.630, .888, .0098), (.650, .876, .0080))])
-    line = lambda a: np.array([np.cos(np.radians(a)), np.sin(np.radians(a))])
-    c, u, n, v = np.array(knot.centroid.coords[0]), line(108), np.array([.599, .780]), line(-116)
-    pin = limb((*(c - u * .090), .0066), (*(c + u * .070), .0078), (*(c + u * .098), .0100))
-    return big, hand, unary_union([pin, LineString([n - v * .022, n + v * .080]).buffer(.0056)])
-
-
-def cat():
-    """猫「螺丝」朝着灯蹲着：背弓着，肚子一直到台子上，尾巴搭在身后，尖儿翘着。原点在肚子正下方。"""
-    return unary_union([shop.curve((-.158, -.05), (-.166, .010), (-.150, .040), (-.140, .085), (-.128, .130), (-.075, .170), (-.030, .198), (.030, .222), (.088, .212), (.134, .172), (.160, .110), (.170, .045), (.166, -.05)),
-                        af.scale(Point(-.122, .163).buffer(1), .060, .050),
-                        Polygon([(-.180, .170), (-.180, .205), (-.170, .250), (-.143, .224), (-.128, .206)]), Polygon([(-.118, .208), (-.098, .225), (-.070, .250), (-.064, .206), (-.066, .168)]),
-                        shop.limb((.120, .024, .026), (.178, .018, .0200), (.212, .022, .0180), (.234, .046, .0155), (.229, .078, .0120))]).buffer(.006).buffer(-.006)
-
-
 def lamp_stand():
     g = unary_union([Polygon([(-.085, 0), (.085, 0), (.06, .025), (-.06, .025)]), rect(-.013, 0, .013, .17), Point(0, .085).buffer(.024),
                      Polygon([(-.030, .165), (.030, .165), (.082, .225), (-.100, .225)]), LineString([(.072, .21), (.115, .17), (.085, .12), (.02, .13)]).buffer(.007)])
@@ -127,9 +96,9 @@ Image.fromarray((srgb(img) * 255 + .5).astype(np.uint8)).save(OUT / "window.webp
 only = hole * (1 - board) * (1 - s[..., 0])                          # 只落在墙上
 low = 1 - .45 * np.clip((yy - 400) / 140, 0, 1) ** 2                 # 往下淡一点
 her_ = np.zeros((H, W), F)
-for g, px in zip(her(), (2.6, 1.4, 1.0)):
+for g, px in zip(shop.her_shade(), (2.6, 1.4, 1.0)):
     her_ = np.maximum(her_, soft(raster(put(g, -196, TALL + 118, 1.875)), px))
-cat_ = soft(raster(put(cat(), 106, LAMP[1], 1.545)), 1.8)
+cat_ = soft(raster(put(shop.cat_shade(), 106, LAMP[1], 1.545)), 1.8)
 mask = np.stack([her_ * low * only, cat_ * only, np.zeros_like(only)], -1)
 Image.fromarray((np.clip(mask, 0, 1) * 255 + .5).astype(np.uint8)).resize((W // 2, H // 2), Image.BOX).save(OUT / "shade.webp", lossless=True, exact=True)
 
