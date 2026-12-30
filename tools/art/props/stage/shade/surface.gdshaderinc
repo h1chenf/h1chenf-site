@@ -17,6 +17,7 @@ uniform float fire_color : hint_range(0.0, 1.0) = 0.0;
 uniform float bump : hint_range(0.0, 3.0) = 1.0;
 uniform float rough_mul : hint_range(0.0, 2.0) = 1.0;
 uniform float wet : hint_range(0.0, 1.0) = 0.0;      // 淋湿了几成：颜色压深、变滑
+uniform float no_fire : hint_range(0.0, 1.0) = 0.0;  // 1 = 火照不到（屋面上头这类）
 uniform float damp_map : hint_range(0.0, 1.0) = 0.0; // 1 = arm 的蓝当湿痕用（1 最湿，0 是干的），0 = 照旧当金属
 uniform vec3 tile = vec3(1.0);                       // 一张贴图铺几米（左右、上下、前后）
 
@@ -148,6 +149,9 @@ void fragment() {
 	float damp = wet * mix(1.0, arm.b, damp_map);
 	float soak = max(damp, water);
 	shown *= mix(1.0, 0.52, soak);
+#ifdef GRIME
+	shown *= COLOR.r;                // 件和件挨着的暗、墙脚溅的泥，搭模型时写在顶点色的红里，1 是不暗
+#endif
 	float r0 = clamp(arm.g * rough_mul, 0.03, 1.0);
 	float rough = mix(r0, r0 * 0.42, damp);
 	rough = mix(rough, 0.03, water);
@@ -173,7 +177,11 @@ float v_ggx(float ndl, float ndv, float a) {
 void light() {
 	float ndl = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
 	// 是不是火：暖色的光（红比蓝多）才算
-	float fire = clamp((LIGHT_COLOR.r - LIGHT_COLOR.b) / max(LIGHT_COLOR.r, 0.00001) * 2.2, 0.0, 1.0) * fire_color;
+	float warm = clamp((LIGHT_COLOR.r - LIGHT_COLOR.b) / max(LIGHT_COLOR.r, 0.00001) * 2.2, 0.0, 1.0);
+	if (warm * no_fire > 0.5) {
+		ndl = 0.0;
+	}
+	float fire = warm * fire_color;
 	vec3 hue = mix(vec3(1.0), mix(chroma, vec3(1.0), 1.0 - grey), fire);
 	DIFFUSE_LIGHT += ndl * ATTENUATION * LIGHT_COLOR * hue * 0.3183099;
 #ifdef LEAF
