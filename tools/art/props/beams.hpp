@@ -131,7 +131,7 @@ static float trodden(v3 p);
 static float damp_at(v3 p, const tim& q) {
 	const float L = POSED[BM].L, t = q.t - 10.0f * BM, end = std::fmin(t, L - t);
 	const float under = 0.60f * step01(-0.15f, -0.85f, q.b / BEAM[BM].hb), tip = 0.72f * step01(0.20f, 0.01f, end + 0.03f * gn(V(q.a * 40.0f, q.b * 40.0f, BM * 3.1f), 841));
-	const float wet = mix(0.95f, 0.55f, step01(0.2f, 0.7f, q.b / BEAM[BM].hb));                           // 朝天的那一面再湿也不烂成一小块一小块的
+	const float wet = BEAM[BM].hb < 0.06f ? 0.50f : mix(0.95f, 0.55f, step01(0.2f, 0.7f, q.b / BEAM[BM].hb));      // 朝天的那一面再湿也不烂成一小块一小块的；薄板子四面都不烂成块，不然窄边上一道黑一道白，像桦树
 	return std::fmax(std::fmax(wet * step01(0.085f, 0.0f, soil_near(p)), under), std::fmax(tip, 0.80f * BEAM[BM].rot));
 }
 static inline float on_end(v3 n) { return step01(0.62f, 0.86f, std::fabs(dot(n, POSED[BM].T))); }        // 端面，露着一圈圈年轮
@@ -143,7 +143,8 @@ static inline float rays(const tim& q) {                                        
 	const float l = std::sqrt(q.a * q.a + q.b * q.b) + 1e-5f, z = BM * 1.7f + (q.t - 10.0f * BM > 0.5f * POSED[BM].L ? 5.0f : 0.0f);
 	const float x = std::fabs(gn(V(q.a / l * 3.6f, q.b / l * 3.6f, z), 643) + 0.22f * gn(V(q.a * 50.0f, q.b * 50.0f, z), 644)), y = std::fabs(gn(V(q.a / l * 12.0f, q.b / l * 12.0f, z + 3.0f), 645));
 	const float some = step01(-0.25f, 0.25f, gn(V(q.a / l * 1.3f, q.b / l * 1.3f, z + 9.0f), 646)) * (0.45f + 0.75f * rnd1(BM, 853));          // 半边裂得多、半边少；各根也不一样
-	return some * std::fmax(step01(0.060f, 0.006f, x), 0.32f * step01(0.09f, 0.0f, y)) * step01(0.010f, 0.035f, l);
+	const float board = BEAM[BM].hb < 0.06f ? 0.55f * step01(0.1f, 0.8f, q.b / BEAM[BM].hb) : 1.0f;       // 薄板子只从朝天那面往下裂半道
+	return board * some * std::fmax(step01(0.060f, 0.006f, x), 0.32f * step01(0.09f, 0.0f, y)) * step01(0.010f, 0.035f, l);
 }
 static float beam_skin(v3 p, float d, int i, v3 n) {
 	BM = i; const tim q = grain(p); const float end = on_end(n), top = step01(0.55f, 0.85f, dot(n, POSED[i].B)) * step01(0.45f, 0.75f, n.y);
@@ -159,7 +160,7 @@ static Paint beam_paint(v3 p, v3 n, float flow, float cave, float edge, int i) {
 	c.alb = c.alb * BEAM[i].tone;
 	if (end > 0) {                                                                                    // 端面吃水，比身上深；年轮硬的那几圈浅
 		const tim o = frame(p); const float rim = step01(0.70f, 1.0f, std::fmax(std::fabs(o.a) / BEAM[i].ha, std::fabs(o.b) / BEAM[i].hb) + 0.12f * gn(V(q.a * 16.0f, q.b * 16.0f, BM * 2.9f), 845));
-		const float t = 0.200f * BEAM[i].tone * (0.72f + 0.40f * eye(q)) * (1.0f - 0.72f * rays(q)) * (1.0f - 0.35f * rim) * (1.0f + 0.55f * fbm(p * 16.0f, 4, 843, 0.6f) + 0.8f * edge) * mix(1.0f, 0.3f, cave);
+		const float t = (BEAM[i].hb < 0.06f ? 0.145f : 0.200f) * BEAM[i].tone * (0.72f + 0.40f * eye(q)) * (1.0f - 0.72f * rays(q)) * (1.0f - 0.35f * rim) * (1.0f + 0.55f * fbm(p * 16.0f, 4, 843, 0.6f) + 0.8f * edge) * mix(1.0f, 0.3f, cave);
 		c.alb = mix(c.alb, V(1.04f, 1.0f, 0.92f) * t, end); c.rough = mix(c.rough, 0.86f, end); c.damp = mix(c.damp, 0.60f, end);
 	}
 	if (top > 0) {                                                                                    // 走的那一面：雨打脚踩，发黑，当中磨出光来

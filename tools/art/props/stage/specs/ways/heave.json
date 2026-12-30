@@ -1,0 +1,12 @@
+{
+  "land": {"tex": "@STOCK@/tex", "path": false, "bank": false, "back": false, "water": -0.9, "water_z": [-40, 18]},
+  "bed": {"line": "-16,0 16,0", "gaps": ["-1.5,6.5"], "water": -0.9},
+  "dress": {"back": 18, "front": 8, "stones": 3, "seed": 33},
+  "row": [["road_b", -11.5, 0], ["road_a", -7.5, 0], ["zc_slab_heave", -3.5, 0], ["zc_beam_snap", 2.5, 0], ["road_b", 8.5, 0], ["road_a", 12.5, 0]],
+  "shots": [
+    {"name": "heave", "view": 10.5, "at": [0, 0, 0], "hero": [-5.0, 0.03], "wait": 6}
+  ],
+  "near": [
+    {"name": "heave_near", "at": [-3.4, 0.05, 0.2], "foot": 0.50, "scan": {"glb": "root_cluster_01", "at": [-1.35, -0.42, 1.55], "turn": [0, 0, 0], "scale": 0.5}}
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "land": {"tex": "@STOCK@/tex", "path": false, "bank": false, "back": false, "water": -0.9, "water_z": [-40, 18]},
+  "bed": {"line": "-16,0 16,0", "gaps": ["-4,4"], "water": -0.9},
+  "dress": {"back": 18, "front": 9, "stones": 3, "seed": 21},
+  "row": [["road_a", -10, 0], ["road_b", -6, 0], ["zc_beam_snap", 0, 0], ["road_a", 6, 0], ["road_b", 10, 0]],
+  "shots": [
+    {"name": "snap", "view": 10.5, "at": [0, 0, 0], "hero": [-2.62, -0.14], "wait": 6}
+  ],
+  "near": [
+    {"name": "snap_right", "at": [1.75, -0.12, 0.2], "foot": 0.52},
+    {"name": "snap_left", "at": [-1.75, -0.12, 0.2], "foot": 0.52, "scan": {"glb": "dead_tree_trunk_02", "at": [-3.0, -1.42, 1.9], "turn": [8, 0, 0], "scale": 0.5}}
+  ]
+}

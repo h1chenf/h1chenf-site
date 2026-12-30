@@ -53,18 +53,31 @@ static inline float furrow(const on_root& o) {
 	const v3 u = V(x * 27.0f + s, o.along * 2.3f, y * 27.0f);
 	return step01(0.0f, 0.23f, std::fabs(gn(u, 972) + 0.35f * gn(u * V(2.2f, 2.6f, 2.2f), 973)));
 }
+// 弯子里侧，离好几段都一样近：不挑一段，按远近掺着算。只挑最近的一段，粗细和花纹会在那儿错开，根上横着一道坎
 static float root_d(const grown& k, int c, v3 p, float far, on_root* o) {
-	float best = far; int at = -1; float bt = 0;
+	float best = far; int n = 0; static thread_local int A[256]; static thread_local float D[256], T[256];
+	const float band = 0.34f * k.r[0] + 0.003f;                                        // 根头上最粗，往梢上越走越窄，下头再按那儿的粗细收
 	for (size_t b = 0; b < k.lo.size(); b++) {
-		if (off_box(p, k.lo[b], k.hi[b]) > best) continue;
+		if (off_box(p, k.lo[b], k.hi[b]) > best + band) continue;
 		for (int i = (int)b * CHUNK; i < std::min((int)(b + 1) * CHUNK, (int)k.p.size() - 1); i++) {
 			const v3 ba = k.p[i + 1] - k.p[i], pa = p - k.p[i]; const float t = sat(dot(pa, ba) / dot(ba, ba)), d = len(pa - ba * t) - mix(k.r[i], k.r[i + 1], t);
-			if (d < best) { best = d; at = i; bt = t; }
+			if (d < best + band && n < 256) { A[n] = i; D[n] = d; T[n++] = t; }
+			if (d < best) best = d;
 		}
 	}
-	if (at < 0) return far;
-	const v3 m = k.p[at] + (k.p[at + 1] - k.p[at]) * bt, e = p - m, X = norm(mix(k.X[at], k.X[at + 1], bt)), Y = norm(mix(k.Y[at], k.Y[at + 1], bt)); const float x = dot(e, X), y = dot(e, Y), l = std::sqrt(x * x + y * y) + 1e-5f;
-	*o = {best, c, mix(k.s[at], k.s[at + 1], bt), x / l, y / l, mix(k.r[at], k.r[at + 1], bt), m, norm(k.p[at + 1] - k.p[at])};
+	if (best >= far || !n) return far;
+	int at = 0; for (int i = 1; i < n; i++) if (D[i] < D[at]) at = i;
+	const float near_ = 0.30f * mix(k.r[A[at]], k.r[A[at] + 1], T[at]) + 0.003f; float W = 0, along = 0, r = 0; v3 m = V(0, 0, 0), X = V(0, 0, 0), Y = V(0, 0, 0), Z = V(0, 0, 0);
+	for (int i = 0; i < n; i++) {
+		const float w1 = 1.0f - (D[i] - best) / near_; if (w1 <= 0) continue;
+		const int j = A[i]; const float t = T[i], w = w1 * w1 * (k.s[j + 1] - k.s[j] + 1e-5f); W += w;
+		along += w * mix(k.s[j], k.s[j + 1], t); r += w * mix(k.r[j], k.r[j + 1], t); m = m + (k.p[j] + (k.p[j + 1] - k.p[j]) * t) * w;
+		X = X + mix(k.X[j], k.X[j + 1], t) * w; Y = Y + mix(k.Y[j], k.Y[j + 1], t) * w; Z = Z + norm(k.p[j + 1] - k.p[j]) * w;
+	}
+	along /= W; r /= W; m = m * (1.0f / W); X = norm(X); Y = norm(Y);
+	const v3 e = p - m; const float x = dot(e, X), y = dot(e, Y), l = std::sqrt(x * x + y * y) + 1e-5f;
+	best = std::fmin(best, len(e) - r);
+	*o = {best, c, along, x / l, y / l, r, m, norm(Z)};
 	if (best > 0.35f * o->r + 0.03f) return best - 0.22f * o->r;                 // 远的随便答，只许小
 	const float s = k.seed * 3.7f;
 	best -= o->r * (0.21f * gn(V(o->ca * 1.4f + s, o->along * 2.6f / (0.4f + 6.0f * o->r), o->sa * 1.4f), 961) + 0.10f * gn(V(o->ca * 3.0f + s, o->along * 5.5f, o->sa * 3.0f), 962));      // 不是正圆，一段粗一段细，鼓着包
