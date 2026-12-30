@@ -1,5 +1,5 @@
 // 砸穿栈道的那块石头：从头顶上脱下来的一整块石灰岩，上宽下窄，像个楔子卡在两根梁当中；肩膀搁在梁上，尖的那头戳在底下。
-// 从前朝天、淋得发黑的那一面掉下来以后歪到左边去了，右肩是新断的；岩层跟着往左沉十来度。顶上踩得平，人从这儿过去。
+// 从前朝天、淋得发黑的那一面掉下来以后歪到左边去了，右肩是新断的；岩层跟着往左沉二十来度，从前顺着石面往下挂的黑水痕也跟着歪了，一看就知道它是滚下来的。顶上踩得平，人从这儿过去。
 // 自己的坐标：底在 y = 0，栈道的板面在 1.28（出的时候往下挪 1.28），崖面在 z = -1.30。
 #include "core.hpp"
 static const box BOX = {{-1.50f, -0.06f, -1.42f}, {1.50f, 2.18f, 0.92f}};
@@ -16,7 +16,7 @@ static const plane LOW_[] = {                                                   
 	side(0.10f, -0.42f, 1.0f, 0.560f), side(0.05f, -0.30f, -1.0f, 0.640f), side(0.70f, -0.25f, 0.72f, 0.640f), side(-0.75f, -0.80f, 0.55f, 0.720f),
 };
 static inline v3 stone(v3 p) { return into(p - V(-0.010f, 1.000f, -0.300f), 0.16f, 0.05f, 0.150f); }
-static inline float lie0(v3 q) { return q.y + 0.05f * q.x - 0.07f * q.z + 0.016f * gn(q * 1.9f, 71); }
+static inline float lie0(v3 q) { return q.y - 0.26f * q.x - 0.07f * q.z + 0.016f * gn(q * 1.9f, 71); }
 static float whole(v3 q) {
 	v3 w = q + V(gn(q * 1.4f, 1), 0.5f * gn(q * 1.4f + V(31, 0, 0), 2), gn(q * 1.4f + V(0, 47, 0), 3)) * 0.075f;
 	float ra, rb, a = hull(w, UP, 10, 0.035f, &ra), b = hull(w, LOW_, 8, 0.035f, &rb);
@@ -72,7 +72,10 @@ static const crack CRACK[] = {
 static const seam SEAM[] = {{1.420f, 0.016f, 0.016f, 171}, {0.900f, 0.013f, 0.014f, 177}};
 static const float LOW = 0.12f;
 #define FOOT(p) 1.0f
-static const inkline INK[] = {{1, -0.52f, 0.060f, 1.80f, 0.86f, 1}, {1, -0.30f, 0.020f, 1.84f, 1.10f, 2}, {1, 0.34f, 0.026f, 1.92f, 0.70f, 3}};
+// 黑水痕是掉下来以前挂的，照从前的上下走，现在歪着
+static inline v3 before(v3 p) { v3 c = V(0, 1.2f, 0); return into(p - c, 0, 0, 0.41f) + c; }
+#define ink_d(p, n, k) ink_d(before(p), n, k)
+static const inkline INK[] = {{1, -0.40f, 0.074f, 1.86f, 0.66f, 1}, {1, -0.17f, 0.022f, 1.90f, 1.02f, 2}, {1, 0.30f, 0.030f, 1.96f, 0.84f, 3}};
 static float crown(v3 p) { v3 q = stone(p); return (1.0f - torn(p)) * step01(0.42f, 0.86f, -q.x + 0.25f * q.y) * 0.9f; }                       // 从前朝天的那头还黑着，现在歪到左边去了
 static float sore(v3 p) { v3 q = stone(p); return (1.0f - torn(p)) * sat(0.9f * step01(0.02f, 0.22f, gn(p * 2.2f, 90)) * step01(0.10f, -0.10f, q.y) + 0.04f); }        // 蚀坑在肩膀底下背雨的地方
 static const float FILM = 0.6f;

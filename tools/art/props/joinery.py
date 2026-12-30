@@ -502,7 +502,8 @@ class Kit:
         return self.ropes[-1]
 
     def rig(self, piece, bones, skin):
-        """这一块带骨架，能晃：bones = [(名字, 在哪)…]，名字写成 一串_号；头一根是不动的根，自己加，不用写。skin(点) 返回每个点跟哪几根（最多四根，0 是根）、各几成"""
+        """这一块带骨架，能晃：bones = [(名字, 在哪)…]，名字写成 一串_号；头一根是不动的根，自己加，不用写。skin(点) 返回每个点跟哪几根（最多四根，0 是根）、各几成。
+        某一根木头、绳子要另算，给它的 bone：写一个点 = 整根照那个点算；写一个函数 = 它自己的 skin"""
         assert len(bones) < 32, '骨头多了'
         self.rigs[piece] = (bones, skin)
 
@@ -719,7 +720,7 @@ class Kit:
             pieces.append(('%s_%s' % (self.name, q), dict({x: np.concatenate([m[x] for m in ms]) for x in ('v', 'n', 't', 'uv', 'col')}, f=np.concatenate([m['f'] + o for m, o in zip(ms, off)]).astype(np.int32))))
             if q in self.rigs:
                 bones, skin = self.rigs[q]
-                J, W = zip(*(skin(m['v'].astype(float) if m['bone'] is None else np.repeat(np.atleast_2d(np.asarray(m['bone'], float)), len(m['v']), 0)) for m in ms))
+                J, W = zip(*(m['bone'](m['v'].astype(float)) if callable(m['bone']) else skin(m['v'].astype(float) if m['bone'] is None else np.repeat(np.atleast_2d(np.asarray(m['bone'], float)), len(m['v']), 0)) for m in ms))
                 pieces[-1][1].update(bones=bones, J=np.concatenate(J), W=np.concatenate(W))
         for name, m in pieces:
             m['v'] = m['v'] - np.asarray(self.origins.get(name[-1], (0, 0, 0)), np.float32)

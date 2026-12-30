@@ -106,4 +106,42 @@ func _look(sk: Skeleton3D, mi: MeshInstance3D, sway: RopeSway) -> int:
 			print("    不对：有地方撕开了"); bad += 1
 	sway.wind = 0.0
 	sway.step(3.0)
+	if not sway._rafts.is_empty():
+		bad += _walk(sway, v, cell, pose)
 	return bad
+
+
+## 浮桥：一个人从左走到右，当中跳一下。沉多深、撕没撕开、问出来的 dip 跟板真动的对不对得上
+func _walk(sway: RopeSway, v: PackedVector3Array, cell: Dictionary[Vector3i, PackedInt32Array], pose: Callable) -> int:
+	var a: float = sway._rafts[0]["x"] - 1.2
+	var b: float = sway._rafts[-1]["x"] + 1.0
+	var deep: float = 0.0
+	var tear: float = 0.0
+	var miss: float = 0.0
+	for f: int in 240:
+		var x: float = lerpf(a, b, f / 239.0)
+		if f < 118 or f > 150:
+			sway.stand(x)
+		if f == 151:
+			sway.land(x)
+		sway._float(1.0 / 60.0)
+		sway.step(3.0)
+		var d: float = sway.dip(x)
+		deep = minf(deep, d)
+		if f % 12 != 0:
+			continue
+		var o: PackedVector3Array = pose.call()
+		for c: PackedInt32Array in cell.values():
+			for j: int in range(1, c.size()):
+				tear = maxf(tear, absf(o[c[j]].distance_to(o[c[0]]) - v[c[j]].distance_to(v[c[0]])))
+		var top: int = -1
+		for i: int in v.size():
+			if absf(v[i].x - x) < 0.05 and absf(v[i].z) < 0.3 and (top < 0 or v[i].y > v[top].y):
+				top = i
+		if top >= 0:
+			miss = maxf(miss, absf(o[top].y - v[top].y - d))
+	print("    有人走过去：脚下最多沉 %.3f 米；挨着的点最多错开 %.4f 米；dip 跟板差 %.4f 米" % [-deep, tear, miss])
+	if tear > 0.02 or miss > 0.008:
+		print("    不对：撕开了，或者 dip 说的跟板对不上")
+		return 1
+	return 0
