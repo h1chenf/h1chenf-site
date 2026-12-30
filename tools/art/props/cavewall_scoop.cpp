@@ -16,10 +16,10 @@ static const layer LAY[] = {{3.42f, false}, {3.52f, true}, {4.22f, false}, {4.42
 static const float ROOF = 2.70f;                                                   // 软层和硬层的交界（岩层里的高低）：槽的顶就是它
 static inline float roof_y(float x) { return ROOF - DIP * x + 0.05f * gn(V(x * 0.8f, 0.2f, 0.3f), 22) + 0.016f * gn(V(x * 4.0f, 0.2f, 0.3f), 24); }
 static inline float open_at(float x) { return step01(0.55f, -1.45f, x + 0.16f * gn(V(x * 1.1f, 3.0f, 0.3f), 25)); }                 // 槽开几成：左头 1，走到半当中收成 0
-static const span EDGE[] = {{-0.30f, -1.66f, 2.50f}, {0.35f, -1.62f, 2.44f}, {1.05f, -1.44f, 2.06f}, {1.42f, -1.40f, 2.20f}, {1.85f, -1.24f, 2.14f}, {2.12f, -1.34f, 2.06f}, {2.24f, -2.10f, 2.02f}, {2.60f, -2.36f, 1.90f}, {3.30f, -2.22f, 2.18f}, {3.95f, -2.56f, 1.70f}, {4.60f, -2.40f, 1.82f}, {5.40f, -2.20f, 1.34f}};
-static inline float top_y(float x) {                                                // 顶上：左头矮，中间往上顶一截，右头斜着下来
+static const span EDGE[] = {{-0.30f, -1.66f, 2.50f}, {0.35f, -1.62f, 2.44f}, {1.05f, -1.44f, 2.06f}, {1.42f, -1.40f, 2.20f}, {1.85f, -1.24f, 2.14f}, {2.12f, -1.32f, 2.06f}, {2.26f, -1.62f, 2.02f}, {2.70f, -1.86f, 1.90f}, {3.30f, -2.26f, 2.18f}, {3.95f, -2.60f, 1.70f}, {4.60f, -2.56f, 1.82f}, {5.40f, -2.20f, 1.34f}};
+static inline float top_y(float x) {                                                // 顶上：顺着岩层从左往右斜着高上去，右头断下来一截
 	const float u = x + 0.10f * gn(V(x * 2.0f, 0.4f, 0.9f), 75);
-	return 4.56f + 0.10f * u + 0.52f * step01(-1.02f, -0.86f, u) - 0.62f * step01(0.95f, 1.12f, u) + 0.05f * step01(0.1f, 0.2f, u);
+	return 4.50f + 0.23f * u + 0.24f * step01(-0.62f, -0.40f, u) + 0.16f * step01(0.50f, 0.58f, u) - 0.85f * step01(1.42f, 1.60f, u);
 }
 // 底下水磨圆的那截：往后躺着，越往下越往外；走到肩上圆圆地拐进槽里
 static float bench(v3 p) {
@@ -91,7 +91,7 @@ static float grit(v3 p) {                                                       
 	return g;
 }
 extern "C" void prepare() {
-	const float c = QUICK ? 0.016f : 0.010f;
+	const float c = DRY ? 0.022f : QUICK ? 0.016f : 0.010f;
 	fill(G, BOX.lo, BOX.hi, c, [](v3 p) { return shape(p) + 0.003f * gn(p * 11.0f, 81); }, 2.6f);
 	redistance(G, 6);
 	if (DRY) { keep_big(G); return; }

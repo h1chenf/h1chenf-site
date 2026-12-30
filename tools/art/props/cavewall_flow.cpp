@@ -2,7 +2,7 @@
 // 帐子底下原先垫着的泥早冲走了，掏空了，露出缩在后头的老岩层。帐子右边断掉了一大片，断口看得见一层一层的带，断下来的那块扣在脚边。
 // 不是蜡：身上是往里凹的竖沟，沟和沟之间一道利脊；沿儿是断的，薄的，后头是空的。五米宽、五米高：上头窄，半腰最宽，底下又收进去。
 #include "core.hpp"
-static const box BOX = {{-2.86f, -0.34f, -1.40f}, {2.60f, 5.44f, 1.40f}};
+static const box BOX = {{-2.96f, -0.34f, -1.40f}, {2.70f, 5.44f, 1.44f}};
 #include "erode.hpp"
 #include "cave.hpp"
 #include "cave_wall.hpp"
@@ -16,40 +16,47 @@ static const float DIP = 0.070f;
 static float bed(v3 p) { return p.y + DIP * p.x - 0.04f * p.z + 0.07f * gn(p * 0.5f, 71) + 0.018f * gn(p * 1.9f, 72); }
 static const layer LAY[] = {{0.62f, false}, {0.74f, true}, {1.46f, false}, {1.58f, true}, {2.90f, false}, {40.0f, false}};
 static const float OUT[] = {0.06f, -0.22f, -0.06f, -0.36f, -0.14f, -0.02f};
-static const span EDGE[] = {{-0.30f, -1.86f, 1.94f}, {0.50f, -1.66f, 1.72f}, {1.10f, -1.72f, 1.46f}, {1.70f, -1.44f, 1.52f}, {2.60f, -1.60f, 1.72f}, {3.40f, -1.42f, 1.92f}, {4.20f, -1.58f, 1.70f}, {5.40f, -1.30f, 1.96f}};
-static inline float top_y(float x) { const float u = x + 0.10f * gn(V(x * 2.0f, 0.4f, 0.9f), 75); return 5.02f + 0.05f * u - 0.40f * step01(1.02f, 1.16f, u) - 0.30f * step01(-1.0f, -1.12f, u); }
-// 石头瀑布：一层一层的，像倒扣着的钟，越往下越大
-struct bell_ { float top, rim, r, x, z; int flutes; float tilt; };
-static const bell_ BELL[] = {{6.10f, 4.02f, 1.20f, 0.20f, -0.95f, 17, -0.12f}, {4.72f, 3.04f, 1.70f, -0.04f, -0.95f, 22, 0.07f}, {3.66f, 2.16f, 2.28f, -0.24f, -0.95f, 27, -0.10f}};
-static const v3 CUT_N = norm(V(0.86f, 0.16f, 0.48f)), CUT_AT = V(1.02f, 2.5f, 0.35f);          // 帐子右边断在这儿
-static float cut(v3 p) { return dot(p - CUT_AT, CUT_N) + 0.10f * facets(p, 0.42f, 51) + 0.035f * facets(p, 0.15f, 52) + 0.14f * gn(p * 1.6f, 53); }
+static const span EDGE[] = {{-0.30f, -1.62f, 2.36f}, {0.45f, -1.50f, 2.10f}, {1.00f, -1.62f, 2.20f}, {1.55f, -1.36f, 1.92f}, {2.30f, -1.52f, 2.06f}, {2.80f, -1.50f, 1.90f}, {3.35f, -1.40f, 2.10f}, {3.90f, -1.28f, 1.70f}, {4.70f, -1.02f, 1.30f}, {5.40f, -0.80f, 1.00f}};
+// 顶上：左边高，水就是从那儿淌出来的；往右斜着矮下去，跟另外两面不是一个样
+static inline float top_y(float x) { const float u = x + 0.10f * gn(V(x * 2.0f, 0.4f, 0.9f), 75); return 5.24f - 0.46f * std::fmax(u + 0.75f, 0.0f) - 0.20f * step01(0.62f, 0.70f, u) - 0.45f * std::fmax(-0.98f - u, 0.0f); }
+// 石头瀑布：从左上角那道缝里淌出来，一层压一层，越往下伸出来越多，正中一层往左一层往右地错。最底下那层张开成一顶帐子
+struct bell_ { float top, rim, rx, rz, x; int flutes; float tilt; };                // 顶、下沿多高，左右、前后各伸多少，正中在哪，几道沟，下沿往哪边沉
+static const float BACK = -0.95f;
+static const bell_ BELL[] = {{6.30f, 4.18f, 0.74f, 1.20f, -0.96f, 10, 0.12f}, {5.35f, 3.52f, 1.02f, 1.44f, -0.46f, 13, -0.22f}, {4.75f, 3.02f, 1.28f, 1.62f, -1.06f, 16, 0.18f}, {4.10f, 2.12f, 2.24f, 2.06f, -0.42f, 24, -0.05f}};
+static const int BELLS = 4;
+static const v3 CUT_N = norm(V(0.80f, 0.26f, 0.42f)), CUT_AT = V(0.80f, 2.6f, 0.45f);         // 帐子右边断在这儿：断面朝右、稍稍朝上，接得到光
+static float cut(v3 p) { return smax(dot(p - CUT_AT, CUT_N), dot(p - V(0.98f, 2.6f, 0.0f), norm(V(0.95f, 0.30f, -0.10f))), 0.05f) + 0.12f * facets(p, 0.46f, 51) + 0.035f * facets(p, 0.15f, 52) + 0.10f * gn(p * 1.5f, 53); }
 static float bells(v3 p, on_mite* at = nullptr) {
 	float d = 9.0f;
-	for (int i = 0; i < 3; i++) {
+	for (int i = 0; i < BELLS; i++) {
 		const bell_& b = BELL[i];
-		const float ex = p.x - b.x, ez = (p.z - b.z) * 1.36f, r = std::sqrt(ex * ex + ez * ez);
-		const float far = std::fmax(r - 1.25f * b.r, b.rim - 0.75f - p.y);
-		if (far > 0.10f) { d = std::fmin(d, far * 0.72f); continue; }
-		const float a = std::atan2(ez, ex), ca = std::cos(a), sa = std::sin(a);
+		const float big = 0.5f * (b.rx + b.rz), ex = p.x - b.x, ez = p.z - BACK, ux = ex / b.rx, uz = ez / b.rz, r = std::sqrt(ux * ux + uz * uz) * big;
+		const float far = std::fmax(r - 1.25f * big, b.rim - 0.80f - p.y);
+		if (far > 0.10f) { d = std::fmin(d, far * 0.70f); continue; }
+		const float a = std::atan2(uz, ux), ca = std::cos(a), sa = std::sin(a);
 		const int M = b.flutes, s = 940 + i;
-		const float w = a * M / 6.2831853f + 1.10f * gn(V(ca * 2.4f, p.y * 0.55f + i * 3.0f, sa * 2.4f), 951) + 0.24f * gn(V(ca * 5.0f, p.y * 2.6f + i * 3.0f, sa * 5.0f), 952) + rnd1(i, 950);
-		float bowl; int near_; const float groove = flute(w, M, s, &bowl, &near_) * 0.95f * 6.2831853f * b.r / M;      // 沟按沟自己的宽算深
-		const float end = b.rim + b.tilt * ex + 0.20f * gn(V(ca * 2.2f, i * 2.1f, sa * 2.2f), 953) + 0.12f * gn(V(ca * 6.0f, i * 2.1f, sa * 6.0f), 954) - 0.46f * sqr(rnd1(near_, s + 10)) * std::pow(1.0f - bowl, 1.7f) + 0.06f * bowl;
+		// 沟有宽有窄，往下淌的时候慢慢歪，不是一条条直的帘子褶
+		const float w = a * M / 6.2831853f + 1.30f * gn(V(ca * 2.4f, p.y * 0.75f + i * 3.0f, sa * 2.4f), 951) + 0.30f * gn(V(ca * 5.0f, p.y * 2.6f + i * 3.0f, sa * 5.0f), 952) + rnd1(i, 950);
+		float bowl; int near_; const float groove = flute(w, M, s, &bowl, &near_) * 0.66f * 6.2831853f * big / M;      // 沟按沟自己的宽算深
+		const float rib = std::pow(1.0f - bowl, 1.25f), tooth = sqr(rnd1(near_, s + 10));
+		const float end = b.rim + b.tilt * ex + 0.24f * gn(V(ca * 2.2f, i * 2.1f, sa * 2.2f), 953) + 0.13f * gn(V(ca * 6.0f, i * 2.1f, sa * 6.0f), 954) - (i == BELLS - 1 ? 0.40f : 0.20f) * tooth * rib + 0.05f * bowl;
 		const float up = p.y - end, v = sat((b.top - p.y) / (b.top - b.rim));
-		const float R = b.r * (0.26f + 0.74f * std::pow(v, 0.42f)) * (1.0f + 0.055f * gn(V(ca * 2.0f, p.y * 1.3f, sa * 2.0f + i), 955) + 0.022f * gn(V(ca * 4.6f, p.y * 4.4f, sa * 4.6f + i), 956)) - groove - 0.10f * step01(0.30f, -0.02f, up);
-		float e = smax((r - R) * 0.70f, -up * 0.72f, 0.018f);
-		if (i == 2) {                                                               // 帐子是空的：皮只有一拃来厚
-			const float skin_ = 0.13f + 0.05f * gn(V(ca * 3.0f, p.y * 2.0f, sa * 3.0f), 957), in = std::fmax((r - R + skin_) * 0.70f, (p.y - end - 0.62f - 0.25f * gn(V(p.x * 1.1f, 0.3f, p.z * 1.1f), 958)) * 0.8f);
+		// 肩膀：水先摊平了再往下掉，一层一个肩；身上还有淌出来的一道道横的小坎
+		const float bank = 0.030f * strata(p.y + 0.10f * gn(V(ca * 2.0f, 0.2f, sa * 2.0f + i), 960), V(ca * 2.0f, 0, sa * 2.0f), 0.26f, 961 + i, 0.8f);
+		const float R = big * (0.24f + 0.76f * std::pow(sat(v * 1.12f), 0.52f)) * (1.0f + 0.060f * gn(V(ca * 2.0f, p.y * 1.3f, sa * 2.0f + i), 955) + 0.024f * gn(V(ca * 4.6f, p.y * 4.4f, sa * 4.6f + i), 956)) + bank - groove - (i == BELLS - 1 ? 0.11f : 0.05f) * step01(0.30f, -0.02f, up);
+		float e = smax((r - R) * 0.70f * std::fmin(b.rx, b.rz) / big, -up * 0.72f, 0.018f);
+		if (i == BELLS - 1) {                                                       // 帐子是空的：皮只有一拃来厚
+			const float skin_ = 0.13f + 0.05f * gn(V(ca * 3.0f, p.y * 2.0f, sa * 3.0f), 957), in = std::fmax((r - R + skin_) * 0.70f, (p.y - end - 0.66f - 0.25f * gn(V(p.x * 1.1f, 0.3f, p.z * 1.1f), 958)) * 0.8f);
 			e = smax(e, -in, 0.02f);
 			e = smax(e, cut(p), 0.010f);
-		}
+		} else if (i == BELLS - 2) e = smax(e, cut(p + V(-0.10f, 0, 0)), 0.010f);
 		for (int c = 0; c < 4; c++) {                                                // 沿儿上崩过几个口
 			if (rnd1(c, s + 20) < 0.30f) continue;
 			const float h = 0.25f + 2.65f * rnd1(c, s + 21), ny = -mix(0.6f, 1.4f, rnd1(c, s + 23)), l = 1.0f / std::sqrt(1.0f + ny * ny);
-			e = smax(e, (ex * std::cos(h) + ez * std::sin(h) + ny * (p.y - b.rim - b.tilt * ex - 0.30f) - b.r * mix(0.84f, 1.02f, rnd1(c, s + 22)) + 0.06f * facets(p, 0.30f, 959)) * l * 0.85f, 0.006f);
+			e = smax(e, (ux * big * std::cos(h) + uz * big * std::sin(h) + ny * (p.y - b.rim - b.tilt * ex - 0.30f) - big * mix(0.84f, 1.02f, rnd1(c, s + 22)) + 0.06f * facets(p, 0.30f, 959)) * l * 0.80f, 0.006f);
 		}
-		if (at && e < d) *at = {60 + i, sat(up), r, R, a, b.x, b.z};
-		d = i ? smin(d, e, 0.022f) : e;
+		if (at && e < d) *at = {60 + i, sat(up), r, R, a, b.x, BACK};
+		d = i ? smin(d, e, 0.035f) : e;
 	}
 	return d;
 }
@@ -68,8 +75,8 @@ static float rock(v3 p) {
 	});
 }
 static const fallen F[] = {
-	{{ 1.62f, 0.23f, 0.62f}, {0.58f, 0.150f, 0.40f}, -0.34f,  0.26f,  0.24f, 31, 0.014f},          // 断下来的那一片
-	{{ 0.86f, 0.10f, 0.88f}, {0.26f, 0.115f, 0.19f},  0.50f,  0.12f, -0.18f, 32, 0.012f},
+	{{ 1.30f, 0.27f, 0.62f}, {0.60f, 0.155f, 0.42f}, -0.34f,  0.30f,  0.30f, 31, 0.014f},          // 断下来的那一片
+	{{ 0.52f, 0.10f, 0.86f}, {0.26f, 0.115f, 0.19f},  0.50f,  0.12f, -0.18f, 32, 0.012f},
 	{{-1.30f, 0.14f, 0.46f}, {0.36f, 0.20f, 0.26f},   0.28f,  0.12f,  0.12f, 33, 0.016f},
 	{{-0.72f, 0.06f, 0.72f}, {0.17f, 0.10f, 0.13f},  -0.60f,  0.10f, -0.14f, 34, 0.012f},
 	{{ 2.12f, 0.06f, 0.46f}, {0.18f, 0.10f, 0.14f},   0.90f,  0.16f,  0.20f, 35, 0.012f},
@@ -82,7 +89,7 @@ static float shape(v3 p) {
 	d = smin(d, bells(p), 0.020f);
 	d = smax(d, (p.y - top_y(p.x) + 0.15f * facets(p * V(1, 0.4f, 1), 0.7f, 72)) * 0.9f, 0.03f);
 	d = std::fmax(d, -1.28f - p.z);
-	const float ends = std::fmax(-1.96f - p.x, p.x - 2.10f);
+	const float ends = std::fmax(-1.96f - p.x, p.x - 2.34f);
 	d = smin(d, std::fmax((p.y - mud(p.x, p.z) - 0.02f * gn(p * 5.1f, 64)) * 0.9f, ends), 0.07f);
 	for (const fallen& k : F) d = smin(d, fallen_d(p, k), 0.012f);
 	if (p.y < 0.5f) d = std::fmin(d, scree(p, 0.062f, 321, [](float x, float z) { return step01(-1.9f, -1.7f, x) * step01(2.1f, 1.9f, x) * step01(1.0f, 0.75f, z) * (0.30f + 0.6f * step01(-0.1f, 0.25f, gn(V(x * 1.6f, 0.2f, z * 1.6f), 67)) + 0.3f * bell(x - 1.3f, 0.7f)); }, mud));
@@ -93,7 +100,7 @@ static const coat& MAIN() { static const coat c("marble_cliff_05", 0.90f, 0.62f,
 static const coat& FINE() { static const coat c("rock_2", 0.30f, 1.15f, 14.0f, 0.8f, 0.3f, 1.0f, 0.55f); return c; }
 static float grit(v3 p) { return mix(0.22f, 1.0f, step01(0.012f, 0.05f, bells(p))); }
 extern "C" void prepare() {
-	const float c = QUICK ? 0.018f : 0.012f;
+	const float c = DRY ? 0.026f : QUICK ? 0.018f : 0.012f;
 	fill(G, BOX.lo, BOX.hi, c, [](v3 p) { return shape(p) + 0.003f * gn(p * 11.0f, 81); }, 2.8f);
 	redistance(G, 6);
 	if (DRY) { keep_big(G); return; }

@@ -96,7 +96,7 @@ static const coat& MAIN() { static const coat c("marble_cliff_05", 0.90f, 0.62f,
 static const coat& FINE() { static const coat c("rock_face_03", 0.28f, 0.95f, 21.0f, 0.2f, 0.9f, 0.9f, 0.45f); return c; }
 static float grit(v3 p) { return mix(0.60f, 1.0f, step01(-0.12f, 0.22f, gn(p * 0.6f, 93))); }
 extern "C" void prepare() {
-	const float c = QUICK ? 0.018f : 0.012f;
+	const float c = DRY ? 0.022f : QUICK ? 0.018f : 0.012f;
 	fill(G, BOX.lo, BOX.hi, c, [](v3 p) { return shape(p) + 0.003f * gn(p * 11.0f, 81); }, 2.6f);
 	redistance(G, 6);
 	if (DRY) { keep_big(G); return; }

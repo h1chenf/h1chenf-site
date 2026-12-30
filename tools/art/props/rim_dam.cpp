@@ -1,93 +1,114 @@
-// 边石坝：水漫过沿儿流了几百年，流过的地方一层层结出薄石埂，弯弯扭扭，一级兜着一级的水。最高那道塌了个口，看得见埂子里一层层的断面，水从那儿漏下去。
-// 四米宽。人踩的面是 y = 0（埂子最多高出两指），前头一级级降到 -0.60，跟路桥那条串的水岸对得上。
+// 边石坝：水漫过沿儿流了几百年，沿儿上一点点结出石头，把水兜成一汪一汪的。
+// 一只只石头浅盆，沿儿薄、肚子鼓、脚往里收，大小高矮都不一样（十五到四十多公分），一级往后退一截；左后头高出来几汪。前头有一只塌了个口，漏光了，看得见盆壁里一层层的断面。
+// 四米宽，左右能一直接下去：接头落在鼓肚子的正中间，那儿的坡是平的，看不出缝。人踩的面是 y = 0，前头降到 -0.60，跟路桥那条串的水岸对得上。
 #include "core.hpp"
-static const box BOX = {{-2.24f, -1.00f, -1.30f}, {2.24f, 0.20f, 1.72f}};
+static const box BOX = {{-2.24f, -1.04f, -1.30f}, {2.24f, 0.62f, 1.84f}};
 #include "erode.hpp"
 #include "cave.hpp"
+#include "cave_mite.hpp"
+#include "cave_tier.hpp"
 #include "cave_scan.hpp"
 
 static float bed(v3 p) { return p.y + 0.04f * gn(p * 0.8f, 71); }
-// 每一道埂子在平面上走的线：一个弯接一个弯，弯往外鼓，弯和弯接上的地方是个往里的尖。at = 那些尖在哪儿（x）、往里收到哪儿（z），两头在 x = ±2 上收成一样的尖，
-// 几块并排放的时候接头就藏在尖里
-struct cusp { float x, z; };
-struct rim { const cusp* at; int n; float bow, top, drop; int seed; };                // 弯多鼓（按弯的宽算）、沿儿多高、前头落下去多少
-static const cusp A0[] = {{-2.0f, 0.20f}, {-0.86f, 0.14f}, {0.02f, 0.30f}, {2.0f, 0.20f}};
-static const cusp A1[] = {{-2.0f, 0.66f}, {-1.36f, 0.62f}, {-0.86f, 0.78f}, {0.24f, 0.66f}, {0.98f, 0.80f}, {1.42f, 0.74f}, {2.0f, 0.66f}};
-static const cusp A2[] = {{-2.0f, 1.14f}, {-1.52f, 1.10f}, {-1.02f, 1.22f}, {-0.30f, 1.18f}, {0.12f, 1.30f}, {0.60f, 1.24f}, {1.26f, 1.20f}, {1.56f, 1.26f}, {2.0f, 1.14f}};
-static const rim R[] = {{A0, 4, 0.30f, 0.025f, 0.20f, 1}, {A1, 7, 0.40f, -0.150f, 0.24f, 2}, {A2, 9, 0.42f, -0.36f, 0.34f, 3}};
-// 两头：各处的高低到这儿都收成一样，隔壁那一截接上来才没有缝
-static inline float ends(float x) { return step01(1.99f, 1.70f, std::fabs(x)); }
-static float rim_z(float x, const rim& k, float* scale = nullptr) {
-	x += 0.05f * gn(V(x * 1.7f, k.seed * 1.9f, 0.3f), 21) * ends(x);
-	x = clampf(x, -2.0f, 2.0f);                                                           // 过了格线就停在那个尖里，不再往外鼓：藏进隔壁那一截
-	int i = 0;
-	while (i < k.n - 2 && x > k.at[i + 1].x) i++;
-	const cusp &a = k.at[i], &b = k.at[i + 1];
-	float w = b.x - a.x, u = (x - a.x) / w, skew = 0.5f + 0.16f * (rnd1(i, k.seed + 30) - 0.5f) * 2.0f;       // 最鼓的地方不在正当中
-	u = std::pow(sat(u), std::log(0.5f) / std::log(skew));
-	if (scale) *scale = w;
-	return mix(a.z, b.z, u) + k.bow * w * (0.75f + 0.5f * rnd1(i, k.seed + 31)) * std::pow(std::fmax(4.0f * u * (1.0f - u), 0.0f), 0.8f) + 0.020f * gn(V(x * 5.0f, k.seed * 2.7f, 0.9f), 22) * ends(x);
+// 四米一个轮回的噪声：x 绕成一个圈取，右头跟左头自己就接上了。f 一米几下
+static inline float ring_(float x, float f, float z, int s) { const float r = f * 0.6366f, a = 1.5707963f * x; return gn(V(std::cos(a) * r, z * f + s * 2.7f, std::sin(a) * r), s); }
+// 一汪水 = 一只石头浅盆：正中在哪、左右和前后多大、沿儿多高、肚子从沿儿往下多深、盆里多深。高矮、大小都不一样，大盆的脸上还挂着小盆
+struct pool_ { float x, z, rx, rz, top, tall, deep; };
+static const pool_ LV[] = {
+	// 后头高出来的，左边高右边低
+	{-1.08f, -1.24f, 0.66f, 0.48f,  0.470f, 0.40f, 0.09f}, {-0.42f, -1.26f, 0.35f, 0.38f,  0.345f, 0.30f, 0.08f}, { 0.12f, -1.28f, 0.34f, 0.28f,  0.215f, 0.20f, 0.07f}, { 1.20f, -1.32f, 0.52f, 0.36f,  0.235f, 0.22f, 0.07f},
+	// 挨着人脚后头的一圈矮的
+	{ 2.00f, -1.06f, 0.56f, 0.42f,  0.150f, 0.17f, 0.07f}, {-1.50f, -0.96f, 0.29f, 0.27f,  0.185f, 0.21f, 0.06f}, {-0.74f, -0.94f, 0.50f, 0.32f,  0.125f, 0.16f, 0.06f}, { 0.26f, -1.02f, 0.42f, 0.34f,  0.090f, 0.13f, 0.05f}, { 0.88f, -1.04f, 0.32f, 0.36f,  0.135f, 0.17f, 0.06f},
+	// 人踩的：三只大的，沿儿就在脚边上
+	{ 2.00f, -0.16f, 1.06f, 0.96f,  0.020f, 0.26f, 0.055f}, {-0.64f, -0.22f, 0.88f, 1.00f,  0.008f, 0.30f, 0.050f}, { 0.56f, -0.18f, 0.66f, 0.80f,  0.026f, 0.24f, 0.055f},
+	// 往前往下
+	{ 2.00f,  0.60f, 0.62f, 0.62f, -0.195f, 0.40f, 0.10f}, {-1.16f,  0.50f, 0.40f, 0.58f, -0.120f, 0.46f, 0.10f}, {-0.36f,  0.62f, 0.50f, 0.60f, -0.250f, 0.36f, 0.09f}, { 0.26f,  0.58f, 0.31f, 0.44f, -0.160f, 0.40f, 0.08f}, { 1.00f,  0.62f, 0.56f, 0.70f, -0.225f, 0.42f, 0.215f},
+	{-0.76f,  1.02f, 0.19f, 0.19f, -0.395f, 0.24f, 0.05f}, { 0.42f,  0.98f, 0.22f, 0.20f, -0.430f, 0.24f, 0.05f},
+	// 快到水面的
+	{ 2.00f,  1.06f, 0.46f, 0.46f, -0.455f, 0.42f, 0.07f}, {-1.36f,  1.00f, 0.48f, 0.42f, -0.505f, 0.40f, 0.07f}, {-0.30f,  1.14f, 0.60f, 0.42f, -0.555f, 0.38f, 0.06f}, { 0.72f,  1.20f, 0.44f, 0.40f, -0.580f, 0.36f, 0.06f}, { 1.42f,  1.18f, 0.24f, 0.32f, -0.520f, 0.40f, 0.05f},
+};
+static const int POOLS = sizeof(LV) / sizeof(LV[0]), BROKE = 16;                     // 第几只塌了口
+static inline float water_of(int i) { return i == BROKE ? -0.418f : LV[i].top - 0.024f; }
+// 平面上离这只盆的边有多远（里头是负的），a 是转到几度
+static inline float rim_at(float x, float z, const pool_& o, float* a) {
+	float dx = x - o.x; dx -= 4.0f * std::floor(dx * 0.25f + 0.5f);                          // 四米一个轮回
+	const float qx = dx / o.rx, qz = (z - o.z) / o.rz, k = std::sqrt(qx * qx + qz * qz) + 1e-5f, g = std::sqrt(sqr(qx / o.rx) + sqr(qz / o.rz)) + 1e-5f;
+	*a = std::atan2(qz, qx);
+	return k * (k - 1.0f) / g;
 }
-// 细的花边：一个小弯挨一个小弯，弯往外鼓，接头是往里的尖。w 平均多宽、bow 鼓多少，返回往外伸多少米
-static inline float frill(float x, float w, float bow, int s) {
-	const float q = x / w; int i = (int)std::floor(q);
-	auto c = [&](int k) { return k + 0.76f * (rnd1(k, s) - 0.5f); };
-	if (q < c(i)) i--; else if (q >= c(i + 1)) i++;
-	const float a = c(i), b = c(i + 1), u = (q - a) / (b - a);
-	return bow * (b - a) * w * (0.45f + 1.0f * rnd1(i, s + 1)) * (std::pow(std::fmax(4.0f * u * (1.0f - u), 0.0f) + 0.05f, 0.62f) - 0.156f) + 0.18f * w * bow * (rnd1(i, s + 2) - 0.5f) * step01(0.0f, 0.12f, u) * step01(1.0f, 0.88f, u);
+static inline void warp(float x, float z, float* wx, float* wz) {
+	*wx = x + 0.060f * ring_(x, 1.7f, z, 21) + 0.022f * ring_(x, 5.0f, z, 22); *wz = z + 0.070f * ring_(x, 1.5f, z, 23) + 0.024f * ring_(x, 5.5f, z, 24);
 }
-static const float WATER[] = {-0.085f, -0.168f, -0.376f, -0.62f};                   // 四级水面。最高一级从塌口漏光了，只剩几洼
-static float gapf(float x) { return step01(0.30f, 0.20f, std::fabs(x - 0.82f + 0.05f * gn(V(x * 7, 0.2f, 0.2f), 23))); }           // 最高那道塌掉的口
-static float shape(v3 p) {
-	const float en = ends(p.x);
-	v3 w = p + V(gn(p * 2.2f, 1), 0, gn(p * 2.2f + V(0, 47, 0), 3)) * 0.045f * en;
-	// 底：每一级池子的底。晒干的那级底上结着一圈套一圈的细埂，小水洼的边不是圆的
-	const cell net = worley(V(p.x * 8.5f + 0.5f * gn(p * 5.0f, 13), 0.5f, p.z * 10.5f + 0.5f * gn(p * 5.0f, 14)), 15);
-	float d = 9.0f, floor_ = -0.078f + (-0.050f * gn(V(p.x * 0.9f, 0.3f, p.z * 0.9f), 11) + 0.022f * gn(V(p.x * 2.9f, 0.3f, p.z * 3.7f), 16) + 0.008f * gn(V(p.x * 8.0f, 0.3f, p.z * 10.0f), 17) + 0.014f * step01(0.13f, 0.02f, net.f2 - net.f1) * step01(-0.15f, 0.25f, gn(V(p.x * 1.3f, 4.3f, p.z * 1.3f), 18))) * en + 0.035f * step01(-0.5f, -1.1f, p.z) + 0.05f * step01(-0.7f, -1.2f, p.z);
-	for (int i = 0; i < 3; i++) {
-		const rim& k = R[i];
-		const float z = rim_z(w.x, k), e = w.z - z, down = std::fmax(k.top - p.y, 0.0f);       // e 正的在外头
-		if (e > k.drop * 1.5f + 0.25f || e < -1.2f) { if (e < 0) { float fl = i == 0 ? floor_ : (WATER[i] - 0.06f); d = std::fmin(d, std::fmax(p.y - fl, e)); } continue; }
-		float lip = k.top + (0.022f * gn(V(w.x * 3.1f, k.seed * 1.3f, 0.2f), 27) + 0.010f * gn(V(w.x * 9.0f, k.seed * 1.3f, 0.2f), 28)) * en;
-		if (i == 0) lip -= 0.17f * gapf(w.x);
-		// 前脸不是一堵墙：水一层叠一层往下淌，结成好几级小埂，一级比一级往外伸，每一级的边都是一兜一兜的，上头的压着下头的
-		const int M = 3 + i;
-		float a = 9.0f;
-		for (int j = 0; j < M; j++) {
-			const float q = j ? (j + 0.55f * (rnd1(j, k.seed * 17 + 9) - 0.5f)) / M : 0.0f, x = w.x + 0.37f * j, wide = mix(0.13f, 0.24f, rnd1(j, k.seed * 17 + 5));
-			const float out = 0.012f + 0.72f * k.drop * std::pow(q, 0.85f) + frill(x, j ? wide : 0.30f, j ? 0.30f : 0.13f, k.seed * 100 + j * 7) * en + (j ? frill(x + 3.1f, 0.055f, 0.26f, k.seed * 100 + j * 7 + 3) * en : 0.0f);
-			const float top = lip - k.drop * std::pow(q, 1.05f) - (j ? 0.012f : 0.0f) + (j ? (0.026f * gn(V(x * 2.2f, j * 2.3f, k.seed), 25) + 0.010f * gn(V(x * 7.0f, j * 2.3f, k.seed), 24)) * en : 0.0f), f = e - out;
-			const float under = std::fmax(top - p.y, 0.0f);
-			// 沿儿往上翻一点点，底下往里收，再慢慢鼓出来接到下一级
-			const float face = f + 0.022f * step01(0.004f, 0.030f, under) - 0.10f * std::fmax(under - 0.030f, 0.0f);
-			const float rise = p.y - top - 0.008f * bell(f + 0.014f, 0.011f) * (j ? 1.0f : 0.4f);
-			const float one = smax(face * 0.86f, rise * 0.92f, 0.010f);
-			a = j ? smin(a, one, 0.006f) : one;
-		}
-		const float back = 0.026f + 0.010f * gn(V(w.x * 4.0f, k.seed * 3.3f, 0.2f), 29) * en + 0.35f * down;       // 埂子的后背：上头薄，越往下越厚
-		a = smax(a, (-e - back) * 0.86f, 0.010f);
-		d = smin(d, a, 0.010f);
-		// 后头这一级的池底
-		float fl = i == 0 ? floor_ : (WATER[i] - 0.06f - 0.04f * gn(V(p.x * 1.3f, i * 2.0f, p.z * 1.3f), 12) * en);
-		d = std::fmin(d, std::fmax(p.y - fl, e));
+static const float GAP_X = 1.06f;                                                   // 前头那只塌掉的口
+static float gap_d(v3 p) { return smax(smax(std::fabs(p.x - GAP_X - 0.25f * (p.y + 0.3f)) - 0.15f - 0.30f * (p.y + 0.42f), -0.425f - p.y, 0.02f), 1.02f - p.z, 0.02f) + 0.045f * facets(p, 0.17f, 41) + 0.016f * facets(p, 0.06f, 42); }
+static float dam(v3 p, on_mite* at = nullptr) {
+	float d = 9.0f, wx, wz; warp(p.x, p.z, &wx, &wz);
+	for (int i = 0; i < POOLS; i++) {
+		const pool_& L = LV[i];
+		if (p.y > L.top + 0.08f) { d = std::fmin(d, p.y - L.top - 0.03f); continue; }
+		float ang; const float e0 = rim_at(wx, wz, L, &ang);
+		if (e0 > 0.32f) { d = std::fmin(d, 0.7f * (e0 - 0.14f)); continue; }
+		const float size = 0.5f * (L.rx + L.rz), ca = std::cos(ang), sa = std::sin(ang), sid = i * 1.37f;
+		const float e1 = e0 - size * (0.075f * gn(V(ca * 1.3f + sid, 0.7f, sa * 1.3f), 26) + 0.030f * gn(V(ca * 3.6f + sid, 0.7f, sa * 3.6f), 30));
+		const float lip = L.top + 0.010f * gn(V(ca * 2.0f + sid, 2.0f, sa * 2.0f), 27) + 0.005f * gn(V(ca * 8.0f + sid, 2.0f, sa * 8.0f), 28);
+		const float under = std::fmax(lip - p.y, 0.0f), t = under / L.tall;
+		// 盆肚子：沿儿底下先往外鼓，再一路往里收，收到脚
+		const float fat = 0.13f + 0.09f * gn(V(sid, ca * 1.2f, sa * 1.2f), 29), belly = L.tall * (fat * std::sin(3.14159f * std::pow(sat(t / 0.80f), 1.10f)) - 0.17f * step01(0.35f, 1.05f, t));
+		// 淌出来的竖沟：一段有一段没有，宽的宽窄的窄，越往下越深
+		const float some = step01(-0.15f, 0.25f, gn(V(ca * 1.6f + sid, 4.0f, sa * 1.6f), 35)), wide = 0.11f, w = ang * size / wide + 1.10f * gn(V(ca * 2.6f + sid, p.y * 2.0f, sa * 2.6f), 31) + 0.25f * gn(V(ca * 6.0f + sid, p.y * 9.0f, sa * 6.0f), 37) + 40.0f;
+		float bowl; int near_; const float groove = flute(w, 97, 300 + i, &bowl, &near_) * 1.05f * wide * (0.25f + 0.75f * some) * step01(0.03f, 0.45f, t);
+		const float bump = (0.014f * gn(V(ca * 3.0f + sid, p.y * 6.0f, sa * 3.0f), 32) + 0.009f * strata(p.y + 0.03f * gn(V(ca * 2.0f + sid, 1.0f, sa * 2.0f), 38), V(ca * 2.0f + sid, 0, sa * 2.0f), 0.075f, 39 + i, 0.7f)) * step01(0.0f, 0.20f, t);
+		const float face = e1 - belly - bump + groove;
+		const float back = 0.016f + 0.010f * gn(V(ca * 5.0f + sid, 1.3f, sa * 5.0f), 33) + 0.55f * std::fmax(under - 0.010f, 0.0f);                // 盆沿薄，越往下越厚
+		const float bed_ = L.top - L.deep + 0.18f * L.deep * gn(V(wx * 2.1f, i, wz * 2.1f), 34) + 0.006f * gn(V(wx * 7.0f, i, wz * 7.0f), 36);
+		float e = smax(face * 0.72f, (p.y - lip) * 0.95f, 0.006f);
+		e = smax(e, -std::fmax((e1 + back) * 0.82f, bed_ - p.y), 0.008f);
+		if (at && e < d) *at = {80 + i, sat(t), e1, size, ang, 0, 0};
+		d = d > 8.0f ? e : smin(d, e, 0.012f);
 	}
-	d = std::fmin(d, p.y + 0.80f);
-	// 塌下来的埂子
-	static const fallen F[] = {{{0.70f, -0.17f, 0.86f}, {0.17f, 0.030f, 0.09f}, 0.5f, 0.45f, 0.12f, 1, 0.010f}, {{1.02f, -0.18f, 0.80f}, {0.12f, 0.028f, 0.08f}, -0.6f, 0.30f, -0.25f, 2, 0.010f}, {{0.90f, -0.36f, 1.24f}, {0.10f, 0.03f, 0.07f}, 0.9f, 0.5f, 0.3f, 3, 0.010f}};
-	for (const fallen& f : F) d = std::fmin(d, fallen_d(p, f));
+	return d;
+}
+// 盆和盆之间露出来的地：也是一级一级往前降的，铺着淤泥
+static float under_(v3 p) {
+	const float z = p.z + 0.10f * ring_(p.x, 1.2f, p.z, 51);
+	return (p.y - (0.13f - 0.17f * step01(-1.10f, -0.72f, z) - 0.36f * step01(0.35f, 0.72f, z) - 0.40f * step01(0.92f, 1.30f, z) + 0.018f * ring_(p.x, 2.2f, p.z, 52) + 0.010f * ring_(p.x, 8.0f, p.z, 53) + 0.022f * strata(z * 0.8f + 0.10f * ring_(p.x, 3.0f, p.z, 54), V(0, 0, 0), 0.09f, 55))) * 0.62f;
+}
+static const fallen F[] = {
+	{{1.16f, -0.60f, 1.56f}, {0.20f, 0.050f, 0.12f},  0.5f,  0.35f,  0.16f, 1, 0.010f},
+	{{0.80f, -0.61f, 1.60f}, {0.13f, 0.042f, 0.09f}, -0.6f,  0.24f, -0.22f, 2, 0.010f},
+	{{1.42f, -0.60f, 1.46f}, {0.09f, 0.045f, 0.07f},  0.9f,  0.40f,  0.30f, 3, 0.010f},
+};
+static float shape(v3 p) {
+	float d = smin(dam(p), under_(p), 0.016f);
+	if (p.y < -0.15f) d = smax(d, -gap_d(p), 0.006f);
+	d = std::fmin(d, p.y + 0.94f);
+	if (p.z > 1.0f) for (const fallen& f : F) d = std::fmin(d, fallen_d(p, f));
 	d += 0.12f * std::fmax(std::fabs(p.x) - 1.985f, 0.0f);                          // 过了格线往里缩一点，藏进隔壁那一截里头
 	d = std::fmax(d, std::fabs(p.x) - 2.12f);
 	return std::fmax(d, -1.24f - p.z);
 }
-// 给水面用：每个 x 上三道埂子的中线在哪（z），和水面多高
-extern "C" void rims(int n, const float* x, float* z, float* y) {
-	for (int k = 0; k < 3; k++) { y[k] = WATER[k]; for (int i = 0; i < n; i++) z[k * n + i] = rim_z(x[i], R[k]); }
+// 给水面用：第 i 只盆，转一圈 n 个点，水的边在哪（x, z），水面多高。边藏在盆沿的肚子里
+extern "C" int pools() { return POOLS; }
+extern "C" float rim_ring(int i, int n, float* xz) {
+	const pool_& L = LV[i];
+	const float size = 0.5f * (L.rx + L.rz);
+	for (int k = 0; k < n; k++) {
+		const float a = 6.2831853f * k / n, ux = std::cos(a) * L.rx, uz = std::sin(a) * L.rz;
+		float lo = 0.3f, hi = 1.6f;
+		for (int j = 0; j < 24; j++) {
+			const float m = 0.5f * (lo + hi); float wx, wz, ang; warp(L.x + ux * m, L.z + uz * m, &wx, &wz);
+			const float e = rim_at(wx, wz, L, &ang), ca = std::cos(ang), sa = std::sin(ang), sid = i * 1.37f;
+			(e - size * (0.075f * gn(V(ca * 1.3f + sid, 0.7f, sa * 1.3f), 26) + 0.030f * gn(V(ca * 3.6f + sid, 0.7f, sa * 3.6f), 30)) < -0.012f ? lo : hi) = m;
+		}
+		xz[k * 2] = L.x + ux * lo; xz[k * 2 + 1] = L.z + uz * lo;
+	}
+	return water_of(i);
 }
 static const coat& MAIN() { static const coat c("rock_2", 0.45f, 1.45f, 0.0f, 0.3f, 0.9f, 1.0f, 0.5f); return c; }
 static const coat& FINE() { static const coat c("rock_08", 0.14f, 0.70f, 0.0f, 0.1f, 0.6f, 0.8f, 0.5f); return c; }
-static float grit(v3 p) { return 0.45f; }
+static float grit(v3 p) { return 0.40f; }
 extern "C" void prepare() {
-	const float c = QUICK ? 0.010f : 0.0065f;
+	const float c = DRY ? 0.013f : QUICK ? 0.010f : 0.0065f;
 	fill(G, BOX.lo, BOX.hi, c, shape, 2.0f);
 	redistance(G, 4);
 	keep_big(G);
@@ -95,7 +116,7 @@ extern "C" void prepare() {
 }
 // ==== 往下只管细处和颜色，改了不用重新淋雨 ====
 static float body(v3 p) { return G.at(p); }
-static float fresh(v3 p) { return gapf(p.x) * step01(0.30f, 0.12f, std::fabs(p.z - rim_z(p.x, R[0]))) * step01(-0.26f, -0.16f, p.y) * step01(0.05f, 0.0f, p.y); }
+static float fresh(v3 p) { return p.z > 0.9f && std::fabs(p.x - GAP_X) < 0.45f && p.y > -0.44f ? step01(0.022f, 0.008f, std::fabs(gap_d(p))) : 0.0f; }
 static const crack CRACK[] = {{norm(V(0.90f, -0.20f, 0.3f)), 9.90f, 0.05f, 0.8f, 141}};
 static const seam SEAM[] = {{9.30f, 0.024f, 0.022f, 171}};
 static const float LOW = 0.001f;
@@ -111,7 +132,27 @@ static const float PITS = 0.1f;
 #define FOOT(p) 9.0f
 #define FLOOR_Y -99.0f
 #define UNDER
+#define OWN_COAT
 #include "cave_rock.hpp"
+// 肚子上横着的细纹：水面起起落落留下来的，淡淡的，一段有一段没有；沿儿上一圈是新结的，发白
+static float skin(v3 p) {
+	const float d = rock_face(p);
+	if (d > 0.03f || d < -0.03f) return d;
+	const v3 n = G.up(p, 0.02f);
+	const float side = step01(0.85f, 0.5f, std::fabs(n.y)) * (1.0f - fresh(p));
+	return d - side * (0.0011f * gn(V(ring_(p.x, 1.5f, p.z, 61), p.y * 85.0f + 1.6f * gn(p * 6.0f, 62), 0.5f), 63) * step01(-0.15f, 0.30f, gn(p * V(2.5f, 5.0f, 2.5f), 64)) + 0.0020f * strata(p.y + 0.02f * gn(p * 3.0f, 66), p, 0.030f, 65, 0.6f));
+}
+static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
+	Paint c = rock_coat(p, n, flow, ao, cave, edge);
+	on_mite a{0, 0, 9, 1, 0, 0, 0};
+	const float e = dam(p, &a);
+	if (e > 0.04f || !a.i) return c;          // 盆和盆之间的淤泥照石头皮的
+	const float fr = fresh(p), wash = gn(V(a.ang * a.R * 7.0f, p.y * 1.4f, a.i), 67) + 0.5f * gn(V(a.ang * a.R * 19.0f, p.y * 3.0f, a.i), 68);
+	v3 q = c.alb * (1.0f + 0.45f * wash) * mix(1.42f, 0.74f, step01(0.0f, 0.55f, a.t)) * mix(1.0f, 0.70f, step01(0.75f, 1.0f, a.t));          // 沿儿上白，往下脏
+	q = q * mix(1.0f, 1.30f, step01(0.7f, 0.95f, n.y) * step01(0.10f, 0.0f, a.t));
+	c.alb = mix(q, c.alb * (1.0f + 0.35f * strata(a.r * 3.0f + 0.3f * p.y, p, 0.05f, 69, 0.4f)), fr);
+	return c;
+}
 #include "kernels.hpp"
 #include "bake_near.hpp"
 #include "cave_look.hpp"
