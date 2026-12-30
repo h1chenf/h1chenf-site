@@ -105,7 +105,7 @@ static Paint hide_paint(v3 p, v3 n, float flow, float ao, float cave, float edge
 #ifdef DEEP
 	a = a * mix(1.0f, 0.12f, DEEP(p));                           // 说好黑到底的地方
 #endif
-	const float blind = sunk(p, N);
+	const float blind = std::fmax(sunk(p, N), sunk(p, n));         // n 是法线贴图里的那个朝向：裂缝的唇上大面背着光、细处翻过来朝着光，光漏下来就是一道亮丝
 	a = a * mix(1.0f, SUNK, blind);
 	c.alb = V(clampf(a.x, 0.015f, 0.80f), clampf(a.y, 0.015f, 0.80f), clampf(a.z, 0.015f, 0.80f)) * TONE;
 	c.rough = clampf(mix(mix(mix(0.82f, 0.62f, dark), 0.42f, foot), 0.96f, m) + 0.7f * mix(0.35f, 1.0f, see) * MAIN().rough(q, A, 0), 0.25f, 1.0f);

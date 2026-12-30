@@ -156,20 +156,22 @@ template <class T> static shards shatter(v3 at, v3 half, v3 up, float yaw_deg, c
 	split_(s, lo, hi, mixh(seed * 7919 + 13), {}, c, broken);
 	return s;
 }
+static float NARROW = 0.022f;                                      // 张着的缝窄到这个（半边，米）就当它合上了：不到两格宽的缝格子记不住，一格漏一格不漏，正面看是一串黑点像拉链。pour() 按格子大小自己定
 static float CAP = 0.45f;                                          // 离这儿比 CAP 米还远的邻居不问：填格子只要跟前这一点准。pour() 按格子大小自己定
 template <class S> static float piece_(const shards& s, int i, v3 q, v3 p, const S& shape) {
 	const shards::node& n = s.a[i];
 	if (n.axis < 0) return shape(p + s.rt * n.sx + s.up * n.sy + s.fw * (n.c0 + n.tx * q.x + n.ty * q.y));
 	float a = (n.axis == 0 ? q.x : n.axis == 1 ? q.y : q.z) - n.at, h = std::fabs(a);
-	float near = piece_(s, n.kid[a > 0], q, p, shape);
+	float near = piece_(s, n.kid[a > 0], q, p, shape), gap = 0;
 	if (n.deep > 0 && h < 0.06f) {                                    // 张着的缝：走一段断一段，越往里越窄
 		float how = step01(-0.10f, 0.26f, gn(p * 0.55f + V(rnd(n.h) * 40.0f, 0, 0), s.seed + 5));
-		near = std::fmax(near, std::fmin(n.wide * how * sat(1.0f + near / n.deep) - h, near + n.deep * how));
+		const float w = n.wide * how * sat(1.0f + near / n.deep);
+		if (w > NARROW) gap = w, near = std::fmax(near, std::fmin(w - h, near + n.deep * how));
 	}
-	if (h >= n.reach || h >= std::fabs(near)) return near;            // 邻居那块够不着这儿
+	if (h >= n.reach || h + gap >= std::fabs(near)) return near;      // 邻居那块够不着这儿。缝张着的时候，对面那块从缝的那一边才算起：当它顶到缝正中，一道缝就成了两道更窄的，格子记不住，漏成一串黑点
 	if (h >= CAP) return clampf(near, -h, h);                         // 没去问，只敢说最近不过 h
 	float far = piece_(s, n.kid[a <= 0], q, p, shape);
-	return near < 0 ? std::fmax(near, -(far > 0 ? h : std::sqrt(h * h + far * far))) : std::fmin(near, far < 0 ? h : std::sqrt(h * h + far * far));
+	return near < 0 ? std::fmax(near, -(far > 0 ? h : std::sqrt(h * h + far * far))) : std::fmin(near, far < 0 ? h + gap : std::sqrt(h * h + far * far));
 }
 // 劈碎了的形状离这一点多远：shape 是没劈以前的形状
 template <class S> static inline float cracked(v3 p, const shards& s, const S& shape) {
@@ -247,9 +249,9 @@ static inline float jut(const field& f, v3 p, float reach) {
 template <class T> static void pour(field& f, v3 lo, v3 hi, float cell, T fn, float slack = 1.5f) {
 	f.size(lo, hi, cell);
 	const int M = 6, S = 3;
-	const float big = M * f.h * 0.87f, mid = S * f.h * 0.87f, far = big * std::fmax(slack, 1.3f) + 0.012f, close = mid * std::fmax(slack, 1.3f) + 0.012f, was = CAP;
+	const float big = M * f.h * 0.87f, mid = S * f.h * 0.87f, far = big * std::fmax(slack, 1.3f) + 0.012f, close = mid * std::fmax(slack, 1.3f) + 0.012f, was = CAP, was_ = NARROW;
 	auto shy = [](float d, float r) { return d > 0 ? std::fmax(d - r, r * 0.2f) : std::fmin(d + r, -r * 0.2f); };                      // 整块填一个数时按离表面最近的那个角算，宁可报近
-	CAP = far * 1.03f;
+	CAP = far * 1.03f; NARROW = 1.0f * f.h;
 	#pragma omp parallel for schedule(dynamic, 1) collapse(2)
 	for (int K = 0; K < f.nz; K += M) for (int J = 0; J < f.ny; J += M) for (int I = 0; I < f.nx; I += M) {
 		const float c = fn(f.o + V(I + M * 0.5f, J + M * 0.5f, K + M * 0.5f) * f.h); const bool skip = std::fabs(c) > far;
@@ -263,7 +265,7 @@ template <class T> static void pour(field& f, v3 lo, v3 hi, float cell, T fn, fl
 			}
 		}
 	}
-	CAP = was;
+	CAP = was; NARROW = was_;
 }
 
 // 淋雨只记“磨掉了多少”，再加回没磨过的形状上：直接用淋过的格子，利的棱早糊圆了。keep = 没淋过的那一份也留下

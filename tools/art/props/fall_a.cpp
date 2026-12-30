@@ -46,8 +46,8 @@ static const tumbled B_[] = {
 };
 static const int N_B = 6;
 static float near_(float d) { return step01(0.55f, 0.05f, std::fabs(d)); }
-static const shards S_[N_B] = {
-	shatter(V(2.0f, -0.6f, -0.4f), V(3.4f, 2.6f, 1.9f), V(0.02f, 1, 0.05f), 4, {V(5.0f, 1.7f, 3.0f), V(0.44f, 0.30f, 0.34f), 0.045f, 3.5f, 0.22f, 0.10f}, 61, [](v3 p) { return 0.6f * near_(p.x - 4.2f); }),
+static const shards S_[N_B] = {                             // 头一块正挡在人跟前，不许有张着的缝：两头尖、当中宽，看着像一只眼睛
+	shatter(V(2.0f, -0.6f, -0.4f), V(3.4f, 2.6f, 1.9f), V(0.02f, 1, 0.05f), 4, {V(5.0f, 1.7f, 3.0f), V(0.44f, 0.30f, 0.34f), 0.045f, 3.5f, 0.0f, 0.10f}, 61, [](v3 p) { return 0.6f * near_(p.x - 4.2f); }),
 	shatter(V(0, 0, 0), V(3.3f, 1.3f, 1.7f), V(0.02f, 1, 0.05f), 3, {V(4.0f, 1.0f, 2.4f), V(0.42f, 0.28f, 0.36f), 0.050f, 4.0f, 0.28f, 0.10f}, 67, [](v3 p) { return 0.7f * near_(p.x + p.y * 0.8f - 2.6f); }),
 	shatter(V(0, 0, 0), V(3.4f, 1.5f, 2.0f), V(0.02f, 1, 0.05f), 6, {V(6.0f, 1.3f, 3.4f), V(0.40f, 0.26f, 0.36f), 0.045f, 4.0f, 0.28f, 0.10f}, 71, [](v3 p) { return 0.8f * near_(p.x + 2.3f); }),
 	shatter(V(0, 0, 0), V(3.8f, 2.3f, 2.2f), V(-0.02f, 1, 0.08f), -7, {V(5.0f, 1.5f, 2.8f), V(0.40f, 0.30f, 0.34f), 0.050f, 5.0f, 0.25f, 0.10f}, 79, [](v3 p) { return 0.5f * near_(p.x + 2.5f); }),
@@ -95,7 +95,9 @@ static float base(v3 p) {
 static float fresh(v3 p) { const v3 z = lie(p - B_[1].at, B_[1]); return step01(0.18f, 0.02f, std::fabs(out(z, Q_[13]))) * step01(-0.5f, 0.1f, gn(p * 0.8f, 91)); }      // 长石板的断头
 static float zone(v3 p) { return 0.10f + 0.90f * step01(0.02f, 0.26f, gn(V(p.x * 0.75f, p.y * 0.10f, p.z * 0.4f + 5.0f), 87)); }
 
-#define LULL(p) (V(0.25f, 0.25f, 1.0f) * step01(0.05f, 0.35f, mud(p)))                                               // 泥上不贴崖的起伏；侧面、顶面少贴点，棱才是直着断的
+// 泥上不贴崖的起伏；侧面、顶面少贴点，棱才是直着断的。人停下来正对着的那一处（右边一米、齐眼高）真崖上有一片鼓起来的石皮，上下两道亮边夹一道黑，像一只眼睛，这儿压平
+static inline float eye_(v3 p) { return step01(0.62f, 0.22f, std::hypot((p.x - 1.08f) * 0.8f + (p.y - 1.72f) * 0.6f, 1.9f * ((p.y - 1.72f) * 0.8f - (p.x - 1.08f) * 0.6f))) * step01(-0.4f, 0.2f, p.z); }
+#define LULL(p) (V(0.25f, 0.25f, 1.0f - 0.92f * eye_(p)) * step01(0.05f, 0.35f, mud(p)))
 #include "crag.hpp"
 static const crag& MAIN() { static const crag c("coastal_cliff_01", 3.6f, V(12.0f, 5.0f, 0), V(5.0f, 7.4f, 0), V(15.5f, 3.4f, 0), 7.5f, 0.0f, 1.20f, 0.60f, 0.17f); return c; }
 extern "C" void prepare() {

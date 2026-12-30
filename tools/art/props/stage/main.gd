@@ -609,7 +609,7 @@ func _lights() -> void:
 	add_child(halo)
 
 
-## low：清单里的 "mist"，换掉贴着地的那一层雾（路底下是空的崖，雾得把整条沟灌满）。一块写成 [[正中], [长宽高], 多浓, 多白, 边上几米收干净, 团不团]
+## low：清单里的 "mist"，换掉贴着地的那一层雾（路底下是空的崖，雾得把整条沟灌满）。一块写成 [[正中], [长宽高], 多浓, 多白, 边上几米收干净, 团不团, 自己带的亮]，最后一个不写就是 0：背着光的山脚要人看得见，雾自己得亮一点
 func _mist(low: Array) -> void:
 	var n: FastNoiseLite = FastNoiseLite.new()
 	n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
@@ -628,6 +628,7 @@ uniform float density = 0.02;
 uniform float bright = 1.0;
 uniform float soft = 6.0;
 uniform float clump = 0.6;
+uniform float own = 0.0;
 uniform vec3 grain = vec3(22.0, 9.0, 16.0);
 uniform sampler3D noise : repeat_enable, filter_linear, hint_default_white;
 vec4 dice(vec3 p) {
@@ -642,6 +643,7 @@ void fog() {
 	vec4 r = dice(WORLD_POSITION * 13.7 + fract(TIME * 7.13) * 91.0);
 	DENSITY = d + r.x / 1024.0;
 	ALBEDO = (vec3(d * bright) + r.yzw / vec3(2047.0, 2047.0, 1023.0)) / max(DENSITY, 0.0001) * step(0.0004, d);
+	EMISSION = vec3(own * d);
 }
 """
 	# 正中、长宽高、多浓、多白、边上几米收干净、团不团。最后那块是灯跟前的潮气（亭子里那一块），点灯才有，跟着灯走
@@ -649,7 +651,7 @@ void fog() {
 	if low.is_empty():
 		all.append([Vector3(0, 0.2, -12.0), Vector3(260, 3.0, 13.0), 0.075, 0.9, 1.4, 0.55])
 	for q: Array in low:
-		all.append([Vector3(q[0][0], q[0][1], q[0][2]), Vector3(q[1][0], q[1][1], q[1][2]), q[2], q[3], q[4], q[5]])
+		all.append([Vector3(q[0][0], q[0][1], q[0][2]), Vector3(q[1][0], q[1][1], q[1][2]), q[2], q[3], q[4], q[5], q[6] if q.size() > 6 else 0.0])
 	all.append([Vector3(0, 0, 0), Vector3(14, 5.0, 6.1), 0.047, 0.86, 1.5, 0.35])
 	for q: Array in all:
 		var v: FogVolume = FogVolume.new()
@@ -660,6 +662,7 @@ void fog() {
 		fm.shader = sh
 		for i: int in 4:
 			fm.set_shader_parameter(["density", "bright", "soft", "clump"][i], q[2 + i])
+		fm.set_shader_parameter("own", q[6] if q.size() > 6 else 0.0)
 		fm.set_shader_parameter("noise", n3)
 		v.material = fm
 		add_child(v)
