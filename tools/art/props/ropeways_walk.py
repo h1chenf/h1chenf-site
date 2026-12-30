@@ -9,7 +9,7 @@ import json, os, struct, sys, warnings
 import numpy as np
 from ropeways import OUT, SETS
 
-import ropeways_sling, ropeways_gallery, ropeways_climb, ropeways_more       # noqa: F401  件都登记在 SETS 里
+import ropeways_sling, ropeways_gallery, ropeways_climb, ropeways_more, ropeways_third  # noqa: F401  件都登记在 SETS 里
 
 HALF = {'zc_sling12': (6.0, .60), 'zc_sling8': (4.0, .35), 'zc_sling16': (8.0, .90)}
 FLAT = {'zc_gallery_strut': (-2, 2, 0, 0), 'zc_gallery_chain': (-2, 2, 0, 0), 'zc_gallery_gap': (-2, 2, 0, 0), 'zc_gallery_head': (-1, 1, 0, 0), 'zc_gallery_up1': (-2, 2, 0, 1), 'zc_gallery_up2': (-2, 2, 0, 2),

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """吊桥、栈道、梯子、栏杆，一件一个函数：ropeways.py zc_sling12 [--form 只看形] [--size 2048] [--fine 2] [--rays 18] [--out 文件夹]
 头一组四件在这儿，后头的：吊桥在 ropeways_sling.py，栈道在 ropeways_gallery.py，梯子和栏杆在 ropeways_climb.py，
-第二批（下坡的栈道、歇脚台、翻石棱、吊着的一段、接路的尾巴、废梯井、会塌的脆栈道）在 ropeways_more.py，都用这一条命令出。
+第二批（下坡的栈道、歇脚台、翻石棱、吊着的一段、接路的尾巴、废梯井、会塌的脆栈道）在 ropeways_more.py，
+第三批（塌进水里的路沿、踢下来的梯子、浮桥、石头砸穿的一段）在 ropeways_third.py，都用这一条命令出。
 尺寸跟路和桥、崖壁和水岸对好的：左右一格 4 米，走的面 y = 0，路的正中 z = 0，z 朝镜头。"""
 from joinery import *
 
@@ -620,5 +621,5 @@ def main():
 
 if __name__ == '__main__':                                                # 别的几批挂在同一份 SETS 上，所以把自己当模块再请进来
     import ropeways
-    import ropeways_sling, ropeways_gallery, ropeways_climb, ropeways_more
+    import ropeways_sling, ropeways_gallery, ropeways_climb, ropeways_more, ropeways_third
     ropeways.main()
