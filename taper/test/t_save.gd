@@ -1,5 +1,5 @@
 extends RefCounted
-## 灯和存档：灯跟前按一下点亮、回满血；碎了在最后用过的那盏边上醒，一盏没点过回修锁铺；写盘、读回来一样，写坏了用上一份。
+## 灯和存档：灯跟前按一下点亮、回满血；碎了在最后用过的那盏边上醒，头一次碎、一盏没点过回修锁铺；写盘、读回来一样，写坏了用上一份。
 
 const Lamps: GDScript = preload("res://world/lamps.gd")
 const Save: GDScript = preload("res://core/save.gd")
@@ -114,12 +114,15 @@ func _wake() -> void:
 	await _by("yakou", 3.0)
 	await _die()
 	t.ok(m.room_id == "shop" and absf(h.position.x - m.room.spawn.x) < 0.02 and h.is_on_floor() and m.save.deaths == 1, "一盏没点过，回修锁铺屋里", [m.room_id, h.position])
+	_new()
 	await _by("yakou")
 	await t.tap("use")
+	await _die()
+	t.ok(m.room_id == "shop" and h.hp == h.full and m.save.lamp == "yakou", "头一次碎，点过灯也拉回修锁铺", [m.room_id, m.save.lamp])
 	m.enter_room("cliff")
 	await t.ticks(4)
 	await _die()
-	t.ok(_woke_by("yakou") and _lamp("yakou").lit, "在崖脚碎了，回崖边路那盏边上醒", [m.room_id, h.position])
+	t.ok(_woke_by("yakou") and _lamp("yakou").lit, "再碎，不用重新歇，在崖脚碎了，回崖边路那盏边上醒", [m.room_id, h.position])
 	await _by("yajiao")
 	await t.tap("use")
 	m.enter_room("pavilion")
@@ -166,25 +169,32 @@ func _disk() -> void:
 	t.ok(not m.save.fetch() and m.save.fresh(), "盘上没有，就是从头开始")
 	await _by("yakou")
 	await t.tap("use")
+	m.save.deaths = 1
 	m.save.beat("pavilion")
 	m.enter_room("cliff")
 	await t.ticks(4)
 	h.hp = 0
 	h._die()
 	var got: Save = _reopen()
-	t.ok(got.lamp == "yakou" and got.deaths == 1 and "yakou" in got.lit and "pavilion" in got.beaten, "碎的那一刻已经写进盘里，关掉也躲不掉", [got.lamp, got.deaths, got.lit, got.beaten])
+	t.ok(got.lamp == "yakou" and got.deaths == 2 and "yakou" in got.lit and "pavilion" in got.beaten, "碎的那一刻已经写进盘里，关掉也躲不掉", [got.lamp, got.deaths, got.lit, got.beaten])
 	await t.ticks(80)
 	m._beaten.clear()
 	m.deaths = 0
 	m.save = got
 	m.carry_on()
 	await t.ticks(4)
-	t.ok(_woke_by("yakou") and m.deaths == 1 and h.full == h.Nums.blood(1) and _lamp("yakou").lit and m._beaten.has("pavilion"), "关了再开：在那盏灯边醒，灯亮着，都还记得", [m.room_id, h.position, m.deaths])
+	t.ok(_woke_by("yakou") and m.deaths == 2 and h.full == h.Nums.blood(2) and _lamp("yakou").lit and m._beaten.has("pavilion"), "关了再开：在那盏灯边醒，灯亮着，都还记得", [m.room_id, h.position, m.deaths])
 	_scribble(got.path)
 	got = _reopen()
-	t.ok(got.lamp == "yakou" and got.deaths == 0, "正本写坏了，用上一份", [got.lamp, got.deaths])
+	t.ok(got.lamp == "yakou" and got.deaths == 1, "正本写坏了，用上一份", [got.lamp, got.deaths])
+	got.deaths = 0
 	got.die()
-	t.ok(_reopen().deaths == 1 and not got._read(got.path + ".bak").is_empty(), "坏的正本不会盖掉上一份")
+	t.ok(_reopen().home and _reopen().deaths == 1, "头一次碎就关了，再开还在修锁铺")
+	got.rest("yakou")
+	t.ok(not _reopen().home and _reopen().lamp == "yakou", "后来又歇过灯，再开在灯边，不回屋里")
+	_scribble(got.path)
+	got.die()
+	t.ok(_reopen().deaths == 2 and not got._read(got.path + ".bak").is_empty(), "坏的正本不会盖掉上一份")
 	_scribble(got.path)
 	_scribble(got.path + ".bak")
 	t.ok(_reopen().fresh(), "两份都坏了，从头开始，不报错")
@@ -203,8 +213,9 @@ func _disk() -> void:
 func _again() -> void:
 	_new()
 	await _by("yajiao")
-	await t.tap("use")
+	m.save.deaths = 1
 	m.save.die()
+	await t.tap("use")
 	for id: String in ["cliff", "crane"]:
 		m.enter_room(id)
 		m.pause.open()
@@ -217,7 +228,7 @@ func _again() -> void:
 		else:
 			b.pressed.emit()
 			await t.ticks(4)
-			t.ok(_woke_by("yajiao") and m.deaths == 1, "接着走，回到那盏灯边", [m.room_id, h.position])
+			t.ok(_woke_by("yajiao") and m.deaths == 2, "接着走，回到那盏灯边", [m.room_id, h.position])
 	m.pause.open()
 	_button("第一章").pressed.emit()
 	_button("从头走").pressed.emit()

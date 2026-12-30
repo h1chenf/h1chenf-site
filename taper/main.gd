@@ -192,9 +192,9 @@ func start_over() -> void:
 	carry_on()
 
 
-## 在最后用过的那盏灯边醒来，灯火晃一下；一盏都没点过，就在修锁铺屋里。打赢过的不再站起来。
+## 在最后用过的那盏灯边醒来，灯火晃一下；头一次碎，或者一盏都没点过，就在修锁铺屋里。打赢过的不再站起来。
 func wake() -> void:
-	var at: Dictionary = Lamps.ALL.get(save.lamp, {})
+	var at: Dictionary = {} if save.home else Lamps.ALL.get(save.lamp, {})
 	var to: String = at.get("room", Lamps.HOME)
 	if to != room_id:
 		_open(to)

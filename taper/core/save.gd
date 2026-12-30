@@ -9,6 +9,7 @@ const VERSION: int = 1
 var path: String = "user://save/slot_1.json"
 var on: bool = true                  ## 自检、拍图的时候只在内存里记，不写盘
 var lamp: String = ""                ## 最后点过、歇过的那盏（world/lamps.gd 的名字），空的 = 一盏都没有
+var home: bool = false               ## 头一次碎，被拉回修锁铺，还没再歇过灯。点过的灯照旧亮着、记着，再碎就回灯边
 var lit: PackedStringArray = []
 var deaths: int = 0
 var beaten: PackedStringArray = []   ## 房间的名字
@@ -35,11 +36,13 @@ func rest(id: String) -> void:
 	if not id in lit:
 		lit.append(id)
 	lamp = id
+	home = false
 	write()
 
 
 func die() -> void:
 	deaths += 1
+	home = deaths == 1
 	write()
 
 
@@ -63,7 +66,7 @@ func write() -> void:
 	if f == null:
 		push_warning("存不了盘：%s（%s）" % [path, error_string(FileAccess.get_open_error())])
 		return
-	f.store_string(JSON.stringify({"v": VERSION, "lamp": lamp, "lit": lit, "deaths": deaths, "beaten": beaten}, "\t"))
+	f.store_string(JSON.stringify({"v": VERSION, "lamp": lamp, "home": home, "lit": lit, "deaths": deaths, "beaten": beaten}, "\t"))
 	var bad: Error = f.get_error()
 	f.close()
 	if bad == OK:
@@ -87,6 +90,7 @@ func _read(f: String) -> Dictionary:
 ## 缺的、写得不对的，当没有。
 func _put(d: Dictionary) -> void:
 	lamp = d["lamp"] if d.get("lamp") is String else ""
+	home = d["home"] if d.get("home") is bool else false
 	deaths = maxi(int(d["deaths"]), 0) if d.get("deaths") is float else 0
 	lit = _names(d.get("lit"))
 	beaten = _names(d.get("beaten"))

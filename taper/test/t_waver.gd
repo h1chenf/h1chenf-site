@@ -244,6 +244,7 @@ func _comes_back() -> void:
 		t.ok(w != null and w.state == "wall" and w.hp == w.full, "%s，回来它还在墙上" % how)
 	await _fresh(1.5)
 	h.hp = 1
+	m.save.deaths = 1
 	m.save.rest("yajiao")                         # 碎了回这间右头那盏灯边上
 	w._start("sweep")
 	await _until(func() -> bool: return h.dead, 60)
