@@ -510,13 +510,14 @@ class Atlas:
         return self.full
 
 
-def save(name, atlas, near, far=None, out=None):
-    """出一件：贴图、近处那份、远处那份（另一个文件，材质名一样）"""
+def save(name, atlas, near, far=None, out=None, tex=None):
+    """出一件：贴图、近处那份、远处那份（另一个文件，材质名一样）。tex 借别件的贴图，就只出网格"""
     out = out or os.path.join(OUT, 'kit')
-    atlas.write(name, os.path.join(out, 'tex'))
-    write_glb(os.path.join(out, 'models', name + '.glb'), name, [(name, near)])
+    if tex is None:
+        atlas.write(name, os.path.join(out, 'tex'))
+    write_glb(os.path.join(out, 'models', name + '.glb'), tex or name, [(name, near)])
     if far is not None:
-        write_glb(os.path.join(out, 'models', name + '_far.glb'), name, [(name + '_far', far)])
+        write_glb(os.path.join(out, 'models', name + '_far.glb'), tex or name, [(name + '_far', far)])
     z = near['v'].max(0) - near['v'].min(0)
     print('%s　%d 面%s　宽 %.2f 高 %.2f（水面、地面往上 %.2f） 厚 %.2f 米　左 %.2f 右 %.2f　面上差 %.1f 毫米' % (
         name, len(near['f']), '，远处那份 %d' % len(far['f']) if far is not None else '', z[0], z[1], near['v'][:, 1].max(), z[2], near['v'][:, 0].min(), near['v'][:, 0].max(), near['eps'] * 1000))
