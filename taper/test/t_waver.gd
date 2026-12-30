@@ -244,6 +244,7 @@ func _comes_back() -> void:
 		t.ok(w != null and w.state == "wall" and w.hp == w.full, "%s，回来它还在墙上" % how)
 	await _fresh(1.5)
 	h.hp = 1
+	m.save.rest("yajiao")                         # 碎了回这间右头那盏灯边上
 	w._start("sweep")
 	await _until(func() -> bool: return h.dead, 60)
 	var n: int = w.stats["sweep"]
@@ -253,3 +254,4 @@ func _comes_back() -> void:
 	t.ok(h.dead and w.stats["sweep"] == n, "他倒下了，它不再动手")
 	await t.ticks(60)
 	t.ok(m.foes()[0].state == "wall", "重来，它回到墙上", m.foes()[0].state)
+	m.save.wipe()

@@ -16,6 +16,7 @@ func _init() -> void:
 	left = -7.0
 	right = 7.0
 	near = true
+	kept = true
 	floor_min = STREET
 	spawn = Vector2(1.9, 0.0)
 	origin = Vector3(6.4, 0.5, -5.0)

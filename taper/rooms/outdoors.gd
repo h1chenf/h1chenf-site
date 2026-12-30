@@ -16,6 +16,7 @@ var _line: PackedVector2Array = []
 
 
 func lay_world() -> void:
+	kept = true
 	far = World.FAR
 	world = World.new()
 	add_child(world)

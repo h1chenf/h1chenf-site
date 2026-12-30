@@ -1,5 +1,5 @@
 @echo off
-rem Walk chapter 1 from the locksmith to the ruined pavilion. Keys are shown on screen. F1 camera, Esc pause and quit.
+rem Walk chapter 1, on from the last lamp you lit, or from the locksmith if there is none. Keys are shown on screen. F1 camera, Esc pause and quit.
 set "G="
 set "N=Godot_v4.7.2-stable_win64.exe"
 if exist "%~dp0%N%" set "G=%~dp0%N%"
@@ -13,4 +13,4 @@ if not defined G (
 rem Import first, so a fresh copy or an update always starts with current files.
 echo Preparing, a few seconds...
 "%G%" --headless --path "%~dp0." --import >nul 2>&1
-start "" "%G%" --path "%~dp0." -- --room=shop
+start "" "%G%" --path "%~dp0." -- --walk

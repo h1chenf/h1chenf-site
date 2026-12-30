@@ -16,6 +16,7 @@ var solids: Array[Rect2] = []        ## 能站的方块：position 是左下角�
 var hint: PackedStringArray = []     ## 这间怎么玩，写在按键说明最上面，一格一句。键名写 {parry} 这样，照按键表填
 var sights: Array[Rect2] = []        ## 要看景的地方，写法同上：脚在里面，镜头就拉远
 var vista: Rect2 = Rect2()           ## 见塔的那一处，写法同上：画面慢慢放到最大，整座塔露出来。全章只有崖边路有
+var kept: bool = false               ## 第一章路上的房间：倒下回最后用过的灯边，打赢了记进存档。单独试打的房间不用，倒下回门口
 var near: bool = false               ## 小屋子：镜头平时就用近的那一档。飞宇还没点头，只有修锁铺屋里用，别处先别填
 var origin: Vector3 = Vector3.ZERO   ## 这间房的原点在第一章那张地图上哪儿（怎么量见 world/world.gd）。单独的一间不用填
 ## 通到别处的口子，走过去或者按一下就换房间，人在地图上还是原来那个左右：

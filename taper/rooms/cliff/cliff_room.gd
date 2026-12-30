@@ -12,7 +12,7 @@ func _init() -> void:
 	floor_min = -0.87
 	spawn = Vector2(117.0, -0.87)
 	places = [[-99.0, "崖脚"]]
-	hint = ["残墙上挥手的影子会淌下来拦路", "它袖口亮金就 {parry} 架住，跟着 {attack} 还手", "也可以迎着金光 {dodge} 穿过去"]
+	hint = ["残墙上挥手的影子会淌下来拦路", "它袖口亮金就 {parry} 架住，跟着 {attack} 还手", "也可以迎着金光 {dodge} 穿过去", "灯跟前按 {use}，点灯、歇脚"]
 	ways = [{"to": "village", "x": 111.8, "dir": -1}, {"to": "pavilion", "x": 152.3, "dir": 1}]
 
 

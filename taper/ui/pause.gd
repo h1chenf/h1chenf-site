@@ -3,7 +3,7 @@ extends "res://ui/pen.gd"
 ## 中间还有一排是看血条的：不用真死那么多次，点一下就是死过那么多次的样子。
 ## 鼠标点，或者方向键选、回车定，手柄也行。
 
-const NAMES: Dictionary[String, String] = {"crane": "打濡墨鹤", "tailor": "打裁缝", "grey": "木桩和台子", "shop": "走第一章"}
+const NAMES: Dictionary[String, String] = {"crane": "打濡墨鹤", "tailor": "打裁缝", "grey": "木桩和台子"}
 
 var main: Node3D
 var _first: Button
@@ -41,9 +41,15 @@ func _build() -> void:
 		close())
 	for id: String in main.ROOMS:
 		if id != main.room_id:
-			_button(top, NAMES[id] if NAMES[id].begins_with("走") else "去" + NAMES[id], func() -> void:
+			_button(top, "去" + NAMES[id], func() -> void:
 				main.enter_room(id)
 				close())
+	if main.room.kept:
+		_start_over(top)
+	else:
+		_button(top, "走第一章" if main.save.fresh() else "接着走第一章", func() -> void:
+			main.carry_on()
+			close())
 	_button(top, "退出", get_tree().quit)
 	_label(col, "镜头：点掉不想要的，回去打几下比比看", PAPER)
 	var cams: GridContainer = _grid(col, 4)
@@ -68,6 +74,18 @@ func _build() -> void:
 			func(i: int) -> void: main.picks.moves[id] = main.picks.SAY[i])
 	_note = _label(col, "")
 	_refresh()
+
+
+## 会清掉进度，点两下才算。
+func _start_over(to: Container) -> void:
+	var sure: Array[bool] = [false]
+	var b: Button = _button(to, "从头走第一章", Callable())
+	b.pressed.connect(func() -> void:
+		if sure[0]:
+			main.start_over()
+			close()
+		sure[0] = true
+		b.text = "灯和进度会清掉，再点一下就从头走")
 
 
 func _look(px: int) -> Theme:
@@ -119,7 +137,8 @@ func _label(to: Container, s: String, c: Color = DIM) -> Label:
 func _button(to: Container, s: String, act: Callable) -> Button:
 	var b: Button = Button.new()
 	b.text = s
-	b.pressed.connect(act)
+	if act.is_valid():
+		b.pressed.connect(act)
 	to.add_child(b)
 	return b
 
