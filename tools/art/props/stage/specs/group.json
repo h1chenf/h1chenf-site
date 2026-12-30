@@ -1,0 +1,22 @@
+{
+  "land": {"tex": "@STOCK@/tex"},
+  "items": [
+    {"glb": "@MODELS@/zc_tree.glb", "piece": "_a", "tex": "@TEX@", "at": [3.5, 0.02, -2.6], "damp": 1, "wet": 0.45},
+    {"glb": "@MODELS@/zc_stone.glb", "piece": "_a", "tex": "@TEX@", "at": [-5.6, -0.06, -2.4], "damp": 1, "wet": 0.45},
+    {"glb": "@MODELS@/zc_stone.glb", "piece": "_b", "tex": "@TEX@", "at": [6.9, -0.03, -2.0], "damp": 1, "wet": 0.45},
+    {"glb": "@MODELS@/zc_stone.glb", "piece": "_c", "tex": "@TEX@", "at": [-7.55, -0.03, -1.55], "turn": [10, 0, 0], "damp": 1, "wet": 0.45},
+    {"glb": "@MODELS@/zc_stone.glb", "piece": "_d", "tex": "@TEX@", "at": [8.7, -0.03, -1.6], "turn": [20, 0, 0], "damp": 1, "wet": 0.45},
+    {"glb": "@MODELS@/zc_wood.glb", "piece": "_a", "tex": "@TEX@", "at": [-2.75, -0.03, -1.7], "damp": 1, "wet": 0.45},
+    {"glb": "@MODELS@/zc_wood.glb", "piece": "_b", "tex": "@TEX@", "at": [-0.9, 0.0, -1.62], "turn": [-5, 0, 0], "damp": 1, "wet": 0.45},
+    {"glb": "@MODELS@/zc_grass.glb", "piece": "_a", "tex": "@TEX@", "at": [-4.0, 0, -1.45], "damp": 1, "wet": 0.5, "leaf": true, "shadow": false},
+    {"glb": "@MODELS@/zc_grass.glb", "piece": "_b", "tex": "@TEX@", "at": [5.0, 0, -1.5], "turn": [35, 0, 0], "damp": 1, "wet": 0.5, "leaf": true, "shadow": false}
+  ],
+  "shots": [
+    {"name": "all_play", "view": 10.5, "at": [0.6, 0, 0], "hero": [0.7, 0.2], "rain": true},
+    {"name": "all_left", "view": 7.875, "at": [-2.6, 0, 0], "hero": [0.7, 0.2], "rain": true},
+    {"name": "all_right", "view": 7.875, "at": [3.9, 0, 0], "hero": [0.7, 0.2], "rain": true},
+    {"name": "all_n1", "view": 3.2, "at": [-4.1, 0, -1.0], "foot": 0.24, "tilt": 0.05, "dof": false},
+    {"name": "all_n2", "view": 3.2, "at": [4.2, 0, -1.0], "foot": 0.24, "tilt": 0.05, "dof": false},
+    {"name": "all_small", "view": 10.5, "at": [0.6, 0, 0], "hero": [0.7, 0.2], "size": [960, 540], "rain": true}
+  ]
+}

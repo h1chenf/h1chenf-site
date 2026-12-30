@@ -1,0 +1,4 @@
+sil/
+out/
+*.glb
+*.weeds.json

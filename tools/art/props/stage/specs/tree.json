@@ -1,0 +1,15 @@
+{
+  "ground": "monastery_stone_floor",
+  "ground_tex": "@STOCK@/tex",
+  "ground_tile": [2.0, 5.0],
+  "items": [
+    {"glb": "@STOCK@/models/dead_tree_trunk_02.glb", "tex": "@STOCK@/tex", "at": [-5.2, -0.02, -0.5], "turn": [0, 0, 0], "scale": 1.0},
+    {"glb": "@MODELS@/zc_tree.glb", "piece": "_a", "tex": "@TEX@", "at": [2.6, -0.02, -0.7], "turn": [0, 0, 0], "damp": 1, "wet": 0.45},
+    {"glb": "@MODELS@/zc_stone.glb", "piece": "_b", "tex": "@TEX@", "at": [5.4, 0, -0.4], "turn": [0, 0, 0], "damp": 1, "wet": 0.45}
+  ],
+  "shots": [
+    {"name": "t_play", "view": 10.5, "at": [0, 0, 0], "hero": [-0.8, 0.2]},
+    {"name": "t_near", "view": 2.5, "at": [2.55, 0, -0.7], "foot": 0.1, "tilt": 0.06, "dof": false},
+    {"name": "t_top", "view": 3.0, "at": [1.5, 2.35, -0.7], "foot": 0.1, "tilt": 0.02, "dof": false}
+  ]
+}

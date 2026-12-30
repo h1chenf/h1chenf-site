@@ -1,0 +1,21 @@
+--- a/tools/art/blender/anim/loco.py
++++ b/tools/art/blender/anim/loco.py
+@@ -318,6 +318,9 @@
+         am = lambda q, r: wave(q, *r[1:3], sharp=(r[3] if len(r) > 3 else 0.0)) + r[0]
+         if not EMPTY:
+             p["armR"] = np.array([am(phi, g["armR"][k]) for k in ("flex", "abd", "elbow", "inward")])
++        elif "still" in g:                                      # 空着手走，右手几乎不摆，垂在腿边：认人的记号
++            k, at = g["still"]
++            p["armR"] = np.asarray(at, float) + k * (p["armR"] - np.asarray(d["pose"]["armR"], float)[:, 0])
+         p["bl"] = np.array([g["blade"][0] + wave(phi, *g["blade_swing"][:2]), g["blade"][1] + wave(phi, *g["blade_out"][:2])])
+         p["wl"] = np.array([g["wristL"][0] + wave(phi, *g["wristL"][1:3]), g["wristL"][3]])
+         p["fist"] = np.array([1.0, g.get("fistL", 0.6)])
+@@ -1098,6 +1101,8 @@
+ WALK = human("walk",
+     armR=dict(flex=(4.0, 9.0, 0.54), abd=(9.0, 1.0, 0.5), elbow=(20.0, 4.0, 0.60), inward=(6.0, 2.0, 0.5)),
+     blade=(-38.0, 6.0), blade_swing=(4.0, 0.62), blade_out=(1.5, 0.6), wristL=(-3.0, 4.0, 0.70, 0.0), fistL=0.62,
++    # 空着手走的时候右手几乎不摆，左手照常：真有这种走法，练过拔枪的人右手摆得就小（BMJ 2015;351:h6141）。前一个数是还剩几成，后头是垂着时的样子，跟站着一样。
++    still=(float(os.environ.get("STILL", "0.25")), (-5.0, 8.8, 26.0, 10.0)),
+ )
+ # 跑：同一个人跑了九趟（CMU 09_01–06、09_09–11，一秒 3.55 米）叠成的一圈，步子按游戏的一秒 4.375 米放大。
+ # 用户以前点过头的几条照旧：身子从后脚到头一条斜线往前倒（胯和躯干一样斜，不从腰上折），后腿蹬直了才离地，脚落在身子底下，下巴收着看前面的地。

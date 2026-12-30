@@ -29,9 +29,12 @@ Tripo 的密钥只从环境变量 `TRIPO_API_KEY` 读，不要贴进聊天，也
 | `godot/feel_game/` | 打击手感：量刀刃和敌人身子、合成临时打击声、逐格看画面；敌人分级怎么接也写在这里 | `game/feel/` |
 | `tripo/` | Tripo 命令行 | |
 | `blender/protagonist/v4/` | 主角现行模型和骨架（`rig_hero.py` 从模型绑骨、配刀） | `game/hero/` |
+| `blender/hero_look/` | 试主角新样子的纯黑粗模：真人身子套现在的骨架，穿衣、摆姿势、几秒出一张黑影子。形象还没定 | 不进游戏 |
 | `blender/anim/` | 主角的动作：走跑闪避、招式、技能、出图、出短片，见它的 `README.md` | `game/hero/`、`game/oil/art/hero/`、`game/acts/`、`game/loco/` |
+| `mocap/` | 真人动作打底：主角站、走、跑、掉头、慢拔慢收，和换主角模型的工具，见它的 `README.md` | 还没进游戏 |
 | `godot/hero_blade_game/` | 主角招式、技能进游戏的做法和坑；没装的刀痕特效也在这儿 | |
 | `godot/hero_locomotion/` | 走、跑、停、转身、闪避进游戏的做法和坑；在云端截游戏真画面的 `look.py` | |
+| `props/` | 能反复用的场景资产：石头、石板路、断木头、枯树、草，连看样台，见它的 `README.md` | 还没进游戏，成品在项目文件 `art-tools/烛城资产库_12-30/` |
 | `godot/perf/` | 量哪里会顿、打架时一帧花多久；只放进工程的拷贝里用 | |
 
 濡墨鹤、小怪、油画房间各自的跑法和坑写在它们目录的 `README.md` 里。
@@ -68,6 +71,14 @@ Tripo 的密钥只从环境变量 `TRIPO_API_KEY` 读，不要贴进聊天，也
 | `blender/arena_lite*/`、`godot/arena_lite*/` | 把做细的场地减面、烘成贴图，变成游戏里跑得动的。有四份，挑哪份看 `blender/arena_lite/README.md` | |
 
 以后的新场景从大形起就按游戏跑得动的面数搭（学 `underground/`、`fire_world/`），不再先做几百万面的高模。
+
+### 挑方向用的影子稿（用户还没挑，都不是定案）
+
+| 目录 | 是什么 | 图在项目文件 `art-tools/` 下 |
+| --- | --- | --- |
+| `look/` | 怎样才算一幅画：八条标准，和量截图的 `look.py` | `一间一幅画_12-30/主美_怎样才算一幅画/` |
+| `blender/road_pavilion/` | 照真亭子搭的两座：中国亭子、英国集市亭，挑塔外的建筑往哪边走 | `一个世界_12-30/` |
+| `tower_shapes/` | 烛塔换样子：六种外形的黑影子 | `针塔重做_12-30/` |
 
 ### 开场场景（`blender/diaojiao/`）
 
