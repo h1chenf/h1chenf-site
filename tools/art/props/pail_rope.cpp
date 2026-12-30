@@ -86,7 +86,7 @@ static void build(v3 p, hit& h) {
 		float g = rope_far(q, GRIP);
 		if (g < 0.02f) { hit r = rope(q, GRIP); s.d = smax(s.d, -(r.d - 0.0015f), 0.005f); s.worn = 0.8f * bell(std::fmax(r.d, 0.0f), 0.010f); }
 		put(h, s); put(h, b);
-		hit w; w.mat = WATER; w.id = 9; w.d = std::fmax(std::fabs(p.y - 0.150f) - 0.004f, out - wide_at(0.15f) + 0.012f); put(h, w);
+		hit w; w.mat = WATER; w.id = 9; w.d = std::fmax(std::fmax(p.y - 0.154f, 0.024f - q.y), out - wide_at(q.y) + 0.012f); put(h, w);          // 一直满到底：只画一层皮，底下就白白多出一肚子看不见的面
 		for (const ring& k : HOOP) { float al; float d = hoop_d(q, k, &al); put(h, iron(d, V(al, q.y, out), k.id, 0.10f)); }
 	} else h.d = std::fmin(h.d, std::fmax(std::fmax(out - 0.21f, q.y - 0.44f), 0.03f));
 	for (const strand* k : {&GRIP, &K1, &K2, &T1, &T2}) put(h, rope(q, *k));

@@ -1,0 +1,20 @@
+{"land": {"tex": "@STOCK@/tex"},
+ "items": [
+  {"glb": "@MODELS@/zc_trunk_sunk.glb", "tex": "@TEX@", "at": [-24.0, 0, -0.95], "damp": 1, "wet": 0.45},
+  {"glb": "@MODELS@/zc_net_rack.glb", "tex": "@TEX@", "at": [-16.0, 0, -1.0], "damp": 1, "wet": 0.45},
+  {"glb": "@MODELS@/zc_creel.glb", "tex": "@TEX@", "at": [-14.55, 0, -0.6], "damp": 1, "wet": 0.45},
+  {"glb": "@MODELS@/zc_cart_stuck.glb", "tex": "@TEX@", "at": [-8.0, 0, -1.1], "damp": 1, "wet": 0.45},
+  {"glb": "@MODELS@/zc_trunk_new.glb", "tex": "@TEX@", "at": [-0.35, 0, -1.0], "damp": 1, "wet": 0.45},
+  {"glb": "@MODELS@/zc_trunk_small.glb", "tex": "@TEX@", "at": [0.55, 0, -0.6], "damp": 1, "wet": 0.45, "turn": [-14, 0, 0]},
+  {"glb": "@MODELS@/zc_tool_grind.glb", "tex": "@TEX@", "at": [7.9, 0, -0.95], "damp": 1, "wet": 0.45},
+  {"glb": "@MODELS@/zc_jar_brim.glb", "tex": "@TEX@", "at": [15.7, 0, -1.05], "damp": 1, "wet": 0.45},
+  {"glb": "@MODELS@/zc_pail_rope.glb", "tex": "@TEX@", "at": [16.55, 0, -0.7], "damp": 1, "wet": 0.45},
+  {"glb": "@MODELS@/zc_trunk_burst.glb", "tex": "@TEX@", "at": [24.0, 0, -0.9], "damp": 1, "wet": 0.45}],
+ "shots": [
+  {"name": "k1", "view": 1.65, "at": [-23.9, 0, -0.9], "foot": 0.16, "tilt": 0.08, "dof": false, "size": [1600, 1200], "rain": true, "wait": 30},
+  {"name": "k2", "view": 2.0, "at": [-15.75, 0, -0.9], "foot": 0.2, "tilt": 0.08, "dof": false, "size": [1600, 1200], "rain": true, "wait": 30},
+  {"name": "k3", "view": 1.75, "at": [-8.0, 0, -0.9], "foot": 0.2, "tilt": 0.08, "dof": false, "size": [1600, 1200], "rain": true, "wait": 30},
+  {"name": "k4", "view": 1.35, "at": [0.05, 0, -0.9], "foot": 0.2, "tilt": 0.08, "dof": false, "size": [1600, 1200], "rain": true, "wait": 30},
+  {"name": "k5", "view": 1.25, "at": [7.95, 0, -0.9], "foot": 0.2, "tilt": 0.08, "dof": false, "size": [1600, 1200], "rain": true, "wait": 30},
+  {"name": "k6", "view": 1.45, "at": [16.0, 0, -0.9], "foot": 0.2, "tilt": 0.08, "dof": false, "size": [1600, 1200], "rain": true, "wait": 30},
+  {"name": "k7", "view": 1.35, "at": [24.0, 0, -0.9], "foot": 0.2, "tilt": 0.08, "dof": false, "size": [1600, 1200], "rain": true, "wait": 30}]}

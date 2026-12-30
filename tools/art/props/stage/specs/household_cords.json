@@ -1,0 +1,8 @@
+{"land": {"tex": "@STOCK@/tex"},
+ "items": [
+  {"glb": "@LIB@/模型/zc_wood.glb", "piece": "_a", "tex": "@LIB@/贴图", "at": [-0.42, -0.03, -1.0], "turn": [4, 0, 0], "scale": 1.35, "damp": 1, "wet": 0.45},
+  {"glb": "@MODELS@/zc_cord_days.glb", "tex": "@TEX@", "at": [-0.12, 0, -0.9], "damp": 1, "wet": 0.45},
+  {"glb": "@MODELS@/zc_trunk_small.glb", "tex": "@TEX@", "at": [0.75, 0, -0.75], "damp": 1, "wet": 0.45, "turn": [-18, 0, 0]}],
+ "shots": [
+  {"name": "f2", "view": 2.1, "at": [-0.05, 0, -0.9], "foot": 0.12, "tilt": 0.02, "dof": false, "size": [1200, 1600]},
+  {"name": "f3", "view": 3.2, "at": [0.05, 0, -0.9], "foot": 0.17, "tilt": 0.06, "dof": false, "size": [1920, 1080]}]}

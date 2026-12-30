@@ -1,0 +1,11 @@
+{"land": {"tex": "@STOCK@/tex"},
+ "items": [
+  {"glb": "@MODELS@/zc_book_craft.glb", "tex": "@TEX@", "at": [-4.0, 0, 0.45], "damp": 1, "wet": 0.0},
+  {"glb": "@MODELS@/zc_book_roll.glb", "tex": "@TEX@", "at": [0.0, 0, 0.45], "damp": 1, "wet": 0.0, "turn": [-14, 0, 0]},
+  {"glb": "@MODELS@/zc_blade_toy.glb", "tex": "@TEX@", "at": [4.0, 0, 0.45], "damp": 1, "wet": 0.0, "turn": [12, 0, 0]},
+  {"glb": "@MODELS@/zc_bowls.glb", "tex": "@TEX@", "at": [8.0, 0, 0.45], "damp": 1, "wet": 0.45}],
+ "shots": [
+  {"name": "d1", "view": 0.6, "at": [-4.0, 0.03, 0.45], "tilt": 0.8, "size": [1600, 1000], "foot": 0.5, "dof": false},
+  {"name": "d2", "view": 0.54, "at": [0.0, 0.03, 0.45], "tilt": 0.62, "size": [1600, 1000], "foot": 0.5, "dof": false},
+  {"name": "d3", "view": 0.54, "at": [4.0, 0.03, 0.45], "tilt": 0.85, "size": [1600, 1000], "foot": 0.5, "dof": false},
+  {"name": "d4", "view": 0.72, "at": [8.0, 0.03, 0.45], "tilt": 0.42, "size": [1600, 1000], "foot": 0.36, "dof": false}]}

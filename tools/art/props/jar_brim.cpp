@@ -29,10 +29,11 @@ static inline float wrapa(float a) { while (a > 3.14159265f) a -= 6.2831853f; wh
 static inline float crack_at(float y) { return CHIP - 0.115f + 0.10f * gn(V(y * 5.0f, 0.5f, 0), 741) + 0.045f * gn(V(y * 17.0f, 0.5f, 0), 742) + 0.012f * gn(V(y * 60.0f, 0.5f, 0), 743) + 0.10f * (0.80f - y); }
 static const float PINY[4] = {0.695f, 0.602f, 0.502f, 0.405f}, PINR[4] = {0.10f, -0.16f, 0.07f, -0.10f};
 
+static inline float wobble(float c, float s, float y) { return 0.0075f * gn(V(c * 1.1f, y * 2.0f, s * 1.1f), 751) + 0.0035f * gn(V(c * 2.6f, y * 7.0f, s * 2.6f), 752); }
 static float shell(v3 q, float* rho_ = nullptr) {
 	float th = turn_of(q), rho = std::sqrt(q.x * q.x + q.z * q.z), c = std::cos(th), s = std::sin(th);
 	// 手盘的，不圆：左右前后各鼓一点，一圈一圈粗细不匀
-	float wob = 0.0075f * gn(V(c * 1.1f, q.y * 2.0f, s * 1.1f), 751) + 0.0035f * gn(V(c * 2.6f, q.y * 7.0f, s * 2.6f), 752);
+	float wob = wobble(c, s, q.y);
 	float lip = step01(0.77f, 0.80f, q.y);
 	float dy = 0.0050f * lip * gn(V(c * 1.6f, 4.5f, s * 1.6f), 753);
 	if (rho_) *rho_ = rho;
@@ -70,7 +71,7 @@ static void build(v3 p, hit& h) {
 		put(h, k);
 		// 水
 		float rho = std::sqrt(sqr(q.x) + sqr(q.z));
-		hit w; w.mat = WATER; w.id = 9; w.d = std::fmax(p.y - WATERY, std::fmax(rho - 0.268f, 0.70f - q.y)); put(h, w);
+		hit w; w.mat = WATER; w.id = 9; w.d = std::fmax(p.y - WATERY, std::fmax(rho - (q.y < 0.744f ? std::fmin(0.281f + 0.86f * (0.744f - q.y), 0.312f) : 0.281f - 0.017f * step01(0.744f, 0.772f, q.y)) - (rho > 0.2f ? wobble(q.x / rho, q.z / rho, q.y) : 0.0f), 0.66f - q.y)); put(h, w);          // 边藏在缸壁当中：宽了会从脖子上戳出来
 	}
 	float away = std::sqrt(sqr(p.x + 0.0f) + sqr(p.z)) - 0.190f;
 	if (p.y < 0.11f && away < 0.24f) put(h, silt(p, away - 0.004f, 0.042f + 0.016f * step01(0.10f, -0.25f, p.x), 0.140f, 95));
@@ -113,11 +114,13 @@ static void stain(v3 p, v3 n, const hit& q, Paint& c) {
 	float broke = step01(0.09f, 0.07f, std::fabs(wrapa(th - CHIP)) * 0.13f) * step01(0.768f, 0.780f, l.y) * step01(-0.35f, 0.15f, n.y - 0.1f) * step01(0.0025f, 0.006f, -shell(l));       // 断口：新茬，颜色浅，糙
 	g *= 1.0f - std::fmax(bare, broke);
 	float mott = 1.0f + 0.35f * gn(p * V(16, 7, 16), 766) + 0.20f * gn(p * V(60, 26, 60), 767);
-	v3 gl = V(0.125f, 0.118f, 0.098f) * mott * (1.0f - 0.45f * rim);
+	v3 gl = V(0.098f, 0.092f, 0.077f) * mott * (1.0f - 0.45f * rim);
 	c.alb = mix(c.alb, gl * mix(1.0f, 0.62f, wet), g);
 	// 釉老了：起了一层雾，一片糙一片还剩点亮，细麻点到处都是
-	c.rough = mix(c.rough, mix(0.56f, 0.40f, wet) + 0.16f * gn(p * 11.0f, 773) + 0.14f * gn(p * 60.0f, 768), g);
-	c.damp = mix(c.damp, mix(0.06f, 0.32f, wet), g);
+	c.rough = mix(c.rough, mix(0.86f, 0.46f, wet) + 0.12f * gn(p * 11.0f, 773) + 0.10f * gn(p * 60.0f, 768), g);
+	c.damp = mix(c.damp, mix(0.02f, 0.32f, wet), g);
+	// 肩上磕掉釉的小点：茬口早让泥水染黑了，迎着光别一片一片反白
+	{ float chip = bare * step01(edge - 0.003f, edge + 0.004f, l.y) * (1.0f - broke); c.alb = c.alb * mix(1.0f, 0.42f, chip); c.rough = mix(c.rough, 0.94f, chip); c.damp = mix(c.damp, 0.02f, chip); }
 	if (broke > 0.01f) { c.alb = mix(c.alb, V(0.33f, 0.30f, 0.26f) * (0.9f + 0.3f * gn(p * 90.0f, 769)) * mix(1.0f, 0.55f, wet), broke); c.rough = mix(c.rough, 0.90f, broke); }
 	// 下半截素胎：窑火熏的一块深一块浅，水碱一道横线
 	c.alb = c.alb * mix(1.0f, 0.80f + 0.38f * step01(-0.25f, 0.30f, gn(V(cc * 1.3f, l.y * 2.4f, ss * 1.3f), 770)), 1.0f - g);

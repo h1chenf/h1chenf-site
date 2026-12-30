@@ -82,7 +82,7 @@ static bool plant() {
 	{ v3 t = STEM.k.q.back(); leaf(t, V(0.75f, 0.45f, 0.40f), 0.7f, 0.80f, 0.95f); leaf(t - V(0.004f, 0.020f, 0), V(-0.60f, 0.35f, 0.75f), -0.2f, 0.85f, 0.90f); leaf(t - V(0.008f, 0.050f, 0), V(0.35f, 0.30f, 0.90f), 0.2f, 0.92f, 0.85f); leaf(t, V(-0.25f, 0.95f, -0.20f), 0.8f, 0.50f, 0.62f); }
 	// 细条子和叶子都单独扫，走格子会断
 	for (const limb& t : TW) { wisp w; w.sides = 4; w.cutoff = true; for (int i : few(t.k.q, 0.0014f)) { w.p.push_back(t.k.q[i]); w.r.push_back(t.r[i]); } THIN.push_back(w); }
-	for (const frond& f : FR) { wisp w; w.sides = 4; w.cutoff = false; w.axis = f.x; w.flat = 0.0028f; for (int i : {0, 1, 2, 3, 4, 6, 7, 8}) { w.p.push_back(f.q[i]); w.r.push_back(half_(f, i / 8.0f)); } THIN.push_back(w); }
+	for (const frond& f : FR) { wisp w; w.sides = 4; w.cutoff = false; w.axis = f.x; w.flat = 0.0028f; for (float u : {0.0f, 0.110f, 0.172f, 0.205f, 0.250f, 0.320f, 0.420f, 0.550f, 0.690f, 0.820f, 0.920f, 1.0f}) { int i = std::min(7, (int)(u * 8.0f)); w.p.push_back(mix(f.q[i], f.q[i + 1], u * 8.0f - i)); w.r.push_back(half_(f, u)); } THIN.push_back(w); }          // 肩膀那儿多几圈，叶子才圆
 	return true;
 }
 static const bool PLANTED = plant();

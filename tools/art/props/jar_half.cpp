@@ -1,4 +1,4 @@
-// 破缸：直筒的粗陶缸，只剩小半边。后头还立着一片，带着原来的口沿；前头碎到脚面高，兜着一汪雨水。掉下来的一大片扣在右边地上，还有两块小的。
+// 破缸：粗陶缸，肚子在半腰，只剩小半边。后头还立着一片，带着原来的口沿；前头碎到脚面高，兜着一汪雨水。掉下来的一大片扣在右边地上，还有两块小的。
 // 没人补它：跟那口锔过的满缸不是一家的。
 #include "core.hpp"
 static const box BOX{V(-0.52f, -0.03f, -0.50f), V(0.86f, 0.74f, 0.62f)};
@@ -8,20 +8,21 @@ static const float CELL = 0.0046f, LOW = 0.16f;
 static const float RAD = 3.14159265f / 180.0f, WATERY = 0.112f, THICK = 0.0125f;                // 水面多高；壁厚的一半
 static const v3 LEAN = V(0.050f, 0.0f, -0.030f);
 static inline v3 local(v3 p) { return into(p - V(0, -0.030f, 0), 0.0f, LEAN.z, -LEAN.x); }
-static float side(float y) {                                       // 缸壁正中离轴心多远
-	float r = 0.236f + 0.150f * std::pow(sat(y / 0.62f), 0.62f) + 0.012f * bell(y - 0.40f, 0.16f);
-	return r - 0.030f * step01(0.10f, 0.0f, y) - 0.030f * step01(0.50f, 0.625f, y) + 0.010f * bell(y - 0.42f, 0.10f);      // 肚子鼓一点，到口底下收一把
+static float side(float y) {                                       // 缸壁正中离轴心多远：肚子在半腰，往口底下收
+	y = std::fmin(std::fmax(y, 0.0f), 0.630f); return y < 0.335f ? 0.368f - 0.158f * std::pow((0.335f - y) / 0.335f, 2.1f) : 0.368f - 0.072f * std::pow((y - 0.335f) / 0.285f, 1.9f);
 }
 // 断口走到哪儿：绕一圈（度，0 = 右，90 = 朝镜头），各处还剩多高。尖角之间是一道道弧
-struct node { float a, y; };
-static const node EDGE[] = {{-10, 0.205f}, {14, 0.168f}, {33, 0.215f}, {58, 0.142f}, {84, 0.168f}, {112, 0.132f}, {139, 0.236f}, {152, 0.222f}, {171, 0.402f}, {183, 0.392f}, {192, 0.560f}, {201, 0.760f}, {240, 0.760f}, {247, 0.640f}, {256, 0.600f}, {264, 0.452f}, {281, 0.418f}, {291, 0.306f}, {311, 0.284f}, {325, 0.208f}, {350, 0.205f}};          // 从左后头的口沿一级一级斜着断下来，别断成椅背那样
+struct node { float a, y, sag; };                                      // sag：这一段往下凹多少（占这段长的几成）
+// 左边留一小截口沿，一道长弧兜下来，右边还留着半个鼓肚子，前头豁开看得见里头。断成一级一级的、右边塌平了，涂黑都像椅子、靴子
+static const node EDGE[] = {{-10, 0.432f, 0.03f}, {5, 0.458f, 0.05f}, {20, 0.376f, 0.12f}, {35, 0.296f, 0.10f}, {53, 0.146f, -0.03f}, {84, 0.166f, 0.06f}, {113, 0.128f, 0.10f}, {138, 0.232f, 0.08f}, {151, 0.214f, 0.10f}, {166, 0.386f, 0.03f}, {172, 0.366f, 0.08f}, {182, 0.600f, 0.02f}, {187, 0.760f, 0},
+	{229, 0.760f, 0.02f}, {234, 0.655f, 0.12f}, {253, 0.474f, 0.05f}, {267, 0.392f, 0.02f}, {273, 0.440f, 0.12f}, {299, 0.306f, 0.03f}, {309, 0.348f, 0.05f}, {324, 0.322f, 0.06f}, {338, 0.402f, 0.03f}, {350, 0.432f, 0}};
 static outline standing() {
 	outline o; const int n = sizeof EDGE / sizeof EDGE[0]; const float W = 0.36f * RAD;
 	auto run = [&](float off) {
 		for (int i = 0; i < n - 1; i++) {
 			float a0 = EDGE[i].a, a1 = EDGE[i + 1].a, y0 = EDGE[i].y, y1 = EDGE[i + 1].y;
 			int m = std::max(2, (int)std::ceil((std::fabs(a1 - a0) * W + std::fabs(y1 - y0)) / 0.018f));
-			float sag = (y0 > 0.69f && y1 > 0.69f) ? 0.0f : 0.10f * (rnd1(i, 751) - 0.35f) * std::sqrt(sqr((a1 - a0) * W) + sqr(y1 - y0));
+			float sag = EDGE[i].sag * std::sqrt(sqr((a1 - a0) * W) + sqr(y1 - y0));
 			for (int j = 0; j < m; j++) { float t = j / (float)m, b = 4 * t * (1 - t) * sag; o.q.push_back(V((mix(a0, a1, t) + off) * W, mix(y0, y1, t) - b + 0.0035f * gn(V(i * 3.1f + t * 9.0f, 0.5f, 0), 752), 0)); }
 		}
 	};

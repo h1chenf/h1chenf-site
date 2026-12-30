@@ -99,6 +99,8 @@ class Shape:
         if (at(r + 1.5 * m) - at(r - 1.5 * m)).sum() < 0:
             f = f[:, ::-1].copy()
         v, f = biggest(v, f, least, bool(careful))
+        if careful == 'round':
+            v, f = no_hollows(v, f)
         if careful and careful != 'round':
             v, f, w = in_sight(v, f, step)
             return tidy(*thin(v, f, w, faces, see))
@@ -237,6 +239,20 @@ def biggest(v, f, least=0.02, slivers=False):
     cnt = np.bincount(fl)
     f = f[cnt[fl] >= cnt.max() * least]
     return tidy(v, f, slivers)
+
+
+def no_hollows(v, f):
+    """封死在里头的空腔（桶底下、绳盘当中）谁也看不见，扔掉，面数留给外头。敞着口的皮不算"""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    e = np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]])
+    k, lab = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(len(v), len(v))), directed=False)
+    fl, p = lab[f[:, 0]], v.astype(np.float64)
+    vol = np.bincount(fl, np.einsum('ij,ij->i', p[f[:, 0]], np.cross(p[f[:, 1]], p[f[:, 2]])), minlength=k)
+    u, c = np.unique(np.sort(e, axis=1), axis=0, return_counts=True)
+    torn = np.bincount(lab[u[c == 1][:, 0]], minlength=k) > 0
+    drop = (vol < 0) & ~torn
+    return tidy(v, f[~drop[fl]], True) if drop[fl].any() else (v, f)
 
 
 def open_side(v, f, ok, rounds=6):
