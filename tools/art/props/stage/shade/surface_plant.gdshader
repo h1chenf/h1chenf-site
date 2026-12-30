@@ -138,6 +138,9 @@ void light() {
 		float m2 = m * m;
 		float f5 = m2 * m2 * m;
 		float f = f0 + (clamp(f0 * 50.0, 0.0, 1.0) - f0) * f5;
-		SPECULAR_LIGHT += ndl * d_ggx(ndh, a) * v_ggx(ndl, ndv, a) * f * LIGHT_COLOR * ATTENUATION * SPECULAR_AMOUNT;
+		vec3 shine = ndl * d_ggx(ndh, a) * v_ggx(ndl, ndv, a) * f * LIGHT_COLOR * ATTENUATION * SPECULAR_AMOUNT;
+		// 湿的反光别白成一片：0.3 以下照原样，再往上收着走，最多到 0.6
+		float over = max(max(shine.r, max(shine.g, shine.b)) - 0.3, 0.0);
+		SPECULAR_LIGHT += shine * (0.3 + over / (1.0 + over * 3.3)) / (0.3 + over);
 	}
 }

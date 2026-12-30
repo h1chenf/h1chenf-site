@@ -90,7 +90,8 @@
     -0.02,
     -1.4
    ],
-   "plant": 1
+   "plant": 1,
+   "sway": 1.0
   },
   {
    "glb": "@STOCK@/models/grass_medium_01.glb",

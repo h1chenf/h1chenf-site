@@ -8,7 +8,8 @@
     0.0,
     -0.3
    ],
-   "plant": 1
+   "plant": 1,
+   "sway": 1.0
   },
   {
    "glb": "@MODELS@/zc_reed_b.glb",
@@ -18,7 +19,8 @@
     0.0,
     -0.3
    ],
-   "plant": 1
+   "plant": 1,
+   "sway": 1.0
   },
   {
    "glb": "@MODELS@/zc_reed_c.glb",
@@ -28,7 +30,8 @@
     0.0,
     -0.3
    ],
-   "plant": 1
+   "plant": 1,
+   "sway": 1.0
   },
   {
    "glb": "@MODELS@/zc_typha_a.glb",
@@ -60,7 +63,8 @@
     0.0,
     -0.3
    ],
-   "plant": 1
+   "plant": 1,
+   "sway": 1.0
   },
   {
    "glb": "@MODELS@/zc_rush_a.glb",
@@ -70,7 +74,8 @@
     0.0,
     -0.3
    ],
-   "plant": 1
+   "plant": 1,
+   "sway": 1.0
   },
   {
    "glb": "@MODELS@/zc_calamus_a.glb",
@@ -80,7 +85,8 @@
     0.0,
     -0.3
    ],
-   "plant": 1
+   "plant": 1,
+   "sway": 1.0
   }
  ],
  "shots": [

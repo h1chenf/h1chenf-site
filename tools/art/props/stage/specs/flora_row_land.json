@@ -8,7 +8,8 @@
     0.0,
     -0.3
    ],
-   "plant": 1
+   "plant": 1,
+   "sway": 1.0
   },
   {
    "glb": "@MODELS@/zc_teasel_a.glb",
@@ -18,7 +19,8 @@
     0.0,
     -0.3
    ],
-   "plant": 1
+   "plant": 1,
+   "sway": 1.0
   },
   {
    "glb": "@MODELS@/zc_thistle_a.glb",
@@ -28,7 +30,8 @@
     0.0,
     -0.3
    ],
-   "plant": 1
+   "plant": 1,
+   "sway": 1.0
   },
   {
    "glb": "@MODELS@/zc_dock_a.glb",
@@ -38,7 +41,8 @@
     0.0,
     -0.3
    ],
-   "plant": 1
+   "plant": 1,
+   "sway": 1.0
   },
   {
    "glb": "@MODELS@/zc_fern_b.glb",
@@ -59,7 +63,8 @@
     0.0,
     -0.3
    ],
-   "plant": 1
+   "plant": 1,
+   "sway": 1.0
   },
   {
    "glb": "@MODELS@/zc_sward_b.glb",
@@ -69,7 +74,8 @@
     0.98,
     -0.3
    ],
-   "plant": 1
+   "plant": 1,
+   "sway": 1.0
   },
   {
    "glb": "@MODELS@/zc_sward_c.glb",
@@ -79,7 +85,8 @@
     0.0,
     -0.3
    ],
-   "plant": 1
+   "plant": 1,
+   "sway": 1.0
   },
   {
    "glb": "@MODELS@/zc_litter_a.glb",
@@ -89,7 +96,8 @@
     0.0,
     -0.3
    ],
-   "plant": 1
+   "plant": 1,
+   "sway": 1.0
   },
   {
    "glb": "@MODELS@/zc_fern_a.glb",

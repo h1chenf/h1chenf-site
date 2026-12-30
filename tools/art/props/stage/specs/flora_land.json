@@ -53,21 +53,9 @@
    "piece": "zc_stone_d",
    "tex": "@TEX@",
    "at": [
-    -5.35,
+    -4.75,
     0.0,
-    -1.2
-   ],
-   "damp": 1,
-   "wet": 0.45
-  },
-  {
-   "glb": "@MODELS@/zc_stone.glb",
-   "piece": "zc_stone_c",
-   "tex": "@TEX@",
-   "at": [
-    -4.95,
-    -0.02,
-    -1.55
+    -1.05
    ],
    "damp": 1,
    "wet": 0.45
@@ -80,7 +68,8 @@
     0.93,
     -2.3
    ],
-   "plant": 1
+   "plant": 1,
+   "sway": 1.0
   },
   {
    "glb": "@MODELS@/zc_sward_b.glb",
@@ -90,17 +79,19 @@
     0.96,
     -1.47
    ],
-   "plant": 1
+   "plant": 1,
+   "sway": 1.0
   },
   {
    "glb": "@MODELS@/zc_litter_a.glb",
    "tex": "@TEX@",
    "at": [
-    -6.8,
-    -0.01,
-    -1.05
+    -6.3,
+    0.0,
+    -0.62
    ],
-   "plant": 1
+   "plant": 1,
+   "sway": 1.0
   },
   {
    "glb": "@MODELS@/zc_umbel_a.glb",
@@ -110,7 +101,8 @@
     -0.03,
     -1.3
    ],
-   "plant": 1
+   "plant": 1,
+   "sway": 1.0
   },
   {
    "glb": "@MODELS@/zc_dock_a.glb",
@@ -120,7 +112,8 @@
     -0.03,
     -1.15
    ],
-   "plant": 1
+   "plant": 1,
+   "sway": 1.0
   },
   {
    "glb": "@MODELS@/zc_litter_b.glb",
@@ -130,7 +123,8 @@
     0.02,
     0.95
    ],
-   "plant": 1
+   "plant": 1,
+   "sway": 1.0
   },
   {
    "glb": "@MODELS@/zc_thistle_a.glb",
@@ -140,7 +134,8 @@
     -0.03,
     -1.35
    ],
-   "plant": 1
+   "plant": 1,
+   "sway": 1.0
   },
   {
    "glb": "@MODELS@/zc_sward_c.glb",
@@ -150,7 +145,8 @@
     -0.02,
     -1.0
    ],
-   "plant": 1
+   "plant": 1,
+   "sway": 1.0
   },
   {
    "glb": "@MODELS@/zc_teasel_a.glb",
@@ -160,7 +156,8 @@
     -0.04,
     -1.5
    ],
-   "plant": 1
+   "plant": 1,
+   "sway": 1.0
   },
   {
    "glb": "@MODELS@/zc_sward_d.glb",
@@ -170,7 +167,8 @@
     0.0,
     1.3
    ],
-   "plant": 1
+   "plant": 1,
+   "sway": 1.0
   },
   {
    "glb": "@MODELS@/zc_fern_b.glb",
@@ -182,6 +180,28 @@
    ],
    "plant": 1,
    "sway": 0.6
+  },
+  {
+   "glb": "@MODELS@/zc_stone.glb",
+   "piece": "zc_stone_b",
+   "tex": "@TEX@",
+   "at": [
+    -5.45,
+    0.24,
+    -2.45
+   ],
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
+   "glb": "@MODELS@/zc_moss_stone_b.glb",
+   "tex": "@TEX@",
+   "at": [
+    -5.45,
+    0.24,
+    -2.45
+   ],
+   "moss": 1
   },
   {
    "glb": "@MODELS@/zc_stone.glb",

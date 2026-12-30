@@ -1,7 +1,7 @@
 """漂在水面上的。镜头几乎贴着水平看过去，平躺的东西只剩一条线，所以每样都有几处翘起来、折起来、戳出水面的。
-zc_float_a 萍蓬草：一片圆叶子，缺着口，有的让风掀起半边，有的烂了一半；两个小酒坛样的果子歪在水上。
+zc_float_a 萍蓬草：一片圆叶子漂着，缺着口，有的让风掀起半边，有的烂了一半；水退了一截，当中七八片还举在杆子上，耷拉着；小酒坛样的果子歪在水上。
 zc_float_b 冲到一起的断草断芦苇：一溜，左头细右头厚，几根断茬支棱着。
-zc_float_c 水里拖着的长水草：全顺着水往左淌，梢上露出水面一点。"""
+（zc_float_c 挂着水草的沉枝在 caught.py）"""
 import sys
 from kit import *
 import paint
@@ -24,15 +24,16 @@ def lily(seed, real, tone=0.20, rot=0.3):
         old = step(-0.12, 0.28, fbm(X * 2.2 + 3, Y * 2.2, seed + 2, 4) + 0.7 * step(0.55, 1.0, u) - 0.1)
         dead = step(0.70 - rot * 0.5, 0.86 - rot * 0.5, 0.5 + 0.42 * fbm(X * 3.4 + 20, Y * 3.4, seed + 3, 4) + 0.20 * fbm(X * 11, Y * 11, seed + 8, 3) + 0.22 * (u - 0.5))
         t = tone * (0.60 + 0.40 * old) * (1 + 0.8 * rib + 0.55 * vein + 0.2 * twig) * (1 + 0.24 * fbm(X * 9, Y * 9, seed + 4, 3)) * (1 - 0.62 * dead) * (1 - 0.35 * bell(old - 0.45, 0.2))
-        bead = step(0.34, 0.60, noise(X * real[0] / 16, Y * real[0] / 16, seed + 5)) * (1 - dead)
+        bead = step(0.20, 0.50, noise(X * real[0] / 15, Y * real[0] / 15, seed + 5)) * (1 - dead)
         pool = step(0.10, 0.40, fbm(X * 1.8 + 9, Y * 1.8, seed + 6, 3)) * (1 - dead) * step(0.95, 0.6, u)
-        h_ = 1.8 * rib + 1.0 * vein + 0.4 * twig + 1.2 * fbm(X * 4, Y * 4, seed + 7, 3) + 0.9 * bead - 1.2 * dead
-        return dict(c=paint.tint(np.maximum(t, 0.004), paint.GREEN, paint.BROWN, old), h=h_ * (1 - 0.75 * pool), rough=0.60 + 0.10 * old - 0.24 * pool - 0.12 * bead + 0.24 * dead, damp=0.40 + 0.4 * pool + 0.2 * bead - 0.2 * dead, ao=1 - 0.4 * dead, real=real)
+        h_ = 1.8 * rib + 1.0 * vein + 0.4 * twig + 1.2 * fbm(X * 4, Y * 4, seed + 7, 3) + 1.7 * bead - 1.2 * dead
+        return dict(c=paint.tint(np.maximum(t, 0.004), paint.GREEN, paint.BROWN, old), h=h_ * (1 - 0.75 * pool), rough=0.72 + 0.06 * old - 0.13 * pool - 0.10 * bead + 0.20 * dead, damp=0.40 + 0.4 * pool + 0.2 * bead - 0.2 * dead, ao=1 - 0.4 * dead, real=real)
     return paint_
 
 
-def pad(c, at, size, turn, tile, seed, tilt=0.0, hinge=0.0, lift=0.10, bite=(), rank=0.0, long=1.24, notch=0.30, tall=0.004):
-    """一片漂着的叶子：缺口在根上。turn 尖朝哪边（0 左，90 朝镜头）；tilt 让风掀起来几度、hinge 从哪边掀；bite = [(哪个方向, 多宽, 留几成)…] 烂掉的缺口"""
+def pad(c, at, size, turn, tile, seed, tilt=0.0, hinge=0.0, lift=0.10, bite=(), rank=0.0, long=1.24, notch=0.30, tall=0.004, pose=None, ride=0.0, phase=None):
+    """一片漂着的叶子：缺口在根上。turn 尖朝哪边（0 左，90 朝镜头）；tilt 让风掀起来几度、hinge 从哪边掀；bite = [(哪个方向, 多宽, 留几成)…] 烂掉的缺口；
+    pose = (尖往上抬几度, 往一边歪几度, 顺着中脉对折多少, 尖往下耷拉多少)：不漂着，举在杆子头上，at 就是杆子头"""
     x0, y0, x1, y1 = c.where[tile]
 
     def make(m, rings):
@@ -64,24 +65,31 @@ def pad(c, at, size, turn, tile, seed, tilt=0.0, hinge=0.0, lift=0.10, bite=(), 
             q = (v @ out) - low
             a = np.radians(tilt) * step(0.12, 0.75, q / max(q.max(), 1e-6))
             v = v + out * (q * (np.cos(a) - 1))[:, None] + UP * (q * np.sin(a))[:, None]
+        if pose:
+            up, roll, fold, droop = pose
+            q = v / size
+            v[:, 1] += size * (fold * np.abs(q[:, 2]) - droop * np.maximum(q[:, 0], 0) ** 2 - 0.55 * droop * np.maximum(-q[:, 0], 0) ** 1.6 + 0.05 * noise(q[:, 0] * 2.2, q[:, 2] * 2.2, seed + 9))
+            a, b = np.radians(up), np.radians(roll)
+            v = v @ np.array([[1, 0, 0], [0, np.cos(b), np.sin(b)], [0, -np.sin(b), np.cos(b)]])
+            v = v @ np.array([[np.cos(a), np.sin(a), 0], [-np.sin(a), np.cos(a), 0], [0, 0, 1]])
         a = np.radians(turn)
         R = np.array([[-np.cos(a), 0, np.sin(a)], [0, 1, 0], [np.sin(a), 0, np.cos(a)]])   # 尖（+x）转到 turn 那边
         v = v @ R.T
         v = v + np.asarray(at, float)
-        v[:, 1] = np.maximum(v[:, 1], at[1] + tall)
+        v[:, 1] = np.maximum(v[:, 1], tall if pose else at[1] + tall)
         f = np.array(f)
         n = np.zeros_like(v)
         fn = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
         for k in range(3):
             np.add.at(n, f[:, k], fn)
         n = unit(n)
-        n = np.where(n[:, 1:2] < 0, -n, n)
+        n = n if pose else np.where(n[:, 1:2] < 0, -n, n)
         return (v, f, n, uv), U
-    (m, U), (far, U2) = make(13, 2), make(7, 1)
-    p = Patch(*m, 0.0, far=far, shake=0.25 * U ** 2 if tilt else 0.0)
-    if tilt:
+    (m, U), (far, U2) = make(19 if pose and size > 0.14 else 13, 2), make(8 if pose else 7, 1)
+    p = Patch(*m, ride, far=far, shake=0.25 * U ** 2 if tilt or pose else 0.0)
+    if tilt or pose:
         p.far_shake = 0.25 * U2 ** 2
-    c.add(p, phase=c.r.uniform(), flutter=0.6 if tilt else 0.0, rank=rank)
+    c.add(p, phase=c.r.uniform() if phase is None else phase, flutter=0.6 if tilt or pose else 0.0, rank=rank)
 
 
 def flask(c, at, d, size, ph):
@@ -103,15 +111,27 @@ def float_a():
             (0.42, 0.24, 0.150, 320, '叶二', 0, 0, [(1.7, 0.5, 0.35)]), (0.88, 0.06, 0.160, 280, '叶一', 0, 0, ()), (-0.70, -0.06, 0.140, 170, '叶一', 0, 0, ()), (1.10, -0.24, 0.115, 30, '叶二', 0, 0, ()),
             (0.24, -0.40, 0.165, 100, '叶一', 20, 0, ()), (-0.46, -0.30, 0.150, 200, '叶二', 24, 24, [(4.4, 0.4, 0.5)]), (0.76, 0.34, 0.120, 10, '叶一', 15, -30, ()), (-1.02, 0.12, 0.110, 140, '叶二', 0, 0, ()), (-1.22, -0.16, 0.085, 210, '叶一', 0, 0, ())]):
         pad(c, (x, 0.0025 * (k % 4), z), size, turn, tile, 300 + 7 * k, tilt=tilt, hinge=hinge, bite=bite, lift=[0.10, 0.26, 0.06, 0.18][k % 4] if not tilt else 0.08, rank=0 if size > 0.13 else 0.3)
+    # 举在杆子上的：水退了一截，杆子撑不住叶子，一片片歪着、耷拉着
+    for k, (x, z, long, lean, face, size, turn, tile, pose, bite, rank) in enumerate([
+            (0.18, -0.06, 0.29, 12, 10, 0.165, -74, '叶一', (62, -14, 0.22, 0.30), [(2.5, 0.35, 0.62)], 0.0),
+            (-0.16, 0.04, 0.21, 26, -10, 0.150, 18, '叶二', (-28, 14, 0.34, 0.30), [(2.2, 0.45, 0.45)], 0.0),
+            (0.50, 0.02, 0.25, 22, 165, 0.150, 166, '叶一', (-44, 22, 0.38, 0.30), (), 0.1),
+            (0.04, 0.20, 0.13, 36, 40, 0.120, 48, '叶二', (20, -14, 0.26, 0.50), (), 0.2),
+            (0.74, -0.10, 0.17, 28, 30, 0.125, -40, '叶二', (44, 20, 0.24, 0.20), [(4.0, 0.5, 0.30)], 0.1),
+            (-0.54, -0.08, 0.17, 42, 0, 0.115, 8, '叶一', (2, -30, 0.32, 0.66), (), 0.2)]):
+        ph = r.uniform()
+        q = grow((x, -0.06, z), aim(lean, face), long + 0.06, 0.9, wind=0.35, head=0.35, wob=0.9, rng=r)
+        c.add(Tube(q, np.linspace(0.0095, 0.0065, N + 1), c.where['茎'], sides=4), ride=(0, 0.30), phase=ph, rank=rank, least=3, heed=1.2)
+        pad(c, q.p[-1] - q.d[-1] * 0.004, size, turn, tile, 500 + 11 * k, bite=bite, lift=0.05, rank=rank, pose=pose, ride=0.30, phase=ph)
     # 还卷着的嫩叶子，从水里戳出来两支
     for x, z, h, lean in [(-0.05, 0.10, 0.13, 30), (0.66, -0.02, 0.08, 52)]:
         q = grow((x, -0.05, z), aim(lean, 20), h + 0.05, 5, wind=0.6, wob=2.0, rng=r)
         c.add(Tube(q, 0.0125 * np.maximum(np.sin(np.pi * np.clip(q.s * 0.92 + 0.10, 0, 1)), 0.05) ** 0.7, c.where['茎'], sides=4, flat=np.full(N + 1, 0.6)), ride=(0, 0.05), phase=r.uniform(), rank=0.2, least=4, heed=2)
     # 果子，杆子从水里出来
-    for x, z, long, lean, face, size in [(0.30, 0.12, 0.17, 24, 20, 0.052), (-0.58, 0.06, 0.12, 50, 10, 0.044)]:
+    for x, z, long, lean, face, size in [(0.30, 0.14, 0.21, 22, 20, 0.066), (-0.40, 0.12, 0.17, 42, 10, 0.058), (0.86, 0.04, 0.13, -20, 30, 0.054)]:
         q = grow((x, -0.05, z), aim(lean, face), long, 2.0, wind=0.3, wob=0.6, rng=r)
         ph = r.uniform()
-        c.add(Tube(q, np.full(N + 1, 0.0065), c.where['茎'], sides=3), ride=(0, 0.02), phase=ph, rank=0.1, least=2)
+        c.add(Tube(q, np.full(N + 1, 0.0080), c.where['茎'], sides=4), ride=(0, 0.02), phase=ph, rank=0.1, least=2)
         flask(c, q.p[-1], unit(q.d[-1] + [-0.2, 0.3, 0.2]), size, ph)
     # 水面上拐来拐去的几根断茎
     for x, z, long, face in [(0.98, 0.20, 0.70, 14), (0.0, 0.34, 0.52, -20), (-0.30, -0.12, 0.60, 30)]:
@@ -225,64 +245,8 @@ def float_b():
     return c
 
 
-def float_c():
-    """水草：绞成三片毯子浮在水面上，一高一低地拱着，顺着水往左拖出长尾巴；根从右边水底下斜着上来"""
-    c = Clump(101)
-    c.where = atlas.where
-    r = c.r
-
-    def raft(x0, z0, long, wide, tall, seed, nx=9, nz=4):
-        """一片毯子：上水那头圆，下水那头拖成尖；中间一道一道拱起来，边沉进水里"""
-        x_0, y_0, x_1, y_1 = c.where['毯']
-
-        def lay(nx, nz):
-            g, v = np.linspace(0, 1, nx), np.linspace(-1, 1, nz)
-            G, V = np.meshgrid(g, v, indexing='ij')
-            half = wide / 2 * np.interp(G, [0, 0.10, 0.35, 0.70, 1.0], [0.15, 0.72, 1.0, 0.62, 0.10]) * (1 + 0.35 * noise(G * 5, V * 1.5 + 3, seed))
-            hump = 0.45 + 0.55 * noise(G * 5.5, V * 1.6, seed + 1) + 0.35 * noise(G * 12, V * 3, seed + 2)
-            y = tall * np.clip(hump, 0.12, 1.3) * (1 - np.abs(V) ** 2.2) * step(0, 0.12, G) * step(1.0, 0.75, G) - 0.012 * (np.abs(V) > 0.99) - 0.010 * (G < 0.01) - 0.010 * (G > 0.99)
-            x = x0 - G * long + 0.03 * noise(V * 2, G * 2, seed + 3)
-            z = z0 + V * half + 0.10 * wide * np.sin(G * 5 + seed)
-            p = np.stack([x, y, z], -1)
-            du, dv = np.gradient(p, axis=0), np.gradient(p, axis=1)
-            n = unit(np.cross(du, dv).reshape(-1, 3))
-            n = np.where(n[:, 1:2] < 0, -n, n)
-            uv = np.stack([(x_0 + x_1) / 2 + V * 0.5 * (x_1 - x_0), y_1 + (y_0 - y_1) * np.clip(G * long / 0.9 + 0.13 * (seed % 3), 0, 1)], -1).reshape(-1, 2)
-            f = []
-            for i in range(nx - 1):
-                for j in range(nz - 1):
-                    a, b_, c_, d = i * nz + j, i * nz + j + 1, (i + 1) * nz + j + 1, (i + 1) * nz + j
-                    f += [[a, d, c_], [a, c_, b_]]
-            return p.reshape(-1, 3), np.array(f), n, uv
-        c.add(Patch(*lay(nx, nz), 0.0, far=lay(5, 3), shake=0.0), phase=r.uniform(), rank=0.05)
-
-    def line(x0, z0, long, bend, ph, wide, kind, rank, y0=0.004, dive=False, hump=()):
-        s = np.linspace(0, 1, N + 1)
-        x = x0 - s * long
-        z = z0 + bend * (0.09 * np.sin(s * long * 4.4 + ph) + 0.03 * np.sin(s * long * 11 + ph * 2.3)) - bend * 0.09 * np.sin(ph) * (1 - s)
-        y = y0 - 0.022 * step(0.86, 1.0, s) - (0.16 * step(0.30, 0.0, s) if dive else 0)
-        for at, tall, w in hump:
-            y = y + tall * bell(s - at, w)
-        p = np.stack([x, y, z], 1)
-        d = unit(np.gradient(p, axis=0))
-        q = Path(s, p, d, unit(np.cross(d, UP)), long)
-        w = wide * (0.8 + 0.2 * np.sin(s * 9 + ph)) * np.maximum(1 - s ** 4, 0)
-        c.add(Ribbon(q, w, c.where[kind], r.uniform(-25, 25), show=0.0), ride=(0, 0), phase=r.uniform(), rank=rank, least=4, heed=0.6)
-
-    for x0, z0, long, wide, tall, seed, many in [(0.62, 0.05, 0.78, 0.30, 0.046, 4, 9), (-0.05, -0.24, 0.50, 0.20, 0.032, 11, 6), (-0.34, 0.22, 0.40, 0.17, 0.026, 18, 5)]:
-        raft(x0, z0, long, wide, tall, seed)
-        for k in range(many):                                       # 从毯子里拖出去的长丝
-            g = r.uniform(0.35, 0.85)
-            line(x0 - long * g, z0 + r.normal(0, wide * 0.22), r.uniform(0.5, 1.05) * (0.7 + long * 0.5), r.uniform(0.35, 0.9), r.uniform(0, 6.3), r.uniform(0.014, 0.024), '丝一' if k % 3 == 0 else '丝二', k / many * 0.9 + 0.05, y0=0.004 + 0.003 * (k % 3))
-        for k in range(3):                                          # 横着绞在上头的几根，拱起来
-            line(x0 - long * r.uniform(-0.05, 0.25), z0 + r.normal(0, wide * 0.2), long * r.uniform(0.7, 1.0), r.uniform(0.6, 1.2), r.uniform(0, 6.3), 0.018, '丝一', 0.3 + 0.2 * k, y0=tall * 0.75, hump=[(r.uniform(0.3, 0.7), tall * r.uniform(0.10, 0.28), 0.15)])
-    for k in range(7):                                              # 根那头：从水底下斜着上来
-        line(1.28 + r.uniform(-0.2, 0.15), 0.05 + r.normal(0, 0.07), r.uniform(0.7, 1.0), r.uniform(0.3, 0.7), r.uniform(0, 6.3), r.uniform(0.015, 0.024), '丝二', r.uniform(0.1, 0.9), dive=True)
-    return c
-
-
 # 哪一件：贴图、种子、近处几面、远处几面、借谁的贴图
-MAKE = {'a': (float_a, sheet_a, 1500, 760, 230, None), 'b': (float_b, sheet_b, 1540, 900, 290, None), 'c': (float_c, sheet_b, 1540, 560, 170, 'zc_float_b')}
+MAKE = {'a': (float_a, sheet_a, 1500, 1400, 430, None), 'b': (float_b, sheet_b, 1540, 900, 290, None)}
 
 if __name__ == '__main__':
     for k in sys.argv[1:] or MAKE:

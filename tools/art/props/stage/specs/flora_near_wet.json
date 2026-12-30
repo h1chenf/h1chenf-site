@@ -1,0 +1,297 @@
+{
+ "items": [
+  {
+   "glb": "@MODELS@/zc_reed_a.glb",
+   "tex": "@TEX@",
+   "at": [
+    -40.5,
+    -0.34,
+    0.0
+   ],
+   "plant": 1,
+   "sway": 1.0
+  },
+  {
+   "glb": "@MODELS@/zc_reed_b.glb",
+   "tex": "@TEX@",
+   "at": [
+    -31.5,
+    -0.34,
+    0.0
+   ],
+   "plant": 1,
+   "sway": 1.0
+  },
+  {
+   "glb": "@MODELS@/zc_reed_c.glb",
+   "tex": "@TEX@",
+   "at": [
+    -22.5,
+    -0.34,
+    0.0
+   ],
+   "plant": 1,
+   "sway": 1.0
+  },
+  {
+   "glb": "@MODELS@/zc_reed_d.glb",
+   "tex": "@TEX@",
+   "at": [
+    -13.5,
+    -0.34,
+    0.0
+   ],
+   "plant": 1,
+   "sway": 1.0
+  },
+  {
+   "glb": "@MODELS@/zc_typha_a.glb",
+   "tex": "@TEX@",
+   "at": [
+    -4.5,
+    -0.34,
+    0.0
+   ],
+   "plant": 1,
+   "sway": 0.8
+  },
+  {
+   "glb": "@MODELS@/zc_typha_b.glb",
+   "tex": "@TEX@",
+   "at": [
+    4.5,
+    -0.34,
+    0.0
+   ],
+   "plant": 1,
+   "sway": 0.8
+  },
+  {
+   "glb": "@MODELS@/zc_calamus_a.glb",
+   "tex": "@TEX@",
+   "at": [
+    13.5,
+    -0.34,
+    0.0
+   ],
+   "plant": 1,
+   "sway": 1.0
+  },
+  {
+   "glb": "@MODELS@/zc_float_a.glb",
+   "tex": "@TEX@",
+   "at": [
+    22.5,
+    -0.34,
+    0.0
+   ],
+   "plant": 1,
+   "sway": 1.0
+  },
+  {
+   "glb": "@MODELS@/zc_float_b.glb",
+   "tex": "@TEX@",
+   "at": [
+    31.5,
+    -0.34,
+    0.0
+   ],
+   "plant": 1,
+   "sway": 1.0
+  },
+  {
+   "glb": "@MODELS@/zc_float_c.glb",
+   "tex": "@TEX@",
+   "at": [
+    40.5,
+    -0.34,
+    0.0
+   ],
+   "plant": 1,
+   "sway": 1.0
+  }
+ ],
+ "shots": [
+  {
+   "view": 3.2,
+   "foot": 0.14,
+   "dof": false,
+   "rain": true,
+   "wait": 8,
+   "size": [
+    1440,
+    1080
+   ],
+   "name": "reed_a",
+   "at": [
+    -41.1,
+    -0.34,
+    0.0
+   ]
+  },
+  {
+   "view": 3.2,
+   "foot": 0.14,
+   "dof": false,
+   "rain": true,
+   "wait": 8,
+   "size": [
+    1440,
+    1080
+   ],
+   "name": "reed_b",
+   "at": [
+    -31.5,
+    -0.34,
+    0.0
+   ]
+  },
+  {
+   "view": 3.2,
+   "foot": 0.14,
+   "dof": false,
+   "rain": true,
+   "wait": 8,
+   "size": [
+    1440,
+    1080
+   ],
+   "name": "reed_c",
+   "at": [
+    -22.5,
+    -0.34,
+    0.0
+   ]
+  },
+  {
+   "view": 2.4,
+   "foot": 0.14,
+   "dof": false,
+   "rain": true,
+   "wait": 8,
+   "size": [
+    1440,
+    1080
+   ],
+   "name": "reed_d",
+   "at": [
+    -13.5,
+    -0.34,
+    0.0
+   ]
+  },
+  {
+   "view": 3.2,
+   "foot": 0.14,
+   "dof": false,
+   "rain": true,
+   "wait": 8,
+   "size": [
+    1440,
+    1080
+   ],
+   "name": "typha_a",
+   "at": [
+    -4.7,
+    -0.34,
+    0.0
+   ]
+  },
+  {
+   "view": 3.2,
+   "foot": 0.14,
+   "dof": false,
+   "rain": true,
+   "wait": 8,
+   "size": [
+    1440,
+    1080
+   ],
+   "name": "typha_b",
+   "at": [
+    4.3,
+    -0.34,
+    0.0
+   ]
+  },
+  {
+   "view": 2.4,
+   "foot": 0.14,
+   "dof": false,
+   "rain": true,
+   "wait": 8,
+   "size": [
+    1440,
+    1080
+   ],
+   "name": "calamus_a",
+   "at": [
+    13.5,
+    -0.34,
+    0.0
+   ]
+  },
+  {
+   "view": 2.4,
+   "foot": 0.32,
+   "dof": false,
+   "rain": true,
+   "wait": 8,
+   "size": [
+    1440,
+    1080
+   ],
+   "name": "float_a",
+   "at": [
+    22.5,
+    -0.34,
+    0.0
+   ]
+  },
+  {
+   "view": 2.4,
+   "foot": 0.32,
+   "dof": false,
+   "rain": true,
+   "wait": 8,
+   "size": [
+    1440,
+    1080
+   ],
+   "name": "float_b",
+   "at": [
+    31.5,
+    -0.34,
+    0.0
+   ]
+  },
+  {
+   "view": 2.4,
+   "foot": 0.32,
+   "dof": false,
+   "rain": true,
+   "wait": 8,
+   "size": [
+    1440,
+    1080
+   ],
+   "name": "float_c",
+   "at": [
+    40.5,
+    -0.34,
+    0.0
+   ]
+  }
+ ],
+ "land": {
+  "tex": "@STOCK@/tex",
+  "path": false,
+  "bank": false,
+  "back": false,
+  "water": -0.34,
+  "water_z": [
+   -60.0,
+   18.0
+  ]
+ }
+}

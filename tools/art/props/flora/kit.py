@@ -352,7 +352,7 @@ class Clump:
         self.strokes = []
 
     def add(self, stroke, ride=(0.0, 1.0), phase=0.0, flutter=0.0, rank=None, dark=1.0, least=1, heed=1.0):
-        """ride = 根上、梢上各跟着风走多少；flutter 梢上自己抖多少；rank 远处那份留不留（0 一定留，越大越先扔）；
+        """ride = 根上、梢上各跟着风走多少（两头都搭着的就给一个函数：走到几成，跟风走多少）；flutter 梢上自己抖多少；rank 远处那份留不留（0 一定留，越大越先扔）；
         least 至少分几截；heed 有多在意它圆不圆（根上那团黑的里头不用圆）"""
         if not isinstance(stroke, Patch):                          # 现成的网格自己带着每个点跟风走多少，别盖掉
             stroke.ride = ride
@@ -404,8 +404,8 @@ class Clump:
                 c = np.stack([ride, np.full(len(v), x.phase), shake * x.flutter, np.full(len(v), x.dark) * tone], 1)
             else:
                 v, n, uv, f, s = x.emit(rings[id(x)], fat if isinstance(x, Ribbon) else 1 + (fat - 1) * 0.5)
-                a, b = x.ride
-                c = np.stack([a + (b - a) * s ** 1.5, np.full(len(v), x.phase), x.flutter * s ** 1.3, np.full(len(v), x.dark)], 1)
+                go = x.ride(s) if callable(x.ride) else x.ride[0] + (x.ride[1] - x.ride[0]) * s ** 1.5
+                c = np.stack([go, np.full(len(v), x.phase), x.flutter * s ** 1.3, np.full(len(v), x.dark)], 1)
             V.append(v); Nn.append(n); U.append(uv); C.append(c); F.append(np.asarray(f, np.int64) + count)
             count += len(v)
         v, n, uv, c, f = [np.concatenate(x) for x in (V, Nn, U, C, F)]
