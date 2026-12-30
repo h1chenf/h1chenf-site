@@ -105,7 +105,7 @@ def grow(name):
     front = np.clip(q[:, 2] / s.hi[2], -0.6, 1)
     big, small = plan['foot']
     A = scatter(r, q, zone(q) + 0.30 * front, big, 0.38)
-    far = np.min(np.linalg.norm(q[:, None] - A[None], axis=2), 1)
+    far = np.min(np.linalg.norm(q[:, None] - A[None], axis=2), 1) if len(A) else np.full(len(q), 9.0)      # 脚在水里的件，脚下一撮也不长
     B = scatter(r, q[far > 0.07], (0.5 * zone(q) + 0.35 * front + 0.6 * np.exp(-far / 0.30))[far > 0.07], small, 0.12)
     for i, a in enumerate(A):
         tuft(c, a - [0, 0.012, 0], [0.40, 0.33, 0.28, 0.24, 0.24][i], [13, 10, 9, 8, 8][i])

@@ -122,10 +122,11 @@ static const inkline INK[] = {{0, 0, 0, 0, 0, 0}};
 #include "masonry_skin.hpp"
 static void own_paint(const touch& t, v3 p, v3 n, float cave, float edge, Paint& c) {
 	const ash& s = STONES[t.i];
+	if (s.seed == OFFCUT) { c.alb = c.alb * 0.74f; c.damp *= 0.35f; c.rough = mix(c.rough, 0.94f, 0.7f); return; }      // 崩下来的那块正接着光，湿亮的会过八格
 	if (s.seed != LEFT && s.seed != RIGHT) return;
 	// 劈开没几年的面：干净、浅、干；老石皮深一档，长了灰白的石花
 	const float fresh = step01(0.030f, 0.004f, t.cut + 0.006f * gn(p * 31.0f, 446));
 	const float bloom = step01(0.16f, 0.34f, gn(p * 5.2f, 447) + 0.35f * gn(p * 17.0f, 448)) * (1.0f - fresh) * step01(0.25f, 0.8f, p.y);
-	c.alb = c.alb * mix(mix(0.80f, 1.12f, bloom), 1.10f, fresh);
-	c.rough = mix(c.rough, 0.93f, std::fmax(0.55f * fresh, 0.7f * bloom)); c.damp *= mix(1.0f, 0.45f, std::fmax(fresh, 0.8f * bloom));
+	c.alb = c.alb * mix(mix(0.80f, 1.00f, bloom), 0.90f, fresh);
+	c.rough = mix(c.rough, 0.93f, std::fmax(0.55f * fresh, 0.7f * bloom)); c.damp *= mix(1.0f, 0.38f, std::fmax(fresh, 0.8f * bloom));
 }

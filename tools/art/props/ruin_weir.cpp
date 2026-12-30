@@ -40,7 +40,7 @@ static ash& longstone(v3 at, v3 r, int seed, float yaw, float pitch, float roll)
 		{V(0.74f, 0.05f * j(17), 0.68f), 0.74f * r.x + 0.68f * r.z - 0.02f - 0.07f * sqr(rnd1(18, seed))}, {V(-0.74f, 0.05f * j(19), 0.68f), 0.74f * r.x + 0.68f * r.z - 0.02f - 0.07f * sqr(rnd1(20, seed))},
 		{V(0.70f, 0.72f, 0.05f * j(21)), 0.70f * r.x + 0.72f * r.y - 0.012f - 0.05f * sqr(rnd1(22, seed))}, {V(-0.70f, 0.72f, 0.05f * j(23)), 0.70f * r.x + 0.72f * r.y - 0.012f - 0.05f * sqr(rnd1(24, seed))}};
 	ash& s = put(at, r, seed, yaw, pitch, roll);
-	s.kind = 3; s.show = 63; s.mud = 0; s.face = s.flake = 0; s.wear = 0.016f + 0.008f * rnd1(25, seed); s.along = false;
+	s.kind = 3; s.show = 63; s.mud = 0; s.face = s.flake = 0; s.wear = 0.016f + 0.008f * rnd1(25, seed); s.along = false; s.tone = 0.80f + 0.30f * rnd1(26, seed);
 	for (plane& c : h) c.n = norm(c.n), c.d = c.d;
 	s.hull = (int)HULLS.size(); HULLS.push_back(h);
 	return s;
@@ -120,4 +120,14 @@ static float woodwork(v3 p) { tim q; float d; which(p, &q, &d); return d > 0.05f
 static const crack CRACK[] = {{norm(V(0.42f, 0.10f, 0.90f)), 0.46f, 0.030f, 0.9f, 341}};
 static const seam SEAM[] = {{0.62f, 0.012f, 0.014f, 371}, {0.95f, 0.010f, 0.012f, 377}};
 static const inkline INK[] = {{0, 0, 0, 0, 0, 0}};
+#define RUNS 0.55f
+#define OWN_PAINT
 #include "masonry_skin.hpp"
+// 水面在 y = 0.2：底下长年泡着，黑的、滑的；水面往上一拃是涨落打湿的一条，再往上有一线干了的水垢
+static void own_paint(const touch&, v3 p, v3 n, float cave, float edge, Paint& c) {
+	const float y = p.y + 0.030f * gn(p * 4.0f, 451) + 0.012f * gn(p * 15.0f, 452), under = step01(0.255f, 0.205f, y), lap = step01(0.385f, 0.270f, y), scale = step01(0.375f, 0.405f, y) * step01(0.475f, 0.425f, y) * step01(-0.15f, 0.25f, gn(p * 3.1f, 453));
+	c.alb = c.alb * (mix(1.0f, 0.56f, lap) * mix(1.0f, 0.52f, under) * (1.0f + 0.20f * scale));
+	c.damp = mix(c.damp, 0.62f, 0.8f * lap); c.rough = mix(c.rough, 0.55f, 0.6f * under);
+	const float lit = step01(0.10f, 0.50f, 0.45f * n.x + 0.55f * n.y - 0.70f * n.z) * (1.0f - lap);      // 正接着光的那一溜，湿亮的会过八格：晒得到的地方先干，压到六格上下
+	c.alb = c.alb * mix(1.0f, 0.74f, lit); c.damp *= mix(1.0f, 0.40f, lit); c.rough = mix(c.rough, 0.92f, 0.75f * lit);
+}
