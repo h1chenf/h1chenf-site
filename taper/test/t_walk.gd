@@ -2,7 +2,9 @@ extends RefCounted
 ## 走第一章：在修锁铺里醒来，翻窗出去，跑到残亭，再跑回来；石阶上去、从上头那条岔路绕一段、再下来。
 ## 换房间的时候人在地图上不挪窝，坡上不绊脚、不悬空，走到头拦得住，打赢的鹤走回来不再站着。
 
+const Units: GDScript = preload("res://core/units.gd")
 const Nums: GDScript = preload("res://hero/nums.gd")
+const Lamps: GDScript = preload("res://world/lamps.gd")
 const World: GDScript = preload("res://world/world.gd")
 const ROOMS: Array[Array] = [["village", -38.0, 112.0], ["upper", 0.1, 72.9], ["cliff", 112.0, 152.0], ["pavilion", -19.0, 15.3]]          ## 四间房，各从哪儿走到哪儿
 const SLOPES: Array[Array] = [["village", 50.0, 53.6], ["village", 76.3, 79.0], ["village", 110.0, 112.5], ["cliff", 110.0, 116.2], ["upper", 27.0, 30.0]]          ## 几处坡：[哪间, 从, 到]
@@ -285,16 +287,17 @@ func _dashes() -> void:
 		t.ok(m.room_id == c[1] and passed == (c[1] == "cliff"), "%s冲过口子，人在该在的那间" % h.moves.get_move(c[0])["title"], [m.room_id, passed])
 
 
-## 出村见塔：走到崖边，画面慢慢放开，整座塔从脚到尖都在里面，人也还在；镜头没转。走开就收回来，按 F1 硬看别的远近也收。
+## 出村见塔：过了寨门，画面慢慢放开，整座塔从脚到尖都在里面，人也还在；镜头没转。走开就收回来，按 F1 硬看别的远近也收。
+## 跑过去的人也看得到整座塔，到灯跟前已经收回来，没点的灯才认得出；在灯边醒来是平时的远近。
 func _tower() -> void:
 	await _enter("village")
 	var top: float = m.room.world.find_child("tower", true, false).mesh.get_aabb().end.y
 	t.near(top, World.TIP.y, 1.0, "网格里的塔尖和 world.gd 写的一样高")
-	h.reset(Vector2(84.0, m.room.height(84.0)))
+	h.reset(Vector2(80.0, m.room.height(80.0)))
 	await t.ticks(60)
 	t.ok(m.cam.open < 0.001, "没出寨门，画面还是平时的", m.cam.open)
 	var was: Vector3 = m.cam.rotation
-	h.reset(Vector2(101.0, m.room.height(101.0)))
+	h.reset(Vector2(96.0, m.room.height(96.0)))
 	await t.ticks(40)
 	t.ok(m.cam.open > 0.1 and m.cam.open < 0.6, "是慢慢放开的，不是一下子", m.cam.open)
 	await t.ticks(260)
@@ -306,9 +309,28 @@ func _tower() -> void:
 	await t.ticks(300)
 	t.ok(m.cam.open < 0.01, "按 F1 看特写，框收回来", m.cam.open)
 	m.cam.force = m.cam.PLAY
-	h.reset(Vector2(84.0, m.room.height(84.0)))
+	h.reset(Vector2(80.0, m.room.height(80.0)))
 	await t.ticks(300)
 	t.ok(m.cam.open < 0.01 and absf(m.cam.view - m.cam.SHOTS[m.cam.PLAY]["view"]) < 0.05, "往回走，回到平时", [m.cam.open, m.cam.view])
+	var lamp: float = 0.0
+	for l: Dictionary in Lamps.ALL.values():
+		if l["room"] == "village":
+			lamp = l["x"]
+	var whole: int = 0
+	t.hold("right")
+	t.hold("run")
+	for i: int in 900:
+		await t.ticks(1)
+		whole += int(all.has_point(m.cam.unproject_position(World.TIP)))
+		if h.position.x >= lamp - Lamps.REACH:
+			break
+	var big: float = (m.cam.unproject_position(h.position).y - m.cam.unproject_position(h.position + Vector3.UP * Units.HERO_HEIGHT).y) / all.size.y
+	t.release()
+	t.ok(whole > 60, "跑过去的人，整座塔看得到一秒以上", whole)
+	t.ok(big > 0.09, "跑到灯跟前，画面收回来了，人不小于十一分之一", big)
+	h.reset(Vector2(lamp + Lamps.STAND, m.room.height(lamp + Lamps.STAND)))
+	m.cam.snap()
+	t.ok(m.cam.open == 0.0 and m.cam.shot == m.cam.PLAY, "在灯边醒来是平时的远近", [m.cam.open, m.cam.shot])
 
 
 func _ends() -> void:
