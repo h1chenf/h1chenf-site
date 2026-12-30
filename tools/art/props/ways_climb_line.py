@@ -3,6 +3,7 @@
 弯的表就是人走的正中往左右偏多少（u 往里是正的）；写出来是一串点：往里多少米、左右多少米、高多少米，原点跟模型一样"""
 import json, sys
 import numpy as np
+from scipy import ndimage as nd
 from ways_walk import read_glb, height
 
 root, out = sys.argv[1:3]
@@ -29,7 +30,7 @@ for a in sys.argv[3:]:
     V[:, 2] -= np.interp(V[:, 0], bend[:, 0], bend[:, 1])
     us = np.arange(0.0, V[:, 0].max() - 0.05, 0.01)
     h = np.nanmedian([height(V, F, us, o) for o in (-0.06, 0.0, 0.06)], 0); ok = np.isfinite(h); ok &= np.r_[True, np.abs(np.diff(np.where(ok, h, 0))) < 1.2]
-    p = thin(np.c_[us, h][ok], 0.012)
+    p = thin(np.c_[us[ok], nd.grey_closing(h[ok], 7)], 0.012)          # 两级当中那道一两指宽的缝填平，脚不会掉进去
     q[name] = [[round(float(u), 2), round(float(np.interp(u, bend[:, 0], bend[:, 1])), 3), round(float(y), 3)] for u, y in p]
     print(name, len(p), '个点，从', q[name][0], '到', q[name][-1])
 json.dump(q, open(out, 'w'), ensure_ascii=False)

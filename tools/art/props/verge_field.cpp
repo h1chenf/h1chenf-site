@@ -74,23 +74,12 @@ static void STONES(std::vector<block>& q) {
 		const float r = 0.030f + 0.080f * std::pow(rnd1(i, 2885), 2.2f); drop_stone(q, x, z, V(r * (1.0f + 0.5f * rnd1(i, 2886)), r * (0.55f + 0.3f * rnd1(i, 2887)), r), 6.28f * rnd1(i, 2888), 0.4f * (rnd1(i, 2889) - 0.5f), 0.4f * (rnd1(i, 2890) - 0.5f), 2900 + i, 0.25f + 0.25f * rnd1(i, 2891), 0.65f + 0.3f * rnd1(i, 2892), 1.0f, 1, 0.0f);
 	}
 }
-// 一丛稻茬：底下一把攥着，往上散开，齐齐割断过，这几年烂得长长短短
-static float straw(v3 p, int* which) {
-	float d = 9.0f; *which = -1; if (p.y > FLAT + 0.20f || p.y < FLAT - 0.20f) return std::fabs(p.y - FLAT) - 0.17f;
-	for (const stub& b : STUB) {
-		const float ex = p.x - b.at.x, ez = p.z - b.at.z, h = std::hypot(ex, ez); if (h > 0.30f) { d = std::fmin(d, h - 0.17f); continue; }
-		const float y = p.y - b.at.y, u = sat(y / b.tall), cx = ex - b.lean * 0.6f * y * std::cos(b.dir), cz = ez - b.lean * 0.6f * y * std::sin(b.dir), a = std::atan2(cz, cx), r = std::hypot(cx, cz);
-		const float top = b.tall * (0.80f + 0.45f * gn(V(std::cos(a) * 1.7f, b.seed * 0.7f, std::sin(a) * 1.7f), 2893) - 0.5f * r / b.r * 0.12f);
-		const float R = b.r * (0.80f + 0.50f * u) * (1.0f + 0.30f * gn(V(std::cos(a) * 2.6f, y * 5.0f + b.seed * 1.3f, std::sin(a) * 2.6f), 2894));
-		const float v = smax(r - R, std::fmax(y - top, -0.05f - y), 0.010f) * 0.8f;
-		if (v < d) { d = v; *which = b.seed; }
-	}
-	return d;
+// 稻茬几毫米粗，形状函数里做不细：这里只报一张表，make.py 烘完了一根一根长出来（straw.py）
+extern "C" int stubs(float* out, int cap) {
+	for (int i = 0; i < (int)STUB.size() && i < cap; i++) { const stub& b = STUB[i]; const float r[8] = {b.at.x, b.at.y, b.at.z, b.r, b.tall, b.lean * 0.5f, b.dir, (float)b.seed}; for (int k = 0; k < 8; k++) out[8 * i + k] = r[k]; }
+	return (int)STUB.size();
 }
-static float extra(v3 p, int* k) { int w; *k = 10; return straw(p, &w); }
-static float extra_skin(v3 p, float d, int) { int w; straw(p, &w); return d + 0.0040f * gn(V(p.x * 150.0f, p.y * 14.0f, p.z * 150.0f), 2895) + 0.0022f * gn(V(p.x * 330.0f, p.y * 20.0f, p.z * 330.0f), 2896); }
-static Paint extra_paint(v3 p, v3 n, float, float cave, float edge, int) {
-	const float up = step01(FLAT + 0.02f, FLAT + 0.14f, p.y), t = (0.035f + 0.050f * up) * (1.0f + 0.8f * gn(V(p.x * 150.0f, p.y * 14.0f, p.z * 150.0f), 2895) + 0.5f * edge) * mix(1.0f, 0.4f, cave);
-	LEANING = 0.35f * step01(0.4f, 0.8f, n.y); return {V(1.10f, 1.0f, 0.82f) * t, 0.90f, 0.35f};
-}
+static float extra(v3, int* k) { *k = 10; return 9.0f; }
+static float extra_skin(v3, float d, int) { return d; }
+static Paint extra_paint(v3, v3, float, float, float, int) { return {V(0.05f, 0.05f, 0.05f), 0.9f, 0.4f}; }
 #include "verge_skin.hpp"

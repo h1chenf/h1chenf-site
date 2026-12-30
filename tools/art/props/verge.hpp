@@ -17,8 +17,12 @@
 #endif
 #include "core.hpp"
 #include "block.hpp"
-static const float LEN = 8.0f;
-static const box BOX = {{-0.05f, -1.34f, 0.92f}, {LEN + 0.05f, VERGE_TOP, 10.34f}};
+#ifndef VERGE_LEN                                                    // 小块的（路沿底下水边上那几件，brink.hpp）自己写多大、底子在哪、两头要不要接
+#define VERGE_LEN 8.0f
+#define VERGE_BOX {{-0.05f, -1.34f, 0.92f}, {VERGE_LEN + 0.05f, VERGE_TOP, 10.34f}}
+#endif
+static const float LEN = VERGE_LEN;
+static const box BOX = VERGE_BOX;
 #include "erode.hpp"
 #include <initializer_list>
 #include <mutex>
@@ -35,12 +39,17 @@ static void STONES(std::vector<block>& q);
 static float extra(v3 p, int* k);
 
 // 没动过手脚的地：贴着路沿 -0.60，往镜头这边慢慢低下去；左右一样，所以两头都接得上
+#ifdef VERGE_ALONE
+static inline float lie(float) { return VERGE_ALONE; }                  // 单独一块，不用跟谁接：底子是平的，压在水底下
+static inline float loose(float) { return 1.0f; }
+#else
 static inline float lie(float z) {
 	static const float K[][2] = {{0.80f, -0.590f}, {1.5f, -0.628f}, {2.4f, -0.690f}, {4.0f, -0.742f}, {6.0f, -0.782f}, {8.0f, -0.818f}, {10.5f, -0.868f}};
 	int i = 0; while (i < 5 && z > K[i + 1][0]) i++;
 	return mix(K[i][1], K[i + 1][1], (z - K[i][0]) / (K[i + 1][0] - K[i][0])) + 0.020f * gn(V(0.3f, 0.5f, z * 0.8f), 2001) + 0.008f * gn(V(0.3f, 0.5f, z * 2.6f), 2002);
 }
 static inline float loose(float x) { return step01(0.06f, 1.0f, x) * step01(LEN - 0.06f, LEN - 1.0f, x); }          // 离两头远了才许动
+#endif
 
 // 一条弯弯的线：给几个点，当中自己顺成弯。y 里可以带一个数，也跟着顺出来
 struct trail {

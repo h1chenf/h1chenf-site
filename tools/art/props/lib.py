@@ -574,7 +574,30 @@ def srgb(x):
     return np.where(x <= 0.0031308, x * 12.92, 1.055 * np.power(np.maximum(x, 1e-9), 1 / 2.4) - 0.055)
 
 
-def write_maps(name, folder, size, fine, parts):
+def calm(full, k=1.0):
+    """水面收拾干净：刚冒出水的泥尖儿归水，水边那一线拿里头的岸、外头的水各自填。
+    掺了一半水的像素糙度不高不低，逆光里是一圈小白边。只有写了 calm 的套才做；k 是贴图比 1536 大几倍"""
+    from scipy import ndimage as nd
+    H, W = full.shape[:2]
+    def fill(bad, good, far):
+        if not bad.any() or not good.any():
+            return
+        ix = nd.distance_transform_edt(~good, return_distances=False, return_indices=True)
+        bad = bad & (np.hypot(ix[0] - np.arange(H)[:, None], ix[1] - np.arange(W)[None]) <= far)
+        full[bad] = full[ix[0], ix[1]][bad]
+    def small(m, most):
+        lab, n = nd.label(m)
+        return (nd.sum(m, lab, np.arange(n + 1)) <= most)[lab] & m
+    water = full[:, :, 8] < 0.24
+    tips, drops = small(~water, 90 * k * k), small(water, 24 * k * k)
+    fill(tips, nd.binary_erosion(water, iterations=2), 99); water |= tips
+    fill(drops, nd.binary_erosion(~water, iterations=2), 99); water &= ~drops
+    land, inn = nd.distance_transform_edt(~water), nd.distance_transform_edt(water)
+    fill(~water & (land <= 2.2), ~water & (land > 2.2), 5)
+    fill(water & (inn <= 1.5), water & (inn > 1.5), 4)
+
+
+def write_maps(name, folder, size, fine, parts, calms=False):
     """parts = [(像素, 12 个数)…]；size 一个数是方的，(高, 宽) 是长条的；fine = 先按几倍大烘，再缩回来"""
     H, W = (size, size) if np.isscalar(size) else size
     H, W = H * fine, W * fine
@@ -584,6 +607,8 @@ def write_maps(name, folder, size, fine, parts):
         mask[at] = True
     full, mask = spread(full.reshape(H, W, 12), mask.reshape(H, W)), None
     full = shrink(full, fine)
+    if calms:
+        calm(full, max(H, W) / fine / 1536)
     nor = full[:, :, 1:4]
     nor = nor / np.maximum(np.linalg.norm(nor, axis=2, keepdims=True), 1e-9)
     u8 = lambda x: (np.clip(x, 0, 1) * 255 + 0.5).astype(np.uint8)

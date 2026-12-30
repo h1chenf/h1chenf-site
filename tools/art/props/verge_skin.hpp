@@ -15,6 +15,9 @@ static hit nearest(v3 p) {
 	const float g = land(p); if (g < h.d - 0.003f || h.kind == 2) h = {g, 2, -1, p, 9};
 	return h;
 }
+#ifndef KNOCKS
+#define KNOCKS (60 + 7 * NB)                                           // 石头上一共磕掉多少片；一小块地方堆着上百块碎石的自己写少些，不然全磕化了
+#endif
 static float base(v3 p) {
 	float g = land(p);
 	if (g < 0.10f && g > -0.12f) g += (0.011f * gn(p * 8.0f, 2011) + 0.006f * gn(p * 19.0f, 2012)) * (1.0f - 0.75f * std::fmax(sat(map_().at(map_().silt, p.x, p.z) / 0.012f), TILT(p.x, p.z).bar));
@@ -25,9 +28,9 @@ extern "C" void prepare() {
 	if (form_only(base)) return;
 	fill(G, BOX.lo, BOX.hi, CELL, [](v3 p) { return base(p); }, 2.2f);
 	auto stony = [](v3 p, v3 n) { int w; const float b = blocks(BLOCK, p, &w, nullptr); return w >= 0 && b < 0.012f && n.y > -0.3f ? loose(p.x) : 0.0f; };
-	knock(G, 60 + 7 * NB, 0.012f, 0.060f, 2020 + VAR, stony);
+	knock(G, KNOCKS, 0.012f, 0.060f, 2020 + VAR, stony);
 	soften(G, 1, 0.35f, [](v3) { return 1.0f; });
-	knock(G, 40 + 5 * NB, 0.010f, 0.040f, 2040 + VAR, [&](v3 p, v3 n) { return 0.6f * stony(p, n); }, true);
+	knock(G, KNOCKS * 5 / 7, 0.010f, 0.040f, 2040 + VAR, [&](v3 p, v3 n) { return 0.6f * stony(p, n); }, true);
 	keep_big(G);
 	redistance(G, 5);
 }
@@ -111,7 +114,11 @@ static float ground_skin_at(v3 p, float d) {
 	return d - w * (f + 0.0006f * rib);
 }
 // 右头最后那一米慢慢换成左头的花纹（左右差一整块 8 米），两块挨着的地方花纹、颜色才是同一个，不会有一条直缝
+#ifdef VERGE_ALONE
+static inline float turn_over(float) { return 0.0f; }
+#else
 static inline float turn_over(float x) { return step01(LEN - 1.10f, LEN - 0.03f, x); }
+#endif
 static float ground_skin(v3 p, float d) {
 	const float t = turn_over(p.x); const v3 q = p - V(LEN, 0, 0);
 	return t <= 0.0f ? ground_skin_at(p, d) : t >= 1.0f ? ground_skin_at(q, d) : mix(ground_skin_at(p, d), ground_skin_at(q, d), t);
@@ -152,10 +159,13 @@ static void hush(v3 p, v3 n, Paint& c);
 #define STONE_WALK(id) false                                          // 哪几块是路上掉下来的旧石板（面上磨过、啄过麻点）
 #endif
 #include "stonework.hpp"
+#ifndef TIDE
+#define TIDE(p, n, c)                                                 // 泡在水里、刚让水打湿的那一圈（brink.hpp）
+#endif
 static void hush(v3 p, v3 n, Paint& c) {
-	if (AT.kind != 3) return;
+	if (AT.kind != 3) { TIDE(p, n, c); return; }
 	const float k = 1.0f - BRIGHT(p.x, p.z), up = step01(0.25f, 0.75f, n.y);
-	c.alb = c.alb * mix(STONE_LIT, 0.50f, k); c.rough = mix(c.rough, std::fmax(c.rough, 0.86f), k * up); c.damp *= mix(1.0f, 0.5f, k * up); LEANING = 0.40f * k * up;
+	c.alb = c.alb * mix(STONE_LIT, 0.50f, k); c.rough = mix(c.rough, std::fmax(c.rough, 0.86f), k * up); c.damp *= mix(1.0f, 0.5f, k * up); LEANING = 0.40f * k * up; TIDE(p, n, c);
 }
 static float walk(v3 p) { return AT.kind == 3 && STONE_WALK(AT.id) ? AT.e.y - BLOCK[AT.id].half.y : -1.0f; }
 extern "C" void grid_limb(float ox, float oy, float oz, float h, int nx, int ny, int nz, float* out) {

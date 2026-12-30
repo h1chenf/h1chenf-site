@@ -14,7 +14,7 @@ static float mud_skin(v3 p, float d) {
 		if (b > 0.0f) {
 			v3 q = V(p.x * 60.0f + 5.0f * gn(p * V(7.0f, 11.0f, 7.0f), 783), p.y * 7.0f, p.z * 60.0f);
 			d += b * (0.0070f * chips(p, 0.044f, 789) + 0.0040f * gn(p * 36.0f, 790));                                       // 一粒一粒的土坷垃
-			d -= b * (0.0034f * step01(0.085f, 0.015f, std::fabs(gn(q, 784))) + 0.0024f * step01(0.075f, 0.010f, std::fabs(gn(p * V(16.0f, 44.0f, 16.0f), 785))));
+			d -= b * (1.0f - 0.60f * MUD_BLACK(p)) * (0.0034f * step01(0.085f, 0.015f, std::fabs(gn(q, 784))) + 0.0024f * step01(0.075f, 0.010f, std::fabs(gn(p * V(16.0f, 44.0f, 16.0f), 785))));
 		}
 	}
 	if (top <= 0.0f) return d;
