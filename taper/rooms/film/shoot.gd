@@ -1,14 +1,13 @@
 extends RefCounted
 ## 拍图：云端和不想弹窗口的时候用。用法（要能渲染，不能 --headless）：
 ##   godot --path taper --rendering-method forward_plus --resolution 1920x1080 -- --room=film --script=res://rooms/film/shoot.gd --out=<文件夹>
-##     [--wait=格数] [--hero=x] [--foe=x] [--nofoe] [--panel] [--clean] [--act=attack,parry…] [--lead=提前几格按] [--cam=0|1|2]
-##     [--sun=x,y,z] [--fire] [--measure] [--name=文件名] [--strip=张数] [--every=隔几格] [--at=x,x,…] [--spark] [--shots] [--fight=秒] [--play] [--quick] [--reel=张数]
+##     [--wait=格数] [--hero=x] [--panel] [--clean] [--act=attack,parry…] [--lead=提前几格按] [--cam=0|1|2]
+##     [--sun=x,y,z] [--fire] [--measure] [--name=文件名] [--strip=张数] [--every=隔几格] [--at=x,x,…] [--spark] [--shots] [--stroll=秒] [--play] [--quick]
 ## --clean 收掉界面只留画面；--panel 留着渲染开关那张表。
-## 量帧的三样都写进 量帧.txt：--measure 每样效果量一遍；--shots 三种镜头、几个位置各量一回，各拍一张；--fight 假人和鹤真打这么多秒，记每一帧。
-## --strip 连着拍：出招以后每隔几格拍一张，每张另存一张“人、刀、敌人各占哪儿”的图（<名字>_01_位.png），
+## 量帧的三样都写进 量帧.txt：--measure 每样效果量一遍；--shots 三种镜头、几个位置各量一回，各拍一张；--stroll 他从这头走到那头来回走这么多秒，边走边砍、跳、闪，记每一帧。
+## --strip 连着拍：出招以后每隔几格拍一张，每张另存一张“人和刀各占哪儿”的图（<名字>_01_位.png），
 ##   拿 tools/taper/film/see.py 量这一刻看不看得清；--at 站到这几个地方各来一遍，--act 里写了几招就每招单独来一遍；
 ##   --spark 在头一张的时候当作架住了一下，炸一点火星。
-## --reel 假人和鹤真打，每到要紧的一下（砍中、架住、挨打）拍一张；中间的格不画，软件渲染也拍得起。
 
 func run(m: Node3D) -> void:
 	var a: Dictionary = m.args
@@ -35,11 +34,6 @@ func run(m: Node3D) -> void:
 	var born: float = Time.get_ticks_msec() / 1000.0          # 程序开起来到这会儿几秒
 	if a.has("hero"):
 		m.hero.reset(Vector2(float(a["hero"]), 0.0))
-	if a.has("foe") and not m.foes().is_empty():
-		m.foes()[0].position.x = float(a["foe"])
-	if a.has("nofoe"):
-		for f: Node in m.foes():
-			f.queue_free()
 	m.cam.snap()
 	var acts: PackedStringArray = a.get("act", "").split(",", false)
 	var n: int = int(a.get("wait", "40"))
@@ -61,11 +55,7 @@ func run(m: Node3D) -> void:
 		await _strip(m, dir, a)
 		tree.quit()
 		return
-	if a.has("reel"):
-		await _reel(m, dir, int(a["reel"]), a.get("name", "真打"))
-		tree.quit()
-		return
-	if a.has("measure") or a.has("shots") or a.has("fight"):
+	if a.has("measure") or a.has("shots") or a.has("stroll"):
 		var say: PackedStringArray = look.heading()
 		say.append("从双击到布景站好、画出第一帧：%.1f 秒" % born)
 		if a.has("measure"):
@@ -73,8 +63,8 @@ func run(m: Node3D) -> void:
 			say.append_array(look.report.slice(look.heading().size() - 1))
 		if a.has("shots"):
 			say.append_array(await _shots(m, dir))
-		if a.has("fight"):
-			say.append_array(await _fight(m, float(a["fight"]), a.has("play")))
+		if a.has("stroll"):
+			say.append_array(await _stroll(m, float(a["stroll"]), a.has("play")))
 		var f: FileAccess = FileAccess.open(dir.path_join("量帧.txt"), FileAccess.WRITE)
 		f.store_string("\n".join(say) + "\n")
 		f.close()
@@ -90,12 +80,10 @@ func run(m: Node3D) -> void:
 	tree.quit()
 
 
-## 硬要哪一种镜头，-1 = 交还给游戏自己挑。鹤进门照面、上檐的时候镜头会自己拉远，要拍“平时”得先把这两样关掉。
+## 硬要哪一种镜头，-1 = 交还给游戏自己挑。人站在看景的地方镜头会自己拉远，要拍“平时”得先把那一块收起来。
 func _lens(m: Node3D, shot: int) -> void:
 	m.cam.force = maxi(shot, 0)
-	for s: String in m.cam.MOMENTS:
-		if m.cam.MOMENTS[s] == m.cam.WIDE:
-			m.cam.on[s] = shot != m.cam.PLAY
+	m.room.sights = m.room.SIGHTS.duplicate() if shot != m.cam.PLAY else []
 
 
 ## 停住这一格。游戏每走一格都会把界面重新亮出来，--clean 的时候停住了还得再收一次。
@@ -182,59 +170,6 @@ func _where(m: Node3D) -> Image:
 	return img
 
 
-## 真打的连拍。停住的时候连房间自己的那点动静（火星）也停住，雾要攒几帧才匀，攒够了再拍。
-## 一种假人只会一样：手熟的光砍、从不架，会躲的才架，只会架的才挨打。所以分三段来：先砍中一半，再架住，再挨打。
-func _reel(m: Node3D, dir: String, n: int, name_: String) -> void:
-	const GAP: int = 45                      # 两张之间至少隔几格
-	var Bot: GDScript = load("res://test/bot.gd")
-	var said: Array[String] = []
-	m.hero.struck.connect(func(_foe: Node3D, _hit: Dictionary) -> void: said.append("砍中"))
-	m.hero.parried.connect(func(_at: Vector2) -> void: said.append("架住"))
-	m.hero.was_hit.connect(func() -> void: said.append("挨打"))
-	m.set_physics_process(true)
-	RenderingServer.render_loop_enabled = false
-	var got: int = 0
-	var hurt: int = n / 5
-	var block: int = (n - hurt) * 3 / 8
-	for part: Array in [["fight", "砍中", n - block - hurt], ["mix", "架住", block], ["parry", "挨打", hurt]]:
-		var left: int = part[2]
-		var bot: RefCounted = null
-		var since: int = GAP
-		var tick: int = 0
-		while left > 0 and tick < 60 * 90:
-			if bot == null or m.won > 60 or (bot.h.dead and m._fall < 0) or not is_instance_valid(bot.e):
-				if bot != null:
-					bot.done()
-				m.home()
-				bot = Bot.new(m.hero, m.foes()[0], part[0])
-			bot.think()
-			await m.get_tree().physics_frame
-			tick += 1
-			since += 1
-			var yes: bool = part[1] in said
-			said.clear()                         # 别换成新的一份：上面三个信号往这一份里添
-			if not yes or since < GAP:
-				continue
-			await m.get_tree().physics_frame     # 再走一格：火星正亮，刀正在里头
-			said.clear()
-			since = 0
-			left -= 1
-			got += 1
-			_hold(m)
-			m.room.set_physics_process(false)
-			RenderingServer.render_loop_enabled = true
-			for k: int in 12:
-				await RenderingServer.frame_post_draw
-			m.get_viewport().get_texture().get_image().save_png(dir.path_join("%s_%02d_%s.png" % [name_, got, part[1]]))
-			print("拍好了 %s_%02d_%s　第 %d 格" % [name_, got, part[1], tick])
-			RenderingServer.render_loop_enabled = false
-			m.set_physics_process(true)
-			m.room.set_physics_process(true)
-		if bot != null:
-			bot.done()
-	RenderingServer.render_loop_enabled = true
-
-
 ## 三种镜头、几个站的地方，各量一回、各拍一张。
 func _shots(m: Node3D, dir: String) -> PackedStringArray:
 	var look: Node = m.room.look
@@ -259,26 +194,26 @@ func _shots(m: Node3D, dir: String) -> PackedStringArray:
 	return say
 
 
-## 假人和鹤一场接一场真打，每一帧都记。平常是不限帧地量显卡；--play 照玩的时候那样等屏幕、限帧，看会不会卡。
-func _fight(m: Node3D, secs: float, play: bool) -> PackedStringArray:
+## 他一个人从这头走到那头，来回走，边走边砍、跳、闪，每一帧都记。平常是不限帧地量显卡；--play 照玩的时候那样等屏幕、限帧，看会不会卡。
+func _stroll(m: Node3D, secs: float, play: bool) -> PackedStringArray:
 	const LATE: float = 25.0             # 一帧超过一格半，人就要跳一下，看得出来
+	const LOOP: int = 240                # 四秒一轮，轮里第几格按什么
+	const DO: Dictionary[int, String] = {30: "attack", 50: "attack", 72: "attack", 130: "jump", 185: "dodge", 215: "parry"}
 	var look: Node = m.room.look
-	var Bot: GDScript = load("res://test/bot.gd")
-	var bot: RefCounted = null
-	var games: int = 0
+	var pad: RefCounted = m.hero.pad
 	var gpu: Array[float] = []
 	var whole: Array[float] = []
 	var cpu: Array[float] = []
 	var think: Array[float] = []
 	var steps: Array[int] = [0, 0, 0]    # 一帧里走了零格、一格、不止一格的各有几帧
-	var again: PackedStringArray = []    # 每回重来那一下花了几毫秒
-	var bad: Dictionary[int, Array] = {} # 第几秒卡过 → [几帧, 最长的一帧, 那几帧里显卡最慢的, 排画面最慢的, 鹤在干什么]
+	var bad: Dictionary[int, Array] = {} # 第几秒卡过 → [几帧, 最长的一帧, 那几帧里显卡最慢的, 排画面最慢的]
 	var late: int = 0
 	var stood: Dictionary[int, int] = {} # 每一秒画了几帧
 	_lens(m, -1)
 	m.home()
 	m.slow_ok = true
 	m.set_physics_process(true)
+	pad.ghost = true
 	if not play:
 		look.rush(true)
 	for k: int in 60:
@@ -286,6 +221,8 @@ func _fight(m: Node3D, secs: float, play: bool) -> PackedStringArray:
 	var from: int = Time.get_ticks_usec()
 	var last: int = from
 	var tick: int = Engine.get_physics_frames()
+	var side: String = "right"
+	var n: int = 0
 	while last - from < secs * 1000000.0:
 		await m.get_tree().process_frame
 		var now: int = Time.get_ticks_usec()
@@ -300,7 +237,7 @@ func _fight(m: Node3D, secs: float, play: bool) -> PackedStringArray:
 		steps[clampi(Engine.get_physics_frames() - tick, 0, 2)] += 1
 		if ms > LATE:
 			late += 1
-			var q: Array = bad.get_or_add(sec, [0, 0.0, 0.0, 0.0, m.foes()[0].state if not m.foes().is_empty() else "没了"])
+			var q: Array = bad.get_or_add(sec, [0, 0.0, 0.0, 0.0])
 			q[0] += 1
 			q[1] = maxf(q[1], ms)
 			q[2] = maxf(q[2], gpu[-1])
@@ -309,24 +246,23 @@ func _fight(m: Node3D, secs: float, play: bool) -> PackedStringArray:
 		if Engine.get_physics_frames() == tick:
 			continue
 		tick = Engine.get_physics_frames()
-		if bot == null or m.won > 60 or (bot.h.dead and m._fall < 0) or not is_instance_valid(bot.e):
-			if bot != null:
-				bot.done()
-				var w: int = Time.get_ticks_usec()
-				m.home()
-				again.append("第 %.1f 秒 %.1f" % [(w - from) / 1000000.0, (Time.get_ticks_usec() - w) / 1000.0])
-			games += 1
-			bot = Bot.new(m.hero, m.foes()[0], "poke" if games % 2 == 1 else "fight")
-		bot.think()
+		if m.hero.position.x > m.room.right - 2.0:
+			side = "left"
+		elif m.hero.position.x < m.room.left + 2.0:
+			side = "right"
+		pad.fake = {"left": side == "left", "right": side == "right"} as Dictionary[String, bool]
+		n += 1
+		if DO.has(n % LOOP):
+			pad.press(DO[n % LOOP])
 	if not play:
 		look.rush(false)
-	bot.done()
-	var say: PackedStringArray = ["", ("照玩的时候那样打 " if play else "真打 ") + "%.0f 秒，%d 场，一共 %d 帧：显卡 %.2f 毫秒，一百帧里最慢的 %.2f，最慢的一帧 %.2f；整帧 %.2f，一百帧里最慢的 %.2f，最慢的一帧 %.2f" % [secs, games, gpu.size(),
+	pad.ghost = false
+	pad.fake.clear()
+	var say: PackedStringArray = ["", ("照玩的时候那样走 " if play else "来回走 ") + "%.0f 秒，一共 %d 帧：显卡 %.2f 毫秒，一百帧里最慢的 %.2f，最慢的一帧 %.2f；整帧 %.2f，一百帧里最慢的 %.2f，最慢的一帧 %.2f" % [secs, gpu.size(),
 		look.mid(gpu), look.mid(gpu, 0.99), look.mid(gpu, 1.0), look.mid(whole), look.mid(whole, 0.99), look.mid(whole, 1.0)],
 		"处理器：排画面 %.2f 毫秒（一百帧里最慢的 %.2f）；逻辑和物理每秒最慢的那一格 %.2f 毫秒（最慢的一秒 %.2f）" % [look.mid(cpu), look.mid(cpu, 0.99), look.mid(think), look.mid(think, 0.99)],
 		"屏幕一秒刷 %.0f 回。一帧里没走格的 %d 帧，走一格的 %d 帧，走了不止一格的 %d 帧" % [DisplayServer.screen_get_refresh_rate(), steps[0], steps[1], steps[2]],
-		"重来那一下花了几毫秒：" + ("没重来过" if again.is_empty() else "，".join(again)),
 		"卡得看得出来的（一帧超过 %.0f 毫秒）：%d 帧" % [LATE, late]]
 	for q: int in bad:
-		say.append("第 %d 秒：%d 帧，最长 %.0f 毫秒（那几帧里显卡最慢 %.1f，排画面最慢 %.1f），这一秒画了 %d 帧，鹤 %s" % [q, bad[q][0], bad[q][1], bad[q][2], bad[q][3], stood[q], bad[q][4]])
+		say.append("第 %d 秒：%d 帧，最长 %.0f 毫秒（那几帧里显卡最慢 %.1f，排画面最慢 %.1f），这一秒画了 %d 帧" % [q, bad[q][0], bad[q][1], bad[q][2], bad[q][3], stood[q]])
 	return say

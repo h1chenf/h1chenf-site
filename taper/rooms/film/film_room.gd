@@ -2,15 +2,18 @@ extends "res://rooms/room.gd"
 ## 残石古亭试验房：试“真 3D + 扫描素材 + 黑白电影感，只有火有颜色”这条路走不走得通。单独一间，不连着第一章，别的房间一行不改。
 ## 要用 Forward+ 才有体积雾、湿地反光和景深，所以得从“残石古亭试验房.bat”进（它只在启动时加 --rendering-method forward_plus，工程设置不动）。
 ##
-## 这个文件管玩法那一半：能站的地、出生的地方、对手，和把人、敌人、墨点换成照得到光的材质。
+## 这间没有怪，只有他一个人：用户 12-30 定的，先把画面、场景、怎么落地弄清楚。没开口要就别往里放。
+##
+## 这个文件管玩法那一半：能站的地、出生的地方，和把人、敌人、墨点换成照得到光的材质。
 ## 看得见的布景在 set.gd，零件和材质在 kit.gd，渲染开关和量帧在 look.gd，雨在 rain.gd。
 ## 素材在 assets/，不进仓库（来源和取法见 素材来源.md）；素材不在，这间也搭得起来，只是石头木头是纯色的。
 
 const Stage: GDScript = preload("res://rooms/film/set.gd")
 const Look: GDScript = preload("res://rooms/film/look.gd")
 const Coat: GDScript = preload("res://rooms/film/skin.gd")
-const Figure: GDScript = preload("res://foes/crane/figure.gd")
 const SPARK: Array = [Color(1.0, 0.72, 0.36), 9.0, 5.5, 12]     ## 架住那一下的火星：颜色、多亮、照多远（米）、亮几格
+## 看景的地方：从左头到灯底下。进门头一眼就是整张画，树、亭子、灯、远处的塔都在里头；走过了灯，镜头再推回平时。
+const SIGHTS: Array[Rect2] = [Rect2(-16.0, -1.0, 17.5, 6.0)]
 
 var main: Node3D
 var stage: Stage
@@ -19,7 +22,6 @@ var skin: Coat
 var sparks: bool = true              ## 架住的火星照不照亮四周
 var _flashes: Array[Array] = []      # [灯, 走了几格]
 var _help: bool = true               # 进来以前按键说明亮着没有
-var _model: PackedScene = load(Figure.MODEL)     # 鹤的模型一直攥着：不攥的话它倒下、化没了，重来那一下又要从硬盘读一遍
 
 
 func _init() -> void:
@@ -28,6 +30,7 @@ func _init() -> void:
 	right = 16.0
 	spawn = Vector2(-7.9, 0.0)
 	far = 2600.0                         # 最远的峰林在一千五百米外
+	sights = SIGHTS.duplicate()
 	hint = ["试验房：黑白电影感，只有火有颜色", "0 渲染开关和耗时　5 6 挑　7 开关　8 换档　9 量一遍"]
 
 
@@ -63,10 +66,6 @@ func dress_solid(_b: StaticBody3D, _r: Rect2, _z_back: float, _z_front: float) -
 	pass
 
 
-func populate() -> void:
-	put(preload("res://foes/crane/crane.gd").new(), Vector2(1.99, 0.0))
-
-
 func _physics_process(_delta: float) -> void:
 	skin.sweep()
 	for q: Array in _flashes:
@@ -78,7 +77,7 @@ func _physics_process(_delta: float) -> void:
 	_flashes = _flashes.filter(func(q: Array) -> bool: return q[1] < SPARK[3])
 
 
-## 架住的那一下：刀口上炸一点火星，把两个人和脚下的湿地照亮一瞬。火是这间房里唯一的颜色。
+## 架住的那一下：刀口上炸一点火星，把人和脚下的湿地照亮一瞬。火是这间房里唯一的颜色。
 func _on_parried(at: Vector2) -> void:
 	if not sparks:
 		return

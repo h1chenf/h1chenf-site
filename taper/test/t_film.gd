@@ -1,5 +1,5 @@
 extends RefCounted
-## 残石古亭试验房：没有素材也搭得起来；人、鹤、墨点换成照得到光的材质，出了房间全换回去；每样效果都能单独开关；
+## 残石古亭试验房：没有素材也搭得起来；只有他一个人，没有怪；人、敌人、墨点换成照得到光的材质，出了房间全换回去；每样效果都能单独开关；
 ## 架住的火星亮一下就灭；两头有墙；不往打鹤那间的记录里写东西。画面对不对这里看不了（无头不画），要另外真渲染一遍。
 
 const FLAT: Shader = preload("res://look/silhouette.gdshader")
@@ -35,23 +35,32 @@ func run(t: Node) -> void:
 	t.near(m.hero.position.y, 0.0, 0.02, "人站在地上")
 	t.ok(m.hero.figure.ink.shader != FLAT, "主角换成了照得到光的材质")
 	t.ok(absf(m.ink._gold.albedo_color.h - room.stage.lamps[0].light_color.h) < 0.02, "架住那颗火星和檐下的灯是一种颜色的火", [m.ink._gold.albedo_color.h, room.stage.lamps[0].light_color.h])
+	t.ok(m.foes().is_empty(), "这间只有他一个人，没有怪", m.foes())
+	t.ok(m.cam.shot == m.cam.WIDE, "进门头一眼是看景的镜头，整座亭子都在里头")
+	await t.put(5.0)
+	t.ok(m.cam.shot == m.cam.PLAY, "走过了灯，镜头推回平时")
+	await t.put(-7.9)
+	# 敌人的料子还留着，这间不用。自检自己放一只进来看它还管不管用，看完就请走
+	var crane: Node3D = load("res://foes/crane/crane.gd").new()
+	room.put(crane, Vector2(8.0, 0.0))
+	crane.player = m.hero
+	await t.ticks(2)
 	var old: int = 0
 	var seen: int = 0
-	for f: Node in m.foes():
-		for x: Node in f.find_children("*", "MeshInstance3D", true, false):
-			var sm: ShaderMaterial = x.material_override as ShaderMaterial
-			if sm != null:
-				seen += 1
-				old += int(sm.shader == FLAT or sm.shader == MELT)
-	t.ok(seen > 0 and old == 0, "鹤身上也都换了", [seen, old])
+	for x: Node in crane.find_children("*", "MeshInstance3D", true, false):
+		var sm: ShaderMaterial = x.material_override as ShaderMaterial
+		if sm != null:
+			seen += 1
+			old += int(sm.shader == FLAT or sm.shader == MELT)
+	t.ok(seen > 0 and old == 0, "放只鹤进来，它身上也都换了", [seen, old])
 	# 挨刀：身子一直是黑的，轮廓炸开一圈毛边，几格就收回去
-	var crane: Node3D = m.foes()[0]
 	var skin: ShaderMaterial = crane.figure._ink
 	crane._flash = 3.0
 	await t.ticks(2)
 	var out: float = skin.get_shader_parameter("burst")
 	await t.ticks(12)
 	t.ok(out == room.skin.BURST and skin.get_shader_parameter("burst") == 0.0 and room.skin._torn.is_empty(), "鹤挨刀那几格轮廓炸开，过后收干净", [out, skin.get_shader_parameter("burst")])
+	m._clear_foes()
 	# 每样效果单独关、再开，不报错；档位来回换
 	var look: Node = room.look
 	var was: Dictionary = look.on.duplicate()
@@ -112,8 +121,7 @@ func run(t: Node) -> void:
 	t.ok(room.find_children("*", "OmniLight3D", false, false).size() == lights + 1, "架住的那一下多一盏火星的光")
 	await t.ticks(int(room.SPARK[3]) + 3)
 	t.ok(room.find_children("*", "OmniLight3D", false, false).size() == lights, "火星灭了，灯没留下")
-	# 两头有墙（先把鹤请走，免得走到一半挨打）
-	m._clear_foes()
+	# 两头有墙
 	t.hold("left")
 	await t.ticks(240)
 	t.release()
@@ -123,16 +131,9 @@ func run(t: Node) -> void:
 	await t.ticks(240)
 	t.release()
 	t.ok(m.hero.position.x < room.right + 0.6, "右头走不出去", snappedf(m.hero.position.x, 0.01))
-	t.ok(m.foes().is_empty() and ResourceLoader.has_cached(room.Figure.MODEL), "鹤没了，它的模型还攥着，重来不用再从硬盘读")
-	# 鹤倒下重来换一只新的，新的也要换上
 	m.again()
 	await t.ticks(6)
-	old = 0
-	for f: Node in m.foes():
-		for x: Node in f.find_children("*", "MeshInstance3D", true, false):
-			var sm: ShaderMaterial = x.material_override as ShaderMaterial
-			old += int(sm != null and (sm.shader == FLAT or sm.shader == MELT))
-	t.ok(old == 0, "重来以后新的那只鹤也换了", old)
+	t.ok(m.foes().is_empty() and m.hero.figure.ink.shader != FLAT, "按 Z 重来，还是只有他一个人，料子还在")
 	# 出了这间，全换回去
 	m.enter_room("grey")
 	await t.put(0.0)
