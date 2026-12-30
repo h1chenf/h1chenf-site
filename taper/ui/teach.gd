@@ -30,8 +30,7 @@ const ROAD: Dictionary[String, Array] = {
 	"cliff": [["attack", 114.6], ["dodge", 120.2], ["parry", 125.8]],
 	"pavilion": [["parry", 156.4], ["slip", 162.0]],
 }
-const PUSH: Dictionary[String, String] = {"up": "往上推，", "down": "往下推，"}      ## 手柄上石阶靠推摇杆，多写半句
-const PALE: PackedStringArray = ["down"]          ## 底下不是黑的，是雾和石阶：字后头垫一汪黑
+const PUSH: Dictionary[String, String] = {"up": "往上推，上石阶", "down": "往下推"}     ## 手柄上石阶靠推摇杆，后头的话换成这个。往下那句就写在石阶上，写长了出石阶的边
 const FOE: PackedStringArray = ["attack", "dodge", "parry", "slip"]     ## 前头的怪倒下了就不用写的
 ## 到了跟前等几格才出来，没写的马上出来。走路那句等得最久：醒过来先跪着，再站起来
 const WAIT: Dictionary[String, int] = {"walk": 170, "vault": 60, "map": 80}
@@ -41,7 +40,8 @@ const ENOUGH: int = 20               ## 走、跑要做够几格才算会，碰�
 const NEAR: float = 3.2              ## 东西跟前的几句，离多近写出来
 const FAR: float = 5.0               ## 路上的几句：他多半跑着过去，早点写出来，跑着也看得完
 const LINGER: float = 0.8            ## 写出来以后，再走远这么多才收，不在边上一闪一闪
-const DEEP: float = 1.15             ## 字的正中在地面底下多深
+const SIZE: int = 32                 ## 字多大。走着看的，比坐着看的菜单大一号
+const DEEP: float = 1.15             ## 字的正中在地面底下多深。上半村的石阶口，正落在背着光的那三级石阶上（tools/taper/world/chapter1.py 的 stairs）
 const RISE: float = 20.0             ## 慢慢出来用几格
 const SINK: float = 30.0             ## 会了、走远了，沉下去用几格
 const HUSH: float = 8.0              ## 打起来了，几格收干净
@@ -51,20 +51,10 @@ var with_pad: bool = false           ## 手上正用着手柄
 var spots: Array[Dictionary] = []    ## 这间房里的几句：id 哪一样、x 在房间里的左右、far 离多近写、lamp 哪盏灯、fresh 刚从这儿进来、t 到跟前几格了、a 出来几成
 var _did: Dictionary[String, int] = {}           # 走、跑做了几格
 var _told: Dictionary[String, int] = {}          # 哪一样说过几回了。不存盘，下回打开游戏重新数
-var _pool: GradientTexture2D = GradientTexture2D.new()      # 字底下垫的一汪黑，边上化开
 
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	var g: Gradient = Gradient.new()
-	g.offsets = PackedFloat32Array([0.0, 0.35, 0.7, 1.0])
-	g.colors = PackedColorArray([Color(PLATE, 0.90), Color(PLATE, 0.72), Color(PLATE, 0.22), Color(PLATE, 0.0)])
-	_pool.gradient = g
-	_pool.width = 128
-	_pool.height = 128
-	_pool.fill = GradientTexture2D.FILL_RADIAL
-	_pool.fill_from = Vector2(0.5, 0.5)
-	_pool.fill_to = Vector2(1.0, 0.5)
 	Page.song()                              # 字体先读好，头一句出来的时候不顿
 	main.hero.swung.connect(func(_id: String) -> void: know("attack"))
 	main.hero.parried.connect(func(_at: Vector2) -> void: know("parry"))
@@ -193,7 +183,7 @@ func lay(s: Dictionary, px: int) -> Dictionary:
 	var caps: PackedStringArray = keys(say[1])
 	if caps.is_empty():
 		return {"bits": [], "rect": Rect2()}
-	var after: String = (PUSH.get(s["id"], "") if with_pad else "") + say[2]
+	var after: String = PUSH.get(s["id"], say[2]) if with_pad else say[2]
 	var tall: float = px * 1.62
 	var bits: Array = []
 	var x: float = 0.0
@@ -217,7 +207,7 @@ func _wide(t: String, px: int) -> float:
 
 
 func _draw() -> void:
-	var px: int = main.hud.least(28)
+	var px: int = main.hud.least(SIZE)
 	var f: Font = Page.song()
 	var base: float = (f.get_ascent(px) - f.get_descent(px)) * 0.5
 	for s: Dictionary in spots:
@@ -226,8 +216,6 @@ func _draw() -> void:
 		var it: Dictionary = lay(s, px)
 		var r: Rect2 = it["rect"]
 		var a: float = smoothstep(0.0, 1.0, s["a"])
-		if s["id"] in PALE:
-			draw_texture_rect(_pool, r.grow_individual(px * 2.4, px * 1.3, px * 2.4, px * 1.3), false, Color(1, 1, 1, a))
 		draw_set_transform(r.position + Vector2(0.0, r.size.y * 0.5))       # 整句一起挪，字和字之间不会一格一格地跳
 		for b: Array in it["bits"]:
 			var cap: Rect2 = b[2]
