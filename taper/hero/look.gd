@@ -6,7 +6,7 @@ extends RefCounted
 
 const DIR: String = "res://hero/data/new/"
 const NAMES: PackedStringArray = ["老主角", "新主角"]
-const OF_MODEL: PackedStringArray = ["model", "_sk", "_body", "_d", "_carry", "_upright"]          ## figure 里跟着模型走的那几样
+const OF_MODEL: PackedStringArray = ["model", "_sk", "_body", "_holder", "_d", "_carry", "_upright"]          ## figure 里跟着模型走的那几样
 
 var now: int = 0                     ## 看得见的是哪个：0 老的、1 新的
 var want: int = 0                    ## 他要看哪个。手上的事没完就先记着

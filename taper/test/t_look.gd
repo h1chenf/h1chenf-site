@@ -30,6 +30,7 @@ func run(test: Node) -> void:
 	m.room.add_child(foe)
 	await _calm()
 	await _reaching()
+	await _holder()
 	foe.free()
 	await _elsewhere()
 	await _saved()
@@ -68,6 +69,7 @@ func _bones() -> void:
 		var parts: Array[Node] = h.look._kept[k]["_sk"].find_children("*", "MeshInstance3D", true, false)
 		t.ok(parts.size() >= 3 and parts.all(func(x: MeshInstance3D) -> bool: return x.material_override == fig.ink and x.has_meta("new") == (k == 1)), "%s：每块都是一身黑影，新的才带记号" % h.look.NAMES[k], parts.size())
 		t.ok(h.look._kept[k]["_body"].get_blend_shape_count() >= 2 and h.look._kept[k]["_body"] in parts, "%s：手能握拳" % h.look.NAMES[k])
+	t.ok(h.look._kept[0]["_holder"] == null and h.look._kept[1]["_holder"].get_blend_shape_count() == 1, "托刀的那片薄皮新的才有，会塌下去")
 	var same: int = 0
 	var size: int = fig._step
 	for id: String in h.look._slides[1]:
@@ -220,6 +222,28 @@ func _reaching() -> void:
 		await _twice("刀背着就架，第 %d 格" % at, _grey(), {0: [["parry", true]], 2: [["parry", false]]}, 60, [at], true)
 	for a: String in ["chansi", "chuanzhen", "huifeng"]:
 		await _twice("刀背着就放%s" % h.moves.get_move(a)["title"], _grey(), {0: [[a, true]], 2: [[a, false]]}, 40, [2], true)
+
+
+## 新身子背上托刀的薄皮：刀背着就撑着，拔走了塌下去贴着背，不然腰后头鼓一个包；收回来又撑起来。
+func _holder() -> void:
+	await _grey().call()
+	_b()
+	var x: MeshInstance3D = fig._holder
+	await t.ticks(2)
+	var on_back: float = x.get_blend_shape_value(0)
+	foe_on(true)
+	while not h.blade.held:
+		await t.ticks(1)
+	await t.ticks(int(fig.SLACK))
+	var out: float = x.get_blend_shape_value(0)
+	foe_on(false)
+	h._keep = 0
+	while h.blade.held:
+		await t.ticks(1)
+	await t.ticks(int(fig.SLACK))
+	t.ok(on_back == 0.0 and out == 1.0 and x.get_blend_shape_value(0) == 0.0, "刀拔走，托刀的皮塌下去贴着背；收回来又撑起来", [on_back, out, x.get_blend_shape_value(0)])
+	await t.ticks(60)
+	_b()
 
 
 ## 点灯、醒来、翻窗、上石阶。
