@@ -1,6 +1,7 @@
 // 过沟的大石板：一整块三米多长的石板搁在两摞石头上，水从底下过。板子当中压裂了，往下沉了一点，后来的人在裂缝底下又摞了几块石头顶着，摞得有点歪。
-// 谁做的：修路的人从山上揭下来的一张板，上沿还留着一排开石头打的楔眼。怎么坏的：车和脚压的，年头久了。
+// 谁做的：修路的人从山上揭下来的一张板，上沿还留着一排开石头打的錾眼。怎么坏的：车和脚压的，年头久了。
 #include "core.hpp"
+#define SAG 2.6f
 #include "block.hpp"
 #include "strand.hpp"
 #define PLUG 0.06f
@@ -17,7 +18,7 @@ static const slab S[] = {
 };
 static const int N = 4, FRONT = 2;
 static const block BLOCK[] = {
-	{V(2.065f, -0.108f, 0.010f), V(1.600f, 0.122f, 1.010f), 0.010f, 0.006f, 0.0f, 81, 0.34f, 2, 0, 1.00f, 0.020f, 0.07f, 0.030f, 0.36f},             // 大石板
+	{V(2.065f, -0.108f, 0.010f), V(1.600f, 0.122f, 1.010f), 0.010f, 0.036f, 0.0f, 81, 0.34f, 2, 0, 1.00f, 0.020f, 0.07f, 0.030f, 0.36f},             // 大石板
 	// 左边那一摞
 	{V(0.700f, -0.325f, 0.300f), V(0.330f, 0.085f, 0.720f),  0.040f, 0.010f, 0.030f,  82, 0.60f, 1, 0, 0.62f, 0, 0.05f, 0.024f, 0},
 	{V(0.620f, -0.500f, 0.340f), V(0.360f, 0.088f, 0.780f), -0.050f, 0.020f, -0.040f, 83, 0.70f, 2, 0, 0.54f, 0, 0.05f, 0.024f, 0},
@@ -47,21 +48,19 @@ static float cut(v3 p) {
 	return std::fmax(std::fmax(l, r), p.y + 0.12f);
 }
 static float extra(v3, int* k) { *k = 10; return 9.0f; }
-// 楔眼：开石头的时候沿着一条线打一排眼，塞木楔子灌水撑开。板子上沿只剩半边，一个一个深浅不齐，有两个是空打的
-static float wedges(v3 e) {
-	const block& b = BLOCK[0];
-	float t = (e.x + 0.03f * gn(V(e.x * 2.0f, 0, 0), 491)) / 0.152f;
-	int i = (int)std::floor(t);
-	if (i < -7 || i > 6 || i == -2 || i == 3) return 9.0f;
-	float u = (t - i - 0.5f) * 0.152f + 0.012f * (rnd1(i, 492) - 0.5f), deep = 0.058f + 0.030f * rnd1(i, 493), v = b.half.y - e.y;
-	float half = 0.029f * (1.0f - 0.45f * sat(v / deep)) + 0.003f * gn(e * 30.0f, 494);
-	return smax(std::fabs(u) - half, v - deep, 0.006f);
-}
-static float carve(v3 p, float d) {                                                  // 眼只剩朝里的半边：从面上往里抠三四厘米
+// 錾眼：开石头的时候沿着一条线从上往下打一排眼，塞楔子撑开。石头顺着这排眼裂了，朝镜头的边上就留着一道道半圆的竖槽，有长有短，有几道连着崩掉的那块一起没了
+static float carve(v3 p, float d) {
 	if (std::fabs(d) > 0.05f || p.z < 0.70f) return d;
 	v3 e = to_block(p, BLOCK[0], LAID[0]);
-	if (std::fabs(e.y) > 0.16f || std::fabs(e.x) > 1.65f || e.z < 0.80f) return d;
-	return std::fmax(d, std::fmin(-wedges(e), d + 0.034f));
+	if (std::fabs(e.y) > 0.16f || e.x < -1.15f || e.x > 0.48f || e.z < 0.80f) return d;
+	float t = (e.x + 0.02f * gn(V(e.x * 2.0f, 0, 0), 491)) / 0.186f;
+	int i = (int)std::floor(t);
+	if (i == -7 || i == -4 || i == -3 || i == 1) return d;
+	float u = (t - i - 0.5f) * 0.186f + 0.020f * (rnd1(i, 492) - 0.5f) + 0.03f * (rnd1(i, 495) - 0.5f) * (BLOCK[0].half.y - e.y) / 0.1f, deep = 0.075f + 0.075f * rnd1(i, 493), v = BLOCK[0].half.y - e.y;
+	const float r = 0.016f + 0.005f * rnd1(i, 496);
+	if (std::fabs(u) > r + 0.004f) return d;
+	float in = std::sqrt(std::fmax(r * r - u * u, 0.0f)) * (0.85f + 0.35f * gn(V(e.x * 9.0f, e.y * 14.0f, 0.5f), 494)) * step01(deep, deep - 0.018f, v) * step01(0.895f, 0.950f, e.z);
+	return d + in;
 }
 #define CARVE(p, d) carve(p, d)
 #include "way.hpp"

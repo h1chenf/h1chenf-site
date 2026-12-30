@@ -1,0 +1,9 @@
+{
+  "land": {"tex": "@STOCK@/tex", "path": false, "bank": false, "back": false, "water": -0.24, "water_z": [-40, 18]},
+  "bed": {"line": "-16,0 16,0", "gaps": ["-4.3,4.0"], "water": -0.24},
+  "dress": {"back": 20, "front": 0, "stones": 0, "seed": 5},
+  "row": [["road_b", -14, 0], ["road_a", -10, 0], ["zc_slab_end", -6.1, 0], ["zc_hop_ford", 0, 0], ["road_a", 6, 0], ["road_b", 10, 0]],
+  "shots": [
+    {"name": "ford", "view": 10.5, "at": [0, 0, 0], "hero": [-1.45, 0.1], "wait": 6}
+  ]
+}

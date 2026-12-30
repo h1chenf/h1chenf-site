@@ -7,6 +7,7 @@
 //   BLOCK[]、NB                 自己这一截的石料（block.hpp）
 //   float dig(v3 p)            土在这儿往里掏多少米（正的是掏进去，负的是堆出来）
 //   float cut(v3 p)            哪儿没有土：掏空的那一块里头是负的，没有就返回 9（小沟、断头路用）
+//   DIRT(x)                    泥路用：见 mud.hpp
 //   float extra(v3 p, int* k)  别的东西，没有就返回 9；k 从 10 起编号（根、草根……颜色自己写），4 = 整块的山石（跟石头一样上料子）
 #pragma once
 #ifndef FLOOR_Y
@@ -14,6 +15,12 @@
 #endif
 #ifndef CARVE
 #define CARVE(p, d) (d)                                              // 大形定了以后再挖掉一点什么（楔眼……）
+#endif
+#ifndef NICKS
+#define NICKS 240                                                    // 棱上磕几口
+#endif
+#ifndef GULLY
+#define GULLY 1.0f                                                   // 雨把路肩冲得多狠，几倍
 #endif
 #ifndef PLUG
 #define PLUG 0.14f                                                   // 中间那截的土比石板面矮多少
@@ -32,7 +39,21 @@ static const bool OPEN = true;
 static inline float hand(float x) { return step01(LEN - 0.40f, LEN - 0.02f, x); }
 static const bool OPEN = false;
 #endif
+#ifdef FREE_LEFT                                                      // 左头是断的（沟那边，路又起头的地方）
+static const bool OPEN_L = true;
+#else
+static const bool OPEN_L = false;
+#endif
+#ifdef DIRT                                                           // 泥路：DIRT(x) 答这儿是不是泥路（0 石板路，1 泥路）；路面多高、路沿多靠外写在 mud.hpp
+static float mud_top(v3 p);
+static float mud_lean(v3 p, float y);
+#else
+#define DIRT(x) 0.0f
+static inline float mud_top(v3) { return 0.0f; }
+static inline float mud_lean(v3, float) { return 0.0f; }
+#endif
 static inline float own(float x) { return step01(0.06f, 0.46f, x); }
+static inline float inner(v3 p) { return own(p.x) * (1.0f - hand(p.x)); }          // 只动中间：挨着接缝的地方原样留着，跟下一截才对得上
 template <class T> static inline auto vary(v3 p, T f) -> decltype(f(p, 0)) {
 	float w = own(p.x);
 	if (w <= 0) return f(p, 0);
@@ -56,6 +77,7 @@ static float slabs(v3 p, int* which, float* over) {
 	for (int i = 0; i < N; i++) for (int r = -1; r <= 1; r++) {
 		const slab& s = S[i];
 		if (OPEN && (s.x1 > LEN ? r != -1 : r != 0)) continue;                    // 断头：跨过接缝的那块只在左头出现
+		if (OPEN_L && r == -1) continue;
 		float x = p.x - (s.x0 + s.x1) * 0.5f - r * LEN, z = p.z - (s.z0 + s.z1) * 0.5f, y = p.y - s.up - r * RISE;
 		float hx = (s.x1 - s.x0) * 0.5f, hz = (s.z1 - s.z0) * 0.5f, out = std::fmax(std::fmax(std::fabs(x) - hx, std::fabs(z) - hz), std::fmax(y - 0.03f, -y - s.thick * 1.4f - 0.03f));
 		if (out > 0.24f) { if (out - 0.18f < d) { d = out - 0.18f; w = -1; } continue; }
@@ -96,7 +118,7 @@ static float rubble(v3 p) {
 	float r = 0.30f;
 	if (p.x > 0.62f && p.x < LEN - 0.62f) return r;
 	bool right = p.x > LEN * 0.5f;
-	if (OPEN && right) return r;
+	if ((OPEN && right) || (OPEN_L && !right) || DIRT(right ? LEN : 0.0f) > 0.5f) return r;
 	v3 g = right ? p - V(LEN, RISE, 0) : p;                                       // 右头当成下一截的左头
 	for (int row = 0; row < 2; row++) {
 		const int M = row ? 7 : 8;
@@ -119,11 +141,13 @@ static float rubble(v3 p) {
 static float earth(v3 p) {
 	float y = p.y - ramp(p.x);
 	float lean = 0.50f + 0.17f * step01(-0.17f, -0.34f, y) + 0.60f * sqr(step01(-0.32f, -0.72f, y)) + 0.030f * gnl(V(p.x, p.y, 0), 3.3f, 42);
-	float ends = 1.0f - step01(0.30f, 0.75f, p.x) * (OPEN ? 1.0f : step01(LEN - 0.30f, LEN - 0.75f, p.x));
+	float ends = 1.0f - (OPEN_L ? 1.0f : step01(0.30f, 0.75f, p.x)) * (OPEN ? 1.0f : step01(LEN - 0.30f, LEN - 0.75f, p.x));
 	lean += (0.27f * step01(-0.12f, 0.36f, gnl(V(p.x, 0, 0), 1.25f, 44)) + 0.05f * gnl(V(p.x, 0, 0), 2.6f, 45)) * bell(y + 0.47f, 0.20f) * mix(0.55f, 1.0f, ends);
 	lean -= dig(p) * (1.0f - ends);
 	float plug = -0.032f + 0.030f * step01(0.52f, 0.70f, p.z) + 0.022f * step01(-0.70f, -0.90f, p.z);
 	plug = mix(plug - PLUG, plug, ends);                                          // 台阶底下的土比踏面矮，让石头自己露出来
+	const float mud = DIRT(p.x);
+	if (mud > 0.0f) { plug = mix(plug, mud_top(p), mud); lean = mix(lean, mud_lean(p, y), mud); }
 	return smax(std::fmax((p.z - lean) * 0.72f, y - plug - 0.006f * gnl(p, 6.0f, 43)), -cut(p), 0.05f);
 }
 // 土里嵌着的石子：有棱有角，多数一两厘米，偶尔一块拳头大的，露半个
@@ -168,11 +192,14 @@ static float base(v3 p) {
 }
 #ifndef OWN_PREPARE
 extern "C" void prepare() {
+	if (form_only(base)) return;
 	fill(G, BOX.lo, BOX.hi, CELL, [](v3 p) { return base(p); }, 2.2f);
 	// 雨只冲路肩和石头的迎雨面，走的面不冲
 	auto where = [](v3 p, v3 n) { return step01(0.03f, -0.05f, p.y - ramp(p.x)) * step01(-0.3f, 0.0f, n.y) * step01(0.95f, 0.6f, n.y) * step01(0.5f, 0.7f, p.z); };
-	erode(G, 110000, 220, 0.00010f, 0.016f, 0.32f, 0.45f, 2 + VAR, where);
+	erode(G, 110000, 220, 0.00010f * GULLY, 0.016f, 0.32f, 0.45f, 2 + VAR, where);
 	soften(G, 2, 0.35f, [](v3) { return 1.0f; });
+	redistance(G, 4);
+	knock(G, NICKS, 0.010f, 0.050f, 500 + VAR, [](v3 p, v3) { return inner(p) * step01(-0.45f, -0.25f, p.y - ramp(p.x)); }, true);          // 棱上磕出来的新茬，浅的
 	keep_big(G);
 	redistance(G, 5);
 }

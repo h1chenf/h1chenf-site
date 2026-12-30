@@ -14,6 +14,12 @@
 #ifndef LAST_COAT
 #define LAST_COAT(p, n, c)                                            // 最后再罩一层什么（水线上的一圈黑、绿苔）
 #endif
+#ifndef SOIL_SKIN
+#define SOIL_SKIN(p, d)                                               // 土面上再动点什么（泥路：车辙里是滑的、脚印）
+#endif
+#ifndef SOIL_COAT
+#define SOIL_COAT(p, n, c)                                            // 土上再罩一层什么颜色（泥路：一层一层的土、水淌过的地方）
+#endif
 #ifndef LODE
 #define LODE(p) 0.0f                                                  // 石头里的白筋：1 就在筋上
 #endif
@@ -78,7 +84,9 @@ static float dry_skin(v3 p) {
 	cell g = worley(p * 95.0f, 313), b = worley(p * V(17.0f, 21.0f, 17.0f), 317);
 	d -= 0.0100f * step01(0.40f, 0.24f, b.f1 + 0.16f * chips(p, 0.030f, 318)) * (rnd(b.id) < 0.22f ? 1.0f : 0.0f);
 	d -= 0.0085f * fbm(p * 15.0f, 4, 315, 0.60f) + 0.0060f * std::fmax(-chips(p, 0.034f, 311), 0.0f) * step01(-0.3f, 0.2f, gn(p * 6.0f, 312));
-	return d - 0.0026f * step01(0.45f, 0.1f, g.f1) * (rnd(g.id) < 0.4f ? 1.0f : 0.0f) * step01(0.0f, 0.3f, gn(p * 4.0f, 329));
+	d -= 0.0026f * step01(0.45f, 0.1f, g.f1) * (rnd(g.id) < 0.4f ? 1.0f : 0.0f) * step01(0.0f, 0.3f, gn(p * 4.0f, 329));
+	SOIL_SKIN(p, d);
+	return d;
 }
 static float skin(v3 p) {
 	float d = dry_skin(p);
@@ -103,7 +111,7 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 	Paint c;
 	float moss = step01(0.05f, 0.35f, gn(p * 3.6f, 331) + 0.25f * gn(p * 15.0f, 333) + 0.35f * cave) * step01(0.15f, 0.65f, n.y) * step01(-0.02f, -0.05f, up);
 	if (AT.kind >= 10) { c = extra_paint(p, n, flow, cave, edge, AT.kind); moss *= 0.35f; }
-	else if (AT.kind == 2) c = soil(p, cave, edge, low);
+	else if (AT.kind == 2) { c = soil(p, cave, edge, low); SOIL_COAT(p, n, c); }
 	else {
 		c = rock_paint(p, n, flow, ao, cave, edge);
 		const bool mine = AT.kind == 3;

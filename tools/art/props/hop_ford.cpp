@@ -195,13 +195,14 @@ static inline float tide(v3 p) { return step01(-0.055f, -0.175f, p.y + 0.030f * 
 #define LAST_COAT(p, n, c) { const float lode = LODE(p), t = tide(p), sp = step01(0.02f, -0.10f, (p).y + 0.03f * gn((p) * 9.0f, 93)), g = step01(-0.10f, 0.30f, gn((p) * V(5.0f, 2.0f, 5.0f), 94)); \
 	c.alb = mix(c.alb, V(0.60f, 0.60f, 0.58f) * mix(1.0f, 0.5f, cave), 0.85f * lode * (1.0f - 0.6f * t)); \
 	c.alb = mix(c.alb * mix(1.0f, 0.80f, sp), mix(c.alb * 0.36f, V(0.060f, 0.074f, 0.040f) * (1.0f + 0.7f * edge) * mix(1.0f, 0.4f, cave), 0.30f + 0.45f * g), t); \
-	c.rough = mix(mix(c.rough, 0.62f, 0.5f * sp), mix(0.46f, 0.62f, g), t); c.damp = std::fmax(c.damp, std::fmax(0.55f * sp, 0.95f * t)); }
+	c.rough = mix(mix(c.rough, 0.62f, 0.5f * sp), mix(0.46f, 0.62f, g), t); c.damp = std::fmax(c.damp, std::fmax(0.55f * sp, 0.95f * t)); \
+	if (AT.kind == 4 && AT.id == 3) { c.rough = std::fmax(c.rough, 0.80f); c.damp *= 0.6f; } }                       // 一大片平面正冲着光，再滑就反成一块白板了
 static float extra_skin(v3 p, float d, int) { on_cord o = cords(p); return o.which < 0 ? d : bark_skin(d, o); }
 static Paint extra_paint(v3 p, v3, float, float cave, float edge, int) { on_cord o = cords(p); return o.which < 0 ? Paint{V(0.1f, 0.1f, 0.1f), 0.9f, 0.5f} : bark_paint(p, o, cave, edge); }
 #include "stonework.hpp"
 static float lie(v3 p) {
 	switch (AT.id) {
-	case 0: return 0.3f + (p.y - C2.y) + 0.35f * (p.x - C2.x); case 1: return lie3(p - C3); case 2: return p.y - 0.22f * p.x + 1.3f; case 3: return in5(p).y + 2.1f; case 7: return lie8(p - C8) + 3.0f;
+	case 0: return 0.3f + (p.y - C2.y) + 0.35f * (p.x - C2.x); case 1: return lie3(p - C3); case 2: return p.y - 0.22f * p.x + 1.3f; case 3: { v3 e = in5(p); return 0.25f * e.y + 0.05f * e.x + 2.1f; } case 7: return lie8(p - C8) + 3.0f;
 	default: return p.y + 0.2f * p.x + 1.7f * AT.id;
 	}
 }

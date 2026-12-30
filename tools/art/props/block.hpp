@@ -5,6 +5,9 @@
 #pragma once
 #include "core.hpp"
 #include <cstdio>
+#ifndef SAG
+#define SAG 1.0f                                                       // 压裂了的那一截沉下去多少，放大几倍
+#endif
 
 struct block {
 	v3 at, half;                    // 正中在哪；半长、半高、半厚
@@ -138,7 +141,7 @@ static void lay(const block* B, int n, const box& room) {
 			float r = hy * (0.75f + 1.9f * R(6) * std::sqrt(R(7))), deep = std::fmin(0.012f + 0.046f * R(8), hy * 0.60f);
 			q.bite[c] = {at + norm(dir) * (r - deep), r};
 		}
-		q.crk = {norm(V(1.0f, 0.5f * (S(1) - 0.5f), 0.7f * (S(2) - 0.5f))), 0.0f}; q.crk.d = q.crk.n.x * b.split * b.half.x; q.sunk = 0.008f + 0.010f * S(3);
+		q.crk = {norm(V(1.0f, 0.5f * (S(1) - 0.5f), 0.7f * (S(2) - 0.5f))), 0.0f}; q.crk.d = q.crk.n.x * b.split * b.half.x; q.sunk = SAG * (0.008f + 0.010f * S(3));
 		// 占多大地方
 		q.lo = V(9e9f, 9e9f, 9e9f); q.hi = V(-9e9f, -9e9f, -9e9f);
 		for (int c = 0; c < 8; c++) {

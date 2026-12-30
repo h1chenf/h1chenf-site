@@ -11,6 +11,9 @@ static std::once_flag WET_ONCE;
 #ifndef POND_LEAST
 #define POND_LEAST 0.0030f              // 浅过这个数的不算水洼，只是湿
 #endif
+#ifndef POND_MOST
+#define POND_MOST 0.045f                // 深过这个数的存不住：水从石头缝里漏走，只剩底下这么一汪
+#endif
 
 static void flood() {
 	const float h = 0.008f;
@@ -56,8 +59,10 @@ static void flood() {
 			}
 		}
 		if (deep < POND_LEAST || some.size() * h * h < 0.0030f) continue;
-		for (int c : some) WET.lev[c] = w[c];
-		all += some.size() * h * h; WET.most = std::fmax(WET.most, deep);
+		float leak = std::fmax(deep - POND_MOST, 0.0f);
+		size_t left = 0;
+		for (int c : some) if (w[c] - leak > top[c]) { WET.lev[c] = w[c] - leak; left++; }
+		all += left * h * h; WET.most = std::fmax(WET.most, deep - leak);
 	}
 	// 水面往石头底下伸几格：岸上细小的坑洼也接得上水。翻过一道坎就停
 	for (int r = 0; r < 5; r++) {

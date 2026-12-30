@@ -35,7 +35,8 @@ def clods(x, z, seed, size):                                                # �
     return out
 
 
-def bed(line, gaps, water, front=1.55, x0=-16.0, x1=16.0):
+def ground(line, gaps, water, front=1.55, x0=-16.0, x1=16.0):
+    """这块地每一处多高：回来的是横的一排 x、竖的一排 z、高低一张表。摆草、摆石头也照它落脚"""
     X = np.arange(x0, x1 + 1e-6, 0.07)
     Z = np.concatenate([np.arange(-34, -8, 1.0), np.arange(-8, -2.4, 0.30), np.arange(-2.4, 4.2, 0.07)])
     x, z = np.meshgrid(X, Z)
@@ -57,7 +58,12 @@ def bed(line, gaps, water, front=1.55, x0=-16.0, x1=16.0):
     y = np.where(z < 0, y, fz)
     y = y + (0.11 * clods(x, z, 11, 0.47) + 0.05 * clods(x, z, 13, 0.19)) * np.clip((-z - 1.0) / 1.0, 0, 1) + (0.10 * clods(x, z, 17, 0.36) + 0.05 * clods(x, z, 19, 0.17)) * smooth(0.9, 1.4, z)
     y = np.where((z > -0.98) & (z < 0.95), np.minimum(y, walk[None] - 0.62), y)      # 路自己占着的地方，地让开
-    y = np.maximum(y, water - 1.2)
+    return X, Z, np.maximum(y, water - 1.2)
+
+
+def bed(line, gaps, water, front=1.55, x0=-16.0, x1=16.0):
+    X, Z, y = ground(line, gaps, water, front, x0, x1)
+    x, z = np.meshgrid(X, Z)
     gx, gz = np.gradient(y, X, axis=1), np.gradient(y, Z, axis=0)
     n = np.stack([-gx, np.ones_like(y), -gz], -1)
     n /= np.linalg.norm(n, axis=-1, keepdims=True)

@@ -1,6 +1,6 @@
 // 独木桥：山上倒下来的一棵老树拖到这儿，枝子砍了，朝天那一面用锛子一下一下劈平，两头削薄了搭在石板上，拿石头卡着不让它滚。
 // 谁做的：住在两边的人。怎么坏的：年头久了往下坠，树肚子里早就空了一块；后来找了一根带丫杈的歪树干从水里斜着顶上去，麻绳捆了几道。
-// 影子：左头是一团抓着土和石头的老根，粗；往右忽粗忽细地收下去，当中往下坠；肚子底下有树瘤、掀下来的一片皮；偏右一根斜着的丫杈。
+// 影子：左头是一团抓着土和石头的老根，粗；往右忽粗忽细地收下去，当中往下坠；肚子前头鼓着树瘤；偏右一根斜着的丫杈。
 // 两根柱子顶一根横梁的样子不能有，所以只撑一根，还是斜的。
 #include "core.hpp"
 #include "block.hpp"
@@ -56,7 +56,7 @@ static const v3 R7[] = {V(-3.60f, -0.36f, 0.44f), V(-3.66f, -0.50f, 0.60f), V(-3
 static const v3 R8[] = {V(-3.12f, -0.56f, 0.42f), V(-3.32f, -0.66f, 0.46f), V(-3.48f, -0.82f, 0.44f), V(-3.42f, -0.98f, 0.46f)};
 static const v3 R9[] = {V(-2.98f, -0.86f, 0.62f), V(-3.06f, -0.94f, 0.72f), V(-3.00f, -1.02f, 0.78f)};
 // 砍剩的枝桩
-static const v3 B1[] = {V(-1.70f, -0.32f, 0.14f), V(-1.64f, -0.50f, 0.27f), V(-1.50f, -0.63f, 0.35f)};
+static const v3 B1[] = {V(-1.74f, -0.26f, 0.14f), V(-1.60f, -0.41f, 0.31f), V(-1.45f, -0.55f, 0.47f)};
 static const v3 B2[] = {V(2.94f, -0.12f, 0.04f), V(3.18f, -0.30f, 0.16f), V(3.40f, -0.44f, 0.24f), V(3.62f, -0.62f, 0.27f)};
 static const v3 B3[] = {V(-0.02f, -0.12f, -0.10f), V(0.06f, 0.06f, -0.27f), V(0.17f, 0.22f, -0.33f)};
 static const v3 B4[] = {V(3.36f, -0.42f, 0.22f), V(3.52f, -0.46f, 0.34f), V(3.70f, -0.58f, 0.40f), V(3.74f, -0.74f, 0.42f)};
@@ -82,7 +82,7 @@ static const v3 D1[] = {V(0.62f, -0.96f, 0.40f), V(1.04f, -0.88f, 0.34f), V(1.52
 static const v3 D2[] = {V(1.16f, -1.10f, 0.32f), V(1.38f, -0.92f, 0.36f), V(1.62f, -0.80f, 0.48f), V(1.72f, -0.70f, 0.60f)};
 static const strand STRAND[] = {
 	{R1, 6, 0.120f, 0.030f, 10, 1}, {R2, 6, 0.125f, 0.045f, 10, 2}, {R3, 6, 0.100f, 0.022f, 10, 3}, {R4, 4, 0.115f, 0.045f, 10, 4}, {R5, 5, 0.040f, 0.013f, 10, 5}, {R6, 5, 0.046f, 0.014f, 10, 6}, {R7, 4, 0.030f, 0.011f, 10, 7}, {R8, 4, 0.026f, 0.011f, 10, 8}, {R9, 3, 0.022f, 0.010f, 10, 9},
-	{B1, 3, 0.088f, 0.066f, 14, 21}, {B2, 4, 0.120f, 0.084f, 14, 22}, {B3, 3, 0.070f, 0.046f, 15, 23}, {B4, 4, 0.034f, 0.014f, 15, 24},
+	{B1, 3, 0.086f, 0.058f, 15, 21}, {B2, 4, 0.120f, 0.084f, 14, 22}, {B3, 3, 0.070f, 0.046f, 15, 23}, {B4, 4, 0.034f, 0.014f, 15, 24},
 	{F0, 6, 0.098f, 0.084f, 13, 31}, {F1, 5, 0.066f, 0.046f, 15, 32}, {F2, 5, 0.064f, 0.042f, 15, 33},
 	{L1, 6, 0.0185f, 0.0185f, 12, 41}, {L2, 6, 0.0185f, 0.0185f, 12, 42}, {L3, 5, 0.0185f, 0.0185f, 12, 43}, {T1, 5, 0.018f, 0.016f, 12, 44}, {T2, 3, 0.018f, 0.015f, 12, 45}, {W1.data(), (int)W1.size(), 0.0185f, 0.0185f, 12, 46},
 	{D1, 5, 0.022f, 0.011f, 11, 51}, {D2, 4, 0.016f, 0.008f, 11, 52}};
@@ -129,8 +129,9 @@ static float trunk(v3 p) {
 	float butt = step01(-2.75f, -3.70f, t);
 	lobes += butt * 0.20f * std::fmax(0.0f, std::cos(5.0f * std::atan2(q.b, q.a) + 0.4f)) * step01(0.5f, -0.2f, s);
 	float d = (r - R * lobes) * 0.86f;
-	// 树瘤：肚子底下鼓出来一团，皮皱着
-	{ v3 e = p - V(-0.62f, mid_y(-0.62f) - 0.84f * R, mid_z(-0.62f) + 0.40f * R); float l = len(e * V(0.76f, 1.0f, 1.0f)); if (l < 0.45f) d = smin(d, l - 0.178f - 0.030f * gn(p * 8.0f, 613) - 0.018f * std::fabs(gn(p * 21.0f, 614)), 0.070f); }
+	// 树瘤：挨着的两团，一大一小，长在朝镜头这边，皮皱着
+	{ v3 e = p - V(-0.70f, mid_y(-0.70f) - 0.52f * R, mid_z(-0.70f) + 0.66f * R); float l = len(e * V(0.72f, 1.0f, 1.0f)); if (l < 0.42f) d = smin(d, l - 0.152f - 0.030f * gn(p * 8.0f, 613) - 0.018f * std::fabs(gn(p * 21.0f, 614)), 0.060f); }
+	{ v3 e = p - V(-0.40f, mid_y(-0.40f) - 0.74f * R, mid_z(-0.40f) + 0.46f * R); float l = len(e * V(0.80f, 1.0f, 1.0f)); if (l < 0.34f) d = smin(d, l - 0.100f - 0.024f * gn(p * 10.0f, 616) - 0.014f * std::fabs(gn(p * 24.0f, 617)), 0.040f); }
 	{ v3 e = p - V(1.98f, mid_y(1.98f) - 0.55f * R, mid_z(1.98f) + 0.62f * R); float l = len(e * V(0.70f, 1.0f, 1.0f)); if (l < 0.30f) d = smin(d, l - 0.085f - 0.018f * gn(p * 13.0f, 615), 0.060f); }
 	if (d > 0.09f) return d;
 	d += 0.0100f * gullies(q);
@@ -151,30 +152,6 @@ static float trunk(v3 p) {
 	float sh = 3.70f + 0.05f * gn(V(t > 0 ? 3.0f : 0.0f, p.y * 5.0f, p.z * 4.0f), 608) - 0.35f * std::fmin(p.y + 0.05f, 0.0f), under = std::fmax(sh - at, p.y - 0.010f - 0.006f * gn(V(t * 5.0f, 0, p.z * 5.0f), 609));
 	d = smax(d, -under, 0.010f);
 	return smax(d, at - 4.50f + 0.05f * gn(V(p.z * 6.0f, t, 0.5f), 610) + spikes(q.a, q.b, 0.030f, 0.030f, 612), 0.008f);
-}
-// 掀下来的树皮：从肚子前头撕开的两条，一长一短，往下耷拉，尖上往外卷
-struct flap { float t, half, long_, lean, curl; int seed; };                          // 正中在哪、半宽、多长、往右歪多少、尖上往外卷多少、号
-static const flap FLAP[2] = {{2.42f, 0.105f, 0.44f, 0.16f, 1.0f, 681}, {2.70f, 0.055f, 0.24f, -0.22f, 1.5f, 691}};
-static float peel(v3 p, float* s, float* out) {
-	*s = 0; *out = 0;
-	if (p.x < 2.10f || p.x > 2.95f || p.y > 0.0f || p.y < -0.95f || p.z < -0.05f) return 0.3f;
-	float got = 0.3f;
-	for (const flap& f : FLAP) {
-		float R = stout(f.t), z = mid_z(f.t) + 0.80f * R, y = mid_y(f.t) - 0.62f * R;
-		const float X[6] = {-0.030f, 0.012f, 0.022f, 0.040f, 0.080f, 0.145f}, Y[6] = {0.12f, -0.02f, -0.30f, -0.58f, -0.84f, -0.97f};
-		float best = 9e9f, run = 0, S = 0, O = 0;
-		for (int i = 0; i < 5; i++) {
-			float ax = z + X[i] * f.curl, ay = y + Y[i] * f.long_, bx = z + X[i + 1] * f.curl, by = y + Y[i + 1] * f.long_, dx = bx - ax, dy = by - ay, l = std::sqrt(dx * dx + dy * dy), u = sat(((p.z - ax) * dx + (p.y - ay) * dy) / (l * l));
-			float ex = p.z - ax - dx * u, ey = p.y - ay - dy * u, e = std::sqrt(ex * ex + ey * ey);
-			if (e < best) { best = e; S = run + u * l; O = (ex * -dy + ey * dx) / l; }
-			run += l;
-		}
-		float c = f.t + f.lean * S + 0.022f * gn(V(S * 7.0f, 0.5f, 0.5f), f.seed), wide = f.half * (1.0f - 0.80f * std::pow(sat(S / run), 1.6f)) + 0.016f * gn(V(S * 13.0f, p.x > c ? 1.5f : 4.5f, 0.5f), f.seed + 1);
-		float end = run * (0.93f + 0.10f * gn(V(p.x * 19.0f, 0.5f, 0.5f), f.seed + 2));
-		float d = smax(best - 0.0085f - 0.0030f * gn(V(p.x * 14.0f, S * 12.0f, 0.5f), f.seed + 3), std::fmax(std::fabs(p.x - c) - wide, S - end), 0.004f);
-		if (d < got) { got = d; *s = S; *out = O; }
-	}
-	return got;
 }
 // 根里抱着的一团土
 static float clod(v3 p) {
@@ -221,7 +198,6 @@ static float base(v3 p) {
 	int k; on_cord o; float bare, d = wood(p, &k, &o, &bare), a, f;
 	d = std::fmin(d, rope(p, bare, &a, &f));
 	if (p.x < -2.9f) d = smin(d, clod(p), 0.012f);
-	d = std::fmin(d, peel(p, &a, &f));
 	return std::fmin(d, blocks(BLOCK, p, nullptr, nullptr));
 }
 extern "C" void prepare() {
@@ -237,13 +213,12 @@ struct hit { float d; int kind, id; v3 e; float over; };
 static thread_local hit AT;
 static thread_local on_cord ON;
 static thread_local float RA, RF;
-// 0 树干，1 根枝丫杈，2 麻绳，3 石头，4 土，5 掀下来的皮
+// 0 树干，1 根枝丫杈，2 麻绳，3 石头，4 土
 static hit nearest(v3 p) {
 	int k; float bare, d = wood(p, &k, &ON, &bare), r = rope(p, bare, &RA, &RF);
 	hit h = {d, k ? 1 : 0, k - 1, p, 9};
 	if (k && CORDS[k - 1].kind == 12) { h.kind = 2; RA = ON.along; RF = ON.around; }
 	if (r < h.d) h = {r, 2, -1, p, 9};
-	float s, o, q = peel(p, &s, &o); if (q < h.d) h = {q, 5, -1, V(p.x, s, o), 9};
 	if (p.x < -2.9f) { float c = clod(p); if (c < h.d - 0.003f) h = {c, 4, -1, p, 9}; }
 	int w; v3 e; float b = blocks(BLOCK, p, &w, &e); if (w >= 0 && b < h.d) h = {b, 3, w, e, 9};
 	return h;
@@ -273,7 +248,6 @@ static float skin(v3 p) {
 	if (AT.kind == 3) return rock_skin(p);
 	if (AT.kind == 2) return d - 0.0036f * std::fabs(std::sin(RA * 62.0f + RF * 1.0f)) + 0.0012f * gn(V(RA * 260.0f, RF * 3.0f, 0.5f), 671) + 0.0010f;
 	if (AT.kind == 4) return d - 0.0075f * fbm(p * 15.0f, 4, 315, 0.60f) - 0.0040f * std::fmax(-chips(p, 0.030f, 311), 0.0f);
-	if (AT.kind == 5) return d + 0.0022f * std::fabs(gn(V(p.x * 11.0f, AT.e.y * 60.0f, 0.5f), 687)) - 0.0012f * gn(V(p.x * 60.0f, AT.e.y * 90.0f, 0.5f), 688);
 	if (AT.kind == 1) return bark_skin(d, ON);
 	tim q = frame(p);
 	float top = on_top(p), bk = barked(q) * (1.0f - top);
@@ -295,10 +269,6 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 	float wet = step01(-0.62f, -0.92f, p.y);
 	Paint c;
 	if (AT.kind == 4) { float t = 0.092f * (1.0f + 0.40f * fbm(p * 5.0f, 3, 321) + 0.22f * gn(p * 46.0f, 323)) * (1.0f + 0.7f * edge) * mix(1.0f, 0.5f, cave); c = {V(1.12f, 1.0f, 0.84f) * t, 0.93f, 0.60f}; }
-	else if (AT.kind == 5) {                                                          // 皮：外头黑、糙，里头那一面还是浅的
-		float inside = step01(-0.002f, 0.003f, -AT.e.z), g = 1.0f + 0.35f * gn(V(p.x * 9.0f, AT.e.y * 40.0f, 0.5f), 689) + 0.6f * edge;
-		c = blend({V(1.05f, 1.0f, 0.90f) * (0.105f * g * mix(1.0f, 0.3f, cave)), 0.95f, 0.40f}, {V(1.05f, 1.0f, 0.88f) * (0.250f * g), 0.88f, 0.35f}, inside);
-	}
 	else if (AT.kind == 1) { c = bark_paint(p, ON, cave, edge); int k = CORDS[ON.which].kind; if (k >= 13) c.alb = c.alb * 1.45f; if (CORDS[ON.which].seed == 23) c.alb = c.alb * 1.2f; }
 	else {
 		tim q = frame(p);

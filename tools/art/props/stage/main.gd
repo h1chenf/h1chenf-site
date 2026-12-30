@@ -246,6 +246,7 @@ func _skin(it: Dictionary, mat: String) -> ShaderMaterial:
 	m.set_shader_parameter("lift", float(it.get("lift", 1.0)))
 	m.set_shader_parameter("bump", float(it.get("bump", 1.0)))
 	m.set_shader_parameter("rough_mul", float(it.get("rough", 1.0)))
+	m.set_shader_parameter("water_top", water_top)            # 插在水里的那一截不往倒影里画，不然石头后头的水面上会有一条黑带
 	skins[key] = m
 	return m
 
