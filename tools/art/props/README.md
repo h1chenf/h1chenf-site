@@ -61,13 +61,18 @@ bash tools/art/setup.sh                                                         
    ../.venv/bin/python stage/show.py 给主美.jpg play.png near.png black.png                                     # 拼成给主美看的那一张
    ```
 6. **放进资产库** `art-tools/烛城资产库_12-30/`：模型进 `模型/`，贴图进 `贴图/`（都平铺，引擎照材质名找贴图），图进 `图/自己那一路/`，每件多大、多少面、怎么放写进 `清单/自己那一路.md`。库里的 `说明.md` 只有场景资产师改。
-7. **补一格总图**（库里的 `图/总图/`，搭房间的人照着它挑）：在 `stage/catalog_list.py` 自己那一路底下添一行，写名字、叫什么、往上抬几米，再跑
+7. **补一格总图**（库里的 `图/总图/`，搭房间的人照着它挑）：在 `stage/catalog_list.py` 自己那一页的**最末尾**添一行，写名字、叫什么、往上抬几米，再跑（别插在中间，大家说的“第几页第几号”会全变；漏了哪件，跑完它自己会报）
    ```
    mkdir -p /tmp/lib && cp -ru 资产库/模型 资产库/贴图 /tmp/lib/                                                   # 网盘上直接读太慢
    ../.venv/bin/python stage/catalog.py 出图文件夹 --lib /tmp/lib --only 01_石头 --plan                            # 先看这一页怎么排，不拍
    ../.venv/bin/python stage/catalog.py 出图文件夹 --lib /tmp/lib                                                  # 全部，头一回七八分钟；没动过的格子不重拍
    ```
    一格就是平时镜头里剪下来的一块：同一个机位、同一束光、同一把尺，没有雨、没有暗角。每件多亮顺手量在 `量出来的.json` 里。
+8. **跟别人的一比太亮、死黑的，改贴图就行，不用重烘**：
+   ```
+   ../.venv/bin/python tame.py zc_rock_stack --from /tmp/lib --to /tmp/试 --with rough=0.7,tone=0.95              # 只写到 /tmp/试，库里的不动
+   ```
+   湿面上一片一片白得过 8 的，是背光擦过来的反光，抬 `rough` 压它，本色不动；一大片平面正迎着光、灰成一块的，先转开几度（`turn`）再压 `tone`；正面死黑、看不出木纹的，提 `tone` 加松缝里的暗（`cave`），看得出木纹就停。数合适了写进 `sets/` 那一行的 `after`，以后重烘 `make.py` 会照着再改一遍。整路一起试压几成，用 `catalog.py --one 几件 --lift zc_fence=0.8`。
 
 清单里除了 `at`、`turn`、`wet`、`damp`，还有这几个开关，不写就没有：
 

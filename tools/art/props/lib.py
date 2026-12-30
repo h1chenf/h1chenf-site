@@ -482,6 +482,11 @@ def srgb(x):
     return np.where(x <= 0.0031308, x * 12.92, 1.055 * np.power(np.maximum(x, 1e-9), 1 / 2.4) - 0.055)
 
 
+def linear(x):
+    """srgb 反着来：贴图里的数还原成实际反光几成"""
+    return np.where(x <= 0.04045, x / 12.92, np.power((np.maximum(x, 0) + 0.055) / 1.055, 2.4))
+
+
 def dull(rough, long):
     """缩图的时候几个朝向并成一个，丢掉的起伏算进糙度里，不然湿的地方一粒粒乱闪。long = 平均出来的法线有多长，1 是没丢。算法跟引擎导入贴图时算小图的一样"""
     r = np.clip(long, 1e-4, 0.99999)

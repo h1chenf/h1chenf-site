@@ -38,6 +38,7 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(out)
 	var here: Dictionary = skins.duplicate()
 	var kept: Dictionary = _imgs.duplicate()
+	Engine.time_scale = 0.0                                                      # 风停在一个样子上：涂黑的那张和亮的那张不停在一处，草杆子量出来的就是天
 	for c: Dictionary in spec["cells"]:
 		var t0: int = Time.get_ticks_msec()
 		var roots: Array[Node] = []
