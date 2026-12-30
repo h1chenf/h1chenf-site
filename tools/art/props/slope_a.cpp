@@ -34,7 +34,7 @@ static float gully(float x, float t) {
 struct pt { float s, h; };
 struct rib { float x0, t0, x1, t1, bow, reach; int seed, n; pt p[14]; };
 static const rib R_[] = {
-	{0.95f, 1.15f, -4.70f, 8.50f, 0.42f, 1.0f, 1, 13, {{0.0f, -0.25f}, {0.7f, 0.34f}, {1.9f, 0.55f}, {1.95f, 0.88f}, {3.4f, 1.18f}, {3.46f, 0.52f}, {4.15f, 0.40f}, {4.2f, 1.02f}, {5.6f, 1.62f}, {7.0f, 1.50f}, {7.06f, 1.12f}, {8.6f, 1.28f}, {9.5f, 0.70f}}},
+	{0.95f, 1.15f, -4.70f, 8.50f, 0.42f, 1.0f, 1, 13, {{0.0f, -0.25f}, {0.7f, 0.34f}, {1.9f, 0.55f}, {1.95f, 0.88f}, {3.4f, 1.18f}, {3.46f, 0.52f}, {4.15f, 0.40f}, {4.2f, 1.02f}, {5.6f, 1.62f}, {7.0f, 1.46f}, {7.06f, 1.05f}, {8.2f, 0.86f}, {9.5f, 0.10f}}},
 	{4.45f, 0.95f, 0.35f, 6.60f, -0.30f, 0.8f, 2, 10, {{0.1f, -0.2f}, {0.9f, 0.30f}, {2.1f, 0.44f}, {2.3f, -0.15f}, {3.3f, -0.20f}, {3.45f, 0.62f}, {4.7f, 0.98f}, {4.76f, 0.64f}, {6.1f, 0.56f}, {6.9f, -0.2f}}},
 	{6.55f, 1.90f, 4.20f, 5.75f, 0.12f, 0.6f, 3, 8, {{0.0f, -0.2f}, {0.6f, 0.20f}, {1.4f, 0.24f}, {1.6f, -0.15f}, {2.5f, -0.10f}, {2.65f, 0.34f}, {3.7f, 0.46f}, {4.4f, -0.2f}}},
 	{-3.85f, 0.75f, -7.05f, 5.30f, 0.20f, 0.7f, 4, 9, {{0.2f, -0.2f}, {1.0f, 0.36f}, {1.9f, 0.42f}, {1.96f, 0.70f}, {3.0f, 0.86f}, {3.05f, 0.30f}, {3.7f, 0.22f}, {4.4f, 0.40f}, {5.4f, -0.1f}}},
@@ -65,7 +65,7 @@ static float drift(float x, float t) {                          // 雨水顺着�
 	return y;
 }
 static float land(float x, float t) { return plain(x, t) + gully(x, t) + drift(x, t); }
-static const plane LEFT = thru(V(-0.90f, 0.22f, 0.38f), V(-7.35f, 2.6f, -3.0f));
+static const plane LEFT = thru(V(-0.85f, 0.42f, 0.32f), V(-6.95f, 2.6f, -3.0f));         // 左头的陡坎往后仰着，一级一级塌，不是一刀切齐的
 static float ends(v3 p) { return std::fmax(std::fmax(out(p, LEFT) + 0.55f * (notches(p.y + 0.35f * p.z + 9.0f, 1.45f, 125) - 0.4f) + 0.22f * gn(p * V(0.5f, 0.6f, 0.5f), 126), std::fabs(p.x) - 8.12f - 0.22f * notches(p.y - 0.4f * p.z, 1.1f, 135)), -10.25f - p.z); }
 // 掉下来的几块：石层本来就是一片一片的，掉下来也是扁的，顺着坡躺着，埋掉一小半。都落在断口底下、豁口跟前，别处不撒
 static lumpq rest(float x, float t, v3 r, float yaw, float pitch, float roll, int seed, float up = 0.35f) { return knock({V(x, land(x, t) + r.y * up, -t), r, yaw, 0.42f + pitch, -0.28f + roll, seed}); }
@@ -80,14 +80,17 @@ static float stones(v3 p) {
 static const earth& SOIL() { static const earth c{coat("excavated_soil_wall", 0.30f, 1.0f, 0.0f, 0.2f, 0.5f, 1.0f, 0.5f), coat("dry_riverbed_rock", 0.34f, 1.15f, 35.0f, 0.3f, 0.1f, 1.0f, 0.5f), 0.45f, 0.80f}; return c; }
 static const v3 UPSLOPE = norm(V(0.30f, 1.0f, 0.42f));
 static float dirt(v3 p) { return (p.y - land(p.x, -p.z)) * 0.80f; }
+static float talus(v3 p) {                                     // 左头坎底下塌下来的一堆土
+	const float t = -p.z, r = std::hypot(p.x + 6.75f, (t - 2.7f) * 0.46f); return (p.y - (1.42f - 0.74f * r + 0.16f * gn(p * V(0.8f, 0, 0.8f), 141) + 0.06f * gn(p * V(2.4f, 0, 2.4f), 142))) * 0.80f;
+}
 static float base(v3 p) {
 	const v3 w = warped(p, 1.8f, 0.07f, 1);
 	static const bool plainly = std::getenv("TAPER_FORM"); float s = dirt(p); if (!plainly && std::fabs(s) < 0.3f) s -= SOIL().high(p, UPSLOPE, SOIL().lod(0.06f));
 	float d = smin(s, stones(w), 0.05f);
-	return smax(d, ends(p), 0.06f);
+	d = smin(smax(d, ends(p), 0.06f), smax(talus(p), std::fabs(p.x) - 8.30f, 0.05f), 0.10f); return d;
 }
 // 哪儿是土、哪儿是石头：正的是土。左头那道陡坎上，土只有八九十厘米厚，底下全是石头
-static float which(v3 p) { return std::fmin(stones(warped(p, 1.8f, 0.07f, 1)) - std::fmax(dirt(p), 0.0f), p.y - land(p.x, -p.z) + 0.82f + 0.30f * gn(p * V(0.7f, 0.5f, 0.7f), 47)); }
+static float which(v3 p) { if (talus(p) < 0.05f) return 1; return std::fmin(stones(warped(p, 1.8f, 0.07f, 1)) - std::fmax(dirt(p), 0.0f), p.y - land(p.x, -p.z) + 0.82f + 0.30f * gn(p * V(0.7f, 0.5f, 0.7f), 47)); }
 static float stony(v3 p);
 #define OWN_TURN
 static inline v3 turned(v3 p, v3& n) { n = into(n, 0.898f, 0.20f, 0.0f); return into(p, 0.898f, 0.20f, 0.0f); }        // 石头的纹理顺着脊的面贴
@@ -102,7 +105,9 @@ static float firm(v3 p) { return step01(0.03f, -0.32f, WHICH().at(p)); }
 static const crag& MAIN() { static const crag c("coastal_cliff_04", 0.5f, V(55.5f, 5.2f, 0), V(54.0f, 5.0f, 0), V(57.0f, 5.0f, 0), 6.0f, 62.0f, 1.10f, 0.85f, 0.20f); return c; }
 extern "C" void prepare() {
 	SHUT = 0.13f; EDGE = 0.55f; SLIM = 0.18f;
-	hew(BOX, {0.050f, 0.0175f, 2.6f, 420, 0.0024f, 0.150f, 1.9f}, base, [](v3 p, v3 n) { return (n.y > -0.25f ? 1.0f : 0.0f) * mix(1.0f, 0.22f, stony(p)); });
+	hew(BOX, {0.050f, 0.0175f, 2.6f, 420, 0.0024f, 0.150f, 1.9f}, base, [](v3 p, v3 n) {
+		const float patch = mix(0.10f, 1.0f, step01(0.02f, 0.34f, gn(V(p.x * 0.42f + 1.7f, 0, p.z * 0.30f), 71)));       // 雨沟只在几片地方啃得深，别处素着；坡脚不啃，不然一排齐齐的小沟像梳子
+		return (n.y > -0.25f ? 1.0f : 0.0f) * mix(patch * step01(0.35f, 1.5f, p.y - 0.10f * p.x), 0.22f, stony(p)); });
 }
 // ==== 往下只管细处和颜色，改了不用重新淋雨 ====
 static float body(v3 p) { return G.at(p); }

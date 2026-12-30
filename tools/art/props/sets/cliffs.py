@@ -19,6 +19,9 @@ SETS = {
     'zc_shore_b': dict(size=2048, rays=8, pieces=[
         dict(src='shore_b', reach=0.05, faces=15000, dense=[1, 1, 0.55], step=0.017, far=1.0, careful=True, see=SEE, rain=(200000, 0.016, 900, 0.998), window={1: (-1.04, 0.06), 2: (1.46, 4.50)}),
     ]),
+    'zc_shore_c': dict(size=2048, rays=8, pieces=[
+        dict(src='shore_c', reach=0.05, faces=13000, dense=[1, 1, 0.55], step=0.017, far=0.9, careful=True, see=SEE, rain=(200000, 0.016, 900, 0.998), window={1: (-1.04, 0.06), 2: (1.46, 4.55)}),
+    ]),
     'zc_mud_a': dict(size=2048, rays=8, pieces=[
         dict(src='mud_a', reach=0.04, faces=12000, strips=3, dense=[1, 1, 0.45], step=0.018, far=0.8, careful=True, see=SEE, rain=(160000, 0.018, 700, 0.998), window={1: (-1.12, -0.70)}),
     ]),
@@ -97,6 +100,19 @@ SETS = {
     # 人身后的坡
     'zc_slope_a': dict(size=2048, rays=6, pieces=[
         dict(src='slope_a', reach=0.11, faces=20000, dense=NEAR, step=0.040, far=3.4, careful=True, see=SEE, rain=(200000, 0.050, 700, 0.998)),
+    ]),
+    'zc_slope_b': dict(size=2048, rays=6, pieces=[
+        dict(src='slope_b', reach=0.09, faces=20000, dense=NEAR, step=0.040, far=3.4, careful=True, see=SEE, rain=(200000, 0.050, 700, 0.998)),
+    ]),
+    'zc_slope_c': dict(size=2048, rays=6, pieces=[
+        dict(src='slope_c', reach=0.09, faces=20000, dense=NEAR, step=0.040, far=3.4, careful=True, see=SEE, rain=(200000, 0.050, 700, 0.998)),
+    ]),
+    # 雾里的远山
+    'zc_far_b': dict(size=2048, rays=6, pieces=[
+        dict(src='far_b', reach=0.60, faces=10000, dense=[1, 1, 0.5], step=0.24, far=9.0, careful=True, see=SEE, rain=(120000, 0.40, 300, 0.998)),
+    ]),
+    'zc_far_c': dict(size=2048, rays=6, pieces=[
+        dict(src='far_c', reach=0.60, faces=10000, dense=[1, 1, 0.5], step=0.26, far=9.0, careful=True, see=SEE, rain=(120000, 0.40, 300, 0.998)),
     ]),
     # 出城门洞那座山：a 左半、b 右半，同一个形状切开的；c 是右边退进雾里的三层
     'zc_gate_a': dict(size=2048, rays=6, pieces=[
