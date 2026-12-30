@@ -447,8 +447,15 @@ template <class T> static int flake_off(field& f, int many, float lo, float hi, 
 #ifndef WASH
 #define WASH 0.45f                   // 细雨磨得多狠
 #endif
+// fill() 把离得远的一整块（六格见方）填成同一个数，是从正中量的，贴着边的地方就报多了：看雨淋不淋得着的那条线会一步跨过两三厘米厚的檐口，
+// 石头上留下一条条笔直的竖印子。远处一律少报半块的对角线，宁可多走两步
+static void humble(field& f) {
+	const float near = 9.0f * f.h, half = 5.2f * f.h;
+	#pragma omp parallel for schedule(static)
+	for (size_t i = 0; i < f.a.size(); i++) if (f.a[i] > near) f.a[i] -= half;
+}
 extern "C" void prepare() {
-	if (form_only(base)) return;
+	if (form_only(base)) { humble(G); return; }
 	auto kind = [](v3 p) { touch t; pile_d(p, &t); return t.i < 0 ? -1 : STONES[t.i].kind; };
 	const float area = (BOX.hi.x - BOX.lo.x) * (BOX.hi.z - BOX.lo.z), slack = std::fmin(2.0f, (HOOD - 0.014f) / (9.0f * CELL));
 	if (WASH > 0) {
@@ -492,6 +499,7 @@ extern "C" void prepare() {
 	} else fill(G, BOX.lo, BOX.hi, CELL, [](v3 p) { return base(p); }, slack);
 	redistance(G, 3);
 	soften(G, 1, 0.40f, [](v3) { return 1.0f; });
+	humble(G);
 }
 // 给 tumble.py：每块石头在哪、怎么转着、会不会滚、往哪边倒（17 个数），再从正中往四面八方量出外皮上的点（滚的时候拿来当外形）
 extern "C" int stones_out(float* pose, float* skin_pts, int dirs, int most) {

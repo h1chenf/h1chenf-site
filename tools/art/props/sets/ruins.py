@@ -11,7 +11,7 @@ SETS = {
     # ---- 第二批 ----
     'zc_ruin_corner': dict(size=2048, rays=8, pieces=[dict(src='ruin_corner', faces=20000, wet=True, dense=1.0, step=0.0095, window={1: (-0.09, 2.42)}, far=0.45, least=0.0006)]),
     'zc_ruin_prop': dict(size=2048, rays=8, pieces=[dict(src='ruin_prop', faces=20000, wet=True, dense=1.0, step=0.0090, window={1: (-0.09, 2.56)}, far=0.45, least=0.0006)]),
-    'zc_ruin_stack': dict(size=2048, rays=8, pieces=[dict(src='ruin_stack', faces=14000, wet=True, dense=1.0, step=0.0075, window={1: (-0.09, 1.62)}, far=0.45, least=0.0010)]),
+    'zc_ruin_stack': dict(size=2048, rays=8, pieces=[dict(src='ruin_stack', faces=14000, wet=True, dense=1.0, step=0.0056, window={1: (-0.09, 1.62)}, far=0.45, least=0.0010)]),
     'zc_ruin_trough': dict(size=1024, rays=14, pieces=[dict(src='ruin_trough', faces=8000, wet=True, dense=1.0, step=0.0042, window={1: (-0.09, 0.68)}, far=0.35, least=0.0015)]),
     'zc_ruin_quern': dict(size=1024, rays=14, pieces=[dict(src='ruin_quern', faces=8000, wet=True, dense=1.0, step=0.0048, window={1: (-0.09, 0.92)}, far=0.35, least=0.0015)]),
     'zc_ruin_slip': dict(size=2048, rays=8, pieces=[dict(src='ruin_slip', faces=18000, wet=True, dense=1.0, step=0.0090, window={1: (-0.09, 1.60)}, far=0.45, least=0.0008)]),
@@ -22,7 +22,7 @@ SETS = {
     # ---- 第三批：第一章底图上点名的三处。每处两件，原点是同一个，后头那件以后要拿走 ----
     'zc_ruin_drywell_base': dict(size=2048, rays=10, pieces=[dict(src='ruin_drywell_base', faces=12000, wet=True, dense=1.0, step=0.0064, window={1: (-0.09, 1.42)}, far=0.40, least=0.0010)]),
     'zc_ruin_drywell_lid': dict(size=1024, rays=12, pieces=[dict(src='ruin_drywell_lid', faces=4500, wet=True, dense=1.0, step=0.0046, far=0.40, least=0.0100)]),
-    'zc_ruin_hatch_base': dict(size=2048, rays=10, pieces=[dict(src='ruin_hatch_base', faces=12000, wet=True, dense=1.0, step=0.0064, window={1: (-0.09, 1.36)}, far=0.40, least=0.0010)]),
+    'zc_ruin_hatch_base': dict(size=2048, rays=10, pieces=[dict(src='ruin_hatch_base', faces=12000, wet=True, dense=1.0, step=0.0064, window={1: (-0.09, 1.76)}, far=0.40, least=0.0010)]),
     'zc_ruin_hatch_lid': dict(size=1024, rays=12, pieces=[dict(src='ruin_hatch_lid', faces=5000, wet=True, dense=1.0, step=0.0046, far=0.35, least=0.0050)]),
     'zc_ruin_barred_base': dict(size=2048, rays=10, pieces=[dict(src='ruin_barred_base', faces=12000, wet=True, dense=1.0, step=0.0074, window={1: (-0.09, 1.20)}, far=0.40, least=0.0010)]),
     'zc_ruin_barred_bar': dict(size=2048, rays=12, pieces=[dict(src='ruin_barred_bar', faces=8000, wet=True, dense=1.0, step=0.0060, window={1: (-0.09, 1.62)}, far=0.35, least=0.0020)]),

@@ -1,6 +1,6 @@
 // 没砌完的石料垛：打好了的方石头码在两根垫木上，四面都凿平了，边上留着夹钳咬的小坑，等着砌。没人来砌。
 // 右边那根垫木泡软了，陷下去，整垛往右歪，一块一块往外滑：最上头那块滑出来，歪着搭在下一层的肩上；第二层右头那块整个溜下来，一头杵在地上，斜靠着垛子。
-// 滑的时候磕的，每块都缺一两个角。最右边还有一块在滚木上，推到半路停了：它只劈开、没凿，上沿一排劈石头的楔眼。
+// 刚凿好就停了工，棱是利的，直的就是直的；只有滑下来的那三块各磕掉一个角。最右边还有一块在滚木上，推到半路停了：它只劈开、没凿，上沿一排劈石头的楔眼。
 #include "core.hpp"
 static const box BOX = {{-1.74f, -0.14f, -0.92f}, {2.18f, 1.62f, 1.02f}};
 #ifndef CELL
@@ -9,10 +9,14 @@ static const box BOX = {{-1.74f, -0.14f, -0.92f}, {2.18f, 1.62f, 1.02f}};
 #include "erode.hpp"
 #define WOODY
 #define MARKS
-#define NICKS 230
-#include "rubble.hpp"
-
+#define NICKS 60
+#define NICK_AT(s, q) ((s).seed == RAW_BLOCK ? 1.0f : ((s).kind == 0 ? 0.0f : 1.0f))      // 只有劈开没凿的那块、垫木上才随手敲；凿好的那些只掉角
+#define WASH 0.10f
 enum { RAW_BLOCK = 8890 };
+#define prepare rained                  // 淋雨那套照走，走完再把凿好的几块的棱补利，见 prepare()
+#include "rubble.hpp"
+#undef prepare
+
 static const v3 HINGE = {-1.12f, 0.13f, 0.0f};                                                        // 左边那根垫木的顶：整垛绕着它往右歪
 static const float LEAN = -4.6f;
 // 棱上磕掉的：装车、卸车、撬棍别的，一块石头十来处，有的一小口，有的连着崩下去一溜。真从形上拿掉，影子的边才不是一条直线
@@ -34,13 +38,17 @@ static float gnawed(const ash& s, v3 q, v3 u, float d) {
 }
 static float marks(const ash& s, v3 q, v3 u, float d) {
 	if (s.kind != 0) return d;
-	d = gnawed(s, q, u, d);
-	for (int k = 0; k < 2; k++) {                                                                       // 磕掉的角：一块缺一两个，多半在上头、在前头
-		if (s.seed == RAW_BLOCK || (k && rnd1(s.seed, 571) < 0.45f)) continue;
-		const float x = rnd1(s.seed, 572 + k) < 0.5f ? -1.0f : 1.0f, y = rnd1(s.seed, 574 + k) < 0.75f ? 1.0f : -1.0f, z = rnd1(s.seed, 576 + k) < 0.75f ? 1.0f : -1.0f;
-		const v3 n = norm(V(x * (0.45f + rnd1(s.seed, 578 + k)), y * (0.45f + rnd1(s.seed, 580 + k)), z * (0.45f + rnd1(s.seed, 582 + k))));
-		const float f = dot(n, q - V(x * s.r.x, y * s.r.y, z * s.r.z)) + 0.045f + 0.075f * rnd1(s.seed, 584 + k) + 0.015f * facets(u, 0.055f, 586) + 0.012f * gn(u * 9.0f, 587);
-		d = smax(d, f, 0.003f); TORN = std::fmin(TORN, std::fabs(f));
+	if (s.seed == RAW_BLOCK) d = gnawed(s, q, u, d);
+	else {                                                                                                // 凿好的：六个面平的、棱直的，自己重算一遍，不用乱石那套随手磕角的
+		const float un = 0.0024f * gn(u * 2.7f, 501) + 0.0011f * gn(u * 9.0f, 502), x = std::fabs(q.x) - s.r.x + un, y = std::fabs(q.y) - s.r.y + un, z = std::fabs(q.z) - s.r.z + un;
+		const float w = s.wear * (0.6f + 0.9f * sat(gn(u * 6.0f, 503) + 0.4f)) + 0.0012f * chips(u, 0.024f, 504);
+		d = smax(std::fmax(x, std::fmax(y, z)), std::fmax(x + y, std::fmax(y + z, x + z)) * 0.70710678f + w, 0.0015f);
+	}
+	static const struct { int seed; float x, y, z, big; } GONE[] = {{8131, 1, -1, 1, 0.105f}, {8201, 1, 1, 1, 0.085f}, {8203, -1, 1, 1, 0.095f}};      // 滑下来磕掉的角，就这三处
+	for (const auto& g : GONE) if (g.seed == s.seed) {
+		const v3 n = norm(V(g.x * (0.55f + 0.5f * rnd1(s.seed, 578)), g.y * (0.55f + 0.5f * rnd1(s.seed, 580)), g.z * (0.55f + 0.5f * rnd1(s.seed, 582))));
+		const float f = dot(n, q - V(g.x * s.r.x, g.y * s.r.y, g.z * s.r.z)) + g.big + 0.016f * facets(u, 0.055f, 586) + 0.010f * gn(u * 9.0f, 587);
+		d = smax(d, f, 0.0015f); TORN = std::fmin(TORN, std::fabs(f));
 	}
 	if (s.seed == RAW_BLOCK) {                                                                          // 楔眼：沿着上沿一排，石头从这儿劈开，留下半边
 		const float x = q.x + 0.045f, k = std::floor(x / 0.092f + 0.5f), e = x - k * 0.092f + 0.004f * gn(V(k * 3.1f, 0.5f, 0.5f), 551), deep = 0.075f + 0.030f * rnd1((int)k + 40, 8891);
@@ -55,7 +63,7 @@ static float marks(const ash& s, v3 q, v3 u, float d) {
 }
 static ash& block(float x0, float x1, float y0, float y1, float z0, float z1, int seed, float yaw = 0) {      // 一块凿好的方石头
 	ash& s = put(V((x0 + x1) * 0.5f, (y0 + y1) * 0.5f, (z0 + z1) * 0.5f), V((x1 - x0) * 0.5f - 0.003f, (y1 - y0) * 0.5f - 0.002f, (z1 - z0) * 0.5f - 0.003f), seed, yaw, 1.2f * (rnd1(seed, 61) - 0.5f), 1.0f * (rnd1(seed, 62) - 0.5f));
-	s.show = 63; s.mud = 0; s.face = 0; s.wear = 0.004f + 0.010f * sqr(rnd1(seed, 63)); s.tone = 0.80f + 0.30f * (rnd1(seed, 64) - 0.5f); s.grime = 0.45f;
+	s.show = 63; s.mud = 0; s.face = 0; s.wear = 0.0022f + 0.0022f * rnd1(seed, 63); s.tone = 0.80f + 0.30f * (rnd1(seed, 64) - 0.5f); s.grime = 0.45f;
 	if (rnd1(seed, 65) > 0.25f) s.flake = 0;
 	return s;
 }
@@ -115,10 +123,31 @@ static float woodwork(v3 p) {
 	if (d > 0.05f) return d;
 	return cracks(d + 0.0055f * gullies({q.t + 5.0f, q.a * 1.6f, q.b * 1.6f}), q);
 }
+// 凿好的那几块，雨和磕碰只让它脏，不让它圆：淋完了照原来凿好的样子补回来，棱还是刀切的
+extern "C" void prepare() {
+	rained();
+	if (std::getenv("TAPER_FORM")) return;
+	const field wet = G;
+	fill(G, BOX.lo, BOX.hi, CELL, [&](v3 p) {
+		const float d = wet.at(p);
+		if (std::fabs(d) > 0.05f) return d;
+		touch t; const float k = pile_d(p, &t);
+		return t.i >= 0 && STONES[t.i].kind == 0 && STONES[t.i].seed != RAW_BLOCK ? std::fmin(d, k) : d;
+	}, 1.6f);
+	redistance(G, 2);
+	humble(G);
+}
 // ==== 往下只管细处和颜色，改了不用重新淋雨 ====
 static const crack CRACK[] = {{norm(V(0.80f, 0.58f, 0.10f)), 0.62f, 0.040f, 0.9f, 241}};
 static const seam SEAM[] = {{0.05f, 0.014f, 0.015f, 271}, {0.55f, 0.011f, 0.012f, 277}};
 static const inkline INK[] = {{0, 0, 0, 0, 0, 0}};
 #define RETONE {8131, 0.60f}, {8201, 0.70f}, {8890, 0.70f}
 #define DULL {8131, 0.60f}, {8890, 0.70f}
+#define OWN_PAINT
 #include "masonry_skin.hpp"
+// 上头滴下来的水顺着平石面淌，淌出来的湿印子是一条笔直的带子：拆成几股细的，断断续续，两边毛开
+static void own_paint(const touch& t, v3 p, v3 n, float, float, Paint& c) {
+	if (STONES[t.i].kind != 0 || n.y > 0.5f) return;
+	const float k = step01(0.04f, 0.40f, FLOW.at(p + n * (FLOW.h * 0.3f))) * step01(-0.16f, 0.12f, gn(V(p.x * 52.0f, p.y * 4.5f, p.z * 52.0f), 701) + 0.55f * gn(V(p.x * 120.0f, p.y * 17.0f, p.z * 120.0f), 702));
+	c.damp *= 1.0f - 0.85f * k; c.rough = mix(c.rough, 0.90f, 0.75f * k); c.alb = c.alb * mix(1.0f, 1.20f, k);
+}

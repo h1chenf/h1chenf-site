@@ -103,4 +103,19 @@ static const crack CRACK[] = {{norm(V(0.42f, 0.10f, 0.90f)), 0.16f, 0.030f, 0.9f
 static const seam SEAM[] = {{0.05f, 0.012f, 0.014f, 371}, {0.55f, 0.010f, 0.012f, 377}};
 static const inkline INK[] = {{0, 0, 0, 0, 0, 0}};
 #define RETONE {9701, 0.74f}                              // 石磨那一大面正朝着光，压半档，湿亮的地方别过 7
+#define OWN_RELIEF
 #include "masonry_skin.hpp"
+// 石磨上的槽淋过雨软了，照錾子錾的样子再刻一遍：一边直着下去，一边斜着上来，棱上崩着小口；磨得久的地方浅，靠边一圈磨平了
+static float own_relief(const touch& t, v3 p, v3 n, float d, float r) {
+	const ash& s = STONES[t.i];
+	if (s.seed != STONE || t.q.y < 0.0f) return r;
+	const v3 q = t.q, u = tint(s, q);
+	const float k = std::sqrt(q.x * q.x + q.z * q.z), in = step01(0.140f, 0.170f, k) * step01(0.745f, 0.690f, k) * step01(0.55f, 0.85f, dot(n, s.ay));
+	if (in < 0.01f) return r;
+	const float w = step01(0.16f, 0.30f, k) * step01(0.70f, 0.58f, k), dish = 0.016f * w + 0.004f * gn(u * 6.0f, 541) * w;
+	const float a = std::atan2(q.z, q.x) / 6.2831853f * 8.0f, f = a - std::floor(a), x = k * std::sin(f * 0.785398f) + 0.0022f * gn(u * 5.0f, 542) + 0.0016f * chips(u, 0.022f, 548);
+	const float h = x - 0.074f * std::floor(x / 0.074f + 0.5f), deep = (x < 0.037f ? 0.017f : 0.0135f) * (1.0f - 0.75f * step01(0.60f, 0.73f, k));
+	const float cut = step01(-0.0205f, -0.0175f, h) * std::fmin(1.0f, std::fmax(0.0f, (0.0235f - h) / 0.0360f));
+	const float left = step01(-0.16f, 0.12f, gn(u * 2.1f, 543)), e = q.y - s.r.y + dish + deep * cut * step01(0.14f, 0.18f, k) * left;
+	return mix(r, e + (r - d) * 0.8f + 0.0012f * facets(p, 0.016f, 551), 0.85f * in * left);      // 磨平了的那几片不动，留着雨水的样子
+}
