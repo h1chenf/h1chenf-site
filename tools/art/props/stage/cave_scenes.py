@@ -86,21 +86,22 @@ def text(d):                                                                    
 def shaft(y0, *names):          # 从 y0 起一截一截往上摞：(哪一截, 左右翻不翻)
     return [it('zc_well_' + n, 0, y0 + 5.62 * i, 0, **({"flip": True} if f else {})) for i, (n, f) in enumerate(names)]
 WELL = {"land": {"water": -40.0, "water_z": [-0.6, 0.0], "mirror": 0.0}, "air": air([
-    {"from": [2.6, 17.0, 1.4], "to": [-0.7, 0.0, -2.0], "power": 15, "wide": 10, "shaft": 1.3, "gloss": 0.2, "soft": 0.8},
-    {"from": [-0.2, 3.2, 8.0], "to": [1.9, 2.6, 1.0], "power": 0.95, "wide": 21, "soft": 1.0, "shaft": 0.0, "dry": True, "gloss": 0.2},          # 两条断面：往外暗下去，别照到边，不然石头像切了一刀
-    {"from": [0.2, 4.4, 8.0], "to": [-1.9, 3.0, 1.0], "power": 0.95, "wide": 21, "soft": 1.0, "shaft": 0.0, "dry": True, "gloss": 0.2}], [0.0, -1.4], fog_z=[-2.6, 0.2], haze=0.05, spill=0.5, spill_fog=0.3, spill_gloss=0.2, spill_y=5.0),
+    {"from": [2.6, 17.0, 1.4], "to": [-0.7, 0.0, -2.0], "power": 6.4, "wide": 10, "shaft": 2.5, "gloss": 0.2, "soft": 0.8},
+    {"from": [-0.2, 3.2, 8.0], "to": [2.6, 2.6, 1.0], "power": 0.6, "wide": 30, "soft": 1.0, "shaft": 0.0, "dry": True, "gloss": 0.2},          # 两条断面：往外暗下去，别照到边，不然石头像切了一刀
+    {"from": [0.2, 4.4, 8.0], "to": [-2.6, 3.0, 1.0], "power": 0.6, "wide": 30, "soft": 1.0, "shaft": 0.0, "dry": True, "gloss": 0.2}], [0.0, -1.4], fog_z=[-2.6, 0.2], haze=0.05, spill=0.5, spill_fog=0.3, spill_gloss=0.2, spill_y=5.0),
     "rocks": [[-9.2, 2.8, -2.4, 10.6, 26, 1.8, 5, 0.3], [9.2, 2.8, -2.4, 10.6, 26, 1.8, 9, 0.3]], "water": []}
-FLANK = []          # 两边是没凿过的山，黑着
-S['cave_well'] = {**WELL, "items": shaft(-5.62, ('shift', 0), ('pick', 0), ('burst', 0)) + [it('zc_shaft_deck', 0, y, 0, wet=0.4) for y in (-5.62, 0.0, 5.62)] + [it('zc_shaft_ladder', 1.12, y, 0, wet=0.4) for y in (-5.62, 0.0)] + FLANK,
-    "shots": [{"name": "well_play", "view": 10.5, "at": [0.0, 0, 0], "hero": [-0.9, 0.0], "foot": 0.24}, {"name": "well_high", "view": 14.0, "at": [0.0, 0, 0], "hero": [-0.9, 0.0], "foot": 0.36}]}
-W3 = json.loads(json.dumps(WELL)); W3["air"]["fog_z"] = [-7.0, 0.2]; W3["air"]["haze"] = 0.04
-W3["air"]["beams"] += [{"from": [8.5, 12.0, -5.0], "to": [4.6, 1.0, -4.0], "power": 13, "wide": 17, "shaft": 1.6, "gloss": 0.2}]
-W3["rocks"] = [[-9.2, 2.8, -1.1, 10.6, 26, 3.8, 5, 0.3], [9.4, -5.6, -1.6, 11.0, 13.4, 5.4, 9, 0.3], [9.4, 11.8, -1.6, 11.0, 13.0, 5.4, 12, 0.3], [-3.6, 3.0, -4.6, 9.4, 12, 1.2, 14, 0.3], [8.6, -0.7, 0.9, 7.6, 4.2, 1.8, 21, 0.4]]
-S['cave_well3'] = {**W3, "items": shaft(-5.62, ('pick', 0), ('burst', 0), ('seep', 1)) + [it('zc_shaft_deck', 0, y, 0, wet=0.4) for y in (0.0, 5.62)] + [it('zc_cavewall_scoop', 7.4, 0.9, -1.0), it('zc_cavewall_fall', 6.4, 0.6, -6.0)],
-    "shots": [{"name": "well_burst", "view": 10.5, "at": [1.0, 0, 0], "hero": [-0.9, 0.0], "foot": 0.24}]}
-W2 = json.loads(json.dumps(WELL)); W2["air"]["beams"] += [{"from": [-2.6, 4.4, 7.5], "to": [1.35, 3.3, -2.2], "power": 2.0, "wide": 8, "soft": 1.0, "shaft": 0.0, "gloss": 0.5}]          # 右边那片流石在影子里，单给一盏
-S['cave_well2'] = {**W2, "items": shaft(-5.62, ('pick', 1), ('seep', 0), ('shift', 1)) + [it('zc_shaft_deck', 0, y, 0, wet=0.4) for y in (0.0, 5.62)] + [it('zc_shaft_ladder', 1.12, y, 0, wet=0.4) for y in (-5.62, 0.0)] + FLANK,
-    "shots": [{"name": "well_seep", "view": 10.5, "at": [0.0, 0, 0], "hero": [-0.9, 0.0], "foot": 0.24}]}
+def solids(y0, n, left=(), right=()):
+    """井两边没凿过的山，一层一块，左右翻着用；往前挪 22 公分，盖住井壁两头那条边。left、right 写哪几层不放"""
+    return [it('zc_well_solid', 6.06 * k, y0 + 5.62 * i, 0.22, **({"flip": True} if k < 0 else {})) for i in range(n) for k in (-1, 1) if i not in (left if k < 0 else right)]
+S['cave_well'] = {**WELL, "items": shaft(-5.62, ('shift', 0), ('pick', 0), ('burst', 0)) + [it('zc_shaft_deck', 0, y, 0, wet=0.4) for y in (-5.62, 0.0, 5.62)] + [it('zc_shaft_ladder', 1.12, y, 0, wet=0.4) for y in (-5.62, 0.0)] + solids(-5.62, 3),
+    "shots": [{"name": "well_play", "view": 10.5, "at": [-3.1, 0, 0], "hero": [-0.9, 0.0], "foot": 0.24}, {"name": "well_high", "view": 14.0, "at": [-4.0, 0, 0], "hero": [-0.9, 0.0], "foot": 0.36}]}
+W3 = json.loads(json.dumps(WELL)); W3["air"]["fog_z"] = [-7.0, 0.2]; W3["air"]["haze"] = 0.04; W3["air"]["beams"][1].update(wide=24)          # 右边这盏收窄：别扫到塌口外那面壁的右头
+W3["air"]["beams"] += [{"from": [8.5, 12.0, -5.0], "to": [4.6, 1.0, -4.0], "power": 13, "wide": 17, "shaft": 1.6, "gloss": 0.2}, {"from": [3.4, 3.4, 8.5], "to": [5.5, 2.8, 0.0], "power": 0.5, "wide": 13, "soft": 1.0, "shaft": 0.0, "dry": True, "gloss": 0.2}]          # 塌口外头那面壁给一点点，别是死黑
+W3["rocks"] = [[-9.2, 2.8, -1.1, 10.6, 26, 3.8, 5, 0.3], [9.4, -5.6, -1.6, 11.0, 13.4, 5.4, 9, 0.3], [9.4, 11.8, -1.6, 11.0, 13.0, 5.4, 12, 0.3], [-3.6, 3.0, -4.6, 9.4, 12, 1.2, 14, 0.3], [9.4, -0.7, 0.9, 7.6, 4.2, 1.8, 21, 0.4]]
+S['cave_well3'] = {**W3, "items": shaft(-5.62, ('pick', 0), ('burst', 0), ('seep', 1)) + [it('zc_shaft_deck', 0, y, 0, wet=0.4) for y in (0.0, 5.62)] + [it('zc_cavewall_scoop', 7.4, 0.9, -1.0), it('zc_cavewall_fall', 6.4, 0.6, -6.0), it('zc_rock_ramp', 5.3, -0.05, 0.9)] + solids(-5.62, 3, right=(1,)),
+    "shots": [{"name": "well_burst", "view": 10.5, "at": [3.1, 0, 0], "hero": [-0.9, 0.0], "foot": 0.24}]}
+S['cave_well2'] = {**WELL, "items": shaft(-5.62, ('pick', 1), ('seep', 0), ('shift', 1)) + [it('zc_shaft_deck', 0, y, 0, wet=0.4) for y in (0.0, 5.62)] + [it('zc_shaft_ladder', 1.12, y, 0, wet=0.4) for y in (-5.62, 0.0)] + solids(-5.62, 3),
+    "shots": [{"name": "well_seep", "view": 10.5, "at": [3.1, 0, 0], "hero": [-0.9, 0.0], "foot": 0.24}]}
 for k, d in S.items():
     t = text(d); assert json.loads(t) == json.loads(json.dumps(d)); open(OUT + k + '.json', 'w').write(t)
 print('写好', list(S))

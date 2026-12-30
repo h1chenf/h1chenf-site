@@ -73,9 +73,9 @@ static void over_paint(Paint& c, v3 p, v3 n, float ao, float edge) {
 	v3 m = G.up(p, 0.045f), q = turned(p, m); const float ca = std::cos(a.ang), sa = std::sin(a.ang);
 	const float run = gn(V(ca * 7.0f + a.i, p.y * 0.55f, sa * 7.0f), 977) + 0.6f * gn(V(ca * 19.0f + a.i, p.y * 1.1f, sa * 19.0f), 978), big = gn(V(ca * 1.7f, p.y * 0.9f, sa * 1.7f + a.i), 979);
 	const float wet = step01(-0.20f, 0.45f, run + 0.7f * big + 0.35f * (0.6f - ao));                       // 还淌着水的那几绺：黑，亮
-	float t = 0.235f * std::pow(FINE().tone(q, m, 0), 0.75f) * (1.0f + 0.35f * big + 0.40f * steps_(p, a)) * mix(0.42f, 1.0f, step01(0.10f, 0.75f, ao)) * (1.0f + 0.55f * edge);
+	float t = 0.140f * std::pow(FINE().tone(q, m, 0), 0.75f) * (1.0f + 0.35f * big + 0.40f * steps_(p, a)) * mix(0.42f, 1.0f, step01(0.10f, 0.75f, ao)) * (1.0f + 0.55f * edge);
 	t *= mix(1.0f, 0.30f, wet) * mix(1.0f, 1.22f, step01(0.25f, 0.75f, n.y)) * mix(1.0f, 0.50f, step01(-0.15f, -0.65f, n.y)) * mix(0.62f, 1.0f, step01(0.0f, 0.30f, a.t * 1.8f));
 	c.alb = mix(c.alb, V(1.02f, 1.0f, 0.95f) * clampf(t, 0.02f, 0.75f), k);
-	c.rough = mix(c.rough, clampf(mix(0.78f, 0.34f, wet) + 0.3f * FINE().rough(q, m, 0), 0.24f, 1.0f), k);
+	c.rough = mix(c.rough, clampf(mix(0.82f, 0.44f, wet) + 0.3f * FINE().rough(q, m, 0), 0.24f, 1.0f), k);
 	c.damp = mix(c.damp, sat(0.25f + 0.75f * wet), k);
 }

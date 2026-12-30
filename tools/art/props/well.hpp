@@ -33,6 +33,9 @@
 #ifndef MORE
 #define MORE(p, d) d
 #endif
+#ifndef SOLID_X
+#define SOLID_X 0.0f                                                                // 只有实心断面那块用：它的正中离井正中多远
+#endif
 #ifndef GROWN
 #define GROWN(p) 9.0f
 #endif
@@ -72,6 +75,9 @@ static float footholds(float s, float y, float at, float sway, float from, float
 // ---------------- 井里那一面 ----------------
 struct spot { float d, s, y; };                                                    // 离井里那面多远（正的在石头里）、绕着井壁走到哪（正中后墙是 0，左负右正）、多高
 static spot inner(v3 p) {
+#ifdef SOLID
+	return {9.0f, p.x * 0.9f, p.y};                                                 // 没凿过的山，没有井
+#endif
 	const float w = own(p.y), side = p.x - w * SHIFT(p.y) < 0 ? -1.0f : 1.0f;
 	const float x = std::fabs(p.x - w * SHIFT(p.y)), a = HALF + w * WIDE(p.y, side) + 0.030f * gn(V(side * 3.0f, p.y * 0.9f, 0.4f), 305) * w, b = BACK + w * DEEP(p.y), z = p.z + 0.05f;
 	if (z >= 0) return {x - a + 0.40f * step01(0.34f, 0.80f, z), side * (3.35f + z), p.y};                  // 再往前归那一圈沿管：一层探进来、一层崩掉
@@ -108,12 +114,12 @@ static float picks(float s, float y, float t, float h, int i, float* patch) {
 	const uint32_t id = hsh(k, i, 3, 324);
 	const float ang = 1.02f + 0.34f * (rnd(id) - 0.5f), ca = std::cos(ang), sa = std::sin(ang), wide = mix(0.058f, 0.088f, rnd(mixh(id + 1)));
 	const float along = at * ca - yy * sa, across = at * sa + yy * ca;                                         // 从左上往右下。光多半从右上来，印子要是也从右上往左下，就跟光一个方向，什么都看不见
-	const float u = across / wide + 0.26f * gn(V(along * 1.6f, across * 1.3f, (float)k), 325) + 7.0f * rnd(mixh(id + 2));
+	const float u = across / wide + 0.85f * gn(V(along * 1.1f, across * 3.4f, (float)k), 325) + 0.24f * gn(V(along * 3.7f, across * 5.3f, (float)k), 330) + 7.0f * rnd(mixh(id + 2));          // 一道跟一道斜得差几度、有宽有窄，别像拿尺子打的
 	const int j = (int)std::floor(u); const float f = u - j;
 	const float v = along / mix(0.24f, 0.60f, rnd(hsh(j, k, i, 326))) + 9.0f * rnd(hsh(j, k, i, 327)); const int m = (int)std::floor(v); const float g = v - m;
-	const float line = mix(0.70f, 1.20f, rnd(hsh(j, k, i, 329))), hit = line * mix(0.80f, 1.12f, rnd(hsh(j, m, k + i * 13, 328)));
+	const float lk = rnd(hsh(j, k, i, 329)), hk = rnd(hsh(j, m, k + i * 13, 328)), line = lk < 0.20f ? 0.22f : mix(0.70f, 1.15f, lk), hit = line * (hk < 0.24f ? 0.10f : mix(0.70f, 1.12f, hk));          // 隔几道浅一道，隔几凿断一截
 	*patch = rnd(mixh(id + 3));
-	return 0.0145f * hit * mix(1.0f, 0.74f, g) * (1.0f - sqr(2.0f * f - 1.0f)) * mix(0.75f, 1.15f, *patch);
+	return 0.0092f * hit * mix(1.0f, 0.74f, g) * (1.0f - sqr(2.0f * f - 1.0f)) * mix(0.75f, 1.15f, *patch);
 }
 static inline float bare_at(float s, float y) { return sat(BARE(s, y)); }
 // 井里那面的起伏（正的往井里鼓）
@@ -144,7 +150,7 @@ template <class S> static inline float stack(float b, S side) {
 }
 static float section(v3 p, float* lip_) {
 	const float b = bed(p), a = std::fabs(p.x); const bool left = p.x - own(p.y) * SHIFT(p.y) < 0;
-	const float ox = p.x + OFF * 5.0f, sx = left ? -6.0f + OFF * 5.0f : -0.4f + OFF * 5.0f;
+	const float ox = p.x + OFF * 5.0f, sx = (left ? -6.0f : SOLID_X > 0 ? 3.0f : -0.4f) + OFF * 5.0f;
 	const shard k = shards(ox, b, sx, -0.8f, sx + 6.4f, 6.6f, 6, 47 + (int)(OFF * 9.0f) + (left ? 0 : 100), left ? 0.30f : -0.26f, 0.0f, [](float, float, float x, float y) { return step01(2.2f, 1.0f, std::fmin(x, y)) * 0.95f + 0.05f; });
 	const float rough = 0.8f * shard_out(k, ox, b, 0.24f, 0.28f, 0.20f, 0.018f) + 0.05f * gn(V(ox * 0.7f, b * 0.9f, 2.0f), 92);
 	const float same = 0.10f * gn(V(a * 0.9f, 1.1f, 0.6f), 341) + 0.05f * gn(V(a * 2.7f, 1.1f, 0.6f), 342);          // 接头上的样子，左右一样
@@ -173,6 +179,9 @@ static float solid(v3 p) {
 	const float d = -q.d - (std::fabs(q.d) < 0.5f ? relief_in(q, p) : 0.0f);
 	return smax(d, section(p, nullptr), 0.02f);
 }
+#ifdef SOLID
+static float shape(v3 p) { return SOLID(p); }
+#else
 static float shape(v3 p) {
 	float d = solid(p);
 	d = MORE(p, d);
@@ -182,9 +191,12 @@ static float shape(v3 p) {
 	d = std::fmax(d, std::fabs(p.x) - OUTER + 0.05f * gn(V(p.y * 1.3f, 0.2f, p.z), 361));
 	return std::fmax(d, -BACK - 0.86f - p.z);
 }
+#endif
 #ifndef OWN_FALLS                                                                  // 有掉下来的石块就写 OWN_FALLS，自己写 turned()
 static v3 turned(v3 p, v3& n) { return facing(p, n); }
 #endif
+// 每层台子往上两米，人够得着、踩得着，上上下下多少年，印子蹭平了
+static inline float rubbed(float s, float y) { const float at = s + OFF * 3.0f; return step01(2.30f, 1.60f, y + 0.34f * gn(V(at * 0.8f, 0.4f, 1.1f), 373) + 0.12f * gn(V(at * 2.9f, y * 1.3f, 0.3f), 374)); }
 // 这儿是不是井里凿出来的那面（0 到 1）：前头的断面、崩掉的地方都不算
 static float hewn_at(v3 p, spot* where = nullptr) {
 	const spot q = inner(p); if (where) *where = q;
@@ -252,7 +264,8 @@ static inline float cut_at(v3 p, float* patch) {
 	if (w < 0.01f) return 0.0f;
 	float t, h; const int i = lift_of(q.s, q.y, &t, &h);
 	const float worn = step01(0.46f, 0.16f, gn(V(q.s * 0.7f + OFF, q.y * 0.45f, 2.3f), 371));                       // 水常年淌过的地方磨浅了
-	return w * mix(0.35f, 1.0f, worn) * picks(q.s, q.y, t, h, i, patch);
+	const float few = 0.10f + 0.55f * step01(0.12f, 0.34f, gn(V((q.s + OFF * 3.0f) * 1.6f, q.y * 1.1f, 3.3f), 375));          // 磨过的地方只剩浅浅几道
+	return w * mix(0.60f, 1.0f, worn) * mix(1.0f, few, rubbed(q.s, q.y)) * picks(q.s, q.y, t, h, i, patch);
 }
 #ifndef OVER_SKIN                                                                  // 墙上另外长了东西（流石）的，自己管自己那层皮
 #define OVER_SKIN(p, old) old
@@ -265,8 +278,8 @@ static float skin(v3 p) {
 }
 static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 	Paint c = rock_coat(p, n, flow, ao, cave, edge);
-	float patch; const float cut = cut_at(p, &patch), w = hewn_at(p);
-	c.alb = c.alb * mix(1.0f, (1.0f - 0.32f * sat(cut / 0.014f)) * mix(0.80f, 1.12f, patch) * 1.12f, w);                 // 印子底下积着黑，棱上磨得发白；一片跟一片深浅差一点
+	float patch; const spot q = inner(p); const float cut = cut_at(p, &patch), w = hewn_at(p);
+	c.alb = c.alb * mix(1.0f, (1.0f - 0.28f * sat(cut / 0.0085f)) * mix(0.80f, 0.97f, patch) * mix(1.0f, 0.86f, rubbed(q.s, q.y)), w);                 // 印子底下积着黑，棱上磨得发白；一片跟一片深浅差一点
 	OVER_PAINT(c, p, n, ao, edge);
 	return c;
 }

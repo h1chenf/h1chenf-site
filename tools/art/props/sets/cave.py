@@ -73,6 +73,16 @@ def shaft(c, n):
     return np.where(butt(c, n), 0.05, k)
 
 
+def butt_solid(c, n):
+    """实心断面看不见的几面：后头、左右、上下"""
+    return (n[:, 2] < -0.40) | (c[:, 2] < -0.45) | (c[:, 0] < -2.80) | (c[:, 0] > 1.85) | ((np.abs(n[:, 1]) > 0.75) & ((c[:, 1] < 0.13) | (c[:, 1] > 5.54)))
+
+
+def outward(c, n):
+    """实心断面：挨着井的两米给足，往外越来越少，反正是黑的"""
+    return np.where(butt_solid(c, n), 0.05, np.clip(1.0 - (c[:, 0] + 0.6) / 1.6, 0.22, 1.0))
+
+
 SETS = {
     'zc_mouth_split': dict(size=2048, rays=16, pieces=[dict(src='mouth_split', faces=20000, dense=1.0, step=0.028, far=1.6, careful=True, see=SEE, near=front(3.3, -1.25), crowd=(3.0, 4.2, 1.5, -1.3, 0.35), rain=(160000, 0.020, 500, 0.998))]),
     'zc_mouth_brow': dict(size=2048, rays=16, pieces=[dict(src='mouth_brow', faces=20000, dense=1.0, step=0.026, far=1.6, careful=True, see=SEE, near=front(3.3, -1.25), crowd=(3.2, 2.8, 1.5, -1.3, 0.35), rain=(160000, 0.020, 500, 0.998))]),
@@ -104,5 +114,6 @@ SETS = {
     'zc_well_pick': dict(size=2048, rays=16, pieces=[dict(src='well_pick', faces=17000, dense=1.0, step=0.019, far=1.1, careful=True, least=0.001, see=SEE, near=shaft, dull=butt, rain=(120000, 0.018, 500, 0.998))]),
     'zc_well_shift': dict(size=2048, rays=16, pieces=[dict(src='well_shift', faces=17000, dense=1.0, step=0.019, far=1.1, careful=True, least=0.001, see=SEE, near=shaft, dull=butt, rain=(120000, 0.018, 500, 0.998))]),
     'zc_well_seep': dict(size=2048, rays=16, pieces=[dict(src='well_seep', faces=19000, dense=1.0, step=0.019, far=1.1, careful=True, least=0.001, see=SEE, near=shaft, dull=butt, rain=(120000, 0.018, 500, 0.998))]),
+    'zc_well_solid': dict(size=1024, rays=16, pieces=[dict(src='well_solid', faces=7000, dense=1.0, step=0.022, far=1.1, careful=True, least=0.001, see=SEE, near=outward, dull=butt_solid, rain=(50000, 0.018, 500, 0.998))]),
     'zc_well_burst': dict(size=2048, rays=16, pieces=[dict(src='well_burst', faces=19000, dense=1.0, step=0.019, far=1.1, careful=True, least=0.001, see=SEE, near=shaft, dull=butt, rain=(120000, 0.018, 500, 0.998))]),
 }
