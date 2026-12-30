@@ -9,9 +9,8 @@ const BODY: Shader = preload("res://rooms/film/shade/body.gdshader")
 const BODY_MELT: Shader = preload("res://rooms/film/shade/melt.gdshader")
 const INK: Shader = preload("res://rooms/film/shade/ink.gdshader")
 const COAT: Shader = preload("res://rooms/film/shade/coat.gdshader")
-const REAL: Array[String] = ["sword", "thread"]  ## 主角身上的真东西：网格名字里带这几个字的，淋得湿、照得亮，比他浅
+const REAL: Array[String] = ["sword", "thread"]  ## 主角身上的真东西：网格名字里带这几个字的，照它自己的颜色画，淋得湿、照得亮，比他浅
 const DEEP: float = 0.10             ## 他自己（身子、衣服、头发）的底色压到几成
-const PALE: float = 0.30             ## 真东西的底色压到几成
 const STAR: Color = Color(2.6, 1.55, 0.55)       ## 金芒在这间换成檐下那盏灯的颜色，画面里才只有一种火；亮过 1 才起光晕
 const BURST: float = -0.04           ## 敌人挨刀，轮廓往外炸开四厘米（见 shade/body.gdshader）。负的：鹤那份网格的法线全是朝里的，量过
 const BACK: Array[float] = [0.7, 0.42, 0.2]      ## 挨完以后一格一格收回来，还剩几成
@@ -58,7 +57,7 @@ func _coat(own: BaseMaterial3D, real: bool) -> ShaderMaterial:
 	var m: ShaderMaterial = ShaderMaterial.new()
 	m.shader = COAT
 	m.set_shader_parameter("real", float(real))
-	m.set_shader_parameter("ink", own.albedo_color.srgb_to_linear().get_luminance() * (PALE if real else DEEP))
+	m.set_shader_parameter("ink", own.albedo_color.srgb_to_linear().get_luminance() * (1.0 if real else DEEP))
 	m.set_shader_parameter("rough", own.roughness)
 	m.set_shader_parameter("iron", own.metallic)
 	m.set_shader_parameter("sheen", sheen)

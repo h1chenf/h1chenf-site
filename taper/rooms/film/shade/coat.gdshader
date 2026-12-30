@@ -59,7 +59,8 @@ void fragment() {
 	float lit = burst == 0.0 ? 1.0 : 0.0;            // 挨刀那几格就是一团黑墨，什么光都不吃
 	float graze = pow(1.0 - clamp(abs(facing), 0.0, 1.0), 2.4);
 	float fe = iron * arm.b;
-	ALBEDO = vec3((y * ink * (1.0 - fe) + fuzz * graze * (1.0 - real)) * mix(1.0, inside, back) * lit);
+	ALBEDO = vec3((y * ink + fuzz * graze * (1.0 - real)) * mix(1.0, inside, back) * lit);
+	METALLIC = fe;
 	ROUGHNESS = clamp(arm.g * rough, mix(matte, 0.2, real), 1.0);
 	AO = arm.r;
 	AO_LIGHT_AFFECT = 0.6;
