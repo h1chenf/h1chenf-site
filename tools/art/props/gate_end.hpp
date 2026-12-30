@@ -8,7 +8,7 @@ static const lumpq BITS[] = { knock({{-9.75f, 0.22f, -1.55f}, {0.72f, 0.42f, 0.5
 static float bits(v3 w) { float d = 9; for (const lumpq& q : BITS) d = std::fmin(d, lump_d(w, q)); return d + 0.022f * chips(w, 0.26f, 49); }
 static float mud(v3 w) {                                     // 脚边挤起来的泥：洞口两边高、洞口当中平，往前低到路面底下去
 	const float side = step01(0.2f, 1.6f, poly_d(w.x, 0.6f, HOLE, 13));
-	const float h = -0.05f + 0.34f * side * step01(-0.75f, -1.75f, w.z) + 0.10f * gn(w * V(0.6f, 0, 0.8f), 81) + 0.04f * gn(w * V(2.1f, 0, 2.1f), 82) - 0.45f * step01(-1.05f, -0.55f, w.z);
+	const float h = -0.05f + 0.34f * side * step01(-0.75f, -1.75f, w.z) + 0.10f * gn(w * V(0.6f, 0, 0.8f), 81) + 0.04f * gn(w * V(2.1f, 0, 2.1f), 82) - 0.45f * step01(-1.05f, -0.55f, w.z) - 0.70f * step01(9.0f, 9.9f, w.x);      // 右边沿以外不许再有泥
 	return (w.y - h) * 0.93f;
 }
 // 两件当中那道缝：洞顶正上头一道立着的裂面，每层石头各断各的，错在层理上
