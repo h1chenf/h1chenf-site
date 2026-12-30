@@ -1,0 +1,156 @@
+# 网站上除了设定正文以外的字都在这里：改一句说明、换一张图、调章节，不用碰代码。
+# 正文来自 docs/，改 docs/ 就行。
+
+url = "https://h1chenf.com"
+name = "烛城"
+latin = "Taper"
+maker = "h1chenf"
+description = "《烛城》（Taper）设定集：一座终年下雨的山城。世界观、剧情、角色、美术、战斗、关卡与声音。"
+facts = ["横版动作", "Godot 4", "单人开发", "开发中"]
+gloss = "Taper：细蜡烛；也是“逐渐变细、渐渐消失”。"
+notice = "所有设定都在开发中，随时可能改动"
+
+# 首页那一段话，一句一行
+brief = [
+  "一座终年下雨的山城，",
+  "人死后影子贴着城中心的烛塔往上爬，",
+  "被忘得越多爬得越高，走进塔顶的火才算安息。",
+  "送行人死在塔里，",
+  "缝影匠灯芯用自己的影子当线把他缝回来，",
+  "送他走完最后一程；",
+  "他每碎一次，她就少一段记忆。",
+]
+
+# 首页最顶上，火跟前那几句（照 docs/01「烛塔与爬塔」）
+flame = ["世上所有的灯", "都会把东西照出影子，", "唯独这盏火照到的地方", "什么影子都没有。"]
+
+
+# 七章。rise：这一章在塔的多高处，0 是塔脚，1 是塔顶
+[[chapter]]
+file = "01-世界观.md"
+id = "world"
+title = "世界观"
+rise = 0.03
+
+[[chapter]]
+file = "02-剧情.md"
+id = "story"
+title = "剧情"
+rise = 0.15
+
+[[chapter]]
+file = "03-角色.md"
+id = "people"
+title = "角色"
+rise = 0.27
+
+[[chapter]]
+file = "04-美术.md"
+id = "art"
+title = "美术"
+rise = 0.40
+
+[[chapter]]
+file = "05-战斗.md"
+id = "combat"
+title = "战斗"
+rise = 0.53
+
+[[chapter]]
+file = "06-地图与关卡.md"
+id = "map"
+title = "地图与关卡"
+rise = 0.66
+
+[[chapter]]
+file = "07-音乐与声音.md"
+id = "sound"
+title = "音乐与声音"
+rise = 0.79
+
+
+# 首页的实机画面，照他走的路排：从窗里翻出来，一路走到城外。
+# focus：手机竖着看时图会裁窄，留哪一块（0 最左，100 最右）
+[[shot]]
+image = "game-window.webp"
+focus = 10
+title = "从修锁铺翻窗出来"
+alt = "主角从亮着灯的窗下跑过"
+
+[[shot]]
+image = "game-bridge.webp"
+focus = 37
+title = "村里的风雨廊桥"
+alt = "主角跑过村里的风雨廊桥"
+
+[[shot]]
+image = "game-lanterns.webp"
+focus = 40
+title = "灯笼铺和寨门"
+alt = "挂满灯笼的铺子和寨门"
+
+[[shot]]
+image = "game-cliff.webp"
+focus = 66
+title = "出村以后，第一次看见针塔"
+alt = "雨中的崖边路，远处群山后立着白色的针塔"
+
+[[shot]]
+image = "game-wall.webp"
+focus = 45
+title = "残墙上一直在挥手的薄影"
+alt = "残墙上贴着一道挥手的薄影"
+
+[[shot]]
+image = "game-pavilion.webp"
+focus = 47
+title = "城外残亭，濡墨鹤"
+alt = "残破的亭子里站着一只无头的长喙墨兽"
+
+[[shot]]
+image = "game-crane.webp"
+focus = 62
+title = "对着它的腿出刀"
+alt = "主角弓步出刀，刀尖指向濡墨鹤的腿"
+
+
+# 章节里的配图，插在那个小节的标题下面
+[[figure]]
+at = "people/主角外形"
+image = "luoying-v1.webp"
+alt = "裸影的早期概念图"
+title = "裸影"
+note = "早期概念图"
+shape = "tall"
+
+[[figure]]
+at = "combat/八个技能"
+image = "skills.webp"
+alt = "缠丝、翻鹞、穿针三个技能的逐格画面"
+title = "缠丝、翻鹞、穿针"
+note = "逐格画面"
+shape = "wide"
+
+
+# 有些表格换一种摆法更好读。表头对不上时自动退回普通表格，不会出错。
+[[special]]
+at = "combat/越死越重"
+as = "stages"
+columns = ["阶段", "碎过几次", "外观", "强在哪", "招架"]
+
+[[special]]
+at = "people/洇影：已经在游戏里的"
+as = "foes"
+columns = ["名字", "类别", "样子", "怎么打"]
+image = "foes.webp"
+note = "实机画面"
+
+[[special]]
+at = "map/从村子到塔"
+as = "route"
+columns = ["地方", "样子", "谁守着"]
+
+[[special]]
+at = "combat/刀谱九招"
+as = "moves"
+columns = ["招式", "怎么出", "样子"]

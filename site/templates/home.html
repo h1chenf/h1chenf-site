@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}{{ site.name }} {{ site.latin }} · 设定集{% endblock %}
+{% block class %}home{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ asset('css/home.css') }}">
+{% for f in ['shape', 'paint', 'shaders', 'scene'] %}
+<link rel="modulepreload" href="{{ asset('js/tower/' ~ f ~ '.js') }}">
+{% endfor %}
+<script>
+/* 旧网站的地址（#world、#world-3）转到现在的章节页 */
+(function (old) { var to = old[decodeURIComponent(location.hash.slice(1))]; if (to) location.replace(to); })({{ old|tojson }});
+</script>
+{% endblock %}
+{% block main %}
+<canvas class="night" id="night" data-hero="{{ asset('images/hero-idle.webp') }}" data-folk="{{ asset('images/folk.webp') }}" data-poster="{{ asset('images/poster.webp') }}" aria-hidden="true"></canvas>
+<noscript><img class="night lit" src="{{ asset('images/poster.webp') }}" alt=""></noscript>
+
+<main id="main">
+  <section class="open" id="top">
+    <div class="title">
+      <h1>{{ 'mark'|svg }}</h1>
+      <div class="side">
+        {{ 'taper'|svg }}
+        <p>{% for f in site.facts %}<span>{{ f }}</span>{% endfor %}</p>
+      </div>
+    </div>
+    <a class="down" href="#brief">往下滚</a>
+  </section>
+
+  <section class="brief" id="brief" aria-label="一段话">
+    <p>{% for line in site.brief %}<span>{{ line }}</span>{% endfor %}</p>
+    <p class="gloss">{{ site.gloss }}</p>
+  </section>
+
+  <section class="walk" id="shots" aria-labelledby="shots-h">
+    <div class="stage">
+      <header><h2 id="shots-h">实机画面</h2><p>开发中，画风还在对比</p></header>
+      <div class="road" tabindex="-1">
+        <ol>
+          {% for s in site.shot %}
+          {% set p = picture(s.image) %}
+          <li><figure><a href="{{ p.src }}" data-zoom><img src="{{ p.src }}" width="{{ p.w }}" height="{{ p.h }}" alt="{{ s.alt }}" loading="lazy" decoding="async" style="--focus:{{ s.focus }}%"></a><figcaption>{{ s.title }}</figcaption></figure></li>
+          {% endfor %}
+        </ol>
+      </div>
+      <div class="ground" aria-hidden="true"><i class="runner" data-run="{{ asset('images/hero-run.webp') }}" data-stand="{{ asset('images/hero-stand.webp') }}"></i></div>
+      <nav class="steps" aria-label="实机画面"><button type="button" data-step="-1" aria-label="上一张"><kbd>A</kbd></button><button type="button" data-step="1" aria-label="下一张"><kbd>D</kbd></button></nav>
+    </div>
+  </section>
+
+  <section class="climb" id="climb" aria-label="设定集">
+    {% for c in chapters %}
+    <article class="stop" id="stop-{{ c.id }}" data-rise="{{ c.rise }}">
+      <div>
+        <h2><a href="{{ url(c.id) }}">{{ ('no' ~ loop.index)|svg }}<span>{{ c.title }}</span></a></h2>
+        <ul>{% for s in c.sections %}<li><a href="{{ url(c.id, s.id) }}">{{ s.title }}</a></li>{% endfor %}</ul>
+      </div>
+    </article>
+    {% endfor %}
+    <nav class="needle" aria-label="塔上的位置">
+      <ol>{% for c in chapters %}<li style="--rise:{{ c.rise }}"><a href="#stop-{{ c.id }}"><span>{{ c.title }}</span></a></li>{% endfor %}</ol>
+      <i class="me" aria-hidden="true"></i>
+    </nav>
+  </section>
+
+  <section class="flame" id="flame" data-rise="1">
+    <p>{% for line in site.flame %}<span>{{ line }}</span>{% endfor %}</p>
+  </section>
+</main>
+<footer class="end">
+  <p class="small">{{ 'mark'|svg }}{{ 'taper'|svg }}</p>
+  <p>© 2026 {{ site.maker }}</p>
+  <p>{{ site.notice }}</p>
+</footer>
+{% endblock %}
+{% block scripts %}<script type="module" src="{{ asset('js/home.js') }}"></script>{% endblock %}

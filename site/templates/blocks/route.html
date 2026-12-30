@@ -1,0 +1,11 @@
+{# 从村子到塔：一条线串起来的几个地方 #}
+<ol class="route">
+  {% for place, look, guard in rows %}
+  {% set part = place.split('·') %}
+  <li{% if guard|striptags|trim %} class="held"{% endif %}>
+    <h3>{% if part|length > 1 %}<small>{{ part[0]|trim|safe }}</small>{% endif %}{{ part[-1]|trim|safe }}</h3>
+    <p>{{ look|safe }}</p>
+    {% if guard|striptags|trim %}<p class="guard">{{ guard|safe }}</p>{% endif %}
+  </li>
+  {% endfor %}
+</ol>

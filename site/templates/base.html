@@ -1,0 +1,62 @@
+{# 每一页共用的外壳：头、顶上那一条、目录、搜索 #}
+<!DOCTYPE html>
+<html lang="zh-CN" data-root="{{ root }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{{ site.name }} {{ site.latin }}{% endblock %}</title>
+<meta name="description" content="{% block description %}{{ site.description }}{% endblock %}">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#050505">
+{% if page != '404' %}
+<link rel="canonical" href="{{ site.url }}/{{ page ~ '/' if page else '' }}">
+{% endif %}
+<meta property="og:type" content="website">
+<meta property="og:title" content="{{ self.title() }}">
+<meta property="og:description" content="{{ self.description() }}">
+<meta property="og:image" content="{{ site.url }}/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="{{ root }}favicon.svg" type="image/svg+xml">
+<link rel="preload" href="{{ asset('fonts/fangsong.woff2') }}" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{{ asset('fonts/serif.woff2') }}" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face { font-family: "Zhucheng Fangsong"; src: url("{{ asset('fonts/fangsong.woff2') }}") format("woff2"); font-display: swap; }
+@font-face { font-family: "Zhucheng Fangsong More"; src: url("{{ asset('fonts/fangsong-more.woff2') }}") format("woff2"); font-display: swap; unicode-range: U+4E00-9FFF; }
+@font-face { font-family: "Zhucheng Serif"; src: url("{{ asset('fonts/serif.woff2') }}") format("woff2"); font-display: swap; }
+@font-face { font-family: "Zhucheng Serif More"; src: url("{{ asset('fonts/serif-more.woff2') }}") format("woff2"); font-display: swap; unicode-range: U+4E00-9FFF; }
+</style>
+<link rel="stylesheet" href="{{ asset('css/base.css') }}">
+<noscript><style>[data-search], [data-lamp], .steps { display: none; }</style></noscript>
+{% block head %}{% endblock %}
+</head>
+<body class="{% block class %}{% endblock %}">
+<a class="skip" href="#main">跳到正文</a>
+<header class="bar">
+  <a class="maker" href="{{ url('') }}" aria-label="{{ site.maker }}，回首页">{{ 'maker'|svg }}</a>
+  <nav class="tools" aria-label="网站">
+    {% block tools %}{% endblock %}
+    <button type="button" data-search aria-keyshortcuts="/">搜索<kbd>/</kbd></button>
+    <button type="button" popovertarget="menu">目录</button>
+  </nav>
+</header>
+
+<div class="menu" id="menu" popover aria-label="目录">
+  <button class="close" type="button" popovertarget="menu" popovertargetaction="hide">关上</button>
+  <ol>
+    {% for c in chapters %}
+    <li style="--i:{{ loop.index0 }}"><a href="{{ url(c.id) }}"{% if c.id == page %} aria-current="page"{% endif %}><span class="wick" aria-hidden="true"></span>{{ ('no' ~ loop.index)|svg }}<b>{{ c.title }}</b></a></li>
+    {% endfor %}
+  </ol>
+  <p><a href="{{ url('') }}">首页</a><a href="{{ url('', 'shots') }}">实机画面</a></p>
+</div>
+
+<dialog class="search" id="search" aria-label="搜索设定">
+  <form method="dialog"><input type="search" name="q" placeholder="搜设定，比如：影穿、灯芯、针塔" autocomplete="off" spellcheck="false" aria-controls="found"><button>关上</button></form>
+  <div id="found" role="listbox" aria-label="搜到的小节"></div>
+</dialog>
+
+{% block main %}{% endblock %}
+<script type="module" src="{{ asset('js/common.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

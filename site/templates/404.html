@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}没有这一页 · {{ site.name }}{% endblock %}
+{% block head %}
+<style>
+/* 灯灭着；手指到“回首页”，火字旁就点起来 */
+.lost { display: grid; place-content: center; justify-items: start; gap: 30px; min-height: 100svh; padding: 110px var(--edge) 70px; }
+.lost .mark { height: clamp(220px, 44svh, 460px); }
+.lost .fire { fill: #26241f; transition: fill .5s; }
+.lost:has(a:is(:hover, :focus-visible)) .fire { fill: var(--fire); }
+.lost h1 { font-size: clamp(28px, 3vw, 40px); }
+.lost p { color: var(--ash); }
+.lost a, .lost button { margin-right: 30px; padding: 8px 0; font-size: 17px; }
+.lost :is(a, button):hover { color: var(--fire); }
+</style>
+{% endblock %}
+{% block main %}
+<main id="main" class="lost">
+  {{ 'mark'|svg }}
+  <div><h1>没有这一页</h1><p>地址写错了，或者那一节改了名字。</p></div>
+  <div><a href="{{ url('') }}">回首页</a><button type="button" data-search>搜设定</button></div>
+</main>
+{% endblock %}
