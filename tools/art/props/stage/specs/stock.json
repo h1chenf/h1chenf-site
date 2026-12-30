@@ -1,0 +1,15 @@
+{
+  "ground": "monastery_stone_floor",
+  "ground_tex": "@STOCK@/tex",
+  "ground_tile": [2.0, 5.0],
+  "items": [
+    {"glb": "@STOCK@/models/rock_moss_set_01.glb", "piece": "_rock01", "tex": "@STOCK@/tex", "at": [-4.2, -0.12, -0.6], "turn": [68, 0, 0], "scale": 0.8},
+    {"glb": "@STOCK@/models/boulder_01.glb", "tex": "@STOCK@/tex", "at": [-1.6, -0.05, -0.4], "turn": [40, 0, 0], "scale": 1.0},
+    {"glb": "@STOCK@/models/rock_moss_set_02.glb", "piece": "_rock07", "tex": "@STOCK@/tex", "at": [2.6, -0.05, -0.4], "turn": [0, 0, 0], "scale": 0.8},
+    {"glb": "@STOCK@/models/dead_tree_trunk_02.glb", "tex": "@STOCK@/tex", "at": [5.6, 0.0, -0.8], "turn": [15, 0, 0], "scale": 0.8}
+  ],
+  "shots": [
+    {"name": "stock_play", "view": 10.5, "at": [0, 0, 0], "hero": [0.6, 0.2]},
+    {"name": "stock_near", "view": 2.6, "at": [-2.6, 0, 0], "foot": 0.22, "tilt": 0.08, "dof": false}
+  ]
+}
