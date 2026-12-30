@@ -238,7 +238,7 @@ func _edges() -> void:
 
 
 ## 跑过它，到了灯那儿：两秒半以后它挥完手塌下去，灯就能歇；它滑回墙上，满血，他再过来还会下来。
-## 挥着手他又走回来，接着打，血不补。离得远可是它走得过去的地方，它照旧跟着。
+## 挥着手他又走回来，接着打，血不补。离得远可是它走得过去的地方，它照旧跟着。两头边上一厘米一厘米站过去：要么打得着他，要么放他走，没有空档。
 func _lets_go() -> void:
 	await _fresh(1.5, 145.0)
 	_cut()
@@ -291,6 +291,19 @@ func _lets_go() -> void:
 		w._wait(1.0)
 		await _until(func() -> bool: return w.state in ["bye", "sweep", "push"], 700)
 		t.ok(w.state in ["sweep", "push"], "站在 %.1f，它走得过去，就一直跟过去" % x, [w.state, w.position.x])
+	for dir: int in [-1, 1]:
+		var stuck: PackedFloat32Array = []
+		for c: int in range(197, 214, 2):
+			await _fresh(1.5)
+			w.position.x = w.left if dir < 0 else w.right
+			var x: float = w.position.x + dir * c / 100.0
+			h.reset(Vector2(x, m.room.height(x)), -dir)
+			h.hp = 3
+			w.passive = false
+			w._wait(1.0)
+			if await _until(func() -> bool: return h.hp < 3 or w.state == "bye", 200) < 0:
+				stuck.append(x)
+		t.ok(stuck.is_empty(), "%s边上，它要么打得着他，要么放他走" % ("左" if dir < 0 else "右"), stuck)
 	m.save.wipe()
 
 

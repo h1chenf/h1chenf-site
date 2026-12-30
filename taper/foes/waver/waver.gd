@@ -23,7 +23,8 @@ const SEND_KEEP: float = 1.05        ## 送到离他这么近为止
 const HP: float = 5.0                ## 平砍五刀（旧 3.5，四刀）
 const CUTS: int = 2                  ## 平砍连着僵它几刀，它就回一下推袖，隔得远推不着就横挥（旧版没有）
 const ANSWER: float = 8.0            ## 最后那一刀只僵几格就回手
-const SPAN: float = 2.1              ## 横挥最远够得着这么远。他在这里头才回手；平砍两刀推完，他最远也就在这儿
+const SPAN: float = 2.1              ## 连砍它两刀，他在这里头它才回手：平砍两刀推完，他最远也就在这儿
+const EDGE: float = 2.0              ## 它走到头了，横挥还打得着这么远（量的是 2.02）。只能少算：多算了，中间会空出一截，它打不着人又不肯走，灯一直歇不了
 const HUG: float = 1.1               ## 近过这个用推袖（旧 0.64；他现在的平砍停在一米二外头，照旧数永远用不上）
 const BEHIND: float = 1.34           ## 在它身后，近过这个就回身推袖
 const REACH: float = 1.575           ## 近过这个就横挥
@@ -274,7 +275,7 @@ func _act(rate: float) -> float:
 
 ## 他在它够不着的地方：它走到头，伸长了也打不着。
 func _out_of_reach() -> bool:
-	return player.position.x > right + SPAN or player.position.x < left - SPAN
+	return player.position.x > right + EDGE or player.position.x < left - EDGE
 
 
 func _he_comes() -> bool:
@@ -308,7 +309,7 @@ func _decide() -> void:
 	var dx: float = player.position.x - position.x
 	if absf(dx) < HUG or dx * facing < 0.0 and absf(dx) < BEHIND:
 		_start("push")
-	elif absf(dx) <= (REACH if _room() > 0.01 else SPAN):         # 到头了，再往前够不着他就不等了
+	elif absf(dx) <= (REACH if _room() > 0.01 else EDGE):         # 到头了，再往前够不着他就不等了
 		_start("sweep")
 	else:
 		_go("near")
