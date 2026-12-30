@@ -1198,8 +1198,10 @@ func _land(dir: int) -> void:
 			mt = int(mv["slam"])
 			_vy = 0.0
 		elif mv.has("land") and mt >= int(mv.get("rise", 0)) + 3:
-			if mt > _last_cut(mv):
-				mt = maxi(mt, int(mv["land"]))   # 刀都出完了：接着放落地、收刀
+			if mt > _last_cut(mv):              # 刀都出完了：接着放落地、收刀
+				if int(mv["land"]) - mt > 2:      # 落在窗台这样的高处，比编的早几格落地：没放的那几格揉过去，刀不从头顶一下到地上
+					figure.blend(mini(int(mv["land"]) - mt, 6))
+				mt = maxi(mt, int(mv["land"]))
 			elif mt < int(mv["land"]):
 				_drop_move()
 				_landed = 12
