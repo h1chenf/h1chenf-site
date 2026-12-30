@@ -223,6 +223,8 @@ func _glb(path: String) -> Node:
 func _skin(it: Dictionary, mat: String) -> ShaderMaterial:
 	var dir: String = it.get("tex", str(it["glb"]).get_base_dir().path_join("../tex"))
 	var name_: String = it.get("mat", mat)
+	if not FileAccess.file_exists(dir.path_join(name_ + "_alb.jpg")) and not FileAccess.file_exists(dir.path_join(name_ + "_alb.png")):
+		name_ = str(it["glb"]).get_file().get_basename()      # 扫描件的网格名后头多一截，贴图照文件名找
 	var key: String = "%s/%s|%s" % [dir, name_, [it.get("wet", 0.35), it.get("damp", 0), it.get("lift", 1.0), it.get("bump", 1.0), it.get("rough", 1.0), it.get("leaf", false), it.get("grime", 0)]]
 	if skins.has(key):
 		return skins[key]
