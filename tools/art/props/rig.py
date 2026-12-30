@@ -21,13 +21,20 @@ def lash(k, parts, at, axis, turns, pitch, r, start=0.0, n=20, sink=0.10, wob=0.
             L.shape(p['id'], len(q), F32(np.stack([np.full(len(q), s0), x * np.cos(q), x * np.sin(q)], 1)), o)
             lo, hi = np.where(o < 0, x, lo), np.where(o < 0, hi, x)
         u, v = hi * np.cos(q), hi * np.sin(q)
-        rings.append((N['c'][i] + N['a'][i] * u[:, None] + N['b'][i] * v[:, None], N['t'][i].astype(float)))
+        rings.append((N['c'][i] + N['a'][i] * u[:, None] + N['b'][i] * v[:, None], N['t'][i].astype(float), s0, float(p['L'])))
     out = []
     for gg, hh in zip(g, h):
         d = a * np.cos(gg) + b * np.sin(gg); best, bp = -1e9, None
-        for P, t in rings:
-            f = (P - at) @ axis - hh
-            X = P - t * (f / (t @ axis if abs(t @ axis) > 0.15 else 0.15 * np.sign(t @ axis + 1e-9)))[:, None]
+        for P, t, s0, L_ in rings:
+            ta = t @ axis
+            m_ = -((P - at) @ axis - hh) / (ta if abs(ta) > 0.15 else 0.15 * np.sign(ta + 1e-9))     # 顺着木头挪多远才落到这个平面上
+            X, s = P + t * m_[:, None], s0 + m_
+            for e, out_ in ((0.0, s < 0), (L_, s > L_)):                  # 挪过了木头的头，那儿就没有木头了：只留到头为止的那几点，别让绳子兜着一截空气
+                if out_.any():
+                    i = np.where(out_ != np.roll(out_, -1))[0]; i1 = (i + 1) % len(s); w = ((e - s[i]) / (s[i1] - s[i]))[:, None]
+                    X, s = np.concatenate([X[~out_], X[i] * (1 - w) + X[i1] * w]), np.concatenate([s[~out_], np.full(len(i), e)])
+                    break
+            if not len(X): continue
             w = X @ d; j = int(np.argmax(w))
             if w[j] > best: best, bp = w[j], X[j]
         out.append(bp + d * r * (1 - sink))
