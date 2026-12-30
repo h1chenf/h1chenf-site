@@ -75,6 +75,7 @@ static const coat& MAIN() { static const coat c("marble_cliff_05", 0.95f, 0.80f,
 #include "dress.hpp"
 static const field& APART() { static const field f = whose([](v3 p) { return loose(p) - cracked(warped(p, 2.0f, 0.13f, 1), S, form); }); return f; }
 extern "C" void prepare() {
+	SHUT = 0.13f;
 	quarry(BOX, {0.030f, 0.0100f, 2.2f, 520, 0.0011f, 0.100f, 1.8f}, base, [](v3 p, v3 n) {
 		return (n.y > -0.25f ? 1.0f : 0.0f) * (1.0f - 0.8f * fresh(p)) * zone(p) * step01(0.4f, 1.2f, p.y) * step01(-0.7f, -0.2f, p.z); });
 }

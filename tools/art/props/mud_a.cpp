@@ -49,10 +49,18 @@ static void grow() {
 	}
 }
 static std::vector<float> MAP, WET; static const float CELL = 0.010f; static int MX, MZ;
+// 泥滩的样子：几片大小不一的泥连在一起，前头伸出两条泥舌，边上散着两小片。x、z 是中心，rx、rz 是半径
+struct lobe { float x, z, rx, rz, turn; };
+static const lobe LOBE[] = { {-1.55f, 5.15f, 2.55f, 1.55f, 0.10f}, {1.75f, 4.95f, 1.75f, 1.30f, -0.12f}, {3.35f, 6.25f, 0.95f, 0.75f, 0.5f}, {-2.35f, 7.55f, 1.75f, 0.62f, -0.22f}, {0.55f, 7.05f, 1.35f, 0.85f, 0.35f}, {2.45f, 8.35f, 1.15f, 0.42f, 0.18f}, {-4.05f, 6.55f, 0.36f, 0.26f, 0.3f}, {-0.35f, 8.80f, 0.62f, 0.22f, -0.1f} };
 static float isle(float x, float z) {                          // 离四边还有多远（米），里头是正的：外圈歪歪扭扭
-	float q = 1.05f * gn(V(x * 0.36f, 0, z * 0.40f), 21) + 0.42f * gn(V(x * 0.95f, 0, z * 1.05f), 22) + 0.13f * gn(V(x * 2.9f, 0, z * 2.9f), 23) + 0.05f * gn(V(x * 8.0f, 0, z * 8.0f), 24);
-	float ex = 4.15f - std::fabs(x), ez = std::fmin(z - 3.40f, 9.05f - z), k = ex - ez;                                     // 圆角：不许是一块方板
-	return std::fmin(ex, ez) - 0.75f * std::exp(-std::fabs(k) / 0.9f) * step01(2.2f, 0.4f, std::fmin(ex, ez)) + std::fmin(q, std::fmin(ex, ez) + 0.35f);
+	x += 0.34f * gn(V(x * 0.8f, 0, z * 0.8f), 25) + 0.12f * gn(V(x * 2.3f, 0, z * 2.3f), 26); z += 0.34f * gn(V(x * 0.8f, 5, z * 0.8f), 27) + 0.12f * gn(V(x * 2.3f, 5, z * 2.3f), 28);
+	float d = 9.0f;
+	for (const lobe& o : LOBE) {
+		float c = std::cos(o.turn), s = std::sin(o.turn), u = (x - o.x) * c + (z - o.z) * s, v = (z - o.z) * c - (x - o.x) * s, k0 = std::sqrt(sqr(u / o.rx) + sqr(v / o.rz)), k1 = std::sqrt(sqr(u / (o.rx * o.rx)) + sqr(v / (o.rz * o.rz)));
+		d = smin(d, k0 < 1e-4f ? -std::fmin(o.rx, o.rz) : k0 * (k0 - 1.0f) / std::fmax(k1, 1e-4f), 0.32f);
+	}
+	float edge = std::fmin(std::fmin(4.60f - std::fabs(x), z - 3.22f), 9.36f - z);
+	return std::fmin(-d + 0.17f * gn(V(x * 1.4f, 0, z * 1.6f), 22) + 0.08f * gn(V(x * 3.4f, 0, z * 3.4f), 23) + 0.035f * gn(V(x * 9.0f, 0, z * 9.0f), 24), edge);
 }
 static void paint_map() {
 	grow();
@@ -78,7 +86,8 @@ static void paint_map() {
 		film -= 0.05f * step01(0.16f, 0.0f, d);                                                                      // 挨着沟的地方存不住水
 		float y = std::fmax(mud, film);
 		y -= deep * step01(bank, -bank * 1.3f, d + wob) * (1.0f + 0.25f * step01(0.0f, -w, d));
-		y -= 0.34f * step01(0.30f, -0.45f, isle(X, Z));                                                              // 四边没进水里
+		float shore = isle(X, Z), nip = sat(0.5f + 1.6f * gn(V(X * 1.1f, 9, Z * 1.1f), 38));                          // 四边没进水里：多半是缓缓地没下去，有几段让水啃出一道小坎
+		y = mix(y, WATER - 0.006f + 0.10f * (y - lie), step01(0.42f, 0.02f, shore) * mix(1.0f, 0.35f, nip)); y -= 0.26f * step01(0.05f, -0.50f, shore) + 0.030f * nip * step01(0.05f, 0.01f, shore);
 		WET[k] = sat((film - mud) * 260.0f) * step01(0.02f, 0.05f, d);
 		MAP[k] = y;
 	}
@@ -101,7 +110,7 @@ static float fresh(v3 p) { return 0.0f; }
 static const earth& MAIN() { static const earth c{coat("excavated_soil_wall", 0.16f, 0.6f, 0.0f, 0.2f, 0.5f, 0.8f, 0.5f), coat("damp_beach_sand_02", 0.60f, 1.4f, 65.0f, 0.3f, 0.1f, 1.7f, 0.7f), 0.55f, 0.85f}; return c; }
 #include "dress.hpp"
 extern "C" void prepare() {
-	EDGE = 0.25f; PLUG = 0;
+	EDGE = 0.25f; SHUT = 0;
 	quarry(BOX, {0.018f, 0.0085f, 1.5f, 0, 0, 0.045f, 0.8f}, base, [](v3 p, v3 n) { return 0.0f; });
 }
 // ==== 往下只管细处和颜色，改了不用重新淋雨 ====

@@ -66,9 +66,10 @@ class Shape:
 
     # ---------------- 网格：形状函数直接落到游戏里跑的面数 ----------------
 
-    def mesh(self, faces, step=0.008, smooth=0.6, close=False, window=None, front=False, thick=False, least=0.02, see=(1, 1, 1)):
+    def mesh(self, faces, step=0.008, smooth=0.6, close=False, window=None, front=False, thick=False, least=0.02, see=(1, 1, 1), careful=False):
         """faces = 要多少个三角；step = 问形状的格子多密（米）；smooth = 小于一格的起伏先抹掉，留给贴图；least = 面数不到最大那块几成的零碎不要；
-        see = 减面时三个方向各看重几倍：只从正面看的大件，左右、高低差一点就看得出，前后差一点看不出，写 (1, 1.4, 0.6)，同样的面数轮廓细得多"""
+        see = 减面时三个方向各看重几倍：只从正面看的大件，左右、高低差一点就看得出，前后差一点看不出，写 (1, 1.4, 0.6)，同样的面数轮廓细得多；
+        careful = 只从正面看的大件用：镜头哪儿都看不见的地方先去掉，再一条边一条边地挑着并（thin.cpp），慢几秒，轮廓准一倍"""
         import fast_simplification as fs
         from scipy.ndimage import gaussian_filter
         from skimage.measure import marching_cubes
@@ -94,7 +95,10 @@ class Shape:
         at = lambda x: g[tuple(np.clip(np.round(x[:, k]).astype(int), 0, n[k] - 1) for k in (2, 1, 0))]
         if (at(r + 1.5 * m) - at(r - 1.5 * m)).sum() < 0:
             f = f[:, ::-1].copy()
-        v, f = biggest(v, f, least)
+        v, f = biggest(v, f, least, careful)
+        if careful:
+            v, f, w = in_sight(v, f, step)
+            return tidy(*thin(v, f, w, faces, see))
         if front:                                              # 镜头只从前头、上头看：朝后、朝下的面不要
             n = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
             n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
@@ -208,7 +212,7 @@ def signed(v, f):
     return float(np.einsum('ij,ij->', a.astype(np.float64), np.cross(b, c).astype(np.float64)))
 
 
-def biggest(v, f, least=0.02):
+def biggest(v, f, least=0.02, slivers=False):
     """扔掉零碎的小渣（面数不到最大那块百分之二的）"""
     from scipy.sparse import coo_matrix
     from scipy.sparse.csgraph import connected_components
@@ -216,10 +220,11 @@ def biggest(v, f, least=0.02):
     _, lab = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(len(v), len(v))), directed=False)
     fl = lab[f[:, 0]]
     cnt = np.bincount(fl)
-    return tidy(v, f[cnt[fl] >= cnt.max() * least])
+    f = f[cnt[fl] >= cnt.max() * least]
+    return tidy(v, f, slivers)
 
 
-def open_side(v, f, ok, rounds=6):
+def open_side(v, f, ok, rounds=6, tell=False):
     """去掉背面的三角：连片的才去，零星几个朝后的留着，不然面上全是小洞"""
     ok = ok.copy()
     for _ in range(rounds):                                    # 挨着的点里多数看得见，这个三角就留下
@@ -228,12 +233,65 @@ def open_side(v, f, ok, rounds=6):
             np.add.at(s, f[:, k], ok)
             np.add.at(c, f[:, k], 1)
         ok = (s / np.maximum(c, 1))[f].mean(1) > 0.5
-    return f[ok]
+    return ok if tell else f[ok]
 
 
-def tidy(v, f):
+def in_sight(v, f, step):
+    """左右各偏 25 度、从低头到抬头九个方向望过去，哪儿都看不见的面不要（留一圈边）；巴掌大的窟窿补回来。返回点、三角、每个三角的轻重"""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    best = np.zeros(len(v), np.float32)
+    n = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
+    area = np.linalg.norm(n, axis=1) / 2
+    N = np.zeros_like(v)
+    for k in range(3):
+        np.add.at(N, f[:, k], n)
+    N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12)
+    for yaw in np.radians([-25, 0, 25]):
+        for pitch in np.radians([-4, 8, 20]):
+            d = np.array([np.sin(yaw) * np.cos(pitch), np.sin(pitch), np.cos(yaw) * np.cos(pitch)])      # 从东西指向镜头
+            r = np.cross([0, 1, 0], d)
+            r /= np.linalg.norm(r)
+            q = np.stack([v @ r, v @ np.cross(d, r)], 1)
+            q = ((q - q.min(0)) / (2 * step)).astype(int)
+            k = q[:, 1] * (q[:, 0].max() + 1) + q[:, 0]
+            z, top = v @ d, np.full(k.max() + 1, -1e9)
+            np.maximum.at(top, k, z)
+            best = np.maximum(best, np.where((z >= top[k] - 3 * step) & (N @ d > -0.35), 1 + 2 * np.clip(1 - 1.4 * np.abs(N @ d), 0, 1), 0))     # 侧着的面管着轮廓，看重些
+    ok = best[f].max(1) > 0
+    for _ in range(2):
+        s = np.zeros(len(v), bool)
+        s[f[ok]] = True
+        ok = s[f].any(1)
+    ok = open_side(v, f, ok, 3, True)
+    out = np.flatnonzero(~ok)                                  # 去掉的那些连成片，小片补回来：留个小窟窿，减面的时候会越撑越大
+    e = np.concatenate([np.stack([np.arange(len(out)), f[out, k]], 1) for k in range(3)])
+    _, lab = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1] + len(out))), shape=(len(out) + len(v),) * 2), directed=False)
+    lab = lab[:len(out)]
+    ok[out[np.bincount(lab, area[out])[lab] < 0.06]] = True
+    w = 0.04 + best[f].mean(1)
+    f, w = f[ok], w[ok]
+    u, inv = np.unique(f, return_inverse=True)
+    return v[u], inv.reshape(-1, 3).astype(np.int32), w.astype(np.float32)
+
+
+def thin(v, f, w, faces, see=(1, 1, 1), rim=1.0):
+    """一条边一条边挑着并：见 thin.cpp"""
+    so = os.path.join(OUT, 'thin.so')
+    if not os.path.exists(so) or os.path.getmtime(so) < os.path.getmtime(os.path.join(HERE, 'thin.cpp')):
+        subprocess.run([os.path.join(HERE, 'build.sh'), 'thin'], check=True)
+    L = C.CDLL(so)
+    L.thin.argtypes = [C.c_int, F, C.c_int, I, F, C.c_int, C.c_float]
+    see = np.asarray(see, np.float32)
+    v, f = np.ascontiguousarray(v * see, np.float32), np.ascontiguousarray(f, np.int32).copy()
+    n = L.thin(len(v), v, len(f), f, np.ascontiguousarray(w, np.float32), faces, rim)
+    return v / see, f[:n]
+
+
+def tidy(v, f, slivers=False):
+    """slivers = 细得没有面积的三角也留着：扔了会留下看不见的窟窿，再减面就撑开了"""
     a = np.linalg.norm(np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]), axis=1)
-    f = f[(a > 1e-9) & (f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 0] != f[:, 2])]
+    f = f[((a > 1e-9) | slivers) & (f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 0] != f[:, 2])]
     used, inv = np.unique(f, return_inverse=True)
     return v[used], inv.reshape(-1, 3).astype(np.int32)
 

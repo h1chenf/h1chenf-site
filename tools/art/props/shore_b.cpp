@@ -77,7 +77,7 @@ static float fresh(v3 p) { return 0.0f; }
 static const earth& MAIN() { static const earth c{coat("excavated_soil_wall", 0.30f, 1.0f, 0.0f, 0.2f, 0.5f, 1.15f, 0.5f), coat("brown_mud_03", 0.24f, 1.0f, 25.0f, 0.3f, 0.1f, 0.9f, 0.5f), 0.45f, 0.80f}; return c; }
 #include "dress.hpp"
 extern "C" void prepare() {
-	EDGE = 0.10f; PLUG = 0.05f;
+	EDGE = 0.10f; SHUT = 0.05f;
 	quarry(BOX, {0.020f, 0.0085f, 1.8f, 1100, 0.0013f, 0.045f, 0.8f}, base, [](v3 p, v3 n) { return (n.y > -0.25f ? 1.0f : 0.0f) * step01(WATER, WATER + 0.10f, p.y); });
 }
 // ==== 往下只管细处和颜色，改了不用重新淋雨 ====

@@ -77,6 +77,7 @@ static float zone(v3 p) { return 0.10f + 0.90f * step01(0.02f, 0.26f, gn(V(p.x *
 static const coat& MAIN() { static const coat c("marble_cliff_04", 0.80f, 1.0f, -5.0f, 2.2f, 1.0f); return c; }
 #include "dress.hpp"
 extern "C" void prepare() {
+	SHUT = 0.15f;
 	quarry(BOX, {0.030f, 0.0110f, 3.0f, 500, 0.0011f, 0.100f, 1.5f}, base, [](v3 p, v3 n) {
 		return (n.y > -0.25f ? 1.0f : 0.0f) * (1.0f - 0.80f * fresh(p)) * step01(1.30f, 1.70f, p.z + 4.0f * step01(-0.75f, -1.6f, p.y)) * zone(p); });
 }
