@@ -23,6 +23,7 @@ const BODY: Shader = preload("res://shade/body.gdshader")
 const Rain: GDScript = preload("res://rain.gd")
 const Mirror: GDScript = preload("res://mirror.gd")
 const S_GRIME: Shader = preload("res://shade/surface_lime.gdshader")
+const S_ROPE: Shader = preload("res://shade/surface_rope.gdshader")
 const S_PLANT: Shader = preload("res://shade/surface_plant.gdshader")
 const S_MOSS: Shader = preload("res://shade/surface_moss.gdshader")
 const FOV: float = 20.0
@@ -90,9 +91,15 @@ func _shoot(spec: Dictionary) -> void:
 		var size: Array = s.get("size", [1920, 1080])
 		get_window().size = Vector2i(int(size[0]), int(size[1]))
 		_aim(s)
-		# 雾是一帧帧攒匀的，换了机位就从零攒，头几十帧是薄的。先足量算一帧不给看，后头几帧再平均进去（技术美术 5682018 的办法）
+		# 雾是一帧帧攒匀的，换了机位就从零攒，头几十帧是薄的。先足量算一帧不给看，后头几帧再平均进去（技术美术 5682018 的办法）。
+		# 算那一帧以前先把雾关两帧：机位刚挪，画面那头还没跟上，当场就算，算的是上一张的雾，会蒙一层在这张的人身上（量过，人从 0.2 灰到 0.43）
+		if env.volumetric_fog_enabled:
+			env.volumetric_fog_enabled = false
+			await get_tree().process_frame
+			await get_tree().process_frame
+			env.volumetric_fog_enabled = true
 		env.volumetric_fog_temporal_reprojection_amount = 0.0
-		RenderingServer.force_draw(false)
+		await get_tree().process_frame
 		for i: int in int(s.get("wait", 12)):
 			env.volumetric_fog_temporal_reprojection_amount = minf((i + 1.0) / (i + 2.0), 0.9)
 			await get_tree().process_frame
@@ -275,12 +282,12 @@ func _skin(it: Dictionary, mat: String) -> ShaderMaterial:
 	var name_: String = it.get("mat", mat)
 	if not FileAccess.file_exists(dir.path_join(name_ + "_alb.jpg")) and not FileAccess.file_exists(dir.path_join(name_ + "_alb.png")):
 		name_ = str(it["glb"]).get_file().get_basename()      # 扫描件的网格名后头多一截，贴图照文件名找
-	var key: String = "%s/%s|%s" % [dir, name_, [it.get("wet", 0.35), it.get("damp", 0), it.get("lift", 1.0), it.get("bump", 1.0), it.get("rough", 1.0), it.get("leaf", false), it.get("grime", 0), it.get("far", {}), it.get("grain", {}), it.get("plant", 0), it.get("moss", 0), it.get("sway", 1.0), it.get("through", 0.9)]]
+	var key: String = "%s/%s|%s" % [dir, name_, [it.get("wet", 0.35), it.get("damp", 0), it.get("lift", 1.0), it.get("bump", 1.0), it.get("rough", 1.0), it.get("leaf", false), it.get("grime", 0), it.get("rope", 0), it.get("far", {}), it.get("grain", {}), it.get("plant", 0), it.get("moss", 0), it.get("sway", 1.0), it.get("through", 0.9)]]
 	if skins.has(key):
 		return skins[key]
 	var m: ShaderMaterial = ShaderMaterial.new()
 	var alb: String = _find(dir, name_, "alb")
-	m.shader = S_LEAF if alb.ends_with(".png") or it.get("leaf", false) else (S_GRIME if it.get("grime", 0) else S_UV)
+	m.shader = S_LEAF if alb.ends_with(".png") or it.get("leaf", false) else (S_ROPE if it.get("rope", 0) else (S_GRIME if it.get("grime", 0) else S_UV))
 	if it.get("plant", 0):
 		m.shader = S_PLANT
 		m.set_shader_parameter("sway", float(it.get("sway", 1.0)))

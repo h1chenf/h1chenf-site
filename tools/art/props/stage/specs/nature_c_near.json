@@ -1,0 +1,286 @@
+{
+ "land": {
+  "tex": "@STOCK@/tex"
+ },
+ "items": [
+  {
+   "glb": "@MODELS@/zc_rock_waist.glb",
+   "at": [
+    -27.45,
+    -0.05,
+    -1.9
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
+   "glb": "@STOCK@/models/rock_moss_set_01.glb",
+   "tex": "@STOCK@/tex",
+   "at": [
+    -24.58,
+    -0.08,
+    -2.0
+   ],
+   "turn": [
+    200,
+    0,
+    0
+   ],
+   "wet": 0.6,
+   "piece": "_rock04"
+  },
+  {
+   "glb": "@MODELS@/zc_rock_book.glb",
+   "at": [
+    -19.85,
+    -0.05,
+    -1.9
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
+   "glb": "@STOCK@/models/rock_moss_set_01.glb",
+   "tex": "@STOCK@/tex",
+   "at": [
+    -16.900000000000002,
+    -0.08,
+    -2.0
+   ],
+   "turn": [
+    40,
+    0,
+    0
+   ],
+   "wet": 0.6,
+   "piece": "_rock03"
+  },
+  {
+   "glb": "@MODELS@/zc_rock_stack.glb",
+   "at": [
+    -12.25,
+    -0.05,
+    -1.9
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
+   "glb": "@STOCK@/models/rock_moss_set_02.glb",
+   "tex": "@STOCK@/tex",
+   "at": [
+    -9.379999999999999,
+    -0.08,
+    -2.0
+   ],
+   "turn": [
+    180,
+    0,
+    0
+   ],
+   "wet": 0.6,
+   "piece": "_rock10"
+  },
+  {
+   "glb": "@MODELS@/zc_rock_drop.glb",
+   "at": [
+    -4.65,
+    -0.005,
+    -1.9
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
+   "glb": "@STOCK@/models/rock_moss_set_02.glb",
+   "tex": "@STOCK@/tex",
+   "at": [
+    -1.7799999999999998,
+    -0.08,
+    -2.0
+   ],
+   "turn": [
+    200,
+    0,
+    0
+   ],
+   "wet": 0.6,
+   "piece": "_rock11"
+  },
+  {
+   "glb": "@MODELS@/zc_timber_panel.glb",
+   "at": [
+    2.85,
+    -0.045,
+    -1.9
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
+   "glb": "@STOCK@/models/root_cluster_01.glb",
+   "tex": "@STOCK@/tex",
+   "at": [
+    6.0,
+    -0.08,
+    -2.0
+   ],
+   "turn": [
+    0,
+    0,
+    0
+   ],
+   "wet": 0.6
+  },
+  {
+   "glb": "@MODELS@/zc_timber_core.glb",
+   "at": [
+    11.549999999999999,
+    -0.03,
+    -1.9
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
+   "glb": "@STOCK@/models/dead_tree_trunk_02.glb",
+   "tex": "@STOCK@/tex",
+   "at": [
+    15.149999999999999,
+    -0.08,
+    -2.0
+   ],
+   "turn": [
+    180,
+    0,
+    0
+   ],
+   "wet": 0.6
+  },
+  {
+   "glb": "@MODELS@/zc_timber_heap.glb",
+   "at": [
+    20.15,
+    -0.02,
+    -1.9
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
+   "glb": "@STOCK@/models/dead_tree_trunk_02.glb",
+   "tex": "@STOCK@/tex",
+   "at": [
+    23.7,
+    -0.08,
+    -2.0
+   ],
+   "turn": [
+    0,
+    0,
+    0
+   ],
+   "wet": 0.6
+  }
+ ],
+ "shots": [
+  {
+   "name": "near_waist",
+   "view": 3.2,
+   "at": [
+    -26.2,
+    0,
+    -1.2
+   ],
+   "foot": 0.17,
+   "tilt": 0.055,
+   "dof": false,
+   "wait": 6
+  },
+  {
+   "name": "near_book",
+   "view": 3.2,
+   "at": [
+    -18.6,
+    0,
+    -1.2
+   ],
+   "foot": 0.17,
+   "tilt": 0.055,
+   "dof": false,
+   "wait": 6
+  },
+  {
+   "name": "near_stack",
+   "view": 3.2,
+   "at": [
+    -11.0,
+    0,
+    -1.2
+   ],
+   "foot": 0.17,
+   "tilt": 0.055,
+   "dof": false,
+   "wait": 6
+  },
+  {
+   "name": "near_drop",
+   "view": 3.2,
+   "at": [
+    -3.4,
+    0,
+    -1.2
+   ],
+   "foot": 0.17,
+   "tilt": 0.055,
+   "dof": false,
+   "wait": 6
+  },
+  {
+   "name": "near_panel",
+   "view": 3.2,
+   "at": [
+    4.2,
+    0,
+    -1.2
+   ],
+   "foot": 0.17,
+   "tilt": 0.055,
+   "dof": false,
+   "wait": 6
+  },
+  {
+   "name": "near_core",
+   "view": 3.2,
+   "at": [
+    12.6,
+    0,
+    -1.2
+   ],
+   "foot": 0.17,
+   "tilt": 0.055,
+   "dof": false,
+   "wait": 6
+  },
+  {
+   "name": "near_heap",
+   "view": 3.2,
+   "at": [
+    21.4,
+    0,
+    -1.2
+   ],
+   "foot": 0.17,
+   "tilt": 0.055,
+   "dof": false,
+   "wait": 6
+  }
+ ]
+}
