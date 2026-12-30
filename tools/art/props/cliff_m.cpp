@@ -3,12 +3,13 @@
 // 绑档梯放 (0, 0, 0)，朝右转 66 度：那一面朝右转 66 度、每高一米往后退 22 厘米，z 从 -1 到 0.6 那一条差不到五厘米。
 #include "core.hpp"
 #define FLOOR_Y -0.45f
-static const box BOX = {{-7.25f, -0.45f, -2.70f}, {0.95f, 4.20f, 2.95f}};
+static const box BOX = {{-7.25f, -0.45f, -2.70f}, {0.95f, 4.55f, 2.95f}};
 #include "cliff.hpp"
 #include "pile.hpp"
 #define SIDE_U 0.42f
 #include "scan.hpp"
 static const float HIGH = 4.0f, BARE = -2.05f;
+#define RIM(x) (0.32f * step01(-5.4f, -3.8f, x) * step01(-1.6f, -2.3f, x))
 #include "ladder.hpp"
 
 static const v3 N = norm(V(0.892f, 0.215f, 0.397f)), W = norm(V(-0.407f, 0.0f, 0.914f)), U = cross(W, N);                 // 层面朝哪边；层面里平着朝镜头的；层面里往上的
@@ -45,7 +46,7 @@ static float base(v3 p) {
 static float fresh(v3 p) { return 0; }
 static float zone(v3 p) { return 0.10f + 0.90f * step01(0.02f, 0.26f, gn(V(p.x * 0.75f, p.y * 0.10f, p.z * 0.4f + 5.0f), 87)); }
 #define LULL_ALL
-#define LULL(p) (V(mix(0.35f, 1.0f, step01(-1.0f, -1.7f, (p).x)), step01(3.36f, 2.9f, (p).y), 1) * step01(0.05f, 0.35f, foot(p, 2.15f)))      // 靠梯子的面、台面、泥上不许起伏
+#define LULL(p) (V(mix(0.35f, 1.0f, step01(-1.0f, -1.7f, (p).x)), std::fmax(step01(3.36f, 2.9f, (p).y), 0.6f * step01(-1.75f, -1.95f, (p).z)), 1) * step01(0.05f, 0.35f, foot(p, 2.15f)))      // 靠梯子的面、台面、泥上不许起伏
 #include "crag.hpp"
 static const crag& MAIN() { static const crag c("coastal_cliff_01", 0.0f, V(78.0f, 8.6f, 0), V(80.0f, 6.0f, 0), V(79.0f, 6.0f, 0), 5.0f, 0.0f, 1.10f, 0.70f, 0.18f); return c; }
 extern "C" void prepare() {
@@ -55,7 +56,7 @@ extern "C" void prepare() {
 // ==== 往下只管细处和颜色，改了不用重新淋雨 ====
 static float body(v3 p) { return G.at(p); }
 static const coat& FINE() { static const coat c("rock_face_03", 0.25f, 1.0f, 80.0f, 0.6f, 0.1f, 0.8f, 0.3f); return c; }
-static const float TONE = 0.70f;
+static const float TONE = 0.80f;
 static float lip(v3 p) { return std::fmax(HIGH - 0.6f - p.y, 0.0f); }
 static float wetfoot(v3 p) { return step01(0.7f, 0.05f, p.y); }
 #include "hide.hpp"

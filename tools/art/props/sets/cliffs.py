@@ -19,8 +19,8 @@ SETS = {
     'zc_shore_b': dict(size=2048, rays=8, dull=dict(glint=0.05, alb=(0.42, 0.50)), pieces=[
         dict(src='shore_b', reach=0.05, faces=15000, dense=[1, 1, 0.55], step=0.017, far=1.0, careful=True, see=SEE, rain=(200000, 0.016, 900, 0.998), window={1: (-1.04, 0.06), 2: (1.46, 4.50)}),
     ]),
-    'zc_shore_c': dict(size=2048, rays=8, pieces=[
-        dict(src='shore_c', reach=0.05, faces=13000, dense=[1, 1, 0.55], step=0.017, far=0.9, careful=True, see=SEE, rain=(200000, 0.016, 900, 0.998), window={1: (-1.04, 0.06), 2: (1.46, 4.55)}),
+    'zc_shore_c': dict(size=2048, rays=8, dull=dict(glint=0.05, alb=(0.36, 0.45)), pieces=[
+        dict(src='shore_c', reach=0.05, faces=15000, dense=[1, 1, 0.55], step=0.018, far=1.2, careful=True, see=SEE, rain=(200000, 0.016, 900, 0.998), window={1: (-1.04, 0.16), 2: (1.46, 4.55)}),
     ]),
     'zc_mud_a': dict(size=2048, rays=8, dull=dict(floor=0.50, glint=0.05), pieces=[
         dict(src='mud_a', reach=0.04, faces=12000, strips=3, dense=[1, 1, 0.45], step=0.018, far=0.8, careful=True, see=SEE, rain=(160000, 0.018, 700, 0.998), window={1: (-1.12, -0.70)}),
@@ -35,16 +35,16 @@ SETS = {
         dict(src='cliff_k', reach=0.07, faces=17000, dense=NEAR, step=0.024, far=1.8, careful=True, see=SEE, rain=(200000, 0.024, 900, 0.998)),
     ]),
     # 靠梯子的四面崖：铁梯、绑档梯、独木梯、绳梯
-    'zc_cliff_l': dict(size=2048, rays=6, pieces=[
+    'zc_cliff_l': dict(size=2048, rays=6, dull=dict(glint=0.05, alb=(0.40, 0.50)), pieces=[
         dict(src='cliff_l', reach=0.08, faces=16000, dense=NEAR, step=0.026, far=2.6, careful=True, see=SEE, rain=FALL),
     ]),
-    'zc_cliff_m': dict(size=2048, rays=6, pieces=[
+    'zc_cliff_m': dict(size=2048, rays=6, dull=dict(glint=0.05, alb=(0.40, 0.50)), pieces=[
         dict(src='cliff_m', reach=0.08, faces=16000, dense=NEAR, step=0.026, far=2.6, careful=True, see=SEE, rain=FALL),
     ]),
-    'zc_cliff_n': dict(size=2048, rays=6, pieces=[
+    'zc_cliff_n': dict(size=2048, rays=6, dull=dict(glint=0.05, alb=(0.40, 0.50)), pieces=[
         dict(src='cliff_n', reach=0.08, faces=15000, dense=NEAR, step=0.026, far=2.6, careful=True, see=SEE, rain=FALL),
     ]),
-    'zc_cliff_o': dict(size=2048, rays=6, pieces=[
+    'zc_cliff_o': dict(size=2048, rays=6, dull=dict(glint=0.05, alb=(0.40, 0.50)), pieces=[
         dict(src='cliff_o', reach=0.09, faces=18000, dense=NEAR, step=0.026, far=2.6, careful=True, see=SEE, rain=FALL),
     ]),
     # 吊桥第二对桥头：左岸石板斜着往沟里栽，右岸石层弯下去

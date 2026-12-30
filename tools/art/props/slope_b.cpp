@@ -15,7 +15,7 @@ static const box BOX = {{-8.45f, -0.34f, -9.60f}, {8.45f, 7.10f, 1.05f}};
 struct rib { int n; float p[11][3]; };
 static const rib RIB[] = {
 	{7, {{-2.90f, 7.70f, 6.20f}, {-3.40f, 6.55f, 5.70f}, {-2.80f, 5.40f, 5.12f}, {-1.40f, 4.35f, 4.55f}, {-0.95f, 3.15f, 3.95f}, {-1.95f, 2.10f, 3.40f}, {-2.55f, 0.95f, 2.66f}}},
-	{11, {{-2.90f, 7.70f, 6.20f}, {-2.10f, 7.95f, 5.70f}, {-1.15f, 8.05f, 5.42f}, {0.00f, 7.90f, 4.68f}, {1.05f, 7.75f, 4.34f}, {2.10f, 7.60f, 4.52f}, {3.05f, 7.30f, 4.00f}, {4.10f, 6.80f, 2.72f}, {5.30f, 6.20f, 1.66f}, {6.60f, 5.45f, 0.80f}, {8.30f, 4.55f, 0.10f}}},
+	{11, {{-2.90f, 7.70f, 6.20f}, {-2.10f, 7.95f, 5.70f}, {-1.15f, 8.05f, 5.42f}, {0.00f, 7.90f, 4.68f}, {1.05f, 7.75f, 4.34f}, {2.10f, 7.60f, 4.52f}, {3.05f, 7.30f, 4.00f}, {4.10f, 6.80f, 2.72f}, {5.20f, 6.25f, 1.66f}, {6.60f, 5.45f, 0.72f}, {8.10f, 4.80f, -0.04f}}},
 	{9, {{-2.90f, 7.70f, 6.20f}, {-3.40f, 7.65f, 5.30f}, {-4.00f, 7.45f, 4.35f}, {-4.70f, 7.15f, 3.66f}, {-5.35f, 6.80f, 3.24f}, {-6.05f, 6.35f, 2.05f}, {-6.85f, 5.85f, 1.06f}, {-7.65f, 5.30f, 0.44f}, {-8.50f, 4.75f, 0.05f}}},
 };
 static std::vector<v3> spine() {                                // 把每道脊抽成一串点，顺溜地弯
@@ -30,7 +30,7 @@ static std::vector<v3> spine() {                                // 把每道脊�
 static float drift(float x, float t) {                          // 离脊越远越缓，两边都凹；几道脊夹着的地方自己成了一个洼
 	static const std::vector<v3> S = spine(); const float wx = x + 0.22f * gn(V(x * 0.45f, 0, t * 0.45f), 33), wt = t + 0.22f * gn(V(x * 0.45f, 6, t * 0.45f), 34); float y = -9;
 	for (const v3& s : S) {
-		const float dx = wx - s.x, dt = wt - s.z, r = std::sqrt(dx * dx + dt * dt + 0.0016f), c = dx / r, e = dt / r, l = std::fmax(-c, 0.0f), k = 0.93f - 0.12f * std::fmax(c, 0.0f) + 0.92f * l - 0.05f * e, b = 0.036f - 0.007f * std::fmax(c, 0.0f) + 0.075f * l, u = std::fmin(r, 5.5f); y = std::fmax(y, s.y - k * u + b * u * u - (k - 11.0f * b) * (r - u));
+		const float dx = wx - s.x, dt = wt - s.z, r = std::sqrt(dx * dx + dt * dt + 0.0016f), c = dx / r, e = dt / r, l = std::fmax(-c, 0.0f), g = step01(1.6f, 3.0f, s.x) * std::fmax(c, 0.0f), k = 0.93f - 0.12f * std::fmax(c, 0.0f) + 0.19f * g + 0.92f * l - 0.05f * e, b = 0.036f - 0.007f * std::fmax(c, 0.0f) + 0.006f * g + 0.075f * l, u = std::fmin(r, 5.5f); const float far = 0.24f * step01(0.4f, 1.6f, s.x) * std::fmax(c, 0.0f) * std::fmax(r - 2.5f, 0.0f); y = std::fmax(y, s.y - k * u + b * u * u - (k - 11.0f * b) * (r - u) - far);      // far：右脚那头远了再压低一点，坡脚才是慢慢摊到地上的，不是一刀切的头
 	}
 	return y;
 }
