@@ -1,4 +1,4 @@
-// 水边·薄石檐，往里缺一口的那块：当中两米多的檐子整截掉下去了。大的那截前头栽进水里，后沿还搁在槽沿上，斜着躺在口子里；小的那截立起来靠着。
+// 水边·薄石檐，往里缺一口的那块：当中两米多的檐子整截掉下去了。大的那截整个躺进水里，只露着后头半片，水线斜着切过去；小的那截歪在它旁边。
 // 断的地方看得见石头是一层一层的：最上头那层缩得最多，底下一层比一层探得长。左边留下的檐头断口朝右，接得到光。
 // 接口跟 rim_shelf 一样。人踩的面是 y = 0，水面在 -0.60，底下做到 -1.0，插在水里。
 #include "core.hpp"
@@ -37,19 +37,28 @@ static inline float torn(int s, float x, float z) {
 }
 #define FLAKE(k, x, z) (k.s >= 14 ? torn(k.s, x, z) : peel(x, z))
 #define OWN_ROCK
+#define OWN_TONE
 #include "rim_shelf.hpp"
 // 掉下去的两截就是原先那截檐子：照檐子的样子做，再挪下去、歪过来
 struct slid { lip_ k; v3 from, to; float yaw, pitch, roll; };
 static const slid DOWN[] = {
-	{{-0.94f, 0.44f, 1.56f, 0, 0.02f,  0.20f, 0.20f, 14}, V(-0.25f, -0.10f, 1.08f), V(-0.29f, -0.425f, 1.14f),  0.12f, 0.50f, -0.17f},
-	{{ 0.47f, 1.16f, 1.46f, 0, 0.02f, -0.26f, 0.19f, 15}, V( 0.82f, -0.10f, 1.03f), V( 0.88f, -0.520f, 1.26f), -0.46f, 0.40f,  0.17f},
+	{{-0.94f, 0.44f, 1.56f, 0, 0.02f,  0.20f, 0.20f, 14}, V(-0.25f, -0.10f, 1.08f), V(-0.25f, -0.570f, 1.20f),  0.18f, 0.27f, -0.09f},
+	{{ 0.47f, 1.16f, 1.46f, 0, 0.02f, -0.26f, 0.19f, 15}, V( 0.82f, -0.10f, 1.03f), V( 0.90f, -0.590f, 1.26f), -0.50f, 0.30f,  0.05f},
 };
+// 大的那截朝上翘的那个角磕掉了：斜斜一道茬口
+static float knocked(const slid& s, v3 q) { return s.k.s == 14 ? dot(q, norm(V(-0.62f, 0.10f, -0.78f))) + 0.15f + 0.07f * facets(q, 0.24f, 431) + 0.02f * facets(q, 0.09f, 432) : -9.0f; }
 static float own_rock(v3 p) {
 	float d = 9.0f;
-	for (const slid& s : DOWN) { const v3 q = into(p - s.to, s.yaw, s.pitch, s.roll); if (len(q) > 1.5f) { d = std::fmin(d, len(q) - 1.1f); continue; } d = std::fmin(d, part(q + s.from + V(6.3f, 0, 0), {s.k.x0 + 6.3f, s.k.x1 + 6.3f, s.k.z, s.k.down, s.k.sag, s.k.lean, s.k.thick, s.k.s})); }
+	for (const slid& s : DOWN) { const v3 q = into(p - s.to, s.yaw, s.pitch, s.roll); if (len(q) > 1.5f) { d = std::fmin(d, len(q) - 1.1f); continue; } d = std::fmin(d, smax(part(q + s.from + V(6.3f, 0, 0), {s.k.x0 + 6.3f, s.k.x1 + 6.3f, s.k.z, s.k.down, s.k.sag, s.k.lean, s.k.thick, s.k.s}), knocked(s, q + s.from), 0.012f)); }
 	return d;
 }
 static bool own_turn(v3& p, v3& n) {
 	for (const slid& s : DOWN) { const v3 q = into(p - s.to, s.yaw, s.pitch, s.roll); if (len(q) > 1.5f || part(q + s.from + V(6.3f, 0, 0), {s.k.x0 + 6.3f, s.k.x1 + 6.3f, s.k.z, s.k.down, s.k.sag, s.k.lean, s.k.thick, s.k.s}) > 0.03f) continue; p = q + s.from + V(3.1f, 0.0f, 0.0f); n = into(n, s.yaw, s.pitch, s.roll); return true; }
 	return false;
+}
+// 躺在水里的那两片：泡透了的石头，比台面暗，不反光
+static void own_tone(v3 p, Paint& c) {
+	const float w = step01(0.016f, 0.004f, own_rock(p)); if (w <= 0.0f) return;
+	const float up = p.y + 0.60f + 0.05f * gn(p * 2.2f, 441) + 0.018f * gn(p * V(9.0f, 3.0f, 9.0f), 442);          // 离水面多高：水舔着的那一截最黑
+	c.alb = c.alb * mix(1.0f, 0.58f * mix(0.62f, 1.0f, step01(0.06f, 0.16f, up)), w); c.rough = mix(c.rough, std::fmax(c.rough, 0.80f), w); c.damp = mix(c.damp, 0.25f, w);
 }

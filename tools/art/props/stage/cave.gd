@@ -8,6 +8,7 @@ extends "res://main.gd"
 ##        一盏灯里写 "dry": true 就不照水面；写 "ripple": 几成（0 到 1）就带着水纹：从水沿前头往上照洞顶，像水面反上来的光；"gloss" 湿石头上的亮点留几成，"blur" 影子边多软（1.4 是一盏灯，水面那么大一片光写 5）
 ##   rocks：[[x, y, z, 宽, 高, 厚, 随机数, 两头参差几成], …] 垫在后头、头顶上的黑石头，只挡光、只当影子，不是资产。后两样可以不写
 ##   water：[[x0, x1, z0, z1, y], …] 平着的水面
+##   land 里多一样 "mirror"：水面映得多亮（不写 0.85）。映着亮的地方要在 3 到 4 格，跟岸上的地（1 到 2 格）分得开
 ##   件里写 "water": true 的，整件当水面画
 
 const WATER: Shader = preload("res://shade/water.gdshader")
@@ -139,6 +140,7 @@ func _land(q: Dictionary) -> void:
 	super._land(mine)
 	if water != null:
 		water.mat.set_shader_parameter("ripple", float(cave.get("air", {}).get("drip", 0.0)))          # 洞里不下雨：水面上没有雨圈
+		water.mat.set_shader_parameter("gain", float(mine.get("mirror", 0.85)))
 		water.env.volumetric_fog_enabled = true                   # 地底亮的全是潮气里那柱光，倒影那一遍也得算上，不然水是死黑的
 	for r: Array in cave.get("rocks", []):
 		_lump(r)

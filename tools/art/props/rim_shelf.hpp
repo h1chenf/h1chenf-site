@@ -1,7 +1,7 @@
 // 水边的薄石檐：三块（rim_shelf、rim_shelf_bay、rim_shelf_nose）共用的。四米一块，三块随便怎么接：接头都是石头上的一道裂，檐子都探到 z 1.5 上下。
 // .cpp 里先写好 BOX、LIPS（一截一截的檐子）、FALLS（掉下来的块），再 include 这个。想改别处就先 #define：
 //   OFF 石头皮的花样挪到别处取；FLAKE(k,x,z) 这一截檐子面上怎么起皮；HARD(p) 槽里哪儿石头硬、没啃动；BITE(p) 台面的前沿往里缺多少；UPPER(x) 后头上面那级哪儿没有；LEDGE(x) 后头那级往后挪多少；
-//   SCAN_X、SCAN_Y 石纹取扫描的哪一处；CRACKS、SEAMS 缝；OWN_ROCK 另外还有石头：自己写 own_rock(p)，石纹要跟着转就在 own_turn(p, n) 里转好答 true
+//   SCAN_X、SCAN_Y 石纹取扫描的哪一处；CRACKS、SEAMS 缝；OWN_ROCK 另外还有石头：自己写 own_rock(p)，石纹要跟着转就在 own_turn(p, n) 里转好答 true；OWN_TONE 颜色另调：写 own_tone(p, c)
 #pragma once
 #include "core.hpp"
 #ifndef OFF
@@ -161,10 +161,16 @@ static float skin(v3 p) {
 	const float d = rock_face(p), w = film(p);
 	return w > 0.02f && d < 0.03f && d > -0.03f ? mix(d, (p.y - PUD) * 0.95f, w) : d;
 }
+#ifdef OWN_TONE
+static void own_tone(v3 p, Paint& c);
+#endif
 static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 	Paint c = rock_coat(p, n, flow, ao, cave, edge);
 	const float w = film(p);
 	c.alb = c.alb * mix(1.0f, 0.42f, w); c.rough = mix(c.rough, 0.06f, w); c.damp = mix(c.damp, 1.0f, w);
+#ifdef OWN_TONE
+	own_tone(p, c);
+#endif
 	return c;
 }
 #include "kernels.hpp"

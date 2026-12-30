@@ -66,17 +66,18 @@ static float bench(float h, float x, float z, float* edge) {
 	const float t = -h; if (t < 0.004f) { *edge = 0; return h; }
 	int k = 0; while (k < 11 && t >= MARK[k + 1]) k++;
 	const float tall = MARK[k + 1] - MARK[k], f = (t - MARK[k]) / tall, at = 0.70f + 0.10f * ln(x, z, 3.2f, 43), wide = (0.014f + 0.016f * rnd1(k, 46)) / tall;
-	const float hard = (0.45f + 0.55f * rnd1(k, 45)) * step01(-0.20f, 0.10f, ln(x, 1.7f * k, 1.0f, 47)), drop = step01(at - wide, at + 0.3f * wide, f), g = mix(f, 0.40f * f + 0.60f * drop, hard);
+	const float hard = (0.45f + 0.55f * rnd1(k, 45)) * step01(0.00f, 0.34f, ln(x, 1.7f * k, 1.0f, 47)), drop = step01(at - wide, at + 0.3f * wide, f), g = mix(f, 0.70f * f + 0.30f * drop, hard);
 	*edge = hard * bell((f - at) * tall + 0.002f, 0.010f);
 	return -(MARK[k] + g * tall);
 }
 static float mud_y(float x, float z, float* edge = nullptr, float* pool = nullptr) {
 	const float h = slope_(x, z); float e = 0, w = 0.03f, y = bench(h, x, z, &e);
 	y += 0.012f * ln(x, z, 1.9f, 51) + 0.006f * ln(x, z, 6.0f, 52);
+	y += 0.55f * (-0.578f - y) * bell(y + 0.578f, 0.055f);                               // 水来回舔的那一条冲得平平的：平了才映得着后头的光
 	const float d = gully(x, z, &w), deep = 0.022f + 0.42f * w;
 	y += 0.010f * bell(d - 0.035f, 0.030f);                                             // 沟沿上淤起来一点
 	y -= deep * step01(0.020f + 0.25f * w, -0.8f * w, d) * step01(-0.72f, -0.50f, y);
-	if (pool) *pool = step01(0.2f * w, -0.6f * w, d) * 0.8f;
+	if (pool) *pool = step01(0.2f * w, -0.6f * w, d) * 0.4f;
 	for (const wayp& p : PIT) {
 		const float r = std::hypot(away(x - p.x), (z - p.z)) / p.w; if (r > 2.4f) continue;
 		y += p.w * (0.20f * bell(r - 1.18f, 0.26f) - 0.42f * step01(1.05f, 0.25f, r));
@@ -183,15 +184,16 @@ static float skin(v3 p) {
 	return mix(s, r, st);
 }
 static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
-	Paint c; const float st = stoned(p), low = step01(0.05f, -0.03f, p.y - WET + 0.02f * gn(p * 3.0f, 71));                          // 常泡着的
+	Paint c; const float st = stoned(p), low = step01(0.00f, -0.06f, p.y - WET + 0.02f * gn(p * 3.0f, 71));                          // 常泡着的
 	const mudp m = mud_at(p); v3 q = V(p.x, p.y, p.z * 0.55f), up = G.up(p, 0.030f);          // 坎的立面从前头贴，平的从上头贴，不然立面上拉成一条条
 	const float dry = m.dry, tone = mix(SILT().tone(q, up, 0), CRUST().tone(q, up, 0), step01(0.35f, 0.8f, dry)), patch = fbm(loop(p.x, p.z) * 1.6f, 3, 72);
-	float t = 0.115f * std::pow(tone, 0.8f) * (1.0f + 0.45f * patch) * mix(0.60f, 1.70f, dry);
-	t *= (1.0f + 0.55f * m.edge * dry) * (1.0f - 0.40f * m.edge * (1.0f - dry));                                                  // 干的坎沿上发白，湿的发黑
+	const float lap = bell(p.y - WET - 0.028f + 0.012f * gn(p * V(3.0f, 0.0f, 3.0f), 74), 0.030f);                                 // 水正舔着的那一条：只有这儿亮
+	float t = 0.115f * std::pow(tone, 0.7f) * (1.0f + 0.24f * patch) * mix(0.74f, 1.22f, dry);                                     // 泥面上深浅不超过一格（主美定的），横纹淡
+	t *= (1.0f + 0.16f * m.edge * dry) * (1.0f - 0.14f * m.edge * (1.0f - dry));                                                  // 干的坎沿上发白，湿的发黑
 	t *= mix(1.0f, 0.36f, m.gap) * mix(0.35f, 1.0f, step01(0.05f, 0.65f, ao)) * mix(1.0f, 0.55f, sat(cave)) * (1.0f + 0.25f * sat(edge)) * mix(1.0f, 0.50f, low);
 	c.alb = V(1.06f, 1.0f, 0.90f) * clampf(t, 0.012f, 0.5f);
-	c.rough = clampf(mix(0.42f, 0.92f, dry) + 0.9f * SILT().rough(q, up, 0) * (1.0f - dry) + 0.16f * patch - 0.10f * low, 0.20f, 1.0f);
-	c.damp = sat(1.0f - dry + 0.2f * m.gap);
+	c.rough = clampf(mix(0.66f, 0.92f, dry) + 0.9f * SILT().rough(q, up, 0) * (1.0f - dry) + 0.16f * patch - 0.10f * low - 0.42f * lap, 0.20f, 1.0f);
+	c.damp = sat(0.42f * (1.0f - dry) + 0.2f * m.gap + 0.6f * lap + 0.3f * low);
 	c.alb = c.alb * mix(1.0f, 0.42f, m.pool); c.rough = mix(c.rough, 0.07f, m.pool); c.damp = mix(c.damp, 1.0f, m.pool);           // 沟里、坑里汪着水
 	if (st > 0.01f) {
 		v3 m0 = G.up(p, 0.030f), w = turned(p, m0);

@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
-"""边石坝里一盆一盆兜着的水面：cave_water.py [出图文件夹]。照水的道理来：先从头顶上往下量一遍石头有多高，再从外头往里漫，
-每一窝能兜到多高就是它最低的那个豁口，水面比豁口低一厘米；兜不住的地方没有水。平片的边往石头里藏一点。
-四米一截，左右接着放正好对上（所以是接着三截一起算的）。写成 zc_rim_dam_water.glb，材质名 water，进游戏换成游戏里的水（没有贴图）。"""
+"""边石坝里一盆一盆兜着的水面：cave_water.py [套名，不写就是 zc_rim_dam] [出图文件夹]。照水的道理来：先从头顶上往下量一遍石头有多高，再从外头往里漫，
+每一窝能兜到多高就是它最低的那个豁口，水面比豁口低一厘米；兜不住的地方没有水，水位比外头的湖面还低的也不要（那儿铺着湖水）。平片的边往石头里藏一点。
+四米一截，左右接着放正好对上（所以是接着三截一起算的）。写成 套名_water.glb，材质名 water，进游戏换成游戏里的水（没有贴图）。"""
 import heapq, sys
 from scipy import ndimage as ni
 from scipy.spatial import Delaunay
 from skimage import measure
 from lib import *
 
-STEP, LOW, LEAST = 0.0160, 0.010, 0.010                         # 一格多大；水面比豁口低多少；小于这么多平方米的小水窝不要
-s = Shape('rim_dam')
+STEP, LOW, LEAST, LAKE = 0.0160, 0.010, 0.010, -0.600           # 一格多大；水面比豁口低多少；小于这么多平方米的小水窝不要；外头的湖面多高
+NAME = next((a for a in sys.argv[1:] if a.startswith('zc_')), 'zc_rim_dam')
+DIR = next((a for a in sys.argv[1:] if not a.startswith('zc_')), os.path.join(OUT, 'kit'))
+s = Shape(NAME[3:])
 s.L.ask.argtypes = [C.c_int, F, F]
 NX, (Z0, Z1) = int(round(4.0 / STEP)), (float(s.lo[2]), float(s.hi[2]))
 NZ = int((Z1 - Z0) / STEP) + 1
@@ -89,6 +91,8 @@ for c, box in enumerate(ni.find_objects(lab), 1):
     if pool.sum() * STEP * STEP < LEAST or box[1].stop * STEP - 6.0 <= -2.0 or box[1].start * STEP - 6.0 >= 2.0:
         continue
     y = float(np.median(w[box][pool])) - LOW
+    if y < LAKE:
+        continue
     a, b = max(box[0].start - 4, 0), max(box[1].start - 4, 0)
     win = (slice(a, box[0].stop + 4), slice(b, box[1].stop + 4))
     deep = np.where(ni.binary_dilation(lab[win] == c, iterations=2), y - h[win], -0.05)
@@ -107,8 +111,8 @@ for c, box in enumerate(ni.find_objects(lab), 1):
     if abs(lost) > 0.02 * abs(area(q)) + 0.002:
         print('这一片没铺满，差 %.3f 平方米' % lost)
     wet += abs(area(q))
-    out.append(('zc_rim_dam_water_%02d' % len(out), dict(v=v, f=f, n=np.tile(np.float32([0, 1, 0]), (len(v), 1)), uv=v[:, [0, 2]].copy(), t=np.tile(np.float32([1, 0, 0, 1]), (len(v), 1)))))
-p = os.path.join(sys.argv[1] if len(sys.argv) > 1 else os.path.join(OUT, 'kit'), 'models', 'zc_rim_dam_water.glb')
+    out.append(('%s_water_%02d' % (NAME, len(out)), dict(v=v, f=f, n=np.tile(np.float32([0, 1, 0]), (len(v), 1)), uv=v[:, [0, 2]].copy(), t=np.tile(np.float32([1, 0, 0, 1]), (len(v), 1)))))
+p = os.path.join(DIR, 'models', NAME + '_water.glb')
 write_glb(p, 'water', out)
 print(p, '　%d 片水面，一共 %.2f 平方米，%d 个三角' % (len(out), wet, sum(len(m['f']) for _, m in out)))
 for name, m in out:
