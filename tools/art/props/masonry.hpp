@@ -208,7 +208,7 @@ static float stone_d(const ash& s, v3 p, touch* t) {
 	}
 	if (s.kind == 1) { float k = std::sqrt(q.x * q.x + q.z * q.z); a = k - mix(s.r.x, s.r.z, sat(q.y / (2 * s.r.y) + 0.5f)); if (s.bore > 0) a = std::fmax(a, s.bore - k); b = std::fabs(q.y) - s.r.y; c = -9.0f; }
 	else if (s.kind == 2) { a = (std::fabs(q.x) - (q.y + s.R) * std::tan(s.arc)) * std::cos(s.arc) + 0.0035f; b = std::fabs(q.y) - s.r.y; c = std::fabs(q.z) - s.r.z; }
-	else if (s.kind == 3) { const auto& H = HULLS[s.hull]; a = hull(q, H.data(), (int)H.size(), clampf(s.wear, 0.005f, 0.016f), &rim); b = c = -9.0f; }
+	else if (s.kind == 3) { const auto& H = HULLS[s.hull]; a = hull(q, H.data(), (int)H.size(), std::fmin(clampf(s.wear, 0.005f, 0.016f), std::fmax(0.002f, 0.13f * std::fmin(s.r.x, std::fmin(s.r.y, s.r.z)))), &rim); b = c = -9.0f; }      // 小石头少磨一点，不然磨成一个个球
 	else {
 		a = std::fmax(q.x - s.r.x - s.kr * q.y, -q.x - s.r.x + s.kl * q.y);
 		b = std::fmax(q.y - s.r.y - s.kt * q.x, -q.y - s.r.y); c = std::fabs(q.z) - s.r.z;
@@ -291,22 +291,35 @@ static inline const std::vector<uint16_t>* around_here(v3 p) {
 	if (a < 0 || b < 0 || c < 0 || a >= NEAR.nx || b >= NEAR.ny || c >= NEAR.nz) return nullptr;
 	return &NEAR.at[((size_t)c * NEAR.ny + b) * NEAR.nx + a];
 }
-// 离最近那块石头多远；泥也算在里头。两块挨着的（叠着的也算）从当中让开一道缝，不然磨一磨就化成一坨了
+// 离最近那块石头多远；泥也算在里头。两块挨着的（叠着的也算）让开一道缝，不然磨一磨就化成一坨了。
+// 叠着的：小的那块留整，大的那块让出它的坑来。两边对半让的话，叠得深的地方里头会空出一个洞
 #ifndef GAP
 #define GAP 0.0075f                  // 缝的一半（米）
 #endif
+static inline bool ahead(uint16_t a, uint16_t b) { const v3 p = STONES[a].r, q = STONES[b].r; const float x = p.x * p.y * p.z, y = q.x * q.y * q.z; return x != y ? x < y : a < b; }
 static float pile_d(v3 p, touch* best = nullptr) {
 	const auto* L = around_here(p);
-	float d = HOOD, d2 = HOOD, m = HOOD, j1 = HOOD, j2 = HOOD;
+	float d = HOOD, m = HOOD, j1 = HOOD, j2 = HOOD;
+	struct { touch t; float x; uint16_t i; } c[24];
+	int n = 0;
 	if (L) for (uint16_t i : *L) {
 		touch t;
 		float x = stone_d(STONES[i], p, &t);
 		m = std::fmin(m, t.mud);
 		if (STONES[i].kind == 3 && STONES[i].mud > 0) { if (x < j1) { j2 = j1; j1 = x; } else if (x < j2) j2 = x; }
-		if (best && x < best->d) { *best = t; best->i = i; best->d = x; }
-		if (x < d) { d2 = d; d = x; } else if (x < d2) d2 = x;
+		if (x < 0.05f && n < 24) { c[n].t = t; c[n].x = x; c[n++].i = i; }
+		else if (x < d) { d = x; if (best && x < best->d) { *best = t; best->i = i; best->d = x; } }
 	}
-	if (d2 - d < 0.05f) d = std::fmax(d, GAP * (1.0f + 0.5f * gn(p * 7.0f, 528)) - 0.5f * (d2 - d));
+	if (n) {
+		const float g = n > 1 ? 2.0f * GAP * (1.0f + 0.5f * gn(p * 7.0f, 528)) : 0.0f;
+		int who = 0; d = 9.0f;
+		for (int a = 0; a < n; a++) {
+			float v = c[a].x;
+			for (int b = 0; b < n; b++) if (b != a && c[b].x < g && ahead(c[b].i, c[a].i)) v = std::fmax(v, g - c[b].x);
+			if (v < d) { d = v; who = a; }
+		}
+		if (best) { *best = c[who].t; best->i = c[who].i; best->d = c[who].x; }
+	}
 	if (j2 < 0.06f) m = std::fmin(m, j2 - 0.030f * step01(-0.40f, 0.30f, gn(p * 2.6f, 524)) + 0.007f * gn(p * 13.0f, 529));      // 乱石缝里的泥：只在两块都挨得近的地方填一点，往里凹；有的缝里早冲空了
 	if (best) best->mud = m;
 	return std::fmin(d, m);
@@ -423,7 +436,7 @@ template <class T> static int flake_off(field& f, int many, float lo, float hi, 
 // 从大形到成品：先只有石头——去薄刺，棱上敲老磕碰，磨钝一点，细细淋一遍，再敲几处新的（记进 SCAR，颜色浅）；然后才把土和木头并进来，它们不挨敲。
 // 不让雨冲沟：一块块散石头是翻着滚着落下来的，竖着的沟一道道冲下来就成蜡了
 #ifndef DENT
-#define DENT 1.0f                    // 乱石敲得多密
+#define DENT 1.8f                    // 乱石敲得多密
 #endif
 #ifndef NICKS
 #define NICKS 0                      // 凿过的石头（碾盘、井圈）上敲几口，敲在哪儿看 nick_at

@@ -15,7 +15,7 @@ static const v3 AT = {-0.10f, 0.0f, 0.02f};
 static float half(float y) { return 0.300f - 0.050f * sat(y / 2.2f); }
 static float topline(float x) { return 2.26f + 0.80f * std::fmin(x + 0.48f, 0.0f) + 0.07f * gn(V(x * 2.3f, 0.3f, 0.2f), 11); }
 static float rent(float y) { return 0.20f - 0.40f * y + 0.05f * gn(V(0.5f, y * 3.1f, 0.5f), 12); }       // 裂口在这个高度走到哪个 x
-static float fill(float x) { return std::fmin(topline(x) - 0.22f, 1.5f * (x + 2.16f)); }
+static float fill(float x) { return std::fmin(topline(x) - 0.22f - 0.24f * sat((-0.38f - x) / 0.12f), 1.5f * (x + 2.16f)); }      // 左半截的泥压在石头下头，别冒尖
 static v3 go(v3 v) { return roty(v, -YAW * 0.01745329f) + AT; }                                         // 从墙自己的方向转到摆好的方向
 static v3 leant(v3 v) { const float a = LEAN * 0.01745329f, c = std::cos(a), s = std::sin(a); const v3 e = v - V(END, 0, 0); return V(END + c * e.x - s * e.y, s * e.x + c * e.y - 0.03f, e.z); }      // 跟着右半截一起歪
 
@@ -56,8 +56,10 @@ static void lay() {
 	flag(V(2.26f, 0.015f, 0.16f), 0.27f, 0.22f, 0.095f, 7611, 8.0f, 0.0f, 34.0f);
 	flag(V(1.86f, -0.01f, -0.24f), 0.21f, 0.17f, 0.080f, 7612, -14.0f, 0.0f, 30.0f);
 	for (ash& s : STONES) swing(s, V(0, 0, 0), YAW, 0, 0, AT);
+	for (ash& s : STONES) if (s.seed == 26079) s.at.y -= 9.0f;      // 裂口边上探出去一大截的那片，从正面看像悬在天上，不要了
 #ifndef UNSETTLED
 	#include "settled/ruin_prop.inc"
+	STONES[52].at.y -= 9.0f; STONES[144].at.y -= 9.0f;      // 本来搭在它上头的两小块，也跟着不要
 #endif
 }
 static float soil(v3 p) {
