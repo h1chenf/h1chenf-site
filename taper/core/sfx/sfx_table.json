@@ -129,6 +129,12 @@
     "wind": -9
    }
   },
+  "stage": {
+   "step": "dry",
+   "beds": {
+    "hall": 0
+   }
+  },
   "crane_fight": {
    "rain": [
     "street",
@@ -222,7 +228,28 @@
    "kneel": -6.3,
    "getup": -12.9,
    "neck": -11.4,
-   "melt": -11.1
+   "melt": -11.1,
+   "pull": -12.5,
+   "pull2": -13.3,
+   "whirl": -13.1,
+   "over": -9.5,
+   "spin": -11.4,
+   "skim": -12.9,
+   "lift": -10.8,
+   "mate": -12.9,
+   "gape": -17.5,
+   "shut": -1.7,
+   "ebb": -18.6,
+   "home": -12.6,
+   "twirl": -13.7,
+   "settle": -22.4,
+   "reel": -16.8,
+   "heel": -10.3,
+   "stamp": -6.7,
+   "seam": -9.2,
+   "hook": -10.2,
+   "rustle": -23.5,
+   "pawl": -17.3
   },
   "n": {
    "gold": 4,
@@ -262,7 +289,28 @@
    "kneel": 2,
    "getup": 2,
    "neck": 2,
-   "melt": 2
+   "melt": 2,
+   "pull": 3,
+   "pull2": 3,
+   "whirl": 3,
+   "over": 3,
+   "spin": 3,
+   "skim": 3,
+   "lift": 3,
+   "mate": 3,
+   "gape": 2,
+   "shut": 3,
+   "ebb": 2,
+   "home": 3,
+   "twirl": 3,
+   "settle": 3,
+   "reel": 4,
+   "heel": 6,
+   "stamp": 3,
+   "seam": 5,
+   "hook": 3,
+   "rustle": 5,
+   "pawl": 5
   },
   "pitch": 0.03,
   "fade_ticks": 3,
@@ -271,7 +319,15 @@
   ],
   "fade_never": [
    "bead",
-   "step"
+   "step",
+   "heel",
+   "stamp",
+   "shut",
+   "seam",
+   "hook",
+   "pawl",
+   "settle",
+   "rustle"
   ],
   "far": {
    "from_m": 5.0,
@@ -405,12 +461,84 @@
     [0, "melt"]
    ]
   },
+  "tailor": {
+   "lai": [
+    [58, "whirl"],
+    [79, "heel"],
+    [93, "heel"],
+    [129, "heel", 6],
+    [130, "over"],
+    [153, "spin"],
+    [196, "stamp"],
+    [206, "heel"],
+    [216, "heel"],
+    [218, "pull2"],
+    [226, "skim"],
+    [270, "lift"],
+    [276, "heel", 3],
+    [320, "mate"],
+    [324, "heel", -3],
+    [332, "heel", -3],
+    [335, "gape"],
+    [404, "shut"],
+    [417, "ebb"],
+    [468, "heel", -3],
+    [487, "heel", -3],
+    [505, "heel"],
+    [509, "home"],
+    [554, "heel", 4],
+    [564, "settle"]
+   ],
+   "hui": [
+    [14, "twirl"],
+    [77, "heel", 5],
+    [98, "settle"]
+   ],
+   "zhuan": [
+    [14, "twirl", -2],
+    [77, "heel", 5],
+    [98, "settle"]
+   ],
+   "ai1": [
+    [0, "reel"],
+    [8, "heel"],
+    [19, "heel"]
+   ],
+   "ai2": [
+    [0, "reel"],
+    [6, "heel"],
+    [20, "heel"]
+   ],
+   "ai3": [
+    [0, "reel"],
+    [16, "heel", 3]
+   ],
+   "glint": [
+    [0, "gold"]
+   ],
+   "lit": [
+    [0, "pull"]
+   ],
+   "cut": [
+    [2, "seam"]
+   ],
+   "caught": [
+    [4, "hook"]
+   ],
+   "beat": [
+    [0, "pawl"]
+   ],
+   "bar": [
+    [0, "pawl", 3]
+   ]
+  },
   "bead": {
    "idle": [70, 130],
    "walk": [70, 130],
    "hang": [70, 130],
    "kneel_hold": [45, 90],
-   "idle_shaky": [20, 42]
+   "idle_shaky": [20, 42],
+   "bao": [70, 170, "rustle"]
   }
  },
  "acts": {
@@ -497,6 +625,9 @@
   },
   "valley": {
    "db": -7.5
+  },
+  "hall": {
+   "db": -7.0
   }
  },
  "limbs": {

@@ -1,9 +1,10 @@
 extends RefCounted
 ## 声音：脚一沾地响一声，踩什么地、穿哪一段壳响哪一套；雨照地方换，屋里小，翻窗落地一下打开；
-## 碎了雨闷下去，黑屏正中剪线，亮起来雨回来；架崩多一声线绷断。两只怪照时间表响，没使完的招被架住就收掉。自检里不真放，看记下来的名字和雨的大小。
+## 碎了雨闷下去，黑屏正中剪线，亮起来雨回来；架崩多一声线绷断。怪照时间表响，没使完的招被架住就收掉。自检里不真放，看记下来的名字和雨的大小。
 ## 刀离开背、落回背的那一格响；跳、闪照壳放；崖边有风，廊桥底下有水，灯火走到跟前才有；菜单里他自己动了才响，停住那页开着，外头退到一层纸后头；选档站在窗外头听雨，挑中一个，全黑里只剩那点火。地图的在 t_map.gd，招里头的脚步、刀进地、线在 t_cues.gd。
 
 const Rival: GDScript = preload("res://test/t_sheath.gd").Rival
+const Dance: GDScript = preload("res://test/t_tailor.gd")
 
 var t: Node
 var m: Node3D
@@ -33,6 +34,7 @@ func run(test: Node) -> void:
 	await _legs()
 	await _crane()
 	await _waver()
+	await _tailor()
 	await _menus()
 	await _slots()
 	await _behind()
@@ -122,7 +124,7 @@ func _shells() -> void:
 ## 每间房走到哪儿是哪种地方，都在表里；雨换过去两段叠着，加起来一直一样大。
 func _rooms() -> void:
 	for r: Array in [["shop", 1.9, "indoor"], ["village", -36.0, "eaves"], ["village", 20.0, "street"], ["village", 100.0, "ledge"], ["upper", 10.0, "boards"],
-			["upper", 50.0, "deck"], ["cliff", 130.0, "open"], ["pavilion", -10.0, "open"], ["pavilion", 0.0, "eaves"], ["crane", 0.0, "eaves"]]:
+			["upper", 50.0, "deck"], ["cliff", 130.0, "open"], ["pavilion", -10.0, "open"], ["pavilion", 0.0, "eaves"], ["crane", 0.0, "eaves"], ["tailor", 0.0, "stage"]]:
 		if m.room_id != r[0]:
 			m.enter_room(r[0])
 		t.ok(m.room.air(r[1]) == r[2] and s.table["places"].has(r[2]), "%s %.0f 是 %s" % r, m.room.air(r[1]))
@@ -654,6 +656,109 @@ func _waver() -> void:
 	var up: bool = w.body.airborne()
 	await _until(func() -> bool: return not w.body.airborne(), 120)
 	t.ok(up and ", ".join(_foe()) == "foe/flop", "打飞了，摔下来响一声", s.heard)
+
+
+## 裁缝那一个来回：每一声一轮只响一回，落在表上那一格；金芒、架不住、断针、八音盒跟着拍子和刀走。她的动作重算过、表没跟着改，这里就不过。
+func _tailor() -> void:
+	var table: Dictionary = s.table["foes"]["tailor"]
+	var d: RefCounted = Dance.new()
+	d.t = t
+	d.m = m
+	d.h = h
+	m.enter_room("tailor")
+	h.pad.ghost = true
+	d._fresh(7.0)
+	await t.ticks(s.DRIFT["hall"] + 2)
+	t.ok(s._bed_amount["hall"] > 0.99 and s._amount.values().all(func(a: float) -> bool: return a == 0.0), "戏台里没有雨，只有屋子自己的动静", [s._bed_amount["hall"], s._amount])
+	s.heard.clear()
+	await t.ticks(400)
+	var idle: Array = s.heard.filter(func(k: String) -> bool: return k.begins_with("foe/"))
+	t.ok(idle.size() >= 2 and idle.all(func(k: String) -> bool: return k == "foe/rustle"), "她抱着空位置等，只有绸子蹭一蹭", idle)
+
+	d._fresh()
+	var got: Array = await _dance(d, "right")
+	var her: Node3D = d.her
+	var lai: Array = got.filter(func(e: Array) -> bool: return e[3] == "lai")
+	var bad: Array = []
+	for e: Array in table["lai"]:
+		if e[0] > her._frame(her.TURN) and e[0] < her._frame(her.CATCH):
+			continue                            # 归他砍的那两秒，她在一刀一刀往后让，放的不是这段
+		var hit: Array = lai.filter(func(g: Array) -> bool: return g[0] == e[1] and g[2] >= e[0] and g[2] < e[0] + 3.0)
+		if hit.size() != 1:
+			bad.append([e, hit.size()])
+	t.ok(bad.is_empty(), "全接对的一轮，表上每一声都响一回，正在那一格", bad)
+	t.ok(_when(got, "gold") == [-28, 18, 58, 176], "四下能架的，亮金芒那一格灯芯爆一下", _when(got, "gold"))
+	t.ok(_when(got, "pull") == [her.LIT] and _when(got, "pull2").size() == 1, "架不住的两下，先往回抽一口", [_when(got, "pull"), _when(got, "pull2")])
+	var into: int = d.cut.filter(func(c: Dictionary) -> bool: return not c["warded"]).size()
+	t.ok(into >= 3 and _when(got, "seam").size() == into, "砍进去几刀，断几针", [into, _when(got, "seam")])
+	t.ok(_when(got, "pawl") == range(-40, her.AGAIN + her.SINK + 1, 40).filter(func(b: int) -> bool: return b != her.OVER), "八音盒一拍走一齿，他的刀被夹住、拍子往前跳的那一下没有", _when(got, "pawl"))
+	var once: Array = ["whirl", "over", "spin", "stamp", "skim", "lift", "mate", "gape", "shut", "ebb", "home"].filter(func(k: String) -> bool: return _when(got, k).size() != 1)
+	t.ok(once.is_empty(), "从半当中接回那段舞，前头的不再响一遍", once)
+
+	d._fresh(3.0, 0.6, 9)
+	got = await _dance(d, "stand")
+	t.ok(_when(got, "twirl").size() == 1 and _when(got, "home").is_empty() and _when(got, "shut").size() == 1, "没穿过去，她拧着转回来", [_when(got, "twirl"), _when(got, "home")])
+
+	d._fresh()
+	her = d.her
+	await d._dance("lit", 1, her.CATCH + 1)
+	s.heard.clear()
+	h.pad.clear()
+	h.position.x = her.position.x + her.facing * 1.2
+	h.facing = -her.facing
+	h.pad.press("attack")
+	await _until(func() -> bool: return her.state == "home" and d.cut.any(func(c: Dictionary) -> bool: return c["warded"]), 30)
+	await t.ticks(8)
+	t.ok(s.heard.count("foe/hook") == 1 and s.heard.count("foe/home") == 1 and not "foe/seam" in s.heard, "刀被夹住：顺着刃滑脱，她借劲转回去", s.heard)
+	_table(table)
+	h.pad.ghost = false
+	h.pad.fake.clear()
+
+
+## 那一样是在这一轮的第几格响的，每一回。
+func _when(got: Array, k: String) -> Array:
+	return got.filter(func(g: Array) -> bool: return g[0] == k).map(func(g: Array) -> int: return g[1])
+
+
+## 照一种打法打完一轮，记下她每一声：[哪一样, 这一轮第几格, 动作第几格, 哪段动作]。
+func _dance(d: RefCounted, way: String) -> Array:
+	var got: Array = []
+	var her: Node3D = d.her
+	h.parried.connect(d._met)
+	h.struck.connect(d._cut)
+	for i: int in 900:
+		if her.rounds > 1 or her.rounds == 1 and her.state == "wait" or h.dead:
+			break
+		d._think(way)
+		s.heard.clear()
+		await t.ticks(1)
+		for k: String in s.heard:
+			if k.begins_with("foe/") and her.rounds == 1:
+				got.append([k.trim_prefix("foe/"), her.beat, her.tf, her.clip["name"]])
+	h.parried.disconnect(d._met)
+	h.struck.disconnect(d._cut)
+	return got
+
+
+## 表对着她的动作：鞋跟响的那一格真有一只脚踩下去，一脚不多一脚不少；四片刃的风声，最响的一刻就在碰上那会儿。
+func _table(table: Dictionary) -> void:
+	var data: GDScript = preload("res://foes/tailor/data.gd")
+	var bad: Array = []
+	for id: String in ["lai", "hui", "zhuan", "ai1", "ai2", "ai3"]:
+		var foot: Array = data.clip(id)["foot"]
+		var down: Array = range(1, foot.size()).filter(func(i: int) -> bool: return [0, 2].any(func(k: int) -> bool: return int(foot[i][k]) == 1 and int(foot[i - 1][k]) == 0))
+		for e: Array in table[id]:
+			if int(e[0]) >= foot.size() - 1 or e[1] in ["heel", "stamp"] and not down.any(func(i: int) -> bool: return absi(i - int(e[0])) <= 2):
+				bad.append([id, e, down])
+	t.ok(bad.is_empty(), "六段动作，每一声都放得到，鞋跟响的时候脚真踩下去了", bad)
+	bad = []
+	var wind: Dictionary[String, Array] = {"over": ["2", 16], "spin": ["3", 28], "lift": ["4", 29], "shut": ["jia", 9]}          # 对着哪一下，声音里最响的在开头以后几格
+	for k: String in wind:
+		var win: Array = data.clip("lai")["hits"].filter(func(x: Dictionary) -> bool: return x["id"] == wind[k][0])[0]["win"]
+		var from: Array = table["lai"].filter(func(e: Array) -> bool: return e[1] == k)[0]
+		if absi(int(from[0]) + int(wind[k][1]) - int(win[0])) > 6:
+			bad.append([k, from[0], win])
+	t.ok(bad.is_empty(), "刃碰上的那会儿，风声正好最响", bad)
 
 
 ## 等到为止，返回等了几格，等不到 -1。

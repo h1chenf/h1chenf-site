@@ -1,12 +1,13 @@
 extends Node
 ## 游戏里的声音。都是音频总监给的，脚本算出来的，没有录音。
 ## 每样放多大、剪断在第几秒、什么样的地方用哪种雨和脚步，都在 sfx/sfx_table.json，那是一整套对好的，别单独改哪一个。
-## 地方只认样子，不认房间名：房间在 airs 里填 street、open、ledge、eaves、indoor、boards、deck，见 rooms/room.gd。没填就没有雨。
+## 地方只认样子，不认房间名：房间在 airs 里填 street、open、ledge、eaves、indoor、boards、deck、stage，见 rooms/room.gd。没填就没有雨。
 ## 风、廊桥底下淌走的雨水也照地方换，跟雨走一条总线：碎了一起闷下去，他把雨调小，它们也小。灯火只有走到跟前才听得见。
 ## 镜头放开、整座塔露出来的时候，跟前的雨和风退远，谷里的风雨涌上来，镜头收回来它们也回来：退多少写在表里的 away，放开了几成问镜头。
 ## 架住、砍中、挥刀、挨打、碎掉、落地先放的是推荐的那种；挑了别的，同名盖过去就行，个数要一样。hit、swing、hurt、shatter 这几个文件夹导入时设成不压缩（compress/mode=0）。
 ## 主角招里的动静也照动作响：脚踩下去、滑出去、刀砍进地里、线绷紧，第几格响什么在 hero/data/cues.json，跟着动作一起重算，这边只管放哪个、放多大（表里的 limbs）。
-## 怪的声音照时间表响：它的动作走到第几格响哪一声，都在表里的 foes 那一段。能架的招，亮金芒那一格有一声灯芯爆；架不住的，水先贴着地往回吸。
+## 怪的声音照时间表响：它的动作走到第几格响哪一声，都在表里的 foes 那一段。能架的招，亮金芒那一格有一声灯芯爆；架不住的，水先贴着地往回吸，裁缝那儿换成她的绸子。
+## 不跟着动作的（金芒、断一针、八音盒走一齿）由它自己到点叫 mark，也在同一段表里。
 ## 总音量放小几分贝，末了挂一个硬限幅，只有两下重的叠在一起才碰得到。别挂压缩、别把限幅的门槛往下拉：打铁声的头几毫秒会被压小。
 
 const DIR: String = "res://core/sfx/"
@@ -21,10 +22,11 @@ const HUSH: Vector2 = Vector2(400.0, -11.0)      ## 碎了、黑下去、只剩�
 const PAPER: Vector3 = Vector3(2400.0, -5.0, 0.4)          ## 停住那页、地图开着，外头退到一层纸后头：闷到多少赫兹以下、再小几分贝、灯火剩几成
 const SHEET: int = 18                ## 退过去、回来，各用几格
 const CROSS: int = 30                ## 换一种雨，两段叠几格
-const DRIFT: Dictionary[String, int] = {"wind": 90, "stream": 90, "flame": 20, "valley": 150}          ## 四周的声音从没有到最大，用几格。谷里的比镜头慢一点，画面先开，风后到
+const DRIFT: Dictionary[String, int] = {"wind": 90, "stream": 90, "flame": 20, "valley": 150, "hall": 90}          ## 四周的声音从没有到最大，用几格。谷里的比镜头慢一点，画面先开，风后到
 const OFF: int = 40                  ## 镜头一下子跳到放开的样子（醒在灯边、选好档那一幕亮起来），雨最快用这么多格退过去；镜头自己推拉都比这慢
 const BURST_LATE: int = 3            ## 架崩：打铁声以后几格线才绷断
 const CREW: int = 12                 ## 怪另有这么多个放声音的，不跟主角抢
+const LEAP: float = 8.0              ## 怪的动作一格里往后跳过去一截，只补最后这么多格里的声音
 
 var on: bool = true
 var heard: Array[String] = []        ## 刚放过哪些，自检看这个。关着声音也记
@@ -408,27 +410,38 @@ func follow(foes: Array[Node]) -> void:
 			var cut: bool = s["t"] < s["n"] - 3.0
 			_let_go(func(r: Dictionary) -> bool: return r["id"] == id and (r["k"] in f["fade_always"] or cut and r["turn"] == s["turn"] and not r["k"] in f["fade_never"]))
 			s["turn"] += 1
-			s["t"] = -1.0
+			s["t"] = _before(c["t"])
 		elif c["t"] < s["t"]:
-			s["t"] = -1.0                       # 一圈放完，又从头来
+			s["t"] = _before(c["t"])            # 一圈放完，又从头来
+		else:
+			s["t"] = maxf(s["t"], c["t"] - LEAP)
 		if not hush:
 			for e: Array in f[c["who"]].get(c["clip"], []):
 				if e[0] > s["t"] and e[0] <= c["t"]:
 					_ring(foe, s["turn"], e)
-			if f["bead"].has(c["clip"]):        # 站着、挂着，喙尖隔一阵滴一滴墨。腿发抖的时候滴得密
-				s["bead"] = minf(s["bead"], f["bead"][c["clip"]][1]) - 1.0
+			if f["bead"].has(c["clip"]):        # 站着、挂着，喙尖隔一阵滴一滴墨，腿发抖的时候滴得密。第三样写的是别的声音：裁缝等着的时候，绸子蹭绸子
+				var b: Array = f["bead"][c["clip"]]
+				s["bead"] = minf(s["bead"], b[1]) - 1.0
 				if s["bead"] <= 0.0:
-					s["bead"] = randf_range(f["bead"][c["clip"]][0], f["bead"][c["clip"]][1])
-					_ring(foe, s["turn"], [0, "bead"])
+					s["bead"] = randf_range(b[0], b[1])
+					_ring(foe, s["turn"], [0, b[2] if b.size() > 2 else "bead"])
 		s.merge(c, true)
 	_at = now
 	_let_go(func(r: Dictionary) -> bool: return hush or r["id"] != 0 and not now.has(r["id"]))
 
 
-## 不在固定哪一格的，那一刻叫一声：从半空摔到地上。
-func mark(foe: Node3D, clip: String) -> void:
-	for e: Array in table["foes"][foe.cue()["who"]][clip]:
-		_ring(foe, -1, e)
+## 这段动作刚接到第 t 格，前一格算第几格。从头放的，第 0 格上的也响；从半当中接进来的，前头的早过去了，不补，不然一股脑全响。
+static func _before(t: float) -> float:
+	return -1.0 if t < 3.0 else t - 1.0
+
+
+## 不在固定哪一格的，那一刻叫一声：从半空摔到地上、刃尖亮金芒。表里头一个数是再等几格。
+func mark(foe: Node3D, what: String) -> void:
+	var id: int = foe.get_instance_id()
+	for e: Array in table["foes"][foe.cue()["who"]][what]:
+		_after(int(e[0]), func() -> void:
+			if is_instance_id_valid(id):              # 等的那几格里可能已经换了房间
+				_ring(instance_from_id(id), -1, e))
 
 
 ## e 是表里的一项：[第几格, 哪一样, 再大小几分贝]。离得远小一点。
