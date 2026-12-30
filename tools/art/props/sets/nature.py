@@ -1,0 +1,29 @@
+"""石木草树这条串的清单。一条串一个文件，各写各的，make.py 把 sets/ 里的都读进来。
+
+一套（一张贴图）写一行：套名：size 贴图多大，rays 量缝里多暗打几根线（少了快，默认 20），pieces 里一件一行：
+  src    哪个 .cpp
+  faces  多少个三角
+  dense  贴图多细（1 是平均；三个数就是左右、上下、前后各多细）
+  step   网格格子多密（米），比最细的地方小一半
+  far    缝里看多远（米），算暗用
+  close  底也封上（会翻过来看得见底的小件才要）
+  split  一起做的几块从哪几个 x 切开，切完各自挪到自己脚下的正中
+  shift  整件挪一下；window 只留哪一段；front 背面不要；wet、thick 见 lib.py
+"""
+SETS = {
+    'zc_stone': dict(size=2048, pieces=[
+        dict(src='stone_a', faces=4200, dense=1.0, step=0.007, far=0.45),
+        dict(src='stone_b', faces=3400, dense=0.9, step=0.008, far=0.45),
+        dict(src='stone_c', faces=1900, dense=1.25, step=0.005, far=0.20, close=True, split=[-0.09, 0.40]),
+    ]),
+    'zc_road': dict(size=2048, rays=5, pieces=[
+        dict(src=x, faces=5200, dense=[1.0, 1.0, 0.45], step=0.010, far=0.40, window={0: (-0.012, 4.012), 1: (-0.66, 0.09), 2: (-1.10, 1.56)}, shift=[-2.0, 0, 0], front=True, wet=True) for x in ('ground_a', 'ground_b')
+    ]),
+    'zc_wood': dict(size=2048, pieces=[
+        dict(src='wood_a', faces=2200, dense=1.0, step=0.0055, far=0.25),
+        dict(src='wood_b', faces=3600, dense=1.0, step=0.0050, far=0.25),
+    ]),
+    'zc_tree': dict(size=2048, rays=6, pieces=[
+        dict(src='tree_a', faces=5900, dense=1.0, step=0.009, far=0.45, thick=True, rain=(40000, 0.012, 260, 0.998)),
+    ]),
+}
