@@ -9,6 +9,8 @@
   close  底也封上（会翻过来看得见底的小件才要）
   split  一起做的几块从哪几个 x 切开，切完各自挪到自己脚下的正中
   shift  整件挪一下；window 只留哪一段；front 背面不要；wet、thick 见 lib.py
+  twig   细枝的贴图细度乘几（不写 1）：枝子多的树写 0.55，省下来的地方给主干
+  least  不跟主体连着的碎块，面数不到最大那块几成就扔掉（不写 0.02）；滚了一地单块石头的写小些
 """
 SETS = {
     'zc_stone': dict(size=2048, pieces=[
@@ -23,6 +25,8 @@ SETS = {
         dict(src='wood_a', faces=2200, dense=1.0, step=0.0055, far=0.25),
         dict(src='wood_b', faces=3600, dense=1.0, step=0.0050, far=0.25),
     ]),
+    # ---- 第二批（12-30）：一件一个设计，一件一套贴图 ----
+    'zc_rock_split': dict(size=2048, rays=7, pieces=[dict(src='rock_split', faces=9000, dense=1.0, step=0.008, far=0.50)]),
     'zc_tree': dict(size=2048, rays=6, pieces=[
         dict(src='tree_a', faces=5900, dense=1.0, step=0.009, far=0.45, thick=True, rain=(40000, 0.012, 260, 0.998)),
     ]),

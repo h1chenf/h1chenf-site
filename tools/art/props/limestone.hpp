@@ -13,9 +13,13 @@
 //   PITS        蚀坑多不多、深不深（大石头 1，小块的少些，不然像海绵）
 #pragma once
 #include "core.hpp"
+#include "erode.hpp"                 // G、SCAR
 
 #ifndef FOOT
 #define FOOT(p) (p).y
+#endif
+#ifndef WETROUGH
+#define WETROUGH 0.40f               // 挂着水的地方多滑
 #endif
 // 苔和泥长在哪儿：脚下、朝天又背风的台子上
 static float moss_at(v3 p, v3 n) {
@@ -39,6 +43,24 @@ static float lichen(v3 p, v3 n, float* rim) {
 	float w = step01(-0.05f, 0.25f, gn(p * 2.3f + V(0, 3, 0), 217)) * step01(-0.35f, 0.15f, n.y) * (rnd(mixh(li.id + 3)) < 0.62f ? 1.0f : 0.0f);
 	*rim = w * bell(q - 1.0f, 0.12f);
 	return w * step01(1.02f, 0.86f, q);
+}
+
+// 雨淋不淋得着：迎着雨来的方向看出去有没有东西挡着。1 敞着，0 躲在檐底下
+static float rained(v3 p, v3 n) {
+	float open = 0;
+	for (int k = 0; k < 4; k++) {
+		v3 d = norm(V(0.17f + 0.30f * ((k & 1) - 0.5f), 1.0f, 0.30f * ((k >> 1) - 0.5f))), o = p + n * std::fmax(0.010f, 0.006f - body(p));
+		float s = 0.006f; bool hit = false;
+		while (s < 0.9f) { float h = body(o + d * s); if (h < 0.0015f) { hit = true; break; } s += std::fmax(h * 0.9f, 0.007f); }
+		open += hit ? 0.0f : 0.25f;
+	}
+	return open;
+}
+// 湿到几成：淋着的、水淌过的、脚下溅着的是湿的，发黑发亮；檐底下干着，浅、糙。干湿交界往下挂一缕一缕
+static float soaked(v3 p, v3 n, float flow, float hang, float rag) {
+	float beat = rained(p, n) * sat(0.34f + 0.95f * (n.y * 0.98f + n.x * 0.17f));
+	float splash = 0.55f * step01(LOW * 1.6f, LOW * 0.3f, FOOT(p));
+	return step01(0.24f, 0.62f, beat + 0.75f * sat(flow * (1.0f + 0.5f * hang)) + splash + 0.20f * hang + 0.22f * rag);
 }
 
 static float rock_skin(v3 p) {
@@ -82,7 +104,7 @@ static float rock_skin(v3 p) {
 
 static Paint rock_paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 	Paint c;
-	float f = fresh(p);
+	float f = std::fmax(fresh(p), SCAR.at(p));
 	// 一层深一层浅，新断口亮
 	float lay = 0.13f * gn(V(1.7f, bed(p) * 9.0f, 0.3f), 191) + 0.16f * leaf_bed(p);
 	float t = 0.50f * (1.0f + lay + 0.24f * fbm(p * 3.4f, 3, 201) + 0.20f * fbm(p * 19.0f, 4, 203, 0.62f) + 0.12f * gn(p * 120.0f, 205));
@@ -97,22 +119,27 @@ static Paint rock_paint(v3 p, v3 n, float flow, float ao, float cave, float edge
 	a = mix(a, V(0.060f, 0.055f, 0.050f), 0.80f * bell(sut(p), 0.0026f) * step01(-0.05f, 0.15f, gn(p * 2.6f, 159)));
 	// 顶上常年淋雨，长满黑的；底边往下挂，一缕长一缕短
 	float hang = gn(V(p.x * 21.0f, p.y * 1.7f, p.z * 21.0f), 221), rag = fbm(p * V(30.0f, 12.0f, 30.0f), 3, 224, 0.6f);
-	float cap = step01(0.22f, 0.62f, crown(p) + 0.22f * hang + 0.20f * rag + 0.10f * n.y) * (1 - 0.5f * f);
-	a = mix(a, V(0.140f, 0.143f, 0.132f) * (1.0f + 0.55f * edge + 0.35f * rag) * mix(1.0f, 0.45f, cave), 0.90f * cap);
+	float cap = step01(0.22f, 0.62f, crown(p) + 0.22f * hang + 0.20f * rag + 0.10f * n.y) * (1 - 0.6f * f);
+	a = mix(a, V(0.140f, 0.143f, 0.132f) * (1.0f + 0.75f * edge + 0.35f * rag) * mix(1.0f, 0.45f, cave), 0.90f * cap);
 	// 墨一样的黑水痕：就那几道；别处水走过的只留一层淡灰
 	float ink = 0;
 	for (const inkline& k : INK) ink = std::fmax(ink, ink_d(p, n, k));
 	float film = step01(0.45f, 1.3f, flow * (1.0f + 0.9f * hang)) * step01(0.80f, 0.35f, n.y) * step01(-0.55f, -0.1f, n.y);
 	a = a * mix(1.0f, 0.80f, film * FILM);
-	a = mix(a, V(0.105f, 0.108f, 0.098f) * (1.0f + 0.35f * edge + 0.25f * rag) * mix(1.0f, 0.5f, cave), 0.92f * ink);
+	a = mix(a, V(0.105f, 0.108f, 0.098f) * (1.0f + 0.35f * edge + 0.25f * rag) * mix(1.0f, 0.5f, cave), 0.80f * ink);
+	// 干湿：淋着的发黑，檐底下干着的浅一截
+	float wet = std::fmax(soaked(p, n, flow, hang, rag), 0.85f * ink);
+	a = a * mix(1.22f, 0.88f, wet);
 	// 泥溅上来的一圈，再往下是苔
 	float mud = step01(LOW * 1.30f, LOW * 0.38f, FOOT(p) + LOW * 0.35f * gn(p * 6.0f, 225)) * 0.55f;
 	a = mix(a, V(0.17f, 0.145f, 0.11f) * (1.0f + 0.5f * edge) * mix(1.0f, 0.4f, cave), mud);
 	float m = moss_at(p, n);
 	a = mix(a, V(0.095f, 0.120f, 0.060f) * (1.0f + 0.8f * gn(p * 75.0f, 227) + 0.5f * edge) * mix(1.0f, 0.35f, cave), m);
 	c.alb = V(clampf(a.x, 0.02f, 0.78f), clampf(a.y, 0.02f, 0.78f), clampf(a.z, 0.02f, 0.78f));
-	c.rough = mix(mix(mix(mix(0.84f, 0.74f, f), 0.70f, cap), 0.55f, ink), 0.97f, m);
-	c.damp = sat(0.22f + 0.70f * sat(flow) + 0.35f * mud + 0.35f * cave - 0.45f * edge + 0.10f * gn(p * 8.0f, 229)) * mix(1.0f, 0.55f, m);
+	// 糙：干的 0.9；淋湿的地方挂着一层水，凹处汪着更滑，凸出来的粒子把水顶破了还是糙的——高光才碎成一粒一粒
+	float slick = wet * (1.0f - 0.45f * sat(edge * 1.6f)) * mix(0.72f, 1.0f, step01(-0.25f, 0.30f, gn(p * 31.0f, 233) + 0.6f * gn(p * 11.0f, 235)));
+	c.rough = mix(mix(mix(0.92f, 0.80f, f), WETROUGH, slick), 0.95f, m);
+	c.damp = sat(wet + 0.25f * mud + 0.25f * cave * wet - 0.25f * edge) * mix(1.0f, 0.55f, m);
 	(void)ao;
 	return c;
 }
