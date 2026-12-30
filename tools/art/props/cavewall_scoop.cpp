@@ -12,9 +12,8 @@ static const box BOX = {{-2.84f, -0.34f, -1.36f}, {2.70f, 5.62f, 0.84f}};
 
 static const float DIP = -0.260f;                                                  // 这一带岩层左低右高，斜十五度
 static float bed(v3 p) { return p.y + DIP * p.x - 0.05f * p.z + 0.07f * gn(p * 0.5f, 71) + 0.018f * gn(p * 1.9f, 72); }
-static const layer LAY[] = {{3.42f, false}, {3.52f, true}, {4.22f, false}, {4.42f, true}, {40.0f, false}};      // 上头那截的岩层
 static const float ROOF = 2.70f;                                                   // 软层和硬层的交界（岩层里的高低）：槽的顶就是它
-static inline float roof_y(float x) { return ROOF - DIP * x + 0.05f * gn(V(x * 0.8f, 0.2f, 0.3f), 22) + 0.016f * gn(V(x * 4.0f, 0.2f, 0.3f), 24); }
+static inline float roof_y(float x) { return ROOF - DIP * x + 0.13f * gn(V(x * 0.7f, 0.2f, 0.3f), 22) + 0.045f * gn(V(x * 2.1f, 0.2f, 0.3f), 24); }
 static inline float open_at(float x) { return step01(0.55f, -1.45f, x + 0.16f * gn(V(x * 1.1f, 3.0f, 0.3f), 25)); }                 // 槽开几成：左头 1，走到半当中收成 0
 static const span EDGE[] = {{-0.30f, -1.66f, 2.50f}, {0.35f, -1.62f, 2.44f}, {1.05f, -1.44f, 2.06f}, {1.42f, -1.40f, 2.20f}, {1.85f, -1.24f, 2.14f}, {2.12f, -1.32f, 2.06f}, {2.26f, -1.62f, 2.02f}, {2.70f, -1.86f, 1.90f}, {3.30f, -2.26f, 2.18f}, {3.95f, -2.60f, 1.70f}, {4.60f, -2.56f, 1.82f}, {5.40f, -2.20f, 1.34f}};
 static inline float top_y(float x) {                                                // 顶上：顺着岩层从左往右斜着高上去，右头断下来一截
@@ -46,22 +45,27 @@ static float gash(v3 p) {
 	const float wide = 0.13f * step01(-0.30f, 0.35f, s) * step01(1.95f, 1.0f, s) * (0.70f + 0.7f * gn(V(s * 1.9f, 1.3f, 0.2f), 33)) + 0.008f;
 	return std::fabs(off + step_ + 0.035f * facets(p, 0.24f, 35) + 0.018f * strata(bed(p), p, 0.11f, 36, 0.3f)) - wide;
 }
+// 上头的硬石头：三层，层和层的坎也让水磨圆过。横槽一共三道，各走各的：最底下那道就是大槽；当中一道浅浅的，越往右越浅，磨没了；最上头一道只有右半截，走到当中断掉
 static float upper(v3 p) {
 	const v3 w = p + V(gn(p * 0.9f, 1), 0.3f * gn(p * 0.9f + V(31, 0, 0), 2), 0) * 0.07f;
-	const float b = bed(w);
-	static const float OUT[] = {0.34f, 0.14f, 0.46f, 0.12f, 0.36f};
-	const shard s = shards(w.x, b, -3.4f, 2.0f, 3.0f, 6.4f, 5, 57, -0.45f, -DIP, [](float, float, float a, float h) { return step01(2.4f, 1.1f, std::fmin(a, h)) * 0.95f + 0.05f; });
-	const float r = shard_out(s, w.x, b, 0.24f, 0.25f, 0.18f, 0.018f), th = thin_beds(b, w.x, 4.22f, 4.42f, 0.16f, 58);
-	float d = pile(b, LAY, [&](int i) {
-		// 每一层只断一两处，断口是斜的，断开的两边一进一出，没有等宽的缝：缝一齐就像砌的墙
-		const float wide = 1.5f + 1.2f * rnd1(i, 81), q = (w.x + (rnd1(i, 86) < 0.5f ? 0.60f : -0.60f) * (b - 3.6f) + 0.10f * gn(V(w.x * 2.0f, b * 2.0f, 0.4f), 82)) / wide + 3.3f * i;
+	const float b = bed(w), x = w.x;
+	const shard s = shards(x, b, -3.4f, 2.0f, 3.0f, 6.4f, 5, 57, -0.45f, -DIP, [](float, float, float a, float h) { return step01(2.4f, 1.1f, std::fmin(a, h)) * 0.95f + 0.05f; });
+	const float r = shard_out(s, x, b, 0.24f, 0.25f, 0.18f, 0.018f);
+	const float b1 = 3.50f + 0.09f * gn(V(x * 0.9f, 0.4f, 2.0f), 101) + 0.03f * gn(V(x * 2.6f, 0.4f, 2.0f), 102), b2 = 4.26f + 0.10f * gn(V(x * 0.8f, 0.4f, 5.0f), 103) + 0.03f * gn(V(x * 2.9f, 0.4f, 5.0f), 104);
+	const float in1 = step01(b1 - 0.10f, b1 + 0.08f, b), in2 = step01(b2 - 0.12f, b2 + 0.06f, b);
+	// 每一层只断一两处，断口是斜的，断开的两边一进一出
+	auto broke = [&](int i) {
+		const float wide = 1.5f + 1.2f * rnd1(i, 81), q = (x + (rnd1(i, 86) < 0.5f ? 0.60f : -0.60f) * (b - 3.6f) + 0.10f * gn(V(x * 2.0f, b * 2.0f, 0.4f), 82)) / wide + 3.3f * i;
 		auto edge = [&](int k) { return k + 0.62f * (rnd1(k, 83 + i * 7) - 0.5f); };
 		int k = (int)std::floor(q); if (q < edge(k)) k--; else if (q >= edge(k + 1)) k++;
-		const float out = 0.28f * (rnd1(k, 84 + i * 7) - 0.5f) + 0.28f * (rnd1(k, 85 + i * 7) - 0.5f) * (q - k - 0.5f);
-		return (p.z - (OUT[i] - 0.10f * step01(0.3f, 1.8f, w.x) + (LAY[i].soft ? 0.3f : 1.0f) * out + 0.7f * r + 0.05f * gn(V(w.x * 0.7f, b * 0.9f, i * 2.0f), 92) - th)) * 0.92f;
-	});
-	d = smax(d, (roof_y(p.x) - p.y) * 0.95f, 0.022f);
-	return smax(d, -gash(p) * 0.9f, 0.02f);
+		return 0.28f * (rnd1(k, 84 + i * 7) - 0.5f) + 0.28f * (rnd1(k, 85 + i * 7) - 0.5f) * (q - k - 0.5f);
+	};
+	const float out = mix(mix(0.34f + broke(0), 0.45f + broke(2), in1), 0.37f + broke(4), in2);
+	const float u1 = b - b1, u2 = b - b2, w1 = 0.055f + 0.030f * gn(V(x * 1.3f, 3.0f, 0.1f), 105), w2 = 0.095f + 0.055f * gn(V(x * 1.1f, 4.0f, 0.1f), 106);
+	const float slot = 0.115f * std::exp(-sqr(u1 / w1)) * step01(1.1f, -1.3f, x + 0.3f * gn(V(x * 0.9f, 1.0f, 0.1f), 107)) + 0.30f * std::exp(-sqr(u2 / w2)) * step01(-0.42f, 0.22f, x + 0.12f * gn(V(x * 2.0f, 2.0f, 0.1f), 108));
+	float d = (p.z - (out - 0.10f * step01(0.3f, 1.8f, x) + 0.7f * r + 0.05f * gn(V(x * 0.7f, b * 0.9f, 2.0f), 92) + 0.02f * gn(V(x * 2.2f, b * 2.6f, 2.0f), 94) - slot)) * 0.72f;
+	d = smax(d, (roof_y(p.x) - p.y) * 0.90f, 0.15f);                                // 槽口上沿是圆的
+	return smax(d, -gash(p) * 0.9f, 0.035f);
 }
 static const fallen F[] = {{{-1.02f, 0.10f, 0.50f}, {0.36f, 0.17f, 0.20f}, 0.25f, 0.14f, 0.16f, 11, 0.018f}, {{-0.48f, 0.05f, 0.60f}, {0.15f, 0.10f, 0.12f}, 0.9f, 0.10f, 0.20f, 2, 0.014f}, {{1.86f, 0.13f, 0.46f}, {0.40f, 0.25f, 0.26f}, -0.5f, 0.15f, -0.25f, 3, 0.018f}, {{1.36f, 0.05f, 0.62f}, {0.17f, 0.11f, 0.13f}, 0.4f, 0.1f, 0.3f, 6, 0.014f}};
 static float shape(v3 p) {

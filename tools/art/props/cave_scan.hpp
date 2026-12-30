@@ -31,8 +31,10 @@ template <int N> static v3 follow(const fallen (&F)[N], v3 p, v3& n) {
 	}
 	if (k < 0) return facing(p, n);
 	const fallen& f = F[k];
+	v3 q = p - f.at;
+	if (SQUASH < 1.0f) { q.z *= 0.42f; n.z *= 2.0f; n = norm(n); }                         // 台面、侧面是斜着瞟过去的，前后先压短，不然石纹挤成一条条木头似的细丝
 	n = into(n, f.yaw + 0.5f, f.pitch, f.roll + 1.1f);
-	return into(p - f.at, f.yaw + 0.5f, f.pitch, f.roll + 1.1f) + V(5.3f + 3.1f * k, 2.2f + 1.7f * k, 3.7f);
+	return into(q, f.yaw + 0.5f, f.pitch, f.roll + 1.1f) + V(5.3f + 3.1f * k, 2.2f + 1.7f * k, 3.7f);
 }
 // 离面不远的地方贴上真石头的高低：第二遍填格子时用，near 是头一遍的粗格子，用来认朝向。填之前先写 LOD_G = MAIN().lod(格子多大)
 static inline float crust(const field& near, v3 p, float d) {

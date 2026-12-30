@@ -109,6 +109,8 @@ func _land(q: Dictionary) -> void:
 	var mine: Dictionary = {"path": false, "back": false, "bank": false, "water": false}       # 地底自己带地，要哪一样在清单的 land 里写上
 	mine.merge(q, true)
 	super._land(mine)
+	if water != null:
+		water.mat.set_shader_parameter("ripple", float(cave.get("air", {}).get("drip", 0.0)))          # 洞里不下雨：水面上没有雨圈
 	for r: Array in cave.get("rocks", []):
 		_lump(r)
 	for r: Array in cave.get("water", []):

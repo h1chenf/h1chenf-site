@@ -4,7 +4,7 @@
 // 右边每一级的肩膀都顺着同一组斜节理断开，朝右、朝上、朝镜头，逆光正好扫亮这三片，别处留黑。
 // 八米宽八米高，两头照崖那条串的办法往里折成竖缝。
 #include "core.hpp"
-static const box BOX = {{-4.30f, -0.34f, -3.10f}, {4.30f, 8.70f, 1.40f}};
+static const box BOX = {{-4.30f, -0.34f, -3.10f}, {5.00f, 8.70f, 1.40f}};
 #include "erode.hpp"
 #include "cave.hpp"
 #define OWN_TURN
@@ -28,7 +28,7 @@ static const float LL[] = {-3.30f, -3.15f, -3.36f, -3.20f, -3.06f, -2.42f, -2.10
 static const float RX[] = {1.62f, 1.74f, 1.40f, 1.56f, 0.98f, 1.12f, 0.82f, 0.95f, 0.88f};              // 裂口这边的头
 static const float RY[] = {0.10f, 0.45f, 1.30f, 2.10f, 3.08f, 4.25f, 5.12f, 5.79f, 6.20f};
 static const float RZ[] = {0.40f, 0.10f, 0.32f, 0.00f, 0.02f, -0.38f, -0.28f, -0.52f, -0.50f};
-static const float RR[] = {3.95f, 3.80f, 3.93f, 3.55f, 3.62f, 2.80f, 2.98f, 1.95f, 1.80f};              // 右头
+static const float RR[] = {4.02f, 3.70f, 3.86f, 3.45f, 3.62f, 2.80f, 2.98f, 1.95f, 1.80f};              // 右头
 
 static inline float lip_l(float y) { return -1.02f + 0.262f * y; }
 static float relief_on(v3 w, float slip, int seed, float calm_, float amp) {        // 正面顺着节理一片一片地崩：大面安静，靠裂口和边上碎
@@ -66,17 +66,22 @@ static const plane PIER2[] = {
 static const plane FOOT[] = {                                                       // 船头底下那一层，矮，往前多出来一截
 	through(0.10f, 0.10f, 1.0f,  -2.60f, 0.70f, 0.54f), through(0.20f, 1.0f, 0.24f, -2.50f, 1.26f, 0.3f), through(1.0f, 0.25f, 0.55f, -1.34f, 0.6f, 0.2f), through(-1.0f, 0.10f, 0.45f, -3.72f, 0.6f, 0.1f)};
 static const plane RG[] = {                                                         // 右头缩在后头的
-	through(0.22f, 0.05f, 1.0f,   3.70f, 2.0f, -0.92f), {SLANT, dot(SLANT, V(3.55f, 3.70f, -0.95f))}, through(-1, 0, 0, 2.6f, 0, 0), through(1.0f, 0.03f, 0.10f, 4.10f, 3.0f, 0)};
+	through(0.22f, 0.05f, 1.0f,   3.70f, 2.0f, -0.92f), {SLANT, dot(SLANT, V(3.55f, 3.70f, -0.95f))}, through(-1, 0, 0, 2.6f, 0, 0), through(1.0f, 0.17f, 0.10f, 3.98f, 2.0f, 0)};
 static const plane CORE[] = {                                                       // 后头垫着的
 	through(0.0f, 0.03f, 1.0f, 0, 3.0f, -1.30f), through(0.158f, 1.0f, 0.0f, 0.0f, 5.75f, 0), through(-1, 0, 0, -4.10f, 0, 0), through(1, 0, 0, 3.7f, 0, 0), through(-0.62f, 1.0f, 0.10f, -3.0f, 5.35f, -1.5f)};
 static const plane PLUG[] = {                                                       // 裂缝顶上后头堵着的，不透天
-	through(0.1f, 0.0f, 1.0f, 0.5f, 6.0f, -0.80f), through(0.25f, 1.0f, 0.1f, 0.4f, 6.75f, 0), through(1, 0.3f, 0, 1.35f, 6.0f, 0), through(-1.0f, 0.55f, 0, -1.55f, 6.6f, 0), through(0, -1, 0, 0, 4.9f, 0)};
+	through(0.1f, 0.0f, 1.0f, 0.5f, 6.0f, -0.80f), through(0.25f, 1.0f, 0.1f, 0.4f, 6.75f, 0), through(1, 0.34f, 0, 1.02f, 5.6f, 0), through(-1.0f, 0.55f, 0, -1.55f, 6.6f, 0), through(0, -1, 0, 0, 4.9f, 0)};
 static const fallen SLAB = {{3.28f, 4.32f, -0.42f}, {0.60f, 0.10f, 0.46f}, 0.42f, 0.36f, -0.72f, 23, 0.02f};      // 从上头滑下来、搭在第二级台上的一块板
 
 // 口沿上崩掉的块：上下顺着岩层，左右顺着斜节理，边是弯的。照横平竖直的格子崩，走近了像抠出来的方格
 static v3 chip(v3 w, float b) {
 	const float y = b + 0.045f * gn(w * 3.1f, 271) + 0.016f * gn(w * 9.0f, 272);
 	return V(w.x - 0.55f * w.y + 0.30f * w.z + 0.060f * gn(w * 2.7f, 273) + 0.018f * gn(w * 9.0f, 274), y, w.z + 0.35f * w.x + 0.05f * gn(w * 3.0f, 275));
+}
+// 右边口沿：从口子的尖上起，斜着断成朝右、朝上、稍稍朝前的一溜，一层一个坎。光从右后上方来，正好贴着口沿扫亮窄窄一条，正面还是暗的
+static float brow(v3 w) {
+	const float b = lay_of(w) + SLIP;
+	return slant(w, 1.02f, 5.06f, -0.20f) + 0.085f * strata(b, w, 0.34f, 281, 1.1f) + 0.075f * facets(w * V(1, 0.7f, 1), 0.46f, 282) + 0.10f * gn(w * 1.4f, 283);
 }
 static float rocks(v3 p, float* in_hole = nullptr) {
 	v3 w = p + V(gn(p * 0.6f, 1), 0.4f * gn(p * 0.6f + V(31, 0, 0), 2), gn(p * 0.6f + V(0, 47, 0), 3)) * 0.13f;
@@ -121,17 +126,20 @@ static float rocks(v3 p, float* in_hole = nullptr) {
 		float jz = 0.12f * gn(V(w.z * 1.0f, i * 3.7f, 7.0f), 211) + 0.05f * gn(V(w.z * 3.1f, i * 3.7f, w.y), 212), jx = 0.07f * gn(V(w.x * 0.9f, i * 2.9f, 9.0f), 213);
 		float front = 0.975f * (w.z - RZ[i]) + 0.215f * (w.x - 2.4f) - 0.02f * (w.y - 3.0f) - rr + tr - jx;
 		float left = (RX[i] - 0.10f * (w.y - RY[i]) + 0.42f * (w.z - RZ[i]) + jz - w.x) * 0.92f + 0.8f * tr;
-		float right = (w.x - RR[i] + 0.25f * (w.z - RZ[i]) - jz) * 0.96f;
+		static const float RK[] = {0.26f, 0.0f, -0.20f, 0.1f, 0.24f, 0.1f, 0.12f, 0.0f, 0.0f};                    // 各歪各的，不是一条直边
+		float right = (w.x - RR[i] + 0.25f * (w.z - RZ[i]) - jz + RK[i] * (w.y - RY[i]) + 0.10f * facets(w, 0.45f, 264)) * 0.90f;
 		float s = std::fmax(std::fmax(front, left) + shed(chip(w, br) + V(0, 0, 0.11f * i), std::fabs(front - left), V(0.30f, 0.21f, 0.34f), 241 + i, 0.40f, 0.52f, 0.16f), right);
 		if (i == 2) s = smax(s, slant(w, 3.16f, 1.72f, 0.18f) + facet, 0.02f);
 		if (i == 4) s = smax(s, slant(w, 2.86f, 3.66f, -0.06f) + facet, 0.02f);
-		if (i == 6) s = smax(s, slant(w, 1.95f, 5.52f, -0.34f) + facet, 0.02f);
+		if (i >= 5) s = smax(s, brow(w), 0.02f);
 		return s;
 	});
 	b = smax(b, br - 7.25f + 0.25f * top, k);
 	b = std::fmin(b, mass(e, RG, 0.0f, 0.1f * top, k));
 	b = std::fmin(b, fallen_d(p, SLAB));
-	float core = std::fmin(mass(e, CORE, 0.0f, 0.3f * top, k), mass(w, PLUG, 0.0f, 0.4f * top, k));
+	float core = mass(e, CORE, 0.0f, 0.3f * top, k);
+	if (w.x > 0.4f) core = smax(core, std::fmin(brow(w) + 0.03f, 9.0f * (w.x - 0.95f)), 0.02f);          // 后头垫的也让开，光才过得来
+	core = std::fmin(core, mass(w, PLUG, 0.0f, 0.4f * top, k));
 	// 洞：左边贴着船头的里侧，右边跟着一级一级的岩层，往里走往左拐，后头是死的
 	float in = std::fmax(-0.15f - w.z, 0.0f);
 	float xa = lip_l(w.y) - 0.35f - 0.10f * in, xb = 1.62f - 0.031f * w.y * w.y - 0.10f * in + 0.45f * step01(-0.95f, -0.25f, w.z);
@@ -150,18 +158,23 @@ static const fallen F[] = {
 	{{-3.12f, 0.02f,  0.86f}, {0.30f, 0.20f, 0.22f},  0.55f,  0.12f,  0.20f, 5, 0.03f},
 	{{ 0.24f, 0.03f,  0.94f}, {0.20f, 0.12f, 0.16f},  0.85f,  0.12f,  0.10f, 6, 0.02f},
 	{{ 2.95f, 0.04f,  0.92f}, {0.24f, 0.17f, 0.20f},  0.15f,  0.22f, -0.30f, 7, 0.02f},
+	// 右头塌下来的几块，一块压一块，把那条边接进地里
+	{{ 3.98f, 0.30f,  0.06f}, {0.60f, 0.38f, 0.46f},  0.42f,  0.16f, -0.30f, 9, 0.03f},
+	{{ 3.92f, 0.98f, -0.40f}, {0.46f, 0.24f, 0.38f}, -0.35f,  0.12f,  0.52f, 10, 0.03f},
+	{{ 4.52f, 0.02f,  0.36f}, {0.34f, 0.24f, 0.28f}, -0.60f,  0.20f,  0.24f, 12, 0.02f},
+	{{ 3.62f, 0.02f,  0.90f}, {0.26f, 0.16f, 0.20f},  0.95f, -0.14f,  0.22f, 13, 0.02f},
 };
 static v3 turned(v3 p, v3& n) { return follow(F, p, n); }
 static const coat& MAIN() { static const coat c("marble_cliff_05", 0.95f, 0.80f, -8.0f, 13.8f, 9.7f, 1.35f); return c; }      // 跟崖壁同一张，取另一处
 static const coat& FINE() { static const coat c("rock_face_03", 0.28f, 0.95f, 35.0f, 0.7f, 0.4f, 0.9f, 0.4f); return c; }            // 崖壁那几件的细处也是这一张
 static float grit(v3 p) { return mix(0.55f, 1.0f, step01(-0.12f, 0.22f, gn(p * 0.55f, 93))); }      // 一片静一片碎
-static float floor_y(float x, float z) { return 0.14f - 0.40f * step01(0.10f, 1.20f, z) + 0.09f * gn(V(x * 1.3f, 0, z * 1.3f), 61) + 0.05f * gn(V(x * 3.1f, 0, z * 3.1f), 62); }
+static float floor_y(float x, float z) { return 0.14f - 0.40f * step01(0.10f, 1.20f, z) - 0.34f * step01(3.5f, 4.8f, x) + 0.09f * gn(V(x * 1.3f, 0, z * 1.3f), 61) + 0.05f * gn(V(x * 3.1f, 0, z * 3.1f), 62); }
 static float shape(v3 p) {
 	float d = rocks(p);
 	for (const fallen& f : F) { float e = fallen_d(p, f); d = smin(d, e, 0.02f); }
-	float side_ = std::fabs(p.x) - 3.6f;
+	float side_ = std::fmax(-3.6f - p.x, p.x - 4.7f);
 	d = smin(d, std::fmax(p.y - floor_y(p.x, p.z), side_), 0.08f);
-	if (p.y < 0.7f) d = std::fmin(d, scree(p, 0.115f, 311, [](float x, float z) { return step01(3.7f, 3.3f, std::fabs(x)) * step01(1.25f, 0.55f, z) * (0.40f + 0.75f * step01(-0.15f, 0.25f, gn(V(x * 1.1f, 0.2f, z * 1.4f), 63)) + 0.3f * bell(x - 0.2f, 1.1f)); }, floor_y));
+	if (p.y < 0.7f) d = std::fmin(d, scree(p, 0.115f, 311, [](float x, float z) { return step01(-3.7f, -3.3f, x) * step01(4.8f, 4.4f, x) * step01(1.25f, 0.55f, z) * (0.40f + 0.75f * step01(-0.15f, 0.25f, gn(V(x * 1.1f, 0.2f, z * 1.4f), 63)) + 0.3f * bell(x - 0.2f, 1.1f)); }, floor_y));
 	return d;
 }
 static bool slid(v3 p) { return p.x > lip_l(p.y) + 0.12f; }
@@ -179,7 +192,7 @@ static float gutter(v3 p) {
 extern "C" void prepare() {
 	auto rainy = [](v3 p, v3 n) { return step01(0.25f, 0.8f, p.y) * (n.y > -0.3f ? 1.0f : 0.0f) * (1.0f - inside(p)) * gutter(p); };
 	auto drizzle = [](v3 p, v3 n) { return step01(0.25f, 0.8f, p.y) * (n.y > -0.3f ? 1.0f : 0.0f) * (1.0f - inside(p)) * mix(0.30f, 1.0f, gutter(p)); };
-	const float c = QUICK ? 0.044f : 0.030f;
+	const float c = DRY ? 0.050f : QUICK ? 0.044f : 0.030f;
 	fill(G, BOX.lo, BOX.hi, c, [](v3 p) { return shape(p) + 0.008f * gn(p * 5.0f, 81); }, 2.6f);
 	redistance(G, 6);
 	if (DRY) { keep_big(G); return; }

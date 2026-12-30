@@ -13,13 +13,24 @@ def front(low, back=-9.0, high=0.42, hide=0.16, soft=0.62):
     return look
 
 
+def dam(c, n):
+    """边石坝：盆的脸给足，盆里和沿上六成，后背和埋在水底下的只要一点"""
+    k = np.where(n[:, 2] > 0.25, 1.0, 0.62)
+    k = np.where((n[:, 1] > 0.75) & (c[:, 2] < -0.3), 0.40, k)
+    return np.where((n[:, 2] < -0.35) | (c[:, 1] < -0.70) | (n[:, 1] < -0.85), 0.16, k)
+
+
 ROUND = front(9.0, -9.0, 1.0, 0.45, 0.85)          # 立着的小件：正面、侧面都给足，后背一半不到
 SEE = (1, 1.3, 0.45)          # 只从正面看：减面时先保左右和高低的轮廓
 SETS = {
     'zc_mouth_split': dict(size=2048, rays=16, pieces=[dict(src='mouth_split', faces=20000, dense=1.0, step=0.028, far=1.6, careful=True, see=SEE, near=front(3.3, -1.25), crowd=(3.0, 4.2, 1.5, -1.3, 0.35), rain=(160000, 0.020, 500, 0.998))]),
     'zc_cavewall_scoop': dict(size=2048, rays=16, pieces=[dict(src='cavewall_scoop', faces=14000, dense=1.0, step=0.018, far=1.1, careful=True, see=SEE, near=front(3.3, -9.0, 0.6), crowd=(3.2, 4.0, 1.3, -0.9, 0.4), rain=(120000, 0.014, 500, 0.998))]),
     'zc_drip_seam': dict(size=2048, rays=16, pieces=[dict(src='drip_seam', faces=11000, dense=1.0, step=0.011, far=0.5, close=True, rain=(40000, 0.012, 300, 0.998))]),
-    'zc_rim_dam': dict(size=2048, rays=16, pieces=[dict(src='rim_dam', faces=10000, dense=[1.0, 1.0, 0.8], step=0.011, far=0.4, rain=(40000, 0.012, 300, 0.998))]),
+    'zc_rim_dam': dict(size=2048, rays=16, pieces=[dict(src='rim_dam', faces=13000, dense=1.0, step=0.011, far=0.4, careful=True, see=(1, 1.4, 0.7), near=dam, rain=(40000, 0.012, 300, 0.998))]),
+    'zc_cavewall_fall': dict(size=2048, rays=16, pieces=[dict(src='cavewall_fall', faces=15000, dense=1.0, step=0.018, far=1.1, careful=True, see=SEE, near=front(3.3, -9.0, 0.6), crowd=(3.2, 4.0, 1.3, -0.9, 0.4), rain=(120000, 0.014, 500, 0.998))]),
+    'zc_cavewall_flow': dict(size=2048, rays=16, pieces=[dict(src='cavewall_flow', faces=17000, dense=1.0, step=0.018, far=1.1, careful=True, see=SEE, near=front(3.6, -9.0, 0.7), crowd=(3.6, 4.4, 1.2, -0.9, 0.4), rain=(120000, 0.014, 500, 0.998))]),
+    'zc_drip_spear': dict(size=1024, rays=16, pieces=[dict(src='drip_spear', faces=6500, dense=1.0, step=0.0090, far=0.5, careful='round', least=0.001, near=lambda c, n: np.where(n[:, 2] < -0.25, 0.45, np.where(n[:, 2] < 0.3, 0.85, 1.0)), rain=(40000, 0.012, 300, 0.998))]),
+    'zc_drip_sheet': dict(size=2048, rays=16, pieces=[dict(src='drip_sheet', faces=9000, dense=1.0, step=0.0095, far=0.5, careful='round', least=0.001, near=lambda c, n: np.where(n[:, 2] < -0.25, 0.40, np.where(n[:, 2] < 0.3, 0.80, 1.0)), rain=(40000, 0.012, 300, 0.998))]),
     'zc_mite_lean': dict(size=1024, rays=16, pieces=[dict(src='mite_lean', faces=5200, dense=1.0, step=0.0085, far=0.5, careful='round', near=ROUND, rain=(40000, 0.012, 300, 0.998))]),
     'zc_mite_snap': dict(size=1024, rays=16, pieces=[dict(src='mite_snap', faces=5200, dense=1.0, step=0.0080, far=0.4, careful='round', least=0.001, near=ROUND, rain=(40000, 0.012, 300, 0.998))]),
     'zc_mite_kin': dict(size=1024, rays=16, pieces=[dict(src='mite_kin', faces=5200, dense=1.0, step=0.0080, far=0.4, careful='round', least=0.001, near=ROUND, rain=(40000, 0.012, 300, 0.998))]),

@@ -12,13 +12,13 @@ static const box BOX = {{-2.80f, -0.34f, -1.50f}, {3.10f, 5.60f, 1.40f}};
 
 static const float DIP = 0.140f;                                                   // 岩层右低左高八度
 static float bed(v3 p) { return p.y + DIP * p.x - 0.04f * p.z + 0.07f * gn(p * 0.5f, 71) + 0.018f * gn(p * 1.9f, 72); }
-static const layer LAY[] = {{1.30f, false}, {2.30f, false}, {2.42f, true}, {3.34f, false}, {4.02f, false}, {4.13f, true}, {40.0f, false}};      // 就这么几层，厚的厚薄的薄；层多了再竖着一断，就像砌的墙
+static const layer LAY[] = {{1.30f, false}, {2.30f, false}, {2.345f, true}, {3.34f, false}, {4.02f, false}, {4.08f, true}, {40.0f, false}};      // 就这么几层，厚的厚薄的薄；层多了再竖着一断，就像砌的墙
 static const float OUT[] = {0.30f, 0.16f, 0.00f, 0.32f, 0.24f, 0.10f, 0.46f};
-static const float END[] = {1.66f, 0.74f, 0.56f, 1.12f, 2.16f, 2.00f, 2.56f};                                       // 每一层断在哪儿：底下的缩进去，上头的一层探出一层
+static const float END[] = {1.66f, 0.74f, 0.60f, 1.12f, 1.88f, 1.80f, 2.62f}, MID[] = {0.8f, 1.8f, 2.3f, 2.9f, 3.68f, 4.05f, 4.45f}, SKEW[] = {0.30f, -0.22f, 0.0f, 0.35f, -0.62f, 0.0f, 0.72f};          // 断口各歪各的：一层往外斜着崩，一层往里斜着崩
 static const span EDGE[] = {{-0.30f, -2.46f, 9.0f}, {0.50f, -2.36f, 9.0f}, {1.20f, -2.04f, 9.0f}, {1.90f, -2.12f, 9.0f}, {2.50f, -1.84f, 9.0f}, {3.20f, -1.92f, 9.0f}, {3.90f, -1.62f, 9.0f}, {4.50f, -1.74f, 9.0f}, {5.40f, -1.46f, 9.0f}};
 static inline float top_y(float x) {
 	const float u = x + 0.10f * gn(V(x * 2.0f, 0.4f, 0.9f), 75);
-	return 4.92f - 0.06f * u + 0.34f * step01(-0.42f, -0.30f, u) - 0.46f * step01(1.02f, 1.16f, u) - 0.25f * step01(2.0f, 2.1f, u);
+	return 4.92f - 0.06f * u + 0.34f * step01(-0.66f, -0.30f, u) - 0.52f * sat((u + 0.02f) / 0.95f) - 0.16f * step01(1.30f, 1.42f, u);
 }
 static float wall(v3 p) {
 	const v3 w = p + V(gn(p * 0.9f, 1), 0.3f * gn(p * 0.9f + V(31, 0, 0), 2), 0) * 0.08f;
@@ -34,7 +34,7 @@ static float wall(v3 p) {
 		const float front = (p.z - (OUT[i] + (LAY[i].soft ? 0.3f : 1.0f) * out + 0.7f * r + 0.05f * gn(V(w.x * 0.7f, b * 0.9f, i * 2.0f), 92))) * 0.92f;
 		// 断面：顺着节理断开的立面，朝右也朝着镜头这边，一层一层断在不一样的地方；软的那层烂进去
 		const float jag = 0.08f * gn(V(i * 3.1f, w.z * 1.7f, 0.3f), 87) + 0.11f * facets(w * V(0.5f, 1, 1), 0.55f, 88) + 0.03f * facets(w, 0.17f, 89);
-		const float end = (w.x - END[i] + 0.46f * (w.z - 0.2f) - 0.30f * (b - std::fmin(LAY[i].hi, 4.6f)) * (rnd1(i, 90) - 0.3f) + jag) * 0.88f;
+		const float end = (w.x - END[i] + 0.46f * (w.z - 0.2f) + SKEW[i] * (b - MID[i]) + jag) / std::sqrt(1.0f + sqr(0.46f) + sqr(SKEW[i]));
 		return std::fmax(front, end);
 	});
 	return d;
@@ -89,7 +89,7 @@ static float shape(v3 p) {
 	return d;
 }
 static v3 turned(v3 p, v3& n) {
-	if (prop(p) < 0.02f) { n = into(n, PY, PP, PR); return prop_in(p) + V(3.1f, 1.3f, 0.4f); }
+	if (prop(p) < 0.02f) { n = into(n, PY, PP, PR); n.z *= 2.0f; n = norm(n); v3 q = prop_in(p); q.z *= 0.36f; return q + V(3.1f, 1.3f, 0.4f); }          // 大面是斜着瞟过去的，横着先压短，不然像木头纹
 	return blocks_d(p) < 0.03f ? follow(B, p, n) : facing(p, n);
 }
 static const coat& MAIN() { static const coat c("marble_cliff_05", 0.90f, 0.62f, -6.0f, 9.1f, 3.4f); return c; }          // 跟洞口、崖壁同一张，取另一处
