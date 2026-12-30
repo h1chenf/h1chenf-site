@@ -4,7 +4,7 @@ extends Node3D
 ##
 ## 用法：shot.sh <清单.json> <出图文件夹> [--only=名字,名字]。照 specs/template.json 改一份自己的清单
 ## 清单：{"land": {…}, "items": [{…}], "shots": [{…}]}
-##   land：地和水，照残石古亭那一间：石板路（z -0.9 到 2）、路后头往下溜的荒地、路前头的泥坡、水。{"tex": 贴图文件夹, "path": 假, "bank": 假, "back": 假, "water": 水面多高，假 = 没有}
+##   land：地和水，照残石古亭那一间：石板路（z -0.9 到 2）、路后头往下溜的荒地、路前头的泥坡、水。{"tex": 贴图文件夹, "path": 假, "bank": 假, "back": 假, "water": 水面多高，假 = 没有, "water_z": [从, 到]}
 ##   items：glb（路径，绝对的也行）、piece（哪一块，不写 = 全部）、at [x,y,z]、turn [左右转,前后倒,左右歪]（度）、scale、flip（左右翻过来）、
 ##          tex（贴图文件夹）、wet（淋湿几成）、damp（1 = 用湿痕图）、lift（明暗乘几）、bump、rough、leaf（草叶：两面都画，背光透一点亮）、
 ##          grime（1 = 顶点色的红当暗）、shadow（假 = 不投影子）
@@ -36,6 +36,7 @@ var damp: FogVolume                  # 灯跟前的潮气
 var post: ColorRect
 var rain: Node3D
 var water: Node3D
+var water_top: float = -1000.0          # 水面多高，没有水就是很深的底下
 var black: StandardMaterial3D           # 涂黑影子用的
 var skins: Dictionary[String, ShaderMaterial] = {}
 var _imgs: Dictionary[String, Texture2D] = {}
@@ -283,7 +284,7 @@ func _hero() -> void:
 
 ## 地：照残石古亭那一间的摆法。人走的是一条石板路，路后头的荒地往下溜，化进雾里（不留一条横线卡在人头上），
 ## 路前头一道泥坡下到水里，水映得出后头的东西。东西自己带路、带坡、带水岸的，把对应的那一样关掉。
-##   land：{"tex": 贴图文件夹, "path": 真假, "bank": 真假, "back": 真假, "water": 水面多高（不写就 -0.34，false = 没有水）}
+##   land：{"tex": 贴图文件夹, "path": 真假, "bank": 真假, "back": 真假, "water": 水面多高（不写就 -0.34，false = 没有水），"water_z": [从 z 几, 到 z 几]（不写就只铺在路前头 2.1 到 18）}
 func _land(q: Dictionary) -> void:
 	var dir: String = q.get("tex", "")
 	var lump: FastNoiseLite = FastNoiseLite.new()
@@ -303,7 +304,9 @@ func _land(q: Dictionary) -> void:
 			var t: float = (z - 2.0) / 1.25
 			return 0.035 * smoothstep(0.0, 0.15, t) - 0.62 * smoothstep(0.10, 1.15, t + 0.16 * lump.get_noise_2d(x * 0.8, 40.0)) + 0.06 * lump.get_noise_2d(x * 1.7, z * 2.6 + 9.0))
 	if top is float:
-		water = Mirror.new(top, 2.1, 18.0)
+		var wz: Array = q.get("water_z", [2.1, 18.0])
+		water_top = top
+		water = Mirror.new(top, wz[0], wz[1])
 		water.use_air(env)
 		water.add_to_group("地")
 		add_child(water)
