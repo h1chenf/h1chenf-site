@@ -452,7 +452,9 @@ func _drop_move() -> void:
 	if int(was["turn"]) >= 0 and mt >= int(was["turn"]):
 		facing = -mface
 	if _lift > 0.12 and not was["air"]:
+		var y: float = position.y
 		move_and_collide(Vector3(0.0, _lift, 0.0))
+		figure.up -= position.y - y             # 身子抬上去了，画着的人还在原处
 		_vy = 0.0
 	_lift = 0.0
 	_queued = false
@@ -910,14 +912,11 @@ func _drawn_face() -> int:
 
 func _draw() -> void:
 	_lift = 0.0
-	var up: float = 0.0
 	if not mv.is_empty():
 		var l: float = mv["lift"][mt]
-		if mv["air"]:
-			up = -l                             # 人自己在往上走，画里抬起来的那一截要减掉
-		else:
+		if not mv["air"]:
 			_lift = l
-		figure.show_frame(int(mv["start"]) + mt, mface)
+		figure.show_frame(int(mv["start"]) + mt, mface, -l if mv["air"] else 0.0)           # 半空的招人自己在往上走，画里抬起来的那一截要减掉
 	elif hurt_t > 0:
 		var h: Dictionary = moves.get_move("parry_break" if _broken else "hurt")
 		var k: int = (Nums.HURT_TICKS - hurt_t) * (2 if _broken else 1)          # 架崩那段长，放快一倍，僵的时间一样
@@ -928,9 +927,8 @@ func _draw() -> void:
 		var p: Dictionary = moves.get_move("parry")
 		figure.show_frame(int(p["start"]) + mini(parry_n, 10), facing)
 	elif loco.active:
-		up = loco.lift - moves.loco_lift(loco.id) if loco.aloft() else 0.0
-		figure.show_frame(moves.loco_start + loco.id, loco.face)
-	figure.position = Vector3(0.0, up, 0.0)
+		figure.show_frame(moves.loco_start + loco.id, loco.face, loco.lift - moves.loco_lift(loco.id) if loco.aloft() else 0.0)
+	figure.position = Vector3(0.0, figure.up, 0.0)
 	_was_at = _now_at
 	_now_at = position + figure.position
 
