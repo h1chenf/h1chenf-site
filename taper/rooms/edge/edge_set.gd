@@ -13,7 +13,7 @@ const POND: float = -3.58
 const PARTS: Dictionary[String, Array] = {
 	"road": ["ground", "monastery_stone_floor", 2.4, 0.85, 1.0, 0.25, 0.45], "ground": ["ground", "brown_mud_03", 3.0, 0.8, 0.5, 0.21, 0.85],
 	"steps": ["tri", "lichen_rock", 1.8, 0.7, 0.8, 0.25, 0.6], "under": ["tri", "lichen_rock", 2.6, 0.5, 0.22, 0.25, 0.7],
-	"inner": ["tri", "lichen_rock", 2.2, 0.6, 1.8, 0.25, 0.7],
+	"inner": ["tri", "lichen_rock", 2.2, 0.6, 0.9, 0.25, 0.7],
 	"cliff_left": ["far", "mossy_rock", 7.0, 0.5, 0.8, 0.19, 0.9], "cliff_right": ["far", "mossy_rock", 7.0, 0.5, 0.8, 0.19, 0.9],
 }
 const PALE: Dictionary[String, Dictionary] = {
@@ -117,8 +117,41 @@ func _process(dt: float) -> void:
 		halo.position = lamps[0].position + HALO_BACK
 
 
+## 石檐上挂下来几条细水线，落进凹口的水里。长短不一，一直在往下淌。
+const THREADS: Array[Vector4] = [Vector4(-8.35, -1.95, 1.45, 0.030), Vector4(-7.0, -1.45, 0.95, 0.018), Vector4(-5.15, -2.35, 1.20, 0.034), Vector4(-2.8, -2.75, 0.75, 0.022)]          ## 左右、从多高、垂多长、多粗
+
+
 func _drips() -> void:
-	pass
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for q: Vector4 in THREADS:
+		for c: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
+			st.set_uv(c)
+			st.set_uv2(Vector2(q.z, q.x))
+			st.add_vertex(Vector3(q.x + (c.x - 0.5) * q.w * (1.0 + c.y), q.y - c.y * q.z, 1.75))
+	var m: MeshInstance3D = MeshInstance3D.new()
+	m.name = "水线"
+	m.mesh = st.commit()
+	var sm: ShaderMaterial = ShaderMaterial.new()
+	sm.shader = _shader(THREAD)
+	m.material_override = sm
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.layers = L_PLANT
+	add_child(m)
+
+
+const THREAD: String = """
+shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never;
+void fragment() {
+	float y = UV.y * UV2.x;                              // 离石檐几米
+	float run = y * 2.2 - TIME * 3.4 + UV2.y * 7.0;
+	float bead = 0.55 + 0.45 * sin(run * 3.1 + 1.7 * sin(run * 1.3));       // 断断续续的，越往下越散
+	float w = abs(UV.x * 2.0 - 1.0);
+	ALBEDO = vec3(0.13);
+	ALPHA = (1.0 - w * w) * mix(0.95, bead * 0.75, UV.y) * (1.0 - smoothstep(0.75, 1.0, UV.y));
+}
+"""
 
 
 ## 水在崖底下，从掏空的那一口里也看得见。
@@ -137,7 +170,7 @@ func _lights() -> void:
 	bounce = null
 
 
-## 凹口里头逆光照不进去，雾自己亮一点：底下最亮，像水面返上来的光，石壁才看得见。
+## 凹口里头逆光照不进去，雾自己亮一点：只亮左边三分之一，越往右越黑，并进黑石头里。
 func _mist() -> void:
 	super()
 	((get_node("凹口里的水光") as FogVolume).material as ShaderMaterial).set_shader_parameter("own", 1.5)
@@ -149,5 +182,5 @@ func _fogs() -> Array[Array]:
 		["人身后的亮", Vector3(-5.5, 1.5, -10.5), Vector3(16.0, 9.0, 8.0), 0.050, 0.9, 3.5, 0.4, 5.0],
 		["灯边的潮气", Vector3(1.2, 2.3, -4.6), Vector3(9.5, 5.2, 3.6), 0.055, 0.6, 1.6, 0.35, 1000.0],
 		["水上的雾", Vector3(0, -0.2, -11.5), Vector3(260, 11.0, 12.0), 0.060, 0.9, 4.5, 0.45, 1000.0],
-		["凹口里的水光", Vector3(-4.8, -3.7, -2.6), Vector3(13.0, 3.4, 7.0), 0.040, 0.9, 1.5, 0.35, 1000.0],
+		["凹口里的水光", Vector3(-8.6, -3.5, -2.6), Vector3(7.0, 3.6, 7.0), 0.040, 0.9, 2.4, 0.5, 1000.0],
 	]

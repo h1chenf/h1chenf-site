@@ -40,6 +40,8 @@ const SIGHT_SLACK: float = 1.0       ## 走出看景的地方这么远才收回�
 const FRAME_PACE: float = 2.6        ## 从一个画框移到下一个有多快：慢起慢停，两秒左右到
 const FRAME_SLACK: float = 0.8       ## 跨过线这么远才换画框，在线上来回踩镜头不会跟着晃
 const FRAME_EDGE: float = 0.05       ## 人离画面左右边最近几成：移得再慢也不会把人丢在画外
+const FRAME_FREE: float = 1.2        ## 换画框、放开画框以后，这么多秒里从 FRAME_PACE 慢慢收紧到 FREE_PACE 去追他，追上了才照旧跟着，不一下子甩过去
+const FREE_PACE: float = 9.0
 
 const HUSH_WAIT: int = 100           ## 站住不动多少格以后切第一下
 const HUSH_HOLD: int = 84            ## 切一下停多少格再切下一下
@@ -66,7 +68,9 @@ var _at: Vector2                     # 跟到哪了：人的左右、脚下那�
 var _lead: float = 0.0
 var _floor_y: float = 0.0
 var _still: int = 0                  # 他站住不动多少格了
-var _pan_v: float = 0.0              # 画框之间横着移得多快
+var _pan_v: float = 0.0              # 镜头正横着移多快：跟着人的时候也记着，走进画框是接着这个速度停下来
+var _rise_v: float = 0.0             # 正往上移多快，一样记着
+var _free: float = FRAME_FREE        # 换画框、放开画框以后过了几秒
 
 
 func _init() -> void:
@@ -90,6 +94,8 @@ func snap() -> void:
 	hush = 0
 	_still = 0
 	_pan_v = 0.0
+	_rise_v = 0.0
+	_free = FRAME_FREE
 	view = _tall()
 	_view_v = 0.0
 	open = float(_sees_tower())
@@ -114,8 +120,8 @@ func step(delta: float) -> void:
 	_since = 0 if shot == CLOSE else _since + 1
 	var was: int = frame
 	frame = _framed()
-	if frame >= 0 and was < 0:
-		_pan_v = 0.0
+	if frame != was:
+		_free = 0.0
 	if _hushed():
 		return
 	var v: Vector2 = _glide(Vector2(view, _view_v), _tall(), FRAME_PACE if frame >= 0 else SHOTS[shot].pace, delta)
@@ -130,13 +136,22 @@ func step(delta: float) -> void:
 	else:
 		# 跳起来镜头先不动，跳得太高或者掉下去了才跟
 		_floor_y = clampf(_floor_y, target.position.y - view * 0.32, maxf(target.position.y, room.floor_min))
-	if frame >= 0:
-		v = _glide(Vector2(_at.x, _pan_v), _goal().x, FRAME_PACE, delta)
+	var from: Vector2 = _at
+	_at = _at.lerp(_goal(), 1.0 - exp(-FOLLOW * delta))
+	var speed: Vector2 = (_at - from) / maxf(delta, 0.0001)
+	var pace: float = lerpf(FRAME_PACE, FREE_PACE, _free / FRAME_FREE)
+	if frame >= 0 or _free < FRAME_FREE:
+		v = _glide(Vector2(from.x, _pan_v), _goal().x, FRAME_PACE if frame >= 0 else pace, delta)
 		var room_for: float = view * 0.5 * _aspect() * (1.0 - 2.0 * FRAME_EDGE)
-		_at = Vector2(clampf(v.x, target.position.x - room_for, target.position.x + room_for), lerpf(_at.y, _ground(), 1.0 - exp(-FOLLOW * delta)))
-		_pan_v = v.y
-	else:
-		_at = _at.lerp(_goal(), 1.0 - exp(-FOLLOW * delta))
+		_at.x = clampf(v.x, target.position.x - room_for, target.position.x + room_for)
+		speed.x = v.y
+	if _free < FRAME_FREE:
+		v = _glide(Vector2(from.y, _rise_v), _ground(), pace, delta)
+		_at.y = v.x
+		speed.y = v.y
+		_free += delta
+	_pan_v = speed.x
+	_rise_v = speed.y
 	_kick_t += delta
 	kick = _kick_a * exp(-_kick_t * 13.0) * cos(_kick_t * 41.0) if _kick_t < 0.35 else Vector2.ZERO
 	_place()

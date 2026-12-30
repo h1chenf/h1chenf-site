@@ -54,6 +54,28 @@ func run(t: Node) -> void:
 	await t.ticks(12)
 	t.release()
 	t.ok(cam.hush == 0 and cam.view < 9.0, "一动就不切了，慢慢退，不是跳回去", [cam.hush, cam.view])
+	# 走出画框、前头没有下一幅：镜头稳稳追上他，左右上下都不一下子甩过去
+	var all: Array[Dictionary] = room.frames
+	await t.put(0.0)
+	cam.snap()
+	var lone: Array[Dictionary] = [all[cam.frame].merged({"y": 1.0}, true)]
+	room.frames = lone
+	cam.snap()
+	t.hold("right")
+	t.hold("run")
+	var where: Vector2 = cam._at
+	var speed: Vector2 = Vector2.ZERO
+	var jolt: Vector2 = Vector2.ZERO
+	for i: int in 150:
+		await t.ticks(1)
+		var v: Vector2 = (cam._at - where) * 60.0
+		jolt = jolt.max((v - speed).abs())
+		speed = v
+		where = cam._at
+	t.release()
+	t.ok(cam.frame == -1 and jolt.x < 3.0 and jolt.y < 1.0, "走出画框，镜头稳稳追上，不甩过去", [cam.frame, jolt])
+	room.frames = all
+	cam.snap()
 	await t.put(0.0)
 	# 硬要看哪一种镜头的时候，画框让开
 	cam.force = cam.CLOSE
