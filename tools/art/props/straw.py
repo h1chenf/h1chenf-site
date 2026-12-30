@@ -30,7 +30,7 @@ def grow(rows, box):
     for r in rows:
         g = rnd(r[7]); at, fat, tall, lean, way = np.array(r[:3], float), r[3], r[4], r[5], r[6]
         gone = g.random()                                                        # 烂得只剩一两根的、还齐整的
-        count = int(3 + 9 * (1 - gone) ** 0.7)
+        count = int(2.5 + 6.5 * (1 - gone) ** 0.8)
         for k in range(count):
             a, q = 6.283 * g.random(), np.sqrt(g.random())
             foot = at + fat * q * 0.9 * np.array([np.cos(a), 0, np.sin(a)])
@@ -41,7 +41,7 @@ def grow(rows, box):
             pts = [foot - up * 0.05, foot + up * long * (0.55 if bent else 1.0)]
             if bent:
                 side = out / max(np.linalg.norm(out), 1e-6); d = side * 0.8 + np.array([0, -0.55, 0]); d /= np.linalg.norm(d); pts.append(pts[-1] + d * long * 0.75)
-            w0 = 0.0036 + 0.0022 * g.random(); yaw = 6.283 * g.random(); lane = g.integers(0, 4)
+            w0 = 0.0042 + 0.0028 * g.random(); yaw = 6.283 * g.random(); lane = g.integers(0, 4)
             ring = []
             total = sum(np.linalg.norm(pts[i + 1] - pts[i]) for i in range(len(pts) - 1)); run = 0.0
             for i, p in enumerate(pts):
@@ -72,7 +72,7 @@ def skin(high, wide, fine):
     streak = np.repeat(g.normal(size=(1, W)), H, 0); slow = np.interp(np.arange(H) / H * 9, np.arange(10), g.normal(size=10))[:, None]
     fleck = g.normal(size=(H // (6 * fine) + 1, W)).repeat(6 * fine, 0)[:H]
     joint = np.exp(-((u - np.array([0.34, 0.47, 0.28, 0.61])[lane]) / 0.018) ** 2)                        # 节
-    tone = (0.022 + 0.085 * np.clip(u, 0, 1) ** 1.3) * np.exp(0.30 * streak + 0.18 * slow + 0.22 * fleck) * np.array([1.0, 0.72, 1.18, 0.55])[lane] * (1 - 0.55 * joint)
+    tone = (0.026 + 0.150 * np.clip(u, 0, 1) ** 1.3) * np.exp(0.30 * streak + 0.18 * slow + 0.22 * fleck) * np.array([1.0, 0.72, 1.18, 0.55])[lane] * (1 - 0.55 * joint)
     o = np.zeros((H, W, 12), np.float32); o[..., 3] = 1; o[..., 1] = 0.22 * np.tanh(np.gradient(streak, axis=1)); o[..., 1:4] /= np.linalg.norm(o[..., 1:4], axis=2, keepdims=True)
     o[..., 4] = np.clip(0.30 + 1.4 * u, 0, 1); o[..., 5:8] = tone[..., None] * [1.06, 1.0, 0.86]; o[..., 8] = 0.88; o[..., 9] = np.broadcast_to(np.clip(0.75 - 1.6 * u, 0.12, 1), (H, W))
     return o

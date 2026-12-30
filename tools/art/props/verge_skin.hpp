@@ -172,6 +172,6 @@ extern "C" void grid_limb(float ox, float oy, float oz, float h, int nx, int ny,
 	#pragma omp parallel for schedule(dynamic, 2)
 	for (int k = 0; k < nz; k++) for (int j = 0; j < ny; j++) for (int i = 0; i < nx; i++) {
 		const v3 p = V(ox + i * h, oy + j * h, oz + k * h);
-		out[((size_t)k * ny + j) * nx + i] = std::fmax(filled(p), set_on(p.x, p.z) - 0.16f - p.y);                  // 埋在底下的不要
+		out[((size_t)k * ny + j) * nx + i] = std::fmin(filled(p), p.y - set_on(p.x, p.z) + 0.16f);                  // 地皮往下十六厘米以后全当实的：埋着的石头底不要，也别切出一张永远看不见的底面来（那张底面吃掉过三成三角、三成贴图）
 	}
 }

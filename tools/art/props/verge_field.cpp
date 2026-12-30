@@ -25,7 +25,7 @@ static bool sow() {
 			const int h = id++; const v3 c = WAY.pos(s); const float w = WAY.yaw(s), o = off + 0.05f * (rnd1(h, 2820) - 0.5f), x = c.x + o * std::sin(w) + 0.05f * (rnd1(h, 2821) - 0.5f), z = c.z - o * std::cos(w) + 0.05f * (rnd1(h, 2822) - 0.5f);
 			if (x < 0.5f || x > 7.35f || z < 2.2f || z > 10.1f) continue;
 			const float t = WAY.at(x, z); if (inner(t) < off - 0.10f) continue;                       // 埂往里弯的地方，两边种的会撞在一起
-			const float there = 0.62f + 0.55f * gn(V(x * 0.75f, 0.5f, z * 0.75f), 2823) - 0.05f * step01(8.5f, 9.8f, z); if (rnd1(h, 2824) > there) continue;
+			const float there = 0.40f + 0.75f * gn(V(x * 0.75f, 0.5f, z * 0.75f), 2823) - 0.05f * step01(8.5f, 9.8f, z); if (rnd1(h, 2824) > there) continue;
 			STUB.push_back({V(x, FLAT - 0.055f, z), 0.024f + 0.014f * rnd1(h, 2825), 0.105f + 0.080f * rnd1(h, 2826), 0.20f + 0.65f * std::pow(rnd1(h, 2827), 2.0f), 6.28f * rnd1(h, 2828), h});
 		}
 	}
