@@ -54,7 +54,7 @@ static void trim(field& f, float R, float least = 0.095f) {
 }
 // 又窄又深的缝、里头的空肚子填上：比 2r 窄的口子，从口上算起只留 deep 深。不填的话网格从缝里钻进去，正面看是一块一块死黑的多边形，面数也白白花在看不见的地方
 static float SHUT = 0.09f;                                     // r（米）；窄缝留 0.8 r 深
-static float NECK = 0.065f;                                    // 薄片、细脖子：这么大一团里石头占不到一成的削掉。离镜头近二十米以外的大件放到 0.16，不然减完面剩一粒悬在半空
+static float SLIM = 0.065f;                                    // 薄片、细脖子：这么大一团里石头占不到一成的削掉。离镜头近二十米以外的大件放到 0.16，不然减完面剩一粒悬在半空
 static void plug(field& f, float r) {
 	if (r <= 0) return;
 	field c; c.size(f.o, f.o + V(f.nx - 1.0f, f.ny - 1.0f, f.nz - 1.0f) * f.h, std::fmax(f.h, r / 3.2f));

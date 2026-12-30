@@ -84,7 +84,7 @@ static float zone(v3 p) { return 0.06f + 0.94f * step01(0.06f, 0.30f, gn(V(p.x *
 #include "crag.hpp"
 static const crag& MAIN() { static const crag c("coastal_cliff_01", 5.0f, V(55.5f, 5.3f, 0), V(64.0f, 5.5f, 0), V(60.0f, 5.0f, 0), 9.0f, 7.0f, 1.10f, 0.80f, 0.28f); return c; }
 extern "C" void prepare() {
-	SHUT = 0.15f; EDGE = 0.7f;
+	SHUT = 0.15f; EDGE = 0.7f; SLIM = 0.16f;
 	hew(BOX, {0.036f, 0.0130f, 1.6f, 420, 0.0012f, 0.120f, 2.0f}, base, [](v3 p, v3 n) {
 		return (n.y > -0.25f ? 1.0f : 0.0f) * (1.0f - 0.9f * fresh(p)) * zone(p) * step01(0.4f, 1.2f, p.y) * step01(0.15f, -0.25f, p.z - 0.1f * (4.0f - p.y)); });
 }

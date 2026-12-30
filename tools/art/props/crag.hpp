@@ -161,7 +161,8 @@ template <class T> static void recast(field& f, v3 lo, v3 hi, float cell, const 
 // 从头到尾一道工序，跟 quarry 一样，只是淋雨以前真崖的起伏已经在上头了，水顺着真的坎和缝走
 template <class S, class T> static void hew(const box& all, const work& k, S base, T where) {
 	const box B = part(all); const bool form = std::getenv("TAPER_FORM");
-	const float c = form ? std::fmax(0.034f, std::fmax(B.hi.x - B.lo.x, B.hi.y - B.lo.y) / 170.0f) : draft() ? k.rough * 1.15f : k.rough;
+	const char* cell = std::getenv("TAPER_CELL");           // 看形时格子多大（米），不写就按大小定
+	const float c = form ? (cell ? (float)std::atof(cell) : std::fmax(0.034f, std::fmax(B.hi.x - B.lo.x, B.hi.y - B.lo.y) / 170.0f)) : draft() ? k.rough * 1.15f : k.rough;
 	const float l0 = MAIN().lod(c), m = form ? c : std::fmax(0.020f, k.fine * 1.7f), out_ = MAIN().cap * 1.1f + 0.05f;
 	tell("开工");
 	pour(MID, B.lo - V(out_, out_, out_), B.hi + V(out_, out_, out_), m, base, std::fmax(k.slack, (out_ + 0.10f) / (m * 5.2f)));                    // 自己的形状函数算着慢，填到两厘米就够；真崖的起伏再一厘米一厘米地贴
@@ -187,7 +188,7 @@ template <class S, class T> static void hew(const box& all, const work& k, S bas
 	plug(G, SHUT);
 	tell("窄缝填浅");
 	drizzle(G, drops(B, k.per * 7.0f), 260, k.bite * 0.2f, k.fine * 2.7f, 0.65f, 0.012f, 2, [&](v3 p, v3 n) { return where(p, n) * step01(-0.05f, 0.30f, n.y); });      // 小雨只在朝天、往后仰的面上刻细沟；立着的面刻出来像木纹
-	trim(G, NECK);
+	trim(G, SLIM);
 	keep_big(G);
 	remeasure(G, 5);
 	tell("小雨淋完");

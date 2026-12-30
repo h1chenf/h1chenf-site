@@ -3,7 +3,7 @@ extends Node3D
 ## 光、天、雾、胶片后期照残石古亭试验房那一套（主美定的光、技术美术的着色器），去掉亭子，换成一块湿地。
 ##
 ## 用法：shot.sh <清单.json> <出图文件夹> [--only=名字,名字]。照 specs/template.json 改一份自己的清单
-## 清单：{"land": {…}, "items": [{…}], "shots": [{…}]}
+## 清单：{"land": {…}, "mist": [贴着地的雾，不写就照亭子那一间，见 _mist], "items": [{…}], "shots": [{…}]}
 ##   land：地和水，照残石古亭那一间：石板路（z -0.9 到 2）、路后头往下溜的荒地、路前头的泥坡、水。{"tex": 贴图文件夹, "path": 假, "bank": 假, "back": 假, "water": 水面多高，假 = 没有, "water_z": [从, 到]}
 ##   items：glb（路径，绝对的也行）、piece（哪一块，不写 = 全部）、at [x,y,z]、turn [左右转,前后倒,左右歪]（度）、scale、flip（左右翻过来）、
 ##          tex（贴图文件夹）、wet（淋湿几成）、damp（1 = 用湿痕图）、lift（明暗乘几）、bump、rough、leaf（草叶：两面都画，背光透一点亮）、
@@ -59,7 +59,8 @@ func _ready() -> void:
 	var spec: Dictionary = got
 	_air()
 	_lights()
-	_mist()
+	sun.shadow_opacity = float(spec.get("shade", 1.0))      # 清单里的 "shade"：影子压到几成实。雾里的影子不是死黑，桥板上那片影子要能看见木头就写 0.96
+	_mist(spec.get("mist", []))
 	_film()
 	cam = Camera3D.new()
 	add_child(cam)
@@ -608,7 +609,8 @@ func _lights() -> void:
 	add_child(halo)
 
 
-func _mist() -> void:
+## low：清单里的 "mist"，换掉贴着地的那一层雾（路底下是空的崖，雾得把整条沟灌满）。一块写成 [[正中], [长宽高], 多浓, 多白, 边上几米收干净, 团不团]
+func _mist(low: Array) -> void:
 	var n: FastNoiseLite = FastNoiseLite.new()
 	n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	n.frequency = 0.045
@@ -643,10 +645,13 @@ void fog() {
 }
 """
 	# 正中、长宽高、多浓、多白、边上几米收干净、团不团。最后那块是灯跟前的潮气（亭子里那一块），点灯才有，跟着灯走
-	for q: Array in [
-			[Vector3(0, 6.0, -52.0), Vector3(260, 40, 70), 0.0080, 0.66, 9.0, 0.35],
-			[Vector3(0, 0.2, -12.0), Vector3(260, 3.0, 13.0), 0.075, 0.9, 1.4, 0.55],
-			[Vector3(0, 0, 0), Vector3(14, 5.0, 6.1), 0.047, 0.86, 1.5, 0.35]]:
+	var all: Array = [[Vector3(0, 6.0, -52.0), Vector3(260, 40, 70), 0.0080, 0.66, 9.0, 0.35]]
+	if low.is_empty():
+		all.append([Vector3(0, 0.2, -12.0), Vector3(260, 3.0, 13.0), 0.075, 0.9, 1.4, 0.55])
+	for q: Array in low:
+		all.append([Vector3(q[0][0], q[0][1], q[0][2]), Vector3(q[1][0], q[1][1], q[1][2]), q[2], q[3], q[4], q[5]])
+	all.append([Vector3(0, 0, 0), Vector3(14, 5.0, 6.1), 0.047, 0.86, 1.5, 0.35])
+	for q: Array in all:
 		var v: FogVolume = FogVolume.new()
 		v.shape = RenderingServer.FOG_VOLUME_SHAPE_BOX
 		v.position = q[0]

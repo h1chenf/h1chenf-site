@@ -71,12 +71,13 @@ static float fresh(v3 p) {                                   // 新崩开的：�
 }
 static float zone(v3 p) { return 0.10f + 0.90f * step01(0.02f, 0.26f, gn(V(p.x * 0.75f, p.y * 0.10f, p.z * 0.4f + 5.0f), 87)); }
 
-#define LULL(p) V(mix(0.35f, 1.0f, step01(-1.0f, -1.9f, (p).y)), step01(-0.72f, -1.15f, (p).y), 1)                    // 台面要平，嘴上那条边要准：桥接在这儿
+static float palm(v3 p) { return step01(1.0f, 0.4f, len((p - V(0.40f, -2.05f, 1.35f)) * V(1.2f, 0.8f, 0.6f))); }           // 大斜面左上角：扫描上有个窝，长出几根像手指的东西，按平
+#define LULL(p) (V(mix(0.35f, 1.0f, step01(-1.0f, -1.9f, (p).y)), step01(-0.72f, -1.15f, (p).y), 1) * mix(1.0f, 0.15f, palm(p)))                    // 台面要平，嘴上那条边要准：桥接在这儿
 #include "crag.hpp"
 static const crag& MAIN() { static const crag c("coastal_cliff_04", -4.4f, V(60.5f, 3.5f, 0), V(48.4f, 5.6f, 0), V(47.0f, 5.0f, 0), 5.0f, 5.0f, 1.10f, 0.80f, 0.28f); return c; }
 static const field& APART() { static const field f = whose([](v3 p) { const v3 w = warped(p, 1.9f, 0.09f, 1); return pillar(w) - cracked(w, S, form); }); return f; }
 extern "C" void prepare() {
-	SHUT = 0.13f; EDGE = 0.7f;
+	SHUT = 0.13f; EDGE = 0.7f; SLIM = 0.16f;
 	hew(BOX, {0.028f, 0.0105f, 2.6f, 500, 0.0011f, 0.100f, 1.5f}, base, [](v3 p, v3 n) {
 		return (n.y > -0.25f ? 1.0f : 0.0f) * (1.0f - 0.80f * fresh(p)) * step01(1.30f, 1.70f, std::fmax(p.z, p.x) + 4.0f * step01(-0.75f, -1.6f, p.y)) * zone(p); });
 }

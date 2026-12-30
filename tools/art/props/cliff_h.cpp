@@ -42,7 +42,7 @@ static float zone(v3 p) { return 0.08f + 0.92f * step01(0.04f, 0.28f, gn(V(p.x *
 #include "crag.hpp"
 static const crag& MAIN() { static const crag c("coastal_cliff_04", 3.8f, V(75.6f, 4.4f, 0), V(27.0f, 6.4f, 0), V(47.0f, 5.0f, 0), 5.5f, 5.0f, 2.10f, 0.60f, 0.34f); return c; }
 extern "C" void prepare() {
-	SHUT = 0.18f; EDGE = 0.8f; NECK = 0.16f;
+	SHUT = 0.18f; EDGE = 0.8f; SLIM = 0.16f;
 	hew(BOX, {0.040f, 0.0165f, 1.8f, 260, 0.0012f, 0.140f, 2.0f}, base, [](v3 p, v3 n) { return (n.y > -0.25f ? 1.0f : 0.0f) * zone(p); });
 }
 // ==== 往下只管细处和颜色，改了不用重新淋雨 ====

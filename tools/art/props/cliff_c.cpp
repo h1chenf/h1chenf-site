@@ -75,7 +75,7 @@ static v3 turned(v3 p, v3& n) {
 static const crag& MAIN() { static const crag c("coastal_cliff_01", 4.4f, V(24.3f, 5.2f, 0), V(15.0f, 4.2f, 0), V(20.0f, 5.0f, 0), 7.0f, 7.0f, 1.05f, 0.80f, 0.28f); return c; }
 static const field& APART() { static const field f = whose([](v3 p) { return loose(p) - cracked(warped(p, 2.0f, 0.13f, 1), S, form); }); return f; }
 extern "C" void prepare() {
-	SHUT = 0.13f; EDGE = 0.7f;
+	SHUT = 0.13f; EDGE = 0.7f; SLIM = 0.16f;
 	hew(BOX, {0.030f, 0.0100f, 2.2f, 520, 0.0011f, 0.100f, 1.8f}, base, [](v3 p, v3 n) {
 		return (n.y > -0.25f ? 1.0f : 0.0f) * (1.0f - 0.8f * fresh(p)) * zone(p) * step01(0.4f, 1.2f, p.y) * step01(-0.7f, -0.2f, p.z); });
 }

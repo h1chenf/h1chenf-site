@@ -41,3 +41,14 @@ extern "C" void peek(int w, int h, float cx, float cy, float cz, float view, flo
 		out[(size_t)y * w + x] = acc / samples;
 	}
 }
+// 照给的镜头出两张：多亮（只有天光，0 到 1）、多远（离镜头平面几米，没打着是 -1）。拿去摆进别人的构图小样
+extern "C" void peek_far(int w, int h, float cx, float cy, float cz, float view, float tilt, float* tone, float* far) {
+	const v3 fw = V(0, -std::sin(tilt), -std::cos(tilt)), rt = V(1, 0, 0), up = cross(rt, fw); const float dist = view * 0.5f / 0.17632698f; const v3 eye = V(cx, cy, cz) - fw * dist, mid = (BOX.hi + BOX.lo) * 0.5f; const float rad = len(BOX.hi - BOX.lo) * 0.5f, px_m = view / h;
+	#pragma omp parallel for schedule(dynamic, 1)
+	for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+		const v3 d = norm(fw * dist + rt * ((x + 0.5f - w * 0.5f) / h * view) + up * ((h * 0.5f - y - 0.5f) / h * view)), om = eye - mid; float b = dot(om, d), q = b * b - dot(om, om) + rad * rad, t = -1; const size_t i = (size_t)y * w + x; tone[i] = 0; far[i] = -1;
+		if (q > 0) { q = std::sqrt(q); t = march(eye, d, std::max(-b - q, 0.0f), -b + q, body, px_m * 0.15f); }
+		if (t <= 0) continue;
+		const v3 p = eye + d * t, n = slope(body, p, px_m * 0.6f); tone[i] = open_sky(p + n * 0.01f, n, 12, 1.2f, mixh(x * 9973 + y * 131), body, 0.03f) * (0.25f + 0.75f * std::fmax(n.y, 0.0f)); far[i] = p.z;
+	}
+}

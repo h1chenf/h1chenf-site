@@ -36,6 +36,8 @@ uniform float haze_gap : hint_range(0.0, 1.0) = 0.0;  // 从 haze_gap_from 往�
 uniform float haze_gap_from = 0.0;                    // 从多高往下开始少，一米二之内少够
 uniform float haze_gap_to = -3.5;                     // 到多低又往雾里化
 uniform float haze_gap_fade = 4.0;                    // 再往下几米全化回去
+uniform float haze_sink = 0.0;                        // 从 haze_sink_from 往下，每低一米再多化几成，凹进去的沟里加倍：石层肚子后头的崖，挨着石层是黑的，越往下越淡
+uniform float haze_sink_from = -2.3;
 uniform float haze_low = 0.0;                         // 贴着 haze_gap_from（桥板）那一带的雾再亮几成，往上每 2.2 米淡掉六成：人正好衬在上头
 // 贴近看的细粒：一张小图反复铺，补上两厘米以下的高低、深浅（grain.py 出的 zc_grain_…png）
 uniform sampler2D grain_tex : hint_default_white, filter_linear_mipmap, repeat_enable;
@@ -205,9 +207,10 @@ void fragment() {
 	AO = mix(arm.r, 1.0, water * 0.6);
 	AO_LIGHT_AFFECT = 0.35;
 	SPECULAR = mix(0.5, 0.36, water);                 // 水比石头反光弱一点点，贴着看才亮
-	if (haze + haze_foot + haze_deep + haze_rise > 0.0) {
+	if (haze + haze_foot + haze_deep + haze_rise + haze_sink > 0.0) {
 		float veil = clamp(haze + haze_foot * exp(-max(w_pos.y - haze_from, 0.0) / haze_high) + haze_deep * max(haze_front - w_pos.z, 0.0) + haze_rise * max(w_pos.y - haze_from, 0.0), 0.0, 1.0);
 		veil *= 1.0 - haze_gap * (1.0 - smoothstep(haze_gap_from - 1.2, haze_gap_from, w_pos.y)) * smoothstep(haze_gap_to - haze_gap_fade, haze_gap_to, w_pos.y);
+		veil = min(veil + haze_sink * max(haze_sink_from - w_pos.y, 0.0) * (1.0 + 2.0 * max(haze_front - w_pos.z, 0.0)), 1.0);
 		ALBEDO *= 1.0 - veil;
 		SPECULAR *= sheen * sqrt(1.0 - veil);
 		EMISSION = vec3(haze_light * veil * (1.0 + haze_low * exp(-max(w_pos.y - haze_gap_from, 0.0) / 2.2)));
