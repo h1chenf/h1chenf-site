@@ -123,10 +123,10 @@ class Wood:
         return p + d * s[:, None]
 
     def loop(self, t, r, n=24, slack=0.0, turns=1.0, start=0.0, pitch=0.0):
-        """绕着这根料转 turns 圈：每一步在 t + pitch × 圈数，离面 r 米；绳子绷直了走，凹的地方跨过去"""
-        m = max(int(n * turns), 2)
+        """绕着这根料转 turns 圈（负的就反着转）：每一步在 t + pitch × 圈数，离面 r 米；绳子绷直了走，凹的地方跨过去"""
+        m = max(int(n * abs(turns)), 2)
         ph = start + np.linspace(0, turns, m + 1) * 2 * np.pi
-        tt = t + pitch * (ph - start) / (2 * np.pi)
+        tt = t + pitch * np.abs(ph - start) / (2 * np.pi)
         far = 1.6 * max(self.ha * max(1, self.sa), self.hb * max(1, self.sb)) + r + .05
         rr = np.zeros(m + 1)
         for j in range(0, m + 1, n):                               # 一圈一圈：这一圈的截面求个外包
@@ -193,12 +193,23 @@ def smooth(p, step=.02, tight=.5):
     return np.concatenate(out + [p[-1:]])
 
 
+class Loose(np.ndarray):
+    """一串点，末了 long 米是没拴着的，能自己晃。dangle 出来的就是，join 接在最后也还是"""
+    long = 0.0
+
+
+def loose(p, long):
+    q = np.asarray(p, float).view(Loose)
+    q.long = float(long)
+    return q
+
+
 def join(*ps):
     out = [np.atleast_2d(np.asarray(ps[0], float))]
     for p in ps[1:]:
         p = np.atleast_2d(np.asarray(p, float))
         out.append(p[1:] if np.linalg.norm(p[0] - out[-1][-1]) < 1e-4 else p)
-    return np.concatenate(out)
+    return loose(np.concatenate(out), getattr(ps[-1], 'long', 0.0))
 
 
 def coil(at, axis, R, turns, pitch=.03, start=0.0, n=10, up=(0, 1, 0)):
@@ -224,6 +235,54 @@ def hitch(at, axis, R, q, face=(0, 0, 1), down=True, tail=.055, lean=0.0, step=.
     return smooth(np.array(p + [p[-1] + e * tail * .5, p[-1] + e * tail + np.array([0, -.35 * tail, 0])]), step)
 
 
+def girdle(disks, axis, R, turns=3, pitch=None, start=(0, 1, 0), n=20, out=0.0):
+    """一根绳把几根料拢在一起勒几圈：disks = [(正中, 半径) 或 (正中, 半径, 长的那向, 长半径)]，axis = 圈是绕着哪根轴转的；从 start 那边起头。返回一串点"""
+    axis = unit(np.asarray(axis, float))
+    s = np.asarray(start, float)
+    y = unit(s - axis * (s @ axis))
+    x = np.cross(y, axis)
+    o = np.mean([np.asarray(d[0], float) for d in disks], 0)
+    g, pts = np.linspace(0, 2 * np.pi, 40, endpoint=False), []
+    for d in disks:
+        c = np.asarray(d[0], float) - o
+        if len(d) > 2:                                                    # 斜着切过去的圆木是个椭圆
+            e = unit(np.asarray(d[2], float) - axis * (np.asarray(d[2], float) @ axis))
+            f = np.cross(axis, e)
+            q = c + np.cos(g)[:, None] * e * (d[3] + R) + np.sin(g)[:, None] * f * (d[1] + R)
+        else:
+            q = c + (np.cos(g)[:, None] * x + np.sin(g)[:, None] * y) * (d[1] + R)
+        pts.append(np.stack([q @ x, q @ y], 1))
+    h = hull2(np.concatenate(pts))
+    h = np.concatenate([h, h[:1]])
+    l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(h, axis=0), axis=1))]
+    i0 = int(h[:-1, 1].argmax())
+    m = max(int(turns * n), 3)
+    u = l[i0] + np.linspace(0, turns, m + 1) * l[-1]
+    a, b = np.interp(u % l[-1], l, h[:, 0]), np.interp(u % l[-1], l, h[:, 1])
+    pitch = R * 2.08 if pitch is None else pitch
+    lift = 1 + out * np.linspace(0, 1, m + 1)
+    return o + x * (a * lift)[:, None] + y * (b * lift)[:, None] + axis * ((np.linspace(0, turns, m + 1) - turns / 2) * pitch)[:, None]
+
+
+def crosslash(a, da, Ra, b, db, Rb, R, turns=(2.6, 2.6), pitch=None, n=20):
+    """两根交着的圆料打个叉捆住：a、b 是两根在交的地方的正中，da、db 朝哪，Ra、Rb 半径。先顺一条斜线勒几圈，再顺另一条压在外头勒几圈。返回一串点"""
+    a, b, da, db = np.asarray(a, float), np.asarray(b, float), unit(np.asarray(da, float)), unit(np.asarray(db, float))
+    db = db if da @ db >= 0 else -db
+    nn = unit(np.cross(da, db))
+    nn = nn if nn @ (b - a) >= 0 else -nn
+    out = []
+    for i, e in enumerate((unit(da + db), unit(da - db))):
+        ax = unit(np.cross(nn, e))
+        D = [(c, r, e, min(r / max(np.sqrt(max(1 - (d @ e) ** 2, 0)), .3), r * 2.4)) for c, d, r in ((a, da, Ra), (b, db, Rb))]
+        out.append(girdle(D, ax, R * (1 if i == 0 else 1.0), turns[i], pitch, start=nn, n=n, out=0 if i == 0 else .0) + (0 if i == 0 else 0))
+    p, q = out
+    o = (a + b) / 2
+    e = nn                                                                # 后勒的那几圈骑在先勒的外头：前后两面各抬起一根绳
+    k = np.clip(np.abs((q - o) @ e) / (np.linalg.norm(b - a) / 2 + max(Ra, Rb)), 0, 1)[:, None]
+    q = q + np.sign((q - o) @ e)[:, None] * e * k * R * 1.7
+    return smooth(np.concatenate([p, q]), R * .8)
+
+
 def sag(a, b, drop, n=40, off=0.0):
     """两头拴着、中间坠 drop 的绳子；off 让最低点往一头偏"""
     a, b = np.asarray(a, float), np.asarray(b, float)
@@ -244,7 +303,70 @@ def dangle(p, d, long, n=14, stiff=.25, swing=(0, 0, 0), floor=None, seed=1, wob
             x[1] = floor + r.uniform(0, .004)
             d = unit([d[0], 0, d[2]] if abs(d[0]) + abs(d[2]) > .1 else [r.normal(), 0, r.normal()])
         q.append(x)
-    return np.array(q)
+    return loose(q, long if floor is None else 0.0)
+
+
+class Chain:
+    """一串骨头，排在 pts 这几个点上。at(u) = 走到第 u 根（小数）的那些点各跟哪两根、各几成"""
+
+    def __init__(self, name, pts, first):
+        self.pts, self.first = np.atleast_2d(np.asarray(pts, float)), first
+        self.bones = [('%s_%02d' % (name, i), tuple(p)) for i, p in enumerate(self.pts)]
+
+    def at(self, u):
+        u = np.clip(np.asarray(u, float), 0, len(self.pts) - 1 - 1e-6)
+        i = np.floor(u).astype(int)
+        t = u - i
+        t = t * t * (3 - 2 * t)                                             # 过一根骨头不起折
+        return np.stack([i, i + 1], 1) + self.first, np.stack([1 - t, t], 1)
+
+
+def blend(*parts):
+    """几串各占几成：blend((哪两根, 各几成, 这一串占几成), …)，最多两串"""
+    J = np.concatenate([p[0] for p in parts] + [np.zeros((len(parts[0][0]), 4 - 2 * len(parts)), int)], 1)
+    W = np.concatenate([p[1] * np.asarray(p[2], float)[:, None] for p in parts] + [np.zeros((len(parts[0][0]), 4 - 2 * len(parts)))], 1)
+    J = np.where(W > 0, J, 0)
+    return J.astype(np.uint8), (W / W.sum(1, keepdims=True)).astype(np.float32)
+
+
+def write_model(path, mat, pieces):
+    """跟 lib.py 的 write_glb 一样，多一样：带 bones、J、W 的那块写上骨架。根底下平着排一排骨头，谁也不管着谁，静止的时候都没转没缩"""
+    if not any('bones' in m for _, m in pieces):
+        return write_glb(path, mat, pieces)
+    import json, struct
+    write_glb(path, mat, [(n, {k: x for k, x in m.items() if k not in ('bones', 'J', 'W')}) for n, m in pieces])
+    raw = open(path, 'rb').read()
+    n = struct.unpack('<I', raw[12:16])[0]
+    doc, blob = json.loads(raw[20:20 + n]), raw[28 + n:]
+
+    def put(a, kind, comp):
+        nonlocal blob
+        blob += b'\0' * (-len(blob) % 4)
+        doc['bufferViews'].append({'buffer': 0, 'byteOffset': len(blob), 'byteLength': a.nbytes})
+        blob += a.tobytes()
+        doc['accessors'].append({'bufferView': len(doc['bufferViews']) - 1, 'componentType': comp, 'count': len(a), 'type': kind})
+        return len(doc['accessors']) - 1
+    doc['skins'] = []
+    for i, (name, m) in enumerate(pieces):
+        if 'bones' not in m:
+            continue
+        at = doc['meshes'][i]['primitives'][0]['attributes']
+        at['JOINTS_0'], at['WEIGHTS_0'] = put(m['J'].astype(np.uint8), 'VEC4', 5121), put(m['W'].astype(np.float32), 'VEC4', 5126)
+        o = len(doc['nodes'])
+        doc['nodes'].append({'name': 'root' if len(pieces) < 3 else 'root_' + name[-1], 'children': list(range(o + 1, o + 1 + len(m['bones'])))})
+        doc['nodes'] += [{'name': b, 'translation': [float(x) for x in p]} for b, p in m['bones']]
+        back = np.tile(np.eye(4, dtype=np.float32), (len(m['bones']) + 1, 1, 1))
+        for j, (_, p) in enumerate(m['bones']):
+            back[j + 1, 3, :3] = -np.asarray(p, np.float32)                  # 一列一列存的，平移在最后一行
+        doc['skins'].append({'name': name, 'joints': list(range(o, o + 1 + len(m['bones']))), 'skeleton': o, 'inverseBindMatrices': put(back.reshape(-1, 16), 'MAT4', 5126)})
+        doc['nodes'][i]['skin'] = len(doc['skins']) - 1
+        doc['scenes'][0]['nodes'].append(o)
+    blob += b'\0' * (-len(blob) % 4)
+    doc['buffers'][0]['byteLength'] = len(blob)
+    js = json.dumps(doc, separators=(',', ':'), ensure_ascii=False).encode()
+    js += b' ' * (-len(js) % 4)
+    with open(path, 'wb') as h:
+        h.write(struct.pack('<4sII', b'glTF', 2, 12 + 8 + len(js) + 8 + len(blob)) + struct.pack('<I4s', len(js), b'JSON') + js + struct.pack('<I4s', len(blob), b'BIN\0') + blob)
 
 
 def thin_out(p, tol, far):
@@ -278,7 +400,8 @@ class Kit:
     def __init__(self, name, ground=-1e9, seed=1):
         Kit.L = Kit.L or engine()
         self.name, self.ground, self.r = name, ground, np.random.default_rng(seed)
-        self.woods, self.ropes, self.cords, self.stale, self.bones = [], [], {}, True, []
+        self.woods, self.ropes, self.cords, self.stale, self.rigs = [], [], {}, True, {}
+        self.both = False                                                  # 两面都会给人看见的（能转半圈摆的），背面不省像素
 
     def wood(self, a, b, up=(0, 1, 0), w=.2, h=None, piece='a', faces=180, dense=(1, 1, 1), **kw):
         x = Wood(a, b, up, w, h, piece, faces, dense, **dict(dict(seed=len(self.woods) + 1), **kw))
@@ -293,6 +416,18 @@ class Kit:
         M = np.array([[cy, 0, sy], [0, 1, 0], [-sy, 0, cy]]) @ np.array([[1, 0, 0], [0, cp, -sp], [0, sp, cp]]) @ np.array([[cr, -sr, 0], [sr, cr, 0], [0, 0, 1]])
         at, T, B = np.asarray(at, float), M[:, 0], M[:, 1]
         return self.wood(at - T * size[0] / 2, at + T * size[0] / 2, B, size[2], size[1], piece, faces, (1, 1, 1), **dict(dict(kind=ROCK, edge=edge or .075 * min(size), facet=.012, wane=0, relief=0, wava=0, wavb=0, soak=.8, soak0=0, soak1=0), **kw))
+
+    def turn(self, deg):
+        """已经摆好的整件绕着竖轴转过去（两头对调，前后也跟着换）"""
+        c, d = np.cos(np.radians(deg)), np.sin(np.radians(deg))
+        M = np.array([[c, 0, d], [0, 1, 0], [-d, 0, c]])
+        for w in self.woods:
+            for k in 'OTAB':
+                v = M @ [w.q[k + x] for x in 'xyz']
+                w.q.update({k + x: float(y) for x, y in zip('xyz', v)})
+        for r in self.ropes:
+            r['p'] = r['p'] @ M.T
+        self.stale = True
 
     def sync(self):
         """把所有料的数送过去"""
@@ -312,12 +447,18 @@ class Kit:
         self.cords[key] = dict(R=R, P=P, lays=lays, yarns=max(9, round(2 * np.pi * R / max(yarn, R * .13))), seed=seed or 10 * (len(self.cords) + 1), old=old, dirt=dirt, tone=tone, kind=kind,
                                high=high or int(np.clip(2 * np.pi * R * 430, 40, 150)))
 
-    def rope(self, p, cord, piece='a', sides=None, tol=None, far=.40, taper=(1, 1), scale=1.0, cap=(True, True), bone=None):
-        """照 p 这一串点走的绳子。taper = 两头缩到几成（散开的绳股用），tol = 弯的地方许差几米（不写就按粗细来）"""
+    def rope(self, p, cord, piece='a', sides=None, tol=None, far=.40, taper=(1, 1), scale=1.0, cap=(True, True), bone=None, free=None, swing=()):
+        """照 p 这一串点走的绳子。taper = 两头缩到几成（散开的绳股用），tol = 弯的地方许差几米（不写就按粗细来）。
+        没拴着的那一截让着色器晃，离拴着的地方多远写进顶点色的绿：p 的末尾是 dangle 出来的，自己就算好了；swing = 两头拴着、当中荡着的那几段 [(这头, 那头, 正中当成离头多远)…]；free = 整根都当成离头多远（链子的一环）"""
         R = self.cords[cord]['R'] * scale
         tol = tol or R * (.042 if R > .025 else .10 if R > .018 else .20)
-        self.ropes.append(dict(p=np.asarray(p, float), cord=cord, piece=piece, sides=sides, tol=tol, far=far, taper=taper, scale=scale, cap=cap, bone=bone, s0=float(self.r.uniform(0, 9)), a0=float(self.r.uniform(0, 1))))
+        self.ropes.append(dict(p=np.asarray(p, float), cord=cord, piece=piece, sides=sides, tol=tol, far=far, taper=taper, scale=scale, cap=cap, bone=bone, s0=float(self.r.uniform(0, 9)), a0=float(self.r.uniform(0, 1)), long=getattr(p, 'long', 0.0), base=0.0, free=free, swing=swing, luck=len(self.ropes)))
         return self.ropes[-1]
+
+    def rig(self, piece, bones, skin):
+        """这一块带骨架，能晃：bones = [(名字, 在哪)…]，名字写成 一串_号；头一根是不动的根，自己加，不用写。skin(点) 返回每个点跟哪几根（最多四根，0 是根）、各几成"""
+        assert len(bones) < 32, '骨头多了'
+        self.rigs[piece] = (bones, skin)
 
     def fray(self, p, d, cord, piece='a', n=3, long=.20, spread=.20, scale=.9, seed=1, floor=None, **kw):
         """绳头散成几股：先贴在一块儿，走一截才各自张开，有长有短；floor = 地在多高（拖在地上的）"""
@@ -326,6 +467,7 @@ class Kit:
         x = unit(np.cross(d, [0.3, 0.2, 1.0]))
         y = np.cross(d, x)
         R = self.cords[cord]['R'] * scale
+        head = next((q for q in reversed(self.ropes) if q['piece'] == piece and np.linalg.norm(q['p'][-1] - p) < 1e-6), None)      # 是哪根绳子的头：跟着它一起晃
         for i in range(n):
             a = 2 * np.pi * (i + r.uniform(-.3, .3)) / n
             o = x * np.cos(a) + y * np.sin(a)
@@ -337,7 +479,9 @@ class Kit:
                     c[1] = floor + R
                 q.append(c)
                 e = unit(e + o * spread * r.uniform(-.1, .55) + np.array([0, -.10, 0]) * l / .2 + r.normal(0, .07, 3))
-            self.rope(smooth(q, .012), cord, piece, sides=4, tol=.003, taper=(1, .72), scale=scale * r.uniform(.85, 1.1), **kw)
+            x_ = self.rope(loose(smooth(q, .012), l if floor is None else 0.0), cord, piece, sides=4, tol=.003, taper=(1, .72), scale=scale * r.uniform(.85, 1.1), **dict(dict(bone=head and head['bone']), **kw))
+            if head:
+                x_['base'], x_['luck'], x_['long'] = head['long'], head['luck'], x_['long'] if head['long'] else 0.0
 
     # ---------------- 出网格 ----------------
 
@@ -384,6 +528,9 @@ class Kit:
         B = np.cross(T, N)
         u = S / S[-1]
         w = np.interp(u, [0, .12, .88, 1], [r['taper'][0], 1, 1, r['taper'][1]]) if r['taper'] != (1, 1) else np.ones(len(q))
+        if c['kind'] == VINE:                                        # 藤不是一般粗的：一节一节鼓出来，朝哪边也不一定
+            g = (S + r['s0']) * 2.1
+            w = w * (1 + .11 * np.sin(g * 2.3 + 1.7 * np.sin(g * .9)) + .09 * np.sin(g * 5.1 + r['a0'] * 6))
         a = np.arange(side + 1) * 2 * np.pi / side
         rr = R * w * (np.pi / (side * np.sin(np.pi / side))) ** .5
         d = np.cos(a)[None, :, None] * N[:, None] + np.sin(a)[None, :, None] * B[:, None]
@@ -417,6 +564,18 @@ class Kit:
             f = f[keep] if keep.sum() > 6 else f
         uu, inv = np.unique(f, return_inverse=True)
         return v[uu], inv.reshape(-1, 3).astype(np.int32), U[uu].astype(np.float32), nn[uu].astype(np.float32), src[uu]
+
+    def slack(self, r, S):
+        """绳子上走了 S 米的地方，离拴着的那头多远（米）；拴死了的是 0"""
+        L = float(np.linalg.norm(np.diff(r['p'], axis=0), axis=1).sum())
+        if r['free'] is not None:
+            return np.full(len(S), float(r['free']))
+        out = np.where(r['long'] > 0, r['base'] + np.maximum(S - (L - r['long']), 0), 0.0)
+        s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(r['p'], axis=0), axis=1))]
+        for a, b, much in r['swing']:
+            s0, s1 = sorted(s[int(np.linalg.norm(r['p'] - np.asarray(x, float), axis=1).argmin())] for x in (a, b))
+            out = np.maximum(out, much * np.sin(np.pi * np.clip((S - s0) / max(s1 - s0, 1e-6), 0, 1)))
+        return out
 
     def segs(self):
         out = []
@@ -488,6 +647,7 @@ class Kit:
         say('木料烘好了')
         for w, m in zip(self.woods, solid):
             m['piece'], m['bone'] = w.piece, w.bone
+            m['col'][:, 1:3] = 0
         for r, (v, f, uv, n, src) in zip(self.ropes, tubes):
             y0, hi = rows[r['cord']]
             sky = np.zeros(len(v) * 2, np.float32)
@@ -497,6 +657,8 @@ class Kit:
             uv[:, 1] = (y0 + uv[:, 1] * hi) / size
             col = np.ones((len(v), 4), np.float32)
             col[:, 0] = np.clip(.18 + .95 * sky[:, 0], 0, 1)
+            col[:, 1] = np.clip(self.slack(r, uv[:, 0] * self.cords[r['cord']]['P'] - r['s0']) / 2, 0, 1)      # 离拴着的地方多远，两米算满
+            col[:, 2] = (r['luck'] * .618034) % 1
             m = dict(v=v, f=f, uv=uv, n=n, t=tangents(v, f, uv, n), col=col, piece=r['piece'], bone=r['bone'])
             solid.append(m)
         say('绳子的明暗量好了')
@@ -506,7 +668,11 @@ class Kit:
             ms = [m for m in solid if m['piece'] == q]
             off = np.cumsum([0] + [len(m['v']) for m in ms])
             pieces.append(('%s_%s' % (self.name, q), dict({x: np.concatenate([m[x] for m in ms]) for x in ('v', 'n', 't', 'uv', 'col')}, f=np.concatenate([m['f'] + o for m, o in zip(ms, off)]).astype(np.int32))))
-        write_glb(os.path.join(out, 'models', self.name + '.glb'), self.name, pieces)
+            if q in self.rigs:
+                bones, skin = self.rigs[q]
+                J, W = zip(*(skin(m['v'].astype(float) if m['bone'] is None else np.repeat(np.atleast_2d(np.asarray(m['bone'], float)), len(m['v']), 0)) for m in ms))
+                pieces[-1][1].update(bones=bones, J=np.concatenate(J), W=np.concatenate(W))
+        write_model(os.path.join(out, 'models', self.name + '.glb'), self.name, pieces)
         for name, m in pieces:
             e = m['v'].max(0) - m['v'].min(0)
             print('    %s　%d 个三角　宽 %.2f 高 %.2f 厚 %.2f 米' % (name, len(m['f']), *e))
@@ -532,9 +698,17 @@ class Kit:
             uv = uv * [at.width, at.height] / 256.0                     # 米（按 dense 缩过的）
             e = np.concatenate([idx[:, [0, 1]], idx[:, [1, 2]]])
             n, lab = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(len(uv), len(uv))), directed=False)
+            o = np.zeros_like(v, np.float32)                            # 这一片朝哪边：背着镜头的、朝地的看不见，少给点像素，省下来给正面
+            self.L.part_out(w.i, len(v), fl(v), o)
+            q = o[vm][idx]
+            face = np.zeros((n, 3))
+            np.add.at(face, lab[idx[:, 0]], np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]))
+            face = unit(face)
             for c in range(n):
                 m = np.flatnonzero(lab == c)
-                p = uv[m]
+                fx, fy, fz = face[c]
+                rock = w.kind == ROCK
+                p = uv[m] * ((.36 if rock else .62) if fy < -.62 else .50 if fz < -.38 and not self.both else 1.45 if rock else 1.0)
                 lo, hi = p.min(0), p.max(0)
                 p = p - lo
                 if hi[1] - lo[1] > hi[0] - lo[0]:                         # 长的那一向放横
