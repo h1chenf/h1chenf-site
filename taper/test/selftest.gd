@@ -1,15 +1,29 @@
 extends Node
 ## 无头自检。test/ 里每个 t_<名字>.gd 是一条，写一个 func run(t) -> void，用 t.ok() 记对错。
-## 有一条不过就用退出码 1 退出，GitHub 上会变红。
+## 有一条不过，或者脚本跑到一半报错断了（后面几条就没跑），都用退出码 1 退出，GitHub 上会变红。
 
 var main: Node3D
 var bad: int = 0
 var count: int = 0
 
 
+## 记下脚本报的错。报错的那个函数当场就断，后头的 ok() 一条都不跑，光数没过的看不出来。
+class Broken extends Logger:
+	var said: PackedStringArray = []
+	var lock: Mutex = Mutex.new()
+
+	func _log_error(_function: String, file: String, line: int, code: String, why: String, _notify: bool, kind: int, _trace: Array[ScriptBacktrace]) -> void:
+		if kind == ERROR_TYPE_SCRIPT:
+			lock.lock()
+			said.append("%s:%d %s" % [file, line, code if why == "" else why])
+			lock.unlock()
+
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var only: PackedStringArray = main.args["selftest"].split(",", false)
+	var broken: Broken = Broken.new()
+	OS.add_logger(broken)
 	await get_tree().physics_frame
 	for f: String in ResourceLoader.list_directory("res://test/"):
 		var id: String = f.get_basename().trim_prefix("t_")
@@ -18,6 +32,9 @@ func _ready() -> void:
 		print("— ", id)
 		await (load("res://test/" + f) as GDScript).new().run(self)
 		release()
+	OS.remove_logger(broken)
+	for e: String in broken.said:
+		ok(false, "脚本报错，跑到一半断了，后面的没跑", e)
 	if count == 0:
 		bad += 1
 		print("一条都没跑")
