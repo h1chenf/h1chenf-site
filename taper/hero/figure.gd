@@ -48,6 +48,7 @@ var on_ground: bool = true           ## 人踩在地上。跳起来以后脚不�
 var hitch: float = 0.0               ## 背着的刀顺着自己往上蹿了几米，见 blade.gd
 var held: bool = true                ## 刀在手里；不在就背在背上
 var soles: Soles = Soles.new()       ## 石阶上腿怎么踩
+var slant: bool = false              ## 背着的刀照旧斜挎着，背对镜头也不竖起来：上下石阶是慢慢转过去的，竖着像条尾巴拖在两腿中间。侧过身来自己就作废
 var to_go: float = 0.0               ## 画完这一格，人还要接着往右挪几米（负的是往左）：脚照挪完的地方迈，不贴着地跟着滑。只管下一次 show_frame
 var part: float = 0.0                ## 石阶上走跑放得快，落在两格中间：往第 toward 格走了几成。只管下一次 show_frame
 var toward: int = 0
@@ -739,7 +740,9 @@ func _swing(kept: Dictionary, a: Quaternion, b: Quaternion, w: float) -> Quatern
 ## 刀背在背上：右手怎么动，它都贴在背后不动。
 func _sling() -> void:
 	var spine: Transform3D = _global(_spine)
-	_tall = move_toward(_tall, _aback(spine), 1.0 if _last_held else 0.5)
+	var back: float = _aback(spine)
+	slant = slant and back > 0.0
+	_tall = move_toward(_tall, 0.0 if slant else back, 1.0 if _last_held else 0.5)
 	var t: Transform3D = _global(_hand).affine_inverse() * _on_back(_global(_chest), spine)
 	_pos[_hilt] = t.origin
 	_rot[_hilt] = t.basis.get_rotation_quaternion()

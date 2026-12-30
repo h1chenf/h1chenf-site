@@ -99,7 +99,7 @@ var _dodge_from: int = 1             # 按影穿的时候画着朝哪边：往�
 var _seen: Dictionary[String, int] = {}          # 影穿起步时，敌人的哪一块在前面（1）还是后面（-1）
 var _graze_done: bool = false        # 这一次影穿已经擦过一刀了
 var _broken: bool = false            # 硬架重招，架崩了
-var _still: String = ""              # 站在原地放的是哪一段。架刀：刀在手里的 guard、背着的 guard_back、架住了的 guard_took（往后滑）、guard_stay（脚下不动）；点灯 lamp、醒来 wake
+var _still: String = ""              # 站在原地放的是哪一段。架刀：刀在手里的 guard、背着的 guard_back、架住了的 guard_took（往后滑）、guard_stay（脚下不动）；点灯 lamp、醒来 wake、上下石阶 up_out 这几段
 var _still_t: int = 0                # 放到第几格
 var _lamp: Vector2 = Vector2.INF     # 正去点的灯在哪儿；INF = 没有
 var _lit: bool = false               # 手碰到它了
@@ -499,9 +499,31 @@ func lighting() -> bool:
 
 ## 从单膝着地站起来，按什么都能马上走开。
 func wake() -> void:
-	_stay("wake", 0)
+	_appear("wake")
+
+
+## 从石阶上来（up）、下来（down）：走出来，侧过身站住。也是按什么都能马上走开。
+func arrive(way: String) -> void:
+	_appear(way + "_in")
+
+
+## 画面亮起来的时候，他正在做这个。
+func _appear(id: String) -> void:
+	_stay(id, 0)
 	_draw()
 	_was_at = _now_at
+
+
+## 从石阶换房间：转过身，朝石阶走进去，正走着、跑着的边转边停。way = up 往里上，down 往外下。正闪着、架着刀的来不及转，由他去。
+func leave(way: String) -> void:
+	if busy() or not mv.is_empty() or parry_pose > 0:
+		return
+	facing = _drawn_face()
+	var by: float = velocity.x / TICK * facing
+	_lamp = Vector2.INF
+	_stay(way + "_out", Nums.LEAVE_IN[int(by != 0.0)])
+	_shift = Vector2(by * Nums.LEAVE_STOP * 0.5, by)
+	_shift_n = Nums.LEAVE_STOP
 
 
 ## 去点灯的这一格往哪边走。正走着的，走到这几格里停得下来的地方就伸手，边停边抬；跑过了的先停住再回头。
@@ -560,7 +582,7 @@ func _stay(id: String, n: int) -> void:
 	_take("rest", n, n)
 
 
-## 站在原地放着一段：架刀、点灯、醒来。
+## 站在原地放着一段：架刀、点灯、醒来、上下石阶。
 func _in_place() -> bool:
 	return _by == "guard" or _by == "rest"
 
@@ -1394,8 +1416,12 @@ func _draw() -> void:
 		if lighting() and _still == "lamp":
 			figure.nudge = _lean_in()
 			figure.to_go = _shifting(_still_t + 1, _shift_n) * facing
-			if blade.held:                      # 刀还在手里：右胳膊照拿着刀站的样子
-				over = [[moves.loco_start + loco.at("idle", 0), 1.0, figure.RIGHT]]
+		figure.slant = clip.has("like")
+		if _by == "rest" and blade.held:        # 刀还在手里：右胳膊照拿着刀站着、走着的样子
+			over = [[moves.loco_start + loco.at("idle", 0), 1.0, figure.RIGHT]]
+			if clip.has("like"):
+				var ease: float = clip["like"]["ease"]
+				over.append([moves.loco_start + int(clip["like"]["at"][mini(_still_t, int(clip["n"]) - 1)]), 1.0 if ease == 0.0 else smoothstep(0.0, ease, _still_t), figure.RIGHT])
 		_pose(clip, mini(_still_t, int(clip["n"]) - 1), facing if dodge_t < 0 else _dodge_from, 0.0, over)
 	elif loco.active:                           # 拿着刀、空着手是两套，身子一样，只差两条胳膊：刀刚拿起来（刚收好）的几格里揉过去
 		var base: int = moves.loco_start if blade.held else moves.loco_back
@@ -1406,6 +1432,7 @@ func _draw() -> void:
 		if blade.swap < 1.0:
 			var before: int = (moves.loco_back if blade.held else moves.loco_start) + loco.id
 			over.push_front([before, 1.0 - smoothstep(0.0, 1.0, blade.swap), figure.BOTH])
+		figure.slant = figure.slant and loco.turning() > 90          # 石阶上来还没侧过身就走开的，刀接着斜挎着；掉头的照掉头的来
 		var part: Array = loco.clip()
 		var last: int = -1 if bool(part[3]) else base + int(part[1]) + int(part[2]) - 1
 		figure.toward = base + loco.after(1)

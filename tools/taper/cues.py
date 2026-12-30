@@ -29,6 +29,7 @@ FLING = 7               # 刀脱手以前，胳膊往前送的那几格也算在
 WHIRL = 17              # 抡一圈那一声比打得着人早几格起头
 TAUT = 16               # 线从松到绷断
 NO_SWING = ["feisuo"]   # 这几招的风声自己有一套，不放平常那种挥刀声
+STROLL = ["up_out", "up_in", "down_out", "down_in"]         # 就是走着的，迈得再快也是走路的脚步声
 
 
 def where(row, bones, parents, name):
@@ -113,7 +114,7 @@ def walk(name, c, go, feet):
             continue
         if any(z == s and q >= HARD and abs(t - e) <= 3 for _, e, z, _, q in rubs):
             continue
-        kind = "land" if high > 0.2 or fast > 9 and down > 2.5 else "run" if fast > 3 else "walk"
+        kind = "walk" if name in STROLL else "land" if high > 0.2 or fast > 9 and down > 2.5 else "run" if fast > 3 else "walk"
         db = {"land": 0, "run": -1, "walk": -2}[kind]
         if name.startswith("guard"):
             kind, db = "walk", -4                   # 架刀的时候小一点，别抢打铁声

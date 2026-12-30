@@ -36,6 +36,8 @@ const GRAZED: Array = [0.3, 21]      ## 慢镜：擦着刀躲开，放到几成�
 const DIE: PackedInt32Array = [19, 11, 4, 22]
 ## 走到头换一间：暗下去、黑着、亮起来，各几格。快慢照旧试玩版，用户认过的
 const DOOR: PackedInt32Array = [15, 3, 18]
+const TURN: int = 4                  ## 石阶那儿，头几格先不黑：看得见他转过身去。一共多久不变
+const GAP: float = 0.6               ## 从石阶上来、下来，离石阶正中最多这么远。再偏就是从栏杆柱子里走出来的；正黑着，挪半米看不出来
 const BACK: int = 55                 ## 碎了醒来，雨用几格回到原来那么大，不到一秒
 const OUT: int = 6                   ## 翻窗落地，雨用几格全打开
 const LOST: float = 12.0             ## 掉到最低那块地底下这么多米，就是漏出去了，摆回进门的地方
@@ -587,10 +589,17 @@ func _look_for_way() -> void:
 			if w.has("at") and hero.vault_t < 0:
 				sound.act("window")         # 冲着、跳着出去的；手撑着翻的，撑上窗台那一格 hero 自己响
 			hero.pad.take(w.get("dir", 0), hero.running)
+			if _by_steps():
+				hero.leave(w["key"])
 			return
 
 
-## 黑下去，换房间，亮起来。走过去的口子，人在黑场里自己接着走；上下石阶的，站在那头的石阶跟前。
+## 正要走的口子是石阶，不是翻得过去的窗。
+func _by_steps() -> bool:
+	return _way.has("key") and not _way.has("at")
+
+
+## 黑下去，换房间，亮起来。走过去的口子，人在黑场里自己接着走；上下石阶的，转过身走进去，再从那头的石阶上来、侧过身站住。
 func _pass() -> void:
 	_door += 1
 	var lit: int = DOOR[0] + DOOR[1]
@@ -598,7 +607,7 @@ func _pass() -> void:
 		_through()
 	if _door == lit:
 		hero.pad.give_back()
-	_black.color.a = smoothstep(0.0, DOOR[0], _door) if _door < lit else 1.0 - smoothstep(lit, lit + DOOR[2], _door)
+	_black.color.a = smoothstep(TURN if _by_steps() else 0, DOOR[0], _door) if _door < lit else 1.0 - smoothstep(lit, lit + DOOR[2], _door)
 	if _door >= lit + DOOR[2]:
 		_door = -1
 
@@ -610,10 +619,14 @@ func _through() -> void:
 	_open(_way["to"])
 	var by: Vector3 = was - room.origin
 	if _way.has("key"):
-		var x: float = hero.position.x + by.x
+		var x: float = clampf(hero.position.x, _way["x"] - GAP, _way["x"] + GAP) + by.x
 		var hp: int = hero.hp
+		var held: bool = hero.blade.held
 		hero.reset(_way.get("at", Vector2(x, room.height(x))), _way.get("face", hero.facing))
 		hero.hp = hp
+		if _by_steps():
+			hero.blade.hold(held)           # 拿着刀进去的，拿着刀出来
+			hero.arrive(_way["key"])
 	elif _way.has("at"):
 		hero.climb(_way["at"])
 		_dropping = sound.air == "indoor"

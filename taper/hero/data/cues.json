@@ -1,5 +1,5 @@
 {
-"of": "25cac3617928211935c28ed6e6c5359d",
+"of": "125fd44f5ca40b1c0996a7fee2e73c90",
 "no_swing": ["feisuo"],
 "clips": {
  "duanyue": [[19, "slam", 0], [25, "walk", -2]],
@@ -28,6 +28,10 @@
  "guard_back": [[6, "walk", -4], [23, "walk", -4]],
  "guard_took": [[6, "slip", -10], [8, "walk", -4], [26, "walk", -4]],
  "guard_stay": [[26, "walk", -4]],
- "wake": [[28, "rise", 0], [57, "slip", -9], [66, "walk", -2]]
+ "wake": [[28, "rise", 0], [57, "slip", -9], [66, "walk", -2]],
+ "up_out": [[17, "walk", -2]],
+ "up_in": [[19, "walk", -2], [28, "walk", -2]],
+ "down_out": [[13, "walk", -2]],
+ "down_in": [[18, "walk", -2], [30, "walk", -2]]
 }
 }

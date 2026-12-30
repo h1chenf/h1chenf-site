@@ -49,6 +49,7 @@ func _init() -> void:
 ##   plunge、slam   断岳：贯落从哪起来回放、落地从哪接
 ##   sill   翻窗：窗台在哪、第几格手撑上去、第几格出窗。怎么用见 hero.gd 的 _over_sill
 ##   lamp   点灯：第几格手碰到、停到第几格，那时候指头在身前多远、离地多高。怎么用见 hero.gd 的 _to_lamp
+##   like   上下石阶那几段：at = 每一格照的是走跑那张表的第几个编号，ease = 头几格从站着的样子揉过去。刀还在手里的，右胳膊从拿着刀的那一套里借
 ##   cues   第几格响什么：[第几格, 哪一样, 再大小几分贝]      swing  要不要平常那种挥刀声，飞梭的风声自己有一套
 func _add(id: String, c: Dictionary) -> void:
 	var m: Dictionary = {"id": c.get("as", id), "title": c["title"], "start": int(c["start"]), "n": int(c["n"]),
@@ -57,7 +58,7 @@ func _add(id: String, c: Dictionary) -> void:
 		"through": c.get("through", []), "safe": c.get("safe", []), "turn": int(c.get("turn", -1)), "air": id in AIR,
 		"blend": int(c.get("blend", 5)), "grab": int(c.get("grab", 0)), "drop": int(c.get("drop", 0)),
 		"slide": float(c.get("slide", 0.0))}
-	for x: String in ["guard", "gap", "rope", "thread", "riposte", "land", "sill", "lamp"]:
+	for x: String in ["guard", "gap", "rope", "thread", "riposte", "land", "sill", "lamp", "like"]:
 		if c.has(x):
 			m[x] = c[x]
 	if c.has("next_air"):

@@ -25,6 +25,7 @@ BASE = ["guard", "guard_back", "guard_took", "guard_stay",          # 架刀：�
         "draw", "sheathe",                                          # 没人催的时候拔出来、收回去，只用右胳膊
         "vault", "vault_back",                                      # 翻窗：刀在手里、刀在背上
         "lamp", "wake",                                             # 伸手点灯；碎了以后单膝着地醒来，站起来
+        "up_out", "up_in", "down_out", "down_in",                   # 上下石阶换房间：转过身走进去，从那头走上来侧过身
         "parry_break", "hurt", "loco", "loco_back"]                 # 不分新旧；loco_back 是空着手走跑跳闪的那一套
 
 
