@@ -1,7 +1,7 @@
 // 滴水的牛角：口朝上接着雨，尖上锥了眼，一滴一滴落在石轮上。三根铁丝吊在架子弯过来的梢上，风里轻轻晃，单出一件。
 #include "core.hpp"
 static const box BOX{V(-0.13f, 1.22f, -0.07f), V(0.08f, 1.84f, 0.10f)};
-static const float CELL = 0.0026f, LOW = -9.0f;
+static const float CELL = 0.0026f, LOW = 0.001f;
 #define OWNED
 #include "case.hpp"
 // 滴水的牛角：尖上锥了眼，口朝上接着雨，尖朝下，一滴一滴落在石头上
@@ -16,7 +16,16 @@ static void build(v3 p, hit& h) { put(h, horn(p)); for (const strand& k : WIRE) 
 extern "C" void prepare() { cast(1.6f, true); }
 // ==== 往下只管细处和颜色 ====
 static float soak(v3 p) { (void)p; return 0.0f; }
-static float own_in(v3 p, const hit& q) { return case_in(p, q); }
-static void own_tone(v3 p, v3 n, const hit& q, float wet, float flow, float cave, float edge, v3& a, float& rough, float& damp) { case_tone(p, n, q, wet, flow, cave, edge, a, rough, damp); }
+// 牛角：口那头发白，一圈一圈长出来的棱；越往尖越黑越光。t 从口量起
+static float own_in(v3 p, const hit& q) {
+	if (q.id != 70) return case_in(p, q); float s = q.t + q.L, al = std::atan2(q.b, q.a), grow_ = step01(0.20f, 0.03f, s);
+	return grow_ * 0.0013f * (0.5f + 0.5f * std::sin(s * 6.2831853f / 0.0165f + 1.5f * gn(V(al * 1.2f, s * 14.0f, 0.5f), 781))) + 0.00045f * gn(V(al * 14.0f, s * 9.0f, 1.5f), 782) + 0.0007f * step01(0.30f, 0.50f, gn(V(al * 7.0f, s * 26.0f, 3.5f), 783)) + 0.00025f * gn(p * 300.0f, 784);
+}
+static void own_tone(v3 p, v3 n, const hit& q, float wet, float flow, float cave, float edge, v3& a, float& rough, float& damp) {
+	if (q.id != 70) { case_tone(p, n, q, wet, flow, cave, edge, a, rough, damp); return; }
+	float s = q.t + q.L, al = std::atan2(q.b, q.a), pale = step01(0.27f, 0.02f, s + 0.045f * gn(V(al * 1.4f, s * 5.0f, 0.5f), 785)), streak = gn(V(al * 9.0f, s * 5.0f, 2.5f), 786) + 0.5f * gn(V(al * 24.0f, s * 9.0f, 4.5f), 787);
+	a = mix(V(0.050f, 0.048f, 0.046f), V(0.52f, 0.47f, 0.36f), pale * (0.72f + 0.28f * streak)) * ((1.0f + 0.6f * edge) * mix(1.0f, 0.35f, cave) * (1.0f + 0.10f * gn(p * 120.0f, 788)));
+	rough = mix(0.30f, 0.62f, pale); damp = 0.55f; (void)flow; (void)wet;
+}
 static void stain(v3 p, v3 n, const hit& q, Paint& c) { (void)p; (void)n; (void)q; (void)c; }
 #include "goods_end.hpp"

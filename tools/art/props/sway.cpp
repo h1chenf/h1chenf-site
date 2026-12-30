@@ -8,11 +8,13 @@ struct sheet_ { int o, nx, ny; float s; };
 static inline float rest_of(const sheet_& c, int a, int b) { return c.s * std::sqrt((float)(a * a + b * b)); }
 // 两点之间拉着：push = 压短了也往外顶
 static inline void link(v3* x, const float* w, int a, int b, float L, float give, bool push) {
+	if (w[a] < 0 || w[b] < 0) return;                                  // 剪掉的地方（重量写负的）：没有布
 	v3 e = x[b] - x[a]; float l = std::sqrt(dot(e, e)), W = w[a] + w[b]; if (W <= 0.0f || l < 1e-7f || (!push && l < L)) return;
 	v3 g = e * ((l - L) / (l * (W + give))); x[a] = x[a] + g * w[a]; x[b] = x[b] - g * w[b];
 }
 // 三点弯：当中那点往两头的正中拉
 static inline void bend(v3* x, const float* w, int a, int b, int c, float give) {
+	if (w[a] < 0 || w[b] < 0 || w[c] < 0) return;
 	v3 e = (x[a] + x[c]) * 0.5f - x[b]; float W = 0.25f * (w[a] + w[c]) + w[b]; if (W <= 0.0f) return;
 	v3 g = e * (1.0f / (W + give)); x[a] = x[a] - g * (0.5f * w[a]); x[c] = x[c] - g * (0.5f * w[c]); x[b] = x[b] + g * w[b];
 }
@@ -23,7 +25,7 @@ static inline void bend(v3* x, const float* w, int a, int b, int c, float give) 
 extern "C" int sway(int n, float* X, const float* w, int ns, const int* SH, const float* SP, int nr, const int* RO, const float* RL, int nt, const int* TI, const float* TF, int nd, const int* DI, const float* DL,
 	int nc, const float* CA, const float* GU, int ng, float gdt, const float* WD, float thick, float dt, float drag, int steps, int every, float* OUT) {
 	std::vector<v3> x((v3*)X, (v3*)X + n), q = x, wv(n, V(0, 0, 0)), nrm(n, V(0, 0, 0)), fix(n, V(0, 0, 0)); std::vector<sheet_> S; std::vector<int> who(n, -1), pi_, pj_; std::vector<uint8_t> hits(n, 0);
-	for (int s = 0; s < ns; s++) { S.push_back({SH[s * 3], SH[s * 3 + 1], SH[s * 3 + 2], SP[s * 4]}); for (int i = 0; i < S[s].nx * S[s].ny; i++) who[S[s].o + i] = s; }
+	for (int s = 0; s < ns; s++) { S.push_back({SH[s * 3], SH[s * 3 + 1], SH[s * 3 + 2], SP[s * 4]}); for (int i = 0; i < S[s].nx * S[s].ny; i++) if (w[S[s].o + i] >= 0) who[S[s].o + i] = s; }
 	const float k2 = 1.0f / (dt * dt), rho = 1.2f; v3 dir = V(WD[0], WD[1], WD[2]); const float front = WD[3], x0 = WD[4], messy = WD[5]; int rec = 0;
 	const int H = 1 << 16; std::vector<int> head(H), next(n);
 	for (int t = 0; t < steps; t++) {
@@ -36,7 +38,7 @@ extern "C" int sway(int n, float* X, const float* w, int ns, const int* SH, cons
 		for (const sheet_& c : S) {                                        // 吃风
 			const float Cn = SP[(&c - &S[0]) * 4 + 3], A = c.s * c.s;
 			for (int j = 0; j < c.ny; j++) for (int i = 0; i < c.nx; i++) {
-				int m = c.o + j * c.nx + i, l = i ? m - 1 : m, r = i < c.nx - 1 ? m + 1 : m, d = j ? m - c.nx : m, u = j < c.ny - 1 ? m + c.nx : m; v3 g = cross(x[r] - x[l], x[u] - x[d]); g = norm(g);
+				int m = c.o + j * c.nx + i, l = i ? m - 1 : m, r = i < c.nx - 1 ? m + 1 : m, d = j ? m - c.nx : m, u = j < c.ny - 1 ? m + c.nx : m; if (w[m] < 0) { nrm[m] = V(0, 0, 0); continue; } if (w[l] < 0) l = m; if (w[r] < 0) r = m; if (w[d] < 0) d = m; if (w[u] < 0) u = m; v3 g = cross(x[r] - x[l], x[u] - x[d]); g = norm(g);
 				float a = A * (i && i < c.nx - 1 ? 1.0f : 0.5f) * (j && j < c.ny - 1 ? 1.0f : 0.5f); v3 v = (x[m] - q[m]) * (1.0f / dt), e = wv[m] - v; float en = dot(e, g), el = len(e); v3 F = (g * (Cn * std::fabs(en) * en) + (e - g * en) * (0.06f * el)) * (0.5f * rho * a);
 				nrm[m] = F * (w[m] * dt * dt);
 			}
@@ -86,9 +88,15 @@ extern "C" int sway(int n, float* X, const float* w, int ns, const int* SH, cons
 			for (size_t k = 0; k < pi_.size(); k++) { int a = pi_[k], b = pj_[k]; v3 e = x[b] - x[a]; float l2 = dot(e, e); if (l2 >= thick * thick || l2 < 1e-12f) continue; float l = std::sqrt(l2), W = w[a] + w[b]; if (W <= 0) continue; v3 g = e * ((thick - l) / (l * W)); fix[a] = fix[a] - g * w[a]; fix[b] = fix[b] + g * w[b]; if (hits[a] < 200) hits[a]++; if (hits[b] < 200) hits[b]++; }
 			for (size_t k = 0; k < pi_.size(); k++) for (int m : {pi_[k], pj_[k]}) if (hits[m]) { v3 mv = fix[m] * (1.0f / std::fmax(1.0f, 0.55f * hits[m])); x[m] = x[m] + mv; v3 rel = x[m] - q[m]; float g2 = dot(mv, mv); if (g2 > 1e-16f) { v3 slide = rel - mv * (dot(rel, mv) / g2); q[m] = q[m] + slide * 0.04f; } fix[m] = V(0, 0, 0); hits[m] = 0; }
 		}
-		if (t % 2 == 0) for (int c = 0; c < nc; c++) { const float* C = CA + c * 8; v3 a = V(C[0], C[1], C[2]), b = V(C[4], C[5], C[6]), ab = b - a; float L = dot(ab, ab); for (int i = 0; i < n; i++) if (who[i] >= 0 && w[i] > 0) { v3 e = x[i] - a; float s = sat(dot(e, ab) / L); e = e - ab * s; float R = mix(C[3], C[7], s) + thick * 0.5f, l2 = dot(e, e); if (l2 < R * R && l2 > 1e-10f) { float l = std::sqrt(l2); x[i] = x[i] + e * ((R - l) / l); q[i] = mix(q[i], x[i], 0.05f); } } }
+		if (t % 2 == 0) {
+			#pragma omp parallel for schedule(static) if (nc > 8)
+			for (int i = 0; i < n; i++) if (who[i] >= 0 && w[i] > 0) for (int c = 0; c < nc; c++) {
+				const float* C = CA + c * 8; v3 a = V(C[0], C[1], C[2]), b = V(C[4], C[5], C[6]), ab = b - a, e = x[i] - a; float L = dot(ab, ab), s = L > 1e-12f ? sat(dot(e, ab) / L) : 0.0f; e = e - ab * s; float R = mix(C[3], C[7], s) + thick * 0.5f, l2 = dot(e, e);
+				if (l2 < R * R && l2 > 1e-10f) { float l = std::sqrt(l2); x[i] = x[i] + e * ((R - l) / l); q[i] = mix(q[i], x[i], 0.05f); }
+			}
+		}
 		if (t % 3 == 0) for (const sheet_& c : S) for (int j = 0; j < c.ny; j++) for (int i = 0; i < c.nx; i++) {      // 布自己的筋骨：两个挨着的点快慢别差太多，才不抖
-			int m = c.o + j * c.nx + i; for (int e : {i + 1 < c.nx ? m + 1 : -1, j + 1 < c.ny ? m + c.nx : -1}) if (e >= 0) { v3 d = ((x[e] - q[e]) - (x[m] - q[m])) * 0.045f; q[m] = q[m] - d; q[e] = q[e] + d; }
+			int m = c.o + j * c.nx + i; for (int e : {i + 1 < c.nx ? m + 1 : -1, j + 1 < c.ny ? m + c.nx : -1}) if (e >= 0 && w[m] >= 0 && w[e] >= 0) { v3 d = ((x[e] - q[e]) - (x[m] - q[m])) * 0.045f; q[m] = q[m] - d; q[e] = q[e] + d; }
 		}
 		if ((t + 1) % every == 0) { std::memcpy(OUT + (size_t)rec * n * 3, x.data(), sizeof(v3) * n); rec++; }
 	}

@@ -1,7 +1,7 @@
 // 连杆：一根带钩的细树枝，上头挂在曲柄上，下头绑着踏板。原点挪到曲柄那头。
 #include "core.hpp"
 static const box BOX{V(-0.10f, 0.02f, 0.46f), V(0.22f, 0.96f, 0.70f)};
-static const float CELL = 0.0036f, LOW = -9.0f;
+static const float CELL = 0.0036f, LOW = 0.001f;
 #define OWNED
 #include "case.hpp"
 #include "posts.hpp"

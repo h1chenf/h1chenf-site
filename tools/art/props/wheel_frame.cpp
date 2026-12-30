@@ -45,8 +45,20 @@ static void build(v3 p, hit& h) {
 }
 extern "C" void prepare() { cast(1.7f, false); }
 // ==== 往下只管细处和颜色 ====
-static float soak(v3 p) { (void)p; return 0.0f; }
+static float soak(v3 p) {                                                   // 水槽常年泡着：里头、口沿、底下那半边都是湿的；轮子甩出来的水打在两边的腿上
+	v3 q = into(p - V(0.012f, LOGY, 0.0f), 0.03f, 0.0f, 0.018f); float rho = std::sqrt(q.y * q.y + q.z * q.z), log_ = std::fabs(q.x) < 0.42f && rho < 0.20f && q.y < 0.05f ? step01(0.02f, -0.10f, q.y + 0.05f * gn(p * V(9, 3, 9), 811)) : 0.0f;
+	return std::fmax(0.62f * log_, 0.55f * bell(p.z, 0.40f) * step01(0.36f, 0.24f, std::fabs(p.x)) * step01(0.20f, 0.45f, p.y) * step01(0.86f, 0.60f, p.y));
+}
 static float own_in(v3 p, const hit& q) { return case_in(p, q); }
 static void own_tone(v3 p, v3 n, const hit& q, float wet, float flow, float cave, float edge, v3& a, float& rough, float& damp) { case_tone(p, n, q, wet, flow, cave, edge, a, rough, damp); }
-static void stain(v3 p, v3 n, const hit& q, Paint& c) { (void)p; (void)n; (void)q; (void)c; }
+static void stain(v3 p, v3 n, const hit& q, Paint& c) {
+	if (q.mat == WATER) return; splash(p, n, c, 0.16f, 0.7f);
+	// 磨下来的石浆：从槽沿漫出来，顺着外头往下淌，干成一层浅灰的壳；脚底下也是
+	v3 l = into(p - V(0.012f, LOGY, 0.0f), 0.03f, 0.0f, 0.018f); float rho = std::sqrt(l.y * l.y + l.z * l.z), run = gn(V(p.x * 21.0f, p.y * 1.6f, p.z * 21.0f), 812) + 0.5f * gn(V(p.x * 55.0f, p.y * 3.0f, p.z * 55.0f), 813), m = 0;
+	if (q.id == 21) m = std::fmax(step01(-0.020f, 0.004f, l.y + 0.010f * run), step01(0.05f, 0.45f, run) * step01(-0.16f, 0.0f, l.y)) * step01(0.105f, 0.130f, rho);
+	if (q.mat == MUD || q.mat == STONE) m = 0.55f * step01(0.55f, 0.10f, std::sqrt(sqr(p.x) + sqr(p.z * 0.8f)) + 0.12f * gn(p * 9.0f, 814));
+	if (q.mat == WOOD && q.id < 5) m = std::fmax(m, 0.8f * step01(0.24f, 0.40f, gn(p * 34.0f, 815) + 0.25f * bell(p.y - 0.52f, 0.20f)) * bell(p.y - 0.50f, 0.26f));
+	c.alb = mix(c.alb, V(0.42f, 0.415f, 0.39f) * (0.85f + 0.35f * gn(p * 90.0f, 816)), 0.62f * m); c.rough = mix(c.rough, 0.88f, m); c.damp = mix(c.damp, 0.20f, m);
+	if (q.id == 9) { float g = step01(0.35f, 0.75f, gn(V(q.t * 95.0f, 0.5f, 0.0f), 817)); c.alb = mix(c.alb, V(0.045f, 0.044f, 0.042f), 0.7f * g); }                                    // 搁刀的横木，叫刀背压黑了一道道
+}
 #include "goods_end.hpp"
