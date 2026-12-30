@@ -23,7 +23,7 @@ static inline const std::vector<int>& marks_at(v3 p) {
 	int x = (int)std::floor((p.x - HO.x) / WIDE), y = (int)std::floor((p.y - HO.y) / WIDE), z = (int)std::floor((p.z - HO.z) / WIDE);
 	return x < 0 || y < 0 || z < 0 || x >= HX || y >= HY || z >= HZ ? NONE : MARKS[((size_t)z * HY + y) * HX + x];
 }
-static void hash_all(const box& b) {
+static void hash_raw(const box& b) {
 	HO = b.lo; HX = (int)std::ceil((b.hi.x - b.lo.x) / WIDE); HY = (int)std::ceil((b.hi.y - b.lo.y) / WIDE); HZ = (int)std::ceil((b.hi.z - b.lo.z) / WIDE);
 	HASH.assign((size_t)HX * HY * HZ, {}); MARKS.assign((size_t)HX * HY * HZ, {});
 	for (int i = 0; i < (int)SCAR.size(); i++) {
@@ -146,10 +146,15 @@ static float scarred(v3 p, float d) {
 	}
 	return d;
 }
-static inline float land(float x, float z) {                                                      // 泥面多高；离开树脚就沉到地底下去
+static inline float land(float x, float z) {                                                      // 泥面多高
 	float y = 0;
 	for (const mound& m : SOIL) y = std::max(y, m.h * bell(std::sqrt(sqr((x - m.x) / m.rx) + sqr((z - m.z) / m.rz)), 1.0f)) + 0.12f * std::min(y, m.h);
 	return y * (1.0f + 0.7f * gn(V(x * 5.0f, 1.7f, z * 5.0f), 681)) + 0.012f * gn(V(x * 14.0f, 3.1f, z * 14.0f), 682) - 0.030f - 0.035f * step01(0.02f, 0.0f, y);
+}
+static inline float shore(float x, float z) {                                                     // 离这堆泥的边多远（正的 = 出去了）：泥只有脚边这一圈，出了圈就没有，不然一整片铺在地底下白费面和贴图
+	float d = 9;
+	for (const mound& m : SOIL) d = std::min(d, (std::sqrt(sqr((x - m.x) / m.rx) + sqr((z - m.z) / m.rz)) - 1.55f) * std::min(m.rx, m.rz));
+	return d + 0.05f * gn(V(x * 4.0f, 0.3f, z * 4.0f), 688);
 }
 #ifdef EXTRA
 static float extra(v3 p, float d, spot* h, bool thick);
@@ -172,6 +177,7 @@ static float form(v3 p, spot* h, bool thick) {
 	if (!SOIL.empty() && p.y < 0.6f) {
 		float e = (p.y - land(p.x, p.z)) * 0.75f;
 		if (e < 0.06f) e = crumb(p, e, 0.022f, 7.0f) * 0.85f;                  // 一疙瘩一疙瘩的
+		e = smax(e, shore(p.x, p.z) * 0.8f, 0.03f);
 		if (e < d) h->mat = 1;
 		d = smin(d, e, 0.022f);
 	}
@@ -188,6 +194,12 @@ static float boulder(v3 p, const rock& q) {
 	}
 	return (d + q.r * 0.05f * gn(p * (2.2f / q.r), 834)) * 0.85f / std::max(q.sx, std::max(q.sy, q.sz));
 }
+#ifndef STONE_TONE
+#define STONE_TONE 0.33f                                                                           // 石头多白
+#endif
+#ifndef MUD
+#define MUD(p) 1.0f                                                                                // 石头上糊不糊泥
+#endif
 static float cover(v3 at, const spot& h);
 extern const hide HIDE;
 static inline float hide_thick(float r, int role = 0) { return std::min(HIDE.thick * clampf(std::sqrt(r / 0.20f), 0.22f, 1.2f) * (role == 1 ? 0.62f : 1.0f), 0.16f * r); }
@@ -200,6 +212,18 @@ static float limb(v3 p) {                                          // 只要粗�
 	spot h; float d = form(p, &h, true);
 	if (d > 0.05f || h.mat || h.t < 0) return d;
 	return d - 0.62f * hide_thick(h.r, T[h.t].role) * step01(-0.10f, 0.10f, cover(p, h));
+}
+static void hash_all(const box& b) {                               // 顺手把断口上的木刺坐实：根上没扎进木头的往里挪，挪不进去的不要
+	hash_raw(b); bool moved = false;
+	for (int t = (int)T.size(); t-- > 0;) {
+		strand& q = T[t]; if (q.role != 3) continue;
+		v3 c = q.from >= 0 ? q.p[0] : V(0, q.p[0].y, 0); if (q.from >= 0) { const strand& m = T[q.from]; float best = 1e9f; for (size_t i = 0; i + 1 < m.p.size(); i++) { v3 d = m.p[i + 1] - m.p[i]; v3 e = m.p[i] + d * sat(dot(q.p[0] - m.p[i], d) / std::max(dot(d, d), 1e-12f)); float l = len(e - q.p[0]); if (l < best) { best = l; c = e; } } }
+		v3 in = norm(c - q.p[0]), k = norm(q.p[1] - q.p[0]); const v3 a0 = q.p[0]; float R = q.r[0], go = -1;
+		for (int i = 0; i <= 14 && go < 0; i++) { v3 a = a0 + in * (0.005f * i) - k * (0.004f * i); if (limb(a) < -0.45f * R && limb(a + k * (0.8f * R)) < -0.25f * R) go = (float)i; }
+		if (go < 0) { T.erase(T.begin() + t); moved = true; continue; }      // 后头的号会往前挪：木刺都排在别的后面、谁也不从木刺上长，所以不碍事
+		if (go > 0) { v3 o = in * (0.005f * go) - k * (0.004f * go); for (v3& e : q.p) e = e + o; moved = true; }
+	}
+	if (moved) hash_raw(b);
 }
 // ==== 往下只管细处和颜色 ====
 
@@ -320,7 +344,7 @@ static inline float lichen_at(v3 p, float* in = nullptr) {           // 一朵�
 static plate char_at(v3 p, const spot& h) { v3 w = V(gn(p * 9.0f, 661), gn(p * 9.0f, 662), gn(p * 9.0f, 663)) * 0.35f; return plates(V(h.a * 42.0f, h.s * 24.0f, h.b * 42.0f) + w, V(42.0f, 24.0f, 42.0f), 664, 0.75f); }
 static float skin(v3 p) {
 	spot h; float d = form(p, &h, false);
-	if (d > 0.05f || h.t < 0) return d;
+	if (d > 0.05f || (h.t < 0 && !h.mat)) return d;                    // 离根远的泥和石头也要有细处
 	if (h.mat == 1) {                                                  // 泥：碎土、细缝、夹着小石子
 		cell c = worley(p * 34.0f, 683, 1.0f);
 		return d + 0.0075f * fbm(p * 30.0f, 4, 684, 0.62f) + 0.0045f * std::fabs(gn(p * 60.0f, 685)) - 0.0065f * step01(0.32f, 0.20f, c.f1) * (rnd(c.id) < 0.22f ? 1.0f : 0.0f) + 0.0014f * gn(p * 170.0f, 686);
@@ -339,14 +363,16 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 	(void)ao;
 	spot h; form(p, &h, false);
 	float low = step01(0.45f, 0.0f, p.y);
-	if (h.mat == 1 || h.t < 0) {                                       // 泥：黑的，低处汪着水
+	if (h.mat == 1 || (h.t < 0 && h.mat != 2)) {                       // 泥：黑的，低处汪着水
 		cell c = worley(p * 34.0f, 683, 1.0f); float grit = rnd(c.id) < 0.22f && c.f1 < 0.26f ? 1.6f : 0.0f, dry = step01(-0.10f, 0.35f, gn(p * 3.7f, 704) + 0.35f * n.y + 0.4f * edge - 0.3f * cave);
 		float t = 0.074f * mix(1.0f, 1.65f, dry) * (1.0f + 0.5f * gn(p * 11.0f, 701) + 0.6f * gn(p * 70.0f, 702) + grit) * mix(1.0f, 0.34f, cave) * (1.0f + 0.7f * edge);      // 底下湿的是黑的，翘起来那层干了，浅一点
 		return {V(1.10f, 1.0f, 0.86f) * t, mix(0.98f, 0.74f, step01(0.05f, 0.40f, gn(p * 6.0f, 703) + 0.4f * cave)), 0.55f};
 	}
-	if (h.mat == 2) {                                                  // 石头：灰白，一半糊着泥
-		float t = 0.33f * (1.0f + 0.45f * fbm(p * 13.0f, 4, 838)) * mix(1.0f, 0.4f, cave) * (1.0f + 0.4f * edge), mud = step01(-0.05f, 0.30f, gn(p * 9.0f, 839) + 0.35f * gn(p * 31.0f, 840) - 0.25f * n.y + 0.5f * cave - 0.05f);
-		return {mix(V(1.02f, 1.0f, 0.94f) * t, V(1.10f, 1.0f, 0.86f) * 0.10f, mud), mix(0.78f, 0.94f, mud), mix(0.55f, 0.8f, mud)};
+	if (h.mat == 2) {                                                  // 石头：灰白；糊着泥的地方黑；一朵朵的癣；雨水老走的那几道是黑的
+		float t = STONE_TONE * (1.0f + 0.34f * fbm(p * 2.4f, 3, 837) + 0.42f * fbm(p * 13.0f, 4, 838) + 0.14f * gn(p * 140.0f, 841)) * mix(1.0f, 0.36f, cave) * (1.0f + 0.5f * edge), mud = MUD(p) * step01(-0.05f, 0.30f, gn(p * 9.0f, 839) + 0.35f * gn(p * 31.0f, 840) - 0.25f * n.y + 0.5f * cave - 0.05f);
+		float run = step01(0.20f, 0.85f, flow + 0.25f * gn(p * V(7.0f, 1.2f, 7.0f), 842)), in = 1, li = lichen_at(p, &in) * step01(-0.55f, 0.1f, n.y);
+		v3 o = mix(V(1.02f, 1.0f, 0.94f) * t, V(0.94f, 1.0f, 0.88f) * (0.52f * (0.72f + 0.42f * in)), 0.6f * li) * mix(1.0f, 0.46f, run);
+		return {mix(o, V(1.10f, 1.0f, 0.86f) * 0.10f, mud), mix(mix(0.80f, 0.62f, run), 0.94f, mud), std::max(mix(0.45f, 0.8f, mud), 0.85f * run)};
 	}
 	fibre g = fibres(p, h); wear w = wood_wear(g); crust c = bark_at(p, h);
 	float thin = T[h.t].role == 3 ? 0.0f : step01(0.050f, 0.014f, h.r);
@@ -372,6 +398,9 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 	float m = moss_at(p, h) * step01(0.010f, 0.035f, h.r);
 	if (m > 0) { o.alb = mix(o.alb, V(0.92f, 1.0f, 0.55f) * (0.135f * (1.0f + 0.7f * gn(p * 48.0f, 714) + 0.5f * gn(p * 170.0f, 715)) * (1.0f + 0.9f * edge) * mix(1.0f, 0.5f, cave)), m); o.rough = mix(o.rough, 0.99f, m); o.damp = mix(o.damp, 0.55f, m); }
 	o.alb = o.alb * mix(1.0f, 0.66f, low) * mix(1.0f, 0.20f, thin); o.damp = std::max(o.damp, 0.75f * low);      // 挨着地的泡黑了；细梢是黑的，衬着雾才像墨线
+#ifdef TINT
+	o = TINT(p, n, h, o);                                              // 这件自己的颜色（水印、霉斑）
+#endif
 	return o;
 }
 #include "kernels.hpp"

@@ -34,10 +34,10 @@ static int plant(int sd) {
 static const int PLANTED = plant(14);
 #include "deadwood.hpp"
 const hide HIDE = {0.046f, 0.17f, 0.015f, 0.008f};
-static const bool HASHED = (SOIL = {{1.30f, 0.05f, 0.62f, 0.50f, 0.13f}, {1.95f, 0.05f, 0.55f, 0.34f, 0.06f}, {0.70f, 0.10f, 0.45f, 0.40f, 0.06f}}, hash_all(BOX), true);
 // 皮只剩背风的那面和靠根的一截；迎风的一面早让风沙磨光了
 static float cover(v3 q, const spot& h) {
 	if (h.t < 0 || T[h.t].role == 3) return -1.0f;
 	float l = std::sqrt(h.a * h.a + h.b * h.b) + 1e-6f, lee = -(h.N.x * h.a + h.B.x * h.b) / l;
 	return 0.42f * lee + 0.55f * step01(1.3f, 0.2f, q.y) - 0.40f + 0.55f * gn(q * V(3.0f, 1.6f, 3.0f), 721) + 0.22f * gn(q * 9.0f, 722) - (h.r < 0.045f ? 0.35f : 0.0f);
 }
+static const bool HASHED = (SOIL = {{1.30f, 0.05f, 0.62f, 0.50f, 0.13f}, {1.95f, 0.05f, 0.55f, 0.34f, 0.06f}, {0.70f, 0.10f, 0.45f, 0.40f, 0.06f}}, hash_all(BOX), true);

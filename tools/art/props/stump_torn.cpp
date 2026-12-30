@@ -50,8 +50,6 @@ static float snapped(int t, v3 p, float a, float b, float r, float d, float& end
 #define MOSS(p, up) (0.62f * (up) + 1.05f * step01(0.62f, 0.02f, (p).y) + 0.25f * step01(0.0f, -0.4f, (p).x) - 0.95f)
 #include "deadwood.hpp"
 const hide HIDE = {0.055f, 0.22f, 0.026f, 0.015f, 0.35f, 0.8f};
-static const bool HASHED = (SOIL = {{0.0f, 0.05f, 0.80f, 0.62f, 0.10f}, {0.72f, 0.24f, 0.40f, 0.30f, 0.05f}, {-0.78f, 0.24f, 0.40f, 0.30f, 0.05f}},
-	hash_all(BOX), true);
 static float leaning(v3 p, spot* h, float d0) {                              // 斜靠着的那条木片：一头戳在泥里，一头搭在断口上
 	const v3 A = V(-0.98f, -0.06f, 0.44f), B = V(-0.20f, 0.96f, 0.20f), k = norm(B - A);
 	v3 e = p - A; float L = len(B - A), s = dot(e, k) / L;
@@ -76,3 +74,5 @@ static float cover(v3 q, const spot& h) {
 	float bald = 1.25f * bell(q.x + 0.20f, 0.24f) * bell(q.y - 0.62f, 0.34f) * step01(-0.05f, 0.15f, q.z);
 	return std::fmin(0.55f, 1.6f * (h.end < 9.0f ? h.end - 0.30f : 0.5f)) - bald + 0.55f * gn(q * V(3.2f, 1.6f, 3.2f), 721) + 0.2f * gn(q * 9.0f, 722);
 }
+static const bool HASHED = (SOIL = {{0.0f, 0.05f, 0.80f, 0.62f, 0.10f}, {0.72f, 0.24f, 0.40f, 0.30f, 0.05f}, {-0.78f, 0.24f, 0.40f, 0.30f, 0.05f}},
+	hash_all(BOX), true);

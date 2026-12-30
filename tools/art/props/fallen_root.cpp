@@ -1,7 +1,7 @@
 // 连根倒下的树：一场大风把它从泥里整个掀起来，根盘立着像一面墙，断根四面支棱着，中间还抱着一坨泥和石头；
 // 树干往左躺下去，越远越低，几根大枝砸断了，一根撑在地上。皮还厚，朝上的一面长了苔。
 #include "quick.hpp"
-static const box BOX = {{-3.75f, -0.22f, -1.75f}, {3.15f, 2.75f, 1.35f}};
+static const box BOX = {{-3.75f, -0.22f, -1.75f}, {3.18f, 2.75f, 1.52f}};
 #include "grow.hpp"
 static const v3 CN = norm(V(0.80f, 0.38f, 0.46f)), CC = V(1.98f, 1.00f, 0.20f);      // 根盘朝哪边（朝右、朝镜头、往后仰一点，逆光才扫得到）、正中在哪
 static const v3 CU = norm(cross(CN, V(0, 1, 0))), CW = cross(CU, CN);                // 盘面上的横和竖
@@ -64,7 +64,6 @@ static const int PLANTED = plant(4);
 #define MOSS(p, up) (0.95f * (up) - 0.42f - 0.5f * step01(1.2f, 1.9f, (p).x))      // 苔长在树干朝上那面，根盘上没有
 #include "deadwood.hpp"
 const hide HIDE = {0.052f, 0.25f, 0.024f, 0.016f, 0.30f, 0.7f};
-static const bool HASHED = (SOIL = {{2.05f, 0.30f, 0.85f, 0.70f, 0.30f}, {2.70f, 0.55f, 0.50f, 0.55f, 0.16f}, {1.35f, 0.10f, 0.60f, 0.50f, 0.12f}, {-2.6f, -0.85f, 1.1f, 0.42f, 0.10f}}, hash_all(BOX), true);
 static rock lodged(float az, float l, float n, float r, float sy, int seed) { float a = az * 0.01745329f; return {disc(std::cos(a) * l, std::sin(a) * l, n), r, 1.0f, sy, 1.0f, seed}; }
 static const rock ROCK[] = {lodged(62, 0.50f, 0.25f, 0.105f, 1.25f, 1), lodged(-30, 0.52f, 0.22f, 0.140f, 1.30f, 2), lodged(140, 0.46f, 0.24f, 0.085f, 1.20f, 3), lodged(-78, 0.66f, 0.22f, 0.120f, 1.25f, 4), lodged(196, 0.56f, 0.22f, 0.110f, 1.15f, 6), lodged(5, 0.30f, 0.27f, 0.060f, 1.10f, 7), lodged(228, 0.30f, 0.27f, 0.070f, 1.20f, 11), lodged(-122, 0.86f, 0.12f, 0.090f, 1.30f, 12),
 	{V(2.80f, 0.02f, 0.86f), 0.165f, 0.85f, 1.4f, 1.0f, 5}, {V(3.00f, 0.00f, 0.36f), 0.110f, 0.9f, 1.3f, 1.0f, 8}, {V(1.62f, 0.02f, 0.98f), 0.130f, 0.8f, 1.5f, 1.0f, 9}, {V(2.36f, 0.03f, 1.06f), 0.075f, 0.8f, 1.3f, 1.0f, 10}};
@@ -89,3 +88,4 @@ static float cover(v3 q, const spot& h) {
 	float bald = 0.95f * bell(q.x - 0.25f, 0.62f) * step01(-0.25f, 0.2f, q.z + 0.30f) + 0.9f * bell(q.x + 1.95f, 0.45f);
 	return 0.62f - bald + 0.75f * gn(q * V(2.2f, 3.0f, 3.0f), 721) + 0.25f * gn(q * 8.0f, 722) - (h.r < 0.05f ? 0.75f : 0.0f) - 1.2f * step01(0.35f, 0.05f, h.end);
 }
+static const bool HASHED = (SOIL = {{2.05f, 0.30f, 0.85f, 0.70f, 0.30f}, {2.70f, 0.55f, 0.50f, 0.55f, 0.16f}, {1.35f, 0.10f, 0.60f, 0.50f, 0.12f}, {-2.6f, -0.85f, 1.1f, 0.42f, 0.10f}}, hash_all(BOX), true);

@@ -1,9 +1,12 @@
 """枯树、树桩、倒木、露在外头的根、藤这条串的清单。怎么写见 sets/nature.py。"""
 RAIN = (40000, 0.012, 260, 0.998)
 SETS = {
-    'zc_snag_wind': dict(size=2048, rays=6, pieces=[dict(src='snag_wind', faces=10500, dense=1.0, step=0.009, far=0.45, thick=True, rain=RAIN, twig=0.55)]),
-    'zc_fallen_root': dict(size=2048, rays=6, pieces=[dict(src='fallen_root', faces=13000, dense=1.0, step=0.010, far=0.45, thick=True, rain=RAIN, twig=0.55)]),
-    'zc_snag_split': dict(size=2048, rays=6, pieces=[dict(src='snag_split', faces=12500, dense=1.0, step=0.009, far=0.45, thick=True, rain=RAIN, twig=0.55)]),
-    'zc_stump_torn': dict(size=2048, rays=8, pieces=[dict(src='stump_torn', faces=8500, dense=1.0, step=0.0065, far=0.35, thick=True, rain=(40000, 0.010, 200, 0.998), twig=0.9)]),
-    'zc_vine_hang': dict(size=2048, rays=8, pieces=[dict(src='vine_hang', faces=7000, dense=1.0, step=0.0055, far=0.20, thick=True, twig=0.8, rain=(30000, 0.008, 300, 0.998))]),
+    'zc_snag_wind': dict(size=2048, rays=5, pieces=[dict(src='snag_wind', faces=10500, dense=1.0, step=0.009, far=0.45, thick=True, rain=RAIN, twig=0.55)]),
+    'zc_fallen_root': dict(size=2048, rays=5, pieces=[dict(src='fallen_root', faces=10900, dense=1.0, step=0.010, far=0.45, thick=True, rain=RAIN, twig=0.55)]),
+    'zc_snag_split': dict(size=2048, rays=5, pieces=[dict(src='snag_split', faces=12500, dense=1.0, step=0.009, far=0.45, thick=True, rain=RAIN, twig=0.55)]),
+    'zc_stump_torn': dict(size=2048, rays=5, pieces=[dict(src='stump_torn', faces=8500, dense=1.0, step=0.0065, far=0.35, thick=True, rain=(40000, 0.010, 200, 0.998), twig=0.9)]),
+    'zc_vine_hang': dict(size=2048, rays=5, pieces=[dict(src='vine_hang', faces=7000, dense=1.0, step=0.0055, far=0.20, thick=True, twig=0.8, rain=(30000, 0.008, 300, 0.998))]),
+    'zc_snag_rock': dict(size=2048, rays=5, pieces=[dict(src='snag_rock', faces=12500, dense=1.0, step=0.009, far=0.45, thick=True, rain=RAIN, twig=0.55)]),
+    'zc_snag_lean': dict(size=2048, rays=5, pieces=[dict(src='snag_lean', faces=12000, dense=1.0, step=0.009, far=0.45, thick=True, rain=RAIN, twig=0.50)]),
+    'zc_snag_drown': dict(size=2048, rays=5, pieces=[dict(src='snag_drown', faces=8500, dense=1.0, step=0.009, far=0.45, thick=True, rain=RAIN, twig=0.60)]),
 }

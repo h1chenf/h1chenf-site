@@ -75,7 +75,7 @@ static int thread(const std::vector<pin>& c, int seed, bend o = {}) {
 		}
 	}
 	finish(q);
-	q.till = o.torn ? q.s.back() + 1.0f : reach_thick(q, o.thin);
+	q.till = o.torn && !(o.role == 2 && q.r.back() < o.thin) ? q.s.back() + 1.0f : reach_thick(q, o.thin);      // 细藤整根扫，不进网格
 	q.kind = q.till < 0 ? 1 : 0;
 	T.push_back(q);
 	return (int)T.size() - 1;
@@ -102,16 +102,16 @@ static inline float jag(float a, float b, float r, int seed, float tall) {
 static void sliver(v3 a, v3 k, float length, float r, int seed, int from = -1) {
 	dice d(seed); v3 u = norm(cross(k, V(0.3f, 0.2f, 1.0f))), v = cross(k, u); float w = d(0.0f, 6.283f), bow = d(0.01f, 0.07f); v3 o = u * std::cos(w) + v * std::sin(w);
 	strand q; q.seed = seed; q.kind = 2; q.role = 3; q.from = from; q.till = -1;
-	for (int i = 0; i <= 3; i++) { float t = i / 3.0f; q.p.push_back(a + k * (length * t) + o * (length * bow * t * t)); q.r.push_back(std::max(r * (1.0f - 0.80f * t), 0.0050f)); }
+	for (float t : {0.0f, 0.14f, 0.40f, 0.70f, 1.0f}) { q.p.push_back(a + k * (length * t) + o * (length * bow * t * t)); q.r.push_back(std::max(r * (1.0f - 0.80f * t), 0.0050f)); }
 	finish(q); T.push_back(q);
 }
 static void fray(int t, int n, float longest, int seed) {
 	const strand q = T[t]; dice d(seed); float S = q.s.back(), r = q.r.back(); v3 k = q.k.back(), N = q.n.back(), B = cross(k, N);
 	for (int i = 0; i < n; i++) {
 		float w = 6.283f * (i + d(0.0f, 0.9f)) / n, l = r * d(0.40f, 0.88f), a = l * std::cos(w), b = l * std::sin(w), at = S - r * jag(a, b, r, q.seed, jag_tall(r) * q.tear);
-		v3 o = along(q, std::min(at, S) / S), up = norm(k + (N * std::cos(w) + B * std::sin(w)) * d(-0.05f, 0.26f));
-		float x = d(), len_ = r * mix(0.45f, longest, x * x);
-		sliver(o + N * a + B * b - k * 0.05f, up, len_ + 0.05f, clampf(0.18f * r * d(0.7f, 1.3f), 0.0085f, 0.026f), seed * 17 + i, t);
+		v3 o = along(q, std::min(at, S) / S), up = norm(k + (N * std::cos(w) + B * std::sin(w)) * d(-0.05f, 0.11f));
+		float x = d(), len_ = r * mix(0.35f, 0.72f * longest, x * x);      // 顺着木头走，短的多；张得太开、太长就成了一把刺
+		sliver(o + N * a + B * b - k * 0.05f, up, len_ + 0.05f, clampf(0.24f * r * d(0.7f, 1.3f), 0.0085f, 0.030f), seed * 17 + i, t);
 	}
 }
 
@@ -121,7 +121,7 @@ static int peg(int t, float f, float az, float dz, float length, float r0, float
 	v3 a = p + d * (r + length * 0.45f) + u * (length * 0.07f), b = p + d * (r + length) - u * (length * 0.06f);
 	int me = thread({{p.x, p.y, p.z, r0 * 1.05f}, {a.x, a.y, a.z, mix(r0, r1, 0.45f)}, {b.x, b.y, b.z, r1}}, seed, {0.010f, 0.4f, true});
 	T[me].from = t; T[me].born = f * T[t].s.back(); T[me].root = r;
-	if (r1 > 0.032f) fray(me, r1 > 0.050f ? 6 : 4, 1.7f, seed + 500);
+	if (r1 > 0.032f) fray(me, r1 > 0.050f ? 4 : 3, 1.6f, seed + 500);
 	return me;
 }
 
@@ -291,6 +291,9 @@ struct grower {
 			if (torn && q.r.back() >= h.thin) q.till = q.s.back() + 1.0f;
 			q.kind = q.till > 0 ? 0 : (q.r[0] < 0.0105f ? 2 : 1);
 			T.push_back(q); claim(whole, me); made++;
+			if (j.room == 0 && j.up >= 0) {                                                        // 接着大枝的头长的：大枝自己那个尖顺着新枝弯进去藏起来，不然拐弯的地方戳出一根刺
+				strand& m = T[j.up]; float e = m.r.back(); m.p.push_back(m.p.back() + norm(q.p[1] - q.p[0]) * (1.3f * e)); m.r.push_back(0.5f * e); float keep = m.till; finish(m); m.till = keep;
+			}
 			for (size_t i = 0; i < kids.size(); i++) if (kid_at[i] < n - (torn || cut_off ? 1 : 0)) {
 				kids[i].born = 0; float b = 1e9f;
 				for (size_t z = 0; z < q.p.size(); z++) { float e = len(q.p[z] - kids[i].p); if (e < b) { b = e; kids[i].born = q.s[z]; } }
