@@ -46,7 +46,7 @@ bash tools/taper/pack.sh /tmp/out    # 出 /tmp/out/烛城灰模房.zip。要先
 
 | 文件夹 | 放什么 |
 | --- | --- |
-| `core/` | 米和秒的口径、按键表、按键缓冲、临时的打击声、用户点了什么（`picks.gd`）、存档（`save.gd`） |
+| `core/` | 米和秒的口径、按键表、按键缓冲、声音（`sound.gd`，声音文件和每样放多大在 `sfx/`）、用户点了什么（`picks.gd`）、存档（`save.gd`） |
 | `camera/` | 跟人的镜头。平时一种大小，有特写时推近，要看清场景时拉远；哪些时刻推、拉写在 `MOMENTS` |
 | `rooms/<名字>/` | 一间房一个文件夹，都从 `rooms/room.gd` 长出来；哪儿要看景，填在房间的 `sights` 里。`godot --path taper -- --room=<名字>` 直接进那一间 |
 | `rooms/outdoors.gd` | 外头的房间从它长出来：路只写一条折线，碰撞和看得见的石板都照它搭；走到头换到哪间，填在 `ways` 里 |
