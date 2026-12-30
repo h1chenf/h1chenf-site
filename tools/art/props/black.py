@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""涂黑看外形，几件摆一排，左边站一个 1.75 米的人：black.py 出.png 件:左右位置[:转几度] … [--view 一屏多高（米）] [--size 宽x高]
+"""涂黑看外形，几件摆一排，左边站一个 1.75 米的人：black.py 出.png 件:左右位置[:转几度[:抬高多少米]] … [--view 一屏多高（米）] [--size 宽x高]
 细处全没了还认得出是什么，外形才算过。"""
 import argparse, ctypes as C, os
 os.environ['TAPER_FORM'] = '1'
@@ -9,8 +9,8 @@ from lib import *
 a = argparse.ArgumentParser(); a.add_argument('out'); a.add_argument('what', nargs='+'); a.add_argument('--view', type=float, default=2.4); a.add_argument('--size', default='1600x620'); a.add_argument('--man', type=float); a.add_argument('--tilt', type=float, default=0.06); a.add_argument('--flat', action='store_true')        # --flat 每件都正对着镜头看，不管摆在左边右边
 o = a.parse_args(); w, h = map(int, o.size.split('x')); sky = np.zeros((h, w), np.float32)
 for t in o.what:
-    n, x, r = (t + ':0').split(':')[:3]; s = Shape(n); f = s.L.black; f.argtypes = [C.c_int] * 2 + [C.c_float] * 6 + [np.ctypeslib.ndpointer(np.float32)]
-    b = np.zeros((h, w), np.float32); f(w, h, -float(x) if float(r) == 0 and not o.flat else 0.0, o.view * 0.42, 0.0, o.view, np.radians(float(r)), o.tilt, b)
+    n, x, r, y = (t + ':0:0').split(':')[:4]; s = Shape(n); f = s.L.black; f.argtypes = [C.c_int] * 2 + [C.c_float] * 6 + [np.ctypeslib.ndpointer(np.float32)]
+    b = np.zeros((h, w), np.float32); f(w, h, -float(x) if float(r) == 0 and not o.flat else 0.0, o.view * 0.42 - float(y), 0.0, o.view, np.radians(float(r)), o.tilt, b)
     if float(r) or o.flat:
         b = np.roll(b, int(float(x) / o.view * h), 1)
     sky = np.maximum(sky, b)
