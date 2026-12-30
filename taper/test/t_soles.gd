@@ -1,0 +1,173 @@
+extends RefCounted
+## 脚踩在石阶上：踩稳了的脚不滑、不陷进石头，抬着的脚不伸进石棱；站着两只脚都放平。人走多快跟平地上一样，平地上腿一点不动。
+## 顺带一条：翻鹞翻到头朝下按闪，人接着翻过去，不是一格翻正。
+
+const Nums: GDScript = preload("res://hero/nums.gd")
+const STEPS: Array[Array] = [["village", 50.6, 52.9], ["village", 76.9, 78.3], ["cliff", 113.4, 115.4], ["upper", 27.6, 29.5]]          ## 四处石阶：[哪间, 从, 到]。崖脚那处上半截在隔壁那间
+const SOLE: float = 0.016            ## 脚放平，脚掌那根骨头离地多高
+
+var t: Node
+var m: Node3D
+var h: CharacterBody3D
+var _slid: Array = [0.0]             # 踩稳了的脚，一步里最多滑多少米
+var _sunk: Array = [0.0]             # 踩着的脚最多陷进石头多少米
+var _cut: Array = [0.0]              # 抬着的脚最多伸进石头多少米
+var _began: Array[Vector2] = [Vector2.INF, Vector2.INF]            # 这一步踩稳的时候脚掌在哪
+
+
+func run(test: Node) -> void:
+	t = test
+	m = t.main
+	h = m.hero
+	m.set_physics_process(false)
+	h.pad.ghost = true
+	t.ok(h.figure.soles._d.size() == h.figure.frames() * 4, "脚下一步落在哪，那张表跟动作一格对一格（tools/taper/soles.py）", [h.figure.soles._d.size() / 4, h.figure.frames()])
+	_flat()
+	_walk()
+	_stand()
+	_moves()
+	_roll()
+	h.pad.ghost = false
+	h.pad.fake.clear()
+	m.set_physics_process(true)
+	m.enter_room("grey")
+	await t.put(0.0)
+
+
+func _put(id: String, x: float, face: int) -> void:
+	if m.room_id != id:
+		m.enter_room(id)
+		for f: Node3D in m.foes():
+			f.queue_free()
+	h.pad.fake.clear()
+	h.reset(Vector2(x, m.room.height(x)), face)
+	_began = [Vector2.INF, Vector2.INF]
+	_tick(4)
+
+
+func _tick(n: int = 1) -> void:
+	for i: int in n:
+		h.pad.poll()
+		m.tick()
+
+
+func _hold(keys: PackedStringArray) -> void:
+	h.pad.fake.clear()
+	for k: String in keys:
+		h.pad.fake[k] = true
+		h.pad.press(k)
+
+
+## 走 n 格，一格一格量两只脚。
+func _measure(n: int, what: String) -> void:
+	for i: int in n:
+		var face: int = h.figure.face()
+		_tick()
+		if h.figure.face() != face:
+			_began = [Vector2.INF, Vector2.INF]
+		var o: Vector2 = Vector2(h.position.x, h.position.y + h.figure.position.y)
+		for s: int in 2:
+			var b: Vector3 = h.figure.bone_at(["toe_R", "toe_L"][s])
+			var ball: Vector2 = o + Vector2(b.x, b.y)
+			var deep: float = m.room.tread(ball.x).z + SOLE - ball.y
+			if not h.figure.soles.near(o):
+				_began[s] = Vector2.INF
+			elif not h.figure.soles._down[s]:
+				_began[s] = Vector2.INF
+				_most(_cut, deep, what, i)
+			else:
+				_most(_sunk, deep, what, i)
+				if absf(deep) > 0.012:
+					_began[s] = Vector2.INF
+				elif _began[s] == Vector2.INF:
+					_began[s] = ball
+				else:
+					_most(_slid, absf(ball.x - _began[s].x), what, i)
+
+
+func _most(top: Array, v: float, what: String, i: int) -> void:
+	if v > top[0]:
+		top.assign([snappedf(v, 0.001), what, i])
+
+
+func _walk() -> void:
+	var slow: Array = [0.0]
+	for s: Array in STEPS:
+		for way: int in [1, -1]:
+			for run: bool in [false, true]:
+				var x: float = (s[1] if way > 0 else s[2]) - way * (2.0 if run and s[0] != "cliff" else 1.0)
+				_put(s[0], x, way)
+				_hold(PackedStringArray(["right" if way > 0 else "left"] + (["run"] if run else [])))
+				var what: String = "%s %s%s" % [s[0], "跑" if run else "走", "右" if way > 0 else "左"]
+				var in_: Array[int] = [0, 0]
+				var i: int = 0
+				while (h.position.x - (s[2] if way > 0 else s[1])) * way < 0.6 and i < 400:
+					_measure(1, what)
+					i += 1
+					if in_[0] == 0 and (h.position.x - (s[1] if way > 0 else s[2])) * way > 0.0:
+						in_[0] = i
+					if in_[1] == 0 and (h.position.x - (s[2] if way > 0 else s[1])) * way > 0.0:
+						in_[1] = i
+				var long: float = Vector2(s[1], m.room.height(s[1])).distance_to(Vector2(s[2], m.room.height(s[2])))
+				_most(slow, absf(long / (in_[1] - in_[0]) * 60.0 / (Nums.RUN if run else Nums.WALK) - 1.0), what, i)
+	t.ok(_slid[0] < 0.02, "走上、走下、跑上、跑下石阶，踩稳了的脚不滑", _slid)
+	t.ok(_sunk[0] < 0.01, "踩着的脚不陷进石头", _sunk)
+	t.ok(_cut[0] < 0.01, "抬着的脚不伸进石棱", _cut)
+	t.ok(slow[0] < 0.08, "石阶上步子收小了，人走得一样快", slow)
+
+
+func _stand() -> void:
+	var off: PackedStringArray = []
+	for i: int in 24:
+		for face: int in [1, -1]:
+			_put("village", 50.65 + i * 0.1, face)
+			for s: int in 2:
+				var b: Vector3 = h.figure.bone_at(["toe_R", "toe_L"][s])
+				var ball: Vector2 = Vector2(h.position.x + b.x, h.position.y + h.figure.position.y + b.y)
+				var on: Vector3 = m.room.tread(ball.x)
+				var heel: float = ball.x - face * 0.165
+				if absf(ball.y - SOLE - on.z) > 0.012 or h.figure.soles.tips[s] > 0.2 or m.room.tread(heel).z > on.z + 0.01 or m.room.tread(ball.x + face * 0.08).z > on.z + 0.01:
+					off.append("%.2f%s%s 离石面 %.3f 踮 %.2f" % [h.position.x, "右" if face > 0 else "左", "RL"[s], ball.y - SOLE - on.z, h.figure.soles.tips[s]])
+	t.ok(off.is_empty(), "站在石阶上哪儿都行：两只脚都放平，不悬、不顶着上一级", off)
+
+
+## 石阶上出招、闪、跳，脚别伸进石头。
+func _moves() -> void:
+	_sunk = [0.0]
+	_cut = [0.0]
+	for x: float in [50.9, 51.4, 51.9, 52.4]:
+		for face: int in [1, -1]:
+			for k: String in ["attack", "dodge", "jump", "chansi", "fanyao", "liebei", "yishan"]:
+				_put("village", x, face)
+				h.pad.press(k)
+				_measure(100, "%s %.1f %+d" % [k, x, face])
+	t.ok(_sunk[0] < 0.03, "石阶上出招，踩着的脚不陷进石头", _sunk)
+	t.ok(_cut[0] < 0.03, "石阶上出招，抬着的脚不伸进石头", _cut)
+
+
+func _flat() -> void:
+	_put("village", 44.0, 1)
+	_hold(PackedStringArray(["right"]))
+	var same: bool = true
+	for i: int in 60:
+		_tick()
+		same = same and h.figure._shown_pos == h.figure._pos and h.figure._shown_rot == h.figure._rot
+	t.ok(same, "附近没有石阶，腿一点不动")
+
+
+func _roll() -> void:
+	var worst: Array = [0.0]
+	for at: int in range(44, 72, 3):
+		_put("village", 44.0, 1)
+		h.pad.press("fanyao")
+		_tick(at)
+		h.pad.press("dodge")
+		var was: float = INF
+		for i: int in 24:
+			_tick()
+			var up: Vector3 = h.figure.bone_at("head") - h.figure.bone_at("hips")
+			var now: float = atan2(up.x, up.y)
+			if was != INF:
+				_most(worst, absf(rad_to_deg(angle_difference(was, now))), "第 %d 格按闪" % at, i)
+			was = now
+	t.ok(worst[0] < 36.0, "翻鹞翻到头朝下按闪，人接着翻过去，不是一格翻正", worst)
