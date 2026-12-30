@@ -1,0 +1,153 @@
+{
+ "land": {
+  "tex": "@STOCK@/tex",
+  "path": false,
+  "bank": false,
+  "back": false,
+  "water": false
+ },
+ "items": [
+  {
+   "glb": "@MODELS@/zc_back_a.glb",
+   "tex": "@TEX@",
+   "at": [
+    0,
+    0,
+    -5.8
+   ],
+   "damp": 1,
+   "wet": 0.4,
+   "far": {
+    "key_gain": 0.06,
+    "sheen": 0.2,
+    "haze": 0.42,
+    "haze_foot": 0.3,
+    "haze_from": -5.0,
+    "haze_high": 3.0,
+    "haze_light": 0.17
+   },
+   "shadow": false
+  },
+  {
+   "glb": "@MODELS@/zc_cliff_e.glb",
+   "tex": "@TEX@",
+   "at": [
+    -4,
+    0,
+    0
+   ],
+   "damp": 1,
+   "wet": 0.6,
+   "grain": {
+    "tex": "@TEX@/zc_grain_dark_rock_02.png",
+    "tile": 2.0,
+    "bump": 0.7,
+    "tone": 0.55
+   }
+  },
+  {
+   "glb": "@MODELS@/zc_cliff_f.glb",
+   "tex": "@TEX@",
+   "at": [
+    4,
+    0,
+    0
+   ],
+   "damp": 1,
+   "wet": 0.6,
+   "grain": {
+    "tex": "@TEX@/zc_grain_dark_rock_02.png",
+    "tile": 2.0,
+    "bump": 0.7,
+    "tone": 0.55
+   }
+  },
+  {
+   "glb": "/tmp/rope-kit/models/zc_gallery_strut.glb",
+   "tex": "/tmp/rope-kit/tex",
+   "at": [
+    -6,
+    0,
+    0
+   ],
+   "damp": 1,
+   "wet": 0.5
+  },
+  {
+   "glb": "/tmp/rope-kit/models/zc_gallery_strut.glb",
+   "tex": "/tmp/rope-kit/tex",
+   "at": [
+    -2,
+    0,
+    0
+   ],
+   "damp": 1,
+   "wet": 0.5
+  },
+  {
+   "glb": "/tmp/rope-kit/models/zc_gallery_strut.glb",
+   "tex": "/tmp/rope-kit/tex",
+   "at": [
+    2,
+    0,
+    0
+   ],
+   "damp": 1,
+   "wet": 0.5
+  }
+ ],
+ "shots": [
+  {
+   "name": "e_play",
+   "view": 10.5,
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "hero": [
+    -1.2,
+    0.2
+   ],
+   "wait": 12
+  },
+  {
+   "name": "e_sight",
+   "view": 14,
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "hero": [
+    -1.2,
+    0.2
+   ],
+   "wait": 12
+  },
+  {
+   "name": "e_near",
+   "view": 4.6,
+   "at": [
+    -3.6,
+    -0.9,
+    -1.3
+   ],
+   "foot": 0.5,
+   "dof": false,
+   "wait": 12
+  },
+  {
+   "name": "f_near",
+   "view": 4.6,
+   "at": [
+    4.0,
+    -0.9,
+    -1.3
+   ],
+   "foot": 0.5,
+   "dof": false,
+   "wait": 12
+  }
+ ]
+}

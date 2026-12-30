@@ -226,7 +226,7 @@ def biggest(v, f, least=0.02, slivers=False):
     return tidy(v, f, slivers)
 
 
-def open_side(v, f, ok, rounds=6, tell=False):
+def open_side(v, f, ok, rounds=6):
     """去掉背面的三角：连片的才去，零星几个朝后的留着，不然面上全是小洞"""
     ok = ok.copy()
     for _ in range(rounds):                                    # 挨着的点里多数看得见，这个三角就留下
@@ -235,54 +235,48 @@ def open_side(v, f, ok, rounds=6, tell=False):
             np.add.at(s, f[:, k], ok)
             np.add.at(c, f[:, k], 1)
         ok = (s / np.maximum(c, 1))[f].mean(1) > 0.5
-    return ok if tell else f[ok]
+    return f[ok]
+
+
+def tool(name):
+    """不带形状的小工具（thin.cpp）：没编过、改过就编一回"""
+    so = os.path.join(OUT, name + '.so')
+    if not os.path.exists(so) or os.path.getmtime(so) < os.path.getmtime(os.path.join(HERE, name + '.cpp')):
+        subprocess.run([os.path.join(HERE, 'build.sh'), name], check=True)
+    return C.CDLL(so)
 
 
 def in_sight(v, f, step):
-    """左右各偏 25 度、从低头到抬头九个方向望过去，哪儿都看不见的面不要（留一圈边）；巴掌大的窟窿补回来。返回点、三角、每个三角的轻重"""
+    """左右各偏 24 度、从低头到抬头三十五个方向望过去，哪儿都看不见的面不要（留两圈边）；巴掌大的窟窿补回来。返回点、三角、每个三角的轻重"""
     from scipy.sparse import coo_matrix
     from scipy.sparse.csgraph import connected_components
-    best = np.zeros(len(v), np.float32)
-    n = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
-    area = np.linalg.norm(n, axis=1) / 2
-    N = np.zeros_like(v)
-    for k in range(3):
-        np.add.at(N, f[:, k], n)
-    N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12)
-    for yaw in np.radians([-25, 0, 25]):
-        for pitch in np.radians([-4, 8, 20]):
-            d = np.array([np.sin(yaw) * np.cos(pitch), np.sin(pitch), np.cos(yaw) * np.cos(pitch)])      # 从东西指向镜头
-            r = np.cross([0, 1, 0], d)
-            r /= np.linalg.norm(r)
-            q = np.stack([v @ r, v @ np.cross(d, r)], 1)
-            q = ((q - q.min(0)) / (2 * step)).astype(int)
-            k = q[:, 1] * (q[:, 0].max() + 1) + q[:, 0]
-            z, top = v @ d, np.full(k.max() + 1, -1e9)
-            np.maximum.at(top, k, z)
-            best = np.maximum(best, np.where((z >= top[k] - 3 * step) & (N @ d > -0.35), 1 + 2 * np.clip(1 - 1.4 * np.abs(N @ d), 0, 1), 0))     # 侧着的面管着轮廓，看重些
-    ok = best[f].max(1) > 0
+    dirs = []
+    for yaw in np.radians([-24, -12, 0, 12, 24]):
+        for pitch in np.radians([-6, -2, 2, 6, 10, 14, 18]):      # 隔得疏了，斜着才透得过的窄口会漏掉，成品里就是一个洞
+            dirs += [np.sin(yaw) * np.cos(pitch), np.sin(pitch), np.cos(yaw) * np.cos(pitch), np.cos(yaw), 0.0, -np.sin(yaw)]      # 从东西指向镜头、朝右
+    L, best = tool('thin'), np.zeros(len(f), np.float32)
+    v, f = np.ascontiguousarray(v, np.float32), np.ascontiguousarray(f, np.int32)
+    L.sight.argtypes = [C.c_int, F, C.c_int, I, C.c_int, F, C.c_float, C.c_float, F]
+    L.sight(len(v), v, len(f), f, len(dirs) // 6, np.float32(dirs), 0.45 * step, 2.0, best)      # 侧着的面管着轮廓，看重些
+    ok = best > 0
     for _ in range(2):
         s = np.zeros(len(v), bool)
         s[f[ok]] = True
         ok = s[f].any(1)
-    ok = open_side(v, f, ok, 3, True)
     out = np.flatnonzero(~ok)                                  # 去掉的那些连成片，小片补回来：留个小窟窿，减面的时候会越撑越大
     e = np.concatenate([np.stack([np.arange(len(out)), f[out, k]], 1) for k in range(3)])
     _, lab = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1] + len(out))), shape=(len(out) + len(v),) * 2), directed=False)
     lab = lab[:len(out)]
-    ok[out[np.bincount(lab, area[out])[lab] < 0.06]] = True
-    w = 0.04 + best[f].mean(1)
-    f, w = f[ok], w[ok]
+    area = np.linalg.norm(np.cross(v[f[out, 1]] - v[f[out, 0]], v[f[out, 2]] - v[f[out, 0]]), axis=1) / 2
+    ok[out[np.bincount(lab, area)[lab] < 0.10]] = True
+    f, w = f[ok], 0.04 + best[ok]
     u, inv = np.unique(f, return_inverse=True)
     return v[u], inv.reshape(-1, 3).astype(np.int32), w.astype(np.float32)
 
 
 def thin(v, f, w, faces, see=(1, 1, 1), rim=1.0):
     """一条边一条边挑着并：见 thin.cpp"""
-    so = os.path.join(OUT, 'thin.so')
-    if not os.path.exists(so) or os.path.getmtime(so) < os.path.getmtime(os.path.join(HERE, 'thin.cpp')):
-        subprocess.run([os.path.join(HERE, 'build.sh'), 'thin'], check=True)
-    L = C.CDLL(so)
+    L = tool('thin')
     L.thin.argtypes = [C.c_int, F, C.c_int, I, F, C.c_int, C.c_float]
     see = np.asarray(see, np.float32)
     v, f = np.ascontiguousarray(v * see, np.float32), np.ascontiguousarray(f, np.int32).copy()
@@ -306,14 +300,23 @@ def used(attrs, f):
 
 # ---------------- 展开 ----------------
 
-def unwrap(meshes, size, padding=6, cost=5.0, density=None):
+def unwrap(meshes, size, padding=6, cost=5.0, density=None, strips=None):
     """几块一起摊到一张贴图上。meshes = [(点, 三角)…]，density = 每块要多细（1 是平均；给三个数就是左右、上下、前后各多细：镜头贴着地看，路面前后那一向不用细）。
+    strips = 每块先从左到右裁成几截再摊：又宽又扁的一整片（泥滩）塞不进方图，裁开才用得满。
     返回每块 (点, 三角, uv, 原来是哪个点)"""
     import xatlas
     at = xatlas.Atlas()
+    cuts = []                                                  # 每截：是第几块的、用了原来的哪些点
     for i, (v, f) in enumerate(meshes):
         s = np.float32(1.0 if density is None else density[i])
-        at.add_mesh((v * s).astype(np.float32), f.astype(np.uint32), smooth_normals(v * s, f).astype(np.float32))
+        q, N = (v * s).astype(np.float32), smooth_normals(v * s, f).astype(np.float32)
+        k = strips[i] if strips else 1
+        x = v[f].mean(1)[:, 0]
+        lane = np.clip(((x - x.min()) / max(float(np.ptp(x)), 1e-6) * k).astype(int), 0, k - 1)
+        for j in range(k):
+            u, g = np.unique(f[lane == j], return_inverse=True)
+            at.add_mesh(q[u], g.reshape(-1, 3).astype(np.uint32), N[u])
+            cuts.append((i, u))
     co, po = xatlas.ChartOptions(), xatlas.PackOptions()
     co.max_cost = cost
     co.normal_deviation_weight = 1.6
@@ -329,10 +332,14 @@ def unwrap(meshes, size, padding=6, cost=5.0, density=None):
     at.generate(co, po)
     print('    展开：%d 片，用上 %.0f%%，图 %dx%d，%d 张' % (at.chart_count, 100 * float(np.max(at.utilization)), at.width, at.height, at.atlas_count))
     assert at.atlas_count == 1, '一张放不下'
+    got = [[] for _ in meshes]
+    for j, (i, u) in enumerate(cuts):
+        vm, idx, uv = at[j]
+        got[i].append((u[vm], idx.astype(np.int32) + sum(len(g[0]) for g in got[i]), uv.astype(np.float32) * [at.width / max(at.width, at.height), at.height / max(at.width, at.height)]))
     out = []
-    for i, (v, f) in enumerate(meshes):
-        vm, idx, uv = at[i]
-        out.append((v[vm], idx.astype(np.int32), uv.astype(np.float32) * [at.width / max(at.width, at.height), at.height / max(at.width, at.height)], vm))
+    for (v, _), g in zip(meshes, got):
+        src, idx, uv = (np.concatenate(x) for x in zip(*g))
+        out.append((v[src], idx, uv, src))
     return out
 
 
