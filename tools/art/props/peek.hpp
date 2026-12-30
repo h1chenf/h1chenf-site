@@ -1,0 +1,41 @@
+// 大件先看形用的小图：灰泥一样的素模，侧光打出高低（看形）；或者照残石古亭的光（看明暗）。放在 kernels.hpp 后头包。
+#pragma once
+extern "C" void peek(int w, int h, float cx, float cy, float cz, float view, float turn, float tilt, int fine, int film, float ao_reach, int samples, float* out) {
+	v3 key = film ? norm(V(0.45f, 0.55f, -0.70f)) : norm(V(-0.62f, 0.62f, 0.48f));
+	v3 fw = V(-std::sin(turn) * std::cos(tilt), -std::sin(tilt), -std::cos(turn) * std::cos(tilt)), rt = V(std::cos(turn), 0, -std::sin(turn)), up = cross(rt, fw);
+	if (turn != 0) { v3 bk = norm(V(-fw.x, 0, -fw.z)); key = rt * key.x + V(0, 1, 0) * key.y + bk * key.z; }
+	float dist = view * 0.5f / 0.17632698f;
+	v3 c = V(cx, cy, cz), eye = c - fw * dist;
+	float rad = len(BOX.hi - BOX.lo) * 0.5f;
+	v3 mid = (BOX.hi + BOX.lo) * 0.5f;
+	float (*f)(v3) = fine ? skin : body;
+	const float px_m = view / h;                                     // 一个像素几米
+	#pragma omp parallel for schedule(dynamic, 1)
+	for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+		float acc = 0;
+		for (int s = 0; s < samples; s++) {
+			float px = (x + (s + 0.5f) / samples - w * 0.5f) / h * view, py = (h * 0.5f - y - (s * 0.618f - std::floor(s * 0.618f))) / h * view;
+			v3 d = norm(fw * dist + rt * px + up * py);
+			v3 om = eye - mid; float b = dot(om, d), q = b * b - dot(om, om) + rad * rad, t = -1;
+			if (q > 0) { q = std::sqrt(q); t = march(eye, d, std::max(-b - q, 0.0f), -b + q, f, px_m * 0.15f); }
+			float col = 0.165f;
+			if (t > 0) {
+				v3 p = eye + d * t, n = slope(f, p, px_m * 0.5f);
+				float ao = open_sky(p + n * 0.01f, n, 20, ao_reach, mixh(x * 9973 + y * 131 + s), body, 0.02f);
+				float sh = dot(n, key) > 0 ? (march(p + n * 0.02f, key, 0.02f, 7.0f, body, 0.004f) < 0 ? 1.0f : 0.0f) : 0.0f;
+				if (film) {
+					float cave, edge; relief(p, n, cave, edge);
+					Paint m = paint(p, n, FLOW.at(p + n * (FLOW.h * 0.3f)), ao, cave, edge);
+					float alb = (m.alb.x * 0.2126f + m.alb.y * 0.7152f + m.alb.z * 0.0722f) * mix(1.0f, 0.52f, m.damp * 0.35f);
+					v3 hv = norm(key - d);
+					float rough = mix(m.rough, m.rough * 0.42f, m.damp * 0.35f), a2 = rough * rough; a2 *= a2;
+					float nh = std::max(dot(n, hv), 0.0f), dd = nh * nh * (a2 - 1) + 1;
+					float spec = a2 / (3.14159f * dd * dd) * 0.04f * (0.25f + 4.0f * std::pow(1 - std::max(dot(hv, key), 0.0f), 5.0f)) * std::max(dot(n, key), 0.0f) * sh * 1.7f * 3.14159f * 0.25f;
+					col = alb * (1.7f * std::max(dot(n, key), 0.0f) * sh + (0.17f + 0.07f * n.y) * ao) + spec;
+				} else col = 0.42f * (0.95f * std::max(dot(n, key), 0.0f) * sh + (0.34f + 0.10f * n.y) * ao);
+			}
+			acc += col;
+		}
+		out[(size_t)y * w + x] = acc / samples;
+	}
+}
