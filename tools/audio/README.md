@@ -38,6 +38,7 @@ bash tools/audio/setup.sh
 | --- | --- |
 | 雨 | `make_rain.py T=48 far dense big pool eave wet under` 一层一层出，`mix_rain.py` 配成三种，`rain_out.py` 存成成品。屋里那条：`make_indoor.py wall tok drip`，再 `make_indoor.py mix` |
 | 脚步、剪线、第一轮打击 | `make_all.py 踏水 01`（或 `踩实`、`壳响`、`剪线`、`架刀`、`砍中`），`levels.py` 定轻重，`qa.py` 查 |
+| 走、跑的脚步多添几个 | `more_steps.py` 照原来那份配方接着做，一只脚添到六个，原来的不动；`qa_steps.py` 比新的跟原来的一样不一样重；`put_steps.py` 压好放进给游戏的包，再 `pack5.py table` |
 | 第二轮打铁声、砍中 | `make2.py 架刀` 或 `砍中`，`levels2.py`，`qa2.py` |
 | 挥刀、挨打、碎掉、落地、灼退 | `make3.py 挥刀`（或别的几样），`levels3.py`，`qa3.py` |
 | 落壁影、濡墨鹤 | 先出雨，挑的时候要垫着听。`make4.py`，后头能只写几样，比如 `make4.py gold stab`；`levels4.py` 定轻重。再把单听没事、连着放才露怯的放回那一招里重挑：`pick_ctx.py drop strike tug claw kick skid flick drag leap grab pop struggle stuck sweep neck burst`，挑完这几样再跑一回 `levels4.py`。`qa4.py`、`qa4b.py` 查 |
@@ -68,6 +69,8 @@ bash tools/audio/setup.sh
 
 `引擎里乱按.gd`、`引擎里乱打.gd` 让假人随手乱按、跟怪乱打，三分钟的戏十来秒跑完，`rec_keys.py` 查每一声对不对得上：半空里有没有脚步，落地、砍中、架住、挨打是不是每一下都有声。别人改了动作、改了打法，跑一遍就知道声音有没有跟丢。
 
+`引擎里站着听.gd` 站着不动，把一直放着的雨、风、水、灯火录下来，`rec_loop.py` 认出每一刻放的是原来那一段的第几秒，查换地方那几下大小塌不塌、隔整整一圈还听不听得出老地方那几滴。`loop_ear.py` 先数一段里有多少下冒出来的。
+
 ## 量声音的尺子
 
 - `mask.py` 的 `part`：放进大雨里露出来多少。整套声音的轻重都照它排：打铁 100，重刀砍中 86，轻刀 71，跑步四段 1、7、21、61。
@@ -80,6 +83,9 @@ bash tools/audio/setup.sh
 - `rec3.py`、`rec_look.py`、`rec_steps.py`：量从 Godot 里录下来的一段。录的办法见 `引擎里录一段.gd`。
 
 ## 踩过的坑
+
+- 一直放着的 ogg 都是从半中间放起，压的时候一页只能是 20 毫秒（ffmpeg 的 `-page_duration 20000`）。默认一秒一页，引擎每起一回要先解开一秒，画面卡 3 到 7 毫秒。只换分页用 `-c copy`，声音一个点都不变。
+- 一样声音放得越勤，个数越要多。跑着的时候一只脚一分钟踩一百下，三个轮着放，一秒二就又听到同一个。
 
 - 打铁声要脆，力气得在高处，头几毫秒要有铁咬铁的碎响。总线上别挂压缩，头一下会被压小。
 - 碎的、溅的东西要稀，一颗一颗数得清。挤到一秒几百下，听着就像放屁。掉下来的墨也一样，两颗之间隔 50 毫秒以上，“咚”的那半声留一点点就够，多了像青蛙。

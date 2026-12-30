@@ -3,14 +3,14 @@ import sys,os,glob,json,shutil,subprocess; sys.path.insert(0,os.path.dirname(os.
 from zc.base import *
 from concurrent.futures import ThreadPoolExecutor
 F='/tmp/sfx/final/'; P='/tmp/sfx/game/'; L=json.load(open(F+'levels.json')); shutil.rmtree(P,ignore_errors=True); J=[]
-def ogg(a,b,q=7): J.append(['ffmpeg','-y','-loglevel','error','-i',a,'-map_metadata','-1','-fflags','+bitexact','-c:a','libvorbis','-q:a',str(q),P+b]); os.makedirs(os.path.dirname(P+b),exist_ok=True)
+def ogg(a,b,q=7): J.append(['ffmpeg','-y','-loglevel','error','-i',a,'-map_metadata','-1','-fflags','+bitexact','-c:a','libvorbis','-q:a',str(q),*(['-page_duration','20000'] if b.startswith('rain') else []),P+b]); os.makedirs(os.path.dirname(P+b),exist_ok=True)
 for k,nm in (('street','甲_细密贴耳'),('open','乙_大雨压顶'),('eaves','丙_站在檐下'),('indoor','丁_屋里')): ogg(f'{F}1_雨打青石/rain_{nm}.wav',f'rain/{k}.ogg',8)
 ST=(('wet','甲_踏水'),('dry','乙_踩实'),('shell','丙_壳响')); BODY=('0裸影','1缝腕','2裹躯','4完人壳'); T=dict(step={},snip={},rain={})
 for k,ld in ST:
     T['step'][k]=[]
     for i,b in enumerate(BODY):
         T['step'][k].append(L[f'{ld}/{b}'])
-        for g,n in (('walk',4),('run',3)):
+        for g,n in (('walk',4),('run',3)) if k=='shell' else (('walk',6),('run',6)):          # 后添的几个见 more_steps.py
             for s in 'lr':
                 for j in range(1,n+1): ogg(f'{F}2_脚步/{ld}/{b}/{g}_{s}_{j}.wav',f'step/{k}/{i}/{g}_{s}_{j}.ogg')
 for k,nm,at in (('first','丙_绷着的线',.34),('wake','甲_剪子合上',.20),('burst','乙_线断',.02)):
