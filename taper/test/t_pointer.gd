@@ -21,6 +21,7 @@ func run(test: Node) -> void:
 	await _windows()
 	await _tries()
 	m.pause.spread = fold
+	m.hud.teach.with_pad = false                        # 上头推过摇杆，不还回去，后头的自检以为他拿着手柄
 	m.get_window().size = big
 	m.enter_room("grey")
 	await t.put(0.0)
