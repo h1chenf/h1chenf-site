@@ -2,7 +2,7 @@
 """跟 make.py 一样用，大件多做三样。cave_make.py zc_mouth_split [--size …]
 一、烘贴图用 bake_near：大件网格粗，得往里往外都找，还得找得远。清单里每件写 reach（米，默认 0.09）：真的石头面离网格最远能差多少。
 二、贴图不平摊：八米高的件平摊下来一米才 180 个像素，走近了是糊的。清单里写 near（见 seen），看得见又会凑近看的那一截分得多，后背、洞里、高处分得少。
-三、三角也不平摊：清单里写 crowd=(多高以下, 多高以上, 几倍, 前后从哪儿往后, 后头几倍)，凑近看的那一截棱角细几倍。"""
+三、三角也不平摊：清单里写 crowd=(多高以下, 多高以上, 几倍, 前后从哪儿往后, 后头几倍)，凑近看的那一截棱角细几倍；写 dull（正中, 朝向 → 是不是挨着别的件的切口），那儿只留几百个面挡光。"""
 import os, runpy, sys
 import numpy as np
 import fast_simplification as fs
@@ -60,6 +60,10 @@ def thin_(v, f, w, faces, see=(1, 1, 1), rim=1.0):
         y0, y1, k, z0, kz = crowd
         c = v[f].mean(1)
         w = w * (np.interp(c[:, 1], [y0, y1], [k, 1.0]) * np.interp(c[:, 2], [z0 - 0.6, z0], [kz, 1.0])).astype(np.float32) ** 3
+    dull = next((q['dull'] for q in want if q.get('careful') and 'dull' in q), None)
+    if dull:                                               # 跟别的件挨着、谁也看不见的切口：留着挡光就行，面数全让给看得见的
+        c = v[f].mean(1); n = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]); n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+        w = np.where(dull(c, n), w * 1e-4, w).astype(np.float32)
     return crumbs(*slow(v, f, w, faces, see, rim))
 lib.thin = thin_
 def crumbs(v, f, least=0.03):

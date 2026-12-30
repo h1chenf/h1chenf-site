@@ -36,9 +36,12 @@ static float rocks(v3 p) {
 	float d = pile(b, LAY, [&](int i) {
 		if (i == 0) return 9.0f;                                                       // 洞顶底下是空的
 		const float step_ = 0.16f * gn(V(w.z * 1.1f, i * 3.1f, 0.7f), 41);
-		const float left = std::fmax(0.12f * slant(w, LX[i] + step_, 0.5f * (LAY[i - 1].hi + std::fmin(LAY[i].hi, 2.7f)) - 0.125f * LX[i], 0.0f) + 0.86f * (w.x - LX[i] - step_ + 0.45f * (w.z - 0.1f)) + jag + lump, (w.z - FL[i] - cutout(w, i, 0.92f, 0.24f, 100)) * 0.92f);
-		const float right = std::fmax((RX[i] + 0.8f * step_ - w.x + 0.30f * (b - LAY[i - 1].hi) - 0.22f * (w.z - 0.1f)) * 0.90f + 0.8f * jag + lump, (w.z - FR[i] - cutout(w, i, 0.80f, 0.24f, 200)) * 0.92f);
-		const float ends = 0.92f * (std::fabs(w.x + 0.05f * (i & 1)) - EX[i]) + 0.10f * w.z + jag + lump;
+		// 断头别是方的，像切下来的面包：每一层的上角、下角都崩掉一块，软的那两层不用
+		const float lo = LAY[i - 1].hi, thick = std::fmin(LAY[i].hi, 2.60f) - lo, t = (b - lo) / thick, hard = LAY[i].soft ? 0.0f : 1.0f;
+		const float nl = hard * 0.80f * snub(t, thick, w, i, 433), cone = thick * std::fmax(0.0f, 0.86f - t + 0.25f * gn(w * 2.1f, 443)), nr = i == 1 ? 1.35f * cone : hard * 0.95f * snub(t, thick, w, i, 434), ne = i == 1 ? 0.30f * cone : 0.0f;          // 吊在最底下的那块上宽下窄，两头都是斜着断的
+		const float left = std::fmax(0.12f * slant(w, LX[i] + step_, 0.5f * (LAY[i - 1].hi + std::fmin(LAY[i].hi, 2.7f)) - 0.125f * LX[i], 0.0f) + 0.86f * (w.x - LX[i] - step_ + 0.45f * (w.z - 0.1f) + nl) + jag + lump, (w.z - FL[i] - cutout(w, i, 0.92f, 0.24f, 100)) * 0.92f);
+		const float right = std::fmax((RX[i] + 0.8f * step_ - w.x + 0.30f * (b - LAY[i - 1].hi) - 0.22f * (w.z - 0.1f) + nr) * 0.90f + 0.8f * jag + lump, (w.z - FR[i] - cutout(w, i, 0.80f, 0.24f, 200)) * 0.92f);
+		const float ends = 0.92f * (std::fabs(w.x + 0.05f * (i & 1)) - EX[i] + ne) + 0.10f * w.z + jag + lump;
 		if (i == 1) return std::fmax(std::fmin(left, right), ends);                    // 后头最底下那层整个塌没了，洞顶的边在这儿豁上去一截
 		const float back = dot(w - V(0.2f, LAY[i - 1].hi, BZ[i]), norm(V(0.10f, 0.66f, 0.76f))) - 0.16f * gn(V(w.x * 1.0f, i * 2.7f, 0.2f), 43) + 0.7f * jag + lump;          // 后头的断面往后仰，天光正好摊在上头
 		return std::fmax(ends, std::fmin(std::fmin(left, right), std::fmax(back, 0.90f * (w.x + 0.62f + 0.30f * (b - 1.9f)) + 0.12f * w.z + jag + lump)));          // 只在左后头剩半圈，当中和右后头是通的

@@ -14,11 +14,11 @@ static const float DIP = 0.140f;                                                
 static float bed(v3 p) { return p.y + DIP * p.x - 0.04f * p.z + 0.07f * gn(p * 0.5f, 71) + 0.018f * gn(p * 1.9f, 72); }
 static const layer LAY[] = {{1.30f, false}, {2.30f, false}, {2.345f, true}, {3.34f, false}, {4.02f, false}, {4.08f, true}, {40.0f, false}};      // 就这么几层，厚的厚薄的薄；层多了再竖着一断，就像砌的墙
 static const float OUT[] = {0.30f, 0.16f, 0.00f, 0.32f, 0.24f, 0.10f, 0.46f};
-static const float END[] = {1.66f, 0.74f, 0.60f, 1.12f, 1.88f, 1.80f, 2.62f}, MID[] = {0.8f, 1.8f, 2.3f, 2.9f, 3.68f, 4.05f, 4.45f}, SKEW[] = {0.30f, -0.22f, 0.0f, 0.35f, -0.62f, 0.0f, 0.72f};          // 断口各歪各的：一层往外斜着崩，一层往里斜着崩
+static const float END[] = {1.66f, 0.74f, 0.60f, 1.12f, 1.52f, 1.52f, 2.62f}, MID[] = {0.8f, 1.8f, 2.3f, 2.9f, 3.68f, 4.05f, 4.45f}, SKEW[] = {0.30f, -0.22f, 0.0f, 0.35f, -0.50f, 0.0f, -0.42f};          // 断口各歪各的：一层往外斜着崩，一层往里斜着崩
 static const span EDGE[] = {{-0.30f, -2.46f, 9.0f}, {0.50f, -2.36f, 9.0f}, {1.20f, -2.04f, 9.0f}, {1.90f, -2.12f, 9.0f}, {2.50f, -1.84f, 9.0f}, {3.20f, -1.92f, 9.0f}, {3.90f, -1.62f, 9.0f}, {4.50f, -1.74f, 9.0f}, {5.40f, -1.46f, 9.0f}};
 static inline float top_y(float x) {
 	const float u = x + 0.10f * gn(V(x * 2.0f, 0.4f, 0.9f), 75);
-	return 4.92f - 0.06f * u + 0.34f * step01(-0.66f, -0.30f, u) - 0.52f * sat((u + 0.02f) / 0.95f) - 0.16f * step01(1.30f, 1.42f, u);
+	return 4.92f - 0.06f * u + 0.34f * step01(-0.66f, -0.30f, u) - 0.52f * sat((u + 0.02f) / 0.95f) - 0.16f * step01(1.30f, 1.42f, u) - 0.13f * step01(2.02f, 2.10f, u);          // 悬着那块的上角只崩掉一小级：崩多了往前收成尖，涂黑了就是一个兽头
 }
 static float wall(v3 p) {
 	const v3 w = p + V(gn(p * 0.9f, 1), 0.3f * gn(p * 0.9f + V(31, 0, 0), 2), 0) * 0.08f;
@@ -34,7 +34,8 @@ static float wall(v3 p) {
 		const float front = (p.z - (OUT[i] + (LAY[i].soft ? 0.3f : 1.0f) * out + 0.7f * r + 0.05f * gn(V(w.x * 0.7f, b * 0.9f, i * 2.0f), 92))) * 0.92f;
 		// 断面：顺着节理断开的立面，朝右也朝着镜头这边，一层一层断在不一样的地方；软的那层烂进去
 		const float jag = 0.08f * gn(V(i * 3.1f, w.z * 1.7f, 0.3f), 87) + 0.11f * facets(w * V(0.5f, 1, 1), 0.55f, 88) + 0.03f * facets(w, 0.17f, 89);
-		const float end = (w.x - END[i] + 0.46f * (w.z - 0.2f) + SKEW[i] * (b - MID[i]) + jag) / std::sqrt(1.0f + sqr(0.46f) + sqr(SKEW[i]));
+		const float lo = i ? LAY[i - 1].hi : 0.3f, thick = std::fmin(LAY[i].hi, 4.95f) - lo, nose = LAY[i].soft ? 0.0f : 0.30f * snub((b - lo) / thick, thick, w, i, 461) + (i > 2 ? 0.15f * strata(b, w * V(0.3f, 1, 1), 0.15f, 437 + i, 1.1f) + 0.07f * gn(V(1.3f * i, b * 3.0f, w.z * 2.6f), 436) : 0.0f);          // 头别是方的，像切下来的面包：断面往里斜，一小层一小层长短不齐，角上崩过。也别收成尖，涂黑了像鸟嘴、像兽头
+		const float end = (w.x - END[i] + 0.46f * (w.z - 0.2f) + SKEW[i] * (b - MID[i]) + jag + nose) / std::sqrt(1.0f + sqr(0.46f) + sqr(SKEW[i]));
 		return std::fmax(front, end);
 	});
 	return d;

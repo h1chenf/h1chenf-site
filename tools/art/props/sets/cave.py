@@ -61,6 +61,18 @@ def pots(c, n):
 
 ROUND = front(9.0, -9.0, 1.0, 0.45, 0.85)          # 立着的小件：正面、侧面都给足，后背一半不到
 SEE = (1, 1.3, 0.45)          # 只从正面看：减面时先保左右和高低的轮廓
+def butt(c, n):
+    """井壁跟上下那截、跟两边的件挨着的切口"""
+    return (n[:, 2] < -0.40) | (np.abs(c[:, 0]) > 3.97) | (c[:, 2] < -3.10) | ((np.abs(n[:, 1]) > 0.75) & ((c[:, 1] < 0.13) | (c[:, 1] > 5.54)))
+
+
+def shaft(c, n):
+    """井壁：井里那面凿过的给足，前头的断面六成，朝上朝下的台面三成，切口只要一点点"""
+    k = np.where((c[:, 2] > 0.55) | (np.abs(c[:, 0]) > 2.35), 0.62, 1.0)
+    k = np.where(np.abs(n[:, 1]) > 0.75, 0.34, k)
+    return np.where(butt(c, n), 0.05, k)
+
+
 SETS = {
     'zc_mouth_split': dict(size=2048, rays=16, pieces=[dict(src='mouth_split', faces=20000, dense=1.0, step=0.028, far=1.6, careful=True, see=SEE, near=front(3.3, -1.25), crowd=(3.0, 4.2, 1.5, -1.3, 0.35), rain=(160000, 0.020, 500, 0.998))]),
     'zc_mouth_brow': dict(size=2048, rays=16, pieces=[dict(src='mouth_brow', faces=20000, dense=1.0, step=0.026, far=1.6, careful=True, see=SEE, near=front(3.3, -1.25), crowd=(3.2, 2.8, 1.5, -1.3, 0.35), rain=(160000, 0.020, 500, 0.998))]),
@@ -68,7 +80,7 @@ SETS = {
     'zc_mouth_side': dict(size=2048, rays=16, pieces=[dict(src='mouth_side', faces=19000, dense=1.0, step=0.028, far=1.6, careful=True, see=SEE, near=front(3.6, -1.75), crowd=(3.4, 3.2, 1.5, -1.6, 0.35), rain=(160000, 0.020, 500, 0.998))]),
     'zc_cavewall_scoop': dict(size=2048, rays=16, pieces=[dict(src='cavewall_scoop', faces=14000, dense=1.0, step=0.018, far=1.1, careful=True, see=SEE, near=front(3.3, -9.0, 0.6), crowd=(3.2, 4.0, 1.3, -0.9, 0.4), rain=(120000, 0.014, 500, 0.998))]),
     'zc_drip_seam': dict(size=2048, rays=16, pieces=[dict(src='drip_seam', faces=11000, dense=1.0, step=0.011, far=0.5, close=True, rain=(40000, 0.012, 300, 0.998))]),
-    'zc_skylight': dict(size=2048, rays=16, pieces=[dict(src='skylight', faces=15000, dense=1.0, step=0.0100, far=0.6, careful='round', least=0.001, near=hole, rain=(40000, 0.012, 300, 0.998))]),
+    'zc_skylight': dict(size=2048, after=[dict(rough=0.5, tone=0.96)], rays=16, pieces=[dict(src='skylight', faces=15000, dense=1.0, step=0.0100, far=0.6, careful='round', least=0.001, near=hole, rain=(40000, 0.012, 300, 0.998))]),
     'zc_rim_dam': dict(size=2048, after=[dict(rough=0.5, tone=0.92)], rays=16, pieces=[dict(src='rim_dam', faces=13000, dense=1.0, step=0.011, far=0.4, careful=True, see=(1, 1.4, 0.7), near=dam, rain=(40000, 0.012, 300, 0.998))]),
     'zc_rim_dam_bowl': dict(size=2048, after=[dict(rough=0.5, tone=0.92)], rays=16, pieces=[dict(src='rim_dam_bowl', faces=13000, dense=1.0, step=0.011, far=0.4, careful=True, see=(1, 1.4, 0.7), near=basin, rain=(40000, 0.012, 300, 0.998))]),
     'zc_rim_dam_fan': dict(size=2048, after=[dict(rough=0.5, tone=0.92)], rays=16, pieces=[dict(src='rim_dam_fan', faces=14000, dense=1.0, step=0.011, far=0.4, careful=True, see=(1, 1.4, 0.7), near=dam, rain=(40000, 0.012, 300, 0.998))]),
@@ -89,4 +101,8 @@ SETS = {
     'zc_mite_snap': dict(size=1024, rays=16, pieces=[dict(src='mite_snap', faces=5200, dense=1.0, step=0.0080, far=0.4, careful='round', least=0.001, near=ROUND, rain=(40000, 0.012, 300, 0.998))]),
     'zc_mite_kin': dict(size=1024, rays=16, pieces=[dict(src='mite_kin', faces=5200, dense=1.0, step=0.0080, far=0.4, careful='round', least=0.001, near=ROUND, rain=(40000, 0.012, 300, 0.998))]),
     'zc_column_slip': dict(size=2048, rays=16, pieces=[dict(src='column_slip', faces=11000, dense=1.0, step=0.0140, far=0.8, careful='round', least=0.001, near=front(3.4, -9.0, 0.7, 0.34, 0.85), rain=(60000, 0.016, 400, 0.998))]),
+    'zc_well_pick': dict(size=2048, rays=16, pieces=[dict(src='well_pick', faces=17000, dense=1.0, step=0.019, far=1.1, careful=True, least=0.001, see=SEE, near=shaft, dull=butt, rain=(120000, 0.018, 500, 0.998))]),
+    'zc_well_shift': dict(size=2048, rays=16, pieces=[dict(src='well_shift', faces=17000, dense=1.0, step=0.019, far=1.1, careful=True, least=0.001, see=SEE, near=shaft, dull=butt, rain=(120000, 0.018, 500, 0.998))]),
+    'zc_well_seep': dict(size=2048, rays=16, pieces=[dict(src='well_seep', faces=19000, dense=1.0, step=0.019, far=1.1, careful=True, least=0.001, see=SEE, near=shaft, dull=butt, rain=(120000, 0.018, 500, 0.998))]),
+    'zc_well_burst': dict(size=2048, rays=16, pieces=[dict(src='well_burst', faces=19000, dense=1.0, step=0.019, far=1.1, careful=True, least=0.001, see=SEE, near=shaft, dull=butt, rain=(120000, 0.018, 500, 0.998))]),
 }

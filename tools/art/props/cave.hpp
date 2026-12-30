@@ -141,6 +141,12 @@ template <int N, class S> static inline float pile(float b, const layer (&L)[N],
 	}
 	return s;
 }
+// 断开的石头头别是方的，像切下来的面包：上角、下角各崩掉一块，一大一小，斜度深浅一层一个样，当中留三四成是立着的（全削没了就成了尖嘴）。t 这一点在这一层里多高（0 底 1 顶），thick 这一层多厚（米）；返回断头往里缩多少米
+static inline float snub(float t, float thick, v3 p, int i, int s) {
+	const bool low = rnd1(i, s) < 0.5f;                                              // 大的那一刀在下角还是上角
+	const float u = sat(low ? t : 1.0f - t), big = mix(0.36f, 0.64f, rnd1(i, s + 1)), small_ = mix(0.12f, 0.28f, rnd1(i, s + 2)), h = std::fmin(thick, 0.95f), wob = 0.10f * gn(p * 1.9f + V(0, 0, i * 3.1f), s + 3);
+	return h * (mix(0.55f, 0.95f, rnd1(i, s + 4)) * std::fmax(0.0f, big + wob - u) + mix(0.5f, 1.2f, rnd1(i, s + 5)) * std::fmax(0.0f, small_ + wob - (1.0f - u)));
+}
 static inline int layer_of(float b, const layer* L, int n) { int i = 0; while (i < n - 1 && b > L[i].hi) i++; return i; }
 // 几个面围出来的一块，另外答 *rim：离最近那条大棱多远（米）。push[i] 是第 i 个面往外鼓多少
 template <int N> static inline float hewn(v3 p, const plane (&q)[N], const float* push, float k, float* rim) {
