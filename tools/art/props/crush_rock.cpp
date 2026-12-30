@@ -25,6 +25,8 @@ static float whole(v3 q) {
 	float y = lie0(q);
 	d -= 0.062f * strata(y, q, 0.290f, 21, 0.95f, 0.10f) + 0.014f * strata(y + 0.02f, q, 0.075f, 22, 0.42f);
 	d += 0.034f * facets(q, 0.44f, 23) + 0.012f * facets(q + V(3, 0, 0), 0.15f, 24);
+	float tip = step01(-0.36f, -0.66f, q.y);                                                                      // 尖头是一路砸下来磕烂的：大大小小好几个断面，别是一刀切
+	if (tip > 0) d += tip * (0.070f * facets(q + V(7, 0, 0), 0.27f, 26) + 0.026f * facets(q + V(0, 9, 0), 0.11f, 27));
 	float e = blocks(V(q.x + 0.25f * q.z, y, q.z - 0.25f * q.x), V(0.46f, 0.25f, 0.42f), 25);                     // 顺着节理掉了三四块，只掉靠边的
 	d += step01(0.68f, 0.70f, e) * step01(0.30f, 0.14f, rim) * (0.050f + 0.11f * (e - 0.68f) / 0.32f);
 	return d;
@@ -80,5 +82,18 @@ static float crown(v3 p) { v3 q = stone(p); return (1.0f - torn(p)) * step01(0.4
 static float sore(v3 p) { v3 q = stone(p); return (1.0f - torn(p)) * sat(0.9f * step01(0.02f, 0.22f, gn(p * 2.2f, 90)) * step01(0.10f, -0.10f, q.y) + 0.04f); }        // 蚀坑在肩膀底下背雨的地方
 static const float FILM = 0.6f;
 static const float PITS = 0.75f;
+#define OWN_SKIN
 #include "limestone.hpp"
+static float skin(v3 p) { return rock_skin(p); }
+// 后头就是山崖，两样石头一个颜色会长到一起：板面往下，沿着正面看过去的轮廓压黑一圈（宽处十公分，窄处三四公分，再慢慢退掉），比后头的崖还黑，看着就是一道缝
+static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
+	Paint c = rock_paint(p, n, flow, ao, cave, edge);
+	float in = whole(stone(V(p.x, p.y, -0.42f)));                                                // 离轮廓多远，负的是里头
+	float w = 1.0f - 0.50f * clampf((p.x + 0.10f) / 0.62f, -1.0f, 1.0f) * step01(0.10f, 0.45f, p.y);                    // 光从右后头来：左边、底下的缝宽，右边细
+	float rim = step01(-0.130f * w, -0.052f * w, in + 0.042f * w * gn(p * 5.0f, 241)) * step01(1.38f, 1.14f, p.y);
+	rim = std::fmax(rim, step01(-0.55f, -0.85f, p.z));
+	c.alb = c.alb * mix(1.0f, 0.06f, rim); c.alb = V(std::fmax(c.alb.x, 0.018f), std::fmax(c.alb.y, 0.018f), std::fmax(c.alb.z, 0.018f));
+	c.rough = mix(c.rough, 0.86f, rim); c.damp *= 1.0f - 0.6f * rim;                              // 黑的地方别再挂一道水光
+	return c;
+}
 #include "kernels.hpp"

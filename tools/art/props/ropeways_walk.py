@@ -4,6 +4,7 @@
 holes = 中间板没了的地方从哪儿到哪儿（宽过 25 厘米才写）。
 rock = 插进崖里的那几处 [左右, 高低, 多宽, 多高]，这几处后头的石头要留实；steps = 一级一级的踏步 [从哪儿, 到哪儿, 多高]。
 梯子没有面，climb = 爬的那条线两头各在哪 (左右, 高低, 前后)，step = 一级大概多高。
+zc_ladder_drop：climb 是放下来以后的；kick = 踢橛子上哪儿，land = 脚砸在哪儿。zc_shaft_pegs：rungs = 一根一根 [踩的那头从哪儿, 到哪儿, 多高, 前后]。
 废梯井的件插进左右井壁里：wall = [左或右, 前后, 高低, 多宽, 多高]，井壁在 x = ±2。"""
 import json, os, struct, sys, warnings
 import numpy as np
@@ -16,7 +17,13 @@ FLAT = {'zc_gallery_strut': (-2, 2, 0, 0), 'zc_gallery_chain': (-2, 2, 0, 0), 'z
         'zc_gallery_dn1': (-2, 2, 0, -1), 'zc_gallery_dn2': (-2, 2, 0, -2), 'zc_gallery_rest': (-2, 2, 0, 0), 'zc_gallery_rib': (-2, 2.4, 0, .06), 'zc_gallery_hang': (-2, 2, 0, -.03), 'zc_gallery_tail': (-1, 1, 0, 0),
         'zc_shaft_deck': (-2, .52, 0, 0), 'zc_shaft_tub': (-.88, .88, -.05, .13)}
 SHAFT = ('zc_shaft_deck', 'zc_shaft_tub')
+# 走的面拐来拐去的：先给个大概 [(左右, 高低)…]，再照模型量准；走的是窄板子，再写上板子正中在前后哪儿
+BENT = {'zc_sling_float': [(-4.3, .06), (-2.45, -.03), (-1.0, -.40), (.4, -.37), (2.5, -.09), (3.2, -.08), (4.14, .07)], 'zc_gallery_crush': [(-2, 0, 0), (-1.9, .05, .10), (-.5, .42, .04), (-.15, .62, 0), (.3, .64, -.05), (.56, .62, -.16), (1.97, .06, -.10), (2, 0, 0)]}
+WITH = {'zc_gallery_crush': ('zc_crush_rock',)}                              # 配着一起量的件
 CLIMB = {'zc_ladder_log': dict(climb=[[.62, 0, 0], [-.62, 3.0, 0]], step=.36), 'zc_ladder_pole': dict(climb=[[0, 0, .15], [0, 4.0, -.75]], step=.35), 'zc_ladder_iron': dict(climb=[[0, 0, .17], [0, 4.0, .17]], step=.32), 'zc_ladder_rope': dict(climb=[[0, -6.0, .10], [0, 0, .05]], step=.38),
+         'zc_ladder_drop': dict(climb=[[1.10, -4.0, .88], [.21, 0, -.20]], step=.36, kick=[-2.46, .20, -.36], land=[1.10, -4.0, .88]),
+         'zc_shaft_rope': dict(climb=[[.86, -7.7, 0], [.86, -.6, 0]], step=.52),
+         'zc_shaft_pegs': dict(rungs=[[-2.0, -1.32, 2.16, .15], [-2.0, -1.38, 2.69, -.19], [-2.45, -2.00, 3.27, .05], [-2.42, -1.74, 3.42, .20], [-2.3, -1.34, 3.86, -.17], [-2.22, -1.34, 4.31, .17], [-2.0, -1.40, 4.82, -.09]]),
          'zc_shaft_ladder': dict(climb=[[0, 0, 0], [0, 5.6, -.35]], step=.38, gap=[1.75, 3.45])}
 
 
@@ -56,7 +63,12 @@ def top_at(T, x, z, lo, hi):
 
 
 def line(name, T):
-    if name in HALF:
+    mid, wide = lambda x: 0, (-.30, -.15, 0, .15, .30)
+    if name in BENT:
+        q = np.array(BENT[name]); x0, x1, want = q[0, 0], q[-1, 0], lambda x: float(np.interp(x, q[:, 0], q[:, 1]))
+        if q.shape[1] > 2:
+            mid, wide = lambda x: float(np.interp(x, q[:, 0], q[:, 2])), (-.10, -.05, 0, .05, .10)
+    elif name in HALF:
         S, drop = HALF[name]
         x0, x1, want = -S, S, lambda x: -drop * (1 - min(abs(x) / S, 1) ** 2)
     else:
@@ -67,7 +79,7 @@ def line(name, T):
     xs = np.arange(x0 + .02, x1, .04)
     room = .34 if name in ('zc_gallery_up2', 'zc_gallery_dn2') else .22
     lo, hi = T[:, :, 0].min(1), T[:, :, 0].max(1)
-    y = np.array([np.nanmedian([top_at(T[(lo <= x) & (hi >= x)], x, z, want(x) - room, want(x) + room) for z in (-.30, -.15, 0, .15, .30)]) for x in xs])
+    y = np.array([np.nanmedian([top_at(T[(lo <= x) & (hi >= x)], x, mid(x) + z, want(x) - room, want(x) + room) for z in wide]) for x in xs])
     holes, i = [], 0
     while i < len(xs):
         k = i
@@ -79,9 +91,10 @@ def line(name, T):
     ok = ~np.isnan(y)
     deck = [round(float(xs[ok][0]) - .02, 2), round(float(xs[ok][-1]) + .02, 2)]
     y = np.interp(xs, xs[ok], y[ok])
-    step = .5
-    px = np.arange(x0, x1 + .01, step)                                       # 板高低不平，半米取一个点，取附近的中间数，走起来不磕
-    py = [float(np.median(y[np.abs(xs - x) < .32])) for x in px]
+    step = .2 if name == 'zc_gallery_crush' else .5
+    px = np.arange(x0, x1 + .01, step)                                       # 板高低不平，半米取一个点，取附近的中间数，走起来不磕；翻石头那段拐得急，取密些
+    px = np.append(px, x1) if x1 - px[-1] > .05 else px
+    py = [float(np.median(y[np.abs(xs - x) < .64 * step])) for x in px]
     return [[round(float(a), 2), round(b, 3)] for a, b in zip(px, py)], deck, holes
 
 
@@ -146,16 +159,16 @@ if __name__ == '__main__':
             out[name] = dict(CLIMB[name])
             if name == 'zc_ladder_iron' and os.path.exists('%s/%s.glb' % (src, name)):
                 out[name]['rock'] = rock(read('%s/%s.glb' % (src, name), False), -.03)
-        elif name in HALF or name in FLAT:
+        elif name in HALF or name in FLAT or name in BENT:
             if not os.path.exists('%s/%s.glb' % (src, name)):
                 continue
-            T = read('%s/%s.glb' % (src, name))
+            T = np.concatenate([read('%s/%s.glb' % (src, n)) for n in (name, *WITH.get(name, ()))])
             l, d, h = line(name, T)
             out[name] = dict(line=l, deck=d, holes=h)
             W = read('%s/%s.glb' % (src, name), False)
             if name in SHAFT:
                 out[name]['wall'] = [[side, *r] for side, x in (('左', -2.0), ('右', 2.0)) for r in rock(W[:, :, [2, 1, 0]], x)]
-            elif name in FLAT:
+            elif name in FLAT or name == 'zc_gallery_crush':
                 out[name]['rock'] = rock(W, -1.36)
             if name in ('zc_gallery_up2', 'zc_gallery_dn2'):
                 out[name]['steps'] = treads(T, 2 if name.endswith('up2') else -2)
