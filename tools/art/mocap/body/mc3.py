@@ -48,7 +48,8 @@ OPT=dict(soft0=0.985, dropw=(15,5.0), pullw=(4.0,6.0), hermite=1.0, upright=(-1.
 # 刀鞘挂哪儿：跟着哪根骨头、鞘口在哪、往哪斜（刀尖那头）、刃朝哪。都是主角站直（静止姿势）时的位置，米，x 前 y 左 z 上。
 # 左腰的数是角色设计师 12-30 12:46Z 给的准话：鞘口从胯往前 11.5、往左 16.5、往上 13 厘米，斜 60 度，尾巴往外撇，刃朝前朝下
 SHEATH=dict(waist=("hips",np.array([0.007+0.115,0.165,0.906+0.130]),unit(np.array([-0.481,0.138,-0.866])),unit(np.array([0.866,0.0,-0.481]))),
-            back=("chest",np.array([-0.1592,-0.059,1.357]),unit(np.array([-0.1676,0.5915,-0.7887])),unit(np.array([-0.8935,0.2469,0.3751]))))      # 从侧面看斜 12 度，刀背贴着人、刃朝后，刀面侧过来 65 度，镜头才看得出是把刀
+            back=("chest",np.array([-0.155,-0.022,1.195]),unit(np.array([-0.045,0.75,-0.66])),unit(np.array([-0.9023,0.2197,0.3708]))))      # 从肩胛斜到胯后头，柄不过肩：再高，侧面看柄就跟头连成一条，像辫子（用户 12-30）。位置跟 chest，朝向照 spine，跑起来刀尖才不甩
+SLIDE=0.20                                                       # 要拔的时候刀顺着自己往上蹿多少，手才够得着；插回去松了手再滑下来
 def plants(cl,sd,vmax=0.30,zmax=0.020):
     """这只脚哪几段踩着地：脚掌根又慢又低。"""
     q=SD[sd]+"ToeBase"; b=cl.p(q); v=np.linalg.norm(np.gradient(G1(b,2,axis=0),axis=0)[:,:2],axis=1)*60; up=lambda k:cl.p(k)[:,2]-cl.S[cl.ix[k],2]
@@ -243,13 +244,14 @@ def solve(T,H,o,legs_only=False):
         W,po,fw=hands[f]; d=blade(math.radians(th[f])); e=unit(fp(fw,d)); c.update(G=W+unit(fw*0.8+e*0.35)*B.PALM,d=d,e=e,pole_R=po,Rfree=None)
         W,po,fw=hand("L",f); Rc=Rcs[f]; s_=unit(np.cross(fw,Rc@X)); fg=unit(fw+Rc@X*0.12); c["Lfree"]=(W,fg,B.rot(fg,o["palmL"])@(-s_ if s_@(Rc@Y)>0 else s_)); c["pole_L"]=po
         if sh:                                                   # 刀在鞘里：鞘钉在胯上或者背上，右手跟左手一样空着摆
-            bn,M,dd,ee=sh; Rb,hb,b0=(Rh[f],pel[f],r.rh[i["hips"]]) if bn=="hips" else (Rcs[f],Hc[f],r.rh[i["chest"]]); m=hb+Rb@(M-b0); d=Rb@unit(dd); c.update(G=m-d*r.blade_from,d=d,e=Rb@ee,rw=0.0,fist=(o["fistR"],o["fistL"]))
+            bn,M,dd,ee=sh; Rb,hb,b0=(Rh[f],pel[f],r.rh[i["hips"]]) if bn=="hips" else (Rcs[f],Hc[f],r.rh[i["chest"]]); m=hb+Rb@(M-b0); Rk=Rb if bn=="hips" else J[f][0]; d=Rk@unit(dd); c.update(G=m-d*r.blade_from,d=d,e=Rk@ee,rw=0.0,fist=(o["fistR"],o["fistL"]))
             W,po,fw=hand("R",f); s_=unit(np.cross(fw,Rc@X)); fg=unit(fw+Rc@X*0.12); c["Rfree"]=(W,fg,B.rot(fg,-o["palmR"])@(s_ if s_@(Rc@Y)>0 else -s_)); c["pole_R"]=po
         for sd in "RL":
             F=feet[sd]; a,q,Rz=ankle(sd,f,F["P"][f]); a=a+F["pull"][f]; c["ank_"+sd],c["foot_"+sd]=a,q; kn=T["knee"+sd][f]; nv=unit(a-hip(sd,f)); fwd=Rz@X
             c["knee_"+sd]=unit(fwd*0.8+unit(kn-nv*(kn@nv)+fwd*0.02)*0.2); c["toe_"+sd]=q@ry(-F["be"][f])
         for sd in "RL":
             off=rise(dirs[sd][0][f],o["clav"]); c["clav_"+sd]=clav(r,sd,Rc,Hc[f]+Rc@(r.rh[i["shoulder_"+sd]]-r.rh[i["chest"]]+shoulder(r,sd,off)[1]),hand(sd,f)[0],off)
+        c["Rs"]=J[f][0]
         if o.get("hook"): o["hook"](f,c,Rc,Hc[f],hand)
         st=H.b.solve(c); st["c"]=c; sts.append(st)
     sk=B.Skirt(r); sk.reset(sts[0])

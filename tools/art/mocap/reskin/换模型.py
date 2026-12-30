@@ -6,6 +6,7 @@
   x        人每一格往前走到哪（米）
   contact  {"R": [[从,到],…], "L": …}   脚哪几格踩着地（脚跟碰地起、脚尖离地止，两头都算）
   held     [[从第几格, 1 在手里 / 0 在背上], …]
+  stow     刀背着不动时相对 chest 在哪、朝哪；slide  要拔的时候刀顺着自己往上蹿多少米（背上那几格刀在哪，都照原来一格一格的来）
   grip_l   [[从,到],…]                  左手哪几格也握着刀
   keep     true                         人走多远照旧，不跟着腿长变（整套换进游戏用这个，手感的数都不用动）
 新模型只要有那 31 根骨头（名字一样；次序、骨头自己的轴、站着还是张着胳膊都可以不同，多出来的骨头不管），脚踩在 y=0，脸朝 +x。
@@ -15,7 +16,7 @@
   腿          胯、脚按腿长比例挪，踩住的脚钉死在地上，再反算膝盖；步子跟着腿长变，所以走的快慢也跟着变，新的 x 写在出.json 里
   刀          背着的时候跟胸口走，拿着的时候跟右手走；握上和放回去那一下，手一定够到刀柄
   循环        json 里写着 loop 的，接成三圈换再取中间一圈，头尾接得上（拿来当库用时叫 whole，别直接叫 convert）
-修正.json（可以没有）：{"head": -3, "neck": 2, "clip": [x, y, z], "arm": 5}  某根骨头再往前低几度、扣在胸口的哪儿（引擎坐标，相对 chest 骨，米）、两条胳膊再往外张几度。每副模型一张。"""
+修正.json（可以没有）：{"head": -3, "neck": 2, "clip": [x, y, z], "arm": 5}  某根骨头再往前低几度、刀背着不动时在胸口的哪儿（引擎坐标，相对 chest 骨，米；往上蹿的那几格跟着一起挪）、两条胳膊再往外张几度。每副模型一张。"""
 import json, os, struct, sys
 import numpy as np
 
@@ -185,7 +186,7 @@ def convert(src, dst, D, J, fix=None):
     for a, v in hv: held[int(a):] = v
     inv = lambda R: np.swapaxes(R, 1, 2); rot = lambda b: Q[:, si[b]] @ src.r[si[b]].T
     relR, relP = inv(rot("hand_R")) @ Q[:, sw], mv(inv(rot("hand_R")), P[:, sw] - P[:, hr]); backR, backP = inv(rot("chest")) @ Q[:, sw], mv(inv(rot("chest")), P[:, sw] - P[:, ch])
-    B0 = np.array(fix["clip"], float) if fix.get("clip") else None; clipP = np.broadcast_to(B0, backP.shape) if B0 is not None else backP * kt; Cd = turned("chest"); clip = (H["chest"] + mv(Cd, clipP), Cd @ backR); lag = {}
+    B0 = np.array(fix["clip"], float) if fix.get("clip") else None; at0 = src.r[ch] @ np.array(J["stow"]["at"], float) if J.get("stow") else backP[int(np.argmin(held))]; clipP = backP * kt + (0 if B0 is None else B0 - at0 * kt); Cd = turned("chest"); clip = (H["chest"] + mv(Cd, clipP), Cd @ backR); lag = {}
     ks = al["hand_R"]; Hd = lambda: G[:, di["hand_R"]] @ (ks @ dst.r[di["hand_R"]]).T                  # 新身子的手，换算成原来那只手的朝向
     turns = [int(a) for a, _ in hv[1:]]
     if turns:                                                    # 握上、放回去：手要够到背上的刀柄；前后慢慢匀进去
@@ -216,9 +217,10 @@ def convert(src, dst, D, J, fix=None):
         if q in N: N[q] = round(float(N[q]) * kx, 5)
     N["bones"] = dst.names
     if "cam" in J: N["cam"] = [round(float(v) * kx, 5) for v in J["cam"]]
-    if (held == 0).any(): a = int(np.argmin(held)); sw0, new0, bR = backP[a], clipP[a], backR[a]                          # 刀收着时在胸口上的位置
-    elif J.get("stow"): sw0 = src.r[ch] @ np.array(J["stow"]["at"], float); new0 = B0 if B0 is not None else sw0 * kt; bR = src.r[ch] @ mat(np.array([J["stow"]["quat"]], float))[0]
+    if J.get("stow"): sw0 = at0; new0 = B0 if B0 is not None else sw0 * kt; bR = src.r[ch] @ mat(np.array([J["stow"]["quat"]], float))[0]      # 刀收着、没往上蹿的时候在胸口上的位置
+    elif (held == 0).any(): a = int(np.argmin(held)); sw0, new0, bR = backP[a], clipP[a], backR[a]
     else: sw0 = None
+    if J.get("slide"): N["slide"] = round(float(J["slide"]) * kt, 4)
     rb = dst.r[di["chest"]].T
     if sw0 is not None: N["stow"] = dict(bone="chest", at=[round(float(v), 5) for v in rb @ new0], quat=[round(float(v), 6) for v in quat((rb @ bR)[None])[0]])
     if J.get("sheath") and sw0 is not None:                     # 背上那一小截扣（试拍用）：跟着刀在背上的位置走

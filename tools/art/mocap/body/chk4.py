@@ -33,8 +33,8 @@ for n in range(len(names)):
 # 刀
 held=J["held"]; G,d,sR=Z_["G"],Z_["d"],Z_["sword_R"]; hf=np.zeros(N,int)
 for a,k in held: hf[a:]=k
-Rc,hc=R[:,i["chest"]],h[:,i["chest"]]; gl=np.einsum("fji,fj->fi",Rc,G-hc); dl=np.einsum("fji,fj->fi",Rc,d); on=hf==0; q=np.where(on)[0]
-say(np.abs(gl[q]-gl[q[0]]).max()<1e-3,"背着时刀跟胸口错开 %.2f 厘米"%(np.abs(gl[q]-gl[q[0]]).max()*100))
+Rc,hc=R[:,i["chest"]],h[:,i["chest"]]; gl=np.einsum("fji,fj->fi",Rc,G+d*r.blade_from-hc); q=np.where(hf==0)[0]; _,M_,d_,e_=SHEATH["back"]; w_=M_-r.rh[i["chest"]]-gl[q]; al=w_@unit(d_)      # 护手底下那一点该在哪：位置照胸口，要拔的时候顺着刀往柄那头蹿
+say(np.linalg.norm(w_-al[:,None]*unit(d_),axis=1).max()<1e-3 and al.min()>-1e-3 and al.max()<SLIDE+1e-3,"背着时刀离它那条线 %.2f 厘米，蹿了 %.1f 到 %.1f 厘米"%(np.linalg.norm(w_-al[:,None]*unit(d_),axis=1).max()*100,al.min()*100,al.max()*100))
 Rh=np.array([R[f,i["hand_R"]]@r.rr[i["hand_R"]] for f in range(N)]); pc=h[:,i["hand_R"]]+np.einsum("fij,j->fi",Rh,np.array([-0.020,B.PALM,0])); er=np.linalg.norm(pc-G,axis=1)*100; q=np.where(hf==1)[0]
 say(er[q].max()<0.5,"拿着时拳心离刀柄 %.2f 厘米（第 %d 格）"%(er[q].max(),q[er[q].argmax()]))
 for a,k in held[1:]: say(max(er[a-1],er[a])<1.0,"换手第 %d 格：手差 %.2f、%.2f 厘米；刀一格挪 %.2f 厘米、转 %.2f 度"%(a,er[a-1],er[a],np.linalg.norm(G[a]-G[a-1])*100,math.degrees(math.acos(min(1,d[a]@d[a-1])))))
