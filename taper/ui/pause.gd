@@ -34,7 +34,7 @@ func _build() -> void:
 	var top: HBoxContainer = _box(col, HBoxContainer.new(), 14)
 	_first = _button(top, "接着玩（Esc）", close)
 	_button(top, "重来（Z）", func() -> void:
-		main.home()
+		main.again()
 		close())
 	_button(top, "按键说明（F2）", func() -> void:
 		main.hud.help = not main.hud.help

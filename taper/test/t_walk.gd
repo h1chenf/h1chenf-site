@@ -23,6 +23,7 @@ func run(test: Node) -> void:
 	await _ground()
 	await _there_and_back()
 	await _stairs()
+	await _cut_short()
 	await _slopes()
 	await _ends()
 	await _crane()
@@ -129,6 +130,36 @@ func _stairs() -> void:
 	t.near(_map().y, 1.34, 0.03, "站在村街上")
 	t.ok(absf(_map().x - 75.9) < 1.2, "从茶嫂门口那处石阶下来", _map().x)
 	t.ok(_stuck == 0 and _worst < 0.06, "上头那条路也没绊住", [_stuck, _worst])
+
+
+## 换到一半点了重来：人站在进门的地方，不会掉到路底下去。真漏出去了也自己摆回来。
+func _cut_short() -> void:
+	var bad: Array = []
+	for w: Array in [["village", 112.0, "right"], ["village", 36.9, "up"], ["cliff", 151.8, "right"], ["cliff", 112.4, "left"], ["pavilion", -18.8, "left"], ["upper", 20.9, "down"]]:
+		for wait: int in [1, 8, 14, 16, 20]:         # 刚开始暗、快黑透、刚换过去、快亮
+			await _enter(w[0])
+			h.reset(Vector2(w[1], m.room.height(w[1])))
+			if w[2] in ["up", "down"]:
+				await t.tap(w[2])
+			else:
+				t.hold(w[2])
+				t.hold("run")
+			for i: int in 60:
+				if m._door >= 0:
+					break
+				await t.ticks(1)
+			await t.ticks(wait)
+			var going: bool = m._door >= 0
+			t.release()
+			m.again()
+			await t.ticks(40)
+			if not going or m._door >= 0 or h.pad.deaf or m._black.color.a > 0.0 or not h.is_on_floor() or absf(h.position.x - m.room.spawn.x) > 0.1:
+				bad.append([w[0], w[2], wait, going, h.position])
+	t.ok(bad.is_empty(), "换到一半点重来，人站在进门的地方", bad.slice(0, 4))
+	await _enter("cliff")
+	h.position.y = -30.0
+	await t.ticks(20)
+	t.ok(h.is_on_floor() and absf(h.position.x - m.room.spawn.x) < 0.1, "掉到地底下去了，自己摆回来", h.position)
 
 
 ## 坡上每隔一厘米搁一回，往左往右、走着跑着各迈一格。引擎漏算只在碰巧的那几毫米上出，跑一趟碰不着。

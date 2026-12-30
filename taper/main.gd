@@ -26,6 +26,7 @@ const GRAZED: Array = [0.3, 21]      ## 慢镜：擦着刀躲开，放到几成�
 const DIE: PackedInt32Array = [19, 11, 4, 22]
 ## 走到头换一间：暗下去、黑着、亮起来，各几格。快慢照旧试玩版，用户认过的
 const DOOR: PackedInt32Array = [15, 3, 18]
+const LOST: float = 12.0             ## 掉到最低那块地底下这么多米，就是漏出去了，摆回进门的地方
 
 var room: Node3D
 var room_id: String = ""
@@ -134,10 +135,6 @@ func _build_ui() -> void:
 
 
 func enter_room(id: String) -> void:
-	if _door >= 0:                          # 正换着房间，从菜单里点去了别处
-		_door = -1
-		_black.color.a = 0.0
-		hero.pad.give_back()
 	_open(id)
 	home()
 
@@ -155,8 +152,18 @@ func _open(id: String) -> void:
 	cam.room = room
 
 
+## 他要重来：按 Z，或者菜单里点。正倒着就不用管，马上自己会重来。
+func again() -> void:
+	if _fall < 0:
+		home()
+
+
 ## 人回到进门的地方，满血，敌人全换新的，它记住的事也跟着没了。
 func home() -> void:
+	if _door >= 0:                          # 正换着房间：不换了，不然等下还会把人挪走，掉到路底下去
+		_door = -1
+		_black.color.a = 0.0
+		hero.pad.give_back()
 	_beaten.erase(room_id)
 	_people()
 	hero.full = hero.Nums.blood(deaths)
@@ -251,6 +258,8 @@ func _act() -> void:
 	get_tree().call_group("foe", "step")
 	if _fall < 0 and _door < 0:
 		_look_for_way()
+		if hero.position.y < room.floor_min - LOST:
+			home()
 	hero.pad.clear()
 	tally["ticks"] += int(won < 0 and fighting())
 	won += int(won >= 0)
@@ -404,8 +413,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		KEY_F2:
 			hud.help = not hud.help
 		KEY_Z:
-			if _fall < 0 and _door < 0:
-				home()
+			again()
 		KEY_E:
 			get_tree().call_group("foe", "poke", hero.position.x)
 
