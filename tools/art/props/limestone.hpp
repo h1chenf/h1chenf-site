@@ -21,6 +21,9 @@
 #ifndef SOGGY
 #define SOGGY 0.0f                   // 整块多湿几成：躺在泥水里的碎石写 0.25，正面也是黑的
 #endif
+#ifndef DENT
+#define DENT 1.0f                    // 水窝（指头印那么大的浅凹）多深：整面朝着光的大坡写小些，不然像锤子敲过的
+#endif
 #ifndef WETROUGH
 #define WETROUGH 0.40f               // 挂着水的地方多滑
 #endif
@@ -69,7 +72,7 @@ static float rock_skin(v3 p) {
 	d -= (0.0020f + 0.0014f * f) * leaf_bed(p) * step01(0.95f, 0.5f, std::fabs(n.y)) * step01(-0.35f, 0.25f, gn(p * 3.1f, 119));
 	// 水窝：指头印那么大的浅凹，一片一片的
 	float dent = old * step01(-0.10f, 0.25f, gn(p * 2.7f, 109));
-	if (dent > 0) d += 0.0036f * dent * step01(0.70f, 0.05f, worley(p * V(19, 13, 19), 107).f1);
+	if (dent > 0) d += 0.0036f * DENT * dent * step01(0.70f, 0.05f, worley(p * V(19, 13, 19), 107).f1);
 	// 蚀坑：成群，不匀，边是利的
 	float where = step01(-0.10f, 0.34f, gn(p * 2.4f + V(5, 0, 0), 113) + 0.30f * gn(V(0.7f, bed(p) * 14.0f, 0.2f), 115)) * old * PITS * sore(p);
 	v3 w = p + V(gn(p * 26.0f, 121), 0.6f * gn(p * 26.0f, 122), gn(p * 26.0f, 123)) * 0.016f;
