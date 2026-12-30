@@ -151,6 +151,7 @@ func _open(id: String) -> void:
 	room.build()
 	hero.grade = room.grade
 	cam.room = room
+	ink.ground = room.height
 
 
 ## 他要重来：按 Z，或者菜单里点。正倒着就不用管，马上自己会重来。
@@ -351,7 +352,8 @@ func _pass() -> void:
 
 
 func _through() -> void:
-	if won < 0 and not foes().is_empty() and foes().all(func(f: Node3D) -> bool: return f.dead()):
+	var big: Array[Node] = foes().filter(func(f: Node3D) -> bool: return f.body != null and f.body.big())           # 小怪不算，回来它还在
+	if won < 0 and not big.is_empty() and big.all(func(f: Node3D) -> bool: return f.dead()):
 		_on_won()                           # 砍倒了，没等它化完墨就走，也算赢
 	var was: Vector3 = room.origin
 	_open(_way["to"])

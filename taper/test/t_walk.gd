@@ -153,7 +153,8 @@ func _go(way: String, done: Callable, most: int) -> bool:
 
 func _there_and_back() -> void:
 	await _enter("village")
-	m._beaten["pavilion"] = true                  # 先不跟它打
+	m._beaten["pavilion"] = true                  # 先不跟它们打
+	m._beaten["cliff"] = true
 	var seen: PackedStringArray = [m.room_id]
 	var note: Callable = func() -> void:
 		if seen[-1] != m.room_id:

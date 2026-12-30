@@ -10,6 +10,8 @@ const GLINT: int = 25                ## 金芒亮几格
 const Z: float = 0.25                ## 都在人前面一点
 const Warm: GDScript = preload("res://look/warm.gd")
 
+var ground: Callable = func(_x: float) -> float: return 0.0          ## 这儿的地有多高，main 换房间的时候给
+
 var _dots: MultiMesh
 var _p: PackedVector3Array = []
 var _v: PackedVector3Array = []
@@ -171,10 +173,10 @@ func step(rate: float = 1.0) -> void:
 		_v[i].y -= _g[i] * dt
 		_v[i] *= pow(0.965, rate)
 		_p[i] += _v[i] * dt
-		if _p[i].y < 0.0 and _v[i].y < 0.0 and _life[i] > 0.0:
+		if _v[i].y < 0.0 and _life[i] > 0.0 and _p[i].y < ground.call(_p[i].x):
 			_life[i] = 0.0
 			if _s[i] > 0.028:
-				stain(_p[i].x, 0.0, _s[i] * 2.6, _s[i] * 3.0, 150.0)
+				stain(_p[i].x, ground.call(_p[i].x), _s[i] * 2.6, _s[i] * 3.0, 150.0)
 		var k: float = _s[i] * clampf(_life[i] / 8.0, 0.0, 1.0)
 		var long: float = 1.0 + _v[i].length() * 0.35       # 飞得快的拉长一点
 		var b: Basis = Basis(Vector3.BACK, atan2(_v[i].y, _v[i].x)).scaled_local(Vector3(k * long, k, k))
