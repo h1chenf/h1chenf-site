@@ -128,17 +128,15 @@ def make():
     q = k.board([top - d * ((top[1] + 0.16) / d[1]), top, top + d * 0.34], unit(np.array([0.35, 0.75, 0.62])), 0.088, 0.032, ends=(rot(0.04, 0.05), sawn()), piece='_b', rag=0.010, **old)
     for s in (q['L'] - 0.05, 0.10):
         for v in (-0.045, 0.045): k.feat(q, HOLE, s, v, 1, 0, 0.0065, 0); k.feat(q, RUST, s, v, 1, 0.04, 0.012, 0.9)
-    # 船头拴过的绳子，断了，顺着泥躺着
-    s0 = T([-2.55, 0.74, -0.10])
-    m = lambda x, z: float(bank(x, z)) + 0.012
-    k.rope([s0, s0 + [-0.05, -0.10, 0.07], [s0[0] - 0.10, 0.30, s0[2] + 0.16], [-3.02, m(-3.02, 0.55) - 0.02, 0.55], [-2.70, m(-2.7, 0.84) - 0.02, 0.84], [-2.22, m(-2.22, 0.95), 0.95], [-1.98, m(-1.98, 1.14), 1.14]], 0.0105, cols=5, piece='_b', tol=0.005)
-    # 船头那边长着几根苇子，断的
-    for cx, cz, n in ((-2.72, 0.42, 6), (3.18, 0.12, 5)):
-        for i in range(n):
-            x, z = cx + rng.normal(0, 0.10), cz + rng.normal(0, 0.09); hh, to = rng.uniform(0.14, 0.62), rng.uniform(0.10, 0.45); y0 = m(x, z) - 0.06
-            P = [[x, y0, z], [x + hh * to * 0.45, y0 + 0.06 + hh * 0.52, z], [x + hh * to, y0 + 0.06 + hh, z + rng.uniform(-0.2, 0.2) * hh]]
-            if i % 3 == 0 and hh > 0.25: P = [[x, y0, z], [x + hh * to * 0.5, y0 + 0.06 + hh * 0.7, z], [x + hh * to * 0.62, y0 + 0.06 + hh * 0.74, z + 0.01], [x + hh * to * 0.62 + 0.20, y0 + 0.06 + hh * 0.36, z + 0.06]]
-            k.log(P, [0.0080, 0.0072, 0.0064] if len(P) == 3 else [0.0080, 0.0072, 0.0072, 0.0062], ends=(hid(), snap(0.03, 0.005)), cols=4, wander=0.0, crack=0, relief=0.0006, soak=0.6, age=0.6, tol=0.012, piece='_b', tone=rng.uniform(0.8, 1.15), deep=0.2)
+    # 船头拴过的绳子：在翘出来的护木头上缠了两圈，剩下的垂到泥上，松松地拖出去一截，断了
+    n = r1['nodes']; i = int(np.argmin(np.abs(n['s'] - (r1['L'] - 0.090)))); at = n['c'][i].astype(float)
+    w = lash(k, [r1], at, n['t'][i], 2.45, 0.022, 0.0105, start=0.6, n=22)
+    e = w[-1]; g = trail(bank, [[e[0] - 0.055, e[2] + 0.10], [-3.06, 0.26], [-2.94, 0.52], [-2.66, 0.60], [-2.44, 0.70], [-2.33, 0.90], [-2.10, 1.00], [-1.86, 0.93]], 0.0105)
+    k.rope(np.concatenate([w, [e + [-0.014, -0.045, 0.032]], g]), 0.0105, cols=5, piece='_b', tol=0.004)
+    fray(k, g[-1], g[-1] - g[-2], 0.0105, l=0.09, piece='_b', spread=0.4)
+    # 船头、船尾边上长着几根苇子，都枯了。船头那丛靠外一点，别挡住绳子缠的地方
+    reeds(k, bank, (-3.42, 0.02), 6, tall=(0.12, 0.62), blow=-0.34, wide=(0.13, 0.08), seed=19, fold=(1,))
+    reeds(k, bank, (3.18, 0.12), 5, tall=(0.10, 0.44), blow=-0.34, wide=(0.12, 0.08), seed=14, fold=(2,))
     k.water(0.0, scum=0.4, slime=0.9, wob=0.030, tide=0.08, stain=0.45)
     k.water(-0.075, scum=0, slime=0, wob=0.0, tide=0.0, stain=0.0)
     return k

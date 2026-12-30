@@ -62,6 +62,14 @@ def fray(k, end_, d, r, l=0.10, piece='_a', spread=0.45, sag=0.35, n=3, **kw):
         k.rope(P, r * 0.50, piece=piece, cols=5, tol=0.003, ends=(hid(), sawn(bev=0.001)), dens=0.8, **kw)
 
 
+def trail(H, xz, r, sink=0.4, step=0.03):
+    """绳子拖在地上：xz 是几个拐弯的地方（横、前后），顺成一条松的弯线，高低跟着泥面 H(x, z) 走，微微陷进去一点"""
+    from scipy.interpolate import CubicSpline
+    q = np.array(xz, float); d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]
+    q = CubicSpline(d, q, bc_type='natural')(np.linspace(0, d[-1], int(d[-1] / step) + 2))
+    return np.array([[x, float(H(x, z)) + r * (1 - sink), z] for x, z in q])
+
+
 def post(k, foot, head, r, piece='_a', bend=0.02, **kw):
     """一根桩：foot 到 head，当中微微弯一点"""
     foot, head = np.array(foot, float), np.array(head, float)
@@ -77,10 +85,11 @@ def knob(k, p, *at):
         k.feat(p, KNOT, upto(p, y), (np.pi if side > 0 else 0.0) + 0.35 * np.sin(p['seed'] * 1.7 + i * 2.1), 1, 0, w, w * 0.62)
 
 
-def reeds(k, H, at, n, tall=(0.10, 0.50), blow=-0.35, wide=(0.12, 0.08), r=0.0078, leaf=0.7, piece='_b'):
+def reeds(k, H, at, n, tall=(0.10, 0.50), blow=-0.35, wide=(0.12, 0.08), r=0.0078, leaf=0.7, piece='_b', seed=None, fold=None):
     """一小丛枯苇子，一根一根摆，不是一把。H(x, z) 是泥面多高，blow 让风压歪多少（负的往左）。
-    有的齐着半腰断了，有的折下来、上半截挂着，秆子上拖一两片烂叶子。叶子的宽面朝着镜头，侧着就看不见了"""
-    rng, up = k.rng, np.array([0, 1.0, 0])
+    有的齐着半腰断了，有的折下来、上半截挂着，秆子上拖一两片烂叶子。叶子的宽面朝着镜头，侧着就看不见了。
+    seed 换一个就是另一丛；fold 是折下来的是第几高的那几根（不给就是最高的、第三高的），别丛丛都折最高那根"""
+    rng, up = np.random.default_rng(seed) if seed else k.rng, np.array([0, 1.0, 0])
     dead = dict(piece=piece, crack=0, relief=0.0005, soak=0.7, age=0.5, wander=0.0, chip=0.0, deep=0.2, tol=0.0036)
     slant = lambda: sawn(bev=0.0008, slu=rng.choice([-1, 1]) * rng.uniform(0.9, 2.0))
     def droop(s, side, a0, a1, soft, l, m=8):
@@ -98,7 +107,7 @@ def reeds(k, H, at, n, tall=(0.10, 0.50), blow=-0.35, wide=(0.12, 0.08), r=0.007
         P = np.stack([x + h * to * t ** 1.8, y + h * t * (1 - 0.16 * to * to * t), z + h * tz * t ** 1.5], 1)
         P = np.concatenate([[[x - 0.012 * to, y - 0.07, z]], P])
         k.log(P, [r * 1.08, r, r * 0.97, r * 0.93, r * 0.90, r * 0.86], ends=(hid(), slant()), cols=4, tone=rng.uniform(0.75, 1.15), **dead)
-        if h > 0.45 * tall[1] and i % 2 == 0:                            # 折了：茬口是个死弯，上半截挂着，越往梢越软
+        if (h > 0.45 * tall[1] and i % 2 == 0) if fold is None else i in fold:                            # 折了：茬口是个死弯，上半截挂着，越往梢越软
             a = -rng.uniform(0.5, 1.15)
             k.log(droop(P[-1] - unit(P[-1] - P[-2]) * 0.010, wd, a, a - 0.35, 0.8, max(h * rng.uniform(0.40, 0.75), 0.13), 5), [r * 0.86, r * 0.82, r * 0.80, r * 0.77, r * 0.74], ends=(slant(), slant()), cols=4, tone=rng.uniform(0.75, 1.1), **dead)
         for j in range((int(rng.random() < leaf) + int(rng.random() < leaf * 0.5)) * int(h > 0.13)):

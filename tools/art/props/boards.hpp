@@ -300,7 +300,13 @@ static float detail(const Part& P, float s, float u, float v, float ex, float sm
 		cell c = worley(x * 26.0f, sd + 2);
 		H = 0.0014f * (0.5f - 0.5f * beds) + 0.0050f * where * step01(0.42f, 0.10f, c.f1) + 0.0032f * step01(0.10f, 0.45f, fbm(x * 52.0f, 2, sd + 4)) * mix(0.35f, 1.0f, where) + 0.0008f * gn(x * 210.0f, sd + 5);
 		k.hewn = 0;
-		if (P.adze > 0) { float w = s * 62.0f + u * 21.0f + 2.2f * gn(x * 6.0f, sd + 7), z = w - std::floor(w), on = step01(-0.20f, 0.10f, gn(x * 5.0f, sd + 8)); k.hewn = on * 4 * z * (1 - z); H += P.adze * on * (1 - 4 * z * (1 - z)); }
+		if (P.adze > 0) {                                                             // 一行一行凿过去的，一行五六厘米宽；行跟行斜得不一样，一凿深一凿浅，好些地方早磨平了
+			float row = (u + 0.8f * v) * 18.0f + 0.9f * gn(V(s * 4.0f, u * 3.0f, 0.3f), sd + 7), r = std::floor(row), e = row - r;
+			uint32_t a = hsh((int)r, 11, 3, sd + 8);
+			float w = s * (44.0f + 30.0f * rnd(a)) + (e - 0.5f) * (rnd(mixh(a + 1)) * 2.6f - 1.3f) + 1.1f * gn(x * 8.0f, sd + 10) + 9.0f * rnd(mixh(a + 2)), n = std::floor(w), z = w - n;
+			float on = step01(-0.10f, 0.30f, gn(x * 5.5f, sd + 11)) * (0.15f + 0.85f * rnd(hsh((int)n, (int)r, 5, sd + 9))) * step01(0.0f, 0.22f, std::fmin(e, 1 - e)), dig = step01(0.0f, 0.30f, z) * step01(1.0f, 0.42f, z);
+			k.hewn = on * dig; H += P.adze * on * dig;
+		}
 		k.h = 0.5f + 0.5f * beds; k.h2 = where; k.fibre = gn(x * 170.0f, sd + 6);
 		if (m) *m = k;
 		return H * mix(1.0f, 0.45f, smooth);

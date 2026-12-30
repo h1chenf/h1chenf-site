@@ -2,7 +2,7 @@
 上面横铺对半劈开的木头，平面朝上，头上的年轮朝着镜头，长短不齐。中间缺了两根，后来拿一块宽板补过；
 右头近的那根顺梁折了，拖着五根铺面板斜着塌进水里，再往外只剩一根歪桩、一截桩头。左头接别的码头。y = 0 是人走的面，水在 -0.60。"""
 from hull import *
-from rig import knob
+from rig import knob, lash, fray
 
 SIZE = 2048
 WATER = -0.60
@@ -112,15 +112,16 @@ def make():
 
     # ---- 绳子：头一根桩跟梁是拿麻绳捆的；桩头上还缠着几圈拴船绳，断头垂下来 ----
     c = P[0]['nodes']; at = lambda y: np.array([np.interp(y, c['c'][:, 1], c['c'][:, j]) for j in range(3)])
-    g = np.linspace(0, 4.5 * 2 * np.pi, 78)
-    o = at(-0.315)
-    q = np.stack([np.cos(g + 0.6) * 0.120, -0.105 * np.cos(g * 1.0 + 0.6) + 0.018 * (g / (2 * np.pi) - 2.2), np.sin(g + 0.6) * 0.118], 1)
-    k.rope(o + q, 0.0125, tol=0.009, cols=6)
+    o, up_, out_ = at(-0.318), unit(at(-0.1) - at(-0.5)), unit((beams[0]['nodes']['c'][-1] - beams[0]['nodes']['c'][0]).astype(float))
+    for sg in (1, -1):                                               # 梁穿过桩，两组绳子打叉兜着：一组从左上到右下，一组反过来
+        w = lash(k, [P[0], beams[0]], o, unit(out_ + up_ * sg * 0.9), 2.35, 0.027, 0.0125, start=1.2 + 1.9 * (sg < 0), n=22)
+        k.rope(np.concatenate([w, [w[-1] + [0.012, -0.06, 0.016], w[-1] + [0.018, -0.15, 0.020]]]) if sg > 0 else w, 0.0125, tol=0.005, cols=6)
     o = at(0.16)
     w = wraps(o + [0, -0.045, 0], [0.02, 1, 0.015], 0.118, 3.25, 0.029, start=2.4, wob=0.004, rng=rng)
     e = w[-1]
     tail = np.array([[0.030, -0.03, 0.030], [0.045, -0.12, 0.030], [0.040, -0.24, 0.020], [0.050, -0.37, 0.028]])
-    k.rope(np.concatenate([w, e + tail]), 0.0135, tol=0.008, cols=6, ends=(sawn(bev=0.002), snap(0.05, 0.004)))
+    k.rope(np.concatenate([w, e + tail]), 0.0135, tol=0.008, cols=6)
+    fray(k, e + tail[-1], tail[-1] - tail[-2], 0.0135, l=0.09, spread=0.32)
 
     # ---- 接头：右边那根桩是开了眼让梁穿过去的，外头插一根木销；底下几根矮桩和梁拿铁扒钉咬住 ----
     b = beams[3]['nodes']['c'][-1]

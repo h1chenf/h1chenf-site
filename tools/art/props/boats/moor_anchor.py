@@ -42,7 +42,7 @@ def make():
     C = A + (B - A) * 0.74
     ax = unit(np.array([0.10, 0.045, 1.0]))
     P0 = C + [0.0, -0.124, 0.02]
-    st = k.rock(P0 - ax * 0.50, P0 + ax * 0.50, [0.06, 1.0, 0], 0.082, 0.150, block=3.0, cut=0.20, n=13, adze=0.0032)
+    st = k.rock(P0 - ax * 0.50, P0 + ax * 0.50, [0.06, 1.0, 0], 0.082, 0.150, block=3.0, cut=0.20, n=13, adze=0.0030)
     for s_ in (0.40, 0.60): k.feat(st, GROOVE, st['L'] * s_, 0, 0, 0, 0.030, 0.008)
     for sg in (1, -1):
         # 斜着兜：石头的走向和碇杆的走向当中那个方向
@@ -58,13 +58,14 @@ def make():
     # 泥：爪子扎进去、碇冠压下去，边上拱起来一堆翻过的烂泥；边沿落到地面底下，摆哪儿都接得上
     foot = np.array([tips[1][0]['nodes']['c'][int(i)][[0, 2]] for i in (14, 20, 26, 32)] + [[0.80, 0.03], [0.94, 0.06]])
     n1, n2 = silt._noise(np.random.default_rng(2111), 0.34, 3), silt._noise(np.random.default_rng(2112), 0.10, 2)
+    clod = silt.clods(2113, sizes=((0.085, 0.013), (0.040, 0.0066), (0.021, 0.0032)), gravel=0.05)
     def mud(x, z):
         x, z = np.asarray(x, float), np.asarray(z, float)
         d = np.sqrt((((x[..., None] - foot[:, 0]) / 1.25) ** 2 + (z[..., None] - foot[:, 1]) ** 2).min(-1)) + 0.040 * n1(x, z)
         y = 0.072 * np.exp(-(np.maximum(d - 0.05, 0) / 0.105) ** 2) - 0.050 + 0.012 * n1(z, x) + 0.006 * n2(x, z) * np.exp(-(d / 0.22) ** 2)
-        return y - 0.03 * np.clip((d - 0.24) / 0.10, 0, 1)
+        return y - 0.03 * np.clip((d - 0.24) / 0.10, 0, 1) + clod(x, z) * np.clip((0.30 - d) / 0.10, 0, 1)      # 翻起来的是一坨一坨的，不是一个光溜溜的包
     lo, hi = foot.min(0) - 0.46, foot.max(0) + 0.46
-    V_, f = silt.lay(mud, (lo[0], hi[0]), (lo[1], hi[1]), n=420, grid=0.016, floor=0.0)
+    V_, f = silt.lay(mud, (lo[0], hi[0]), (lo[1], hi[1]), n=620, grid=0.012, floor=0.0)
     k.sheet(V_, f, mat=0, dens=0.70, piece='_b', H=mud)
     k.pose(yaw=26)
     return k

@@ -199,8 +199,13 @@ class Kit:
 
     def rope(self, pts, r=0.012, **kw):
         p = np.array(pts, float)
+        p = p[np.r_[True, np.linalg.norm(np.diff(p, axis=0), axis=1) > 1e-5]]
+        if len(p) >= 60:                                                # 点一多 curve 只连直线，垂着的那几段就成了折的，这儿先顺一遍
+            from scipy.interpolate import Akima1DInterpolator
+            d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]
+            p = Akima1DInterpolator(d, p, method='makima')(np.linspace(0, d[-1], max(int(d[-1] / 0.007), 60) + 1))
         kw.setdefault('tone', 1.0)
-        return self.add(ROPE, pts, kw.pop('face', [0.13, 0.31, 0.94]), r, r, r, pu=r, tol=kw.pop('tol', 0.0035), ends=kw.pop('ends', (sawn(bev=0.002), sawn(bev=0.002))), **kw)
+        return self.add(ROPE, p, kw.pop('face', [0.13, 0.31, 0.94]), r, r, r, pu=r, tol=kw.pop('tol', 0.0035), ends=kw.pop('ends', (sawn(bev=0.002), sawn(bev=0.002))), **kw)
 
     def iron(self, pts, face, half, thick, **kw):
         kw.setdefault('round', 0.0025); kw.setdefault('chip', 0.001); kw.setdefault('wander', 0.0008); kw.setdefault('tol', 0.0012)
@@ -676,7 +681,66 @@ class Kit:
 
     # ---------------- 全部拼到一起 ----------------
 
+    def settle(self, quiet=True):
+        """绳子从木头里穿过去的地方推出来，贴着面走。两头故意藏进木头里的不动；挤在两根木头当中、推不出来的也不动，反正看不见"""
+        ropes, wood = [p for p in self.parts if p['kind'] == ROPE], [p for p in self.parts if p['kind'] in (BOARD, LOG, HALF, TROUGH, ROCK)]
+        if not ropes or not wood:
+            return self
+        L, box = self._load(), []
+        for q in wood:
+            n = q['nodes']; w = float(max(n['e0'].max(), n['e1'].max(), n['hb'].max())) + 0.08
+            box.append((q['id'], n['c'].min(0) - w, n['c'].max(0) + w))
+
+        def dist(X):
+            best = np.full(len(X), 9.0)
+            for i, lo, hi in box:
+                m = np.flatnonzero(((X > lo) & (X < hi)).all(1))
+                if len(m):
+                    o = np.zeros(len(m), np.float32); L.solid(i, len(m), F32(X[m]), o); best[m] = np.minimum(best[m], o)
+            return best
+        for p in ropes:
+            n, r = p['nodes'], float(np.mean(p['nodes']['e1']))
+            s = np.linspace(0, p['L'], max(int(p['L'] / 0.008), 8) + 1)
+            X0 = np.stack([np.interp(s, n['s'], n['c'][:, k]) for k in range(3)], 1); X = X0.copy()
+            d = dist(X)
+            free = np.ones(len(s), bool)                               # 两头故意藏着的
+            for order in (range(len(s)), range(len(s) - 1, -1, -1)):
+                for i in order:
+                    if d[i] > 0 or abs(s[i] - s[order[0]]) > 0.09: break
+                    free[i] = False
+            bad = (d < 0.50 * r) & free
+            if not bad.any():
+                continue
+            near = np.array([np.abs(s[i] - s[bad]).min() < 0.045 for i in range(len(s))]) & free
+            idx = np.flatnonzero(near)
+            for it in range(30):
+                d = dist(X[idx]); h = 0.0025; low = d < 0.85 * r
+                if it > 4 and not low.any(): break
+                j = idx[low]
+                if len(j):
+                    E = np.concatenate([X[j] + h * e for e in np.concatenate([np.eye(3), -np.eye(3)])])
+                    v = dist(E).reshape(6, -1); g = np.stack([v[k] - v[k + 3] for k in range(3)], 1)
+                    X[j] += unit(g) * np.clip(0.85 * r - d[low], 0, 0.007)[:, None]
+                if it < 26:                                             # 顺一顺，别推成锯齿
+                    m = idx[(idx > 0) & (idx < len(s) - 1)]; X[m] += 0.22 * (X[m - 1] + X[m + 1] - 2 * X[m])
+            stuck = np.zeros(len(s)); d = dist(X[idx])
+            stuck[idx[(d < 0.15 * r) | (np.linalg.norm(X[idx] - X0[idx], axis=1) > 0.14)]] = 1
+            stuck = np.clip(np.convolve(stuck, [0.34, 0.67, 1, 0.67, 0.34], 'same'), 0, 1)[:, None]
+            X = X * (1 - stuck) + X0 * stuck
+            tail = X[-1] - X0[-1]
+            for q in ropes:                                             # 绳头散开的那几股跟着走
+                if q is not p and q['L'] < 0.25 and np.linalg.norm(q['nodes']['c'][0] - X0[-1]) < 0.03:
+                    q['nodes']['c'] += tail
+            q_, c, t, a_, b_, Ln = curve(X, [0.13, 0.31, 0.94], 0.012)
+            m = np.zeros(len(q_), NODE); m['s'], m['c'], m['t'], m['a'], m['b'] = q_, c, t, a_, b_
+            for k in ('e0', 'e1', 'hb'): m[k] = np.interp(q_ / Ln * p['L'], n['s'], n[k])
+            if not quiet:
+                print('      绳子 %d：%d 厘米从木头里推出来，还有 %d 厘米夹在缝里' % (p['id'], round(bad.sum() * 0.8), round((stuck[bad] > 0.9).sum() * 0.8)))
+            p['nodes'], p['L'] = m, Ln
+        return self
+
     def build(self, cull=True, quiet=False):
+        self.settle(quiet)
         L = self._load()
         lp, wp, f, uv, ch, bd, rw, prt, n0 = [], [], [], [], [], [], [], [], 0
         for i, p in enumerate(self.parts):
