@@ -51,6 +51,13 @@ func run(t: Node) -> void:
 		look.apply()
 		await t.ticks(1)
 		look.on[p[0]] = was[p[0]]
+	var dome: Node3D = room.stage.get_node_or_null("天幕")
+	look.on["天幕"] = false
+	look.apply()
+	var gone: bool = dome != null and not dome.visible
+	look.on["天幕"] = true
+	look.apply()
+	t.ok(gone and dome.visible, "飘着云的天幕能单独关开")
 	for i: int in look.TIERS.size():
 		look.tier = i
 		look.apply()

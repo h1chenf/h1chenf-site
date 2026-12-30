@@ -23,7 +23,7 @@ func run(m: Node3D) -> void:
 	if a.has("clean"):
 		m.hud.help = false
 	if a.has("cam"):
-		m.cam.force = int(a["cam"])
+		_lens(m, int(a["cam"]))
 	if a.has("sun"):                         # 逆光从哪儿照过来：x,y,z（朝着人脚下照）
 		var q: PackedFloat64Array = a["sun"].split_floats(",")
 		m.room.stage.sun.look_at_from_position(Vector3(q[0], q[1], q[2]), Vector3(-1.0, 0.0, 2.0))
@@ -31,6 +31,8 @@ func run(m: Node3D) -> void:
 		look.style["火光带出本色"] = true
 		look.apply()
 	await tree.physics_frame
+	await tree.process_frame
+	var born: float = Time.get_ticks_msec() / 1000.0          # 程序开起来到这会儿几秒
 	if a.has("hero"):
 		m.hero.reset(Vector2(float(a["hero"]), 0.0))
 	if a.has("foe") and not m.foes().is_empty():
@@ -63,6 +65,7 @@ func run(m: Node3D) -> void:
 		return
 	if a.has("measure") or a.has("shots") or a.has("fight"):
 		var say: PackedStringArray = look.heading()
+		say.append("从双击到布景站好、画出第一帧：%.1f 秒" % born)
 		if a.has("measure"):
 			await look.measure()
 			say = look.report
@@ -83,6 +86,14 @@ func run(m: Node3D) -> void:
 		"　画了 ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " 次",
 		"　显存 ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576, " MB")
 	tree.quit()
+
+
+## 硬要哪一种镜头，-1 = 交还给游戏自己挑。鹤进门照面、上檐的时候镜头会自己拉远，要拍“平时”得先把这两样关掉。
+func _lens(m: Node3D, shot: int) -> void:
+	m.cam.force = maxi(shot, 0)
+	for s: String in m.cam.MOMENTS:
+		if m.cam.MOMENTS[s] == m.cam.WIDE:
+			m.cam.on[s] = shot != m.cam.PLAY
 
 
 ## 停住这一格。游戏每走一格都会把界面重新亮出来，--clean 的时候停住了还得再收一次。
@@ -223,7 +234,7 @@ func _shots(m: Node3D, dir: String) -> PackedStringArray:
 	look.rush(true)
 	for q: Array in [[0, -0.95], [1, 0.4], [2, -0.95], [0, -9.0], [0, 9.0]]:
 		m.set_physics_process(true)
-		m.cam.force = q[0]
+		_lens(m, q[0])
 		m.hero.reset(Vector2(q[1], 0.0))
 		m.cam.snap()
 		for k: int in 4:
@@ -236,6 +247,7 @@ func _shots(m: Node3D, dir: String) -> PackedStringArray:
 		await RenderingServer.frame_post_draw
 		m.get_viewport().get_texture().get_image().save_png(dir.path_join(name_ + ".png"))
 	look.rush(false)
+	_lens(m, -1)
 	return say
 
 
@@ -249,7 +261,8 @@ func _fight(m: Node3D, secs: float) -> PackedStringArray:
 	var whole: Array[float] = []
 	var cpu: Array[float] = []
 	var think: Array[float] = []
-	m.cam.force = 0
+	var slow: PackedStringArray = []     # 哪几帧卡了一下：[第几秒, 多长]
+	_lens(m, -1)
 	m.home()
 	m.slow_ok = true
 	m.set_physics_process(true)
@@ -267,6 +280,8 @@ func _fight(m: Node3D, secs: float) -> PackedStringArray:
 		var c: Vector2 = look.cpu_frame()
 		cpu.append(c.x)
 		think.append(c.y)
+		if now - last > 16700 and slow.size() < 40:
+			slow.append("第 %.1f 秒 %.0f" % [(now - from) / 1000000.0, (now - last) / 1000.0])
 		last = now
 		if Engine.get_physics_frames() == tick:
 			continue
@@ -282,4 +297,5 @@ func _fight(m: Node3D, secs: float) -> PackedStringArray:
 	bot.done()
 	return ["", "真打 %.0f 秒，%d 场，一共 %d 帧：显卡 %.2f 毫秒，一百帧里最慢的 %.2f，最慢的一帧 %.2f；整帧 %.2f，一百帧里最慢的 %.2f，最慢的一帧 %.2f" % [secs, games, gpu.size(),
 		look.mid(gpu), look.mid(gpu, 0.99), look.mid(gpu, 1.0), look.mid(whole), look.mid(whole, 0.99), look.mid(whole, 1.0)],
-		"处理器：排画面 %.2f 毫秒（最慢 %.2f），一格的逻辑和物理 %.2f 毫秒（最慢 %.2f）" % [look.mid(cpu), look.mid(cpu, 0.99), look.mid(think), look.mid(think, 0.99)]]
+		"处理器：排画面 %.2f 毫秒（最慢 %.2f），一格的逻辑和物理 %.2f 毫秒（最慢 %.2f）" % [look.mid(cpu), look.mid(cpu, 0.99), look.mid(think), look.mid(think, 0.99)],
+		"整帧超过 16.7 毫秒的：%d 帧　%s" % [slow.size(), "，".join(slow)]]

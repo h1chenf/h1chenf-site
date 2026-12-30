@@ -18,6 +18,7 @@ const PARTS: Array[Array] = [
 	["暗缝", "缝里和接地处压暗"],
 	["光晕", "火苗和火星周围的光晕"],
 	["景深", "远处虚掉"],
+	["天幕", "会慢慢飘的云（关了是一片不动的灰天）"],
 	["雨", "雨丝和水点"],
 	["胶片", "反差的弯、颗粒、暗角"],
 	["抗锯齿", "边缘抹平"],
@@ -156,6 +157,9 @@ func apply() -> void:
 	_attr.dof_blur_far_enabled = on["景深"] and forward
 	_attr.dof_blur_near_enabled = false          # 近处不虚：前景只有水田，真镜头对着亭子的时候水里映的亭子也是实的
 	rain.set_on(on["雨"])
+	var dome: Node3D = stage.get_node_or_null("天幕")
+	if dome != null:
+		dome.visible = on["天幕"]
 	_post.visible = on["胶片"]
 	var mode: int = aa if on["抗锯齿"] else 0
 	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_DISABLED][mode]
