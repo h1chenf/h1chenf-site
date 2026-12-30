@@ -377,7 +377,7 @@ def sheet_umbel(seed):
 # ------------------------------------------------------------ 羊蹄草
 
 def rope(c, q, fat, ride, ph, rank=0.0, sides=5, gap=0.030, tile='籽串', v0=0.0, loose=0.4, bits=0, blunt=2.6):
-    """一根籽串：一圈一圈的籽疙瘩串在杆子上，鼓一下收一下，毛边。梢上收成尖"""
+    """一根籽串：一圈一圈的籽疙瘩串在杆子上，鼓一下收一下，毛边。梢上收成尖。ride 是一个函数：走到几成，跟着风走多少（得跟里头那根杆子一样，不然风一吹就脱开）"""
     r = c.r
     m = max(int(q.long / gap), 3)
     x0, y0, x1, y1 = c.where[tile]
@@ -410,18 +410,22 @@ def rope(c, q, fat, ride, ph, rank=0.0, sides=5, gap=0.030, tile='籽串', v0=0.
                 f += [[a, a + 1, a + sides + 2], [a, a + sides + 2, a + sides + 1]]
         return np.array(V), np.array(f), np.array(n), np.array(uv)
     near = lay(m, sides)
-    far = lay(max(m // 3, 2), 3, True)
-    c.add(Patch(*near, ride, far=far, shake=0.4), phase=ph, flutter=0.15, rank=rank)
+    few = max(m // 3, 2)
+    far = lay(few, 3, True)
+    body = Patch(*near, np.repeat([ride(g) for g in np.linspace(0, 1, m + 1)], sides + 1), far=far, shake=0.4)
+    body.far_ride = np.repeat([ride(g) for g in np.linspace(0, 1, few + 1)], 4)
+    c.add(body, phase=ph, flutter=0.15, rank=rank)
     if bits:                                                       # 支出来的几粒
-        bag = Bag()
+        bag, rr = Bag(), []
         for k in range(bits):
             g = r.uniform(0.04, 0.92)
+            rr += [ride(g)] * 3
             p, d, _ = q.at(g)
             e1, e2 = basis(d)
             a = r.choice([0, np.pi]) + r.normal(0, 0.6)
             o = np.cos(a) * e1 + np.sin(a) * e2
             fan(bag, p + o * fat * 0.45 * (1 - g ** 2.6), unit(o - d * 0.5 - UP * 0.5) * r.uniform(0.016, 0.026), 0.014, c.where['籽粒'], u=(0.1, 0.9))
-        c.add(Patch(*bag.all(), ride, shake=0.5), phase=ph, flutter=0.2, rank=0.6)
+        c.add(Patch(*bag.all(), np.array(rr), shake=0.5), phase=ph, flutter=0.2, rank=0.6)
 
 
 def dock_a():
@@ -435,7 +439,8 @@ def dock_a():
         ride = 0.24 * long
         q, rd = post(c, (x, -0.02, z), aim(lean, face), long, soft, rad, '杆', ph, (0, ride), sides=5, weak=weak, v=v, thin=0.22, wob=0.8, wind=0.55, head=0.8)
         top = q.cut(t0 + (1 - t0) * 0.16, 1.0)
-        rope(c, top, fat, ride * 0.85, ph, sides=5, bits=8, loose=0.28, blunt=4.5)
+        t1 = t0 + (1 - t0) * 0.16
+        rope(c, top, fat, lambda g: ride * (t1 + (1 - t1) * g) ** 1.5, ph, sides=5, bits=8, loose=0.28, blunt=4.5)
         for k in range(arms):
             g = k / max(arms - 1, 1)
             t = t0 + (0.92 - t0) * g ** 0.9 * 0.90
@@ -445,7 +450,7 @@ def dock_a():
             b = grow(p, side_of(d, (0 if k % 2 else 180) + r.normal(0, 40), r.uniform(17, 27) - 4 * g), size, 1.2, wind=0.3, curl=0.0, wob=1.5, rng=r)
             bare = b.cut(0.0, 0.30)
             c.add(Ribbon(bare, np.full(len(bare.s), 0.0125), c.where['细杆'], 40, show=0.95), ride=(a, a), phase=ph, rank=0.5, least=1)
-            rope(c, b.cut(0.14 + 0.1 * r.uniform(), 1.0), fat * (0.84 - 0.20 * g), a + 0.03, ph, rank=0.15 + 0.35 * (k % 2), sides=4, v0=r.uniform(0, 0.4), bits=3, loose=0.3)
+            rope(c, b.cut(0.14 + 0.1 * r.uniform(), 1.0), fat * (0.84 - 0.20 * g), lambda e, a=a: a + 0.04 * e ** 1.5, ph, rank=0.15 + 0.35 * (k % 2), sides=4, v0=r.uniform(0, 0.4), bits=3, loose=0.3)
         return q, ph, ride
 
     # 三根塔尖，高矮差开；左边再一根籽掉光了的，只剩光杆子和几粒
@@ -457,16 +462,17 @@ def dock_a():
     spire(0.17, -0.05, 0.80, -13, -14, 0.8, 0.0105, 0.36, 5, 0.0210, v=(0.2, 0.85))
     ph = r.uniform()
     q, rd = post(c, (-0.02, -0.02, -0.10), aim(24, -16), 0.86, 1.4, 0.0095, '杆', ph, (0, 0.20), sides=4, v=(0.1, 0.8), thin=0.5, wob=1.6, wind=0.7, weak=[(0.55, 0.01)], rank=0.3)
-    bag = Bag()
+    bag, rr = Bag(), []
     for k in range(9):
         t = 0.45 + 0.06 * k
+        rr += [0.20 * t ** 1.5] * (7 if k % 3 == 0 else 4)
         p, d, _ = q.at(t)
         w = side_of(d, 0 if k % 2 else 180, r.uniform(30, 60))
         e = p + w * r.uniform(0.03, 0.07)
         strip(bag, [p, e], [0.0125, 0.0105], c.where['细杆'], v=(0, 0.2))
         if k % 3 == 0:
             fan(bag, e, unit(w - UP) * 0.02, 0.016, c.where['籽粒'])
-    c.add(Patch(*bag.all(), 0.14, shake=0.3), phase=ph, flutter=0.2, rank=0.6)
+    c.add(Patch(*bag.all(), np.array(rr), shake=0.3), phase=ph, flutter=0.2, rank=0.6)
 
     # 根上的大叶子：宽，边打着皱、豁着口，烂的趴下去了，还有两三片撑着
     for x, z, lean, face, long, wide, soft, kind, rank in [
