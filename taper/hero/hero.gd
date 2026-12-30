@@ -935,8 +935,9 @@ func _take_hit(from_x: float, dmg: int, broke: bool, f: Foe) -> void:
 	_queued = false
 	_take("hurt", 3)
 	if broke:
-		get_tree().call_group("sound", "burst")
-	get_tree().call_group("sound", "play", "hurt")
+		get_tree().call_group("sound", "burst")              # 现在的挨打声低处太重，一起放打铁声就闷了；等新的挨打声来了再加回来
+	else:
+		get_tree().call_group("sound", "play", "hurt")
 	was_hit.emit()
 	if hp <= 0:
 		_die()

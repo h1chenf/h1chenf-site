@@ -156,7 +156,11 @@ func _broke() -> void:
 	h._take_hit(1.0, 1, true, m.foes()[0])
 	t.ok("parry" in s.heard and not "burst" in s.heard, "架崩：铁先响", s.heard)
 	await t.ticks(s.BURST_LATE + 1)
-	t.ok("burst" in s.heard, "紧跟着线绷断", s.heard)
+	t.ok("burst" in s.heard and not "hurt" in s.heard, "紧跟着线绷断，不放挨打声", s.heard)
+	await t.put(0.0)
+	s.heard.clear()
+	h._take_hit(1.0, 1, false, m.foes()[0])
+	t.ok("hurt" in s.heard and not "parry" in s.heard, "平常挨打照放", s.heard)
 
 
 ## 等到为止，返回等了几格，等不到 -1。
