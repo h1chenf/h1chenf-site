@@ -43,12 +43,12 @@ main blockquote { margin: 20px 0; padding-left: 22px; border-left: 1px solid var
 .part { margin: 120px 0 -10px; font: 400 26px/1.4 var(--head); color: var(--ash); }
 
 /* ── 左边：这一章的小节，一颗火苗跟着走 ── */
-.toc ol { columns: 2; column-gap: 24px; padding: 6px 0 0; }
+.toc ol { display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; padding: 6px 0 0; }
 .toc a { display: block; padding: 6px 0; font-size: 16px; line-height: 1.6; color: var(--ash); }
 .toc a:hover { color: var(--fire); }
 @media (min-width: 1080px) {
   .toc { position: sticky; top: 104px; align-self: start; max-height: calc(100vh - 150px); margin-top: 84px; overflow: auto; scrollbar-width: none; }
-  .toc ol { columns: 1; position: relative; padding: 2px 0 2px 24px; }
+  .toc ol { display: block; position: relative; padding: 2px 0 2px 24px; }
   .toc ol::before { content: ""; position: absolute; left: 6px; top: 8px; bottom: 8px; width: 1px; background: linear-gradient(var(--line), var(--line) 60%, transparent); }
   .toc a { position: relative; display: block; padding: 7px 0; font-size: 15px; line-height: 1.6; color: var(--ash); transition: color .25s; }
   .toc a:hover, .toc a.on { color: var(--bone); }
