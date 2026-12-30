@@ -204,14 +204,14 @@ func run(t: Node) -> void:
 	m.again()
 	await t.ticks(6)
 	t.ok(m.foes().is_empty() and m.hero.figure.ink.shader != FLAT, "按 Z 重来，还是只有他一个人，料子还在")
-	# 主角的模型要是自己带着贴图，就一块网格一份料子：身子照他自己的黑，刀是真东西。拿两块箱子挂在他身上试
+	# 主角的模型要是自己带着贴图，就一块网格一份料子：身子照他自己的黑，刀和线是真东西。拿三块箱子挂在他身上试
 	var bare: Array = m.hero.figure.find_children("*", "MeshInstance3D", true, false).filter(func(x: MeshInstance3D) -> bool:
 		var own: BaseMaterial3D = x.mesh.surface_get_material(0) as BaseMaterial3D
 		return own != null and own.normal_texture != null and x.mesh.surface_get_format(0) & Mesh.ARRAY_FORMAT_TANGENT == 0)
 	t.ok(bare.is_empty(), "主角带法线图的网格都有切线，不然凹凸是反的", bare)
 	room.skin.restore()
 	var doll: Array[MeshInstance3D] = []
-	for nm: String in ["body", "sword"]:
+	for nm: String in ["body", "sword", "thread"]:
 		var x: MeshInstance3D = MeshInstance3D.new()
 		var own: StandardMaterial3D = StandardMaterial3D.new()
 		if nm == "body":
@@ -227,7 +227,10 @@ func run(t: Node) -> void:
 	var got: Array = doll.map(func(x: MeshInstance3D) -> Variant:
 		var c: ShaderMaterial = x.get_surface_override_material(0)
 		return null if c == null or c.shader != room.skin.COAT or x.material_override != null else c.get_shader_parameter("real"))
-	t.ok(got == [0.0, 1.0], "带贴图的主角一块网格一份料子，刀是真东西，身子不是", got)
+	t.ok(got == [0.0, 1.0, 1.0], "带贴图的主角一块网格一份料子，刀和线是真东西，身子不是", got)
+	if not null in got:
+		var glow: Array = doll.map(func(x: MeshInstance3D) -> Variant: return x.get_surface_override_material(0).get_shader_parameter("gloss"))
+		t.ok(glow[2] < glow[1] * 0.5, "她那根线平时是黑的，反光比刀少一大半", glow)
 	# 出了这间，全换回去
 	m.enter_room("grey")
 	await t.put(0.0)

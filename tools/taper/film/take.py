@@ -3,7 +3,7 @@
 
 用法（在仓库根目录）:
     python3 tools/taper/film/take.py zc_rock_ramp zc_reed_a zc_cliff_e      拿这几件
-    …… --lib <文件夹>       从哪儿拿，里头要有 模型/ 和 贴图/；能写好几个，先写的先找。不写就是云端的资产库，再是别的串还在改、先借用的
+    …… --lib <文件夹>       先去这儿找，能写好几个；里头分 模型/、贴图/ 的，或者全堆在一起的都行。没有再找云端的资产库、别的串还在改先借用的
 拿完让引擎导入一遍：godot --headless --path taper --import
 
 别手抄：手抄的贴图引擎不给做一级一级缩小的小图，远处会一闪一闪，还整张不压缩地占着显存。
@@ -28,9 +28,9 @@ def mats(glb):
 
 def find(libs, sub, name):
     for lib in libs:
-        p = os.path.join(lib, sub, name)
-        if os.path.exists(p):
-            return p
+        for p in (os.path.join(lib, sub, name), os.path.join(lib, name)):
+            if os.path.exists(p):
+                return p
     return None
 
 
@@ -39,7 +39,7 @@ def main():
     ap.add_argument('names', nargs='+')
     ap.add_argument('--lib', action='append')
     a = ap.parse_args()
-    libs = a.lib or LIBS
+    libs = (a.lib or []) + LIBS
     tex, models = (os.path.join(fetch.OUT, d) for d in ('tex', 'models'))
     for d in (tex, models):
         os.makedirs(d, exist_ok=True)

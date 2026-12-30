@@ -9,7 +9,7 @@ const BODY: Shader = preload("res://rooms/film/shade/body.gdshader")
 const BODY_MELT: Shader = preload("res://rooms/film/shade/melt.gdshader")
 const INK: Shader = preload("res://rooms/film/shade/ink.gdshader")
 const COAT: Shader = preload("res://rooms/film/shade/coat.gdshader")
-const REAL: Array[String] = ["sword", "thread"]  ## 主角身上的真东西：网格名字里带这几个字的，照它自己的颜色画，淋得湿、照得亮，比他浅
+const REAL: Dictionary[String, float] = {"sword": 1.6, "thread": 0.3}  ## 主角身上的真东西：网格名字里带这几个字的，照它自己的颜色画，淋得湿、照得亮，比他浅。数是光照上去反多亮：刀是铁；她那根线平时是黑的，反多了像一截弹簧
 const DEEP: float = 0.10             ## 他自己（身子、衣服、头发）的底色压到几成
 const STAR: Color = Color(2.6, 1.55, 0.55)       ## 金芒在这间换成檐下那盏灯的颜色，画面里才只有一种火；亮过 1 才起光晕
 const BURST: float = -0.04           ## 敌人挨刀，轮廓往外炸开四厘米（见 shade/body.gdshader）。负的：鹤那份网格的法线全是朝里的，量过
@@ -40,7 +40,10 @@ func dress(who: Node3D) -> void:
 	if not parts.any(func(x: MeshInstance3D) -> bool: return _own(x, 0).albedo_texture != null):
 		return
 	for x: MeshInstance3D in parts:
-		var real: bool = REAL.any(func(k: String) -> bool: return k in str(x.name))
+		var real: String = ""
+		for k: String in REAL:
+			if k in str(x.name):
+				real = k
 		for i: int in x.mesh.get_surface_count():
 			x.set_surface_override_material(i, _coat(_own(x, i), real))
 		x.material_override = null           # 它压着别的材质，得先拿掉
@@ -53,11 +56,14 @@ func _own(x: MeshInstance3D, i: int) -> BaseMaterial3D:
 	return m if m != null else StandardMaterial3D.new()
 
 
-func _coat(own: BaseMaterial3D, real: bool) -> ShaderMaterial:
+## real = 是哪一样真东西，空的就是他自己。
+func _coat(own: BaseMaterial3D, real: String) -> ShaderMaterial:
 	var m: ShaderMaterial = ShaderMaterial.new()
 	m.shader = COAT
-	m.set_shader_parameter("real", float(real))
-	m.set_shader_parameter("ink", own.albedo_color.srgb_to_linear().get_luminance() * (1.0 if real else DEEP))
+	m.set_shader_parameter("real", float(real != ""))
+	m.set_shader_parameter("ink", own.albedo_color.srgb_to_linear().get_luminance() * (1.0 if real != "" else DEEP))
+	if real != "":
+		m.set_shader_parameter("gloss", REAL[real])
 	m.set_shader_parameter("rough", own.roughness)
 	m.set_shader_parameter("iron", own.metallic)
 	m.set_shader_parameter("sheen", sheen)
