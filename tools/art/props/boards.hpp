@@ -4,7 +4,7 @@
 #pragma once
 #include "core.hpp"
 
-enum { BOARD = 0, LOG = 1, HALF = 2, ROPE = 3, IRON = 4, SHEET = 5, TROUGH = 6, ROCK = 7 };      // TROUGH 挖空的木头，ROCK 一块石头
+enum { BOARD = 0, LOG = 1, HALF = 2, ROPE = 3, IRON = 4, SHEET = 5, TROUGH = 6, ROCK = 7, MAT = 8 };      // TROUGH 挖空的木头，ROCK 一块石头，MAT 篾席（mats.py）；IRON 的 mat = 1 是皮条
 enum { E_SAWN = 0, E_SNAP = 1, E_ROT = 2, E_AXE = 3, E_HID = 4 };
 enum { F_NAIL = 0, F_PLUG = 1, F_KNOT = 2, F_SPLIT = 3, F_BITE = 4, F_GROOVE = 5, F_RUST = 6, F_WORN = 7, F_HOLE = 8, F_PATCH = 9 };
 
@@ -284,6 +284,16 @@ static float detail(const Part& P, float s, float u, float v, float ex, float sm
 		float y = 0.5f + 0.5f * std::sin(ang * 5.0f + s * 6.2831853f / (R * 2.6f));
 		H += R * 0.055f * (1 - y) + R * 0.05f * gn(V(ang * 6.0f, s * 160.0f, 0), sd);
 		k.fibre = y * 2 - 1; k.h = 0.5f;
+		if (m) *m = k;
+		return H;
+	}
+	if (P.kind == IRON && P.mat == 1) {                                            // 皮条：两边各一趟针脚，弯过棱的地方横着裂，面上一层细粒
+		Node q = at(P, clampf(s, 0.0f, P.L)); v3 g = V(s, u, v);
+		cell c = worley(g * 210.0f, sd + 1); float in = std::fmin(q.e1 - u, u + q.e0), side = step01(0.0030f, 0.0012f, std::fabs(std::fabs(v) - q.hb));
+		float st = s / 0.0105f + 0.3f * gn(V(s * 14.0f, u > 0, 0), sd + 2), z = st - std::floor(st), row = bell(in - 0.0062f, 0.0011f) * step01(0.0f, 0.16f, z) * step01(0.80f, 0.64f, z) * (rnd1((int)std::floor(st), sd + (u > 0)) < 0.86f ? 1.0f : 0.0f);
+		float cross_ = std::fabs(gn(V(s * 62.0f, u * 9.0f, v * 9.0f), sd + 3)), bent = 0.35f + 0.65f * step01(-0.1f, 0.35f, gn(V(s * 7.0f, 0.5f, 0), sd + 4));
+		k.crack = bent * step01(0.10f, 0.0f, cross_) * step01(-0.3f, 0.2f, gn(V(s * 30.0f, u * 40.0f, 0), sd + 5)); k.nail = side * row; k.h = gn(g * 26.0f, sd + 6); k.fibre = gn(V(s * 40.0f, u * 300.0f, v * 300.0f), sd + 7); k.groove = side * bell(in - 0.0062f, 0.0022f);
+		H = 0.0002f * step01(0.20f, 0.02f, c.f2 - c.f1) + 0.0013f * k.crack + 0.0007f * k.groove - 0.0011f * k.nail + 0.0006f * k.h;
 		if (m) *m = k;
 		return H;
 	}

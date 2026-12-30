@@ -96,6 +96,15 @@ static Paint paint(const Part& P, const Mark& m, Ctx& c, v3 nn) {
 		c.dark = (1.0f - 0.65f * m.strand) * mix(0.5f, 1.0f, c.ao);
 		return o;
 	}
+	if (P.kind == IRON && P.mat == 1) {                                            // 皮条：黑皮子，磨掉的棱、裂开的口子露出里头干的黄皮，泡过的那截发黑发滑
+		float big = fbm(V(c.s * 5.0f, c.u * 20.0f, 0.5f), 3, sd), low = std::fmax(c.band * 0.8f, c.under), dry = step01(0.05f, 0.45f, 0.8f * big + 0.6f * m.h) * (1.0f - low);
+		float t = 0.082f * P.tone * (1.0f + 0.35f * big + 0.12f * m.fibre) * (1.0f + 0.9f * c.corner) * mix(1.0f, 1.55f, dry) * (1.0f - 0.72f * m.crack) * (1.0f - 0.35f * m.groove);
+		t = mix(t, 0.24f * (1.0f + 0.3f * m.fibre), 0.85f * m.nail);              // 针脚是麻线，浅一点
+		t = mix(t, t * 0.5f, low); t = mix(t, 0.030f, 0.8f * c.slime);
+		float spot, run = rust_at(P, c, &spot); t = mix(t, 0.034f, std::fmax(run, spot) * 0.8f);
+		o.alb = V(1.12f, 1.0f, 0.84f) * t; o.rough = clampf(mix(0.60f + 0.10f * m.h, 0.84f, dry) + 0.15f * m.crack, 0.4f, 0.95f); o.damp = mix(0.35f, 0.95f, low); c.dark = mix(0.45f, 1.0f, c.ao) * (1.0f - 0.5f * m.crack);
+		return o;
+	}
 	if (P.kind == IRON) {
 		float t = 0.046f * (1.0f + 0.55f * m.h + 0.35f * m.fibre) * (1.0f + 0.7f * c.corner);
 		o.alb = V(1.45f, 0.95f, 0.62f) * t; o.rough = clampf(0.56f + 0.22f * m.h - 0.10f * c.corner, 0.35f, 0.85f); o.damp = 0.6f; c.dark = mix(0.5f, 1.0f, c.ao);
@@ -245,5 +254,78 @@ static Paint sheet_skin(const Part& P, Ctx& c, v3* wn, float* disp) {
 	if (low + wash > 0) *wn = norm(mix(*wn, n, std::fmax(0.85f * low, 0.45f * wash)));
 	c.dark = mix(0.35f, 1.0f, c.ao) * (1.0f - 0.25f * low);
 	c.rain = low;
+	return o;
+}
+
+// ---------------- 篾席 ----------------
+// 竹篾一经一纬，压二挑二，隔一拃换一回方向，就是人字纹。q.x 绕着篷弯（米）、q.y 顺着船长；一根篾占 P.pu（a 向）、P.pv（l 向）宽，P.hol0、hol1 整张多大。
+// q.z：正负是朝外还是朝里；10 上下是一根经的篾头，20 上下是一根纬的，30 是边
+struct Weave { float h, edge, along, t, fibre; int id; bool warp, miss; };
+static Weave weave(const Part& P, float a, float l, bool back, int only, int sd) {
+	Weave w{};
+	a += 0.0028f * gn(V(l * 3.1f, a * 1.3f, 0.5f), sd + 1); l += 0.0028f * gn(V(a * 3.1f, l * 1.3f, 7.5f), sd + 2);      // 手编的，没有一根是直的
+	const float x = a / P.pu, y = l / P.pv; const int i = (int)std::floor(x), j = (int)std::floor(y); const float fx = x - i - 0.5f, fy = y - j - 0.5f;
+	const int per = 11; int m = i % (2 * per); if (m < 0) m += 2 * per; const bool down = m >= per; const int ii = down ? 2 * per - 1 - m : m, ph = (ii + j) & 3;
+	bool top = (ph < 2) != back;                                                  // 在上头的是不是经
+	for (int turn = 0; turn < 2; turn++) {
+		w.warp = only == 1 || (only == 0 && (turn ? !top : top)); w.id = w.warp ? i * 2 + 1 : j * 2;
+		const float u = w.warp ? fx : fy, s = w.warp ? l : a, half_ = (0.455f + 0.035f * (rnd1(w.id, sd + 3) - 0.5f)) * (1.0f + 0.05f * gn(V(s * 21.0f, w.id * 3.7f, 0), sd + 4));
+		w.edge = std::fabs(u + 0.05f * (rnd1(w.id, sd + 5) - 0.5f)) / half_; w.along = s; w.t = only ? 0.0f : (float)(ph & 1) + (w.warp ? fy : (down ? -fx : fx)) - 0.5f;
+		w.fibre = 0.6f * gn(V(s * 9.0f, u * 9.0f + w.id * 5.1f, 0.5f), sd + 6) + 0.4f * gn(V(s * 21.0f, u * 22.0f + w.id * 5.1f, 2.5f), sd + 7);
+		const float in = step01(1.02f, 0.88f, w.edge), split = step01(0.055f, 0.0f, std::fabs(u - 0.30f * gn(V(s * 2.0f, w.id * 1.9f, 0), sd + 8))) * step01(0.20f, 0.50f, gn(V(s * 4.5f, w.id * 7.7f, 0), sd + 9));      // 顺着篾劈开的一道
+		w.h = mix(-0.0017f, 0.0011f * (1.0f - 0.85f * w.t * w.t) + 0.0006f * (1.0f - w.edge * w.edge) + 0.00016f * w.fibre - 0.0009f * split, in);
+		w.miss = false;
+		if (only || turn) break;
+		if (gn(V(s * 5.3f, w.id * 4.3f, 0), sd + 10) + 0.35f * gn(V(s * 17.0f, w.id * 4.3f, 0), sd + 11) < 0.60f) break;      // 上头这根烂掉了一截，看见底下那根
+		w.miss = true;
+	}
+	if (w.miss) w.h -= 0.0013f;
+	return w;
+}
+static Paint mat_skin(const Part& P, Ctx& c, v3 q, v3 Ta, v3 Tl, v3* wn, float* disp) {
+	const int sd = P.seed * 131 + 9700; Paint o; *disp = 0;
+	const float code = std::fabs(q.z); const bool rim = code > 25.0f, back = q.z < 0; const int only = rim ? 0 : code > 15.0f ? 2 : code > 5.0f ? 1 : 0;
+	const float ex = c.rain, up = c.n.y, big = fbm(V(q.x * 2.1f, q.y * 2.1f, 0.5f), 3, sd + 20), mid = fbm(V(q.x * 9.0f, q.y * 9.0f, 3.5f), 3, sd + 21);
+	c.near = std::fmin(c.near, 0.2f); c.toend = 9.0f; c.H = 0.0f; c.puddle = 0;
+	float rot = 0;                                                                // 洞边上、烂掉的边上：发黑、起毛
+	for (int i = P.f0; i < P.f0 + P.nf; i++) if (FEATS[i].kind == F_BITE) { const Feat& f = FEATS[i]; rot = std::fmax(rot, step01(-0.75f, 0.10f, 1.0f - std::sqrt(sqr((q.x - f.s) / f.l) + sqr((q.y - f.u) / f.w)) + 0.30f * mid)); }
+	if (only) rot = std::fmax(rot, 0.45f);
+	auto H = [&](float a, float l) {
+		float h = weave(P, a, l, back, only, sd).h;
+		if (!only && !back) {                                                       // 两头镶的一道竹片，隔一拃拿麻绳绑一道
+			for (int e = 0; e < 2; e++) if (P.flags & (1 << e)) { float d = e ? P.hol1 - l : l, in = step01(0.052f, 0.047f, d) * step01(0.003f, 0.008f, d); if (in <= 0) continue; float k = a / 0.115f + 0.3f * gn(V(a * 5.0f, e, 0), sd + 30), z = std::fabs(k - std::floor(k) - 0.5f) * 0.115f;
+				h = mix(h, 0.0042f - 0.0016f * sqr((d - 0.0275f) / 0.024f) + 0.0004f * gn(V(a * 6.0f, d * 420.0f, e), sd + 31) + 0.0038f * std::sqrt(sat(1.0f - sqr(z / 0.0085f))) * (1.0f + 0.25f * std::sin(d * 900.0f + a * 500.0f)), in); }
+		}
+		return h;
+	};
+	const float e = 0.0009f;
+	float h = 0, t, rough, damp = 0.25f + 0.20f * ex; v3 hue = V(1.06f, 1.0f, 0.88f); v3 n = c.n;
+	if (rim) { t = 0.085f * (1.0f + 0.5f * gn(c.p * 260.0f, sd + 40)); rough = 0.95f; }
+	else {
+		h = H(q.x, q.y); const float ga = (H(q.x + e, q.y) - H(q.x - e, q.y)) / (2 * e), gl = (H(q.x, q.y + e) - H(q.x, q.y - e)) / (2 * e);
+		n = norm(c.n - Ta * (ga / std::fmax(dot(Ta, Ta), 0.2f)) - Tl * (gl / std::fmax(dot(Tl, Tl), 0.2f)));
+		const Weave w = weave(P, q.x, q.y, back, only, sd); const float each = rnd1(w.id, sd + 22) - 0.5f, crown = sat(1.0f - w.t * w.t) * step01(1.0f, 0.5f, w.edge), gap = step01(0.93f, 1.03f, w.edge);
+		// 露出来的篾：晒灰了，一根一个深浅；朝天那面让雨泡着，深一点
+		float raw = 0.235f * P.tone * (1.0f + 0.55f * each) * (1.0f + 0.22f * w.fibre) * (1.0f + 0.30f * big + 0.12f * mid) * mix(0.75f, 1.10f, ex) * mix(1.0f, 0.70f, step01(0.55f, 0.98f, up) * ex);
+		// 刷过的黑桐油：缝里、背阴的里子还在，朝天的、凸着的先掉
+		float keep = step01(-0.22f, 0.26f, 0.42f - 0.62f * ex * mix(0.6f, 1.0f, crown) + 0.62f * big + 0.40f * mid + 0.35f * each + (back ? 0.30f : 0.0f) + 0.30f * gap - 0.25f * step01(0.2f, 0.6f, w.fibre));
+		t = mix(raw, 0.052f * (1.0f + 0.35f * each + 0.18f * w.fibre + 0.2f * mid), 0.92f * keep); rough = mix(0.90f - 0.06f * w.fibre, 0.60f + 0.10f * mid, keep); hue = mix(hue, V(1.18f, 1.0f, 0.78f), keep);
+		// 雨水顺着弯往下带的黑道子
+		float lane = gn(V(q.y * 26.0f, q.x * 1.1f, 0.5f), sd + 23) + 0.6f * gn(V(q.y * 70.0f, q.x * 2.2f, 0.5f), sd + 24); t *= 1.0f - 0.42f * step01(0.10f, 0.62f, lane + 0.3f * big) * step01(0.95f, 0.55f, std::fabs(up));
+		t *= (1.0f - 0.62f * gap) * (w.miss ? 0.62f : 1.0f); t *= mix(1.0f, 0.46f + 0.18f * w.fibre, rot * 0.85f); rough = mix(rough, 0.95f, 0.7f * rot);
+		for (int k_ = 0; k_ < 2; k_++) if (!only && !back && (P.flags & (1 << k_))) { float d = k_ ? P.hol1 - q.y : q.y, in = step01(0.052f, 0.047f, d) * step01(0.003f, 0.008f, d), k = q.x / 0.115f + 0.3f * gn(V(q.x * 5.0f, k_, 0), sd + 30), z = std::fabs(k - std::floor(k) - 0.5f) * 0.115f, tie = step01(0.0092f, 0.0070f, z); t = mix(t, mix(0.17f * (1.0f + 0.3f * gn(V(q.x * 5.0f, d * 300.0f, k_), sd + 32) + 0.3f * mid), 0.24f, tie) * mix(0.6f, 1.0f, ex), in); }
+		c.H = 0.0030f * gap + (w.miss ? 0.0025f : 0.0f);
+	}
+	t *= mix(0.50f, 1.0f, step01(0.05f, 0.55f, c.ao)) * (1.0f - 0.45f * step01(0.012f, 0.001f, c.near) * step01(-0.014f, -0.005f, c.near));      // 挨着架子的那一溜积着灰
+	{ float spot, run = rust_at(P, c, &spot); (void)run; (void)spot; }
+	if (c.stain > 0) { float z = sat(c.stain * (0.85f + 0.35f * mid)); t *= mix(1.0f, 0.34f, z); damp = mix(damp, 0.85f, 0.7f * z); rough = mix(rough, 0.76f, 0.7f * z); }
+	t *= 1.0f - 0.35f * sat(c.ring); t = mix(t, 0.24f * (1.0f + 0.3f * mid), 0.50f * sat(c.scum)); rough = mix(rough, 0.95f, sat(c.scum));
+	t *= mix(1.0f, 0.46f, c.band * (1.0f - 0.7f * sat(c.scum))); damp = mix(damp, 0.95f, c.band); rough = mix(rough, 0.76f, 0.8f * c.band * (1.0f - sat(c.scum)));
+	{ float g = sat(c.slime); t = mix(t, 0.060f * (1.0f + 0.5f * mid), 0.85f * g); hue = mix(hue, V(0.98f, 1.03f, 0.70f), g); rough = mix(rough, 0.74f, g); damp = mix(damp, 0.80f, g); }
+	const float ms = rim || back ? 0.0f : moss_at(P, c, c.p);
+	if (ms > 0) { t = mix(t, 0.080f * (1.0f + 0.5f * gn(c.p * 85.0f, 832)), 0.85f * ms); hue = mix(hue, V(0.90f, 1.08f, 0.52f), ms); rough = mix(rough, 0.97f, ms); damp *= 1.0f - 0.5f * ms; }
+	if (W.lift != 1.0f) t *= mix(W.lift, 1.0f + 0.15f * (W.lift - 1.0f), step01(-0.15f, 0.25f, dot(c.n, V(0.45f, 0.55f, -0.70f))));
+	o.alb = hue * clampf(t, 0.008f, 0.60f); o.rough = clampf(rough, 0.05f, 1.0f); o.damp = sat(damp); *wn = n;
+	c.dark = mix(0.30f, 1.0f, c.ao) * (1.0f - 0.45f * sat(-h / 0.0017f)); c.dark = 1.0f - (1.0f - c.dark) * (1.0f - W.airy);
 	return o;
 }

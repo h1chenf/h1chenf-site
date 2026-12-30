@@ -73,7 +73,7 @@ extern "C" void load(int np, const Part* p, const Node* n, const Feat* f, const 
 	PARTS = p; NODES = n; FEATS = f; NPART = np; W = *w;
 	NEAR.assign(np, {});
 	for (int i = 0; i < np; i++) for (int j = 0; j < np; j++) {
-		if (i == j || p[j].kind == SHEET || p[j].kind == ROPE) continue;
+		if (i == j || p[j].kind == SHEET || p[j].kind == ROPE || p[j].kind == MAT) continue;
 		const v3 &a = p[i].lo, &b = p[i].hi, &c = p[j].lo, &d = p[j].hi;
 		const float m = 0.04f;
 		if (a.x - m < d.x && b.x + m > c.x && a.y - m < d.y && b.y + m > c.y && a.z - m < d.z && b.z + m > c.z) NEAR[i].push_back(j);
@@ -221,6 +221,12 @@ extern "C" void cook(int S, int fine, int nt, const float* uv, const int* part, 
 			cx.p = p; cx.n = N; cx.part = part[t];
 			Paint c_;
 			if (P.kind == SHEET) c_ = sheet_skin(P, cx, &wnrm, &disp);
+			else if (P.kind == MAT) {                                              // 篾席：顺着篾的两个方向从三角自己的坐标里反推出来
+				const float *L_ = lp + t * 9, *X_ = wp + t * 9; v3 e1 = V(X_[3] - X_[0], X_[4] - X_[1], X_[5] - X_[2]), e2 = V(X_[6] - X_[0], X_[7] - X_[1], X_[8] - X_[2]);
+				float a1 = L_[3] - L_[0], l1 = L_[4] - L_[1], a2 = L_[6] - L_[0], l2 = L_[7] - L_[1], det = a1 * l2 - a2 * l1; v3 Ta = V(0, 0, 0), Tl = V(0, 0, 0);
+				if (std::fabs(det) > 1e-9f) { Ta = (e1 * l2 - e2 * l1) * (1 / det); Tl = (e2 * a1 - e1 * a2) * (1 / det); }
+				waterlines(P, cx); cx.nd = NODES[P.n0]; c_ = mat_skin(P, cx, q, Ta, Tl, &wnrm, &disp);
+			}
 			else {
 				Node nd = at(P, clampf(q.x, 0.0f, P.L));
 				v3 nl = V(dot(N, nd.t), dot(N, nd.a), dot(N, nd.b));

@@ -14,7 +14,7 @@ from PIL import Image
 import lib
 
 HERE, OUT = lib.HERE, lib.OUT
-BOARD, LOG, HALF, ROPE, IRON, SHEET, TROUGH, ROCK = range(8)
+BOARD, LOG, HALF, ROPE, IRON, SHEET, TROUGH, ROCK, MAT = range(9)
 SAWN, SNAP, ROT, AXE, HID = range(5)
 NAIL, PLUG, KNOT, SPLIT, BITE, GROOVE, RUST, WORN, HOLE, PATCH = range(10)
 f4, i4 = 'f4', 'i4'
@@ -212,6 +212,11 @@ class Kit:
         kw.setdefault('round', 0.0025); kw.setdefault('chip', 0.001); kw.setdefault('wander', 0.0008); kw.setdefault('tol', 0.0012)
         return self.add(IRON, pts, face, half, half, np.multiply(thick, 0.5) if np.ndim(thick) else thick * 0.5, cup=0.0, cols=0, **kw)
 
+    def strap(self, pts, face, half=0.018, thick=0.006, **kw):
+        """皮条：扁的，两边各一趟针脚"""
+        kw.setdefault('round', 0.0022); kw.setdefault('chip', 0.0006); kw.setdefault('wander', 0.0006); kw.setdefault('tol', 0.0014); kw.setdefault('tone', float(self.rng.uniform(0.88, 1.14)))
+        return self.add(IRON, pts, face, half, half, np.multiply(thick, 0.5) if np.ndim(thick) else thick * 0.5, cup=0.0, cols=0, mat=1, **kw)
+
     def sheet(self, v, f, mat=0, piece='_a', dens=0.8, H=None, **kw):
         """一张现成的面（泥、积水）：点和三角自己给，朝上。H(x, z) 是真正的高低，给了的话细坎细沟就从它算进贴图里，网格可以疏一些"""
         v = np.array(v, float)
@@ -301,6 +306,8 @@ class Kit:
             r['n0'], r['nn'], r['f0'], r['nf'] = n0, len(n), f0, len(p['feats'])
             w = np.maximum(np.maximum(n['e0'], n['e1']), n['hb'])[:, None]
             r['lo'], r['hi'] = (n['c'] - w).min(0), (n['c'] + w).max(0)
+            if p['id'] in self.sheets:
+                r['lo'], r['hi'] = self.sheets[p['id']][0].min(0), self.sheets[p['id']][0].max(0)
             nodes.append(n)
             if p['feats']:
                 feats.append(np.array(p['feats'], FEAT))
@@ -579,6 +586,9 @@ class Kit:
             f = np.where((nn[:, 1] < 0)[:, None], f[:, ::-1], f)
             uv = v[:, [0, 2]]
             return v, v, f, uv[f], np.zeros(len(f), int), np.zeros(len(f), int), np.zeros(len(f), int)
+        if p['kind'] == MAT:
+            (v, f), (lp, uv, c) = self.sheets[i], p['cloth']
+            return lp, v, f, uv, c, np.zeros(len(f), int), np.zeros(len(f), int)
         if p['kind'] == ROCK:
             return self._stone(L, i)
         loops, tags, grids = self._loops(L, i)
@@ -768,7 +778,7 @@ class Kit:
                 if os.environ.get('COUNT'):
                     n_ = np.bincount(prt[keep], minlength=len(self.parts))
                     for i in np.argsort(-n_)[:14]:
-                        print('      第 %d 根（%s）%d 面，长 %.2f' % (i, 'BLHRISTK'[self.parts[i]['kind']], n_[i], self.parts[i]['L']))
+                        print('      第 %d 根（%s）%d 面，长 %.2f' % (i, 'BLHRISTKM'[self.parts[i]['kind']], n_[i], self.parts[i]['L']))
             f, uv, ch, bd, rw, prt, cn = [x[keep] for x in (f, uv, ch, bd, rw, prt, cn)]
         self.m = dict(lp=lp, wp=wp, f=f, uv=uv, ch=ch, bd=bd, rw=rw, prt=prt, cn=cn)
         L.tree(len(f), F32(wp[f].reshape(-1, 9)), np.ascontiguousarray(prt, np.int32))
