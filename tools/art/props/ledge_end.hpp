@@ -29,13 +29,24 @@ static float form(v3 z) {
 }
 static float torn(v3 p) {                                    // 哪儿碎：两头、下沿的断口碎成小块，厚层中间整的
 	float r = std::fabs(gone(p)) + 0.05f;
-	for (const bed& b : T) { if (b.s1 - b.s0 < 0.30f) continue; const float s = level(p), in = std::fmax(std::fmax(b.s0 - s, s - b.s1), 0.0f); r = std::fmin(r, std::fmin(std::fabs(p.x - b.x0), std::fabs(p.x - b.x1)) + in + 0.06f); }      // 薄石板的断口自己画，别再劈，劈出来都是渣
+	for (const bed& b : T) {
+		if (b.s1 - b.s0 < 0.30f) continue;                       // 薄石板的断口自己画，别再劈，劈出来都是渣
+		const float s = level(p), in = std::fmax(std::fmax(b.s0 - s, s - b.s1), 0.0f); float x = std::fmin(std::fabs(p.x - b.x0), std::fabs(p.x - b.x1));
+#ifdef SOLID
+		for (const bed& o : T) if (&o != &b && o.s0 < b.s1 - 0.1f && o.s1 > b.s0 + 0.1f) { if (std::fabs(o.x0 - b.x1) < 0.12f && std::fabs(p.x - b.x1) < 0.6f) x = 9; if (std::fabs(o.x1 - b.x0) < 0.12f && std::fabs(p.x - b.x0) < 0.6f) x = 9; }       // 两大块中间那道竖缝：干干净净一道，两边不碎
+#endif
+		r = std::fmin(r, x + in + 0.06f);
+	}
 	return step01(0.42f, 0.06f, r);
 }
 static const shards S = shatter(V(0, -1.2f, -2.6f), V(4.6f, 2.2f, 2.2f), LAY, -6, {V(4.2f, 1.5f, 1.7f), V(0.34f, 0.17f, 0.30f), 0.035f, 2.5f, 0.16f, 0.06f}, SEED, torn);
 static float base(v3 p) {
 	v3 w = warped(p, 1.6f, 0.050f, 1);
+#ifdef SOLID
+	const float t = torn(w); float d = t < 0.98f ? form(w) : 0.0f; if (t > 0.02f) d = mix(d, cracked(w, S, form), t);      // 厚层是整的：只有断口那一截劈碎，别处一道多的缝都没有。劈多了缝自己会围成框，像砌的
+#else
 	float d = cracked(w, S, form);
+#endif
 	d += 0.030f * chips(p * V(0.8f, 1.5f, 0.9f), 0.90f, 21) + 0.026f * fbm(p * 0.8f, 2, 77);
 	return d;
 }

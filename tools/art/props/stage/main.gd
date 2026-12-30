@@ -222,6 +222,17 @@ func _black_moss(n: MeshInstance3D) -> ShaderMaterial:
 # ---------------- 摆东西 ----------------
 
 func _put(it: Dictionary) -> void:
+	if it.has("block"):                                     # 只挡光、不露脸的一块板："block": [宽, 高, 厚]，at 是正中，turn 照常
+		var wall: MeshInstance3D = MeshInstance3D.new()
+		var box: BoxMesh = BoxMesh.new()
+		box.size = Vector3(it["block"][0], it["block"][1], it["block"][2])
+		wall.mesh = box
+		wall.position = Vector3(it["at"][0], it["at"][1], it["at"][2])
+		var way: Array = it.get("turn", [0, 0, 0])
+		wall.rotation_degrees = Vector3(way[1], way[0], way[2])
+		wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		add_child(wall)
+		return
 	var root: Node3D = Node3D.new()
 	root.name = it.get("name", str(it["glb"]).get_file().get_basename())
 	add_child(root)

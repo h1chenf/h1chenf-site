@@ -13,22 +13,64 @@
    "at": [
     0,
     0,
-    -5.8
+    -3.0
    ],
    "damp": 1,
    "wet": 0.4,
    "far": {
     "key_gain": 0.06,
     "sheen": 0.2,
-    "haze": 0.39,
+    "haze": 0.9,
     "haze_foot": 0.0,
     "haze_from": -6.0,
     "haze_high": 3.0,
-    "haze_light": 0.213,
-    "haze_deep": 0.11,
-    "haze_front": -5.7
+    "haze_light": 0.255,
+    "haze_deep": 0.035,
+    "haze_front": -2.9,
+    "haze_gap": 0.93,
+    "haze_gap_from": 0.0,
+    "haze_gap_to": -3.5,
+    "haze_gap_fade": 5.0
    },
    "shadow": false
+  },
+  {
+   "glb": "@MODELS@/zc_cliff_h.glb",
+   "tex": "@TEX@",
+   "at": [
+    4.3,
+    0,
+    -1.75
+   ],
+   "damp": 1,
+   "wet": 0.5,
+   "far": {
+    "key_gain": 0.35,
+    "sheen": 0.4,
+    "haze": 0.1,
+    "haze_from": 0.0,
+    "haze_rise": 0.0115,
+    "haze_light": 0.255
+   },
+   "shadow": false,
+   "grain": {
+    "tex": "@TEX@/zc_grain_dark_rock_02.png",
+    "tile": 2.0,
+    "bump": 0.7,
+    "tone": 0.55
+   }
+  },
+  {
+   "block": [
+    60,
+    0.05,
+    5.0
+   ],
+   "at": [
+    0,
+    -0.22,
+    -3.7
+   ]
   },
   {
    "glb": "@MODELS@/zc_cliff_f.glb",

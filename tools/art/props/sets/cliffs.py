@@ -28,6 +28,9 @@ SETS = {
     'zc_cliff_f': dict(size=2048, rays=6, pieces=[
         dict(src='cliff_f', reach=0.06, faces=14000, dense=NEAR, step=0.022, far=1.6, careful=True, see=SEE, rain=(200000, 0.022, 900, 0.998)),
     ]),
+    'zc_cliff_h': dict(size=2048, rays=6, pieces=[
+        dict(src='cliff_h', reach=0.12, faces=14000, dense=NEAR, step=0.040, far=3.0, careful=True, see=SEE, rain=(200000, 0.036, 900, 0.998)),
+    ]),
     'zc_back_a': dict(size=2048, rays=6, pieces=[
         dict(src='back_a', reach=0.25, faces=9000, dense=NEAR, step=0.075, far=4.0, careful=True, see=SEE, rain=(200000, 0.060, 700, 0.998)),
     ]),

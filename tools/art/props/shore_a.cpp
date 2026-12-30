@@ -60,7 +60,7 @@ static float fresh(v3 p) { return 0.45f * step01(0.10f, -0.02f, std::fmin(std::f
 #define LULL(p) V(step01(4.12f, 3.60f, std::fabs((p).x)), 1, 1) * step01(1.92f, 2.20f, (p).z)                               // 路底下那一溜、两头不动，跟旁边接得上
 #include "crag.hpp"
 // 立着的断口从真崖上取，朝天的石面从真的石头滩上取（退潮露出来的那种，一道一道的坑和裂）
-static const crag& MAIN() { static const crag c("coastal_cliff_04", -0.7f, V(12.5f, 7.2f, 0), V(24.0f, 6.0f, 0), V(7.6f, 4.2f, 0), 5.5f, 4.0f, 1.0f, 0.60f, 0.12f, 0.55f, "coast_rocks_03", 0.8f); return c; }
+static const crag& MAIN() { static const crag c("coastal_cliff_04", -0.7f, V(44.0f, 2.6f, 0), V(49.5f, 6.0f, 0), V(7.6f, 4.2f, 0), 5.5f, 4.0f, 1.0f, 0.60f, 0.12f, 0.55f, "coast_rocks_03", 0.8f); return c; }
 extern "C" void prepare() {
 	EDGE = 0.55f; SHUT = 0.05f;
 	hew(BOX, {0.022f, 0.0085f, 1.5f, 900, 0.0009f, 0.060f, 1.0f}, base, [](v3 p, v3 n) { return (n.y > -0.25f ? 1.0f : 0.0f) * step01(WATER, WATER + 0.12f, p.y) * (1 - 0.7f * fresh(p)); });
