@@ -1,0 +1,92 @@
+{
+ "land": {
+  "tex": "@STOCK@/tex",
+  "path": false,
+  "bank": false,
+  "back": false,
+  "water": -0.075,
+  "water_z": [
+   -40,
+   18
+  ]
+ },
+ "items": [
+  {
+   "glb": "@MODELS@/zc_hulk_ribs.glb",
+   "at": [
+    -7.9,
+    0,
+    0.0
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
+   "glb": "@MODELS@/zc_hulk_sunk.glb",
+   "at": [
+    -0.3,
+    -0.075,
+    0.2
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
+   "glb": "@MODELS@/zc_hulk_lying.glb",
+   "at": [
+    8.1,
+    0,
+    0.0
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45
+  }
+ ],
+ "shots": [
+  {
+   "name": "fam_c",
+   "hero": [
+    5.0,
+    1.0
+   ],
+   "rain": true,
+   "wait": 30,
+   "view": 11.2,
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "foot": 0.3,
+   "size": [
+    3840,
+    1575
+   ]
+  },
+  {
+   "name": "fam_c_black",
+   "hero": [
+    5.0,
+    1.0
+   ],
+   "black": true,
+   "dof": false,
+   "view": 11.2,
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "foot": 0.3,
+   "size": [
+    3840,
+    1575
+   ],
+   "floor": true,
+   "fov": 3
+  }
+ ]
+}
