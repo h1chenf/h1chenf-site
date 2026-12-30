@@ -165,11 +165,13 @@ def grow(root, d0, long, soft, wind=1.0, taper=0.35, power=3.0, head=0.0, weak=(
     p = np.zeros((N + 1, 3))
     p[1:] = np.cumsum((d[:-1] + d[1:]) * 0.5, 0) * long / N
     p += np.asarray(root, float)
-    if floor is not None:                                 # 碰着地：往下的那一份不要，顺着地面出去
+    if floor is not None:                                 # 碰着地：往下的那一份不要，顺着地面出去。从水底下长上来的，先出了水才算
+        above = p[0, 1] >= floor - 0.02
         for i in range(N):
             v = p[i + 1] - p[i]
             low = floor + 0.004
-            if p[i + 1, 1] < low:
+            above = above or p[i + 1, 1] > low + 0.01
+            if above and p[i + 1, 1] < low:
                 v[1] = low - p[i, 1]
                 hor = np.hypot(v[0], v[2])
                 want = np.sqrt(max((long / N) ** 2 - v[1] ** 2, 1e-12))
@@ -257,16 +259,17 @@ class Tube:
     """圆杆"""
     def __init__(self, path, rad, tile, sides=4, flat=None, v0=0.0, v1=1.0, cap=False):
         self.path, self.rad, self.tile, self.sides, self.v0, self.v1, self.cap = path, rad, tile, sides, v0, v1, cap
+        self.now = sides                                             # 这一回出几个棱：远处那份少两个
         self.flat = np.ones(len(path.s)) if flat is None else flat       # 压扁了的地方
         self.side = path.side
         self.up = unit(np.cross(path.side, path.d))
         self.edges = np.concatenate([path.p - self.side * rad[:, None], path.p + self.up * rad[:, None]], 1)
 
     def tris(self, k):
-        return (k - 1) * 2 * self.sides + (self.sides - 2 if self.cap else 0)
+        return (k - 1) * 2 * self.now + (self.now - 2 if self.cap else 0)
 
     def emit(self, idx, fat=1.0):
-        P, r, s, m, c = self.path.p[idx], self.rad[idx] * fat, self.path.s[idx], len(idx), self.sides
+        P, r, s, m, c = self.path.p[idx], self.rad[idx] * fat, self.path.s[idx], len(idx), self.now
         q = np.arange(c + 1) * 2 * np.pi / c + 0.4
         puff = np.pi / (c * np.sin(np.pi / c))             # 棱柱比圆瘦，补回来
         o = np.cos(q)[None, :, None] * self.side[idx][:, None] + (np.sin(q)[None, :] * self.flat[idx][:, None])[:, :, None] * self.up[idx][:, None]
@@ -351,7 +354,9 @@ class Clump:
     def add(self, stroke, ride=(0.0, 1.0), phase=0.0, flutter=0.0, rank=None, dark=1.0, least=1, heed=1.0):
         """ride = 根上、梢上各跟着风走多少；flutter 梢上自己抖多少；rank 远处那份留不留（0 一定留，越大越先扔）；
         least 至少分几截；heed 有多在意它圆不圆（根上那团黑的里头不用圆）"""
-        stroke.ride, stroke.flutter = ride, flutter
+        if not isinstance(stroke, Patch):                          # 现成的网格自己带着每个点跟风走多少，别盖掉
+            stroke.ride = ride
+        stroke.flutter = flutter
         stroke.phase = (int(phase * 15.999) * 16 + int(self.r.integers(16))) / 255.0      # 高四位是哪一根，低四位是哪一片
         stroke.rank = self.r.uniform(0.05, 1) if rank is None else rank
         stroke.dark, stroke.least = dark, least
@@ -385,16 +390,18 @@ class Clump:
         """target 多少面；far = 远处那一份：细碎的扔掉，剩下的宽一点"""
         fat = fat or (1.35 if far else 1.0)
         keep = keep or (0.42 if far else 1.0)
+        for x in self.strokes:
+            if isinstance(x, Tube):
+                x.now = max(3, x.sides - 2) if far else x.sides
         todo, rings, eps = self.pick(target, fat, keep)
         V, Nn, U, C, F, count = [], [], [], [], [], 0
         for x in todo:
             if isinstance(x, Patch):
                 v, f, n, uv = x.far if far and x.far is not None else x.m
-                ride = np.asarray(x.ride if np.ndim(x.ride) else np.full(len(v), x.ride), float)
-                if len(ride) != len(v):
-                    ride = np.interp(v[:, 1], [v[:, 1].min(), v[:, 1].max() + 1e-6], [ride.max(), ride.min()])
-                shake = np.asarray(x.shake, float) * x.flutter
-                c = np.stack([ride, np.full(len(v), x.phase), shake if np.ndim(shake) and len(shake) == len(v) else np.full(len(v), np.mean(shake)), np.full(len(v), x.dark)], 1)
+                distant = far and x.far is not None
+                ride, shake = [np.broadcast_to(np.asarray(getattr(x, 'far_' + k, getattr(x, k)) if distant else getattr(x, k), float), len(v)) for k in ('ride', 'shake')]
+                tone = getattr(x, 'far_tone' if distant else 'tone', 1.0)
+                c = np.stack([ride, np.full(len(v), x.phase), shake * x.flutter, np.full(len(v), x.dark) * tone], 1)
             else:
                 v, n, uv, f, s = x.emit(rings[id(x)], fat if isinstance(x, Ribbon) else 1 + (fat - 1) * 0.5)
                 a, b = x.ride

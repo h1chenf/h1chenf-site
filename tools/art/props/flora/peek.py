@@ -98,7 +98,7 @@ def shot(meshes, tex, view, W, H, turn=0.0, tilt=0.055, foot=0.12, cx=0.0, black
             maps = tex(m['mat'])
             for dst, im in zip((alb, nor, arm), maps):
                 h, w = im.shape[:2]
-                dst[s] = im[np.clip((uv[s, 1] * h).astype(int), 0, h - 1), np.clip((uv[s, 0] * w).astype(int), 0, w - 1)]
+                dst[s] = im[np.floor(uv[s, 1] * h).astype(int) % h, np.floor(uv[s, 0] * w).astype(int) % w]
         tn = nor * 2 - 1
         n = unit(unit(t[:, :3]) * tn[:, :1] + bt * tn[:, 1:2] + n * tn[:, 2:])
         V = np.array([0, 0, 1.0]) @ M                    # 往镜头

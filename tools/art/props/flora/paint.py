@@ -19,8 +19,8 @@ def tint(t, a, b, k):
     return t[..., None] * (a * (1 - k[..., None]) + b * k[..., None])
 
 
-def leaf(seed, real, tone=0.17, dry=0.3, fold=0.30, rib=1.0, dim=False, foot=(0.10, 0.55), black=0.88, tip=0.45, spots=16, veins=4, streak=1.0, rot=0.0):
-    """一片长叶子。tone 干了的地方多亮，dry 黄了几成（从梢往下、从边往里黄），fold 中间折多深，dim 整片压黑不反光，foot 根上黑到哪儿、black 黑几成，tip 梢上再亮几成"""
+def leaf(seed, real, tone=0.17, dry=0.3, fold=0.30, rib=1.0, dim=False, foot=(0.10, 0.55), black=0.88, tip=0.45, spots=16, veins=4, streak=1.0, rot=0.0, fine=1.0):
+    """一片长叶子。tone 干了的地方多亮，dry 黄了几成（从梢往下、从边往里黄），fold 中间折多深，fine 纤维画多细（一厘米来宽的窄叶子给 0.35，画细了屏幕上发花），dim 整片压黑不反光，foot 根上黑到哪儿、black 黑几成，tip 梢上再亮几成"""
     def paint(w, h):
         x, s = grid(w, h)
         mw, ml = real
@@ -37,8 +37,8 @@ def leaf(seed, real, tone=0.17, dry=0.3, fold=0.30, rib=1.0, dim=False, foot=(0.
         hgt = (-fold * (1 - ax) * mw / 2 * (0.75 + 0.25 * noise(y / 200, 0 * s, seed + 8)) + 0.40 * rib * bell(sway, 0.10) + 0.11 * vein * step(1.0, 0.75, ax)
                + 0.9 * step(0.72, 1.0, ax) * noise(y / 60, side * 3.0, seed + 9)
                + old * (0.35 * noise(sway * 1.4, y / 9, seed + 5) + 0.22 * noise(sway * 4, y / 22, seed + 7)))
-        fibre = fbm(sway * 7, y / 90, seed + 1, 3) * 0.6 + noise(sway * 14, y / 210, seed + 2) * 0.4
-        t = tone * (0.50 + 0.50 * old) * (1 + 0.24 * fibre + 0.20 * (vein - 0.5)) * (1 - 0.55 * rim) * (1 + 0.55 * rib * bell(sway, 0.085)) * (1 - 0.28 * bell(ax - 0.17, 0.06))
+        fibre = fbm(sway * 7 * fine, y / 90, seed + 1, 3) * 0.6 + noise(sway * 14 * fine, y / 210, seed + 2) * 0.4
+        t = tone * (0.50 + 0.50 * old) * (1 + 0.24 * fibre + 0.20 * (vein - 0.5)) * (1 - 0.55 * fine * rim) * (1 + 0.55 * rib * bell(sway, 0.085)) * (1 - 0.28 * bell(ax - 0.17, 0.06))
         t = t * (1 + 0.20 * step(0.70, 0.98, ax))
         # 病斑：顺着脉长的长点子，中间浅，外头一圈深
         for k in range(spots):
@@ -140,14 +140,17 @@ def pad(seed, real, spokes=22, tone=0.17, rot=0.45, wet=1.0, spin=0.0):
         off = np.abs(k - np.floor(k) - 0.5)                            # 0 在两根脉正中
         twig = np.exp(-(((0.5 - off) - 0.24 * step(0.50, 1.05, u)) / ribs * 2 * np.pi * u * R / 2.0) ** 2) * fork
         net = 1 - step(0.02, 0.22, np.abs(noise(X * R / 11, Y * R / 11, seed + 1))) * step(0.02, 0.22, np.abs(noise(X * R / 9 + 40, Y * R / 9, seed + 2)))
-        old = fbm(X * 2.1 + 9, Y * 2.1, seed + 3, 4) + 0.55 * (u - 0.55)
-        patch = step(-0.06, 0.20, old)
-        dead = step(0.62 - rot * 0.5, 0.74 - rot * 0.5, 0.5 + 0.5 * fbm(X * 3.4 + 20, Y * 3.4, seed + 4, 4) + 0.18 * (u - 0.5))      # 沤黑的
-        rim_ = np.exp(-((old - 0.07) / 0.05) ** 2)
+        cx, cy = np.cos(a * 2 * np.pi), np.sin(a * 2 * np.pi)
+        ray = fbm(cx * 3.2 + 9, cy * 3.2 + u * 0.9, seed + 3, 4)                    # 顺着脉一绺一绺地枯，不是一块块的花斑
+        old = 0.75 * ray + 0.35 * fbm(X * 2.4 + 9, Y * 2.4, seed + 13, 4) + 0.50 * (u - 0.50)
+        patch = step(-0.16, 0.26, old)
+        rag = 0.6 * fbm(cx * 4.4 + 20, cy * 4.4 + u * 1.6, seed + 4, 4) + 0.5 * fbm(X * 4.6, Y * 4.6, seed + 14, 4)
+        dead = step(0.60 - rot * 0.5, 0.78 - rot * 0.5, 0.5 + 0.5 * rag + 0.22 * (u - 0.45))      # 沤黑的
+        rim_ = 0.6 * np.exp(-((old - 0.05) / 0.05) ** 2)
         crease = noise(k * 1.0 + 3, u * R / 9, seed + 5) * 0.6 + noise(X * R / 26, Y * R / 26, seed + 6) * 0.8 + 0.4 * noise(X * R / 9, Y * R / 9, seed + 7)      # 干出来的皱
         hgt = 2.6 * main + 1.5 * twig + 0.22 * net - 2.0 * (0.5 - off) * u * 2.4 * 2 + crease * (0.5 + 1.6 * u ** 2) * (0.5 + 0.7 * patch)
         t = tone * (0.42 + 0.58 * patch) * (1 + 0.30 * fbm(X * 9, Y * 9, seed + 8, 3)) * (1 - 0.40 * rim_)
-        t = t * (1 - 0.72 * dead) * (1 + 0.45 * main + 0.30 * twig) * (1 - 0.32 * np.exp(-((near - thick * 1.7) / (thick * 0.8)) ** 2))
+        t = t * (1 - 0.72 * dead) * (1 + 1.1 * main ** 1.6 * (0.35 + 0.65 * patch) + 0.40 * twig * patch) * (1 - 0.32 * np.exp(-((near - thick * 1.7) / (thick * 0.8)) ** 2))
         t = t * (1 - 0.16 * net) * (1 + 0.16 * crease) * (1 - 0.45 * step(0.86, 1.0, u + 0.06 * crease))
         t = t * (0.55 + 0.45 * step(0.05, 0.40, u))
         pool = step(0.25, 0.6, noise(X * 4.0, Y * 4.0, seed + 9)) * wet
@@ -214,4 +217,39 @@ def pod_top(seed, real, holes=15, tone=0.15):
                 hgt = hgt + 3.0 * nut
                 ao = np.maximum(ao, 0.8 * (z < 0.62))
         return dict(c=tint(np.maximum(t, 0.004), BROWN, STRAW, np.clip(u, 0, 1)), h=hgt, rough=0.74 + 0 * u, damp=0.4 + 0 * u, ao=ao, real=real)
+    return paint
+
+
+def velvet(seed, real, tone=0.075):
+    """水烛的棒子：又密又短的绒，深褐；挂破了的地方翻出里头的白絮"""
+    def paint(w, h):
+        x, s = grid(w, h)
+        mw, ml = real
+        y = s * ml
+        a = x * np.pi
+        cx, cy = np.cos(a) * 1.7, np.sin(a) * 1.7
+        nap = 0.6 * noise(cx * 9, cy * 9 + y / 2.6, seed) + 0.4 * noise(cx * 17, cy * 17 + y / 1.4, seed + 1)
+        rub = step(0.30, 0.55, fbm(cx * 1.2 + 4, cy * 1.2 + y / 38, seed + 2, 4) + 0.25 * step(0.80, 1.0, s) + 0.2 * step(0.12, 0.0, s))
+        streak = fbm(cx * 2.4, cy * 2.4 + y / 160, seed + 3, 3)
+        t = tone * (1 + 0.45 * nap + 0.45 * streak) * (1 - rub) + 0.30 * rub * (1 + 0.5 * nap)
+        return dict(c=tint(np.maximum(t, 0.004), BROWN, STRAW, rub), h=0.5 * nap - 1.3 * rub, rough=0.90 - 0.10 * step(0.2, 0.5, streak), damp=0.30 + 0.2 * streak, ao=1 - 0.35 * rub, real=real)
+    return paint
+
+
+def pinna(seed, real, tone=0.24, dry=0.3, dim=False):
+    """蕨的一片小叶：当中一道脉，两边平行的侧脉斜着出去，边上一溜孢子囊"""
+    def paint(w, h):
+        x, s = grid(w, h)
+        mw, ml = real
+        ax = np.abs(x)
+        rib = bell(x, 0.13)
+        side = 0.5 + 0.5 * np.cos((s * ml / 2.6 - ax * 1.5) * 2 * np.pi)
+        old = step(-0.1, 0.35, fbm(x * 1.2, s * 5, seed, 3) + dry - 0.5 + 0.5 * step(0.6, 1.0, s) * dry)
+        spore = bell(ax - 0.80, 0.09) * (0.5 + 0.5 * np.sign(np.cos(s * ml / 1.9 * 2 * np.pi)))
+        t = tone * (0.62 + 0.38 * old) * (1 + 0.6 * rib + 0.22 * (side - 0.5) + 0.25 * fbm(x * 3, s * 14, seed + 1, 3)) * (1 - 0.62 * spore) * (0.45 + 0.55 * step(0.0, 0.25, s))
+        bead = step(0.30, 0.55, noise(x * 2.4, s * ml / 7, seed + 2))
+        rough = 0.62 + 0.12 * old - 0.20 * bead + 0.2 * spore
+        if dim:
+            t, rough = t * 0.42, np.full_like(t, 0.92)
+        return dict(c=tint(np.maximum(t, 0.004), GREEN, BROWN, old), h=0.5 * rib + 0.10 * side + 0.35 * spore - 0.5 * ax ** 2, rough=rough, damp=(0.35 + 0.3 * bead) * (0.1 if dim else 1), ao=1 - 0.3 * bell(ax - 0.2, 0.12), real=real)
     return paint
