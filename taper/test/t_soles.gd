@@ -1,6 +1,7 @@
 extends RefCounted
 ## 脚踩在石阶上：踩稳了的脚不滑、不陷进石头，抬着的脚不伸进石棱，膝盖不往后折；站着两只脚都放平。人走多快跟平地上一样，平地上腿一点不动。
-## 顺带三条：招断开往前闪、往回闪，头朝下的也一样，人接着翻过去，不是一格翻正；跑着、闪着出招，带过去的那只脚不扎进地里；哪一段动作里脚尖都不折到脚后跟那头去。
+## 顺带几条：招断开往前闪、往回闪，头朝下的也一样，人接着翻过去，不是一格翻正；掉过头来脚尖不朝后，腿不从头顶上甩过去；从台子边上出去，脚不一格换个地方；
+## 跑着、闪着出招，带过去的那只脚不扎进地里；哪一段动作里脚尖都不折到脚后跟那头去。
 
 const Nums: GDScript = preload("res://hero/nums.gd")
 const STEPS: Array[Array] = [["village", 50.6, 52.9], ["village", 76.9, 78.3], ["cliff", 113.4, 115.4], ["upper", 27.6, 29.5]]          ## 四处石阶：[哪间, 从, 到]。崖脚那处上半截在隔壁那间
@@ -30,6 +31,10 @@ func run(test: Node) -> void:
 	_moves()
 	_armed()
 	_roll()
+	_about_face()
+	_kick()
+	_skim()
+	await _ledge()
 	_scuff()
 	_toes()
 	h.pad.ghost = false
@@ -290,6 +295,129 @@ func _break_off(worst: Array, first: String, at: int, back: bool, then: String) 
 func _bow() -> float:
 	var up: Vector3 = h.figure.bone_at("head") - h.figure.bone_at("hips")
 	return atan2(up.x, up.y)
+
+
+## 从平地上起手：lead 是第几格按什么，到第 at 格改按 then。
+func _cut_in(lead: Dictionary, at: int, then: String) -> String:
+	_put("grey", -6.0, 1)
+	h.blade.hold(true)
+	for i: int in at:
+		if lead.has(i):
+			_hold(String(lead[i]).split("+"))
+		_tick()
+	_hold(then.split("+"))
+	return "%s，第 %d 格按 %s" % [lead, at, then]
+
+
+## 招出到一半掉头，转过去的那几格：脚尖不朝后，手和脚也不一格换到老远去。每条隔两格断一回，断三回。
+func _about_face() -> void:
+	var twist: Array = [0.0]
+	var leap: Array = [0.0]
+	for c: Array in [
+			[{0: "jump"}, 12, "left+attack"], [{0: "jump", 8: "dodge"}, 30, "left+attack"], [{0: "jump", 10: "down+attack"}, 18, "left+attack"], [{0: "jump", 8: "attack", 24: "attack"}, 18, "left+dodge"],
+			[{0: "dodge"}, 2, "left+up+attack"], [{0: "right+run", 14: "attack"}, 12, "left+up+attack"], [{0: "fanyao"}, 48, "left+dodge"], [{0: "chuanzhen"}, 78, "left+dodge"],
+			[{0: "up+attack"}, 18, "left+up+attack"], [{0: "up+attack"}, 30, "left+dodge"], [{0: "up+attack", 24: "attack", 34: "attack"}, 42, "left"]]:
+		for at: int in range(c[1], c[1] + 6, 2):
+			var what: String = _cut_in(c[0], at, c[2])
+			var was: PackedVector2Array = _spots()
+			for i: int in 16:
+				_tick()
+				var now: PackedVector2Array = _spots()
+				_most(leap, _far(was, now), what, i)
+				_most(twist, maxf(_twist("R"), _twist("L")), what, i)
+				was = now
+	t.ok(twist[0] < 110.0, "招出到一半掉头，脚尖不朝后", twist)
+	t.ok(leap[0] < 1.0, "招出到一半掉头，手和脚都不一格换到老远去", leap)
+
+
+## 缠丝正踢着腿，往前闪、往回闪：那条腿收下来，不从头顶上甩过去。
+func _kick() -> void:
+	var over: Array = [-1.0]
+	for at: int in range(76, 86):
+		for way: String in ["right+dodge", "left+dodge"]:
+			var what: String = _cut_in({0: "chansi"}, at, way)
+			for i: int in 8:
+				_tick()
+				_most(over, maxf(h.figure.bone_at("foot_R").y, h.figure.bone_at("foot_L").y) - h.figure.bone_at("head").y, what, i)
+	t.ok(over[0] < 0.0, "缠丝踢着腿就闪，腿不从头顶上甩过去", over)
+
+
+## 快落地的时候影穿，掠完了正按着反方向：人转过去落地，刀跟着走，不一格抡半圈。
+func _skim() -> void:
+	var swing: Array = [0.0]
+	for at: int in [43, 48, 53]:
+		var what: String = _cut_in({0: "jump", 42: "right+dodge"}, at, "left")
+		var was: Vector2 = _spots()[4]
+		for i: int in 16:
+			_tick()
+			_most(swing, was.distance_to(_spots()[4]), what, i)
+			was = _spots()[4]
+	t.ok(swing[0] < 0.6, "快落地时影穿，掠完就掉头，刀不一格抡半圈", swing)
+
+
+## 走着、跑着从台子边上出去，往下落的头几格，手和脚都不一格换个地方。
+func _ledge() -> void:
+	_put("grey", -6.0, 1)
+	var ledge: StaticBody3D = StaticBody3D.new()
+	var c: CollisionShape3D = CollisionShape3D.new()
+	var box: BoxShape3D = BoxShape3D.new()
+	box.size = Vector3(8.0, 0.5, 4.0)
+	c.shape = box
+	ledge.add_child(c)
+	ledge.position = Vector3(-10.0, 2.75, 0.0)
+	m.room.add_child(ledge)
+	await t.ticks(2)
+	var leap: Array = [0.0]
+	for how: String in ["right", "right+run"]:
+		for k: int in 9:
+			h.pad.fake.clear()
+			h.reset(Vector2(-10.0 + k * 0.14, 3.0), 1)
+			_tick(5)
+			_hold(how.split("+"))
+			var was: PackedVector2Array = _spots()
+			var out: int = 0                         # 出去几格了
+			while out < 12 and h.position.x < 0.0:
+				_tick()
+				out += int(not h.is_on_floor())
+				var now: PackedVector2Array = _spots()
+				if out > 0:
+					_most(leap, _far(was, now), "%s，第 %d 个起点" % [how, k], out)
+				was = now
+	ledge.free()
+	t.ok(leap[1] is String and leap[0] < 0.45, "走着、跑着从台子边上出去，手和脚都不一格换个地方", leap)
+
+
+## 两只手、两只脚、刀尖在房间里的哪儿。
+func _spots() -> PackedVector2Array:
+	var o: Vector2 = Vector2(h.position.x, h.position.y + h.figure.position.y)
+	var out: PackedVector2Array = []
+	for b: String in ["hand_R", "hand_L", "foot_R", "foot_L"]:
+		var at: Vector3 = h.figure.bone_at(b)
+		out.append(o + Vector2(at.x, at.y))
+	var tip: Vector3 = h.figure._global(h.figure._hilt) * (Vector3.UP * h.figure.BLADE)
+	out.append(o + Vector2(tip.x * h.figure.face(), tip.y))
+	return out
+
+
+## 一格里，手、脚最多挪了多远。左右两只对调了的不算：全黑的影子，看不出哪只是哪只。
+func _far(was: PackedVector2Array, now: PackedVector2Array) -> float:
+	var far: float = 0.0
+	for s: int in [0, 2]:
+		far = maxf(far, minf(maxf(was[s].distance_to(now[s]), was[s + 1].distance_to(now[s + 1])), maxf(was[s].distance_to(now[s + 1]), was[s + 1].distance_to(now[s]))))
+	return far
+
+
+## 脚尖跟膝盖弯的那一边，绕着小腿差多少度。腿快伸直了的，说不上膝盖朝哪边，不算。
+func _twist(side: String) -> float:
+	var hip: Vector3 = h.figure.bone_at("thigh_" + side)
+	var knee: Vector3 = h.figure.bone_at("shin_" + side)
+	var foot: Vector3 = h.figure.bone_at("foot_" + side)
+	var shin: Vector3 = knee.direction_to(foot)
+	var bend: Vector3 = (knee - hip).slide(hip.direction_to(foot))
+	var toe: Vector3 = (h.figure.bone_at("toe_" + side) - foot).slide(shin)
+	if bend.length() < 0.07 or bend.slide(shin).length() < 0.03 or toe.length() < 0.04:
+		return 0.0
+	return rad_to_deg(bend.slide(shin).angle_to(toe))
 
 
 ## 跑着、走着、闪着、上一刀还没收完就出招，往前、掉头都试：抬着的那只脚从身子底下带过去，脚尖是朝下的，半道不许扎进地里。
