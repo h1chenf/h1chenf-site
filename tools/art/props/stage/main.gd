@@ -84,7 +84,11 @@ func _shoot(spec: Dictionary) -> void:
 		var size: Array = s.get("size", [1920, 1080])
 		get_window().size = Vector2i(int(size[0]), int(size[1]))
 		_aim(s)
+		# 雾是一帧帧攒匀的，换了机位就从零攒，头几十帧是薄的。先足量算一帧不给看，后头几帧再平均进去（技术美术 5682018 的办法）
+		env.volumetric_fog_temporal_reprojection_amount = 0.0
+		RenderingServer.force_draw(false)
 		for i: int in int(s.get("wait", 12)):
+			env.volumetric_fog_temporal_reprojection_amount = minf((i + 1.0) / (i + 2.0), 0.9)
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		var img: Image = get_viewport().get_texture().get_image()
@@ -223,6 +227,8 @@ func _glb(path: String) -> Node:
 func _skin(it: Dictionary, mat: String) -> ShaderMaterial:
 	var dir: String = it.get("tex", str(it["glb"]).get_base_dir().path_join("../tex"))
 	var name_: String = it.get("mat", mat)
+	if not FileAccess.file_exists(dir.path_join(name_ + "_alb.jpg")) and not FileAccess.file_exists(dir.path_join(name_ + "_alb.png")):
+		name_ = str(it["glb"]).get_file().get_basename()      # 扫描件的网格名后头多一截，贴图照文件名找
 	var key: String = "%s/%s|%s" % [dir, name_, [it.get("wet", 0.35), it.get("damp", 0), it.get("lift", 1.0), it.get("bump", 1.0), it.get("rough", 1.0), it.get("leaf", false), it.get("grime", 0)]]
 	if skins.has(key):
 		return skins[key]
