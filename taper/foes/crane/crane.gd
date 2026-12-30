@@ -82,6 +82,7 @@ var _aim_dx: float = 0.0
 var _flash: float = 0.0
 var _melt: float = 0.0
 var _trail: float = NAN              # 拖笔的墨痕画到哪了
+var _skid: float = NAN               # 后滑的脚蹭到哪了，上回在那儿溅的水
 
 
 func _init() -> void:
@@ -294,6 +295,7 @@ func _play(c: String, s: String) -> void:
 	_serial += 1
 	_state_t = 0.0
 	_trail = NAN
+	_skid = NAN
 	figure.blend()
 
 
@@ -658,6 +660,10 @@ func _effects(c: Dictionary) -> void:
 	if not is_nan(_trail) and absf(at("tip").x - _trail) > 0.12:       # 拖笔：喙尖划过的地方留一道墨
 		_trail = at("tip").x
 		_say("stain", [_trail, ground_y, 0.30, 0.3, 156.0])
+	if not is_nan(_skid) and absf(at("toeB").x - _skid) > 0.10:        # 后滑：两只脚一路蹭，一路溅水
+		_skid = at("toeB").x
+		for foot: String in ["toeF", "toeB"]:
+			_say("splash", [Vector2(at(foot).x, ground_y + 0.02), 3, 1.8, -float(facing), 0.5, 0.032])
 
 
 func _effect(what: String) -> void:
@@ -682,7 +688,9 @@ func _effect(what: String) -> void:
 		"kick":
 			_say("splash", [at("toeF"), 6, 1.6, float(facing), 0.5, 0.028])
 		"slide":
-			_say("splash", [feet, 12, 1.8, -float(facing), 0.5, 0.028])
+			_skid = INF
+		"slide_off":
+			_skid = NAN
 		"land":
 			_say("splash", [feet, 14, 2.0, 0.0, 0.7, 0.03])
 			_thud(2.5)

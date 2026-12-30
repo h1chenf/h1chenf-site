@@ -21,6 +21,7 @@ func run(test: Node) -> void:
 	m.enter_room("crane")
 	t.get_tree().physics_frame.connect(_watch)
 	await _bones()
+	_touches()
 	await _door()
 	await _gold()
 	await _red()
@@ -94,6 +95,27 @@ func _bones() -> void:
 						off = d
 						worst = "%s %d %s" % [id, k, bone]
 	t.ok(off < 0.02, "21 段动作，画出来的骨头和算判定的点对得上", [snappedf(off, 0.001), worst])
+
+
+## 溅墨、溅水跟真碰到的那一格对得上：喙扎下去、拔出来，脚往后滑。差一格可以，不能等动作做完了墨才来。
+func _touches() -> void:
+	var bad: Array = []
+	for q: Array in [["strike", "strike", true], ["stuck", "strike", true], ["dianmo_stuck", "stuck", true], ["hebu", "burst", true], ["dianmo_stuck", "pop", false], ["free", "pop", false]]:
+		var clip: Dictionary = Clips.clip(q[0])
+		var said: int = -99
+		for e: Array in clip["events"]:
+			if e[1] == q[1]:
+				said = int(e[0])
+		var low: Callable = func(i: int) -> bool: return Clips.point(Clips.row(q[0], i), "tip").y < 0.06
+		var real: int = range(1, int(clip["n"])).filter(func(i: int) -> bool: return low.call(i) == q[2] and low.call(i - 1) != q[2])[0 if q[2] else -1]
+		if absi(real - said) > 1:
+			bad.append([q[0], q[1], said, real])
+	t.ok(bad.is_empty(), "喙碰地、拔出来的那一格，墨就溅起来", bad)
+	var on: Array = Clips.clip("hebu")["events"].filter(func(e: Array) -> bool: return e[1].begins_with("slide"))
+	var far: Array = []
+	for i: int in 3:                         # 蹭地以前、蹭着、蹭完以后，后脚各挪了多远
+		far.append(absf(Clips.point(Clips.row("hebu", [int(on[0][0]), int(on[1][0]), 100][i]), "toeB").x - Clips.point(Clips.row("hebu", [30, int(on[0][0]), int(on[1][0])][i]), "toeB").x))
+	t.ok(far[0] < 0.05 and far[1] > 0.6 and far[2] < 0.05, "往后滑的水，脚蹭着地的时候溅", far)
 
 
 ## 进门：站着不动，镜头拉远；走近了才醒。
