@@ -353,13 +353,18 @@ def sling12(k):
             k.rope(join(up[::-1], smooth(np.array([up[0], mid2, dn[0]]), .04), dn, t), '吊', 'b', sides=5 if out > 0 else 4, tol=.0060 if out > 0 else .0078, bend=6)
     # ---- 耷拉着的那块板：前头一道绳扣还拴着它
     c = foot(1)(3.10)
-    a, b = c + [.02, -.17, .035], c + [-.13, -1.36, .10]
+    a, b = c + [.02, -.118, .035], c + [-.13, -1.308, .10]
     p = k.wood(a, b, (.30, 0, 1), .25, .052, 'b', 330, (1, 1, 1), e0=AXED, x0=.02, e1=SNAPPED, x1=.17, wane=.016, cup=.006, seed=61, soak1=.9, soak1l=.5, tone=.9, twist=.12)
     span_rig(k, 'b', S, lambda x: top(np.clip(x, -S, S)) - .055 - RC, [('railb', -1, hang['back'], -7.2, 7.2, 8), ('railf', 1, hang['front'], -7.2, 7.2, 8)], 11)
     p.split(85, .55, 1.6, .010, .05, 3).split(100, -.2, .35, .008, .05, 4).knot(.42, 100, .020).groove(.115, .03, .006).groove(.92, .024, .004, 90).stain(90, .13, .6, .02, .03)
-    lp = p.loop(.115, .0145, turns=2.3, start=.4, pitch=.029, n=14)
-    up = coil(c + [.03, 0, 0], [1, 0, 0], RC + .0145, 2.2, .031, start=pi * .5, n=10)
-    k.rope(join(lp[::-1], smooth(np.array([lp[0], (lp[0] + up[0]) / 2 + [.01, 0, .02], up[0]]), .02), up), '扎', 'b', sides=5)
+    # 绳扣在板头上绕三道，左右各一股上去，绕住底绳：远看也得看得出是吊着的，不是飘着的
+    Rk = .0122 * 1.3
+    lp = p.loop(.115, Rk, turns=2.5, start=0.0, pitch=Rk * 2.05, n=16)
+    if lp[0][0] < lp[-1][0]: lp = lp[::-1]                                # 头在右，尾在左
+    for e, dx, sd in ((lp[0], .085, 1), (lp[-1], -.075, 2)):
+        up = coil(c + [dx, 0, 0], [1 if dx > 0 else -1, 0, 0], RC + Rk, 1.6, Rk * 2.1, start=pi * .5, n=11)
+        way = smooth(np.array([e, (e + up[0]) / 2 + [.006 * sd, 0, .016], up[0]]), .02)
+        k.rope(join(lp[::-1], way, up) if sd == 1 else join(way, up), '扎', 'b', sides=5, scale=1.3)
 
 
 def heads12(k, r):
