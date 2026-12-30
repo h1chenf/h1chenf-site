@@ -149,10 +149,10 @@ def mat(k, P, A, L, w=0.028, h=0.006, holes=(), feet=(0.02, 0.02), ends=(0.02, 0
         if not (tie0 or tie1): return
         free = not (tie0 and tie1)
         length = s1 - s0
-        if length < 0.5 * u: return
+        if length < 0.5 * u or free and length < 1.2 * u and rng.random() < 0.45: return
         if tie0: s0 -= 0.9 * u
         if tie1: s1 += 0.9 * u
-        ns = 2 if not free else int(np.clip(np.ceil((s1 - s0) / 0.055), 2, 4))
+        ns = 2 if not free and length > 0.10 else 1 if length < 0.06 else int(np.clip(np.ceil(length / 0.085), 1, 3))
         S = np.linspace(s0, s1, ns + 1)
         if not tie0: S = S[::-1]                                         # 从连着的那头往外走
         q = np.stack([np.full(len(S), c), S], 1) if kind == 1 else np.stack([S, np.full(len(S), c)], 1)
@@ -210,7 +210,7 @@ def mat(k, P, A, L, w=0.028, h=0.006, holes=(), feet=(0.02, 0.02), ends=(0.02, 0
         ok = (i >= 0) & (i < NA) & (j >= 0) & (j < NL)
         ins = np.zeros(len(i), bool); ins[ok] = both[i[ok], j[ok]]
         r = np.flatnonzero(rim)[ins]; f[r] = f[r][:, ::-1]; uv[r] = uv[r][:, ::-1]
-    p = k.add(MAT, [wp.min(0), wp.max(0) + 1e-3], [0, 1, 0.01], 0.1, 0.1, 0.1, piece=piece, dens=dens, cap=(1.0, under), pu=wa, pv=wl, round=h, **kw)
+    p = k.add(MAT, [wp.min(0), wp.max(0) + 1e-3], [0, 1, 0.01], 0.1, 0.1, 0.1, piece=piece, dens=dens, cap=(1.0, under), pu=wa, pv=wl, round=h, hol0=A, hol1=L, **kw)
     p['cloth'] = (lp, uv, c)
     k.sheets[p['id']] = (wp, f)
     for a0, l0, ra, rl in holes:

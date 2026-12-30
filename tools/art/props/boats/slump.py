@@ -1,78 +1,130 @@
-"""篷塌到一边的船：后半截的竹席篷还弯弯地立着，前半截这边的绳子断了，连架子带席子一路拧着翻到那边水里去。"""
+"""篷塌到一边的船：后半截的竹席篷还弯弯地立着；前半截那边脚上的绳子断了，连架子带席子往这边滑下去，斜着栽进水里，把船也压歪了。
+_a 船和篷，_b 断了的绳子。出文件时水面是 y = 0。"""
 from mats import *
 
 SIZE = 2048
-TWIST = dict(x0=-1.95, x1=1.80)
+# 塌下去的那截，从断口到船头：(x, 往这边倒几度, 往下, 往这边, 顶压扁到几成, 两脚撑开到几成)
+FALL = np.array([(-0.70, 11, -0.10, 0.17, 0.99, 1.00), (0.10, 21, -0.22, 0.38, 0.95, 1.02), (0.90, 31, -0.37, 0.60, 0.87, 1.07), (1.60, 37, -0.52, 0.75, 0.77, 1.13), (2.40, 41, -0.64, 0.84, 0.69, 1.18)], float)
+X0, LEAN0, X1 = [-1.93, -1.36, -0.76], [-0.10, -0.03, 0.05], [-0.38, 0.34, 1.02, 1.72]           # 立着的三根架子、各往哪边斜；跟着席子滑下去的四根
 
 
 def vault(h, W=0.70, H=0.80):
-    """篷的样子。at(x, 走到几成, 往外多少, down)：down = 0 是还立着的后半截；1 是塌了的前半截，越往船头翻得越过去、坐得越低"""
+    """篷的样子。at(x, 走到几成, 往外多少, 姿势)：姿势是上头那样一张表，或者一根架子自己的五个数，不给就是好好立着的"""
     f, A = arch(W, H, 2.15)
     ts = np.linspace(0, 1, 801); ln = h.side(ts, 1.0)
-    def at(x, s, out=0.0, down=0, roll=0.0):
+    def at(x, s, out=0.0, pose=None, lean=0.0):
         x, s = np.broadcast_arrays(np.asarray(x, float), np.asarray(s, float))
-        u = np.clip((x + 1.25) / 1.55, 0, 1) * down; u = u * u * (3 - 2 * u)
-        ph = np.radians(57.0 * u + roll)
+        if pose is None: ph, dy, dz, hf, wf = 0.0, 0.0, 0.0, 1.0, 1.0
+        elif np.ndim(pose) == 1: ph, dy, dz, hf, wf = pose
+        else: ph, dy, dz, hf, wf = [np.interp(x, pose[:, 0], pose[:, j]) for j in range(1, 6)]
+        ph = np.radians(ph)
         gy, gz = np.interp(x, ln[:, 0], ln[:, 1]), np.interp(x, ln[:, 0], ln[:, 2])
-        y, z = f(s); e = 1e-3; y2, z2 = f(s + e); y1, z1 = f(s - e); ty, tz = y2 - y1, z2 - z1; l = np.hypot(ty, tz)
+        e = 1e-3; y, z = f(s); y2, z2 = f(s + e); y1, z1 = f(s - e)
+        y, y1, y2 = y * hf, y1 * hf, y2 * hf; q = wf * (gz + 0.01) / W; z, z1, z2 = z * q, z1 * q, z2 * q
+        ty, tz = y2 - y1, z2 - z1; l = np.hypot(ty, tz)
         y, z = y - tz / l * out, z + ty / l * out
-        k = (gz + 0.01) / W; dz = (z + W) * k                                                            # 船越往头上越窄；那边脚是转轴
-        Y, Z = y * np.cos(ph) + dz * np.sin(ph), dz * np.cos(ph) - y * np.sin(ph)
-        lean = np.sin(np.pi * np.clip(s, 0, 1))
-        return np.stack([x + (0.16 * u - 0.05 * (1 - down)) * lean, gy - 0.03 - down * (0.30 + 0.42 * u ** 1.1) + Y, -W * k - down * (0.12 + 0.26 * u) + Z], -1)
+        up = np.sin(np.pi * np.clip(s, 0, 1))
+        return np.stack([x + lean * up, gy - 0.03 + dy + y * np.cos(ph) - z * np.sin(ph), dz + y * np.sin(ph) + z * np.cos(ph)], -1)
     return at, A
 
 
-def build(draft=False):
+def build():
     k = Kit('zc_boat_slump', 31)
-    k.moss = 0.6; k.thrift = 1.2; k.deep = -0.45
+    k.moss = 0.55; k.thrift = 1.2; k.deep = -0.13
     rng = k.rng
     h = Hull([(-2.62, 0.14, 0.40), (-1.9, 0.015, 0.52), (-0.1, 0.0, 0.58), (1.7, 0.02, 0.50), (2.72, 0.20, 0.30)],
              [(-3.15, 0.60, 0.46), (-1.9, 0.50, 0.64), (-0.1, 0.47, 0.70), (1.7, 0.53, 0.61), (3.30, 0.82, 0.31)], thick=0.030)
     one, zero = (lambda t: 1.0), (lambda t: 0.0)
-    g1, g2 = (lambda t: 0.35 + 0.03 * np.sin(t * 5 + 2)), (lambda t: 0.69 - 0.03 * np.sin(t * 4))
+    g1 = lambda t: 0.47 + 0.04 * np.sin(t * 5 + 2)
+    top = {}
     for z in (1, -1):
-        for a, b in ((zero, g1), (g1, g2), (g2, one)):
-            h.strake(k, a, b, z, lift=rng.uniform(0, 0.004), flags=3, putty=0.7, oil=0.4)
-        h.rail(k, z, r=0.050, past=(0.10, 0.12), oil=0.3, crack=2.0, round=0.009, chip=0.014)
+        for a, b in ((zero, g1), (g1, one)):
+            s = h.strake(k, a, b, z, lift=rng.uniform(0, 0.004), flags=3, putty=0.7, oil=0.42, crack=1.2, tol=0.0042)
+            top[z, b is one] = s
+        top[z, 'rail'] = h.rail(k, z, r=0.050, past=(0.10, 0.12), oil=0.3, crack=2.0, round=0.009, chip=0.014, tol=0.0042, ends=(rot(0.015, 0.05, bev=0.012), rot(0.012, 0.05, bev=0.012)), cols=6)
     for i in range(4):
         t = np.linspace(0, 1, 60); q = h.side(t, 0.0); w0, w1 = -1 + i / 2, -1 + (i + 1) / 2
-        k.board(np.stack([q[:, 0], q[:, 1] + 0.015, q[:, 2] * (w0 + w1) / 2], 1), [0, -1, 0], (q[:, 2] / 4 + 0.002, q[:, 2] / 4 + 0.002), 0.03, oil=0.3, dens=0.45, crack=0.5)
+        k.board(np.stack([q[:, 0], q[:, 1] + 0.015, q[:, 2] * (w0 + w1) / 2], 1), [0, -1, 0], (q[:, 2] / 4 + 0.002, q[:, 2] / 4 + 0.002), 0.03, oil=0.3, dens=0.4, crack=0.5, tol=0.006, cols=0)
     for end_, t in ((1, 1.0), (-1, 0.0)):
         lo, hi = h.side(t, 0.0), h.side(t, 1.0)
         for i in range(3):
             c0, c1 = lo + (hi - lo) * i / 3, lo + (hi - lo) * (i + 1) / 3
             m, half = (c0 + c1) / 2, np.linalg.norm((c1 - c0)[:2]) / 2; up = unit(np.array([*(c1 - c0)[:2], 0])); face = np.array([up[1], -up[0], 0]) * end_; m = m - face * 0.012
-            k.board([[m[0], m[1], -m[2]], [m[0], m[1], m[2]]], face, half + 0.002, 0.03, flags=3, putty=0.6)
-    h.deck(k, 1.95, 3.24, 8, thick=0.028, up=0.018, crack=1.8, chip=0.012, round=0.007)
-    h.deck(k, -3.12, -2.05, 6, thick=0.028, up=0.016, crack=1.7, chip=0.012, round=0.007)
+            k.board([[m[0], m[1], -m[2]], [m[0], m[1], m[2]]], face, half + 0.002, 0.03, flags=3, putty=0.6, tol=0.003)
+    fore = h.deck(k, 1.95, 3.24, 7, thick=0.028, up=0.018, crack=1.8, chip=0.012, round=0.007, relief=0.0024, tol=0.0032)
+    aft = h.deck(k, -3.12, -2.05, 5, thick=0.028, up=0.016, crack=1.7, chip=0.012, round=0.007, relief=0.0024, tol=0.0032)
+    for p in fore + aft:
+        for u in (-0.55, 0.5):
+            for s in (0.045, p['L'] - 0.045): k.nail(p, s + rng.uniform(-0.008, 0.008), u * p['nodes']['e1'][0] + rng.uniform(-0.006, 0.006), r=0.0060, run=0.0, rust=0.55)
     for x in (-2.05, 1.95):
-        h.cross(k, x, 0.30, 0.17, 0.03, [1.0, 0, 0], oil=0.7, dens=0.6)
+        h.cross(k, x, 0.30, 0.17, 0.03, [1.0, 0, 0], oil=0.7, dens=0.6, tol=0.004)
+    # 舱里的铺板，乱了
+    for i, (z, w, x0, x1) in enumerate(((-0.40, 0.10, -1.98, 1.86), (-0.17, 0.115, -1.90, 1.70), (0.10, 0.10, -1.98, 1.9), (0.34, 0.11, -1.95, 1.80))):
+        k.board([[x0, 0.25, z], [0, 0.245 + rng.uniform(-0.01, 0.01), z + rng.uniform(-0.01, 0.01)], [x1, 0.262, z]], [0, 1, 0], w, 0.024, oil=0.2, dens=0.6, cols=0, tol=0.005)
     P, A = vault(h)
-    def hoop(x, down, s0=-0.03, s1=1.03, ends=None, roll=0.0, lie=0.0, **kw):
-        s = np.linspace(s0, s1, 26); xx = x + lie * s
-        kw = dict(dict(tone=1.0, dens=0.8), **kw)
-        return k.half(P(xx, s, -0.022, down, roll), P(xx, s, -0.2, down, roll) - P(xx, s, 0.0, down, roll), 0.021, 0.004, ends=ends or (rot(0.01, 0.02, bev=0.006), rot(0.01, 0.02, bev=0.006)), **kw)
-    X0, X1 = [-1.93, -1.36, -0.76], [-0.42, 0.12, 0.70, 1.26, 1.80]
-    for x in X0: hoop(x, 0)
-    for x, s0, e, lie in zip(X1, (0.02, -0.02, 0.14, -0.03, 0.20), (1, 0, 1, 0, 1), (0.0, 0.03, -0.02, 0.05, 0.0)):
-        hoop(x, 1, s0, ends=(snap(0.10, 0.012), rot(0.01, 0.02)) if e else None, lie=lie)
-    def sheet(x0, x1, off, seed, down, roll=0.0, holes=(), ends=(0.03, 0.03), feet=(0.05, 0.05), **kw):
-        w2, xx = noise2(seed + 60), np.array(X1 if down else X0)
+    def hoop(x, pose=None, s0=-0.03, s1=1.03, ends=None, lean=0.0, out=-0.024, r=0.022, **kw):
+        s = np.linspace(s0, s1, 26)
+        kw = dict(dict(tone=1.0, dens=0.8, tol=0.0052, cols=6), **kw)
+        return k.half(P(x, s, out, pose, lean), P(x, s, -0.2, pose, lean) - P(x, s, 0.0, pose, lean), r, 0.004, ends=ends or (rot(0.01, 0.02, bev=0.006), rot(0.01, 0.02, bev=0.006)), **kw)
+    for x, l in zip(X0, LEAN0): hoop(x, lean=l)
+    for x, s1, e in zip(X1, (0.93, 1.02, 0.80, 0.96), (1, 0, 1, 1)):
+        hoop(x, FALL, s1=s1, ends=(rot(0.01, 0.02), snap(0.10, 0.012)) if e else None)
+    lean_at = lambda x: np.interp(x, X0, LEAN0)
+    # 船尾口上外头再压一根，把席子边夹住
+    mouth = hoop(-1.985, lean=-0.105, out=0.022, s0=0.0, s1=1.0, tone=1.12, r=0.020)
+    # 压席子的长篾：顶上那根折在断口上，头翘出来；腰上那根还在
+    def lath(x0, x1, s, pose=None, out=0.022, ends=None, bend=0.0, n=14, **kw):
+        x = np.linspace(x0, x1, n); u = (x - x0) / (x1 - x0)
+        q = P(x, s, out, pose, lean_at(x) if pose is None else 0.0) + np.array([0, 1.0, 0]) * (bend * np.maximum(u - 0.76, 0) ** 1.5)[:, None]
+        return k.half(q, P(x, s, 0.0, pose) - P(x, s, 0.1, pose), 0.0175, 0.004, ends=ends or (rot(0.01, 0.02), rot(0.01, 0.02)), **dict(dict(dens=0.9, tol=0.0045, cols=6), **kw))
+    L_top = lath(-2.20, -0.16, 0.505, bend=0.95, ends=(rot(0.01, 0.02), snap(0.16, 0.012)))
+    L_side = lath(-2.13, -0.70, 0.20, ends=(rot(0.01, 0.02), rot(0.02, 0.02)))
+    L_fall = lath(-0.52, 1.50, 0.47, FALL, ends=(snap(0.14, 0.012), rot(0.01, 0.02)), out=0.026)
+    # 席子滑走了、光着留在船上的
+    hoop(0.02, (5, 0, 0.02, 0.97, 1.0), lean=0.12)
+    hoop(0.98, (-7, 0, -0.02, 0.98, 1.0), s0=0.46, lean=0.20, ends=(snap(0.14, 0.013), rot(0.01, 0.02)))
+    def sheet(x0, x1, off, seed, pose, holes=(), ends=(0.03, 0.03), feet=(0.05, 0.05), **kw):
+        w2, w3, xx = noise2(seed + 60), noise2(seed + 80), np.array(X0 if pose is None else X1)
         def S(a, l):
             a, l = np.broadcast_arrays(np.asarray(a, float), np.asarray(l, float)); x = x0 + l; s = a / A
             j = np.clip(np.searchsorted(xx, x) - 1, 0, len(xx) - 2); f = np.clip((x - xx[j]) / (xx[j + 1] - xx[j]), 0, 1)
-            sag = -0.042 * np.sin(np.pi * f) ** 2 * np.sin(np.pi * np.clip(s, 0, 1)) ** 0.8 + 0.010 * w2(a * 3.0, l * 3.5)
-            return P(x, s, off + sag, down, roll)
-        return mat(k, S, A, x1 - x0, holes=holes, ends=ends, feet=feet, seed=seed, flags=3, **kw)
-    sheet(-2.02, -0.66, 0.010, 1, 0, holes=[(0.66, 0.92, 0.16, 0.20)], ends=(0.05, 0.03))
-    sheet(-0.50, 0.76, 0.020, 2, 1, holes=[(1.10, 0.74, 0.20, 0.22), (0.62, 0.30, 0.16, 0.14)], ends=(0.12, 0.04), feet=([(0, 0.05), (0.35, 0.08), (0.8, 0.22), (1, 0.36)], 0.05))
-    sheet(0.50, 1.90, 0.010, 3, 1, roll=2.0, holes=[(1.02, 0.72, 0.22, 0.26), (1.50, 0.45, 0.16, 0.16), (0.95, 1.28, 0.26, 0.20)], ends=(0.03, 0.10), feet=([(0, 0.20), (0.35, 0.42), (0.7, 0.52), (1, 0.75)], 0.05))
-    return k, h, P
+            sag = -0.022 * np.sin(np.pi * f) ** 1.3 * np.sin(np.pi * np.clip(s, 0, 1)) ** 0.8 * (1 + 0.8 * w3(j * 7.3, s * 2.0)) + 0.012 * w2(a * 2.6, l * 3.1) * np.sin(np.pi * f)
+            return P(x, s, off + sag, pose, lean_at(x) if pose is None else 0.0)
+        return mat(k, S, A, x1 - x0, w=0.032, block=(5, 7), holes=holes, ends=ends, feet=feet, seed=seed, **kw)
+    M = [sheet(-2.02, -0.62, 0.006, 1, None, holes=[(1.36, 0.86, 0.20, 0.20)], ends=(0.02, [(0, 0.05), (0.3, 0.07), (0.5, 0.22), (0.62, 0.30), (0.8, 0.10), (1, 0.05)]), flags=1),
+         sheet(-0.52, 0.78, 0.016, 2, FALL, holes=[(1.00, 0.36, 0.17, 0.15), (0.55, 0.92, 0.17, 0.15)], ends=([(0, 0.05), (0.25, 0.10), (0.45, 0.26), (0.6, 0.20), (1, 0.30)], 0.04), feet=(0.05, [(0, 0.10), (0.5, 0.24), (1, 0.42)])),
+         sheet(0.56, 1.96, 0.006, 3, FALL, holes=[(0.92, 0.62, 0.24, 0.26), (0.40, 1.10, 0.17, 0.20)], ends=(0.03, 0.12), feet=(0.05, [(0, 0.40), (0.35, 0.52), (0.7, 0.36), (1, 0.70)]))]
+    return k, h, P, dict(top=top, laths=(L_top, L_side, L_fall), mats=M, mouth=mouth)
+
+
+def finish(k, h, P, q):
+    rng = k.rng
+    # 船帮：缝上一排铲钉眼，舱板那儿一竖排钉子淌锈
+    for z in (1, -1):
+        p = q['top'][z, True]; w = p['nodes']
+        seam_plugs(k, p, (w['s'], -w['e0'] + 0.034), start=0.14, full=0.62)
+        for x in (-2.05, -0.9, 0.5, 1.95):
+            n = p['nodes']; o = np.argsort(n['c'][:, 0]); s = float(np.interp(x, n['c'][o, 0], n['s'][o]))
+            for u in (-0.42, 0.42): k.nail(p, s + rng.uniform(-0.012, 0.012), u * float(np.interp(s, n['s'], n['e1'])), r=0.0060, run=rng.uniform(0.05, 0.12), rust=rng.uniform(0.6, 1.0))
+        r = q['top'][z, 'rail']
+        for s, u, l in ((0.05, -0.9, 0.6), (2.4, -0.5, 0.7), (4.9, -0.8, 0.55)): k.feat(r, SPLIT, s, u, 0, l, 0.0050, 0.016)
+        for s in np.arange(0.35, r['L'] - 0.2, 0.62): k.nail(r, s + rng.uniform(-0.05, 0.05), -np.pi / 2 + rng.uniform(-0.15, 0.25), r=0.0085, up=0.003, run=0.05, rust=0.9)
+    # 压条拿绳子穿过席子扎着：扎一道，头翘着
+    for p, at in ((q['laths'][0], (0.18, 0.80, 1.42)), (q['laths'][1], (0.12, 0.66, 1.25)), (q['laths'][2], (0.34, 1.05, 1.80))):
+        for s in at:
+            X, n = k.spot(p, s, 0, 0), p['nodes']; i = int(np.argmin(np.abs(n['s'] - s))); t, b, a = n['t'][i], n['b'][i], n['a'][i]
+            g = np.linspace(-0.62 * np.pi, 0.62 * np.pi, 9)
+            for o in (-0.007, 0.0065):
+                Q = [X + t * (o + 0.004 * np.sin(x)) + a * np.sin(x) * 0.0235 - b * (0.004 - np.cos(x) * 0.0205) * -1.0 for x in g]
+                k.rope(Q, 0.0062, cols=5, tol=0.004, ends=(hid(), hid()), dens=0.8)
+            e = X + b * 0.024 + a * 0.004
+            k.rope([e - b * 0.006, e + a * 0.018 + b * 0.006, e + a * 0.045 + t * 0.012 - [0, 0.012, 0], e + a * 0.062 + t * 0.02 - [0, 0.045, 0]], 0.0058, cols=5, tol=0.004, ends=(hid(), sawn(bev=0.001)), dens=0.8)
+    # 断了的那几根绑绳：一头还拴在船舷上，耷拉着
+    return k
 
 
 def make():
-    k, h, P = build()
-    k.pose(yaw=42, pitch=1.6, roll=-3.0, shift=(0, -0.24, 0))
+    k, h, P, q = build(); finish(k, h, P, q)
+    k.pose(yaw=-36, pitch=1.6, roll=5.5, shift=(0, -0.23, 0))
     k.water(0.0, scum=0.85, slime=1.0, wob=0.010, tide=0.04, stain=0.32)
     return k
