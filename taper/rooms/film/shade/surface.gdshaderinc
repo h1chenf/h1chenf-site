@@ -4,7 +4,8 @@
 //   surface_tri     照世界里的位置从三个方向贴（自己搭的柱子、梁、墙，不用展开）
 //   surface_far     同上，自己再带一层雾，往天里退（左后那片石崖）
 //   surface_ground  从正上方贴（地面），外加积水和雨点打出来的水纹
-//   surface_wade    照展开，外加水底下那一截不进倒影（资产库的件插在水里的，kit.wade() 自己换上）
+//   surface_wade    照展开，外加水底下那一截不进倒影（资产库的件插在水里的，kit.settle() 自己换上）
+//   surface_rope    照展开，外加绳头、断绳、垂着的链子跟着风飘（吊桥、栈道、梯子、栏杆那一路），缝里的暗写在点色里，水底下也剪
 // 草木和青苔另有自己的一份：surface_plant、surface_moss。
 // 资产库的件（zc_…）要的那几样（湿痕、细粒、自己带的雾）跟看样台那份 surface.gdshaderinc 名字、算法都一样，主美点头时看的就是那一份；平时都是关着的。
 // 两条规矩写在这里：
@@ -46,7 +47,8 @@ uniform float haze_rise = 0.0;                              // 从 haze_from 往
 uniform float haze_sink = 0.0;                              // 从 haze_sink_from 往下，每低一米再多化几成，凹进去的沟里加倍
 uniform float haze_sink_from = -2.3;
 uniform float haze_gap : hint_range(0.0, 1.0) = 0.0;        // 从 haze_gap_from 往下这一段少化几成：栈道底下得看得见山，不能是空的
-uniform float haze_gap_from = 0.0;                          // 从多高往下开始少，一米二之内少够
+uniform float haze_gap_from = 0.0;                          // 从多高往下开始少，haze_gap_soft 米之内少够
+uniform float haze_gap_soft = 1.2;                          // 后头没有东西挡着这道边的时候放宽，不然是一条平线
 uniform float haze_gap_to = -3.5;                           // 到多低又往雾里化
 uniform float haze_gap_fade = 4.0;                          // 再往下几米全化回去
 uniform float haze_low = 0.0;                               // 贴着 haze_gap_from（桥板）那一带的雾再亮几成，往上每 2.2 米淡掉六成：人正好衬在上头
@@ -60,6 +62,10 @@ uniform float grain_tone : hint_range(0.0, 1.0) = 0.0;
 #endif
 #ifdef WADE
 uniform float water_top = -1000.0;                          // 水面多高
+#endif
+#ifdef SWAY
+uniform float wind : hint_range(0.0, 2.0) = 1.0;             // 绳头、断绳吃多大的风，跟草木、雾同一个数：1 = 残石古亭现在这么大，0 = 停
+#include "res://rooms/film/shade/rope_ends.gdshaderinc"
 #endif
 
 varying vec3 w_pos;
@@ -116,6 +122,10 @@ vec2 rings(vec2 p, float t) {
 #endif
 
 void vertex() {
+#ifdef SWAY
+	vec3 go = rope_ends((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, COLOR, TIME, wind);
+	VERTEX += inverse(mat3(MODEL_MATRIX)) * go;
+#endif
 	w_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	w_nor = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 #ifdef WADE
@@ -238,7 +248,7 @@ void fragment() {
 	if (haze + haze_foot + haze_side + haze_deep + haze_rise + haze_sink > 0.0) {
 		float veil = clamp(haze + haze_foot * exp(-max(w_pos.y - haze_from, 0.0) / haze_high) + haze_deep * max(haze_front - w_pos.z, 0.0) + haze_rise * max(w_pos.y - haze_from, 0.0)
 			+ haze_side * smoothstep(haze_span.x, haze_span.y, w_pos.x), 0.0, 1.0);
-		veil *= 1.0 - haze_gap * (1.0 - smoothstep(haze_gap_from - 1.2, haze_gap_from, w_pos.y)) * smoothstep(haze_gap_to - haze_gap_fade, haze_gap_to, w_pos.y);
+		veil *= 1.0 - haze_gap * (1.0 - smoothstep(haze_gap_from - haze_gap_soft, haze_gap_from, w_pos.y)) * smoothstep(haze_gap_to - haze_gap_fade, haze_gap_to, w_pos.y);
 		veil = min(veil + haze_sink * max(haze_sink_from - w_pos.y, 0.0) * (1.0 + 2.0 * max(haze_front - w_pos.z, 0.0)), 1.0);
 		ALBEDO *= 1.0 - veil;
 		SPECULAR *= sqrt(1.0 - veil);

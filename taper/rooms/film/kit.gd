@@ -12,6 +12,8 @@ const S_GRIME: Shader = preload("res://rooms/film/shade/surface_lime.gdshader")
 const S_WADE: Shader = preload("res://rooms/film/shade/surface_wade.gdshader")
 const S_PLANT: Shader = preload("res://rooms/film/shade/surface_plant.gdshader")
 const S_MOSS: Shader = preload("res://rooms/film/shade/surface_moss.gdshader")
+const S_ROPE: Shader = preload("res://rooms/film/shade/surface_rope.gdshader")
+const Sway: GDScript = preload("res://rooms/film/sway.gd")
 const Dress: GDScript = preload("res://rooms/film/dress.gd")
 const S_GLASS: Shader = preload("res://rooms/film/shade/glass.gdshader")
 const Mirror: GDScript = preload("res://rooms/film/mirror.gd")
@@ -25,8 +27,9 @@ const STAND_IN: Dictionary[String, Array] = {
 
 var surfaces: Array[ShaderMaterial] = []     ## 所有石头木头地面的材质，一起调“火光带出本色”“淋湿几成”
 var missing: PackedStringArray = []          ## 哪几套贴图没取到
-var greens: Array[ShaderMaterial] = []       ## 屋里的草木、青苔，一起调风和雨；settle() 收进来的
-var wind: float = 1.0                        ## 草木吃多大的风、多大的雨：1 = 残石古亭现在这么大，0 = 停，最大 2。要改叫 weather()
+var greens: Array[ShaderMaterial] = []       ## 屋里跟着风动的材质：草木、青苔、绳头，一起调风和雨；settle() 收进来的
+var sways: Array[Node] = []                  ## 带骨架、跟着风晃的：吊桥、绳梯。也是 settle() 收进来的
+var wind: float = 1.0                        ## 草木、绳子吃多大的风，草木淋多大的雨：1 = 残石古亭现在这么大，0 = 停，最大 2。要改叫 weather()
 var rain: float = 1.0
 var falling: bool = true                     ## 雨丝这会儿开没开；关了，草叶上也不该再有雨点砸。look.gd 的开关管它
 
@@ -121,40 +124,69 @@ func scan(name_: String, piece: String = "", wet: float = -1.0, more: Dictionary
 	var mesh: Mesh = _scan_mesh(name_, piece)
 	if mesh == null:
 		return null
-	var ours: bool = name_.begins_with("zc_")
-	if ours and piece == "" and _scans[name_].size() > 1:
+	if name_ in _bony:
+		push_warning("%s 是带骨架、会晃的，scan 拿来的是僵的；用 kit.whole()" % name_)
+	elif name_.begins_with("zc_") and piece == "" and _scans[name_].size() > 1:
 		push_warning("%s 一套有 %d 块，这里只拿了头一块；要整件用 kit.whole()" % [name_, _scans[name_].size()])
-	var how: Dictionary = Dress.of(name_) if ours else {"wet": 0.6}
-	if wet >= 0.0:
-		how["wet"] = wet
-	how.merge(more, true)
 	var out: MeshInstance3D = MeshInstance3D.new()
 	out.name = name_ + piece
 	out.mesh = mesh
-	if not how.get("shadow", true):
-		out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for i: int in mesh.get_surface_count():
-		var had: Material = mesh.surface_get_material(i)
-		out.set_surface_override_material(i, _scan_skin(had.resource_name if had != null and had.resource_name != "" else name_, how))
+	_wear(out, name_, _how(name_, wet, more))
 	return out
 
 
+func _how(name_: String, wet: float, more: Dictionary) -> Dictionary:
+	var how: Dictionary = Dress.of(name_) if name_.begins_with("zc_") else {"wet": 0.6}
+	if wet >= 0.0:
+		how["wet"] = wet
+	how.merge(more, true)
+	return how
+
+
+func _wear(x: MeshInstance3D, name_: String, how: Dictionary) -> void:
+	if not how.get("shadow", true):
+		x.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for i: int in x.mesh.get_surface_count():
+		var had: Material = x.mesh.surface_get_material(i)
+		x.set_surface_override_material(i, _scan_skin(had.resource_name if had != null and had.resource_name != "" else name_, how))
+
+
 ## 一件东西分成几块网格的（船身和篙、码头的面和桩），整个拿来，几块照原来的样子对着。石头那种一套里几块各是一件的，还是用 scan 一块一块拿。
+## 带骨架的（吊桥、绳梯、断桥）连骨架一起拿，跟着风晃，只动样子：走路的碰撞另摆，照没晃的时候摆。
 func whole(name_: String, wet: float = -1.0, more: Dictionary = {}) -> Node3D:
 	var all: PackedStringArray = pieces(name_)
 	if all.is_empty():
 		return null
-	var out: Node3D = Node3D.new()
+	var out: Node3D
+	if name_ in _bony:
+		out = (load("%smodels/%s.glb" % [DIR, name_]) as PackedScene).instantiate()
+		for x: MeshInstance3D in out.find_children("*", "MeshInstance3D", true, false):
+			_wear(x, name_, _how(name_, wet, more))
+		hang(out, Dress.of(name_).get("much", 1.0))
+	else:
+		out = Node3D.new()
+		for p: String in all:
+			out.add_child(scan(name_, p, wet, more))
 	out.name = name_
-	for p: String in all:
-		out.add_child(scan(name_, p, wet, more))
 	return out
 
 
+## 给底下的每副骨架挂上风。much = 这一件多爱动：木板桥 1，藤网桥 1.5。
+func hang(n: Node, much: float = 1.0) -> void:
+	for sk: Skeleton3D in n.find_children("*", "Skeleton3D", true, false):
+		var s: Node = Sway.new()
+		s.name = "sway"
+		s.much = much
+		s.wind = wind
+		n.add_child(s)                       # 挂在整件底下，别挂在骨架底下：它一进场就要往骨架上添东西，那会儿骨架自己还没进完
+		s.take(sk)
+
+
 ## 布景全摆好以后收个尾，set.gd 的 build() 最后自己叫一次；后来又添了资产库的件，添完再叫一次。top = 水面多高，没有水就不写。
-## 插在水里的（底下比水面低），水底下那截不许进倒影：倒影是从水底下往上拍的，不剪掉会黑压压地挡在前头。草木、青苔记进 greens。
+## 插在水里的（底下比水面低），水底下那截不许进倒影：倒影是从水底下往上拍的，不剪掉会黑压压地挡在前头。草木、青苔、绳头记进 greens，会晃的骨架记进 sways。
 func settle(root: Node3D, top: float = -1000.0) -> void:
 	greens.clear()
+	sways.assign(root.find_children("sway*", "Node", true, false).filter(func(n: Node) -> bool: return n.get_script() == Sway))
 	for g: GeometryInstance3D in root.find_children("*", "GeometryInstance3D", true, false):
 		var skins: Array = [g.material_override]
 		if g.material_override == null and g is MeshInstance3D:
@@ -162,7 +194,7 @@ func settle(root: Node3D, top: float = -1000.0) -> void:
 		for m: Variant in skins:
 			if not m is ShaderMaterial:
 				continue
-			if m.shader == S_PLANT or m.shader == S_MOSS:
+			if m.shader in [S_PLANT, S_MOSS, S_ROPE]:
 				m.set_shader_parameter("water_top", top)
 				if not m in greens:
 					greens.append(m)
@@ -173,13 +205,16 @@ func settle(root: Node3D, top: float = -1000.0) -> void:
 	weather(wind, rain)
 
 
-## 草木吃多大的风、多大的雨。
+## 草木、绳子吃多大的风，草木淋多大的雨。
 func weather(wind_: float, rain_: float) -> void:
 	wind = wind_
 	rain = rain_
 	for m: ShaderMaterial in greens:
 		m.set_shader_parameter("wind", wind)
 		m.set_shader_parameter("rain", rain if falling else 0.0)
+	for s: Node in sways:
+		if is_instance_valid(s):
+			s.wind = wind
 
 
 ## 一套里有哪几块（名字去掉前头那截模型名）。
@@ -189,6 +224,7 @@ func pieces(name_: String) -> PackedStringArray:
 
 
 var _scans: Dictionary[String, Dictionary] = {}              # 模型名 → {哪一块: 网格}
+var _bony: PackedStringArray = []                            # 哪几件带骨架
 var _skins: Dictionary[String, ShaderMaterial] = {}          # 材质名 → 材质
 
 
@@ -200,6 +236,8 @@ func _scan_mesh(name_: String, piece: String) -> Mesh:
 			var scene: Node = (load(p) as PackedScene).instantiate()
 			for x: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 				got[str(x.name).trim_prefix(name_).trim_suffix("_LOD0")] = x.mesh
+			if not scene.find_children("*", "Skeleton3D", true, false).is_empty():
+				_bony.append(name_)
 			scene.free()
 		elif not name_ in missing:
 			missing.append(name_)
@@ -221,9 +259,9 @@ func _scan_skin(mat: String, how: Dictionary) -> ShaderMaterial:
 			var alb: Texture2D = tex(mat, "alb")
 			# 要镂空的草叶，取素材的脚本把颜色图存成 .png（别的都是 .jpg）。压缩过的贴图问 has_alpha() 永远说没有，不能靠它
 			var as_: String = how.get("as", "leaf" if alb != null and alb.resource_path.ends_with(".png") else "")
-			m = _surface({"leaf": S_LEAF, "plant": S_PLANT, "moss": S_MOSS, "grime": S_GRIME}.get(as_, S_UV), mat, Vector3.ONE)
+			m = _surface({"leaf": S_LEAF, "plant": S_PLANT, "moss": S_MOSS, "grime": S_GRIME, "rope": S_ROPE}.get(as_, S_UV), mat, Vector3.ONE)
 			for k: String in how:
-				if not k in ["as", "shadow"]:
+				if not k in ["as", "shadow", "much"]:
 					m.set_shader_parameter(k, how[k])
 			if mat.begins_with("zc_"):           # 自家资产库的贴图，蓝的那路记的是湿痕，不是金属
 				m.set_shader_parameter("damp_map", 1.0)

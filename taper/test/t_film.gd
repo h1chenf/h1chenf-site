@@ -37,8 +37,9 @@ func run(t: Node) -> void:
 	t.ok(how.call("zc_cliff_e")["grain_bump"] == 0.7 and how.call("zc_cliff_h")["wet"] == 0.5 and how.call("zc_cliff_e")["wet"] == 0.6, "穿法照最长的那个开头找")
 	t.ok(how.call("zc_dock_a")["as"] == "plant" and not how.call("zc_dock_end").has("as") and how.call("zc_ruin_gable_tuft")["as"] == "leaf", "酸模是草，码头不是；墙上长的草照草叶穿")
 	t.ok(how.call("zc_reed_a_far")["near"] == 0.0 and not how.call("zc_reed_a").has("near") and not how.call("zc_reed_a")["shadow"], "远处的芦苇不画水往下淌，草木都不投影子")
+	t.ok(how.call("zc_sling8")["much"] == 1.5 and how.call("zc_sling16")["as"] == "rope" and how.call("zc_fence_edge")["as"] == "rope", "吊桥、栏杆的绳头跟着风飘，藤网桥更爱动")
 	var tub: Array[MeshInstance3D] = []
-	for q: Array in [[kit.S_UV, 1.0, -1.0], [kit.S_UV, 1.0, 3.0], [kit.S_UV, 0.0, -1.0], [kit.S_PLANT, 0.0, 3.0]]:          # [着色器, 是不是自家的, 比水面高多少]
+	for q: Array in [[kit.S_UV, 1.0, -1.0], [kit.S_UV, 1.0, 3.0], [kit.S_UV, 0.0, -1.0], [kit.S_PLANT, 0.0, 3.0], [kit.S_ROPE, 1.0, -1.0]]:          # [着色器, 是不是自家的, 比水面高多少]
 		var box: MeshInstance3D = MeshInstance3D.new()
 		box.mesh = BoxMesh.new()
 		var paint: ShaderMaterial = kit._surface(q[0], "没有这套", Vector3.ONE)
@@ -47,20 +48,43 @@ func run(t: Node) -> void:
 		box.position.y = room.stage.water.top + q[2]
 		room.stage.add_child(box)
 		tub.append(box)
+	# 一座假桥：桥面五根骨头，两头拴死；右头挂一根三节的绳
+	var bridge: Skeleton3D = Skeleton3D.new()
+	for q: Array in [["deck_0", 0.0, 0.0], ["deck_1", 2.0, 0.0], ["deck_2", 4.0, 0.0], ["deck_3", 6.0, 0.0], ["deck_4", 8.0, 0.0], ["hang_0", 8.0, 3.0], ["hang_1", 8.0, 2.0], ["hang_2", 8.0, 1.0]]:
+		bridge.set_bone_rest(bridge.add_bone(q[0]), Transform3D(Basis.IDENTITY, Vector3(q[1], q[2], 0.0)))
+	bridge.reset_bone_poses()
+	var holder: Node3D = Node3D.new()
+	holder.add_child(bridge)
+	kit.hang(holder)
+	room.stage.add_child(holder)
 	kit.settle(room.stage, room.stage.water.top)
 	var worn: Array = tub.map(func(x: MeshInstance3D) -> Shader: return (x.get_surface_override_material(0) as ShaderMaterial).shader)
-	t.ok(worn == [kit.S_WADE, kit.S_UV, kit.S_UV, kit.S_PLANT], "资产库的件只有插进水里的才换材质", worn.map(func(x: Shader) -> String: return x.resource_path.get_file()))
-	t.near(tub[0].get_surface_override_material(0).get_shader_parameter("water_top"), room.stage.water.top, 0.001, "剪在水面上")
+	t.ok(worn == [kit.S_WADE, kit.S_UV, kit.S_UV, kit.S_PLANT, kit.S_ROPE], "资产库的件只有插进水里的才换材质，绳子那份自己会剪", worn.map(func(x: Shader) -> String: return x.resource_path.get_file()))
+	for i: int in [0, 4]:
+		t.near(tub[i].get_surface_override_material(0).get_shader_parameter("water_top"), room.stage.water.top, 0.001, "剪在水面上")
 	room.look.on["雨"] = false
 	room.look.apply()
 	var dry: float = tub[3].get_surface_override_material(0).get_shader_parameter("rain")
 	room.look.on["雨"] = true
 	room.look.apply()
-	t.ok(kit.greens.size() == 1 and dry == 0.0 and tub[3].get_surface_override_material(0).get_shader_parameter("rain") == 1.0, "雨一关，草叶上也不再有雨点砸", dry)
+	t.ok(kit.greens.size() == 2 and dry == 0.0 and tub[3].get_surface_override_material(0).get_shader_parameter("rain") == 1.0, "雨一关，草叶上也不再有雨点砸", dry)
+	t.ok(kit.sways.size() == 1 and kit.sways[0].wind == kit.wind, "带骨架的自己挂上了风", kit.sways)
+	var off: Array[float] = []
+	for much: float in [1.0, 0.0]:
+		kit.weather(much, 1.0)
+		kit.sways[0].step(7.0)
+		for i: int in [0, 2, 4, 5, 7]:
+			off.append(bridge.get_bone_pose_position(i).distance_to(bridge.get_bone_rest(i).origin))
+	t.ok(off[0] < 0.0001 and off[2] < 0.0001 and off[3] < 0.0001, "桥两头、绳子上头拴着的地方不动", off)
+	t.ok(off[1] > 0.003 and off[1] < 0.15 and off[4] > 0.003 and off[4] < 0.3, "桥中间和绳梢跟着风动，动得不大", off)
+	t.ok(off.slice(5).max() < 0.0001, "风一停，回到原来的样子", off)
+	t.near(tub[4].get_surface_override_material(0).get_shader_parameter("wind"), 0.0, 0.0001, "绳头跟桥吃的是同一阵风")
+	kit.weather(1.0, 1.0)
+	holder.free()
 	for x: MeshInstance3D in tub:
 		x.free()
 	kit.settle(room.stage, room.stage.water.top)
-	t.ok(kit.greens.is_empty(), "残石古亭自己没用资产库的草木")
+	t.ok(kit.greens.is_empty() and kit.sways.is_empty(), "残石古亭自己没用资产库的草木和吊桥")
 	kit.missing.erase("没有这套")
 	await t.put(-7.9)
 	t.near(m.hero.position.y, 0.0, 0.02, "人站在地上")
@@ -204,14 +228,14 @@ func run(t: Node) -> void:
 	m.again()
 	await t.ticks(6)
 	t.ok(m.foes().is_empty() and m.hero.figure.ink.shader != FLAT, "按 Z 重来，还是只有他一个人，料子还在")
-	# 主角的模型要是自己带着贴图，就一块网格一份料子：身子照他自己的黑，刀是真东西。拿两块箱子挂在他身上试
+	# 主角的模型要是自己带着贴图，就一块网格一份料子：身子照他自己的黑，刀和线是真东西。拿三块箱子挂在他身上试
 	var bare: Array = m.hero.figure.find_children("*", "MeshInstance3D", true, false).filter(func(x: MeshInstance3D) -> bool:
 		var own: BaseMaterial3D = x.mesh.surface_get_material(0) as BaseMaterial3D
 		return own != null and own.normal_texture != null and x.mesh.surface_get_format(0) & Mesh.ARRAY_FORMAT_TANGENT == 0)
 	t.ok(bare.is_empty(), "主角带法线图的网格都有切线，不然凹凸是反的", bare)
 	room.skin.restore()
 	var doll: Array[MeshInstance3D] = []
-	for nm: String in ["body", "sword"]:
+	for nm: String in ["body", "sword", "thread"]:
 		var x: MeshInstance3D = MeshInstance3D.new()
 		var own: StandardMaterial3D = StandardMaterial3D.new()
 		if nm == "body":
@@ -227,7 +251,19 @@ func run(t: Node) -> void:
 	var got: Array = doll.map(func(x: MeshInstance3D) -> Variant:
 		var c: ShaderMaterial = x.get_surface_override_material(0)
 		return null if c == null or c.shader != room.skin.COAT or x.material_override != null else c.get_shader_parameter("real"))
-	t.ok(got == [0.0, 1.0], "带贴图的主角一块网格一份料子，刀是真东西，身子不是", got)
+	t.ok(got == [0.0, 1.0, 1.0], "带贴图的主角一块网格一份料子，刀和线是真东西，身子不是", got)
+	if not null in got:
+		var glow: Array = doll.map(func(x: MeshInstance3D) -> Variant: return x.get_surface_override_material(0).get_shader_parameter("gloss"))
+		t.ok(glow[2] < glow[1] * 0.5, "她那根线平时是黑的，反光比刀少一大半", glow)
+	# 新老两副身子都挂着、换着看：只给带记号的穿
+	room.skin.restore()
+	for x: MeshInstance3D in doll:
+		x.set_meta("new", true)
+	room.skin.dress(m.hero.figure)
+	room.skin.sweep()
+	var shade: Array = m.hero.figure.find_children("*", "MeshInstance3D", true, false).filter(func(x: MeshInstance3D) -> bool: return not x in doll)
+	t.ok(not shade.is_empty() and shade.all(func(x: MeshInstance3D) -> bool: return x.material_override == m.hero.figure.ink), "新老两副身子都在的时候，老的还是一身黑影", shade.size())
+	t.ok(doll.all(func(x: MeshInstance3D) -> bool: return x.material_override == null and x.get_surface_override_material(0).shader == room.skin.COAT), "带记号的那几块照贴图画")
 	# 出了这间，全换回去
 	m.enter_room("grey")
 	await t.put(0.0)

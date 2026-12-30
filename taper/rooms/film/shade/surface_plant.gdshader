@@ -79,7 +79,7 @@ void vertex() {
 void fragment() {
 	vec3 col = texture(albedo_tex, UV).rgb * base * lift;
 	vec3 arm = texture(arm_tex, UV).rgb;
-	vec3 tn = vec3(texture(normal_tex, UV).rg * 2.0 - 1.0, 0.0);          // 引擎的凹凸格式只留红、绿两路，朝外那一路自己补
+	vec3 tn = vec3(texture(normal_tex, UV).rg * 2.0 - 1.0, 0.0);      // 进了游戏，凹凸图按引擎的格式只留红、绿两路，朝外那一路得自己算回来，不然是一片乱纹
 	tn.z = sqrt(max(1.0 - dot(tn.xy, tn.xy), 0.0));
 	float open = COLOR.a;
 	// 朝向：先把凹凸算全，再整个翻到朝镜头这一面。薄片两面都看得见，凹凸也得跟着翻

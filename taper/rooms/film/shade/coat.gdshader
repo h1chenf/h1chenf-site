@@ -13,8 +13,10 @@ uniform float real : hint_range(0.0, 1.0) = 0.0;     // 1 = 真东西
 uniform float sky : hint_range(0.0, 1.0) = 0.35;     // 天光、逆光在他身上剩几成
 uniform float shine : hint_range(0.0, 1.0) = 0.06;   // 天光在皮面上反出来的亮剩几成。给多了看着像淋湿了，他是干的
 uniform float fire : hint_range(0.0, 4.0) = 1.0;     // 火照上去乘几
-uniform float gloss : hint_range(0.0, 4.0) = 1.6;    // 皮面在火里反多亮
+uniform float gloss : hint_range(0.0, 4.0) = 2.7;    // 皮面在火里反多亮
 uniform float matte : hint_range(0.0, 1.0) = 0.60;   // 他那身皮至少多糙：旧的、吃透了油的哑光皮，不是漆皮。真东西不管这一条
+uniform float soft : hint_range(0.0, 1.0) = 0.35;    // 火光在皮上的亮块，边上化开多宽。0 = 一刀切，像漆、像描金
+uniform float calm : hint_range(0.0, 1.0) = 0.85;    // 比一个像素还碎的地方（头发丝、线圈）少反几成，不然一走动就一闪一闪
 uniform float fuzz : hint_range(0.0, 0.5) = 0.05;    // 擦着边看过去的那一层灰，胳膊跟身子靠它分开
 uniform float iron : hint_range(0.0, 1.0) = 0.0;     // 是铁几成（乘贴图的蓝）：铁没有底色，全靠反光
 uniform float rough : hint_range(0.0, 1.0) = 1.0;    // 糙度再乘几，没有贴图的零件（刀）靠它
@@ -30,6 +32,7 @@ uniform float sheen : hint_range(0.0, 1.0) = 0.42;   // 试验房里那个“人
 varying vec3 raw_n;                                  // 没翻过的法线：看见的是外头还是里头，只有它说得准
 varying vec3 f0v;
 varying float back;
+varying float busy;                                  // 这一个像素里朝向变得多快：头发丝、线圈细过一个像素，就很大
 
 float dice(vec3 p) {
 	return fract(sin(dot(floor(p), vec3(12.9898, 78.233, 37.719)) + roll) * 43758.5453);
@@ -51,9 +54,13 @@ void vertex() {
 void fragment() {
 	float facing = dot(normalize(raw_n), VIEW);
 	back = smoothstep(-0.02, -0.25, facing);
-	NORMAL = normalize(raw_n) * (facing < 0.0 ? -1.0 : 1.0);
-	NORMAL_MAP = texture(nor_tex, UV).rgb;
-	NORMAL_MAP_DEPTH = bump * (1.0 - back);
+	vec3 n = normalize(raw_n) * (facing < 0.0 ? -1.0 : 1.0);
+	// 凹凸自己叠，不交给引擎：叠完的朝向还要拿来量它在一个像素里变得多快
+	vec2 nm = texture(nor_tex, UV).xy * 2.0 - 1.0;
+	n = normalize(mix(n, TANGENT * nm.x + BINORMAL * nm.y + n * sqrt(max(1.0 - dot(nm, nm), 0.0)), bump * (1.0 - back)));
+	vec3 dx = dFdx(n), dy = dFdy(n);
+	busy = smoothstep(0.4, 1.6, dot(dx, dx) + dot(dy, dy));      // 从更低的数算起的话，平时那个远近衣襟的窄边也会当成头发丝压暗，断成一截一截
+	NORMAL = n;
 	vec3 arm = texture(arm_tex, UV).rgb;
 	float y = dot(texture(alb_tex, UV).rgb, vec3(0.2126, 0.7152, 0.0722));
 	float lit = burst == 0.0 ? 1.0 : 0.0;            // 挨刀那几格就是一团黑墨，什么光都不吃
@@ -87,6 +94,7 @@ void light() {
 		float v = 0.5 / mix(2.0 * ndl * ndv, ndl + ndv, a);
 		float m = 1.0 - ldh;
 		float f = f0v.x + (1.0 - f0v.x) * m * m * m * m * m * step(0.0001, f0v.x);
+		f *= mix(smoothstep(0.0, max(soft, 0.001), ndl), 1.0, real) * (1.0 - calm * busy);
 		SPECULAR_LIGHT += min(ndl * d * v, 60.0) * f * LIGHT_COLOR * ATTENUATION * SPECULAR_AMOUNT * glint * gloss * (sheen / 0.42);
 	}
 }
