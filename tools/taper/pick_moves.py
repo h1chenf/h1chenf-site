@@ -59,8 +59,9 @@ def main() -> None:
     lines.append('"clips":{\n' + ",\n".join(f' "{k}":{say(v)}' for k, v in clips.items()) + "\n}")
     (out / "moves.json").write_text("{\n" + ",\n".join(lines) + "\n}\n", "utf-8")
     (out / "poses.bin.gz").write_bytes(gzip.compress(bytes(body), 9, mtime=0))
-    for f in ("hero.glb", "loco.json"):
-        shutil.copyfile(src / f, out / f)
+    shutil.copyfile(src / "hero.glb", out / "hero.glb")
+    if (src / "loco.json").exists():                # 只换了模型的那种包里没有，走跑的表照旧
+        shutil.copyfile(src / "loco.json", out / "loco.json")
     soles.write(out)                                # 两只脚下一步落在哪，跟着动作一起重算
     print(f"{len(clips)} 段，{head['frames']} 格")
 
