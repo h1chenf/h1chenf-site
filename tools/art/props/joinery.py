@@ -215,8 +215,10 @@ def join(*ps):
 
 def coil(at, axis, R, turns, pitch=.03, start=0.0, n=10, up=(0, 1, 0)):
     """绕着一根直的轴转圈：R 是绳子正中离轴多远；角度从 up 那边数起"""
-    axis = unit(np.asarray(axis, float))
-    x = unit(np.asarray(up, float) - axis * (np.asarray(up, float) @ axis))
+    axis, up = unit(np.asarray(axis, float)), np.asarray(up, float)
+    if abs(unit(up) @ axis) > .99:                                       # 轴是竖着的：从正前头数起，不然圈会缩成一条线，埋在绳子里看不见
+        up = np.array([0, 0, 1.0])
+    x = unit(up - axis * (up @ axis))
     y = np.cross(axis, x)
     m = max(int(abs(turns) * n), 2)
     a = start + np.linspace(0, turns, m + 1) * 2 * np.pi

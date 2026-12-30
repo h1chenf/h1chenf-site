@@ -534,10 +534,14 @@ def slingcut(k):
             q = p.loop(l - .24, .0125, turns=1.6, start=r.uniform(0, 6), pitch=.030, n=14)
             t = dangle(q[-1], q[-1] - q[-2], r.uniform(.25, .55), n=7, stiff=.12, seed=80 + i, wob=.08)
             k.rope(join(q, t), '扎', 'b', sides=4, tol=.007, bone=c)
+    def empty(P, y, start, turns, long, sd, piece):
+        """竖着垂的底绳上空着的一个扎：板子没了，细绳还箍在绳子上，绳头软软贴着往下垂。P = 底绳走的那串点"""
+        i = np.flatnonzero((np.abs(P[:, 0]) < 6.0) & (P[:, 1] < y))[0]
+        g = coil(P[i], P[min(i + 2, len(P) - 1)] - P[i - 2], RC + .0125, turns, .027, start=start, n=12)
+        k.rope(join(g, dangle(g[-1], unit(g[-1] - g[-2]) * .7 + [0, -1.0, 0], long, n=8, stiff=.05, seed=sd, wob=.06)), '扎', piece, sides=4, tol=.005)
     # 后头那根绳上空着的几个扎：板子掉光了，只剩绳圈
     for i, y in enumerate((-4.34, -4.46, -5.64)):
-        g = coil(lb_(y), [0, 1, 0], RC + .0125, 2.4, .03, start=r.uniform(0, 1), n=10)
-        k.rope(join(g, dangle(g[-1], g[-1] - g[-2], .3, n=7, stiff=.12, seed=90 + i, wob=.1)), '扎', 'b', sides=4, tol=.007)
+        empty(pb, y, r.uniform(0, 1), 2.4, .3, 90 + i, 'b')
     # 左边的扶手绳：一头还在后桩上，翻过崖沿搭在板子外头，断头比桥身短
     H = [(-6.45, .60, -.92), (-6.02, .115, -.86), (-5.86, -.05, -.84), (-5.78, -.55, -.82), (-5.74, -1.5, -.80), (-5.73, -2.6, -.79), (-5.75, -3.1, -.80)]
     ph = over(lb, .86, -1.3, H, .4, 7, cord='扶', turns=3.6)
@@ -582,10 +586,8 @@ def slingcut(k):
                 t = dangle(q[-1], q[-1] - q[-2], r.uniform(.2, .6), n=7, stiff=.12, seed=100 + i * 2 + sd, wob=.09)
                 k.rope(join(q, t), '扎', 'd', sides=4, tol=.007, bone=M)
     # 上头空着的绳上还缠着几个扎
-    ff, bb = (lambda y, P=P: np.array([np.interp(-y, [-q[1] for q in P[2:5]], [q[i] for q in P[2:5]]) for i in range(3)]) for P in (Fb, Bb))
-    for i, (l, y) in enumerate(((ff, -.42), (bb, -.62), (ff, -.74))):
-        g = coil(l(y), [0, 1, 0], RC + .0125, 2.2, .03, start=r.uniform(0, 1), n=10)
-        k.rope(join(g, dangle(g[-1], g[-1] - g[-2], r.uniform(.12, .5), n=7, stiff=.12, seed=120 + i, wob=.1)), '扎', 'd', sides=4, tol=.007)
+    for i, (P, y) in enumerate(((qf, -.42), (qb, -.62), (qf, -.74))):
+        empty(P, y, r.uniform(0, 1), 2.2, r.uniform(.12, .5), 120 + i, 'd')
     # 右边的扶手绳：从前桩上拖下来，松松一圈堆在路边，头搭出去一点
     q = rf.loop((.80 - rf.Oy) / rf.Ty, RH, turns=3.4, start=pi, pitch=RH * 2.02, n=34)
     g = q[0]
