@@ -32,7 +32,7 @@ static const strand C1 = coil(SP, 2.480f, 3.2f, R, 71, 3.2f, 0.0265f, 0.92f, {V(
 static const strand C2 = coil(ST, 1.440f, 2.4f, 0.0100f, 72, 0.4f, 0.0210f, 0.64f, {V(0.016f, -0.030f, 0.012f), V(0.034f, -0.110f, 0.020f), V(0.030f, -0.260f, 0.030f), V(0.046f, -0.440f, 0.032f), V(0.040f, -0.640f, 0.044f), V(0.056f, -0.860f, 0.056f), V(0.090f, -1.020f, 0.074f), V(0.180f, -1.086f, 0.104f), V(0.290f, -1.090f, 0.080f), V(0.350f, -1.092f, 0.020f)}, 1.2f);
 static const std::vector<const strand*> CORDS = {&C1, &C2};
 static void build(v3 p, hit& h) { put(h, pole(p)); if (!NO_THIN) for (const strand* k : CORDS) put(h, rope(p, *k)); if (p.y < 0.42f) footing(p, h, PILE, 0.020f, 0.050f, 95); }
-static bool sew() { for (const strand* k : CORDS) THIN.push_back(thread(*k, 0.0022f, 5)); return true; }
+static bool sew() { for (const strand* k : CORDS) THIN.push_back(thread(*k, 0.0018f, 7)); return true; }
 static const bool SEWN_ = sew();
 extern "C" void prepare() { cast_thin(1.7f, true); }
 // ==== 往下只管细处和颜色 ====

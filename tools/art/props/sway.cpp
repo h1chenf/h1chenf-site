@@ -106,3 +106,16 @@ extern "C" void paint(int nt, const int* T, const float* P, const float* A, int 
 		}
 	}
 }
+
+// 画贴图用的碎噪声：G 是一层层 64×64 的乱数格子，off 是每层错开多少
+extern "C" void noise2(long n, const float* x, const float* y, int oct, const float* G, const float* off, float gain, float scale, float* out) {
+	#pragma omp parallel for schedule(static)
+	for (long i = 0; i < n; i++) {
+		float s = 0, amp = 1, f = 1;
+		for (int o = 0; o < oct; o++, amp *= gain, f *= 2) {
+			float a = x[i] * f + off[o * 2], b = y[i] * f + off[o * 2 + 1], fa = std::floor(a), fb = std::floor(b), p = a - fa, q = b - fb; int c = (int)fa & 63, d = (int)fb & 63, c1 = (c + 1) & 63, d1 = (d + 1) & 63; const float* g = G + o * 4096;
+			p = p * p * (3 - 2 * p); q = q * q * (3 - 2 * q); s += amp * ((g[d * 64 + c] * (1 - p) + g[d * 64 + c1] * p) * (1 - q) + (g[d1 * 64 + c] * (1 - p) + g[d1 * 64 + c1] * p) * q);
+		}
+		out[i] = s * scale;
+	}
+}

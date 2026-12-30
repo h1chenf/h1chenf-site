@@ -33,7 +33,7 @@ static void build(v3 p, hit& h) {
 	put(h, pole(p)); if (p.y > 2.1f && !NO_THIN) for (const strand* k : CORDS) put(h, rope(p, *k));
 	if (p.y < 0.50f) { put(h, wedge_(p)); footing(p, h, PILE, 0.020f, 0.050f, 95); }
 }
-static bool sew() { for (const strand* k : CORDS) THIN.push_back(thread(*k, 0.0022f, 5)); return true; }
+static bool sew() { for (const strand* k : CORDS) THIN.push_back(thread(*k, 0.0018f, 7)); return true; }
 static const bool SEWN_ = sew();
 extern "C" void prepare() { cast_thin(1.7f, true); }
 // ==== 往下只管细处和颜色 ====

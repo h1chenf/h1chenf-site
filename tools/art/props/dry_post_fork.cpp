@@ -26,7 +26,7 @@ static const strand X1 = lay({V(0.120f, 3.470f, 0.030f), V(0.150f, 3.520f, 0.052
 static const strand OLD = coil(SP, 2.560f, 1.7f, 0.0085f, 74, 0.6f, 0.0190f, 0.62f, {V(0.012f, -0.022f, 0.014f), V(0.012f, -0.060f, 0.020f), V(0.020f, -0.120f, 0.018f)}, 1.3f, 0.005f);
 static const std::vector<const strand*> CORDS = {&OVER, &C1, &X1, &OLD};
 static void build(v3 p, hit& h) { put(h, pole(p)); if (p.y > 2.2f && !NO_THIN) for (const strand* k : CORDS) put(h, rope(p, *k)); if (p.y < 0.42f) footing(p, h, PILE, 0.018f, 0.045f, 95); }
-static bool sew() { for (const strand* k : CORDS) THIN.push_back(thread(*k, 0.0022f, 5)); return true; }
+static bool sew() { for (const strand* k : CORDS) THIN.push_back(thread(*k, 0.0018f, 7)); return true; }
 static const bool SEWN_ = sew();
 extern "C" void prepare() { cast_thin(1.7f, true); }
 // ==== 往下只管细处和颜色 ====
