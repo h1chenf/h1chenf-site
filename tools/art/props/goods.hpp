@@ -279,7 +279,7 @@ static float ring_of(const hit& q, float* kn, float* rim) {
 	r += 0.007f * gn(V(q.a * 8.0f, q.t * 1.0f + s, q.b * 8.0f), 503) + 0.0022f * gn(V(q.a * 24.0f, q.t * 2.8f + s, q.b * 24.0f), 504);
 	*kn = *rim = 0;
 	for (int i = 0; i < 2; i++) {
-		if (rnd1(q.id, 910 + i) < 0.40f) continue;
+		if (rnd1(q.id, 910 + i) < (q.W < 0.036f ? 0.90f : 0.40f)) continue;                 // 窄料是挑过的，少有节
 		float tk = (rnd1(q.id, 920 + i) * 1.6f - 0.8f) * q.L, ak = (rnd1(q.id, 930 + i) - 0.5f) * 1.3f * q.W, size = 0.007f + 0.009f * rnd1(q.id, 940 + i);
 		float d = std::sqrt(sqr(q.a - ak) + sqr((q.t - tk) * 0.70f));
 		if (d > size * 5.0f) continue;
