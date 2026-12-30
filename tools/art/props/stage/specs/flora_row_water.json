@@ -11,21 +11,30 @@
    "plant": 1
   },
   {
-   "glb": "@MODELS@/zc_lotus_a.glb",
+   "glb": "@MODELS@/zc_reed_b.glb",
    "tex": "@TEX@",
    "at": [
-    5.8,
+    6.35,
     0.0,
     -0.3
    ],
-   "plant": 1,
-   "sway": 0.35
+   "plant": 1
+  },
+  {
+   "glb": "@MODELS@/zc_reed_c.glb",
+   "tex": "@TEX@",
+   "at": [
+    10.65,
+    0.0,
+    -0.3
+   ],
+   "plant": 1
   },
   {
    "glb": "@MODELS@/zc_typha_a.glb",
    "tex": "@TEX@",
    "at": [
-    8.82,
+    12.87,
     0.0,
     -0.3
    ],
@@ -33,43 +42,53 @@
    "sway": 0.8
   },
   {
-   "glb": "@MODELS@/zc_sward_a.glb",
+   "glb": "@MODELS@/zc_typha_b.glb",
    "tex": "@TEX@",
    "at": [
-    11.75,
+    15.65,
+    0.0,
+    -0.3
+   ],
+   "plant": 1,
+   "sway": 0.8
+  },
+  {
+   "glb": "@MODELS@/zc_reed_d.glb",
+   "tex": "@TEX@",
+   "at": [
+    18.75,
     0.0,
     -0.3
    ],
    "plant": 1
   },
   {
-   "glb": "@MODELS@/zc_fern_a.glb",
+   "glb": "@MODELS@/zc_rush_a.glb",
    "tex": "@TEX@",
    "at": [
-    13.64,
-    0.62,
+    21.15,
+    0.0,
     -0.3
    ],
-   "plant": 1,
-   "sway": 0.6
+   "plant": 1
   },
   {
-   "glb": "@MODELS@/zc_moss_a.glb",
+   "glb": "@MODELS@/zc_calamus_a.glb",
    "tex": "@TEX@",
    "at": [
-    14.99,
-    0.62,
+    23.0,
+    0.0,
     -0.3
    ],
-   "moss": 1
+   "plant": 1
   }
  ],
  "shots": [
   {
-   "name": "black",
+   "name": "row_water",
    "view": 3.6,
    "at": [
-    7.645000000000001,
+    11.735000000000001,
     0,
     0
    ],
@@ -82,7 +101,7 @@
    "dof": false,
    "size": [
     1920,
-    411
+    276
    ]
   }
  ]

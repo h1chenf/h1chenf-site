@@ -4,11 +4,11 @@ extends Node3D
 ##
 ## 用法：shot.sh <清单.json> <出图文件夹> [--only=名字,名字]。照 specs/template.json 改一份自己的清单
 ## 清单：{"land": {…}, "items": [{…}], "shots": [{…}]}
-##   land：地和水，照残石古亭那一间：石板路（z -0.9 到 2）、路后头往下溜的荒地、路前头的泥坡、水。{"tex": 贴图文件夹, "path": 假, "bank": 假, "back": 假, "water": 水面多高，假 = 没有}
+##   land：地和水，照残石古亭那一间：石板路（z -0.9 到 2）、路后头往下溜的荒地、路前头的泥坡、水。{"tex": 贴图文件夹, "path": 假, "bank": 假, "back": 假, "water": 水面多高，假 = 没有, "water_z": [从, 到]}
 ##   items：glb（路径，绝对的也行）、piece（哪一块，不写 = 全部）、at [x,y,z]、turn [左右转,前后倒,左右歪]（度）、scale、flip（左右翻过来）、
 ##          tex（贴图文件夹）、wet（淋湿几成）、damp（1 = 用湿痕图）、lift（明暗乘几）、bump、rough、leaf（草叶：两面都画，背光透一点亮）、
 ##          grime（1 = 顶点色的红当暗）、shadow（假 = 不投影子）、
-##          plant（1 = 草木：跟着风动、淋雨、背光透亮，点色怎么用写在 surface_plant.gdshader 开头；不投影子）、sway（多爱动）、through（透几成）、dip（1 = 站在水里的，水下那截不进倒影）、
+##          plant（1 = 草木：跟着风动、淋雨、背光透亮，点色怎么用写在 surface_plant.gdshader 开头；不投影子）、sway（多爱动）、through（透几成）、
 ##          moss（1 = 青苔 zc_moss：点色的红 = 长满几成，边上照贴图里的高低去露，见 surface_moss.gdshader；不投影子）
 ##   shots：name、view（一屏竖着几米：平时 10.5，特写 7.875，近看 3.2）、at [x, 脚下的 y, z]（画面里那块地的中间）、foot（脚在画面从下往上几成，默认 0.30）、
 ##          hero（[x, z]，不写就没有人）、lamp（[x,y,z] 点一盏灯）、rain（真假）、wind（草木吃多大的风，1 是平时，0 停）、black（涂黑看影子）、dof（假 = 别虚）、tilt、turn（镜头绕着看的角度，只有近看用）、size [宽,高]
@@ -40,6 +40,7 @@ var damp: FogVolume                  # 灯跟前的潮气
 var post: ColorRect
 var rain: Node3D
 var water: Node3D
+var water_top: float = -1000.0          # 水面多高，没有水就是很深的底下
 var black: StandardMaterial3D           # 涂黑影子用的
 var skins: Dictionary[String, ShaderMaterial] = {}
 var _imgs: Dictionary[String, Texture2D] = {}
@@ -88,7 +89,11 @@ func _shoot(spec: Dictionary) -> void:
 		var size: Array = s.get("size", [1920, 1080])
 		get_window().size = Vector2i(int(size[0]), int(size[1]))
 		_aim(s)
+		# 雾是一帧帧攒匀的，换了机位就从零攒，头几十帧是薄的。先足量算一帧不给看，后头几帧再平均进去（技术美术 5682018 的办法）
+		env.volumetric_fog_temporal_reprojection_amount = 0.0
+		RenderingServer.force_draw(false)
 		for i: int in int(s.get("wait", 12)):
+			env.volumetric_fog_temporal_reprojection_amount = minf((i + 1.0) / (i + 2.0), 0.9)
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		var img: Image = get_viewport().get_texture().get_image()
@@ -243,7 +248,9 @@ func _glb(path: String) -> Node:
 func _skin(it: Dictionary, mat: String) -> ShaderMaterial:
 	var dir: String = it.get("tex", str(it["glb"]).get_base_dir().path_join("../tex"))
 	var name_: String = it.get("mat", mat)
-	var key: String = "%s/%s|%s" % [dir, name_, [it.get("wet", 0.35), it.get("damp", 0), it.get("lift", 1.0), it.get("bump", 1.0), it.get("rough", 1.0), it.get("leaf", false), it.get("grime", 0), it.get("plant", 0), it.get("moss", 0), it.get("sway", 1.0), it.get("through", 0.9), it.get("dip", 0)]]
+	if not FileAccess.file_exists(dir.path_join(name_ + "_alb.jpg")) and not FileAccess.file_exists(dir.path_join(name_ + "_alb.png")):
+		name_ = str(it["glb"]).get_file().get_basename()      # 扫描件的网格名后头多一截，贴图照文件名找
+	var key: String = "%s/%s|%s" % [dir, name_, [it.get("wet", 0.35), it.get("damp", 0), it.get("lift", 1.0), it.get("bump", 1.0), it.get("rough", 1.0), it.get("leaf", false), it.get("grime", 0), it.get("far", {}), it.get("grain", {}), it.get("plant", 0), it.get("moss", 0), it.get("sway", 1.0), it.get("through", 0.9)]]
 	if skins.has(key):
 		return skins[key]
 	var m: ShaderMaterial = ShaderMaterial.new()
@@ -253,10 +260,10 @@ func _skin(it: Dictionary, mat: String) -> ShaderMaterial:
 		m.shader = S_PLANT
 		m.set_shader_parameter("sway", float(it.get("sway", 1.0)))
 		m.set_shader_parameter("through", float(it.get("through", 0.9)))
-		m.set_shader_parameter("dip", float(it.get("dip", 0)))
 	if it.get("moss", 0):
 		m.shader = S_MOSS
 	m.set_shader_parameter("tile", Vector3.ONE)
+	m.set_shader_parameter("water_top", water_top)
 	m.set_shader_parameter("albedo_tex", _tex(alb, false))
 	m.set_shader_parameter("normal_tex", _tex(_find(dir, name_, "nor"), true))
 	m.set_shader_parameter("arm_tex", _tex(_find(dir, name_, "arm"), false))
@@ -266,6 +273,15 @@ func _skin(it: Dictionary, mat: String) -> ShaderMaterial:
 	m.set_shader_parameter("lift", float(it.get("lift", 1.0)))
 	m.set_shader_parameter("bump", float(it.get("bump", 1.0)))
 	m.set_shader_parameter("rough_mul", float(it.get("rough", 1.0)))
+	var far: Dictionary = it.get("far", {})                 # 远处的自己带一层雾："far": {"haze": 0.12, "haze_foot": 0.28, "haze_from": -0.6, …}，名字照 surface.gdshaderinc
+	for k: String in far:
+		m.set_shader_parameter(k, float(far[k]))
+	var fine: Dictionary = it.get("grain", {})              # 贴近看的细粒："grain": {"tex": "@TEX@/zc_grain_….png", "tile": 2.7, "bump": 0.6, "tone": 0.6}
+	if not fine.is_empty():
+		m.set_shader_parameter("grain_tex", _tex(fine["tex"], false))
+		m.set_shader_parameter("grain_tile", float(fine.get("tile", 2.0)))
+		m.set_shader_parameter("grain_bump", float(fine.get("bump", 0.6)))
+		m.set_shader_parameter("grain_tone", float(fine.get("tone", 0.6)))
 	skins[key] = m
 	return m
 
@@ -304,7 +320,7 @@ func _hero() -> void:
 
 ## 地：照残石古亭那一间的摆法。人走的是一条石板路，路后头的荒地往下溜，化进雾里（不留一条横线卡在人头上），
 ## 路前头一道泥坡下到水里，水映得出后头的东西。东西自己带路、带坡、带水岸的，把对应的那一样关掉。
-##   land：{"tex": 贴图文件夹, "path": 真假, "bank": 真假, "back": 真假, "water": 水面多高（不写就 -0.34，false = 没有水）}
+##   land：{"tex": 贴图文件夹, "path": 真假, "bank": 真假, "back": 真假, "water": 水面多高（不写就 -0.34，false = 没有水），"water_z": [从 z 几, 到 z 几]（不写就只铺在路前头 2.1 到 18）}
 func _land(q: Dictionary) -> void:
 	var dir: String = q.get("tex", "")
 	var lump: FastNoiseLite = FastNoiseLite.new()
@@ -324,7 +340,9 @@ func _land(q: Dictionary) -> void:
 			var t: float = (z - 2.0) / 1.25
 			return 0.035 * smoothstep(0.0, 0.15, t) - 0.62 * smoothstep(0.10, 1.15, t + 0.16 * lump.get_noise_2d(x * 0.8, 40.0)) + 0.06 * lump.get_noise_2d(x * 1.7, z * 2.6 + 9.0))
 	if top is float:
-		water = Mirror.new(top, 2.1, 18.0)
+		var wz: Array = q.get("water_z", [2.1, 18.0])
+		water_top = top
+		water = Mirror.new(top, wz[0], wz[1])
 		water.use_air(env)
 		water.add_to_group("地")
 		add_child(water)

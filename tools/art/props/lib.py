@@ -13,7 +13,7 @@ CUT = '// ==== 往下'          # .cpp 里这一行往上是大形：没改就�
 def big_shape(file, seen):
     """管大形的那些字：这个文件里 CUT 往上的，加上它在那上头包进来的"""
     s = open(os.path.join(HERE, file), encoding='utf8').read().split(CUT)[0]
-    for x in re.findall(r'#include "([^"]+)"', s):
+    for x in re.findall(r'^\s*#include "([^"]+)"', s, re.M):
         if x not in seen:
             seen.add(x)
             s += big_shape(x, seen)
@@ -32,17 +32,19 @@ class Shape:
         L.grid.argtypes = [f, f, f, f, i, i, i, F]
         L.settle.argtypes = [i, F, F, f, i]
         L.raster.argtypes = [i, F, i, i, f, I, F]
-        L.bake.argtypes = [i, F, F, f, f, i, f, F]
+        L.bake.argtypes = [i, I, F, F, f, f, i, f, F]
         L.look.argtypes = [i, i, f, f, f, f, f, f, i, i, F]
         src = big_shape(name + '.cpp', set())
         os.makedirs(os.path.join(OUT, 'keep'), exist_ok=True)
-        path = self.kept = os.path.join(OUT, 'keep', '%s-%s.bin' % (name, hashlib.md5(src.encode()).hexdigest()[:10]))
+        path = self.kept = os.path.join(OUT, 'keep', '%s%s-%s.bin' % (name, '@form' if os.environ.get('TAPER_FORM') else '@' + os.environ['TAPER_COARSE'] if os.environ.get('TAPER_COARSE') else '', hashlib.md5(src.encode()).hexdigest()[:10]))
+        if hasattr(L, 'ready'):                              # 每回载进来都要先摆好的（散石头各停在哪儿、弯木头怎么弯）；prepare 用上次存的就不跑了
+            L.ready()
         if hasattr(L, 'prepare'):
             L.keep.argtypes = L.recall.argtypes = [C.c_char_p]
             if not L.recall(path.encode()):
                 L.prepare()
                 for old in os.listdir(os.path.dirname(path)):
-                    if old.startswith(name + '-'):
+                    if old.startswith(os.path.basename(path).rsplit('-', 1)[0] + '-'):
                         os.remove(os.path.join(os.path.dirname(path), old))
                 L.keep(path.encode())
         b = np.zeros(6, np.float32)
@@ -66,8 +68,8 @@ class Shape:
 
     # ---------------- 网格：形状函数直接落到游戏里跑的面数 ----------------
 
-    def mesh(self, faces, step=0.008, smooth=0.6, close=False, window=None, front=False, thick=False):
-        """faces = 要多少个三角；step = 问形状的格子多密（米）；smooth = 小于一格的起伏先抹掉，留给贴图"""
+    def mesh(self, faces, step=0.008, smooth=0.6, close=False, window=None, front=False, thick=False, least=0.02):
+        """faces = 要多少个三角；step = 问形状的格子多密（米）；smooth = 小于一格的起伏先抹掉，留给贴图；least = 面数不到最大那块几成的零碎不要"""
         import fast_simplification as fs
         from scipy.ndimage import gaussian_filter
         from skimage.measure import marching_cubes
@@ -90,7 +92,7 @@ class Shape:
         a = signed(v, f)
         if a < 0:
             f = f[:, ::-1].copy()
-        v, f = biggest(v, f)
+        v, f = biggest(v, f, least)
         if front:                                              # 镜头只从前头、上头看：朝后、朝下的面不要
             n = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
             n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
@@ -335,11 +337,15 @@ def tangents(v, f, uv, n):
 
 # ---------------- 烘 ----------------
 
-def bake(shape, v, f, uv, n, t, size, reach=0.03, eps=0.0009, rays=20, ao_reach=0.45, grow=1.5):
+def bake(shape, v, f, uv, n, t, size, reach=0.03, eps=0.0009, rays=20, ao_reach=0.45, grow=1.5, fine=1):
     """返回 (哪些像素, 12 个数)。算法线贴图用的是引擎里同一套拼法，两边对得上"""
     tri, ba = np.zeros(size * size, np.int32), np.zeros(size * size * 2, np.float32)
     shape.L.raster(len(f), uv[f].reshape(-1).astype(np.float32).copy(), size, size, grow, tri, ba)
     at = np.flatnonzero(tri >= 0)
+    lot = at // size // fine * size + at % size // fine        # 最后缩成一个像素的那 fine×fine 个排到一起
+    order = np.argsort(lot, kind='stable')
+    at, lot = at[order], lot[order]
+    run = np.concatenate([[0], np.flatnonzero(np.diff(lot)) + 1, [len(at)]]).astype(np.int32)
     b = ba.reshape(-1, 2)[at]
     b = np.concatenate([b, 1 - b.sum(1, keepdims=True)], 1)
     ft = f[tri[at]]
@@ -348,7 +354,7 @@ def bake(shape, v, f, uv, n, t, size, reach=0.03, eps=0.0009, rays=20, ao_reach=
     P, N, T = mixin(v), unit(mixin(n)), unit(mixin(t[:, :3]))
     B = unit(mixin(np.cross(n, t[:, :3]) * t[:, 3:4]))
     out = np.zeros((len(at), 12), np.float32)
-    shape.L.bake(len(at), P.astype(np.float32).copy(), N.astype(np.float32).copy(), reach, eps, rays, ao_reach, out)
+    shape.L.bake(len(run) - 1, run, P.astype(np.float32).copy(), N.astype(np.float32).copy(), reach, eps, rays, ao_reach, out)
     M = np.stack([T, B, N], 2)
     q = np.linalg.solve(M, out[:, 1:4].astype(np.float64)[:, :, None])[:, :, 0]
     q[:, 2] = np.maximum(q[:, 2], 0.04)

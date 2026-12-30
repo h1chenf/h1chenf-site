@@ -1,0 +1,73 @@
+{
+ "items": [
+  {
+   "glb": "@MODELS@/zc_reed_b.glb",
+   "tex": "@TEX@",
+   "at": [
+    37.0,
+    -0.34,
+    3.9
+   ],
+   "plant": 1
+  },
+  {
+   "glb": "@MODELS@/zc_reed_c.glb",
+   "tex": "@TEX@",
+   "at": [
+    24.6,
+    -0.34,
+    3.9
+   ],
+   "plant": 1
+  },
+  {
+   "glb": "@MODELS@/zc_reed_d.glb",
+   "tex": "@TEX@",
+   "at": [
+    25.4,
+    -0.34,
+    4.6
+   ],
+   "plant": 1
+  }
+ ],
+ "shots": [
+  {
+   "view": 3.2,
+   "foot": 0.1,
+   "dof": false,
+   "rain": true,
+   "wait": 8,
+   "size": [
+    1440,
+    1080
+   ],
+   "name": "reed_b",
+   "at": [
+    37.0,
+    -0.34,
+    3.9
+   ]
+  },
+  {
+   "view": 3.2,
+   "foot": 0.1,
+   "dof": false,
+   "rain": true,
+   "wait": 8,
+   "size": [
+    1440,
+    1080
+   ],
+   "name": "reed_cd",
+   "at": [
+    24.6,
+    -0.34,
+    3.9
+   ]
+  }
+ ],
+ "land": {
+  "tex": "@STOCK@/tex"
+ }
+}

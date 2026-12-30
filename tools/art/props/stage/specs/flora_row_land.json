@@ -1,0 +1,128 @@
+{
+ "items": [
+  {
+   "glb": "@MODELS@/zc_umbel_a.glb",
+   "tex": "@TEX@",
+   "at": [
+    1.82,
+    0.0,
+    -0.3
+   ],
+   "plant": 1
+  },
+  {
+   "glb": "@MODELS@/zc_teasel_a.glb",
+   "tex": "@TEX@",
+   "at": [
+    3.43,
+    0.0,
+    -0.3
+   ],
+   "plant": 1
+  },
+  {
+   "glb": "@MODELS@/zc_thistle_a.glb",
+   "tex": "@TEX@",
+   "at": [
+    4.75,
+    0.0,
+    -0.3
+   ],
+   "plant": 1
+  },
+  {
+   "glb": "@MODELS@/zc_dock_a.glb",
+   "tex": "@TEX@",
+   "at": [
+    5.99,
+    0.0,
+    -0.3
+   ],
+   "plant": 1
+  },
+  {
+   "glb": "@MODELS@/zc_fern_b.glb",
+   "tex": "@TEX@",
+   "at": [
+    7.93,
+    0.0,
+    -0.3
+   ],
+   "plant": 1,
+   "sway": 0.6
+  },
+  {
+   "glb": "@MODELS@/zc_sward_a.glb",
+   "tex": "@TEX@",
+   "at": [
+    10.1,
+    0.0,
+    -0.3
+   ],
+   "plant": 1
+  },
+  {
+   "glb": "@MODELS@/zc_sward_b.glb",
+   "tex": "@TEX@",
+   "at": [
+    12.17,
+    0.98,
+    -0.3
+   ],
+   "plant": 1
+  },
+  {
+   "glb": "@MODELS@/zc_sward_c.glb",
+   "tex": "@TEX@",
+   "at": [
+    15.43,
+    0.0,
+    -0.3
+   ],
+   "plant": 1
+  },
+  {
+   "glb": "@MODELS@/zc_litter_a.glb",
+   "tex": "@TEX@",
+   "at": [
+    18.66,
+    0.0,
+    -0.3
+   ],
+   "plant": 1
+  },
+  {
+   "glb": "@MODELS@/zc_fern_a.glb",
+   "tex": "@TEX@",
+   "at": [
+    20.87,
+    0.62,
+    -0.3
+   ],
+   "plant": 1,
+   "sway": 0.6
+  }
+ ],
+ "shots": [
+  {
+   "name": "row_land",
+   "view": 3.6,
+   "at": [
+    10.534999999999998,
+    0,
+    0
+   ],
+   "foot": 0.12,
+   "hero": [
+    0.0,
+    0.0
+   ],
+   "black": true,
+   "dof": false,
+   "size": [
+    1920,
+    306
+   ]
+  }
+ ]
+}

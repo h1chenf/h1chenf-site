@@ -7,11 +7,15 @@
 //   SPLIT[]     干裂的长缝：朝哪边、从 t0 到 t1、多宽、多深
 //   RINGW       一圈年轮多宽（米）。比真的宽一倍，镜头里才看得见
 //   RELIEF      硬的比软的高出多少（米）
-//   damp_at(p, q)  潮气洇到哪儿：1 发黑，0 干的
+//   damp_at(p, q)  潮气洇到哪儿：1 发黑，0 干的。0.75 往上的地方烂透了，裂成一小块一小块的
+//   raw(p, q)   新撕开的茬（0 到 1）：颜色浅、毛的。写 .cpp 时先 #define RAW 再写 raw()，不写就是没有
+// 边上磕掉的长木片：prepare() 里 knock(G, 几口, 小, 大, 种子, 哪儿, false, 1.0f, along)，along(p) 答纹理朝哪边
 #pragma once
 #include "core.hpp"
 
-
+#ifndef WETWOOD
+#define WETWOOD 0.40f                // 挂着水的木头多滑
+#endif
 #ifndef CALM
 #define CALM(q) 0.0f                 // 光着、几乎没纹的地方：1 最光。枯树要留出三分之一
 #endif
@@ -38,7 +42,9 @@ static inline float knot_at(const tim& q, float* rim) {
 		float c = std::cos(k.ang * 0.01745329f), s = std::sin(k.ang * 0.01745329f), a = q.a - PITH[0], b = q.b - PITH[1], out = a * c + b * s;
 		if (out < 0) continue;
 		float side = -a * s + b * c, d = std::sqrt(side * side + sqr((q.t - k.t - out * 0.25f) * 0.72f));
-		w = std::fmax(w, step01(k.size * 1.05f, k.size * 0.80f, d)); *rim = std::fmax(*rim, bell(d - k.size * 0.98f, k.size * 0.13f));
+		// 不是正圆，外头那圈缝也是断断续续的，不然像贴上去的一只眼睛
+		d *= 1.0f + 0.22f * gn(V(side / k.size * 0.9f, (q.t - k.t) / k.size * 0.7f, k.ang), 505) + 0.08f * gn(V(side / k.size * 3.0f, (q.t - k.t) / k.size * 3.0f, k.ang), 506);
+		w = std::fmax(w, step01(k.size * 1.05f, k.size * 0.80f, d)); *rim = std::fmax(*rim, bell(d - k.size * 0.98f, k.size * 0.10f) * mix(0.10f, 0.85f, step01(-0.15f, 0.30f, gn(V(side / k.size * 1.3f, (q.t - k.t) / k.size * 1.1f, k.ang + 9.0f), 507))));
 	}
 	return w;
 }
@@ -95,6 +101,12 @@ static float wood_skin(v3 p, float d) {
 	d += 0.0011f * gn(V(q.a * 170.0f, q.t * 5.0f, q.b * 170.0f), 523) + 0.0009f * gn(V(q.a * 330.0f, q.t * 12.0f, q.b * 330.0f), 524);
 	float hair = std::fabs(gn(V(q.a * 52.0f, q.t * 1.5f, q.b * 52.0f), 525));
 	d += 0.0042f * (1.0f - 0.9f * CALM(q)) * step01(0.055f, 0.0f, hair) * step01(-0.05f, 0.25f, gn(V(q.a * 9.0f, q.t * 2.6f, q.b * 9.0f), 526));
+	// 烂透的地方：顺着纹、横着纹裂成一小块一小块，块和块之间缩开一道缝，有的整块掉了
+	float rot = step01(0.62f, 0.88f, damp_at(p, frame(p)) + 0.22f * gn(V(q.a * 14.0f, q.t * 5.0f, q.b * 14.0f), 561)) * (1.0f - kn);
+	if (rot > 0) {
+		float seam, e = blocks(V(q.a + 0.005f * gn(V(q.a * 22.0f, q.t * 14.0f, q.b * 22.0f), 562), q.t + 0.006f * gn(V(q.a * 24.0f, q.t * 11.0f, q.b * 24.0f), 563), q.b + 0.005f * gn(V(q.a * 22.0f, q.t * 13.0f, q.b * 22.0f), 564)), V(0.030f, 0.036f, 0.030f), 565, &seam);
+		d += rot * (0.0052f * bell(seam, 0.0021f) + 0.0040f * step01(0.70f, 0.95f, e) + 0.0012f * e);
+	}
 	// 虫眼
 	cell w = worley(V(q.a * 42.0f, q.t * 30.0f, q.b * 42.0f), 527);
 	d += 0.0060f * step01(0.16f, 0.09f, w.f1) * (rnd(w.id) < 0.35f ? 1.0f : 0.0f) * step01(0.15f, 0.35f, gn(V(q.a * 4.0f, q.t * 2.2f, q.b * 4.0f), 528));
@@ -119,8 +131,18 @@ static Paint wood_paint(v3 p, v3 n, float flow, float cave, float edge) {
 	// 朝天的面、裂缝里头长苔
 	float m = step01(0.35f, 0.80f, n.y) * step01(0.0f, 0.30f, gn(p * 6.0f, 536) + 0.25f * soak) * 0.85f;
 	a = mix(a, V(0.085f, 0.110f, 0.052f) * (1.0f + 0.8f * gn(p * 80.0f, 537)) * mix(1.0f, 0.4f, cave), m);
+	// 干湿：淋着的发黑发亮，背着雨的是干的，银灰、糙。湿的地方水挂在硬的那几道棱上，高光是一丝一丝顺着纹的，不是一片油
+	float beat = rained(p, n) * sat(0.30f + 0.95f * (n.y * 0.98f + n.x * 0.17f)), rag = fbm(V(q.a * 40.0f, q.t * 3.0f, q.b * 40.0f), 3, 538, 0.6f);
+	float wet = step01(0.22f, 0.62f, beat + 0.80f * sat(flow * (1.0f + 0.6f * comb)) + 0.45f * soak + 0.22f * comb * 0.5f + 0.20f * rag);
+	float torn_ = 0;
+#ifdef RAW
+	torn_ = raw(p, q);
+	a = mix(a, V(1.10f, 1.0f, 0.80f) * (0.42f * (0.70f + 0.45f * h + 0.35f * rag)) * mix(1.0f, 0.30f, cave), 0.75f * torn_ * (1.0f - 0.6f * soak));
+#endif
+	a = a * mix(1.25f, 0.80f, wet);
 	c.alb = V(clampf(a.x, 0.015f, 0.7f), clampf(a.y, 0.015f, 0.7f), clampf(a.z, 0.015f, 0.7f));
-	c.rough = mix(mix(0.86f, 0.66f, soak), 0.96f, m);
-	c.damp = sat(0.25f + 0.65f * soak + 0.4f * sat(flow) + 0.3f * cave - 0.3f * edge) * mix(1.0f, 0.55f, m);
+	float slick = wet * mix(0.45f, 1.0f, h) * mix(0.60f, 1.0f, step01(-0.25f, 0.30f, gn(V(q.a * 90.0f, q.t * 9.0f, q.b * 90.0f), 539))) * (1.0f - 0.6f * cave) * (1.0f - 0.5f * torn_);
+	c.rough = mix(mix(0.92f, WETWOOD, slick), 0.96f, m);
+	c.damp = sat(0.85f * wet + 0.30f * soak + 0.25f * cave * wet - 0.25f * edge) * mix(1.0f, 0.55f, m);
 	return c;
 }

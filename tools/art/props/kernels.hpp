@@ -147,7 +147,7 @@ extern "C" int raster(int nt, const float* uv, int W, int H, float grow, int* tr
 	return count;
 }
 
-// 缝里多暗：朝四面八方看出去，看得见多少天。地面（y = 0）也挡一半。
+// 缝里多暗：朝四面八方看出去，看得见多少天。地是湿的、黑的，朝下看只还回来两成：背光的正面上，往上仰的亮一点，往下翻的暗一点，形就出来了。
 static float open_sky(v3 p, v3 n, int rays, float reach, uint32_t seed, float (*f)(v3), float start) {
 	v3 t = norm(std::fabs(n.y) < 0.9f ? cross(n, V(0, 1, 0)) : cross(n, V(1, 0, 0))), b = cross(n, t);
 	float sum = 0;
@@ -158,7 +158,7 @@ static float open_sky(v3 p, v3 n, int rays, float reach, uint32_t seed, float (*
 		float s = start; float vis = 1.0f;
 		for (int k = 0; k < 24 && s < reach; k++) {
 			v3 q = p + d * s;
-			if (q.y < FLOOR_Y) { vis = 0.45f; break; }
+			if (q.y < FLOOR_Y) { vis = 0.22f; break; }
 			float h = f(q);
 			if (h < start * 0.15f) { vis = sat(s / reach) * 0.6f; break; }
 			s += std::max(h * 0.85f, start * 0.6f);
@@ -182,39 +182,59 @@ static inline void relief(v3 q, v3 g, float& cave, float& edge) {
 
 // 每个像素：从低面往外往里找到真正的表面，记下朝向、高低、缝暗、颜色、糙度、湿痕。
 // p、n 低面上的位置和朝向；out 每个像素 12 个数：位置差、朝向 3、缝暗、颜色 3、糙、湿、水流、凹凸
-extern "C" void bake(int n, const float* p, const float* nn, float reach, float eps, int rays, float ao_reach, float* out) {
-	#pragma omp parallel for schedule(dynamic, 256)
-	for (int i = 0; i < n; i++) {
-		v3 a = V(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]), d = norm(V(nn[i * 3], nn[i * 3 + 1], nn[i * 3 + 2]));
-		// 从外头往里走，碰到的第一个面
-		float t = reach; bool hit = false;
-		for (int s = 0; s < 40; s++) { float h = skin(a + d * t); if (h < eps * 0.25f) { hit = true; break; } t -= std::max(h * 0.8f, eps * 0.4f); if (t < -reach) break; }
-		if (!hit) t = -clampf(body(a), -reach, reach);
-		v3 q = a + d * t;
-		v3 g = slope(skin, q, eps);
-		if (dot(g, d) < 0.05f) { v3 c = g + d * (0.05f - dot(g, d)); g = norm(c); }      // 翻到背面去的收回来，不然法线图里装不下
-		float ao = open_sky(q + g * eps, g, rays, ao_reach, mixh(i), body, 0.006f);
-		float cave, edge; relief(q, g, cave, edge);
-		float flow = FLOW.at(q + g * (FLOW.h * 0.3f));
-		Paint c = paint(q, g, flow, ao, cave, edge);
-		float* o = out + (size_t)i * 12;
-		o[0] = t; o[1] = g.x; o[2] = g.y; o[3] = g.z; o[4] = sat(ao * mix(1.0f, 0.45f, cave)); o[5] = c.alb.x; o[6] = c.alb.y; o[7] = c.alb.z; o[8] = c.rough; o[9] = c.damp; o[10] = flow; o[11] = cave;
+// run：最后要缩成一个像素的那几个排在一起，第 j 伙是 run[j] 到 run[j+1]。朝向、颜色一个一个算；看天、量凹凸一伙算一回（这两样最慢，又本来就是平缓的）
+extern "C" void bake(int m, const int* run, const float* p, const float* nn, float reach, float eps, int rays, float ao_reach, float* out) {
+	#pragma omp parallel for schedule(dynamic, 64)
+	for (int j = 0; j < m; j++) {
+		float ao = 0, cave = 0, edge = 0;
+		RAINED = -1;
+		for (int i = run[j]; i < run[j + 1]; i++) {
+			v3 a = V(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]), d = norm(V(nn[i * 3], nn[i * 3 + 1], nn[i * 3 + 2]));
+			// 从外头往里走，碰到的第一个面
+			float t = reach, t0 = reach, h0 = -1; bool hit = false;
+			for (int s = 0; s < 40; s++) {
+				float h = skin(a + d * t);
+				if (h < eps * 0.25f) {
+					hit = true;
+					// 细处的深浅跟着厚薄走（木纹就是），一步会跨过头，停在面底下一两毫米，烘出来是一块块黑斑：在上一步和这一步当中把真正的面找回来
+					for (int k = 0; k < 7 && h0 > 0 && h < -eps * 0.25f; k++) {
+						float m = mix(t0, t, clampf(h0 / (h0 - h), 0.1f, 0.9f)), hm = skin(a + d * m);
+						if (hm > eps * 0.25f) { t0 = m; h0 = hm; } else { t = m; h = hm; }
+					}
+					break;
+				}
+				t0 = t; h0 = h;
+				t -= std::max(h * 0.8f, eps * 0.4f);
+				if (t < -reach) break;
+			}
+			if (!hit) t = -clampf(body(a), -reach, reach);
+			v3 q = a + d * t;
+			v3 g = slope(skin, q, eps);
+			if (dot(g, d) < 0.05f) { v3 c = g + d * (0.05f - dot(g, d)); g = norm(c); }      // 翻到背面去的收回来，不然法线图里装不下
+			if (i == run[j]) {
+				ao = open_sky(q + g * (eps + std::max(0.0f, 0.002f - body(q))), g, rays, ao_reach, mixh(j), body, 0.006f);      // 坑底比大形还低几毫米，先抬到大形外头再看，不然头一步就算撞上，烘成一块死黑
+				relief(q, g, cave, edge);
+			}
+			float flow = FLOW.at(q + g * (FLOW.h * 0.3f));
+			Paint c = paint(q, g, flow, ao, cave, edge);
+			float* o = out + (size_t)i * 12;
+			o[0] = t; o[1] = g.x; o[2] = g.y; o[3] = g.z; o[4] = sat(ao * mix(1.0f, 0.45f, cave)); o[5] = c.alb.x; o[6] = c.alb.y; o[7] = c.alb.z; o[8] = c.rough; o[9] = c.damp; o[10] = flow; o[11] = cave;
+		}
 	}
 }
 
 // ---------------- 先看一眼 ----------------
-// 不建网格、不烘贴图，直接照函数画一张小图，光照残亭试验房那三盏：右后上方的逆光、左前的补光、天光。用来定形，定了再烘。
+// 不建网格、不烘贴图，直接照函数画一张小图，光照看样台现在那版：右后上方一道逆光，剩下只有天光。用来定形，定了再烘。
 static float march(v3 o, v3 d, float t0, float t1, float (*f)(v3), float eps) {
 	float t = t0;
 	for (int i = 0; i < 220 && t < t1; i++) { float h = f(o + d * t); if (h < eps) return t; t += h * 0.7f; }
 	return -1.0f;
 }
 extern "C" void look(int w, int h, float cx, float cy, float cz, float view, float turn, float tilt, int fine, int samples, float* out) {
-	v3 key = norm(V(0.45f, 0.55f, -0.70f)), fillv = norm(V(-0.42f, 0.38f, 0.82f));
+	v3 key = norm(V(0.45f, 0.55f, -0.70f));
 	v3 fw = V(-std::sin(turn) * std::cos(tilt), -std::sin(tilt), -std::cos(turn) * std::cos(tilt)), rt = V(std::cos(turn), 0, -std::sin(turn)), up = cross(rt, fw);
 	// 光跟着镜头转：转着看等于转东西，光不动
 	key = rt * key.x + V(0, 1, 0) * key.y - norm(V(fw.x, 0, fw.z)) * key.z;
-	fillv = rt * fillv.x + V(0, 1, 0) * fillv.y - norm(V(fw.x, 0, fw.z)) * fillv.z;
 	float dist = view * 0.5f / 0.17632698f;
 	v3 c = V(cx, cy, cz), eye = c - fw * dist;
 	float rad = len(BOX.hi - BOX.lo) * 0.5f;
@@ -234,23 +254,26 @@ extern "C" void look(int w, int h, float cx, float cy, float cz, float view, flo
 			float col;
 			if (t > 0 && (tg < 0 || t < tg)) {
 				v3 p = eye + d * t, n = slope(f, p, 0.0009f);
-				float ao = open_sky(p + n * 0.002f, n, 14, 0.5f, mixh(x * 9973 + y * 131 + s), body, 0.006f);
+				float ao = open_sky(p + n * std::max(0.002f, 0.002f - body(p)), n, 14, 0.5f, mixh(x * 9973 + y * 131 + s), body, 0.006f);
 				float cave, edge; relief(p, n, cave, edge);
+				RAINED = -1;
 				Paint m = paint(p, n, FLOW.at(p + n * (FLOW.h * 0.3f)), ao, cave, edge);
-				float alb = (m.alb.x * 0.2126f + m.alb.y * 0.7152f + m.alb.z * 0.0722f) * mix(1.0f, 0.52f, m.damp * 0.35f);
-				float sh = dot(n, key) > 0 ? (march(p + n * 0.004f, key, 0.004f, 2.6f, body, 0.0008f) < 0 ? 1.0f : 0.0f) : 0.0f;
-				float lit = 1.7f * std::max(dot(n, key), 0.0f) * sh + 0.30f * std::max(dot(n, fillv), 0.0f) * mix(0.4f, 1.0f, ao) + (0.08f + 0.05f * n.y) * ao;
+				float alb = (m.alb.x * 0.2126f + m.alb.y * 0.7152f + m.alb.z * 0.0722f) * mix(1.0f, 0.52f, m.damp * 0.45f);
+				float sh = dot(n, key) > 0 ? (march(p + n * std::max(0.004f, 0.004f - body(p)), key, 0.004f, 2.6f, body, 0.0008f) < 0 ? 1.0f : 0.0f) : 0.0f;
+				float lit = 1.7f * std::max(dot(n, key), 0.0f) * sh * mix(0.65f, 1.0f, ao) + (0.115f + 0.045f * n.y + 0.030f * dot(n, rt)) * ao;
 				v3 hv = norm(key - d);
-				float rough = mix(m.rough, m.rough * 0.42f, m.damp * 0.35f), a2 = rough * rough; a2 *= a2;
-				float nh = std::max(dot(n, hv), 0.0f), dd = nh * nh * (a2 - 1) + 1;
-				float spec = a2 / (3.14159f * dd * dd) * 0.04f * (0.25f + 4.0f * std::pow(1 - std::max(dot(hv, key), 0.0f), 5.0f)) * std::max(dot(n, key), 0.0f) * sh * 1.7f * 3.14159f * 0.25f;
+				float rough = mix(m.rough, m.rough * 0.42f, m.damp * 0.45f), a2 = rough * rough; a2 *= a2;
+				float nh = std::max(dot(n, hv), 0.0f), dd = nh * nh * (a2 - 1) + 1, nl = std::max(dot(n, key), 0.0f), nv = std::max(-dot(n, d), 0.0001f), aa = rough * rough;
+				float spec = nl * sh * a2 / (3.14159f * dd * dd) * 0.5f / mix(2 * nl * nv, nl + nv, aa) * (0.04f + 0.62f * std::pow(1 - std::max(dot(hv, key), 0.0f), 5.0f)) * 1.7f * 3.14159f;       // 跟看样台的着色器一个算法
+				if (!(spec >= 0)) spec = 0;
+				spec = std::min(spec, 3.0f);
 				col = alb * lit + spec;
 			} else if (tg > 0) {
 				v3 p = eye + d * tg;
 				float ao = open_sky(p + V(0, 0.004f, 0), V(0, 1, 0), 6, 0.6f, mixh(x * 7 + y * 31337 + s), body, 0.01f);
 				float sh = march(p + V(0, 0.004f, 0), key, 0.004f, 3.0f, body, 0.001f) < 0 ? 1.0f : 0.0f;
-				col = mix(0.075f * (0.9f * sh + 0.14f) * ao, 0.17f, sat((-p.z - 1.0f) * 0.05f));
-			} else col = 0.17f;
+				col = mix(0.050f * (0.9f * sh + 0.14f) * ao, 0.24f, sat((-p.z - 1.0f) * 0.05f));
+			} else col = 0.24f;
 			acc += col;
 		}
 		out[(size_t)y * w + x] = acc / samples;
