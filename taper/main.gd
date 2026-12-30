@@ -362,7 +362,7 @@ func _through() -> void:
 		hero.reset(Vector2(x, room.height(x)), hero.facing)
 		hero.hp = hp
 	else:
-		hero.carry(Vector3(by.x, by.y, 0.0))
+		hero.carry(Vector3(float(_way["in"]) - hero.position.x if _way.has("in") else by.x, by.y, 0.0))
 	_people()
 	_begin()
 

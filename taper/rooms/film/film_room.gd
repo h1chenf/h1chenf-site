@@ -11,6 +11,8 @@ extends "res://rooms/room.gd"
 const Stage: GDScript = preload("res://rooms/film/set.gd")
 const Look: GDScript = preload("res://rooms/film/look.gd")
 const Coat: GDScript = preload("res://rooms/film/skin.gd")
+const Chain: GDScript = preload("res://rooms/film/chain.gd")
+const Slope: GDScript = preload("res://rooms/outdoors.gd")
 const SPARK: Array = [Color(1.0, 0.72, 0.36), 9.0, 5.5, 12]     ## 架住那一下的火星：颜色、多亮、照多远（米）、亮几格
 ## 看景的地方：从左头到灯底下。进门头一眼就是整张画，石崖、树、亭子、灯都在里头；走过了灯，镜头再推回平时。
 const SIGHTS: Array[Rect2] = [Rect2(-16.0, -1.0, 17.5, 6.0)]
@@ -21,6 +23,9 @@ var look: Look
 var skin: Coat
 var sparks: bool = true              ## 架住的火星照不照亮四周
 var stops: Array[Array] = [[0, -0.95], [1, 0.4], [2, -0.95], [0, -9.0], [0, 9.0]]        ## 量帧、拍图挨个站的地方：[哪种镜头, 站哪]，见 shoot.gd
+var line: PackedVector2Array = []    ## 路不平的房间从左到右写一串点；空着就是一整块平地
+var way: Slope                       ## 不平的路，碰撞是它算的（引擎在坡上会漏算，见 rooms/outdoors.gd）
+var ends: Vector2 = Vector2.ZERO     ## 两头那堵看不见的墙，脸在哪儿；不写就在房间两边往里四十厘米
 var _flashes: Array[Array] = []      # [灯, 走了几格]
 var _help: bool = true               # 进来以前按键说明亮着没有
 
@@ -40,6 +45,9 @@ func build() -> void:
 	main.picks.keep = false              # 这间里出的招不混进打鹤那间的记录
 	_help = main.hud.help                # 这间是看画面的，进门先不铺那几行字，F2 叫得出来
 	main.hud.help = false
+	if ends == Vector2.ZERO:
+		ends = Vector2(left + 0.4, right - 0.4)
+	Chain.join(self, main.room_id)
 	_floor()
 	stage = _new_stage()
 	stage.name = "布景"
@@ -59,11 +67,22 @@ func build() -> void:
 	main.hero.parried.connect(_on_parried)
 
 
-## 能站的：一整块平地，两头各一堵看不见的墙。有坡的房间改这一处（rooms/edge/）。
+## 能站的：路，两头各一堵看不见的墙。
 func _floor() -> void:
-	solid(Rect2(left - 14.0, -8.0, right - left + 28.0, 8.0))
-	solid(Rect2(left - 14.0, 0.0, 14.4, 24.0))
-	solid(Rect2(right - 0.4, 0.0, 14.4, 24.0))
+	if line.is_empty():
+		solid(Rect2(left - 14.0, -8.0, right - left + 28.0, 8.0))
+	else:
+		way = Slope.new()
+		way.name = "坡"
+		add_child(way)
+		way.ground(line)
+		grade = way.grade
+	solid(Rect2(ends.x - 14.0, floor_min - 1.0, 14.0, 25.0))
+	solid(Rect2(ends.y, floor_min - 1.0, 14.0, 25.0))
+
+
+func height(x: float) -> float:
+	return way.height(x) if way != null else 0.0
 
 
 ## 看得见的那一半用哪一套。照着这间再做一间的，改这一处（rooms/street/）。
@@ -77,6 +96,7 @@ func dress_solid(_b: StaticBody3D, _r: Rect2, _z_back: float, _z_front: float) -
 
 
 func _physics_process(_delta: float) -> void:
+	Chain.step()
 	skin.sweep()
 	for q: Array in _flashes:
 		q[1] += 1
