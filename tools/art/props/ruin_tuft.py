@@ -19,6 +19,8 @@ PLAN = {
     'quern': dict(seed=53, foot=(3, 8), joint=0, top=0, zones=[(0.0, 0.3), (-0.9, -0.6), (0.8, 1.05)]),
     'slip': dict(seed=59, foot=(4, 11), joint=4, top=3, zones=[(0.80, 1.20), (-2.1, -1.6), (1.7, 2.1)]),
     'sweep': dict(seed=61, foot=(3, 8), joint=0, top=0, zones=[(-0.95, -0.35), (1.1, 1.7)]),
+    'gable': dict(seed=67, foot=(5, 16), joint=8, top=3, zones=[(-3.3, -2.7), (0.7, 1.3), (-1.3, -0.8), (2.5, 2.9)]),
+    'window': dict(seed=71, foot=(4, 10), joint=3, top=3, zones=[(-8.3, -7.8), (-7.0, -6.6), (-9.0, -8.6)], keep_off=(-6.35, -4.35)),      # 影子怪贴墙那一段不长草
 }
 
 
@@ -82,6 +84,9 @@ def grow(name):
     # 脚下：从上往下看，落在土上、又紧挨着石头的
     p = box(9000); p[:, 1] = s.hi[1]
     p, n = march(s, p, np.array([0, -1, 0]))
+    off = plan.get('keep_off', (0, 0))                      # 这一段脚下和墙面上不长
+    ok = (p[:, 0] < off[0]) | (p[:, 0] > off[1]) | (p[:, 1] > 2.8)
+    p, n = p[ok], n[ok]
     w = ask(s, p)
     ok = (n[:, 1] > 0.55) & (w[:, 2] < 0.05) & (w[:, 1] > 0.006) & (w[:, 1] < 0.055)
     low = ok & (p[:, 1] < 0.32)
@@ -105,7 +110,7 @@ def grow(name):
         q = box(7000); q[:, 2] = s.hi[2]
         q, n = march(s, q, np.array([0, 0, -1]))
         w = ask(s, q)
-        ok = (w[:, 1] > 0.006) & (w[:, 1] < 0.05) & (q[:, 1] > 0.30) & (n[:, 1] > -0.35)
+        ok = (w[:, 1] > 0.006) & (w[:, 1] < 0.05) & (q[:, 1] > 0.30) & (n[:, 1] > -0.35) & ((q[:, 0] < off[0]) | (q[:, 0] > off[1]))
         for a in scatter(r, q[ok], 0.4 * zone(q[ok]), plan['joint'], 0.40):
             tuft(c, a - [0, 0, 0.010], r.uniform(0.13, 0.22), 6, 0.85)
     m = c.done()

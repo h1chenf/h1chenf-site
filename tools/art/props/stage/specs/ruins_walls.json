@@ -1,0 +1,16 @@
+{
+ "land": {"tex": "@STOCK@/tex"},
+ "items": [
+  {"glb": "@MODELS@/zc_ruin_window.glb", "tex": "@TEX@", "at": [0, -0.02, -3.6], "damp": 1, "wet": 0.45},
+  {"glb": "@MODELS@/zc_ruin_window_tuft.glb", "tex": "@LIB@/贴图", "at": [0, -0.02, -3.6], "damp": 1, "wet": 0.5, "leaf": true, "shadow": false},
+  {"glb": "@MODELS@/zc_ruin_gable.glb", "tex": "@TEX@", "at": [0, -0.02, -3.6], "damp": 1, "wet": 0.45},
+  {"glb": "@MODELS@/zc_ruin_gable_tuft.glb", "tex": "@LIB@/贴图", "at": [0, -0.02, -3.6], "damp": 1, "wet": 0.5, "leaf": true, "shadow": false}
+ ],
+ "shots": [
+  {"name": "walls_14", "view": 14.0, "at": [0.0, 0, 0], "hero": [-3.9, 0.2], "foot": 0.23, "lamp": [7.5, 2.17, 0.0], "lamp_power": 9.0, "fire": true},
+  {"name": "walls_10", "view": 10.5, "at": [-1.6, 0, 0], "hero": [-3.9, 0.2], "foot": 0.23, "lamp": [7.5, 2.17, 0.0], "lamp_power": 9.0, "fire": true},
+  {"name": "walls_8", "view": 7.9, "at": [-4.6, 0, 0], "hero": [-3.4, 0.2], "foot": 0.24, "lamp": [7.5, 2.17, 0.0], "lamp_power": 9.0, "fire": true},
+  {"name": "walls_lamp", "view": 10.5, "at": [5.2, 0, 0], "hero": [6.4, 0.2], "foot": 0.23, "lamp": [7.5, 2.17, 0.0], "lamp_power": 9.0, "fire": true},
+  {"name": "walls_black", "view": 10.5, "at": [-1.6, 0, 0], "hero": [-3.9, 0.2], "foot": 0.23, "black": true}
+ ]
+}

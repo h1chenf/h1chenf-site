@@ -16,4 +16,7 @@ SETS = {
     'zc_ruin_quern': dict(size=1024, rays=14, pieces=[dict(src='ruin_quern', faces=8000, wet=True, dense=1.0, step=0.0048, window={1: (-0.09, 0.92)}, far=0.35, least=0.0015)]),
     'zc_ruin_slip': dict(size=2048, rays=8, pieces=[dict(src='ruin_slip', faces=18000, wet=True, dense=1.0, step=0.0090, window={1: (-0.09, 1.60)}, far=0.45, least=0.0008)]),
     'zc_ruin_sweep': dict(size=2048, rays=10, pieces=[dict(src='ruin_sweep', faces=10000, wet=True, dense=1.0, step=0.0062, window={1: (-0.09, 4.02)}, far=0.35, least=0.0015)]),
+    # ---- 崖脚那间的两面大断墙：用 ruin_wallbake.py 烘，背面少占地方 ----
+    'zc_ruin_gable': dict(size=2048, rays=8, pieces=[dict(src='ruin_gable', faces=20000, wet=True, dense=1.0, step=0.0160, window={1: (-0.09, 8.10)}, far=0.45, least=0.0004)]),
+    'zc_ruin_window': dict(size=2048, rays=8, pieces=[dict(src='ruin_window', faces=20000, wet=True, dense=1.0, step=0.0120, window={1: (-0.09, 3.75)}, far=0.45, least=0.0004)]),
 }

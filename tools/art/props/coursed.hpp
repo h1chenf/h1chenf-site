@@ -49,6 +49,9 @@ template <class L, class R, class Z, class Q> static std::vector<cellstone> cour
 	};
 	for (const hole& o : BIG) if (out > 0) one({{o.x0 + 0.012f, o.y0}, {o.x1 - 0.012f, o.y0 + 0.01f}, {o.x1 - 0.004f, o.y1 - 0.01f}, {o.x0 + 0.004f, o.y1}});
 	for (int k = 0; k < n; k++) {
+#ifdef EACH_COURSE                    // 每一层的石头各自从头数：改这一层，别的层不跟着变
+		q = k * 64; m = 20000 + k * 256;
+#endif
 		const float ym = 0.5f * (Y[k] + Y[k + 1]), h = Y[k + 1] - Y[k];
 		std::vector<std::pair<float, float>> S = {{left(k, ym), right(k, ym)}};
 		std::vector<hole> A = H; if (out > 0) A.insert(A.end(), BIG.begin(), BIG.end());
@@ -77,6 +80,9 @@ template <class L, class R, class Z, class Q> static std::vector<cellstone> cour
 				if (w > 0.40f && h > 0.27f && rnd1(q, seed + 302) > whole + 0.3f * f) {      // 两片摞着，长的那片再断一刀
 					const float l = 0.36f + 0.28f * rnd1(q, seed + 303), r = l + 0.10f * (rnd1(q, seed + 304) - 0.5f);
 					for (int up = 0; up < 2; up++) {
+#ifdef EACH_COURSE
+						if (up && torn > 0 && k + 1 < n && left(k + 1, ym + h) < x1 - 0.10f) {} else      // 上头还压着石头的，这片掉不了
+#endif
 						if (up && torn > 0 && rnd1(q, seed + 309) < 0.55f) continue;                  // 上头那片早掉了
 						auto lay1 = [&](float u0, float u1) { const float torn1 = u0 < 0.01f ? torn : 0.0f; if (up) one({at(u0, mix(l, r, u0)), at(u1, mix(l, r, u1)), at(u1, 1), at(u0, 1)}, torn1); else one({at(u0, 0), at(u1, 0), at(u1, mix(l, r, u1)), at(u0, mix(l, r, u0))}, torn1); };
 						if (w > 0.56f && rnd1(q, seed + 305 + up) < 0.62f) { const float s = 0.34f + 0.32f * rnd1(q, seed + 307 + up); lay1(0, s); lay1(s, 1); } else lay1(0, 1);
@@ -100,8 +106,9 @@ template <class X, class B> static void quoins(const std::vector<float>& Y, cons
 		auto stone = [&](float a, float z1, float z0, int id) {                       // 从 z1（近）到 z0（远），往左伸 a
 			const v3 r = V(a * 0.5f, h - 0.005f, (z1 - z0) * 0.5f - 0.004f);
 			auto j = [&](int q) { return rnd1(q, seed + i * 11 + id) - 0.5f; };
+			const float turn = 0.21f + 0.14f * j(14);                                 // 前排的右面往镜头这边偏十来度：从正前方也看得见一条，接得到右后来的光，竖着连成一道亮边
 			crag(V(x + proud - r.x + 0.022f * j(1), ym, 0.5f * (z0 + z1) + 0.016f * j(2)), r,
-				{{V(0.03f * j(3), 1, 0.03f * j(4)), r.y * 0.99f}, {V(0.03f * j(5), -1, 0.0f), r.y * 0.99f}, {V(1, 0.07f * j(6), 0.06f * j(7)), r.x * 0.98f}, {V(-1, 0.06f * j(8), 0.05f), r.x * 0.98f}, {V(0.05f * j(9), 0.05f * j(10), 1), r.z * 0.98f}, {V(0.05f, 0.05f, -1), r.z * 0.98f}},
+				{{V(0.03f * j(3), 1, 0.03f * j(4)), r.y * 0.99f}, {V(0.03f * j(5), -1, 0.0f), r.y * 0.99f}, id == 1 ? plane{V(1, 0.05f + 0.05f * j(6), turn), (r.x - 0.012f) / std::sqrt(1.0f + turn * turn)} : plane{V(1, 0.07f * j(6), 0.06f * j(7)), r.x * 0.98f}, {V(-1, 0.06f * j(8), 0.05f), r.x * 0.98f}, {V(0.05f * j(9), 0.05f * j(10), 1), r.z * 0.98f}, {V(0.05f, 0.05f, -1), r.z * 0.98f}},
 				seed + i * 11 + id, 1.8f * j(11), 1.5f * j(12), 1.2f * j(13)).wear = 0.014f;
 		};
 		stone(arm_of(i, true), zf + proud, zf - bf, 1);
