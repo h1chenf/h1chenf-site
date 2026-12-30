@@ -5,6 +5,7 @@ static const float CELL = 0.0044f, LOW = 0.24f;
 #define OWNED
 #include "goods.hpp"
 #include "rods.hpp"
+#include "thin.hpp"
 
 static const float Q = 1.5707963f;
 struct seat { v3 c; float yaw, pitch, roll; };
@@ -54,31 +55,45 @@ static const limb STEM = grow({S0, S1, S1 + V(-0.022f, 0.110f, 0.006f), S1 + V(-
 static v3 on(float u) { const strand& k = STEM.k; float at = u * k.s.back(); size_t i = 0; while (i + 2 < k.q.size() && k.s[i + 1] < at) i++; return mix(k.q[i], k.q[i + 1], sat((at - k.s[i]) / std::fmax(k.s[i + 1] - k.s[i], 1e-6f))); }
 // 一根小条子：从主干上斜着分出去，走两步拐一下，慢慢往上抬；每根上头再分一两根细的
 static v3 way(const limb& m, float u, v3* dir) { const strand& k = m.k; float at = u * k.s.back(); size_t i = 0; while (i + 2 < k.q.size() && k.s[i + 1] < at) i++; *dir = norm(k.q[i + 1] - k.q[i]); return mix(k.q[i], k.q[i + 1], sat((at - k.s[i]) / std::fmax(k.s[i + 1] - k.s[i], 1e-6f))); }
-static limb sprig(v3 a, v3 d, float L, float r0, float r1, int id) {
-	d = norm(d); v3 s = norm(cross(d, V(0, 1, 0))), up = V(0, 1, 0); float k = rnd1(id, 751) < 0.5f ? 1.0f : -1.0f; v3 b = a + d * (0.30f * L) + s * (0.035f * L * k), c = b + norm(d + up * 0.30f) * (0.28f * L) - s * (0.070f * L * k), e = c + norm(d + up * 0.75f) * (0.24f * L) + s * (0.045f * L * k), f = e + norm(d + up * 0.55f) * (0.18f * L);
-	return grow({a, b, c, e, f}, {r0, mix(r0, r1, 0.35f), mix(r0, r1, 0.6f), mix(r0, r1, 0.85f), r1}, id, 0.62f, 4);
+// 一根小条子：斜着分出去，慢慢往上抬，每长一片叶子就往反方向拐一下
+static limb sprig(v3 a, v3 d, float L, float r0, float r1, int id, int n) {
+	d = norm(d); v3 s = norm(cross(d, V(0, 1, 0))), p = a; std::vector<v3> k = {a}; std::vector<float> r = {r0};
+	for (int i = 1; i <= n + 1; i++) { float u = i / (float)(n + 1); v3 g = norm(d + V(0, 0.85f * u * u, 0) + s * (0.30f * (i & 1 ? 1.0f : -1.0f))); p = p + g * (L / (n + 1)); k.push_back(p); r.push_back(mix(r0, r1, std::pow(u, 0.8f))); }
+	return grow(k, r, id, 0.62f, 4);
 }
-struct frond { v3 c, d, n; float L, W; int id; };
+// 一片叶子：先是一小截叶柄，再慢慢往下耷拉；q = 当中那道筋的走法，x = 横着的方向
+struct frond { std::vector<v3> q; v3 x, mid; float L, W, far; int id; };
+static float half_(const frond& f, float u) { float x = sat((u - 0.17f) / 0.83f); return u < 0.17f ? 0.0020f : std::fmax(0.0018f, f.W * std::pow(std::sin(3.14159f * std::pow(x, 0.74f)) + 0.001f, 0.90f)); }
 static std::vector<limb> TW; static std::vector<frond> FR;
+static void leaf(v3 c, v3 g, float roll, float droop, float big) {
+	int id = (int)FR.size(); g = norm(g + V(0.30f * (rnd1(id, 756) - 0.5f), 0.24f * (rnd1(id, 752) - 0.5f), 0.30f * (rnd1(id, 757) - 0.5f))); frond f; f.L = (0.082f + 0.030f * rnd1(id, 758)) * big; f.W = f.L * (0.205f + 0.045f * rnd1(id, 759)); f.id = 40 + id;
+	v3 s = norm(cross(g, V(0, 1, 0))), n = cross(s, g); f.x = s * std::cos(roll) + n * std::sin(roll); v3 low = norm(V(g.x * 0.25f, -1.0f, g.z * 0.25f)), p = c - g * 0.002f; f.q = {p};
+	for (int i = 1; i <= 8; i++) { float u = (i - 0.5f) / 8.0f; p = p + norm(mix(g, low, droop * step01(0.02f, 0.72f, u))) * (f.L / 8.0f); f.q.push_back(p); }
+	f.mid = f.q[4]; f.far = 0; for (v3 e : f.q) f.far = std::fmax(f.far, len(e - f.mid)); f.far += f.W * 0.5f; FR.push_back(f);
+}
 static bool plant() {
-	const struct { float u; v3 d; float L; } M[] = {{0.36f, V(-0.95f, 0.62f, 0.25f), 0.205f}, {0.475f, V(0.95f, 0.70f, -0.15f), 0.250f}, {0.585f, V(-0.80f, 0.75f, -0.35f), 0.215f}, {0.70f, V(0.75f, 0.85f, 0.35f), 0.180f}, {0.80f, V(-0.75f, 0.95f, 0.10f), 0.130f}, {0.89f, V(0.55f, 0.95f, -0.25f), 0.085f}};
+	const struct { float u; v3 d; float L; int n; } M[] = {{0.36f, V(-0.95f, 0.50f, 0.25f), 0.235f, 5}, {0.47f, V(0.95f, 0.62f, -0.10f), 0.275f, 6}, {0.575f, V(-0.85f, 0.70f, -0.30f), 0.240f, 5}, {0.69f, V(0.80f, 0.80f, 0.30f), 0.195f, 4}, {0.79f, V(-0.75f, 0.90f, 0.10f), 0.140f, 3}, {0.88f, V(0.60f, 0.95f, -0.20f), 0.095f, 2}};
 	int id = 32;
-	auto hang = [&](v3 c, v3 d, float big) { v3 g = norm(norm(V(d.x, 0, d.z)) + V(0.35f * (rnd1((int)FR.size(), 756) - 0.5f), 0.22f - 0.75f * rnd1(id * 3 + (int)FR.size(), 752), 0.9f * (rnd1((int)FR.size(), 757) - 0.4f))); v3 side = norm(cross(g, V(0, 1, 0)) + V(0, 0.5f * (rnd1((int)FR.size(), 753) - 0.5f), 0)); FR.push_back({c, g, norm(cross(side, g)), (0.046f + 0.020f * rnd1((int)FR.size(), 758)) * big, 0.0132f * big, 40 + (int)FR.size()}); };
 	for (const auto& m : M) {
-		v3 d, a = way(STEM, m.u, &d); limb t = sprig(a, m.d, m.L, 0.0070f, 0.0040f, id++); TW.push_back(t);
-		if (m.L > 0.15f) { v3 e, b = way(t, 0.46f, &e), s = norm(cross(e, V(0, 1, 0))); float g = rnd1(id, 754) < 0.5f ? 1.0f : -1.0f; limb w = sprig(b, e * 0.70f + V(0, 0.22f, 0) + s * (0.95f * g), 0.42f * m.L, 0.0050f, 0.0038f, id++); TW.push_back(w); hang(w.k.q.back(), m.d, 0.85f); }
-		hang(t.k.q.back(), m.d, 1.0f); { v3 e, b = way(t, 0.72f, &e); hang(b, V(m.d.x * 0.5f, 0, m.d.z + 0.8f), 0.9f); if (m.L > 0.12f) { b = way(t, 0.34f, &e); hang(b, V(m.d.x * 0.7f, 0, m.d.z - 0.8f), 0.75f); } }
+		v3 d, a = way(STEM, m.u, &d); limb t = sprig(a, m.d, m.L, 0.0068f, 0.0034f, id++, m.n); TW.push_back(t); float g = rnd1(id, 754) < 0.5f ? 1.0f : -1.0f;
+		for (int i = 1; i <= m.n; i++) { if (rnd1(id * 11 + i, 755) < 0.12f) continue; v3 e, b = way(t, i / (m.n + 1.0f), &e), s = norm(cross(e, V(0, 1, 0))); g = -g; leaf(b, e * 0.55f + s * (0.85f * g) + V(0, 0.20f, 0), 0.5f * (rnd1(id * 11 + i, 760) - 0.5f), 0.80f + 0.25f * rnd1(id * 11 + i, 761), 0.78f + 0.24f * (i / (float)m.n)); }
+		{ v3 e = norm(t.k.q.back() - t.k.q[t.k.q.size() - 3]); leaf(t.k.q.back(), e, (rnd1(id, 762) < 0.5f ? 1.0f : -1.0f) * 0.95f, 0.62f, 0.92f); }
 	}
-	hang(STEM.k.q.back(), V(0.8f, 0, 0.3f), 0.9f); hang(STEM.k.q.back(), V(-0.5f, 0, 0.6f), 0.75f); return true;
+	{ v3 t = STEM.k.q.back(); leaf(t, V(0.75f, 0.45f, 0.40f), 0.7f, 0.80f, 0.95f); leaf(t - V(0.004f, 0.020f, 0), V(-0.60f, 0.35f, 0.75f), -0.2f, 0.85f, 0.90f); leaf(t - V(0.008f, 0.050f, 0), V(0.35f, 0.30f, 0.90f), 0.2f, 0.92f, 0.85f); leaf(t, V(-0.25f, 0.95f, -0.20f), 0.8f, 0.50f, 0.62f); }
+	// 细条子和叶子都单独扫，走格子会断
+	for (const limb& t : TW) { wisp w; w.sides = 4; w.cutoff = true; for (int i : few(t.k.q, 0.0014f)) { w.p.push_back(t.k.q[i]); w.r.push_back(t.r[i]); } THIN.push_back(w); }
+	for (const frond& f : FR) { wisp w; w.sides = 4; w.cutoff = false; w.axis = f.x; w.flat = 0.0028f; for (int i : {0, 1, 2, 3, 4, 6, 7, 8}) { w.p.push_back(f.q[i]); w.r.push_back(half_(f, i / 8.0f)); } THIN.push_back(w); }
+	return true;
 }
 static const bool PLANTED = plant();
-static hit leaves(v3 p) {                                               // 几片叶子，让雨打得耷拉着：当中一道筋，两边往下兜
+static hit leaves(v3 p) {                                               // 叶子让雨打得耷拉着：当中一道筋，两边往下兜
 	hit h; h.mat = OWN; h.d = 9.0f;
 	for (const frond& f : FR) {
-		v3 e = p - f.c; float far = len(e - f.d * (0.5f * f.L)) - 0.85f * f.L; if (far > 0.012f) { h.d = std::fmin(h.d, far); continue; }
-		float x = dot(e, f.d) / f.L, w = dot(e, f.n) + 0.62f * f.L * x * x, v = dot(e, cross(f.n, f.d)), W_ = f.W * std::pow(std::sin(3.14159f * std::pow(sat(x), 0.80f)) + 0.002f, 0.85f);
-		w += 0.35f * std::fabs(v); float th = 0.0030f * (1.0f - 0.55f * sqr(sat(std::fabs(v) / std::fmax(W_, 0.001f)))), d = smax(smax(std::fabs(w) - th, (std::fabs(v) - W_) * 0.75f, 0.0012f), std::fmax(-x, x - 1.0f) * f.L, 0.0010f) * 0.80f;
-		if (d < h.d) { h.d = d; h.id = f.id; h.t = x; h.a = v / f.W; h.b = w; }
+		float far = len(p - f.mid) - f.far; if (far > 0.012f) { h.d = std::fmin(h.d, far); continue; }
+		int at = 0; float w0 = 0, best = 9.0f; for (int i = 0; i + 1 < (int)f.q.size(); i++) { v3 a = f.q[i], b = f.q[i + 1], d = b - a; float w = dot(p - a, d) / dot(d, d), t = sat(w), l = len(p - a - d * t); if (l < best) { best = l; at = i; w0 = i + 2 == (int)f.q.size() ? std::fmax(w, 0.0f) : t; } }
+		v3 d = norm(f.q[at + 1] - f.q[at]), s = norm(f.x - d * dot(f.x, d)), n = cross(s, d), e = p - mix(f.q[at], f.q[at + 1], w0); float u = (at + w0) / 8.0f, v = dot(e, s), w = dot(e, n), W_ = half_(f, u);
+		w += 0.30f * std::fmax(0.0f, std::fabs(v) - 0.002f) - 0.0010f * std::sin(v * 420.0f + 6.0f * u) * sat(std::fabs(v) / 0.008f); float th = 0.0028f * (1.0f - 0.55f * sqr(sat(std::fabs(v) / std::fmax(W_, 0.001f)))), g = smax(smax(std::fabs(w) - th, (std::fabs(v) - W_) * 0.75f, 0.0012f), (u - 1.0f) * f.L, 0.0010f) * 0.80f;
+		if (g < h.d) { h.d = g; h.id = f.id; h.t = u; h.a = v / f.W; h.b = w; }
 	}
 	return h;
 }
@@ -98,7 +113,7 @@ static void build(v3 p, hit& h) {
 		put(h, iron(std::sqrt(sqr(std::sqrt(sqr(e.x - 0.002f) + sqr(e.y)) - 0.0130f) + sqr(e.z)) - 0.0062f, e, 78, 0.1f));
 		v3 g = into(e - V(0.0170f, -0.006f, 0), 0.0f, 0.0f, -0.205f); g.y += 0.050f; put(h, iron(std::sqrt(sqr(std::sqrt(sqr(g.z * 0.90f) + sqr(g.y)) - 0.0500f) + sqr(g.x - 0.05f * g.y)) - 0.0078f, g, 79, 0.25f)); } }
 	// 细条子：W 写大，板子上那种大节疤、裂口就落不到它身上
-	{ hit t = branch(p, STEM, 0.0f); t.W = 0.5f; put(h, t); } for (const limb& m_ : TW) { hit t = branch(p, m_, 0.0f); t.W = 0.5f; put(h, t); } put(h, leaves(p));
+	{ hit t = branch(p, STEM, 0.0f); t.W = 0.5f; put(h, t); } if (!NO_THIN) { for (const limb& m_ : TW) { hit t = branch(p, m_, 0.0f); t.W = 0.5f; put(h, t); } put(h, leaves(p)); }
 	// 苔：盖子左头、靠里、板缝里厚，右头翘起来的地方薄
 	v3 m = lid_(l); if (m.y > -0.01f && m.y < 0.10f && std::fabs(m.x) < R.x + 0.05f && m.z > -0.03f && m.z < 0.46f) {
 		float seam_ = std::fmin(std::fabs(m.z - 0.139f), std::fabs(m.z - 0.290f)), by = 0.80f * step01(0.12f, -0.36f, m.x) + 0.45f * step01(0.20f, 0.02f, m.z) + 0.45f * bell(seam_, 0.022f) + 0.40f * bell(len(V(m.x - HOLE.x, 0, m.z - HOLE.z)), 0.075f) - 0.45f * step01(0.24f, 0.44f, m.x) - 0.25f * step01(0.36f, 0.43f, m.z);

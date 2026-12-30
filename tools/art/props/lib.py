@@ -138,7 +138,7 @@ class Shape:
             N /= np.linalg.norm(N, axis=1, keepdims=True)
             B = np.cross(K, N)
             m, w = len(P), R.max()
-            sides = 8 if w > 0.034 else 6 if w > 0.017 else 5 if w > 0.0105 else 4
+            sides = int(till) if kind == 3 else 8 if w > 0.034 else 6 if w > 0.017 else 5 if w > 0.0105 else 4      # 3 = 几棱由那一件自己说（thin.hpp）
             a = np.arange(sides + 1) * 2 * np.pi / sides
             ask = np.stack([np.full(m * (sides + 1), t), np.repeat(S, sides + 1), np.tile(a % (2 * np.pi), m), np.repeat(R, sides + 1)], 1).astype(np.float32).copy()
             r = np.zeros(len(ask), np.float32)

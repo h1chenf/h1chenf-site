@@ -3,7 +3,7 @@
 // 「拿针脚当字」是做的时候想的，剧情定了要画别的，改 sample() 就行。
 #include "core.hpp"
 static const box BOX{V(-0.250f, -0.012f, -0.185f), V(0.250f, 0.150f, 0.215f)};
-static const float CELL = 0.0021f, LOW = 0.001f;
+static const float CELL = 0.0017f, LOW = 0.001f;
 #define OWNED
 #include "goods.hpp"
 
@@ -21,7 +21,7 @@ static hit leaf(v3 p) {
 	for (size_t i = 0; i + 1 < LEAF.q.size(); i++) { v3 ba = LEAF.q[i + 1] - LEAF.q[i], pa = q - LEAF.q[i]; float t = sat(dot(pa, ba) / dot(ba, ba)); v3 g = pa - ba * t; float d = dot(g, g); if (d < best) { best = d; at = (int)i; tt = t; } }
 	v3 dir = norm(LEAF.q[at + 1] - LEAF.q[at]), e = q - mix(LEAF.q[at], LEAF.q[at + 1], tt); h.t = mix(LEAF.s[at], LEAF.s[at + 1], tt); h.a = p.z; h.b = dir.x * e.y - dir.y * e.x;
 	float edge = std::fabs(p.z) - D + 0.004f + 0.0016f * gn(V(h.t * 30.0f, p.z > 0 ? 1.5f : 4.5f, 0), 734);
-	h.d = smax(std::sqrt(best) - 0.0017f, edge, 0.0008f) * 0.92f; return h;
+	h.d = smax(std::sqrt(best) - 0.0021f, edge, 0.0008f) * 0.92f; return h;
 }
 static const v3 HEEL = V(0.112f, 0.0f, 0.006f);                          // 两只脚跟当中
 static float sole(float x, float z, float* along = nullptr) {          // 一只脚底：脚跟在原点，脚尖朝 -z；小于 0 在里头。along 是绕着边走到哪儿

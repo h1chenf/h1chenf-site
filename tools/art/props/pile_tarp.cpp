@@ -117,7 +117,7 @@ static float stitched(const hit& q) {
 static void build(v3 p, hit& h) {
 	put(h, crate(p, B[3], 3)); put(h, crate(p, B[4], 2));
 	hit core; core.id = 9; core.tone = 0.05f; core.d = std::fmax(std::fmax(boxes(p) + 0.018f, -hollow(in_box(p, B[3]))), -p.y); core.t = p.x; core.a = p.y; core.b = p.z; put(h, core);
-	hit c = cloth(p, CLOTH_, 1, 0.50f); c.deep = 0.30f;
+	hit c = cloth(p, CLOTH_, 1, 0.50f); c.deep = 0.06f;
 	if (std::fabs(c.d) < 0.0079f && c.t + c.a > 0) { cut(c, std::fmin(c.t, (NX - 1) * SP - c.t) - 0.006f - 0.010f * gn(V(c.a * 9.0f, 0.5f, 0), 742) - 0.004f * gn(V(c.a * 50.0f, 0.5f, 0), 743), 0.003f); cut(c, std::fmin(c.a, (NY - 1) * SP - c.a) - 0.006f - 0.010f * gn(V(c.t * 9.0f, 3.5f, 0), 744) - 0.004f * gn(V(c.t * 50.0f, 3.5f, 0), 745), 0.003f);
 		cut(c, -gone(c.t, c.a) - 0.006f * gn(V(c.t * 46.0f, c.a * 46.0f, 1.5f), 750) - 0.005f * gn(V(c.t * 130.0f, c.a * 130.0f, 1.5f), 751), 0.003f); }
 	put(h, c);
