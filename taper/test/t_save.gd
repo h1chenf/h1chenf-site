@@ -188,7 +188,9 @@ func _not_now() -> void:
 		await t.tap("use")
 		await t.ticks(6)
 		if k == "":
-			h._take_hit(h.position.x + 1.0, 1, false, load("res://foes/post.gd").new())
+			var post: Node3D = load("res://foes/post.gd").new()
+			h._take_hit(h.position.x + 1.0, 1, false, post)
+			post.free()
 		else:
 			await t.tap(k)
 		await t.ticks(60)

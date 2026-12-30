@@ -40,8 +40,9 @@ var part: float = 0.0                ## 石阶上走跑放得快，落在两格�
 var toward: int = 0
 var nudge: Vector2 = Vector2.ZERO    ## 左手比动作里多往前、往上伸几米（点灯）。只管下一次 show_frame
 
+var model: Node3D                    ## 看得见的那副模型
 var _sk: Skeleton3D
-var _body: MeshInstance3D
+var _body: MeshInstance3D            # 能握拳的那块
 var _d: PackedFloat32Array
 var _n: int = 0                      # 几根骨头
 var _at: PackedInt32Array = []       # 数据里第几根 → 引擎里第几根（引擎会自己重排）
@@ -103,6 +104,7 @@ var _chain: PackedInt32Array = []                # 从根到刀这一串骨头�
 var _spine: int = 0
 var _carry: Transform3D                          # 背着的时候，刀在胸口的哪儿、朝哪
 var _upright: Transform3D                        # 人转到正背对镜头的时候，刀顺着脊梁竖着，在哪儿、朝哪
+var _guard: float = 0.0                          # 护手离刀柄握着的地方多远
 var _across: Vector3                             # 胸口自己看，右边是哪头
 var _to_chest: Quaternion                        # 站直的时候，胸口比脊骨多转了多少
 var _tall: float = 0.0                           # 背着刀掉头，刀竖起来几成了
@@ -127,16 +129,9 @@ var _marks: Dictionary[int, PackedVector3Array] = {}
 
 
 func _init() -> void:
-	var m: Node3D = (load(MODEL) as PackedScene).instantiate()
-	add_child(m)
-	_sk = m.find_children("*", "Skeleton3D", true, false)[0]
 	ink = ShaderMaterial.new()
 	ink.shader = preload("res://look/silhouette.gdshader")
-	for x: MeshInstance3D in m.find_children("*", "MeshInstance3D", true, false):
-		x.material_override = ink
-		x.custom_aabb = AABB(Vector3(-5, -2, -5), Vector3(10, 6, 10))
-		if x.get_blend_shape_count() >= 2:
-			_body = x
+	wear(MODEL)
 	_n = _sk.get_bone_count()
 	var table: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TABLE))
 	var names: Array = table["bones"]
@@ -148,15 +143,8 @@ func _init() -> void:
 	_chest = _sk.find_bone("chest")
 	_spine = _sk.find_bone("spine")
 	_hips = _sk.find_bone("hips")
-	var c: Array = table["carry"]
-	_carry = Transform3D(Basis(Quaternion(c[3], c[4], c[5], c[6]).normalized()), Vector3(c[0], c[1], c[2]))
-	var rest: Quaternion = _sk.get_bone_global_rest(_chest).basis.get_rotation_quaternion().inverse()
-	_to_chest = _sk.get_bone_global_rest(_spine).basis.get_rotation_quaternion().inverse() * rest.inverse()
-	_across = rest * Vector3.BACK
-	var mid: Callable = func(v: Vector3) -> Vector3: return v - _across * v.dot(_across)
-	var down: Vector3 = (mid.call(_carry.basis.y) as Vector3 + rest * Vector3.LEFT * LEAN).normalized()
-	var guard: float = table["blade"][0]                    # 护手离刀柄握着的地方多远
-	_upright = Transform3D(Basis(_across, down, _across.cross(down)), mid.call(_carry * Vector3(0.0, guard, 0.0)) as Vector3 + rest * Vector3.DOWN * SINK - down * guard)
+	_guard = table["blade"][0]
+	hang(table["carry"])
 	for side: String in ["R", "L"]:
 		var a: PackedInt32Array = []
 		for nm: String in ARM:
@@ -188,6 +176,29 @@ func _init() -> void:
 	_apply(_pos, _rot)
 	_before_pos = _shown_pos
 	_before_rot = _shown_rot
+
+
+## 放一副模型进来，换上它，涂成一身黑影。骨头的名字、次序、长短得跟动作数据里的一样。
+func wear(path: String) -> void:
+	model = (load(path) as PackedScene).instantiate()
+	add_child(model)
+	_sk = model.find_children("*", "Skeleton3D", true, false)[0]
+	for x: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		x.material_override = ink
+		x.custom_aabb = AABB(Vector3(-5, -2, -5), Vector3(10, 6, 10))
+		if x.get_blend_shape_count() >= 2:
+			_body = x
+
+
+## 背着的刀挂在胸口的哪儿：位置 xyz、朝向 xyzw。
+func hang(c: Array) -> void:
+	_carry = Transform3D(Basis(Quaternion(c[3], c[4], c[5], c[6]).normalized()), Vector3(c[0], c[1], c[2]))
+	var rest: Quaternion = _sk.get_bone_global_rest(_chest).basis.get_rotation_quaternion().inverse()
+	_to_chest = _sk.get_bone_global_rest(_spine).basis.get_rotation_quaternion().inverse() * rest.inverse()
+	_across = rest * Vector3.BACK
+	var mid: Callable = func(v: Vector3) -> Vector3: return v - _across * v.dot(_across)
+	var down: Vector3 = (mid.call(_carry.basis.y) as Vector3 + rest * Vector3.LEFT * LEAN).normalized()
+	_upright = Transform3D(Basis(_across, down, _across.cross(down)), mid.call(_carry * Vector3(0.0, _guard, 0.0)) as Vector3 + rest * Vector3.DOWN * SINK - down * _guard)
 
 
 func frames() -> int:
@@ -777,9 +788,21 @@ func between(k: float) -> void:
 		_sk.set_bone_pose_position(b, _before_pos[b].lerp(_shown_pos[b], k))
 		_sk.set_bone_pose_rotation(b, _before_rot[b].slerp(_shown_rot[b], k))
 	if not _last_held:                          # 背着的刀跟着胸口补，不跟着右手补
-		var t: Transform3D = _sk.get_bone_global_pose(_hand).affine_inverse() * _on_back(_sk.get_bone_global_pose(_chest), _sk.get_bone_global_pose(_spine))
-		_sk.set_bone_pose_position(_hilt, t.origin)
-		_sk.set_bone_pose_rotation(_hilt, t.basis.get_rotation_quaternion())
+		_stick()
+
+
+## 骨架这会儿什么样，背着的刀就照它贴。
+func _stick() -> void:
+	var t: Transform3D = _sk.get_bone_global_pose(_hand).affine_inverse() * _on_back(_sk.get_bone_global_pose(_chest), _sk.get_bone_global_pose(_spine))
+	_sk.set_bone_pose_position(_hilt, t.origin)
+	_sk.set_bone_pose_rotation(_hilt, t.basis.get_rotation_quaternion())
+
+
+## 换了一副模型（look.gd）：照这会儿的样子摆好，背着的刀贴到它自己背上。
+func again() -> void:
+	_apply(_shown_pos, _shown_rot)
+	if not _was_held:
+		_stick()
 
 
 func _apply(pos: Array[Vector3], rot: Array[Quaternion]) -> void:

@@ -20,6 +20,7 @@ const Loco: GDScript = preload("res://hero/loco.gd")
 const Moves: GDScript = preload("res://hero/moves.gd")
 const Blade: GDScript = preload("res://hero/blade.gd")
 const Figure: GDScript = preload("res://hero/figure.gd")
+const Look: GDScript = preload("res://hero/look.gd")
 const Pad: GDScript = preload("res://core/pad.gd")
 const Foe: GDScript = preload("res://foes/foe.gd")
 const TICK: float = 60.0
@@ -33,6 +34,7 @@ var loco: Loco = Loco.new()
 var moves: Moves = Moves.new()
 var blade: Blade = Blade.new(moves)
 var figure: Figure
+var look: Look                       ## 新老两个样子，按 B 换着看
 var facing: int = 1
 var running: bool = false
 var grade: float = 0.0               ## 这间最陡的坡（room 的 grade），main 换房间的时候给
@@ -129,6 +131,7 @@ func _init() -> void:
 	add_child(s)
 	figure = Figure.new()
 	add_child(figure)
+	look = Look.new(figure, moves)
 
 
 ## 回到某处站好，手上的事全放下。
@@ -197,6 +200,7 @@ func climb(at: Vector2) -> void:
 # ---------------- 一格 ----------------
 
 func step() -> void:
+	look.step(_reaching())
 	if dead:
 		return
 	if stop > 0:
@@ -1150,6 +1154,19 @@ func _mind_blade() -> void:
 		blade.go("draw" + how)
 	elif blade.part == "" and blade.held and _keep <= 0 and is_on_floor() and dodge_t < 0:
 		blade.go("sheathe" + how)
+
+
+## 手正伸到背后够刀，刀正在拔、正在收，或者收好了还没落回原处。
+func _reaching() -> bool:
+	var clip: Dictionary = mv if not mv.is_empty() else (moves.get_move(_still) if _in_place() else {})
+	return blade.part != "" or int(clip.get("grab", 0)) > 0 or (not blade.held and blade.hitch > 0.0)
+
+
+## 按了 B：换着看新老主角。返回换成了哪个；手上的事没完，等一等才换。
+func flip() -> String:
+	look.flip()
+	look.step(_reaching())
+	return look.NAMES[look.want]
 
 
 ## 踩着地走一格，返回往右挪几米。

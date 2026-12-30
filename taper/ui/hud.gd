@@ -8,12 +8,15 @@ const Blood: GDScript = preload("res://ui/blood.gd")
 const Stitches: GDScript = preload("res://ui/stitches.gd")
 const LEFT: float = 48.0
 const SMALL: float = 15.0            ## 窗口拖小了，字在屏幕上也不小于这么多像素
+const FLASH: int = 90                ## 闪一下的字亮几格
 
 var main: Node3D
 var blood: Blood = Blood.new()
 var stitches: Stitches = Stitches.new()
 var help: bool = true                ## 按键说明亮着没有
 var _met: bool = false               # 打起来过没有
+var _flash: String = ""               # 正中间闪一下的字：按 B 换成了哪个主角。还亮几格
+var _flash_t: int = 0
 var _lines: PackedStringArray = []
 var _cut_for: Array = []             # 上回折行的时候：窗口多宽、字多大、在哪间、走到哪儿了
 
@@ -38,6 +41,13 @@ func step() -> void:
 		help = false
 	blood.step(busy)
 	stitches.step()
+	_flash_t = maxi(_flash_t - 1, 0)
+
+
+## 闪一行字，一秒半就没。
+func flash(s: String) -> void:
+	_flash = s
+	_flash_t = FLASH
 
 
 ## 键改了，按键说明重写一遍。
@@ -70,6 +80,8 @@ func _draw() -> void:
 		y += lines.size() * px * 1.5 + 44.0
 	if main.won > 40:
 		_won(px + 9, maxf(size.y * 0.16, y))
+	if _flash_t > 0:
+		write(Vector2((size.x - wide(_flash, px + 9)) * 0.5, maxf(size.y * 0.08, y)), _flash, px + 9)
 
 
 func _won(px: int, y: float) -> void:
@@ -103,7 +115,7 @@ func _say() -> Array[PackedStringArray]:
 		here.append("这儿是" + at)
 	for s: String in main.room.hint:
 		here.append(s.format(k))
-	var out: Array[PackedStringArray] = [walk, moves, skills, ["Tab 练功房（慢放、一格一格走、看判定框）", "Z 重来", "F11 全屏", "F2 收掉、叫回这几行", "Esc 停住：镜头开关、血条、每招顺不顺手、换一间"]]
+	var out: Array[PackedStringArray] = [walk, moves, skills, ["Tab 练功房（慢放、一格一格走、看判定框）", "Z 重来", "B 换着看新老主角", "F11 全屏", "F2 收掉、叫回这几行", "Esc 停住：镜头开关、血条、每招顺不顺手、换一间"]]
 	if not here.is_empty():
 		out.push_front(here)
 	return out

@@ -666,6 +666,8 @@ func _unhandled_input(e: InputEvent) -> void:
 			cam.force = (cam.force + 1) % cam.SHOTS.size()
 		KEY_F2:
 			hud.help = not hud.help
+		KEY_B:
+			hud.flash(hero.flip())
 		KEY_Z:
 			again()
 
