@@ -82,7 +82,9 @@ var _noise: FastNoiseLite = FastNoiseLite.new()
 var _t: float = 0.0
 
 
-func start(m: Node3D, set_: Node3D) -> void:
+## said = 连着走换过来的，左下角那行字头一间写过了，不再写。
+func start(m: Node3D, set_: Node3D, said: bool = false) -> void:
+	_t = SAY if said else 0.0
 	main = m
 	stage = set_
 	forward = RenderingServer.get_current_rendering_method() == "forward_plus"

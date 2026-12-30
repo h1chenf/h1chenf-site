@@ -58,6 +58,10 @@ var open: float = 0.0                ## 见塔的框放开了几成，0 = 平时
 var frame: int = -1                  ## 眼下在第几个画框里，-1 = 不在画框里，跟着人
 var hush: int = 0                    ## 顺着轴切到第几下了，0 = 没切
 var kick: Vector2 = Vector2.ZERO     ## 砍中时镜头顶一下，自己弹回来（米）
+var slide: float = 0.0:              ## 换房间时黑石头扫过去，镜头跟着多挪几米。main.gd 的 _sweep_by() 一格一格给，给了当场就挪
+	set(m):
+		position.x += m - slide
+		slide = m
 var _close: String = ""              # 正在为哪个时刻推近（或者忍着没推）
 var _close_ok: bool = false
 var _since: int = APART              # 上次推近收回来以后过了几格
@@ -260,6 +264,7 @@ func _place() -> void:
 	var c: Vector3 = Vector3(_inside(_at.x) + kick.x, _at.y + view * (0.5 - FOOT_AT) + kick.y, 0.0)
 	position = c + Vector3(VISTA["ahead"] * open, sin(TILT), cos(TILT)) * Vector3(1.0, dist, dist)
 	rotation = Vector3(-TILT, 0.0, 0.0)
+	position.x += slide
 	_frame()
 
 

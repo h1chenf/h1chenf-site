@@ -63,7 +63,7 @@ func build() -> void:
 	layer.layer = 2
 	add_child(layer)
 	layer.add_child(look)
-	look.start(main, stage)
+	look.start(main, stage, main.crossing())
 	main.hero.parried.connect(_on_parried)
 
 

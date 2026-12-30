@@ -26,6 +26,7 @@ var hush: Dictionary = {}
 var origin: Vector3 = Vector3.ZERO   ## 这间房的原点在第一章那张地图上哪儿（怎么量见 world/world.gd）。单独的一间不用填
 ## 通到别处的口子，走过去或者按一下就换房间，人在地图上还是原来那个左右：
 ##   {"to": 哪间, "x": 走过这儿, "dir": 1 往右出去、-1 往左}；再写个 "in"，换过去就站在那间的那儿，黑场里跳过一截路
+##     再写个 "sweep": true，换的时候不黑一下，是一块黑石头横着扫过去（ui/sweep.gd），只给没有怪的地方
 ##   {"to": 哪间, "x": 正中, "key": "up" 往里上石阶、"down" 往外下石阶}
 var ways: Array[Dictionary] = []
 var places: Array[Array] = []        ## 从左到右 [从哪儿起, 叫什么]，写在按键说明里，说起来知道是哪儿

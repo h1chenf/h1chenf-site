@@ -16,6 +16,7 @@ const Hero: GDScript = preload("res://hero/hero.gd")
 const FollowCam: GDScript = preload("res://camera/follow_cam.gd")
 const Ink: GDScript = preload("res://fx/ink.gd")
 const Thread_: GDScript = preload("res://fx/thread.gd")
+const Sweep: GDScript = preload("res://ui/sweep.gd")
 const Hud: GDScript = preload("res://ui/hud.gd")
 const Pause: GDScript = preload("res://ui/pause.gd")
 const Lab: GDScript = preload("res://lab/lab.gd")
@@ -50,6 +51,8 @@ var _way: Dictionary = {}            # 正要走的那个口子
 var _beaten: Dictionary[String, bool] = {}       # 哪几间的对手打赢过了，走回去它不再站起来；按 Z 能再打
 var _slow: int = 0                   # 慢镜还有几个物理帧
 var _slow_rate: float = 1.0
+var _sweep: Sweep                    # 口子上写了 "sweep" 的，不黑一下，是一块黑石头扫过去
+var _wait: int = 0                   # 扫着的时候，等到第几帧再接着走
 var _part: float = 0.0               # 慢镜里，这一格放到几成
 var _script: RefCounted              # 留着，不然跑到一半就没了
 var args: Dictionary[String, String] = {}
@@ -132,6 +135,11 @@ func _build_ui() -> void:
 		if c != _black:
 			c.main = self
 		layer.add_child(c)
+	var under: CanvasLayer = CanvasLayer.new()
+	under.layer = -2                        # 胶片那一层（rooms/film/look.gd 的 -1）底下：石头也是拍进去的，一样有颗粒、暗角
+	add_child(under)
+	_sweep = Sweep.new()
+	under.add_child(_sweep)
 
 
 func enter_room(id: String) -> void:
@@ -164,6 +172,7 @@ func home() -> void:
 	if _door >= 0:                          # 正换着房间：不换了，不然等下还会把人挪走，掉到路底下去
 		_door = -1
 		_black.color.a = 0.0
+		_swept()
 		hero.pad.give_back()
 	_beaten.erase(room_id)
 	_people()
@@ -339,6 +348,9 @@ func _look_for_way() -> void:
 
 ## 黑下去，换房间，亮起来。走过去的口子，人在黑场里自己接着走；上下石阶的，站在那头的石阶跟前。
 func _pass() -> void:
+	if _way.has("sweep"):
+		_sweep_by()
+		return
 	_door += 1
 	var lit: int = DOOR[0] + DOOR[1]
 	if _door == DOOR[0]:
@@ -348,6 +360,37 @@ func _pass() -> void:
 	_black.color.a = smoothstep(0.0, DOOR[0], _door) if _door < lit else 1.0 - smoothstep(lit, lit + DOOR[2], _door)
 	if _door >= lit + DOOR[2]:
 		_door = -1
+
+
+## 口子上写了 "sweep" 的，不黑一下，是一块黑石头扫过去（ui/sweep.gd），前后一样长。
+func _sweep_by() -> void:
+	if Engine.get_process_frames() < _wait:
+		return                              # 换房间那一格机器要愣一下，愣完一口气补好几格。等画面又一帧一帧动起来再接着扫，不然一睁眼石头已经过去半截
+	var t: PackedInt32Array = Sweep.TICKS
+	var lit: int = t[0] + t[1]
+	_door += 1
+	if _door == t[0] + 1:                   # 石头全盖住的那一格先画出来，下一格才换
+		_through()
+		_wait = Engine.get_process_frames() + 2
+	if _door == lit:
+		hero.pad.give_back()
+	_sweep.to(float(_door) / t[0] if _door <= t[0] else 1.0 + maxf(0.001, float(_door - lit) / t[2]), _way["dir"])
+	cam.slide = _sweep.pull() * cam.view    # 换过去以后还全黑着的那几格，算石头后头那边，镜头从那边接着挪
+	if _door >= lit + t[2]:
+		_door = -1
+		_swept()
+
+
+## 这会儿正换着房间。
+func crossing() -> bool:
+	return _door >= 0
+
+
+## 石头收起来，镜头也不多挪了。
+func _swept() -> void:
+	_sweep.to(-1.0)
+	cam.slide = 0.0
+	_wait = 0
 
 
 func _through() -> void:
@@ -372,6 +415,7 @@ func _through() -> void:
 func _on_died() -> void:
 	_fall = 0
 	_door = -1
+	_swept()
 	hero.pad.give_back()
 	deaths += 1
 	picks.add("倒下")
