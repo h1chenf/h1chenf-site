@@ -9,15 +9,17 @@
     k.make(size=2048)                                                       # 出 .glb 和三张贴图
 
 一根料自己的坐标：t 顺着长，a 是宽，b 是厚（up 那面是 +b）。朝哪边用度数：0 = +a，90 = 上面，180 = -a，270 = 底下。"""
-import argparse, time
+import argparse, threading, time
 from lib import *
+
+THIN = threading.Lock()                                                 # 减面那个库里头只有一份账，几根料一起减会串：一次只许一根
 
 FIELDS = ('Ox Oy Oz Tx Ty Tz Ax Ay Az Bx By Bz L ha hb sa sb edge kind seed bowa bowb wava wavb twist cup wane facet pitha pithb ringw relief '
           'e0 e1 x0 x1 la0 la1 lb0 lb1 rot tone moss soak soak0 soak0l soak1 soak1l calm warm fine flare f0 fn').split()
 PLAIN = dict(sa=1, sb=1, edge=.012, kind=0, seed=0, bowa=0, bowb=0, wava=.004, wavb=.003, twist=0, cup=0, wane=.012, facet=.0032, pitha=.0, pithb=-.07, ringw=.021, relief=.0056,
              e0=0, e1=0, x0=0, x1=0, la0=0, la1=0, lb0=0, lb1=0, rot=0, tone=1, moss=1, soak=0, soak0=.5, soak0l=.12, soak1=.5, soak1l=.12, calm=0, warm=0, fine=1, flare=0)
 SAWN, AXED, ROTTEN, SNAPPED, TENON, STAKE = range(6)
-BOARD, ROUND, HALF, HEWN = range(4)
+BOARD, ROUND, HALF, HEWN, ROCK = range(5)
 KNOT, SPLIT, HOLE, GROOVE, CHOP, BITE, NAIL, SHINE, HOUSE, STAIN = range(1, 11)
 f_, i_ = C.c_float, C.c_int
 
@@ -39,7 +41,7 @@ def engine():
     L.gather.argtypes = [F, F, f_, f_, i_, F]
     L.sky.argtypes = [i_, F, F, f_, i_, f_, F]
     L.inside.argtypes = [i_, F, F]
-    L.part_bake.argtypes = [i_, I, F, F, f_, f_, i_, f_, F]
+    L.part_bake.argtypes = [i_, I, F, F, f_, f_, i_, f_, C.c_void_p, C.c_void_p, F]
     L.cord_strip.argtypes = [i_, i_, F, F]
     L.raster.argtypes = [i_, F, i_, i_, f_, I, F]
     L.look.argtypes = [i_, i_, f_, f_, f_, f_, f_, f_, i_, i_, F]
@@ -88,7 +90,7 @@ class Wood:
     def knot(self, t, ang, size): return self.add(KNOT, t, ang, size)
     def split(self, ang, t0, t1, wide=.008, deep=.05, seed=0): return self.add(SPLIT, ang, t0, t1, wide, deep, seed or len(self.f) + 3 * self.q['seed'])
     def hole(self, t, c, r, through_width=False): return self.add(HOLE, float(through_width), t, c, r, r, 1.0)
-    def mortise(self, t, c, ht, hc, through_width=False): return self.add(HOLE, float(through_width), t, c, ht, hc, 0.0)
+    def mortise(self, t, c, ht, hc, through_width=False, deep=0.0): return self.add(HOLE, float(through_width), t, c, ht, hc, 0.0, deep)
     def groove(self, t, wide, deep, side=-1, slant=0): return self.add(GROOVE, side, t, wide, deep, slant)
     def house(self, side, t, half, deep, slant=0): return self.add(HOUSE, side, t, half, deep, slant)
     def chop(self, ang, t, deep, rise, slope=.15): return self.add(CHOP, ang, t, deep, rise, slope)
@@ -270,6 +272,14 @@ class Kit:
         self.woods.append(x)
         return x
 
+    def rock(self, at, size, turn=(0, 0, 0), piece='a', faces=220, edge=None, **kw):
+        """一块石头：正中在哪、多大（左右、高、前后）、左右转、前后倒、左右歪几度"""
+        y, p, r = np.radians(turn)
+        cy, sy, cp, sp, cr, sr = np.cos(y), np.sin(y), np.cos(p), np.sin(p), np.cos(r), np.sin(r)
+        M = np.array([[cy, 0, sy], [0, 1, 0], [-sy, 0, cy]]) @ np.array([[1, 0, 0], [0, cp, -sp], [0, sp, cp]]) @ np.array([[cr, -sr, 0], [sr, cr, 0], [0, 0, 1]])
+        at, T, B = np.asarray(at, float), M[:, 0], M[:, 1]
+        return self.wood(at - T * size[0] / 2, at + T * size[0] / 2, B, size[2], size[1], piece, faces, (1, 1, 1), **dict(dict(kind=ROCK, edge=edge or .075 * min(size), facet=.012, wane=0, relief=0, wava=0, wavb=0, soak=.8, soak0=0, soak1=0), **kw))
+
     def sync(self):
         """把所有料的数送过去"""
         if not self.stale and self.sent == sum(len(w.f) for w in self.woods):
@@ -305,7 +315,7 @@ class Kit:
         for i in range(n):
             a = 2 * np.pi * (i + r.uniform(-.3, .3)) / n
             o = x * np.cos(a) + y * np.sin(a)
-            l, m = long * (1.0, .62, .80, .45, .9)[i % 5] * r.uniform(.8, 1.15), 7
+            l, m = long * (1.0, .50, .74, .33, .88)[i % 5] * r.uniform(.85, 1.15), 7
             q, e = [p - d * .025 + o * R * .55], unit(d + o * spread * r.uniform(.2, .7))
             for j in range(m):
                 c = q[-1] + e * l / m
@@ -313,7 +323,7 @@ class Kit:
                     c[1] = floor + R
                 q.append(c)
                 e = unit(e + o * spread * r.uniform(-.1, .55) + np.array([0, -.10, 0]) * l / .2 + r.normal(0, .07, 3))
-            self.rope(smooth(q, .012), cord, piece, sides=4, tol=.003, taper=(1, .50), scale=scale * r.uniform(.85, 1.1), **kw)
+            self.rope(smooth(q, .012), cord, piece, sides=4, tol=.003, taper=(1, .72), scale=scale * r.uniform(.85, 1.1), **kw)
 
     # ---------------- 出网格 ----------------
 
@@ -325,6 +335,8 @@ class Kit:
         ma, mb = ma + 1.6 * w.flare * ra, mb + 1.6 * w.flare * rb
         h = np.array([.012, max(.0045, min(.010, ra / 10)), max(.0045, min(.010, rb / 6))]) * tight
         x0, x1 = (w.x0 * .8 if w.e0 == SNAPPED else .02), (w.x1 * .8 if w.e1 == SNAPPED else .02)
+        if w.kind == ROCK:
+            ma, mb, x0, x1 = .03 + .25 * ra, .03 + .25 * rb, .12 * w.L + .02, .12 * w.L + .02
         lo = np.array([-x0 - 2 * h[0], -ra - ma, -rb - mb])
         n = np.ceil((np.array([w.L + x1 + 2 * h[0], ra + ma, rb + mb]) - lo) / h).astype(np.int32) + 1
         g = np.zeros(int(np.prod(n)), np.float32)
@@ -336,8 +348,10 @@ class Kit:
         if signed(v.astype(np.float32), f) < 0:
             f = f[:, ::-1].copy()
         v, f = biggest(v.astype(np.float32), f)
-        v, f = fs.simplify(v, f, target_count=min(w.faces, len(f) - 1), agg=5)
-        return tidy(np.asarray(v, np.float32), np.asarray(f, np.int32))
+        with THIN:
+            v, f = fs.simplify(v, f, target_count=min(w.faces, len(f) - 1), agg=5)
+            v, f = np.array(v, np.float32), np.array(f, np.int32)
+        return tidy(v, f)
 
     def shape_rope(self, r, hidden=True):
         c = self.cords[r['cord']]
@@ -454,7 +468,7 @@ class Kit:
             at = (np.arange((y0 - 2) * fine, (y0 + hi + 2) * fine)[:, None] * W + np.arange(W)[None]).ravel()
             parts.append((at, o.reshape(-1, 12)))
         if raw:
-            parts.append(self.bake_woods(laid, size * fine, rays, far, solid))
+            parts.append(self.bake_woods(laid, size * fine, rays, far, solid, fine))
         say('木料烘好了')
         for w, m in zip(self.woods, solid):
             m['piece'], m['bone'] = w.piece, w.bone
@@ -528,7 +542,7 @@ class Kit:
             meshes[i][2][m] = (p * s + [x + pad, y + pad + top]) / size
         return meshes
 
-    def bake_woods(self, laid, S, rays, far, solid):
+    def bake_woods(self, laid, S, rays, far, solid, fine=1):
         V, Fc, Uv, N, NL, T, VL, who, nv = [], [], [], [], [], [], [], [], 0
         for w, (v, f, uv, src) in zip(self.woods, laid):
             o = np.zeros_like(v, np.float32)
@@ -549,8 +563,22 @@ class Kit:
         mixin = lambda x: np.einsum('ij,ijk->ik', b, x[ft])
         n, t = unit(mixin(N)), unit(mixin(T[:, :3]))
         bt = unit(mixin(np.cross(N, T[:, :3]) * T[:, 3:4]))
-        o = np.zeros((len(at), 12), np.float32)
-        self.L.part_bake(len(at), np.ascontiguousarray(who[tri[at]], np.int32), fl(mixin(VL)), fl(unit(mixin(NL))), .022, .0009, rays, far, o)
+        from scipy.ndimage import uniform_filter
+        o, wi, pp, nn = np.zeros((len(at), 12), np.float32), np.ascontiguousarray(who[tri[at]], np.int32), fl(mixin(VL)), fl(unit(mixin(NL)))
+        # 一格 fine×fine 个小像素里挑一个，量缝暗、淋雨、凹凸棱；跟左右上下抹匀了，再拿去给每个小像素用
+        g = S // fine
+        cell, first, inv = np.unique(at // S // fine * g + at % S // fine, return_index=True, return_inverse=True)
+        sh, waste = np.zeros((len(first), 4), np.float32), np.zeros((len(first), 12), np.float32)
+        self.L.part_bake(len(first), np.ascontiguousarray(wi[first]), fl(pp[first]), fl(nn[first]), .022, .0009, rays, far, None, sh.ctypes.data, waste)
+        im, on = np.zeros(g * g, np.float32), np.zeros(g * g, np.float32)
+        on[cell] = 1
+        near = np.maximum(uniform_filter(on.reshape(g, g), 3), 1e-6)
+        for c in (0, 1):
+            im[:] = 0
+            im[cell] = sh[:, c]
+            sh[:, c] = (uniform_filter(im.reshape(g, g), 3) / near).ravel()[cell]
+        given = fl(sh[inv])
+        self.L.part_bake(len(at), wi, pp, nn, .022, .0009, rays, far, given.ctypes.data, None, o)
         q = np.linalg.solve(np.stack([t, bt, n], 2), o[:, 1:4].astype(np.float64)[:, :, None])[:, :, 0]
         q[:, 2] = np.maximum(q[:, 2], .04)
         o[:, 1:4] = unit(q)

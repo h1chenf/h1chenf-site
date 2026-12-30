@@ -56,7 +56,9 @@ extern "C" void gather(const float* lo, const float* hi, float h, float ground, 
 		float Z = ALL.o.z + z * h;
 		for (const Timber& w : WOOD) {
 			float ra = std::fabs(w.ha) * std::fmax(1.0f, w.sa) * (1.3f + 1.7f * w.flare) + std::fabs(w.bowa) + std::fabs(w.wava) + 0.02f, rb = std::fabs(w.hb) * std::fmax(1.0f, w.sb) * (1.3f + 1.7f * w.flare) + std::fabs(w.bowb) + std::fabs(w.wavb) + std::fabs(w.cup) + 0.02f;
-			float r = std::sqrt(ra * ra + rb * rb), e0 = w.e0 == 3 ? w.x0 : 0.02f, e1 = w.e1 == 3 ? w.x1 : 0.02f;
+			float e0 = w.e0 == 3 ? w.x0 : 0.02f, e1 = w.e1 == 3 ? w.x1 : 0.02f;
+			if ((int)w.kind == 4) { ra *= 1.25f; rb *= 1.25f; e0 = e1 = 0.24f * w.L; }
+			float r = std::sqrt(ra * ra + rb * rb);
 			v3 a = w.O - w.T * e0, b = w.O + w.T * (w.L + e1);
 			if (Z < std::fmin(a.z, b.z) - r - F || Z > std::fmax(a.z, b.z) + r + F) continue;
 			int x0, x1, y0, y1; span(std::fmin(a.x, b.x) - r, std::fmax(a.x, b.x) + r, ALL.o.x, ALL.nx, x0, x1); span(std::fmin(a.y, b.y) - r, std::fmax(a.y, b.y) + r, ALL.o.y, ALL.ny, y0, y1);
@@ -108,23 +110,29 @@ static v3 grad3(const Skin& f, v3 p, float e) {
 	const v3 a = V(1, -1, -1), b = V(-1, -1, 1), c = V(-1, 1, -1), d = V(1, 1, 1);
 	return norm(a * f(p + a * e) + b * f(p + b * e) + c * f(p + c * e) + d * f(p + d * e));
 }
+// given 有的话，缝暗、淋雨、凹、凸不再量，直接用给的（一格里四个小像素只量一个，快一倍多）；share 把量到的交出去。
 // who 是哪根料；p、nn 是低面上的位置和朝向，都在那根料自己的坐标里。out 12 个数：位置差、朝向（外头的）、缝暗、颜色 3、糙、湿、淋雨、凹
-extern "C" void part_bake(int n, const int* who, const float* p, const float* nn, float reach, float eps, int rays, float ao_reach, float* out) {
+extern "C" void part_bake(int n, const int* who, const float* p, const float* nn, float reach0, float eps, int rays, float ao_reach, const float* given, float* share, float* out) {
 	#pragma omp parallel for schedule(dynamic, 256)
 	for (int i = 0; i < n; i++) {
-		const Timber& w = WOOD[who[i]]; Skin f{w};
+		const Timber& w = WOOD[who[i]]; Skin f{w}; const float reach = reach0 * ((int)w.kind == 4 ? 2.4f : 1.0f);      // 石头减面减得狠，离真的面远一些
 		v3 a = V(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]), d = norm(V(nn[i * 3], nn[i * 3 + 1], nn[i * 3 + 2]));
 		float t = reach; bool hit = false;
 		for (int s = 0; s < 40; s++) { float h = f(a + d * t); if (h < eps * 0.25f) { hit = true; break; } t -= std::max(h * 0.8f, eps * 0.4f); if (t < -reach) break; }
 		if (!hit) t = -clampf(timber(w, {a.x, a.y, a.z}), -reach, reach);
 		v3 q = a + d * t, g = grad3(f, q, eps);
 		if (dot(g, d) < 0.05f) g = norm(g + d * (0.05f - dot(g, d)));
-		float cv[3]; const float rr[3] = {0.004f, 0.012f, 0.034f};
-		v3 tx = norm(std::fabs(g.y) < 0.9f ? cross(g, V(0, 1, 0)) : cross(g, V(1, 0, 0))), bx = cross(g, tx);
-		for (int k = 0; k < 3; k++) cv[k] = (f(q + tx * rr[k]) + f(q - tx * rr[k]) + f(q + bx * rr[k]) + f(q - bx * rr[k])) * 0.25f / rr[k];
-		float cave = sat(sat(-cv[0] * 2.2f) * 0.35f + sat(-cv[1] * 2.6f) * 0.45f + sat(-cv[2] * 2.4f) * 0.40f), edge = sat(sat(cv[0] * 1.6f) * 0.40f + sat(cv[1] * 1.7f) * 0.45f + sat(cv[2] * 1.2f) * 0.35f);
 		tim at{q.x, q.y, q.z}; v3 P = leave(w, at), G = leave_dir(w, at, g), D = leave_dir(w, at, d);
-		float ao = open_sky(P + D * 0.016f, norm(G + D), rays, ao_reach, mixh(i), body, 0.012f), wet = rained(P + D * 0.018f, mixh(i + 77));
+		float ao, wet, cave, edge;
+		if (given) { const float* k = given + (size_t)i * 4; ao = k[0]; wet = k[1]; cave = k[2]; edge = k[3]; }      // 旁边那个像素量过了，拿来用
+		else {
+			float cv[3]; const float rr[3] = {0.004f, 0.012f, 0.034f};
+			v3 tx = norm(std::fabs(g.y) < 0.9f ? cross(g, V(0, 1, 0)) : cross(g, V(1, 0, 0))), bx = cross(g, tx);
+			for (int k = 0; k < 3; k++) cv[k] = (f(q + tx * rr[k]) + f(q - tx * rr[k]) + f(q + bx * rr[k]) + f(q - bx * rr[k])) * 0.25f / rr[k];
+			cave = sat(sat(-cv[0] * 2.2f) * 0.35f + sat(-cv[1] * 2.6f) * 0.45f + sat(-cv[2] * 2.4f) * 0.40f); edge = sat(sat(cv[0] * 1.6f) * 0.40f + sat(cv[1] * 1.7f) * 0.45f + sat(cv[2] * 1.2f) * 0.35f);
+			ao = open_sky(P + D * 0.016f, norm(G + D), rays, ao_reach, mixh(i), body, 0.012f); wet = rained(P + D * 0.018f, mixh(i + 77));
+		}
+		if (share) { float* k = share + (size_t)i * 4; k[0] = ao; k[1] = wet; k[2] = cave; k[3] = edge; }
 		Paint c = timber_paint(w, at, P, G, ao, cave, edge);
 		c.damp = sat(c.damp * mix(0.70f, 1.10f, wet) + 0.12f * wet * step01(0.2f, 0.9f, G.y));
 		float* o = out + (size_t)i * 12;
