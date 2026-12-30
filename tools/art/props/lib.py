@@ -312,6 +312,9 @@ def open_side(v, f, ok, rounds=6):
     return f[ok]
 
 
+RIM = float(os.environ.get('TAPER_RIM', 40))             # 减面时轮廓边上的面看重几倍：大件离近了，先露馅的是一截一截的折线
+
+
 def tool(name):
     """不带形状的小工具（thin.cpp）：没编过、改过就编一回"""
     so = os.path.join(OUT, name + '.so')
@@ -320,25 +323,26 @@ def tool(name):
     return C.CDLL(so)
 
 
-def in_sight(v, f, step, eye=None, crumb=0.10):
-    """左右各偏 24 度、从低头到抬头三十五个方向望过去（eye 写了镜头在哪儿就照实看，近大远小），哪儿都看不见的面不要（留两圈边）；巴掌大的窟窿补回来。返回点、三角、每个三角的轻重"""
+def in_sight(v, f, step, eye=None, crumb=0.10, rim=RIM):
+    """左右各偏 24 度、从低头到抬头七十八个方向望过去（eye 写了镜头在哪儿就照实看，近大远小），哪儿都看不见的面不要（留三圈边）；巴掌大的窟窿补回来。返回点、三角、每个三角的轻重"""
     from scipy.sparse import coo_matrix
     from scipy.sparse.csgraph import connected_components
     dirs = []
-    for yaw, pitch in np.radians([(y, p) for y in (-24, -12, 0, 12, 24) for p in (-6, -2, 2, 6, 10, 14, 18)]):      # 隔得疏了，斜着才透得过的窄口会漏掉，成品里就是一个洞
-        dirs += [np.sin(yaw) * np.cos(pitch), np.sin(pitch), np.cos(yaw) * np.cos(pitch), np.cos(yaw), 0.0, -np.sin(yaw)]      # 从东西指向镜头、朝右
+    for yaw in np.radians(np.arange(-24, 25, 4)):               # 十二度一档漏过：窄缝只从六度那儿看得进去，成品里就是一粒亮三角
+        for pitch in np.radians([-5, -1, 3, 7, 11, 16]):      # 隔得疏了，斜着才透得过的窄口会漏掉，成品里就是一个洞
+            dirs += [np.sin(yaw) * np.cos(pitch), np.sin(pitch), np.cos(yaw) * np.cos(pitch), np.cos(yaw), 0.0, -np.sin(yaw)]      # 从东西指向镜头、朝右
     L, best = tool('thin'), np.zeros(len(f), np.float32)
     v, f = np.ascontiguousarray(v, np.float32), np.ascontiguousarray(f, np.int32)
-    L.sight.argtypes = [C.c_int, F, C.c_int, I, C.c_int, F, C.c_float, C.c_float, F]
+    L.sight.argtypes = [C.c_int, F, C.c_int, I, C.c_int, F, C.c_float, C.c_float, C.c_float, C.c_float, F]
     if eye is None:
-        L.sight(len(v), v, len(f), f, len(dirs) // 6, np.float32(dirs), 0.45 * step, 2.0, best)      # 侧着的面管着轮廓，看重些
+        L.sight(len(v), v, len(f), f, len(dirs) // 6, np.float32(dirs), 0.45 * step, 2.0, rim, max(0.20, 6 * step), best)      # 侧着的面看重些；真露在轮廓上的最看重
     for x, y, z in eye or ():                                  # 近大远小：先把东西照镜头的样子捏一下，捏完就是平着看
         one, far = np.zeros(len(f), np.float32), z - v[:, 2]
         w = np.stack([(v[:, 0] - x) * z / far, (v[:, 1] - y) * z / far, z * z / far], 1).astype(np.float32)
-        L.sight(len(w), np.ascontiguousarray(w), len(f), f, 1, np.float32([0, 0, 1, 1, 0, 0]), 0.45 * step, 2.0, one)
+        L.sight(len(w), np.ascontiguousarray(w), len(f), f, 1, np.float32([0, 0, 1, 1, 0, 0]), 0.45 * step, 2.0, rim, max(0.20, 6 * step), one)
         best = np.maximum(best, one)
     ok = best > 0
-    for _ in range(2):
+    for _ in range(3):
         s = np.zeros(len(v), bool)
         s[f[ok]] = True
         ok = s[f].any(1)
@@ -348,6 +352,12 @@ def in_sight(v, f, step, eye=None, crumb=0.10):
     lab = lab[:len(out)]
     area = np.linalg.norm(np.cross(v[f[out, 1]] - v[f[out, 0]], v[f[out, 2]] - v[f[out, 0]]), axis=1) / 2
     ok[out[np.bincount(lab, area)[lab] < crumb]] = True
+    got = np.flatnonzero(ok)                                   # 反过来：从窄缝里才看得见、跟谁也不挨着的小片扔掉，减完面剩一片单个的三角悬在那儿
+    e = np.concatenate([np.stack([np.arange(len(got)), f[got, k]], 1) for k in range(3)])
+    _, lab = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1] + len(got))), shape=(len(got) + len(v),) * 2), directed=False)
+    lab = lab[:len(got)]
+    area = np.linalg.norm(np.cross(v[f[got, 1]] - v[f[got, 0]], v[f[got, 2]] - v[f[got, 0]]), axis=1) / 2
+    ok[got[np.bincount(lab, area)[lab] < 0.02]] = False
     f, w = f[ok], 0.04 + best[ok]
     u, inv = np.unique(f, return_inverse=True)
     return v[u], inv.reshape(-1, 3).astype(np.int32), w.astype(np.float32)
