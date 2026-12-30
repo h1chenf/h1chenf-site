@@ -216,7 +216,10 @@ extern "C" void bake(int m, const int* run, const float* p, const float* nn, flo
 				relief(q, g, cave, edge);
 			}
 			float flow = FLOW.at(q + g * (FLOW.h * 0.3f));
+			LEANING = WATERY = 0;
 			Paint c = paint(q, g, flow, ao, cave, edge);
+			if (WATERY > 0) { const float t = WATERY * step01(0.9985f, 0.9850f, g.y); c.rough = mix(c.rough, 0.72f, t); c.damp = mix(c.damp, 0.25f, t); }
+			g = leant(g); if (dot(g, d) < 0.05f) g = norm(g + d * (0.05f - dot(g, d)));
 			float* o = out + (size_t)i * 12;
 			o[0] = t; o[1] = g.x; o[2] = g.y; o[3] = g.z; o[4] = sat(ao * mix(1.0f, 0.45f, cave)); o[5] = c.alb.x; o[6] = c.alb.y; o[7] = c.alb.z; o[8] = c.rough; o[9] = c.damp; o[10] = flow; o[11] = cave;
 		}
@@ -256,8 +259,10 @@ extern "C" void look(int w, int h, float cx, float cy, float cz, float view, flo
 				v3 p = eye + d * t, n = slope(f, p, 0.0009f);
 				float ao = open_sky(p + n * std::max(0.002f, 0.002f - body(p)), n, 14, 0.5f, mixh(x * 9973 + y * 131 + s), body, 0.006f);
 				float cave, edge; relief(p, n, cave, edge);
-				RAINED = -1;
+				RAINED = -1; LEANING = WATERY = 0;
 				Paint m = paint(p, n, FLOW.at(p + n * (FLOW.h * 0.3f)), ao, cave, edge);
+				if (WATERY > 0) { const float k = WATERY * step01(0.9985f, 0.9850f, n.y); m.rough = mix(m.rough, 0.72f, k); m.damp = mix(m.damp, 0.25f, k); }
+				n = leant(n);
 				float alb = (m.alb.x * 0.2126f + m.alb.y * 0.7152f + m.alb.z * 0.0722f) * mix(1.0f, 0.52f, m.damp * 0.45f);
 				float sh = dot(n, key) > 0 ? (march(p + n * std::max(0.004f, 0.004f - body(p)), key, 0.004f, 2.6f, body, 0.0008f) < 0 ? 1.0f : 0.0f) : 0.0f;
 				float lit = 1.7f * std::max(dot(n, key), 0.0f) * sh * mix(0.65f, 1.0f, ao) + (0.115f + 0.045f * n.y + 0.030f * dot(n, rt)) * ao;

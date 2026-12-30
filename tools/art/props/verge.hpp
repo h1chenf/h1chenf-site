@@ -26,7 +26,7 @@ static const box BOX = {{-0.05f, -1.34f, 0.92f}, {LEN + 0.05f, VERGE_TOP, 10.34f
 #define CELL 0.0105f
 #endif
 
-struct mixes { float sod, grit, litter; };
+struct mixes { float sod, grit, litter, bar = 0; };                   // bar = 水里淤出来的泥埂：细，平，没有石子
 static float LAND(float x, float z, float y);
 static float WATER(float x, float z);
 static float SPARED(float x, float z);

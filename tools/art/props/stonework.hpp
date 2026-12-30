@@ -143,7 +143,9 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 	if (h < 0.05f) {                                                                 // 水边一圈湿的，发黑；水本身又黑又滑，亮不亮看天
 		float rim = step01(0.016f, 0.0f, h);
 		c.alb = c.alb * mix(1.0f, 0.55f, rim); c.damp = std::fmax(c.damp, 0.85f * rim);
-		c = blend(c, {V(0.030f, 0.031f, 0.032f), 0.13f, 1.0f}, step01(0.0014f, 0.0002f, h));
+		const float under = step01(0.0014f, 0.0002f, h); LEANING *= 1.0f - under;
+		WATERY = step01(0.0050f, 0.0010f, h) * (1.0f - 0.85f * step01(0.24f, 0.38f, gn(p * 5.0f, 357)));                    // 留几小截亮的，别的糊住
+		c = blend(c, {V(0.030f, 0.031f, 0.032f), 0.13f, 1.0f}, under);
 	}
 	return c;
 }

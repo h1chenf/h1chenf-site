@@ -1,5 +1,5 @@
-// 下崖的石阶：不是铺的。崖是一层一层往右下斜的石灰岩，最上头那层硬的断成一块一块，人就一块一块踩着下去，四米八下三米二。
-// 谁做的：天生的。后来的人把当中那一溜凿平了些，落差太大的地方垫了几块石头。
+// 下崖的石阶：不是铺的。崖是一层一层往右下斜的石灰岩，最上头那层硬的断成一块一块，前后两排都是天生的大步子，四米八下三米二。
+// 谁做的：大步子是天生的，人踩不了，当中那一溜后来凿过，十七级窄的，尖都挨着人走的那条直坡（关卡定的，差不过三厘米）；三处石头酥了，塞了石块。
 // 怎么坏的：硬层底下那道软的让雨水掏空了，一块石头顺着层面往下溜了半步，歪在下一级上，后头留一道黑口子；靠镜头这边掉了两块，露出底下斜着的光溜溜的层面。
 // 断口都跟层面垂直，所以每一级的立面往里斜着躲进黑里，亮的只有踏面和一条条斜着的石棱。
 //   HALF 0 上半截（左右 0 到 4），1 下半截（4 到 8），2 整件（只看大形）
@@ -25,12 +25,12 @@ static const slab S[] = {
 static const int N = 4, FRONT = 2;
 // 落差太大的地方，后来的人垫的几块；还有崩下来的碎石头
 static const block BLOCK[] = {
-	{V(3.560f, -0.600f, -0.050f), V(0.150f, 0.075f, 0.330f),  0.120f, 0.020f, -0.060f, 1601, 0.55f, 2, 0, 0.95f, 0.008f, 0, 0.012f, 0},
-	{V(5.420f, -1.930f, 0.020f), V(0.120f, 0.100f, 0.290f), -0.160f, 0.050f, -0.050f, 1602, 0.60f, 2, 0, 0.90f, 0.006f, 0, 0, 0},
-	{V(6.640f, -2.640f, -0.180f), V(0.140f, 0.060f, 0.260f),  0.300f, -0.030f, -0.080f, 1603, 0.60f, 1, 0, 0.85f, 0.006f, 0, 0, 0},
+	{V(3.290f, -0.644f, -0.040f), V(0.160f, 0.102f, 0.640f),  0.018f, 0.000f, -0.035f, 1601, 0.50f, 1, 0, 0.95f, 0.008f, 0, 0.012f, 0},
+	{V(4.706f, -1.590f,  0.010f), V(0.156f, 0.106f, 0.630f), -0.034f, -0.008f, -0.030f, 1602, 0.55f, 1, 0, 0.90f, 0.006f, 0, 0, 0},
+	{V(6.108f, -2.525f, -0.020f), V(0.166f, 0.098f, 0.640f),  0.028f, 0.006f, -0.042f, 1603, 0.55f, 0, 0, 0.85f, 0.006f, 0, 0, 0},
 	// 靠镜头这边掉下来的：一块顺着层面溜到水边，右头泡在水里；一块碎的站在水当中
 	{V(7.130f, -3.385f, 1.470f), V(0.400f, 0.125f, 0.260f),  0.170f, 0.070f, -0.540f, 1604, 1.00f, 3, 0, 0.92f, 0, 0.03f, 0.020f, 0},
-	{V(7.740f, -3.520f, 1.330f), V(0.200f, 0.190f, 0.165f), -0.620f, 0.160f, 0.210f, 1605, 1.00f, 3, 0, 0.88f, 0, 0, 0.018f, 0},
+	{V(7.760f, -3.560f, 1.380f), V(0.200f, 0.190f, 0.165f), -0.620f, 0.160f, 0.210f, 1605, 1.00f, 3, 0, 0.88f, 0, 0, 0.018f, 0},
 };
 static const int NB = sizeof(BLOCK) / sizeof(BLOCK[0]);
 
@@ -97,7 +97,7 @@ static const tread STEP[NS] = {
 	{6.040f, -2.032f, 0.150f}, {6.500f, -2.432f, 0.110f}, {7.020f, -2.758f, 0.170f}, {7.480f, -3.080f, 0.100f}, {9.900f, -3.205f, 0.004f}};
 // 三排各自的零头：右沿错开多少、高低差多少、往里倒多少（断口斜着躲进去的角度）
 static const float NOSE[NR][NS] = {
-	{ 0.10f, -0.16f,  0.07f, -0.24f,  0.12f, -0.05f,  0.05f, -0.17f,  0.02f, 0.0f},
+	{-0.15f, -0.16f,  0.07f, -0.24f,  0.12f, -0.05f,  0.05f, -0.17f,  0.02f, 0.0f},
 	{ 0.00f,  0.03f, -0.04f,  0.02f, -0.02f,  0.03f,  0.02f, -0.03f,  0.03f, 0.0f},
 	{-0.18f,  0.12f, -0.14f,  0.15f, -0.12f,  0.10f, -0.13f,  0.12f, -0.10f, 0.0f}};
 static const float HIGH[NR][NS] = {
@@ -108,9 +108,9 @@ static const float LEAN[NR][NS] = {
 	{0.52f, 0.66f, 0.48f, 0.70f, 0.58f, 0.62f, 0.50f, 0.66f, 0.55f, 0.0f},
 	{0.62f, 0.58f, 0.66f, 0.60f, 0.52f, 0.64f, 0.60f, 0.56f, 0.62f, 0.0f},
 	{0.55f, 0.50f, 0.62f, 0.56f, 0.66f, 0.50f, 0.58f, 0.62f, 0.52f, 0.0f}};
-static const float CUT1[NS] = {0.46f, 0.40f, 0.62f, 0.44f, 0.58f, 0.52f, 0.40f, 0.60f, 0.46f, 0.50f}, CUT2[NS] = {-1.05f, -0.92f, -1.16f, -0.98f, -1.12f, -0.90f, -1.10f, -0.96f, -1.08f, -1.00f};       // 两排当中的缝在前后哪儿
+static const float CUT2[NS] = {-0.72f, -0.66f, -0.78f, -0.68f, -0.80f, -0.66f, -0.76f, -0.70f, -0.74f, -0.70f};       // 靠里那一排从哪儿起
 static const float EDGE[NS] = {1.36f, 1.46f, 1.08f, 1.60f, 0.78f, 1.44f, 1.12f, 0.90f, 1.12f, 1.30f};       // 靠镜头那一排探到哪儿：掉了几块。退得够远，底下那层的沿才晒得着
-static const bool ONE[NS] = {false, false, false, true, false, false, false, false, false, true};                                   // 前后一整块，没有缝
+static const bool ONE[NS] = {false, false, false, false, false, false, false, false, false, true};                                  // 前后一整块，没有缝
 static const float BACK[NS] = {-2.42f, -2.58f, -2.30f, -2.62f, -2.36f, -2.55f, -2.28f, -2.50f, -2.60f, -2.44f};                 // 靠里收在哪儿
 static const int SLID = 5; static const float SLIP = 0.310f;              // 溜下去的是哪一级、溜了多远
 static inline float worn_z(float z) { return bell(z + 0.02f, 0.46f); }
@@ -118,24 +118,55 @@ static inline float worn_z(float z) { return bell(z + 0.02f, 0.46f); }
 static float ledge(v3 p, int i, int r, float* over) {
 	const tread& a = STEP[i]; const float L0 = i ? STEP[i - 1].nose : 0.2f, xm = 0.5f * (L0 + a.nose), nose = a.nose + NOSE[r][i], w = worn_z(p.z), hew = step01(0.85f, 0.45f, std::fabs(p.z + 0.02f));
 	const int h = i * 10 + r;
+	const float high = r == 0 && i && i < 9 ? (R0 - nose) * (-RISE / (R1 - R0)) - 0.022f + a.tx * (nose - xm) - a.y : HIGH[r][i];      // 靠镜头这一排的尖刚好压在人走的线底下：只许低，高了挡脚
 	const float tz = 0.050f * (rnd1(h, 1621) - 0.35f);                    // 稍稍往镜头这边低
-	float y = a.y + HIGH[r][i] - a.tx * (p.x - xm) - tz * (p.z - (r == 0 ? 0.95f : r == 1 ? -0.25f : -1.75f));
+	float y = a.y + high - a.tx * (p.x - xm) - tz * (p.z - (r == 0 ? 0.95f : r == 1 ? -0.25f : -1.75f));
 	y += (0.024f * gn(V(p.x * 1.6f, h * 3.1f, p.z * 1.3f), 1622) + 0.012f * gn(V(p.x * 5.0f, h * 3.1f, p.z * 4.0f), 1623)) * mix(1.0f, 0.45f, hew);
 	y -= w * (0.018f * bell(p.x - nose + 0.30f, 0.26f) + 0.075f * sqr(step01(nose - 0.34f, nose + 0.06f, p.x)));      // 脚磨出来的洼，右沿磨成一道缓缓的滑面
 	float top = (p.y - y) * 0.99f; if (over) *over = p.y - y;
 	const float yaw = 0.30f * (rnd1(h, 1624) - 0.5f), l = LEAN[r][i];
 	const v3 J = norm(V(1.0f, -l, -yaw));
-	const float yn = a.y + HIGH[r][i] - a.tx * (nose - xm);
+	const float yn = a.y + high - a.tx * (nose - xm);
 	float brk = dot(p - V(nose, yn, r == 0 ? 0.95f : r == 1 ? -0.25f : -1.75f), J);
 	if (std::fabs(brk) < 0.25f) brk += 0.030f * facets(p * V(1.0f, 0.8f, 1.0f), 0.30f, 1625 + r) + 0.022f * gn(p * V(2.2f, 3.0f, 2.2f), 1626) + 0.007f * gn(p * 9.0f, 1627);
 	float d = smax(top, brk, 0.012f + 0.022f * w);
 	const float gap = 0.006f, wob = 0.030f * gn(V(p.x * 1.5f, i * 2.3f, 0.5f), 1628) + 0.008f * gn(V(p.x * 6.0f, i * 2.3f, p.y * 4.0f), 1629);
 	const bool fore = r == 0 || ONE[i], rear = r == 2 || ONE[i];
-	const float z0 = rear ? BACK[i] - 0.20f * (p.y - y) : r == 0 ? CUT1[i] + gap : CUT2[i] + gap, z1 = fore ? EDGE[i] : r == 1 ? CUT1[i] - gap : CUT2[i] - gap;
+	const float z0 = rear ? BACK[i] - 0.20f * (p.y - y) : -0.30f, z1 = fore ? EDGE[i] : CUT2[i] - gap;
 	float front = p.z - z1 - (fore ? 0.0f : wob), back = z0 - p.z + (rear ? 0.0f : wob);
 	if (fore && std::fabs(front) < 0.25f) front += 0.035f * facets(p, 0.34f, 1631) + 0.045f * gn(V(p.x * 1.1f, p.y * 1.4f, h * 1.7f), 1632) + 0.012f * gn(p * 6.0f, 1633);
 	if (rear && std::fabs(back) < 0.35f) back += 0.050f * facets(p, 0.36f, 1634) + 0.060f * gn(V(p.x * 1.2f, h * 1.7f, 0.5f), 1635);
 	return smax(d, std::fmax(front, back), 0.014f);
+}
+// 当中凿出来的窄级：十七级，头一级的尖就是崖顶平台的边，末一级下来就是平地。凿的人没有尺子，有深有浅、有歪有正
+static const int NC = 17;
+struct nick { float x, y, yaw, lean, slope, z0, z1; };
+static std::vector<nick> nicks() {
+	std::vector<nick> q;
+	for (int k = 0; k < NC; k++) {
+		auto r = [&](int a) { return 2.0f * rnd1(k, a) - 1.0f; };
+		q.push_back({R0 + (R1 - R0) / NC * k + (k ? 0.020f * r(1660) : 0.0f), RISE / NC * k + 0.007f * r(1661) + 0.014f, 0.055f * r(1662), 0.22f + 0.20f * r(1663), 0.050f + 0.035f * r(1664), -0.80f + 0.08f * r(1665), 0.63f + 0.08f * r(1666)});
+	}
+	return q;
+}
+static const std::vector<nick> NICK = nicks();
+static inline bool stuffed(int k) { return k == 3 || k == 8 || k == 13; }      // 塞石块的那三级，底下的石头让开
+static float hewn(v3 p, int* on, float* over) {
+	float d = 9.0f;
+	if (p.z > 1.35f || p.z < -1.3f || p.x < 0.2f) return d;
+	const float worn = bell(p.z + 0.02f, 0.30f), wob = 0.030f * gn(p * V(2.4f, 2.0f, 2.4f), 1667) + 0.050f * facets(p, 0.30f, 1668);
+	for (int k = 0; k < NC; k++) {
+		const nick& c = NICK[k];
+		if (p.x > c.x + 0.45f || p.y > c.y + 0.45f || stuffed(k)) continue;
+		if (k && p.x < c.x - 0.95f && p.y < c.y - 0.25f) break;
+		const float ahead = c.yaw * (p.z + 0.02f) + 0.012f * gn(V(p.z * 3.2f, k * 2.7f, 0.5f), 1669), ex = p.x - c.x - ahead;
+		float y = c.y - 0.34f * ahead - c.slope * std::fmax(ex, -0.45f) + 0.009f * gn(V(p.x * 4.0f, k * 3.1f, p.z * 3.0f), 1670);
+		y -= worn * (0.008f * bell(ex + 0.13f, 0.11f) + 0.012f * sqr(step01(-0.10f, 0.03f, ex)));
+		const float top = p.y - y, brk = (ex + c.lean * (p.y - c.y)) * (1.0f / std::sqrt(1.0f + c.lean * c.lean)) + 0.010f * facets(p, 0.14f, 1671);
+		const float e = smax(smax(top, brk, 0.012f + 0.014f * worn), smax((p.z - c.z1 + 0.45f * (p.y - c.y) + wob) * 0.90f, (c.z0 - p.z) * 0.95f + wob, 0.02f), 0.012f);
+		if (e < d) { d = e; if (on) *on = 100 + k; if (over) *over = top; }
+	}
+	return d;
 }
 static const float SLOT = 0.250f;                                         // 踩的那层硬石头有多厚：再往下是掏空的软层
 static float steps(v3 p, int* on, float* over) {
@@ -145,9 +176,9 @@ static float steps(v3 p, int* on, float* over) {
 		if (p.x > STEP[i].nose + 0.55f || p.y > STEP[i].y + 0.62f) continue;
 		if (i > 0 && p.x < L0 - 1.15f && p.y < STEP[i].y - 0.30f) break;      // 上头那几级已经把这儿占了
 		for (int r = 0; r < NR; r++) {
-			if (ONE[i] && r != 1) continue;
+			if (ONE[i] ? r != 1 : r == 1) continue;                         // 当中那一溜是凿出来的，见 hewn
 			v3 q = p; float v;
-			if (i == SLID && r < 2) {                                       // 溜下去的那块：前头两排连着，左头跟上一级断开了，还转了一点
+			if (i == SLID && r == 0) {                                      // 溜下去的那块：左头跟上一级断开了，还转了一点
 				q = p - DIP * SLIP; q = V(6.0f, 0, 0.3f) + roty(q - V(6.0f, 0, 0.3f), 0.070f); q.y += 0.055f * (q.x - 5.7f);
 				v = ledge(q, i, r, &o);
 				v = smax(v, -(dot(q - V(L0 + 0.045f, STEP[i].y + 0.05f, 0.3f), norm(V(1.0f, -0.62f, 0.05f))) + 0.020f * facets(q, 0.24f, 1636)), 0.012f);
@@ -156,8 +187,12 @@ static float steps(v3 p, int* on, float* over) {
 			if (v < d) { d = v; if (on) *on = i * 10 + r; if (over) *over = o; }
 		}
 	}
-	return smax(d, t - SLOT + 0.012f * gn(p * 4.0f, 1637), 0.020f);
+	d = smax(d, t - SLOT + 0.012f * gn(p * 4.0f, 1637), 0.020f);
+	int k = -1; float v = 9.0f; const float h = smax(hewn(p, &k, &v), t - 0.42f, 0.02f);
+	if (h < d) { d = h; if (on) *on = k; if (over) *over = v; }
+	return d;
 }
+static inline float in_strip(v3 p) { return step01(0.62f, 0.45f, std::fabs(p.z + 0.06f)) * step01(-0.30f, -0.20f, p.y - (R0 - clampf(p.x, R0, R1)) * (-RISE / (R1 - R0))) * step01(2.2f, 2.5f, p.x) * step01(7.5f, 7.3f, p.x); }      // 脚走的那一溜：尖不能崩掉太多
 static float rock(v3 p) {
 	float d = steps(p, nullptr, nullptr);
 	float b = beds(p);
@@ -166,7 +201,7 @@ static float rock(v3 p) {
 	float cap = p.x < 2.7f ? p.y + mix(0.030f, 0.095f, step01(1.95f, 2.25f, p.x)) + 0.02f * gn(p * V(1.5f, 0, 1.5f), 1639) : p.x > 7.2f ? p.y - RISE + 0.10f : -9.0f;
 	d = std::fmin(d, smax(b, cap, 0.02f));
 	// 磕碰：棱上
-	d += 0.018f * std::fmax(chips(p, 0.13f, 1641), 0.0f) * step01(-0.02f, 0.01f, d) + 0.007f * chips(p, 0.050f, 1642) * step01(-0.015f, 0.005f, d);
+	d += (0.018f * std::fmax(chips(p, 0.13f, 1641), 0.0f) * step01(-0.02f, 0.01f, d) + 0.007f * chips(p, 0.050f, 1642) * step01(-0.015f, 0.005f, d)) * mix(1.0f, 0.45f, in_strip(p));
 	// 两头收进路基里
 	d = smax(d, std::fmin(dot(p - V(0.62f, -0.30f, 1.0f), norm(V(-0.90f, 0.40f, 0.14f))) + 0.05f * facets(p, 0.30f, 1643), p.y + 0.70f + 0.06f * facets(p, 0.30f, 1645)), 0.03f);      // 路基底下的石层一直铺到接缝
 	return smax(d, dot(p - V(7.56f, RISE - 0.20f, 0.96f), norm(V(0.872f, 0.310f, 0.300f))) + 0.05f * facets(p, 0.30f, 1644), 0.02f);
@@ -183,12 +218,12 @@ extern "C" void prepare() {
 	fill(G, BOX.lo, BOX.hi, CELL, [](v3 p) { return base(p); }, 3.2f);
 	std::vector<float> was = G.a;
 	no_fins(G, 0.010f);
-	knock(G, 700, 0.020f, 0.100f, 161, [&](v3 p, v3 n) { return mid(p) * seam(p) * (n.y > -0.5f ? 1.0f : 0.3f); });
+	knock(G, 700, 0.020f, 0.100f, 161, [&](v3 p, v3 n) { return mid(p) * seam(p) * (n.y > -0.5f ? 1.0f : 0.3f) * mix(1.0f, 0.30f, in_strip(p)); });
 	soften(G, 3, 0.45f, [](v3) { return 1.0f; });
 	erode(G, 120000, 240, 0.00010f, 0.0150f, 0.24f, 0.45f, 162, [&](v3 p, v3 n) { return mid(p) * seam(p) * step01(-0.4f, 0.0f, n.y) * step01(0.97f, 0.80f, n.y); });
 	soften(G, 1, 0.35f, [](v3) { return 1.0f; });
 	redistance(G, 4);
-	knock(G, 460, 0.012f, 0.055f, 163, [&](v3 p, v3) { return 0.55f * mid(p) * seam(p); }, true);
+	knock(G, 460, 0.012f, 0.055f, 163, [&](v3 p, v3) { return 0.55f * mid(p) * seam(p) * mix(1.0f, 0.6f, in_strip(p)); }, true);
 	#pragma omp parallel for schedule(static)
 	for (int k = 0; k < G.nz; k++) for (int j = 0; j < G.ny; j++) for (int i = 0; i < G.nx; i++) {                   // 两头挨着石板路的地方原样放回去
 		float x = G.o.x + i * G.h, w = step01(0.10f, 0.50f, x) * step01(7.92f, 7.50f, x);
@@ -218,6 +253,7 @@ static void black_face(v3 p, v3 n, Paint& c);
 static float over_tread(v3 p) {
 	float o = 9; int on = -1; steps(p, &on, &o);
 	if (on < 0) return -0.5f;
+	if (on >= 100) return (on > 100 && p.x < NICK[on - 101].x - 0.04f) || std::fabs(o) > 0.5f ? -0.5f : o;
 	const int i = on / 10, r = on % 10;
 	if (i && p.x < STEP[i - 1].nose + NOSE[r][i - 1] - 0.06f) return -0.5f;      // 埋在上一级底下的那一段不是踏面
 	return std::fabs(o) < 0.5f ? o : -0.5f;
@@ -231,8 +267,12 @@ static float walk(v3 p) {
 static void black_face(v3 p, v3 n, Paint& c) {
 	if (AT.kind != 4 && AT.kind != 3) return;
 	const float turned = step01(0.62f, 0.10f, n.y + 0.10f * gn(p * 9.0f, 1651)), bare = std::fmax(step01(0.18f, 0.42f, gn(p * V(1.6f, 2.6f, 1.6f), 1652) + 0.30f * gn(p * 8.0f, 1653)), 0.8f * SCAR.at(p));
-	const float k = turned * mix(1.0f, 0.55f, bare);
-	c.alb = c.alb * mix(1.0f, 0.44f, k); c.rough = mix(c.rough, 0.82f, 0.6f * k);
+	const float k = turned * mix(1.0f, 0.74f, bare);
+	c.alb = c.alb * mix(1.0f, 0.33f, k); c.rough = mix(c.rough, 0.88f, 0.7f * k);
+	// 踏面朝天，又往右下歪，正好冲着逆光，湿了会亮成一片，抢人：压暗、压糙，朝镜头收一点，只在脚磨过的那一溜留一点滑
+	const float sky = step01(0.45f, 0.75f, n.y), foot = worn_z(p.z) * step01(-0.05f, 0.0f, walk(p));
+	LEANING = mix(0.32f, 0.22f, foot) * sky * step01(-0.12f, -0.03f, walk(p));
+	c.alb = c.alb * mix(1.0f, 0.55f, sky); c.rough = mix(c.rough, mix(0.90f, 0.74f, foot), sky); c.damp *= mix(1.0f, mix(0.35f, 0.70f, foot), sky);
 }
 extern "C" void grid_limb(float ox, float oy, float oz, float h, int nx, int ny, int nz, float* out) {
 	#pragma omp parallel for schedule(dynamic, 2)

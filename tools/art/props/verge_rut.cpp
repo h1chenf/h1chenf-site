@@ -53,6 +53,8 @@ static float LAND(float x, float z, float y) {
 	return y;
 }
 static float WATER(float, float) { return -9.0f; }
+static const float STONE_LIT = 0.78f;
+static float BRIGHT(float x, float z) { float s; const float t = std::fabs(WAY.at(x, z, &s)); return step01(1.04f, 0.82f, t + 0.10f * gn(V(x * 2.1f, 0.5f, z * 2.1f), 2230) + 0.05f * gn(V(x * 7.0f, 0.5f, z * 7.0f), 2231)); }
 static float SPARED(float x, float z) { float s; const float t = std::fabs(WAY.at(x, z, &s)); return (t < 0.95f && s > 1.0f ? 0.35f : 1.0f) * mix(1.0f, 0.25f, tufts(x, z)); }
 static mixes TILT(float x, float z) {
 	float s; const float t = std::fabs(WAY.at(x, z, &s)); mixes m{0.0f, 0.0f, 0.0f};

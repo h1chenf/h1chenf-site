@@ -16,15 +16,17 @@ static inline float tufts(float x, float z) {
 	const float n = gn(V(u * 1.15f, 0.5f, v * 0.90f), 2609) + 0.45f * gn(V(u * 2.9f, 0.5f, v * 2.5f), 2618) + 0.18f * gn(V(u * 8.0f, 0.5f, v * 7.0f), 2619);
 	return step01(0.00f, 0.20f, n) * (0.50f + 0.9f * sat(n));
 }
-// 水里的泥埂：长的横着、斜着躺，一头高一头低，水一涨一落刮出来的
+// 水里的泥埂：路肩底下冲出来的泥顺着水往外淌，散成一把扇子，一条一条朝镜头这边岔开，尖头朝着路
 static inline float bars(float x, float z) {
-	const float a = 0.30f, u = std::cos(a) * x + std::sin(a) * z, v = -std::sin(a) * x + std::cos(a) * z + 0.30f * gn(V(x * 0.7f, 1.5f, z * 0.7f), 2604);
-	return gn(V(u * 0.42f, 0.5f, v * 1.35f), 2605) + 0.38f * gn(V(u * 1.1f, 0.5f, v * 2.9f), 2606) + 0.14f * gn(V(u * 3.5f, 0.5f, v * 6.0f), 2607);
+	const float dx = x - 4.30f, dz = z + 0.60f, r = std::hypot(dx, dz), a = std::atan2(dx, dz) + 0.050f * gn(V(x * 0.9f, 1.5f, z * 0.7f), 2604) + 0.016f * gn(V(x * 2.7f, 1.5f, z * 2.2f), 2604);
+	return gn(V(a * 9.6f + 0.35f, 0.5f, r * 0.42f), 2605) + 0.45f * gn(V(a * 21.0f, 0.5f, r * 0.95f), 2606) + 0.16f * gn(V(a * 44.0f, 0.5f, r * 2.8f), 2607) + 0.03f;
 }
 static float LAND(float x, float z, float y) {
 	const float far = step01(1.5f, 3.0f, z), q = inside(x, z), in = step01(1.06f, 0.88f, q);
 	y += far * (0.050f * gn(V(x * 0.55f, 0.5f, z * 0.42f), 2610) + 0.028f * gn(V(x * 1.5f, 0.5f, z * 1.2f), 2611) + 0.012f * gn(V(x * 4.0f, 0.5f, z * 3.4f), 2612) + 0.120f * tufts(x, z) * step01(1.05f, 1.35f, q));
-	const float b = bars(x, z), bed = FLAT - 0.085f + 0.205f * step01(0.02f, 0.42f, b) + 0.020f * gn(V(x * 2.2f, 0.5f, z * 2.2f), 2613) + 0.010f * gn(V(x * 6.0f, 0.5f, z * 6.0f), 2614);
+	// 泥埂的断面：水底下一道浅台子，贴着水面一溜缓滩，再上去让水啃出一道小坎，顶上微微鼓着
+	const float b = bars(x, z) - 0.04f, nib = b + 0.085f * gn(V(x * 4.1f, 0.5f, z * 3.3f), 2631) + 0.045f * gn(V(x * 11.0f, 0.5f, z * 9.0f), 2631);
+	const float bed = FLAT - 0.090f + 0.048f * step01(-0.15f, 0.08f, b) + 0.068f * step01(0.04f, 0.24f, b) + 0.060f * step01(0.24f, 0.34f, nib) + 0.030f * step01(0.30f, 0.90f, b) + 0.014f * gn(V(x * 2.2f, 0.5f, z * 2.2f), 2613) + 0.010f * gn(V(x * 6.0f, 0.5f, z * 6.0f), 2614);
 	y = mix(std::fmax(y, FLAT + 0.026f), bed, in);
 	// 路边坍下来的那道坎：一瓣一瓣的弯口
 	const float scarp = 2.32f + 0.30f * gn(V(x * 0.85f, 0.5f, 0.5f), 2615) + 0.12f * gn(V(x * 2.6f, 0.5f, 0.5f), 2616) + 0.45f * std::fabs(x - 3.9f) / 3.0f;
@@ -40,11 +42,14 @@ static float LAND(float x, float z, float y) {
 	return y;
 }
 static float WATER(float x, float z) { return inside(x, z) < 1.35f && z < 10.25f ? FLAT : -9.0f; }
+static const float STONE_LIT = 0.64f;
+static float BRIGHT(float x, float z) { return step01(1.06f, 0.96f, inside(x, z)); }
 static float SPARED(float x, float z) { return mix(1.0f, 0.3f, tufts(x, z)) * step01(0.95f, 1.10f, inside(x, z)) * (z > 8.0f && x > 4.4f ? 0.30f : 1.0f); }
 static mixes TILT(float x, float z) {
 	const float q = inside(x, z); mixes m{0.0f, 0.0f, 0.0f};
 	m.sod = 0.22f * step01(1.05f, 1.3f, q) - 0.6f * step01(1.05f, 0.95f, q) - 0.30f * step01(2.2f, 1.6f, z);
 	m.grit = 0.14f * bell(q - 1.05f, 0.12f) - 0.14f;
+	m.bar = 0.80f * step01(1.02f, 0.94f, q);
 	m.litter = 0.55f * bell(q - 1.02f, 0.07f) + 0.35f * bell(set_on(x, z) - FLAT - 0.012f, 0.018f) - 0.08f;                    // 水边上一溜枯叶
 	return m;
 }

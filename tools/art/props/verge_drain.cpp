@@ -30,6 +30,8 @@ static float LAND(float x, float z, float y) {
 	return y;
 }
 static float WATER(float x, float z) { float s; const float t = WAY.at(x, z, &s); return std::fabs(t) < WIDE + 0.10f ? level(s) : -9.0f; }
+static const float STONE_LIT = 0.86f;
+static float BRIGHT(float x, float z) { const float t = WAY.at(x, z) + 0.10f * gn(V(x * 2.3f, 0.5f, z * 2.3f), 2430) + 0.05f * gn(V(x * 7.0f, 0.5f, z * 7.0f), 2430); return step01(0.72f, 0.54f, t) * step01(-1.28f, -1.02f, t); }      // 亮的是沟沿和沟这边踩出来的一溜泥道，挨着黑沟
 static float SPARED(float x, float z) { const float t = std::fabs(WAY.at(x, z)); return step01(WIDE + 0.22f, WIDE + 0.5f, t) * mix(1.0f, 0.3f, tufts(x, z)); }
 static mixes TILT(float x, float z) {
 	float s; const float t = WAY.at(x, z, &s); mixes m{0.0f, 0.0f, 0.0f};
