@@ -6,7 +6,7 @@
 #define FREE_RIGHT
 #define PLUG 0.035f
 static const float LEN = 4.0f, RISE = 0.0f, R0 = 0.0f, R1 = 1.0f;
-static const box BOX = {{-0.44f, -1.06f, -1.16f}, {4.36f, 0.16f, 1.62f}};
+static const box BOX = {{-0.44f, -1.10f, -1.16f}, {4.36f, 0.16f, 1.62f}};
 static const int VAR = 4;
 static const float CELL = 0.0062f;
 static const slab S[] = {
@@ -39,13 +39,14 @@ static const block BLOCK[] = {
 };
 static const int NB = sizeof(BLOCK) / sizeof(BLOCK[0]);
 // 根：从土里伸出来，搭在断口上往下垂
-static const v3 A1[] = {V(2.55f, -0.215f, 0.52f), V(2.92f, -0.225f, 0.60f), V(3.14f, -0.330f, 0.70f), V(3.22f, -0.470f, 0.78f), V(3.40f, -0.560f, 0.90f), V(3.78f, -0.590f, 0.98f), V(4.05f, -0.690f, 1.00f), V(4.12f, -0.900f, 0.97f), V(4.07f, -1.020f, 0.95f)};
+static const v3 A1[] = {V(2.55f, -0.215f, 0.52f), V(2.92f, -0.225f, 0.60f), V(3.14f, -0.330f, 0.70f), V(3.22f, -0.470f, 0.78f), V(3.40f, -0.560f, 0.90f), V(3.66f, -0.572f, 0.99f), V(3.85f, -0.645f, 1.00f), V(3.92f, -0.765f, 0.98f), V(4.05f, -0.840f, 0.97f), V(4.07f, -0.955f, 0.98f), V(4.02f, -1.055f, 0.96f)};
 static const v3 A2[] = {V(2.80f, -0.205f, 0.20f), V(3.02f, -0.250f, 0.36f), V(3.10f, -0.400f, 0.46f), V(3.05f, -0.560f, 0.52f), V(3.12f, -0.640f, 0.60f)};
 static const v3 A3[] = {V(3.14f, -0.330f, 0.70f), V(3.02f, -0.420f, 0.84f), V(2.98f, -0.540f, 0.92f), V(3.04f, -0.640f, 1.00f)};
 static const v3 A4[] = {V(2.70f, -0.200f, -0.30f), V(3.05f, -0.280f, -0.20f), V(3.40f, -0.480f, -0.10f), V(3.90f, -0.560f, 0.05f), V(4.14f, -0.700f, 0.10f), V(4.20f, -0.830f, 0.10f)};
-static const v3 A5[] = {V(4.05f, -0.690f, 1.00f), V(4.17f, -0.740f, 1.06f), V(4.22f, -0.830f, 1.10f)};
-static const strand STRAND[] = {{A1, 9, 0.038f, 0.011f, 10, 1}, {A2, 5, 0.020f, 0.008f, 10, 2}, {A3, 4, 0.015f, 0.007f, 10, 3}, {A4, 6, 0.024f, 0.008f, 10, 4}, {A5, 3, 0.012f, 0.006f, 10, 5}};
-static const bool STRUNG = (string_up(STRAND, 5), true);
+static const v3 A5[] = {V(3.78f, -0.610f, 1.00f), V(3.97f, -0.640f, 1.08f), V(4.09f, -0.725f, 1.09f), V(4.13f, -0.850f, 1.07f), V(4.17f, -0.930f, 1.08f)};
+static const v3 A6[] = {V(3.92f, -0.765f, 0.98f), V(3.86f, -0.870f, 1.03f), V(3.90f, -0.985f, 1.04f), V(3.87f, -1.060f, 1.05f)};
+static const strand STRAND[] = {{A1, 11, 0.037f, 0.0125f, 10, 1}, {A2, 5, 0.020f, 0.010f, 10, 2}, {A3, 4, 0.016f, 0.010f, 10, 3}, {A4, 6, 0.024f, 0.011f, 10, 4}, {A5, 5, 0.0165f, 0.0105f, 10, 5}, {A6, 4, 0.0145f, 0.0105f, 10, 6}};
+static const bool STRUNG = (string_up(STRAND, 6, 0.30f), true);
 static float dig(v3 p) { return 0.10f * std::exp(-sqr((p.x - 1.75f) / 0.30f) - sqr((p.y + 0.42f) / 0.12f)); }
 // 断口：上头一层让根网着，探出来；底下掏进去
 static float cut(v3 p) {
@@ -70,6 +71,6 @@ extern "C" void grid_limb(float ox, float oy, float oz, float h, int nx, int ny,
 	#pragma omp parallel for schedule(dynamic, 2)
 	for (int k = 0; k < nz; k++) for (int j = 0; j < ny; j++) for (int i = 0; i < nx; i++) {
 		v3 p = V(ox + i * h, oy + j * h, oz + k * h);
-		out[((size_t)k * ny + j) * nx + i] = std::fmax(filled(p), p.x < 2.3f ? -0.25f - 0.154f * (p.z + 1.1f) - p.y : (p.x < 3.92f ? -0.68f - p.y : -1.0f));
+		out[((size_t)k * ny + j) * nx + i] = std::fmax(filled(p), p.x < 2.3f ? -0.25f - 0.154f * (p.z + 1.1f) - p.y : (p.x < 3.70f ? -0.68f - p.y : -1.0f));
 	}
 }

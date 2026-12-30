@@ -168,7 +168,9 @@ extern "C" void prepare() {
 	knock(G, 420, 0.012f, 0.060f, 81, dry);
 	soften(G, 5, 0.50f, [](v3 p) { return step01(-0.06f, -0.26f, p.y + 0.05f * gn(p * 3.0f, 82)); });      // 水底下磨得圆，水面上还有棱
 	soften(G, 1, 0.45f, [](v3) { return 1.0f; });
-	erode(G, 90000, 200, 0.00010f, 0.0150f, 0.25f, 0.45f, 83, [](v3 p, v3 n) { return step01(-0.55f, -0.30f, p.y) * step01(-0.3f, 0.0f, n.y) * step01(0.97f, 0.75f, n.y); });
+	erode(G, 90000, 200, 0.00010f, 0.0150f, 0.25f, 0.45f, 83, [](v3 p, v3 n) {
+		float flat5 = len(p - C5) < 0.62f ? step01(0.04f, 0.09f, in5(p).y) : 0.0f;                             // 翻过来的那一面是人踩平的，雨才冲了几年，冲不出沟
+		return step01(-0.55f, -0.30f, p.y) * step01(-0.3f, 0.0f, n.y) * step01(0.97f, 0.75f, n.y) * (1.0f - 0.92f * flat5); });
 	knock(G, 260, 0.010f, 0.034f, 84, dry, true);
 	redistance(G, 5);
 }

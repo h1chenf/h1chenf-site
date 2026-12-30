@@ -22,6 +22,9 @@
 #ifndef GULLY
 #define GULLY 1.0f                                                   // 雨把路肩冲得多狠，几倍
 #endif
+#ifndef SPARE
+#define SPARE(p) 1.0f                                                // 哪儿少冲一点（0 不冲）
+#endif
 #ifndef PLUG
 #define PLUG 0.14f                                                   // 中间那截的土比石板面矮多少
 #endif
@@ -76,7 +79,7 @@ static float slabs(v3 p, int* which, float* over) {
 	v3 e = p; bool got = false; float dip = 0, bump = 0, thick = 0, rag = 0;
 	for (int i = 0; i < N; i++) for (int r = -1; r <= 1; r++) {
 		const slab& s = S[i];
-		if (OPEN && (s.x1 > LEN ? r != -1 : r != 0)) continue;                    // 断头：跨过接缝的那块只在左头出现
+		if ((OPEN || DIRT(LEN) > 0.5f) && (s.x1 > LEN ? r != -1 : r != 0)) continue;      // 断头、右头是泥路：跨过接缝的那块只在左头出现
 		if (OPEN_L && r == -1) continue;
 		float x = p.x - (s.x0 + s.x1) * 0.5f - r * LEN, z = p.z - (s.z0 + s.z1) * 0.5f, y = p.y - s.up - r * RISE;
 		float hx = (s.x1 - s.x0) * 0.5f, hz = (s.z1 - s.z0) * 0.5f, out = std::fmax(std::fmax(std::fabs(x) - hx, std::fabs(z) - hz), std::fmax(y - 0.03f, -y - s.thick * 1.4f - 0.03f));
@@ -195,7 +198,7 @@ extern "C" void prepare() {
 	if (form_only(base)) return;
 	fill(G, BOX.lo, BOX.hi, CELL, [](v3 p) { return base(p); }, 2.2f);
 	// 雨只冲路肩和石头的迎雨面，走的面不冲
-	auto where = [](v3 p, v3 n) { return step01(0.03f, -0.05f, p.y - ramp(p.x)) * step01(-0.3f, 0.0f, n.y) * step01(0.95f, 0.6f, n.y) * step01(0.5f, 0.7f, p.z); };
+	auto where = [](v3 p, v3 n) { return step01(0.03f, -0.05f, p.y - ramp(p.x)) * step01(-0.3f, 0.0f, n.y) * step01(0.95f, 0.6f, n.y) * step01(0.5f, 0.7f, p.z) * SPARE(p); };
 	erode(G, 110000, 220, 0.00010f * GULLY, 0.016f, 0.32f, 0.45f, 2 + VAR, where);
 	soften(G, 2, 0.35f, [](v3) { return 1.0f; });
 	redistance(G, 4);

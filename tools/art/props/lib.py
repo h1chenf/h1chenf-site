@@ -66,8 +66,8 @@ class Shape:
 
     # ---------------- 网格：形状函数直接落到游戏里跑的面数 ----------------
 
-    def mesh(self, faces, step=0.008, smooth=0.6, close=False, window=None, front=False, thick=False, least=0.02):
-        """faces = 要多少个三角；step = 问形状的格子多密（米）；smooth = 小于一格的起伏先抹掉，留给贴图；least = 面数不到最大那块几成的零碎不要"""
+    def mesh(self, faces, step=0.008, smooth=0.6, close=False, window=None, front=False, thick=False, least=0.02, focus=None):
+        """faces = 要多少个三角；step = 问形状的格子多密（米）；smooth = 小于一格的起伏先抹掉，留给贴图；least = 面数不到最大那块几成的零碎不要；focus = [(左, 右, 几倍)…]，这几段细看的地方多分些面（绳扣、榫头），别处匀给它"""
         import fast_simplification as fs
         from scipy.ndimage import gaussian_filter
         from skimage.measure import marching_cubes
@@ -95,7 +95,15 @@ class Shape:
             n = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
             n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
             f = open_side(v, f, (n @ np.array([0.0, 0.34, 0.94])) > -0.35)
+        if focus:                                              # 减面看的是差多少米：把要紧的那几段先胀大再减，减完缩回来，面自然往那儿去
+            xs = np.linspace(lo[0] - 0.1, hi[0] + 0.1, 4000); k = np.ones_like(xs)
+            for a, b, m in focus:
+                k = np.maximum(k, 1 + (m - 1) * np.clip((xs - a) / 0.15 + 1, 0, 1) * np.clip((b - xs) / 0.15 + 1, 0, 1))
+            X = np.concatenate([[0], np.cumsum((k[1:] + k[:-1]) / 2 * np.diff(xs))]); kv = np.interp(v[:, 0], xs, k)
+            v = np.stack([np.interp(v[:, 0], xs, X), v[:, 1] * kv, v[:, 2] * kv], 1).astype(np.float32)
         v2, f2 = fs.simplify(v, f, target_count=faces, agg=4)
+        if focus:
+            x = np.interp(v2[:, 0], X, xs); kv = np.interp(x, xs, k); v2 = np.stack([x, v2[:, 1] / kv, v2[:, 2] / kv], 1)
         v2, f2 = tidy(np.asarray(v2, np.float32), np.asarray(f2, np.int32))
         return v2, f2
 

@@ -20,6 +20,9 @@
 #ifndef SOIL_COAT
 #define SOIL_COAT(p, n, c)                                            // 土上再罩一层什么颜色（泥路：一层一层的土、水淌过的地方）
 #endif
+#ifndef SOIL_STONES
+#define SOIL_STONES 1.0f                                              // 土里要不要圆鼓鼓的小石子（土面大的地方别要，看着像水泡）
+#endif
 #ifndef LODE
 #define LODE(p) 0.0f                                                  // 石头里的白筋：1 就在筋上
 #endif
@@ -82,7 +85,7 @@ static float dry_skin(v3 p) {
 	}
 	// 土：一团一团，嵌着砂粒，还有些核桃大的碎石头露出半个
 	cell g = worley(p * 95.0f, 313), b = worley(p * V(17.0f, 21.0f, 17.0f), 317);
-	d -= 0.0100f * step01(0.40f, 0.24f, b.f1 + 0.16f * chips(p, 0.030f, 318)) * (rnd(b.id) < 0.22f ? 1.0f : 0.0f);
+	d -= 0.0100f * SOIL_STONES * step01(0.40f, 0.24f, b.f1 + 0.16f * chips(p, 0.030f, 318)) * (rnd(b.id) < 0.22f ? 1.0f : 0.0f);
 	d -= 0.0085f * fbm(p * 15.0f, 4, 315, 0.60f) + 0.0060f * std::fmax(-chips(p, 0.034f, 311), 0.0f) * step01(-0.3f, 0.2f, gn(p * 6.0f, 312));
 	d -= 0.0026f * step01(0.45f, 0.1f, g.f1) * (rnd(g.id) < 0.4f ? 1.0f : 0.0f) * step01(0.0f, 0.3f, gn(p * 4.0f, 329));
 	SOIL_SKIN(p, d);
@@ -101,7 +104,7 @@ static Paint soil(v3 p, float cave, float edge, float low) {
 	c.alb = V(1.12f, 1.0f, 0.84f) * t; c.rough = 0.92f; c.damp = 0.55f + 0.35f * low;
 	cell g = worley(p * 95.0f, 313), b = worley(p * V(17.0f, 21.0f, 17.0f), 317);
 	float peb = step01(0.02f, -0.004f, pebbles(p));
-	c.alb = mix(c.alb, V(0.150f, 0.147f, 0.140f) * (0.65f + 0.6f * rnd(mixh(b.id + 3))) * mix(1.0f, 0.5f, cave) * mix(1.0f, 0.62f, low), std::fmax(step01(0.40f, 0.27f, b.f1 + 0.10f * gn(p * 60.0f, 318)) * (rnd(b.id) < 0.30f ? 1.0f : 0.0f), 0.9f * peb));
+	c.alb = mix(c.alb, V(0.150f, 0.147f, 0.140f) * (0.65f + 0.6f * rnd(mixh(b.id + 3))) * mix(1.0f, 0.5f, cave) * mix(1.0f, 0.62f, low), std::fmax(SOIL_STONES * step01(0.40f, 0.27f, b.f1 + 0.10f * gn(p * 60.0f, 318)) * (rnd(b.id) < 0.30f ? 1.0f : 0.0f), 0.9f * peb));
 	c.alb = mix(c.alb, V(0.26f, 0.26f, 0.25f), 0.6f * step01(0.0f, 0.3f, gn(p * 4.0f, 329)) * step01(0.40f, 0.20f, g.f1) * (rnd(g.id) < 0.5f ? 1.0f : 0.0f) * (rnd(mixh(g.id)) < 0.5f ? 1.0f : 0.0f));
 	return c;
 }

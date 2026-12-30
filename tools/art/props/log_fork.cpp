@@ -68,8 +68,12 @@ static const v3 F2[] = {V(1.12f, -0.64f, 0.10f), V(1.22f, -0.50f, -0.12f), V(1.3
 static const v3 L1[] = {V(1.13f, -0.415f, 0.215f), V(1.04f, -0.345f, 0.345f), V(0.935f, -0.265f, 0.412f), V(0.845f, -0.175f, 0.340f), V(0.790f, -0.080f, 0.300f), V(0.770f, -0.005f, 0.200f)};
 static const v3 L2[] = {V(1.12f, -0.370f, 0.260f), V(1.03f, -0.295f, 0.350f), V(0.930f, -0.215f, 0.412f), V(0.840f, -0.125f, 0.330f), V(0.800f, -0.030f, 0.270f), V(0.790f, 0.010f, 0.190f)};
 static const v3 L3[] = {V(0.800f, -0.350f, 0.250f), V(0.860f, -0.290f, 0.335f), V(0.930f, -0.235f, 0.440f), V(1.030f, -0.170f, 0.365f), V(1.110f, -0.100f, 0.330f)};
-static const v3 T1[] = {V(1.070f, -0.560f, 0.235f), V(1.090f, -0.640f, 0.285f), V(1.050f, -0.760f, 0.292f), V(1.085f, -0.880f, 0.280f), V(1.055f, -1.000f, 0.290f)};
-static const v3 T2[] = {V(1.045f, -0.560f, 0.240f), V(1.010f, -0.620f, 0.300f), V(1.000f, -0.700f, 0.300f)};
+static const v3 T1[] = {V(1.070f, -0.560f, 0.235f), V(1.090f, -0.640f, 0.285f), V(1.050f, -0.760f, 0.292f), V(1.085f, -0.860f, 0.280f), V(1.075f, -0.930f, 0.285f)};
+static const v3 T1a[] = {V(1.078f, -0.910f, 0.283f), V(1.060f, -0.990f, 0.292f), V(1.035f, -1.060f, 0.300f)};
+static const v3 T1b[] = {V(1.078f, -0.910f, 0.283f), V(1.092f, -0.980f, 0.280f), V(1.082f, -1.080f, 0.288f)};
+static const v3 T2[] = {V(1.045f, -0.560f, 0.240f), V(1.010f, -0.620f, 0.300f), V(0.996f, -0.680f, 0.306f)};
+static const v3 T2a[] = {V(1.004f, -0.668f, 0.292f), V(0.986f, -0.690f, 0.318f)};                          // 疙瘩
+static const v3 T2b[] = {V(0.994f, -0.690f, 0.308f), V(0.982f, -0.742f, 0.312f)};
 static std::vector<v3> wound(v3 a, v3 b, float ra, float rb, int turns, float start) {     // 从 a 到 b 绕着缠几圈
 	std::vector<v3> out; v3 k = norm(b - a), x = norm(cross(k, V(0.3f, 0.1f, 1.0f))), y = cross(k, x);
 	const int M = 7;
@@ -84,7 +88,7 @@ static const strand STRAND[] = {
 	{R1, 6, 0.120f, 0.030f, 10, 1}, {R2, 6, 0.125f, 0.045f, 10, 2}, {R3, 6, 0.100f, 0.022f, 10, 3}, {R4, 4, 0.115f, 0.045f, 10, 4}, {R5, 5, 0.040f, 0.013f, 10, 5}, {R6, 5, 0.046f, 0.014f, 10, 6}, {R7, 4, 0.030f, 0.011f, 10, 7}, {R8, 4, 0.026f, 0.011f, 10, 8}, {R9, 3, 0.022f, 0.010f, 10, 9},
 	{B1, 3, 0.086f, 0.058f, 15, 21}, {B2, 4, 0.120f, 0.084f, 14, 22}, {B3, 3, 0.070f, 0.046f, 15, 23}, {B4, 4, 0.034f, 0.014f, 15, 24},
 	{F0, 6, 0.098f, 0.084f, 13, 31}, {F1, 5, 0.066f, 0.046f, 15, 32}, {F2, 5, 0.064f, 0.042f, 15, 33},
-	{L1, 6, 0.0185f, 0.0185f, 12, 41}, {L2, 6, 0.0185f, 0.0185f, 12, 42}, {L3, 5, 0.0185f, 0.0185f, 12, 43}, {T1, 5, 0.018f, 0.016f, 12, 44}, {T2, 3, 0.018f, 0.015f, 12, 45}, {W1.data(), (int)W1.size(), 0.0185f, 0.0185f, 12, 46},
+	{L1, 6, 0.0185f, 0.0185f, 12, 41}, {L2, 6, 0.0185f, 0.0185f, 12, 42}, {L3, 5, 0.0185f, 0.0185f, 12, 43}, {T1, 5, 0.018f, 0.0145f, 12, 44}, {T1a, 3, 0.0095f, 0.0070f, 12, 47}, {T1b, 3, 0.0095f, 0.0070f, 12, 48}, {T2, 3, 0.018f, 0.017f, 12, 45}, {T2a, 2, 0.026f, 0.025f, 12, 49}, {T2b, 2, 0.0125f, 0.0085f, 12, 50}, {W1.data(), (int)W1.size(), 0.0185f, 0.0185f, 12, 46},
 	{D1, 5, 0.022f, 0.011f, 11, 51}, {D2, 4, 0.016f, 0.008f, 11, 52}};
 static const int CN = sizeof(STRAND) / sizeof(STRAND[0]);
 static const bool STRUNG = (string_up(STRAND, CN, 0.30f), true);
@@ -113,10 +117,12 @@ static float barked(const tim& q) {
 	float up = q.b / (std::sqrt(q.a * q.a + q.b * q.b) + 0.001f);
 	return step01(-0.06f, 0.06f, 0.55f * gn(V(q.t * 0.75f, up * 1.3f, q.a > 0 ? 0.0f : 9.0f), 621) + 0.25f * gn(V(q.t * 3.1f, up * 3.0f, 3.0f), 622) - 0.40f * up - 0.16f + 0.16f * step01(1.0f, 3.6f, q.t));
 }
-static inline float adze(const tim& q) {                                              // 锛子一下一下：横着一道道浅窝，一窝压一窝
-	float s = q.t / 0.115f + 0.55f * gn(V(q.t * 1.7f, q.a * 1.2f, 0.5f), 631) + 0.9f * q.a + 0.25f * gn(V(q.t * 7.0f, q.a * 6.0f, 0.5f), 632);
-	int i = (int)std::floor(s); float f = s - i;
-	return (0.0045f + 0.0075f * rnd1(i, 633)) * (1.0f - sqr(2.0f * f - 1.0f)) * step01(-0.45f, 0.05f, gn(V(q.t * 1.3f, q.a * 4.0f, 7.0f), 634) + 0.25f);
+static inline float walked(const tim& q) { return bell(q.a - 0.03f - 0.05f * gn(V(q.t * 0.6f, 4.5f, 0.5f), 636), 0.115f); }      // 人走的那一溜，磨平了
+static inline float adze(const tim& q) {                                              // 锛子一下一下，从左往右退着劈：一绺一绺长短不齐的浅窝，起手轻，收手重，窝底一个小坎
+	float w = q.a / 0.100f + 0.45f * gn(V(q.t * 0.9f, q.a * 2.0f, 0.5f), 631) + 40.5f; int c = (int)std::floor(w); float u = w - c - 0.5f;
+	float s = q.t / 0.235f + 40.0f + 7.3f * rnd1(c, 632) + 0.95f * gn(V(q.t * 1.10f, c * 3.7f, 0.5f), 635); int i = (int)std::floor(s); float f = s - i, k = rnd1(i * 31 + c, 633);
+	float bite = k < 0.30f ? 0.0f : 0.0018f + 0.0105f * sqr((k - 0.30f) / 0.70f);
+	return bite * 6.75f * f * f * (1.0f - f) * std::sqrt(std::fmax(0.0f, 1.0f - sqr(1.8f * u))) * (1.0f - 0.85f * walked(q));
 }
 static float trunk(v3 p) {
 	const float t = p.x, at = std::fabs(t);
@@ -130,8 +136,8 @@ static float trunk(v3 p) {
 	lobes += butt * 0.20f * std::fmax(0.0f, std::cos(5.0f * std::atan2(q.b, q.a) + 0.4f)) * step01(0.5f, -0.2f, s);
 	float d = (r - R * lobes) * 0.86f;
 	// 树瘤：挨着的两团，一大一小，长在朝镜头这边，皮皱着
-	{ v3 e = p - V(-0.70f, mid_y(-0.70f) - 0.52f * R, mid_z(-0.70f) + 0.66f * R); float l = len(e * V(0.72f, 1.0f, 1.0f)); if (l < 0.42f) d = smin(d, l - 0.152f - 0.030f * gn(p * 8.0f, 613) - 0.018f * std::fabs(gn(p * 21.0f, 614)), 0.060f); }
-	{ v3 e = p - V(-0.40f, mid_y(-0.40f) - 0.74f * R, mid_z(-0.40f) + 0.46f * R); float l = len(e * V(0.80f, 1.0f, 1.0f)); if (l < 0.34f) d = smin(d, l - 0.100f - 0.024f * gn(p * 10.0f, 616) - 0.014f * std::fabs(gn(p * 24.0f, 617)), 0.040f); }
+	{ v3 e = p - V(-0.70f, mid_y(-0.70f) - 0.52f * R, mid_z(-0.70f) + 0.66f * R); float l = len(e * V(0.72f, 1.0f, 1.0f)); if (l < 0.42f) d = smin(d, l - 0.150f - 0.022f * gn(p * 6.0f, 613) - 0.012f * std::fabs(gn(p * 21.0f, 614)), 0.060f); }
+	{ v3 e = p - V(-0.40f, mid_y(-0.40f) - 0.74f * R, mid_z(-0.40f) + 0.46f * R); float l = len(e * V(0.80f, 1.0f, 1.0f)); if (l < 0.34f) d = smin(d, l - 0.098f - 0.018f * gn(p * 7.0f, 616) - 0.010f * std::fabs(gn(p * 24.0f, 617)), 0.040f); }
 	{ v3 e = p - V(1.98f, mid_y(1.98f) - 0.55f * R, mid_z(1.98f) + 0.62f * R); float l = len(e * V(0.70f, 1.0f, 1.0f)); if (l < 0.30f) d = smin(d, l - 0.085f - 0.018f * gn(p * 13.0f, 615), 0.060f); }
 	if (d > 0.09f) return d;
 	d += 0.0100f * gullies(q);
@@ -144,7 +150,7 @@ static float trunk(v3 p) {
 	// 树洞：口上一圈长出来的厚唇
 	if (at < 2.9f && t < -1.7f) { float h = hollow(p); d = smax(d - 0.024f * bell(h - 0.020f, 0.030f), -h, 0.014f); }
 	// 劈平的面
-	float w = face_y(p) - adze(q) + 0.0045f * gn(V(t * 3.0f, q.a * 6.0f, 0), 606);
+	float w = face_y(p) - adze(q) + 0.0040f * gn(V(t * 3.0f, q.a * 6.0f, 0), 606) + 0.0075f * gn(V(t * 1.25f, q.a * 2.2f, 0), 637) - 0.010f * walked(q) * step01(4.2f, 3.4f, at);
 	float lip = at > 4.22f ? 0.30f * (at - 4.22f) : 0.0f;                              // 两头削下去，好踩上来
 	d = smax(d, p.y - w + lip, 0.007f);
 	d += 0.014f * std::fmax(chips(V(t * 0.6f, p.y, p.z), 0.080f, 607), 0.0f) * step01(-0.045f, -0.004f, p.y - w) * step01(-0.03f, 0.0f, d);
@@ -170,14 +176,20 @@ static float limbs(v3 p, on_cord* on) {                                         
 	v3 dir = norm(k.p[n - 1] - k.p[n - 2]); float past = dot(p - k.p[n - 1], dir);
 	if (past > -0.16f && len(p - k.p[n - 1]) < k.r[n - 1] * 2.5f + 0.05f) {
 		if (k.kind == 14) e = smax(e, past + 0.30f * dot(p - k.p[n - 1], norm(V(0.2f, 1.0f, 0.4f))) + 0.010f * facets(p, 0.05f, 643), 0.006f);          // 斧子砍的
-		else if (k.kind == 15) e = smax(e, (past + 0.035f - spikes(p.x, p.z, 0.020f, 0.075f, 642)) * 0.42f, 0.003f);                                  // 扯断的
+		else if (k.kind == 15) {                                                      // 扯断的：先弯，一边的木丝撕起来老长，另一边齐着断
+			v3 g = p - k.p[n - 1], side = norm(cross(dir, V(0.3f * (k.seed % 5) - 0.6f, 0.2f, 1.0f))), other = cross(dir, side); const float R = k.r[n - 1];
+			float a = dot(g, side) / R, b = dot(g, other) / R;
+			float sliver = std::fabs(gn(V(a * 2.1f + k.seed, 0.5f, b * 2.1f), 642)) * 1.6f, tall = R * (0.45f * a + 1.25f * step01(0.05f, 0.75f, a + 0.35f * gn(V(a * 1.5f, 3.5f, b * 1.5f + k.seed), 645)) * (0.35f + sliver) + 0.14f * gn(V(a * 5.0f, 1.5f, b * 5.0f), 646));
+			e = smax(e, (past + 0.8f * R - tall) * 0.50f, 0.003f);
+		}
 	}
 	return e;
 }
-static float wood(v3 p, int* kind, on_cord* on, float* bare) {
+static float wood(v3 p, int* kind, on_cord* on, float* bare, float* limb = nullptr) {
 	float d = trunk(p); *bare = d;
 	*kind = 0;
 	float e = limbs(p, on);
+	if (limb) *limb = e;
 	if (on->which >= 0) {
 		int k = CORDS[on->which].kind;
 		if (e < d) *kind = 1 + on->which;
@@ -215,9 +227,13 @@ static thread_local on_cord ON;
 static thread_local float RA, RF;
 // 0 树干，1 根枝丫杈，2 麻绳，3 石头，4 土
 static hit nearest(v3 p) {
-	int k; float bare, d = wood(p, &k, &ON, &bare), r = rope(p, bare, &RA, &RF);
-	hit h = {d, k ? 1 : 0, k - 1, p, 9};
+	int k; float bare, limb, d = wood(p, &k, &ON, &bare, &limb), r = rope(p, bare, &RA, &RF);
+	hit h = {d, k ? 1 : 0, k - 1, p, k ? 1.0f : 0.0f};
 	if (k && CORDS[k - 1].kind == 12) { h.kind = 2; RA = ON.along; RF = ON.around; }
+	else if (ON.which >= 0 && CORDS[ON.which].kind != 12) {                              // 枝子从树干里长出来的地方：两种皮慢慢换过去，over = 几成是枝子
+		h.over = step01(-0.022f, 0.022f, bare - limb + 0.012f * gn(p * 24.0f, 681)) * (bare < 0.03f ? step01(0.10f, 1.3f * ON.r, ON.along) : 1.0f);          // 枝子埋在树干里的那一头不算
+		h.kind = h.over > 0.0f ? 1 : 0;
+	}
 	if (r < h.d) h = {r, 2, -1, p, 9};
 	if (p.x < -2.9f) { float c = clod(p); if (c < h.d - 0.003f) h = {c, 4, -1, p, 9}; }
 	int w; v3 e; float b = blocks(BLOCK, p, &w, &e); if (w >= 0 && b < h.d) h = {b, 3, w, e, 9};
@@ -241,6 +257,16 @@ static float damp_at(v3 p, const tim& q) {
 	return std::fmax(std::fmax(water, under), std::fmax(std::fmax(hole, drip), tie));
 }
 static inline float on_top(v3 p) { return step01(-0.030f, -0.012f, p.y - face_y(p)); }
+static float trunk_skin(v3 p, float d) {
+	tim q = frame(p);
+	float top = on_top(p), bk = barked(q) * (1.0f - top);
+	if (top > 0.0f) {                                                                 // 劈平的面露着年轮，脚踩的当中磨光
+		float worn = walked(q), r = ringr(q);
+		return d + top * ((0.0042f - 0.0026f * worn) * (1.0f - hard(r, RINGW)) + 0.0010f * gn(V(q.a * 170.0f, q.t * 5.0f, q.b * 170.0f), 523) + 0.0038f * (1.0f - worn) * step01(0.05f, 0.0f, std::fabs(gn(V(q.a * 48.0f, q.t * 1.5f, 0.5f), 525))));
+	}
+	float w = wood_skin(p, d);
+	return bk > 0.0f ? mix(w, d + 0.0030f * gn(V(q.a * 60.0f, q.t * 14.0f, q.b * 60.0f), 627) - 0.0040f * chips(V(q.a, q.t * 0.6f, q.b), 0.035f, 628), bk) : w;
+}
 static float skin(v3 p) {
 	float d = body(p);
 	if (d > 0.03f || d < -0.03f) return d;
@@ -248,15 +274,9 @@ static float skin(v3 p) {
 	if (AT.kind == 3) return rock_skin(p);
 	if (AT.kind == 2) return d - 0.0036f * std::fabs(std::sin(RA * 62.0f + RF * 1.0f)) + 0.0012f * gn(V(RA * 260.0f, RF * 3.0f, 0.5f), 671) + 0.0010f;
 	if (AT.kind == 4) return d - 0.0075f * fbm(p * 15.0f, 4, 315, 0.60f) - 0.0040f * std::fmax(-chips(p, 0.030f, 311), 0.0f);
-	if (AT.kind == 1) return bark_skin(d, ON);
-	tim q = frame(p);
-	float top = on_top(p), bk = barked(q) * (1.0f - top);
-	if (top > 0.0f) {                                                                 // 劈平的面露着年轮，脚踩的当中磨光
-		float worn = bell(q.a, 0.13f), r = ringr(q);
-		return d + top * ((0.0042f - 0.0026f * worn) * (1.0f - hard(r, RINGW)) + 0.0010f * gn(V(q.a * 170.0f, q.t * 5.0f, q.b * 170.0f), 523) + 0.0038f * (1.0f - worn) * step01(0.05f, 0.0f, std::fabs(gn(V(q.a * 48.0f, q.t * 1.5f, 0.5f), 525))));
-	}
-	float w = wood_skin(p, d);
-	return bk > 0.0f ? mix(w, d + 0.0030f * gn(V(q.a * 60.0f, q.t * 14.0f, q.b * 60.0f), 627) - 0.0040f * chips(V(q.a, q.t * 0.6f, q.b), 0.035f, 628), bk) : w;
+	if (AT.kind == 1 && AT.over >= 1.0f) return bark_skin(d, ON);
+	const float t = trunk_skin(p, d);
+	return AT.kind == 1 ? mix(t, bark_skin(d, ON), AT.over) : t;
 }
 static Paint blend(Paint a, Paint b, float t) { return {mix(a.alb, b.alb, t), mix(a.rough, b.rough, t), mix(a.damp, b.damp, t)}; }
 static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
@@ -269,8 +289,9 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 	float wet = step01(-0.62f, -0.92f, p.y);
 	Paint c;
 	if (AT.kind == 4) { float t = 0.092f * (1.0f + 0.40f * fbm(p * 5.0f, 3, 321) + 0.22f * gn(p * 46.0f, 323)) * (1.0f + 0.7f * edge) * mix(1.0f, 0.5f, cave); c = {V(1.12f, 1.0f, 0.84f) * t, 0.93f, 0.60f}; }
-	else if (AT.kind == 1) { c = bark_paint(p, ON, cave, edge); int k = CORDS[ON.which].kind; if (k >= 13) c.alb = c.alb * 1.45f; if (CORDS[ON.which].seed == 23) c.alb = c.alb * 1.2f; }
 	else {
+		Paint limb{}; const float w = AT.kind == 1 ? AT.over : 0.0f;
+		if (w > 0.0f) { limb = bark_paint(p, ON, cave, edge); int k = CORDS[ON.which].kind; if (k >= 13) limb.alb = limb.alb * 1.45f; if (CORDS[ON.which].seed == 23) limb.alb = limb.alb * 1.2f; }
 		tim q = frame(p);
 		c = wood_paint(p, n, flow, cave, edge);
 		float top = on_top(p) * step01(0.4f, 0.8f, n.y), bk = barked(q) * (1.0f - top);
@@ -279,10 +300,11 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 			c = blend(c, {V(1.05f, 1.0f, 0.90f) * (0.115f * g * mix(1.0f, 0.25f, cave)), 0.95f, 0.40f}, bk);
 		}
 		if (top > 0.0f) {
-			float worn = bell(q.a, 0.13f), h = hard(ringr(q), RINGW), film = step01(-0.10f, 0.35f, gn(V(p.x * 2.3f, 0, p.z * 5.0f), 662));
+			float worn = walked(q), h = hard(ringr(q), RINGW), film = step01(-0.10f, 0.35f, gn(V(p.x * 2.3f, 0, p.z * 5.0f), 662));
 			float t = 0.200f * (0.65f + 0.55f * h) * (1.0f + 0.3f * gn(V(q.a * 150.0f, q.t * 4.0f, 0), 531)) * mix(1.0f, 0.4f, cave) * (1.0f + 0.5f * edge);
 			c = blend(c, {V(1.03f, 1.0f, 0.93f) * t, mix(0.80f, 0.50f, std::fmax(worn, 0.6f * film)), 0.35f + 0.55f * film}, top);
 		}
+		if (w > 0.0f) c = blend(c, limb, w);
 	}
 	// 泡在水里的那一截：水线上一圈黑的，往上洇
 	c.alb = c.alb * mix(1.0f, 0.45f, wet); c.damp = std::fmax(c.damp, 0.9f * wet); c.rough = mix(c.rough, 0.60f, wet);

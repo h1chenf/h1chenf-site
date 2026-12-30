@@ -1,0 +1,23 @@
+"""路和桥的影子排成两行：ways_row.py 出.json [行1的套名,…] [行2的套名,…]。row.py 只露脚下四十厘米，桥和石阶要看到底下，所以另写。"""
+import json, os, struct, sys
+kit = os.environ.get('MODELS', os.path.join(os.environ.get('TAPER_PROPS', '/tmp/taper-props'), 'kit', 'models'))
+rows = [r.split(',') for r in sys.argv[2:]] or [['zc_step_slab', 'zc_step_rock', 'zc_slab_end', 'zc_slab_one'], ['zc_log_fork', 'zc_hop_ford']]
+
+
+def size(name):
+    b = open(os.path.join(kit, name + '.glb'), 'rb').read(); g = json.loads(b[20:20 + struct.unpack('<I', b[12:16])[0]])
+    p = [g['accessors'][x['attributes']['POSITION']] for m in g['meshes'] for x in m['primitives']]
+    return [min(q['min'][i] for q in p) for i in range(3)], [max(q['max'][i] for q in p) for i in range(3)]
+
+
+items, shots = [], []
+for r, names in enumerate(rows):                              # 一行一行隔开四十米，各拍各的
+    x = X = 40.0 * r; x += 1.0; top = 2.0; low = -0.75
+    for n in names:
+        lo, hi = size(n)
+        items.append(dict(glb='@MODELS@/%s.glb' % n, tex='@TEX@', at=[round(x - lo[0], 3), 0, 0], damp=1, wet=0.45))
+        x += hi[0] - lo[0] + 0.55; top = max(top, hi[1]); low = min(low, max(lo[1], -1.15))
+    wide = x - X + 0.1; view = top - low + 0.5; px = 1920 / wide
+    shots.append(dict(name='black%d' % (r + 1), black=True, view=round(view, 3), at=[round(X + wide / 2 - 0.6, 3), 0, 0], foot=round((0.25 - low) / view, 3), hero=[X, 0.0], size=[1920, int(view * px)], dof=False))
+json.dump({'land': {'tex': '@STOCK@/tex', 'path': False, 'bank': False, 'back': False}, 'items': items, 'shots': shots}, open(sys.argv[1], 'w'), ensure_ascii=False, indent=1)
+print(len(items), '件', [s['size'] for s in shots])
