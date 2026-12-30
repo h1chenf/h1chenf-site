@@ -37,6 +37,12 @@ func reset(mend: bool) -> void:
 	teach.reset()
 
 
+## 碎了换一段壳：全黑，只剩血条，先照醒来以后的样子缝。full = 一共几格。
+func sew(full: int) -> void:
+	stitches.reset()
+	blood.sew(full)
+
+
 ## 每个物理帧走一格，慢镜里照原速走。
 func step() -> void:
 	var busy: bool = not main.hero.dead and main.fighting()

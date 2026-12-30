@@ -336,6 +336,6 @@ func _comes_back() -> void:
 	w._wait(1.0)
 	await t.ticks(20)
 	t.ok(h.dead and w.stats["sweep"] == n, "他倒下了，它不再动手")
-	await t.ticks(60)
+	await t.ticks(m._sew + 60)
 	t.ok(m.foes()[0].state == "wall", "重来，它回到墙上", m.foes()[0].state)
 	m.save.wipe()
