@@ -384,8 +384,7 @@ def unwrap(meshes, size, padding=6, cost=5.0, density=None, strips=None):
     strips = 每块先从左到右裁成几截再摊：又宽又扁的一整片（泥滩）塞不进方图，裁开才用得满。
     返回每块 (点, 三角, uv, 原来是哪个点)"""
     import xatlas
-    at = xatlas.Atlas()
-    cuts = []                                                  # 每截：是第几块的、用了原来的哪些点
+    cuts, put = [], []                                         # 每截：是第几块的、用了原来的哪些点
     for i, (v, f) in enumerate(meshes):
         s = np.float32(1.0 if density is None else density[i])
         q, N = (v * s).astype(np.float32), smooth_normals(v * s, f).astype(np.float32)
@@ -394,22 +393,50 @@ def unwrap(meshes, size, padding=6, cost=5.0, density=None, strips=None):
         lane = np.clip(((x - x.min()) / max(float(np.ptp(x)), 1e-6) * k).astype(int), 0, k - 1)
         for j in range(k):
             u, g = np.unique(f[lane == j], return_inverse=True)
-            at.add_mesh(q[u], g.reshape(-1, 3).astype(np.uint32), N[u])
+            put.append((q[u], g.reshape(-1, 3).astype(np.uint32), N[u]))
             cuts.append((i, u))
-    co, po = xatlas.ChartOptions(), xatlas.PackOptions()
-    co.max_cost = cost
-    co.normal_deviation_weight = 1.6
-    co.roundness_weight = 0.02
-    co.straightness_weight = 4.0
-    co.max_iterations = 4
-    po.resolution = size
-    po.padding = padding
-    po.bilinear = True
-    po.rotate_charts = True
-    po.bruteForce = False
-    lo, hi, best = 0.0, 0.0, None
-    at.generate(co, po)
-    print('    展开：%d 片，用上 %.0f%%，图 %dx%d，%d 张' % (at.chart_count, 100 * float(np.max(at.utilization)), at.width, at.height, at.atlas_count))
+    total = sum(float(np.linalg.norm(np.cross(q[g[:, 1]] - q[g[:, 0]], q[g[:, 2]] - q[g[:, 0]]), axis=1).sum()) / 2 for q, g, _ in put)
+
+    def lay(share):
+        """share = 一片最多占总面积的几成，0 = 不管"""
+        at = xatlas.Atlas()
+        for m in put:
+            at.add_mesh(*m)
+        co, po = xatlas.ChartOptions(), xatlas.PackOptions()
+        co.max_cost = cost
+        co.normal_deviation_weight = 1.6
+        co.roundness_weight = 0.02
+        co.straightness_weight = 4.0
+        co.max_iterations = 4
+        co.max_chart_area = total * share
+        po.resolution = size
+        po.padding = padding
+        po.bilinear = True
+        po.rotate_charts = True
+        po.bruteForce = False
+        at.generate(co, po)
+        fine, area = [], []                                    # 每个三角摊到多细（一米几个像素）
+        for j, (q, _, _) in enumerate(put):
+            vm, idx, uv = at[j]
+            p, t = q[vm][idx], uv[idx] * [at.width, at.height]
+            area.append(np.linalg.norm(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]), axis=1) / 2)
+            a, b = t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]
+            fine.append(np.sqrt(np.abs(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]) / 2 / np.maximum(area[-1], 1e-12)))
+        fine, area = np.concatenate(fine), np.concatenate(area)
+        o = np.argsort(fine)
+        c = np.cumsum(area[o]) / area.sum()
+        low, mid = (float(fine[o][min(np.searchsorted(c, x), len(o) - 1)]) for x in (0.10, 0.50))
+        print('    展开：%d 片，用上 %.0f%%，图 %dx%d，%d 张；一米 %.0f 个像素，最糊的一成 %.0f' % (at.chart_count, 100 * float(np.max(at.utilization)), at.width, at.height, at.atlas_count, mid, low))
+        return at, low, mid
+
+    at, low, mid = lay(0)
+    if low < 0.6 * mid or np.max(at.utilization) < 0.35 or at.atlas_count > 1:      # 有一片大得塞不下，整片给缩小了，烘出来一大块是糊的：把大片裁开再摊
+        for share in (0.16, 0.08, 0.04):
+            t = lay(share)
+            if t[0].atlas_count == 1 and (t[1] > low or at.atlas_count > 1):
+                at, low, mid = t
+            if low > 0.6 * mid and np.max(at.utilization) > 0.45:
+                break
     assert at.atlas_count == 1, '一张放不下'
     got = [[] for _ in meshes]
     for j, (i, u) in enumerate(cuts):
