@@ -84,7 +84,7 @@ static float extra(v3 p, float d, tim* q) {
 	}
 	return d;
 }
-static float damp_at(v3 p, const tim&) { return std::fmax(step01(0.36f, 0.03f, p.y + 0.07f * gn(p * 3.5f, 41)), 0.34f); }
+static float damp_at(v3 p, const tim&) { return clampf(step01(0.36f, 0.03f, p.y + 0.07f * gn(p * 3.5f, 41)), 0.34f, 0.63f); }      // 封顶六成多：烂成小块的只留几片，铺满了像砖缝
 #include "timber.hpp"
 static float woodwork(v3 p) {
 	tim q; float d; which(p, &q, &d);

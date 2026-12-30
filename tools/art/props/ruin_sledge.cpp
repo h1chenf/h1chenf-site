@@ -232,8 +232,10 @@ static float own_relief(const touch& t, v3, v3, float, float r) {
 	const float k = whole(t.q);
 	return r + k * 0.0046f * pecked(STONES[t.i], t.q) + (1.0f - k) * 0.0060f * facets(t.q, 0.070f, 681) + 0.0012f * facets(t.q, 0.024f, 682);
 }
-static void own_paint(const touch& t, v3, v3, float cave, float, Paint& c) {      // 镐啃过的地方发白
+static void own_paint(const touch& t, v3 p, v3, float cave, float, Paint& c) {      // 镐啃过的地方发白
 	if (STONES[t.i].seed != BLOCK) return;
 	const float w = whole(t.q) * (0.55f * pecked(STONES[t.i], t.q) + 0.03f) + 0.08f * gn(t.q * 2.6f, 683);
 	c.alb = c.alb * (1.0f + w * (1.0f - 0.6f * cave)); c.rough = mix(c.rough, 0.92f, sat(w));
+	const float lay = dot(p, V(0.3148f, 0.8849f, 0.3432f)) - 1.0346f, k = step01(-0.075f, -0.035f, lay) * step01(0.075f, 0.055f, lay);      // 顶面正接着光，湿亮的地方压下来（跟 ruin_retone.py 里的 sledge() 是同一个公式）
+	c.alb = c.alb * (1.0f - 0.42f * k); c.rough = mix(c.rough, std::fmax(c.rough, 0.92f), 0.80f * k);
 }

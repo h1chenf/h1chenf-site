@@ -175,6 +175,9 @@ static void own_paint(const touch& t, v3 p, v3, float cave, float, Paint& c) {
 	if (cut > 0.01f) { const float w = cut * (0.62f * pecked(q) + 0.10f * gn(q * 2.6f, 671) + 0.06f); c.alb = c.alb * (1.0f + w * (1.0f - 0.6f * cave)); c.rough = mix(c.rough, 0.92f, 0.5f * cut); }
 	{ const ring& k = RING[1]; const v3 v = q - k.at; const float r = std::hypot(dot(v, k.east), dot(v, k.near)), in = -dot(v, k.up);                      // 沟里积着泥水，黑：平时镜头里这个圈全靠它跟亮的石面分开
 		c.alb = c.alb * mix(1.0f, 0.50f, step01(0.020f, 0.080f, in) * step01(k.R - 0.05f, k.R - 0.015f, r) * step01(k.R + k.wide + 0.05f, k.R + k.wide + 0.015f, r)); }
+	{	// 圆圈外头的石面压到四格上下，盘面留亮一点，也弄干一点，不让水光抢（跟 ruin_retone.py 里的 quarry() 是同一个公式）
+		const v3 v = q - ON; const float lay = dot(v, UP), r = std::hypot(dot(v, EAST), dot(v, NEARER)), face = step01(-0.110f, -0.060f, lay) * step01(0.060f, 0.030f, lay), out = step01(0.462f, 0.485f, r);
+		c.alb = c.alb * (1.0f - face * (0.70f * out + 0.22f * (1.0f - out))); c.rough = mix(c.rough, std::fmax(c.rough, 0.92f), face * (0.75f + 0.20f * out)); }
 	const float x = dot(q - ON, EAST), z = dot(q - ON, NEARER), h = beds(q, tint(STONES[t.i], q)), along = x * 0.882f - z * 0.471f, line = x * 0.471f + z * 0.882f - 0.09f + 0.050f * facets(V(along * 1.0f, 0.4f, 0.3f), 0.17f, 650);
 	c.alb = c.alb * mix(1.0f, 0.62f, step01(0.045f, 0.010f, std::fabs(line)) * step01(-0.12f, -0.03f, h) * step01(-0.2f, 0.3f, gn(q * 13.0f, 672) + 0.2f));      // 裂缝两边渗了水
 }

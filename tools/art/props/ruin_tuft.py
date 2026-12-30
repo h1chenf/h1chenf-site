@@ -21,6 +21,9 @@ PLAN = {
     'sweep': dict(seed=61, foot=(3, 8), joint=0, top=0, zones=[(-0.95, -0.35), (1.1, 1.7)]),
     'quarry': dict(seed=89, foot=(3, 10), joint=0, top=0, zones=[(-1.75, -1.30), (1.70, 2.05), (-0.45, -0.15)], keep_off=(0.20, 1.25)),      # 圆圈前头不长草
     'sledge': dict(seed=97, foot=(3, 9), joint=0, top=0, zones=[(-1.55, -1.15), (1.60, 1.95), (0.05, 0.35)]),
+    'wheel': dict(seed=101, foot=(4, 11), joint=0, top=0, zones=[(-1.35, -0.95), (0.95, 1.30), (-0.15, 0.20)]),
+    'flume': dict(seed=103, foot=(4, 10), joint=0, top=0, zones=[(-1.95, -1.40), (1.05, 1.60), (-0.25, 0.20)]),
+    'winch': dict(seed=107, foot=(3, 10), joint=0, top=0, zones=[(-1.25, -0.80), (0.95, 1.45), (-0.15, 0.25)]),
     'gable': dict(seed=67, foot=(5, 16), joint=8, top=3, zones=[(-3.3, -2.7), (0.7, 1.3), (-1.3, -0.8), (2.5, 2.9)]),
     'window': dict(seed=71, foot=(4, 10), joint=3, top=3, zones=[(-8.3, -7.8), (-7.0, -6.6), (-9.0, -8.6)], keep_off=(-6.35, -4.35)),      # 影子怪贴墙那一段不长草
     'drywell_base': dict(seed=73, foot=(3, 10), joint=3, top=0, zones=[(-0.90, -0.50), (1.05, 1.40), (0.10, 0.40)]),

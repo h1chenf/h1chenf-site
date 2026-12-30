@@ -29,4 +29,8 @@ SETS = {
     # ---- 第四批：采石头、运石头 ----
     'zc_ruin_quarry': dict(size=2048, rays=10, pieces=[dict(src='ruin_quarry', faces=16000, wet=True, dense=1.0, step=0.0070, window={1: (-0.09, 1.66)}, far=0.40, least=0.0008)]),
     'zc_ruin_sledge': dict(size=2048, rays=10, pieces=[dict(src='ruin_sledge', faces=14000, wet=True, dense=1.0, step=0.0056, window={1: (-0.09, 1.34)}, far=0.35, least=0.0012)]),
+    # ---- 第五批：水推的磨、拖石头的 ----
+    'zc_ruin_wheel': dict(size=2048, rays=10, pieces=[dict(src='ruin_wheel', faces=17000, wet=True, dense=1.0, step=0.0068, window={1: (-0.09, 2.12)}, far=0.35, least=0.0008)]),
+    'zc_ruin_flume': dict(size=2048, rays=10, pieces=[dict(src='ruin_flume', faces=14000, wet=True, dense=1.0, step=0.0074, window={1: (-0.09, 2.04)}, far=0.35, least=0.0008)]),
+    'zc_ruin_winch': dict(size=2048, rays=10, pieces=[dict(src='ruin_winch', faces=15000, wet=True, dense=1.0, step=0.0064, window={1: (-0.09, 1.76)}, far=0.35, least=0.0008)]),
 }

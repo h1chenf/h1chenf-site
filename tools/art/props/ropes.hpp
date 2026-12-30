@@ -21,8 +21,8 @@ static float tie(const hitch& a, v3 p, float r, float t0, tim* q) {
 	float d = 9.0f;
 	for (int i = 0; i < 2; i++) for (int j = 0; j < a.n; j++) {
 		const float at = j - 0.5f * (a.n - 1), x = dot(e, a.o), y = dot(e, a.g[i]), z = dot(e, a.k[i]) - at * r * 1.95f - 0.10f * y * at, A = a.A + 0.35f * r * i, B = a.B + 0.30f * r * i, s = std::sqrt(sqr(x / A) + sqr(y / B));
-		const float f = s < 0.05f ? -std::fmin(A, B) : (s - 1.0f) * s / std::sqrt(sqr(x / (A * A)) + sqr(y / (B * B))), t = std::atan2(y / B, x / A) * std::fmax(A, B), h = laid(std::hypot(f, z), std::atan2(z, f), t, r);
-		if (h < d) { d = h; if (q) *q = {t0 + 0.7f * i + 0.2f * j + t, 0.9f * r * std::cos(t * 90.0f), 0.9f * r * std::sin(t * 90.0f)}; }
+		const float f = s < 0.05f ? -std::fmin(A, B) : (s - 1.0f) * s / std::sqrt(sqr(x / (A * A)) + sqr(y / (B * B))), t = std::atan2(y / B, x / A) * std::fmax(A, B), an = std::atan2(z, f), h = laid(std::hypot(f, z), an, t, r);
+		if (h < d) { d = h; if (q) *q = {t0 + 0.7f * i + 0.2f * j + t, 0.8f * r * std::cos(an + t * 55.0f), 0.8f * r * std::sin(an + t * 55.0f)}; }
 	}
 	return d;
 }
@@ -33,8 +33,9 @@ static float coil(v3 p, v3 c, v3 ax, v3 front, float R, float n, float r, float 
 	if (far0 > 0.10f) return far0 - 1.5f * r;
 	float k = std::floor(z / (2.0f * r) - a + 0.5f); k = clampf(k, -std::floor(half), std::ceil(half) - 1.0f);
 	const float g = z - (k + a) * 2.0f * r - 0.12f * r * std::sin(6.2831853f * a * 2.0f + k * 1.7f), t = (k + a) * 6.2831853f * R, f = x - R - 0.25f * r * gn(V(k * 1.3f, a * 2.0f, 0.5f), 584);
-	if (q) *q = {t0 + t, 0.9f * r * std::cos(t * 60.0f), 0.9f * r * std::sin(t * 60.0f)};
-	return laid(std::hypot(f, g), std::atan2(g, f), t, r);
+	const float an = std::atan2(g, f);
+	if (q) *q = {t0 + t, 0.8f * r * std::cos(an + t * 55.0f), 0.8f * r * std::sin(an + t * 55.0f)};      // 丝要绕着绳子走，不带 an 就成了一串珠子
+	return laid(std::hypot(f, g), an, t, r);
 }
 // 一条线，过这几个点揉顺
 static std::vector<v3> smooth(const std::vector<v3>& k, int sub = 4) {

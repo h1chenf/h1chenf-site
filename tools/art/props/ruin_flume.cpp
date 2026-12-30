@@ -45,9 +45,10 @@ static const std::vector<pole>& poles() {
 	static const std::vector<pole> P = []() {
 		std::vector<pole> o;
 		auto leg = [&](v3 a, v3 b, float r0, float r1, float t0, int torn, int seed) { o.push_back({a, b, r0, r1, 0.0f, t0, torn, seed, true, V(0, 0, 0), V(0.2f * (rnd1(seed, 3) - 0.5f), 1.0f, 0.3f * (rnd1(seed, 4) - 0.5f)), 0.018f}); };
-		leg(way(-1.62f, -0.10f, 0.66f), way(-1.30f, 2.10f, -0.42f), 0.062f, 0.050f, 0.0f, 0, 141); leg(way(-1.26f, -0.10f, -0.60f), way(-1.54f, 1.98f, 0.40f), 0.060f, 0.049f, 3.0f, 0, 143);      // 头一副
-		leg(way(-0.07f, -0.10f, 0.64f), way(0.17f, 1.98f, -0.42f), 0.061f, 0.050f, 6.0f, 0, 145); leg(way(0.20f, -0.10f, -0.58f), way(-0.006f, 1.735f, 0.338f), 0.060f, 0.052f, 9.0f, 0, 147);          // 第二副，槽子过了它就折了
-		leg(way(1.86f, -0.10f, 0.58f), way(2.30f, 1.72f, -0.46f), 0.058f, 0.048f, 12.0f, 0, 149); leg(way(2.24f, -0.10f, -0.54f), way(2.02f, 1.46f, 0.40f), 0.057f, 0.049f, 15.0f, 1, 151);            // 第三副，空站着，有一根头劈了
+		// 冒过槽子的木头头只留一拃，有长有短：齐齐叉出来像日本神社屋脊上那对木头
+		leg(way(-1.62f, -0.10f, 0.66f), way(-1.329f, 1.90f, -0.322f), 0.062f, 0.050f, 0.0f, 0, 141); leg(way(-1.26f, -0.10f, -0.60f), way(-1.514f, 1.79f, 0.309f), 0.060f, 0.049f, 3.0f, 0, 143);      // 头一副
+		leg(way(-0.07f, -0.10f, 0.64f), way(0.139f, 1.71f, -0.282f), 0.061f, 0.050f, 6.0f, 0, 145); leg(way(0.20f, -0.10f, -0.58f), way(0.005f, 1.64f, 0.290f), 0.060f, 0.052f, 9.0f, 0, 147);          // 第二副，槽子过了它就折了
+		leg(way(1.86f, -0.10f, 0.58f), way(2.198f, 1.30f, -0.220f), 0.058f, 0.050f, 12.0f, 0, 149); leg(way(2.24f, -0.10f, -0.54f), way(2.085f, 1.03f, 0.138f), 0.057f, 0.052f, 15.0f, 1, 151);            // 第三副，空站着，有一根过了叉口就折了
 		auto peg = [&](float s0, float y, float w, float t0, int seed) { o.push_back({way(s0 - 0.165f, y + 0.012f, w), way(s0 + 0.165f, y - 0.010f, w), 0.0165f, 0.0150f, 0.0f, t0, 0, seed, true, V(0, 0, 0), V(0, 0, 0), 0.0f}); };
 		peg(-1.433f, 1.197f, 0.023f, 18.0f, 153); peg(0.067f, 1.108f, 0.024f, 18.4f, 154); peg(2.100f, 0.856f, 0.034f, 18.8f, 155);      // 穿架子的木销
 		return o;
@@ -80,7 +81,7 @@ static float extra(v3 p, float d, tim* q) {
 	for (const gutter& k : G2) { tim t{}; const float r = hollow(k, p, &t); if (r < d) { d = r; if (q) *q = t; } }
 	return d;
 }
-static float damp_at(v3 p, const tim& q) { return std::fmax(step01(0.42f, 0.04f, p.y + 0.07f * gn(p * 3.5f, 41)), q.t > 19.5f && q.t < 34.0f ? 0.50f : 0.34f); }
+static float damp_at(v3 p, const tim& q) { return clampf(step01(0.42f, 0.04f, p.y + 0.07f * gn(p * 3.5f, 41)), q.t > 19.5f && q.t < 34.0f ? 0.50f : 0.34f, 0.66f); }
 #include "timber.hpp"
 static float woodwork(v3 p) {
 	tim q; float d; which(p, &q, &d);
