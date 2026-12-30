@@ -13,15 +13,15 @@ func _init() -> void:
 	right = 11.1
 	spawn = Vector2(-8.0, 0.0)
 	sights = []
-	frames = [{"name": "塌石", "from": -99.0, "to": -1.4, "x": 0.2, "view": 10.5}, {"name": "没路了", "from": -1.4, "to": 99.0, "x": 1.7, "view": 10.5}]
-	stops = [[0, -3.4], [0, -0.3]]
+	frames = [{"name": "塌石", "from": -99.0, "to": -1.8, "x": 0.2, "view": 10.5}, {"name": "没路了", "from": -1.8, "to": 99.0, "x": 1.7, "view": 10.5}]
+	stops = [[0, -3.4], [0, -0.6]]
 
 
 ## 走到车跟前就过不去了，再往右是石头。
 func _floor() -> void:
 	solid(Rect2(left - 14.0, -8.0, 46.8, 8.0))
 	solid(Rect2(left - 14.0, 0.0, 14.4, 24.0))
-	solid(Rect2(0.15, 0.0, 22.75, 24.0))
+	solid(Rect2(-0.40, 0.0, 23.3, 24.0))
 
 
 func _new_stage() -> Node3D:

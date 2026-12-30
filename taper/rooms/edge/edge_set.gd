@@ -62,7 +62,7 @@ func _models() -> void:
 	for q: Array in [["zc_brow_a", Vector3(-11.0, 0.0, 0.0)], ["zc_brow_b", Vector3(-5.0, 0.0, 0.0)], ["zc_far_a", Vector3(19.85, -3.2, -15.0)]]:
 		if not ResourceLoader.exists("%smodels/%s.glb" % [Kit.DIR, q[0]]):
 			continue
-		var big: Node3D = kit.whole(q[0])
+		var big: Node3D = kit.whole(q[0], -1.0, {"lift": 0.7} if q[0] == "zc_brow_b" else {})          # 凹口里那两块大石面压暗，不然看得出是平板
 		big.position = q[1]
 		add_child(big)
 		if q[0] == "zc_far_a":
@@ -196,7 +196,7 @@ func _lights() -> void:
 ## 凹口里头逆光照不进去，雾自己亮一点：只亮左边三分之一，越往右越黑，并进黑石头里。
 func _mist() -> void:
 	super()
-	((get_node("凹口里的水光") as FogVolume).material as ShaderMaterial).set_shader_parameter("own", 3.0)
+	((get_node("凹口里的水光") as FogVolume).material as ShaderMaterial).set_shader_parameter("own", 1.1)
 
 
 func _fogs() -> Array[Array]:

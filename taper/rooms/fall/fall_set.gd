@@ -13,13 +13,14 @@ const PARTS: Dictionary[String, Array] = {
 	"cliff_far": ["far", "mossy_rock", 7.0, 0.5, 0.8, 0.19, 0.9],
 }
 const PALE: Dictionary[String, Dictionary] = {
-	"slab": ROCK, "slab_back": ROCK, "wet": {"haze": 0.5, "haze_light": 0.22}, "cliff_near": {"key_gain": 0.2, "sheen": 0.3, "haze": 0.10, "haze_foot": 0.25, "haze_high": 4.0, "haze_light": 0.15},
+	"slab": ROCK, "slab_back": ROCK, "mud": {"key_gain": 0.25, "sheen": 0.25}, "wet": {"haze": 0.5, "haze_light": 0.22}, "cliff_near": {"key_gain": 0.2, "sheen": 0.3, "haze": 0.10, "haze_foot": 0.25, "haze_high": 4.0, "haze_light": 0.15},
 	"cliff_far": {"key_gain": 0.35, "sheen": 0.3, "grain": 1.6, "haze": 0.60, "haze_foot": 0.4, "haze_high": 6.0, "haze_side": 0.0, "haze_light": 0.15},
 }
 ## [哪件, 哪一块, 放哪, 左右转几度, 放大几倍, 明暗乘几]
 const THINGS: Array[Array] = [
 	["zc_snag_reach", "", Vector3(2.2, 2.3, -2.6), 0.0, 1.0, 0.35],
-	["zc_cart_stuck", "", Vector3(-0.22, -0.03, -1.15), 0.0, 1.2, 0.45],
+	["zc_cart_stuck", "", Vector3(-0.22, -0.03, -2.45), 0.0, 1.2, 0.45],
+	["zc_stone", "b", Vector3(-5.5, -0.50, 1.75), 70.0, 0.8, 0.4],          # 挡住路沿缺口右边那条直边
 	["zc_slab_lip", "", Vector3(-8.6, 0.0, 0.44), 0.0, 1.0, 0.8], ["zc_slab_end", "", Vector3(-2.2, 0.0, 0.40), 0.0, 1.0, 0.8],
 	["zc_slab_lip", "", Vector3(1.6, 0.0, 0.42), 0.0, 1.0, 0.8],
 ]
