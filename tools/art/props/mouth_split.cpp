@@ -222,7 +222,12 @@ static const seam SEAM[] = {{2.05f, 0.030f, 0.028f, 171}, {6.45f, 0.026f, 0.024f
 static const float LOW = 0.35f;
 // 黑水痕从薄层那道坎底下挂下来，一宽三细，长短不一
 static const inkline INK[] = {{1, -2.42f, 0.15f, 5.30f, 2.9f, 1}, {1, -2.02f, 0.045f, 5.22f, 3.8f, 2}, {1, -2.78f, 0.035f, 5.36f, 4.3f, 3}, {1, 2.30f, 0.09f, 4.05f, 2.4f, 4}, {1, -1.45f, 0.030f, 5.14f, 4.4f, 5}};
-static float crown(v3 p) { return slid(p) ? 0.35f * step01(0.5f, 0.0f, 7.25f - bed(p)) : 0.55f * step01(1.1f, 0.05f, -lid(p)); }
+// 右肩离口沿一拃往后：黑下去。光只留在口沿上窄窄一条
+static float behind(v3 p) {
+	const float z0 = mix(-0.15f, -0.70f, step01(2.0f, 4.6f, p.y)) + 0.10f * gn(p * 2.3f, 341);
+	return step01(z0, z0 - 0.26f, p.z) * step01(0.70f, 1.10f, p.x) * step01(0.9f, 1.8f, p.y);
+}
+static float crown(v3 p) { return std::fmax(0.8f * behind(p), slid(p) ? 0.35f * step01(0.5f, 0.0f, 7.25f - bed(p)) : 0.55f * step01(1.1f, 0.05f, -lid(p))); }
 static float sore(v3 p) { return step01(0.10f, 0.35f, gn(p * 0.7f + V(2, 0, 5), 113)) * std::fmax(bell(bed(p) - 1.62f, 0.28f), bell(bed(p) - 4.92f, 0.16f)); }
 static float polish(v3 p) { return 0.0f; }
 static float flood(v3 p) { return 0.0f; }
@@ -239,7 +244,15 @@ static float pale(v3 p) {
 }
 static const float FILM = 1.0f;
 static const float PITS = 0.4f;
+#define OWN_COAT
 #include "cave_rock.hpp"
+static float skin(v3 p) { return rock_face(p); }
+static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
+	Paint c = rock_coat(p, n, flow, ao, cave, edge);
+	const float k = behind(p);                                                      // 那儿的水早淌干了，不反光
+	c.alb = c.alb * (1.0f - 0.50f * k); c.rough = mix(c.rough, 0.95f, k); c.damp *= 1.0f - 0.9f * k;
+	return c;
+}
 #include "kernels.hpp"
 #include "bake_near.hpp"
 #include "cave_look.hpp"

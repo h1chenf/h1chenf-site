@@ -1,4 +1,4 @@
-// 滴水长出来的石头（石笋、石柱）的皮：石头的皮（cave_rock.hpp）之外，身上一圈圈细细的水纹、一绺一绺竖着的深浅、盘子面上淋得发白、断口上的年轮。
+// 滴水长出来的石头（石笋、石柱）的皮：石头的皮（cave_rock.hpp）之外，身上一圈圈细细的水纹、一绺一绺竖着的深浅、盘子面上淋得发白、断口上一块块崩开的茬。
 // 接在 cave_rock.hpp 后头包。用它的 .cpp 先写 grown(p, &on)；有断口的写 #define SNAPPED 和 snapped(p)（0 到 1，1 就是断口上）；
 // 有躺倒了的写 #define LAID 和 upright(p, n)：答这一点没倒的时候在哪，朝向也转回去（纹是立着的时候长的，跟着一块倒）
 #pragma once
@@ -16,9 +16,8 @@ static float skin(v3 p) {
 	if (e > 0.02f || !a.i) return d;
 	const float k = step01(0.020f, 0.008f, e), sn = snapped(p);
 	v3 none = V(0, 1, 0); p = upright(p, none);
-	float hole, line, ring = mite_rings(a.r, a.R, a.ang, a.i, &hole, &line);
 	const float ca = std::cos(a.ang), sa = std::sin(a.ang), side = step01(0.80f, 0.95f, a.r / a.R);
-	return d + k * (sn * (-0.0008f * ring + 0.0016f * line + 0.007f * hole + 0.0050f * chips(p * V(1.0f, 1.3f, 1.0f), 0.050f, 757))
+	return d + k * (sn * (0.0060f * chips(p * V(1.0f, 1.3f, 0.20f), 0.052f, 757) + 0.0024f * chips(p * V(1.0f, 1.3f, 0.20f), 0.020f, 761))
 		- (1.0f - sn) * side * (0.0013f * gn(V(ca * 2.0f, p.y * 62.0f + 2.0f * gn(p * 7.0f, 759), sa * 2.0f + a.i), 751) * step01(-0.10f, 0.35f, gn(p * V(2.2f, 5.0f, 2.2f), 760)) + 0.0022f * gn(V(ca * 5.0f + a.i, p.y * 4.0f, sa * 5.0f), 752))
 		- (1.0f - sn) * 0.0035f * std::fmax(0.0f, 1.0f - worley(p * V(34.0f, 26.0f, 34.0f), 753).f1 * 1.5f) * step01(-0.05f, 0.30f, gn(p * V(3.0f, 4.5f, 3.0f), 754)));                // 溅起来的水点子结成的小疙瘩，一片有一片没有
 }
@@ -35,8 +34,7 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 	q = q * mix(1.0f, 1.45f, step01(0.55f, 0.95f, n.y));                                                // 盘子面上天天淋着，结的是新的一层
 	q = q * mix(1.0f, 0.62f, step01(-0.05f, -0.55f, n.y));                                               // 盘子底下淋不着，积着灰
 	if (sn > 0.02f) {
-		float hole, line, ring = mite_rings(a.r, a.R, a.ang, a.i, &hole, &line);
-		q = mix(q, V(0.46f, 0.44f, 0.40f) * (1.0f + 0.30f * ring) * (1.0f - 0.60f * line) * (1.0f - 0.85f * hole) * (1.0f + 0.25f * gn(p * 7.0f, 758)), 0.9f * sn);
+		q = mix(q, V(0.42f, 0.40f, 0.365f) * (std::pow(FINE().tone(p, V(0, 0, 1), 0), 0.75f) * std::pow(MAIN().tone(p, V(0, 0, 1), 0), 0.45f) * (1.0f + 0.30f * gn(p * V(5.0f, 5.0f, 1.2f), 758))) * (1.0f + 0.5f * clampf(edge, -0.6f, 0.8f)), 0.92f * sn);          // 断口上不画年轮：斜着看过去一圈圈全成了条纹，像劈开的木头
 		c.rough = mix(c.rough, 0.80f, sn); c.damp *= 1.0f - 0.6f * sn;
 	}
 	c.alb = mix(c.alb, q, k);

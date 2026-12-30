@@ -1,6 +1,6 @@
 // 钟乳石·单独的一根大的：一层一层的石幔越往下越细，外头的短里头的长，下沿一根根尖脊参差着；下半截让洞里的穿堂风吹得往右歪。
-// 尖上断掉了一截，断口碗口大，看得见晶体一圈一圈的带；断了以后又从断口当中滴出一根小的。左边半腰上并着长过一根，也断了，只剩个茬。
-// 三米长，原点在小尖底下，根在 y = 3.0，上头带一块洞顶的岩石，好塞进顶上去。
+// 最后半米一路收成一个尖。左边半腰上并着长过一根，断了，只剩个茬，看得见晶体一圈一圈的带。
+// 三米长，原点在尖底下，根在 y = 3.0，上头带一块洞顶的岩石，好塞进顶上去。
 #include "core.hpp"
 static const box BOX = {{-0.92f, -0.06f, -0.72f}, {0.92f, 3.46f, 0.74f}};
 #include "erode.hpp"
@@ -13,15 +13,19 @@ static const box BOX = {{-0.92f, -0.06f, -0.72f}, {0.92f, 3.46f, 0.74f}};
 static const float ROOF = 3.0f;
 static inline float lean(float y) { return 0.30f * sqr(sat((2.35f - y) / 2.2f)) + 0.010f * gn(V(y * 2.3f, 0.3f, 0.7f), 11); }      // 越往下越往右歪
 static inline v3 straight(v3 p) { return V(p.x + 0.16f - lean(p.y), p.y, p.z - 0.02f * gn(V(p.y * 2.0f, 0.3f, 0.2f), 12)); }
-static const tier T[] = {{0.092f, 0.10f, 0.00f, 0.00f, 6}, {0.128f, 0.92f, 0.010f, -0.01f, 7}, {0.175f, 1.40f, -0.012f, 0.01f, 8}, {0.225f, 1.96f, 0.018f, 0.00f, 10}, {0.290f, 2.46f, -0.02f, 0.01f, 12}, {0.350f, 2.78f, 0.03f, 0.02f, 14}};
-static const v3 CUT_N = norm(V(-0.46f, 0.80f, -0.38f)), CUT_AT = V(0.0f, 0.42f, 0.0f);       // 断口：朝左下、朝镜头这边斜着
-static float cut(v3 q) { return dot(q - CUT_AT, CUT_N) + 0.014f * facets(q, 0.10f, 51) + 0.006f * facets(q, 0.04f, 52); }
-static const drip SIDE = {V(-0.310f, 3.04f, 0.10f), 1.70f, 0.120f, 0.03f, 0.0f, 7, 0.52f, 71}, REST[] = {      // 并着的那根，断了；旁边两根小的；断口当中新滴出来的
+static const tier T[] = {{0.060f, 0.34f, -0.003f, 0.00f, 6}, {0.096f, 0.66f, 0.006f, 0.00f, 6}, {0.130f, 1.00f, 0.010f, -0.01f, 7}, {0.175f, 1.40f, -0.012f, 0.01f, 8}, {0.225f, 1.96f, 0.018f, 0.00f, 10}, {0.290f, 2.46f, -0.02f, 0.01f, 12}, {0.350f, 2.78f, 0.03f, 0.02f, 14}};
+static const drip SIDE = {V(-0.310f, 3.04f, 0.10f), 1.70f, 0.120f, 0.03f, 0.0f, 7, 0.52f, 71}, REST[] = {      // 并着的那根，断了；旁边几根小的
 	{V(0.335f, 3.04f, 0.16f), 0.62f, 0.056f, 0.01f, 0.0f, 6, 0.0f, 73}, {V(0.460f, 3.04f, 0.05f), 0.30f, 0.042f, 0.0f, 0.0f, 5, 0.0f, 74}, {V(-0.500f, 3.04f, 0.18f), 0.36f, 0.044f, 0.0f, 0.0f, 5, 0.0f, 76}};
 static float grown(v3 p, on_mite* at = nullptr) {
 	const v3 q = straight(p);
 	on_mite o{0, 0, 9, 1, 0, 0, 0};
-	float d = smax(tier_d(q, T, ROOF + 0.05f, 0.42f, 900, at ? &o : nullptr, 60, 0.62f), -cut(q), 0.005f);
+	float d = tier_d(q, T, ROOF + 0.05f, 0.42f, 900, at ? &o : nullptr, 60, 0.62f);
+	if (q.y < 1.0f) {                                                               // 当中的芯子一路收到头，是个完整的尖
+		const float v = sat(q.y / 0.86f), a = std::atan2(q.z, q.x), R = 0.0075f + 0.094f * std::pow(v, 0.88f) * (1.0f + 0.10f * gn(V(std::cos(a) * 1.4f, q.y * 5.0f, std::sin(a) * 1.4f), 13));
+		const float e = std::fmax((std::hypot(q.x, q.z) - R) * 0.92f, std::fmax(-q.y, q.y - 0.90f));
+		if (at && e < d) o = {61, 1.0f - v, std::hypot(q.x, q.z), R, a, 0, 0};
+		d = smin(d, e, 0.022f);
+	}
 	auto add = [&](const drip& k, v3 w) {
 		if (std::hypot(w.x - k.at.x, w.z - k.at.z) > 2.6f * k.r + 0.14f) return;
 		on_drip g{0, 0, 9, 1, 0, 0}; const float e = drip_d(w, k, at ? &g : nullptr);
@@ -30,7 +34,6 @@ static float grown(v3 p, on_mite* at = nullptr) {
 	};
 	add(SIDE, p);
 	for (const drip& k : REST) add(k, p);
-	add({V(0.012f, 0.455f, 0.012f), 0.44f, 0.0215f, 0.0f, 0.0f, 5, 0.0f, 78}, q);
 	if (at) *at = o;
 	return d;
 }
@@ -61,8 +64,7 @@ extern "C" void prepare() {
 // ==== 往下只管细处和颜色，改了不用重新淋雨 ====
 static float body(v3 p) { return G.at(p); }
 static float snapped(v3 p) {
-	const v3 q = straight(p);
-	float r = p.y < 0.75f ? step01(0.012f, 0.004f, std::fabs(cut(q))) * step01(0.030f, 0.040f, std::hypot(q.x - 0.012f, q.z - 0.012f)) : 0.0f;
+	float r = 0.0f;
 	on_drip g{0, 0, 9, 1, 0, 0};
 	if (std::fabs(p.x - SIDE.at.x) < 0.3f && drip_d(p, SIDE, &g) < 0.02f) r = std::fmax(r, g.face);
 	return r;

@@ -20,7 +20,7 @@ static const node K[] = {                                                       
 static const mite WHOLE_ONE = {K, 7, -0.05f, 0.31f, 0.0f, 0.0f, 0.12f, 10, 23, 0.0f};
 static const float X0 = -0.60f;                                                    // 桩子立在哪
 static const v3 N1 = norm(V(0.60f, 0.78f, 0.18f)), A1 = V(0.02f, 0.60f, 0.0f), N2 = norm(V(-0.30f, 0.94f, 0.12f)), A2 = V(0.07f, 1.26f, 0.0f);
-static float cut1(v3 q) { return dot(q - A1, N1) + 0.026f * facets(q, 0.16f, 51) + 0.011f * facets(q, 0.06f, 52) + 0.04f * gn(q * 3.0f, 53); }
+static float cut1(v3 q) { const v3 w = V(q.x, q.y, 0.24f * q.z); return dot(q - A1, N1) + 0.030f * facets(w, 0.14f, 51) + 0.012f * facets(w, 0.055f, 52) + 0.04f * gn(w * 3.0f, 53); }          // 桩子的断口是斜着瞟过去的，崩口前后拉长
 static float cut2(v3 q) { return dot(q - A2, N2) + 0.022f * facets(q, 0.13f, 54) + 0.010f * facets(q, 0.05f, 55) + 0.03f * gn(q * 3.6f, 56); }
 // 三段各自的坐标：桩子是正的，另两段躺着。返回在整根石笋里的哪一点
 struct lying { v3 at, mid; float yaw, pitch, roll; };                              // 摔在哪、这一段的正中本来在哪、怎么躺着
@@ -60,7 +60,13 @@ static v3 upright(v3 p, v3& n) {
 	return b.q;
 }
 #define LAID
-static v3 turned(v3 p, v3& n) { return rubble(p) < 0.01f ? follow(F, p, n) : upright(p, n); }
+static float snapped(v3 p);
+static v3 turned(v3 p, v3& n) {
+	if (rubble(p) < 0.01f) return follow(F, p, n);
+	if (snapped(p) < 0.3f) return upright(p, n);
+	n = V(0, 0, 1);                                                                 // 断口的石纹一律从镜头这边贴：从上往下贴，斜着瞟过去全挤成条，像劈开的木头
+	return p + V(1.9f, 0.7f, 0.0f);
+}
 static const coat& MAIN() { static const coat c("rock_2", 0.40f, 1.05f, 0.0f, 0.1f, 0.9f, 1.0f, 0.5f); return c; }
 static const coat& FINE() { static const coat c("rock_08", 0.12f, 0.60f, 0.0f, 0.7f, 0.1f, 0.8f, 0.5f); return c; }
 static float grit(v3 p) { return 0.40f; }

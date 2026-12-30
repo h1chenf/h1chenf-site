@@ -8,6 +8,7 @@ static const box BOX = {{-1.02f, -0.24f, -0.86f}, {1.02f, 5.14f, 0.90f}};
 #include "cave_mite.hpp"
 #include "cave_drip.hpp"
 #include "cave_tier.hpp"
+#define OWN_TURN
 #include "cave_scan.hpp"
 
 static const node K[] = {                                                          // 底下那截，没断的时候长到这么高
@@ -22,7 +23,10 @@ static const node K[] = {                                                       
 static const node N1[] = {{2.24f, 0.070f, -0.215f, 0.10f, 1.05f, 0.26f}, {2.37f, 0.022f, -0.210f, 0.10f, 2.40f, 0.00f}};      // 挪开以后，左肩上又滴出来的一根
 static const mite LOW_ = {K, 7, 0.08f, 0.56f, -0.03f, 0.0f, 0.16f, 14, 51, 0.0f}, NEW_ = {N1, 2, 2.02f, 0.085f, -0.215f, 0.10f, 0.04f, 7, 57, 0.0f};
 static const v3 CUT_N = norm(V(0.44f, 0.85f, 0.26f)), CUT_AT = V(-0.02f, 2.30f, 0.0f);
-static float cut(v3 q) { return dot(q - CUT_AT, CUT_N) + 0.040f * facets(q, 0.24f, 51) + 0.016f * facets(q, 0.085f, 52) + 0.06f * gn(q * 2.2f, 53); }
+static float cut(v3 q) {                                                           // 断口是斜着瞟过去的：崩口前后拉长四倍，从镜头里看才是一块一块的，不是一条一条的
+	const v3 w = V(q.x, q.y, 0.24f * q.z);
+	return dot(q - CUT_AT, CUT_N) + 0.044f * facets(w, 0.21f, 51) + 0.018f * facets(w, 0.080f, 52) + 0.06f * gn(w * 2.2f, 53);
+}
 static inline v3 low_at(v3 p) { return into(p - V(-0.15f, -0.165f, 0.03f), 0.05f, -0.014f, -0.034f); }             // 底下那截现在在哪：左挪一拃多、坐下去一拃、歪了两度
 static inline v3 high_at(v3 p) { return p - V(0.09f, 0.0f, 0.0f); }
 static const tier T[] = {{0.300f, 1.60f, -0.02f, 0.00f, 11}, {0.395f, 2.98f, 0.03f, 0.02f, 13}, {0.500f, 3.58f, -0.05f, 0.00f, 15}, {0.620f, 4.28f, 0.04f, 0.02f, 18}};      // 上头的石幔
@@ -87,6 +91,7 @@ static float snapped(v3 p) {
 	return step01(0.018f, 0.005f, p.y > 1.7f && p.y < 2.95f ? std::fmin(a, b) : 9.0f) * step01(0.003f, 0.012f, mite_d(low_at(p), NEW_));
 }
 #define SNAPPED
+static v3 turned(v3 p, v3& n) { if (snapped(p) > 0.3f) n = V(0, 0, 1); return p; }          // 断口的石纹一律从镜头这边贴：从上往下贴，斜着瞟过去全挤成条，像劈开的木头
 static float fresh(v3 p) { return 0.0f; }
 static const crack CRACK[] = {{norm(V(0.62f, 0.75f, 0.2f)), 1.06f, 0.06f, 0.9f, 141}};
 static const seam SEAM[] = {{9.30f, 0.024f, 0.022f, 171}};

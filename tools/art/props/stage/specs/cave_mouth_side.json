@@ -1,0 +1,82 @@
+{
+ "land": {
+  "tex": "@STOCK@/tex"
+ },
+ "items": [
+  {
+   "glb": "@MODELS@/zc_mouth_side.glb",
+   "tex": "@TEX@",
+   "at": [
+    0,
+    0,
+    -1.6
+   ],
+   "damp": 1,
+   "wet": 0.5,
+   "far": {
+    "haze": 0.0,
+    "haze_foot": 0.0,
+    "haze_from": -0.3,
+    "haze_high": 0.7,
+    "haze_light": 0.15
+   },
+   "grain": {
+    "tex": "@TEX@/zc_grain_dark_rock_02.png",
+    "tile": 2.0,
+    "bump": 0.7,
+    "tone": 0.55
+   }
+  },
+  {
+   "glb": "@MODELS@/zc_cliff_b.glb",
+   "tex": "@TEX@",
+   "at": [
+    -10.0,
+    0,
+    -1.6
+   ],
+   "damp": 1,
+   "wet": 0.6,
+   "far": {
+    "haze": 0.0,
+    "haze_foot": 0.26,
+    "haze_from": -0.3,
+    "haze_high": 2.0,
+    "haze_light": 0.15
+   },
+   "grain": {
+    "tex": "@TEX@/zc_grain_dark_rock_02.png",
+    "tile": 2.0,
+    "bump": 0.7,
+    "tone": 0.55
+   }
+  }
+ ],
+ "shots": [
+  {
+   "name": "side_play",
+   "view": 12,
+   "at": [
+    0.2,
+    0,
+    0
+   ],
+   "hero": [
+    3.4,
+    0.0
+   ],
+   "foot": 0.24
+  },
+  {
+   "name": "side_near",
+   "view": 3.6,
+   "at": [
+    1.7,
+    1.9,
+    0.0
+   ],
+   "foot": 0.05,
+   "dof": false
+  }
+ ]
+}

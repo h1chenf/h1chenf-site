@@ -22,10 +22,14 @@ static inline float top_y(float x) { const float u = x + 0.10f * gn(V(x * 2.0f, 
 // 石头瀑布：从左上角那道缝里淌出来，一层压一层，越往下伸出来越多，正中一层往左一层往右地错。最底下那层张开成一顶帐子
 struct bell_ { float top, rim, rx, rz, x; int flutes; float tilt; };                // 顶、下沿多高，左右、前后各伸多少，正中在哪，几道沟，下沿往哪边沉
 static const float BACK = -0.95f;
-static const bell_ BELL[] = {{6.30f, 4.18f, 0.74f, 1.20f, -0.96f, 10, 0.12f}, {5.35f, 3.52f, 1.02f, 1.44f, -0.46f, 13, -0.22f}, {4.75f, 3.02f, 1.28f, 1.62f, -1.06f, 16, 0.18f}, {4.42f, 2.12f, 2.24f, 2.06f, -0.42f, 24, -0.05f}};
+static const bell_ BELL[] = {{6.30f, 4.18f, 0.74f, 1.20f, -0.96f, 10, 0.12f}, {5.35f, 3.52f, 1.02f, 1.44f, -0.46f, 13, -0.22f}, {4.75f, 3.02f, 1.14f, 1.58f, -0.80f, 14, 0.10f}, {4.42f, 2.12f, 2.06f, 2.02f, -0.26f, 23, 0.0f}};
 static const int BELLS = 4;
 // 最底下那层的沿：左边落到地底下（一直淌到地），往右一路抬上去，悬着
-static inline float lip3(float ex) { return ex > 0.0f ? 0.34f * ex : 0.95f * ex - 2.60f * step01(-0.62f, -1.15f, ex); }
+static inline float lip3(float ex) {                                               // 一幅一幅地短上去，不是一刀斜切
+	const float u = (ex + 0.05f) / 0.40f, c = std::floor(u), f = u - c, q = (c + 0.5f + 0.5f * (rnd1((int)c, 968) - 0.5f) + 0.30f * (f - 0.5f)) * 0.40f;
+	const float e = mix(ex, q, 0.85f * (1.0f - step01(0.88f, 1.0f, f) * 0.5f));
+	return e > 0.45f ? 0.10f + 0.36f * (e - 0.45f) : 0.10f + 1.45f * (e - 0.45f) - 1.2f * std::fmax(-0.75f - e, 0.0f);
+}
 static const v3 CUT_N = norm(V(0.80f, 0.26f, 0.42f)), CUT_AT = V(0.80f, 2.6f, 0.45f);         // 帐子右边断在这儿：断面朝右、稍稍朝上，接得到光
 static float cut(v3 p) { return smax(dot(p - CUT_AT, CUT_N), dot(p - V(0.98f, 2.6f, 0.0f), norm(V(0.95f, 0.30f, -0.10f))), 0.05f) + 0.12f * facets(p, 0.46f, 51) + 0.035f * facets(p, 0.15f, 52) + 0.10f * gn(p * 1.5f, 53); }
 static float bells(v3 p, on_mite* at = nullptr) {
@@ -48,17 +52,17 @@ static float bells(v3 p, on_mite* at = nullptr) {
 		const float up = p.y - end, v = sat((b.top - p.y) / (b.top - b.rim));
 		// 肩膀：水先摊平了再往下掉，一层一个肩；身上还有淌出来的一道道横的小坎
 		const float bank = 0.030f * strata(p.y + 0.10f * gn(V(ca * 2.0f, 0.2f, sa * 2.0f + i), 960), V(ca * 2.0f, 0, sa * 2.0f), 0.26f, 961 + i, 0.8f);
-		const float R = big * (0.24f + 0.76f * std::pow(sat(v * 1.12f), 0.52f)) * (1.0f + 0.060f * gn(V(ca * 2.0f, p.y * 1.3f, sa * 2.0f + i), 955) + 0.024f * gn(V(ca * 4.6f, p.y * 4.4f, sa * 4.6f + i), 956)) + bank - groove * (last ? mix(0.60f, 1.0f, step01(0.2f, 1.2f, p.y)) : 1.0f) - (last ? 0.11f : 0.05f) * step01(0.30f, -0.02f, up) + (last ? 0.20f * step01(0.95f, 0.05f, p.y) + 0.05f * strata(p.y + 0.05f * gn(V(ca * 3.0f, 0.4f, sa * 3.0f), 963), V(ca * 2.0f, 0, sa * 2.0f), 0.19f, 964, 0.8f) * step01(1.2f, 0.8f, p.y) : 0.0f);
+		const float R = big * (0.24f + 0.76f * std::pow(sat(v * 1.12f), 0.52f)) * (1.0f + 0.060f * gn(V(ca * 2.0f, p.y * 1.3f, sa * 2.0f + i), 955) + 0.024f * gn(V(ca * 4.6f, p.y * 4.4f, sa * 4.6f + i), 956)) + bank - groove * (last ? mix(0.60f, 1.0f, step01(0.2f, 1.2f, p.y)) : 1.0f) - (last ? 0.11f : i > 0 ? 0.26f : 0.05f) * step01(i > 0 ? 0.55f : 0.30f, -0.02f, up) + (last ? 0.20f * step01(0.95f, 0.05f, p.y) + 0.05f * strata(p.y + 0.05f * gn(V(ca * 3.0f, 0.4f, sa * 3.0f), 963), V(ca * 2.0f, 0, sa * 2.0f), 0.19f, 964, 0.8f) * step01(1.2f, 0.8f, p.y) : 0.0f);
 		float e = smax((r - R) * 0.70f * std::fmin(b.rx, b.rz) / big, -up * 0.72f, 0.018f);
 		if (i == BELLS - 1) {                                                       // 帐子是空的：皮只有一拃来厚
-			const float skin_ = 0.13f + 0.05f * gn(V(ca * 3.0f, p.y * 2.0f, sa * 3.0f), 957) + 0.70f * step01(-0.60f, -0.05f, cut(p)) + 2.5f * step01(-0.30f, -0.80f, ex), in = std::fmax((r - R + skin_) * 0.70f, (p.y - end - 0.66f - 0.25f * gn(V(p.x * 1.1f, 0.3f, p.z * 1.1f), 958)) * 0.8f);
+			const float skin_ = 0.13f + 0.05f * gn(V(ca * 3.0f, p.y * 2.0f, sa * 3.0f), 957) + 0.70f * step01(-0.60f, -0.05f, cut(p)) + 2.5f * step01(-0.35f, -0.95f, ex), in = std::fmax((r - R + skin_) * 0.70f, (p.y - end - 0.66f - 0.25f * gn(V(p.x * 1.1f, 0.3f, p.z * 1.1f), 958)) * 0.8f);
 			e = smax(e, -in, 0.02f);
 			e = smax(e, cut(p), 0.010f);
 		} else if (i == BELLS - 2) e = smax(e, cut(p + V(-0.10f, 0, 0)), 0.010f);
 		for (int c = 0; c < 4; c++) {                                                // 沿儿上崩过几个口
 			if (rnd1(c, s + 20) < 0.30f) continue;
 			const float h = 0.25f + 2.65f * rnd1(c, s + 21), ny = -mix(0.6f, 1.4f, rnd1(c, s + 23)), l = 1.0f / std::sqrt(1.0f + ny * ny);
-			e = smax(e, (ux * big * std::cos(h) + uz * big * std::sin(h) + ny * (p.y - b.rim - b.tilt * ex - 0.30f) - big * mix(0.84f, 1.02f, rnd1(c, s + 22)) + 0.06f * facets(p, 0.30f, 959)) * l * 0.80f - (last ? 0.6f * step01(-0.2f, -0.7f, ex) : 0.0f), 0.006f);
+			e = smax(e, (ux * big * std::cos(h) + uz * big * std::sin(h) + ny * (p.y - b.rim - b.tilt * ex - 0.30f) - big * mix(0.84f, 1.02f, rnd1(c, s + 22)) + 0.06f * facets(p, 0.30f, 959)) * l * 0.80f - (last ? 0.6f * step01(0.2f, -0.3f, ex) : 0.0f), 0.006f);
 		}
 		if (at && e < d) *at = {60 + i, sat(up), r, R, a, b.x, BACK};
 		d = i ? smin(d, e, i == 2 ? 0.090f : 0.035f) : e;
@@ -76,14 +80,14 @@ static float rock(v3 p) {
 		auto edge = [&](int k) { return k + 0.62f * (rnd1(k, 83 + i * 7) - 0.5f); };
 		int k = (int)std::floor(q); if (q < edge(k)) k--; else if (q >= edge(k + 1)) k++;
 		const float out = 0.26f * (rnd1(k, 84 + i * 7) - 0.5f) + 0.26f * (rnd1(k, 85 + i * 7) - 0.5f) * (q - k - 0.5f);
-		return (p.z - (OUT[i] + (LAY[i].soft ? 0.3f : 1.0f) * out + 0.7f * r + 0.05f * gn(V(w.x * 0.7f, b * 0.9f, i * 2.0f), 92) + (LAY[i].soft && i == 3 ? 0.24f - th : 0.0f))) * 0.92f;
+		return (p.z - (OUT[i] + (i <= 2 ? (0.46f - 0.10f * i) * step01(-0.70f, 0.55f, w.x) : 0.0f) + (LAY[i].soft ? 0.3f : 1.0f) * out + 0.7f * r + 0.05f * gn(V(w.x * 0.7f, b * 0.9f, i * 2.0f), 92) + (LAY[i].soft && i == 3 ? 0.24f - th : 0.0f))) * 0.92f;
 	});
 }
 static const fallen F[] = {
-	{{ 1.30f, 0.27f, 0.62f}, {0.60f, 0.155f, 0.42f}, -0.34f,  0.30f,  0.30f, 31, 0.014f},          // 断下来的那一片
-	{{ 0.52f, 0.10f, 0.86f}, {0.26f, 0.115f, 0.19f},  0.50f,  0.12f, -0.18f, 32, 0.012f},
-	{{-0.34f, 0.13f, 0.70f}, {0.34f, 0.17f, 0.25f},   0.28f,  0.12f,  0.12f, 33, 0.016f},
-	{{ 0.12f, 0.06f, 1.02f}, {0.16f, 0.09f, 0.12f},  -0.60f,  0.10f, -0.14f, 34, 0.012f},
+	{{ 1.46f, 0.27f, 0.98f}, {0.54f, 0.150f, 0.36f}, -0.30f,  0.46f,  0.26f, 31, 0.014f},          // 断下来的那一片
+	{{ 0.66f, 0.10f, 1.02f}, {0.26f, 0.115f, 0.19f},  0.50f,  0.12f, -0.18f, 32, 0.012f},
+	{{-0.30f, 0.12f, 0.80f}, {0.34f, 0.17f, 0.25f},   0.28f,  0.12f,  0.12f, 33, 0.016f},
+	{{ 0.14f, 0.05f, 1.10f}, {0.16f, 0.09f, 0.12f},  -0.60f,  0.10f, -0.14f, 34, 0.012f},
 	{{ 2.12f, 0.06f, 0.46f}, {0.18f, 0.10f, 0.14f},   0.90f,  0.16f,  0.20f, 35, 0.012f},
 };
 static inline float mud(float x, float z) { return 0.07f - 0.46f * step01(0.35f, 0.95f, z + 0.16f * gn(V(x * 1.1f, 0.3f, 0.6f), 65)) + 0.05f * gn(V(x * 1.7f, 0.2f, z * 1.7f), 63); }
@@ -103,7 +107,8 @@ static float shape(v3 p) {
 static v3 turned(v3 p, v3& n) { return follow(F, p, n); }
 static const coat& MAIN() { static const coat c("marble_cliff_05", 0.90f, 0.62f, 3.0f, 12.4f, 6.1f); return c; }          // 跟洞口、崖壁同一张，取另一处
 static const coat& FINE() { static const coat c("rock_2", 0.30f, 1.15f, 14.0f, 0.8f, 0.3f, 1.0f, 0.55f); return c; }
-static float grit(v3 p) { return mix(0.10f, 1.0f, step01(0.012f, 0.05f, bells(p))); }
+static float hush(v3 p) { return step01(-0.7f, -0.1f, p.x) * step01(2.0f, 1.3f, p.x) * step01(0.7f, 1.1f, p.y) * step01(3.4f, 2.7f, p.y); }          // 缺口里侧，正好在影子边上：太糙了动起来会闪
+static float grit(v3 p) { return mix(0.10f, 1.0f, step01(0.012f, 0.05f, bells(p))) * (1.0f - 0.5f * hush(p)); }
 extern "C" void prepare() {
 	const float c = DRY ? 0.026f : QUICK ? 0.018f : 0.012f;
 	fill(G, BOX.lo, BOX.hi, c, [](v3 p) { return shape(p) + 0.003f * gn(p * 11.0f, 81); }, 2.8f);
@@ -159,7 +164,7 @@ static float skin(v3 p) {
 	const float d0 = body(p);
 	if (d0 > 0.05f || d0 < -0.05f) return d0;
 	on_mite a; const float k = on_flow(p, &a);
-	if (k < 0.01f) return skin_grown(p);
+	if (k < 0.01f) { const float h = 0.55f * hush(p); return h > 0.0f ? mix(skin_grown(p), d0, h) : skin_grown(p); }
 	v3 m = G.up(p, 0.045f), q = turned(p, m);
 	const float ca = std::cos(a.ang), sa = std::sin(a.ang), d = d0 - 0.45f * FINE().high(q, m, 0) - 0.0055f * steps_(p, a) - 0.0085f * gn(V(ca * 13.0f, p.y * 0.9f, sa * 13.0f + a.i), 976) - 0.0035f * gn(V(ca * 33.0f, p.y * 2.4f, sa * 33.0f + a.i), 970);
 	return k > 0.99f ? d : mix(skin_grown(p), d, k);
