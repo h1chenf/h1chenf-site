@@ -138,6 +138,22 @@ func rest() -> Vector2:
 	return out
 
 
+## 第 was 格完了放这一格，是跳到别处去了，不是一段里接着往下放。
+func jumped(was: int) -> bool:
+	return _of[was] != _of[id] or absi(id - was) > 3
+
+
+## 第 k 格和它的下一格在一段里。
+func together(k: int) -> bool:
+	return k >= 0 and k + 1 < _of.size() and _of[k] == _of[k + 1]
+
+
+## 正转着身：这一段放完，画的就左右翻过来，连这一格在内还有几格。没在转 = 99。
+func turning() -> int:
+	var c: Array = clips[_of[id]]
+	return int(c[1]) + int(c[2]) - id if _half[_of[id]] == 1 else 99
+
+
 ## 归哪一类：idle、walk、run、dash、land、air。
 func kind() -> String:
 	return clips[_of[id]][4]
@@ -259,16 +275,18 @@ func fall(f: int) -> void:
 func fly(vy: float, soon: float, f: int) -> void:
 	var k: float = 1.0 + (TOP - 1.0) * (Nums.JUMP - vy) / Nums.JUMP if vy > 0.0 else TOP - vy / (Nums.GRAVITY / 60.0)
 	if not flying:
-		if hovering():
-			id = at("掠落", 0)                    # 半空里影穿掠完了：人直起来，腿往下伸
-			_s = float(_sky[_of[id]][2])
-		else:                                       # 走着跑着从边上出去了
-			id = at("跨" if kind() == "run" else "跳", 1)
-			_s = k - 1.0
+		var glid: bool = hovering()
 		part = 0.0
 		_air = -1
 		_rose = false
 		flying = true
+		if glid:                                    # 半空里影穿掠完了：人直起来，腿往下伸。这一格 step() 已经走过了，先停在它的头一格上，下一格再往下放
+			id = at("掠落", 0)
+			_s = float(_sky[_of[id]][2])
+			look = f
+			return
+		id = at("跨" if kind() == "run" else "跳", 1)          # 走着跑着从边上出去了
+		_s = k - 1.0
 	look = f
 	if _spin < 0.0 and face != look and (soon < 0.0 or soon >= 2.0):
 		var t: int = _turn[id]

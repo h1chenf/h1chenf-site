@@ -1,7 +1,8 @@
 extends RefCounted
 ## 脚踩在石阶上：踩稳了的脚不滑、不陷进石头，抬着的脚不伸进石棱，膝盖不往后折；站着两只脚都放平。人走多快跟平地上一样，平地上腿一点不动。
 ## 顺带几条：招断开往前闪、往回闪，头朝下的也一样，人接着翻过去，不是一格翻正；掉过头来脚尖不朝后，腿不从头顶上甩过去；从台子边上出去，脚不一格换个地方；
-## 跑着、闪着出招，带过去的那只脚不扎进地里；哪一段动作里脚尖都不折到脚后跟那头去；石阶上抬着刀转身，刀不一格翻到身后。
+## 跑着、闪着出招，带过去的那只脚不扎进地里；哪一段动作里脚尖都不折到脚后跟那头去；石阶上抬着刀转身，刀不一格翻到身后；
+## 跑、跳、闪随手乱接，身子不一格跳开，脚不从地里带过去。
 
 const Nums: GDScript = preload("res://hero/nums.gd")
 const STEPS: Array[Array] = [["village", 50.6, 52.9], ["village", 76.9, 78.3], ["cliff", 113.4, 115.4], ["upper", 27.6, 29.5]]          ## 四处石阶：[哪间, 从, 到]。崖脚那处上半截在隔壁那间
@@ -35,6 +36,7 @@ func run(test: Node) -> void:
 	_kick()
 	_skim()
 	await _ledge()
+	_mash()
 	_scuff()
 	_toes()
 	h.pad.ghost = false
@@ -413,6 +415,63 @@ func _ledge() -> void:
 				was = now
 	ledge.free()
 	t.ok(leap[1] is String and leap[0] < 0.45, "走着、跑着从台子边上出去，手和脚都不一格换个地方", leap)
+
+
+## 跑、跳、闪随手乱接，表里没有正好接得上的那一格的地方：刚起跳就闪，快落地才闪、才回头，落地就跳、跳起来又闪，闪着起跳。
+## 身子不一格跳到别处去，脚不从地里带过去。离地不到十二厘米才闪的，贴着地闪出去，不悬着；半空闪完，从直起身子的头一格放起，不漏格。
+func _mash() -> void:
+	const LEAP: Dictionary = {0: "right+run", 14: "right+run+jump"}
+	var pop: Array = [0.0]
+	var deep: Array = [0.0]
+	var hang: PackedStringArray = []
+	for c: Array in [
+			[{0: "jump"}, 1, 9, ["right+dodge", "left+dodge"]], [LEAP, 15, 24, ["right+run+dodge", "left+dodge"]], [LEAP, 53, 60, ["right+run+dodge", "left+run"]],
+			[{0: "jump", 38: "left"}, 41, 44, ["right+dodge", "left+dodge"]], [LEAP.merged({52: "left+run"}), 55, 58, ["right+dodge", "left+dodge"]],
+			[LEAP.merged({60: "right+run+jump"}), 61, 67, ["right+run+dodge"]], [{0: "left+dodge"}, 14, 23, ["right+run+jump"]]]:
+		for at: int in range(c[1], c[2]):
+			for then: String in c[3]:
+				var what: String = _cut_in(c[0], at, then)
+				var low: bool = "dodge" in then and h.loco.flying and h.position.y < 0.12
+				var was: Array[PackedVector2Array] = [_body()]
+				for i: int in 26:
+					var glided: bool = h.loco.hovering() and not h.is_on_floor()
+					_tick()
+					was.append(_body())
+					_most(deep, _deep() - h.position.y, what, i)
+					if i > 1:
+						_most(pop, _pop(was.slice(i - 2)), what, i - 1)
+					if low and i < 12 and not h.is_on_floor() or glided and h.loco.flying and h.loco.id != h.loco.at("掠落", 0):
+						hang.append("%s，过了 %d 格" % [what, i])
+	t.ok(pop[0] < 0.18, "跑、跳、闪随手乱接，身子不一格跳到别处去", pop)
+	t.ok(deep[0] < 0.03, "跑、跳、闪随手乱接，脚不从地里带过去", deep)
+	t.ok(hang.is_empty(), "快落地才闪，贴着地闪出去；半空闪完，从直起身子的头一格放起", hang)
+
+
+## 两条腿、胸口、头在画面上哪儿，照人站的那个点算；末了一个是人离地多高。
+func _body() -> PackedVector2Array:
+	var out: PackedVector2Array = []
+	for b: String in ["shin_R", "foot_R", "shin_L", "foot_L", "chest", "head"]:
+		var at: Vector3 = h.figure.bone_at(b)
+		out.append(Vector2(at.x, at.y + h.figure.position.y))
+	out.append(Vector2(0.0, h.position.y))
+	return out
+
+
+## 挨着的四格，中间那一下跳了多远，平均几米：跟着前一下、后一下的势头走，或者在两样中间，都不算跳。
+## 两条腿对调着能对上的也算对上：全黑的影子，看不出哪条是哪条。身子照人站的点算、照房间算，取小的：起跳、落地那一格，人自己就要变快慢。
+func _pop(p: Array[PackedVector2Array]) -> float:
+	var least: float = INF
+	for how: int in 16:
+		var sum: float = 0.0
+		for i: int in 6:
+			var at: PackedVector2Array = []
+			for k: int in 4:
+				var swap: bool = i < 4 and k != 1 and how >> [0, 0, 1, 2][k] & 1 == 1
+				at.append(p[k][(i + 2) % 4 if swap else i] + (p[k][6] if how > 7 else Vector2.ZERO))
+			var go: Vector2 = at[2] - at[1]
+			sum += go.distance_to(Geometry2D.get_closest_point_to_segment(go, at[1] - at[0], at[3] - at[2]))
+		least = minf(least, sum / 6.0)
+	return least
 
 
 ## 两只手、两只脚、刀尖在房间里的哪儿。

@@ -117,6 +117,8 @@ var _run_off: int = 0
 var _attacks_seen: Dictionary[String, bool] = {}
 var _by: String = ""                 # 上一格身子归谁管
 var _lift: float = 0.0
+var _drew: int = -1                  # 上一格放的是走跑跳里第几格、那时候人抬高多少；-1 = 刚从别处接过来
+var _drew_up: float = 0.0
 var _was_at: Vector3                 # 上一格、这一格，人画在哪
 var _now_at: Vector3
 
@@ -166,6 +168,7 @@ func reset(at: Vector2, face: int = 1) -> void:
 	_jumping = false
 	_want = ""
 	_by = "loco"
+	_drew = -1
 	figure.blend(0, 0)
 	figure.soles.forget()
 	_draw()
@@ -583,10 +586,14 @@ func dodge() -> void:
 	_drop_move()
 	if pad.side() != 0:
 		facing = pad.side()
-	if loco.planted():
+	if loco.planted() or (not is_on_floor() and _near_floor()):          # 这就要落地了才按的，也当场踩到地上再闪：不然整段离着地几厘米飘过去，闪完人又在半空里
+		var was: float = position.y
 		_jumping = false
 		_vy = 0.0
 		apply_floor_snap()
+		if loco.planted():                      # 画着的人脚没离过地，身子落回来，他不跟着往下沉
+			figure.up += was - position.y
+			_drew_up += was - position.y
 	_dodge_from = drawn
 	loco.dodge(facing)
 	_dodge_dir = facing
@@ -1192,7 +1199,7 @@ func _walk(dir: int) -> float:
 		return _shifting(_still_t, _still_t + 1) * facing if _by == "rest" else 0.0          # 那段还没放完，又没按方向：接着放，放完人就站直了
 	if dodge_t < 0 and dir != 0 and test_move(global_transform.translated(Vector3(0.0, 0.05, 0.0)), Vector3(0.04 * dir, 0.0, 0.0)):
 		dir = 0                                 # 顶着墙：站住，不在原地蹬腿。抬起一点再探，坡不算墙
-	var air: bool = dodge_t >= 0 and not test_move(global_transform, Vector3(0.0, -0.12, 0.0))
+	var air: bool = dodge_t >= 0 and not _near_floor()
 	if not loco.active or _by != "loco":
 		var drawn: int = _dodge_from if dodge_t >= 0 else _drawn_face()
 		loco.look = drawn
@@ -1203,6 +1210,11 @@ func _walk(dir: int) -> float:
 		loco.look = facing
 	loco.pace = move_toward(loco.pace, Nums.STEPS if figure.soles.climbing(position.x, dir) else 1.0, 0.05)
 	return loco.step(dir, running, not air)
+
+
+## 脚离地不到十二厘米。
+func _near_floor() -> bool:
+	return test_move(global_transform, Vector3(0.0, -0.12, 0.0))
 
 
 func _best_door(list: PackedInt32Array, drawn: int) -> int:
@@ -1332,6 +1344,7 @@ func _die() -> void:
 ## 身子换给另一套动作管：从现在的样子用 n 格揉过去。most = 刀要转的弯大，最多准它用几格。
 func _take(who: String, n: int, most: int = 8) -> void:
 	_by = who
+	_drew = -1
 	_sway = -1
 	_cued = -1
 	sound.drop()
@@ -1400,10 +1413,27 @@ func _draw() -> void:
 		figure.soles.rest = loco.rest()
 		figure.soles.then = 1.0 / loco.pace
 		figure.soles.gone = loco.part * loco.stride()
-		figure.show_frame(now, loco.face, loco.lift - moves.loco_lift(loco.id) if loco.aloft() else 0.0, over, last)
+		var rise: float = loco.lift - moves.loco_lift(loco.id) if loco.aloft() or loco.kind() == "air" else 0.0          # 半空的格自己带着高低，要减掉
+		_mend(rise)
+		figure.show_frame(now, loco.face, rise, over, last)
 	figure.position = Vector3(0.0, figure.up, 0.0)
 	_was_at = _now_at
 	_now_at = position + figure.position
+
+
+## 走跑跳闪互相接，表里挑的是最像的那一格。刚起跳就闪、闪出台子边这些，最像的也差着一截，身子会一格跳过去：揉几格。rise = 这一格人抬高多少。
+func _mend(rise: float) -> void:
+	if _drew >= 0 and loco.jumped(_drew):
+		var up_at: Vector4 = Vector4(NAN, _drew_up, rise, NAN)
+		if loco.together(_drew - 1):
+			up_at.x = _drew_up + moves.loco_lift(_drew) - moves.loco_lift(_drew - 1)
+		if loco.together(loco.id):
+			up_at.w = rise + moves.loco_lift(loco.id) - moves.loco_lift(loco.id + 1)
+		var most: int = loco.turning() + 1          # 正转着身的，赶在画面左右翻过来以前揉完：揉到一半翻过来，又是一跳
+		if figure.mixing() > most or figure.jolt(moves.loco_start + _drew, moves.loco_start + loco.id, loco.face != figure.face(), up_at) > Nums.SEAM:
+			figure.blend(mini(Nums.SEAM_TICKS, most))
+	_drew = loco.id
+	_drew_up = rise
 
 
 ## 这一段放到第 t 格了，响表里写在这一格的：脚踩下去、滑出去、刀砍进地里、线绷紧、从地上站起来。

@@ -56,6 +56,8 @@ const RIPOSTE_MULT: float = 1.5
 
 const SHEATHE: int = 180             ## 周围没敌人在打，自己也没动过刀，过几格把刀收回背上
 const SWAY_OUT: int = 8               ## 站着会轻轻晃。正晃到一边就走开，差的那一点用几格化掉
+const SEAM: float = 0.1              ## 走跑跳闪互相接，大多接得严丝合缝。没有正好接得上的，那一格身子平均跳了这么多米，就揉过去
+const SEAM_TICKS: int = 6            ## 用几格揉
 const SWAP: int = 10                 ## 刀一拿起来（或收好），左胳膊用几格换成拿着刀走（或空着手走）的样子
 const HITCH: int = 10                ## 手搭上刀柄前几格，背着的刀开始往上蹿，迎着手去
 const SETTLE: int = 16               ## 收好松了手，刀用几格落回平时背着的地方

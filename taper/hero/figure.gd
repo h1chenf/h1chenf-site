@@ -135,8 +135,10 @@ var _arms: Array[PackedInt32Array] = []          # 右胳膊连刀、左胳膊�
 var _fist: Vector2 = Vector2.ONE                 # 右拳、左拳握了几成
 var _was_held: bool = true                       # 这一格、上一格画的时候，刀在不在手里
 var _last_held: bool = true
-var _drawn_x: float = 0.0                        # 上一格画的时候，人在哪
+var _drawn_x: float = 0.0                        # 上一格画的时候，人在哪，踩没踩着地
 var _drawn_y: float = 0.0
+var _drawn_down: bool = true
+var _floor: float = 0.0              # 上一回踩着地的时候，人站的那个点多高
 var _stood: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]      # 开始揉的时候，两只脚在哪（x 是房间里的）
 var _set: Array[Quaternion] = [Quaternion.IDENTITY, Quaternion.IDENTITY]          # 那时候脚掌朝哪、脚尖在哪
 var _tip: Array[float] = [0.0, 0.0]
@@ -270,6 +272,7 @@ func _blade_at(f: int) -> Transform3D:
 func carry(by: Vector3) -> void:
 	_drawn_x += by.x
 	_drawn_y += by.y
+	_floor += by.y
 	soles.carry(Vector2(by.x, by.y))
 	for s: int in 2:
 		_stood[s].x += by.x
@@ -280,14 +283,14 @@ func carry(by: Vector3) -> void:
 func lifted(by: float) -> void:
 	up -= by
 	_drawn_y += by
-	on_ground = false
+	_drawn_down = false
 
 
 ## 换到另一段动作：从现在的样子用 n 格揉过去。手里的刀要转的弯大，右胳膊会多用几格，最多 most 格。两个都是 0 = 一下就换过去。
 func blend(n: int, most: int = 8) -> void:
 	_was_up = up
 	_was_y = _drawn_y
-	_was_down = on_ground
+	_was_down = _drawn_down
 	_was_pos = _pos.duplicate()
 	_was_rot = _rot.duplicate()
 	var g: Array[Transform3D] = _globals(_pos, _rot)
@@ -300,7 +303,7 @@ func blend(n: int, most: int = 8) -> void:
 		_set[s] = g[_leg[s][2]].basis.get_rotation_quaternion()
 		_tip[s] = _drawn_x + _face * g[_leg[s][3]].origin.x
 		_down[s] = g[_leg[s][3]].origin.y + _was_up < ON_GROUND
-		_sunk[s] = minf(0.0, _lowest(s, g[_leg[s][2]], g[_leg[s][3]]) + _was_up)
+		_sunk[s] = minf(0.0, _lowest(s, g[_leg[s][2]], g[_leg[s][3]]) + _was_up + _drawn_y - _floor)
 	_was_face = _face
 	_spun = false
 	_ways.clear()
@@ -311,6 +314,11 @@ func blend(n: int, most: int = 8) -> void:
 	_most = maxi(most, n)
 	_drift = 0
 	_rolling = angle_difference(_lean(_last_pos, _last_rot), _lean(_pos, _rot)) if _last_face == _face else 0.0
+
+
+## 身子还要几格揉完。
+func mixing() -> int:
+	return maxi(_mix_n - _mix, 0)
 
 
 ## 站着会轻轻晃，走开的那一段却是从第 to 格的站法起的：正晃到第 from 格就走，差的那一点别一下跳过去，加在后头 n 格上慢慢化掉。
@@ -368,6 +376,8 @@ func show_frame(f: int, to: int, to_up: float = 0.0, over: Array[Array] = [], la
 	_fist = _fists(f)
 	_drawn_x = global_position.x - position.x
 	_drawn_y = global_position.y - position.y
+	if on_ground:
+		_floor = _drawn_y
 	if _was_face != to and _mix < maxi(_mix_n, _most):
 		_turn_was(to)
 	if _mix == 1:
@@ -401,6 +411,8 @@ func show_frame(f: int, to: int, to_up: float = 0.0, over: Array[Array] = [], la
 		_roll_back()
 		if on_ground:                       # 身子先摆好，再从这儿把脚放到地上去：倒过来，腿就跟着身子一起甩到头顶上了
 			_tread(goal, to_up)
+		elif _drawn_y >= _floor:            # 蹬起来了，地在人底下：脚照样不许从地里带过去
+			_shallow(_globals(_pos, _rot), goal, to_up, [Vector3.INF, Vector3.INF], _floor - _drawn_y)
 	else:
 		_roll_back()
 	if not _armed:                          # 刀还背着：手得赶在搭上刀柄那一格到位，盖上去的胳膊不等身子揉完
@@ -417,6 +429,7 @@ func show_frame(f: int, to: int, to_up: float = 0.0, over: Array[Array] = [], la
 		_clear(on_ground and (mixed or not over.is_empty()))
 	else:
 		_sling()
+	_drawn_down = on_ground
 	_before_pos = _shown_pos
 	_before_rot = _shown_rot
 	if not _step_on(f, last):
@@ -881,18 +894,24 @@ func _tread(goal: Array[Transform3D], to_up: float) -> void:
 		spots[s].y -= up
 	if neat:
 		_crouch(g, spots)
-	for s: int in 2:                            # 跑着、闪着出招，抬着的脚从身子底下带过去，脚尖是朝下的：半道不许扎进地里
+	_shallow(g, goal, to_up, spots, 0.0)
+	if neat:
+		_hem(g)
+
+
+## 两只脚摆到 spots（INF = 照揉出来的不动）。跑着、闪着接别的动作，抬着的脚从身子底下带过去，脚尖是朝下的：半道不许扎进地里。
+## ground = 地比人站的那个点高多少，蹬起来了是负的。
+func _shallow(g: Array[Transform3D], goal: Array[Transform3D], to_up: float, spots: Array[Vector3], ground: float) -> void:
+	for s: int in 2:
 		var foot: Transform3D = g[_leg[s][2]]
 		var toe: int = _leg[s][3]
 		var at: Vector3 = foot.origin if spots[s] == Vector3.INF else spots[s]
-		var low: float = _lowest(s, foot, foot * Transform3D(Basis(_rot[toe]), _pos[toe])) + at.y - foot.origin.y + up
-		var deep: float = minf(_sunk[s], _lowest(s, goal[_leg[s][2]], goal[toe]) + to_up) - SCUFF - low
+		var low: float = _lowest(s, foot, foot * Transform3D(Basis(_rot[toe]), _pos[toe])) + at.y - foot.origin.y + up - ground
+		var deep: float = minf(_sunk[s], _lowest(s, goal[_leg[s][2]], goal[toe]) + to_up - ground) - SCUFF - low
 		if deep > 0.0:
 			spots[s] = at + Vector3(0.0, deep, 0.0)
 		if spots[s] != Vector3.INF:
 			_reach(g, _leg[s], spots[s])
-	if neat:
-		_hem(g)
 
 
 ## 揉的头一格定好：哪只脚先迈、哪只后迈，各抬多高。far = 两只脚各要挪多远。
@@ -1081,6 +1100,32 @@ func marks(f: int) -> PackedVector3Array:
 		read(f, p, r)
 		_marks[f] = _measure(p, r)
 	return _marks[f]
+
+
+## 从第 a 格一下换到第 b 格，身子在画面上跳了多远：头、胸口、两条腿，平均几米。a 是怎么动过来的，b 又要怎么动下去，照哪一样走、或者在两样中间，都不算跳。
+## 两条腿对调着能对上的，也算对上：画出来是一个影子。turned = 这一格左右翻了个面。
+## up_at = a 的前一格、a、b、b 的后一格，画的时候人各抬高多少；没有前一格、后一格的写 NAN。
+func jolt(a: int, b: int, turned: bool, up_at: Vector4) -> float:
+	var side: Vector2 = Vector2(-1.0 if turned else 1.0, 1.0)
+	var least: float = INF
+	for swap: int in [0, 2]:
+		var sum: float = 0.0
+		for i: int in 6:
+			var j: int = (i + swap) % 4 if i < 4 else i
+			var p: Vector2 = _spot(a, i, up_at.y)
+			var q: Vector2 = _spot(b, j, up_at.z)
+			var far: Vector2 = q - p * side
+			var came: Vector2 = Vector2.ZERO if is_nan(up_at.x) else (p - _spot(a - 1, i, up_at.x)) * side
+			var goes: Vector2 = Vector2.ZERO if is_nan(up_at.w) else _spot(b + 1, j, up_at.w) - q
+			sum += far.distance_to(Geometry2D.get_closest_point_to_segment(far, came, goes))
+		least = minf(least, sum / 6.0)
+	return least
+
+
+## 第 f 格里第 i 个要紧的点，从侧面看在哪。
+func _spot(f: int, i: int, rise: float) -> Vector2:
+	var at: Vector3 = marks(f)[i]
+	return Vector2(at.x, at.y + rise)
 
 
 ## 每根骨头相对这个人的根在哪、朝哪。
