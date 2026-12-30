@@ -7,10 +7,10 @@ struct bed_ { float top, l, r, f; };                                            
 struct leaf { float low, back; int n; bed_ b[4]; int seed; };
 static float leaf_d(v3 z, const leaf& s) {
 	const float e = 0.13f * (notches(z.y + 20.0f, 0.24f, s.seed) - 0.5f) + 0.20f * (notches(z.z + 20.0f + 0.3f * z.y, 0.62f, s.seed + 1) - 0.5f), g = 0.20f * (notches(z.x + 40.0f + 0.35f * z.y, 1.7f, s.seed + 2) - 0.5f);
-	float d = 9;
+	float d = 9, last = 0;                                       // 上一层的顶起伏多少，这一层的底跟着起伏：不跟着，两层当中就张开一厘米的缝，格子记不住，漏成一串黑点像拉链
 	for (int i = 0; i < s.n; i++) {
 		const bed_& b = s.b[i]; const float w = 0.05f * gn(V(z.x * 0.6f, (float)i * 7.0f, z.z * 0.8f), s.seed + 3);
-		d = std::fmin(d, smax(smax(std::fmax(z.x - b.r - e, b.l + e - z.x), z.z - b.f - g - 0.15f * e, 0.02f), std::fmax(z.y - b.top - w, (i ? s.b[i - 1].top - 0.04f : s.low) - z.y), 0.02f));
+		d = std::fmin(d, smax(smax(std::fmax(z.x - b.r - e, b.l + e - z.x), z.z - b.f - g - 0.15f * e, 0.02f), std::fmax(z.y - b.top - w, (i ? s.b[i - 1].top + last - 0.04f : s.low) - z.y), 0.02f)); last = w;
 	}
 	return std::fmax(d, s.back - z.z) * 0.85f;
 }
