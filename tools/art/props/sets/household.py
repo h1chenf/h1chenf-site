@@ -15,7 +15,7 @@ SETS = {
     'zc_trunk_small': one('trunk_small', 6500, 0.0036, 0.44, 0.20),
     'zc_trunk_burst': one('trunk_burst', 9000, 0.0048, 0.64, 0.25),
     'zc_pile_tarp': one('pile_tarp', 15000, 0.0085, 1.30, 0.30, size=2048),
-    'zc_trunk_new': one('trunk_new', 8000, 0.0040, 0.66, 0.22),
+    'zc_trunk_new': one('trunk_new', 8600, 0.0034, 0.46, 0.22, focus=[(0.43, 0.62, 1.9)]),          # 右头那圈背带空着看得见，多分些面
     'zc_trunk_pair': one('trunk_pair', 9500, 0.0048, 0.70, 0.25),
     'zc_trunk_sunk': one('trunk_sunk', 8600, 0.0044, 1.10, 0.30, thick=True),
     'zc_sticks': one('sticks_stand', 8000, 0.0040, 1.46, 0.25, focus=[(0.20, 0.42, 2.4), (-0.34, -0.14, 1.7)]),          # 弯头、丫杈顶着天看得见，多分些面

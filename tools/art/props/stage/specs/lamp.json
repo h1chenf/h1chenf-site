@@ -1,0 +1,15 @@
+{"land": {"tex": "@STOCK@/tex"},
+ "items": [
+  {"glb": "/mnt/project-files/art-tools/每间房像一幅画_12-30/借来的件/枯树/zc_snag_lean.glb", "tex": "/mnt/project-files/art-tools/每间房像一幅画_12-30/借来的件/枯树", "at": [-4.9, 0, -2.6], "scale": 1.2, "damp": 1, "wet": 0.45},
+  {"lamp": "cage", "models": "@MODELS@", "tex": "@TEX@", "at": [-2.6, 3.65, -2.6]},
+  {"glb": "@MODELS@/zc_lamp_post.glb", "tex": "@TEX@", "at": [2.4, 0, -2.6], "damp": 1, "wet": 0.45, "lift": 0.6},
+  {"lamp": "bask", "models": "@MODELS@", "tex": "@TEX@", "at": [3.135, 2.586, -2.469], "near": "zc_lamp_post"},
+  {"glb": "@MODELS@/zc_lamp_lash.glb", "tex": "@TEX@", "at": [-2.6, 3.65, -2.6], "damp": 1, "wet": 0.45, "shadow": false}],
+ "shots": [
+  {"name": "play_a", "view": 10.5, "at": [-1.6, 0], "foot": 0.3, "hero": [-1.7, 0], "lamp": [-2.6, 2.2, -2.6], "rain": true},
+  {"name": "play_b", "view": 10.5, "at": [2.0, 0], "foot": 0.3, "hero": [4.2, 0], "lamp": [3.135, 2.19, -2.469], "rain": true},
+  {"name": "black", "view": 10.5, "at": [0, 0], "foot": 0.3, "hero": [0.4, 0], "black": true, "floor": true, "dof": false},
+  {"name": "near_a", "view": 1.2, "at": [-2.6, 1.75, -2.6], "foot": 0.0, "lamp": [-2.6, 2.2, -2.6], "size": [1080, 1296]},
+  {"name": "near_a0", "view": 1.2, "at": [-2.6, 1.75, -2.6], "foot": 0.0, "size": [1080, 1296]},
+  {"name": "near_b", "view": 1.2, "at": [3.1, 1.75, -2.6], "foot": 0.0, "lamp": [3.135, 2.19, -2.469], "size": [1080, 1296]},
+  {"name": "near_b0", "view": 1.2, "at": [3.1, 1.75, -2.6], "foot": 0.0, "size": [1080, 1296]}]}
