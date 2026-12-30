@@ -20,7 +20,9 @@ cp "$here/export_presets.cfg" "$here/licenses.gd" "$p/"
 "$godot" --headless --path "$p" --export-release win "$box/$name.exe"
 if [ -n "${LINUX:-}" ]; then "$godot" --headless --path "$p" --export-release linux "$out/$name.x86_64"; fi
 "$godot" --headless --path "$p" -s res://licenses.gd -- "$box/许可证/Godot 和它用到的库.txt"
-{ printf "\xEF\xBB\xBF"; sed "s/$/\r/" "$here/先看我.txt"; } > "$box/先看我.txt"   # 老记事本也认得
+plain() { { printf "\xEF\xBB\xBF"; sed "s/$/\r/" "$1"; } > "$2"; }        # 老记事本也认得
+plain "$here/先看我.txt" "$box/先看我.txt"
+plain "$root/taper/ui/menu/字体许可.txt" "$box/许可证/字体.txt"      # 两套字体要求许可证跟着走
 rm -f "$out/$name.zip"
 python3 - "$work" "$name" "$out/$name.zip" <<'P'
 import os, sys, zipfile
