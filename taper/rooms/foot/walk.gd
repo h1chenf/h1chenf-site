@@ -1,6 +1,6 @@
 extends RefCounted
 ## 拍一段走过去的片子：从左头站一会儿，一路走到灯下站住，看镜头怎么在画框之间移、怎么在灯下切近。一张张存 png，再用 ffmpeg 拼。
-##   godot --path taper --rendering-method forward_plus --rendering-driver vulkan --resolution 1280x720 --fixed-fps 60 -- --room=foot --film-tier=0 --script=res://rooms/foot/walk.gd --out=<文件夹>
+##   godot --path taper --rendering-method forward_plus --rendering-driver vulkan --resolution 1280x720 --fixed-fps 60 -- --room=foot（或者 edge）--film-tier=0 --script=res://rooms/foot/walk.gd --out=<文件夹>
 ##     [--secs=几秒] [--fps=30] [--to=走到哪站住] [--log 只记镜头走到哪，不出图]
 ## 必须带 --fixed-fps 60。
 
@@ -28,7 +28,9 @@ func run(m: Node3D) -> void:
 		if m.hero.position.x > to:
 			Input.action_release("right")
 		m.hud.visible = false
-		if not a.has("log"):
+		if a.has("log"):
+			RenderingServer.render_loop_enabled = false
+		else:
 			RenderingServer.render_loop_enabled = i % step == 0          # 要 --fixed-fps；不出图的那几格不画
 			if i % step == 0:
 				await RenderingServer.frame_post_draw
