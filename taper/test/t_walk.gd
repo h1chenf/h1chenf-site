@@ -25,6 +25,7 @@ func run(test: Node) -> void:
 	await _stairs()
 	await _cut_short()
 	await _slopes()
+	await _dashes()
 	await _ends()
 	await _crane()
 	m.enter_room("grey")
@@ -175,12 +176,44 @@ func _slopes() -> void:
 				h.velocity = Vector3.ZERO
 				h.apply_floor_snap()
 				h.velocity = Vector3(v, -0.5, 0.0)
+				h.floor_snap_length = h.SNAP + absf(v) / 60.0 * h.grade
 				h.move_and_slide()
 				var off: float = h.position.y - m.room.height(h.position.x)
 				if not h.is_on_floor() or off < -0.02 or off > 0.05 or (h.position.x - x) / v * 60.0 < 0.6:
 					bad.append("%s %.2f %+.1f" % [s[0], x, v])
 	m.set_physics_process(true)
 	t.ok(bad.is_empty(), "坡上每一厘米都踩得实、迈得动", bad.slice(0, 6))
+
+
+## 冲得快的招从坡顶坡脚过，脚还贴着坡，不飞出去。穿针冲过口子会自己回来，不算走过去；一闪冲过去才算。
+func _dashes() -> void:
+	var worst: float = 0.0
+	var off: Array = []
+	for c: Array in [["village", 109.0, 1, "yishan"], ["village", 109.4, 1, "yishan"], ["village", 79.5, -1, "yishan"], ["village", 51.0, 1, "yishan"], ["upper", 30.5, -1, "yishan"],
+			["village", 78.0, 1, ""], ["upper", 29.0, 1, ""], ["upper", 29.5, -1, "liebei"]]:
+		await _enter(c[0])
+		h.reset(Vector2(c[1], m.room.height(c[1])), c[2])
+		await t.ticks(4)
+		if c[3] == "":
+			h.dodge()
+		else:
+			h.start(c[3])
+		for i: int in 60:
+			await t.ticks(1)
+			worst = maxf(worst, absf(h.position.y - m.room.height(h.position.x)))
+			if not h.is_on_floor():
+				off.append([c, i, h.position])
+	t.ok(off.is_empty() and worst < 0.13, "一闪、影穿、裂碑冲过坡顶，脚不离地", [worst, off.slice(0, 2)])
+	for c: Array in [["chuanzhen", "village"], ["yishan", "cliff"]]:
+		await _enter("village")
+		h.reset(Vector2(111.4, m.room.height(111.4)))
+		await t.ticks(4)
+		h.start(c[0])
+		var passed: bool = false
+		for i: int in 170:
+			await t.ticks(1)
+			passed = passed or m._door >= 0
+		t.ok(m.room_id == c[1] and passed == (c[1] == "cliff"), "%s冲过口子，人在该在的那间" % h.moves.get_move(c[0])["title"], [m.room_id, passed])
 
 
 func _ends() -> void:

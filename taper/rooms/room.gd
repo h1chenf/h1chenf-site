@@ -9,6 +9,7 @@ var title: String = ""
 var left: float = -10.0              ## 镜头最左、最右能看到哪
 var right: float = 10.0
 var floor_min: float = 0.0           ## 最低的一块地有多高，镜头不会再往下
+var grade: float = 0.0               ## 这间最陡的坡，往前一米高低差多少。他冲得多快，脚都照它按在坡上
 var far: float = 400.0               ## 镜头看得见多远
 var spawn: Vector2 = Vector2.ZERO
 var solids: Array[Rect2] = []        ## 能站的方块：position 是左下角，y 往上

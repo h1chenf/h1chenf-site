@@ -19,6 +19,7 @@ const Figure: GDScript = preload("res://hero/figure.gd")
 const Pad: GDScript = preload("res://core/pad.gd")
 const Foe: GDScript = preload("res://foes/foe.gd")
 const TICK: float = 60.0
+const SNAP: float = 0.17             ## 脚离地这么近就算踩着
 
 var pad: Pad = Pad.new()
 var loco: Loco = Loco.new()
@@ -26,6 +27,7 @@ var moves: Moves = Moves.new()
 var figure: Figure
 var facing: int = 1
 var running: bool = false
+var grade: float = 0.0               ## 这间最陡的坡（room 的 grade），main 换房间的时候给
 
 var mv: Dictionary = {}              ## 正在出的招，空的 = 没在出招
 var mt: int = 0                      ## 放到第几格，从 0 数
@@ -88,7 +90,7 @@ var _now_at: Vector3
 
 func _init() -> void:
 	axis_lock_linear_z = true
-	floor_snap_length = 0.17
+	floor_snap_length = SNAP
 	floor_constant_speed = true                 # 上下坡顺着坡面走一样长，脚不打滑
 	var s: CollisionShape3D = CollisionShape3D.new()
 	var box: BoxShape3D = BoxShape3D.new()
@@ -590,6 +592,14 @@ func moment() -> String:
 	return moves.CLOSE[mv["id"]][0] if mt < int(moves.CLOSE[mv["id"]][1]) else ""
 
 
+## 手上这一招放完，人在哪儿。穿针冲出去还会自己回来，换房间要先看这个。
+func ends_at() -> float:
+	if mv.is_empty() or mv["adv"].is_empty():
+		return position.x
+	var adv: PackedFloat32Array = mv["adv"]
+	return position.x + (adv[mini(_end(), adv.size()) - 1] - adv[mini(mt, adv.size() - 1)]) * mface
+
+
 func safe() -> bool:
 	return dodge_t >= 0 or safe_t > 0 or (not mv.is_empty() and _in(mv["safe"]))
 
@@ -732,6 +742,7 @@ func _move_body(dir: int, push_x: float) -> void:
 			if not on:                          # 离地那一格脚还算踩着，不往下拉，跳得才和旧版一样高
 				_vy = maxf(_vy - Nums.GRAVITY / TICK, -Nums.FALL_MAX)
 	velocity = Vector3(vx, _vy, 0.0)
+	floor_snap_length = SNAP + absf(vx) / TICK * grade          # 一格冲出去越远，坡就低得越多
 	move_and_slide()
 	position.z = 0.0
 	if is_on_ceiling():

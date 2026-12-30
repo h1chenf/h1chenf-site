@@ -49,6 +49,8 @@ func height(x: float) -> float:
 ## 两边的底角都压低一厘米，埋在旁边那块里，没有一条边露在外面。改了这儿，跑一遍 walk 那条自检，它在坡上一厘米一厘米地试。
 func ground(line: PackedVector2Array) -> void:
 	_line = line
+	for i: int in range(1, line.size()):
+		grade = maxf(grade, absf(_slant(line[i - 1], line[i])))
 	var at: PackedVector2Array = _under_feet(line)
 	for i: int in range(1, at.size()):
 		if is_equal_approx(at[i].y, at[i - 1].y):

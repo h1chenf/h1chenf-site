@@ -3,6 +3,7 @@
 所以凡是露出水面的地方，身上都有路；没有路的地方就没有地。"""
 import math
 import numpy as np
+from PIL import Image, ImageDraw
 from scipy import ndimage as ndi
 import rooms3d as W
 
@@ -159,7 +160,6 @@ def ground(x, n):
 
 if __name__ == "__main__":                  # 俯瞰图，看一眼大形
     import sys
-    from PIL import Image, ImageDraw
     gy, gx = np.gradient(H, STEP)
     nz = 1 / np.sqrt(1 + gx ** 2 + gy ** 2); lit = np.clip((-gx * .5 - gy * -.6 + .62) * nz, 0, 1)
     base = np.clip((H + 8) / 90, 0, 1)
