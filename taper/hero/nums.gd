@@ -47,6 +47,8 @@ const RIPOSTE_MULT: float = 1.5
 const SHEATHE: int = 180             ## 周围没敌人在打，自己也没动过刀，过几格把刀收回背上
 const SWAY_OUT: int = 8               ## 站着会轻轻晃。正晃到一边就走开，差的那一点用几格化掉
 const SWAP: int = 10                 ## 刀一拿起来（或收好），左胳膊用几格换成拿着刀走（或空着手走）的样子
+const HITCH: int = 10                ## 手搭上刀柄前几格，背着的刀开始往上蹿，迎着手去
+const SETTLE: int = 16               ## 收好松了手，刀用几格落回平时背着的地方
 
 const PLUNGE: Vector2 = Vector2(1.75, 13.4167)   ## 断岳往前、往下多快（旧 60、460）
 const RISE: float = 7.1458           ## 惊鸿把人挑起来多快（旧 245）

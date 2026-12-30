@@ -1,6 +1,7 @@
 extends RefCounted
 ## 刀什么时候背在背上、什么时候在手里：没事背着，有敌人冲他来就自己拔，都不打了过一会儿自己收；背着就出招、架刀，手过右肩直接拔出来。
 ## 拔、收只换右胳膊，脚下该走走、该跑跑；刀尖不乱甩、不扎地。换动作那一下身子不跳、脚不蹭。
+## 背着的时候，柄和环不挨着头：连上了，剪影里像拖着条长辫子。
 
 const Nums: GDScript = preload("res://hero/nums.gd")
 const ARMS: PackedStringArray = ["shoulder_R", "uarm_R", "farm_R", "hand_R", "sword", "shoulder_L", "uarm_L", "farm_L", "hand_L"]
@@ -31,11 +32,13 @@ func run(test: Node) -> void:
 	t = test
 	h = t.main.hero
 	_data()
+	_braid()
 	foe = Rival.new()
 	foe.position.x = 40.0
 	t.main.room.add_child(foe)
 	await _rest()
 	await _rival()
+	await _meet()
 	await _change_mind()
 	await _midway()
 	await _broken()
@@ -61,9 +64,9 @@ func _pose(f: int) -> Array[Transform3D]:
 	return fig._globals(p, r)
 
 
-## 这一格的刀和背上那个位置差多少：[几米, 几度]。
-func _off(g: Array[Transform3D]) -> Array[float]:
-	var want: Transform3D = g[h.figure._chest] * h.figure._carry
+## 这一格的刀，和背上的刀顺着自己蹿了 slide 米的那个位置差多少：[几米, 几度]。
+func _off(g: Array[Transform3D], slide: float) -> Array[float]:
+	var want: Transform3D = h.figure._slid(g[h.figure._chest] * h.figure._carry, slide)
 	var got: Transform3D = g[h.figure._hilt]
 	return [want.origin.distance_to(got.origin), rad_to_deg(want.basis.get_rotation_quaternion().angle_to(got.basis.get_rotation_quaternion()))]
 
@@ -73,8 +76,8 @@ func _data() -> void:
 	for id: String in ["pi_back", "guard_back", "draw", "sheathe"]:
 		var c: Dictionary = m.get_move(id)
 		var k: int = maxi(int(c["grab"]), int(c["drop"]))
-		var d: Array[float] = _off(_pose(int(c["start"]) + k))
-		t.ok(k > 0 and d[0] < 0.012 and d[1] < 6.0, "%s：手搭上（放开）刀柄那一格，刀正好在背上" % id, [k, d])
+		var d: Array[float] = _off(_pose(int(c["start"]) + k), c["slide"])
+		t.ok(k > 0 and d[0] < 0.012 and d[1] < 6.0 and c["slide"] >= h.figure.GRIP, "%s：手搭上（放开）刀柄那一格，刀正好在背上" % id, [k, d, c["slide"]])
 	var sk: Skeleton3D = h.figure._sk
 	var worst: float = 0.0
 	var n: int = int(m.get_move("loco")["n"])
@@ -88,12 +91,75 @@ func _data() -> void:
 	t.ok(worst < 0.002, "两套的身子、腿一格不差，只有胳膊不一样", worst)
 
 
+## 模型上归 who 这几根骨头管的点：[哪根骨头, 在它自己看来在哪]。
+func _skin(who: PackedStringArray) -> Array[Array]:
+	var sk: Skeleton3D = h.figure._sk
+	var out: Array[Array] = []
+	var body: MeshInstance3D = h.figure._body
+	var a: Array = body.mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var bones: PackedInt32Array = a[Mesh.ARRAY_BONES]
+	var weights: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+	var each: int = bones.size() / points.size()
+	for i: int in points.size():
+		var most: int = 0
+		for k: int in each:
+			if weights[i * each + k] > weights[i * each + most]:
+				most = k
+		var bind: int = bones[i * each + most]
+		var b: int = body.skin.get_bind_bone(bind)
+		if b < 0:
+			b = sk.find_bone(body.skin.get_bind_name(bind))
+		if sk.get_bone_name(b) in who:
+			out.append([b, body.skin.get_bind_pose(bind) * points[i]])
+	return out
+
+
+## 空着手的那一整套，每一格从侧面看：柄和环离头、脖子多远。站、走、跑的时候中间要透着光；掉头、影穿一晃而过，也不许碰上。踩着地的时候，刀尖不扎进地里去。
+func _braid() -> void:
+	var fig: Node3D = h.figure
+	var skin: Array[Array] = _skin(["head", "neck"])
+	var gap: Dictionary[bool, float] = {true: INF, false: INF}
+	var low: float = INF
+	var where: Array[String] = ["", "", ""]
+	var kept: Array = [fig.up, fig.on_ground, fig.hitch, fig._tall]
+	fig.up = 0.0
+	fig.hitch = 0.0
+	for i: int in h.loco.clips.size():
+		var c: Array = h.loco.clips[i]
+		var calm: bool = c[0] in ["idle", "walk", "run"]
+		fig.on_ground = not h.loco._sky.has(i)
+		for k: int in range(0, int(c[2]), 6 if c[0] == "idle" else 2):
+			var g: Array[Transform3D] = _pose(h.moves.loco_back + int(c[1]) + k)
+			fig._tall = fig._aback(g[fig._spine])
+			var s: Transform3D = fig._on_back(g[fig._chest], g[fig._spine])
+			for p: Array in skin:
+				var at: Vector3 = g[p[0]] * p[1]
+				var ring: Vector3 = s * Vector3(0.0, -0.185, 0.0)
+				var guard: Vector3 = s * Vector3(0.0, 0.088, 0.0)
+				var d: float = Geometry2D.get_closest_point_to_segment(Vector2(at.x, at.y), Vector2(ring.x, ring.y), Vector2(guard.x, guard.y)).distance_to(Vector2(at.x, at.y)) - 0.015
+				if d < gap[calm]:
+					gap[calm] = d
+					where[int(calm)] = "%s %d" % [c[0], k]
+			var tip: float = (s * (Vector3.UP * fig.BLADE)).y
+			if fig.on_ground and tip < low:
+				low = tip
+				where[2] = "%s %d" % [c[0], k]
+	fig.up = kept[0]
+	fig.on_ground = kept[1]
+	fig.hitch = kept[2]
+	fig._tall = kept[3]
+	t.ok(gap[true] > 0.05, "背着刀站、走、跑，头和刀柄之间透着光", [gap[true], where[1]])
+	t.ok(gap[false] > 0.0, "背着刀掉头、影穿、跳，柄和环都不碰头、脖子", [gap[false], where[0]])
+	t.ok(low > -0.08, "背着刀急停转身，刀尖不往地里扎", [low, where[2]])
+
+
 # ---------------- 什么时候拔、什么时候收 ----------------
 
 ## 刀现在离背上那个位置几米。
 func _apart() -> float:
 	var sk: Skeleton3D = h.figure._sk
-	return (sk.get_bone_global_pose(h.figure._chest) * h.figure._carry).origin.distance_to(sk.get_bone_global_pose(h.figure._hilt).origin)
+	return h.figure._on_back(sk.get_bone_global_pose(h.figure._chest), sk.get_bone_global_pose(h.figure._spine)).origin.distance_to(sk.get_bone_global_pose(h.figure._hilt).origin)
 
 
 func _tip() -> Vector3:
@@ -140,6 +206,40 @@ func _rival() -> void:
 	t.ok(h.blade.held and h.blade.part == "", "刚打完，先不收")
 	await t.ticks(int(h.moves.get_move("sheathe")["n"]) + 30)
 	t.ok(not h.blade.held and h.blade.part == "" and _apart() < 0.002, "过一会儿没事，自己收回背上", _apart())
+
+
+## 刀在胸口看来在哪。
+func _on_chest() -> Vector3:
+	var sk: Skeleton3D = h.figure._sk
+	return (sk.get_bone_global_pose(h.figure._chest).affine_inverse() * sk.get_bone_global_pose(h.figure._hilt)).origin
+
+
+## 手伸到肩后，刀自己蹿一截迎上来；收好松了手，再落下去。一格一格接得上，不会一下从背上跳进手里、从手里跳回背上。
+func _meet() -> void:
+	for draw: bool in [true, false]:
+		await t.put(-6.0)
+		h.blade.held = not draw
+		h._keep = 0
+		foe.on = draw
+		await t.ticks(2)
+		var was: Vector3 = _on_chest()
+		var had: bool = h.blade.held
+		var jump: float = 0.0
+		var step: float = 0.0
+		for i: int in 130:
+			await t.ticks(1)
+			var now: Vector3 = _on_chest()
+			if h.blade.held != had:
+				jump = now.distance_to(was)
+			elif not h.blade.held:
+				step = maxf(step, now.distance_to(was))
+			had = h.blade.held
+			was = now
+		foe.on = false
+		t.ok(had == draw and jump > 0.0 and jump < 0.05, "%s，刀不从%s" % (["拔刀", "背上一下跳进手里"] if draw else ["收刀", "手里一下跳回背上"]), jump)
+		t.ok(step > 0.005 and step < 0.05, "%s，刀在背上一点一点%s" % (["拔刀", "蹿上来"] if draw else ["收好了", "落下去"]), step)
+		await t.ticks(20)
+		t.ok(h.blade.held or h.blade.hitch == 0.0, "落到底了", h.blade.hitch)
 
 
 ## 收到一半又打起来：刀还在手里就直接放回身前；收到一半按了攻击，照样马上出刀。
@@ -456,6 +556,35 @@ func _air() -> void:
 			last = _head().y
 		var want: String = "duanyue" if "down" in keys else "tayun"
 		t.ok(id == want and worst < (0.36 if want == "duanyue" else 0.12), "半空里出%s，人不会一格里蹿高一截" % h.moves.get_move(want)["title"], [id, worst])
+	# 刚蹬起来脚还踩着地；跳起来就掉过头去出招，身子一格就翻过来了：腰都得从原来那么高接着走。一格猛地一变，跟地比、跟正往上冲的身子比都对不上，才是蹿
+	for keys: Array in [[], ["attack"], ["left", "attack"], ["left", "down", "attack"], ["left", "parry"], ["left", "dodge"]]:
+		var worst: Array = [0.0, 0]
+		for at: int in range(0, 40, 3):
+			await t.put(-6.0)
+			h.blade.held = true
+			await t.ticks(2)
+			var was: float = _hips()
+			var body: float = h.position.y
+			var fast: float = 0.0
+			t.hold("jump")
+			for i: int in at + 10:
+				if i == 2:
+					t.release()
+				if i == at + 2:
+					for k: String in keys:
+						t.hold(k)
+				elif i == at + 5:
+					t.release()
+				await t.ticks(1)
+				var v: float = _hips() - was
+				var hop: float = minf(absf(v - fast), absf(v - h.position.y + body))
+				if hop > worst[0] and not h.is_on_floor():
+					worst = [hop, at, i, h.mv.get("id", h._by)]
+				fast = v
+				was = _hips()
+				body = h.position.y
+			t.release()
+		t.ok(worst[0] < 0.2, "跳起来%s，腰不会一格蹿高一截" % ("" if keys.is_empty() else "按" + "+".join(PackedStringArray(keys))), worst)
 
 
 func _soles() -> Dictionary:
@@ -480,3 +609,7 @@ func _made() -> Dictionary:
 
 func _head() -> Vector3:
 	return h.position + h.figure.position + h.figure.bone_at("head")
+
+
+func _hips() -> float:
+	return h.position.y + h.figure.position.y + h.figure.bone_at("hips").y

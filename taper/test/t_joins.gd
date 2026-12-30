@@ -164,7 +164,7 @@ func _slung() -> void:
 			far = maxf(far, now.distance_to(was))
 			was = now
 		t.release()
-		t.ok(not h.blade.held and h.figure.face() == -1 and far > 0.05 and far < 0.4, "%s掉头，背上的刀不从一边跳到另一边" % ["站着", "走着", "跑着"][how.size()], far)
+		t.ok(not h.blade.held and h.figure.face() == -1 and far > 0.05 and far < 0.45, "%s掉头，背上的刀不从一边跳到另一边" % ["站着", "走着", "跑着"][how.size()], far)
 
 
 ## 站着轻轻晃。晃到哪儿走开，头一格手和头挪的，跟没晃的时候走开差不多。

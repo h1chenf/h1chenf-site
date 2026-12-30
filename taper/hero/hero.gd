@@ -158,7 +158,7 @@ func carry(by: Vector3) -> void:
 	_sole += by.x
 	_was_at += by
 	_now_at += by
-	figure.carry(by.x)
+	figure.carry(by)
 
 
 ## 翻窗：手上的事不停，人到了那头的窗口，往下落。
@@ -550,7 +550,7 @@ func _drop_move() -> void:
 	if _lift > 0.12 and not was["air"]:
 		var y: float = position.y
 		move_and_collide(Vector3(0.0, _lift, 0.0))
-		figure.up -= position.y - y             # 身子抬上去了，画着的人还在原处
+		figure.lifted(position.y - y)
 		_vy = 0.0
 	_lift = 0.0
 	_queued = false
@@ -1068,7 +1068,9 @@ func _draw() -> void:
 	var clip: Dictionary = mv if not mv.is_empty() else (moves.get_move(_guard) if _by == "guard" and hurt_t <= 0 else {})
 	if not clip.is_empty() and int(clip["grab"]) > 0 and (mt if not mv.is_empty() else _guard_t) >= int(clip["grab"]):
 		blade.hold(true)                        # 手搭上刀柄了
+	blade.shift(clip, mt if not mv.is_empty() else _guard_t)
 	figure.held = blade.held
+	figure.hitch = blade.hitch
 	var over: Array[Array] = blade.over()
 	if not mv.is_empty():
 		var l: float = mv["lift"][mt]
@@ -1089,7 +1091,7 @@ func _draw() -> void:
 		_sway = loco.sway()
 		if blade.swap < 1.0:
 			var before: int = (moves.loco_back if blade.held else moves.loco_start) + loco.id
-			over.push_front([before, 1.0 - smoothstep(0.0, 1.0, blade.swap), true])
+			over.push_front([before, 1.0 - smoothstep(0.0, 1.0, blade.swap), figure.BOTH])
 		var part: Array = loco.clip()
 		var last: int = -1 if bool(part[3]) else base + int(part[1]) + int(part[2]) - 1
 		figure.show_frame(now, loco.face, loco.lift - moves.loco_lift(loco.id) if loco.aloft() else 0.0, over, last)
