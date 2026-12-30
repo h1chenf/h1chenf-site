@@ -1,0 +1,24 @@
+; 候选画面的试看工程（标杆间第二轮）。数据不进仓库，做法见 README.md
+config_version=5
+
+[application]
+
+config/name="烛城 · 候选画面"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.7")
+boot_splash/bg_color=Color(0.03, 0.03, 0.035, 1)
+boot_splash/show_image=false
+
+[display]
+
+window/size/viewport_width=1920
+window/size/viewport_height=1080
+window/size/mode=0
+window/stretch/mode="disabled"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_s3tc_bptc=true
+environment/defaults/default_clear_color=Color(0, 0, 0, 1)

@@ -1,0 +1,5 @@
+.godot/
+stage/
+export_presets.cfg
+*.import
+*.uid
