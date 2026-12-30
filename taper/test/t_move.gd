@@ -7,6 +7,7 @@ const Nums: GDScript = preload("res://hero/nums.gd")
 func run(t: Node) -> void:
 	var h: CharacterBody3D = t.main.hero
 	await t.put(0.0)
+	t.ok(Engine.max_fps > 0 and Engine.max_fps % Engine.physics_ticks_per_second == 0, "一秒画几张是格数的整倍数", Engine.max_fps)
 	t.ok(h.is_on_floor(), "站在地上")
 	t.near(h.position.y, 0.0, 0.01, "脚在地面高度")
 	t.near(h.position.x, 0.0, 0.002, "放下来就站在那儿，不自己迈半步")

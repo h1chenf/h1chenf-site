@@ -15,6 +15,7 @@ const BLADE: float = 1.068           ## 刀从握着的地方到刀尖多长
 const SWEEP: float = 0.6             ## 刀尖贴着地绕的时候，一格最多转多少（弧度）
 
 var ink: ShaderMaterial
+var up: float = 0.0                  ## 画的时候整个人抬高多少。半空里的招，动作自己带着高度，要减掉
 var on_ground: bool = true           ## 人踩在地上。跳起来以后脚不用管蹭不蹭地
 var held: bool = true                ## 刀在手里；不在就背在背上
 
@@ -119,9 +120,16 @@ func face() -> int:
 	return _face
 
 
+## 换房间，人整个挪了 by 米：记着的脚印跟着挪，不然揉到一半腿会往旧房间那头伸。
+func carry(by: float) -> void:
+	_drawn_x += by
+	for s: int in 2:
+		_stood[s].x += by
+
+
 ## 换到另一段动作：从现在的样子用 n 格揉过去。
 func blend(n: int) -> void:
-	_was_up = position.y
+	_was_up = up
 	_was_pos = _pos.duplicate()
 	_was_rot = _rot.duplicate()
 	var g: Array[Transform3D] = _globals(_pos, _rot)
@@ -134,9 +142,10 @@ func blend(n: int) -> void:
 	_mix_n = n
 
 
-## 走一格，每一格都换（用户定的，不隔格）。up = 整个人抬高多少：半空里的招，动作自己带着高度，要减掉。
+## 走一格，每一格都换（用户定的，不隔格）。
+## to_up = 这一格要抬高多少。和姿势一起揉：旧姿势里还带着旧的高度，一个马上换、一个慢慢换，人就会蹿一截。
 ## over = 盖在身子上的胳膊，一段一段往上盖：[动作数据里第几格, 盖几成, 两条胳膊都换（不然只换右边和刀）]。
-func show_frame(f: int, to: int, up: float = 0.0, over: Array[Array] = []) -> void:
+func show_frame(f: int, to: int, to_up: float = 0.0, over: Array[Array] = []) -> void:
 	_mix += 1
 	_shown += 1
 	_last_face = _face
@@ -150,21 +159,21 @@ func show_frame(f: int, to: int, up: float = 0.0, over: Array[Array] = []) -> vo
 	_pos = p
 	_rot = r
 	scale.x = float(to)
-	position = Vector3(0.0, up, 0.0)
+	up = to_up
 	read(f, _pos, _rot)
 	_fist = _fists(f)
-	_drawn_x = global_position.x
+	_drawn_x = global_position.x - position.x
 	if _mix < _mix_n and _was_face != to:
 		_turn_was(to)
 	if _mix < _mix_n and _was_face == to:
 		var goal: Array[Transform3D] = _globals(_pos, _rot)
 		var k: float = smoothstep(0.0, 1.0, float(_mix) / float(_mix_n))
-		position.y = lerpf(_was_up, up, k)          # 抬高多少也一起揉，不然换动作那一格人会蹿高一截
+		up = lerpf(_was_up, to_up, k)
 		for b: int in _n:
 			_pos[b] = _was_pos[b].lerp(_pos[b], k)
 			_rot[b] = _was_rot[b].slerp(_rot[b], k)
 		if on_ground:
-			_tread(goal, up)
+			_tread(goal, to_up)
 	for o: Array in over:
 		_lay(o[0], o[1], o[2])
 	if held:
@@ -280,19 +289,19 @@ func _turn_was(to: int) -> void:
 
 
 ## 揉的时候脚不许蹭着地挪。踩着地的要挪就抬起来迈过去，两只都要挪就先迈远的那只；原来抬着、这就要踩下去的，先到地方再落。
-## goal = 新动作这一格的样子。
-func _tread(goal: Array[Transform3D], up: float) -> void:
+## goal = 新动作这一格的样子，to_up = 它要抬高多少。
+func _tread(goal: Array[Transform3D], to_up: float) -> void:
 	var to: Array[Vector3] = []
 	for s: int in 2:
 		var at: Vector3 = goal[_leg[s][2]].origin
-		to.append(Vector3(_drawn_x + _face * at.x, at.y + up, at.z))
+		to.append(Vector3(_drawn_x + _face * at.x, at.y + to_up, at.z))
 	if _mix == 1:
 		var far: Array[float] = [absf(to[0].x - _stood[0].x), absf(to[1].x - _stood[1].x)]
 		var slow: bool = _mix_n >= 6            # 两三格就揉完的，来不及一只一只迈
 		var both: bool = slow and _down[0] and _down[1] and minf(far[0], far[1]) > 0.04
 		var first: int = 0 if far[0] >= far[1] else 1
 		for s: int in 2:
-			_lands[s] = slow and not _down[s] and goal[_leg[s][3]].origin.y + up < ON_GROUND
+			_lands[s] = slow and not _down[s] and goal[_leg[s][3]].origin.y + to_up < ON_GROUND
 			_span[s] = Vector2(0.0, 1.0) if not both else (Vector2(0.0, 0.6) if s == first else Vector2(0.4, 1.0))
 			_lift[s] = 0.0 if far[s] < 0.04 else clampf(0.02 + far[s] * 0.2, 0.03, 0.08)
 	var g: Array[Transform3D] = _globals(_pos, _rot)
@@ -309,7 +318,7 @@ func _tread(goal: Array[Transform3D], up: float) -> void:
 		else:
 			continue
 		at.x = (at.x - _drawn_x) * _face
-		at.y -= position.y
+		at.y -= up
 		_reach(g, _leg[s], at)
 
 
@@ -318,7 +327,7 @@ func _tread(goal: Array[Transform3D], up: float) -> void:
 func _clear(mixed: bool) -> void:
 	var g: Transform3D = _global(_hilt)
 	var way: Vector3 = g.basis.y.normalized()
-	var down: float = (0.03 - position.y - g.origin.y) / BLADE
+	var down: float = (0.03 - up - g.origin.y) / BLADE
 	var low: bool = mixed and way.y < down and down > -1.0
 	var aim: float = atan2(way.z, way.x)
 	var off: float = wrapf(_aim - aim, -PI, PI) if _aimed == _shown - 1 and _last_face == _face and (low or _late) else 0.0

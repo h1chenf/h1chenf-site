@@ -175,6 +175,11 @@ func airborne() -> bool:
 	return _air
 
 
+## 还要几格才落地。
+func to_ground() -> float:
+	return (_vy + sqrt(maxf(_vy * _vy + 2.0 * G * lift, 0.0))) / G if _air else 0.0
+
+
 func _sway(dir: int, heavy: bool) -> void:
 	_lean_a = dir * lean_most * (1.6 if heavy else 1.0)
 	_lean_t = 0.0

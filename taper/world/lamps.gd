@@ -1,0 +1,11 @@
+extends RefCounted
+## 能点的油灯。名字记在存档里，定了别改；room 是哪间房，x 是灯笼正中在地图上的左右。
+## 灯杆、灯笼本身在地图的网格里（tools/taper/world/props.py 的 lamp），加一盏：那边摆好出一遍，这里写一行。没写在这里的灯一直亮着，点不了。
+
+const ALL: Dictionary[String, Dictionary] = {
+	"yakou": {"room": "village", "x": 107.0},
+	"yajiao": {"room": "cliff", "x": 149.5},
+}
+const HOME: String = "shop"          ## 一盏都没点过，从哪间房的 spawn 醒
+const REACH: float = 0.9             ## 离灯多近按得到
+const STAND: float = 0.7             ## 醒来站在灯右边这么远，脸朝右

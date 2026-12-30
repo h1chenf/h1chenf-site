@@ -34,7 +34,7 @@ func _build() -> void:
 	var top: HBoxContainer = _box(col, HBoxContainer.new(), 14)
 	_first = _button(top, "接着玩（Esc）", close)
 	_button(top, "重来（Z）", func() -> void:
-		main.home()
+		main.again()
 		close())
 	_button(top, "按键说明（F2）", func() -> void:
 		main.hud.help = not main.hud.help
@@ -44,6 +44,12 @@ func _build() -> void:
 			_button(top, "去" + NAMES[id], func() -> void:
 				main.enter_room(id)
 				close())
+	if main.room.kept:
+		_start_over(top, col)
+	else:
+		_button(top, "走第一章" if main.save.fresh() else "接着走第一章", func() -> void:
+			main.carry_on()
+			close())
 	_button(top, "退出", get_tree().quit)
 	_label(col, "镜头：点掉不想要的，回去打几下比比看", PAPER)
 	var cams: GridContainer = _grid(col, 4)
@@ -68,6 +74,28 @@ func _build() -> void:
 			func(i: int) -> void: main.picks.moves[id] = main.picks.SAY[i])
 	_note = _label(col, "")
 	_refresh()
+
+
+## 会清掉进度，先问一句。问话占的那一行一直留着，点了以后别的按钮不挪地方，连点两下、想点退出都不会误点成确定。
+func _start_over(to: Container, col: Container) -> void:
+	var ask: HBoxContainer = _box(col, HBoxContainer.new(), 14)
+	_label(ask, "从头走，点过的灯和进度都会清掉", PAPER)
+	var sure: Button = _button(ask, "清掉，从头走", func() -> void:
+		main.start_over()
+		close())
+	var no: Button = _button(ask, "算了", Callable())
+	var show_it: Callable = func(on: bool) -> void:
+		ask.modulate.a = float(on)
+		for b: Button in [sure, no]:
+			b.disabled = not on
+			b.focus_mode = Control.FOCUS_ALL if on else Control.FOCUS_NONE
+	show_it.call(false)
+	no.pressed.connect(func() -> void:
+		show_it.call(false)
+		_first.grab_focus())
+	_button(to, "从头走第一章", func() -> void:
+		show_it.call(true)
+		no.grab_focus())             # 拿键盘、手柄选的，再按一下是算了
 
 
 func _look(px: int) -> Theme:
@@ -119,7 +147,8 @@ func _label(to: Container, s: String, c: Color = DIM) -> Label:
 func _button(to: Container, s: String, act: Callable) -> Button:
 	var b: Button = Button.new()
 	b.text = s
-	b.pressed.connect(act)
+	if act.is_valid():
+		b.pressed.connect(act)
 	to.add_child(b)
 	return b
 

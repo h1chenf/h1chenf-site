@@ -13,6 +13,7 @@ const TABLE: Array[Array] = [
 	["attack", [KEY_J, KEY_X], [JOY_BUTTON_X], []],
 	["dodge", [KEY_K, KEY_SHIFT], [JOY_BUTTON_B], []],
 	["parry", [KEY_L, KEY_Q], [JOY_BUTTON_RIGHT_SHOULDER], []],
+	["use", [KEY_E], [JOY_BUTTON_BACK], []],
 	["chansi", [KEY_U], [JOY_BUTTON_Y], []],
 	["fanyao", [KEY_I], [JOY_BUTTON_LEFT_SHOULDER], []],
 	["chuanzhen", [KEY_O], [JOY_BUTTON_DPAD_UP], []],

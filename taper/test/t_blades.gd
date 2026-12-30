@@ -25,6 +25,7 @@ func run(test: Node) -> void:
 	await _through()
 	await _guard()
 	await _leave_midair()
+	await _no_leap()
 	await _again()
 
 
@@ -210,6 +211,42 @@ func _leave_midair() -> void:
 	t.ok(h.position.y > 0.6, "翻鹞半空影穿，从半空闪出去", h.position.y)
 	await t.ticks(60)
 	t.ok(h.is_on_floor(), "闪完落回地上")
+
+
+## 人在半空里换动作，画着的人不许蹿：腰那根骨头一格最多动三成米。
+func _no_leap() -> void:
+	for c: Array in [["fanyao", 60, "dodge"], ["chansi", 93, "dodge"], ["jinghong", 32, "dodge"], ["tayun", 14, "dodge"], ["duanyue", 0, ""]]:
+		var id: String = c[0]
+		await _stand(6.0)
+		if id in ["tayun", "duanyue"]:
+			await t.tap("jump")
+			await t.ticks(15)
+		if id == "jinghong":
+			t.hold("up")
+		if id == "duanyue":
+			t.hold("down")
+		var was: float = _hip()
+		var most: float = 0.0
+		await t.tap(id if id in h.moves.SKILLS else "attack")
+		var there: bool = h.mv.get("id", "") == id
+		var at: int = 0
+		for i: int in int(c[1]) + 10:
+			if i == int(c[1]):
+				was = _hip() if i > 0 else was
+				there = there and not h.mv.is_empty()
+				at = h.mt + 1
+				if c[2] != "":
+					await t.tap(c[2])
+			else:
+				await t.ticks(1)
+			if i >= int(c[1]):
+				most = maxf(most, absf(_hip() - was))
+				was = _hip()
+		t.ok(there and most < 0.3, "%s放到第 %d 格%s，人不蹿" % [_title(id), at, {"dodge": "按闪", "": ""}[c[2]]], most)
+
+
+func _hip() -> float:
+	return h.position.y + h.figure.position.y + h.figure.bone_at("hips").y
 
 
 ## 招放到一半重来：一闪收招要转身、翻鹞人在半空，都不能带到重来以后。

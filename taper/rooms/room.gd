@@ -9,10 +9,22 @@ var title: String = ""
 var left: float = -10.0              ## 镜头最左、最右能看到哪
 var right: float = 10.0
 var floor_min: float = 0.0           ## 最低的一块地有多高，镜头不会再往下
+var grade: float = 0.0               ## 这间最陡的坡，往前一米高低差多少。他冲得多快，脚都照它按在坡上
+var far: float = 400.0               ## 镜头看得见多远
 var spawn: Vector2 = Vector2.ZERO
 var solids: Array[Rect2] = []        ## 能站的方块：position 是左下角，y 往上
 var hint: PackedStringArray = []     ## 这间怎么玩，写在按键说明最上面，一格一句。键名写 {parry} 这样，照按键表填
 var sights: Array[Rect2] = []        ## 要看景的地方，写法同上：脚在里面，镜头就拉远
+var vista: Rect2 = Rect2()           ## 见塔的那一处，写法同上：画面慢慢放到最大，整座塔露出来。全章只有崖边路有
+var kept: bool = false               ## 第一章路上的房间：倒下回最后用过的灯边，打赢了记进存档。单独试打的房间不用，倒下回门口
+var near: bool = false               ## 小屋子：镜头平时就用近的那一档。飞宇还没点头，只有修锁铺屋里用，别处先别填
+var origin: Vector3 = Vector3.ZERO   ## 这间房的原点在第一章那张地图上哪儿（怎么量见 world/world.gd）。单独的一间不用填
+## 通到别处的口子，走过去或者按一下就换房间，人在地图上还是原来那个左右：
+##   {"to": 哪间, "x": 走过这儿, "dir": 1 往右出去、-1 往左}
+##   {"to": 哪间, "x": 正中, "key": "up" 往里上石阶、"down" 往外下石阶}
+## 翻窗这种两边对不上左右的，再写 "at": 落在那间的哪一点，"face": 朝哪边
+var ways: Array[Dictionary] = []
+var places: Array[Array] = []        ## 从左到右 [从哪儿起, 叫什么]，写在按键说明里，说起来知道是哪儿
 
 
 func build() -> void:
@@ -35,9 +47,27 @@ func moment() -> String:
 	return ""
 
 
+## 人在 x 这儿，这地方叫什么。
+func place(x: float) -> String:
+	var out: String = ""
+	for p: Array in places:
+		if x >= float(p[0]):
+			out = p[1]
+	return out
+
+
+## 这儿的地有多高。上下石阶换房间用。
+func height(_x: float) -> float:
+	return 0.0
+
+
 ## 脚在这儿，要不要看景。slack = 往外放宽多少米。
 func in_sight(foot: Vector2, slack: float = 0.0) -> bool:
-	return sights.any(func(r: Rect2) -> bool: return r.grow(slack).has_point(foot))
+	return in_vista(foot, slack) or sights.any(func(r: Rect2) -> bool: return r.grow(slack).has_point(foot))
+
+
+func in_vista(foot: Vector2, slack: float = 0.0) -> bool:
+	return vista.has_area() and vista.grow(slack).has_point(foot)
 
 
 ## 一块实心的地。返回碰撞体；样子由 dress_solid 管，换画风的房间改那个就行。

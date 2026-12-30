@@ -21,6 +21,7 @@ const Figure: GDScript = preload("res://hero/figure.gd")
 const Pad: GDScript = preload("res://core/pad.gd")
 const Foe: GDScript = preload("res://foes/foe.gd")
 const TICK: float = 60.0
+const SNAP: float = 0.17             ## 脚离地这么近就算踩着
 
 var pad: Pad = Pad.new()
 var loco: Loco = Loco.new()
@@ -29,6 +30,7 @@ var blade: Blade = Blade.new(moves)
 var figure: Figure
 var facing: int = 1
 var running: bool = false
+var grade: float = 0.0               ## 这间最陡的坡（room 的 grade），main 换房间的时候给
 
 var mv: Dictionary = {}              ## 正在出的招，空的 = 没在出招
 var mt: int = 0                      ## 放到第几格，从 0 数
@@ -94,7 +96,8 @@ var _now_at: Vector3
 
 func _init() -> void:
 	axis_lock_linear_z = true
-	floor_snap_length = 0.17
+	floor_snap_length = SNAP
+	floor_constant_speed = true                 # 上下坡顺着坡面走一样长，脚不打滑
 	var s: CollisionShape3D = CollisionShape3D.new()
 	var box: BoxShape3D = BoxShape3D.new()
 	box.size = Vector3(Nums.BODY.x, Nums.BODY.y, 0.4)
@@ -135,6 +138,21 @@ func reset(at: Vector2, face: int = 1) -> void:
 	figure.blend(0)
 	_draw()
 	_was_at = _now_at
+
+
+## 换房间：手上的事都不停，只把人挪到新房间的坐标里。
+func carry(by: Vector3) -> void:
+	position += by
+	_was_at += by
+	_now_at += by
+	figure.carry(by.x)
+
+
+## 翻窗：手上的事不停，人到了那头的窗口，往下落。
+func climb(at: Vector2) -> void:
+	carry(Vector3(at.x - position.x, at.y - position.y, 0.0))
+	_vy = Nums.CLIMB
+	_jumping = true
 
 
 # ---------------- 一格 ----------------
@@ -480,7 +498,9 @@ func _drop_move() -> void:
 	if int(was["turn"]) >= 0 and mt >= int(was["turn"]):
 		facing = -mface
 	if _lift > 0.12 and not was["air"]:
+		var y: float = position.y
 		move_and_collide(Vector3(0.0, _lift, 0.0))
+		figure.up -= position.y - y             # 身子抬上去了，画着的人还在原处
 		_vy = 0.0
 	_lift = 0.0
 	_queued = false
@@ -608,6 +628,14 @@ func moment() -> String:
 	if mv.is_empty() or not moves.CLOSE.has(mv["id"]) or not (_caught or not marked.is_empty()):
 		return ""
 	return moves.CLOSE[mv["id"]][0] if mt < int(moves.CLOSE[mv["id"]][1]) else ""
+
+
+## 手上这一招放完，人在哪儿。穿针冲出去还会自己回来，换房间要先看这个。
+func ends_at() -> float:
+	if mv.is_empty() or mv["adv"].is_empty():
+		return position.x
+	var adv: PackedFloat32Array = mv["adv"]
+	return position.x + (adv[mini(_end(), adv.size()) - 1] - adv[mini(mt, adv.size() - 1)]) * mface
 
 
 func safe() -> bool:
@@ -752,6 +780,7 @@ func _move_body(dir: int, push_x: float) -> void:
 			if not on:                          # 离地那一格脚还算踩着，不往下拉，跳得才和旧版一样高
 				_vy = maxf(_vy - Nums.GRAVITY / TICK, -Nums.FALL_MAX)
 	velocity = Vector3(vx, _vy, 0.0)
+	floor_snap_length = SNAP + absf(vx) / TICK * grade          # 一格冲出去越远，坡就低得越多
 	move_and_slide()
 	position.z = 0.0
 	if is_on_ceiling():
@@ -814,8 +843,8 @@ func _mind_blade() -> void:
 func _walk(dir: int) -> float:
 	if _by == "guard" and dir == 0 and dodge_t < 0 and loco.ask == 0 and _guard_t < int(moves.get_move(_guard)["n"]):
 		return 0.0                              # 架刀那段还没放完，又没按方向：接着放，放完人就站直了
-	if dodge_t < 0 and dir != 0 and test_move(global_transform, Vector3(0.04 * dir, 0.0, 0.0)):
-		dir = 0                                 # 顶着墙：站住，不在原地蹬腿
+	if dodge_t < 0 and dir != 0 and test_move(global_transform.translated(Vector3(0.0, 0.05, 0.0)), Vector3(0.04 * dir, 0.0, 0.0)):
+		dir = 0                                 # 顶着墙：站住，不在原地蹬腿。抬起一点再探，坡不算墙
 	var air: bool = dodge_t >= 0 and not test_move(global_transform, Vector3(0.0, -0.12, 0.0))
 	if not loco.active or _by != "loco":
 		var drawn: int = _drawn_face()
@@ -975,7 +1004,7 @@ func _draw() -> void:
 		var l: float = mv["lift"][mt]
 		if not mv["air"]:
 			_lift = l
-		figure.show_frame(int(mv["start"]) + mt, mface, -l if mv["air"] else 0.0, over)      # 半空的招，人自己在往上走，画里抬起来的那一截要减掉
+		figure.show_frame(int(mv["start"]) + mt, mface, -l if mv["air"] else 0.0, over)     # 半空的招人自己在往上走，画里抬起来的那一截要减掉
 	elif hurt_t > 0:
 		var h: Dictionary = moves.get_move("parry_break" if _broken else "hurt")
 		var k: int = (Nums.HURT_TICKS - hurt_t) * (2 if _broken else 1)          # 架崩那段长，放快一倍，僵的时间一样
@@ -988,6 +1017,7 @@ func _draw() -> void:
 			var before: int = (moves.loco_back if blade.held else moves.loco_start) + loco.id
 			over.push_front([before, 1.0 - smoothstep(0.0, 1.0, blade.swap), true])
 		figure.show_frame(now, loco.face, loco.lift - moves.loco_lift(loco.id) if loco.aloft() else 0.0, over)
+	figure.position = Vector3(0.0, figure.up, 0.0)
 	_was_at = _now_at
 	_now_at = position + figure.position
 

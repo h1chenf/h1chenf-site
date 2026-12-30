@@ -10,6 +10,8 @@ const GLINT: int = 25                ## 金芒亮几格
 const Z: float = 0.25                ## 都在人前面一点
 const Warm: GDScript = preload("res://look/warm.gd")
 
+var ground: Callable = func(_x: float) -> float: return 0.0          ## 这儿的地有多高，main 换房间的时候给
+
 var _dots: MultiMesh
 var _p: PackedVector3Array = []
 var _v: PackedVector3Array = []
@@ -21,7 +23,7 @@ var _next: int = 0
 var _spots: MultiMesh
 var _spot: Array[Dictionary] = []    # {x, y, w, d, age, life, grow}
 var _drops: Array[Dictionary] = []   # 悬着滴下来的：{at, vy, floor}
-var _stars: Array[Dictionary] = []   # 金芒：{where, age, life, big, now, node}
+var _stars: Array[Dictionary] = []   # 金芒：{where, on, age, life, big, now, node}
 var _spark: ArrayMesh                # 金芒的样子：四个尖角，横的长一点
 var _gold: StandardMaterial3D = StandardMaterial3D.new()
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -119,6 +121,14 @@ func splash(at: Vector2, n: int, fast: float, lean: float = 0.0, up: float = 0.6
 		_dot(at, Vector2(cos(a) * v + lean * fast * 0.6, sin(a) * v * up + fast * 0.2), thick * _rng.randf_range(0.45, 1.3), _rng.randf_range(36.0, 72.0), 9.8)
 
 
+## 飞着的东西碎了掉渣：从 size 这么大的一块里随手掉 n 粒，跟着它的去势 v 走，落得快。
+func crumble(at: Vector2, size: Vector2, v: Vector2, n: int) -> void:
+	for i: int in n:
+		var off: Vector2 = Vector2(_rng.randf_range(-0.5, 0.5), _rng.randf_range(-0.5, 0.5)) * size
+		_dot(at + off, v * _rng.randf_range(0.6, 1.1) + Vector2(_rng.randf_range(-0.7, 0.7), _rng.randf_range(-0.8, 0.3)),
+			_rng.randf_range(0.03, 0.11), _rng.randf_range(30.0, 50.0), 20.0)
+
+
 ## 主角碎开：身子那么大的一团影屑，先往外挣一下，再散着落。
 func shatter(foot: Vector3, face: int) -> void:
 	for i: int in 90:
@@ -140,9 +150,10 @@ func drip(at: Vector2, vy: float, ground: float) -> void:
 	_drops.append({"at": at, "vy": vy, "floor": ground})
 
 
-## 金芒，跟着某个点走。where 返回那个点这会儿在哪。
-func glint(where: Callable) -> void:
+## 金芒，跟着某个点走。where 返回那个点这会儿在哪。on 返回这一招还算不算数：被打断了马上灭，不然人都飞出去了还亮着，会骗人去架。
+func glint(where: Callable, on: Callable = Callable()) -> void:
 	_star(where, GLINT, 0.36, false)
+	_stars[-1]["on"] = on
 
 
 ## 架住了：碰上的那一点闪一下，一出来就最亮，很快没了。
@@ -171,10 +182,10 @@ func step(rate: float = 1.0) -> void:
 		_v[i].y -= _g[i] * dt
 		_v[i] *= pow(0.965, rate)
 		_p[i] += _v[i] * dt
-		if _p[i].y < 0.0 and _v[i].y < 0.0 and _life[i] > 0.0:
+		if _v[i].y < 0.0 and _life[i] > 0.0 and _p[i].y < ground.call(_p[i].x):
 			_life[i] = 0.0
 			if _s[i] > 0.028:
-				stain(_p[i].x, 0.0, _s[i] * 2.6, _s[i] * 3.0, 150.0)
+				stain(_p[i].x, ground.call(_p[i].x), _s[i] * 2.6, _s[i] * 3.0, 150.0)
 		var k: float = _s[i] * clampf(_life[i] / 8.0, 0.0, 1.0)
 		var long: float = 1.0 + _v[i].length() * 0.35       # 飞得快的拉长一点
 		var b: Basis = Basis(Vector3.BACK, atan2(_v[i].y, _v[i].x)).scaled_local(Vector3(k * long, k, k))
@@ -190,6 +201,8 @@ func step(rate: float = 1.0) -> void:
 	_drops = _drops.filter(func(d: Dictionary) -> bool: return d["at"].y > d["floor"])
 	_step_spots(rate)
 	for q: Dictionary in _stars:
+		if q.has("on") and q["on"].is_valid() and not q["on"].call():
+			q["life"] = minf(q["life"], q["age"] + 2.0)
 		q["age"] += rate
 		if q["age"] >= q["life"]:
 			q["node"].queue_free()

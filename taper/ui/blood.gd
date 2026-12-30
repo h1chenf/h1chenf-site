@@ -16,14 +16,15 @@ var _jolt: int = 99                  # 挨打抖了几格
 var _beat: int = 0
 
 
-## 重来。mend = 死了重来：就在黑屏里亮着，从头一格起一格格缝回来；不然收掉，满的。
+## 重来，换一间。mend = 死了重来：就在黑屏里亮着，从头一格起一格格缝回来；不然收掉，剩几滴就是几滴。
 func reset(mend: bool) -> void:
 	if mend:
 		return
 	away()
 	_cells.clear()
 	for i: int in main.hero.full:
-		_cells.append({"on": true, "t": 999, "scrap": false})
+		var left: bool = i < main.hero.hp
+		_cells.append({"on": left, "t": 999, "scrap": not left})
 
 
 func step(busy: bool) -> void:

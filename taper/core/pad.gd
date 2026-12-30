@@ -9,6 +9,8 @@ var pressed: Dictionary[String, bool] = {}       ## 这一格新按下的
 var deaf: bool = false                           ## 先别听：黑场里按的都不算
 var ghost: bool = false
 var fake: Dictionary[String, bool] = {}
+var lead: int = 0                                ## 换房间的黑场里替人走：-1 往左、1 往右，刚才在跑就接着跑
+var _ran: bool = false
 var _side: int = 0
 
 
@@ -34,12 +36,26 @@ func hit(action: String) -> bool:
 
 func held(action: String) -> bool:
 	if deaf:
-		return false
+		return lead != 0 and action == "run" and _ran
 	return fake.get(action, false) if ghost else Input.is_action_pressed(action)
+
+
+## 接过来，他按什么都先不听。dir = 替他往哪边走，0 = 站着。
+func take(dir: int = 0, run: bool = false) -> void:
+	deaf = true
+	lead = dir
+	_ran = run
+
+
+func give_back() -> void:
+	deaf = false
+	lead = 0
 
 
 ## 按着哪边：-1、0、1。两边都按着听后按的：换方向时两根手指总有一小段是叠着的。
 func side() -> int:
+	if deaf:
+		return lead
 	var l: bool = held("left")
 	var r: bool = held("right")
 	if l and r:
