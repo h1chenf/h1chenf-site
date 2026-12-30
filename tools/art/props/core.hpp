@@ -246,6 +246,30 @@ static inline float facets(v3 p, float big, int s) {
 	return dot(t, p * (1.0f / big) - c.at) * 1.1f + (rnd(mixh(c.id + 14)) - 0.5f) * 0.7f;
 }
 // 崩出来的棱面：和上面一样是一格一格的斜面，但面和面是接着的，交界是一道棱，不是一道坎（细的地方用这个，不然像龟裂的泥）
+#ifdef __AVX2__
+static inline float chips(v3 p, float big, int s) {
+	const v3 q = p * (1.0f / big); const float fx = std::floor(q.x), fy = std::floor(q.y), fz = std::floor(q.z);
+	const uint32_t A = 0x8da6b343U, B = 0xd8163841U, C = 0xcb1ab31fU, D = 0x165667b1U;
+	alignas(32) static const int OX[32] = {-1, 0, 1, -1, 0, 1, -1, 0, 1, -1, 0, 1, -1, 0, 1, -1, 0, 1, -1, 0, 1, -1, 0, 1, -1, 0, 1, 0, 0, 0, 0, 0}, OY[32] = {-1, -1, -1, 0, 0, 0, 1, 1, 1, -1, -1, -1, 0, 0, 0, 1, 1, 1, -1, -1, -1, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0}, OZ[32] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0};          // 多出来的五格重算一遍当中那格，取最小的，不碍事
+	const __m256i base = _mm256_set1_epi32((int)((uint32_t)(int)fx * A)), by = _mm256_set1_epi32((int)((uint32_t)(int)fy * B)), bz = _mm256_set1_epi32((int)((uint32_t)(int)fz * C)), bs = _mm256_set1_epi32((int)((uint32_t)s * D)), low = _mm256_set1_epi32(0xffffff);
+	const __m256 un = _mm256_set1_ps(1.0f / 16777216.0f), gx = _mm256_set1_ps(q.x - fx), gy = _mm256_set1_ps(q.y - fy), gz = _mm256_set1_ps(q.z - fz), wide = _mm256_set1_ps(1.6f), mid = _mm256_set1_ps(-0.8f);
+	auto to01 = [&](__m256i h) { return _mm256_mul_ps(_mm256_cvtepi32_ps(_mm256_and_si256(h, low)), un); };
+	auto next = [&](__m256i h, int k) { return to01(mixh8(_mm256_add_epi32(h, _mm256_set1_epi32(k)))); };
+	__m256 r = _mm256_set1_ps(9.0f);
+	for (int k = 0; k < 32; k += 8) {
+		const __m256i ox = _mm256_load_si256((const __m256i*)(OX + k)), oy = _mm256_load_si256((const __m256i*)(OY + k)), oz = _mm256_load_si256((const __m256i*)(OZ + k));
+		const __m256i X = _mm256_add_epi32(base, _mm256_mullo_epi32(ox, _mm256_set1_epi32((int)A))), Y = _mm256_add_epi32(by, _mm256_mullo_epi32(oy, _mm256_set1_epi32((int)B))), Z = _mm256_add_epi32(bz, _mm256_mullo_epi32(oz, _mm256_set1_epi32((int)C)));
+		const __m256i h = mixh8(_mm256_xor_si256(_mm256_xor_si256(X, Y), _mm256_xor_si256(Z, bs)));
+		const __m256 ex = _mm256_sub_ps(_mm256_sub_ps(gx, _mm256_cvtepi32_ps(ox)), to01(h)), ey = _mm256_sub_ps(_mm256_sub_ps(gy, _mm256_cvtepi32_ps(oy)), next(h, 1)), ez = _mm256_sub_ps(_mm256_sub_ps(gz, _mm256_cvtepi32_ps(oz)), next(h, 2));
+		const __m256 tx = _mm256_fmadd_ps(next(h, 11), wide, mid), ty = _mm256_fmadd_ps(next(h, 12), wide, mid), tz = _mm256_fmadd_ps(next(h, 13), wide, mid);
+		const __m256 k9 = _mm256_set1_ps(0.9f);                                                      // t·e + 0.9 e·e = e·(t + 0.9 e)
+		__m256 v = _mm256_mul_ps(ex, _mm256_fmadd_ps(k9, ex, tx)); v = _mm256_fmadd_ps(ey, _mm256_fmadd_ps(k9, ey, ty), v); v = _mm256_fmadd_ps(ez, _mm256_fmadd_ps(k9, ez, tz), v);
+		r = _mm256_min_ps(r, _mm256_fmadd_ps(next(h, 14), _mm256_set1_ps(0.35f), v));
+	}
+	const __m128 a = _mm_min_ps(_mm256_castps256_ps128(r), _mm256_extractf128_ps(r, 1)), b = _mm_min_ps(a, _mm_movehl_ps(a, a));
+	return _mm_cvtss_f32(_mm_min_ss(b, _mm_movehdup_ps(b))) * 1.6f - 0.6f;
+}
+#else
 static inline float chips(v3 p, float big, int s) {
 	v3 q = p * (1.0f / big);
 	int ix = (int)std::floor(q.x), iy = (int)std::floor(q.y), iz = (int)std::floor(q.z);
@@ -258,6 +282,7 @@ static inline float chips(v3 p, float big, int s) {
 	}
 	return r * 1.6f - 0.6f;
 }
+#endif
 // 岩层：一层一层厚薄不一，各自伸出来多少不一样；层和层交界是一道坎，上沿利、底下往里收。
 // y 岩层里的高低，thick 平均一层多厚，run 顺着层走多远变一回；返回 -1（缩进去）到 1（伸出来）。拿它乘上几厘米加到形状上，坎是真的，逆光里每一级的沿口都亮一道
 static inline float strata(float y, v3 p, float thick, int s, float run = 0.5f, float lip = 0.12f) {
