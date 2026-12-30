@@ -20,9 +20,9 @@ const PARTS: Dictionary[String, Array] = {
 const PALE: Dictionary[String, Variant] = {"key_gain": 0.35, "sheen": 0.3, "grain": 1.6, "haze": 0.52, "haze_foot": 0.4, "haze_high": 7.0, "haze_side": 0.5, "haze_light": 0.15, "haze_from": Vector2(-26.0, 2.0)}
 const GLIMMER: Dictionary[String, float] = {"墙脚的雾": 14.0, "高墙跟前的雾": 10.0, "人身后的亮": 3.5}          ## 哪几块雾自己亮，亮多少（墙把逆光挡住了）
 const STONES: Array[Array] = [
-	# 左前角一堆黑石头，往右一块比一块矮，压住画面
-	["rock_moss_set_01", "_rock06", Vector3(-18.0, -0.9, 5.4), Vector3(250, 0, 0), 1.25], ["rock_moss_set_01", "_rock01", Vector3(-15.9, -0.95, 5.2), Vector3(110, 0, 6), 0.95],
-	["rock_moss_set_01", "_rock04", Vector3(-14.4, -0.75, 4.9), Vector3(15, 0, 0), 0.6], ["rock_moss_set_02", "_rock10", Vector3(-21.6, -0.5, 3.8), Vector3(40, 0, 0), 1.6],
+	# 水边左右两头各一块黑石头，都朝画面里头矮下去，压住画面边，镜头横移的时候从跟前扫过去
+	["zc_rock_ramp", "", Vector3(-14.5, -0.66, 3.7), Vector3(0, 0, 0), 1.5], ["zc_rock_spill", "", Vector3(-11.7, -0.44, 3.6), Vector3(0, 0, 0), 1.0],
+	["zc_rock_ramp", "", Vector3(15.0, -0.66, 3.7), Vector3(180, 0, 0), 1.5], ["zc_rock_spill", "", Vector3(12.4, -0.44, 3.6), Vector3(180, 0, 0), 1.0],
 	# 两截墙中间、墙根，都在膝盖以下
 	["rock_moss_set_02", "_rock07", Vector3(-3.95, -0.1, -2.85), Vector3(75, 0, 0), 0.45], ["rock_moss_set_02", "_rock09", Vector3(-3.0, -0.1, -2.7), Vector3(40, 0, 0), 0.4],
 	["rock_moss_set_02", "_rock12", Vector3(3.3, -0.05, -2.9), Vector3(80, 0, 0), 0.4], ["rock_moss_set_02", "_rock11", Vector3(-8.6, -0.1, -3.0), Vector3(230, 0, 0), 0.5],
@@ -71,12 +71,18 @@ func _rocks() -> Array[Array]:
 	return STONES
 
 
-## 左前角那几块要黑到底：逆光不照它们，不然湿石头顶上一片白，抢灯。
+## 水边、水里那几块要黑到底：逆光不照它们，不然湿石头顶上一片白，抢灯。
 func _scans() -> void:
 	super()
 	for m: Node in get_children():
-		if m is MeshInstance3D and str(m.name).begins_with("rock") and m.position.z > 3.7:
+		if m is MeshInstance3D and m.position.z > 3.3:
 			m.layers = L_TWIG
+			for i: int in (m as MeshInstance3D).mesh.get_surface_count():
+				var black: ShaderMaterial = (m as MeshInstance3D).get_surface_override_material(i).duplicate() as ShaderMaterial
+				black.set_shader_parameter("lift", 0.12)
+				black.set_shader_parameter("wet", 0.0)
+				black.set_shader_parameter("rough_mul", 2.0)
+				(m as MeshInstance3D).set_surface_override_material(i, black)
 
 
 func _plants() -> void:
@@ -109,12 +115,14 @@ func _plants() -> void:
 		grass[rng.randi_range(0, 2)].append(_plant_at(rng, x, -0.05, rng.randfn(-6.4, 0.6), rng.randf_range(0.4, 0.95)))
 	for k: int in 3:
 		_scatter("茅草", mesh.get("grass_%d" % (k + 1)), grass[k], _plant_mat(sh, 0.055, 0.55, 0.8), L_BACK)
-	var reed: Array[Array] = [[], [], [], [], []]
-	for q: Array in [[-16.2, 6.4, 5], [-21.0, 4.8, 7], [16.6, 5.4, 6], [18.6, 4.4, 6]]:          # 近处两头，压住画面边
-		for i: int in int(q[2]):
-			reed[rng.randi_range(0, 4)].append(_plant_at(rng, q[0] + rng.randfn(0.0, 0.7), WATER_Y - 0.12, q[1] + rng.randf_range(-0.6, 0.6), rng.randf_range(0.7, 1.05)))
-	for k: int in 5:
-		_scatter("近处的芦苇", mesh.get("reed_%d" % (k + 1)), reed[k], _plant_mat(sh, 0.018, 0.22, 1.0))
+	# 两头石头上头、后头的芦苇，近处只当黑影子
+	var reed: Array[Transform3D] = []
+	for q: Vector4 in [Vector4(-15.0, -0.45, 3.2, 0.8), Vector4(-15.4, -0.45, 4.6, 1.0), Vector4(-14.3, -0.45, 2.9, 0.5), Vector4(15.9, -0.45, 3.1, 0.85), Vector4(16.7, -0.45, 4.6, 1.0), Vector4(15.0, -0.45, 2.9, 0.6)]:
+		reed.append(_plant_at(rng, q.x, q.y, q.z, q.w))
+	var tall: MeshInstance3D = kit.scan("zc_reed_a")
+	if tall != null:
+		_scatter("近处的芦苇", tall.mesh, reed, _plant_mat(sh, 0.018, 0.22, 1.0))
+		tall.free()
 
 
 ## 灯还是残石古亭那盏黑框风灯，挂在枯树横着的那截干底下。绳子接长一截。

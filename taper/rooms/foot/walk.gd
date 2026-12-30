@@ -23,7 +23,7 @@ func run(m: Node3D) -> void:
 	for i: int in 24:
 		await tree.physics_frame
 	for i: int in int(float(a.get("secs", "18")) * 60.0):
-		if i == 90:
+		if i == 60:
 			Input.action_press("right")
 		if m.hero.position.x > to:
 			Input.action_release("right")
