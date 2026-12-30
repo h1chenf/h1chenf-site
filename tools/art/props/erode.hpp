@@ -123,7 +123,9 @@ template <class T> static void erode(field& f, int drops, int steps, float bite,
 
 // 磕碰：专挑凸出来的棱，一口一口敲掉小片。真石头的边就是这么来的：一溜大小不一的贝壳口，不是一条揉圆的线。
 // many 敲几口；lo、hi 一口多大（米，小的多大的少）；where(p, n) 哪儿让敲（0 到 1）；mark = 记进 SCAR，算新茬；flat = 口子多平（1 普通，大了像刀削的）
-template <class T> static int knock(field& f, int many, float lo, float hi, int seed, T where, bool mark = false, float flat = 1.0f) {
+// along(p)：木头用的，给出那一点纹理朝哪边，掉的就是顺着纹的长片（长是宽的 STRETCH 倍）；石头不给
+static const float STRETCH = 5.0f;
+template <class T> static int knock(field& f, int many, float lo, float hi, int seed, T where, bool mark = false, float flat = 1.0f, v3 (*along)(v3) = nullptr) {
 	const float h = f.h;
 	const size_t Y = f.nx, Z = (size_t)f.nx * f.ny;
 	std::vector<uint32_t> at;
@@ -145,13 +147,16 @@ template <class T> static int knock(field& f, int many, float lo, float hi, int 
 		done++;
 		float deep = r * mix(0.20f, 0.42f, rnd(mixh(s + 4))), R = r * mix(1.6f, 4.5f, rnd(mixh(s + 5))) * flat;
 		v3 d = norm(n + V(rnd(mixh(s + 6)) - 0.5f, rnd(mixh(s + 7)) - 0.5f, rnd(mixh(s + 8)) - 0.5f) * 1.1f), ball = p + d * (R - deep);
-		float wide = std::sqrt(2.0f * R * deep) * 1.25f + r * 0.35f, reach = wide + deep * 1.5f + 2 * h;
+		v3 lay = along ? along(p) : V(0, 0, 0);
+		if (along) { d = norm(d - lay * (dot(d, lay) * 0.9f)); ball = p + d * (R - deep); }
+		float wide = std::sqrt(2.0f * R * deep) * 1.25f + r * 0.35f, reach = (wide + deep * 1.5f) * (along ? STRETCH : 1.0f) + 2 * h;
 		int x0 = std::max(0, (int)((p.x - reach - f.o.x) / h)), x1 = std::min(f.nx - 1, (int)((p.x + reach - f.o.x) / h) + 1);
 		int y0 = std::max(0, (int)((p.y - reach - f.o.y) / h)), y1 = std::min(f.ny - 1, (int)((p.y + reach - f.o.y) / h) + 1);
 		int z0 = std::max(0, (int)((p.z - reach - f.o.z) / h)), z1 = std::min(f.nz - 1, (int)((p.z + reach - f.o.z) / h) + 1);
 		#pragma omp parallel for schedule(static) if ((z1 - z0) > 24)
 		for (int z = z0; z <= z1; z++) for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) {
 			v3 q = f.o + V((float)x, (float)y, (float)z) * h;
+			if (along) q = q - lay * (dot(q - p, lay) * (1.0f - 1.0f / STRETCH));
 			float cut = R - len(q - ball) - std::fmax(len(q - p) - wide, 0.0f) * 1.5f;
 			float& a = f.a[z * Z + y * Y + x];
 			if (cut < a - deep) continue;
@@ -256,7 +261,7 @@ template <class L, class N, class U> static void weather(float (*base)(v3), L li
 	auto keep = [&](v3 p) { return 1.0f - 0.85f * torn(p); };
 	fill(G, BOX.lo, BOX.hi, w.cell, base, 7.0f);
 	no_fins(G, w.fin);
-	knock(G, w.old, w.old_lo, w.old_hi, w.seed * 10 + 5, [&](v3 p, v3 n) { return step01(w.foot - 0.08f, w.foot + 0.02f, p.y) * (n.y > -0.5f ? 1.0f : 0.3f) * (1.0f - torn(p)); });
+	knock(G, w.old, w.old_lo, w.old_hi, w.seed * 10 + 5, [&](v3 p, v3 n) { return step01(w.foot - 0.08f, w.foot + 0.02f, p.y) * (n.y > -0.5f ? 1.0f : 0.3f) * (1.0f - torn(p)) * (1.0f - 0.94f * gutter(p)); });      // 冲沟的坡上不敲：老口子早让雨冲没了，留着像拿勺子挖的
 	soften(G, w.soft, 0.50f, keep);
 	erode(G, 60000, 260, w.gut, w.gut_wide, 0.30f, 0.55f, w.seed * 10 + 1, [&](v3 p, v3 n) { return old(p, n) * gutter(p); });
 	redistance(G, 6);

@@ -237,6 +237,7 @@ func _skin(it: Dictionary, mat: String) -> ShaderMaterial:
 	var alb: String = _find(dir, name_, "alb")
 	m.shader = S_LEAF if alb.ends_with(".png") or it.get("leaf", false) else (S_GRIME if it.get("grime", 0) else S_UV)
 	m.set_shader_parameter("tile", Vector3.ONE)
+	m.set_shader_parameter("water_top", water_top)
 	m.set_shader_parameter("albedo_tex", _tex(alb, false))
 	m.set_shader_parameter("normal_tex", _tex(_find(dir, name_, "nor"), true))
 	m.set_shader_parameter("arm_tex", _tex(_find(dir, name_, "arm"), false))

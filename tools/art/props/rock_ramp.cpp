@@ -30,7 +30,7 @@ static float slab_d(v3 q) {
 	d += 0.022f * facets(q, 0.36f, 23) + 0.008f * facets(q + V(3, 0, 0), 0.13f, 24);
 	// 边上掉了几口：顺着节理一截一截地掉
 	float e = blocks(V(q.x + 0.2f * q.z, q.y, q.z - 0.2f * q.x), V(0.34f, 0.15f, 0.30f), 25);
-	d += step01(0.60f, 0.62f, e) * step01(0.26f, 0.12f, rim) * (0.040f + 0.10f * (e - 0.60f) / 0.40f) * side_;
+	d += step01(0.60f, 0.62f, e) * step01(0.26f, 0.12f, rim) * (0.040f + 0.10f * (e - 0.60f) / 0.40f) * side_ * step01(0.12f, 0.24f, std::fabs(snap0(q)));      // 挨着断口的不掉，不然剩一根怪刺
 	// 板面上剥掉一片薄层，留一道斜着的坎
 	float peel = q.x * 0.8f + q.z * 0.9f + 0.10f + 0.10f * gn(q * 3.0f, 26);
 	d += 0.024f * step01(-0.004f, 0.004f, peel) * step01(0.10f, 0.125f, q.y) * step01(0.75f, 0.70f, q.x + 0.1f * gn(q * 5.0f, 27));

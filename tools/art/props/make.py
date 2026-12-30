@@ -64,7 +64,7 @@ if __name__ == '__main__':
         n = normals(v, f, src)
         t = tangents(v, f, uv, n)
         s.rain(*p.get('rain', ()))
-        parts.append(bake(s, v, f, uv, n, t, size * o.fine, rays=rays, ao_reach=p['far']))
+        parts.append(bake(s, v, f, uv, n, t, size * o.fine, rays=rays, ao_reach=p['far'], fine=o.fine))
         cut = [-1e9] + p.get('split', []) + [1e9]
         for x0, x1 in zip(cut[:-1], cut[1:]):
             mid = v[f].mean(1)[:, 0]
