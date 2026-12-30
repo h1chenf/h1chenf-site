@@ -282,7 +282,7 @@ func _window() -> void:
 	t.ok(s._amount["street"] == 1.0 and s._amount["indoor"] == 0.0 and s._veil.y == 0.0, "一落地雨全打开", [s._veil, s._amount])
 
 
-## 碎一次：雨闷下去但不停，剪断落在全黑里，头一次和以后不一样，一秒之内雨回来。
+## 碎一次：雨闷下去但不停，剪断落在全黑里，头一次和以后不一样，一秒之内雨回来。换一段壳的那回多黑一会儿：缝完了才剪线，剪完才亮。
 func _death() -> void:
 	for k: String in ["first", "wake"]:
 		m.enter_room("cliff")
@@ -298,8 +298,17 @@ func _death() -> void:
 		t.ok(cut > m.DIE[0] + m.DIE[1] and cut <= m.DIE[0] + m.DIE[1] + m.DIE[2], "%s，剪断落在全黑里" % k, cut)
 		await _until(func() -> bool: return m._fall >= m.DIE[0] + m.DIE[1], 60)
 		t.ok(s._pass.cutoff_hz < 410.0 and s._veil.y == s.HUSH.y and s._amount.values().max() > 0.0, "黑屏里雨闷着，没停", [s._pass.cutoff_hz, s._veil, s._amount])
-		await t.ticks(m.DIE[2] + 60)
+		await t.ticks(m._sew + m.DIE[2] + 60)
 		t.ok(not s.hush and s._veil.is_equal_approx(s._veil_to), "一秒之内雨回来", s._veil)
+	m.set_deaths(int(h.Nums.SHELL[2]["from"]) - 1)
+	await t.ticks(5)
+	s.heard.clear()
+	h.hp = 0
+	h._die()
+	var up: int = m.DIE[0] + m.DIE[1] + m._sew
+	var at: int = await _until(func() -> bool: return "wake" in s.heard, 200) + s.lead("wake") + 1
+	t.ok(m._sew > 0 and at > up and at <= up + m.DIE[2], "换一段壳：缝完了才剪线，还黑着", [at, up])
+	await t.ticks(m.falls())
 	t.ok(s._bed_amount["flame"] == 1.0 and not s.heard.any(func(e: String) -> bool: return e in ["act/light", "act/sway"]), "在灯边醒来，听得见它烧，火晃那一下不另外响", [s._bed_amount["flame"], s.heard])
 
 

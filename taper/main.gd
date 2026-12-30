@@ -32,7 +32,7 @@ const Lab: GDScript = preload("res://lab/lab.gd")
 const ROOMS: PackedStringArray = ["crane", "tailor", "grey"]           ## Esc 那一页上能直接去的，单独试打的房间。第一章从 carry_on() 进
 
 const GRAZED: Array = [0.3, 21]      ## 慢镜：擦着刀躲开，放到几成快、慢几个物理帧
-## 倒下以后：碎开给人看、暗下去、黑着（这时候重新摆好）、亮起来，各几格
+## 倒下以后：碎开给人看、暗下去、黑着（这时候重新摆好）、亮起来，各几格。换一段壳的那几回，摆好以前多黑一会儿，看血条缝长（ui/blood.gd）
 const DIE: PackedInt32Array = [19, 11, 4, 22]
 ## 走到头换一间：暗下去、黑着、亮起来，各几格。快慢照旧试玩版，用户认过的
 const DOOR: PackedInt32Array = [15, 3, 18]
@@ -61,12 +61,15 @@ var settings: Settings = Settings.new()
 var guest: Guest                     ## 给没玩过的人试的时候才有，平时是空的
 var _slot: int = 0                   # save 是第几个档，0 = 还没读
 var slow_ok: bool = true             ## 自检里关掉慢镜，一个物理帧就是一格
+var wary: bool = false               ## 有人坐在跟前：他切到别的窗口、手柄断了，就停住等他。自检、拍图、量帧的时候不开
+var gone: bool = false               ## 他切到别的窗口去了，或者切回来了、手还没放上来：停着，画面留着
 var won: int = -1                    ## 这一场打赢以后过了几格，-1 = 还没赢
 var tally: Dictionary[String, int] = {}          ## 这一场：ticks 打了几格、hurt 挨了几下
 var deaths: int = 0                  ## 这回打开以后倒下过几次，血条跟着变长；按 Z 重来不算。接着走第一章的时候从存档里接着数
 var _black: ColorRect
 var _shut: bool = false              # 上一格菜单还开着：关菜单的那一下不算在他头上
 var _fall: int = -1                  # 倒下以后走到第几格，-1 = 没倒
+var _sew: int = 0                    # 这一回多黑几格，0 = 壳没换，不等
 var _door: int = -1                  # 换房间走到第几格，-1 = 没在换
 var _way: Dictionary = {}            # 正要走的那个口子
 var _dropping: bool = false          # 刚翻出窗，脚还没沾地：雨先闷着
@@ -119,7 +122,7 @@ func _ready() -> void:
 	if guest != null:
 		guest.start()
 	save.on = not alone
-	Input.joy_connection_changed.connect(func(device: int, on: bool) -> void: _met_pad(Keys.plugged(device, on)))
+	Input.joy_connection_changed.connect(_on_pad)
 	for device: int in Input.get_connected_joypads().slice(0, 1):
 		_met_pad(Keys.hold(device))
 	take_slot(settings.slot, false)
@@ -146,6 +149,7 @@ func _ready() -> void:
 		_script.run(self)
 	else:
 		_small_window()
+		wary = true
 
 
 ## 用户要一打开就是小窗口，不占满屏幕：宽占屏幕六成，放在正中间。能拖大拖小，F11 才全屏。
@@ -243,9 +247,14 @@ func start_over() -> void:
 
 # ---------------- 标题、选档、设置 ----------------
 
-## 哪一页菜单开着，游戏停着。
-func halted() -> bool:
+## 有一页菜单开着。
+func paged() -> bool:
 	return pause.visible or title.visible or options.visible or map.visible
+
+
+## 游戏停着：哪一页菜单开着，或者他切到别的窗口去了。
+func halted() -> bool:
+	return gone or paged()
 
 
 ## 第几个档。正在走的那个就是 save，别的现从盘上读。
@@ -378,8 +387,9 @@ func _physics_process(_delta: float) -> void:
 		map.step()                          # 看图的时候，按键归它
 	if _shut:
 		hero.pad.clear()                    # 停住的时候按的不算数，关掉菜单的那一下也不算
-	_shut = halted()
-	if _shut:
+	_shut = paged()
+	gone = gone and not _shut
+	if halted():
 		hero.pad.clear()
 	elif lab.on:
 		if lab.go():
@@ -389,7 +399,7 @@ func _physics_process(_delta: float) -> void:
 	else:
 		tick()
 	_listen_around()
-	hud.visible = not halted() and not lab.on             # 练功房要整个屏幕
+	hud.visible = not paged() and not lab.on              # 练功房要整个屏幕
 	hud.queue_redraw()
 
 
@@ -404,7 +414,7 @@ func _listen_around() -> void:
 	elif hero.is_on_floor() and _door != DOOR[0]:            # 刚换过来那一格，他还记着自己踩在窗台上，不算
 		_step_out()
 	sound.warm(INF if outside else _to_flame())
-	sound.behind(pause.visible or map.to > 0)
+	sound.behind(pause.visible or map.to > 0 or gone)
 	sound.away = 0.0 if outside else cam.opened()
 	sound.step()
 
@@ -642,6 +652,7 @@ func _on_died() -> void:
 	_door = -1
 	hero.pad.give_back()
 	deaths += 1
+	_sew = hud.blood.takes(_next_full())
 	if room.kept:
 		save.die()
 	picks.add("倒下")
@@ -649,19 +660,32 @@ func _on_died() -> void:
 	ink.shatter(hero.position, hero.facing)
 
 
+## 醒来以后血一共几格。
+func _next_full() -> int:
+	return hero.Nums.shell(deaths)["hp"]
+
+
+## 倒下到又看得见东西，一共几格。
+func falls() -> int:
+	return DIE[0] + DIE[1] + _sew + DIE[2] + DIE[3]
+
+
 func _fade() -> void:
 	_fall += 1
 	var dark: int = DIE[0] + DIE[1]
-	var lit: int = dark + DIE[2]
+	var up: int = dark + _sew
+	var lit: int = up + DIE[2]
 	var end: int = lit + DIE[3]
 	var cut: String = "first" if room.kept and save.home else "wake"
 	if _fall == DIE[0]:
 		sound.veil(true, DIE[1])
-	if _fall == dark + DIE[2] / 2 - sound.lead(cut):         # 剪断的那一下落在全黑正中
+	if _fall == dark and _sew > 0:
+		hud.sew(_next_full())
+	if _fall == (dark if cut == "first" else up) + DIE[2] / 2 - sound.lead(cut):      # 剪断的那一下落在全黑里。头一次是把他拽回来的那根线，断了才缝；往后是缝完了剪线
 		sound.snip(cut)
 	if _fall == lit:
 		sound.veil(false, BACK)
-	if _fall == dark:
+	if _fall == up:
 		if room.kept:
 			wake()
 		else:
@@ -673,12 +697,33 @@ func _fade() -> void:
 		hero.pad.deaf = false
 
 
+# ---------------- 他走开了 ----------------
+
+## 切到别的窗口，当场停住：碎了是立刻存盘的，不能让他在别处打字的时候白白碎一次。画面留着，不盖东西，他能一边看着一边干别的。
+## 切回来接着走。正打着的，等他按下头一个键再动，手先放稳；那一下照算，按的是躲就躲。手柄不管窗口在不在前头都收得到，按了就接着走。
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		gone = gone or (wary and not paged())
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		gone = gone and _fall < 0 and fighting()
+
+
+## 手柄插上了、断了。正拿它玩着，没电了、线掉了：停住，写一句为什么。
+func _on_pad(device: int, on: bool) -> void:
+	if not on and wary and hud.teach.with_pad and Keys.holding(device) and not paged():
+		pause.why = "手柄断了"
+		pause.open()
+	_met_pad(Keys.plugged(device, on))
+
+
 # ---------------- 按键（打斗以外的） ----------------
 
 ## 他动了哪个手柄，键名就照那家印的写（core/keys.gd 的 PRINTED）。
 func _input(e: InputEvent) -> void:
 	if e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf(e.axis_value) > 0.5):
 		_met_pad(Keys.hold(e.device))
+	if gone and Array(Keys.actions()).any(func(a: String) -> bool: return e.is_action_pressed(a)):
+		gone = false
 
 
 func _met_pad(other: bool) -> void:
