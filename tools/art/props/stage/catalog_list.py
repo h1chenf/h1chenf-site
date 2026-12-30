@@ -47,13 +47,17 @@ PAGES = [
         ('zc_log_fork', '独木桥', {'up': 0.9}), ('zc_beam_snap_a', '断了的木梁桥', {'up': 0.9}), ('zc_hop_ford_a', '踏脚石八步', {'up': 0.24}),
         ('zc_road_a', '石板路，好的一截', {'up': 0.34}), ('zc_road_b', '石板路，塌了的一截', {'up': 0.34}), ('zc_slab_lip_a', '沟那边路又起头', {'up': 0.6}), ('zc_slab_heave_a', '树根拱起来的石板路', {'up': 0.34}), ('zc_slab_sunk_a', '底下暗沟塌了的石板路', {'up': 0.34}), ('zc_dirt_rut_a', '泥路', {'up': 0.34}), ('zc_dirt_stone_a', '石板路换泥路', {'up': 0.34}),
         ('zc_stair_worn_low_a', '往后山上去的长石阶', {'half': 1, 'up': 0.34, 'also': [('zc_stair_worn_up', [0, 0, 0])], 'note': '往里进深 18 米；下半 _low，上半 _up'}), ('zc_verge_rut_a', '路前头的地：岔出去的车道', {'half': 1, 'up': 1.32, 'note': '接在路沿往镜头这边'}),
-        ('zc_verge_drain_a', '路前头的地：石砌的水沟', {'half': 1, 'up': 1.32, 'note': '接在路沿往镜头这边'}), ('zc_verge_pool_a', '路前头的地：一片浅水', {'half': 1, 'up': 1.32, 'note': '接在路沿往镜头这边'})]),
+        ('zc_verge_drain_a', '路前头的地：石砌的水沟', {'half': 1, 'up': 1.32, 'note': '接在路沿往镜头这边'}), ('zc_verge_pool_a', '路前头的地：一片浅水', {'half': 1, 'up': 1.32, 'note': '接在路沿往镜头这边'}),
+        ('zc_stair_crag_low_a', '崖缝里凿上去的长石阶', {'half': 1, 'up': 0.46, 'also': [('zc_stair_crag_up', [0, 0, 0])], 'note': '往里进深 19 米；下半 _low，上半 _up'})]),
     ('08_吊桥', '吊桥和栈道（一）：吊桥、梯子', [
         ('zc_sling16', '补了又补的长桥，跨 16 米', {'half': 1, 'up': 3.24}), ('zc_slingcut', '断了的吊桥，豁口 12 米', {'half': 1, 'up': 6.25}), ('zc_sling12', '木板吊桥，跨 12 米', {'half': 1, 'up': 1.92}), ('zc_sling8', '藤网桥，跨 8 米', {'half': 1, 'up': 1.31}),
         ('zc_ladder_rope', '绳梯，6 米', {'half': 1, 'up': 6.3}), ('zc_ladder_pole_a', '绑档的木梯，爬 4 米', H), ('zc_ladder_iron_a', '钉在崖上的铁梯，爬 4 米', {'half': 1, 'note': '后头得有崖'}), ('zc_ladder_log_a', '独木梯，爬 3 米', H)]),
     ('09_栈道和栏杆', '吊桥和栈道（二）：贴着崖的栈道、栏杆', [
         ('zc_gallery_up2_a', '戳出来的木头当台阶', {'up': 0.48, 'note': '后头得有崖'}), ('zc_gallery_up1_a', '劈开的树干，上坡', {'up': 1.16, 'note': '后头得有崖'}), ('zc_gallery_strut_a', '两根梁带斜撑', {'up': 1.82, 'note': '后头得有崖'}), ('zc_gallery_gap_a', '断过，搭一根长板', {'up': 1.81, 'note': '后头得有崖'}),
-        ('zc_gallery_chain_a', '窄的，穿铁链', {'up': 1.17, 'note': '后头得有崖'}), ('zc_gallery_head_a', '栈道起头', {'up': 0.78, 'note': '后头得有崖'}), ('zc_fence_rail_a', '穿杆的木栏杆'), ('zc_fence_rope_a', '绳栏杆'), ('zc_fence_edge', '矮栏杆，左右两段'), ('zc_fence_down_a', '整排倒了的木栏杆')]),
+        ('zc_gallery_chain_a', '窄的，穿铁链', {'up': 1.17, 'note': '后头得有崖'}), ('zc_gallery_head_a', '栈道起头', {'up': 0.78, 'note': '后头得有崖'}), ('zc_fence_rail_a', '穿杆的木栏杆'), ('zc_fence_rope_a', '绳栏杆'), ('zc_fence_edge', '矮栏杆，左右两段'), ('zc_fence_down_a', '整排倒了的木栏杆'),
+        ('zc_gallery_dn1_a', '圆木编的帘子，往右下坡', {'up': 2.7, 'note': '降 1 米，后头得有崖'}), ('zc_gallery_dn2_a', '整根树干砍的踏步，往右下坡', {'up': 3.64, 'note': '降 2 米，后头得有崖'}), ('zc_gallery_rib_a', '翻过石棱的肩膀', {'up': 1.78, 'note': '后头得有崖'}),
+        ('zc_gallery_tail_a', '栈道的尾巴，接石板路', {'up': 0.98, 'note': '后头得有崖'}), ('zc_shaft_deck_a', '井里的落脚台', {'up': 1.67, 'note': '两头插进井壁'}),
+        ('zc_gallery_rest_a', '歇脚台', {'half': 1, 'up': 2.85, 'note': '枝头上挂灯，后头得有崖'}), ('zc_gallery_hang_a', '从头顶吊着的一段', {'half': 1, 'up': 1.23, 'note': '头顶得有石层'}), ('zc_shaft_ladder_a', '井里断成两截的梯子，爬 5.6 米', {'half': 1, 'up': 0.22, 'also': [('zc_shaft_ladder_b', [0, 0, 0])], 'note': '_a 和 _b 一起放'}), ('zc_shaft_tub_a', '卡在半空的提水大桶', {'half': 1, 'up': 1.6, 'note': '绳子往上 6 米'})]),
     ('10_船和码头', '船和码头', [
         ('zc_boat_ferry', '篙钉住的渡船'), ('zc_hulk_stern', '竖起来的船尾'), ('zc_raft_logs', '散了架的木排'), ('zc_hulk_sunk', '半沉的船'), ('zc_boat_over', '翻过来修的船'), ('zc_hulk_lying', '翻倒在泥里的船'), ('zc_hulk_ribs', '只剩肋骨的船'),
         ('zc_dock_root', '码头的根', {'up': 0.6}), ('zc_dock_gap', '塌了一截的码头', {'up': 0.6}), ('zc_dock_end', '断头的码头', {'up': 0.6}), ('zc_dock_gang', '上船的跳板', {'up': 0.6}), ('zc_pile_brace', '散了架的栈桥腿'),
@@ -70,8 +74,12 @@ PAGES = [
         ('zc_trunk_rope_a', '捆死的大箱'), ('zc_trunk_new_a', '刚搁下的扁木箱'), ('zc_trunk_seat_a', '当凳子坐的箱'), ('zc_trunk_small_a', '孩子的小箱'), ('zc_seat_stool_a', '三脚凳'),
         ('zc_jar_brim_a', '满缸'), ('zc_jar_broken_a', '半边缸'), ('zc_jar_small_a', '绳网兜着的坛子'), ('zc_pail_rope_a', '绳提的木桶'), ('zc_creel_a', '柳条鱼篓'), ('zc_cord_coil_a', '盘着的粗绳'), ('zc_bowls_a', '一摞碗'),
         ('zc_book_craft_a', '手艺本'), ('zc_book_roll_a', '名册'), ('zc_blade_toy_a', '没送出去的小木刀')]),
-    ('13_崖壁和水岸', '崖壁和水岸：第一章那几块大的', [
-        ('zc_lean_a', '斜压石', H), ('zc_fall_a', '塌石，路断在这儿', H), ('zc_far_a', '雾里那面灰崖', {'quarter': 1, 'note': '只在远处用'}), ('zc_brow_b', '崖边路底下的崖身，右截', {'half': 1, 'up': 3.2}), ('zc_brow_a', '崖身，左截', {'half': 1, 'up': 3.2}), ('zc_toe_a', '伸进水里的黑石头', H)]),
+    ('13_崖壁和水岸', '崖壁和水岸', [
+        ('zc_lean_a', '斜压石', H), ('zc_fall_a', '塌石，路断在这儿', H), ('zc_far_a', '雾里那面灰崖', {'quarter': 1, 'note': '只在远处用'}), ('zc_brow_b', '崖边路底下的崖身，右截', {'half': 1, 'up': 3.2}), ('zc_brow_a', '崖身，左截', {'half': 1, 'up': 3.2}), ('zc_toe_a', '伸进水里的黑石头', H),
+        ('zc_back_a', '竖褶崖', {'quarter': 1, 'up': 9.0, 'note': '栈道后头，化在雾里'}), ('zc_cliff_b', '剥皮崖', {'half': 1, 'note': '人身后'}),
+        ('zc_cliff_a', '探头崖', {'half': 1, 'up': 8.5, 'note': '路底下'}), ('zc_cliff_d', '左崖头', {'half': 1, 'up': 8.5, 'note': '路底下，断口左边'}), ('zc_cliff_g', '右崖头', {'half': 1, 'up': 8.5, 'note': '路底下，断口右边'}),
+        ('zc_shore_a', '石台岸', {'half': 1, 'up': 0.87, 'note': '路和水之间'}), ('zc_shore_b', '塌岸', {'half': 1, 'up': 0.87, 'note': '路和水之间'}), ('zc_mud_a', '沟汊滩', {'half': 1, 'up': 0.87, 'note': '露出水面一拃高'}),
+        ('zc_cliff_c', '夹石缝', {'half': 1, 'note': '人身后'})]),
     ('14_洞口洞壁洞顶', '洞口和地底的石头（一）：洞口、洞壁、洞顶', [
         ('zc_mouth_split', '大洞口', H), ('zc_mouth_side', '从侧面走出去的洞口', H), ('zc_mouth_brow', '矮洞口', H), ('zc_mouth_spring', '扁洞口，贴着水', {'half': 1, 'up': 0.6}),
         ('zc_cavewall_fall', '洞壁：塌过的', H), ('zc_cavewall_flow', '洞壁：流石盖住的', H), ('zc_cavewall_scoop', '洞壁：水磨的', H),
@@ -83,5 +91,5 @@ PAGES = [
         ('zc_ruin_gable_a', '塌剩大半边的山墙', H), ('zc_ruin_sweep_a', '汲水的吊杆', H), ('zc_ruin_window_a', '带窗洞的矮断墙', H), ('zc_ruin_prop_a', '撑着的墙'), ('zc_ruin_corner_a', '塌了的墙角'), ('zc_ruin_wheel_a', '陷在泥里的水车轮'), ('zc_ruin_flume_a', '断了的引水槽'),
         ('zc_ruin_heap_a', '塌下来的一摊乱石头'), ('zc_ruin_hatch_base_a', '盖着板的废梯井', {'also': [('zc_ruin_hatch_lid', [0, 0, 0])], 'note': '井台 _base，盖口的板 _lid'}), ('zc_ruin_breach_a', '塌出豁口的矮墙'), ('zc_ruin_slip_a', '让土顶歪了的墙'),
         ('zc_ruin_barred_base_a', '拦着的口子', {'also': [('zc_ruin_barred_bar', [0, 0, 0])], 'note': '墙 _base，叉着的木头 _bar'}), ('zc_ruin_stack_a', '没砌完的石料垛'), ('zc_ruin_quarry_a', '没凿下来的磨盘'), ('zc_ruin_drywell_base_a', '压着石磨的枯井', {'also': [('zc_ruin_drywell_lid', [0, 0, 0])], 'note': '井台 _base，石磨 _lid'}),
-        ('zc_ruin_mill_a', '石碾子'), ('zc_ruin_well_a', '井圈'), ('zc_ruin_quern_a', '滑开的小磨'), ('zc_ruin_trough_a', '断了的石槽'), ('zc_ruin_sledge_a', '陷在半路的石头橇'), ('zc_ruin_winch_a', '拖石头的绞盘')]),
+        ('zc_ruin_mill_a', '石碾子'), ('zc_ruin_well_a', '井圈'), ('zc_ruin_quern_a', '滑开的小磨'), ('zc_ruin_trough_a', '断了的石槽'), ('zc_ruin_sledge_a', '陷在半路的石头橇'), ('zc_ruin_winch_a', '拖石头的绞盘'), ('zc_ruin_split_a', '劈到一半的大石头'), ('zc_ruin_weir_a', '冲垮了一段的石堰'), ('zc_ruin_dugout_a', '没挖完的独木槽')]),
 ]

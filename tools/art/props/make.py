@@ -78,9 +78,9 @@ if __name__ == '__main__':
         say('%s 烘好了，%d 个像素' % (p['src'], len(parts[-1][0])))
     write_maps(o.set, os.path.join(o.out, 'tex'), size, o.fine, parts)
     write_glb(os.path.join(o.out, 'models', o.set + '.glb'), o.set, out)
-    if S.get('after'):                                        # 放进总图比过以后改的明暗，照着再改一遍
-        print('    照 after 改了', tame(o.set, S['after'], o.out, o.out))
     for name, m in out:
         size_m = m['v'].max(0) - m['v'].min(0)
         print('    %s　%d 个三角　宽 %.2f 高 %.2f 厚 %.2f 米' % (name, len(m['f']), *size_m))
+    if S.get('after'):                                        # 放进总图比过以后改的明暗，照着再改一遍
+        print('    照 after 改了', tame(o.set, S['after'], o.out, o.out))
     say('写好了')
