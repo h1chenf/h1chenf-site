@@ -18,9 +18,10 @@ def turn(yaw, pitch, roll):                      # 度；先左右歪、再前�
     return ry @ rx @ rz
 
 
-def drop(sizes, starts, still=(), frames=260, sink=0.0, grip=0.9, seed=0, shake=0.0, walls=None, apart=0.0):
+def drop(sizes, starts, still=(), frames=260, sink=0.0, grip=0.9, seed=0, shake=0.0, walls=None, apart=0.0, flow=None, ebb=0):
     """sizes 半长半高半宽；starts 从哪儿、什么姿势放手；still 第几件是不动的（埋在土里的）；sink 陷进泥里多深；
-    shake 起手的姿势随手乱几度、几厘米；walls 前后挡板离正中多远；apart 隔几帧放一件（0 一起放）"""
+    shake 起手的姿势随手乱几度、几厘米；walls 前后挡板离正中多远；apart 隔几帧放一件（0 一起放）；
+    flow 水往哪边冲（x, y, z，米每秒方，往左是 -7 上下）：头 ebb 帧连重力一起推着走，过了 ebb 帧水退了，只剩重力。大水冲来卡住的一堆用"""
     import bpy
     from mathutils import Matrix, Vector
     R = np.random.default_rng(seed)
@@ -51,6 +52,9 @@ def drop(sizes, starts, still=(), frames=260, sink=0.0, grip=0.9, seed=0, shake=
             b.mass = max(0.2, 8 * h[0] * h[1] * h[2] * 700)
         return o
 
+    if flow:
+        for f, k in ((1, 1.0), (ebb, 1.0), (ebb + 20, 0.0)):
+            sc.gravity = (k * flow[0], -k * flow[2], -9.81 + k * flow[1]); sc.keyframe_insert('gravity', frame=f)
     solid((8, 0.5, 8), (0, -0.5 - sink, 0), np.eye(3), False, 'floor')
     if walls:
         for s in (-1, 1): solid((8, 2, 0.2), (0, 2, s * (walls + 0.2)), np.eye(3), False, 'wall')

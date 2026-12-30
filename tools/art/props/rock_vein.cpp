@@ -146,6 +146,9 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 		c.rough = mix(c.rough, 0.52f + 0.20f * grime, 0.8f * w);
 		c.damp *= mix(1.0f, 0.62f, w);                                                       // 晶体不吃水，淋湿了也不怎么发黑
 	}
+	// 裂开的坎子和掉了块的那一层正对着光，照实做白过了头：晒久了发乌，颜色压深，弄毛
+	float up = step01(-0.060f, -0.010f, top(p)) * step01(0.26f, 0.34f, p.y);
+	c.alb = c.alb * mix(1.0f, mix(0.72f, 0.46f, w), up); c.rough = mix(c.rough, std::fmax(c.rough, 0.86f), up); c.damp *= mix(1.0f, 0.65f, up);
 	return c;
 }
 #include "kernels.hpp"

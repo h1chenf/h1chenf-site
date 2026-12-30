@@ -121,5 +121,14 @@ static float sore(v3 p) { return loose(p) ? 0.25f : 0.45f * step01(0.05f, 0.20f,
 static const float FILM = 0.7f;
 static const float PITS = 0.60f;
 #define DENT 0.22f
+#define OWN_SKIN
 #include "limestone.hpp"
+static float skin(v3 p) { return rock_skin(p); }
+// 右边露出来的层面整片正对着光，照实做白过了头：淋了多少年，发乌发毛，颜色压深
+static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
+	Paint c = rock_paint(p, n, flow, ao, cave, edge);
+	float lid = step01(0.35f, 0.75f, 0.60f * n.x + 0.80f * n.y) * step01(-0.10f, 0.20f, p.x);
+	c.alb = c.alb * mix(1.0f, 0.50f, lid); c.rough = mix(c.rough, std::fmax(c.rough, 0.86f), lid); c.damp *= mix(1.0f, 0.65f, lid);
+	return c;
+}
 #include "kernels.hpp"
