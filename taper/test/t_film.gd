@@ -257,6 +257,8 @@ func run(t: Node) -> void:
 	if not null in got:
 		var glow: Array = doll.map(func(x: MeshInstance3D) -> Variant: return x.get_surface_override_material(0).get_shader_parameter("gloss"))
 		t.ok(glow[2] < glow[1] * 0.5, "她那根线平时是黑的，反光比刀少一大半", glow)
+		var thin: Array = doll.map(func(x: MeshInstance3D) -> Variant: return x.get_surface_override_material(0).get_shader_parameter("thin"))
+		t.ok(thin == [0.0, 1.0, 0.0], "只有刀管着刀背那条窄边，不冒一串白点", thin)
 	# 新老两副身子都挂着、换着看：只给带记号的穿
 	room.skin.restore()
 	for x: MeshInstance3D in doll:
