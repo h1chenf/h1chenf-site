@@ -18,7 +18,7 @@ struct Timber {
 	float f0, fn;                                            // 细节从第几条到第几条
 };
 struct Feat { float k[10]; };
-enum { KNOT = 1, SPLIT, HOLE, GROOVE, CHOP, BITE, NAIL, SHINE, HOUSE, STAIN };
+enum { KNOT = 1, SPLIT, HOLE, GROOVE, CHOP, BITE, NAIL, SHINE, HOUSE, STAIN, SLICE };
 static float HAIR = 0;                                       // 出网格的时候，窄过这么多的干裂不刻进形里（减面会减成一坨烂的），只留给贴图
 static std::vector<Timber> WOOD;
 static std::vector<Feat> FEAT;
@@ -65,6 +65,11 @@ static inline float around(const Timber& w, float ang, const tim& q, float* lat)
 	float c = std::cos(ang * 0.01745329f), s = std::sin(ang * 0.01745329f);
 	*lat = -q.a * s + q.b * c;
 	return q.a * c + q.b * s;
+}
+static inline float slice_at(const Timber& w, const float* k, const tim& q) {              // 斜着劈的那个面：大于 0 的是劈掉的
+	float lat, o = around(w, k[1], q, &lat), c = std::fabs(std::cos(k[1] * 0.01745329f)), s = std::fabs(std::sin(k[1] * 0.01745329f));
+	float rim = std::fmin(w.ha / std::fmax(c, 0.02f), w.hb / std::fmax(s, 0.02f));
+	return q.t - k[2] - k[4] * lat - k[3] * (rim - o);
 }
 static float section(const Timber& w, const tim& q, float N, float u) {
 	float ha = w.ha * mix(1.0f, w.sa, u), hb = w.hb * mix(1.0f, w.sb, u);
@@ -232,6 +237,9 @@ static float timber(const Timber& w, tim q) {
 			float lip = q.t - k[2] + k[5] * (o - in) + 0.010f * bell(lat, ha * 0.45f) - 0.004f * gn(V(o * 30.0f, lat * 30.0f, k[2] * 9.0f), 631);
 			float back = (o - in - (q.t - k[2]) * sl + 0.006f * facets(V(o, lat, q.t), 0.06f, 632)) / std::sqrt(1.0f + sl * sl);
 			d = smax(d, smin(lip, back, 0.010f), 0.010f); break; }
+		case SLICE: {                                                                     // 头上斜着劈掉的一片：从哪一面、面上从哪儿开始劈、每深一米往前走几米、横着斜多少
+			float u = slice_at(w, k, q);
+			d = smax(d, (u + 0.012f * facets(V(q.a, q.b, q.t), 0.10f, 635) + 0.004f * chips(V(q.a, q.b, q.t), 0.03f, 636)) / std::sqrt(1.0f + sqr(k[3]) + sqr(k[4])), 0.005f); break; }
 		case BITE: {                                                                      // 缺了一口：朝哪边、t、半长、多深、横着多宽、乱数
 			float o = around(w, k[1], q, &lat), rim = std::fmin(ha / std::fmax(std::fabs(std::cos(k[1] * 0.01745329f)), 0.02f), hb / std::fmax(std::fabs(std::sin(k[1] * 0.01745329f)), 0.02f));
 			float e = std::sqrt(sqr((q.t - k[2]) / k[3]) + sqr(std::fmin(o - rim, 0.0f) / k[4]) + sqr(lat / k[5]));
@@ -336,7 +344,10 @@ static float polish(const Timber& w, const tim& q) {                            
 static inline float at_end(const Timber& w, const tim& q) {                                // 端面上：1，往里走三厘米就是 0。断茬不算
 	float a = (w.e0 < 2.5f || w.e0 == 4.0f) ? q.t + w.la0 * -q.a + w.lb0 * -q.b : 9.0f, b = (w.e1 < 2.5f || w.e1 == 4.0f) ? w.L - q.t - w.la1 * q.a - w.lb1 * q.b : 9.0f;
 	float x0 = w.e0 == 2.0f ? w.x0 : 0.0f, x1 = w.e1 == 2.0f ? w.x1 : 0.0f;
-	return std::fmax(step01(x0 + 0.012f, x0 * 0.6f + 0.002f, a), step01(x1 + 0.012f, x1 * 0.6f + 0.002f, b));
+	float s = std::fmax(step01(x0 + 0.012f, x0 * 0.6f + 0.002f, a), step01(x1 + 0.012f, x1 * 0.6f + 0.002f, b));
+	const Feat* f = FEAT.data() + (int)w.f0;
+	for (int i = 0; i < (int)w.fn; i++) if ((int)f[i].k[0] == SLICE) s = std::fmax(s, 0.75f * step01(-0.030f, -0.006f, slice_at(w, f[i].k, q) / std::sqrt(1.0f + sqr(f[i].k[3]))));
+	return s;
 }
 struct Grain { float r, h, h2, kn, rim, calm, end, ray, star, coil, swell; };                                 // 一点上的木纹：到芯子多远、硬不硬、节疤、磨光几成、是不是端面、放射的裂
 static Grain read_grain(const Timber& w, const tim& q, float N) {

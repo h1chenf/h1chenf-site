@@ -3,16 +3,21 @@
 每一座：line = 一串 (左右, 高低)，踩的面，照模型自己的原点；deck = 头一块板从哪儿起、末一块到哪儿；
 holes = 中间板没了的地方从哪儿到哪儿（宽过 25 厘米才写）。
 rock = 插进崖里的那几处 [左右, 高低, 多宽, 多高]，这几处后头的石头要留实；steps = 一级一级的踏步 [从哪儿, 到哪儿, 多高]。
-梯子没有面，climb = 爬的那条线两头各在哪 (左右, 高低, 前后)，step = 一级大概多高。"""
+梯子没有面，climb = 爬的那条线两头各在哪 (左右, 高低, 前后)，step = 一级大概多高。
+废梯井的件插进左右井壁里：wall = [左或右, 前后, 高低, 多宽, 多高]，井壁在 x = ±2。"""
 import json, os, struct, sys, warnings
 import numpy as np
 from ropeways import OUT, SETS
 
-import ropeways_sling, ropeways_gallery, ropeways_climb                      # noqa: F401  件都登记在 SETS 里
+import ropeways_sling, ropeways_gallery, ropeways_climb, ropeways_more       # noqa: F401  件都登记在 SETS 里
 
 HALF = {'zc_sling12': (6.0, .60), 'zc_sling8': (4.0, .35), 'zc_sling16': (8.0, .90)}
-FLAT = {'zc_gallery_strut': (-2, 2, 0, 0), 'zc_gallery_chain': (-2, 2, 0, 0), 'zc_gallery_gap': (-2, 2, 0, 0), 'zc_gallery_head': (-1, 1, 0, 0), 'zc_gallery_up1': (-2, 2, 0, 1), 'zc_gallery_up2': (-2, 2, 0, 2)}
-CLIMB = {'zc_ladder_log': dict(climb=[[.62, 0, 0], [-.62, 3.0, 0]], step=.36), 'zc_ladder_pole': dict(climb=[[0, 0, .15], [0, 4.0, -.75]], step=.35), 'zc_ladder_iron': dict(climb=[[0, 0, .17], [0, 4.0, .17]], step=.32), 'zc_ladder_rope': dict(climb=[[0, -6.0, .10], [0, 0, .05]], step=.38)}
+FLAT = {'zc_gallery_strut': (-2, 2, 0, 0), 'zc_gallery_chain': (-2, 2, 0, 0), 'zc_gallery_gap': (-2, 2, 0, 0), 'zc_gallery_head': (-1, 1, 0, 0), 'zc_gallery_up1': (-2, 2, 0, 1), 'zc_gallery_up2': (-2, 2, 0, 2),
+        'zc_gallery_dn1': (-2, 2, 0, -1), 'zc_gallery_dn2': (-2, 2, 0, -2), 'zc_gallery_rest': (-2, 2, 0, 0), 'zc_gallery_rib': (-2, 2.4, 0, .06), 'zc_gallery_hang': (-2, 2, 0, -.03), 'zc_gallery_tail': (-1, 1, 0, 0),
+        'zc_shaft_deck': (-2, .52, 0, 0), 'zc_shaft_tub': (-.88, .88, -.05, .13)}
+SHAFT = ('zc_shaft_deck', 'zc_shaft_tub')
+CLIMB = {'zc_ladder_log': dict(climb=[[.62, 0, 0], [-.62, 3.0, 0]], step=.36), 'zc_ladder_pole': dict(climb=[[0, 0, .15], [0, 4.0, -.75]], step=.35), 'zc_ladder_iron': dict(climb=[[0, 0, .17], [0, 4.0, .17]], step=.32), 'zc_ladder_rope': dict(climb=[[0, -6.0, .10], [0, 0, .05]], step=.38),
+         'zc_shaft_ladder': dict(climb=[[0, 0, 0], [0, 5.6, -.35]], step=.38, gap=[1.75, 3.45])}
 
 
 def read(path, ropes=True):
@@ -60,7 +65,7 @@ def line(name, T):
     n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
     T = T[n[:, 1] > .35 * np.linalg.norm(n, axis=1)]
     xs = np.arange(x0 + .02, x1, .04)
-    room = .34 if name == 'zc_gallery_up2' else .22
+    room = .34 if name in ('zc_gallery_up2', 'zc_gallery_dn2') else .22
     lo, hi = T[:, :, 0].min(1), T[:, :, 0].max(1)
     y = np.array([np.nanmedian([top_at(T[(lo <= x) & (hi >= x)], x, z, want(x) - room, want(x) + room) for z in (-.30, -.15, 0, .15, .30)]) for x in xs])
     holes, i = [], 0
@@ -80,12 +85,12 @@ def line(name, T):
     return [[round(float(a), 2), round(b, 3)] for a, b in zip(px, py)], deck, holes
 
 
-def treads(T):
-    """一级一级的踏步：[从哪儿, 到哪儿, 多高]"""
+def treads(T, rise=2):
+    """一级一级的踏步：[从哪儿, 到哪儿, 多高]。rise = 从左到右升多少（往下走就是负的）"""
     n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
     T = T[n[:, 1] > .8 * np.linalg.norm(n, axis=1)]
     xs = np.arange(-1.99, 2, .02)
-    y = np.array([np.nanmedian([top_at(T, x, z, (x + 2) / 2 - .4, (x + 2) / 2 + .4) for z in (-.3, -.1, .1, .3)]) for x in xs])
+    y = np.array([np.nanmedian([top_at(T, x, z, (x + 2) / 4 * rise - .4, (x + 2) / 4 * rise + .4) for z in (-.3, -.1, .1, .3)]) for x in xs])
     out, i = [], 0
     while i < len(xs):
         k = i + 1
@@ -137,8 +142,13 @@ if __name__ == '__main__':
                 continue
             T = read('%s/%s.glb' % (src, name))
             l, d, h = line(name, T)
-            out[name] = dict(line=l, deck=d, holes=h, **(dict(rock=rock(read('%s/%s.glb' % (src, name), False), -1.36)) if name in FLAT else {}))
-            if name == 'zc_gallery_up2':
-                out[name]['steps'] = treads(T)
-    s = '{\n' + ',\n'.join('  %s: %s' % (json.dumps(k), json.dumps(v)) for k, v in out.items()) + '\n}\n'
+            out[name] = dict(line=l, deck=d, holes=h)
+            W = read('%s/%s.glb' % (src, name), False)
+            if name in SHAFT:
+                out[name]['wall'] = [[side, *r] for side, x in (('左', -2.0), ('右', 2.0)) for r in rock(W[:, :, [2, 1, 0]], x)]
+            elif name in FLAT:
+                out[name]['rock'] = rock(W, -1.36)
+            if name in ('zc_gallery_up2', 'zc_gallery_dn2'):
+                out[name]['steps'] = treads(T, 2 if name.endswith('up2') else -2)
+    s = '{\n' + ',\n'.join('  %s: %s' % (json.dumps(k), json.dumps(v, ensure_ascii=False)) for k, v in out.items()) + '\n}\n'
     (open(sys.argv[2], 'w').write(s) if len(sys.argv) > 2 else print(s))

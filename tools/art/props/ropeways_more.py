@@ -244,12 +244,12 @@ SETS.update(zc_gallery_dn2=gallery_dn2)
 
 def gallery_rest(k):
     """歇脚的台子，4 米，比平常的栈道往外宽出去一截。底下两根撑从崖上同一个石眼里往两边张开，像个 V。靠里一条半圆木的长凳，坐得发亮，一头架在石头上。
-    右后头立着一根没砍枝的高树干，三米多高，往左上伸出一根枝，灯就吊在枝头上；放灯的绳子从枝头顺下来，拴在树干腰上的木橛子上。
+    右后头一根歪树干从台子边上长出去似的，往左歪着、一道弯到底，灯就吊在枝头上；放灯的绳子贴着树干绕两圈下来，拴在腰上的木橛子上。
     灯挂在 HOOK 那一点（灯和家什的 zc_lamp_cage，原点就是挂着它的那一点），灯芯离板面 2.2 米。原点在这一段正中、走的面上"""
     r = np.random.default_rng(613)
     k.cord('捆', .0235, old=.7); k.cord('灯', .0130, old=.8); k.cord('扎', .0145)
     N, FR = 'a', (.42, 1, 1)
-    HOOK = np.array([.42, 3.72, -.40])
+    HOOK = np.array([.42, 3.68, -.40])
     # 两根大梁和前头一根横木
     b1 = k.wood((-1.34, -.345, -1.95), (-1.40, -.335, 1.30), (0, 1, 0), .265, .270, N, 640, FR, kind=HEWN, edge=.022, wane=.06, facet=.0045, e1=SAWN, lb1=.10, soak1=.85, soak1l=.14, soak0=.9, soak0l=.7, seed=801, tone=.93)
     b2 = k.wood((1.26, -.350, -1.95), (1.33, -.355, 1.18), (0, 1, 0), .280, None, N, 640, FR, kind=ROUND, wane=.09, facet=.002, e1=AXED, x1=.07, soak1=.8, soak1l=.14, soak0=.9, soak0l=.7, seed=802, tone=.90)
@@ -305,18 +305,18 @@ def gallery_rest(k):
     e.shine(90, .62, .24, 1.0, .12).shine(90, 1.32, .20, .9, .11).split(86, .3, 1.5, .010, .06, 3).split(100, 1.1, 2.2, .012, .07, 4).split(290, .2, 1.6, .011, .06, 5).knot(1.0, 290, .026).knot(1.65, 60, .018)
     k.wood((-1.36, -.01, -.95), (-1.38, .235, -.94), (1, 0, 0), .240, None, N, 260, (1, 1, 1), kind=ROUND, wane=.08, facet=.002, e0=SAWN, e1=SAWN, seed=842, tone=.86, soak=.2).split(80, -.1, .4, .012, .06, 2).split(130, .0, .4, .008, .05, 3)
     k.rock((-.14, .105, -.94), (.44, .24, .34), (12, 0, 3), N, 300, edge=.03, seed=843, wane=.6, facet=.014, soak=.1, moss=.35, tone=.86)
-    # 挂灯的树干：脚下靠着右边那根梁，过了板面往上，到头分成两枝，往左上那枝长，另一枝早断了
-    M0, M1 = np.array([1.50, -.52, -.90]), np.array([1.66, 2.86, -.80])
-    m = k.wood(M0, M1, (0, 0, 1), .205, None, N, 1080, (.8, 1, 1), kind=ROUND, wane=.11, facet=.002, sa=.70, e0=SAWN, e1=ROTTEN, x1=.02, bowa=-.085, bowb=.03, wava=.045, wavb=.03, twist=.25, soak0=.7, soak0l=.6, seed=851, tone=.98)
-    m.split(75, .8, 2.4, .013, .07, 1).split(110, 1.9, 3.2, .010, .06, 2).split(160, .3, 1.5, .010, .06, 3).knot(1.35, 70, .026).knot(2.05, 120, .020).knot(2.75, 60, .022)
+    # 挂灯的树干：脚下靠着右边那根梁，往左歪着上去；半腰上原来的梢早断了，剩一截茬，旁边那根枝子接着往左弯出去，连成一道弯
+    M0, M1 = np.array([1.50, -.52, -.90]), np.array([1.19, 1.98, -.80])
+    m = k.wood(M0, M1, (0, 0, 1), .205, None, N, 800, (.8, 1, 1), kind=ROUND, wane=.11, facet=.002, sa=.80, e0=SAWN, e1=ROTTEN, x1=.20, bowa=-.040, bowb=.03, wava=.022, wavb=.03, twist=.25, soak0=.7, soak0l=.6, seed=851, tone=.98)
+    m.split(75, .8, 2.2, .013, .07, 1).split(110, 1.5, 2.7, .010, .06, 2).split(160, .3, 1.5, .010, .06, 3).knot(1.35, 70, .026).knot(2.05, 120, .020)
     n = m.at(m.L - .10)
-    arm = k.wood(n + [.03, -.10, 0], HOOK + [-.20, .11, .05], (0, 0, 1), .125, None, N, 620, (.9, 1, 1), kind=ROUND, wane=.13, facet=.002, sa=.46, e0=ROTTEN, x0=.02, e1=SNAPPED, x1=.05, bowa=-.115, bowb=.02, wava=.04, wavb=.03, twist=.3, seed=852, tone=1.0)
-    arm.split(85, .2, 1.1, .008, .04, 4).knot(.55, 100, .018).knot(.98, 60, .014)
-    top = k.wood(n + [-.02, -.08, -.01], n + [.27, .60, -.06], (0, 0, 1), .118, None, N, 340, (1, 1, 1), kind=ROUND, wane=.13, facet=.002, sa=.74, e0=ROTTEN, x0=.02, e1=SNAPPED, x1=.15, bowa=.03, seed=853, tone=.96)
-    top.split(70, .2, .8, .010, .05, 5)
-    for w, t, d, l, sd in ((arm, .78, (-.10, .24, .03), .040, 854), (m, 1.92, (.20, .15, .06), .050, 855), (arm, 1.18, (.02, -.15, .04), .030, 856)):      # 小枝早掰断了，留着茬
+    arm = k.wood(n + [.066, -.34, 0], HOOK + [-.17, .145, .05], (0, 0, 1), .170, None, N, 760, (.9, 1, 1), kind=ROUND, wane=.12, facet=.002, sa=.36, e0=ROTTEN, x0=.14, e1=SNAPPED, x1=.05, bowa=-.200, bowb=.02, wava=.028, wavb=.03, twist=.3, seed=852, tone=1.0)
+    arm.split(85, .3, 1.5, .009, .05, 4).split(250, .5, 1.6, .008, .04, 6).knot(.62, 100, .022).knot(1.25, 60, .016).knot(1.7, 110, .012)
+    top = k.wood(n + [.02, -.16, -.01], n + [.23, .30, -.06], (0, 0, 1), .128, None, N, 300, (1, 1, 1), kind=ROUND, wane=.13, facet=.002, sa=.80, e0=ROTTEN, x0=.02, e1=SNAPPED, x1=.13, bowa=.02, seed=853, tone=.96)
+    top.split(70, .2, .7, .010, .05, 5)
+    for w, t, d, l, sd in ((arm, 1.02, (.10, .20, .04), .036, 854), (m, 1.55, (.19, .13, .06), .048, 855), (arm, 1.62, (-.09, .13, -.03), .026, 856)):      # 小枝早掰断了，留着茬
         c = w.at(t, 0, 0)
-        k.wood(c, c + d, (0, 0, 1), l * 1.25, None, N, 110, (1, 1, 1), kind=ROUND, wane=.14, facet=.0012, sa=.72, e1=SNAPPED, x1=.035, seed=sd, tone=.95)
+        k.wood(c, c + d, (0, 0, 1), l * 1.25, None, N, 100, (1, 1, 1), kind=ROUND, wane=.14, facet=.0012, sa=.72, e1=SNAPPED, x1=.035, seed=sd, tone=.95)
     # 树干绑在台子上：贴着后头那根长木、右边那根梁各一道
     for y0, o, sd in ((-.13, np.array([1.52, -.135, -.725]), 1), (-.36, b2.at((-.84 - b2.Oz) / b2.Tz), 2)):
         c = m.at((y0 - m.Oy) / m.Ty)
@@ -325,15 +325,23 @@ def gallery_rest(k):
         else:
             q = crosslash(c, vec(m), .104, o, vec(b2), .140, .0235, (1.4, 1.8))
         tail(k, q, [.3, -.6, .5], .22 + .12 * sd, 60 + sd, '捆', N, sides=4, tol=.0085)
-    # 放灯的绳子：枝头上绕两圈，顺着枝子斜下来，拴在树干腰上的木橛子上，多的绕成一把挂着
+    # 放灯的绳子：枝头上绕两圈，贴着枝子、树干绕两圈下来，拴在树干腰上的木橛子上，多的绕成一把挂着
     R = k.cords['灯']['R']
-    th = float(np.interp(HOOK[0], arm.at(np.linspace(0, arm.L, 100))[::-1, 0], np.linspace(0, arm.L, 100)[::-1]))
+    th = float(np.interp(HOOK[0] + .040, arm.at(np.linspace(0, arm.L, 100))[::-1, 0], np.linspace(0, arm.L, 100)[::-1]))
     pg = m.at((1.22 - m.Oy) / m.Ty, 0, 0)
     peg = k.wood(pg + [-.02, .01, .02], pg + [-.10, .05, .235], (0, 1, 0), .050, None, N, 130, (1, 1, 1), kind=ROUND, wane=.10, facet=.0015, e1=AXED, x1=.02, seed=857, tone=1.1)
-    wr = arm.loop(th - .015, R, turns=2.5, start=pi * 1.0, pitch=.029, n=20)
+    wr = arm.loop(th, R, turns=2.5, start=0, pitch=-.029, n=20)
     pq = peg.loop(.165, R, turns=-3.2, start=pi * .5, pitch=.026, n=16)
-    drop = smooth(np.array([wr[0], wr[0] + [0, -.05, 0], HOOK + [0, -.10, 0], HOOK + [.004, -.20, 0]]), .02)
-    run = sag(wr[-1], pq[0], .05, 24)[1:-1]
+    drop = smooth(np.array([wr[0], wr[0] + [0, -.05, 0], [HOOK[0], HOOK[1] - .10, HOOK[2]], HOOK + [.004, -.20, 0]]), .02)
+
+    def hug(w, t0, t1, a0, turns, n=40):
+        """贴着木头面走：t0 到 t1，绕 turns 圈"""
+        t, g = np.linspace(t0, t1, n), a0 + np.linspace(0, turns, n) * 2 * pi
+        c, o = w.at(t), w.at(t, np.cos(g) * .30, np.sin(g) * .30)
+        return w.reach(o, c - o, .30) + unit(o - c) * R * .9
+    h1 = hug(arm, th - 2.5 * .029 - .05, .42, pi, .85)
+    h2 = hug(m, m.L - .30, (1.22 - m.Oy) / m.Ty + .10, pi + 2 * pi * .95, .80)
+    run = smooth(np.concatenate([wr[-1:], h1[1::3], h2[1::3], [pq[0]]]), .022)[1:-1]
     # 绳把：在橛子上来回绕的几个大圈
     c = peg.at(.185)
     loops = []
@@ -355,7 +363,7 @@ SETS.update(zc_gallery_rest=gallery_rest)
 
 def gallery_rib(k):
     """栈道过石棱的一段，4 米：石棱的头正好到路面这么高，顶上凿平了一块，踩出一溜浅槽，人就从石头上翻过去。左边三根圆木并着搭过来，头架在石头凿出来的台口里；
-    右边一整块厚木板，左头压着石头，右头搁在一根短梁上，当中踩得往下弯，旁边一条窄的补上。石头缝里楔着一根歪桩，绳子绕了几道，两头都断了。
+    右边一整块厚木板，左头压着石头，右头过了梁还伸出去四十公分，搭在下一段的板上，断头斜着劈掉一片，免得绊脚；旁边一条窄的补上。石头缝里楔着一根歪桩，绳子绕了几道，两头都断了。
     石棱往下的身子归崖壁那一路：把一根石棱（比如 zc_cliff_j）的顶放在 y = -1.0 上下，接在这块石头底下。原点在这一段正中、走的面上"""
     r = np.random.default_rng(614)
     k.cord('捆', .0225, old=.75); k.cord('扎', .0140)
@@ -383,11 +391,12 @@ def gallery_rib(k):
         last = p
     # 一道横着勒过去的绳：把几根圆木一上一下编在一起，绕在前头那根上
     # 右边：一整块厚板，旁边一条窄的
-    b2 = k.wood((1.50, -.300, -1.95), (1.57, -.285, .92), (0, 1, 0), .225, .230, N, 620, FR, kind=HEWN, edge=.020, wane=.06, facet=.0045, e1=ROTTEN, x1=.06, rot=.25, soak1=.9, soak1l=.2, soak0=.9, soak0l=.7, seed=882, tone=.88)
+    b2 = k.wood((1.50, -.212, -1.95), (1.57, -.196, .92), (0, 1, 0), .225, .230, N, 620, FR, kind=HEWN, edge=.020, wane=.06, facet=.0045, e1=ROTTEN, x1=.06, rot=.25, soak1=.9, soak1l=.2, soak0=.9, soak0l=.7, seed=882, tone=.88)
     b2.split(250, 1.8, 3.0, .014, .09, 3).split(20, 2.0, 2.9, .009, .06, 4).bite(225, 2.5, .13, .05, .09, 3)
-    socket(k, 1.50, -.302, .125, .130, (.56, .54, .46), N, 892, 340, roll=-4, tone=.62)
-    big = k.wood((.44, .012, .06), (2.00, -.078, .10), (.05, 1, 0), .82, .150, N, 1150, (.7, 1, 1), kind=BOARD, wane=.045, edge=.024, facet=.004, cup=-.010, e0=AXED, x0=.07, e1=SAWN, la0=.12, sa=1.04, bowb=-.030, warm=.5, tone=1.10, rot=.1, soak0=.3, soak0l=.2, soak1=.5, soak1l=.15, seed=893, pithb=-.10)
-    big.shine(90, .80, .62, 1.0, .24).split(86, .3, 1.7, .012, .09, 1).split(97, -.2, .7, .014, .10, 2).split(-84, .4, 1.6, .012, .09, 3).split(78, 1.0, 1.8, .010, .07, 4).knot(.95, 74, .034).knot(1.30, 108, .022).bite(-14, .70, .20, .05, .08, 5)
+    socket(k, 1.50, -.214, .125, .130, (.56, .54, .46), N, 892, 340, roll=-4, tone=.62)
+    big = k.wood((.42, -.022, .06), (2.44, .058, .12), (.05, 1, 0), .82, .150, N, 1350, (.7, 1, 1), kind=BOARD, wane=.045, edge=.024, facet=.004, cup=-.010, e0=AXED, x0=.07, e1=AXED, x1=.03, la0=.10, la1=.05, sa=1.04, sb=.68, bowb=-.026, warm=.5, tone=1.10, rot=.1, soak0=.3, soak0l=.2, soak1=.5, soak1l=.15, seed=893, pithb=-.10)
+    big.slice(90, big.L - .33, 3.2, -.20)
+    big.shine(90, .80, .62, 1.0, .24).split(86, .3, 1.7, .012, .09, 1).split(97, -.2, .7, .014, .10, 2).split(-84, .4, 1.6, .012, .09, 3).split(78, 1.2, 2.3, .010, .07, 4).knot(.95, 74, .034).knot(1.38, 108, .022).bite(-14, .70, .20, .05, .08, 5)
     nar = k.wood((.66, -.030, -.60), (1.99, -.048, -.66), (0, 1, 0), .34, .090, N, 330, (.6, .9, .9), kind=BOARD, wane=.024, edge=.016, e0=SAWN, e1=AXED, x1=.03, tone=.90, seed=894, soak1=.6, soak1l=.2)
     nar.shine(90, .7, .4, .5, .10).split(80, .5, 1.6, .010, .05, 6)
     # 厚板的钉：两根木钉楔进梁里
@@ -413,7 +422,7 @@ SETS.update(zc_gallery_rib=gallery_rib)
 def gallery_hang(k):
     """吊着的一段栈道，4 米：底下没有梁也没有撑，前后两根长木托着板，四根绳子从头顶上两根短梁直直垂下来吊住。左前那根是两股绞在一起的，当中别着一根绞棍；右前那根接过一回，打着结；
     短梁上还剩一截断了的，断下来的那半截搭在板边上往下垂。右头比左头低三公分，踩上去会晃。
-    两根短梁插在头顶的崖里，离板面 4.2 米：上头得有往外探的崖，或者是上一层栈道。原点在这一段正中、走的面上。骨架一串，从梁底下到板，板子当成一整块不拧"""
+    两根短梁插在头顶的崖里，离板面 4.2 米：上头得有往外探的崖，或者是上一层栈道。原点在这一段正中、走的面上。骨架一串，从梁底下到板，板子当成一整块不拧，风平常大的时候挪不到三厘米"""
     r = np.random.default_rng(615)
     k.cord('吊', .0245, old=.7); k.cord('扎', .0140)
     N, FR = 'a', (.42, 1, 1)
@@ -535,7 +544,7 @@ def gallery_hang(k):
     e = dangle(q[-1], q[-1] - q[-2] + [.0, 0, .3], 1.05, n=13, stiff=.2, seed=57, wob=.06)
     k.rope(join(q, e), '吊', N, sides=6, tol=.0045)
     k.fray(e[-1], e[-1] - e[-2], '扎', N, n=4, long=.20, scale=1.0, seed=58)
-    hang_rig(k, N, 'hang', [[0, y, 0] for y in (TOP - .10, 3.3, 2.4, 1.5, .7, -.15)], flat=[(-1.8, .30), (TOP - .32, 6)])
+    hang_rig(k, N, 'hang', [[0, y, 0] for y in (TOP - .10, 3.3, 2.4, 1.5, .7, -.15)], flat=[(-1.8, .30), (TOP - .32, 6)], much=.14)      # 人踩着走的板：风再大也只挪三厘米，挂着的绳头另由着色器晃
 
 
 # ---------------- 接石板路的尾巴 ----------------
@@ -775,3 +784,130 @@ def shaft_tub(k):
 
 
 SETS.update(zc_shaft_ladder=shaft_ladder, zc_shaft_deck=shaft_deck, zc_shaft_tub=shaft_tub)
+
+
+# ---------------- 会塌的一段（设定还没定，先只有形） ----------------
+
+def gallery_frail(k):
+    """会塌的脆栈道，4 米。设定还没定，先只起形：轻的人走过去没事，重的人踩上去才塌。
+    远看就认得出它脆：两头还是粗梁，当中三米只有两根胳膊细的杆子托着，往下坠了十来公分，杆子裂过、拿几根棍子绑着夹住；上头铺的是劈出来的薄片，有宽有窄、翘的断的，底下透光，挂着烂绳头和树皮。
+    _a 两头，一直在。_b 当中好的。_c 当中塌了以后剩下的：左边半截杆子连着几片薄板挂下去，右边只剩一小截，一根细绳还连着两头，当中吊着一片。
+    _d、_e、_f、_g 塌的时候往下掉的几块，摆在没塌以前的地方，换上 _c 的那一下从这儿往下掉。原点都是同一个：左右正中、走的面上"""
+    r = np.random.default_rng(631)
+    k.cord('捆', .0205, old=.8); k.cord('细', .0110, old=.9); k.cord('扎', .0120, old=.85)
+    FR = (.42, 1, 1)
+    X0, X1, ZF, ZB = -1.60, 1.58, .50, -.64                                 # 杆子搁在哪两根梁上，前后两根杆子在哪
+    dip = lambda x: -.135 * np.clip(1 - (np.asarray(x, float) - .02) ** 2 / 1.62 ** 2, 0, 1) ** .8
+    # ---- 两头 ----
+    b1 = k.wood((X0 - .03, -.212, -1.95), (X0 - .08, -.224, .84), (0, 1, 0), .232, None, 'a', 640, FR, kind=ROUND, wane=.11, facet=.002, sa=.9, e1=ROTTEN, x1=.10, rot=.4, soak1=.9, soak1l=.2, soak0=.9, soak0l=.7, seed=1301, tone=.88)
+    b2 = k.wood((X1 + .02, -.206, -1.95), (X1 + .09, -.215, .70), (0, 1, 0), .215, .225, 'a', 640, FR, kind=HEWN, edge=.022, wane=.07, facet=.0045, e1=SNAPPED, x1=.16, rot=.3, soak1=.9, soak1l=.2, soak0=.9, soak0l=.7, seed=1302, tone=.92)
+    b1.split(205, 1.9, 3.1, .016, .10, 1).split(330, 2.1, 3.0, .010, .07, 2).knot(2.3, 180, .024); b2.split(250, 1.7, 2.9, .016, .10, 3).split(20, 2.0, 2.8, .009, .06, 4)
+    for b, sd in ((b1, 1311), (b2, 1312)):
+        c = b.at(.62)
+        socket(k, c[0], c[1], .125, .130, (.56, .54, .46), 'a', sd, 300, roll=r.uniform(-7, 7), tone=.60)
+    # 两头梁上各剩几块厚一点的老板
+    for x, w, z0, z1, e, ex, pc in ((-1.86, .24, -1.12, .82, AXED, .03, 0), (-1.60, .22, -1.05, .74, ROTTEN, .06, 0), (1.64, .25, -1.10, .66, SNAPPED, .14, 0), (1.885, .20, -1.06, .84, SAWN, 0, 0)):
+        h = r.uniform(.036, .048)
+        p = k.wood((x - r.normal(0, .02), -h / 2 - .004, z0), (x + r.normal(0, .02), -h / 2 - .008, z1), (r.normal(0, .02), 1, 0), w, h, 'a', 200 if e != SNAPPED else 340, (.4, 1, 1), kind=BOARD, wane=.02, edge=.013, cup=r.normal(.002, .004), e0=SAWN, e1=e, x1=ex, rot=.35, tone=r.uniform(.74, .96), soak1=.9, soak1l=.25, seed=int(1320 + x * 10))
+        fit(r, p)
+
+    # ---- 杆子 ----
+    def pole(xa, xb, z, d, pc, sd, y=None, **kw):
+        y = y or (lambda x: float(dip(x)) - .020 - d / 2)
+        q = dict(e0=SAWN, e1=SAWN, wane=.13, facet=.002, wava=.012, wavb=.014, rot=.35, tone=.98, seed=sd); q.update(kw)
+        return k.wood((xa, y(xa), z), (xb, y(xb), z + .02), (0, 1, 0), d, None, pc, 420, (.7, 1, 1), kind=ROUND, **q)
+    DF, DB = .078, .070
+    f = pole(-1.99, 1.97, ZF, DF, 'b', 1331, bowb=-.135, sa=.86); g = pole(-1.97, 1.99, ZB, DB, 'b', 1332, bowb=-.135, sa=1.1)
+    f.split(90, 1.5, 2.6, .010, .03, 1).split(250, 1.7, 2.5, .012, .035, 2).knot(1.1, 260, .016).knot(3.0, 280, .014)
+    g.split(250, 1.2, 2.4, .010, .03, 3).knot(2.6, 270, .014)
+    # 裂过的那一处：两根短棍夹着，绑了三道
+    tie = k.cords['扎']['R']
+    for w, tc, z, ds, sd in ((f, 2.18, ZF, ((-.052, .046), (.050, .040)), 1341), (g, 1.62, ZB, ((.048, .042),), 1345)):
+        c0, c1 = w.at(tc - .40), w.at(tc + .44)
+        for i, (dz, d) in enumerate(ds):
+            k.wood(c0 + [-.06 * i, -.030 - .012 * i, dz], c1 + [.05 * i, -.026, dz * 1.05], (0, 1, 0), d, None, 'b', 150, (.8, 1, 1), kind=ROUND, wane=.14, facet=.002, sa=.8, e0=[AXED, SNAPPED][i], x0=.04, e1=[SNAPPED, AXED][i], x1=.05, seed=sd + i, tone=1.08)
+        for j, t in enumerate((tc - .30, tc + .02, tc + .33)):
+            c = w.at(t)
+            q = girdle([(c, w.ha), *[(c + [0, -.028, dz], d / 2) for dz, d in ds]], [1, 0, .02], tie, 2.4 + .5 * (j == 1), start=(0, 1, .3), n=16)
+            tail(k, q, [.2, -.5, .5 * np.sign(z)], .10 + .16 * (j == 1), sd + 20 + j, '扎', 'b', sides=4, tol=.006)
+
+    # ---- 薄片：好的时候 ----
+    def slat(x, w, z0, z1, pc, sd, h=None, y=0.0, yaw=0.0, roll=0.0, tip=0.0, e1=AXED, x1=.03, faces=110, up=None, a=None, b=None, **kw):
+        h = h or r.uniform(.015, .023)
+        a = np.array([x - yaw, float(dip(x)) + y - .020 + h / 2, z0]) if a is None else np.asarray(a, float)
+        b = np.array([x + yaw, float(dip(x)) + y - .020 + h / 2 + tip, z1]) if b is None else np.asarray(b, float)
+        up = (-np.sin(roll + float(dip(x + .05) - dip(x - .05)) / .1), 1, 0) if up is None else up
+        p = k.wood(a, b, up, w, h, pc, faces if e1 != SNAPPED else int(faces * 1.7), (.45, 1, 1), kind=BOARD, **dict(dict(wane=.012, edge=.006, facet=.0025, cup=r.normal(.004, .006), bowb=r.normal(0, .012), twist=r.normal(0, .08), rot=r.choice([.2, .4, .5]), e0=AXED, x0=.03, e1=e1, x1=x1, la1=r.normal(0, .2), tone=r.uniform(.72, 1.12), soak1=r.uniform(.4, .9), soak1l=.15, seed=sd), **kw))
+        if r.random() < .6: p.split(90 + r.uniform(-50, 50), p.L - r.uniform(.2, .8), p.L + .2, .007, .03, sd % 90 + 1)
+        if r.random() < .3: p.bite(r.choice([12, 168]), r.uniform(.4, .9) * p.L, r.uniform(.05, .12), .03, .03, sd % 90 + 2)
+        return p
+    x, i, row = X0 + .135, 0, []
+    while x < X1 - .20:
+        w = float(r.choice([.075, .095, .115, .135, .160], p=(.18, .24, .26, .20, .12)))
+        x += w / 2
+        ev = {3: 'gone', 6: 'snap', 9: 'curl', 11: 'gone', 12: 'gone', 14: 'skew', 17: 'half', 20: 'snap'}.get(i, '')
+        if ev != 'gone': row.append((x, w, ev, i))
+        x += w / 2 + r.uniform(.012, .045); i += 1
+    for x, w, ev, i in row:
+        z0, z1 = -1.00 + r.normal(0, .07), .78 + r.normal(0, .09)
+        kw = dict(yaw=r.normal(0, .025), roll=r.normal(0, .03))
+        if ev == 'snap': kw.update(e1=SNAPPED, x1=.14); z1 = .60
+        if ev == 'half': kw.update(e1=SNAPPED, x1=.16); z1 = -.10
+        if ev == 'curl': kw.update(tip=.10, bowb=-.05)
+        if ev == 'skew': kw.update(yaw=.10, tip=.02); z1 += .10
+        slat(x, w, z0, z1, 'b', 1350 + i, **kw)
+    # 一根细绳沿着前头那根杆子一上一下把薄片编住，断了两处；底下挂着绳头、树皮条
+    R = k.cords['细']['R']
+    for z, keep in ((ZF, ((0, 7), (8, 14), (15, 99))), (ZB, ((0, 99),))):
+        for a_, b_ in keep:
+            pts = []
+            for x, w, ev, i in row:
+                if not a_ <= i <= b_ or (ev == 'half' and z > 0): continue
+                y = float(dip(x)) - .020 + .024 + R
+                pts += [[x - w / 2 - .014, y - .07, z - .05], [x - w * .3, y, z - .012], [x + w * .3, y, z + .012], [x + w / 2 + .012, y - .07, z + .05]]
+            if len(pts) < 8: continue
+            q = smooth(np.array(pts), .02)
+            t = dangle(q[-1], [.2, -1, .2], r.uniform(.16, .5), n=8, stiff=.1, seed=int(70 + a_ + 9 * (z < 0)), wob=.08)
+            k.rope(join(q, t), '细', 'b', sides=4 if z > 0 else 3, tol=.007 if z > 0 else .012)
+    for x, l, sd in ((-1.02, .34, 81), (.58, .52, 83), (1.16, .20, 84)):
+        c = np.array([x, float(dip(x)) - .10, ZF + .02])
+        k.wood(c, c + [r.normal(0, .05), -l, .03], (0, 0, 1), .035, .007, 'b', 60, (.8, 1, 1), kind=BOARD, wane=.004, edge=.002, twist=.6, bowb=.03, e0=ROTTEN, e1=ROTTEN, x1=.03, seed=sd, tone=.7)
+
+    # ---- 塌了以后 ----
+    def hung(P, Q, z0, z1, d0, sd, **kw):                                    # 一截挂下去的杆子
+        return k.wood((*P, z0), (*Q, z1), (0, 0, 1), d0, None, 'c', 300, (.8, 1, 1), kind=ROUND, **dict(dict(wane=.13, facet=.002, e0=SNAPPED, x0=.09, e1=SNAPPED, x1=.13, wava=.014, bowa=.02, rot=.35, tone=.98, seed=sd), **kw))
+    y0 = lambda x: float(dip(x)) - .02 - .039
+    # 梁上还搁着的杆子头
+    pole(-1.99, -1.47, ZF, DF, 'c', 1401, e1=SNAPPED, x1=.12); pole(-1.97, -1.42, ZB, DB, 'c', 1402, e1=SNAPPED, x1=.10); pole(1.42, 1.97, ZF, DF, 'c', 1403, e0=SNAPPED, x0=.14); pole(1.49, 1.99, ZB, DB, 'c', 1404, e0=SNAPPED, x0=.06)
+    a = hung((-1.50, y0(-1.5) - .03), (-.83, -1.66), ZF + .01, .62, DF, 1411); b = hung((-1.45, y0(-1.45) - .03), (-1.02, -1.34), ZB, -.52, DB, 1412)
+    c = hung((1.47, y0(1.47) - .03), (1.24, -1.08), ZF, .40, DF, 1413, sa=.9)
+    # 还连着的薄片：上头几片两边都拴着，下头的只剩一边，耷拉着
+    def on(s, *ps, sd=0, w=.12, over=(.18, .20), one=0, droop=0, e1=AXED, x1=.03):
+        P, Q = ps
+        d = unit(Q - P)
+        if one: Q = P + unit(d + [.10 * one, -droop, 0]) * .95
+        d = unit(Q - P)
+        slat(0, w, 0, 0, 'c', 1420 + s, a=P - d * over[0], b=Q + d * over[1], up=(r.uniform(.2, .7) * (-1) ** s, .2, 1.0) if one else np.cross(d, unit(vec(a))), e1=e1, x1=x1)
+    for s, (ta, tb, w, ev) in enumerate(((.14, .12, .13, ''), (.33, .27, .10, ''), (.60, .52, .15, 'snap'), (.80, .72, .09, ''), (1.12, 0, .12, 'one'), (1.42, 0, .10, 'one2'))):
+        P = b.at(min(tb or .9, b.L)) + [.045, .01, 0]; Q = a.at(ta) + [.045, .01, 0]
+        if ev == 'one': on(s, Q, Q + [.1, -.8, .1], w=w, over=(.16, .0), one=1, droop=1.6)
+        elif ev == 'one2': on(s, Q, Q + [.0, -.8, -.3], w=w, over=(.10, -.25), one=-1, droop=2.2, e1=SNAPPED, x1=.12)
+        else: on(s, P, Q, w=w, e1=SNAPPED if ev == 'snap' else AXED, x1=.12 if ev == 'snap' else .03)
+    for s, (t, w, dr, sg) in enumerate(((.16, .13, .5, -1), (.42, .10, 1.2, -1), (.72, .15, 2.4, 1), (.98, .09, 3.0, -1))):
+        Q = c.at(t) + [-.045, .0, 0]
+        on(10 + s, Q, Q + [0, -.6, -.6], w=w, over=(.20, -.10), one=sg, droop=dr)
+    # 一根细绳还连着两头，当中吊着一片
+    L_, R_ = np.array([-1.47, y0(-1.5) + .05, ZF + .06]), np.array([1.45, y0(1.45) + .05, ZF + .05])
+    m = np.array([.18, -1.02, ZF + .02])
+    q = join(sag(L_, m, .22, 26), sag(m, R_, .20, 24))
+    k.rope(np.asarray(q), '细', 'c', sides=4, tol=.006)
+    slat(0, .13, 0, 0, 'c', 1440, a=m + [-.10, .13, -.06], b=m + [.17, -.66, .12], up=(.45, .15, 1), h=.020, e1=SNAPPED, x1=.10)
+    # ---- 往下掉的几块 ----
+    p = pole(-.95, .10, ZF, DF, 'd', 1451, e0=SNAPPED, x0=.12, e1=SNAPPED, x1=.14)
+    for j, (x, w) in enumerate(((-.78, .11), (-.52, .14), (-.30, .09), (-.08, .12))): slat(x, w, [-.2, -1.0, .1, -.9][j], .80, 'd', 1455 + j, yaw=r.normal(0, .06), e1=SNAPPED if j == 1 else AXED, x1=.12 if j == 1 else .03)
+    p = pole(-.30, 1.02, ZB, DB, 'e', 1461, e0=SNAPPED, x0=.10, e1=SNAPPED, x1=.12)
+    for j, (x, w) in enumerate(((.42, .13), (.66, .10))): slat(x, w, -1.0, [.1, .74][j], 'e', 1465 + j, yaw=r.normal(0, .06), e1=SNAPPED if j == 0 else AXED, x1=.14 if j == 0 else .03)
+    slat(.90, .15, -.98, .76, 'f', 1471, yaw=.05); slat(1.14, .10, -1.0, .70, 'g', 1472, yaw=-.04, e1=SNAPPED, x1=.12)
+
+
+SETS.update(zc_gallery_frail=gallery_frail)

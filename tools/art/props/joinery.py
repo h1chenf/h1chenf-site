@@ -21,7 +21,7 @@ PLAIN = dict(sa=1, sb=1, edge=.012, kind=0, seed=0, bowa=0, bowb=0, wava=.004, w
 SAWN, AXED, ROTTEN, SNAPPED, TENON, STAKE = range(6)
 BOARD, ROUND, HALF, HEWN, ROCK = range(5)
 HEMP, VINE, IRON = range(3)
-KNOT, SPLIT, HOLE, GROOVE, CHOP, BITE, NAIL, SHINE, HOUSE, STAIN = range(1, 11)
+KNOT, SPLIT, HOLE, GROOVE, CHOP, BITE, NAIL, SHINE, HOUSE, STAIN, SLICE = range(1, 12)
 f_, i_ = C.c_float, C.c_int
 
 
@@ -95,6 +95,11 @@ class Wood:
     def groove(self, t, wide, deep, side=-1, slant=0): return self.add(GROOVE, side, t, wide, deep, slant)
     def house(self, side, t, half, deep, slant=0): return self.add(HOUSE, side, t, half, deep, slant)
     def chop(self, ang, t, deep, rise, slope=.15): return self.add(CHOP, ang, t, deep, rise, slope)
+
+    def slice(self, ang, t, run, skew=0.0):
+        """头上斜着劈掉一片：ang = 从哪一面下刀，t = 那一面上从哪儿开始，run = 每深一米往前走几米，skew = 横着斜多少"""
+        return self.add(SLICE, ang, t, run, skew)
+
     def bite(self, ang, t, half, deep, wide, seed=1): return self.add(BITE, ang, t, half, deep, wide, seed)
     def nail(self, side, t, c, r=.011, proud=.004): return self.add(NAIL, side, t, c, r, proud)
     def shine(self, side, t, half, much=1.0, wide=.2): return self.add(SHINE, side, t, half, much, wide)

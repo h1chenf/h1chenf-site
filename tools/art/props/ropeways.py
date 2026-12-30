@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """吊桥、栈道、梯子、栏杆，一件一个函数：ropeways.py zc_sling12 [--form 只看形] [--size 2048] [--fine 2] [--rays 18] [--out 文件夹]
-头一组四件在这儿，后头的：吊桥在 ropeways_sling.py，栈道在 ropeways_gallery.py，梯子和栏杆在 ropeways_climb.py，都用这一条命令出。
+头一组四件在这儿，后头的：吊桥在 ropeways_sling.py，栈道在 ropeways_gallery.py，梯子和栏杆在 ropeways_climb.py，
+第二批（下坡的栈道、歇脚台、翻石棱、吊着的一段、接路的尾巴、废梯井、会塌的脆栈道）在 ropeways_more.py，都用这一条命令出。
 尺寸跟路和桥、崖壁和水岸对好的：左右一格 4 米，走的面 y = 0，路的正中 z = 0，z 朝镜头。"""
 from joinery import *
 
@@ -219,8 +220,8 @@ def span_rig(k, piece, S, foot, rails, n, reach=1.2):
     k.rig(piece, deck.bones + [b for h in hands for b in h[5].bones], skin)
 
 
-def hang_rig(k, piece, name, pts, flat=()):
-    """从上头垂下来的一串：骨头排在 pts 上（从上往下），只看在多高。flat = [(y0, y1)…] 这几段里头当成一整块，不许拧"""
+def hang_rig(k, piece, name, pts, flat=(), much=1.0):
+    """从上头垂下来的一串：骨头排在 pts 上（从上往下），只看在多高。flat = [(y0, y1)…] 这几段里头当成一整块，不许拧。much = 跟着晃几成（吊着让人踩的板要小，剩下几成钉在根上不动）"""
     pts = np.asarray(pts, float)
     c = Chain(name, pts, 1)
 
@@ -229,7 +230,7 @@ def hang_rig(k, piece, name, pts, flat=()):
         for a, b in flat:
             y = np.where((y < max(a, b)) & (y > min(a, b)), (a + b) / 2, y)
         J, W = c.at(np.interp(-y, -pts[:, 1], np.arange(len(pts))))
-        return blend((J, W, np.ones(len(v))))
+        return blend((J, W, np.full(len(v), much)), (np.zeros_like(J), np.tile([1.0, 0.0], (len(v), 1)), np.full(len(v), 1 - much))) if much < 1 else blend((J, W, np.ones(len(v))))
     k.rig(piece, c.bones, skin)
 
 
