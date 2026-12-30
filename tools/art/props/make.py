@@ -1,36 +1,30 @@
 #!/usr/bin/env python3
-"""做成游戏里能用的：make.py zc_stone [--size 1024] [--fine 1] [--out 文件夹]
+"""做成游戏里能用的：make.py zc_stone [--size 1024] [--fine 1 快看] [--rays 6] [--out 文件夹]
 出 <out>/models/<套>.glb 和 <out>/tex/<套>_alb.jpg、_nor.png、_arm.jpg。一套几块合一张贴图。"""
-import argparse, time
+import argparse, glob, runpy, time
 from concurrent.futures import ThreadPoolExecutor
 from lib import *
 
-# 套名：贴图多大；每一件：形状、三角数、贴图多细（1 是平均）、网格格子多密（米）、缝里看多远（米）
-# close = 底也封上；split = 一起做的几块从哪几个 x 切开，切完各自挪到自己脚下的正中
-SETS = {
-    'zc_stone': dict(size=2048, pieces=[
-        dict(src='stone_a', faces=4200, dense=1.0, step=0.007, far=0.45),
-        dict(src='stone_b', faces=3400, dense=0.9, step=0.008, far=0.45),
-        dict(src='stone_c', faces=1900, dense=1.25, step=0.005, far=0.20, close=True, split=[-0.09, 0.40]),
-    ]),
-    'zc_road': dict(size=2048, pieces=[
-        dict(src=x, faces=5200, dense=[1.0, 1.0, 0.45], step=0.010, far=0.40, window={0: (-0.012, 4.012), 1: (-0.66, 0.09), 2: (-1.10, 1.56)}, shift=[-2.0, 0, 0], front=True, wet=True) for x in ('ground_a', 'ground_b')
-    ]),
-    'zc_wood': dict(size=2048, pieces=[
-        dict(src='wood_a', faces=2200, dense=1.0, step=0.0055, far=0.25),
-        dict(src='wood_b', faces=3600, dense=1.0, step=0.0050, far=0.25),
-    ]),
-    'zc_tree': dict(size=2048, pieces=[
-        dict(src='tree_a', faces=5900, dense=1.0, step=0.009, far=0.45, thick=True, rain=(40000, 0.012, 260, 0.998)),
-    ]),
-}
+# 每条串自己的清单在 sets/ 里，一条串一个文件；怎么写见 sets/nature.py
+def read_sets():
+    got, who = {}, {}
+    for p in sorted(glob.glob(os.path.join(HERE, 'sets', '*.py'))):
+        for k, v in runpy.run_path(p)['SETS'].items():
+            assert k not in got, '套名 %s 在 %s 和 %s 里都有，改一个' % (k, who[k], os.path.basename(p))
+            got[k], who[k] = v, os.path.basename(p)
+    return got
+
 
 if __name__ == '__main__':
     a = argparse.ArgumentParser()
-    a.add_argument('set'); a.add_argument('--size', type=int); a.add_argument('--fine', type=int, default=1); a.add_argument('--out', default=os.path.join(OUT, 'kit')); a.add_argument('--rays', type=int, default=20)
+    a.add_argument('set'); a.add_argument('--size', type=int); a.add_argument('--fine', type=int, default=2); a.add_argument('--out', default=os.path.join(OUT, 'kit')); a.add_argument('--rays', type=int)
     a.add_argument('--padding', type=int, default=6)
     o = a.parse_args()
+    SETS = read_sets()
+    if o.set not in SETS:
+        raise SystemExit('没有这一套：%s。有的是：%s' % (o.set, '、'.join(SETS)))
     S = SETS[o.set]
+    rays = o.rays or S.get('rays', 20)
     size = o.size or S['size']
     t0 = time.time()
     say = lambda x: print('%5.1f 秒　%s' % (time.time() - t0, x), flush=True)
@@ -70,7 +64,7 @@ if __name__ == '__main__':
         n = normals(v, f, src)
         t = tangents(v, f, uv, n)
         s.rain(*p.get('rain', ()))
-        parts.append(bake(s, v, f, uv, n, t, size * o.fine, rays=o.rays, ao_reach=p['far']))
+        parts.append(bake(s, v, f, uv, n, t, size * o.fine, rays=rays, ao_reach=p['far']))
         cut = [-1e9] + p.get('split', []) + [1e9]
         for x0, x1 in zip(cut[:-1], cut[1:]):
             mid = v[f].mean(1)[:, 0]
@@ -79,7 +73,7 @@ if __name__ == '__main__':
                 lo, hi = w['v'].min(0), w['v'].max(0)
                 w['v'] = w['v'] - [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2]
             w['v'] = w['v'] + np.float32(p.get('shift', [0, 0, 0]))
-            out.append(('%s_%s' % (o.set, 'abcdefghijkl'[len(out)]), dict(w, f=g)))
+            out.append(('%s_%s' % (o.set, 'abcdefghijklmnopqrstuvwxyz'[len(out)]), dict(w, f=g)))
         say('%s 烘好了，%d 个像素' % (p['src'], len(parts[-1][0])))
     write_maps(o.set, os.path.join(o.out, 'tex'), size, o.fine, parts)
     write_glb(os.path.join(o.out, 'models', o.set + '.glb'), o.set, out)
