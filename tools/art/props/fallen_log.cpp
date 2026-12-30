@@ -7,7 +7,7 @@ static int LOG; static v3 FRONT;                                    // 横着的
 struct conk { v3 c, o, t; float a, b, th, tip; int seed; };        // 一朵硬蘑菇：长在哪儿、朝哪边伸、横着的方向、半边宽、伸出来多长、多厚、往下耷拉多少
 static std::vector<conk> CONK;
 static int plant(int sd) {
-	LOG = thread({{-1.62f, 0.06f, -0.84f, 0.235f}, {-1.12f, 0.195f, -0.60f, 0.280f}, {-0.62f, 0.275f, -0.33f, 0.305f}, {-0.08f, 0.280f, -0.09f, 0.318f}, {0.46f, 0.310f, 0.24f, 0.330f}, {0.96f, 0.345f, 0.50f, 0.350f}, {1.34f, 0.385f, 0.70f, 0.385f}, {1.62f, 0.410f, 0.85f, 0.425f}}, 611, {0.018f, 0.12f, false, 0.0f, 0.22f, 0, 0.55f});
+	LOG = thread({{-1.62f, 0.400f, -0.84f, 0.235f}, {-1.12f, 0.345f, -0.60f, 0.270f}, {-0.62f, 0.235f, -0.33f, 0.290f}, {-0.08f, 0.130f, -0.09f, 0.310f}, {0.46f, 0.215f, 0.24f, 0.330f}, {0.96f, 0.345f, 0.50f, 0.355f}, {1.34f, 0.420f, 0.70f, 0.390f}, {1.62f, 0.455f, 0.85f, 0.430f}}, 611, {0.018f, 0.12f, false, 0.0f, 0.22f, 0, 0.55f});
 	const strand& q = T[LOG]; FRONT = norm(cross(q.k[3], V(0, 1, 0))); if (FRONT.z < 0) FRONT = FRONT * -1.0f;
 	// 顶上一截断枝、背后一截
 	int a = thread({{-0.80f, 0.42f, -0.43f, 0.120f}, {-0.86f, 0.66f, -0.45f, 0.094f}, {-1.00f, 0.86f, -0.44f, 0.080f}, {-1.20f, 0.99f, -0.40f, 0.070f}}, 612, {0.016f, 0.40f, true, 0.0f, 0.8f}); T[a].tear = 0.7f; fray(a, 4, 1.5f, 613);
@@ -35,7 +35,7 @@ static float hollow(v3 p, float s, float a, float b, float r, float d, float& en
 	d = smax(d, (s - right) * 0.40f, 0.016f); d = smax(d, (left - s) * 0.40f, 0.016f); end = std::fmin(end, std::fmax(std::fmin(right - s, s - left), 0.0f) + 0.02f);
 	const float w = std::max(rot_wall(th, s, step01(L - 0.7f, L - 0.2f, s)), 0.040f) * 0.86f; d = smax(d, -(d0 + w), 0.016f);
 	{                                                               // 当中塌下去的窟窿：顺着木纹长，边上一条一条的
-		float x = (s - 1.52f) / 0.40f, y = std::remainder(deg - 72.0f, 360.0f) / 46.0f, g = 0.34f * gn(V(s * 2.6f, deg * 0.022f, 0.3f), 975) + 0.22f * gn(V(s * 5.0f, deg * 0.11f, 0.8f), 976);
+		float x = (s - 1.90f) / 0.56f, y = std::remainder(deg - 88.0f, 360.0f) / 84.0f, g = 0.34f * gn(V(s * 2.6f, deg * 0.022f, 0.3f), 975) + 0.22f * gn(V(s * 5.0f, deg * 0.11f, 0.8f), 976);
 		if (std::fabs(x) < 1.5f && std::fabs(y) < 1.6f) { float o = 1.0f + g - std::sqrt(x * x + y * y); d = smax(d, o * 0.16f, 0.018f); if (o > -0.22f) end = std::fmin(end, 0.10f); }
 	}
 	if (-d0 > 0.42f * w) end = std::fmin(end, 0.08f);

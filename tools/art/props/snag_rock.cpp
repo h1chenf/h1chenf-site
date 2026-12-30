@@ -10,6 +10,11 @@ static float whole(v3 p) {                                         // 没劈开�
 	for (auto& f : F) d = smax(d, dot(e, norm(V(f[0], f[1], f[2]))) - f[3], 0.035f);
 	return d * 0.92f;
 }
+// 左半块：一面墙一样立着，上头还往外探一点；顶上差不多是平的，往树根那边慢慢高上去
+static float cliff(v3 p) {
+	static const float F[][6] = {{-1.50f, 0.60f, 0.0f, -0.975f, -0.220f, 0.04f}, {-1.20f, 1.40f, 0.0f, -0.10f, 0.985f, 0.12f}, {-1.64f, 1.36f, 0.2f, -0.72f, 0.66f, 0.20f}, {-1.36f, 0.6f, 0.62f, -0.70f, -0.06f, 0.71f}, {-0.7f, 0.6f, 0.90f, 0.02f, 0.08f, 0.997f}, {-0.7f, 1.27f, 0.74f, -0.05f, 0.70f, 0.71f}, {-1.36f, 0.6f, -0.62f, -0.70f, 0.02f, -0.71f}, {-0.7f, 0.6f, -0.86f, 0.02f, 0.10f, -0.995f}, {-0.6f, 1.30f, -0.60f, 0.05f, 0.78f, -0.62f}, {-1.50f, 0.16f, 0.3f, -0.80f, -0.52f, 0.28f}};
+	float d = -9; for (auto& f : F) d = smax(d, dot(p - V(f[0], f[1], f[2]), norm(V(f[3], f[4], f[5]))), 0.035f); return d * 0.95f;
+}
 static v3 tip(v3 p, float px, float deg) { float a = deg * 0.01745329f, c = std::cos(a), s = std::sin(a), x = p.x - px; return V(px + x * c + p.y * s, -x * s + p.y * c, p.z); }      // 把歪倒的那半扳回原位
 static float layers(v3 q, float d, int s) {                        // 岩层是斜的，只在几处崩出台阶；顶上让雨水冲出几道沟；棱上磕掉的角
 	if (d > 0.18f || d < -0.20f) return d;
@@ -25,12 +30,12 @@ static float layers(v3 q, float d, int s) {                        // 岩层是�
 static float split_at(v3 q) { return q.x - 0.06f - 0.09f * gn(V(0.4f, q.y * 1.6f, q.z * 1.6f), 851) - 0.030f * gn(V(1.4f, q.y * 6.0f, q.z * 6.0f), 852); }      // 劈开的面
 static float stone(v3 p) {
 	v3 l = tip(p, -1.10f, -8.0f), r = tip(p, 1.10f, 17.0f);
-	float a = whole(l), b = whole(r); a = layers(l, smax(a, split_at(l) + 0.02f, 0.03f), 1); b = layers(r, smax(b, -split_at(r) + 0.02f, 0.03f), 2);
+	float a = cliff(p), b = whole(r); a = layers(l, smax(a, split_at(l) + 0.02f, 0.03f), 1); b = layers(r, smax(b, -split_at(r) + 0.02f, 0.03f), 2);
 	return std::fmin(a, b) * 0.80f;
 }
-static void hug(int t, float from = 0.0f) {                        // 根贴着石头爬：离石头远了拽回来，埋进去了顶出来
+static void hug(int t, float from = 0.0f, float to = 1.0f) {                        // 根贴着石头爬：离石头远了拽回来，埋进去了顶出来
 	strand& q = T[t]; float keep = q.till, S = q.s.back();
-	for (int n = 0; n < 5; n++) for (size_t i = 0; i < q.p.size(); i++) if (q.s[i] > from * S && q.p[i].y > 0.02f) {
+	for (int n = 0; n < 5; n++) for (size_t i = 0; i < q.p.size(); i++) if (q.s[i] > from * S && q.s[i] < to * S && q.p[i].y > 0.02f) {
 		v3 p = q.p[i]; const float h = 0.012f; float d = stone(p); if (d > 0.45f) continue;
 		v3 g = norm(V(stone(p + V(h, 0, 0)) - stone(p - V(h, 0, 0)), stone(p + V(0, h, 0)) - stone(p - V(0, h, 0)), stone(p + V(0, 0, h)) - stone(p - V(0, 0, h))));
 		q.p[i] = p - g * clampf((d / 0.80f - 0.42f * q.r[i]) * 0.7f, -0.07f, 0.07f);
@@ -47,7 +52,7 @@ static int plant(int sd) {
 	peg(a, 0.55f, -8, 0.45f, 0.26f, 0.074f, 0.054f, 245); peg(a, 0.79f, 14, -0.25f, 0.22f, 0.050f, 0.036f, 247);
 	SCAR.push_back({V(-0.10f, 1.98f, 0.22f), V(-0.25f, 0.15f, 1.0f), V(0, 1, 0), 0.075f, 1.2f, 0.034f, 0.055f}); SCAR.push_back({V(0.22f, 1.62f, 0.16f), V(0.8f, 0.1f, 0.7f), V(0, 1, 0), 0.055f, 1.2f, 0.030f, 0.0f});      // 憋出来的瘤
 	bend r{0.030f, 0.30f, false, 0.030f, 0.7f, 1, 1.0f};
-	hug(thread({{0.02f, 1.90f, 0.02f, 0.140f}, {-0.16f, 1.81f, 0.06f, 0.158f}, {-0.44f, 1.63f, 0.14f, 0.142f}, {-0.80f, 1.37f, 0.28f, 0.116f}, {-1.16f, 1.02f, 0.44f, 0.094f}, {-1.40f, 0.56f, 0.60f, 0.075f}, {-1.56f, 0.10f, 0.70f, 0.060f}, {-1.70f, -0.16f, 0.78f, 0.046f}}, 251, r), 0.30f);
+	hug(thread({{0.02f, 1.90f, 0.02f, 0.140f}, {-0.18f, 1.82f, 0.07f, 0.158f}, {-0.50f, 1.67f, 0.20f, 0.142f}, {-0.86f, 1.57f, 0.38f, 0.120f}, {-1.16f, 1.47f, 0.62f, 0.102f}, {-1.36f, 1.20f, 0.84f, 0.088f}, {-1.44f, 0.84f, 0.80f, 0.076f}, {-1.62f, 0.52f, 0.68f, 0.068f}, {-1.66f, 0.20f, 0.70f, 0.058f}, {-1.82f, -0.16f, 0.76f, 0.044f}}, 251, r), 0.24f, 0.66f);      // 过了石头前头的沿往下挂，到底下才离开石头
 	int f = thread({{0.03f, 1.70f, 0.04f, 0.120f}, {0.02f, 1.50f, 0.20f, 0.132f}, {-0.05f, 1.24f, 0.46f, 0.116f}, {-0.24f, 0.94f, 0.74f, 0.092f}, {-0.38f, 0.52f, 0.92f, 0.074f}, {-0.36f, 0.14f, 1.02f, 0.060f}, {-0.46f, -0.14f, 1.12f, 0.044f}}, 252, r); hug(f, 0.34f);
 	hug(thread({{-0.05f, 1.22f, 0.50f, 0.070f}, {0.10f, 0.96f, 0.70f, 0.066f}, {0.16f, 0.60f, 0.84f, 0.058f}, {0.12f, 0.28f, 0.92f, 0.050f}, {0.24f, -0.12f, 1.06f, 0.036f}}, 253, r), 0.12f);      // 从前头那根上岔出来的
 	hug(thread({{0.04f, 1.86f, 0.00f, 0.130f}, {0.22f, 1.74f, 0.03f, 0.146f}, {0.50f, 1.49f, 0.10f, 0.126f}, {0.88f, 1.20f, 0.26f, 0.099f}, {1.24f, 0.80f, 0.46f, 0.077f}, {1.42f, 0.32f, 0.62f, 0.058f}, {1.58f, -0.12f, 0.70f, 0.042f}}, 254, r), 0.30f);

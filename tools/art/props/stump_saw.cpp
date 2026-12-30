@@ -1,4 +1,4 @@
-// 锯过的老树桩：前头先锯进去一多半，再从后头高一指的地方锯过来，中间剩一溜没锯透，树倒的时候自己撕断了，立着一排毛茬。
+// 锯过的老树桩：前头先锯进去一多半，再从后头高一指的地方锯过来，中间剩一溜没锯透，树倒的时候自己撕断了，只立着一片高的、两三个矮茬。
 // 锯面朝镜头斜着，年轮、放射的裂口看得清，芯子烂了个黑窟窿；树皮跟木头脱开了一圈，右前头让斧子砍过几下。人走了很多年了。
 #include "quick.hpp"
 static const box BOX = {{-1.32f, -0.22f, -1.00f}, {1.30f, 0.86f, 1.12f}};
@@ -10,10 +10,11 @@ static float cut_at(v3 p, int& zone) {                              // 离锯面
 	const float u = across(p), h = dot(p - V(0, 0.500f, 0), UP); float d = h;
 	if (u > 0.030f) { zone = 0; d = h + 0.003f * gn(V(p.x * 3.0f, 0.1f, p.z * 3.0f), 992); }
 	else if (u < -0.030f) { zone = 1; d = h - 0.042f + 0.003f * gn(V(p.x * 3.0f, 2.1f, p.z * 3.0f), 992); }
-	else {                                                          // 左边三成那儿撕得最长，往两头矮下去
+	else {                                                          // 没锯透的那一溜：只剩左边三成那儿一片高的、两三个矮茬，别处都齐根折了
 		zone = 2; const cell a = worley(V(p.x * 34.0f, 0.2f, p.z * 26.0f), 993, 0.95f), b = worley(V(p.x * 88.0f, 0.6f, p.z * 80.0f), 994, 0.95f);
-		const float e = std::sqrt(sat(1.0f - sqr(u / 0.034f))), tuft = std::exp(-sqr((p.x + 0.13f) / 0.080f)) + 0.30f * std::exp(-sqr((p.x - 0.17f) / 0.05f)), pick = rnd(a.id);
-		const float tall = std::max(0.010f + e * (0.022f * pick + 0.190f * tuft * (0.15f + 0.85f * pick * pick) + 0.016f * rnd(b.id)) - (0.010f + 0.05f * tuft) * a.f1, 0.0f); d = (h - 0.026f - tall) * 0.30f;      // 一根根竖着的丝，不是一排锥子
+		auto shard = [&](float x0, float w, float H, float lean) { const float x = p.x - x0 - lean * std::max(h, 0.0f) + 0.004f * gn(V(p.x * 60.0f, h * 9.0f, p.z * 50.0f), 995); return H * std::pow(sat(1.0f - std::fabs(x) / w), 0.55f); };
+		const float e = std::sqrt(sat(1.0f - sqr(u / 0.034f))), up = std::max(std::max(shard(-0.130f, 0.040f, 0.215f, -0.20f), shard(-0.083f, 0.022f, 0.095f, 0.12f)), std::max(shard(0.075f, 0.017f, 0.040f, 0.0f), std::max(shard(0.205f, 0.026f, 0.066f, 0.20f), shard(-0.275f, 0.015f, 0.030f, 0.0f))));
+		const float low = 0.012f * gn(V(p.x * 9.0f, 0.7f, 0.4f), 1016), tall = e * up * (0.84f + 0.16f * rnd(a.id)) + 0.004f * rnd(b.id) - (0.002f + 0.10f * up) * a.f1; d = (h - 0.022f - low - std::max(tall, -0.004f)) * 0.34f;
 	}
 	return d;
 }
