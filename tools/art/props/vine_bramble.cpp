@@ -13,7 +13,7 @@ static float knees(const strand& q, float s, float u, float v, float r) {      /
 	return 0.98f + big * 0.09f * std::cos(5.0f * th + 0.6f * std::sin(9.0f * s + q.seed)) + 0.17f * std::exp(-sqr(e / (0.010f + 0.4f * r)));
 }
 // 一拱：从（x0，z0）拱到（x1，z1），最高 h，走到 top 成到顶。先直着往上冲，过了顶慢慢坠下来；末了那 lie 成贴着地拖一截，梢扎进土里。
-// 隔一拃拐一下，不是一条圆弧。upto = 走到几成就断了
+// 弯得顺，隔一拃轻轻拐一下，不是一条圆弧。upto = 走到几成就断了
 static int arch(float x0, float z0, float x1, float z1, float h, float top, float lie, float r0, float r1, int seed, float upto = 1.0f, float wave = 0.015f) {
 	dice d(seed * 37 + 5); std::vector<pin> c; const float dx = x1 - x0, dz = z1 - z0, w0 = d(0.0f, 6.28f), w1 = d(0.0f, 6.28f), land = 1.0f - lie; const int n = std::max(8, (int)std::lround((std::fabs(dx) + 1.6f * h) / 0.13f));
 	for (int i = 0; i <= n; i++) {
@@ -22,7 +22,7 @@ static int arch(float x0, float z0, float x1, float z1, float h, float top, floa
 		float y = i == 0 ? -0.10f : i == n ? -0.045f : h * up + on * d(-wave, wave) + 0.030f * h * std::sin(9.0f * u + w0); if (i && i < n) y = std::max(y, 0.012f);
 		c.push_back({x0 + dx * x + on * (d(-wave, wave) + 0.03f * std::sin(7.0f * u + w1)), y, z0 + dz * x + on * (d(-wave, wave) + 0.05f * std::sin(6.0f * u + w0)), mix(r0, r1, u)});
 	}
-	return thread(c, seed, {0.006f, 0.34f, upto < 1.0f, 0.030f, 1.2f, 2, 0.6f, 0.04f});
+	return thread(c, seed, {0.006f, 0.14f, upto < 1.0f, 0.030f, 1.2f, 2, 0.6f, 0.04f});
 }
 // 倒钩刺：长在棱上，尖往根那边钩
 static void thorns(int t, float f0, float f1, float every, int seed) {

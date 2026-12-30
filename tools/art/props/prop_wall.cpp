@@ -11,9 +11,9 @@ static float brow(float x) {      // 墙头塌成什么样
 static int plant(int sd) {
 	BK.clear(); dice d(sd + 70);
 	for (int pass = 0; pass < 3; pass++) for (int i = 0; i < 5000; i++) {
-		const float r = pass == 0 ? d(0.26f, 0.36f) : pass == 1 ? d(0.16f, 0.25f) : d(0.09f, 0.14f), x = d(-2.9f, 2.95f), y = d(-0.2f, 5.6f); if (pass == 0 && i > 60) break; bool ok = true;
+		const float r = pass == 0 ? d(0.32f, 0.44f) : pass == 1 ? d(0.19f, 0.30f) : d(0.10f, 0.15f), x = d(-2.9f, 2.95f), y = d(-0.2f, 5.6f); if (pass == 0 && i > 60) break; bool ok = true;
 		for (const block& b : BK) if (sqr(b.x - x) + sqr(b.y - y) < sqr(0.86f * (b.r + r))) { ok = false; break; }
-		if (ok) BK.push_back({x, y, r, d(0.0f, 0.055f), d(-0.16f, 0.16f), d(-0.20f, 0.14f), (int)BK.size() + 1, false, {}});
+		if (ok) BK.push_back({x, y, r, d(0.0f, 0.026f), d(-0.16f, 0.16f), d(-0.20f, 0.14f), (int)BK.size() + 1, false, {}});
 	}
 	for (block& b : BK) {
 		b.on = b.y / 1.35f + 0.10f < brow(b.x);
@@ -31,12 +31,12 @@ static float extra(v3 p, float d, spot* h, bool) {
 	const float X = p.x + 0.020f * gn(p * V(3.1f, 3.1f, 1.0f), 881) + 0.008f * gn(p * V(9, 9, 3), 882), Y = 1.35f * (p.y + 0.020f * gn(p * V(3.1f, 3.1f, 1.0f), 883) + 0.008f * gn(p * V(9, 9, 3), 884)); float e = 0.30f;
 	for (const block& b : BK) if (b.on) {
 		const float dx = X - b.x, dy = Y - b.y; if (dx * dx + dy * dy > sqr(b.r * 1.6f + 0.35f)) continue;
-		float q = -9; for (const v3& c : b.cut) q = smax(q, dx * c.x + dy * c.y - c.z + 0.013f, 0.030f);
-		const float bulge = 0.10f * (dx * dx + dy * dy) / b.r, k = b.seed * 1.3f;
+		float q = -9; for (const v3& c : b.cut) q = smax(q, dx * c.x + dy * c.y - c.z + 0.007f, 0.022f);
+		const float bulge = 0.05f * (dx * dx + dy * dy) / b.r, k = b.seed * 1.3f;
 		q = smax(q, p.z + b.z + bulge + 0.012f - b.tx * dx * 0.5f - b.ty * dy * 0.5f - 0.014f * gn(V(p.x * 5.0f, p.y * 5.0f, k), 885) - 0.005f * gn(V(p.x * 17.0f, p.y * 17.0f, k), 886), 0.022f); q = smax(q, -0.46f - p.z + 0.02f * gn(V(p.x * 4.0f, p.y * 4.0f, k), 887), 0.03f);
 		e = std::min(e, q * 0.80f);
 	}
-	const float core = smax(p.y - std::min(std::min(brow(p.x - 0.20f), brow(p.x + 0.20f)), std::min(brow(p.x - 0.10f), brow(p.x + 0.10f))) + 0.16f, std::fabs(p.z + 0.26f) - 0.13f, 0.03f) * 0.35f; e = std::min(e, core);      // 里头填的碎料，挡住从后头漏过来的光
+	const float core = smax(p.y - std::min(std::min(brow(p.x - 0.20f), brow(p.x + 0.20f)), std::min(brow(p.x - 0.10f), brow(p.x + 0.10f))) + 0.16f, std::fabs(p.z + 0.215f + 0.012f * gn(p * V(4, 4, 1), 889)) - 0.175f, 0.03f) * 0.35f; e = std::min(e, core);      // 里头填的碎料，挡住从后头漏过来的光
 	if (e < d) h->mat = 2;
 	return std::min(d, e);
 }
