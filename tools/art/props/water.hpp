@@ -20,7 +20,7 @@ static void flood() {
 	for (int k = 0; k < nz; k++) for (int i = 0; i < nx; i++) {
 		v3 p = V(BOX.lo.x + i * h, BOX.hi.y, BOX.lo.z + k * h);
 		for (int s = 0; s < 400 && p.y > BOX.lo.y; s++) { float d = body(p); if (d < 0.0006f) break; p.y -= std::fmax(d * 0.85f, 0.0010f); }
-		top[(size_t)k * nx + i] = p.y;
+		top[(size_t)k * nx + i] = std::fmax(p.y, BOX.lo.y);
 	}
 	std::vector<float> w(top.size(), 1e9f);
 	typedef std::pair<float, int> at;

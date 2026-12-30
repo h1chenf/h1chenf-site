@@ -11,6 +11,12 @@
 #define ROCK_BED(p) (p).y                                             // 整块山石的岩层往哪边斜
 #define ROCK_LIP(p) 9.0f                                              // 离上沿往下多远：上沿挂着黑水痕
 #endif
+#ifndef LAST_COAT
+#define LAST_COAT(p, n, c)                                            // 最后再罩一层什么（水线上的一圈黑、绿苔）
+#endif
+#ifndef LODE
+#define LODE(p) 0.0f                                                  // 石头里的白筋：1 就在筋上
+#endif
 static thread_local hit AT;                                           // 眼下这一点是谁的
 static float bed(v3 p) {
 	if (AT.kind == 3) { const laid& q = LAID[AT.id]; v3 e = to_block(p, BLOCK[AT.id], q); return e.y + 0.18f * e.x * (rnd1(BLOCK[AT.id].seed, 71) - 0.5f) + BLOCK[AT.id].seed * 0.37f + 0.010f * gn(p * 3.0f, 72); }
@@ -121,6 +127,7 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 	}
 	c.alb = mix(c.alb, V(0.080f, 0.102f, 0.050f) * (1.0f + 0.8f * gn(p * 75.0f, 335) + 0.5f * edge) * mix(1.0f, 0.35f, cave), 0.85f * moss);
 	c.rough = mix(c.rough, 0.96f, 0.85f * moss);
+	LAST_COAT(p, n, c);
 	float h = pond(p);
 	if (h < 0.05f) {                                                                 // 水边一圈湿的，发黑；水本身又黑又滑，亮不亮看天
 		float rim = step01(0.016f, 0.0f, h);

@@ -1,0 +1,16 @@
+{
+  "land": {"tex": "@STOCK@/tex", "path": false, "bank": false, "back": false, "water": -0.24, "water_z": [-40, 18]},
+  "items": [
+    {"glb": "/tmp/bed/hop.glb", "tex": "@STOCK@/tex", "at": [0, 0, 0], "wet": 0.85, "lift": 0.8, "bump": 1.3, "name": "bed"},
+    {"glb": "@MODELS@/zc_slab_end.glb", "tex": "@TEX@", "at": [-6.2, 0, 0], "damp": 1, "wet": 0.5},
+    {"glb": "@LIB@/模型/zc_road.glb", "piece": "_b", "tex": "@LIB@/贴图", "at": [-10.2, 0, 0], "damp": 1, "wet": 0.5, "name": "r1"},
+    {"glb": "@LIB@/模型/zc_road.glb", "piece": "_b", "tex": "@LIB@/贴图", "at": [6, 0, 0], "damp": 1, "wet": 0.5, "name": "r2"},
+    {"glb": "@LIB@/模型/zc_road.glb", "piece": "_a", "tex": "@LIB@/贴图", "at": [10, 0, 0], "damp": 1, "wet": 0.5, "name": "r3"},
+    {"glb": "@MODELS@/zc_hop_ford.glb", "tex": "@TEX@", "at": [0, 0, 0], "damp": 1, "wet": 0.5}
+  ],
+  "shots": [
+    {"name": "play", "view": 10.5, "at": [0, 0, 0], "hero": [-1.45, 0.1], "wait": 6},
+    {"name": "near", "view": 3.2, "at": [-1.8, 0, 0.2], "foot": 0.46, "dof": false, "wait": 6},
+    {"name": "near2", "view": 3.2, "at": [1.9, 0, 0.2], "foot": 0.46, "dof": false, "wait": 6}
+  ]
+}

@@ -22,9 +22,22 @@ def smooth(a, b, x):
     return t * t * (3 - 2 * t)
 
 
+def clods(x, z, seed, size):                                                # 一坨一坨的泥块：离最近那个点越近越高
+    r = np.random.RandomState(seed)
+    jx, jz, jh = r.rand(97, 89), r.rand(97, 89), r.rand(97, 89)
+    a, b = np.floor(x / size).astype(int), np.floor(z / size).astype(int)
+    out = np.zeros(x.shape)
+    for i in (-1, 0, 1):
+        for k in (-1, 0, 1):
+            u, v = a + i, b + k
+            q = np.hypot((u + jx[u % 97, v % 89]) - x / size, (v + jz[u % 97, v % 89]) - z / size)
+            out = np.maximum(out, jh[u % 97, v % 89] * np.clip(1 - (q / 0.62) ** 2, 0, 1))
+    return out
+
+
 def bed(line, gaps, water, front=1.55, x0=-16.0, x1=16.0):
-    X = np.arange(x0, x1 + 1e-6, 0.10)
-    Z = np.concatenate([np.arange(-34, -8, 1.0), np.arange(-8, -2.4, 0.35), np.arange(-2.4, 4.2, 0.10)])
+    X = np.arange(x0, x1 + 1e-6, 0.07)
+    Z = np.concatenate([np.arange(-34, -8, 1.0), np.arange(-8, -2.4, 0.30), np.arange(-2.4, 4.2, 0.07)])
     x, z = np.meshgrid(X, Z)
     px, py = np.array(line, float).T
     walk = np.interp(X, px, py)
@@ -42,19 +55,31 @@ def bed(line, gaps, water, front=1.55, x0=-16.0, x1=16.0):
     lip = front + 0.16 * noise(x * 0.9, 0 * z, 7)
     fz = fz - 1.05 * np.maximum(z - lip, 0) ** 1.25 - 0.10 * smooth(-0.1, 0.4, z - lip)
     y = np.where(z < 0, y, fz)
+    y = y + (0.11 * clods(x, z, 11, 0.47) + 0.05 * clods(x, z, 13, 0.19)) * np.clip((-z - 1.0) / 1.0, 0, 1) + (0.10 * clods(x, z, 17, 0.36) + 0.05 * clods(x, z, 19, 0.17)) * smooth(0.9, 1.4, z)
     y = np.where((z > -0.98) & (z < 0.95), np.minimum(y, walk[None] - 0.62), y)      # 路自己占着的地方，地让开
     y = np.maximum(y, water - 1.2)
     gx, gz = np.gradient(y, X, axis=1), np.gradient(y, Z, axis=0)
     n = np.stack([-gx, np.ones_like(y), -gz], -1)
     n /= np.linalg.norm(n, axis=-1, keepdims=True)
-    t = np.stack([np.ones_like(y), gx, np.zeros_like(y)], -1)
-    t /= np.linalg.norm(t, axis=-1, keepdims=True)
-    u = np.concatenate([np.zeros((len(Z), 1)), np.cumsum(np.hypot(np.diff(x, axis=1), np.diff(y, axis=1)), 1)], 1)
-    v = np.concatenate([np.zeros((1, len(X))), np.cumsum(np.hypot(np.diff(z, axis=0), np.diff(y, axis=0)), 0)], 0)
     a = (np.arange(len(Z) - 1)[:, None] * len(X) + np.arange(len(X) - 1)[None]).ravel()
     f = np.concatenate([np.stack([a, a + len(X), a + 1], 1), np.stack([a + 1, a + len(X), a + len(X) + 1], 1)])
-    flat = lambda q: q.reshape(-1, q.shape[-1]).astype(np.float32)
-    return dict(v=flat(np.stack([x, y, z], -1)), n=flat(n), t=np.concatenate([flat(t), np.full((x.size, 1), 1.0, np.float32)], 1), uv=flat(np.stack([u, v], -1) / 2.0), f=f.astype(np.int32))
+    # 贴图按面朝哪边分三向贴，陡坎上才不会拉成一条一条
+    P, M = np.stack([x, y, z], -1).reshape(-1, 3), n.reshape(-1, 3)
+    m = np.abs(M[f].mean(1)) * [1.0, 1.25, 1.0]
+    k = m.argmax(1)
+    V, N, T, U, F, at = [], [], [], [], [], 0
+    for axis, (i, j, tan) in {0: (2, 1, (0, 0, 1)), 1: (0, 2, (1, 0, 0)), 2: (0, 1, (1, 0, 0))}.items():
+        g = f[k == axis]
+        if not len(g):
+            continue
+        w, back = np.unique(g, return_inverse=True)
+        q, h = P[w], M[w]
+        t = np.array(tan, float) - h * (h @ np.array(tan, float))[:, None]
+        t /= np.linalg.norm(t, axis=1, keepdims=True)
+        V.append(q); N.append(h); T.append(np.concatenate([t, np.ones((len(q), 1))], 1)); U.append(np.stack([q[:, i], q[:, j]], 1) / 2.0 + axis * 0.37); F.append(back.reshape(-1, 3) + at)
+        at += len(q)
+    c = lambda q: np.concatenate(q).astype(np.float32)
+    return dict(v=c(V), n=c(N), t=c(T), uv=c(U), f=np.concatenate(F).astype(np.int32))
 
 
 if __name__ == '__main__':
