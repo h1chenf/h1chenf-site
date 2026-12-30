@@ -28,5 +28,5 @@ px = min(103.0, 1920 / (x + 0.5)); view = tall * 1.10 + 0.55
 shot = dict(view=round(view, 3), at=[round((x - 0.5) / 2, 3), 0, 0], foot=round(0.40 / view, 3), hero=[0.0, 0.0], size=[1920, int(view * px)], dof=False)
 if 1920 / px > x + 1:                                         # 东西少，画面就窄一点
     shot['size'][0] = int((x + 1.0) * px)
-json.dump({'land': {'tex': '@STOCK@/tex'}, 'items': items, 'shots': [dict(shot, name='row'), dict(shot, name='black', black=True)]}, open(o.out, 'w'), ensure_ascii=False, indent=1)
+json.dump({'land': {'tex': '@STOCK@/tex'}, 'items': items, 'shots': [dict(shot, name='row'), dict(shot, name='black', black=True, floor=True, fov=3)]}, open(o.out, 'w'), ensure_ascii=False, indent=1)
 print('%d 件，一排 %.1f 米' % (len(items), x))

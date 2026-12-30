@@ -26,7 +26,11 @@ def near(self, name, build=True):
         f.argtypes = self.L.bake.argtypes
         self.L.bake = f
 lib.Shape.__init__ = near
-lib.bake.__defaults__ = (max([q.get('reach', 0.09) for q in want]),) + lib.bake.__defaults__[1:]
+bake = lib.bake
+def bake_(shape, *a, **k):
+    k['reach'] = shape.piece.get('reach', 0.09)
+    return bake(shape, *a, **k)
+lib.bake = bake_
 
 
 # ---------------- 三：减面之前先把要紧的地方撑大，减完再缩回来 ----------------
@@ -71,8 +75,8 @@ def crumbs(v, f, least=0.03):
 # 洞口、檐底是从下往上看得见的：多看一个仰着头的方向，檐底才不会缺一块
 import inspect
 src = inspect.getsource(lib.in_sight)
-assert '[-4, 8, 20]' in src and 'range(2)' in src
-exec(compile(src.replace('[-4, 8, 20]', '[-16, -4, 8, 20]').replace('range(2)', 'range(6)'), lib.__file__, 'exec'), lib.__dict__)      # 缝里头多留一圈，走近了斜着瞟也不漏光
+assert '[-6, -2, 2,' in src and 'range(2)' in src
+exec(compile(src.replace('[-6, -2, 2,', '[-18, -14, -10, -6, -2, 2,').replace('range(2)', 'range(4)'), lib.__file__, 'exec'), lib.__dict__)      # 缝里头多留两圈，走近了斜着瞟也不漏光
 
 
 # ---------------- 二：一件按看得见多少拆成几截去摊，摊完再合回来 ----------------
@@ -107,7 +111,7 @@ def seen(v, f, look, rounds=8, least=60):
     return lev[lab]
 
 
-def unwrap(meshes, size, padding=6, cost=5.0, density=None):
+def unwrap(meshes, size, padding=6, cost=5.0, density=None, strips=None):
     import xatlas
     at, back = xatlas.Atlas(), []
     for i, (v, f) in enumerate(meshes):

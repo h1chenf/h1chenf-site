@@ -20,6 +20,8 @@ uniform float wet : hint_range(0.0, 1.0) = 0.5;
 uniform float fuzz : hint_range(0.0, 2.0) = 0.6;     // 逆光里绒毛的亮边多亮
 uniform float grown : hint_range(-1.0, 1.0) = 0.0;   // 往外多长一点（正）、往里缩一点（负）：同一块石头不同地方可以调
 
+uniform float water_top = -1000.0;                   // 水面多高
+
 varying vec3 v_t;
 varying vec3 v_b;
 varying vec3 v_n;
@@ -32,6 +34,14 @@ float luma(vec3 c) {
 }
 
 void vertex() {
+	// 倒影是从水底下往上拍的：水底下那一截压到水面上，跟底下那块石头一个算法，不然苔跟石头会错开
+	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	if (CAMERA_POSITION_WORLD.y < water_top && w.y < water_top) {
+		vec3 up = normalize(MODEL_MATRIX[1].xyz);
+		up = abs(up.y) > 0.3 ? up : vec3(0.0, 1.0, 0.0);
+		w += up * ((water_top - w.y) / up.y);
+		VERTEX = (inverse(MODEL_MATRIX) * vec4(w, 1.0)).xyz;
+	}
 	v_n = normalize((VIEW_MATRIX * vec4(MODEL_NORMAL_MATRIX * NORMAL, 0.0)).xyz);
 	v_t = normalize((VIEW_MATRIX * vec4(MODEL_NORMAL_MATRIX * TANGENT, 0.0)).xyz);
 	v_b = normalize((VIEW_MATRIX * vec4(MODEL_NORMAL_MATRIX * BINORMAL, 0.0)).xyz);
