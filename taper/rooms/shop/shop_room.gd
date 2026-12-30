@@ -50,7 +50,7 @@ func build() -> void:
 
 ## 墨落在哪儿：楼板、窗台、外头的街。
 func height(x: float) -> float:
-	return 0.0 if x < HALF else (SILL if x < HALF + 0.5 else STREET)
+	return 0.0 if x < HALF else (SILL if x < HALF + 0.16 else STREET)         # 画出来的窗台就这么宽；碰撞的多垫出去一截，是给翻窗的人踩的
 
 
 func dress_solid(_b: StaticBody3D, _r: Rect2, _z_back: float, _z_front: float) -> void:
