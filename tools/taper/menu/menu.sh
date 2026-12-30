@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# 把标题、选档、停住、设置这几页用的字体、窗、笔画重做一遍，写进 taper/ui/menu/。一分钟。要 numpy、scipy、shapely、pillow、fonttools、brotli，下字体要 npm。
-# 用法：bash tools/taper/menu/menu.sh [type|windows|strokes]      不写就全做
+# 把标题、选档、停住、设置这几页用的字体、窗、笔画重做一遍，写进 taper/ui/menu/；游戏的图标也在这儿画，写进 taper/。一分钟。要 numpy、scipy、shapely、pillow、skia-python、fonttools、brotli，下字体要 npm。
+# 用法：bash tools/taper/menu/menu.sh [type|windows|strokes|icon]      不写就全做
 set -e
 cd "$(dirname "$0")"
 WORK="${MENU_WORK:-/tmp/taper_menu}"
@@ -17,4 +17,5 @@ if [ "$only" = all ] || [ "$only" = type ]; then
 fi
 if [ "$only" = all ] || [ "$only" = windows ]; then python3 windows.py; fi
 if [ "$only" = all ] || [ "$only" = strokes ]; then python3 strokes.py; fi
+if [ "$only" = all ] || [ "$only" = icon ]; then python3 icon.py; fi
 echo "做好了。接着跑：godot --headless --path taper --import；bash taper/check.sh menu"

@@ -81,7 +81,7 @@ func _go(x: float, fast: bool = false) -> Dictionary:
 		for s: Dictionary in teach.spots:
 			if s["a"] <= 0.0:
 				continue
-			var r: Rect2 = teach.lay(s, m.hud.least(28))["rect"]
+			var r: Rect2 = teach.lay(s, m.hud.least(teach.SIZE))["rect"]
 			if lie.any(func(o: Rect2) -> bool: return o.intersects(r)):
 				seen["叠"] = s["id"]
 			lie.append(r)
@@ -264,7 +264,7 @@ func _names() -> void:
 	teach._input(InputEventKey.new())
 	t.ok(_keys("vault") == PackedStringArray(["空格"]), "放下手柄又写键盘的", _keys("vault"))
 	Keys.row("run")[1].clear()
-	t.ok(_keys("run").is_empty() and teach.lay({"id": "run", "x": 0.0}, 28)["bits"].is_empty(), "没有键的，这一句不写")
+	t.ok(_keys("run").is_empty() and teach.lay({"id": "run", "x": 0.0}, teach.SIZE)["bits"].is_empty(), "没有键的，这一句不写")
 	Keys.reset()
 	await t.ticks(1)
 
@@ -286,7 +286,7 @@ func _fits() -> void:
 				teach.with_pad = pad
 				await t.ticks(2)
 				var foot: float = m.cam.unproject_position(h.global_position).y
-				var px: int = m.hud.least(28)
+				var px: int = m.hud.least(teach.SIZE)
 				least = minf(least, px * m.get_viewport().get_final_transform().get_scale().y)
 				var near: Array = teach.spots.filter(func(s: Dictionary) -> bool: return absf(s["x"] - h.position.x) < 2.0 and teach._due(s))
 				if near.is_empty():
@@ -296,9 +296,17 @@ func _fits() -> void:
 					if not Rect2(Vector2.ZERO, m.hud.size).grow(-6.0).encloses(r) or r.position.y < foot + 20.0:
 						bad.append("%s %s %s" % [a[0], s["id"], r])
 			t.ok(bad.is_empty() and least >= 14.9, "窗口 %s，%s的几句都在屏幕里、在脚底下，字不小于 15 个点" % [w, "手柄" if pad else "键盘"], [bad, snappedf(least, 0.1)])
-	teach.with_pad = false
 	m.get_window().size = SIZES[0]
 	await t.ticks(2)
+	for x: float in [36.9, 75.9]:                # 石阶口那句写在石阶上，两头不出石阶的边。石阶多宽照 tools/taper/world/chapter1.py 的 stairs
+		_at("upper", x, ["walk", "run"])
+		for pad: bool in [false, true]:
+			teach.with_pad = pad
+			var near: Array = teach.spots.filter(func(s: Dictionary) -> bool: return s["id"] == "down" and absf(s["x"] - h.position.x) < 1.0)
+			var r: Rect2 = teach.lay(near[0], m.hud.least(teach.SIZE))["rect"]
+			var side: Array = [-1.15, 1.15].map(func(w: float) -> float: return m.cam.unproject_position(Vector3(x + w, 7.0, -21.4) - m.room.origin).x)
+			t.ok(r.position.x > side[0] and r.end.x < side[1], "%s，下石阶那句不出石阶的边" % ("手柄" if pad else "键盘"), [r, side])
+	teach.with_pad = false
 
 
 ## 存盘、读回来一样；老存档里没有这一项，读得了。

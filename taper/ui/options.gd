@@ -111,6 +111,12 @@ func _refresh() -> void:
 		_cells[a][1].text = "左摇杆" if Keys.walks(a) else Keys.say_pad(a)
 
 
+## 换了一家的手柄。这页正开着，键名当场换过来；正等他按键就先不动，按完了自己会重写。
+func renamed() -> void:
+	if visible and waiting.is_empty():
+		_refresh()
+
+
 func _wait(action: String, kind: String) -> void:
 	_refresh()
 	waiting = [action, kind]
@@ -171,8 +177,8 @@ func _took_pad(at: Array) -> void:
 	if at == ["b", int(JOY_BUTTON_START)]:
 		back()
 	elif waiting[1] == "key":
-		_note.text = "这一格是键盘的，按键盘上的键；手柄 Start 不改了"
+		_note.text = "这一格是键盘的，按键盘上的键；手柄 %s 不改了" % Keys.say_at(["b", JOY_BUTTON_START])
 	elif not Keys.rebind_pad(waiting[0], at):
-		_note.text = "这个键用不了，换一个；手柄 Start 不改了"
+		_note.text = "这个键用不了，换一个；手柄 %s 不改了" % Keys.say_at(["b", JOY_BUTTON_START])
 	else:
 		_kept("记下了")

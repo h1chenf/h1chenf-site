@@ -109,6 +109,9 @@ func _ready() -> void:
 	picks.keep = not alone
 	picks.load_kept(self)
 	save.on = not alone
+	Input.joy_connection_changed.connect(func(device: int, on: bool) -> void: _met_pad(Keys.plugged(device, on)))
+	for device: int in Input.get_connected_joypads().slice(0, 1):
+		_met_pad(Keys.hold(device))
 	take_slot(settings.slot, false)
 	hud.help = not args.has("title")        # 从标题进来，看见的就是给玩家的样子
 	if args.has("title"):
@@ -651,6 +654,17 @@ func _fade() -> void:
 
 
 # ---------------- 按键（打斗以外的） ----------------
+
+## 他动了哪个手柄，键名就照那家印的写（core/keys.gd 的 PRINTED）。
+func _input(e: InputEvent) -> void:
+	if e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf(e.axis_value) > 0.5):
+		_met_pad(Keys.hold(e.device))
+
+
+func _met_pad(other: bool) -> void:
+	if other:
+		options.renamed()
+
 
 func _unhandled_input(e: InputEvent) -> void:
 	var j: InputEventJoypadButton = e as InputEventJoypadButton
