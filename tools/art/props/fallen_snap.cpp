@@ -43,6 +43,7 @@ static const rend TOP = {{{-24, 17, 2.16f, 0.35f}, {12, 16, 1.86f, -0.6f}, {-62,
 #define REND(t, s, a, b, r, d, end) ((t) == STUMP ? tear_off(TOP, s, a, b, r, d, end) : (t) == BUTT ? tear_off(END, s, a, b, r, d, end) : (d))
 static const int PLANTED = plant(7);
 #define MOSS(p, up) (0.60f * (up) + 0.95f * step01(0.55f, 0.02f, (p).y) - 0.92f)
+#define TEXEL 0.0032f
 #include "deadwood.hpp"
 const hide HIDE = {0.050f, 0.20f, 0.020f, 0.012f, 0.4f, 0.8f};
 static float cover(v3 q, const spot& h) {

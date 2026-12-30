@@ -59,6 +59,7 @@ static float torn_open(int t, v3 p, float d) { return t > 2 || p.y < 0.02f || p.
 #define EXTRA
 #define RAW_TONE 1.95f
 #define MOSS(p, up) (0.50f * (up) + 0.95f * step01(0.55f, 0.0f, (p).y) + 0.25f * step01(0.2f, -0.5f, (p).x) - 0.92f)
+#define TEXEL 0.0035f
 #include "deadwood.hpp"
 const hide HIDE = {0.050f, 0.20f, 0.021f, 0.013f, 0.40f, 0.9f};
 static float extra(v3 p, float d, spot* h, bool) {

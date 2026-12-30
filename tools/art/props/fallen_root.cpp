@@ -62,6 +62,7 @@ static int plant(int sd) {
 static const int PLANTED = plant(4);
 #define EXTRA
 #define MOSS(p, up) (0.95f * (up) - 0.42f - 0.5f * step01(1.2f, 1.9f, (p).x))      // 苔长在树干朝上那面，根盘上没有
+#define TEXEL 0.0040f
 #include "deadwood.hpp"
 const hide HIDE = {0.052f, 0.25f, 0.024f, 0.016f, 0.30f, 0.7f};
 static rock lodged(float az, float l, float n, float r, float sy, int seed) { float a = az * 0.01745329f; return {disc(std::cos(a) * l, std::sin(a) * l, n), r, 1.0f, sy, 1.0f, seed}; }

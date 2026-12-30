@@ -32,6 +32,7 @@ static int plant(int sd) {
 	return (int)T.size();
 }
 static const int PLANTED = plant(14);
+#define TEXEL 0.0030f
 #include "deadwood.hpp"
 const hide HIDE = {0.046f, 0.17f, 0.015f, 0.008f};
 // 皮只剩背风的那面和靠根的一截；迎风的一面早让风沙磨光了

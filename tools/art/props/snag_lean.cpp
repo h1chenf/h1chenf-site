@@ -35,6 +35,7 @@ static int plant(int sd) {
 static const int PLANTED = plant(12);
 #define EXTRA
 #define MOSS(p, up) (0.85f * (up) + 0.35f * step01(2.2f, 0.4f, (p).y) - 0.62f)      // 干是横的，朝天那面长满了苔
+#define TEXEL 0.0037f
 #include "deadwood.hpp"
 const hide HIDE = {0.048f, 0.21f, 0.019f, 0.012f, 0.40f, 0.8f};
 static float extra(v3 p, float d, spot* h, bool) {                 // 根底下拔起来的那块土：连着根悬着，下半边是空的

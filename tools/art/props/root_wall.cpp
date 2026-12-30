@@ -34,6 +34,7 @@ static int plant(int sd) {
 static const int PLANTED = plant(6);
 #define EXTRA
 #define MOSS(p, up) (0.50f * (up) + 0.55f * step01(0.55f, 0.0f, (p).y) - 0.74f)
+#define TEXEL 0.0031f
 #include "deadwood.hpp"
 #include "flags.hpp"
 const hide HIDE = {0.040f, 0.17f, 0.012f, 0.007f, 0.45f, 0.6f};

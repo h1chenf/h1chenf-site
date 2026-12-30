@@ -209,12 +209,37 @@ static float boulder(v3 p, const rock& q) {
 #ifndef STONE_TONE
 #define STONE_TONE 0.33f                                                                           // 石头多白
 #endif
+#ifndef STONE_RUN
+#define STONE_RUN 0.46f                                                                            // 石头上雨水走过的几道有多黑（1 = 看不出来）
+#endif
+#ifndef STONE_PIT
+#define STONE_PIT 0.0f                                                                             // 石头面上磨出来的浅窝、蚀坑多深（路面那种灰岩写 1）
+#endif
+#ifndef STONE_SPECK
+#define STONE_SPECK 1.0f                                                                           // 石头面上的花斑多重（躺平了的石板镜头贴着看，花斑会挤成一条条的，像木板，写小些）
+#endif
+#ifndef STONE_DEEP
+#define STONE_DEEP 1.0f                                                                            // 朝镜头里头那个方向的花纹拉长多少（躺平的石板从侧面看，深处全挤扁了：写 0.35，挤完正好是圆的）
+#endif
+#ifndef STONE_FINE
+#define STONE_FINE 1.0f                                                                            // 石头面上细小的起伏多深（脚踩平了的写小些）
+#endif
+#ifndef STONE_CUT
+#define STONE_CUT(p) 0.0f                                                                          // 这件自己要在石头面上添的（一道横着裂过去的缝……），往里是正
+#endif
+#ifndef STONE_WET
+#define STONE_WET 1.0f                                                                             // 石头多湿、多滑（朝着逆光的大面写小些，不然一整片白）
+#endif
 #ifndef RAW_TONE
 #define RAW_TONE 1.35f                                                                             // 撕开的生木头比风吹旧了的白几倍
 #endif
 #ifndef MUD
 #define MUD(p) 1.0f                                                                                // 石头上糊不糊泥
 #endif
+#ifndef TEXEL
+#define TEXEL 0.0f                                                                                 // 贴图一个像素摊到面上多大（米）。大树摊得薄，比像素还细的纹路画出来是一串黑点：写上它，太细的自己收掉、太窄的裂口放宽到画得出来
+#endif
+static inline float fits(float f) { return TEXEL > 0 ? step01(0.55f, 0.28f, f * TEXEL) : 1.0f; }       // 一米变 f 回的纹路，这张贴图画不画得出来
 static float cover(v3 at, const spot& h);
 extern const hide HIDE;
 static inline float hide_thick(float r, int role = 0) { return std::min(HIDE.thick * clampf(std::sqrt(r / 0.20f), 0.22f, 1.2f) * (role == 1 ? 0.62f : 1.0f), 0.16f * r); }
@@ -267,13 +292,13 @@ struct wear { float cut, crack, step; };                              // 往里�
 static wear wood_wear(const fibre& g) {
 	float big = step01(0.010f, 0.09f, g.r), c = calm(g), loud = 1.0f - 0.88f * c;
 	float bend = 0.10f * gl(g, 9.0f, 2.2f, 634);
-	float A = 1.0f - std::min(1.0f, std::fabs(gl(g, 10.0f, 0.62f, 611) + 0.5f * bend) * 5.0f), B = 1.0f - std::min(1.0f, std::fabs(gl(g, 33.0f, 1.5f, 612) + bend) * 3.6f);
-	float C = std::fabs(gl(g, 92.0f, 3.0f, 613)), D = gl(g, 190.0f, 6.0f, 614);
+	float A = 1.0f - std::min(1.0f, std::fabs(gl(g, 10.0f, 0.62f, 611) + 0.5f * bend) * 5.0f), B = 1.0f - std::min(1.0f, std::fabs(gl(g, 33.0f, 1.5f, 612) + bend) * (TEXEL > 0 ? std::min(3.6f, 0.0115f / TEXEL) : 3.6f));
+	float C = mix(0.5f, std::fabs(gl(g, 92.0f, 3.0f, 613)), fits(92.0f)), D = gl(g, 190.0f, 6.0f, 614) * fits(190.0f);
 	// 外头一层层起了皮：层和层的交界拖着一条条长刺
-	float lay = gl(g, 6.5f, 0.85f, 641) + 0.42f * gl(g, 44.0f, 2.1f, 642) + 0.16f * gl(g, 125.0f, 4.6f, 643);
-	float st = step01(0.07f, 0.10f, lay) + step01(0.33f, 0.36f, lay);
+	float lay = gl(g, 6.5f, 0.85f, 641) + 0.42f * gl(g, 44.0f, 2.1f, 642) + 0.16f * fits(125.0f) * gl(g, 125.0f, 4.6f, 643);
+	const float soft = 4.0f * TEXEL; float st = step01(0.07f - soft, 0.10f + soft, lay) + step01(0.33f - soft, 0.36f + soft, lay);      // 坎子太陡，坎脚下那一线看天是黑的，大树上就成了一串点
 	// 深的裂口：少，长，头尾收尖
-	float z = std::fabs(gl(g, 6.2f, 0.30f, 631) + 0.8f * bend), there = step01(0.03f, 0.22f, gl(g, 4.2f, 0.75f, 632)), wide = 0.026f + 0.060f * step01(-0.1f, 0.4f, gl(g, 6.0f, 1.3f, 633)), k = step01(wide, wide * 0.22f, z) * there;
+	float z = std::fabs(gl(g, 6.2f, 0.30f, 631) + 0.8f * bend), there = step01(0.03f, 0.22f, gl(g, 4.2f, 0.75f, 632)), wide = std::max(0.026f + 0.060f * step01(-0.1f, 0.4f, gl(g, 6.0f, 1.3f, 633)), 10.0f * TEXEL), k = step01(wide, wide * 0.22f, z) * there;
 	wear w;
 	w.crack = k * big; w.step = st;
 	w.cut = loud * (0.0070f * big * A * A + mix(0.0007f, 0.0030f, big) * B * std::sqrt(B)) + mix(0.0005f, 0.0013f, big) * (1.0f - 0.45f * c) * (0.5f - C) + 0.00035f * D + mix(0.0006f, 0.0050f, big) * st + 0.022f * big * k;
@@ -369,8 +394,9 @@ static float skin(v3 p) {
 		return d + 0.0075f * fbm(p * 30.0f, 4, 684, 0.62f) + 0.0045f * std::fabs(gn(p * 60.0f, 685)) - 0.0065f * step01(0.32f, 0.20f, c.f1) * (rnd(c.id) < 0.22f ? 1.0f : 0.0f) + 0.0014f * gn(p * 170.0f, 686);
 	}
 	if (h.mat == 2) {                                                  // 石头：直来直去、断断续续的裂纹，不是弯弯绕绕的虫道
-		const v3 K = V(4.2f, 2.6f, 4.2f); plate c = plates(p * K + V(gn(p * 3.0f, 861), gn(p * 3.0f, 862), gn(p * 3.0f, 863)) * 0.10f, K, 836, 0.95f);
-		return d + 0.0028f * fbm(p * 24.0f, 3, 835) + 0.0038f * step01(0.0055f, 0.0008f, c.e + 0.0016f * gn(p * 45.0f, 839)) * step01(0.02f, 0.30f, gn(p * 2.3f, 838)) - 0.0008f * gn(p * 150.0f, 837);
+		const v3 K = V(4.2f, 2.6f, 4.2f), q = p * V(1.0f, 1.0f, STONE_DEEP); plate c = plates(q * K + V(gn(q * 3.0f, 861), gn(q * 3.0f, 862), gn(q * 3.0f, 863)) * 0.10f, K, 836, 0.95f);
+		return d + STONE_FINE * 0.0028f * fbm(q * 24.0f, 3, 835) + 0.0038f * step01(0.0055f, 0.0008f, c.e + 0.0016f * gn(q * 45.0f, 839)) * step01(0.02f, 0.30f, gn(q * 2.3f, 838)) - STONE_FINE * 0.0008f * gn(q * 150.0f, 837)
+			+ (STONE_PIT > 0 ? STONE_PIT * (0.0042f * step01(0.62f, 0.10f, worley(q * 17.0f, 843).f1) * step01(-0.10f, 0.25f, gn(q * 3.1f, 844)) + 0.0052f * step01(0.34f, 0.60f, fbm(q * 46.0f, 2, 845, 0.5f)) * step01(0.0f, 0.30f, gn(q * 4.3f, 846))) : 0.0f) + STONE_CUT(p);
 	}
 #ifdef OTHER
 	if (h.mat >= 3) return other_skin(p, h, d);
@@ -398,16 +424,16 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 		return {V(1.10f, 1.0f, 0.86f) * t, mix(0.98f, 0.74f, step01(0.05f, 0.40f, gn(p * 6.0f, 703) + 0.4f * cave)), 0.55f};
 	}
 	if (h.mat == 2) {                                                  // 石头：灰白；糊着泥的地方黑；一朵朵的癣；雨水老走的那几道是黑的
-		float t = STONE_TONE * (1.0f + 0.34f * fbm(p * 2.4f, 3, 837) + 0.42f * fbm(p * 13.0f, 4, 838) + 0.14f * gn(p * 140.0f, 841)) * mix(1.0f, 0.36f, cave) * (1.0f + 0.5f * edge), mud = MUD(p) * step01(-0.05f, 0.30f, gn(p * 9.0f, 839) + 0.35f * gn(p * 31.0f, 840) - 0.25f * n.y + 0.5f * cave - 0.05f);
+		const v3 q = p * V(1.0f, 1.0f, STONE_DEEP); float t = STONE_TONE * (1.0f + 0.34f * fbm(q * 2.4f, 3, 837) + STONE_SPECK * (0.42f * fbm(q * 13.0f, 4, 838) + 0.14f * gn(q * 140.0f, 841))) * mix(1.0f, 0.36f, cave) * (1.0f + 0.5f * edge) * mix(1.0f, 0.20f, sat(150.0f * STONE_CUT(p))), mud = MUD(p) * step01(-0.05f, 0.30f, gn(p * 9.0f, 839) + 0.35f * gn(p * 31.0f, 840) - 0.25f * n.y + 0.5f * cave - 0.05f);
 		float run = step01(0.20f, 0.85f, flow + 0.25f * gn(p * V(7.0f, 1.2f, 7.0f), 842)), in = 1, li = lichen_at(p, &in) * step01(-0.55f, 0.1f, n.y);
-		v3 o = mix(V(1.02f, 1.0f, 0.94f) * t, V(0.94f, 1.0f, 0.88f) * (0.52f * (0.72f + 0.42f * in)), 0.6f * li) * mix(1.0f, 0.46f, run);
-		return {mix(o, V(1.10f, 1.0f, 0.86f) * 0.10f, mud), mix(mix(0.80f, 0.62f, run), 0.94f, mud), std::max(mix(0.45f, 0.8f, mud), 0.85f * run)};
+		v3 o = mix(V(1.02f, 1.0f, 0.94f) * t, V(0.94f, 1.0f, 0.88f) * (0.52f * (0.72f + 0.42f * in)), 0.6f * li) * mix(1.0f, STONE_RUN, run);
+		return {mix(o, V(1.10f, 1.0f, 0.86f) * 0.10f, mud), mix(mix(mix(0.97f, 0.80f, STONE_WET), mix(0.92f, 0.62f, STONE_WET), run), 0.94f, mud), std::max(mix(0.45f * STONE_WET, 0.8f, mud), 0.85f * STONE_WET * run)};
 	}
 	fibre g = fibres(p, h); wear w = wood_wear(g); crust c = bark_at(p, h);
 	if (h.raw) { w.crack *= 0.30f; w.step *= 0.4f; cave *= 0.55f; }
 	float thin = T[h.t].role == 3 ? 0.0f : step01(0.050f, 0.014f, h.r);
 	// 光木头：银灰的底，一条条深浅；裂口里黑，棱上亮；外头那层剥了的地方颜色暖一点、浅一点
-	float tone = 0.420f * (1.0f + 0.42f * gl(g, 3.6f, 0.5f, 705) + 0.40f * gl(g, 30.0f, 1.3f, 706) + 0.34f * gl(g, 120.0f, 3.2f, 707) + 0.22f * fbm(p * 7.0f, 3, 708));
+	float tone = 0.420f * (1.0f + 0.42f * gl(g, 3.6f, 0.5f, 705) + 0.40f * gl(g, 30.0f, 1.3f, 706) + 0.34f * fits(120.0f) * gl(g, 120.0f, 3.2f, 707) + 0.22f * fbm(p * 7.0f, 3, 708));
 	if (h.raw || T[h.t].role == 3) tone *= RAW_TONE;                      // 撕开的面比风吹了几十年的白
 	tone *= mix(1.0f, 1.22f, sat(w.step)) * mix(1.0f, 0.30f, sat(1.3f * cave)) * (1.0f + 0.85f * edge) * mix(1.0f, 0.16f, w.crack);
 	Paint o{V(1.05f, 1.0f, 0.90f) * tone, mix(0.86f, 0.70f, calm(g)), 0.40f};
@@ -416,7 +442,7 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 		float old = step01(5.0f * h.r, 1.5f * h.r, h.end); o.alb = o.alb * mix(1.0f, h.r > 0.05f ? 0.80f : 0.42f, old); o.rough = mix(o.rough, 0.96f, old); o.damp = mix(o.damp, 0.15f, old);
 	}
 	if (c.on > 0 && c.h > 0.0f) {
-		float t = 0.265f * (0.68f + 0.75f * c.id) * (1.0f + 0.55f * fbm(p * 26.0f, 3, 711) + 0.25f * gn(p * 160.0f, 712)) * mix(0.14f, 1.0f, step01(0.0f, c.cr * 1.1f, c.e)) * (1.0f + 1.05f * edge) * mix(1.0f, 0.42f, cave);
+		float t = 0.265f * (0.68f + 0.75f * c.id) * (1.0f + 0.55f * fbm(p * 26.0f, 3, 711) + 0.25f * fits(160.0f) * gn(p * 160.0f, 712)) * mix(0.14f, 1.0f, step01(0.0f, c.cr * 1.1f, c.e)) * (1.0f + 1.05f * edge) * mix(1.0f, 0.42f, cave);
 		o.alb = V(1.08f, 1.0f, 0.90f) * t; o.rough = 0.94f; o.damp = mix(0.42f, 0.95f, step01(0.2f, 0.9f, flow));
 	}
 	if (h.burn > 0.01f) {                                              // 炭：黑的，迎着光有一点亮

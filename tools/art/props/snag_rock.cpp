@@ -71,6 +71,7 @@ static const int PLANTED = plant(10);
 #define STONE_TONE 0.50f
 #define MUD(p) step01(0.50f, 0.04f, (p).y)
 #define MOSS(p, up) (0.60f * (up) + 0.8f * step01(1.5f, 0.2f, (p).y) - 0.72f)
+#define TEXEL 0.0041f
 #include "deadwood.hpp"
 const hide HIDE = {0.044f, 0.19f, 0.018f, 0.011f, 0.45f, 0.9f};
 static const rock CHIP[] = {{V(1.62f, 0.02f, 0.66f), 0.130f, 0.9f, 1.3f, 1.0f, 21}, {V(-1.72f, 0.00f, 0.72f), 0.095f, 0.9f, 1.4f, 1.0f, 22}, {V(0.62f, 0.00f, 1.12f), 0.110f, 0.8f, 1.4f, 1.0f, 23}, {V(-0.16f, 0.00f, 1.20f), 0.060f, 0.9f, 1.3f, 1.0f, 24}, {V(1.30f, 0.00f, 0.98f), 0.055f, 0.9f, 1.2f, 1.0f, 25}};
