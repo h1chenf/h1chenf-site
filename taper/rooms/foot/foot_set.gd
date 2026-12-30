@@ -7,6 +7,7 @@ extends "res://rooms/film/set.gd"
 
 const GLB: String = "res://rooms/foot/assets/foot.glb"
 const FLAME: Vector3 = Vector3(7.5, 2.17, -2.6)          ## 火苗。第一章那盏灯就在这儿
+const WALLS: Vector3 = Vector3(0.0, 0.0, -3.6)           ## 两面墙的原点，不转
 const TREE: Vector3 = Vector3(9.9, 0.0, -2.65)           ## 挂灯的枯树，根在灯右边，往左斜过去
 const PARTS: Dictionary[String, Array] = {
 	"road": ["ground", "monastery_stone_floor", 2.4, 0.85, 1.0, 0.25, 0.45], "ground": ["ground", "brown_mud_03", 3.0, 0.8, 0.8, 0.21, 0.85],
@@ -45,6 +46,19 @@ func _models() -> void:
 		if n == "cliff":
 			for k: String in PALE:
 				(m.material_override as ShaderMaterial).set_shader_parameter(k, PALE[k])
+	# 正式垒的两面墙（废墟残件那条串做的）到了就用它，没到就用上头粗垒的
+	for q: Array in [["zc_ruin_window", "wall_low"], ["zc_ruin_gable", "wall_high"]]:
+		var wall: MeshInstance3D = kit.scan(q[0], "", 0.5) if ResourceLoader.exists(Kit.DIR + "models/%s.glb" % q[0]) else null
+		if wall == null:
+			continue
+		wall.position = WALLS
+		add_child(wall)
+		near.find_child(q[1], true, false).queue_free()
+		var tuft: MeshInstance3D = kit.scan(str(q[0]) + "_tuft", "", 0.3) if ResourceLoader.exists(Kit.DIR + "models/%s_tuft.glb" % q[0]) else null
+		if tuft != null:
+			tuft.position = WALLS
+			tuft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(tuft)
 	var tree: MeshInstance3D = kit.scan("zc_snag_lean", "", 0.6)
 	if tree != null:
 		tree.transform = Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * 1.2), TREE)
