@@ -25,6 +25,7 @@ const Hud: GDScript = preload("res://ui/hud.gd")
 const Pause: GDScript = preload("res://ui/pause.gd")
 const Title: GDScript = preload("res://ui/title.gd")
 const Options: GDScript = preload("res://ui/options.gd")
+const Map: GDScript = preload("res://ui/map.gd")
 const Lab: GDScript = preload("res://lab/lab.gd")
 const ROOMS: PackedStringArray = ["crane", "tailor", "grey"]           ## Esc 那一页上能直接去的，单独试打的房间。第一章从 carry_on() 进
 
@@ -47,6 +48,7 @@ var hud: Hud
 var pause: Pause
 var title: Title
 var options: Options
+var map: Map
 var lab: Lab
 var sound: Sound
 var picks: Picks = Picks.new()
@@ -158,7 +160,8 @@ func _build_ui() -> void:
 	pause = Pause.new()
 	title = Title.new()
 	options = Options.new()
-	for c: Control in [_black, hud, lab, pause, title, options]:
+	map = Map.new()
+	for c: Control in [_black, hud, lab, map, pause, title, options]:
 		if c != _black:
 			c.main = self
 		layer.add_child(c)
@@ -224,7 +227,7 @@ func start_over() -> void:
 
 ## 哪一页菜单开着，游戏停着。
 func halted() -> bool:
-	return pause.visible or title.visible or options.visible
+	return pause.visible or title.visible or options.visible or map.visible
 
 
 ## 第几个档。正在走的那个就是 save，别的现从盘上读。
@@ -261,6 +264,7 @@ func wipe_slot(n: int) -> void:
 ## 回标题。走到哪儿都已经当场存过了，底下摆的就是他接着走时醒来的地方。
 func to_title() -> void:
 	pause.close()
+	map.close()
 	_beaten.clear()
 	carry_on()
 	title.open()
@@ -354,6 +358,8 @@ func _exit_tree() -> void:
 
 func _physics_process(_delta: float) -> void:
 	hero.pad.poll()
+	if map.visible:
+		map.step()                          # 看图的时候，按键归它
 	if _shut:
 		hero.pad.clear()                    # 停住的时候按的不算数，关掉菜单的那一下也不算
 	_shut = halted()
@@ -412,6 +418,8 @@ func _act() -> void:
 		_look_for_way()
 		if hero.position.y < room.floor_min - LOST:
 			home()
+		if _door < 0:
+			map.watch()
 	hero.pad.clear()
 	tally["ticks"] += int(won < 0 and fighting())
 	won += int(won >= 0)
@@ -614,7 +622,7 @@ func _unhandled_input(e: InputEvent) -> void:
 
 ## Esc、手柄 Start：开着菜单就退一层，没开就停住。
 func _menu() -> void:
-	for page: Control in [options, title, pause]:
+	for page: Control in [map, options, title, pause]:
 		if page.visible:
 			page.back()
 			return

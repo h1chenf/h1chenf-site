@@ -195,6 +195,7 @@ func _disk() -> void:
 	m.carry_on()
 	await t.ticks(4)
 	t.ok(_woke_by("yakou") and m.deaths == 2 and h.full == int(h.Nums.shell(2)["hp"]) and _lamp("yakou").lit and m._beaten.has("pavilion"), "关了再开：在那盏灯边醒，灯亮着，都还记得", [m.room_id, h.position, m.deaths])
+	got.seen.clear()                         # 刚才走过的几间，地图已经替他记下了
 	got.see("V7")
 	got.see("K1")
 	got.see("V7")
