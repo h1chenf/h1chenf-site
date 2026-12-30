@@ -101,7 +101,7 @@ static inline float radius(const Part& P, const Node& q, float s, float cu, floa
 	for (int i = P.f0; i < P.f0 + P.nf; i++) {
 		const Feat& f = FEATS[i];
 		if (f.kind == F_GROOVE) { float x = (s - f.s) / f.w; R -= f.d * std::exp(-x * x) * (1.0f + 0.35f * (cu * std::cos(f.u) + cv * std::sin(f.u))); }
-		else if (f.kind == F_BITE) {                                               // 啃掉一块：朝 f.u 那一边
+		else if (f.kind == F_BITE && P.kind != TROUGH) {                           // 啃掉一块：朝 f.u 那一边
 			float x = (s - f.s) / f.l, c = cu * std::cos(f.u) + cv * std::sin(f.u);
 			if (std::fabs(x) < 1 && c > 0) R -= f.d * std::pow(bump01(x), 0.7f) * step01(0.0f, 0.8f, c) * (1.0f + 0.3f * gn(V(s * 22.0f, cu * 3.0f, cv * 3.0f), f.seed));
 		} else if (f.kind == F_KNOT) {                                             // 砍掉的枝杈：鼓一个包
@@ -112,6 +112,17 @@ static inline float radius(const Part& P, const Node& q, float s, float cu, floa
 	return std::fmax(R, 0.004f);
 }
 
+// 挖空的木头：口沿这儿烂低了多少。side：正 = +u 那边的口沿，负 = −u 那边
+static float gnaw(const Part& P, float s, int side) {
+	float h = 0;
+	for (int i = P.f0; i < P.f0 + P.nf; i++) {
+		const Feat& f = FEATS[i];
+		if (f.kind != F_BITE || f.side * side < 0) continue;
+		float x = (s - f.s) / f.l;
+		if (std::fabs(x) < 1) h = std::fmax(h, f.d * std::pow(bump01(x), 0.55f) * (1.0f + 0.32f * gn(V(s * 19.0f, 0.5f, 0), f.seed) + 0.22f * gn(V(s * 55.0f, 0.5f, 0), f.seed + 1)));
+	}
+	return h;
+}
 // 挖空的木头肚子里那个坑：负的在坑里
 static float cavity(const Part& P, const Node& q, float s, float u, float v) {
 	const int sd = P.seed * 131;
@@ -201,6 +212,7 @@ static float base(const Part& P, float s, float u, float v, float* corner = null
 			float n1 = gn(V(s * 2.3f, u > 0 ? 3.0f : 9.0f, 0), sd + 11), n2 = gn(V(s * 7.5f, u > 0 ? 1.0f : 5.0f, 0), sd + 12);
 			float b = clampf(P.round * (1.0f + 0.7f * n1) + P.chip * (0.8f * sqr(step01(0.05f, 0.6f, n1 + 0.45f * n2)) + 0.6f * step01(0.22f, 0.40f, n2)), 0.002f, 0.05f);
 			float dv = v - q.hb - P.wander * 0.7f * gn(V(s * 1.7f, u * 3.0f, 0), sd + 23);
+			if (P.kind == TROUGH && P.nf) dv += gnaw(P, s, u > 0 ? 1 : -1);
 			if (corner) *corner = sat(1.0f + (d + dv + b * 0.8f) * 0.7071f / 0.010f);
 			d = smax(smax(d, dv, 0.002f), (d + dv + b * 0.8f) * 0.72f, b * 0.5f);
 			if (P.kind == TROUGH) {

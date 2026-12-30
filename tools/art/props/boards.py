@@ -46,6 +46,7 @@ def kernel():
         L.tree.argtypes = [i, _F, _I]
         L.sections.argtypes = [i, i, _F, _F]
         L.radii.argtypes = [i, i, _F, _F, _F]
+        L.rims.argtypes = [i, i, _F, _F]
         L.ends.argtypes = [i, i, i, _F, f, _F]
         L.place.argtypes = L.where.argtypes = [i, i, _F, _F]
         L.solid.argtypes = L.shape.argtypes = [i, i, _F, _F]
@@ -188,7 +189,7 @@ class Kit:
 
     def iron(self, pts, face, half, thick, **kw):
         kw.setdefault('round', 0.0025); kw.setdefault('chip', 0.001); kw.setdefault('wander', 0.0008); kw.setdefault('tol', 0.0012)
-        return self.add(IRON, pts, face, half, half, thick * 0.5, cup=0.0, cols=0, **kw)
+        return self.add(IRON, pts, face, half, half, np.multiply(thick, 0.5) if np.ndim(thick) else thick * 0.5, cup=0.0, cols=0, **kw)
 
     def sheet(self, v, f, mat=0, piece='_a', dens=0.8, **kw):
         """一张现成的面（泥、积水）：点和三角自己给，朝上"""
@@ -344,22 +345,26 @@ class Kit:
             """外头半圈、口沿、里头半圈。里子先按大概的形摆，再贴到真的面上"""
             s = np.atleast_1d(np.asarray(s, float))
             hb, R = np.interp(s, n['s'], n['hb']), np.interp(s, n['s'], n['e1'])
+            rim = np.zeros((len(s), 2), np.float32); L.rims(i, len(s), F32(s), rim)
             b = p['round'] * 1.1
             us, vs = [], []
             f = np.minimum(*[np.clip((x - h) / 0.30, 0, 1) for x, h in ((s, p['hol0']), (Ln - s, p['hol1']))])
             f = f * f * (3 - 2 * f)
             k, m = sides, max(sides - 2, 6)
-            for a, h, r0, ff in zip(s, hb, R, f):
-                tp = np.arcsin(np.clip(h / r0, -0.95, 0.95))
-                g = np.concatenate([np.linspace(-np.pi / 2, tp - b / r0, k + 1), np.linspace(np.pi - tp + b / r0, 1.5 * np.pi, k + 1)])
+            for a, h, r0, ff, (hl, hr) in zip(s, hb, R, f, rim.astype(float)):
+                tr, tl = [np.arcsin(np.clip(x / r0, -0.95, 0.95)) for x in (hr, hl)]
+                g = np.concatenate([np.linspace(-np.pi / 2, tr - b / r0, k + 1), np.linspace(np.pi - tl + b / r0, 1.5 * np.pi, k + 1)])
                 r = np.zeros(len(g), np.float32)
                 L.radii(i, len(g), F32(np.full(len(g), a)), F32(g), r)
                 u, v = r * np.cos(g), r * np.sin(g)
-                v[:k + 1] = np.minimum(v[:k + 1], h - b * 0.8); v[k + 1:] = np.minimum(v[k + 1:], h - b * 0.8)
+                v[:k + 1] = np.minimum(v[:k + 1], hr - b * 0.8); v[k + 1:] = np.minimum(v[k + 1:], hl - b * 0.8)
                 w = np.sqrt(max(r0 * r0 - h * h, 1e-6)) - b
+                wr, wl = [np.sqrt(max(r0 * r0 - x * x, 1e-6)) - b for x in (hr, hl)]
                 ia, ib = (w + b - p['cup']) * (0.45 + 0.55 * np.sqrt(ff)), (h + r0 - p['cup'] * 1.35) * ff ** 0.6
                 q = np.linspace(0, np.pi, m + 1)
                 iu, iv = ia * np.sign(np.cos(q)) * np.abs(np.cos(q)) ** (2 / 2.6), h - ib * np.sin(q) ** (2 / 2.6)
+                top = np.where(iu > 0, hr, hl)
+                iv = np.minimum(iv, top - 0.004)
                 if ib > 0.02:                                       # 贴到真的面上
                     x = np.stack([np.full(m - 1, a), iu[1:-1], iv[1:-1]], 1)
                     ev = lambda z: (lambda o: (L.shape(i, len(z), F32(z), o), o.astype(float))[1])(np.zeros(len(z), np.float32))
@@ -367,10 +372,10 @@ class Kit:
                         d0 = ev(x); gu, gv = (ev(x + [0, 1e-3, 0]) - d0) / 1e-3, (ev(x + [0, 0, 1e-3]) - d0) / 1e-3
                         l2 = np.maximum(gu ** 2 + gv ** 2, 0.2); st = np.clip(d0 / l2, -0.02, 0.02)
                         x[:, 1] -= st * gu; x[:, 2] -= st * gv
-                    iu[1:-1], iv[1:-1] = x[:, 1], x[:, 2]
-                iv[[0, -1]] = h - 0.002
-                us.append(np.r_[u[:k + 1], w - 0.002, np.minimum(ia + 0.012, w - 0.006), iu, -np.minimum(ia + 0.012, w - 0.006), -w + 0.002, u[k + 1:]])
-                vs.append(np.r_[v[:k + 1], h, h, iv, h, h, v[k + 1:]])
+                    iu[1:-1], iv[1:-1] = x[:, 1], np.minimum(x[:, 2], top[1:-1] - 0.002)
+                iv[0], iv[-1] = hr - 0.002, hl - 0.002
+                us.append(np.r_[u[:k + 1], wr - 0.002, np.minimum(ia + 0.012, wr - 0.006), iu, -np.minimum(ia + 0.012, wl - 0.006), -wl + 0.002, u[k + 1:]])
+                vs.append(np.r_[v[:k + 1], hr, hr, iv, hl, hl, v[k + 1:]])
                 us[-1][-1], vs[-1][-1] = us[-1][0], vs[-1][0]
             return np.array(us), np.array(vs)
 

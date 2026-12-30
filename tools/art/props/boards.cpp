@@ -87,6 +87,10 @@ extern "C" void sections(int part, int n, const float* s, float* out) {
 	const Part& P = PARTS[part];
 	for (int i = 0; i < n; i++) { Node q = at(P, s[i]); Sec r = section(P, q, s[i]); std::memcpy(out + i * 8, &r, sizeof r); }
 }
+extern "C" void rims(int part, int n, const float* s, float* out) {              // 挖空的木头：两边口沿各多高（−u、+u）
+	const Part& P = PARTS[part];
+	for (int i = 0; i < n; i++) { float h = at(P, s[i]).hb; out[i * 2] = h - gnaw(P, s[i], -1); out[i * 2 + 1] = h - gnaw(P, s[i], 1); }
+}
 extern "C" void radii(int part, int n, const float* s, const float* ang, float* out) {
 	const Part& P = PARTS[part];
 	for (int i = 0; i < n; i++) out[i] = radius(P, at(P, s[i]), s[i], std::cos(ang[i]), std::sin(ang[i]));

@@ -149,3 +149,21 @@ def wraps(center, axis, r, turns, pitch, start=0.0, wob=0.0, n=14, rng=None):
     h = np.linspace(0, turns * pitch, m) + (rng.uniform(-wob, wob, m) if rng is not None else 0)
     rr = r + (rng.uniform(-0.001, 0.0015, m) if rng is not None else 0)
     return np.array(center) + axis * h[:, None] + a * (rr * np.cos(g))[:, None] + b * (rr * np.sin(g))[:, None]
+
+
+def girdle(k, p, s, turns, pitch, r, start=0.0, n=16, sink=0.12, wob=0.0010, dirn=1):
+    """绳子贴着一根木头真的表面缠几圈（木头歪扭、削平、勒进去都跟着走）。s 从哪儿起，pitch 一圈往前走多少，r 绳子半径。返回一串点和每点朝外的方向"""
+    L, i = k._load(), p['id']
+    m = int(turns * n) + 1
+    g, S = start + dirn * np.linspace(0, turns * 2 * np.pi, m), s + np.linspace(0, turns * pitch, m)
+    c, d = np.cos(g), np.sin(g)
+    lo, hi = np.zeros(m), np.full(m, float(np.max(p['nodes']['e1'])) * 1.6 + 0.05)
+    o = np.zeros(m, np.float32)
+    for _ in range(18):
+        x = (lo + hi) / 2
+        L.shape(i, m, F32(np.stack([S, c * x, d * x], 1)), o)
+        lo, hi = np.where(o < 0, x, lo), np.where(o < 0, hi, x)
+    x = np.stack([np.maximum(hi[max(j - 1, 0):j + 2].max(), 0) for j in range(m)]) + r * (1 - sink) + k.rng.uniform(-wob, wob, m)      # 绳子绷着，凹的地方架空
+    P = np.array([k.spot(p, a, b * z, e * z) for a, b, e, z in zip(S, c, d, x)])
+    C = np.array([k.spot(p, a, 0, 0) for a in S])
+    return P, unit(P - C)
