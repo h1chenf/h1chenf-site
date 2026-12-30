@@ -26,6 +26,7 @@ extern "C" void parts(int nw, const float* w, int nf, const float* f) {
 	WOOD.resize(nw); std::memcpy((void*)WOOD.data(), w, sizeof(Timber) * nw);
 	FEAT.resize(nf + 1); std::memcpy((void*)FEAT.data(), f, sizeof(Feat) * nf);
 }
+extern "C" void hair(float x) { HAIR = x; }
 extern "C" void part_grid(int i, const float* o, const float* h, const int* n, float* out) {      // t 走得最快
 	const Timber& w = WOOD[i];
 	#pragma omp parallel for schedule(dynamic, 2)
@@ -141,15 +142,18 @@ extern "C" void part_bake(int n, const int* who, const float* p, const float* nn
 }
 // 麻绳的长条：横着是顺着绳子（左右接得上），竖着是绕绳子一圈（上下接得上）。朝向直接是贴图里的（右 = 顺着走，上 = 往回绕）
 extern "C" void cord_strip(int W, int H, const float* cord, float* out) {
-	Cord c; std::memcpy((void*)&c, cord, sizeof c);
+	Cord c; std::memcpy((void*)&c, cord, sizeof c); const int kind = (int)c.kind;
 	#pragma omp parallel for schedule(dynamic, 2)
 	for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) {
-		float u = (x + 0.5f) / W, v = (y + 0.5f) / H, eu = 0.5f / W, ev = 0.5f / H;
-		Lay l = laid(v, u, c);
-		float hs = (laid(v, u + eu, c).h - laid(v, u - eu, c).h) / (2 * eu * c.P), ht = (laid(v + ev, u, c).h - laid(v - ev, u, c).h) / (2 * ev * 6.2831853f * (c.R + l.h));
+		float u = (x + 0.5f) / W, v = (y + 0.5f) / H, eu = 0.5f / W, ev = 0.5f / H, r;
+		auto high = [&](float t, float s) { return kind == 1 ? vine(t, s, c).h : kind == 2 ? iron_h(t, s, c, &r) : laid(t, s, c).h; };
+		float h = high(v, u), hs = (high(v, u + eu) - high(v, u - eu)) / (2 * eu * c.P), ht = (high(v + ev, u) - high(v - ev, u)) / (2 * ev * 6.2831853f * (c.R + h));
 		v3 n = norm(V(-hs, ht, 1.0f));
-		float ao; Paint p = laid_paint(l, v, u, c, &ao);
+		float ao = 1, deep = 0; Paint p;
+		if (kind == 1) { Vine l = vine(v, u, c); p = vine_paint(l, v, u, c, &ao); deep = l.crack; }
+		else if (kind == 2) { float rust; iron_h(v, u, c, &rust); p = iron_paint(rust, v, u, c, &ao); }
+		else { Lay l = laid(v, u, c); p = laid_paint(l, v, u, c, &ao); deep = l.deep; }
 		float* o = out + ((size_t)y * W + x) * 12;
-		o[0] = l.h; o[1] = n.x; o[2] = n.y; o[3] = n.z; o[4] = ao; o[5] = p.alb.x; o[6] = p.alb.y; o[7] = p.alb.z; o[8] = p.rough; o[9] = p.damp; o[10] = 0; o[11] = l.deep;
+		o[0] = h; o[1] = n.x; o[2] = n.y; o[3] = n.z; o[4] = ao; o[5] = p.alb.x; o[6] = p.alb.y; o[7] = p.alb.z; o[8] = p.rough; o[9] = p.damp; o[10] = 0; o[11] = deep;
 	}
 }

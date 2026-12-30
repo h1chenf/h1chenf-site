@@ -19,6 +19,7 @@ struct Timber {
 };
 struct Feat { float k[10]; };
 enum { KNOT = 1, SPLIT, HOLE, GROOVE, CHOP, BITE, NAIL, SHINE, HOUSE, STAIN };
+static float HAIR = 0;                                       // 出网格的时候，窄过这么多的干裂不刻进形里（减面会减成一坨烂的），只留给贴图
 static std::vector<Timber> WOOD;
 static std::vector<Feat> FEAT;
 
@@ -137,7 +138,7 @@ static float rock_body(const Timber& w, const tim& q) {
 	float k = 2.0f + 5.0f * w.wane;                                                       // 断面没围住的那一边，拿个壳兜着：wane = 0 是椭圆的，1 是方墩子
 	{ v3 e = V(std::fabs(p.x) / h.x, std::fabs(p.y) / h.y, std::fabs(p.z) / h.z); float l = std::pow(std::pow(e.x, k) + std::pow(e.y, k) + std::pow(e.z, k), 1.0f / k); r = smax(r, (l - 1.08f) * std::fmin(h.x, std::fmin(h.y, h.z)) * 0.9f, w.edge); }
 	r += 0.085f * m * gn(g * (0.55f / m), 733) + 0.055f * m * gn(V(0.5f, y, 0.5f), 735) * step01(-0.3f, 0.3f, gn(g * 4.0f, 737));      // 大处不平；软的层往里缩
-	r += w.facet * chips(g, 0.075f, 739);
+	r += w.relief > 0 ? w.facet * chips(g, 0.075f, 739) : w.facet * chips(g * V(0.8f, 1.5f, 0.8f), 0.12f, 739) * step01(-0.10f, 0.30f, gn(g * 3.0f + V(0, 9, 0), 753));      // 凿过的满是凿痕；天生的只一片一片崩过
 	return r;
 }
 static float timber(const Timber& w, tim q) {
@@ -182,8 +183,9 @@ static float timber(const Timber& w, tim q) {
 		case BITE: {                                                                      // 缺了一口：朝哪边、t、半长、多深、横着多宽、乱数
 			float o = around(w, k[1], q, &lat), rim = std::fmin(ha / std::fmax(std::fabs(std::cos(k[1] * 0.01745329f)), 0.02f), hb / std::fmax(std::fabs(std::sin(k[1] * 0.01745329f)), 0.02f));
 			float e = std::sqrt(sqr((q.t - k[2]) / k[3]) + sqr(std::fmin(o - rim, 0.0f) / k[4]) + sqr(lat / k[5]));
-			e += 0.30f * gn(V(N * 9.0f, q.a * 34.0f, q.b * 34.0f), 633 + (int)k[6]);
-			d = smax(d, (1.0f - e) * k[4] * 0.6f, 0.004f); break; }
+			e += 0.20f * gn(V(N * 4.0f, q.a * 13.0f, q.b * 13.0f), 633 + (int)k[6]);
+			float in = HAIR > 0 ? 0.0f : step01(0.95f, 0.70f, e) * 0.10f * gn(V(N * 8.0f, q.a * 60.0f, q.b * 60.0f), 634 + (int)k[6]);      // 细的毛茬只长在缺口里头，不然口子边上一圈碎点
+			d = smax(d, (1.0f - e - in) * k[4] * 0.6f, 0.004f); break; }
 		default: break;
 		}
 	}
@@ -192,7 +194,7 @@ static float timber(const Timber& w, tim q) {
 	d = finish_end(w, q, 1, d, w.ha * w.sa, w.hb * w.sb);
 	for (int i = 0; i < (int)w.fn; i++) {                                                 // 干裂的长缝：朝哪边、从哪到哪、多宽、多深、乱数。从头上裂进来的，t0 写到头外面去
 		const float* k = f[i].k;
-		if ((int)k[0] != SPLIT || q.t < k[2] || q.t > k[3]) continue;
+		if ((int)k[0] != SPLIT || q.t < k[2] || q.t > k[3] || k[4] < HAIR) continue;
 		float lat, o = around(w, k[1], q, &lat);
 		if (o < 0) continue;
 		float open = std::pow(std::fmax(std::sin(3.14159265f * (q.t - k[2]) / (k[3] - k[2])), 0.0f), 0.65f);
@@ -343,7 +345,7 @@ static float timber_skin(const Timber& w, const tim& q) {
 	float hair = std::fabs(gn(V(q.a * 52.0f, N * 1.5f, q.b * 52.0f), 525));
 	d += 0.0042f * quiet * w.fine * (1.0f - g.end) * step01(0.055f, 0.0f, hair) * step01(-0.05f, 0.25f, gn(V(q.a * 9.0f, N * 2.6f, q.b * 9.0f), 526));
 	cell h = worley(V(q.a * 42.0f, N * 30.0f, q.b * 42.0f), 527);
-	d += 0.0060f * step01(0.16f, 0.09f, h.f1) * (rnd(h.id) < 0.35f ? 1.0f : 0.0f) * step01(0.15f, 0.35f, gn(V(q.a * 4.0f, N * 2.2f, q.b * 4.0f), 528));
+	d += 0.0060f * step01(0.17f, 0.09f, h.f1) * (rnd(h.id) < 0.16f ? 1.0f : 0.0f) * step01(0.15f, 0.35f, gn(V(q.a * 4.0f, N * 2.2f, q.b * 4.0f), 528)) * step01(0.05f, 0.30f, w.rot);      // 虫眼：只在朽了的料上，零星几个；密了远看是一片碎点
 	d += 0.0065f * g.ray + g.end * 0.0012f * gn(V(q.a * 140.0f, N * 30.0f, q.b * 140.0f), 529);
 	float bump, nl = nail_at(w, q, &bump);
 	(void)nl; d -= bump;
@@ -403,7 +405,7 @@ static inline float gnp(v3 p, int px, int py, int s) {                          
 	};
 	return mix(pl(iz, z), pl(iz + 1, z - 1), t);
 }
-struct Cord { float R, P, lays, yarns, seed, old, dirt, tone; };                              // 半径、贴图横着是几米（一个循环）、这一段里一股绕几圈、一圈多少根纱、乱数、起毛几成、脏几成、深浅
+struct Cord { float R, P, lays, yarns, seed, old, dirt, tone, kind; };                        // 半径、贴图横着是几米（一个循环）、这一段里一股绕几圈、一圈多少根纱、乱数、起毛几成、脏几成、深浅、0 麻绳 1 老藤 2 铁
 struct Lay { float h, deep, crest, yarn, tuft; };                                            // 高低（米）、沟多深（0 到 1）、股背上几成、纱的花、起毛
 static Lay laid(float turn, float x, const Cord& c) {                                        // turn、x 都是 0 到 1
 	Lay o;
@@ -443,5 +445,56 @@ static Paint laid_paint(const Lay& l, float turn, float x, const Cord& c, float*
 	p.alb = V(1.05f, 1.0f, 0.88f) * clampf(t, 0.012f, 0.6f);
 	p.rough = mix(0.94f, 0.72f, 0.6f * dirt); p.damp = sat(0.22f + 0.50f * dirt + 0.25f * l.deep - 0.25f * l.tuft);
 	*ao = mix(1.0f, 0.25f, l.deep);
+	return p;
+}
+
+// ---------------- 老藤：皮上一道道长棱，隔一截一个节，有叶子掉了留的疤；皮掉了的地方露出浅的芯子 ----------------
+
+struct Vine { float h, crack, peel, node, scar, fib; };
+static Vine vine(float turn, float x, const Cord& c) {
+	Vine o;
+	int sd = (int)c.seed + 860, L = std::max(1, (int)(c.P / 0.10f)), K = 7, A = std::max(1, (int)(c.P * 2.4f)), B = std::max(1, (int)(c.P * 8.0f)), N = std::max(1, (int)(c.P / 0.42f));
+	float a = turn + 2.0f * x + 0.05f * gnp(V(x * L, turn * 2.0f, 0.5f), L, 2, sd);           // 棱顺着藤慢慢拧
+	float n1 = gnp(V(x * A, a * K, 0.5f), A, K, sd + 1), n2 = gnp(V(x * B, a * K * 3, 3.5f), B, K * 3, sd + 2), n3 = gnp(V(x * B * 3, a * K * 7, 5.5f), B * 3, K * 7, sd + 3);
+	o.crack = step01(0.085f, 0.0f, std::fabs(n1 + 0.45f * n2)) * step01(-0.35f, 0.15f, gnp(V(x * A, turn * 2.0f, 8.5f), A, 2, sd + 4));
+	o.peel = step01(0.10f, 0.20f, gnp(V(x * std::max(1, (int)(c.P * 1.7f)), a * 3.0f, 9.5f), std::max(1, (int)(c.P * 1.7f)), 3, sd + 5) + 0.22f * n2 + 0.10f * n3 + 0.16f * (c.old - 0.5f));
+	o.node = o.scar = 0;
+	for (int k = 0; k < N; k++) {
+		float xk = (k + 0.5f + 0.7f * (rnd1(k, sd + 6) - 0.5f)) / N, d = x - xk; d -= std::floor(d + 0.5f); d *= c.P;
+		if (std::fabs(d) > 0.08f) continue;
+		o.node = std::fmax(o.node, bell(d + 0.006f * n1, 0.020f) * (0.55f + 0.6f * rnd1(k, sd + 7)));
+		float e = turn - rnd1(k, sd + 8); e -= std::floor(e + 0.5f); e *= 6.2831853f * c.R;
+		o.scar = std::fmax(o.scar, step01(1.15f, 0.75f, std::sqrt(sqr((d - 0.010f) / 0.013f) + sqr(e / (0.62f * c.R)))));
+	}
+	o.fib = n3;
+	o.h = c.R * (0.11f * n1 + 0.06f * n2 - 0.15f * o.crack * (1.0f - 0.6f * o.peel) + 0.17f * o.node - 0.055f * o.peel - 0.10f * o.scar) + 0.0009f * n3;
+	return o;
+}
+static Paint vine_paint(const Vine& l, float turn, float x, const Cord& c, float* ao) {
+	Paint p; int sd = (int)c.seed + 860, L = std::max(1, (int)(c.P / 0.25f));
+	float dirt = step01(-0.2f, 0.4f, gnp(V(x * L, turn * 2.0f, 13.5f), L, 2, sd + 9) + (c.dirt - 0.5f) * 0.8f);
+	float t = 0.21f * c.tone * (1.0f + 0.55f * l.fib + 0.35f * l.node);
+	v3 a = V(1.03f, 1.0f, 0.90f) * t;
+	a = mix(a, V(0.43f, 0.40f, 0.34f) * c.tone * (1.0f + 0.45f * l.fib), 0.85f * l.peel);      // 掉了皮的芯子
+	a = a * mix(1.0f, 0.22f, l.crack * (1.0f - 0.5f * l.peel)) * mix(1.0f, 0.40f, l.scar) * mix(1.0f, 0.62f, dirt);
+	p.alb = V(clampf(a.x, 0.012f, 0.6f), clampf(a.y, 0.012f, 0.6f), clampf(a.z, 0.012f, 0.6f));
+	p.rough = mix(mix(0.90f, 0.62f, l.peel), 0.70f, 0.5f * dirt); p.damp = sat(0.22f + 0.45f * dirt + 0.25f * l.crack);
+	*ao = mix(1.0f, 0.35f, l.crack * (1.0f - 0.5f * l.peel));
+	return p;
+}
+
+// ---------------- 铁：灰度 0.035，糙 0.45（灯和家什的数）；锻打的面不平，锈的地方糙 ----------------
+
+static float iron_h(float turn, float x, const Cord& c, float* rust) {
+	int sd = (int)c.seed + 890, L = std::max(1, (int)(c.P / 0.035f)), M = std::max(1, (int)(c.P / 0.012f));
+	float n = gnp(V(x * L, turn * 4.0f, 0.5f), L, 4, sd), m = gnp(V(x * M, turn * 9.0f, 2.5f), M, 9, sd + 1);
+	*rust = step01(-0.05f, 0.35f, gnp(V(x * L, turn * 3.0f, 6.5f), L, 3, sd + 2) + 0.5f * m + 0.4f * (c.old - 0.5f));
+	return 0.0011f * n + 0.0006f * m * (0.4f + *rust);
+}
+static Paint iron_paint(float rust, float turn, float x, const Cord& c, float* ao) {
+	Paint p; int sd = (int)c.seed + 890, M = std::max(1, (int)(c.P / 0.008f));
+	float m = gnp(V(x * M, turn * 11.0f, 4.5f), M, 11, sd + 3), t = 0.035f * c.tone * (1.0f + 0.30f * m);
+	p.alb = mix(V(1, 1, 1) * t, V(0.060f, 0.046f, 0.036f) * (1.0f + 0.5f * m), 0.75f * rust);
+	p.rough = mix(0.45f, 0.78f, rust); p.damp = 0.35f; *ao = 1.0f; (void)turn;
 	return p;
 }

@@ -20,6 +20,7 @@ PLAIN = dict(sa=1, sb=1, edge=.012, kind=0, seed=0, bowa=0, bowb=0, wava=.004, w
              e0=0, e1=0, x0=0, x1=0, la0=0, la1=0, lb0=0, lb1=0, rot=0, tone=1, moss=1, soak=0, soak0=.5, soak0l=.12, soak1=.5, soak1l=.12, calm=0, warm=0, fine=1, flare=0)
 SAWN, AXED, ROTTEN, SNAPPED, TENON, STAKE = range(6)
 BOARD, ROUND, HALF, HEWN, ROCK = range(5)
+HEMP, VINE, IRON = range(3)
 KNOT, SPLIT, HOLE, GROOVE, CHOP, BITE, NAIL, SHINE, HOUSE, STAIN = range(1, 11)
 f_, i_ = C.c_float, C.c_int
 
@@ -33,7 +34,7 @@ def engine():
         if not os.path.exists(so) or os.path.getmtime(so) < max(os.path.getmtime(os.path.join(HERE, x)) for x in ('joinery.cpp', 'joinery.hpp', 'core.hpp', 'kernels.hpp')):
             subprocess.run([os.path.join(HERE, 'build.sh'), 'joinery'], check=True)
     L = C.CDLL(so)
-    L.widths.argtypes = [I]
+    L.widths.argtypes, L.hair.argtypes = [I], [f_]
     L.parts.argtypes = [i_, F, i_, F]
     L.part_grid.argtypes = [i_, F, F, I, F]
     for k in ('part_out', 'part_in', 'part_ask'):
@@ -210,6 +211,19 @@ def coil(at, axis, R, turns, pitch=.03, start=0.0, n=10, up=(0, 1, 0)):
     return np.asarray(at, float) + axis * (np.linspace(-.5, .5, m + 1) * pitch * abs(turns))[:, None] + R * (np.cos(a)[:, None] * x + np.sin(a)[:, None] * y)
 
 
+def hitch(at, axis, R, q, face=(0, 0, 1), down=True, tail=.055, lean=0.0, step=.012):
+    """双套结：细绳（半径 q）拴在一根粗绳、粗棍（半径 R）上。两圈并排，正面一道斜着压过去，两个绳头都从它底下出来。
+    face = 结朝哪边；down = 吃劲的那头朝下（吊绳的上头），False 就朝上（吊绳的下头）。返回一串点：从吃劲那头进来，到短绳头为止"""
+    axis, up = unit(np.asarray(axis, float)), np.array([0, 1.0 if down else -1.0, 0])
+    up = unit(up - axis * (up @ axis))
+    x = unit(np.asarray(face, float) - axis * (np.asarray(face, float) @ axis))
+    K = [(-38, -.30, 1.45), (0, -.62, 1), (45, -.90, 1), (90, -1.05, 1), (180, -1.08, 1), (265, -1.08, 1.05), (315, -.72, 2.35), (360, 0, 2.85), (405, .72, 2.35), (455, 1.08, 1.05), (540, 1.08, 1), (630, 1.05, 1), (680, .80, 1), (720, .50, 1), (762, .12, 1.25)]
+    at = np.asarray(at, float)
+    p = [at + axis * (c * q) + (R + q * h) * (np.cos(np.radians(d)) * x + np.sin(np.radians(d)) * up) for d, c, h in K]
+    e = unit(p[-1] - p[-2] + x * .012 + axis * lean * .02)
+    return smooth(np.array(p + [p[-1] + e * tail * .5, p[-1] + e * tail + np.array([0, -.35 * tail, 0])]), step)
+
+
 def sag(a, b, drop, n=40, off=0.0):
     """两头拴着、中间坠 drop 的绳子；off 让最低点往一头偏"""
     a, b = np.asarray(a, float), np.asarray(b, float)
@@ -291,11 +305,11 @@ class Kit:
         self.L.parts(len(rows), fl(rows), len(feats), fl(feats if feats else [[0.0] * 10]))
         self.stale, self.sent = False, len(feats)
 
-    def cord(self, key, R, high=None, P=None, lay=3.3, yarn=.0052, old=.5, dirt=.45, tone=1.0, seed=None):
-        """一种绳子：半径 R；贴图上占 high 个像素高（按 2048 算），横着一个循环 P 米"""
+    def cord(self, key, R, high=None, P=None, lay=3.3, yarn=.0052, old=.5, dirt=.45, tone=1.0, seed=None, kind=HEMP):
+        """一种绳子：半径 R；贴图上占 high 个像素高（按 2048 算），横着一个循环 P 米。kind：HEMP 三股麻绳、VINE 老藤（一根一根的，要成捆就用 twine 拧）、IRON 铁条"""
         P = P or (4.2 if R > .035 else 3.0 if R > .02 else 2.1)
         lays = max(1, round(P / (lay * 2 * R)))
-        self.cords[key] = dict(R=R, P=P, lays=lays, yarns=max(9, round(2 * np.pi * R / max(yarn, R * .13))), seed=seed or 10 * (len(self.cords) + 1), old=old, dirt=dirt, tone=tone,
+        self.cords[key] = dict(R=R, P=P, lays=lays, yarns=max(9, round(2 * np.pi * R / max(yarn, R * .13))), seed=seed or 10 * (len(self.cords) + 1), old=old, dirt=dirt, tone=tone, kind=kind,
                                high=high or int(np.clip(2 * np.pi * R * 430, 40, 150)))
 
     def rope(self, p, cord, piece='a', sides=None, tol=None, far=.40, taper=(1, 1), scale=1.0, cap=(True, True), bone=None):
@@ -442,8 +456,10 @@ class Kit:
         say = lambda x: print('%5.1f 秒　%s' % (time.time() - t0, x), flush=True)
         self.gather()
         say('攒成一整件：%d 根料，%d 截绳子' % (len(self.woods), len(self.ropes)))
+        self.L.hair(.0125)
         with ThreadPoolExecutor(4) as ex:
             raw = list(ex.map(lambda w: self.shape_wood(w, tight), self.woods))
+        self.L.hair(0)
         say('木料 %d 个三角' % sum(len(f) for _, f in raw))
         tubes = [self.shape_rope(r) for r in self.ropes]
         say('绳子 %d 个三角' % sum(len(t[1]) for t in tubes))
@@ -461,7 +477,7 @@ class Kit:
             c = self.cords[key]
             W, H = size * fine, hi * fine
             o = np.zeros(W * H * 12, np.float32)
-            self.L.cord_strip(W, H, fl([c[x] for x in ('R', 'P', 'lays', 'yarns', 'seed', 'old', 'dirt', 'tone')]), o)
+            self.L.cord_strip(W, H, fl([c[x] for x in ('R', 'P', 'lays', 'yarns', 'seed', 'old', 'dirt', 'tone', 'kind')]), o)
             o = o.reshape(H, W, 12)
             pad = 2 * fine
             o = np.concatenate([o[-pad:], o, o[:pad]])                # 上下各多铺两行，接得上
