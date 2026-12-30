@@ -29,6 +29,7 @@ const SINK: float = 0.10             ## 那时候再往下放多少米：柄正�
 const KEEP: float = 0.07             ## 急停转身胯压得低，背着的刀尖快扎进地里了，顺着自己往上提，最多提多少米
 const FLIP: float = 1.0              ## 拿着刀跑，那一圈里有两处小臂一格拧半圈、手腕反着抵掉：转得比这个多，两格中间就没有样子可插，右胳膊和刀停在前一格，不然刀会乱甩
 const GRIP: float = 0.1              ## 背着的刀往上蹿到这么多米，就正好在手来搭的那个位置上了
+const SLACK: float = 6.0             ## 刀一拔走，背上托刀的那片薄皮用几格塌下去贴着背；刀插回来，也用这么多格撑起来
 
 var ink: ShaderMaterial
 var up: float = 0.0                  ## 画的时候整个人抬高多少。半空里的招，动作自己带着高度，要减掉
@@ -43,6 +44,8 @@ var nudge: Vector2 = Vector2.ZERO    ## 左手比动作里多往前、往上伸�
 var model: Node3D                    ## 看得见的那副模型
 var _sk: Skeleton3D
 var _body: MeshInstance3D            # 能握拳的那块
+var _holder: MeshInstance3D          # 背上托刀的薄皮，它的一个形状是塌下去的样子。老模型没有
+var _slack: float = 0.0              # 塌了几成
 var _d: PackedFloat32Array
 var _n: int = 0                      # 几根骨头
 var _at: PackedInt32Array = []       # 数据里第几根 → 引擎里第几根（引擎会自己重排）
@@ -183,6 +186,7 @@ func wear(path: String) -> void:
 	model = (load(path) as PackedScene).instantiate()
 	add_child(model)
 	_sk = model.find_children("*", "Skeleton3D", true, false)[0]
+	_holder = model.find_child("m_holder", true, false)
 	for x: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		x.material_override = ink
 		x.custom_aabb = AABB(Vector3(-5, -2, -5), Vector3(10, 6, 10))
@@ -306,6 +310,7 @@ func show_frame(f: int, to: int, to_up: float = 0.0, over: Array[Array] = [], la
 	_last_up = up
 	_last_held = _was_held
 	_was_held = held
+	_slack = move_toward(_slack, float(held), 1.0 / SLACK)
 	_face = to
 	var p: Array[Vector3] = _last_pos
 	var r: Array[Quaternion] = _last_rot
@@ -814,6 +819,8 @@ func _apply(pos: Array[Vector3], rot: Array[Quaternion]) -> void:
 	if _body != null:
 		_body.set_blend_shape_value(0, _fist.x)
 		_body.set_blend_shape_value(1, _fist.y)
+	if _holder != null:
+		_holder.set_blend_shape_value(0, _slack)
 
 
 ## 某根骨头现在在哪（相对这个人的根，已经算上朝向）。
