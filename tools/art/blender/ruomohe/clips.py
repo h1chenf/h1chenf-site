@@ -6,7 +6,8 @@
       off（这一拍各部位提前 / 推后多少秒：pos rot neck beak legF legB fx）、only（这一拍只给哪几个部位）、
       arc / spline（髋走的路）、lift / slide（脚怎么挪；倒挂时两拍都抓着梁的脚自动贴着梁挪）、label（逐帧图上标的名字）。
 每段：fps、loop（循环）、move（整段放完鹤挪了几米，负 = 往前）、breath（呼吸）、shake（[(t0, t1, 幅度米)] 腿发软的抖）、
-      events（[(t, 名字)]：金芒、滴墨、墨点炸开……游戏里在这一帧起特效）、
+      events（[(t, 名字)]：金芒、滴墨、墨点炸开……游戏里在这一帧起特效。喙碰地、拔出来、脚蹭地的，写真碰到的那一刻，
+             别抄关键拍的 t：snap、slide 这些缓动比关键拍早到好几格，墨会晚；打完包 taper 的自检会对）、
       hits（出招判定：t0..t1 秒内 part 这一段有伤害；dmg 几滴血、heavy = 架不住只能闪、id 同一招只算一次）。
 防僵的规矩（用户 12-17 点评）：先蓄后发、头领身随、颈喙慢半拍、两腿不同步；任何时候两膝不往里并（内八）。
 """
@@ -104,7 +105,7 @@ CLIPS = {
         dict(t=1.75, label="仰", pose="dianmo_3", ease="io", off=dict(neck=0.04, beak=0.06),
              set=dict(hips=(-0.06, 1.70), torso=100, neck=[126, 106, 100, 102], stretch=1.0, beak=190, wind=0)),
         dict(t=2.25, label="站回", pose=REST, ease="io", lift={"F": 0.14, "B": 0.0}, off=dict(legB=-0.12)),
-    ], events=[(0.167, "stuck"), (1.42, "pop")]),
+    ], events=[(0.167, "stuck"), (1.32, "pop")]),
 
     # ---------------------------------------------------------------- 拖笔
     # 低头蘸水（喙先下去）→ 抬一下、两脚撑开（蓄）→ 一下压低成横扫的架子 → 贴地滑 1.4 米，喙尖贴着地拖（钉在地面高度）
@@ -148,7 +149,7 @@ CLIPS = {
         dict(t=2.45, label="拔起", pose="hebu_3", ease="io", off=dict(neck=0.05, beak=0.07),
              set=dict(hips=(-0.10, 1.60), torso=125, neck=[150, 130, 115, 105], stretch=1.4, beak=190, wind=0)),
         dict(t=2.95, label="站回", pose=REST, ease="io", lift={"F": 0.12, "B": 0.0}, off=dict(legB=-0.1)),
-    ], events=[(0.29, "kick"), (0.58, "kick"), (1.12, "slide"), (1.89, "burst")],
+    ], events=[(0.29, "kick"), (0.58, "kick"), (0.767, "slide"), (1.05, "slide_off"), (1.80, "burst")],
         hits=[dict(t0=0.22, t1=0.36, part="footF", dmg=1, heavy=True, id="kick1"),     # 不亮金芒的都架不住（金芒 = 能架）
               dict(t0=0.52, t1=0.66, part="footF", dmg=1, heavy=True, id="kick2"),
               dict(t0=1.80, t1=2.12, part="beak", dmg=2, heavy=True, id="luomo"),
@@ -206,7 +207,7 @@ CLIPS = {
         dict(t=1.75, label="收", pose="xuanzhen_2", ease="io", off=dict(neck=0.05, beak=0.07),
              set=dict(neck=[250, 252, 258, 264], stretch=1.4, beak=268)),
         dict(t=2.0, pose="xuanzhen_2", ease="io"),
-    ], events=[(0.083, "drop"), (1.18, "strike")],
+    ], events=[(0.083, "drop"), (1.10, "strike")],
         hits=[dict(t0=1.10, t1=1.40, part="beak", dmg=2, heavy=True, id="xuanzhen")]),
     # 第三下：同样扎下去，但拔不出来——往上一挣，换成卡住挣扎的架子（一脚勾梁、一腿乱蹬）
     "stuck": dict(fps=12, neck_wave=0.03, keys=WINDUP + [
@@ -215,7 +216,7 @@ CLIPS = {
         dict(t=1.42, label="拔不出", pose="xuanzhen_3", ease="io",
              set=dict(hips=(-0.80, 3.00), ankF=GRIP[0], ankB=GRIP[1], pin=(EAVE_TIP[0], -0.05))),
         dict(t=1.75, label="卡住", pose="xuanzhen_4", ease="io", set=dict(pin=(EAVE_TIP[0], -0.05))),
-    ], events=[(0.083, "drop"), (1.18, "strike"), (1.42, "stuck")],
+    ], events=[(0.083, "drop"), (1.10, "strike"), (1.42, "stuck")],
         hits=[dict(t0=1.10, t1=1.40, part="beak", dmg=2, heavy=True, id="xuanzhen")]),
     # 卡住挣扎（循环 = 大输出窗口）：往上挣两下，乱蹬的那条腿一收一蹬，喙尖一直钉在石里
     "struggle": dict(fps=12, loop=True, neck_wave=0.03, keys=[

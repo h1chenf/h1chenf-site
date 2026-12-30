@@ -19,7 +19,7 @@ EAVE, GHOST, BEAM = (60, 64, 74), (112, 119, 134), (84, 88, 99)
 TEXT, NOTE, KEYC, HITC, EVC = (26, 28, 32), (66, 70, 78), (150, 60, 40), (196, 56, 44), (40, 90, 160)
 PAPER = (232, 233, 235)
 EVENTS = {"glint": "金芒", "stuck": "卡住", "pop": "拔出·墨蓬", "dip": "蘸水", "trail_on": "拖痕", "trail_off": "拖痕止",
-          "flick": "甩水", "kick": "踢", "slide": "滑", "burst": "墨点炸开", "drop": "滴墨", "strike": "扎下",
+          "flick": "甩水", "kick": "踢", "slide": "滑", "slide_off": "滑停", "burst": "墨点炸开", "drop": "滴墨", "strike": "扎下",
           "land": "落地", "kneel": "跪", "cut": "斩", "neck_down": "颈落"}
 
 
