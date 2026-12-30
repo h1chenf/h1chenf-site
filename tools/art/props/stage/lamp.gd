@@ -1,14 +1,20 @@
 extends Node3D
 ## 一盏能点能灭的灯。原点是挂着它的那一点（绳头，或者针眼搭在铁钩上的地方），要晃就转这个节点。
 ##
-## 用法：var l := Lamp.new(); l.build(LAMPS["cage"], 模型文件夹, 贴图文件夹, 铁的材质); add_child(l); l.lit = 1.0
-##   铁的材质由用它的房间给：和别的件同一个表面，另写 no_fire = 1（房间里那盏灯照不到它），不吃雾（lamp_frame.gdshader）。这里只在上头加一层被罩子擦亮的暖。
-##   灯光自己不带：照亮四周的那盏 OmniLight 归房间管，摆在 l.to_global(l.fire) 上，颜色 (1.0, 0.66, 0.30)。
-##   贴着灯的灯杆、枝子，也写 no_fire = 1，再用 l.near(材质, 模型, 贴图…) 盖一层暖，不然近处会亮成一片白。
+## 看样台里：lamp_stage.gd 会用。残石古亭那套房间（taper/rooms/film/）里：这个文件放 rooms/film/，shade/lamp_*.gdshader 放 rooms/film/shade/，模型贴图放 rooms/film/assets/，然后
+##   var l: Node3D = Lamp.hang(kit, "cage")
+##   _hang(l, 火苗要在的地方 - l.fire, 1.0, 0.030, 0.0)          # 照旧跟着风晃
+##   l.lit = 1.0                                                  # 0 灭着，1 点着，晃一下、窜一下也是改它
+## 规矩（主美 12-30 过的）：
+##   灯光自己不带。照亮四周的那盏 OmniLight 归房间管，每一格摆到 l.transform * l.fire 上，颜色 (1.0, 0.66, 0.30)，数照 set.gd 的 lamp、halo。
+##   灯框、灯绳、灯杆不吃雾（lamp_frame.gdshader）。灯把自己跟前的雾照得很亮，框也糊一层就看不出是一圈黑托着一块亮。
+##   铁框不投影子，只有雨帽投（一个看不见的锥子）。不然人身上、墙上全是转来转去的黑条。
+##   房间里那盏灯照不到灯框（no_fire = 1），框上那点暖是 lamp_iron.gdshader 另外擦上去的。贴着灯的灯杆、枝子也这么办：l.near(材质, 火苗在它自己坐标里的哪儿, 三张贴图)，不然近处会亮成一片白。
 
-const S_HORN: Shader = preload("res://shade/lamp_horn.gdshader")
-const S_IRON: Shader = preload("res://shade/lamp_iron.gdshader")
-const S_FLAME: Shader = preload("res://shade/lamp_flame.gdshader")
+const S_HORN: Shader = preload("shade/lamp_horn.gdshader")
+const S_IRON: Shader = preload("shade/lamp_iron.gdshader")
+const S_FRAME: Shader = preload("shade/lamp_frame.gdshader")
+const S_FLAME: Shader = preload("shade/lamp_flame.gdshader")
 
 ## frame 铁框，horn 角片罩子，wick 灯芯的头，bowl 油盏在哪儿、多大，cap 雨帽（只有它投影子：[正中, 半径, 高]），body 罩子半径、火苗往下多少、往上多少
 const LAMPS: Dictionary = {
@@ -63,6 +69,31 @@ func build(k: Dictionary, load_: Callable, pic: Callable, iron: Callable) -> voi
 	add_child(_flame)
 	_glow.append(fm)
 	_light(lit)
+
+
+## 残石古亭那套房间里挂一盏：kit = 那间房的 Kit（rooms/film/kit.gd）
+static func hang(kit: Object, which: String, wet: float = 0.45) -> Node3D:
+	var l: Node3D = new()
+	l.name = "灯_" + which
+	l.build(LAMPS[which], func(n: String) -> Node: return (load("%smodels/%s.glb" % [kit.DIR, n]) as PackedScene).instantiate(),
+		func(n: String, _nor: bool) -> Texture2D: return kit.tex(n.left(-4), n.right(3)),
+		func(n: String) -> Material: return frame(kit.tex(n, "alb"), kit.tex(n, "nor"), kit.tex(n, "arm"), wet))
+	return l
+
+
+## 灯框、灯杆的料子：跟别的件同一个表面，不吃雾，房间里那盏灯照不到它
+static func frame(alb: Texture2D, nor: Texture2D, arm: Texture2D, wet: float = 0.45, lift: float = 1.0) -> ShaderMaterial:
+	var m: ShaderMaterial = ShaderMaterial.new()
+	m.shader = S_FRAME
+	m.set_shader_parameter("albedo_tex", alb)
+	m.set_shader_parameter("normal_tex", nor)
+	m.set_shader_parameter("arm_tex", arm)
+	m.set_shader_parameter("base", Color.WHITE)
+	m.set_shader_parameter("damp_map", 1.0)
+	m.set_shader_parameter("no_fire", 1.0)
+	m.set_shader_parameter("wet", wet)
+	m.set_shader_parameter("lift", lift)
+	return m
 
 
 func _light(v: float) -> void:

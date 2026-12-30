@@ -18,6 +18,7 @@ uniform vec4 bowl = vec4(-0.036, -1.545, 0.0, 0.05);   // 油盏在哪儿、多�
 uniform float grey : hint_range(0.0, 1.0) = 1.0;
 uniform float lift = 1.0;
 uniform float bump : hint_range(0.0, 3.0) = 1.0;
+uniform float far_up = 2.8;                          // 镜头拉到一屏 14 米的时候整个再亮几倍：小小一块，黑条又压着，不加亮就跳不出来。一屏 10.5 米只加三成，再近不加
 uniform float sky = 0.045;                           // 灭着的时候，后头的天透过来多少
 
 varying vec3 at;
@@ -53,8 +54,9 @@ void fragment() {
 	float block = smoothstep(cos(0.95), cos(0.45), dot(go, normalize(b)));      // 油盏和灯芯挡住的那一片，边是虚的
 	float inner = step(0.0, dot(normalize(nrm), f));       // 里头那一面：火直接照着
 	float wall = pow(0.095 / d, 2.0) * (0.35 + 0.65 * max(dot(normalize(nrm), f / d), 0.0)) * inside;      // 从破口看进去：火直接照着的里壁，比透过一层角片出来的亮
-	float lum = mix(thru * (wide * power + core * hot), wall, inner) * (1.0 - 0.72 * block);
-	vec3 tint = mix(pow(warm, vec3(1.0 + 0.55 * (1.0 - thru))), vec3(1.0, 0.80, 0.50), clamp(mix(core * thru * 1.15, 0.7, inner), 0.0, 1.0));      // 厚的地方偏红，薄的、正对火的地方偏白
+	float away = smoothstep(9.5, 14.0, length(dFdy(at)) * VIEWPORT_SIZE.y);      // 一屏装下几米高
+	float lum = mix(thru * (wide * power + core * hot), wall, inner) * (1.0 - 0.72 * block * (1.0 - 0.6 * away)) * mix(1.0, far_up, away);
+	vec3 tint = mix(pow(warm, vec3(1.0 + 0.55 * (1.0 - thru) * (1.0 - 0.7 * away))), vec3(1.0, 0.80, 0.50), clamp(mix(core * thru * 1.15, 0.7, inner), 0.0, 1.0));      // 厚的地方偏红，薄的、正对火的地方偏白
 	EMISSION = tint * lum * on + vec3(sky * mix(thru, 0.3, inner) * (1.0 - on));
 }
 

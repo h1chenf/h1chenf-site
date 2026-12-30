@@ -37,6 +37,7 @@ SETS = {
     'zc_lamp_bask': dict(size=1024, rays=8, pieces=[dict(src='lamp_bask', faces=6200, step=0.0024, far=0.12, dense=1.0, careful='round', shift=[0, -1.424, 0])]),
     'zc_lamp_cage_horn': dict(size=512, rays=8, pieces=[dict(src='lamp_horn_a', faces=2600, step=0.0020, far=0.10, dense=1.0, careful='round', shift=[0, -2.48, 0])]),
     'zc_lamp_bask_horn': dict(size=512, rays=8, pieces=[dict(src='lamp_horn_b', faces=2600, step=0.0020, far=0.10, dense=1.0, careful='round', shift=[0, -1.424, 0])]),
+    'zc_lamp_lash': dict(size=512, rays=8, pieces=[dict(src='lamp_lash', faces=1900, step=0.0032, far=0.10, dense=0.8, careful='round', shift=[0, -1.0, 0])]),
     'zc_lamp_post': one('lamp_post', 9000, 0.0062, 3.20, 0.30, size=2048),
     'zc_bundle_roll': one('bundle_roll', 6800, 0.0036, 0.42, 0.20),
     'zc_creel': one('creel_torn', 6800, 0.0036, 0.56, 0.20),
