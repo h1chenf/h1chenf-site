@@ -5,13 +5,13 @@
     python 背刀.py 量 模型.glb 动作.bin [动作.bin …]  刀背着的每一格，从侧面看刀柄连刀环离头、头发、脖子的影子最近多少（负 = 叠上了，看着像辫子）、
                                                  刀斜几度、刀环多高、刀尖多高、刀尖伸到胯后头多远
 
-位置三样，主角站直的样子，米，x 前 y 左 z 上：护手底下那一点、刀尖方向、刃朝哪。位置跟 chest 走，朝向照 spine 走（全跟 chest，跑起来刀尖前后甩，像拖条尾巴）。
+位置写在 刀背在哪.json（想试别的位置：STOW=别的.json），主角站直的样子，米，x 前 y 左 z 上：护手底下那一点、刀尖方向、刃朝哪。位置跟 chest 走，朝向照 spine 走（全跟 chest，跑起来刀尖前后甩，像拖条尾巴）。
 人转到侧着的时候（掉头），刀顺着脊梁竖起来，免得一格从左边跳到右边；游戏里真正怎么转以 taper/hero/figure.gd 为准，这里只是照着算个大概。"""
 import importlib, json, os, struct, sys
 sys.dont_write_bytecode = True
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); TOOL = next(p for p in (os.path.join(HERE, "..", q) for q in ("reskin", "换模型")) if os.path.exists(os.path.join(p, "换模型.py"))); sys.path.insert(0, TOOL); K = importlib.import_module("换模型")
-BACK = ((-0.155, -0.022, 1.195), (-0.045, 0.75, -0.66), (-0.9023, 0.2197, 0.3708))          # 从右肩胛斜到左胯后头，柄不过肩（用户 12-30：再高，跑起来刀和头连成一条，像长辫子）
+STOW = json.load(open(os.environ.get("STOW") or os.path.join(HERE, "刀背在哪.json"), encoding="utf-8")); BACK = tuple(tuple(STOW[k]) for k in ("mouth", "d", "e"))          # 三个岗位只认这一份（仓库里这份照总包 导进引擎/刀背在哪.json 抄的）。从右肩胛斜到左胯后头，柄不过肩（用户 12-30：再高，跑起来刀和头连成一条，像长辫子）
 GRIP, BLADE = 0.088, 0.98                                                                  # 刀骨头（手心）到护手、护手到刀尖
 C = np.array([[1.0, 0, 0], [0, 0, 1], [0, -1, 0]]); unit = lambda v: np.asarray(v, float) / np.linalg.norm(v); up_ = lambda t: t * t * (3 - 2 * t)
 

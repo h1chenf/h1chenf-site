@@ -48,8 +48,10 @@ OPT=dict(soft0=0.985, dropw=(15,5.0), pullw=(4.0,6.0), hermite=1.0, upright=(-1.
 # 刀鞘挂哪儿：跟着哪根骨头、鞘口在哪、往哪斜（刀尖那头）、刃朝哪。都是主角站直（静止姿势）时的位置，米，x 前 y 左 z 上。
 # 左腰的数是角色设计师 12-30 12:46Z 给的准话：鞘口从胯往前 11.5、往左 16.5、往上 13 厘米，斜 60 度，尾巴往外撇，刃朝前朝下
 SHEATH=dict(waist=("hips",np.array([0.007+0.115,0.165,0.906+0.130]),unit(np.array([-0.481,0.138,-0.866])),unit(np.array([0.866,0.0,-0.481]))),
-            back=("chest",np.array([-0.155,-0.022,1.195]),unit(np.array([-0.045,0.75,-0.66])),unit(np.array([-0.9023,0.2197,0.3708]))))      # 从肩胛斜到胯后头，柄不过肩：再高，侧面看柄就跟头连成一条，像辫子（用户 12-30）。位置跟 chest，朝向照 spine，跑起来刀尖才不甩
-SLIDE=0.20                                                       # 要拔的时候刀顺着自己往上蹿多少，手才够得着；插回去松了手再滑下来
+            back=None)
+# 刀背在背上哪儿、要拔的时候往上蹿多少，三个岗位只认一份：刀背在哪.json（环境变量 STOW 指别的那份，用来试）。从肩胛斜到胯后头，柄不过肩：再高，侧面看柄就跟头连成一条，像辫子（用户 12-30）。
+# 位置跟 chest，朝向照 spine，跑起来刀尖才不甩。slide：手从肩上够不着平时那个位置，刀顺着自己往上蹿一截；插回去松了手再滑下来
+STOW=json.load(open(os.environ.get("STOW") or os.path.join(HERE,"..","sling","刀背在哪.json"),encoding="utf-8")); SHEATH["back"]=("chest",np.array(STOW["mouth"],float),unit(np.array(STOW["d"],float)),unit(np.array(STOW["e"],float))); SLIDE=float(STOW["slide"]["draw"])
 def plants(cl,sd,vmax=0.30,zmax=0.020):
     """这只脚哪几段踩着地：脚掌根又慢又低。"""
     q=SD[sd]+"ToeBase"; b=cl.p(q); v=np.linalg.norm(np.gradient(G1(b,2,axis=0),axis=0)[:,:2],axis=1)*60; up=lambda k:cl.p(k)[:,2]-cl.S[cl.ix[k],2]
