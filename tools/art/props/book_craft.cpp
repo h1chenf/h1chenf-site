@@ -2,10 +2,12 @@
 // 上头那只只走了个边，底下那只拿线填黑，是影子，脚跟对着脚跟，当中只剩一根线连着。
 // 「拿针脚当字」是做的时候想的，剧情定了要画别的，改 sample() 就行。
 #include "core.hpp"
-static const box BOX{V(-0.250f, -0.012f, -0.185f), V(0.250f, 0.150f, 0.215f)};
-static const float CELL = 0.0017f, LOW = 0.001f;
+static const float S = 0.70f;                                            // 头一版摊开 0.43 米宽，像账簿；主美说改成 0.3 米。底下的数都还是头一版的，整本一起缩
+static const box BOX{V(-0.175f, -0.0084f, -0.130f), V(0.175f, 0.105f, 0.151f)};
+static const float CELL = 0.0012f, LOW = 0.001f;
 #define OWNED
 #include "goods.hpp"
+#include "wisp.hpp"
 
 static const float W = 0.203f, D = 0.142f, BD = 0.0050f;                 // 半边页子多宽、半个本子多高、封皮多厚
 static float top_of(float x, float z) {                                 // 摊开以后页面走多高：当中凹下去，往外鼓起来再塌
@@ -36,7 +38,9 @@ static float sole(float x, float z, float* along = nullptr) {          // 一只
 static v3 lie(float x, float z, float up) { return V(x, top_of(x, z) + up, z); }
 static const strand THREAD = lay({lie(0.1370f, 0.0060f, 0.0002f), lie(0.1500f, 0.0190f, 0.0020f), lie(0.1560f, 0.0480f, 0.0016f), lie(0.1430f, 0.0800f, 0.0016f), lie(0.1500f, 0.1080f, 0.0018f), lie(0.1560f, 0.1260f, 0.0022f), lie(0.1590f, 0.1390f, 0.0030f), V(0.1610f, 0.0360f, 0.1475f), V(0.1640f, 0.0170f, 0.1540f), V(0.1560f, 0.0030f, 0.1680f), V(0.1280f, 0.0024f, 0.1760f), V(0.0930f, 0.0024f, 0.1720f)}, 0.0015f, 7, 1.0f);
 static const v3 N0 = V(0.0925f, 0.0030f, 0.1715f), N1 = V(0.0300f, 0.0024f, 0.1850f);
-static void build(v3 p, hit& h) {
+// 线和针比格子还细，走格子会断，单独扫出来（wisp.hpp）
+static const bool SWEPT = [] { wisp w = thread(THREAD, 0.0012f, 5); for (v3& q : w.p) q = q * S; for (float& r : w.r) r *= S; THIN.push_back(w); wisp n; n.sides = 6; n.cutoff = false; for (float t : {0.0f, 0.10f, 0.55f, 1.0f}) { n.p.push_back(mix(N0, N1, t) * S); n.r.push_back(mix(0.0021f, 0.0007f, t) * S); } THIN.push_back(n); return true; }();
+static void whole(v3 p, hit& h) {
 	// 封皮：两块硬板包着旧皮，角磨圆了，稍微翘
 	for (float g : {-1.0f, 1.0f}) {
 		v3 q = V(p.x * g - 0.110f, p.y - 0.5f * BD - 0.0025f * sqr(p.x / W) * step01(-0.2f, 0.16f, p.z * g), p.z); float d = brick(q, V(0.1035f, 0.5f * BD, D + 0.0065f), 0.0018f), cr = std::fmax(std::fabs(q.x - 0.0f) - 0.1035f, 0.0f); (void)cr;
@@ -51,10 +55,12 @@ static void build(v3 p, hit& h) {
 		float d = smax((p.y - top) * 0.80f, std::fmax(ex, ez), 0.0010f); d = std::fmax(d, BD * 0.6f - p.y); put(h, paper(d, p.x, p.z, p.y, 2));
 	}
 	put(h, leaf(p));
+	if (NO_THIN) return;
 	{ hit t = rope(p, THREAD); t.mat = OWN; t.id = 7; put(h, t); }
 	{ float s; float d = seg(p, N0, N1, 0.0021f, 0.0008f, &s); v3 u = norm(N1 - N0), e = p - N0 - u * 0.006f; float eye_ = std::sqrt(sqr(dot(e, u) * 0.45f) + sqr(dot(e, V(0, 1, 0)))) - 0.0010f; d = smax(d, -eye_, 0.0004f); put(h, iron(d, p, 81, 0.9f)); }                      // 针
 }
-extern "C" void prepare() { cast(1.6f, true); }
+static void build(v3 p, hit& h) { hit g; g.d = 9.0f; whole(p * (1.0f / S), g); g.d *= S; put(h, g); }
+extern "C" void prepare() { cast_thin(1.6f, true); }
 // ==== 往下只管细处和颜色 ====
 static float dash(float off, float along, float len_ = 0.0085f, float gap = 0.0045f, float w = 0.0011f) { float f = along / (len_ + gap); f = (f - std::floor(f)) * (len_ + gap); return step01(w + 0.0005f, w - 0.0002f, std::fabs(off)) * step01(-0.0002f, 0.0006f, f) * step01(len_ + 0.0004f, len_ - 0.0004f, f); }
 static float bar(float px, float pz, float ax, float az, float bx, float bz, float w) { float ex = bx - ax, ez = bz - az, t = sat(((px - ax) * ex + (pz - az) * ez) / (ex * ex + ez * ez)); return step01(w + 0.0005f, w - 0.0002f, std::sqrt(sqr(px - ax - ex * t) + sqr(pz - az - ez * t))); }
@@ -76,7 +82,7 @@ static float sample(const hit& q) {
 	return m;
 }
 static float blot(v3 p, const hit& q) { float e = q.id == 3 ? 0.03f : std::fmin(W - std::fabs(q.t), D - std::fabs(q.a)); return step01(0.030f, 0.004f, e + 0.018f * gn(V(q.t * 18.0f, q.a * 18.0f, q.id), 743)) ; }
-static float own_in(v3 p, const hit& q) {
+static float carve(v3 p, const hit& q) {
 	v3 g = V(q.t, q.a, q.b);
 	if (q.id == 1) { cell w = worley(g * V(230, 230, 60), 751); return 0.00022f * step01(0.16f, 0.02f, w.f2 - w.f1) + 0.0010f * step01(0.05f, 0.0f, std::fabs(gn(g * V(13, 13, 5), 752))) * step01(0.0f, 0.3f, gn(g * 6.0f, 753)) + 0.0008f * gn(g * 40.0f, 754); }
 	if (q.id == 7) return -0.0003f * std::sin(q.t * 3000.0f + q.a * 2.0f);
@@ -85,6 +91,7 @@ static float own_in(v3 p, const hit& q) {
 	if (q.id == 2 && q.b > 0.001f) { float side = step01(0.0035f, 0.0010f, top_of(q.t, q.a) - q.b) ; float f = q.b / 0.0021f + 0.5f * gn(V(q.t * 9.0f, q.a * 9.0f, 0.5f), 757); f = std::fabs(f - std::floor(f) - 0.5f); d += (1.0f - side) * (0.0012f * step01(0.30f, 0.48f, f)); }
 	return d - 0.0009f * m + 0.0005f * bell(m - 0.35f, 0.2f);
 }
+static float own_in(v3 p, const hit& q) { return S * carve(p, q); }
 static void own_tone(v3 p, v3 n, const hit& q, float wet, float flow, float cave, float edge, v3& a, float& rough, float& damp) {
 	v3 g = V(q.t, q.a, q.b); damp = 0.05f;
 	if (q.id == 7) { a = V(0.030f, 0.030f, 0.031f) * (1.0f + 0.8f * edge); rough = 0.80f; return; }

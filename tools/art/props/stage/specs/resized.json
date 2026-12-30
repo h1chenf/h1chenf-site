@@ -1,0 +1,13 @@
+{
+ "land": {"tex": "@STOCK@/tex"},
+ "items": [
+  {"glb": "@MODELS@/zc_sticks.glb", "tex": "@TEX@", "at": [0.0, 0, -0.95], "damp": 1, "wet": 0.45},
+  {"glb": "@LIB@/模型/zc_trunk_pair.glb", "tex": "@LIB@/贴图", "at": [-1.10, 0, -0.95], "damp": 1, "wet": 0.45},
+  {"glb": "@MODELS@/zc_book_craft.glb", "tex": "@TEX@", "at": [6.0, 0, 0.45], "damp": 1, "wet": 0.0}
+ ],
+ "shots": [
+  {"name": "play_sticks", "view": 4.0, "at": [0.1, 0, 0], "hero": [1.2, 0.1], "rain": true, "wait": 30, "size": [1600, 900], "foot": 0.20},
+  {"name": "n_sticks", "view": 1.45, "at": [0.0, 0, -0.95], "size": [1200, 1300], "foot": 0.16, "rain": true, "wait": 20},
+  {"name": "n_book", "view": 0.42, "at": [6.0, 0, 0.45], "size": [1500, 900], "foot": 0.5, "tilt": 0.80, "dof": false}
+ ]
+}

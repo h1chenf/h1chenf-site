@@ -6,6 +6,9 @@
 
 struct sheet_ { int o, nx, ny; float s; };
 static inline float rest_of(const sheet_& c, int a, int b) { return c.s * std::sqrt((float)(a * a + b * b)); }
+// 裁过的布：披在人身上那样的，越往下越收。每个点四个数，往右、往上、两道斜的各该多长；不裁就空着，照格子算
+static std::vector<float> CUT;
+extern "C" void tailor(int n, const float* L) { CUT.assign(L, L + (size_t)n * 4); }
 // 两点之间拉着：push = 压短了也往外顶
 static inline void link(v3* x, const float* w, int a, int b, float L, float give, bool push) {
 	if (w[a] < 0 || w[b] < 0) return;                                  // 剪掉的地方（重量写负的）：没有布
@@ -55,9 +58,10 @@ extern "C" int sway(int n, float* X, const float* w, int ns, const int* SH, cons
 				int j = back ? c.ny - 1 - jj : jj;
 				for (int ii = 0; ii < c.nx; ii++) {
 					int i = back ? c.nx - 1 - ii : ii, m = c.o + j * c.nx + i; bool r = i + 1 < c.nx, u = j + 1 < c.ny;
-					if (r) link(X_, W_, m, m + 1, L1, 0.0f, true);
-					if (u) link(X_, W_, m, m + c.nx, L1, 0.0f, true);
-					if (r && u) { link(X_, W_, m, m + c.nx + 1, L2, sg, true); link(X_, W_, m + 1, m + c.nx, L2, sg, true); }
+					const float* E = CUT.empty() ? nullptr : &CUT[(size_t)m * 4];
+					if (r) link(X_, W_, m, m + 1, E ? E[0] : L1, 0.0f, true);
+					if (u) link(X_, W_, m, m + c.nx, E ? E[1] : L1, 0.0f, true);
+					if (r && u) { link(X_, W_, m, m + c.nx + 1, E ? E[2] : L2, sg, true); link(X_, W_, m + 1, m + c.nx, E ? E[3] : L2, sg, true); }
 					if (i + 2 < c.nx) bend(X_, W_, m, m + 1, m + 2, bg);
 					if (j + 2 < c.ny) bend(X_, W_, m, m + c.nx, m + 2 * c.nx, bg);
 					if (!(t & 1)) { if (i + 6 < c.nx) bend(X_, W_, m, m + 3, m + 6, bg * 81.0f); if (j + 6 < c.ny) bend(X_, W_, m, m + 3 * c.nx, m + 6 * c.nx, bg * 81.0f); }

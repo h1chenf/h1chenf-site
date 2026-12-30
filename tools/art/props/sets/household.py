@@ -18,11 +18,11 @@ SETS = {
     'zc_trunk_new': one('trunk_new', 8600, 0.0034, 0.46, 0.22, focus=[(0.43, 0.62, 1.9)]),          # 右头那圈背带空着看得见，多分些面
     'zc_trunk_pair': one('trunk_pair', 9500, 0.0048, 0.70, 0.25),
     'zc_trunk_sunk': one('trunk_sunk', 8600, 0.0044, 1.10, 0.30, thick=True),
-    'zc_sticks': one('sticks_stand', 8000, 0.0040, 1.46, 0.25, focus=[(0.20, 0.42, 2.4), (-0.34, -0.14, 1.7)]),          # 弯头、丫杈顶着天看得见，多分些面
+    'zc_sticks': one('sticks_stand', 8000, 0.0032, 1.03, 0.20, focus=[(0.14, 0.30, 2.4), (-0.24, -0.10, 1.7)]),          # 弯头、丫杈顶着天看得见，多分些面
     'zc_jar_broken': one('jar_half', 6000, 0.0050, 0.74, 0.30),
     'zc_seat_stool': one('seat_stool', 5500, 0.0036, 0.50, 0.20),
     'zc_cart_stuck': one('cart_stuck', 13000, 0.0070, 1.32, 0.30, size=2048),
-    'zc_book_craft': one('book_craft', 6500, 0.0016, 0.16, 0.10),
+    'zc_book_craft': one('book_craft', 6200, 0.0011, 0.112, 0.07, thick=True, least=0.004),
     'zc_book_roll': one('book_roll', 5200, 0.0018, 0.10, 0.08),
     'zc_blade_toy': one('blade_toy', 3200, 0.0015, 0.05, 0.05),
     'zc_net_rack': one('net_rack', 6500, 0.0045, 1.42, 0.30, size=2048, thick=True),
