@@ -134,15 +134,15 @@ def gallery_gap(k):
         m, dz = np.array([c[0], y0, (c[2] + bar) / 2]), abs(c[2] - bar) / 2
         ring = np.stack([m[0] + (.078 + .006 * np.sin(3 * w)) * np.sin(w), m[1] + np.linspace(-.055, .055, 54) + .062 * np.cos(w), m[2] + (dz + .088) * np.cos(w)], 1)
         k.rope(join(smooth(ring[::2], .02), dangle(ring[-1], ring[-1] - ring[-2], r.uniform(.1, .3), n=6, seed=sd + 70, wob=.06)), '扎', N, sides=4, tol=.005)
-    ql = pl.loop(1.34, .0235, turns=3.4, start=pi * .9, pitch=-.050, n=18)
-    qr = pr.loop(1.20, .0235, turns=4.4, start=pi * .4, pitch=-.050, n=18)
+    ql = pl.loop(1.34, .0235, turns=3.4, start=pi * .9, pitch=-.050, n=28)
+    qr = pr.loop(1.20, .0235, turns=4.4, start=pi * .4, pitch=-.050, n=28)
     e0 = dangle(ql[-1], ql[-1] - ql[-2], .26, n=7, stiff=.22, seed=8, wob=.05)
     e1 = dangle(qr[-1], qr[-1] - qr[-2], .78, n=11, stiff=.22, seed=9, wob=.05)
     k.rope(join(e0[::-1], ql[::-1], sag(ql[0], qr[0], .34, 30, .16)[1:-1], qr, e1), '捆', N, sides=6, tol=.0035, swing=[(ql[0], qr[0], .45)])
     k.fray(e1[-1], e1[-1] - e1[-2], '扎', N, n=3, long=.16, scale=.8, seed=10)
     k.fray(e0[-1], e0[-1] - e0[-2], '扎', N, n=2, long=.10, scale=.8, seed=11)
     # 断梁底下还吊着一截老绳
-    q = b2.loop(1.35, .0235, turns=1.6, start=pi * .4, pitch=.05, n=16)
+    q = b2.loop(1.35, .0235, turns=1.6, start=pi * .4, pitch=.05, n=28)
     e = dangle(q[-1], q[-1] - q[-2], 1.25, n=14, stiff=.2, seed=18, wob=.06)
     k.rope(join(q, e), '捆', N, sides=6)
     k.fray(e[-1], e[-1] - e[-2], '扎', N, n=3, long=.2, scale=.85, seed=19)
@@ -253,14 +253,14 @@ def gallery_up2(k):
     # 绳：上头拴在一根戳得高的桩上，中间搭两根木橛，底下松着，绕在头一根木头的里头
     top = k.wood((1.86, 1.70, -.98), (2.02, 3.16, -1.05), (0, 0, 1), .150, None, N, 380, (1, 1, 1), kind=ROUND, wane=.11, facet=.002, sa=.85, e0=SAWN, e1=ROTTEN, x1=.06, seed=601, tone=1.0)
     top.split(80, .4, 1.6, .012, .07, 3).knot(.9, 110, .018).groove(1.16, .08, .009)
-    a0 = top.loop(1.16, .0225, turns=4.3, start=pi * .85, pitch=-.047, n=20)
+    a0 = top.loop(1.16, .0225, turns=4.3, start=pi * .85, pitch=-.047, n=34)
     pins = []
     for i, (j, h_, lx, sd) in enumerate(((7, .92, .06, 602), (3, .84, -.10, 603))):
         c = logs[j].at((-.96 + 1.92))
         q = k.wood((c[0], c[1] - .05, -.98), (c[0] + lx, c[1] + h_ + .12, -1.02), (0, 0, 1), .085, None, N, 260, (1, 1, 1), kind=ROUND, wane=.12, facet=.0015, sa=.80, e0=SAWN, e1=[AXED, SNAPPED][i], x1=[.02, .06][i], seed=sd, tone=1.05)
         q.split(90, .4, 1.1, .008, .04, sd % 9)
-        pins.append(q.loop(h_, .0225, turns=1.3 + .9 * i, start=pi * .1, pitch=.049, n=16)[::-1])
-    foot = logs[0].loop(1.02, .0225, turns=2.4, start=pi * .9, pitch=.05, n=18)
+        pins.append(q.loop(h_, .0225, turns=1.3 + .9 * i, start=pi * .1, pitch=.049, n=28)[::-1])
+    foot = logs[0].loop(1.02, .0225, turns=2.4, start=pi * .9, pitch=.05, n=28)
     tail = dangle(foot[-1], foot[-1] - foot[-2], .55, n=9, stiff=.22, seed=4, wob=.05)
     e = dangle(a0[-1], a0[-1] - a0[-2], .42, n=8, stiff=.22, seed=5, wob=.05)
     path = join(e[::-1], a0[::-1], sag(a0[0], pins[0][0], .13, 20, -.2)[1:-1], pins[0], sag(pins[0][-1], pins[1][0], .20, 22, -.15)[1:-1], pins[1], sag(pins[1][-1], foot[0], .10, 18, -.3)[1:-1], foot, tail)
@@ -268,7 +268,7 @@ def gallery_up2(k):
     k.fray(tail[-1], tail[-1] - tail[-2], '扎', N, n=3, long=.15, scale=.85, seed=6)
     k.fray(e[-1], e[-1] - e[-2], '扎', N, n=3, long=.13, scale=.85, seed=7)
     # 断根上还缠着半截旧绳
-    q = logs[4].loop(1.05, .0225, turns=1.7, start=pi * .3, pitch=.05, n=16)
+    q = logs[4].loop(1.05, .0225, turns=1.7, start=pi * .3, pitch=.05, n=28)
     t = dangle(q[-1], q[-1] - q[-2], .8, n=11, stiff=.2, seed=9, wob=.06)
     k.rope(join(q, t), '捆', N, sides=5, tol=.004)
     k.fray(t[-1], t[-1] - t[-2], '扎', N, n=3, long=.16, scale=.85, seed=10)
@@ -283,8 +283,8 @@ def gallery_head(k):
     k.cord('扶', .0225, old=.85); k.cord('扎', .0140)
     N, FR = 'a', (.42, 1, 1)
     # 路断头的石头：两块当路面的，一块压尾巴的，几块塞缝的
-    k.rock((-.80, -.315, .43), (.66, .63, .98), (4, 0, 0), N, 620, edge=.05, seed=401, wane=.62, facet=.020, soak=.35, moss=.3, tone=.80)
-    k.rock((-.86, -.275, -.55), (.56, .55, .84), (-7, 0, 2), N, 300, edge=.05, seed=402, wane=.70, facet=.020, soak=.35, moss=.35, tone=.74)
+    k.rock((-.80, -.315, .43), (.66, .63, .98), (4, 0, 0), N, 620, edge=.05, seed=401, rot=1, wane=.62, facet=.020, soak=.35, moss=.3, tone=.80)
+    k.rock((-.86, -.275, -.55), (.56, .55, .84), (-7, 0, 2), N, 300, edge=.05, seed=402, rot=1, wane=.70, facet=.020, soak=.35, moss=.35, tone=.74)
     k.rock((-.46, .13, -1.10), (.86, .52, .56), (14, -3, 6), N, 420, edge=.06, seed=403, wane=.85, facet=.024, soak=.2, moss=.45, tone=.92)
     k.rock((-.36, -.42, .80), (.34, .36, .42), (-18, 0, -9), N, 260, edge=.04, seed=404, wane=.8, facet=.016, soak=.5, moss=.3, tone=.70)
     k.rock((-.40, -.38, -.40), (.36, .30, .44), (22, 0, 5), N, 130, edge=.04, seed=405, wane=.8, facet=.016, soak=.5, tone=.62)
@@ -326,7 +326,7 @@ def gallery_head(k):
     # 前头的歪桩，扶手绳的头
     q = k.wood((-.30, -.62, 1.10), (-.47, .93, 1.17), (0, 0, 1), .135, None, N, 480, (1, 1, 1), kind=ROUND, wane=.13, facet=.002, sa=.80, e1=ROTTEN, x1=.05, bowa=.035, wava=.015, soak0=1, soak0l=.55, rot=.2, seed=430, tone=1.02)
     q.split(80, .5, 1.4, .010, .06, 1).split(120, .1, .8, .008, .05, 2).knot(.98, 65, .020).groove(1.36, .09, .011)
-    g = q.loop(1.36, .0225, turns=3.3, start=2.2, pitch=.046, n=22)
+    g = q.loop(1.36, .0225, turns=3.3, start=2.2, pitch=.046, n=34)
     t = dangle(g[-1], g[-1] - g[-2], .62, n=11, stiff=.22, seed=9, wob=.06)
     k.rope(join(g, t), '扶', N, sides=6, tol=.0045)
     k.fray(t[-1], t[-1] - t[-2], '扎', N, n=4, long=.20, scale=1.0, seed=10)

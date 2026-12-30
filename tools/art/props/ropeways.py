@@ -147,7 +147,7 @@ def pack(k, stones, piece, seed=1, faces=170, **kw):
     """桩脚边压的几块石头：(正中, 大小)，一块一个样，半截在土里"""
     r = np.random.default_rng(seed)
     for j, (at, size) in enumerate(stones):
-        k.rock(at, size, (r.uniform(-60, 60), r.uniform(-12, 12), r.uniform(-14, 14)), piece, int(faces * (.7 + size[0])), seed=200 + seed * 10 + j, tone=r.uniform(.80, 1.02), wane=r.uniform(.45, .95), **kw)
+        k.rock(at, size, (r.uniform(-60, 60), r.uniform(-12, 12), r.uniform(-14, 14)), piece, int(faces * (1.05 + 1.5 * size[0])), seed=200 + seed * 10 + j, tone=r.uniform(.80, 1.02), wane=r.uniform(.45, .95), **kw)
 
 
 def chain(k, p, cord, piece, link=.165, wide=.092, seed=1, face=(1, 0, .6), n=11, tol=.0045, sides=5, skip=(), hang=None):
@@ -289,8 +289,8 @@ def sling12(k):
     for out, name in ((1, 'front'), (-1, 'back')):
         mid = np.array([foot(out)(v) for v in xs]) + np.array([0, 1, 0]) * 0
         L, R_ = posts[name]
-        l = L.loop(L.yt(-.02), RC, turns=2.6, start=pi / 2 - .6 * 2 * pi, pitch=RC * 2.02, n=26)[::-1]
-        q = R_.loop(R_.yt(-.10), RC, turns=3.3, start=pi / 2, pitch=RC * 2.02, n=26)
+        l = L.loop(L.yt(-.02), RC, turns=2.6, start=pi / 2 - .6 * 2 * pi, pitch=RC * 2.02, n=34)[::-1]
+        q = R_.loop(R_.yt(-.10), RC, turns=3.3, start=pi / 2, pitch=RC * 2.02, n=34)
         lead = smooth(np.array([l[0], (l[0] + mid[0]) / 2 + [0, -.015, 0], mid[0], mid[3]]), .03)
         tailr = smooth(np.array([mid[-4], mid[-1], (mid[-1] + q[0]) / 2 + [0, -.015, 0], q[0]]), .03)
         path = np.concatenate([l[::-1], lead[1:], mid[4:-4], tailr[:-1], q])
@@ -311,8 +311,8 @@ def sling12(k):
     hang = {}
     for out, name, mid_y, end_y, knots, lean in ((-1, 'back', top(0) + 1.02, .86, [-5.1, -3.95, -2.5, -1.35, .1, 1.35, 2.95, 4.05, 5.2], 0.0), (1, 'front', top(0) + .50, .66, [-4.55, -2.05, .75, 4.4], -.09)):
         L, R_ = posts[name]
-        l = L.loop(L.yt(end_y + .01), RH, turns=4.4, start=pi / 2 - .4 * 2 * pi, pitch=RH * 2.02, n=24)[::-1]
-        q = R_.loop(R_.yt(end_y - .03), RH, turns=3.7, start=pi / 2, pitch=RH * 2.02, n=24)
+        l = L.loop(L.yt(end_y + .01), RH, turns=4.4, start=pi / 2 - .4 * 2 * pi, pitch=RH * 2.02, n=34)[::-1]
+        q = R_.loop(R_.yt(end_y - .03), RH, turns=3.7, start=pi / 2, pitch=RH * 2.02, n=34)
         line = lambda x: np.array([x, mid_y + (end_y - mid_y) * (x / 7.0 - lean * (1 - (x / 7.0) ** 2)) ** 2 + r.normal(0, .010), out * (.62 + .60 * abs(x / 7.0) ** 3)])
         keys = [l[0]] + [line(x) for x in knots] + [q[0]]                       # 吊绳把它往下拽出一个个小角，角和角之间绷着、微微坠
         spans = [sag(a, b, (.016 if out < 0 else .030) * np.linalg.norm(b - a) * r.uniform(.6, 1.5), n=16) for a, b in zip(keys[:-1], keys[1:])]
@@ -366,7 +366,7 @@ def heads12(k, r):
     """两头的拴绳桩：四根都不一样，脚上拿石头挤住"""
     pack(k, [((-7.55, -.31, 1.32), (.96, .78, .74)), ((-6.55, -.40, 1.36), (.68, .54, .62)), ((-7.02, -.50, 1.66), (.44, .32, .32))], 'a', 1, 170)
     pack(k, [((-7.44, -.03, -1.18), (.52, .36, .40)), ((-6.66, -.07, -1.22), (.40, .28, .34))], 'a', 2, 100)
-    pack(k, [((7.64, -.30, 1.32), (.80, .70, .66)), ((6.56, -.43, 1.40), (.60, .46, .58)), ((7.06, -.53, 1.62), (.36, .28, .30))], 'c', 3, 170)
+    pack(k, [((7.64, -.30, 1.32), (.80, .70, .66)), ((6.56, -.43, 1.40), (.60, .46, .58)), ((7.06, -.53, 1.62), (.36, .28, .30))], 'c', 6, 170)
     pack(k, [((7.52, -.05, -1.22), (.46, .38, .36)), ((6.70, -.06, -1.16), (.48, .28, .36))], 'c', 4, 100)
     lf = k.wood((-6.90, -.80, 1.27), (-7.30, 1.13, 1.32), (0, 0, 1), .30, None, 'a', 440, kind=ROUND, wane=.10, facet=.002, e1=ROTTEN, x1=.05, sa=.88, soak0=1, soak0l=.75, seed=71, tone=.92, bowa=.02)
     lf.split(75, .95, 2.1, .020, .10, 1).split(128, .35, 1.3, .010, .06, 2).split(30, .2, 1.0, .009, .05, 3).knot(1.18, 118, .026).groove(1.47, .09, .011).groove(.78, .13, .008)
@@ -489,13 +489,13 @@ def gallery_strut(k):
     k.rope(join(q, path), '捆', N, sides=6)
     k.fray(path[-1], path[-1] - path[-2], '扎', N, n=3, long=.17, scale=.8, seed=9)
     # 撑和梁交着的地方捆了几道
-    q = b2.loop(2.32, .0235, turns=3.2, start=pi * .8, pitch=.049, n=16)
+    q = b2.loop(2.32, .0235, turns=3.2, start=pi * .8, pitch=.049, n=28)
     t = dangle(q[-1], [.2, -1, .2], .50, n=8, seed=22, wob=.05)
     k.rope(join(q, t), '捆', N, sides=6)
     k.fray(t[-1], t[-1] - t[-2], '扎', N, n=3, long=.14, scale=.8, seed=32)
-    k.rope(s2.loop(2.36, .0235, turns=2.2, start=.5, pitch=.048, n=14), '捆', N, sides=6)
-    q = b1.loop(2.36, .0235, turns=2.3, start=pi * .5, pitch=.050, n=16)
-    e = s1.loop(.15, .0235, turns=2.3, start=pi * .9, pitch=.048, n=14)
+    k.rope(s2.loop(2.36, .0235, turns=2.2, start=.5, pitch=.048, n=28), '捆', N, sides=6)
+    q = b1.loop(2.36, .0235, turns=2.3, start=pi * .5, pitch=.050, n=28)
+    e = s1.loop(.15, .0235, turns=2.3, start=pi * .9, pitch=.048, n=28)
     k.rope(join(q, smooth(np.array([q[-1], (q[-1] + e[0]) / 2 + [.02, 0, .03], e[0]]), .02), e), '捆', N, sides=6)
 
 
@@ -536,7 +536,7 @@ def ladder_log(k):
     # 绳从树干上绕过来，压着橛子根，再绕回去：两道斜的一道平的
     q = .0140
     for (t0, dt), st, turns, sd in (((y5 - .045, .11), .02, 2.6, 3), ((y5 + .075, -.12), .45, 1.7, 4)):
-        g = t.loop(t0, q, turns=turns, start=st * 2 * pi, pitch=dt / turns, n=26)
+        g = t.loop(t0, q, turns=turns, start=st * 2 * pi, pitch=dt / turns, n=34)
         d = np.linalg.norm(np.cross(g - np.array([p.Ox, p.Oy, p.Oz]), np.array([p.Tx, p.Ty, p.Tz])), axis=1)
         s_ = (g - np.array([p.Ox, p.Oy, p.Oz])) @ np.array([p.Tx, p.Ty, p.Tz])
         near = (d < .038 + q) & (s_ > .02)
@@ -549,8 +549,8 @@ def ladder_log(k):
     pack(k, [((-.92, .05, .30), (.50, .34, .36)), ((-.24, .03, .28), (.38, .26, .30)), ((-1.18, -.02, .02), (.32, .22, .28))], 'a', 7)
     # 顶上的拴绳：在杈底下绕几圈，往右拉到台面上，拴住一块石头；余下一截从梯子上搭下来
     r0 = k.rock((1.72, 3.09, -.42), (.46, .34, .40), (18, 0, 6), 'a', 190, seed=227, tone=.95, wane=.6, soak=.2, moss=.6)
-    g = t.loop(3.00, .0215, turns=3.3, start=pi * 1.5, pitch=.045, n=22)
-    h = r0.loop(.20, .0215, turns=1.6, start=pi * .75, pitch=.05, n=22)
+    g = t.loop(3.00, .0215, turns=3.3, start=pi * 1.5, pitch=.045, n=34)
+    h = r0.loop(.20, .0215, turns=1.6, start=pi * .75, pitch=.05, n=34)
     e0 = dangle(g[0], g[0] - g[1] + [.02, -.02, .02], .95, n=14, stiff=.16, seed=5, wob=.05)
     lay = smooth(np.array([g[-1], (g[-1] + [.86, 3.030, -.06]) / 2 + [0, .035, 0], [.86, 3.030, -.06], [1.18, 3.024, -.02], [1.42, 3.030, -.14], h[0]]), .03)
     e1 = dangle(h[-1], unit(h[-1] - r0.at(.23)) + [.1, -.6, .1], .46, n=12, stiff=.14, seed=6, wob=.05, floor=3.022)
@@ -572,11 +572,11 @@ def fence_rope(k):
     p3 = k.wood((1.60, -.35, -.03), (1.97, .97, .10), (0, 0, 1), .155, .150, 'a', 620, (1, 1, 1), kind=HEWN, edge=.016, wane=.06, facet=.0045, e1=SNAPPED, x1=.11, soak0=1, soak0l=.75, seed=162, tone=1.05)
     p3.split(100, .4, 1.5, .012, .06, 6).split(55, .9, 1.7, .009, .05, 7).knot(.70, 80, .018).groove(1.00, .10, .010)
     pack(k, [((-1.49, .02, .15), (.40, .26, .30)), ((-1.89, .02, .13), (.28, .20, .24)), ((-1.70, -.03, .24), (.24, .16, .20))], 'a', 11)
-    pack(k, [((-.10, .03, .12), (.34, .28, .28)), ((.27, -.01, .10), (.28, .18, .24)), ((.06, -.02, -.17), (.32, .18, .24))], 'a', 12)
+    pack(k, [((-.10, .03, .12), (.34, .28, .28)), ((.27, -.01, .10), (.28, .18, .24)), ((.06, -.02, -.17), (.32, .18, .24))], 'a', 15)
     pack(k, [((1.86, .02, .10), (.36, .22, .30)), ((1.53, -.01, -.13), (.30, .20, .24)), ((1.58, -.03, .16), (.22, .15, .18))], 'a', 13)
     # 左边一段：从左桩绷到中间那根，绕一圈，断头搭下来拖在地上
-    a = p1.loop(1.14, .0225, turns=3.6, start=pi / 2 - .6 * 2 * pi, pitch=.047, n=26)
-    b = p2.loop(.90, .0225, turns=2.5, start=pi / 2, pitch=.049, n=26)
+    a = p1.loop(1.14, .0225, turns=3.6, start=pi / 2 - .6 * 2 * pi, pitch=.047, n=34)
+    b = p2.loop(.90, .0225, turns=2.5, start=pi / 2, pitch=.049, n=34)
     d = b[-1]
     k.rope(np.concatenate([a, sag(a[-1], b[0], .19, 30, -.05)[1:-1], b, smooth(np.array([d, d + [.10, -.16, .16], d + [.17, -.42, .21], [d[0] + .23, .10, d[2] + .20], [d[0] + .33, .023, d[2] + .22], [d[0] + .52, .0225, d[2] + .30]]), .02)[1:]]), '粗', 'a', sides=7, swing=[(a[-1], b[0], .42)])
     e = np.array([d[0] + .52, .023, d[2] + .30])
@@ -585,7 +585,7 @@ def fence_rope(k):
     k.rope(t, '粗', 'a', sides=7, cap=(False, True))
     k.fray(t[-1], t[-1] - t[-2], '扎', 'a', n=4, long=.20, scale=1.0, seed=5)
     # 右边一段：还拴在右桩上，顺着桩滑下来，在地上弯了两弯
-    c = p3.loop(1.00, .0225, turns=3.4, start=pi / 2 - .4 * 2 * pi, pitch=.047, n=26)[::-1]
+    c = p3.loop(1.00, .0225, turns=3.4, start=pi / 2 - .4 * 2 * pi, pitch=.047, n=34)[::-1]
     g = c[0]
     path = smooth(np.array([g, g + [-.13, -.10, .05], g + [-.25, -.36, .10], [g[0] - .33, .13, .20], [g[0] - .44, .023, .24], [g[0] - .62, .023, .33], [g[0] - .80, .023, .27], [g[0] - .90, .023, .10], [g[0] - 1.02, .023, .05], [1.02 - .38, .023, .12]]), .02)
     k.rope(np.concatenate([c[::-1], path[1:]]), '粗', 'a', sides=7)

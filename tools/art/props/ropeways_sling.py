@@ -91,7 +91,7 @@ def sling8(k):
     k.wood(b1.at(.66, -.05, .02), b1.at(.66, -.05, .02) + [.12, .22, .06], (0, 0, 1), .075, None, 'a', 130, (1, 1, 1), kind=ROUND, wane=.15, sa=.6, e1=SNAPPED, x1=.05, seed=214)
     lf = k.wood((-4.86, -.80, 1.26), (-5.02, .70, 1.33), (0, 0, 1), .36, None, 'a', 520, (1, 1, 1), kind=ROUND, wane=.13, facet=.0025, sa=.92, e1=ROTTEN, x1=.10, rot=.45, soak0=1, soak0l=.7, soak1=.9, soak1l=.2, seed=215, tone=.85)
     lf.split(85, .6, 1.8, .024, .12, 5).split(130, .3, 1.2, .012, .07, 6).split(40, .8, 1.7, .011, .06, 7).knot(.92, 62, .028)
-    rb = k.rock((5.06, .14, -1.36), (1.46, .98, 1.00), (0, 8, 63), 'c', 460, edge=.085, seed=233, tone=.92, wane=.40, soak=0, moss=.8)   # 歪着的大石头，别立得像碑
+    rb = k.rock((5.12, .02, -1.38), (1.34, 1.24, 1.12), (0, 8, 72), 'c', 520, edge=.060, seed=236, tone=.92, wane=.40, soak=0, moss=.8)   # 矮墩墩的一块崩石，埋着小半截；别瘦高、别立得像碑
     rf = k.wood((4.72, -.75, 1.25), (5.22, .84, 1.34), (0, 0, 1), .185, .180, 'c', 420, (1, 1, 1), kind=HEWN, edge=.018, wane=.06, facet=.0045, e1=ROTTEN, x1=.05, soak0=1, soak0l=.65, seed=216, tone=1.0)
     rf.split(75, .5, 1.7, .012, .06, 8).split(120, .9, 1.7, .009, .05, 9).knot(.98, 85, .020)
     pack(k, [((-5.38, -.32, 1.36), (.62, .56, .58)), ((-4.52, -.36, 1.42), (.44, .36, .46))], 'a', 21, 150)
@@ -121,7 +121,7 @@ def sling8(k):
             e = out[-1] if side else out[0]
             t = float(np.clip((e[2] - g.Oz) / g.Tz, .1, g.L - .1))
             Rc = k.cords[cord]['R'] * scale
-            q = g.loop(t, Rc, turns=-turns if side else turns, start=pi / 2, pitch=Rc * 2.1 * (1 if sd % 2 else -1), n=14)      # 从圆木上头翻过去，往背着沟的那边绕下去
+            q = g.loop(t, Rc, turns=-turns if side else turns, start=pi / 2, pitch=Rc * 2.1 * (1 if sd % 2 else -1), n=28)      # 从圆木上头翻过去，往背着沟的那边绕下去
             d = dangle(q[-1], q[-1] - q[-2], r.uniform(.12, .5), n=6, stiff=.3, seed=sd * 3 + side, wob=.08)
             out = join(out[:-3], smooth(np.array([out[-4], q[0]]), .05)[1:], q, d) if side else join(d[::-1], q[::-1], smooth(np.array([q[0], out[3]]), .05)[1:], out[4:])
         return out
@@ -154,7 +154,7 @@ def sling8(k):
         z = np.sign(zm) * (abs(zm) + (np.where(x < 0, abs(zl), abs(zr)) - abs(zm)) * np.abs(u) ** 2.4)
         f = 1 - np.abs(u) ** 8
         return np.stack([x, y + wavy(s, .7, rr, much) * f, z + wavy(s, .8, rr, much) * f], 1)
-    grab = [rb.loop(.66 + .11 * i, .030, turns=1.55 + .4 * i, start=pi * (.78 if i else .72), pitch=.07 * (1 if i else -1), n=22) for i in (0, 1)]
+    grab = [rb.loop(.66 + .11 * i, .030, turns=1.55 + .4 * i, start=pi * (.78 if i else .72), pitch=.07 * (1 if i else -1), n=34) for i in (0, 1)]
     e = grab[0][0]
     back = hand(-4.98, 1.36, -1.20, e[0] - .06, e[1] + .02, e[2], top(0) + .97, -.60, 11)
     front = hand(-4.86, .42, 1.22, 4.96, .56, 1.24, top(0) + .47, .56, 12, .018)
@@ -163,12 +163,12 @@ def sling8(k):
     two = twine(back, 2, .031, 1.45, 9, .35)
     for i, p in enumerate(two):
         t0 = (1.22 + .07 * i - lb.Oy) / lb.Ty
-        l = lb.loop(t0, .030, turns=2.2 + .5 * i, start=pi * .35 + i, pitch=-.066, n=18)
+        l = lb.loop(t0, .030, turns=2.2 + .5 * i, start=pi * .35 + i, pitch=-.062, n=30, tip=.022 - .040 * i)
         c = grab[i]
         p = join(dangle(l[-1], l[-1] - l[-2], .55 + .4 * i, n=9, stiff=.25, seed=20 + i, wob=.08)[::-1], l[::-1], smooth(np.array([l[0], (l[0] + p[6]) / 2 + [0, .01, 0], p[6]]), .05)[1:], p[7:-7], smooth(np.array([p[-7], (p[-7] + c[0]) / 2 + [0, -.01, 0], c[0]]), .05), c, dangle(c[-1], c[-1] - c[-2], .35 + .3 * i, n=8, stiff=.25, seed=24 + i, wob=.08))
         k.rope(p, '中', 'b', sides=6, tol=.008, scale=1.0 - .1 * i, taper=(.4, .4))
-    l = lf.loop((.40 - lf.Oy) / lf.Ty, .038, turns=2.4, start=pi * .5, pitch=-.080, n=18)
-    c = rf.loop((.55 - rf.Oy) / rf.Ty, .038, turns=2.6, start=pi * .5, pitch=.080, n=16)
+    l = lf.loop((.40 - lf.Oy) / lf.Ty, .038, turns=2.4, start=pi * .5, pitch=-.074, n=30, tip=.030)
+    c = rf.loop((.55 - rf.Oy) / rf.Ty, .038, turns=2.6, start=pi * .5, pitch=.070, n=30, tip=-.026)
     p = join(dangle(l[-1], l[-1] - l[-2], .5, n=8, stiff=.25, seed=31, wob=.08)[::-1], l[::-1], smooth(np.array([l[0], front[5]]), .05)[1:], front[6:-6], smooth(np.array([front[-6], c[0]]), .05), c, dangle(c[-1], c[-1] - c[-2], .62, n=9, stiff=.25, seed=32, wob=.08))
     k.rope(p, '粗', 'b', sides=6, tol=.008, scale=.92, taper=(.45, .40))
     # ---- 细藤来回穿成网：后头一片，正中偏右破了；前头一片低的，左边破了
@@ -352,10 +352,10 @@ def sling16(k):
     xs = np.linspace(-8.0, 8.0, 141)
     for out, leg in ((1, lf), (-1, lb)):
         mid = np.array([foot(out)(v) for v in xs])
-        l = leg.loop((-.05 - leg.Oy) / leg.Ty, RC, turns=2.7, start=(0 if out > 0 else 0) + pi * (1.0 if out > 0 else 0.0), pitch=-RC * 2.02, n=24)
+        l = leg.loop((-.05 - leg.Oy) / leg.Ty, RC, turns=2.7, start=(0 if out > 0 else 0) + pi * (1.0 if out > 0 else 0.0), pitch=-RC * 2.02, n=34)
         l = l if np.linalg.norm(l[0] - mid[0]) < np.linalg.norm(l[-1] - mid[0]) else l[::-1]
         t0 = out * 1.14 - big.Oz
-        q = big.loop(t0 / big.Tz, RC, turns=-2.6, start=pi / 2, pitch=RC * 2.05 * out, n=20)
+        q = big.loop(t0 / big.Tz, RC, turns=-2.6, start=pi / 2, pitch=RC * 2.05 * out, n=34)
         lead = smooth(np.array([l[0], (l[0] + mid[1]) / 2 + [0, -.015, 0], mid[1], mid[4]]), .03)
         tailr = smooth(np.array([mid[-5], mid[-1], q[0] + [-.30, -.035, 0], q[0]]), .03)
         k.rope(join(l[::-1], lead[1:], mid[5:-5], tailr, q), '底', 'b', sides=6, tol=.0095, far=.7)
@@ -388,8 +388,8 @@ def sling16(k):
     keys = [np.array([x, y + r.normal(0, .008), z]) for x, y, z in KEY]
     s0 = girdle([(ca, lf.ha * .78), (cb, lb.ha * .78)], [0, 1, 0], RH, 2.6, start=(.3, 0, -1), n=22) + [0, .26, 0]
     s0 = s0[::-1] if s0[0][0] < s0[-1][0] else s0
-    q = pb.loop((1.02 - pb.Oy) / pb.Ty, RH, turns=3.7, start=pi, pitch=RH * 2.02, n=22)
-    q = q if q[0][0] < q[int(11)][0] else pb.loop((1.02 - pb.Oy) / pb.Ty, RH, turns=-3.7, start=pi, pitch=RH * 2.02, n=22)
+    q = pb.loop((1.02 - pb.Oy) / pb.Ty, RH, turns=3.7, start=pi, pitch=RH * 2.02, n=34)
+    q = q if q[0][0] < q[17][0] else pb.loop((1.02 - pb.Oy) / pb.Ty, RH, turns=-3.7, start=pi, pitch=RH * 2.02, n=34)
     j0, j1, q0_ = np.array([2.62, .185, -.622]), np.array([3.12, .232, -.625]), q[0]     # 接头；q0_ 是绕上右头那根桩的地方
     A = join(s0[::-1], sag(s0[0], keys[0], .10, 18), *[sag(a, b, .016 * np.linalg.norm(b - a) * r.uniform(.6, 1.5), 14) for a, b in zip(keys[:5], keys[1:6])], sag(keys[5], j0, .008, 6))
     B = join(sag(j1, keys[6], .008, 6), *[sag(a, b, .016 * np.linalg.norm(b - a) * r.uniform(.6, 1.5), 14) for a, b in zip(keys[6:8], keys[7:9])], sag(keys[8], q[0], .02, 12), q)
@@ -418,8 +418,8 @@ def sling16(k):
     hangers(hb, -1, [q_[0] for q_ in keys], {3: .50, 7: .34}, 4)
 
     # ---- 前头的扶手绳断了：左半截从叉腿上下来，断头从圆棍边上翻下去，垂在桥底下；右半截还拴在右头的断桩上，搭在板面上
-    l = lf.loop((.95 - lf.Oy) / lf.Ty, RH, turns=3.6, start=0, pitch=-RH * 2.02, n=22)
-    l = l if l[0][0] > lf.at((.95 - lf.Oy) / lf.Ty)[0] else lf.loop((.95 - lf.Oy) / lf.Ty, RH, turns=3.6, start=pi, pitch=-RH * 2.02, n=22)
+    l = lf.loop((.95 - lf.Oy) / lf.Ty, RH, turns=3.6, start=0, pitch=-RH * 2.02, n=34)
+    l = l if l[0][0] > lf.at((.95 - lf.Oy) / lf.Ty)[0] else lf.loop((.95 - lf.Oy) / lf.Ty, RH, turns=3.6, start=pi, pitch=-RH * 2.02, n=34)
     K2 = [np.array(v) for v in ((-7.0, .43, .76), (-5.15, .00, .70), (-3.25, -.30, .68))]
     end = smooth(np.array([K2[2], [-2.75, -.50, .72], [-2.42, -.755, .80], [-2.22, -.90, .925], [-2.12, -1.20, .965], [-2.10, -1.9, .96], [-2.13, -2.95, .955]]), .04)
     k.rope(join(l[::-1], sag(l[0], K2[0], .05, 14), sag(K2[0], K2[1], .055, 14), sag(K2[1], K2[2], .05, 14), end), '扶', 'b', sides=6, tol=.0070, far=.6)
@@ -429,8 +429,8 @@ def sling16(k):
     k.fray(t[-1], t[-1] - t[-2], '扎', 'a', n=3, long=.16, scale=.95, seed=23)
     hf = lambda x: np.array([np.interp(x, [q_[0] for q_ in K2], [q_[i] for q_ in K2]) for i in range(3)])
     hangers(hf, 1, [q_[0] for q_ in K2], {1: .42}, 5)
-    q = pf.loop((.16 - pf.Oy) / pf.Ty, RH, turns=2.7, start=0, pitch=RH * 2.02, n=22)
-    q = q if q[0][0] < pf.at((.16 - pf.Oy) / pf.Ty)[0] else pf.loop((.16 - pf.Oy) / pf.Ty, RH, turns=2.7, start=pi, pitch=RH * 2.02, n=22)
+    q = pf.loop((.16 - pf.Oy) / pf.Ty, RH, turns=2.7, start=0, pitch=RH * 2.02, n=34)
+    q = q if q[0][0] < pf.at((.16 - pf.Oy) / pf.Ty)[0] else pf.loop((.16 - pf.Oy) / pf.Ty, RH, turns=2.7, start=pi, pitch=RH * 2.02, n=34)
     d_ = lambda x, up_=.045: top(x) + up_
     lie = smooth(np.array([q[0], [7.95, .035, 1.10], [7.50, d_(7.5, .055), .92], [7.0, d_(7.0), .74], [6.5, d_(6.5), .70], [6.1, d_(6.1), .82], [5.92, d_(5.92, .02), 1.0], [5.88, top(5.9) - .25, 1.09], [5.86, top(5.9) - 1.0, 1.085], [5.88, top(5.9) - 1.45, 1.08]]), .04)
     k.rope(join(q[::-1], lie), '扶', 'b', sides=6, tol=.0070, far=.6)
@@ -457,7 +457,7 @@ def slingcut(k):
     lb = k.wood((-7.06, -.70, -1.28), (-7.20, 1.22, -1.30), (0, 0, 1), .290, .285, 'a', 420, (1, 1, 1), kind=HEWN, edge=.024, wane=.05, facet=.0045, e1=ROTTEN, x1=.06, rot=.3, soak0=1, soak0l=.6, seed=332, tone=.90)
     lb.split(95, .9, 2.2, .016, .09, 3).split(60, .4, 1.3, .009, .06, 4).knot(1.25, 100, .024).groove(.80, .14, .010).groove(1.52, .10, .009)
     pack(k, [((-7.62, -.34, 1.40), (.74, .58, .56)), ((-6.72, -.44, 1.44), (.42, .36, .44)), ((-7.22, -.50, 1.66), (.38, .26, .30))], 'a', 41, 150)
-    pack(k, [((-7.52, -.06, -1.20), (.44, .30, .38)), ((-6.66, -.07, -1.30), (.38, .24, .32))], 'a', 42, 110)
+    pack(k, [((-7.52, -.06, -1.20), (.44, .30, .38)), ((-6.66, -.07, -1.30), (.38, .24, .32))], 'a', 48, 110)
     # 压在崖沿上的一根圆木：绳子翻过它往下走，磨出两道沟
     lip = k.wood((-6.12, -.075, -1.02), (-6.06, -.070, 1.30), (0, 1, 0), .215, None, 'a', 420, (.7, 1, 1), kind=ROUND, wane=.10, facet=.002, sa=.92, e0=AXED, x0=.03, e1=AXED, x1=.05, lb1=.12, soak=.35, seed=333, tone=.9)
     lip.split(200, 1.3, 2.5, .012, .08, 5).knot(1.7, 150, .022).groove(.42, .075, .014).groove(1.62, .075, .014)
@@ -467,10 +467,10 @@ def slingcut(k):
         R = k.cords[cord]['R'] * scale
         t = (y - post.Oy) / post.Ty
         side = 1 if pts[0][0] > post.at(t)[0] else -1
-        a = post.loop(t, R, turns=turns, start=0 if side > 0 else pi, pitch=-R * 2.03, n=22)
+        a = post.loop(t, R, turns=turns, start=0 if side > 0 else pi, pitch=-R * 2.03, n=34)
         d = unit(np.array(lead if lead is not None else pts[0], float) - a[0])
         if (a[1] - a[0]) @ d > 0:
-            a = post.loop(t, R, turns=-turns, start=0 if side > 0 else pi, pitch=-R * 2.03, n=22)
+            a = post.loop(t, R, turns=-turns, start=0 if side > 0 else pi, pitch=-R * 2.03, n=34)
         e = dangle(a[-1], a[-1] - a[-2], tail, n=8, stiff=.3, seed=sd, wob=.05, floor=-.56)
         k.rope(e, cord, piece, sides=5, tol=.006, scale=scale)
         k.fray(e[-1], e[-1] - e[-2], '吊' if cord == '底' else '扎', piece, n=3, long=.2, scale=.95, seed=sd + 3, floor=-.58)
@@ -586,7 +586,7 @@ def slingcut(k):
         g = coil(l(y), [0, 1, 0], RC + .0125, 2.2, .03, start=r.uniform(0, 1), n=10)
         k.rope(join(g, dangle(g[-1], g[-1] - g[-2], r.uniform(.12, .5), n=7, stiff=.12, seed=120 + i, wob=.1)), '扎', 'd', sides=4, tol=.007)
     # 右边的扶手绳：从前桩上拖下来，松松一圈堆在路边，头搭出去一点
-    q = rf.loop((.80 - rf.Oy) / rf.Ty, RH, turns=3.4, start=pi, pitch=RH * 2.02, n=22)
+    q = rf.loop((.80 - rf.Oy) / rf.Ty, RH, turns=3.4, start=pi, pitch=RH * 2.02, n=34)
     g = q[0]
     lie = smooth(np.array([g, g + [-.10, -.12, .03], [6.62, .30, 1.20], [6.50, .040, 1.02], [6.34, .032, .84], [6.20, .032, .62], [6.10, .034, .36], [6.03, .036, .22], [5.94, -.04, .16], [5.88, -.30, .15], [5.87, -.85, .16]]), .03)
     k.rope(loose(join(q[::-1], lie), .72), '扶', 'c', sides=5, tol=.0065, far=.5)

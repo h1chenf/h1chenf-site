@@ -49,8 +49,8 @@ def ladder_pole(k):
                 tail_of(k, g, fw + [0, 0, .2], r.uniform(.12, .38), 30 + sd, '扎', 'a', fray=2)
             continue
         if ev == 'rope':                                                   # 拿绳子来回绕了几道，绷得紧，踩得往下坠
-            ql = L.loop((yl + .05 - L.Oy) / L.Ty, .0185, turns=2.3, start=pi * .5, pitch=-.040, n=18)
-            qr = R.loop((yr + .05 - R.Oy) / R.Ty, .0185, turns=1.6, start=pi * .5, pitch=-.040, n=18)
+            ql = L.loop((yl + .05 - L.Oy) / L.Ty, .0185, turns=2.3, start=pi * .5, pitch=-.040, n=28)
+            qr = R.loop((yr + .05 - R.Oy) / R.Ty, .0185, turns=1.6, start=pi * .5, pitch=-.040, n=28)
             pts = [ql]
             for j, (dy, dz) in enumerate(((.045, .0), (.004, .035), (-.036, -.01))):
                 s_ = sag(a + fw * (ra + .019) * (1 if j % 2 == 0 else -1) + [0, dy, dz], b + fw * (rb + .019) * (1 if j % 2 == 0 else -1) + [0, dy + .012, dz], .030 + .012 * j, 14)
@@ -121,11 +121,11 @@ def ladder_rope(k):
     at = lambda s, y: np.array([np.interp(y, ys, side[s][:, i]) for i in range(3)])
     RP = k.cords['边']['R']
     for s, t0, end, sd in ((-1, .60, 6.0, 1), (1, 1.09, 5.42, 2)):
-        g = bar.loop(t0, RP, turns=2.4, start=0, pitch=RP * 2.05 * s, n=20)
-        g = g if g[2][1] < g[0][1] else bar.loop(t0, RP, turns=-2.4, start=pi, pitch=RP * 2.05 * s, n=20)
+        g = bar.loop(t0, RP, turns=2.4, start=0, pitch=RP * 2.05 * s, n=34)
+        g = g if g[2][1] < g[0][1] else bar.loop(t0, RP, turns=-2.4, start=pi, pitch=RP * 2.05 * s, n=34)
         # 从横木上头朝镜头过来，翻过崖沿
-        top = bar.loop(t0, RP, turns=2.4, start=pi / 2, pitch=RP * 2.05 * s, n=20)
-        if (top[3] - top[0])[2] > 0: top = bar.loop(t0, RP, turns=-2.4, start=pi / 2, pitch=RP * 2.05 * s, n=20)
+        top = bar.loop(t0, RP, turns=2.4, start=pi / 2, pitch=RP * 2.05 * s, n=34)
+        if (top[3] - top[0])[2] > 0: top = bar.loop(t0, RP, turns=-2.4, start=pi / 2, pitch=RP * 2.05 * s, n=34)
         x = s * half
         m = ys <= end
         line = side[s][m]
@@ -177,7 +177,7 @@ def ladder_iron(k):
     """崖上钉的铁梯，爬 4 米，正对镜头：一根根弯成门字的粗铁棍钉进石头里，锈得厉害。有一根叫石头砸弯了，有一根只剩一条腿还插着、整个转下来，有一根掉了，留两个锈眼，拿一截木棍架在两根铁钎上顶着。
     右边从顶上一只大铁环垂下来一根铁链给人拽。原点在梯子脚下，崖面在 z = 0，铁棍伸出来 17 厘米、往里插 25 厘米"""
     r = np.random.default_rng(503)
-    k.cord('棍', .0165, kind=IRON, P=1.2, high=70, old=.7); k.cord('环', .0125, kind=IRON, P=.9, high=54, old=.6); k.cord('扎', .0120, old=.7)
+    k.cord('棍', .0190, kind=IRON, P=1.2, high=70, old=.7); k.cord('环', .0125, kind=IRON, P=.9, high=54, old=.6); k.cord('扎', .0120, old=.7)
     N = 'a'
 
     def hole(x, y, sd, size=.21, deep=True):
@@ -263,7 +263,7 @@ def fence_rail(k):
     c.split(80, .1, .4, .010, .05, 6)
     e = rail((.72, .050, .30), (1.60, .115, .52), .082, .112, 965, 300, e0=SNAPPED, x0=.22, e1=SNAPPED, x1=.16, tone=.75, rot=.6, soak=.45, sa=1, sb=1)      # 栽在地上那截
     e.split(88, .3, .75, .014, .05, 8)
-    q = posts[1].loop((.985 - posts[1].Oy) / posts[1].Ty, .0140, turns=3.3, start=.4, pitch=.029, n=20)      # 当中那根桩顶上裂了，拿绳勒住
+    q = posts[1].loop((.985 - posts[1].Oy) / posts[1].Ty, .0140, turns=3.3, start=.4, pitch=.029, n=34)      # 当中那根桩顶上裂了，拿绳勒住
     tail_of(k, q, [.3, 0, 1], .46, 71, '扎', N, sides=5, tol=.0045, fray=3)
 
 

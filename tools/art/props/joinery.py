@@ -122,11 +122,11 @@ class Wood:
             s = np.minimum(s + np.maximum(h, 0) * 0.8, far)
         return p + d * s[:, None]
 
-    def loop(self, t, r, n=24, slack=0.0, turns=1.0, start=0.0, pitch=0.0):
-        """绕着这根料转 turns 圈（负的就反着转）：每一步在 t + pitch × 圈数，离面 r 米；绳子绷直了走，凹的地方跨过去"""
+    def loop(self, t, r, n=24, slack=0.0, turns=1.0, start=0.0, pitch=0.0, tip=0.0):
+        """绕着这根料转 turns 圈（负的就反着转）：每一步在 t + pitch × 圈数，离面 r 米；绳子绷直了走，凹的地方跨过去。tip = 这一圈斜着绕，前后高低差几米"""
         m = max(int(n * abs(turns)), 2)
         ph = start + np.linspace(0, turns, m + 1) * 2 * np.pi
-        tt = t + pitch * np.abs(ph - start) / (2 * np.pi)
+        tt = t + pitch * np.abs(ph - start) / (2 * np.pi) + tip * np.sin(ph + .7 * np.abs(ph - start) / (2 * np.pi))
         far = 1.6 * max(self.ha * max(1, self.sa), self.hb * max(1, self.sb)) + r + .05
         rr = np.zeros(m + 1)
         for j in range(0, m + 1, n):                               # 一圈一圈：这一圈的截面求个外包
@@ -138,12 +138,13 @@ class Wood:
             e = hit - c
             x, y = e @ np.array([self.Ax, self.Ay, self.Az]), e @ np.array([self.Bx, self.By, self.Bz])
             h = hull2(np.stack([x, y], 1))
+            h = hull2((h[:, None] + r * np.stack([np.cos(g), np.sin(g)], 1)[None]).reshape(-1, 2))      # 绳子有粗细，绕过方桩的棱是圆着过去的
             for k in range(j, min(j + n, m + 1)):
-                rr[k] = ray2(h, np.array([np.cos(ph[k]), np.sin(ph[k])])) + r + slack
+                rr[k] = ray2(h, np.array([np.cos(ph[k]), np.sin(ph[k])])) + slack
         return self.at(tt, np.cos(ph) * rr, np.sin(ph) * rr)
 
 
-def knot(w, t, R, turns, pitch, start=0.0, n=26, back=.62, tail=1.0):
+def knot(w, t, R, turns, pitch, start=0.0, n=36, back=.62, tail=1.0):
     """在木料 w 上绕 turns 圈，最后一道斜着压在前头几圈外面，再从头一圈底下穿出来。返回一串点，尾上朝外"""
     a = w.loop(t, R, turns=turns, start=start, pitch=pitch, n=n)
     e = start + turns * 2 * np.pi
@@ -451,7 +452,7 @@ class Kit:
         """照 p 这一串点走的绳子。taper = 两头缩到几成（散开的绳股用），tol = 弯的地方许差几米（不写就按粗细来）。
         没拴着的那一截让着色器晃，离拴着的地方多远写进顶点色的绿：p 的末尾是 dangle 出来的，自己就算好了；swing = 两头拴着、当中荡着的那几段 [(这头, 那头, 正中当成离头多远)…]；free = 整根都当成离头多远（链子的一环）"""
         R = self.cords[cord]['R'] * scale
-        tol = tol or R * (.042 if R > .025 else .10 if R > .018 else .20)
+        tol = tol or R * (.050 if R > .025 else .13 if R > .018 else .27)
         self.ropes.append(dict(p=np.asarray(p, float), cord=cord, piece=piece, sides=sides, tol=tol, far=far, taper=taper, scale=scale, cap=cap, bone=bone, s0=float(self.r.uniform(0, 9)), a0=float(self.r.uniform(0, 1)), long=getattr(p, 'long', 0.0), base=0.0, free=free, swing=swing, luck=len(self.ropes)))
         return self.ropes[-1]
 
