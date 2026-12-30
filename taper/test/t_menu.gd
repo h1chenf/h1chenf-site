@@ -42,6 +42,9 @@ func run(test: Node) -> void:
 func _slots() -> void:
 	m.to_title()
 	t.ok(m.title.visible and m.room_id == "shop" and _button(m.title, "开始") != null, "没走过的档，标题上写开始，底下是修锁铺", m.room_id)
+	var whole: Vector2 = m.get_viewport().get_visible_rect().size
+	for p: Control in [m.title, m.pause, m.options, m.map]:
+		t.ok(p.size == whole and p.position == Vector2.ZERO, "这一页铺满整屏，字不会缩到角上去", [p.get_script().resource_path.get_file(), p.size, whole])
 	_button(m.title, "开始").pressed.emit()
 	await t.ticks(4)
 	t.ok(not m.halted(), "点开始就走")

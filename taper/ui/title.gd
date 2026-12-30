@@ -10,6 +10,7 @@ var picking: bool = false            ## 在挑档那一层
 
 
 func _init() -> void:
+	super()                              # 不叫它，这一页就没有大小，字全缩在左上角
 	_quiet = true                        # 一开游戏就是这一页，先只有雨声
 
 
