@@ -8,7 +8,7 @@
 //   2. fire_color = 1 时，只有暖色的灯（火）照到的地方，贴图本来的颜色才露出来；别的光只照出灰。不用后期遮罩。
 
 uniform sampler2D albedo_tex : source_color, hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap, repeat_enable;      // 看样台是拿处理器硬算的，斜着看的那种取法在这儿会取出一串黑白点
 uniform sampler2D arm_tex : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;      // 红 = 缝里暗多少，绿 = 多糙，蓝 = 是不是金属
 uniform vec3 base : source_color = vec3(0.5);        // 整体乘上去的颜色
 uniform float lift = 1.0;                            // 明暗整体乘几
@@ -31,6 +31,7 @@ uniform float puddle_size = 3.2;                     // 一洼大概几米
 uniform float ripple : hint_range(0.0, 1.0) = 0.6;   // 雨点打出的水纹多强
 uniform sampler2D height_tex : hint_default_black, filter_linear_mipmap, repeat_enable;
 uniform float height_pull = 0.35;                    // 贴图里低的地方（砖缝）先积水
+uniform float far_end = 0.0;                         // 地铺到多远为止（米）：后一半撒着点化进天里，不留一条硬边
 #endif
 
 float luma(vec3 c) {
@@ -100,6 +101,9 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(wn), 0.0)).xyz);
 #else
 #ifdef GROUND
+	if (far_end > 0.0 && hash3(FRAGCOORD.xy).x < smoothstep(far_end * 0.42, far_end * 0.96, -w_pos.z)) {
+		discard;
+	}
 	vec2 uv = w_pos.xz / tile.xz;
 #else
 	vec2 uv = UV / tile.xy;

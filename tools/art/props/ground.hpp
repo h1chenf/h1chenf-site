@@ -79,21 +79,21 @@ static float hewn(v3 e, v3 r, uint32_t h) {
 	}
 	return v;
 }
-// 垒路基的石头：两排，上头一排大致齐，底下一排缺几块
+// 垒路基的石头：大块、少几块，歪着，一多半让土埋了。远看是黑乎乎一整条，亮的只留石板那道断口
 static float rubble(v3 p) {
 	float r = 9.0f;
 	if (p.z < 0.30f || p.y > -0.08f) return std::fmax(0.10f, std::fmax(0.42f - p.z, p.y + 0.18f));
 	for (int row = 0; row < 2; row++) {
-		const int M = row ? 10 : 12;
+		const int M = row ? 7 : 8;
 		const float W = LEN / M;
 		int c = (int)std::floor(p.x / W - row * 0.5f);
 		for (int i = c - 1; i <= c + 1; i++) {
 			int k = ((i % M) + M) % M;
 			uint32_t h = hsh(k, row, 7, 600 + ((VAR && k > 1 && k < M - 2) ? 1000 * VAR : 0));
-			if (row && rnd(mixh(h + 9)) < 0.34f) continue;
-			v3 half = V(W * (0.40f + 0.20f * rnd(h)), (row ? 0.072f : 0.080f) + 0.050f * rnd(mixh(h + 1)), 0.15f);
-			v3 at = V((i + row * 0.5f + 0.5f + 0.24f * (rnd(mixh(h + 2)) - 0.5f)) * W, (row ? -0.475f : -0.290f) + 0.05f * (rnd(mixh(h + 3)) - 0.5f), (row ? 0.80f : 0.665f) + 0.11f * (rnd(mixh(h + 4)) - 0.5f));
-			v3 e = into(p - at, 0.55f * (rnd(mixh(h + 5)) - 0.5f), 0.34f * (rnd(mixh(h + 6)) - 0.5f), 0.36f * (rnd(mixh(h + 7)) - 0.5f));
+			if (rnd(mixh(h + 9)) < (row ? 0.45f : 0.20f)) continue;
+			v3 half = V(W * (0.26f + 0.30f * rnd(h)), (row ? 0.070f : 0.066f) + 0.075f * rnd(mixh(h + 1)), 0.16f);
+			v3 at = V((i + row * 0.5f + 0.5f + 0.30f * (rnd(mixh(h + 2)) - 0.5f)) * W, (row ? -0.490f : -0.300f) + 0.10f * (rnd(mixh(h + 3)) - 0.5f), (row ? 0.80f : 0.665f) + 0.11f * (rnd(mixh(h + 4)) - 0.5f));
+			v3 e = into(p - at, 0.55f * (rnd(mixh(h + 5)) - 0.5f), 0.34f * (rnd(mixh(h + 6)) - 0.5f), 0.62f * (rnd(mixh(h + 7)) - 0.5f));
 			r = std::fmin(r, hewn(e, half, h));
 		}
 	}
@@ -119,7 +119,7 @@ static float stones(v3 p) {
 // 土：石板底下掏进去一截，石头缝里填着，往下滑成一个坡；有几处滑下来一摊，把石头埋了一半
 static float earth(v3 p) {
 	float lean = 0.50f + 0.17f * step01(-0.17f, -0.34f, p.y) + 0.60f * sqr(step01(-0.32f, -0.72f, p.y)) + 0.030f * gnl(V(p.x, p.y, 0), 3.3f, 42);
-	lean += (0.22f * step01(0.02f, 0.40f, gnl(V(p.x, 0, 0), 1.25f, 44)) + 0.05f * gnl(V(p.x, 0, 0), 2.6f, 45)) * bell(p.y + 0.47f, 0.20f);
+	lean += (0.27f * step01(-0.12f, 0.36f, gnl(V(p.x, 0, 0), 1.25f, 44)) + 0.05f * gnl(V(p.x, 0, 0), 2.6f, 45)) * bell(p.y + 0.47f, 0.20f);
 	float plug = -0.032f + 0.030f * step01(0.52f, 0.70f, p.z) + 0.022f * step01(-0.70f, -0.90f, p.z);          // 石板缝里的土，靠边的地方堵得高
 	return std::fmax((p.z - lean) * 0.72f, p.y - plug - 0.006f * gnl(p, 6.0f, 43));
 }
@@ -162,11 +162,22 @@ static const float PITS = 0.45f;
 #include "limestone.hpp"
 
 // 是石板、是石头还是土：0 石板，1 石头，2 土
-static int what(v3 p, float* over) {
-	float d = slabs(p, nullptr, over);
+static int what(v3 p, float* over, int* which = nullptr) {
+	float d = slabs(p, which, over);
 	if (d < 0.010f) return 0;
 	float s = stones(p), e = earth(p);
 	return d < s && d < e ? 0 : (s < 0.010f || s < e ? 1 : 2);
+}
+// 离这块石板左右两侧的面多远：负的在石板里头
+static float side_of(v3 p, int i) {
+	const slab& s = S[i];
+	v3 e = p + V(gnl(p, 3.0f, 11), 0, gnl(p, 3.0f, 12)) * 0.050f;
+	float hx = (s.x1 - s.x0) * 0.5f, near = 9.0f, best = -9.0f;
+	for (int r = -1; r <= 1; r++) {
+		float x = e.x - (s.x0 + s.x1) * 0.5f - r * LEN, z = e.z - (s.z0 + s.z1) * 0.5f;
+		if (std::fabs(x) < near) { near = std::fabs(x); best = std::fmax(x - hx - s.sr * z, -x - hx + s.sl * z); }
+	}
+	return best;
 }
 // 面上汪着的水：水面平的，雨点打出一点点皱。返回比水面高多少，没水的地方很高
 static float pond(v3 p) {
@@ -185,8 +196,9 @@ static float one_skin(v3 p, int off) {
 		if (k == 0 && o > -0.03f) r = mix(r, d + 0.0011f * fbm(u * 30.0f, 3, 301) + 0.0016f * gn(V(u.x * 9.0f + u.z * 60.0f, 0, u.z * 8.0f), 303) * step01(-0.1f, 0.3f, gn(u * 2.0f, 305)), 0.75f * step01(-0.03f, -0.006f, o));
 		return r;
 	}
-	// 土：一团一团，嵌着砂粒
-	cell c = worley(u * 34.0f, 311), g = worley(u * 95.0f, 313);
+	// 土：一团一团，嵌着砂粒，还有些核桃大的碎石头露出半个
+	cell c = worley(u * 34.0f, 311), g = worley(u * 95.0f, 313), b = worley(u * V(10.0f, 13.0f, 10.0f), 317);
+	d -= 0.0130f * step01(0.36f, 0.20f, b.f1 + 0.10f * gn(u * 60.0f, 318)) * (rnd(b.id) < 0.34f ? 1.0f : 0.0f);
 	return d - 0.0060f * fbm(u * 17.0f, 3, 315, 0.55f) - 0.0040f * step01(0.6f, 0.1f, c.f1) - 0.0030f * step01(0.45f, 0.1f, g.f1) * (rnd(g.id) < 0.5f ? 1.0f : 0.0f) * step01(0.0f, 0.3f, gn(u * 4.0f, 329));
 }
 static float skin(v3 p) {
@@ -194,6 +206,7 @@ static float skin(v3 p) {
 	if (d < 0.05f) d = std::fmin(d, std::fmax(pond(p), -0.004f));
 	return d;
 }
+static float filled(v3 p) { float d = body(p); return d < 0.05f ? std::fmin(d, std::fmax(pond(p), -0.004f)) : d; }          // 网格照这个建：水把缝填平了
 static Paint blend(Paint a, Paint b, float t) { return {mix(a.alb, b.alb, t), mix(a.rough, b.rough, t), mix(a.damp, b.damp, t)}; }
 static inline Paint mix(Paint a, Paint b, float t) { return blend(a, b, t); }
 
@@ -201,20 +214,22 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 	(void)flow;
 	Paint c = loop(p, [&](v3 q, int off) {
 		float fl = FLOW.at(q + n * (FLOW.h * 0.3f));
-		float o; int k = what(q, &o);
+		float o; int w = 0, k = what(q, &o, &w);
 		v3 u = q + V(0, 0, off * 0.017f);
 		Paint c;
 		if (k < 2) {
 			c = rock_paint(q, n, fl * (k ? 0.3f : 1.0f), ao, cave, edge);
 			float top = k == 0 ? step01(-0.03f, -0.004f, o) * step01(0.5f, 0.9f, n.y) : 0.0f;
-			c.alb = c.alb * (k ? 0.50f : mix(0.88f, 0.125f * (1.0f + 0.9f * fbm(V(u.x * 2.3f, 0, u.z * 5.0f), 3, 351) + 0.5f * step01(0.1f, 0.4f, gn(V(u.x * 7.0f, 0, u.z * 13.0f), 353))), top));      // 路面让脚和雨磨得发黑，断口还是石头本来的颜色
+			c.alb = c.alb * (k ? 0.40f * mix(1.0f, 0.60f, step01(-0.26f, -0.60f, q.y)) : mix(0.88f, 0.125f * (1.0f + 0.9f * fbm(V(u.x * 2.3f, 0, u.z * 5.0f), 3, 351) + 0.5f * step01(0.1f, 0.4f, gn(V(u.x * 7.0f, 0, u.z * 13.0f), 353))), top));      // 路面让脚和雨磨得发黑，断口还是石头本来的颜色
 			c.rough = mix(c.rough, 1.0f, top); c.damp = mix(c.damp, 0.12f, top);
-			if (!k) c.alb = c.alb * mix(1.0f, 0.42f, step01(0.20f, 0.65f, n.x) * step01(0.0f, -0.02f, o));      // 朝着缝的侧面糊着泥，逆光正打在上头，不压就白得抢眼
+			// 石板缝两侧糊着泥。逆光正打在上头，不压暗就一道缝一撮白，像撒了纸屑：三道里留一道浅的
+			if (!k) c.alb = c.alb * mix(1.0f, rnd1(w * 2 + (n.x > 0), 79) < 0.34f ? 0.46f : 0.17f, step01(-0.032f, -0.008f, side_of(q, w)) * step01(0.003f, -0.007f, o));
 		} else {
 			float low = step01(-0.42f, -0.60f, q.y);
-			float t = 0.098f * (1.0f + 0.40f * fbm(u * 4.0f, 3, 321) + 0.22f * gn(u * 46.0f, 323)) * (1.0f + 0.7f * edge) * mix(1.0f, 0.35f, cave) * mix(1.0f, 0.62f, low);
+			float t = 0.098f * (1.0f + 0.40f * fbm(u * 4.0f, 3, 321) + 0.22f * gn(u * 46.0f, 323)) * (1.0f + 0.7f * edge) * mix(1.0f, 0.55f, cave) * mix(1.0f, 0.62f, low);
 			c.alb = V(1.12f, 1.0f, 0.84f) * t; c.rough = 0.92f; c.damp = 0.55f + 0.35f * low;
-			cell g = worley(u * 95.0f, 313);
+			cell g = worley(u * 95.0f, 313), b = worley(u * V(10.0f, 13.0f, 10.0f), 317);
+			c.alb = mix(c.alb, V(0.150f, 0.147f, 0.140f) * (0.65f + 0.6f * rnd(mixh(b.id + 3))) * mix(1.0f, 0.5f, cave) * mix(1.0f, 0.62f, low), step01(0.36f, 0.27f, b.f1 + 0.10f * gn(u * 60.0f, 318)) * (rnd(b.id) < 0.34f ? 1.0f : 0.0f));
 			c.alb = mix(c.alb, V(0.26f, 0.26f, 0.25f), 0.6f * step01(0.0f, 0.3f, gn(u * 4.0f, 329)) * step01(0.40f, 0.20f, g.f1) * (rnd(g.id) < 0.5f ? 1.0f : 0.0f) * (rnd(mixh(g.id)) < 0.5f ? 1.0f : 0.0f));
 		}
 		// 苔：石板缝里、石头朝天的肩上
@@ -235,3 +250,7 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 	return c;
 }
 #include "kernels.hpp"
+extern "C" void grid_limb(float ox, float oy, float oz, float h, int nx, int ny, int nz, float* out) {
+	#pragma omp parallel for schedule(dynamic, 2)
+	for (int k = 0; k < nz; k++) for (int j = 0; j < ny; j++) for (int i = 0; i < nx; i++) out[((size_t)k * ny + j) * nx + i] = filled(V(ox + i * h, oy + j * h, oz + k * h));
+}

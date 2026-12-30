@@ -30,6 +30,7 @@ static void thread(const std::vector<pin>& c, float gnarl, bool torn, float thin
 			float t = (float)j / m, t2 = t * t, t3 = t2 * t;
 			auto cr = [&](float A, float B, float C, float D) { return 0.5f * (2 * B + (C - A) * t + (2 * A - 5 * B + 4 * C - D) * t2 + (3 * B - A - 3 * C + D) * t3); };
 			v3 p = V(cr(a.x, b.x, e.x, f.x), cr(a.y, b.y, e.y, f.y), cr(a.z, b.z, e.z, f.z));
+			p = mix(p, V(mix(b.x, e.x, t), mix(b.y, e.y, t), mix(b.z, e.z, t)), 0.62f * step01(2.3f, 2.9f, b.y));      // 到了上头，弯都是硬折的
 			p = p + V(gn(p * 2.7f, seed), 0.6f * gn(p * 2.7f, seed + 1), gn(p * 2.7f, seed + 2)) * gnarl + V(gn(p * 7.0f, seed + 3), 0.5f * gn(p * 7.0f, seed + 4), gn(p * 7.0f, seed + 5)) * (gnarl * 0.45f);
 			q.p.push_back(p); q.r.push_back(std::fmax(mix(b.r, e.r, t), 0.0075f));
 		}
@@ -49,13 +50,13 @@ static void sprout(int from, float f, float az, float dz, float length, float r0
 	float t = sat((at - P.s[i - 1]) / (P.s[i] - P.s[i - 1]));
 	v3 p = mix(P.p[i - 1], P.p[i], t), d = norm(V(std::cos(az * 0.01745329f), std::sin(az * 0.01745329f), dz));
 	strand q; q.kind = kind; q.torn = roll() < 0.35f; q.till = -1.0f;
-	int n = std::max(3, (int)(length / 0.080f));
-	float tip = q.torn ? 0.62f : 0.36f;
+	int n = std::max(3, (int)(length / (r0 > 0.030f ? 0.115f : 0.080f)));
+	float tip = q.torn ? 0.62f : r0 > 0.030f ? 0.21f : 0.36f;                                 // 中等粗的一路细下去，梢上再分叉，别收成一根刺
 	if (q.torn) length *= 0.72f;
 	for (int j = 0; j <= n; j++) {
 		float g = (float)j / n;
 		q.p.push_back(p); q.r.push_back(std::fmax(r0 * mix(1.0f, tip, std::pow(g, 0.8f)), 0.0078f));
-		float bend = (j % 3 == 1 ? 0.95f : 0.42f);                                             // 隔几步拐一个硬弯
+		float bend = (j % 3 == 1 ? 1.15f : 0.26f);                                             // 隔几步拐一个硬弯
 		v3 w = V(roll() - 0.5f, roll() - 0.5f, (roll() - 0.5f) * 0.7f) * bend + V(-0.10f, 0.07f, -0.10f * d.z);      // 常年的风往左，梢头往上勾
 		d = norm(d + w);
 		p = p + d * (length / n);
@@ -63,12 +64,13 @@ static void sprout(int from, float f, float az, float dz, float length, float r0
 	finish(q);
 	int me = (int)T.size();
 	T.push_back(q);
-	for (int k = 0; k < twigs; k++) {
-		float g = 0.30f + 0.66f * (k + 0.2f + 0.6f * roll()) / twigs;
+	int fork = r0 > 0.020f && !q.torn ? 2 : 0;                                                // 梢头上分两叉
+	for (int k = 0; k < twigs + fork; k++) {
+		float g = k < twigs ? 0.30f + 0.60f * (k + 0.2f + 0.6f * roll()) / twigs : 0.90f + 0.07f * (k - twigs);
 		size_t j = std::min((size_t)(g * n), T[me].p.size() - 2);
 		v3 e = norm(T[me].p[j + 1] - T[me].p[j]);
 		float base = std::atan2(e.y, e.x) * 57.29578f, off = (k % 2 ? 1.0f : -1.0f) * (30.0f + 35.0f * roll());
-		sprout(me, g, base + off, e.z + (roll() - 0.5f) * 0.9f, length * (0.30f + 0.35f * roll()), std::fmax(T[me].r[j] * 0.62f, 0.0080f), seed * 31 + k + 1, 2, kind == 1 ? (int)(roll() * 2.6f) : 0);
+		sprout(me, g, base + off, e.z + (roll() - 0.5f) * 0.9f, std::fmin(length, 0.95f) * (k < twigs ? 0.30f + 0.35f * roll() : 0.20f + 0.16f * roll()), std::fmax(T[me].r[j] * 0.62f, 0.0080f), seed * 31 + k + 1, 2, kind == 1 && k < twigs ? (int)(roll() * 2.1f) : 0);
 	}
 }
 

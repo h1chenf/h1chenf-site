@@ -12,6 +12,10 @@
 #include "core.hpp"
 
 
+#ifndef CALM
+#define CALM(q) 0.0f                 // 光着、几乎没纹的地方：1 最光。枯树要留出三分之一
+#endif
+
 // 到芯子多远（年轮就是按这个一圈一圈数的）
 static float ringr(const tim& q) {
 	float a = q.a - PITH[0] - 0.022f * gn(V(q.t * 1.1f, 1.5f, 0), 501), b = q.b - PITH[1] - 0.022f * gn(V(q.t * 1.1f, 7.5f, 0), 502);
@@ -44,7 +48,8 @@ static inline float hard(float r, float w) { float f = r / w; f -= std::floor(f)
 static inline float ringh(const tim& q, float r, float w, int s) {
 #ifdef ROUND
 	(void)r;
-	return sat(0.55f + 0.75f * gn(V(q.a * (1.1f / w), q.t * 1.3f, q.b * (1.1f / w)), s));
+	float k = (1.1f / w) * (1.0f + 0.75f * gn(V(q.a * 5.0f, q.t * 0.8f, q.b * 5.0f), s + 40));                   // 有的地方宽、有的地方窄
+	return mix(sat(0.55f + 0.75f * gn(V(q.a * k, q.t * 1.3f, q.b * k), s)), 0.58f, 0.85f * CALM(q));
 #else
 	(void)q; (void)s;
 	return hard(r, w);
@@ -82,14 +87,14 @@ static float spikes(float a, float b, float big, float tall, int s) {
 static float wood_skin(v3 p, float d) {
 	tim q = grain(p);
 	float r = ringr(q), rim, kn = knot_at(q, &rim);
-	float wear = 0.55f + 0.45f * step01(-0.25f, 0.35f, gn(V(q.a * 5.0f, q.t * 1.3f, q.b * 5.0f), 521));
+	float wear = (0.55f + 0.45f * step01(-0.25f, 0.35f, gn(V(q.a * 5.0f, q.t * 1.3f, q.b * 5.0f), 521))) * (1.0f - 0.80f * CALM(q));
 	float R = RELIEF * wear * mix(1.0f, 0.35f, kn);
 	d += R * (1.0f - ringh(q, r, RINGW, 551)) + 0.30f * R * (1.0f - ringh(q, r + 0.0013f, RINGW * 0.29f, 552));
 	d -= 0.0040f * kn; d += 0.0050f * rim;                                             // 节疤硬，鼓着，外头一圈缝
 	// 纤维：一丝一丝顺着长；再有些短短的细裂
 	d += 0.0011f * gn(V(q.a * 170.0f, q.t * 5.0f, q.b * 170.0f), 523) + 0.0009f * gn(V(q.a * 330.0f, q.t * 12.0f, q.b * 330.0f), 524);
 	float hair = std::fabs(gn(V(q.a * 52.0f, q.t * 1.5f, q.b * 52.0f), 525));
-	d += 0.0042f * step01(0.055f, 0.0f, hair) * step01(-0.05f, 0.25f, gn(V(q.a * 9.0f, q.t * 2.6f, q.b * 9.0f), 526));
+	d += 0.0042f * (1.0f - 0.9f * CALM(q)) * step01(0.055f, 0.0f, hair) * step01(-0.05f, 0.25f, gn(V(q.a * 9.0f, q.t * 2.6f, q.b * 9.0f), 526));
 	// 虫眼
 	cell w = worley(V(q.a * 42.0f, q.t * 30.0f, q.b * 42.0f), 527);
 	d += 0.0060f * step01(0.16f, 0.09f, w.f1) * (rnd(w.id) < 0.35f ? 1.0f : 0.0f) * step01(0.15f, 0.35f, gn(V(q.a * 4.0f, q.t * 2.2f, q.b * 4.0f), 528));

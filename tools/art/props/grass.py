@@ -7,7 +7,7 @@ from lib import *
 
 S, WIDE = 1024, 512                                             # 叶子又窄又长：横着的像素别比顺着的密太多，不然远看断成一节一节
 # 贴图从左到右一竖条一种，底下是根、上头是梢：名字、多宽
-STRIPS = [('叶甲', 56), ('叶乙', 56), ('叶丙', 56), ('叶丁', 56), ('枯叶', 64), ('秆', 48), ('穗甲', 60), ('穗乙', 60), ('茬', 56)]
+STRIPS = [('叶甲', 56), ('叶乙', 56), ('叶丙', 56), ('叶丁', 56), ('暗叶', 48), ('枯叶', 48), ('秆', 48), ('穗甲', 52), ('穗乙', 52), ('茬', 40)]
 
 
 def lattice(x, y, seed):
@@ -48,13 +48,13 @@ def strip(kind, w, seed):
     x, s = np.meshgrid(x, s)
     sway = x + 0.05 * lattice(s * 7, s * 0 + 3.3, seed)
     fibre = fbm(sway * 9, s * 9, seed + 1, 3) * 0.7 + fbm(sway * 20, s * 26, seed + 2, 2) * 0.3
-    if kind.startswith('叶') or kind == '枯叶':
-        dead = kind == '枯叶'
+    if kind.startswith('叶') or kind in ('枯叶', '暗叶'):
+        dead, dim = kind == '枯叶', kind == '暗叶'
         # 中间一道主脉凹下去，两边一根一根平行的细脉；边上往上卷
         vein = 0.5 + 0.5 * np.cos(np.abs(sway) * np.pi * 2 * 3.5 + 0.7 * lattice(s * 5, np.sign(sway) * 2 + 7, seed + 3))
         rib = bell(sway, 0.11)
         h = 0.09 * vein - 0.55 * rib + 0.12 * bell(np.abs(sway) - 0.22, 0.09) + 0.70 * np.abs(x) ** 3 + 0.06 * fibre
-        old = step(-0.25, 0.55, fbm(sway * 1.3, s * 3.2, seed + 4) + 1.5 * (s - 0.62) + (0.9 if dead else {'叶甲': -0.25, '叶乙': 0.10, '叶丙': 0.35, '叶丁': -0.05}[kind]))      # 黄了几成：从梢往下黄
+        old = step(-0.25, 0.55, fbm(sway * 1.3, s * 3.2, seed + 4) + 1.5 * (s - 0.62) + (0.9 if dead else {'叶甲': -0.10, '叶乙': 0.20, '叶丙': 0.45, '叶丁': 0.05, '暗叶': -0.30}[kind]))      # 黄了几成：从梢往下黄
         h = h + old * (0.10 * lattice(sway * 2.2, s * 95, seed + 5) + 0.16 * lattice(sway * 0.8, s * 30, seed + 6))                       # 干了就皱
         green, dry = np.array([0.080, 0.096, 0.046]), np.array([0.250, 0.217, 0.150])
         c = green * (1 - old[..., None]) + dry * old[..., None]
@@ -65,11 +65,11 @@ def strip(kind, w, seed):
             cx, cs, a, b = r.uniform(-0.9, 0.9), r.uniform(0.12, 0.98), r.uniform(0.05, 0.17), r.uniform(0.004, 0.018)
             q = np.sqrt(((sway - cx) / a) ** 2 + ((s - cs) / b) ** 2) + 0.25 * lattice(sway * 9, s * 160, seed + k)
             t = t * (1 - 0.72 * step(1.0, 0.65, q)) * (1 + 0.22 * bell(q - 1.35, 0.25))
-        # 根上糊着泥水，发黑；一路往上淡
-        foot = step(0.46, 0.03, s + 0.05 * fibre)
-        c = c * t[..., None] * (1 - 0.78 * foot)[..., None]
-        if dead:
-            c = c * 0.62
+        # 根上一团黑，越往梢越亮：远看是黑的里头挑出几笔。只给梢留亮
+        foot = step(0.74, 0.16, s + 0.05 * fibre)
+        c = c * t[..., None] * (1 - 0.90 * foot)[..., None] * (1 + 0.45 * step(0.70, 0.98, s))[..., None]
+        if dead or dim:
+            c = c * 0.42
         # 水顺着主脉淌：一段一段的，很滑，亮就亮在这儿
         run = step(0.34, 0.10, np.abs(sway + 0.06 * lattice(s * 12, s * 0 + 1, seed + 9))) * step(-0.15, 0.25, lattice(s * 13, s * 0 + 5, seed + 10))
         rough = 0.62 + 0.14 * old + 0.10 * fibre - 0.34 * run
@@ -77,15 +77,15 @@ def strip(kind, w, seed):
         ao = (1 - 0.45 * rib) * (1 - 0.65 * foot)
         return c, h, rough, damp, ao, (12.0, 700.0)
     if kind == '秆':                                                  # 圆的，一节一节，节上一圈箍，箍下头发黑
-        h = 0.10 * fibre
+        h = 0.03 * lattice(sway * 3, s * 6, seed + 4)                    # 秆子远看只有一两个像素宽，面上别做花
         c = np.array([0.215, 0.193, 0.140]) * (1 + 0.26 * fibre)[..., None]
         for k in range(6):
             at = 0.10 + 0.155 * k + 0.02 * lattice(np.array(k * 3.7), np.array(1.5), seed)
             g = s - at
             h = h + 0.45 * bell(g, 0.0035) - 0.20 * bell(g - 0.007, 0.004)
             c = c * (1 - 0.60 * bell(g + 0.011, 0.012) - 0.35 * bell(g - 0.006, 0.003))[..., None]
-        foot = step(0.24, 0.0, s + 0.04 * fibre)
-        c = c * (1 - 0.75 * foot)[..., None]
+        foot = step(0.42, 0.06, s + 0.04 * fibre)
+        c = c * (1 - 0.86 * foot)[..., None]
         return c, h, 0.55 + 0.12 * fibre, 0.35 + 0.4 * foot, 1 - 0.6 * foot, (28.0, 1300.0)
     if kind.startswith('穗'):                                         # 湿透的穗子：一绺一绺黏在一块，绺尖发白
         lock = lattice(sway * 3.4 + 0.8 * lattice(s * 4, s * 0, seed + 1), s * 3.0, seed + 2)
@@ -208,7 +208,8 @@ class Clump:
             for j in range(3):
                 a = 4 * k + j
                 f += [[a, a + 1, a + 5], [a, a + 5, a + 4]]
-        self.add(v, o.reshape(-1, 3), uv, c, f)
+        n = o.reshape(-1, 3) * 0.35 + np.array([0.0, 0.10, 0.65])           # 朝向往镜头那边收：不然逆光一半白一半黑，远看断成一截一截
+        self.add(v, n / np.linalg.norm(n, axis=1, keepdims=True), uv, c, f)
         return p, d, ph, soft
 
     def head(self, at, d, long, phase, soft, strands=16, wide=0.0115, droop=62):
@@ -262,6 +263,12 @@ def tall(where):
             root = (at[0] + r.normal(0, 0.022), 0, at[1] + r.normal(0, 0.022))
             c.blade(root, long, r.uniform(0.0125, 0.0180), lean, r.normal(0, 30), droop * (0.35 if kink else 1), LEAF[r.integers(4)], rings=7 if kink or long > 0.6 else 6,
                     twist=(r.choice([-1, 1]) * r.uniform(40, 85), r.uniform(-70, 70)), power=r.uniform(1.5, 2.4), kink=kink)
+    # 里头一团短的、暗的：远看就是根上那团黑
+    for k in range(38):
+        g = (k + r.uniform()) / 38
+        at = (r.normal(0.0, 0.060), 0, r.normal(0.005, 0.034))
+        c.blade(at, r.uniform(0.24, 0.62) * (1.0 - 0.25 * abs(g - 0.45)), r.uniform(0.0145, 0.0210), -26 + 66 * g + r.uniform(-6, 6), r.normal(0, 40), r.uniform(20, 75), '暗叶', rings=4,
+                twist=(r.choice([-1, 1]) * r.uniform(45, 88), r.uniform(-50, 50)), power=r.uniform(1.4, 2.2), soft=0.7)
     litter(c, 13, 0.16, 0.36)
     return c.done()
 
@@ -278,6 +285,11 @@ def low(where):
             root = (at[0] + r.normal(0, 0.024), 0, at[1] + r.normal(0, 0.024))
             c.blade(root, long, r.uniform(0.0105, 0.0150), lean, r.normal(0, 38), r.uniform(35, 95), LEAF[r.integers(4)], rings=5, twist=(r.choice([-1, 1]) * r.uniform(40, 85), r.uniform(-60, 60)),
                     power=r.uniform(1.4, 2.2), kink=kink, soft=0.8)
+    for k in range(34):
+        g = (k + r.uniform()) / 34
+        at = (r.normal(-0.005, 0.060), 0, r.normal(0.0, 0.036))
+        c.blade(at, r.uniform(0.13, 0.34) * (1.0 - 0.25 * abs(g - 0.45)), r.uniform(0.0125, 0.0180), -30 + 78 * g + r.uniform(-7, 7), r.normal(0, 42), r.uniform(20, 70), '暗叶', rings=4,
+                twist=(r.choice([-1, 1]) * r.uniform(45, 88), r.uniform(-50, 50)), power=r.uniform(1.4, 2.2), soft=0.6)
     litter(c, 13, 0.12, 0.27)
     return c.done()
 

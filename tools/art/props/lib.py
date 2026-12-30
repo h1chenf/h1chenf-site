@@ -78,7 +78,7 @@ class Shape:
         n = np.ceil((hi - lo) / step - 1e-3).astype(int) + 1 + 2 * pad
         o = lo - pad * step
         g = np.zeros(int(np.prod(n)), np.float32)
-        ask = self.L.grid_limb if thick else self.L.grid        # thick = 只要粗的那一截（细枝另外扫）
+        ask = self.L.grid_limb if thick else self.L.grid        # thick = 网格另照一个函数建：枯树只要粗的那一截（细枝另外扫），路把水面填平
         ask.argtypes = self.L.grid.argtypes
         ask(*[float(x) for x in o], step, int(n[0]), int(n[1]), int(n[2]), g)
         g = g.reshape(n[2], n[1], n[0])

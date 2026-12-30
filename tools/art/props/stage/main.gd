@@ -253,6 +253,7 @@ func _ground(spec: Dictionary) -> void:
 	m.set_shader_parameter("bump", float(spec.get("ground_bump", 0.45)))
 	m.set_shader_parameter("lift", float(spec.get("ground_lift", 1.0)))
 	m.set_shader_parameter("ripple", float(spec.get("ground_ripple", 0.6)))
+	m.set_shader_parameter("far_end", 35.0 - (float(spec.get("ground_z", 21.0)) - 35.0))
 	skins["地"] = m
 	var p: PlaneMesh = PlaneMesh.new()
 	p.size = Vector2(120, 70)
@@ -266,6 +267,7 @@ func _ground(spec: Dictionary) -> void:
 		var w: MeshInstance3D = MeshInstance3D.new()
 		var wm: ShaderMaterial = m.duplicate()
 		wm.set_shader_parameter("puddle", 1.0)
+		wm.set_shader_parameter("far_end", 0.0)
 		wm.set_shader_parameter("height_pull", 0.0)
 		wm.set_shader_parameter("lift", 0.12)
 		w.mesh = p
@@ -496,7 +498,7 @@ func _quality() -> void:
 	var vp: Viewport = get_viewport()
 	vp.msaa_3d = Viewport.MSAA_4X
 	vp.use_debanding = true
-	vp.anisotropic_filtering_level = Viewport.ANISOTROPY_16X
+	vp.anisotropic_filtering_level = Viewport.ANISOTROPY_4X                       # 和游戏工程的默认一样
 	vp.positional_shadow_atlas_size = 2048
 	RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH)
 	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH)
