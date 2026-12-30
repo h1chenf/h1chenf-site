@@ -11,7 +11,7 @@ extends Node3D
 ##          plant（1 = 草木：跟着风动、淋雨、背光透亮，点色怎么用写在 surface_plant.gdshader 开头；不投影子）、sway（多爱动）、through（透几成）、
 ##          moss（1 = 青苔 zc_moss：点色的红 = 长满几成，边上照贴图里的高低去露，见 surface_moss.gdshader；不投影子）
 ##   shots：name、view（一屏竖着几米：平时 10.5，特写 7.875，近看 3.2）、at [x, 脚下的 y, z]（画面里那块地的中间）、foot（脚在画面从下往上几成，默认 0.30）、
-##          hero（[x, z]，不写就没有人）、lamp（[x,y,z] 点一盏灯）、rain（真假）、wind（草木吃多大的风，1 是平时，0 停）、black（涂黑看影子）、dof（假 = 别虚）、tilt、turn（镜头绕着看的角度，只有近看用）、size [宽,高]
+##          hero（[x, z]，不写就没有人）、lamp（[x,y,z] 点一盏灯）、rain（真假）、wind（草木吃多大的风，1 是平时，0 停）、black（涂黑看影子）、floor（涂黑时地底下那一截不画；桥、石阶这种要看底下的别写）、dof（假 = 别虚）、bare（真 = 没雾没胶片，配 sun_dir 斜着打光看凹凸）、tilt、turn（镜头绕着看的角度，只有近看用）、fov（镜头张角，默认 20；排成一排看影子用 3，两头的东西才不会被斜着看）、size [宽,高]
 ##   老写法，换地面用：ground 套名、ground_y、ground_z、pool（见 specs/road.json）
 
 const KEY_DIR: Vector3 = Vector3(-0.45, -0.55, 0.70)
@@ -42,6 +42,7 @@ var rain: Node3D
 var water: Node3D
 var water_top: float = -1000.0          # 水面多高，没有水就是很深的底下
 var black: StandardMaterial3D           # 涂黑影子用的
+var floor_: MeshInstance3D              # 涂黑时的平地，和身后一样灰
 var skins: Dictionary[String, ShaderMaterial] = {}
 var _imgs: Dictionary[String, Texture2D] = {}
 
@@ -105,7 +106,9 @@ func _shoot(spec: Dictionary) -> void:
 
 func _aim(s: Dictionary) -> void:
 	var view: float = s.get("view", 10.5)
-	var dist: float = view * 0.5 / tan(deg_to_rad(FOV) * 0.5)
+	var half: float = tan(deg_to_rad(float(s.get("fov", FOV))) * 0.5)
+	cam.set_frustum(2.0 * half, Vector2.ZERO, 1.0, 900.0)
+	var dist: float = view * 0.5 / half
 	var at: Array = s.get("at", [0.0, 0.0])
 	var z: float = at[2] if at.size() > 2 else 0.0
 	var tilt: float = s.get("tilt", 0.055)
@@ -149,7 +152,17 @@ func _aim(s: Dictionary) -> void:
 	if rain != null:
 		rain.visible = bool(s.get("rain", false))
 		rain.follow(cam.position.x)
-	_black(bool(s.get("black", false)))
+	_black(bool(s.get("black", false)), bool(s.get("floor", false)))
+	# 只看料子："bare": true = 没雾、没胶片、身后一片平灰，光从 sun_dir 斜着擦过来，凹凸有没有一眼看得出（崖壁和水岸写的）
+	var bare: bool = bool(s.get("bare", false))
+	if not s.get("black", false):
+		env.background_mode = Environment.BG_COLOR if bare else Environment.BG_SKY
+		env.volumetric_fog_enabled = not bare
+		env.fog_enabled = not bare
+	if bare:
+		env.background_color = Color(0.12, 0.12, 0.12)
+		post.visible = false
+	env.ambient_light_energy = 0.35 if bare else 1.7
 	for m: ShaderMaterial in skins.values():
 		m.set_shader_parameter("fire_color", 1.0 if s.get("fire", false) else 0.0)
 		m.set_shader_parameter("grey", 0.0 if s.get("true_color", false) else 1.0)
@@ -158,8 +171,8 @@ func _aim(s: Dictionary) -> void:
 			m.set_shader_parameter("rain", 1.0 if s.get("rain", false) else 0.0)
 
 
-## 涂黑看影子：东西是平涂的黑，身后一片平的亮灰，地、水、雾、胶片全收起来。
-func _black(yes: bool) -> void:
+## 涂黑看影子：东西是平涂的黑，身后一片平的亮灰，地、水、雾、胶片全收起来。buried = 铺一块和身后一样灰的平地，埋在土里那一截不算影子。
+func _black(yes: bool, buried: bool) -> void:
 	if black == null:
 		if not yes:
 			return
@@ -167,13 +180,25 @@ func _black(yes: bool) -> void:
 		black.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		black.albedo_color = Color(0.01, 0.01, 0.01)
 		black.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var flat: StandardMaterial3D = StandardMaterial3D.new()
+		flat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		flat.albedo_color = Color(0.62, 0.62, 0.62)
+		floor_ = MeshInstance3D.new()
+		var plane: PlaneMesh = PlaneMesh.new()
+		plane.size = Vector2(400, 400)
+		floor_.mesh = plane
+		floor_.material_override = flat
+		add_child(floor_)
+	floor_.visible = yes and buried
 	env.background_mode = Environment.BG_COLOR if yes else Environment.BG_SKY
 	env.background_color = Color(0.62, 0.62, 0.62)
 	env.volumetric_fog_enabled = not yes
 	env.fog_enabled = not yes
 	env.ssao_enabled = not yes
 	for n: Node in find_children("*", "", true, false):
-		if n is FogVolume or n.is_in_group("地"):
+		if n == damp:                       # 灯跟前的潮气归 _aim 管，拍完黑影子别顺手给它打开了
+			damp.visible = damp.visible and not yes
+		elif n is FogVolume or n.is_in_group("地"):
 			(n as Node3D).visible = not yes
 		elif n is MeshInstance3D and n.is_in_group("件"):
 			(n as MeshInstance3D).material_override = (_black_moss(n) if yes else null) if _is_moss(n) else (black if yes else null)
