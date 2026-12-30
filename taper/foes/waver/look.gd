@@ -18,6 +18,8 @@ const SWEEP: Array[Array] = [REST, [7.0, 8.0, 62.0, 1.0, -96.0, -1.0], [13.0, 30
 const PUSH: Array[Array] = [REST, [7.0, -100.0, -14.0, 0.96, -80.0, -4.0], [16.0, -152.0, -22.0, 1.04, -62.0, -9.0], [24.0, -158.0, -20.0, 1.06, -66.0, -10.0],
 	[27.0, -84.0, 30.0, 0.9, -120.0, 0.0], [30.0, -7.0, 4.0, 0.88, -104.0, 8.0], [36.0, -9.0, 5.0, 0.86, -92.0, 8.0], [46.0, -34.0, 18.0, 0.96, -86.0, 4.0],
 	[63.0, -24.0, 24.0, 1.0, -90.0, 0.0]]
+const BYE: Array[Array] = [REST, [14.0, 40.0, 40.0, 1.04, -98.0, -2.0], [27.0, 46.0, 12.0, 1.06, -72.0, 0.0], [42.0, 46.0, 60.0, 1.06, -108.0, -2.0],
+	[56.0, 44.0, 14.0, 1.05, -74.0, 0.0], [66.0, 30.0, 30.0, 1.0, -90.0, 1.0]]                ## 送别：跟墙上挥手一个幅度，来回两下
 const FLY: Array[Array] = [REST, [3.0, 10.0, 12.0, 1.1, -20.0, 0.0], [12.0, -42.0, 8.0, 1.15, -52.0, 0.0], [23.0, -84.0, -6.0, 1.0, -140.0, 0.0]]       ## 打飞：胳膊拖在后头，落地的时候贴着身子
 const TEETH: Array[float] = [0.02, 0.11, 0.0, 0.08, 0.15, 0.03, 0.10, 0.0, 0.12, 0.05, 0.14, 0.02, 0.09]          ## 破袖下边一长一短
 const TORSO: Array[Vector2] = [Vector2(-0.50, 0.0), Vector2(-0.41, 0.08), Vector2(-0.34, 0.30), Vector2(-0.34, 0.62), Vector2(-0.33, 0.96), Vector2(-0.27, 1.24),
@@ -26,8 +28,8 @@ const TORSO: Array[Vector2] = [Vector2(-0.50, 0.0), Vector2(-0.41, 0.08), Vector
 	Vector2(0.30, -0.12), Vector2(0.18, 0.04), Vector2(0.02, -0.20), Vector2(-0.14, 0.03), Vector2(-0.30, -0.13)]       ## 最后几个是墨摆底下的破边，站着的时候埋在地里，飞起来才看得见
 const FAR: float = -3.15             ## 墨从墙根哪儿起往前滑（前后）
 
-## 画的时候只看这一排数：在哪、离地多高、转多少，胳膊的五个角度，立起来几成、宽几成、整个缩到几成，地上那摊多宽、鼓多高，里头那个人立起来几成、手挥到哪
-enum { X, Y, Z, LIFT, TILT, ARM, FORE, LONG, FLOW, LEAN, TALL, WIDE, SIZE, POOL, HUMP, MAN, WAVE, MANY }
+## 画的时候只看这一排数：在哪、离地多高、转多少，胳膊的五个角度，立起来几成、宽几成、碎掉几成，地上那摊多宽、鼓多高，里头那个人立起来几成、手挥到哪
+enum { X, Y, Z, LIFT, TILT, ARM, FORE, LONG, FLOW, LEAN, TALL, WIDE, GONE, POOL, HUMP, MAN, WAVE, MANY }
 
 var _wall: Node3D = Node3D.new()
 var _soft: ImmediateMesh = ImmediateMesh.new()
@@ -35,6 +37,7 @@ var _core: ImmediateMesh = ImmediateMesh.new()
 var _wet: ImmediateMesh = ImmediateMesh.new()
 var _wet_paint: ShaderMaterial
 var _ink: ImmediateMesh = ImmediateMesh.new()
+var _ink_paint: ShaderMaterial
 var _man: ImmediateMesh = ImmediateMesh.new()
 var _man_paint: ShaderMaterial
 var _now: PackedFloat32Array = []
@@ -48,7 +51,7 @@ var _trail: float = NAN
 var _was: String = ""                # 上一格在哪个状态
 var _from: PackedFloat32Array = []   # 换状态的时候胳膊在哪儿，几格里揉过去
 var _mix: float = 1.0
-var _aloft: bool = false             # 换状态的那一格它是不是在半空
+var _aloft: float = 0.0              # 换状态的那一格它还要几格才落地，0 = 在地上
 
 
 func _init() -> void:
@@ -60,6 +63,7 @@ func _init() -> void:
 	_sheet(_wall, _soft, SOFT, -0.006)
 	_sheet(_wall, _core, INK, 0.0)
 	_sheet(self, _ink, INK, 0.0)
+	_ink_paint = get_child(-1).material_override
 	_sheet(self, _man, INK, 0.02)
 	_man_paint = get_child(-1).material_override
 	add_child(Warm.new(_man_paint))
@@ -97,7 +101,7 @@ func show_state(state: String, t: float, at: Vector3, face: int, body: RefCounte
 		_was = state
 		_from = _now.duplicate()
 		_mix = 0.0
-		_aloft = body.airborne()
+		_aloft = body.to_ground()
 	var p: PackedFloat32Array = []
 	p.resize(MANY)
 	p[X] = at.x + body.jolt
@@ -106,7 +110,6 @@ func show_state(state: String, t: float, at: Vector3, face: int, body: RefCounte
 	p[TILT] = -body.tilt                # 身子那边往右倒算正，画的时候往左转算正
 	p[TALL] = 1.0
 	p[WIDE] = 1.0
-	p[SIZE] = 1.0
 	p[POOL] = 0.66
 	p[HUMP] = 0.13
 	_arm(p, REST, REST, 0.0)
@@ -126,13 +129,28 @@ func show_state(state: String, t: float, at: Vector3, face: int, body: RefCounte
 			p[Z] = FAR * (1.0 - smoothstep(0.0, 16.0, t))
 			p[POOL] = 0.62
 			p[HUMP] = 0.15
-			if is_nan(_trail) or absf(at.x - _trail) > 0.42:         # 一路留下几摊
-				_trail = at.x
-				if t > 10.0:
-					get_tree().call_group("ink", "stain", at.x, at.y, 0.66, 0.42, 110.0)
+			_leave_trail(at, t > 10.0)
 		"rise":
 			_grow(p, t / 30.0)
 			_trail = NAN
+		"bye":
+			_keys(p, BYE, t)
+		"sink":
+			_grow(p, 1.0 - t / 26.0)
+		"back":
+			var off: float = absf(at.x - _wall.position.x)
+			p[TALL] = 0.0
+			p[Z] = FAR * minf(1.0 - smoothstep(0.0, 3.0, off), smoothstep(0.0, 16.0, t))       # 快到墙跟前才往墙根拐
+			p[POOL] = lerpf(0.9, 0.62, minf(t / 10.0, 1.0))
+			p[HUMP] = 0.15
+			if off > 3.0:
+				_leave_trail(at)
+		"climb":
+			_trail = NAN
+			p[TALL] = 0.0
+			p[Z] = FAR
+			p[POOL] = 0.62 * (1.0 - smoothstep(4.0, 46.0, t))
+			p[HUMP] = 0.15 * (1.0 - smoothstep(4.0, 46.0, t))
 		"sweep":
 			_keys(p, SWEEP, t)
 		"push":
@@ -161,7 +179,7 @@ func show_state(state: String, t: float, at: Vector3, face: int, body: RefCounte
 				p[TALL] = lerpf(_from[TALL], 1.0, clampf(t / 4.0, 0.0, 1.0))
 				_keys(p, FLY, body.k() * 23.0)
 		"dead":
-			_melt(p, t)
+			_melt(p, t, body)
 		"gone":
 			p[TALL] = 0.0
 			p[POOL] = 0.0
@@ -175,6 +193,14 @@ func show_state(state: String, t: float, at: Vector3, face: int, body: RefCounte
 	p[FLOW] = _flow
 	_now = p
 	_paint(p)
+
+
+## 贴着地滑，一路留下几摊。
+func _leave_trail(at: Vector3, wet: bool = true) -> void:
+	if is_nan(_trail) or absf(at.x - _trail) > 0.42:
+		_trail = at.x
+		if wet:
+			get_tree().call_group("ink", "stain", at.x, at.y, 0.66, 0.42, 110.0)
 
 
 func _arm(p: PackedFloat32Array, a: Array, b: Array, k: float) -> void:
@@ -206,22 +232,27 @@ func _grow(p: PackedFloat32Array, k: float) -> void:
 	p[FORE] = lerpf(0.0, p[FORE], k)
 
 
-## 散掉，从挨这一刀以前的样子接着变：立着的往下塌；在半空里的，整个缩没了落下来；本来就是一摊的，只剩那一摊。
-## 里头那个人从墨里立起来，挥一下手，淡掉。
-func _melt(p: PackedFloat32Array, t: float) -> void:
-	var loose: bool = _aloft or absf(_from[TILT]) > 0.2
+## 散掉，从挨这一刀以前的样子接着变：立着的往下塌，袖子一边往回缩，不然塌平了地上还横着一条；在半空里的，一路飞一路碎成墨点往下掉，落地正好掉光；
+## 本来就是一摊的，只剩那一摊。里头那个人从墨里立起来，挥一下手，淡掉。
+func _melt(p: PackedFloat32Array, t: float, body: RefCounted) -> void:
+	var loose: bool = _aloft > 0.0 or absf(_from[TILT]) > 0.2
 	var land: float = 8.0 if loose else 0.0          # 从第几格起地上才有东西（waver.gd 的 FALL）
 	if loose:
 		p[TALL] = _from[TALL]
-		p[SIZE] = 1.0 - smoothstep(0.0, land, t)
+		p[GONE] = 1.0 - body.to_ground() / _aloft if _aloft > 0.0 else minf(t / land, 1.0)
+		if body.airborne():
+			var flat: float = clampf(absf(p[TILT]) / 1.43, 0.0, 1.0)
+			get_tree().call_group("ink", "crumble", Vector2(p[X], p[Y] + p[LIFT] + lerpf(0.875, 0.32, flat)), Vector2(0.6, 1.6).lerp(Vector2(1.6, 0.6), flat),
+				Vector2(p[X] - _last[X], p[LIFT] - _last[LIFT]) * 60.0, 3)
 	else:
 		p[TILT] = 0.0
 		p[TALL] = _from[TALL] * (1.0 - smoothstep(0.0, 26.0, t))
 		p[WIDE] = _from[WIDE] + t / 52.0
-	p[POOL] = lerpf(_from[POOL], 1.0, clampf((t - land) / 26.0, 0.0, 1.0)) * (1.0 - smoothstep(40.0, 84.0, t))
+		p[LONG] = _from[LONG] * smoothstep(0.0, 0.6, p[TALL])
+	p[POOL] = lerpf(_from[POOL], 1.0, ease(clampf((t - land) / 26.0, 0.0, 1.0), 0.28 if loose else 0.5)) * (1.0 - smoothstep(40.0, 84.0, t))
 	p[HUMP] = _from[HUMP] * (1.0 - smoothstep(10.0, 60.0, t))
 	var up: float = 1.0 if _from[MAN] > 0.0 else (0.0 if loose else minf(_from[TALL], 1.0))
-	p[MAN] = lerpf(up, 1.0, smoothstep(land, land + 10.0, t))
+	p[MAN] = lerpf(up, 1.0, smoothstep(land * 1.5, land * 1.5 + 10.0, t))        # 先有那摊墨，人才从里头立起来
 	p[WAVE] = lerpf(_from[WAVE], sin(t * 0.075), minf(t / 8.0, 1.0))
 
 
@@ -242,7 +273,9 @@ func _paint(p: PackedFloat32Array) -> void:
 	rotation.z = 0.0
 	_ink.clear_surfaces()
 	_man.clear_surfaces()
-	var beast: bool = p[TALL] > 0.02 and p[SIZE] > 0.02
+	var beast: bool = p[TALL] > 0.02 and p[GONE] < 1.0
+	_ink_paint.set_shader_parameter("gone", p[GONE] if beast else 0.0)
+	_ink_paint.set_shader_parameter("hold", Vector2(p[X], p[Y] + p[LIFT]))
 	var any: bool = beast or p[POOL] > 0.02
 	if any:
 		_ink.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -290,8 +323,8 @@ func _beast(p: PackedFloat32Array) -> void:
 	var low: float = 0.875 - lerpf(0.875, 0.32, clampf(absf(p[TILT]) / 1.43, 0.0, 1.0))
 	var put: Callable = func(v: Vector2) -> Vector2:
 		var q: Vector2 = Vector2((v.x + lean * maxf(v.y - 0.25, 0.0)) * f * p[WIDE], v.y * p[TALL])
-		if p[TILT] != 0.0 or p[SIZE] < 1.0:
-			q = spin * (q - piv) * p[SIZE] + piv - Vector2(0.0, low)
+		if p[TILT] != 0.0:
+			q = spin * (q - piv) + piv - Vector2(0.0, low)
 		return q + Vector2(0.0, p[LIFT])
 	var body: PackedVector2Array = []
 	for v: Vector2 in TORSO:
@@ -331,7 +364,7 @@ func _beast(p: PackedFloat32Array) -> void:
 
 func _wall_paint(state: String, t: float) -> void:
 	if state == "wall" or state == "stop":
-		var wave: float = sin(_clock * 0.045) if state == "wall" else sin((_clock - t) * 0.045) * maxf(1.0 - t / 8.0, 0.0) + 0.2 * minf(t / 8.0, 1.0)
+		var wave: float = lerpf(0.2, sin(_clock * 0.045), minf(t / 24.0, 1.0)) if state == "wall" else sin((_clock - t) * 0.045) * maxf(1.0 - t / 8.0, 0.0) + 0.2 * minf(t / 8.0, 1.0)
 		_wet.clear_surfaces()
 		_on_wall(wave, 0.0, 1.0, 1.0)
 	elif state == "drip":
@@ -343,11 +376,20 @@ func _wall_paint(state: String, t: float) -> void:
 			_wet.surface_end()
 		var c: Color = DRY.lerp(WET, clampf(t / 40.0, 0.0, 1.0))
 		_wet_paint.set_shader_parameter("tint", Vector3(c.r, c.g, c.b))
-		_on_wall(lerpf(0.2, 5.0, smoothstep(0.0, 0.7, k)), k, 1.0 + 0.25 * k, maxf(1.0 - pow(k, 1.25), 0.03))
-	elif _wall_state == "drip":
+		_seep(k)
+	elif state == "climb":                      # 倒着来一遍：从墙根往上洇，湿痕跟着干
+		var c: Color = WET.lerp(DRY, clampf(t / 50.0, 0.0, 1.0))
+		_wet_paint.set_shader_parameter("tint", Vector3(c.r, c.g, c.b))
+		_seep(1.0 - clampf(t / 56.0, 0.0, 1.0))
+	elif _wall_state in ["wall", "stop", "drip", "climb"]:
 		_soft.clear_surfaces()
 		_core.clear_surfaces()
 	_wall_state = state
+
+
+## 墙上的影子淌下来几成了，1 = 全淌到墙根。
+func _seep(k: float) -> void:
+	_on_wall(lerpf(0.2, 5.0, smoothstep(0.0, 0.7, k)), k, 1.0 + 0.25 * k, maxf(1.0 - pow(k, 1.25), 0.03))
 
 
 func _on_wall(wave: float, k: float, sx: float, sy: float) -> void:

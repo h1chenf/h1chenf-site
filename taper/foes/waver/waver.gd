@@ -6,6 +6,7 @@ extends "res://foes/foe.gd"
 ##   回身推袖  他贴得太近、绕到它身后、或者连砍它两刀：亮金芒，半秒打到，袖子往前一送
 ##   两招都是轻的，架得住。金芒亮着的时候平砍只掉血，打不断它；技能、重刀、架住以后的还手，照样把它打飞
 ##   架开它，墨震散一瞬，露出里面生前挥手的那个人；砍散它，那个人挥一下手，淡掉
+##   他走到它够不着的地方：站一会儿，朝他挥手送别，塌下去滑回墙上，满血。挥着手他又走回来，就接着打
 ## 小怪：出了房间再回来、他倒下重来，它都回到墙上。不算打赢，所以不发 fell。
 ## 样子全在 look.gd，这里只管打。
 
@@ -44,7 +45,13 @@ const RISE: float = 30.0
 const AHEAD: float = 2.33            ## 立起来的时候离他多远
 const SHOW: float = 15.0             ## 架开以后，里面那个人露出来几格
 const DIE: float = 84.0              ## 散掉用几格
-const FALL: float = 8.0              ## 半空里砍散的，先收没了落下来，到第几格等着；落了地再接着化
+const FALL: float = 8.0              ## 半空里砍散的，一路飞一路碎，到第几格等着；落了地再接着化
+
+const HOLD: float = 84.0             ## 他走到它够不着的地方，它再等几格。旧版没有这一段，他不出房间它就一直站着，灯也就一直歇不了
+const BYE: float = 66.0              ## 挥手送别几格。挥完塌下去才算不打了：一共两秒半
+const SINK: float = 26.0
+const CLIMB: float = 56.0
+const ON_WALL: float = 45.0          ## 回了墙上，至少挥这么久的手才会再下来
 
 ## 房间放它的时候给
 var wall: Vector3 = Vector3.ZERO     ## 墙上的影子站在哪儿：左右、脚底高低、墙面的前后
@@ -63,6 +70,7 @@ var _serial: int = 0
 var _cuts: int = 0                   # 平砍连着僵了它几刀
 var _send: float = -1.0              # 这一下推袖往前送多远，-1 = 还没量
 var _his_hp: int = 0
+var _lost: float = 0.0               # 够不着他有几格了
 
 
 func _init() -> void:
@@ -90,7 +98,7 @@ func dead() -> bool:
 
 
 func fighting() -> bool:
-	return not state in ["wall", "stop", "drip", "slide", "rise", "dead", "gone"]
+	return not state in ["wall", "stop", "drip", "slide", "rise", "sink", "back", "climb", "dead", "gone"]
 
 
 func hurts() -> Dictionary[String, Rect2]:
@@ -172,17 +180,17 @@ func lit() -> bool:
 
 func live(rate: float) -> void:
 	t += rate
+	var flew: bool = body.airborne()
 	var x: float = position.x + body.move(rate)
-	match body.go(rate):
-		"land":
-			get_tree().call_group("ink", "splash", Vector2(position.x, position.y + 0.05), 10, 1.6)
-		"end":
-			_come_to()
+	if flew and not body.airborne():
+		get_tree().call_group("ink", "splash", Vector2(position.x, position.y + 0.05), 10, 1.6)
+	if body.go(rate) == "end":
+		_come_to()
 	if state == "dead" and body.airborne():
 		t = minf(t, FALL)
 	if body.phase == "":
 		x += _act(rate)
-	position.x = x if state in ["wall", "stop", "drip"] else clampf(x, left, right)
+	position.x = x if state in ["wall", "stop", "drip", "climb"] else clampf(x, left, right)
 	_count_hits()
 	_show()
 
@@ -191,9 +199,13 @@ func live(rate: float) -> void:
 func _act(rate: float) -> float:
 	var gone: bool = player.dead
 	var dx: float = player.position.x - position.x
+	_lost = _lost + rate if _out_of_reach() and not gone else 0.0
+	if state in ["idle", "near"] and _lost >= HOLD:
+		_face()
+		_go("bye")
 	match state:
 		"wall":
-			if not passive and not gone and _he_comes():
+			if not passive and not gone and t >= _pause and _he_comes():
 				_go("stop")
 		"stop":
 			if t >= STOP:
@@ -234,10 +246,35 @@ func _act(rate: float) -> float:
 				if _send < 0.0:
 					_send = clampf(dx * facing - SEND_KEEP, 0.0, SEND)
 				return facing * _send / SEND_IN * rate
+		"bye":
+			if _lost <= 0.0:
+				_wait(0.0)                  # 他又走回来了
+			elif t >= BYE:
+				hp = full
+				_cuts = 0
+				_say("他走开了，它回墙上")
+				_go("sink")
+		"sink":
+			if t >= SINK:
+				_go("back")
+		"back":
+			var home: float = move_toward(position.x, wall.x, SLIDE / 60.0 * rate) - position.x
+			if absf(position.x + home - wall.x) < 0.001 and t >= 20.0:
+				_go("climb")
+			return home
+		"climb":
+			if t >= CLIMB:
+				_pause = ON_WALL
+				_go("wall")
 		"dead":
 			if t >= DIE:
 				_go("gone")
 	return 0.0
+
+
+## 他在它够不着的地方：它走到头，伸长了也打不着。
+func _out_of_reach() -> bool:
+	return player.position.x > right + SPAN or player.position.x < left - SPAN
 
 
 func _he_comes() -> bool:

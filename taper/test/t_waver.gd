@@ -1,6 +1,6 @@
 extends RefCounted
 ## 落壁影：跑着走着、从哪头来，它都立在他前头；两招从亮金芒到打到都是半秒；架得住、穿得过、平砍打不断；
-## 连砍两刀它回手；砍死、走开、他倒下，再来它都还在墙上，不算打赢。
+## 连砍两刀它回手；他走到够不着的地方它就回墙上，灯能歇；砍死、走开、他倒下，再来它都还在墙上，不算打赢。
 
 const RUN: float = preload("res://hero/nums.gd").RUN
 
@@ -26,6 +26,7 @@ func run(test: Node) -> void:
 	await _breaks()
 	await _tidy()
 	await _edges()
+	await _lets_go()
 	await _comes_back()
 	m.deaths = 0
 	m.enter_room("grey")
@@ -173,7 +174,8 @@ func _breaks() -> void:
 		t.ok(w.state in ["fly", "stun"], "%s打得断它" % c[0], w.state)
 
 
-## 打断了，金芒马上灭。躺着、飞着、露着里头那个人的时候砍散它，样子从原来的接着变：不先弹成整个身子，墨和挥手的人也不悬在半空。
+## 打断了，金芒马上灭。躺着、飞着、露着里头那个人的时候砍散它，样子从原来的接着变：不先弹成整个身子，墨和挥手的人也不悬在半空，
+## 从砍散到淡掉一直看得见东西，塌平了袖子也不在地上横着一条。
 func _tidy() -> void:
 	for how: String in ["打飞", "打散"]:
 		await _fresh(1.5)
@@ -185,26 +187,37 @@ func _tidy() -> void:
 		await t.ticks(6)
 		t.ok(not w.lit() and m.ink._stars.is_empty(), "%s，金芒跟着灭" % how, m.ink._stars.size())
 	var look: Node3D = null
-	for when: String in ["air", "down", "rise", "露着人"]:
+	for when: String in ["air", "down", "rise", "刚要爬", "露着人"]:
 		await _fresh(1.5)
 		if when == "露着人":
 			w._start("sweep")
 			w.on_parried()
 		else:
 			_cut("duanyue", true)
-			await _until(func() -> bool: return w.body.phase == when and (when != "air" or w.body.lift > 0.3), 200)
-		await t.ticks(4)
+			var want: String = "rise" if when == "刚要爬" else when
+			await _until(func() -> bool: return w.body.phase == want and (when != "air" or w.body.lift > 0.3), 200)
+		await t.ticks(0 if when == "刚要爬" else 4)
 		look = w.look
 		var was: float = look._now[look.TALL]
 		w.hp = 0.5
 		_cut()
 		var grew: float = 0.0
 		var hangs: bool = false
+		var none: int = 0
+		var blank: int = 0
+		var strip: float = 0.0
 		for i: int in 60:
 			await t.ticks(1)
-			grew = maxf(grew, look._now[look.TALL] - was)
-			hangs = hangs or w.body.lift > 0.02 and (look._now[look.POOL] > 0.02 or look._now[look.MAN] > 0.02)
+			var now: PackedFloat32Array = look._now
+			grew = maxf(grew, now[look.TALL] - was)
+			hangs = hangs or w.body.lift > 0.02 and (now[look.POOL] > 0.02 or now[look.MAN] > 0.02)
+			none = 0 if now[look.TALL] > 0.02 and now[look.GONE] < 0.9 or now[look.POOL] > 0.02 or now[look.MAN] > 0.02 else none + 1
+			blank = maxi(blank, none)
+			if now[look.TALL] > 0.02 and now[look.TALL] < 0.06:
+				var hand: float = 0.17 + now[look.LONG] * (0.43 * cos(deg_to_rad(now[look.ARM])) + 0.45 * cos(deg_to_rad(now[look.ARM] + now[look.FORE])))
+				strip = maxf(strip, hand * now[look.WIDE] - now[look.POOL] * 1.12)
 		t.ok(w.dead() and grew < 0.01 and not hangs and look._now[look.MAN] > 0.99, "%s的时候砍散，样子接得上" % when, [grew, hangs, look._now[look.MAN]])
+		t.ok(blank < 4 and strip <= 0.0, "%s的时候砍散，一直看得见，地上不横着一条" % when, [blank, strip])
 
 
 ## 两头：它不上石阶、不进残亭，可他站在边上砍得着它的地方，它照样还手。
@@ -222,6 +235,63 @@ func _edges() -> void:
 		h.reset(Vector2(at, m.room.height(at)), -dir)
 		await t.ticks(200)
 		t.ok(m.room_id == "cliff" and w.position.x >= w.left and w.position.x <= w.right, "他走远了，它不追出去", w.position.x)
+
+
+## 跑过它，到了灯那儿：两秒半以后它挥完手塌下去，灯就能歇；它滑回墙上，满血，他再过来还会下来。
+## 挥着手他又走回来，接着打，血不补。离得远可是它走得过去的地方，它照旧跟着。
+func _lets_go() -> void:
+	await _fresh(1.5, 145.0)
+	_cut()
+	var lamp: float = 149.5
+	h.reset(Vector2(lamp, m.room.height(lamp)), 1)
+	h.hp = 1
+	w.passive = false
+	w._wait(1.0)
+	await t.tap("use")
+	t.ok(h.hp == 1 and m.fighting(), "它还看着他，灯跟前歇不了", h.hp)
+	var n: int = await _until(func() -> bool: return w.state == "bye", 200)
+	t.ok(n >= 0 and w.hp < w.full and m.fighting(), "他站着不过去，它挥手送别", [n, w.state])
+	n += await _until(func() -> bool: return not m.fighting(), 200)
+	t.ok(n > 130 and n < 170, "从够不着他到不打了，两秒半上下", n)
+	await t.tap("use")
+	t.ok(h.hp == h.full and m.save.lamp == "yajiao", "这就能歇脚了", [h.hp, m.save.lamp])
+	var look: Node3D = w.look
+	var jump: float = 0.0
+	var was: PackedFloat32Array = look._now
+	var up: int = -1
+	for i: int in 400:
+		await t.ticks(1)
+		var now: PackedFloat32Array = look._now
+		for k: int in ([look.X, look.TALL, look.POOL] + ([look.Z] if now[look.POOL] > 0.02 else [])):
+			jump = maxf(jump, absf(now[k] - was[k]))
+		was = now
+		if w.state == "wall":
+			up = i
+			break
+	t.ok(up > 0 and up < 240 and absf(w.position.x - w.wall.x) < 0.001 and w.hp == w.full and w.hurts().is_empty(), "它滑回墙上，满血", [up, w.position.x, w.hp])
+	t.ok(jump < 0.4, "一路接得上，没有一格猛跳", jump)
+	await t.ticks(120)
+	t.ok(w.state == "wall", "他还在灯那儿，它就在墙上挥手", w.state)
+	t.hold("left")
+	t.ok(await _until(func() -> bool: return w.state == "sweep", 400) > 0 and w.position.x < h.position.x - 1.9, "他走回来，它又下来拦在前头", [w.state, w.position.x - h.position.x])
+	await _fresh(1.5, 145.0)
+	_cut()
+	h.reset(Vector2(lamp, m.room.height(lamp)), -1)
+	w.passive = false
+	w._wait(1.0)
+	await _until(func() -> bool: return w.state == "bye", 200)
+	await t.ticks(20)
+	h.reset(Vector2(147.6, m.room.height(147.6)), -1)
+	await t.ticks(3)
+	t.ok(w.state != "bye" and w.fighting() and w.hp < w.full, "挥着手他走回来，它接着打，血不补", [w.state, w.hp])
+	for x: float in [118.0, 148.4]:
+		await _fresh(1.5, 134.0)
+		h.reset(Vector2(x, m.room.height(x)), 1)
+		w.passive = false
+		w._wait(1.0)
+		await _until(func() -> bool: return w.state in ["bye", "sweep", "push"], 700)
+		t.ok(w.state in ["sweep", "push"], "站在 %.1f，它走得过去，就一直跟过去" % x, [w.state, w.position.x])
+	m.save.wipe()
 
 
 ## 走开、砍死了走开、他倒下：再来它都在墙上，满血。

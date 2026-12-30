@@ -121,6 +121,14 @@ func splash(at: Vector2, n: int, fast: float, lean: float = 0.0, up: float = 0.6
 		_dot(at, Vector2(cos(a) * v + lean * fast * 0.6, sin(a) * v * up + fast * 0.2), thick * _rng.randf_range(0.45, 1.3), _rng.randf_range(36.0, 72.0), 9.8)
 
 
+## 飞着的东西碎了掉渣：从 size 这么大的一块里随手掉 n 粒，跟着它的去势 v 走，落得快。
+func crumble(at: Vector2, size: Vector2, v: Vector2, n: int) -> void:
+	for i: int in n:
+		var off: Vector2 = Vector2(_rng.randf_range(-0.5, 0.5), _rng.randf_range(-0.5, 0.5)) * size
+		_dot(at + off, v * _rng.randf_range(0.6, 1.1) + Vector2(_rng.randf_range(-0.7, 0.7), _rng.randf_range(-0.8, 0.3)),
+			_rng.randf_range(0.03, 0.11), _rng.randf_range(30.0, 50.0), 20.0)
+
+
 ## 主角碎开：身子那么大的一团影屑，先往外挣一下，再散着落。
 func shatter(foot: Vector3, face: int) -> void:
 	for i: int in 90:
