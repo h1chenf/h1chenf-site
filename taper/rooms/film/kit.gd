@@ -8,6 +8,7 @@ const S_TRI: Shader = preload("res://rooms/film/shade/surface_tri.gdshader")
 const S_GROUND: Shader = preload("res://rooms/film/shade/surface_ground.gdshader")
 const S_LEAF: Shader = preload("res://rooms/film/shade/surface_leaf.gdshader")
 const S_GLASS: Shader = preload("res://rooms/film/shade/glass.gdshader")
+const Mirror: GDScript = preload("res://rooms/film/mirror.gd")
 const S_FLAME: Shader = preload("res://rooms/film/shade/flame.gdshader")
 ## 每套贴图没到货时先顶着的颜色（屏幕上的灰度）和糙度。套名就是它在 Poly Haven 上的原名，清单见 素材来源.md
 const STAND_IN: Dictionary[String, Array] = {
@@ -50,10 +51,13 @@ func _surface(shader: Shader, set_: String, tile: Vector3) -> ShaderMaterial:
 	return m
 
 
-## 地面：从正上方贴。tile = 一张贴图铺几米（左右、不用、前后）；前后拉长一些，侧着看才认得出石板的形。
-func ground(set_: String, tile: Vector3) -> ShaderMaterial:
+## 地面：从正上方贴。tile = 一张贴图铺几米（左右、不用、前后）；镜头几乎贴着地看，前后要拉长两三倍，才认得出石板的形。
+## wet = 湿几成，puddle = 积水占几成。凹凸给得比原图平：贴着看时原图的细碎凹凸会闪成一片，像柏油。
+func ground(set_: String, tile: Vector3, wet: float = 0.85, puddle: float = 0.45, bump: float = 0.45) -> ShaderMaterial:
 	var m: ShaderMaterial = _surface(S_GROUND, set_, tile)
-	m.set_shader_parameter("wet", 0.85)
+	m.set_shader_parameter("wet", wet)
+	m.set_shader_parameter("puddle", puddle)
+	m.set_shader_parameter("bump", bump)
 	return m
 
 
@@ -283,6 +287,14 @@ func ridge(z: float, high: float, seed_: int, mat: Material) -> MeshInstance3D:
 	m.material_override = mat
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return m
+
+
+## 水面：平的一块水，映出后头的东西。top = 水面多高，从 z = from 铺到 z = to；air 给布景的空气（Environment）。
+## 布景里存成 var water，开关表靠这个名字找它。倒影怎么来的、多贵，写在 mirror.gd 开头。
+func water(top: float, from: float, to: float, air: Environment) -> Mirror:
+	var w: Mirror = Mirror.new(top, from, to)
+	w.use_air(air)
+	return w
 
 
 ## 天幕：最后头立一大块暗的板，像摄影棚里那块。看上去和天一样（雾把它盖住了），但它是个实在的面，

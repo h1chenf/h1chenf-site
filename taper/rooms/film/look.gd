@@ -14,9 +14,10 @@ const PARTS: Array[Array] = [
 	["逆光影", "逆光投的影子"],
 	["雾", "体积雾：灯和逆光照得进去的雾"],
 	["反射", "湿地反光：屏幕反射"],
+	["倒影", "水田倒影：把场景反着再画一遍（关了就靠上面那样屏幕反射）"],
 	["暗缝", "缝里和接地处压暗"],
 	["光晕", "火苗和火星周围的光晕"],
-	["景深", "前景和远景虚掉"],
+	["景深", "远处虚掉"],
 	["雨", "雨丝和水点"],
 	["胶片", "反差的弯、颗粒、暗角"],
 	["抗锯齿", "边缘抹平"],
@@ -33,12 +34,14 @@ const AA: PackedStringArray = ["关", "FXAA", "SMAA", "MSAA 2 倍", "MSAA 4 倍"
 ## 两档。1060 档是照 GTX 1060 6 GB、1080p、60 帧定的起手数，量完再调。
 const TIERS: Array[Dictionary] = [
 	{"name": "1060 档", "fog_size": 64, "fog_depth": 64, "ssr_half": true, "ssr_steps": 32, "atlas": 2048, "soft": RenderingServer.SHADOW_QUALITY_SOFT_LOW,
-		"sun_atlas": 2048, "dof": RenderingServer.DOF_BLUR_QUALITY_LOW, "aa": 1, "aniso": Viewport.ANISOTROPY_8X, "rain": 3600, "ssao": RenderingServer.ENV_SSAO_QUALITY_LOW},
+		"sun_atlas": 2048, "sun_splits": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "sun_far": 46.0, "mirror": [0.5, 0, 4.0],
+		"dof": RenderingServer.DOF_BLUR_QUALITY_LOW, "aa": 1, "aniso": Viewport.ANISOTROPY_8X, "rain": 3600, "ssao": RenderingServer.ENV_SSAO_QUALITY_LOW},
 	{"name": "高档", "fog_size": 128, "fog_depth": 128, "ssr_half": false, "ssr_steps": 64, "atlas": 4096, "soft": RenderingServer.SHADOW_QUALITY_SOFT_HIGH,
-		"sun_atlas": 4096, "dof": RenderingServer.DOF_BLUR_QUALITY_HIGH, "aa": 2, "aniso": Viewport.ANISOTROPY_16X, "rain": 7000, "ssao": RenderingServer.ENV_SSAO_QUALITY_HIGH},
+		"sun_atlas": 4096, "sun_splits": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, "sun_far": 80.0, "mirror": [1.0, 1024, 1.0],
+		"dof": RenderingServer.DOF_BLUR_QUALITY_HIGH, "aa": 2, "aniso": Viewport.ANISOTROPY_16X, "rain": 7000, "ssao": RenderingServer.ENV_SSAO_QUALITY_HIGH},
 ]
 const WARM: int = 40                 ## 换了开关以后头几帧不算
-const TAKE: int = 90                 ## 每样量几帧
+const TAKE: int = 120                ## 每样量几帧
 
 var main: Node3D
 var stage: Node3D                    ## 布景（set.gd）
@@ -120,6 +123,8 @@ func apply() -> void:
 	for l: OmniLight3D in stage.lamps:
 		l.shadow_enabled = on["灯影"]
 	stage.sun.shadow_enabled = on["逆光影"]
+	stage.sun.directional_shadow_mode = t["sun_splits"]
+	stage.sun.directional_shadow_max_distance = t["sun_far"]
 	env.volumetric_fog_enabled = on["雾"] and forward
 	env.ssr_enabled = on["反射"] and forward
 	env.ssr_max_steps = t["ssr_steps"]
@@ -127,10 +132,13 @@ func apply() -> void:
 	env.ssr_fade_in = 0.02
 	env.ssr_fade_out = 0.3
 	env.ssr_depth_tolerance = 0.5
+	if stage.get("water") != null:
+		stage.water.set_planar(on["倒影"])
+		stage.water.set_cost(t["mirror"][0], t["mirror"][1], t["mirror"][2])
 	env.ssao_enabled = on["暗缝"] and forward
 	env.glow_enabled = on["光晕"]
 	_attr.dof_blur_far_enabled = on["景深"] and forward
-	_attr.dof_blur_near_enabled = on["景深"] and forward
+	_attr.dof_blur_near_enabled = false          # 近处不虚：前景只有水田，真镜头对着亭子的时候水里映的亭子也是实的
 	rain.set_on(on["雨"])
 	_post.visible = on["胶片"]
 	var mode: int = aa if on["抗锯齿"] else 0
@@ -182,8 +190,6 @@ func _process(delta: float) -> void:
 	_t += delta
 	var cam: Camera3D = main.cam
 	var far_: float = cam.position.z            # 镜头离打斗的面多远
-	_attr.dof_blur_near_distance = far_ - 2.6
-	_attr.dof_blur_near_transition = 7.0
 	_attr.dof_blur_far_distance = far_ + 5.5
 	_attr.dof_blur_far_transition = 26.0
 	_attr.dof_blur_amount = 0.075
@@ -251,10 +257,11 @@ func _mid(list: Array[float], at: float = 0.5) -> float:
 ## 这会儿的开关下量一回：先空几帧，再记 TAKE 帧。返回 [居中的, 一百帧里最慢的]。
 func sample() -> Vector2:
 	var rid: RID = main.get_viewport().get_viewport_rid()
-	for i: int in WARM:
+	var quick: bool = main.args.get("measure", "") == "quick"        # 云端只试跑一遍，不求数准
+	for i: int in 3 if quick else WARM:
 		await get_tree().process_frame
 	var got: Array[float] = []
-	for i: int in TAKE:
+	for i: int in 3 if quick else TAKE:
 		await get_tree().process_frame
 		got.append(RenderingServer.viewport_get_measured_render_time_gpu(rid))
 	return Vector2(_mid(got), _mid(got, 0.99))
