@@ -9,7 +9,7 @@ import numpy as np
 
 STEP = 0.02
 NARROW = {'zc_log_fork': 0.05}                                             # 独木桥只有一拃宽，量当中那一条
-SUNK = {'zc_hop_ford': -0.16, 'zc_step_rock': -0.20}                         # 低过这个就不是走的地方：踏脚石两块当中是水
+SUNK = {'zc_hop_ford': -0.16, 'zc_step_rock': -0.20, 'zc_step_mend': -1.40, 'zc_step_root': -2.40, 'zc_step_ledge_up': -2.20, 'zc_step_ledge_low': -3.70}      # 低过这个就不是走的地方：踏脚石两块当中是水；往下去的几截放得低些
 
 
 def read_glb(path):                                                         # 只读自己写的那种（lib.write_glb）：点和三角

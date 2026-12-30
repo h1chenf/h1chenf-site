@@ -1,13 +1,13 @@
 {
-  "land": {"tex": "@STOCK@/tex", "path": false, "bank": false, "back": false, "water": -3.1, "water_z": [-40, 18]},
-  "bed": {"line": "-16,1 -1.65,1 1.65,0 2.35,0 5.65,-2 16,-2", "gaps": [], "water": -3.1},
+  "land": {"tex": "@STOCK@/tex", "path": false, "bank": false, "back": false, "water": -4.1, "water_z": [-40, 18]},
+  "bed": {"line": "-16,0 -1.65,0 1.65,-1 2.35,-1 5.65,-3 16,-3", "gaps": [], "water": -4.1},
   "dress": {"back": 26, "front": 16, "stones": 5, "seed": 11},
-  "row": [["road_b", -8, 1], ["road_a", -4, 1], ["zc_step_mend", 0, 1], ["zc_step_root", 4, 0], ["road_a", 8, -2], ["road_b", 12, -2]],
+  "row": [["road_b", -8, 0], ["road_a", -4, 0], ["zc_step_mend", 0, 0], ["zc_step_root", 4, -1], ["road_a", 8, -3], ["road_b", 12, -3]],
   "shots": [
-    {"name": "down", "view": 10.5, "at": [0.6, -0.5, 0], "hero": [-4.6, 1.1], "wait": 6}
+    {"name": "down", "view": 10.5, "at": [0.6, -1.5, 0], "hero": [-4.6, 0.1], "wait": 6}
   ],
   "near": [
-    {"name": "mend_near", "at": [0.2, 0.35, 0.4], "foot": 0.5, "scan": {"glb": "dead_tree_trunk_02", "at": [-1.95, 0.32, 1.35], "turn": [70, 0, 0], "scale": 0.30}},
-    {"name": "root_near", "at": [4.0, -1.05, 0.4], "foot": 0.5, "scan": {"glb": "root_cluster_01", "at": [6.9, -2.05, 1.15], "turn": [-30, 0, 0], "scale": 0.34}}
+    {"name": "mend_near", "at": [0.2, -0.65, 0.4], "foot": 0.5, "scan": {"glb": "dead_tree_trunk_02", "at": [-1.95, -0.68, 1.35], "turn": [70, 0, 0], "scale": 0.30}},
+    {"name": "root_near", "at": [4.0, -2.05, 0.4], "foot": 0.5, "scan": {"glb": "root_cluster_01", "at": [6.9, -3.05, 1.15], "turn": [-30, 0, 0], "scale": 0.34}}
   ]
 }
