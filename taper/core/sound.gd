@@ -14,7 +14,7 @@ const DIR: String = "res://core/sfx/"
 const HITS: Dictionary[String, int] = {"parry": 4, "cut": 5, "heavy": 3}
 const RAINS: PackedStringArray = ["indoor", "street", "open", "eaves"]
 const GROUNDS: PackedStringArray = ["wet", "dry", "shell", "wood"]
-const PACE: Dictionary[String, int] = {"walk_l": 4, "walk_r": 4, "run_l": 3, "run_r": 3, "land": 4}          ## 各有几个
+const PACE: PackedStringArray = ["walk_l", "walk_r", "run_l", "run_r", "land"]
 const SNIPS: Dictionary[String, int] = {"first": 4, "wake": 4, "burst": 4}
 const RAIN_BUS: StringName = &"雨"
 const CLEAR: float = 20500.0         ## 低通开到这儿就等于没有
@@ -38,7 +38,7 @@ var rain_db: float = 0.0             ## 他在设置里把雨调小了几分贝
 var away: float = 0.0                ## 镜头放开了几成，0 = 平时，1 = 整座塔都在里面。main 每一格照镜头填
 var table: Dictionary = {}
 var _snd: Dictionary[String, Array] = {}
-var _last: Dictionary[String, int] = {}
+var _last: Dictionary[String, Array] = {}
 var _players: Array[AudioStreamPlayer] = []
 var _i: int = 0
 var _side: int = 0                   # 下一步是哪只脚
@@ -82,7 +82,7 @@ func _ready() -> void:
 	for g: String in GROUNDS:
 		for s: int in (table["step"][g] as Array).size():
 			for how: String in PACE:
-				_gather("%s/%d/%s" % [g, s, how], "step/%s/%d/%s_" % [g, s, how], PACE[how], "ogg")
+				_gather("%s/%d/%s" % [g, s, how], "step/%s/%d/%s_" % [g, s, how], int(table["step"]["n"][g][how.get_slice("_", 0)]), "ogg")
 	for k: String in table["foes"]["n"]:
 		_gather("foe/" + k, "foes/%s_" % k, int(table["foes"]["n"][k]), "ogg")
 	for k: String in table["acts"]["n"]:
@@ -368,11 +368,14 @@ func lead(k: String) -> int:
 	return roundi(float(table["snip"][k]["cut_at"]) * Engine.physics_ticks_per_second)
 
 
-## 随便挑一个，不跟上回一样。
+## 随便挑一个，最近放过的那一半先不挑：跑着的时候一只脚一分钟踩一百下，来回就那两个，听得出来。
 func _fresh(k: String) -> AudioStream:
-	var n: int = _snd[k].size()
-	_last[k] = (_last[k] + randi_range(1, n - 1)) % n if _last.has(k) else randi() % n
-	return _snd[k][_last[k]]
+	var was: Array = _last.get_or_add(k, [])
+	var i: int = range(_snd[k].size()).filter(func(j: int) -> bool: return not j in was).pick_random()
+	was.append(i)
+	if was.size() > _snd[k].size() >> 1:
+		was.pop_front()
+	return _snd[k][i]
 
 
 func _put(k: String, s: AudioStream, db: float, pitch: float, from: float = 0.0, p: AudioStreamPlayer = null) -> AudioStreamPlayer:

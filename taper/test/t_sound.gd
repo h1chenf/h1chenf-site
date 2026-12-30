@@ -55,6 +55,15 @@ func _files() -> void:
 	var top: AudioEffectHardLimiter = AudioServer.get_bus_effect(0, AudioServer.get_bus_effect_count(0) - 1) as AudioEffectHardLimiter
 	t.ok(top != null and top.pre_gain_db == s.table["master"]["db"] and AudioServer.get_bus_volume_db(0) == 0.0, "总音量先放小，再过硬限幅")
 	t.ok(Array(s.GROUNDS).all(func(g: String) -> bool: return s.table["step"][g].size() == h.Nums.SHELL.size()), "壳有几段，脚步就有几套")
+	var trod: Array = m.sound.table["places"].values().map(func(p: Dictionary) -> String: return p["step"])
+	t.ok(trod.all(func(g: String) -> bool: return range(h.Nums.SHELL.size()).all(func(i: int) -> bool: return ["walk_l", "walk_r", "run_l", "run_r"].all(func(k: String) -> bool: return s._snd["%s/%d/%s" % [g, i, k]].size() >= 6))), "踩得到的地，走、跑一只脚各有六个声音")
+	var again: Array = []
+	for k: String in s._snd:
+		var n: int = s._snd[k].size()
+		var got: Array = range(60).map(func(_i: int) -> AudioStream: return s._fresh(k))
+		if range(60).any(func(i: int) -> bool: return got.slice(maxi(i - n / 2, 0), i).has(got[i])) or not s._snd[k].all(func(a: AudioStream) -> bool: return a in got):
+			again.append(k)
+	t.ok(again.is_empty(), "每样声音一个个都轮得到，最近放过的那一半不会马上又来", again)
 
 
 func _steps() -> Array:
