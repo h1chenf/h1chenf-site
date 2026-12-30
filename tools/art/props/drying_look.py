@@ -132,9 +132,9 @@ def paint(name):
     return name, float(thr.mean()), float((a > 0.5).mean())
 
 
-def patch(s, d, thr, tone, hgt, r):
+def patch(s, d, thr, tone, hgt, r, c=(0.62, 0.545), half=(0.172, 0.132), turn=0.13):
     """中间那块打的补丁：另一种布，斜着贴上去，四边折进去缝了一圈大针脚。底下原来的破洞逆着光还看得见"""
-    c, half, turn = (0.62, 0.545), (0.172, 0.132), 0.13; x, y = s.U - c[0], s.V - c[1]; p, q = x * np.cos(turn) + y * np.sin(turn), y * np.cos(turn) - x * np.sin(turn); p, q = p + 0.0055 * noise(q * 11, 0 * q, 81, 3) + 0.42 * q * p + 0.10 * q, q + 0.0055 * noise(p * 11, 0 * p, 82, 3) + 0.030 * p
+    x, y = s.U - c[0], s.V - c[1]; p, q = x * np.cos(turn) + y * np.sin(turn), y * np.cos(turn) - x * np.sin(turn); p, q = p + 0.0055 * noise(q * 11, 0 * q, 81, 3) + 0.42 * q * p + 0.10 * q, q + 0.0055 * noise(p * 11, 0 * p, 82, 3) + 0.030 * p
     e = np.minimum(half[0] - np.abs(p), half[1] - np.abs(q)); m = smooth(-0.0010, 0.0014, e); lap = m * smooth(0.0150, 0.0125, e); old = smooth(-0.005, 0.005, 0.050 - np.hypot(p * 0.62 - 0.020, q * 1.15 + 0.022) + 0.030 * noise(s.U * 13, s.V * 17, 83, 2) + 0.010 * noise(s.U * 70, s.V * 70, 87, 2)); old *= 1 - 0.75 * (np.abs(np.mod(q + 0.004 * noise(p * 20, 0 * p, 88, 1), 0.017) - 0.008) < 0.0011)
     own = 0.80 * (1 - 0.15 * noise(p * 210, q * 4, 84, 2) - 0.15 * noise(p * 4, q * 200, 85, 2)); inside = own * (0.74 + 0.22 * old) * (1 - 0.36 * lap); thr = thr * (1 - m) + inside * m * (0.45 + 0.55 * np.minimum(thr, 1.1)); hgt = hgt * (1 - 0.6 * m) + 0.0020 * m + 0.0009 * lap
     st, t, eye = [], 0.0, []; corners = [(-1, -1), (1, -1), (1, 1), (-1, 1)]; back = lambda a, b: (c[0] + a * np.cos(turn) - b * np.sin(turn), c[1] + a * np.sin(turn) + b * np.cos(turn))

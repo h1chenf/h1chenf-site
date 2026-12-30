@@ -12,7 +12,7 @@ OUT = '/tmp/taper-props/rest'; os.makedirs(OUT, exist_ok=True)
 FPS, LOOP, PRE, SETTLE = 15, 14.0, 2.0, 2.0; DT = 1 / 1200
 GRID = 0.025; NX, NY = 88, 73; W, H = (NX - 1) * GRID, (NY - 1) * GRID          # 毯子多大：u 从前（人脸那边）往后背，v 从背着人的那侧到朝着人的这侧
 U0, V0 = 1.050, 0.725                                                            # 毯子上哪一点搭在头顶
-WIND = np.array([-0.68, 0.24, 0.69]); WIND /= np.linalg.norm(WIND)               # 从背后来，往人这边斜一点，正好把朝着人的这一面掀开；崖边的风，往上兜
+WIND = np.array([-0.66, 0.32, 0.69]); WIND /= np.linalg.norm(WIND)               # 从背后来，往人这边斜一点，正好把朝着人的这一面掀开；崖边的风，往上兜
 THICK, HEAVY, STIFF = 0.0125, 0.62, 1.6e-4                                       # 多厚、一平米多重（公斤）、多不愿意打弯
 NARROW = lambda r: 1 - 0.38 * smooth(0.14, 0.46, r) - 0.07 * smooth(0.55, 1.00, r)      # 裁成多收腰：离头顶这么远的一圈，只有平铺着的几成长。一整块方布披上去下摆撑得像帐篷，收了才贴着背、贴着膝盖往下垂
 f4 = lambda a: np.ascontiguousarray(a, np.float32); i4 = lambda a: np.ascontiguousarray(a, np.int32); ptr = lambda a: a.ctypes.data_as(C.c_void_p)
@@ -37,9 +37,13 @@ def run(X, w, cap, gust, sec, tie, dl, drag=0.12, stiff=STIFF, every=None, cn=1.
     c = np.vstack([cut(), np.zeros((len(X) - NX * NY, 4), np.float32)]); D.lib().tailor(len(X), ptr(f4(c))); D.lib().sway(len(X), ptr(X), ptr(w), 1, ptr(sh), ptr(sp), 0, ptr(ro), ptr(rl), 0, ptr(z), ptr(zf), len(tie), ptr(tie), ptr(dl), len(cap), ptr(cap), ptr(gu), len(gu), C.c_float(gdt), ptr(wd), C.c_float(THICK), C.c_float(DT), C.c_float(drag), steps, every, ptr(F)); return X, F
 
 
-def gust(t):                                                  # t 从一圈的开头数：静着；一阵大的，掀起来扑几下；落下；再有一口小的，只动动下摆
-    a = 0.45 + 0.20 * np.sin(t * 1.7) + 0.12 * np.sin(t * 4.1 + 1)
-    return a + 8.8 * smooth(1.2, 2.3, t) * smooth(4.6, 3.3, t) * (1 + 0.20 * np.sin(t * 6.3)) + 2.2 * smooth(6.6, 7.4, t) * smooth(9.0, 7.9, t)
+GUST = [float(x) for x in os.environ.get('GUST', '9.6,0.32,3.6,4.8,4.5').split(',')]; WIND = np.array([-0.66, GUST[1], 0.69]); WIND /= np.linalg.norm(WIND)          # 最大多少（米每秒）、往上兜几成、从第几秒起收、第几秒收完、收的时候留多少慢慢放
+TAG = os.environ.get('TAG', '')
+
+
+def gust(t):                                                  # t 从一圈的开头数：静着；一阵大的，掀起来扑几下；落下来的时候还留一口，把前头那片送回膝盖上；再有一口小的，只动动下摆
+    a = 0.45 + 0.20 * np.sin(t * 1.7) + 0.12 * np.sin(t * 4.1 + 1); top, _, e0, e1, tail = GUST
+    return a + top * smooth(1.2, 2.4, t) * smooth(e1, e0, t) * (1 + 0.20 * np.sin(t * 6.3)) + tail * smooth(e0, e1, t) * smooth(e1 + 2.4, e1 + 0.4, t) + 2.0 * smooth(8.6, 9.4, t) * smooth(11.0, 9.9, t)
 
 
 def hem(p):                                                   # 下摆落在多高：盖着膝盖的这一侧前头短、背后拖下来一个角。背着人的那一侧只盖过肩：朝着人的这一片一掀开，底下就透亮了。p 是垂好了以后的样子
@@ -74,7 +78,8 @@ def say(Y, w): low = Y[:, :NX * NY][:, w[:NX * NY] > 0]; print('最低 %.2f　�
 def sim():
     t0 = time.time(); z = np.load(OUT + '/pose.npz'); X, w = z['X'][0], z['w']
     g = lambda t: gust(t - SETTLE - PRE) if t > SETTLE + PRE - 1.0 else gust(0) * (0.8 + 0.2 * smooth(0, 1, t)); X, F = run(X, w, z['cap'], g, SETTLE + PRE + LOOP, z['tie'], z['fold'], drag=0.16); n = int(LOOP * FPS); k0 = int((SETTLE + PRE) * FPS); b = int(PRE * FPS); Y = F[k0:k0 + n].copy(); e = smooth(0, 1, (np.arange(b) + 1) / b)[:, None, None]; Y[n - b:] = Y[n - b:] * (1 - e) + F[k0 - b:k0] * e
-    np.savez(OUT + '/cloth.npz', X=Y, w=w, q=z['q'], on=z['on'], neck=z['neck'], nax=z['nax']); print('算好了 %.0f 秒　一圈 %d 格' % (time.time() - t0, n)); say(Y, w)
+    p0, on = Y[0][:NX * NY], w[:NX * NY] > 0; back = np.linalg.norm(F[k0 + n - b][:NX * NY] - p0, axis=1)[on]; near = on & (z['q'].ravel() < 0.03) & (z['q'].ravel() > -0.01) & (p0[:, 2] > 0.05); print('%s　掀开的时候朝人这边的下摆平均多高：%s　风过了离原样：平均 %.3f 最多 %.3f' % (os.environ.get('GUST', ''), ' '.join('%.2f' % Y[k][:NX * NY][near][:, 1].mean() for k in (0, 36, 44, 52, 60, 68, 76, 90, 120)), back.mean(), back.max()))
+    np.savez(OUT + '/cloth%s.npz' % TAG, X=Y, w=w, q=z['q'], on=z['on'], neck=z['neck'], nax=z['nax']); print('算好了 %.0f 秒　一圈 %d 格' % (time.time() - t0, n)); say(Y, w)
 
 
 def tris(q, thr=-0.004):                                     # 还有布的那些格子
@@ -83,7 +88,7 @@ def tris(q, thr=-0.004):                                     # 还有布的那�
 
 def black(path, which, view=2.0, wh=(1000, 900), man=-0.80):
     from PIL import Image, ImageDraw
-    z = np.load(OUT + ('/pose.npz' if which == 'pose' else '/cloth.npz')); frames = [0] if which == 'pose' else list(map(int, which.split(','))); X, q = z['X'], z['q']; T = tris(q); _, _, L = frame(); w, h = wh; foot = 0.12; b = np.zeros((h, w), np.float32); f = L.black; f.argtypes = [C.c_int] * 2 + [C.c_float] * 6 + [np.ctypeslib.ndpointer(np.float32)]; f(w, h, 0.0, view * (0.5 - foot), 0.0, view, 0.0, 0.0, b); ims = []; P = D.camera(view, [0, 0, 0], foot, 0.0)
+    z = np.load(OUT + ('/pose.npz' if which == 'pose' else '/cloth%s.npz' % TAG)); frames = [0] if which == 'pose' else list(map(int, which.split(','))); X, q = z['X'], z['q']; T = tris(q); _, _, L = frame(); w, h = wh; foot = 0.12; b = np.zeros((h, w), np.float32); f = L.black; f.argtypes = [C.c_int] * 2 + [C.c_float] * 6 + [np.ctypeslib.ndpointer(np.float32)]; f(w, h, 0.0, view * (0.5 - foot), 0.0, view, 0.0, 0.0, b); ims = []; P = D.camera(view, [0, 0, 0], foot, 0.0)
     for k in frames:
         g = D.calm_(X[k][:NX * NY].reshape(NY, NX, 3).astype(float), 1); n = np.cross(np.gradient(g, axis=1), np.gradient(g, axis=0)); n /= np.linalg.norm(n, axis=-1, keepdims=True) + 1e-9; sp = f4(np.concatenate([P(g, h, w), -g[..., 2:]], -1).reshape(-1, 3)); A = f4(np.concatenate([n, np.ones((NY, NX, 1))], -1).reshape(-1, 4)); Z = np.full(h * w, 9e9, np.float32); O = np.zeros((h * w, 4), np.float32); D.lib().paint(len(T), ptr(T), ptr(sp), ptr(A), 4, w, h, ptr(Z), ptr(O)); O = O.reshape(h, w, 4); on = O[..., 3] > 0; N = O[..., :3] * np.sign(O[..., 2:3] + 1e-9)
         lig = 34 + 150 * (0.55 * np.clip(N @ np.array([0.45, 0.75, 0.48]), 0, 1) + 0.45 * np.clip(N @ np.array([-0.7, 0.2, 0.3]), 0, 1))

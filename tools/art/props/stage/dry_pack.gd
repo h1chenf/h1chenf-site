@@ -16,6 +16,6 @@ func _init() -> void:
 			var b: Array = q["box"][n]
 			box[n] = AABB(Vector3(b[0], b[1], b[2]), Vector3(b[3], b[4], b[5]))
 		t.set_meta("box", box)
-		var err: int = ResourceSaver.save(t, "%s/zc_dry_%s.res" % [q["out"], one[0]], ResourceSaver.FLAG_COMPRESS)
+		var err: int = ResourceSaver.save(t, "%s/%s_%s.res" % [q["out"], q.get("name", "zc_dry"), one[0]], ResourceSaver.FLAG_COMPRESS)
 		assert(err == OK)
 	quit()

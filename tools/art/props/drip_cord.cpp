@@ -1,7 +1,7 @@
 // 领水的线：头顶那一处漏，拿一根麻线牵到锅里去，水顺着线往下走，不出声。上头系在一截木橛子上，下头坠着一块石子。锅的正中在 x = 0，头顶那头在右上方。
 #include "core.hpp"
 static const box BOX{V(-0.05f, 0.18f, -0.14f), V(2.06f, 2.62f, 0.14f)};
-static const float CELL = 0.0046f, LOW = -9.0f;
+static const float CELL = 0.0046f, LOW = -0.001f;
 #define OWNED
 #include "case.hpp"
 #include "posts.hpp"
@@ -16,5 +16,9 @@ extern "C" void prepare() { cast(1.6f, true); }
 static float soak(v3 p) { (void)p; return 0.0f; }
 static float own_in(v3 p, const hit& q) { return case_in(p, q); }
 static void own_tone(v3 p, v3 n, const hit& q, float wet, float flow, float cave, float edge, v3& a, float& rough, float& damp) { case_tone(p, n, q, wet, flow, cave, edge, a, rough, damp); }
-static void stain(v3 p, v3 n, const hit& q, Paint& c) { (void)p; (void)n; (void)q; (void)c; }
+static void stain(v3 p, v3 n, const hit& q, Paint& c) {
+	if (q.mat == ROPE && q.id == 11) { float under = step01(0.25f, -0.35f, n.y), low = step01(0.90f, 0.35f, p.y); c.alb = c.alb * 1.30f * mix(1.0f, 0.74f, std::fmax(0.7f * under, low)); c.rough = mix(c.rough, 0.40f, std::fmax(under, low)); c.damp = std::fmax(c.damp, std::fmax(0.85f * under, 0.9f * low)); }       // 浅色的麻线：水贴着它底下走，快到锅口那一截全湿了
+	if (q.mat == ROPE && q.id != 11) c.alb = c.alb * 1.12f;
+	if (q.mat == STONE) { c.alb = c.alb * 0.55f; c.rough = 0.30f; c.damp = 1.0f; }                                        // 坠着的石子泡在水里
+}
 #include "goods_end.hpp"

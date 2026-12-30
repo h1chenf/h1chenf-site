@@ -13,6 +13,16 @@ static const strand LASH[] = {
 	coil(spine{&RAIL[0]}, 0.700f, 3.6f, 0.0062f, 43, 2.0f, 0.0135f, 1.05f, {V(0.02f, -0.03f, 0.02f), V(0.03f, -0.12f, 0.02f)}, 0.8f, 0.018f), coil(spine{&RAIL[1]}, 0.690f, 3.6f, 0.0062f, 44, 0.0f, 0.0135f, 1.05f, {V(0.02f, -0.03f, -0.02f), V(0.02f, -0.09f, -0.02f)}, 0.8f, 0.018f),
 	coil(spine{&RAIL[0]}, 0.455f, 3.0f, 0.0062f, 45, 1.0f, 0.0135f, 1.05f, {V(0.02f, -0.04f, 0.01f), V(0.02f, -0.08f, 0.012f)}, 0.8f, 0.016f), coil(spine{&RAIL[1]}, 0.450f, 3.0f, 0.0062f, 46, 0.5f, 0.0135f, 1.05f, {}, 0.8f, 0.016f)};
 static const strand BIND = lay({FORK + V(0.030f, 0.030f, -0.030f), FORK + V(-0.034f, 0.020f, -0.012f), FORK + V(-0.030f, 0.044f, 0.030f), FORK + V(0.034f, 0.040f, 0.024f), FORK + V(0.030f, 0.012f, -0.020f), FORK + V(-0.032f, 0.006f, 0.004f), FORK + V(-0.010f, -0.020f, 0.034f), FORK + V(0.004f, -0.080f, 0.036f), FORK + V(-0.004f, -0.140f, 0.030f)}, 0.0060f, 47, 1.1f, 0.8f);
+// 下巴底下收住毯子的那截绳：从两边穿进去，拴在里头的木头上，当前绕两道，朝着人这边打个结，两截绳头耷拉着
+static v3 collar(float deg, float r, float y) { float a = deg * 0.0174533f; return NECK + V(-r * std::cos(a), y, r * std::sin(a)); }
+static bool NO_CORD = false; extern "C" void bare_(int on) { NO_CORD = on; }      // 毯子避开木头的时候不算这截绳：绳子勒在布外头（resting_look.py）
+static const v3 TK = collar(55.0f, 0.101f, -0.034f);
+static const strand CORD[] = {          // 半径照毯子在下巴底下最外头那一层量的（没风的时候），绳子压进布里一半
+	lay({collar(128, 0.060f, -0.012f), collar(105, 0.080f, -0.022f), collar(90, 0.093f, -0.029f), collar(75, 0.0935f, -0.031f), collar(60, 0.0930f, -0.031f), collar(45, 0.084f, -0.030f), collar(30, 0.0795f, -0.028f), collar(15, 0.080f, -0.028f), collar(0, 0.080f, -0.029f), collar(-15, 0.074f, -0.030f), collar(-30, 0.079f, -0.030f), collar(-45, 0.080f, -0.028f), collar(-60, 0.069f, -0.026f), collar(-78, 0.081f, -0.020f), collar(-112, 0.050f, -0.008f)}, 0.0056f, 61, 1.15f),
+	lay({collar(126, 0.062f, -0.026f), collar(104, 0.086f, -0.036f), collar(88, 0.101f, -0.043f), collar(74, 0.102f, -0.044f), collar(60, 0.0985f, -0.043f), collar(45, 0.087f, -0.041f), collar(30, 0.0800f, -0.040f), collar(15, 0.0825f, -0.041f), collar(0, 0.083f, -0.042f), collar(-15, 0.080f, -0.043f), collar(-32, 0.066f, -0.042f), collar(-48, 0.064f, -0.040f), collar(-64, 0.070f, -0.037f), collar(-80, 0.078f, -0.032f), collar(-112, 0.052f, -0.020f)}, 0.0056f, 62, 1.15f),
+	trefoil(TK, norm(V(-0.55f, 0.1f, 1.0f)), V(0.15f, 1, 0), 0.0165f, 0.0056f, 63, 1.15f, 0.6f, 0.3f),
+	lay({TK + V(-0.004f, -0.008f, 0.006f), TK + V(-0.008f, -0.032f, 0.018f), TK + V(-0.011f, -0.078f, 0.030f), TK + V(-0.006f, -0.130f, 0.034f)}, 0.0052f, 64, 1.12f, 1.1f),
+	lay({TK + V(0.005f, -0.006f, 0.006f), TK + V(0.013f, -0.028f, 0.020f), TK + V(0.020f, -0.058f, 0.034f), TK + V(0.019f, -0.092f, 0.040f)}, 0.0052f, 65, 1.12f, 1.1f)};
 static hit pot(v3 p) {                                                        // 倒扣的深铁锅：圆底朝上，口沿翻出来一圈，两边各一只小耳朵
 	v3 q = p - POT; float y = dot(q, POTUP); v3 o = q - POTUP * y, X = V(POTUP.y, -POTUP.x, 0); float rho = len(o), R = POTR, th = std::atan2(o.z, dot(o, X)), wide = R + 0.006f * step01(0.0f, -POTD, y);
 	float ball = std::sqrt(sqr(rho) + sqr(std::fmax(y, 0.0f) * 1.06f)) - wide - 0.0016f * gn(V(std::cos(th) * 2.0f, std::sin(th) * 2.0f, y * 12.0f), 761), d = smax(std::fabs(ball) - 0.0036f, -y - POTD, 0.002f); d = smin(d, len(V(rho - wide - 0.004f, y + POTD - 0.003f, 0)) - 0.0062f, 0.004f);
@@ -25,11 +35,12 @@ static void build(v3 p, hit& h) {
 	{ hit t = branch(p, PROP, 0.9f); t.deep = 0.5f; t.worn = 0.5f * bell(p.y - 0.46f, 0.10f); put(h, t); for (const limb& m : TINE) { hit k = branch(p, m, 0.0f); k.deep = 0.4f; k.d = smin(h.d, k.d, 0.008f); if (k.d < h.d) h = k; } }
 	for (const bar_& b : BARS) { hit t = stick(p, b.a, b.b, b.r, b.r * 0.92f, b.id, 0.95f, 0.004f, 0.004f); t.worn = b.id == 11 ? 0.7f * bell(p.z, 0.16f) : 0.15f; put(h, t); }
 	for (const strand& k : LASH) put(h, rope(p, k));
+	if (!NO_CORD) for (const strand& k : CORD) put(h, rope(p, k));
 	put(h, rope(p, BIND)); for (const strand& k : STRAP) { hit t = rope(p, k); t.tone = 0.7f; put(h, t); }
 	put(h, pot(p));
 	if (p.y < 0.12f) { float o = 9; for (const v3& f : FEET) o = std::fmin(o, len(V(p.x - f.x, 0, p.z - f.z)) - 0.018f); if (o < 0.14f) put(h, silt(p, std::fmax(o, -0.03f), 0.026f, 0.085f, 91)); }
 }
-extern "C" void prepare() { cast(1.7f, false); }
+extern "C" void prepare() { WHOLE = false; fill(G, BOX.lo, BOX.hi, CELL, [](v3 p) { return base(p); }, 1.7f); keep_big(G, 0.001f, 300); }      // 下巴底下那圈绳谁也不挨着，别当渣子扔了
 extern "C" int posts_(float* o) {                                              // 布碰得着的木头，一截一截（两头、粗细），给 resting.py
 	int n = 0; auto one = [&](v3 a, float ra, v3 b, float rb) { float k[8] = {a.x, a.y, a.z, ra, b.x, b.y, b.z, rb}; for (float v : k) o[n++] = v; };
 	auto line = [&](const std::vector<v3>& q, const std::vector<float>* r, float R, int step) { for (int i = 0; i + 1 < (int)q.size(); i += step) { int j = std::min(i + step, (int)q.size() - 1); one(q[i], r ? (*r)[i] : R, q[j], r ? (*r)[j] : R); } };

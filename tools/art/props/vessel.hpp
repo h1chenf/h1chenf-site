@@ -23,3 +23,8 @@ static turned spin(const std::vector<v3>& p, float th) { turned t; t.th = th; st
 static float turned_at(const turned& k, float rho, float y) { float b = 1e9f; for (size_t i = 1; i < k.q.size(); i++) { float ex = k.q[i].x - k.q[i - 1].x, ey = k.q[i].y - k.q[i - 1].y, wx = rho - k.q[i - 1].x, wy = y - k.q[i - 1].y, t = sat((wx * ex + wy * ey) / std::fmax(ex * ex + ey * ey, 1e-12f)); b = std::fmin(b, sqr(wx - ex * t) + sqr(wy - ey * t)); } return std::sqrt(b) - k.th; }
 static float turned_r(const turned& k, float y) { if (y <= k.q[0].y) return -1.0f; for (size_t i = 1; i < k.q.size(); i++) if (k.q[i].y >= y) return mix(k.q[i - 1].x, k.q[i].x, sat((y - k.q[i - 1].y) / std::fmax(k.q[i].y - k.q[i - 1].y, 1e-6f))); return k.q.back().x; }      // 这么高的地方里头多宽
 static hit water(v3 p, float inside, float level) { hit w; w.mat = WATER; w.id = 9; w.t = p.x; w.a = p.y; w.b = p.z; w.d = std::fmax(p.y - level, inside); return w; }
+// 盛水的家什里头，水面往上那几道水碱：干一回落一道。y 传世界里的高低（家什歪着，水是平的），c、s 是绕到哪儿的余弦、正弦
+static float scale_(float y, float level, float c, float s, int seed, float gap = 0.015f, int n = 4) {
+	float m = 0; for (int i = 0; i < n; i++) m = std::fmax(m, bell(y - level - 0.005f - gap * (i + 0.35f * rnd1(seed + i, 841)) - 0.0024f * gn(V(c * 3.0f, i + seed, s * 3.0f), 842), 0.0015f + 0.0022f * rnd1(seed + i, 843)) * (0.30f + 0.70f * step01(-0.2f, 0.4f, gn(V(c * 9.0f, y * 40.0f, s * 9.0f + i), 844))));
+	return sat(m);
+}

@@ -54,6 +54,16 @@ SETS = {
     'zc_bundle_sack': one('bundle_sack', 7200, 0.0036, 0.50, 0.20),
     # 第三批：第一章每一幅画一样说话的东西
     'zc_drag_line': one('drag_line', 15000, 0.0050, 0.74, 0.30, size=2048, least=0.004),
+    # 歇着的背架：木头、倒扣的锅、下巴底下那截绳。蒙在外头的毯子会动，另是一件 zc_rest_cloth（resting_look.py），两件一起由 stage/rest.gd 装
+    'zc_pack_rest': one('pack_frame', 11000, 0.0042, 1.24, 0.28, size=2048, least=0.004),
+    # 接漏的一溜（记名册的人屋里）：一样一户，各是各的。水滴、水圈是活的，由 stage/drip.gd 装；谁摆在哪儿也写在那儿
+    'zc_drip_pot': one('drip_pot', 6500, 0.0040, 0.40, 0.20),
+    'zc_drip_mortar': one('drip_mortar', 3400, 0.0038, 0.31, 0.16),
+    'zc_drip_drawer': one('drip_drawer', 5200, 0.0040, 0.29, 0.20),
+    'zc_drip_basin': one('drip_basin', 6800, 0.0040, 0.41, 0.20),
+    'zc_drip_base': one('drip_base', 4200, 0.0040, 0.33, 0.18),
+    'zc_drip_bowl': one('drip_bowl', 4200, 0.0024, 0.155, 0.09, size=512),
+    'zc_drip_cord': dict(size=512, rays=8, pieces=[dict(src='drip_cord', faces=5200, step=0.0036, far=0.10, dense=0.8, careful='round', least=0.004)]),
     # 石轮：架子不动，另外四件各转各的，原点在自己的轴上（wheel_grind.hpp 里的数，stage/wheel.gd 照着转）
     'zc_wheel_grind': one('wheel_frame', 11000, 0.0060, 1.90, 0.28, size=2048, least=0.004),
     'zc_wheel_grind_stone': dict(size=1024, rays=8, pieces=[dict(src='wheel_stone', faces=4600, step=0.0050, far=0.22, dense=1.0, careful='round', shift=[0, -0.770, 0])]),
