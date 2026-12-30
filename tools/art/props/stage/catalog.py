@@ -10,6 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 from catalog_list import PAGES, LIST
+import alike
 
 here = os.path.dirname(os.path.abspath(__file__))
 stage = os.environ.get('STAGE', here)              # 看样台在哪儿：想拿别的分支上那份来拍就指过去
@@ -218,6 +219,7 @@ def whole(book):
         d.text((x + 6, y + 3), '%s·%d' % (file[:2], c.n), font=f, fill=(40, 40, 40)); t = c.name[3:]; e = g if g.getlength(t) < bw - 8 else ImageFont.truetype(FONT, 12); d.text((x + (bw - e.getlength(t)) / 2, y + bh - 23), t, font=e, fill=(20, 20, 20))
         if c.n == 1: t = file.split('_', 1)[1]; d.text((x + bw - 6 - f.getlength(t), y + 3), t, font=f, fill=(20, 20, 20))
     P.save(o.out + '/00_全部影子.jpg', quality=92); print('00_全部影子', P.size)
+    alike.save(o.out + '/影子.npz', [(c.name, c.title, '%s·%d' % (file[:2], c.n), c.w, c.h, black(c)[0] > 0.5) for file, _, c, _ in every])       # 给 alike.py 比撞没撞用
 
 
 def bright(c):

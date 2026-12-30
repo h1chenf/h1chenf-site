@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """没烘以前先看影子：sil.py 出.png 名字=标题 … [--px 一米几个像素] [--wide 一行放多宽，米]
-直接问形状函数（只看大形），一件几秒，几件排一排，最左头站着主角（1.75 米）。定了形再烘，省得返工。"""
+直接问形状函数（只看大形），一件几秒，几件排一排，最左头站着主角（1.75 米）。定了形再烘，省得返工。
+画完顺手跟资产库里已经有的影子比一遍，说每件最像谁。"""
 import argparse, os, sys
 os.environ['TAPER_FORM'] = '1'
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 from concurrent.futures import ProcessPoolExecutor
-a = argparse.ArgumentParser(); a.add_argument('out'); a.add_argument('want', nargs='+'); a.add_argument('--px', type=int, default=150); a.add_argument('--wide', type=float, default=12.5)
+a = argparse.ArgumentParser(); a.add_argument('out'); a.add_argument('want', nargs='+'); a.add_argument('--px', type=int, default=150); a.add_argument('--wide', type=float, default=12.5); a.add_argument('--lib')
 o = a.parse_args()
 
 
@@ -38,3 +39,8 @@ if __name__ == '__main__':
         for x, t, m in row:
             S.paste(Image.fromarray((m * BG).astype(np.uint8)), (x, y - m.shape[0])); d.text((x, y + 10), t, font=F, fill=40)
     S.save(o.out); print(o.out, S.size)
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'stage'))
+    from alike import Shelf
+    try: shelf = Shelf(o.lib)
+    except OSError as e: raise SystemExit('没跟库里比：%s' % e)
+    for (n, t), m in zip(pairs, ms): print('%s，库里最像的：%s' % (t, shelf.say(shelf.near(m < 0.5, max(m.shape) / o.px, skip=['zc_%s_a' % n]))))       # 0.8 往上多半是撞了，见 stage/alike.py
