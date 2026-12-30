@@ -13,19 +13,15 @@ const PARTS: Array[Array] = [
 	["灯影", "油灯投的影子"],
 	["逆光影", "逆光投的影子"],
 	["雾", "体积雾：灯和逆光照得进去的雾"],
-	["反射", "湿地反光：屏幕反射（平时关着，会在路上弄出假亮线）"],
+	["反射", "湿地反光：屏幕反射，湿路映得出台基和灯"],
 	["倒影", "水田倒影：把场景反着再画一遍"],
 	["暗缝", "缝里和接地处压暗"],
 	["光晕", "火苗和火星周围的光晕"],
 	["景深", "远处虚掉"],
-	["天幕", "会慢慢飘的云（关了是一片不动的灰天）"],
 	["雨", "雨丝和水点"],
 	["胶片", "反差的弯、颗粒、暗角"],
 	["抗锯齿", "边缘抹平"],
 ]
-## 平时关着的。屏幕反射只映得到画面里有远近的东西，贴着地看时路上会多出一条假亮线、几块花斑，右头又看不出差别，还是 1060 档里最贵的一样；
-## 要映的东西水田倒影都映了。开关留着，要用再开（--film-on=反射）。
-const OFF: PackedStringArray = ["反射"]
 ## 只管样子、不单独算耗时的几样：[名字, 写给人看的话, 默认开不开]。都还没给飞宇看过，哪样留哪样不留等他定。
 const STYLE: Array[Array] = [
 	["火光带出本色", "火照到的地方露出石头木头自己的颜色（关着就只是暖灰）", false],
@@ -42,10 +38,10 @@ const TIERS: Array[Dictionary] = [
 	{"name": "1060 档", "fog_size": 64, "fog_depth": 64, "ssr_half": true, "ssr_steps": 32, "atlas": 2048, "soft": RenderingServer.SHADOW_QUALITY_SOFT_LOW,
 		"sun_atlas": 2048, "sun_splits": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "sun_far": 46.0, "mirror": [0.5, 0, 4.0],
 		"dof": RenderingServer.DOF_BLUR_QUALITY_LOW, "aa": 2, "aniso": Viewport.ANISOTROPY_8X, "rain": 3600, "ssao": RenderingServer.ENV_SSAO_QUALITY_LOW, "lamp_fog": 1.0, "pixels": 0.0,
-		"off": ["景深"]},          # 低质量的景深隔点取样，远处一根细雨丝会断成一串珠子；关了更清楚，还省
+		"off": ["景深", "反射"]},          # 低质量的景深隔点取样，远处一根细雨丝会断成一串珠子，关了更清楚；屏幕反射是这一档里最贵的一样
 	{"name": "高档", "fog_size": 128, "fog_depth": 128, "ssr_half": false, "ssr_steps": 64, "atlas": 4096, "soft": RenderingServer.SHADOW_QUALITY_SOFT_HIGH,
 		"sun_atlas": 4096, "sun_splits": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, "sun_far": 80.0, "mirror": [1.0, 1024, 1.0],
-		"dof": RenderingServer.DOF_BLUR_QUALITY_MEDIUM, "aa": 2, "aniso": Viewport.ANISOTROPY_16X, "rain": 5000, "ssao": RenderingServer.ENV_SSAO_QUALITY_HIGH, "lamp_fog": 0.45, "pixels": 3.7,
+		"dof": RenderingServer.DOF_BLUR_QUALITY_MEDIUM, "aa": 2, "aniso": Viewport.ANISOTROPY_16X, "rain": 3600, "ssao": RenderingServer.ENV_SSAO_QUALITY_HIGH, "lamp_fog": 0.45, "pixels": 3.7,
 		"off": []},
 ]
 ## 一秒最多画几张：跟游戏的格数一样。人、鹤、镜头一格才动一回，多画的那几张只有雨和水汽在变，看不出更顺；
@@ -132,7 +128,7 @@ func start(m: Node3D, set_: Node3D) -> void:
 
 ## 这一档平时开不开这一样。
 func usual(part: String) -> bool:
-	return not (part in OFF or part in TIERS[tier]["off"])
+	return not part in TIERS[tier]["off"]
 
 
 ## 换一档。这一档平时不开的关掉，上一档平时不开的开回来，别的照人自己拨的。
@@ -180,9 +176,6 @@ func apply() -> void:
 	_attr.dof_blur_far_enabled = on["景深"] and forward
 	_attr.dof_blur_near_enabled = false          # 近处不虚：前景只有水田，真镜头对着亭子的时候水里映的亭子也是实的
 	rain.set_on(on["雨"])
-	var dome: Node3D = stage.get_node_or_null("天幕")
-	if dome != null:
-		dome.visible = on["天幕"]
 	_post.visible = on["胶片"]
 	var mode: int = aa if on["抗锯齿"] else 0
 	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_DISABLED][mode]
@@ -248,7 +241,7 @@ func _process(delta: float) -> void:
 	var far_: float = cam.position.z            # 镜头离打斗的面多远
 	_attr.dof_blur_far_distance = far_ + 5.5
 	_attr.dof_blur_far_transition = 26.0
-	_attr.dof_blur_amount = 0.03
+	_attr.dof_blur_amount = 0.075
 	for i: int in stage.lamps.size():
 		var k: float = 1.0 + 0.10 * _noise.get_noise_1d(_t * 5.3 + i * 40.0) + 0.05 * _noise.get_noise_1d(_t * 17.0 + i * 9.0)
 		stage.lamps[i].light_energy = _lamp_energy[i] * k

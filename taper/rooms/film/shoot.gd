@@ -1,7 +1,7 @@
 extends RefCounted
 ## 拍图：云端和不想弹窗口的时候用。用法（要能渲染，不能 --headless）：
 ##   godot --path taper --rendering-method forward_plus --resolution 1920x1080 -- --room=film --script=res://rooms/film/shoot.gd --out=<文件夹>
-##     [--wait=格数] [--hero=x] [--panel] [--clean] [--act=attack,parry…] [--lead=提前几格按] [--cam=0|1|2]
+##     [--wait=格数] [--hero=x] [--panel] [--clean] [--act=attack,parry…] [--lead=提前几格按] [--cam=0|1|2] [--view=一屏装下几米高]
 ##     [--sun=x,y,z] [--fire] [--measure] [--name=文件名] [--strip=张数] [--every=隔几格] [--at=x,x,…] [--spark] [--shots] [--stroll=秒] [--play] [--quick]
 ## --clean 收掉界面只留画面；--panel 留着渲染开关那张表。
 ## 量帧的三样都写进 量帧.txt：--measure 每样效果量一遍；--shots 三种镜头、几个位置各量一回，各拍一张；--stroll 他从这头走到那头来回走这么多秒，边走边砍、跳、闪，记每一帧。
@@ -51,6 +51,13 @@ func run(m: Node3D) -> void:
 	if a.has("clean"):
 		m.hud.visible = false
 		m.set_physics_process(false)
+	if a.has("view"):                        # 跟别的图对着比的时候用：硬定一屏装下几米高，三种镜头之外的也行
+		m.set_physics_process(false)
+		m.cam.view = float(a["view"])
+		m.cam._at = m.cam._goal()
+		m.cam._place()
+		for i: int in 20:                    # 镜头一挪，雾要重新攒几帧才匀
+			await RenderingServer.frame_post_draw
 	if a.has("strip"):
 		await _strip(m, dir, a)
 		tree.quit()

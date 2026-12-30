@@ -12,7 +12,7 @@ const Stage: GDScript = preload("res://rooms/film/set.gd")
 const Look: GDScript = preload("res://rooms/film/look.gd")
 const Coat: GDScript = preload("res://rooms/film/skin.gd")
 const SPARK: Array = [Color(1.0, 0.72, 0.36), 9.0, 5.5, 12]     ## 架住那一下的火星：颜色、多亮、照多远（米）、亮几格
-## 看景的地方：从左头到灯底下。进门头一眼就是整张画，树、亭子、灯、远处的塔都在里头；走过了灯，镜头再推回平时。
+## 看景的地方：从左头到灯底下。进门头一眼就是整张画，石崖、树、亭子、灯都在里头；走过了灯，镜头再推回平时。
 const SIGHTS: Array[Rect2] = [Rect2(-16.0, -1.0, 17.5, 6.0)]
 
 var main: Node3D
@@ -28,7 +28,7 @@ func _init() -> void:
 	title = "残石古亭（试验）"
 	left = -16.0
 	right = 16.0
-	spawn = Vector2(-7.9, 0.0)
+	spawn = Vector2(-9.3, 0.0)           # 碑和枯树中间：再往右一步，黑身子就叠在黑树干上了
 	far = 2600.0                         # 最远的峰林在一千五百米外
 	sights = SIGHTS.duplicate()
 	hint = ["试验房：黑白电影感，只有火有颜色", "0 渲染开关和耗时　5 6 挑　7 开关　8 换档　9 量一遍"]

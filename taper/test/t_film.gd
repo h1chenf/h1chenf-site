@@ -70,20 +70,16 @@ func run(t: Node) -> void:
 		look.apply()
 		await t.ticks(1)
 		look.on[p[0]] = was[p[0]]
-	var dome: Node3D = room.stage.get_node_or_null("天幕")
-	look.on["天幕"] = false
-	look.apply()
-	var gone: bool = dome != null and not dome.visible
-	look.on["天幕"] = true
-	look.apply()
-	t.ok(gone and dome.visible, "飘着云的天幕能单独关开")
-	t.ok(not look.on["景深"], "1060 档平时不虚化")
+	# 灯晕和弹光：一盏只照雾，一盏只照台基，都不能把别的东西照亮，不然黑的地方就灰了
+	t.ok(room.stage.halo.light_cull_mask == 0 and not room.stage.halo.shadow_enabled and not room.stage.halo in room.stage.lamps, "放大灯晕的那盏灯只照雾，不照东西")
+	t.ok(room.stage.bounce.light_cull_mask == room.stage.L_STEP and room.stage.bounce.light_volumetric_fog_energy == 0.0, "台上弹回来的暖光只照台基、台阶、柱础")
+	t.ok(not look.on["景深"] and not look.on["反射"], "1060 档不虚化，湿地反光也关着")
 	look.to_tier(1)
 	await t.ticks(1)
-	var deep: bool = look.on["景深"]
+	var deep: bool = look.on["景深"] and look.on["反射"]
 	look.to_tier(0)
 	await t.ticks(1)
-	t.ok(deep and look.on == was, "换到高档虚化开着，换回来又关了", look.on)
+	t.ok(deep and look.on == was, "换到高档，虚化和湿地反光都开着，换回来又关了", look.on)
 	for p: Array in look.STYLE:
 		look.style[p[0]] = not p[2]
 	look.apply()
