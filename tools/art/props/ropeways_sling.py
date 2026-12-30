@@ -396,6 +396,7 @@ def sling16(k):
     na, nb = spliced(k, j0, None, j1, None, '扶', '扶', 'b', 5)
     k.rope(join(A, na), '扶', 'b', sides=5, tol=.0070, far=.6)
     k.rope(join(nb[::-1], B), '扶', 'b', sides=5, tol=.0070, far=.6, scale=1.06)
+    for t, sd in ((na, 8), (nb, 9)): k.fray(t[-1], t[-1] - t[-2], '扎', 'b', n=4, long=.11, spread=.35, scale=1.05, seed=sd)                      # 接头两边剩的短须散着
     for e, d, pc, l, sd in ((s0[-1], s0[-1] - s0[-2], 'a', .5, 3), (q[-1], q[-1] - q[-2], 'c', .6, 4)):
         t = dangle(e, d, l, n=9, stiff=.2, seed=sd, wob=.05)
         k.rope(t, '扶', pc, sides=5, tol=.0045)

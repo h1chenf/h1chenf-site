@@ -274,18 +274,48 @@ static float ring_r(const Timber& w, const tim& q, float N) {                   
 	}
 	return r;
 }
-static float knots(const Timber& w, const tim& q, float* rim) {
-	float s = 0; *rim = 0;
+// 节疤：圈不圆也不闭合，里头一圈一圈，从芯子往外炸开两三道
+static float knots(const Timber& w, const tim& q, float* rim, float* star, float* coil, float* swell) {
+	float s = 0; *rim = *star = *swell = 0; *coil = 0.5f;
 	const Feat* f = FEAT.data() + (int)w.f0;
 	for (int i = 0; i < (int)w.fn; i++) {
 		const float* k = f[i].k; float lat;
 		if ((int)k[0] != KNOT) continue;
 		float o = around(w, k[2], q, &lat);
 		if (o < 0) continue;
-		float d = std::sqrt(lat * lat + sqr((q.t - k[1] - o * 0.25f) * 0.72f));
-		s = std::fmax(s, step01(k[3] * 1.05f, k[3] * 0.80f, d)); *rim = std::fmax(*rim, bell(d - k[3] * 0.98f, k[3] * 0.13f));
+		float e = (q.t - k[1] - o * 0.25f) * 0.72f, l = std::sqrt(lat * lat + e * e) + 1e-6f;
+		if (l > k[3] * 2.6f) continue;
+		float x = lat / l, y = e / l, sd = k[1] * 7.3f + w.seed * 1.9f;
+		float d = l / (k[3] * (1.0f + 0.16f * gn(V(x * 1.3f, y * 1.3f, sd), 661) + 0.07f * gn(V(x * 4.0f, y * 4.0f, sd), 662)));
+		float in = step01(1.03f, 0.88f, d);
+		if (in >= s) *coil = 0.5f + 0.5f * std::cos(6.2832f * l / 0.0042f + 1.6f * gn(V(x * 2.0f, y * 2.0f, sd + 3.0f), 664));
+		s = std::fmax(s, in);
+		*rim = std::fmax(*rim, bell(d - 1.0f, 0.12f) * mix(0.12f, 1.0f, step01(-0.22f, 0.22f, gn(V(x * 1.25f, y * 1.25f, sd + 5.0f), 663))));
+		*swell = std::fmax(*swell, bell(d - 1.30f, 0.45f));
+		for (int j = 0; j < 3; j++) {                                                     // 有的只裂一道，有的两三道，长短不齐，夹角也不匀
+			float r0 = 0.5f + 0.5f * std::sin(sd * 37.0f + 11.3f * (float)j), r1 = 0.5f + 0.5f * std::sin(sd * 53.0f + 7.1f * (float)j), far = mix(0.45f, 1.04f, r1);
+			if (j > 0 && r0 < (j == 1 ? 0.30f : 0.62f)) continue;
+			float a = sd * 2.7f + 2.1f * (float)j + 1.7f * (r0 - 0.5f), c = std::cos(a), z = std::sin(a);
+			float along = x * c + y * z, off = std::fabs(-x * z + y * c) * d, wide = mix(0.075f, 0.14f, r1) * step01(far, far * 0.05f, d);
+			if (along > 0) *star = std::fmax(*star, step01(wide, wide * 0.35f, off + 0.035f * gn(V(l * 260.0f, sd, (float)j), 666)) * step01(far, far * 0.8f, d));
+		}
+		{ float pit = mix(0.10f, 0.42f, sqr(0.5f + 0.5f * std::sin(sd * 71.0f))); *star = std::fmax(*star, step01(pit, pit * 0.5f, d)); }      // 芯子烂没烂空
 	}
 	return s;
+}
+static tim round_knots(const Timber& w, tim q) {                                          // 顺着长的丝碰上节疤，从两边绕过去
+	const Feat* f = FEAT.data() + (int)w.f0; float da = 0, db = 0;
+	for (int i = 0; i < (int)w.fn; i++) {
+		const float* k = f[i].k; float lat;
+		if ((int)k[0] != KNOT) continue;
+		float o = around(w, k[2], q, &lat);
+		if (o < 0) continue;
+		float R = k[3] * 1.15f, e = (q.t - k[1] - o * 0.25f) / (2.5f * R), push = R * R * std::exp(-e * e), l0 = std::sqrt(std::fmax(lat * lat - push, 0.0f));
+		float go = (lat < 0 ? -l0 : l0) - lat, a = k[2] * 0.01745329f;
+		da -= go * std::sin(a); db += go * std::cos(a);
+	}
+	q.a += da; q.b += db;
+	return q;
 }
 static inline float hard(float r, float w) { float f = r / w; f -= std::floor(f); return std::pow(f, 2.1f) * step01(1.0f, 0.94f, f); }
 static float polish(const Timber& w, const tim& q) {                                       // 磨光的地方：整根的，加上脚踩、手摸、绳子蹭的几处
@@ -308,13 +338,14 @@ static inline float at_end(const Timber& w, const tim& q) {                     
 	float x0 = w.e0 == 2.0f ? w.x0 : 0.0f, x1 = w.e1 == 2.0f ? w.x1 : 0.0f;
 	return std::fmax(step01(x0 + 0.012f, x0 * 0.6f + 0.002f, a), step01(x1 + 0.012f, x1 * 0.6f + 0.002f, b));
 }
-struct Grain { float r, h, h2, kn, rim, calm, end, ray; };                                 // 一点上的木纹：到芯子多远、硬不硬、节疤、磨光几成、是不是端面、放射的裂
+struct Grain { float r, h, h2, kn, rim, calm, end, ray, star, coil, swell; };                                 // 一点上的木纹：到芯子多远、硬不硬、节疤、磨光几成、是不是端面、放射的裂
 static Grain read_grain(const Timber& w, const tim& q, float N) {
-	Grain g; g.r = ring_r(w, q, N); g.kn = knots(w, q, &g.rim); g.calm = polish(w, q); g.end = at_end(w, q);
+	Grain g; g.r = ring_r(w, q, N); g.kn = knots(w, q, &g.rim, &g.star, &g.coil, &g.swell); g.calm = polish(w, q); g.end = at_end(w, q);
 	float rh = hard(g.r, w.ringw), rh2 = hard(g.r + 0.0013f, w.ringw * 0.29f);
 	if ((int)w.kind) {                                                                    // 没锯过的圆枝干面上看不见年轮，只有顺着长的丝
 		float k = (1.1f / w.ringw) * (1.0f + 0.75f * gn(V(q.a * 5.0f, N * 0.8f, q.b * 5.0f), 591));
-		float s1 = sat(0.55f + 0.75f * gn(V(q.a * k, N * 1.3f, q.b * k), 551)), s2 = sat(0.55f + 0.75f * gn(V(q.a * k * 3.1f, N * 2.6f, q.b * k * 3.1f), 552));
+		tim z = round_knots(w, q);
+		float s1 = sat(0.55f + 0.75f * gn(V(z.a * k, N * 1.3f, z.b * k), 551)), s2 = sat(0.55f + 0.75f * gn(V(z.a * k * 3.1f, N * 2.6f, z.b * k * 3.1f), 552));
 		rh = mix(s1, hard(g.r, w.ringw * 0.62f), g.end); rh2 = mix(s2, rh2, g.end);
 	}
 	g.h = rh; g.h2 = rh2; g.ray = 0;
@@ -427,7 +458,7 @@ static float timber_skin(const Timber& w, const tim& q) {
 	float quiet = 1.0f - 0.80f * g.calm, wear = (0.55f + 0.45f * step01(-0.25f, 0.35f, gn(V(q.a * 5.0f, N * 1.3f, q.b * 5.0f), 521))) * quiet * w.fine;
 	float R = w.relief * wear * mix(1.0f, 0.35f, g.kn) * mix(1.0f, 0.80f, g.end);
 	d += R * (1.0f - g.h) + 0.30f * R * (1.0f - g.h2);
-	d -= 0.0040f * g.kn * quiet; d += 0.0050f * g.rim * quiet;
+	d -= (0.0034f * g.kn + 0.0030f * g.swell) * quiet; d += (0.0050f * g.rim + 0.0065f * g.star + 0.0011f * g.kn * (1.0f - g.coil)) * quiet;
 	d += quiet * (0.0011f * gn(V(q.a * 170.0f, N * 5.0f, q.b * 170.0f), 523) + 0.0009f * gn(V(q.a * 330.0f, N * 12.0f, q.b * 330.0f), 524)) * (1.0f - g.end);
 	float hair = std::fabs(gn(V(q.a * 52.0f, N * 1.5f, q.b * 52.0f), 525));
 	d += 0.0042f * quiet * w.fine * (1.0f - g.end) * step01(0.055f, 0.0f, hair) * step01(-0.05f, 0.25f, gn(V(q.a * 9.0f, N * 2.6f, q.b * 9.0f), 526));
@@ -446,7 +477,7 @@ static Paint timber_paint(const Timber& w, const tim& q, v3 p, v3 n, float ao, f
 	float t = 0.52f * w.tone * (0.50f + 0.60f * g.h + 0.18f * g.h2) * (1.0f + 0.22f * gn(V(q.a * 150.0f, N * 4.0f, q.b * 150.0f), 531) + 0.30f * fbm(V(q.a * 5.0f, N * 1.1f, q.b * 5.0f), 3, 532));
 	t *= (1.0f + 0.60f * edge) * mix(1.0f, 0.18f, cave);
 	v3 a = mix(V(0.97f, 1.0f, 1.03f), V(1.14f, 1.0f, 0.82f), sat(w.warm + step01(-0.1f, 0.4f, gn(V(q.a * 4.0f, N * 1.7f, q.b * 4.0f), 533)) * 0.7f)) * t;
-	a = mix(a, a * 0.45f, g.kn * 0.8f + 0.5f * g.rim);
+	a = mix(a, a * (0.40f + 0.26f * g.coil), g.kn * 0.85f); a = a * mix(1.0f, 0.34f, 0.8f * g.rim) * mix(1.0f, 0.22f, g.star) * (1.0f + 0.10f * g.swell * (1.0f - g.kn));
 	a = a * mix(1.0f, 0.74f, g.end) * mix(1.0f, 0.16f, g.ray);                                 // 端面吃水，深一档；放射裂里是黑的
 	a = mix(a, V(0.40f, 0.385f, 0.345f) * w.tone * (0.82f + 0.30f * g.h2 + 0.25f * fbm(V(q.a * 14.0f, N * 2.4f, q.b * 14.0f), 2, 651)), 0.62f * g.calm * (1.0f - cave));   // 磨光的地方：颜色匀、浅
 	// 潮气：从两头往里洇，边上一缕一缕的

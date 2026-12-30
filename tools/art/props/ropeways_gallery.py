@@ -59,7 +59,8 @@ def gallery_chain(k):
         eyes.append(b + [0, .036, 0])
     # 铁链：一挂一挂坠着；第二挂断过两环，拿麻绳穿着；最右头断了，掉到板上，搭过板边垂下去
     e = eyes
-    p1 = sag([-1.985, e[0][1] - .10, e[0][2] - .02], e[0], .012, 6)
+    l1 = np.linalg.norm(np.array([-1.985, e[0][1] - .10, e[0][2] - .02]) - e[0])         # 左头剩一截，从圈里直直挂下来
+    p1 = smooth(np.array([e[0] + [-.052, -l1 * .93, .012], e[0] + [-.050, -l1 * .50, .012], e[0] + [-.036, -.028, .006], e[0]]), .02)
     path = join(p1, sag(e[0], e[1], .19, 24)[1:], sag(e[1], e[2], .10, 16)[1:], sag(e[2], e[3], .24, 24)[1:])
     s_ = np.r_[0, np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]
     got = chain(k, path, '铁', N, link=.155, wide=.086, seed=5, skip=(12, 13), sides=4, n=9, tol=.0055)
