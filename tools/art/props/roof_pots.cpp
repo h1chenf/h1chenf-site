@@ -1,5 +1,5 @@
-// 洞顶·天沟：老早以前水灌满过这儿，在洞顶上冲出一条倒着的小河：半米来深的一道沟，从左前头拐进来，绕两个弯，往右头钻出去；拐弯的地方水打着转，往上掏出一口口深浅不一的“锅”。
-// 当中那口最大，两米多宽，顶上黑得看不见底，靠后头的沿薄了，豁掉一块。沟的旁边还有两条细岔子，岔子和大沟当中留下一座“岛”，底面还是当初的平石头。
+// 洞顶·天沟：老早以前水灌满过这儿，在洞顶上冲出一条倒着的小河：半米来深的一道沟，从右前头拐进来，绕两个弯，往左头钻出去；拐弯的地方水打着转，往上掏出一口口深浅不一的“锅”。
+// 靠右头那口最大（跟它挨着拼的 roof_step 缺口在左头，两块错开），两米多宽，顶上黑得看不见底，靠后头的沿薄了，豁掉一块。沟的旁边还有两条细岔子，岔子和大沟当中留下一座“岛”，底面还是当初的平石头。
 // 水没走过的地方是一层层往前探的方石头，水走过的地方圆、滑、沿口是利的——一眼看得出哪儿走过水。
 // 八米多宽，y = 0 就是路面：后沿四米，前沿探到六米多，从后往前仰上去，镜头看得见整片底面；最低的地方三米八。顶上、后头、两头都插进黑里。
 #include "core.hpp"
@@ -34,6 +34,8 @@ static float lost(v3 w, float run, int s) {                                     
 	return sat(a + 0.35f * a * t * (rnd1(k, s + 9) < 0.5f ? 1.0f : -1.0f));
 }
 // ---------------- 水走过的路 ----------------
+// 沟和锅的数都写在翻过来的坐标里：翻过来的 x = 0.6 - 真的 x（当初大锅在左头，主美叫挪到右头）
+static inline v3 back(v3 p) { return V(0.60f - p.x, p.y, p.z); }
 static inline float lid(float z) { return smax(LOW_Y + 0.03f, 4.33f + 0.62f * (z + 1.55f), 0.35f); }              // 底面平均有多高：越往前越高
 struct bend { float x, z, r, lift; };                                               // 拐到哪儿、半宽、轴心比底面高多少
 static const float TALL = 0.80f;                                                    // 沟比宽还深一点：上下压成八成再量
@@ -81,11 +83,11 @@ static const pot POT[] = {
 	{{ 3.62f, 5.22f, -0.42f}, {0.34f, 0.36f, 0.30f},  0.20f,  0.00f,  0.20f},          // 单独一口小的，水没走通就停了
 };
 static const pot GAP[] = {                                                          // 掏到后沿上的：底边那条线就是它们咬出来的，一口大、一口中、两口小浅，当中隔着厚薄不一的利棱
-	{{-1.62f, 4.36f, -2.60f}, {0.60f, 0.98f, 1.60f},  0.12f,  0.00f, -0.46f},          // 大锅后头的沿薄了，豁掉一块，一高一低两截
-	{{-0.56f, 4.16f, -2.60f}, {0.88f, 0.66f, 1.60f}, -0.10f,  0.00f,  0.30f},
+	{{-1.74f, 4.30f, -2.60f}, {0.74f, 1.06f, 1.60f},  0.12f,  0.00f, -0.34f},          // 大锅后头的沿薄了，豁掉一块，右边高、往左一路矮下去
+	{{-0.72f, 4.22f, -2.60f}, {0.96f, 0.70f, 1.60f}, -0.10f,  0.00f,  0.34f},
 	{{ 2.62f, 3.98f, -2.60f}, {0.66f, 0.50f, 1.50f},  0.10f,  0.00f,  0.46f},
 	{{ 3.52f, 3.94f, -2.60f}, {0.36f, 0.42f, 1.50f}, -0.10f,  0.00f, -0.20f},
-	{{-3.40f, 4.16f, -2.60f}, {0.82f, 0.44f, 1.50f},  0.10f,  0.00f, -0.16f},
+	{{-3.20f, 3.72f, -2.60f}, {0.96f, 0.52f, 1.50f},  0.10f,  0.00f, -0.10f},          // 豁口右边那一坨不许垂得太低（顶上至少三米八）
 };
 static inline float egg(v3 p, const pot& k) {
 	const v3 q = into(p - k.at, k.yaw, k.pitch, k.roll), u = V(q.x / k.r.x, q.y / k.r.y, q.z / k.r.z); const float a = len(u);
@@ -101,8 +103,8 @@ static float hollow(v3 p) {                                                     
 }
 static std::vector<pot> BOWL;                                                       // 壁上一窝挨一窝的浅碗：先撒大的，缝里再填小的，碗和碗当中自己留下一道利棱
 static void bowls();
-static float water(v3 p, float* wash = nullptr) {                                   // 离水掏空的地方多远；wash：水从旁边漫过的地方，几成
-	float d = hollow(p);
+static float water(v3 r, float* wash = nullptr) {                                   // 离水掏空的地方多远；wash：水从旁边漫过的地方，几成
+	const v3 p = back(r); float d = hollow(p);
 	if (d < 0.6f && d > -1.2f) {
 		const v3 w = p + V(gn(p * 2.3f, 121), gn(p * 2.3f, 122), gn(p * 2.3f, 123)) * 0.055f;
 		for (const pot& k : BOWL) { const v3 q = w - k.at; if (dot(q, q) < sqr(1.35f * k.r.x + 0.15f)) d = std::fmin(d, egg(w, k)); }
@@ -117,7 +119,7 @@ static float solid(v3 p) {                                                      
 		const float ends = 0.92f * std::fmax(EL[i] - w.x, w.x - ER[i]) + 0.10f * w.z + jag + 1.3f * lump;
 		return std::fmax(front, ends);
 	});
-	if (b < LAY[0].hi - 0.12f) d = smax(d, (LOW_Y + 0.12f - 0.05f * w.x + under(w, 0.07f, 0.10f, 57) + 0.20f * lost(w, 1.15f, 401) - 0.24f * bell(w.x - 1.62f, 0.34f) * step01(-1.9f, -2.3f, w.z) - p.y) * 0.90f, 0.015f);
+	if (b < LAY[0].hi - 0.12f) d = smax(d, (LOW_Y + 0.12f - 0.05f * w.x + under(w, 0.07f, 0.10f, 57) + 0.20f * lost(w, 1.15f, 401) - 0.24f * bell(w.x + 1.02f, 0.34f) * step01(-1.9f, -2.3f, w.z) - p.y) * 0.90f, 0.015f);
 	return d;
 }
 static void bowls() {
@@ -129,7 +131,7 @@ static void bowls() {
 		float d = hollow(p); if (std::fabs(d) > 0.6f) continue;
 		v3 n{};
 		for (int j = 0; j < 3; j++) { const float e = 0.03f; n = norm(V(hollow(p + V(e, 0, 0)) - hollow(p - V(e, 0, 0)), hollow(p + V(0, e, 0)) - hollow(p - V(0, e, 0)), hollow(p + V(0, 0, e)) - hollow(p - V(0, 0, e)))); p = p - n * d; d = hollow(p); }
-		if (std::fabs(d) > 0.03f || solid(p) > -0.05f) continue;                     // 只磨真有石头的地方
+		if (std::fabs(d) > 0.03f || solid(back(p)) > -0.05f) continue;                     // 只磨真有石头的地方
 		bool near = false; for (size_t q = 0; q < at.size() && !near; q++) near = len(p - at[q]) < 0.66f * (r + big[q]);
 		if (near) continue;
 		at.push_back(p); big.push_back(r);
@@ -140,7 +142,7 @@ static void bowls() {
 static float rocks(v3 p) {
 	const v3 w = stir(p); const float b = bed(w); float d = solid(p), wash = 0; const float cave = water(p, &wash);
 	// 水漫过的地方：方棱先磨圆，再贴上一窝窝的贝壳纹；掏空的地方沿口是利的
-	const float broad = R0().to(p + V(gn(p * 1.1f, 27), 0, gn(p * 1.1f, 28)) * 0.12f, nullptr, 0.20f, -0.20f);          // 沟两边各宽出去四拃，浅浅地漫过
+	const v3 m = back(p); const float broad = R0().to(m + V(gn(m * 1.1f, 27), 0, gn(m * 1.1f, 28)) * 0.12f, nullptr, 0.20f, -0.20f);          // 沟两边各宽出去四拃，浅浅地漫过
 	d = smax(d, -broad, 0.12f);
 	const float shell = 0.024f * scoop(p.x + 0.25f * p.y, 0.62f * p.z + 0.78f * p.y, 0.19f, 44);
 	const float ring = 0.018f * strata(b, w, 0.20f, 47, 0.5f, 0.35f) - 0.105f * (bell(b - 4.695f, 0.042f) + bell(b - 5.250f, 0.052f) + 0.8f * bell(b - 5.955f, 0.042f)) * (0.55f + 0.9f * gn(p * 1.2f, 48));          // 软的那几层化得多：外头那几道黑缝接着往锅里绕一圈
@@ -156,7 +158,7 @@ static float shape(v3 p) { return rocks(p); }
 static field WET, DEEP;                                                              // 水走过几成、往里掏了多深：先算好放进粗格子，上色时要问几百万回
 static float worn_(v3 p) {
 	float k = 0; water(p, &k);
-	const float broad = R0().to(p + V(gn(p * 1.1f, 27), 0, gn(p * 1.1f, 28)) * 0.12f, nullptr, 0.20f, -0.20f);
+	const v3 m = back(p); const float broad = R0().to(m + V(gn(m * 1.1f, 27), 0, gn(m * 1.1f, 28)) * 0.12f, nullptr, 0.20f, -0.20f);
 	return std::fmax(step01(0.35f, 0.85f, k), step01(0.14f, 0.03f, broad));
 }
 static float worn(v3 p) { return WET.nx ? sat(WET.at(p)) : worn_(p); }          // 水走过的（0 到 1）
@@ -184,10 +186,10 @@ extern "C" void prepare() {
 // ==== 往下只管细处和颜色，改了不用重新淋雨 ====
 static float body(v3 p) { return G.at(p); }
 static float fresh(v3 p) { return 0.55f * step01(-0.05f, 0.3f, gn(p * 0.9f + V(3, 0, 0), 91)) * step01(4.80f, 4.60f, bed(p)) * (1.0f - worn(p)); }
-static const crack CRACK[] = {{norm(V(0.88f, 0.10f, 0.42f)), -1.02f, 0.07f, 0.9f, 141}, {norm(V(0.93f, 0.20f, -0.2f)), 2.35f, 0.05f, 0.7f, 151}, {norm(V(0.95f, -0.10f, 0.3f)), -3.35f, 0.05f, 0.7f, 161}};          // 头一道就是水当初顺着找路的那条缝，从大锅顶上穿过去
+static const crack CRACK[] = {{norm(V(0.88f, 0.10f, 0.42f)), 1.46f, 0.07f, 0.9f, 141}, {norm(V(0.93f, 0.20f, -0.2f)), -0.85f, 0.05f, 0.7f, 151}, {norm(V(0.95f, -0.10f, 0.3f)), -3.35f, 0.05f, 0.7f, 161}};          // 头一道就是水当初顺着找路的那条缝，从大锅顶上穿过去
 static const seam SEAM[] = {{4.36f, 0.020f, 0.020f, 171}, {5.58f, 0.022f, 0.020f, 177}};
 static const float LOW = 0.001f;
-static const inkline INK[] = {{1, -1.66f, 0.07f, 5.6f, 4.0f, 1}, {1, -0.38f, 0.035f, 5.4f, 4.0f, 2}, {1, 2.72f, 0.06f, 5.4f, 4.0f, 3}};
+static const inkline INK[] = {{1, 2.26f, 0.07f, 5.6f, 4.0f, 1}, {1, 0.98f, 0.035f, 5.4f, 4.0f, 2}, {1, -2.12f, 0.06f, 5.4f, 4.0f, 3}};
 static float crown(v3 p) { return 0.0f; }
 static float sore(v3 p) { return 0.0f; }
 static float seep(v3 p, v3 n, float flow) { return sat(0.62f * worn(p) + (0.55f * step01(0.02f, 0.32f, gn(p * V(1.1f, 0.5f, 1.1f), 221)) + 0.30f * gn(p * V(4.0f, 1.0f, 4.0f), 222)) * (1.0f - 0.7f * fresh(p))); }

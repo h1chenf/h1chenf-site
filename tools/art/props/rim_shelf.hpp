@@ -1,6 +1,6 @@
 // 水边的薄石檐：三块（rim_shelf、rim_shelf_bay、rim_shelf_nose）共用的。四米一块，三块随便怎么接：接头都是石头上的一道裂，檐子都探到 z 1.5 上下。
 // .cpp 里先写好 BOX、LIPS（一截一截的檐子）、FALLS（掉下来的块），再 include 这个。想改别处就先 #define：
-//   OFF 石头皮的花样挪到别处取；FLAKE(k,x,z) 这一截檐子面上怎么起皮；HARD(p) 槽里哪儿石头硬、没啃动；BITE(p) 台面的前沿往里缺多少；UPPER(x) 后头上面那级哪儿没有；LEDGE(x) 后头那级往后挪多少；
+//   OFF 石头皮的花样挪到别处取；FLAKE(k,x,z) 这一截檐子面上怎么起皮；HARD(p) 槽里哪儿石头硬、没啃动；BITE(p) 台面的前沿往里缺多少；UPPER(x) 后头上面那级哪儿没有；LEDGE(x) 后头那级往后挪多少；TIERS 后头两级各有多高；TILT(x) 上头那级哪儿沉下去多少；
 //   SCAN_X、SCAN_Y 石纹取扫描的哪一处；CRACKS、SEAMS 缝；OWN_ROCK 另外还有石头：自己写 own_rock(p)，石纹要跟着转就在 own_turn(p, n) 里转好答 true；OWN_TONE 颜色另调：写 own_tone(p, c)
 #pragma once
 #include "core.hpp"
@@ -18,6 +18,12 @@
 #endif
 #ifndef UPPER
 #define UPPER(x) (0.9f * step01(0.30f, 0.62f, x) + 0.9f * step01(-1.30f, -1.62f, x))
+#endif
+#ifndef TIERS
+#define TIERS 0.088f, 0.205f
+#endif
+#ifndef TILT
+#define TILT(x) 0.0f
 #endif
 #ifndef LEDGE
 #define LEDGE(x) 0.0f
@@ -63,9 +69,9 @@ static float top_y(float x, float z) {                                          
 	const float dip = 0.030f * step01(-0.05f, -0.40f, gn(V((x + OFF) * 0.62f + 3.0f, 0.7f, z * 1.1f), 59));
 	return -0.004f + skinny(x, z) + peel(x, z) - dip;
 }
-static const float STEP[2] = {0.088f, 0.205f};                                     // 后头高起来的两级，各有多高
+static const float STEP[2] = {TIERS};                                     // 后头高起来的两级，各有多高
 static float step_z(float x, int i) { return i ? -0.88f + 0.30f * gn(V((x + OFF) * 1.1f, 0.5f, 0.2f), 60) - UPPER(x) : ledge_z(x); }          // 上头那级只有一截
-static float floor_(float x, float z) { return z < step_z(x, 1) ? STEP[1] : z < step_z(x, 0) ? STEP[0] : top_y(x, z); }
+static float floor_(float x, float z) { return z < step_z(x, 1) ? STEP[1] + TILT(x) : z < step_z(x, 0) ? STEP[0] : top_y(x, z); }
 static float part(v3 p, const lip_& k) {
 	if (p.z < 0.55f) return 9.0f;
 	const v3 q = p + V(gn(p * 1.7f, 61), 0.3f * gn(p * 1.7f + V(9, 0, 0), 62), gn(p * 1.7f + V(0, 9, 0), 63)) * 0.045f;
@@ -92,8 +98,9 @@ static float rocks(v3 p) {
 	d = std::fmin(d, own_rock(p));
 #endif
 	if (p.z < 0.2f) for (int i = 0; i < 2; i++) {
-		const float zf = step_z(p.x, i) + 0.040f * facets(p * V(1, 0.6f, 1), 0.19f, 76 + i) + 0.022f * strata(p.y + 0.02f * p.x, p, 0.034f, 78 + i, 0.4f);
-		d = std::fmin(d, smax((p.z - zf) * 0.85f, (p.y - STEP[i] - skinny(p.x * 1.3f, p.z + 3.0f * i) - 0.6f * peel(p.x + 5.0f, p.z + 2.0f * i)) * 0.90f, 0.008f));
+		const float high = STEP[i] + (i ? TILT(p.x) : 0.0f), zf = step_z(p.x, i) + 0.040f * facets(p * V(1, 0.6f, 1), 0.19f, 76 + i) + 0.022f * strata(p.y + 0.02f * p.x, p, 0.034f, 78 + i, 0.4f)
+			- (i && STEP[1] > 0.30f ? 0.075f * bell(p.y - 0.60f * high, 0.030f) + 0.030f * bell(p.y - 0.30f, 0.016f) : 0.0f);          // 高的那级当中夹着软的一层，掏进去，上头探着一条檐
+		d = std::fmin(d, smax((p.z - zf) * 0.85f, (p.y - high - skinny(p.x * 1.3f, p.z + 3.0f * i) - 0.6f * peel(p.x + 5.0f, p.z + 2.0f * i)) * 0.90f, 0.008f));
 	}
 	return d;
 }

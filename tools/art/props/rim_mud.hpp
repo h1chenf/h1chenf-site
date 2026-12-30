@@ -1,7 +1,7 @@
 // 地底的泥滩：三块（rim_mud、rim_mud_cut、rim_mud_spit）共用的。四米一块，三块随便怎么接：离格线三十公分以内的泥面三块都一样，别在那儿动。
 // .cpp 里先写好 BOX、RUNS_A RUNS_B RUNS_C（小水沟走的折线）、PITS_（滴水砸的坑）、FALLS（陷在泥里的石头），再 include 这个。想改别处就先 #define：
 //   OWN_SEED 离格线远的地方，泥面换一套花样；OWN_SLOPE 坡自己改：写 own_slope(h, x, z)；OWN_MUD 泥面自己改：写 own_mud(y, x, z, &pool, &edge)；
-//   OWN_STONE 另外还有石头：写 own_stone(p)；OWN_CUT 从泥里切掉一块：写 own_cut(d, p)
+//   OWN_BACK 人身后（z -0.45 往后）泥往上堆：写 own_back(x, z) 答堆多高，离格线三十公分以内得是 0；OWN_STONE 另外还有石头：写 own_stone(p)；OWN_CUT 从泥里切掉一块：写 own_cut(d, p)
 #pragma once
 #include "core.hpp"
 #include "erode.hpp"
@@ -25,6 +25,9 @@ static float own_slope(float h, float x, float z);
 #endif
 #ifdef OWN_MUD
 static float own_mud(float y, float x, float z, float* pool, float* edge);
+#endif
+#ifdef OWN_BACK
+static float own_back(float x, float z);
 #endif
 static inline float away(float x) { return x - 4.0f * std::floor(x * 0.25f + 0.5f); }          // 左右绕过来量的远近
 
@@ -74,6 +77,9 @@ static float mud_y(float x, float z, float* edge = nullptr, float* pool = nullpt
 	const float h = slope_(x, z); float e = 0, w = 0.03f, y = bench(h, x, z, &e);
 	y += 0.012f * ln(x, z, 1.9f, 51) + 0.006f * ln(x, z, 6.0f, 52);
 	y += 0.55f * (-0.578f - y) * bell(y + 0.578f, 0.055f);                               // 水来回舔的那一条冲得平平的：平了才映得着后头的光
+#ifdef OWN_BACK
+	if (z < -0.42f) y += own_back(away(x), z);
+#endif
 	const float d = gully(x, z, &w), deep = 0.022f + 0.42f * w;
 	y += 0.010f * bell(d - 0.035f, 0.030f);                                             // 沟沿上淤起来一点
 	y -= deep * step01(0.020f + 0.25f * w, -0.8f * w, d) * step01(-0.72f, -0.50f, y);
@@ -192,15 +198,15 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 	t *= (1.0f + 0.16f * m.edge * dry) * (1.0f - 0.14f * m.edge * (1.0f - dry));                                                  // 干的坎沿上发白，湿的发黑
 	t *= mix(1.0f, 0.36f, m.gap) * mix(0.35f, 1.0f, step01(0.05f, 0.65f, ao)) * mix(1.0f, 0.55f, sat(cave)) * (1.0f + 0.25f * sat(edge)) * mix(1.0f, 0.50f, low);
 	c.alb = V(1.06f, 1.0f, 0.90f) * clampf(t, 0.012f, 0.5f);
-	c.rough = clampf(mix(0.66f, 0.92f, dry) + 0.9f * SILT().rough(q, up, 0) * (1.0f - dry) + 0.16f * patch - 0.10f * low - 0.42f * lap, 0.20f, 1.0f);
-	c.damp = sat(0.42f * (1.0f - dry) + 0.2f * m.gap + 0.6f * lap + 0.3f * low);
-	c.alb = c.alb * mix(1.0f, 0.42f, m.pool); c.rough = mix(c.rough, 0.07f, m.pool); c.damp = mix(c.damp, 1.0f, m.pool);           // 沟里、坑里汪着水
+	c.rough = clampf(mix(0.80f, 0.92f, dry) + 0.6f * SILT().rough(q, up, 0) * (1.0f - dry) + 0.10f * patch - 0.10f * low - 0.38f * lap, 0.36f, 1.0f);          // 露天的光里湿处不许过 7.5（主美定的）
+	c.damp = sat(0.22f * (1.0f - dry) + 0.2f * m.gap + 0.55f * lap + 0.3f * low);
+	c.alb = c.alb * mix(1.0f, 0.42f, m.pool); c.rough = mix(c.rough, 0.20f, m.pool); c.damp = mix(c.damp, 1.0f, m.pool);           // 沟里、坑里汪着水
 	if (st > 0.01f) {
 		v3 m0 = G.up(p, 0.030f), w = turned(p, m0);
 		const float sm = step01(0.030f, -0.004f, p.y - mud_y(p.x, p.z) + 0.02f * gn(p * 9.0f, 73));                                  // 石头脚上糊着泥
 		float r = 0.175f * std::pow(MAIN().tone(w, m0, 0), 0.8f) * std::pow(FINE().tone(w, m0, 0), 0.5f) * (1.0f + 0.35f * edge) * mix(1.0f, 0.5f, sat(cave)) * mix(0.35f, 1.0f, step01(0.05f, 0.65f, ao)) * mix(1.0f, 0.60f, low);
 		r = mix(r, t * 0.9f, 0.8f * sm);
-		c.alb = mix(c.alb, V(1.03f, 1.0f, 0.94f) * clampf(r, 0.012f, 0.6f), st); c.rough = mix(c.rough, clampf(0.62f - 0.18f * low + 0.6f * MAIN().rough(w, m0, 0), 0.25f, 1.0f), st); c.damp = mix(c.damp, 0.55f + 0.35f * low, st);
+		c.alb = mix(c.alb, V(1.03f, 1.0f, 0.94f) * clampf(r, 0.012f, 0.6f), st); c.rough = mix(c.rough, clampf(0.74f - 0.18f * low + 0.6f * MAIN().rough(w, m0, 0), 0.40f, 1.0f), st); c.damp = mix(c.damp, 0.30f + 0.45f * low, st);
 	}
 	return c;
 }

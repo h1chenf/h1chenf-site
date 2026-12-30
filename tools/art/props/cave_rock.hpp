@@ -13,6 +13,7 @@
 #pragma once
 #define OWN_SKIN
 #include "limestone.hpp"
+#undef FINE                              // 那边拿它当倍数的名字，这儿是一层石纹
 #include "cave_scan.hpp"
 #ifndef FLOOD_Y
 #define FLOOD_Y -99.0f

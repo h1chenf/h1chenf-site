@@ -1,5 +1,5 @@
 // 水边·薄石檐，往外伸一截的那块：当中一条石舌头伸到水里去，三层石头一层比一层低、一层比一层长，断头各歪各的；走到头隔一道水还有一块，只露个顶。
-// 水从两边把它底下掏空了，前半截裂开沉下去一点。两边的檐子短。
+// 水从两边把它底下掏空了，前半截裂开沉下去一点。两边的檐子短。后头那级石层长长一条，当中断开一道口，右边那截沉了。
 // 接口跟 rim_shelf 一样。人踩的面是 y = 0，水面在 -0.60，底下做到 -1.0，插在水里。
 #include "core.hpp"
 static const box BOX = {{-2.24f, -1.06f, -1.30f}, {2.24f, 0.50f, 4.90f}};
@@ -18,7 +18,9 @@ static const box BOX = {{-2.24f, -1.06f, -1.30f}, {2.24f, 0.50f, 4.90f}};
 #define SCAN_Y 1.9f
 #define HARD(p) std::fmax(bell(p.x + 0.35f + 0.06f * gn(p * 2.0f, 69), 0.42f), 0.8f * bell(p.x - 1.24f, 0.16f))
 #define LEDGE(x) (0.30f * bell(x + 0.35f, 0.70f))
-#define UPPER(x) (0.9f * step01(-0.62f, -0.30f, x) + 0.9f * step01(-1.62f, -1.88f, x))
+#define TIERS 0.088f, 0.285f
+#define UPPER(x) (0.9f * step01(1.12f, 1.40f, x) + 0.9f * step01(-1.60f, -1.82f, x) + 0.9f * step01(-0.40f, -0.30f, x) * step01(0.12f, 0.00f, x))          // 上头那级长长一条，当中断开一道口
+#define TILT(x) (x > -0.2f ? -0.050f - 0.050f * (x + 0.2f) : 0.0f)          // 断口右边那截沉下去一点
 #define CRACKS {norm(V(0.90f, 0.05f, 0.36f)), 0.30f, 0.03f, 0.8f, 341}, {norm(V(0.30f, 0.10f, 0.94f)), 2.86f, 0.05f, 0.7f, 351}, {norm(V(0.88f, 0.0f, -0.42f)), -0.90f, 0.06f, 0.6f, 361}
 #include "cave.hpp"
 #define OWN_ROCK

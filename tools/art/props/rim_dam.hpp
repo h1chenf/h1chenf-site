@@ -1,6 +1,6 @@
 // 边石坝：三块（rim_dam、rim_dam_bowl、rim_dam_fan）共用的。四米一块，三块随便怎么接：接头落在正好骑着格线的那四只盆（第 4、9、12、19 只）的肚子上，这四只三块里都一样，别动。
 // .cpp 里先写好 BOX、POOL_LIST（一只一只的盆）、FALLS（掉下来的碎块），再 include 这个。想改别处就先 #define：
-//   STEPS(i) 从第几只起是下一级；BROKE 第几只塌了口、BROKE_Y 塌了以后里头的水多高；GAP(p) 塌的口什么样（里头是负的）、GAP_X、GAP_Z、GAP_LOW、GAP_WIDE 新断面在哪一带（跟 GAP 一起给）；GAP_TOP 口从多高往下切；RAGGED(i) 沿儿高高低低差多少；APART 散块没挨着盆；
+//   STEPS(i) 从第几只起是下一级；BROKE 第几只塌了口、BROKE_Y 塌了以后里头的水多高；GAP(p) 塌的口什么样（里头是负的）、GAP_X、GAP_Z、GAP_LOW、GAP_WIDE 新断面在哪一带（跟 GAP 一起给）；GAP_TOP 口从多高往下切；RAGGED(i) 沿儿高高低低差多少；APART 散块没挨着盆；HUMP(x) 后头垫的石头鼓起来多高（高的盆底下得垫实，不然一只只像架在脚上的水缸）；
 //   OWN_SEED 离格线远的地方，弯法、泥面换一套花样
 #pragma once
 #include "core.hpp"
@@ -19,6 +19,12 @@
 #endif
 #ifndef MERGE
 #define MERGE(i) false                                                               // 第几只跟前头那只通成一只：当中不留隔墙
+#endif
+#ifndef NEWCUT
+#define NEWCUT 1.0f                                                                    // 新断面多亮几成
+#endif
+#ifndef HUMP
+#define HUMP(x) 0.0f
 #endif
 #ifndef GAP_TOP
 #define GAP_TOP -0.15f
@@ -101,7 +107,8 @@ static float dam(v3 p, on_mite* at = nullptr, float* open = nullptr) {          
 // 盆和盆之间露出来的地：也是一级一级往前降的，铺着淤泥
 static float under_(v3 p) {
 	const float z = p.z + 0.10f * ring_(p.x, 1.2f, p.z, 51);
-	return (p.y - (0.13f - 0.17f * step01(-1.10f, -0.72f, z) - 0.36f * step01(0.35f, 0.72f, z) - 0.40f * step01(0.92f, 1.30f, z) + 0.018f * ring_(p.x, 2.2f, p.z, 52) + 0.010f * ring_(p.x, 8.0f, p.z, 53) + 0.022f * strata(z * 0.8f + 0.10f * ring_(p.x, 3.0f, p.z, 54), V(0, 0, 0), 0.09f, 55))) * 0.62f;
+	const float hump = HUMP(p.x + 0.10f * ring_(p.x, 1.6f, p.z, 56)) * step01(-0.80f, -1.12f, z + 0.10f * ring_(p.x, 2.4f, 0.0f, 57));
+	return (p.y - (hump + 0.13f - 0.17f * step01(-1.10f, -0.72f, z) - 0.36f * step01(0.35f, 0.72f, z) - 0.40f * step01(0.92f, 1.30f, z) + 0.018f * ring_(p.x, 2.2f, p.z, 52) + 0.010f * ring_(p.x, 8.0f, p.z, 53) + 0.022f * strata(z * 0.8f + 0.10f * ring_(p.x, 3.0f, p.z, 54), V(0, 0, 0), 0.09f, 55))) * 0.62f;
 }
 static const fallen F[] = {FALLS};
 static float shape(v3 p) {
@@ -189,7 +196,7 @@ static Paint paint_one(v3 p, v3 n, float flow, float ao, float cave, float edge)
 	const float fr = fresh(p), u = a.ang * a.R + 0.02f * gn(V(a.ang * a.R * 5.0f, p.y * 6.0f, a.i), 62), wash = gn(V(u * 7.0f, p.y * 0.8f, a.i), 67) + 0.7f * gn(V(u * 21.0f, p.y * 1.5f, a.i), 68) + 0.3f * gn(V(u * 50.0f, p.y * 3.0f, a.i), 70);
 	v3 q = c.alb * std::fmax(0.25f, 1.0f + 0.62f * wash) * mix(1.42f, 0.74f, step01(0.0f, 0.55f, a.t)) * mix(1.0f, 0.70f, step01(0.75f, 1.0f, a.t));          // 沿儿上白，往下脏
 	q = q * mix(1.0f, 1.30f, step01(0.7f, 0.95f, n.y) * step01(0.10f, 0.0f, a.t));
-	c.alb = mix(q, c.alb * (1.0f + 0.35f * strata(a.r * 3.0f + 0.3f * p.y, p, 0.05f, 69, 0.4f)), fr);
+	c.alb = mix(q, c.alb * (NEWCUT + 0.35f * strata(a.r * 3.0f + 0.3f * p.y, p, 0.05f, 69, 0.4f)), fr);
 	return c;
 }
 // 右头最后二十公分，石纹慢慢换成隔壁那一截左头的：几截接着放，接头上看不出一道竖线
