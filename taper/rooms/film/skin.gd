@@ -8,7 +8,7 @@ const MELT: Shader = preload("res://look/melting.gdshader")
 const BODY: Shader = preload("res://rooms/film/shade/body.gdshader")
 const BODY_MELT: Shader = preload("res://rooms/film/shade/melt.gdshader")
 const INK: Shader = preload("res://rooms/film/shade/ink.gdshader")
-const STAR_GAIN: float = 3.2         ## 金芒亮过 1 才起光晕
+const STAR: Color = Color(2.6, 1.55, 0.55)       ## 金芒在这间换成檐下那盏灯的颜色，画面里才只有一种火；亮过 1 才起光晕
 const BURST: float = -0.04           ## 敌人挨刀，轮廓往外炸开四厘米（见 shade/body.gdshader）。负的：鹤那份网格的法线全是朝里的，量过
 const BACK: Array[float] = [0.7, 0.42, 0.2]      ## 挨完以后一格一格收回来，还剩几成
 
@@ -23,7 +23,7 @@ var _torn: Dictionary[int, int] = {}             # 正炸着毛边的材质（�
 func _init(m: Node3D) -> void:
 	main = m
 	_gold = main.ink._gold.albedo_color
-	main.ink._gold.albedo_color = Color(_gold.r * STAR_GAIN, _gold.g * STAR_GAIN, _gold.b * STAR_GAIN, _gold.a)
+	main.ink._gold.albedo_color = Color(STAR, _gold.a)
 	sweep()
 
 

@@ -5,7 +5,8 @@ render_mode cull_disabled;
 uniform vec3 tint = vec3(0.045, 0.048, 0.060);
 
 void fragment() {
-	if (!FRONT_FACING) {
+	// 照法线朝不朝镜头来翻，别看 FRONT_FACING，道理写在 body.gdshader
+	if (dot(NORMAL, VIEW) < 0.0) {
 		NORMAL = -NORMAL;
 	}
 	ALBEDO = vec3(0.0015);

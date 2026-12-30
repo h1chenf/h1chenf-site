@@ -28,7 +28,8 @@ void fragment() {
 	if (at.y > edge + (lump(at.xy * vec2(14.0, 5.0)) - 0.5) * 0.6) {
 		discard;
 	}
-	if (!FRONT_FACING) {
+	// 照法线朝不朝镜头来翻，别看 FRONT_FACING，道理写在 body.gdshader
+	if (dot(NORMAL, VIEW) < 0.0) {
 		NORMAL = -NORMAL;
 	}
 	ALBEDO = to_linear(INK) * 0.35;

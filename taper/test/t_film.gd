@@ -34,6 +34,7 @@ func run(t: Node) -> void:
 	await t.put(-7.9)
 	t.near(m.hero.position.y, 0.0, 0.02, "人站在地上")
 	t.ok(m.hero.figure.ink.shader != FLAT, "主角换成了照得到光的材质")
+	t.ok(absf(m.ink._gold.albedo_color.h - room.stage.lamps[0].light_color.h) < 0.02, "架住那颗火星和檐下的灯是一种颜色的火", [m.ink._gold.albedo_color.h, room.stage.lamps[0].light_color.h])
 	var old: int = 0
 	var seen: int = 0
 	for f: Node in m.foes():
