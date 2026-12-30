@@ -35,8 +35,8 @@ const beam BEAM[] = {
 	{V(3.545f, -0.101f, -0.880f), V(3.512f, -0.112f, 0.860f), 0.150f, 0.034f,  0.311f, 12, 0.15f, 0.000f, 0, 0, 0.000f, 0.000f, 1.00f, 0.10f},          // 11 右半截剩的桥面板
 	{V(3.176f, -0.227f, -0.820f), V(3.242f, -0.205f, 0.930f), 0.125f, 0.031f,  0.341f, 13, 0.30f, 0.000f, 0, 0, 0.000f, 0.000f, 0.94f, 0.15f},          // 12
 	{V(2.735f, -0.363f, -0.760f), V(2.523f, -0.434f, 0.840f), 0.140f, 0.033f,  0.281f, 14, 0.15f, 0.000f, 0, 2, 0.000f, 0.050f, 1.05f, 0.10f},          // 13 松了，往下滑了一截
-	{V(1.980f, -0.655f, -0.740f), V(1.780f, -0.690f, 0.900f), 0.135f, 0.033f,  0.500f, 15, 0.20f, 0.000f, 0, 3, 0.000f, 0.070f, 0.92f, 0.10f},          // 14 滑下去摞在一起的：半立着
-	{V(1.700f, -0.755f, -0.620f), V(1.400f, -0.770f, 0.980f), 0.125f, 0.031f,  0.860f, 16, 0.25f, 0.000f, 1, 0, 0.020f, 0.000f, 0.84f, 0.15f},          // 15 靠在上一块上
+	{V(1.980f, -0.655f, -0.740f), V(1.780f, -0.690f, 0.900f), 0.135f, 0.033f,  0.500f, 15, 0.20f, 0.000f, 0, 3, 0.000f, 0.070f, 0.64f, 0.10f},          // 14 滑下去摞在一起的：半立着
+	{V(1.700f, -0.755f, -0.620f), V(1.400f, -0.770f, 0.980f), 0.125f, 0.031f,  0.860f, 16, 0.25f, 0.000f, 1, 0, 0.020f, 0.000f, 0.58f, 0.15f},          // 15 靠在上一块上
 	{V(0.980f, -1.300f, 0.200f), V(1.560f, -0.400f, 0.740f), 0.120f, 0.030f,  0.300f, 17, 0.15f, 0.000f, 2, 1, 0.050f, 0.030f, 1.04f, 0.10f},          // 16 从水里斜着戳出来
 	{V(0.860f, -1.120f, 0.860f), V(2.360f, -0.660f, 0.800f), 0.130f, 0.032f,  1.050f, 18, 0.15f, 0.000f, 0, 2, 0.000f, 0.060f, 1.00f, 0.10f},          // 17 横过来搭在前头，面朝着镜头
 	{V(-1.300f, -0.915f, 0.700f), V(-0.280f, -0.900f, 1.000f), 0.140f, 0.032f,  0.060f, 19, 0.10f, 0.000f, 3, 0, 0.060f, 0.000f, 0.86f, 0.20f},          // 18 漂在水面上的
@@ -74,10 +74,14 @@ static const block BLOCK[] = {
 static const int NB = sizeof(BLOCK) / sizeof(BLOCK[0]);
 static const bool AWAKE = (lay(BLOCK, NB, BOX), true);
 static float base(v3 p) { int w; return std::fmin(beams(p, &w), blocks(BLOCK, p, nullptr, nullptr)); }
+static bool crowded(v3 p, int me) {                                              // 两根料挨着的地方不磕：顺着这一根的纹去崩，会在那一根身上横着咬出一口圆的
+	for (int i = 0; i < NBM; i++) { if (i == me) continue; const tim q = in_beam(p, i); const beam& m = BEAM[i]; if (std::fabs(q.a) < m.ha + 0.07f && std::fabs(q.b) < m.hb + 0.07f && q.t > -0.07f && q.t < POSED[i].L + 0.07f) return true; }
+	return false;
+}
 extern "C" void prepare() {
 	if (form_only(base)) return;
 	fill(G, BOX.lo, BOX.hi, 0.0066f, [](v3 p) { return base(p); }, 2.4f);
-	knock(G, 520, 0.010f, 0.045f, 1500, [](v3 p, v3) { int w; return p.y > -1.10f && beams(p, &w) < 0.01f ? 1.0f : 0.0f; }, false, 1.0f, [](v3 p) { int w; beams(p, &w); return w < 0 ? V(1, 0, 0) : POSED[w].T; });          // 棱上顺着纹崩掉的长木片
+	knock(G, 460, 0.010f, 0.045f, 1500, [](v3 p, v3) { int w; return p.y > -1.10f && beams(p, &w) < 0.01f && !crowded(p, w) ? 1.0f : 0.0f; }, false, 1.0f, [](v3 p) { int w; beams(p, &w); return w < 0 ? V(1, 0, 0) : POSED[w].T; });          // 棱上顺着纹崩掉的长木片
 	soften(G, 1, 0.35f, [](v3) { return 1.0f; });
 	keep_big(G, 0.002f, 3000);
 	redistance(G, 5);
