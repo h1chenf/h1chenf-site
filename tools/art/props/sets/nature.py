@@ -1,0 +1,48 @@
+"""石木草树这条串的清单。一条串一个文件，各写各的，make.py 把 sets/ 里的都读进来。
+
+一套（一张贴图）写一行：套名：size 贴图多大，rays 量缝里多暗打几根线（少了快，默认 20），pieces 里一件一行：
+  src    哪个 .cpp
+  faces  多少个三角
+  dense  贴图多细（1 是平均；三个数就是左右、上下、前后各多细）
+  step   网格格子多密（米），比最细的地方小一半
+  far    缝里看多远（米），算暗用
+  close  底也封上（会翻过来看得见底的小件才要）
+  split  一起做的几块从哪几个 x 切开，切完各自挪到自己脚下的正中
+  shift  整件挪一下；window 只留哪一段；front 背面不要；wet、thick 见 lib.py
+  twig   细枝的贴图细度乘几（不写 1）：枝子多的树写 0.55，省下来的地方给主干
+  least  不跟主体连着的碎块，面数不到最大那块几成就扔掉（不写 0.02）；滚了一地单块石头的写小些
+  careful、see、focus  减面怎么减（见 lib.py 的 mesh）。薄片、长茬多的木头写 careful='round'，轮廓准两成；只从正面看的大崖写 careful=True 加 see
+  strips 又宽又扁的一整片（泥滩）先裁成几截再摊，图才用得满；reach 贴图里的凹凸最多往里找多深（米，不写 0.03）
+"""
+SETS = {
+    'zc_stone': dict(size=2048, pieces=[
+        dict(src='stone_a', faces=4200, dense=1.0, step=0.007, far=0.45),
+        dict(src='stone_b', faces=3400, dense=0.9, step=0.008, far=0.45),
+        dict(src='stone_c', faces=1900, dense=1.25, step=0.005, far=0.20, close=True, split=[-0.09, 0.40]),
+    ]),
+    'zc_road': dict(size=2048, rays=5, pieces=[
+        dict(src=x, faces=5200, dense=[1.0, 1.0, 0.45], step=0.010, far=0.40, window={0: (-0.012, 4.012), 1: (-0.66, 0.09), 2: (-1.10, 1.56)}, shift=[-2.0, 0, 0], front=True, wet=True) for x in ('ground_a', 'ground_b')
+    ]),
+    'zc_wood': dict(size=2048, pieces=[
+        dict(src='wood_a', faces=2200, dense=1.0, step=0.0055, far=0.25),
+        dict(src='wood_b', faces=3600, dense=1.0, step=0.0050, far=0.25),
+    ]),
+    # ---- 第二批（12-30）：一件一个设计，一件一套贴图 ----
+    'zc_rock_split': dict(size=2048, rays=7, pieces=[dict(src='rock_split', faces=9000, dense=1.0, step=0.008, far=0.50)]),
+    'zc_rock_ramp': dict(size=2048, rays=7, pieces=[dict(src='rock_ramp', faces=9000, dense=1.0, step=0.009, far=0.50)]),
+    'zc_rock_comb': dict(size=2048, rays=7, pieces=[dict(src='rock_comb', faces=9000, dense=1.0, step=0.008, far=0.45)]),
+    'zc_rock_spill': dict(size=2048, rays=7, pieces=[dict(src='rock_spill', faces=9000, dense=1.0, step=0.006, far=0.30, least=0.001)]),
+    'zc_timber_kink': dict(size=2048, rays=7, pieces=[dict(src='timber_kink', faces=6000, dense=1.0, step=0.0050, far=0.25, careful='round')]),
+    'zc_timber_fork': dict(size=2048, rays=7, pieces=[dict(src='timber_fork', faces=6000, dense=1.0, step=0.0050, far=0.25, careful='round')]),
+    # ---- 第二批第二组 ----
+    'zc_rock_waist': dict(size=2048, rays=7, pieces=[dict(src='rock_waist', faces=9000, dense=1.0, step=0.008, far=0.50)]),
+    'zc_rock_book': dict(size=2048, rays=7, pieces=[dict(src='rock_book', faces=8500, dense=1.0, step=0.007, far=0.35)]),
+    'zc_rock_stack': dict(size=2048, rays=7, pieces=[dict(src='rock_stack', faces=9000, dense=1.0, step=0.006, far=0.35)]),
+    'zc_rock_drop': dict(size=2048, rays=7, pieces=[dict(src='rock_drop', faces=8500, dense=1.0, step=0.007, far=0.40)]),
+    'zc_timber_core': dict(size=2048, rays=7, pieces=[dict(src='timber_core', faces=7000, dense=1.0, step=0.0050, far=0.25, careful='round')]),
+    'zc_timber_heap': dict(size=2048, rays=7, pieces=[dict(src='timber_heap', faces=8000, dense=1.0, step=0.0045, far=0.25, careful='round', least=0.004)]),
+    'zc_timber_panel': dict(size=2048, rays=7, pieces=[dict(src='timber_panel', faces=7000, dense=1.0, step=0.0050, far=0.25, careful='round')]),
+    'zc_tree': dict(size=2048, rays=6, pieces=[
+        dict(src='tree_a', faces=5900, dense=1.0, step=0.009, far=0.45, thick=True, rain=(40000, 0.012, 260, 0.998)),
+    ]),
+}
