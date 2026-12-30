@@ -21,11 +21,30 @@ struct field {
 	}
 	inline v3 up(v3 p, float e) const { return norm(V(at(p + V(e, 0, 0)) - at(p - V(e, 0, 0)), at(p + V(0, e, 0)) - at(p - V(0, e, 0)), at(p + V(0, 0, e)) - at(p - V(0, 0, e)))); }
 	void size(v3 lo, v3 hi, float cell) {
-		h = cell; o = lo; nx = (int)std::ceil((hi.x - lo.x) / h) + 1; ny = (int)std::ceil((hi.y - lo.y) / h) + 1; nz = (int)std::ceil((hi.z - lo.z) / h) + 1;
+		static const float COARSE = std::getenv("TAPER_COARSE") ? (float)std::atof(std::getenv("TAPER_COARSE")) : 1.0f;       // 试形状时格子放粗几倍，快
+		h = cell * COARSE; o = lo; nx = (int)std::ceil((hi.x - lo.x) / h) + 1; ny = (int)std::ceil((hi.y - lo.y) / h) + 1; nz = (int)std::ceil((hi.z - lo.z) / h) + 1;
 		a.assign((size_t)nx * ny * nz, 0.0f);
 	}
 };
 static field G;
+// 后来磕掉的新茬在哪儿：跟 G 一样的格子，一格一个字节。上色时照它露出浅的、没淋过几场雨的石头
+struct mask {
+	v3 o{}; float h = 1; int nx = 0, ny = 0, nz = 0;
+	std::vector<uint8_t> a;
+	void like(const field& f) { o = f.o; h = f.h; nx = f.nx; ny = f.ny; nz = f.nz; a.assign(f.a.size(), 0); }
+	inline float at(v3 p) const {
+		if (!nx) return 0.0f;
+		float x = clampf((p.x - o.x) / h, 0.0f, nx - 1.001f), y = clampf((p.y - o.y) / h, 0.0f, ny - 1.001f), z = clampf((p.z - o.z) / h, 0.0f, nz - 1.001f);
+		int i = (int)x, j = (int)y, k = (int)z;
+		float u = x - i, v = y - j, w = z - k;
+		const uint8_t* q = &a[((size_t)k * ny + j) * nx + i];
+		const size_t Y = nx, Z = (size_t)nx * ny;
+		return mix(mix(mix((float)q[0], (float)q[1], u), mix((float)q[Y], (float)q[Y + 1], u), v), mix(mix((float)q[Z], (float)q[Z + 1], u), mix((float)q[Z + Y], (float)q[Z + Y + 1], u), v), w) / 255.0f;
+	}
+};
+static mask SCAR;
+// 先看大形：look.py --form 的时候只把 base 填进格子，不淋雨、不磕碰，几秒一张。prepare() 第一句写 if (form_only(base)) return;
+static inline bool form_only(float (*f)(v3));
 static bool WHOLE = false;           // 真 = 底也是封上的（能随便翻着摆的小块）；假 = 底埋在地里，不封
 
 // 先一大格一大格地问，离表面远的整格填一个数，挨着表面的才一小格一小格问。slack = 形状函数答的远近可能虚报几倍（断口多的地方要给大些，不然漏掉一格一格的）
@@ -48,6 +67,13 @@ template <class T> static void fill(field& f, v3 lo, v3 hi, float cell, T fn, fl
 			f.a[((size_t)k * f.ny + j) * f.nx + i] = std::max(v, rim);
 		}
 	}
+}
+
+static inline bool form_only(float (*f)(v3)) {
+	if (!std::getenv("TAPER_FORM")) return false;
+	v3 d = BOX.hi - BOX.lo;
+	fill(G, BOX.lo, BOX.hi, std::max({d.x, d.y, d.z}) / 330.0f, f, 4.0f);
+	return true;
 }
 
 // drops 多少滴；bite 一滴一步磨多少米；wide 磨的那一口多宽（米）；fade 淌多远磨力剩三分之一；where(p, n) 哪儿让磨（0 到 1）
@@ -95,6 +121,49 @@ template <class T> static void erode(field& f, int drops, int steps, float bite,
 	}
 }
 
+// 磕碰：专挑凸出来的棱，一口一口敲掉小片。真石头的边就是这么来的：一溜大小不一的贝壳口，不是一条揉圆的线。
+// many 敲几口；lo、hi 一口多大（米，小的多大的少）；where(p, n) 哪儿让敲（0 到 1）；mark = 记进 SCAR，算新茬；flat = 口子多平（1 普通，大了像刀削的）
+template <class T> static int knock(field& f, int many, float lo, float hi, int seed, T where, bool mark = false, float flat = 1.0f) {
+	const float h = f.h;
+	const size_t Y = f.nx, Z = (size_t)f.nx * f.ny;
+	std::vector<uint32_t> at;
+	for (size_t i = 0; i < f.a.size(); i++) if (f.a[i] <= 0 && f.a[i] > -h) at.push_back((uint32_t)i);
+	if (at.empty()) return 0;
+	if (mark && SCAR.a.size() != f.a.size()) SCAR.like(f);
+	int done = 0;
+	for (int i = 0; i < many * 60 && done < many; i++) {
+		uint32_t s = mixh((uint32_t)i * 7919u + (uint32_t)seed * 104729u);
+		size_t c = at[(size_t)(((uint64_t)mixh(s + 1) * at.size()) >> 32)];
+		v3 p = f.o + V((float)(c % Y), (float)((c / Y) % f.ny), (float)(c / Z)) * h;
+		if (p.x < f.o.x + 6 * h || p.z < f.o.z + 6 * h || p.y < f.o.y + 6 * h) continue;
+		float r = lo * std::pow(hi / lo, std::pow(rnd(mixh(s + 2)), 2.2f));
+		v3 n = f.up(p, std::fmax(r * 0.7f, h));
+		v3 t = norm(std::fabs(n.y) < 0.9f ? cross(n, V(0, 1, 0)) : cross(n, V(1, 0, 0))), b = cross(n, t);
+		float e = ((f.at(p + t * r) + f.at(p - t * r) + f.at(p + b * r) + f.at(p - b * r)) * 0.25f - f.at(p)) / r;       // 越凸越大：平面 0，直角的棱 0.35，尖角 0.58
+		if (rnd(mixh(s + 3)) >= sat((e - 0.10f) / 0.22f) * where(p, n)) continue;
+		if (f.at(p - n * (r * 2.0f)) > -r * 0.9f) continue;                  // 后头是薄的就别敲了，会敲穿
+		done++;
+		float deep = r * mix(0.20f, 0.42f, rnd(mixh(s + 4))), R = r * mix(1.6f, 4.5f, rnd(mixh(s + 5))) * flat;
+		v3 d = norm(n + V(rnd(mixh(s + 6)) - 0.5f, rnd(mixh(s + 7)) - 0.5f, rnd(mixh(s + 8)) - 0.5f) * 1.1f), ball = p + d * (R - deep);
+		float wide = std::sqrt(2.0f * R * deep) * 1.25f + r * 0.35f, reach = wide + deep * 1.5f + 2 * h;
+		int x0 = std::max(0, (int)((p.x - reach - f.o.x) / h)), x1 = std::min(f.nx - 1, (int)((p.x + reach - f.o.x) / h) + 1);
+		int y0 = std::max(0, (int)((p.y - reach - f.o.y) / h)), y1 = std::min(f.ny - 1, (int)((p.y + reach - f.o.y) / h) + 1);
+		int z0 = std::max(0, (int)((p.z - reach - f.o.z) / h)), z1 = std::min(f.nz - 1, (int)((p.z + reach - f.o.z) / h) + 1);
+		#pragma omp parallel for schedule(static) if ((z1 - z0) > 24)
+		for (int z = z0; z <= z1; z++) for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) {
+			v3 q = f.o + V((float)x, (float)y, (float)z) * h;
+			float cut = R - len(q - ball) - std::fmax(len(q - p) - wide, 0.0f) * 1.5f;
+			float& a = f.a[z * Z + y * Y + x];
+			if (cut < a - deep) continue;
+			cut += deep * 0.22f * gn(q * (2.6f / r), seed + 40);
+			if (cut <= a) continue;
+			a = cut;
+			if (mark && std::fabs(cut) < 2.5f * h) SCAR.a[z * Z + y * Y + x] = 255;
+		}
+	}
+	return done;
+}
+
 // 揉：棱角慢慢化圆。k = 揉几成，round = 几遍；where 哪儿揉
 template <class T> static void soften(field& f, int rounds, float k, T where) {
 	std::vector<float> t(f.a.size());
@@ -132,6 +201,15 @@ static void redistance(field& f, int rounds) {
 	}
 }
 
+// 薄片、细刺去掉：比 2r 还薄的、比 2r 还细的，在石头上留不住。厚的地方原样，利的棱磨成半径 r
+static void no_fins(field& f, float r) {
+	const int rounds = (int)std::ceil(r / f.h * 2.5f) + 4;
+	redistance(f, rounds);
+	for (float& a : f.a) a += r;
+	redistance(f, rounds);
+	for (float& a : f.a) a -= r;
+}
+
 // 冲断了悬在空中的渣子去掉：连成一块的留下，太小的（不到最大那块的百分之三）扔掉
 static void keep_big(field& f) {
 	const size_t Y = f.nx, Z = (size_t)f.nx * f.ny, N = f.a.size();
@@ -154,15 +232,61 @@ static void keep_big(field& f) {
 	for (auto& part : all) if (part.size() < most * 0.03) for (uint32_t i : part) f.a[i] = 4 * f.h;
 }
 
+// 一块石头从大形到成品的一整套，几块石头都这么走，看着才是同一座山上的：
+// 去薄刺，敲老磕碰，磨钝，指定的地方让雨冲出沟，加薄层和碎面，再细细淋一遍，最后敲几处新的（记进 SCAR）。
+//   base(p)    大形
+//   lie(p)     岩层里的高低
+//   torn(p)    新断面：1 就在断面上，不磨、不冲；没有就给 [](v3) { return 0.0f; }
+//   gutter(p)  哪儿让雨冲出一道道沟（0 到 1）。一块石头给一两处就够，别处的层和平面要留着，到处都冲就化成蜡了
+struct wear {
+	float cell = 0.006f, fine = 0.0045f;                     // 前半截、后半截的格子（米）
+	float fin = 0.013f;                                      // 比两倍这个数还薄的去掉；棱也磨成这么大的圆角
+	int old = 420; float old_lo = 0.018f, old_hi = 0.085f;   // 老磕碰：几口、多大
+	int soft = 4;                                            // 磨几遍
+	float gut = 0.00022f, gut_wide = 0.022f;                 // 冲沟多狠、多宽
+	float leaf = 0.0038f, leaf_thick = 0.034f;               // 薄层出来进去多少、多厚一层
+	float crumb = 0.0040f;                                   // 碎面起伏多少
+	float drizzle = 0.00008f;                                // 最后那遍细雨多狠
+	int chips = 360; float chip_lo = 0.010f, chip_hi = 0.050f, chip_any = 0.25f;     // 新磕碰：几口、多大；断面以外的地方几成
+	float foot = 0.10f;                                      // 离地多高以下不磨（米）
+	int seed = 1;
+};
+template <class L, class N, class U> static void weather(float (*base)(v3), L lie, N torn, U gutter, const wear& w) {
+	auto old = [&](v3 p, v3 n) { return (n.y > -0.3f ? 1.0f : 0.0f) * step01(w.foot, w.foot + 0.20f, p.y) * (1.0f - torn(p)); };
+	auto keep = [&](v3 p) { return 1.0f - 0.85f * torn(p); };
+	fill(G, BOX.lo, BOX.hi, w.cell, base, 7.0f);
+	no_fins(G, w.fin);
+	knock(G, w.old, w.old_lo, w.old_hi, w.seed * 10 + 5, [&](v3 p, v3 n) { return step01(w.foot - 0.08f, w.foot + 0.02f, p.y) * (n.y > -0.5f ? 1.0f : 0.3f) * (1.0f - torn(p)); });
+	soften(G, w.soft, 0.50f, keep);
+	erode(G, 60000, 260, w.gut, w.gut_wide, 0.30f, 0.55f, w.seed * 10 + 1, [&](v3 p, v3 n) { return old(p, n) * gutter(p); });
+	redistance(G, 6);
+	field big = G;
+	fill(G, BOX.lo, BOX.hi, w.fine, [&](v3 p) {
+		float d = big.at(p);
+		if (std::fabs(d) > 0.05f) return d;
+		return d - w.leaf * strata(lie(p) + 0.01f, p, w.leaf_thick, 27, 0.30f) + w.crumb * facets(p * V(1.2f, 1.0f, 1.2f), 0.075f, 97) * step01(-0.15f, 0.25f, gn(p * 2.3f, 98)) + 0.0012f * gn(p * 42.0f, 83) + 0.0008f * gn(p * 95.0f, 84);
+	});
+	erode(G, 220000, 200, w.drizzle, 0.0110f, 0.14f, 0.45f, w.seed * 10 + 3, [&](v3 p, v3 n) { return old(p, n) * mix(0.35f, 1.0f, gutter(p)); });
+	soften(G, 1, 0.40f, keep);
+	knock(G, w.chips, w.chip_lo, w.chip_hi, w.seed * 10 + 6, [&](v3 p, v3 n) { return step01(w.foot - 0.07f, w.foot, p.y) * std::fmax(w.chip_any, torn(p)) * step01(-0.05f, 0.25f, gn(p * 2.4f, 88) + 0.25f * torn(p)); }, true);
+	keep_big(G);
+	redistance(G, 5);
+}
+
 // 淋一场雨要好几秒，淋完存起来：大形没改就不用再淋
 extern "C" int keep(const char* path) {
 	FILE* f = std::fopen(path, "wb"); if (!f) return 0;
 	std::fwrite(&G.o, sizeof(v3), 1, f); std::fwrite(&G.h, sizeof(float), 1, f); std::fwrite(&G.nx, sizeof(int), 3, f);
-	size_t n = std::fwrite(G.a.data(), sizeof(float), G.a.size(), f); std::fclose(f); return n == G.a.size();
+	size_t n = std::fwrite(G.a.data(), sizeof(float), G.a.size(), f);
+	size_t m = SCAR.a.size() == G.a.size() ? G.a.size() : 0;
+	if (m) m = std::fwrite(SCAR.a.data(), 1, m, f) - m;                    // 有新茬就跟在后头
+	std::fclose(f); return n == G.a.size() && m == 0;
 }
 extern "C" int recall(const char* path) {
 	FILE* f = std::fopen(path, "rb"); if (!f) return 0;
 	size_t ok = std::fread(&G.o, sizeof(v3), 1, f) + std::fread(&G.h, sizeof(float), 1, f) + std::fread(&G.nx, sizeof(int), 3, f);
 	G.a.resize((size_t)G.nx * G.ny * G.nz);
-	size_t n = std::fread(G.a.data(), sizeof(float), G.a.size(), f); std::fclose(f); return ok == 5 && n == G.a.size();
+	size_t n = std::fread(G.a.data(), sizeof(float), G.a.size(), f);
+	if (n == G.a.size()) { SCAR.like(G); if (std::fread(SCAR.a.data(), 1, n, f) != n) SCAR = mask(); }
+	std::fclose(f); return ok == 5 && n == G.a.size();
 }

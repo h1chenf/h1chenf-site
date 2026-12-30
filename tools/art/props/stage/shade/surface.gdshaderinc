@@ -19,6 +19,7 @@ uniform float rough_mul : hint_range(0.0, 2.0) = 1.0;
 uniform float wet : hint_range(0.0, 1.0) = 0.0;      // 淋湿了几成：颜色压深、变滑
 uniform float no_fire : hint_range(0.0, 1.0) = 0.0;  // 1 = 火照不到（屋面上头这类）
 uniform float damp_map : hint_range(0.0, 1.0) = 0.0; // 1 = arm 的蓝当湿痕用（1 最湿，0 是干的），0 = 照旧当金属
+uniform float water_top = -1000.0;                   // 水面多高：插进水里的东西，水底下那一截不往倒影里画
 uniform vec3 tile = vec3(1.0);                       // 一张贴图铺几米（左右、上下、前后）
 
 varying vec3 w_pos;
@@ -78,6 +79,11 @@ vec2 rings(vec2 p, float t) {
 void vertex() {
 	w_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	w_nor = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+	// 倒影是从水底下往上拍的，水下的桩子会挡在前头，多映出一根影子：那一遍里把它们压平到水面上（船和码头那条串试出来的）
+	if (CAMERA_POSITION_WORLD.y < water_top && w_pos.y < water_top) {
+		w_pos.y = water_top;
+		VERTEX = (inverse(MODEL_MATRIX) * vec4(w_pos, 1.0)).xyz;
+	}
 }
 
 void fragment() {
