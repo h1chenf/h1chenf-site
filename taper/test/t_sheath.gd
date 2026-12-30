@@ -66,8 +66,10 @@ func _pose(f: int) -> Array[Transform3D]:
 
 ## 这一格的刀，和背上的刀顺着自己蹿了 slide 米的那个位置差多少：[几米, 几度]。
 func _off(g: Array[Transform3D], slide: float) -> Array[float]:
-	var want: Transform3D = h.figure._slid(g[h.figure._chest] * h.figure._carry, slide)
-	var got: Transform3D = g[h.figure._hilt]
+	var fig: Node3D = h.figure
+	var back: Transform3D = Transform3D(Basis(g[fig._spine].basis.get_rotation_quaternion() * fig._to_chest), g[fig._chest].origin)
+	var want: Transform3D = fig._slid(back * fig._carry, slide)
+	var got: Transform3D = g[fig._hilt]
 	return [want.origin.distance_to(got.origin), rad_to_deg(want.basis.get_rotation_quaternion().angle_to(got.basis.get_rotation_quaternion()))]
 
 
@@ -91,34 +93,39 @@ func _data() -> void:
 	t.ok(worst < 0.002, "两套的身子、腿一格不差，只有胳膊不一样", worst)
 
 
-## 模型上归 who 这几根骨头管的点：[哪根骨头, 在它自己看来在哪]。
-func _skin(who: PackedStringArray) -> Array[Array]:
+## 模型上归 who 这几根骨头管的点：[哪根骨头, 在它自己看来在哪]。身子、手、刀是分开的几块网格，刀不算；
+## 站直时比 low 低的不算：那是领子底下那一圈，跟肩膀一样高，黑的叠黑的。
+func _skin(who: PackedStringArray, low: float) -> Array[Array]:
 	var sk: Skeleton3D = h.figure._sk
 	var out: Array[Array] = []
-	var body: MeshInstance3D = h.figure._body
-	var a: Array = body.mesh.surface_get_arrays(0)
-	var points: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-	var bones: PackedInt32Array = a[Mesh.ARRAY_BONES]
-	var weights: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
-	var each: int = bones.size() / points.size()
-	for i: int in points.size():
-		var most: int = 0
-		for k: int in each:
-			if weights[i * each + k] > weights[i * each + most]:
-				most = k
-		var bind: int = bones[i * each + most]
-		var b: int = body.skin.get_bind_bone(bind)
-		if b < 0:
-			b = sk.find_bone(body.skin.get_bind_name(bind))
-		if sk.get_bone_name(b) in who:
-			out.append([b, body.skin.get_bind_pose(bind) * points[i]])
+	for body: MeshInstance3D in sk.find_children("*", "MeshInstance3D", true, false):
+		if body.skin == null or body.name == "m_sword":
+			continue
+		for part: int in body.mesh.get_surface_count():
+			var a: Array = body.mesh.surface_get_arrays(part)
+			var points: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			var bones: PackedInt32Array = a[Mesh.ARRAY_BONES]
+			var weights: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+			var each: int = bones.size() / points.size()
+			for i: int in points.size():
+				var most: int = 0
+				for k: int in each:
+					if weights[i * each + k] > weights[i * each + most]:
+						most = k
+				var bind: int = bones[i * each + most]
+				var b: int = body.skin.get_bind_bone(bind)
+				if b < 0:
+					b = sk.find_bone(body.skin.get_bind_name(bind))
+				if sk.get_bone_name(b) in who and points[i].y > low:
+					out.append([b, body.skin.get_bind_pose(bind) * points[i]])
 	return out
 
 
 ## 空着手的那一整套，每一格从侧面看：柄和环离头、脖子多远。站、走、跑的时候中间要透着光；掉头、影穿一晃而过，也不许碰上。踩着地的时候，刀尖不扎进地里去。
 func _braid() -> void:
 	var fig: Node3D = h.figure
-	var skin: Array[Array] = _skin(["head", "neck"])
+	var skin: Array[Array] = _skin(["head", "neck"], 1.48)
+	t.ok(skin.size() > 100, "量得到头和脖子", skin.size())
 	var gap: Dictionary[bool, float] = {true: INF, false: INF}
 	var low: float = INF
 	var where: Array[String] = ["", "", ""]

@@ -25,9 +25,10 @@ const LOOSE: float = 0.15            ## 刀柄离手这么远，就是飞出去�
 enum { RIGHT, BOTH, LEFT }            ## 盖上来的胳膊换哪边
 const HOP: float = 0.08              ## 半空里掉头出招，身子一格就翻过来了：腰比原来高（低）出来的那截，一格最多挪回去多少米
 const LEAN: float = 0.10             ## 背着刀掉头，刀竖起来的时候刀尾往外仰一点
-const SINK: float = 0.09             ## 那时候再往下放多少米：柄正好转到脖子后头，不放低就顶着头
-const KEEP: float = 0.05             ## 急停转身胯压得低，背着的刀尖快扎进地里了，顺着自己往上提，最多提多少米
-const GRIP: float = 0.1              ## 背着的刀往上蹿到这么多米，就全照胸口摆了：手是照着胸口编的
+const SINK: float = 0.10             ## 那时候再往下放多少米：柄正好转到脖子后头，不放低就顶着头
+const KEEP: float = 0.07             ## 急停转身胯压得低，背着的刀尖快扎进地里了，顺着自己往上提，最多提多少米
+const FLIP: float = 1.0              ## 拿着刀跑，那一圈里有两处小臂一格拧半圈、手腕反着抵掉：转得比这个多，两格中间就没有样子可插，右胳膊和刀停在前一格，不然刀会乱甩
+const GRIP: float = 0.1              ## 背着的刀往上蹿到这么多米，就正好在手来搭的那个位置上了
 
 var ink: ShaderMaterial
 var up: float = 0.0                  ## 画的时候整个人抬高多少。半空里的招，动作自己带着高度，要减掉
@@ -304,7 +305,10 @@ func show_frame(f: int, to: int, to_up: float = 0.0, over: Array[Array] = [], la
 		var p2: Array[Vector3] = _pos.duplicate()
 		var r2: Array[Quaternion] = _rot.duplicate()
 		read(toward, p2, r2)
+		var flips: bool = _rot[_right[2]].angle_to(r2[_right[2]]) > FLIP
 		for b: int in _n:
+			if flips and b in _right:
+				continue
 			_pos[b] = _pos[b].lerp(p2[b], part)
 			_rot[b] = _rot[b].slerp(r2[b], part)
 	if _drift > 0:
@@ -472,8 +476,8 @@ func _plan(f: int, last: int, again: bool) -> void:
 			for k: int in _right.size():
 				_end_pos[k] = _place_of(end, _arms[0][k])
 				_end_rot[k] = _turn_of(end, _arms[0][k])
-	var hung: bool = from.y < -0.3 and from.x < 0.1 and to.y < 0.0 and to.x > 0.0          # 尖朝下、垂在背后的刀递到身前
-	_round = (1.0 if hung else smoothstep(1.7, 2.6, wide)) * smoothstep(-0.7, -0.2, (from + to).normalized().z)      # 本来就从人左边绕过去的，别再往右边让
+	var hung: bool = from.y < -0.3 and from.x < 0.25 and to.y < 0.0 and to.x > 0.0         # 尖朝下、垂在背后的刀递到身前：柄在右肩、尖在左胯，直着递要从腰里穿，整个从人右边让过去
+	_round = 1.0 if hung else smoothstep(1.7, 2.6, wide) * smoothstep(-0.7, -0.2, (from + to).normalized().z)        # 别的，本来就从人左边绕过去的，别再往右边让
 
 
 ## 几格里赶完一大段路，中间那格最急。慢起慢停只留一半，匀一点，刀一格挪得就少。
@@ -615,14 +619,14 @@ func _sling() -> void:
 
 ## 背着的刀在哪。刀长，从肩胛搭到胯后头：挂在胸口后头，朝向照整条脊背，不照胸口。跑起来胸口左右拧、往前压，刀跟着拧的话，侧面看刀尖来回甩，像条尾巴。
 ## 掉头掉到正背对镜头那一格，画面左右一翻，斜背着的刀会从一边一下跳到另一边：快转到那儿时让它顺着脊梁竖起来，转过去再斜回来。
-## 手伸过来的时候刀往上蹿，迎着手去，这时候照着胸口摆。
+## 手伸过来的时候刀往上蹿，迎着手去，竖起来的、提起来的都不算了。朝向还是照脊背：照胸口的话，背着直接劈那几格胸口一拧，刀尖就从肚子前头穿出来。
 func _on_back(chest: Transform3D, spine: Transform3D) -> Transform3D:
 	var back: Transform3D = Transform3D(Basis(spine.basis.get_rotation_quaternion() * _to_chest), chest.origin)
 	var at: Transform3D = back * _carry.interpolate_with(_upright, _tall)
 	if on_ground:
 		at = _slid(at, clampf(0.01 - up - (at * (Vector3.UP * BLADE)).y, 0.0, KEEP))
 	if hitch > 0.0:
-		at = _slid(at, hitch).interpolate_with(_slid(chest * _carry, hitch), smoothstep(0.0, GRIP, hitch))
+		at = _slid(at, hitch).interpolate_with(_slid(back * _carry, hitch), smoothstep(0.0, GRIP, hitch))
 	return at
 
 

@@ -27,6 +27,7 @@ func run(test: Node) -> void:
 	_walk()
 	_stand()
 	_moves()
+	_armed()
 	_roll()
 	h.pad.ghost = false
 	h.pad.fake.clear()
@@ -155,6 +156,28 @@ func _moves() -> void:
 	t.ok(_sunk[0] < 0.03, "石阶上出招，踩着的脚不陷进石头", _sunk)
 	t.ok(_cut[0] < 0.03, "石阶上出招，抬着的脚不伸进石头", _cut)
 	t.ok(_knee[0] < 3.0, "石阶上出招，膝盖不往后折", _knee)
+
+
+## 拿着刀上下石阶，刀尖一格挪多少。跑起来那一圈里有两处小臂一格拧半圈，石阶上步子放得慢，画的那格常落在两格中间，插错了刀就乱甩。
+func _armed() -> void:
+	var worst: Array = [0.0]
+	for s: Array in STEPS:
+		for way: int in [1, -1]:
+			for run: bool in [false, true]:
+				for k: int in 6:
+					_put(s[0], (s[1] if way > 0 else s[2]) - way * (0.8 - k * 0.13), way)
+					h.blade.hold(true)
+					h._keep = Nums.SHEATHE
+					_hold(PackedStringArray(["right" if way > 0 else "left"] + (["run"] if run else [])))
+					var was: Vector2 = Vector2.INF
+					for i: int in 45:
+						_tick()
+						var tip: Vector3 = h.figure._sk.get_bone_global_pose(h.figure._hilt) * (Vector3.UP * 1.068)
+						var at: Vector2 = Vector2(tip.x * h.figure.face(), tip.y + h.figure.position.y)
+						if was != Vector2.INF:
+							_most(worst, at.distance_to(was), "%s %.0f %s%s 第 %d 个起点" % [s[0], s[1], "跑" if run else "走", "右" if way > 0 else "左", k], i)
+						was = at
+	t.ok(worst[0] < 0.4, "拿着刀上下石阶，刀不乱甩", worst)
 
 
 func _flat() -> void:
