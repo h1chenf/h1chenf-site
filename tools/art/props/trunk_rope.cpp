@@ -34,8 +34,6 @@ static const strand COLLAR = route({V(-0.206f, TOP + R * 2.2f, 0.092f), V(-0.176
 // 右头的提手：绳穿过两个眼，垂下来一截
 static const strand GRIP = lay({V(HX - 0.03f, 0.306f, -0.085f), V(HX + 0.010f, 0.306f, -0.082f), V(HX + 0.030f, 0.286f, -0.066f), V(HX + 0.036f, 0.244f, -0.036f), V(HX + 0.038f, 0.226f, 0.000f), V(HX + 0.036f, 0.242f, 0.034f), V(HX + 0.030f, 0.284f, 0.064f), V(HX + 0.010f, 0.306f, 0.080f), V(HX - 0.03f, 0.306f, 0.083f)}, 0.0135f, 49, 0.90f);
 static const strand GRIP2 = lay({V(-HX + 0.03f, 0.302f, -0.080f), V(-HX - 0.010f, 0.302f, -0.078f), V(-HX - 0.028f, 0.280f, -0.060f), V(-HX - 0.036f, 0.246f, -0.030f), V(-HX - 0.037f, 0.234f, 0.004f), V(-HX - 0.034f, 0.250f, 0.036f), V(-HX - 0.026f, 0.284f, 0.062f), V(-HX - 0.010f, 0.302f, 0.076f), V(-HX + 0.03f, 0.302f, 0.080f)}, 0.0135f, 50, 0.90f);
-static const strand STRING = lay({V(-0.196f, 0.330f, HZ + 0.018f), V(-0.176f, 0.318f, HZ + 0.026f), V(-0.158f, 0.296f, HZ + 0.020f), V(-0.150f, 0.276f, HZ + 0.013f)}, 0.0062f, 51, 0.85f);
-static const plank TAG{V(-0.143f, 0.217f, HZ + 0.0105f), V(0.0335f, 0.0520f, 0.0062f), 0.05f, -0.02f, -0.13f, 61, false, 0.004f, 0.0f, 0.004f, 0.5f, 0.95f};
 
 static outline eye(float w, float top, float bot, int n = 14) {              // 针眼的样子：上头圆，往下收尖
 	outline o;
@@ -87,7 +85,7 @@ static void build(v3 p, hit& h) {
 	}
 	float rp = 9.0f;
 	const strand* near_ = nullptr;
-	for (const strand* s : {&RA, &RB, &RB2, &RC, &KNOT_, &TAIL1, &TAIL2, &COLLAR, &GRIP, &GRIP2, &STRING}) {
+	for (const strand* s : {&RA, &RB, &RB2, &RC, &KNOT_, &TAIL1, &TAIL2, &COLLAR, &GRIP, &GRIP2}) {
 		hit k = rope(q, *s);
 		if (s == &RA || s == &RB || s == &RB2 || s == &RC) rp = std::fmin(rp, k.d);
 		put(h, k); (void)near_;
@@ -131,8 +129,6 @@ static void build(v3 p, hit& h) {
 			put(h, nail(q, V(PC.x - 0.004f, TOP + 0.006f, 0.196f), V(0, 1, 0), 0.0074f, 811)); put(h, nail(q, V(PC.x + 0.004f, TOP + 0.006f, 0.232f), V(0, 1, 0), 0.0074f, 812));
 		}
 		for (int i = 0; i < 6; i++) put(h, nail(q, PIN[i], V(0, 1, 0), 0.0076f, 900 + i));
-		// 名牌：字早泡没了
-		{ hit k = board(q, TAG); v3 g = into(q - TAG.c, TAG.yaw, TAG.pitch, TAG.roll); cut(k, dot(V(std::fabs(g.x), g.y, 0) - V(0.0335f, 0.034f, 0), norm(V(1, 0.9f, 0))) * -1.0f, 0.002f); cut(k, std::sqrt(sqr(g.x) + sqr(g.y - 0.038f)) - 0.0065f, 0.002f); put(h, k); }
 		// 苔：盖子靠里、板缝、绳子边上，左头多
 		if (q.y > TOP - 0.03f) {
 			float seam_ = std::fmin(std::fabs(q.z - 0.092f), std::fabs(q.z + 0.071f)), by = 0.5f * bell(seam_, 0.020f) + 0.45f * bell(rp, 0.022f) + 0.55f * step01(-0.02f, -0.24f, q.z) + 0.50f * step01(-0.05f, -0.42f, q.x) - 0.30f * step01(0.15f, 0.24f, q.z);
@@ -150,11 +146,6 @@ static float soak(v3 p) { v3 q = local(p); return 0.62f * step01(0.075f, 0.015f,
 static void stain(v3 p, v3 n, const hit& q, Paint& c) {
 	v3 l = local(p);
 	if (q.mat == WOOD) {
-		if (q.id == 61) {                                                             // 名牌：墨泡开了，往下拖成几缕
-			v3 g = into(l - TAG.c, TAG.yaw, TAG.pitch, TAG.roll);
-			float ink = step01(0.02f, 0.40f, gn(V(g.x * 70.0f, g.y * 9.0f, 1.5f), 821) + 0.4f * gn(V(g.x * 160.0f, g.y * 20.0f, 2.5f), 822)) * step01(0.030f, 0.010f, g.y) * step01(-0.052f, -0.020f, g.y);
-			c.alb = c.alb * mix(1.15f, 0.45f, ink); return;
-		}
 		// 铁锈顺着木头往下拖
 		float under = 0;
 		if (l.z > HZ - 0.02f) {

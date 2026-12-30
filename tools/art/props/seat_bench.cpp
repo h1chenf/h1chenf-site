@@ -6,7 +6,7 @@ static const float CELL = 0.0040f, LOW = 0.13f;
 #include "goods.hpp"
 
 static inline v3 local(v3 p) { return into(p - V(0.0f, -0.018f, 0.0f), 0.0f, 0.0f, -0.018f); }          // 坐的那头低
-static const float LEN = 0.780f, DEEP = 0.150f, SEAT = 0.468f, THICK = 0.076f;                                // 半长、半宽、面多高、面多厚
+static const float LEN = 0.780f, DEEP = 0.150f, SEAT = 0.468f, THICK = 0.094f;                                // 半长、半宽、面多高、面多厚
 
 // 面：上头平，底下是半根圆木，前沿顺着树皮走，不直
 static hit slab_(v3 q) {
@@ -14,14 +14,14 @@ static hit slab_(v3 q) {
 	float top = SEAT + 0.004f * gn(V(q.x * 2.1f, 0.5f, q.z * 3.0f), 701);
 	// 坐出来的坑：靠右一头，前沿也磨塌了
 	float s = (q.x - 0.455f) / 0.235f, seat = std::exp(-s * s * s * s * 0.55f - s * s * 0.45f), front = step01(-0.16f, 0.13f, q.z);
-	float dip = seat * (0.040f + 0.016f * front) * (1.0f - 0.35f * step01(0.02f, -0.15f, q.z)) * step01(LEN + 0.03f, LEN - 0.10f, q.x);
+	float dip = seat * (0.070f + 0.012f * front) * (1.0f - 0.10f * step01(0.02f, -0.15f, q.z)) * step01(LEN + 0.02f, LEN - 0.11f, q.x);      // 后沿也磨下去，涂黑了才看得见
 	top -= dip;
 	h.worn = sat(seat * 1.35f) * step01(-0.06f, 0.01f, q.y - (SEAT - THICK * 0.72f)) * step01(-0.155f, -0.09f, q.z);
 	h.b = q.y - SEAT + 0.030f;
 	float wane = 0.012f * gn(V(q.x * 2.3f, 3.5f, 0), 702) + 0.006f * gn(V(q.x * 6.5f, 3.5f, 0), 703);
 	float zf = DEEP + wane, zb = -DEEP + 0.010f * gn(V(q.x * 2.0f, 9.5f, 0), 704);
 	float mid = 0.5f * (zf + zb), half = 0.5f * (zf - zb), v = (q.z - mid) / half;
-	float bot = SEAT - THICK - 0.012f + 0.046f * sqr(v) * std::fabs(v) + 0.004f * gn(V(q.x * 4.0f, 7.5f, q.z * 6.0f), 705);        // 底下鼓着
+	float bot = SEAT - THICK - 0.012f - 0.016f * seat + 0.046f * sqr(v) * std::fabs(v) + 0.004f * gn(V(q.x * 4.0f, 7.5f, q.z * 6.0f), 705);        // 底下鼓着
 	float d = smax(q.y - top, bot - q.y, 0.010f);
 	float r = mix(0.010f, 0.030f, h.worn);                                                                                    // 前沿：坐过的地方磨得很圆
 	d = smax(d, std::fabs(q.z - mid) - half, r);
@@ -34,8 +34,8 @@ static hit slab_(v3 q) {
 struct leg { v3 a, b; float ra, rb; int id; bool twig; };
 static const leg LEGS[4] = {
 	{V(-0.585f, SEAT - 0.004f, 0.078f), V(-0.665f, -0.06f, 0.150f), 0.0270f, 0.0225f, 21, false}, {V(-0.600f, SEAT - 0.004f, -0.080f), V(-0.660f, -0.06f, -0.158f), 0.0265f, 0.0220f, 22, false},
-	{V(0.600f, SEAT - 0.060f, -0.082f), V(0.672f, -0.06f, -0.155f), 0.0268f, 0.0220f, 23, false}, {V(0.556f, SEAT - 0.066f, 0.086f), V(0.660f, -0.06f, 0.150f), 0.0235f, 0.0190f, 24, true}};
-static const leg STUB{V(0.602f, SEAT - 0.060f, 0.080f), V(0.678f, -0.06f, 0.150f), 0.0262f, 0.0215f, 25, false};          // 断了的那条，只剩上头一截
+	{V(0.600f, SEAT - 0.080f, -0.082f), V(0.672f, -0.06f, -0.155f), 0.0268f, 0.0220f, 23, false}, {V(0.556f, SEAT - 0.092f, 0.086f), V(0.660f, -0.06f, 0.150f), 0.0235f, 0.0190f, 24, true}};
+static const leg STUB{V(0.602f, SEAT - 0.082f, 0.080f), V(0.678f, -0.06f, 0.150f), 0.0262f, 0.0215f, 25, false};          // 断了的那条，只剩上头一截
 static hit leg_(v3 q, const leg& k) {
 	hit h; h.id = k.id; h.deep = k.twig ? 0.5f : 0.9f;
 	v3 ax = k.b - k.a; float L = len(ax); ax = ax * (1.0f / L);

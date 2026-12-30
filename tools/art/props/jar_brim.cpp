@@ -7,7 +7,7 @@ static const float CELL = 0.0048f, LOW = 0.20f;
 
 static const v3 LEAN = V(-0.045f, 0.0f, 0.060f);                 // 往左前方歪
 static inline v3 local(v3 p) { v3 q = p - V(0.01f, -0.055f, 0.0f); return into(q, 0.0f, LEAN.z, -LEAN.x); }
-static const float WATERY = 0.744f;                                // 水面多高（世界里的）
+static const float WATERY = 0.716f;                                // 水面多高（世界里的）：刚漫过缺口的底
 
 static outline turned() {                                         // 半边剖面：x 是离轴心多远，y 是高
 	const v3 k[] = {V(0, 0, 0), V(0.150f, 0.000f, 0), V(0.176f, 0.012f, 0), V(0.206f, 0.090f, 0), V(0.258f, 0.210f, 0), V(0.316f, 0.340f, 0), V(0.360f, 0.450f, 0), V(0.379f, 0.535f, 0), V(0.372f, 0.612f, 0), V(0.334f, 0.690f, 0), V(0.286f, 0.744f, 0), V(0.268f, 0.772f, 0),
@@ -48,8 +48,9 @@ static void build(v3 p, hit& h) {
 		k.d = shell(q);
 		float th = turn_of(q), off = wrapa(th - CHIP) * out;
 		if (q.y > 0.70f) {                                              // 缺口：磕掉的一块，断面朝里斜，一片一片的
-			float bite = std::sqrt(sqr(off / 0.078f) + sqr((q.y - 0.872f) / 0.078f)) - 1.0f;
-			bite = bite * 0.060f + 0.010f * chips(q, 0.030f, 744) + 0.004f * chips(q, 0.012f, 745);
+			// 底是斜着断的，两头高低不一样；右头断得陡，左头一级一级往上
+			float bite = std::fmax(std::fabs(off + 0.012f) - 0.150f - 0.030f * (off > 0 ? 1.0f : -0.4f), (0.786f + 0.10f * off * (off < 0 ? -1.0f : 0.35f) + 0.022f * step01(0.055f, 0.075f, off) + 0.010f * gn(V(off * 26.0f, 0.5f, 0), 754) - q.y) * 1.0f);
+			bite = smax(bite, 0.55f * (std::fabs(off) - 0.115f) + 0.80f * (0.800f - q.y), 0.010f) + 0.006f * chips(V(q.x, q.y * 0.6f, q.z), 0.075f, 744) + 0.0045f * gn(q * 42.0f, 745) + 0.0030f * gn(q * 105.0f, 755);
 			k.d = smax(k.d, -bite, 0.0025f);
 			float small = std::sqrt(sqr(wrapa(th - 0.55f) * out / 0.024f) + sqr((q.y - 0.856f) / 0.022f)) - 1.0f;      // 另外一处小的
 			k.d = smax(k.d, -(small * 0.018f + 0.005f * chips(q, 0.014f, 746)), 0.002f);
@@ -80,7 +81,7 @@ extern "C" void prepare() { cast(1.6f, false); }
 static float spill(v3 p) {
 	v3 q = local(p);
 	float th = turn_of(q), out = std::sqrt(q.x * q.x + q.z * q.z), fall = sat((0.80f - q.y) / 0.78f);
-	float off = wrapa(th - CHIP + 0.02f - 0.05f * fall) * out + 0.018f * gn(V(q.y * 3.0f, 1.5f, 0), 747), w = mix(0.052f, 0.135f, std::pow(fall, 0.7f)) * (1.0f + 0.30f * gn(V(q.y * 6.0f, 6.5f, 0), 748));
+	float off = wrapa(th - CHIP + 0.02f - 0.05f * fall) * out + 0.018f * gn(V(q.y * 3.0f, 1.5f, 0), 747), w = mix(0.105f, 0.150f, std::pow(fall, 0.7f)) * (1.0f + 0.30f * gn(V(q.y * 6.0f, 6.5f, 0), 748));
 	return step01(1.10f, 0.55f, std::fabs(off) / w + 0.30f * gn(V(off * 60.0f, q.y * 2.2f, 0), 749) + 0.16f * gn(V(off * 150.0f, q.y * 5.0f, 0), 750)) * step01(0.88f, 0.83f, q.y);
 }
 static float soak(v3 p) { return spill(p); }
@@ -109,13 +110,14 @@ static void stain(v3 p, v3 n, const hit& q, Paint& c) {
 	float edge = glaze_at(th), g = step01(edge - 0.003f, edge + 0.004f, l.y), rim = bell(l.y - edge - 0.008f, 0.007f);
 	// 釉磕掉了露出素胎：口沿、肩上最鼓的地方
 	float bare = step01(0.10f, 0.16f, gn(p * 27.0f, 764) + 0.45f * gn(p * 80.0f, 765) - 0.46f + 0.46f * bell(l.y - 0.838f, 0.016f) + 0.12f * bell(l.y - 0.545f, 0.05f));
-	float broke = step01(0.09f, 0.07f, std::fabs(wrapa(th - CHIP)) * 0.30f) * step01(0.775f, 0.79f, l.y) * step01(-0.35f, 0.15f, n.y - 0.1f) * step01(0.0025f, 0.006f, -shell(l));       // 断口：新茬，颜色浅，糙
+	float broke = step01(0.09f, 0.07f, std::fabs(wrapa(th - CHIP)) * 0.13f) * step01(0.768f, 0.780f, l.y) * step01(-0.35f, 0.15f, n.y - 0.1f) * step01(0.0025f, 0.006f, -shell(l));       // 断口：新茬，颜色浅，糙
 	g *= 1.0f - std::fmax(bare, broke);
 	float mott = 1.0f + 0.35f * gn(p * V(16, 7, 16), 766) + 0.20f * gn(p * V(60, 26, 60), 767);
 	v3 gl = V(0.125f, 0.118f, 0.098f) * mott * (1.0f - 0.45f * rim);
 	c.alb = mix(c.alb, gl * mix(1.0f, 0.62f, wet), g);
-	c.rough = mix(c.rough, mix(0.27f, 0.20f, wet) + 0.10f * sat(gn(p * 40.0f, 768)), g);
-	c.damp = mix(c.damp, mix(0.10f, 0.45f, wet), g);
+	// 釉老了：起了一层雾，一片糙一片还剩点亮，细麻点到处都是
+	c.rough = mix(c.rough, mix(0.56f, 0.40f, wet) + 0.16f * gn(p * 11.0f, 773) + 0.14f * gn(p * 60.0f, 768), g);
+	c.damp = mix(c.damp, mix(0.06f, 0.32f, wet), g);
 	if (broke > 0.01f) { c.alb = mix(c.alb, V(0.33f, 0.30f, 0.26f) * (0.9f + 0.3f * gn(p * 90.0f, 769)) * mix(1.0f, 0.55f, wet), broke); c.rough = mix(c.rough, 0.90f, broke); }
 	// 下半截素胎：窑火熏的一块深一块浅，水碱一道横线
 	c.alb = c.alb * mix(1.0f, 0.80f + 0.38f * step01(-0.25f, 0.30f, gn(V(cc * 1.3f, l.y * 2.4f, ss * 1.3f), 770)), 1.0f - g);

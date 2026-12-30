@@ -333,7 +333,7 @@ static inline float lay_of(float around, float along, float r) {   // 三股拧�
 // 粗布：横竖的线粗细不匀，隔一段鼓一个线结；补丁和针脚各件自己写 stitched()
 static inline float weave(const hit& q) {
 	float a = gn(V(q.t * 70.0f, q.a * 330.0f, 0.5f), 771), b = gn(V(q.t * 330.0f, q.a * 70.0f, 4.5f), 772), slub = std::fmax(gn(V(q.t * 45.0f, q.a * 260.0f, 8.5f), 773) - 0.25f, 0.0f);
-	return 0.00050f * a + 0.00050f * b - 0.0012f * slub;
+	return std::fmin(q.deep, 1.0f) * (0.00050f * a + 0.00050f * b - 0.0012f * slub);                    // 上过油的布纱眼糊住了，把 deep 写小
 }
 static float stitched(const hit& q);
 #ifndef SEWN
@@ -381,7 +381,7 @@ static float skin(v3 p) {
 	case OWN: d += own_in(p, q); break;
 #endif
 	case MOSS: d += 0.0020f - 0.0052f * moss_up(p); return d;
-	case MUD: d += 0.0024f * gn(p * 60.0f, 801) + 0.0009f * gn(p * 170.0f, 802) - 0.0045f * step01(0.30f, 0.12f, worley(p * 85.0f, 803).f1) * (rnd(worley(p * 85.0f, 803).id) < 0.30f ? 1.0f : 0.0f); return d;
+	case MUD: d += 0.0024f * gn(p * 60.0f, 801) + 0.0009f * gn(p * 170.0f, 802) - 0.0026f * step01(0.30f, 0.12f, worley(p * 85.0f, 803).f1) * (rnd(worley(p * 85.0f, 803).id) < 0.16f ? 1.0f : 0.0f); return d;
 	default: return d;
 	}
 	float m = moss_on(p, V(0, 0.6f, 0), q.mat);
@@ -409,7 +409,7 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 		t *= (1.0f + 0.60f * edge) * mix(1.0f, 0.18f, cave);
 		a = mix(V(0.97f, 1.0f, 1.03f), V(1.14f, 1.0f, 0.82f), step01(-0.1f, 0.4f, gn(V(q.a * 4.0f, q.t * 1.7f + s, q.b * 4.0f), 533)) * 0.7f) * t;
 		a = mix(a, a * 0.45f, kn * 0.8f + 0.5f * rim);
-		a = mix(a, a * 0.20f, checks(q));
+		a = mix(a, a * 0.20f, checks(q) * std::fmin(1.0f, 1.25f * q.deep));
 		float comb = gn(V(q.a * 60.0f, q.t * 1.8f + s, q.b * 60.0f), 534) + 0.6f * gn(V(q.a * 16.0f, q.t * 1.2f + s, q.b * 16.0f), 535);
 		// 朝天的面淋透了：深，滑一阵涩一阵；立着的、背雨的面还干着，灰白
 		float up = step01(0.25f, 0.85f, n.y + 0.20f * comb), w = sat(step01(0.30f, 0.72f, wet * (1.0f + 0.9f * comb)));
