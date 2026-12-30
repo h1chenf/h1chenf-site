@@ -61,16 +61,28 @@ static float under(v3 q) {
 	return smax(smax(plan(q.x, q.z) - 0.004f, top, 0.008f), -q.y - 0.1f, 0.01f);
 }
 static void pad() {
-	sheet c; c.stiff = 0.22f; c.thick = 0.0100f; c.stretch = 0.4f; c.rub = 0.75f; c.floor_y = -1.0f;
+	sheet c; c.stiff = 0.085f; c.thick = 0.0100f; c.stretch = 0.4f; c.rub = 0.75f; c.floor_y = -1.0f;
 	float a = 0.22f; v3 ex = V(std::cos(a), 0, std::sin(a)), ez = V(-std::sin(a), 0, std::cos(a));
 	c.flat(NX, NY, SP, V(-0.004f, H + 0.040f, 0.062f) - ex * (NX * SP * 0.5f) - ez * (NY * SP * 0.5f), ex, ez);
 	c.fall(1500, under, [&](int t) { if (t == 900) c.damp = 0.985f; });
 	CLOTH_.add(c); CLOTH_.take(0.0042f, 0.0031f);
 }
-static float stitched(const hit& q) {                                   // 三层布纳在一起的：一行一行的针脚，边上包了一道
-	float e = std::fmin(std::fmin(q.t, (NX - 1) * SP - q.t), std::fmin(q.a, (NY - 1) * SP - q.a)), row = q.a / 0.031f; row = std::fabs(row - std::floor(row) - 0.5f) * 0.031f;
-	float f = q.t / 0.0135f; f = std::fabs(f - std::floor(f) - 0.5f);
-	return 0.0026f * bell(row, 0.0050f) * (0.55f + 0.45f * step01(0.10f, 0.30f, f)) - 0.0016f * step01(0.020f, 0.017f, e);
+struct quilt { float line, along, in, hem; };                            // line 离最近一行针脚多远；along 在这行上走到第几针；in 1 在补丁里；hem 离补丁边多远
+static quilt sewn(const hit& q) {
+	quilt u; float a = q.a + 0.0055f * gn(V(q.t * 8.0f, q.a * 3.0f, 2.5f), 744), v = a / 0.046f; int row = (int)std::floor(v);           // 手纳的：行距大，走得弯
+	u.line = (v - row - 0.5f) * 0.046f; u.along = q.t / 0.0128f + 0.7f * rnd1(row, 745) + 0.25f * gn(V(q.t * 30.0f, row, 0.5f), 746);
+	float x = q.t - 0.262f, y = q.a - 0.452f, c = std::cos(0.16f), s = std::sin(0.16f);                                                     // 前头耷拉下来那片上补过一块
+	u.hem = std::fmin(0.047f - std::fabs(c * x + s * y), 0.039f - std::fabs(-s * x + c * y)) + 0.0018f * gn(V(q.t * 55.0f, q.a * 55.0f, 0.5f), 747); u.in = step01(-0.0008f, 0.0008f, u.hem); return u;
+}
+static float stitched(const hit& q) {                                   // 三层布纳在一起的：一针扎下去一个小坑，坑跟坑中间的布鼓着、起皱；边上包了一道
+	float e = std::fmin(std::fmin(q.t, (NX - 1) * SP - q.t), std::fmin(q.a, (NY - 1) * SP - q.a)); quilt u = sewn(q);
+	float f = std::fabs(u.along - std::floor(u.along) - 0.5f), dip = step01(0.10f, 0.34f, f), n = std::fabs(u.line);                       // dip 1 线扎下去的地方，0 露在面上的那一针
+	float puff = 0.0027f * bell(n, 0.0092f) * mix(0.66f, 1.0f, dip) + 0.0009f * std::cos(6.2831853f * u.along) * bell(n - 0.006f, 0.0085f);
+	float thread = -0.0013f * step01(0.0016f, 0.0008f, n) * step01(0.36f, 0.26f, f);                                                       // 露出来的线
+	float crum = 0.0016f * gn(V(q.t * 34.0f, q.a * 15.0f, 3.5f), 748) + 0.0008f * gn(V(q.t * 80.0f, q.a * 44.0f, 5.5f), 749);
+	float whip = (q.t * 1.0f + q.a * 1.0f) / 0.0105f; whip = std::fabs(whip - std::floor(whip) - 0.5f);
+	float patch = -0.0017f * u.in + 0.0020f * bell(u.hem - 0.0045f, 0.0020f) * step01(0.16f, 0.30f, whip) - 0.0012f * step01(0.0062f, 0.0050f, std::fabs(u.hem - 0.001f)) * step01(0.20f, 0.12f, whip);
+	return mix(puff + thread, 0.35f * puff, u.in) + crum + patch - 0.0019f * step01(0.019f, 0.015f, e) + 0.0016f * bell(e - 0.0205f, 0.0022f);
 }
 static void build(v3 p, hit& h) {
 	v3 q = local(p);
@@ -88,7 +100,7 @@ static void build(v3 p, hit& h) {
 	}
 	put(h, w);
 	if (far < 0.14f) {
-		hit c = cloth(q, CLOTH_, 1, 0.62f);
+		hit c = cloth(q, CLOTH_, 1, 0.86f);
 		if (std::fabs(c.d) < 0.010f && c.t + c.a > 0) { cut(c, std::fmin(c.t, (NX - 1) * SP - c.t) - 0.004f - 0.003f * gn(V(c.a * 60.0f, 0.5f, 0), 742), 0.002f); cut(c, std::fmin(c.a, (NY - 1) * SP - c.a) - 0.004f - 0.003f * gn(V(c.t * 60.0f, 3.5f, 0), 743), 0.002f); }
 		put(h, c);
 	}
@@ -121,7 +133,8 @@ static void stain(v3 p, v3 n, const hit& q, Paint& c) {
 	v3 l = local(p);
 	if (q.mat == CLOTH) {                                                    // 坐的地方磨薄了，油亮；边上那道包边颜色深
 		float e = std::fmin(std::fmin(q.t, (NX - 1) * SP - q.t), std::fmin(q.a, (NY - 1) * SP - q.a)), up = step01(0.4f, 0.85f, n.y);
-		c.alb = c.alb * mix(1.0f, 0.50f, step01(0.020f, 0.017f, e)) * mix(1.0f, 0.70f, up); c.rough = mix(c.rough, 0.62f, 0.7f * up);
+		quilt u = sewn(q); float dirt = bell(std::fabs(u.line), 0.0060f) * (1.0f - u.in);
+		c.alb = c.alb * mix(1.0f, 0.55f, step01(0.020f, 0.016f, e)) * mix(1.0f, 0.74f, up) * (1.0f - 0.34f * dirt) * mix(1.0f, 1.32f, u.in) * (1.0f + 0.22f * gn(V(q.t * 9.0f, q.a * 9.0f, 6.5f), 750)); c.rough = mix(c.rough, 0.70f, 0.5f * up);
 		return;
 	}
 	if (q.mat != WOOD) return;

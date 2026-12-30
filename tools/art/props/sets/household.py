@@ -18,7 +18,7 @@ SETS = {
     'zc_trunk_new': one('trunk_new', 8000, 0.0040, 0.66, 0.22),
     'zc_trunk_pair': one('trunk_pair', 9500, 0.0048, 0.70, 0.25),
     'zc_trunk_sunk': one('trunk_sunk', 8600, 0.0044, 1.10, 0.30, thick=True),
-    'zc_sticks': one('sticks_stand', 6500, 0.0046, 1.46, 0.25),
+    'zc_sticks': one('sticks_stand', 8000, 0.0040, 1.46, 0.25, focus=[(0.20, 0.42, 2.4), (-0.34, -0.14, 1.7)]),          # 弯头、丫杈顶着天看得见，多分些面
     'zc_jar_broken': one('jar_half', 6000, 0.0050, 0.74, 0.30),
     'zc_seat_stool': one('seat_stool', 5500, 0.0036, 0.50, 0.20),
     'zc_cart_stuck': one('cart_stuck', 13000, 0.0070, 1.32, 0.30, size=2048),

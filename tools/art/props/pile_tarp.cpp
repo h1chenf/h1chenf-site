@@ -8,10 +8,13 @@ static const float CELL = 0.0085f, LOW = 0.22f;
 
 struct bx { v3 c, r; float yaw, roll; int id; };
 static const bx B[] = {
-	{V(-0.330f, 0.265f, -0.040f), V(0.430f, 0.285f, 0.290f), 0.05f, 0.0f, 11}, {V(-0.290f, 0.745f, -0.070f), V(0.300f, 0.195f, 0.225f), -0.13f, 0.0f, 12}, {V(-0.335f, 1.025f, -0.060f), V(0.165f, 0.085f, 0.135f), 0.30f, 0.0f, 13},
-	{V(0.540f, 0.215f, 0.020f), V(0.370f, 0.235f, 0.270f), -0.10f, 0.0f, 14}, {V(0.545f, 0.540f, -0.060f), V(0.235f, 0.090f, 0.185f), 0.24f, 0.0f, 15}, {V(-1.050f, 0.400f, -0.020f), V(0.190f, 0.420f, 0.225f), 0.14f, 0.055f, 16}};
+	{V(-0.330f, 0.265f, -0.040f), V(0.430f, 0.285f, 0.290f), 0.05f, 0.0f, 11}, {V(-0.290f, 0.745f, -0.070f), V(0.300f, 0.195f, 0.225f), -0.13f, 0.030f, 12}, {V(-0.335f, 1.025f, -0.060f), V(0.165f, 0.085f, 0.135f), 0.30f, -0.075f, 13},
+	{V(0.540f, 0.215f, 0.020f), V(0.370f, 0.235f, 0.270f), -0.10f, 0.0f, 14}, {V(0.545f, 0.540f, -0.060f), V(0.235f, 0.090f, 0.185f), 0.24f, -0.055f, 15}, {V(-1.050f, 0.400f, -0.020f), V(0.190f, 0.420f, 0.225f), 0.14f, 0.055f, 16}};
 static inline v3 in_box(v3 p, const bx& b) { return into(p - b.c, b.yaw, 0.0f, -b.roll); }
-static float boxes(v3 p) { float d = 9.0f; for (const bx& b : B) d = std::fmin(d, brick(in_box(p, b), b.r, 0.012f)); return d; }
+static float boxes(v3 p) {
+	float d = 9.0f; for (const bx& b : B) d = std::fmin(d, brick(in_box(p, b), b.r, 0.012f));
+	v3 l = p - V(-0.066f, 1.000f, -0.030f), r = V(0.096f, 0.074f, 0.150f), u = V(l.x / r.x, l.y / r.y, l.z / r.z); return std::fmin(d, (len(u) - 1.0f) * 0.074f);          // 箱子顶上还塞着一个软包袱，不全是方的
+}
 // 看得见的那只箱子：四面横板，一块一块的
 static inline float hollow(v3 l) { return brick(l - V(0.075f, -0.005f, 0.150f), V(0.215f, 0.180f, 0.098f), 0.010f); }        // 前脸后头掏空的一块
 static hit crate(v3 p, const bx& b, int rows) {
@@ -53,7 +56,7 @@ static const hoop_ HP[2] = {taut(TX[0], 0.600f, -0.560f), taut(TX[1], 0.620f, -0
 
 // 油布：一开头就顺着箱子一级一级折好（只在左右方向折，布没拉长），再让前后两头垂下来
 static const float SP = 0.0235f, ST = 0.0085f;
-static const v3 STEP[] = {V(-2.27f, 0.885f, 0), V(-0.775f, 0.885f, 0), V(-0.760f, 0.610f, 0), V(-0.650f, 0.610f, 0), V(-0.640f, 0.990f, 0), V(-0.560f, 0.990f, 0), V(-0.550f, 1.160f, 0), V(-0.118f, 1.160f, 0), V(-0.108f, 0.990f, 0), V(0.062f, 0.990f, 0),
+static const v3 STEP[] = {V(-2.27f, 0.885f, 0), V(-0.775f, 0.885f, 0), V(-0.760f, 0.610f, 0), V(-0.650f, 0.610f, 0), V(-0.640f, 0.990f, 0), V(-0.560f, 0.990f, 0), V(-0.550f, 1.160f, 0), V(-0.118f, 1.160f, 0), V(-0.108f, 1.090f, 0), V(0.062f, 1.090f, 0),
 	V(0.074f, 0.610f, 0), V(0.150f, 0.605f, 0), V(0.165f, 0.505f, 0), V(0.240f, 0.505f, 0), V(0.250f, 0.680f, 0), V(0.850f, 0.680f, 0), V(0.862f, 0.500f, 0), V(1.120f, 0.500f, 0)};
 static float along(float s, v3* at) {                                // 顺着这条折线走 s 米到哪儿；答全长
 	float l = 0; const int n = sizeof STEP / sizeof STEP[0]; if (at) *at = STEP[n - 1];
