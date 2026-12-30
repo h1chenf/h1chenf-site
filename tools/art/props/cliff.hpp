@@ -8,6 +8,7 @@
 #include "erode.hpp"
 #include <cstdlib>
 
+static inline int clampi(int x, int a, int b) { return x < a ? a : (x > b ? b : x); }
 static const float SHELF = -0.60f;                          // 路底下的台面
 // 先看形的时候格子放粗（DRAFT=1），出成品用细的
 static inline bool draft() { const char* s = std::getenv("DRAFT"); return s && s[0] && s[0] != '0'; }
@@ -29,6 +30,11 @@ static inline float inside(v3 p, const plane* q, int n, float k = 0.0f) {
 	return r;
 }
 static inline float carve(float d, float hole, float k = 0.02f) { return smax(d, -hole, k); }      // 掰掉一块
+// 崖的两头、断面的边不许是一条直线：顺着高低一级一级进进出出，一级约 h 米高，每级自己再歪一点。返回 0 到 1
+static inline float notches(float y, float h, int seed) {
+	float t = y / h; int i = (int)std::floor(t); float f = t - i;
+	return mix(rnd1(i, seed), rnd1(i + 1, seed), step01(0.80f, 0.97f, f)) + 0.22f * (f - 0.5f) * (rnd1(i, seed + 7) - 0.35f);
+}
 // 断面不是镜子一样平的：大的弯一点，小的再弯一点
 static inline v3 warped(v3 p, float big, float amt, int s) {
 	v3 q = p * (1.0f / big);
@@ -134,12 +140,14 @@ template <class T> static int split_(shards& s, float* lo, float* hi, uint32_t h
 	return id;
 }
 template <class T> static shards shatter(v3 at, v3 half, v3 up, float yaw_deg, const chop& c, int seed, T broken) {
+	if (const char* e = std::getenv("SEED")) seed += 100 * std::atoi(e);                 // 挑哪一种劈法：SEED=1、2、3… 各看一眼
 	jointed j = grain(up, yaw_deg, V(1, 1, 1), V(0, 0, 0), seed);
 	shards s; s.rt = j.rt; s.up = j.up; s.fw = j.fw; s.o = at; s.bend = c.bend; s.seed = seed;
 	float lo[3] = {-half.x, -half.y, -half.z}, hi[3] = {half.x, half.y, half.z};
 	split_(s, lo, hi, mixh(seed * 7919 + 13), {}, c, broken);
 	return s;
 }
+static float CAP = 0.45f;                                          // 离这儿比 CAP 米还远的邻居不问：填格子只要跟前这一点准。pour() 按格子大小自己定
 template <class S> static float piece_(const shards& s, int i, v3 q, v3 p, const S& shape) {
 	const shards::node& n = s.a[i];
 	if (n.axis < 0) return shape(p + s.rt * n.sx + s.up * n.sy + s.fw * (n.c0 + n.tx * q.x + n.ty * q.y));
@@ -150,6 +158,7 @@ template <class S> static float piece_(const shards& s, int i, v3 q, v3 p, const
 		near = std::fmax(near, std::fmin(n.wide * how * sat(1.0f + near / n.deep) - h, near + n.deep * how));
 	}
 	if (h >= n.reach || h >= std::fabs(near)) return near;            // 邻居那块够不着这儿
+	if (h >= CAP) return clampf(near, -h, h);                         // 没去问，只敢说最近不过 h
 	float far = piece_(s, n.kid[a <= 0], q, p, shape);
 	return near < 0 ? std::fmax(near, -(far > 0 ? h : std::sqrt(h * h + far * far))) : std::fmin(near, far < 0 ? h : std::sqrt(h * h + far * far));
 }
@@ -221,11 +230,35 @@ static inline float jut(const field& f, v3 p, float reach) {
 	return (m / 6.0f - f.at(p)) / reach;
 }
 
-// 淋雨只记“磨掉了多少”，再加回没磨过的形状上：直接用淋过的格子，利的棱早糊圆了
+// fill() 的快版：六格一大块、三格一小块、一格，三级地问，离表面远的整块填一个数
+template <class T> static void pour(field& f, v3 lo, v3 hi, float cell, T fn, float slack = 1.5f) {
+	f.size(lo, hi, cell);
+	const int M = 6, S = 3;
+	const float big = M * f.h * 0.87f, mid = S * f.h * 0.87f, far = big * std::fmax(slack, 1.3f) + 0.012f, close = mid * std::fmax(slack, 1.3f) + 0.012f, was = CAP;
+	auto shy = [](float d, float r) { return d > 0 ? std::fmax(d - r, r * 0.2f) : std::fmin(d + r, -r * 0.2f); };                      // 整块填一个数时按离表面最近的那个角算，宁可报近
+	CAP = far * 1.03f;
+	#pragma omp parallel for schedule(dynamic, 1) collapse(2)
+	for (int K = 0; K < f.nz; K += M) for (int J = 0; J < f.ny; J += M) for (int I = 0; I < f.nx; I += M) {
+		const float c = fn(f.o + V(I + M * 0.5f, J + M * 0.5f, K + M * 0.5f) * f.h); const bool skip = std::fabs(c) > far;
+		for (int kk = K; kk < std::min(K + M, f.nz); kk += S) for (int jj = J; jj < std::min(J + M, f.ny); jj += S) for (int ii = I; ii < std::min(I + M, f.nx); ii += S) {
+			const float a_ = skip ? c : (float)fn(f.o + V(ii + S * 0.5f, jj + S * 0.5f, kk + S * 0.5f) * f.h); const bool pass = skip || std::fabs(a_) > close; const float e = shy(a_, skip ? big : mid);
+			for (int k = kk; k < std::min(kk + S, f.nz); k++) for (int j = jj; j < std::min(jj + S, f.ny); j++) for (int i = ii; i < std::min(ii + S, f.nx); i++) {
+				float rim = std::max({3.0f - i, 3.0f - (f.nx - 1 - i), 3.0f - (f.ny - 1 - j), 3.0f - k, 3.0f - (f.nz - 1 - k)}) * f.h;
+				float v = pass ? e : (float)fn(f.o + V((float)i, (float)j, (float)k) * f.h);
+				if (!(v > -1e6f && v < 1e6f)) { std::fprintf(stderr, "形状函数算坏了\n"); std::abort(); }
+				f.a[((size_t)k * f.ny + j) * f.nx + i] = std::max(v, rim);
+			}
+		}
+	}
+	CAP = was;
+}
+
+// 淋雨只记“磨掉了多少”，再加回没磨过的形状上：直接用淋过的格子，利的棱早糊圆了。keep = 没淋过的那一份也留下
 static field WORN;
-template <class S, class T> static void storm(const box& B, float cell, S shape, int n, int steps, float bite, float wide, float fade, int seed, T where) {
+template <class S, class T> static void storm(const box& B, float cell, S shape, int n, int steps, float bite, float wide, float fade, int seed, T where, float slack = 1.5f, field* keep = nullptr) {
 	field f;
-	fill(f, B.lo, B.hi, cell, shape, 1.5f);
+	pour(f, B.lo, B.hi, cell, shape, slack);
+	if (keep) *keep = f;
 	WORN = f;
 	erode(f, n, steps, bite, wide, fade, 0.55f, seed, where);
 	#pragma omp parallel for

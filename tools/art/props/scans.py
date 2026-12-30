@@ -9,7 +9,8 @@ from PIL import Image
 Image.MAX_IMAGE_PIXELS = None
 
 WANT = {'marble_cliff_05': '4k', 'marble_cliff_04': '4k', 'marble_cliff_03': '4k', 'marble_cliff_02': '4k', 'marble_cliff_01': '4k', 'dark_rock_02': '4k', 'dark_rock': '4k',
-        'rock_face_03': '4k', 'lichen_rock': '4k', 'dry_riverbed_rock': '4k'}
+        'rock_face_03': '4k', 'lichen_rock': '4k', 'dry_riverbed_rock': '4k',
+        'excavated_soil_wall': '2k', 'brown_mud_03': '2k', 'damp_sand': '2k', 'damp_beach_sand_02': '2k', 'muddy_tracks': '2k'}
 HOME = os.environ.get('TAPER_SCANS', os.path.expanduser('~/.cache/taper-tools/scans'))
 
 

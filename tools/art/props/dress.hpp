@@ -3,8 +3,15 @@
 #pragma once
 #include "cliff.hpp"
 #include "scan.hpp"
+#include <chrono>
 
-static inline int clampi(int x, int a, int b) { return x < a ? a : (x > b ? b : x); }
+// 掉下来的石块自己翻过身，石纹也得跟着翻：有这种石块的 .cpp 先写 #define OWN_TURN 和自己的 turned(p, n)，返回在石块自己坐标里的位置，n 也转过去
+#ifndef OWN_TURN
+static inline v3 turned(v3 p, v3&) { return p; }
+#endif
+// 哪儿是掉下来的石块、哪儿是崖：apart(p) = 离石块多远 - 离崖多远，先记进一层粗格子，用的时候只看正负，两种石纹正好在交界的凹缝里换
+template <class T> static field whose(T apart, float cell = 0.05f) { field f; fill(f, BOX.lo, BOX.hi, cell, apart, 40.0f); return f; }
+
 static float LOD_G = 99.0f;                                    // 格子里已经贴到多细了；剩下更细的烘贴图时再补。草稿里一点没贴，全在后头补
 static float EDGE = 1.0f;                                     // 棱上崩得多厉害
 static inline float dress(float d, const field& near, v3 p) {
@@ -13,7 +20,8 @@ static inline float dress(float d, const field& near, v3 p) {
 	float e = std::fmax(jut(near, p, 0.08f), 0.8f * jut(near, p, 0.18f)), edge = EDGE * step01(0.05f, 0.24f, e + 0.14f * gn(p * 2.3f, 501));
 	d += edge * (0.080f * std::fmax(chips(p * V(1.0f, 1.25f, 1.0f), 0.23f, 503) + 0.10f, 0.0f) + 0.026f * std::fmax(chips(p, 0.090f, 505) + 0.15f, 0.0f));          // 棱上一片一片崩掉
 	d += 0.020f * chips(p * V(1.0f, 0.72f, 1.0f), 0.62f, 517);
-	return d - MAIN().high(p, n, LOD_G);
+	v3 q = turned(p, n);
+	return d - MAIN().high(q, n, LOD_G);
 }
 // 细刺、薄得透光的尖片去掉：数一数周围 R 米见方里有几成是石头，平面上是一半，方角的尖上是八分之一，比这还少的就是刺，削掉。棱角不动
 static void trim(field& f, float R, float least = 0.095f) {
@@ -40,19 +48,29 @@ static void trim(field& f, float R, float least = 0.095f) {
 	for (size_t i = 0; i < a.size(); i++) if (std::fabs(f.a[i]) < 0.25f) f.a[i] = std::max(f.a[i], 4.0f * R * (least - a[i]));
 }
 struct work { float rough, fine, slack; float per, bite, wide, run; };        // 大雨的格子、细格子（米）、形状函数虚报几倍；大雨一平米多少滴、一口多深、多宽、冲多远
+static inline double now_() { static const auto t0 = std::chrono::steady_clock::now(); return std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count(); }
+static inline void tell(const char* what) { if (std::getenv("TELL")) std::fprintf(stderr, "    %6.1f 秒 %s\n", now_(), what); }
 template <class S, class T> static void quarry(const box& all, const work& k, S base, T where) {
 	const box B = part(all);
+	if (std::getenv("TAPER_FORM")) { pour(G, B.lo, B.hi, std::fmax(0.030f, std::fmax(B.hi.x - B.lo.x, B.hi.y - B.lo.y) / 190.0f), base, k.slack); keep_big(G); redistance(G, 4); return; }                     // 只要个粗壳：不淋雨，几秒
 	const float c = draft() ? k.rough * 1.15f : k.rough;
-	storm(B, c, base, drops(B, k.per), 230, k.bite, k.wide, k.run, 1, where);
-	if (draft()) { fill(G, B.lo, B.hi, c, [&](v3 p) { return base(p) + WORN.at(p); }, k.slack); trim(G, 0.085f); redistance(G, 4); return; }
 	field near;
-	fill(near, B.lo, B.hi, k.rough, base, k.slack);
+	tell("开工");
+	storm(B, c, base, drops(B, k.per), 230, k.bite, k.wide, k.run, 1, where, k.slack, &near);
+	tell("大雨淋完");
+	if (draft()) {
+		#pragma omp parallel for
+		for (size_t i = 0; i < near.a.size(); i++) near.a[i] += WORN.a[i];
+		G = std::move(near); trim(G, 0.085f); keep_big(G); redistance(G, 4); return;
+	}
 	redistance(near, 4);
 	soften(near, 2, 0.6f, [](v3) { return 1.0f; });
 	LOD_G = MAIN().lod(k.fine);
-	fill(G, B.lo, B.hi, k.fine, [&](v3 p) { return dress(base(p) + WORN.at(p), near, p); }, k.slack + 0.4f);
+	pour(G, B.lo, B.hi, k.fine, [&](v3 p) { return dress(base(p) + WORN.at(p), near, p); }, k.slack + 0.4f);
+	tell("细格子填完");
 	drizzle(G, drops(B, k.per * 7.0f), 260, k.bite * 0.2f, k.fine * 2.7f, 0.65f, 0.012f, 2, where);
 	trim(G, 0.065f);
 	keep_big(G);
 	redistance(G, 5);
+	tell("小雨淋完");
 }

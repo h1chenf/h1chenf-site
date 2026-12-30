@@ -96,3 +96,15 @@ struct coat {
 	float tone(v3 p, v3 n, float lod_ = 0) const { return three(p, n, [&](float u, float v) { return sqr(s.read(s.l, u, v, lod_) / 255.0f); }) / 0.30f; }        // 1 = 平均那么亮
 	float rough(v3 p, v3 n, float lod_ = 0) const { return three(p, n, [&](float u, float v) { return s.read(s.r, u, v, lod_) / 255.0f; }) - s.rgh; }              // 比平均糙多少
 };
+
+// 土：立着的面贴一张，平着的面贴另一张，用起来跟 coat 一样
+struct earth {
+	coat wall, flat; float from, to;                                      // 朝上几成开始换、换完
+	static float w(v3 n, float a, float b) { return step01(a, b, n.y); }
+	template <class F, class H> static float both(float k, F a, H b) { return k < 0.01f ? a() : (k > 0.99f ? b() : mix(a(), b(), k)); }
+	float lod(float width) const { return wall.lod(width); }
+	float shift() const { return std::log2(wall.texel() / flat.texel()); }
+	float high(v3 p, v3 n, float l = 0) const { return both(w(n, from, to), [&] { return wall.high(p, n, l); }, [&] { return flat.high(p, n, std::fmax(l + shift(), 0.0f)); }); }
+	float tone(v3 p, v3 n, float l = 0) const { return both(w(n, from, to), [&] { return wall.tone(p, n, l); }, [&] { return flat.tone(p, n, l); }); }
+	float rough(v3 p, v3 n, float l = 0) const { return both(w(n, from, to), [&] { return wall.rough(p, n, l); }, [&] { return flat.rough(p, n, l); }); }
+};
