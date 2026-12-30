@@ -1,0 +1,87 @@
+"""地底三屏的看样清单：python3 /tmp/scenes.py 写到 stage/specs/。三屏一个路数：一柱宽光落在人身后，水面反上来的光托着头顶那片石头，两边的洞壁只到七成高。"""
+import json, os
+import sys
+OUT = sys.argv[1] if len(sys.argv) > 1 else '/home/user/h1chenf-site/tools/art/props/stage/specs/'
+G = {"tex": "@TEX@/zc_grain_dark_rock_02.png", "tile": 2.0, "bump": 0.6, "tone": 0.5}
+def it(n, x, y, z, **k):
+    return {"glb": f"@MODELS@/{n}.glb", "tex": "@TEX@", "at": [x, y, z], "damp": 1, "wet": 0.6, "grain": G, **k}
+def water(n, x): return {"glb": f"@MODELS@/{n}.glb", "at": [x, 0, 0], "water": True}
+def up(x, to_y, power, wide=24, z=6.0, to_x=None, to_z=-1.0, soft=0.8):          # 水面反上来的光：从水沿前头往上照，不照水，带水纹
+    return {"from": [x, -0.5, z], "to": [x if to_x is None else to_x, to_y, to_z], "power": power, "wide": wide, "soft": soft, "shaft": 0.0, "dry": True, "size": 0.0, "ripple": 0.6, "gloss": 0.15, "blur": 5.0}
+def wall(x, power=1.1): return up(x, 0.9, power, 17, 5.0, to_z=-2.6, soft=1.0)       # 洞壁只照到七成高
+def air(beams, at, **k): return {**{"beams": beams, "beam": at, "haze": 0.03, "fog_z": [-17.5, 0.0], "low": 0.018, "spill": 1.2, "spill_fog": 1.7, "spill_far": 20.0, "spill_y": 2.0, "spill_gloss": 0.6}, **k}
+def shore(kind, order):          # 水边一排四米一块：(正中在哪, 哪一块, 左右翻不翻)。一屏里挨着的不重样
+    out = []
+    for x, tail, flip in order:
+        n = 'zc_rim_' + kind + ('_' + tail if tail else ''); k = {"flip": True} if flip else {}
+        out.append(it(n, x, 0, 0, **k))
+        if kind == 'dam':
+            out.append({**water(n + '_water', x), **k})
+    return out
+SIDES = [[-13.4, 3.0, -4.6, 7, 14, 4], [13.6, 3.0, -3.6, 7, 14, 3]]
+LAND = {"water": -0.62, "water_z": [-0.6, 16.0], "mirror": 3.0}
+S = {}
+# 斜顶压下来，底下是薄石檐
+S['cave_slope'] = {"land": {**LAND, "mirror": 2.4}, "air": air([
+    {"from": [5.0, 13.0, -9.5], "to": [1.2, 0.0, -7.5], "power": 14, "wide": 28, "shaft": 1.6, "gloss": 0.25},
+    {"from": [3.6, 4.4, -8.6], "to": [0.4, -0.3, 1.0], "power": 0.6, "wide": 24, "soft": 1.0, "shaft": 0.1, "gloss": 0.1},
+    {"from": [-4.2, 5.2, 6.6], "to": [-0.4, -0.3, 1.0], "power": 0.7, "wide": 24, "soft": 1.0, "shaft": 0.0, "dry": True, "gloss": 0.3},
+    up(-3.6, 4.6, 4.2, z=6.2, to_x=-1.9, wide=24), up(1.6, 3.2, 3.3, z=5.8, to_x=1.2, to_z=-1.2, wide=22), wall(5.9, 2.4), wall(-8.6, 2.0)], [1.4, -7.5], spill_gloss=0.25, spill_fog=1.05),
+    "rocks": SIDES + [[6.9, 6.5, -1.4, 6.8, 5.4, 3.6, 5, 0.3], [7.3, 3.4, -4.6, 5.0, 7.4, 2.0, 8, 0.2], [10.2, 4.0, -3.4, 4.6, 10.0, 2.0, 9, 0.1], [-3.2, 9.0, -0.8, 12, 4.4, 4.6], [1.8, 8.0, -1.5, 9.0, 3.6, 3.2], [3.2, 6.7, -1.7, 4.4, 2.6, 2.8], [3.4, 6.7, -4.3, 5.0, 3.0, 1.6], [-9.5, 9.4, -9.5, 16, 3.4, 9], [12.5, 8.6, -9.5, 14, 3.4, 9]],
+    "water": [], "items": shore('shelf', [(-8, '', 0), (-4, 'bay', 0), (0, 'nose', 0), (4, '', 1), (8, 'bay', 1)]) + [it("zc_roof_slope", -0.4, 0, 0), it("zc_roof_step", -8.3, 0.75, -0.3), it("zc_mite_snap", -4.6, 0, -1.3), it("zc_cavewall_fall", 6.0, 0, -2.3), it("zc_cavewall_scoop", -8.6, 0, -2.4)],
+    "shots": [{"name": "slope_play", "view": 10.5, "at": [-0.6, 0, 0], "hero": [1.5, 0.0], "foot": 0.24}, {"name": "slope_near", "view": 3.4, "at": [1.7, 2.3, 0.6], "foot": 0.05, "dof": False}]}
+# 天窗：黑顶裂开一道口，光从里头倒下来。左边接一级一级的平顶，右边接水冲过的那块
+S['cave_sky'] = {"land": {**LAND, "mirror": 2.3}, "air": air([
+    {"from": [1.9, 13.0, -9.5], "to": [0.2, 0.0, -7.5], "power": 18.5, "wide": 19.5, "shaft": 1.6},
+    {"from": [0.8, 12.5, -3.4], "to": [-1.5, 0.0, -0.4], "power": 3.6, "wide": 9, "soft": 0.8, "shaft": 1.4},
+    up(-5.6, 4.2, 3.6, z=6.0, wide=26), up(5.6, 4.6, 3.2, z=6.0, wide=25), wall(7.6), wall(-8.2), up(-0.6, 0.3, 1.9, 20, 7.0, to_z=0.8, soft=1.0),
+    {"from": [2.4, 4.6, -8.6], "to": [-0.6, -0.2, 0.6], "power": 2.9, "wide": 14, "soft": 1.0, "shaft": 0.1, "gloss": 0.12}], [0.2, -7.5], spill_fog=1.2),
+    "rocks": SIDES + [[-6.2, 8.2, -0.9, 9.6, 5.0, 4.0, 11, 0.45], [6.6, 9.9, -0.9, 9.6, 5.0, 4.4, 23, 0.30], [7.4, 8.8, -3.8, 9.0, 5.0, 2.0, 7, 0.30], [7.4, 8.8, -4.9, 9.0, 5.0, 1.8, 29, 0.30], [1.9, 7.8, -1.6, 1.5, 4.2, 2.6, 31, 0.3], [-9.5, 8.6, -9.5, 16, 3.4, 9], [11.5, 8.6, -9.5, 16, 3.4, 9]],
+    "water": [], "items": [it("zc_skylight", -0.6, 2.9, -0.4), it("zc_roof_step", -6.5, -0.1, 0), it("zc_roof_pots", 5.7, 0.0, -0.1), it("zc_drip_sheet", 2.6, 2.95, -0.9), it("zc_mite_snap", 4.9, 0, -1.2)]
+    + shore('dam', [(-10, 'fan', 1), (-6, '', 0), (-2, 'bowl', 0), (2, '', 1), (6, 'fan', 0), (10, '', 0)]) + [it("zc_cavewall_flow", 8.4, 0, -2.6), it("zc_cavewall_fall", -8.6, 0, -2.6)],
+    "shots": [{"name": "three_sky", "view": 10.5, "at": [-0.4, 0, 0], "hero": [-1.6, 0.0], "foot": 0.24}, {"name": "sky_near", "view": 3.6, "at": [-0.6, 3.0, -0.4], "foot": 0.05, "dof": False}]}
+# 一级一级的平顶，底下是泥滩。左边接水冲过的那块
+S['cave_shore'] = {"land": {**LAND, "mirror": 2.4}, "air": air([
+    {"from": [3.4, 13.0, -9.5], "to": [0.5, 0.0, -7.5], "power": 16, "wide": 22.5, "shaft": 1.6, "gloss": 0.35},
+    {"from": [1.4, 4.6, -8.6], "to": [-0.2, -0.3, 1.0], "power": 1.6, "wide": 14, "soft": 1.0, "shaft": 0.2, "gloss": 0.3},
+    {"from": [-4.2, 5.2, 6.6], "to": [0.4, -0.3, 1.0], "power": 1.5, "wide": 24, "soft": 1.0, "shaft": 0.0, "dry": True, "gloss": 0.3},
+    up(-3.4, 4.6, 3.2, z=6.2, to_x=-4.0, wide=25), up(2.2, 4.4, 3.0, z=6.0, to_x=1.4, wide=23), wall(8.4), up(5.0, 2.2, 1.3, 15, 5.4, to_x=5.4, to_z=-2.0, soft=1.0), wall(-8.6)], [0.5, -7.5], spill_gloss=0.2, spill_fog=1.1),
+    "rocks": SIDES + [[8.8, 7.0, -0.9, 8.4, 5.6, 4.2], [0, 9.7, -0.8, 18, 4.4, 4.6], [0, 8.6, -3.7, 18, 4.6, 2.0, 3], [0, 8.6, -4.8, 18, 4.6, 1.8, 17], [-9.5, 8.6, -9.5, 16, 3.4, 9], [11.5, 8.6, -9.5, 16, 3.4, 9]],
+    "water": [], "items": shore('mud', [(-8, '', 0), (-4, 'spit', 0), (0, 'cut', 0), (4, '', 1), (8, 'spit', 1)]) + [it("zc_roof_step", 0.6, 0, 0), it("zc_roof_pots", -7.35, 0.1, -0.1), it("zc_mite_snap", -4.3, 0, -0.9), it("zc_column_slip", 5.4, 0, -2.0), it("zc_cavewall_scoop", 8.9, 0, -2.6), it("zc_cavewall_fall", -8.8, 0, -2.6)],
+    "shots": [{"name": "mud_play", "view": 10.5, "at": [-0.6, 0, 0], "hero": [-1.75, 0.0], "foot": 0.24}, {"name": "step_near", "view": 3.6, "at": [2.6, 3.2, 0.6], "foot": 0.05, "dof": False}]}
+# 洞顶上一条倒着的小河：沟从左前头拐进来，绕过大锅，往右头钻出去
+S['cave_pots'] = {"land": {**LAND, "mirror": 4.0}, "air": air([
+    {"from": [-3.6, 13.0, -9.5], "to": [0.9, 0.0, -7.5], "power": 34, "wide": 21, "shaft": 1.6, "gloss": 0.3},
+    {"from": [-2.4, 4.6, -8.6], "to": [0.8, -0.3, 1.0], "power": 0.6, "wide": 14, "soft": 1.0, "shaft": 0.2, "gloss": 0.12},
+    {"from": [4.6, 5.2, 6.6], "to": [0.4, -0.3, 1.0], "power": 0.65, "wide": 24, "soft": 1.0, "shaft": 0.0, "dry": True, "gloss": 0.3},
+    up(-8.0, 5.3, 5.6, z=3.6, to_x=0.2, wide=22), up(3.2, 5.0, 1.4, z=6.2, to_x=2.6, wide=22), wall(8.4), wall(-6.6)], [0.9, -7.5], spill_gloss=0.2),
+    "rocks": SIDES + [[-9.7, 2.6, -5.0, 4.4, 8.4, 2.2, 5], [0, 9.8, -0.8, 18, 4.6, 4.6], [0, 8.6, -3.7, 18, 4.6, 2.0, 3], [0, 8.6, -4.8, 18, 4.6, 1.8, 17], [-9.5, 8.6, -9.5, 16, 3.4, 9], [11.5, 8.6, -9.5, 16, 3.4, 9]],
+    "water": [], "items": shore('shelf', [(-10, '', 1), (-6, 'nose', 1), (-2, '', 0), (2, 'bay', 0), (6, 'nose', 0), (10, '', 1)]) + [it("zc_roof_pots", 0.0, 0, 0), it("zc_roof_step", 7.9, -0.35, -0.2), it("zc_roof_slope", -8.45, 1.75, -0.3), it("zc_mite_snap", 4.9, 0, -1.2), it("zc_cavewall_scoop", -7.0, 0, -2.4), it("zc_cavewall_fall", 8.6, 0, -2.6)],
+    "shots": [{"name": "pots_play", "view": 10.5, "at": [0.2, 0, 0], "hero": [1.4, 0.0], "foot": 0.24}, {"name": "pots_near", "view": 3.6, "at": [-0.6, 3.6, 0.0], "foot": 0.05, "dof": False}]}
+# 石笋、石柱、大钟乳石：一柱光落在人身后，大钟乳石从两块洞顶接头的地方挂进光里；左边是流石盖了一半的壁
+S['cave_group'] = {"land": {**LAND, "mirror": 2.3}, "air": air([
+    {"from": [2.6, 13.0, -9.5], "to": [-0.4, 0.0, -7.5], "power": 16.5, "wide": 24, "shaft": 1.6},
+    {"from": [-4.8, 3.2, 6.6], "to": [3.5, 1.7, -2.0], "power": 3.4, "wide": 9, "soft": 1.0, "shaft": 0.0, "dry": True, "gloss": 0.3},
+    up(-6.4, 4.4, 3.6, z=6.0, to_x=-5.6, wide=26), up(5.6, 4.8, 3.4, z=6.0, to_x=4.0, wide=26), wall(8.4), wall(-8.8, 1.6), up(-0.6, 0.3, 2.2, 20, 7.0, to_z=0.8, soft=1.0),
+    {"from": [1.6, 4.6, -8.6], "to": [-1.4, -0.2, 0.6], "power": 4.0, "wide": 14, "soft": 1.0, "shaft": 0.1, "gloss": 0.12}], [-0.4, -7.5], spill_fog=1.05),
+    "rocks": SIDES + [[0, 9.8, -0.8, 20, 4.6, 4.6], [0, 8.6, -3.7, 20, 4.6, 2.0, 3], [0, 8.6, -4.8, 20, 4.6, 1.8, 17], [-9.5, 8.6, -9.5, 16, 3.4, 9], [11.5, 8.6, -9.5, 16, 3.4, 9]],
+    "water": [], "items": [it("zc_roof_step", -5.6, 0.1, 0), it("zc_roof_pots", 2.3, -0.15, 0), it("zc_roof_slope", 10.4, -0.3, -0.2), it("zc_column_slip", 3.5, 0, -2.6), it("zc_mite_lean", -4.3, 0, -1.0), it("zc_mite_snap", -7.6, 0, -0.7), it("zc_mite_kin", 5.2, 0, -1.2), it("zc_drip_spear", -1.3, 2.35, -1.9)]
+    + shore('dam', [(-10, '', 0), (-6, 'bowl', 0), (-2, 'fan', 0), (2, '', 1), (6, 'bowl', 1), (10, 'fan', 1)]) + [it("zc_cavewall_flow", -8.9, 0, -2.6), it("zc_cavewall_fall", 8.4, 0, -2.6)],
+    "shots": [{"name": "two_group", "view": 10.5, "at": [-0.6, 0, 0], "hero": [-2.6, 0.0], "foot": 0.24}]}
+# 钟乳石顺着一道斜缝长的那块顶：夹在两块洞顶当中，高一截，光从后头托着；右边是水磨过的壁
+S['cave_under'] = {"land": {**LAND, "mirror": 2.3}, "air": air([
+    {"from": [2.6, 13.0, -9.5], "to": [-0.9, 0.0, -7.5], "power": 16.5, "wide": 23.5, "shaft": 1.6, "gloss": 0.35},
+    {"from": [-2.6, 4.6, -8.6], "to": [-0.4, -0.3, 1.0], "power": 2.2, "wide": 14, "soft": 1.0, "shaft": 0.2, "gloss": 0.07},
+    up(-6.2, 4.6, 3.4, z=6.0, to_x=-5.4, wide=26), up(4.8, 4.8, 3.2, z=6.0, to_x=4.4, wide=26), up(-3.2, 5.2, 2.2, z=6.0, to_x=-0.6, wide=16), wall(7.6, 1.6), wall(-7.4, 1.3)], [-0.9, -7.5], spill_gloss=0.2, spill_fog=1.1),
+    "rocks": SIDES + [[0, 9.8, -0.8, 20, 4.6, 4.6], [-0.5, 8.35, -1.3, 5.4, 4.0, 3.2, 9, 0.2], [0, 8.6, -3.7, 20, 4.6, 2.0, 3], [0, 8.6, -4.8, 20, 4.6, 1.8, 17], [-9.5, 8.6, -9.5, 16, 3.4, 9], [11.5, 8.6, -9.5, 16, 3.4, 9]],
+    "water": [], "items": [it("zc_roof_step", -6.1, 0.2, 0), it("zc_drip_seam", -0.55, 4.0, -1.6), it("zc_roof_pots", 5.1, 0, 0), it("zc_mite_snap", 3.4, 0, -1.2)]
+    + shore('mud', [(-8, 'cut', 0), (-4, '', 1), (0, 'spit', 0), (4, 'cut', 1), (8, '', 0)]) + [it("zc_cavewall_fall", -7.6, 0, -2.6), it("zc_cavewall_scoop", 7.9, 0, -2.4)],
+    "shots": [{"name": "under_play", "view": 10.5, "at": [0, 0, 0], "hero": [-1.6, 0.0], "foot": 0.24}]}
+J = lambda x: json.dumps(x, ensure_ascii=False)
+def rows(v, pad): return '[\n' + ',\n'.join(pad + ' ' + J(x) for x in v) + '\n' + pad + ']'
+def text(d):                                                                       # 一行一件，好看好比
+    air = '{' + ', '.join('"%s": %s' % (k, rows(v, '  ') if k == 'beams' else J(v)) for k, v in d['air'].items()) + '}'
+    return '{\n' + ',\n'.join(' "%s": %s' % (k, air if k == 'air' else rows(v, ' ') if isinstance(v, list) and v else J(v)) for k, v in d.items()) + '\n}\n'
+for k, d in S.items():
+    t = text(d); assert json.loads(t) == json.loads(json.dumps(d)); open(OUT + k + '.json', 'w').write(t)
+print('写好', list(S))

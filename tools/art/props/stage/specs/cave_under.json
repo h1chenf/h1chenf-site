@@ -1,8 +1,8 @@
 {
- "land": {"water": -0.62, "water_z": [1.6, 16.0]},
+ "land": {"water": -0.62, "water_z": [-0.6, 16.0], "mirror": 2.3},
  "air": {"beams": [
    {"from": [2.6, 13.0, -9.5], "to": [-0.9, 0.0, -7.5], "power": 16.5, "wide": 23.5, "shaft": 1.6, "gloss": 0.35},
-   {"from": [-2.6, 4.6, -8.6], "to": [-0.4, -0.3, 1.0], "power": 4, "wide": 14, "soft": 1.0, "shaft": 0.2, "gloss": 0.07},
+   {"from": [-2.6, 4.6, -8.6], "to": [-0.4, -0.3, 1.0], "power": 2.2, "wide": 14, "soft": 1.0, "shaft": 0.2, "gloss": 0.07},
    {"from": [-6.2, -0.5, 6.0], "to": [-5.4, 4.6, -1.0], "power": 3.4, "wide": 26, "soft": 0.8, "shaft": 0.0, "dry": true, "size": 0.0, "ripple": 0.6, "gloss": 0.15, "blur": 5.0},
    {"from": [4.8, -0.5, 6.0], "to": [4.4, 4.8, -1.0], "power": 3.2, "wide": 26, "soft": 0.8, "shaft": 0.0, "dry": true, "size": 0.0, "ripple": 0.6, "gloss": 0.15, "blur": 5.0},
    {"from": [-3.2, -0.5, 6.0], "to": [-0.6, 5.2, -1.0], "power": 2.2, "wide": 16, "soft": 0.8, "shaft": 0.0, "dry": true, "size": 0.0, "ripple": 0.6, "gloss": 0.15, "blur": 5.0},
@@ -25,10 +25,10 @@
   {"glb": "@MODELS@/zc_drip_seam.glb", "tex": "@TEX@", "at": [-0.55, 4.0, -1.6], "damp": 1, "wet": 0.6, "grain": {"tex": "@TEX@/zc_grain_dark_rock_02.png", "tile": 2.0, "bump": 0.6, "tone": 0.5}},
   {"glb": "@MODELS@/zc_roof_pots.glb", "tex": "@TEX@", "at": [5.1, 0, 0], "damp": 1, "wet": 0.6, "grain": {"tex": "@TEX@/zc_grain_dark_rock_02.png", "tile": 2.0, "bump": 0.6, "tone": 0.5}},
   {"glb": "@MODELS@/zc_mite_snap.glb", "tex": "@TEX@", "at": [3.4, 0, -1.2], "damp": 1, "wet": 0.6, "grain": {"tex": "@TEX@/zc_grain_dark_rock_02.png", "tile": 2.0, "bump": 0.6, "tone": 0.5}},
-  {"glb": "@MODELS@/zc_rim_mud.glb", "tex": "@TEX@", "at": [-8, 0, 0], "damp": 1, "wet": 0.6, "grain": {"tex": "@TEX@/zc_grain_dark_rock_02.png", "tile": 2.0, "bump": 0.6, "tone": 0.5}},
-  {"glb": "@MODELS@/zc_rim_mud.glb", "tex": "@TEX@", "at": [-4, 0, 0], "damp": 1, "wet": 0.6, "grain": {"tex": "@TEX@/zc_grain_dark_rock_02.png", "tile": 2.0, "bump": 0.6, "tone": 0.5}},
-  {"glb": "@MODELS@/zc_rim_mud.glb", "tex": "@TEX@", "at": [0, 0, 0], "damp": 1, "wet": 0.6, "grain": {"tex": "@TEX@/zc_grain_dark_rock_02.png", "tile": 2.0, "bump": 0.6, "tone": 0.5}},
-  {"glb": "@MODELS@/zc_rim_mud.glb", "tex": "@TEX@", "at": [4, 0, 0], "damp": 1, "wet": 0.6, "grain": {"tex": "@TEX@/zc_grain_dark_rock_02.png", "tile": 2.0, "bump": 0.6, "tone": 0.5}},
+  {"glb": "@MODELS@/zc_rim_mud_cut.glb", "tex": "@TEX@", "at": [-8, 0, 0], "damp": 1, "wet": 0.6, "grain": {"tex": "@TEX@/zc_grain_dark_rock_02.png", "tile": 2.0, "bump": 0.6, "tone": 0.5}},
+  {"glb": "@MODELS@/zc_rim_mud.glb", "tex": "@TEX@", "at": [-4, 0, 0], "damp": 1, "wet": 0.6, "grain": {"tex": "@TEX@/zc_grain_dark_rock_02.png", "tile": 2.0, "bump": 0.6, "tone": 0.5}, "flip": true},
+  {"glb": "@MODELS@/zc_rim_mud_spit.glb", "tex": "@TEX@", "at": [0, 0, 0], "damp": 1, "wet": 0.6, "grain": {"tex": "@TEX@/zc_grain_dark_rock_02.png", "tile": 2.0, "bump": 0.6, "tone": 0.5}},
+  {"glb": "@MODELS@/zc_rim_mud_cut.glb", "tex": "@TEX@", "at": [4, 0, 0], "damp": 1, "wet": 0.6, "grain": {"tex": "@TEX@/zc_grain_dark_rock_02.png", "tile": 2.0, "bump": 0.6, "tone": 0.5}, "flip": true},
   {"glb": "@MODELS@/zc_rim_mud.glb", "tex": "@TEX@", "at": [8, 0, 0], "damp": 1, "wet": 0.6, "grain": {"tex": "@TEX@/zc_grain_dark_rock_02.png", "tile": 2.0, "bump": 0.6, "tone": 0.5}},
   {"glb": "@MODELS@/zc_cavewall_fall.glb", "tex": "@TEX@", "at": [-7.6, 0, -2.6], "damp": 1, "wet": 0.6, "grain": {"tex": "@TEX@/zc_grain_dark_rock_02.png", "tile": 2.0, "bump": 0.6, "tone": 0.5}},
   {"glb": "@MODELS@/zc_cavewall_scoop.glb", "tex": "@TEX@", "at": [7.9, 0, -2.4], "damp": 1, "wet": 0.6, "grain": {"tex": "@TEX@/zc_grain_dark_rock_02.png", "tile": 2.0, "bump": 0.6, "tone": 0.5}}
