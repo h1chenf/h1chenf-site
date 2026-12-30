@@ -7,8 +7,8 @@
 static const int VAR = 26;
 #define VERGE_TOP -0.22f
 #include "verge.hpp"
-// 弯口：一道弧，左头低、右头高，不对称
-static const trail LIP = {{0.95f, 0, 5.30f}, {1.30f, 0, 3.95f}, {2.20f, 0, 2.75f}, {3.55f, 0, 2.15f}, {5.05f, 0, 2.20f}, {6.35f, 0, 2.95f}, {7.05f, 0, 4.20f}};
+// 弯口：两口咬出来的，左边一大口、右边一小口，当中剩一个没掉的草皮尖。一整道圆弧平着看过去像桥洞
+static const trail LIP = {{0.85f, 0, 5.05f}, {1.20f, 0, 3.85f}, {2.05f, 0, 2.75f}, {3.15f, 0, 2.42f}, {4.05f, 0, 3.02f}, {4.72f, 0, 2.52f}, {5.75f, 0, 2.22f}, {6.60f, 0, 2.80f}, {7.05f, 0, 3.90f}};
 static const trail TONGUE = {{3.90f, 0, 4.10f}, {4.35f, 0, 5.40f}, {5.10f, 0, 6.90f}, {5.95f, 0, 8.60f}, {6.75f, 0, 10.70f}};
 static inline float tufts(float x, float z) {
 	const float u = x + 0.25f * gn(V(x * 1.3f, 3.5f, z * 1.3f), 3208), v = z + 0.25f * gn(V(x * 1.3f, 6.5f, z * 1.3f), 3208);
@@ -19,7 +19,7 @@ static inline float edge_at(float x, float z, float* s) { return -LIP.at(x, z, s
 // 滑下去的几大块草皮：正中、半宽半厚、朝哪边、往后仰多少
 struct raft { float x, z, up, hx, hz, yaw, back, side; int seed; };
 static const raft RAFT[] = {
-	{4.95f, 3.35f, -0.655f, 0.86f, 0.40f, 0.16f, 0.36f, 0.05f, 1}, {3.05f, 3.62f, -0.700f, 0.72f, 0.42f, -0.36f, 0.30f, -0.06f, 2}, {5.95f, 4.35f, -0.735f, 0.50f, 0.36f, 0.62f, 0.26f, 0.12f, 3}, {2.15f, 4.95f, -0.770f, 0.58f, 0.38f, -0.80f, 0.34f, -0.04f, 4}, {3.95f, 4.75f, -0.800f, 0.62f, 0.34f, 0.05f, 0.42f, 0.10f, 5}};
+	{5.42f, 3.36f, -0.655f, 0.80f, 0.40f, 0.12f, 0.36f, 0.05f, 1}, {3.05f, 3.62f, -0.700f, 0.72f, 0.42f, -0.36f, 0.30f, -0.06f, 2}, {5.95f, 4.35f, -0.735f, 0.50f, 0.36f, 0.62f, 0.26f, 0.12f, 3}, {2.15f, 4.95f, -0.770f, 0.58f, 0.38f, -0.80f, 0.34f, -0.04f, 4}, {3.95f, 4.75f, -0.800f, 0.62f, 0.34f, 0.05f, 0.42f, 0.10f, 5}};
 static float rafts(float x, float z, float* top) {                          // 这儿有没有草皮块（1 有），顶上多高
 	float on = 0.0f; *top = -9.0f;
 	for (const raft& r : RAFT) {

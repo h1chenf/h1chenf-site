@@ -115,7 +115,7 @@ extern "C" void prepare() {
 static float body(v3 p) { float w = hand(p.x); return w <= 0 ? G.at(p) : mix(G.at(p), G.at(p - V(LEN, RISE, 0)), w); }
 static float walk(v3 p);
 static float foot_worn(v3 p) { return tread_wear(p.z); }
-static float FRESH(v3 p) { return 0.45f * torn(p); }
+static float FRESH(v3 p) { return std::fabs(snap_at(p)) > 0.062f ? 0.0f : 0.45f * torn(p); }          // 离折口远的不用问，问一回很贵
 #define FOOT(p) ((p).y - ramp((p).x) + 0.66f)
 static const float LOW = 0.05f;
 static const inkline INK[] = {{1, 1.62f, 0.030f, 0.97f, 0.46f, 1}, {1, 2.90f, 0.038f, 1.70f, 1.20f, 3}, {1, 0.92f, 0.016f, 0.50f, 0.16f, 4}};

@@ -27,12 +27,21 @@
 #define LODE(p) 0.0f                                                  // 石头里的白筋：1 就在筋上
 #endif
 static thread_local hit AT;                                           // 眼下这一点是谁的
-static float bed(v3 p) {
+static float bed_raw(v3 p) {
 	if (AT.kind == 3) { const laid& q = LAID[AT.id]; v3 e = to_block(p, BLOCK[AT.id], q); return e.y + 0.18f * e.x * (rnd1(BLOCK[AT.id].seed, 71) - 0.5f) + BLOCK[AT.id].seed * 0.37f + 0.010f * gn(p * 3.0f, 72); }
 	if (AT.kind == 4) return ROCK_BED(p);
 	return p.y + 0.35f + 0.010f * gn(p * 3.0f, 71);
 }
-static float fresh(v3 p) { return FRESH(p); }
+// 同一点上岩层、离走的面多高、新不新要问好几回，大块山石算一回很贵：记住上一回的，点没动就不重算
+template <float (*F)(v3)> static inline float once(v3 p) {
+	static thread_local v3 at = {9e9f, 9e9f, 9e9f}; static thread_local float v; static thread_local int kind = -1, id = -1;
+	if (p.x == at.x && p.y == at.y && p.z == at.z && AT.kind == kind && AT.id == id) return v;
+	v = F(p); at = p; kind = AT.kind; id = AT.id; return v;
+}
+static float bed(v3 p) { return once<bed_raw>(p); }
+static float fresh_raw(v3 p) { return FRESH(p); }
+static float fresh(v3 p) { return once<fresh_raw>(p); }
+static float over_walk(v3 p) { return once<walk>(p); }
 static const crack CRACK[] = {{V(1, 0, 0), 99.0f, 0.0f, 0.0f, 1}};
 static const seam SEAM[] = {{0.270f, 0.014f, 0.015f, 171}};
 // 石头上沿常年滴水，长着一溜黑：长的长、短的短，一缕一缕往下挂
@@ -47,7 +56,7 @@ static float crown(v3 p) {
 	float run = 0.006f + 0.105f * std::pow(sat(0.5f + 0.95f * gn(V(s * 6.5f, 0.4f, b.seed * 0.7f), 73) + 0.45f * gn(V(s * 24.0f, 0.4f, b.seed * 0.7f), 74)), 3.0f);
 	return 0.62f * step01(run, run * 0.45f, down) * step01(-0.012f, 0.004f, down);
 }
-static float sore(v3 p) { return step01(-0.04f, -0.14f, walk(p)); }
+static float sore(v3 p) { return step01(-0.04f, -0.14f, over_walk(p)); }
 static const float FILM = 0.8f;
 #ifndef ROUGH_PITS
 #define ROUGH_PITS 0.50f                                                    // 毛石上的蚀坑多少；一大面石壁要写小些，不然像海绵
@@ -69,7 +78,7 @@ static float dry_skin(v3 p) {
 	float d = body(p);
 	if (d > 0.04f || d < -0.04f) return d;
 	AT = nearest(p);
-	const float up = walk(p);
+	const float up = over_walk(p);
 	if (AT.kind >= 10) return extra_skin(p, d, AT.kind);
 	if (AT.kind != 2) {
 		float r = rock_skin(p);
@@ -127,7 +136,7 @@ static Paint soil(v3 p, float cave, float edge, float low) {
 }
 static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 	AT = nearest(p);
-	const float up = walk(p), low = step01(-0.42f, -0.62f, up);
+	const float up = over_walk(p), low = step01(-0.42f, -0.62f, up);
 	Paint c;
 	float moss = step01(0.05f, 0.35f, gn(p * 3.6f, 331) + 0.25f * gn(p * 15.0f, 333) + 0.35f * cave) * step01(0.15f, 0.65f, n.y) * step01(-0.02f, -0.05f, up);
 	if (AT.kind >= 10) { c = extra_paint(p, n, flow, cave, edge, AT.kind); moss *= 0.35f; }

@@ -41,7 +41,8 @@ static float heap(float x, float z) {
 	return mix(std::fmin(y, lane(x) - 0.10f - 0.62f * step01(0.70f, 1.30f, z)), y, on);
 }
 static bool sow() {
-	pile P(-0.10f, 4.10f, -1.16f, 2.00f, [](float x, float z) { return heap(x, z) - 0.09f; });
+	pile P(-0.10f, 4.10f, -1.16f, 2.00f, [](float x, float z) { return heap(x, z) - 0.055f; });          // 从碎渣的面往上堆，低了小石头全埋在渣里，露出来的渣光溜溜一片
+	const std::vector<float> bare = P.y;
 	const auto lid = [](float x, float z) { return heap(x, z) + 0.30f; };
 	const auto low = [](float x, float z) { return heap(x, z) + 0.11f; };
 	int s = 1;
@@ -61,6 +62,12 @@ static bool sow() {
 		const float r = mid ? 0.075f + (0.060f + 0.085f * out) * std::pow(rnd1(i, 3833), 1.6f) : 0.030f + 0.045f * std::pow(rnd1(i, 3834), 1.7f);
 		P.drop(x, z, r, s++, 6.28f * rnd1(i, 3835), 0.9f * (rnd1(i, 3836) - 0.5f), 0.9f * (rnd1(i, 3837) - 0.5f) - 0.25f, 1.0f, mid ? 0.40f : 0.25f, low);
 	}
+	// 还露着渣的地方，再撒一层小的：一格一格看过去，盖上了的不撒
+	for (int j = 0, i = 0; j < 62; j++) for (int c = 0; c < 62; c++, i++) {
+		const float x = 0.80f + 0.048f * (c + rnd1(i, 3861)), z = -1.12f + 0.048f * (j + rnd1(i, 3862)); if (x > 3.76f || z > 1.90f) continue; if (std::fabs(z - 0.02f) < 0.48f) continue; if (x < 1.05f && z < 0.98f) continue;
+		const int a = std::min((int)std::lround((x - P.x0) / P.h), P.nx - 1), b = std::min((int)std::lround((z - P.z0) / P.h), P.nz - 1); if (P.at(x, z) > bare[(size_t)b * P.nx + a] + 0.012f) continue;
+		P.drop(x, z, 0.022f + 0.034f * std::pow(rnd1(i, 3863), 1.5f), s++, 6.28f * rnd1(i, 3864), 1.1f * (rnd1(i, 3865) - 0.5f), 1.1f * (rnd1(i, 3866) - 0.5f) - 0.2f, 1.0f, 0.22f, low);
+	}
 	shard_sort(); std::fprintf(stderr, "    碎石 %d 块\n", (int)SHARDS.size()); return true;
 }
 static const bool SOWN = sow();
@@ -77,10 +84,13 @@ static float FRESH(v3) { return 0.0f; }
 #define FOOT(p) ((p).y - ramp((p).x) + 0.66f)
 static const float LOW = 0.05f;
 static const inkline INK[] = {{1, 0.58f, 0.020f, -0.18f, -0.44f, 1}, {1, 1.02f, 0.024f, -0.36f, -0.62f, 2}};
+static inline cell grit(v3 q, int big) { return big ? worley(q * 30.0f, 3852) : worley(q * 74.0f, 3851); }
 static float extra_skin(v3 p, float d, int k) {
 	if (k == 31) return shard_skin(p, d);
-	const cell g = worley(p * 60.0f, 3851), b = worley(p * 26.0f, 3852);                          // 碎渣：带棱的小石子，大的小的混着
-	return d - 0.0060f * step01(0.42f, 0.20f, b.f1) * (rnd(b.id) < 0.45f ? 1.0f : 0.0f) - 0.0032f * step01(0.42f, 0.16f, g.f1) * (rnd(g.id) < 0.6f ? 1.0f : 0.0f) - 0.0030f * fbm(p * 18.0f, 3, 3853);
+	// 碎渣：一粒一粒带棱的小石子，大的小的混着，粒和粒当中是缝。以前是平面上点几个圆点，像胶皮
+	const v3 q = p + V(gn(p * 31.0f, 3855), gn(p * 31.0f, 3856), gn(p * 31.0f, 3857)) * 0.005f; const cell g = grit(q, 0), b = grit(q, 1);
+	d -= 0.0110f * (rnd(b.id) - 0.35f) * step01(0.02f, 0.16f, b.f2 - b.f1) + 0.0050f * (rnd(g.id) - 0.4f); d += 0.0065f * step01(0.15f, 0.0f, b.f2 - b.f1) + 0.0028f * step01(0.16f, 0.0f, g.f2 - g.f1);
+	return d - 0.0060f * facets(q, 0.024f, 3858) - 0.0025f * facets(q, 0.010f, 3859);
 }
 static Paint extra_paint(v3 p, v3 n, float flow, float cave, float edge, int k) {
 	const float s = clampf((p.y - heap(p.x, p.z) + 0.10f) / 0.10f, 0.0f, 1.0f);
@@ -89,7 +99,8 @@ static Paint extra_paint(v3 p, v3 n, float flow, float cave, float edge, int k) 
 		const float on = foot_worn(p) * step01(0.6f, 0.9f, n.y) * step01(-0.05f, -0.02f, p.y - lane(p.x));                          // 脚踩过的：发黑，磨掉了棱
 		c.alb = c.alb * mix(1.0f, 0.70f, on); c.rough = mix(c.rough, 0.62f, 0.6f * on); LEANING = 0.25f * step01(0.75f, 0.97f, n.y) * (1.0f - on); return c;
 	}
-	const cell b = worley(p * 26.0f, 3852); const float t = 0.090f * (1.0f + 0.35f * fbm(p * 5.0f, 3, 3854) + 0.7f * (rnd(b.id) < 0.45f ? step01(0.42f, 0.25f, b.f1) : 0.0f)) * mix(0.55f, 1.0f, s) * mix(1.0f, 0.45f, cave);
+	const v3 q = p + V(gn(p * 31.0f, 3855), gn(p * 31.0f, 3856), gn(p * 31.0f, 3857)) * 0.005f; const cell g = grit(q, 0), b = grit(q, 1);
+	const float t = 0.088f * (0.55f + 0.95f * rnd(b.id)) * (0.75f + 0.5f * rnd(g.id)) * mix(0.40f, 1.0f, step01(0.0f, 0.17f, b.f2 - b.f1)) * mix(0.70f, 1.0f, step01(0.0f, 0.16f, g.f2 - g.f1)) * (1.0f + 0.35f * fbm(p * 5.0f, 3, 3854)) * mix(0.55f, 1.0f, s) * mix(1.0f, 0.45f, cave) * (1.0f + 0.5f * edge);
 	LEANING = 0.40f * step01(0.75f, 0.97f, n.y); return {V(1.08f, 1.0f, 0.88f) * t, 0.90f, 0.45f};
 }
 #include "stonework.hpp"
