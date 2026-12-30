@@ -10,11 +10,12 @@ extends Node
 ## 不跟着动作的（金芒、断一针、八音盒走一齿）由它自己到点叫 mark，也在同一段表里。
 ## 总音量放小几分贝，末了挂一个硬限幅，只有两下重的叠在一起才碰得到。别挂压缩、别把限幅的门槛往下拉：打铁声的头几毫秒会被压小。
 
+const Loop: GDScript = preload("res://core/loop.gd")
 const DIR: String = "res://core/sfx/"
 const HITS: Dictionary[String, int] = {"parry": 4, "cut": 5, "heavy": 3}
 const RAINS: PackedStringArray = ["indoor", "street", "open", "eaves"]
 const GROUNDS: PackedStringArray = ["wet", "dry", "shell", "wood"]
-const PACE: Dictionary[String, int] = {"walk_l": 4, "walk_r": 4, "run_l": 3, "run_r": 3, "land": 4}          ## 各有几个
+const PACE: PackedStringArray = ["walk_l", "walk_r", "run_l", "run_r", "land"]
 const SNIPS: Dictionary[String, int] = {"first": 4, "wake": 4, "burst": 4}
 const RAIN_BUS: StringName = &"雨"
 const CLEAR: float = 20500.0         ## 低通开到这儿就等于没有
@@ -23,6 +24,7 @@ const PAPER: Vector3 = Vector3(2400.0, -5.0, 0.4)          ## 停住那页、地
 const SHEET: int = 18                ## 退过去、回来，各用几格
 const CROSS: int = 30                ## 换一种雨，两段叠几格
 const DRIFT: Dictionary[String, int] = {"wind": 90, "stream": 90, "flame": 20, "valley": 150, "hall": 90}          ## 四周的声音从没有到最大，用几格。谷里的比镜头慢一点，画面先开，风后到
+const FLICKER: Vector3 = Vector3(4.0, 9.0, 0.8)          ## 灯火一段才十六秒，噼啪又脆：一处放几秒到几秒就换，叠几秒。别的照 loop.gd 里写的
 const OFF: int = 40                  ## 镜头一下子跳到放开的样子（醒在灯边、选好档那一幕亮起来），雨最快用这么多格退过去；镜头自己推拉都比这慢
 const BURST_LATE: int = 3            ## 架崩：打铁声以后几格线才绷断
 const CREW: int = 12                 ## 怪另有这么多个放声音的，不跟主角抢
@@ -38,7 +40,7 @@ var rain_db: float = 0.0             ## 他在设置里把雨调小了几分贝
 var away: float = 0.0                ## 镜头放开了几成，0 = 平时，1 = 整座塔都在里面。main 每一格照镜头填
 var table: Dictionary = {}
 var _snd: Dictionary[String, Array] = {}
-var _last: Dictionary[String, int] = {}
+var _last: Dictionary[String, Array] = {}
 var _players: Array[AudioStreamPlayer] = []
 var _i: int = 0
 var _side: int = 0                   # 下一步是哪只脚
@@ -82,7 +84,7 @@ func _ready() -> void:
 	for g: String in GROUNDS:
 		for s: int in (table["step"][g] as Array).size():
 			for how: String in PACE:
-				_gather("%s/%d/%s" % [g, s, how], "step/%s/%d/%s_" % [g, s, how], PACE[how], "ogg")
+				_gather("%s/%d/%s" % [g, s, how], "step/%s/%d/%s_" % [g, s, how], int(table["step"]["n"][g][how.get_slice("_", 0)]), "ogg")
 	for k: String in table["foes"]["n"]:
 		_gather("foe/" + k, "foes/%s_" % k, int(table["foes"]["n"][k]), "ogg")
 	for k: String in table["acts"]["n"]:
@@ -111,13 +113,15 @@ func _ready() -> void:
 	for k: String in table["beds"]:
 		_bed[k] = _round("around/" + k, &"Master" if k == "flame" else RAIN_BUS)          # 屋里那条总线整个小下去一截，灯火就在屋里，不能跟着小
 		_bed_amount[k] = 0.0
+	_bed["flame"].stay = Vector2(FLICKER.x, FLICKER.y)
+	_bed["flame"].over = FLICKER.z
 
 
-## 头尾接得上、一直放着的。
+## 头尾接得上、一直放着的。隔一阵自己换到别处接着放，不会听出在转圈。
 func _round(path: String, bus: StringName) -> AudioStreamPlayer:
 	var s: AudioStreamOggVorbis = load("%s%s.ogg" % [DIR, path])
 	s.loop = true
-	var p: AudioStreamPlayer = AudioStreamPlayer.new()
+	var p: AudioStreamPlayer = Loop.new()
 	p.stream = s
 	p.bus = bus
 	add_child(p)
@@ -150,7 +154,7 @@ func step() -> void:
 	var want: String = _place().get("rain", "")
 	for k: String in RAINS:
 		_amount[k] = move_toward(_amount[k], float(k == want), _cross)
-		_keep(_rain[k], table["rain"]["db"], sqrt(_amount[k]))                          # 两段雨互不相干，这么叠着换，听着一直一样大
+		_rain[k].keep(table["rain"]["db"], sqrt(_amount[k]), on)                          # 两段雨互不相干，这么叠着换，听着一直一样大
 	var beds: Dictionary = _place().get("beds", {})
 	for k: String in _bed:
 		var to: float = db_to_linear(beds[k]) if beds.has(k) else 0.0
@@ -159,17 +163,7 @@ func step() -> void:
 		elif k == "valley":
 			to = away if beds.has("wind") else 0.0                    # 听得见风的地方才看得出去；屋里、巷子里镜头拉远一点，外头不变
 		_bed_amount[k] = move_toward(_bed_amount[k], to, 1.0 / DRIFT[k])
-		_keep(_bed[k], table["beds"][k]["db"], _bed_amount[k])
-
-
-## 一直放着的，放到几成。收到没有就停住，再要的时候从随便哪儿接着放。
-func _keep(p: AudioStreamPlayer, db: float, amount: float) -> void:
-	if amount <= 0.0:
-		p.stop()
-		return
-	p.volume_db = db + linear_to_db(amount)
-	if on and not p.playing:
-		p.play(randf() * p.stream.get_length())
+		_bed[k].keep(table["beds"][k]["db"], _bed_amount[k], on)
 
 
 func _place() -> Dictionary:
@@ -368,11 +362,14 @@ func lead(k: String) -> int:
 	return roundi(float(table["snip"][k]["cut_at"]) * Engine.physics_ticks_per_second)
 
 
-## 随便挑一个，不跟上回一样。
+## 随便挑一个，最近放过的那一半先不挑：跑着的时候一只脚一分钟踩一百下，来回就那两个，听得出来。
 func _fresh(k: String) -> AudioStream:
-	var n: int = _snd[k].size()
-	_last[k] = (_last[k] + randi_range(1, n - 1)) % n if _last.has(k) else randi() % n
-	return _snd[k][_last[k]]
+	var was: Array = _last.get_or_add(k, [])
+	var i: int = range(_snd[k].size()).filter(func(j: int) -> bool: return not j in was).pick_random()
+	was.append(i)
+	if was.size() > _snd[k].size() >> 1:
+		was.pop_front()
+	return _snd[k][i]
 
 
 func _put(k: String, s: AudioStream, db: float, pitch: float, from: float = 0.0, p: AudioStreamPlayer = null) -> AudioStreamPlayer:

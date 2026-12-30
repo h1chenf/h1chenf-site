@@ -20,6 +20,7 @@ func run(test: Node) -> void:
 	m.deaths = 0
 	m.save.wipe()
 	_files()
+	_turns()
 	await _feet()
 	await _shells()
 	await _rooms()
@@ -55,6 +56,40 @@ func _files() -> void:
 	var top: AudioEffectHardLimiter = AudioServer.get_bus_effect(0, AudioServer.get_bus_effect_count(0) - 1) as AudioEffectHardLimiter
 	t.ok(top != null and top.pre_gain_db == s.table["master"]["db"] and AudioServer.get_bus_volume_db(0) == 0.0, "总音量先放小，再过硬限幅")
 	t.ok(Array(s.GROUNDS).all(func(g: String) -> bool: return s.table["step"][g].size() == h.Nums.SHELL.size()), "壳有几段，脚步就有几套")
+	var trod: Array = m.sound.table["places"].values().map(func(p: Dictionary) -> String: return p["step"])
+	t.ok(trod.all(func(g: String) -> bool: return range(h.Nums.SHELL.size()).all(func(i: int) -> bool: return ["walk_l", "walk_r", "run_l", "run_r"].all(func(k: String) -> bool: return s._snd["%s/%d/%s" % [g, i, k]].size() >= 6))), "踩得到的地，走、跑一只脚各有六个声音")
+	var again: Array = []
+	for k: String in s._snd:
+		var n: int = s._snd[k].size()
+		var got: Array = range(60).map(func(_i: int) -> AudioStream: return s._fresh(k))
+		if range(60).any(func(i: int) -> bool: return got.slice(maxi(i - n / 2, 0), i).has(got[i])) or not s._snd[k].all(func(a: AudioStream) -> bool: return a in got):
+			again.append(k)
+	t.ok(again.is_empty(), "每样声音一个个都轮得到，最近放过的那一半不会马上又来", again)
+
+
+## 一直放着的，隔一阵换到别处接着放，不会一圈一圈转出规律来。换的那几下，两根针合起来还是那么大。
+func _turns() -> void:
+	for k: String in ["eaves", "flame"]:
+		var p: AudioStreamPlayer = s._rain.get(k, s._bed.get(k))
+		var off: float = 0.0
+		var at: Array[int] = []
+		var was: AudioStreamPlayer = null
+		for i: int in 60 * 240:
+			p.keep(-7.0, 0.5, true)
+			var sum: float = 0.0
+			for q: AudioStreamPlayer in [p, p._twin]:
+				sum += pow(db_to_linear(q.volume_db + 7.0), 2.0) if q.playing else 0.0
+			off = maxf(off, absf(sum - 0.25))
+			if p._now != was:
+				at.append(i)
+				was = p._now
+		var gaps: Array = range(1, at.size()).map(func(i: int) -> int: return at[i] - at[i - 1])
+		t.ok(off < 0.001, "%s：换地方的时候两根针合起来一直一样大" % k, off)
+		t.ok(gaps.max() <= (p.stay.y + p.over) * 60 + 1 and gaps.min() >= (p.stay.x + p.over) * 60 - 1 and gaps.max() - gaps.min() > 60 and gaps.max() < p.stream.get_length() * 60, "%s：不到一圈就换，隔多久没准" % k, gaps)
+		p.keep(-7.0, 0.0, true)
+		t.ok(not p.playing and not p._twin.playing, "%s：收到没有，两根都停住" % k)
+	var big: Array = (s._rain.values() + s._bed.values()).filter(func(p: AudioStreamPlayer) -> bool: return p.stream.packet_sequence.granule_positions.size() < p.stream.get_length() * 20.0)
+	t.ok(big.is_empty(), "从半中间放起不用先解开一大段，一页最多几十毫秒（压的时候 -page_duration 20000）", big.map(func(p: AudioStreamPlayer) -> String: return p.stream.resource_path))
 
 
 func _steps() -> Array:
