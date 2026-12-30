@@ -11,8 +11,9 @@ static float cut_at(v3 p, int& zone) {                              // 离锯面
 	if (u > 0.030f) { zone = 0; d = h + 0.003f * gn(V(p.x * 3.0f, 0.1f, p.z * 3.0f), 992); }
 	else if (u < -0.030f) { zone = 1; d = h - 0.042f + 0.003f * gn(V(p.x * 3.0f, 2.1f, p.z * 3.0f), 992); }
 	else {                                                          // 左边三成那儿撕得最长，往两头矮下去
-		zone = 2; const cell a = worley(V(p.x * 17.0f, 0.2f, p.z * 24.0f), 993, 0.95f), b = worley(V(p.x * 52.0f, 0.6f, p.z * 70.0f), 994, 0.95f);
-		const float e = std::sqrt(sat(1.0f - sqr(u / 0.034f))), tuft = std::exp(-sqr((p.x + 0.13f) / 0.085f)) + 0.35f * std::exp(-sqr((p.x - 0.17f) / 0.06f)), tall = std::max(0.012f + e * (0.030f * rnd(a.id) + 0.165f * tuft * (0.35f + 0.65f * rnd(a.id)) - (0.030f + 0.09f * tuft) * a.f1 + 0.020f * rnd(b.id) - 0.020f * b.f1), 0.0f); d = (h - 0.026f - tall) * 0.40f;
+		zone = 2; const cell a = worley(V(p.x * 34.0f, 0.2f, p.z * 26.0f), 993, 0.95f), b = worley(V(p.x * 88.0f, 0.6f, p.z * 80.0f), 994, 0.95f);
+		const float e = std::sqrt(sat(1.0f - sqr(u / 0.034f))), tuft = std::exp(-sqr((p.x + 0.13f) / 0.080f)) + 0.30f * std::exp(-sqr((p.x - 0.17f) / 0.05f)), pick = rnd(a.id);
+		const float tall = std::max(0.010f + e * (0.022f * pick + 0.190f * tuft * (0.15f + 0.85f * pick * pick) + 0.016f * rnd(b.id)) - (0.010f + 0.05f * tuft) * a.f1, 0.0f); d = (h - 0.026f - tall) * 0.30f;      // 一根根竖着的丝，不是一排锥子
 	}
 	return d;
 }
