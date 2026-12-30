@@ -1,35 +1,51 @@
 // 路、石阶、石桥共用的细处和颜色（way.hpp 或者桥自己的大形在前，body 写好以后再包进来）。
-// 一层一层来：石头本来的颜色、凿痕和磕碰、手脚磨亮的地方、水走过的黑痕、溅上来的泥、缝里和背阴处的苔、面上汪着的水。
+// 一层一层来：石头本来的颜色、凿痕和磕碰、手脚磨亮的地方、水走过的黑痕、溅上来的泥、缝里和背阴处的苔、面上汪着的水（water.hpp 算出来的）。
 // 用它的 .cpp 先写好：
 //   hit nearest(v3 p)          离谁最近（way.hpp 里有现成的）
 //   float walk(v3 p)           离走的那一面多高：0 就在面上，负的在底下
-//   float level(v3 p)          这儿汪着的水面多高，没有就 -9
 //   INK[] LOW FOOT(p)          见 limestone.hpp
 //   float foot_worn(v3 p)      脚磨得多厉害，0 到 1
 #pragma once
+#include "water.hpp"
+#ifndef ROCK_BED
+#define ROCK_BED(p) (p).y                                             // 整块山石的岩层往哪边斜
+#define ROCK_LIP(p) 9.0f                                              // 离上沿往下多远：上沿挂着黑水痕
+#endif
 static thread_local hit AT;                                           // 眼下这一点是谁的
 static float bed(v3 p) {
 	if (AT.kind == 3) { const laid& q = LAID[AT.id]; v3 e = to_block(p, BLOCK[AT.id], q); return e.y + 0.18f * e.x * (rnd1(BLOCK[AT.id].seed, 71) - 0.5f) + BLOCK[AT.id].seed * 0.37f + 0.010f * gn(p * 3.0f, 72); }
+	if (AT.kind == 4) return ROCK_BED(p);
 	return p.y + 0.35f + 0.010f * gn(p * 3.0f, 71);
 }
 static float fresh(v3 p) { return FRESH(p); }
 static const crack CRACK[] = {{V(1, 0, 0), 99.0f, 0.0f, 0.0f, 1}};
 static const seam SEAM[] = {{0.270f, 0.014f, 0.015f, 171}};
-static float crown(v3 p) { return AT.kind == 3 ? 0.42f * step01(0.12f, 0.0f, BLOCK[AT.id].half.y - AT.e.y) * step01(0.2f, 0.5f, gn(p * 1.7f, 73) + 0.35f) : 0.0f; }
+// 石头上沿常年滴水，长着一溜黑：长的长、短的短，一缕一缕往下挂
+static float crown(v3 p) {
+	if (AT.kind == 4) {
+		float run = 0.012f + 0.42f * std::pow(sat(0.5f + 0.95f * gn(V(p.x * 4.6f, 0.4f, p.z * 2.0f), 75) + 0.45f * gn(V(p.x * 19.0f, 0.4f, p.z * 9.0f), 76)), 3.4f), down = ROCK_LIP(p);
+		return 0.62f * step01(run, run * 0.35f, down) * step01(-0.010f, 0.006f, down);
+	}
+	if (AT.kind != 3) return 0.0f;
+	const block& b = BLOCK[AT.id];
+	float s = AT.e.x * 1.0f + AT.e.z * 1.0f + b.seed * 2.3f, down = b.half.y - AT.e.y;
+	float run = 0.006f + 0.105f * std::pow(sat(0.5f + 0.95f * gn(V(s * 6.5f, 0.4f, b.seed * 0.7f), 73) + 0.45f * gn(V(s * 24.0f, 0.4f, b.seed * 0.7f), 74)), 3.0f);
+	return 0.62f * step01(run, run * 0.45f, down) * step01(-0.012f, 0.004f, down);
+}
 static float sore(v3 p) { return step01(-0.04f, -0.14f, walk(p)); }
 static const float FILM = 0.8f;
-static const float PITS = 0.55f;
+static inline float pits_now() { return AT.kind == 3 && BLOCK[AT.id].rough < 0.6f ? 0.20f : 0.50f; }         // 剁过的面坑少，毛石多些
+#define PITS pits_now()
 #define OWN_SKIN
 #include "limestone.hpp"
 
 static inline v3 local_dir(v3 n) { if (AT.kind != 3) return n; const laid& q = LAID[AT.id]; return V(dot(n, q.X), dot(n, q.Y), dot(n, q.Z)); }
-
-// 面上汪着的水：水面平的，雨点打出一点点皱。返回比水面高多少，没水的地方很高
-static float pond(v3 p) {
-	float y = level(p);
-	if (y < -8.0f || p.y < y - 0.035f || p.y > y + 0.07f) return 9.0f;
-	if (body(V(p.x, y - 0.034f, p.z)) > 0.0f) return 9.0f;                          // 底下得有东西托着
-	return p.y - y - 0.0007f * gn(p * 21.0f, 341) - 0.0003f * gn(p * 55.0f, 342);
+static inline float top_of(v3 p, v3 n, float up) { return step01(0.55f, 0.85f, n.y) * step01(-0.055f, -0.020f, up); }          // 是不是人踩的那一面
+// 踏面：錾子一下一下啄出来的麻点；脚走得多的地方磨平了
+static inline float pecks(v3 p, cell* got = nullptr) {
+	cell k = worley(p * V(64.0f, 24.0f, 64.0f) + V(gn(p * 21.0f, 375), 0, gn(p * 21.0f, 376)) * 0.35f, 371);
+	if (got) *got = k;
+	return step01(0.58f, 0.12f, k.f1) * (0.35f + 0.9f * rnd(k.id));
 }
 static float dry_skin(v3 p) {
 	float d = body(p);
@@ -40,23 +56,29 @@ static float dry_skin(v3 p) {
 	if (AT.kind != 2) {
 		float r = rock_skin(p);
 		v3 n = G.up(p, 0.010f);
-		float top = step01(0.55f, 0.85f, n.y) * step01(-0.05f, -0.015f, up), worn = foot_worn(p) * top;
-		if (AT.kind == 3) r += chisel(AT.e, BLOCK[AT.id], local_dir(n), std::fmax(worn, 0.35f * step01(0.3f, 0.0f, n.z)));
-		// 面上让脚磨平了：细坑浅，只剩一点点起伏
-		if (top > 0.0f) r = mix(r, d + 0.0011f * fbm(p * 30.0f, 3, 301) + 0.0016f * gn(V(p.x * 9.0f + p.z * 60.0f, 0, p.z * 8.0f), 303) * step01(-0.1f, 0.3f, gn(p * 2.0f, 305)), top * mix(0.35f, 0.92f, worn));
+		float top = top_of(p, n, up), worn = foot_worn(p) * top;
+		if (AT.kind == 3) {
+			const block& b = BLOCK[AT.id];
+			r += chisel(AT.e, b, local_dir(n), std::fmax(worn, 0.35f * step01(0.3f, 0.0f, n.z)));
+			if (b.split) { const v3 o = V(b.seed * 3.17f, b.seed * 1.31f, b.seed * 5.71f); r += 0.020f * bell(split_at(AT.e, b, LAID[AT.id], o), 0.0036f); }
+		}
+		if (top > 0.0f) {
+			float t = d + 0.0024f * pecks(p) * (1.0f - 0.80f * worn) * step01(-0.45f, 0.05f, gn(p * 2.6f, 373)) + 0.0018f * fbm(p * 24.0f, 3, 301) + 0.0008f * fbm(p * 95.0f, 2, 303);
+			r = mix(r, t, top * 0.92f);
+		}
 		return r;
 	}
 	// 土：一团一团，嵌着砂粒，还有些核桃大的碎石头露出半个
-	cell c = worley(p * 34.0f, 311), g = worley(p * 95.0f, 313), b = worley(p * V(17.0f, 21.0f, 17.0f), 317);
-	d -= 0.0100f * step01(0.40f, 0.20f, b.f1 + 0.10f * gn(p * 60.0f, 318)) * (rnd(b.id) < 0.30f ? 1.0f : 0.0f);
-	return d - 0.0075f * fbm(p * 17.0f, 3, 315, 0.55f) - 0.0045f * step01(0.6f, 0.1f, c.f1) - 0.0030f * step01(0.45f, 0.1f, g.f1) * (rnd(g.id) < 0.5f ? 1.0f : 0.0f) * step01(0.0f, 0.3f, gn(p * 4.0f, 329));
+	cell g = worley(p * 95.0f, 313), b = worley(p * V(17.0f, 21.0f, 17.0f), 317);
+	d -= 0.0100f * step01(0.40f, 0.24f, b.f1 + 0.16f * chips(p, 0.030f, 318)) * (rnd(b.id) < 0.22f ? 1.0f : 0.0f);
+	d -= 0.0085f * fbm(p * 15.0f, 4, 315, 0.60f) + 0.0060f * std::fmax(-chips(p, 0.034f, 311), 0.0f) * step01(-0.3f, 0.2f, gn(p * 6.0f, 312));
+	return d - 0.0026f * step01(0.45f, 0.1f, g.f1) * (rnd(g.id) < 0.4f ? 1.0f : 0.0f) * step01(0.0f, 0.3f, gn(p * 4.0f, 329));
 }
 static float skin(v3 p) {
 	float d = dry_skin(p);
-	if (d < 0.05f) d = std::fmin(d, std::fmax(pond(p), -0.004f));
-	return d;
+	return d < 0.05f ? std::fmin(d, pond(p)) : d;
 }
-static float filled(v3 p) { float d = body(p); return d < 0.05f ? std::fmin(d, std::fmax(pond(p), -0.004f)) : d; }          // 网格照这个建：水把缝填平了
+static float filled(v3 p) { float d = body(p); return d < 0.05f ? std::fmin(d, pond(p)) : d; }          // 网格照这个建：水把洼填平了
 
 static Paint blend(Paint a, Paint b, float t) { return {mix(a.alb, b.alb, t), mix(a.rough, b.rough, t), mix(a.damp, b.damp, t)}; }
 static Paint soil(v3 p, float cave, float edge, float low) {
@@ -80,11 +102,19 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 		c = rock_paint(p, n, flow, ao, cave, edge);
 		const bool mine = AT.kind == 3;
 		float tone = mine ? BLOCK[AT.id].tone * (0.88f + 0.24f * rnd1(BLOCK[AT.id].seed, 81)) : (AT.kind == 1 ? 0.40f : 1.0f);
-		float top = step01(0.45f, 0.85f, n.y) * step01(-0.05f, -0.012f, up), worn = foot_worn(p) * top;
-		// 走的那一面让脚和雨磨得发黑；断口、朝镜头的面还是石头本来的颜色，越往下越暗
-		float grey = 0.125f * (1.0f + 0.9f * fbm(V(p.x * 2.3f, 0, p.z * 5.0f), 3, 351) + 0.5f * step01(0.1f, 0.4f, gn(V(p.x * 7.0f, 0, p.z * 13.0f), 353)));
-		c.alb = c.alb * mix(tone * 0.88f * mix(1.0f, 0.62f, low), grey, top);
-		c.rough = mix(c.rough, mix(0.95f, 0.62f, worn), top); c.damp = mix(c.damp, 0.12f, top);
+		v3 m = G.up(p, 0.010f);
+		float top = top_of(p, m, up), worn = foot_worn(p) * top;
+		if (mine) {                                                                  // 凿痕的沟里、岩层凹进去的地方存着黑泥
+			float groove = chisel(AT.e, BLOCK[AT.id], local_dir(m), std::fmax(worn, 0.35f * step01(0.3f, 0.0f, n.z))) * (1.0f / 0.0034f);
+			c.alb = c.alb * mix(1.0f, 0.66f, sat(groove) * (1.0f - top));
+			if (BLOCK[AT.id].ply) c.alb = c.alb * mix(1.10f, 0.70f, layers(AT.e, BLOCK[AT.id], V(BLOCK[AT.id].seed * 3.17f, BLOCK[AT.id].seed * 1.31f, BLOCK[AT.id].seed * 5.71f)) * (1.0f - top));
+		}
+		// 走的那一面让脚和雨磨得发黑，麻点里更黑；断口、朝镜头的面还是石头本来的颜色，越往下越暗
+		cell k; float peck = pecks(p, &k);
+		float grey = 0.135f * (1.0f + 0.8f * fbm(V(p.x * 2.3f, 0, p.z * 2.9f), 3, 351) + 0.35f * fbm(p * 21.0f, 3, 353) + 0.35f * edge) * (1.0f - 0.45f * peck * (1.0f - 0.7f * worn)) * mix(1.0f, 0.5f, cave);
+		c.alb = c.alb * mix(tone * 0.88f * mix(1.0f, 0.62f, low), 0.0f, top) + V(grey, grey, grey) * top;
+		float film = step01(-0.15f, 0.35f, gn(V(p.x * 2.7f, 0, p.z * 2.2f), 355) + 0.35f * gn(V(p.x * 9.0f, 0, p.z * 8.0f), 356));       // 薄薄一层水，一片有一片没有
+		c.rough = mix(c.rough, mix(0.80f, 0.50f, std::fmax(0.8f * worn, 0.6f * film)), top); c.damp = mix(c.damp, 0.30f + 0.60f * film, top);
 		// 挨着土的地方糊着泥，石头缝里黑
 		float dirt = step01(0.050f, 0.006f, earth(p)) * step01(-0.012f, -0.05f, up);
 		c.alb = mix(c.alb, V(0.085f, 0.076f, 0.064f) * mix(1.0f, 0.5f, cave), 0.70f * dirt); c.damp = mix(c.damp, 0.7f, dirt * 0.6f);
@@ -92,12 +122,10 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 	c.alb = mix(c.alb, V(0.080f, 0.102f, 0.050f) * (1.0f + 0.8f * gn(p * 75.0f, 335) + 0.5f * edge) * mix(1.0f, 0.35f, cave), 0.85f * moss);
 	c.rough = mix(c.rough, 0.96f, 0.85f * moss);
 	float h = pond(p);
-	if (h < 0.05f && n.y > 0.8f) {
-		// 水边一圈湿的，发黑；水面映着天，贴着看是亮的：这道亮画在颜色图里，哪间房的光都认得出是水。雨点打皱的地方断开
-		c.alb = c.alb * mix(1.0f, 0.55f, step01(0.018f, 0.0f, h)); c.damp = std::fmax(c.damp, 0.6f * step01(0.012f, 0.0f, h));
-		float calm = step01(-0.30f, 0.30f, gn(V(p.x * 0.8f, 0, p.z * 3.0f) * 3.1f, 361) + 0.55f * gn(V(p.x, 0, p.z * 5.0f) * 8.0f, 362));
-		float deep = step01(0.001f, 0.009f, body(p));
-		c = blend(c, {V(0.30f, 0.305f, 0.31f) * mix(0.16f, 1.0f, calm) * mix(0.55f, 1.0f, deep), 0.32f, 0.35f}, step01(0.0016f, 0.0002f, h));
+	if (h < 0.05f) {                                                                 // 水边一圈湿的，发黑；水本身又黑又滑，亮不亮看天
+		float rim = step01(0.016f, 0.0f, h);
+		c.alb = c.alb * mix(1.0f, 0.55f, rim); c.damp = std::fmax(c.damp, 0.85f * rim);
+		c = blend(c, {V(0.030f, 0.031f, 0.032f), 0.13f, 1.0f}, step01(0.0014f, 0.0002f, h));
 	}
 	return c;
 }

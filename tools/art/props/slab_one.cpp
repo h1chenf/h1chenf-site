@@ -1,0 +1,89 @@
+// 过沟的大石板：一整块三米多长的石板搁在两摞石头上，水从底下过。板子当中压裂了，往下沉了一点，后来的人在裂缝底下又摞了几块石头顶着，摞得有点歪。
+// 谁做的：修路的人从山上揭下来的一张板，上沿还留着一排开石头打的楔眼。怎么坏的：车和脚压的，年头久了。
+#include "core.hpp"
+#include "block.hpp"
+#include "strand.hpp"
+#define PLUG 0.06f
+#define FLOOR_Y -0.95f
+static const float LEN = 4.0f, RISE = 0.0f, R0 = 0.0f, R1 = 1.0f;
+static const box BOX = {{-0.44f, -1.06f, -1.16f}, {4.04f, 0.16f, 1.62f}};
+static const int VAR = 5;
+static const float CELL = 0.0060f;
+static const slab S[] = {
+	{0.02f, 0.44f, -0.10f, 0.98f, 0.165f,  0.004f, 0.010f, 0.008f,  0.00f, 0.02f},
+	{3.68f, 3.99f, -0.14f, 1.02f, 0.150f,  0.000f, 0.012f, 0.008f, -0.02f, 0.00f},
+	{0.36f, 0.62f, -1.02f, -0.15f, 0.150f, -0.006f, -0.008f, 0.004f, 0.03f, 0.00f},
+	{3.56f, 4.32f, -1.00f, -0.18f, 0.150f, -0.006f, 0.006f, -0.004f, 0.00f, 0.03f},
+};
+static const int N = 4, FRONT = 2;
+static const block BLOCK[] = {
+	{V(2.065f, -0.108f, 0.010f), V(1.600f, 0.122f, 1.010f), 0.010f, 0.006f, 0.0f, 81, 0.34f, 2, 0, 1.00f, 0.020f, 0.07f, 0.030f, 0.36f},             // 大石板
+	// 左边那一摞
+	{V(0.700f, -0.325f, 0.300f), V(0.330f, 0.085f, 0.720f),  0.040f, 0.010f, 0.030f,  82, 0.60f, 1, 0, 0.62f, 0, 0.05f, 0.024f, 0},
+	{V(0.620f, -0.500f, 0.340f), V(0.360f, 0.088f, 0.780f), -0.050f, 0.020f, -0.040f, 83, 0.70f, 2, 0, 0.54f, 0, 0.05f, 0.024f, 0},
+	{V(0.690f, -0.690f, 0.330f), V(0.390f, 0.100f, 0.860f),  0.030f, 0.030f, 0.020f,  84, 0.75f, 1, 0, 0.46f, 0, 0.06f, 0.020f, 0},
+	{V(0.640f, -0.890f, 0.380f), V(0.480f, 0.105f, 0.960f), -0.040f, 0.030f, -0.020f, 85, 0.80f, 1, 0, 0.42f, 0, 0.06f, 0.020f, 0},
+	// 右边那一摞：两大块，中间垫着片石
+	{V(3.420f, -0.400f, 0.280f), V(0.350f, 0.150f, 0.740f), -0.060f, 0.010f, 0.050f,  86, 0.75f, 2, 0, 0.58f, 0, 0.06f, 0.024f, 0},
+	{V(3.330f, -0.585f, 0.420f), V(0.210f, 0.036f, 0.500f),  0.120f, 0.0f, -0.060f,   87, 0.70f, 1, 0, 0.50f, 0, 0.03f, 0, 0},
+	{V(3.460f, -0.790f, 0.360f), V(0.440f, 0.165f, 0.900f),  0.050f, 0.030f, 0.030f,  88, 0.85f, 2, 0, 0.45f, 0, 0.06f, 0.020f, 0},
+	// 裂缝底下后来摞的：小块，歪的
+	{V(2.560f, -0.292f, 0.560f), V(0.200f, 0.046f, 0.270f),  0.350f, 0.020f, 0.060f,  91, 0.55f, 1, 0, 0.72f, 0, 0, 0, 0},
+	{V(2.500f, -0.392f, 0.590f), V(0.165f, 0.054f, 0.210f), -0.200f, 0.0f, -0.070f,   92, 0.70f, 1, 0, 0.62f, 0, 0, 0, 0},
+	{V(2.580f, -0.515f, 0.560f), V(0.230f, 0.068f, 0.250f),  0.150f, 0.030f, 0.040f,  93, 0.65f, 2, 0, 0.66f, 0, 0, 0.016f, 0},
+	{V(2.520f, -0.660f, 0.600f), V(0.190f, 0.076f, 0.230f), -0.450f, 0.020f, -0.030f, 94, 0.80f, 1, 0, 0.55f, 0, 0, 0, 0},
+	{V(2.560f, -0.850f, 0.580f), V(0.270f, 0.120f, 0.300f),  0.250f, 0.040f, 0.050f,  95, 0.85f, 2, 0, 0.50f, 0, 0, 0.016f, 0},
+	// 沟里的
+	{V(1.400f, -0.930f, 0.900f), V(0.170f, 0.090f, 0.130f),  0.700f, 0.100f, 0.200f,  96, 0.80f, 2, 0, 0.60f, 0, 0, 0, 0},
+	{V(1.860f, -0.970f, 0.350f), V(0.120f, 0.080f, 0.100f), -0.300f, 0.0f, 0.150f,    97, 0.85f, 1, 0, 0.50f, 0, 0, 0, 0},
+	{V(3.020f, -0.960f, 1.080f), V(0.110f, 0.070f, 0.090f),  0.400f, 0.100f, -0.200f, 98, 0.85f, 1, 0, 0.60f, 0, 0, 0, 0},
+};
+static const int NB = sizeof(BLOCK) / sizeof(BLOCK[0]);
+static float dig(v3) { return 0.0f; }
+// 沟：两边的土让石头挡着，中间空的
+static float cut(v3 p) {
+	float w = 0.030f * gn(V(0.4f, p.y * 4.0f, p.z * 2.3f), 481) + 0.014f * gn(V(0.4f, p.y * 11.0f, p.z * 9.0f), 482);
+	float l = 0.74f - 0.10f * (p.y + 0.25f) + w - p.x, r = p.x - 3.36f - 0.10f * (p.y + 0.25f) + w;
+	return std::fmax(std::fmax(l, r), p.y + 0.12f);
+}
+static float extra(v3, int* k) { *k = 10; return 9.0f; }
+// 楔眼：开石头的时候沿着一条线打一排眼，塞木楔子灌水撑开。板子上沿只剩半边，一个一个深浅不齐，有两个是空打的
+static float wedges(v3 e) {
+	const block& b = BLOCK[0];
+	float t = (e.x + 0.03f * gn(V(e.x * 2.0f, 0, 0), 491)) / 0.152f;
+	int i = (int)std::floor(t);
+	if (i < -7 || i > 6 || i == -2 || i == 3) return 9.0f;
+	float u = (t - i - 0.5f) * 0.152f + 0.012f * (rnd1(i, 492) - 0.5f), deep = 0.058f + 0.030f * rnd1(i, 493), v = b.half.y - e.y;
+	float half = 0.029f * (1.0f - 0.45f * sat(v / deep)) + 0.003f * gn(e * 30.0f, 494);
+	return smax(std::fabs(u) - half, v - deep, 0.006f);
+}
+static float carve(v3 p, float d) {                                                  // 眼只剩朝里的半边：从面上往里抠三四厘米
+	if (std::fabs(d) > 0.05f || p.z < 0.70f) return d;
+	v3 e = to_block(p, BLOCK[0], LAID[0]);
+	if (std::fabs(e.y) > 0.16f || std::fabs(e.x) > 1.65f || e.z < 0.80f) return d;
+	return std::fmax(d, std::fmin(-wedges(e), d + 0.034f));
+}
+#define CARVE(p, d) carve(p, d)
+#include "way.hpp"
+// ==== 往下只管细处和颜色，改了不用重新淋雨 ====
+static float body(v3 p) {
+	float w = hand(p.x);
+	return w <= 0 ? G.at(p) : mix(G.at(p), G.at(p - V(LEN, RISE, 0)), w);
+}
+static float walk(v3 p);
+static float foot_worn(v3 p) { return bell(p.z - 0.12f, 0.55f); }
+static float FRESH(v3) { return 0.0f; }
+#define FOOT(p) ((p).y + 0.95f)
+static const float LOW = 0.07f;
+static const inkline INK[] = {{1, 0.98f, 0.032f, 0.01f, -0.22f, 1}, {1, 1.82f, 0.018f, 0.01f, -0.16f, 2}, {1, 3.22f, 0.024f, 0.0f, -0.20f, 3}, {1, 2.30f, 0.012f, 0.0f, -0.12f, 4}};
+static float extra_skin(v3, float d, int) { return d; }
+static Paint extra_paint(v3, v3, float, float, float, int) { return {V(0.1f, 0.1f, 0.1f), 0.9f, 0.5f}; }
+#include "stonework.hpp"
+static float walk(v3 p) { return AT.kind == 3 ? (AT.id < 1 ? AT.e.y - BLOCK[AT.id].half.y : -0.5f) : p.y; }
+extern "C" void grid_limb(float ox, float oy, float oz, float h, int nx, int ny, int nz, float* out) {
+	#pragma omp parallel for schedule(dynamic, 2)
+	for (int k = 0; k < nz; k++) for (int j = 0; j < ny; j++) for (int i = 0; i < nx; i++) {
+		v3 p = V(ox + i * h, oy + j * h, oz + k * h);
+		out[((size_t)k * ny + j) * nx + i] = std::fmax(filled(p), p.x < 0.35f || p.x > 3.75f ? -0.25f - 0.154f * (p.z + 1.1f) - p.y : -1.0f);
+	}
+}

@@ -193,7 +193,7 @@ extern "C" void bake(int n, const float* p, const float* nn, float reach, float 
 		v3 q = a + d * t;
 		v3 g = slope(skin, q, eps);
 		if (dot(g, d) < 0.05f) { v3 c = g + d * (0.05f - dot(g, d)); g = norm(c); }      // 翻到背面去的收回来，不然法线图里装不下
-		float ao = open_sky(q + g * eps, g, rays, ao_reach, mixh(i), body, 0.006f);
+		float ao = open_sky(q + g * (eps + std::max(0.0f, 0.002f - body(q))), g, rays, ao_reach, mixh(i), body, 0.006f);      // 坑底在大形里头：先抬到大形外面再往外看，不然整块烘成死黑
 		float cave, edge; relief(q, g, cave, edge);
 		float flow = FLOW.at(q + g * (FLOW.h * 0.3f));
 		Paint c = paint(q, g, flow, ao, cave, edge);
@@ -234,7 +234,7 @@ extern "C" void look(int w, int h, float cx, float cy, float cz, float view, flo
 			float col;
 			if (t > 0 && (tg < 0 || t < tg)) {
 				v3 p = eye + d * t, n = slope(f, p, 0.0009f);
-				float ao = open_sky(p + n * 0.002f, n, 14, 0.5f, mixh(x * 9973 + y * 131 + s), body, 0.006f);
+				float ao = open_sky(p + n * std::max(0.002f, 0.002f - body(p)), n, 14, 0.5f, mixh(x * 9973 + y * 131 + s), body, 0.006f);
 				float cave, edge; relief(p, n, cave, edge);
 				Paint m = paint(p, n, FLOW.at(p + n * (FLOW.h * 0.3f)), ao, cave, edge);
 				float alb = (m.alb.x * 0.2126f + m.alb.y * 0.7152f + m.alb.z * 0.0722f) * mix(1.0f, 0.52f, m.damp * 0.35f);

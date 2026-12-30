@@ -1,0 +1,15 @@
+"""路和桥这条串的清单：石板路、石阶、踏脚石、石桥、独木桥。怎么写见 nature.py 开头。
+路和石阶都是 x 从 0 到 4 写的，出来挪到正中（shift）；走的面 y = 0，斜的那几截左头 0、右头升多少写在各自的 .cpp 里。"""
+
+
+def way(src, faces, top=0.0, **k):                              # 四米一截的：两头收在 zc_road 那个断面上，镜头看不见的背面、底面不要
+    return dict(dict(src=src, faces=faces, dense=[1.0, 1.0, 0.45], step=0.010, far=0.40, window={0: (-0.012, 4.012), 1: (-0.66, 0.09 + top), 2: (-1.10, 1.56)}, shift=[-2.0, 0, 0], front=True, wet=True), **k)
+
+
+SETS = {
+    'zc_step_slab': dict(size=2048, rays=6, pieces=[way('step_slab', 9000, top=1.0)]),
+    'zc_step_rock': dict(size=2048, rays=6, pieces=[way('step_rock', 12000, top=2.2, window={0: (-0.012, 4.012), 1: (-0.66, 2.30), 2: (-1.10, 1.70)})]),
+    'zc_slab_end': dict(size=2048, rays=6, pieces=[way('slab_end', 9000, window={0: (-0.012, 4.33), 1: (-1.05, 0.12), 2: (-1.10, 1.58)})]),
+    'zc_slab_one': dict(size=2048, rays=6, pieces=[way('slab_one', 9500, window={0: (-0.012, 4.012), 1: (-1.05, 0.12), 2: (-1.10, 1.58)}, front=False)]),
+    'zc_log_fork': dict(size=2048, rays=6, pieces=[dict(src='log_fork', faces=11500, dense=1.0, step=0.0095, far=0.35, rain=(60000, 0.012, 260, 0.998))]),
+}

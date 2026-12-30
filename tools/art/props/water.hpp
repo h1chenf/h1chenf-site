@@ -1,0 +1,86 @@
+// 雨停在哪儿：从正上方把每一格最高的面量一遍，再从四边往里灌（低处先灌），灌得住的地方就是水洼，边是自己长出来的。
+// 用它的 .cpp 先写好 body(v3 p) 和 BOX。pond(p) 返回比水面高多少，没水的地方返回 9。
+#pragma once
+#include "core.hpp"
+#include <mutex>
+#include <queue>
+
+struct sheet { float x0, z0, h; int nx = 0, nz = 0; std::vector<float> lev; float most = 0; };
+static sheet WET;
+static std::once_flag WET_ONCE;
+#ifndef POND_LEAST
+#define POND_LEAST 0.0030f              // 浅过这个数的不算水洼，只是湿
+#endif
+
+static void flood() {
+	const float h = 0.008f;
+	const int nx = (int)((BOX.hi.x - BOX.lo.x) / h) + 1, nz = (int)((BOX.hi.z - BOX.lo.z) / h) + 1;
+	std::vector<float> top((size_t)nx * nz);
+	#pragma omp parallel for schedule(dynamic, 4)
+	for (int k = 0; k < nz; k++) for (int i = 0; i < nx; i++) {
+		v3 p = V(BOX.lo.x + i * h, BOX.hi.y, BOX.lo.z + k * h);
+		for (int s = 0; s < 400 && p.y > BOX.lo.y; s++) { float d = body(p); if (d < 0.0006f) break; p.y -= std::fmax(d * 0.85f, 0.0010f); }
+		top[(size_t)k * nx + i] = p.y;
+	}
+	std::vector<float> w(top.size(), 1e9f);
+	typedef std::pair<float, int> at;
+	std::priority_queue<at, std::vector<at>, std::greater<at>> q;
+	for (int k = 0; k < nz; k++) for (int i = 0; i < nx; i++) if (!i || !k || i == nx - 1 || k == nz - 1) { int c = k * nx + i; w[c] = top[c]; q.push({top[c], c}); }
+	const int go[4] = {-1, 1, -nx, nx};
+	while (!q.empty()) {
+		at t = q.top(); q.pop();
+		if (t.first > w[t.second]) continue;
+		int x = t.second % nx, z = t.second / nx;
+		for (int g = 0; g < 4; g++) {
+			if ((g == 0 && !x) || (g == 1 && x == nx - 1) || (g == 2 && !z) || (g == 3 && z == nz - 1)) continue;
+			int c = t.second + go[g];
+			float v = std::fmax(top[c], t.first);
+			if (v < w[c]) { w[c] = v; q.push({v, c}); }
+		}
+	}
+	// 一洼一洼认出来，太小太浅的不要
+	std::vector<int> tag(top.size(), 0);
+	std::vector<int> some;
+	WET.lev.assign(top.size(), -9.0f);
+	int n = 0; float all = 0;
+	for (int s = 0; s < (int)top.size(); s++) {
+		if (tag[s] || w[s] - top[s] < POND_LEAST * 0.5f) continue;
+		some.assign(1, s); tag[s] = ++n;
+		float deep = 0;
+		for (size_t a = 0; a < some.size(); a++) {
+			int c = some[a], x = c % nx, z = c / nx; deep = std::fmax(deep, w[c] - top[c]);
+			for (int g = 0; g < 4; g++) {
+				if ((g == 0 && !x) || (g == 1 && x == nx - 1) || (g == 2 && !z) || (g == 3 && z == nz - 1)) continue;
+				int e = c + go[g];
+				if (!tag[e] && w[e] - top[e] >= POND_LEAST * 0.5f && std::fabs(w[e] - w[c]) < 0.0005f) { tag[e] = n; some.push_back(e); }
+			}
+		}
+		if (deep < POND_LEAST || some.size() * h * h < 0.0030f) continue;
+		for (int c : some) WET.lev[c] = w[c];
+		all += some.size() * h * h; WET.most = std::fmax(WET.most, deep);
+	}
+	// 水面往石头底下伸几格：岸上细小的坑洼也接得上水。翻过一道坎就停
+	for (int r = 0; r < 5; r++) {
+		std::vector<float> b = WET.lev;
+		for (int k = 1; k + 1 < nz; k++) for (int i = 1; i + 1 < nx; i++) {
+			int c = k * nx + i;
+			if (WET.lev[c] > -8.0f) continue;
+			float v = std::fmax(std::fmax(WET.lev[c - 1], WET.lev[c + 1]), std::fmax(WET.lev[c - nx], WET.lev[c + nx]));
+			if (v > -8.0f && top[c] >= v - 0.0004f) b[c] = v;
+		}
+		WET.lev.swap(b);
+	}
+	WET.x0 = BOX.lo.x; WET.z0 = BOX.lo.z; WET.h = h; WET.nz = nz; WET.nx = nx;
+	std::fprintf(stderr, "    水洼合起来 %.2f 平米，最深 %.1f 厘米\n", all, WET.most * 100);
+}
+static inline float water_at(float x, float z) {
+	std::call_once(WET_ONCE, flood);
+	int i = (int)std::floor((x - WET.x0) / WET.h + 0.5f), k = (int)std::floor((z - WET.z0) / WET.h + 0.5f);
+	return i < 0 || k < 0 || i >= WET.nx || k >= WET.nz ? -9.0f : WET.lev[(size_t)k * WET.nx + i];
+}
+// 比水面高多少；水面叫雨点打出一点点皱
+static inline float pond(v3 p) {
+	float y = water_at(p.x, p.z);
+	if (y < -8.0f || p.y < y - 0.05f || p.y > y + 0.07f) return 9.0f;
+	return p.y - y - 0.0006f * gn(p * 23.0f, 341) - 0.0003f * gn(p * 60.0f, 342);
+}
