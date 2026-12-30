@@ -1,6 +1,6 @@
 extends RefCounted
 ## 声音：脚一沾地响一声，踩什么地、穿哪一段壳响哪一套；雨照地方换，屋里小，翻窗落地一下打开；
-## 碎了雨闷下去，黑屏正中剪线，亮起来雨回来；架崩多一声线绷断。怪照时间表响，没使完的招被架住就收掉。自检里不真放，看记下来的名字和雨的大小。
+## 碎了雨闷下去，黑屏正中剪线，换一段壳的那回先一块一块缝，亮起来雨回来；架崩多一声线绷断。怪照时间表响，没使完的招被架住就收掉。自检里不真放，看记下来的名字和雨的大小。
 ## 刀离开背、落回背的那一格响；跳、闪照壳放；崖边有风，廊桥底下有水，灯火走到跟前才有；菜单里他自己动了才响，停住那页开着，外头退到一层纸后头；选档站在窗外头听雨，挑中一个，全黑里只剩那点火。地图的在 t_map.gd，招里头的脚步、刀进地、线在 t_cues.gd。
 
 const Rival: GDScript = preload("res://test/t_sheath.gd").Rival
@@ -28,6 +28,7 @@ func run(test: Node) -> void:
 	await _lamps()
 	await _window()
 	await _death()
+	await _sewing()
 	await _broke()
 	await _swings()
 	await _bites()
@@ -349,6 +350,33 @@ func _death() -> void:
 	t.ok(m._sew > 0 and at > up and at <= up + m.DIE[2], "换一段壳：缝完了才剪线，还黑着", [at, up])
 	await t.ticks(m.falls())
 	t.ok(s._bed_amount["flame"] == 1.0 and not s.heard.any(func(e: String) -> bool: return e in ["act/light", "act/sway"]), "在灯边醒来，听得见它烧，火晃那一下不另外响", [s._bed_amount["flame"], s.heard])
+
+
+## 换一段壳的那几回，黑屏里多缝几块响几声，什么料子响哪一套，跟着那一块盖上去起头。壳没换就不响。
+func _sewing() -> void:
+	var b: Control = m.hud.blood
+	var tight: Array = range(3).map(func(n: int) -> float: return (b.DROP + b.PULL * n + b.TIE) / b.SLOW / 60.0)
+	t.ok(range(3).all(func(n: int) -> bool: return absf(tight[n] - s.table["acts"]["tight"][n]) < 0.008), "血条上三针勒住，正是声音里勒住的那三下", [tight, s.table["acts"]["tight"]])
+	t.ok(range(int(h.Nums.SHELL[-1]["hp"]) - h.Nums.HP).all(func(i: int) -> bool: return i < b.STUFF.size() and s._snd.has("act/sew_%d" % b.STUFF[i])), "补上去的每一块都有料子，都有声音", b.STUFF)
+	for n: int in h.Nums.SHELL.size():
+		var had: int = h.Nums.SHELL[maxi(n - 1, 0)]["hp"]
+		var more: int = int(h.Nums.SHELL[n]["hp"]) - had
+		m.set_deaths(maxi(int(h.Nums.SHELL[n]["from"]) - 1, 0) if n > 0 else int(h.Nums.SHELL[1]["from"]))      # 头一趟换成壳不变的
+		await t.ticks(2)
+		s.heard.clear()
+		h.hp = 0
+		h._die()
+		var rung: Array = []
+		var at: Array = []
+		for i: int in m.falls():
+			await t.ticks(1)
+			var now: Array = s.heard.filter(func(k: String) -> bool: return k.begins_with("act/sew"))
+			if now.size() > rung.size():
+				at.append(b._cells[mini(had + rung.size(), b._cells.size() - 1)]["t"])
+				rung = now
+		t.ok(rung == range(more).map(func(i: int) -> String: return "act/sew_%d" % b.STUFF[had - h.Nums.HP + i]) and at.all(func(x: int) -> bool: return x == 0), "换上%s：多 %d 块，盖一块响一声" % [h.Nums.SHELL[n]["name"], more] if n > 0 else "壳没换，黑屏里没有缝的声音", [rung, at])
+		await t.ticks(4)
+	m.deaths = 0
 
 
 func _broke() -> void:

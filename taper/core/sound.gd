@@ -267,8 +267,8 @@ func shatter(shell: int) -> void:
 	_put(k, _fresh(k), table["shatter"]["db"], _pitch("shatter"))
 
 
-## 身上、手边别的动静：raise 刀举起来架着、dash 影穿、graze 擦着刀躲开、jump 起跳、window 翻窗、light 灯点着、sway 灯火晃一下、gasp 点不着。
-## dash 和 jump 分壳，shell = 第几段；别的不分。
+## 身上、手边别的动静：raise 刀举起来架着、dash 影穿、graze 擦着刀躲开、jump 起跳、window 翻窗、light 灯点着、sway 灯火晃一下、gasp 点不着、
+## sew 黑屏里血条上缝一块，盖上去、三针收紧。dash 和 jump 分壳，shell = 第几段；sew 分料子，0 粗布、1 皮子、2 大衣；别的不分。
 func act(k: String, shell: int = -1, more: float = 0.0) -> void:
 	_act(k if shell < 0 else "%s_%d" % [k, shell], null, more)
 

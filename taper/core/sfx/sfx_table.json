@@ -598,7 +598,10 @@
    "map_back": -12.1,
    "menu_kindle": -13.9,
    "menu_out": -17.9,
-   "menu_ember": -19.3
+   "menu_ember": -19.3,
+   "sew_0": -24.6,
+   "sew_1": -25.1,
+   "sew_2": -24.9
   },
   "n": {
    "draw": 4,
@@ -628,7 +631,10 @@
    "map_back": 3,
    "menu_kindle": 3,
    "menu_out": 3,
-   "menu_ember": 3
+   "menu_ember": 3,
+   "sew_0": 4,
+   "sew_1": 4,
+   "sew_2": 4
   },
   "lead": {
    "draw": 0.2,
@@ -637,7 +643,12 @@
    "raise": 0.03,
    "graze": 0.045
   },
-  "pitch": 0.03
+  "pitch": 0.03,
+  "tight": [
+   0.31,
+   0.429,
+   0.548
+  ]
  },
  "beds": {
   "wind": {
