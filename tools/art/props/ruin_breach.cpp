@@ -70,4 +70,5 @@ static float soil(v3 p) {
 static const crack CRACK[] = {{norm(V(0.80f, 0.58f, 0.10f)), 1.52f, 0.040f, 0.9f, 141}};
 static const seam SEAM[] = {{0.00f, 0.014f, 0.015f, 171}, {0.55f, 0.011f, 0.012f, 177}};
 static const inkline INK[] = {{0, 0, 0, 0, 0, 0}};
+#define RETONE {903, 0.84f}                              // 盖顶那块大石板是这一件的脸：比别的石头亮半档，但不过 6.5
 #include "masonry_skin.hpp"

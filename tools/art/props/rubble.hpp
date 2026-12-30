@@ -102,11 +102,10 @@ static ash& crag(v3 at, v3 r, const std::vector<plane>& cutface, int seed, float
 
 struct cellstone { size_t i; float x, y, w, h; std::vector<pt> P; };              // 第几块、地盘的正中、多宽多高
 // 垒一面。x0 到 x1；keep(x, y, h) 这儿还有没有石头（顶、两头、塌口都由它说了算）；face(x, y) 墙面在哪个 z；
-// out = 1 朝镜头，-1 朝后；big 最大的石头半径（米），底下才有。先撒大的，再撒中的，剩下的空填小的，跟真垒墙一个次序
-template <class K, class Z> static std::vector<cellstone> dry(float x0, float x1, float y0, float y1, K keep, Z face, float out, float big, int seed, bool even = false) {
+// out = 1 朝镜头，-1 朝后；big 最大的石头半径（米），底下才有；ax 石头横的是竖的几倍（1.55 乱石，2.4 以上是一层层的扁石片）。先撒大的，再撒中的，剩下的空填小的，跟真垒墙一个次序
+template <class K, class Z> static std::vector<cellstone> dry(float x0, float x1, float y0, float y1, K keep, Z face, float out, float big, int seed, bool even = false, float ax = 1.55f) {
 	struct pit { float x, y, w, s; };
 	std::vector<pit> A;
-	const float ax = 1.55f;                                                        // 石头平着躺：横的比竖的长
 	static const float SIZE[] = {1.0f, 0.76f, 0.58f, 0.44f, 0.33f, 0.24f};
 	const float X0 = x0 - 0.7f, X1 = x1 + 0.7f, Y0 = y0 - 0.45f, Y1 = y1 + 0.40f, area = (X1 - X0) / ax * (Y1 - Y0);
 	int q = 0;

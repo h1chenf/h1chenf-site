@@ -53,7 +53,7 @@ static float below_roof(v3 p) {
 static float crown(v3 p) {
 	const touch& t = on(p);
 	const float own = t.i < 0 ? 0.5f : rnd1(STONES[t.i].seed, 917);                                            // 有的石头爱长黑，有的一直是白的
-	const float k = step01(0.42f, 0.02f, below_roof(p) + 0.18f * gn(p * 4.3f, 548)) * step01(0.10f, 0.45f, p.y) * step01(0.10f, 0.55f, own + 0.55f * gn(p * 2.1f, 549));
+	const float k = step01(0.42f, 0.02f, below_roof(p) + 0.18f * gn(p * 4.3f, 548)) * step01(0.22f, 0.60f, p.y) * step01(0.10f, 0.55f, own + 0.55f * gn(p * 2.1f, 549));
 	return CROWN * (t.i < 0 ? 1.0f : STONES[t.i].grime) * step01(0.20f, 0.95f, k + 0.55f * fbm(p * 8.0f, 4, 550, 0.6f));                                // 一块一块斑驳着黑下来，不是刷上去的一道
 }
 // 蚀坑：有几块天生就松，坑多；别的只在下沿有
