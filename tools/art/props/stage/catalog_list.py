@@ -78,7 +78,8 @@ PAGES = [
         ('zc_lean_a', '斜压石', H), ('zc_fall_a', '塌石，路断在这儿', H), ('zc_far_a', '雾里那面灰崖', {'quarter': 1, 'note': '只在远处用'}), ('zc_brow_b', '崖边路底下的崖身，右截', {'half': 1, 'up': 3.2}), ('zc_brow_a', '崖身，左截', {'half': 1, 'up': 3.2}), ('zc_toe_a', '伸进水里的黑石头', H),
         ('zc_back_a', '竖褶崖', {'quarter': 1, 'up': 9.0, 'note': '栈道后头，化在雾里'}), ('zc_cliff_b', '剥皮崖', {'half': 1, 'note': '人身后'}),
         ('zc_cliff_a', '探头崖', {'half': 1, 'up': 8.5, 'note': '路底下'}), ('zc_cliff_d', '左崖头', {'half': 1, 'up': 8.5, 'note': '路底下，断口左边'}), ('zc_cliff_g', '右崖头', {'half': 1, 'up': 8.5, 'note': '路底下，断口右边'}),
-        ('zc_shore_a', '石台岸', {'half': 1, 'up': 0.87, 'note': '路和水之间'}), ('zc_shore_b', '塌岸', {'half': 1, 'up': 0.87, 'note': '路和水之间'}), ('zc_mud_a', '沟汊滩', {'half': 1, 'up': 0.87, 'note': '露出水面一拃高'})]),
+        ('zc_shore_a', '石台岸', {'half': 1, 'up': 0.87, 'note': '路和水之间'}), ('zc_shore_b', '塌岸', {'half': 1, 'up': 0.87, 'note': '路和水之间'}), ('zc_mud_a', '沟汊滩', {'half': 1, 'up': 0.87, 'note': '露出水面一拃高'}),
+        ('zc_cliff_c', '夹石缝', {'half': 1, 'note': '人身后'})]),
     ('14_洞口洞壁洞顶', '洞口和地底的石头（一）：洞口、洞壁、洞顶', [
         ('zc_mouth_split', '大洞口', H), ('zc_mouth_side', '从侧面走出去的洞口', H), ('zc_mouth_brow', '矮洞口', H), ('zc_mouth_spring', '扁洞口，贴着水', {'half': 1, 'up': 0.6}),
         ('zc_cavewall_fall', '洞壁：塌过的', H), ('zc_cavewall_flow', '洞壁：流石盖住的', H), ('zc_cavewall_scoop', '洞壁：水磨的', H),
