@@ -9,6 +9,13 @@ static inline float rest_of(const sheet_& c, int a, int b) { return c.s * std::s
 // 裁过的布：披在人身上那样的，越往下越收。每个点四个数，往右、往上、两道斜的各该多长；不裁就空着，照格子算
 static std::vector<float> CUT;
 extern "C" void tailor(int n, const float* L) { CUT.assign(L, L + (size_t)n * 4); }
+// 碰着木头、地面的时候蹭掉几成快慢，一根木桩一个数；不给就都是 0.05
+static std::vector<float> GRIP;
+extern "C" void grip(int n, const float* g) { GRIP.assign(g, g + n); }
+// 开了线的一道缝：第 J 行和 J+1 行之间，从第 I 列往后是断开的。J 写负的就没有
+static int SLIT_J = -1, SLIT_I = 0;
+extern "C" void slit(int j, int i) { SLIT_J = j; SLIT_I = i; }
+static inline bool torn(int i, int j, int n) { return SLIT_J >= 0 && i >= SLIT_I && j <= SLIT_J && j + n > SLIT_J; }      // 从第 j 行往上 n 行，跨没跨过去
 // 两点之间拉着：push = 压短了也往外顶
 static inline void link(v3* x, const float* w, int a, int b, float L, float give, bool push) {
 	if (w[a] < 0 || w[b] < 0) return;                                  // 剪掉的地方（重量写负的）：没有布
@@ -41,7 +48,7 @@ extern "C" int sway(int n, float* X, const float* w, int ns, const int* SH, cons
 		for (const sheet_& c : S) {                                        // 吃风
 			const float Cn = SP[(&c - &S[0]) * 4 + 3], A = c.s * c.s;
 			for (int j = 0; j < c.ny; j++) for (int i = 0; i < c.nx; i++) {
-				int m = c.o + j * c.nx + i, l = i ? m - 1 : m, r = i < c.nx - 1 ? m + 1 : m, d = j ? m - c.nx : m, u = j < c.ny - 1 ? m + c.nx : m; if (w[m] < 0) { nrm[m] = V(0, 0, 0); continue; } if (w[l] < 0) l = m; if (w[r] < 0) r = m; if (w[d] < 0) d = m; if (w[u] < 0) u = m; v3 g = cross(x[r] - x[l], x[u] - x[d]); g = norm(g);
+				int m = c.o + j * c.nx + i, l = i ? m - 1 : m, r = i < c.nx - 1 ? m + 1 : m, d = j ? m - c.nx : m, u = j < c.ny - 1 ? m + c.nx : m; if (w[m] < 0) { nrm[m] = V(0, 0, 0); continue; } if (w[l] < 0) l = m; if (w[r] < 0) r = m; if (w[d] < 0 || torn(i, j - 1, 1)) d = m; if (w[u] < 0 || torn(i, j, 1)) u = m; v3 g = cross(x[r] - x[l], x[u] - x[d]); g = norm(g);
 				float a = A * (i && i < c.nx - 1 ? 1.0f : 0.5f) * (j && j < c.ny - 1 ? 1.0f : 0.5f); v3 v = (x[m] - q[m]) * (1.0f / dt), e = wv[m] - v; float en = dot(e, g), el = len(e); v3 F = (g * (Cn * std::fabs(en) * en) + (e - g * en) * (0.06f * el)) * (0.5f * rho * a);
 				nrm[m] = F * (w[m] * dt * dt);
 			}
@@ -60,11 +67,11 @@ extern "C" int sway(int n, float* X, const float* w, int ns, const int* SH, cons
 					int i = back ? c.nx - 1 - ii : ii, m = c.o + j * c.nx + i; bool r = i + 1 < c.nx, u = j + 1 < c.ny;
 					const float* E = CUT.empty() ? nullptr : &CUT[(size_t)m * 4];
 					if (r) link(X_, W_, m, m + 1, E ? E[0] : L1, 0.0f, true);
-					if (u) link(X_, W_, m, m + c.nx, E ? E[1] : L1, 0.0f, true);
-					if (r && u) { link(X_, W_, m, m + c.nx + 1, E ? E[2] : L2, sg, true); link(X_, W_, m + 1, m + c.nx, E ? E[3] : L2, sg, true); }
+					if (u && !torn(i, j, 1)) link(X_, W_, m, m + c.nx, E ? E[1] : L1, 0.0f, true);
+					if (r && u && !torn(i, j, 1)) { link(X_, W_, m, m + c.nx + 1, E ? E[2] : L2, sg, true); link(X_, W_, m + 1, m + c.nx, E ? E[3] : L2, sg, true); }
 					if (i + 2 < c.nx) bend(X_, W_, m, m + 1, m + 2, bg);
-					if (j + 2 < c.ny) bend(X_, W_, m, m + c.nx, m + 2 * c.nx, bg);
-					if (!(t & 1)) { if (i + 6 < c.nx) bend(X_, W_, m, m + 3, m + 6, bg * 81.0f); if (j + 6 < c.ny) bend(X_, W_, m, m + 3 * c.nx, m + 6 * c.nx, bg * 81.0f); }
+					if (j + 2 < c.ny && !torn(i, j, 2)) bend(X_, W_, m, m + c.nx, m + 2 * c.nx, bg);
+					if (!(t & 1)) { if (i + 6 < c.nx) bend(X_, W_, m, m + 3, m + 6, bg * 81.0f); if (j + 6 < c.ny && !torn(i, j, 6)) bend(X_, W_, m, m + 3 * c.nx, m + 6 * c.nx, bg * 81.0f); }
 				}
 			}
 		}
@@ -96,11 +103,11 @@ extern "C" int sway(int n, float* X, const float* w, int ns, const int* SH, cons
 			#pragma omp parallel for schedule(static) if (nc > 8)
 			for (int i = 0; i < n; i++) if (who[i] >= 0 && w[i] > 0) for (int c = 0; c < nc; c++) {
 				const float* C = CA + c * 8; v3 a = V(C[0], C[1], C[2]), b = V(C[4], C[5], C[6]), ab = b - a, e = x[i] - a; float L = dot(ab, ab), s = L > 1e-12f ? sat(dot(e, ab) / L) : 0.0f; e = e - ab * s; float R = mix(C[3], C[7], s) + thick * 0.5f, l2 = dot(e, e);
-				if (l2 < R * R && l2 > 1e-10f) { float l = std::sqrt(l2); x[i] = x[i] + e * ((R - l) / l); q[i] = mix(q[i], x[i], 0.05f); }
+				if (l2 < R * R && l2 > 1e-10f) { float l = std::sqrt(l2); x[i] = x[i] + e * ((R - l) / l); q[i] = mix(q[i], x[i], c < (int)GRIP.size() ? GRIP[c] : 0.05f); }
 			}
 		}
 		if (t % 3 == 0) for (const sheet_& c : S) for (int j = 0; j < c.ny; j++) for (int i = 0; i < c.nx; i++) {      // 布自己的筋骨：两个挨着的点快慢别差太多，才不抖
-			int m = c.o + j * c.nx + i; for (int e : {i + 1 < c.nx ? m + 1 : -1, j + 1 < c.ny ? m + c.nx : -1}) if (e >= 0 && w[m] >= 0 && w[e] >= 0) { v3 d = ((x[e] - q[e]) - (x[m] - q[m])) * 0.045f; q[m] = q[m] - d; q[e] = q[e] + d; }
+			int m = c.o + j * c.nx + i; for (int e : {i + 1 < c.nx ? m + 1 : -1, j + 1 < c.ny && !torn(i, j, 1) ? m + c.nx : -1}) if (e >= 0 && w[m] >= 0 && w[e] >= 0) { v3 d = ((x[e] - q[e]) - (x[m] - q[m])) * 0.045f; q[m] = q[m] - d; q[e] = q[e] + d; }
 		}
 		if ((t + 1) % every == 0) { std::memcpy(OUT + (size_t)rec * n * 3, x.data(), sizeof(v3) * n); rec++; }
 	}

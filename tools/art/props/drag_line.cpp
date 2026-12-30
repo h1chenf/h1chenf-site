@@ -111,5 +111,6 @@ static void stain(v3 p, v3 n, const hit& q, Paint& c) {
 	if (q.mat == IRON) { c.alb = mix(c.alb, c.alb * 1.6f + V(0.030f, 0.016f, 0.008f), dry); c.rough = mix(c.rough, 0.90f, dry); c.damp = mix(c.damp, 0.0f, dry); }
 	if (q.mat == MUD) { c.alb = mix(c.alb, V(0.34f, 0.31f, 0.26f) * (1.0f + 0.3f * gn(p * 60.0f, 751)), dry); c.rough = mix(c.rough, 0.95f, dry); c.damp = mix(c.damp, 0.0f, dry); }
 	if (q.mat == WOOD || q.mat == IRON) splash(p, n, c, 0.10f, 0.6f * (1.0f - 0.7f * dry));
+	if (q.mat == WOOD && q.id < 20) { c.damp *= 0.5f; c.rough = mix(c.rough, 0.90f, 0.5f); }          // 杆子和横档：湿减一半。棱上一线一线的反光比一个像素还细，人一走就闪
 }
 #include "goods_end.hpp"

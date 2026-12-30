@@ -20,7 +20,7 @@ KITS = {
     'rest': dict(models=['zc_rest_cloth', 'zc_pack_rest'], moves=['zc_rest_move.res', 'zc_rest_turn.res'], fine=['zc_dry_weave.png'], script=['rest.gd', 'drop.gd'],
                  shade=['dry_cloth.gdshader', 'dry_drop.gdshader', 'dry_move.gdshaderinc', 'drop.gdshader']),
     'leak': dict(models=['zc_leak_pot', 'zc_leak_mortar', 'zc_leak_drawer', 'zc_leak_basin', 'zc_leak_base', 'zc_leak_bowl', 'zc_leak_cord'], moves=[], fine=[], script=['leak.gd', 'drop.gd'], shade=['drop.gdshader', 'pool.gdshader', 'run.gdshader']),
-    'wheel': dict(models=['zc_wheel_grind', 'zc_wheel_grind_stone', 'zc_wheel_grind_tread', 'zc_wheel_grind_rod', 'zc_wheel_grind_horn'], moves=[], fine=[], script=['wheel.gd', 'drop.gd'], shade=['drop.gdshader']),
+    'wheel': dict(models=['zc_wheel_grind', 'zc_wheel_grind_stone', 'zc_wheel_grind_tread', 'zc_wheel_grind_rod', 'zc_wheel_grind_pot'], moves=[], fine=[], script=['wheel.gd', 'drop.gd'], shade=['drop.gdshader']),
     'hung': dict(models=['zc_trunk_hung', 'zc_trunk_snag'], moves=[], fine=[], script=['hung.gd', 'drop.gd'], shade=['drop.gdshader']),
 }
 

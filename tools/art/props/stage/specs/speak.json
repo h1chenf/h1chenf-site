@@ -5,7 +5,7 @@
   {"glb": "@MODELS@/zc_wheel_grind_stone.glb", "tex": "@TEX@", "at": [6.0, 0.770, -1.2], "damp": 1, "wet": 0.45},
   {"glb": "@MODELS@/zc_wheel_grind_tread.glb", "tex": "@TEX@", "at": [5.36, 0.085, -0.615], "damp": 1, "wet": 0.45},
   {"glb": "@MODELS@/zc_wheel_grind_rod.glb", "tex": "@TEX@", "at": [6.0653, 0.8522, -0.615], "damp": 1, "wet": 0.45},
-  {"glb": "@MODELS@/zc_wheel_grind_horn.glb", "tex": "@TEX@", "at": [6.0, 1.812, -1.2], "damp": 1, "wet": 0.45},
+  {"glb": "@MODELS@/zc_wheel_grind_pot.glb", "tex": "@TEX@", "at": [5.934, 1.640, -1.252], "damp": 1, "wet": 0.45},
   {"glb": "@MODELS@/zc_tool_anvil.glb", "tex": "@TEX@", "at": [7.55, 0, -1.1], "damp": 1, "wet": 0.45},
   {"glb": "@MODELS@/zc_trunk_hung.glb", "tex": "@TEX@", "at": [11.5, 3.35, -1.2], "damp": 1, "wet": 0.45}],
  "shots": [

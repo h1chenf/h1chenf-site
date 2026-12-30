@@ -21,6 +21,12 @@ class Book:                                                  # 所有点一圈�
 unit = lambda a: a / np.maximum(np.linalg.norm(a, axis=-1, keepdims=True), 1e-9)
 
 
+def hush(X, on=None, fps=15, calm=4.0, quick=1.1):
+    """算出来的每一格都带着碎抖：没风的时候一格也要抖一厘米上下，一秒十五格放出来，布像在打哆嗦。顺着时间抹掉：真静着的时候抹得宽，只剩慢慢的起伏；来风的时候只抹一两格，掀得照样脆"""
+    from scipy import ndimage as nd
+    X = X.astype(np.float32); a, b = (nd.gaussian_filter1d(X, s, axis=0, mode='wrap') for s in (calm, quick)); v = np.linalg.norm(np.roll(a, -1, 0) - a, axis=-1); v = (v if on is None else v[:, on]).mean(1) * fps; k = D.smooth(0.06, 0.16, nd.gaussian_filter1d(v, 3.0, mode='wrap'))[:, None, None]; return a * (1 - k) + b * k
+
+
 def pick(G, u, v, g):                                        # 在布的格子上 (u, v) 米处取数，G 是（格, 竖, 横, 几个）
     x, y = np.clip(u / g, 0, G.shape[2] - 1.001), np.clip(v / g, 0, G.shape[1] - 1.001); i, j = x.astype(int), y.astype(int); p, q = (x - i)[None, :, None], (y - j)[None, :, None]
     return (G[:, j, i] * (1 - p) + G[:, j, i + 1] * p) * (1 - q) + (G[:, j + 1, i] * (1 - p) + G[:, j + 1, i + 1] * p) * q
@@ -122,7 +128,7 @@ def drops(book, L, X, grids):
 
 
 def make():
-    L = D.lines(); X = {k: np.load(f'{D.OUT}/{k}.npz')['X'].astype(np.float64) for k in L}; frames = len(X['big']); book = Book(frames); out, small, grids = [], [], {}
+    L = D.lines(); X = {k: hush(np.load(f'{D.OUT}/{k}.npz')['X']).astype(np.float64) for k in L}; frames = len(X['big']); book = Book(frames); out, small, grids = [], [], {}
     for k, l in L.items():
         for m in l.cloths(): c, grids[m['name']] = cloth(book, X[k], l, m); out.append(c)
         for m in l.meta:

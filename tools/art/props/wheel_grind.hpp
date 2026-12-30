@@ -9,3 +9,4 @@ static inline v3 pin() { return AX + V(CRANK * std::cos(TURN), CRANK * std::sin(
 static float tread_angle() {                                               // 踏板抬起来多少：连杆长短不变，两个圆的交点
 	v3 p = pin(); float dx = p.x - HINGE.x, dy = p.y - HINGE.y, D = std::sqrt(dx * dx + dy * dy), c = (HOOKX * HOOKX + D * D - ROD * ROD) / (2 * HOOKX * D); return std::atan2(dy, dx) - std::acos(clampf(c, -1.0f, 1.0f));
 }
+static const v3 HANG = V(-0.066f, 1.640f, -0.052f), SPOUT = V(-0.088f, 1.292f, -0.040f);          // 小罐的绳子搭在树杈的哪儿、水从哪儿滴下来（stage/wheel.gd 里也是这两个数）

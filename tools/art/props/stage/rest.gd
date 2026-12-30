@@ -1,6 +1,6 @@
 extends Node3D
-## 歇着的背架：一副空背架蒙着旧毯子，拿棍子撑着歇在路边，远看是个人低着头坐在那儿。隔一阵来一口大风，毯子掀起来，底下什么也没有，然后落回去，又像个人。
-## 原点在架子当中的地上，脸朝左；底下一条撑腿、两根边框，站在平地上。人从它跟前走过去。
+## 歇着的背架：一副空背架蒙着旧毯子歇在路边，远看是个人低着头坐在那儿，毯子从背后一直拖到地上。隔一阵来一口大风，朝着人的半幅整个掀起来，底下只有几根木头，然后落回去，又像个人。
+## 原点在架子当中的地上，脸朝左，站在平地上：平时只露前头两条腿，后头两根边框让毯子盖着，拖在地上的那一截拿石头压着。人从它跟前走过去。
 ##
 ## 新工程残石古亭那套房间（taper/rooms/film/）里：python3 tools/art/props/into_room.py rest --to <仓库>，引擎导入一遍，然后
 ##   var p: Node3D = Rest.put(kit)                # kit = 那间房的 Kit
@@ -8,7 +8,7 @@ extends Node3D
 ##   add_child(p)
 ## 平时自己来风，every 是隔几秒（默认 16，忽长忽短）。要掐着人走到跟前那一下掀，叫 p.blow()，最多等五秒；every = 0 就只听 blow() 的。
 ## 声音接这两个信号：lifted（毯子起来那一下）、fell（拍回架子上那一下）。
-## 摆的规矩（主美 12-30 定的）：一间房只摆一副；身后要亮，两条木腿当中透得见天；下一间是墙底下那个空壳，坐的朝向、低头的样子是照着它摆的，别翻。风从右往左，跟雨、草一个方向。
+## 摆的规矩（主美 12-30 定的）：一间房只摆一副；身后要亮，两条腿当中、腿跟身子当中都透得见天；下一间是墙底下那个空壳，坐的朝向、低头的样子是照着它摆的，别翻。风从右往左，跟雨、草一个方向。
 
 signal lifted
 signal fell
@@ -16,14 +16,14 @@ signal fell
 const S_CLOTH: Shader = preload("shade/dry_cloth.gdshader")
 const S_DROP: Shader = preload("shade/dry_drop.gdshader")
 const Drop: GDScript = preload("drop.gd")
-const SIZE: Vector2 = Vector2(2.175, 1.80)     ## 毯子铺平了多大
+const SIZE: Vector2 = Vector2(3.0, 2.325)     ## 毯子铺平了多大
 const THREAD: float = 0.0023                   ## 一根毛线多粗
 const THROUGH: float = 0.042                   ## 太阳那边透过来几成
 const SKY: float = 0.110                       ## 身后的天透过来几成
 const CALM: Vector2 = Vector2(136.0, 205.0)    ## 没风的那一段：在这两格当中来回走
-const UP: float = 24.0                         ## 第几格掀起来
-const DOWN: float = 92.0                       ## 第几格拍回去
-const HEM: Array[Vector3] = [Vector3(0.150, 0.190, 0.250), Vector3(-0.370, 0.355, 0.090), Vector3(0.402, 0.190, 0.187)]      ## 下摆最低的几处，没风的时候从这儿滴
+const UP: float = 30.0                         ## 第几格掀起来
+const DOWN: float = 78.0                       ## 第几格拍回去
+const HEM: Array[Vector3] = [Vector3(-0.505, 0.335, 0.135), Vector3(-0.418, 0.345, 0.168), Vector3(-0.202, 0.423, 0.208)]      ## 下摆最低的几处，没风的时候从这儿滴
 
 @export var every: float = 16.0                ## 隔几秒来一口大风，0 = 不自己来
 
