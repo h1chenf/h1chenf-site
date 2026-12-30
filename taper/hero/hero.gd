@@ -66,6 +66,7 @@ var _queued: bool = false            # 这一招里又按过 J
 var _want: String = ""               # 提前按的技能
 var _want_t: int = 0
 var _blown: int = 0                  # 这一招前几段的挥刀声已经放过了
+var _cued: int = -1                  # 这一段的动静响到第几格了
 var _seg: int = -1
 var _hit_now: Array[Node3D] = []     # 这一段已经砍中的
 var marked: Dictionary[Node3D, String] = {}      ## 这一招里砍中过谁、最后砍中哪一块（拽线那一下打的是它们）
@@ -987,6 +988,8 @@ func _touched(f: Foe, r: Rect2, threaded: bool) -> String:
 
 ## 挥刀的风声要赶在砍中人那一格之前起来，一段一声。从半截接进来、提前不了那么多的，从声音中间放起。
 func _whoosh() -> void:
+	if not mv["swing"]:
+		return
 	var hs: Array = mv["hits"]
 	while _blown < hs.size() and mt >= int(hs[_blown]["t"]) + int(hs[_blown]["n"]):
 		_blown += 1
@@ -1021,7 +1024,10 @@ func _wound(f: Foe, part: String, h: Dictionary, r: Rect2, threaded: bool) -> vo
 		hits_log.pop_front()
 	f.take_hit(hit)
 	stop = maxi(stop, mini(n + (Nums.STOP_HEAVY if hit["kill"] or hit["broke"] else 0), Nums.STOP_MAX))
-	get_tree().call_group("sound", "play", "parry" if hit.get("warded", false) else ("heavy" if heavy else "cut"))
+	if h.get("body", false) and not hit.get("warded", false):
+		sound.cue("ram", shell_at())            # 回针是拿肩膀撞上去的，不是刀
+	else:
+		get_tree().call_group("sound", "play", "parry" if hit.get("warded", false) else ("heavy" if heavy else "cut"))
 	struck.emit(f, hit)
 
 
@@ -1318,6 +1324,8 @@ func _die() -> void:
 func _take(who: String, n: int, most: int = 8) -> void:
 	_by = who
 	_sway = -1
+	_cued = -1
+	sound.drop()
 	if who != "loco":
 		loco.active = false
 	figure.blend(n, most)
@@ -1342,6 +1350,8 @@ func _draw() -> void:
 			sound.blade("quick")
 		blade.hold(true)                        # 手搭上刀柄了
 	blade.shift(clip, mt if not mv.is_empty() else _still_t)
+	if not clip.is_empty():
+		_ring_cues(clip["cues"], mt if not mv.is_empty() else _still_t)
 	figure.held = blade.held
 	figure.hitch = blade.hitch
 	var over: Array[Array] = blade.over()
@@ -1385,6 +1395,25 @@ func _draw() -> void:
 	figure.position = Vector3(0.0, figure.up, 0.0)
 	_was_at = _now_at
 	_now_at = position + figure.position
+
+
+## 这一段放到第 t 格了，响表里写在这一格的：脚踩下去、滑出去、刀砍进地里、线绷紧、从地上站起来。
+## 响过的不再响：顿住的时候、断岳贯落来回放的时候。一下跳过去好几格的（从半截接进来、架住了跳到还手那一段），中间的不补。
+func _ring_cues(cues: Array, t: int) -> void:
+	var from: int = _cued if t <= _cued + 2 else t - 1
+	_cued = maxi(_cued, t)
+	for e: Array in cues:
+		if int(e[0]) <= from or int(e[0]) > t:
+			continue
+		var k: String = e[1]
+		var step: bool = k in ["walk", "run", "land"]
+		if (step or k in ["skid", "slip", "slam"]) and not is_on_floor():
+			continue                                # 脚底下没有地
+		if k in ["taut", "tug"] and marked.is_empty():
+			continue                                # 线没穿着谁
+		if step:
+			_trod = 0                               # 招收完了接着走，头一步别跟这一声挤在一起
+		sound.cue(k, shell_at(), float(e[2]))
 
 
 ## 摆成这一段第 t 格的样子。

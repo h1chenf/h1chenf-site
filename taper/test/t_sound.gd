@@ -1,7 +1,7 @@
 extends RefCounted
 ## 声音：脚一沾地响一声，踩什么地、穿哪一段壳响哪一套；雨照地方换，屋里小，翻窗落地一下打开；
 ## 碎了雨闷下去，黑屏正中剪线，亮起来雨回来；架崩多一声线绷断。两只怪照时间表响，没使完的招被架住就收掉。自检里不真放，看记下来的名字和雨的大小。
-## 刀离开背、落回背的那一格响；跳、闪照壳放；崖边有风，廊桥底下有水，灯火走到跟前才有；菜单里他自己动了才响，停住那页开着，外头退到一层纸后头。地图的在 t_map.gd。
+## 刀离开背、落回背的那一格响；跳、闪照壳放；崖边有风，廊桥底下有水，灯火走到跟前才有；菜单里他自己动了才响，停住那页开着，外头退到一层纸后头。地图的在 t_map.gd，招里头的脚步、刀进地、线在 t_cues.gd。
 
 const Rival: GDScript = preload("res://test/t_sheath.gd").Rival
 
@@ -96,7 +96,7 @@ func _feet() -> void:
 	t.ok(_steps().size() == 1 and "land" in _steps()[0], "落地响一声", _steps())
 
 
-## 壳换到第几段，脚步就是第几套；挥刀站在原地不带出脚步来。
+## 壳换到第几段，脚步就是第几套。
 func _shells() -> void:
 	for i: int in h.Nums.SHELL.size():
 		m.set_deaths(int(h.Nums.SHELL[i]["from"]))
@@ -270,8 +270,8 @@ func _swings() -> void:
 	m.enter_room("grey")
 	var bad: Array = []
 	for id: String in h.moves.known():
-		if id == "huizhen":
-			continue                                                # 架住了才还手
+		if id == "huizhen" or not h.moves.get_move(id)["swing"]:
+			continue                                                # 架住了才还手；飞梭的风声自己有一套，在 t_cues.gd
 		var sky: bool = id in h.moves.AIR and id != "jinghong"
 		await t.put(-12.0)
 		if sky:
@@ -369,7 +369,7 @@ func _steel() -> void:
 	await cut.call("拔着")
 	t.ok(h.hurt_t > 0 and not h.blade.held and not s._steel.playing, "没拔出来就挨了一下，拔刀声停住", [h.hurt_t, h.blade.held, s._steel.playing])
 	foe.free()
-	_silence()
+	t.mute()
 	await t.ticks(80)
 
 
@@ -482,14 +482,7 @@ func _behind() -> void:
 	s.chart("wide")
 	s.menu("move")
 	t.ok(s._chart.playing and s._paper.playing, "地图刚铺开就换地区，没落定的纸声不掐断")
-	_silence()
-
-
-## 真放过的，走之前都停住，不然退出的时候引擎说还有东西占着。
-func _silence() -> void:
-	s.on = false
-	for p: AudioStreamPlayer in s.get_children():
-		p.stop()
+	t.mute()
 
 
 func _foe() -> Array:
@@ -546,7 +539,7 @@ func _crane() -> void:
 	await t.ticks(70)
 	t.ok(s._ringing.is_empty() and not s.heard.any(func(k: String) -> bool: return k.begins_with("foe/")), "黑下去，怪不出声", s.heard)
 	s.veil(false, 10)
-	_silence()
+	t.mute()
 
 
 ## 落壁影：在墙上没有声音；淌下来、拖过来、立起来，两招都是灯芯先爆，半空摔下来响一声，散开比刀晚几格。

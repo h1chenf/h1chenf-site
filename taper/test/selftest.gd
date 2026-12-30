@@ -79,6 +79,14 @@ func light() -> int:
 	return -1
 
 
+## 真放过声音的，看完就全停住，等混音那条线也放手：不等的话，退出时引擎有时候会说还有东西占着，算一条错。
+func mute() -> void:
+	main.sound.on = false
+	for p: AudioStreamPlayer in main.sound.get_children():
+		p.stop()
+	OS.delay_msec(100)
+
+
 ## 把人放到某处，站稳。
 func put(x: float, y: float = 0.0) -> void:
 	release()

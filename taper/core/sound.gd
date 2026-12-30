@@ -4,6 +4,7 @@ extends Node
 ## 地方只认样子，不认房间名：房间在 airs 里填 street、open、ledge、eaves、indoor、boards、deck，见 rooms/room.gd。没填就没有雨。
 ## 风、廊桥底下淌走的雨水也照地方换，跟雨走一条总线：碎了一起闷下去，他把雨调小，它们也小。灯火只有走到跟前才听得见。
 ## 架住、砍中、挥刀、挨打、碎掉、落地先放的是推荐的那种；挑了别的，同名盖过去就行，个数要一样。hit、swing、hurt、shatter 这几个文件夹导入时设成不压缩（compress/mode=0）。
+## 主角招里的动静也照动作响：脚踩下去、滑出去、刀砍进地里、线绷紧，第几格响什么在 hero/data/cues.json，跟着动作一起重算，这边只管放哪个、放多大（表里的 limbs）。
 ## 怪的声音照时间表响：它的动作走到第几格响哪一声，都在表里的 foes 那一段。能架的招，亮金芒那一格有一声灯芯爆；架不住的，水先贴着地往回吸。
 ## 总音量放小几分贝，末了挂一个硬限幅，只有两下重的叠在一起才碰得到。别挂压缩、别把限幅的门槛往下拉：打铁声的头几毫秒会被压小。
 
@@ -38,7 +39,7 @@ var _side: int = 0                   # 下一步是哪只脚
 var _crew: Array[AudioStreamPlayer] = []
 var _j: int = 0
 var _at: Dictionary[int, Dictionary] = {}        # 每只怪上一格放到哪段动作的第几格
-var _ringing: Array[Dictionary] = []             # 怪还响着的
+var _ringing: Array[Dictionary] = []             # 怪还响着的，还有主角招里那几样长的（id 是 0）
 var _later: Array[Dictionary] = []   # 过几格再放的
 var _rain: Dictionary[String, AudioStreamPlayer] = {}
 var _amount: Dictionary[String, float] = {}      # 每种雨放着几成
@@ -79,6 +80,8 @@ func _ready() -> void:
 		_gather("foe/" + k, "foes/%s_" % k, int(table["foes"]["n"][k]), "ogg")
 	for k: String in table["acts"]["n"]:
 		_gather("act/" + k, "acts/%s_" % k, int(table["acts"]["n"][k]), "ogg")
+	for k: String in table["limbs"]["n"]:
+		_gather("limb/" + k, "limbs/%s_" % k, int(table["limbs"]["n"][k]), "ogg")
 	for i: int in 12 + CREW:
 		var p: AudioStreamPlayer = AudioStreamPlayer.new()
 		add_child(p)
@@ -246,8 +249,35 @@ func shatter(shell: int) -> void:
 
 ## 身上、手边别的动静：raise 刀举起来架着、dash 影穿、graze 擦着刀躲开、jump 起跳、window 翻窗、light 灯点着、sway 灯火晃一下、gasp 点不着。
 ## dash 和 jump 分壳，shell = 第几段；别的不分。
-func act(k: String, shell: int = -1) -> void:
-	_act(k if shell < 0 else "%s_%d" % [k, shell])
+func act(k: String, shell: int = -1, more: float = 0.0) -> void:
+	_act(k if shell < 0 else "%s_%d" % [k, shell], null, more)
+
+
+## 招里头、站在原地那几段里的动静，动作走到那一格 hero.gd 来叫。more = 再大小几分贝。
+##   walk、run、land  脚踩下去，就是走路跑步那几套       jump  离地
+##   skid、slip  脚贴着地滑一长道、蹭一下                 slam  断岳那一刀砍进地里：都分脚底下是什么地，壳越厚越响
+##   ram  回针拿肩膀撞上去                               rise  碎了再醒，从地上站起来，分壳
+##   fling、whirl、yank、catch  飞梭：脱手、抡一圈、拽回来、接住       taut、tug  穿针：线绷紧、猛地一拽
+func cue(k: String, shell: int, more: float = 0.0) -> void:
+	if k in ["walk", "run", "land"]:
+		tread(shell, k == "run", k == "land", more)
+		return
+	if k == "jump":
+		act(k, shell, more)
+		return
+	var l: Dictionary = table["limbs"]
+	var by: Dictionary = l["by"][k]
+	var row: Array = by.get(_place().get("step", "dry"), by.values()[0])
+	var e: Array = row[mini(shell, row.size() - 1)]
+	var db: float = float(e[1]) + more
+	var p: AudioStreamPlayer = _put("limb/" + str(e[0]), _fresh("limb/" + str(e[0])), db, _pitch("limbs"))
+	if p != null and k in l["fade"]:
+		_ringing.append({"on": p, "id": 0, "turn": 0, "k": k, "db": db, "fade": -1})
+
+
+## 主角手上这一段停了、换成别的：滑步、抡着的刀、绷着的线、起身，还在响的几格收掉。
+func drop() -> void:
+	_let_go(func(r: Dictionary) -> bool: return r["id"] == 0)
 
 
 ## 拔刀收刀：draw 没人催、慢慢拔，quick 一把抽出来，sheathe 收回背上。刀就一把，后一声顶掉前一声；写空的就是手松开了，不拔了。
@@ -274,8 +304,8 @@ func chart(k: String) -> void:
 	_act("map_" + k, _chart)
 
 
-func _act(k: String, p: AudioStreamPlayer = null) -> void:
-	_put("act/" + k, _fresh("act/" + k), table["acts"]["db"][k], _pitch("acts"), 0.0, p)
+func _act(k: String, p: AudioStreamPlayer = null, more: float = 0.0) -> void:
+	_put("act/" + k, _fresh("act/" + k), float(table["acts"]["db"][k]) + more, _pitch("acts"), 0.0, p)
 
 
 func _pitch(k: String) -> float:
@@ -283,15 +313,15 @@ func _pitch(k: String) -> float:
 	return 1.0 + randf_range(-j, j)
 
 
-## 一只脚沾地。shell = 壳的第几段；land = 跳下来落地，不分左右脚。左右脚轮着来，同一个声音不连着放两次。
-func tread(shell: int, run: bool, land: bool) -> void:
+## 一只脚沾地。shell = 壳的第几段；land = 跳下来落地，不分左右脚；more = 再大小几分贝。左右脚轮着来，同一个声音不连着放两次。
+func tread(shell: int, run: bool, land: bool, more: float = 0.0) -> void:
 	var g: String = _place().get("step", "dry")
 	var row: Array = table["step"]["land"][g] if land else table["step"][g]
 	if not land:
 		_side = 1 - _side
 	var k: String = "%s/%d/%s" % [g, shell, "land" if land else ("run_" if run else "walk_") + "lr"[_side]]
 	var j: Dictionary = table["step"]["jitter"]
-	_put(k, _fresh(k), float(row[shell]) + randf_range(-j["db"], j["db"]), 1.0 + randf_range(-j["pitch"], j["pitch"]))
+	_put(k, _fresh(k), float(row[shell]) + more + randf_range(-j["db"], j["db"]), 1.0 + randf_range(-j["pitch"], j["pitch"]))
 
 
 ## 剪线：first 头一次碎、wake 以后每次碎、burst 架刀被打崩。wait = 过几格再放。
@@ -324,19 +354,21 @@ func _fresh(k: String) -> AudioStream:
 	return _snd[k][_last[k]]
 
 
-func _put(k: String, s: AudioStream, db: float, pitch: float, from: float = 0.0, p: AudioStreamPlayer = null) -> void:
+func _put(k: String, s: AudioStream, db: float, pitch: float, from: float = 0.0, p: AudioStreamPlayer = null) -> AudioStreamPlayer:
 	heard.append(k)
 	if heard.size() > 64:
 		heard.pop_front()
 	if not on:
-		return
+		return null
 	if p == null:
 		_i = (_i + 1) % _players.size()
 		p = _players[_i]
+	_ringing = _ringing.filter(func(r: Dictionary) -> bool: return r["on"] != p)          # 这个播放器换了东西放，原来那声不用再管
 	p.stream = s
 	p.volume_db = db
 	p.pitch_scale = pitch
 	p.play(from)
+	return p
 
 
 # ---------------- 怪 ----------------
@@ -371,7 +403,7 @@ func follow(foes: Array[Node]) -> void:
 					_ring(foe, s["turn"], [0, "bead"])
 		s.merge(c, true)
 	_at = now
-	_let_go(func(r: Dictionary) -> bool: return hush or not now.has(r["id"]))
+	_let_go(func(r: Dictionary) -> bool: return hush or r["id"] != 0 and not now.has(r["id"]))
 
 
 ## 不在固定哪一格的，那一刻叫一声：从半空摔到地上。
@@ -387,9 +419,8 @@ func _ring(foe: Node3D, turn: int, e: Array) -> void:
 	var db: float = f["db"][e[1]] + (e[2] if e.size() > 2 else 0.0) + clampf(far, f["far"]["most_db"], 0.0)
 	_j = (_j + 1) % CREW
 	var p: AudioStreamPlayer = _crew[_j]
-	_ringing = _ringing.filter(func(r: Dictionary) -> bool: return r["on"] != p)
-	_ringing.append({"on": p, "id": foe.get_instance_id(), "turn": turn, "k": e[1], "db": db, "fade": -1})
 	_put("foe/" + str(e[1]), _fresh("foe/" + str(e[1])), db, _pitch("foes"), 0.0, p)
+	_ringing.append({"on": p, "id": foe.get_instance_id(), "turn": turn, "k": e[1], "db": db, "fade": -1})
 
 
 func _let_go(which: Callable) -> void:

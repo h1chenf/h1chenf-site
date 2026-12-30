@@ -55,7 +55,7 @@ bash tools/taper/pack.sh /tmp/out    # 出 /tmp/out/烛城灰模房.zip。要先
 | `world/` | 外头几间共用的那片地形，和它的天、水、雾、塔。网格 `chapter1.scn` 由 `tools/taper/world/bake.sh` 出，别手改。哪几盏灯能点写在 `lamps.gd` |
 | `look/` | 灰模的雾和黑剪影。打到一半才用得上的材质，要在开头交给 `warm.gd` 先画一遍，不然头一回会卡一下 |
 | `hero/` | 主角：`hero.gd` 管操控和出招，`loco.gd` 管走跑跳闪，`blade.gd` 管刀在背上还是在手里、怎么拔怎么收，`figure.gd` 摆骨架。手感的数在 `nums.gd` |
-| `hero/data/` | 模型、每格的骨架、招式表。都是工具出的，别手改。每招用新版还是旧版写在 `tools/taper/pick_moves.py`，它从动作总包里挑 |
+| `hero/data/` | 模型、每格的骨架、招式表、第几格响什么。都是工具出的，别手改。每招用新版还是旧版写在 `tools/taper/pick_moves.py`，它从动作总包里挑，脚落在哪、第几格响什么跟着一起重算 |
 | `foes/` | 敌人都从 `foe.gd` 长出来。`body.gd`、`tiers.gd` 是挨打的身体和四级反应；`crane/` 是濡墨鹤，它的模型和动作由 `tools/art/blender/ruomohe/engine_pack.py` 导出；`tailor/` 是裁缝，怎么打在 `act1.gd`，动作由 `tools/art/blender/boss_tailor/bake_act1.py` 导出；`waver/` 是落壁影，打法在 `waver.gd`，黑剪影每一格现画，在 `look.gd` |
 | `mind/` | BOSS、精英共用的脑子，接法见 `说明.md` |
 | `fx/` | 溅开的墨、金芒、引线 |
