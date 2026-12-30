@@ -13,8 +13,8 @@ const PARTS: Array[Array] = [
 	["灯影", "油灯投的影子"],
 	["逆光影", "逆光投的影子"],
 	["雾", "体积雾：灯和逆光照得进去的雾"],
-	["反射", "湿地反光：屏幕反射"],
-	["倒影", "水田倒影：把场景反着再画一遍（关了就靠上面那样屏幕反射）"],
+	["反射", "湿地反光：屏幕反射（平时关着，会在路上弄出假亮线）"],
+	["倒影", "水田倒影：把场景反着再画一遍"],
 	["暗缝", "缝里和接地处压暗"],
 	["光晕", "火苗和火星周围的光晕"],
 	["景深", "远处虚掉"],
@@ -22,6 +22,9 @@ const PARTS: Array[Array] = [
 	["胶片", "反差的弯、颗粒、暗角"],
 	["抗锯齿", "边缘抹平"],
 ]
+## 平时关着的。屏幕反射只映得到画面里有远近的东西，贴着地看时路上会多出一条假亮线、几块花斑，右头又看不出差别，还是 1060 档里最贵的一样；
+## 要映的东西水田倒影都映了。开关留着，要用再开（--film-on=反射）。
+const OFF: PackedStringArray = ["反射"]
 ## 只管样子、不单独算耗时的几样：[名字, 写给人看的话, 默认开不开]。都还没给飞宇看过，哪样留哪样不留等他定。
 const STYLE: Array[Array] = [
 	["火光带出本色", "火照到的地方露出石头木头自己的颜色（关着就只是暖灰）", false],
@@ -42,6 +45,7 @@ const TIERS: Array[Dictionary] = [
 		"sun_atlas": 4096, "sun_splits": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, "sun_far": 80.0, "mirror": [1.0, 1024, 1.0],
 		"dof": RenderingServer.DOF_BLUR_QUALITY_HIGH, "aa": 2, "aniso": Viewport.ANISOTROPY_16X, "rain": 7000, "ssao": RenderingServer.ENV_SSAO_QUALITY_HIGH, "lamp_fog": 0.45, "pixels": 3.7},
 ]
+const SAY: float = 10.0              ## 进门头几秒在左下角写一行有哪几个键，写完就收，画面上不留字
 const WARM: int = 40                 ## 换了开关以后头几帧不算
 const TAKE: int = 120                ## 每样量几帧
 
@@ -59,6 +63,7 @@ var total: Vector2 = Vector2.ZERO                ## 上回量的：全关、全�
 var _tick: int = 0                               # 上一帧几时画完的（微秒）
 var _pace: Array = []                            # 量帧以前的 [等不等屏幕, 限几帧]
 var measuring: String = ""
+var table: bool = false              ## 开关表开着没有
 var report: PackedStringArray = []
 var _post: ColorRect
 var _layer: CanvasLayer
@@ -77,7 +82,7 @@ func start(m: Node3D, set_: Node3D) -> void:
 	stage = set_
 	forward = RenderingServer.get_current_rendering_method() == "forward_plus"
 	for p: Array in PARTS:
-		on[p[0]] = true
+		on[p[0]] = not p[0] in OFF
 	for p: Array in STYLE:
 		style[p[0]] = p[2]
 	tier = clampi(int(main.args.get("film-tier", "0")), 0, TIERS.size() - 1)
@@ -87,7 +92,9 @@ func start(m: Node3D, set_: Node3D) -> void:
 		elif style.has(off):
 			style[off] = false
 	for yes: String in main.args.get("film-on", "").split(",", false):
-		if style.has(yes):
+		if on.has(yes):
+			on[yes] = true
+		elif style.has(yes):
 			style[yes] = true
 	var vp: Viewport = main.get_viewport()
 	vp.size_changed.connect(_size)
@@ -231,7 +238,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	match k.physical_keycode:
 		KEY_0:
-			visible = not visible
+			table = not table
 		KEY_5:
 			_pick = posmod(_pick - 1, PARTS.size() + STYLE.size())
 		KEY_6:
@@ -333,6 +340,8 @@ func measure() -> void:
 	var last: float = base.x
 	report.append("全关：%.2f 毫秒，最慢 %.2f，整帧 %.2f" % [base.x, base.y, base.z])
 	for p: Array in PARTS:
+		if p[0] in OFF:
+			continue
 		on[p[0]] = true
 		apply()
 		measuring = p[0]
@@ -341,16 +350,17 @@ func measure() -> void:
 		report.append("加上%s：%.2f 毫秒（多 %.2f），最慢 %.2f，整帧 %.2f" % [p[0], v.x, v.x - last, v.y, v.z])
 		last = v.x
 	total = Vector2(base.x, last)
-	report.append_array(["", "全开：%.2f 毫秒" % last])
+	report.append_array(["", "平时这样开着：%.2f 毫秒" % last])
 	for p: Array in PARTS:
-		on[p[0]] = false
+		var extra: bool = p[0] in OFF                # 平时关着的，量的是开了要多花多少
+		on[p[0]] = extra
 		apply()
 		measuring = p[0]
 		queue_redraw()
 		var v: Vector3 = await sample()
-		cost[p[0]] = last - v.x
-		report.append("单关%s：%.2f 毫秒（省 %.2f），整帧 %.2f" % [p[0], v.x, last - v.x, v.z])
-		on[p[0]] = true
+		cost[p[0]] = absf(last - v.x)
+		report.append("%s%s：%.2f 毫秒（%s %.2f），整帧 %.2f" % ["另开" if extra else "单关", p[0], v.x, "多" if extra else "省", absf(last - v.x), v.z])
+		on[p[0]] = not extra
 	on = keep
 	apply()
 	rush(false)
@@ -363,6 +373,10 @@ func measure() -> void:
 func _draw() -> void:
 	var s: float = size.y / 1080.0
 	var px: int = int(clampf(21.0 * s, 15.0, 40.0))
+	if not table and measuring == "" and forward:
+		if _t < SAY:
+			write(Vector2(26.0 * s, size.y - px * 2.0), "F2 按键说明　0 渲染开关和耗时　8 换档，现在是%s　F11 全屏" % TIERS[tier]["name"], px, Color(PAPER, clampf((SAY - _t) * 0.5, 0.0, 1.0)))
+		return
 	var x: float = 26.0 * s
 	var y: float = 150.0 * s
 	var lines: Array[Array] = []         # [字, 颜色]

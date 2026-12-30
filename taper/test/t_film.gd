@@ -17,6 +17,7 @@ func run(t: Node) -> void:
 	var m: Node3D = t.main
 	var vp: Viewport = m.get_viewport()
 	var before: Array = [vp.scaling_3d_scale, vp.msaa_3d, vp.screen_space_aa, vp.use_taa, vp.positional_shadow_atlas_size, m.cam.attributes, m.ink._gold.albedo_color]
+	var helped: bool = m.hud.help
 	var real: RefCounted = m.picks
 	var spy: NoWrite = NoWrite.new()
 	spy.main = m
@@ -27,6 +28,7 @@ func run(t: Node) -> void:
 	m.picks.add("出招试一下")
 	m.picks.save()
 	t.ok(not spy.keep and spy.wrote == door, "进了试验房，出的招不往记录里写")
+	t.ok(not m.hud.help and not room.look.table, "进门先看画面：按键说明和开关表都收着")
 	t.ok(room.stage != null and room.stage.env != null and room.stage.sun != null and not room.stage.lamps.is_empty(), "布景搭起来了：有天、有逆光、有灯")
 	t.ok(room.stage.kit.missing.size() >= 0 and not room.stage.kit.surfaces.is_empty(), "素材在不在都有材质可用", room.stage.kit.missing)
 	await t.put(-7.9)
@@ -43,11 +45,12 @@ func run(t: Node) -> void:
 	t.ok(seen > 0 and old == 0, "鹤身上也都换了", [seen, old])
 	# 每样效果单独关、再开，不报错；档位来回换
 	var look: Node = room.look
+	var was: Dictionary = look.on.duplicate()
 	for p: Array in look.PARTS:
-		look.on[p[0]] = false
+		look.on[p[0]] = not was[p[0]]
 		look.apply()
 		await t.ticks(1)
-		look.on[p[0]] = true
+		look.on[p[0]] = was[p[0]]
 	for i: int in look.TIERS.size():
 		look.tier = i
 		look.apply()
@@ -82,7 +85,7 @@ func run(t: Node) -> void:
 	m.args["quick"] = ""
 	await look.measure()
 	m.args.erase("quick")
-	t.ok(look.report.size() > look.PARTS.size() * 2 and look.measuring == "" and look.on.values().all(func(v: bool) -> bool: return v), "量帧走得完，量完开关回到原样", look.report.size())
+	t.ok(look.report.size() > look.PARTS.size() * 2 and look.measuring == "" and look.on == was, "量帧走得完，量完开关回到原样", look.report.size())
 	# 架住：火星亮一下，十来格就灭
 	var lights: int = room.find_children("*", "OmniLight3D", false, false).size()
 	m.hero.parried.emit(Vector2(-7.0, 1.2))
@@ -114,5 +117,6 @@ func run(t: Node) -> void:
 	m.enter_room("grey")
 	await t.put(0.0)
 	t.ok(m.hero.figure.ink.shader == FLAT, "出了试验房，主角的材质换回原样")
+	t.ok(m.hud.help == helped, "按键说明也还原了")
 	t.ok([vp.scaling_3d_scale, vp.msaa_3d, vp.screen_space_aa, vp.use_taa, vp.positional_shadow_atlas_size, m.cam.attributes, m.ink._gold.albedo_color] == before, "渲染的开关也都还原了")
 	m.picks = real

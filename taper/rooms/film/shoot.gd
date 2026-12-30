@@ -18,7 +18,8 @@ func run(m: Node3D) -> void:
 	m.slow_ok = false
 	m.sound.on = false
 	var look: Node = m.room.look
-	look.visible = a.has("panel")
+	look.visible = a.has("panel") or not a.has("clean")
+	look.table = a.has("panel")
 	if a.has("clean"):
 		m.hud.help = false
 	if a.has("cam"):
@@ -40,7 +41,10 @@ func run(m: Node3D) -> void:
 	m.cam.snap()
 	var acts: PackedStringArray = a.get("act", "").split(",", false)
 	var n: int = int(a.get("wait", "40"))
+	var soft: bool = "llvmpipe" in RenderingServer.get_video_adapter_name()      # 云端软件渲染一格要几秒：等的时候不画，只画最后二十格让雾攒匀
 	for i: int in n:
+		if soft:
+			RenderingServer.render_loop_enabled = i >= n - 20
 		if i == n - int(a.get("lead", "8")) and not acts.is_empty():
 			m.hero.pad.ghost = true
 			for act: String in acts:
@@ -215,7 +219,7 @@ func _reel(m: Node3D, dir: String, n: int, name_: String) -> void:
 ## 三种镜头、几个站的地方，各量一回、各拍一张。
 func _shots(m: Node3D, dir: String) -> PackedStringArray:
 	var look: Node = m.room.look
-	var say: PackedStringArray = ["", "全开，站在哪儿、用哪种镜头："]
+	var say: PackedStringArray = ["", "平时这样开着，站在哪儿、用哪种镜头："]
 	look.rush(true)
 	for q: Array in [[0, -0.95], [1, 0.4], [2, -0.95], [0, -9.0], [0, 9.0]]:
 		m.set_physics_process(true)

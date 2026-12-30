@@ -17,6 +17,7 @@ var look: Look
 var skin: Coat
 var sparks: bool = true              ## 架住的火星照不照亮四周
 var _flashes: Array[Array] = []      # [灯, 走了几格]
+var _help: bool = true               # 进来以前按键说明亮着没有
 
 
 func _init() -> void:
@@ -31,6 +32,8 @@ func _init() -> void:
 func build() -> void:
 	main = get_parent()
 	main.picks.keep = false              # 这间里出的招不混进打鹤那间的记录
+	_help = main.hud.help                # 这间是看画面的，进门先不铺那几行字，F2 叫得出来
+	main.hud.help = false
 	# 能站的：一整块平地，两头各一堵看不见的墙
 	solid(Rect2(left - 14.0, -8.0, right - left + 28.0, 8.0))
 	solid(Rect2(left - 14.0, 0.0, 14.4, 24.0))
@@ -95,3 +98,4 @@ func _exit_tree() -> void:
 		main.hero.parried.disconnect(_on_parried)
 	skin.restore()
 	look.restore()
+	main.hud.help = _help

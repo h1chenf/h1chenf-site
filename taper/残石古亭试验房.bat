@@ -14,4 +14,4 @@ if not defined G (
 rem Import first, so a fresh copy or an update always starts with current files.
 echo Preparing, the first time takes a minute or two...
 "%G%" --headless --path "%~dp0." --import >nul 2>&1
-start "" "%G%" --path "%~dp0." --rendering-method forward_plus -- --room=film
+start "" "%G%" --path "%~dp0." --rendering-method forward_plus -- --room=film --film-tier=1
