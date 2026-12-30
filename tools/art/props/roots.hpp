@@ -116,7 +116,7 @@ static tim grain(v3 p) { return frame(p); }
 static float soil_near(v3 p);
 static float trodden(v3 p);
 static float peeled(v3 p, const on_root& o);
-static float damp_at(v3 p, const tim&) { return 0.85f * step01(0.070f, 0.0f, soil_near(p)); }
+static float damp_at(v3 p, const tim&) { return 0.50f * step01(0.070f, 0.0f, soil_near(p)); }          // 贴着土的只发黑，不烂成一小块一小块：活着时候长出来的根不那样烂，一溜小方块看着像梳子齿
 #include "timber.hpp"
 static float root_skin(v3 p, float d) {
 	const float k = std::fmin(RT.r / 0.07f, 1.0f), bare = peeled(p, RT), worn = trodden(p) * step01(0.2f, 0.8f, RT.sa);
@@ -133,7 +133,7 @@ static Paint root_paint(v3 p, v3 n, float flow, float cave, float edge) {
 	Paint bark = {V(1.06f, 1.0f, 0.90f) * std::fmax(t, 0.012f), mix(0.90f, 0.62f, wet * f), 0.40f + 0.45f * wet};
 	if (bare <= 0) return bark;
 	Paint wood = wood_paint(p, n, flow, cave, edge);
-	wood.alb = wood.alb * 0.80f;
+	wood.alb = wood.alb * mix(0.80f, 0.42f, step01(0.055f, 0.0f, soil_near(p)));
 	if (worn > 0) {                                                          // 脚磨的：发亮
 		const float g = 0.215f * (1.0f + 0.30f * gn(V(q.a * 120.0f, q.t * 3.0f, q.b * 120.0f), 981) + 0.25f * gn(p * 7.0f, 982) + 0.4f * edge) * mix(1.0f, 0.4f, cave);
 		wood.alb = mix(wood.alb, V(1.04f, 1.0f, 0.92f) * g, 0.75f * worn); wood.rough = mix(wood.rough, 0.46f, 0.8f * worn); wood.damp = mix(wood.damp, 0.75f, worn);

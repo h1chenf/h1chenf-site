@@ -8,6 +8,6 @@
   ],
   "near": [
     {"name": "snap_right", "at": [1.75, -0.12, 0.2], "foot": 0.52},
-    {"name": "snap_left", "at": [-1.75, -0.12, 0.2], "foot": 0.52, "scan": {"glb": "dead_tree_trunk_02", "at": [-3.0, -1.42, 1.9], "turn": [8, 0, 0], "scale": 0.5}}
+    {"name": "snap_left", "at": [-1.75, -0.12, 0.2], "foot": 0.52, "scan": {"glb": "dead_tree_trunk_02", "at": [-3.55, -1.13, 2.7], "turn": [6, 0, 0], "scale": 0.42}}
   ]
 }

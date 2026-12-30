@@ -13,10 +13,11 @@ def size(name):
 items, shots = [], []
 for r, names in enumerate(rows):                              # 一行一行隔开四十米，各拍各的
     x = X = 40.0 * r; x += 1.0; top = 2.0; low = -0.75
-    for n in names:
+    for n in names:                                           # 名字@抬多高：往右下去的石阶抬起来，才看得见整个影子
+        n, up = (n.split('@') + ['0'])[:2]; up = float(up)
         lo, hi = size(n)
-        items.append(dict(glb='@MODELS@/%s.glb' % n, tex='@TEX@', at=[round(x - lo[0], 3), 0, 0], damp=1, wet=0.45))
-        x += hi[0] - lo[0] + 0.55; top = max(top, hi[1]); low = min(low, max(lo[1], -1.15))
+        items.append(dict(glb='@MODELS@/%s.glb' % n, tex='@TEX@', at=[round(x - lo[0], 3), up, 0], damp=1, wet=0.45))
+        x += hi[0] - lo[0] + 0.55; top = max(top, hi[1] + up); low = min(low, max(lo[1] + up, -1.15))
     wide = x - X + 0.9                                        # 照平时镜头那么远拍（一屏 10.5 米高、18.7 米宽），一行排不下就退远点；凑近了拍，两头会让透视拉歪。拍完上下裁掉
     shots.append(dict(name='black%d' % (r + 1), black=True, view=round(max(10.5, wide * 9 / 16), 3), at=[round(X + wide / 2 - 0.65, 3), 0, 0], hero=[X, 0.0], dof=False, wait=3))
 json.dump({'land': {'tex': '@STOCK@/tex', 'path': False, 'bank': False, 'back': False}, 'items': items, 'shots': shots}, open(sys.argv[1], 'w'), ensure_ascii=False, indent=1)
