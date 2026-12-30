@@ -1,0 +1,148 @@
+{
+ "land": {
+  "tex": "@STOCK@/tex",
+  "path": false,
+  "bank": false,
+  "back": false,
+  "water": -0.95,
+  "water_z": [
+   -3,
+   14
+  ]
+ },
+ "bed": {
+  "line": "-20,0 20,0",
+  "gaps": [],
+  "water": -0.95,
+  "x": [
+   -20,
+   20
+  ],
+  "hill": {
+   "x": 1.0,
+   "half": 2.0,
+   "side": [
+    0.2,
+    -0.2
+   ],
+   "wide": [
+    5.0,
+    40.0
+   ],
+   "slope": 0.3488,
+   "run": 16.8
+  }
+ },
+ "dress": {
+  "back": 60,
+  "front": 10,
+  "stones": 4,
+  "seed": 5,
+  "span": [
+   -12,
+   13
+  ],
+  "deep": -12.0
+ },
+ "row": [
+  [
+   "road_b",
+   -12,
+   0
+  ],
+  [
+   "road_a",
+   -8,
+   0
+  ],
+  [
+   "road_b",
+   -4,
+   0
+  ],
+  [
+   "road_a",
+   0,
+   0
+  ],
+  [
+   "road_b",
+   4,
+   0
+  ],
+  [
+   "road_a",
+   8,
+   0
+  ],
+  [
+   "road_b",
+   12,
+   0
+  ],
+  [
+   "zc_stair_crag_low",
+   1.0,
+   0,
+   -2.5
+  ],
+  [
+   "zc_stair_crag_up",
+   1.0,
+   0,
+   -2.5
+  ]
+ ],
+ "shots": [
+  {
+   "name": "crag",
+   "view": 10.5,
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "hero": [
+    -3.4,
+    0.1
+   ],
+   "wait": 6
+  },
+  {
+   "name": "crag_far",
+   "view": 14,
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "hero": [
+    -3.4,
+    0.1
+   ],
+   "wait": 6
+  }
+ ],
+ "near": [
+  {
+   "name": "crag_low_near",
+   "at": [
+    0.4,
+    1.1,
+    -5.8
+   ],
+   "foot": 0.5,
+   "tilt": 0.09
+  },
+  {
+   "name": "crag_up_near",
+   "at": [
+    0.6,
+    4.4,
+    -13.2
+   ],
+   "foot": 0.5,
+   "tilt": 0.0
+  }
+ ]
+}

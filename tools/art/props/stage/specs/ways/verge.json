@@ -5,8 +5,8 @@
   "row": [["road_b", -24, 0], ["road_a", -20, 0], ["road_b", -16, 0], ["road_a", -12, 0], ["road_b", -8, 0], ["road_a", -4, 0], ["road_b", 0, 0], ["road_a", 4, 0], ["road_b", 8, 0], ["road_a", 12, 0], ["road_b", 16, 0], ["road_a", 20, 0], ["road_b", 24, 0], ["zc_verge_drain", -16, 0], ["zc_verge_pool", -8, 0], ["zc_verge_rut", 0, 0], ["zc_verge_drain", 8, 0], ["zc_verge_pool", 16, 0]],
   "shots": [{"name": "verge_rut", "view": 10.5, "at": [0, 0, 0], "hero": [-2.6, 0.1], "wait": 6}, {"name": "verge_drain", "view": 10.5, "at": [8, 0, 0], "hero": [9.4, 0.1], "wait": 6}, {"name": "verge_pool", "view": 10.5, "at": [-8, 0, 0], "hero": [-9.6, 0.1], "wait": 6}],
   "near": [
-    {"name": "rut_near", "at": [0.2, -0.7, 4.3], "foot": 0.5, "tilt": 0.18},
-    {"name": "drain_near", "at": [7.6, -0.7, 4.3], "foot": 0.5, "tilt": 0.18},
-    {"name": "pool_near", "at": [-8.0, -0.75, 5.0], "foot": 0.5, "tilt": 0.18}
+    {"name": "rut_near", "at": [0.2, -0.7, 4.3], "foot": 0.5, "tilt": 0.18, "scan": {"glb": "rock_moss_set_02", "piece": "_rock09", "at": [-1.75, -0.8, 4.0], "turn": [10, 0, 0], "scale": 0.62}},
+    {"name": "drain_near", "at": [7.6, -0.7, 4.3], "foot": 0.5, "tilt": 0.18, "scan": {"glb": "rock_moss_set_02", "piece": "_rock12", "at": [5.65, -0.84, 4.4], "turn": [35, 0, 0], "scale": 0.52}},
+    {"name": "pool_near", "at": [-8.0, -0.75, 5.0], "foot": 0.5, "tilt": 0.18, "scan": {"glb": "boulder_01", "at": [-6.35, -0.98, 4.7], "turn": [40, 0, 0], "scale": 0.42}}
   ]
 }

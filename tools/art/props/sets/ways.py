@@ -10,6 +10,10 @@ def verge(src, faces, **k):                                         # 路前头�
     return dict(dict(src=src, faces=faces, dense=[1.0, 1.0, 0.5], strips=2, step=0.0125, see=(1.0, 1.5, 0.6), far=0.50, window={0: (-0.002, 8.002), 1: (-1.32, 0.09), 2: (0.95, 10.28)}, shift=[-4.0, 0, 0], front=True, wet=True, least=0.0015), **k)
 
 
+def stair(src, faces, z0, z1, y0, y1, **k):                       # 往后山上去的长石阶：背朝镜头往上爬，原点在脚下，上下两截都不挪，放在同一个地方就接上
+    return dict(dict(src=src, faces=faces, dense=[1.0, 1.0, 0.55], step=0.0125, see=(1.0, 1.4, 0.6), far=0.50, window={0: (-2.32, 2.20), 1: (y0, y1), 2: (z0, z1)}, front=True, wet=True, least=0.0015), **k)
+
+
 SETS = {
     'zc_step_slab': dict(size=2048, rays=6, pieces=[way('step_slab', 9000, top=1.0)]),
     'zc_step_rock': dict(size=2048, rays=6, pieces=[way('step_rock', 12000, top=2.2, window={0: (-0.012, 4.012), 1: (-0.66, 2.30), 2: (-1.10, 1.70)})]),
@@ -29,6 +33,10 @@ SETS = {
     'zc_hop_ford': dict(size=2048, rays=6, pieces=[dict(src='hop_ford', faces=13000, dense=1.0, step=0.0095, far=0.35, wet=True, least=0.0015, window={0: (-4.22, 4.18), 1: (-0.62, 0.165), 2: (-0.97, 1.15)})]),
     'zc_dirt_rut': dict(size=2048, rays=6, pieces=[way('dirt_rut', 10000, window={0: (-0.012, 4.012), 1: (-0.66, 0.12), 2: (-1.10, 1.56)})]),
     'zc_dirt_stone': dict(size=2048, rays=6, pieces=[way('dirt_stone', 10000, window={0: (-0.012, 4.012), 1: (-0.66, 0.12), 2: (-1.10, 1.66)})]),
+    'zc_stair_worn_low': dict(size=2048, rays=6, pieces=[stair('stair_worn_a', 16000, -9.219, 0.06, -0.39, 3.76)]),
+    'zc_stair_worn_up': dict(size=2048, rays=6, pieces=[stair('stair_worn_b', 16000, -18.58, -9.195, 2.02, 7.10)]),
+    'zc_stair_crag_low': dict(size=2048, rays=6, pieces=[stair('stair_crag_a', 18000, -9.308, 0.06, -0.33, 5.05, window={0: (-2.08, 2.62), 1: (-0.33, 5.05), 2: (-9.308, 0.06)})]),
+    'zc_stair_crag_up': dict(size=2048, rays=6, pieces=[stair('stair_crag_b', 20000, -19.38, -9.284, 1.95, 9.55, step=0.0160, window={0: (-4.26, 4.06), 1: (1.95, 9.55), 2: (-19.38, -9.284)})]),
     'zc_verge_rut': dict(size=2048, rays=6, pieces=[verge('verge_rut', 18000)]),
     'zc_verge_drain': dict(size=2048, rays=6, pieces=[verge('verge_drain', 20000)]),
     'zc_verge_pool': dict(size=2048, rays=6, pieces=[verge('verge_pool', 18000)]),

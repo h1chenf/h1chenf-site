@@ -35,10 +35,10 @@ def clods(x, z, seed, size):                                                # �
     return out
 
 
-def ground(line, gaps, water, front=1.55, x0=-16.0, x1=16.0, low=(), bare=False):
+def ground(line, gaps, water, front=1.55, x0=-16.0, x1=16.0, low=(), bare=False, hill=None):
     """这块地每一处多高：回来的是横的一排 x、竖的一排 z、高低一张表。摆草、摆石头也照它落脚"""
     X = np.arange(x0, x1 + 1e-6, 0.07)
-    Z = np.concatenate([np.arange(-34, -8, 1.0), np.arange(-8, -2.4, 0.30), np.arange(-2.4, 4.2, 0.07)])
+    Z = np.concatenate([np.arange(-34, -22, 1.0), np.arange(-22, -2.4, 0.12), np.arange(-2.4, 4.2, 0.07)]) if hill else np.concatenate([np.arange(-34, -8, 1.0), np.arange(-8, -2.4, 0.30), np.arange(-2.4, 4.2, 0.07)])
     x, z = np.meshgrid(X, Z)
     px, py = np.array(line, float).T
     walk = np.interp(X, px, py)
@@ -61,13 +61,22 @@ def ground(line, gaps, water, front=1.55, x0=-16.0, x1=16.0, low=(), bare=False)
     for a, b, h in low:                                                    # 路后头这一段塌下去了，不挡后头的亮：从哪到哪，还剩多高
         t = smooth(a - 0.25, a, x) * (1 - smooth(b, b + 0.55, x + 0.25 * noise(z * 0.9, x, 9))) * smooth(1.2, 0.8, z)
         y = y * (1 - t) + np.minimum(y, h + 0.030 * noise(x * 1.7, z * 1.7, 5) + 0.030 * clods(x, z, 17, 0.36) - 0.030 * np.maximum(back - 1.0, 0)) * t
+    if hill:                                                               # 路后头起一座坡，当中留一条槽给往里走的石阶：x 正中，half 槽半边多宽；side 左右两边比石阶高多少，wide 左右各铺多开才落下去（写大就一直铺到画外）
+        cx, half, side, wide = hill['x'], hill.get('half', 1.80), hill.get('side', [0.5, 0.0]), hill.get('wide', [6.0, 40.0])
+        right = x > cx
+        off = np.maximum(np.abs(x - cx) + 0.6 * noise(z * 0.35, x * 0, 21) * smooth(half + 0.3, half + 2.5, np.abs(x - cx)), 0)
+        up = hill.get('slope', 0.375) * np.clip(hill.get('from', -4.6) - z, 0, hill.get('run', 16.0))
+        body = (up + np.where(right, side[1], side[0]) * smooth(half - 0.4, half + 1.6, off) + (0.34 * noise(x * 0.7, z * 0.6, 23) + 0.16 * clods(x, z, 25, 0.9)) * smooth(half, half + 0.8, off)) * np.exp(-(np.maximum(off - half, 0) / np.where(right, wide[1], wide[0])) ** 2.2)
+        t = smooth(-2.5, -3.6, z)
+        y = y + np.where(z < 0, 0.022 * np.maximum(back - 5, 0) ** 1.6, 0) * (1 - smooth(20, 28, back))       # 平常后头是往下溜的，有坡就不溜
+        y = np.where(np.abs(x - cx) < half, np.where(z < -2.45, up - 0.50, y), y + body * t)
     if bare:                                                               # 路前头不垫：那儿摆的是 zc_verge
         y = np.where(z > 0.90, walk[None] - 2.5, y)
     return X, Z, np.maximum(y, water - 1.2) if not bare else y
 
 
-def bed(line, gaps, water, front=1.55, x0=-16.0, x1=16.0, low=(), bare=False):
-    X, Z, y = ground(line, gaps, water, front, x0, x1, low, bare)
+def bed(line, gaps, water, front=1.55, x0=-16.0, x1=16.0, low=(), bare=False, hill=None):
+    X, Z, y = ground(line, gaps, water, front, x0, x1, low, bare, hill)
     x, z = np.meshgrid(X, Z)
     gx, gz = np.gradient(y, X, axis=1), np.gradient(y, Z, axis=0)
     n = np.stack([-gx, np.ones_like(y), -gz], -1)
