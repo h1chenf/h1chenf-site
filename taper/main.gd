@@ -211,14 +211,14 @@ func wake() -> void:
 			l.touch()
 
 
-## 满血站在这儿，敌人全换新的。壳搬过来以后，该穿哪一段也在这里换。
+## 满血站在这儿，敌人全换新的，碎过几次就穿哪一段壳。
 func _stand(at: Vector2) -> void:
 	if _door >= 0:                          # 正换着房间：不换了，不然等下还会把人挪走，掉到路底下去
 		_door = -1
 		_black.color.a = 0.0
 		hero.pad.give_back()
 	_people()
-	hero.full = hero.Nums.blood(deaths)
+	hero.wear(deaths)
 	hero.reset(at)
 	_begin()
 
@@ -242,10 +242,10 @@ func _begin() -> void:
 	tally = {"ticks": 0, "hurt": 0}
 
 
-## 当他死过这么多次：血当场变多或者变少，加满，血条露出来看一眼。
+## 当他死过这么多次：当场换上那一段壳，血加满，血条露出来看一眼。
 func set_deaths(n: int) -> void:
 	deaths = n
-	hero.full = hero.Nums.blood(n)
+	hero.wear(n)
 	hero.hp = hero.full
 	hud.blood.out()
 

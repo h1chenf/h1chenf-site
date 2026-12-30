@@ -9,7 +9,7 @@ const PULL: int = 5                  ## 盖好以后，每几格收紧一针
 const WELL: float = 12.0             ## 一滴墨涌上来、洒掉各用几格
 const SPILL: float = 14.0
 const FLY: float = 46.0              ## 撕下来的那片飘几格
-const SINK: PackedFloat32Array = [0.10, 0.17, 0.11, 0.11, 0.26, 0.26]      ## 往下坠多快：布慢，皮子快，蜡最快
+const SINK: PackedFloat32Array = [0.10, 0.17, 0.17, 0.11, 0.11, 0.11]      ## 往下坠多快：布慢，皮子快
 
 var _cells: Array[Dictionary] = []   # 一格一个：on 还在、t 上回变了以后过了几格、scrap 底下有撕剩的
 var _jolt: int = 99                  # 挨打抖了几格

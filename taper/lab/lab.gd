@@ -97,7 +97,7 @@ func watch() -> void:
 	elif h.parry_pose > 0:
 		now = _row("parry", "架刀", h.Nums.PARRY_POSE, h.parry_n)
 		for i: int in now["total"]:
-			now["ph"][i] = GUARD if i < h.Nums.PARRY_OPEN else BACK
+			now["ph"][i] = GUARD if i < int(h.shell["open"]) else BACK
 	else:
 		for r: Dictionary in rows:
 			r["live"] = false

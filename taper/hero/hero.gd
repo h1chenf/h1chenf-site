@@ -37,7 +37,8 @@ var dodge_t: int = -1                ## 影穿走了几格，-1 = 没在闪
 var parry_t: int = -1                ## 架刀按下几格了，-1 = 挡不住
 var parry_pose: int = 0
 var parry_n: int = 0                 ## 架刀这个动作放到第几格
-var full: int = Nums.HP              ## 满血几滴，死得越多越多。main 重来的时候给
+var shell: Dictionary = Nums.SHELL[0]    ## 身上的壳是哪一段。main 重来的时候叫 wear() 换
+var full: int = Nums.HP              ## 满血几滴，壳越厚越多
 var hp: int = full
 var dead: bool = false
 var crit: bool = false               ## 刚擦着刀躲开：下一刀暴击
@@ -187,7 +188,7 @@ func _count_down() -> void:
 		parry_n += 1
 	if parry_t >= 0:
 		parry_t += 1
-		if parry_t > Nums.PARRY_OPEN:
+		if parry_t > int(shell["open"]):
 			parry_t = -1
 
 
@@ -313,6 +314,12 @@ func dodge() -> void:
 	dodge_t = 0
 
 
+## 碎过 deaths 次，换上那一段壳。血不在这儿补。
+func wear(deaths: int) -> void:
+	shell = Nums.shell(deaths)
+	full = shell["hp"]
+
+
 func _can_parry() -> bool:
 	return not busy() and _parry_cd <= 0 and is_on_floor() and not _mid_cut()
 
@@ -326,7 +333,7 @@ func parry() -> void:
 	_parry_buf = 0
 	stop = 0
 	parry_t = 0
-	_parry_cd = Nums.PARRY_CD
+	_parry_cd = shell["cd"]
 	parry_pose = Nums.PARRY_POSE
 	parry_n = 0
 	if _by == "parry":                      # 上一下的架势还摆着就又架：从现在的样子揉过去
@@ -663,7 +670,7 @@ func _wound(f: Foe, part: String, h: Dictionary, r: Rect2, threaded: bool) -> vo
 	var heavy: bool = crit or _heavy(h)
 	var n: int = int(h["stop"]) + (Nums.STOP_HEAVY if heavy else 0) + (Nums.STOP_HEAVY if crit else 0)
 	var touch: Rect2 = r.intersection(box)
-	var hit: Dictionary = {"move": mv["id"], "dmg": float(h["dmg"]) * _mult * (Nums.CRIT if crit else 1.0), "heavy": heavy, "kind": h["feel"], "crit": crit,
+	var hit: Dictionary = {"move": mv["id"], "dmg": float(h["dmg"]) * float(shell["dmg"]) * _mult * (Nums.CRIT if crit else 1.0), "heavy": heavy, "kind": h["feel"], "crit": crit,
 		"dir": -dir if threaded else dir, "at": touch.get_center() if touch.has_area() else box.get_center(), "part": part,
 		"stop": mini(n, Nums.STOP_MAX), "push": float(h.get("push", -1.0))}
 	if h["feel"] == "拽":
@@ -881,7 +888,7 @@ func _parry_ok(f: Foe, r: Rect2) -> void:
 		return
 	parry_t = -1
 	_parry_cd = maxi(Nums.PARRY_AGAIN - stop, 0)       # 架中了马上能再架，按空了才等满。顿住的几格不走数，先扣掉
-	_push = -float(facing) * Nums.PARRY_PUSH
+	_push = -float(facing) * float(shell["push"])
 	parry_pose = 10
 	_riposte = Nums.RIPOSTE
 

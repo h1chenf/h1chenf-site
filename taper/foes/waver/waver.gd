@@ -153,7 +153,7 @@ func on_parried() -> void:
 	_say("架住", true)
 	_cuts = 0
 	get_tree().call_group("ink", "splash", Vector2(position.x + facing * 0.3, position.y + 1.05), 14, 2.6, -facing, 0.7)
-	body.parried(-facing)
+	body.parried(-facing, player.shell["daze"])
 	_go("parried")
 
 

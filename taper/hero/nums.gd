@@ -18,8 +18,15 @@ const HURT: Vector2 = Vector2(0.4083, 1.575)     ## 挨打的框（旧 14×54）
 const BODY_GAP: float = 0.2917       ## 出刀往前冲，离敌人身子至少留多少（旧 10）
 
 const HP: int = 3                    ## 裸影几滴血（旧版一样）
-## 死过几次起、有几滴血，暂时照旧版那张表：裸影、缝腕、裹躯、披衣、完人壳。只搬了血，跟着壳变的伤害、架刀还没搬
-const SHELL: Array[Array] = [[0, HP], [1, 4], [2, 5], [6, 7], [12, 9]]
+## 碎过几次，穿到壳的哪一段。段名和次数是用户定的；裸影以外的数都是暂定，从旧版五段并成四段排的，等用户试。
+## from 碎过几次起；hp 几滴血；dmg 每一刀乘几；open 架刀按下后几格里挡得住；cd 按空了过几格才能再架；
+## push 架住后被震退的初速度；daze 架住人家，人家僵足了的几成。走跑跳闪每一段都一样，所以这里没有。
+const SHELL: Array[Dictionary] = [
+	{"name": "裸影", "from": 0, "hp": HP, "dmg": 1.0, "open": 6, "cd": 33, "push": 3.5, "daze": 0.4},       # 照旧版的裸影：架刀 0.11 秒，按空了等 0.55 秒，退半步
+	{"name": "缝腕", "from": 1, "hp": 4, "dmg": 1.1, "open": 11, "cd": 18, "push": 0.0, "daze": 0.6},
+	{"name": "裹躯", "from": 9, "hp": 6, "dmg": 1.4, "open": 12, "cd": 15, "push": 0.0, "daze": 0.8},
+	{"name": "披衣", "from": 17, "hp": 9, "dmg": 1.8, "open": 13, "cd": 12, "push": 0.0, "daze": 1.0},      # 照旧版最重的那一段
+]
 
 const DODGE_TICKS: int = 13          ## 影穿这么多格里刀砍不到（旧 0.22 秒）
 const DODGE_CD: int = 21             ## 影穿完歇多久（旧 0.35 秒）
@@ -29,11 +36,8 @@ const CRIT: float = 2.5              ## 擦着刀躲开以后，下一刀伤害�
 const DODGE_STRIKE: int = 9          ## 影穿完这么多格里按 J，穿过了敌人就出回马（旧 0.15 秒）
 const HUIMA_REACH: float = 2.8       ## 回马：穿过去的敌人在身后这么近才回身（旧 96）
 
-const PARRY_OPEN: int = 6            ## 架刀按下后几格里挡得住（旧裸影 0.11 秒）
-const PARRY_CD: int = 33             ## 架刀按空了，过几格才能再架（旧 0.55 秒）
 const PARRY_AGAIN: int = 7           ## 架中了，从碰上那一格起过几格能再架（0.12 秒，顿住的几格算在里头）
 const PARRY_POSE: int = 13           ## 架刀姿势停几格（旧 0.22 秒）
-const PARRY_PUSH: float = 3.5        ## 架住后被震退的初速度（旧 120）
 const PUSH_DECAY: float = 12.3667    ## 震退每秒减多少（旧 424）
 const RIPOSTE: int = 27              ## 架住后这么多格里按 J 是反击（旧 0.45 秒）
 const RIPOSTE_MULT: float = 1.5
@@ -57,10 +61,10 @@ const STOP_PARRY: int = 5
 const STOP_HURT: int = 5
 
 
-## 死过 deaths 次，满血几滴。
-static func blood(deaths: int) -> int:
-	var out: int = HP
-	for row: Array in SHELL:
-		if deaths >= int(row[0]):
-			out = int(row[1])
+## 碎过 deaths 次，穿的是哪一段。
+static func shell(deaths: int) -> Dictionary:
+	var out: Dictionary = SHELL[0]
+	for row: Dictionary in SHELL:
+		if deaths >= int(row["from"]):
+			out = row
 	return out
