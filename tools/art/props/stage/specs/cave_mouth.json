@@ -12,7 +12,62 @@
     -1.6
    ],
    "damp": 1,
-   "wet": 0.45,
+   "wet": 0.5,
+   "far": {
+    "haze": 0.0,
+    "haze_foot": 0.34,
+    "haze_from": -0.2,
+    "haze_high": 2.9,
+    "haze_light": 0.15
+   },
+   "grain": {
+    "tex": "@TEX@/zc_grain_dark_rock_02.png",
+    "tile": 2.0,
+    "bump": 0.7,
+    "tone": 0.55
+   }
+  },
+  {
+   "glb": "@MODELS@/zc_cliff_c.glb",
+   "tex": "@TEX@",
+   "at": [
+    -8.0,
+    0,
+    -1.6
+   ],
+   "damp": 1,
+   "wet": 0.6,
+   "far": {
+    "haze": 0.0,
+    "haze_foot": 0.34,
+    "haze_from": -0.2,
+    "haze_high": 2.9,
+    "haze_light": 0.15
+   },
+   "grain": {
+    "tex": "@TEX@/zc_grain_dark_rock_02.png",
+    "tile": 2.0,
+    "bump": 0.7,
+    "tone": 0.55
+   }
+  },
+  {
+   "glb": "@MODELS@/zc_cliff_b.glb",
+   "tex": "@TEX@",
+   "at": [
+    8.0,
+    0,
+    -1.6
+   ],
+   "damp": 1,
+   "wet": 0.6,
+   "far": {
+    "haze": 0.0,
+    "haze_foot": 0.34,
+    "haze_from": -0.2,
+    "haze_high": 2.9,
+    "haze_light": 0.15
+   },
    "grain": {
     "tex": "@TEX@/zc_grain_dark_rock_02.png",
     "tile": 2.0,
@@ -26,26 +81,15 @@
    "name": "mouth_play",
    "view": 14,
    "at": [
-    0,
+    0.4,
     0,
     0
    ],
    "hero": [
-    -2.6,
+    -1.9,
     0.2
    ],
    "foot": 0.24
-  },
-  {
-   "name": "mouth_near",
-   "view": 3.2,
-   "at": [
-    -1.2,
-    0.35,
-    -1.6
-   ],
-   "foot": 0.1,
-   "dof": false
   }
  ]
 }
