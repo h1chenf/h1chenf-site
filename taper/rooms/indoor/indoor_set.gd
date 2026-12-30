@@ -1,9 +1,9 @@
 extends "res://rooms/film/set.gd"
-## 打光样间看得见的那一半。料子、天、雾、人的材质都用残石古亭的，这里只搭一间最素的屋子，和三种光。
+## 打光样间看得见的那一半。料子、天、雾、人的材质都用残石古亭的，这里只搭一间最素的屋子，和打在里头的光。
 ## 米；x 0 是屋子正中，y 0 是地，z 0 是他走的那条线，从 z = FRONT 剖开，剖面是黑的。
 ##
 ## 守的几条（和残石古亭一样）：颜色只有火；不照着人打光；不铺灰雾，雾只让光柱、烟显出形来，都在人身后；人看得清靠身后那面墙亮。
-## 屋里没有天光兜底，天光弹到墙上那一下是手摆的（“弹光”，只照墙那一层，照不到人）。
+## 屋里没有天光兜底，光弹到墙上那一下是手摆的（“弹光”，只照墙那一层，照不到人）。每一块该多亮、灯都摆在哪，见 说明.md。
 
 const HALF: float = 4.4
 const BACK: float = -4.0
@@ -17,18 +17,27 @@ const LOW: float = 3.05              ## 顶在后墙那儿多高
 const OVER: float = 0.12             ## 墙、地、顶在角上互相插进去多少，不留缝漏光
 const LAMP: Vector3 = Vector3(-0.30, 1.03, -2.30)
 const TREE: Vector2 = Vector2(4.6, -17.0)               ## 窗外那棵枯树：x、z
+const TALL: float = 2.9              ## 底子那间的顶：平的，跟第一章修锁铺屋里一样高。顶直接黑掉，用不着抬
+const DOOR: Rect2 = Rect2(1.85, 0.0, 1.8, 2.15)         ## 底子：前墙上通后屋的方口，x、y、宽、高。只开一个，开在该去的那头
+const REAR: float = -8.4             ## 底子：后屋的后墙在哪
 const L_WALL: int = 1024             ## 墙：弹光只照这一层。顶不吃弹光，让它黑着
+const L_REAR: int = 2048             ## 后屋的墙：前墙的补灰不照它
+const L_OUT: int = 4096              ## 底子：窗外的东西。外头那道光只照它们和雨，不进屋：终年下雨没有太阳，屋里地上不能落一块切边的亮
 const HOLE: Rect2 = Rect2(0.75, -3.3, 2.2, 1.9)        ## 屋顶的破洞：x、z、宽、深
 const WINDOWS: Array[Rect2] = [Rect2(-3.45, 1.15, 2.3, 1.4), Rect2(0.65, 0.35, 3.2, 2.2)]      ## 后墙的大窗洞：x、y、宽、高
 
-## 三种光。sky = 外头多亮，key = 天光往哪边照，key_power = 多强，ambient = 暗处垫多少，mist = 外头的雾多白（逆光调强了它得调低，不然外头一片死白），lamp = 油灯多亮，haze = 屋里潮气 [多浓, 多白]
+## 几种光。sky = 外头多亮，key = 天光往哪边照，key_power = 多强，ambient = 暗处垫多少，mist = 外头的雾多白（逆光调强了它得调低，不然外头一片死白），lamp = 油灯多亮，haze = 屋里潮气 [多浓, 多白]
+## 0 是用户 12-30 定的底子“三样合起来”：后头一间亮的，前墙补一道灰光，再点一盏灯。平时的屋子都照它；1 到 3 是定以前试的，留着看房间需要。
 const LIGHTS: Dictionary[int, Dictionary] = {
+	0: {"rear": true, "sky": 0.50, "key": Vector3(-0.45, -0.55, 0.70), "key_power": 0.8, "mist": 0.46, "ambient": 0.05, "lamp": 6.0, "haze": [0.014, 0.9]},
 	1: {"windows": true, "sky": 1.1, "key": Vector3(-0.42, -0.50, 0.78), "key_power": 4.2, "mist": 0.27, "ambient": 0.12, "lamp": 0.45, "haze": [0.055, 0.9]},
 	2: {"hole": true, "sky": 0.55, "key": Vector3(-0.35, -0.90, 0.25), "key_power": 0.6, "mist": 0.55, "ambient": 0.09, "lamp": 1.1, "haze": [0.034, 0.9]},
 	3: {"stove": true, "sky": 0.16, "key": Vector3(-0.45, -0.55, 0.70), "key_power": 0.25, "mist": 0.16, "ambient": 0.05, "lamp": 6.5, "haze": [0.014, 0.9]},
 }
 
-var pick: int = 1
+var pick: int = 0
+var high: float = HIGH               ## 这一间的顶：剖面那儿、后墙那儿各多高
+var low: float = LOW
 var how: Dictionary
 var _foot: Vector3
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -37,6 +46,9 @@ var _bumps: FastNoiseLite = FastNoiseLite.new()
 
 func build() -> void:
 	how = LIGHTS[pick]
+	if how.has("rear"):
+		high = TALL
+		low = TALL
 	key = how["key"]
 	_rng.seed = 5
 	_bumps.seed = 3
@@ -47,7 +59,10 @@ func build() -> void:
 	env.ambient_light_energy = how["ambient"]
 	env.background_energy_multiplier = how["sky"]
 	env.fog_light_energy *= how["sky"]
-	_outside()
+	if how.has("rear"):
+		_alley()
+	else:
+		_outside()
 	_house()
 	_things()
 	_cut()
@@ -64,30 +79,46 @@ func _house() -> void:
 	if how.has("windows"):
 		for w: Rect2 in WINDOWS:
 			holes.append(Rect2(w.position + Vector2(HALF + OVER, OVER), w.size))
-	_sheet("后墙", Vector3(-HALF - OVER, -OVER, BACK), Vector3.RIGHT, Vector3.UP, Vector3.BACK, Vector2((HALF + OVER) * 2.0, LOW + OVER * 2.0), holes, wall)
+	elif how.has("rear"):
+		holes.append(Rect2(DOOR.position.x + HALF + OVER, 0.0, DOOR.size.x, DOOR.size.y + OVER))
+	_sheet("后墙", Vector3(-HALF - OVER, -OVER, BACK), Vector3.RIGHT, Vector3.UP, Vector3.BACK, Vector2((HALF + OVER) * 2.0, low + OVER * 2.0), holes, wall)
 	# 两头的墙：左头是闩着的门，右头是他翻出去的窗
 	var deep: float = FRONT - BACK
-	_sheet("左墙", Vector3(-HALF, -OVER, FRONT), Vector3.FORWARD, Vector3.UP, Vector3.RIGHT, Vector2(deep + OVER, HIGH + OVER), [], wall)
-	_sheet("右墙", Vector3(HALF, -OVER, BACK - OVER), Vector3.BACK, Vector3.UP, Vector3.LEFT, Vector2(deep + OVER, HIGH + OVER), [Rect2(deep + OVER - 2.22, SILL + OVER, 2.23, TOP - SILL)] as Array[Rect2], wall)
+	_sheet("左墙", Vector3(-HALF, -OVER, FRONT), Vector3.FORWARD, Vector3.UP, Vector3.RIGHT, Vector2(deep + OVER, high + OVER), [], wall)
+	_sheet("右墙", Vector3(HALF, -OVER, BACK - OVER), Vector3.BACK, Vector3.UP, Vector3.LEFT, Vector2(deep + OVER, high + OVER), [Rect2(deep + OVER - 2.22, SILL + OVER, 2.23, TOP - SILL)] as Array[Rect2], wall)
 	# 墙的外皮：只用来挡光。里皮薄，逆光会从墙角漏进来一道白线
 	var skin: MeshInstance3D = get_node("后墙").duplicate()
-	skin.position = Vector3(0.0, 0.2, -0.42)
+	skin.position = Vector3(0.0, 0.0 if how.has("rear") else 0.2, -0.42)
 	var both: StandardMaterial3D = StandardMaterial3D.new()
 	both.cull_mode = BaseMaterial3D.CULL_DISABLED        # 光从背面来，单面的挡不住
 	skin.material_override = both
 	skin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	add_child(skin)
+	# 右墙也要一层外皮：窗台以下一整条，窗后头那截到顶。不然墙根漏进来一道白线
+	for q: Array in [[SILL - 0.04, FRONT, BACK - 0.5], [high + 0.1, -0.66, BACK - 0.5]]:
+		var slab: MeshInstance3D = MeshInstance3D.new()
+		var b: BoxMesh = BoxMesh.new()
+		b.size = Vector3(THICK - 0.08, float(q[0]) + 0.4, float(q[1]) - float(q[2]))
+		slab.mesh = b
+		slab.position = Vector3(HALF + THICK * 0.5 + 0.03, (float(q[0]) - 0.4) * 0.5, (float(q[1]) + float(q[2])) * 0.5)
+		slab.material_override = both
+		slab.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		add_child(slab)
 	# 顶：从剖面往后墙斜下去，抹了泥、熏黑了，底下一根根糙木头
-	var run: Vector3 = Vector3(0.0, HIGH - LOW, deep)
+	var run: Vector3 = Vector3(0.0, high - low, deep)
 	var gone: Array[Rect2] = []
 	if how.has("hole"):
 		gone.append(Rect2(HOLE.position.x + HALF + THICK, (HOLE.position.y - BACK) / deep * run.length(), HOLE.size.x, HOLE.size.y / deep * run.length()))
-	_sheet("顶", Vector3(-HALF - THICK, LOW, BACK), Vector3.RIGHT, run.normalized(), Vector3(0.0, -run.z, run.y).normalized(), Vector2(HALF * 2.0 + THICK * 2.0, run.length()), gone, _mat(["tri", "worn_mossy_plasterwall", 2.6, 0.0, 0.42, 0.2, 0.95], false), 0.28)
+	_sheet("顶", Vector3(-HALF - THICK, low, BACK), Vector3.RIGHT, run.normalized(), Vector3(0.0, -run.z, run.y).normalized(), Vector2(HALF * 2.0 + THICK * 2.0, run.length()), gone, _mat(["tri", "worn_mossy_plasterwall", 2.6, 0.0, 0.42, 0.2, 0.95], false), 0.28)
 	var tiles: MeshInstance3D = get_node("顶").duplicate()        # 屋面，在顶上头半米：雨量到这儿就停，水点不会从顶底下冒出来
 	tiles.position.y = 0.5
 	tiles.layers = 2
 	add_child(tiles)
 	var logs: Array[float] = [-3.7, -2.45, -1.2, 0.15, 1.05, 2.4, 3.7]
+	if how.has("rear"):                          # 平顶：一根根方檩子，衬在亮墙前头是黑的
+		logs = []
+		for k: int in 8:
+			add_child(_block(Vector3(-3.85 + 1.1 * k, TALL - 0.10, (BACK + FRONT) * 0.5), Vector3(0.15, 0.20, deep - 0.3), wood, 60 + k, 0.006))
 	for x: float in logs:
 		if how.has("hole") and x > HOLE.position.x and x < HOLE.end.x:
 			var snap_: float = 0.55 if x < 0.5 else 1.2            # 破洞那儿的断了，剩两截茬子
@@ -98,12 +129,39 @@ func _house() -> void:
 	# 地：大石板
 	var floor_: ShaderMaterial = _floor()
 	_sheet("地", Vector3(-HALF - 0.1, 0.0, FRONT), Vector3.RIGHT, Vector3.FORWARD, Vector3.UP, Vector2(HALF * 2.0 + 0.2, deep + OVER), [], floor_, 0.0, 0.006)
+	if how.has("rear"):
+		_rear(wall, floor_)
 
 
-## 最素的白灰墙：凹凸照扫描的，深浅只留三成，不然一块块霉斑先把人的眼睛抢走。
+## 后头再开的那一间：从方口里只看得见后墙两米以下、一截地、一两样东西，别的都不用做，只要把光关住。
+func _rear(wall: Material, floor_: Material) -> void:
+	const WIDE: float = 6.1
+	var deep: float = BACK - REAR
+	_sheet("后屋的墙", Vector3(-WIDE, -OVER, REAR), Vector3.RIGHT, Vector3.UP, Vector3.BACK, Vector2(WIDE * 2.0, TALL + OVER * 2.0), [], wall, 0.0)
+	_sheet("后屋的地", Vector3(-WIDE, 0.0, BACK - 0.02), Vector3.RIGHT, Vector3.FORWARD, Vector3.UP, Vector2(WIDE * 2.0, deep + OVER), [], floor_, 0.0, 0.006)
+	# 顶、两头，还有比前屋宽出来的那两截前脸：漏掉前脸，后屋的光会从右头绕出去，再从窗口钻回来，在地上落一片麻点。
+	# 右边这两块从街上看得见，是屋子后半截的外墙，边要对齐
+	var ahead: float = BACK - 0.25
+	var far_: float = REAR - 0.2
+	var shell: Array[Array] = [[Vector3(0.0, TALL + 0.1, (ahead + far_) * 0.5), Vector3(WIDE * 2.0 + 0.4, 0.2, ahead - far_)]]
+	for side: float in [-1.0, 1.0]:
+		shell.append([Vector3(side * (WIDE - 0.75), 1.4, ahead - 0.1), Vector3(1.9, 3.2, 0.2)])
+		shell.append([Vector3(side * (WIDE + 0.1), 1.4, (ahead + far_) * 0.5), Vector3(0.2, 3.2, ahead - far_)])
+	for q: Array in shell:
+		var m: MeshInstance3D = MeshInstance3D.new()
+		var b: BoxMesh = BoxMesh.new()
+		b.size = q[1]
+		m.mesh = b
+		m.position = q[0]
+		m.material_override = wall
+		add_child(m)
+
+
+## 最素的白灰墙：凹凸照扫描的，深浅只留一部分（keep），不然一块块霉斑先把人的眼睛抢走。
 func _plaster() -> ShaderMaterial:
 	var m: ShaderMaterial = _mat(["tri", "worn_mossy_plasterwall", 3.2, 0.0, 1.0, 0.45, 0.9], false)
 	var t: Texture2D = kit.tex("worn_mossy_plasterwall", "alb")
+	var keep: float = 0.50 if how.has("rear") else 0.28          # 底子那种墙压得暗，留一半才不像一张白纸
 	if t != null:
 		var img: Image = t.get_image()
 		if img.is_compressed():
@@ -113,7 +171,7 @@ func _plaster() -> ShaderMaterial:
 		flat.fill(Color(0.72, 0.72, 0.72))
 		for y: int in img.get_height():
 			for x: int in img.get_width():
-				flat.set_pixel(x, y, flat.get_pixel(x, y).lerp(img.get_pixel(x, y), 0.28))
+				flat.set_pixel(x, y, flat.get_pixel(x, y).lerp(img.get_pixel(x, y), keep))
 		flat.generate_mipmaps()
 		m.set_shader_parameter("albedo_tex", ImageTexture.create_from_image(flat))
 	return m
@@ -121,10 +179,14 @@ func _plaster() -> ShaderMaterial:
 
 ## 顶底下 (x, z) 那一点，往下让出半根木头。
 func _up(x: float, z: float) -> Vector3:
-	return Vector3(x, lerpf(LOW, HIGH, (z - BACK) / (FRONT - BACK)) - 0.10, z)
+	return Vector3(x, lerpf(low, high, (z - BACK) / (FRONT - BACK)) - 0.10, z)
 
 
 func _log(a: Vector3, b: Vector3, r: float, mat: Material) -> void:
+	add_child(_stick(a, b, r, mat))
+
+
+func _stick(a: Vector3, b: Vector3, r: float, mat: Material) -> MeshInstance3D:
 	var m: MeshInstance3D = MeshInstance3D.new()
 	var c: CylinderMesh = CylinderMesh.new()
 	c.height = a.distance_to(b)
@@ -137,7 +199,7 @@ func _log(a: Vector3, b: Vector3, r: float, mat: Material) -> void:
 	var x: Vector3 = y.cross(Vector3.RIGHT if absf(y.x) < 0.9 else Vector3.UP).normalized()
 	m.transform = Transform3D(Basis(x, y, x.cross(y)), (a + b) * 0.5)
 	m.material_override = mat
-	add_child(m)
+	return m
 
 
 ## 一面手抹的墙：at 是一个角，u、v 两条边的方向，n 朝屋里，size 多长多高，holes 开几个洞（照 u、v 量），洞口的棱是圆的，侧面往里 deep 米。
@@ -186,7 +248,7 @@ func _sheet(name_: String, at: Vector3, u: Vector3, v: Vector3, n: Vector3, size
 	m.mesh = st.commit()
 	m.material_override = mat
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
-	m.layers = 1 | 2 | ({"地": L_STEP, "顶": 0}.get(name_, L_WALL) as int)
+	m.layers = 1 | 2 | ({"地": L_STEP, "顶": 0, "后屋的墙": L_REAR, "后屋的地": L_REAR}.get(name_, L_WALL) as int)
 	add_child(m)
 
 
@@ -214,6 +276,9 @@ func _floor() -> ShaderMaterial:
 	if not how.has("hole"):
 		m.set_shader_parameter("puddle", 0.0)
 		m.set_shader_parameter("rough_mul", 0.75)
+		if how.has("rear"):                      # 潮的：灯和方口都要在地上接住一片
+			m.set_shader_parameter("wet", 0.55)
+			m.set_shader_parameter("rough_mul", 0.62)
 		return m
 	var code: String = "shader_type spatial;\n#define GROUND\nuniform vec4 pool = vec4(1.55, -1.45, 1.5, 1.25);\n" + FileAccess.get_file_as_string("res://rooms/film/shade/surface.gdshaderinc")
 	code = code.replace("float level = lay +", "float dry = smoothstep(0.35, 1.25, length((w_pos.xz - pool.xy) / pool.zw) + (lay - 0.5) * 0.5);\n\tfloat level = lay + dry +")
@@ -235,16 +300,118 @@ func _things() -> void:
 	iron.roughness = 0.45
 	# 工作台、凳子、台子底下的箱子
 	var top: float = 0.75
-	add_child(kit.block(Vector3(-0.03, top - 0.045, -2.45), Vector3(2.5, 0.09, 0.94), wood, 1, 0.008))
+	add_child(_block(Vector3(-0.03, top - 0.045, -2.45), Vector3(2.5, 0.09, 0.94), wood, 1, 0.008))
 	for q: Vector2 in [Vector2(-1.17, -2.08), Vector2(1.11, -2.08), Vector2(-1.17, -2.82), Vector2(1.11, -2.82)]:
-		add_child(kit.block(Vector3(q.x, 0.33, q.y), Vector3(0.10, 0.68, 0.10), wood, int(q.x * 9.0 + q.y * 5.0), 0.006))
-	add_child(kit.block(Vector3(-1.75, 0.41, -2.35), Vector3(0.40, 0.05, 0.36), wood, 9, 0.006))
+		add_child(_block(Vector3(q.x, 0.33, q.y), Vector3(0.10, 0.68, 0.10), wood, int(q.x * 9.0 + q.y * 5.0), 0.006))
+	add_child(_block(Vector3(-1.75, 0.41, -2.35), Vector3(0.40, 0.05, 0.36), wood, 9, 0.006))
 	for q: Vector2 in [Vector2(-1.89, -2.23), Vector2(-1.61, -2.23), Vector2(-1.89, -2.47), Vector2(-1.61, -2.47)]:
-		add_child(kit.block(Vector3(q.x, 0.19, q.y), Vector3(0.05, 0.40, 0.05), wood, 12, 0.004))
+		add_child(_block(Vector3(q.x, 0.19, q.y), Vector3(0.05, 0.40, 0.05), wood, 12, 0.004))
 	for q: Array in [[-0.62, 0.52, 0.30], [0.35, 0.60, 0.36]]:
-		add_child(kit.block(Vector3(q[0], q[2] * 0.5, -2.55), Vector3(q[1], q[2], 0.42), wood, 15, 0.01))
-	# 土灶和上头的锅，三种光里都在
-	_soft(kit.block(Vector3(-3.25, 0.36, -3.30), Vector3(1.35, 0.76, 0.95), clay, 21, 0.03))
+		add_child(_block(Vector3(q[0], q[2] * 0.5, -2.55), Vector3(q[1], q[2], 0.42), wood, 15, 0.01))
+	if how.has("rear"):
+		_back_things(wood, clay)
+		_locksmith(wood, iron)
+	else:
+		_stove(clay, iron)
+	# 台上几只素罐子、右头墙根的缸和筐
+	_pot(Vector3(0.52, 0.75, -2.62), 0.10, 0.24, clay)
+	_pot(Vector3(0.80, 0.75, -2.55), 0.075, 0.15, clay)
+	if not how.has("rear"):
+		_pot(Vector3(-0.92, 0.75, -2.60), 0.085, 0.13, clay)
+	_pot(Vector3(-3.62, 0.0, -3.42) if how.has("rear") else Vector3(3.55, 0.0, -3.45), 0.27, 0.50, clay)
+	var pail: MeshInstance3D = kit.scan("wooden_bucket_01", "", 0.0)
+	if pail != null:
+		pail.position = Vector3(-2.75, 0.0, -3.45) if how.has("rear") else Vector3(-2.15, 0.0, -3.35)
+		add_child(pail)
+	# 左头闩着的门：一块厚板、一根闩
+	var door: ShaderMaterial = wood
+	if how.has("rear"):                          # 旧门板发白一点：人走到左头，身后就是它
+		door = wood.duplicate()
+		door.set_shader_parameter("lift", 1.8)
+	_soft(_block(Vector3(-HALF + 0.08, 1.12, -1.23), Vector3(0.10, 2.24, 1.85), door, 30, 0.006))
+	add_child(_block(Vector3(-HALF + 0.18, 1.12, -1.23), Vector3(0.10, 0.13, 2.1), wood, 40, 0.008))
+	# 油灯：一只陶盏，一截灯芯，一点火
+	_pot(Vector3(LAMP.x, 0.75, LAMP.z), 0.045, 0.16, clay)
+	_pot(Vector3(LAMP.x, 0.90, LAMP.z), 0.10, 0.045, clay)
+	var flame: MeshInstance3D = MeshInstance3D.new()
+	flame.name = "火苗"
+	var q2: QuadMesh = QuadMesh.new()
+	q2.size = Vector2(0.10, 0.21)
+	flame.mesh = q2
+	var fm: ShaderMaterial = ShaderMaterial.new()
+	fm.shader = Kit.S_FLAME
+	flame.material_override = fm
+	flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	flame.position = LAMP + Vector3(0.0, 0.0, 0.05)
+	add_child(flame)
+
+
+## 后屋里就一口盖着的缸，衬着亮墙是个剪影。离方口的边远一点，挡住了边就认不出那是个门。
+func _back_things(wood: Material, clay: Material) -> void:
+	var dark: ShaderMaterial = clay.duplicate()
+	dark.set_shader_parameter("lift", 0.22)
+	_pot(Vector3(3.42, 0.0, -7.2), 0.36, 0.86, dark)
+	var lid: MeshInstance3D = _block(Vector3(3.42, 0.89, -7.2), Vector3(0.62, 0.05, 0.62), wood, 70, 0.008)
+	lid.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF        # 贴得太近，影子在缸口底下是一串麻点
+	add_child(lid)
+
+
+## 让人一眼认出是修锁铺的几样（docs/02、docs/08）：墙上的钥匙挂板、台上拆了一半的锁、梁上吊着的几把锁。一次画完。
+func _locksmith(wood: Material, iron: Material) -> void:
+	var made: Array[SurfaceTool] = [SurfaceTool.new(), SurfaceTool.new()]        # 钥匙、锁
+	for s: SurfaceTool in made:
+		s.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var on: Array[int] = [0]                     # 这会儿往哪一份里加
+	var bar: Callable = func(at: Vector3, size: Vector3) -> void:
+		var b: BoxMesh = BoxMesh.new()
+		b.size = size
+		made[on[0]].append_from(b, 0, Transform3D(Basis.IDENTITY, at))
+	var ring: Callable = func(at: Vector3, r: float, thick: float) -> void:
+		var t: TorusMesh = TorusMesh.new()
+		t.inner_radius = r - thick
+		t.outer_radius = r + thick
+		t.rings = 14
+		t.ring_segments = 6
+		made[on[0]].append_from(t, 0, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), at))
+	var lock: Callable = func(at: Vector3, big: float) -> void:       # at = 锁梁的顶
+		ring.call(at + Vector3(0.0, -0.045, 0.0) * big, 0.036 * big, 0.008 * big)
+		bar.call(at + Vector3(0.0, -0.105, 0.0) * big, Vector3(0.115, 0.10, 0.035) * big)
+	# 挂板：两排钥匙，缺一把
+	var board: Vector3 = Vector3(0.98, 2.06, BACK + 0.05)
+	var plank: ShaderMaterial = wood.duplicate()
+	plank.set_shader_parameter("lift", 0.35)
+	add_child(_block(board, Vector3(0.86, 0.56, 0.05), plank, 80, 0.006))
+	for i: int in 12:
+		if i == 9:
+			continue
+		var at: Vector3 = board + Vector3(-0.34 + 0.135 * (i % 6), 0.17 - 0.25 * (i / 6), 0.045)
+		var long: float = 0.10 + 0.02 * (i % 3)
+		ring.call(at, 0.022, 0.006)
+		bar.call(at + Vector3(0.0, -0.022 - long * 0.5, 0.0), Vector3(0.012, long, 0.012))
+		bar.call(at + Vector3(0.018, -0.014 - long, 0.0), Vector3(0.030, 0.018, 0.010))
+	on[0] = 1
+	# 台上那把：锁梁拔出来了，搁在边上
+	bar.call(Vector3(-0.92, 0.80, -2.18), Vector3(0.16, 0.10, 0.06))
+	ring.call(Vector3(-0.73, 0.79, -2.16), 0.045, 0.010)
+	# 梁上吊着的，靠两头，不挡他走的地方
+	for q: Array in [[-3.62, 0.36, 1.25], [-3.36, 0.20, 1.0], [-3.10, 0.46, 1.1], [3.95, 0.24, 1.15]]:
+		var top: Vector3 = Vector3(q[0], TALL - 0.18, 0.75)
+		bar.call(top + Vector3(0.0, 0.09 - float(q[1]) * 0.5, 0.0), Vector3(0.010, float(q[1]) + 0.18, 0.010))        # 绳子接到顶上，不然吊在半空
+		lock.call(top + Vector3(0.0, -float(q[1]), 0.0), q[2])
+	var worn: StandardMaterial3D = iron.duplicate()              # 天天摸的，磨亮了
+	worn.albedo_color = Color(0.55, 0.55, 0.55)
+	worn.roughness = 0.35
+	for k: int in 2:
+		var m: MeshInstance3D = MeshInstance3D.new()
+		m.name = ["钥匙", "锁"][k]
+		m.mesh = made[k].commit()
+		m.material_override = [worn, iron][k]
+		add_child(m)
+
+
+## 土灶和上头的锅。
+func _stove(clay: Material, iron: Material) -> void:
+	_soft(_block(Vector3(-3.25, 0.36, -3.30), Vector3(1.35, 0.76, 0.95), clay, 21, 0.03))
 	var mouth: MeshInstance3D = MeshInstance3D.new()
 	var bm: QuadMesh = QuadMesh.new()
 	bm.size = Vector2(0.44, 0.40)
@@ -280,33 +447,26 @@ void fragment() {
 	mouth.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mouth)
 	_pot(Vector3(-3.25, 0.74, -3.30), 0.34, 0.24, iron)
-	# 台上几只素罐子、右头墙根的缸和筐
-	_pot(Vector3(0.52, 0.75, -2.62), 0.10, 0.24, clay)
-	_pot(Vector3(0.80, 0.75, -2.55), 0.075, 0.15, clay)
-	_pot(Vector3(-0.92, 0.75, -2.60), 0.085, 0.13, clay)
-	_pot(Vector3(3.55, 0.0, -3.45), 0.27, 0.50, clay)
-	for q: Array in [["wooden_bucket_01", Vector3(-2.15, 0.0, -3.35), 1.0]]:
-		var s: MeshInstance3D = kit.scan(q[0], "", 0.0)
-		if s != null:
-			s.transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * float(q[2])), q[1])
-			add_child(s)
-	# 左头闩着的门：一块厚板、一根闩
-	_soft(kit.block(Vector3(-HALF + 0.08, 1.12, -1.23), Vector3(0.10, 2.24, 1.85), wood, 30, 0.006))
-	add_child(kit.block(Vector3(-HALF + 0.18, 1.12, -1.23), Vector3(0.10, 0.13, 2.1), wood, 40, 0.008))
-	# 油灯：一只陶盏，一截灯芯，一点火
-	_pot(Vector3(LAMP.x, 0.75, LAMP.z), 0.045, 0.16, clay)
-	_pot(Vector3(LAMP.x, 0.90, LAMP.z), 0.10, 0.045, clay)
-	var flame: MeshInstance3D = MeshInstance3D.new()
-	flame.name = "火苗"
-	var q2: QuadMesh = QuadMesh.new()
-	q2.size = Vector2(0.10, 0.21)
-	flame.mesh = q2
-	var fm: ShaderMaterial = ShaderMaterial.new()
-	fm.shader = Kit.S_FLAME
-	flame.material_override = fm
-	flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	flame.position = LAMP + Vector3(0.0, 0.0, 0.05)
-	add_child(flame)
+
+
+## 一块方料。残亭那份 kit.gd 的 block 面是朝里的（那边早不用它了，没人看出来），直接用会看见箱子的里头，这里翻过来。
+func _block(at: Vector3, size: Vector3, mat: Material, seed_: int, worn: float) -> MeshInstance3D:
+	var m: MeshInstance3D = kit.block(at, size, mat, seed_, worn)
+	var a: Array = m.mesh.surface_get_arrays(0)
+	var turn: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	for i: int in range(0, turn.size(), 3):
+		var q: int = turn[i + 1]
+		turn[i + 1] = turn[i + 2]
+		turn[i + 2] = q
+	var face: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	for i: int in face.size():
+		face[i] = -face[i]
+	a[Mesh.ARRAY_INDEX] = turn
+	a[Mesh.ARRAY_NORMAL] = face
+	var out: ArrayMesh = ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	m.mesh = out
+	return m
 
 
 ## 贴着墙的大件跟墙一样吃弹光：人走到它前头，腿才看得见。
@@ -348,7 +508,7 @@ func _cut() -> void:
 	black.disable_fog = true
 	const LIP: float = 0.03                      # 压住墙边一点，墙抹得不平，不压住会露出一线亮
 	var out: float = HALF + THICK
-	for r: Rect2 in [Rect2(-20, -9, 20 - HALF + LIP, 30), Rect2(-HALF - 0.01, -9, out + HALF + 0.01, 9), Rect2(out - 0.01, -9, 20, 9 + STREET), Rect2(-HALF - 0.01, HIGH - LIP, out + HALF + 0.01, 18),
+	for r: Rect2 in [Rect2(-20, -9, 20 - HALF + LIP, 30), Rect2(-HALF - 0.01, -9, out + HALF + 0.01, 9), Rect2(out - 0.01, -9, 20, 9 + STREET), Rect2(-HALF - 0.01, high - LIP, out + HALF + 0.01, 18),
 			Rect2(HALF - LIP, TOP - LIP, THICK + LIP, 6), Rect2(HALF - LIP, -0.1, THICK + LIP, SILL + 0.1 - LIP)]:
 		var m: MeshInstance3D = MeshInstance3D.new()
 		var q: QuadMesh = QuadMesh.new()
@@ -362,6 +522,24 @@ func _cut() -> void:
 
 
 # ---------------- 屋外 ----------------
+
+## 底子那种光的窗外：一条湿的石板街、雨、雾，窗下垫脚的箱子，撑开半扇的窗板。照第一章屋里现成的摆法。
+func _alley() -> void:
+	_blocks([["外头的街", Vector3(0, STREET - 0.5, -28.4), Vector3(90, 1.0, 60.0)]])
+	var road: ShaderMaterial = _mat(NEAR["road"], false)
+	road.set_shader_parameter("puddle", 0.30)        # 残石古亭那么大的水洼，在这一小条里看着像一道黑杠
+	road.set_shader_parameter("puddle_size", 1.3)
+	(get_node("外头的街") as MeshInstance3D).material_override = road
+	(get_node("外头的街") as MeshInstance3D).layers |= L_OUT | 2           # 2：雨打在它身上要溅起来
+	var wood: ShaderMaterial = _mat(["tri", "rough_wood", 0.9, 0.5, 0.5, 0.1, 0.75], false)
+	var out: float = HALF + THICK
+	var leaf: MeshInstance3D = _block(Vector3(out + 0.40, TOP - 0.21, -0.1), Vector3(0.88, 0.045, 1.5), wood, 91, 0.004)
+	leaf.rotation.z = -0.56
+	for m: MeshInstance3D in [leaf, _block(Vector3(out + 0.55, STREET + 0.28, -0.05), Vector3(0.62, 0.60, 1.0), wood, 90, 0.012),
+			_stick(Vector3(out + 0.02, SILL + 0.04, 0.55), Vector3(out + 0.70, TOP - 0.42, 0.55), 0.016, wood)]:
+		m.layers |= L_OUT | 2
+		add_child(m)
+
 
 func _outside() -> void:
 	_far(["tower", "cliff"])
@@ -396,13 +574,13 @@ func _outside() -> void:
 func _lights() -> void:
 	_key_light(1.0)
 	sun.light_energy = how["key_power"]
-	sun.light_cull_mask = 0xFFFFF & ~L_TWIG
-	sun.light_angular_distance = 4.0
+	sun.light_cull_mask = (L_OUT | 4) if how.has("rear") else 0xFFFFF & ~L_TWIG        # 4 = 雨
+	sun.light_angular_distance = 0.0 if how.has("rear") else 4.0
 	if pick == 1:
 		sun.light_volumetric_fog_energy = 2.6
 	# 油灯：三种里都点着（设定里这间屋的灯不灭），只是谁当家不一样
-	var lamp: OmniLight3D = _omni("灯", LAMP + Vector3(0.0, 0.30, 0.0), Color(1.0, 0.66, 0.30), how["lamp"], 6.4 if pick == 3 else 2.5, 2.2 if pick == 3 else 1.5)
-	lamp.light_volumetric_fog_energy = 3.2 if pick == 3 else 0.8
+	var lamp: OmniLight3D = _omni("灯", LAMP + Vector3(0.0, 0.30, 0.0), Color(1.0, 0.66, 0.30), how["lamp"], {0: 3.6, 3: 6.4}.get(pick, 2.5), {0: 1.7, 3: 2.2}.get(pick, 1.5))
+	lamp.light_volumetric_fog_energy = 3.2 if pick in [0, 3] else 0.8
 	lamp.light_size = 0.04
 	lamp.shadow_enabled = true
 	lamp.shadow_bias = 0.03
@@ -412,6 +590,32 @@ func _lights() -> void:
 	casts.append(lamp)
 	var cold: Color = Color(1, 1, 1)
 	match pick:
+		0:
+			# 灯分两盏：上头那盏暖的管颜色，只照近处；这盏灰的管亮度，照得远，整间才不发黄
+			_bounce(LAMP + Vector3(0.0, 0.32, 0.15), cold, 0.85, 5.0, L_WALL | L_STEP)
+			# 前墙补灰：放低、贴着墙，照得到人身后那一条，墙顶自己黑下去
+			for q: Array in [[-3.3, 1.15], [0.4, 0.26], [3.0, 1.06]]:
+				_bounce(Vector3(q[0], 0.4, -1.3), cold, q[1], 4.4)
+			for q: Array in [[-2.9, 1.0], [2.9, 0.85]]:            # 两头的地：小腿是衬着地看的
+				_bounce(Vector3(q[0], 2.4, -0.4), cold, q[1], 4.6, L_STEP)
+			# 灯前头那片地：台子把灯挡住了一大半，另给一盏只照地的，潮地才接得住这一片暖
+			var pool: OmniLight3D = _omni("地上的灯光", LAMP + Vector3(0.0, 0.25, 1.35), Color(1.0, 0.66, 0.30), 3.0, 3.4, 1.1)
+			pool.light_cull_mask = L_STEP
+			pool.light_volumetric_fog_energy = 0.0
+			lamps.append(pool)
+			# 后屋：从右头斜着打，一头亮一头暗；穿过方口落到前屋地上一片
+			var rear: OmniLight3D = _omni("后屋的光", Vector3(5.3, 1.9, -6.1), cold, 7.0, 11.0, 1.0)
+			rear.light_size = 0.35
+			rear.shadow_enabled = true
+			rear.shadow_bias = 0.04
+			rear.shadow_blur = 1.6
+			rear.omni_shadow_mode = OmniLight3D.SHADOW_CUBE
+			rear.light_volumetric_fog_energy = 0.8
+			casts.append(rear)
+			_bounce(Vector3(2.6, 2.3, -6.3), cold, 0.30, 5.0, L_REAR)
+			halo = _omni("灯晕", LAMP + Vector3(0.0, 0.18, -0.7), Color(1.0, 0.66, 0.30), 1.0, 2.0, 1.0)
+			halo.light_cull_mask = 0
+			halo.light_volumetric_fog_energy = 16.0
 		1:
 			for w: Rect2 in WINDOWS:              # 每个窗洞是一大块亮天，光从那儿软软地漫进来
 				var a: AreaLight3D = _pane("窗光", Vector3(w.get_center().x, w.get_center().y, BACK + 0.04), Vector3(0.0, -0.25, 1.0), w.size, 1.0, 7.0)
@@ -447,6 +651,10 @@ func _lights() -> void:
 			# 灯只够左右各三米。再远不加灯，墙自己垫一层看不出来处的灰：暖色只留在灯边，两头退成灰，人还看得见
 			_bounce(Vector3(-3.2, 1.6, -0.6), cold, 0.70, 4.6, L_WALL | L_STEP)
 			_bounce(Vector3(3.1, 1.6, -0.6), cold, 1.42, 4.6, L_WALL | L_STEP)
+	if pick == 0:                                # 窗口进来的那点光也不用面光：1060 上一盏面光，满屏都要多算一遍
+		_bounce(Vector3(HALF - 1.3, 1.7, 0.5), cold, 0.55, 3.6, L_WALL | L_STEP)
+		_bounce(Vector3(HALF + 1.3, 1.9, -0.1), cold, 1.3, 2.8)      # 窗框侧面让外头照亮的那一条
+		return
 	var win: AreaLight3D = _pane("右头窗光", Vector3(HALF - 0.04, 1.55, 0.3), Vector3(-1.0, -0.35, -0.25), Vector2(2.0, 1.7), 1.6 * float(how["sky"]), 5.0)
 	win.light_cull_mask = 0xFFFFF & ~1 | L_WALL | L_STEP
 
@@ -487,6 +695,13 @@ func _pane(n: String, at: Vector3, to: Vector3, size: Vector2, power: float, rea
 
 func _fogs() -> Array[Array]:
 	var h: Array = how["haze"]
+	if how.has("rear"):
+		return [
+			["后雾", Vector3(0, 6.0, -52.0), Vector3(260, 40, 70), 0.0080, 0.66 * how["mist"], 9.0, 0.35, 1000.0],
+			["地气", Vector3(0, 0.0, -12.5), Vector3(120, 3.0, 7.0), 0.075, 0.9 * how["mist"], 1.4, 0.55, 1000.0],
+			["屋里的潮气", Vector3(0.0, 1.45, -2.3), Vector3(HALF * 2.0, 2.8, 3.0), h[0], h[1], 0.4, 0.35, 1000.0],
+			["后屋的潮气", Vector3(0.0, 1.45, (BACK + REAR) * 0.5 - 0.2), Vector3(11.6, 2.8, BACK - REAR - 0.8), 0.030, 0.9, 0.5, 0.35, 1000.0],
+		]
 	return [
 		["后雾", Vector3(0, 6.0, -52.0), Vector3(260, 40, 70), 0.0080, 0.66 * how["mist"], 9.0, 0.35, 1000.0],
 		["地气", Vector3(0, 0.0, -12.5), Vector3(120, 3.0, 11.0), 0.075, 0.9 * how["mist"], 1.4, 0.55, 1000.0],
