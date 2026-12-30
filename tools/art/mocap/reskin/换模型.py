@@ -14,6 +14,7 @@
   身子、胳膊  照原来每根骨头在世界里转了多少，不照位置，所以高矮不同也是同一个姿势；胳膊、脖子先把两副身子原来的站法对齐
   腿          胯、脚按腿长比例挪，踩住的脚钉死在地上，再反算膝盖；步子跟着腿长变，所以走的快慢也跟着变，新的 x 写在出.json 里
   刀          背着的时候跟胸口走，拿着的时候跟右手走；握上和放回去那一下，手一定够到刀柄
+  循环        json 里写着 loop 的，接成三圈换再取中间一圈，头尾接得上（拿来当库用时叫 whole，别直接叫 convert）
 修正.json（可以没有）：{"head": -3, "neck": 2, "clip": [x, y, z], "arm": 5}  某根骨头再往前低几度、扣在胸口的哪儿（引擎坐标，相对 chest 骨，米）、两条胳膊再往外张几度。每副模型一张。"""
 import json, os, struct, sys
 import numpy as np
@@ -222,10 +223,44 @@ def convert(src, dst, D, J, fix=None):
     if sw0 is not None: N["stow"] = dict(bone="chest", at=[round(float(v), 5) for v in rb @ new0], quat=[round(float(v), 6) for v in quat((rb @ bR)[None])[0]])
     if J.get("sheath") and sw0 is not None:                     # 背上那一小截扣（试拍用）：跟着刀在背上的位置走
         s0 = src.r[ch] @ np.array(J["sheath"]["at"]); N["sheath"] = dict(J["sheath"], at=[round(float(v), 5) for v in rb @ (new0 + (s0 - sw0))], dir=[round(float(v), 5) for v in rb @ src.r[ch] @ np.array(J["sheath"]["dir"])], edge=[round(float(v), 5) for v in rb @ src.r[ch] @ np.array(J["sheath"]["edge"])])
-    return new, N, check(dst, W_, G, J, T, over, need, lag, k, kw, kt, xs, held)
+    was = {q: float(np.linalg.norm(np.diff(P[:, si[q]], 2, axis=0), axis=1).max()) * 100 for q, _ in FAST} if n > 2 else {}
+    return new, N, check(dst, W_, G, J, T, over, need, lag, k, kw, kt, xs, held, was)
 
 
-def check(dst, W, G, J, T, over, need, lag, k, kw, kt, xs, held):
+def whole(src, dst, D, J, fix=None):
+    """convert 外头再包一层。循环的（json 里 loop 是 true）接成三圈换，取中间一圈：接头那一步本来是一步，单换一圈会被当成两步各钉各的，换到别的身子上每圈蹦一下。
+    只有一两格的（站定）补到四格再换。"""
+    n = len(D); J = dict(J); x = np.asarray(J.get("x", np.zeros(n)), float)
+    if n < 4:
+        q = 4 - n; end = lambda v: [[a, b + q if b >= n - 1 else b] for a, b in v]; K_ = dict(J, x=np.r_[x, [x[-1]] * q], contact={k: end(v) for k, v in J["contact"].items()} if "contact" in J else {k: [[0, 3]] for k in "RL"}, grip_l=end(J.get("grip_l") or []))
+        if "cam" in J: K_["cam"] = list(J["cam"]) + [J["cam"][-1]] * q
+        new, N, rep = convert(src, dst, np.concatenate([D, np.repeat(D[-1:], q, 0)]), K_, fix); a, m = 0, n
+    elif J.get("loop"):
+        go = float(J["step"]) if J.get("step") is not None else 2 * x[-1] - x[-2]; on = lambda v: [float(q) + c * go for c in range(3) for q in v]
+
+        def around(v):                                            # 三圈的段接起来，头尾挨着的并成一段
+            out = []
+            for a, b in sorted([a + c * n, b + c * n] for c in range(3) for a, b in v): out[-1:] = [[out[-1][0], max(out[-1][1], b)]] if out and a <= out[-1][1] + 1 else (out[-1:] + [[a, b]])
+            return out
+        K_ = dict(J, x=on(x), held=[[a + c * n, v] for c in range(3) for a, v in J.get("held", [[0, 1]])], grip_l=around(J.get("grip_l") or []))
+        K_["held"] = [q for i, q in enumerate(K_["held"]) if i == 0 or q[1] != K_["held"][i - 1][1]]
+        if "contact" in J: K_["contact"] = {k: around(v) for k, v in J["contact"].items()}
+        if "cam" in J: K_["cam"] = on(J["cam"])
+        new, N, rep = convert(src, dst, np.concatenate([D] * 3), K_, fix); a, m = n, n; rep[0] = (None, rep[0][1].split("；")[0] + "；一圈走 %.2f 米" % (N["x"][2 * n] - N["x"][n]))
+    else: return convert(src, dst, D, J, fix)
+    x0 = N["x"][a]
+    for q in ("x", "cam"):
+        if q in N: N[q] = [round(v - x0, 5) for v in N[q][a:a + m]]
+    for q in ("contact", "held", "grip_l"):
+        N.pop(q, None)
+        if q in J: N[q] = J[q]
+    return new[a:a + m], N, rep
+
+
+FAST = (("hips", 0.6), ("head", 0.6), ("hand_R", 2.0), ("hand_L", 1.5), ("foot_R", 1.5), ("foot_L", 1.5), ("shin_R", 1.6), ("shin_L", 1.6), ("farm_R", 2.0))            # 慢动作里每个关节一格最多蹿多少（厘米/格²）；动作本来就快的，按原来的一倍三算
+
+
+def check(dst, W, G, J, T, over, need, lag, k, kw, kt, xs, held, was):
     i, R = dst.i, []; say = lambda ok, t: R.append((bool(ok), t)); turned = lambda b: G[:, i[b]] @ dst.r[i[b]].T; R.append((None, "腿长是原来的 %.2f 倍，胯宽 %.2f，上身 %.2f；一共走 %.2f 米" % (k, kw, kt, xs[-1] - xs[0]))); low = []
     for sd in "RL":
         out, Fd, Td, on, pitch, fd = T[sd]; a, F = W[:, i["foot_" + sd]], turned("foot_" + sd); heel, ball = a + mv(F, fd.heel), a + mv(F, fd.ball); w = 0.0; e = np.flatnonzero(np.diff(np.r_[0, on, 0].astype(int)))
@@ -233,18 +268,18 @@ def check(dst, W, G, J, T, over, need, lag, k, kw, kt, xs, held):
             t = np.arange(p, q)
             for m, c in ((pitch[t] > 2.0, heel), (pitch[t] <= 0.0, ball)):
                 if m.sum() > 2: w = max(w, np.linalg.norm((c[t[m]] - np.median(c[t[m]], 0))[:, [0, 2]], axis=1).max())
-        low.append((a[:, 1] + fd.low(F, turned("toe_" + sd))).min()); say(w < 0.008, "%s脚踩住时最多滑 %.2f 厘米" % ("右左"["RL".index(sd)], w * 100)); say(over[sd].max() < 0.004, "%s腿够不着 %.2f 厘米" % ("右左"["RL".index(sd)], over[sd].max() * 100))
+        low.append((a[:, 1] + fd.low(F, turned("toe_" + sd))).min()); say(w < 0.008, "%s脚踩住时最多滑 %.2f 厘米" % ("右左"["RL".index(sd)], w * 100)); say(np.where(on, over[sd], 0).max() < 0.004 and over[sd].max() < 0.015, "%s腿够不着 %.2f 厘米%s" % ("右左"["RL".index(sd)], over[sd].max() * 100, "（脚在半空，看不出来）" if over[sd].max() >= 0.004 > np.where(on, over[sd], 0).max() else ""))
     say(min(low) > -0.005, "脚底最低 %.2f 厘米" % (min(low) * 100)); R.append((None, "胯多压低了 %.1f 厘米" % (need.max() * 100)))
     for g, v in lag.items(): say(v < 0.012, "第 %d 格换手，手离刀柄 %.2f 厘米" % (g, v * 100))
     s = i["sword"]
     for g in lag: say(np.linalg.norm(W[g, s] - W[g - 1, s]) < 0.012, "第 %d 格换手，刀跳 %.2f 厘米" % (g, np.linalg.norm(W[g, s] - W[g - 1, s]) * 100))
-    for b, lim in (("hips", 0.6), ("head", 0.6), ("hand_R", 2.0), ("hand_L", 1.5), ("foot_R", 1.5), ("foot_L", 1.5), ("shin_R", 1.6), ("shin_L", 1.6), ("farm_R", 2.0)): a = np.linalg.norm(np.diff(W[:, i[b]], 2, axis=0), axis=1) * 100; say(a.max() < lim * max(1, k), "%s 最急 %.2f 厘米/格²（第 %d 格）" % (b, a.max(), a.argmax() + 1))
+    for b, lim in FAST: a = np.linalg.norm(np.diff(W[:, i[b]], 2, axis=0), axis=1) * 100; say(a.max() < max(lim, 1.3 * was.get(b, 0)) * max(1, k), "%s 最急 %.2f 厘米/格²（第 %d 格；原来 %.2f）" % (b, a.max(), a.argmax() + 1, was.get(b, 0)))
     say(np.isfinite(W).all() and np.isfinite(G).all(), "没有坏数"); return R
 
 
 if __name__ == "__main__":
     a = sys.argv[1:]; here = os.path.dirname(os.path.abspath(__file__)); opt = lambda q, d: a[a.index(q) + 1] if q in a else d
     src = Skel.load(opt("--母本", os.path.join(here, "骨架_母本.json"))); dst = Skel.load(a[0]); D = np.fromfile(a[1], np.float32).reshape(-1, len(src.names) * 7 + 2); J = json.load(open(a[1][:-4] + ".json", encoding="utf-8")); fix = json.load(open(opt("--修正", ""), encoding="utf-8")) if "--修正" in a else {}
-    new, N, rep = convert(src, dst, D, J, fix); new.tofile(a[2]); json.dump(N, open(a[2][:-4] + ".json", "w", encoding="utf-8"), ensure_ascii=False)
+    new, N, rep = whole(src, dst, D, J, fix); new.tofile(a[2]); json.dump(N, open(a[2][:-4] + ".json", "w", encoding="utf-8"), ensure_ascii=False)
     for ok, t in rep: print("   " if ok is None else "过 " if ok else "不过", t)
     sys.exit(1 if any(ok is False for ok, _ in rep) else 0)

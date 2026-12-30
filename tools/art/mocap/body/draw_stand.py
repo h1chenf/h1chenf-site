@@ -42,10 +42,15 @@ def clip(H,which,pre=0,post=0,amp=0.85,o_=None):
         for q in ("G","Gh","sword_o"): a[q]=os_+dq@(np.asarray(a[q],float)-a["head"][sw])
         a["sword_R"]=dq@np.asarray(a["sword_R"],float); Ra[sw]=Rs; a["Rw"],a["head"]=Ra,ha
     return sts,P,T,n
+def stow_of(nm,f):
+    """第 f 格刀背着时，sword 骨头相对 chest 的位置和朝向（引擎坐标），跟别的动作 json 里那一项一个写法。"""
+    import importlib; D_=os.path.join(HERE,"..","reskin"); sys.path.insert(0,D_); K=importlib.import_module("换模型"); src=K.Skel.load(os.path.join(D_,"骨架_母本.json")); n=len(src.names)
+    L=np.fromfile(OUT+"/%s.bin"%nm,np.float32).reshape(-1,n*7+2)[f,:n*7].reshape(1,n,7).astype(float); W,G=src.fk(L[...,:3],K.mat(L[...,3:])); c,w=src.i["chest"],src.i["sword"]; q=G[0,c].T
+    return src.names,dict(bone="chest",at=[round(float(v),5) for v in q@(W[0,w]-W[0,c])],quat=[round(float(v),6) for v in K.quat((q@G[0,w])[None])[0]])
 def same(a,b):
     d=np.abs(a["head"]-b["head"]).max(); return round(float(d)*1000,2)
 if __name__=="__main__":
     H=Hero(); r=H.r; w=sys.argv[1]; sts,P,T,n=clip(H,w); nm="慢拔" if w=="拔" else "慢收"
-    save(H,sts,nm,{},root=np.zeros(n)); held=[[0,0],[int(P.grip),1]] if w=="拔" else [[0,1],[int(P.rel),0]]; J=json.load(open(OUT+"/%s.json"%nm)); J.update(held=held,contact=dict(R=[[0,n-1]],L=[[0,n-1]]),x=[0.0]*n,cam=[0.0]*n,sheath=sheath_json(H)); json.dump(J,open(OUT+"/%s.json"%nm,"w"),ensure_ascii=False)
+    save(H,sts,nm,{},root=np.zeros(n)); held=[[0,0],[int(P.grip),1]] if w=="拔" else [[0,1],[int(P.rel),0]]; J=json.load(open(OUT+"/%s.json"%nm)); bones,stow=stow_of(nm,0 if w=="拔" else -1); J.update(held=held,contact=dict(R=[[0,n-1]],L=[[0,n-1]]),x=[0.0]*n,cam=[0.0]*n,sheath=sheath_json(H),fps=60,bones=bones,stow=stow,grip_l=[],loop=False,step=0.0,source="CMU mocap 81_01 81_18 137_28 (mocap.cs.cmu.edu)"); json.dump(J,open(OUT+"/%s.json"%nm,"w"),ensure_ascii=False)
     T0,o0=build(H,{},n=4); a,_=solve(T0,H,o0); T1,o1=blade_hand(H,T0,o0); b,_=solve(T1,H,o1); h0,h1=(a,b) if w=="拔" else (b,a); i=r.i; names=r.names
     for lab,x,y in (("头",sts[0],h0[0]),("尾",sts[-1],h1[0])): q=np.linalg.norm(np.asarray(x["head"])-np.asarray(y["head"]),axis=1)*1000; j=np.argsort(-q)[:4]; print(nm,n,"格",lab,"离站定最多(毫米)",[(names[k],round(float(q[k]),1)) for k in j if not names[k].startswith("skirt")])
