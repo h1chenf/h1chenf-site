@@ -3,7 +3,7 @@ extends "res://rooms/film/set.gd"
 ## 画面怎么摆（主美的两张小样）：
 ##   崖边路：空。左边一棵往左歪出画的老枯树压着，断栏杆、空凳子、一盏灯都矮矮地贴着路。人站在栏杆断开的空当里，身后是最亮的雾。
 ##   台阶：路底下整块黑崖跟着台阶一路斜到右下；对岸一片灰崖往左探着，两个斜当中夹出一条亮的。灯在他身后。
-##   路底下掏空一口，露着水光，越往右顶越低，到台阶底下全是实心的：走过去是洞口慢慢合上。
+##   路底下让水淘进去一口，里头是石壁，看不穿；越往右顶越低，到台阶底下全是实心的：走过去是洞口慢慢合上。
 ## 崖和台阶是占位，正式的到了换掉。
 
 const Lamp: GDScript = preload("res://rooms/film/lamp.gd")
@@ -13,17 +13,23 @@ const POND: float = -3.58
 const PARTS: Dictionary[String, Array] = {
 	"road": ["ground", "monastery_stone_floor", 2.4, 0.85, 1.0, 0.25, 0.45], "ground": ["ground", "brown_mud_03", 3.0, 0.8, 0.5, 0.21, 0.85],
 	"steps": ["tri", "lichen_rock", 1.8, 0.7, 0.8, 0.25, 0.6], "under": ["tri", "lichen_rock", 2.6, 0.5, 0.22, 0.25, 0.7],
-	"shore": ["tri", "lichen_rock", 2.6, 0.5, 0.10, 0.25, 0.7],
+	"inner": ["tri", "lichen_rock", 2.2, 0.6, 1.8, 0.25, 0.7],
 	"cliff_left": ["far", "mossy_rock", 7.0, 0.5, 0.8, 0.19, 0.9], "cliff_right": ["far", "mossy_rock", 7.0, 0.5, 0.8, 0.19, 0.9],
 }
 const PALE: Dictionary[String, Dictionary] = {
-	"under": {"key_gain": 0.18, "sheen": 0.3}, "shore": {"key_gain": 0.12, "sheen": 0.3},
-	"cliff_left": {"key_gain": 0.35, "sheen": 0.3, "grain": 1.6, "haze": 0.55, "haze_foot": 0.4, "haze_high": 7.0, "haze_side": 0.5, "haze_light": 0.15, "haze_from": Vector2(-30.0, 2.0)},
-	"cliff_right": {"key_gain": 0.3, "sheen": 0.3, "grain": 1.6, "haze": 0.45, "haze_foot": 0.5, "haze_high": 6.0, "haze_side": 0.0, "haze_light": 0.15},
+	"under": {"key_gain": 0.05, "sheen": 0.25},
+	"cliff_left": {"key_gain": 0.35, "sheen": 0.3, "grain": 1.6, "haze": 0.64, "haze_foot": 0.4, "haze_high": 7.0, "haze_side": 0.5, "haze_light": 0.15, "haze_from": Vector2(-30.0, 2.0)},
+	"cliff_right": {"key_gain": 0.3, "sheen": 0.3, "grain": 1.6, "haze": 0.45, "haze_foot": 0.55, "haze_high": 3.2, "haze_side": 0.0, "haze_light": 0.15},
 }
 ## [哪件, 哪一块, 放哪, 左右转几度, 放大几倍, 明暗乘几]
 const THINGS: Array[Array] = [
-	["zc_snag_split", "", Vector3(-11.4, 0.0, -3.4), 0.0, 1.6, 0.35],
+	["zc_snag_gate", "", Vector3(-11.4, 0.0, -3.4), 0.0, 1.0, 0.35],
+	["zc_snag_rock", "", Vector3(16.9, -3.26, -3.0), 0.0, 1.0, 0.35],
+	# 路沿的石板，断两处：一处整块掉了，一处翘着断头
+	["zc_slab_lip", "", Vector3(-14.6, 0.0, 0.66), 0.0, 1.0, 0.8], ["zc_slab_lip", "", Vector3(-10.5, 0.0, 0.62), 0.0, 1.0, 0.8],
+	["zc_slab_lip", "", Vector3(-4.9, -0.01, 0.66), 0.0, 1.0, 0.8], ["zc_slab_end", "", Vector3(-1.2, 0.0, 0.58), 0.0, 1.0, 0.8],
+	["zc_slab_lip", "", Vector3(2.5, 0.0, 0.64), 0.0, 1.0, 0.8],
+	["root_cluster_01", "", Vector3(-7.9, -0.50, 1.0), 0.0, 0.35, 0.4],
 	["zc_fence_edge", "_a", Vector3(-10.0, 0.03, -4.8), 0.0, 1.0, 0.25], ["zc_fence_edge", "_b", Vector3(0.2, 0.03, -4.8), 0.0, 1.0, 0.25],
 	["zc_seat_bench", "", Vector3(-3.1, 0.0, -2.2), 0.0, 1.0, 0.25],
 ]
@@ -42,10 +48,6 @@ func _models() -> void:
 			var n: String = str(m.name)
 			m.material_override = _mat(PARTS[n], false)
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			if n == "shore":                     # 台阶脚下的石头要黑到底：湿石头顶上一片白，抢人
-				m.layers = L_TWIG
-				(m.material_override as ShaderMaterial).set_shader_parameter("wet", 0.0)
-				(m.material_override as ShaderMaterial).set_shader_parameter("rough_mul", 2.0)
 			if n.begins_with("cliff"):
 				m.layers = L_FAR                 # 水里不映：映了整片水是黑的
 			for k: String in PALE.get(n, {}):
@@ -122,15 +124,23 @@ func _drips() -> void:
 ## 水在崖底下，从掏空的那一口里也看得见。
 func _water() -> void:
 	_pond(POND, -13.0)
+	water.mat.set_shader_parameter("gain", 1.7)           # 映着天，不然人下到一半，腿糊在暗水里
 
 
 func _lights() -> void:
 	super()
 	lamps[0].position = POST + Vector3(0.735, 2.162, 0.131)
 	halo.position = lamps[0].position + HALO_BACK
+	lamps[0].light_specular = 0.4                  # 石板是湿的平板，照原样会亮成一整块
 	halo.light_volumetric_fog_energy = 16.0        # 灯后头就是亮雾，不加一倍看不出灯晕
 	bounce.queue_free()
 	bounce = null
+
+
+## 凹口里头逆光照不进去，雾自己亮一点：底下最亮，像水面返上来的光，石壁才看得见。
+func _mist() -> void:
+	super()
+	((get_node("凹口里的水光") as FogVolume).material as ShaderMaterial).set_shader_parameter("own", 1.5)
 
 
 func _fogs() -> Array[Array]:
@@ -138,5 +148,6 @@ func _fogs() -> Array[Array]:
 		["后雾", Vector3(0, 4.0, -52.0), Vector3(260, 44, 70), 0.0080, 0.62, 9.0, 0.35, 1000.0],
 		["人身后的亮", Vector3(-5.5, 1.5, -10.5), Vector3(16.0, 9.0, 8.0), 0.050, 0.9, 3.5, 0.4, 5.0],
 		["灯边的潮气", Vector3(1.2, 2.3, -4.6), Vector3(9.5, 5.2, 3.6), 0.055, 0.6, 1.6, 0.35, 1000.0],
-		["水上的雾", Vector3(0, -1.9, -10.5), Vector3(260, 6.0, 9.0), 0.085, 0.9, 1.8, 0.45, 1000.0],
+		["水上的雾", Vector3(0, -0.2, -11.5), Vector3(260, 11.0, 12.0), 0.060, 0.9, 4.5, 0.45, 1000.0],
+		["凹口里的水光", Vector3(-4.8, -3.7, -2.6), Vector3(13.0, 3.4, 7.0), 0.040, 0.9, 1.5, 0.35, 1000.0],
 	]

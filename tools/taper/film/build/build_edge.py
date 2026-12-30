@@ -25,7 +25,8 @@ def smooth(t):
 
 def lip(x):
     """路前沿往里缺多少：零星啃掉一点，不是一条直线。"""
-    return max(0.0, 0.10 + 0.22 * nz(x, 0, 0.6, 20.0) + 0.12 * nz(x, 0, 2.1, 21.0))
+    gone = 1.15 * smooth((x + 8.6) / 0.5) * smooth((-6.9 - x) / 0.6)          # 这儿整块掉了
+    return max(0.0, gone + 0.16 + 0.22 * nz(x, 0, 0.6, 20.0) + 0.12 * nz(x, 0, 2.1, 21.0))
 
 
 def face(p, a, b, c, d, uv=lambda q: (q[0], q[2])):
@@ -44,7 +45,13 @@ def sheet(p, us, vs, at, uv=lambda q: (q[0], q[2]), keep=None):
 
 def ground():
     sheet(part("road"), np.linspace(X0, TOP, 150), np.linspace(BACK + 0.4, FRONT, 13),
-          lambda x, z: (x, 0.014 * nz(x, z, 0.8, 40.0) + 0.010 * nz(x, z, 2.7, 41.0) - 0.012, z - lip(x) * smooth((z - 0.6) / (FRONT - 0.6))))
+          lambda x, z: (x, 0.014 * nz(x, z, 0.8, 40.0) + 0.010 * nz(x, z, 2.7, 41.0) - 0.012 - 0.07 * smooth((z + 0.2) / 0.5), z - lip(x) * smooth((z - 0.6) / (FRONT - 0.6))))
+
+    # 台阶底下的路，一直通到右边（崖脚那间接着走）
+    sheet(part("road"), np.linspace(FOOT - 0.15, X1, 100), np.linspace(BACK + 0.4, 1.75, 11),
+          lambda x, z: (x, -DROP + 0.014 * nz(x, z, 0.8, 42.0) + 0.010 * nz(x, z, 2.7, 43.0) - 0.012, z - lip(x + 50) * smooth((z - 0.6) / 1.2)))
+    sheet(part("ground"), np.linspace(FOOT - 1.2, X1, 110), np.linspace(0, 1, 12),
+          lambda x, u: (x, -DROP - 0.04 + (0.34 * max(0.0, nz(x, 0, 0.35, 55.0)) - 0.04) * smooth(u / 0.3) + 0.06 * nz(x, u * 6, 1.7, 51.0) - 0.9 * smooth((u - 0.5) / 0.5), BACK + 0.55 - 2.6 * u + 0.25 * nz(x, 0, 0.7, 52.0)))
 
     # 路后头：一道矮土坎，坎后头就断了，不留第二条横线
     def back(x, u):
@@ -75,12 +82,12 @@ def steps():
 
 
 def crest(x):
-    """黑崖的上沿：路底下是平的，跟着台阶斜下去，到底以后是一条矮石滩，往右没进水里。"""
+    """黑崖的上沿：路底下是平的，跟着台阶斜下去，到底以后是一条矮矮的路沿，前头就是水。"""
     if x < TOP:
         return -0.05
     if x < FOOT:
         return -0.05 - DROP * (x - TOP) / (FOOT - TOP) - 0.16
-    return -DROP - 0.16 - 0.75 * smooth((x - 11.2) / 2.4) + 0.05 * nz(x, 0, 1.5, 30.0)
+    return -DROP - 0.05 - 0.10 * smooth(0.5 + 1.5 * nz(x, 0, 0.8, 30.0))
 
 
 HOLE = [(-10.6, -9.0), (-10.4, -3.4), (-10.0, -2.2), (-9.2, -1.55), (-8.1, -1.25), (-6.4, -1.35), (-5.2, -1.75), (-3.8, -1.8), (-2.6, -2.35), (-1.2, -2.5), (0.0, -3.0), (1.1, -3.55), (1.7, -9.0)]
@@ -100,11 +107,11 @@ def under():
     # 网格的横排顺着石层走，不然斜的棱在横平竖直的格子上会锯成一溜小台阶
     r = random.Random(21)
     rows, c = [], -17.0
-    while c < 12.0:
+    while c < 14.0:
         h, deep = r.uniform(0.45, 1.5), r.uniform(0.10, 0.42)
         rows += [(c, 0.0), (c + 0.05, 0.6 * deep), (c + 0.14, deep), (c + h * 0.55, deep * 0.75), (c + h - 0.06, deep * 0.25)]
         c += h
-    xs = np.linspace(-16.0, 15.0, 250)
+    xs = np.linspace(-16.0, 24.0, 320)
     G = []
     for x in xs:
         col, top, low = [], crest(x), max(WATER - 0.22, roof(x))
@@ -123,12 +130,15 @@ def under():
             if all(t[1] for t in q) or all(t[2] for t in q):
                 continue
             face(p, *[np.array(t[0]) for t in q], uv=lambda t: (t[0], t[1]))
-    # 掏空那一口的顶和里头的壁：往里收，里头高一点，水光能从底下透过来
+    # 水淘进去的凹口：顶往里收，里头一面石壁把后头堵死，看不穿；石壁脚下是水
     sheet(p, np.linspace(-10.6, 1.7, 110), np.linspace(0, 1, 8),
-          lambda x, v: (x, max(WATER - 0.22, roof(x)) + 0.10 * nz(x, v * 4, 1.2, 64.0) * min(1.0, v * 4) + 0.25 * v, FRONT + 0.1 - 5.6 * v))
-    # 石滩顶
-    sheet(part("shore"), np.linspace(FOOT - 0.6, 15.0, 50), np.linspace(-3.2, FRONT, 10),
-          lambda x, z: (x, crest(x) + 0.10 + 0.22 * nz(x, z, 0.9, 65.0) + 0.08 * nz(x, z, 2.6, 67.0) - 0.5 * smooth((-1.6 - z) / 1.6), z))
+          lambda x, v: (x, max(WATER - 0.22, roof(x)) + 0.10 * nz(x, v * 4, 1.2, 64.0) * min(1.0, v * 4) + 0.25 * v, FRONT + 0.1 - 9.0 * v))
+
+    def wall(x, y):
+        k = abs((x + 4.6) / 7.6)
+        d = 0.75 * x + 1.1 * y                                       # 斜着的褶，软的，不出硬棱：格子上的硬棱会锯成齿
+        return (x, y, -7.6 + 6.5 * k ** 2.6 + 0.7 * nz(x, y, 0.45, 69.0) + 0.35 * nz(d, y, 0.9, 70.0) + 0.14 * nz(x, y, 1.9, 71.0))
+    sheet(part("inner"), np.linspace(-12.6, 3.4, 170), np.linspace(-0.2, WATER - 0.25, 44), wall, uv=lambda q: (q[0], q[1]))
     # 台阶后侧、底下垫实（都只到水面底下一点：再深，水里会倒着映出来一大块黑），后头看不穿
     for k in range(60):
         x = TOP - 0.4 + (FOOT - TOP + 0.4) * k / 60
