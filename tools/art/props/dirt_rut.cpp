@@ -11,7 +11,7 @@
 #define SOIL_STONES 0.0f
 #define MUD_POOL {1.05f, -0.160f, 0.72f, 0.400f}
 #define MUD_BLACK(p) step01(0.50f, 0.42f, len(((p) - TURF) * V(1.0f, 1.6f, 1.2f)))
-#define SPARE(p) (len((p) - TURF) < 0.36f ? 0.12f : 1.0f)
+#define SPARE(p) (len((p) - TURF) < 0.36f ? 0.12f : step01(0.05f, 0.45f, (p).x) * step01(LEN - 0.05f, LEN - 0.45f, (p).x))
 static const float LEN = 4.0f, RISE = 0.0f, R0 = 0.0f, R1 = 1.0f;
 static const box BOX = {{-0.44f, -0.74f, -1.16f}, {4.04f, 0.14f, 1.62f}};
 static const int VAR = 6;

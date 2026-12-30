@@ -51,12 +51,12 @@ def ground(line, gaps, water, front=1.55, x0=-16.0, x1=16.0):
     j = np.broadcast_to(np.arange(len(X)), x.shape)
     base = far[i, j] * (1 - (k - i)) + far[i + 1, j] * (k - i)
     back = np.maximum(-1.0 - z, 0)
-    y = base - 0.05 + 0.02 * np.minimum(back, 5) - 0.022 * np.maximum(back - 5, 0) ** 1.6 + (0.06 + 0.10 * smooth(1, 6, back)) * noise(x, z * 1.3, 3)
+    y = base - 0.05 + 0.02 * np.minimum(back, 5) - 0.022 * np.maximum(back - 5, 0) ** 1.6 + (0.045 + 0.045 * smooth(1, 6, back)) * noise(x, z * 1.3, 3)
     fz = walk[None] - 0.61 + 0.045 * noise(x * 1.7, z * 1.7, 5) - 0.04 * smooth(1.0, 1.5, z)
     lip = front + 0.16 * noise(x * 0.9, 0 * z, 7)
     fz = fz - 1.05 * np.maximum(z - lip, 0) ** 1.25 - 0.10 * smooth(-0.1, 0.4, z - lip)
     y = np.where(z < 0, y, fz)
-    y = y + (0.11 * clods(x, z, 11, 0.47) + 0.05 * clods(x, z, 13, 0.19)) * np.clip((-z - 1.0) / 1.0, 0, 1) + (0.10 * clods(x, z, 17, 0.36) + 0.05 * clods(x, z, 19, 0.17)) * smooth(0.9, 1.4, z)
+    y = y + (0.050 * clods(x, z, 11, 0.47) + 0.022 * clods(x, z, 13, 0.19)) * np.clip((-z - 1.0) / 1.0, 0, 1) + (0.055 * clods(x, z, 17, 0.36) + 0.026 * clods(x, z, 19, 0.17)) * smooth(0.9, 1.4, z)
     y = np.where((z > -0.98) & (z < 0.95), np.minimum(y, walk[None] - 0.62), y)      # 路自己占着的地方，地让开
     return X, Z, np.maximum(y, water - 1.2)
 

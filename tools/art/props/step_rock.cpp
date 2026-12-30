@@ -95,8 +95,8 @@ static float lost(v3 p) {
 	return std::fmax(std::fmax(j, l), std::fmax(r, b)) ;
 }
 // 那一块顺着坡滑下去半人高，歪在脚下，三级台阶还在上头；右边一半摔碎了
-static const v3 C0 = {2.100f, 1.020f, 0.800f}, C1 = {1.700f, 0.470f, 1.290f};
-static inline v3 back_home(v3 p) { return into(p - C1, 0.14f, 0.05f, -0.36f) + C0; }
+static const v3 C0 = {2.100f, 1.020f, 0.800f}, C1 = {1.680f, 0.450f, 1.340f};
+static inline v3 back_home(v3 p) { return into(p - C1, -0.30f, 0.06f, -0.20f) + C0; }                 // 歪得不多：再歪，台阶的缺口就成了 V 字，认不出是台阶
 static float mountain(v3 p) {
 	float d = rib(p), h = lost(p);
 	if (h < 0.10f) d = smax(d, -(h + 0.018f * chips(p, 0.15f, 441) + 0.006f * chips(p, 0.05f, 442) + 0.016f * strata(slant(p), p, 0.07f, 445, 0.4f)), 0.005f);

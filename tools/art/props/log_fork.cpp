@@ -221,7 +221,7 @@ extern "C" void prepare() {
 }
 // ==== 往下只管细处和颜色，改了不用重新淋雨 ====
 static float body(v3 p) { return G.at(p); }
-struct hit { float d; int kind, id; v3 e; float over; };
+struct hit { float d; int kind, id; v3 e; float over, knit = 0.0f; };
 static thread_local hit AT;
 static thread_local on_cord ON;
 static thread_local float RA, RF;
@@ -233,6 +233,7 @@ static hit nearest(v3 p) {
 	else if (ON.which >= 0 && CORDS[ON.which].kind != 12) {                              // 枝子从树干里长出来的地方：两种皮慢慢换过去，over = 几成是枝子
 		h.over = step01(-0.022f, 0.022f, bare - limb + 0.012f * gn(p * 24.0f, 681)) * (bare < 0.03f ? step01(0.10f, 1.3f * ON.r, ON.along) : 1.0f);          // 枝子埋在树干里的那一头不算
 		h.kind = h.over > 0.0f ? 1 : 0;
+		h.knit = bell(bare - limb, 0.045f) * step01(0.015f, 0.030f, ON.r) * step01(0.07f, 0.03f, bare);
 	}
 	if (r < h.d) h = {r, 2, -1, p, 9};
 	if (p.x < -2.9f) { float c = clod(p); if (c < h.d - 0.003f) h = {c, 4, -1, p, 9}; }
@@ -267,6 +268,11 @@ static float trunk_skin(v3 p, float d) {
 	float w = wood_skin(p, d);
 	return bk > 0.0f ? mix(w, d + 0.0030f * gn(V(q.a * 60.0f, q.t * 14.0f, q.b * 60.0f), 627) - 0.0040f * chips(V(q.a, q.t * 0.6f, q.b), 0.035f, 628), bk) : w;
 }
+// 根、枝子跟树干长在一起的那一圈：两边的丝在这儿拧到一处，顺着根往外走。不能让两种丝叠着，会织成席子
+static float knit_grain(v3 p) {
+	const cord& k = CORDS[ON.which]; const v3 ax = norm(k.p[1] - k.p[0]), q = p - ax * dot(p, ax);
+	return gn(q * 34.0f + ax * (dot(p, ax) * 2.2f), 683) + 0.5f * gn(q * 88.0f + ax * (dot(p, ax) * 5.0f), 684);
+}
 static float skin(v3 p) {
 	float d = body(p);
 	if (d > 0.03f || d < -0.03f) return d;
@@ -274,9 +280,9 @@ static float skin(v3 p) {
 	if (AT.kind == 3) return rock_skin(p);
 	if (AT.kind == 2) return d - 0.0036f * std::fabs(std::sin(RA * 62.0f + RF * 1.0f)) + 0.0012f * gn(V(RA * 260.0f, RF * 3.0f, 0.5f), 671) + 0.0010f;
 	if (AT.kind == 4) return d - 0.0075f * fbm(p * 15.0f, 4, 315, 0.60f) - 0.0040f * std::fmax(-chips(p, 0.030f, 311), 0.0f);
-	if (AT.kind == 1 && AT.over >= 1.0f) return bark_skin(d, ON);
-	const float t = trunk_skin(p, d);
-	return AT.kind == 1 ? mix(t, bark_skin(d, ON), AT.over) : t;
+	if (AT.kind == 1 && AT.over >= 1.0f && AT.knit <= 0.0f) return bark_skin(d, ON);
+	const float t = trunk_skin(p, d), u = AT.kind == 1 ? mix(t, bark_skin(d, ON), AT.over) : t;
+	return AT.knit > 0.0f && AT.kind < 2 ? mix(u, d - 0.0042f * knit_grain(p), sat(1.6f * AT.knit) * (1.0f - on_top(p))) : u;
 }
 static Paint blend(Paint a, Paint b, float t) { return {mix(a.alb, b.alb, t), mix(a.rough, b.rough, t), mix(a.damp, b.damp, t)}; }
 static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
@@ -305,6 +311,7 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 			c = blend(c, {V(1.03f, 1.0f, 0.93f) * t, mix(0.80f, 0.50f, std::fmax(worn, 0.6f * film)), 0.35f + 0.55f * film}, top);
 		}
 		if (w > 0.0f) c = blend(c, limb, w);
+		if (AT.knit > 0.0f) { float t = 0.235f * (1.0f + 0.42f * knit_grain(p)) * (1.0f + 0.6f * edge) * mix(1.0f, 0.25f, cave); c = blend(c, {V(1.02f, 1.0f, 0.93f) * t, 0.88f, 0.42f}, sat(1.6f * AT.knit) * (1.0f - on_top(p))); }
 	}
 	// 泡在水里的那一截：水线上一圈黑的，往上洇
 	c.alb = c.alb * mix(1.0f, 0.45f, wet); c.damp = std::fmax(c.damp, 0.9f * wet); c.rough = mix(c.rough, 0.60f, wet);

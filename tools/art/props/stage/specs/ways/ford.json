@@ -5,5 +5,9 @@
   "row": [["road_b", -14, 0], ["road_a", -10, 0], ["zc_slab_end", -6.1, 0], ["zc_hop_ford", 0, 0], ["road_a", 6, 0], ["road_b", 10, 0]],
   "shots": [
     {"name": "ford", "view": 10.5, "at": [0, 0, 0], "hero": [-1.45, 0.1], "wait": 6}
+  ],
+  "near": [
+    {"name": "hop_near", "at": [-1.8, 0, 0.2], "foot": 0.46, "scan": {"glb": "boulder_01", "at": [-4.1, -0.36, 0.95], "turn": [70, 0, 0], "scale": 0.55}},
+    {"name": "hop_near2", "at": [1.9, 0, 0.2], "foot": 0.46}
   ]
 }

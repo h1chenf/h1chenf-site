@@ -17,7 +17,7 @@ for r, names in enumerate(rows):                              # 一行一行隔�
         lo, hi = size(n)
         items.append(dict(glb='@MODELS@/%s.glb' % n, tex='@TEX@', at=[round(x - lo[0], 3), 0, 0], damp=1, wet=0.45))
         x += hi[0] - lo[0] + 0.55; top = max(top, hi[1]); low = min(low, max(lo[1], -1.15))
-    wide = x - X + 0.1; view = top - low + 0.5; px = 1920 / wide
-    shots.append(dict(name='black%d' % (r + 1), black=True, view=round(view, 3), at=[round(X + wide / 2 - 0.6, 3), 0, 0], foot=round((0.25 - low) / view, 3), hero=[X, 0.0], size=[1920, int(view * px)], dof=False))
+    wide = x - X + 0.9                                        # 照平时镜头那么远拍（一屏 10.5 米高、18.7 米宽），一行排不下就退远点；凑近了拍，两头会让透视拉歪。拍完上下裁掉
+    shots.append(dict(name='black%d' % (r + 1), black=True, view=round(max(10.5, wide * 9 / 16), 3), at=[round(X + wide / 2 - 0.65, 3), 0, 0], hero=[X, 0.0], dof=False, wait=3))
 json.dump({'land': {'tex': '@STOCK@/tex', 'path': False, 'bank': False, 'back': False}, 'items': items, 'shots': shots}, open(sys.argv[1], 'w'), ensure_ascii=False, indent=1)
-print(len(items), '件', [s['size'] for s in shots])
+print(len(items), '件', [s['view'] for s in shots])

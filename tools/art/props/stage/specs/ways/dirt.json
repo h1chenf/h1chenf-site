@@ -2,9 +2,12 @@
   "land": {"tex": "@STOCK@/tex", "path": false, "bank": false, "back": false, "water": -0.95, "water_z": [-40, 18]},
   "bed": {"line": "-16,0 16,0", "gaps": [], "water": -0.95},
   "dress": {"back": 60, "front": 14, "stones": 6, "seed": 5},
-  "row": [["zc_dirt_rut", 0, 0]],
+  "row": [["road_a", -16, 0], ["road_b", -12, 0], ["road_a", -8, 0], ["road_b", -4, 0], ["zc_dirt_stone", 0, 0], ["zc_dirt_rut", 4, 0], ["zc_dirt_rut", 8, 0]],
   "shots": [
-    {"name": "play", "view": 10.5, "at": [0, 0, 0], "hero": [-0.9, 0.1], "wait": 6},
-    {"name": "near", "view": 3.2, "at": [0.1, 0, 0.4], "foot": 0.46, "dof": false, "wait": 6}
+    {"name": "dirt", "view": 10.5, "at": [-3.35, 0, 0], "hero": [-0.9, 0.1], "wait": 6}
+  ],
+  "near": [
+    {"name": "stone_near", "at": [0.2, 0, 0.4], "foot": 0.46},
+    {"name": "rut_near", "at": [4.1, 0, 0.4], "foot": 0.46}
   ]
 }

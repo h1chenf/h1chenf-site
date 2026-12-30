@@ -1,0 +1,12 @@
+{
+  "land": {"tex": "@STOCK@/tex", "path": false, "bank": false, "back": false, "water": -0.9, "water_z": [-40, 18]},
+  "bed": {"line": "-16,0 16,0", "gaps": ["-0.1,8.1"], "water": -0.9},
+  "dress": {"back": 20, "front": 8, "stones": 3, "seed": 9},
+  "row": [["road_a", -10, 0], ["road_b", -6, 0], ["zc_slab_end", -2, 0], ["road_b", 10, 0], ["road_a", 14, 0]],
+  "shots": [
+    {"name": "gap", "view": 10.5, "at": [0, 0, 0], "hero": [-1.9, 0.1], "wait": 6}
+  ],
+  "near": [
+    {"name": "end_near", "at": [-1.4, 0, 0.4], "foot": 0.46, "scan": {"glb": "rock_moss_set_02", "piece": "_rock09", "at": [-3.45, -0.74, 1.5], "turn": [10, 0, 0], "scale": 0.8}}
+  ]
+}

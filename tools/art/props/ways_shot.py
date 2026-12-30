@@ -2,7 +2,8 @@
 """路和桥拍照用的：把一份简单的清单摊成看样台认得的清单。
 ways_shot.py sheets/xx.json 出去.json
 清单里写 "bed": {"line": "…", "gaps": ["…"], "water": -0.9}，就现捏一块地垫在底下；"dress": {"back": 几丛, "front": 几丛, "stones": 几块, "seed": 1} 就在地上撒草和石头（都是资产库里的，只为照片好看）。
-"row": [["zc_slab_one", x, y], ["road_a", x, y], …] 一件一件摆上去，road_a、road_b 是资产库的石板路。"""
+"row": [["zc_slab_one", x, y], ["road_a", x, y], …] 一件一件摆上去，road_a、road_b 是资产库的石板路。
+末尾加 near：拍 "near" 里的近景，不拍 "shots"；每张近景的 "scan" 是摆在旁边比的扫描件（只在近景里摆，合照里没有）。"""
 import json
 import sys
 import numpy as np
@@ -10,15 +11,19 @@ from ways_bed import bed, ground
 from lib import write_glb
 
 
-def main(src, out):
+def main(src, out, near=''):
     q = json.load(open(src))
+    close = q.pop('near', [])
+    if near:
+        q['shots'] = [dict(view=3.2, dof=False, wait=6, **{k: v for k, v in s.items() if k != 'scan'}) for s in close]
+        q['items'] = q.get('items', []) + [dict(glb='@STOCK@/models/%s.glb' % c['glb'], tex='@STOCK@/tex', wet=0.6, name='scan%d' % i, **{k: v for k, v in c.items() if k != 'glb'}) for i, c in enumerate(s['scan'] for s in close if 'scan' in s)]
     items, b = [], q.pop('bed', None)
     pair = lambda s: [float(v) for v in s.split(',')]
     if b:
         line, gaps, water = [pair(s) for s in b['line'].split()], [pair(s) for s in b.get('gaps', [])], b.get('water', -0.9)
         glb = out.replace('.json', '_bed.glb')
         write_glb(glb, 'brown_mud_03', [('bed', bed(line, gaps, water))])
-        items.append(dict(glb=glb, tex='@STOCK@/tex', at=[0, 0, 0], wet=b.get('wet', 0.7), lift=0.8, bump=b.get('bump', 1.0), name='bed'))
+        items.append(dict(glb=glb, tex='@STOCK@/tex', at=[0, 0, 0], wet=b.get('wet', 0.6), lift=0.8, bump=b.get('bump', 0.8), name='bed'))
         d = q.pop('dress', None)
         if d:
             X, Z, Y = ground(line, gaps, water)
@@ -52,4 +57,4 @@ def main(src, out):
 
 
 if __name__ == '__main__':
-    main(*sys.argv[1:3])
+    main(*sys.argv[1:4])

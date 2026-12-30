@@ -10,7 +10,7 @@
 #define SOIL_STONES 0.0f
 #define MUD_RUT(x) step01(2.00f, 3.10f, x)
 #define MUD_LOW(x) (0.020f * bell((x) - 2.80f, 0.55f))
-#define SPARE(p) ((p).x > 1.5f && (p).x < 3.1f && (p).z > 0.75f ? 0.45f : 1.0f)
+#define SPARE(p) ((p).x > 1.5f && (p).x < 3.1f && (p).z > 0.75f ? 0.45f : step01(LEN - 0.05f, LEN - 0.45f, (p).x))
 static const float LEN = 4.0f, RISE = 0.0f, R0 = 0.0f, R1 = 1.0f;
 static const box BOX = {{-0.44f, -0.74f, -1.16f}, {4.04f, 0.15f, 1.72f}};
 static const int VAR = 7;
@@ -71,10 +71,7 @@ static float extra(v3 p, int* k) {
 #include "way.hpp"
 #include "mud.hpp"
 // ==== 往下只管细处和颜色，改了不用重新淋雨 ====
-static float body(v3 p) {
-	float w = hand(p.x);
-	return w <= 0 ? G.at(p) : mix(G.at(p), G.at(p - V(LEN, RISE, 0)), w);
-}
+static float body(v3 p) { return G.at(p); }                           // 左头是石板路、右头是泥路，不能拿左头去接右头；右头的断面在 mud.hpp 里定死了，雨在那儿不冲
 static float walk(v3 p);
 static float foot_worn(v3 p) { return bell(p.z - 0.05f, 0.24f); }
 static float FRESH(v3) { return 0.0f; }
