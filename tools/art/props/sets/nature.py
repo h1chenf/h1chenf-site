@@ -27,6 +27,11 @@ SETS = {
     ]),
     # ---- 第二批（12-30）：一件一个设计，一件一套贴图 ----
     'zc_rock_split': dict(size=2048, rays=7, pieces=[dict(src='rock_split', faces=9000, dense=1.0, step=0.008, far=0.50)]),
+    'zc_rock_ramp': dict(size=2048, rays=7, pieces=[dict(src='rock_ramp', faces=9000, dense=1.0, step=0.009, far=0.50)]),
+    'zc_rock_comb': dict(size=2048, rays=7, pieces=[dict(src='rock_comb', faces=9000, dense=1.0, step=0.008, far=0.45)]),
+    'zc_rock_spill': dict(size=2048, rays=7, pieces=[dict(src='rock_spill', faces=9000, dense=1.0, step=0.006, far=0.30, least=0.001)]),
+    'zc_timber_kink': dict(size=2048, rays=7, pieces=[dict(src='timber_kink', faces=6000, dense=1.0, step=0.0050, far=0.25)]),
+    'zc_timber_fork': dict(size=2048, rays=7, pieces=[dict(src='timber_fork', faces=6000, dense=1.0, step=0.0050, far=0.25)]),
     'zc_tree': dict(size=2048, rays=6, pieces=[
         dict(src='tree_a', faces=5900, dense=1.0, step=0.009, far=0.45, thick=True, rain=(40000, 0.012, 260, 0.998)),
     ]),

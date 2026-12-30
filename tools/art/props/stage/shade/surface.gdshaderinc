@@ -94,7 +94,10 @@ void vertex() {
 	w_nor = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 	// 倒影是从水底下往上拍的，水下的桩子会挡在前头，多映出一根影子：那一遍里把它们压平到水面上（船和码头那条串试出来的）
 	if (CAMERA_POSITION_WORLD.y < water_top && w_pos.y < water_top) {
-		w_pos.y = water_top;
+		// 顺着东西自己的 y 轴滑到水面上：竖着压的话，斜插的杆子水下那头是笔直提上来的，倒影的根会离开杆脚（技术美术试出来的）
+		vec3 up = normalize(MODEL_MATRIX[1].xyz);
+		up = abs(up.y) > 0.3 ? up : vec3(0.0, 1.0, 0.0);
+		w_pos += up * ((water_top - w_pos.y) / up.y);
 		VERTEX = (inverse(MODEL_MATRIX) * vec4(w_pos, 1.0)).xyz;
 	}
 }
