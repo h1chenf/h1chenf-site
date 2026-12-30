@@ -18,12 +18,13 @@ static const plane H[] = {
 static inline float lie0(v3 q) { return q.y + 0.035f * q.x + 0.10f * q.z + 0.018f * gn(q * 1.9f, 71); }
 static inline float lie(v3 p) { return lie0(up(p)); }
 static const float ROOF = 0.560f;
-// 水咬进去多深：朝右最深，朝左次之，前后浅些，剩一截细腰
+// 水咬进去多深：朝右最深，朝左次之，剩四成粗一截腰。朝镜头这面几乎不咬，皮从头一直连到脚，看得出上下是同一块；咬穿了就成两块石头摞着
 static float bite(v3 q) {
 	float l = std::sqrt(q.x * q.x + q.z * q.z) + 1e-5f, c = q.x / l;
-	float far = mix(0.250f, c > 0 ? 0.590f : 0.330f, c * c) + 0.070f * gn(V(q.x / l * 1.7f, 0.5f, q.z / l * 1.7f), 42);
+	float side = std::pow(std::fabs(c), 1.5f), front = 1.0f - side;
+	float far = mix(q.z > 0 ? 0.075f : 0.200f, c > 0 ? 0.520f : 0.310f, side) + 0.050f * gn(V(q.x / l * 1.7f, 0.5f, q.z / l * 1.7f), 42);
 	float t = ROOF + 0.012f * gn(q * V(2.2f, 0, 2.2f), 43) - lie0(q);                      // 槽顶往下多少
-	float a = far * step01(-0.004f, 0.012f, t) * mix(0.20f, 1.0f, 1.0f - step01(0.09f, 0.27f, t)) * step01(ROOF + 0.10f, ROOF - 0.10f, t);
+	float a = far * step01(-0.004f - 0.13f * front, 0.012f + 0.10f * front, t) * mix(0.20f, 1.0f, 1.0f - step01(0.09f, 0.27f, t)) * step01(ROOF + 0.10f, ROOF - 0.10f, t);
 	// 上头还有一道老的、浅的
 	float u = ROOF + 0.215f - lie0(q);
 	a = std::fmax(a, 0.24f * far * step01(-0.010f, 0.015f, u) * (1.0f - step01(0.02f, 0.13f, u)) * step01(-0.25f, 0.15f, gn(q * 1.7f, 44)));

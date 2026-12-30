@@ -125,6 +125,9 @@ template <class T> static void erode(field& f, int drops, int steps, float bite,
 // many 敲几口；lo、hi 一口多大（米，小的多大的少）；where(p, n) 哪儿让敲（0 到 1）；mark = 记进 SCAR，算新茬；flat = 口子多平（1 普通，大了像刀削的）
 // along(p)：木头用的，给出那一点纹理朝哪边，掉的就是顺着纹的长片（长是宽的 STRETCH 倍）；石头不给
 static const float STRETCH = 5.0f;
+// 几块石头挨在一起的（墙、石堆、碎石），prepare() 里先写 PART = 一个函数，答这一点归第几块（从 1 数，0 = 不归谁）：敲哪块只掉哪块的。
+// 不写的话，一口下去会把旁边那块一起削平，近看是一道横跨两块的平口（废墟残件那条串查出来的）
+static int (*PART)(v3) = nullptr;
 template <class T> static int knock(field& f, int many, float lo, float hi, int seed, T where, bool mark = false, float flat = 1.0f, v3 (*along)(v3) = nullptr) {
 	const float h = f.h;
 	const size_t Y = f.nx, Z = (size_t)f.nx * f.ny;
@@ -148,6 +151,7 @@ template <class T> static int knock(field& f, int many, float lo, float hi, int 
 		float deep = r * mix(0.20f, 0.42f, rnd(mixh(s + 4))), R = r * mix(1.6f, 4.5f, rnd(mixh(s + 5))) * flat;
 		v3 d = norm(n + V(rnd(mixh(s + 6)) - 0.5f, rnd(mixh(s + 7)) - 0.5f, rnd(mixh(s + 8)) - 0.5f) * 1.1f), ball = p + d * (R - deep);
 		v3 lay = along ? along(p) : V(0, 0, 0);
+		const int me = PART ? PART(p) : 0;
 		if (along) { d = norm(d - lay * (dot(d, lay) * 0.9f)); ball = p + d * (R - deep); }
 		float wide = std::sqrt(2.0f * R * deep) * 1.25f + r * 0.35f, reach = (wide + deep * 1.5f) * (along ? STRETCH : 1.0f) + 2 * h;
 		int x0 = std::max(0, (int)((p.x - reach - f.o.x) / h)), x1 = std::min(f.nx - 1, (int)((p.x + reach - f.o.x) / h) + 1);
@@ -155,13 +159,14 @@ template <class T> static int knock(field& f, int many, float lo, float hi, int 
 		int z0 = std::max(0, (int)((p.z - reach - f.o.z) / h)), z1 = std::min(f.nz - 1, (int)((p.z + reach - f.o.z) / h) + 1);
 		#pragma omp parallel for schedule(static) if ((z1 - z0) > 24)
 		for (int z = z0; z <= z1; z++) for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) {
-			v3 q = f.o + V((float)x, (float)y, (float)z) * h;
+			v3 q = f.o + V((float)x, (float)y, (float)z) * h; const v3 own = q;
 			if (along) q = q - lay * (dot(q - p, lay) * (1.0f - 1.0f / STRETCH));
 			float cut = R - len(q - ball) - std::fmax(len(q - p) - wide, 0.0f) * 1.5f;
 			float& a = f.a[z * Z + y * Y + x];
 			if (cut < a - deep) continue;
 			cut += deep * 0.22f * gn(q * (2.6f / r), seed + 40);
 			if (cut <= a) continue;
+			if (me) { const int it = PART(own); if (it && it != me) continue; }
 			a = cut;
 			if (mark && std::fabs(cut) < 2.5f * h) SCAR.a[z * Z + y * Y + x] = 255;
 		}

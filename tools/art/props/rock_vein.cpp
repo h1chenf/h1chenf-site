@@ -20,14 +20,15 @@ static const vein V_[] = {
 };
 static float vein_j(v3 p, int i) {
 	const vein& k = V_[i];
-	float j = dot(k.n, p) - k.at + 0.030f * gn(p * 1.7f, k.seed) + 0.0095f * gn(p * 5.6f, k.seed + 1) + 0.0040f * gn(p * 17.0f, k.seed + 2) + 0.0014f * gn(p * 46.0f, k.seed + 6);
+	float j = dot(k.n, p) - k.at + 0.030f * gn(p * 1.7f, k.seed) + 0.0095f * gn(p * 5.6f, k.seed + 1) + 0.0055f * gn(p * 17.0f, k.seed + 2) + 0.0026f * gn(p * 41.0f, k.seed + 6);
 	if (i == 1) j -= 0.075f * step01(-0.006f, 0.006f, vein_j(p, 0));                       // 让斜的那道错开了
 	return j;
 }
-static float vein_t(v3 p, int i) {                                                      // 半厚：忽宽忽窄
+static float vein_t(v3 p, int i) {                                                      // 半厚：忽宽忽窄，走着走着断一截。一样宽地走下去，看着像拿带子捆过的石头
 	const vein& k = V_[i];
-	float t = k.half * (1.0f + 0.50f * gn(p * 2.9f, k.seed + 3) + 0.22f * gn(p * 9.0f, k.seed + 4));
-	if (i == 2) t *= std::sqrt(sat(1.0f - sqr((p.x - 0.34f) / 0.33f)));                   // 右下那道短，两头收尖
+	float t = k.half * std::fmax(0.10f, 1.0f + 0.85f * gn(p * 3.3f, k.seed + 3) + 0.55f * gn(p * 8.0f, k.seed + 4) + 0.30f * gn(p * 21.0f, k.seed + 7));
+	t *= mix(1.0f, step01(-0.34f, -0.12f, gn(p * 2.6f + V(3, 0, 0), k.seed + 8)), i == 0 ? step01(0.56f, 0.44f, p.y) : 1.0f);          // 尖上那段不断
+	if (i == 2) t *= std::sqrt(sat(1.0f - sqr((p.x - 0.34f) / 0.33f))) * step01(-0.012f, 0.020f, vein_j(p, 0));      // 右下那道是从斜的上头岔出去的，只在右边，走着走着收尖。穿过去就成了一个叉
 	return t;
 }
 static float vein_d(v3 p) {
@@ -110,20 +111,8 @@ static const hair HAIR[] = {
 	{norm(V( 0.72f, 0.66f, 0.10f)), 0.090f, 0.0044f, 401}, {norm(V( 0.88f, 0.44f, 0.16f)), 0.440f, 0.0034f, 411},
 	{norm(V(-0.10f, 0.98f, 0.20f)), 0.170f, 0.0030f, 431}, {norm(V(-0.42f, 0.88f, 0.10f)), 0.520f, 0.0040f, 441}, {norm(V( 0.96f,-0.05f, 0.20f)), 0.060f, 0.0022f, 461},
 };
-// 一串斜着排的短筋：石头让两边一错，扯开的口子，一个个中间胖两头尖、带一点 S 弯
-static float gash_d(v3 p) {
-	float r = 9; const float ax = 0.80f, ay = 0.60f;
-	for (int k = 0; k < 7; k++) {                                                          // 有长有短，挤着的两个快连上了，中间空一个
-		static const float AT[] = {-0.165f, -0.118f, -0.052f, -0.024f, 0.048f, 0.092f, 0.160f}, LEN[] = {0.034f, 0.070f, 0.112f, 0.052f, 0.088f, 0.044f, 0.026f};
-		float s = AT[k], cx = -0.245f + ax * s, cy = 0.300f + ay * s, a = 1.75f + 0.34f * (rnd1(k, 472) - 0.5f), L_ = LEN[k];
-		float x = p.x - cx + 0.007f * gn(p * 14.0f, 473) + 0.0025f * gn(p * 50.0f, 476), y = p.y - cy, u = x * std::cos(a) + y * std::sin(a), v = -x * std::sin(a) + y * std::cos(a);
-		v -= 0.20f * L_ * std::sin(u / L_ * 2.2f);
-		r = std::fmin(r, std::fabs(v) - (0.0035f + 0.055f * L_) * (1.0f - sqr(u / L_)));
-	}
-	return p.z > 0.05f ? r : 9.0f;
-}
 static float hair_d(v3 p) {                                                             // 离最近一条细筋的边多远，负的在里头
-	float r = gash_d(p);
+	float r = 9;
 	for (const hair& k : HAIR) {
 		float j = std::fabs(dot(k.n, p) - k.at + 0.034f * gn(p * 2.1f, k.seed) + 0.011f * gn(p * 7.0f, k.seed + 1) + 0.0030f * gn(p * 24.0f, k.seed + 2));
 		r = std::fmin(r, j - k.half * step01(-0.08f, 0.20f, gn(p * 2.6f, k.seed + 3)) * (1.0f + 0.5f * gn(p * 12.0f, k.seed + 4)) + 0.0004f);

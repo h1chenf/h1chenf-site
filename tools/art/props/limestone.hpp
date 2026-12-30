@@ -24,6 +24,15 @@
 #ifndef DENT
 #define DENT 1.0f                    // 水窝（指头印那么大的浅凹）多深：整面朝着光的大坡写小些，不然像锤子敲过的
 #endif
+#ifndef TONE
+#define TONE(p, n) 1.0f                 // 一大片正对着光的面拍出来白过头（量出来过 8）：在这里写到 0.7 上下，只压那一片
+#endif
+#ifndef FINE
+#define FINE 1.0f                    // 坑、水窝、崩口、麻面整体细几倍：三十厘米以下的小石头写 1.8，不然小石头上长着大石头的坑，像海绵
+#endif
+#ifndef DRYCUT
+#define DRYCUT 0.0f                 // 新断口多毛（0 到 1）：断面朝着光又挂着水，拍出来是一片白，压颜色压不下去，得让它毛、让它挂不住水。朝右上的大断面写 1
+#endif
 #ifndef WETROUGH
 #define WETROUGH 0.40f               // 挂着水的地方多滑
 #endif
@@ -75,17 +84,17 @@ static float rock_skin(v3 p) {
 	d -= (0.0020f + 0.0014f * f) * leaf_bed(p) * step01(0.95f, 0.5f, std::fabs(n.y)) * step01(-0.35f, 0.25f, gn(p * 3.1f, 119));
 	// 水窝：指头印那么大的浅凹，一片一片的
 	float dent = old * step01(-0.10f, 0.25f, gn(p * 2.7f, 109));
-	if (dent > 0) d += 0.0036f * DENT * dent * step01(0.70f, 0.05f, worley(p * V(19, 13, 19), 107).f1);
+	if (dent > 0) d += 0.0036f / FINE * DENT * dent * step01(0.70f, 0.05f, worley(p * V(19, 13, 19) * FINE, 107).f1);
 	// 蚀坑：成群，不匀，边是利的
 	float where = step01(-0.10f, 0.34f, gn(p * 2.4f + V(5, 0, 0), 113) + 0.30f * gn(V(0.7f, bed(p) * 14.0f, 0.2f), 115)) * old * PITS * sore(p);
-	v3 w = p + V(gn(p * 26.0f, 121), 0.6f * gn(p * 26.0f, 122), gn(p * 26.0f, 123)) * 0.016f;
+	v3 w = p * FINE; w = w + V(gn(w * 26.0f, 121), 0.6f * gn(w * 26.0f, 122), gn(w * 26.0f, 123)) * 0.016f;
 	float hole = fbm(w * V(25.0f, 17.0f, 25.0f), 2, 127, 0.45f), hole2 = fbm(w * V(66.0f, 52.0f, 66.0f), 2, 129, 0.5f), hole3 = gn(w * 150.0f, 131);
-	d += 0.0080f * PITS * step01(mix(0.62f, 0.24f, where), mix(0.80f, 0.44f, where), hole);
-	d += 0.0045f * mix(0.4f, 1.0f, PITS) * step01(mix(0.46f, 0.10f, where), mix(0.60f, 0.28f, where), hole2);
-	d += 0.0016f * step01(mix(0.45f, 0.10f, where), mix(0.65f, 0.40f, where), hole3);
+	d += 0.0080f / FINE * PITS * step01(mix(0.62f, 0.24f, where), mix(0.80f, 0.44f, where), hole);
+	d += 0.0045f / FINE * mix(0.4f, 1.0f, PITS) * step01(mix(0.46f, 0.10f, where), mix(0.60f, 0.28f, where), hole2);
+	d += 0.0016f / FINE * step01(mix(0.45f, 0.10f, where), mix(0.65f, 0.40f, where), hole3);
 	// 崩掉的小片：平的，边利
 	float chip = step01(0.10f, 0.22f, gn(p * 4.2f + V(0, 6, 2), 135));
-	if (chip > 0) d -= chip * (0.0075f * chips(p * V(1.0f, 1.3f, 1.0f), 0.060f, 137) + 0.0035f * chips(p, 0.024f, 139));
+	if (chip > 0) d -= chip / FINE * (0.0075f * chips(p * V(1.0f, 1.3f, 1.0f), 0.060f / FINE, 137) + 0.0035f * chips(p, 0.024f / FINE, 139));
 	// 裂缝：几道大的节理，走一段断一段，缝边崩了口
 	float h, c = 0;
 	for (const crack& k : CRACK) {
@@ -96,7 +105,7 @@ static float rock_skin(v3 p) {
 	float line = step01(-0.05f, 0.15f, gn(p * 2.6f, 159));
 	if (line > 0) d += 0.0030f * bell(sut(p), 0.0019f) * line;
 	// 细麻面
-	d += (0.0017f * old + 0.0007f) * fbm(p * 44.0f, 4, 161, 0.68f) + 0.0006f * gn(p * 230.0f, 167);
+	d += (0.0017f * old + 0.0007f) / FINE * fbm(p * 44.0f * FINE, 4, 161, 0.68f) + 0.0006f * gn(p * 230.0f, 167);
 	// 地衣薄薄一层壳
 	float rim, li = lichen(p, n, &rim);
 	d -= 0.0008f * li + 0.0008f * rim;
@@ -139,11 +148,13 @@ static Paint rock_paint(v3 p, v3 n, float flow, float ao, float cave, float edge
 	a = mix(a, V(0.17f, 0.145f, 0.11f) * (1.0f + 0.5f * edge) * mix(1.0f, 0.4f, cave), mud);
 	float m = moss_at(p, n);
 	a = mix(a, V(0.095f, 0.120f, 0.060f) * (1.0f + 0.8f * gn(p * 75.0f, 227) + 0.5f * edge) * mix(1.0f, 0.35f, cave), m);
+	a = a * TONE(p, n);
 	c.alb = V(clampf(a.x, 0.02f, 0.78f), clampf(a.y, 0.02f, 0.78f), clampf(a.z, 0.02f, 0.78f));
 	// 糙：干的 0.9；淋湿的地方挂着一层水，凹处汪着更滑，凸出来的粒子把水顶破了还是糙的——高光才碎成一粒一粒
 	float slick = wet * (1.0f - 0.45f * sat(edge * 1.6f)) * mix(0.72f, 1.0f, step01(-0.25f, 0.30f, gn(p * 31.0f, 233) + 0.6f * gn(p * 11.0f, 235)));
-	c.rough = mix(mix(mix(0.92f, 0.80f, f), WETROUGH, slick), 0.95f, m);
-	c.damp = sat(wet + 0.25f * mud + 0.25f * cave * wet - 0.25f * edge) * mix(1.0f, 0.55f, m);
+	const float dry = sat(DRYCUT * f * 1.15f);
+	c.rough = mix(mix(mix(mix(0.92f, 0.80f, f), WETROUGH, slick), 0.95f, m), 0.88f, dry);
+	c.damp = sat(wet + 0.25f * mud + 0.25f * cave * wet - 0.25f * edge) * mix(1.0f, 0.55f, m) * mix(1.0f, 0.26f, dry);
 	(void)ao;
 	return c;
 }

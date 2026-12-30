@@ -480,6 +480,12 @@ def srgb(x):
     return np.where(x <= 0.0031308, x * 12.92, 1.055 * np.power(np.maximum(x, 1e-9), 1 / 2.4) - 0.055)
 
 
+def dull(rough, long):
+    """缩图的时候几个朝向并成一个，丢掉的起伏算进糙度里，不然湿的地方一粒粒乱闪。long = 平均出来的法线有多长，1 是没丢。算法跟引擎导入贴图时算小图的一样"""
+    r = np.clip(long, 1e-4, 0.99999)
+    return np.sqrt(rough ** 2 + np.minimum(0.75 * (1 - r * r) / (3 * r - r ** 3), 0.16))
+
+
 def write_maps(name, folder, size, fine, parts):
     """parts = [(像素, 12 个数)…]；size 一个数是方的，(高, 宽) 是长条的；fine = 先按几倍大烘，再缩回来"""
     H, W = (size, size) if np.isscalar(size) else size
@@ -491,7 +497,9 @@ def write_maps(name, folder, size, fine, parts):
     full, mask = spread(full.reshape(H, W, 12), mask.reshape(H, W)), None
     full = shrink(full, fine)
     nor = full[:, :, 1:4]
-    nor = nor / np.maximum(np.linalg.norm(nor, axis=2, keepdims=True), 1e-9)
+    long = np.linalg.norm(nor, axis=2, keepdims=True)
+    full[:, :, 8] = dull(full[:, :, 8], long[:, :, 0])
+    nor = nor / np.maximum(long, 1e-9)
     u8 = lambda x: (np.clip(x, 0, 1) * 255 + 0.5).astype(np.uint8)
     os.makedirs(folder, exist_ok=True)
     p = lambda k: os.path.join(folder, '%s_%s' % (name, k))
