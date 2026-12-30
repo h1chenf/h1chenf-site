@@ -178,25 +178,25 @@ static float clod(v3 p) {
 }
 // 松下来的那个绳头：散成一把，十来绺长短不齐，往下越来越蓬，像秃了的扫帚。fib 顺着麻丝的坐标，刻一根一根的丝用
 struct lock { float a, b, len, curl; };                                               // 绺子的梢往哪儿去（对着镜头看左右、前后，米）、多长、打几个弯
-static const lock LOCK[] = {
-	{-0.036f, 0.004f, 0.118f, 0.7f}, {-0.030f, 0.014f, 0.150f, 1.6f}, {-0.019f, -0.012f, 0.132f, 2.9f}, {-0.008f, 0.018f, 0.176f, 0.2f}, {0.004f, 0.020f, 0.098f, 2.2f}, {0.007f, -0.014f, 0.156f, 3.7f},
-	{0.017f, 0.012f, 0.160f, 5.1f}, {0.031f, -0.004f, 0.142f, 4.4f}, {0.037f, 0.008f, 0.104f, 5.8f}, {0.046f, -0.006f, 0.150f, 3.1f}, {-0.042f, -0.006f, 0.070f, 4.9f}};
+static const lock LOCK[] = {                                                        // 淋透了往一处贴，像一绺湿头发；别岔得太开，黑影子里会认成一只手
+	{-0.019f, 0.004f, 0.128f, 0.7f}, {-0.012f, 0.012f, 0.182f, 1.6f}, {-0.010f, -0.010f, 0.150f, 2.9f}, {-0.003f, 0.015f, 0.168f, 0.2f}, {0.002f, 0.004f, 0.205f, 2.2f}, {0.006f, -0.012f, 0.138f, 3.7f},
+	{0.010f, 0.011f, 0.190f, 5.1f}, {0.017f, -0.002f, 0.158f, 4.4f}, {0.022f, 0.008f, 0.112f, 5.8f}, {0.034f, -0.002f, 0.072f, 3.1f}, {-0.030f, -0.004f, 0.058f, 4.9f}};
 static float tuft(v3 p, v3* fib = nullptr) {
 	const v3 k = norm(V(0.14f, -1.0f, 0.03f)), x = norm(cross(k, V(0, 0, -1))), y = cross(k, x), e = p - (T3[5] - k * 0.012f);
 	const float t = dot(e, k), a = dot(e, x), b = dot(e, y);
-	if (t < -0.02f || t > 0.25f || a * a + b * b > 0.0144f) return 0.2f;
+	const float out = std::fmax(std::sqrt(a * a + b * b) - 0.046f, std::fmax(t - 0.215f, -t - 0.012f)); if (out > 0.012f) return out;                 // 远处答的数只许小不许大，不然建格子的时候会跳过去
 	float d = 0.2f; int j = 0;
 	for (const lock& l : LOCK) {
 		const float u = clampf(t, 0.0f, l.len), f = u / l.len, g = f * (0.30f + 0.70f * f);      // 先贴着，后头才岔开
 		const float r0 = 0.0076f / std::sqrt(l.a * l.a + l.b * l.b + 1e-6f), ca = mix(l.a * r0, l.a, g) + 0.0065f * f * std::sin(l.curl + 30.0f * u), cb = mix(l.b * r0, l.b, g) + 0.0050f * f * std::cos(l.curl * 1.7f + 26.0f * u);
-		const float da = a - ca, db = b - cb, r = std::sqrt(da * da + db * db + sqr(std::fmax(t - l.len, 0.0f))), R = mix(0.0076f, 0.0062f, f) * (1.0f - 0.60f * step01(0.72f, 1.0f, f)), h = (r - R) * 0.80f;
+		const float da = a - ca, db = b - cb, r = std::sqrt(da * da + db * db + sqr(std::fmax(t - l.len, 0.0f)) + sqr(std::fmin(t, 0.0f))), R = mix(0.0076f, 0.0062f, f) * (1.0f - 0.60f * step01(0.72f, 1.0f, f)), h = (r - R) * 0.80f;
 		if (h < d && fib) *fib = V(da * 420.0f + 9.0f * j, t * 9.0f, db * 420.0f);
 		d = smin(d, h, 0.0016f); j++;
 	}
 	return d;
 }
 static float limbs(v3 p, on_cord* on) {                                               // 根、枝桩、丫杈、绳、枯枝
-	on_cord o = cords(p, 0.20f); *on = o;
+	on_cord o = cords(p, 0.26f); *on = o;
 	if (o.which < 0) return o.d;
 	const cord& k = CORDS[o.which];
 	float e = o.d; const int n = (int)k.p.size();
