@@ -30,6 +30,7 @@ Tripo 的密钥只从环境变量 `TRIPO_API_KEY` 读，不要贴进聊天，也
 | `tripo/` | Tripo 命令行 | |
 | `blender/protagonist/v4/` | 主角现行模型和骨架（`rig_hero.py` 从模型绑骨、配刀） | `game/hero/` |
 | `blender/anim/` | 主角的动作：走跑闪避、招式、技能、出图、出短片，见它的 `README.md` | `game/hero/`、`game/oil/art/hero/`、`game/acts/`、`game/loco/` |
+| `mocap/` | 真人动作打底：主角站、走、跑、掉头、慢拔慢收，和换主角模型的工具，见它的 `README.md` | 还没进游戏 |
 | `godot/hero_blade_game/` | 主角招式、技能进游戏的做法和坑；没装的刀痕特效也在这儿 | |
 | `godot/hero_locomotion/` | 走、跑、停、转身、闪避进游戏的做法和坑；在云端截游戏真画面的 `look.py` | |
 | `godot/perf/` | 量哪里会顿、打架时一帧花多久；只放进工程的拷贝里用 | |

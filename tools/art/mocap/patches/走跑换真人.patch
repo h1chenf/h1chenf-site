@@ -1,0 +1,261 @@
+--- a/tools/art/blender/anim/loco.py
++++ b/tools/art/blender/anim/loco.py
+@@ -14,16 +14,25 @@
+ from __future__ import annotations
+ 
+ import hashlib
++import json
+ import math
+ import os
+ 
+ import numpy as np
+ 
+-from body3 import PALM, SIDE, X, Y, Z, Body, Curve, Rig3, Skirt, between, foot_geom, rx, ry, rz, smooth, soften, unit
++from body3 import PALM, SIDE, X, Y, Z, Curve, Rig3, Skirt, between, foot_geom, rot, rx, ry, rz, smooth, soften, unit
++from toes import TOE_Z, ToeBody, ToeRig, bent
+ 
+ PX = 1.75 / 60.0                                                # 像素世界里一个像素多少米
+ TOE = 3.0                                                       # 脚尖往外撇多少度（全套动作统一，踩住的脚换动作时才不会拧一下）
+ TAU = 2 * math.pi
++HUMAN = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "loco_human.json"), encoding="utf-8"))      # 真人走、跑叠成的一圈（human_gait.py 出的）
++EMPTY = os.environ.get("LOCO_HANDS") == "empty"                 # 刀背在背上、两手空着的那一套：身子一格不差，只有胳膊不同
++TOE_BEND = 58.0                                                 # 脚趾最多往上折多少度
++PALM_TURN = 35.0                                                # 胳膊垂着时手心往后偏多少度（真人垂着手，侧面看见的是手背）；屈起肘来就转正
++KNEE_MIN = 7.0                                                  # 走跑时腿在半空最直留几度弯
++ROLL_K = 4.0                                                    # 从“绕脚掌根”过到“绕脚尖”有多缓（度）
++ROLL = 43.0                                                     # 脚跟抬过这么多度，脚掌根也跟着离地，只剩脚尖蹬着
+ 
+ 
+ # ================================================================ 小工具
+@@ -103,11 +112,16 @@
+         return F @ rz(yaw) @ ry(-pitch)
+ 
+     def ankle_on(self, sd, pos, F, yaw, pitch, lift=0.0):
+-        """脚掌踩在 pos（x, y），脚底俯仰 pitch（负 = 提脚跟，绕脚尖；正 = 翘脚尖，绕脚跟）时脚踝在哪。"""
++        """脚掌踩在 pos（x, y），脚底俯仰 pitch 时脚踝在哪。
++        负 = 提脚跟：先绕脚掌根，脚趾平贴在地上；抬过 ROLL 度，脚趾折够了，再绕脚尖。正 = 翘脚尖，绕脚跟。"""
+         ge = self.geom[sd]
+         Rz = F @ rz(yaw)
+-        piv = ge["toe"] if pitch < 0 else ge["heel"]
+-        return np.array([pos[0], pos[1], lift]) + Rz @ piv + Rz @ ry(-pitch) @ (ge["ank"] - piv)
++        if pitch < 0:
++            r = -ROLL_K * math.log1p(math.exp((-pitch - ROLL) / ROLL_K)) if -pitch < ROLL + 40 else pitch + ROLL     # 脚趾自己立起来多少度，慢慢开始
++            r = r + ROLL_K * math.log1p(math.exp(-ROLL / ROLL_K))
++            q = ge["toe"] + ry(-r) @ (Z * TOE_Z - ge["toe"])        # 脚趾根这个关节在哪
++            return np.array([pos[0], pos[1], lift]) + Rz @ (q + ry(-pitch) @ (ge["ank"] - Z * TOE_Z))
++        return np.array([pos[0], pos[1], lift]) + Rz @ ge["heel"] + Rz @ ry(-pitch) @ (ge["ank"] - ge["heel"])
+ 
+     def leg_angles(self, sd, H, A, F):
+         r = self.r
+@@ -161,8 +175,8 @@
+     """把一个姿势（通道）+ 两只脚，变成 body3 的控制量，再解出全身。"""
+ 
+     def __init__(self, rig=None):
+-        self.r = rig or Rig3()
+-        self.b = Body(self.r)
++        self.r = rig or ToeRig()
++        self.b = ToeBody(self.r)
+         self.k = Kin(self.r)
+ 
+     def trunk(self, p, root, yaw0=0.0, world=False):
+@@ -184,9 +198,10 @@
+         F0, F, R, pel, hc, Rc = self.trunk(p, root, yaw0, world)
+         c = dict(pel=pel, R=R, bend=p["tor"][0], side=p["tor"][1], twist=p["tor"][2],
+                  look=(yaw0 + p["look"][0], p["look"][1], 1.0), neck=float(p["neck"][0]), lw=0.0, rw=1.0,
+-                 fist=(float(p["fist"][0]), float(p["fist"][1])))
++                 fist=(float(p["fist"][1 if EMPTY else 0]), float(p["fist"][1])))
+         # 右手：先按角度算手腕，刀的方向单独给，拳心 = 手腕再往前一掌
+         W, pole, f, P = self.k.arm_pos("R", p["armR"])
++        c["clav_R"], freeR = self.hang("R", W, P), self.free("R", p, W, P, hc, Rc)
+         th, out = math.radians(p["bl"][0]), math.radians(p["bl"][1])
+         d = F0 @ np.array([math.cos(th) * math.cos(out), -math.sin(out), math.sin(th) * math.cos(out)])
+         fw = Rc @ f
+@@ -210,15 +225,44 @@
+         c["d"], c["e"], c["pole_R"] = d, unit(fp), pole
+         # 左手空着：手指顺着小臂，手腕可以勾一点
+         W, pole, f, P = self.k.arm_pos("L", p["armL"])
+-        H = P @ ry(-p["wl"][0]) @ rx(p["wl"][1])
+-        c["Lfree"] = (hc + Rc @ W, -(Rc @ H @ Z), -(Rc @ H @ Y))
++        c["clav_L"], c["Lfree"] = self.hang("L", W, P), self.free("L", p, W, P, hc, Rc)
+         c["pole_L"] = pole
+         c["Rfree"] = None
++        if EMPTY:
++            c["Rfree"], c["rw"] = freeR, 0.0
+         for sd in "RL":
+             g = legs[sd]
+             c["ank_" + sd], c["foot_" + sd], c["knee_" + sd] = g["ank"], g["foot"], g["pole"]
++            ge = self.k.geom[sd]
++            c["toe_" + sd] = bent(g["foot"], float((g["ank"] - g["foot"] @ (ge["ank"] - Z * TOE_Z))[2]) - TOE_Z - ground, float(np.linalg.norm(ge["toe"])))      # 脚趾只让地面顶着折
+         return c
+ 
++    def free(self, sd, p, W, P, hc, Rc):
++        """空着的手：(手腕, 手指朝哪, 手心朝哪)。"""
++        s = SIDE[sd]
++        H = P @ ry(-p["wl"][0]) @ rx(p["wl"][1] * s)
++        fg = -(Rc @ H @ Z)
++        return hc + Rc @ W, fg, rot(fg, PALM_TURN * s * (1 - smooth((p["arm" + sd][2] - 35.0) / 50.0))) @ (Rc @ H @ Y) * -s
++
++    def hang(self, sd, W, P):
++        """胳膊垂着的时候肩头就在原处：body3 会把肩头往手那边拽（够东西用的），垂着时把那一截减掉；胳膊抬起来以后照旧。"""
++        r, i = self.r, self.r.i
++        S = r.rh[i["uarm_" + sd]] - r.rh[i["chest"]]
++        L1, L2 = r.L["u" + sd], r.L["f" + sd]
++        v = W - S
++        u = (v + P @ Z * L2) / L1                               # 上臂朝哪
++        h = 1 - smooth((math.degrees(math.asin(float(np.clip(u[2], -1, 1)))) + 50.0) / 60.0)
++        return -unit(v) * (0.018 + 0.062 * smooth((np.linalg.norm(v) / (L1 + L2) - 0.66) / 0.42)) * np.array([1.0, 0.75, 1.0]) * h
++
++    def sole(self, sd, ank, foot):
++        """鞋底最低的地方离 0 多高：脚跟、脚掌根，脚尖能往上折 TOE_BEND 度。"""
++        ge = self.k.geom[sd]
++        ball = ank - foot @ ge["ank"]
++        J = ball + foot @ (Z * TOE_Z)
++        down = math.degrees(math.asin(float(np.clip(-(foot @ X)[2], -1, 1))))
++        tip = J[2] - math.sin(math.radians(max(0.0, down - TOE_BEND))) * 0.08 - TOE_Z if down > 0 else (ball + foot @ ge["toe"])[2]
++        return min(float((ball + foot @ ge["heel"])[2]), float(ball[2]), float(tip))
++
+     def solve(self, c):
+         st = self.b.solve(c)
+         st["c"] = c
+@@ -242,6 +286,8 @@
+     # ---- 上身和胯 ----
+     def pose(self, phi):
+         g = self.g
++        if "human" in g:
++            return self._human(phi)
+         w = lambda k, n=1: wave(phi, *(g[k] + (0.0,) * (2 - len(g[k])))[:2], k=n, sharp=(g[k][2] if len(g[k]) > 2 else 0.0))
+         p = {}
+         p["pel"] = np.array([g["x"] + w("surge", 2), g.get("y", 0.0) + w("sway"), g["z"] + w("bob", 2)])
+@@ -261,6 +307,22 @@
+         p["fist"] = np.array([1.0, g.get("fistL", 0.6)])
+         return p
+ 
++    def _human(self, phi):
++        """身子、胳膊照真人；拿着刀的那一套，右胳膊和刀还照自己写的。"""
++        g, d = self.g, HUMAN[self.g["human"]]
++        a = TAU * phi
++        b = np.array([1.0] + [f(a * k) for k in range(1, d["K"] + 1) for f in (math.cos, math.sin)])
++        p = {k: np.asarray(v, float) @ b for k, v in d["pose"].items()}
++        for k, dv in g.get("add", {}).items():
++            p[k] = p[k] + np.asarray(dv, float)
++        am = lambda q, r: wave(q, *r[1:3], sharp=(r[3] if len(r) > 3 else 0.0)) + r[0]
++        if not EMPTY:
++            p["armR"] = np.array([am(phi, g["armR"][k]) for k in ("flex", "abd", "elbow", "inward")])
++        p["bl"] = np.array([g["blade"][0] + wave(phi, *g["blade_swing"][:2]), g["blade"][1] + wave(phi, *g["blade_out"][:2])])
++        p["wl"] = np.array([g["wristL"][0] + wave(phi, *g["wristL"][1:3]), g["wristL"][3]])
++        p["fist"] = np.array([1.0, g.get("fistL", 0.6)])
++        return p
++
+     # ---- 腿 ----
+     def _phi(self, sd, phi):
+         return (phi - (0.0 if sd == "R" else 0.5)) % 1.0
+@@ -288,16 +350,22 @@
+     def _build_swing(self, sd):
+         g = self.g
+         self.roll = Curve(g["heel"])                             # 踩着的那段：脚底俯仰随进度怎么变
++        if "heel_v" in g:
++            f = spline([q[0] for q in g["heel"]], [q[1] for q in g["heel"]], *g["heel_v"])
++            self.roll = lambda u: f(u)[0]
+         d = 0.012
+         T, V = [], []
+         for j in (3, 2, 1, 0):                                  # 顺着蹬地最后那几下的劲出去
+             T.append(self.duty - j * d)
+             V.append(self._stance(sd, self.duty - j * d)[0])
+-        for s, fl, k, pf in g["swing"]:                         # 半空：大腿、膝、脚腕（绷脚为正）
+-            u = self.duty + (1 - self.duty) * s
+-            ab = g.get("swing_out", 2.0)
+-            T.append(u)
+-            V.append(np.array([fl, ab, k, fl - k - pf]))
++        rows = [(s, np.array([fl, ab[0] if ab else g.get("swing_out", 2.0), k, fl - k - pf])) for s, fl, k, pf, *ab in g["swing"]]      # 半空：大腿、往外张、膝、脚底俯仰（表里第四个数是绷脚，绷着为正）
++        e0, e1 = np.zeros(4), np.zeros(4)
++        if rows[0][0] < 0.02 and rows[-1][0] > 0.98:            # 表里连离地、落地那一下都有（真人的）：主角踩着的腿和真人差几度，差的那点慢慢化掉
++            e0, e1 = V[-1] - rows[0][1], self._stance(sd, 0.0)[0] - rows[-1][1]
++        for s, v in rows:
++            if 0.02 < s < 0.98:
++                T.append(self.duty + (1 - self.duty) * s)
++                V.append(v + e0 * (1 - smooth(s / 0.45)) + e1 * smooth((s - 0.55) / 0.45))
+         for j in (0, 1, 2, 3):                                  # 接到下一次落地
+             T.append(1.0 + j * d)
+             V.append(self._stance(sd, j * d)[0])
+@@ -315,6 +383,9 @@
+             _, pole = self.m.k.leg_pos(sd, H, F, *a[:3])
+         else:
+             a, over = self.swing[sd](s), 0.0
++            if "human" in self.g:                                # 刚离地那两格腿还在往后伸，别绷死：膝盖最直留 KNEE_MIN 度
++                k = KNEE_MIN + 2.0 * math.log1p(math.exp((a[2] - KNEE_MIN) / 2.0)) if a[2] < KNEE_MIN + 40 else a[2]
++                a[2] += (k - a[2]) * smooth((s - self.duty) / 0.03)
+             A, pole = self.m.k.leg_pos(sd, H, F, *a[:3])
+         return dict(ank=A, foot=self.m.k.foot_rot(F, yw, a[3]), pole=pole, on=on, ball=self.ball(sd, s), ang=a, over=over, s=s, yaw=yw)
+ 
+@@ -839,8 +910,7 @@
+ 
+     def _floor(self, A, foot, edge, ground=0.0):
+         """半空的脚离地太低就往上让多少（米）。edge 0–1：两头（刚离地 / 快落地）不让，免得接不上。"""
+-        ge = self.q.m.k.geom[self.sd]
+-        z = min(A[2] + float((foot @ (ge[p] - ge["ank"]))[2]) for p in ("toe", "heel")) - ground
++        z = self.q.m.sole(self.sd, A, foot) - ground
+         e = 0.012 * edge
+         return 0.5 * (math.sqrt(z * z + e * e) - z) if z < 0.05 else 0.0
+ 
+@@ -948,36 +1018,23 @@
+ 
+ 
+ # ================================================================ 走、跑
+-WALK = dict(
+-    cycle=60 * PX, ticks=52.94, duty=0.575, land=0.505, foot_y=0.062, toe_out=TOE,
+-    x=0.0, z=0.864, surge=(0.010, 0.46), sway=(-0.018, 0.30), bob=(0.021, 0.29),
+-    yaw=(8.5, 0.99), list=(-3.6, 0.13), shoulder=(-7.5, 0.03), lean=3.0, nod=(0.8, 0.10), bend=1.5, curl=(1.2, 0.14), dip=(0.0, 0.0),
+-    gaze=(0.0, 0.0), gaze_pitch=2.0, neck=0.0, bobble=(1.0, 0.12),
+-    heel=[(0.0, 20.0, -70.0), (0.16, 0.0, 0.0), (0.50, 0.0, 0.0), (0.74, -13.0), (1.0, -50.0, -170.0)],
+-    swing=[(0.251, -5.6, 62.6, 2.8), (0.468, 27.0, 65.4, -12.2), (0.669, 35.5, 28.8, -6.8), (0.875, 34.1, 8.5, 0.2)],
+-    armL=dict(flex=(2.0, 21.0, 0.53), abd=(9.0, 2.0, 0.5), elbow=(24.0, 10.0, 0.58), inward=(14.0, 6.0, 0.55)),
++def human(name, **g):
++    """真人那一圈 + 拿着刀时右胳膊和刀怎么摆（自己写的）。"""
++    d = HUMAN[name]
++    return dict({k: d[k] for k in ("cycle", "ticks", "duty", "land", "foot_y")}, human=name, stamp=hashlib.md5((json.dumps(d, sort_keys=True) + repr((ROLL, ROLL_K, KNEE_MIN))).encode()).hexdigest()[:10],
++                heel=[tuple(q) for q in d["heel"]], heel_v=tuple(d["heel_v"]), swing=[tuple(q) for q in d["swing"]], toe_out=TOE, **g)
++
++
++# 走：真人快走（CMU 动作捕捉 07_12，一秒 1.94 米，一圈 53 格），上身是直的。12-30 用户：“真人打底”“不要让主角罗锅”。
++WALK = human("walk",
+     armR=dict(flex=(4.0, 9.0, 0.54), abd=(9.0, 1.0, 0.5), elbow=(20.0, 4.0, 0.60), inward=(6.0, 2.0, 0.5)),
+-    blade=(-38.0, 6.0), blade_swing=(4.0, 0.62), blade_out=(1.5, 0.6), wristL=(4.0, 9.0, 0.70, 0.0), fistL=0.45,
++    blade=(-38.0, 6.0), blade_swing=(4.0, 0.62), blade_out=(1.5, 0.6), wristL=(-3.0, 4.0, 0.70, 0.0), fistL=0.62,
+ )
+-
+-# 跑：人从后脚到头是一条斜线，整个人一起往前倒。用户 12-22：“他跑步整体前倾的重心不对，尤其是连接躯干和腿部的胯骨部分，从那里开始感觉整个人被折了一下”。
+-# 真人冲着跑（CMU 动作捕捉 127_07、127_08、016_55，每秒 4–4.7 米）量出来、这里照着做的四条，改数的时候别破：
+-#   1. 胯和躯干前倾一样多（bend = 0，侧面看 19~25 度）：胯先倒、胸口往回扳，腰上就折了，屁股撅出来。
+-#   2. 蹬地那条腿往后伸到底才离地：大腿在竖直线后面 28 度、膝盖只剩 24 度弯，小腿、大腿、躯干、脖子的斜度从下往上越来越小，连成一张弓。
+-#   3. 脚落在身子底下（落地时膝盖弯着 40 度），推得远（离地时脚尖在胯后面 0.5 米）：脚伸到身前去够地就是一步一刹，人看着往后坐。
+-#   4. 前腿大腿最多抬到 60 度，小腿垂着往前带，不踢直：大腿抬平再把小腿踢出去，看着像坐着跑。
+-#   5. 下巴收着，看前面几步的地（gaze_pitch 15）：身子倒了二十几度，脸还端平的话，脖子就得往后折，剪影看着是仰头（用户：“有点仰头了”）。
+-#      急停、拧身、影穿、跨着跳里的 look 也照这条，上身越往前倒脸越朝下，立起来了才端平。
+-RUN = dict(
+-    cycle=90 * PX, ticks=36.0, duty=0.32, land=0.262, foot_y=0.035, toe_out=TOE,
+-    x=-0.020, z=0.834, surge=(0.006, 0.30), sway=(-0.008, 0.14), bob=(0.030, 0.41),
+-    yaw=(-9.0, 0.34), list=(-4.0, 0.12), shoulder=(11.0, 0.37), lean=26.5, nod=(1.5, 0.20), bend=0.0, curl=(1.5, 0.22), dip=(0.0, 0.0),
+-    gaze=(0.0, 0.0), gaze_pitch=15.0, neck=-12.0, bobble=(1.0, 0.20),
+-    heel=[(0.0, 5.0, -20.0), (0.13, 0.0, 0.0), (0.36, 0.0, 0.0), (0.66, -20.0), (1.0, -64.0, -160.0)],
+-    swing=[(0.11, -34.0, 17.0, 22.0), (0.24, -26.5, 48.0, 22.0), (0.40, 3.0, 97.0, 9.0), (0.58, 44.0, 108.0, -8.0), (0.80, 58.0, 75.0, -13.0)],
+-    armL=dict(flex=(4.0, 38.0, 0.33), abd=(11.0, 2.0, 0.3), elbow=(92.0, 20.0, 0.36), inward=(20.0, 14.0, 0.36)),
++# 跑：同一个人跑了九趟（CMU 09_01–06、09_09–11，一秒 3.55 米）叠成的一圈，步子按游戏的一秒 4.375 米放大。
++# 用户以前点过头的几条照旧：身子从后脚到头一条斜线往前倒（胯和躯干一样斜，不从腰上折），后腿蹬直了才离地，脚落在身子底下，下巴收着看前面的地。
++RUN = human("run",
+     armR=dict(flex=(-27.0, 13.0, 0.36), abd=(15.0, 2.0, 0.3), elbow=(16.0, 8.0, 0.40), inward=(-2.0, 2.0, 0.4)),
+-    blade=(203.0, 8.0), blade_swing=(5.0, 0.55), blade_out=(2.0, 0.5), wristL=(6.0, 6.0, 0.6, 0.0), fistL=0.95,
++    blade=(203.0, 8.0), blade_swing=(5.0, 0.55), blade_out=(2.0, 0.5), wristL=(4.0, 3.0, 0.6, 0.0), fistL=0.95,
+     cloth=dict(drag=dict(F=0.066, B=0.040, R=0.050, L=0.050), stiff=0.022),      # 后片少飘一点，顺着身子那条斜线搭下去；前片迎着风贴腿
+ )
+ 
+--- a/tools/art/blender/anim/loco_check.py
++++ b/tools/art/blender/anim/loco_check.py
+@@ -25,7 +25,7 @@
+              tip=st["G"] + st["d"] * man.r.blade_tip)
+     for s in "RL":
+         ge, A, Rf = man.k.geom[s], H[i["foot_" + s]], R[i["foot_" + s]]
+-        q["foot" + s], q["toe" + s], q["heel" + s] = A, A + Rf @ (ge["toe"] - ge["ank"]), A + Rf @ (ge["heel"] - ge["ank"])
++        q["foot" + s], q["toe" + s], q["heel" + s] = A, H[i["toe_" + s]] + R[i["toe_" + s]] @ (ge["toe"] - LO.Z * LO.TOE_Z), A + Rf @ (ge["heel"] - ge["ank"])      # 脚尖：脚趾那节折起来以后在哪
+     return q
+ 
+ 
