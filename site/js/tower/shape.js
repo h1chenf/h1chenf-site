@@ -48,8 +48,11 @@ const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 
 // 每点 7 个数：位置、朝向、是哪一样（0 塔身，1 檐，2 断环，3 针眼里头）
 export function buildTower() {
-  const out = [];
-  const put = (p, n, k) => out.push(p[0], p[1], p[2], n[0], n[1], n[2], k);
+  let out = new Float32Array(3.5e6), size = 0;      // 三百多万个数，用普通数组攒要慢一倍
+  const put = (p, n, k) => {
+    if (size + 7 > out.length) { const more = new Float32Array(out.length * 1.5); more.set(out); out = more; }
+    out[size] = p[0]; out[size + 1] = p[1]; out[size + 2] = p[2]; out[size + 3] = n[0]; out[size + 4] = n[1]; out[size + 5] = n[2]; out[size + 6] = k; size += 7;
+  };
   const quad = (a, b, c, d, k) => { const n = unit(cross(sub(b, a), sub(c, a))); for (const q of [a, b, c, a, c, d]) put(q, n, k); };
 
   // 塔身：一圈圈的棱，往上越收越细，到针眼那里再鼓出来
@@ -122,7 +125,7 @@ export function buildTower() {
     const na = unit([Math.cos(a), 0.3, Math.sin(a)]), nb = unit([Math.cos(b), 0.3, Math.sin(b)]), A = disc(a, 9.2, fy), B = disc(a, 10.4, fy - 4), C = disc(b, 10.4, fy - 4), D = disc(b, 9.2, fy);
     for (const [q, n] of [[A, na], [B, na], [C, nb], [A, na], [C, nb], [D, nb]]) put(q, n, 3);
   }
-  return new Float32Array(out);
+  return out.subarray(0, size);
 }
 
 // 绕着塔一整圈的石头孤峰，四层，越远越淡。每点 6 个数：位置、离峰顶多远、坡往哪边斜、第几层

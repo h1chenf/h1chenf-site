@@ -91,7 +91,7 @@ def build(src, chars, family, path):
     fb.setupNameTable({"familyName": family, "styleName": "Regular"})
     fb.setupPost(keepGlyphNames=False)
     # 标点挤一挤：两个标点挨着时浏览器用这个特性收掉多出来的半格
-    half = [f"pos {cmap[ord(c)]} <0 0 -500 0>;" for c in "，。、；：？！）》」』】〉〕" if ord(c) in cmap] + [f"pos {cmap[ord(c)]} <-500 0 -500 0>;" for c in "（《「『【〈〔" if ord(c) in cmap]
+    half = [f"pos {cmap[ord(c)]} <0 0 -500 0>;" for c in "，。、；：？！）》」』】〉〕”’" if ord(c) in cmap] + [f"pos {cmap[ord(c)]} <-500 0 -500 0>;" for c in "（《「『【〈〔“‘" if ord(c) in cmap]
     if half:
         addOpenTypeFeaturesFromString(fb.font, "languagesystem DFLT dflt;\nlanguagesystem hani dflt;\nfeature halt {\n" + "\n".join(half) + "\n} halt;")
     fb.font.flavor = "woff2"

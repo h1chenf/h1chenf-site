@@ -101,7 +101,7 @@ def tidy(md):
     parts = re.split(r"(```[\s\S]*?```)", md)
     for i in range(0, len(parts), 2):
         s = re.sub(r"(?m)^ {2,3}(- )", r"    \1", parts[i])                 # 2、3 空格缩进的子列表
-        s = re.sub(r'"([^"\n]+)"', r"“\1”", s).replace("：** ", "：**")       # 直引号换成弯的；全角冒号后面不用再空一格
+        s = re.sub(r"([：。])\*\* ", r"\1**", re.sub(r'"([^"\n]+)"', r"“\1”", s))      # 直引号换成弯的；全角标点后面不用再空一格
         parts[i] = re.sub(r"(?m)^(?!\s*(?:[-*]|\d+\.)\s)(.+)\n(?=\s*(?:[-*]|\d+\.)\s)", r"\1\n\n", s)      # 列表前补空行
     return "".join(parts)
 

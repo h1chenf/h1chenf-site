@@ -88,7 +88,7 @@ tr > :last-child { padding-right: 0; }
   td { padding: 2px 0; border: 0; }
   td:first-child { font-size: 22px; margin-bottom: 4px; }
   td:not(:first-child):not(:empty)::before { content: attr(data-label); display: block; margin-top: 6px; font-size: 14px; line-height: 1.6; color: var(--ash); }
-  td:empty { display: none; }
+  td:empty, td:nth-child(2):last-child::before { display: none !important; }      /* 只有两列的表，列名不用每行说一遍 */
 }
 
 /* ── 配图 ── */
