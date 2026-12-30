@@ -26,6 +26,8 @@ bash tools/audio/setup.sh
 | `foes.py` | 落壁影和濡墨鹤，外加两种记号：灯芯爆一声是能架，水往回吸是架不住 |
 | `around.py` | 拔刀收刀、举刀、影穿、起跳、擦着刀躲开、翻窗、点灯、菜单、踩木板，还有灯火 |
 | `maps.py` | 地图那张大蜡纸：摊开、整张铺开、凑近一处、合上 |
+| `limbs.py` | 主角招里头的动静：脚滑出去、断岳砍进地里、肩膀撞上去、飞梭和穿针的线、碎了再醒站起身。脚踩下去用的是走路跑步那几套 |
+| `slots.py` | 选档那三扇窗：点上灯、灯灭、全黑里只剩一点火挪过来 |
 
 改味道先改每个文件开头那几张表。
 
@@ -39,15 +41,20 @@ bash tools/audio/setup.sh
 | 挥刀、挨打、碎掉、落地、灼退 | `make3.py 挥刀`（或别的几样），`levels3.py`，`qa3.py` |
 | 落壁影、濡墨鹤 | 先出雨，挑的时候要垫着听。`make4.py`，后头能只写几样，比如 `make4.py gold stab`；`levels4.py` 定轻重。再把单听没事、连着放才露怯的放回那一招里重挑：`pick_ctx.py drop strike tug claw kick skid flick drag leap grab pop struggle stuck sweep neck burst`，挑完这几样再跑一回 `levels4.py`。`qa4.py`、`qa4b.py` 查 |
 | 拔刀收刀、影穿、起跳、点灯、翻窗、菜单、地图、踩木板 | `make5.py`，后头能只写几样，比如 `make5.py draw m_move wood map`；`levels5.py` 定轻重，`qa5.py` 查，`t_walk5.py` 连着走一遍听像什么 |
+| 招里头的动静 | `make5.py skid slip slam ram fling whirl yank tug catch taut rise`，`levels5.py` 后头跟同样的名字，`levels6.py` 定四段壳各放多大，`qa5.py` 查。`t_lb.py 名字` 单试一样听像什么，`t_lbl.py 名字` 一层一层拿掉，看哪一层不对 |
+| 选档三声 | `make5.py menu_kindle menu_out menu_ember`，`levels5.py`、`qa5.py` 同上 |
 | 崖边的风、廊桥底下的水、灯火 | `make_beds.py wind stream flame`，头尾接得上。`t_flame.py` 量灯火在屋里、崖边各露出多少 |
-| 给游戏的包 | `pack_game.py`，再 `pack3.py`、`pack4.py`、`pack5.py`（后头写 `table` 就只改表，写名字开头，比如 `map_`，就只压这几样）。装哪一种改前两个里头的 `PICK`。`t_ogg.py` 查存成 ogg 走没走样 |
-| 试听页 | `page_audio.py rain`（再 `hit`、`a`、`b`、`d`、`body`、`foes`、`acts`、`beds`），`page_build.py`，网页源文件是 `page/index.src.html`。`page_test.js`、`page_test3.js`、`page_test4.js`、`page_test7.js` 每个钮点一遍，`page_race.js` 试声音没下完就连着点，`page_rec.js` 把页面放出来的录下来，`t_page.py` 量它 |
+| 给游戏的包 | `pack_game.py`，再 `pack3.py`、`pack4.py`、`pack5.py`（后头写 `table` 就只改表，写名字开头，比如 `map_`，就只压这几样）、`pack6.py`（招里头的动静，后头写 `table` 就只改表）。装哪一种改前两个里头的 `PICK`。`t_ogg.py` 查存成 ogg 走没走样 |
+| 试听页里带声音的片子 | 把 `taper/` 拷一份到 `/tmp/sfx/gm/`，先 `--import` 一遍，再 `film/all.sh`：四段壳各把十一招对着木桩放一遍，画面和声音一起录，一段六七分钟；`film/film_cut.py` 剪开，写好每一声在第几秒。`film/量多远.gd` 量桩子立多远每一下都砍得到 |
+| 试听页 | `page_audio.py rain`（再 `hit`、`a`、`b`、`d`、`body`、`foes`、`acts`、`beds`），`page_build.py`，网页源文件是 `page/index.src.html`。`page_test.js`、`page_test3.js`、`page_test4.js`、`page_test7.js`、`page_test8.js` 每个钮点一遍，`page_race.js` 试声音没下完就连着点，`page_rec.js` 把页面放出来的录下来，`t_page.py` 量它 |
 
 每样都是做十几到三十几遍，用听声模型刷掉像铃、像玩具枪、像放屁的，剩下的里头挑最稳的几个。机器只刷次品，好不好听听用户的。
 
 落壁影和濡墨鹤从头重出过一回，109 个里 108 个跟项目文件夹里的一模一样，剩下那个挑了另一遍，因为当时的轻重跟现在差一点。往 `FOES` 里添东西只能添在最后，插在中间，后头的随机数全跟着挪。
 
 ## 哪一格放哪一声
+
+主角的不在这儿：新工程的 `tools/taper/cues.py` 照动作数据算出来，写进 `taper/hero/data/cues.json`，换动作自己跟着重算。
 
 `foe_cues.py` 是两只怪的时间表：哪一段动作走到第几格放哪一声。格数是照姿势数据量的，不是照 `events` 抄的，有几处差几格。给游戏的包、试听页、试排都从它拿，只改这一处。
 
@@ -75,3 +82,7 @@ bash tools/audio/setup.sh
 - 先过 24 赫兹的高通再定轻重，反过来会削顶。
 - 纸的声音底下别垫一片湿的沙沙声，听着像爆炸、放烟花；只放几颗很小的湿点。两下一样长的唰、唰像照相机快门，后一下要弱、要长。
 - 地图合上那一声别用往回吸的水声，那是架不住的招的记号。
+- 垫着雨听，一上来就响、再按指数散掉的，都像放烟花、像爆炸。滑步、捻灯、灯点着，都要慢慢起、一下收，灯火剩三成抖着站稳。
+- 隔得匀匀的一下一下，不管多轻，都像机关枪。风、火苗、线抽出去，都要一整道，只在里头起伏。
+- 干石头上的碎屑一颗一颗蹦，连成一串就像放屁。
+- 往 `make5.py` 的 `POOL` 里添东西也只能添在最后，跟 `FOES` 一样。

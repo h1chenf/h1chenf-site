@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>烛城头五组音效</title>
-<meta name="claude:search" content="第一章音效的试听页。头一个钮三十多秒，从铺子走到打完濡墨鹤：屋里的雨、翻窗、踩水、踩木板、过桥、崖边的风、点灯、拔刀、架刀、砍中、收刀。打铁声四种、砍中五种可以换，游戏里先用铁砧和利刀；雨、脚步、剪线按地方换着听。往下是挥刀、挨打、碎掉、落地、被阳光灼退，落壁影和濡墨鹤两只怪，最底下是新添的拔刀收刀、影穿、起跳、点灯、翻窗、风、桥底下的水、菜单和地图。戴耳机点着听，最后抄下一行挑选结果。黑白雨巷的画面，只有灯火有颜色。也叫音效挑选板、试音台。">
+<meta name="claude:search" content="第一章音效的试听页。头一个钮三十多秒，从铺子走到打完濡墨鹤：屋里的雨、翻窗、踩水、踩木板、过桥、崖边的风、点灯、拔刀、架刀、砍中、收刀。打铁声四种、砍中五种可以换，游戏里先用铁砧和利刀；雨、脚步、剪线按地方换着听。往下是挥刀、挨打、碎掉、落地、被阳光灼退，落壁影和濡墨鹤两只怪，再往下每一招有一条小片子，看着动作听脚步、滑步、刀砍进地里、线绷紧。最底下是拔刀收刀、影穿、起跳、点灯、翻窗、风、桥底下的水、菜单、选档和地图。戴耳机点着听，最后抄下一行挑选结果。黑白雨巷的画面，只有灯火有颜色。也叫音效挑选板、试音台。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@700;900&display=swap">
@@ -64,6 +64,20 @@ input[type=range]{accent-color:var(--fire);width:150px;height:44px}
 #copy{background:var(--fire);color:#160b02;font-weight:700}
 #copy:hover{background:#ffa24d}
 #note{color:var(--dim);max-width:46em;margin:0;padding-block:34px 24px;font-size:15px}
+.film{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:3px}
+.film video{display:block;width:100%;aspect-ratio:8/5;background:#14181b;object-fit:cover}
+.film .say{background:var(--slab);padding:14px 18px 18px;min-height:112px}
+.film .say p{margin:0;color:var(--dim);font-size:15px}
+.film .say b{color:var(--paper);font-size:18px;margin-inline-end:.6em}
+.film .four{display:flex;flex-wrap:wrap;gap:8px 3px;margin-top:12px;font-size:13px;line-height:1.3}
+.film [data-v=wake]{grid-column:span 2}
+.film .side{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;align-content:stretch}
+.film .side button{background:var(--slab);border-radius:0;font-weight:700}
+.film .side button:hover{background:var(--slab2)}
+.film .side button[aria-pressed=true]{background:var(--paper);color:var(--ink)}
+.film .side .all{grid-column:1/-1;background:var(--slab2)}
+.film .coat{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
+.film .coat button{padding-inline:4px;font-weight:400;font-size:15px}
 .more{padding-top:clamp(48px,7vw,88px)}
 .more h2{font:900 clamp(27px,4vw,38px)/1.15 "Noto Serif SC",serif;margin:0 0 10px}
 .more p{margin:0;color:#d9d6cf;max-width:36em}
@@ -76,7 +90,7 @@ input[type=range]{accent-color:var(--fire);width:150px;height:44px}
 .duo b{font-size:21px}.duo .cue{margin-top:auto;padding-top:12px}
 .three button[aria-pressed=true] .four s{border-color:#c3bfb5;color:#5a5852}
 .three button[aria-pressed=true] .four s.on{border-color:#b9580a;color:#8f4508;font-weight:700}
-.body small span{white-space:nowrap}@media(max-width:720px){.three,.rows button{grid-template-columns:minmax(0,1fr)}.body button{padding-inline:2px;font-size:15px}#stage{min-height:480px}}
+.body small span{white-space:nowrap}@media(max-width:720px){.film{grid-template-columns:minmax(0,1fr)}.film .side{grid-template-columns:repeat(3,minmax(0,1fr))}.film .side button{padding-inline:4px}.three,.rows button{grid-template-columns:minmax(0,1fr)}.body button{padding-inline:2px;font-size:15px}#stage{min-height:480px}}
 @media(prefers-reduced-motion:reduce){.three i{display:none}}
 </style>
 </head>
@@ -163,7 +177,7 @@ const GAP={walk:.4417,run:.3};
 function tick(){while(playing&&next<ctx.currentTime+.14){step(next,S.tier,playing,foot);foot=foot==='l'?'r':'l';next+=GAP[playing]}}
 async function move(g){boot();endSeq();if(playing===g){halt();return}const me=tok;await Promise.all([rain(),load('steps_'+S.step)]);if(me!==tok)return;playing=g;next=Math.max(next,ctx.currentTime+.06);clearInterval(timer);timer=setInterval(tick,25);tick();marks()}
 function halt(){playing='';clearInterval(timer);marks()}
-function endSeq(){tok++;pend=0;extra=null;if(!seq)return;clearTimeout(seq);seq=0;bar?.cancel();lit();live.forEach(o=>{try{o.stop()}catch(e){}});live=[];fx=fx.filter(f=>f.t<=ctx.currentTime);clear()}
+function endSeq(){stopFilm();tok++;pend=0;extra=null;if(!seq)return;clearTimeout(seq);seq=0;bar?.cancel();lit();live.forEach(o=>{try{o.stop()}catch(e){}});live=[];fx=fx.filter(f=>f.t<=ctx.currentTime);clear()}
 function clear(){const t=ctx.currentTime;rainF.frequency.cancelScheduledValues(t);rainG.gain.cancelScheduledValues(t);rainF.frequency.setTargetAtTime(air().f,t,.1);rainG.gain.setTargetAtTime(air().g,t,.1)}
 /* 碎了再醒：碎 0.32 秒，黑下去 0.18，全黑 0.07，再亮起来 0.37，跟游戏里一样 */
 function dark(t,cutBy='a',tier=S.tier){const c=t+.53,A=air();body('hurt',t,tier,'',-3);body('shatter',t,tier);rainF.frequency.cancelScheduledValues(t);rainG.gain.cancelScheduledValues(t);rainF.frequency.setValueAtTime(A.f,t);rainF.frequency.setTargetAtTime(380,t+.2,.05);rainG.gain.setValueAtTime(A.g,t);rainG.gain.setTargetAtTime(.28,t+.2,.06);one('snip',c,cutBy);rainF.frequency.setTargetAtTime(A.f,c+.22,.5);rainG.gain.setTargetAtTime(A.g,c+.22,.3);fx.push({t,k:'die'});return c+.75}
@@ -203,7 +217,7 @@ async function go(id){boot();endSeq();stand(id);if(id==='crane'){ACT.crane();ret
 
 /* 两只怪：第几格放哪一声，跟给游戏的是同一张表（M.cue）。试听里每响一声，底下那几个字就亮到哪一个 */
 const Q=M.cue,TK=1/60,NAME={gold:'灯芯爆',red:'水往回吸',red2:'水往回吸',drip:'淌下来',slide:'拖过来',rise:'立起来',wring:'抬袖子',sweep:'横挥',push:'推袖',flop:'摔在地上',die:'散开',sink:'塌回去',step:'踏水',turn:'回身',coil:'收紧脖子',stab:'平刺',stuck:'喙卡住',pop:'拔出来',dip:'蘸水',drag:'拖着扫',flick:'甩墨',kick:'踢',skid:'后滑',dive:'啄下来',burst:'炸开',leap:'蹬地',grab:'扣住梁',claw:'爪子挪',drop:'落点先滴一滴',strike:'扎地',tug:'拔不动',struggle:'挣扎',land:'摔回地上',kneel:'跪折',getup:'站起来',neck:'颈子砸地',melt:'化成墨',bead:'滴墨',parry:'架住',cut:'砍中',heavy:'重刀',hurt:'挨打',land0:'你落地',
- draw:'慢慢拔',sheathe:'收回背上',quick:'一把抽出来',raise:'举起来',graze:'擦过去',dash:'影穿',jump:'你起跳',light:'点着',flame:'灯火',sway:'晃一下',gasp:'点不着',away:'走开',window:'翻窗',out:'落到街上',plain:'只有雨',wind:'风来了',stream:'水淌着',menu_open:'摊开',menu_move:'挪一格',menu_press:'定了',menu_back:'合上',sill:'脚踩窗台',map_open:'缩进纸里',map_wide:'整张铺开',map_turn:'凑近一处',map_back:'收起来',veil:'雨退到纸后头',clear:'雨回来'};
+ draw:'慢慢拔',sheathe:'收回背上',quick:'一把抽出来',raise:'举起来',graze:'擦过去',dash:'影穿',jump:'你起跳',light:'点着',flame:'灯火',sway:'晃一下',gasp:'点不着',away:'走开',window:'翻窗',out:'落到街上',plain:'只有雨',wind:'风来了',stream:'水淌着',menu_open:'摊开',menu_move:'挪一格',menu_press:'定了',menu_back:'合上',sill:'脚踩窗台',map_open:'缩进纸里',map_wide:'整张铺开',map_turn:'凑近一处',map_back:'收起来',veil:'雨退到纸后头',clear:'雨回来',menu_kindle:'灯点上',menu_out:'灯灭了',menu_ember:'火挪过来',hush:'雨闷下去',home:'到了铺子里'};
 const SHOW={gold:'gold',red:'red',red2:'red',stuck:'cut',burst:'heavy',strike:'heavy',flop:'cut',die:'heavy',land:'cut',kneel:'cut',melt:'heavy'};
 let dry=null,nowEl=null,nowNames=[];
 function ev(t,k,f){const n=NAME[k];if(dry){if(n)dry.push([t,n]);return}f();const el=nowEl,i=nowNames.indexOf(n);if(i>=0)later(t,()=>glow(el,i))}
@@ -214,6 +228,8 @@ function foe(w,clip,t,cut){const end=t+(cut??(w==='w'?Q.lw:Q.lc)[clip]??96)*TK;
  return end}
 const me=(k,t)=>ev(t,k,()=>{if(k==='cut'||k==='heavy')body('swing',t,0,k==='heavy'?'heavy':'');if(k==='hurt')body('hurt',t);else if(k==='land0')body('land',t,S.tier,under);else one(k,t)}), trot=(t,n,g)=>dry?t+n*GAP[g]:steps(t,n,S.tier,g,under);
 const paper=(t,on)=>ev(t+.45,on?'veil':'clear',()=>later(t,()=>{const n=ctx.currentTime,A=air();rainF.frequency.cancelScheduledValues(n);rainG.gain.cancelScheduledValues(n);rainF.frequency.setTargetAtTime(on?Math.min(A.f,2400):A.f,n,.09);rainG.gain.setTargetAtTime(on?A.g*dB(-5):A.g,n,.09)}));
+/* 挑中一个档：别的灯灭了，雨闷到 400 以下、只剩 -11 分贝，跟碎了那会儿一样；那点火在耳朵边上 */
+const dim=(t,on)=>ev(t,on?'hush':'back',()=>later(t,()=>{const n=ctx.currentTime,A=air();rainF.frequency.cancelScheduledValues(n);rainG.gain.cancelScheduledValues(n);rainF.frequency.setTargetAtTime(on?400:A.f,n,on?.06:.12);rainG.gain.setTargetAtTime(on?dB(-11):A.g,n,on?.06:.12);extra=on?{flame:0}:null;bed()}));
 const my=(k,t,i='')=>ev(t,k,()=>act(k+i,t)), air2=(k,t,w,id)=>ev(t,k,()=>now(t,w,id));
 const SC={
  gold:t=>{ev(t,'gold',()=>{hit('foes',choose('foegold',M.foe.gold.at),t,M.foe.gold.db);fx.push({t,k:'gold'})});t+=1.1;foe('c','dianmo',t,68);me('parry',t+67*TK);return foe('c','dianmo_stuck',t+67*TK,70)+.3},
@@ -238,7 +254,9 @@ const SC={
  wind:t=>{air2('plain',t,{});air2('wind',t+2.6,{wind:0});return t+8.6},
  stream:t=>{air2('plain',t,{});air2('stream',t+2.6,{stream:0});return t+7.6},
  menu:t=>{my('menu_open',t+.9);paper(t+.9,1);for(const d of[1.7,2,2.3])my('menu_move',t+d);my('menu_press',t+2.9);my('menu_back',t+3.9);paper(t+3.9);return t+5.2},
- map:t=>{my('map_open',t+.9);paper(t+.9,1);my('map_wide',t+2.4);my('menu_move',t+3.9);my('menu_move',t+4.2);my('map_turn',t+4.9);my('map_back',t+6.2);paper(t+6.2);return t+7.6}};
+ map:t=>{my('map_open',t+.9);paper(t+.9,1);my('map_wide',t+2.4);my('menu_move',t+3.9);my('menu_move',t+4.2);my('map_turn',t+4.9);my('map_back',t+6.2);paper(t+6.2);return t+7.6},
+ slots:t=>{my('menu_move',t+.9);my('menu_move',t+1.25);t+=2.1;my('menu_kindle',t);dim(t+26*TK,1);my('menu_ember',t+41*TK);air2('home',t+65*TK,null,'shop');dim(t+66*TK,0);return t+3.6},
+ wipe:t=>{my('menu_out',t+1);return t+2.4}};
 const FOES=[['落壁影','湿透的布吸着水拖过来，从头到尾没有嚎叫。在墙上挥手的时候没有声音，淌下来才有。','street',[
   ['come','淌下来拦路','墙上的墨往下淌，落了地，贴着地拖到你前面，立起来。'],
   ['sweep','横挥，能架','灯芯一爆，湿袖子往上抬，半秒后横着抡到。这里架住它，还两刀。'],
@@ -268,16 +286,42 @@ const LAST=[['刀','没事背在背上，打起来才拔。背后只有一片薄
  ['一直响着的','碎掉的时候跟着雨一起闷下去。先放一段只有雨的，再把它添上，好比着听。',[
   ['wind','崖边的风','一阵一阵的，压在雨底下。','open'],
   ['stream','桥板底下的水','雨水从桥底下淌走，细细地咕嘟着。','deck']]],
- ['菜单和地图','纸和木头，没有“叮”，也没有“滴”。开着的时候，外头的雨不停，退到一层纸后头。',[
+ ['菜单、选档、地图','纸和木头，没有“叮”，也没有“滴”。开着的时候，外头的雨不停，退到一层纸后头。选档是站在窗外头看，雨照样大。',[
   ['menu','翻一遍菜单','摊开一张纸，指甲在木格上挪三下，木栓落位，纸合上。','street'],
-  ['map','看一回地图','眼前这一幕缩进一张大蜡纸，再整张铺开；换两个地区，凑近一处看，最后收起来。','street']]]];
+  ['map','看一回地图','眼前这一幕缩进一张大蜡纸，再整张铺开；换两个地区，凑近一处看，最后收起来。','street'],
+  ['slots','挑一个空着的档','空的那扇窗先点上灯；别的灯一灭，雨闷下去，全黑里只剩那点火；火挪到铺子里，雨才回来。','street'],
+  ['wipe','清掉一个档','那扇窗里的灯灭了。','street']]]];
 const WHERE={};for(const f of FOES)for(const c of f[3])WHERE[c[0]]=f[2];for(const f of LAST)for(const c of f[2])if(c[3])WHERE[c[0]]=c[3];
 const each=(f,more,place)=>el=>sequence(t=>{const was=S.place;if(place)now(t,null,place);t+=.3;for(let i=0;i<4;i++){later(t,()=>lit(el,i));t=f(t,i)}later(t,()=>{lit();if(place)stand(was)});return t+.2},['acts','body',...more]);
 Object.assign(ACT,{dash4:each((t,i)=>(act('dash_'+i,t+.1),t+.9),[]),jump4:each((t,i)=>(act('jump_'+i,t),body('land',t+.7,i,S.step),t+1.4),[]),wood4:each((t,i)=>steps(t,5,i,'walk','d')+.35,['steps_d','rain_d'],'shop')});
 const CUE={gold:['能架：灯芯爆一声','干干脆脆的一下，跟金芒同一刻。先听记号，再听整招：点墨刺过来，架住。'],red:['架不住：水往回吸','没有爆声，水贴着地往回收，越收越低，收到底就打过来。先听记号，再听整招：拖笔，跳过去。']};
 const NM={};for(const k in SC){dry=[];SC[k](0);NM[k]=[...new Set(dry.sort((a,b)=>a[0]-b[0]).map(x=>x[1]))];dry=null}
 const strip=k=>`<span class="four cue" aria-hidden="true">${NM[k].map(n=>`<s>${n}</s>`).join('')}</span>`;
-const cast=(ids,place)=>{const p=PL.find(x=>x.id===place),mine=ids.every(k=>LAST.some(f=>f[2].some(c=>c[0]===k)));return sequence(t=>{const was=S.place;under=p.step;now(t,/^(wind|stream)$/.test(ids[0])?{}:null,place);t+=.35;for(const k of ids){const el=document.querySelector(`[data-f="${k}"]`);nowEl=el;nowNames=NM[k];t=SC[k](t)+.45}nowEl=null;later(t,()=>{glow();extra=null;stand(was)});return t+.3},['body','acts','steps_'+p.step,'rain_'+p.rain,...Object.keys(p.bed||{}).map(k=>'bed_'+k),...(mine&&ids[0]!=='graze'?[]:['foes']),...(ids[0]==='window'?['steps_a','rain_a']:[])])};
+const cast=(ids,place)=>{const p=PL.find(x=>x.id===place),mine=ids.every(k=>LAST.some(f=>f[2].some(c=>c[0]===k)));return sequence(t=>{const was=S.place;under=p.step;now(t,/^(wind|stream)$/.test(ids[0])?{}:null,place);t+=.35;for(const k of ids){const el=document.querySelector(`[data-f="${k}"]`);nowEl=el;nowNames=NM[k];t=SC[k](t)+.45}nowEl=null;later(t,()=>{glow();extra=null;stand(was)});return t+.3},['body','acts','steps_'+p.step,'rain_'+p.rain,...Object.keys(p.bed||{}).map(k=>'bed_'+k),...(mine&&ids[0]!=='graze'?[]:['foes']),...(ids[0]==='window'?['steps_a','rain_a']:ids[0]==='slots'?['rain_d','bed_flame']:[])])};
+
+/* ---- 每一招，看着动作听：四段壳各有一套小片子，画面和声音都是从游戏里直接录的，雨另外叠 ---- */
+const FILM=[
+ ['chansi','缠丝','抢进去两步，前脚滑出去，蹬地翻过身，落地再滑一截。'],
+ ['fanyao','翻鹞','脚底一拧，蹬起来在空中翻身，落下来那一刀最重。'],
+ ['chuanzhen','穿针','一路滑进去，再从头顶翻回来；落地以后线绷紧，一拽，刀跟着到。'],
+ ['huifeng','回风','转着身往前踩三步，第三步踏实了，重刀才落。'],
+ ['liebei','裂碑','前脚重重踏下去，刀跟着劈开。'],
+ ['yishan','一闪','一步蹬出去，贴着地滑到底。'],
+ ['feisuo','飞梭','刀拴着线甩出去，抡一圈，拽回来，啪地接住。这一招没有平常的挥刀声。'],
+ ['huizhen','回针','先架住，肩膀撞上去一声闷的，再还一刀。'],
+ ['duanyue','断岳','从半空砍下来，先是脚落地，再是刀砍进地里。'],
+ ['slashes','平砍三刀','每砍一刀，前脚踩一下，后脚跟一下。'],
+ ['wake','醒来起身','单膝跪着撑起来，后脚收回来，站稳。']];
+const clip={};let reel='',queue=[],filmWas=null,filmTok=0;
+const clipOf=n=>clip[n]??=fetch('clips/'+n+'.mp4').then(r=>{if(!r.ok)throw Error(n);return r.blob()}).then(b=>URL.createObjectURL(b)).catch(e=>{delete clip[n];throw e});
+function stopFilm(){filmTok++;queue=[];const f=$('film');if(!f.paused)f.pause();if(filmWas!==null){const w=filmWas;filmWas=null;stand(w)}}
+async function show(id,more=[]){boot();halt();endSeq();const me=++filmTok,f=$('film'),[,nm,tx]=FILM.find(x=>x[0]===id);reel=id;queue=more;
+ f.play().catch(()=>{});                       /* 手点下去的那一刻先叫它一声，手机上等会儿才放得出声音 */
+ filmWas=S.place;stand('open');$('tell').innerHTML=`<b>${nm}</b>${tx}`;$('said').innerHTML=[...new Set(M.film[id].at.map(e=>e[1]))].map(n=>`<s>${n}</s>`).join('');marks();
+ try{const u=await clipOf(id+'_'+S.tier);if(me!==filmTok)return;f.src=u;await f.play()}catch(e){if(me===filmTok)$('tell').textContent='这一段没下下来，再点一下试试'}}
+/* 正响着的那几个字亮起来 */
+function follow(){const f=$('film'),t=f.currentTime,on=f.paused?[]:M.film[reel].at.filter(e=>t>=e[0]-.02&&t<e[0]+.3).map(e=>e[1]);for(const x of $('said').children)x.className=on.includes(x.textContent)?'on':''}
+Object.assign(ACT,{reel8:()=>show(FILM[0][0],FILM.slice(1,8).map(x=>x[0]))});
 
 /* ---- 字和钮 ---- */
 $('tiers').innerHTML=TIERS.map((t,i)=>`<button data-t="${i}">${t[0]}<small>${t[1].replace('暂定','<span>暂定</span>')}</small></button>`).join('');
@@ -292,15 +336,19 @@ $('list').innerHTML=G.map(g=>sec(g.nm,g.tip,g.act.map(btn).join(''),`<div class=
  +`<section class="more"><h2>两只怪，听得出架不架得住</h2><p>它们出手之前先给你一个准信，不看画面也分得清。这一块不用挑，哪一声不对，把它亮着的那几个字告诉我就行。</p></section>`
  +`<section class="g"><div class="three duo">${Object.entries(CUE).map(([k,c])=>`<button data-f="${k}"><b>${c[0]}</b><span>${c[1]}</span>${strip(k)}</button>`).join('')}</div></section>`
  +FOES.map(([n,tip,place,L],i)=>sec(n,tip,`<button data-e="${i}">从头打到散</button>`,`<div class="rows">${L.map(c=>`<button data-f="${c[0]}"><b>${c[1]}</b><span>${c[2]}</span>${strip(c[0])}</button>`).join('')}</div>`)).join('')
- +`<section class="more"><h2>原来没声音的地方，补上了</h2><p>也不用挑，哪一声不对，把它亮着的那几个字告诉我就行。你电脑上那一版里都有了，只有地图这几声、隔着纸的雨、脚踩窗台那一下，要等下回换版本。</p></section>`
+ +`<section class="more" id="moves"><h2>每一招，看着动作听</h2><p>出招的时候脚踩下去、滑出去，断岳砍进地里，飞梭、穿针的线，原来都没有声音。画面和声音是从游戏里直接录的，一格不差，雨另外叠上去。不用挑，哪一声不对，把它亮着的那几个字告诉我就行。下回换版本装上。</p></section>`
+ +`<section class="g"><div class="film"><div><video id="film" playsinline preload="none" poster="clips/cover.jpg" aria-label="主角对着木桩放一招"></video><div class="say"><p id="tell">点右边一招，片子就放，声音在里头。下面四个字是身上穿到哪一段。</p><span class="four cue" id="said" aria-hidden="true"></span></div></div><div class="side">${FILM.map(f=>`<button data-v="${f[0]}">${f[1]}</button>`).join('')}<button class="all" data-a="reel8">八个技能连着放</button><div class="coat" role="group" aria-label="身上穿到哪一段">${TIERS.map((t,i)=>`<button data-w="${i}">${t[0]}</button>`).join('')}</div></div></div></section>`
+ +`<section class="more"><h2>原来没声音的地方，补上了</h2><p>也不用挑，哪一声不对，把它亮着的那几个字告诉我就行。你电脑上那一版里都有了，只有挑档、清档这两样要等下回换版本。</p></section>`
  +LAST.map(([n,tip,L])=>sec(n,tip,'',`<div class="rows">${L.map(c=>`<button data-${c[3]?'f':'a'}="${c[0]}"><b>${c[1]}</b><span>${c[2]}</span>${c[3]?strip(c[0]):FOUR}</button>`).join('')}</div>`)).join('');
 function line(){return '第二轮：'+G.map(g=>g.key+JYB[ABC.indexOf(S[g.id])]+' '+g.o[S[g.id]][0]).join('，')+N.filter(n=>S[n.id]).map(n=>'，'+n.key+JYB[ABC.indexOf(S[n.id])]+' '+n.o[S[n.id]][0]).join('')+(S.vol?`，雨${S.vol>0?'大':'小'} ${Math.abs(S.vol)}`:'')}
-function marks(){for(const b of document.querySelectorAll('[data-t]'))b.setAttribute('aria-pressed',+b.dataset.t===S.tier);for(const b of document.querySelectorAll('[data-o]'))b.setAttribute('aria-pressed',S[b.dataset.o.slice(0,-1)]===b.dataset.o.slice(-1));for(const b of document.querySelectorAll('[data-n]'))b.setAttribute('aria-pressed',S[b.dataset.n.slice(0,-1)]===b.dataset.n.slice(-1));for(const b of document.querySelectorAll('[data-p]'))b.setAttribute('aria-pressed',S.place===b.dataset.p);$('walk').setAttribute('aria-pressed',playing==='walk');$('run').setAttribute('aria-pressed',playing==='run');$('dry').setAttribute('aria-pressed',!!S.off);$('dry').textContent=S.off?'把雨和风打开':'先关掉雨和风';$('line').textContent=line();
+function marks(){for(const b of document.querySelectorAll('[data-t],[data-w]'))b.setAttribute('aria-pressed',+(b.dataset.t??b.dataset.w)===S.tier);for(const b of document.querySelectorAll('[data-v]'))b.setAttribute('aria-pressed',b.dataset.v===reel&&filmWas!==null);for(const b of document.querySelectorAll('[data-o]'))b.setAttribute('aria-pressed',S[b.dataset.o.slice(0,-1)]===b.dataset.o.slice(-1));for(const b of document.querySelectorAll('[data-n]'))b.setAttribute('aria-pressed',S[b.dataset.n.slice(0,-1)]===b.dataset.n.slice(-1));for(const b of document.querySelectorAll('[data-p]'))b.setAttribute('aria-pressed',S.place===b.dataset.p);$('walk').setAttribute('aria-pressed',playing==='walk');$('run').setAttribute('aria-pressed',playing==='run');$('dry').setAttribute('aria-pressed',!!S.off);$('dry').textContent=S.off?'把雨和风打开':'先关掉雨和风';$('line').textContent=line();
  if(playing||seq)$('now').textContent=`${TIERS[who<0?S.tier:who][0]}，在${PL.find(p=>p.id===S.place).nm.replace('打濡墨鹤','亭子里打鹤')}${playing?({walk:'走着',run:'跑着'})[playing]:''}`;else say()}
 function save(){try{localStorage.setItem('zc-sfx2',JSON.stringify(S))}catch(e){}}
 function draw(){$('vol').value=S.vol;marks()}
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  if(d.t){S.tier=+d.t;save();if(!playing&&!seq)move('walk');marks()}
+ else if(d.v)show(d.v);
+ else if(d.w){S.tier=+d.w;save();show(reel||FILM[0][0])}
  else if(d.o)use(d.o.slice(0,-1),d.o.slice(-1));
  else if(d.n)take(d.n.slice(0,-1),d.n.slice(-1),b);
  else if(d.p)go(d.p);
@@ -333,7 +381,7 @@ function light(t){const x=W*.842,y=H*.235+16,e=calm||fla>2?1:flk==='light'?1+1.1
  q.fillStyle='#ffd9a0';q.beginPath();q.moveTo(x,y-11*f);q.quadraticCurveTo(x+6,y+2,x,y+7);q.quadraticCurveTo(x-6,y+2,x,y-11*f);q.fill();
  g=q.createLinearGradient(0,H*.66,0,H*.97);g.addColorStop(0,'rgba(242,138,46,0)');g.addColorStop(.25,'rgba(242,138,46,.34)');g.addColorStop(1,'rgba(242,138,46,0)');q.fillStyle=g;for(let i=0;i<9;i++){const w=(9+i*1.5)*(1+.3*Math.sin(t*2.3+i*1.7));q.beginPath();q.ellipse(x+3*Math.sin(t*1.7+i),H*.675+i*H*.034,w*.62,H*.011,0,0,7);q.fill()}}
 let was=0;
-function frame(ms){requestAnimationFrame(frame);if(document.hidden||!W)return;const t=ms/1000,dt=Math.min(.05,t-was);was=t;fla+=dt;gust+=(('wind'in want()?10**(want().wind/20):0)-gust)*Math.min(1,dt*1.6);const now=ctx?ctx.currentTime-(ctx.outputLatency||0):-1;
+function frame(ms){requestAnimationFrame(frame);if(reel)follow();if(document.hidden||!W)return;const t=ms/1000,dt=Math.min(.05,t-was);was=t;fla+=dt;gust+=(('wind'in want()?10**(want().wind/20):0)-gust)*Math.min(1,dt*1.6);const now=ctx?ctx.currentTime-(ctx.outputLatency||0):-1;
  fx=fx.filter(f=>{if(f.t>now)return true;if(f.k==='call')f.f();else if(f.k==='step'){px+=.021;if(px>.76)px=.27;const z=[.16,.3,.5,1][f.tier];rip.push({x:px*W,y:H*(f.foot==='l'?.80:.835),a:0,z});for(let i=0;i<[0,1,4,22][f.tier];i++)spk.push({x:px*W+rnd(-10,10),y:H*.82,u:rnd(-60,60)*z,v:rnd(-150,-40)*z,a:0,c:'#e4e2dc'})}
   else if(f.k==='graze')blot.push({line:1,a:0});else if(f.k==='light'||f.k==='sway'||f.k==='gasp'){flk=f.k;fla=0}
   else if(f.k==='gold'){for(let i=0;i<9;i++)spk.push({x:W*.55,y:H*.5,u:rnd(-70,70),v:rnd(-150,-10),a:.12,c:i%3?'#ffd9a0':'#f28a2e'})}
@@ -350,6 +398,9 @@ function frame(ms){requestAnimationFrame(frame);if(document.hidden||!W)return;co
  let g=q.createRadialGradient(0,0,0,0,0,Math.max(W*.62,H*.8));g.addColorStop(0,'rgba(12,13,13,.86)');g.addColorStop(.55,'rgba(12,13,13,.55)');g.addColorStop(1,'rgba(12,13,13,0)');q.fillStyle=g;q.fillRect(0,0,W,H);g=q.createLinearGradient(0,H*.72,0,H);g.addColorStop(0,'rgba(12,13,13,0)');g.addColorStop(1,'rgba(12,13,13,.92)');q.fillStyle=g;q.fillRect(0,H*.72,W,H*.28);
  if(black){black+=dt;const a=black<.32?0:black<.5?(black-.32)/.18:black<.57?1:Math.max(0,1-(black-.57)/.37);q.fillStyle=`rgba(0,0,0,${a*.96})`;q.fillRect(0,0,W,H);if(black>1)black=0}
  if(thread){thread-=dt*1.6;const e=1-thread;q.strokeStyle=`rgba(236,233,226,${Math.max(0,thread)})`;q.lineWidth=1.3;for(const s of[-1,1]){q.beginPath();q.moveTo(W*.62+s*W*.2,H*.42);q.quadraticCurveTo(W*.62+s*W*.1,H*(.42+e*.10),W*.62+s*(3+e*34),H*(.42+e*.16));q.stroke()}if(thread<=0)thread=0}}
+$('film').addEventListener('ended',()=>{if(queue.length)show(queue[0],queue.slice(1));else{follow();stopFilm();marks()}});
+/* 快翻到这一块了，先把这一段壳的片子下好 */
+const near=new IntersectionObserver(async([e])=>{if(!e.isIntersecting)return;near.disconnect();for(const x of FILM)try{await clipOf(x[0]+'_'+S.tier)}catch(e){}},{rootMargin:'600px'});near.observe($('film'));
 const RO=new ResizeObserver(paint);RO.observe(cv);requestAnimationFrame(frame);
 const hot=window.claude?.hot;hot?.snapshot?.(()=>({S}));hot?.ready?hot.ready(start):start(hot?.data??{});
 (async()=>{for(const n of['hits',...ALL])try{await load(n)}catch(e){delete wait[n];$('now').textContent='有一段声音没下下来，刷新一下页面再试'}say()})();

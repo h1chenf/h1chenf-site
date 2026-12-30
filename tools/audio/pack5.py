@@ -1,8 +1,8 @@
 """把第五包打进给游戏的那一包（接在 pack4.py 后头跑）：acts/ 主角自己的动作、灯、翻窗、菜单；step/wood/ 木地板；around/ 风、水、灯火。表里添 acts、beds，step 多一种 wood，places 添三种地方、铺子换成踩木板。别的一个字节不动。后头写 table 就只改表，不重新压；写名字开头（比如 map_），就只压 acts/ 里这几样，别的不碰。"""
 import sys,os,glob,json,shutil,re; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
-from pack4 import one; from make5 import POOL,SHELLS; from concurrent.futures import ThreadPoolExecutor
+from pack4 import one; from make5 import POOL,SHELLS,LIMBS; from concurrent.futures import ThreadPoolExecutor
 F='/tmp/sfx/final/'; P='/tmp/sfx/game/'; L=json.load(open(F+'levels.json')); NAME=lambda k:k.replace('m_','menu_') if k.startswith('m_') else k
-ACTS={NAME(k):v for k,v in POOL.items() if not k.startswith('wood')}; LEAD=dict(draw=.20,quick=.016,sheathe=.012,raise_=.03,graze=.045)          # 要紧的那一刻在文件的第几秒：手搭上刀柄、刀面贴上皮子、刃口擦过去
+ACTS={NAME(k):v for k,v in POOL.items() if not k.startswith('wood') and k not in LIMBS}; LEAD=dict(draw=.20,quick=.016,sheathe=.012,raise_=.03,graze=.045)          # 要紧的那一刻在文件的第几秒：手搭上刀柄、刀面贴上皮子、刃口擦过去
 BEDS=dict(wind=dict(db=-11.),stream=dict(db=-8.),flame=dict(db=-7.,near_m=1.,far_m=5.)); CN=dict(wind='崖边的风',stream='桥下的水',flame='灯火')
 PLACES=dict(indoor=dict(rain='indoor',rain_db=-10,step='wood',beds=dict(flame=-12)),street=dict(rain='street',step='wet'),open=dict(rain='open',step='wet',beds=dict(wind=-6)),ledge=dict(rain='open',step='wet',beds=dict(wind=0)),eaves=dict(rain='eaves',step='dry'),boards=dict(rain='open',step='wood',beds=dict(wind=-6,stream=-9)),deck=dict(rain='eaves',step='wood',beds=dict(stream=0,wind=-9)))
 def bed(k): import subprocess; subprocess.run(['ffmpeg','-y','-loglevel','error','-i',f'{F}18_四周/{k}_{CN[k]}.wav','-map_metadata','-1','-fflags','+bitexact','-c:a','libvorbis','-q:a','5',f'{P}around/{k}.ogg'],check=True)
@@ -20,5 +20,5 @@ if __name__=='__main__':
     T['acts']=dict(db={k:lv(v) for k,v in ACTS.items()},n={k:v['n'] for k,v in ACTS.items()},lead={k.rstrip('_'):x for k,x in LEAD.items()},pitch=.03); T['beds']=BEDS
     T['step']['wood']=[L['丁_踏木/'+b] for b in SHELLS]; T['step']['land']['wood']=[L['落地/丁_踏木/'+b] for b in SHELLS]; T['places']={**PLACES,'crane_fight':T['places']['crane_fight']}
     assert old==keep(T); s=json.dumps(T,ensure_ascii=False,indent=1)
-    s=re.sub(r'\[\s+(-?[\d.]+),\s+"(\w+)"(?:,\s+(-?[\d.]+))?\s+\]',lambda m:f'[{m[1]}, "{m[2]}"'+(f', {m[3]}]' if m[3] else ']'),s); s=re.sub(r'\[\s+(-?[\d.]+),\s+(-?[\d.]+)\s+\]',r'[\1, \2]',s); assert json.loads(s)==T; open(P+'sfx_table.json','w').write(s)
+    s=re.sub(r'\[\s+(-?[\d.]+),\s+"(\w+)"(?:,\s+(-?[\d.]+))?\s+\]',lambda m:f'[{m[1]}, "{m[2]}"'+(f', {m[3]}]' if m[3] else ']'),s); s=re.sub(r'\[\s+(-?[\d.]+),\s+(-?[\d.]+)\s+\]',r'[\1, \2]',s); s=re.sub(r'\[\s+"(\w+)",\s+(-?[\d.]+)\s+\]',r'["\1", \2]',s); assert json.loads(s)==T; open(P+'sfx_table.json','w').write(s)
     sz=lambda d:round(sum(os.path.getsize(os.path.join(a,f)) for a,_,fs in os.walk(P+d) for f in fs)/1048576,1); print(sum(len(f) for _,_,f in os.walk(P)),'个文件；acts',sz('acts'),'around',sz('around'),'step/wood',sz('step/wood'),'整包',sz(''),'MB')
