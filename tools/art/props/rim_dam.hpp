@@ -107,7 +107,8 @@ static float dam(v3 p, on_mite* at = nullptr, float* open = nullptr) {          
 // 盆和盆之间露出来的地：也是一级一级往前降的，铺着淤泥
 static float under_(v3 p) {
 	const float z = p.z + 0.10f * ring_(p.x, 1.2f, p.z, 51);
-	const float hump = HUMP(p.x + 0.10f * ring_(p.x, 1.6f, p.z, 56)) * step01(-0.80f, -1.12f, z + 0.10f * ring_(p.x, 2.4f, 0.0f, 57));
+	float hump = HUMP(p.x + 0.10f * ring_(p.x, 1.6f, p.z, 56)) * step01(-0.80f, -1.12f, z + 0.10f * ring_(p.x, 2.4f, 0.0f, 57));
+	hump *= 1.0f + 0.16f * gn(V(p.x * 5.2f, 3.1f, p.z * 4.0f), 58) + 0.09f * gn(V(p.x * 13.0f, 3.1f, p.z * 7.0f), 59);          // 石包面上一绺一绺的，不是一堆溜光的泥
 	return (p.y - (hump + 0.13f - 0.17f * step01(-1.10f, -0.72f, z) - 0.36f * step01(0.35f, 0.72f, z) - 0.40f * step01(0.92f, 1.30f, z) + 0.018f * ring_(p.x, 2.2f, p.z, 52) + 0.010f * ring_(p.x, 8.0f, p.z, 53) + 0.022f * strata(z * 0.8f + 0.10f * ring_(p.x, 3.0f, p.z, 54), V(0, 0, 0), 0.09f, 55))) * 0.62f;
 }
 static const fallen F[] = {FALLS};
