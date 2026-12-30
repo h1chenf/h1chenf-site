@@ -1,0 +1,8 @@
+{
+  "land": {"tex": "@STOCK@/tex", "path": false, "bank": false, "back": false, "water_z": [-60, 18], "water": -3.58},
+  "bed": {"line": "-16,0 2.6,0 7.4,-3.2 30,-3.2", "gaps": ["0.85,7.60"], "water": -3.58, "low": ["7.5,29,-4.2"], "x": [-16, 20]},
+  "dress": {"back": 22, "front": 10, "stones": 3, "seed": 21, "span": [-9.0, 0.4]},
+  "row": [["road_a", -10, 0], ["road_b", -6, 0], ["road_a", -2, 0], ["zc_step_ledge_up", 2, 0], ["zc_step_ledge_low", 6, 0], ["road_b", 10, -3.2], ["road_a", 14, -3.2], ["road_b", 18, -3.2]],
+  "shots": [{"name": "ledge", "view": 14, "at": [3.5, 0, 0], "hero": [1.4, 0.1], "wait": 6}, {"name": "ledge_mid", "view": 10.5, "at": [4.6, -1.4, 0], "hero": [1.9, 0.1], "wait": 6}],
+  "near": [{"name": "ledge_up_near", "at": [2.95, -0.6, 0.4], "foot": 0.5}, {"name": "ledge_low_near", "at": [6.55, -2.75, 0.4], "foot": 0.5}]
+}

@@ -6,11 +6,18 @@ def way(src, faces, top=0.0, **k):                              # 四米一截�
     return dict(dict(src=src, faces=faces, dense=[1.0, 1.0, 0.45], step=0.010, far=0.40, window={0: (-0.012, 4.012), 1: (-0.66, 0.09 + top), 2: (-1.10, 1.56)}, shift=[-2.0, 0, 0], front=True, wet=True), **k)
 
 
+def verge(src, faces, **k):                                         # 路前头的地：左右 8 米一整块，往镜头这边铺到 10 米。贴着地看过去，前后那个方向贴图给一半就够
+    return dict(dict(src=src, faces=faces, dense=[1.0, 1.0, 0.5], strips=2, step=0.0125, see=(1.0, 1.5, 0.6), far=0.50, window={0: (-0.002, 8.002), 1: (-1.32, 0.09), 2: (0.95, 10.28)}, shift=[-4.0, 0, 0], front=True, wet=True, least=0.0015), **k)
+
+
 SETS = {
     'zc_step_slab': dict(size=2048, rays=6, pieces=[way('step_slab', 9000, top=1.0)]),
     'zc_step_rock': dict(size=2048, rays=6, pieces=[way('step_rock', 12000, top=2.2, window={0: (-0.012, 4.012), 1: (-0.66, 2.30), 2: (-1.10, 1.70)})]),
     'zc_step_mend': dict(size=2048, rays=6, pieces=[way('step_mend', 13000, window={0: (-0.012, 4.012), 1: (-1.66, 0.12), 2: (-1.10, 1.60)})]),
     'zc_step_root': dict(size=2048, rays=6, pieces=[way('step_root', 16000, window={0: (-0.012, 4.012), 1: (-2.66, 0.20), 2: (-1.10, 1.70)})]),
+    # 下崖的石阶，左右两截，原点都在左头那个高度：上半截 x 从 -2 到 2，下半截挪 4 米接着放
+    'zc_step_ledge_up': dict(size=2048, rays=6, pieces=[way('step_ledge_a', 17000, dense=[1.0, 1.0, 0.70], far=0.6, step=0.0125, window={0: (-0.012, 4.012), 1: (-3.76, 0.14), 2: (-2.75, 1.86)})]),
+    'zc_step_ledge_low': dict(size=2048, rays=6, pieces=[way('step_ledge_b', 17000, dense=[1.0, 1.0, 0.70], far=0.6, step=0.0125, window={0: (3.988, 8.012), 1: (-3.76, -0.50), 2: (-2.75, 1.96)}, shift=[-6.0, 0, 0])]),
     'zc_slab_heave': dict(size=2048, rays=6, pieces=[way('slab_heave', 12000, window={0: (-0.012, 4.012), 1: (-0.70, 0.46), 2: (-1.10, 1.62)})]),
     'zc_beam_snap': dict(size=2048, rays=6, pieces=[dict(src='beam_snap', faces=20000, dense=1.0, step=0.0088, careful='round', far=0.35, rain=(60000, 0.012, 260, 0.998))]),
     'zc_slab_end': dict(size=2048, rays=6, pieces=[way('slab_end', 10000, focus=[(3.75, 4.3, 1.8)], window={0: (-0.012, 4.33), 1: (-1.085, 0.12), 2: (-1.10, 1.58)})]),
@@ -22,4 +29,7 @@ SETS = {
     'zc_hop_ford': dict(size=2048, rays=6, pieces=[dict(src='hop_ford', faces=13000, dense=1.0, step=0.0095, far=0.35, wet=True, least=0.0015, window={0: (-4.22, 4.18), 1: (-0.62, 0.165), 2: (-0.97, 1.15)})]),
     'zc_dirt_rut': dict(size=2048, rays=6, pieces=[way('dirt_rut', 10000, window={0: (-0.012, 4.012), 1: (-0.66, 0.12), 2: (-1.10, 1.56)})]),
     'zc_dirt_stone': dict(size=2048, rays=6, pieces=[way('dirt_stone', 10000, window={0: (-0.012, 4.012), 1: (-0.66, 0.12), 2: (-1.10, 1.66)})]),
+    'zc_verge_rut': dict(size=2048, rays=6, pieces=[verge('verge_rut', 18000)]),
+    'zc_verge_drain': dict(size=2048, rays=6, pieces=[verge('verge_drain', 20000)]),
+    'zc_verge_pool': dict(size=2048, rays=6, pieces=[verge('verge_pool', 18000)]),
 }

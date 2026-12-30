@@ -8,11 +8,11 @@
 #include "block.hpp"
 static const float LEN = 8.0f, RISE = -3.2f, R0 = 2.6f, R1 = 7.4f;
 #if HALF == 0
-static const box BOX = {{-0.44f, -2.50f, -2.95f}, {4.05f, 0.46f, 1.84f}};
+static const box BOX = {{-0.44f, -3.94f, -2.95f}, {4.05f, 0.46f, 1.84f}};
 #elif HALF == 1
-static const box BOX = {{3.95f, -4.62f, -2.95f}, {8.04f, -0.42f, 1.84f}};
+static const box BOX = {{3.95f, -3.94f, -2.95f}, {8.04f, -0.42f, 1.92f}};
 #else
-static const box BOX = {{-0.44f, -4.62f, -2.95f}, {8.04f, 0.46f, 1.84f}};
+static const box BOX = {{-0.44f, -4.62f, -2.95f}, {8.04f, 0.46f, 1.92f}};
 #endif
 static const int VAR = 13;
 static const float CELL = 0.0088f;
@@ -28,6 +28,9 @@ static const block BLOCK[] = {
 	{V(3.560f, -0.600f, -0.050f), V(0.150f, 0.075f, 0.330f),  0.120f, 0.020f, -0.060f, 1601, 0.55f, 2, 0, 0.95f, 0.008f, 0, 0.012f, 0},
 	{V(5.420f, -1.930f, 0.020f), V(0.120f, 0.100f, 0.290f), -0.160f, 0.050f, -0.050f, 1602, 0.60f, 2, 0, 0.90f, 0.006f, 0, 0, 0},
 	{V(6.640f, -2.640f, -0.180f), V(0.140f, 0.060f, 0.260f),  0.300f, -0.030f, -0.080f, 1603, 0.60f, 1, 0, 0.85f, 0.006f, 0, 0, 0},
+	// 靠镜头这边掉下来的：一块顺着层面溜到水边，右头泡在水里；一块碎的站在水当中
+	{V(7.130f, -3.385f, 1.470f), V(0.400f, 0.125f, 0.260f),  0.170f, 0.070f, -0.540f, 1604, 1.00f, 3, 0, 0.92f, 0, 0.03f, 0.020f, 0},
+	{V(7.740f, -3.520f, 1.330f), V(0.200f, 0.190f, 0.165f), -0.620f, 0.160f, 0.210f, 1605, 1.00f, 3, 0, 0.88f, 0, 0, 0.018f, 0},
 };
 static const int NB = sizeof(BLOCK) / sizeof(BLOCK[0]);
 
@@ -74,7 +77,7 @@ static float beds(v3 p) {
 			float out = L.out + 0.11f * (rnd(mixh(k + 3)) - 0.5f);
 			if (rnd(mixh(k + 4)) < L.miss) out -= 0.13f + 0.16f * rnd(mixh(k + 5));
 			const float z = p.z - F - out + 0.030f * facets(p, 0.33f, 1618 + j) + 0.10f * (rnd(mixh(k + 6)) - 0.5f) * (tw - 0.5f * (L.t0 + L.t1));
-			const float end = 0.56f + 0.62f * rnd1(j, 1605) - p.x + 0.05f * gn(p * V(2.0f, 3.0f, 3.0f), 1604);                                  // 左头：一层一层断在不同的地方，不是一刀切齐
+			const float end = j < 3 ? 0.56f + 0.30f * j - p.x + 0.05f * gn(p * V(2.0f, 3.0f, 3.0f), 1604) : -9.0f;                               // 左头最上头那几层：一层一层断在不同的地方，不是一刀切齐
 			d = std::fmin(d, smax(smax(smax(z * 0.95f, h, 0.014f), side, 0.010f), end * 0.9f, 0.012f));
 		}
 	}
@@ -106,7 +109,7 @@ static const float LEAN[NR][NS] = {
 	{0.62f, 0.58f, 0.66f, 0.60f, 0.52f, 0.64f, 0.60f, 0.56f, 0.62f, 0.0f},
 	{0.55f, 0.50f, 0.62f, 0.56f, 0.66f, 0.50f, 0.58f, 0.62f, 0.52f, 0.0f}};
 static const float CUT1[NS] = {0.46f, 0.40f, 0.62f, 0.44f, 0.58f, 0.52f, 0.40f, 0.60f, 0.46f, 0.50f}, CUT2[NS] = {-1.05f, -0.92f, -1.16f, -0.98f, -1.12f, -0.90f, -1.10f, -0.96f, -1.08f, -1.00f};       // 两排当中的缝在前后哪儿
-static const float EDGE[NS] = {1.36f, 1.46f, 1.08f, 1.60f, 0.78f, 1.44f, 1.12f, 0.90f, 1.42f, 1.46f};       // 靠镜头那一排探到哪儿：掉了几块。退得够远，底下那层的沿才晒得着
+static const float EDGE[NS] = {1.36f, 1.46f, 1.08f, 1.60f, 0.78f, 1.44f, 1.12f, 0.90f, 1.12f, 1.30f};       // 靠镜头那一排探到哪儿：掉了几块。退得够远，底下那层的沿才晒得着
 static const bool ONE[NS] = {false, false, false, true, false, false, false, false, false, true};                                   // 前后一整块，没有缝
 static const float BACK[NS] = {-2.42f, -2.58f, -2.30f, -2.62f, -2.36f, -2.55f, -2.28f, -2.50f, -2.60f, -2.44f};                 // 靠里收在哪儿
 static const int SLID = 5; static const float SLIP = 0.310f;              // 溜下去的是哪一级、溜了多远
@@ -118,7 +121,7 @@ static float ledge(v3 p, int i, int r, float* over) {
 	const float tz = 0.050f * (rnd1(h, 1621) - 0.35f);                    // 稍稍往镜头这边低
 	float y = a.y + HIGH[r][i] - a.tx * (p.x - xm) - tz * (p.z - (r == 0 ? 0.95f : r == 1 ? -0.25f : -1.75f));
 	y += (0.024f * gn(V(p.x * 1.6f, h * 3.1f, p.z * 1.3f), 1622) + 0.012f * gn(V(p.x * 5.0f, h * 3.1f, p.z * 4.0f), 1623)) * mix(1.0f, 0.45f, hew);
-	y -= 0.022f * w * bell(p.x - nose + 0.16f, 0.24f);                    // 脚磨出来的洼
+	y -= w * (0.018f * bell(p.x - nose + 0.30f, 0.26f) + 0.075f * sqr(step01(nose - 0.34f, nose + 0.06f, p.x)));      // 脚磨出来的洼，右沿磨成一道缓缓的滑面
 	float top = (p.y - y) * 0.99f; if (over) *over = p.y - y;
 	const float yaw = 0.30f * (rnd1(h, 1624) - 0.5f), l = LEAN[r][i];
 	const v3 J = norm(V(1.0f, -l, -yaw));
@@ -160,12 +163,12 @@ static float rock(v3 p) {
 	float b = beds(p);
 	b = smax(b, -2.62f - p.z + 0.06f * gn(p * 1.3f, 1638), 0.05f);
 	// 底下的石层不许高过踩的那一面：平台和底下平地是横着切过石层的
-	float cap = p.x < 2.7f ? p.y + 0.03f + 0.02f * gn(p * V(1.5f, 0, 1.5f), 1639) : p.x > 7.2f ? p.y - RISE + 0.03f : -9.0f;
+	float cap = p.x < 2.7f ? p.y + mix(0.030f, 0.095f, step01(1.95f, 2.25f, p.x)) + 0.02f * gn(p * V(1.5f, 0, 1.5f), 1639) : p.x > 7.2f ? p.y - RISE + 0.10f : -9.0f;
 	d = std::fmin(d, smax(b, cap, 0.02f));
 	// 磕碰：棱上
 	d += 0.018f * std::fmax(chips(p, 0.13f, 1641), 0.0f) * step01(-0.02f, 0.01f, d) + 0.007f * chips(p, 0.050f, 1642) * step01(-0.015f, 0.005f, d);
 	// 两头收进路基里
-	d = smax(d, dot(p - V(0.62f, -0.30f, 1.0f), norm(V(-0.90f, 0.40f, 0.14f))) + 0.05f * facets(p, 0.30f, 1643), 0.03f);
+	d = smax(d, std::fmin(dot(p - V(0.62f, -0.30f, 1.0f), norm(V(-0.90f, 0.40f, 0.14f))) + 0.05f * facets(p, 0.30f, 1643), p.y + 0.70f + 0.06f * facets(p, 0.30f, 1645)), 0.03f);      // 路基底下的石层一直铺到接缝
 	return smax(d, dot(p - V(7.56f, RISE - 0.20f, 0.96f), norm(V(0.872f, 0.310f, 0.300f))) + 0.05f * facets(p, 0.30f, 1644), 0.02f);
 }
 static float dig(v3) { return 0.0f; }
@@ -200,24 +203,41 @@ static float body(v3 p) { return G.at(p); }
 static float walk(v3 p);
 static float foot_worn(v3 p) { return worn_z(p.z); }
 static float FRESH(v3 p) { return 0.45f * SCAR.at(p); }
-#define FOOT(p) ((p).y - ramp((p).x) + 1.60f)
-static const float LOW = 0.05f;
+#define FOOT(p) ((p).y + 3.56f)                                       // 水面在这儿：贴着水的一道长苔
+static const float LOW = 0.20f;
 static const inkline INK[] = {{0, 0, 0, 0, 0, 0}};
 static float extra_skin(v3, float d, int) { return d; }
 static Paint extra_paint(v3, v3, float, float, float, int) { return {V(0.1f, 0.1f, 0.1f), 0.9f, 0.5f}; }
 #define ROCK_BED(p) (-deep_in(p))
-#define ROCK_LIP(p) (-walk(p))
+#define ROCK_LIP(p) (-over_tread(p))
+// 背着光的立面常年淌水，长满了黑苔，只有新崩的茬口和层面的沿口露着石头本来的颜色
+#define LAST_COAT(p, n, c) black_face(p, n, c)
+static float over_tread(v3 p);
+static void black_face(v3 p, v3 n, Paint& c);
 #include "stonework.hpp"
+static float over_tread(v3 p) {
+	float o = 9; int on = -1; steps(p, &on, &o);
+	if (on < 0) return -0.5f;
+	const int i = on / 10, r = on % 10;
+	if (i && p.x < STEP[i - 1].nose + NOSE[r][i - 1] - 0.06f) return -0.5f;      // 埋在上一级底下的那一段不是踏面
+	return std::fabs(o) < 0.5f ? o : -0.5f;
+}
 static float walk(v3 p) {
 	if (AT.kind == 3) return AT.e.y - BLOCK[AT.id].half.y;
 	if (AT.kind != 4) return p.y - ramp(p.x);
-	float o = 9; steps(p, nullptr, &o);
-	return std::fabs(o) < 0.5f ? o : -0.5f;
+	const float o = over_tread(p);
+	return o > -0.10f ? o * 0.25f : o;                                    // 雨和磕碰让面低了几厘米，还算踏面
+}
+static void black_face(v3 p, v3 n, Paint& c) {
+	if (AT.kind != 4 && AT.kind != 3) return;
+	const float turned = step01(0.62f, 0.10f, n.y + 0.10f * gn(p * 9.0f, 1651)), bare = std::fmax(step01(0.18f, 0.42f, gn(p * V(1.6f, 2.6f, 1.6f), 1652) + 0.30f * gn(p * 8.0f, 1653)), 0.8f * SCAR.at(p));
+	const float k = turned * mix(1.0f, 0.55f, bare);
+	c.alb = c.alb * mix(1.0f, 0.44f, k); c.rough = mix(c.rough, 0.82f, 0.6f * k);
 }
 extern "C" void grid_limb(float ox, float oy, float oz, float h, int nx, int ny, int nz, float* out) {
 	#pragma omp parallel for schedule(dynamic, 2)
 	for (int k = 0; k < nz; k++) for (int j = 0; j < ny; j++) for (int i = 0; i < nx; i++) {
 		v3 p = V(ox + i * h, oy + j * h, oz + k * h);
-		out[((size_t)k * ny + j) * nx + i] = std::fmax(filled(p), ramp(p.x) - 0.62f - 0.170f * (p.z + 2.7f) - p.y);          // 斜着切掉看不见的底
+		out[((size_t)k * ny + j) * nx + i] = std::fmax(filled(p), -3.76f - p.y);          // 泡在水里的底不要
 	}
 }

@@ -1,0 +1,8 @@
+{
+  "land": {"tex": "@STOCK@/tex", "path": false, "bank": false, "back": false, "water": -0.95, "water_z": [-60, -3]},
+  "bed": {"line": "-28,0 28,0", "gaps": [], "water": -0.95, "x": [-28, 28], "bare": true},
+  "dress": {"back": 70, "front": 0, "stones": 0, "seed": 31, "span": [-20, 20]},
+  "row": [["road_b", -24, 0], ["road_a", -20, 0], ["road_b", -16, 0], ["road_a", -12, 0], ["road_b", -8, 0], ["road_a", -4, 0], ["road_b", 0, 0], ["road_a", 4, 0], ["road_b", 8, 0], ["road_a", 12, 0], ["road_b", 16, 0], ["road_a", 20, 0], ["road_b", 24, 0], ["zc_verge_drain", -16, 0], ["zc_verge_pool", -8, 0], ["zc_verge_rut", 0, 0], ["zc_verge_drain", 8, 0], ["zc_verge_pool", 16, 0]],
+  "shots": [{"name": "verge_rut", "view": 10.5, "at": [0, 0, 0], "hero": [-2.6, 0.1], "wait": 6}, {"name": "verge_drain", "view": 10.5, "at": [8, 0, 0], "hero": [9.4, 0.1], "wait": 6}, {"name": "verge_pool", "view": 10.5, "at": [-8, 0, 0], "hero": [-9.6, 0.1], "wait": 6}],
+  "near": [{"name": "rut_near", "at": [0.6, -1.2, 4.5], "foot": 0.5}, {"name": "drain_near", "at": [7.4, -1.2, 4.5], "foot": 0.5}, {"name": "pool_near", "at": [-8.2, -1.2, 4.5], "foot": 0.5}]
+}

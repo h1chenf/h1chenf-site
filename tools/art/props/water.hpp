@@ -11,6 +11,9 @@ static std::once_flag WET_ONCE;
 #ifndef POND_LEAST
 #define POND_LEAST 0.0030f              // 浅过这个数的不算水洼，只是湿
 #endif
+#ifndef POND_SPILL
+#define POND_SPILL 3                    // 水边上有几格底下是空的就算漏；整片都是实地的（路前头的泥地）写大，别误伤
+#endif
 #ifndef POND_MOST
 #define POND_MOST 0.045f                // 深过这个数的存不住：水从石头缝里漏走，只剩底下这么一汪
 #endif
@@ -70,7 +73,7 @@ static void flood() {
 			int e = c + go[g];
 			if (WET.lev[e] < -8.0f && body(V(BOX.lo.x + (e % nx) * h, WET.lev[c] - 0.006f, BOX.lo.z + (e / nx) * h)) > 0.006f) spill++;
 		}
-		if (spill > 3) { for (int c : some) WET.lev[c] = -9.0f; dry += left * h * h; continue; }
+		if (spill > POND_SPILL) { for (int c : some) WET.lev[c] = -9.0f; dry += left * h * h; continue; }
 		all += left * h * h; WET.most = std::fmax(WET.most, deep - leak);
 	}
 	// 水面往石头底下伸几格：岸上细小的坑洼也接得上水。翻过一道坎就停
@@ -84,6 +87,13 @@ static void flood() {
 		}
 		WET.lev.swap(b);
 	}
+#ifdef POND_OWN                                                      // 自己定的水面（沟里、塘里的）：POND_OWN(x, z) 答这儿水有多高，没有就答 -9
+	#pragma omp parallel for schedule(dynamic, 4)
+	for (int k = 0; k < nz; k++) for (int i = 0; i < nx; i++) {
+		const float x = BOX.lo.x + i * h, z = BOX.lo.z + k * h, w = POND_OWN(x, z); float& l = WET.lev[(size_t)k * nx + i];
+		if (w > -8.0f && w > l && body(V(x, w, z)) > 0.0f) l = w;
+	}
+#endif
 	WET.x0 = BOX.lo.x; WET.z0 = BOX.lo.z; WET.h = h; WET.nz = nz; WET.nx = nx;
 	std::fprintf(stderr, "    水洼合起来 %.2f 平米，最深 %.1f 厘米；底下是空的、存不住的 %.2f 平米\n", all, WET.most * 100, dry);
 }

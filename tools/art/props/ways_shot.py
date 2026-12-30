@@ -23,11 +23,12 @@ def main(src, out, near=''):
         line, gaps, water = [pair(s) for s in b['line'].split()], [pair(s) for s in b.get('gaps', [])], b.get('water', -0.9)
         low = [pair(s) for s in b.get('low', [])]
         glb = out.replace('.json', '_bed.glb')
-        write_glb(glb, 'brown_mud_03', [('bed', bed(line, gaps, water, low=low))])
+        x0, x1 = b.get('x', [-16.0, 16.0])
+        write_glb(glb, 'brown_mud_03', [('bed', bed(line, gaps, water, x0=x0, x1=x1, low=low, bare=b.get('bare', False)))])
         items.append(dict(glb=glb, tex='@STOCK@/tex', at=[0, 0, 0], wet=b.get('wet', 0.6), lift=0.8, bump=b.get('bump', 0.8), name='bed'))
         d = q.pop('dress', None)
         if d:
-            X, Z, Y = ground(line, gaps, water, low=low)
+            X, Z, Y = ground(line, gaps, water, x0=x0, x1=x1, low=low, bare=b.get('bare', False))
             r = np.random.RandomState(d.get('seed', 1))
             high = lambda x, z: float(Y[np.abs(Z - z).argmin(), np.abs(X - x).argmin()])
             span = d.get('span', [-9.5, 9.5])
