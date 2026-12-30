@@ -132,8 +132,8 @@ class Kit:
 
     # ---------------- 摆 ----------------
 
-    def add(self, kind, pts, face, e0, e1, hb, ends=(None, None), piece='_a', tol=0.0022, dens=1.0, cols=None, seed=None, keep=False, under=1.0, deep=0.35, tips=20, cap=(1.0, 1.0), **kw):
-        s, c, t, a, b, L = curve(pts, face)
+    def add(self, kind, pts, face, e0, e1, hb, ends=(None, None), piece='_a', tol=0.0022, dens=1.0, cols=None, seed=None, keep=False, under=1.0, deep=0.35, tips=20, cap=(1.0, 1.0), fine=None, **kw):
+        s, c, t, a, b, L = curve(pts, face, fine or 0.022)          # fine：几厘米大的铁扣、提手，隔多少米取一个点；不写就照大件的，拐角会被抹掉
         n = np.zeros(len(s), NODE)
         x = s / L
         q = np.array(pts, float)
@@ -159,7 +159,7 @@ class Kit:
                     q['deep'] = wear * r_.uniform(0.06, 0.15) * least
         for j, q in enumerate(e):
             q['seed'] = q['seed'] or p['seed'] * 7 + j + 1
-        p.update(e=e, nodes=n, feats=[], piece=piece, tol=tol * self.thrift, dens=dens, cols=cols, keep=keep, under=under, deep=deep, tips=tips, cap=cap, id=len(self.parts))
+        p.update(e=e, nodes=n, feats=[], piece=piece, tol=tol * self.thrift, dens=dens, cols=cols, keep=keep, under=under, deep=deep, tips=tips, cap=cap, fine=fine or 0.010, id=len(self.parts))
         self.parts.append(p)
         return p
 
@@ -342,7 +342,7 @@ class Kit:
         p = self.parts[i]
         kind, n = p['kind'], p['nodes']
         Ln = p['L']
-        m = max(int(Ln / 0.010), 8) + 1
+        m = max(int(Ln / p['fine']), 8) + 1
         S = np.linspace(0, Ln, m)
 
         def ring_board(s, cols):

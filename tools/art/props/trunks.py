@@ -65,12 +65,33 @@ def band(k, pts, axis, inside, half, thick, leather=False, r=0.012, wob=0.0, **k
     return (k.strap if leather else k.iron)(P, F, half, thick, **kw)
 
 
-def buckle(k, at, out, up, w=0.030, h=0.026, r=0.0062, piece='_a'):
-    """方铁扣，当中一根舌头"""
+def buckle(k, at, out, up, w=0.030, h=0.026, r=0.0062, over=0.0, piece='_a'):
+    """方铁扣：at 是当中、皮条外皮上，out 朝外，up 朝上。一根舌头拴在底下那根梁上，从皮条的眼里穿出来，尖搭在上头那根梁上；over 是皮条在那儿比平时高出多少"""
     at, out, up = np.array(at, float), unit(np.array(out, float)), unit(np.array(up, float)); s = np.cross(up, out)
-    P = rounded([at + s * w * 0.2 + up * h, at + s * w + up * h, at + s * w - up * h, at - s * w - up * h, at - s * w + up * h, at + s * w * 0.1 + up * h], 0.008, 0.008) + out * 0.006
-    k.iron(P, np.repeat(out[None], len(P), 0), r, 0.010, piece=piece, tol=0.0025, mat=2)
-    k.iron([at - up * h + out * 0.006, at + out * 0.012, at + up * h * 1.15 + out * 0.010], out, 0.0045, 0.008, piece=piece, tol=0.0025, mat=2)
+    P = rounded([at + up * h, at + s * w + up * h, at + s * w - up * h, at - s * w - up * h, at - s * w + up * h, at + up * h], 0.009, 0.003) + out * 0.006
+    k.iron(P, np.repeat(out[None], len(P), 0), r, 0.010, piece=piece, tol=0.0012, mat=2, fine=0.004, ends=(hid(), hid()), round=0.0028)
+    k.iron([at - up * 0.004 + out * over, at + up * 0.006 + out * (over + 0.009), at + up * h * 0.75 + out * 0.0155, at + up * (h + 0.0075) + out * 0.0135], out, [0.0040, 0.0040, 0.0036, 0.0026], 0.0075, piece=piece, tol=0.0010, mat=2, fine=0.004, ends=(hid(), sawn(bev=0.002)))
+
+
+def stud(k, at, out, r=0.0095, piece='_a'):
+    """铆钉：蘑菇头，露在铁箍外头"""
+    at, out = np.array(at, float), np.array(out, float)
+    k.iron([at - out * 0.002, at + out * 0.0045, at + out * 0.0085], [0, 0, 1.0] if abs(out[2]) < 0.5 else X, [r, r * 0.92, r * 0.5], [2 * r, 1.84 * r, r], round=r * 0.55, tol=0.0025 if r > 0.008 else 0.0012, mat=3, ends=(hid(), sawn(bev=0.001)), piece=piece)
+
+
+def grip(k, at, out, side, up, reach=0.115, arm=0.066, rise=0.056, droop=0.0, half=0.017, clip=0.034):
+    """箱子头上的皮提手：一条厚皮，两头压扁了贴着板，各拿一只铁码压住，当中卷圆了，翘出来。
+    at 是两只铁码正当中、板面上，out 朝外，side 是提手顺着哪边，up 朝上；reach 半长、arm 伸出来多远、rise 翘多高（负的是耷拉着）、droop 当中往哪边歪"""
+    at, out, side, up = np.array(at, float), *[unit(np.array(q, float)) for q in (out, side, up)]
+    pt = lambda a, o, u: at + side * a + out * o + up * u
+    P = rounded([pt(reach + 0.020, 0.0040, 0), pt(reach - 0.012, 0.0042, 0.001), pt(reach * 0.74, arm * 0.36, rise * 0.24), pt(reach * 0.40 + droop, arm * 0.86, rise * 0.84), pt(droop, arm, rise), pt(-reach * 0.42 + droop, arm * 0.83, rise * 0.78), pt(-reach * 0.76, arm * 0.33, rise * 0.20), pt(-reach + 0.012, 0.0042, -0.001), pt(-reach - 0.020, 0.0040, 0)], 0.05, 0.006)
+    z = np.abs((P - at) @ side); w = np.clip((reach - 0.004 - z) / (reach * 0.42), 0, 1); w = w * w * (3 - 2 * w)
+    F = unit(out[None] * (1 - w)[:, None] + unit(out * 0.62 + up * np.copysign(0.78, rise))[None] * w[:, None])
+    k.strap(P, F, half * (1 - w) + 0.0115 * w, 0.0070 * (1 - w) + 0.0200 * w, tol=0.0014, fine=0.006, round=0.0045)
+    for a in (reach, -reach):                                            # 铁码：两只脚钉在板上，当中拱过去
+        Q = rounded([pt(a, 0.0026, -clip), pt(a, 0.0026, -half - 0.004), pt(a, 0.0110, -half + 0.001), pt(a, 0.0110, half - 0.001), pt(a, 0.0026, half + 0.004), pt(a, 0.0026, clip)], 0.004, 0.003)
+        k.iron(Q, out, 0.0135, 0.0050, tol=0.0010, mat=2, fine=0.004, round=0.0016)
+        for u in (-clip + 0.006, clip - 0.006): stud(k, pt(a, 0.0050, u), out, 0.0050)
 
 
 def corner(k, at, dx, dy, dz, l=0.075, w=0.020, t=0.005, **kw):

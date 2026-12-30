@@ -28,13 +28,10 @@ def make():
         band(k, [[x, -0.20, B + o], [x, UP - 0.040, B + o], [x, UP - 0.030, B + 0.010 + o], [x, UP + o, B + 0.010 + o], [x, UP + o, -B - 0.010 - o], [x, UP - 0.034, -B - 0.010 - o], [x, UP - 0.044, -B - o], [x, -0.14, -B - o]], X, [x, 0, 0], 0.0230, 0.0065, wob=0.002, mat=2)
         for z in (0.24, 0.02, -0.21):
             i = min(range(2), key=lambda j: abs(cap[j]['nodes']['c'][:, 2].mean() - z)); s, u, _ = k.inside(cap[i], [x, UP, z]); k.nail(cap[i], s, u, r=0.0105, up=0.0085, run=0, rust=0)
-    # 铆钉：蘑菇头，露在铁箍外头
-    def stud(at, out, r=0.0095):
-        at, out = np.array(at, float), np.array(out, float)
-        k.iron([at - out * 0.002, at + out * 0.0045, at + out * 0.0085], [0, 0, 1.0] if abs(out[2]) < 0.5 else X, [r, r * 0.92, r * 0.5], [2 * r, 1.84 * r, r], round=r * 0.55, tol=0.0025, mat=3, ends=(hid(), sawn(bev=0.001)))
+    # 铆钉露在铁箍外头
     for x in (-0.235, 0.225):
-        for z in (0.24, 0.02, -0.21): stud([x + rng.uniform(-0.003, 0.003), UP + 0.0055, z], Y)
-        for y in (0.085, 0.030): stud([x, y, B + 0.0060], Z)
+        for z in (0.24, 0.02, -0.21): stud(k, [x + rng.uniform(-0.003, 0.003), UP + 0.0055, z], Y)
+        for y in (0.085, 0.030): stud(k, [x, y, B + 0.0060], Z)
     # 箱角包铁
     for x in (1, -1):
         for z in (1, -1): corner(k, [x * (A + 0.011), UP + 0.0005, z * (B + 0.011)], -X * x, -Y, -Z * z, l=0.085 if x * z > 0 else 0.080, w=0.019)
