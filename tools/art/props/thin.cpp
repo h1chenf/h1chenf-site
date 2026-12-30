@@ -79,3 +79,32 @@ extern "C" int thin(int nv, float* V, int nf, int32_t* F, const float* W, int wa
 	for (size_t k = 0; k < P.size(); k++) V[k] = (float)P[k];
 	return n;
 }
+// 从 m 个方向望过去，每个三角看不看得见：dirs 每个方向六个数（指向镜头的、朝右的），px 画多细（米）。best 每个三角：0 = 哪儿都看不见，1 = 看得见，侧着露在边上的再大些（最大 1 + edgy）
+extern "C" void sight(int nv, const float* V, int nf, const int32_t* F, int m, const float* dirs, float px, float edgy, float* best) {
+	std::fill(best, best + nf, 0.0f);
+	#pragma omp parallel for schedule(dynamic, 1)
+	for (int w = 0; w < m; w++) {
+		const float *d = dirs + 6 * w, *r = d + 3, u[3] = {d[1] * r[2] - d[2] * r[1], d[2] * r[0] - d[0] * r[2], d[0] * r[1] - d[1] * r[0]};
+		std::vector<float> A(nv), B(nv), Z(nv); float a0 = 1e9f, b0 = 1e9f, a1 = -1e9f, b1 = -1e9f;
+		for (int i = 0; i < nv; i++) { const float* p = V + 3 * (size_t)i; A[i] = (p[0] * r[0] + p[1] * r[1] + p[2] * r[2]) / px; B[i] = (p[0] * u[0] + p[1] * u[1] + p[2] * u[2]) / px; Z[i] = p[0] * d[0] + p[1] * d[1] + p[2] * d[2]; a0 = std::min(a0, A[i]); a1 = std::max(a1, A[i]); b0 = std::min(b0, B[i]); b1 = std::max(b1, B[i]); }
+		const int W = (int)(a1 - a0) + 3, H = (int)(b1 - b0) + 3; std::vector<float> top((size_t)W * H, -1e9f), mine(nf, 0.0f);
+		for (int t = 0; t < nf; t++) {
+			int i = F[3 * t], j = F[3 * t + 1], k = F[3 * t + 2]; float ax = A[i] - a0, ay = B[i] - b0, bx = A[j] - a0, by = B[j] - b0, cx = A[k] - a0, cy = B[k] - b0, ar = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+			if (std::fabs(ar) < 1e-7f) continue;
+			int x0 = (int)std::ceil(std::min({ax, bx, cx})), x1 = (int)std::max({ax, bx, cx}), y0 = (int)std::ceil(std::min({ay, by, cy})), y1 = (int)std::max({ay, by, cy});
+			for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) {
+				float p = ((bx - x) * (cy - y) - (by - y) * (cx - x)) / ar, q = ((cx - x) * (ay - y) - (cy - y) * (ax - x)) / ar, s = 1 - p - q; if (p < 0 || q < 0 || s < 0) continue;
+				float& z = top[(size_t)y * W + x]; z = std::max(z, p * Z[i] + q * Z[j] + s * Z[k]);
+			}
+		}
+		for (int t = 0; t < nf; t++) {
+			const float *p = V + 3 * (size_t)F[3 * t], *q = V + 3 * (size_t)F[3 * t + 1], *s = V + 3 * (size_t)F[3 * t + 2]; float e[3], g[3], n[3]; for (int k = 0; k < 3; k++) e[k] = q[k] - p[k], g[k] = s[k] - p[k];
+			n[0] = e[1] * g[2] - e[2] * g[1]; n[1] = e[2] * g[0] - e[0] * g[2]; n[2] = e[0] * g[1] - e[1] * g[0]; float l = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]), c = l > 1e-12f ? (n[0] * d[0] + n[1] * d[1] + n[2] * d[2]) / l : 0;
+			if (c < -0.30f) continue;
+			float a = 0, b = 0, z = -1e9f; for (int k = 0; k < 3; k++) { int i = F[3 * t + k]; a += A[i] / 3; b += B[i] / 3; z = std::max(z, Z[i]); }
+			if (z >= top[(size_t)(int)(b - b0 + 0.5f) * W + (int)(a - a0 + 0.5f)] - 1.2f * px) mine[t] = 1 + edgy * std::max(0.0f, 1 - 1.4f * std::fabs(c));
+		}
+		#pragma omp critical
+		for (int t = 0; t < nf; t++) best[t] = std::max(best[t], mine[t]);
+	}
+}

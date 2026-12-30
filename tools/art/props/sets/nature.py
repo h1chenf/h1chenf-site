@@ -12,6 +12,7 @@
   twig   细枝的贴图细度乘几（不写 1）：枝子多的树写 0.55，省下来的地方给主干
   least  不跟主体连着的碎块，面数不到最大那块几成就扔掉（不写 0.02）；滚了一地单块石头的写小些
   careful、see、focus  减面怎么减（见 lib.py 的 mesh）。薄片、长茬多的木头写 careful='round'，轮廓准两成；只从正面看的大崖写 careful=True 加 see
+  strips 又宽又扁的一整片（泥滩）先裁成几截再摊，图才用得满；reach 贴图里的凹凸最多往里找多深（米，不写 0.03）
 """
 SETS = {
     'zc_stone': dict(size=2048, pieces=[
