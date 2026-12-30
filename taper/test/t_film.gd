@@ -48,6 +48,23 @@ func run(t: Node) -> void:
 		look.style[p[0]] = p[2]
 	look.tier = 0
 	look.apply()
+	# 水田倒影：开着有一台反过来的机位，关了就拆掉，来回开关不留东西；量帧从头到尾走得完
+	if room.stage.get("water") != null:
+		var w: Node3D = room.stage.water
+		await t.ticks(2)
+		t.ok(w.view != null and w.eye.global_position.y < w.top and absf(w.eye.global_position.y + m.cam.global_position.y - 2.0 * w.top) < 0.01, "倒影的机位在水面底下一样深的地方")
+		look.on["倒影"] = false
+		look.apply()
+		await t.ticks(2)
+		t.ok(w.view == null and w.find_children("*", "SubViewport", true, false).is_empty(), "关了倒影，那台机位拆干净")
+		look.on["倒影"] = true
+		look.apply()
+		await t.ticks(2)
+		t.ok(w.view != null, "再开又架起来")
+	m.args["measure"] = "quick"
+	await look.measure()
+	m.args.erase("measure")
+	t.ok(look.report.size() > look.PARTS.size() * 2 and look.measuring == "" and look.on.values().all(func(v: bool) -> bool: return v), "量帧走得完，量完开关回到原样", look.report.size())
 	# 架住：火星亮一下，十来格就灭
 	var lights: int = room.find_children("*", "OmniLight3D", false, false).size()
 	m.hero.parried.emit(Vector2(-7.0, 1.2))

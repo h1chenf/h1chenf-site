@@ -8,6 +8,7 @@ extends Node3D
 
 const SHADER: Shader = preload("res://rooms/film/shade/water.gdshader")
 const LAYER: int = 8                 ## 水自己在第 4 层：倒影里不画它
+const SEES: int = 1 | 2 | 16 | 32    ## 倒影里画哪几层：人和敌人、布景、草木（第 5 层）、远山和塔（第 6 层）。雨（第 3 层）不画
 const STEP: float = 1.0 / 16.0       ## 那一条的高矮按画面的十六分之一取整，免得镜头一推一拉就重开一张图
 
 var top: float = -0.55               ## 水面多高
@@ -96,16 +97,22 @@ func _apply() -> void:
 		view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		add_child(view)
 		eye = Camera3D.new()
-		eye.cull_mask = 1 | 2                # 布景和人；雨（第 3 层）和水自己（第 4 层）不画
+		eye.cull_mask = SEES
 		eye.environment = env
 		view.add_child(eye)
 		mat.set_shader_parameter("mirror", view.get_texture())
+		RenderingServer.viewport_set_measure_render_time(view.get_viewport_rid(), true)
 		_part = 0.0
 	elif not planar and view != null:
 		mat.set_shader_parameter("mirror", null)
 		view.queue_free()
 		view = null
 		eye = null
+
+
+## 倒影那一遍显卡花了几毫秒。它是单独一张图，不算在主画面的耗时里，量帧时要加上。
+func gpu() -> float:
+	return RenderingServer.viewport_get_measured_render_time_gpu(view.get_viewport_rid()) if view != null else 0.0
 
 
 func _process(_delta: float) -> void:
@@ -122,7 +129,7 @@ func _process(_delta: float) -> void:
 	var low: float = cam.frustum_offset.y - half
 	var need: float = clampf((edge - low) / cam.size + 0.02, STEP, 1.0)
 	need = minf(ceilf(need / STEP) * STEP, 1.0)
-	var full: Vector2 = Vector2(get_viewport().get_visible_rect().size)
+	var full: Vector2 = Vector2(get_viewport().get("size"))           # 窗口真有多少像素，不是界面用的那套坐标
 	if need > _part or need < _part - STEP * 1.5:
 		_part = need
 	var want: Vector2i = Vector2i(maxi(int(full.x * scale_), 16), maxi(int(full.y * scale_ * _part), 8))

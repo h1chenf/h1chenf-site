@@ -53,6 +53,7 @@ var style: Dictionary[String, bool] = {}         ## STYLE 里那几样这会儿�
 var rain: Rain
 var cost: Dictionary[String, float] = {}         ## 上回量出来的：每样花几毫秒
 var total: Vector2 = Vector2.ZERO                ## 上回量的：全关、全开各几毫秒
+var _tick: int = 0                               # 上一帧几时画完的（微秒）
 var measuring: String = ""
 var report: PackedStringArray = []
 var _post: ColorRect
@@ -197,7 +198,7 @@ func _process(delta: float) -> void:
 		var k: float = 1.0 + 0.10 * _noise.get_noise_1d(_t * 5.3 + i * 40.0) + 0.05 * _noise.get_noise_1d(_t * 17.0 + i * 9.0)
 		stage.lamps[i].light_energy = _lamp_energy[i] * k
 	rain.follow(cam.position.x)
-	_gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(main.get_viewport().get_viewport_rid()))
+	_gpu.append(_gpu_frame())
 	if _gpu.size() > 120:
 		_gpu.pop_front()
 	if visible and Engine.get_process_frames() % 6 == 0:
@@ -246,6 +247,14 @@ func gpu_now() -> float:
 	return _mid(_gpu)
 
 
+## 上一帧显卡花了几毫秒：主画面，加上水田倒影单独画的那一遍。
+func _gpu_frame() -> float:
+	var ms: float = RenderingServer.viewport_get_measured_render_time_gpu(main.get_viewport().get_viewport_rid())
+	if stage.get("water") != null:
+		ms += stage.water.gpu()
+	return ms
+
+
 func _mid(list: Array[float], at: float = 0.5) -> float:
 	if list.is_empty():
 		return 0.0
@@ -254,17 +263,21 @@ func _mid(list: Array[float], at: float = 0.5) -> float:
 	return s[mini(int(s.size() * at), s.size() - 1)]
 
 
-## 这会儿的开关下量一回：先空几帧，再记 TAKE 帧。返回 [居中的, 一百帧里最慢的]。
-func sample() -> Vector2:
-	var rid: RID = main.get_viewport().get_viewport_rid()
+## 这会儿的开关下量一回：先空几帧，再记 TAKE 帧。返回 [显卡居中的一帧, 一百帧里最慢的, 从头到尾一整帧居中的]，毫秒。
+## 显卡那两个数不含雨点自己的计算（那一步在画面开画之前）；一整帧的什么都含，但显卡很快时它量到的是处理器。
+func sample() -> Vector3:
 	var quick: bool = main.args.get("measure", "") == "quick"        # 云端只试跑一遍，不求数准
 	for i: int in 3 if quick else WARM:
 		await get_tree().process_frame
 	var got: Array[float] = []
+	var whole: Array[float] = []
+	_tick = Time.get_ticks_usec()
 	for i: int in 3 if quick else TAKE:
 		await get_tree().process_frame
-		got.append(RenderingServer.viewport_get_measured_render_time_gpu(rid))
-	return Vector2(_mid(got), _mid(got, 0.99))
+		got.append(_gpu_frame())
+		whole.append((Time.get_ticks_usec() - _tick) / 1000.0)
+		_tick = Time.get_ticks_usec()
+	return Vector3(_mid(got), _mid(got, 0.99), _mid(whole))
 
 
 ## 量一遍：全关起，一样一样往上加，记每加一样多花多少；再从全开一样一样单独关，记省下多少。
@@ -272,22 +285,27 @@ func measure() -> void:
 	if measuring != "":
 		return
 	var keep: Dictionary[String, bool] = on.duplicate()
+	# 量的时候不等屏幕、不限帧：显卡闲着会降频，画得慢，量出来的数会偏大
+	var sync: DisplayServer.VSyncMode = DisplayServer.window_get_vsync_mode()
+	var cap: int = Engine.max_fps
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
 	report = ["%s，%s，%s" % [RenderingServer.get_video_adapter_name(), "Forward+" if forward else "不是 Forward+，雾、反射、景深都没开", TIERS[tier]["name"]],
-		"画面 %d×%d，抗锯齿用 %s" % [main.get_viewport().size.x, main.get_viewport().size.y, AA[aa]], ""]
+		"画面 %d×%d，抗锯齿用 %s，%s" % [main.get_viewport().size.x, main.get_viewport().size.y, AA[aa], RenderingServer.get_current_rendering_driver_name()], ""]
 	for p: Array in PARTS:
 		on[p[0]] = false
 	apply()
 	measuring = "全关"
-	var base: Vector2 = await sample()
+	var base: Vector3 = await sample()
 	var last: float = base.x
-	report.append("全关：%.2f 毫秒" % base.x)
+	report.append("全关：%.2f 毫秒，最慢 %.2f，整帧 %.2f" % [base.x, base.y, base.z])
 	for p: Array in PARTS:
 		on[p[0]] = true
 		apply()
 		measuring = p[0]
 		queue_redraw()
-		var v: Vector2 = await sample()
-		report.append("加上%s：%.2f 毫秒（多 %.2f）" % [p[0], v.x, v.x - last])
+		var v: Vector3 = await sample()
+		report.append("加上%s：%.2f 毫秒（多 %.2f），最慢 %.2f，整帧 %.2f" % [p[0], v.x, v.x - last, v.y, v.z])
 		last = v.x
 	total = Vector2(base.x, last)
 	report.append_array(["", "全开：%.2f 毫秒" % last])
@@ -296,12 +314,14 @@ func measure() -> void:
 		apply()
 		measuring = p[0]
 		queue_redraw()
-		var v: Vector2 = await sample()
+		var v: Vector3 = await sample()
 		cost[p[0]] = last - v.x
-		report.append("单关%s：%.2f 毫秒（省 %.2f）" % [p[0], v.x, last - v.x])
+		report.append("单关%s：%.2f 毫秒（省 %.2f），整帧 %.2f" % [p[0], v.x, last - v.x, v.z])
 		on[p[0]] = true
 	on = keep
 	apply()
+	DisplayServer.window_set_vsync_mode(sync)
+	Engine.max_fps = cap
 	measuring = ""
 	queue_redraw()
 
