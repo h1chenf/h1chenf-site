@@ -102,6 +102,11 @@ extern "C" void grid(float ox, float oy, float oz, float h, int nx, int ny, int 
 		out[((size_t)k * ny + j) * nx + i] = body(V(ox + i * h, oy + j * h, oz + k * h));
 }
 
+extern "C" void ask(int n, const float* p, float* out) {      // 随便几个点，各离表面多远
+	#pragma omp parallel for schedule(static, 256)
+	for (int i = 0; i < n; i++) out[i] = body(V(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]));
+}
+
 // 把点挪到表面上；n3 给表面朝哪边
 extern "C" void settle(int n, float* p, float* nrm, float e, int rounds) {
 	#pragma omp parallel for schedule(static, 512)

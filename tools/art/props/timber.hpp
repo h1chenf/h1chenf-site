@@ -1,6 +1,7 @@
 // 老木头的皮：软的年轮烂掉、硬的凸出来；干裂的长缝往芯子里走；节疤把年轮挤开；脚下发黑往上洇。
 // 用它的 .cpp 先写好：
 //   frame(p)    那一点在这根木头里的位置：t 顺着长、a 和 b 横着（离芯子）
+//   grain(p)    同上，细纹用的；一件里有两根木头，各顺各的就在这儿分
 //   PITH        树芯偏在哪儿（锯出来的方料，芯子多半不在正中）
 //   KNOT[]      节疤：t、朝哪边（度）、多大
 //   SPLIT[]     干裂的长缝：朝哪边、从 t0 到 t1、多宽、多深
@@ -39,6 +40,16 @@ static inline float knot_at(const tim& q, float* rim) {
 }
 // 一圈里头：先软后硬，到头陡地断开。0 最软，1 最硬
 static inline float hard(float r, float w) { float f = r / w; f -= std::floor(f); return std::pow(f, 2.1f) * step01(1.0f, 0.94f, f); }
+// 没锯过的圆枝干面上看不见年轮，只有顺着长的丝：写 .cpp 时先 #define ROUND
+static inline float ringh(const tim& q, float r, float w, int s) {
+#ifdef ROUND
+	(void)r;
+	return sat(0.55f + 0.75f * gn(V(q.a * (1.1f / w), q.t * 1.3f, q.b * (1.1f / w)), s));
+#else
+	(void)q; (void)s;
+	return hard(r, w);
+#endif
+}
 
 // 干裂的长缝：顺着纹理走，中间宽两头尖，往芯子里楔进去
 static float cracks(float d, const tim& q) {
@@ -55,12 +66,25 @@ static float cracks(float d, const tim& q) {
 	return d;
 }
 
+// 大的沟脊：雨水顺着纹理冲出来的长沟，隔三五厘米一道，绕着节疤走。镜头里看得见的就是这个
+static float gullies(const tim& q) {
+	float bend = 0.022f * gn(V(q.t * 1.7f, 2.5f, 0), 541);
+	v3 u = V((q.a + bend) * 17.0f, q.t * 0.75f, (q.b - bend) * 17.0f);
+	float g = std::fabs(gn(u, 542) + 0.35f * gn(u * V(2.1f, 2.6f, 2.1f), 543)), w = step01(-0.30f, 0.30f, gn(V(q.a * 3.0f, q.t * 1.3f, q.b * 3.0f), 544));
+	return step01(0.17f, 0.0f, g) * mix(0.35f, 1.0f, w);
+}
+// 撕断的茬：一丛长刺。a、b 是横着的两向，big 一根多粗，tall 高低差多少
+static float spikes(float a, float b, float big, float tall, int s) {
+	cell c = worley(V(a / big, 0.5f, b / big) + V(gn(V(a * 24.0f, 0, b * 24.0f), s + 1), 0, gn(V(a * 24.0f, 5, b * 24.0f), s + 2)) * 0.35f, s, 0.85f);
+	return tall * (rnd(c.id) - 0.35f) - tall * 1.15f * c.f1;
+}
+// ==== 往下只管细处和颜色 ====
 static float wood_skin(v3 p, float d) {
-	tim q = frame(p);
+	tim q = grain(p);
 	float r = ringr(q), rim, kn = knot_at(q, &rim);
 	float wear = 0.55f + 0.45f * step01(-0.25f, 0.35f, gn(V(q.a * 5.0f, q.t * 1.3f, q.b * 5.0f), 521));
 	float R = RELIEF * wear * mix(1.0f, 0.35f, kn);
-	d += R * (1.0f - hard(r, RINGW)) + 0.30f * R * (1.0f - hard(r + 0.0013f, RINGW * 0.29f));
+	d += R * (1.0f - ringh(q, r, RINGW, 551)) + 0.30f * R * (1.0f - ringh(q, r + 0.0013f, RINGW * 0.29f, 552));
 	d -= 0.0040f * kn; d += 0.0050f * rim;                                             // 节疤硬，鼓着，外头一圈缝
 	// 纤维：一丝一丝顺着长；再有些短短的细裂
 	d += 0.0011f * gn(V(q.a * 170.0f, q.t * 5.0f, q.b * 170.0f), 523) + 0.0009f * gn(V(q.a * 330.0f, q.t * 12.0f, q.b * 330.0f), 524);
@@ -74,16 +98,16 @@ static float wood_skin(v3 p, float d) {
 
 static Paint wood_paint(v3 p, v3 n, float flow, float cave, float edge) {
 	Paint c;
-	tim q = frame(p);
-	float r = ringr(q), rim, kn = knot_at(q, &rim), h = hard(r, RINGW), h2 = hard(r + 0.0013f, RINGW * 0.29f);
+	tim q = grain(p);
+	float r = ringr(q), rim, kn = knot_at(q, &rim), h = ringh(q, r, RINGW, 551), h2 = ringh(q, r + 0.0013f, RINGW * 0.29f, 552);
 	// 风吹雨打多年，木头是银灰的；凸的亮，凹的积黑
-	float t = 0.265f * (0.62f + 0.46f * h + 0.16f * h2) * (1.0f + 0.22f * gn(V(q.a * 150.0f, q.t * 4.0f, q.b * 150.0f), 531) + 0.30f * fbm(V(q.a * 5.0f, q.t * 1.1f, q.b * 5.0f), 3, 532));
+	float t = 0.40f * (0.50f + 0.60f * h + 0.18f * h2) * (1.0f + 0.22f * gn(V(q.a * 150.0f, q.t * 4.0f, q.b * 150.0f), 531) + 0.30f * fbm(V(q.a * 5.0f, q.t * 1.1f, q.b * 5.0f), 3, 532));
 	t *= (1.0f + 0.60f * edge) * mix(1.0f, 0.18f, cave);
 	v3 a = mix(V(0.97f, 1.0f, 1.03f), V(1.14f, 1.0f, 0.82f), step01(-0.1f, 0.4f, gn(V(q.a * 4.0f, q.t * 1.7f, q.b * 4.0f), 533)) * 0.7f) * t;
 	a = mix(a, a * 0.45f, kn * 0.8f + 0.5f * rim);
 	// 潮气：从脚下、断头往里洇，边上一缕一缕的
 	float comb = gn(V(q.a * 60.0f, q.t * 1.8f, q.b * 60.0f), 534) + 0.6f * gn(V(q.a * 16.0f, q.t * 1.2f, q.b * 16.0f), 535);
-	float soak = sat(step01(0.30f, 0.72f, damp_at(p, q) + 0.30f * comb));
+	float soak = sat(step01(0.30f, 0.72f, damp_at(p, frame(p)) + 0.30f * comb));
 	a = mix(a, V(0.055f, 0.052f, 0.046f) * (0.75f + 0.8f * h + 0.9f * edge) * mix(1.0f, 0.4f, cave), 0.88f * soak);
 	float run = step01(0.55f, 1.3f, flow * (1.0f + 0.8f * comb));
 	a = a * mix(1.0f, 0.62f, run);

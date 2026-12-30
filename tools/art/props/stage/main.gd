@@ -5,7 +5,7 @@ extends Node3D
 ## 用法：godot --path tools/art/props/stage --rendering-method forward_plus --rendering-driver vulkan --resolution 1920x1080 --fixed-fps 60 -- --spec=<清单.json> --out=<文件夹>
 ## 清单：{"items": [{…}], "shots": [{…}], "ground": "套名"}
 ##   ground_y、ground_z：湿地在多高、最前头到哪儿（路面这类东西自己带断口，湿地退到它后头去）；pool：前头低处一片水，水面多高
-##   items：glb（路径，绝对的也行）、piece（哪一块，不写 = 全部）、at [x,y,z]、turn [左右转,前后倒,左右歪]（度）、scale、
+##   items：glb（路径，绝对的也行）、piece（哪一块，不写 = 全部）、at [x,y,z]、turn [左右转,前后倒,左右歪]（度）、scale、flip（左右翻过来）、
 ##          tex（贴图文件夹）、wet、damp（1 = 用湿痕图）、lift、leaf（镂空的草叶）、sway
 ##   shots：name、view（一屏竖着几米；平时 10.5，特写 7.875）、at [x, 脚下的 y]（画面里那块地的中间）、foot（脚在画面从下往上几成，默认 0.30）、
 ##          hero（[x, z]，不写就没有人）、lamp（[x,y,z] 点一盏灯）、rain（真假）、tilt、turn（镜头绕着看的角度，只有近看用）、size [宽,高]
@@ -140,7 +140,7 @@ func _put(it: Dictionary) -> void:
 	var turn: Array = it.get("turn", [0, 0, 0])
 	root.position = Vector3(at[0], at[1], at[2])
 	root.rotation_degrees = Vector3(turn[1], turn[0], turn[2])
-	root.scale = Vector3.ONE * float(it.get("scale", 1.0))
+	root.scale = Vector3.ONE * float(it.get("scale", 1.0)) * Vector3(-1.0 if it.get("flip", false) else 1.0, 1.0, 1.0)
 	var scene: Node = _glb(it["glb"])
 	var want: String = it.get("piece", "")
 	for m: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):

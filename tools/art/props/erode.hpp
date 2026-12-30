@@ -28,11 +28,11 @@ struct field {
 static field G;
 static bool WHOLE = false;           // 真 = 底也是封上的（能随便翻着摆的小块）；假 = 底埋在地里，不封
 
-// 先一大格一大格地问，离表面远的整格填一个数，挨着表面的才一小格一小格问
-template <class T> static void fill(field& f, v3 lo, v3 hi, float cell, T fn) {
+// 先一大格一大格地问，离表面远的整格填一个数，挨着表面的才一小格一小格问。slack = 形状函数答的远近可能虚报几倍（断口多的地方要给大些，不然漏掉一格一格的）
+template <class T> static void fill(field& f, v3 lo, v3 hi, float cell, T fn, float slack = 1.0f) {
 	f.size(lo, hi, cell);
 	const int M = 6;
-	const float far = M * f.h * 1.5f + 0.012f;
+	const float far = M * f.h * 1.5f * slack + 0.012f;
 	#pragma omp parallel for schedule(dynamic, 1) collapse(2)
 	for (int K = 0; K < f.nz; K += M) for (int J = 0; J < f.ny; J += M) for (int I = 0; I < f.nx; I += M) {
 		float c = fn(f.o + V(I + M * 0.5f, J + M * 0.5f, K + M * 0.5f) * f.h);

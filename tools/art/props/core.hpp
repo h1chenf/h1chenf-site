@@ -131,6 +131,11 @@ struct flowgrid {
 };
 static flowgrid FLOW;
 
+// ---------------- 地面上常用的（ground.hpp 用） ----------------
+
+struct slab { float x0, x1, z0, z1, thick, up, roll, pitch, sl, sr; };     // 一块石板：从哪儿到哪儿、多厚、比平地高多少、往哪边歪、左右两条缝斜多少
+struct chunk { float x, y, z, hx, hy, hz, yaw, pitch, roll; };             // 掉下去的一块：在哪、半宽半高半厚、怎么歪着
+
 // ---------------- 木头上常用的（timber.hpp 用） ----------------
 
 struct tim { float t, a, b; };                               // 在这根木头里的位置：顺着长、横着两个方向

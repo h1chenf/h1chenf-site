@@ -14,7 +14,14 @@ SETS = {
         dict(src='stone_c', faces=1900, dense=1.25, step=0.005, far=0.20, close=True, split=[-0.09, 0.40]),
     ]),
     'zc_road': dict(size=2048, pieces=[
-        dict(src='ground_a', faces=4800, dense=[1.0, 1.0, 0.45], step=0.010, far=0.40, window={0: (-0.012, 4.012), 1: (-0.64, 0.09), 2: (-1.10, 1.50)}, shift=[-2.0, 0, 0]),
+        dict(src=x, faces=5200, dense=[1.0, 1.0, 0.45], step=0.010, far=0.40, window={0: (-0.012, 4.012), 1: (-0.66, 0.09), 2: (-1.10, 1.56)}, shift=[-2.0, 0, 0], front=True) for x in ('ground_a', 'ground_b')
+    ]),
+    'zc_wood': dict(size=2048, pieces=[
+        dict(src='wood_a', faces=2200, dense=1.0, step=0.0055, far=0.25),
+        dict(src='wood_b', faces=3600, dense=1.0, step=0.0050, far=0.25),
+    ]),
+    'zc_tree': dict(size=2048, pieces=[
+        dict(src='tree_a', faces=5200, dense=1.0, step=0.009, far=0.45, thick=True, rain=(40000, 0.012, 260, 0.998)),
     ]),
 }
 
@@ -32,16 +39,37 @@ if __name__ == '__main__':
     say('形状淋好了')
     raw = []
     for s, p in zip(shapes, S['pieces']):
-        v, f = s.mesh(p['faces'], p['step'], close=p.get('close', False), window=p.get('window'))
+        v, f = s.mesh(p['faces'], p['step'], close=p.get('close', False), window=p.get('window'), front=p.get('front', False), thick=p.get('thick', False))
         say('%s：%d 个三角，%d 个点' % (p['src'], len(f), len(v)))
         raw.append((v, f))
-    laid = unwrap(raw, size, o.padding, density=[p['dense'] for p in S['pieces']])
+    twigs = [s.sweep(620.0 * size / 2048, 330.0 * size / 2048) if p.get('thick') else [] for s, p in zip(shapes, S['pieces'])]
+    keep = size
+    if any(twigs):                                            # 细枝一条一条码在右边和底下，粗的那截摊在左上角
+        every = [x for t in twigs for x in t]
+        while keep > size // 3:
+            put = shelve(every, size, keep, max(2, o.padding // 2))
+            if put:
+                break
+            keep -= size // 64
+        assert put, '细枝码不下'
+        say('细枝 %d 根，%d 个三角；左上角留 %d 像素给粗的' % (len(every), sum(len(x[1]) for x in every), keep))
+    laid = unwrap(raw, keep, o.padding, density=[p['dense'] for p in S['pieces']])
+    if any(twigs):
+        c = 0
+        for i, t in enumerate(twigs):
+            v, f, uv, src = laid[i]
+            V, F_, U, R = [v], [f], [uv * keep / size], [src]
+            nv, ns = len(v), int(src.max()) + 1
+            for x in t:
+                V.append(x[0]); F_.append(x[1] + nv); U.append((x[2] + put[c]) / size); R.append(x[4] + ns)
+                nv += len(x[0]); ns += int(x[4].max()) + 1; c += 1
+            laid[i] = (np.concatenate(V), np.concatenate(F_).astype(np.int32), np.concatenate(U).astype(np.float32), np.concatenate(R))
     say('展开了')
     parts, out = [], []
     for s, p, (v, f, uv, src) in zip(shapes, S['pieces'], laid):
         n = normals(v, f, src)
         t = tangents(v, f, uv, n)
-        s.rain()
+        s.rain(*p.get('rain', ()))
         parts.append(bake(s, v, f, uv, n, t, size * o.fine, rays=o.rays, ao_reach=p['far']))
         cut = [-1e9] + p.get('split', []) + [1e9]
         for x0, x1 in zip(cut[:-1], cut[1:]):

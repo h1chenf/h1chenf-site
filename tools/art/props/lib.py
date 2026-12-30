@@ -1,5 +1,5 @@
 """把编好的形状函数接进 Python：先看一眼、淋雨、建网格、展开、烘贴图、写 .glb。"""
-import ctypes as C, hashlib, json, os, struct, subprocess, sys
+import ctypes as C, hashlib, json, os, re, struct, subprocess, sys
 import numpy as np
 from PIL import Image
 
@@ -8,6 +8,16 @@ OUT = os.environ.get('TAPER_PROPS', '/tmp/taper-props')
 F = np.ctypeslib.ndpointer(np.float32, flags='C')
 I = np.ctypeslib.ndpointer(np.int32, flags='C')
 CUT = '// ==== 往下'          # .cpp 里这一行往上是大形：没改就用上次淋好的
+
+
+def big_shape(file, seen):
+    """管大形的那些字：这个文件里 CUT 往上的，加上它在那上头包进来的"""
+    s = open(os.path.join(HERE, file), encoding='utf8').read().split(CUT)[0]
+    for x in re.findall(r'#include "([^"]+)"', s):
+        if x not in seen:
+            seen.add(x)
+            s += big_shape(x, seen)
+    return s
 
 
 class Shape:
@@ -24,14 +34,11 @@ class Shape:
         L.raster.argtypes = [i, F, i, i, f, I, F]
         L.bake.argtypes = [i, F, F, f, f, i, f, F]
         L.look.argtypes = [i, i, f, f, f, f, f, f, i, i, F]
-        self.kept = None
+        src = big_shape(name + '.cpp', set())
+        os.makedirs(os.path.join(OUT, 'keep'), exist_ok=True)
+        path = self.kept = os.path.join(OUT, 'keep', '%s-%s.bin' % (name, hashlib.md5(src.encode()).hexdigest()[:10]))
         if hasattr(L, 'prepare'):
-            src = open(os.path.join(HERE, name + '.cpp'), encoding='utf8').read().split(CUT)[0]
-            src += ''.join(open(os.path.join(HERE, x), encoding='utf8').read() for x in ('core.hpp', 'erode.hpp'))
-            os.makedirs(os.path.join(OUT, 'keep'), exist_ok=True)
-            path = os.path.join(OUT, 'keep', '%s-%s.bin' % (name, hashlib.md5(src.encode()).hexdigest()[:10]))
             L.keep.argtypes = L.recall.argtypes = [C.c_char_p]
-            self.kept = path
             if not L.recall(path.encode()):
                 L.prepare()
                 for old in os.listdir(os.path.dirname(path)):
@@ -59,7 +66,7 @@ class Shape:
 
     # ---------------- 网格：形状函数直接落到游戏里跑的面数 ----------------
 
-    def mesh(self, faces, step=0.008, smooth=0.6, close=False, window=None):
+    def mesh(self, faces, step=0.008, smooth=0.6, close=False, window=None, front=False, thick=False):
         """faces = 要多少个三角；step = 问形状的格子多密（米）；smooth = 小于一格的起伏先抹掉，留给贴图"""
         import fast_simplification as fs
         from scipy.ndimage import gaussian_filter
@@ -71,7 +78,9 @@ class Shape:
         n = np.ceil((hi - lo) / step - 1e-3).astype(int) + 1 + 2 * pad
         o = lo - pad * step
         g = np.zeros(int(np.prod(n)), np.float32)
-        self.L.grid(*[float(x) for x in o], step, int(n[0]), int(n[1]), int(n[2]), g)
+        ask = self.L.grid_limb if thick else self.L.grid        # thick = 只要粗的那一截（细枝另外扫）
+        ask.argtypes = self.L.grid.argtypes
+        ask(*[float(x) for x in o], step, int(n[0]), int(n[1]), int(n[2]), g)
         g = g.reshape(n[2], n[1], n[0])
         if smooth:
             g = gaussian_filter(g, smooth, mode='nearest')
@@ -82,9 +91,109 @@ class Shape:
         if a < 0:
             f = f[:, ::-1].copy()
         v, f = biggest(v, f)
+        if front:                                              # 镜头只从前头、上头看：朝后、朝下的面不要
+            n = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
+            n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+            f = open_side(v, f, (n @ np.array([0.0, 0.34, 0.94])) > -0.35)
         v2, f2 = fs.simplify(v, f, target_count=faces, agg=4)
         v2, f2 = tidy(np.asarray(v2, np.float32), np.asarray(f2, np.int32))
         return v2, f2
+
+
+    # ---------------- 细枝：顺着走一圈一圈扫出来，面数全花在看得见的弯上 ----------------
+
+    def sweep(self, dens=620.0, dens_thin=330.0):
+        """返回 [(点, 三角, 条子上的位置（像素）, 条子多长多高, 拆开以前是哪个点)…]，一根枝一条"""
+        i, f = C.c_int, C.c_float
+        self.L.tubes.argtypes = [F, i]
+        self.L.around.argtypes = [i, F, F]
+        self.L.ask.argtypes = [i, F, F]
+        n = self.L.tubes(np.zeros(12, np.float32), 0)
+        T = np.zeros(n * 12, np.float32)
+        self.L.tubes(T, n)
+        T = T.reshape(n, 12)
+        out = []
+        for t in range(int(T[-1, 0]) + 1):
+            q = T[T[:, 0] == t]
+            kind, torn, till, end = int(q[0, 1]), q[0, 2] > 0, q[0, 3], q[-1, 8]
+            if kind == 0:
+                if till >= end:                                   # 整股都粗，网格已经建了
+                    continue
+                at = lambda x: np.array([np.interp(x, q[:, 8], q[:, k]) for k in range(12)])
+                w = q[q[:, 8] > till + 0.05]
+                w = np.concatenate([w[:-1:2], w[-1:]]) if len(w) > 5 else w
+                q = np.concatenate([at(till - 0.014)[None], at(till - 0.003)[None], w])      # 接口：头一圈缩在里头，第二圈正好接上
+            else:                                                 # 埋在母枝里头的那几点不要
+                d = np.zeros(len(q), np.float32)
+                self.L.ask(len(q), q[:, 4:7].astype(np.float32).copy(), d)
+                deep = -d > q[:, 7] * 1.35
+                k = 0
+                while k + 2 < len(q) and deep[k + 1]:
+                    k += 1
+                q = q[k:]
+            P, R, S, N = q[:, 4:7].astype(float), q[:, 7].astype(float), q[:, 8].astype(float), q[:, 9:12].astype(float)
+            K = np.gradient(P, axis=0)
+            K /= np.linalg.norm(K, axis=1, keepdims=True)
+            N -= K * np.einsum('ij,ij->i', N, K)[:, None]
+            N /= np.linalg.norm(N, axis=1, keepdims=True)
+            B = np.cross(K, N)
+            m, w = len(P), R.max()
+            sides = 8 if w > 0.034 else 6 if w > 0.017 else 5 if w > 0.0105 else 4
+            a = np.arange(sides + 1) * 2 * np.pi / sides
+            ask = np.stack([np.full(m * (sides + 1), t), np.repeat(S, sides + 1), np.tile(a % (2 * np.pi), m), np.repeat(R, sides + 1)], 1).astype(np.float32).copy()
+            r = np.zeros(len(ask), np.float32)
+            self.L.around(len(ask), ask, r)
+            r = r.reshape(m, sides + 1) * np.pi / (sides * np.sin(np.pi / sides))     # 棱柱比圆瘦，补回来
+            r[0] *= 0.80                                                                # 头一圈缩进去，藏在粗的那截里
+            v = P[:, None] + r[:, :, None] * (np.cos(a)[None, :, None] * N[:, None] + np.sin(a)[None, :, None] * B[:, None])
+            tip = P[-1] + K[-1] * R[-1] * (2.2 if torn else 1.3) + (N[-1] * R[-1] * 0.5 if torn else 0)
+            v = np.concatenate([v.reshape(-1, 3), np.repeat(tip[None], sides, 0)])
+            src = np.concatenate([(np.arange(m)[:, None] * sides + np.arange(sides + 1)[None] % sides).ravel(), np.full(sides, m * sides)])
+            thin = kind == 2 or w < 0.012
+            long = (dens_thin if thin else dens) * (S[-1] - S[0] + R[-1] * 2)
+            high = max(2 * np.pi * w * (dens_thin * 1.5 if thin else dens), 11.0)
+            u = np.concatenate([np.repeat((S - S[0]) / (S[-1] - S[0] + R[-1] * 2), sides + 1), np.ones(sides)]) * long
+            y = np.concatenate([np.tile(a / (2 * np.pi), m), (np.arange(sides) + 0.5) / sides]) * high
+            j, k = np.meshgrid(np.arange(m - 1), np.arange(sides), indexing='ij')
+            o = (j * (sides + 1) + k).ravel()
+            tri = np.concatenate([np.stack([o, o + sides + 1, o + 1], 1), np.stack([o + 1, o + sides + 1, o + sides + 2], 1)])
+            last = (m - 1) * (sides + 1) + np.arange(sides)
+            tri = np.concatenate([tri, np.stack([last, m * (sides + 1) + np.arange(sides), last + 1], 1)])
+            e = v[tri]
+            mid = e.mean(1) - np.repeat(P[:1], len(tri), 0)
+            out.append((v.astype(np.float32), tri.astype(np.int32), np.stack([u, y], 1), (long, high), src))
+        fix = 0
+        for z, (v, f, uv, sz, src) in enumerate(out):              # 面朝外：和离轴心的方向比一比
+            nn = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
+            ring = np.round(uv[:, 0], 4)
+            cen = {k: v[ring == k].mean(0) for k in np.unique(ring)}
+            c = np.array([(cen[ring[a]] + cen[ring[b]] + cen[ring[d]]) / 3 for a, b, d in f])
+            if np.einsum('ij,ij->', nn, v[f].mean(1) - c) < 0:
+                out[z] = (v, f[:, ::-1].copy(), uv, sz, src)
+                fix += 1
+        return out
+
+
+def shelve(strips, size, keep, pad=3):
+    """把一条条枝皮码进贴图：左上角 keep×keep 留给大块的，其余一排一排码。放不下返回 None"""
+    order = sorted(range(len(strips)), key=lambda i: -strips[i][3][1])
+    rooms = [[keep, 0, size, keep], [0, keep, size, size]]        # 右边一竖条、底下一整条
+    at = {}
+    for x0, y0, x1, y1 in rooms:
+        y = y0
+        while y < y1:
+            x, tall, any_ = x0, 0, False
+            for i in order:
+                w, h = strips[i][3][0] + 2 * pad, strips[i][3][1] + 2 * pad
+                if i in at or x + w > x1 or (tall and h > tall) or y + h > y1:
+                    continue
+                at[i] = (x + pad, y + pad)
+                x += w
+                tall, any_ = max(tall, h), True
+            if not any_:
+                break
+            y += int(np.ceil(tall))
+    return at if len(at) == len(strips) else None
 
 
 def signed(v, f):
@@ -101,6 +210,18 @@ def biggest(v, f, least=0.02):
     fl = lab[f[:, 0]]
     cnt = np.bincount(fl)
     return tidy(v, f[cnt[fl] >= cnt.max() * least])
+
+
+def open_side(v, f, ok, rounds=6):
+    """去掉背面的三角：连片的才去，零星几个朝后的留着，不然面上全是小洞"""
+    ok = ok.copy()
+    for _ in range(rounds):                                    # 挨着的点里多数看得见，这个三角就留下
+        s, c = np.zeros(len(v)), np.zeros(len(v))
+        for k in range(3):
+            np.add.at(s, f[:, k], ok)
+            np.add.at(c, f[:, k], 1)
+        ok = (s / np.maximum(c, 1))[f].mean(1) > 0.5
+    return f[ok]
 
 
 def tidy(v, f):
