@@ -1,0 +1,17 @@
+{
+  "ground": "monastery_stone_floor",
+  "ground_tex": "@STOCK@/tex",
+  "ground_tile": [2.0, 5.0],
+  "items": [
+    {"glb": "@STOCK@/models/dead_tree_trunk_02.glb", "tex": "@STOCK@/tex", "at": [-4.6, -0.02, -0.5], "turn": [0, 0, 0], "scale": 1.0},
+    {"glb": "@MODELS@/zc_wood.glb", "piece": "_a", "tex": "@TEX@", "at": [1.15, -0.03, -0.5], "turn": [0, 0, 0], "damp": 1, "wet": 0.45},
+    {"glb": "@MODELS@/zc_wood.glb", "piece": "_b", "tex": "@TEX@", "at": [3.3, 0.0, 0.1], "turn": [-4, 0, 0], "damp": 1, "wet": 0.45},
+    {"glb": "@MODELS@/zc_stone.glb", "piece": "_a", "tex": "@TEX@", "at": [-1.9, 0, -0.7], "turn": [0, 0, 0], "damp": 1, "wet": 0.45},
+    {"glb": "@MODELS@/zc_stone.glb", "piece": "_d", "tex": "@TEX@", "at": [5.0, -0.01, -0.2], "turn": [10, 0, 0], "damp": 1, "wet": 0.45}
+  ],
+  "shots": [
+    {"name": "w_play", "view": 10.5, "at": [0, 0, 0], "hero": [-0.2, 0.2]},
+    {"name": "w_near", "view": 3.0, "at": [1.35, 0, -0.4], "foot": 0.1, "tilt": 0.06, "dof": false},
+    {"name": "w_b", "view": 1.35, "at": [3.3, 0, 0.1], "foot": 0.3, "tilt": 0.12, "dof": false}
+  ]
+}
