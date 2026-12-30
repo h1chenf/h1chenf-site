@@ -44,6 +44,8 @@ func run(m: Node3D) -> void:
 	var acts: PackedStringArray = a.get("act", "").split(",", false)
 	var n: int = int(a.get("wait", "40"))
 	var soft: bool = "llvmpipe" in RenderingServer.get_video_adapter_name()      # 云端软件渲染一格要几秒：等的时候不画，只画最后二十格让雾攒匀
+	if soft:
+		Engine.max_fps = 0                   # 平时限六十帧，不画的时候也跟着限；云端用不着，放开了等得快
 	for i: int in n:
 		if soft:
 			RenderingServer.render_loop_enabled = i >= n - 20
