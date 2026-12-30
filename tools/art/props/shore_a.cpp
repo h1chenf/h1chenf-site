@@ -2,6 +2,7 @@
 // 左边一颗翘得最高，中间一颗薄，右边一颗断口最深。背光照亮的是每层往右斜下去的那片湿面，朝镜头的断口全黑。
 // 原点在路中线、走路的面上。水面 y = -0.90，台面 -0.60；z 1.58 往后、-0.60 往上空出来给路。两头都低在水里，跟旁边一块隔一道水沟。
 #include "core.hpp"
+#define FLOOR_Y -0.90f
 static const box BOX = {{-4.17f, -1.30f, 1.20f}, {4.17f, 0.16f, 4.05f}};
 #include "cliff.hpp"
 #include "scan.hpp"
@@ -59,7 +60,7 @@ static float fresh(v3 p) { return 0.45f * step01(0.10f, -0.02f, std::fmin(std::f
 static const coat& MAIN() { static const coat c("dark_rock_02", 0.55f, 1.25f, 12.0f, 0.3f, 0.6f, 1.0f, 0.55f); return c; }
 #include "dress.hpp"
 extern "C" void prepare() {
-	EDGE = 0.55f;
+	EDGE = 0.55f; PLUG = 0.05f;
 	quarry(BOX, {0.022f, 0.0085f, 1.5f, 900, 0.0009f, 0.060f, 1.0f}, base, [](v3 p, v3 n) { return (n.y > -0.25f ? 1.0f : 0.0f) * step01(WATER, WATER + 0.12f, p.y) * (1 - 0.7f * fresh(p)); });
 }
 // ==== 往下只管细处和颜色，改了不用重新淋雨 ====

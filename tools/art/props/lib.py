@@ -68,8 +68,9 @@ class Shape:
 
     # ---------------- 网格：形状函数直接落到游戏里跑的面数 ----------------
 
-    def mesh(self, faces, step=0.008, smooth=0.6, close=False, window=None, front=False, thick=False, least=0.02):
-        """faces = 要多少个三角；step = 问形状的格子多密（米）；smooth = 小于一格的起伏先抹掉，留给贴图；least = 面数不到最大那块几成的零碎不要"""
+    def mesh(self, faces, step=0.008, smooth=0.6, close=False, window=None, front=False, thick=False, least=0.02, see=(1, 1, 1)):
+        """faces = 要多少个三角；step = 问形状的格子多密（米）；smooth = 小于一格的起伏先抹掉，留给贴图；least = 面数不到最大那块几成的零碎不要；
+        see = 减面时三个方向各看重几倍：只从正面看的大件，左右、高低差一点就看得出，前后差一点看不出，写 (1, 1.4, 0.6)，同样的面数轮廓细得多"""
         import fast_simplification as fs
         from scipy.ndimage import gaussian_filter
         from skimage.measure import marching_cubes
@@ -89,16 +90,20 @@ class Shape:
         v, f, _, _ = marching_cubes(g, 0.0)
         v = (v[:, ::-1] * step + o).astype(np.float32)          # 出来是 z、y、x
         f = f[:, ::-1].astype(np.int32)
-        a = signed(v, f)
-        if a < 0:
+        q = v[f[np.random.default_rng(1).choice(len(f), min(len(f), 4000), replace=False)]]     # 面朝外：顺着面的朝向走一格，格子里的数该变大。不能拿体积的正负来认，只有一张皮的（泥滩）会认反
+        m, r = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]), (q.mean(1) - o) / step
+        m /= np.maximum(np.linalg.norm(m, axis=1, keepdims=True), 1e-12)
+        at = lambda x: g[tuple(np.clip(np.round(x[:, k]).astype(int), 0, n[k] - 1) for k in (2, 1, 0))]
+        if (at(r + 1.5 * m) - at(r - 1.5 * m)).sum() < 0:
             f = f[:, ::-1].copy()
         v, f = biggest(v, f, least)
         if front:                                              # 镜头只从前头、上头看：朝后、朝下的面不要
             n = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
             n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
             f = open_side(v, f, (n @ np.array([0.0, 0.34, 0.94])) > -0.35)
-        v2, f2 = fs.simplify(v, f, target_count=faces, agg=4)
-        v2, f2 = tidy(np.asarray(v2, np.float32), np.asarray(f2, np.int32))
+        see = np.asarray(see, np.float32)
+        v2, f2 = fs.simplify(v * see, f, target_count=faces, agg=4)
+        v2, f2 = tidy(np.asarray(v2, np.float32) / see, np.asarray(f2, np.int32))
         return v2, f2
 
 

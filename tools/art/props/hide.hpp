@@ -6,10 +6,14 @@
 //   wetfoot(p)          靠水、泥溅得到的地方（0 到 1）
 //   TONE                整块多深
 //   SHADE(p) DEEP(p)    可写可不写的宏：哪一片乘深浅几倍；哪儿黑到底（1 是全黑）
+//   CALM                可写可不写：扫描自己的深浅留几成（1 全留）。大件往下收到 0.6，先看见几大块，再看见花纹
 #pragma once
 #include "core.hpp"
 #include "dress.hpp"
 
+#ifndef CALM
+#define CALM 0.95f
+#endif
 static inline v3 face_of(v3 p) { return G.up(p, 0.040f); }
 
 static float hide_skin(v3 p) {
@@ -40,7 +44,7 @@ static Paint hide_paint(v3 p, v3 n, float flow, float ao, float cave, float edge
 	v3 N = face_of(p), M = N, q = turned(p, M);
 	float f = fresh(p), tone = MAIN().tone(q, M, 0), fine = FINE().tone(q, M, 0), s = lip(p), e = jut(G, p, 0.05f), wide = jut(G, p, 0.15f);
 	edge = sat(edge * 0.6f + sat(e * 1.8f)); cave = sat(std::fmax(cave, std::fmax(-e * 2.0f, -wide * 1.3f)));
-	float big = fbm(p * 0.55f, 3, 201), t = 0.46f * std::pow(tone, 0.95f) * std::pow(fine, 0.55f) * (1.0f + 0.30f * big);
+	float big = fbm(p * 0.55f, 3, 201), t = 0.46f * std::pow(0.40f, 0.95f - CALM) * std::pow(tone, CALM) * std::pow(fine, 0.55f) * (1.0f + 0.30f * big);
 	t = mix(t, t * 1.22f + 0.03f, f);
 #ifdef SHADE
 	t *= SHADE(p);                                                // 哪一片深、哪一片浅：正面照不到光，几层石头全靠这个分开

@@ -47,6 +47,24 @@ static void trim(field& f, float R, float least = 0.095f) {
 	#pragma omp parallel for
 	for (size_t i = 0; i < a.size(); i++) if (std::fabs(f.a[i]) < 0.25f) f.a[i] = std::max(f.a[i], 4.0f * R * (least - a[i]));
 }
+// 又窄又深的缝、里头的空肚子填上：比 2r 窄的口子，从口上算起只留 deep 深。不填的话网格从缝里钻进去，正面看是一块一块死黑的多边形，面数也白白花在看不见的地方
+static float PLUG = 0.09f;                                     // r（米）；窄缝留 0.8 r 深
+static void plug(field& f, float r) {
+	if (r <= 0) return;
+	field c; c.size(f.o, f.o + V(f.nx - 1.0f, f.ny - 1.0f, f.nz - 1.0f) * f.h, std::fmax(f.h, r / 3.2f));
+	auto each = [&](auto fn) {
+		#pragma omp parallel for schedule(static)
+		for (int k = 0; k < c.nz; k++) for (int j = 0; j < c.ny; j++) for (int i = 0; i < c.nx; i++) { float& a = c.a[((size_t)k * c.ny + j) * c.nx + i]; a = fn(a, c.o + V((float)i, (float)j, (float)k) * c.h); }
+	};
+	const int rounds = (int)std::ceil(r / c.h * 2.5f) + 5;
+	each([&](float, v3 p) { return f.at(p); }); redistance(c, rounds);
+	each([&](float a, v3) { return a - r; }); redistance(c, rounds);
+	#pragma omp parallel for schedule(static)
+	for (int k = 0; k < f.nz; k++) for (int j = 0; j < f.ny; j++) for (int i = 0; i < f.nx; i++) {
+		float& a = f.a[((size_t)k * f.ny + j) * f.nx + i];
+		if (a > -0.02f && a < 0.4f) a = std::fmin(a, c.at(f.o + V((float)i, (float)j, (float)k) * f.h) + 1.8f * r);
+	}
+}
 struct work { float rough, fine, slack; float per, bite, wide, run; };        // 大雨的格子、细格子（米）、形状函数虚报几倍；大雨一平米多少滴、一口多深、多宽、冲多远
 static inline double now_() { static const auto t0 = std::chrono::steady_clock::now(); return std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count(); }
 static inline void tell(const char* what) { if (std::getenv("TELL")) std::fprintf(stderr, "    %6.1f 秒 %s\n", now_(), what); }
@@ -61,13 +79,15 @@ template <class S, class T> static void quarry(const box& all, const work& k, S 
 	if (draft()) {
 		#pragma omp parallel for
 		for (size_t i = 0; i < near.a.size(); i++) near.a[i] += WORN.a[i];
-		G = std::move(near); trim(G, 0.085f); keep_big(G); redistance(G, 4); return;
+		G = std::move(near); plug(G, PLUG); trim(G, 0.085f); keep_big(G); redistance(G, 4); return;
 	}
 	redistance(near, 4);
 	soften(near, 2, 0.6f, [](v3) { return 1.0f; });
 	LOD_G = MAIN().lod(k.fine);
 	pour(G, B.lo, B.hi, k.fine, [&](v3 p) { return dress(base(p) + WORN.at(p), near, p); }, k.slack + 0.4f);
 	tell("细格子填完");
+	plug(G, PLUG);
+	tell("窄缝填浅");
 	drizzle(G, drops(B, k.per * 7.0f), 260, k.bite * 0.2f, k.fine * 2.7f, 0.65f, 0.012f, 2, where);
 	trim(G, 0.065f);
 	keep_big(G);

@@ -1,0 +1,91 @@
+{
+ "land": {
+  "tex": "@STOCK@/tex",
+  "path": false,
+  "bank": false,
+  "back": true,
+  "water": false
+ },
+ "items": [
+  {
+   "glb": "@MODELS@/zc_cliff_a.glb",
+   "tex": "@TEX@",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "damp": 1,
+   "wet": 0.6,
+   "grain": {
+    "tex": "@TEX@/zc_grain_dark_rock_02.png",
+    "tile": 2.0,
+    "bump": 0.7,
+    "tone": 0.55
+   }
+  },
+  {
+   "glb": "@LIB@/模型/zc_road.glb",
+   "tex": "@LIB@/贴图",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
+   "glb": "@MODELS@/zc_cliff_c.glb",
+   "tex": "@TEX@",
+   "at": [
+    0.3,
+    -0.6,
+    -8.0
+   ],
+   "damp": 1,
+   "wet": 0.6,
+   "far": {
+    "haze": 0.05,
+    "haze_foot": 0.42,
+    "haze_from": -0.6,
+    "haze_high": 2.6,
+    "haze_light": 0.15
+   },
+   "grain": {
+    "tex": "@TEX@/zc_grain_dark_rock_02.png",
+    "tile": 2.0,
+    "bump": 0.7,
+    "tone": 0.55
+   }
+  }
+ ],
+ "shots": [
+  {
+   "name": "c_play",
+   "view": 10.5,
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "hero": [
+    -1.6,
+    0.2
+   ],
+   "wait": 12
+  },
+  {
+   "name": "c_near",
+   "view": 4.5,
+   "at": [
+    0.6,
+    3.6,
+    -7.2
+   ],
+   "foot": 0.4,
+   "dof": false,
+   "wait": 12
+  }
+ ]
+}

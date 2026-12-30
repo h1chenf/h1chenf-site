@@ -2,7 +2,8 @@
 // 掉下来的一块卡在缺口底下的台子上。背光从右后来，照亮的是大板右边那道立棱和檐口。
 // 台面 y = -0.60，z 到 1.55 为止是平的（路压在上头），再往前是崖口。
 #include "core.hpp"
-static const box BOX = {{-4.24f, -8.60f, -1.70f}, {4.24f, -0.44f, 3.00f}};
+#define FLOOR_Y -8.60f
+static const box BOX = {{-4.62f, -8.60f, -1.70f}, {4.62f, -0.44f, 3.00f}};
 #include "cliff.hpp"
 #include "scan.hpp"
 
@@ -22,9 +23,10 @@ static const plane PEEL[] = { thru(V(0.98f, -0.20f, 0.05f), V(-0.55f, -5.6f, 1.6
 // 上沿磕掉的两口
 static const plane BITE1[] = { thru(V(-0.80f, -0.45f, -0.10f), V(-1.02f, -0.6f, 1.6f)), thru(V(0.78f, -0.55f, -0.2f), V(-0.30f, -0.6f, 1.7f)), thru(V(0.0f, -0.62f, -0.78f), V(-0.7f, -0.95f, 1.80f)) };
 static const plane BITE2[] = { thru(V(-0.85f, -0.35f, -0.2f), V(2.15f, -0.6f, 1.6f)), thru(V(0.55f, -0.75f, -0.3f), V(3.10f, -0.62f, 1.7f)), thru(V(0.1f, -0.45f, -0.89f), V(2.6f, -0.82f, 1.62f)) };
-// 两头往里折成缝
+// 两头往里折成缝，后头那条边一级一级进进出出，跟旁边一块插得上
 static const plane LEFT = thru(V(-0.92f, 0.03f, 0.39f), V(-3.56f, -2.0f, 1.62f)), RIGHT = thru(V(0.95f, 0.04f, 0.31f), V(3.58f, -2.0f, 1.70f));
 
+static float sides(v3 p) { return std::fmax(std::fmax(out(p, LEFT) + 0.42f * (notches(p.y, 1.75f, 25) - 0.4f), out(p, RIGHT) + 0.40f * (notches(p.y + 0.6f, 1.45f, 29) - 0.4f)), std::fabs(p.x) - 4.12f - 0.34f * notches(p.y + (p.x > 0 ? 3.1f : 0.0f), 1.3f, 35)); }
 static const lumpq FALLEN = knock({{2.95f, -2.86f, 1.18f}, {0.66f, 0.40f, 0.46f}, 0.35f, 0.18f, -0.50f, 11});
 static const lumpq SMALL[] = { knock({{2.02f, -3.20f, 1.42f}, {0.25f, 0.17f, 0.22f}, -0.5f, 0.1f, 0.3f, 23}), knock({{3.42f, -3.42f, 1.45f}, {0.21f, 0.14f, 0.18f}, 0.9f, -0.2f, 0.1f, 29}), knock({{2.36f, -3.25f, 1.72f}, {0.12f, 0.09f, 0.11f}, 0.2f, 0.3f, -0.2f, 37}) };
 
@@ -32,7 +34,7 @@ static const lumpq SMALL[] = { knock({{2.02f, -3.20f, 1.42f}, {0.25f, 0.17f, 0.2
 static float broken(v3 p) {
 	float g = std::fmin(std::fabs(inside(p, GAP, 4)), std::fmin(std::fabs(inside(p, GAP2, 4)), std::fabs(inside(p, PEEL, 3))));
 	g = std::fmin(g, std::fmin(std::fabs(inside(p, BITE2, 3)), std::fabs(inside(p, BITE1, 3))));
-	g = std::fmin(g, std::fmin(std::fabs(out(p, LEFT)), std::fabs(out(p, RIGHT))) + 0.25f);
+	g = std::fmin(g, std::fabs(sides(p)) + 0.12f);
 	g = std::fmin(g, std::fabs(out(p, SLAB[1])) + 0.20f);
 	return sat(step01(0.70f, 0.10f, g) + 0.5f * step01(0.20f, 0.42f, gn(p * V(0.55f, 0.8f, 0.55f) + V(2, 0, 7), 95)));
 }
@@ -45,14 +47,16 @@ static float form(v3 z) {
 	d = carve(d, inside(z, PEEL, 3), 0.02f);
 	d = carve(d, inside(z, BITE1, 3), 0.02f);
 	d = carve(d, inside(z, BITE2, 3), 0.02f);
-	return smax(smax(d, out(z, LEFT), 0.03f), out(z, RIGHT), 0.03f);
+	return smax(d, sides(z), 0.03f);
 }
 static float base(v3 p) {
 	v3 w = warped(p, 1.9f, 0.10f, 1);
-	float top = p.y - SHELF - 0.018f * gn(p * V(1.6f, 0, 1.6f), 9) - 0.10f * step01(1.62f, 2.5f, p.z);         // 崖口往外低一点，雨往外淌
+	// 崖口往外低一点，雨往外淌；路压不到的那一条，上沿一截一截地崩掉了，高高低低
+	float gone = 0.36f * sat(1.5f * notches(p.x + 20.0f + 0.12f * gn(p * 1.3f, 12), 0.92f, 47) - 0.55f);
+	float top = p.y - SHELF - 0.018f * gn(p * V(1.6f, 0, 1.6f), 9) + 0.12f * step01(1.62f, 2.4f, p.z) + gone * step01(1.62f, 1.76f, p.z + 0.05f * gn(p * 2.3f, 13));
 	float below = SHELF - p.y;
 	float d = cracked(w, S, form);
-	static const fan F1 = {-3.40f, -1.30f, 5, 2, 0.34f, 5.0f, 0.05f, 31};
+	static const fan F1 = {-3.40f, -1.30f, 5, 2, 0.30f, 5.0f, 0.05f, 31};
 	if (d < 0.8f && d > -0.8f) d += fan_d(w.x, below, F1);
 	float y = bed(p);
 	d += 0.20f * step01(-5.02f, -5.10f, y) * step01(-6.9f, -5.3f, y) * step01(-0.35f, 0.15f, gn(p * V(0.45f, 0.2f, 0.4f) + V(3, 0, 0), 75));              // 底下一级坎，坎下头缩进去
@@ -73,13 +77,13 @@ static float zone(v3 p) { return 0.10f + 0.90f * step01(0.02f, 0.26f, gn(V(p.x *
 static const coat& MAIN() { static const coat c("marble_cliff_04", 0.80f, 1.0f, -5.0f, 2.2f, 1.0f); return c; }
 #include "dress.hpp"
 extern "C" void prepare() {
-	quarry(BOX, {0.030f, 0.0110f, 1.5f, 500, 0.0011f, 0.100f, 1.5f}, base, [](v3 p, v3 n) {
+	quarry(BOX, {0.030f, 0.0110f, 3.0f, 500, 0.0011f, 0.100f, 1.5f}, base, [](v3 p, v3 n) {
 		return (n.y > -0.25f ? 1.0f : 0.0f) * (1.0f - 0.80f * fresh(p)) * step01(1.30f, 1.70f, p.z + 4.0f * step01(-0.75f, -1.6f, p.y)) * zone(p); });
 }
 // ==== 往下只管细处和颜色，改了不用重新淋雨 ====
 static float body(v3 p) { return G.at(p); }
 static const coat& FINE() { static const coat c("rock_face_03", 0.25f, 1.0f, 20.0f, 0, 0, 0.8f, 0.3f); return c; }
-static const float TONE = 1.25f;
+static const float TONE = 1.0f;
 static float lip(v3 p) {                                      // 水从崖口往下挂；缺口底下那个台子的边又是一道
 	float s = SHELF - p.y;
 	if (inside(p, GAP, 4) < 0.25f || (p.x > 1.7f && p.y < -1.3f)) s = p.y < -3.35f ? -3.35f - p.y : 99.0f;

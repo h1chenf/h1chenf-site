@@ -3,6 +3,7 @@
 //   earth 型的 MAIN()（dress.hpp 前头）、FINE()
 //   under(p)      离地皮往下几米（土层：头一层是带草根的黑土，底下是黄土，再底下泡着水）
 //   wet_at(p)     水浸到几成（0 到 1）
+//   要自己写 skin、paint 的先写 #define OWN_SOIL
 #pragma once
 #include "hide.hpp"
 static Paint soil_paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
@@ -22,5 +23,7 @@ static Paint soil_paint(v3 p, v3 n, float flow, float ao, float cave, float edge
 	c.damp = sat(0.18f + 0.80f * wet + 0.35f * sat(flow) + 0.20f * cave - 0.15f * dry);
 	return c;
 }
+#ifndef OWN_SOIL
 static float skin(v3 p) { return hide_skin(p); }
 static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) { return soil_paint(p, n, flow, ao, cave, edge); }
+#endif

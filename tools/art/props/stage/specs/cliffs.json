@@ -39,7 +39,7 @@
    "glb": "@MODELS@/zc_cliff_b.glb",
    "tex": "@TEX@",
    "at": [
-    -2,
+    -5.4,
     -0.6,
     -8
    ],
@@ -63,9 +63,9 @@
    "glb": "@MODELS@/zc_cliff_c.glb",
    "tex": "@TEX@",
    "at": [
-    6,
+    4.6,
     -0.6,
-    -8
+    -8.5
    ],
    "damp": 1,
    "wet": 0.6,
@@ -82,16 +82,6 @@
     "bump": 0.7,
     "tone": 0.55
    }
-  },
-  {
-   "glb": "@STOCK@/models/boulder_01.glb",
-   "tex": "@STOCK@/tex",
-   "at": [
-    5.4,
-    -0.8,
-    1.6
-   ],
-   "wet": 0.6
   }
  ],
  "shots": [
@@ -127,7 +117,7 @@
    "name": "b_near",
    "view": 4.5,
    "at": [
-    -1.0,
+    -3.4,
     3.0,
     -7
    ],
@@ -139,11 +129,23 @@
    "name": "c_near",
    "view": 4.5,
    "at": [
-    6.2,
-    4.6,
-    -7
+    4.9,
+    5.0,
+    -7.4
    ],
    "foot": 0.4,
+   "dof": false,
+   "wait": 12
+  },
+  {
+   "name": "a_near",
+   "view": 5.5,
+   "at": [
+    -0.4,
+    -2.6,
+    2.0
+   ],
+   "foot": 0.45,
    "dof": false,
    "wait": 12
   }
