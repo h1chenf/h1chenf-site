@@ -46,9 +46,9 @@ static float ash_top(v3 p, bool cut) {
 }
 // 迎风的右头：风撞上石头往下翻，灰站不到石头跟前，隔着一道空当堆起一条低低的坎，绕着石头脚弯过去。它朝着光，是这件里最亮的灰
 static float bank(v3 p) {
-	const float r = hull(into(V(p.x, 0.10f, p.z) - ONE, 0.16f, 0.0f, 0.0f), H, 9, 0.14f) + 0.055f * gn(p * V(1.9f, 0, 1.9f), 57) + 0.016f * gn(p * V(6.0f, 0, 6.0f), 59), a = std::atan2(p.z + 0.10f, p.x - 0.45f);      // a：0 正右，往跟前是正
-	const float h = 0.158f * step01(1.45f, 0.55f, std::fabs(a - 0.12f)) * (1.0f + 0.30f * gn(p * V(2.1f, 0, 2.1f), 58)), at = 0.150f + 0.05f * a;      // 坎要长、要矮、顶上平着走：尖尖的一小堆是坟
-	return h - (r < at ? 0.95f * (at - r) : 0.40f * std::fmax(r - at - 0.03f, 0.0f)) - 0.012f - 0.30f * sqr(std::fmax(p.x - 1.36f, 0.0f) / 0.38f) + 0.016f * gn(p * V(3.6f, 0, 3.6f), 60);
+	const float r = hull(into(V(p.x, 0.10f, p.z) - ONE, 0.16f, 0.0f, 0.0f), H, 9, 0.14f) + 0.055f * gn(p * V(1.9f, 0, 1.9f), 57) + 0.042f * gn(p * V(5.0f, 0, 5.0f), 59) + 0.012f * gn(p * V(15.0f, 0, 15.0f), 61), a = std::atan2(p.z + 0.10f, p.x - 0.45f);      // a：0 正右，往跟前是正
+	const float h = 0.158f * step01(1.02f, 0.42f, std::fabs(a - 0.52f)) * (1.0f + 0.30f * gn(p * V(2.1f, 0, 2.1f), 58)), at = 0.150f + 0.05f * a;      // 坎要长、要矮、顶上平着走：尖尖的一小堆是坟。只堆在跟前这半边，绕到后头合成一圈，当中一个黑坑，是个水盆
+	return h - (r < at ? 0.95f * (at - r) : 0.37f * std::pow(std::fmax(r - at - 0.02f, 0.0f), 0.90f)) - 0.012f - 0.09f * sqr(std::fmax(p.x - 1.36f, 0.0f) / 0.38f) + 0.020f * gn(p * V(3.6f, 0, 3.6f), 60);
 }
 static float ash_d(v3 p) {
 	float d = (p.y - ash_top(p, true)) * 0.78f;
@@ -117,9 +117,9 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 	Paint c; float a, b, cut = cutface(p, n); pock(p, 13.0f, 821, 0.10f, &a); pock(p, 27.0f, 831, 0.60f, &b);
 	float t = 0.600f * (1.0f + 0.22f * fbm(p * 5.0f, 3, 191) + 0.20f * gn(p * 90.0f, 192)) * (1.0f + 0.5f * edge) * mix(1.0f, 0.45f, cave);
 	t *= mix(1.0f - 0.22f * a - 0.12f * b, 1.0f + 0.85f * layers(p), cut);
+	t *= mix(0.22f, 1.0f, step01(0.030f, 0.150f, p.y + 0.055f * gn(p * V(5.0f, 0, 5.0f), 194) + 0.030f * gn(p * V(17.0f, 0, 17.0f), 195)));      // 脚下吃饱了水，黑一圈，跟泥地接得上
 	c.alb = V(1.0f, 0.99f, 0.97f) * t;
-	float wet = sat(0.18f + 0.30f * gn(p * 4.0f, 193) + 0.30f * a + 0.6f * step01(0.10f, 0.0f, p.y));      // 灰吃水，面上是哑的，只有脚下湿成一圈黑
-	c.rough = mix(0.96f, 0.70f, wet); c.damp = 0.55f * wet;
+	c.rough = 0.97f; c.damp = 0.10f + 0.10f * a;                                              // 灰吃水，湿了也是哑的：写湿了反光，脚下反而亮一圈
 	return c;
 }
 #include "kernels.hpp"

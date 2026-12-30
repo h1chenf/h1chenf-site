@@ -175,16 +175,19 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 	if (w > 0.0f) {
 		// 磨光的石头：看得见里头的层，一道深一道浅顺着弯过去；老水位留下两道淡印子
 		float lay = 0.26f * gn(V(1.7f, bed(p) * 11.0f, 0.3f), 191) + 0.16f * gn(V(2.7f, bed(p) * 37.0f, 1.3f), 192) + 0.14f * fbm(p * 9.0f, 3, 193);
-		v3 a = V(1.0f, 0.99f, 0.96f) * (0.215f * (1.0f + lay)) * (1.0f + 0.30f * edge) * mix(1.0f, 0.55f, cave);
+		v3 a = V(1.0f, 0.99f, 0.96f) * (0.155f * (1.0f + lay)) * (1.0f + 0.30f * edge) * mix(1.0f, 0.55f, cave);
 		a = a * mix(1.0f, 0.66f, step01(0.35f, 0.65f, dot(n, V(0.45f, 0.55f, -0.70f))));            // 朝着光的那片压一压，不然一片白：亮的尖顶坐在黑底上是雪山
 		a = a * mix(1.0f, 0.62f, step01(0.05f, 0.40f, gn(p * V(3.2f, 5.0f, 3.2f), 196) + 0.35f * step01(0.30f, 0.05f, p.y)));      // 常年湿着的地方长了一层黑膜，一片一片
 		a = mix(a, V(0.52f, 0.52f, 0.50f) * mix(1.0f, 0.66f, step01(0.35f, 0.65f, dot(n, V(0.45f, 0.55f, -0.70f)))), 0.85f * veins(p));
 		c.alb = mix(c.alb, a, w);
-		float slick = step01(-0.30f, 0.35f, gn(V(p.x * 9.0f, p.y * 3.0f, p.z * 9.0f), 194));        // 水一缕一缕挂着，不是一整面镜子
-		c.rough = mix(c.rough, mix(0.84f, 0.60f, slick), w); c.damp = mix(c.damp, mix(0.45f, 0.85f, slick), w);
+		// 干的地方要哑：逆光擦着湿面过来，反光一亮，颜色再深也是一片白，层纹全看不见。水只剩几缕，顺着窝往下挂
+		float slick = step01(0.12f, 0.42f, gn(V(p.x * 5.0f - p.y * 4.0f, p.y * 3.0f, p.z * 13.0f), 194) + 0.35f * cave);
+		c.rough = mix(c.rough, mix(0.95f, 0.62f, slick), w); c.damp = mix(c.damp, mix(0.08f, 0.70f, slick), w);
 	}
-	// 石头是一层一层长的：细细的黑层缝从刷过的面一直接到断面上，两样才是同一块石头
-	c.alb = c.alb * (1.0f - 0.46f * step01(0.30f, 0.52f, gn(V(4.7f, bed(p) * 21.0f + 0.25f * gn(p * 1.9f, 197), 2.3f), 195)));
+	// 石头是一层一层长的：层有深有浅，当中夹着细细的黑层缝，从刷过的面一直接到断面上，两样才是同一块石头。水刷出来的窝把层切开，弯成一圈一圈的纹
+	const float y = bed(p) + 0.022f * gn(p * 1.9f, 197) + 0.004f * gn(p * 11.0f, 198), q = y * 15.0f, big = y * 7.0f; const int i = (int)std::floor(q); const float u = q - i;
+	const float at = mix(0.25f, 0.75f, rnd1(i, 301)), wid = mix(0.05f, 0.30f, sqr(rnd1(i, 302))), dark = mix(0.30f, 0.72f, rnd1(i, 303)), ib = std::floor(big), ub = big - ib;
+	c.alb = c.alb * mix(mix(0.62f, 1.22f, rnd1((int)ib, 304)), mix(0.62f, 1.22f, rnd1((int)ib + 1, 304)), step01(0.86f, 1.0f, ub)) * (1.0f - dark * step01(wid, wid * 0.55f, std::fabs(u - at)));
 	return c;
 }
 #include "kernels.hpp"
