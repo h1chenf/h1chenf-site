@@ -3,6 +3,9 @@
 // 影子靠橇头认：前头两根弯木头翘起来一米一，一前一后错开，头上横绑一根木头连着，拖绳就拴在横木当中，断了，垂下来拖在地上；石头又短又高，朝天的那个大角崩没了，不是一口长箱子。石头身上什么也不绑。
 // 屁股底下还垫着一根滚木。
 #include "core.hpp"
+#ifndef LEAN
+#define LEAN 9.0f
+#endif
 static const box BOX = {{-1.86f, -0.14f, -1.10f}, {2.16f, 1.62f, 1.26f}};
 #ifndef CELL
 #define CELL 0.0062f
@@ -39,10 +42,10 @@ static float marks(const ash& s, v3 q, v3 u, float d) {
 }
 static void lay() {
 	{	// 石头：长一米零四、高八十六，长不到高的一又四分之一
-		ash& s = crag(V(0.355f, 0.712f, 0.0f), V(0.54f, 0.44f, 0.42f), {{V(1, 0.05f, 0.06f), 0.515f}, {V(-1, 0.07f, -0.05f), 0.525f}, {V(0.05f, 1, 0.04f), 0.425f}, {V(-0.04f, -1, 0), 0.430f}, {V(0.04f, 0.06f, 1), 0.400f}, {V(0, 0.05f, -1), 0.400f},
+		ash& s = crag(V(0.355f, 0.712f, 0.0f), V(0.54f, 0.44f, 0.42f), {{V(1, 0.05f, 0.06f), 0.515f}, {V(-1, 0.07f, -0.05f), 0.525f}, {V(0.05f, 0.955f, 0.255f), 0.418f}, {V(-0.04f, -1, 0), 0.430f}, {V(0.04f, 0.06f, 1), 0.400f}, {V(0, 0.05f, -1), 0.400f},
 			{V(-0.72f, 0.68f, 0.14f), 0.425f}, {V(0.60f, -0.42f, 0.66f), 0.600f}, {V(0.45f, 0.70f, -0.55f), 0.640f}}, BLOCK);
 		s.wear = 0.006f; s.tone = 0.86f; s.grime = 0.5f;
-		swing(s, V(0.9f, 0, 0), 0, 0, -15.0f, V(0, 0, 0)); swing(s, V(0, 0, 0), -14.0f, 0, 0, V(-0.28f, -0.13f, -0.10f)); }
+		swing(s, V(0.9f, 0, 0), 0, 0, -15.0f, V(0, 0, 0)); swing(s, V(0, 0, 0), -14.0f, 0, 0, V(-0.28f, -0.13f, -0.10f)); swing(s, s.at, 0, LEAN, 0, V(0, 0.025f, 0)); }      // 顶面往镜头这边斜二十来度，接得到右后上方来的光
 	// 橇头前面拱起来的泥里翻出来的石头，垫过轮子似的塞在滚木底下的
 	falling(V(1.62f, 0.45f, 0.78f), V(0.150f, 0.095f, 0.120f), 9961, 30.0f); falling(V(1.90f, 0.35f, 0.35f), V(0.110f, 0.075f, 0.095f), 9962, 80.0f); falling(V(1.28f, 0.55f, 0.98f), V(0.085f, 0.055f, 0.070f), 9963, 10.0f);
 	falling(V(-1.22f, 0.25f, 0.42f), V(0.135f, 0.085f, 0.110f), 9964, 60.0f); falling(V(-1.52f, 0.30f, 0.16f), V(0.080f, 0.055f, 0.070f), 9965, 140.0f); falling(V(-0.48f, 0.25f, 0.86f), V(0.070f, 0.045f, 0.060f), 9966, 200.0f);
@@ -186,7 +189,7 @@ static float extra(v3 p, float d, tim* q) {
 	if (r < d) { if (q) *q = t; return r; }
 	return d;
 }
-static float damp_at(v3 p, const tim&) { return std::fmax(step01(0.40f, 0.02f, p.y + 0.06f * gn(p * 4.0f, 41)), 0.38f); }
+static float damp_at(v3 p, const tim& q) { const float k = std::fmax(step01(0.40f, 0.02f, p.y + 0.06f * gn(p * 4.0f, 41)), 0.38f); return q.t < 19.0f ? std::fmin(k, 0.50f) : k; }      // 橇腿是硬木头，泡黑了没烂成小块（小块在弯处看着像履带）；垫着的滚木烂了
 #include "timber.hpp"
 static float woodwork(v3 p) {
 	tim q; float d; which(p, &q, &d);

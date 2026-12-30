@@ -44,6 +44,20 @@ static float dressed(v3 q) {
 	return k;
 }
 
+// 山石自己断开的样子：顺着石层一层一层，每层又横着断成一块一块，高低差几厘米，棱是利的。只有顺着石层的长线就像老树皮，横着的断口不能少
+static float blocks(float t, float x, float z, v3 size, float edge, int seed) {
+	auto part = [&](float v, int& i) { i = (int)std::floor(v); return step01(1.0f - edge, 1.0f, v - i); };
+	const float layer_ = t / size.x; int i; const float w = part(layer_ + 0.36f * std::sin(layer_ * 2.1f + seed), i); float o = 0.0f;      // 有厚有薄
+	for (int a = 0; a < 2; a++) {
+		const int n = i + a; const float wide = 0.7f + 0.7f * rnd1(n, seed + 1); int j, k;
+		const float e = edge * 0.5f, x0 = x / (size.y * wide) + 9.0f * rnd1(n, seed + 2), xx = x0 + 0.36f * std::sin(x0 * 2.3f + n), jx = step01(1.0f - e, 1.0f, xx - std::floor(xx)); j = (int)std::floor(xx);
+		const float z0 = z / (size.z * wide) + 9.0f * rnd1(n, seed + 3), zz = z0 + 0.36f * std::sin(z0 * 2.3f + n), kz = step01(1.0f - e, 1.0f, zz - std::floor(zz)); k = (int)std::floor(zz);
+		auto h = [&](int J, int K) { return rnd1(J * 7 + n * 131, K * 13 + seed); };
+		const float g = mix(mix(h(j, k), h(j + 1, k), jx), mix(h(j, k + 1), h(j + 1, k + 1), jx), kz);
+		o += g * (a ? w : 1.0f - w);
+	}
+	return o;
+}
 static float marks(const ash& s, v3 q, v3 u, float d) {
 	if (s.seed == BLANK) {                                                                                 // 摔成两半的那扇：边是凿圆的，不是车出来的
 		const float k = std::hypot(q.x, q.z);
@@ -52,8 +66,9 @@ static float marks(const ash& s, v3 q, v3 u, float d) {
 	if (s.seed != ROCK) return d;
 	const float t = beds(q, u), away = step01(-0.05f, -0.12f, t);
 	// 四边：断面大，顺着石层一级一级的，软的几层掏进去
-	auto lick = [&](float at, float thick, float deep, int k) { const float y = (t - at) / thick; return deep * step01(-0.25f, 0.30f, gn(V(u.x * 1.5f, 0.5f, u.z * 1.5f), k)) * (y > 0.0f ? step01(0.18f, 0.0f, y) : step01(-1.0f, -0.10f, y)); };
-	d += away * (0.050f * facets(u, 0.42f, 633) + 0.018f * facets(u, 0.17f, 634) + lick(-0.24f, 0.10f, 0.080f, 635) + lick(-0.47f, 0.13f, 0.095f, 636) + lick(-0.72f, 0.09f, 0.060f, 637));
+	const float bx = dot(q - ON, EAST), bz = dot(q - ON, NEARER), bend = 0.05f * gn(u * 2.3f, 635), some = step01(0.00f, 0.25f, gn(u * 2.7f, 645));
+	const float calm = mix(0.15f, 1.0f, step01(0.02f, 0.20f, 0.733f - dot(q, V(-0.2200f, 0.9700f, 0.1000f)))) * mix(0.25f, 1.0f, step01(0.03f, 0.16f, std::fabs(std::hypot(dot(q - RING[0].at, RING[0].east), dot(q - RING[0].at, RING[0].near)) - 0.38f)));      // 顶沿和窝口边上薄，再往里啃就剩几根刺
+	d += away * (0.022f * facets(u, 0.42f, 633) + calm * (0.105f * std::fmax(blocks(t + bend, bx + bend, bz, V(0.175f, 0.50f, 0.42f), 0.08f, 636) - 0.30f, 0.0f) + some * 0.020f * blocks(t + bend, bx, bz + bend, V(0.060f, 0.19f, 0.21f), 0.12f, 637)));
 	d += (1.0f - away) * 0.010f * facets(u, 0.30f, 638);                                                  // 石面：顺着层起开的，平，有几片薄的揭掉了
 	const float peel = step01(0.02f, 0.10f, gn(V(u.x * 1.3f, u.y * 1.3f, u.z * 1.3f), 639) + 0.10f * gn(u * 6.0f, 640));
 	d = std::fmax(d, t + 0.030f * peel);
@@ -144,10 +159,11 @@ static float own_relief(const touch& t, v3 p, v3 n, float d, float r) {
 		r += cut * (0.0042f * pecked(q) + 0.0010f * facets(q, 0.022f, 663));
 	}
 	if (k < 0.01f) return r;
-	const v3 w = V(q.x, 0, q.z) * 0.55f + UP * (lay * 1.7f) + V(gn(p * 9.0f, 611), gn(p * 9.0f, 612), gn(p * 9.0f, 613)) * 0.012f;
-	r += k * (0.0140f * facets(w, 0.150f, 615) + fresh * (0.0060f * facets(w, 0.060f, 616) + 0.0014f * facets(w, 0.023f, 617)));
-	for (int i = 0; i < 9; i++) {                                                                        // 石层之间的细缝，断一截续一截
-		const float at = -0.085f - 0.118f * i - 0.030f * rnd1(i, 622), x = std::fabs(lay - at - 0.007f * gn(u * 5.0f, 620 + i)), on = step01(-0.12f, 0.22f, gn(V(u.x * 1.7f, i * 3.7f, u.z * 1.7f), 621));
+	const float bx = dot(q - ON, EAST), bz = dot(q - ON, NEARER), bend = 0.05f * gn(u * 2.3f, 635) + 0.004f * gn(p * 21.0f, 611);
+	const float patch = step01(0.10f, 0.30f, gn(u * 3.1f, 619));
+	r += k * (patch * 0.0085f * (blocks(lay + bend, bx, bz, V(0.046f, 0.150f, 0.130f), 0.06f, 615) - 0.5f) + 0.0075f * facets(u, 0.110f, 616) + fresh * (0.0040f * facets(u + V(0.3f, 0.1f, 0.7f), 0.045f, 617) + 0.0012f * facets(u, 0.018f, 618)));
+	for (int i = 0; i < 4; i++) {                                                                        // 石层之间的细缝，断一截续一截
+		const float at = -0.14f - 0.235f * i - 0.05f * rnd1(i, 622), x = std::fabs(lay - at - 0.004f * gn(u * 9.0f, 620 + i)), on = step01(0.02f, 0.26f, gn(V(u.x * 2.4f, i * 3.7f, u.z * 2.4f), 621));
 		r += k * on * 0.0130f * step01(0.0070f, 0.0012f, x);
 	}
 	return r;
