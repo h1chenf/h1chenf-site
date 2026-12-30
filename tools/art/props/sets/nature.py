@@ -12,6 +12,8 @@
   twig   细枝的贴图细度乘几（不写 1）：枝子多的树写 0.55，省下来的地方给主干
   least  不跟主体连着的碎块，面数不到最大那块几成就扔掉（不写 0.02）；滚了一地单块石头的写小些
   careful、see、focus  减面怎么减（见 lib.py 的 mesh）。薄片、长茬多的木头写 careful='round'，轮廓准两成；只从正面看的大崖写 careful=True 加 see
+  eye    镜头站在哪几处（这件自己的坐标，米）：照真镜头去掉看不见的面，比 see 准。写了它就能写 seal（比它两倍窄的缝先封上再减面）、crumb（看不见的碎片小于几平方米就扔，不写 0.10）
+  heart  True 就在里头塞一个黑芯子，挡住从后头漏过来的天和逆光（多几千面，网格叫 …_shell）
   after  写在 size 旁边，管整套：烘完只改明暗的几下（压湿面上的白、提死黑、转个方向），怎么写见 tame.py
   strips 又宽又扁的一整片（泥滩）先裁成几截再摊，图才用得满；reach 贴图里的凹凸最多往里找多深（米，不写 0.03）
 """
@@ -62,7 +64,7 @@ SETS = {
     'zc_timber_sag': dict(size=2048, rays=7, pieces=[dict(src='timber_sag', faces=11000, dense=1.0, step=0.0050, far=0.30, careful='round', least=0.003)]),
     'zc_timber_panel': dict(size=1024, rays=7, pieces=[dict(src='timber_panel', faces=7000, dense=1.0, step=0.0050, far=0.25, careful='round')]),
     # 箱子山：heap_lay.py 排箱子，heap.hpp 拼箱子。镜头贴着盖子看过去，朝天那一向贴图不用那么密
-    'zc_heap_dn_a': dict(size=2048, rays=6, pieces=[dict(src='heap_dn_a', faces=20000, dense=(1, 1, 0.30), step=0.0115, far=0.40, careful=True, eye=EYES(14.0, 2.7), seal=0.02, crumb=0.003, thick=True, twig=0.6, see=(1, 1, 0.7), least=0.0006, rain=(60000, 0.020, 220, 0.998))]),
+    'zc_heap_dn_a': dict(size=2048, rays=6, pieces=[dict(src='heap_dn_a', faces=20000, dense=(1, 1, 0.30), step=0.0115, far=0.40, careful=True, eye=EYES(14.0, 2.7), seal=0.02, crumb=0.003, thick=True, twig=0.6, heart=True, see=(1, 1, 0.7), least=0.0006, rain=(60000, 0.020, 220, 0.998))]),
     'zc_tree': dict(size=2048, rays=6, pieces=[
         dict(src='tree_a', faces=5900, dense=1.0, step=0.009, far=0.45, thick=True, rain=(40000, 0.012, 260, 0.998)),
     ]),

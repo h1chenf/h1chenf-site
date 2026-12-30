@@ -42,6 +42,7 @@ def steps(seed=11):
 
 
 STEPS = steps()
+NOTCH = ((4, 17.95, 18.72),)                          # 第几级台、从哪到哪往里缺一口：亮线到这儿断一截，别连成一条白丝带
 _g = np.arange(-34, 34.01, 0.1); _s = np.array([next((y for a, b, y in STEPS if a <= x < b), STEPS[0][2] if x < 0 else STEPS[-1][2]) for x in _g]); _k = np.exp(-0.5 * (np.arange(-30, 31) / 12.0) ** 2); _sm = np.convolve(np.pad(_s, 30, mode='edge'), _k / _k.sum(), 'valid')
 def Sbar(x): return float(np.interp(x, _g, _sm))
 
@@ -65,7 +66,7 @@ class Rows:
         for i, b in enumerate(s.bench):
             if b < a + 0.02: break
             d = top - b
-            if d < 0.35: continue
+            if d < 0.35 or any(i == k and p <= x < q for k, p, q in NOTCH): continue
             n = i; z = max(z, 1.62 + 1.17 * d + s.strip[i] * (0.4 + 0.9 * noise(x * 0.23 + i * 5.1, s.seed + 40 + i)) + 0.35 * noise(x * 0.16 + i * 1.7, s.seed + 70))
         return min(z, 6.4), n
 
@@ -170,7 +171,7 @@ def hill(x0=-28.0, x1=28.0, low=-1.0, seed=4):
 
 # ---------------- 草稿：平涂的盒子 ----------------
 CELLS = {'wood': 0, 'wood2': 1, 'iron': 2, 'ash': 3, 'worn': 4, 'rope': 5, 'dark': 6, 'cloth': 7, 'rot': 8, 'ashd': 9}
-TONE = {'wood': 0.075, 'wood2': 0.11, 'iron': 0.035, 'ash': 0.29, 'worn': 0.17, 'rope': 0.24, 'dark': 0.018, 'cloth': 0.16, 'rot': 0.05, 'ashd': 0.17}
+TONE = {'wood': 0.120, 'wood2': 0.155, 'iron': 0.045, 'ash': 0.205, 'worn': 0.125, 'rope': 0.24, 'dark': 0.018, 'cloth': 0.16, 'rot': 0.085, 'ashd': 0.150}
 ROUGH = {'wood': 0.85, 'wood2': 0.85, 'iron': 0.6, 'ash': 0.97, 'worn': 0.55, 'rope': 0.95, 'dark': 0.95, 'cloth': 0.95, 'rot': 0.8, 'ashd': 0.97}
 
 
@@ -246,14 +247,18 @@ def leaning():
 
 
 def far(seed=9, w=64.0):
-    """最远那层：一条长坡，级又碎又乱"""
-    m, rng = Mesh(), np.random.default_rng(seed); top = lambda x: 9.4 - 0.21 * (x + 14) - 0.012 * max(-14 - x, 0) ** 1.6 + 0.75 * noise(x * 0.16, 3) + 0.42 * noise(x * 0.52, 4) + 0.20 * noise(x * 1.5, 6); A = 12.0
+    """最远那层：一条长坡，级又碎又乱；坡面上、边沿上零星支着几口没压扁的。朝天的面用深色：雾里不许比自己亮出半格"""
+    m, rng = Mesh(), np.random.default_rng(seed); top = lambda x: 9.4 - 0.21 * (x + 14) - 0.012 * max(-14 - x, 0) ** 1.6 + 0.85 * noise(x * 0.16, 3) + 0.50 * noise(x * 0.52, 4) + 0.28 * noise(x * 1.5, 6); A = 12.0
     while A > -7:
-        T = rng.uniform(0.13, 0.42); x = -w / 2 - rng.uniform(0, 2)
+        T = rng.uniform(0.10, 0.34); x = -w / 2 - rng.uniform(0, 2)
         while x < w / 2:
-            ww = rng.uniform(0.55, 1.7); c = x + ww / 2; yt = A - 0.15 * c + 0.3 * noise(c * 0.2 + A, 5) + 0.05 * noise(c * 2.0, 8); tp = top(c) + rng.uniform(-0.12, 0.12)
-            if yt - T < tp and yt > -4.0: yy = min(yt, tp); m.cuboid((c, (yy + yt - T) / 2, rng.uniform(-0.3, 0.3) + 0.6 * (top(c) - yy)), rot(rng.normal(0, 0.07), 0, -0.15 + rng.normal(0, 0.05)), (ww / 2 + 0.03, max((yy - yt + T) / 2, 0.05), 2.4), 'wood', 'wood2')
-            x += ww
+            ww = rng.choice([0.42, 0.60, 0.92, 1.30]) * rng.uniform(0.8, 1.2); c = x + ww / 2; x += ww; t = T * rng.uniform(0.6, 1.7)
+            yt = A - 0.15 * c + 0.38 * noise(c * 0.2 + A, 5) + 0.13 * noise(c * 1.4 + A * 3, 8); tp = top(c) + rng.uniform(-0.22, 0.16)
+            if yt - t > tp or yt < -4.0 or rng.random() < 0.16: continue
+            yy = min(yt, tp); z = rng.uniform(-0.5, 0.45) + 0.6 * (top(c) - yy)
+            m.cuboid((c, (yy + yt - t) / 2, z), rot(rng.normal(0, 0.13), 0, -0.15 + rng.normal(0, 0.085)), (ww / 2 + 0.03, max((yy - yt + t) / 2, 0.05), 2.4), rng.choice(['wood', 'rot', 'wood']), 'dark')
+            if rng.random() < (0.16 if tp - yy < 0.3 else 0.035):                 # 支着的一口
+                W, H, D = SIZE['mid' if rng.random() < 0.4 else 'small']; m.cuboid((c, yy + 0.34 * H, z + 2.4 - 0.2 * D), rot(rng.uniform(-0.7, 0.7), 0, rng.normal(-0.1, 0.16)), (W / 2, H / 2, D / 2), 'wood', 'dark')
         A -= T
     return m
 

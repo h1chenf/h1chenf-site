@@ -69,7 +69,19 @@ class Shape:
 
     # ---------------- 网格：形状函数直接落到游戏里跑的面数 ----------------
 
-    def mesh(self, faces, step=0.008, smooth=0.6, close=False, window=None, front=False, thick=False, least=0.02, focus=None, see=(1, 1, 1), careful=False, eye=None, seal=0.0, crumb=0.10):
+    def mesh(self, *a, **k):
+        """大形没改、写法没改，就用上回减好的（只调颜色的时候省一分钟）。怎么写见 mesh_new"""
+        mine = open(os.path.join(HERE, 'lib.py'), encoding='utf8').read()
+        mine = mine[mine.index('def mesh_new'):mine.index('# ---------------- 粗芯子')] + mine[mine.index('def biggest'):mine.index('def used')] + open(os.path.join(HERE, 'thin.cpp'), encoding='utf8').read()
+        path = self.kept[:-4] + '-mesh%s.npz' % hashlib.md5((mine + repr((a, sorted(k.items()), RIM))).encode()).hexdigest()[:10]
+        if os.path.exists(path):
+            z = np.load(path)
+            return z['v'], z['f']
+        v, f = self.mesh_new(*a, **k)
+        np.savez(path, v=v, f=f)
+        return v, f
+
+    def mesh_new(self, faces, step=0.008, smooth=0.6, close=False, window=None, front=False, thick=False, least=0.02, focus=None, see=(1, 1, 1), careful=False, eye=None, seal=0.0, crumb=0.10):
         """faces = 要多少个三角；step = 问形状的格子多密（米）；smooth = 小于一格的起伏先抹掉，留给贴图；least = 面数不到最大那块几成的零碎不要；
         focus = [(左, 右, 几倍)…]，这几段细看的地方多分些面（绳扣、榫头），别处匀给它；
         see = 减面时三个方向各看重几倍：只从正面看的大件，左右、高低差一点就看得出，前后差一点看不出，写 (1, 1.4, 0.6)，同样的面数轮廓细得多；
@@ -138,9 +150,9 @@ class Shape:
 
     def heart(self, faces=2400, step=0.022, seal=0.035, inset=0.07):
         """里头一颗实心的，比外皮缩进去 inset 米，朝哪边都封着。只取正面的大件背后是空的：逆光从后头漏进来把缝照亮，去面留下的小窟窿里透出天。
-        有它在后头挡着，缝里就是黑的。返回点、三角；拿 ask 量过，露到外头来就报错"""
+        有它在后头挡着，缝里就是黑的。返回点、三角；印出来的那个数该是 0，大了就是芯子快戳到外头来了"""
         import fast_simplification as fs
-        from scipy.ndimage import distance_transform_edt, gaussian_filter, label
+        from scipy.ndimage import distance_transform_edt, gaussian_filter, label, map_coordinates
         from skimage.measure import marching_cubes
         n = np.ceil((self.hi - self.lo) / step - 1e-3).astype(int) + 1
         g = np.zeros(int(np.prod(n)), np.float32)
@@ -164,10 +176,8 @@ class Shape:
         v, f = tidy(np.asarray(v, np.float32), np.asarray(f, np.int32))
         q = np.random.default_rng(3).dirichlet((1, 1, 1), len(f) * 12).astype(np.float32)
         p = np.einsum('ij,ijk->ik', q, v[np.repeat(f, 12, 0)]).astype(np.float32)
-        d = np.zeros(len(p), np.float32)
-        self.L.ask.argtypes = [C.c_int, F, F]
-        self.L.ask(len(p), p.copy(), d)
-        print('    粗芯子 %d 个三角，露出来的 %.2f%%' % (len(f), 100 * (d > 0).mean()))
+        d = map_coordinates(deep, ((p - self.lo) / step + 2)[:, ::-1].T, order=1)
+        print('    粗芯子 %d 个三角，离外皮不到一公分的 %.2f%%' % (len(f), 100 * (d < 0.01).mean()))
         return v, f
 
 
