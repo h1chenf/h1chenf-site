@@ -149,6 +149,14 @@ func _goal() -> Vector2:
 	return Vector2(_inside(target.position.x + _lead), _floor_y)
 
 
+## 房间里靠后的 p，从镜头里看着落在他那一层的哪儿。伸手去碰挂在路后头的灯，碰的是看着的那个地方。照镜头停稳了算。
+func seen(p: Vector3) -> Vector2:
+	var back: float = view * 0.5 / tan(deg_to_rad(FOV) * 0.5)
+	var eye: Vector3 = Vector3(_inside(p.x), target.position.y + view * (0.5 - FOOT_AT), 0.0) + Vector3(0.0, sin(TILT), cos(TILT)) * back
+	var q: Vector3 = eye.lerp(p, eye.z / (eye.z - p.z))
+	return Vector2(q.x, q.y)
+
+
 ## 镜头的左右收在房间里，两头照不到外面。
 func _inside(x: float) -> float:
 	var half: float = view * 0.5 * _aspect()

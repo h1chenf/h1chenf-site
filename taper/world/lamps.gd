@@ -9,4 +9,5 @@ const ALL: Dictionary[String, Dictionary] = {
 const HOME: String = "shop"          ## 一盏都没点过，从哪间房的 spawn 醒
 const HOME_SAY: String = "修锁铺"
 const REACH: float = 0.9             ## 离灯多近按得到
+const TASSEL: float = -0.42          ## 伸手碰的是灯笼底下那根穗子：比灯笼正中低这么多
 const STAND: float = 0.7             ## 醒来站在灯右边这么远，脸朝右

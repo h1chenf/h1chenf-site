@@ -80,8 +80,8 @@ func _own() -> float:
 		if h._by != "guard":
 			var f: int = h.moves.loco_start + h.loco.id
 			return 0.1 + (_made(f).distance_to(_made(f - 1)) if h.loco.id > int(h.loco.clip()[1]) else 0.2)
-		c = h.moves.get_move(h._guard)
-		k = mini(h._guard_t, int(c["n"]) - 1)
+		c = h.moves.get_move(h._still)
+		k = mini(h._still_t, int(c["n"]) - 1)
 	if k < 1:
 		return 0.1
 	return _made(int(c["start"]) + k).distance_to(_made(int(c["start"]) + k - 1)) + absf(float(c["adv"][k]) - float(c["adv"][k - 1]))

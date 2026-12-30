@@ -1,6 +1,6 @@
 extends RefCounted
 ## 地图：走进哪间记哪间，墨照着让开；站稳了、不在打才打得开；一下地区、两下整张图、三下回去，Esc 停在哪页都直接回去；
-## 头一格跟游戏画面严丝合缝；回到游戏以后镜头、画面、按键都还是原来的。
+## 头一格跟游戏画面严丝合缝；回到游戏以后镜头、画面、按键、雨声都还是原来的。
 
 const Map: GDScript = preload("res://ui/map.gd")
 const Lamps: GDScript = preload("res://world/lamps.gd")
@@ -180,32 +180,47 @@ func _whole() -> void:
 	await t.ticks(OPEN + 30)
 
 
-## 开、翻、换一处、凑近、合上，各响一下；挑不动的时候不响。
+## 开、翻、换一处、凑近、合上，各响一下；挑不动的时候不响。看图的时候外头的雨退到纸后头，一往回走就跟着回来，不等它收完。
 func _sounds() -> void:
-	if not m.sound.has_method("menu"):
-		return
+	var s: Node = m.sound
 	var got: Callable = func() -> Array:
-		var all: Array = m.sound.heard.filter(func(k: String) -> bool: return k.begins_with("act/menu_")).map(func(k: String) -> String: return k.trim_prefix("act/menu_"))
-		m.sound.heard.clear()
+		var all: Array = s.heard.filter(func(k: String) -> bool: return k.get_slice("_", 0) in ["act/menu", "act/map"]).map(func(k: String) -> String: return k.trim_prefix("act/"))
+		s.heard.clear()
 		return all
 	m.save.seen = PackedStringArray(["V2", "V3", "V4", "V7", "K1"])
 	await _enter("village", 30.0)
+	await t.ticks(s.CROSS)
+	var out: Vector2 = s._veil
+	var behind: Callable = func() -> bool: return is_equal_approx(exp(s._veil.x), s.PAPER.x) and is_equal_approx(s._veil.y, out.y + s.PAPER.y)
 	got.call()
-	await _whole()
+	await t.tap("map")
+	await t.ticks(s.SHEET + 1)
+	t.ok(behind.call(), "图还在往外摊，雨已经退到纸后头", s._veil)
+	await t.ticks(OPEN - s.SHEET)
+	await t.tap("map")
+	await t.ticks(OPEN + 30)
 	var on: Array = got.call()
-	t.ok(on == ["open", "move"], "打开响一下，翻到整张图响一下", on)
+	t.ok(on == ["map_open", "map_wide"], "打开响一下，翻到整张图响一下", on)
 	await t.tap("right")
 	await t.tap("right")
 	on = got.call()
-	t.ok(on == ["move"], "换一处响一下，到头了不响", on)
+	t.ok(on == ["menu_move"], "换一处响一下，到头了不响", on)
 	await t.tap("attack")
 	await t.ticks(OPEN)
 	on = got.call()
-	t.ok(on == ["press"], "凑近看响一下", on)
+	t.ok(on == ["map_turn"] and behind.call(), "凑近看响一下，雨还隔着纸", [on, s._veil])
 	m._menu()
-	await t.ticks(OPEN + 20)
+	await t.ticks(s.SHEET + 2)
+	t.ok(m.map.visible and s._veil.is_equal_approx(out), "图还没收完，雨先回来了", [m.map.z, s._veil])
+	await t.ticks(OPEN)
 	on = got.call()
-	t.ok(on == ["back"], "合上响一下", on)
+	t.ok(on == ["map_back"], "合上响一下", on)
+	await t.tap("map")
+	await t.ticks(6)
+	m._menu()
+	await t.ticks(OPEN)
+	on = got.call()
+	t.ok(on == ["map_open", "map_back"] and s._veil.is_equal_approx(out), "摊到一半反悔，也是合上那一声，雨照样回来", [on, s._veil])
 
 
 ## 打着、倒着、出着招、别的菜单开着，都打不开；跳着按，落地了再打开。

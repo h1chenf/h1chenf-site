@@ -48,7 +48,7 @@ const BIT: int = 1 << 9              ## 他单独一层，拍周围的时候不�
 
 var main: Node3D
 var z: float = 0.0                   ## 镜头退到哪了：0 游戏画面，1 一个地区，2 整张图
-var to: int = 0                      ## 正往哪儿去
+var to: int = 0                      ## 正往哪儿去。不是 0 就是在看图，外头的雨退到纸后头；一往回走雨就跟着回来
 var page: String = "v"               ## 这会儿的地区画是哪张
 var here: String = ""                ## 他在图上的哪一间
 var _from: float = 0.0
@@ -221,17 +221,11 @@ func _take() -> void:
 func _go(n: int) -> void:
 	if n == to:
 		return
-	_ping("back" if n == 0 else "move" if n == 2 else "press" if to == 2 else "open")
+	main.sound.chart("back" if n == 0 else "wide" if n == 2 else "turn" if to == 2 else "open")
 	to = n
 	_from = z
 	_t = 0.0
 	_long = 0.74 * pow(absf(to - _from), 0.45)
-
-
-## 开、翻、凑近、合上，跟菜单用同一套声音。
-func _ping(k: String) -> void:
-	if main.sound.has_method("menu"):
-		main.sound.menu(k)
 
 
 ## 开着的时候每一格叫一次。
@@ -247,7 +241,7 @@ func step() -> void:
 		if z > 1.9 and (p.hit("left") or p.hit("right")):
 			var next: String = on[clampi(on.find(page) + (1 if p.hit("right") else -1), 0, on.size() - 1)]
 			if next != page:
-				_ping("move")
+				main.sound.menu("move")                  # 纸没动，只是换了个名字看
 			page = next
 		elif z > 1.9 and (p.hit("attack") or p.hit("jump") or p.hit("use")):
 			_go(1)

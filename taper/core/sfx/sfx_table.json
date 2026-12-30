@@ -435,7 +435,11 @@
    "menu_open": -11.4,
    "menu_move": -16.3,
    "menu_press": -16.2,
-   "menu_back": -16.5
+   "menu_back": -16.5,
+   "map_open": -8.1,
+   "map_wide": -8.6,
+   "map_turn": -13.7,
+   "map_back": -12.1
   },
   "n": {
    "draw": 4,
@@ -458,7 +462,11 @@
    "menu_open": 3,
    "menu_move": 6,
    "menu_press": 4,
-   "menu_back": 3
+   "menu_back": 3,
+   "map_open": 3,
+   "map_wide": 3,
+   "map_turn": 4,
+   "map_back": 3
   },
   "lead": {
    "draw": 0.2,

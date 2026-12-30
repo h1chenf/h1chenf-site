@@ -79,7 +79,7 @@ func _lamp(id: String, at: Vector3, shown: bool, land: Node3D, glow: ShaderMater
 		_glows([at], glow, l)
 	else:
 		add_child(l)
-	l.setup(id, own, glow if shown else null)
+	l.setup(id, at, own, glow if shown else null)
 
 
 ## 烛塔：塔身、风廊那一列小洞、塔顶的火和火外头一圈亮、腰上横过去的云。
