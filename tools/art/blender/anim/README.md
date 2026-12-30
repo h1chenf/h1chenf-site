@@ -153,13 +153,22 @@ python pack_hero.py --pixel <烘出来的 hero 目录> --oil <烘出来的 oil_h
 
 | 文件 | 做什么 |
 |---|---|
-| `loco.py` | 动作本身：步态（胯、上身、胳膊、刀各摆各的，错开时间）、起步、刹停、转身、影穿。用 `body3.py` 的身子和下摆 |
+| `loco.py` | 动作本身：站姿、步态（胯、上身、胳膊、刀各摆各的，错开时间）、起步、刹停、转身、影穿。用 `body3.py` 的身子和下摆 |
+| `loco_air.py` | 起跳、半空、落地 |
+| `loco_human.json` | 真人的走、跑各叠成一圈，步态就从这里读。动捕来的，怎么叠的见项目文件 `art-tools/动捕_12-30/走跑_真人/` |
 | `loco_lib.py` | 把所有动作摊成一格一格的库，再算“现在这一格，换去做别的接哪一格”；`Player` 就是游戏里那套规则 |
 | `loco_check.py` | 自检：滑脚、够不着、脚陷地、刀入地、刀穿身子、哪个关节一跳 |
 | `loco_view.py`、`loco_show.py` | 灰模逐格图；新旧上下对比的短片 |
 | `bake_loco.py` | 烘成 `game/loco/` 的图和表 |
 
-怎么改、怎么烘、怎么进游戏见 `../../godot/hero_locomotion/README.md`。
+进旧试玩版：怎么改、怎么烘见 `../../godot/hero_locomotion/README.md`。
+
+**进新工程（`taper/`）**：动作不烘图，直接导出每根骨头。`taper_loco.py` 只写“按什么键接到哪一格”的表，动作数据在项目文件的总包里重打，两样要一起换（步骤见 `art-tools/hero-blade-moves/重排总包_12-25/导进引擎/说明.md`）。
+
+- **站姿**写在 `loco.py` 的 `IDLE`、`IDLE_FEET`：真人放松站着的样子，390 格一圈，轻轻换重心。每段起步、停下、转身、落地都从它起、在它收；二十四段招的收势也对着它。所以改了站姿，走跑这一套和总包都要重出。
+- 用户点过的：不许罗锅、不许往前探脖子，也别绷成立正。
+- `LOCO_HANDS=empty` 出刀背在背上的那一套：身子一格不差，只有胳膊不同。
+- 改完先跑 `loco_check.py --all`，再在游戏里跑 `bash taper/check.sh joins,sheath,slash,move`。
 
 ## 别的
 

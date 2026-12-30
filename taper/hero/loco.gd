@@ -15,6 +15,7 @@ const M: float = 1.75 / 60.0
 const GLIDE: Array[float] = [6.6 * M, 5.9 * M, 5.2 * M, 4.5 * M, 3.7 * M, 3.0 * M, 2.2 * M, 1.5 * M, 1.0 * M, 0.6 * M]
 const TOP: float = 21.8              ## 起跳那条带子的第几格是最高点
 const REACH: float = 42.0            ## 第几格腿就伸好了：平地上起跳，正好放到这一格落地
+const SPARSE: int = 30               ## 站着轻轻晃的那一圈有几百格，前后差得很少，找姿势最像的时候隔这么多格看一格
 enum { IDLE, WALK, RUN, BACKWALK, BACKRUN, DODGE, BACKDODGE }
 const GOALS: PackedStringArray = ["idle", "walk", "run", "backwalk", "backrun", "dodge", "backdodge"]
 const FROM: Dictionary[String, Array] = {"idle": ["idle", 0], "walk": ["起步走", 0], "run": ["起步跑", 0], "backwalk": ["站转", 0],
@@ -28,6 +29,8 @@ var look: int = 1                    ## 想朝哪边
 var ask: int = 0                     ## 按了影穿、还没蹬出去：往哪边；0 = 没有
 var flying: bool = false             ## 起跳了或正往下掉，脚还没沾地
 var lift: float = 0.0                ## 起跳头几格：画的时候再往上抬几米，踩着的脚才还在地上
+var pace: float = 1.0                ## 一直走着、跑着的时候，一格放几格的动作。石阶上放快：人走多快不变，步子就迈得小、迈得密
+var part: float = 0.0                ## 放快了就会落在两格中间：从 id 往下一格走了几成
 var clips: Array = []
 
 var _of: PackedInt32Array = []       # 每格属于哪一段
@@ -101,6 +104,40 @@ func clip() -> Array:
 	return clips[_of[id]]
 
 
+## 站着轻轻晃的那一圈，正晃到第几格；没站着 = -1。
+func sway() -> int:
+	var k: int = id - _from["idle"]
+	return k if k >= 0 and k < int(clips[_of[_from["idle"]]][2]) else -1
+
+
+## 一直走着、跑着的那一圈里，再过 n 格是第几格。
+func after(n: int) -> int:
+	var c: Array = clips[_of[id]]
+	return int(c[1]) + (id - int(c[1]) + n) % int(c[2])
+
+
+## 这一格往前走几米，照平地算。
+func stride() -> float:
+	return _adv[id]
+
+
+## 这一段放完就是一直走着（跑着）的那一圈：再过几格到那儿、往前走几米。已经在那一圈里 = 0，不接着走的 = INF。
+func rest() -> Vector2:
+	var i: int = _of[id]
+	var c: Array = clips[i]
+	if c[4] != "walk" and c[4] != "run":
+		return Vector2.INF
+	if bool(c[3]):
+		return Vector2.ZERO
+	var to: int = _after[i][WALK if c[4] == "walk" else RUN] >> 1
+	if _half[i] == 1 or not bool(clips[_of[to]][3]):
+		return Vector2.INF
+	var out: Vector2 = Vector2(int(c[1]) + int(c[2]) - id, _adv[to])
+	for k: int in range(id + 1, int(c[1]) + int(c[2])):
+		out.y += _adv[k]
+	return out
+
+
 ## 归哪一类：idle、walk、run、dash、land、air。
 func kind() -> String:
 	return clips[_of[id]][4]
@@ -108,6 +145,11 @@ func kind() -> String:
 
 func aloft() -> bool:
 	return flying or _air >= 0
+
+
+## 这一格踩着地的那只脚在身前多远，往脸朝的那边算；NAN = 脚都不在地上。
+func foot() -> float:
+	return _foot[id]
 
 
 ## 起跳头几格：身子已经往上走了，脚还踩着地。这时候按影穿，当贴着地闪。
@@ -128,7 +170,7 @@ func doors(goal: int) -> PackedInt32Array:
 		var c: Array = clips[i]
 		if c[4] != want or _half[i] == 1 or "转" in String(c[0]):
 			continue
-		for k: int in int(c[2]):
+		for k: int in range(0, int(c[2]), SPARSE if want == "idle" and bool(c[3]) else 1):
 			out.append(int(c[1]) + k)
 	return out
 
@@ -145,6 +187,7 @@ func dodge(dir: int) -> void:
 
 func _reset(f: int) -> void:
 	active = true
+	part = 0.0
 	flying = false
 	face = f
 	_air = -1
@@ -166,7 +209,7 @@ func enter(f: int, dir: int, run: bool, want_face: int, landed: bool, air: bool,
 		return
 	if ask != 0:
 		look = ask
-		id = _from["dodge" if ask == face else "backdodge"] - 1
+		id = _from["dodge"] - 1 if ask == face else _from["backdodge"]      # 往身后闪：先照反身那一段转过去。它从第 0 格起，再往前一格就是别的段了
 		ask = 0
 		return
 	if landed:
@@ -189,6 +232,7 @@ func jump(leap: bool, f: int, drawn: int) -> void:
 		id = _from["leap" if leap and drawn == f else "hop"] - 1
 	look = f
 	ask = 0
+	part = 0.0
 	_air = -1
 	_spin = -1.0
 	flying = true
@@ -216,6 +260,7 @@ func fly(vy: float, soon: float, f: int) -> void:
 		else:                                       # 走着跑着从边上出去了
 			id = at("跨" if kind() == "run" else "跳", 1)
 			_s = k - 1.0
+		part = 0.0
 		_air = -1
 		_rose = false
 		flying = true
@@ -323,6 +368,12 @@ func _tick(dir: int, run: bool) -> float:
 		if g & 1:
 			face = -face
 	var c: Array = clips[_of[id]]
+	if bool(c[3]) and c[4] != "idle":
+		part = maxf(part - 0.1, 0.0) if pace == 1.0 else part + pace - 1.0
+		id = after(1 + int(part))
+		part = fmod(part, 1.0)
+		return float(face) * _adv[id]
+	part = 0.0
 	if id + 1 < int(c[1]) + int(c[2]):
 		id += 1
 	elif bool(c[3]):

@@ -25,7 +25,7 @@ import math
 import numpy as np
 
 import body3 as B
-from body3 import X, Z, rz, slerp_m, smooth, unit
+from body3 import X, Z, ry, rz, slerp_m, smooth, unit
 from score import HeroStage, forced
 
 TOE_Z = 0.016                                                    # 脚趾根这个关节离鞋底多高
@@ -34,6 +34,7 @@ BLEND = 0.022                                                    # 关节前后�
 LIFT_OFF = 4.0                                                   # 迈步：离地以后几格里，脚踝从“绕脚掌根”过到“绕脚尖”
 TOUCH = 3.0                                                      # 脚尖先着地的迈步：落地前几格过回“绕脚掌根”
 FLOOR = 0.02                                                     # 腾空的脚：脚掌根、脚跟离地至少这么高（米；离地、落地那三格慢慢接上）
+NECK_BACK, FACE_DOWN = 22.0, 16.0                                # 只归现在这个模型：它的脖子和头长得往前探，骨架本身是直的。换了新模型，这两个数归零
 
 
 class ToeRig(B.Rig3):
@@ -61,6 +62,17 @@ class ToeRig(B.Rig3):
             self.rt = np.vstack([self.rt, t])
             self.rr = np.concatenate([self.rr, self.rr[k][None]])
             self.len = np.append(self.len, np.linalg.norm(t - h))
+        self.straighten()
+
+    def straighten(self, back=NECK_BACK, down=FACE_DOWN):
+        """不许罗锅（12-30）：站姿里把脖子往后收 back 度、脸再低回来 down 度，头就落在肩膀正上方。
+        只挪网格上的点，骨头不动，所以动作数据里没有这一条，换了模型照样用。"""
+        i, V = self.i, self.V
+        T, F = ry(-back), ry(down)
+        neck, head = self.rh[i["neck"]], self.rh[i["head"]]
+        to = neck + T @ (head - neck)
+        self.V = V + self.W[:, i["neck"]:i["neck"] + 1] * ((V - neck) @ T.T - (V - neck)) \
+            + self.W[:, i["head"]:i["head"] + 1] * (to + (V - head) @ (F @ T).T - V)
 
 
 class ToeBody(B.Body):

@@ -1,42 +1,87 @@
 extends Node3D
-## 入口：搭房间、放人、架镜头。每一格按固定顺序走一遍：主角、木桩、墨点、镜头、练功房。
+## 入口：搭房间、放人、架镜头。每一格按固定顺序走一遍：主角、敌人、墨点、镜头、练功房。
 ## 谁都不自己偷偷走，全由这里一格一格叫，练功房才能慢放和停住。
 ##
 ## 命令行（写在 -- 后面）：
-##   --room=<名字>       直接进 rooms/<名字>/ 那一间，不写就是灰模房
+##   --room=<名字>       直接进 rooms/<名字>/ 那一间，不写就是打鹤那间
+##   --title             从标题那页开始：接着走第一章、选档、设置
+##   --walk              不过标题，直接接着走第一章：从最后用过的灯边醒，没点过灯就在修锁铺屋里
 ##   --selftest[=a,b]    自检，跑完自己退出；写了名字就只跑那几条
+##   --bench=<秒数>      假人和鹤一直打，量每帧要多久，写进 user://量帧.txt，退出（要能渲染）
 ##   --shot=<路径.png>   走一秒，截一张图，退出（要能渲染，不能用 --headless）
 ##   --script=<路径.gd>  跑一段脚本（func run(main)），云端拍图用
 
 const Keys: GDScript = preload("res://core/keys.gd")
 const Sound: GDScript = preload("res://core/sound.gd")
+const Picks: GDScript = preload("res://core/picks.gd")
+const Save: GDScript = preload("res://core/save.gd")
+const Settings: GDScript = preload("res://core/settings.gd")
+const Lamps: GDScript = preload("res://world/lamps.gd")
 const Hero: GDScript = preload("res://hero/hero.gd")
 const FollowCam: GDScript = preload("res://camera/follow_cam.gd")
 const Ink: GDScript = preload("res://fx/ink.gd")
 const Thread_: GDScript = preload("res://fx/thread.gd")
 const Hud: GDScript = preload("res://ui/hud.gd")
 const Pause: GDScript = preload("res://ui/pause.gd")
+const Title: GDScript = preload("res://ui/title.gd")
+const Options: GDScript = preload("res://ui/options.gd")
+const Map: GDScript = preload("res://ui/map.gd")
 const Lab: GDScript = preload("res://lab/lab.gd")
+const ROOMS: PackedStringArray = ["crane", "tailor", "grey"]           ## Esc 那一页上能直接去的，单独试打的房间。第一章从 carry_on() 进
+
+const GRAZED: Array = [0.3, 21]      ## 慢镜：擦着刀躲开，放到几成快、慢几个物理帧
+## 倒下以后：碎开给人看、暗下去、黑着（这时候重新摆好）、亮起来，各几格
+const DIE: PackedInt32Array = [19, 11, 4, 22]
+## 走到头换一间：暗下去、黑着、亮起来，各几格。快慢照旧试玩版，用户认过的
+const DOOR: PackedInt32Array = [15, 3, 18]
+const BACK: int = 55                 ## 碎了醒来，雨用几格回到原来那么大，不到一秒
+const OUT: int = 6                   ## 翻窗落地，雨用几格全打开
+const LOST: float = 12.0             ## 掉到最低那块地底下这么多米，就是漏出去了，摆回进门的地方
 
 var room: Node3D
+var room_id: String = ""
 var hero: CharacterBody3D
 var cam: Camera3D
 var ink: Ink
 var thread: Thread_
 var hud: Hud
 var pause: Pause
+var title: Title
+var options: Options
+var map: Map
 var lab: Lab
 var sound: Sound
+var picks: Picks = Picks.new()
+var save: Save = Save.new()
+var settings: Settings = Settings.new()
+var _slot: int = 0                   # save 是第几个档，0 = 还没读
+var slow_ok: bool = true             ## 自检里关掉慢镜，一个物理帧就是一格
+var won: int = -1                    ## 这一场打赢以后过了几格，-1 = 还没赢
+var tally: Dictionary[String, int] = {}          ## 这一场：ticks 打了几格、hurt 挨了几下
+var deaths: int = 0                  ## 这回打开以后倒下过几次，血条跟着变长；按 Z 重来不算。接着走第一章的时候从存档里接着数
+var _black: ColorRect
+var _shut: bool = false              # 上一格菜单还开着：关菜单的那一下不算在他头上
+var _fall: int = -1                  # 倒下以后走到第几格，-1 = 没倒
+var _door: int = -1                  # 换房间走到第几格，-1 = 没在换
+var _way: Dictionary = {}            # 正要走的那个口子
+var _dropping: bool = false          # 刚翻出窗，脚还没沾地：雨先闷着
+var _beaten: Dictionary[String, bool] = {}       # 哪几间的对手打赢过了，走回去它不再站起来；按 Z 能再打
+var _slow: int = 0                   # 慢镜还有几个物理帧
+var _slow_rate: float = 1.0
+var _part: float = 0.0               # 慢镜里，这一格放到几成
 var _script: RefCounted              # 留着，不然跑到一半就没了
 var args: Dictionary[String, String] = {}
 
 
 func _ready() -> void:
-	Keys.install()
+	Engine.max_fps = Engine.physics_ticks_per_second         # 人和镜头一秒只动这么多格，屏幕刷得再快，多画的也是一样的，白让机器发热。要改只能是它的整倍数，不然会抖
 	get_tree().auto_accept_quit = true
 	for a: String in OS.get_cmdline_user_args():
 		var kv: PackedStringArray = a.trim_prefix("--").split("=", true, 1)
 		args[kv[0]] = kv[1] if kv.size() > 1 else ""
+	var alone: bool = args.has("selftest") or args.has("shot") or args.has("script") or args.has("bench")
+	settings.on = not alone
+	settings.fetch()
 	hero = Hero.new()
 	cam = FollowCam.new()
 	ink = Ink.new()
@@ -44,19 +89,40 @@ func _ready() -> void:
 	thread.hero = hero
 	sound = Sound.new()
 	sound.add_to_group("sound")
+	hero.sound = sound
 	for n: Node in [hero, cam, ink, thread, sound]:
 		add_child(n)
 	cam.current = true
+	cam.add_to_group("cam")
+	cam.target = hero
+	hero.swung.connect(func(id: String) -> void: picks.add("出招" + id))
 	hero.struck.connect(_on_struck)
-	hero.parried.connect(func(_at: Vector2) -> void: cam.push(Vector2(-hero.facing, 0.0), 2.0))
-	hero.was_hit.connect(func() -> void: cam.push(Vector2(-hero.facing, 0.3), 3.5))
-	enter_room(args.get("room", "grey"))
+	hero.parried.connect(_on_parried)
+	hero.was_hit.connect(_on_hurt)
+	hero.trod.connect(_on_trod)
+	hero.grazed.connect(_on_grazed)
+	hero.died.connect(_on_died)
+	set_loud()
 	_build_ui()
+	picks.keep = not alone
+	picks.load_kept(self)
+	save.on = not alone
+	take_slot(settings.slot, false)
+	if args.has("title"):
+		to_title()
+	elif args.has("walk"):
+		carry_on()
+	else:
+		enter_room(args.get("room", "grey" if args.has("selftest") else ROOMS[0]))
 	if args.has("selftest"):
 		sound.on = false
+		slow_ok = false
 		var t: Node = (load("res://test/selftest.gd") as GDScript).new()
 		t.main = self
 		add_child(t)
+	elif args.has("bench"):
+		_script = (load("res://test/bench.gd") as GDScript).new()
+		_script.run(self)
 	elif args.has("shot"):
 		_shot(args["shot"])
 	elif args.has("script"):
@@ -77,7 +143,7 @@ func _small_window() -> void:
 	w.position = free.position + (free.size - w.size) / 2
 
 
-func _full_screen() -> void:
+func full_screen() -> void:
 	var w: Window = get_window()
 	w.mode = Window.MODE_WINDOWED if w.mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
 
@@ -85,91 +151,516 @@ func _full_screen() -> void:
 func _build_ui() -> void:
 	var layer: CanvasLayer = CanvasLayer.new()
 	add_child(layer)
+	_black = ColorRect.new()
+	_black.color = Color(0.045, 0.048, 0.060, 0.0)
+	_black.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_black.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud = Hud.new()
 	lab = Lab.new()
-	hud.main = self
-	lab.main = self
 	pause = Pause.new()
-	for c: Control in [hud, lab, pause]:
+	title = Title.new()
+	options = Options.new()
+	map = Map.new()
+	for c: Control in [_black, hud, lab, map, pause, title, options]:
+		if c != _black:
+			c.main = self
 		layer.add_child(c)
 
 
 func enter_room(id: String) -> void:
-	if room != null:
-		remove_child(room)
-		room.queue_free()
-	room = (load("res://rooms/%s/%s_room.gd" % [id, id]) as GDScript).new()
-	add_child(room)
-	room.build()
-	cam.target = hero
-	cam.room = room
+	_open(id)
 	home()
 
 
-## 人回到进门的地方。
+func _open(id: String) -> void:
+	if room != null:
+		picks.save()
+		_clear_foes()
+		remove_child(room)
+		room.queue_free()
+	room_id = id
+	room = (load("res://rooms/%s/%s_room.gd" % [id, id]) as GDScript).new()
+	add_child(room)
+	room.build()
+	hero.grade = room.grade
+	hero.sill = room.sill
+	hero.figure.soles.ground = room
+	cam.room = room
+	ink.ground = room.height
+	for l: Node3D in lamps():
+		l.be(l.id in save.lit)
+
+
+## 他要重来：按 Z，或者菜单里点。正倒着就不用管，马上自己会重来。
+func again() -> void:
+	if _fall < 0:
+		home()
+
+
+## 人回到进门的地方，满血，敌人全换新的，它记住的事也跟着没了。
 func home() -> void:
-	hero.reset(room.spawn)
+	_beaten.erase(room_id)
+	if room.kept:
+		save.unbeat(room_id)
+	_stand(room.spawn)
+
+
+## 接着走第一章：碎过几次、打赢过谁，都照存档。
+func carry_on() -> void:
+	if _fall >= 0:                          # 正倒着就换了档、回了标题：不等它黑完，不然醒了又黑一回
+		_fall = -1
+		_black.color.a = 0.0
+		hero.pad.deaf = false
+		sound.veil(false, BACK)
+	deaths = save.deaths
+	for id: String in save.beaten:
+		_beaten[id] = true
+	wake()
+
+
+## 第一章从头走，存档清掉。
+func start_over() -> void:
+	save.wipe()
+	_beaten.clear()
+	carry_on()
+
+
+# ---------------- 标题、选档、设置 ----------------
+
+## 哪一页菜单开着，游戏停着。
+func halted() -> bool:
+	return pause.visible or title.visible or options.visible or map.visible
+
+
+## 第几个档。正在走的那个就是 save，别的现从盘上读。
+func slot(n: int) -> Save:
+	if n == _slot:
+		return save
+	var s: Save = Save.new()
+	s.on = save.on
+	s.path = Save.file(n)
+	s.fetch()
+	return s
+
+
+## 换到这个档，接着它走。go = false 只换档，人先不动。
+func take_slot(n: int, go: bool = true) -> void:
+	save = slot(n)
+	_slot = n
+	if settings.slot != n:
+		settings.slot = n
+		settings.write()
+	if go:
+		_beaten.clear()
+		carry_on()
+
+
+## 清掉这个档。清的是正在走的那个，人也跟着回到开头。
+func wipe_slot(n: int) -> void:
+	if n == _slot:
+		start_over()
+	else:
+		slot(n).wipe()
+
+
+## 回标题。走到哪儿都已经当场存过了，底下摆的就是他接着走时醒来的地方。
+func to_title() -> void:
+	pause.close()
+	map.close()
+	_beaten.clear()
+	carry_on()
+	title.open()
+
+
+func set_loud() -> void:
+	sound.set_loud(settings.loud, settings.rain)
+
+
+## 在最后用过的那盏灯边醒来，灯火晃一下；头一次碎，或者一盏都没点过，就在修锁铺屋里。打赢过的不再站起来。
+func wake() -> void:
+	var at: Dictionary = {} if save.home else Lamps.ALL.get(save.lamp, {})
+	var to: String = at.get("room", Lamps.HOME)
+	if to != room_id:
+		_open(to)
+	if at.is_empty():
+		_stand(room.spawn)
+		return
+	var x: float = at["x"] + Lamps.STAND - room.origin.x
+	_stand(Vector2(x, room.height(x)))
+	for l: Node3D in lamps():
+		if l.id == save.lamp:
+			l.touch()
+
+
+## 满血站在这儿，敌人全换新的，碎过几次就穿哪一段壳。
+func _stand(at: Vector2) -> void:
+	if _door >= 0:                          # 正换着房间：不换了，不然等下还会把人挪走，掉到路底下去
+		_door = -1
+		_black.color.a = 0.0
+		hero.pad.give_back()
+	_dropping = false
+	_people()
+	hero.wear(deaths)
+	hero.reset(at)
+	_begin()
+
+
+func _people() -> void:
+	_clear_foes()
+	if not _beaten.has(room_id):
+		room.populate()
+	for f: Node3D in foes():
+		f.player = hero
+		f.fell.connect(_on_won)
+		f.noted.connect(picks.add)
+
+
+func _begin() -> void:
+	hud.reset(_fall >= 0)
+	ink.clear()
 	cam.snap()
+	_slow = 0
+	won = -1
+	tally = {"ticks": 0, "hurt": 0}
+
+
+## 当他死过这么多次：当场换上那一段壳，血加满，血条露出来看一眼。
+func set_deaths(n: int) -> void:
+	deaths = n
+	hero.wear(n)
+	hero.hp = hero.full
+	hud.blood.out()
+
+
+func lamps() -> Array[Node]:
+	return get_tree().get_nodes_in_group("lamp")
+
+
+func foes() -> Array[Node]:
+	return get_tree().get_nodes_in_group("foe")
+
+
+## 有敌人正跟他打着。
+func fighting() -> bool:
+	return foes().any(func(f: Node3D) -> bool: return f.fighting())
+
+
+func _clear_foes() -> void:
+	for f: Node in foes():
+		f.get_parent().remove_child(f)
+		f.queue_free()
 
 
 # ---------------- 一格 ----------------
 
+## 不管怎么退出的，走以前先把数记下来。
+func _exit_tree() -> void:
+	picks.save()
+
+
 func _physics_process(_delta: float) -> void:
 	hero.pad.poll()
-	if pause.visible:
-		hero.pad.clear()                    # 停住的时候按的不算数
-	elif lab.go():
-		tick()
+	if map.visible:
+		map.step()                          # 看图的时候，按键归它
+	if _shut:
+		hero.pad.clear()                    # 停住的时候按的不算数，关掉菜单的那一下也不算
+	_shut = halted()
+	if _shut:
 		hero.pad.clear()
-	hud.visible = not pause.visible
+	elif lab.on:
+		if lab.go():
+			tick()
+	elif _slow > 0:
+		_crawl()
+	else:
+		tick()
+	_listen_around()
+	hud.visible = not halted() and not lab.on             # 练功房要整个屏幕
 	hud.queue_redraw()
 
 
+## 人在哪种地方，雨就换成哪种。从屋里翻窗出来，脚一沾地雨一下全打开：闷雨变成清晰的大雨。走到灯火跟前，听得见它烧着。
+func _listen_around() -> void:
+	if not _dropping:
+		sound.enter(room.air(hero.position.x))
+	elif hero.is_on_floor() and _door != DOOR[0]:            # 刚换过来那一格，他还记着自己踩在窗台上，不算
+		_step_out()
+	sound.warm(_to_flame())
+	sound.step()
+
+
+func _step_out() -> void:
+	_dropping = false
+	sound.enter(room.air(hero.position.x), OUT)
+
+
+## 最近的一团灯火离他几米：点着的灯，还有房间里一直烧着的。没有就是 INF。
+func _to_flame() -> float:
+	var away: float = INF
+	for x: float in room.flames:
+		away = minf(away, absf(hero.position.x - x))
+	for l: Node3D in lamps():
+		if l.lit:
+			away = minf(away, absf(hero.position.x + room.origin.x - Lamps.ALL[l.id]["x"]))
+	return away
+
+
+## 原速走一格。
 func tick() -> void:
+	_act()
+	_around(1.0)
+
+
+## 慢镜：几个物理帧才走一格，中间画两格之间的样子，看着是慢，不是卡。
+func _crawl() -> void:
+	_slow -= 1
+	_part += _slow_rate
+	if _part >= 1.0:
+		_part -= 1.0
+		_act()
+	hero.between(_part)
+	get_tree().call_group("foe", "between", _part)
+	_around(_slow_rate)
+
+
+func _act() -> void:
 	hero.step()
 	get_tree().call_group("foe", "step")
-	ink.step()
+	sound.follow(foes())
+	if room.kept and not _beaten.has(room_id) and _all_down():          # 倒下的那一刻就记，不等它化完墨
+		_beaten[room_id] = true
+		save.beat(room_id)
+	if _fall < 0 and _door < 0:
+		if hero.pad.hit("use") and not _rest():
+			get_tree().call_group("foe", "poke", hero.position.x)
+		_look_for_way()
+		if hero.position.y < room.floor_min - LOST:
+			home()
+		if _door < 0:
+			map.watch()
+	hero.pad.clear()
+	tally["ticks"] += int(won < 0 and fighting())
+	won += int(won >= 0)
+
+
+## 人以外的：墨点跟着慢，镜头、血条和黑场照原速走。
+func _around(rate: float) -> void:
+	ink.step(rate)
 	thread.step()
 	cam.step(1.0 / 60.0)
+	hud.step()
+	get_tree().call_group("lamp", "step")
 	lab.watch()
+	if _fall >= 0:
+		_fade()
+	elif _door >= 0:
+		_pass()
 
 
-func _on_struck(_foe: Node3D, info: Dictionary) -> void:
-	ink.burst(info["at"], info["dir"], info["heavy"])
-	cam.push(Vector2(info["dir"], 0.15), 3.5 if info["heavy"] else 1.0)
+## 慢下来：放到 rate 成快，慢这么多个物理帧。几处一起要慢，听更慢的那个。
+func slow(rate: float, frames: int) -> void:
+	if not slow_ok or lab.on:
+		return
+	if _slow <= 0:
+		_part = 1.0                         # 下一帧先走一格，这才有两格可以画中间
+		_slow_rate = rate
+	_slow_rate = minf(_slow_rate, rate)
+	_slow = maxi(_slow, frames)
+
+
+func _on_struck(f: Node3D, hit: Dictionary) -> void:
+	if hit.get("warded", false):
+		ink.clash(hit["at"])
+		cam.push(Vector2(-hit["dir"], 0.0), 1.5)
+		return
+	picks.add("砍中" + str(hit["move"]))
+	ink.slash(hit["at"], hit["dir"], 2 if hit["kill"] else int(hit["heavy"]))
+	cam.push(Vector2(hit["dir"], 0.15), 4.5 if hit["kill"] else (3.5 if hit["heavy"] else 1.0))
+	if (hit["kill"] or hit["broke"]) and f.body != null and f.body.big():
+		slow(f.slow[0], f.slow[1])
+
+
+func _on_parried(at: Vector2) -> void:
+	ink.clash(at)
+	cam.push(Vector2(-hero.facing, 0.0), 2.0)
+
+
+## 一只脚沾地。翻窗出来的头一脚已经踩在外头了，先换成外头的地再响。
+func _on_trod(run: bool, land: bool) -> void:
+	if _dropping:
+		_step_out()
+	sound.tread(hero.shell_at(), run, land)
+
+
+func _on_grazed() -> void:
+	sound.act("graze")
+	slow(GRAZED[0], GRAZED[1])
+
+
+func _on_hurt() -> void:
+	ink.splash(Vector2(hero.position.x, hero.position.y + 1.0), 8, 1.8)
+	cam.push(Vector2(-hero.facing, 0.3), 3.5)
+	tally["hurt"] += 1
+
+
+func _on_won() -> void:
+	won = 0
+	_beaten[room_id] = true
+	picks.add("打赢")
+	picks.save()
+
+
+## 这间的精英、BOSS 全倒下了。小怪不算，回来它还在。
+func _all_down() -> bool:
+	var big: Array[Node] = foes().filter(func(f: Node3D) -> bool: return f.body != null and f.body.big())
+	return not big.is_empty() and big.all(func(f: Node3D) -> bool: return f.dead())
+
+
+# ---------------- 灯 ----------------
+
+## 跟前有灯就点上、歇脚：回满血，存盘，以后碎了在这儿醒。站稳了才行；正打着不行，灯火窜一下给他看。
+func _rest() -> bool:
+	if not room.kept or not hero.is_on_floor() or hero.busy() or not hero.mv.is_empty():
+		return false
+	for l: Node3D in lamps():
+		var at: Dictionary = Lamps.ALL[l.id]
+		if at["room"] == room_id and absf(hero.position.x + room.origin.x - at["x"]) < Lamps.REACH:
+			if fighting():
+				sound.act("sway" if l.lit else "gasp")
+				l.refuse()
+				return true
+			sound.act("sway" if l.lit else "light")
+			save.rest(l.id)
+			l.touch()
+			hero.hp = hero.full
+			return true
+	return false
+
+
+# ---------------- 走到头，换一间 ----------------
+
+func _look_for_way() -> void:
+	var x: float = hero.position.x
+	for w: Dictionary in room.ways:
+		var go: bool = false
+		if w.has("key"):
+			go = absf(x - w["x"]) < 1.1 and hero.is_on_floor() and hero.mv.is_empty() and hero.pad.hit(w["key"])
+		else:
+			go = (x - w["x"]) * w["dir"] > 0.0 and (hero.ends_at() - w["x"]) * w["dir"] > 0.0
+		if go:
+			_way = w
+			_door = 0
+			if w.has("at") and hero.vault_t < 0:
+				sound.act("window")         # 冲着、跳着出去的；手撑着翻的，撑上窗台那一格 hero 自己响
+			hero.pad.take(w.get("dir", 0), hero.running)
+			return
+
+
+## 黑下去，换房间，亮起来。走过去的口子，人在黑场里自己接着走；上下石阶的，站在那头的石阶跟前。
+func _pass() -> void:
+	_door += 1
+	var lit: int = DOOR[0] + DOOR[1]
+	if _door == DOOR[0]:
+		_through()
+	if _door == lit:
+		hero.pad.give_back()
+	_black.color.a = smoothstep(0.0, DOOR[0], _door) if _door < lit else 1.0 - smoothstep(lit, lit + DOOR[2], _door)
+	if _door >= lit + DOOR[2]:
+		_door = -1
+
+
+func _through() -> void:
+	if won < 0 and _all_down():
+		_on_won()                           # 砍倒了，没等它化完墨就走，也算赢
+	var was: Vector3 = room.origin
+	_open(_way["to"])
+	var by: Vector3 = was - room.origin
+	if _way.has("key"):
+		var x: float = hero.position.x + by.x
+		var hp: int = hero.hp
+		hero.reset(_way.get("at", Vector2(x, room.height(x))), _way.get("face", hero.facing))
+		hero.hp = hp
+	elif _way.has("at"):
+		hero.climb(_way["at"])
+		_dropping = sound.air == "indoor"
+	else:
+		hero.carry(Vector3(by.x, by.y, 0.0))
+	_people()
+	_begin()
+
+
+# ---------------- 倒下，重来 ----------------
+
+func _on_died() -> void:
+	sound.shatter(hero.shell_at())
+	_fall = 0
+	_door = -1
+	hero.pad.give_back()
+	deaths += 1
+	if room.kept:
+		save.die()
+	picks.add("倒下")
+	picks.save()
+	ink.shatter(hero.position, hero.facing)
+
+
+func _fade() -> void:
+	_fall += 1
+	var dark: int = DIE[0] + DIE[1]
+	var lit: int = dark + DIE[2]
+	var end: int = lit + DIE[3]
+	var cut: String = "first" if room.kept and save.home else "wake"
+	if _fall == DIE[0]:
+		sound.veil(true, DIE[1])
+	if _fall == dark + DIE[2] / 2 - sound.lead(cut):         # 剪断的那一下落在全黑正中
+		sound.snip(cut)
+	if _fall == lit:
+		sound.veil(false, BACK)
+	if _fall == dark:
+		if room.kept:
+			wake()
+		else:
+			home()
+	hero.pad.deaf = _fall < lit + DIE[3] / 2        # 亮到一半就能动
+	_black.color.a = smoothstep(DIE[0], dark, _fall) if _fall < lit else 1.0 - smoothstep(lit, end, _fall)
+	if _fall >= end:
+		_fall = -1
+		hero.pad.deaf = false
 
 
 # ---------------- 按键（打斗以外的） ----------------
 
 func _unhandled_input(e: InputEvent) -> void:
 	var j: InputEventJoypadButton = e as InputEventJoypadButton
-	if j != null and j.pressed and j.button_index == JOY_BUTTON_START:
+	if j != null and j.pressed and (j.button_index == JOY_BUTTON_START or j.button_index == JOY_BUTTON_B and halted()):
 		_menu()
 	var k: InputEventKey = e as InputEventKey
 	if k == null or not k.pressed:
 		return
 	if k.physical_keycode == KEY_F11 and not k.echo:
-		_full_screen()
+		full_screen()
 		return
 	if k.physical_keycode == KEY_ESCAPE and not k.echo:
 		_menu()
 		return
-	if pause.visible or lab.key(k) or k.echo:
+	if halted() or lab.key(k) or k.echo:
 		return
 	match k.physical_keycode:
 		KEY_F1:
 			cam.force = (cam.force + 1) % cam.SHOTS.size()
+		KEY_F2:
+			hud.help = not hud.help
 		KEY_Z:
-			home()
-		KEY_E:
-			get_tree().call_group("foe", "strike", hero.position.x)
+			again()
 
 
+## Esc、手柄 Start：开着菜单就退一层，没开就停住。
 func _menu() -> void:
-	if pause.visible:
-		pause.close()
-	else:
-		pause.open()
+	for page: Control in [map, options, title, pause]:
+		if page.visible:
+			page.back()
+			return
+	pause.open()
 
 
 func _shot(path: String) -> void:
