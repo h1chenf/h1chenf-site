@@ -8,9 +8,9 @@ html { scroll-padding-top: 100px; }
 .band { position: relative; height: clamp(380px, 66svh, 720px); overflow: hidden; color: #ece7dc; }
 .band img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 60% 50%; -webkit-mask: linear-gradient(#000 52%, transparent); mask: linear-gradient(#000 52%, transparent); }
 .band::before { content: ""; position: absolute; z-index: 1; inset: 0; background: linear-gradient(rgb(5 5 5 / .8), transparent 130px), linear-gradient(90deg, rgb(5 5 5 / .72), transparent 52%), linear-gradient(270deg, rgb(5 5 5 / .6), transparent 12%); -webkit-mask: linear-gradient(#000 52%, transparent); mask: linear-gradient(#000 52%, transparent); }
-.band > div { position: absolute; z-index: 2; left: var(--edge); bottom: 17%; }
-.band .no { height: clamp(46px, 5.4vw, 78px); margin-bottom: 20px; }
-.band h1 { font-size: clamp(52px, 7.4vw, 112px); line-height: 1.08; view-transition-name: chapter; width: fit-content; }
+.band > div { position: absolute; z-index: 2; left: var(--edge); bottom: 15%; display: flex; align-items: baseline; gap: .5em; font-size: clamp(32px, 3.2vw, 50px); }
+.band .no { height: .7em; }
+.band h1 { font-size: 1em; line-height: 1.2; view-transition-name: chapter; }
 .lamp .band > div { color: #ece7dc; }
 body:not(.scrolled) .bar { color: #ece7dc; }
 
@@ -20,12 +20,12 @@ body:not(.scrolled) .bar { color: #ece7dc; }
 main { color: var(--text); }
 main section { padding-top: 62px; }
 main section + section { margin-top: 26px; }
-h2 { position: relative; margin-bottom: 26px; padding-top: 30px; font-size: clamp(30px, 3.2vw, 42px); line-height: 1.3; color: var(--bone); }
+h2 { position: relative; margin-bottom: 26px; padding-top: 28px; font-size: clamp(25px, 2.3vw, 33px); line-height: 1.35; color: var(--bone); }
 h2::before { content: ""; position: absolute; inset: 0 0 auto; height: 4px; background: var(--bone); clip-path: polygon(0 0, 100% 45%, 100% 55%, 0 100%); }      /* 定了的：一条实线，越拉越细 */
 .draft h2::before { -webkit-mask: repeating-linear-gradient(90deg, #000 0 15px, transparent 15px 25px); mask: repeating-linear-gradient(90deg, #000 0 15px, transparent 15px 25px); }      /* 暂定的：先用虚线疏疏地缝上 */
 h2 a:hover { color: var(--fire); }
 h2 small { margin-left: 18px; font: 500 14px/1 var(--body); color: var(--ash); vertical-align: .5em; }
-main h3 { margin: 42px 0 12px; font-size: 23px; color: var(--bone); }
+main h3 { margin: 40px 0 12px; font-size: 21px; color: var(--bone); }
 main p, main li { text-wrap: pretty; }
 main p + p { margin-top: 1em; }
 main > section > ul, main > section > ol, main section > p + ul { margin: 16px 0 24px; }
@@ -155,11 +155,12 @@ html:not(.lamp) .fig.tall img { filter: brightness(.88); }
 
 /* ── 翻页和页脚 ── */
 .turn { display: grid; grid-template-columns: 1fr 1fr; margin: 40px var(--edge) 0; border-top: 1px solid var(--hair); }
+@media (min-width: 1080px) { .turn { margin-right: calc(var(--edge) + 48px); } }      /* 让开右边那根针 */
 .turn a { padding: 40px 0 52px; transition: color .25s; }
 .turn a:last-child { text-align: right; }
 .turn a:hover { color: var(--fire); }
 .turn small { display: block; font-size: 15px; color: var(--ash); }
-.turn b { font: 400 clamp(30px, 4.6vw, 62px)/1.3 var(--head); }
+.turn b { font: 400 clamp(23px, 2vw, 30px)/1.4 var(--head); }
 .end { display: flex; flex-wrap: wrap; gap: 6px 40px; padding: 26px var(--edge) 48px; font-size: 14px; line-height: 1.7; color: var(--ash); }
 
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .45s; }

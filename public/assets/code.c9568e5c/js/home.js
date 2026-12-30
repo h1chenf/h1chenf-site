@@ -4,7 +4,7 @@ import { $, $$ } from './common.js';
 import { createScene } from './tower/scene.js';
 
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const canvas = $('#night'), title = $('.title'), down = $('.down'), walk = $('.walk'), climb = $('.climb'), flame = $('.flame'), brief = $('.brief'), needle = $('.needle');
+const canvas = $('#night'), name = $('.name'), down = $('.down'), walk = $('.walk'), climb = $('.climb'), flame = $('.flame'), brief = $('.brief'), needle = $('.needle');
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), ease = (t) => t * t * (3 - 2 * t);
 const picture = async (src) => { const i = new Image(); i.src = src; await i.decode(); return i; };
 
@@ -99,7 +99,7 @@ function paint(now, dt) {
   needle.style.setProperty('--at', rise.toFixed(4));
   push += (pushed - push) * Math.min(1, dt * 5);
   if (!scene || hidden || document.hidden || fire.bottom < 0) return;
-  title.style.opacity = down.style.opacity = clamp(1 - scrollY / (innerHeight * 0.4));
+  name.style.opacity = down.style.opacity = clamp(1 - scrollY / (innerHeight * 0.4));
   mouse.px += (mouse.x - mouse.px) * Math.min(1, dt * 2.2); mouse.py += (mouse.y - mouse.py) * Math.min(1, dt * 2.2);
   if (still && drawn && Math.abs(was - rise) < 1e-4) return;
   if (!still) { clock += dt; adapt(dt); }

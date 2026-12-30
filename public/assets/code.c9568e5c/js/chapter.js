@@ -1,14 +1,18 @@
 // 阅读页：读到哪一节、整座塔里爬到多高、点灯、引用的小节指上去先看一眼。
 import { $, $$, make, sections } from './common.js';
 
-const main = $('#main'), parts = $$('section', main), links = new Map($$('.toc a').map((a) => [decodeURIComponent(a.hash.slice(1)), a]));
+const main = $('#main'), toc = $('.toc'), parts = $$('section', main), links = new Map($$('.toc a').map((a) => [decodeURIComponent(a.hash.slice(1)), a]));
 const needle = $('.needle'), from = +needle.dataset.from, to = +needle.dataset.to, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let on = null, waiting = false;
 function follow() {
   waiting = false;
   const line = innerHeight * 0.36, now = parts.findLast((s) => s.getBoundingClientRect().top < line) ?? parts[0], a = links.get(now.id);
-  if (a !== on) { on?.classList.remove('on'); on = a; a?.classList.add('on'); a?.scrollIntoView({ block: 'nearest' }); }
+  if (a && a !== on) {
+    on?.classList.remove('on'); on = a; a.classList.add('on');
+    const box = toc.getBoundingClientRect(), at = a.getBoundingClientRect();      // 小节太多、目录自己要滚的时候才动它。别用 scrollIntoView：手机上会把整页拽回目录
+    if (at.top < box.top) toc.scrollTop -= box.top - at.top + 12; else if (at.bottom > box.bottom) toc.scrollTop += at.bottom - box.bottom + 12;
+  }
   const r = main.getBoundingClientRect(), k = Math.min(1, Math.max(0, (innerHeight * 0.6 - r.top) / r.height));
   needle.style.setProperty('--at', (from + (to - from) * k).toFixed(4));
 }

@@ -5,25 +5,20 @@ main { position: relative; z-index: 1; }
 main > section { position: relative; }
 
 /* ── 开场 ── */
-.open { height: 100vh; height: 100svh; min-height: 520px; overflow: hidden; }
+.open { height: 100vh; height: 100svh; min-height: 340px; overflow: hidden; }
 .open::before, .open::after { content: ""; position: absolute; z-index: 2; inset: 0 0 auto; height: 12.5svh; background: #000; animation: open-up 1.6s var(--slow) 1.5s both; }      /* 上下黑边先合着，再拉开 */
 .open::after { inset: auto 0 0; --to: 101%; }
 @keyframes open-up { to { translate: 0 var(--to, -101%); } }
-.title { position: absolute; left: var(--edge); top: 15svh; display: grid; grid-template: "mark facts" auto "taper ." auto / auto 1fr; column-gap: clamp(16px, 2.2vw, 34px); row-gap: 2.6svh; animation: come 2.4s ease 1s both; }
+.name { position: absolute; left: var(--edge); bottom: clamp(20px, 4.6svh, 56px); animation: come 2.4s ease 1.8s both; }      /* 名字写在崖的黑影里，画面上不压字 */
 @keyframes come { from { opacity: 0; } }
-.title h1 { grid-area: mark; }
-.title .mark { height: clamp(220px, min(47svh, 50vw), 560px); }
-.title .side { display: contents; }
-.title .taper { grid-area: taper; width: clamp(111px, min(23.6svh, 25.2vw), 282px); }
-.title p { grid-area: facts; writing-mode: vertical-rl; align-self: start; padding-top: .6svh; font-size: 15px; line-height: 1; letter-spacing: .16em; color: var(--ash); }
-.title p span + span::before { content: ""; display: inline-block; block-size: 1px; inline-size: 26px; margin: 0 .75em; vertical-align: middle; background: linear-gradient(var(--dim), transparent); width: 1px; height: 26px; }
-.down { position: absolute; right: var(--edge); bottom: 0; padding: 12px 4px 86px; writing-mode: vertical-rl; font-size: 15px; letter-spacing: .3em; line-height: 1; animation: come 1.6s ease 3s both; }
+.name p { display: flex; flex-wrap: wrap; gap: 0 1.3em; margin-top: 4px; font-size: 15px; line-height: 1.7; color: var(--ash); }
+.down { position: absolute; right: calc(var(--edge) - 14px); bottom: 0; width: 32px; height: 96px; animation: come 1.6s ease 3s both; }
 .down::after { content: ""; position: absolute; left: 50%; bottom: 0; width: 3px; height: 72px; translate: -50%; background: linear-gradient(var(--bone), transparent); clip-path: polygon(0 0, 100% 0, 50% 100%); transform-origin: top; animation: drip 3.4s ease-in-out 3s infinite; }
 @keyframes drip { 0% { scale: 1 0; } 60%, 80% { scale: 1 1; opacity: 1; } 100% { scale: 1 1; opacity: 0; } }
 
 /* ── 一段话：读到哪句，哪句亮 ── */
 .brief { display: flex; flex-direction: column; justify-content: center; gap: 48px; min-height: 135svh; padding: 20svh var(--edge) 26svh; background: linear-gradient(transparent, rgb(5 5 5 / .62) 30%, rgb(5 5 5 / .7) 72%, var(--ink)); }
-.brief p:first-child { font: 400 clamp(24px, 2.9vw, 44px)/1.74 var(--head); }
+.brief p:first-child { font: 400 clamp(21px, 2.1vw, 34px)/1.86 var(--head); }
 .brief span { display: block; text-wrap: balance; }
 .brief .gloss { color: var(--ash); text-wrap: balance; }
 @supports (animation-timeline: view()) {
@@ -37,7 +32,7 @@ main > section { position: relative; }
 .walk { background: var(--ink); }
 .stage { position: relative; overflow: hidden; }
 .stage header { display: flex; align-items: baseline; gap: 22px; padding: 0 var(--edge); }
-.stage h2 { font-size: clamp(28px, 2.5vw, 36px); }
+.stage h2 { font-size: clamp(22px, 1.8vw, 28px); }
 .stage header p { font-size: 15px; color: var(--ash); }
 .road { overflow-x: auto; scrollbar-width: none; }
 .road ol { display: flex; gap: clamp(20px, 3.4vw, 60px); width: max-content; padding: 0 var(--edge); }
@@ -69,11 +64,11 @@ main > section { position: relative; }
 .stop { position: relative; display: flex; align-items: center; min-height: 100svh; padding: 0 var(--edge); }
 .stop::before { content: ""; position: absolute; z-index: -1; inset: 0; background: linear-gradient(90deg, rgb(5 5 5 / .76), rgb(5 5 5 / .64) calc(var(--edge) + 330px), transparent calc(var(--edge) + 580px)), linear-gradient(270deg, rgb(5 5 5 / .62), transparent 13%); }      /* 压暗的宽度跟着字走，小节名底下总够暗 */
 .stop > div { width: min(440px, 100%); }
-.stop h2 a { display: grid; gap: 22px; width: fit-content; }
-.stop .no { height: clamp(44px, 5vw, 70px); transition: color .3s; }
-.stop h2 span { font-size: clamp(46px, 5.4vw, 80px); line-height: 1.12; transition: color .3s; }
+.stop h2 a { display: flex; align-items: baseline; gap: .5em; width: fit-content; font-size: clamp(28px, 2.6vw, 40px); }
+.stop .no { height: .7em; transition: color .3s; }
+.stop h2 span { line-height: 1.2; transition: color .3s; }
 .stop h2 a:hover :is(.no, span) { color: var(--fire); }
-.stop ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 0 28px; margin-top: 30px; }
+.stop ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 0 28px; margin-top: 20px; }
 .stop li a { display: block; padding: 5px 0; font-size: 17px; line-height: 1.6; color: rgb(236 231 220 / .82); transition: color .25s; }
 .stop li a:hover { color: var(--fire); }
 
@@ -91,33 +86,30 @@ main > section { position: relative; }
 
 /* ── 火跟前，和灭了影子以后 ── */
 .flame { height: 210svh; }
-.flame p { position: sticky; top: 34svh; padding: 0 var(--edge); font: 400 clamp(22px, 2.35vw, 36px)/1.85 var(--head); }
+.flame p { position: sticky; top: 34svh; padding: 0 var(--edge); font: 400 clamp(21px, 2vw, 32px)/1.9 var(--head); }
 .flame span { display: block; }
 .flame::after { content: ""; position: absolute; inset: auto 0 0; height: 96svh; background: linear-gradient(transparent, #f3ecdf 88%); pointer-events: none; }
 .end { position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-content: flex-end; align-items: flex-end; gap: 14px 44px; min-height: 100svh; padding: 0 var(--edge) 54px; background: #f3ecdf; color: #1a1815; font-size: 15px; line-height: 1.6; }
-.end .small { display: flex; align-items: flex-end; gap: 14px; flex: 1 1 100%; margin-bottom: 40px; }
-.end .mark { height: 118px; }
-.end .taper { width: 92px; margin-bottom: -4px; }
+.end .word { flex: 1 1 100%; }
+.end .word span { color: #615a4f; }
 
 @media (max-width: 900px) {
   .needle { display: none; }
   .stop { align-items: flex-end; padding-bottom: 13svh; }
   .stop::before { inset: auto 0 0; height: 68svh; background: linear-gradient(transparent, rgb(5 5 5 / .84) 46%, rgb(5 5 5 / .84) 76%, transparent); }
-  .stop h2 a { grid-auto-flow: column; align-items: end; gap: 16px; }
-  .stop .no { height: 34px; margin-bottom: 7px; }
-  .stop ul { grid-template-columns: 1fr 1fr; margin-top: 16px; }
+  .stop ul { grid-template-columns: 1fr 1fr; margin-top: 14px; }
   .stop li a { padding: 7px 0; font-size: 16px; }
 }
 @media (orientation: portrait) {
+  .name p { max-width: 10em; }      /* 竖着的屏幕崖窄，分两行才不会写到雾上去 */
   .road figure { width: min(82vw, (100svh - 390px) * .8, 760px); }
   .road img { aspect-ratio: 4 / 5; }
   .flame p { top: 17svh; }
 }
 @media (max-width: 560px) {
-  .title { top: 13svh; }
-  .title .mark { height: clamp(200px, 34svh, 330px); }
-  .title .taper { width: clamp(101px, 17.2svh, 167px); }
-  .title p { font-size: 14px; }
-  .title p span + span::before { height: 16px; }
+  .name { bottom: max(18px, 2.6svh); }
+  .name p { font-size: 14px; }
   .brief { min-height: 120svh; }
 }
+@media (max-height: 640px) and (max-width: 560px) { .name { bottom: 12px; } .name .word { font-size: 20px; } .name p { margin: 0; font-size: 13px; line-height: 1.6; } }
+@media (max-height: 600px) and (max-width: 560px), (max-height: 460px) and (orientation: landscape) { .name { bottom: 14px; } .name p { display: none; } }      /* 很小的手机、横着拿的手机：崖只剩一条，只放得下名字 */

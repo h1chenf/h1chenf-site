@@ -36,12 +36,12 @@ kbd { font: inherit; }
 .scrolled .bar::before { opacity: .94; }
 .day .bar { color: #1a1815; } .day .bar::before { opacity: 0; }      /* 首页最底下是白的 */
 .bar > * { pointer-events: auto; }
-.maker svg { height: 32px; }
+.maker svg { height: 27px; }
 .tools { display: flex; gap: clamp(18px, 2.4vw, 34px); font-size: 15px; line-height: 1; }
 .tools button { padding: 10px 0; transition: color .3s; }
 .tools button:hover { color: var(--fire); }
-.tools kbd { margin-left: .7em; padding: 1px 7px 2px; border: 1px solid var(--line); border-radius: 3px; font-size: 13px; color: var(--ash); }
-@media (hover: none) { .tools kbd { display: none; } }
+.word { display: flex; align-items: baseline; gap: .55em; font: 400 24px/1.4 var(--head); letter-spacing: .06em; }      /* 游戏的名字，一律这么小 */
+.word span { font: 500 17px/1 var(--body); letter-spacing: .02em; color: var(--ash); }
 
 /* ── 目录：七根竖着的签子，一根比一根高 ── */
 .menu, .zoom { --bone: #ece7dc; --ash: #a8a298; --fire: #ff9a3d; --line: rgb(236 231 220 / .2); }      /* 点着灯也还是黑的 */
@@ -50,12 +50,12 @@ kbd { font: inherit; }
 @starting-style { .menu:popover-open { opacity: 0; } }
 .menu .close { position: fixed; top: 20px; right: var(--edge); padding: 10px 0; font-size: 15px; line-height: 1; }
 .menu .close:hover { color: var(--fire); }
-.menu ol { display: flex; align-items: flex-end; justify-content: center; gap: clamp(14px, 3.4vw, 60px); padding: 90px 0 40px; min-height: min(100%, 640px); }
+.menu ol { display: flex; align-items: flex-end; justify-content: center; gap: clamp(14px, 3.4vw, 60px); padding: 84px 0 5vh; }
 .menu li { padding-bottom: calc(var(--i) * 3.4vh); transition: translate .7s var(--slow) calc(var(--i) * 35ms), opacity .5s calc(var(--i) * 35ms); }
 @starting-style { .menu:popover-open li { translate: 0 40px; opacity: 0; } }
-.menu li a { position: relative; display: flex; flex-direction: column; align-items: center; gap: 20px; padding: 26px 12px 0; }
-.menu .no { height: 22px; color: var(--ash); transition: color .3s; }
-.menu b { writing-mode: vertical-rl; font: 400 clamp(32px, 4.4vw, 54px)/1.1 var(--head); letter-spacing: .06em; min-height: 6.4em; transition: color .3s; }
+.menu li a { position: relative; display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 24px 12px 0; }
+.menu .no { height: 17px; color: var(--ash); transition: color .3s; }
+.menu b { writing-mode: vertical-rl; font: 400 clamp(26px, 2.5vw, 36px)/1.2 var(--head); letter-spacing: .1em; min-height: 6.6em; transition: color .3s; }
 .menu .wick { position: absolute; top: 0; width: 8px; height: 13px; background: var(--fire); clip-path: path("M4 0C6.4 4 8 6.4 8 9a4 4 0 0 1-8 0C0 6.4 1.6 4 4 0Z"); opacity: 0; scale: .4; transform-origin: 50% 100%; transition: opacity .25s, scale .35s var(--slow); box-shadow: none; }
 .menu a:hover .wick, .menu a:focus-visible .wick, .menu [aria-current] .wick { opacity: 1; scale: 1; }
 .menu a:hover .no, .menu a:focus-visible .no, .menu [aria-current] .no { color: var(--fire); }
@@ -65,8 +65,8 @@ kbd { font: inherit; }
   .menu ol { flex-direction: column; align-items: stretch; justify-content: center; gap: 0; }
   .menu li { padding: 0; }
   .menu li a { flex-direction: row; align-items: center; gap: 22px; padding: 13px 0; border-bottom: 1px solid rgb(236 231 220 / .1); }
-  .menu b { writing-mode: horizontal-tb; min-height: 0; font-size: 28px; }
-  .menu .no { width: 34px; height: 18px; }
+  .menu b { writing-mode: horizontal-tb; min-height: 0; font-size: 24px; }
+  .menu .no { width: 30px; height: 16px; }
   .menu .wick { position: static; order: 3; margin-left: auto; }
 }
 

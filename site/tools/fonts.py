@@ -5,7 +5,7 @@
 
 标题  朱雀仿宋      SIL OFL 1.1，npm 包 @free-fonts/zhuque-fangsong
 正文  思源宋体      SIL OFL 1.1，npm 包 @fontsource/noto-serif-sc
-字标  Noto Serif Display（Taper 从粗到细那几个字母），SIL OFL 1.1，npm 包 @fontsource/noto-serif-display
+署名和章节号  Noto Serif Display，SIL OFL 1.1，npm 包 @fontsource/noto-serif-display
 """
 import io
 import json
@@ -115,42 +115,25 @@ def outline(src, ch, dx=0, dy=0, size=1.0):
     return path, gs[g].width * size
 
 
-def wordmark(zq, display, display_no):
-    """字标：竖排的烛城，烛字的火旁单独一块，好上颜色；Taper 五个字母从最粗到最细"""
-    zhu, _ = outline(zq, "烛", 0, 880)
-    cheng, _ = outline(zq, "城", 0, 1920)
-    blade = [(-50, -900), (471, -900), (471, -541), (458, -525), (447, -517), (440, -480), (440, -30), (340, -8), (340, 300), (-50, 300)]      # 火旁和虫字中间划一刀
-    cut = pathops.Path()
-    pen = cut.getPen()
-    pen.moveTo((blade[0][0], blade[0][1] + 880))
-    for x, y in blade[1:]:
-        pen.lineTo((x, y + 880))
-    pen.closePath()
-    fire, rest = pathops.op(zhu, cut, pathops.PathOp.INTERSECTION), pathops.op(zhu, cut, pathops.PathOp.DIFFERENCE)
-    x, taper = 0, []
-    for ch, src, gap in zip("Taper", display, (-46, 6, 14, 20, 0)):
-        p, w = outline(src, ch, x, 720)
-        taper.append(svg(p))
-        x += w + gap
+def lettering(digits, sign):
+    """署名 h1chenf 和章节号，都存成路径，网页不用为几个字多下一份字体"""
     out = SITE / "templates/parts"
     out.mkdir(parents=True, exist_ok=True)
-    (out / "mark.svg").write_text(f'<svg class="mark" viewBox="0 60 1000 1980" role="img" aria-label="烛城"><path class="fire" d="{svg(fire)}"/><path d="{svg(rest)}"/><path d="{svg(cheng)}"/></svg>\n', encoding="utf-8")
-    (out / "taper.svg").write_text(f'<svg class="taper" viewBox="0 0 {x:.0f} 980" role="img" aria-label="Taper">' + "".join(f'<path d="{d}"/>' for d in taper) + "</svg>\n", encoding="utf-8")
-    for n, src in enumerate(display_no, 1):        # 章节号 01 到 07，越往上越细
+    for n, src in enumerate(digits, 1):        # 章节号 01 到 07，越往上越细
         a, w = outline(src, "0", 0, 720)
         b, v = outline(src, str(n), w + 8, 720)
         a.addPath(b)
         (out / f"no{n}.svg").write_text(f'<svg class="no" viewBox="0 0 {w + v + 8:.0f} 740" role="img" aria-label="0{n}"><path d="{svg(a)}"/></svg>\n', encoding="utf-8")
     x, word, flame = 0, pathops.Path(), ""         # 署名 h1chenf：1 是一根点着的蜡烛
     for ch in "h1chenf":
-        p, w = outline(display[2], ch, x, 720)
+        p, w = outline(sign, ch, x, 720)
         word.addPath(p)
         if ch == "1":
             m = (p.bounds[0] + p.bounds[2]) / 2 + 14
             flame = f"M{m:.0f} -262C{m + 62:.0f} -178 {m + 76:.0f} -136 {m + 76:.0f} -98a76 76 0 0 1-152 0C{m - 76:.0f} -136 {m - 62:.0f} -178 {m:.0f} -262Z"
         x += w + 4
     (out / "maker.svg").write_text(f'<svg class="sign" viewBox="0 -270 {x:.0f} 1000" aria-hidden="true"><path d="{svg(word)}"/><path class="fire" d="{flame}"/></svg>\n', encoding="utf-8")
-    print("字标、署名和章节号写进 templates/parts/")
+    print("署名和章节号写进 templates/parts/")
 
 
 def main():
@@ -171,7 +154,7 @@ def main():
         build(Source(sorted(packs["serif"].glob(f"files/*-{w}-normal*.woff2"))), set(stages) - {" "}, "Zhucheng Stage", OUT / f"stage-{w}.woff2")
     (SITE / "tools/chars.json").write_text(json.dumps({"fangsong": "".join(sorted(a)), "serif": "".join(sorted(b))}, ensure_ascii=False) + "\n", encoding="utf-8")      # build 拿它查缺字
     thick = {w: Source([packs["display"] / f"files/noto-serif-display-latin-{w}-normal.woff2"]) for w in range(100, 1000, 100)}
-    wordmark(zq, [thick[w] for w in (900, 700, 500, 300, 100)], [thick[w] for w in (900, 800, 600, 400, 300, 200, 100)])
+    lettering([thick[w] for w in (900, 800, 600, 400, 300, 200, 100)], thick[500])
 
 
 if __name__ == "__main__":

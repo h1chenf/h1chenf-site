@@ -17,14 +17,11 @@
 
 <main id="main">
   <section class="open" id="top">
-    <div class="title">
-      <h1>{{ 'mark'|svg }}</h1>
-      <div class="side">
-        {{ 'taper'|svg }}
-        <p>{% for f in site.facts %}<span>{{ f }}</span>{% endfor %}</p>
-      </div>
+    <div class="name">
+      <h1 class="word">{{ site.name }}<span lang="en">{{ site.latin }}</span></h1>
+      <p>{% for f in site.facts %}<span>{{ f }}</span>{% endfor %}</p>
     </div>
-    <a class="down" href="#brief">往下滚</a>
+    <a class="down" href="#brief" aria-label="往下看"></a>
   </section>
 
   <section class="brief" id="brief" aria-label="一段话">
@@ -68,7 +65,7 @@
   </section>
 </main>
 <footer class="end">
-  <p class="small">{{ 'mark'|svg }}{{ 'taper'|svg }}</p>
+  <p class="word">{{ site.name }}<span lang="en">{{ site.latin }}</span></p>
   <p>© 2026 {{ site.maker }}</p>
   <p>{{ site.notice }}</p>
 </footer>

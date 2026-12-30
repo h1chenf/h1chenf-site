@@ -112,7 +112,7 @@ python3 -m http.server -d /tmp/site 8000      # 打开 http://localhost:8000
 | 在 `site/` 里 | 管什么 |
 | --- | --- |
 | `site.toml` | 正文以外的字、首页用哪几张实机图、哪些表格换一种摆法。多数时候只用改这里 |
-| `templates/` | 网页的骨架。`blocks/` 是表格换的几种摆法，`parts/` 是字标和章节号 |
+| `templates/` | 网页的骨架。`blocks/` 是表格换的几种摆法，`parts/` 是署名和章节号 |
 | `css/`、`js/` | 样子和动作。`js/tower/` 是那片雨夜：塔的形状、贴图、光、镜头 |
 | `static/` | 图片、字体，还有要放在网站根上的几个文件 |
 | `build.py`、`content.py`、`check.py` | 生成网页、读 `docs/`、生成完自己检查一遍 |
