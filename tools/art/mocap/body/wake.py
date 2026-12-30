@@ -40,6 +40,26 @@ def settle(H,sts,ref,k=16,head=0):
         for q in ("G","Gh","d","dh","sword_o","sword_R"): a[q]=np.asarray(a[q],float)*(1-w)+np.asarray(ref[q],float)*w
         for q in sorted(nm,key=lambda s:s[-1]):
             j=i[q]; p=r.par[j]; La,Lb=a["Rw"][p].T@a["Rw"][j],ref["Rw"][p].T@ref["Rw"][j]; oa,ob=a["Rw"][p].T@(a["head"][j]-a["head"][p]),ref["Rw"][p].T@(ref["head"][j]-ref["head"][p]); a["head"][j]=a["head"][p]+a["Rw"][p]@(oa*(1-w)+ob*w); a["Rw"][j]=a["Rw"][p]@B.slerp_m(La,Lb,w)
+class Hang(B.Skirt):
+    """后片不管小腿，只管垂着、跟着晃。"""
+    def _collide(s,P,k,legs,o,lat): return super()._collide(P,k,legs[::2] if k=="B" else legs,o,lat)
+def drape(H,sts,thick=(0.085,0.060)):
+    """跪着的时候小腿是平的，后片下半截该搭在小腿肚子上。引擎只会把布往后顶，布从腿里穿到地上，起身时一格弹出去五厘米。
+    所以先让它自己垂着，再一格一格量：要往后翘多少度才刚好搭在小腿上头（腿竖起来了就是贴在后头），取大的，前后匀开。"""
+    r,i=H.r,H.r.i; k=Hang(r); k.reset(sts[0])
+    for _ in range(80): k.step(sts[0],sts[0])
+    for a,b in zip(sts,sts[1:]): k.step(a,b)
+    j=i["skirt_B2"]; ax=unit(r.rt[j]-r.rh[j]); L=k.L2; low=np.radians(np.arange(-25,111,0.5)); free,need,side=[],[],[]
+    for s in sts:
+        lat=s["Rw"][i["hips"]]@Y; lat=unit(lat*np.array([1,1,0])); back=np.cross(lat,-Z); p=s["head"][j]; d=s["Rw"][j]@ax; free.append(math.atan2(d@back,-d@Z)); side.append(d@lat)
+        ds=np.cos(low)[:,None]*-Z+np.sin(low)[:,None]*back; ok=np.ones(len(low),bool)
+        for q in (0.55,0.8,1.0):
+            P=p+ds*L*q; ok&=P[:,2]>0.03; a=s["head"][i["shin_R"]]; e=s["head"][i["foot_R"]]; flat=lambda v:v-np.multiply.outer(v@lat,lat); a,e=flat(a),flat(e); u=unit(e-a); t=((flat(P)-a)@u)/np.linalg.norm(e-a); h=(flat(P)-a)@np.cross(lat,u); ok&=~((t>0)&(t<1.05)&(h<thick[0]+(thick[1]-thick[0])*np.clip(t,0,1)))
+        need.append(low[np.argmax(ok)] if ok.any() else low[-1])
+    free,need=np.array(free),np.array(need); w=0.06; g=G1(np.where(need>free-0.5,free+w*np.logaddexp(0,(need-free)/w),free),2.0,mode="nearest")
+    for f,s in enumerate(sts):
+        lat=unit(s["Rw"][i["hips"]]@Y*np.array([1,1,0])); back=np.cross(lat,-Z); d=unit((math.cos(g[f])*-Z+math.sin(g[f])*back)*math.sqrt(max(0,1-side[f]**2))+lat*side[f]); s["Rw"][j]=B.between(s["Rw"][i["hips"]]@ax,d)@s["Rw"][i["hips"]]
+    return np.degrees(free),np.degrees(need),np.degrees(g)
 def wake(H,lead=16,tail=20,lean=LEAN):
     r,i=H.r,H.r.i; cl=Clip("23_03",3.95,5.45,(5.25,5.55),H.leg,walk=False); m=cl.n; n=lead+m+tail; ix=np.clip(np.arange(n)-lead,0,m-1); t=np.arange(n)
     T0,o0,S,hip1=still(H); mid=(cl.p("LeftUpLeg")+cl.p("RightUpLeg"))/2-np.median(cl.p("LeftFoot")[:20],0); up=int(round((4.98-3.95)*60))
@@ -65,7 +85,7 @@ def wake(H,lead=16,tail=20,lean=LEAN):
         if f<lead+on+3: c["ank_R"],c["foot_R"],c["toe_R"]=An[k],Q[k],Q[k]@ry(-be[k]); w=float(sm((k-off)/(on-off))); c["knee_R"]=unit(unit(np.array([1.0,-0.05,0.0]))*(1-w)+c["knee_R"]*w)
         if wl[f]>0:
             K=two(hl,c["ank_L"],r.L["tL"],r.L["sL"],c["knee_L"]); th=unit(K-hl); nn=unit(np.array([0,0,1.0])-th*th[2]); nn=unit(nn+th*0.12); fg=unit(th*0.94-nn*0.22-Y*0.10); pm=K+(hl-K)*sl[f]+nn*0.086; W=pm-fg*B.PALM+nn*0.016; W0,f0,p0=c["Lfree"]; w_=float(wl[f]); c["Lfree"]=(W0*(1-w_)+W*w_,unit(f0*(1-w_)+fg*w_),unit(p0*(1-w_)-nn*w_)); c["pole_L"]=unit(c["pole_L"]*(1-w_)+Rc.T@unit(np.array([-0.55,0.62,-0.35]))*w_); c["fist"]=(c["fist"][0],c["fist"][1]*(1-w_)+0.36*w_); log[f]=(K,pm)
-    o.update(hook=hook,heel_more=0.0); sts,I=solve(T,H,o); settle(H,sts,S[0]); return sts,T,I,dict(n=n,lead=lead,off=lead+off,on=lead+on,drop=float(I["drop"].max()),K=log)
+    o.update(hook=hook,heel_more=0.0); sts,I=solve(T,H,o); drape(H,sts); settle(H,sts,S[0]); return sts,T,I,dict(n=n,lead=lead,off=lead+off,on=lead+on,drop=float(I["drop"].max()),K=log)
 LAMP=dict(at=(0.35,0.10,1.90),wrist=(0.311,0.108,1.765),heel=-8.0,up=12.0)     # 点灯：捏着的指头停在哪（根前面 0.35、往左 0.10、离地 1.90 米），手腕停在哪；左脚跟最多抬几度；抬头几度
 def reach(H,T,W,pole,o):
     """左手腕每一格要在 W，肘往 pole(格, 肩) 那边弯 → 上臂、小臂的方向（胸口坐标）。肩头跟着耸多少一起算进去。"""
