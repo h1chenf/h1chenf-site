@@ -1,8 +1,9 @@
 // 撕成两股的厚板：右头深深扎在泥里，斜着往左上戳出来，半当中顺着木纹撕开，像一把断了的叉。上头那股笔直，一直戳到天上，顶上还是当年锯平的板头；
 // 下头那股从撕口上硬折下去，半道就断了。口子里还有两条木丝两头连着。撕口朝着逆光，一道一道的茬都亮。
+// 它没有自己立着：根埋在土里半尺，歪过去的那边泥让它撅起来一道，另一边拉开一条缝；左边肚子底下塞着一块石头顶着，右前脚上还压着一块。
 // 板边留着两个钉子眼，往下淌出黑印子。看不出原来是干什么的。
 #include "core.hpp"
-static const box BOX = {{-1.22f, -0.14f, -0.34f}, {0.92f, 1.86f, 0.36f}};
+static const box BOX = {{-1.22f, -0.14f, -0.48f}, {1.10f, 1.74f, 0.56f}};
 #include "erode.hpp"
 
 static const float PITH[2] = {0.030f, -0.190f};                                     // 芯子在板子后头：板面上是一道一道近乎平行的纹
@@ -34,7 +35,7 @@ static float key(const float (*k)[2], int n, float t) {
 }
 static void lay(strand& s, float end, const float (*rise)[2], int nr, const float (*yaw)[2], int ny, const float (*roll)[2], int no) {
 	s.end = end; s.step = end / N;
-	v3 c = V(0.640f, -0.230f, 0.0f);
+	v3 c = V(0.640f, -0.350f, 0.0f);                                                    // 埋进土里半尺多
 	for (int i = 0; i <= N; i++) {
 		float t = i * s.step, r = key(rise, nr, t) * 0.01745329f, y = key(yaw, ny, t) * 0.01745329f, o = key(roll, no, t) * 0.01745329f;
 		v3 d = V(-std::cos(r) * std::cos(y), std::sin(r), std::cos(r) * std::sin(y)), u = norm(V(0, 1, 0) - d * d.y), z = cross(u, d);      // u 是朝上的那条板边，z 朝镜头
@@ -163,7 +164,38 @@ static const place& where(v3 p) {                                               
 	return o;
 }
 static tim frame(v3 p) { const place& o = where(p); return o.q; }
-static float base(v3 p) { return std::fmin(std::fmin(strand_d(p, true), strand_d(p, false)), ties(p)); }
+static float wood_d(v3 p) { return std::fmin(std::fmin(strand_d(p, true), strand_d(p, false)), ties(p)); }
+// 脚下的两块石头：大的塞在板子肚子底下，斜面正好贴着板子；小的压在右前脚上。再就是一两块碎的
+struct lump { v3 at, r; float yaw, pitch, roll; };
+static const lump L[] = {
+	{{-0.015f, 0.058f, 0.015f}, {0.200f, 0.100f, 0.165f},  0.26f,  0.06f,  0.34f},
+	{{ 0.520f, 0.062f, 0.190f}, {0.128f, 0.074f, 0.092f}, -0.42f, -0.46f, -0.24f},
+	{{ 0.800f, 0.012f, 0.120f}, {0.062f, 0.045f, 0.055f},  0.60f,  0.15f,  0.22f},
+	{{-0.215f, 0.004f, 0.190f}, {0.052f, 0.036f, 0.046f}, -0.40f,  0.20f, -0.15f},
+};
+static float stones(v3 p, int* which = nullptr) {
+	float d = 9.0f;
+	for (int i = 0; i < 4; i++) {
+		if (len(p - L[i].at) > 0.42f) continue;
+		v3 g = into(p - L[i].at, L[i].yaw, L[i].pitch, L[i].roll);
+		float r = L[i].r.y, h = brick(g, L[i].r, 0.009f);
+		if (h < 0.12f) {
+			h = smax(h, dot(norm(V(0.75f, 0.62f, 0.25f * (i - 1))), g) - 0.92f * L[i].r.x, 0.008f);
+			h += 0.26f * r * facets(g + V(i * 2.3f, 0, 0), L[i].r.x * 1.1f, 165 + i) + 0.09f * r * facets(g, L[i].r.x * 0.4f, 185 + i) - 0.10f * r * strata(g.y + 3.0f * i, g, 0.055f, 175 + i, 0.3f);
+		}
+		if (h < d) { d = h; if (which) *which = i; }
+	}
+	return d;
+}
+static float mud_y(v3 p) {
+	auto hill = [&](float x, float z, float rx, float rz) { return std::exp(-sqr((p.x - x) / rx) - sqr((p.z - z) / rz)); };
+	float r = len(V((p.x - 0.30f) * 0.92f, 0, p.z * 1.42f)) + 0.09f * gn(p * V(2.4f, 0, 2.4f), 191);
+	float y = 0.048f * hill(0.36f, 0.0f, 0.34f, 0.26f) + 0.050f * hill(0.205f, -0.02f, 0.085f, 0.17f) - 0.075f * hill(0.735f, 0.0f, 0.050f, 0.13f) + 0.020f * hill(0.82f, 0.0f, 0.07f, 0.16f);
+	return y - 0.012f + 0.020f * gn(p * V(5.0f, 0, 5.0f), 192) + 0.008f * gn(p * V(15.0f, 0, 15.0f), 193) - 0.10f * step01(0.44f, 0.72f, r);
+}
+static float ground_d(v3 p) { return smin(stones(p), (p.y - mud_y(p)) * 0.8f, 0.016f); }
+static float base(v3 p) { return std::fmin(wood_d(p), ground_d(p)); }
+static bool is_rock(v3 p) { return p.y < 0.34f && ground_d(p) < wood_d(p); }
 static float damp_at(v3 p, const tim& q) {
 	float low = step01(0.20f, 0.02f, p.y + 0.04f * gn(p * 5.0f, 81));
 	float rust = step01(0.030f, 0.004f, nails(q)) + 0.85f * step01(0.012f, 0.003f, std::fabs(q.t - 0.42f + 0.006f * gn(V(q.a * 30.0f, 0.5f, 0.5f), 82)) * 0.8f) * step01(0.082f, 0.070f, q.a) * step01(-0.10f, 0.05f, q.a)
@@ -186,20 +218,36 @@ extern "C" void prepare() {
 	if (form_only(base)) return;
 	fill(G, BOX.lo, BOX.hi, 0.0036f, base, 2.5f);
 	knock(G, 220, 0.006f, 0.018f, 12, [](v3 p, v3 n) {
+		if (is_rock(p)) return 0.0f;
 		const place& o = where(p);
 		float seam = step01(0.035f, 0.060f, std::fabs(o.q.a - tear(o.q))) + step01(FORK + 0.10f, FORK + 0.25f, o.q.t);       // 没撕开的那截，缝边上不敲，敲了就漏成洞
 		return step01(-0.06f, 0.05f, p.y) * (n.y > -0.4f ? 1.0f : 0.4f) * sat(seam) * step01(0.010f, 0.030f, ties(p));
 	}, false, 1.0f, along);
+	knock(G, 90, 0.008f, 0.034f, 13, [](v3 p, v3 n) { return is_rock(p) && stones(p) < 0.010f && p.y > 0.0f && n.y > -0.5f ? 1.0f : 0.0f; });
 	soften(G, 1, 0.35f, [](v3) { return 1.0f; });
 	keep_big(G);
 	redistance(G, 6);
 }
 // ==== 往下只管细处和颜色，改了不用重新淋雨 ====
 static float body(v3 p) { return G.at(p); }
+// 石头那几样：跟别的石灰岩一个底子
+static float bed(v3 p) { return p.y + 0.12f * p.x + 0.05f * p.z; }
+static float fresh(v3 p) { (void)p; return 0.0f; }
+static const crack CRACK[] = {{norm(V(0.80f, 0.30f, 0.52f)), 0.115f, 0.020f, 0.9f, 141}};
+static const seam SEAM[] = {{0.120f, 0.010f, 0.012f, 171}};
+static const float LOW = 0.085f;
+#define FOOT(p) ((p).y - mud_y(p))
+static const inkline INK[] = {{1, 0.0f, 0.0f, 0.0f, 0.0f, 1}};
+static float crown(v3 p) { (void)p; return 0.0f; }
+static float sore(v3 p) { return 0.25f; }
+static const float FILM = 0.5f;
+static const float PITS = 0.55f;
+#define OWN_SKIN
+#include "limestone.hpp"
 static float skin(v3 p) {
 	float d = body(p);
 	if (d > 0.03f || d < -0.03f) return d;
-	return wood_skin(p, d);
+	return is_rock(p) ? rock_skin(p) : wood_skin(p, d);
 }
-static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) { (void)ao; return wood_paint(p, n, flow, cave, edge); }
+static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) { return is_rock(p) ? rock_paint(p, n, flow, ao, cave, edge) : wood_paint(p, n, flow, cave, edge); }
 #include "kernels.hpp"
