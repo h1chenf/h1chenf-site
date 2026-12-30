@@ -44,21 +44,16 @@
   "db": -7.0,
   "loop": true,
   "near": {
-   "shop": "eaves",
+   "indoor": "indoor",
    "street": "street",
    "open": "open",
    "eaves": "eaves"
-  },
-  "indoor": {
-   "lowpass_hz": 700,
-   "db": -5
   }
  },
  "places": {
   "indoor": {
-   "rain": "eaves",
-   "lowpass_hz": 700,
-   "rain_db": -5,
+   "rain": "indoor",
+   "rain_db": -10,
    "step": "shell"
   },
   "street": {
@@ -81,5 +76,15 @@
    "by": "鹤剩多少血，越少越往 open 靠",
    "step": "dry"
   }
+ },
+ "hit": {
+  "parry": 2.0,
+  "cut": 2.0,
+  "heavy": 2.0,
+  "pitch": 0.05
+ },
+ "master": {
+  "db": -3.0,
+  "limiter_ceiling_db": -0.5
  }
 }

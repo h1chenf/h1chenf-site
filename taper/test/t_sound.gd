@@ -1,5 +1,5 @@
 extends RefCounted
-## 声音：脚一沾地响一声，踩什么地、穿哪一段壳响哪一套；雨照地方换，屋里闷，翻窗落地一下打开；
+## 声音：脚一沾地响一声，踩什么地、穿哪一段壳响哪一套；雨照地方换，屋里小，翻窗落地一下打开；
 ## 碎了雨闷下去，黑屏正中剪线，亮起来雨回来；架崩多一声线绷断。自检里不真放，看记下来的名字和雨的大小。
 
 var t: Node
@@ -34,6 +34,8 @@ func _files() -> void:
 		if (s._snd[k] as Array).has(null):
 			lost.append(k)
 	t.ok(lost.is_empty() and s._rain.values().all(func(p: AudioStreamPlayer) -> bool: return p.stream.loop), "声音一个不缺，雨接得上头尾", lost)
+	var top: AudioEffectHardLimiter = AudioServer.get_bus_effect(0, AudioServer.get_bus_effect_count(0) - 1) as AudioEffectHardLimiter
+	t.ok(top != null and top.pre_gain_db == s.table["master"]["db"] and AudioServer.get_bus_volume_db(0) == 0.0, "总音量先放小，再过硬限幅")
 	t.ok(Array(s.GROUNDS).all(func(g: String) -> bool: return s.table["step"][g].size() == h.Nums.SHELL.size()), "壳有几段，脚步就有几套")
 
 
@@ -113,20 +115,20 @@ func _rooms() -> void:
 	t.ok(s._amount.values().all(func(a: float) -> bool: return a == 0.0), "没填的房间没有雨", s._amount)
 
 
-## 屋里闷着；翻出窗还闷着，脚沾地六格里全打开。
+## 屋里的雨小；翻出窗还小着，脚沾地六格里全打开。
 func _window() -> void:
 	m.enter_room("shop")
 	await t.ticks(60)
-	t.near(s._pass.cutoff_hz, 700.0, 1.0, "屋里只听得见低的")
+	t.ok(s._amount["indoor"] == 1.0 and s._veil.y == s.table["places"]["indoor"]["rain_db"], "屋里是屋里的雨，小一截", [s._amount, s._veil])
 	await t.put(4.2)
 	t.hold("right")
 	await t.tap("jump")
 	var out: int = await _until(func() -> bool: return m.room_id == "village", 200)
-	t.ok(out >= 0 and m._dropping and s._pass.cutoff_hz < 750.0, "翻出窗，脚没沾地，雨还闷着", [out, s._pass.cutoff_hz])
+	t.ok(out >= 0 and m._dropping and s._amount["indoor"] == 1.0, "翻出窗，脚没沾地，还是屋里的雨", [out, s._amount])
 	await _until(func() -> bool: return not m._dropping, 120)
 	await t.ticks(m.OUT + 1)
 	t.release()
-	t.ok(s._pass.cutoff_hz > 20000.0 and s._amount["street"] == 1.0 and s._veil.y == 0.0, "一落地雨全打开", [s._pass.cutoff_hz, s._amount])
+	t.ok(s._amount["street"] == 1.0 and s._amount["indoor"] == 0.0 and s._veil.y == 0.0, "一落地雨全打开", [s._veil, s._amount])
 
 
 ## 碎一次：雨闷下去但不停，剪断落在全黑里，头一次和以后不一样，一秒之内雨回来。

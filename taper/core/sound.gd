@@ -1,12 +1,14 @@
 extends Node
-## 游戏里的声音。雨、脚步、剪线是正式的（音频总监给的，脚本算出来的）；挥刀、砍中、架住、挨打还是旧试玩版搬来的临时货。
+## 游戏里的声音。雨、脚步、剪线、架住、砍中是音频总监给的（脚本算出来的）；挥刀、挨打还是旧试玩版搬来的临时货。
 ## 每样放多大、剪断在第几秒、什么样的地方用哪种雨和脚步，都在 sfx/sfx_table.json，那是一整套对好的，别单独改哪一个。
 ## 地方只认样子，不认房间名：房间在 airs 里填 street、open、eaves、indoor，见 rooms/room.gd。没填就没有雨。
-## 总线上不挂压缩、限幅：打铁声的头几毫秒会被压小。
+## 架住、砍中飞宇还没挑，先放推荐的；挑了别的，同名盖进 sfx/hit/ 就行，个数要一样。这几个导入时设成不压缩（compress/mode=0）。
+## 总音量放小几分贝，末了挂一个硬限幅，只有两下重的叠在一起才碰得到。别挂压缩、别把限幅的门槛往下拉：打铁声的头几毫秒会被压小。
 
 const DIR: String = "res://core/sfx/"
-const KINDS: Dictionary[String, int] = {"swing": 3, "cut": 3, "heavy": 2, "parry": 2, "hurt": 2}
-const RAINS: PackedStringArray = ["street", "open", "eaves"]
+const KINDS: Dictionary[String, int] = {"swing": 3, "hurt": 2}         ## 临时的
+const HITS: Dictionary[String, int] = {"parry": 4, "cut": 5, "heavy": 3}
+const RAINS: PackedStringArray = ["indoor", "street", "open", "eaves"]
 const GROUNDS: PackedStringArray = ["wet", "dry", "shell"]
 const PACE: Dictionary[String, int] = {"walk": 4, "run": 3}          ## 一只脚各有几个
 const SNIPS: Dictionary[String, int] = {"first": 4, "wake": 4, "burst": 4}
@@ -46,6 +48,11 @@ func _ready() -> void:
 		for i: int in KINDS[k]:
 			list.append(load("%s%s_%d.wav" % [DIR, k, i + 1]))
 		_snd[k] = list
+	for k: String in HITS:
+		var list: Array = []
+		for i: int in HITS[k]:
+			list.append(load("%shit/%s_%d.wav" % [DIR, k, i + 1]))
+		_snd[k] = list
 	for k: String in SNIPS:
 		var list: Array = []
 		for ear: String in ["l", "r"]:
@@ -64,6 +71,10 @@ func _ready() -> void:
 		var p: AudioStreamPlayer = AudioStreamPlayer.new()
 		add_child(p)
 		_players.append(p)
+	var top: AudioEffectHardLimiter = AudioEffectHardLimiter.new()
+	top.ceiling_db = table["master"]["limiter_ceiling_db"]
+	top.pre_gain_db = table["master"]["db"]                  # 总线自己的音量排在限幅后头，在那儿减的话，单独一下重的也会先碰顶
+	AudioServer.add_bus_effect(0, top)
 	_bus = AudioServer.bus_count
 	AudioServer.add_bus(_bus)
 	AudioServer.set_bus_name(_bus, RAIN_BUS)
@@ -134,8 +145,12 @@ func _aim(frames: int) -> void:
 	_veil_by = (_veil_to - _veil).abs() / maxf(frames, 1.0)
 
 
-## 打击那几样，几个变体轮着放。
+## 打击那几样。正式的照表里的数，不跟上回一样；临时的几个轮着放。
 func play(k: String, db: float = 0.0) -> void:
+	if HITS.has(k):
+		var j: float = table["hit"]["pitch"]
+		_put(k, _fresh(k), float(table["hit"][k]) + db, 1.0 + randf_range(-j, j))
+		return
 	_turn[k] = (_turn.get(k, 0) + 1) % _snd[k].size()
 	_put(k, _snd[k][_turn[k]], db - 5.0, randf_range(0.94, 1.06))
 
