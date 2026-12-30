@@ -46,7 +46,7 @@ def mat(k, P, A, L, w=0.028, h=0.006, holes=(), feet=(0.02, 0.02), ends=(0.02, 0
     # 一根篾断在哪儿：各断各的
     tw, tf = rng.uniform(-0.22, 0.30, (NA, 1)), rng.uniform(-0.22, 0.30, (1, NL))
     tw[rng.random((NA, 1)) < alive], tf[rng.random((1, NL)) < alive] = 9.0, 9.0
-    sw, sf = rng.exponential(stub * 0.6, (NA, 1)), rng.exponential(stub * 0.6, (1, NL))
+    sw, sf = [np.minimum(rng.exponential(stub * 0.45, q) + (rng.random(q) < 0.16) * rng.uniform(0.6, 2.2, q) * stub, 0.30) for q in ((NA, 1), (1, NL))]
     warp, weft = (hurt < tw) & (side < sw), (hurt < tf) & (side < sf)            # 经：顺着 l；纬：绕着 a
     both = warp & weft & (hurt < 0.12) & (side < 0.012)
     lab, n = ndimage.label(both)
@@ -162,7 +162,7 @@ def mat(k, P, A, L, w=0.028, h=0.006, holes=(), feet=(0.02, 0.02), ends=(0.02, 0
         if free:                                                         # 松了的那头：自己先翘一翘，再往下耷拉
             z = np.maximum(np.abs(S - S[0]) - 0.9 * u, 0)
             X = X[0] + d * np.abs(S - S[0])[:, None]
-            bend, sway = rng.normal(0.4, 1.3) * limp, rng.normal(0, 0.9)
+            bend, sway = rng.normal(0.3, 1.2) * limp * min(1.0, 0.09 / max(length, 0.01)), rng.normal(0, 0.9)
             acr = unit(np.cross(N[0], d))
             X = X + N[0] * (bend * z ** 2)[:, None] + acr * (sway * z ** 2)[:, None] + np.array([0, -1.0, 0]) * (limp * rng.uniform(0.6, 2.4) * z ** 2)[:, None]
         else:

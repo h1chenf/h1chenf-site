@@ -285,7 +285,7 @@ static Weave weave(const Part& P, float a, float l, bool back, int only, int sd)
 static Paint mat_skin(const Part& P, Ctx& c, v3 q, v3 Ta, v3 Tl, v3* wn, float* disp) {
 	const int sd = P.seed * 131 + 9700; Paint o; *disp = 0;
 	const float code = std::fabs(q.z); const bool rim = code > 25.0f, back = q.z < 0; const int only = rim ? 0 : code > 15.0f ? 2 : code > 5.0f ? 1 : 0;
-	const float ex = c.rain, up = c.n.y, big = fbm(V(q.x * 2.1f, q.y * 2.1f, 0.5f), 3, sd + 20), mid = fbm(V(q.x * 9.0f, q.y * 9.0f, 3.5f), 3, sd + 21);
+	const float ex = c.rain, up = c.n.y, big = fbm(V(q.x * 1.5f, q.y * 1.5f, 0.5f), 3, sd + 20), mid = fbm(V(q.x * 9.0f, q.y * 9.0f, 3.5f), 3, sd + 21);
 	c.near = std::fmin(c.near, 0.2f); c.toend = 9.0f; c.H = 0.0f; c.puddle = 0;
 	float rot = 0;                                                                // 洞边上、烂掉的边上：发黑、起毛
 	for (int i = P.f0; i < P.f0 + P.nf; i++) if (FEATS[i].kind == F_BITE) { const Feat& f = FEATS[i]; rot = std::fmax(rot, step01(-0.75f, 0.10f, 1.0f - std::sqrt(sqr((q.x - f.s) / f.l) + sqr((q.y - f.u) / f.w)) + 0.30f * mid)); }
@@ -308,11 +308,11 @@ static Paint mat_skin(const Part& P, Ctx& c, v3 q, v3 Ta, v3 Tl, v3* wn, float* 
 		// 露出来的篾：晒灰了，一根一个深浅；朝天那面让雨泡着，深一点
 		float raw = 0.235f * P.tone * (1.0f + 0.55f * each) * (1.0f + 0.22f * w.fibre) * (1.0f + 0.30f * big + 0.12f * mid) * mix(0.75f, 1.10f, ex) * mix(1.0f, 0.70f, step01(0.55f, 0.98f, up) * ex);
 		// 刷过的黑桐油：缝里、背阴的里子还在，朝天的、凸着的先掉
-		float keep = step01(-0.22f, 0.26f, 0.42f - 0.62f * ex * mix(0.6f, 1.0f, crown) + 0.62f * big + 0.40f * mid + 0.35f * each + (back ? 0.30f : 0.0f) + 0.30f * gap - 0.25f * step01(0.2f, 0.6f, w.fibre));
+		float keep = step01(-0.10f, 0.14f, 0.40f - 0.62f * ex * mix(0.6f, 1.0f, crown) + 1.15f * big + 0.45f * mid + 0.55f * each + (back ? 0.30f : 0.0f) + 0.30f * gap - 0.25f * step01(0.2f, 0.6f, w.fibre));
 		t = mix(raw, 0.052f * (1.0f + 0.35f * each + 0.18f * w.fibre + 0.2f * mid), 0.92f * keep); rough = mix(0.90f - 0.06f * w.fibre, 0.60f + 0.10f * mid, keep); hue = mix(hue, V(1.18f, 1.0f, 0.78f), keep);
 		// 雨水顺着弯往下带的黑道子
-		float lane = gn(V(q.y * 26.0f, q.x * 1.1f, 0.5f), sd + 23) + 0.6f * gn(V(q.y * 70.0f, q.x * 2.2f, 0.5f), sd + 24); t *= 1.0f - 0.42f * step01(0.10f, 0.62f, lane + 0.3f * big) * step01(0.95f, 0.55f, std::fabs(up));
-		t *= (1.0f - 0.62f * gap) * (w.miss ? 0.62f : 1.0f); t *= mix(1.0f, 0.46f + 0.18f * w.fibre, rot * 0.85f); rough = mix(rough, 0.95f, 0.7f * rot);
+		float lane = gn(V(q.y * 26.0f, q.x * 1.1f, 0.5f), sd + 23) + 0.6f * gn(V(q.y * 70.0f, q.x * 2.2f, 0.5f), sd + 24); t *= 1.0f - 0.52f * step01(0.06f, 0.50f, lane + 0.3f * big) * step01(0.99f, 0.72f, std::fabs(up));
+		t *= (1.0f - 0.46f * gap) * (w.miss ? 0.62f : 1.0f); t *= mix(1.0f, 0.46f + 0.18f * w.fibre, rot * 0.85f); rough = mix(rough, 0.95f, 0.7f * rot);
 		for (int k_ = 0; k_ < 2; k_++) if (!only && !back && (P.flags & (1 << k_))) { float d = k_ ? P.hol1 - q.y : q.y, in = step01(0.052f, 0.047f, d) * step01(0.003f, 0.008f, d), k = q.x / 0.115f + 0.3f * gn(V(q.x * 5.0f, k_, 0), sd + 30), z = std::fabs(k - std::floor(k) - 0.5f) * 0.115f, tie = step01(0.0092f, 0.0070f, z); t = mix(t, mix(0.17f * (1.0f + 0.3f * gn(V(q.x * 5.0f, d * 300.0f, k_), sd + 32) + 0.3f * mid), 0.24f, tie) * mix(0.6f, 1.0f, ex), in); }
 		c.H = 0.0030f * gap + (w.miss ? 0.0025f : 0.0f);
 	}
