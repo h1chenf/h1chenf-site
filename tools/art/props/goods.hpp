@@ -347,6 +347,13 @@ static float moss_on(v3 p, v3 n, int mat) {                      // 薄薄一层
 }
 static inline float moss_up(v3 p) { cell t = worley(p * 74.0f, 181); return step01(0.75f, 0.1f, t.f1) * (0.6f + 0.6f * gn(p * 16.0f, 183)); }     // 苔一簇一簇的高低
 
+// 一件自己独有的料（藤条、渔网……）：包这一份之前先 #define OWNED，料号写 OWN，另写 own_in（往里凹多少米）、own_tone（颜色、多糙、多湿）
+#ifdef OWNED
+enum { OWN = 20 };
+static float own_in(v3 p, const hit& q);
+static void own_tone(v3 p, v3 n, const hit& q, float wet, float flow, float cave, float edge, v3& a, float& rough, float& damp);
+#endif
+
 static float skin(v3 p) {
 	float d = G.at(p);
 	if (!near_skin(d) && (d > 0.022f || d < -0.022f)) return d;
@@ -370,8 +377,11 @@ static float skin(v3 p) {
 		d += 0.0045f * step01(0.35f, 0.62f, fbm(p * 30.0f, 2, 127, 0.45f)) + 0.0014f * fbm(p * 46.0f, 4, 161, 0.68f) + 0.0005f * gn(p * 230.0f, 167);
 		break; }
 	case CLOTH: d += weave(q) + stitched(q); break;
+#ifdef OWNED
+	case OWN: d += own_in(p, q); break;
+#endif
 	case MOSS: d += 0.0020f - 0.0052f * moss_up(p); return d;
-	case MUD: d += 0.0030f * gn(p * 60.0f, 801) + 0.0016f * gn(p * 170.0f, 802) - 0.0045f * step01(0.30f, 0.12f, worley(p * 85.0f, 803).f1) * (rnd(worley(p * 85.0f, 803).id) < 0.30f ? 1.0f : 0.0f); return d;
+	case MUD: d += 0.0024f * gn(p * 60.0f, 801) + 0.0009f * gn(p * 170.0f, 802) - 0.0045f * step01(0.30f, 0.12f, worley(p * 85.0f, 803).f1) * (rnd(worley(p * 85.0f, 803).id) < 0.30f ? 1.0f : 0.0f); return d;
 	default: return d;
 	}
 	float m = moss_on(p, V(0, 0.6f, 0), q.mat);
@@ -448,8 +458,11 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 		a = V(1.03f, 1.0f, 0.93f) * (t * (1.0f + 0.30f * edge) * mix(1.0f, 0.30f, cave) * mix(1.0f, 0.42f, w));
 		rough = mix(0.95f, 0.72f, w); damp = 0.20f + 0.6f * w;
 		break; }
+#ifdef OWNED
+	case OWN: own_tone(p, n, q, wet, flow, cave, edge, a, rough, damp); break;
+#endif
 	case MOSS: c.alb = moss_tone(p, edge, cave) * (0.75f + 0.5f * sat(n.y)); c.rough = 0.97f; c.damp = 0.25f; return c;
-	case MUD: c.alb = mud_tone(p, edge, cave); c.rough = mix(0.60f, 0.42f, step01(0.6f, 0.95f, n.y)); c.damp = 0.80f; return c;
+	case MUD: c.alb = mud_tone(p, edge, cave); c.rough = 0.74f - 0.14f * step01(0.10f, 0.45f, gn(p * 21.0f, 806)); c.damp = 0.42f; return c;      // 别太滑：逆光里一圈泥反成白边，抢脚下的影子
 	default: c.alb = V(0.030f, 0.031f, 0.032f); c.rough = 0.05f; c.damp = 1.0f; return c;                                  // 水
 	}
 	if (q.mat != IRON && q.mat != BRASS) a = mix(a, mud_tone(p, edge, cave), 0.50f * low * step01(-0.2f, 0.3f, gn(p * 13.0f, 226)));      // 溅上来的泥

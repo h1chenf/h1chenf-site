@@ -25,7 +25,7 @@ extern "C" void bake(int n, const float* p, const float* nn, float reach, float 
 		else if (last > t) { float in = t, o = last; for (int s = 0; s < 7; s++) { float m = 0.5f * (in + o); (skin(a + d * m) < 0 ? in : o) = m; } t = o; }
 		v3 q = a + d * t, g = slope(skin, q, eps);
 		if (dot(g, d) < 0.05f) { v3 c = g + d * (0.05f - dot(g, d)); g = norm(c); }
-		float ao = open_sky(q + g * eps, g, rays, ao_reach, mixh(i), body, 0.006f), cave, edge; relief(q, g, cave, edge);
+		float ao = open_sky(q + g * (eps + std::max(0.0f, 0.002f - body(q))), g, rays, ao_reach, mixh(i), body, 0.006f), cave, edge; relief(q, g, cave, edge);      // 坑底先抬到大形外头再看天
 		float flow = FLOW.at(q + g * (FLOW.h * 0.3f));
 		Paint c = paint(q, g, flow, ao, cave, edge);
 		float* o = out + (size_t)i * 12;
