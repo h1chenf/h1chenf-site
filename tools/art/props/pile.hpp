@@ -57,7 +57,7 @@ extern "C" int pile_out(float* pose, float* pts, int dirs, int most) {
 	int n = std::min((int)PILE.size(), most);
 	for (int i = 0; i < n; i++) {
 		const loose& s = PILE[i];
-		float q[16] = {s.at.x, s.at.y, s.at.z, s.ax.x, s.ax.y, s.ax.z, s.ay.x, s.ay.y, s.ay.z, s.az.x, s.az.y, s.az.z, s.push.x, s.push.y, s.push.z, s.r.x * s.r.y * s.r.z * 8 * (s.kind ? 700.0f : 2500.0f)};
+		float q[16] = {s.at.x, s.at.y, s.at.z, s.ax.x, s.ax.y, s.ax.z, s.ay.x, s.ay.y, s.ay.z, s.az.x, s.az.y, s.az.z, s.push.x, s.push.y, s.push.z, s.r.x * s.r.y * s.r.z * 8 * (s.kind == 2 ? 0.0f : s.kind ? 700.0f : 2500.0f)};
 		std::memcpy(pose + i * 16, q, sizeof q);
 		for (int j = 0; j < dirs; j++) {
 			float y = 1 - 2 * (j + 0.5f) / dirs, a = j * 2.39996323f, l = std::sqrt(1 - y * y), t = 9;

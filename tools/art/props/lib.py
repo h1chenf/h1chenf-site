@@ -1,5 +1,5 @@
 """把编好的形状函数接进 Python：先看一眼、淋雨、建网格、展开、烘贴图、写 .glb。"""
-import ctypes as C, hashlib, json, os, re, struct, subprocess, sys
+import ctypes as C, hashlib, json, os, re, struct, subprocess, sys, threading
 import numpy as np
 from PIL import Image
 
@@ -7,6 +7,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.environ.get('TAPER_PROPS', '/tmp/taper-props')
 F = np.ctypeslib.ndpointer(np.float32, flags='C')
 I = np.ctypeslib.ndpointer(np.int32, flags='C')
+ONE = threading.Lock()         # 减面的库里头有全局的数，几个线程一起减会崩、会出坏面：一回只让一个进去
 CUT = '// ==== 往下'          # .cpp 里这一行往上是大形：没改就用上次淋好的
 
 
@@ -99,6 +100,8 @@ class Shape:
         if (at(r + 1.5 * m) - at(r - 1.5 * m)).sum() < 0:
             f = f[:, ::-1].copy()
         v, f = biggest(v, f, least, bool(careful))
+        if careful == 'round':
+            v, f = no_hollows(v, f)
         if careful and careful != 'round':
             v, f, w = in_sight(v, f, step)
             return tidy(*thin(v, f, w, faces, see))
@@ -117,7 +120,8 @@ class Shape:
         if careful == 'round':
             v2, f2 = thin(v, f, np.ones(len(f), np.float32), faces)
         else:
-            v2, f2 = fs.simplify(v, f, target_count=faces, agg=4)
+            with ONE:
+                v2, f2 = fs.simplify(v, f, target_count=faces, agg=4)
         if focus:
             x = np.interp(v2[:, 0] / see[0], X, xs); kv = np.interp(x, xs, k); v2 = np.stack([x * see[0], v2[:, 1] / kv, v2[:, 2] / kv], 1)
         v2, f2 = tidy(np.asarray(v2, np.float32) / see, np.asarray(f2, np.int32))
@@ -162,7 +166,7 @@ class Shape:
             N /= np.linalg.norm(N, axis=1, keepdims=True)
             B = np.cross(K, N)
             m, w = len(P), R.max()
-            sides = 8 if w > 0.034 else 6 if w > 0.017 else 5 if w > 0.0105 else 4
+            sides = int(till) if kind == 3 else 8 if w > 0.034 else 6 if w > 0.017 else 5 if w > 0.0105 else 4      # 3 = 几棱由那一件自己说（wisp.hpp）
             a = np.arange(sides + 1) * 2 * np.pi / sides
             ask = np.stack([np.full(m * (sides + 1), t), np.repeat(S, sides + 1), np.tile(a % (2 * np.pi), m), np.repeat(R, sides + 1)], 1).astype(np.float32).copy()
             r = np.zeros(len(ask), np.float32)
@@ -237,6 +241,20 @@ def biggest(v, f, least=0.02, slivers=False):
     cnt = np.bincount(fl)
     f = f[cnt[fl] >= cnt.max() * least]
     return tidy(v, f, slivers)
+
+
+def no_hollows(v, f):
+    """封死在里头的空腔（桶底下、绳盘当中）谁也看不见，扔掉，面数留给外头。敞着口的皮不算"""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    e = np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]])
+    k, lab = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(len(v), len(v))), directed=False)
+    fl, p = lab[f[:, 0]], v.astype(np.float64)
+    vol = np.bincount(fl, np.einsum('ij,ij->i', p[f[:, 0]], np.cross(p[f[:, 1]], p[f[:, 2]])), minlength=k)
+    u, c = np.unique(np.sort(e, axis=1), axis=0, return_counts=True)
+    torn = np.bincount(lab[u[c == 1][:, 0]], minlength=k) > 0
+    drop = (vol < 0) & ~torn
+    return tidy(v, f[~drop[fl]], True) if drop[fl].any() else (v, f)
 
 
 def open_side(v, f, ok, rounds=6):
@@ -464,6 +482,12 @@ def srgb(x):
     return np.where(x <= 0.0031308, x * 12.92, 1.055 * np.power(np.maximum(x, 1e-9), 1 / 2.4) - 0.055)
 
 
+def dull(rough, long):
+    """缩图的时候几个朝向并成一个，丢掉的起伏算进糙度里，不然湿的地方一粒粒乱闪。long = 平均出来的法线有多长，1 是没丢。算法跟引擎导入贴图时算小图的一样"""
+    r = np.clip(long, 1e-4, 0.99999)
+    return np.sqrt(rough ** 2 + np.minimum(0.75 * (1 - r * r) / (3 * r - r ** 3), 0.16))
+
+
 def write_maps(name, folder, size, fine, parts):
     """parts = [(像素, 12 个数)…]；size 一个数是方的，(高, 宽) 是长条的；fine = 先按几倍大烘，再缩回来"""
     H, W = (size, size) if np.isscalar(size) else size
@@ -475,7 +499,9 @@ def write_maps(name, folder, size, fine, parts):
     full, mask = spread(full.reshape(H, W, 12), mask.reshape(H, W)), None
     full = shrink(full, fine)
     nor = full[:, :, 1:4]
-    nor = nor / np.maximum(np.linalg.norm(nor, axis=2, keepdims=True), 1e-9)
+    long = np.linalg.norm(nor, axis=2, keepdims=True)
+    full[:, :, 8] = dull(full[:, :, 8], long[:, :, 0])
+    nor = nor / np.maximum(long, 1e-9)
     u8 = lambda x: (np.clip(x, 0, 1) * 255 + 0.5).astype(np.uint8)
     os.makedirs(folder, exist_ok=True)
     p = lambda k: os.path.join(folder, '%s_%s' % (name, k))

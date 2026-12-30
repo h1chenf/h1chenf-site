@@ -34,14 +34,13 @@ float luma(vec3 c) {
 }
 
 void vertex() {
-	// 倒影是从水底下往上拍的：水底下那一截压到水面上，跟底下那块石头一个算法，不然苔跟石头会错开
+	// 倒影是从水底下往上拍的：贴着水面剪一刀，跟底下那块石头一个算法（surface.gdshaderinc），不然苔跟石头会错开
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	if (CAMERA_POSITION_WORLD.y < water_top && w.y < water_top) {
-		vec3 up = normalize(MODEL_MATRIX[1].xyz);
-		up = abs(up.y) > 0.3 ? up : vec3(0.0, 1.0, 0.0);
-		w += up * ((water_top - w.y) / up.y);
-		VERTEX = (inverse(MODEL_MATRIX) * vec4(w, 1.0)).xyz;
+	vec4 at = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(w, 1.0));
+	if (CAMERA_POSITION_WORLD.y < water_top) {
+		at.z = at.w - 0.05 * (w.y - water_top);          // 乘 0.05：贴着水面剪的位置不变，高崖顶上也不会超出远平面
 	}
+	POSITION = at;
 	v_n = normalize((VIEW_MATRIX * vec4(MODEL_NORMAL_MATRIX * NORMAL, 0.0)).xyz);
 	v_t = normalize((VIEW_MATRIX * vec4(MODEL_NORMAL_MATRIX * TANGENT, 0.0)).xyz);
 	v_b = normalize((VIEW_MATRIX * vec4(MODEL_NORMAL_MATRIX * BINORMAL, 0.0)).xyz);
@@ -55,7 +54,8 @@ void fragment() {
 		discard;
 	}
 	vec3 col = texture(albedo_tex, UV).rgb * base * lift;
-	vec3 tn = texture(normal_tex, UV).rgb * 2.0 - 1.0;
+	vec3 tn = vec3(texture(normal_tex, UV).rg * 2.0 - 1.0, 0.0);      // 进了游戏，凹凸图按引擎的格式只留红、绿两路，朝外那一路得自己算回来，不然是一片乱纹
+	tn.z = sqrt(max(1.0 - dot(tn.xy, tn.xy), 0.0));
 	float open = COLOR.a;
 	NORMAL = normalize(v_t * tn.x * bump + v_b * tn.y * bump + v_n * max(tn.z, 0.05));
 	float damp = wet * arm.b;
