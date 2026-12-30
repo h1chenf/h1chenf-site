@@ -1,15 +1,23 @@
 extends SceneTree
 ## 交货前查带骨架的 .glb：check.sh 模型.glb …
+## 前头加一个 feet=低,高（米）：另量这一段高度里的点（人踩的板）挪多少，吊着让人走的板要在三厘米以内
 ## 查四样：骨头多少根、一个点跟几根；静止的时候骨架不改样子（每根的静止位置乘上蒙皮记的那份，得是原样）；动起来哪儿也不撕开（同一处的点跑到一处）；晃得多大。
 
 func _initialize() -> void:
 	_run()
 
 
+var feet: Vector2 = Vector2.ZERO
+
+
 func _run() -> void:
 	await process_frame
 	var bad: int = 0
 	for path: String in OS.get_cmdline_user_args():
+		if path.begins_with("feet="):
+			var q: PackedStringArray = path.trim_prefix("feet=").split(",")
+			feet = Vector2(float(q[0]), float(q[1]))
+			continue
 		var doc: GLTFDocument = GLTFDocument.new()
 		var st: GLTFState = GLTFState.new()
 		if doc.append_from_file(path, st) != OK:
@@ -78,6 +86,7 @@ func _look(sk: Skeleton3D, mi: MeshInstance3D, sway: RopeSway) -> int:
 		sway.wind = w
 		var far: float = 0.0
 		var up: float = 0.0
+		var tread: float = 0.0
 		var tear: float = 0.0
 		for f: int in 24:
 			sway.step(f * 1.37)
@@ -85,10 +94,14 @@ func _look(sk: Skeleton3D, mi: MeshInstance3D, sway: RopeSway) -> int:
 			for i: int in v.size():
 				far = maxf(far, o[i].distance_to(v[i]))
 				up = maxf(up, absf(o[i].y - v[i].y))
+				if v[i].y > feet.x and v[i].y < feet.y:
+					tread = maxf(tread, o[i].distance_to(v[i]))
 			for c: PackedInt32Array in cell.values():
 				for j: int in range(1, c.size()):
 					tear = maxf(tear, absf(o[c[j]].distance_to(o[c[0]]) - v[c[j]].distance_to(v[c[0]])))
 		print("    风 %.0f：最多挪 %.3f 米，其中上下 %.3f 米；挨着的点最多错开 %.4f 米" % [w, far, up, tear])
+		if feet != Vector2.ZERO:
+			print("      人踩的板最多挪 %.3f 米" % tread)
 		if tear > 0.02:
 			print("    不对：有地方撕开了"); bad += 1
 	sway.wind = 0.0

@@ -124,8 +124,17 @@ def rock(T, face):
         left &= ~near
         lo, hi = q[near].min(0), q[near].max(0)
         if (hi - lo).max() > .03:
-            out.append([round(float(v), 2) for v in (*(lo + hi) / 2, *(hi - lo))])
-    return sorted(out)
+            out.append([*lo, *hi])
+    i = 0
+    while i < len(out):                                                      # 隔不到一巴掌的并成一处，零碎的不要：后头留实石头的人只要知道大概哪一块
+        k = next((k for k in range(i + 1, len(out)) if max(out[i][0] - out[k][2], out[k][0] - out[i][2], out[i][1] - out[k][3], out[k][1] - out[i][3]) < .09), None)
+        if k is None:
+            i += 1
+            continue
+        b, a = out.pop(k), out[i]
+        out[i] = [min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3])]
+        i = 0
+    return sorted([round(float(v), 2) for v in ((a + c) / 2, (b + d) / 2, c - a, d - b)] for a, b, c, d in out if max(c - a, d - b) > .10)
 
 
 if __name__ == '__main__':
