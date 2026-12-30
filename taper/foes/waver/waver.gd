@@ -44,6 +44,7 @@ const RISE: float = 30.0
 const AHEAD: float = 2.33            ## 立起来的时候离他多远
 const SHOW: float = 15.0             ## 架开以后，里面那个人露出来几格
 const DIE: float = 84.0              ## 散掉用几格
+const FALL: float = 8.0              ## 半空里砍散的，先收没了落下来，到第几格等着；落了地再接着化
 
 ## 房间放它的时候给
 var wall: Vector3 = Vector3.ZERO     ## 墙上的影子站在哪儿：左右、脚底高低、墙面的前后
@@ -177,6 +178,8 @@ func live(rate: float) -> void:
 			get_tree().call_group("ink", "splash", Vector2(position.x, position.y + 0.05), 10, 1.6)
 		"end":
 			_come_to()
+	if state == "dead" and body.airborne():
+		t = minf(t, FALL)
 	if body.phase == "":
 		x += _act(rate)
 	position.x = x if state in ["wall", "stop", "drip"] else clampf(x, left, right)
@@ -282,7 +285,7 @@ func _start(s: String) -> void:
 	stats[s] += 1
 	_go(s)
 	_say("出了", true)
-	get_tree().call_group("ink", "glint", look.cuff)
+	get_tree().call_group("ink", "glint", look.cuff, lit)
 
 
 ## 脸朝的那边还能走多远。

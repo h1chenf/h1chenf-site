@@ -23,7 +23,7 @@ var _next: int = 0
 var _spots: MultiMesh
 var _spot: Array[Dictionary] = []    # {x, y, w, d, age, life, grow}
 var _drops: Array[Dictionary] = []   # 悬着滴下来的：{at, vy, floor}
-var _stars: Array[Dictionary] = []   # 金芒：{where, age, life, big, now, node}
+var _stars: Array[Dictionary] = []   # 金芒：{where, on, age, life, big, now, node}
 var _spark: ArrayMesh                # 金芒的样子：四个尖角，横的长一点
 var _gold: StandardMaterial3D = StandardMaterial3D.new()
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -142,9 +142,10 @@ func drip(at: Vector2, vy: float, ground: float) -> void:
 	_drops.append({"at": at, "vy": vy, "floor": ground})
 
 
-## 金芒，跟着某个点走。where 返回那个点这会儿在哪。
-func glint(where: Callable) -> void:
+## 金芒，跟着某个点走。where 返回那个点这会儿在哪。on 返回这一招还算不算数：被打断了马上灭，不然人都飞出去了还亮着，会骗人去架。
+func glint(where: Callable, on: Callable = Callable()) -> void:
 	_star(where, GLINT, 0.36, false)
+	_stars[-1]["on"] = on
 
 
 ## 架住了：碰上的那一点闪一下，一出来就最亮，很快没了。
@@ -192,6 +193,8 @@ func step(rate: float = 1.0) -> void:
 	_drops = _drops.filter(func(d: Dictionary) -> bool: return d["at"].y > d["floor"])
 	_step_spots(rate)
 	for q: Dictionary in _stars:
+		if q.has("on") and q["on"].is_valid() and not q["on"].call():
+			q["life"] = minf(q["life"], q["age"] + 2.0)
 		q["age"] += rate
 		if q["age"] >= q["life"]:
 			q["node"].queue_free()

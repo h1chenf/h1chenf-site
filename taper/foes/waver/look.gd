@@ -26,7 +26,8 @@ const TORSO: Array[Vector2] = [Vector2(-0.50, 0.0), Vector2(-0.41, 0.08), Vector
 	Vector2(0.30, -0.12), Vector2(0.18, 0.04), Vector2(0.02, -0.20), Vector2(-0.14, 0.03), Vector2(-0.30, -0.13)]       ## 最后几个是墨摆底下的破边，站着的时候埋在地里，飞起来才看得见
 const FAR: float = -3.15             ## 墨从墙根哪儿起往前滑（前后）
 
-enum { X, Y, Z, TILT, ARM, FORE, LONG, FLOW, LEAN, TALL, WIDE, POOL, HUMP, MAN, WAVE, MANY }
+## 画的时候只看这一排数：在哪、离地多高、转多少，胳膊的五个角度，立起来几成、宽几成、整个缩到几成，地上那摊多宽、鼓多高，里头那个人立起来几成、手挥到哪
+enum { X, Y, Z, LIFT, TILT, ARM, FORE, LONG, FLOW, LEAN, TALL, WIDE, SIZE, POOL, HUMP, MAN, WAVE, MANY }
 
 var _wall: Node3D = Node3D.new()
 var _soft: ImmediateMesh = ImmediateMesh.new()
@@ -47,6 +48,7 @@ var _trail: float = NAN
 var _was: String = ""                # 上一格在哪个状态
 var _from: PackedFloat32Array = []   # 换状态的时候胳膊在哪儿，几格里揉过去
 var _mix: float = 1.0
+var _aloft: bool = false             # 换状态的那一格它是不是在半空
 
 
 func _init() -> void:
@@ -91,13 +93,20 @@ func show_state(state: String, t: float, at: Vector3, face: int, body: RefCounte
 	_clock += 1.0
 	_side = float(face)
 	_last = _now.duplicate()
+	if state != _was:
+		_was = state
+		_from = _now.duplicate()
+		_mix = 0.0
+		_aloft = body.airborne()
 	var p: PackedFloat32Array = []
 	p.resize(MANY)
 	p[X] = at.x + body.jolt
-	p[Y] = at.y + body.lift
+	p[Y] = at.y
+	p[LIFT] = body.lift
 	p[TILT] = -body.tilt                # 身子那边往右倒算正，画的时候往左转算正
 	p[TALL] = 1.0
 	p[WIDE] = 1.0
+	p[SIZE] = 1.0
 	p[POOL] = 0.66
 	p[HUMP] = 0.13
 	_arm(p, REST, REST, 0.0)
@@ -129,14 +138,14 @@ func show_state(state: String, t: float, at: Vector3, face: int, body: RefCounte
 		"push":
 			_keys(p, PUSH, t)
 		"parried":
-			if t < 15.0:                    # 墨震散，露出里面那个人
+			if t < 11.0:                    # 墨震散，露出里面那个人
 				p[TALL] = 0.0
 				p[POOL] = 0.8
 				p[HUMP] = 0.10
-				p[MAN] = 1.0
-				p[WAVE] = 0.6
-			else:
-				_grow(p, 0.45 + (t - 15.0) / 10.0)
+			else:                           # 墨又从地上裹上来
+				_grow(p, (t - 11.0) / 8.0)
+			p[MAN] = 1.0 if p[TALL] < 0.95 else 0.0
+			p[WAVE] = 0.6
 		"fly":
 			if body.phase == "down":
 				var d: float = clampf(body.at / 9.0, 0.0, 1.0)
@@ -149,25 +158,16 @@ func show_state(state: String, t: float, at: Vector3, face: int, body: RefCounte
 				_grow(p, body.k())
 			else:
 				p[POOL] = 0.0
+				p[TALL] = lerpf(_from[TALL], 1.0, clampf(t / 4.0, 0.0, 1.0))
 				_keys(p, FLY, body.k() * 23.0)
 		"dead":
-			var k: float = clampf(t / 26.0, 0.0, 1.0)
-			p[TALL] = 1.0 - smoothstep(0.0, 1.0, k)
-			p[WIDE] = 1.0 + 0.5 * k
-			p[POOL] = lerpf(0.66, 1.0, k) * (1.0 - smoothstep(40.0, 84.0, t))
-			p[HUMP] = 0.13 * (1.0 - smoothstep(10.0, 60.0, t))
-			p[MAN] = 1.0
-			p[WAVE] = sin(t * 0.075)
+			_melt(p, t)
 		"gone":
 			p[TALL] = 0.0
 			p[POOL] = 0.0
 	if state in ["idle", "near", "stun", "sweep", "push"]:
 		p[LEAN] += rad_to_deg(body.lean) * _side
 	_man_paint.set_shader_parameter("gone", clampf((t - 22.0) / 60.0, 0.0, 1.0) if state == "dead" else 0.0)
-	if state != _was:
-		_was = state
-		_from = _now.duplicate()
-		_mix = 0.0
 	_mix = minf(_mix + 0.2, 1.0)
 	for i: int in range(ARM, LEAN + 1):
 		p[i] = lerpf(_from[i], p[i], _mix)
@@ -206,6 +206,25 @@ func _grow(p: PackedFloat32Array, k: float) -> void:
 	p[FORE] = lerpf(0.0, p[FORE], k)
 
 
+## 散掉，从挨这一刀以前的样子接着变：立着的往下塌；在半空里的，整个缩没了落下来；本来就是一摊的，只剩那一摊。
+## 里头那个人从墨里立起来，挥一下手，淡掉。
+func _melt(p: PackedFloat32Array, t: float) -> void:
+	var loose: bool = _aloft or absf(_from[TILT]) > 0.2
+	var land: float = 8.0 if loose else 0.0          # 从第几格起地上才有东西（waver.gd 的 FALL）
+	if loose:
+		p[TALL] = _from[TALL]
+		p[SIZE] = 1.0 - smoothstep(0.0, land, t)
+	else:
+		p[TILT] = 0.0
+		p[TALL] = _from[TALL] * (1.0 - smoothstep(0.0, 26.0, t))
+		p[WIDE] = _from[WIDE] + t / 52.0
+	p[POOL] = lerpf(_from[POOL], 1.0, clampf((t - land) / 26.0, 0.0, 1.0)) * (1.0 - smoothstep(40.0, 84.0, t))
+	p[HUMP] = _from[HUMP] * (1.0 - smoothstep(10.0, 60.0, t))
+	var up: float = 1.0 if _from[MAN] > 0.0 else (0.0 if loose else minf(_from[TALL], 1.0))
+	p[MAN] = lerpf(up, 1.0, smoothstep(land, land + 10.0, t))
+	p[WAVE] = lerpf(_from[WAVE], sin(t * 0.075), minf(t / 8.0, 1.0))
+
+
 ## 慢镜：两格之间。
 func between(k: float) -> void:
 	if _last.size() != MANY:
@@ -223,18 +242,19 @@ func _paint(p: PackedFloat32Array) -> void:
 	rotation.z = 0.0
 	_ink.clear_surfaces()
 	_man.clear_surfaces()
-	var any: bool = p[TALL] > 0.02 or p[POOL] > 0.02
+	var beast: bool = p[TALL] > 0.02 and p[SIZE] > 0.02
+	var any: bool = beast or p[POOL] > 0.02
 	if any:
 		_ink.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	if p[POOL] > 0.02:
 		_puddle(p[POOL], p[HUMP], p[Z])
-	if p[TALL] > 0.02:
+	if beast:
 		_beast(p)
 	if any:
 		_ink.surface_end()
-	if p[MAN] > 0.0:
+	if p[MAN] > 0.02:
 		_man.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-		_person(_man, p[WAVE], _side, 1.0, 1.0, 0.0)
+		_person(_man, p[WAVE], _side, 1.0, p[MAN], 0.0)
 		_man.surface_end()
 
 
@@ -270,7 +290,9 @@ func _beast(p: PackedFloat32Array) -> void:
 	var low: float = 0.875 - lerpf(0.875, 0.32, clampf(absf(p[TILT]) / 1.43, 0.0, 1.0))
 	var put: Callable = func(v: Vector2) -> Vector2:
 		var q: Vector2 = Vector2((v.x + lean * maxf(v.y - 0.25, 0.0)) * f * p[WIDE], v.y * p[TALL])
-		return q if p[TILT] == 0.0 else spin * (q - piv) + piv - Vector2(0.0, low)
+		if p[TILT] != 0.0 or p[SIZE] < 1.0:
+			q = spin * (q - piv) * p[SIZE] + piv - Vector2(0.0, low)
+		return q + Vector2(0.0, p[LIFT])
 	var body: PackedVector2Array = []
 	for v: Vector2 in TORSO:
 		body.append(put.call(v))

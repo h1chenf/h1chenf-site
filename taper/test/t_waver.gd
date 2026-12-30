@@ -24,6 +24,7 @@ func run(test: Node) -> void:
 	await _through()
 	await _cuts()
 	await _breaks()
+	await _tidy()
 	await _edges()
 	await _comes_back()
 	m.deaths = 0
@@ -170,6 +171,40 @@ func _breaks() -> void:
 		await t.ticks(10)
 		_cut(c[0], c[1])
 		t.ok(w.state in ["fly", "stun"], "%s打得断它" % c[0], w.state)
+
+
+## 打断了，金芒马上灭。躺着、飞着、露着里头那个人的时候砍散它，样子从原来的接着变：不先弹成整个身子，墨和挥手的人也不悬在半空。
+func _tidy() -> void:
+	for how: String in ["打飞", "打散"]:
+		await _fresh(1.5)
+		w._start("sweep")
+		await t.ticks(4)
+		if how == "打散":
+			w.hp = 0.5
+		_cut("duanyue", true)
+		await t.ticks(6)
+		t.ok(not w.lit() and m.ink._stars.is_empty(), "%s，金芒跟着灭" % how, m.ink._stars.size())
+	var look: Node3D = null
+	for when: String in ["air", "down", "rise", "露着人"]:
+		await _fresh(1.5)
+		if when == "露着人":
+			w._start("sweep")
+			w.on_parried()
+		else:
+			_cut("duanyue", true)
+			await _until(func() -> bool: return w.body.phase == when and (when != "air" or w.body.lift > 0.3), 200)
+		await t.ticks(4)
+		look = w.look
+		var was: float = look._now[look.TALL]
+		w.hp = 0.5
+		_cut()
+		var grew: float = 0.0
+		var hangs: bool = false
+		for i: int in 60:
+			await t.ticks(1)
+			grew = maxf(grew, look._now[look.TALL] - was)
+			hangs = hangs or w.body.lift > 0.02 and (look._now[look.POOL] > 0.02 or look._now[look.MAN] > 0.02)
+		t.ok(w.dead() and grew < 0.01 and not hangs and look._now[look.MAN] > 0.99, "%s的时候砍散，样子接得上" % when, [grew, hangs, look._now[look.MAN]])
 
 
 ## 两头：它不上石阶、不进残亭，可他站在边上砍得着它的地方，它照样还手。
