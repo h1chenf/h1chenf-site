@@ -48,7 +48,9 @@ const TIERS: Array[Dictionary] = [
 		"dof": RenderingServer.DOF_BLUR_QUALITY_MEDIUM, "aa": 2, "aniso": Viewport.ANISOTROPY_16X, "rain": 5000, "ssao": RenderingServer.ENV_SSAO_QUALITY_HIGH, "lamp_fog": 0.45, "pixels": 3.7,
 		"off": []},
 ]
-const MOST: int = 120                ## 一秒最多画几张。人和鹤一秒动六十格，再多也不更顺，显卡一直满载只会烫，烫了处理器降速，反倒卡
+## 一秒最多画几张：跟游戏的格数一样。人、鹤、镜头一格才动一回，多画的那几张只有雨和水汽在变，看不出更顺；
+## 显卡白白多跑一倍，笔记本几分钟就烫得处理器自己降速，那才是真的卡（12-30 在飞宇电脑上限 120 时量到的）。要改只能改成六十的整倍数，不然一格画一张、一格画两张，看着抖。
+const MOST: int = 60
 const SAY: float = 10.0              ## 进门头几秒在左下角写一行有哪几个键，写完就收，画面上不留字
 const WARM: int = 40                 ## 换了开关以后头几帧不算
 const TAKE: int = 120                ## 每样量几帧
@@ -305,7 +307,7 @@ func gpu_frame() -> float:
 	return ms
 
 
-## 上一帧处理器花的：[排画面, 一格的逻辑和物理]，毫秒。
+## 上一帧处理器花的：[排画面, 逻辑和物理]，毫秒。后一个引擎一秒才换一回，报的是那一秒里最慢的一格，不是这一格的。
 func cpu_frame() -> Vector2:
 	var ms: float = RenderingServer.viewport_get_measured_render_time_cpu(main.get_viewport().get_viewport_rid()) + RenderingServer.get_frame_setup_time_cpu()
 	return Vector2(ms, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)

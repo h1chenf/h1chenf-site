@@ -9,6 +9,7 @@ extends "res://rooms/room.gd"
 const Stage: GDScript = preload("res://rooms/film/set.gd")
 const Look: GDScript = preload("res://rooms/film/look.gd")
 const Coat: GDScript = preload("res://rooms/film/skin.gd")
+const Figure: GDScript = preload("res://foes/crane/figure.gd")
 const SPARK: Array = [Color(1.0, 0.72, 0.36), 9.0, 5.5, 12]     ## 架住那一下的火星：颜色、多亮、照多远（米）、亮几格
 
 var main: Node3D
@@ -18,6 +19,7 @@ var skin: Coat
 var sparks: bool = true              ## 架住的火星照不照亮四周
 var _flashes: Array[Array] = []      # [灯, 走了几格]
 var _help: bool = true               # 进来以前按键说明亮着没有
+var _model: PackedScene = load(Figure.MODEL)     # 鹤的模型一直攥着：不攥的话它倒下、化没了，重来那一下又要从硬盘读一遍
 
 
 func _init() -> void:

@@ -181,6 +181,7 @@ func _where(m: Node3D) -> Image:
 
 
 ## 真打的连拍。停住的时候连房间自己的那点动静（火星）也停住，雾要攒几帧才匀，攒够了再拍。
+## 一种假人只会一样：手熟的光砍、从不架，会躲的才架，只会架的才挨打。所以分三段来：先砍中一半，再架住，再挨打。
 func _reel(m: Node3D, dir: String, n: int, name_: String) -> void:
 	const GAP: int = 45                      # 两张之间至少隔几格
 	var Bot: GDScript = load("res://test/bot.gd")
@@ -188,46 +189,47 @@ func _reel(m: Node3D, dir: String, n: int, name_: String) -> void:
 	m.hero.struck.connect(func(_foe: Node3D, _hit: Dictionary) -> void: said.append("砍中"))
 	m.hero.parried.connect(func(_at: Vector2) -> void: said.append("架住"))
 	m.hero.was_hit.connect(func() -> void: said.append("挨打"))
-	m.home()
-	m.cam.snap()
 	m.set_physics_process(true)
 	RenderingServer.render_loop_enabled = false
-	var bot: RefCounted = Bot.new(m.hero, m.foes()[0], "fight")
 	var got: int = 0
-	var cuts: int = 0                        # 砍中的最多占一半，留几张给架住和挨打
-	var since: int = GAP
-	var tick: int = 0
-	while got < n and tick < 60 * 120:
-		await m.get_tree().physics_frame
-		tick += 1
-		since += 1
-		if m.won > 60 or (bot.h.dead and m._fall < 0) or not is_instance_valid(bot.e):
-			bot.done()
-			m.home()
-			bot = Bot.new(m.hero, m.foes()[0], "fight")
-		bot.think()
-		while cuts * 2 >= n and "砍中" in said:
-			said.erase("砍中")               # 别换成新的一份：上面三个信号往这一份里添
-		if said.is_empty() or since < GAP:
+	var hurt: int = n / 5
+	var block: int = (n - hurt) * 3 / 8
+	for part: Array in [["fight", "砍中", n - block - hurt], ["mix", "架住", block], ["parry", "挨打", hurt]]:
+		var left: int = part[2]
+		var bot: RefCounted = null
+		var since: int = GAP
+		var tick: int = 0
+		while left > 0 and tick < 60 * 90:
+			if bot == null or m.won > 60 or (bot.h.dead and m._fall < 0) or not is_instance_valid(bot.e):
+				if bot != null:
+					bot.done()
+				m.home()
+				bot = Bot.new(m.hero, m.foes()[0], part[0])
+			bot.think()
+			await m.get_tree().physics_frame
+			tick += 1
+			since += 1
+			var yes: bool = part[1] in said
+			said.clear()                         # 别换成新的一份：上面三个信号往这一份里添
+			if not yes or since < GAP:
+				continue
+			await m.get_tree().physics_frame     # 再走一格：火星正亮，刀正在里头
 			said.clear()
-			continue
-		var what: String = said[0]
-		cuts += int(what == "砍中")
-		await m.get_tree().physics_frame     # 再走一格：火星正亮，刀正在里头
-		said.clear()
-		since = 0
-		got += 1
-		_hold(m)
-		m.room.set_physics_process(false)
-		RenderingServer.render_loop_enabled = true
-		for k: int in 12:
-			await RenderingServer.frame_post_draw
-		m.get_viewport().get_texture().get_image().save_png(dir.path_join("%s_%02d_%s.png" % [name_, got, what]))
-		print("拍好了 %s_%02d_%s　第 %d 格" % [name_, got, what, tick])
-		RenderingServer.render_loop_enabled = false
-		m.set_physics_process(true)
-		m.room.set_physics_process(true)
-	bot.done()
+			since = 0
+			left -= 1
+			got += 1
+			_hold(m)
+			m.room.set_physics_process(false)
+			RenderingServer.render_loop_enabled = true
+			for k: int in 12:
+				await RenderingServer.frame_post_draw
+			m.get_viewport().get_texture().get_image().save_png(dir.path_join("%s_%02d_%s.png" % [name_, got, part[1]]))
+			print("拍好了 %s_%02d_%s　第 %d 格" % [name_, got, part[1], tick])
+			RenderingServer.render_loop_enabled = false
+			m.set_physics_process(true)
+			m.room.set_physics_process(true)
+		if bot != null:
+			bot.done()
 	RenderingServer.render_loop_enabled = true
 
 
@@ -257,6 +259,7 @@ func _shots(m: Node3D, dir: String) -> PackedStringArray:
 
 ## 假人和鹤一场接一场真打，每一帧都记。平常是不限帧地量显卡；--play 照玩的时候那样等屏幕、限帧，看会不会卡。
 func _fight(m: Node3D, secs: float, play: bool) -> PackedStringArray:
+	const LATE: float = 25.0             # 一帧超过一格半，人就要跳一下，看得出来
 	var look: Node = m.room.look
 	var Bot: GDScript = load("res://test/bot.gd")
 	var bot: RefCounted = null
@@ -265,8 +268,11 @@ func _fight(m: Node3D, secs: float, play: bool) -> PackedStringArray:
 	var whole: Array[float] = []
 	var cpu: Array[float] = []
 	var think: Array[float] = []
-	var slow: PackedStringArray = []     # 哪几帧卡了一下，那会儿在干什么
+	var steps: Array[int] = [0, 0, 0]    # 一帧里走了零格、一格、不止一格的各有几帧
+	var again: PackedStringArray = []    # 每回重来那一下花了几毫秒
+	var bad: Dictionary[int, Array] = {} # 第几秒卡过 → [几帧, 最长的一帧, 那几帧里显卡最慢的, 排画面最慢的, 鹤在干什么]
 	var late: int = 0
+	var stood: Dictionary[int, int] = {} # 每一秒画了几帧
 	_lens(m, -1)
 	m.home()
 	m.slow_ok = true
@@ -281,16 +287,22 @@ func _fight(m: Node3D, secs: float, play: bool) -> PackedStringArray:
 	while last - from < secs * 1000000.0:
 		await m.get_tree().process_frame
 		var now: int = Time.get_ticks_usec()
-		whole.append((now - last) / 1000.0)
+		var ms: float = (now - last) / 1000.0
+		var sec: int = int((now - from) / 1000000.0)
+		whole.append(ms)
 		gpu.append(look.gpu_frame())
 		var c: Vector2 = look.cpu_frame()
 		cpu.append(c.x)
 		think.append(c.y)
-		if now - last > 17500:
+		stood[sec] = stood.get(sec, 0) + 1
+		steps[clampi(Engine.get_physics_frames() - tick, 0, 2)] += 1
+		if ms > LATE:
 			late += 1
-			if slow.size() < 60:
-				slow.append("第 %.1f 秒 %.0f（显卡 %.1f，排画面 %.1f，走了 %d 格，鹤 %s）" % [(now - from) / 1000000.0, (now - last) / 1000.0, gpu[-1], c.x,
-					Engine.get_physics_frames() - tick, m.foes()[0].state if not m.foes().is_empty() else "没了"])
+			var q: Array = bad.get_or_add(sec, [0, 0.0, 0.0, 0.0, m.foes()[0].state if not m.foes().is_empty() else "没了"])
+			q[0] += 1
+			q[1] = maxf(q[1], ms)
+			q[2] = maxf(q[2], gpu[-1])
+			q[3] = maxf(q[3], c.x)
 		last = now
 		if Engine.get_physics_frames() == tick:
 			continue
@@ -298,14 +310,21 @@ func _fight(m: Node3D, secs: float, play: bool) -> PackedStringArray:
 		if bot == null or m.won > 60 or (bot.h.dead and m._fall < 0) or not is_instance_valid(bot.e):
 			if bot != null:
 				bot.done()
+				var w: int = Time.get_ticks_usec()
 				m.home()
+				again.append("第 %.1f 秒 %.1f" % [(w - from) / 1000000.0, (Time.get_ticks_usec() - w) / 1000.0])
 			games += 1
 			bot = Bot.new(m.hero, m.foes()[0], "poke" if games % 2 == 1 else "fight")
 		bot.think()
 	if not play:
 		look.rush(false)
 	bot.done()
-	return ["", ("照玩的时候那样打 " if play else "真打 ") + "%.0f 秒，%d 场，一共 %d 帧：显卡 %.2f 毫秒，一百帧里最慢的 %.2f，最慢的一帧 %.2f；整帧 %.2f，一百帧里最慢的 %.2f，最慢的一帧 %.2f" % [secs, games, gpu.size(),
+	var say: PackedStringArray = ["", ("照玩的时候那样打 " if play else "真打 ") + "%.0f 秒，%d 场，一共 %d 帧：显卡 %.2f 毫秒，一百帧里最慢的 %.2f，最慢的一帧 %.2f；整帧 %.2f，一百帧里最慢的 %.2f，最慢的一帧 %.2f" % [secs, games, gpu.size(),
 		look.mid(gpu), look.mid(gpu, 0.99), look.mid(gpu, 1.0), look.mid(whole), look.mid(whole, 0.99), look.mid(whole, 1.0)],
-		"处理器：排画面 %.2f 毫秒（最慢 %.2f），一格的逻辑和物理 %.2f 毫秒（最慢 %.2f）" % [look.mid(cpu), look.mid(cpu, 0.99), look.mid(think), look.mid(think, 0.99)],
-		"卡过一格以上的（整帧超过 17.5 毫秒）：%d 帧" % late, "\n".join(slow)]
+		"处理器：排画面 %.2f 毫秒（一百帧里最慢的 %.2f）；逻辑和物理每秒最慢的那一格 %.2f 毫秒（最慢的一秒 %.2f）" % [look.mid(cpu), look.mid(cpu, 0.99), look.mid(think), look.mid(think, 0.99)],
+		"屏幕一秒刷 %.0f 回。一帧里没走格的 %d 帧，走一格的 %d 帧，走了不止一格的 %d 帧" % [DisplayServer.screen_get_refresh_rate(), steps[0], steps[1], steps[2]],
+		"重来那一下花了几毫秒：" + ("没重来过" if again.is_empty() else "，".join(again)),
+		"卡得看得出来的（一帧超过 %.0f 毫秒）：%d 帧" % [LATE, late]]
+	for q: int in bad:
+		say.append("第 %d 秒：%d 帧，最长 %.0f 毫秒（那几帧里显卡最慢 %.1f，排画面最慢 %.1f），这一秒画了 %d 帧，鹤 %s" % [q, bad[q][0], bad[q][1], bad[q][2], bad[q][3], stood[q], bad[q][4]])
+	return say

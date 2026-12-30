@@ -54,6 +54,7 @@ func run(t: Node) -> void:
 	# 每样效果单独关、再开，不报错；档位来回换
 	var look: Node = room.look
 	var was: Dictionary = look.on.duplicate()
+	t.ok(Engine.max_fps == look.MOST and look.MOST % Engine.physics_ticks_per_second == 0, "一秒画几张是格数的整倍数，走起来不会一快一慢", Engine.max_fps)
 	for p: Array in look.PARTS:
 		look.on[p[0]] = not was[p[0]]
 		look.apply()
@@ -121,6 +122,7 @@ func run(t: Node) -> void:
 	await t.ticks(240)
 	t.release()
 	t.ok(m.hero.position.x < room.right + 0.6, "右头走不出去", snappedf(m.hero.position.x, 0.01))
+	t.ok(m.foes().is_empty() and ResourceLoader.has_cached(room.Figure.MODEL), "鹤没了，它的模型还攥着，重来不用再从硬盘读")
 	# 鹤倒下重来换一只新的，新的也要换上
 	m.again()
 	await t.ticks(6)
