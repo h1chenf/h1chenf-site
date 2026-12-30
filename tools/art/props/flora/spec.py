@@ -97,12 +97,14 @@ def near():
           [dict(s, name='umbel_dock', at=[x, -0.02, -1.0]), dict(s, name='thistle_teasel', at=[0.4, -0.02, -1.0]), dict(s, name='sward_c', at=[-13.9, -0.02, -1.0], view=2.4), dict(s, name='litter_a', at=[-25.0, -0.02, -1.0], view=2.4)])
 
 
-LINE = [('zc_reed_a', 2.2, 0.85), ('zc_reed_b', 1.95, 2.05), ('zc_reed_c', 1.9, 0.55), ('zc_typha_a', 1.32, 1.28), ('zc_typha_b', 1.15, 1.25), ('zc_reed_d', 1.5, 1.25), ('zc_rush_a', 0.8, 0.65), ('zc_calamus_a', 0.85, 0.72)]
+LINE = [('zc_reed_a', 2.2, 0.85), ('zc_reed_b', 1.95, 2.05), ('zc_reed_c', 1.9, 0.55), ('zc_reed_d', 1.5, 1.25), ('zc_typha_a', 1.32, 1.28), ('zc_typha_b', 1.15, 1.25)]
+LINE3 = [('zc_float_c', 1.13, 1.04), ('zc_lotus_a', 1.41, 1.36), ('zc_float_a', 1.3, 1.2), ('zc_float_b', 1.5, 1.28), ('zc_calamus_a', 0.85, 0.72), ('zc_rush_a', 0.8, 0.65), ('zc_litter_b', 0.83, 0.74), ('zc_sward_d', 0.31, 0.15)]
 LINE2 = [('zc_umbel_a', 0.82, 0.56), ('zc_teasel_a', 0.7, 0.32), ('zc_thistle_a', 0.65, 0.25), ('zc_dock_a', 0.64, 0.46), ('zc_fern_b', 1.13, 0.52), ('zc_sward_a', 1.3, 0.72), ('zc_sward_b', 1.0, 0.86), ('zc_sward_c', 2.05, 1.8), ('zc_litter_a', 1.08, 1.04), ('zc_fern_a', 0.82, 0.45)]
 
 if __name__ == '__main__':
     water()
     land()
-    row(LINE, 'row_water')
-    row(LINE2, 'row_land')
+    row(LINE, 'row_a')
+    row(LINE3, 'row_b')
+    row(LINE2, 'row_c')
     near()

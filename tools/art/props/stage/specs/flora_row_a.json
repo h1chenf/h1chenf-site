@@ -1,0 +1,92 @@
+{
+ "items": [
+  {
+   "glb": "@MODELS@/zc_reed_a.glb",
+   "tex": "@TEX@",
+   "at": [
+    3.2,
+    0.0,
+    -0.3
+   ],
+   "plant": 1,
+   "sway": 1.0
+  },
+  {
+   "glb": "@MODELS@/zc_reed_b.glb",
+   "tex": "@TEX@",
+   "at": [
+    6.35,
+    0.0,
+    -0.3
+   ],
+   "plant": 1,
+   "sway": 1.0
+  },
+  {
+   "glb": "@MODELS@/zc_reed_c.glb",
+   "tex": "@TEX@",
+   "at": [
+    10.65,
+    0.0,
+    -0.3
+   ],
+   "plant": 1,
+   "sway": 1.0
+  },
+  {
+   "glb": "@MODELS@/zc_reed_d.glb",
+   "tex": "@TEX@",
+   "at": [
+    13.05,
+    0.0,
+    -0.3
+   ],
+   "plant": 1,
+   "sway": 1.0
+  },
+  {
+   "glb": "@MODELS@/zc_typha_a.glb",
+   "tex": "@TEX@",
+   "at": [
+    15.97,
+    0.0,
+    -0.3
+   ],
+   "plant": 1,
+   "sway": 0.8
+  },
+  {
+   "glb": "@MODELS@/zc_typha_b.glb",
+   "tex": "@TEX@",
+   "at": [
+    18.75,
+    0.0,
+    -0.3
+   ],
+   "plant": 1,
+   "sway": 0.8
+  }
+ ],
+ "shots": [
+  {
+   "name": "row_a",
+   "view": 3.6,
+   "at": [
+    9.875,
+    0,
+    0
+   ],
+   "foot": 0.12,
+   "hero": [
+    0.0,
+    0.0
+   ],
+   "black": true,
+   "dof": false,
+   "size": [
+    1920,
+    325
+   ]
+  }
+ ]
+}

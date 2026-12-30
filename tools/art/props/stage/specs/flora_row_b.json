@@ -1,10 +1,10 @@
 {
  "items": [
   {
-   "glb": "@MODELS@/zc_reed_a.glb",
+   "glb": "@MODELS@/zc_float_c.glb",
    "tex": "@TEX@",
    "at": [
-    3.2,
+    2.13,
     0.0,
     -0.3
    ],
@@ -12,10 +12,21 @@
    "sway": 1.0
   },
   {
-   "glb": "@MODELS@/zc_reed_b.glb",
+   "glb": "@MODELS@/zc_lotus_a.glb",
    "tex": "@TEX@",
    "at": [
-    6.35,
+    4.93,
+    0.0,
+    -0.3
+   ],
+   "plant": 1,
+   "sway": 0.35
+  },
+  {
+   "glb": "@MODELS@/zc_float_a.glb",
+   "tex": "@TEX@",
+   "at": [
+    7.94,
     0.0,
     -0.3
    ],
@@ -23,54 +34,10 @@
    "sway": 1.0
   },
   {
-   "glb": "@MODELS@/zc_reed_c.glb",
+   "glb": "@MODELS@/zc_float_b.glb",
    "tex": "@TEX@",
    "at": [
-    10.65,
-    0.0,
-    -0.3
-   ],
-   "plant": 1,
-   "sway": 1.0
-  },
-  {
-   "glb": "@MODELS@/zc_typha_a.glb",
-   "tex": "@TEX@",
-   "at": [
-    12.87,
-    0.0,
-    -0.3
-   ],
-   "plant": 1,
-   "sway": 0.8
-  },
-  {
-   "glb": "@MODELS@/zc_typha_b.glb",
-   "tex": "@TEX@",
-   "at": [
-    15.65,
-    0.0,
-    -0.3
-   ],
-   "plant": 1,
-   "sway": 0.8
-  },
-  {
-   "glb": "@MODELS@/zc_reed_d.glb",
-   "tex": "@TEX@",
-   "at": [
-    18.75,
-    0.0,
-    -0.3
-   ],
-   "plant": 1,
-   "sway": 1.0
-  },
-  {
-   "glb": "@MODELS@/zc_rush_a.glb",
-   "tex": "@TEX@",
-   "at": [
-    21.15,
+    10.99,
     0.0,
     -0.3
    ],
@@ -81,7 +48,40 @@
    "glb": "@MODELS@/zc_calamus_a.glb",
    "tex": "@TEX@",
    "at": [
-    23.0,
+    13.47,
+    0.0,
+    -0.3
+   ],
+   "plant": 1,
+   "sway": 1.0
+  },
+  {
+   "glb": "@MODELS@/zc_rush_a.glb",
+   "tex": "@TEX@",
+   "at": [
+    15.34,
+    0.0,
+    -0.3
+   ],
+   "plant": 1,
+   "sway": 1.0
+  },
+  {
+   "glb": "@MODELS@/zc_litter_b.glb",
+   "tex": "@TEX@",
+   "at": [
+    17.17,
+    0.0,
+    -0.3
+   ],
+   "plant": 1,
+   "sway": 1.0
+  },
+  {
+   "glb": "@MODELS@/zc_sward_d.glb",
+   "tex": "@TEX@",
+   "at": [
+    18.57,
     0.0,
     -0.3
    ],
@@ -91,10 +91,10 @@
  ],
  "shots": [
   {
-   "name": "row_water",
+   "name": "row_b",
    "view": 3.6,
    "at": [
-    11.735000000000001,
+    9.234999999999996,
     0,
     0
    ],
@@ -107,7 +107,7 @@
    "dof": false,
    "size": [
     1920,
-    276
+    346
    ]
   }
  ]
