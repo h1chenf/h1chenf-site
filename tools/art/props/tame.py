@@ -77,6 +77,7 @@ def spin(src, dst, deg):
     rest = bytes(b[base - 8:])
     with open(dst, 'wb') as h:
         h.write(struct.pack('<4sII', b'glTF', 2, 12 + 8 + len(js) + len(rest)) + struct.pack('<I4s', len(js), b'JSON') + js + rest)
+    return hi - lo
 
 
 def tame(name, after, src, dst, sub=('models', 'tex')):
@@ -110,8 +111,7 @@ def tame(name, after, src, dst, sub=('models', 'tex')):
         done.append(name + tail)
     turn = [d['turn'] for d in after if 'turn' in d]
     if turn:
-        spin(mesh, at(dst, 0, '.glb'), turn[0])
-        done.append(name + '.glb')
+        done.append('%s.glb，转过以后宽 %.2f 高 %.2f 厚 %.2f 米' % (name, *spin(mesh, at(dst, 0, '.glb'), turn[0])))
     return done
 
 
