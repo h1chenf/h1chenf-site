@@ -16,6 +16,8 @@ const EAVE: float = 3.7              ## 檐口离地多高。鹤倒挂要用，�
 const WATER_Y: float = -0.34         ## 水田的水面
 const KEY_DIR: Vector3 = Vector3(-0.45, -0.55, 0.70)     ## 逆光往哪边照：往左、往下、朝镜头。约 33 度高
 const LAMP_AT: Vector3 = Vector3(-0.6, 2.5, -3.2)
+const SLOPE_BUMP: float = 1.6        ## 水边泥坡的凹凸放大多少：高档放大了画再缩回来，亮粒子会被匀掉一截，得多给一点
+const HALO_BACK: Vector3 = Vector3(0.0, 0.0, -1.0)     ## 灯晕放在灯背后：摆在一处的话灯前头也糊一层亮雾，灯罩发白
 const CORD: float = 1.05             ## 灯绳多长，灯绕着绳头晃
 const CLIFF_AT: Vector3 = Vector3(20.0, 0.0, 0.0)      ## 左后那片石崖从模型里的位置挪多少：斜着迎光的几面要落在画面左边三分之一
 const STELE_AT: Vector3 = Vector3(-2.1, 0.0, 0.0)       ## 左头那块石碑往外挪多少：不挪的话人站在左头，黑身子叠在黑碑上，看不出人
@@ -39,8 +41,8 @@ const NEAR: Dictionary[String, Array] = {
 	"columns": ["uv", "rough_wood", 1.0, 0.45, 0.8, 0.24, 0.6], "beams": ["uv", "rough_wood", 1.0, 0.4, 0.75, 0.22, 0.65],
 	"rafters": ["uv", "rough_wood", 1.0, 0.4, 0.7, 0.21, 0.7], "roof_under": ["uv", "rough_wood", 1.0, 0.3, 0.6, 0.18, 0.8],
 	"debris": ["tri", "rough_wood", 1.0, 0.6, 0.75, 0.21, 0.75],
-	"roof": ["tri", "lichen_rock", 1.8, 0.8, 0.7, 0.17, 0.5], "tiles": ["tri", "lichen_rock", 1.8, 0.8, 0.7, 0.18, 0.45],
-	"eave": ["tri", "lichen_rock", 1.8, 0.8, 0.7, 0.18, 0.45], "ridge": ["tri", "lichen_rock", 1.8, 0.8, 0.7, 0.19, 0.5],
+	"roof": ["tri", "lichen_rock", 1.8, 0.8, 0.7, 0.17, 0.5], "tiles": ["tri", "lichen_rock", 1.8, 0.8, 1.7, 0.18, 0.45],
+	"eave": ["tri", "lichen_rock", 1.8, 0.8, 1.2, 0.18, 0.45], "ridge": ["tri", "lichen_rock", 1.8, 0.8, 0.7, 0.19, 0.5],
 	"ground": ["ground", "brown_mud_03", 3.0, 0.8, 0.8, 0.21, 0.85], "paddy_bed": ["ground", "brown_mud_03", 3.0, 1.0, 0.5, 0.10, 0.9],
 	"tree": ["tri", "chinese_cedar_bark", 1.0, 0.6, 0.7, 0.15, 0.8], "mud": ["ground", "brown_mud_03", 2.0, 0.95, 0.8, 0.16, 0.6],
 }
@@ -86,9 +88,9 @@ func _air() -> void:
 	sm.shader = _shader("""
 shader_type sky;
 uniform vec3 toward;                 // 朝着光看是哪个方向
-uniform float low = 0.130;           // 贴着地平线那片雾多亮
+uniform float low = 0.114;           // 贴着地平线那片雾多亮
 uniform float high = 0.030;          // 头顶多暗
-uniform float glow = 0.11;
+uniform float glow = 0.097;
 void sky() {
 	float up = clamp(EYEDIR.y, -0.3, 1.0);
 	float t = smoothstep(0.10, 0.75, up);        // 画面里只看得见 7 度以内，这一截不变暗
@@ -105,7 +107,7 @@ void sky() {
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 1.5               # 暗处要看得见石头木头的纹，不能一片死黑；人的材质不吃这份光，还是最黑
+	env.ambient_light_energy = 1.7               # 暗处要看得见石头木头的纹，不能一片死黑；人的材质不吃这份光，还是最黑
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	env.tonemap_exposure = 1.0
@@ -121,7 +123,7 @@ void sky() {
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_DEPTH
 	env.fog_light_color = Color(1, 1, 1)
-	env.fog_light_energy = 0.130
+	env.fog_light_energy = 0.114
 	env.fog_sun_scatter = 0.06
 	env.fog_density = 0.86
 	env.fog_depth_begin = 40.0
@@ -183,8 +185,8 @@ void fog() {
 """)
 	# [名字, 正中, 长宽高, 多浓, 多白, 边上几米收干净, 团不团, 往上几米稀掉]
 	for q: Array in [
-			["后雾", Vector3(0, 6.0, -52.0), Vector3(260, 40, 70), 0.0080, 0.75, 9.0, 0.35, 1000.0],
-			["亭里的潮气", Vector3(0.5, 2.2, -4.25), Vector3(14, 5.0, 6.1), 0.047, 1.0, 1.5, 0.35, 1000.0],
+			["后雾", Vector3(0, 6.0, -52.0), Vector3(260, 40, 70), 0.0080, 0.66, 9.0, 0.35, 1000.0],
+			["亭里的潮气", Vector3(0.5, 2.2, -4.25), Vector3(14, 5.0, 6.1), 0.047, 0.86, 1.5, 0.35, 1000.0],
 			["地气", Vector3(0, 0.2, -12.0), Vector3(260, 3.0, 13.0), 0.075, 0.9, 1.4, 0.55, 1000.0]]:
 		var v: FogVolume = FogVolume.new()
 		v.name = q[0]
@@ -267,7 +269,8 @@ func _mat(q: Array, dry_floor: bool) -> ShaderMaterial:
 	var m: ShaderMaterial
 	match str(q[0]):
 		"ground":                               # 凹凸照扫描原样给足：湿石板上那一粒粒的亮全靠它
-			m = kit.ground(q[1], Vector3(q[2], 1.0, q[2]), q[3], 0.45, 1.0)
+			m = kit.ground(q[1], Vector3(q[2], 1.0, q[2]), q[3], 0.45, SLOPE_BUMP if q == NEAR["mud"] else 1.0)
+			m.set_shader_parameter("rough_mul", 0.88)
 		"uv":
 			m = kit._surface(Kit.S_UV, q[1], Vector3.ONE * float(q[2]))
 		_:
@@ -558,7 +561,8 @@ void fragment() {
 func _water() -> void:
 	water = kit.water(WATER_Y, 2.7, 18.0, env)
 	add_child(water)
-	water.mat.set_shader_parameter("gain", 1.0)
+	water.mat.set_shader_parameter("gain", 0.85)
+	water.mat.set_shader_parameter("ripple", 1.2)      # 水面在高档是轻轻虚着的，雨圈画强一点才留得住
 
 
 func _process(dt: float) -> void:
@@ -570,7 +574,7 @@ func _process(dt: float) -> void:
 		(h["node"] as Node3D).transform = Transform3D(tilt, h["at"])
 	if not lamps.is_empty() and not _hung.is_empty():
 		lamps[0].position = (_hung[0]["node"] as Node3D).transform * Vector3(0.0, -CORD, 0.0)
-		halo.position = lamps[0].position
+		halo.position = lamps[0].position + HALO_BACK
 
 
 # ---------------- 灯 ----------------
@@ -607,15 +611,16 @@ func _lights() -> void:
 	lamp.shadow_blur = 1.6
 	lamp.omni_shadow_mode = OmniLight3D.SHADOW_CUBE
 	lamp.shadow_caster_mask = 0xFFFFF & ~L_TILE
+	lamp.light_cull_mask = 0xFFFFF & ~L_TWIG
 	add_child(lamp)
 	lamps.append(lamp)
 	# 灯晕：灯照进雾里往外化开的那一大圈暖。只照雾，不照东西、不投影子；真照亮木头石头的是上面那盏
 	halo = OmniLight3D.new()
 	halo.name = "灯晕"
-	halo.position = LAMP_AT
-	halo.light_color = Color(1.0, 0.60, 0.24)
+	halo.position = LAMP_AT + HALO_BACK
+	halo.light_color = Color(1.0, 0.64, 0.22)
 	halo.light_energy = 1.0
-	halo.light_volumetric_fog_energy = 9.0
+	halo.light_volumetric_fog_energy = 8.6
 	halo.light_cull_mask = 0
 	halo.omni_range = 4.6
 	halo.omni_attenuation = 1.0
@@ -716,11 +721,15 @@ func _props() -> void:
 	for m: MeshInstance3D in pack.find_children("*", "MeshInstance3D", true, false):
 		mesh[str(m.name)] = m.mesh
 	pack.free()
-	var wood: ShaderMaterial = _mat(["uv", "rough_wood", 0.6, 0.2, 0.9, 0.18, 0.7], false)
+	# 灯框是黑的，雾也不糊它：一圈黑框托着，亮的那块才是灯。灯照不到自己的框（在细枝那一层）
+	var wood: StandardMaterial3D = StandardMaterial3D.new()
+	wood.albedo_color = Color(0.05, 0.05, 0.05)
+	wood.roughness = 0.6
+	wood.disable_fog = true
 	var lit: ShaderMaterial = ShaderMaterial.new()
 	lit.shader = _shader("""
 shader_type spatial;
-render_mode unshaded, cull_disabled, shadows_disabled;
+render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled;
 // 点着的灯罩：火苗后头最亮，往四边暗下去；纸有纹。全画面最亮的就是这一块。
 uniform vec3 warm : source_color = vec3(1.0, 0.70, 0.36);
 uniform float power = 5.0;
@@ -729,8 +738,8 @@ void fragment() {
 	float core = exp(-dot(q * vec2(1.7, 1.25), q * vec2(1.7, 1.25)) * 7.0);
 	float flick = 0.94 + 0.04 * sin(TIME * 7.3) + 0.02 * sin(TIME * 17.1);
 	float fibre = 0.94 + 0.06 * sin(UV.x * 90.0 + sin(UV.y * 23.0) * 2.0);
-	vec3 c = mix(warm * vec3(1.0, 0.72, 0.5), vec3(1.0, 0.80, 0.50), core);
-	ALBEDO = c * (0.16 + core) * power * flick * fibre;
+	vec3 c = mix(warm * vec3(1.0, 0.86, 0.66), vec3(1.0, 0.80, 0.50), core);
+	ALBEDO = c * (0.30 + core) * power * flick * fibre;
 }
 """)
 	_hang(_group("风灯", mesh, {"lamp_frame": wood, "lamp_paper": lit}, false), LAMP_AT + Vector3(0.0, CORD, 0.0), 1.0, 0.030, 0.0)
@@ -745,6 +754,8 @@ func _group(n: String, mesh: Dictionary[String, Mesh], parts: Dictionary, shadow
 		var m: MeshInstance3D = MeshInstance3D.new()
 		m.name = k
 		m.mesh = mesh[k]
+		if k == "lamp_frame":
+			m.layers = L_TWIG
 		m.material_override = parts[k]
 		# 点着的那盏不投影子：不然自己的框把自己的光挡住，四周全黑
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -174,7 +174,7 @@ func apply() -> void:
 	env.ssao_enabled = on["暗缝"] and forward
 	env.glow_enabled = on["光晕"]
 	_attr.dof_blur_far_enabled = on["景深"] and forward
-	_attr.dof_blur_near_enabled = false          # 近处不虚：前景只有水田，真镜头对着亭子的时候水里映的亭子也是实的
+	_attr.dof_blur_near_enabled = on["景深"] and forward
 	rain.set_on(on["雨"])
 	_post.visible = on["胶片"]
 	var mode: int = aa if on["抗锯齿"] else 0
@@ -239,6 +239,8 @@ func _process(delta: float) -> void:
 	_t += delta
 	var cam: Camera3D = main.cam
 	var far_: float = cam.position.z            # 镜头离打斗的面多远
+	_attr.dof_blur_near_distance = far_ - 4.0       # 水田从岸边往镜头这头慢慢虚掉：泥坡上的亮粒子化得开，中间的雨圈还看得见
+	_attr.dof_blur_near_transition = 14.0
 	_attr.dof_blur_far_distance = far_ + 5.5
 	_attr.dof_blur_far_transition = 26.0
 	_attr.dof_blur_amount = 0.075
