@@ -26,7 +26,7 @@ def make():
     # ---- 那一边：中间少了一条，天光从那儿漏过来 ----
     h.strake(k, G[0], G[1], -1, flags=1, putty=0.4, **old)
     h.strake(k, G[1], G[2], -1, t0=0.0, t1=0.50, flags=3, putty=0.4, ends=(snap(0.24, 0.03), None), **old)
-    h.strake(k, G[1], G[2], -1, t0=0.80, flags=3, putty=0.4, ends=(None, snap(0.12, 0.028)), **old)
+    h.strake(k, G[1], G[2], -1, t0=0.735, flags=3, putty=0.4, ends=(None, snap(0.12, 0.028)), **old)      # 接到隔舱后头去：短一截的话，隔着近处张开的那道缝会漏一小条白
     h.strake(k, G[2], G[3], -1, t0=0.0, t1=0.56, flags=3, putty=0.4, ends=(snap(0.15, 0.026), None), **old)
     h.strake(k, G[2], G[3], -1, t0=0.76, flags=3, putty=0.4, ends=(None, snap(0.18, 0.03)), **old)
     S[6] = h.strake(k, G[3], G[4], -1, flags=2, putty=0.4, rag=0.010, **old)
