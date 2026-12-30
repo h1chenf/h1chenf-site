@@ -1,0 +1,148 @@
+extends "res://rooms/film/set.gd"
+## 崖脚看得见的那一半。天、雾、雨、水面、草木、材质都是残石古亭现成的（rooms/film/），这里只写这一间自己的。
+## 画面怎么摆（主美过了三张小样）：
+##   黑的只有一大块：两截断墙连成一道左低右高的斜线，顶上一条屋顶坡往右下延，正好落在灯上。
+##   斜的三道：墙、左后淡淡一片崖、挂灯的那棵枯树。灯是全画面唯一的亮。灯后头只留亮雾，什么都不放。
+##   前头一条浅水，映着墙和灯。路沿中间塌掉一口，不留一条直的黑边。墙脚一层雾衬着人的腿，2.2 米往上化掉。
+
+const GLB: String = "res://rooms/foot/assets/foot.glb"
+const FLAME: Vector3 = Vector3(7.5, 2.17, -2.6)          ## 火苗。第一章那盏灯就在这儿
+const TREE: Vector3 = Vector3(9.9, 0.0, -2.65)           ## 挂灯的枯树，根在灯右边，往左斜过去
+const PARTS: Dictionary[String, Array] = {
+	"road": ["ground", "monastery_stone_floor", 2.4, 0.85, 1.0, 0.25, 0.45], "ground": ["ground", "brown_mud_03", 3.0, 0.8, 0.8, 0.21, 0.85],
+	"mud": ["ground", "brown_mud_03", 2.0, 0.95, 0.8, 0.16, 0.6], "bed": ["ground", "brown_mud_03", 3.0, 1.0, 0.5, 0.10, 0.9],
+	"bank": ["tri", "lichen_rock", 1.8, 0.8, 0.9, 0.27, 0.55], "wall_low": ["tri", "lichen_rock", 1.8, 0.6, 0.75, 0.25, 0.6],
+	"wall_high": ["tri", "lichen_rock", 1.8, 0.6, 0.75, 0.25, 0.6], "beam": ["tri", "rough_wood", 1.0, 0.6, 0.6, 0.2, 0.7],
+	"cliff": ["far", "mossy_rock", 7.0, 0.5, 0.8, 0.19, 0.9],
+}
+## 左后那片崖：只比天暗一档多，往右、往下都化掉
+const PALE: Dictionary[String, Variant] = {"key_gain": 0.35, "sheen": 0.3, "grain": 1.6, "haze": 0.42, "haze_foot": 0.4, "haze_high": 7.0, "haze_side": 0.5, "haze_light": 0.15, "haze_from": Vector2(-26.0, 2.0)}
+const GLIMMER: float = 14.0          ## 墙脚的雾自己亮多少
+const STONES: Array[Array] = [
+	# 左前角一堆黑石头，往右一块比一块矮，压住画面
+	["rock_moss_set_01", "_rock06", Vector3(-19.6, -0.9, 5.4), Vector3(250, 0, 0), 1.25], ["rock_moss_set_01", "_rock01", Vector3(-17.4, -0.95, 5.2), Vector3(110, 0, 6), 0.95],
+	["rock_moss_set_01", "_rock04", Vector3(-15.9, -0.75, 4.9), Vector3(15, 0, 0), 0.6], ["rock_moss_set_02", "_rock10", Vector3(-21.6, -0.5, 3.8), Vector3(40, 0, 0), 1.6],
+	# 两截墙中间、墙根，都在膝盖以下
+	["rock_moss_set_02", "_rock07", Vector3(-3.95, -0.1, -2.85), Vector3(75, 0, 0), 0.45], ["rock_moss_set_02", "_rock09", Vector3(-3.0, -0.1, -2.7), Vector3(40, 0, 0), 0.4],
+	["rock_moss_set_02", "_rock12", Vector3(3.3, -0.05, -2.9), Vector3(80, 0, 0), 0.4], ["rock_moss_set_02", "_rock11", Vector3(-8.6, -0.1, -3.0), Vector3(230, 0, 0), 0.5],
+	# 水里
+	["rock_moss_set_02", "_rock09", Vector3(-1.9, -0.5, 3.6), Vector3(320, 0, 0), 0.6], ["rock_moss_set_02", "_rock11", Vector3(10.6, -0.5, 3.4), Vector3(230, 0, 0), 0.6],
+	["fern_02", "_a", Vector3(-7.9, -0.02, -2.9), Vector3(0, 0, 0), 1.0], ["fern_02", "_c", Vector3(3.6, -0.02, -2.6), Vector3(200, 0, 0), 1.0], ["fern_02", "_d", Vector3(9.4, -0.02, -1.9), Vector3(130, 0, 0), 0.9],
+]
+
+
+func _models() -> void:
+	var near: Node3D = _load_glb(GLB)
+	if near == null:
+		_blocks([["路", Vector3(0, -0.5, -0.6), Vector3(72, 1, 6)], ["高墙", Vector3(-0.4, 3.0, -4.2), Vector3(6, 6, 1.4)], ["矮墙", Vector3(-6.2, 1.5, -4.2), Vector3(3.7, 3, 1.4)]])
+		return
+	near.name = "崖脚"
+	add_child(near)
+	for m: MeshInstance3D in near.find_children("*", "MeshInstance3D", true, false):
+		var n: String = str(m.name)
+		m.material_override = _mat(PARTS.get(n, PARTS["bank"]), false)
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if n in ["wall_low", "wall_high", "beam"] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if n == "cliff":
+			for k: String in PALE:
+				(m.material_override as ShaderMaterial).set_shader_parameter(k, PALE[k])
+	var tree: MeshInstance3D = kit.scan("zc_snag_lean", "", 0.6)
+	if tree != null:
+		tree.transform = Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * 1.2), TREE)
+		add_child(tree)
+
+
+func _rocks() -> Array[Array]:
+	return STONES
+
+
+## 左前角那几块要黑到底：逆光不照它们，不然湿石头顶上一片白，抢灯。
+func _scans() -> void:
+	super()
+	for m: Node in get_children():
+		if m is MeshInstance3D and str(m.name).begins_with("rock") and m.position.z > 3.7:
+			m.layers = L_TWIG
+
+
+func _plants() -> void:
+	var mesh: Dictionary[String, Mesh] = _meshes("plants.glb")
+	if mesh.is_empty():
+		return
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 47
+	var thick: FastNoiseLite = FastNoiseLite.new()
+	thick.seed = 5
+	thick.frequency = 0.16
+	var sh: Shader = _shader(PLANT)
+	var tuft: Array[Array] = [[], [], []]
+	for i: int in 420:                           # 路后头、墙脚。灯底下稀一点
+		var x: float = rng.randf_range(-24.0, 24.0)
+		var z: float = rng.randf_range(-6.0, -1.3)
+		if thick.get_noise_2d(x * 1.6, z * 2.0 + 30.0) > 0.0 and not (z < -3.0 and x > -8.3 and x < 2.9):
+			tuft[rng.randi_range(0, 2)].append(_plant_at(rng, x, 0.0, z, rng.randf_range(0.5, 1.15)))
+	for i: int in 240:                           # 路沿
+		var x: float = rng.randf_range(-24.0, 24.0)
+		if thick.get_noise_2d(x * 3.0, 60.0) > 0.0 and not (x > -4.0 and x < 1.0):
+			tuft[rng.randi_range(0, 2)].append(_plant_at(rng, x, -0.12, rng.randf_range(2.5, 3.0), rng.randf_range(0.5, 1.0)))
+	for k: int in 3:
+		_scatter("草", mesh.get("tuft_%d" % (k + 1)), tuft[k], _plant_mat(sh, 0.055, 0.5, 0.5))
+	var grass: Array[Array] = [[], [], []]
+	for i: int in 190:                           # 坎沿上的茅草，把那条平直的地平线打散。灯后头那一段空着，只留亮雾
+		var x: float = rng.randf_range(-24.0, 24.0)
+		if thick.get_noise_2d(x * 1.3, 140.0) < -0.05 or absf(x - 6.6) < 2.6:
+			continue
+		grass[rng.randi_range(0, 2)].append(_plant_at(rng, x, -0.05, rng.randfn(-6.4, 0.6), rng.randf_range(0.4, 0.95)))
+	for k: int in 3:
+		_scatter("茅草", mesh.get("grass_%d" % (k + 1)), grass[k], _plant_mat(sh, 0.055, 0.55, 0.8), L_BACK)
+	var reed: Array[Array] = [[], [], [], [], []]
+	for q: Array in [[-17.6, 6.4, 5], [-21.0, 4.8, 7], [16.6, 5.4, 6], [18.6, 4.4, 6]]:          # 近处两头，压住画面边
+		for i: int in int(q[2]):
+			reed[rng.randi_range(0, 4)].append(_plant_at(rng, q[0] + rng.randfn(0.0, 0.7), WATER_Y - 0.12, q[1] + rng.randf_range(-0.6, 0.6), rng.randf_range(0.7, 1.05)))
+	for k: int in 5:
+		_scatter("近处的芦苇", mesh.get("reed_%d" % (k + 1)), reed[k], _plant_mat(sh, 0.018, 0.22, 1.0))
+
+
+## 灯还是残石古亭那盏黑框风灯，挂在枯树横着的那截干底下。绳子接长一截。
+func _props() -> void:
+	super()
+	if _hung.is_empty():
+		return
+	_hung[0]["at"] = FLAME + Vector3(0.0, CORD, 0.0)
+	var cord: MeshInstance3D = MeshInstance3D.new()
+	var c: BoxMesh = BoxMesh.new()
+	c.size = Vector3(0.02, 0.6, 0.02)
+	cord.mesh = c
+	cord.position = Vector3(0.0, 0.28, 0.0)
+	var black: StandardMaterial3D = StandardMaterial3D.new()
+	black.albedo_color = Color(0.02, 0.02, 0.02)
+	cord.material_override = black
+	cord.layers = L_TWIG
+	(_hung[0]["node"] as Node3D).add_child(cord)
+
+
+## 墙头、枯树没有檐，不滴水。
+func _drips() -> void:
+	pass
+
+
+func _lights() -> void:
+	super()
+	lamps[0].position = FLAME
+	halo.position = FLAME + HALO_BACK
+	bounce.queue_free()
+	bounce = null
+
+
+## 墙把逆光挡在后头，墙脚的雾自己是黑的，人贴着黑墙就没了。让这一层雾自己亮一点，不照墙、不照人。
+## 试过拿几盏只照雾的灯来照：一盏一个亮斑，像点了火把。
+func _mist() -> void:
+	super()
+	((get_node("墙脚的雾") as FogVolume).material as ShaderMaterial).set_shader_parameter("own", GLIMMER)
+
+
+func _fogs() -> Array[Array]:
+	return [
+		["后雾", Vector3(0, 6.0, -52.0), Vector3(260, 40, 70), 0.0080, 0.66, 9.0, 0.35, 1000.0],
+		["墙脚的雾", Vector3(0.0, 1.0, -2.45), Vector3(60, 3.4, 2.0), 0.075, 0.9, 0.9, 0.6, 0.9],
+		["灯边的潮气", Vector3(7.3, 2.3, -4.4), Vector3(9.5, 5.2, 3.6), 0.045, 0.88, 1.6, 0.35, 1000.0],
+		["地气", Vector3(0, 1.6, -11.0), Vector3(260, 7.0, 11.0), 0.065, 0.9, 2.0, 0.55, 4.0],
+	]

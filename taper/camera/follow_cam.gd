@@ -6,6 +6,10 @@ extends Camera3D
 ## 房间还能划几块看景的地方（room 的 sights），脚在里面就拉远。推近和拉远都占着，推近先。
 ## 另有一处见塔（room 的 vista）：镜头还是不转、不退，只把取景框往上放大，看得见整座塔。
 
+## 房间还能写“画框”（room 的 frames）：人在画框里走，镜头停着不动；走出去了，镜头才横着移到下一个，慢慢起、慢慢停。
+## 画框里可以再有一处“静下来”的地方（room 的 hush）：人站住不动，镜头顺着一根轴一下一下切近，不推；一动就退回来。
+## 打起来就放开画框，照旧跟着人（房里有活着的敌人就算打），打完再回到画框里。
+
 enum { PLAY, CLOSE, WIDE }
 ## view = 一屏竖着装下多少米，人高 1.75 米；pace 越大推拉越快。
 const SHOTS: Array[Dictionary] = [
@@ -33,6 +37,13 @@ const FOLLOW: float = 6.0
 const LEAD: float = 0.55             ## 往脸朝的那边多看多少米
 const SIGHT_SLACK: float = 1.0       ## 走出看景的地方这么远才收回来，站在边上不会来回拉
 
+const FRAME_PACE: float = 2.6        ## 从一个画框移到下一个有多快：慢起慢停，两秒左右到
+const FRAME_SLACK: float = 0.8       ## 跨过线这么远才换画框，在线上来回踩镜头不会跟着晃
+const FRAME_EDGE: float = 0.14       ## 人离画面左右边最近几成：移得再慢也不会把人丢在画外
+
+const HUSH_WAIT: int = 100           ## 站住不动多少格以后切第一下
+const HUSH_HOLD: int = 84            ## 切一下停多少格再切下一下
+
 var target: Node3D
 var room: Node3D
 var on: Dictionary[String, bool] = {}            ## 开关：MOMENTS 里的五样，加上 SPARSE
@@ -41,6 +52,8 @@ var sight: bool = false              ## 人正站在房间里看景的地方
 var force: int = PLAY                ## 按 F1 硬要看的那一种；PLAY = 不硬要，自己看着办
 var view: float = SHOTS[PLAY].view   ## 眼下一屏装下多少米
 var open: float = 0.0                ## 见塔的框放开了几成，0 = 平时，1 = 整座塔都在里面
+var frame: int = -1                  ## 眼下在第几个画框里，-1 = 不在画框里，跟着人
+var hush: int = 0                    ## 顺着轴切到第几下了，0 = 没切
 var kick: Vector2 = Vector2.ZERO     ## 砍中时镜头顶一下，自己弹回来（米）
 var _close: String = ""              # 正在为哪个时刻推近（或者忍着没推）
 var _close_ok: bool = false
@@ -52,6 +65,8 @@ var _kick_t: float = 9.0
 var _at: Vector2                     # 跟到哪了：人的左右、脚下那块地的高低
 var _lead: float = 0.0
 var _floor_y: float = 0.0
+var _still: int = 0                  # 他站住不动多少格了
+var _pan_v: float = 0.0              # 画框之间横着移得多快
 
 
 func _init() -> void:
@@ -70,7 +85,12 @@ func snap() -> void:
 	_close = ""
 	_since = APART
 	shot = _which()
-	view = SHOTS[shot].view
+	frame = -1
+	frame = _framed()
+	hush = 0
+	_still = 0
+	_pan_v = 0.0
+	view = _tall()
 	_view_v = 0.0
 	open = float(_sees_tower())
 	_open_v = 0.0
@@ -92,7 +112,13 @@ func push(dir: Vector2, amount: float) -> void:
 func step(delta: float) -> void:
 	shot = _which()
 	_since = 0 if shot == CLOSE else _since + 1
-	var v: Vector2 = _glide(Vector2(view, _view_v), SHOTS[shot].view, SHOTS[shot].pace, delta)
+	var was: int = frame
+	frame = _framed()
+	if frame >= 0 and was < 0:
+		_pan_v = 0.0
+	if _hushed():
+		return
+	var v: Vector2 = _glide(Vector2(view, _view_v), _tall(), FRAME_PACE if frame >= 0 else SHOTS[shot].pace, delta)
 	view = v.x
 	_view_v = v.y
 	v = _glide(Vector2(open, _open_v), float(_sees_tower()), VISTA["pace"], delta)
@@ -104,7 +130,13 @@ func step(delta: float) -> void:
 	else:
 		# 跳起来镜头先不动，跳得太高或者掉下去了才跟
 		_floor_y = clampf(_floor_y, target.position.y - view * 0.32, maxf(target.position.y, room.floor_min))
-	_at = _at.lerp(_goal(), 1.0 - exp(-FOLLOW * delta))
+	if frame >= 0:
+		v = _glide(Vector2(_at.x, _pan_v), _goal().x, FRAME_PACE, delta)
+		var room_for: float = view * 0.5 * _aspect() * (1.0 - 2.0 * FRAME_EDGE)
+		_at = Vector2(clampf(v.x, target.position.x - room_for, target.position.x + room_for), lerpf(_at.y, _floor_y, 1.0 - exp(-FOLLOW * delta)))
+		_pan_v = v.y
+	else:
+		_at = _at.lerp(_goal(), 1.0 - exp(-FOLLOW * delta))
 	_kick_t += delta
 	kick = _kick_a * exp(-_kick_t * 13.0) * cos(_kick_t * 41.0) if _kick_t < 0.35 else Vector2.ZERO
 	_place()
@@ -132,6 +164,42 @@ func _which() -> int:
 	return WIDE if wide else PLAY
 
 
+## 这会儿该在第几个画框里。推近、硬要看哪一种、房里有活着的敌人，都先放开画框。
+func _framed() -> int:
+	if room.frames.is_empty() or force != PLAY or shot == CLOSE or not get_tree().get_nodes_in_group("foe").is_empty():
+		return -1
+	var x: float = target.position.x
+	if frame >= 0 and x > float(room.frames[frame]["from"]) - FRAME_SLACK and x < float(room.frames[frame]["to"]) + FRAME_SLACK:
+		return frame
+	for i: int in room.frames.size():
+		if x >= float(room.frames[i]["from"]) and x < float(room.frames[i]["to"]):
+			return i
+	return -1
+
+
+## 静下来往里切。切的那一格一下子到位，中间不推；切着的时候镜头钉住。返回这一格是不是归它管。
+func _hushed() -> bool:
+	var q: Dictionary = room.hush
+	var quiet: bool = frame >= 0 and not q.is_empty() and target.is_on_floor() and target.velocity.length() < 0.05 and target.mv.is_empty() \
+		and target.position.x > float(q["from"]) and target.position.x < float(q["to"])
+	_still = _still + 1 if quiet else 0
+	var to: int = mini(1 + (_still - HUSH_WAIT) / HUSH_HOLD, q["views"].size()) if _still >= HUSH_WAIT else 0
+	if to > hush:
+		view = float(q["views"][to - 1])
+		_at.x = float(q["x"])
+		_view_v = 0.0
+		_pan_v = 0.0
+		kick = Vector2.ZERO
+		_place()
+	hush = to
+	return hush > 0
+
+
+## 这会儿一屏该装下几米高。
+func _tall() -> float:
+	return float(room.frames[frame]["view"]) if frame >= 0 else float(SHOTS[shot].view)
+
+
 func _sees_tower() -> bool:
 	return shot == WIDE and force == PLAY and room.in_vista(Vector2(target.position.x, target.position.y), SIGHT_SLACK if open > 0.5 else 0.0)
 
@@ -145,7 +213,7 @@ func _glide(now: Vector2, to: float, pace: float, delta: float) -> Vector2:
 
 
 func _goal() -> Vector2:
-	return Vector2(_inside(target.position.x + _lead), _floor_y)
+	return Vector2(_inside(float(room.frames[frame]["x"]) if frame >= 0 else target.position.x + _lead), _floor_y)
 
 
 ## 镜头的左右收在房间里，两头照不到外面。

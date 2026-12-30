@@ -159,6 +159,8 @@ func _scan_skin(mat: String, wet: float) -> ShaderMaterial:
 			# 要镂空的草叶，取素材的脚本把颜色图存成 .png（别的都是 .jpg）。压缩过的贴图问 has_alpha() 永远说没有，不能靠它
 			m = _surface(S_LEAF if alb != null and alb.resource_path.ends_with(".png") else S_UV, mat, Vector3.ONE)
 			m.set_shader_parameter("wet", wet)
+			if mat.begins_with("zc_"):           # 自家资产库的贴图，蓝的那路记的是湿痕
+				m.set_shader_parameter("damp_map", 1.0)
 		_skins[key] = m
 	return _skins[key]
 

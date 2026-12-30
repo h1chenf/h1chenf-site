@@ -18,6 +18,7 @@ uniform float fire_color : hint_range(0.0, 1.0) = 0.0;
 uniform float bump : hint_range(0.0, 3.0) = 1.0;
 uniform float rough_mul : hint_range(0.0, 2.0) = 1.0;
 uniform float wet : hint_range(0.0, 1.0) = 0.0;      // 淋湿了几成：颜色压深、变滑
+uniform float damp_map : hint_range(0.0, 1.0) = 0.0; // 1 = arm 贴图的蓝是“多湿”，不是金属（烛城自家资产库的贴图都这样）
 uniform float no_fire : hint_range(0.0, 1.0) = 0.0;  // 1 = 火照不到（屋面上头：灯在檐下，影子贴图细不到瓦缝，会漏出几个橙点）
 uniform vec3 tile = vec3(1.0);                       // 一张贴图铺几米（左右、上下、前后）
 
@@ -161,14 +162,15 @@ void fragment() {
 	shown *= COLOR.r;                // 墙脚溅的泥、檐水淌下来的道子、木头边上的暗，搭模型时写在顶点色里
 #endif
 	// 淋湿：石头吃了水颜色变深，面上多一层滑的；积水更深更滑
-	float soak = max(wet, water);
+	float damp = max(wet, arm.b * damp_map);
+	float soak = max(damp, water);
 	shown *= mix(1.0, 0.52, soak);
 	float r0 = clamp(arm.g * rough_mul, 0.03, 1.0);
-	float rough = mix(r0, r0 * 0.42, wet);
+	float rough = mix(r0, r0 * 0.42, damp);
 	rough = mix(rough, 0.03, water);
 	ALBEDO = shown;
 	ROUGHNESS = rough;
-	METALLIC = arm.b * (1.0 - water);
+	METALLIC = arm.b * (1.0 - damp_map) * (1.0 - water);
 	AO = mix(arm.r, 1.0, water * 0.6);
 	AO_LIGHT_AFFECT = 0.35;
 	SPECULAR = mix(0.5, 0.36, water);                 // 水比石头反光弱一点点，贴着看才亮

@@ -179,6 +179,7 @@ uniform float bright = 1.0;          // 雾自己多白：照到光以后多亮
 uniform float soft = 6.0;            // 边上几米之内收干净
 uniform float clump = 0.6;           // 团不团：0 = 铺匀
 uniform float thin = 1000.0;         // 从地面往上每高几米稀掉六成
+uniform float own = 0.0;             // 雾自己亮多少：给逆光让墙挡住的那块雾用，别处是 0
 uniform vec3 grain = vec3(22.0, 9.0, 16.0);
 uniform vec3 wind = vec3(0.0);
 uniform sampler3D noise : repeat_enable, filter_linear, hint_default_white;
@@ -194,6 +195,7 @@ void fog() {
 	// 引擎把雾按整数存（浓淡一格 1/1024，红绿 1/2047，蓝只有 1/1023），淡雾存下来会分层、还偏黄。先掺上乱数，几帧一叠就匀了，也不带颜色
 	vec4 r = dice(WORLD_POSITION * 13.7 + fract(TIME * 7.13) * 91.0);
 	DENSITY = d + r.x / 1024.0;
+	EMISSION = vec3(d * own);
 	ALBEDO = (vec3(d * bright) + r.yzw / vec3(2047.0, 2047.0, 1023.0)) / max(DENSITY, 0.0001) * step(0.0004, d);
 }
 """)
