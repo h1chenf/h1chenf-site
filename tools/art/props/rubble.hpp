@@ -57,13 +57,32 @@ static ash& flag(v3 at, float rx, float rz, float thick, int seed, float yaw = 0
 	std::vector<pt> P;
 	const int n = 6 + (int)(2.99f * rnd1(1, seed));
 	for (int i = 0; i < n; i++) { float a = 6.2831853f * (i + 0.7f * (rnd1(i + 5, seed) - 0.5f)) / n, k = 0.86f + 0.24f * rnd1(i + 25, seed); P.push_back({rx * k * std::cos(a) * 1.12f, rz * k * std::sin(a) * 1.12f}); }
-	ash& s = hewn(at, P, thick, 0.0f, thick * 0.22f, seed);
+	ash& s = hewn(at, P, thick, 0.0f, thick * 0.22f, seed); s.along = true;
 	ash f; aim(f, yaw, pitch, roll);
 	auto turn = [&](v3 v) { return f.ax * v.x + f.ay * v.y + f.az * v.z; };        // 先放平（z 朝上），再转
 	s.ax = turn(V(1, 0, 0)); s.ay = turn(V(0, 0, -1)); s.az = turn(V(0, 1, 0));
 	return s;
 }
 
+// 长条石：从 a 到 b 一根，截面四方带歪，两头断口斜着，b 那头细一点。wide、thick 半宽半厚，twist 绕着自己拧多少度
+static ash& beam(v3 a, v3 b, float wide, float thick, int seed, float twist = 0) {
+	const v3 e = b - a; const float L = 0.5f * len(e);
+	ash& s = put((a + b) * 0.5f, V(wide * 1.12f, L * 1.02f, thick * 1.12f), seed);
+	s.kind = 3; s.show = 63; s.mud = 0; s.face = s.flake = 0; s.wear = 0.009f; s.along = true;
+	auto r = [&](int k) { return rnd1(k, seed) - 0.5f; };
+	std::vector<plane> h;
+	const float slim = 0.10f * (wide + thick) / L;                                 // 往 b 那头收一点
+	h.push_back({norm(V(1, slim + 0.03f * r(1), 0.16f * r(2))), wide}); h.push_back({norm(V(-1, slim + 0.03f * r(3), 0.16f * r(4))), wide * (0.94f + 0.12f * r(5))});
+	h.push_back({norm(V(0.14f * r(6), slim + 0.03f * r(7), 1)), thick}); h.push_back({norm(V(0.14f * r(8), slim + 0.03f * r(9), -1)), thick});
+	h.push_back({norm(V(0.42f + 0.3f * r(10), 1, 0.35f * r(11))), L * 0.93f}); h.push_back({norm(V(0.4f * r(12), -1, 0.4f * r(13))), L * 0.98f});
+	for (int i = 0; i < 4; i++) { const float x = i & 1 ? 1 : -1, z = i & 2 ? 1 : -1; h.push_back({norm(V(x * thick, 0.05f * r(20 + i), z * wide)), std::hypot(wide, thick) * 0.0f + 2 * wide * thick / std::hypot(wide, thick) * (0.93f - 0.16f * rnd1(30 + i, seed))}); }      // 四条长棱
+	h.push_back({norm(V(0.75f, 0.62f, 0.5f)), 0.62f * L + 0.55f * wide}); h.push_back({norm(V(-0.8f, 0.55f, -0.3f)), 0.55f * L + 0.62f * wide});      // b 头磕掉的角
+	s.hull = (int)HULLS.size(); HULLS.push_back(h);
+	const v3 up = norm(e); v3 out = norm(V(0, 0, 1) - up * up.z), side = cross(up, out);
+	const float c = std::cos(twist * 0.01745329f), t = std::sin(twist * 0.01745329f);
+	s.ay = up; s.ax = side * c + out * t; s.az = out * c - side * t;
+	return s;
+}
 // 大石头：几个断面自己定（朝哪边、离正中多远），再随手磕掉几个角
 static ash& crag(v3 at, v3 r, const std::vector<plane>& cutface, int seed, float yaw = 0, float pitch = 0, float roll = 0) {
 	ash& s = put(at, r, seed, yaw, pitch, roll);

@@ -1,19 +1,23 @@
 // 石碾子：乱石垒的圆墩子塌了右边，碾盘顺着当中裂成两半，左半还搁在墩子上，右半一头滑到地上。
-// 碾砣脱了木轴滚到右前头，一头陷在泥里，断轴还插在眼里；碾盘当中的木桩折得只剩一拃，拉碾砣的横杆断了搭在左边。
+// 碾砣滚到右前头，左头陷在泥里、右头翘着，断轴还插在眼里；碾盘当中的木桩折得只剩一拃，拉碾砣的横杆断了搭在左边。
 // 盘面上碾出一圈浅沟，凿的道道只在沟外头还看得见。
 #include "core.hpp"
-static const box BOX = {{-1.72f, -0.14f, -1.02f}, {1.78f, 1.20f, 1.24f}};
+static const box BOX = {{-1.72f, -0.14f, -1.02f}, {1.90f, 1.20f, 1.24f}};
 #ifndef CELL
 #define CELL 0.0050f
 #endif
 #include "erode.hpp"
 #define WOODY
 #define MARKS
+#define NICKS 60
+#define NICK_AT(s, q) step01(0.10f, 0.16f, std::hypot((q).x, (q).z))                          // 轴眼边上不崩，不然眼豁成一个大坑
 #include "rubble.hpp"
 
 enum { DISC = 9001, ROLL = 9002 };
 static const v3 MID = {-0.34f, 0.0f, -0.06f};                                                         // 墩子站在哪儿
 static const float DR = 0.80f, DH = 0.092f, DY = 0.62f;                                               // 碾盘半径、半厚、多高
+static const v3 ROLLAT = {1.27f, 0.272f, 0.62f};
+static inline v3 axle() { return norm(V(0.82f, 0.21f, 0.53f)); }                   // 碾砣在哪儿、轴朝哪边：右头翘起来，端面朝着右前上方，让光扫着
 // 盘面和碾砣上的磨痕
 static float marks(const ash& s, v3 q, v3 u, float d) {
 	if (s.seed == DISC && q.y > 0) {
@@ -24,7 +28,7 @@ static float marks(const ash& s, v3 q, v3 u, float d) {
 	}
 	if (s.seed == ROLL && std::fabs(q.y) < s.r.y - 0.01f) {
 		float k = std::sqrt(q.x * q.x + q.z * q.z), a = std::atan2(q.z, q.x) / 6.2831853f * 26.0f + 0.5f * q.y / s.r.y + 0.30f * gn(u * 4.0f, 544), f = std::fabs(a - std::floor(a) - 0.5f) * 6.2831853f * k / 26.0f;
-		d = std::fmax(d, k - mix(s.r.x, s.r.z, sat(q.y / (2 * s.r.y) + 0.5f)) + 0.0075f * step01(0.012f, 0.003f, f) * step01(0.25f, -0.25f, gn(u * 1.7f, 545)));
+		d = std::fmax(d, k - mix(s.r.x, s.r.z, sat(q.y / (2 * s.r.y) + 0.5f)) + 0.0100f * step01(0.015f, 0.004f, f) * step01(0.40f, -0.15f, gn(u * 1.7f, 545)));
 	}
 	return d;
 }
@@ -51,7 +55,7 @@ static void lay() {
 	{ ash& s = put(MID + V(0, DY, 0), V(DR, DH, DR), DISC, 0, 1.2f, 2.2f); s.kind = 1; s.show = 63; s.mud = 0; s.bore = 0.075f; s.wear = 0.020f; s.tone = 1.0f; s.old = 0.6f; snap(s, n, off, 1.0f); s.at = s.at + V(-0.02f, 0.004f, 0); }
 	{ ash& s = put(MID + V(0.34f, 0.395f, 0.05f), V(DR, DH, DR), DISC, -7.0f, 3.0f, -33.0f); s.kind = 1; s.show = 63; s.mud = 0; s.bore = 0.075f; s.wear = 0.020f; s.tone = 1.0f; s.old = 0.6f; snap(s, -n, -off, -1.0f); }
 	// 碾砣：一头粗一头细，躺着，一头陷下去
-	{ ash& s = put(V(1.20f, 0.245f, 0.60f), V(0.300f, 0.315f, 0.268f), ROLL, 0, 0, 0); aim(s, 28.0f, 0.0f, 84.0f); s.kind = 1; s.show = 63; s.mud = 0; s.wear = 0.020f; s.hole = 0.044f; s.tone = 0.96f; }
+	{ ash& s = put(ROLLAT, V(0.300f, 0.315f, 0.268f), ROLL, 0, 0, 0); s.ay = axle() * -1.0f; s.az = norm(cross(V(1, 0, 0), s.ay)); s.ax = cross(s.ay, s.az); s.kind = 1; s.show = 63; s.mud = 0; s.wear = 0.020f; s.hole = 0.044f; s.tone = 0.96f; }
 	guard(MID + V(-0.40f, -0.2f, -0.36f), MID + V(0.10f, 0.50f, 0.36f));
 #ifndef UNSETTLED
 	#include "settled/ruin_mill.inc"
@@ -77,7 +81,7 @@ static const split SPLIT[] = {
 struct pole { v3 a, b; float w, h, roll; float t0; int torn; int seed; };                                       // 从 a 到 b，半宽半厚，拧多少度；t0 = 从哪个数起算长；torn 1 = b 头撕断，2 = 两头都断
 static const pole POLES[] = {
 	{{-0.345f, 0.10f, -0.062f}, {-0.325f, 0.955f, -0.050f}, 0.062f, 0.060f, 12.0f, 0.0f, 1, 3},           // 当中的木桩
-	{{1.02f, 0.272f, 0.505f}, {0.735f, 0.300f, 0.350f}, 0.036f, 0.036f, 45.0f, 5.0f, 1, 5},                // 碾砣眼里的断轴
+	{ROLLAT + axle() * 0.475f, ROLLAT - axle() * 0.50f, 0.040f, 0.040f, 45.0f, 5.0f, 2, 5},                    // 碾砣眼里的断轴，两头都露一截
 	{{-1.60f, -0.03f, 0.60f}, {-0.76f, 1.045f, 0.225f}, 0.047f, 0.037f, 8.0f, 10.0f, 1, 7},                // 横杆：一头杵在地上，搭着碾盘边
 };
 static const float TAU = 6.2831853f;
@@ -92,7 +96,7 @@ static float one_pole(const pole& k, v3 p, tim* q) {
 	float w = 1.0f + 0.10f * gn(V(z * 3.0f, a * 6.0f, b * 6.0f + k.seed), 73), d = smax(std::fabs(a) - k.w * w, std::fabs(b) - k.h * w, 0.014f);
 	d = smax(d, std::hypot(a, b * k.w / k.h) - k.w * 1.28f, 0.010f);
 	d += 0.0035f * chips(V(z * 0.55f, a, b + k.seed), 0.070f, 74);
-	d = smax(d, -z, 0.006f);
+	d = smax(d, k.torn == 2 ? (-z - spikes(a, b, 0.015f, 0.07f, 85 + k.seed) - 0.5f * b) * 0.35f : -z, 0.005f);
 	d = smax(d, (z - l - spikes(a, b, 0.017f, 0.13f, 75 + k.seed) + 0.8f * a) * 0.35f, 0.003f);                 // 撕断的一头
 	return d;
 }
@@ -102,7 +106,7 @@ static tim grain(v3 p) { return frame(p); }
 static float damp_at(v3 p, const tim&) { return std::fmax(step01(0.16f, 0.0f, p.y + 0.03f * gn(p * 5.0f, 41)), 0.35f); }
 #include "timber.hpp"
 static float woodwork(v3 p) {
-	if (p.x > 1.15f || p.x < -1.72f) return 0.2f;
+	if (p.x < -1.72f) return 0.2f;
 	tim q; float d; which(p, &q, &d);
 	if (d > 0.05f) return d;
 	return cracks(d + 0.0055f * gullies({q.t + 5.0f, q.a * 1.6f, q.b * 1.6f}), q);

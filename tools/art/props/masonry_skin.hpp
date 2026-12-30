@@ -11,14 +11,9 @@ static inline const touch& on(v3 p) {
 	if (p.x != last.x || p.y != last.y || p.z != last.z) { t = touch(); pile_d(p, &t); last = p; }
 	return t;
 }
-// 每一块石头的层理：多数平着躺，七块里有一块是立着砌的
 static float bed(v3 p) {
 	const touch& t = on(p);
-	if (t.i < 0) return 9.0f + p.y;
-	const ash& s = STONES[t.i];
-	float lean = 0.24f * (rnd1(s.seed, 911) - 0.5f), y = t.q.y + lean * t.q.x - 0.5f * lean * t.q.z;
-	if (rnd1(s.seed, 914) < 0.14f) y = t.q.x + 0.3f * lean * t.q.y;
-	return y + 1.9f * (rnd1(s.seed, 912) - 0.5f);
+	return t.i < 0 ? 9.0f + p.y : layer(STONES[t.i], t.q);
 }
 static float fresh(v3 p) {
 	const touch& t = on(p);
@@ -53,25 +48,30 @@ static float below_roof(v3 p) {
 	return mix(mix(q[0], q[1], u), mix(q[ROOF.nx], q[ROOF.nx + 1], u), w) - p.y;
 }
 #ifndef CROWN
-#define CROWN 0.95f                  // 顶上淋黑到几成
+#define CROWN 0.75f                  // 顶上淋黑到几成
 #endif
-static float crown(v3 p) { return CROWN * step01(0.34f, 0.01f, below_roof(p)) * step01(0.10f, 0.45f, p.y); }
+static float crown(v3 p) {
+	const touch& t = on(p);
+	const float own = t.i < 0 ? 0.5f : rnd1(STONES[t.i].seed, 917);                                            // 有的石头爱长黑，有的一直是白的
+	const float k = step01(0.42f, 0.02f, below_roof(p) + 0.18f * gn(p * 4.3f, 548)) * step01(0.10f, 0.45f, p.y) * step01(0.10f, 0.55f, own + 0.55f * gn(p * 2.1f, 549));
+	return CROWN * step01(0.20f, 0.95f, k + 0.55f * fbm(p * 8.0f, 4, 550, 0.6f));                                // 一块一块斑驳着黑下来，不是刷上去的一道
+}
 // 蚀坑：有几块天生就松，坑多；别的只在下沿有
 static float sore(v3 p) {
 	const touch& t = on(p);
 	if (t.i < 0) return 0.0f;
 	const ash& s = STONES[t.i];
 	float soft = rnd1(s.seed, 915);
-	return sat(0.10f + (soft > 0.76f ? 0.75f : 0.0f) + 0.55f * step01(-0.45f, -0.95f, t.q.y / s.r.y));
+	return sat(0.10f + (soft > 0.80f ? 0.50f : 0.0f) + 0.55f * step01(-0.45f, -0.95f, t.q.y / s.r.y));
 }
 #ifndef FILMY
-#define FILMY 0.8f
+#define FILMY 0.35f
 #endif
 #ifndef PITTED
-#define PITTED 0.62f
+#define PITTED 0.50f
 #endif
 #ifndef MOSS_UP
-#define MOSS_UP 0.22f
+#define MOSS_UP 0.07f
 #endif
 static const float FILM = FILMY, PITS = PITTED, LOW = MOSS_UP;
 #define OWN_SKIN
@@ -84,6 +84,16 @@ static inline int stuff(v3 p, const touch& t) {
 	if (k < std::fmin(t.mud, s) + 0.003f) return 0;
 	return t.mud < s ? 1 : 2;
 }
+// 泥漫上石头多厚（0 没有，1 糊住了）：雨把泥溅上去、水把泥推上去，挨着土的地方厚，朝天的台子上积一点，边上一伸一缩
+#ifndef MUDDY
+#define MUDDY 0.15f                  // 平均漫上去多高（米）
+#endif
+static float mud_on(v3 p, v3 n) {
+	const float up = soil(p), h = MUDDY * (1.0f + 1.5f * gn(V(p.x * 2.3f, 0.7f, p.z * 2.3f), 561) + 0.9f * gn(V(p.x * 7.0f, 0.7f, p.z * 7.0f), 562));
+	if (up > 0.45f) return 0.0f;
+	const float rag = 0.35f * fbm(p * 13.0f, 3, 563, 0.55f);
+	return sat(step01(1.15f, 0.30f, up / std::fmax(h, 0.02f) + rag) * step01(-0.75f, 0.05f, n.y + 0.4f * rag) + 0.7f * step01(0.70f, 0.95f, n.y) * step01(0.30f, 0.10f, up) * step01(-0.05f, 0.30f, rag + 0.35f * gn(p * 3.1f, 564)));
+}
 // 凿子打的道道：一块石头一个方向，隔两三厘米一道，磨得只剩一半
 static float chisel(const ash& s, v3 q, float* where) {
 	float a = std::fabs(q.x) - s.r.x, b = std::fabs(q.y) - s.r.y, c = std::fabs(q.z) - s.r.z, u, v;
@@ -94,15 +104,16 @@ static float chisel(const ash& s, v3 q, float* where) {
 	float th = (TO[s.seed % 6] + 16.0f * (rnd1(s.seed, 921) - 0.5f)) * 0.01745329f, co = std::cos(th), si = std::sin(th);
 	v3 z = tint(s, q);
 	float x = (co * v - si * u) / (0.021f + 0.012f * rnd1(s.seed, 922)) + 0.55f * gn(z * 5.0f, 531), y = co * u + si * v;
+	if (s.kind == 1 && s.bore > 0.2f && std::hypot(q.x, q.z) < s.bore + 0.05f) return 0.0f;                    // 井圈里壁是绳子、水桶磨光的
 	int i = (int)std::floor(x); float f = x - i;
 	float hit = step01(-0.10f, 0.30f, gn(V(i * 1.37f, y * 7.0f, (s.seed % 41) * 0.7f), 532));                 // 一下一下打的，走一段断一段
-	*where = step01(-0.02f, 0.30f, gn(z * 2.1f, 533) + 0.10f) * step01(0.0f, 0.03f, -std::fmax(std::fmax(std::fmin(a, b), std::fmin(b, c)), std::fmin(a, c)) );
+	*where = step01(-0.02f, 0.30f, gn(z * 2.1f, 533) + 0.10f) * (s.kind == 3 ? 0.0f : step01(0.0f, 0.03f, -std::fmax(std::fmax(std::fmin(a, b), std::fmin(b, c)), std::fmin(a, c))));      // 乱石没凿过
 	return hit * (0.35f + 0.65f * rnd1(i, s.seed + 9)) * std::pow(std::fmax(1.0f - std::fabs(f - 0.42f) * 2.3f, 0.0f), 1.3f);
 }
 static float grit(v3 p, float k) {                      // 泥和土的面：一团一团，嵌着砂粒和碎石头
 	cell c = worley(p * 34.0f, 311), g = worley(p * 95.0f, 313), b = worley(p * V(12.0f, 15.0f, 12.0f), 317);
 	return -k * 0.0110f * step01(0.36f, 0.20f, b.f1 + 0.10f * gn(p * 60.0f, 318)) * (rnd(b.id) < 0.30f ? 1.0f : 0.0f) - 0.0050f * fbm(p * 17.0f, 3, 315, 0.55f)
-		- 0.0035f * step01(0.6f, 0.1f, c.f1) - 0.0024f * step01(0.45f, 0.1f, g.f1) * (rnd(g.id) < 0.5f ? 1.0f : 0.0f);
+		- 0.0030f * step01(0.6f, 0.1f, c.f1) * step01(0.0f, 0.4f, gn(p * 6.0f, 319)) - 0.0024f * step01(0.45f, 0.1f, g.f1) * (rnd(g.id) < 0.5f ? 1.0f : 0.0f);
 }
 static float skin(v3 p) {
 	float d = body(p);
@@ -114,7 +125,9 @@ static float skin(v3 p) {
 #endif
 	if (k) return d + grit(p, k == 2 ? 1.0f : 0.5f);
 	float r = rock_skin(p), w, cut = step01(0.006f, 0.020f, t.cut), h = chisel(STONES[t.i], t.q, &w);
-	return r + 0.0019f * h * w * cut * (1.0f - 0.8f * step01(0.4f, 0.9f, crown(p)));
+	r += 0.0019f * h * w * cut * (1.0f - 0.8f * step01(0.4f, 0.9f, crown(p)));
+	const float m = mud_on(p, G.up(p, 0.012f));                                                               // 泥糊上去，底下的坑纹看不见了，自己是一层疙瘩
+	return m > 0.01f ? mix(r, d - 0.0045f + 0.6f * grit(p, 0.35f), 0.85f * m) : r;
 }
 static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 	const touch t = on(p);
@@ -134,10 +147,13 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 		c.alb = mix(c.alb, V(0.085f, 0.108f, 0.055f) * (1.0f + 0.8f * gn(p * 75.0f, 545) + 0.5f * edge) * mix(1.0f, 0.35f, cave), 0.80f * lip);
 		c.rough = mix(c.rough, 0.96f, 0.8f * lip);
 		c.damp = sat(c.damp + 0.20f * seam);
+		const float m = mud_on(p, n), dry = 0.092f * (1.0f + 0.40f * fbm(p * 4.0f, 3, 321) + 0.25f * gn(p * 46.0f, 323)) * (1.0f + 0.7f * edge) * mix(1.0f, 0.50f, cave);
+		c.alb = mix(c.alb, V(1.12f, 1.0f, 0.84f) * dry, 0.90f * m);
+		c.rough = mix(c.rough, 0.94f, m); c.damp = mix(c.damp, 0.30f, m);
 	} else {
 		float low = k == 2 ? 1.0f : 0.0f;
 		float q = (k == 2 ? 0.088f : 0.105f) * (1.0f + 0.40f * fbm(p * 4.0f, 3, 321) + 0.22f * gn(p * 46.0f, 323)) * (1.0f + 0.7f * edge) * mix(1.0f, 0.50f, cave);
-		c.alb = V(1.12f, 1.0f, 0.84f) * q; c.rough = 0.93f; c.damp = 0.50f + 0.25f * low;
+		c.alb = V(1.12f, 1.0f, 0.84f) * q; c.rough = 0.95f; c.damp = 0.22f + 0.20f * low;
 		cell b = worley(p * V(12.0f, 15.0f, 12.0f), 317);
 		c.alb = mix(c.alb, V(0.20f, 0.197f, 0.188f) * (0.65f + 0.6f * rnd(mixh(b.id + 3))) * mix(1.0f, 0.5f, cave), step01(0.36f, 0.27f, b.f1 + 0.10f * gn(p * 60.0f, 318)) * (rnd(b.id) < 0.30f ? 1.0f : 0.0f));
 		float m = step01(0.02f, 0.30f, gn(p * 3.3f, 173) + 0.3f * gn(p * 13.0f, 547)) * step01(0.0f, 0.5f, n.y);
@@ -149,3 +165,27 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 #ifdef DRAFT
 #include "ruin_black.hpp"
 #endif
+// 建网格照的形：石头之间窄于三厘米的缝先填平。缝深处本来就看不见，烘贴图时照真的缝算黑；省下的面都给外头的棱。清单里写 wet=True 就用它
+static field SHUT;
+extern "C" void grid_limb(float ox, float oy, float oz, float h, int nx, int ny, int nz, float* out) {
+	if (SHUT.a.empty()) {
+		SHUT = G;
+		const float r = 0.014f;
+		const int rounds = (int)std::ceil(r / G.h * 2.5f) + 4;
+		redistance(SHUT, rounds);
+		for (float& a : SHUT.a) a -= r;
+		redistance(SHUT, rounds);
+		for (float& a : SHUT.a) a += r;
+	}
+	#pragma omp parallel for schedule(dynamic, 2)
+	for (int k = 0; k < nz; k++) for (int j = 0; j < ny; j++) for (int i = 0; i < nx; i++) out[((size_t)k * ny + j) * nx + i] = SHUT.at(V(ox + i * h, oy + j * h, oz + k * h));
+}
+// 给 ruin_tuft.py 找地方长草：每个点出三个数——离做好的表面多远、离最近的石头多远、离土多远
+extern "C" void what_near(int n, const float* p, float* out) {
+	#pragma omp parallel for schedule(dynamic, 64)
+	for (int i = 0; i < n; i++) {
+		v3 q = V(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]);
+		touch t; pile_d(q, &t);
+		out[i * 3] = body(q); out[i * 3 + 1] = t.i < 0 ? 9.0f : t.d; out[i * 3 + 2] = std::fmin(soil(q), t.mud);
+	}
+}

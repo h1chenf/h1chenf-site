@@ -33,6 +33,7 @@ struct ash {
 	bool either = false;                              // 两刀之间的那一牙没了，剩大半圈（平时是两刀夹着的那一牙留下）
 	int loose = 0, hull = -1;                         // 掉下来的第几块：落在哪儿由 tumble.py 真的让它滚一遍算出来；乱石的那圈面在 HULLS 里第几个
 	v3 kick{};                                        // 掉的时候先往哪边倒（米每秒）
+	bool along = false;                               // 岩层顺着自己的长走（长条石）；平时看种子，多数平着躺
 	float reach = 0;
 };
 static std::vector<ash> STONES;
@@ -49,7 +50,7 @@ static inline void aim(ash& s, float yaw, float pitch, float roll) {            
 }
 static ash& put(v3 at, v3 r, int seed, float yaw = 0, float pitch = 0, float roll = 0) {
 	ash s; s.at = at; s.r = r; s.seed = seed; aim(s, yaw, pitch, roll);
-	s.tone = 1.0f + 0.20f * (rnd1(seed, 901) - 0.5f) * 2.0f;
+	s.tone = 1.0f + 0.34f * (rnd1(seed, 901) - 0.5f) * 2.0f;
 	s.wear = 0.009f + 0.017f * sqr(rnd1(seed, 902));
 	if (rnd1(seed, 903) < 0.34f) s.face = 0.008f + 0.016f * rnd1(seed, 904);
 	if (rnd1(seed, 905) < 0.20f) s.flake = 0.008f + 0.016f * rnd1(seed, 906);
@@ -170,10 +171,22 @@ template <class T> static void rift(size_t from, T line, v3 pivot, float roll, v
 
 struct touch { int i = -1; float d = 9, mud = 9, cut = 9; v3 q{}; };          // 哪一块、离它多远、离泥多远、离断口多远、在它身上的位置
 
+// 每一块自己的岩层：多数平着躺，七块里有一块是立着砌的。返回岩层里的高低
+static inline float layer(const ash& s, v3 q) {
+	const float lean = 0.24f * (rnd1(s.seed, 911) - 0.5f);
+	if (s.along) return q.z + 0.05f * lean * q.y + 0.15f * lean * q.x + 1.9f * (rnd1(s.seed, 912) - 0.5f);
+	if (s.r.y < 0.45f * std::fmin(s.r.x, s.r.z)) {                                // 石板：大面就是一层的面，挨着它的一两厘米算同一层，不然面上全是木纹一样的圈
+		const float e = std::fmax(s.r.y - 0.022f, 0.3f * s.r.y);
+		return clampf(q.y, -e, e) + 1.9f * (rnd1(s.seed, 912) - 0.5f);
+	}
+	return (rnd1(s.seed, 914) < 0.14f ? q.x + 0.3f * lean * q.y : q.y + lean * q.x - 0.5f * lean * q.z) + 1.9f * (rnd1(s.seed, 912) - 0.5f);
+}
 static inline v3 tint(const ash& s, v3 q) { return q + V((s.seed % 97) * 0.37f, (s.seed % 53) * 0.61f, (s.seed % 31) * 0.83f); }
 static inline float broke(v3 u, float k) { return k * (0.050f * facets(u, 0.27f, 511) + 0.020f * facets(u, 0.105f, 512)) + 0.011f * chips(u, 0.060f, 513); }
 
 // 这一件自己的磨痕（绳子勒的、碾砣碾的）：写之前 #define MARKS，自己给 marks()
+// 自己另外断开的一刀（弯的、锯齿的），把离断口多远写进 TORN，断口才会上成新茬的颜色
+static thread_local float TORN = 9.0f;
 static float marks(const ash& s, v3 q, v3 u, float d);
 #ifndef MARKS
 static float marks(const ash&, v3, v3, float d) { return d; }
@@ -184,7 +197,7 @@ static float stone_d(const ash& s, v3 p, touch* t) {
 	float far = len(e) - s.reach;
 	if (far > 0.15f) return far;
 	v3 q = V(dot(e, s.ax), dot(e, s.ay), dot(e, s.az));
-	float a, b, c;
+	float a, b, c, rim = 0.0f;
 	if (s.kind == 4) {
 		float m = std::fmax(std::fabs(q.x) - s.r.x, std::fmax(std::fabs(q.y) - s.r.y, std::fabs(q.z) - s.r.z));
 		if (m > -0.10f) m += 0.030f * gn(p * 3.3f, 525) + 0.012f * gn(p * 11.0f, 526);
@@ -194,7 +207,7 @@ static float stone_d(const ash& s, v3 p, touch* t) {
 	}
 	if (s.kind == 1) { float k = std::sqrt(q.x * q.x + q.z * q.z); a = k - mix(s.r.x, s.r.z, sat(q.y / (2 * s.r.y) + 0.5f)); if (s.bore > 0) a = std::fmax(a, s.bore - k); b = std::fabs(q.y) - s.r.y; c = -9.0f; }
 	else if (s.kind == 2) { a = (std::fabs(q.x) - (q.y + s.R) * std::tan(s.arc)) * std::cos(s.arc) + 0.0035f; b = std::fabs(q.y) - s.r.y; c = std::fabs(q.z) - s.r.z; }
-	else if (s.kind == 3) { a = -9.0f; const float k = clampf(s.wear, 0.006f, 0.030f); for (const plane& h : HULLS[s.hull]) a = smax(a, dot(h.n, q) - h.d, k); b = c = -9.0f; }
+	else if (s.kind == 3) { const auto& H = HULLS[s.hull]; a = hull(q, H.data(), (int)H.size(), clampf(s.wear, 0.005f, 0.016f), &rim); b = c = -9.0f; }
 	else {
 		a = std::fmax(q.x - s.r.x - s.kr * q.y, -q.x - s.r.x + s.kl * q.y);
 		b = std::fmax(q.y - s.r.y - s.kt * q.x, -q.y - s.r.y); c = std::fabs(q.z) - s.r.z;
@@ -229,13 +242,16 @@ static float stone_d(const ash& s, v3 p, touch* t) {
 		float ed = (a + b) * R2 + w;
 		if (c > -8.0f) { ed = std::fmax(ed, std::fmax((b + c) * R2 + w, (a + c) * R2 + w)); ed = std::fmax(ed, (a + b + c) * R3 + corner); }
 		d = smax(d, ed, 0.006f);
-	} else {                                                                      // 乱石：大处是一格一格的断面，边上崩口，当中安静
-		const float w = step01(-0.15f, 0.30f, gn(u * 3.1f, 503));
-		d += (0.0035f + 0.0075f * w) * chips(u, 0.095f, 504) + 0.012f * w * facets(u, 0.17f, 505);
+	} else {                                                                      // 乱石：面是平的，断面的坎和崩口都挨着棱；有几块一层一层翘着，侧面一级一级
+		const float size = std::fmin(1.0f, len(s.r) / 0.30f), near = step01(0.050f, 0.008f, rim), w = step01(-0.20f, 0.25f, gn(u * 3.1f, 503));
+		d += size * near * w * (0.013f * facets(u, 0.13f, 505) + 0.007f * chips(u, 0.060f, 504)) + 0.0075f * size * facets(u, 0.31f, 506);
+		const float leafy = rnd1(s.seed, 916);
+		d -= size * (leafy > 0.66f ? 0.011f : 0.0035f) * strata(layer(s, q), u, 0.062f, 507 + s.seed % 7, 0.40f);
 	}
+	TORN = 9.0f;
 	d = marks(s, q, u, d);
 	if (s.hole > 0) d = std::fmax(d, -std::fmax(std::fmax(std::fabs(q.x) - s.hole, std::fabs(q.z) - s.hole), s.r.y - 0.11f - std::fabs(q.y)));
-	float k = 9.0f;
+	float k = TORN;
 	if (s.cuts) {
 		float f = broke(u, s.rough);
 		float all = s.either ? 9.0f : -9.0f;
@@ -274,17 +290,21 @@ static inline const std::vector<uint16_t>* around_here(v3 p) {
 	if (a < 0 || b < 0 || c < 0 || a >= NEAR.nx || b >= NEAR.ny || c >= NEAR.nz) return nullptr;
 	return &NEAR.at[((size_t)c * NEAR.ny + b) * NEAR.nx + a];
 }
-// 离最近那块石头多远；泥也算在里头
+// 离最近那块石头多远；泥也算在里头。两块挨着的（叠着的也算）从当中让开一道缝，不然磨一磨就化成一坨了
+#ifndef GAP
+#define GAP 0.0075f                  // 缝的一半（米）
+#endif
 static float pile_d(v3 p, touch* best = nullptr) {
 	const auto* L = around_here(p);
-	float d = HOOD, m = HOOD;
+	float d = HOOD, d2 = HOOD, m = HOOD;
 	if (L) for (uint16_t i : *L) {
 		touch t;
 		float x = stone_d(STONES[i], p, &t);
 		m = std::fmin(m, t.mud);
 		if (best && x < best->d) { *best = t; best->i = i; best->d = x; }
-		d = std::fmin(d, x);
+		if (x < d) { d2 = d; d = x; } else if (x < d2) d2 = x;
 	}
+	if (d2 - d < 0.05f) d = std::fmax(d, GAP * (1.0f + 0.5f * gn(p * 7.0f, 528)) - 0.5f * (d2 - d));
 	if (best) best->mud = m;
 	return std::fmin(d, m);
 }
@@ -311,14 +331,14 @@ static float soil(v3 p);
 // 土堆：几个包并在一起。每个：x、z、左右多宽、前后多宽、多高。出了包就落到盒子底下去，不留一大片埋在地里的面
 template <int N> static float mound(v3 p, const float (&B)[N][5], float under = 0.20f) {
 	float h = 0.0f;
-	const v3 w = p + V(0.16f * gn(V(p.x, 0, p.z) * 1.9f, 63), 0, 0.16f * gn(V(p.x, 9, p.z) * 1.9f, 64));
+	const v3 w = p + V(0.22f * gn(V(p.x, 0, p.z) * 1.9f, 63) + 0.09f * gn(V(p.x, 0, p.z) * 5.3f, 69), 0, 0.22f * gn(V(p.x, 9, p.z) * 1.9f, 64) + 0.09f * gn(V(p.x, 9, p.z) * 5.3f, 70));      // 边上一伸一缩，不是一个圆饼
 	for (const float* b : B) { float e = sqr((w.x - b[0]) / b[2]) + sqr((w.z - b[1]) / b[3]); h = -smin(-h, -(b[4] + under) * std::exp(-e * std::sqrt(e)), 0.05f); }
 	h += (0.040f * gn(V(p.x, 0, p.z) * 3.1f, 61) + 0.014f * gn(V(p.x, 0, p.z) * 9.0f, 62)) * step01(0.0f, 0.15f, h) - under;
 	return (p.y - h) * 0.80f;
 }
-static float soil_near(v3 p, float d) {                       // 石头压着的地方，泥挤出来一圈
+static float soil_near(v3 p, float d) {                       // 石头压着的地方，泥挤出来一圈，有的地方漫上去一截
 	float s = soil(p);
-	if (s < 0.16f && d < 0.13f) s -= 0.034f * std::exp(-sqr(std::fmax(d, 0.0f) / 0.050f)) * sat(0.75f + 0.9f * gn(p * V(5.0f, 0.5f, 5.0f), 65));
+	if (s < 0.20f && d < 0.13f) s -= (0.030f + 0.075f * step01(0.05f, 0.45f, gn(p * V(2.3f, 0.3f, 2.3f), 68))) * std::exp(-sqr(std::fmax(d, 0.0f) / 0.055f)) * sat(0.75f + 0.9f * gn(p * V(5.0f, 0.5f, 5.0f), 65));
 	return s;
 }
 // 这一件里还有木头的话（碾子的轴、断木架）：写之前 #define WOODY，自己给 woodwork(p)，细处和颜色用 timber.hpp
@@ -351,26 +371,50 @@ static void keep_parts(field& f, float least) {
 	}
 }
 
+// 从大形到成品：先只有石头——去薄刺，棱上敲老磕碰，磨钝一点，细细淋一遍，再敲几处新的（记进 SCAR，颜色浅）；然后才把土和木头并进来，它们不挨敲。
+// 不让雨冲沟：一块块散石头是翻着滚着落下来的，竖着的沟一道道冲下来就成蜡了
+#ifndef DENT
+#define DENT 1.0f                    // 乱石敲得多密
+#endif
+#ifndef NICKS
+#define NICKS 0                      // 凿过的石头（碾盘、井圈）上敲几口，敲在哪儿看 nick_at
+#endif
+#ifndef NICK_AT
+#define NICK_AT(s, q) 1.0f           // (哪块石头，在它身上的位置) 让不让敲
+#endif
 #ifndef WASH
-#define WASH 1.0f                    // 雨磨得多狠
+#define WASH 0.45f                   // 细雨磨得多狠
 #endif
 extern "C" void prepare() {
-	auto any = [](v3 p, v3 n) {                                  // 土不磨；新断的少磨；朝天的平面少磨；脚下不磨
-		touch t; float d = pile_d(p, &t);
-		if (std::fmin(soil(p), woodwork(p)) < d + 0.004f) return 0.0f;
-		float f = t.i >= 0 ? step01(0.03f, 0.01f, t.cut) * (1.0f - 0.6f * STONES[t.i].old) : 0.0f;
-		return (n.y > -0.3f ? 1.0f : 0.0f) * (1.0f - 0.8f * f) * step01(0.02f, 0.20f, p.y + 0.05f) * mix(1.0f, 0.35f, step01(0.80f, 0.97f, n.y));
-	};
-	fill(G, BOX.lo, BOX.hi, CELL, [](v3 p) { return base(p); }, std::fmin(2.0f, (HOOD - 0.014f) / (9.0f * CELL)));
-	const float area = (BOX.hi.x - BOX.lo.x) * (BOX.hi.z - BOX.lo.z);
+	if (form_only(base)) return;
+	auto kind = [](v3 p) { touch t; pile_d(p, &t); return t.i < 0 ? -1 : STONES[t.i].kind; };
+	const float area = (BOX.hi.x - BOX.lo.x) * (BOX.hi.z - BOX.lo.z), slack = std::fmin(2.0f, (HOOD - 0.014f) / (9.0f * CELL));
 	if (WASH > 0) {
-		erode(G, (int)(16000 * area), 240, 0.00021f * WASH, 0.024f, 0.55f, 0.50f, 1, any);
-		redistance(G, 4);
-		erode(G, (int)(60000 * area), 260, 0.00012f * WASH, 0.011f, 0.40f, 0.45f, 2, any);
-	}
+		float many = 0;
+		for (const ash& s : STONES) if (s.kind == 3 && s.at.y > -0.1f) many += clampf(26.0f * len(s.r), 2.0f, 22.0f);
+		fill(G, BOX.lo, BOX.hi, CELL, [](v3 p) { return pile_d(p); }, slack);
+		no_fins(G, 0.0065f);
+		knock(G, (int)(DENT * many), 0.009f, 0.036f, 5, [&](v3 p, v3 n) { return (n.y > -0.5f ? 1.0f : 0.5f) * step01(-0.04f, 0.05f, p.y) * (kind(p) == 3 ? 1.0f : 0.0f); }, false, 2.4f);
+		if (NICKS) knock(G, NICKS, 0.010f, 0.032f, 7, [&](v3 p, v3 n) {
+			touch t; pile_d(p, &t);
+			return t.i < 0 || STONES[t.i].kind == 3 ? 0.0f : (n.y > -0.5f ? 1.0f : 0.5f) * step01(-0.02f, 0.05f, p.y) * NICK_AT(STONES[t.i], t.q);
+		}, false, 2.0f);
+		soften(G, 2, 0.45f, [](v3) { return 1.0f; });
+		redistance(G, 3);
+		erode(G, (int)(16000 * area), 160, 0.00006f * WASH, 0.011f, 0.14f, 0.45f, 2, [](v3 p, v3 n) { return (n.y > -0.3f ? 1.0f : 0.0f) * step01(0.02f, 0.20f, p.y + 0.05f) * step01(-0.10f, 0.35f, gn(p * 2.9f, 89)); });
+		knock(G, (int)(0.7f * DENT * many), 0.007f, 0.022f, 6, [&](v3 p, v3 n) { return (n.y > -0.5f ? 1.0f : 0.4f) * step01(0.00f, 0.08f, p.y) * step01(-0.15f, 0.25f, gn(p * 2.4f, 88)) * (kind(p) == 3 ? 1.0f : 0.25f); }, true, 1.8f);
+		no_fins(G, 0.0060f);
+		keep_parts(G, 0.00025f);
+		redistance(G, 5);
+		soften(G, 2, 0.45f, [](v3) { return 1.0f; });                          // 重新量过远近以后有一圈圈细纹，抹平
+		field rock = G;
+		fill(G, BOX.lo, BOX.hi, CELL, [&](v3 p) {
+			const float d = rock.at(p), s = soil_near(p, d);
+			return std::fmin(s > 0.10f + d ? d : smin(d, s, 0.016f), woodwork(p));
+		}, slack);
+	} else fill(G, BOX.lo, BOX.hi, CELL, [](v3 p) { return base(p); }, slack);
+	redistance(G, 3);
 	soften(G, 1, 0.40f, [](v3) { return 1.0f; });
-	keep_parts(G, 0.00025f);
-	redistance(G, 5);
 }
 // 给 tumble.py：每块石头在哪、怎么转着、会不会滚、往哪边倒（17 个数），再从正中往四面八方量出外皮上的点（滚的时候拿来当外形）
 extern "C" int stones_out(float* pose, float* skin_pts, int dirs, int most) {
