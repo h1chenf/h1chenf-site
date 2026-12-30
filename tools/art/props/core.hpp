@@ -97,6 +97,17 @@ static inline float hull(v3 p, const plane* q, int n, float k) {
 	for (int i = 0; i < n; i++) r = i ? smax(r, dot(q[i].n, p) - q[i].d, k) : dot(q[i].n, p) - q[i].d;
 	return r;
 }
+// 同上，顺便告诉你离最近那条大棱多远（米）：掉角、磕碰只该在棱边上，不该在一片平面当中挖个方框
+static inline float hull(v3 p, const plane* q, int n, float k, float* edge) {
+	float r = -1e9f, m = -1e9f, m2 = -1e9f;
+	for (int i = 0; i < n; i++) {
+		float d = dot(q[i].n, p) - q[i].d;
+		r = i ? smax(r, d, k) : d;
+		if (d > m) { m2 = m; m = d; } else if (d > m2) m2 = d;
+	}
+	*edge = m - m2;
+	return r;
+}
 static inline plane face(float az_deg, float up, float d) {  // 朝哪边（0 = 右，90 = 朝镜头）、往上仰多少（tan）、离轴心多远
 	float a = az_deg * 0.01745329f;
 	v3 n = V(std::cos(a), up, std::sin(a));
@@ -163,6 +174,36 @@ static inline float chips(v3 p, float big, int s) {
 	}
 	return r * 1.6f - 0.6f;
 }
+// 岩层：一层一层厚薄不一，各自伸出来多少不一样；层和层交界是一道坎，上沿利、底下往里收。
+// y 岩层里的高低，thick 平均一层多厚，run 顺着层走多远变一回；返回 -1（缩进去）到 1（伸出来）。拿它乘上几厘米加到形状上，坎是真的，逆光里每一级的沿口都亮一道
+static inline float strata(float y, v3 p, float thick, int s, float run = 0.5f, float lip = 0.12f) {
+	float q = y / thick;
+	int i = (int)std::floor(q);
+	auto edge = [&](int k) { return k + 0.70f * (rnd1(k, s) - 0.5f); };
+	if (q < edge(i)) i--; else if (q >= edge(i + 1)) i++;
+	float a = edge(i), b = edge(i + 1), t = (q - a) / (b - a);
+	auto out = [&](int k) { return clampf(1.35f * (rnd1(k, s + 3) - 0.5f) + 1.15f * gn(V(p.x / run, k * 5.3f, p.z / run), s + 5), -1.0f, 1.0f); };
+	float v = out(i), under = 0.30f;
+	v -= under * sqr(sqr(1.0f - t));
+	return t > 1.0f - lip ? mix(v, out(i + 1) - under, step01(1.0f - lip, 1.0f, t)) : v;
+}
+// 节理切出来的块：顺着岩层分层，每层里再裂成一截一截，上下层的缝错开。返回这一截的随机数（0 到 1），*seam 离最近那道缝多远（米）
+static inline float blocks(v3 q, v3 big, int s, float* seam = nullptr) {
+	float far = 9.0f;
+	auto pick = [&](float x, float size, int salt) {
+		float u = x / size;
+		int i = (int)std::floor(u);
+		auto edge = [&](int k) { return k + 0.62f * (rnd1(k, salt) - 0.5f); };
+		if (u < edge(i)) i--; else if (u >= edge(i + 1)) i++;
+		far = std::fmin(far, std::fmin(u - edge(i), edge(i + 1) - u) * size);
+		return i;
+	};
+	int j = pick(q.y, big.y, s);
+	int i = pick(q.x + big.x * 9.7f * rnd1(j, s + 1), big.x, s + 11 + (j & 1023) * 31);
+	int k = pick(q.z + big.z * 9.7f * rnd1(j, s + 2), big.z, s + 17 + (j & 1023) * 37 + (i & 1023) * 41);
+	if (seam) *seam = far;
+	return rnd(hsh(i, j, k, s + 23));
+}
 // 一片石刃：立着的薄板，两面近乎平，头上斜着断开，一边高一边低
 struct blade { float x, z, ang, w, t, h, lx, lz, cut, off; };       // 在哪、转多少度、半宽、半厚、多高、往哪边歪、斜口多陡（度，正 = 右边低）、斜口最高处偏哪儿
 static inline float blade_d(v3 p, const blade& b, v3* local = nullptr, float* below = nullptr) {
@@ -207,13 +248,16 @@ struct seam { float y, tall, wide; int seed; };              // 一道缝合线�
 // 一道黑水痕：在哪一面（1 朝镜头，-1 朝后）、横着在哪儿、多宽、从多高到多高。一块石头就那么几道，粗细长短都不一样
 struct inkline { float side, x, wide, top, bot; int seed; };
 static inline float ink_d(v3 p, v3 n, const inkline& k) {
-	if (k.wide <= 0 || p.y > k.top + 0.03f || p.y < k.bot - 0.02f) return 0.0f;
+	if (k.wide <= 0 || p.y > k.top + 0.05f || p.y < k.bot - 0.02f) return 0.0f;
 	float t = sat((k.top - p.y) / (k.top - k.bot));                             // 0 在头上，1 在尾
-	float c = k.x + 0.030f * gn(V(p.y * 2.1f, 0.5f, (float)k.seed), 401) + 0.010f * gn(V(p.y * 7.0f, 0.5f, (float)k.seed), 402);
-	float w = k.wide * mix(0.55f, 1.0f, step01(0.0f, 0.18f, t)) * (1.0f + 0.35f * gn(V(p.y * 4.0f, 3.5f, (float)k.seed), 403));
-	float comb = gn(V(p.x * 95.0f, p.y * 2.2f, (float)k.seed), 404), rag = fbm(p * V(34.0f, 8.0f, 34.0f), 3, 405, 0.6f);
-	float u = std::fabs(p.x - c) / w + 0.42f * comb + 0.38f * rag + 1.05f * sqr(step01(0.45f, 1.0f, t));   // 尾巴散成一丝一丝
-	return step01(1.05f, 0.62f, u) * step01(k.top + 0.03f, k.top - 0.04f, p.y) * step01(0.05f, 0.35f, k.side * n.z);
+	float c = k.x + 0.038f * gn(V(p.y * 2.1f, 0.5f, (float)k.seed), 401) + 0.012f * gn(V(p.y * 7.0f, 0.5f, (float)k.seed), 402);
+	float w = k.wide * mix(1.25f, 0.8f, t) * (1.0f + 0.45f * gn(V(p.y * 3.0f, 3.5f, (float)k.seed), 403));
+	float rag = fbm(p * V(34.0f, 8.0f, 34.0f), 3, 405, 0.6f);
+	float u = std::fabs(p.x - c + 0.25f * w * rag) / w;
+	// 是好几股细水并着淌的，粗细深浅各不一样，走着走着断一股
+	float strand = 0.62f + 0.75f * gn(V(p.x * 46.0f + 0.5f * p.y, p.y * 1.1f, (float)k.seed), 404) + 0.45f * gn(V(p.x * 120.0f, p.y * 2.6f, (float)k.seed), 406);
+	float body = step01(1.15f, 0.35f, u + 0.75f * sqr(step01(0.35f, 1.0f, t)) + 0.20f * rag);
+	return sat(body * (0.45f + 0.75f * strand)) * step01(k.top + 0.05f, k.top - 0.10f, p.y + 0.06f * rag) * step01(0.05f, 0.35f, k.side * n.z);
 }
 // 裂开的节理：一道大致平的面，走一段断一段。返回离缝多远，how 是这一段张开几成
 static inline float joint(v3 p, v3 n, float c, float wob, int s, float* how) {
