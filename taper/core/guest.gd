@@ -48,6 +48,7 @@ var _lit: PackedStringArray = []
 var _knows: PackedStringArray = []
 var _count: Dictionary[String, int] = {}         # 架住、擦着躲开、挨打
 var _lost: Dictionary[String, int] = {}          # 没用的键 → 按了几下
+var _taken: Dictionary[String, int] = {}         # 被系统拿走、游戏自己补上的键 → 几下
 var _ask: Array = []                 # 刚按的点灯、上下石阶：[哪个动作, 第几格]，过几格看有没有反应
 var _dud: Dictionary[String, int] = {}           # 按了没反应：在哪儿按什么 → 几下
 var _slow: int = 0                   # 有几秒画不满
@@ -246,6 +247,12 @@ func _input(e: InputEvent) -> void:
 		_lost[what] = _lost.get(what, 0) + 1
 
 
+## 他按了，系统没把“按下”那一下传过来，见 core/pad.gd 的 heard()。
+func robbed(e: InputEventKey) -> void:
+	var what: String = "".join([["Ctrl 加", e.ctrl_pressed], ["Shift 加", e.shift_pressed]].filter(func(a: Array) -> bool: return a[1]).map(func(a: Array) -> String: return a[0])) + Keys.say_key(e.physical_keycode)
+	_taken[what] = _taken.get(what, 0) + 1
+
+
 ## 关掉了，不管怎么关的。
 func _exit_tree() -> void:
 	_leave()
@@ -292,6 +299,8 @@ func text() -> String:
 		o.append("　按了没用的键：" + _list(_lost, "%s %d 下"))
 	if not _dud.is_empty():
 		o.append("　按了没反应：" + _list(_dud, "%s %d 下"))
+	if not _taken.is_empty():
+		o.append("　按下那一下没传过来（多半是输入法拿去切中英文了），游戏自己补上了：" + _list(_taken, "%s %d 下"))
 	var w: Vector2i = main.get_window().size
 	o.append("　电脑：%s，窗口 %d×%d，一秒画不满 %d 张的有 %d 秒" % [RenderingServer.get_video_adapter_name(), w.x, w.y, SLOW, _slow])
 	o.append_array(["", "从头到尾"])

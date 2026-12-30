@@ -76,6 +76,11 @@ func close(stay: bool = false) -> void:
 	super(stay)
 
 
+## 正过去的时候、正问着他清不清的时候，指着窗不算。
+func _open_to(c: Control) -> bool:
+	return going < 0 and not (asking() and (c in windows or c in wipes))
+
+
 ## 正过去的时候窗口变了也不重搭，等到了那儿再说。
 func _fit() -> void:
 	if going < 0:
@@ -145,8 +150,6 @@ func _top() -> void:
 	_button(row, "换一个档", _turn.bind(true))
 	_button(row, "设置", func() -> void: main.options.open_from(self))
 	_button(row, "退出", get_tree().quit)
-	for b: Node in row.find_children("*", "Button", true, false):
-		(b as Button).mouse_entered.connect((b as Button).grab_focus)
 	if main.guest != null:               # 记不记、记在哪，先说清楚
 		var tell: Label = _label(row.get_parent(), main.guest.TELL, GONE.lerp(DUSK, 0.6))
 		tell.add_theme_font_size_override("font_size", main.hud.least(20))
@@ -203,9 +206,6 @@ func _window(to: Control, i: int, s: RefCounted, px: int, ask: Callable) -> void
 	for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
 		b.add_theme_stylebox_override(state, pad)
 	b.add_theme_color_override("font_color", LIGHT)
-	b.mouse_entered.connect(func() -> void:
-		if going < 0 and not asking():
-			b.grab_focus())
 	windows.append(b)
 	var small: int = main.hud.least(22)
 	var day: Label = _label(to, _day(s.when()), LIGHT)
@@ -227,9 +227,6 @@ func _window(to: Control, i: int, s: RefCounted, px: int, ask: Callable) -> void
 	w.disabled = s.fresh()
 	w.focus_mode = Control.FOCUS_NONE if w.disabled else Control.FOCUS_ALL
 	w.modulate.a = 0.0
-	w.mouse_entered.connect(func() -> void:
-		if going < 0 and not asking() and not w.disabled:
-			w.grab_focus())
 	wipes.append(w)
 
 

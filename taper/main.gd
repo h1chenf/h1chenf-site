@@ -28,6 +28,7 @@ const Pause: GDScript = preload("res://ui/pause.gd")
 const Title: GDScript = preload("res://ui/title.gd")
 const Options: GDScript = preload("res://ui/options.gd")
 const Map: GDScript = preload("res://ui/map.gd")
+const Pointer: GDScript = preload("res://ui/pointer.gd")
 const Lab: GDScript = preload("res://lab/lab.gd")
 const ROOMS: PackedStringArray = ["crane", "tailor", "grey"]           ## Esc 那一页上能直接去的，单独试打的房间。第一章从 carry_on() 进
 
@@ -53,6 +54,7 @@ var pause: Pause
 var title: Title
 var options: Options
 var map: Map
+var pointer: Pointer
 var lab: Lab
 var sound: Sound
 var picks: Picks = Picks.new()
@@ -185,6 +187,9 @@ func _build_ui() -> void:
 		if c != _black:
 			c.main = self
 		layer.add_child(c)
+	pointer = Pointer.new()
+	pointer.main = self
+	add_child(pointer)                      # 放在最后：按的键先到它这儿
 
 
 func enter_room(id: String) -> void:
@@ -706,6 +711,8 @@ func _notification(what: int) -> void:
 		gone = gone or (wary and not paged())
 	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
 		gone = gone and _fall < 0 and fighting()
+		if hero != null:
+			hero.pad.forget()
 
 
 ## 手柄插上了、断了。正拿它玩着，没电了、线掉了：停住，写一句为什么。
@@ -724,6 +731,9 @@ func _input(e: InputEvent) -> void:
 		_met_pad(Keys.hold(e.device))
 	if gone and Array(Keys.actions()).any(func(a: String) -> bool: return e.is_action_pressed(a)):
 		gone = false
+	var k: InputEventKey = e as InputEventKey
+	if k != null and hero.pad.heard(k) and guest != null and not halted():
+		guest.robbed(k)
 
 
 func _met_pad(other: bool) -> void:
