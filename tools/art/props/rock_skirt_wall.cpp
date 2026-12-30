@@ -4,7 +4,7 @@
 static const box BOX = {{-1.02f, -0.08f, -0.012f}, {1.04f, 0.56f, 0.66f}};
 #define LEANING
 #include "skirt.hpp"
-#include "settled/rock_skirt_b.inc"
+#include "settled/rock_skirt_wall.inc"
 static void toss() {
 	// 头一块：大的，斜靠着墙，脚踩在外头
 	loose b = rubble(V(0.300f, 0.078f, 0.215f), 7);

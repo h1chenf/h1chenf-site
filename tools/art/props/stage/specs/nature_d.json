@@ -37,9 +37,20 @@
    "wet": 0.45
   },
   {
+   "glb": "@MODELS@/zc_rock_skirt_stone.glb",
+   "at": [
+    -2.31,
+    -0.005,
+    -1.08
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
    "glb": "@MODELS@/zc_rock_bits.glb",
    "at": [
-    -4.05,
+    -4.25,
     -0.02,
     -1.2
    ],
@@ -56,9 +67,9 @@
   {
    "glb": "@MODELS@/zc_rock_bits.glb",
    "at": [
-    -3.35,
-    -0.02,
-    -2.4
+    -3.75,
+    -0.04,
+    -2.5
    ],
    "tex": "@TEX@",
    "damp": 1,
@@ -73,9 +84,9 @@
   {
    "glb": "@MODELS@/zc_rock_bits.glb",
    "at": [
-    -1.05,
-    -0.02,
-    -1.25
+    -0.75,
+    -0.03,
+    -1.9
    ],
    "tex": "@TEX@",
    "damp": 1,
@@ -102,26 +113,14 @@
   {
    "glb": "@MODELS@/zc_rock_bits.glb",
    "at": [
-    -8.2,
-    -0.01,
-    -1.5
-   ],
-   "tex": "@TEX@",
-   "damp": 1,
-   "wet": 0.45,
-   "piece": "_e"
-  },
-  {
-   "glb": "@MODELS@/zc_rock_bits.glb",
-   "at": [
-    8.55,
+    8.35,
     -0.02,
     -2.0
    ],
    "tex": "@TEX@",
    "damp": 1,
    "wet": 0.45,
-   "piece": "_f",
+   "piece": "_e",
    "turn": [
     -12,
     0,

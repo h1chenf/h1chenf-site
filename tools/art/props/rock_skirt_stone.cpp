@@ -4,7 +4,7 @@
 static const box BOX = {{-1.10f, -0.09f, -0.62f}, {1.12f, 0.36f, 0.66f}};
 #define NOWALL
 #include "skirt.hpp"
-#include "settled/rock_skirt_c.inc"
+#include "settled/rock_skirt_stone.inc"
 static float round_(v3 p, float* a) {                                                       // 离泥棱当中多远（往外是正），a = 绕到哪儿了（0 正前，往右是正）
 	v3 q = V(p.x * 0.92f, 0, p.z + 0.42f); *a = std::atan2(q.x, q.z);
 	return len(q) - (0.690f + 0.060f * gn(V(*a * 1.6f, 0.5f, 0.5f), 60) + 0.035f * gn(V(*a * 4.5f, 1.5f, 0.5f), 65) - 0.050f * std::cos(*a));

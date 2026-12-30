@@ -91,7 +91,7 @@ static float bits(v3 p) {
 		if (len(p - L[i].at) > 0.30f) { d = std::fmin(d, len(p - L[i].at) - 0.16f); continue; }
 		v3 g = into(p - L[i].at, L[i].yaw, L[i].pitch, L[i].roll);
 		float h = brick(g, L[i].r, 0.006f);
-		if (h < 0.10f) h += 0.30f * L[i].r.y * facets(g + V(i * 2.3f, 0, 0), L[i].r.x * 1.1f, 65 + i) + 0.10f * L[i].r.y * facets(g, L[i].r.x * 0.4f, 85 + i);
+		if (h < 0.10f) h += 0.30f * L[i].r.y * facets(g + V(i * 2.3f, 0, 0), L[i].r.x * 1.1f, 75 + i) + 0.06f * L[i].r.y * facets(g, L[i].r.x * 0.4f, 85 + i);
 		d = std::fmin(d, h);
 	}
 	return d;
@@ -133,7 +133,10 @@ extern "C" void prepare() {
 	fill(G, BOX.lo, BOX.hi, 0.0040f, base, 2.5f);
 	knock(G, 200, 0.006f, 0.020f, 12, [](v3 p, v3 n) { return is_wood(p) ? step01(-0.06f, 0.05f, p.y) * (n.y > -0.4f ? 1.0f : 0.4f) : 0.0f; }, false, 1.0f, along);
 	knock(G, 190, 0.010f, 0.050f, 13, [](v3 p, v3 n) { return !is_wood(p) && rocks(p) < 0.012f && p.y > 0.0f && n.y > -0.6f ? 1.0f : 0.0f; });
-	erode(G, 26000, 240, 0.00020f, 0.021f, 0.30f, 0.55f, 33, [](v3 p, v3 n) { return !is_wood(p) && block(p) < 0.030f ? step01(-0.05f, 0.25f, n.y + 0.45f * n.x) * (1.0f - hurt(p)) * step01(0.10f, 0.22f, p.y) : 0.0f; });      // 顶上、右边让雨冲出顺着坡的沟
+	for (int k = 0; k < 4; k++) {                                                             // 分四回冲，冲一回把死窝填平一回，不然顶上磨出一个黑窝，像只眼睛
+		erode(G, 6500, 240, 0.00020f, 0.021f, 0.30f, 0.55f, 33 + k * 7, [](v3 p, v3 n) { return !is_wood(p) && block(p) < 0.030f ? step01(0.56f, 0.80f, n.y + 0.10f * gn(p * 5.0f, 34)) * (1.0f - hurt(p)) * step01(0.10f, 0.22f, p.y) : 0.0f; });      // 顶上、右边让雨冲出顺着坡的沟
+		no_pans(G, 0.003f, 0.30f, is_wood);
+	}
 	redistance(G, 4);
 	erode(G, 60000, 160, 0.00005f, 0.012f, 0.14f, 0.45f, 31, [](v3 p, v3 n) { return !is_wood(p) && block(p) < 0.020f ? (n.y > -0.3f ? 1.0f : 0.0f) * (1.0f - hurt(p)) : 0.0f; });
 	soften(G, 1, 0.35f, [](v3) { return 1.0f; });

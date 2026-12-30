@@ -1,4 +1,4 @@
-// settle.py rock_skirt_c 算出来的：每块停在哪儿（正中，再是自己的右、上、前）。别手改，重跑
+// settle.py rock_skirt_stone 算出来的：每块停在哪儿（正中，再是自己的右、上、前）。别手改，重跑
 static const int SETTLED_N = 73;
 static const float SETTLED[][12] = {
 	{0.6642f, 0.1227f, 0.0035f, 0.7549f, -0.3069f, 0.5796f, 0.3122f, 0.9454f, 0.0939f, -0.5767f, 0.1100f, 0.8095f},

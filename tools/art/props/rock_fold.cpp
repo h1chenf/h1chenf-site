@@ -121,7 +121,7 @@ static const seam SEAM[] = {{1.070f, 0.013f, 0.014f, 177}};
 static const float LOW = 0.14f;
 static const inkline INK[] = {{1, -0.330f, 0.030f, 0.800f, 0.300f, 1}, {1, -0.060f, 0.014f, 0.860f, 0.420f, 2}, {1, 0.250f, 0.022f, 0.820f, 0.340f, 3}};
 static float crown(v3 p) { return loose(p) ? 0.35f : 0.75f * step01(OUT - 0.05f, OUT - 0.02f, fold(p)) + 0.30f * step01(0.60f, 0.90f, p.y); }
-static float sore(v3 p) { return loose(p) ? 0.25f : 0.45f * step01(0.05f, 0.20f, gn(p * 2.0f, 95)); }
+static float sore(v3 p) { return loose(p) ? 0.25f : 0.45f * step01(0.05f, 0.20f, gn(p * 2.0f, 95)) * std::fmax(step01(0.34f, 0.20f, p.x), step01(0.56f, 0.64f, p.y)); }      // 右边朝光的那片立面不长坑：两撮坑并排着，那片就成了一张脸
 static const float FILM = 0.7f;
 static const float PITS = 0.60f;
 #define DENT 0.22f

@@ -5,7 +5,9 @@
 #include "core.hpp"
 #include <cstdio>
 #include <cstdlib>
+#include <functional>
 #include <omp.h>
+#include <queue>
 
 struct field {
 	v3 o{}; float h = 1; int nx = 0, ny = 0, nz = 0;
@@ -218,6 +220,36 @@ static void no_fins(field& f, float r) {
 	for (float& a : f.a) a += r;
 	redistance(f, rounds);
 	for (float& a : f.a) a -= r;
+}
+
+// 冲沟的时候偶尔磨出一个四面封死的小窝，雨点在里头打转，越磨越深，黑黑的像一只眼睛。把朝天的死窝填到只剩 keep 深（米）：冲沟分几回冲，冲一回填一回，窝就长不起来。
+// low 以下的不管（泥里的坑、水洼留着），skip 答真的地方也不管（木头上的槽），比 most 还深的不是窝（多半是立面上的凹龛）。回答填了多少柱
+static int no_pans(field& f, float keep = 0.006f, float low = 0.20f, bool (*skip)(v3) = nullptr, float most = 0.09f) {
+	const int X = f.nx, Z = f.nz; const size_t Y = f.nx, L = (size_t)f.nx * f.ny;
+	std::vector<float> top((size_t)X * Z, -1e9f), full((size_t)X * Z, 1e9f);
+	#pragma omp parallel for schedule(static)
+	for (int k = 0; k < Z; k++) for (int i = 0; i < X; i++) for (int j = f.ny - 2; j >= 0; j--) {
+		const float a = f.a[k * L + j * Y + i];
+		if (a <= 0) { top[(size_t)k * X + i] = f.o.y + (j + a / std::fmin(a - f.a[k * L + (j + 1) * Y + i], -1e-6f)) * f.h; break; }
+	}
+	std::priority_queue<std::pair<float, int>, std::vector<std::pair<float, int>>, std::greater<std::pair<float, int>>> edge;      // 从外头往里漫水，漫到哪儿就是哪儿的水面
+	for (int k = 0; k < Z; k++) for (int i = 0; i < X; i++) if (!i || !k || i == X - 1 || k == Z - 1) { full[k * X + i] = top[k * X + i]; edge.push({top[k * X + i], k * X + i}); }
+	while (!edge.empty()) {
+		const auto [y, c] = edge.top(); edge.pop();
+		for (int b = -1; b <= 1; b++) for (int a = -1; a <= 1; a++) {
+			const int i = c % X + a, k = c / X + b, n = k * X + i;
+			if (i < 0 || k < 0 || i >= X || k >= Z || full[n] < 1e8f) continue;
+			full[n] = std::fmax(top[n], y); edge.push({full[n], n});
+		}
+	}
+	int done = 0;
+	for (int k = 0; k < Z; k++) for (int i = 0; i < X; i++) {
+		const float t = top[(size_t)k * X + i], to = full[(size_t)k * X + i] - keep;
+		if (t < low || to - t < 0.004f || to - t > most || (skip && skip(f.o + V((float)i, 0, (float)k) * f.h + V(0, t - f.o.y, 0)))) continue;
+		done++;
+		for (int j = std::max(0, (int)((t - f.o.y) / f.h) - 3); j <= std::min(f.ny - 1, (int)((to - f.o.y) / f.h) + 4); j++) { float& a = f.a[k * L + j * Y + i]; a = std::fmin(a, f.o.y + j * f.h - to); }
+	}
+	return done;
 }
 
 // 冲断了悬在空中的渣子去掉：连成一块的留下，太小的扔掉（不到最大那块的几成、不到几格）。散着的一摊把 share 写 0，滚远的小石头才留得住
