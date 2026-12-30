@@ -8,3 +8,4 @@ WORK = Path(os.environ.get('HERO_WORK', HERE/'_out')); WORK.mkdir(parents=True, 
 MH = Path(os.environ.get('MH_DATA', WORK/'anny/anny/data/mpfb2'))                              # MakeHuman 的数据，见 README
 STAND = os.environ.get('HERO_STAND', str(WORK/'站定_背刀.bin'))                                  # 动捕师的放松站
 WALK = os.environ.get('HERO_WALK', str(WORK/'走_背刀_右手少摆.bin'))                             # 动捕师的走，右手少摆
+RUN = os.environ.get('HERO_RUN', str(WORK/'跑_背刀.bin'))                                        # 动捕师的跑，身子是正的

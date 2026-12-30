@@ -2,7 +2,7 @@
 import sys, os, pickle, time
 from cloth import *
 import motion as M, xpbd, hairs, xp2
-from paths import WORK, WALK, STAND
+from paths import WORK, WALK, RUN, STAND
 def body(fist=False): z = np.load(WORK/('body_fist.npz' if fist else 'body.npz')); return Body(z['V'], z['w'])
 HS, HC = .94, np.array([.012, 0, 1.505])
 def hsc(P, w=1.): P = np.asarray(P, float); w = np.broadcast_to(np.asarray(w, float), P.shape[:-1])[..., None]; return P+(HC-P)*(1-HS)*w+np.array([0, 0, .008])*w
@@ -77,7 +77,7 @@ def hsword():
     return r
 def pose(nm):
     """(一串姿势, 往前走多少)：从静止慢慢摆过去，停一会儿让布落好"""
-    if nm.startswith('walkr'): a = np.fromfile(WALK, np.float32).reshape(-1, 219)[int(nm.split(':')[1])][:217].reshape(31, 7).astype(float); L = (a[:, :3].copy(), a[:, 3:].copy())
+    if nm.startswith(('walkr', 'runr')): a = np.fromfile(WALK if nm.startswith('walkr') else RUN, np.float32).reshape(-1, 219)[int(nm.split(':')[1])][:217].reshape(31, 7).astype(float); L = (a[:, :3].copy(), a[:, 3:].copy())
     elif nm == 'calm': a = np.fromfile(STAND, np.float32).reshape(-1, 219)[0][:217].reshape(31, 7).astype(float); L = (a[:, :3].copy(), a[:, 3:].copy())
     else: k, f = nm.split(':'); f = int(f); L = M.loco(k)[0][f] if k in ('run', 'walk', 'idle') else M.move(k, f, f+1)[0][0]
     return M.world(M.frames(L, [L]*int(os.environ.get('HOLD', 26)), 44))
@@ -103,4 +103,4 @@ def merged(res, skip=()):
 if __name__ == '__main__':
     kinds = sys.argv[1]; nms = (sys.argv[2] if len(sys.argv) > 2 else 'calm').split(',')
     for k, nm in [(a, b) for a in kinds for b in nms]:
-        B = body(nm.split(':')[0] not in ('calm', 'walk'));  res, E = build(k, nm, armed=nm.split(':')[0] not in ('calm', 'walk', 'run'), B=B, wind=(-3.0, .2, .1) if nm.startswith('run') else (-1.4, .1, 0) if nm.startswith('walk') else (-1.8, .1, .1) if nm != 'calm' else (-.6, .1, 0)); pickle.dump((res, E), open(WORK/f'm_{k}_{nm.replace(":", "_")}.pkl', 'wb'))
+        B = body(nm.split(':')[0] not in ('calm', 'walk'));  res, E = build(k, nm, armed=nm.split(':')[0] not in ('calm', 'walk', 'run', 'walkr', 'runr'), B=B, wind=(-3.0, .2, .1) if nm.startswith('run') else (-1.4, .1, 0) if nm.startswith('walk') else (-1.8, .1, .1) if nm != 'calm' else (-.6, .1, 0)); pickle.dump((res, E), open(WORK/f'm_{k}_{nm.replace(":", "_")}.pkl', 'wb'))

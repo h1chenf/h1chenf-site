@@ -21,9 +21,10 @@ export HERO_WORK=/tmp/hero_look             # 算出来的放哪，默认是这�
 mkdir -p $HERO_WORK && pip download anny==0.6.2 --no-deps -d $HERO_WORK && unzip -q $HERO_WORK/anny-*.whl -d $HERO_WORK/anny
 export HERO_STAND=…/站定_背刀.bin           # 动捕师的放松站
 export HERO_WALK=…/走_背刀_右手少摆.bin     # 动捕师的走，右手几乎不摆
+export HERO_RUN=…/跑_背刀.bin               # 动捕师的跑
 ```
 
-身子的底子是 MakeHuman 的网格和形变，CC0，从 `anny` 这个包里取。两段动作的格式跟 `taper/hero/data/poses.bin.gz` 一样，一格 219 个数，在项目文件夹 `art-tools/动捕_12-30/`。
+身子的底子是 MakeHuman 的网格和形变，CC0，从 `anny` 这个包里取。三段动作的格式跟 `taper/hero/data/poses.bin.gz` 一样，一格 219 个数，在项目文件夹 `art-tools/动捕_12-30/`。
 
 ## 怎么跑
 
@@ -31,7 +32,7 @@ export HERO_WALK=…/走_背刀_右手少摆.bin     # 动捕师的走，右手�
 
 ```bash
 python fit.py                               # 身子，两秒
-python men.py 甲 calm,walkr:48,run:30       # 穿衣服、摆姿势。一个姿势二十多秒，几个人可以同时跑
+python men.py 甲 calm,walkr:48,runr:10      # 穿衣服、摆姿势。一个姿势二十多秒，几个人可以同时跑
 python men.py 甲 duanyue:21                 # 招式名:第几格，刀拿在手里
 python peek.py calm 甲乙丙 a.png 0,35       # 黑影子和素模，几秒一张
 python sheet.py b.png                       # 三个人、四个姿势排一张
@@ -57,6 +58,7 @@ python export.py 甲站.glb 甲/calm           # 导出去拍；三个人并排�
 
 ## 试过的坑
 
+- 跑要用 `runr`（真人的跑）。`run` 是旧跑法，人往前趴，用户嫌过像大虾。
 - 骨头的名字、位置、腿和胳膊的长短都不能动，动了做好的招就对不上。肩宽、胸厚随便改。
 - 裤腿贴着肉、靴筒跟着小腿肚子走，黑影子看着就像光腿穿 T 恤。靴筒要直，裤子要在膝盖下头堆一点。
 - 头连头发高过身高的七分之一，人就显矮显小。现在的头收了 6%，头发顶上只厚一厘米半。
