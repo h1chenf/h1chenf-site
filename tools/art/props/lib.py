@@ -36,13 +36,13 @@ class Shape:
         L.look.argtypes = [i, i, f, f, f, f, f, f, i, i, F]
         src = big_shape(name + '.cpp', set())
         os.makedirs(os.path.join(OUT, 'keep'), exist_ok=True)
-        path = self.kept = os.path.join(OUT, 'keep', '%s-%s.bin' % (name, hashlib.md5(src.encode()).hexdigest()[:10]))
+        path = self.kept = os.path.join(OUT, 'keep', '%s%s-%s.bin' % (name, '@form' if os.environ.get('TAPER_FORM') else '@' + os.environ['TAPER_COARSE'] if os.environ.get('TAPER_COARSE') else '', hashlib.md5(src.encode()).hexdigest()[:10]))
         if hasattr(L, 'prepare'):
             L.keep.argtypes = L.recall.argtypes = [C.c_char_p]
             if not L.recall(path.encode()):
                 L.prepare()
                 for old in os.listdir(os.path.dirname(path)):
-                    if old.startswith(name + '-'):
+                    if old.startswith(os.path.basename(path).rsplit('-', 1)[0] + '-'):
                         os.remove(os.path.join(os.path.dirname(path), old))
                 L.keep(path.encode())
         b = np.zeros(6, np.float32)
@@ -66,8 +66,8 @@ class Shape:
 
     # ---------------- 网格：形状函数直接落到游戏里跑的面数 ----------------
 
-    def mesh(self, faces, step=0.008, smooth=0.6, close=False, window=None, front=False, thick=False):
-        """faces = 要多少个三角；step = 问形状的格子多密（米）；smooth = 小于一格的起伏先抹掉，留给贴图"""
+    def mesh(self, faces, step=0.008, smooth=0.6, close=False, window=None, front=False, thick=False, least=0.02):
+        """faces = 要多少个三角；step = 问形状的格子多密（米）；smooth = 小于一格的起伏先抹掉，留给贴图；least = 面数不到最大那块几成的零碎不要"""
         import fast_simplification as fs
         from scipy.ndimage import gaussian_filter
         from skimage.measure import marching_cubes
@@ -90,7 +90,7 @@ class Shape:
         a = signed(v, f)
         if a < 0:
             f = f[:, ::-1].copy()
-        v, f = biggest(v, f)
+        v, f = biggest(v, f, least)
         if front:                                              # 镜头只从前头、上头看：朝后、朝下的面不要
             n = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
             n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
