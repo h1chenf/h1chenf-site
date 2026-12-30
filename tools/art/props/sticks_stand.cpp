@@ -30,7 +30,7 @@ static const limb A6 = cane(6, V(0.360f, 0.004f, -0.120f), W0 + V(0.040f, 0, -0.
 static const limb A7 = cane(7, V(-0.120f, 0.004f, 0.240f), W0 + V(-0.036f, 0, 0.016f), 1.010f, 0.0140f, 0.0160f, 0.012f, 0.72f);                                                                                                      // 断过，绑了一截细枝
 static const v3 TT = A3.k.q.back();
 static const limb BAR = grow({TT + V(-0.098f, 0.010f, 0.022f), TT + V(-0.030f, 0.024f, 0.004f), TT + V(0.036f, 0.022f, -0.008f), TT + V(0.092f, 0.004f, -0.016f)}, {0.0150f, 0.0185f, 0.0180f, 0.0140f}, 31, 1.18f);
-static const limb SP = grow({past(V(-0.120f, 0.004f, 0.240f), W0 + V(-0.036f, 0, 0.016f), 0.270f) + V(-0.016f, 0, 0.018f), past(V(-0.120f, 0.004f, 0.240f), W0 + V(-0.036f, 0, 0.016f), 0.400f) + V(-0.018f, 0, 0.020f), past(V(-0.120f, 0.004f, 0.240f), W0 + V(-0.036f, 0, 0.016f), 0.530f) + V(-0.015f, 0, 0.021f)}, {0.0085f, 0.0095f, 0.0080f}, 32, 1.10f);
+static const limb SP = grow({past(V(-0.120f, 0.004f, 0.240f), W0 + V(-0.036f, 0, 0.016f), 0.205f) + V(-0.016f, 0, 0.018f), past(V(-0.120f, 0.004f, 0.240f), W0 + V(-0.036f, 0, 0.016f), 0.400f) + V(-0.018f, 0, 0.020f), past(V(-0.120f, 0.004f, 0.240f), W0 + V(-0.036f, 0, 0.016f), 0.600f) + V(-0.015f, 0, 0.021f)}, {0.0085f, 0.0095f, 0.0080f}, 32, 1.10f);
 // 扎口：细绳绕了五圈，打个结，绳头垂着
 static strand waist() {
 	std::vector<v3> c;
@@ -47,7 +47,7 @@ static strand bind(v3 c, v3 dir, float r, float len_, int turns, int id) {      
 	return lay(q, 0.0056f, id, 1.05f, 0.0f, false, 3);
 }
 static const v3 D7 = norm(W0 + V(-0.036f, 0, 0.016f) - V(-0.120f, 0.004f, 0.240f)), D3 = norm(A3.k.q[42] - A3.k.q[36]);
-static const strand B1 = bind(past(V(-0.120f, 0.004f, 0.240f), W0 + V(-0.036f, 0, 0.016f), 0.325f) + V(-0.007f, 0, 0.009f), D7, 0.0265f, 0.042f, 4, 45), B2 = bind(past(V(-0.120f, 0.004f, 0.240f), W0 + V(-0.036f, 0, 0.016f), 0.480f) + V(-0.007f, 0, 0.009f), D7, 0.0265f, 0.036f, 3, 46), B3 = bind(TT + V(0.000f, 0.006f, -0.002f), V(0.25f, 1.0f, 0.1f), 0.0250f, 0.044f, 4, 47);
+static const strand B1 = bind(past(V(-0.120f, 0.004f, 0.240f), W0 + V(-0.036f, 0, 0.016f), 0.268f) + V(-0.007f, 0, 0.009f), D7, 0.0265f, 0.042f, 4, 45), B2 = bind(past(V(-0.120f, 0.004f, 0.240f), W0 + V(-0.036f, 0, 0.016f), 0.545f) + V(-0.007f, 0, 0.009f), D7, 0.0265f, 0.036f, 3, 46), B3 = bind(TT + V(0.000f, 0.006f, -0.002f), V(0.25f, 1.0f, 0.1f), 0.0250f, 0.044f, 4, 47);
 
 // 裹在杖头上的布条：斜着一道压一道，尾巴耷拉下来
 static hit wrap(v3 p, const limb& m, float from, float to) {

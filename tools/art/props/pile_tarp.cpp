@@ -25,7 +25,7 @@ static hit crate(v3 p, const bx& b, int rows) {
 	h.d = brick(l, r, 0.005f) + 0.0020f * gn(V(l.x * 8.0f, l.y * 30.0f, l.z * 8.0f), 734);
 	h.d = smax(h.d, 0.0022f - gap, 0.003f);
 	if (b.id == 14) {
-		h.d = smax(h.d, -hollow(l), 0.003f);
+		float ho = hollow(l); h.d = smax(h.d, -ho, 0.003f); if (ho < 0.006f && l.z < b.r.z - 0.0235f) h.tone = 0.05f;               // 里头黑着
 		// 中间那块板断在里头：两头是长长短短的茬，上下贴着板缝；底下那块也带掉一条
 		float tooth = 0.022f * gn(V(l.y * 70.0f, 0.5f, l.x > 0.1f ? 3.5f : 7.5f), 746) + 0.012f * gn(V(l.y * 190.0f, 1.5f, l.x > 0.1f ? 3.5f : 7.5f), 747) + 0.25f * (l.y + 0.02f) * (l.x > 0.1f ? 1.0f : -0.6f);
 		float o = std::fmax(std::fabs(l.x - 0.105f) - 0.130f - tooth, std::fmax(l.y - 0.0755f, -0.0775f - 0.030f * bell(l.x - 0.07f, 0.055f) - 0.006f * gn(V(l.x * 60.0f, 0.5f, 0), 748) - l.y)); o = std::fmax(o, 0.200f - l.z);
@@ -116,8 +116,8 @@ static float stitched(const hit& q) {
 }
 static void build(v3 p, hit& h) {
 	put(h, crate(p, B[3], 3)); put(h, crate(p, B[4], 2));
-	hit core; core.id = 9; core.tone = 0.10f; core.d = std::fmax(std::fmax(boxes(p) + 0.018f, -hollow(in_box(p, B[3]))), -p.y); core.t = p.x; core.a = p.y; core.b = p.z; put(h, core);
-	hit c = cloth(p, CLOTH_, 1, 0.40f); c.deep = 0.30f;
+	hit core; core.id = 9; core.tone = 0.05f; core.d = std::fmax(std::fmax(boxes(p) + 0.018f, -hollow(in_box(p, B[3]))), -p.y); core.t = p.x; core.a = p.y; core.b = p.z; put(h, core);
+	hit c = cloth(p, CLOTH_, 1, 0.50f); c.deep = 0.30f;
 	if (std::fabs(c.d) < 0.0079f && c.t + c.a > 0) { cut(c, std::fmin(c.t, (NX - 1) * SP - c.t) - 0.006f - 0.010f * gn(V(c.a * 9.0f, 0.5f, 0), 742) - 0.004f * gn(V(c.a * 50.0f, 0.5f, 0), 743), 0.003f); cut(c, std::fmin(c.a, (NY - 1) * SP - c.a) - 0.006f - 0.010f * gn(V(c.t * 9.0f, 3.5f, 0), 744) - 0.004f * gn(V(c.t * 50.0f, 3.5f, 0), 745), 0.003f);
 		cut(c, -gone(c.t, c.a) - 0.006f * gn(V(c.t * 46.0f, c.a * 46.0f, 1.5f), 750) - 0.005f * gn(V(c.t * 130.0f, c.a * 130.0f, 1.5f), 751), 0.003f); }
 	put(h, c);

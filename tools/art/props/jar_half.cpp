@@ -10,11 +10,11 @@ static const v3 LEAN = V(0.050f, 0.0f, -0.030f);
 static inline v3 local(v3 p) { return into(p - V(0, -0.030f, 0), 0.0f, LEAN.z, -LEAN.x); }
 static float side(float y) {                                       // 缸壁正中离轴心多远
 	float r = 0.236f + 0.150f * std::pow(sat(y / 0.62f), 0.62f) + 0.012f * bell(y - 0.40f, 0.16f);
-	return r - 0.030f * step01(0.10f, 0.0f, y) - 0.012f * step01(0.52f, 0.60f, y);
+	return r - 0.030f * step01(0.10f, 0.0f, y) - 0.030f * step01(0.50f, 0.625f, y) + 0.010f * bell(y - 0.42f, 0.10f);      // 肚子鼓一点，到口底下收一把
 }
 // 断口走到哪儿：绕一圈（度，0 = 右，90 = 朝镜头），各处还剩多高。尖角之间是一道道弧
 struct node { float a, y; };
-static const node EDGE[] = {{-10, 0.265f}, {14, 0.180f}, {33, 0.225f}, {58, 0.142f}, {84, 0.168f}, {112, 0.132f}, {139, 0.236f}, {152, 0.222f}, {171, 0.402f}, {184, 0.372f}, {203, 0.760f}, {268, 0.760f}, {276, 0.545f}, {297, 0.500f}, {309, 0.548f}, {330, 0.330f}, {350, 0.265f}};
+static const node EDGE[] = {{-10, 0.205f}, {14, 0.168f}, {33, 0.215f}, {58, 0.142f}, {84, 0.168f}, {112, 0.132f}, {139, 0.236f}, {152, 0.222f}, {171, 0.402f}, {183, 0.392f}, {192, 0.560f}, {201, 0.760f}, {240, 0.760f}, {247, 0.640f}, {256, 0.600f}, {264, 0.452f}, {281, 0.418f}, {291, 0.306f}, {311, 0.284f}, {325, 0.208f}, {350, 0.205f}};          // 从左后头的口沿一级一级斜着断下来，别断成椅背那样
 static outline standing() {
 	outline o; const int n = sizeof EDGE / sizeof EDGE[0]; const float W = 0.36f * RAD;
 	auto run = [&](float off) {
@@ -60,7 +60,7 @@ static float shell(v3 q, float* th_ = nullptr) {
 	float press = 0.5f + 0.5f * std::cos(th * 34.0f), band = std::sqrt(sqr(q.y - 0.455f - 0.004f * gn(V(c * 3, 0.5f, s * 3), 757)) + sqr((rho - R - THICK) * 1.2f)) - (0.0150f + 0.0050f * press);
 	d = smin(d, band, 0.008f);
 	// 口沿：往外翻的一圈厚边
-	d = smin(d, std::sqrt(sqr(std::fmax(std::fabs(q.y - 0.672f) - 0.012f, 0.0f)) + sqr(rho - R - 0.012f)) - 0.0200f, 0.018f);
+	d = smin(d, std::sqrt(sqr(std::fmax(std::fabs(q.y - 0.674f) - 0.011f, 0.0f)) + sqr(std::fmax(std::fabs(rho - R - 0.022f) - 0.012f, 0.0f))) - 0.0215f, 0.012f);
 	float floor_ = std::fmax(rho - R, std::fabs(q.y - 0.040f) - 0.018f);
 	return std::fmax(smin(d, floor_, 0.020f), q.y - 0.720f);
 }

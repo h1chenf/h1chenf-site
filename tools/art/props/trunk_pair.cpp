@@ -87,7 +87,8 @@ static void low_(v3 p, hit& h) {
 		d = smax(d, -std::fmax(e, 0.120f - l.z), 0.0016f + 0.0012f);
 		if (e < 0.03f && l.z > 0.13f) d += 0.0035f * bell(e, 0.010f) * (0.3f + 0.7f * sat(gn(V(l.x * 40.0f, l.y * 40.0f, 2.5f), 757) + 0.5f));                     // 边上锈薄了，翘着
 	}
-	hit k = iron(d, l, 21 + lid, 0.0f, 1.0f); put(h, k);
+	bool in_side = l.z > 0 && brick(l - V(0.075f, -0.050f, 0.060f), V(0.150f, 0.118f, 0.1000f), 0.012f) < 0.004f && l.z < RB.z - 0.012f;
+	hit k = iron(d, l, in_side ? 29 : 21 + lid, 0.0f, in_side ? 0.12f : 1.0f); put(h, k);
 	// 角上铆的护片
 	if (std::fabs(l.x) > RB.x - 0.075f && l.z > 0) {
 		float g = l.x > 0 ? 1.0f : -1.0f, y = l.y < 0 ? l.y + RB.y : 9.0f; float t = std::fmax(RB.x + 0.012f - std::fabs(l.x), y) - 0.062f + 0.5f * std::fmax(0.0f, std::fmin(RB.x - std::fabs(l.x), y) - 0.0f) * 0.0f;
@@ -128,6 +129,7 @@ extern "C" void prepare() { cast(1.7f, false); }
 static float soak(v3 p) { v3 l = in_(p, SA); return 0.55f * step01(0.10f, 0.02f, p.y + 0.03f * gn(p * V(7, 3, 7), 818)) + 0.25f * step01(-0.22f, -0.27f, l.y); }
 static void stain(v3 p, v3 n, const hit& q, Paint& c) {
 	v3 a = in_(p, SA), b = in_(p, SB);
+	if (q.mat == IRON && q.id == 29) { c.alb = V(0.012f, 0.011f, 0.010f); c.rough = 0.95f; c.damp = 0.0f; return; }      // 锈穿的洞里头，黑着
 	if (q.mat == IRON && q.id >= 21 && q.id <= 28) {                   // 铁皮：漆早没了，一片片起皮的锈；洞口边上锈成酥的，往下淌一道一道
 		float e = b.z > 0.12f ? eaten(b) : 9.0f, near_ = step01(0.050f, 0.0f, e + 0.012f * gn(b * 60.0f, 831)), run_ = 0; 
 		if (b.z > 0.12f) { float up = eaten(V(b.x + 0.006f * gn(V(b.x * 30.0f, b.y * 6.0f, 0), 832), b.y + 0.050f, b.z)); run_ = step01(0.03f, -0.02f, up) * step01(-0.10f, 0.3f, gn(V(b.x * 80.0f, b.y * 5.0f, 0.5f), 833)); }
