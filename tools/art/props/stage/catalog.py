@@ -230,6 +230,13 @@ def bright(c):
     return dict(暗=q(10), 当中=q(50), 亮=q(90), 最亮=q(98), 平均=round(float(v.mean()), 2), 过八=round(float((v > 8).mean()), 4), 宽=round(float(c.w), 2), 高=round(float(c.h), 2), 像素=int(e.sum()))
 
 
+def left():
+    """库里有、总图里还没排的件"""
+    used = [w for _, _, it in PAGES for t in it for w in [t[0]] + [q[0] for q in (t[2] if len(t) > 2 else {}).get('also', [])]]
+    have = [f[:-4] for f in sorted(os.listdir(o.lib + '/模型')) if f.endswith('.glb') and not f[:-4].endswith(('_tuft', '_far', '_water', '_horn'))]
+    return [s for s in have if not any(u == s or u.startswith(s + '_') for u in used)]
+
+
 def main():
     want = o.only.split(',') if o.only else None; book = []; todo = []
     for file, title, items in PAGES:
@@ -266,6 +273,7 @@ def main():
             y += h + LAB
         d.text((EDGE, y + 10), '涂黑排在一起：同一把尺，一米 %d 个像素，号码跟上头对着' % round(s), font=small, fill=INK); P.paste(S_, (EDGE, y + 46)); P.save('%s/%s.jpg' % (o.out, file), quality=92); print(file, P.size)
     if log and not want: whole(book)
+    if left(): print('库里有、总图里还没排：' + ' '.join(left()) + '，在 catalog_list.py 那一页的末尾添一行（别插在中间，号码会全变）')
     if log:
         f = o.out + '/量出来的.json'; old = json.load(open(f)) if os.path.exists(f) else {}; old.update(log); json.dump(old, open(f, 'w'), ensure_ascii=False, indent=0)
 

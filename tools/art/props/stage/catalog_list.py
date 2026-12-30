@@ -78,8 +78,8 @@ PAGES = [
         ('zc_drip_seam_a', '顺着斜缝长的钟乳石', {'half': 1, 'up': 3.9, 'under': 1}), ('zc_drip_sheet_a', '折了几折的薄石幕', {'half': 1, 'up': 2.9, 'under': 1}), ('zc_drip_spear_a', '单独一根大钟乳石', {'half': 1, 'up': 2.5, 'under': 1}), ('zc_column_slip_a', '断开错了位的石柱', H),
         ('zc_mite_lean_a', '歪着长的石笋'), ('zc_mite_kin_a', '一高一矮两根石笋'), ('zc_mite_snap_a', '断了的石笋'), ('zc_rim_dam_a', '边石坝', {'up': 0.6, 'note': '水是另一份 zc_rim_dam_water'}), ('zc_rim_shelf_a', '薄石檐', {'up': 0.6}), ('zc_rim_mud_a', '泥滩', {'up': 0.6})]),
     ('16_废墟残件', '废墟残件', [
-        ('zc_ruin_gable_a', '塌剩大半边的山墙', H), ('zc_ruin_sweep_a', '汲水的吊杆', H), ('zc_ruin_window_a', '带窗洞的矮断墙', H), ('zc_ruin_prop_a', '撑着的墙'), ('zc_ruin_corner_a', '塌了的墙角'),
+        ('zc_ruin_gable_a', '塌剩大半边的山墙', H), ('zc_ruin_sweep_a', '汲水的吊杆', H), ('zc_ruin_window_a', '带窗洞的矮断墙', H), ('zc_ruin_prop_a', '撑着的墙'), ('zc_ruin_corner_a', '塌了的墙角'), ('zc_ruin_wheel_a', '陷在泥里的水车轮'), ('zc_ruin_flume_a', '断了的引水槽'),
         ('zc_ruin_heap_a', '塌下来的一摊乱石头'), ('zc_ruin_hatch_base_a', '盖着板的废梯井', {'also': [('zc_ruin_hatch_lid', [0, 0, 0])], 'note': '井台 _base，盖口的板 _lid'}), ('zc_ruin_breach_a', '塌出豁口的矮墙'), ('zc_ruin_slip_a', '让土顶歪了的墙'),
-        ('zc_ruin_barred_base_a', '拦着的口子', {'also': [('zc_ruin_barred_bar', [0, 0, 0])], 'note': '墙 _base，叉着的木头 _bar'}), ('zc_ruin_stack_a', '没砌完的石料垛'), ('zc_ruin_drywell_base_a', '压着石磨的枯井', {'also': [('zc_ruin_drywell_lid', [0, 0, 0])], 'note': '井台 _base，石磨 _lid'}),
+        ('zc_ruin_barred_base_a', '拦着的口子', {'also': [('zc_ruin_barred_bar', [0, 0, 0])], 'note': '墙 _base，叉着的木头 _bar'}), ('zc_ruin_stack_a', '没砌完的石料垛'), ('zc_ruin_quarry_a', '没凿下来的磨盘'), ('zc_ruin_drywell_base_a', '压着石磨的枯井', {'also': [('zc_ruin_drywell_lid', [0, 0, 0])], 'note': '井台 _base，石磨 _lid'}),
         ('zc_ruin_mill_a', '石碾子'), ('zc_ruin_well_a', '井圈'), ('zc_ruin_quern_a', '滑开的小磨'), ('zc_ruin_trough_a', '断了的石槽')]),
 ]
