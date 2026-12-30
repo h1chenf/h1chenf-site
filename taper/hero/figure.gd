@@ -732,7 +732,8 @@ func _clear(mixed: bool) -> void:
 	_rot[_hilt] = hand.inverse() * Quaternion(way, to.normalized()) * g.basis.get_rotation_quaternion()
 
 
-## 把一条腿伸到 to：胯不动，膝盖朝原来的方向弯，脚掌的朝向不变。够不着就伸直到最近的地方。
+## 把一条腿伸到 to：胯不动，膝盖原来朝腿的哪一边弯，跟着腿转过去还朝那一边，脚掌的朝向不变。够不着就伸直到最近的地方。
+## 胳膊也用它（_trail）：手一下从身前换到身后，肘不跟着转，原来朝下的还朝下。
 func _reach(g: Array[Transform3D], leg: PackedInt32Array, to: Vector3, rot: Array[Quaternion] = _rot) -> void:
 	var hip: Vector3 = g[leg[0]].origin
 	var knee: Vector3 = g[leg[1]].origin
@@ -741,10 +742,12 @@ func _reach(g: Array[Transform3D], leg: PackedInt32Array, to: Vector3, rot: Arra
 	var low: float = knee.distance_to(foot)
 	var way: Vector3 = (to - hip).normalized()
 	var far: float = clampf(hip.distance_to(to), absf(up - low) + 0.01, (up + low) * 0.998)
-	var bend: Vector3 = (knee - hip) - way * (knee - hip).dot(way)
+	var was: Vector3 = way if leg[2] == _hand else (foot - hip).normalized()          # 不能直接照新的方向量：腿一抬，那条线转到了大腿前头，膝盖就往后折了
+	var bend: Vector3 = (knee - hip) - was * (knee - hip).dot(was)
 	if bend.length() < 0.01:
 		bend = g[leg[3]].origin - foot
-		bend -= way * bend.dot(way)
+		bend -= was * bend.dot(was)
+	bend = Quaternion(was, way) * bend
 	var c: float = clampf((up * up + far * far - low * low) / (2.0 * up * far), -1.0, 1.0)
 	var new_knee: Vector3 = hip + way * up * c + bend.normalized() * up * sqrt(1.0 - c * c)
 	var thigh: Quaternion = Quaternion((knee - hip).normalized(), (new_knee - hip).normalized()) * g[leg[0]].basis.get_rotation_quaternion()
