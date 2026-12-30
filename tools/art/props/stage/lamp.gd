@@ -5,6 +5,9 @@ extends Node3D
 ##   var l: Node3D = Lamp.hang(kit, "cage")
 ##   _hang(l, 火苗要在的地方 - l.fire, 1.0, 0.030, 0.0)          # 照旧跟着风晃
 ##   l.lit = 1.0                                                  # 0 灭着，1 点着，晃一下、窜一下也是改它
+## 立着的那盏多一根灯杆：
+##   var l: Node3D = Lamp.stand(self, kit, 灯杆的脚)                 # 灯芯在脚的右边 0.735、高 2.162、往前 0.131
+##   _hang(l, 灯杆的脚 + Lamp.HOOK, 1.0, 0.030, 0.0)
 ## 规矩（主美 12-30 过的）：
 ##   灯光自己不带。照亮四周的那盏 OmniLight 归房间管，每一格摆到 l.transform * l.fire 上，颜色 (1.0, 0.66, 0.30)，数照 set.gd 的 lamp、halo。
 ##   灯框、灯绳、灯杆不吃雾（lamp_frame.gdshader）。灯把自己跟前的雾照得很亮，框也糊一层就看不出是一圈黑托着一块亮。
@@ -23,6 +26,8 @@ const LAMPS: Dictionary = {
 	"bask": {"frame": "zc_lamp_bask", "horn": "zc_lamp_bask_horn", "wick": Vector3(0, -0.424, 0), "bowl": Vector4(0.030, -0.490, 0.0, 0.05),
 		"cap": [Vector3(0.004, -0.240, 0.0), 0.148, 0.07], "body": Vector3(0.088, -0.080, 0.100)},
 }
+
+const HOOK: Vector3 = Vector3(0.735, 2.586, 0.131)          ## 灯杆（zc_lamp_post）的铁钩，从它的脚量起
 
 var fire: Vector3                     ## 火苗当中，在自己的坐标里
 var lit: float = 0.0: set = _light
@@ -78,6 +83,19 @@ static func hang(kit: Object, which: String, wet: float = 0.45) -> Node3D:
 	l.build(LAMPS[which], func(n: String) -> Node: return (load("%smodels/%s.glb" % [kit.DIR, n]) as PackedScene).instantiate(),
 		func(n: String, _nor: bool) -> Texture2D: return kit.tex(n.left(-4), n.right(3)),
 		func(n: String) -> Material: return frame(kit.tex(n, "alb"), kit.tex(n, "nor"), kit.tex(n, "arm"), wet))
+	return l
+
+
+## 残石古亭那套房间里立一盏：灯杆直接立在 room 的 foot 上，灯头还给你，拿 _hang 挂到 foot + HOOK，才会跟着风晃
+static func stand(room: Node3D, kit: Object, foot: Vector3, wet: float = 0.45) -> Node3D:
+	var l: Node3D = hang(kit, "bask", wet)
+	var pole: MeshInstance3D = kit.scan("zc_lamp_post", "", wet)
+	var pic: Array = ["alb", "nor", "arm"].map(func(k: String) -> Texture2D: return kit.tex("zc_lamp_post", k))
+	var m: ShaderMaterial = frame(pic[0], pic[1], pic[2], wet, 0.6)          # 杆子没吃雾，照样亮度会比旁边的木头浅，压到六成
+	l.near(m, HOOK + l.fire, pic[0], pic[1], pic[2])
+	pole.set_surface_override_material(0, m)
+	pole.position = foot
+	room.add_child(pole)
 	return l
 
 
