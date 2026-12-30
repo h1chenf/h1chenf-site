@@ -47,7 +47,10 @@ def look(path, ren=None, wu=False):
     # 偏不偏只看脚线以上（人的脚在底边往上三成），水里的倒影不算
     if dead / 90 > .10: bad.append("三：底下 %d%% 是一条空黑边" % round(dead / .9))
     if not big or big[0][0] < .08: bad.append("三：没有一块压得住的黑")
-    d = np.clip(HI - S, 0, None); d[min(90 - dead, 66):] = 0; off = float((d.sum(0) * (np.arange(160) + .5)).sum() / max(d.sum(), 1e-6) / 160 - .5); r["黑偏"] = round(off, 2)
+    o = []
+    for top in (HI, 2.0):                                      # 连灰带黑算一遍，只算黑再算一遍，哪个偏得多听哪个
+        d = np.clip(top - S, 0, None); d[min(90 - dead, 66):] = 0; o.append(float((d.sum(0) * (np.arange(160) + .5)).sum() / max(d.sum(), 1e-6) / 160 - .5))
+    off = max(o, key=abs); r["黑偏"] = round(off, 2)
     if not wu and abs(off) < .03: bad.append("三：黑的正正压在当中，没有轻重")
     # 四、最亮只有一处
     q = L(im.resize((480, 270), Image.BOX)); bs = parts(q > 8, 4 / q.size); ov = float((V > 8).mean()); r["过8格"] = round(ov * 100, 2)
