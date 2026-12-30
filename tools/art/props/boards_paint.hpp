@@ -108,8 +108,8 @@ static Paint paint(const Part& P, const Mark& m, Ctx& c, v3 nn) {
 	}
 	if (P.kind == IRON) {
 		float t = 0.046f * (1.0f + 0.55f * m.h + 0.35f * m.fibre) * (1.0f + 0.7f * c.corner);
-		if (P.mat == 2) t *= 1.3f * mix(W.lift, 1.0f, step01(-0.15f, 0.25f, dot(c.n, V(0.45f, 0.55f, -0.70f)))) * (1.0f - 0.30f * c.corner);      // 家什上的铁：手常摸，亮一点；背着光的跟着木头一起提
-		o.alb = V(1.45f, 0.95f, 0.62f) * t; o.rough = clampf(0.56f + 0.22f * m.h - 0.10f * c.corner + (P.mat == 2 ? 0.16f + 0.08f * c.corner : 0.0f), 0.35f, 0.85f); o.damp = 0.6f; c.dark = mix(0.5f, 1.0f, c.ao);
+		if (P.mat == 2) t *= mix(1.3f * W.lift, 0.55f, step01(-0.15f, 0.25f, dot(c.n, V(0.45f, 0.55f, -0.70f)))) * (1.0f - 0.30f * c.corner);      // 家什上的铁：手常摸，亮一点；背着光的跟着木头一起提
+		o.alb = V(1.45f, 0.95f, 0.62f) * t; o.rough = clampf(0.56f + 0.22f * m.h - 0.10f * c.corner + (P.mat >= 2 ? 0.24f + 0.10f * c.corner : 0.0f), 0.35f, P.mat >= 2 ? 0.95f : 0.85f); o.damp = 0.6f - (P.mat >= 2 ? 0.38f * c.corner : 0.0f); c.dark = mix(0.5f, 1.0f, c.ao);      // 2 家什上的铁箍铁片，3 手摸的环和钉帽：都不许闪过 8.8
 		return o;
 	}
 	bool stone = P.kind == ROCK;

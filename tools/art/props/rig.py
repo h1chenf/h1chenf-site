@@ -50,12 +50,12 @@ def ring(k, at, normal, R, half=0.0075, thick=0.015, squash=1.0, down=(0, -1, 0)
     return k.iron(P, F, half, thick, piece=piece, tol=kw.pop('tol', 0.0018), round=half * 0.8, **kw)
 
 
-def eye(k, at, out, up, half=0.0085, wide=0.030, high=0.030, piece='_a'):
+def eye(k, at, out, up, half=0.0085, wide=0.030, high=0.030, piece='_a', **kw):
     """钉在木头上的铁鼻子（挂环的）：at 在木头面上，out 朝外，up 是两只脚排开的方向"""
     at, out, up = np.array(at, float), unit(np.array(out, float)), unit(np.array(up, float))
     P = [at - out * 0.05 - up * wide * 0.8, at - up * wide, at + out * high * 0.7 - up * wide * 0.75, at + out * high, at + out * high * 0.7 + up * wide * 0.75, at + up * wide, at - out * 0.05 + up * wide * 0.8]
     F = [-up, unit(-up + out * 0.1), unit(out - up), out, unit(out + up), unit(up + out * 0.1), up]
-    return k.iron(P, F, half, 0.013, piece=piece, tol=0.002)
+    return k.iron(P, F, half, 0.013, piece=piece, tol=0.002, **kw)
 
 
 def fray(k, end_, d, r, l=0.10, piece='_a', spread=0.45, sag=0.35, n=3, **kw):
