@@ -47,7 +47,7 @@ if __name__ == '__main__':
             keep -= size // 64
         assert put, '细枝码不下'
         say('细枝 %d 根，%d 个三角；左上角留 %d 像素给粗的' % (len(every), sum(len(x[1]) for x in every), keep))
-    laid = unwrap(raw, keep, o.padding, density=[p['dense'] for p in S['pieces']])
+    laid = unwrap(raw, keep, o.padding, density=[p['dense'] for p in S['pieces']], strips=[p.get('strips', 1) for p in S['pieces']])
     if any(twigs):
         c = 0
         for i, t in enumerate(twigs):
@@ -64,7 +64,7 @@ if __name__ == '__main__':
         n = normals(v, f, src)
         t = tangents(v, f, uv, n)
         s.rain(*p.get('rain', ()))
-        parts.append(bake(s, v, f, uv, n, t, size * o.fine, rays=rays, ao_reach=p['far'], fine=o.fine))
+        parts.append(bake(s, v, f, uv, n, t, size * o.fine, rays=rays, ao_reach=p['far'], fine=o.fine, reach=p.get('reach', 0.03)))
         cut = [-1e9] + p.get('split', []) + [1e9]
         for x0, x1 in zip(cut[:-1], cut[1:]):
             mid = v[f].mean(1)[:, 0]
