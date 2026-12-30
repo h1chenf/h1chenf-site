@@ -38,6 +38,13 @@ elif job=='body':          # 不靠挑就先做的五样：挥刀、挨打、碎
         if k=='burn': M['body'][k][c]=d
         elif k=='swing': M['body'][k].setdefault(c,{})[h]=d
         else: M['body'][k].setdefault(c,[]).append(d)
+elif job=='foes':          # 两只怪，外加跟游戏共用的那张时间表
+    from zc.foes import FOES; import foe_cues as C
+    I=[]; T=[]; many=dict(gold=3,bead=4,step=4,claw=4,kick=4,red=3)
+    for k,v in FOES.items(): ps=sorted(glob.glob(f'{F}{v[1]}/{k}_*.wav'))[:many.get(k,2)]; T.append((k,L[v[1].split('_',1)[1]],len(ps),v[4])); I+=ps
+    pos=sprite(I,'foes'); i=0; M['foe']={}
+    for k,g,n,key in T: M['foe'][k]=dict(db=g,k=key,at=pos[i:i+n]); i+=n
+    M['cue']=dict(w=C.WAVER,c=C.CRANE,bead=C.BEAD,always=C.FADE['always'],fade=C.FADE['ticks'],lw=C.LEN_W,lc=C.lens())
 else:
     ld=dict(a='甲_踏水',b='乙_踩实',c='丙_壳响')[job]; I=[]; T=[]
     for t,nm in enumerate(('0裸影','1缝腕','2裹躯','4完人壳')):          # 主角四段：披衣用完人壳那套

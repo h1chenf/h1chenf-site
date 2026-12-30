@@ -7,8 +7,9 @@ WAVER=dict(
  rise=[[0,'rise']],
  sweep=[[0,'gold'],[0,'wring'],[20,'sweep']],        # 第 30 格打到
  push=[[0,'gold'],[0,'wring'],[23,'push']],          # 第 30 格打到
- landed=[[0,'flop']],                                # 被打飞，摔回地上那一格（不是 state）
- dead=[[0,'die']], sink=[[0,'sink']], climb=[[0,'drip',-6]])
+ landed=[[0,'flop']], landed_dead=[[0,'flop',-6]],   # 被打飞，摔回地上那一格（不是 state）；已经砍散了的小一点
+ dead=[[3,'die']],                                    # 晚 3 格：先听见刀，再听见它散
+ sink=[[0,'sink']], climb=[[0,'drip',-6]])
 CRANE=dict(
  walk=[[41,'step'],[86,'step']], turn=[[0,'turn']],
  dianmo=[[0,'coil'],[45,'gold'],[61,'stab']],        # 第 67 格刺到最快
@@ -22,7 +23,7 @@ CRANE=dict(
  kneel=[[25,'kneel']], getup=[[0,'getup']], death=[[37,'neck']], melt=[[0,'melt']])
 # 没事滴一滴墨：隔几格到几格一滴。腿发抖的时候滴得密，是快要跪折的提示
 BEAD=dict(idle=[70,130],walk=[70,130],hang=[70,130],kneel_hold=[45,90],idle_shaky=[20,42])
-FADE=dict(ticks=4,always=['slide'])                  # 动作没放完就换了，还在响的 4 格收掉；拖着走的不管怎么换都收
+FADE=dict(ticks=3,always=['slide'],never=['bead','step'])        # 动作没放完就换了，那一段里还在响的 3 格收掉，打铁声才不糊；拖着走的不管怎么换都收；滴下来的墨、踩出来的水花由它响完
 FAR=dict(from_m=5.,db_per_m=-1.,most_db=-12.)
 # 一段动作有几格（排试听、量整场用）。落壁影的 slide 看他站多远，这里按三分之二秒排
 LEN_W=dict(drip=60,slide=40,rise=30,sweep=70,push=63,sink=26,climb=56,dead=84)

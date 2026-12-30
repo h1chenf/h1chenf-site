@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>烛城头五组音效</title>
-<meta name="claude:search" content="第一章音效的试听页，第二轮：清脆的打铁声四种、砍中五种，等着挑；雨、脚步、剪线留用，按地方换着听，还能从铺子一路走到打濡墨鹤。最底下是新做的挥刀、挨打、碎掉、落地、被阳光灼退。戴耳机点着听，最后抄下一行挑选结果。黑白雨巷的画面，只有灯火有颜色。也叫音效挑选板、试音台。">
+<meta name="claude:search" content="第一章音效的试听页，第二轮：清脆的打铁声四种、砍中五种，等着挑；雨、脚步、剪线留用，按地方换着听，还能从铺子一路走到打濡墨鹤。往下是新做的挥刀、挨打、碎掉、落地、被阳光灼退，最底下是落壁影和濡墨鹤两只怪的声音。戴耳机点着听，最后抄下一行挑选结果。黑白雨巷的画面，只有灯火有颜色。也叫音效挑选板、试音台。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@700;900&display=swap">
@@ -70,6 +70,8 @@ input[type=range]{accent-color:var(--fire);width:150px;height:44px}
 .rows .four{grid-column:1/-1}
 .four s{flex:1;text-decoration:none;border-top:3px solid #3b3f40;padding-top:5px;color:var(--dim)}
 .four s.on{border-color:var(--fire);color:var(--fire)}
+.rows .cue{flex-wrap:wrap;gap:8px 3px}.cue s{flex:0 1 auto;min-width:4.6em;padding-right:10px}
+.duo b{font-size:21px}.duo .cue{margin-top:auto;padding-top:12px}
 .three button[aria-pressed=true] .four s{border-color:#c3bfb5;color:#5a5852}
 .three button[aria-pressed=true] .four s.on{border-color:#b9580a;color:#8f4508;font-weight:700}
 .body small span{white-space:nowrap}@media(max-width:720px){.three,.rows button{grid-template-columns:minmax(0,1fr)}.body button{padding-inline:2px;font-size:15px}#stage{min-height:480px}}
@@ -80,7 +82,7 @@ input[type=range]{accent-color:var(--fire);width:150px;height:44px}
 <div id="stage">
 <canvas id="c" aria-hidden="true"></canvas>
 <div class="wrap"><h1>戴上耳机，<br>先挑打铁声和砍中</h1>
-<p>点哪个就放哪个，亮着的就是你挑的，抄下最底下那一行发给我。留着用的雨、脚步、剪线排在后面，点地方就能听。最后头又添了五样新的，不急。</p></div>
+<p>点哪个就放哪个，亮着的就是你挑的，抄下最底下那一行发给我。留着用的雨、脚步、剪线排在后面，点地方就能听。后头又添了五样新的，还有两只怪的声音，不急。</p></div>
 <div class="wrap"><p id="now" role="status">声音还在下</p>
 <div class="row" id="go">
 <button id="fight">打一段</button><button id="walk" aria-pressed="false">走</button><button id="run" aria-pressed="false">跑</button><button id="arc">从裸影走到披衣</button><button id="tour">从铺子走到打鹤</button><button id="stop">停</button>
@@ -88,7 +90,7 @@ input[type=range]{accent-color:var(--fire);width:150px;height:44px}
 </div>
 <div class="body" id="tiers" role="group" aria-label="现在是哪一档身子"></div>
 <main class="wrap" id="list"></main>
-<div class="wrap"><p id="note">全是算出来的声音，没有用任何录音。披衣用的是上一轮完人壳那套脚步，那套也留给以后更重的 BOSS。屋里木地板的脚步还没单做，先拿身上的动静顶着。落壁影和濡墨鹤出招前的动静，等你挑完打铁声和砍中再做。</p></div>
+<div class="wrap"><p id="note">全是算出来的声音，没有用任何录音。披衣用的是上一轮完人壳那套脚步，那套也留给以后更重的 BOSS。屋里木地板的脚步还没单做，先拿身上的动静顶着。两只怪的声音是照它们现在的动作一格一格对的，动作改了，声音跟着挪。</p></div>
 <div id="pick"><div class="wrap"><span id="line"></span><button id="copy">抄下这一行</button></div></div>
 <script>
 {
@@ -134,7 +136,7 @@ async function rain(){if(!ctx)return;const n=S.off?null:'rain_'+S.rain;if(n===ra
 const air=()=>{const p=PL.find(x=>x.id===S.place);return{f:p.f||20000,g:dB(p.g||0)}};
 function stand(id){const p=PL.find(x=>x.id===id);S.place=id;S.rain=p.rain;S.step=p.step;save();if(ctx){const t=ctx.currentTime;rainF.frequency.cancelScheduledValues(t);rainG.gain.cancelScheduledValues(t);rainF.frequency.setTargetAtTime(air().f,t,.09);rainG.gain.setTargetAtTime(air().g,t,.09);rain()}marks()}
 let live=[];
-function hit(n,at,when,db,rate=1){const o=ctx.createBufferSource(),g=ctx.createGain();o.buffer=buf[n];o.playbackRate.value=rate;g.gain.value=dB(db);o.connect(g);g.connect(master);o.start(Math.max(when,ctx.currentTime),at[0]+off[n],at[1]);live.push(o);o.onended=()=>live=live.filter(x=>x!==o)}
+function hit(n,at,when,db,rate=1,stop=0){const o=ctx.createBufferSource(),g=ctx.createGain();o.buffer=buf[n];o.playbackRate.value=rate;g.gain.value=dB(db);if(stop){g.gain.setValueAtTime(dB(db),stop);g.gain.linearRampToValueAtTime(0,stop+M.cue.fade/60)}o.connect(g);g.connect(master);o.start(Math.max(when,ctx.currentTime),at[0]+off[n],at[1]);live.push(o);o.onended=()=>live=live.filter(x=>x!==o)}
 const last={};
 function choose(k,a){let i;do i=Math.random()*a.length|0;while(a.length>1&&i===last[k]);last[k]=i;return a[i]}
 function step(t,tier,gait,foot,how=S.step){const D=M.step[how][tier];hit('steps_'+how,choose(tier+gait+foot,D[gait][foot]),t-.012,D.db+rnd(-.8,.8),rnd(.97,1.03));fx.push({t,k:'step',tier,foot})}
@@ -142,7 +144,7 @@ function one(k,t,opt){const g=k==='heavy'?'cut':k,D=M.hit[k][opt||S[g]||'a'];hit
 /* 新的五样。how：挥刀分轻重，落地分踩在哪儿 */
 function body(k,t,tier=S.tier,how='',soft=0){const o=k==='land'?how:own(k),D=k==='burn'?M.body.burn[o]:k==='swing'?M.body.swing[o][how||'light']:M.body[k][o][tier];hit('body',choose(k+o+how+tier,D.at),t-(D.pk||(k==='land'?.012:.004)),D.db+soft+rnd(-.7,.7),rnd(.96,1.04));if(k==='land')for(const foot of'lr')fx.push({t,k:'step',tier,foot});else fx.push({t,k})}
 let who=-1,bar;
-function lit(el,i=-1){for(const x of document.querySelectorAll('.four .on'))x.className='';who=i;if(el&&i>=0){const x=el.querySelectorAll('.four s')[i];if(x)x.className='on'}marks()}
+function lit(el,i=-1){glow();who=i;if(el&&i>=0){const x=el.querySelectorAll('.four s')[i];if(x)x.className='on'}marks()}
 /* 走路：一步一步往前排 */
 let playing='',next=0,foot='l',timer,seq=0;
 const GAP={walk:.4417,run:.3};
@@ -184,6 +186,47 @@ async function take(k,c,b){S[k]=c;save();marks();await NEW[k](b);bar=b.querySele
 async function use(g,c){S[g]=c;save();boot();endSeq();marks();await Promise.all([load('hits'),rain()]);one(g,ctx.currentTime+.03);const i=document.querySelector(`[data-o="${g}${c}"] i`);i?.animate([{transform:'scaleX(0)'},{transform:'scaleX(1)'}],{duration:M.hit[g][c].at[0][1]*1000})}
 async function go(id){boot();endSeq();stand(id);if(id==='crane'){ACT.crane();return}await Promise.all([load('steps_'+S.step),rain()]);if(!playing)move('walk')}
 
+/* 两只怪：第几格放哪一声，跟给游戏的是同一张表（M.cue）。试听里每响一声，底下那几个字就亮到哪一个 */
+const Q=M.cue,TK=1/60,NAME={gold:'灯芯爆',red:'水往回吸',red2:'水往回吸',drip:'淌下来',slide:'拖过来',rise:'立起来',wring:'抬袖子',sweep:'横挥',push:'推袖',flop:'摔在地上',die:'散开',sink:'塌回去',step:'踏水',turn:'回身',coil:'收紧脖子',stab:'平刺',stuck:'喙卡住',pop:'拔出来',dip:'蘸水',drag:'拖着扫',flick:'甩墨',kick:'踢',skid:'后滑',dive:'啄下来',burst:'炸开',leap:'蹬地',grab:'扣住梁',claw:'爪子挪',drop:'落点先滴一滴',strike:'扎地',tug:'拔不动',struggle:'挣扎',land:'摔回地上',kneel:'跪折',getup:'站起来',neck:'颈子砸地',melt:'化成墨',bead:'滴墨',parry:'架住',cut:'砍中',heavy:'重刀',hurt:'挨打',land0:'你落地'};
+const SHOW={gold:'gold',red:'red',red2:'red',stuck:'cut',burst:'heavy',strike:'heavy',flop:'cut',die:'heavy',land:'cut',kneel:'cut',melt:'heavy'};
+let dry=null,nowEl=null,nowNames=[];
+function ev(t,k,f){const n=NAME[k];if(dry){if(n)dry.push([t,n]);return}f();const el=nowEl,i=nowNames.indexOf(n);if(i>=0)later(t,()=>glow(el,i))}
+function glow(el,i){for(const x of document.querySelectorAll('.four .on'))x.className='';const x=el?.querySelectorAll('.cue s')[i];if(x)x.className='on'}
+function foe(w,clip,t,cut){const end=t+(cut??(w==='w'?Q.lw:Q.lc)[clip]??96)*TK;
+ for(const[k,id,x=0]of Q[w][clip]||[]){if(cut!=null&&k>=cut)continue;const a=t+k*TK,D=M.foe[id];ev(a+(D.k>.2&&id!=='red2'?.1:0),id,()=>{hit('foes',choose('foe'+id,D.at),a,D.db+x,rnd(.97,1.03),cut!=null||Q.always.includes(id)?end:0);if(SHOW[id])fx.push({t:a+(D.k>.2?0:D.k),k:SHOW[id]})})}
+ const B=w==='c'&&Q.bead[clip];if(B)for(let u=t+rnd(.25,B[1]/60);u<end;u+=rnd(B[0],B[1])/60)ev(u,'bead',()=>hit('foes',choose('foebead',M.foe.bead.at),u,M.foe.bead.db,rnd(.94,1.06)));
+ return end}
+const me=(k,t)=>ev(t,k,()=>{if(k==='cut'||k==='heavy')body('swing',t,0,k==='heavy'?'heavy':'');if(k==='hurt')body('hurt',t);else if(k==='land0')body('land',t,S.tier,S.step);else one(k,t)}), trot=(t,n,g)=>dry?t+n*GAP[g]:steps(t,n,S.tier,g);
+const SC={
+ gold:t=>{ev(t,'gold',()=>{hit('foes',choose('foegold',M.foe.gold.at),t,M.foe.gold.db);fx.push({t,k:'gold'})});t+=1.1;foe('c','dianmo',t,68);me('parry',t+67*TK);return foe('c','dianmo_stuck',t+67*TK,70)+.3},
+ red:t=>{ev(t+.2,'red',()=>{hit('foes',choose('foered',M.foe.red.at),t,M.foe.red.db);fx.push({t,k:'red'})});t+=1.2;const e=foe('c','tuobi',t);me('land0',t+92*TK);return e},
+ come:t=>{trot(t,3,'walk');let e=foe('w','drip',t+.3);e=foe('w','slide',e);return foe('w','rise',e)+.5},
+ sweep:t=>{foe('w','sweep',t,31);const h=t+.5;me('parry',h);me('cut',h+.45);me('cut',h+.79);return h+1.5},
+ push:t=>{foe('w','push',t);me('hurt',t+.5);return t+1.6},
+ die:t=>{t+=.15;me('heavy',t);foe('w','landed',t+.62);const w=t+1.5;me('heavy',w);foe('w','dead',w);return w+2},
+ dianmo:t=>{foe('c','dianmo',t,68);const h=t+67*TK;me('parry',h);const e=foe('c','dianmo_stuck',h);me('cut',h+.42);me('cut',h+.74);me('heavy',h+1.13);return e+.1},
+ tuobi:t=>{const e=foe('c','tuobi',t);me('land0',t+92*TK);return e-.4},
+ hebu:t=>foe('c','hebu',t)-.3,
+ xuan:t=>{let e=foe('c','xuanzhen_up',t);e=foe('c','hang',e,27);e=foe('c','hang_fwd',e);return foe('c','strike',e)+.1},
+ stuck:t=>{let e=foe('c','stuck',t),f=foe('c','struggle',e);f=foe('c','struggle',f,60);me('cut',e+.35);me('cut',e+.75);me('heavy',e+1.3);return foe('c','free',f)},
+ kneel:t=>{let e=foe('c','kneel',t);e=foe('c','kneel_hold',e,85);me('heavy',e);e=foe('c','death',e);foe('c','melt',e);return e+2.4}};
+const FOES=[['落壁影','湿透的布吸着水拖过来，从头到尾没有嚎叫。在墙上挥手的时候没有声音，淌下来才有。','street',[
+  ['come','淌下来拦路','墙上的墨往下淌，落了地，贴着地拖到你前面，立起来。'],
+  ['sweep','横挥，能架','灯芯一爆，湿袖子往上抬，半秒后横着抡到。这里架住它，还两刀。'],
+  ['push','推袖，也能架','比横挥短，正面推过来一股风。这里没架，挨了一下。'],
+  ['die','打飞，砍散','重刀打飞，一团湿布摔在石板上；再补一刀，先听见刀，隔一点点才听见它散开。']]],
+ ['濡墨鹤','墨往下滴，喙扎进石地。站着的时候隔一阵滴一滴，腿发抖、快要跪下去的时候滴得密。','crane',[
+  ['dianmo','点墨，能架','脖子收紧，灯芯一爆，平着刺过来。架住以后喙卡进石头里，还它三刀，它才拔得出来。'],
+  ['tuobi','拖笔，架不住','先蘸一下水，水往回一吸，喙贴着石地横着拖过来。这里是跳过去的。'],
+  ['hebu','连踢再啄，架不住','踢两脚，往后滑开，水又一吸，斜着啄下来，落地炸开一圈墨。'],
+  ['xuan','上檐，悬针','蹬地上去，爪子扣住梁，在头顶上挪。先滴一滴墨告诉你落点，再整个扎下来。'],
+  ['stuck','第三下，扎住了','扎得太深拔不出来，挣来挣去，这时候随便砍。最后拔出来，摔回地上。'],
+  ['kneel','跪折，斩颈','两腿一折跪下去，垂着头滴墨。一刀斩下，颈子砸在地上，整个化成墨。']]]];
+const CUE={gold:['能架：灯芯爆一声','干干脆脆的一下，跟金芒同一刻。先听记号，再听整招：点墨刺过来，架住。'],red:['架不住：水往回吸','没有爆声，水贴着地往回收，越收越低，收到底就打过来。先听记号，再听整招：拖笔，跳过去。']};
+const NM={};for(const k in SC){dry=[];SC[k](0);NM[k]=[...new Set(dry.sort((a,b)=>a[0]-b[0]).map(x=>x[1]))];dry=null}
+const strip=k=>`<span class="four cue" aria-hidden="true">${NM[k].map(n=>`<s>${n}</s>`).join('')}</span>`;
+const cast=(ids,place)=>sequence(t=>{const was=S.place;later(t,()=>stand(place));t+=.35;for(const k of ids){const el=document.querySelector(`[data-f="${k}"]`);nowEl=el;nowNames=NM[k];t=SC[k](t)+.45}nowEl=null;later(t,()=>{glow();stand(was)});return t+.3},['foes','body',place==='street'?'steps_a':'steps_b','rain_a']);
+
 /* ---- 字和钮 ---- */
 $('tiers').innerHTML=TIERS.map((t,i)=>`<button data-t="${i}">${t[0]}<small>${t[1].replace('暂定','<span>暂定</span>')}</small></button>`).join('');
 const sec=(h,tip,acts,body)=>`<section class="g"><header><div><h2>${h}</h2><p>${tip}</p></div><div class="row">${acts}</div></header>${body}</section>`, btn=a=>`<button data-a="${a[0]}">${a[1]}</button>`;
@@ -193,7 +236,10 @@ $('list').innerHTML=G.map(g=>sec(g.nm,g.tip,g.act.map(btn).join(''),`<div class=
  +sec('剪线，三种各有用处','眼前黑下去、雨也闷下去的时候才响，贴着耳朵，很轻。','',`<div class="rows">${CUTS.map(c=>`<button data-a="${c[0]}"><b>${c[2]}</b><span>${c[3]}</span></button>`).join('')}</div>`)
  +`<section class="more"><h2>又做好五样，不急</h2><p>挥刀、挨打、碎掉、灼退、落地，跟最上头等你挑的那两样不相干。不挑就先用我推荐的，以后随时能换。点过的会添进最底下那一行。</p></section>`
  +N.map(g=>sec(g.nm,g.tip,g.act.map(btn).join(''),`<div class="three">${Object.entries(g.o).map(([c,o])=>`<button data-n="${g.id}${c}"><b>${JYB[ABC.indexOf(c)]}　${o[0]}</b><span>${o[1]}</span>${g.rec===c?'<em>我推荐这个</em>':''}${g.four?FOUR:''}<i></i></button>`).join('')}</div>`)).join('')
- +sec('落地','照你留用的脚步接着做的，不用挑。点一下从裸影跳到披衣，裸影照旧几乎没有声音。','',`<div class="rows">${LANDS.map(c=>`<button data-a="land_${c[0]}"><b>${c[1]}</b><span>${c[2]}</span>${FOUR}</button>`).join('')}</div>`);
+ +sec('落地','照你留用的脚步接着做的，不用挑。点一下从裸影跳到披衣，裸影照旧几乎没有声音。','',`<div class="rows">${LANDS.map(c=>`<button data-a="land_${c[0]}"><b>${c[1]}</b><span>${c[2]}</span>${FOUR}</button>`).join('')}</div>`)
+ +`<section class="more"><h2>两只怪，听得出架不架得住</h2><p>它们出手之前先给你一个准信，不看画面也分得清。这一块不用挑，哪一声不对，把它亮着的那几个字告诉我就行。</p></section>`
+ +`<section class="g"><div class="three duo">${Object.entries(CUE).map(([k,c])=>`<button data-f="${k}"><b>${c[0]}</b><span>${c[1]}</span>${strip(k)}</button>`).join('')}</div></section>`
+ +FOES.map(([n,tip,place,L],i)=>sec(n,tip,`<button data-e="${i}">从头打到散</button>`,`<div class="rows">${L.map(c=>`<button data-f="${c[0]}"><b>${c[1]}</b><span>${c[2]}</span>${strip(c[0])}</button>`).join('')}</div>`)).join('');
 function line(){return '第二轮：'+G.map(g=>g.key+JYB[ABC.indexOf(S[g.id])]+' '+g.o[S[g.id]][0]).join('，')+N.filter(n=>S[n.id]).map(n=>'，'+n.key+JYB[ABC.indexOf(S[n.id])]+' '+n.o[S[n.id]][0]).join('')+(S.vol?`，雨${S.vol>0?'大':'小'} ${Math.abs(S.vol)}`:'')}
 function marks(){for(const b of document.querySelectorAll('[data-t]'))b.setAttribute('aria-pressed',+b.dataset.t===S.tier);for(const b of document.querySelectorAll('[data-o]'))b.setAttribute('aria-pressed',S[b.dataset.o.slice(0,-1)]===b.dataset.o.slice(-1));for(const b of document.querySelectorAll('[data-n]'))b.setAttribute('aria-pressed',S[b.dataset.n.slice(0,-1)]===b.dataset.n.slice(-1));for(const b of document.querySelectorAll('[data-p]'))b.setAttribute('aria-pressed',S.place===b.dataset.p);$('walk').setAttribute('aria-pressed',playing==='walk');$('run').setAttribute('aria-pressed',playing==='run');$('dry').setAttribute('aria-pressed',!!S.off);$('dry').textContent=S.off?'把雨打开':'先关掉雨';$('line').textContent=line();
  if(playing||seq)$('now').textContent=`${TIERS[who<0?S.tier:who][0]}，在${PL.find(p=>p.id===S.place).nm.replace('打濡墨鹤','亭子里打鹤')}${playing?({walk:'走着',run:'跑着'})[playing]:''}`;else say()}
@@ -204,6 +250,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  else if(d.o)use(d.o.slice(0,-1),d.o.slice(-1));
  else if(d.n)take(d.n.slice(0,-1),d.n.slice(-1),b);
  else if(d.p)go(d.p);
+ else if(d.f)cast([d.f],FOES[0][3].some(c=>c[0]===d.f)?'street':'crane');
+ else if(d.e)cast(FOES[d.e][3].map(c=>c[0]),FOES[d.e][2]);
  else if(d.a)ACT[d.a](b);
  else if(b.id==='walk'||b.id==='run')move(b.id);
  else if(b.id==='arc'||b.id==='fight'||b.id==='tour')ACT[b.id]();
@@ -233,13 +281,15 @@ function light(t){const x=W*.842,y=H*.235+16,f=1+.07*Math.sin(t*7.1)+.05*Math.si
 let was=0;
 function frame(ms){requestAnimationFrame(frame);if(document.hidden||!W)return;const t=ms/1000,dt=Math.min(.05,t-was);was=t;const now=ctx?ctx.currentTime-(ctx.outputLatency||0):-1;
  fx=fx.filter(f=>{if(f.t>now)return true;if(f.k==='call')f.f();else if(f.k==='step'){px+=.021;if(px>.76)px=.27;const z=[.16,.3,.5,1][f.tier];rip.push({x:px*W,y:H*(f.foot==='l'?.80:.835),a:0,z});for(let i=0;i<[0,1,4,22][f.tier];i++)spk.push({x:px*W+rnd(-10,10),y:H*.82,u:rnd(-60,60)*z,v:rnd(-150,-40)*z,a:0,c:'#e4e2dc'})}
+  else if(f.k==='gold'){for(let i=0;i<9;i++)spk.push({x:W*.55,y:H*.5,u:rnd(-70,70),v:rnd(-150,-10),a:.12,c:i%3?'#ffd9a0':'#f28a2e'})}
+  else if(f.k==='red'){for(let i=0;i<3;i++)rip.push({x:W*.55,y:H*.8,a:-i*.13,z:.8,inn:1})}
   else if(f.k==='parry'){for(let i=0;i<26;i++)spk.push({x:W*.55,y:H*.62,u:rnd(-260,260),v:rnd(-240,60),a:0,c:i%3?'#ffd9a0':'#f28a2e'});blot.push({line:1,a:0})}
   else if(f.k==='cut'||f.k==='heavy'){const m=f.k==='heavy'?1.6:1,p=[];for(let i=0;i<26*m;i++){const r=rnd(0,1)**1.7;p.push([W*.56+rnd(-1,1)*140*m*r,H*.6+rnd(-.8,.6)*90*m*r,(1-r)*17*m+1.5])}blot.push({p,a:0})}
   else if(f.k==='shatter'){for(let i=0;i<46;i++)spk.push({x:px*W+rnd(-12,12),y:H*rnd(.56,.8),u:rnd(-190,190),v:rnd(-210,40),a:rnd(0,.12),c:i%4?'#0b0c0c':'#2b2e2f'})}
   else if(f.k==='die')black=.001;else if(f.k==='snip')thread=1;return false});
  q.drawImage(bg,0,0,W,H);light(calm?0:t);
  for(const b of blot){b.a+=dt;if(b.line){q.strokeStyle=`rgba(255,250,240,${Math.max(0,1-b.a*7)})`;q.lineWidth=3;q.beginPath();q.moveTo(W*.42,H*.76);q.lineTo(W*.68,H*.46);q.stroke()}else{q.fillStyle=`rgba(9,10,10,${Math.max(0,1-b.a/1.1)})`;for(const[x,y,r]of b.p){q.beginPath();q.ellipse(x,y+b.a*b.a*26,r,r*(1+b.a*.7),0,0,7);q.fill()}}}blot=blot.filter(b=>b.a<1.1);
- for(const r of rip){r.a+=dt;for(let k=0;k<2;k++){const e=r.a-k*.09;if(e<0)continue;const R=(14+e*120)*(.35+r.z*.9);q.strokeStyle=`rgba(236,233,226,${Math.max(0,(1-e/.9)*(.18+r.z*.72))})`;q.lineWidth=.8+r.z*1.6;q.beginPath();q.ellipse(r.x,r.y,R,R*.24,0,0,7);q.stroke()}}rip=rip.filter(r=>r.a<1);
+ for(const r of rip){r.a+=dt;for(let k=0;k<(r.inn?1:2);k++){const e=r.a-k*.09;if(e<0)continue;const R=(14+(r.inn?Math.max(0,.62-e)*1.6:e)*120)*(.35+r.z*.9);q.strokeStyle=`rgba(236,233,226,${Math.max(0,(1-e/.9)*(.18+r.z*.72))})`;q.lineWidth=.8+r.z*1.6;q.beginPath();q.ellipse(r.x,r.y,R,R*.24,0,0,7);q.stroke()}}rip=rip.filter(r=>r.a<1);
  for(const s of spk){s.a+=dt;s.v+=520*dt;s.x+=s.u*dt;s.y+=s.v*dt;q.globalAlpha=Math.max(0,1-s.a/.55);q.fillStyle=s.c;q.fillRect(s.x,s.y,2.2,2.2)}q.globalAlpha=1;spk=spk.filter(s=>s.a<.55);
  const on=S.off?.15:1;for(const L of[[.25,.5,'rgba(236,233,226,.13)',.8],[.5,.78,'rgba(236,233,226,.2)',1],[.78,1.01,'rgba(236,233,226,.32)',1.4]]){q.strokeStyle=L[2];q.lineWidth=L[3];q.globalAlpha=on;q.beginPath();for(const d of drops){if(d.z<L[0]||d.z>=L[1])continue;if(!calm){d.y+=dt*(1.1+d.z*1.7);d.x-=dt*.05*d.z}if(d.y>1){d.y=-.1;d.x=Math.random()*1.1}const h=.03+.06*d.z;q.moveTo(d.x*W,d.y*H);q.lineTo((d.x+.004*d.z)*W,(d.y-h)*H)}q.stroke()}q.globalAlpha=1;
  let g=q.createRadialGradient(0,0,0,0,0,Math.max(W*.62,H*.8));g.addColorStop(0,'rgba(12,13,13,.86)');g.addColorStop(.55,'rgba(12,13,13,.55)');g.addColorStop(1,'rgba(12,13,13,0)');q.fillStyle=g;q.fillRect(0,0,W,H);g=q.createLinearGradient(0,H*.72,0,H);g.addColorStop(0,'rgba(12,13,13,0)');g.addColorStop(1,'rgba(12,13,13,.92)');q.fillStyle=g;q.fillRect(0,H*.72,W,H*.28);
@@ -247,7 +297,7 @@ function frame(ms){requestAnimationFrame(frame);if(document.hidden||!W)return;co
  if(thread){thread-=dt*1.6;const e=1-thread;q.strokeStyle=`rgba(236,233,226,${Math.max(0,thread)})`;q.lineWidth=1.3;for(const s of[-1,1]){q.beginPath();q.moveTo(W*.62+s*W*.2,H*.42);q.quadraticCurveTo(W*.62+s*W*.1,H*(.42+e*.10),W*.62+s*(3+e*34),H*(.42+e*.16));q.stroke()}if(thread<=0)thread=0}}
 const RO=new ResizeObserver(paint);RO.observe(cv);requestAnimationFrame(frame);
 const hot=window.claude?.hot;hot?.snapshot?.(()=>({S}));hot?.ready?hot.ready(start):start(hot?.data??{});
-(async()=>{for(const n of['hits','rain_'+S.rain,'steps_'+S.step,'body',...ALL])try{await load(n)}catch(e){delete wait[n];$('now').textContent='有一段声音没下下来，刷新一下页面再试'}say()})();
+(async()=>{for(const n of['hits','rain_'+S.rain,'steps_'+S.step,'body',...ALL,'foes'])try{await load(n)}catch(e){delete wait[n];$('now').textContent='有一段声音没下下来，刷新一下页面再试'}say()})();
 }
 </script>
 </body>

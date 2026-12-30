@@ -15,9 +15,13 @@ def flow(rng, n, lo, hi, e, k=220., slow=24., wet=.42):
     """水贴着东西淌过去：一片匀的，只微微地起伏。起伏深了就碎成噼啪声，像火"""
     return bp(rng.standard_normal(n), lo, hi, 1) * np.exp(wander(rng, n, k, wet) + wander(rng, n, slow, .32)) * e
 def swell(t, T, p=2.2, off=.030): return np.where(t < T, np.clip(t / T, 0, 1) ** p, np.exp(-np.maximum(t - T, 0) / off))
-def rain_down(rng, dur, t0, m, up=1.2, big=.45, wet=.75, plop=None):
-    """甩起来的墨点子落回石头上，隔一会儿，越来越稀。一颗一颗数得清：试过，撒得密了像放屁。plop 是"咚"的那半声留多少"""
-    k = int(np.clip(round(m * .30), 4, 18)); v = np.abs(rng.normal(0, up, k)) + .45; t = t0 + 2 * v / 9.8 * rng.uniform(.8, 1.2, k); q = t < dur - .12; x = np.zeros(smp(dur))
+def rain_down(rng, dur, t0, m, up=1.2, big=.45, wet=.75, plop=None, gap=None):
+    """甩起来的墨点子落回石头上，隔一会儿，越来越稀。一颗一颗数得清：试过，撒得密了像放屁。plop 是"咚"的那半声留多少，gap 是两颗之间最少隔几秒（从多少到多少）"""
+    k = int(np.clip(round(m * .30), 4, 18)); v = np.abs(rng.normal(0, up, k)) + .45; t = t0 + 2 * v / 9.8 * rng.uniform(.8, 1.2, k); x = np.zeros(smp(dur))
+    if gap:
+        o = np.argsort(t); t = t[o]; v = v[o]
+        for i in range(1, k): t[i] = max(t[i], t[i - 1] + rng.uniform(*gap))
+    q = t < dur - .12
     for a, u in zip(t[q], v[q]): put(x, eave_drop(rng, rng.uniform(1.2, 2.0) + 1.3 * big, rng.uniform(2.0, 3.2) + 2.0 * big, 1., wet + .1 if plop is None else plop, .16), a, rng.lognormal(0, .7) * (u / up) ** .4)
     return x
 def runoff(rng, n, e, lo=480, hi=4600, rate=75., rm=2.0, k=210., slow=16., bub=.8):
@@ -141,9 +145,10 @@ def c_stuck(rng, lead=.004, big=0., parts=None):
     for i, (q, T_, m_, g) in enumerate(((rng.uniform(.10, .13), .10, 2, -7), (rng.uniform(.36, .42), .17, 4, -11))): add(f'pry{i}', z(unit(pry(rng, T_, m_), 8), q), g, a, -40, 1.7)
     return _fin(rng, n, L, lead, .5, .006, 2., -15, .30, 3400, -58, parts)
 def c_pop(rng, lead=.004, parts=None):
-    """喙从石头里拔出来："噗"地一松，带出几颗碎石子，长颈往上一甩"""
-    D = .85; n = smp(D); L, z, add = _lay(rng, n, lead); a = 5 * rng.choice([-1, 1]); add('snap', z(unit(snap(rng, (420., 760, 1180, 1900), (.022, .018, .013, .009), 5e-5), 4)), -3, a, -42, 1.7); add('suck', z(unit(squelch(rng, .085, 330, 1700, 34), 10), .002), -1, -a, -40, 1.7); add('neck', z(unit(whoosh(rng, .5, .085, .045, .055, 17, .017, 2.6, .5, -13), 20), .0), -3, 0, 10, 1.6)
-    q = .06 + rng.gamma(2.2, .06, 9); add('chips', z(unit(chip(rng, .7, q, rng.lognormal(-.4, .7, 9), 900, 3600, (.002, .006), 2), 6)), -11, a * 7, -46, 1.8); add('fall', z(unit(rain_down(rng, .8, .05, 30, 1.2, .45), 25)), -8, -a * 6, -46, 1.9); return _fin(rng, n, L, lead, .3, .010, 1.6, -16, .30, 3000, -58, parts)
+    """喙从石头里拔出来：石头"嚓"地一松，带出几颗碎石子，长颈往上一甩。"啵"的那一口吸只留一点点，大了像青蛙"""
+    D = .85; n = smp(D); L, z, add = _lay(rng, n, lead); a = 5 * rng.choice([-1, 1]); add('snap', z(unit(snap(rng, (420., 760, 1180, 1900), (.022, .018, .013, .009), 5e-5), 4)), -3, a, -42, 1.7); add('suck', z(unit(squelch(rng, .085, 330, 1700, 34), 10), .002), -9, -a, -40, 1.7); add('neck', z(unit(whoosh(rng, .5, .085, .045, .055, 17, .017, 2.6, .5, -13), 20), .0), -3, 0, 10, 1.6)
+    k = smp(.16); u = np.arange(k) / FS; add('grit', z(unit(bp(rng.standard_normal(k), 900, 5200, 1) * np.exp(wander(rng, k, 160, .5)) * np.clip(u / .004, 0, 1) * np.exp(-u / .026), 8)), -3, a, -42, 1.6)
+    q = .06 + rng.gamma(2.2, .06, 9); add('chips', z(unit(chip(rng, .7, q, rng.lognormal(-.4, .7, 9), 900, 3600, (.002, .006), 2), 6)), -11, a * 7, -46, 1.8); add('fall', z(unit(rain_down(rng, .8, .05, 16, 1.2, .45, plop=.1, gap=(.06, .13)), 25)), -8, -a * 6, -46, 1.9); return _fin(rng, n, L, lead, .3, .010, 1.6, -16, .30, 3000, -58, parts)
 def c_dip(rng, lead=.004, parts=None):
     """喙往浅水里蘸一下"""
     D = .60; n = smp(D); L, z, add = _lay(rng, n, lead); x = np.zeros(n); [put(x, eave_drop(rng, r, 5., .7, 1.3), lead + q, g) for r, q, g in ((rng.uniform(2.6, 3.8), 0., 1.), (rng.uniform(1.8, 2.6), rng.uniform(.03, .06), .5))]; add('plop', unit(x, 10), 0, 6, -44, 1.7); jt, fl = splash2(rng, D - lead, .002, 90, .040, .7, .3, .75); add('jet', z(unit(jt, 15)), -4, -6, -46, 1.8); add('tip', z(unit(tap(rng, 4, 1.4e-4, .0018, .08), 4)), -9, 4, -46, 1.7); return _fin(rng, n, L, lead, .1, .006, 1.4, -16, .28, 3000, -56, parts)
@@ -157,10 +162,10 @@ def c_drag(rng, pk=.10, parts=None):
 def c_flick(rng, gap=.417, parts=None):
     """提笔一甩：长颈"呼"地往上一扬，隔二十五格，喙尖的墨才"噗"地飞出去，落一串点子"""
     D = 1.45; n = smp(D); L, z, add = _lay(rng, n, 0.); s = rng.choice([-1, 1]); T = .06 + gap; add('air', unit(whoosh(rng, D, .075, .034, .040, 22, .013, 3.2, .4, -13), 18), -2, -6 * s, 8, 1.5); add('rag', unit(sleeve(rng, D, .080, .034, .7), 18), -10, 6 * s, 4, 1.5)
-    add('jet', z(unit(jet(rng, .26, .10, 4600, 1700, 40., .8), 10), T - .012), -3, 8 * s, 0, 1.6); add('puff', z(unit(linen(rng, .1, 260, 2200, .009), 6), T - .004), -3, 10 * s, -4, 1.6); add('fall', z(unit(rain_down(rng, D - T, .06, 54, 1.4, .5), 20), T), -5, 24 * s, -46, 1.9); return _fin(rng, n, L, T, .1, .012, 1.4, -16, .32, 3000, -58, parts)
+    add('jet', z(unit(jet(rng, .26, .10, 4600, 1700, 40., .8), 10), T - .012), -3, 8 * s, 0, 1.6); add('puff', z(unit(linen(rng, .1, 260, 2200, .009), 6), T - .004), -3, 10 * s, -4, 1.6); add('fall', z(unit(rain_down(rng, D - T, .06, 44, 1.4, .5, plop=.15, gap=(.035, .09)), 20), T), -5, 24 * s, -46, 1.9); return _fin(rng, n, L, T, .1, .012, 1.4, -16, .32, 3000, -58, parts)
 def c_tug(rng, T=.17, parts=None):
     """扎住了，头一下没拔动：石头咬着喙"咯、咯"错两格，掉几滴墨"""
-    D = .75; n = smp(D); t = np.arange(n) / FS; L, z, add = _lay(rng, n, 0.); add('pry', unit(pry(rng, T, 3), 8)[:n] if smp(T + .30) >= n else z(unit(pry(rng, T, 3), 8)), 0, 4, -42, 1.7); add('pull', unit(bp(rng.standard_normal(n), 95, 420, 1) * swell(t, T, 1.4, .03), 25), -10, -5, -10, 1.6); add('drip', z(unit(rain_down(rng, .5, .05, 13, .45, .7, plop=.8), 12), T), -10, 14, -44, 1.8); return _fin(rng, n, L, T, 0., .02, 1.4, -15, .28, 2600, -54, parts)
+    D = .75; n = smp(D); t = np.arange(n) / FS; L, z, add = _lay(rng, n, 0.); add('pry', unit(pry(rng, T, 3), 8)[:n] if smp(T + .30) >= n else z(unit(pry(rng, T, 3), 8)), 0, 4, -42, 1.7); add('pull', unit(bp(rng.standard_normal(n), 95, 420, 1) * swell(t, T, 1.4, .03), 25), -10, -5, -10, 1.6); add('drip', z(unit(rain_down(rng, .5, .05, 13, .45, .7, plop=.3, gap=(.05, .11)), 12), T), -10, 14, -44, 1.8); return _fin(rng, n, L, T, 0., .02, 1.4, -15, .28, 2600, -54, parts)
 def c_bead(rng, lead=.004, parts=None):
     """站着、挂着的时候，喙尖隔一会儿掉一滴墨：稠，"嗒"，比雨滴低"""
     D = .34; n = smp(D); L, z, add = _lay(rng, n, lead); x = np.zeros(n)
@@ -172,9 +177,10 @@ def red2(rng, parts=None):
     """架不住的短一截：连踢起手只有十四格"""
     return red(rng, .233, parts)
 def c_kick(rng, pk=.12, parts=None):
-    """一条细腿踢过来：风声短，脚底带起来的几滴水跟着甩出去"""
+    """一条细腿踢过来：风声短，脚底带起来一层薄水，"唰"地跟着甩出去。甩成一颗一颗的就像放屁"""
     D = .80; n = smp(D); L, z, add = _lay(rng, n, 0.); s = rng.choice([-1, 1]); add('air', unit(whoosh(rng, D, pk, .040, .024, 26 * rng.uniform(.93, 1.07), .0130, 4.0, .34, -13), 18), 0, -6 * s, -4, 1.5); add('low', unit(bp(rng.standard_normal(n), 85, 300, 1) * bell2(n, pk + .006, .040, .034), 22), -9, 0, -14, 1.7); add('rag', unit(rub(rng, D, 700, 5200, lambda v: bell2(len(v), pk + .012, .030, .040), 70, .4), 18), -8, 6 * s, -8, 1.5)
-    add('fall', z(unit(rain_down(rng, D - pk, .01, 26, 1.1, .35, plop=.35), 8), pk), -9, 34 * s, -46, 1.9); return _fin(rng, n, L, pk, .12, .016, 1.45, -18, .28, 3000, -58, parts)
+    k = smp(.45); u = np.arange(k) / FS
+    add('mist', z(unit(flow(rng, k, 1800, 7800, (1 - np.exp(-u / .012)) * np.exp(-u / .075), 300, 30), 15), pk + .015), -15, 34 * s, -40, 1.9); return _fin(rng, n, L, pk, .12, .016, 1.45, -18, .28, 3000, -58, parts)
 def c_skid(rng, lead=.03, parts=None):
     """往后滑一步：两只脚在湿石头上搓过去，"嗤"地推开一层水"""
     D = .75; n = smp(D); t = np.arange(n) / FS; L, z, add = _lay(rng, n, 0.); e = np.sin(np.pi / 2 * np.clip(t / .05, 0, 1)) ** 2 * np.where(t < .15, 1., np.exp(-np.maximum(t - .15, 0) / .07)); add('stone', unit(_slide(rng.standard_normal(n), 1500 * np.maximum(e, .02) ** .4, 1.1, FS) * e * np.exp(wander(rng, n, 30, .3)), 25), 0, 0, -48, 1.7)
@@ -212,7 +218,7 @@ def c_strike(rng, lead=.004, parts=None):
 def c_struggle(rng, parts=None):
     """喙拔不出来：身子往上挣，喙在石缝里一格一格地错，一下长、一下短，身上的墨跟着往下掉。一圈一秒半"""
     D = 1.50; n = smp(D); t = np.arange(n) / FS; L, z, add = _lay(rng, n, 0.)
-    for i, (c, w, g) in enumerate(((.38, .32, 0.), (1.13, .24, -4.))): add(f'pry{i}', z(unit(pry(rng, w, 4 - i, rng.uniform(.8, 1.)), 8), c - w), g, 4, -42, 1.7); add(f'pull{i}', unit(bp(rng.standard_normal(n), 95, 420, 1) * np.where(t < c - w, 0, swell(np.maximum(t - c + w, 0), w, 1.4, .03)), 25), g - 9, -5, -10, 1.6); add(f'drip{i}', z(unit(rain_down(rng, .37, .04, 13, .45, .7, plop=.8), 12), c), g - 9, 14, -44, 1.8)
+    for i, (c, w, g) in enumerate(((.38, .32, 0.), (1.13, .24, -4.))): add(f'pry{i}', z(unit(pry(rng, w, 4 - i, rng.uniform(.8, 1.)), 8), c - w), g, 4, -42, 1.7); add(f'pull{i}', unit(bp(rng.standard_normal(n), 95, 420, 1) * np.where(t < c - w, 0, swell(np.maximum(t - c + w, 0), w, 1.4, .03)), 25), g - 9, -5, -10, 1.6); add(f'drip{i}', z(unit(rain_down(rng, .37, .04, 13, .45, .7, plop=.3, gap=(.05, .10)), 12), c), g - 9, 14, -44, 1.8)
     return _fin(rng, n, L, .38, 0., .02, 1.4, -15, .30, 2600, -54, parts)
 def c_land(rng, lead=.012, parts=None):
     """从檐上摔下来落地：两只脚前后砸进水里，一身的湿絮跟着"啪"地拍下来"""

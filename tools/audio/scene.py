@@ -14,7 +14,7 @@ class Scene:
         a=files(pat); i=int(s.r.integers(0,len(a))) if pat not in s.last else (s.last[pat]+int(s.r.integers(1,len(a))))%len(a) if len(a)>1 else 0; s.last[pat]=i; return a[i]
     def put(s,tr,x,t,g,name,stop=None):
         i=smp(max(t,0)); x=x[smp(max(-t,0)):]*db(g)
-        if stop is not None:          # 动作没放完就换了：4 格收掉
+        if stop is not None:          # 动作没放完就换了：几格收掉
             k=smp(max(stop-t,0)); f=smp(C.FADE['ticks']*T)
             if k<len(x): x=x[:k+f].copy(); m=len(x)-k; x[k:]*=np.linspace(1,0,m)[:,None]
         m=min(len(x),s.n-i)
@@ -48,7 +48,7 @@ def waver(shell=2,seed=3):
     """落壁影一整场：走过残墙，它淌下来拦路；头一下架住，还两刀，它回手推袖打中他；再架一下，重刀打飞，补一刀砍散"""
     s=Scene(16.6,seed,shell); t=s.steps(.2,3); d=t-.2
     e=s.foe('w','drip',d); s.steps(t,1); e=s.foe('w','slide',e); e=s.foe('w','rise',e); h=e+30*T; s.foe('w','sweep',e,cut=31); s.parry(h); u=h+26*T; s.cut(u); s.cut(u+20*T); p=u+28*T; s.foe('w','push',p); s.hurt(p+30*T)
-    q=p+63*T+.35; s.foe('w','sweep',q,cut=31); s.parry(q+.5); v=q+.5+34*T; s.cut(v,True); s.foe('w','landed',v+38*T); w=v+38*T+.75; s.cut(w,True); s.foe('w','dead',w+.01); s.steps(w+1.5,3); return s,w+3
+    q=p+63*T+.35; s.foe('w','sweep',q,cut=31); s.parry(q+.5); v=q+.5+34*T; s.cut(v,True); s.foe('w','landed',v+38*T); w=v+38*T+.75; s.cut(w,True); s.foe('w','dead',w); s.steps(w+1.5,3); return s,w+3
 def crane_move(name,seed=5,shell=2):
     s=Scene(12,seed,shell,'甲','乙_踩实'); t=.5
     if name=='dianmo':      # 架得住：架住，喙卡进石头，还三刀
