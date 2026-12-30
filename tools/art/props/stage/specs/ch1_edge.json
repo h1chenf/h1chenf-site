@@ -1,0 +1,230 @@
+{
+ "land": {
+  "tex": "@STOCK@/tex",
+  "path": false,
+  "bank": false,
+  "back": false,
+  "water": -3.58,
+  "water_z": [
+   -5.0,
+   14.0
+  ]
+ },
+ "mist": [
+  [
+   [
+    0,
+    1.6,
+    -11.0
+   ],
+   [
+    260,
+    9.0,
+    9.0
+   ],
+   0.02,
+   0.9,
+   3.5,
+   0.45
+  ],
+  [
+   [
+    0,
+    -2.6,
+    -1.2
+   ],
+   [
+    260,
+    2.6,
+    5.0
+   ],
+   0.1,
+   0.9,
+   1.4,
+   0.45
+  ]
+ ],
+ "items": [
+  {
+   "glb": "@LIB@/模型/zc_road.glb",
+   "tex": "@LIB@/贴图",
+   "at": [
+    -10.0,
+    0.0,
+    0
+   ],
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
+   "glb": "@LIB@/模型/zc_road.glb",
+   "tex": "@LIB@/贴图",
+   "at": [
+    -6.0,
+    0.0,
+    0
+   ],
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
+   "glb": "@LIB@/模型/zc_road.glb",
+   "tex": "@LIB@/贴图",
+   "at": [
+    -2.0,
+    0.0,
+    0
+   ],
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
+   "glb": "@LIB@/模型/zc_road.glb",
+   "tex": "@LIB@/贴图",
+   "at": [
+    2.0,
+    0.0,
+    0
+   ],
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
+   "glb": "@LIB@/模型/zc_road.glb",
+   "tex": "@LIB@/贴图",
+   "at": [
+    6.0,
+    0.0,
+    0
+   ],
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
+   "glb": "@MODELS@/zc_brow_a.glb",
+   "tex": "@TEX@",
+   "at": [
+    -7.2,
+    0.0,
+    0
+   ],
+   "damp": 1,
+   "wet": 0.6,
+   "grain": {
+    "tex": "@TEX@/zc_grain_dark_rock_02.png",
+    "tile": 2.0,
+    "bump": 0.7,
+    "tone": 0.55
+   }
+  },
+  {
+   "glb": "@MODELS@/zc_brow_b.glb",
+   "tex": "@TEX@",
+   "at": [
+    -1.2,
+    0.0,
+    0
+   ],
+   "damp": 1,
+   "wet": 0.6,
+   "grain": {
+    "tex": "@TEX@/zc_grain_dark_rock_02.png",
+    "tile": 2.0,
+    "bump": 0.7,
+    "tone": 0.55
+   }
+  },
+  {
+   "glb": "@MODELS@/zc_far_a.glb",
+   "tex": "@TEX@",
+   "at": [
+    22.2,
+    -3.2,
+    -15
+   ],
+   "damp": 1,
+   "wet": 0.6,
+   "grain": {
+    "tex": "@TEX@/zc_grain_dark_rock_02.png",
+    "tile": 2.0,
+    "bump": 0.7,
+    "tone": 0.55
+   },
+   "shadow": false,
+   "far": {
+    "haze": 0.45,
+    "haze_foot": 0.5,
+    "haze_from": -3.2,
+    "haze_high": 6.0,
+    "haze_light": 0.24,
+    "key_gain": 0.3,
+    "sheen": 0.3
+   }
+  }
+ ],
+ "shots": [
+  {
+   "name": "V12",
+   "view": 10.5,
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "hero": [
+    -1.6,
+    0
+   ],
+   "wait": 14
+  },
+  {
+   "name": "V13",
+   "view": 14,
+   "at": [
+    9.3,
+    0,
+    0
+   ],
+   "hero": [
+    7.2,
+    0
+   ],
+   "wait": 14
+  },
+  {
+   "name": "brow_near",
+   "view": 4.6,
+   "at": [
+    0.0,
+    -2.0,
+    1.6
+   ],
+   "foot": 0.5,
+   "dof": false,
+   "wait": 12
+  },
+  {
+   "name": "brow_left",
+   "view": 4.6,
+   "at": [
+    -6.0,
+    -2.0,
+    1.6
+   ],
+   "foot": 0.5,
+   "dof": false,
+   "wait": 12
+  },
+  {
+   "name": "far",
+   "view": 24,
+   "at": [
+    22,
+    4,
+    -15
+   ],
+   "dof": false,
+   "wait": 12
+  }
+ ]
+}

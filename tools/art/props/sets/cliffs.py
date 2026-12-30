@@ -49,4 +49,23 @@ SETS = {
     'zc_back_a': dict(size=2048, rays=6, pieces=[
         dict(src='back_a', reach=0.25, faces=9000, dense=NEAR, step=0.075, far=4.0, careful=True, see=SEE, rain=(200000, 0.060, 700, 0.998)),
     ]),
+    # 第一章真要用的几块大的（崖边路到塌石），位置都写在各自 .cpp 的开头
+    'zc_brow_a': dict(size=2048, rays=6, pieces=[
+        dict(src='brow_a', reach=0.09, faces=9000, dense=NEAR, step=0.026, far=2.6, careful=True, see=SEE, rain=(160000, 0.028, 900, 0.998)),
+    ]),
+    'zc_brow_b': dict(size=2048, rays=6, pieces=[
+        dict(src='brow_b', reach=0.10, faces=20000, dense=NEAR, step=0.032, far=2.6, careful=True, see=SEE, rain=FALL),
+    ]),
+    'zc_toe_a': dict(size=2048, rays=6, pieces=[
+        dict(src='toe_a', reach=0.08, faces=14000, dense=NEAR, step=0.024, far=2.0, careful=True, see=SEE, rain=(200000, 0.026, 900, 0.998)),
+    ]),
+    'zc_lean_a': dict(size=2048, rays=6, pieces=[
+        dict(src='lean_a', reach=0.09, faces=20000, dense=NEAR, step=0.030, far=2.6, careful=True, see=SEE, rain=FALL),
+    ]),
+    'zc_fall_a': dict(size=2048, rays=6, pieces=[
+        dict(src='fall_a', reach=0.09, faces=20000, dense=NEAR, step=0.030, far=2.6, careful=True, see=SEE, rain=FALL),
+    ]),
+    'zc_far_a': dict(size=2048, rays=6, pieces=[
+        dict(src='far_a', reach=0.30, faces=3000, dense=NEAR, step=0.10, far=5.0, careful=True, see=SEE, rain=(120000, 0.10, 500, 0.998)),
+    ]),
 }

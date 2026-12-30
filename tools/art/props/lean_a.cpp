@@ -1,6 +1,6 @@
 // 斜压石（崖脚，第一章底图 21 号）：上头掉下来的一块大石板，左低右高斜着压在碎石头上，左头悬在外头，底下空出一个黑口子，以后往下走的路从这儿进去。
 // 一眼先看见那块斜着的大黑板，再看见它底下的黑洞。洞不是凿出来的：上沿是石板一层一层断开的锯齿，左边是山脚的土石坡，右边是垫着它的另一块石头。照主美的小样 C1。
-// 口子净宽三米（x -4.0 到 -1.0）、净高两米，往里三米半收死，里头是黑的，不透天。
+// 口子净宽两米四（x -3.6 到 -1.2，第一章 125.4 到 127.8）、净高两米，往里三米半收死，正面看不透天。后头那面山脚上裂了一道缝，朝着光来的方向，漏进来一条光落在口子里的湿泥地上：不然是一块死黑（主美要的“留一点水光”）。
 // 原点在底边正中、最前头那张脸上：第一章 x 129，路面 -0.87，z -3.8。埋到地底下 45 厘米。
 #include "core.hpp"
 #define FLOOR_Y -0.45f
@@ -35,7 +35,7 @@ static const plane Q_[] = {
 static const tumbled B_[] = {
 	{V(0.0f, 3.0f, -0.10f), 0.05f, 0.03f, 0.576f, 0, 3, 5.4f, 1.00f, 141, V(2.0f, 2.0f, 0.0f)},
 	{V(2.4f, 5.20f, -0.75f), -0.07f, -0.05f, 0.366f, 3, 3, 4.9f, 0.95f, 143, V(-3.6f, 1.0f, 0.5f)},
-	{V(2.15f, 1.15f, -0.25f), 0.06f, 0.05f, -0.14f, 6, 3, 4.8f, 0.95f, 147, V(-1.0f, 5.2f, 0.0f)},
+	{V(1.88f, 1.15f, -0.25f), 0.06f, 0.05f, -0.14f, 6, 3, 4.8f, 0.95f, 147, V(-1.0f, 5.2f, 0.0f)},
 	{V(4.55f, 0.42f, 0.42f), -0.35f, 0.08f, 0.30f, 9, 3, 2.3f, 0.60f, 151, V(4.0f, 4.0f, 0.0f)},
 };
 static const int N_B = 4;
@@ -60,19 +60,25 @@ static float stand(v3 w) {
 	return smax(smax(poly_d(w.x + a, w.y - 0.5f * a, EDGE3, 13), front, 0.03f), -4.55f - w.z, 0.03f) * 0.86f;
 }
 // 口子：山脚上掏进去的一间空，比看得见的口子大，所以上沿是石板的锯齿、右沿是垫着的那块石头，只有左沿是山脚自己的斜边。底往里低，越往里越窄
-static const float HOLE[][2] = {{-4.25f, -1.2f}, {-4.12f, 0.10f}, {-3.92f, 0.62f}, {-3.98f, 0.98f}, {-3.48f, 1.55f}, {-3.40f, 1.98f}, {-2.70f, 2.55f}, {-1.60f, 3.05f}, {-0.30f, 2.95f}, {-0.20f, -1.2f}};
+static const float HOLE[][2] = {{-3.98f, -1.2f}, {-3.84f, 0.10f}, {-3.64f, 0.62f}, {-3.72f, 0.98f}, {-3.52f, 1.55f}, {-3.22f, 1.98f}, {-2.60f, 2.55f}, {-1.60f, 3.05f}, {-0.55f, 2.95f}, {-0.45f, -1.2f}};
 static float mouth(v3 p) {
 	const float in_ = -p.z, t = sat((in_ - 0.8f) / 2.7f), a = 0.16f * (notches(p.y + 20.0f + 0.25f * in_ + 0.2f * p.x, 0.40f, 645) - 0.5f), low = -0.06f - 0.60f * t;
 	const float x = (p.x + 2.4f) / (1.0f - 0.38f * t * t) - 2.4f + a, y = p.y / (1.0f - 0.16f * t * t);
 	return smax(poly_d(x, y, HOLE, 10) * 0.62f, std::fmax(low - p.y, in_ - 3.55f), 0.10f);
 }
 // 人要走过去的那一条，石板、垫石、碎石头都不许伸进来
-static float pass_(v3 p) { return smax(smax(std::fabs(p.x + 2.5f) - 1.50f, p.y - 2.02f, 0.02f), 0.72f * (std::fabs(p.x + 2.5f) + p.y) - 0.72f * 3.05f, 0.05f); }
+static float pass_(v3 p) { return smax(smax(std::fabs(p.x + 2.4f) - 1.20f, p.y - 2.02f, 0.02f), 0.72f * (std::fabs(p.x + 2.4f) + p.y) - 0.72f * 2.85f, 0.05f); }
+// 漏光的那道缝：顺着光来的方向（右后上方）从口子里的地上穿到山脚背后，两拃宽、一臂高，边是毛的。它往上斜，镜头往下看，看不见天，只看见地上那条光
+static float gleam(v3 p) {
+	static const v3 L = norm(V(0.45f, 0.55f, -0.70f)), A = norm(V(0.84f, 0.0f, 0.54f)), B = cross(L, A);
+	const v3 q = p - V(-2.42f, -0.12f, -1.75f); const float t = dot(q, L), a = dot(q, A), b = dot(q, B);
+	return std::fmax(std::fmax(std::fabs(a + 0.10f * (notches(b + 5.0f, 0.22f, 641) - 0.5f)) - 0.17f, std::fabs(b) - 0.42f + 0.8f * std::fabs(a)), 0.9f - t);
+}
 static const lumpq BITS[] = { knock({{-0.72f, 0.02f, 0.92f}, {0.34f, 0.22f, 0.26f}, 0.5f, 0.1f, 0.2f, 23}), knock({{-4.62f, 0.02f, -0.30f}, {0.36f, 0.24f, 0.28f}, 1.2f, 0.0f, 0.3f, 31}), knock({{-4.30f, -0.05f, 0.10f}, {0.19f, 0.13f, 0.16f}, -0.4f, 0.1f, -0.1f, 19}),
 	knock({{1.55f, 0.02f, 1.02f}, {0.42f, 0.27f, 0.30f}, 0.7f, 0.1f, -0.2f, 37}), knock({{2.45f, -0.06f, 1.10f}, {0.21f, 0.14f, 0.18f}, 1.4f, 0.1f, 0.1f, 43}), knock({{5.95f, 0.05f, 0.75f}, {0.40f, 0.30f, 0.32f}, 0.3f, 0.1f, 0.3f, 53}), knock({{-5.35f, -0.05f, -0.75f}, {0.24f, 0.16f, 0.20f}, 0.9f, 0.0f, 0.1f, 59}) };
 static float bits(v3 p) { float d = 9; for (const lumpq& q : BITS) d = std::fmin(d, lump_d(p, q)); return d + 0.016f * chips(p, 0.22f, 149); }
 static float mud(v3 p) {                                     // 脚边的泥：口子跟前是踩得进去的平地，两边稍微堆一点，边上低到地底下
-	const float r = std::hypot(std::fmax(std::fabs(p.x - 0.2f) - 5.0f, 0.0f), std::fmax(p.z - 0.70f, 0.0f)) + 0.14f * gn(p * V(0.9f, 0, 0.9f), 183), way = step01(1.9f, 1.3f, std::fabs(p.x + 2.5f));
+	const float r = std::hypot(std::fmax(std::fabs(p.x - 0.2f) - 5.0f, 0.0f), std::fmax(p.z - 0.70f, 0.0f)) + 0.14f * gn(p * V(0.9f, 0, 0.9f), 183), way = step01(1.7f, 1.1f, std::fabs(p.x + 2.4f));
 	const float h = mix(0.10f + 0.12f * gn(p * V(0.7f, 0, 0.9f), 181), -0.05f - 0.16f * std::fmax(-p.z - 0.6f, 0.0f), way) + 0.035f * gn(p * V(2.4f, 0, 2.4f), 182) - 0.90f * step01(0.20f, 0.90f, r);
 	return (p.y - h) * 0.93f;
 }
@@ -89,14 +95,14 @@ static inline v3 turned(v3 p, v3& n) { const int i = WHO().at(p); if (!i) return
 static float base(v3 p) {
 	const v3 w = bow(p);
 	float d = 9; for (int i = 0; i < N_B; i++) d = std::fmin(d, one(w, i));
-	d = std::fmin(smax(d, -pass_(p), 0.02f), smax(stand(w), -mouth(p), 0.03f));
+	d = std::fmin(smax(d, -pass_(p), 0.02f), smax(smax(stand(w), -mouth(p), 0.03f), -gleam(p), 0.02f));
 	d = smin(d, bits(p), 0.010f);
 	return smin(d, mud(p), 0.03f) + 0.020f * fbm(p * 0.7f, 2, 77);
 }
 static float fresh(v3 p) { const v3 z = lie(p - B_[0].at, B_[0]); return step01(-3.0f, -3.4f, z.x) * step01(-0.5f, 0.1f, gn(p * 0.8f, 91)); }      // 悬着的那一头是断口
 static float zone(v3 p) { return 0.10f + 0.90f * step01(0.02f, 0.26f, gn(V(p.x * 0.75f, p.y * 0.10f, p.z * 0.4f + 5.0f), 87)); }
 
-#define LULL(p) (V(0.25f, 0.25f, 1.0f) * (step01(0.05f, 0.35f, mud(p)) * step01(0.0f, 0.25f, pass_(p))))                  // 泥上、洞里不贴崖的起伏，净宽净高留得住
+#define LULL(p) (V(0.25f, 0.25f, 1.0f) * (step01(0.05f, 0.35f, mud(p)) * step01(0.0f, 0.25f, pass_(p)) * step01(0.0f, 0.2f, gleam(p))))                  // 泥上、洞里不贴崖的起伏，净宽净高留得住
 #include "crag.hpp"
 static const crag& MAIN() { static const crag c("coastal_cliff_01", 3.4f, V(86.5f, 5.2f, 0), V(83.0f, 7.0f, 0), V(89.0f, 3.4f, 0), 6.5f, 0.0f, 1.30f, 0.60f, 0.17f); return c; }
 extern "C" void prepare() {

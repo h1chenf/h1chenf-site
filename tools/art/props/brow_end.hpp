@@ -8,7 +8,10 @@ extern "C" void prepare() {
 static float body(v3 p) { return G.at(p); }
 static const float TONE = 0.72f;
 static float lip(v3 p) { return std::fmax(SHELF - p.y, 0.0f); }
-static float wetfoot(v3 p) { return step01(-2.9f, -3.7f, p.y) * step01(112.0f, 114.0f, p.x + AT); }                      // 水边那只石脚，贴水的一截是湿的
+static float wetfoot(v3 p) { return step01(-3.1f, -3.65f, p.y); }                                                        // 贴水的一截是湿的（水在路面往下 3.58）
+// 掏空的地方里头那面：水淘出来不久，没有那层黑垢，淡一些；背着光还得看得见（主美要 1.5 到 2.5）
+static float inner(v3 p) { return step01(0.6f, -1.2f, p.z) * step01(-0.55f, -0.75f, p.y); }
+#define SHADE(p) (1.0f + 1.1f * inner(p))
 #include "hide.hpp"
 #include "kernels.hpp"
 #include "peek.hpp"
