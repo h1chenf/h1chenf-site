@@ -4,6 +4,7 @@
 import argparse, glob, runpy, time
 from concurrent.futures import ThreadPoolExecutor
 from lib import *
+from tame import tame
 
 # 每条串自己的清单在 sets/ 里，一条串一个文件；怎么写见 sets/nature.py
 def read_sets():
@@ -80,4 +81,6 @@ if __name__ == '__main__':
     for name, m in out:
         size_m = m['v'].max(0) - m['v'].min(0)
         print('    %s　%d 个三角　宽 %.2f 高 %.2f 厚 %.2f 米' % (name, len(m['f']), *size_m))
+    if S.get('after'):                                        # 放进总图比过以后改的明暗，照着再改一遍
+        print('    照 after 改了', tame(o.set, S['after'], o.out, o.out))
     say('写好了')
