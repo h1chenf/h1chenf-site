@@ -9,13 +9,13 @@ const Foot: GDScript = preload("res://rooms/foot/foot_set.gd")
 func _init() -> void:
 	super()
 	title = "崖脚（试验）"
-	left = -19.4
+	left = -17.0
 	right = 17.4
 	spawn = Vector2(-15.0, 0.0)
 	sights = []
 	# 三个停得住的画面。人在里头走，镜头不动；走出去了才横着移到下一个
 	frames = [
-		{"name": "远看断墙", "from": -99.0, "to": -7.0, "x": -6.9, "view": 14.0},
+		{"name": "远看断墙和灯", "from": -99.0, "to": -7.0, "x": -4.3, "view": 14.0},
 		{"name": "墙脚", "from": -7.0, "to": 2.6, "x": -0.8, "view": 10.5},
 		{"name": "灯", "from": 2.6, "to": 99.0, "x": 4.8, "view": 14.0},
 	]

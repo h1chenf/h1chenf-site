@@ -17,12 +17,12 @@ const PARTS: Dictionary[String, Array] = {
 	"cliff": ["far", "mossy_rock", 7.0, 0.5, 0.8, 0.19, 0.9],
 }
 ## 左后那片崖：只比天暗一档多，往右、往下都化掉
-const PALE: Dictionary[String, Variant] = {"key_gain": 0.35, "sheen": 0.3, "grain": 1.6, "haze": 0.42, "haze_foot": 0.4, "haze_high": 7.0, "haze_side": 0.5, "haze_light": 0.15, "haze_from": Vector2(-26.0, 2.0)}
-const GLIMMER: float = 14.0          ## 墙脚的雾自己亮多少
+const PALE: Dictionary[String, Variant] = {"key_gain": 0.35, "sheen": 0.3, "grain": 1.6, "haze": 0.52, "haze_foot": 0.4, "haze_high": 7.0, "haze_side": 0.5, "haze_light": 0.15, "haze_from": Vector2(-26.0, 2.0)}
+const GLIMMER: Dictionary[String, float] = {"墙脚的雾": 14.0, "高墙跟前的雾": 10.0, "人身后的亮": 3.5}          ## 哪几块雾自己亮，亮多少（墙把逆光挡住了）
 const STONES: Array[Array] = [
 	# 左前角一堆黑石头，往右一块比一块矮，压住画面
-	["rock_moss_set_01", "_rock06", Vector3(-19.6, -0.9, 5.4), Vector3(250, 0, 0), 1.25], ["rock_moss_set_01", "_rock01", Vector3(-17.4, -0.95, 5.2), Vector3(110, 0, 6), 0.95],
-	["rock_moss_set_01", "_rock04", Vector3(-15.9, -0.75, 4.9), Vector3(15, 0, 0), 0.6], ["rock_moss_set_02", "_rock10", Vector3(-21.6, -0.5, 3.8), Vector3(40, 0, 0), 1.6],
+	["rock_moss_set_01", "_rock06", Vector3(-18.0, -0.9, 5.4), Vector3(250, 0, 0), 1.25], ["rock_moss_set_01", "_rock01", Vector3(-15.9, -0.95, 5.2), Vector3(110, 0, 6), 0.95],
+	["rock_moss_set_01", "_rock04", Vector3(-14.4, -0.75, 4.9), Vector3(15, 0, 0), 0.6], ["rock_moss_set_02", "_rock10", Vector3(-21.6, -0.5, 3.8), Vector3(40, 0, 0), 1.6],
 	# 两截墙中间、墙根，都在膝盖以下
 	["rock_moss_set_02", "_rock07", Vector3(-3.95, -0.1, -2.85), Vector3(75, 0, 0), 0.45], ["rock_moss_set_02", "_rock09", Vector3(-3.0, -0.1, -2.7), Vector3(40, 0, 0), 0.4],
 	["rock_moss_set_02", "_rock12", Vector3(3.3, -0.05, -2.9), Vector3(80, 0, 0), 0.4], ["rock_moss_set_02", "_rock11", Vector3(-8.6, -0.1, -3.0), Vector3(230, 0, 0), 0.5],
@@ -47,16 +47,18 @@ func _models() -> void:
 			for k: String in PALE:
 				(m.material_override as ShaderMaterial).set_shader_parameter(k, PALE[k])
 	# 正式垒的两面墙（废墟残件那条串做的）到了就用它，没到就用上头粗垒的
-	for q: Array in [["zc_ruin_window", "wall_low"], ["zc_ruin_gable", "wall_high"]]:
+	for q: Array in [["zc_ruin_window", "wall_low", 1.0, 0.28], ["zc_ruin_gable", "wall_high", 0.9, 0.17]]:          # [哪件, 顶替谁, 放大几倍, 明暗乘几]
 		var wall: MeshInstance3D = kit.scan(q[0], "", 0.5) if ResourceLoader.exists(Kit.DIR + "models/%s.glb" % q[0]) else null
 		if wall == null:
 			continue
-		wall.position = WALLS
+		wall.transform = Transform3D(Basis().scaled(Vector3.ONE * float(q[2])), WALLS)          # 山墙缩一成：原样的尖顶在“墙脚”那一框里要切掉一点
+		for i: int in wall.mesh.get_surface_count():
+			(wall.get_surface_override_material(i) as ShaderMaterial).set_shader_parameter("lift", q[3])       # 石头照原样太亮，压不住画面
 		add_child(wall)
 		near.find_child(q[1], true, false).queue_free()
 		var tuft: MeshInstance3D = kit.scan(str(q[0]) + "_tuft", "", 0.3) if ResourceLoader.exists(Kit.DIR + "models/%s_tuft.glb" % q[0]) else null
 		if tuft != null:
-			tuft.position = WALLS
+			tuft.transform = wall.transform
 			tuft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(tuft)
 	var tree: MeshInstance3D = kit.scan("zc_snag_lean", "", 0.6)
@@ -108,7 +110,7 @@ func _plants() -> void:
 	for k: int in 3:
 		_scatter("茅草", mesh.get("grass_%d" % (k + 1)), grass[k], _plant_mat(sh, 0.055, 0.55, 0.8), L_BACK)
 	var reed: Array[Array] = [[], [], [], [], []]
-	for q: Array in [[-17.6, 6.4, 5], [-21.0, 4.8, 7], [16.6, 5.4, 6], [18.6, 4.4, 6]]:          # 近处两头，压住画面边
+	for q: Array in [[-16.2, 6.4, 5], [-21.0, 4.8, 7], [16.6, 5.4, 6], [18.6, 4.4, 6]]:          # 近处两头，压住画面边
 		for i: int in int(q[2]):
 			reed[rng.randi_range(0, 4)].append(_plant_at(rng, q[0] + rng.randfn(0.0, 0.7), WATER_Y - 0.12, q[1] + rng.randf_range(-0.6, 0.6), rng.randf_range(0.7, 1.05)))
 	for k: int in 5:
@@ -150,13 +152,17 @@ func _lights() -> void:
 ## 试过拿几盏只照雾的灯来照：一盏一个亮斑，像点了火把。
 func _mist() -> void:
 	super()
-	((get_node("墙脚的雾") as FogVolume).material as ShaderMaterial).set_shader_parameter("own", GLIMMER)
+	for n: String in GLIMMER:
+		((get_node(n) as FogVolume).material as ShaderMaterial).set_shader_parameter("own", GLIMMER[n])
 
 
+## 最亮的一片雾在左边，人和矮墙身后；灯背后压暗一档，灯才跳得出来（主美定的）
 func _fogs() -> Array[Array]:
 	return [
-		["后雾", Vector3(0, 6.0, -52.0), Vector3(260, 40, 70), 0.0080, 0.66, 9.0, 0.35, 1000.0],
+		["后雾", Vector3(0, 6.0, -52.0), Vector3(260, 40, 70), 0.0080, 0.56, 9.0, 0.35, 1000.0],
 		["墙脚的雾", Vector3(0.0, 1.0, -2.45), Vector3(60, 3.4, 2.0), 0.075, 0.9, 0.9, 0.6, 0.9],
-		["灯边的潮气", Vector3(7.3, 2.3, -4.4), Vector3(9.5, 5.2, 3.6), 0.045, 0.88, 1.6, 0.35, 1000.0],
-		["地气", Vector3(0, 1.6, -11.0), Vector3(260, 7.0, 11.0), 0.065, 0.9, 2.0, 0.55, 4.0],
+		["高墙跟前的雾", Vector3(-0.3, 1.7, -2.4), Vector3(6.4, 4.4, 1.9), 0.075, 0.9, 0.9, 0.35, 2.2],
+		["人身后的亮", Vector3(-9.5, 2.0, -9.5), Vector3(17.0, 9.0, 7.0), 0.075, 0.9, 3.5, 0.4, 5.0],
+		["灯边的潮气", Vector3(7.3, 2.3, -4.4), Vector3(9.5, 5.2, 3.6), 0.030, 0.6, 1.6, 0.35, 1000.0],
+		["地气", Vector3(0, 1.6, -11.0), Vector3(260, 7.0, 11.0), 0.050, 0.60, 2.0, 0.55, 4.0],
 	]

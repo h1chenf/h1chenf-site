@@ -145,7 +145,7 @@ HIGH = [(-3.5, 0), (-3.4, 1.5), (-2.7, 1.6), (-2.6, 3.0), (-2.0, 3.2), (-1.9, 4.
 
 def beam():
     """倒下来的一根屋梁，从地上斜靠着高墙的左边。"""
-    a, b = np.array([-4.45, -0.1, -3.0]), np.array([-1.75, 5.3, -3.55])
+    a, b = np.array([-4.25, -0.25, -3.0]), np.array([-1.15, 4.75, -3.75])
     d = b - a
     box(part("beam"), tuple((a + b) / 2), (0.24, float(np.linalg.norm(d)), 0.26), R=rot(rz=-math.degrees(math.atan2(d[0], d[1])), rx=math.degrees(math.atan2(d[2], d[1]))), bev=0.03, rng=rng, jit=0.02, col=(1, 1, 1))
 
