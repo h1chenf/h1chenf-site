@@ -15,13 +15,21 @@
 
 ## 新工程 `taper/`
 
-用 Godot 4.7.2 导入 `taper/project.godot`，按 F5。世界用米和秒，打斗都在一个平面上，镜头从侧面看。按键写在屏幕左下角，全的在 `tools/taper/先看我.txt`。Windows 上不用开编辑器，双击 `taper/玩灰模房.bat` 就能玩。F1 换着看镜头的三种远近，Tab 开练功房，Esc 停住。
+用 Godot 4.7.2 导入 `taper/project.godot`，按 F5。世界用米和秒，打斗都在一个平面上，镜头从侧面看，不转。按键写在屏幕左下角，全的在 `tools/taper/先看我.txt`。Windows 上不用开编辑器，双击 `taper/玩灰模房.bat` 就能玩。
+
+现在有两间：打开就是打濡墨鹤那间，按 Esc 能去木桩和台子那间。Esc 那一页还有镜头的开关和每招顺不顺手，点了就记进 `taper/打鹤那间_我挑的.txt`。F1 换着看镜头的三种远近，Tab 开练功房。
 
 不开窗口的自检，改了 `taper/` 就要跑，要“全部通过”。合并请求动到 `taper/` 时，GitHub 会自动跑同一条：
 
 ```bash
 bash taper/check.sh              # 全部，不到一分钟
 bash taper/check.sh move,camera  # 只跑这几条
+```
+
+改了脑子、濡墨鹤的表或者它的身子，换几颗随机种子再看一眼，`--trace` 会印每一段挨了几刀：
+
+```bash
+godot --headless --path taper --fixed-fps 60 -- --selftest=duel --seed=7 --trace     # 换成 mind 就是看脑子自己
 ```
 
 打成 Windows 包，解压就能双击开：
@@ -32,15 +40,17 @@ bash tools/taper/pack.sh /tmp/out    # 出 /tmp/out/烛城灰模房.zip。要先
 
 | 文件夹 | 放什么 |
 | --- | --- |
-| `core/` | 米和秒的口径、按键表、按键缓冲、临时的打击声 |
-| `camera/` | 跟人的镜头。平时一种大小，有特写时推近，要看清场景时拉远 |
+| `core/` | 米和秒的口径、按键表、按键缓冲、临时的打击声、用户点了什么（`picks.gd`） |
+| `camera/` | 跟人的镜头。平时一种大小，有特写时推近，要看清场景时拉远；哪些时刻推、拉写在 `MOMENTS` |
 | `rooms/<名字>/` | 一间房一个文件夹，都从 `rooms/room.gd` 长出来；哪儿要看景，填在房间的 `sights` 里。`godot --path taper -- --room=<名字>` 直接进那一间 |
-| `look/` | 灰模的雾和黑剪影 |
+| `look/` | 灰模的雾和黑剪影。打到一半才用得上的材质，要在开头交给 `warm.gd` 先画一遍，不然头一回会卡一下 |
 | `hero/` | 主角：`hero.gd` 管操控和出招，`loco.gd` 管走跑跳闪，`figure.gd` 摆骨架。手感的数在 `nums.gd` |
 | `hero/data/` | 模型、每格的骨架、招式表。都是工具出的，别手改。每招用新版还是旧版写在 `tools/taper/pick_moves.py`，它从动作总包里挑 |
-| `foes/`、`fx/` | 木桩；砍中的墨点、引线 |
+| `foes/` | 敌人都从 `foe.gd` 长出来。`body.gd`、`tiers.gd` 是挨打的身体和四级反应；`crane/` 是濡墨鹤，它的模型和动作由 `tools/art/blender/ruomohe/engine_pack.py` 导出 |
+| `mind/` | BOSS、精英共用的脑子，接法见 `说明.md` |
+| `fx/` | 溅开的墨、金芒、引线 |
 | `lab/`、`ui/` | 练功房；屏幕上的字、停住那一页 |
-| `test/` | 自检，一条一个 `t_<名字>.gd` |
+| `test/` | 自检，一条一个 `t_<名字>.gd`；`bot.gd` 是打鹤的假人，`bench.gd` 量帧（`-- --bench=30`，要能渲染） |
 
 `godot --path taper --resolution 1920x1080 -- --shot=/tmp/a.png` 走一秒截一张图就退出，云端看画面用。
 

@@ -169,14 +169,14 @@ func _through() -> void:
 func _guard() -> void:
 	await _stand(0.95)
 	await t.tap("huizhen")
-	post.strike(h.position.x)
+	post.poke(h.position.x)
 	await t.ticks(16)
 	await _wait_idle()
 	await t.ticks(70)
 	t.ok(_hits("huizhen").is_empty(), "回针没等到就不还手", _hits("huizhen"))
 
 	await _stand(0.95)
-	post.strike(h.position.x)
+	post.poke(h.position.x)
 	await t.ticks(24)
 	await t.tap("huizhen")
 	await _wait_idle()
@@ -184,7 +184,7 @@ func _guard() -> void:
 	await t.ticks(60)
 
 	await _stand(0.95)
-	post.strike(h.position.x)
+	post.poke(h.position.x)
 	await t.ticks(32)
 	await t.tap("parry")
 	await t.ticks(10)

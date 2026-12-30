@@ -19,6 +19,9 @@ var _step: int = 0                   # 一格几个数
 var _face: int = 1
 var _pos: Array[Vector3] = []
 var _rot: Array[Quaternion] = []
+var _last_pos: Array[Vector3] = []   # 上一格的样子，慢镜里要两格之间的
+var _last_rot: Array[Quaternion] = []
+var _last_face: int = 1
 var _was_pos: Array[Vector3] = []    # 接招时从哪个姿势揉过来
 var _was_rot: Array[Quaternion] = []
 var _was_face: int = 1
@@ -48,6 +51,8 @@ func _init() -> void:
 	_pos.resize(_n)
 	_rot.resize(_n)
 	read(0, _pos, _rot)
+	_last_pos = _pos.duplicate()
+	_last_rot = _rot.duplicate()
 	_apply(_pos, _rot, 0)
 
 
@@ -75,7 +80,14 @@ func blend(n: int) -> void:
 ## 走一格，每一格都换（用户定的，不隔格）。
 func show_frame(f: int, face: int) -> void:
 	_mix += 1
+	_last_face = _face
 	_face = face
+	var p: Array[Vector3] = _last_pos
+	var r: Array[Quaternion] = _last_rot
+	_last_pos = _pos
+	_last_rot = _rot
+	_pos = p
+	_rot = r
 	scale.x = float(face)
 	read(f, _pos, _rot)
 	if _mix < _mix_n and _was_face == face:
@@ -84,6 +96,15 @@ func show_frame(f: int, face: int) -> void:
 			_pos[b] = _was_pos[b].lerp(_pos[b], k)
 			_rot[b] = _was_rot[b].slerp(_rot[b], k)
 	_apply(_pos, _rot, f)
+
+
+## 慢镜：上一格到这一格之间，走了几成。
+func between(k: float) -> void:
+	if _last_face != _face:
+		return
+	for b: int in _n:
+		_sk.set_bone_pose_position(b, _last_pos[b].lerp(_pos[b], k))
+		_sk.set_bone_pose_rotation(b, _last_rot[b].slerp(_rot[b], k))
 
 
 func _apply(pos: Array[Vector3], rot: Array[Quaternion], f: int) -> void:
