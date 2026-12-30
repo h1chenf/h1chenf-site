@@ -159,8 +159,12 @@ static float block(v3 p) {
 	v3 q = stone(p);
 	if (len(q) > 1.05f) return len(q) - 0.80f;
 	v3 w = q + V(gn(q * 2.4f, 41), gn(q * 2.4f, 42), gn(q * 2.4f, 43)) * 0.022f;
-	float d = hull(w, P, 10, 0.055f) + 0.016f * facets(q, 0.34f, 44);
-	d -= 0.014f * strata(q.y + 0.08f * q.x + 1.0f, q, 0.170f, 46, 0.45f) * step01(0.34f, 0.24f, q.y);
+	float d = hull(w, P, 10, 0.045f) + 0.022f * facets(q, 0.34f, 44) + 0.007f * facets(q + V(2, 0, 0), 0.12f, 45);
+	d -= 0.020f * strata(q.y + 0.08f * q.x + 1.0f, q, 0.150f, 46, 0.45f) * step01(0.34f, 0.24f, q.y);
+	// 左沿磕断的两处，前后都断透：不磕，左边就是一条直直的斜线。先前叫水里的木头撞的，茬口也让水磨过了
+	float z = p.z + 0.4f * gn(p * 2.0f, 47);
+	d = smax(d, 0.150f - len(V(p.x + 1.300f + 0.10f * z, (p.y - 0.500f) * 0.80f, 0)) + 0.060f * facets(p, 0.15f, 48) + 0.012f * facets(p, 0.05f, 49), 0.012f);
+	d = smax(d, 0.115f - len(V(p.x + 1.430f - 0.12f * z, (p.y - 0.165f) * 0.90f, 0)) + 0.050f * facets(p, 0.12f, 50) + 0.010f * facets(p, 0.04f, 51), 0.012f);
 	return d;
 }
 struct place { v3 p; tim q; int k; float d; };                                               // k：0 起是木头，100 起是细树枝，200 起是挂着的草，300 是毛毡
@@ -222,7 +226,7 @@ static float crown(v3 p) { return 0.25f * step01(0.10f, 0.24f, stone(p).y); }
 static float sore(v3) { return 0.10f; }
 static const float FILM = 0.5f;
 static const float PITS = 0.25f;
-#define DENT 0.12f
+#define DENT 0.35f
 #define WETROUGH 0.55f
 #define MUD_WET 0.30f
 #define MUD_SLICK 0.62f
@@ -252,8 +256,9 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 	bool wood = is_wood(p);
 	c = wood ? wood_paint(p, n, flow, cave, edge) : is_mud(p) ? mud_paint(p, n, flow, cave, edge) : rock_paint(p, n, flow, ao, cave, edge);
 	if (!wood && is_mud(p)) return c;
-	float s = silt(p, n) * (wood ? 0.70f : 0.60f);
-	c.alb = mix(c.alb, V(0.185f, 0.168f, 0.138f) * (1.0f + 0.25f * gn(p * 30.0f, 324)) * mix(1.0f, 0.55f, cave), s); c.rough = mix(c.rough, 0.90f, s);
+	if (!wood) c.alb = c.alb * 0.70f;                                                     // 石头压暗半格，别抢木头
+	float s = silt(p, n) * (wood ? 0.70f : 0.48f);
+	c.alb = mix(c.alb, V(0.185f, 0.168f, 0.138f) * (wood ? 1.0f : 0.80f) * (1.0f + 0.25f * gn(p * 30.0f, 324)) * mix(1.0f, 0.55f, cave), s); c.rough = mix(c.rough, 0.90f, s);
 	return c;
 }
 #include "kernels.hpp"

@@ -1,5 +1,5 @@
 """把编好的形状函数接进 Python：先看一眼、淋雨、建网格、展开、烘贴图、写 .glb。"""
-import ctypes as C, hashlib, json, os, re, struct, subprocess, sys
+import ctypes as C, hashlib, json, os, re, struct, subprocess, sys, threading
 import numpy as np
 from PIL import Image
 
@@ -7,6 +7,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.environ.get('TAPER_PROPS', '/tmp/taper-props')
 F = np.ctypeslib.ndpointer(np.float32, flags='C')
 I = np.ctypeslib.ndpointer(np.int32, flags='C')
+ONE = threading.Lock()         # 减面的库里头有全局的数，几个线程一起减会崩、会出坏面：一回只让一个进去
 CUT = '// ==== 往下'          # .cpp 里这一行往上是大形：没改就用上次淋好的
 
 
@@ -119,7 +120,8 @@ class Shape:
         if careful == 'round':
             v2, f2 = thin(v, f, np.ones(len(f), np.float32), faces)
         else:
-            v2, f2 = fs.simplify(v, f, target_count=faces, agg=4)
+            with ONE:
+                v2, f2 = fs.simplify(v, f, target_count=faces, agg=4)
         if focus:
             x = np.interp(v2[:, 0] / see[0], X, xs); kv = np.interp(x, xs, k); v2 = np.stack([x * see[0], v2[:, 1] / kv, v2[:, 2] / kv], 1)
         v2, f2 = tidy(np.asarray(v2, np.float32) / see, np.asarray(f2, np.int32))

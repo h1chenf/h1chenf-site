@@ -89,7 +89,16 @@ vec2 rings(vec2 p, float t) {
 }
 #endif
 
+#ifdef SWAY
+uniform float wind : hint_range(0.0, 2.0) = 1.0;      // 绳头、断绳吃多大的风：1 = 残石古亭现在这么大，0 = 停
+#include "res://shade/rope_ends.gdshaderinc"
+#endif
+
 void vertex() {
+#ifdef SWAY
+	vec3 go = rope_ends((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, COLOR, TIME, wind);
+	VERTEX += inverse(mat3(MODEL_MATRIX)) * go;
+#endif
 	w_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	w_nor = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 	// 倒影是从水底下往上拍的：贴着水面剪一刀，水底下的岸、桩子一概不画，不然会黑压压地挡在倒影前头。

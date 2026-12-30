@@ -1,74 +1,73 @@
-// 水磨出槽来的石头：躺在涧底，涨水的时候水从石头背上翻过来，几百年磨出一道滑溜的水槽：从后头的矮口子进，扭一下，从前脸当中流到脚下。
-// 石头别处还是糙的、方的、顶上发黑；只有槽里是滑的、浅的，一窝一窝顺着水的波纹。槽的左壁朝着光，亮成弯弯的一片。脚下冲出一个浅窝，窝里窝边一把滚圆的石子。
-// 影子是一座左高右低的小山，当中让水豁开一道圆底的口子，看得见后头的雾。左肩越挨着槽越高，右肩矮、长。
-// 槽要窄、要弯；宽了直了就是一把椅子、一个马鞍。槽底要露着天，拐到石头背后去就成了一个黑窟窿。
+// 水刷出来的石头：涧底的一块石头，几百年的大水从右头冲上来，在它背上刷出一道一道长长的凹面；凹面和凹面碰头的地方留下利棱，一道比一道高，全往左倒着，像冻住的几个浪头。
+// 刷过的地方滑、浅；左头是后来整块崩掉的，断面又糙又黑，看得见它原来是一层一层的灰石头。两道浪当中的窝里卡着一把滚圆的石子，磨它的就是这些。
+// 影子：又长又低，背上三四个往左倒的尖，凹着爬上去、陡着掉下来，高低和远近都不一样；左头齐齐断掉。
+// 尖别一样高、别排匀：排匀了是恐龙的背、是锯子；尖也别立太高：立起来一片套一片是歌剧院，当中一片最尖的是鱼鳍。
 #include "core.hpp"
-static const box BOX = {{-1.52f, -0.16f, -0.94f}, {1.58f, 1.26f, 1.10f}};
+static const box BOX = {{-1.58f, -0.14f, -0.92f}, {1.72f, 1.02f, 1.06f}};
 #include "erode.hpp"
 
-static const plane H[] = {                                                                   // 左肩：高的那块，顶往左斜下去，正脸往后仰
-	side(1.0f, 0.10f, 0.10f, 0.700f), side(-1.0f, 0.22f, 0.24f, 0.600f), side(-0.30f, 1.0f, 0.10f, 0.560f), side(0.02f, -1.0f, 0.0f, 0.600f),
-	side(-0.10f, 0.26f, 1.0f, 0.620f), side(-0.08f, 0.10f, -1.0f, 0.620f), side(-0.86f, 0.62f, 0.16f, 0.560f), side(-0.38f, 0.30f, 0.86f, 0.650f), side(-0.30f, 0.80f, -0.50f, 0.640f),
+static const plane H[] = {
+	side(-1.0f, 0.40f, 0.26f, 1.230f), side(-0.86f, 0.10f, -0.50f, 1.300f), side(1.0f, 0.10f, 0.0f, 1.560f), side(0.03f, 0.16f, 1.0f, 0.560f), side(-0.55f, 0.20f, 0.80f, 0.930f), side(0.42f, 0.20f, 0.88f, 0.860f),
+	side(0.0f, 0.16f, -1.0f, 0.700f), side(0.50f, 0.10f, -0.86f, 0.980f), side(0.0f, 1.0f, 0.0f, 1.000f), side(0.0f, -1.0f, 0.0f, 0.500f),
 };
-static const plane R[] = {                                                                   // 右肩：矮的那块，往右一路低下去
-	side(1.0f, 0.34f, 0.12f, 0.880f), side(-1.0f, 0.10f, 0.0f, 0.900f), side(0.26f, 1.0f, 0.12f, 0.400f), side(0.02f, -1.0f, 0.0f, 0.600f),
-	side(0.10f, 0.24f, 1.0f, 0.580f), side(0.04f, 0.14f, -1.0f, 0.640f), side(0.62f, 0.44f, 0.66f, 0.840f), side(0.66f, 0.70f, -0.36f, 0.760f),
-};
-static inline v3 left_(v3 p) { return into(p - V(-0.660f, 0.460f, -0.060f), 0.10f, 0.03f, 0.040f); }
-static inline v3 right_(v3 p) { return into(p - V(0.560f, 0.300f, 0.000f), -0.12f, 0.02f, -0.050f); }
-static inline float lie0(v3 p) { return p.y - 0.10f * p.x + 0.08f * p.z + 0.020f * gn(p * 1.6f, 71); }
-static float rock(v3 p) {
-	v3 w = V(gn(p * 1.5f, 1), 0.6f * gn(p * 1.5f + V(31, 0, 0), 2), gn(p * 1.5f + V(0, 47, 0), 3)) * 0.070f;
-	float a = hull(left_(p) + w, H, 9, 0.045f), b = hull(right_(p) + w, R, 8, 0.060f), d = smin(a, b, 0.080f);
+static inline float lie0(v3 p) { return p.y - 0.07f * p.x + 0.10f * p.z + 0.018f * gn(p * 1.6f, 71); }
+static float rock(v3 p) {                                                                   // 没刷过的那块石头：左头、正面底下、背后
+	v3 w = V(gn(p * 1.5f, 1), 0.6f * gn(p * 1.5f + V(31, 0, 0), 2), gn(p * 1.5f + V(0, 47, 0), 3)) * 0.060f;
+	float d = hull(p + w, H, 10, 0.030f);
 	if (d > 0.35f) return d;
-	d -= 0.040f * strata(lie0(p), p, 0.240f, 21, 0.80f, 0.12f) + 0.007f * strata(lie0(p) + 0.02f, p, 0.062f, 22, 0.40f) * step01(-0.10f, 0.25f, gn(p * 1.6f, 25));
-	d += 0.044f * facets(p, 0.42f, 23) + 0.012f * facets(p + V(3, 0, 0), 0.15f, 24);
+	d -= 0.056f * strata(lie0(p), p, 0.150f, 21, 0.70f, 0.12f) + 0.014f * strata(lie0(p) + 0.02f, p, 0.050f, 22, 0.50f);
+	d += 0.050f * facets(p, 0.36f, 23) + 0.014f * facets(p + V(3, 0, 0), 0.13f, 24);
 	return d;
 }
-// 水槽：一条弯路，每一处槽底多高、半宽多少；断面是圆底的，左壁缓些好接光，到上头才陡
-struct bend { float x, z, y, w; };
-static const bend C[] = {{0.400f, -1.10f, 0.640f, 0.30f}, {0.300f, -0.62f, 0.590f, 0.22f}, {0.110f, -0.26f, 0.490f, 0.20f}, {-0.100f, 0.08f, 0.350f, 0.20f}, {-0.140f, 0.42f, 0.180f, 0.24f}, {0.020f, 0.76f, 0.020f, 0.34f}, {0.250f, 1.16f, -0.060f, 0.55f}};
-struct spot { float along, e, w, y; };
-static spot path(v3 p) {
-	spot o{0, 9, 1, 0}; float best = 9, gone = 0;
-	for (int i = 0; i + 1 < 7; i++) {
-		float dx = C[i + 1].x - C[i].x, dz = C[i + 1].z - C[i].z, l = std::sqrt(dx * dx + dz * dz), t = ((p.x - C[i].x) * dx + (p.z - C[i].z) * dz) / (l * l);
-		t = clampf(t, i ? 0.0f : -1.0f, i < 5 ? 1.0f : 2.0f);
-		float qx = p.x - C[i].x - dx * t, qz = p.z - C[i].z - dz * t, r = std::sqrt(qx * qx + qz * qz);
-		if (r < best) { best = r; o.y = mix(C[i].y, C[i + 1].y, t); o.w = mix(C[i].w, C[i + 1].w, sat(t)); o.along = gone + l * t; o.e = (dz * qx - dx * qz) > 0 ? r : -r; }
-		gone += l;
+// 一道一道的浪：尖在哪（顺着水量）、多高、爬上去那段多长、起头多高、越往上越陡几成；背水那面往下斜出去几成（立陡的就成了一片薄刀子）
+struct surge { float at, top, run, foot, bend, lean; };
+static const surge W[] = {
+	{-0.920f, 0.270f, 0.640f, 0.015f, 1.5f, 0.10f},
+	{ 0.170f, 0.525f, 1.160f, 0.110f, 1.8f, -0.04f},
+	{ 0.760f, 0.400f, 0.560f, 0.270f, 1.4f, 0.16f},
+	{ 1.660f, 0.600f, 0.900f, 0.290f, 1.8f, 0.05f},
+};
+static const int NW = 4;
+static inline float down(v3 p) { return -p.x - 0.34f * p.z + 0.120f * gn(V(p.x * 0.9f, 0.5f, p.z * 1.5f), 61) + 0.045f * gn(V(p.x * 2.6f, 0.5f, p.z * 3.4f), 62) + 0.09f * std::sin(2.6f * p.z + 0.6f); }      // 顺着水走到哪儿了：往左、往跟前
+static inline float slope(float z) { float a = z > -0.05f ? sat((z + 0.05f) / 0.86f) : sat((-0.05f - z) / 0.80f); return 1.0f - (z > -0.05f ? 0.62f : 0.62f) * std::pow(a, 1.8f); }      // 背往前、往后低下去
+static float waves(v3 p, int* who = nullptr) {
+	float u = down(p), low = slope(p.z), d = 9;
+	for (int i = 0; i < NW; i++) {
+		const surge& k = W[i];
+		float top = k.top * (1.0f + 0.09f * gn(V(p.z * 2.1f, i * 3.7f, 0.5f), 63)) * low, foot = k.foot * low, s = (u - k.at + k.run) / k.run;
+		float y = s > 0 ? foot + (top - foot) * std::pow(std::fmin(s, 1.15f), k.bend) : foot + 0.85f * s * k.run;
+		float g = s > 0 ? k.bend * (top - foot) / k.run * std::pow(std::fmin(s, 1.0f), k.bend - 1.0f) : 0.85f;
+		// 凹面上还有小的凹面：一窝一窝，顺着水拉长，窝和窝的交界是利的
+		cell c = worley(V(u * 2.6f + 0.5f * i, p.z * 5.2f, i + 0.5f) + V(0, 0.45f * gn(V(u * 2.0f, p.z * 2.0f, i + 0.5f), 64), 0), 65 + i, 0.9f), c2 = worley(V(u * 8.0f, p.z * 13.0f, i + 0.5f), 75 + i, 0.9f);
+		y += (0.070f * std::fmin(c.f1 * c.f1 * 1.3f, 1.0f) - 0.030f + 0.014f * std::fmin(c2.f1 * c2.f1 * 1.3f, 1.0f)) * low;
+		float a = (p.y - y) / std::sqrt(1.0f + g * g), in = std::fmax(top - p.y, 0.0f), back = (u - k.at - k.lean * in + 0.045f * bell(in - 0.20f, 0.10f) + 0.030f * gn(V(p.x * 3.0f, p.y * 5.0f, p.z * 3.0f), 66 + i)) * 0.80f;
+		float e = smax(a, back, i == 1 ? 0.075f : 0.034f);                                          // 当中最高的那道磨圆，尖着像鱼鳍
+		if (e < d) { if (who) *who = i; }
+		d = smin(d, e, 0.022f);
 	}
-	return o;
+	return d;
 }
-// 槽有两截：下半截是水常年走的，磨得滑溜；上半截涨大水才淹得到，还是糙的断口，沿着一条歪歪扭扭的水线分开
-struct hollow { float slick, rough, over; };                                                      // 离滑的那层槽面、离糙的那层还有多远（正的 = 在空处）；比水线高出多少
-static hollow hole(v3 p) {
-	spot s = path(p + V(gn(p * 2.3f, 61), 0, gn(p * 2.3f, 62)) * 0.055f);
-	float a = std::fabs(s.e) / s.w, h = p.y - s.y, up = s.e < 0 ? 0.17f * std::pow(a, 1.9f) + 0.05f * std::pow(a, 5.0f) : 0.20f * std::pow(a, 2.3f);
-	up += 0.050f * gn(p * V(2.6f, 1.2f, 2.6f), 67) * sat(a);
-	// 一窝一窝顺着水的波纹：窝是圆底的，窝和窝当中的棱是利的；大的一层，小的一层浅些。横着的那个数照壁有多长算，不然立起来的壁上全拉成一条条帘子
-	float round_ = s.e * 3.2f + (s.e > 0 ? 1.0f : -1.0f) * std::fmax(h, 0.0f) * 4.2f, wob = 0.35f * gn(V(s.along * 2.0f, 0, 0), 63);
-	cell c = worley(V(s.along * 3.4f + 0.9f * h, 0.5f, round_ + wob), 64, 0.85f), c2 = worley(V(s.along * 9.0f + 2.0f * h, 0.5f, round_ * 2.3f + wob), 65, 0.9f);
-	up += (0.044f * std::fmin(c.f1 * c.f1 * 1.5f, 1.0f) - 0.014f + 0.008f * std::fmin(c2.f1 * c2.f1 * 1.5f, 1.0f)) * (1.0f + 1.2f * sat(a - 0.6f));
-	float line = 0.270f + 0.060f * gn(V(s.along * 2.7f, 0.5f, s.e > 0 ? 7.0f : 0.0f), 68) + 0.020f * gn(V(s.along * 9.0f, 0.5f, s.e > 0 ? 7.0f : 0.0f), 69);
-	float side_ = line + std::fmax(std::fabs(s.e) - 1.16f * s.w, 0.0f) * 2.8f + (0.10f * facets(p, 0.30f, 70) + 0.030f * facets(p, 0.10f, 72)) * step01(1.05f, 1.35f, a);
-	float g = std::sqrt(1.0f + sqr(s.e < 0 ? 0.32f * std::pow(a, 0.9f) / s.w + 0.25f * std::pow(a, 4.0f) / s.w : 0.46f * std::pow(a, 1.3f) / s.w));       // 立着的壁上高差不等于远近，除掉坡度
-	return {(h - up) / g, (h - side_) * 0.30f, h - line};
+static float stony(v3 p) { float r = rock(p); if (r > 0.10f) return r; return smax(r, waves(p), 0.012f); }
+static float seat(float x, float z) {                                                        // 从天上往下落，石头面在多高
+	float y = 1.0f; for (int i = 0; i < 60 && y > -0.1f; i++) { float d = stony(V(x, y, z)); if (d < 0.003f) return y; y -= std::fmax(0.7f * d, 0.004f); } return -0.1f;
 }
-static float flume(v3 p) { hollow q = hole(p); return std::fmax(q.slick, q.rough); }
-// 脚下：槽口冲出来一个浅窝，冲出来的石子堆在两边
+// 脚下：右头一小片冲来的石子
 static float bar(v3 p) {
-	float h = 0.075f * bell(p.x - 0.72f, 0.42f) * bell(p.z - 0.74f, 0.30f) + 0.085f * bell(p.x + 0.46f, 0.36f) * bell(p.z - 0.76f, 0.26f) + 0.040f * bell(p.x - 0.12f, 0.50f) * bell(p.z - 1.00f, 0.12f);
-	h -= 0.085f * bell(p.x - 0.12f, 0.30f) * bell(p.z - 0.72f, 0.20f);
-	return h - 0.026f - 0.070f * step01(0.78f, 1.02f, std::sqrt(sqr((p.x - 0.03f) / 1.52f) + sqr((p.z - 0.07f) / 1.00f)) + 0.05f * gn(p * V(3.0f, 0, 3.0f), 54)) + 0.010f * gn(p * V(4.0f, 0, 4.0f), 53);
+	float h = 0.090f * bell(p.x - 1.22f, 0.30f) * bell(p.z - 0.40f, 0.34f) + 0.060f * bell(p.x - 0.62f, 0.42f) * bell(p.z - 0.76f, 0.20f) + 0.050f * bell(p.x + 0.52f, 0.50f) * bell(p.z - 0.78f, 0.16f);
+	return h - 0.028f - 0.070f * step01(0.78f, 1.02f, std::sqrt(sqr((p.x - 0.07f) / 1.60f) + sqr((p.z - 0.07f) / 0.95f)) + 0.05f * gn(p * V(3.0f, 0, 3.0f), 54)) + 0.010f * gn(p * V(4.0f, 0, 4.0f), 53);
 }
-// 滚圆的石子：大的一颗颗摆，小的铺在皮上
+// 当中那道浪的背后水慢，沙石就留在那个窝里：一溜斜斜的沙，往跟前低下去
+static float nook(v3 p) {
+	float x = p.x + 0.215f - 0.05f * std::sin(5.0f * p.z);
+	return 0.284f - 0.165f * std::fmax(p.z, 0.0f) + 0.16f * x + 0.010f * gn(p * V(7.0f, 0, 7.0f), 56) - 1.6f * std::fmax(std::fabs(x) - 0.150f, 0.0f) - 2.6f * std::fmax(std::fabs(p.z - 0.08f) - 0.32f, 0.0f);
+}
+static inline float sand(v3 p) { return std::fmin((p.y - bar(p)) * 0.8f, (p.y - nook(p)) * 0.55f); }
+// 滚圆的石子：大的一颗颗摆，小的铺在皮上。头一把卡在当中那个窝里，在那道浪的影子底下；散在亮的坡上，远看是一把黑点
 struct cob { v3 at, r; float yaw, tip; };
 static std::vector<cob> COB;
 static inline float egg(v3 q, v3 r) { v3 a = V(q.x / r.x, q.y / r.y, q.z / r.z), b = V(a.x / r.x, a.y / r.y, a.z / r.z); float g = len(b), k = len(a); return g > 1e-6f ? k * (k - 1.0f) / g : -std::min({r.x, r.y, r.z}); }
 static float cobs(v3 p, int* who = nullptr) {
 	float d = 9; if (who) *who = -1;
-	if (p.y > 0.30f) return d;
 	for (int i = 0; i < (int)COB.size(); i++) {
 		const cob& c = COB[i]; v3 q = p - c.at; float far = len(q) - c.r.x;
 		if (far > std::fmin(d, 0.10f)) { d = std::fmin(d, far + 0.02f); continue; }
@@ -78,50 +77,43 @@ static float cobs(v3 p, int* who = nullptr) {
 	}
 	return d;
 }
-static float stony(v3 p) { float r = rock(p); if (r > 0.10f) return r; spot s = path(p); return std::fabs(s.e) > 3.2f * s.w ? r : smax(r, flume(p), 0.014f); }
-static float base(v3 p) { return std::min({stony(p), (p.y - bar(p)) * 0.8f, cobs(p)}); }
+static float base(v3 p) { return std::min({stony(p), sand(p), cobs(p)}); }
 extern "C" void ready() {
 	COB.clear();
-	for (int i = 0; i < 400 && COB.size() < 46; i++) {
+	for (int i = 0; i < 900 && COB.size() < 52; i++) {
 		auto k = [&](int j) { return rnd1(j, i * 31 + 4401); };
-		float big = COB.size() < 3 ? mix(0.070f, 0.092f, k(1)) : COB.size() < 14 ? mix(0.038f, 0.058f, k(1)) : mix(0.018f, 0.034f, k(1));
-		bool left = k(2) < 0.45f;
-		float x = left ? -0.46f + 0.46f * (k(3) + k(4) - 1.0f) : 0.60f + 0.62f * (k(3) + k(4) - 1.0f), z = 0.76f + 0.30f * (k(5) + k(6) - 1.0f);
-		if (COB.size() == 3) { x = 0.06f; z = 0.70f; }                                             // 一颗留在窝里
+		bool pocket = COB.size() < 19; float big = pocket ? (COB.size() < 3 ? mix(0.050f, 0.068f, k(1)) : COB.size() < 8 ? mix(0.030f, 0.044f, k(1)) : mix(0.014f, 0.026f, k(1))) : COB.size() < 28 ? mix(0.050f, 0.078f, k(1)) : mix(0.018f, 0.036f, k(1));
+		float x, z, y;
+		if (pocket) { z = 0.17f + 0.25f * (k(5) + k(6) - 1.0f); x = -0.215f + 0.05f * std::sin(5.0f * z) + 0.13f * (k(3) + k(4) - 1.0f); y = std::fmax(seat(x, z), nook(V(x, 0, z))); if (y < 0.14f || y > 0.34f) continue; }      // 只留在窝里，坡上搁不住
+		else { bool r = k(2) < 0.6f; x = r ? 1.14f + 0.44f * (k(3) + k(4) - 1.0f) : 0.10f + 0.9f * (k(3) + k(4) - 1.0f); z = (r ? 0.42f : 0.84f) + (r ? 0.36f : 0.14f) * (k(5) + k(6) - 1.0f); y = bar(V(x, 0, z)); }
 		cob c; c.r = V(big, big * mix(0.55f, 0.75f, k(7)), big * mix(0.72f, 0.92f, k(8))); c.yaw = 6.28f * k(9); c.tip = 0.5f * (k(10) - 0.5f);
-		c.at = V(x, bar(V(x, 0, z)) + c.r.y * mix(-0.10f, 0.35f, k(11)), z);
-		if (stony(c.at) < 0.5f * big) continue;
+		c.at = V(x, y + c.r.y * mix(pocket ? 0.0f : 0.10f, 0.50f, k(11)), z);
+		if (stony(c.at) < (pocket ? -0.2f : 0.5f) * big) continue;
 		bool ok = true;
 		for (const cob& o : COB) if (len(V(o.at.x - x, 0, o.at.z - z)) < 0.86f * (o.r.x + big)) { ok = false; break; }
 		if (ok) COB.push_back(c);
 	}
 }
 static float lie(v3 p) { return lie0(p) + 1.0f; }
-static bool is_cob(v3 p) { return cobs(p) < (p.y - bar(p)) * 0.8f + 0.001f; }
-static bool is_bar(v3 p) { return p.y < 0.30f && std::fmin((p.y - bar(p)) * 0.8f, cobs(p)) < stony(p); }
-static float wet_way(v3 p) {                                                                 // 在滑的那截槽里（1）还是在外头（0）
-	spot s = path(p); if (std::fabs(s.e) > 2.6f * s.w) return 0.0f;
-	float r = rock(p); if (r > 0.05f || is_bar(p)) return 0.0f;
-	hollow q = hole(p);
-	return step01(-0.010f, 0.012f, q.slick - std::fmax(q.rough, r) + 0.008f * gn(p * 16.0f, 73)) * step01(0.055f, 0.020f, std::fabs(q.slick)) * step01(0.075f, 0.030f, q.over + 0.02f * gn(p * 7.0f, 74)) * step01(1.95f, 1.60f, std::fabs(s.e) / s.w);
+static bool is_cob(v3 p) { float c = cobs(p); return c < sand(p) + 0.001f && c < stony(p); }
+static bool is_bar(v3 p) { return is_cob(p) || (p.y < 0.36f && sand(p) < stony(p)); }
+static float wet_way(v3 p) {                                                                 // 刷过的面（1）还是没刷过的糙石头（0）
+	float r = rock(p); if (r > 0.06f) return 0.0f;
+	return step01(-0.012f, 0.010f, waves(p) - r + 0.010f * gn(p * 14.0f, 73));
 }
-static float torn(v3 p) { return std::fmax(wet_way(p), is_bar(p) ? 1.0f : 0.0f); }                  // 槽里和石子滩不敲不冲，本来就是磨好的
+static float torn(v3 p) { return is_bar(p) ? 1.0f : mix(0.88f, 1.0f, wet_way(p)); }                     // 刷过的面和石子滩不敲不冲，本来就是磨好的；断面也少磨：一层一层的台阶磨秃了就成了面团
 static float gutter(v3) { return 0.0f; }
 extern "C" void prepare() {
 	if (form_only(base)) return;
-	wear w; w.seed = 31; w.fin = 0.012f; w.old = 330; w.old_hi = 0.075f; w.leaf = 0.0030f; w.crumb = 0.0032f;
-	w.chips = 0; w.foot = 0.06f; w.share = 0; w.least = 200;
+	wear w; w.seed = 31; w.fin = 0.009f; w.old = 150; w.old_hi = 0.060f; w.soft = 1; w.leaf = 0.0034f; w.crumb = 0.0036f; w.drizzle = 0.00005f;
+	w.chips = 90; w.chip_hi = 0.034f; w.chip_any = 0.0f; w.foot = 0.06f; w.share = 0; w.least = 200;
 	weather(base, lie, torn, gutter, w);
-	// 细层和碎面也爬到槽里去了：槽重新磨一遍
-	const size_t Y = G.nx, Z = (size_t)G.nx * G.ny;
-	#pragma omp parallel for schedule(dynamic, 4)
-	for (int k = 0; k < G.nz; k++) for (int j = 0; j < G.ny; j++) for (int i = 0; i < G.nx; i++) {
-		v3 p = G.o + V((float)i, (float)j, (float)k) * G.h; float& a = G.a[k * Z + j * Y + i];
-		if (std::fabs(a) > 0.06f || is_bar(p)) continue;
-		float w = wet_way(p); if (w <= 0) continue;
-		a = mix(a, smax(rock(p), flume(p), 0.010f), w);
-	}
-	soften(G, 2, 0.5f, [](v3 p) { float w = wet_way(p); return w > 0.01f && w < 0.99f ? 1.0f : 0.0f; });      // 滑的和糙的交界揉一揉
+	// 刷过的那几面照原来的形放回去：窝和窝碰头的利棱是水磨出来的，再淋一遍就化了
+	const field worn = G;
+	fill(G, BOX.lo, BOX.hi, w.fine, [&](v3 p) {
+		const float a = worn.at(p); if (std::fabs(a) > 0.045f) return a;
+		const float k = is_bar(p) ? 1.0f : wet_way(p); return k > 0.0f ? mix(a, base(p), k) : a;
+	});
 	redistance(G, 4);
 }
 // ==== 往下只管细处和颜色，改了不用重新淋雨 ====
@@ -162,7 +154,7 @@ static float skin(v3 p) {
 	float w = wet_way(p);
 	// 磨光的地方：薄层还摸得出来，疏疏几个让石子磕的小坑，白筋比石头硬，凸一线
 	if (w > 0.0f) {
-		float s = d - 0.0020f * leaf_bed(p) + 0.0007f * fbm(p * 38.0f, 3, 161, 0.6f) + 0.0022f * step01(0.38f, 0.60f, fbm(p * V(24.0f, 30.0f, 24.0f), 2, 129, 0.45f)) * step01(0.00f, 0.35f, gn(p * 3.0f, 130)) - 0.0004f * veins(p);
+		float s = d - 0.0010f * leaf_bed(p) + 0.0007f * fbm(p * 38.0f, 3, 161, 0.6f) + 0.0022f * step01(0.38f, 0.60f, fbm(p * V(24.0f, 30.0f, 24.0f), 2, 129, 0.45f)) * step01(0.00f, 0.35f, gn(p * 3.0f, 130)) - 0.0004f * veins(p);
 		return w > 0.995f ? s : mix(rock_skin(p), s, w);
 	}
 	return rock_skin(p);
@@ -182,14 +174,17 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 	float w = wet_way(p);
 	if (w > 0.0f) {
 		// 磨光的石头：看得见里头的层，一道深一道浅顺着弯过去；老水位留下两道淡印子
-		float y = bed(p), lay = 0.30f * gn(V(1.7f, y * 11.0f, 0.3f), 191) + 0.22f * gn(V(2.7f, y * 37.0f, 1.3f), 192) + 0.10f * fbm(p * 9.0f, 3, 193);
-		v3 a = V(1.0f, 0.99f, 0.96f) * (0.40f * (1.0f + lay)) * (1.0f + 0.35f * edge) * mix(1.0f, 0.55f, cave);
-		a = a * mix(1.0f, 0.62f, step01(0.35f, 0.65f, dot(n, V(0.45f, 0.55f, -0.70f))));            // 朝着光的那片压一压，不然一片白
-		a = mix(a, V(0.70f, 0.70f, 0.68f) * mix(1.0f, 0.66f, step01(0.35f, 0.65f, dot(n, V(0.45f, 0.55f, -0.70f)))), 0.85f * veins(p));
+		float lay = 0.26f * gn(V(1.7f, bed(p) * 11.0f, 0.3f), 191) + 0.16f * gn(V(2.7f, bed(p) * 37.0f, 1.3f), 192) + 0.14f * fbm(p * 9.0f, 3, 193);
+		v3 a = V(1.0f, 0.99f, 0.96f) * (0.215f * (1.0f + lay)) * (1.0f + 0.30f * edge) * mix(1.0f, 0.55f, cave);
+		a = a * mix(1.0f, 0.66f, step01(0.35f, 0.65f, dot(n, V(0.45f, 0.55f, -0.70f))));            // 朝着光的那片压一压，不然一片白：亮的尖顶坐在黑底上是雪山
+		a = a * mix(1.0f, 0.62f, step01(0.05f, 0.40f, gn(p * V(3.2f, 5.0f, 3.2f), 196) + 0.35f * step01(0.30f, 0.05f, p.y)));      // 常年湿着的地方长了一层黑膜，一片一片
+		a = mix(a, V(0.52f, 0.52f, 0.50f) * mix(1.0f, 0.66f, step01(0.35f, 0.65f, dot(n, V(0.45f, 0.55f, -0.70f)))), 0.85f * veins(p));
 		c.alb = mix(c.alb, a, w);
 		float slick = step01(-0.30f, 0.35f, gn(V(p.x * 9.0f, p.y * 3.0f, p.z * 9.0f), 194));        // 水一缕一缕挂着，不是一整面镜子
-		c.rough = mix(c.rough, mix(0.62f, 0.36f, slick), w); c.damp = mix(c.damp, mix(0.45f, 0.85f, slick), w);
+		c.rough = mix(c.rough, mix(0.84f, 0.60f, slick), w); c.damp = mix(c.damp, mix(0.45f, 0.85f, slick), w);
 	}
+	// 石头是一层一层长的：细细的黑层缝从刷过的面一直接到断面上，两样才是同一块石头
+	c.alb = c.alb * (1.0f - 0.46f * step01(0.30f, 0.52f, gn(V(4.7f, bed(p) * 21.0f + 0.25f * gn(p * 1.9f, 197), 2.3f), 195)));
 	return c;
 }
 #include "kernels.hpp"

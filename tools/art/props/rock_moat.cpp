@@ -4,7 +4,7 @@
 // 影子：一块平顶的石头整个往左歪着，右边一面大斜坡朝着光；斜坡脚下一道黑的凹进去，再往外是半圈滩，中间空着；左头探在沙尾巴上头。
 // 外头那半圈滩别一圈一圈的：石头坐在一圈圈的沙纹里，是日本的枯山水。
 #include "core.hpp"
-static const box BOX = {{-1.62f, -0.12f, -1.16f}, {1.66f, 0.96f, 1.24f}};
+static const box BOX = {{-1.84f, -0.12f, -1.16f}, {1.66f, 0.96f, 1.24f}};
 #include "erode.hpp"
 
 static const plane H[] = {                                                                   // 往左歪的一块：右边是大斜坡，左边是往外探的
@@ -28,7 +28,7 @@ static inline float turn_(v3 p) { return std::atan2((p.z + 0.04f) / 0.62f, (p.x 
 static inline float hump(float a, float at, float w) { float d = a - at; if (d > 3.14159f) d -= 6.28318f; if (d < -3.14159f) d += 6.28318f; return std::exp(-sqr(d / w)); }
 // 水咬进石头脚的槽：平的，不管石头歪不歪；迎水的右头最深，往左浅没。上唇陡、往外探，槽底圆，下唇往外摊开成一层台
 static float bite(v3 p, float* prof = nullptr) {
-	float a = turn_(p), deep = 0.300f * hump(a, 0.10f, 0.85f) + 0.170f * hump(a, 1.25f, 0.75f) + 0.090f * hump(a, -1.4f, 0.8f);
+	float a = turn_(p), deep = 0.450f * hump(a, 0.12f, 0.80f) + 0.230f * hump(a, 1.15f, 0.70f) + 0.100f * hump(a, -1.4f, 0.8f);
 	deep *= 0.85f + 0.55f * gn(V(a * 1.7f, 0.5f, 0.5f), 63) + 0.22f * gn(V(a * 5.0f, 0.5f, 0.5f), 64);
 	float roof = 0.285f + 0.022f * gn(V(a * 2.3f, 3.5f, 0.5f), 65) + 0.010f * gn(p * V(7.0f, 0, 7.0f), 66), t = (p.y - 0.045f) / (roof - 0.045f);      // 0 槽底下沿，1 上唇
 	float k = t > 1 ? 0.0f : t < 0 ? 1.0f - 1.3f * sqr(sat(-t * 0.75f)) : std::pow(1.0f - std::pow(t, 3.2f), 0.55f);
@@ -48,10 +48,10 @@ static float bed_y(v3 p) {
 	h *= 1.0f + 0.55f * gn(p * V(3.4f, 0, 3.4f), 52);
 	float x = (r - wide) / (r < wide ? 0.55f * wide : 0.34f + 0.14f * hump(a, 0.0f, 0.8f)), y = h * std::fmax(1.0f - sqr(x), -1.2f) - 0.020f;                    // 沟边陡，外头缓
 	y = std::fmax(y, r < wide ? 0.004f : -0.2f);
-	// 左头的沙尾巴：挨着石头齐腰高，往左一路收没，脊偏一点、弯一点
-	float u = sat((p.x + 1.58f) / 0.92f), side_ = (p.z - 0.05f - 0.16f * std::sin(2.2f * u)) / (0.20f + 0.34f * u);
-	float tail = 0.255f * std::pow(u, 1.45f) * std::exp(-sqr(side_)) - 0.016f; tail *= p.x > -0.40f ? step01(-0.10f, -0.40f, p.x) : 1.0f;
-	return smax(y, tail, 0.05f) + 0.008f * gn(p * V(5.0f, 0, 5.0f), 53) + 0.0035f * gn(p * V(17.0f, 0, 17.0f), 54) - 0.050f * step01(1.02f, 1.22f, std::sqrt(sqr((p.x - 0.02f) / 1.36f) + sqr((p.z - 0.03f) / 0.98f)) + 0.06f * gn(p * V(3.0f, 0, 3.0f), 55));
+	// 左头的沙尾巴：低低的一条，往左一路收没，脊偏一点、弯一点。堆高了单看是个小坟包
+	float u = sat((p.x + 1.78f) / 1.14f), side_ = (p.z - 0.05f - 0.16f * std::sin(2.2f * u)) / (0.17f + 0.36f * u);
+	float tail = 0.172f * std::pow(u, 1.15f) * std::exp(-sqr(side_)) - 0.016f; tail *= p.x > -0.40f ? step01(-0.10f, -0.40f, p.x) : 1.0f;
+	return smax(y, tail, 0.05f) + 0.008f * gn(p * V(5.0f, 0, 5.0f), 53) + 0.0035f * gn(p * V(17.0f, 0, 17.0f), 54) - 0.050f * step01(1.02f, 1.22f, std::sqrt(sqr((p.x - 0.02f) / (p.x < 0 ? 1.62f : 1.36f)) + sqr((p.z - 0.03f) / 0.98f)) + 0.06f * gn(p * V(3.0f, 0, 3.0f), 55));
 }
 // 滩上和沟里的石子：大水挑过的，右头大、往左越来越小
 struct cob { v3 at, r; float yaw, tip; };
@@ -72,14 +72,14 @@ static float cobs(v3 p, int* who = nullptr) {
 static float base(v3 p) { return std::min({stony(p), (p.y - bed_y(p)) * 0.8f, cobs(p)}); }
 extern "C" void ready() {
 	COB.clear();
-	for (int i = 0; i < 900 && COB.size() < 52; i++) {
+	for (int i = 0; i < 1800 && COB.size() < 72; i++) {
 		auto k = [&](int j) { return rnd1(j, i * 31 + 5207); };
-		int n = COB.size(); float big = n < 4 ? mix(0.075f, 0.105f, k(1)) : n < 16 ? mix(0.040f, 0.062f, k(1)) : mix(0.020f, 0.034f, k(1));
+		int n = COB.size(); const bool stray = n >= 52; float big = stray ? mix(0.013f, 0.030f, sqr(k(1))) : n < 4 ? mix(0.066f, 0.088f, k(1)) : n < 16 ? mix(0.036f, 0.058f, k(1)) : mix(0.020f, 0.034f, k(1));
 		float x = mix(-0.55f, 1.42f, std::sqrt(k(2))), z = mix(-0.70f, 1.05f, std::pow(k(3), 0.6f)); v3 at = V(x, 0, z); float r = outside(at);
-		if (r < 0.10f || r > 0.62f || (r < 0.24f && k(4) < 0.6f)) continue;                             // 多数在滩上，沟里留几颗
+		if (stray ? (r < 0.34f || bed_y(at) > 0.012f || x > 1.50f) : (r < 0.10f || r > 0.62f || (r < 0.24f && k(4) < 0.6f))) continue;      // 多数在滩上，沟里留几颗；最后二十颗小的散在滩边外头，滩的边才不像拿刀切的
 		if (n < 16 && x < 0.20f && k(12) < 0.8f) continue;                                               // 大的多在迎水的右头
 		cob c; c.r = V(big, big * mix(0.50f, 0.72f, k(7)), big * mix(0.70f, 0.92f, k(8))); c.yaw = 6.28f * k(9); c.tip = 0.6f * (k(10) - 0.5f);
-		c.at = V(x, bed_y(at) + c.r.y * mix(-0.15f, 0.30f, k(11)), z);
+		c.at = V(x, std::fmax(bed_y(at), stray ? 0.0f : -1.0f) + c.r.y * mix(-0.15f, 0.30f, k(11)), z);
 		if (stony(c.at) < 0.6f * big) continue;
 		bool ok = true;
 		for (const cob& o : COB) if (len(V(o.at.x - x, 0, o.at.z - z)) < 0.90f * (o.r.x + big)) { ok = false; break; }
@@ -91,10 +91,16 @@ static bool is_cob(v3 p) { return cobs(p) < (p.y - bed_y(p)) * 0.8f + 0.001f; }
 static bool is_bar(v3 p) { return p.y < 0.42f && std::fmin((p.y - bed_y(p)) * 0.8f, cobs(p)) < stony(p); }
 static float below(v3 p) { return step01(0.012f, -0.014f, p.y - soil(p)); }                          // 土线下头（1）还是上头（0）
 static float torn(v3 p) { return is_bar(p) ? 1.0f : 0.92f * below(p); }                               // 埋过的那截和石子滩不敲不冲
-static float gutter(v3 p) { return (1.0f - below(p)) * step01(0.05f, 0.30f, gn(p * 1.9f, 89) + 0.12f + 0.25f * step01(0.3f, 0.9f, p.x)); }
+struct lane { float x, z, dx, dz, w, deep; };                                                  // 雨沟：从哪儿、朝哪边走、多宽、多深。就五道，宽窄悬殊；到处都冲，整块就成了蒸糕、蜡烛
+static const lane LANE[] = {{0.300f, 0.260f, 0.90f, 0.44f, 0.060f, 1.00f}, {0.360f, 0.060f, 0.99f, 0.10f, 0.026f, 0.55f}, {0.320f, -0.190f, 0.98f, -0.16f, 0.085f, 0.90f}, {-0.340f, 0.300f, -0.12f, 0.99f, 0.030f, 0.60f}, {0.020f, 0.330f, 0.10f, 0.99f, 0.050f, 0.45f}};
+static float gutter(v3 p) {
+	float w = 0, bend = 0.035f * gn(V(p.x * 3.0f, p.y * 3.0f, p.z * 3.0f), 35);
+	for (const lane& k : LANE) { float ex = p.x - k.x, ez = p.z - k.z, on = ex * k.dx + ez * k.dz, off = std::fabs(-ex * k.dz + ez * k.dx + bend); w = std::fmax(w, k.deep * step01(1.15f * k.w, 0.55f * k.w, off) * step01(-0.10f, 0.02f, on)); }
+	return w * (1.0f - below(p));
+}
 extern "C" void prepare() {
 	if (form_only(base)) return;
-	wear w; w.seed = 47; w.fin = 0.012f; w.old = 330; w.old_hi = 0.070f; w.leaf = 0.0030f; w.crumb = 0.0032f; w.gut = 0.00016f;
+	wear w; w.seed = 47; w.fin = 0.012f; w.old = 260; w.old_hi = 0.075f; w.leaf = 0.0030f; w.crumb = 0.0032f; w.gut = 0.00022f;
 	w.chips = 0; w.foot = 0.06f; w.share = 0; w.least = 200;
 	weather(base, lie, torn, gutter, w);
 	no_pans(G, 0.005f, 0.30f, is_bar);
@@ -116,20 +122,26 @@ static const float PITS = 0.8f;
 #define WETROUGH 0.42f
 #define OWN_SKIN
 #include "limestone.hpp"
-static float pebble(v3 p, cell* c, float* r) {                                                       // 滩上铺的：右边是石子，越往左越细，尾巴上是粗沙
-	float fine = mix(24.0f, 46.0f, step01(0.40f, -0.70f, p.x));
-	*c = worley(V(p.x, 0.35f * p.y, p.z) * fine + V(gn(p * 9.0f, 811), 0, gn(p * 9.0f, 812)) * 0.35f, 810, 0.85f);
-	*r = 0.30f + 0.22f * rnd(mixh(c->id + 3));
-	return std::sqrt(std::fmax(1.0f - sqr(c->f1 / *r), 0.0f)) * *r / fine;
+static float pebble(v3 p, cell* c, float* r) {                                                       // 滩上铺的：大的一层、小的一层叠着，右边粗，越往左越细，尾巴上是粗沙
+	const float left = step01(0.40f, -0.70f, p.x), thick = step01(-0.45f, 0.35f, gn(p * V(3.6f, 0, 3.6f), 818)); float best = 0; *r = 0.05f; c->f1 = 1; c->id = 0;
+	for (int k = 0; k < 2; k++) {
+		const float fine = (k ? 52.0f : 23.0f) * mix(1.0f, 1.7f, left);
+		cell q = worley(V(p.x, 0.35f * p.y, p.z) * fine + V(gn(p * 9.0f, 811 + k * 5), k * 7.0f, gn(p * 9.0f, 812 + k * 5)) * 0.35f, 810 + k, 0.85f);
+		const float u = rnd(mixh(q.id + 3)), big = k ? mix(0.26f, 0.50f, u) : mix(0.24f, 0.54f, u * u);
+		if (rnd(mixh(q.id + 11)) > (k ? 0.90f : 0.72f * thick) * mix(1.0f, 0.45f, left)) continue;               // 有的地方密、有的地方疏。一粒挨一粒一样大，像一堆咖啡豆
+		const float h = std::sqrt(std::fmax(1.0f - sqr(q.f1 / big), 0.0f)) * big / fine * (k ? 0.8f : 1.0f);
+		if (h > best) { best = h; *c = q; *r = big; }
+	}
+	return best;
 }
-static float silty(v3 p) { return step01(0.10f, 0.34f, gn(p * V(2.8f, 0, 2.8f), 816) + 0.30f * step01(0.030f, 0.0f, p.y) + 0.25f * step01(-0.5f, -1.0f, p.x)); }      // 细泥盖住石子的地方：沟底、尾巴梢
+static float silty(v3 p) { return 0.90f * step01(0.30f, 0.56f, gn(p * V(2.8f, 0, 2.8f), 816) + 0.30f * step01(0.030f, 0.0f, p.y) + 0.25f * step01(-0.5f, -1.0f, p.x)); }      // 细泥盖住石子的地方：沟底、尾巴梢
 static float skin(v3 p) {
 	float d = body(p);
 	if (d > 0.04f || d < -0.04f) return d;
 	if (is_bar(p)) {
 		if (is_cob(p)) return d + 0.0006f * fbm(p * 60.0f, 3, 161, 0.6f);
 		cell c; float r, h = pebble(p, &c, &r), s = silty(p);
-		return d + mix(0.0040f - 0.75f * h, 0.0016f * fbm(p * 26.0f, 4, 163, 0.55f), s) + 0.0008f * fbm(p * 70.0f, 3, 162, 0.6f);
+		return d + mix(0.0040f - 0.75f * h, 0.0016f * fbm(p * 26.0f, 4, 163, 0.55f), s) + 0.0016f * fbm(p * 70.0f, 3, 162, 0.6f);
 	}
 	float w = below(p);
 	if (w <= 0) return rock_skin(p);
@@ -143,9 +155,9 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 	if (is_bar(p)) {
 		Paint c; int who; cobs(p, &who); uint32_t id; float gap = 0;
 		if (is_cob(p)) id = mixh(who * 77 + 5); else { cell q; float r; pebble(p, &q, &r); id = q.id; gap = step01(0.80f, 1.10f, q.f1 / r); }
-		float t = mix(0.13f, 0.38f, sqr(rnd(mixh(id + 9)))) * (1.0f + 0.22f * gn(p * V(30.0f, 60.0f, 30.0f) + V(rnd(id) * 9, 0, 0), 813) + 0.12f * gn(p * 140.0f, 814)), s = is_cob(p) ? 0.0f : silty(p);
-		v3 mud = V(0.150f, 0.132f, 0.106f) * (1.0f + 0.35f * fbm(p * 8.0f, 3, 817));
-		c.alb = mix(V(1.0f, 0.99f, 0.95f) * (t * mix(1.0f, 0.30f, gap)), mud, s) * mix(1.0f, 0.5f, cave);
+		float t = mix(0.11f, is_cob(p) ? 0.25f : 0.28f, sqr(rnd(mixh(id + 9)))) * (1.0f + 0.22f * gn(p * V(30.0f, 60.0f, 30.0f) + V(rnd(id) * 9, 0, 0), 813) + 0.12f * gn(p * 140.0f, 814)), s = is_cob(p) ? 0.0f : silty(p);
+		v3 mud = V(0.098f, 0.087f, 0.070f) * (1.0f + 0.35f * fbm(p * 8.0f, 3, 817));
+		c.alb = mix(V(1.0f, 0.99f, 0.95f) * mix(t, 0.060f, gap), mud, s) * mix(1.0f, 0.5f, cave);
 		float low = step01(0.045f, 0.010f, p.y), wet = sat(0.45f + 0.5f * low + 0.20f * n.y + 0.3f * gn(p * 4.0f, 815));
 		c.rough = mix(0.86f, mix(0.66f, 0.34f, low), wet * (1.0f - 0.5f * gap)); c.damp = wet * 0.8f;
 		return c;
