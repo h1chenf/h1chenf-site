@@ -643,8 +643,8 @@ def _grow(p, r, start, d, length, r0, depth, tips):
                 ang = math.radians(r.uniform(32, 68))
                 cd = _unit(d * math.cos(ang) + side * math.sin(ang) + np.array([0, 0.12, 0]))
                 kids.append((pos.copy(), cd, length * r.uniform(0.42, 0.72), rad[-1] * r.uniform(0.55, 0.78)))
-    if depth >= 2:                              # 再细就不到一个像素，画出来是断断续续的点
-        rad = [max(q, 0.0072 if i < len(rad) - 1 else 0.0045) for i, q in enumerate(rad)]
+    if depth >= 2:                              # 平时镜头里一米才九十来个像素：再细就断成一串点
+        rad = [max(q, 0.0105 if i < len(rad) - 1 else 0.0085) for i, q in enumerate(rad)]
     tube(p, pts, rad, n=sides, caps=(False, True), rng=None)
     for (kp, kd, kl, kr) in kids:
         _grow(p, r, kp, kd, kl, max(kr, 0.007), depth + 1, tips)

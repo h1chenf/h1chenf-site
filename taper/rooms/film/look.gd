@@ -41,11 +41,14 @@ const AA: PackedStringArray = ["关", "FXAA", "SMAA", "MSAA 2 倍", "MSAA 4 倍"
 const TIERS: Array[Dictionary] = [
 	{"name": "1060 档", "fog_size": 64, "fog_depth": 64, "ssr_half": true, "ssr_steps": 32, "atlas": 2048, "soft": RenderingServer.SHADOW_QUALITY_SOFT_LOW,
 		"sun_atlas": 2048, "sun_splits": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "sun_far": 46.0, "mirror": [0.5, 0, 4.0],
-		"dof": RenderingServer.DOF_BLUR_QUALITY_LOW, "aa": 1, "aniso": Viewport.ANISOTROPY_8X, "rain": 3600, "ssao": RenderingServer.ENV_SSAO_QUALITY_LOW, "lamp_fog": 1.0, "pixels": 0.0},
+		"dof": RenderingServer.DOF_BLUR_QUALITY_LOW, "aa": 2, "aniso": Viewport.ANISOTROPY_8X, "rain": 3600, "ssao": RenderingServer.ENV_SSAO_QUALITY_LOW, "lamp_fog": 1.0, "pixels": 0.0,
+		"off": ["景深"]},          # 低质量的景深隔点取样，远处一根细雨丝会断成一串珠子；关了更清楚，还省
 	{"name": "高档", "fog_size": 128, "fog_depth": 128, "ssr_half": false, "ssr_steps": 64, "atlas": 4096, "soft": RenderingServer.SHADOW_QUALITY_SOFT_HIGH,
 		"sun_atlas": 4096, "sun_splits": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, "sun_far": 80.0, "mirror": [1.0, 1024, 1.0],
-		"dof": RenderingServer.DOF_BLUR_QUALITY_HIGH, "aa": 2, "aniso": Viewport.ANISOTROPY_16X, "rain": 7000, "ssao": RenderingServer.ENV_SSAO_QUALITY_HIGH, "lamp_fog": 0.45, "pixels": 3.7},
+		"dof": RenderingServer.DOF_BLUR_QUALITY_MEDIUM, "aa": 2, "aniso": Viewport.ANISOTROPY_16X, "rain": 5000, "ssao": RenderingServer.ENV_SSAO_QUALITY_HIGH, "lamp_fog": 0.45, "pixels": 3.7,
+		"off": []},
 ]
+const MOST: int = 120                ## 一秒最多画几张。人和鹤一秒动六十格，再多也不更顺，显卡一直满载只会烫，烫了处理器降速，反倒卡
 const SAY: float = 10.0              ## 进门头几秒在左下角写一行有哪几个键，写完就收，画面上不留字
 const WARM: int = 40                 ## 换了开关以后头几帧不算
 const TAKE: int = 120                ## 每样量几帧
@@ -82,11 +85,11 @@ func start(m: Node3D, set_: Node3D) -> void:
 	main = m
 	stage = set_
 	forward = RenderingServer.get_current_rendering_method() == "forward_plus"
+	tier = clampi(int(main.args.get("film-tier", "0")), 0, TIERS.size() - 1)
 	for p: Array in PARTS:
-		on[p[0]] = not p[0] in OFF
+		on[p[0]] = usual(p[0])
 	for p: Array in STYLE:
 		style[p[0]] = p[2]
-	tier = clampi(int(main.args.get("film-tier", "0")), 0, TIERS.size() - 1)
 	for off: String in main.args.get("film-off", "").split(",", false):
 		if on.has(off):
 			on[off] = false
@@ -100,7 +103,8 @@ func start(m: Node3D, set_: Node3D) -> void:
 	var vp: Viewport = main.get_viewport()
 	vp.size_changed.connect(_size)
 	_was = {"scale": vp.scaling_3d_scale, "msaa": vp.msaa_3d, "ssaa": vp.screen_space_aa, "taa": vp.use_taa, "deband": vp.use_debanding, "aniso": vp.anisotropic_filtering_level,
-		"atlas": vp.positional_shadow_atlas_size, "attr": main.cam.attributes}
+		"atlas": vp.positional_shadow_atlas_size, "attr": main.cam.attributes, "fps": Engine.max_fps}
+	Engine.max_fps = MOST
 	_attr = CameraAttributesPractical.new()
 	main.cam.attributes = _attr
 	for l: OmniLight3D in stage.lamps:
@@ -121,6 +125,23 @@ func start(m: Node3D, set_: Node3D) -> void:
 	aa = clampi(int(main.args.get("film-aa", str(TIERS[tier]["aa"]))), 0, AA.size() - 1)
 	_new_rain()
 	RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), true)
+	apply()
+
+
+## 这一档平时开不开这一样。
+func usual(part: String) -> bool:
+	return not (part in OFF or part in TIERS[tier]["off"])
+
+
+## 换一档。这一档平时不开的关掉，上一档平时不开的开回来，别的照人自己拨的。
+func to_tier(i: int) -> void:
+	var had: Array = TIERS[tier]["off"]
+	tier = i
+	for p: Array in PARTS:
+		if (p[0] in had) != (p[0] in TIERS[tier]["off"]):
+			on[p[0]] = usual(p[0])
+	aa = TIERS[tier]["aa"]
+	_new_rain()
 	apply()
 
 
@@ -178,7 +199,7 @@ func apply() -> void:
 	RenderingServer.environment_set_ssr_half_size(t["ssr_half"])
 	RenderingServer.environment_set_ssao_quality(t["ssao"], true, 0.5, 2, 50.0, 300.0)
 	RenderingServer.camera_attributes_set_dof_blur_quality(t["dof"], false)
-	RenderingServer.camera_attributes_set_dof_blur_bokeh_shape(RenderingServer.DOF_BOKEH_HEXAGON)
+	RenderingServer.camera_attributes_set_dof_blur_bokeh_shape(RenderingServer.DOF_BOKEH_BOX)      # 虚得很轻，方的和六角的看不出差别，方的便宜得多
 	for sm: ShaderMaterial in stage.kit.surfaces:
 		sm.set_shader_parameter("fire_color", 1.0 if style["火光带出本色"] else 0.0)
 	var pm: ShaderMaterial = _post.material
@@ -208,6 +229,7 @@ func restore() -> void:
 	vp.anisotropic_filtering_level = _was["aniso"]
 	vp.positional_shadow_atlas_size = _was["atlas"]
 	main.cam.attributes = _was["attr"]
+	Engine.max_fps = _was["fps"]
 	var ps: Callable = func(k: String) -> Variant: return ProjectSettings.get_setting(k)
 	RenderingServer.positional_soft_shadow_filter_set_quality(ps.call("rendering/lights_and_shadows/positional_shadow/soft_shadow_filter_quality"))
 	RenderingServer.directional_soft_shadow_filter_set_quality(ps.call("rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality"))
@@ -259,10 +281,7 @@ func _unhandled_input(e: InputEvent) -> void:
 					aa = 1
 			apply()
 		KEY_8:
-			tier = (tier + 1) % TIERS.size()
-			aa = TIERS[tier]["aa"]
-			_new_rain()
-			apply()
+			to_tier((tier + 1) % TIERS.size())
 		KEY_9:
 			measure()
 		_:
@@ -350,7 +369,7 @@ func measure() -> void:
 	var last: float = base.x
 	report.append("全关：%.2f 毫秒，最慢 %.2f，整帧 %.2f" % [base.x, base.y, base.z])
 	for p: Array in PARTS:
-		if p[0] in OFF:
+		if not usual(p[0]):
 			continue
 		on[p[0]] = true
 		apply()
@@ -362,7 +381,7 @@ func measure() -> void:
 	total = Vector2(base.x, last)
 	report.append_array(["", "平时这样开着：%.2f 毫秒" % last])
 	for p: Array in PARTS:
-		var extra: bool = p[0] in OFF                # 平时关着的，量的是开了要多花多少
+		var extra: bool = not usual(p[0])            # 平时关着的，量的是开了要多花多少
 		on[p[0]] = extra
 		apply()
 		measuring = p[0]

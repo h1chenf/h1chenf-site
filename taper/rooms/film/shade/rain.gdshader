@@ -26,7 +26,8 @@ void vertex() {
 	vec3 wp = origin + side * sign(VERTEX.x) * real * 0.5 + along * VERTEX.y * len;
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(wp, 1.0);
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(eye - origin), 0.0)).xyz);
-	fade = COLOR.a * want / max(want, pixel * fine * mix(2.0, 2.8, back)) * mix(1.0, 0.55, back);
+	float front = smoothstep(1.6, 2.4, origin.z);         // 亭子和人前头那些再淡四分之一：白道子不能比人还显眼（主美定的）
+	fade = COLOR.a * want / max(want, pixel * fine * mix(2.0, 2.8, back)) * mix(1.0, 0.55, back) * mix(1.0, 0.75, front);
 }
 
 void fragment() {

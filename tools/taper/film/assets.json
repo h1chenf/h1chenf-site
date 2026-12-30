@@ -5,12 +5,11 @@
   "textures": [
     {"name": "monastery_stone_floor", "res": "2k", "for": "路面"},
     {"name": "large_grey_tiles", "res": "2k", "for": "亭子台面"},
-    {"name": "lichen_rock", "res": "2k", "for": "台基条石、柱础、石凳、残碑、田埂"},
+    {"name": "lichen_rock", "res": "2k", "for": "台基条石、柱础、石凳、残碑、田埂、瓦和屋脊"},
     {"name": "mossy_rock", "res": "2k", "for": "近处石崖和散石"},
     {"name": "rough_wood", "res": "2k", "for": "柱、梁、檩、椽和塌下来的木头"},
     {"name": "marble_cliff_05", "res": "1k", "for": "远山"},
     {"name": "chinese_cedar_bark", "res": "1k", "for": "枯树"},
-    {"name": "grey_roof_tiles", "res": "1k", "for": "瓦（瓦是一垄垄建的，只用它的质感）"},
     {"name": "brown_mud_03", "res": "1k", "for": "亭后荒地和田埂"}
   ],
   "models": [

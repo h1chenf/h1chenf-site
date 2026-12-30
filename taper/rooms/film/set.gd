@@ -29,16 +29,16 @@ const L_TWIG: int = 32               ## 细枝：一两个像素粗，逆光照�
 const NEAR: Dictionary[String, Array] = {
 	"road": ["road", "monastery_stone_floor", 2.0, 0.9, 1.0, 0.25, 0.45],
 	"paving": ["ground", "large_grey_tiles", 2.0, 0.5, 1.0, 0.33, 0.5],
-	"platform": ["tri", "lichen_rock", 1.8, 0.35, 2.4, 0.31, 0.6], "steps": ["tri", "lichen_rock", 1.8, 0.28, 2.2, 0.31, 0.6],
+	"platform": ["tri", "lichen_rock", 1.8, 0.35, 2.7, 0.31, 0.6], "steps": ["tri", "lichen_rock", 1.8, 0.28, 2.8, 0.31, 0.6],
 	"benches": ["tri", "lichen_rock", 1.8, 0.4, 1.4, 0.31, 0.6], "bases": ["tri", "lichen_rock", 1.8, 0.4, 1.9, 0.31, 0.6],
 	"stele": ["tri", "lichen_rock", 1.8, 0.3, 3.0, 0.30, 0.6], "bank": ["tri", "lichen_rock", 1.8, 0.35, 1.0, 0.27, 0.6],
 	"columns": ["uv", "rough_wood", 1.0, 0.35, 1.5, 0.24, 0.6], "beams": ["uv", "rough_wood", 1.0, 0.3, 1.0, 0.22, 0.65],
 	"rafters": ["uv", "rough_wood", 1.0, 0.3, 1.2, 0.21, 0.7], "roof_under": ["uv", "rough_wood", 1.0, 0.2, 1.0, 0.18, 0.8],
 	"debris": ["tri", "lichen_rock", 1.1, 0.5, 1.9, 0.21, 0.75],
-	"roof": ["tri", "grey_roof_tiles", 1.2, 0.7, 0.65, 0.17, 0.5], "tiles": ["tri", "grey_roof_tiles", 1.2, 0.7, 0.7, 0.18, 0.45],
-	"eave": ["tri", "grey_roof_tiles", 1.2, 0.7, 0.8, 0.18, 0.45], "ridge": ["tri", "grey_roof_tiles", 1.2, 0.7, 0.7, 0.19, 0.5],
-	"ground": ["ground", "brown_mud_03", 3.0, 0.8, 0.9, 0.21, 0.85], "paddy_bed": ["ground", "brown_mud_03", 3.0, 1.0, 0.5, 0.10, 0.9],
-	"tree": ["tri", "chinese_cedar_bark", 1.0, 0.45, 0.9, 0.15, 0.8], "twigs": ["tri", "chinese_cedar_bark", 1.0, 0.0, 0.6, 0.09, 0.95], "mud": ["ground", "brown_mud_03", 2.0, 0.8, 1.0, 0.16, 0.6],
+	"roof": ["tri", "lichen_rock", 1.5, 0.7, 0.45, 0.17, 0.5], "tiles": ["tri", "lichen_rock", 1.5, 0.65, 1.15, 0.18, 0.45],
+	"eave": ["tri", "lichen_rock", 1.1, 0.65, 1.1, 0.18, 0.45], "ridge": ["tri", "lichen_rock", 1.3, 0.65, 0.95, 0.19, 0.5],
+	"ground": ["ground", "brown_mud_03", 3.0, 0.6, 0.9, 0.21, 0.85], "paddy_bed": ["ground", "brown_mud_03", 3.0, 1.0, 0.5, 0.10, 0.9],
+	"tree": ["tri", "chinese_cedar_bark", 1.0, 0.45, 0.9, 0.15, 0.8], "twigs": ["tri", "chinese_cedar_bark", 1.0, 0.0, 0.6, 0.09, 0.95], "mud": ["ground", "brown_mud_03", 2.0, 0.35, 1.0, 0.16, 0.6],
 }
 ## 远处的东西是雾里的影子，拿身后那块天垫底：[剩几成亮（1 = 和天一样，看不见）, 雾淹到多高, 往上几米才全露出来, 纹有多粗]
 const FAR: Dictionary[String, Array] = {
@@ -75,6 +75,7 @@ func build() -> void:
 	_mist()
 	_drips()
 	_spray()
+	_creep()
 	_shaft()
 
 
@@ -331,6 +332,8 @@ func _models() -> void:
 	for m: MeshInstance3D in near.find_children("*", "MeshInstance3D", true, false):
 		var n: String = str(m.name)
 		m.material_override = _mat(NEAR.get(n, ["tri", "lichen_rock", 1.8, 0.6, 1.0, 0.3, 0.6]), n == "paving")
+		if n in ["roof", "tiles", "ridge"]:
+			(m.material_override as ShaderMaterial).set_shader_parameter("no_fire", 1.0)      # 灯在檐下，照不到屋面上头
 		# 灯一晃，六面的影子每帧都得重画，所以只让挡得住光的大件投影子
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		if n in ["roof", "debris"]:
@@ -668,6 +671,7 @@ uniform vec3 lamp;
 uniform float tone = 0.10;           // 水汽多亮
 uniform float thick = 0.7;           // 最浓的地方盖住几成
 uniform float big = 1.0;             // 团有多大
+uniform float least = 0.0;           // 最稀的地方也剩几成
 varying vec3 w;
 void vertex() {
 	w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -680,13 +684,14 @@ void fragment() {
 	float ends = smoothstep(0.0, 0.10, UV.x) * smoothstep(0.0, 0.10, 1.0 - UV.x);
 	float d = distance(w, lamp);
 	ALBEDO = vec3(tone) + vec3(1.0, 0.60, 0.26) * 0.20 / (1.0 + d * d * 0.8);
-	ALPHA = thick * pow(1.0 - up, 1.3) * smoothstep(0.0, 0.16, UV.y) * smoothstep(0.12, 0.62, n) * ends;
+	ALPHA = thick * pow(1.0 - up, 1.3) * smoothstep(0.0, 0.16, UV.y) * max(smoothstep(0.12, 0.62, n), least) * ends;
 }
 """)
-	# [从哪到哪（下沿）, 上沿在哪：高多少、退后多少, 多亮, 多浓, 团多大]
+	# [从哪到哪（下沿）, 上沿在哪：高多少、退后多少, 多亮, 多浓, 团多大, 最稀的地方剩几成]
 	for q: Array in [
-			[Vector3(-10.2, 0.01, -0.22), Vector3(9.2, 0.01, -0.22), Vector3(0.0, 0.98, -0.62), 0.150, 0.85, 1.0],
+			[Vector3(-10.2, 0.01, -0.22), Vector3(9.2, 0.01, -0.22), Vector3(0.0, 0.98, -0.62), 0.158, 0.90, 1.0, 0.45],
 			[Vector3(-14.6, -0.15, -4.3), Vector3(-5.6, -0.15, -4.3), Vector3(0.0, 2.9, -0.3), 0.165, 0.62, 1.7],      # 枯树脚下的地气：人走到树前头，树干不能跟人糊在一起
+			[Vector3(-17.6, 0.01, -0.45), Vector3(-8.4, 0.01, -0.45), Vector3(0.0, 1.15, -0.6), 0.150, 0.78, 1.4, 0.4],     # 房间左头：身后只有黑泥地，刀压低了会看不见
 			[Vector3(-2.5, 6.30, -3.76), Vector3(1.75, 6.28, -3.76), Vector3(0.0, 0.34, 0.0), 0.075, 0.75, 0.6],
 			[Vector3(-5.2, 3.80, -0.16), Vector3(3.3, 3.72, -0.16), Vector3(0.0, 0.26, 0.0), 0.060, 0.60, 0.6]]:
 		var a: Vector3 = q[0]
@@ -707,10 +712,50 @@ void fragment() {
 		sm.set_shader_parameter("tone", q[3])
 		sm.set_shader_parameter("thick", q[4])
 		sm.set_shader_parameter("big", q[5])
+		sm.set_shader_parameter("least", q[6] if q.size() > 6 else 0.0)
 		m.material_override = sm
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		m.layers = L_FAR
 		add_child(m)
+
+
+## 薄薄一层漫过路面的雾：台基脚下那条水汽到路边就断了，断口是一条笔直的黑线，拿它一团一团地打散。贴着地，只盖得住鞋底。
+func _creep() -> void:
+	var m: ShaderMaterial = ShaderMaterial.new()
+	m.shader = _shader("""
+shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never;
+uniform sampler2D clouds : repeat_enable, filter_linear_mipmap;
+uniform vec3 lamp;
+varying vec3 w;
+void vertex() {
+	w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+	// 镜头差不多是贴着地看过去的，纵深压扁到八分之一：团要顺着纵深拉长，看上去才是圆的一团
+	vec2 p = vec2(w.x * 0.115 + TIME * 0.020, w.z * 0.022);
+	float n = texture(clouds, p).r * 0.6 + texture(clouds, p * vec2(2.3, 2.6) + vec2(TIME * 0.018, 0.37)).r * 0.4;
+	float z = UV.y;                                                   // 0 = 台基那边，1 = 水边
+	float reach = mix(0.18, 1.05, smoothstep(0.34, 0.74, n));         // 每一处漫出来多远不一样
+	float body = 1.0 - smoothstep(reach * 0.35, reach, z);
+	float ends = smoothstep(0.0, 0.08, UV.x) * smoothstep(0.0, 0.25, 1.0 - UV.x);
+	float d = distance(w, lamp);
+	ALBEDO = vec3(0.135) + vec3(1.0, 0.60, 0.26) * 0.12 / (1.0 + d * d * 0.8);
+	ALPHA = 0.66 * body * (0.55 + 0.45 * n) * smoothstep(0.0, 0.16, z) * ends;
+}
+""")
+	m.set_shader_parameter("clouds", _clouds)
+	m.set_shader_parameter("lamp", LAMP_AT)
+	var qm: PlaneMesh = PlaneMesh.new()
+	qm.size = Vector2(26.0, 2.9)
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	mi.name = "漫过路面的雾"
+	mi.mesh = qm
+	mi.material_override = m
+	mi.position = Vector3(-4.6, 0.055, 0.75)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.layers = L_FAR
+	add_child(mi)
 
 
 ## 塌掉的屋角漏下来的冷光：几条斜的亮气，和逆光一个方向，落在碎瓦上。比灯暗得多。

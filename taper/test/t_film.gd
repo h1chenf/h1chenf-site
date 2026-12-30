@@ -16,7 +16,7 @@ class NoWrite extends "res://core/picks.gd":
 func run(t: Node) -> void:
 	var m: Node3D = t.main
 	var vp: Viewport = m.get_viewport()
-	var before: Array = [vp.scaling_3d_scale, vp.msaa_3d, vp.screen_space_aa, vp.use_taa, vp.positional_shadow_atlas_size, m.cam.attributes, m.ink._gold.albedo_color]
+	var before: Array = [vp.scaling_3d_scale, vp.msaa_3d, vp.screen_space_aa, vp.use_taa, vp.positional_shadow_atlas_size, m.cam.attributes, m.ink._gold.albedo_color, Engine.max_fps]
 	var helped: bool = m.hud.help
 	var real: RefCounted = m.picks
 	var spy: NoWrite = NoWrite.new()
@@ -43,6 +43,14 @@ func run(t: Node) -> void:
 				seen += 1
 				old += int(sm.shader == FLAT or sm.shader == MELT)
 	t.ok(seen > 0 and old == 0, "鹤身上也都换了", [seen, old])
+	# 挨刀：身子一直是黑的，轮廓炸开一圈毛边，几格就收回去
+	var crane: Node3D = m.foes()[0]
+	var skin: ShaderMaterial = crane.figure._ink
+	crane._flash = 3.0
+	await t.ticks(2)
+	var out: float = skin.get_shader_parameter("burst")
+	await t.ticks(12)
+	t.ok(out == room.skin.BURST and skin.get_shader_parameter("burst") == 0.0 and room.skin._torn.is_empty(), "鹤挨刀那几格轮廓炸开，过后收干净", [out, skin.get_shader_parameter("burst")])
 	# 每样效果单独关、再开，不报错；档位来回换
 	var look: Node = room.look
 	var was: Dictionary = look.on.duplicate()
@@ -58,17 +66,19 @@ func run(t: Node) -> void:
 	look.on["天幕"] = true
 	look.apply()
 	t.ok(gone and dome.visible, "飘着云的天幕能单独关开")
-	for i: int in look.TIERS.size():
-		look.tier = i
-		look.apply()
-		await t.ticks(1)
+	t.ok(not look.on["景深"], "1060 档平时不虚化")
+	look.to_tier(1)
+	await t.ticks(1)
+	var deep: bool = look.on["景深"]
+	look.to_tier(0)
+	await t.ticks(1)
+	t.ok(deep and look.on == was, "换到高档虚化开着，换回来又关了", look.on)
 	for p: Array in look.STYLE:
 		look.style[p[0]] = not p[2]
 	look.apply()
 	t.ok(room.stage.kit.surfaces[0].get_shader_parameter("fire_color") == 1.0, "“火光带出本色”这个开关传到了材质上")
 	for p: Array in look.STYLE:
 		look.style[p[0]] = p[2]
-	look.tier = 0
 	look.apply()
 	# 水田倒影：开着有一台反过来的机位，关了就拆掉，来回开关不留东西；量帧从头到尾走得完
 	if room.stage.get("water") != null:
@@ -125,5 +135,5 @@ func run(t: Node) -> void:
 	await t.put(0.0)
 	t.ok(m.hero.figure.ink.shader == FLAT, "出了试验房，主角的材质换回原样")
 	t.ok(m.hud.help == helped, "按键说明也还原了")
-	t.ok([vp.scaling_3d_scale, vp.msaa_3d, vp.screen_space_aa, vp.use_taa, vp.positional_shadow_atlas_size, m.cam.attributes, m.ink._gold.albedo_color] == before, "渲染的开关也都还原了")
+	t.ok([vp.scaling_3d_scale, vp.msaa_3d, vp.screen_space_aa, vp.use_taa, vp.positional_shadow_atlas_size, m.cam.attributes, m.ink._gold.albedo_color, Engine.max_fps] == before, "渲染的开关也都还原了")
 	m.picks = real

@@ -2,7 +2,7 @@ extends RefCounted
 ## 拍图：云端和不想弹窗口的时候用。用法（要能渲染，不能 --headless）：
 ##   godot --path taper --rendering-method forward_plus --resolution 1920x1080 -- --room=film --script=res://rooms/film/shoot.gd --out=<文件夹>
 ##     [--wait=格数] [--hero=x] [--foe=x] [--nofoe] [--panel] [--clean] [--act=attack,parry…] [--lead=提前几格按] [--cam=0|1|2]
-##     [--sun=x,y,z] [--fire] [--measure] [--name=文件名] [--strip=张数] [--every=隔几格] [--at=x,x,…] [--spark] [--shots] [--fight=秒] [--quick] [--reel=张数]
+##     [--sun=x,y,z] [--fire] [--measure] [--name=文件名] [--strip=张数] [--every=隔几格] [--at=x,x,…] [--spark] [--shots] [--fight=秒] [--play] [--quick] [--reel=张数]
 ## --clean 收掉界面只留画面；--panel 留着渲染开关那张表。
 ## 量帧的三样都写进 量帧.txt：--measure 每样效果量一遍；--shots 三种镜头、几个位置各量一回，各拍一张；--fight 假人和鹤真打这么多秒，记每一帧。
 ## --strip 连着拍：出招以后每隔几格拍一张，每张另存一张“人、刀、敌人各占哪儿”的图（<名字>_01_位.png），
@@ -68,11 +68,11 @@ func run(m: Node3D) -> void:
 		say.append("从双击到布景站好、画出第一帧：%.1f 秒" % born)
 		if a.has("measure"):
 			await look.measure()
-			say = look.report
+			say.append_array(look.report.slice(look.heading().size() - 1))
 		if a.has("shots"):
 			say.append_array(await _shots(m, dir))
 		if a.has("fight"):
-			say.append_array(await _fight(m, float(a["fight"])))
+			say.append_array(await _fight(m, float(a["fight"]), a.has("play")))
 		var f: FileAccess = FileAccess.open(dir.path_join("量帧.txt"), FileAccess.WRITE)
 		f.store_string("\n".join(say) + "\n")
 		f.close()
@@ -194,6 +194,7 @@ func _reel(m: Node3D, dir: String, n: int, name_: String) -> void:
 	RenderingServer.render_loop_enabled = false
 	var bot: RefCounted = Bot.new(m.hero, m.foes()[0], "fight")
 	var got: int = 0
+	var cuts: int = 0                        # 砍中的最多占一半，留几张给架住和挨打
 	var since: int = GAP
 	var tick: int = 0
 	while got < n and tick < 60 * 120:
@@ -205,10 +206,13 @@ func _reel(m: Node3D, dir: String, n: int, name_: String) -> void:
 			m.home()
 			bot = Bot.new(m.hero, m.foes()[0], "fight")
 		bot.think()
+		while cuts * 2 >= n and "砍中" in said:
+			said.erase("砍中")               # 别换成新的一份：上面三个信号往这一份里添
 		if said.is_empty() or since < GAP:
 			said.clear()
 			continue
 		var what: String = said[0]
+		cuts += int(what == "砍中")
 		await m.get_tree().physics_frame     # 再走一格：火星正亮，刀正在里头
 		said.clear()
 		since = 0
@@ -251,8 +255,8 @@ func _shots(m: Node3D, dir: String) -> PackedStringArray:
 	return say
 
 
-## 假人和鹤一场接一场真打，每一帧都记。
-func _fight(m: Node3D, secs: float) -> PackedStringArray:
+## 假人和鹤一场接一场真打，每一帧都记。平常是不限帧地量显卡；--play 照玩的时候那样等屏幕、限帧，看会不会卡。
+func _fight(m: Node3D, secs: float, play: bool) -> PackedStringArray:
 	var look: Node = m.room.look
 	var Bot: GDScript = load("res://test/bot.gd")
 	var bot: RefCounted = null
@@ -261,12 +265,14 @@ func _fight(m: Node3D, secs: float) -> PackedStringArray:
 	var whole: Array[float] = []
 	var cpu: Array[float] = []
 	var think: Array[float] = []
-	var slow: PackedStringArray = []     # 哪几帧卡了一下：[第几秒, 多长]
+	var slow: PackedStringArray = []     # 哪几帧卡了一下，那会儿在干什么
+	var late: int = 0
 	_lens(m, -1)
 	m.home()
 	m.slow_ok = true
 	m.set_physics_process(true)
-	look.rush(true)
+	if not play:
+		look.rush(true)
 	for k: int in 60:
 		await m.get_tree().process_frame
 	var from: int = Time.get_ticks_usec()
@@ -280,8 +286,11 @@ func _fight(m: Node3D, secs: float) -> PackedStringArray:
 		var c: Vector2 = look.cpu_frame()
 		cpu.append(c.x)
 		think.append(c.y)
-		if now - last > 16700 and slow.size() < 40:
-			slow.append("第 %.1f 秒 %.0f" % [(now - from) / 1000000.0, (now - last) / 1000.0])
+		if now - last > 17500:
+			late += 1
+			if slow.size() < 60:
+				slow.append("第 %.1f 秒 %.0f（显卡 %.1f，排画面 %.1f，走了 %d 格，鹤 %s）" % [(now - from) / 1000000.0, (now - last) / 1000.0, gpu[-1], c.x,
+					Engine.get_physics_frames() - tick, m.foes()[0].state if not m.foes().is_empty() else "没了"])
 		last = now
 		if Engine.get_physics_frames() == tick:
 			continue
@@ -293,9 +302,10 @@ func _fight(m: Node3D, secs: float) -> PackedStringArray:
 			games += 1
 			bot = Bot.new(m.hero, m.foes()[0], "poke" if games % 2 == 1 else "fight")
 		bot.think()
-	look.rush(false)
+	if not play:
+		look.rush(false)
 	bot.done()
-	return ["", "真打 %.0f 秒，%d 场，一共 %d 帧：显卡 %.2f 毫秒，一百帧里最慢的 %.2f，最慢的一帧 %.2f；整帧 %.2f，一百帧里最慢的 %.2f，最慢的一帧 %.2f" % [secs, games, gpu.size(),
+	return ["", ("照玩的时候那样打 " if play else "真打 ") + "%.0f 秒，%d 场，一共 %d 帧：显卡 %.2f 毫秒，一百帧里最慢的 %.2f，最慢的一帧 %.2f；整帧 %.2f，一百帧里最慢的 %.2f，最慢的一帧 %.2f" % [secs, games, gpu.size(),
 		look.mid(gpu), look.mid(gpu, 0.99), look.mid(gpu, 1.0), look.mid(whole), look.mid(whole, 0.99), look.mid(whole, 1.0)],
 		"处理器：排画面 %.2f 毫秒（最慢 %.2f），一格的逻辑和物理 %.2f 毫秒（最慢 %.2f）" % [look.mid(cpu), look.mid(cpu, 0.99), look.mid(think), look.mid(think, 0.99)],
-		"整帧超过 16.7 毫秒的：%d 帧　%s" % [slow.size(), "，".join(slow)]]
+		"卡过一格以上的（整帧超过 17.5 毫秒）：%d 帧" % late, "\n".join(slow)]

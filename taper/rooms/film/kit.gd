@@ -13,7 +13,7 @@ const S_FLAME: Shader = preload("res://rooms/film/shade/flame.gdshader")
 ## 每套贴图没到货时先顶着的颜色（屏幕上的灰度）和糙度。套名就是它在 Poly Haven 上的原名，清单见 素材来源.md
 const STAND_IN: Dictionary[String, Array] = {
 	"monastery_stone_floor": [0.30, 0.6], "large_grey_tiles": [0.34, 0.6], "lichen_rock": [0.34, 0.85], "mossy_rock": [0.27, 0.85],
-	"rough_wood": [0.22, 0.75], "marble_cliff_05": [0.33, 0.9], "chinese_cedar_bark": [0.20, 0.9], "grey_roof_tiles": [0.22, 0.7], "brown_mud_03": [0.20, 0.8],
+	"rough_wood": [0.22, 0.75], "marble_cliff_05": [0.33, 0.9], "chinese_cedar_bark": [0.20, 0.9], "brown_mud_03": [0.20, 0.8],
 }
 
 var surfaces: Array[ShaderMaterial] = []     ## 所有石头木头地面的材质，一起调“火光带出本色”“淋湿几成”
