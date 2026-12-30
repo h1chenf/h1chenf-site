@@ -145,15 +145,6 @@ func _aim(s: Dictionary) -> void:
 	else:
 		sun.look_at_from_position(Vector3.ZERO, KEY_DIR)
 	post.visible = bool(s.get("film", true))
-	# 只看料子："bare": true = 没雾、没胶片、身后一片平灰，光从 sun_dir 斜着擦过来，凹凸有没有一眼看得出
-	var bare: bool = bool(s.get("bare", false))
-	env.background_mode = Environment.BG_COLOR if bare else Environment.BG_SKY
-	env.background_color = Color(0.12, 0.12, 0.12)
-	env.volumetric_fog_enabled = not bare
-	env.fog_enabled = not bare
-	env.ambient_light_energy = 0.35 if bare else 1.7
-	if bare:
-		post.visible = false
 	if rain == null and s.get("rain", false):
 		rain = Rain.new(3600)
 		rain.cover(-16.0, 16.0)

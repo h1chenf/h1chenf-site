@@ -20,13 +20,13 @@
    "far": {
     "key_gain": 0.06,
     "sheen": 0.2,
-    "haze": 0.4,
-    "haze_foot": 0.2,
+    "haze": 0.28,
+    "haze_foot": 0.0,
     "haze_from": -6.0,
     "haze_high": 3.0,
-    "haze_light": 0.205,
-    "haze_deep": 0.13,
-    "haze_front": -5.6
+    "haze_light": 0.213,
+    "haze_deep": 0.21,
+    "haze_front": -5.7
    },
    "shadow": false
   },
