@@ -67,7 +67,7 @@ main > section { position: relative; }
 .climb { padding: 30svh 0 0; }
 .climb::before { content: ""; position: absolute; inset: 0 0 auto; height: 62svh; background: linear-gradient(var(--ink) 8%, transparent); pointer-events: none; }
 .stop { position: relative; display: flex; align-items: center; min-height: 100svh; padding: 0 var(--edge); }
-.stop::before { content: ""; position: absolute; z-index: -1; inset: 0; background: linear-gradient(90deg, rgb(5 5 5 / .74), rgb(5 5 5 / .5) 22%, transparent 44%), linear-gradient(270deg, rgb(5 5 5 / .62), transparent 13%); }
+.stop::before { content: ""; position: absolute; z-index: -1; inset: 0; background: linear-gradient(90deg, rgb(5 5 5 / .76), rgb(5 5 5 / .64) calc(var(--edge) + 330px), transparent calc(var(--edge) + 580px)), linear-gradient(270deg, rgb(5 5 5 / .62), transparent 13%); }      /* 压暗的宽度跟着字走，小节名底下总够暗 */
 .stop > div { width: min(440px, 100%); }
 .stop h2 a { display: grid; gap: 22px; width: fit-content; }
 .stop .no { height: clamp(44px, 5vw, 70px); transition: color .3s; }
