@@ -102,11 +102,22 @@ func _shop() -> void:
 	t.ok(crown > 2.6 and crown < m.room.TALL, "跳到最高，头也不插进顶里", crown)
 	await _vault()
 	t.ok(m.cam.shot == m.cam.PLAY, "出了门，镜头回到平时", m.cam.shot)
-	await t.put(10.1)
-	h.hp = 2
-	await t.tap("up")
-	await t.ticks(50)
-	t.ok(m.room_id == "shop" and h.is_on_floor() and h.position.x > 3.0 and h.facing == -1 and h.hp == 2, "亮着的窗下按上，翻回屋里", [m.room_id, h.position, h.facing, h.hp])
+	for held: bool in [false, true]:
+		await t.put(10.1)
+		h.hp = 2
+		if held:
+			h.blade.hold(true)
+			h._keep = Nums.SHEATHE
+			await t.ticks(4)
+		await t.tap("up")
+		await t.ticks(5)
+		t.ok(m.room_id == "village" and h._still == "up_out" and m._black.color.a < 0.5, "亮着的窗下按上，先转过身走过去", [m.room_id, h._still, m._black.color.a])
+		await t.ticks(m.DOOR[0] + m.DOOR[1] - 4)
+		var toe: float = h.position.y + h.figure.position.y + h.figure.bone_at("toe_R").y - m.room.SILL
+		t.ok(m.room_id == "shop" and h.vault_t > 0 and absf(toe) < 0.03 and m._black.color.a > 0.9, "亮起来的时候，他正踩着窗台往屋里跨", [m.room_id, h.vault_t, toe, m._black.color.a])
+		await t.ticks(50)
+		t.ok(m.room_id == "shop" and h.is_on_floor() and h.position.x > 3.0 and h.position.x < 4.2 and h.facing == -1 and h.hp == 2 and h.vault_t < 0 and h.collision_mask == 1, "落到屋里，站在窗跟前，血没变", [m.room_id, h.position, h.facing, h.hp])
+		t.ok(h.blade.held == held or h.blade.part != "", "刀照旧，在手里的还在手里", [h.blade.held, h.blade.part])
 	var bad: Array = []
 	for c: Array in [["chuanzhen", 3.6, 1], ["yishan", 3.9, 1], ["yishan", -3.8, -1], ["liebei", 3.9, 1], ["feisuo", 0.0, -1], ["fanyao", 4.1, 1], ["jinghong", 0.0, 1], ["fanyao", -4.0, -1]]:
 		for up: int in [0, 8]:

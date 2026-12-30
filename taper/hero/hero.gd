@@ -202,6 +202,21 @@ func climb(at: Vector2) -> void:
 	_jumping = true
 
 
+## 从外头翻进来，窗台正中在 at，往 dir 那边：亮起来的时候脚已经踩在窗台上，接着跨下来，落到屋里。
+func climb_in(at: Vector2, dir: int) -> void:
+	facing = dir
+	_sill = at
+	_out = true
+	_off = Vector2.ZERO
+	vault_t = int(_vault_clip()["sill"]["cross"])
+	collision_mask = 0
+	var to: Vector2 = _vault_at(vault_t)
+	position = Vector3(to.x, to.y, 0.0)
+	_take("vault", 0, 0)
+	_draw()
+	_was_at = _now_at
+
+
 # ---------------- 一格 ----------------
 
 func step() -> void:
@@ -514,7 +529,7 @@ func _appear(id: String) -> void:
 	_was_at = _now_at
 
 
-## 从石阶换房间：转过身，朝石阶走进去，正走着、跑着的边转边停。way = up 往里上，down 往外下。正闪着、架着刀的来不及转，由他去。
+## 从石阶、从亮着的窗换房间：转过身，朝那儿走进去，正走着、跑着的边转边停。way = up 往里，down 往外。正闪着、架着刀的来不及转，由他去。
 func leave(way: String) -> void:
 	if busy() or not mv.is_empty() or parry_pose > 0:
 		return
