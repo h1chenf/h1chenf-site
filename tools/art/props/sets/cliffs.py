@@ -44,6 +44,13 @@ SETS = {
     'zc_cliff_o': dict(size=2048, rays=6, pieces=[
         dict(src='cliff_o', reach=0.09, faces=18000, dense=NEAR, step=0.026, far=2.6, careful=True, see=SEE, rain=FALL),
     ]),
+    # 吊桥第二对桥头：左岸石板斜着往沟里栽，右岸石层弯下去
+    'zc_cliff_p': dict(size=2048, rays=6, pieces=[
+        dict(src='cliff_p', reach=0.09, faces=18000, dense=NEAR, step=0.026, far=2.6, careful=True, see=SEE, rain=FALL, window={1: (-8.5, -0.44)}),
+    ]),
+    'zc_cliff_q': dict(size=2048, rays=6, pieces=[
+        dict(src='cliff_q', reach=0.09, faces=18000, dense=NEAR, step=0.026, far=2.6, careful=True, see=SEE, rain=FALL, window={1: (-8.5, -0.44)}),
+    ]),
     'zc_cliff_d': dict(size=2048, rays=6, pieces=[
         dict(src='cliff_d', reach=0.09, faces=18000, dense=NEAR, step=0.026, far=2.6, careful=True, see=SEE, rain=FALL, window={1: (-8.5, -0.44)}),
     ]),

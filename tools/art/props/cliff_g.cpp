@@ -5,6 +5,7 @@
 #define FLOOR_Y -8.60f
 static const box BOX = {{-3.30f, -8.60f, -2.60f}, {2.66f, -0.44f, 3.05f}};
 #include "cliff.hpp"
+#define SIDE_U 0.45f
 #include "scan.hpp"
 
 static const v3 LAY = norm(V(0.150f, 1.0f, 0.04f));
@@ -55,7 +56,7 @@ static float throat(v3 p) { return step01(0.0f, -0.35f, dot(LAY, p) + 2.05f) * s
 static float fresh(v3 p) { return 0.7f * throat(p) * step01(-0.55f, 0.05f, gn(p * 0.9f, 91)); }
 static float zone(v3 p) { return 0.10f + 0.90f * step01(0.02f, 0.26f, gn(V(p.x * 0.75f, p.y * 0.10f, p.z * 0.4f + 5.0f), 87)); }
 
-static float jaw(v3 p) { return step01(1.05f, 0.45f, len((p - V(-1.65f, -2.05f, 0.9f)) * V(0.9f, 1.2f, 0.5f))); }        // 嘴尖底下：扫描上这儿正好有个窝，长出一个像骷髅的疙瘩，按平
+static float jaw(v3 p) { return step01(1.05f, 0.45f, len((p - V(-1.65f, -2.05f, 0.4f)) * V(0.9f, 1.2f, 0.15f))); }        // 嘴尖底下：扫描上这儿正好有个窝，长出一个像骷髅的疙瘩，按平
 #define LULL(p) (V(mix(0.35f, 1.0f, step01(-1.0f, -1.9f, (p).y)), step01(-0.72f, -1.15f, (p).y), 1) * mix(1.0f, 0.12f, jaw(p)))
 #include "crag.hpp"
 static const crag& MAIN() { static const crag c("coastal_cliff_04", -4.4f, V(25.6f, 5.3f, 0), V(38.5f, 5.0f, 0), V(47.0f, 5.0f, 0), 5.0f, 5.0f, 1.10f, 0.80f, 0.26f); return c; }

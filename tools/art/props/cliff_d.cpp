@@ -5,6 +5,7 @@
 #define FLOOR_Y -8.60f
 static const box BOX = {{-2.62f, -8.60f, -2.60f}, {3.95f, -0.44f, 3.05f}};
 #include "cliff.hpp"
+#define SIDE_U 0.45f
 #include "scan.hpp"
 
 static const v3 LAY = norm(V(0.155f, 1.0f, 0.05f));
