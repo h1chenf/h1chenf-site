@@ -10,15 +10,21 @@ var h: CharacterBody3D
 var foe: Node3D
 
 
-## 假对手：木桩站得远远的，要它打就算正打着。
+## 假对手：木桩站得远远的，要它打就算正打着。hit = 这一格砍过来的。
 class Rival extends "res://foes/post.gd":
 	var on: bool = false
+	var hit: Array = []                  # 每一格砍过来的框，写法见 foe.gd
 
 	func fighting() -> bool:
 		return on
 
 	func step() -> void:
 		pass
+
+	func attacks() -> Array[Dictionary]:
+		var out: Array[Dictionary] = []
+		out.assign(hit)
+		return out
 
 
 func run(test: Node) -> void:
@@ -31,6 +37,8 @@ func run(test: Node) -> void:
 	await _rest()
 	await _rival()
 	await _change_mind()
+	await _midway()
+	await _broken()
 	await _press()
 	await _skills()
 	await _steps()
@@ -152,6 +160,124 @@ func _change_mind() -> void:
 			await t.tap(a)
 			t.ok(h.mv.get("id", "") == "pi" and h.blade.held and h.blade.part == "", "收到一半按攻击，马上劈", h.mv.get("id", ""))
 			await t.ticks(90)
+
+
+## 侧面看刀指着哪边（弧度）：0 = 身前，正的 = 往上抬。
+func _way() -> float:
+	var y: Vector3 = h.figure._sk.get_bone_global_pose(h.figure._hilt).basis.y
+	return atan2(y.y, y.x)
+
+
+## 拔（收）到第 k 格，按一下 a，走 n 格。量：[刀尖来回多转了几度, 刀尖一格最多挪几米, 刀柄一格最多挪几米, 刀进身子最多几米, 刀柄最低多高]。
+func _cut_in(part: String, k: int, a: String, n: int) -> Array[float]:
+	await t.put(-6.0)
+	foe.on = part == "draw"
+	if part == "sheathe":
+		h.blade.held = true
+		h._keep = 0
+	for w: int in 100:
+		await t.ticks(1)
+		if h.blade.part == part and h.blade.k >= k:
+			break
+	var out: Array[float] = [0.0, 0.0, 0.0, 0.0, INF]
+	var way: float = _way()
+	var tip: Vector3 = _tip()
+	var hilt: Vector3 = h.figure.bone_at("sword")
+	var turned: float = 0.0
+	t.hold(a)
+	var i: int = 0
+	while i < n:
+		await t.ticks(1)
+		if h.blade.part == "":              # 按到了：从这一格量起
+			i += 1
+			var d: float = angle_difference(way, _way())
+			turned += d
+			out[0] += absf(d)
+			out[1] = maxf(out[1], tip.distance_to(_tip()))
+			out[2] = maxf(out[2], hilt.distance_to(h.figure.bone_at("sword")))
+			out[3] = maxf(out[3], _into())
+			out[4] = minf(out[4], h.figure.bone_at("sword").y)
+		if i == 1:
+			t.release()
+		way = _way()
+		tip = _tip()
+		hilt = h.figure.bone_at("sword")
+	out[0] = rad_to_deg(out[0] - absf(turned))
+	return out
+
+
+## 拔到一半、收到一半，刀还在肩后、头顶上就按了：攻击就从那儿直接举起来砍，架刀就从那儿直接递到身前，都不先绕到前头、掉到腰上再回来。
+func _midway() -> void:
+	for part: String in ["draw", "sheathe"]:
+		var name: String = "拔" if part == "draw" else "收"
+		var cut: Array[float] = [0.0, 0.0, 0.0, 0.0, INF]
+		var block: Array[float] = [0.0, 0.0, 0.0, 0.0, INF]
+		var ids: PackedStringArray = []
+		for k: int in range(15, 38, 3) if part == "draw" else range(14, 49, 5):
+			for a: String in ["attack", "parry"]:
+				var got: Array[float] = await _cut_in(part, k, a, 7 if a == "attack" else 4)
+				var worst: Array[float] = cut if a == "attack" else block
+				for i: int in 4:
+					worst[i] = maxf(worst[i], got[i])
+				worst[4] = minf(worst[4], got[4])
+				if a == "attack" and not h.mv.get("id", "") in ids:
+					ids.append(h.mv.get("id", ""))
+		t.ok(ids == PackedStringArray(["pi"]), "%s到一半按攻击，都是劈" % name, ids)
+		t.ok(cut[0] < 20.0 and cut[1] < 0.8, "%s到一半按攻击，刀直接举起来，不先翻到身前" % name, cut)
+		t.ok(block[2] < 0.35 and block[4] > 1.15, "%s到一半按架刀，刀直接递到身前，不先掉下去" % name, block)
+		t.ok(maxf(cut[3], block[3]) < 0.03, "%s到一半按攻击、架刀，刀不从身子里穿" % name, [cut[3], block[3]])
+	foe.on = true
+	var off: float = 0.0
+	for k: int in [20, 27, 34, 41]:                          # 跑着、刀拖在身后，一松手就砍
+		await t.put(-10.0)
+		h.blade.held = true
+		t.hold("right")
+		t.hold("run")
+		await t.ticks(k)
+		t.release()
+		t.hold("attack")
+		for i: int in 30:
+			await t.ticks(1)
+			if h.mv.get("id", "") == "pi" and h.mt == 8:
+				break
+		t.release()
+		var made: Vector3 = _pose(int(h.mv["start"]) + h.mt)[h.figure._hilt].basis.y
+		off = maxf(off, rad_to_deg(absf(angle_difference(_way(), atan2(made.y, made.x)))))
+	t.ok(off < 1.0, "跑着松手就砍，砍到的那一格刀已经摆到位", off)
+	foe.on = false
+
+
+## 架重招被打开：不管刀拔到哪儿了，都不从自己身子里穿过去。
+func _broken() -> void:
+	var deep: float = 0.0
+	for held: bool in [false, true]:
+		for k: int in range(1, 6):
+			await t.put(-6.0)
+			h.blade.held = held
+			await t.ticks(2)
+			t.hold("parry")
+			await t.ticks(k)
+			t.release()
+			foe.hit = [{"id": "%s%d" % [held, k], "rect": Rect2(h.position.x - 1.0, -1.0, 2.0, 4.0), "dmg": 1, "heavy": true, "from_x": h.position.x + h.facing}]
+			await t.ticks(1)
+			foe.hit = []
+			t.ok(h.hurt_t > 0 and h._broken, "架重招，架不住")
+			for i: int in 8:
+				deep = maxf(deep, _into())
+				await t.ticks(1)
+	t.ok(deep < 0.06, "架重招被打开，刀不穿身子", deep)
+
+
+## 刀进身子多深：腰、肚子、胸、头各当一根粗棍子量。
+func _into() -> float:
+	var sk: Skeleton3D = h.figure._sk
+	var at: Callable = func(n: String) -> Vector3: return sk.get_bone_global_pose(sk.find_bone(n)).origin
+	var up: Callable = func(n: String) -> Vector3: return sk.get_bone_global_pose(sk.find_bone(n)).basis.y.normalized()
+	var deep: float = 0.0
+	for c: Array in [[at.call("hips"), at.call("spine"), 0.12], [at.call("spine"), at.call("chest"), 0.12], [at.call("chest"), at.call("neck"), 0.10], [at.call("head"), at.call("head") + up.call("head") * 0.12, 0.085]]:
+		var q: PackedVector3Array = Geometry3D.get_closest_points_between_segments(at.call("sword") + up.call("sword") * 0.10, at.call("sword") + up.call("sword") * h.figure.BLADE, c[0], c[1])
+		deep = maxf(deep, float(c[2]) - q[0].distance_to(q[1]))
+	return deep
 
 
 ## 刀背着就按攻击、架刀：和刀在手里一样快。

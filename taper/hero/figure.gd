@@ -13,6 +13,8 @@ const ARM: PackedStringArray = ["shoulder_", "uarm_", "farm_", "hand_"]
 const ON_GROUND: float = 0.05        ## 脚尖低过这么高，算踩着地
 const BLADE: float = 1.068           ## 刀从握着的地方到刀尖多长
 const SWEEP: float = 0.6             ## 刀尖贴着地绕的时候，一格最多转多少（弧度）
+const RAISED: float = 1.2            ## 刀柄高过这么多米，算是举着
+const ASIDE: float = 0.8             ## 刀从背后递到身前，路上刀尖往旁边让开多少（刀长的几成）
 
 var ink: ShaderMaterial
 var up: float = 0.0                  ## 画的时候整个人抬高多少。半空里的招，动作自己带着高度，要减掉
@@ -35,6 +37,7 @@ var _was_pos: Array[Vector3] = []    # 接招时从哪个姿势揉过来
 var _was_rot: Array[Quaternion] = []
 var _was_face: int = 1
 var _was_up: float = 0.0
+var _was_way: Vector3 = Vector3.UP   # 那时候刀尖指着哪
 var _mix: int = 0                    # 揉了几格、一共几格
 var _mix_n: int = 0
 var _leg: Array[PackedInt32Array] = []           # 右腿、左腿：大腿、小腿、脚、脚尖，在引擎里第几根
@@ -120,6 +123,18 @@ func face() -> int:
 	return _face
 
 
+## 刀柄正举在肩膀上下。
+func raised() -> bool:
+	return _global(_hilt).origin.y + up > RAISED
+
+
+## 刀尖已经朝着上头、身后，或者正从肩膀后头往外提：往身后摆刀用不着再从身前绕一圈。
+func cocked() -> bool:
+	var g: Transform3D = _global(_hilt)
+	var way: Vector3 = g.basis.y.normalized()
+	return way.y > 0.3 or way.x < -0.2 or (raised() and g.origin.x < 0.0)
+
+
 ## 换房间，人整个挪了 by 米：记着的脚印跟着挪，不然揉到一半腿会往旧房间那头伸。
 func carry(by: float) -> void:
 	_drawn_x += by
@@ -133,6 +148,7 @@ func blend(n: int) -> void:
 	_was_pos = _pos.duplicate()
 	_was_rot = _rot.duplicate()
 	var g: Array[Transform3D] = _globals(_pos, _rot)
+	_was_way = g[_hilt].basis.y.normalized()
 	for s: int in 2:
 		var at: Vector3 = g[_leg[s][2]].origin
 		_stood[s] = Vector3(_drawn_x + _face * at.x, at.y + _was_up, at.z)
@@ -145,7 +161,8 @@ func blend(n: int) -> void:
 ## 走一格，每一格都换（用户定的，不隔格）。
 ## to_up = 这一格要抬高多少。和姿势一起揉：旧姿势里还带着旧的高度，一个马上换、一个慢慢换，人就会蹿一截。
 ## over = 盖在身子上的胳膊，一段一段往上盖：[动作数据里第几格, 盖几成, 两条胳膊都换（不然只换右边和刀）]。
-func show_frame(f: int, to: int, to_up: float = 0.0, over: Array[Array] = []) -> void:
+## arms = 两条胳膊和刀照这一格摆，身子还是第 f 格的；揉的时候刀尖走最近的那条弧过去。负的 = 就照第 f 格，一节一节揉。
+func show_frame(f: int, to: int, to_up: float = 0.0, over: Array[Array] = [], arms: int = -1) -> void:
 	_mix += 1
 	_shown += 1
 	_last_face = _face
@@ -161,7 +178,12 @@ func show_frame(f: int, to: int, to_up: float = 0.0, over: Array[Array] = []) ->
 	scale.x = float(to)
 	up = to_up
 	read(f, _pos, _rot)
-	_fist = _fists(f)
+	_fist = _fists(f if arms < 0 else arms)
+	if arms >= 0:
+		for a: PackedInt32Array in _arms:
+			for b: int in a:
+				_pos[_at[b]] = _place_of(arms, b)
+				_rot[_at[b]] = _turn_of(arms, b)
 	_drawn_x = global_position.x - position.x
 	if _mix < _mix_n and _was_face != to:
 		_turn_was(to)
@@ -172,6 +194,14 @@ func show_frame(f: int, to: int, to_up: float = 0.0, over: Array[Array] = []) ->
 		for b: int in _n:
 			_pos[b] = _was_pos[b].lerp(_pos[b], k)
 			_rot[b] = _was_rot[b].slerp(_rot[b], k)
+		if arms >= 0:
+			for b: int in _arms[0]:
+				_pos[_at[b]] = _was_pos[_at[b]]
+				_rot[_at[b]] = _was_rot[_at[b]]
+			_lay(arms, k, false)
+			var end: Vector3 = goal[_hilt].basis.y
+			if _was_way.y < -0.3 and _was_way.x < 0.1 and end.y < 0.0 and end.x > 0.0:
+				_aside(sin(PI * k))
 		if on_ground:
 			_tread(goal, to_up)
 	for o: Array in over:
@@ -322,6 +352,14 @@ func _tread(goal: Array[Transform3D], to_up: float) -> void:
 		_reach(g, _leg[s], at)
 
 
+## 尖朝下、垂在背后的刀直接递到身前，路上往人右边让开一点（w 几成），不然要从身子里穿过去。
+func _aside(w: float) -> void:
+	var g: Transform3D = _global(_hilt)
+	var way: Vector3 = g.basis.y.normalized()
+	var turn: Quaternion = Quaternion(way, (way + Vector3(0.0, 0.0, ASIDE * w)).normalized())
+	_rot[_hilt] = _global(_hand).basis.get_rotation_quaternion().inverse() * turn * g.basis.get_rotation_quaternion()
+
+
 ## 刀从身后揉到身前，会从正下方过，刀尖要扎进地里：把刀往人侧面放平一点，剪影里只是短了一截。mixed = 这一格是揉出来的，不是照数据摆的。
 ## 刀快竖直的时候，往哪边歪一点点偏差就会变：一格最多转 SWEEP，慢慢绕过去，不许从人这边一下翻到那边。
 func _clear(mixed: bool) -> void:
@@ -331,7 +369,7 @@ func _clear(mixed: bool) -> void:
 	var low: bool = mixed and way.y < down and down > -1.0
 	var aim: float = atan2(way.z, way.x)
 	var off: float = wrapf(_aim - aim, -PI, PI) if _aimed == _shown - 1 and _last_face == _face and (low or _late) else 0.0
-	off = move_toward(off, 0.0, SWEEP)
+	off = move_toward(off, 0.0, SWEEP) * (1.0 - smoothstep(-0.2, 0.4, way.y))         # 刀抬过了腰就不拖着绕了
 	_late = absf(off) > 0.01
 	_aim = aim + off
 	_aimed = _shown

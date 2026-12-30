@@ -51,6 +51,7 @@ var move_log: PackedStringArray = []
 
 var _mult: float = 1.0
 var _slash: String = ""              # 平砍上一下出的是哪个，这一下换下一个
+var _wind: int = -1                  # 刀直接奔这一段第几格的样子去，走最近的那条弧，到了那一格再照着放。-1 = 照原样揉
 var _queued: bool = false            # 这一招里又按过 J
 var _want: String = ""               # 提前按的技能
 var _want_t: int = 0
@@ -341,20 +342,22 @@ func parry() -> void:
 	_parry_cd = Nums.PARRY_CD
 	parry_pose = Nums.PARRY_POSE
 	parry_n = 0
-	var up: int = 0
 	if _by == "guard" and blade.held:       # 上一下还没放下就又架：刀接着举着，别落下去再抬
-		up = figure.nearest(PackedInt32Array(range(Nums.GUARD_UP + 1)), int(moves.get_move("guard")["start"]), facing != figure.face())
-	_on_guard("guard" if blade.held else "guard_back", up, 2)
+		_on_guard("guard", figure.nearest(PackedInt32Array(range(Nums.GUARD_UP + 1)), int(moves.get_move("guard")["start"]), facing != figure.face()), 2)
+	elif blade.held and figure.raised():    # 正拔到一半、收到一半，刀还在肩上：直接递到身前，别先落到腰那儿再抬
+		_on_guard("guard", Nums.GUARD_UP, Nums.GUARD_UP, true)
+	else:
+		_on_guard("guard" if blade.held else "guard_back", 0, 2)
 	_strike_t = 0
 
 
-## 架刀的三段动作，从第 from 格放起，用 n 格揉过去。
-func _on_guard(id: String, from: int, n: int) -> void:
+## 架刀的三段动作，从第 from 格放起，用 n 格揉过去。direct = 刀走最近的那条弧过去。
+func _on_guard(id: String, from: int, n: int, direct: bool = false) -> void:
 	_keep = Nums.SHEATHE
 	blade.clear()
 	_guard = id
 	_guard_t = from
-	_take("guard", n)
+	_take("guard", n, 0 if direct else -1)
 
 
 ## 刀正在砍、还没砍到东西的那几格，不能收刀。
@@ -442,8 +445,9 @@ func _try_skill() -> void:
 # ---------------- 招式 ----------------
 
 func start(id: String, from: int = 0, mult: float = 1.0) -> void:
-	if not blade.held and id in moves.SLASH:
-		id = "pi_back"                      # 刀还背着：不管轮到哪个，拔出来就是劈
+	var cocked: bool = blade.held and from == 0 and figure.cocked()
+	if id in moves.SLASH and (not blade.held or (cocked and blade.part != "")):
+		id = "pi" if blade.held else "pi_back"          # 刀还背着，或者正拔到一半、收到一半：不管轮到哪个，先劈下来
 	var m: Dictionary = moves.get_move(id)
 	var joined: bool = not mv.is_empty() and moves.seamless(mv["id"], id, mt, from)
 	var same: bool = joined and _seg >= 0 and _open(m, from) >= 0
@@ -480,7 +484,8 @@ func start(id: String, from: int = 0, mult: float = 1.0) -> void:
 	blade.clear()
 	if not blade.held and int(m["grab"]) == 0:
 		blade.go(moves.way_out(id))         # 这一招是拿着刀编的：头几格右胳膊先把刀拔出来，再接进去
-	_take("move", 0 if joined else (int(m["blend"]) if from == 0 else 4))
+	var wind: int = int(moves.WIND.get(id, -1)) if cocked and not joined else -1
+	_take("move", 0 if joined else (maxi(int(m["blend"]), wind) if from == 0 else 4), wind)
 	mt = from
 	_first = true
 
@@ -958,7 +963,7 @@ func _take_hit(from_x: float, dmg: int, broke: bool, f: Foe) -> void:
 	blade.clear()
 	if broke:
 		blade.hold(true)
-	_take("hurt", 3)
+	_take("hurt", 3, 0 if broke else -1)
 	get_tree().call_group("sound", "play", "hurt")
 	was_hit.emit()
 	if hp <= 0:
@@ -976,9 +981,10 @@ func _die() -> void:
 
 # ---------------- 画 ----------------
 
-## 身子换给另一套动作管：从现在的样子用 n 格揉过去。
-func _take(who: String, n: int) -> void:
+## 身子换给另一套动作管：从现在的样子用 n 格揉过去。wind = 刀直接奔那一段第几格的样子去（见 _wind）。
+func _take(who: String, n: int, wind: int = -1) -> void:
 	_by = who
+	_wind = wind
 	if who != "loco":
 		loco.active = false
 	figure.blend(n)
@@ -1004,13 +1010,13 @@ func _draw() -> void:
 		var l: float = mv["lift"][mt]
 		if not mv["air"]:
 			_lift = l
-		figure.show_frame(int(mv["start"]) + mt, mface, -l if mv["air"] else 0.0, over)     # 半空的招人自己在往上走，画里抬起来的那一截要减掉
+		_pose(mv, mt, mface, -l if mv["air"] else 0.0, over)     # 半空的招人自己在往上走，画里抬起来的那一截要减掉
 	elif hurt_t > 0:
 		var h: Dictionary = moves.get_move("parry_break" if _broken else "hurt")
 		var k: int = (Nums.HURT_TICKS - hurt_t) * (2 if _broken else 1)          # 架崩那段长，放快一倍，僵的时间一样
-		figure.show_frame(int(h["start"]) + mini(k, int(h["n"]) - 1), facing)
+		_pose(h, mini(k, int(h["n"]) - 1), facing)
 	elif _by == "guard":
-		figure.show_frame(int(clip["start"]) + mini(_guard_t, int(clip["n"]) - 1), facing)
+		_pose(clip, mini(_guard_t, int(clip["n"]) - 1), facing)
 	elif loco.active:                           # 拿着刀、空着手是两套，身子一样，只差两条胳膊：刀刚拿起来（刚收好）的几格里揉过去
 		var now: int = (moves.loco_start if blade.held else moves.loco_back) + loco.id
 		if blade.swap < 1.0:
@@ -1020,6 +1026,11 @@ func _draw() -> void:
 	figure.position = Vector3(0.0, figure.up, 0.0)
 	_was_at = _now_at
 	_now_at = position + figure.position
+
+
+## 摆成这一段第 t 格的样子。
+func _pose(clip: Dictionary, t: int, to: int, to_up: float = 0.0, over: Array[Array] = []) -> void:
+	figure.show_frame(int(clip["start"]) + t, to, to_up, over, int(clip["start"]) + maxi(t, _wind) if _wind >= 0 else -1)
 
 
 ## 慢镜：两格之间的样子。k = 从上一格走到这一格的几成。
