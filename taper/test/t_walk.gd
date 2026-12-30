@@ -407,7 +407,7 @@ func _tower() -> void:
 	for i: int in 900:
 		await t.ticks(1)
 		whole += int(all.has_point(m.cam.unproject_position(World.TIP)))
-		if h.position.x >= lamp - Lamps.REACH:
+		if h.position.x >= lamp - 0.9:
 			break
 	var big: float = (m.cam.unproject_position(h.position).y - m.cam.unproject_position(h.position + Vector3.UP * Units.HERO_HEIGHT).y) / all.size.y
 	t.release()
