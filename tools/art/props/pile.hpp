@@ -4,7 +4,7 @@
 #include "cliff.hpp"
 
 struct bed_ { float top, l, r, f; };                                                    // 这一层到多高、左头、右头、前脸在哪儿
-struct leaf { float low, back; int n; bed_ b[4]; int seed; };
+struct leaf { float low, back; int n; bed_ b[7]; int seed; };
 static float leaf_d(v3 z, const leaf& s) {
 	const float e = 0.13f * (notches(z.y + 20.0f, 0.24f, s.seed) - 0.5f) + 0.20f * (notches(z.z + 20.0f + 0.3f * z.y, 0.62f, s.seed + 1) - 0.5f), g = 0.20f * (notches(z.x + 40.0f + 0.35f * z.y, 1.7f, s.seed + 2) - 0.5f);
 	float d = 9, last = 0;                                       // 上一层的顶起伏多少，这一层的底跟着起伏：不跟着，两层当中就张开一厘米的缝，格子记不住，漏成一串黑点像拉链

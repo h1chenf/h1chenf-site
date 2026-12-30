@@ -80,7 +80,7 @@ struct crag {
 	}
 	const relief& of(int k) const { return k == 1 && two ? t : s; }
 	v3 spot(int k, v3 p, float sign) const {                    // 第 k 个方向上，这一点落在图上哪儿
-		float u = k == 0 ? (sign > 0 ? -p.z : p.z) : p.x, v = k == 1 ? -p.z : p.y - mid; u /= zoom; v /= zoom;
+		p.z *= SIDE_U; float u = k == 0 ? (sign > 0 ? -p.z : p.z) : p.x, v = k == 1 ? -p.z : p.y - mid; u /= zoom; v /= zoom;
 		return V(c * u - sn * v + at[k].x - (k == 1 && two ? x1 : x0), sn * u + c * v + at[k].y, 0);
 	}
 	float lod(float width) const { return std::log2(std::fmax(width / (s.px * zoom), 1.0f)); }
@@ -141,7 +141,11 @@ static inline v3 shove(v3 p, float l) {
 	v3 n = WAY.up(p, WAY.h); STEER(p, n); const v3 q = turned(p, n), h = MAIN().push(q, n, l);
 	if (q.x == p.x && q.y == p.y && q.z == p.z) return h * LULL(p);
 	v3 x = V(1, 0, 0), y = V(0, 1, 0), z = V(0, 0, 1); turned(p, x); turned(p, y); turned(p, z);         // 掉下来的石块歪着，推的方向跟着它歪
+#ifdef LULL_ALL                                             // 歪着的石块上也照 LULL 压（不写就只管没歪的地方）
+	const v3 k = LULL(p); return V(dot(h, x) * k.x, dot(h, y) * k.y, dot(h, z) * k.z);
+#else
 	return V(dot(h, x), dot(h, y), dot(h, z));
+#endif
 }
 static inline float rock(v3 p, float l) { return MID.at(p - shove(p, l)); }
 static inline v3 aim(v3 p) { return MID.up(p - shove(p, 2.0f), 0.045f); }                                                 // 这一点原来在哪个面上：深浅从那个方向取

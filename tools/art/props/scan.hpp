@@ -76,13 +76,16 @@ struct scan {
 };
 
 // 一种扫描怎么贴：哪一张、比 keep 米大的起伏不要、放大几倍、转几度、从哪儿开始取、凹凸加几成
+#ifndef SIDE_U
+#define SIDE_U 1.0f                                           // 朝右转了六七十度的立面，镜头里横着压扁两三倍，花纹看着像竖着的毛。写成 0.4，石纹先顺着深处拉长两倍半，看过去就是圆的（镜头不转，只有正面看得见）
+#endif
 struct coat {
 	scan s; float zoom, c, sn, ox, oy, gain;
 	coat(const char* name, float keep, float zoom_ = 1, float turn = 0, float ox_ = 0, float oy_ = 0, float gain_ = 1, float stain = 0.5f)
 		: zoom(zoom_), c(std::cos(turn * 0.01745329f)), sn(std::sin(turn * 0.01745329f)), ox(ox_), oy(oy_), gain(gain_) { s.load(name); s.flatten(keep / zoom_, stain); }
 	// 从前头看是 x、y，从右边看是 -z、y，从上头看是 x、-z
 	template <class F> float three(v3 p, v3 n, F f) const {
-		v3 a = V(std::fabs(n.x), std::fabs(n.y) * 0.85f, std::fabs(n.z));
+		v3 a = V(std::fabs(n.x), std::fabs(n.y) * 0.85f, std::fabs(n.z)); p.z *= SIDE_U;
 		float m = std::fmax(a.x, std::fmax(a.y, a.z)), wx = std::pow(a.x / m, 7.0f), wy = std::pow(a.y / m, 7.0f), wz = std::pow(a.z / m, 7.0f), t = wx + wy + wz, o = 0;
 		auto at = [&](float u, float v, float dx, float dy) { u /= zoom; v /= zoom; return f(c * u - sn * v + ox + dx, sn * u + c * v + oy + dy); };
 		if (wz > 0.02f * t) o += wz * at(p.x, p.y, 0, 0);

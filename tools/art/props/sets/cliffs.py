@@ -28,6 +28,22 @@ SETS = {
     'zc_cliff_f': dict(size=2048, rays=6, pieces=[
         dict(src='cliff_f', reach=0.06, faces=14000, dense=NEAR, step=0.022, far=1.6, careful=True, see=SEE, rain=(200000, 0.022, 900, 0.998)),
     ]),
+    'zc_cliff_k': dict(size=2048, rays=6, pieces=[
+        dict(src='cliff_k', reach=0.07, faces=17000, dense=NEAR, step=0.024, far=1.8, careful=True, see=SEE, rain=(200000, 0.024, 900, 0.998)),
+    ]),
+    # 靠梯子的四面崖：铁梯、绑档梯、独木梯、绳梯
+    'zc_cliff_l': dict(size=2048, rays=6, pieces=[
+        dict(src='cliff_l', reach=0.08, faces=16000, dense=NEAR, step=0.026, far=2.6, careful=True, see=SEE, rain=FALL),
+    ]),
+    'zc_cliff_m': dict(size=2048, rays=6, pieces=[
+        dict(src='cliff_m', reach=0.08, faces=16000, dense=NEAR, step=0.026, far=2.6, careful=True, see=SEE, rain=FALL),
+    ]),
+    'zc_cliff_n': dict(size=2048, rays=6, pieces=[
+        dict(src='cliff_n', reach=0.08, faces=15000, dense=NEAR, step=0.026, far=2.6, careful=True, see=SEE, rain=FALL),
+    ]),
+    'zc_cliff_o': dict(size=2048, rays=6, pieces=[
+        dict(src='cliff_o', reach=0.09, faces=18000, dense=NEAR, step=0.026, far=2.6, careful=True, see=SEE, rain=FALL),
+    ]),
     'zc_cliff_d': dict(size=2048, rays=6, pieces=[
         dict(src='cliff_d', reach=0.09, faces=18000, dense=NEAR, step=0.026, far=2.6, careful=True, see=SEE, rain=FALL, window={1: (-8.5, -0.44)}),
     ]),
@@ -45,6 +61,9 @@ SETS = {
     ]),
     'zc_under_a': dict(size=2048, rays=6, pieces=[
         dict(src='under_a', reach=0.10, faces=9000, dense=NEAR, step=0.036, far=2.0, careful=True, see=SEE, rain=(200000, 0.034, 800, 0.998)),
+    ]),
+    'zc_under_b': dict(size=2048, rays=6, pieces=[
+        dict(src='under_b', reach=0.10, faces=8000, dense=NEAR, step=0.036, far=2.0, careful=True, see=SEE, rain=(200000, 0.034, 800, 0.998)),
     ]),
     'zc_back_a': dict(size=2048, rays=6, pieces=[
         dict(src='back_a', reach=0.25, faces=9000, dense=NEAR, step=0.075, far=4.0, careful=True, see=SEE, rain=(200000, 0.060, 700, 0.998)),
