@@ -48,8 +48,11 @@ func run(test: Node) -> void:
 
 ## 壳的四段：几次换哪一段，架刀、伤害、架住人家僵多久跟着换。
 func _shells() -> void:
-	var worn: Array = [0, 1, 8, 9, 16, 17, 60].map(func(n: int) -> String: return Nums.shell(n)["name"])
-	t.ok(worn == ["裸影", "缝腕", "缝腕", "裹躯", "裹躯", "披衣", "披衣"], "碎 1 到 8 次缝腕，9 到 16 次裹躯，17 次起披衣", worn)
+	t.ok(Nums.SHELL.map(func(row: Dictionary) -> String: return row["name"]) == ["裸影", "缝腕", "裹躯", "披衣"] and Nums.SHELL[0]["from"] == 0, "壳就这四段")
+	for i: int in range(1, Nums.SHELL.size()):          # 次数照表里的查，改了表这儿不用跟着改
+		var from: int = Nums.SHELL[i]["from"]
+		t.ok(Nums.shell(from - 1) == Nums.SHELL[i - 1] and Nums.shell(from) == Nums.SHELL[i], "碎到第 %d 次换上%s" % [from, Nums.SHELL[i]["name"]])
+	t.ok(Nums.shell(999) == Nums.SHELL[-1], "碎得再多也是最后一段")
 	var dmg: Array[float] = []
 	var daze: Array[float] = []
 	for row: Dictionary in Nums.SHELL:

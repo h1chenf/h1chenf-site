@@ -107,9 +107,9 @@ func _stitches() -> void:
 
 
 func _tear() -> void:
-	m.deaths = 9
+	m.deaths = h.Nums.SHELL[2]["from"]
 	await _face()
-	t.ok(h.hp == 6 and _whole() == [true, true, true, true, true, true], "死过九次，满血六格：三滴墨，三块她缝的", _whole())
+	t.ok(h.hp == 6 and _whole() == [true, true, true, true, true, true], "穿着裹躯，满血六格：三滴墨，三块她缝的", _whole())
 	_hurt()
 	await t.ticks(3)
 	t.ok(_whole() == [true, true, true, true, true, false], "挨一下，从右边撕起", _whole())
@@ -118,11 +118,11 @@ func _tear() -> void:
 	t.ok(_whole() == [true, true, false, false, false, false], "撕完她缝的，才洒他自己的墨", _whole())
 	m.home()
 	await t.ticks(2)
-	t.ok(h.hp == 6 and m.deaths == 9 and not hud.blood.visible, "按 Z 重来：满血，不算死，当场收掉", [h.hp, m.deaths])
+	t.ok(h.hp == 6 and m.deaths == h.Nums.SHELL[2]["from"] and not hud.blood.visible, "按 Z 重来：满血，不算死，当场收掉", [h.hp, m.deaths])
 	m.deaths = 0
 
 
-## Esc 那一页点“17 次 披衣”：当场缝上去给他看，看完收掉。
+## Esc 那一页一段一段点过去：当场缝上去给他看，看完收掉。
 func _sew() -> void:
 	m.home()
 	for row: Dictionary in h.Nums.SHELL:
