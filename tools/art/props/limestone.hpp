@@ -18,6 +18,9 @@
 #ifndef FOOT
 #define FOOT(p) (p).y
 #endif
+#ifndef SOGGY
+#define SOGGY 0.0f                   // 整块多湿几成：躺在泥水里的碎石写 0.25，正面也是黑的
+#endif
 #ifndef WETROUGH
 #define WETROUGH 0.40f               // 挂着水的地方多滑
 #endif
@@ -38,29 +41,23 @@ static float leaf_bed(v3 p) {
 	return 0.55f * gn(V(0.3f, y * 34.0f, 0.7f), 187) + 0.45f * gn(V(2.3f, y * 95.0f, 4.7f), 189);
 }
 static float lichen(v3 p, v3 n, float* rim) {
+	*rim = 0;
+	float grow = step01(-0.35f, 0.15f, n.y);
+	if (grow <= 0) return 0;
+	grow *= step01(-0.05f, 0.25f, gn(p * 2.3f + V(0, 3, 0), 217));
+	if (grow <= 0) return 0;
 	cell li = worley(p * 13.0f + V(gn(p * 34.0f, 211), gn(p * 34.0f, 212), gn(p * 34.0f, 213)) * 0.30f, 215);
 	float r = 0.14f + 0.34f * sqr(rnd(li.id)), q = li.f1 / r;
-	float w = step01(-0.05f, 0.25f, gn(p * 2.3f + V(0, 3, 0), 217)) * step01(-0.35f, 0.15f, n.y) * (rnd(mixh(li.id + 3)) < 0.62f ? 1.0f : 0.0f);
+	float w = grow * (rnd(mixh(li.id + 3)) < 0.62f ? 1.0f : 0.0f);
 	*rim = w * bell(q - 1.0f, 0.12f);
 	return w * step01(1.02f, 0.86f, q);
 }
 
-// 雨淋不淋得着：迎着雨来的方向看出去有没有东西挡着。1 敞着，0 躲在檐底下
-static float rained(v3 p, v3 n) {
-	float open = 0;
-	for (int k = 0; k < 4; k++) {
-		v3 d = norm(V(0.17f + 0.30f * ((k & 1) - 0.5f), 1.0f, 0.30f * ((k >> 1) - 0.5f))), o = p + n * std::fmax(0.010f, 0.006f - body(p));
-		float s = 0.006f; bool hit = false;
-		while (s < 0.9f) { float h = body(o + d * s); if (h < 0.0015f) { hit = true; break; } s += std::fmax(h * 0.9f, 0.007f); }
-		open += hit ? 0.0f : 0.25f;
-	}
-	return open;
-}
 // 湿到几成：淋着的、水淌过的、脚下溅着的是湿的，发黑发亮；檐底下干着，浅、糙。干湿交界往下挂一缕一缕
 static float soaked(v3 p, v3 n, float flow, float hang, float rag) {
 	float beat = rained(p, n) * sat(0.34f + 0.95f * (n.y * 0.98f + n.x * 0.17f));
 	float splash = 0.55f * step01(LOW * 1.6f, LOW * 0.3f, FOOT(p));
-	return step01(0.24f, 0.62f, beat + 0.75f * sat(flow * (1.0f + 0.5f * hang)) + splash + 0.20f * hang + 0.22f * rag);
+	return step01(0.24f, 0.62f, beat + 0.75f * sat(flow * (1.0f + 0.5f * hang)) + splash + SOGGY + 0.20f * hang + 0.22f * rag);
 }
 
 static float rock_skin(v3 p) {
@@ -71,8 +68,8 @@ static float rock_skin(v3 p) {
 	// 薄层
 	d -= (0.0020f + 0.0014f * f) * leaf_bed(p) * step01(0.95f, 0.5f, std::fabs(n.y)) * step01(-0.35f, 0.25f, gn(p * 3.1f, 119));
 	// 水窝：指头印那么大的浅凹，一片一片的
-	cell sc = worley(p * V(19, 13, 19), 107);
-	d += 0.0036f * old * step01(0.70f, 0.05f, sc.f1) * step01(-0.10f, 0.25f, gn(p * 2.7f, 109));
+	float dent = old * step01(-0.10f, 0.25f, gn(p * 2.7f, 109));
+	if (dent > 0) d += 0.0036f * dent * step01(0.70f, 0.05f, worley(p * V(19, 13, 19), 107).f1);
 	// 蚀坑：成群，不匀，边是利的
 	float where = step01(-0.10f, 0.34f, gn(p * 2.4f + V(5, 0, 0), 113) + 0.30f * gn(V(0.7f, bed(p) * 14.0f, 0.2f), 115)) * old * PITS * sore(p);
 	v3 w = p + V(gn(p * 26.0f, 121), 0.6f * gn(p * 26.0f, 122), gn(p * 26.0f, 123)) * 0.016f;
@@ -82,7 +79,7 @@ static float rock_skin(v3 p) {
 	d += 0.0016f * step01(mix(0.45f, 0.10f, where), mix(0.65f, 0.40f, where), hole3);
 	// 崩掉的小片：平的，边利
 	float chip = step01(0.10f, 0.22f, gn(p * 4.2f + V(0, 6, 2), 135));
-	d -= chip * (0.0075f * chips(p * V(1.0f, 1.3f, 1.0f), 0.060f, 137) + 0.0035f * chips(p, 0.024f, 139));
+	if (chip > 0) d -= chip * (0.0075f * chips(p * V(1.0f, 1.3f, 1.0f), 0.060f, 137) + 0.0035f * chips(p, 0.024f, 139));
 	// 裂缝：几道大的节理，走一段断一段，缝边崩了口
 	float h, c = 0;
 	for (const crack& k : CRACK) {
@@ -90,7 +87,8 @@ static float rock_skin(v3 p) {
 		c = std::fmax(c, k.open * h * bell(j, 0.0014f + 0.0036f * step01(0.0f, 0.4f, gn(p * 12.0f, k.seed + 4))));
 	}
 	d += 0.0090f * c;
-	d += 0.0030f * bell(sut(p), 0.0019f) * step01(-0.05f, 0.15f, gn(p * 2.6f, 159));
+	float line = step01(-0.05f, 0.15f, gn(p * 2.6f, 159));
+	if (line > 0) d += 0.0030f * bell(sut(p), 0.0019f) * line;
 	// 细麻面
 	d += (0.0017f * old + 0.0007f) * fbm(p * 44.0f, 4, 161, 0.68f) + 0.0006f * gn(p * 230.0f, 167);
 	// 地衣薄薄一层壳
