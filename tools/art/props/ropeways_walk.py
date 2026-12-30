@@ -1,8 +1,9 @@
 """走的线：从烘好的吊桥、栈道模型上量出来，给摆房间的人放碰撞用。样子会晃，碰撞照这条线，不晃。
   ../.venv/bin/python ropeways_walk.py [模型文件夹] [出到哪个 .json]
-每一座：line = 一串 (左右, 高低)，踩的面，照模型自己的原点；holes = 板没了的地方从哪儿到哪儿（宽过 25 厘米才写）。
+每一座：line = 一串 (左右, 高低)，踩的面，照模型自己的原点；deck = 头一块板从哪儿起、末一块到哪儿；
+holes = 中间板没了的地方从哪儿到哪儿（宽过 25 厘米才写）。
 梯子没有面，climb = 爬的那条线两头各在哪 (左右, 高低, 前后)，step = 一级大概多高。"""
-import json, struct, sys
+import json, struct, sys, warnings
 import numpy as np
 from ropeways import OUT, SETS
 
@@ -56,27 +57,30 @@ def line(name, T):
     T = T[n[:, 1] > .35 * np.linalg.norm(n, axis=1)]
     xs = np.arange(x0 + .02, x1, .04)
     room = .30 if name == 'zc_gallery_up2' else .22
-    y = np.array([np.nanmedian([top_at(T[(T[:, :, 0].min(1) <= x) & (T[:, :, 0].max(1) >= x)], x, z, want(x) - room, want(x) + room) for z in (-.30, -.15, 0, .15, .30)] + [np.nan]) if True else 0 for x in xs])
+    lo, hi = T[:, :, 0].min(1), T[:, :, 0].max(1)
+    y = np.array([np.nanmedian([top_at(T[(lo <= x) & (hi >= x)], x, z, want(x) - room, want(x) + room) for z in (-.30, -.15, 0, .15, .30)]) for x in xs])
     holes, i = [], 0
     while i < len(xs):
         k = i
         while k < len(xs) and np.isnan(y[k]):
             k += 1
-        if k > i and xs[min(k, len(xs) - 1)] - xs[i] > .25:
-            holes.append([round(float(xs[i]) - .02, 2), round(float(xs[min(k, len(xs) - 1)]) - .02, 2)])
+        if i and k < len(xs) and xs[k] - xs[i] > .25:
+            holes.append([round(float(xs[i]) - .02, 2), round(float(xs[k]) - .02, 2)])
         i = max(k, i + 1)
     ok = ~np.isnan(y)
+    deck = [round(float(xs[ok][0]) - .02, 2), round(float(xs[ok][-1]) + .02, 2)]
     y = np.interp(xs, xs[ok], y[ok])
     if name == 'zc_gallery_up2':                                            # 一级一级的，照原样给
         keep = np.r_[True, np.abs(np.diff(y)) > .03, True][:len(xs)] | np.r_[np.abs(np.diff(y)) > .03, True]
-        return [[round(float(a), 2), round(float(b), 3)] for a, b in zip(xs[keep], y[keep])], holes
+        return [[round(float(a), 2), round(float(b), 3)] for a, b in zip(xs[keep], y[keep])], deck, holes
     step = .5
     px = np.arange(x0, x1 + .01, step)                                       # 板高低不平，半米取一个点，取附近的中间数，走起来不磕
     py = [float(np.median(y[np.abs(xs - x) < .32])) for x in px]
-    return [[round(float(a), 2), round(b, 3)] for a, b in zip(px, py)], holes
+    return [[round(float(a), 2), round(b, 3)] for a, b in zip(px, py)], deck, holes
 
 
 if __name__ == '__main__':
+    warnings.simplefilter('ignore')
     src = sys.argv[1] if len(sys.argv) > 1 else OUT + '/kit/models'
     out = {}
     for name in SETS:
@@ -84,9 +88,9 @@ if __name__ == '__main__':
             out[name] = CLIMB[name]
         elif name in HALF or name in FLAT:
             try:
-                l, h = line(name, read('%s/%s.glb' % (src, name)))
+                l, d, h = line(name, read('%s/%s.glb' % (src, name)))
             except FileNotFoundError:
                 continue
-            out[name] = dict(line=l, holes=h)
+            out[name] = dict(line=l, deck=d, holes=h)
     s = '{\n' + ',\n'.join('  %s: %s' % (json.dumps(k), json.dumps(v)) for k, v in out.items()) + '\n}\n'
     (open(sys.argv[2], 'w').write(s) if len(sys.argv) > 2 else print(s))
