@@ -1,5 +1,5 @@
 import json,glob,os
-P='/tmp/sfx/page/'; M=dict(rain={},step={},hit={},body={},foe={},cue={},size={})
+P='/tmp/sfx/page/'; M=dict(rain={},step={},hit={},body={},foe={},cue={},act={},bed={},size={})
 for f in glob.glob(P+'m_*.json'):
     for k,v in json.load(open(f)).items(): M[k].update(v)
 for f in sorted(glob.glob(P+'audio/*.mp3')): M['size'][os.path.basename(f)[:-4]]=os.path.getsize(f)

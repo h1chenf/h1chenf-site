@@ -45,9 +45,18 @@ elif job=='foes':          # 两只怪，外加跟游戏共用的那张时间表
     pos=sprite(I,'foes'); i=0; M['foe']={}
     for k,g,n,key in T: M['foe'][k]=dict(db=g,k=key,at=pos[i:i+n]); i+=n
     M['cue']=dict(w=C.WAVER,c=C.CRANE,bead=C.BEAD,always=C.FADE['always'],fade=C.FADE['ticks'],lw=C.LEN_W,lc=C.lens())
+elif job=='acts':          # 第五批：拔刀收刀、闪、跳、灯、翻窗、菜单，外加落在木板上的。轻重、提前多少跟给游戏的同一张表
+    from pack5 import ACTS,LEAD; I=[]; T=[]; many=dict(menu_move=4,quick=3,menu_press=3); M['act']={}
+    for k,v in ACTS.items(): ps=sorted(glob.glob(f"{F}{v['dir']}/{v['nm']}_*.wav"))[:many.get(k,2)]; T.append((k,L[v['dir'].split('_',1)[1]],len(ps),{a.rstrip('_'):b for a,b in LEAD.items()}.get(k,0.))); I+=ps
+    for i,b in enumerate(('0裸影','1缝腕','2裹躯','3披衣')): ps=sorted(glob.glob(f'{F}9_落地/丁_踏木/{b}/land_*.wav'))[:2]; T.append((f'land_{i}',L['落地/丁_踏木/'+b],len(ps),.012)); I+=ps
+    pos=sprite(I,'acts'); i=0
+    for k,g,n,at in T: M['act'][k]=dict(db=g,at=pos[i:i+n],**({'lead':at} if at else {})); i+=n
+elif job=='beds':          # 风、桥底下的水、灯火，跟雨一样首尾各多带一截
+    from pack5 import BEDS,CN; M['bed']={}
+    for k,v in BEDS.items(): y=rd(f'{F}18_四周/{k}_{CN[k]}.wav'); q=smp(.25); mp3(np.r_[y[-q:],y,y[:q]],'bed_'+k,'192k'); M['bed'][k]=dict(len=round(len(y)/FS,5),db=v['db'])
 else:
-    ld=dict(a='甲_踏水',b='乙_踩实',c='丙_壳响')[job]; I=[]; T=[]
-    for t,nm in enumerate(('0裸影','1缝腕','2裹躯','4完人壳')):          # 主角四段：披衣用完人壳那套
+    ld=dict(a='甲_踏水',b='乙_踩实',c='丙_壳响',d='丁_踏木')[job]; I=[]; T=[]
+    for t,nm in enumerate(('0裸影','1缝腕','2裹躯','3披衣' if job=='d' else '4完人壳')):          # 主角四段：披衣用完人壳那套；踩木板的单做了四段
         for gait in ('walk','run'):
             for s in 'lr': ps=[f'{F}2_脚步/{ld}/{nm}/{gait}_{s}_{i}.wav' for i in (1,2)]; T.append((t,gait,s,L[f'{ld}/{nm}'])); I+=ps
     pos=sprite(I,'steps_'+job); D=[dict(db=0,walk=dict(l=[],r=[]),run=dict(l=[],r=[])) for _ in range(4)]

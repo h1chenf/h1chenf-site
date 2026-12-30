@@ -24,6 +24,7 @@ bash tools/audio/setup.sh
 | `hits.py`、`blade.py` | 第一轮的打击、剪线 |
 | `body.py` | 挥刀、挨打、碎掉、落地、灼退 |
 | `foes.py` | 落壁影和濡墨鹤，外加两种记号：灯芯爆一声是能架，水往回吸是架不住 |
+| `around.py` | 拔刀收刀、举刀、影穿、起跳、擦着刀躲开、翻窗、点灯、菜单、踩木板，还有灯火 |
 
 改味道先改每个文件开头那几张表。
 
@@ -36,8 +37,10 @@ bash tools/audio/setup.sh
 | 第二轮打铁声、砍中 | `make2.py 架刀` 或 `砍中`，`levels2.py`，`qa2.py` |
 | 挥刀、挨打、碎掉、落地、灼退 | `make3.py 挥刀`（或别的几样），`levels3.py`，`qa3.py` |
 | 落壁影、濡墨鹤 | 先出雨，挑的时候要垫着听。`make4.py`，后头能只写几样，比如 `make4.py gold stab`；`levels4.py` 定轻重。再把单听没事、连着放才露怯的放回那一招里重挑：`pick_ctx.py drop strike tug claw kick skid flick drag leap grab pop struggle stuck sweep neck burst`，挑完这几样再跑一回 `levels4.py`。`qa4.py`、`qa4b.py` 查 |
-| 给游戏的包 | `pack_game.py`，再 `pack3.py`、`pack4.py`。装哪一种改前两个里头的 `PICK`。`t_ogg.py` 查存成 ogg 走没走样 |
-| 试听页 | `page_audio.py rain`（再 `hit`、`a`、`b`、`c`、`body`、`foes`），`page_build.py`，网页源文件是 `page/index.src.html`。`page_test.js`、`page_test3.js`、`page_test4.js` 每个钮点一遍 |
+| 拔刀收刀、影穿、起跳、点灯、翻窗、菜单、踩木板 | `make5.py`，后头能只写几样，比如 `make5.py draw m_move wood`；`levels5.py` 定轻重，`qa5.py` 查，`t_walk5.py` 连着走一遍听像什么 |
+| 崖边的风、廊桥底下的水、灯火 | `make_beds.py wind stream flame`，头尾接得上。`t_flame.py` 量灯火在屋里、崖边各露出多少 |
+| 给游戏的包 | `pack_game.py`，再 `pack3.py`、`pack4.py`、`pack5.py`（后头写 `table` 就只改表）。装哪一种改前两个里头的 `PICK`。`t_ogg.py` 查存成 ogg 走没走样 |
+| 试听页 | `page_audio.py rain`（再 `hit`、`a`、`b`、`d`、`body`、`foes`、`acts`、`beds`），`page_build.py`，网页源文件是 `page/index.src.html`。`page_test.js`、`page_test3.js`、`page_test4.js`、`page_test6.js` 每个钮点一遍，`page_race.js` 试声音没下完就连着点，`page_rec.js` 把页面放出来的录下来，`t_page.py` 量它 |
 
 每样都是做十几到三十几遍，用听声模型刷掉像铃、像玩具枪、像放屁的，剩下的里头挑最稳的几个。机器只刷次品，好不好听听用户的。
 
@@ -49,11 +52,12 @@ bash tools/audio/setup.sh
 
 `scene.py` 能把一整场排出来（雨、主角、怪分三轨），`t_scene.py` 量顶不顶头、谁盖住谁，`t_scene2.py`、`t_scene3.py` 一段一段听连着放像什么。
 
-`引擎里打两场.gd` 在新工程里让假人真打一场，雨、主角、怪分开录下来，`rec4.py` 对出每一声响在哪一刻、露出多少，`rec4b.py` 看打铁声还亮不亮。
+`引擎里打两场.gd` 在新工程里让假人真打一场，雨、主角、怪分开录下来，`rec4.py` 对出每一声响在哪一刻、露出多少，`rec4b.py` 看打铁声还亮不亮。`引擎里走一路.gd` 从铺子走到崖脚，翻菜单、翻窗、点灯、拔刀都做一遍，也是分轨录，`rec5.py` 量。
 
 ## 量声音的尺子
 
 - `mask.py` 的 `part`：放进大雨里露出来多少。整套声音的轻重都照它排：打铁 100，重刀砍中 86，轻刀 71，跑步四段 1、7、21、61。
+- 很短的声音，前后要垫一截空白再量。菜单里挪一格只有三十毫秒，比 `part` 的一个窗口还短，头一下落在窗口边上，会量小两三倍。`levels5.py` 垫了，`t_short.py` 把整包短的都查一遍。
 - `crisp.py`：脆不脆。看力气有多少在 2 千到 9 千赫兹，还有尖不尖。真铁砧是 81%、3.2。
 - `t_diff2.py`：两种备选像不像。
 - `t_stack.py`、`t_stack3.py`：几样叠在一起破不破、打铁声还脆不脆。
