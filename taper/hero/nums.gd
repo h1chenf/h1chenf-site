@@ -9,7 +9,7 @@ const FALL_MAX: float = 15.1667      ## 掉得最快（旧 520）
 const JUMP: float = 9.9167           ## 起跳那一下往上多快（旧 340），能跳 1.80 米高
 const CLIMB: float = 3.0             ## 翻出窗，在那头窗口往上颠一下的初速度，看得清是从窗里跳下来的
 const COYOTE: int = 5                ## 走出台子边还能跳的格数（旧 0.09 秒）
-const JUMP_BUFFER: int = 6           ## 落地前提前按跳，记几格（旧 0.1 秒）
+const JUMP_BUFFER: int = 6           ## 落地前、影穿收完前提前按跳，记几格（旧 0.1 秒）
 const DOUBLE_TAP: int = 17           ## 连按两下方向算跑（旧 0.28 秒）
 const RUN_KEEP: int = 11             ## 连点跑着，松开方向这么多格里又按下，接着跑
 

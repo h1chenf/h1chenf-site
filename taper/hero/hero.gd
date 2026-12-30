@@ -246,7 +246,7 @@ func _retry() -> void:
 		parry()
 	if _dodge_buf > 0 and _can_dodge():
 		dodge()
-	if _jump_buf > 0 and is_on_floor():
+	if _jump_buf > 0 and is_on_floor() and dodge_t < 0:
 		jump()
 
 
@@ -296,6 +296,8 @@ func busy() -> bool:
 func jump() -> void:
 	if _in_recovery():
 		_drop_move()
+	if dodge_t >= 0:                        # 影穿快收完就按了：记几格，收完接着跳
+		_jump_buf = Nums.JUMP_BUFFER
 	if busy() or not mv.is_empty() or parry_pose > 0:
 		return
 	if not is_on_floor() and _coyote <= 0:
