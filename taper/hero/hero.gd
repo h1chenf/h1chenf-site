@@ -2,7 +2,8 @@ extends CharacterBody3D
 ## 主角：走跑跳闪、架刀、平砍和另外六招、技能。规矩照旧试玩版的 player.gd，重写成按格走、按米算。
 ## main 每一格叫一次 step()，中间什么都不自己跑，练功房才能一格一格放。
 ##
-## 身子归谁管：loco（走、跑、停、转身、影穿、跳）、stance（压着身子的战斗架势，架刀也在里头）、出招（mv）、挨打。看得见的人是 figure。
+## 身子归谁管：loco（走、跑、停、转身、影穿、跳）、出招（mv）、架刀、挨打。看得见的人是 figure。
+## 没事刀背在背上，两手空着；有敌人冲他来、或者按了出招架刀，才拔出来（blade.gd）。
 ## 招的数在 moves.gd，手感的数在 nums.gd。敌人那边认哪几样，看 foes/foe.gd。
 
 signal swung(id: String)                          ## 出了一招
@@ -15,7 +16,7 @@ signal died                                       ## 血没了，碎开
 const Nums: GDScript = preload("res://hero/nums.gd")
 const Loco: GDScript = preload("res://hero/loco.gd")
 const Moves: GDScript = preload("res://hero/moves.gd")
-const Stance: GDScript = preload("res://hero/stance.gd")
+const Blade: GDScript = preload("res://hero/blade.gd")
 const Figure: GDScript = preload("res://hero/figure.gd")
 const Pad: GDScript = preload("res://core/pad.gd")
 const Foe: GDScript = preload("res://foes/foe.gd")
@@ -24,7 +25,7 @@ const TICK: float = 60.0
 var pad: Pad = Pad.new()
 var loco: Loco = Loco.new()
 var moves: Moves = Moves.new()
-var stance: Stance = Stance.new(moves)
+var blade: Blade = Blade.new(moves)
 var figure: Figure
 var facing: int = 1
 var running: bool = false
@@ -77,8 +78,9 @@ var _dodge_dir: int = 1
 var _seen: Dictionary[String, int] = {}          # 影穿起步时，敌人的哪一块在前面（1）还是后面（-1）
 var _graze_done: bool = false        # 这一次影穿已经擦过一刀了
 var _broken: bool = false            # 硬架重招，架崩了
-var _tail: Vector2i = Vector2i.ZERO  # 刚停下的那一招画到动作数据里第几格、放完是第几格
-var _keep: int = 0                   # 刚挥过刀、架过刀：没敌人在打，也再压着身子几格
+var _guard: String = ""              # 架刀放的是哪一段：刀在手里的 guard、背着的 guard_back、架住了的 guard_took
+var _guard_t: int = 0                # 放到第几格
+var _keep: int = 0                   # 没敌人在打、也没动过刀，再过几格把刀收起来
 var _tap_dir: int = 0
 var _tap_t: int = 999
 var _run_lock: bool = false
@@ -114,7 +116,7 @@ func reset(at: Vector2, face: int = 1) -> void:
 	for v: String in ["_coyote", "_jump_buf", "_atk_buf", "_dodge_buf", "_parry_buf", "_dodge_cd", "_parry_cd", "_strike_t",
 			"_riposte", "hurt_t", "safe_t", "stop", "parry_pose", "_landed", "_hang", "_air_n", "_keep"]:
 		set(v, 0)
-	stance.clear()
+	blade.reset()
 	marked = {}
 	_hit_now = []
 	_slash = ""
@@ -147,8 +149,8 @@ func step() -> void:
 	_count_down()
 	_listen()
 	_retry()
-	if not mv.is_empty() and _in_recovery() and not _queued and (pad.side() != 0 or (_tense() and not mv["id"] in moves.SLASH)):
-		_drop_move()                        # 收招那几格按方向：直接走开；没按、又正打着：不站直，就地收回架势。这一格也按了 J 的，先接着砍
+	if not mv.is_empty() and _in_recovery() and pad.side() != 0 and not _queued:
+		_drop_move()                        # 收招那几格按方向：直接走开。这一格也按了 J 的，先接着砍
 	var dir: int = pad.side()
 	var push_x: float = _step_move() if not mv.is_empty() else 0.0
 	_move_body(dir, push_x)
@@ -160,6 +162,7 @@ func step() -> void:
 		attack()
 	if _want != "":
 		_try_skill()
+	_mind_blade()
 	_draw()
 
 
@@ -167,8 +170,9 @@ func _count_down() -> void:
 	for v: String in ["_dodge_cd", "_parry_cd", "_strike_t", "_riposte", "_atk_buf", "_jump_buf", "_dodge_buf", "_parry_buf",
 			"hurt_t", "safe_t", "_hang", "_landed", "_keep"]:
 		set(v, maxi(int(get(v)) - 1, 0))
-	if _by == "stance":
-		stance.step()
+	blade.step()
+	if _by == "guard":
+		_guard_t += 1
 	_push = move_toward(_push, 0.0, Nums.PUSH_DECAY / TICK)
 	_glide_v = move_toward(_glide_v, 0.0, 26.25 / TICK)
 	_tap_t += 1
@@ -319,13 +323,20 @@ func parry() -> void:
 	_parry_cd = Nums.PARRY_CD
 	parry_pose = Nums.PARRY_POSE
 	parry_n = 0
-	_keep = Nums.KEEP_LOW
 	var up: int = 0
-	if _by == "stance" and stance.part in [Stance.GUARD, Stance.TOOK]:      # 上一下还没放下就又架：刀接着举着，别落下去再抬
-		up = figure.nearest(PackedInt32Array(range(Nums.GUARD_UP + 1)), stance.first(Stance.GUARD), facing != figure.face())
-	stance.go(Stance.GUARD, up)
-	_take("stance", 2 if _by == "stance" and up == 0 else 3)
+	if _by == "guard" and blade.held:       # 上一下还没放下就又架：刀接着举着，别落下去再抬
+		up = figure.nearest(PackedInt32Array(range(Nums.GUARD_UP + 1)), int(moves.get_move("guard")["start"]), facing != figure.face())
+	_on_guard("guard" if blade.held else "guard_back", up, 2)
 	_strike_t = 0
+
+
+## 架刀的三段动作，从第 from 格放起，用 n 格揉过去。
+func _on_guard(id: String, from: int, n: int) -> void:
+	_keep = Nums.SHEATHE
+	blade.clear()
+	_guard = id
+	_guard_t = from
+	_take("guard", n)
 
 
 ## 刀正在砍、还没砍到东西的那几格，不能收刀。
@@ -413,8 +424,8 @@ func _try_skill() -> void:
 # ---------------- 招式 ----------------
 
 func start(id: String, from: int = 0, mult: float = 1.0) -> void:
-	if id in moves.SLASH:
-		id = _opening(id)
+	if not blade.held and id in moves.SLASH:
+		id = "pi_back"                      # 刀还背着：不管轮到哪个，拔出来就是劈
 	var m: Dictionary = moves.get_move(id)
 	var joined: bool = not mv.is_empty() and moves.seamless(mv["id"], id, mt, from)
 	var same: bool = joined and _seg >= 0 and _open(m, from) >= 0
@@ -447,23 +458,16 @@ func start(id: String, from: int = 0, mult: float = 1.0) -> void:
 	if move_log.size() > 32:
 		move_log.remove_at(0)
 	swung.emit(m["id"])
-	var n: int = 0 if joined else (int(m["blend"]) if from == 0 else 4)
-	if not joined and not m["id"] in moves.SLASH and figure.bone_at("hips").y < Nums.LOW and is_on_floor():
-		n = Nums.FROM_LOW                   # 这些招都是从站直编起的：从压低的身子里出，慢一点揉过去，别先弹起来再蹲下去
-	_take("move", n)
+	_keep = Nums.SHEATHE
+	blade.clear()
+	if not blade.held and int(m["grab"]) == 0:
+		blade.go(moves.way_out(id))         # 这一招是拿着刀编的：头几格右胳膊先把刀拔出来，再接进去
+	_take("move", 0 if joined else (int(m["blend"]) if from == 0 else 4))
 	mt = from
 	_first = true
 
 
 var _first: bool = false
-
-
-## 平砍有两种起手：从架势里、从站直。看现在的身子更像哪个，就从哪个出来。
-func _opening(id: String) -> String:
-	var low: int = int(moves.get_move(id)["start"])
-	var tall: int = int(moves.get_move(moves.tall(id))["start"])
-	var to: int = pad.side() if pad.side() != 0 else facing
-	return id if figure.nearest([low, tall], 0, to != figure.face()) == low else moves.tall(id)
 
 
 ## 招停在这里：收完了，或者被打断。人还在画里的半空，就从那个高度往下落。
@@ -472,9 +476,7 @@ func _drop_move() -> void:
 		return
 	var was: Dictionary = mv
 	mv = {}
-	_tail = Vector2i(int(was["start"]) + mt, int(was["start"]) + int(was["n"]) - 1)
-	if was["id"] in moves.SLASH:
-		_keep = Nums.KEEP_LOW
+	_keep = Nums.SHEATHE
 	if int(was["turn"]) >= 0 and mt >= int(was["turn"]):
 		facing = -mface
 	if _lift > 0.12 and not was["air"]:
@@ -791,44 +793,27 @@ func _land(dir: int) -> void:
 		loco.touch(dir, _wants_run(dir), facing)
 
 
-## 正打着，或者刚动过刀。
-func _tense() -> bool:
-	return _keep > 0 or _foes().any(func(f: Foe) -> bool: return f.fighting())
-
-
-## 站着没按方向的时候，这一格是不是压着身子摆架势。是就不用走跑跳那一套。
-func _settle(dir: int) -> bool:
-	if dir != 0 or dodge_t >= 0 or loco.ask != 0 or not is_on_floor() or _landed > 0:
-		return false                            # 半空的招砍到落地：先照常落稳，再沉进架势
-	if _by == "stance":
-		stance.ease(not _tense())
-		return stance.part != ""
-	if not _tense():
-		return false
-	var on_foot: bool = _by == "loco" and loco.active
-	if on_foot and (loco.kind() == "land" and loco.id - int(loco.clip()[1]) >= 4 or loco.kind() == "dash" and not loco.gliding()):
-		stance.go(Stance.HOLD)                  # 刚落地、刚闪完，人本来就蹲着：直接沉进架势
-		_take("stance", 10)
-		return true
-	if _by == "move" and figure.bone_at("hips").y < Nums.LOW:
-		stance.go(Stance.HOLD)                  # 招打完，人还蹲着：直接收回架势
-		_push = velocity.x
-		_take("stance", Nums.TO_LOW, _tail)
-		return true
-	if on_foot and (loco.kind() != "idle" or absf(velocity.x) > 1.2):
-		return false                            # 还在走，或者刚开始停步
-	if on_foot:
-		_push = velocity.x * 0.8                # 剩下这点惯性接着往前滑完，别一下钉住
-	stance.go(Stance.DOWN, figure.nearest(stance.way_down(), stance.first(Stance.DOWN), facing != figure.face()))
-	_take("stance", 10)
-	return true
+## 有敌人冲他来，刀就自己拔出来；都不打了、他也没动刀，过一会儿自己收回背上。出招、架刀的拔刀不在这儿，在 start() 和 parry() 里。
+func _mind_blade() -> void:
+	var fight: bool = _foes().any(func(f: Foe) -> bool: return f.fighting())
+	if fight:
+		_keep = Nums.SHEATHE
+	if not mv.is_empty() or hurt_t > 0 or _by == "guard":
+		return
+	var how: String = "_run" if running and not _aloft() else ""
+	if blade.sheathing() and blade.held and _keep > 0:
+		blade.clear()                           # 收到一半又打起来：刀还没进扣，直接放回身前
+		figure.blend(8)
+	elif blade.part == "" and fight and not blade.held and dodge_t < 0:
+		blade.go("draw" + how)
+	elif blade.part == "" and blade.held and _keep <= 0 and is_on_floor() and dodge_t < 0:
+		blade.go("sheathe" + how)
 
 
 ## 踩着地走一格，返回往右挪几米。
 func _walk(dir: int) -> float:
-	if _settle(dir):
-		_landed = 0
-		return 0.0
+	if _by == "guard" and dir == 0 and dodge_t < 0 and loco.ask == 0 and _guard_t < int(moves.get_move(_guard)["n"]):
+		return 0.0                              # 架刀那段还没放完，又没按方向：接着放，放完人就站直了
 	if dodge_t < 0 and dir != 0 and test_move(global_transform, Vector3(0.04 * dir, 0.0, 0.0)):
 		dir = 0                                 # 顶着墙：站住，不在原地蹬腿
 	var air: bool = dodge_t >= 0 and not test_move(global_transform, Vector3(0.0, -0.12, 0.0))
@@ -844,7 +829,7 @@ func _walk(dir: int) -> float:
 
 
 func _best_door(list: PackedInt32Array, drawn: int) -> int:
-	return figure.nearest(list, moves.loco_start, drawn != figure._face)
+	return figure.nearest(list, moves.loco_start if blade.held else moves.loco_back, drawn != figure._face)
 
 
 ## 照现在这样掉下去，再过几格脚沾地。最多往前看 14 格，看不到 = -1。
@@ -874,8 +859,9 @@ func _foes() -> Array[Foe]:
 
 
 func _foes_strike() -> void:
-	if _attacks_seen.size() > 200:
-		_attacks_seen.clear()
+	if _attacks_seen.size() > 200:              # 只忘掉早的那一半：全忘了的话，正砍着、刚架住的那一刀会再打中一回
+		for id: String in _attacks_seen.keys().slice(0, 100):
+			_attacks_seen.erase(id)
 	var me: Rect2 = hurt_rect()
 	for f: Foe in _foes():
 		for a: Dictionary in f.attacks():
@@ -917,10 +903,9 @@ func _parry_ok(f: Foe, r: Rect2) -> void:
 	_parry_cd = maxi(Nums.PARRY_AGAIN - stop, 0)       # 架中了马上能再架，按空了才等满。顿住的几格不走数，先扣掉
 	_push = -float(facing) * Nums.PARRY_PUSH
 	parry_pose = 10
-	_keep = Nums.KEEP_LOW
 	_riposte = Nums.RIPOSTE
-	stance.go(Stance.TOOK)
-	_take("stance", 0)
+	_on_guard("guard_took", 0, 0 if blade.held else 2)
+	blade.hold(true)
 	parried.emit(Vector2(position.x + facing * Nums.SPARK.x, position.y + clampf(r.get_center().y - position.y + 0.12, Nums.SPARK.y, Nums.SPARK.z)))
 
 
@@ -940,6 +925,10 @@ func _take_hit(from_x: float, dmg: int, broke: bool, f: Foe) -> void:
 	_push = Nums.HURT_PUSH if position.x >= from_x else -Nums.HURT_PUSH
 	_vy = Nums.HURT_HOP
 	_queued = false
+	_keep = Nums.SHEATHE
+	blade.clear()
+	if broke:
+		blade.hold(true)
 	_take("hurt", 3)
 	get_tree().call_group("sound", "play", "hurt")
 	was_hit.emit()
@@ -959,11 +948,11 @@ func _die() -> void:
 # ---------------- 画 ----------------
 
 ## 身子换给另一套动作管：从现在的样子用 n 格揉过去。
-func _take(who: String, n: int, tail: Vector2i = Vector2i(-1, -1)) -> void:
+func _take(who: String, n: int) -> void:
 	_by = who
 	if who != "loco":
 		loco.active = false
-	figure.blend(n, tail)
+	figure.blend(n)
 
 
 func _drawn_face() -> int:
@@ -977,19 +966,28 @@ func _drawn_face() -> int:
 func _draw() -> void:
 	_lift = 0.0
 	figure.on_ground = is_on_floor() and _vy <= 0.0 and not _aloft()
+	var clip: Dictionary = mv if not mv.is_empty() else (moves.get_move(_guard) if _by == "guard" and hurt_t <= 0 else {})
+	if not clip.is_empty() and int(clip["grab"]) > 0 and (mt if not mv.is_empty() else _guard_t) >= int(clip["grab"]):
+		blade.hold(true)                        # 手搭上刀柄了
+	figure.held = blade.held
+	var over: Array[Array] = blade.over()
 	if not mv.is_empty():
 		var l: float = mv["lift"][mt]
 		if not mv["air"]:
 			_lift = l
-		figure.show_frame(int(mv["start"]) + mt, mface, -l if mv["air"] else 0.0)      # 半空的招，人自己在往上走，画里抬起来的那一截要减掉
+		figure.show_frame(int(mv["start"]) + mt, mface, -l if mv["air"] else 0.0, over)      # 半空的招，人自己在往上走，画里抬起来的那一截要减掉
 	elif hurt_t > 0:
 		var h: Dictionary = moves.get_move("parry_break" if _broken else "hurt")
 		var k: int = (Nums.HURT_TICKS - hurt_t) * (2 if _broken else 1)          # 架崩那段长，放快一倍，僵的时间一样
 		figure.show_frame(int(h["start"]) + mini(k, int(h["n"]) - 1), facing)
-	elif _by == "stance" and stance.part != "":
-		figure.show_frame(stance.frame(), facing)
-	elif loco.active:
-		figure.show_frame(moves.loco_start + loco.id, loco.face, loco.lift - moves.loco_lift(loco.id) if loco.aloft() else 0.0)
+	elif _by == "guard":
+		figure.show_frame(int(clip["start"]) + mini(_guard_t, int(clip["n"]) - 1), facing)
+	elif loco.active:                           # 拿着刀、空着手是两套，身子一样，只差两条胳膊：刀刚拿起来（刚收好）的几格里揉过去
+		var now: int = (moves.loco_start if blade.held else moves.loco_back) + loco.id
+		if blade.swap < 1.0:
+			var before: int = (moves.loco_back if blade.held else moves.loco_start) + loco.id
+			over.push_front([before, 1.0 - smoothstep(0.0, 1.0, blade.swap), true])
+		figure.show_frame(now, loco.face, loco.lift - moves.loco_lift(loco.id) if loco.aloft() else 0.0, over)
 	_was_at = _now_at
 	_now_at = position + figure.position
 

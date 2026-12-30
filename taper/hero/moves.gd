@@ -10,15 +10,19 @@ const HOW: Dictionary[String, String] = {
 	"tayun": "空中 {attack} {attack}", "duanyue": "空中 {down}+{attack}",
 }
 ## 平砍：地上按 J 就这三个轮着出，按一下换下一个。快慢、往前走多远、框、伤害一格不差，只是动作不一样。
-## 每个有三版：从战斗架势里起手的（就叫 pi）、接在前一个后面的（pijie）、从站直起手的（pizhan）。砍完都收回架势。
+## 每个有两版：站着起手的（就叫 pi）、接在前一个后面的（pijie）。劈还有一版 pi_back：刀背着就按了，手过右肩拔出来直接劈。
 const SLASH: PackedStringArray = ["pi", "liao", "ci"]
 ## 技能：各有一个键，动作名就是招名。
 const SKILLS: PackedStringArray = ["chansi", "fanyao", "chuanzhen", "huifeng", "liebei", "yishan", "feisuo", "huizhen"]
 const AIR: PackedStringArray = ["jinghong", "tayun", "jingyun", "duanyue"]
+## 刀还背着就放技能，右胳膊怎么把刀拔出来（blade.gd 里的哪一段），看那一招起手把刀摆在哪：front 摆在身前，high 举在身后上方，别的都是拖在身后。
+const OUT: Dictionary[String, String] = {"chuanlin": "front", "huima": "front", "chuanzhen": "front", "feisuo": "front", "huizhen": "front",
+	"lueying": "high", "tayun": "high", "duanyue": "high"}
 ## 有特写的招：砍中了（回针是架住了）镜头就推近，到第几格放开。名字对着 camera/follow_cam.gd 的 MOMENTS。
 const CLOSE: Dictionary[String, Array] = {"yishan": ["一闪砍中", 58], "huizhen": ["回针架住还手", 100]}
 
 var loco_start: int = 0
+var loco_back: int = 0               ## 空着手走跑跳的那一套从第几格起。和拿着刀的那一套一格对一格
 var _all: Dictionary[String, Dictionary] = {}
 var _doors: Dictionary[String, Array] = {}
 var _loco_lift: PackedFloat32Array = []
@@ -33,7 +37,8 @@ func _init() -> void:
 ## lift = 这一格人离地多高：空中的招和走跑跳看表里的 lift，地上的招看脚（foot）。
 ## 里头除了表里的数，还有几样玩法用的：
 ##   chain  从第几格起能接下一刀
-##   next、until、late   平砍：到第 until 格刀还停着，再按 J 从刀停住的地方接 next；过了就从架势里起手，出 late
+##   next、until、late   平砍：到第 until 格还在架势里，再按 J 从刀停住的地方接 next；过了就是站着起手的 late
+##   grab   刀背着起手的：第几格手搭上刀柄   drop   收刀：第几格送进扣里。0 = 没有这回事
 ##   rise   第几格离地                  land  第几格脚沾地：人没落下来就停在前一格等
 ##   gate   [从, 到] 这几格里再按 J 才出第二刀，过了就收
 ##   plunge、slam   断岳：贯落从哪起来回放、落地从哪接
@@ -42,7 +47,7 @@ func _add(id: String, c: Dictionary) -> void:
 		"adv": PackedFloat32Array(c.get("adv", [])), "lift": PackedFloat32Array(c.get("lift" if id == "loco" or id in AIR else "foot", [])),
 		"hits": c.get("hits", []), "free": int(c.get("free", c["n"])), "lead": int(c.get("lead", 0)),
 		"through": c.get("through", []), "safe": c.get("safe", []), "turn": int(c.get("turn", -1)), "air": id in AIR,
-		"blend": int(c.get("blend", 5))}
+		"blend": int(c.get("blend", 5)), "grab": int(c.get("grab", 0)), "drop": int(c.get("drop", 0))}
 	for x: String in ["guard", "gap", "rope", "thread", "riposte", "land"]:
 		if c.has(x):
 			m[x] = c[x]
@@ -68,6 +73,8 @@ func _add(id: String, c: Dictionary) -> void:
 	if id == "loco":
 		loco_start = m["start"]
 		_loco_lift = m["lift"]
+	elif id == "loco_back":
+		loco_back = m["start"]
 
 
 # ---------------- 问 ----------------
@@ -86,12 +93,12 @@ func slash_after(last: String) -> String:
 	return SLASH[(SLASH.find(last) + 1) % SLASH.size()]
 
 
-## 同一个平砍，从站直起手的那一版叫什么。
-func tall(id: String) -> String:
-	return id + "zhan"
+## 刀背着的时候出这一招，右胳膊怎么把刀拔出来：blade.gd 里的哪一段。
+func way_out(id: String) -> String:
+	return OUT.get(id, "trail")
 
 
-## 走跑跳、战斗架势、挨打也在里头：loco、stance、hurt。
+## 走跑跳、架刀、挨打也在里头：loco、guard、hurt。
 func get_move(id: String) -> Dictionary:
 	return _all.get(id, {})
 

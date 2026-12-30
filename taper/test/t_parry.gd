@@ -23,6 +23,20 @@ class Blades extends "res://foes/post.gd":
 		pass
 
 
+## 一刀砍下来，框开着好几格的那种。
+class Slow extends "res://foes/post.gd":
+	var clock: int = 0
+
+	func step() -> void:
+		clock += 1
+		act = WIND if clock >= 50 and clock < 56 else -1
+		if clock == 50:
+			_count += 1
+
+	func on_parried() -> void:
+		pass
+
+
 func run(test: Node) -> void:
 	t = test
 	h = t.main.hero
@@ -39,11 +53,34 @@ func run(test: Node) -> void:
 	t.ok(got == 1, "按空了，等满 %d 格又能架" % wait, got)
 	got = await _meet([0], [1 - wait, -2])
 	t.ok(got == 0, "按空了，没等满架不住", got)
+	await _once()
 	h.parried.disconnect(_note)
 
 
 func _note(_at: Vector2) -> void:
 	caught += 1
+
+
+## 打久了，记着“这一刀已经算过”的单子满了要清：正砍着的这一刀不能也忘了，不然架住了还会再挨一下。
+func _once() -> void:
+	await t.put(-6.0)
+	var foe: Slow = Slow.new()
+	foe.position.x = h.position.x + 0.6
+	t.main.room.add_child(foe)
+	h._attacks_seen.clear()
+	for i: int in 200:
+		h._attacks_seen["旧的%d" % i] = true
+	caught = 0
+	var hurt: bool = false
+	for i: int in 90:
+		if i == 46:
+			t.hold("parry")
+		else:
+			t.release("parry")
+		await t.ticks(1)
+		hurt = hurt or h.hurt_t > 0
+	foe.free()
+	t.ok(caught == 1 and not hurt, "架住的那一刀，不会再打中一回", [caught, hurt])
 
 
 ## 对手的刀在 blades 这几格碰上，架刀在 presses 这几格按下，都从头一刀碰上那一格数起。架中了几刀。

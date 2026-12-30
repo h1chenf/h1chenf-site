@@ -39,10 +39,8 @@ const SPARK: Vector3 = Vector3(0.47, 1.30, 1.52)       ## 架住那一下两把�
 const RIPOSTE: int = 27              ## 架住后这么多格里按 J 是反击（旧 0.45 秒）
 const RIPOSTE_MULT: float = 1.5
 
-const LOW: float = 0.82              ## 胯低过这个高度，算压着身子（站直 0.88）
-const FROM_LOW: int = 10             ## 压着身子出别的招，用几格揉过去。最快的一下也在第 17 格才打到
-const TO_LOW: int = 16               ## 别的招打完，用几格收回架势
-const KEEP_LOW: int = 90             ## 挥过刀、架过刀，周围没敌人在打了，还压着身子多久才松下来
+const SHEATHE: int = 180             ## 周围没敌人在打，自己也没动过刀，过几格把刀收回背上
+const SWAP: int = 10                 ## 刀一拿起来（或收好），左胳膊用几格换成拿着刀走（或空着手走）的样子
 
 const PLUNGE: Vector2 = Vector2(1.75, 13.4167)   ## 断岳往前、往下多快（旧 60、460）
 const RISE: float = 7.1458           ## 惊鸿把人挑起来多快（旧 245）

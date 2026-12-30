@@ -44,7 +44,7 @@ bash tools/taper/pack.sh /tmp/out    # 出 /tmp/out/烛城灰模房.zip。要先
 | `camera/` | 跟人的镜头。平时一种大小，有特写时推近，要看清场景时拉远；哪些时刻推、拉写在 `MOMENTS` |
 | `rooms/<名字>/` | 一间房一个文件夹，都从 `rooms/room.gd` 长出来；哪儿要看景，填在房间的 `sights` 里。`godot --path taper -- --room=<名字>` 直接进那一间 |
 | `look/` | 灰模的雾和黑剪影。打到一半才用得上的材质，要在开头交给 `warm.gd` 先画一遍，不然头一回会卡一下 |
-| `hero/` | 主角：`hero.gd` 管操控和出招，`loco.gd` 管走跑跳闪，`stance.gd` 管压着身子的战斗架势和架刀，`figure.gd` 摆骨架。手感的数在 `nums.gd` |
+| `hero/` | 主角：`hero.gd` 管操控和出招，`loco.gd` 管走跑跳闪，`blade.gd` 管刀在背上还是在手里、怎么拔怎么收，`figure.gd` 摆骨架。手感的数在 `nums.gd` |
 | `hero/data/` | 模型、每格的骨架、招式表。都是工具出的，别手改。每招用新版还是旧版写在 `tools/taper/pick_moves.py`，它从动作总包里挑 |
 | `foes/` | 敌人都从 `foe.gd` 长出来。`body.gd`、`tiers.gd` 是挨打的身体和四级反应；`crane/` 是濡墨鹤，它的模型和动作由 `tools/art/blender/ruomohe/engine_pack.py` 导出；`tailor/` 是裁缝，怎么打在 `act1.gd`，动作由 `tools/art/blender/boss_tailor/bake_act1.py` 导出 |
 | `mind/` | BOSS、精英共用的脑子，接法见 `说明.md` |

@@ -13,13 +13,14 @@ import shutil
 import sys
 from pathlib import Path
 
-NEW = ["pi", "liao", "ci", "pijie", "liaojie", "cijie",             # 平砍三个，从战斗架势起手；带 jie 的接在前一个后面
-       "pizhan", "liaozhan", "cizhan",                              # 带 zhan 的是人站直着起手
+NEW = ["pi", "liao", "ci", "pijie", "liaojie", "cijie",             # 平砍三个；带 jie 的是接在前一个后面的那一版
+       "pi_back",                                                   # 刀还背在背上就按了平砍：手过右肩拔出来直接劈
        "jinghong", "jingyun", "chuanlin", "lueying", "huima", "tayun",
        "chansi", "fanyao", "chuanzhen", "huifeng", "yishan", "feisuo", "huizhen"]
 OLD = ["duanyue", "liebei"]
-BASE = ["stance_in", "stance", "stance_guard", "stance_took",       # 战斗架势：压下去、定住、架刀、架住了落回来
-        "parry_break", "hurt", "loco"]                              # 不分新旧
+BASE = ["guard", "guard_back", "guard_took",                        # 架刀：刀在手里、刀还背着、架住了往后滑
+        "draw", "sheathe",                                          # 没人催的时候拔出来、收回去，只用右胳膊
+        "parry_break", "hurt", "loco", "loco_back"]                 # 不分新旧；loco_back 是空着手走跑跳闪的那一套
 
 
 def main() -> None:
@@ -50,7 +51,7 @@ def main() -> None:
         body += poses[a * row:(a + n) * row]
     lost = set(names) - set(table["clips"])
     assert not lost, f"总包里没有：{lost}"
-    head = {k: table[k] for k in ("fps", "floats", "bones", "parents", "blade")} | {"frames": len(body) // row}
+    head = {k: table[k] for k in ("fps", "floats", "bones", "parents", "blade", "carry")} | {"frames": len(body) // row}
     say = lambda v: json.dumps(v, ensure_ascii=False, separators=(",", ":"))
     lines = [f'"{k}":{say(v)}' for k, v in head.items()]
     lines.append('"clips":{\n' + ",\n".join(f' "{k}":{say(v)}' for k, v in clips.items()) + "\n}")
