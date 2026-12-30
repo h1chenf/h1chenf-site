@@ -8,6 +8,6 @@ const ALL: Dictionary[String, Dictionary] = {
 }
 const HOME: String = "shop"          ## 一盏都没点过，从哪间房的 spawn 醒
 const HOME_SAY: String = "修锁铺"
-const REACH: float = 0.9             ## 离灯多近按得到
+const REACH: float = 4.0             ## 离灯多近按得到。站得远的自己走过去点。写着“点灯”的地方都得按得动（ui/teach.gd 的 NEAR）
 const TASSEL: float = -0.42          ## 伸手碰的是灯笼底下那根穗子：比灯笼正中低这么多
 const STAND: float = 0.7             ## 醒来站在灯右边这么远，脸朝右

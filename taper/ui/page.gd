@@ -29,6 +29,7 @@ const LIFT: float = 10.0             ## 纸撤走用几格
 
 var main: Node3D
 var on_paper: bool = false           ## 这一页写在纸上：从一页纸换到另一页，纸不动，只换字
+var sheer: float = 0.0               ## 这一页的纸有多透：0 底下那一幕只隐隐看得见，1 看得清楚。字少的页才用
 var _first: Control                  ## 打开时选中哪个
 var _quiet: bool = false             ## 打开时不出声
 var _picking: bool = false           # 正替他选，不是他自己挪过去的
@@ -42,6 +43,7 @@ var _cut_for: Array = []             # 照多大的窗口搭的
 var _still: int = 0                  # 窗口有几格没再变了
 
 static var _face: FontFile
+static var _thin: float = 0.0        # 这会儿的纸有多透。从一页换到另一页，慢慢变过去
 
 
 ## 写字用的那份字体。
@@ -71,6 +73,7 @@ func open(laid: bool = false) -> void:
 	_t = 0.0
 	_cut_for = [size, get_viewport().get_final_transform().get_scale()]
 	_build()
+	_thin = _thin if laid else sheer
 	visible = true
 	_step()
 	if _first != null:
@@ -129,6 +132,8 @@ func _spots() -> Array[Node]:
 ## 每一格走一下：纸盖上来，字跟着出来。
 func _step() -> void:
 	if _paper != null:
+		_thin = move_toward(_thin, sheer, 1.0 / LAY)
+		(_paper.material as ShaderMaterial).set_shader_parameter("sheer", smoothstep(0.0, 1.0, _thin))
 		_wet(_paper.material, _t, 1.0 if _laid else _t / LAY)
 	if _words != null:
 		_words.modulate.a = smoothstep(0.0, 8.0, _t) if _laid else smoothstep(LAY * 0.4, LAY, _t)

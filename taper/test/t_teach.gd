@@ -29,7 +29,9 @@ func run(test: Node) -> void:
 	await _road()
 	await _stairs()
 	await _lamp()
+	await _rest()
 	await _foe()
+	await _finish()
 	await _nag()
 	await _names()
 	await _fits()
@@ -45,18 +47,24 @@ func run(test: Node) -> void:
 	await t.put(0.0)
 
 
-## 从头开始的一个档，会了 known 这几样，站在地图上的左右 x。
-func _at(room: String, x: float, known: Array = []) -> void:
+## 从头开始的一个档，会了 known 这几样，站在地图上的左右 x。has 里写别的：lit 点着哪几盏灯、beaten 打赢了哪间、hurt 少几滴血。
+func _at(room: String, x: float, known: Array = [], has: Dictionary = {}) -> void:
 	t.release()
 	m.save = Save.new()
 	m.save.on = false
 	m.save.knows = PackedStringArray(known)
+	m.save.lit = PackedStringArray(has.get("lit", []))
 	m.deaths = 0
 	m._beaten.clear()
 	teach._told.clear()
 	m.enter_room(room)
+	if has.has("beaten"):                # 直接进一间是从头打，算过的赢会抹掉，所以放在后头
+		m.save.beaten = PackedStringArray(has["beaten"])
+		m._beaten[room] = true
+		m._people()
 	x -= m.room.origin.x
 	h.reset(Vector2(x, m.room.height(x)))
+	h.hp -= has.get("hurt", 0)
 	m.cam.snap()
 	teach.reset()
 
@@ -94,7 +102,7 @@ func _go(x: float, fast: bool = false) -> Dictionary:
 ## 写的话、动作名对得上，每个字字体里都有。
 func _words() -> void:
 	var acts: PackedStringArray = Keys.actions()
-	var all: String = "左摇杆" + "".join(teach.PUSH.values())
+	var all: String = "左摇杆" + "".join(teach.PUSH.values()) + teach.COLD
 	for id: String in teach.SAY:
 		var say: Array = teach.SAY[id]
 		t.ok(Array(say[1]).all(func(a: String) -> bool: return a in acts), "%s 写的键，按键表里有" % id, say[1])
@@ -144,6 +152,16 @@ func _wake() -> void:
 	_at("shop", 8.3, ["walk", "vault"])
 	await t.ticks(240)
 	t.ok(_up().is_empty(), "都会了，再醒来一个字没有", _up())
+	t.hold("right")
+	await t.ticks(160)
+	t.ok(_up().is_empty(), "走到窗跟前，也没有", _up())
+	await t.ticks(teach.SHOVE + teach.WAIT["vault"])
+	t.release()
+	await t.ticks(60)
+	t.ok(_up() == ["vault"], "忘了怎么翻，顶着窗台走不动，再写一回；松开手也还写着", _up())
+	await t.tap("jump")
+	await t.ticks(int(teach.SINK) + 4)
+	t.ok(_up().is_empty(), "一翻就收", _up())
 
 
 func _road() -> void:
@@ -182,7 +200,9 @@ func _lamp() -> void:
 	_at("village", x - 0.6, ["walk", "run"])
 	await t.ticks(30)
 	t.ok(_up() == ["light"], "灯底下写怎么点", _up())
-	t.ok(await t.light() > 0, "点着了")
+	h.reset(Vector2(x - teach.NEAR - teach.LINGER + 0.05, h.position.y))
+	await t.ticks(2)
+	t.ok(_up() == ["light"] and await t.light() > 0, "写着字的地方，最远那一点按下去也点得着", _up())
 	await t.ticks(30)
 	t.ok(teach.knows("light") and not "light" in _up(), "点着了就不写了", _up())
 	await t.ticks(150)
@@ -197,6 +217,54 @@ func _lamp() -> void:
 		await t.ticks(1)
 	await t.ticks(4)
 	t.ok(teach.knows("map") and _up().is_empty(), "看过一回，合上就没了", [m.save.knows, _up()])
+
+
+## 这一句屏幕上写的话，键不算。
+func _says(id: String) -> String:
+	for s: Dictionary in teach.spots:
+		if s["id"] == id and s["a"] > 0.0:
+			return "".join(teach.lay(s, teach.SIZE)["bits"].filter(func(b: Array) -> bool: return not b[2].has_area()).map(func(b: Array) -> String: return b[0]))
+	return ""
+
+
+## 受着伤到了灯跟前，写能回满血，先不写别的：点着的写歇脚，没点着的写点灯。回过一回血就算会了；没受伤不写。
+func _rest() -> void:
+	var x: float = Lamps.ALL["yajiao"]["x"] - 0.6
+	_at("cliff", x, ["walk", "run", "light"], {"lit": ["yajiao"], "hurt": 2})
+	await t.ticks(100)
+	t.ok(_up() == ["rest"] and _says("rest") == "歇脚，回满血", "受着伤，灯底下写能歇脚", _up())
+	t.ok(await t.light() > 0 and h.hp == h.full, "歇了，血满了", h.hp)
+	await t.ticks(int(teach.SINK) + 2)
+	t.ok(teach.knows("rest") and not "rest" in _up(), "歇过一回就算会了", [m.save.knows, _up()])
+	await t.ticks(teach.WAIT["map"] + 30)
+	t.ok(_up() == ["map"], "歇完了才轮到看地图", _up())
+	_at("cliff", x, ["walk", "run", "light", "map"], {"lit": ["yajiao"]})
+	await t.ticks(100)
+	t.ok(_up().is_empty(), "没受伤，不写歇脚", _up())
+	_at("cliff", x, ["walk", "run", "light"], {"hurt": 1})
+	await t.ticks(100)
+	t.ok(_up() == ["rest"] and _says("rest") == teach.COLD, "灯没点着，写点灯能回血", [_up(), _says("rest")])
+	t.ok(await t.light() > 0 and h.hp == h.full, "点上，血满了", h.hp)
+	await t.ticks(4)
+	t.ok(teach.knows("rest") and _says("rest") in ["", teach.COLD], "这就算会了；字沉下去的时候不换字", [m.save.knows, _says("rest")])
+	_at("cliff", x, ["walk", "run"])
+	t.ok(await t.light() > 0 and not teach.knows("rest"), "没受伤，点灯不算歇脚", m.save.knows)
+
+
+## 打倒了濡墨鹤，走到落石跟前，写第一章先到这儿；没打倒不写；来几回都写。
+func _finish() -> void:
+	_at("pavilion", 183.0, ["walk", "run"])
+	await t.ticks(60)
+	t.ok(_up().is_empty(), "鹤还站着，走到头也不写", _up())
+	_at("pavilion", 174.0, ["walk", "run"], {"beaten": ["pavilion"]})
+	var seen: Dictionary = await _go(186.0)
+	t.ok(seen.get("end", 0) >= 120 and not seen.has("叠"), "打倒了，走到落石跟前写第一章先到这儿", seen)
+	for i: int in teach.MOST + 2:
+		h.reset(Vector2(0.0, 0.0))
+		await t.ticks(int(teach.SINK) + 2)
+		h.reset(Vector2(13.0, 0.0))
+		await t.ticks(60)
+	t.ok(_up() == ["end"], "来几回都写", _up())
 
 
 ## 头一只怪：走到它跟前之前三句都来得及看；打起来一个字没有；它倒了就不再写怎么打。鹤那儿也一样。
@@ -272,7 +340,8 @@ func _names() -> void:
 ## 每个地方、每种窗口：字够大，整句在屏幕里，压在脚底下。
 func _fits() -> void:
 	var at: Array = [["shop", 8.3, []], ["shop", 9.6, ["walk"]], ["village", 23.0, ["walk"]], ["village", 36.0, ["walk", "run"]], ["village", 106.0, ["walk", "run"]],
-		["cliff", 113.0, ["walk", "run"]], ["cliff", 119.5, ["walk", "run", "attack"]], ["cliff", 125.0, ["walk", "run", "attack", "dodge"]], ["pavilion", 156.0, ["walk", "run", "attack", "dodge"]]]
+		["cliff", 113.0, ["walk", "run"]], ["cliff", 119.5, ["walk", "run", "attack"]], ["cliff", 125.0, ["walk", "run", "attack", "dodge"]], ["pavilion", 156.0, ["walk", "run", "attack", "dodge"]],
+		["village", 106.4, ["walk", "run"], {"lit": ["yakou"], "hurt": 1}], ["cliff", 148.9, ["walk", "run"], {"lit": ["yajiao"], "hurt": 1}], ["pavilion", 182.6, ["walk", "run"], {"beaten": ["pavilion"]}]]
 	for pad: bool in [false, true]:
 		for w: Vector2i in SIZES:
 			m.get_window().size = w
@@ -280,7 +349,7 @@ func _fits() -> void:
 			var bad: PackedStringArray = []
 			var least: float = INF
 			for a: Array in at:
-				_at(a[0], a[1], a[2])
+				_at(a[0], a[1], a[2], a[3] if a.size() > 3 else {})
 				for s: Dictionary in teach.spots:
 					s["fresh"] = false
 				teach.with_pad = pad

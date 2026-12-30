@@ -66,13 +66,13 @@ func _woke_by(id: String) -> bool:
 
 func _light() -> void:
 	for id: String in Lamps.ALL:
-		await _by(id, 2.0)
+		await _by(id, -Lamps.REACH - 0.2)
 		var l: Node3D = _lamp(id)
 		t.ok(l != null and l.mesh != null, "%s：地图的网格里真有这盏灯" % id)
 		t.ok(l.power() == 0.0 and not l.visible, "%s：没点的时候是冷的" % id, l.power())
 		h.hp = 1
 		await t.tap("use")
-		t.ok(not l.lit and h.hp == 1 and m.save.lamp != id, "%s：隔着两米按不到" % id)
+		t.ok(not h.lighting() and h.hp == 1, "%s：离得太远按不到" % id)
 		await _by(id, -0.5)
 		h.hp = 1
 		await t.tap("use")
@@ -132,6 +132,14 @@ func _hand() -> void:
 	t.ok(off_.is_empty(), "离灯不到一米，哪儿按、脸朝哪边都点得着；停下来对着灯，离它三四十厘米", off_)
 	t.ok(worst[0] < 0.015, "手正好碰到灯穗", worst)
 	t.ok(slow[0] < 100, "最慢也用不了一秒半", slow)
+	off_.clear()
+	for off: float in [0.05 - Lamps.REACH, -2.5, 1.5, 3.2]:
+		await _by("yakou", off)
+		var n: int = await t.light()
+		if n < 0 or not _lamp("yakou").lit or absf(absf(h._lamp.x - h.position.x) - 0.35) > 0.08:
+			off_.append([off, n, h._lamp.x - h.position.x])
+		await t.ticks(90)
+	t.ok(off_.is_empty(), "隔着几米按，自己走过去点", off_)
 	await _by("yakou", -0.35)
 	await t.tap("use")
 	var at: float = h.position.x
