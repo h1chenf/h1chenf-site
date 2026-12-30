@@ -35,7 +35,7 @@ static bool pose() {
 		g.A = sd * c + up * s; g.B = up * c - sd * s;
 		g.lo = V(9e9f, 9e9f, 9e9f); g.hi = V(-9e9f, -9e9f, -9e9f);
 		for (int k = 0; k < 8; k++) {
-			v3 w = (k & 1 ? m.b + g.T * (m.e1 == 4 ? m.x1 : 0.0f) : m.a - g.T * (m.e0 == 4 ? m.x0 : 0.0f)) + g.A * ((k & 2 ? 1 : -1) * m.ha) + g.B * ((k & 4 ? 1 : -1) * m.hb);
+			v3 w = (k & 1 ? m.b + g.T * (m.e1 == 4 ? m.x1 : m.e1 == 3 ? 2.4f * m.x1 : 0.0f) : m.a - g.T * (m.e0 == 4 ? m.x0 : m.e0 == 3 ? 2.4f * m.x0 : 0.0f)) + g.A * ((k & 2 ? 1 : -1) * m.ha) + g.B * ((k & 4 ? 1 : -1) * m.hb);
 			g.lo = V(std::fmin(g.lo.x, w.x), std::fmin(g.lo.y, w.y - m.bow), std::fmin(g.lo.z, w.z)); g.hi = V(std::fmax(g.hi.x, w.x), std::fmax(g.hi.y, w.y), std::fmax(g.hi.z, w.z));
 		}
 		POSED.push_back(g);
@@ -60,9 +60,22 @@ static inline float axed(float t, float c, int s) {
 	const float w = (t + 0.45f * c) / 0.150f + 0.60f * gn(V(t * 1.9f, c * 4.0f, s * 1.7f), 811) + 90.0f; const int k = (int)std::floor(w); const float f = w - k, r = rnd1(k, 812 + s);
 	return (0.0010f + 0.0052f * r * r) * 6.75f * f * f * (1.0f - f) * step01(-0.35f, 0.15f, gn(V(t * 2.3f, c * 5.0f, s * 2.9f), 813));
 }
+// 撕断的头：木头顺着纹一片一片撕开，片片长短差得远，越往梢上越薄；薄板子顺着宽撕，粗梁顺着年轮撕
+static float torn_end(const tim& q, float out, float x, int sd, bool board) {
+	const float th = board ? 1.45f + 0.2f * (rnd1(sd, 861) - 0.5f) : 1.1f * (rnd1(sd, 861) - 0.5f), co = std::cos(th), si = std::sin(th), big = board ? 0.052f : 0.040f;
+	const float c = (q.b * co + q.a * si) / big + 0.55f * gn(V(q.a * 9.0f, q.b * 9.0f, sd * 1.3f), 862) + 40.0f, l = (q.a * co - q.b * si), root_ = out + 0.10f * x + 0.35f * x * gn(V(c * 0.35f, l * 7.0f, sd * 2.1f), 863);
+	if (root_ < 0) return root_ * 0.7f;                                        // 茬子根上：高高低低的一片断面
+	const int i = (int)std::floor(c); float d = root_ * 0.7f;
+	for (int k = i - 1; k <= i + 1; k++) {
+		const float r = rnd1(k, 864 + sd), L = x * (0.10f + 2.1f * r * r * r) * (0.75f + 0.8f * gn(V(l * 11.0f, k * 3.1f, sd * 1.7f), 865)), u = sat(out / std::fmax(L, 0.01f));
+		const float half = 0.5f * (0.70f + 0.6f * rnd1(k, 866 + sd)) * (1.0f - 0.80f * u * u), off = 0.35f * u * (rnd1(k, 867 + sd) - 0.5f);
+		d = std::fmin(d, smax((std::fabs(c - k - 0.5f - off) - half) * big * 0.75f, (out - L - 0.018f * gn(V(l * 60.0f, c * 5.0f, sd), 868)) * 0.55f, 0.003f));
+	}
+	return d;
+}
 static float beam_d(int i, const tim& q) {
 	const beam& m = BEAM[i]; const posed& g = POSED[i];
-	const float t0 = m.e0 == 4 ? m.x0 : 0.0f, t1 = g.L + (m.e1 == 4 ? m.x1 : 0.0f), rude = std::fmax(std::fmax(std::fabs(q.a) - m.ha, std::fabs(q.b) - m.hb), std::fmax(-q.t - t0, q.t - t1));
+	const float t0 = m.e0 == 4 ? m.x0 : m.e0 == 3 ? 2.4f * m.x0 : 0.0f, t1 = g.L + (m.e1 == 4 ? m.x1 : m.e1 == 3 ? 2.4f * m.x1 : 0.0f), rude = std::fmax(std::fmax(std::fabs(q.a) - m.ha, std::fabs(q.b) - m.hb), std::fmax(-q.t - t0, q.t - t1));
 	if (rude > 0.07f) return rude - 0.03f;                                  // 远的随便答，只许小不许大
 	const float s = m.seed * 3.71f, N = q.t + s, va = q.a > 0 ? 1.5f : 4.5f, vb = q.b > 0 ? 7.5f : 11.5f;
 	const float fa = std::fabs(q.a) - m.ha * (1.0f + 0.050f * gn(V(N * 0.9f, va, 0.5f), 801)) + 0.0040f * gn(V(N * 3.3f, q.b * 6.0f, va), 802) + axed(N, q.b, m.seed * 4 + (q.a > 0));
@@ -85,7 +98,7 @@ static float beam_d(int i, const tim& q) {
 			const float u = sqr(q.a / m.ha) + sqr(q.b / m.hb);
 			d = smax(d, (out + x * (0.55f * u - 0.35f + 0.95f * bell(std::sqrt(u), 0.50f) + 1.15f * fbm(V(q.a * 13.0f, q.b * 13.0f, z), 3, 615, 0.6f))) * 0.55f, 0.010f);
 		}
-		else if (kind == 3) d = smax(d, (out - spikes(q.a, q.b, 0.036f, x, 616 + sd) - x * 1.3f * ((rnd1(sd, 823) - 0.5f) * q.a / m.ha + (rnd1(sd, 824) - 0.5f) * q.b / m.hb)) * 0.34f, 0.003f);
+		else if (kind == 3) d = smax(d, torn_end(q, out, x, sd, m.hb < 0.06f), 0.003f);
 		else {                                                              // 榫头：当中三分之一厚的一片舌头，头上磕秃了
 			const float tongue = std::fmax(std::fabs(q.a + 0.10f * m.ha) - 0.34f * m.ha, std::fabs(q.b) - 0.78f * m.hb), tip = out - x + 0.35f * x * std::fmax(gn(V(q.b * 9.0f, z, 0.5f), 617) + 0.55f * q.b / m.hb, 0.0f);
 			d = smax(d, std::fmin(out, smax(tongue, tip, 0.008f)), 0.005f);

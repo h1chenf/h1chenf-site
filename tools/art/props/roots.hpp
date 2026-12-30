@@ -11,21 +11,25 @@
 struct root { const v3* at; int n; float r0, r1; int big, seed; };          // 几个点（从树那头往梢上写）；头上多粗、梢上多粗；1 大根 0 细根 2 梢上是撕断的；号
 struct grown { std::vector<v3> p, X, Y; std::vector<float> r, s; std::vector<v3> lo, hi; v3 LO, HI; int big, seed; };
 static std::vector<grown> ROOTS;
-static const int CHUNK = 6;
+static const int CHUNK = 8;
 struct on_root { float d; int which; float along, ca, sa, r; v3 mid, dir; };  // 离哪一条、走到哪儿、绕到哪边（X 是顺着地横出去，Y 大致朝天）、那儿多粗、芯子在哪、往哪儿长
 
 static bool grow(const root* S, int n, float wobble = 0.30f) {
 	if (!ROOTS.empty()) return true;
 	for (int c = 0; c < n; c++) {
-		const root& a = S[c]; grown k; k.big = a.big; k.seed = a.seed; const int M = 8; float total = 0;
+		const root& a = S[c]; grown k; k.big = a.big; k.seed = a.seed; const int M = 12; float total = 0;
 		for (int i = 0; i + 1 < a.n; i++) for (int j = 0; j < M + (i + 2 == a.n); j++) {
 			v3 p0 = a.at[std::max(i - 1, 0)], p1 = a.at[i], p2 = a.at[i + 1], p3 = a.at[std::min(i + 2, a.n - 1)];
 			const float t = j / (float)M, t2 = t * t, t3 = t2 * t, u = (i + t) / (a.n - 1), free_ = std::sin(3.14159265f * sat(u));
 			v3 q = (p1 * 2.0f + (p2 - p0) * t + (p0 * 2.0f - p1 * 5.0f + p2 * 4.0f - p3) * t2 + (p1 * 3.0f - p0 - p2 * 3.0f + p3) * t3) * 0.5f;
-			q = q + V(gn(V(u * a.n * 1.3f, a.seed * 1.7f, 0.5f), 951), 0.6f * gn(V(u * a.n * 1.3f, a.seed * 1.7f, 1.5f), 952), gn(V(u * a.n * 1.3f, a.seed * 1.7f, 2.5f), 953)) * (wobble * 0.12f * free_);
+			q = q + V(gn(V(u * a.n * 1.3f, a.seed * 1.7f, 0.5f), 951), 0.6f * gn(V(u * a.n * 1.3f, a.seed * 1.7f, 1.5f), 952), gn(V(u * a.n * 1.3f, a.seed * 1.7f, 2.5f), 953)) * (wobble * 0.12f * free_ * std::fmin(1.0f, 0.045f / a.r0));
 			const float r = mix(a.r0, a.r1, std::pow(u, 0.85f)) * (1.0f + 0.26f * gn(V(u * a.n * 1.7f, a.seed * 2.9f, 3.5f), 954));
-			if (!k.p.empty()) total += len(q - k.p.back());
-			k.p.push_back(q); k.r.push_back(r); k.s.push_back(total);
+			k.p.push_back(q); k.r.push_back(r);
+		}
+		{                                                                  // 粗根拐不了急弯：弯得比自己还粗的地方，里侧的花纹会错开一道裂线。按粗细把弯揉缓
+			const int n_ = (int)k.p.size();
+			for (int it = 0; it < 40; it++) { std::vector<v3> q = k.p; for (int i = 1; i + 1 < n_; i++) if (it < 420.0f * k.r[i]) q[i] = k.p[i] * 0.5f + (k.p[i - 1] + k.p[i + 1]) * 0.25f; k.p = q; }
+			for (int i = 0; i < n_; i++) { if (i) total += len(k.p[i] - k.p[i - 1]); k.s.push_back(total); }
 		}
 		// 一路带着走的横向：根往下拐的时候花纹不会突然转一圈
 		const int m = (int)k.p.size(); k.X.resize(m); k.Y.resize(m);

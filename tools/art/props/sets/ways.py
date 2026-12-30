@@ -11,6 +11,8 @@ SETS = {
     'zc_step_rock': dict(size=2048, rays=6, pieces=[way('step_rock', 12000, top=2.2, window={0: (-0.012, 4.012), 1: (-0.66, 2.30), 2: (-1.10, 1.70)})]),
     'zc_step_mend': dict(size=2048, rays=6, pieces=[way('step_mend', 13000, window={0: (-0.012, 4.012), 1: (-1.66, 0.12), 2: (-1.10, 1.60)})]),
     'zc_step_root': dict(size=2048, rays=6, pieces=[way('step_root', 16000, window={0: (-0.012, 4.012), 1: (-2.66, 0.20), 2: (-1.10, 1.70)})]),
+    'zc_slab_heave': dict(size=2048, rays=6, pieces=[way('slab_heave', 12000, window={0: (-0.012, 4.012), 1: (-0.70, 0.46), 2: (-1.10, 1.62)})]),
+    'zc_beam_snap': dict(size=2048, rays=6, pieces=[dict(src='beam_snap', faces=20000, dense=1.0, step=0.0088, careful='round', far=0.35, rain=(60000, 0.012, 260, 0.998))]),
     'zc_slab_end': dict(size=2048, rays=6, pieces=[way('slab_end', 10000, focus=[(3.75, 4.3, 1.8)], window={0: (-0.012, 4.33), 1: (-1.085, 0.12), 2: (-1.10, 1.58)})]),
     'zc_slab_lip': dict(size=2048, rays=6, pieces=[way('slab_lip', 10000, focus=[(-0.2, 1.4, 1.5)], window={0: (-0.23, 4.012), 1: (-0.72, 0.12), 2: (-1.10, 1.58)})]),
     'zc_slab_sunk': dict(size=2048, rays=6, pieces=[way('slab_sunk', 10500, window={0: (-0.012, 4.012), 1: (-0.72, 0.12), 2: (-1.10, 1.58)})]),
