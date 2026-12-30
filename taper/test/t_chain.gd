@@ -57,6 +57,7 @@ func run(t: Node) -> void:
 		var gap: float = 0.0
 		var edge: float = 1.0
 		var slip: float = 0.0
+		var first: int = -1                      # 换过去站在第几幅
 		var at: Vector3 = Vector3.ZERO
 		var stuck: int = 0
 		var last: float = h.position.x
@@ -89,7 +90,9 @@ func run(t: Node) -> void:
 			elif m._door > 0 and absf(h.position.x - last) < 0.01:
 				halt += 1
 			gap = maxf(gap, absf(h.position.y - m.room.height(h.position.x)))
-			if new < FRESH and got.size() > 1:
+			if new == 1:
+				first = m.cam.frame
+			if new < FRESH and got.size() > 1 and m.cam.frame == first:          # 塌石跑着进，石头快让完他就走过了换画的线，镜头起步去下一幅是该的，不算
 				slip = maxf(slip, absf(m.cam.position.x - m.cam.slide - at.x))
 			if m._door < 0 or new < FRESH:       # 往外走黑下去的那几格不算，人本来就在走出画
 				var s: float = m.cam.unproject_position(h.position).x / m.cam.get_viewport().get_visible_rect().size.x
