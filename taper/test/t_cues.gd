@@ -3,6 +3,7 @@ extends RefCounted
 ## 表是 hero/data/cues.json，tools/taper/cues.py 照动作算的。动作换过、表没重算，头一条就不过。自检里不真放，看记下来的名字。
 
 const Rival: GDScript = preload("res://test/t_sheath.gd").Rival
+const Lamps: GDScript = preload("res://world/lamps.gd")
 const STEPS: PackedStringArray = ["walk", "run", "land"]
 const LIMBS: PackedStringArray = ["skid", "slip", "slam", "ram", "fling", "whirl", "yank", "catch", "taut", "tug", "rise"]
 
@@ -24,6 +25,8 @@ func run(test: Node) -> void:
 	m.enter_room("grey")
 	_table()
 	_once()
+	await _walks()
+	await _shuffles()
 	await _each()
 	await _guard()
 	await _chained()
@@ -134,6 +137,82 @@ func _once() -> void:
 		return got
 	t.ok(said.call([4, 5, 5, 3, 4, 5, 6]) == [[5, "whirl"]] and said.call([0, 8]) == [] and said.call([0, 9, 10]) == [[9, "yank"]] and said.call([4, 6]) == [[6, "whirl"]],
 			"顿住、来回放不响第二遍，跳过去的不补，只差一格的不漏")
+
+
+# ---------------- 走、停、转身 ----------------
+
+## 一格一格做 play，看 n 格：[[第几格响了脚步…], [画出来的脚掌抬过 lift 米、又落回地上，在第几格…]]。
+func _feet(n: int, play: Callable, lift: float = 0.03) -> Array:
+	var said: Array = []
+	var down: Array = []
+	var high: Array[float] = [0.0, 0.0]
+	_hush()
+	for i: int in n:
+		play.call(i)
+		await t.ticks(1)
+		if not _heard(i).is_empty():
+			said.append(i)
+		for k: int in 2:
+			var y: float = h.figure.toe(k) - h.figure.soles.SOLE
+			if y < lift - 0.01 and high[k] > lift:
+				down.append(i)
+			high[k] = 0.0 if y < lift - 0.01 else maxf(high[k], y)
+	t.release()
+	return [said, down]
+
+
+## 每一步都响，响在脚踩下去的那几格（走路脚跟先着地，脚掌晚三格）；停下来最后收拢的那一步也有，轻一点。
+## 走，一步对一步；跑，急停的时候脚跟先蹭着地，数不准，只对最后收住的那一步。
+func _walks() -> void:
+	var off: Array = []
+	for run: bool in [false, true]:
+		for k: int in range(12 if run else 9, 60, 3):
+			await t.put(-12.0)
+			var got: Array = await _feet(k + 50, func(i: int) -> void:
+				if i == 0:
+					t.hold("right")
+					if run:
+						t.hold("run")
+				elif i == k:
+					t.release())
+			var said: Array = got[0]
+			var down: Array = got[1]
+			var tail: bool = not said.is_empty() and not down.is_empty() and absi(int(said[-1]) - int(down[-1])) <= 4
+			if not tail or not run and (said.size() != down.size() or range(said.size()).any(func(j: int) -> bool: return absi(int(said[j]) - int(down[j])) > 4)):
+				off.append(["跑" if run else "走", k] + got)
+	t.ok(off.is_empty(), "走几步响几步，收住的那一步也响，跟脚踩下去差不过四格", off)
+	await t.put(-12.0)
+	var turned: Array = await _feet(60, func(i: int) -> void:
+		if i == 0:
+			t.hold("left")
+		elif i == 3:
+			t.release())
+	t.ok(h.facing == -1 and turned[0].size() == turned[1].size() and turned[0].size() == 2, "站着掉头，一只脚一声，原地拧的那一下不响", turned)
+	s.on = true
+	await t.put(-12.0)
+	t.hold("right")
+	await t.ticks(8)
+	t.release()
+	await t.ticks(50)
+	var j: Dictionary = s.table["step"]["jitter"]
+	t.near(s._players[s._i].volume_db, float(s.table["step"]["dry"][0]) + h.SETTLE, float(j["db"]) + 0.001, "收住的那一步比走路轻")
+	t.mute()
+
+
+## 站在灯底下伸手，先往后退半步：两只脚各响一声。
+func _shuffles() -> void:
+	m.enter_room(Lamps.ALL["yakou"]["room"])
+	var x: float = Lamps.ALL["yakou"]["x"] - m.room.origin.x
+	h.reset(Vector2(x, m.room.height(x)))
+	await t.ticks(20)
+	var got: Array = await _feet(60, func(i: int) -> void:
+		if i == 0:
+			t.hold("use")
+		elif i == 2:
+			t.release(), 0.02)
+	t.ok(got[0].size() == 2 and got[1].size() == 2 and absi(got[0][0] - got[1][0]) <= 4 and absi(got[0][1] - got[1][1]) <= 4, "灯底下往后退的那半步，两只脚各一声", got)
+	m.save.wipe()
+	m.enter_room("grey")
 
 
 # ---------------- 一招一招放 ----------------

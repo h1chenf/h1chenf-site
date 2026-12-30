@@ -24,8 +24,9 @@ const Look: GDScript = preload("res://hero/look.gd")
 const Pad: GDScript = preload("res://core/pad.gd")
 const Foe: GDScript = preload("res://foes/foe.gd")
 const TICK: float = 60.0
-const NEW_FOOT: float = 0.3         ## 踩着的脚一格里挪开这么远，就是换了一只
 const TROD_GAP: int = 8              ## 两声脚步至少隔几格
+const TROD_UP: float = 0.03          ## 脚掌抬过这么高再踩下去才算一步，原地拧一拧的不出声
+const SETTLE: float = -5.0           ## 站住之前收拢的那一步，分量没压上去，比走路轻几分贝
 const SNAP: float = 0.17             ## 脚离地这么近就算踩着
 
 var pad: Pad = Pad.new()
@@ -89,8 +90,8 @@ var _air_used: bool = false
 var _air_n: int = 0
 var _jumping: bool = false
 var _landed: int = 0
-var _sole: float = NAN                # 踩着地的那只脚在房间里的左右，NAN = 脚都不在地上
-var _sole_mine: bool = false         # 上一格身子归走跑跳那一套管
+var _due: Array[float] = [NAN, NAN]  # 上一格，右脚、左脚还有几格踩下去；NAN = 身子不归走跑跳那一套管
+var _high: Array[float] = [0.0, 0.0]          # 抬着的脚，脚掌最高到过多高
 var _trod: int = 99                  # 上一次脚沾地过了几格
 var _dodge_dir: int = 1
 var _dodge_from: int = 1             # 按影穿的时候画着朝哪边：往身后闪的，要先转过身去
@@ -151,7 +152,7 @@ func reset(at: Vector2, face: int = 1) -> void:
 	blade.reset()
 	marked = {}
 	_hit_now = []
-	_sole_mine = false
+	_due = [NAN, NAN]
 	_slash = ""
 	hp = full
 	dead = false
@@ -174,7 +175,6 @@ func reset(at: Vector2, face: int = 1) -> void:
 ## 换房间：手上的事都不停，只把人挪到新房间的坐标里。
 func carry(by: Vector3) -> void:
 	position += by
-	_sole += by.x
 	_was_at += by
 	_now_at += by
 	_run_up = 0
@@ -299,16 +299,22 @@ func _retry() -> void:
 		jump()
 
 
-## 脚沾地出一声。动作表里每一格写着踩着的那只脚在身前多远，一下跳开了，就是换了只脚踩下去。
+## 脚沾地出一声：哪只脚哪一格踩下去，照落脚表（soles.gd），跟画出来的是同一格。灯底下退半步、走过来伸手站住，照揉着迈的那一步。
 func _tread() -> void:
 	_trod += 1
-	var mine: bool = loco.active and _by == "loco"
-	var now: float = position.x + loco.foot() * loco.face if mine else NAN
-	if mine and _sole_mine and not is_nan(now) and (is_nan(_sole) or absf(now - _sole) > NEW_FOOT) and _trod >= TROD_GAP:
+	for s: int in 2:
+		var due: float = figure.soles.due(moves.loco_start + loco.id, s) if loco.active and _by == "loco" else NAN
+		if due <= 0.0 and _due[s] > 0.0 and _high[s] > TROD_UP and _trod >= TROD_GAP:
+			_trod = 0
+			if figure.soles.due(moves.loco_start + loco.id, 1 - s) <= -figure.soles.NEVER:
+				sound.cue("walk", shell_at(), SETTLE)               # 另一只就这么站住了，这一步是收拢
+			else:
+				trod.emit(running or loco.kind() in ["run", "dash"], false)
+		_high[s] = maxf(_high[s], figure.toe(s)) if due > 0.0 else 0.0
+		_due[s] = due
+	if _by == "rest" and figure.steps() and _trod >= TROD_GAP:
 		_trod = 0
-		trod.emit(running or loco.kind() in ["run", "dash"], false)
-	_sole = now
-	_sole_mine = mine
+		sound.cue("walk", shell_at(), SETTLE)
 
 
 func _wants_run(dir: int) -> bool:

@@ -983,6 +983,16 @@ func _apply(pos: Array[Vector3], rot: Array[Quaternion]) -> void:
 		_holder.set_blend_shape_value(0, _slack)
 
 
+## 右脚（0）、左脚（1）的脚掌现在离人站的地方多高。
+func toe(s: int) -> float:
+	return _sk.get_bone_global_pose(_leg[s][3]).origin.y + up
+
+
+## 一只一只好好迈着的，下一次画出来有没有一只刚好踩下去。挪了不到十厘米的不算。
+func steps() -> bool:
+	return _mix_n >= UNHURRIED and range(2).any(func(s: int) -> bool: return _lift[s] > 0.025 and _mix + 1 == ceili(_span[s].y * _mix_n))
+
+
 ## 某根骨头现在在哪（相对这个人的根，已经算上朝向）。
 func bone_at(bone_name: String) -> Vector3:
 	var o: Vector3 = _sk.get_bone_global_pose(_sk.find_bone(bone_name)).origin

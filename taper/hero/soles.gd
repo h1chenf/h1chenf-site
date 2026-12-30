@@ -6,6 +6,7 @@ extends RefCounted
 ## 每只脚下一步落在哪、还有几格落下去、踩着的还要踩几格，是照动作先算好的（tools/taper/soles.py），一格四个数，跟动作数据一格对一格。
 
 const DATA: String = "res://hero/data/soles.bin.gz"
+const NEVER: float = 99.0            ## 表里的正 99 = 看不到它什么时候踩，负 99 = 踩着，就这么站住了
 const NEAR: float = 1.7              ## 前后这么远以内有石阶，就管
 const HEEL: float = 0.165            ## 脚掌到脚跟、到脚尖多长
 const TOE: float = 0.08
@@ -100,6 +101,11 @@ func carry(by: Vector2) -> void:
 		_from[s] += by
 
 
+## 动作数据第 f 格，右脚（0）、左脚（1）还有几格踩下去。0 和负的 = 正踩着，还要再踩几格。
+func due(f: int, s: int) -> float:
+	return _d[f * 4 + s * 2]
+
+
 ## 这一格要不要管：前后有石阶，或者刚从石阶上下来、还没化干净。
 func near(root: Vector2) -> bool:
 	if ground != null and ground.stairs(root.x - NEAR, root.x + NEAR):
@@ -158,7 +164,7 @@ func fit(f: int, part: float, last: int, root: Vector2, face: int, on: bool, fee
 		var ball: Vector3 = feet[s][2]
 		var arm: Vector3 = feet[s][1] - ball
 		var leg: Vector3 = Vector3(hip.x * face, hip.y, sqrt(maxf(long * long - pow(feet[s][1].z - hip.z, 2.0), 0.04)))        # 胯骨头在哪、腿在侧面看最多伸多长
-		var next: float = _d[f * 4 + s * 2] if on else 99.0
+		var next: float = due(f, s) if on else NEVER
 		var when: float = maxf(next - part, 0.0)
 		var left: float = minf(when, rest.x) + maxf(when - rest.x, 0.0) * then                      # 还有几格落下去，真的格数
 		var land: float = _d[f * 4 + s * 2 + 1] - gone
