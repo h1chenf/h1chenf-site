@@ -22,6 +22,7 @@ func run(test: Node) -> void:
 	await _leave()
 	await _never_lost()
 	await _keep_off()
+	await _ink()
 
 
 ## 三个，连同接在前一个后面的那三版、刀还背着就劈的那一版，除了名字和动作，数都一样。
@@ -176,3 +177,21 @@ func _leave() -> void:
 	await t.tap("dodge")
 	t.ok(h.mv.is_empty() and h.dodge_t >= 0, "刀刚举起来也能闪")
 	await t.ticks(40)
+
+
+## 砍出来的墨：空着的时候只画看不见的一粒，有几粒画几粒，干了再收回去；不投影子。白画的话，有灯的房间里一半的面数都是它。
+func _ink() -> void:
+	var k: Node3D = t.main.ink
+	var count: Callable = func() -> Array: return [k._dots.visible_instance_count, k._spots.visible_instance_count]
+	k.clear()
+	await t.ticks(1)
+	var none: Array = count.call()
+	k.splash(Vector2(clear, 1.0), 6, 3.0, 0.0, 0.6, 0.02)          # 这么细的落地不留印子
+	for i: int in 3:
+		k.stain(clear + i, 0.0, 0.3, 0.3, 40.0)
+	await t.ticks(2)
+	var some: Array = count.call()
+	await t.ticks(90)
+	t.ok(none == [1, 1] and some == [k.MOST, 3] and count.call() == [1, 1], "墨空着不画，溅了才画，干了收回去", [none, some, count.call()])
+	var cast: Array = k.find_children("*", "MultiMeshInstance3D", true, false).filter(func(x: GeometryInstance3D) -> bool: return x.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	t.ok(cast.is_empty(), "墨点不投影子", cast)
