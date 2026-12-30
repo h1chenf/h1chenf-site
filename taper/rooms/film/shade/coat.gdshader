@@ -13,7 +13,7 @@ uniform float real : hint_range(0.0, 1.0) = 0.0;     // 1 = 真东西
 uniform float sky : hint_range(0.0, 1.0) = 0.35;     // 天光、逆光在他身上剩几成
 uniform float shine : hint_range(0.0, 1.0) = 0.06;   // 天光在皮面上反出来的亮剩几成。给多了看着像淋湿了，他是干的
 uniform float fire : hint_range(0.0, 4.0) = 1.0;     // 火照上去乘几
-uniform float gloss : hint_range(0.0, 4.0) = 2.4;    // 皮面在火里反多亮
+uniform float gloss : hint_range(0.0, 4.0) = 2.7;    // 皮面在火里反多亮
 uniform float matte : hint_range(0.0, 1.0) = 0.60;   // 他那身皮至少多糙：旧的、吃透了油的哑光皮，不是漆皮。真东西不管这一条
 uniform float soft : hint_range(0.0, 1.0) = 0.35;    // 火光在皮上的亮块，边上化开多宽。0 = 一刀切，像漆、像描金
 uniform float calm : hint_range(0.0, 1.0) = 0.85;    // 比一个像素还碎的地方（头发丝、线圈）少反几成，不然一走动就一闪一闪
@@ -59,7 +59,7 @@ void fragment() {
 	vec2 nm = texture(nor_tex, UV).xy * 2.0 - 1.0;
 	n = normalize(mix(n, TANGENT * nm.x + BINORMAL * nm.y + n * sqrt(max(1.0 - dot(nm, nm), 0.0)), bump * (1.0 - back)));
 	vec3 dx = dFdx(n), dy = dFdy(n);
-	busy = smoothstep(0.08, 0.7, dot(dx, dx) + dot(dy, dy));
+	busy = smoothstep(0.4, 1.6, dot(dx, dx) + dot(dy, dy));      // 从更低的数算起的话，平时那个远近衣襟的窄边也会当成头发丝压暗，断成一截一截
 	NORMAL = n;
 	vec3 arm = texture(arm_tex, UV).rgb;
 	float y = dot(texture(alb_tex, UV).rgb, vec3(0.2126, 0.7152, 0.0722));
