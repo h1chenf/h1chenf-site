@@ -137,6 +137,11 @@ func _kept(say: String) -> void:
 	main.settings.write()
 
 
+## 正等他按键，指着别的格子不算。
+func _open_to(_c: Control) -> bool:
+	return waiting.is_empty()
+
+
 ## 等着的时候，他按的全归这儿，不传给菜单。
 func _input(e: InputEvent) -> void:
 	if not visible or waiting.is_empty():

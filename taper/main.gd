@@ -28,6 +28,7 @@ const Pause: GDScript = preload("res://ui/pause.gd")
 const Title: GDScript = preload("res://ui/title.gd")
 const Options: GDScript = preload("res://ui/options.gd")
 const Map: GDScript = preload("res://ui/map.gd")
+const Pointer: GDScript = preload("res://ui/pointer.gd")
 const Lab: GDScript = preload("res://lab/lab.gd")
 const ROOMS: PackedStringArray = ["crane", "tailor", "grey"]           ## Esc 那一页上能直接去的，单独试打的房间。第一章从 carry_on() 进
 
@@ -53,6 +54,7 @@ var pause: Pause
 var title: Title
 var options: Options
 var map: Map
+var pointer: Pointer
 var lab: Lab
 var sound: Sound
 var picks: Picks = Picks.new()
@@ -185,6 +187,9 @@ func _build_ui() -> void:
 		if c != _black:
 			c.main = self
 		layer.add_child(c)
+	pointer = Pointer.new()
+	pointer.main = self
+	add_child(pointer)                      # 放在最后：按的键先到它这儿
 
 
 func enter_room(id: String) -> void:

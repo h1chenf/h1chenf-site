@@ -146,11 +146,19 @@ func _pick(c: Control) -> void:
 	_picking = false
 
 
-## 他自己挪到这一个上，响一声。
+## 他自己挪到这一个上，响一声。鼠标指着哪个，就是选中哪个，亮着的一直只有一个。
 func _heed(c: Control) -> void:
 	c.focus_entered.connect(func() -> void:
 		if not _picking:
 			main.sound.menu("move"))
+	c.mouse_entered.connect(func() -> void:
+		if c.focus_mode == Control.FOCUS_ALL and _open_to(c):
+			c.grab_focus())
+
+
+## 这会儿鼠标指着它，算不算选中它。给用户试的那一大片开关不算，只变个颜色，不然扫过去响一串。
+func _open_to(c: Control) -> bool:
+	return not (c is Button and c.toggle_mode)
 
 
 func _build() -> void:

@@ -497,6 +497,7 @@ func _point(c: Control) -> void:
 	var e: InputEventMouseMotion = InputEventMouseMotion.new()
 	e.position = c.get_global_rect().get_center()
 	e.global_position = e.position
+	e.relative = Vector2(40.0, 0.0)          # 挪得够远，指针才出来，见 ui/pointer.gd
 	m.get_viewport().push_input(e, true)
 
 
