@@ -41,12 +41,14 @@ var _was_rot: Array[Quaternion] = []
 var _was_face: int = 1
 var _flip: int = 0                   # 揉的时候身子真掉了头，掉到哪边；0 = 没有
 var _was_up: float = 0.0
+var _last_up: float = 0.0
 var _was_blade: Quaternion           # 那时候刀朝哪、刀柄在哪（相对这个人的根）
 var _was_hilt: Vector3 = Vector3.ZERO
 var _loose: bool = false             # 那时候刀不在手里握着，飞在外头
-var _mix: int = 0                    # 揉了几格；身子一共揉几格、右胳膊和刀一共揉几格（最多准它几格）
+var _mix: int = 0                    # 身子揉了几格、一共揉几格
 var _mix_n: int = 0
-var _mix_arm: int = 0
+var _arm: int = 0                    # 右胳膊和刀赶了几格、一共赶几格，最多准它几格
+var _arm_n: int = 0
 var _most: int = 0
 var _armed: bool = false             # 开始揉的时候刀在手里：右胳膊和刀另外赶，不跟身子一起揉
 var _went: float = 0.0               # 右胳膊和刀已经去了几成，路上要不要往旁边让
@@ -210,7 +212,8 @@ func blend(n: int, most: int = 8) -> void:
 	_flip = 0
 	_mix = 0
 	_mix_n = n
-	_mix_arm = n
+	_arm = 0
+	_arm_n = 0
 	_most = maxi(most, n)
 	_drift = 0
 
@@ -234,11 +237,10 @@ func drift(from: int, to: int, n: int) -> void:
 ## last = 这一段放到第几格为止，揉的时候刀要往前看几格。负的 = 看不准，别往前看。
 ## 揉的时候，手里有刀，刀尖就走最近的那条弧过去，手跟着刀（一节一节揉的话，小臂翻个面，刀能被带着甩一圈）；空着手一节一节揉。
 func show_frame(f: int, to: int, to_up: float = 0.0, over: Array[Array] = [], last: int = -1) -> void:
-	if held and _was_held and to != _face and not over.is_empty() and _mix + 1 >= maxi(_mix_n, _mix_arm):
-		blend(0)                            # 走着走着掉头，身子两边对得上，单独放着的那条胳膊对不上：从原来那儿揉过去
 	_mix += 1
 	_shown += 1
 	_last_face = _face
+	_last_up = up
 	_last_held = _was_held
 	_was_held = held
 	_face = to
@@ -261,14 +263,17 @@ func show_frame(f: int, to: int, to_up: float = 0.0, over: Array[Array] = [], la
 	_drawn_x = global_position.x - position.x
 	if _was_face != to and _flip != to and _mix < maxi(_mix_n, _most):
 		_turn_was(to)
-	if _mix == 1:
+	# 走着走着掉头，转到一半左右一翻，身子两边对得上，刀要是还没跟上那段动作（正赶着、或者胳膊单独放着）就对不上：从屏幕上原来那儿重新赶
+	var again: bool = _mix > 1 and to != _last_face and held and _last_held and (_arm < _arm_n or not over.is_empty())
+	if _mix == 1 or again:
 		_armed = held
 	if _armed:                              # 刀在手里：先把胳膊要去的样子拼好，再从原来那儿赶过去
 		for o: Array in over:
 			_lay(o[0], o[1], o[2])
-		if _mix == 1:
-			_plan(f, last if over.is_empty() else -1)
-	var mixed: bool = _mix < maxi(_mix_n, _mix_arm)
+		if _mix == 1 or again:
+			_plan(f, last if over.is_empty() else -1, again)
+		_arm += 1
+	var mixed: bool = _mix < _mix_n or _arm < _arm_n
 	if _mix < _mix_n and _was_face == to:
 		var goal: Array[Transform3D] = _globals(_pos, _rot)
 		var k: float = smoothstep(0.0, 1.0, float(_mix) / float(_mix_n))
@@ -282,8 +287,8 @@ func show_frame(f: int, to: int, to_up: float = 0.0, over: Array[Array] = [], la
 	if not _armed:                          # 刀还背着：手得赶在搭上刀柄那一格到位，盖上去的胳膊不等身子揉完
 		for o: Array in over:
 			_lay(o[0], o[1], o[2])
-	elif _mix < _mix_arm:
-		_bring(_pace(float(_mix) / float(_mix_arm)))
+	elif _arm < _arm_n:
+		_bring(_pace(float(_arm) / float(_arm_n)))
 	if held:
 		_clear(on_ground and (mixed or not over.is_empty()))
 	else:
@@ -294,13 +299,20 @@ func show_frame(f: int, to: int, to_up: float = 0.0, over: Array[Array] = [], la
 ## 换动作的头一格：右胳膊和刀从哪儿起。真掉头的那种，身子一格就翻过来了，刀不跟着翻：从屏幕上原来那儿接着走。
 ## 刀尖要转多大的弯，就给它几格。掉了头的，手也要从那头过来，最少五格；刀飞在外头的，给足。
 ## 新动作头几格自己也在挥刀，跟着它一格一格绕太远的话，就直接奔揉完那一格的样子去。
-func _plan(f: int, last: int) -> void:
+## again = 不是换动作，是掉头掉到一半、画面左右一翻的那一格，刀还没赶到：从上一格的样子重新赶。
+func _plan(f: int, last: int, again: bool) -> void:
 	var goal: Array[Quaternion] = _rot.duplicate()
 	var place: Array[Vector3] = _pos.duplicate()
 	var to: Vector3 = _global(_hilt).basis.y.normalized()
+	var flip: bool = again or _was_face != _face
+	var most: int = maxi(_most, 8) if again else _most
 	_blade = _was_blade
 	_grip = Vector3(_was_hilt.x, _was_hilt.y + _was_up - up, _was_hilt.z)
-	if _was_face != _face:
+	if again:
+		var g: Array[Transform3D] = _globals(_last_pos, _last_rot)
+		_blade = g[_hilt].basis.get_rotation_quaternion()
+		_grip = g[_hilt].origin + Vector3(0.0, _last_up - up, 0.0)
+	if flip:
 		_trail()
 	else:
 		for b: int in _right:
@@ -314,9 +326,10 @@ func _plan(f: int, last: int) -> void:
 	_went = 0.0
 	var from: Vector3 = (_blade * Vector3.UP).normalized()
 	var wide: float = from.angle_to(to)
-	_mix_arm = _most if _loose else clampi(maxi(ceili(wide / SWING), 0 if _was_face == _face else 5), _mix_n, _most)
+	_arm = 0
+	_arm_n = most if _loose else clampi(maxi(ceili(wide / SWING), 5 if flip else 0), 0 if again else _mix_n, most)
 	_ahead = false
-	var end: int = mini(f + _most - 1, last)
+	var end: int = mini(f + most - 1, last)
 	if wide > SAVES and end > f:                # 本来就差不多接得上的，老老实实照编好的走
 		var round_trip: float = wide
 		var was: Vector3 = to
@@ -326,7 +339,7 @@ func _plan(f: int, last: int) -> void:
 			was = next
 		if round_trip - from.angle_to(was) > SAVES:
 			_ahead = true
-			_mix_arm = _most
+			_arm_n = most
 			_end = _blade_at(end)
 			to = was
 			wide = from.angle_to(to)
@@ -380,7 +393,7 @@ func _bring(w: float) -> void:
 ## 身子已经掉过头了，右手还伸在屏幕上原来的地方，刀也还指着原来那边。够不着就伸直到最近的地方。
 func _trail() -> void:
 	var g: Array[Transform3D] = _globals(_pos, _rot)
-	var was: Vector3 = (_was_blade * Vector3.UP).normalized()
+	var was: Vector3 = (_blade * Vector3.UP).normalized()
 	_blade = (Quaternion(g[_hilt].basis.y.normalized(), Vector3(-was.x, was.y, was.z)) * g[_hilt].basis.get_rotation_quaternion()).normalized()
 	_grip.x = -_grip.x
 	var hand: Quaternion = _blade * _rot[_hilt].inverse()

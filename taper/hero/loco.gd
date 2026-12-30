@@ -173,7 +173,7 @@ func enter(f: int, dir: int, run: bool, want_face: int, landed: bool, air: bool,
 		return
 	if ask != 0:
 		look = ask
-		id = _from["dodge" if ask == face else "backdodge"] - 1
+		id = _from["dodge"] - 1 if ask == face else _from["backdodge"]      # 往身后闪：先照反身那一段转过去。它从第 0 格起，再往前一格就是别的段了
 		ask = 0
 		return
 	if landed:
