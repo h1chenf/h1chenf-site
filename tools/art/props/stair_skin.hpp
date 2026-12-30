@@ -78,11 +78,11 @@ static void dim(v3 p, v3 n, Paint& c) {
 		c.alb = c.alb * mix(1.0f, 0.46f, facing); c.rough = mix(c.rough, 0.86f, 0.7f * facing);
 		const float lit = lip * mix(0.45f, 1.0f, g);                                         // 没磨到的前沿只亮一线；踏面靠里那半压下去
 		c.alb = c.alb * mix(1.0f, mix(0.50f, 0.95f, lit), sky * (1.0f - silk)); c.rough = mix(c.rough, mix(0.90f, 0.66f, lit), sky * (1.0f - silk)); c.damp *= mix(1.0f, mix(0.30f, 0.70f, lit), sky);
-		// 槽里：几辈人的脚磨得又滑又亮，雨水在里头挂着一层
+		// 槽里：几辈人的脚磨出来的，比旁边浅一号。逆光斜着打过来本来就亮，再滑就过 8 格，抢了灯火，所以糙度别低过 0.66、别湿
 		const cell pit = worley(p * V(44.0f, 44.0f, 30.0f), VAR * 100 + 34); const float hole = step01(0.30f, 0.12f, pit.f1) * (rnd(pit.id) < 0.45f ? 1.0f : 0.0f);      // 磨光的面上还留着石头原来的麻眼，磨不平
 		const float grainy = fbm(p * V(16.0f, 16.0f, 7.0f), 4, VAR * 100 + 33);
-		const v3 pale = V(0.280f, 0.277f, 0.268f) * ((0.88f + 0.24f * gn(p * V(5.0f, 5.0f, 2.2f), VAR * 100 + 31) + 0.30f * grainy) * (1.0f - 0.45f * hole));
-		c.alb = mix(c.alb, pale, 0.80f * silk); c.rough = mix(c.rough, clampf(0.42f + 0.26f * grainy + 0.22f * hole, 0.30f, 0.80f), silk); c.damp = mix(c.damp, 0.55f - 0.30f * hole, silk);
+		const v3 pale = V(0.190f, 0.188f, 0.182f) * ((0.88f + 0.24f * gn(p * V(5.0f, 5.0f, 2.2f), VAR * 100 + 31) + 0.30f * grainy) * (1.0f - 0.45f * hole));
+		c.alb = mix(c.alb, pale, 0.80f * silk); c.rough = mix(c.rough, clampf(0.75f + 0.20f * grainy + 0.14f * hole, 0.66f, 0.92f), silk); c.damp = mix(c.damp, 0.22f - 0.12f * hole, silk);
 		ASLANT = 0.25f * silk;
 		LEANING = 0.34f * sky * (1.0f - lit) * (1.0f - silk);
 	} else {

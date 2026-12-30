@@ -71,11 +71,14 @@ def ground(line, gaps, water, front=1.55, x0=-16.0, x1=16.0, low=(), bare=False,
         body = up + np.where(right, side[1], side[0]) * smooth(half - 0.4, half + 1.6, off) + np.where(right, rise[1], rise[0]) * np.maximum(off - half, 0) + rough * smooth(half, half + 1.6, off)
         drop = np.maximum(off - half, 0) / np.where(right, wide[1], wide[0])
         body = body * np.clip(1 - smooth(0.0, 1.0, drop * (1 + 0.22 * noise(x * 0 + 3.0, z * 0.6, 29))), 0, 1)
+        lump = 0.34 * noise(x * 0.95, z * 0.9, 41) + 0.26 * clods(x, z, 43, 1.15) + 0.10 * clods(x, z, 45, 0.45)      # 落下去的那一面也是一坨一坨的，山边别是一条光溜溜的弧
+        body = body + lump * smooth(0.02, 0.22, drop) * (1 - smooth(0.80, 1.05, drop)) * smooth(0.0, 0.8, body)
         t = smooth(-2.5, -3.6, z)
         y = y + np.where(z < 0, 0.022 * np.maximum(back - 5, 0) ** 1.6, 0) * (1 - smooth(20, 28, back))       # 平常后头是往下溜的，有坡就不溜
         edge = half + 0.20 * noise(z * 0.7, x * 0 + np.where(right, 3.0, 9.0), 33)                             # 槽的两边别切成一条直坎：慢慢斜下去，钻到石阶两边的土底下，交出来的线是弯的
         w = np.where(z < -2.45, smooth(edge - 0.60, edge + 0.30, a), np.where(a < half, 0.0, 1.0))
         y = np.where(z < -2.45, up - 0.50, y) * (1 - w) + (y + body * t) * w
+        y = y + np.where(z < -2.45, 4 * w * (1 - w), 0) * (0.16 * clods(x, z, 47, 0.62) + 0.07 * clods(x, z, 49, 0.28) - 0.09)      # 槽沿上也是塌下来的土块，不是一道圆滚滚的边
     if bare:                                                               # 路前头不垫：那儿摆的是 zc_verge
         y = np.where(z > 0.90, walk[None] - 2.5, y)
     return X, Z, np.maximum(y, water - 1.2) if not bare else y

@@ -146,7 +146,7 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 	if (h < 0.05f) {                                                                 // 水边一圈湿的，发黑；水本身又黑又滑，亮不亮看天
 		float rim = step01(0.016f, 0.0f, h);
 		c.alb = c.alb * mix(1.0f, 0.55f, rim); c.damp = std::fmax(c.damp, 0.85f * rim);
-		const float under = step01(0.0014f, 0.0002f, h), keep = 1.0f - 0.85f * step01(0.24f, 0.38f, gn(p * 5.0f, 357)); LEANING *= 1.0f - under;      // 留几小截亮的，别的糊住
+		const float under = step01(0.0014f, 0.0002f, h), keep = 1.0f - 0.55f * step01(0.36f, 0.48f, gn(p * 5.0f, 357)); LEANING *= 1.0f - under;      // 留几小截亮的，别的糊住
 		WATERY = step01(0.0050f, 0.0010f, h) * keep;
 		// 水面挨着岸的那一指宽也糊住：从又滑又平的水翻到又糙又歪的岸，中间隔着的一两个像素不滑不糙，照见整片天，就亮成一道像描出来的白边。
 		// 所以岸边这一圈朝镜头歪得比别处都狠，那一两个像素就跟着低头，照不见天了

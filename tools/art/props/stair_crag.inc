@@ -234,6 +234,8 @@ static void dim(v3 p, v3 n, Paint& c) {
 		const float wash = step01(-0.10f, 0.40f, gn(V(dot(p, BED.Z) * 2.6f, 0.5f, dot(p, BED.X) * 0.45f), 3170) + 0.4f * gn(V(dot(p, BED.Z) * 8.0f, 0.5f, dot(p, BED.X) * 1.1f), 3171));
 		c.alb = c.alb * mix(1.0f, mix(0.55f, 1.0f, wash), sky); LEANING = 0.10f * sky;
 	}
+	const float glare = step01(0.74f, 0.94f, dot(n, V(0.56f, 0.75f, 0.37f)));                                          // 层面往右下歪，正好把逆光照进镜头；湿着就晃成一整块白，比灯火还亮。这个方向的面糙一点、干一点
+	c.alb = c.alb * mix(1.0f, 0.78f, glare); c.rough = mix(c.rough, std::fmax(c.rough, 0.86f), glare); c.damp *= mix(1.0f, 0.25f, glare);
 }
 extern "C" void grid_limb(float ox, float oy, float oz, float h, int nx, int ny, int nz, float* out) {
 	#pragma omp parallel for schedule(dynamic, 2)
