@@ -9,7 +9,7 @@ WATER = -0.60
 
 def make():
     k = Kit('zc_dock_end', 53)
-    k.floor, k.moss = -9.0, 0.75
+    k.floor, k.moss = -9.0, 0.75; k.thrift = 1.4
     rng = k.rng
     old = dict(oil=0.05, soak=1.0, crack=1.6, relief=0.0030)
     worn = lambda d, b, **q: snap(d, b, bev=0.006, **q)
@@ -22,7 +22,7 @@ def make():
         bow = rng.uniform(-0.03, 0.03, 2)
         p = np.stack([x + lx * a + bow[0] * np.sin(a * 1.6), y, z + lz * a + bow[1] * np.sin(a * 1.9)], 1)
         f = np.interp(y, [-3.0, -1.2, WATER - 0.10, WATER + 0.05, WATER + 0.25, 1.2], [1.12, 1.06, 0.93, 0.86, 0.99, 0.90])      # 水面那一圈泡细了
-        return k.log(p, list(r * f), ends=(hid(), e), cols=kw.pop('cols', 16), wander=0.012, tol=kw.pop('tol', 0.0075), deep=0.18, face=[0.0, 0, 1.0], **{**old, **kw})
+        return k.log(p, list(r * f), ends=(hid(), e), cols=kw.pop('cols', 14), wander=0.012, tol=kw.pop('tol', 0.0075), deep=0.18, face=[0.0, 0, 1.0], **{**old, **kw})
     P = [pile(-3.42, 1.16, 0.40, 0.105, 0.020, 0.015, rot(0.035, 0.05, bev=0.014)),
          pile(-3.30, -1.18, -0.30, 0.092, -0.03, 0.0, sawn()),
          pile(-1.58, 0.92, -0.30, 0.098, 0.035, 0.02, sawn(), tone=0.86),
@@ -75,7 +75,7 @@ def make():
             if i in (6, 27): e1 = rot(0.05, 0.05, bev=0.012)
             if i == 20: z1, e1 = 0.42, snap(0.30, 0.026)
             q = k.half([[c + a, y + rng.uniform(-0.005, 0.005), z0], [c, y + rng.uniform(-0.006, 0.004), 0.0], [c + b, y + rng.uniform(-0.007, 0.005), z1]], [0, 1, rng.uniform(-0.02, 0.02)], [r * rng.uniform(0.93, 1.04), r, r * rng.uniform(0.95, 1.05)], flat,
-                       ends=(sawn(), e1), cols=10, tol=0.0075, cap=(0.4, 1.8), under=0.30, round=0.008, chip=0.012, **{**old, 'tone': rng.uniform(0.80, 1.18)})
+                       ends=(sawn(), e1), cols=8, tol=0.0100, cap=(0.35, 1.3), under=0.30, round=0.008, chip=0.012, **{**old, 'tone': rng.uniform(0.80, 1.18)})
             deck.append(q)
             for z in (0.70, -0.76):                                       # 每根两个大木钉或铁钉
                 s = q['L'] * (z - z0) / (z1 - z0)
@@ -101,7 +101,7 @@ def make():
     # ---- 塌下去的那一截：五根铺面还挂在折了的梁上，越往外越散 ----
     for j, (x0, y0, x1, y1, z0, z1, e) in enumerate(((2.06, -0.040, 2.09, -0.215, -1.08, 1.12, None), (2.24, -0.062, 2.30, -0.305, -1.02, 1.05, rot(0.05, 0.05, bev=0.01)), (2.45, -0.115, 2.52, -0.410, -1.12, 1.16, None), (2.72, -0.26, 2.70, -0.500, -0.86, 1.09, None), (2.98, -0.60, 2.98, -0.640, -0.46, 1.20, snap(0.20, 0.028)))):
         r = rng.uniform(0.076, 0.094)
-        q = k.half([[x0, y0 - 0.012, z0], [(x0 + x1) / 2, (y0 + y1) / 2 - 0.004, (z0 + z1) / 2], [x1, y1 - 0.012, z1]], [0.10 + 0.07 * j, 1, 0.10], r, 0.014, ends=(sawn(), e or sawn(slu=rng.uniform(-0.2, 0.2), bev=0.006)), cols=10, tol=0.006, cap=(0.5, 1.8), under=0.5, round=0.008, chip=0.012, **{**old, 'tone': rng.uniform(0.80, 1.1)})
+        q = k.half([[x0, y0 - 0.012, z0], [(x0 + x1) / 2, (y0 + y1) / 2 - 0.004, (z0 + z1) / 2], [x1, y1 - 0.012, z1]], [0.10 + 0.07 * j, 1, 0.10], r, 0.014, ends=(sawn(), e or sawn(slu=rng.uniform(-0.2, 0.2), bev=0.006)), cols=9, tol=0.0085, cap=(0.4, 1.4), under=0.5, round=0.008, chip=0.012, **{**old, 'tone': rng.uniform(0.80, 1.1)})
         k.nail(q, q['L'] * 0.86, 0.0, r=0.0085, up=0.004, run=0.10, rust=1.0)
         if j in (1, 3): k.feat(q, SPLIT, q['L'], 0.01, 1, 0.5, 0.007, 0.024)
 

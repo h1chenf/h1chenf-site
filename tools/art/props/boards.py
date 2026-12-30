@@ -124,6 +124,7 @@ class Kit:
         self.parts, self.waters, self.sheets = [], [], {}
         self.floor, self.moss, self.rain = -9.0, 0.0, (-0.16, -1.0, 0.06)
         self.old = 1.0                                             # 多旧多脏：0 新木头，1 泡了几十年
+        self.thrift = 1.0                                          # 省面：每一件许偏的那点数都乘它，1.3 大约少两成面
         self.deep = None                                           # 沉在水里的：整片都比这还深的面不要（米），水底下看不见
         self.origin = (0.0, 0.0, 0.0)                              # 出文件时哪一点当原点
         self.rng = np.random.default_rng(seed * 1009 + 7)
@@ -157,7 +158,7 @@ class Kit:
                     q['deep'] = wear * r_.uniform(0.06, 0.15) * least
         for j, q in enumerate(e):
             q['seed'] = q['seed'] or p['seed'] * 7 + j + 1
-        p.update(e=e, nodes=n, feats=[], piece=piece, tol=tol, dens=dens, cols=cols, keep=keep, under=under, deep=deep, tips=tips, cap=cap, id=len(self.parts))
+        p.update(e=e, nodes=n, feats=[], piece=piece, tol=tol * self.thrift, dens=dens, cols=cols, keep=keep, under=under, deep=deep, tips=tips, cap=cap, id=len(self.parts))
         self.parts.append(p)
         return p
 
@@ -190,11 +191,11 @@ class Kit:
         kw.setdefault('wander', 0.010); kw.setdefault('pv', 0.0); kw.setdefault('pu', 0.0); kw.setdefault('round', 0.010); kw.setdefault('twist', 0.15)
         return self.add(TROUGH, pts, face, r, r, rim, cup=wall, hol0=solid[0], hol1=solid[1], **kw)
 
-    def rock(self, a, b, face, half, thick, block=3.6, cut=0.24, n=9, **kw):
-        """一块石头：从 a 到 b 那么长，half 半宽、thick 整个多厚；block 越大越方，cut 切掉的边角多大，n 多细"""
+    def rock(self, a, b, face, half, thick, block=3.6, cut=0.24, n=9, soft=0.17, **kw):
+        """一块石头：从 a 到 b 那么长，half 半宽、thick 整个多厚；block 越大越方，cut 切掉的边角多大，n 多细，soft 棱磨得多圆（0.17 水里滚过的，0.05 刚裂下来的）"""
         kw.setdefault('tone', float(self.rng.uniform(0.88, 1.12)))
         a, b = np.array(a, float), np.array(b, float)
-        return self.add(ROCK, [a, (a + b) / 2, b], face, half, half, thick * 0.5, hol0=block, hol1=cut, cols=n, ends=(hid(), hid()), **kw)
+        return self.add(ROCK, [a, (a + b) / 2, b], face, half, half, thick * 0.5, hol0=block, hol1=cut, cup=soft, cols=n, ends=(hid(), hid()), **kw)
 
     def rope(self, pts, r=0.012, **kw):
         p = np.array(pts, float)

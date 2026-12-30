@@ -103,7 +103,7 @@ static inline float radius(const Part& P, const Node& q, float s, float cu, floa
 		if (f.kind == F_GROOVE) { float x = (s - f.s) / f.w; R -= f.d * std::exp(-x * x) * (1.0f + 0.35f * (cu * std::cos(f.u) + cv * std::sin(f.u))); }
 		else if (f.kind == F_BITE && P.kind != TROUGH) {                           // 啃掉一块：朝 f.u 那一边
 			float x = (s - f.s) / f.l, c = cu * std::cos(f.u) + cv * std::sin(f.u);
-			if (std::fabs(x) < 1 && c > 0) R -= f.d * std::pow(bump01(x), 0.7f) * step01(0.0f, 0.8f, c) * (1.0f + 0.3f * gn(V(s * 22.0f, cu * 3.0f, cv * 3.0f), f.seed));
+			if (std::fabs(x) < 1 && c > 0) R -= f.d * std::pow(bump01(x), 1.25f) * step01(0.0f, 0.8f, c) * (1.0f + 0.3f * gn(V(s * 22.0f, cu * 3.0f, cv * 3.0f), f.seed));
 		} else if (f.kind == F_KNOT) {                                             // 砍掉的枝杈：鼓一个包
 			float x = (s - f.s) / (f.w * 1.7f), c = cu * std::cos(f.u) + cv * std::sin(f.u), y = std::acos(clampf(c, -1, 1)) * q.e1 / (f.w * 1.4f);
 			R += f.d * std::exp(-(x * x + y * y));
@@ -144,9 +144,9 @@ static float rock(const Part& P, const Node& q, float s, float u, float v) {
 		float z = 1 - 2 * (i + 0.5f) / 13, g = i * 2.39996f + 1.1f * rnd1(i, sd), c = std::sqrt(1 - z * z);
 		v3 n = norm(V(z / hx, c * std::cos(g) / hy, c * std::sin(g) / hz));
 		float sup = std::pow(std::pow(std::fabs(n.x) * hx, pp) + std::pow(std::fabs(n.y) * hy, pp) + std::pow(std::fabs(n.z) * hz, pp), 1 / pp);
-		d = smax(d, dot(n, x) - sup * (1 - P.hol1 * (0.20f + 0.80f * rnd1(i, sd + 1))), 0.010f + 0.17f * m);
+		d = smax(d, dot(n, x) - sup * (1 - P.hol1 * (0.20f + 0.80f * rnd1(i, sd + 1))), 0.003f + P.cup * m);
 	}
-	d += m * (0.08f * gn(x * (1.3f / m), sd + 2) + 0.040f * gn(x * (3.6f / m), sd + 3)) + 0.0045f * gn(x * 17.0f, sd + 4);
+	d += m * (0.08f * gn(x * (1.3f / m), sd + 2) + 0.040f * gn(x * (3.6f / m), sd + 3)) + 0.0045f * gn(x * 17.0f, sd + 4) + step01(0.15f, 0.06f, P.cup) * 0.10f * m * facets(x, 1.1f * m, sd + 5);
 	for (int i = P.f0; i < P.f0 + P.nf; i++) { const Feat& f = FEATS[i]; if (f.kind == F_GROOVE) { float y = (s - f.s) / f.w; d += f.d * std::exp(-y * y); } }
 	return d;
 }

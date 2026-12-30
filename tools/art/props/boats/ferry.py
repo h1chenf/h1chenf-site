@@ -7,7 +7,7 @@ SIZE = 2048
 
 def build():
     k = Kit('zc_boat_ferry', 11)
-    k.floor, k.moss, k.origin = 0.13, 0.55, (0, 0.13, 0)
+    k.floor, k.moss, k.origin = 0.13, 0.55, (0, 0.13, 0); k.thrift = 1.15
     k.water(0.13, scum=0.85, slime=1.0, wob=0.010, tide=0.035, stain=0.30)
     k.water(0.225, now=False, scum=0.8, slime=0.0, wob=0.010, tide=0.0)          # 载着人的时候吃水深：上头还有一道旧的，两道当中糊着干泥
     h = Hull([(-2.10, 0.095, 0.38), (-1.45, 0.012, 0.455), (-0.1, 0.0, 0.48), (1.30, 0.012, 0.445), (2.08, 0.115, 0.31)],

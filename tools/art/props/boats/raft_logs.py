@@ -8,7 +8,7 @@ SIZE = 2048
 
 def make():
     k = Kit('zc_raft_logs', 251)
-    k.moss = 0.8
+    k.moss, k.deep = 0.8, -0.15
     rng = k.rng
     k.water(0.0, scum=0.7, slime=1.0, wob=0.012, tide=0.055, stain=0.26)
     q = dict(crack=1.8, soak=1.1, relief=0.0036, wander=0.015, tol=0.0048, deep=0.35, under=0.45, oil=0.0)
@@ -45,7 +45,7 @@ def make():
             for sg in ((1, -1) if i >= len(use) - 3 else (1 if i % 2 else -1,)):
                 ax = unit(np.array([0.70, 0.12, 0.70 * sg]))
                 w = lash(k, [p, b], bc, ax, 1.55 if i < len(use) - 3 else 2.2, 0.021, 0.0095, start=rng.uniform(0, 6), n=16)
-                k.rope(w, 0.0095, cols=5 if i >= len(use) - 3 else 4, tol=0.0055 if i >= len(use) - 3 else 0.0085, dens=0.8, deep=0.2)
+                k.rope(w, 0.0095, cols=5 if i >= len(use) - 3 else 4, tol=0.0072 if i >= len(use) - 3 else 0.0105, dens=0.8, deep=0.2)
     # 断了的那道绳：一头还缠在横杆上，断头搭在木头上泡进水里
     b = bars[2]; c = at(logs[5], 1.34)
     w, f = girdle(k, b, b['L'] - 0.36, 2.2, 0.020, 0.0095, start=1.0, n=14)

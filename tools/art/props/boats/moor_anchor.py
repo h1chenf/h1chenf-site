@@ -2,6 +2,7 @@
 退水以后搁在滩上，一只爪子陷进泥里，另一只翘着，石头歪在一边，缆绳断了。
 y = 0 是地面。_a 碇，_b 脚下那圈泥。"""
 from rig import *
+import silt
 
 SIZE = 1024
 
@@ -54,26 +55,16 @@ def make():
     P = np.concatenate([[p[0] - f[0] * 0.02 - unit(p[1] - p[0]) * 0.04], p, G])
     k.rope(P, 0.0125, cols=7, tol=0.0042)
     fray(k, P[-1], P[-1] - P[-2], 0.0125, l=0.10)
-    # 泥：爪子扎进去拱起来一圈，石头压着的地方陷下去
-    foot = np.array([[*(tips[1][0]['nodes']['c'][int(i)][[0, 2]]),] for i in (18, 24, 30)] + [[0.86, 0.02]])
+    # 泥：爪子扎进去、碇冠压下去，边上拱起来一堆翻过的烂泥；边沿落到地面底下，摆哪儿都接得上
+    foot = np.array([tips[1][0]['nodes']['c'][int(i)][[0, 2]] for i in (14, 20, 26, 32)] + [[0.80, 0.03], [0.94, 0.06]])
+    n1, n2 = silt._noise(np.random.default_rng(2111), 0.34, 3), silt._noise(np.random.default_rng(2112), 0.10, 2)
     def mud(x, z):
         x, z = np.asarray(x, float), np.asarray(z, float)
-        y = 0.018 * np.sin(x * 3.1 + 0.6) * np.cos(z * 3.7) + 0.010 * np.sin(x * 7.7 - z * 5.1)
-        y = y + 0.060 * np.exp(-((x[..., None] - foot[:, 0]) ** 2 + (z[..., None] - foot[:, 1]) ** 2) / 0.17 ** 2).max(-1)
-        dd = np.hypot((x - P0[0]) / 0.20, (z - P0[2]) / 0.62)
-        return y + 0.030 * np.exp(-((dd - 1.15) / 0.30) ** 2) - 0.03 * np.exp(-(dd / 0.8) ** 4)
-    na, nr = 40, 9
-    V_ = [np.array([[0.0, float(mud(0.0, 0.0)), 0.0]])]
-    for r in range(1, nr + 1):
-        g = np.linspace(0, 2 * np.pi, na + 1)[:-1]; rr = (r / nr) ** 0.85
-        e_ = 1 + 0.10 * np.sin(g * 3 + 1) + 0.07 * np.sin(g * 5 + 2)
-        x, z = -0.05 + 1.62 * rr * e_ * np.cos(g), 0.06 + 0.86 * rr * e_ * np.sin(g)
-        V_.append(np.stack([x, mud(x, z) * (1 - np.clip((rr - 0.7) / 0.3, 0, 1)) - 0.09 * np.clip((rr - 0.72) / 0.28, 0, 1) ** 1.4, z], 1))
-    f = [(0, 1 + (i + 1) % na, 1 + i) for i in range(na)]
-    for r in range(nr - 1):
-        for i in range(na):
-            a, b, c, e_ = 1 + r * na + i, 1 + r * na + (i + 1) % na, 1 + (r + 1) * na + i, 1 + (r + 1) * na + (i + 1) % na
-            f += [(a, b, c), (b, e_, c)]
-    k.sheet(np.concatenate(V_), f, mat=0, dens=0.55, piece='_b')
+        d = np.sqrt((((x[..., None] - foot[:, 0]) / 1.25) ** 2 + (z[..., None] - foot[:, 1]) ** 2).min(-1)) + 0.040 * n1(x, z)
+        y = 0.072 * np.exp(-(np.maximum(d - 0.05, 0) / 0.105) ** 2) - 0.050 + 0.012 * n1(z, x) + 0.006 * n2(x, z) * np.exp(-(d / 0.22) ** 2)
+        return y - 0.03 * np.clip((d - 0.24) / 0.10, 0, 1)
+    lo, hi = foot.min(0) - 0.46, foot.max(0) + 0.46
+    V_, f = silt.lay(mud, (lo[0], hi[0]), (lo[1], hi[1]), n=420, grid=0.016, floor=0.0)
+    k.sheet(V_, f, mat=0, dens=0.70, piece='_b', H=mud)
     k.pose(yaw=26)
     return k
