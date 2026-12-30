@@ -13,7 +13,8 @@ SETS = {
     'zc_slab_lip': dict(size=2048, rays=6, pieces=[way('slab_lip', 10000, focus=[(-0.2, 1.4, 1.5)], window={0: (-0.23, 4.012), 1: (-0.72, 0.12), 2: (-1.10, 1.58)})]),
     'zc_slab_sunk': dict(size=2048, rays=6, pieces=[way('slab_sunk', 10500, window={0: (-0.012, 4.012), 1: (-0.72, 0.12), 2: (-1.10, 1.58)})]),
     'zc_slab_one': dict(size=2048, rays=6, pieces=[way('slab_one', 9500, window={0: (-0.012, 4.012), 1: (-1.05, 0.12), 2: (-1.10, 1.58)}, front=False)]),
-    'zc_log_fork': dict(size=2048, rays=6, pieces=[dict(src='log_fork', faces=18000, dense=1.0, step=0.0080, focus=[(0.88, 1.56, 3.4)], far=0.35, rain=(60000, 0.012, 260, 0.998))]),
+    'zc_log_fork': dict(size=2048, rays=6, pieces=[dict(src='log_fork', faces=17000, dense=1.0, step=0.0080, careful='round', focus=[(0.88, 1.40, 3.0)], far=0.35, rain=(60000, 0.012, 260, 0.998)),
+                                                  dict(src='log_rope', faces=2400, dense=1.1, step=0.0036, careful='round', far=0.20, rain=(3000, 0.010, 200, 0.998))]),        # 垂着的绳头另切，两块原点一样，一起放
     'zc_hop_ford': dict(size=2048, rays=6, pieces=[dict(src='hop_ford', faces=13000, dense=1.0, step=0.0095, far=0.35, wet=True, least=0.0015, window={0: (-4.22, 4.18), 1: (-0.62, 0.165), 2: (-0.97, 1.15)})]),
     'zc_dirt_rut': dict(size=2048, rays=6, pieces=[way('dirt_rut', 10000, window={0: (-0.012, 4.012), 1: (-0.66, 0.12), 2: (-1.10, 1.56)})]),
     'zc_dirt_stone': dict(size=2048, rays=6, pieces=[way('dirt_stone', 10000, window={0: (-0.012, 4.012), 1: (-0.66, 0.12), 2: (-1.10, 1.66)})]),

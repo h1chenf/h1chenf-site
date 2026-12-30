@@ -54,6 +54,16 @@ static float cut(v3 p) {
 	return (p.x - x) * 0.72f;
 }
 static float extra(v3 p, int* k) { on_cord o = cords(p); *k = 10; return o.d; }
+// 悬空那块的肚子底下掉过几片：压在下头那块石板上的地方先酥了，一片一片剥下来，底边就不是一条直线
+struct flake { v3 c, r; };
+static const flake FLAKE[] = {{V(0.670f, -0.285f, 1.050f), V(0.300f, 0.118f, 0.520f)}, {V(1.170f, -0.262f, 1.060f), V(0.150f, 0.074f, 0.260f)}, {V(0.040f, -0.262f, 1.000f), V(0.200f, 0.120f, 0.460f)}, {V(0.360f, -0.236f, 1.070f), V(0.090f, 0.050f, 0.150f)}};
+static float spall(v3 p, float d) {
+	if (d > 0.03f || p.x > 1.45f || p.y > -0.08f || p.y < -0.26f || p.z < 0.45f || p.y > -0.150f + 0.10f * p.x + 0.05f) return d;
+	const float rag = 0.020f * facets(p, 0.085f, 581) + 0.007f * facets(p, 0.030f, 582) + 0.010f * gn(p * 9.0f, 583);
+	for (const flake& f : FLAKE) { const v3 e = p - f.c; const float l = (len(V(e.x / f.r.x, e.y / f.r.y, e.z / f.r.z)) - 1.0f) * f.r.y + rag; d = smax(d, -l, 0.005f); }
+	return d;
+}
+#define CARVE(p, d) spall(p, d)
 #include "way.hpp"
 // ==== 往下只管细处和颜色，改了不用重新淋雨 ====
 static float body(v3 p) { return G.at(p); }                           // 左头是断的，不能拿它去接右头；右头雨不冲，跟下一截原样对得上

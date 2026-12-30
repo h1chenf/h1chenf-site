@@ -5,7 +5,10 @@
 #include "core.hpp"
 #include "block.hpp"
 #include "strand.hpp"
-static const box BOX = {{-4.72f, -3.20f, -0.92f}, {4.62f, 0.34f, 1.02f}};
+#ifndef CROP
+#define CROP {{-4.72f, -3.20f, -0.92f}, {4.62f, 0.34f, 1.02f}}                          // 只想细看一小块（绳头）的时候，另写一个 .cpp 先定好这个再把本文件整个包进去
+#endif
+static const box BOX = CROP;
 #define FLOOR_Y -3.2f
 #include "erode.hpp"
 
@@ -85,12 +88,18 @@ static const std::vector<v3> W1 = wound(V(1.200f, -0.760f, 0.160f), V(1.115f, -0
 // 大水冲来的枯枝，挂在丫杈上没下来
 static const v3 D1[] = {V(0.62f, -0.96f, 0.40f), V(1.04f, -0.88f, 0.34f), V(1.52f, -0.98f, 0.36f), V(2.02f, -1.02f, 0.46f), V(2.30f, -0.98f, 0.58f)};
 static const v3 D2[] = {V(1.16f, -1.10f, 0.32f), V(1.38f, -0.92f, 0.36f), V(1.62f, -0.80f, 0.48f), V(1.72f, -0.70f, 0.60f)};
+// 垂着的绳头、收尾的疙瘩细，跟大树一起切网格会糊成一团，另出一块（log_rope.cpp 定好 ONLY_ROPE 再把本文件包进去），原点一样，两块一起放
 static const strand STRAND[] = {
+#ifdef ONLY_ROPE
+	{T1, 5, 0.018f, 0.0145f, 12, 44}, {T1a, 3, 0.0095f, 0.0070f, 12, 47}, {T1b, 3, 0.0095f, 0.0070f, 12, 48}, {T2, 3, 0.018f, 0.017f, 12, 45}, {W2.data(), (int)W2.size(), 0.0150f, 0.0140f, 12, 49}, {T2b, 2, 0.0125f, 0.0085f, 12, 50}, {T3, 6, 0.0190f, 0.0185f, 12, 53},
+#else
 	{R1, 6, 0.120f, 0.030f, 10, 1}, {R2, 6, 0.125f, 0.045f, 10, 2}, {R3, 6, 0.100f, 0.022f, 10, 3}, {R4, 4, 0.115f, 0.045f, 10, 4}, {R5, 5, 0.040f, 0.013f, 10, 5}, {R6, 5, 0.046f, 0.014f, 10, 6}, {R7, 4, 0.030f, 0.011f, 10, 7}, {R8, 4, 0.026f, 0.011f, 10, 8}, {R9, 3, 0.022f, 0.010f, 10, 9},
 	{B1, 3, 0.086f, 0.058f, 15, 21}, {B2, 4, 0.120f, 0.084f, 14, 22}, {B3, 3, 0.070f, 0.046f, 15, 23}, {B4, 4, 0.034f, 0.014f, 15, 24},
 	{F0, 6, 0.098f, 0.084f, 13, 31}, {F1, 5, 0.066f, 0.046f, 15, 32}, {F2, 5, 0.064f, 0.042f, 15, 33},
-	{L1, 6, 0.0185f, 0.0185f, 12, 41}, {L2, 6, 0.0185f, 0.0185f, 12, 42}, {L3, 5, 0.0185f, 0.0185f, 12, 43}, {T1, 5, 0.018f, 0.0145f, 12, 44}, {T1a, 3, 0.0095f, 0.0070f, 12, 47}, {T1b, 3, 0.0095f, 0.0070f, 12, 48}, {T2, 3, 0.018f, 0.017f, 12, 45}, {W2.data(), (int)W2.size(), 0.0150f, 0.0140f, 12, 49}, {T2b, 2, 0.0125f, 0.0085f, 12, 50}, {T3, 6, 0.0190f, 0.0185f, 12, 53}, {W1.data(), (int)W1.size(), 0.0185f, 0.0185f, 12, 46},
-	{D1, 5, 0.022f, 0.011f, 11, 51}, {D2, 4, 0.016f, 0.008f, 11, 52}};
+	{L1, 6, 0.0185f, 0.0185f, 12, 41}, {L2, 6, 0.0185f, 0.0185f, 12, 42}, {L3, 5, 0.0185f, 0.0185f, 12, 43}, {W1.data(), (int)W1.size(), 0.0185f, 0.0185f, 12, 46},
+	{D1, 5, 0.022f, 0.011f, 11, 51}, {D2, 4, 0.016f, 0.008f, 11, 52},
+#endif
+};
 static const int CN = sizeof(STRAND) / sizeof(STRAND[0]);
 static const bool STRUNG = (string_up(STRAND, CN, 0.30f), true);
 // 两头卡着的石头，根里抱着的石头
@@ -101,7 +110,7 @@ static const block BLOCK[] = {
 	{V(4.250f, 0.070f, -0.230f), V(0.120f, 0.070f, 0.080f),  0.150f, 0.0f, -0.080f, 104, 0.80f, 1, 0, 0.70f, 0, 0, 0, 0},
 	{V(-3.290f, -0.640f, 0.330f), V(0.125f, 0.085f, 0.095f), 0.500f, 0.300f, 0.350f, 105, 0.80f, 2, 0, 0.62f, 0, 0, 0, 0},
 	{V(-3.560f, -0.500f, 0.370f), V(0.080f, 0.060f, 0.070f), -0.300f, 0.200f, -0.400f, 106, 0.85f, 1, 0, 0.58f, 0, 0, 0, 0},
-	{V(-3.460f, -0.800f, 0.250f), V(0.070f, 0.055f, 0.060f), 0.900f, 0.100f, 0.200f, 107, 0.85f, 1, 0, 0.55f, 0, 0, 0, 0},
+	{V(-3.430f, -0.752f, 0.235f), V(0.098f, 0.046f, 0.070f), 0.500f, 0.300f, -0.520f, 108, 0.95f, 3, 0, 0.55f, 0, 0, 0, 0},
 };
 static const int NB = 7;
 static const bool AWAKE = (lay(BLOCK, NB, BOX), true);
@@ -167,21 +176,31 @@ static float clod(v3 p) {
 	if (l > 0.14f) return l - 0.05f;
 	return l + 0.050f * gn(p * 4.5f, 691) + 0.026f * facets(p, 0.09f, 692) + 0.010f * gn(p * 21.0f, 693);
 }
-// 松下来的那个绳头：三股散开了，越往下越蓬，长短不齐
-static float tuft(v3 p) {
-	const v3 k = norm(V(0.16f, -1.0f, 0.03f)), x = norm(cross(k, V(0, 0, 1))), y = cross(k, x), e = p - (T3[5] - k * 0.006f);
-	const float t = dot(e, k), a = dot(e, x), b = dot(e, y), r = std::sqrt(a * a + b * b);
-	if (t < -0.02f || t > 0.17f || r > 0.08f) return 0.2f;
-	const float w = std::atan2(b, a) + 11.0f * t, u = sat(t / 0.10f), three = std::cos(3.0f * w), long_ = 0.105f + 0.030f * std::cos(w + 0.7f) + 0.018f * gn(V(std::cos(w) * 2.4f, std::sin(w) * 2.4f, 0.5f), 661);
-	const float R = mix(0.0180f, 0.0285f, u * u) * (1.0f + 0.34f * u * three + 0.12f * u * gn(V(std::cos(w) * 5.0f, t * 9.0f, std::sin(w) * 5.0f), 662));
-	return std::fmax((r - R) * 0.75f, t - long_ * (0.80f + 0.20f * three));
+// 松下来的那个绳头：散成一把，十来绺长短不齐，往下越来越蓬，像秃了的扫帚。fib 顺着麻丝的坐标，刻一根一根的丝用
+struct lock { float a, b, len, curl; };                                               // 绺子的梢往哪儿去（对着镜头看左右、前后，米）、多长、打几个弯
+static const lock LOCK[] = {
+	{-0.036f, 0.004f, 0.118f, 0.7f}, {-0.030f, 0.014f, 0.150f, 1.6f}, {-0.019f, -0.012f, 0.132f, 2.9f}, {-0.008f, 0.018f, 0.176f, 0.2f}, {0.004f, 0.020f, 0.098f, 2.2f}, {0.007f, -0.014f, 0.156f, 3.7f},
+	{0.017f, 0.012f, 0.160f, 5.1f}, {0.031f, -0.004f, 0.142f, 4.4f}, {0.037f, 0.008f, 0.104f, 5.8f}, {0.046f, -0.006f, 0.150f, 3.1f}, {-0.042f, -0.006f, 0.070f, 4.9f}};
+static float tuft(v3 p, v3* fib = nullptr) {
+	const v3 k = norm(V(0.14f, -1.0f, 0.03f)), x = norm(cross(k, V(0, 0, -1))), y = cross(k, x), e = p - (T3[5] - k * 0.012f);
+	const float t = dot(e, k), a = dot(e, x), b = dot(e, y);
+	if (t < -0.02f || t > 0.25f || a * a + b * b > 0.0144f) return 0.2f;
+	float d = 0.2f; int j = 0;
+	for (const lock& l : LOCK) {
+		const float u = clampf(t, 0.0f, l.len), f = u / l.len, g = f * (0.30f + 0.70f * f);      // 先贴着，后头才岔开
+		const float r0 = 0.0076f / std::sqrt(l.a * l.a + l.b * l.b + 1e-6f), ca = mix(l.a * r0, l.a, g) + 0.0065f * f * std::sin(l.curl + 30.0f * u), cb = mix(l.b * r0, l.b, g) + 0.0050f * f * std::cos(l.curl * 1.7f + 26.0f * u);
+		const float da = a - ca, db = b - cb, r = std::sqrt(da * da + db * db + sqr(std::fmax(t - l.len, 0.0f))), R = mix(0.0076f, 0.0062f, f) * (1.0f - 0.60f * step01(0.72f, 1.0f, f)), h = (r - R) * 0.80f;
+		if (h < d && fib) *fib = V(da * 420.0f + 9.0f * j, t * 9.0f, db * 420.0f);
+		d = smin(d, h, 0.0016f); j++;
+	}
+	return d;
 }
 static float limbs(v3 p, on_cord* on) {                                               // 根、枝桩、丫杈、绳、枯枝
 	on_cord o = cords(p, 0.20f); *on = o;
 	if (o.which < 0) return o.d;
 	const cord& k = CORDS[o.which];
 	float e = o.d; const int n = (int)k.p.size();
-	if (k.kind == 12) return k.seed == 53 ? std::fmin(e, tuft(p)) : e;
+	if (k.kind == 12) return k.seed == 53 ? smin(e, tuft(p), 0.005f) : e;
 	if (o.r > 0.03f) e -= 0.30f * o.r * gn(V(std::cos(o.around) * 1.8f + o.which, o.along * 3.4f, std::sin(o.around) * 1.8f), 641);
 	v3 dir = norm(k.p[n - 1] - k.p[n - 2]); float past = dot(p - k.p[n - 1], dir);
 	if (past > -0.16f && len(p - k.p[n - 1]) < k.r[n - 1] * 2.5f + 0.05f) {
@@ -210,9 +229,16 @@ static float wood(v3 p, int* kind, on_cord* on, float* bare, float* limb = nullp
 // 捆在树干上的麻绳：绕了五圈，疏密不匀。当中一圈、末了一圈松了，在树肚子底下耷拉着，跟木头隔开一指宽
 static const float WRAP0 = 1.100f; static const int TURNS = 5;
 static const float WX[TURNS + 1] = {0.000f, 0.038f, 0.106f, 0.143f, 0.181f, 0.256f};          // 每绕一圈往右挪到哪儿
-static float rope(v3 p, float dw, float* along, float* phi) {
+// 绳绷着，不往木头的缝里陷：照磨圆了的树干绕，离多远都是顺的
+static float hull(v3 p) {
+	const tim q = frame(p); const float r = std::sqrt(q.a * q.a + q.b * q.b), c = q.a / (r + 1e-4f), s = q.b / (r + 1e-4f);
+	const float d = r - stout(p.x) * (1.0f + 0.080f * gn(V(c * 1.3f, p.x * 0.55f, s * 1.3f), 604)) - 0.018f * barked(q);
+	return smax(d, p.y - face_y(p) + 0.006f, 0.050f);
+}
+static float rope(v3 p, float* along, float* phi) {
 	*along = 0; *phi = 0;
-	if (p.x < WRAP0 - 0.07f || p.x > WRAP0 + WX[TURNS] + 0.09f || dw > 0.24f || dw < -0.06f || std::hypot(p.y - mid_y(p.x), p.z - mid_z(p.x)) > stout(p.x) + 0.26f) return 0.2f;
+	if (p.x < WRAP0 - 0.07f || p.x > WRAP0 + WX[TURNS] + 0.09f || std::hypot(p.y - mid_y(p.x), p.z - mid_z(p.x)) > stout(p.x) + 0.26f) return 0.2f;
+	const float dw = hull(p); if (dw < -0.06f) return 0.2f;
 	const float a = std::atan2(p.y - mid_y(p.x), p.z - mid_z(p.x)); float best = 0.2f;
 	for (int n = 0; n <= TURNS; n++) {
 		float s = n + a * 0.15915494f; if (s < -0.02f || s > TURNS + 0.02f) continue;                      // s：绕到第几圈了
@@ -225,13 +251,21 @@ static float rope(v3 p, float dw, float* along, float* phi) {
 	return best;
 }
 static float base(v3 p) {
+#ifdef ONLY_ROPE
+	on_cord r; return limbs(p, &r);
+#endif
 	int k; on_cord o; float bare, d = wood(p, &k, &o, &bare), a, f;
-	d = std::fmin(d, rope(p, bare, &a, &f));
+	d = std::fmin(d, rope(p, &a, &f));
 	if (p.x < -2.9f) d = smin(d, clod(p), 0.012f);
 	return std::fmin(d, blocks(BLOCK, p, nullptr, nullptr));
 }
 extern "C" void prepare() {
 	if (form_only(base)) return;
+#ifdef ONLY_ROPE
+	fill(G, BOX.lo, BOX.hi, 0.0024f, [](v3 p) { return base(p); }, 2.4f);
+	redistance(G, 5);
+	return;
+#endif
 	fill(G, BOX.lo, BOX.hi, 0.0062f, [](v3 p) { return base(p); }, 2.4f);
 	soften(G, 1, 0.35f, [](v3) { return 1.0f; });
 	keep_big(G);
@@ -245,9 +279,12 @@ static thread_local on_cord ON;
 static thread_local float RA, RF;
 // 0 树干，1 根枝丫杈，2 麻绳，3 石头，4 土
 static hit nearest(v3 p) {
-	int k; float bare, limb, d = wood(p, &k, &ON, &bare, &limb), r = rope(p, bare, &RA, &RF);
+#ifdef ONLY_ROPE
+	const float only = limbs(p, &ON); RA = ON.along; RF = ON.around; return {only, 2, std::max(ON.which, 0), p, 0.0f};
+#endif
+	int k; float bare, limb, d = wood(p, &k, &ON, &bare, &limb), r = rope(p, &RA, &RF);
 	hit h = {d, k ? 1 : 0, k - 1, p, k ? 1.0f : 0.0f};
-	if (k && CORDS[k - 1].kind == 12) { h.kind = 2; RA = ON.along; RF = ON.around; }
+	if (k && CORDS[k - 1].kind == 12) { h.kind = 2; if (d <= r) { RA = ON.along; RF = ON.around; } }
 	else if (ON.which >= 0 && CORDS[ON.which].kind != 12) {                              // 枝子从树干里长出来的地方：两种皮慢慢换过去，over = 几成是枝子
 		h.over = step01(-0.022f, 0.022f, bare - limb + 0.012f * gn(p * 24.0f, 681)) * (bare < 0.03f ? step01(0.10f, 1.3f * ON.r, ON.along) : 1.0f);          // 枝子埋在树干里的那一头不算
 		h.kind = h.over > 0.0f ? 1 : 0;
@@ -296,7 +333,10 @@ static float skin(v3 p) {
 	if (d > 0.03f || d < -0.03f) return d;
 	AT = nearest(p);
 	if (AT.kind == 3) return rock_skin(p);
-	if (AT.kind == 2) return d - 0.0036f * std::fabs(std::sin(RA * 62.0f + RF * 1.0f)) + 0.0012f * gn(V(RA * 260.0f, RF * 3.0f, 0.5f), 671) + 0.0010f;
+	if (AT.kind == 2) {
+		v3 f; if (p.y < T3[4].y && p.x > 1.40f && AT.id >= 0 && CORDS[AT.id].seed == 53 && tuft(p, &f) < ON.d + 0.004f * gn(p * 90.0f, 674)) return d - 0.0022f * gn(f, 673);          // 散开的那一把：一根一根的麻丝
+		return d - 0.0036f * std::fabs(std::sin(RA * 62.0f + RF * 1.0f)) + 0.0012f * gn(V(RA * 260.0f, RF * 3.0f, 0.5f), 671) + 0.0010f;
+	}
 	if (AT.kind == 4) return d - 0.0075f * fbm(p * 15.0f, 4, 315, 0.60f) - 0.0040f * std::fmax(-chips(p, 0.030f, 311), 0.0f);
 	if (AT.kind == 1 && AT.over >= 1.0f && AT.knit <= 0.0f) return bark_skin(d, ON);
 	const float t = trunk_skin(p, d), u = AT.kind == 1 ? mix(t, bark_skin(d, ON), AT.over) : t;
