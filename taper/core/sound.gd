@@ -16,7 +16,7 @@ const PACE: Dictionary[String, int] = {"walk_l": 4, "walk_r": 4, "run_l": 3, "ru
 const SNIPS: Dictionary[String, int] = {"first": 4, "wake": 4, "burst": 4}
 const RAIN_BUS: StringName = &"雨"
 const CLEAR: float = 20500.0         ## 低通开到这儿就等于没有
-const HUSH: Vector2 = Vector2(400.0, -11.0)      ## 碎了、黑下去：雨闷到多少赫兹以下、再小几分贝。别收到没有，雨声骤停留给假开场和真结局
+const HUSH: Vector2 = Vector2(400.0, -11.0)      ## 碎了、黑下去、只剩一点火：雨闷到多少赫兹以下、再小几分贝。别收到没有，雨声骤停留给假开场和真结局
 const PAPER: Vector3 = Vector3(2400.0, -5.0, 0.4)          ## 停住那页、地图开着，外头退到一层纸后头：闷到多少赫兹以下、再小几分贝、灯火剩几成
 const SHEET: int = 18                ## 退过去、回来，各用几格
 const CROSS: int = 30                ## 换一种雨，两段叠几格
@@ -29,6 +29,7 @@ var heard: Array[String] = []        ## 刚放过哪些，自检看这个。关�
 var air: String = ""                 ## 现在是哪种地方
 var hush: bool = false
 var sheet: bool = false              ## 正隔着一层纸
+var alone: bool = false              ## 挑中了一个档，全黑里只剩一点火
 var rain_db: float = 0.0             ## 他在设置里把雨调小了几分贝
 var table: Dictionary = {}
 var _snd: Dictionary[String, Array] = {}
@@ -145,7 +146,7 @@ func step() -> void:
 	for k: String in _bed:
 		var to: float = db_to_linear(beds[k]) if beds.has(k) else 0.0
 		if k == "flame":
-			to = 0.0 if hush else _near * db_to_linear(beds.get(k, 0.0)) * (PAPER.z if sheet else 1.0)          # 屋里静，同样一团火听着响得多，得收一截
+			to = 0.0 if hush else 1.0 if alone else _near * db_to_linear(beds.get(k, 0.0)) * (PAPER.z if sheet else 1.0)          # 屋里静，同样一团火听着响得多，得收一截
 		_bed_amount[k] = move_toward(_bed_amount[k], to, 1.0 / DRIFT[k])
 		_keep(_bed[k], table["beds"][k]["db"], _bed_amount[k])
 
@@ -204,6 +205,14 @@ func behind(on: bool) -> void:
 	_aim(SHEET)
 
 
+## 选档那一页挑中了一个：别的灯灭了，全黑里只剩一点火。雨跟着闷下去，那点火就在耳朵边上；那一幕亮起来，雨再回来。
+func only_flame(on: bool, frames: int) -> void:
+	if on == alone:
+		return
+	alone = on
+	_aim(frames)
+
+
 func _aim(frames: int) -> void:
 	var at: Dictionary = _place()
 	var hz: float = at.get("lowpass_hz", CLEAR)
@@ -211,7 +220,7 @@ func _aim(frames: int) -> void:
 	if sheet:
 		hz = minf(hz, PAPER.x)
 		db += PAPER.y
-	if hush:
+	if hush or alone:
 		hz = minf(hz, HUSH.x)
 		db = minf(db, HUSH.y)
 	_veil_to = Vector2(log(hz), db)
@@ -293,7 +302,8 @@ func draw_lead() -> int:
 	return roundi(float(table["acts"]["lead"]["draw"]) * Engine.physics_ticks_per_second)
 
 
-## 菜单：open 打开、move 换一个、press 定了、back 退回去。后一声顶掉前一声，按一下带出好几样来，听见的只有最后那样。
+## 菜单：open 打开、move 换一个、press 定了、back 退回去；选档那三扇窗：kindle 空的那扇里灯点上、out 清掉一个灯灭了、ember 只剩一点火挪过来。
+## 后一声顶掉前一声，按一下带出好几样来，听见的只有最后那样。
 func menu(k: String) -> void:
 	_act("menu_" + k, _paper)
 
