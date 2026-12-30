@@ -25,7 +25,7 @@
   </section>
 
   <section class="brief" id="brief" aria-label="一段话">
-    <p>{% for line in site.brief %}<span>{{ line }}</span>{% endfor %}</p>
+    <p>{% for line in site.brief %}<span>{{ line|soft }}</span>{% endfor %}</p>
     <p class="gloss">{{ site.gloss }}</p>
   </section>
 

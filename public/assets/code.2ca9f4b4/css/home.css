@@ -19,7 +19,7 @@ main > section { position: relative; }
 /* ── 一段话：读到哪句，哪句亮 ── */
 .brief { display: flex; flex-direction: column; justify-content: center; gap: 48px; min-height: 135svh; padding: 20svh var(--edge) 26svh; background: linear-gradient(transparent, rgb(5 5 5 / .62) 30%, rgb(5 5 5 / .7) 72%, var(--ink)); }
 .brief p:first-child { font: 400 clamp(21px, 2.1vw, 34px)/1.86 var(--head); }
-.brief span { display: block; text-wrap: balance; }
+.brief span { display: block; word-break: keep-all; text-wrap: balance; }
 .brief .gloss { color: var(--ash); text-wrap: balance; }
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {

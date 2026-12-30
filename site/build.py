@@ -13,7 +13,7 @@ import tomllib
 from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
-from markupsafe import Markup
+from markupsafe import Markup, escape
 
 import check
 import content
@@ -78,6 +78,7 @@ class Site:
         self.assets = Assets(out)
         self.env = Environment(loader=FileSystemLoader(SITE / "templates"), autoescape=True, undefined=StrictUndefined, trim_blocks=True, lstrip_blocks=True)
         self.env.filters["keycaps"] = lambda t: Markup(re.sub(r"[上下](?= ?\+)|攻击", r"<kbd>\g<0></kbd>", t))
+        self.env.filters["soft"] = lambda t: Markup(str(escape(t)).replace("|", "<wbr>"))      # site.toml 里的 | ：一行放不下就从这里断
         self.env.filters["svg"] = lambda name: Markup((SITE / "templates/parts" / f"{name}.svg").read_text(encoding="utf-8").strip())
 
     def up(self, page):
