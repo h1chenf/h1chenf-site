@@ -1,5 +1,9 @@
 extends RefCounted
 ## 崖边路和下崖的台阶（试验）：在灯边歇脚镜头不换画；走过灯退一档；顺着十七级台阶走下去、走回来脚都贴着，镜头高低不动，人不出画。
+## 台阶底下那段路跟崖脚前一间是同一段，两边摆的东西对得上。
+
+const Shore: GDScript = preload("res://rooms/shore/shore_set.gd")
+const Edge: GDScript = preload("res://rooms/edge/edge_set.gd")
 
 
 func run(t: Node) -> void:
@@ -16,6 +20,16 @@ func run(t: Node) -> void:
 	var half: float = 16.0 / 9.0 * 0.5
 	for f: Dictionary in room.frames:
 		t.ok(float(f["x"]) - f["view"] * half >= room.left - 0.05 and float(f["x"]) + f["view"] * half <= room.right + 0.06, "画框“%s”照不到房间外面" % f["name"])
+	var fog: String = ((room.stage.get_node("水上的雾") as FogVolume).material as ShaderMaterial).shader.code
+	t.ok(fog.contains("float up =") and fog.contains("min(-SDF, up)"), "水上那层雾的顶一起一伏，不是一条直线")
+	for q: Array in Shore.THINGS:
+		if not q[0] in ["zc_slab_end", "zc_fence_slump", "zc_stone:b"]:
+			continue
+		var at: Vector3 = (q[1] as Vector3) + Vector3(13.0, -3.2, 0.0)
+		var here: bool = false
+		for e: Array in Edge.THINGS:
+			here = here or ((q[0] as String).split(":")[0] == e[0] and at.distance_to(e[2]) < 0.02)
+		t.ok(here, "台阶底下那段路，崖脚前一间摆了 %s，这边同一处也有" % q[0], at)
 	await t.put(0.0)
 	cam.snap()
 	t.hold("right")

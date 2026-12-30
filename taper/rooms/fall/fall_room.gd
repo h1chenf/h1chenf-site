@@ -11,11 +11,11 @@ func _init() -> void:
 	title = "塌石（试验）"
 	left = -9.2
 	right = 11.1
-	ends = Vector2(left + 0.4, -0.4)         # 走到车跟前就过不去了，再往右是石头
+	ends = Vector2(left + 0.4, -1.75)        # 走到车把跟前就过不去了：再往前半步，车把就从他胸口穿过去
 	spawn = Vector2(-8.0, 0.0)
 	sights = []
-	frames = [{"name": "塌石", "from": -99.0, "to": -1.8, "x": 0.2, "view": 10.5}, {"name": "没路了", "from": -1.8, "to": 99.0, "x": 1.7, "view": 10.5}]
-	stops = [[0, -3.4], [0, -0.6]]
+	frames = [{"name": "塌石", "from": -99.0, "to": -3.2, "x": 0.2, "view": 10.5}, {"name": "没路了", "from": -3.2, "to": 99.0, "x": 1.7, "view": 10.5}]
+	stops = [[0, -4.4], [0, -1.95]]
 
 
 func _new_stage() -> Node3D:

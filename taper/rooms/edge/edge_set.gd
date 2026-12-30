@@ -33,6 +33,8 @@ const THINGS: Array[Array] = [
 	["zc_slab_lip", "", Vector3(-4.9, -0.01, 0.66), 0.0, 1.0, 0.8], ["zc_slab_end", "", Vector3(-2.6, 0.0, 0.58), 0.0, 1.0, 0.8],
 	["zc_slab_lip", "", Vector3(0.9, 0.0, 0.64), 0.0, 1.0, 0.8],
 	["zc_step_ledge_up", "", Vector3(4.0, 0.0, 0.0), 0.0, 1.0, 0.6], ["zc_step_ledge_low", "", Vector3(8.0, 0.0, 0.0), 0.0, 1.0, 0.6],
+	# 台阶底下那段路跟崖脚前一间是同一段（那边的 x 加 13、y 减 3.2），石板、塌了的木头路沿、水里的石头照着摆，不然水边是一条尺子划的线，换过去还对不上
+	["zc_slab_end", "", Vector3(12.2, -3.2, 0.42), 0.0, 1.0, 0.8], ["zc_fence_slump", "", Vector3(15.05, -3.2, 0.0), 0.0, 1.0, 1.0], ["zc_stone", "b", Vector3(18.8, -3.76, 2.5), 14.0, 1.0, 0.4],
 	["root_cluster_01", "", Vector3(-7.9, -0.50, 1.0), 0.0, 0.35, 0.4],
 	["zc_fence_edge", "_a", Vector3(-10.0, 0.03, -4.8), 0.0, 1.0, 0.25], ["zc_fence_edge", "_b", Vector3(0.2, 0.03, -4.8), 0.0, 1.0, 0.25],
 	["zc_seat_bench", "", Vector3(-3.1, 0.0, -2.2), 0.0, 1.0, 0.25],
@@ -187,7 +189,7 @@ func _lights() -> void:
 	super()
 	lamps[0].position = POST + Vector3(0.735, 2.162, 0.131)
 	halo.position = lamps[0].position + HALO_BACK
-	lamps[0].light_specular = 0.4                  # 石板是湿的平板，照原样会亮成一整块
+	lamps[0].light_specular = 0.15                 # 石板是湿的平板，照原样会亮成一整块；他走过灯底下，影子里只剩这一片反光，多了像地上着了火
 	halo.light_volumetric_fog_energy = 16.0        # 灯后头就是亮雾，不加一倍看不出灯晕
 	bounce.queue_free()
 	bounce = null
@@ -197,6 +199,19 @@ func _lights() -> void:
 func _mist() -> void:
 	super()
 	((get_node("凹口里的水光") as FogVolume).material as ShaderMaterial).set_shader_parameter("own", 1.1)
+	# 水上那层雾顶上是平的，正好跟镜头一般高，横着看过去是一条尺子划的线，切在对岸的灰崖上。让它的顶一起一伏
+	var top: ShaderMaterial = (get_node("水上的雾") as FogVolume).material as ShaderMaterial
+	var wavy: Shader = Shader.new()
+	wavy.code = top.shader.code.replace("float edge =", ROLL + "	float edge =").replace("clamp(-SDF / soft", "clamp(min(-SDF, up) / soft")
+	top.shader = wavy
+
+
+## 雾的顶压下去几米：大的一道道，里头套一层一层小的。只有大的那一层，远看是圆圆一个包
+const ROLL: String = """float big = texture(noise, (WORLD_POSITION - wind * TIME) * vec3(1.0, 0.0, 1.0) / vec3(40.0, 1.0, 34.0) + vec3(0.13, 0.4, 0.0)).r;
+	float mid = texture(noise, (WORLD_POSITION - wind * TIME * 1.6) / vec3(12.0, 9.0, 11.0) + vec3(0.6, 0.0, 0.3)).r;
+	float bit = texture(noise, (WORLD_POSITION - wind * TIME * 2.4) / vec3(5.0, 3.6, 5.0) + vec3(0.2, 0.7, 0.0)).r;
+	float up = OBJECT_POSITION.y + SIZE.y * 0.5 - WORLD_POSITION.y - 4.4 * smoothstep(0.2, 0.8, big) - 3.0 * mid - 1.2 * bit;
+"""
 
 
 func _fogs() -> Array[Array]:
@@ -204,7 +219,7 @@ func _fogs() -> Array[Array]:
 		["后雾", Vector3(0, 4.0, -52.0), Vector3(260, 44, 70), 0.0080, 0.62, 9.0, 0.35, 1000.0],
 		["人身后的亮", Vector3(-5.5, 1.5, -10.5), Vector3(16.0, 9.0, 8.0), 0.050, 0.9, 3.5, 0.4, 5.0],
 		["灯边的潮气", Vector3(1.2, 2.3, -4.6), Vector3(9.5, 5.2, 3.6), 0.055, 0.6, 1.6, 0.35, 1000.0],
-		["水上的雾", Vector3(0, -0.2, -11.5), Vector3(260, 11.0, 12.0), 0.060, 0.9, 4.5, 0.45, 1000.0],
+		["水上的雾", Vector3(0, 1.6, -11.5), Vector3(260, 14.6, 12.0), 0.060, 0.9, 3.4, 0.45, 1000.0],
 		["水尽头的雾", Vector3(0, -4.6, -12.0), Vector3(260, 8.0, 11.0), 0.300, 0.66, 2.5, 0.35, 1000.0],          # 水面铺到 z -13 就没了，盖住那条硬边
 		["凹口里的水光", Vector3(-6.6, -3.0, -2.6), Vector3(7.0, 3.6, 7.0), 0.040, 0.9, 2.4, 0.5, 1000.0],
 	]

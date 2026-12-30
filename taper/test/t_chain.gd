@@ -16,7 +16,7 @@ func run(t: Node) -> void:
 	var was: Vector2i = win.size
 	win.size = Vector2i(1920, 1080)
 
-	var ends: Dictionary[String, Vector2] = {"edge": Vector2(-12.8, 11.2), "shore": Vector2(-3.4, 9.5), "foot": Vector2(-16.34, 17.0), "film": Vector2(-15.6, 15.6), "fall": Vector2(-8.8, -0.4)}
+	var ends: Dictionary[String, Vector2] = {"edge": Vector2(-12.8, 11.2), "shore": Vector2(-3.4, 9.5), "foot": Vector2(-16.34, 17.0), "film": Vector2(-15.6, 15.6), "fall": Vector2(-8.8, -1.75)}
 	var off: PackedStringArray = []
 	for id: String in Chain.ROOMS:
 		m.enter_room(id)

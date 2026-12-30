@@ -20,7 +20,7 @@ const PARTS: Dictionary[String, Array] = {
 }
 ## 左后那片崖：只比天暗一档多，往右、往下都化掉
 const PALE: Dictionary[String, Variant] = {"key_gain": 0.35, "sheen": 0.3, "grain": 1.6, "haze": 0.52, "haze_foot": 0.4, "haze_high": 7.0, "haze_side": 0.5, "haze_light": 0.15, "haze_from": Vector2(-26.0, 2.0)}
-const GLIMMER: Dictionary[String, float] = {"墙脚的雾": 14.0, "高墙跟前的雾": 10.0, "人身后的亮": 3.5}          ## 哪几块雾自己亮，亮多少（墙把逆光挡住了）
+const GLIMMER: Dictionary[String, float] = {"墙脚的雾": 14.0, "高墙跟前的雾": 13.0, "人身后的亮": 3.5}          ## 哪几块雾自己亮，亮多少（墙把逆光挡住了）
 const STONES: Array[Array] = [
 	# 水边左右两头各一块黑石头，都朝画面里头矮下去，压住画面边，镜头横移的时候从跟前扫过去
 	["zc_rock_ramp", "", Vector3(-14.5, -0.66, 3.7), Vector3(0, 0, 0), 1.5], ["zc_rock_spill", "", Vector3(-11.7, -0.44, 3.6), Vector3(0, 0, 0), 1.0],
@@ -183,6 +183,7 @@ func _mist() -> void:
 	super()
 	for n: String in GLIMMER:
 		((get_node(n) as FogVolume).material as ShaderMaterial).set_shader_parameter("own", GLIMMER[n])
+	((get_node("高墙跟前的雾") as FogVolume).material as ShaderMaterial).set_shader_parameter("grain", Vector3(9.0, 3.2, 6.0))          # 团小一点，沿着墙一阵厚一阵薄，不然圆圆一块亮像墙后头点了灯
 
 
 ## 最亮的一片雾在左边，人和矮墙身后；灯背后压暗一档，灯才跳得出来（主美定的）
@@ -190,7 +191,7 @@ func _fogs() -> Array[Array]:
 	return [
 		["后雾", Vector3(0, 6.0, -52.0), Vector3(260, 40, 70), 0.0080, 0.56, 9.0, 0.35, 1000.0],
 		["墙脚的雾", Vector3(0.0, 1.0, -2.45), Vector3(60, 3.4, 2.0), 0.075, 0.9, 0.9, 0.6, 0.9],
-		["高墙跟前的雾", Vector3(-0.3, 1.7, -2.4), Vector3(6.4, 4.4, 1.9), 0.075, 0.9, 0.9, 0.10, 2.2],
+		["高墙跟前的雾", Vector3(-2.9, 1.7, -2.4), Vector3(13.4, 4.4, 1.9), 0.084, 0.9, 0.9, 0.12, 2.7],
 		["人身后的亮", Vector3(-9.5, 2.0, -9.5), Vector3(17.0, 9.0, 7.0), 0.075, 0.9, 3.5, 0.4, 5.0],
 		["灯边的潮气", Vector3(7.3, 2.3, -4.4), Vector3(9.5, 5.2, 3.6), 0.030, 0.6, 1.6, 0.35, 1000.0],
 		["地气", Vector3(0, 1.6, -11.0), Vector3(260, 7.0, 11.0), 0.050, 0.60, 2.0, 0.55, 4.0],

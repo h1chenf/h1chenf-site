@@ -19,7 +19,7 @@ const PALE: Dictionary[String, Dictionary] = {
 ## [哪件, 哪一块, 放哪, 左右转几度, 放大几倍, 明暗乘几]
 const THINGS: Array[Array] = [
 	["zc_snag_reach", "", Vector3(2.2, 2.3, -2.6), 0.0, 1.0, 0.35],
-	["zc_cart_stuck", "", Vector3(-0.22, -0.03, -2.45), 0.0, 1.2, 0.45],
+	["zc_cart_stuck", "", Vector3(-0.22, -0.03, -1.35), 0.0, 1.2, 0.45],
 	["zc_rock_spill", "", Vector3(1.0, -0.26, 2.5), 160.0, 1.35, 0.9],          # 路沿上滚下来的石头，半泡在水里，断开那条直黑边
 	["zc_stone", "b", Vector3(-5.5, -0.50, 1.75), 70.0, 0.8, 0.4],          # 挡住路沿缺口右边那条直边
 	["zc_slab_lip", "", Vector3(-8.6, 0.0, 0.44), 0.0, 1.0, 0.8], ["zc_slab_end", "", Vector3(-2.2, 0.0, 0.40), 0.0, 1.0, 0.8],
