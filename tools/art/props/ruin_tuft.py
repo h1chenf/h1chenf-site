@@ -10,12 +10,12 @@ from lib import *
 PLAN = {
     'breach': dict(seed=5, foot=(4, 11), joint=5, top=3, zones=[(-2.35, -1.55), (0.95, 1.35), (-0.45, 0.05), (2.0, 2.45)]),
     'heap': dict(seed=11, foot=(3, 10), joint=3, top=2, zones=[(-1.5, -1.15), (0.1, 0.5), (1.75, 2.1)]),
-    'mill': dict(seed=17, foot=(3, 9), joint=0, top=0, zones=[(-0.75, -0.35), (0.75, 1.0), (1.5, 1.85)]),
+    'mill': dict(seed=17, foot=(4, 11), joint=2, top=0, zones=[(-1.50, -1.12), (-0.62, -0.38), (1.28, 1.55)], keep_off=(0.36, 1.26)),
     'well': dict(seed=29, foot=(3, 10), joint=0, top=0, zones=[(-1.75, -1.35), (-0.45, -0.15), (0.95, 1.4)]),
     'corner': dict(seed=37, foot=(4, 11), joint=4, top=2, zones=[(-0.55, -0.1), (-1.9, -1.4), (0.9, 1.4)]),
     'prop': dict(seed=41, foot=(3, 11), joint=4, top=2, zones=[(0.75, 1.15), (-2.0, -1.5), (2.2, 2.6)]),
-    'stack': dict(seed=43, foot=(3, 9), joint=0, top=0, zones=[(0.45, 0.85), (-1.7, -1.35), (1.85, 2.1)]),
-    'trough': dict(seed=47, foot=(3, 8), joint=0, top=0, zones=[(-0.12, 0.14), (0.60, 0.88), (-0.88, -0.62)]),
+    'stack': dict(seed=43, foot=(4, 10), joint=0, top=0, zones=[(-1.96, -1.52), (0.60, 0.92), (1.42, 1.72)], keep_off=(-1.30, 0.56)),
+    'trough': dict(seed=47, foot=(4, 10), joint=0, top=0, zones=[(-1.52, -1.02), (-0.40, -0.14), (0.86, 1.26)], keep_off=(-0.02, 0.80)),
     'quern': dict(seed=53, foot=(3, 8), joint=0, top=0, zones=[(0.0, 0.3), (-0.9, -0.6), (0.8, 1.05)]),
     'slip': dict(seed=59, foot=(4, 11), joint=4, top=3, zones=[(0.80, 1.20), (-2.1, -1.6), (1.7, 2.1)]),
     'sweep': dict(seed=61, foot=(3, 8), joint=0, top=0, zones=[(-0.95, -0.35), (1.1, 1.7)]),
@@ -31,6 +31,8 @@ PLAN = {
     'cage': dict(seed=137, foot=(4, 11), joint=2, top=0, zones=[(-1.60, -1.15), (1.45, 1.85), (-0.45, -0.10)]),
     'hammer': dict(seed=139, foot=(3, 9), joint=0, top=0, zones=[(-1.95, -1.50), (-0.60, -0.20), (1.30, 1.60)]),
     'barred_one': dict(seed=149, foot=(4, 11), joint=0, top=0, zones=[(2.35, 2.70), (1.62, 1.84), (1.18, 1.34)], keep_off=(-2.0, 1.12)),      # 梁底下人要钻，不长草
+    'grown': dict(seed=151, foot=(4, 11), joint=0, top=0, zones=[(-1.60, -1.28), (0.95, 1.40), (-0.48, -0.16)]),      # 掉下来那块的沟槽前头不长草
+    'slide': dict(seed=157, foot=(5, 13), joint=4, top=3, zones=[(-3.05, -2.35), (-1.75, -1.10), (1.25, 1.75), (2.35, 2.70)], keep_off=(-0.55, 1.15)),      # 掏空的那一截底下不长草，要透天
     'gable': dict(seed=67, foot=(5, 16), joint=8, top=3, zones=[(-3.3, -2.7), (0.7, 1.3), (-1.3, -0.8), (2.5, 2.9)]),
     'window': dict(seed=71, foot=(4, 10), joint=3, top=3, zones=[(-8.3, -7.8), (-7.0, -6.6), (-9.0, -8.6)], keep_off=(-6.35, -4.35)),      # 影子怪贴墙那一段不长草
     'drywell_base': dict(seed=73, foot=(3, 10), joint=3, top=0, zones=[(-0.90, -0.50), (1.05, 1.40), (0.10, 0.40)]),

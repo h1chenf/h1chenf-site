@@ -6,13 +6,13 @@ wet：建网格时先把石头之间三厘米以内的缝填平（masonry_skin.h
 SETS = {
     'zc_ruin_breach': dict(size=2048, rays=8, pieces=[dict(src='ruin_breach', faces=20000, wet=True, dense=1.0, step=0.0095, window={1: (-0.09, 1.62)}, far=0.45, least=0.0006)]),
     'zc_ruin_heap': dict(size=2048, rays=8, pieces=[dict(src='ruin_heap', faces=18000, wet=True, dense=1.0, step=0.0085, window={1: (-0.09, 1.78)}, far=0.45, least=0.0006)]),
-    'zc_ruin_mill': dict(size=2048, rays=10, pieces=[dict(src='ruin_mill', faces=12000, wet=True, dense=1.0, step=0.0065, window={1: (-0.09, 1.20)}, far=0.40, least=0.0010)]),
+    'zc_ruin_mill': dict(size=2048, rays=10, pieces=[dict(src='ruin_mill', faces=15000, wet=True, dense=1.0, step=0.0065, window={1: (-0.09, 1.03)}, far=0.40, least=0.0010)]),
     'zc_ruin_well': dict(size=2048, rays=10, pieces=[dict(src='ruin_well', faces=10000, wet=True, dense=1.0, step=0.0065, window={1: (-0.09, 0.90)}, far=0.40, least=0.0010)]),
     # ---- 第二批 ----
     'zc_ruin_corner': dict(size=2048, rays=8, pieces=[dict(src='ruin_corner', faces=20000, wet=True, dense=1.0, step=0.0095, window={1: (-0.09, 2.42)}, far=0.45, least=0.0006)]),
     'zc_ruin_prop': dict(size=2048, rays=8, pieces=[dict(src='ruin_prop', faces=20000, wet=True, dense=1.0, step=0.0090, window={1: (-0.09, 2.56)}, far=0.45, least=0.0006)]),
-    'zc_ruin_stack': dict(size=2048, rays=8, pieces=[dict(src='ruin_stack', faces=14000, wet=True, dense=1.0, step=0.0056, window={1: (-0.09, 1.62)}, far=0.45, least=0.0010)]),
-    'zc_ruin_trough': dict(size=1024, rays=14, pieces=[dict(src='ruin_trough', faces=8000, wet=True, dense=1.0, step=0.0042, window={1: (-0.09, 0.68)}, far=0.35, least=0.0015)]),
+    'zc_ruin_stack': dict(size=2048, rays=8, pieces=[dict(src='ruin_stack', faces=15000, wet=True, dense=1.0, step=0.0062, window={1: (-0.09, 1.97)}, far=0.45, least=0.0010)]),
+    'zc_ruin_trough': dict(size=2048, rays=10, pieces=[dict(src='ruin_trough', faces=14000, wet=True, dense=1.0, step=0.0060, window={1: (-0.09, 1.09)}, far=0.40, least=0.0010)]),
     'zc_ruin_quern': dict(size=1024, rays=14, pieces=[dict(src='ruin_quern', faces=8000, wet=True, dense=1.0, step=0.0048, window={1: (-0.09, 0.92)}, far=0.35, least=0.0015)]),
     'zc_ruin_slip': dict(size=2048, rays=8, pieces=[dict(src='ruin_slip', faces=18000, wet=True, dense=1.0, step=0.0090, window={1: (-0.09, 1.60)}, far=0.45, least=0.0008)]),
     'zc_ruin_sweep': dict(size=2048, rays=10, pieces=[dict(src='ruin_sweep', faces=10000, wet=True, dense=1.0, step=0.0062, window={1: (-0.09, 4.02)}, far=0.35, least=0.0015)]),
@@ -41,4 +41,7 @@ SETS = {
     'zc_ruin_face': dict(size=2048, after=[dict(rough=0.8, tone=0.9)], rays=8, pieces=[dict(src='ruin_face', faces=20000, wet=True, dense=1.0, step=0.0125, window={1: (-0.09, 3.15)}, far=0.45, least=0.0004)]),
     'zc_ruin_cage': dict(size=2048, rays=10, pieces=[dict(src='ruin_cage', faces=20000, thick=True, dense=1.0, step=0.0078, window={1: (-0.07, 1.68)}, far=0.35, least=0.0004)], after=[dict(rough=0.85, tone=0.9)]),      # 用 ruin_seen.py 烘：荆条一根一根扫成圆条子
     'zc_ruin_hammer': dict(size=2048, after=[dict(rough=0.7, tone=0.92)], rays=10, pieces=[dict(src='ruin_hammer', faces=16000, wet=True, dense=1.0, step=0.0068, window={1: (-0.09, 1.34)}, far=0.35, least=0.0008)]),
+    # ---- 第八批 ----
+    'zc_ruin_grown': dict(size=2048, rays=10, pieces=[dict(src='ruin_grown', faces=15000, wet=True, dense=1.0, step=0.0072, window={1: (-0.09, 3.71)}, far=0.35, least=0.0006)]),
+    'zc_ruin_slide': dict(size=2048, rays=8, pieces=[dict(src='ruin_slide', faces=20000, wet=True, dense=1.0, step=0.0100, window={1: (-0.09, 3.09)}, far=0.40, least=0.0006)], after=[dict(rough=0.9, tone=0.84)]),
 }
