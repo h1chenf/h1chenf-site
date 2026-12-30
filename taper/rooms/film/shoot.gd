@@ -2,8 +2,9 @@ extends RefCounted
 ## 拍图：云端和不想弹窗口的时候用。用法（要能渲染，不能 --headless）：
 ##   godot --path taper --rendering-method forward_plus --resolution 1920x1080 -- --room=film --script=res://rooms/film/shoot.gd --out=<文件夹>
 ##     [--wait=格数] [--hero=x] [--foe=x] [--nofoe] [--panel] [--clean] [--act=attack,parry…] [--lead=提前几格按] [--cam=0|1|2]
-##     [--sun=x,y,z] [--fire] [--measure] [--name=文件名] [--strip=张数] [--every=隔几格] [--at=x,x,…] [--spark]
-## --clean 收掉界面只留画面；--panel 留着渲染开关那张表；--measure 把每样效果量一遍写成文本。
+##     [--sun=x,y,z] [--fire] [--measure] [--name=文件名] [--strip=张数] [--every=隔几格] [--at=x,x,…] [--spark] [--shots] [--fight=秒] [--quick]
+## --clean 收掉界面只留画面；--panel 留着渲染开关那张表。
+## 量帧的三样都写进 量帧.txt：--measure 每样效果量一遍；--shots 三种镜头、几个位置各量一回，各拍一张；--fight 假人和鹤真打这么多秒，记每一帧。
 ## --strip 连着拍：出招以后每隔几格拍一张，每张另存一张“人、刀、敌人各占哪儿”的图（<名字>_01_位.png），
 ##   拿 tools/taper/film/see.py 量这一刻看不看得清；--at 站到这几个地方各来一遍，--act 里写了几招就每招单独来一遍；
 ##   --spark 在头一张的时候当作架住了一下，炸一点火星。
@@ -51,12 +52,19 @@ func run(m: Node3D) -> void:
 		await _strip(m, dir, a)
 		tree.quit()
 		return
-	if a.has("measure"):
-		await look.measure()
+	if a.has("measure") or a.has("shots") or a.has("fight"):
+		var say: PackedStringArray = look.heading()
+		if a.has("measure"):
+			await look.measure()
+			say = look.report
+		if a.has("shots"):
+			say.append_array(await _shots(m, dir))
+		if a.has("fight"):
+			say.append_array(await _fight(m, float(a["fight"])))
 		var f: FileAccess = FileAccess.open(dir.path_join("量帧.txt"), FileAccess.WRITE)
-		f.store_string("\n".join(look.report) + "\n")
+		f.store_string("\n".join(say) + "\n")
 		f.close()
-		print("\n".join(look.report))
+		print("\n".join(say))
 	for i: int in 3:
 		await RenderingServer.frame_post_draw
 	var img: Image = m.get_viewport().get_texture().get_image()
@@ -144,3 +152,66 @@ func _where(m: Node3D) -> Image:
 		q[0].material_override = q[1]
 		q[0].layers = q[2]
 	return img
+
+
+## 三种镜头、几个站的地方，各量一回、各拍一张。
+func _shots(m: Node3D, dir: String) -> PackedStringArray:
+	var look: Node = m.room.look
+	var say: PackedStringArray = ["", "全开，站在哪儿、用哪种镜头："]
+	look.rush(true)
+	for q: Array in [[0, -0.95], [1, 0.4], [2, -0.95], [0, -9.0], [0, 9.0]]:
+		m.set_physics_process(true)
+		m.cam.force = q[0]
+		m.hero.reset(Vector2(q[1], 0.0))
+		m.cam.snap()
+		for k: int in 4:
+			await m.get_tree().physics_frame
+		m.set_physics_process(false)
+		var v: Vector3 = await look.sample()
+		var name_: String = "%s_%s" % [m.cam.SHOTS[q[0]]["name"], str(q[1])]
+		say.append("%s，x = %.1f：显卡 %.2f 毫秒，最慢 %.2f，整帧 %.2f，三角面 %d，画了 %d 次" % [m.cam.SHOTS[q[0]]["name"], q[1], v.x, v.y, v.z,
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
+		await RenderingServer.frame_post_draw
+		m.get_viewport().get_texture().get_image().save_png(dir.path_join(name_ + ".png"))
+	look.rush(false)
+	return say
+
+
+## 假人和鹤一场接一场真打，每一帧都记。
+func _fight(m: Node3D, secs: float) -> PackedStringArray:
+	var look: Node = m.room.look
+	var Bot: GDScript = load("res://test/bot.gd")
+	var bot: RefCounted = null
+	var games: int = 0
+	var gpu: Array[float] = []
+	var whole: Array[float] = []
+	m.cam.force = 0
+	m.home()
+	m.slow_ok = true
+	m.set_physics_process(true)
+	look.rush(true)
+	for k: int in 60:
+		await m.get_tree().process_frame
+	var from: int = Time.get_ticks_usec()
+	var last: int = from
+	var tick: int = Engine.get_physics_frames()
+	while last - from < secs * 1000000.0:
+		await m.get_tree().process_frame
+		var now: int = Time.get_ticks_usec()
+		whole.append((now - last) / 1000.0)
+		gpu.append(look.gpu_frame())
+		last = now
+		if Engine.get_physics_frames() == tick:
+			continue
+		tick = Engine.get_physics_frames()
+		if bot == null or m.won > 60 or (bot.h.dead and m._fall < 0) or not is_instance_valid(bot.e):
+			if bot != null:
+				bot.done()
+				m.home()
+			games += 1
+			bot = Bot.new(m.hero, m.foes()[0], "poke" if games % 2 == 1 else "fight")
+		bot.think()
+	look.rush(false)
+	bot.done()
+	return ["", "真打 %.0f 秒，%d 场，一共 %d 帧：显卡 %.2f 毫秒，一百帧里最慢的 %.2f，最慢的一帧 %.2f；整帧 %.2f，一百帧里最慢的 %.2f，最慢的一帧 %.2f" % [secs, games, gpu.size(),
+		look.mid(gpu), look.mid(gpu, 0.99), look.mid(gpu, 1.0), look.mid(whole), look.mid(whole, 0.99), look.mid(whole, 1.0)]]

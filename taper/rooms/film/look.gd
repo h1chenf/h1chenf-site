@@ -54,6 +54,7 @@ var rain: Rain
 var cost: Dictionary[String, float] = {}         ## 上回量出来的：每样花几毫秒
 var total: Vector2 = Vector2.ZERO                ## 上回量的：全关、全开各几毫秒
 var _tick: int = 0                               # 上一帧几时画完的（微秒）
+var _pace: Array = []                            # 量帧以前的 [等不等屏幕, 限几帧]
 var measuring: String = ""
 var report: PackedStringArray = []
 var _post: ColorRect
@@ -198,7 +199,7 @@ func _process(delta: float) -> void:
 		var k: float = 1.0 + 0.10 * _noise.get_noise_1d(_t * 5.3 + i * 40.0) + 0.05 * _noise.get_noise_1d(_t * 17.0 + i * 9.0)
 		stage.lamps[i].light_energy = _lamp_energy[i] * k
 	rain.follow(cam.position.x)
-	_gpu.append(_gpu_frame())
+	_gpu.append(gpu_frame())
 	if _gpu.size() > 120:
 		_gpu.pop_front()
 	if visible and Engine.get_process_frames() % 6 == 0:
@@ -244,18 +245,18 @@ func _unhandled_input(e: InputEvent) -> void:
 
 ## 这会儿显卡画一帧几毫秒：最近一百来帧里居中的那个。
 func gpu_now() -> float:
-	return _mid(_gpu)
+	return mid(_gpu)
 
 
 ## 上一帧显卡花了几毫秒：主画面，加上水田倒影单独画的那一遍。
-func _gpu_frame() -> float:
+func gpu_frame() -> float:
 	var ms: float = RenderingServer.viewport_get_measured_render_time_gpu(main.get_viewport().get_viewport_rid())
 	if stage.get("water") != null:
 		ms += stage.water.gpu()
 	return ms
 
 
-func _mid(list: Array[float], at: float = 0.5) -> float:
+func mid(list: Array[float], at: float = 0.5) -> float:
 	if list.is_empty():
 		return 0.0
 	var s: Array[float] = list.duplicate()
@@ -266,7 +267,7 @@ func _mid(list: Array[float], at: float = 0.5) -> float:
 ## 这会儿的开关下量一回：先空几帧，再记 TAKE 帧。返回 [显卡居中的一帧, 一百帧里最慢的, 从头到尾一整帧居中的]，毫秒。
 ## 显卡那两个数不含雨点自己的计算（那一步在画面开画之前）；一整帧的什么都含，但显卡很快时它量到的是处理器。
 func sample() -> Vector3:
-	var quick: bool = main.args.get("measure", "") == "quick"        # 云端只试跑一遍，不求数准
+	var quick: bool = main.args.has("quick")         # --quick：云端只试跑一遍，不求数准
 	for i: int in 3 if quick else WARM:
 		await get_tree().process_frame
 	var got: Array[float] = []
@@ -274,10 +275,28 @@ func sample() -> Vector3:
 	_tick = Time.get_ticks_usec()
 	for i: int in 3 if quick else TAKE:
 		await get_tree().process_frame
-		got.append(_gpu_frame())
+		got.append(gpu_frame())
 		whole.append((Time.get_ticks_usec() - _tick) / 1000.0)
 		_tick = Time.get_ticks_usec()
-	return Vector3(_mid(got), _mid(got, 0.99), _mid(whole))
+	return Vector3(mid(got), mid(got, 0.99), mid(whole))
+
+
+## 量的时候不等屏幕、不限帧：显卡闲着会降频，画得慢，量出来的数会偏大。量完要放回去。
+func rush(yes: bool) -> void:
+	if yes:
+		_pace = [DisplayServer.window_get_vsync_mode(), Engine.max_fps]
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+		Engine.max_fps = 0
+	elif not _pace.is_empty():
+		DisplayServer.window_set_vsync_mode(_pace[0])
+		Engine.max_fps = _pace[1]
+		_pace = []
+
+
+## 报告头两行：什么显卡、哪一档、多大的画面。
+func heading() -> PackedStringArray:
+	return ["%s，%s，%s" % [RenderingServer.get_video_adapter_name(), "Forward+" if forward else "不是 Forward+，雾、反射、景深都没开", TIERS[tier]["name"]],
+		"画面 %d×%d，抗锯齿用 %s，%s" % [main.get_viewport().size.x, main.get_viewport().size.y, AA[aa], RenderingServer.get_current_rendering_driver_name()], ""]
 
 
 ## 量一遍：全关起，一样一样往上加，记每加一样多花多少；再从全开一样一样单独关，记省下多少。
@@ -285,13 +304,8 @@ func measure() -> void:
 	if measuring != "":
 		return
 	var keep: Dictionary[String, bool] = on.duplicate()
-	# 量的时候不等屏幕、不限帧：显卡闲着会降频，画得慢，量出来的数会偏大
-	var sync: DisplayServer.VSyncMode = DisplayServer.window_get_vsync_mode()
-	var cap: int = Engine.max_fps
-	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-	Engine.max_fps = 0
-	report = ["%s，%s，%s" % [RenderingServer.get_video_adapter_name(), "Forward+" if forward else "不是 Forward+，雾、反射、景深都没开", TIERS[tier]["name"]],
-		"画面 %d×%d，抗锯齿用 %s，%s" % [main.get_viewport().size.x, main.get_viewport().size.y, AA[aa], RenderingServer.get_current_rendering_driver_name()], ""]
+	rush(true)
+	report = heading()
 	for p: Array in PARTS:
 		on[p[0]] = false
 	apply()
@@ -320,8 +334,7 @@ func measure() -> void:
 		on[p[0]] = true
 	on = keep
 	apply()
-	DisplayServer.window_set_vsync_mode(sync)
-	Engine.max_fps = cap
+	rush(false)
 	measuring = ""
 	queue_redraw()
 

@@ -61,9 +61,9 @@ func run(t: Node) -> void:
 		look.apply()
 		await t.ticks(2)
 		t.ok(w.view != null, "再开又架起来")
-	m.args["measure"] = "quick"
+	m.args["quick"] = ""
 	await look.measure()
-	m.args.erase("measure")
+	m.args.erase("quick")
 	t.ok(look.report.size() > look.PARTS.size() * 2 and look.measuring == "" and look.on.values().all(func(v: bool) -> bool: return v), "量帧走得完，量完开关回到原样", look.report.size())
 	# 架住：火星亮一下，十来格就灭
 	var lights: int = room.find_children("*", "OmniLight3D", false, false).size()
