@@ -743,6 +743,7 @@ func start(id: String, from: int = 0, mult: float = 1.0) -> void:
 		id = "pi" if blade.held else "pi_back"          # 刀还背着，或者正拔到一半、收到一半：不管轮到哪个，先劈下来
 	var m: Dictionary = moves.get_move(id)
 	var joined: bool = not mv.is_empty() and moves.seamless(mv["id"], id, mt, from)
+	var turned: bool = to != _faces()       # 岔口两边姿势一样，那是朝同一边说的：掉头接的，身子得转过去
 	var same: bool = joined and _seg >= 0 and _open(m, from) >= 0
 	var seg: int = _seg if same else -1    # 岔口正好在刀还砍着的时候：这一刀算同一刀，不重打
 	var cut: Array[Node3D] = _hit_now.duplicate() if same else ([] as Array[Node3D])
@@ -782,7 +783,7 @@ func start(id: String, from: int = 0, mult: float = 1.0) -> void:
 		if int(hit["t"]) > from:                # 刀得在打到之前摆好
 			most = clampi(int(hit["t"]) - from - 2, 0, 10)
 			break
-	_take("move", 0 if joined else (int(m["blend"]) if from == 0 else 4), most)
+	_take("move", 0 if joined and not turned else (int(m["blend"]) if from == 0 else 4), most)
 	mt = from
 	_first = true
 
@@ -1122,6 +1123,8 @@ func _move_body(dir: int, push_x: float) -> void:
 		if not loco.active or _by != "loco":
 			loco.fall(facing)
 			_take("loco", 6)
+		elif not loco.flying and not loco.hovering():
+			figure.blend(6)                     # 走着跑着从边上出去了，或者贴着地闪完、脚底下却没有地：往下落的那一段不是从这个姿势起的
 		loco.fly(_vy, _ground_in(), facing)
 		_grab_sill(dir)
 

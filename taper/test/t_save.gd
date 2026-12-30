@@ -157,7 +157,7 @@ func _feet() -> void:
 				h.reset(h_at(h.position.x), face)
 				await t.ticks(4)
 				var what: String = "%s 离灯 %.2f 朝%s" % [id, off, "右" if face > 0 else "左"]
-				var low: Array[float] = [_toe("R").y + 0.01, _toe("L").y + 0.01]          # 站着的时候脚尖多高，高出一厘米以内都算踩着
+				var low: Array[float] = [_toe("R").y + 0.016, _toe("L").y + 0.016]        # 站着的时候脚尖多高，高出一厘米半以内都算踩着
 				await t.tap("use")
 				var was: Array[Vector2] = [_toe("R"), _toe("L")]
 				var gone: Array[float] = [0.0, 0.0]
@@ -169,8 +169,8 @@ func _feet() -> void:
 					for s: int in 2:
 						if h._by == "rest" and h._still_t > 0 and was[s].y < low[s] and now[s].y < low[s]:
 							gone[s] += absf(now[s].x - was[s].x)
-					if h._by == "rest" and minf(now[0].y - low[0], now[1].y - low[1]) + 0.01 > hung[0]:
-						hung = [minf(now[0].y - low[0], now[1].y - low[1]) + 0.01, what, h._still_t]
+					if h._by == "rest" and minf(now[0].y - low[0], now[1].y - low[1]) + 0.016 > hung[0]:
+						hung = [minf(now[0].y - low[0], now[1].y - low[1]) + 0.016, what, h._still_t]
 					was = now
 				if maxf(gone[0], gone[1]) > slid[0]:
 					slid = [maxf(gone[0], gone[1]), what]

@@ -162,6 +162,11 @@ func gliding() -> bool:
 	return c[4] == "dash" and (int(c[5]) < 0 or id - int(c[1]) < int(c[5]))
 
 
+## 影穿正掠着，脚底下没有地也接得上往下落的那一段。
+func hovering() -> bool:
+	return _air >= 0 or gliding()
+
+
 ## 从招式里出来想做某件事，能从哪些格接起。hero 在里面挑姿势最像现在的那一格。
 func doors(goal: int) -> PackedInt32Array:
 	var out: PackedInt32Array = []
@@ -254,7 +259,7 @@ func fall(f: int) -> void:
 func fly(vy: float, soon: float, f: int) -> void:
 	var k: float = 1.0 + (TOP - 1.0) * (Nums.JUMP - vy) / Nums.JUMP if vy > 0.0 else TOP - vy / (Nums.GRAVITY / 60.0)
 	if not flying:
-		if _air >= 0 or gliding():
+		if hovering():
 			id = at("掠落", 0)                    # 半空里影穿掠完了：人直起来，腿往下伸
 			_s = float(_sky[_of[id]][2])
 		else:                                       # 走着跑着从边上出去了
