@@ -20,7 +20,8 @@ const THINGS: Array[Array] = [
 	["zc_lean_a", Vector3(10.0, 0.0, -3.8), Vector3.ZERO, 1.0, {}],
 	["zc_toe_a", Vector3(-3.0, 0.0, 9.0), Vector3.ZERO, 1.0, {}],
 	["zc_ruin_barred_bar", Vector3(7.6, -0.02, -3.85), Vector3(-20, 0, 0), 1.0, {}],         # 拦在口子里的旧房梁，两头搭在洞口两边的石头上
-	["zc_slab_lip", Vector3(-0.8, 0.0, 0.44), Vector3.ZERO, 1.0, {"lift": 0.8}],
+	["zc_slab_end", Vector3(-0.8, 0.0, 0.42), Vector3.ZERO, 1.0, {"lift": 0.8}],
+	["zc_fence_slump", Vector3(2.05, 0.0, 0.0), Vector3.ZERO, 1.0, {}],         # 塌进水里的一段木头路沿，断开那条直黑边
 	["zc_stone:b", Vector3(5.8, -0.56, 2.5), Vector3(14, 0, 0), 1.0, {"lift": 0.4}],       # 路沿底下一块泡在水里的，免得路沿是一条直的黑边
 ]
 
