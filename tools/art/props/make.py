@@ -34,7 +34,7 @@ if __name__ == '__main__':
     say('形状淋好了')
     raw = []
     for s, p in zip(shapes, S['pieces']):
-        v, f = s.mesh(p['faces'], p['step'], close=p.get('close', False), window=p.get('window'), front=p.get('front', False), thick=p.get('thick', False) or p.get('wet', False), least=p.get('least', 0.02), focus=p.get('focus'), see=p.get('see', (1, 1, 1)), careful=p.get('careful', False))
+        v, f = s.mesh(p['faces'], p['step'], close=p.get('close', False), window=p.get('window'), front=p.get('front', False), thick=p.get('thick', False) or p.get('wet', False), least=p.get('least', 0.02), focus=p.get('focus'), see=p.get('see', (1, 1, 1)), careful=p.get('careful', False), eye=p.get('eye'), seal=p.get('seal', 0.0), crumb=p.get('crumb', 0.10))
         say('%s：%d 个三角，%d 个点' % (p['src'], len(f), len(v)))
         raw.append((v, f))
     twigs = [s.sweep(620.0 * size / 2048 * p.get('twig', 1), 330.0 * size / 2048 * p.get('twig', 1)) if p.get('thick') else [] for s, p in zip(shapes, S['pieces'])]
@@ -76,7 +76,11 @@ if __name__ == '__main__':
             w['v'] = w['v'] + np.float32(p.get('shift', [0, 0, 0]))
             out.append(('%s_%s' % (o.set, 'abcdefghijklmnopqrstuvwxyz'[len(out)]), dict(w, f=g)))
         say('%s 烘好了，%d 个像素' % (p['src'], len(parts[-1][0])))
-    write_maps(o.set, os.path.join(o.out, 'tex'), size, o.fine, parts)
+    full = write_maps(o.set, os.path.join(o.out, 'tex'), size, o.fine, parts)
+    for s, p in zip(shapes, S['pieces']):
+        if p.get('heart'):                                    # 只有正面的大件：里头垫一颗实心的挡光
+            v, f = s.heart(**(p['heart'] if isinstance(p['heart'], dict) else {}))
+            out.append((o.set + '_shell', dict(v=v, f=f, n=smooth_normals(v, f).astype(np.float32), t=np.tile(np.float32([1, 0, 0, 1]), (len(v), 1)), uv=np.tile(darkest(full), (len(v), 1)))))
     write_glb(os.path.join(o.out, 'models', o.set + '.glb'), o.set, out)
     for name, m in out:
         size_m = m['v'].max(0) - m['v'].min(0)

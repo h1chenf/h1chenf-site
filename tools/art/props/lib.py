@@ -69,11 +69,14 @@ class Shape:
 
     # ---------------- 网格：形状函数直接落到游戏里跑的面数 ----------------
 
-    def mesh(self, faces, step=0.008, smooth=0.6, close=False, window=None, front=False, thick=False, least=0.02, focus=None, see=(1, 1, 1), careful=False):
+    def mesh(self, faces, step=0.008, smooth=0.6, close=False, window=None, front=False, thick=False, least=0.02, focus=None, see=(1, 1, 1), careful=False, eye=None, seal=0.0, crumb=0.10):
         """faces = 要多少个三角；step = 问形状的格子多密（米）；smooth = 小于一格的起伏先抹掉，留给贴图；least = 面数不到最大那块几成的零碎不要；
         focus = [(左, 右, 几倍)…]，这几段细看的地方多分些面（绳扣、榫头），别处匀给它；
         see = 减面时三个方向各看重几倍：只从正面看的大件，左右、高低差一点就看得出，前后差一点看不出，写 (1, 1.4, 0.6)，同样的面数轮廓细得多；
-        careful = 一条边一条边地挑着并（thin.cpp），慢几秒，轮廓准一倍。'round' 是四面都看得到的件，一面不去；True 是只从正面看的大件，镜头哪儿都看不见的地方先去掉"""
+        careful = 一条边一条边地挑着并（thin.cpp），慢几秒，轮廓准一倍。'round' 是四面都看得到的件，一面不去；True 是只从正面看的大件，镜头哪儿都看不见的地方先去掉；
+        eye = 镜头会从哪几个地方看它：[(x, y, z)…]，件自己的坐标、米。知道摆在哪儿的件照实写，去得干净得多；不写就照一圈方向猜；
+        seal = 比这个两倍还窄的缝先抹平（米），缝里的黑留给贴图：一堆东西挨着堆的，面全耗在看不见的缝里；
+        crumb = 去掉看不见的面时，多大一片（平米）往下的窟窿补回来：崖壁这样连着的皮留大些，一堆箱子缝多，写小"""
         import fast_simplification as fs
         from scipy.ndimage import gaussian_filter
         from skimage.measure import marching_cubes
@@ -88,6 +91,9 @@ class Shape:
         ask.argtypes = self.L.grid.argtypes
         ask(*[float(x) for x in o], step, int(n[0]), int(n[1]), int(n[2]), g)
         g = g.reshape(n[2], n[1], n[0])
+        if seal:                                               # 先胀出去再缩回来：窄缝填上了，别处不动
+            from scipy.ndimage import distance_transform_edt
+            g = np.minimum(g, seal + 0.75 * step - distance_transform_edt(g < seal).astype(np.float32) * step)
         if smooth:
             g = gaussian_filter(g, smooth, mode='nearest')
         v, f, _, _ = marching_cubes(g, 0.0)
@@ -103,7 +109,7 @@ class Shape:
         if careful == 'round':
             v, f = no_hollows(v, f)
         if careful and careful != 'round':
-            v, f, w = in_sight(v, f, step)
+            v, f, w = in_sight(v, f, step, eye, crumb)
             return tidy(*thin(v, f, w, faces, see))
         if front:                                              # 镜头只从前头、上头看：朝后、朝下的面不要
             n = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
@@ -126,6 +132,43 @@ class Shape:
             x = np.interp(v2[:, 0] / see[0], X, xs); kv = np.interp(x, xs, k); v2 = np.stack([x * see[0], v2[:, 1] / kv, v2[:, 2] / kv], 1)
         v2, f2 = tidy(np.asarray(v2, np.float32) / see, np.asarray(f2, np.int32))
         return v2, f2
+
+
+    # ---------------- 粗芯子：正面的大件背后是空的，拿它挡光 ----------------
+
+    def heart(self, faces=2400, step=0.022, seal=0.035, inset=0.07):
+        """里头一颗实心的，比外皮缩进去 inset 米，朝哪边都封着。只取正面的大件背后是空的：逆光从后头漏进来把缝照亮，去面留下的小窟窿里透出天。
+        有它在后头挡着，缝里就是黑的。返回点、三角；拿 ask 量过，露到外头来就报错"""
+        import fast_simplification as fs
+        from scipy.ndimage import distance_transform_edt, gaussian_filter, label
+        from skimage.measure import marching_cubes
+        n = np.ceil((self.hi - self.lo) / step - 1e-3).astype(int) + 1
+        g = np.zeros(int(np.prod(n)), np.float32)
+        ask = self.L.grid_limb if hasattr(self.L, 'grid_limb') else self.L.grid
+        ask.argtypes = self.L.grid.argtypes
+        ask(*[float(x) for x in self.lo], step, int(n[0]), int(n[1]), int(n[2]), g)
+        g = np.pad(g.reshape(n[2], n[1], n[0]), 2, constant_values=1.0)
+        full = distance_transform_edt(g < seal).astype(np.float32) * step > seal      # 窄缝先填上
+        lab, _ = label(~full)                                  # 跟前头、上头的空气连着的才算空，藏在里头的空洞都算实的
+        front = np.unique(np.concatenate([lab[-1].ravel(), lab[:, -1].ravel()]))
+        full = ~np.isin(lab, front[front > 0])
+        full[:2], full[-2:], full[:, :2], full[:, -2:], full[:, :, :2], full[:, :, -2:] = (False,) * 6
+        deep = distance_transform_edt(full).astype(np.float32) * step
+        v, f, _, _ = marching_cubes(gaussian_filter(inset - deep, 1.2)[::2, ::2, ::2], 0.0)
+        v = (v[:, ::-1] * 2 * step + self.lo - 2 * step).astype(np.float32)
+        v, f = biggest(v, f[:, ::-1].astype(np.int32), 0.02)
+        if ((v[f[:, 0]] * np.cross(v[f[:, 1]], v[f[:, 2]])).sum()) < 0:
+            f = f[:, ::-1].copy()
+        with ONE:
+            v, f = fs.simplify(v, f, target_count=faces, agg=4)
+        v, f = tidy(np.asarray(v, np.float32), np.asarray(f, np.int32))
+        q = np.random.default_rng(3).dirichlet((1, 1, 1), len(f) * 12).astype(np.float32)
+        p = np.einsum('ij,ijk->ik', q, v[np.repeat(f, 12, 0)]).astype(np.float32)
+        d = np.zeros(len(p), np.float32)
+        self.L.ask.argtypes = [C.c_int, F, F]
+        self.L.ask(len(p), p.copy(), d)
+        print('    粗芯子 %d 个三角，露出来的 %.2f%%' % (len(f), 100 * (d > 0).mean()))
+        return v, f
 
 
     # ---------------- 细枝：顺着走一圈一圈扫出来，面数全花在看得见的弯上 ----------------
@@ -277,18 +320,23 @@ def tool(name):
     return C.CDLL(so)
 
 
-def in_sight(v, f, step):
-    """左右各偏 24 度、从低头到抬头三十五个方向望过去，哪儿都看不见的面不要（留两圈边）；巴掌大的窟窿补回来。返回点、三角、每个三角的轻重"""
+def in_sight(v, f, step, eye=None, crumb=0.10):
+    """左右各偏 24 度、从低头到抬头三十五个方向望过去（eye 写了镜头在哪儿就照实看，近大远小），哪儿都看不见的面不要（留两圈边）；巴掌大的窟窿补回来。返回点、三角、每个三角的轻重"""
     from scipy.sparse import coo_matrix
     from scipy.sparse.csgraph import connected_components
     dirs = []
-    for yaw in np.radians([-24, -12, 0, 12, 24]):
-        for pitch in np.radians([-6, -2, 2, 6, 10, 14, 18]):      # 隔得疏了，斜着才透得过的窄口会漏掉，成品里就是一个洞
-            dirs += [np.sin(yaw) * np.cos(pitch), np.sin(pitch), np.cos(yaw) * np.cos(pitch), np.cos(yaw), 0.0, -np.sin(yaw)]      # 从东西指向镜头、朝右
+    for yaw, pitch in np.radians([(y, p) for y in (-24, -12, 0, 12, 24) for p in (-6, -2, 2, 6, 10, 14, 18)]):      # 隔得疏了，斜着才透得过的窄口会漏掉，成品里就是一个洞
+        dirs += [np.sin(yaw) * np.cos(pitch), np.sin(pitch), np.cos(yaw) * np.cos(pitch), np.cos(yaw), 0.0, -np.sin(yaw)]      # 从东西指向镜头、朝右
     L, best = tool('thin'), np.zeros(len(f), np.float32)
     v, f = np.ascontiguousarray(v, np.float32), np.ascontiguousarray(f, np.int32)
     L.sight.argtypes = [C.c_int, F, C.c_int, I, C.c_int, F, C.c_float, C.c_float, F]
-    L.sight(len(v), v, len(f), f, len(dirs) // 6, np.float32(dirs), 0.45 * step, 2.0, best)      # 侧着的面管着轮廓，看重些
+    if eye is None:
+        L.sight(len(v), v, len(f), f, len(dirs) // 6, np.float32(dirs), 0.45 * step, 2.0, best)      # 侧着的面管着轮廓，看重些
+    for x, y, z in eye or ():                                  # 近大远小：先把东西照镜头的样子捏一下，捏完就是平着看
+        one, far = np.zeros(len(f), np.float32), z - v[:, 2]
+        w = np.stack([(v[:, 0] - x) * z / far, (v[:, 1] - y) * z / far, z * z / far], 1).astype(np.float32)
+        L.sight(len(w), np.ascontiguousarray(w), len(f), f, 1, np.float32([0, 0, 1, 1, 0, 0]), 0.45 * step, 2.0, one)
+        best = np.maximum(best, one)
     ok = best > 0
     for _ in range(2):
         s = np.zeros(len(v), bool)
@@ -299,7 +347,7 @@ def in_sight(v, f, step):
     _, lab = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1] + len(out))), shape=(len(out) + len(v),) * 2), directed=False)
     lab = lab[:len(out)]
     area = np.linalg.norm(np.cross(v[f[out, 1]] - v[f[out, 0]], v[f[out, 2]] - v[f[out, 0]]), axis=1) / 2
-    ok[out[np.bincount(lab, area)[lab] < 0.10]] = True
+    ok[out[np.bincount(lab, area)[lab] < crumb]] = True
     f, w = f[ok], 0.04 + best[ok]
     u, inv = np.unique(f, return_inverse=True)
     return v[u], inv.reshape(-1, 3).astype(np.int32), w.astype(np.float32)
@@ -514,6 +562,13 @@ def write_maps(name, folder, size, fine, parts):
     Image.fromarray(u8(nor * 0.5 + 0.5)).save(p('nor.png'), compress_level=6)
     Image.fromarray(u8(np.stack([full[:, :, 4], full[:, :, 8], full[:, :, 9]], 2))).save(p('arm.jpg'), quality=95, subsampling=0)
     return full
+
+
+def darkest(full):
+    """贴图里最黑的那一小块在哪儿：粗芯子没有自己的图，整个都指着这一点"""
+    from scipy.ndimage import maximum_filter
+    y, x = np.unravel_index(np.argmin(maximum_filter((full[:, :, 5:8].mean(2) * (0.2 + full[:, :, 4])).astype(np.float32), 9)), full.shape[:2])
+    return np.float32([(x + 0.5) / full.shape[1], (y + 0.5) / full.shape[0]])
 
 
 # ---------------- 写 .glb：只有网格和材质名 ----------------

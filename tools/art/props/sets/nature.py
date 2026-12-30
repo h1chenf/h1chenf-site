@@ -15,6 +15,12 @@
   after  写在 size 旁边，管整套：烘完只改明暗的几下（压湿面上的白、提死黑、转个方向），怎么写见 tame.py
   strips 又宽又扁的一整片（泥滩）先裁成几截再摊，图才用得满；reach 贴图里的凹凸最多往里找多深（米，不写 0.03）
 """
+# 箱子山摆在哪儿是定死的：他从哪儿走过、镜头就在哪儿，照这个去掉看不见的面（heap_lay.py 的路，量到平时和看景两种远近）
+ROAD = [(1, 7.5), (4, 7.5), (6, 7.15), (8, 6.75), (10, 7.3), (12, 7.3), (14, 7.0), (16, 6.25), (18, 5.0), (20, 4.2), (22, 3.75), (24, 2.85), (27, 1.5)]
+def EYES(x0, y0):
+    return [(x - x0, y + 3.74 - y0, 29.8) for x, y in ROAD if abs(x - x0) < 11] + [(x - x0, y + 4.98 - y0, 39.7) for x, y in ROAD[::2] if abs(x - x0) < 14]
+
+
 SETS = {
     'zc_stone': dict(size=2048, pieces=[
         dict(src='stone_a', faces=4200, dense=1.0, step=0.007, far=0.45),
@@ -55,6 +61,8 @@ SETS = {
     'zc_timber_jam': dict(size=2048, rays=7, pieces=[dict(src='timber_jam', faces=14000, dense=1.0, step=0.0050, far=0.35, careful='round', least=0.003)]),
     'zc_timber_sag': dict(size=2048, rays=7, pieces=[dict(src='timber_sag', faces=11000, dense=1.0, step=0.0050, far=0.30, careful='round', least=0.003)]),
     'zc_timber_panel': dict(size=1024, rays=7, pieces=[dict(src='timber_panel', faces=7000, dense=1.0, step=0.0050, far=0.25, careful='round')]),
+    # 箱子山：heap_lay.py 排箱子，heap.hpp 拼箱子。镜头贴着盖子看过去，朝天那一向贴图不用那么密
+    'zc_heap_dn_a': dict(size=2048, rays=6, pieces=[dict(src='heap_dn_a', faces=20000, dense=(1, 1, 0.30), step=0.0115, far=0.40, careful=True, eye=EYES(14.0, 2.7), seal=0.02, crumb=0.003, thick=True, twig=0.6, see=(1, 1, 0.7), least=0.0006, rain=(60000, 0.020, 220, 0.998))]),
     'zc_tree': dict(size=2048, rays=6, pieces=[
         dict(src='tree_a', faces=5900, dense=1.0, step=0.009, far=0.45, thick=True, rain=(40000, 0.012, 260, 0.998)),
     ]),
