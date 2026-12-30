@@ -40,7 +40,8 @@
  ],
  "shots": [
   {"name": "stair", "view": 10.5, "at": [0, 0, 0], "hero": [-5.4, 0.1], "wait": 6},
-  {"name": "stair_far", "view": 14, "at": [0, 0, 0], "hero": [-5.4, 0.1], "wait": 6}
+  {"name": "stair_far", "view": 14, "at": [0, 0, 0], "hero": [-5.4, 0.1], "wait": 6},
+  {"name": "stair_black", "view": 10.5, "at": [0, 0, 0], "hero": [-5.4, 0.1], "black": true, "dof": false, "wait": 3}
  ],
  "near": [
   {"name": "stair_low_near", "at": [1.0, 0.62, -5.2], "foot": 0.35, "tilt": 0.1, "scan": {"glb": "boulder_01", "at": [-0.95, 0.52, -4.7], "turn": [70, 0, 0], "scale": 0.42}},

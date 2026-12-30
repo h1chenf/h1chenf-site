@@ -34,7 +34,8 @@
  ],
  "shots": [
   {"name": "crag", "view": 10.5, "at": [0, 0, 0], "hero": [-5.8, 0.1], "wait": 6},
-  {"name": "crag_far", "view": 14, "at": [0, 0, 0], "hero": [-5.4, 0.1], "wait": 6}
+  {"name": "crag_far", "view": 14, "at": [0, 0, 0], "hero": [-5.4, 0.1], "wait": 6},
+  {"name": "crag_black", "view": 10.5, "at": [0, 0, 0], "hero": [-5.8, 0.1], "black": true, "dof": false, "wait": 3}
  ],
  "near": [
   {"name": "crag_low_near", "at": [1.0, 1.0, -6.4], "foot": 0.35, "tilt": 0.1, "scan": {"glb": "boulder_01", "at": [2.9, 0.62, -5.6], "turn": [70, 0, 0], "scale": 0.42}},

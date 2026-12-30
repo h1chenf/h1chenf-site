@@ -79,9 +79,11 @@ static void dim(v3 p, v3 n, Paint& c) {
 		const float lit = lip * mix(0.45f, 1.0f, g);                                         // 没磨到的前沿只亮一线；踏面靠里那半压下去
 		c.alb = c.alb * mix(1.0f, mix(0.50f, 0.95f, lit), sky * (1.0f - silk)); c.rough = mix(c.rough, mix(0.90f, 0.66f, lit), sky * (1.0f - silk)); c.damp *= mix(1.0f, mix(0.30f, 0.70f, lit), sky);
 		// 槽里：几辈人的脚磨得又滑又亮，雨水在里头挂着一层
-		const v3 pale = V(0.300f, 0.297f, 0.288f) * (0.86f + 0.22f * gn(p * V(5.0f, 5.0f, 2.2f), VAR * 100 + 31) + 0.10f * gn(p * 21.0f, VAR * 100 + 32));
-		c.alb = mix(c.alb, pale, 0.80f * silk); c.rough = mix(c.rough, 0.33f + 0.10f * gn(p * V(9.0f, 9.0f, 4.0f), VAR * 100 + 33), silk); c.damp = mix(c.damp, 0.62f, silk);
-		ASLANT = 0.30f * silk;
+		const cell pit = worley(p * V(44.0f, 44.0f, 30.0f), VAR * 100 + 34); const float hole = step01(0.30f, 0.12f, pit.f1) * (rnd(pit.id) < 0.45f ? 1.0f : 0.0f);      // 磨光的面上还留着石头原来的麻眼，磨不平
+		const float grainy = fbm(p * V(16.0f, 16.0f, 7.0f), 4, VAR * 100 + 33);
+		const v3 pale = V(0.280f, 0.277f, 0.268f) * ((0.88f + 0.24f * gn(p * V(5.0f, 5.0f, 2.2f), VAR * 100 + 31) + 0.30f * grainy) * (1.0f - 0.45f * hole));
+		c.alb = mix(c.alb, pale, 0.80f * silk); c.rough = mix(c.rough, clampf(0.42f + 0.26f * grainy + 0.22f * hole, 0.30f, 0.80f), silk); c.damp = mix(c.damp, 0.55f - 0.30f * hole, silk);
+		ASLANT = 0.25f * silk;
 		LEANING = 0.34f * sky * (1.0f - lit) * (1.0f - silk);
 	} else {
 		const float right = step01(0.05f, 0.45f, n.x);                                       // 两边的石头：朝右、朝上的留亮，正对镜头的压黑

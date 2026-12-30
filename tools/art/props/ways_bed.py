@@ -73,7 +73,9 @@ def ground(line, gaps, water, front=1.55, x0=-16.0, x1=16.0, low=(), bare=False,
         body = body * np.clip(1 - smooth(0.0, 1.0, drop * (1 + 0.22 * noise(x * 0 + 3.0, z * 0.6, 29))), 0, 1)
         t = smooth(-2.5, -3.6, z)
         y = y + np.where(z < 0, 0.022 * np.maximum(back - 5, 0) ** 1.6, 0) * (1 - smooth(20, 28, back))       # 平常后头是往下溜的，有坡就不溜
-        y = np.where(a < half, np.where(z < -2.45, up - 0.50, y), y + body * t)
+        edge = half + 0.20 * noise(z * 0.7, x * 0 + np.where(right, 3.0, 9.0), 33)                             # 槽的两边别切成一条直坎：慢慢斜下去，钻到石阶两边的土底下，交出来的线是弯的
+        w = np.where(z < -2.45, smooth(edge - 0.60, edge + 0.30, a), np.where(a < half, 0.0, 1.0))
+        y = np.where(z < -2.45, up - 0.50, y) * (1 - w) + (y + body * t) * w
     if bare:                                                               # 路前头不垫：那儿摆的是 zc_verge
         y = np.where(z > 0.90, walk[None] - 2.5, y)
     return X, Z, np.maximum(y, water - 1.2) if not bare else y

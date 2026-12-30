@@ -245,8 +245,6 @@ func _put(it: Dictionary) -> void:
 		c.add_to_group("件")
 		if it.get("shadow", true) == false or it.get("plant", 0) or it.get("moss", 0):
 			c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		else:                                                  # 看不见的背面都去掉了，逆光会从后头钻进壳子，漏到前面的沿上来；两面都挡光就不漏。往房间里摆的时候也要这样
-			c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 		root.add_child(c)
 		for i: int in c.mesh.get_surface_count():
 			var had: Material = c.mesh.surface_get_material(i)
