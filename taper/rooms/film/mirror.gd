@@ -18,6 +18,7 @@ var scale_: float = 0.5              ## 倒影那张图的细度：画面的几�
 var planar: bool = true
 var lamp_shadow: int = 0             ## 倒影里油灯的影子画多细，0 = 不画（倒影里看不出来，省六遍）
 var coarse: float = 4.0              ## 倒影里的模型用多粗的，1 = 和画面里一样
+var haze: Vector2 = Vector2.ZERO     ## 倒影里的远近雾：从人身后几米起，到几米全化掉。引擎的雾从镜头量起，镜头一拉远会把亭子也冲白，所以每帧跟着镜头挪
 var sheet: MeshInstance3D
 var mat: ShaderMaterial
 var view: SubViewport
@@ -141,6 +142,9 @@ func _process(_delta: float) -> void:
 	var mid: float = low + cam.size * _part * 0.5
 	eye.set_frustum(cam.size * _part, Vector2(cam.frustum_offset.x, -mid), cam.near, cam.far)
 	mat.set_shader_parameter("mirror_vp", eye.get_camera_projection() * Projection(eye.global_transform.affine_inverse()))
+	if haze != Vector2.ZERO and absf(env.fog_depth_begin - t.origin.z - haze.x) > 0.01:
+		env.fog_depth_begin = t.origin.z + haze.x
+		env.fog_depth_end = t.origin.z + haze.y
 
 
 static func _waves() -> Texture2D:

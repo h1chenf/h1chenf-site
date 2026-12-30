@@ -2,12 +2,13 @@ extends RefCounted
 ## 拍图：云端和不想弹窗口的时候用。用法（要能渲染，不能 --headless）：
 ##   godot --path taper --rendering-method forward_plus --resolution 1920x1080 -- --room=film --script=res://rooms/film/shoot.gd --out=<文件夹>
 ##     [--wait=格数] [--hero=x] [--foe=x] [--nofoe] [--panel] [--clean] [--act=attack,parry…] [--lead=提前几格按] [--cam=0|1|2]
-##     [--sun=x,y,z] [--fire] [--measure] [--name=文件名] [--strip=张数] [--every=隔几格] [--at=x,x,…] [--spark] [--shots] [--fight=秒] [--quick]
+##     [--sun=x,y,z] [--fire] [--measure] [--name=文件名] [--strip=张数] [--every=隔几格] [--at=x,x,…] [--spark] [--shots] [--fight=秒] [--quick] [--reel=张数]
 ## --clean 收掉界面只留画面；--panel 留着渲染开关那张表。
 ## 量帧的三样都写进 量帧.txt：--measure 每样效果量一遍；--shots 三种镜头、几个位置各量一回，各拍一张；--fight 假人和鹤真打这么多秒，记每一帧。
 ## --strip 连着拍：出招以后每隔几格拍一张，每张另存一张“人、刀、敌人各占哪儿”的图（<名字>_01_位.png），
 ##   拿 tools/taper/film/see.py 量这一刻看不看得清；--at 站到这几个地方各来一遍，--act 里写了几招就每招单独来一遍；
 ##   --spark 在头一张的时候当作架住了一下，炸一点火星。
+## --reel 假人和鹤真打，每到要紧的一下（砍中、架住、挨打）拍一张；中间的格不画，软件渲染也拍得起。
 
 func run(m: Node3D) -> void:
 	var a: Dictionary = m.args
@@ -52,6 +53,10 @@ func run(m: Node3D) -> void:
 		await _strip(m, dir, a)
 		tree.quit()
 		return
+	if a.has("reel"):
+		await _reel(m, dir, int(a["reel"]), a.get("name", "真打"))
+		tree.quit()
+		return
 	if a.has("measure") or a.has("shots") or a.has("fight"):
 		var say: PackedStringArray = look.heading()
 		if a.has("measure"):
@@ -74,6 +79,12 @@ func run(m: Node3D) -> void:
 		"　画了 ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " 次",
 		"　显存 ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576, " MB")
 	tree.quit()
+
+
+## 停住这一格。游戏每走一格都会把界面重新亮出来，--clean 的时候停住了还得再收一次。
+func _hold(m: Node3D) -> void:
+	m.set_physics_process(false)
+	m.hud.visible = not m.args.has("clean")
 
 
 func _strip(m: Node3D, dir: String, a: Dictionary) -> void:
@@ -99,8 +110,8 @@ func _take(m: Node3D, dir: String, a: Dictionary, name_: String) -> void:
 	var tree: SceneTree = m.get_tree()
 	for i: int in int(a["strip"]):
 		if i == 0 and a.has("spark"):
-			m.hero.parried.emit(Vector2(m.hero.position.x + 0.55 * m.hero.face, m.hero.position.y + 1.25))
-		m.set_physics_process(false)             # 停在这一格，把两张都拍了再往下走
+			m.hero.parried.emit(Vector2(m.hero.position.x + 0.55 * m.hero.facing, m.hero.position.y + 1.25))
+		_hold(m)                                 # 停在这一格，把两张都拍了再往下走
 		for k: int in 2:
 			await RenderingServer.frame_post_draw
 		m.get_viewport().get_texture().get_image().save_png(dir.path_join("%s_%02d.png" % [name_, i + 1]))
@@ -154,6 +165,53 @@ func _where(m: Node3D) -> Image:
 	return img
 
 
+## 真打的连拍。停住的时候连房间自己的那点动静（火星）也停住，雾要攒几帧才匀，攒够了再拍。
+func _reel(m: Node3D, dir: String, n: int, name_: String) -> void:
+	const GAP: int = 45                      # 两张之间至少隔几格
+	var Bot: GDScript = load("res://test/bot.gd")
+	var said: Array[String] = []
+	m.hero.struck.connect(func(_foe: Node3D, _hit: Dictionary) -> void: said.append("砍中"))
+	m.hero.parried.connect(func(_at: Vector2) -> void: said.append("架住"))
+	m.hero.was_hit.connect(func() -> void: said.append("挨打"))
+	m.home()
+	m.cam.snap()
+	m.set_physics_process(true)
+	RenderingServer.render_loop_enabled = false
+	var bot: RefCounted = Bot.new(m.hero, m.foes()[0], "fight")
+	var got: int = 0
+	var since: int = GAP
+	var tick: int = 0
+	while got < n and tick < 60 * 120:
+		await m.get_tree().physics_frame
+		tick += 1
+		since += 1
+		if m.won > 60 or (bot.h.dead and m._fall < 0) or not is_instance_valid(bot.e):
+			bot.done()
+			m.home()
+			bot = Bot.new(m.hero, m.foes()[0], "fight")
+		bot.think()
+		if said.is_empty() or since < GAP:
+			said.clear()
+			continue
+		var what: String = said[0]
+		await m.get_tree().physics_frame     # 再走一格：火星正亮，刀正在里头
+		said.clear()
+		since = 0
+		got += 1
+		_hold(m)
+		m.room.set_physics_process(false)
+		RenderingServer.render_loop_enabled = true
+		for k: int in 12:
+			await RenderingServer.frame_post_draw
+		m.get_viewport().get_texture().get_image().save_png(dir.path_join("%s_%02d_%s.png" % [name_, got, what]))
+		print("拍好了 %s_%02d_%s　第 %d 格" % [name_, got, what, tick])
+		RenderingServer.render_loop_enabled = false
+		m.set_physics_process(true)
+		m.room.set_physics_process(true)
+	bot.done()
+	RenderingServer.render_loop_enabled = true
+
+
 ## 三种镜头、几个站的地方，各量一回、各拍一张。
 func _shots(m: Node3D, dir: String) -> PackedStringArray:
 	var look: Node = m.room.look
@@ -166,7 +224,7 @@ func _shots(m: Node3D, dir: String) -> PackedStringArray:
 		m.cam.snap()
 		for k: int in 4:
 			await m.get_tree().physics_frame
-		m.set_physics_process(false)
+		_hold(m)
 		var v: Vector3 = await look.sample()
 		var name_: String = "%s_%s" % [m.cam.SHOTS[q[0]]["name"], str(q[1])]
 		say.append("%s，x = %.1f：显卡 %.2f 毫秒，最慢 %.2f，整帧 %.2f，三角面 %d，画了 %d 次" % [m.cam.SHOTS[q[0]]["name"], q[1], v.x, v.y, v.z,

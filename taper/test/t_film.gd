@@ -6,15 +6,27 @@ const FLAT: Shader = preload("res://look/silhouette.gdshader")
 const MELT: Shader = preload("res://look/melting.gdshader")
 
 
+## 替飞宇那份记录挨着的：只数写了几次，不真写。那份存在 user:// 里，几份工程共用，自检碰了就把他的次数清空了。
+class NoWrite extends "res://core/picks.gd":
+	var wrote: int = 0
+	func save() -> void:
+		wrote += int(keep)
+
+
 func run(t: Node) -> void:
 	var m: Node3D = t.main
 	var vp: Viewport = m.get_viewport()
-	var before: Array = [vp.msaa_3d, vp.screen_space_aa, vp.use_taa, vp.positional_shadow_atlas_size, m.cam.attributes, m.ink._gold.albedo_color]
-	var kept: bool = m.picks.keep
-	m.picks.keep = true
+	var before: Array = [vp.scaling_3d_scale, vp.msaa_3d, vp.screen_space_aa, vp.use_taa, vp.positional_shadow_atlas_size, m.cam.attributes, m.ink._gold.albedo_color]
+	var real: RefCounted = m.picks
+	var spy: NoWrite = NoWrite.new()
+	spy.main = m
+	m.picks = spy
 	m.enter_room("film")
 	var room: Node3D = m.room
-	t.ok(not m.picks.keep, "进了试验房，出的招不往记录里写")
+	var door: int = spy.wrote                # 进门以前存的是上一间的，不算
+	m.picks.add("出招试一下")
+	m.picks.save()
+	t.ok(not spy.keep and spy.wrote == door, "进了试验房，出的招不往记录里写")
 	t.ok(room.stage != null and room.stage.env != null and room.stage.sun != null and not room.stage.lamps.is_empty(), "布景搭起来了：有天、有逆光、有灯")
 	t.ok(room.stage.kit.missing.size() >= 0 and not room.stage.kit.surfaces.is_empty(), "素材在不在都有材质可用", room.stage.kit.missing)
 	await t.put(-7.9)
@@ -53,6 +65,12 @@ func run(t: Node) -> void:
 		var w: Node3D = room.stage.water
 		await t.ticks(2)
 		t.ok(w.view != null and w.eye.global_position.y < w.top and absf(w.eye.global_position.y + m.cam.global_position.y - 2.0 * w.top) < 0.01, "倒影的机位在水面底下一样深的地方")
+		m.cam.force = m.cam.WIDE
+		m.cam.snap()
+		await t.ticks(2)
+		t.ok(w.haze == Vector2.ZERO or absf(w.env.fog_depth_begin - m.cam.global_position.z - w.haze.x) < 0.02, "镜头拉远，水里的雾还是从人身后那么远起")
+		m.cam.force = m.cam.PLAY
+		m.cam.snap()
 		look.on["倒影"] = false
 		look.apply()
 		await t.ticks(2)
@@ -96,5 +114,5 @@ func run(t: Node) -> void:
 	m.enter_room("grey")
 	await t.put(0.0)
 	t.ok(m.hero.figure.ink.shader == FLAT, "出了试验房，主角的材质换回原样")
-	t.ok([vp.msaa_3d, vp.screen_space_aa, vp.use_taa, vp.positional_shadow_atlas_size, m.cam.attributes, m.ink._gold.albedo_color] == before, "渲染的开关也都还原了")
-	m.picks.keep = kept
+	t.ok([vp.scaling_3d_scale, vp.msaa_3d, vp.screen_space_aa, vp.use_taa, vp.positional_shadow_atlas_size, m.cam.attributes, m.ink._gold.albedo_color] == before, "渲染的开关也都还原了")
+	m.picks = real

@@ -90,6 +90,7 @@ func set_on(yes: bool) -> void:
 	drops.emitting = yes
 
 
-func set_seen(v: float) -> void:
+## 画面放大了几倍画：雨丝的粗细照屏幕上的像素算。
+func set_fine(v: float) -> void:
 	for g: GPUParticles3D in [drops, splash]:
-		((g.draw_pass_1 as QuadMesh).material as ShaderMaterial).set_shader_parameter("seen", v)
+		((g.draw_pass_1 as QuadMesh).material as ShaderMaterial).set_shader_parameter("fine", v)

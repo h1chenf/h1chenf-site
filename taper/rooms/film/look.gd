@@ -4,7 +4,7 @@ extends "res://ui/pen.gd"
 ##
 ##   0 收起、叫出这张表    5 6 上下挑一样    7 开关它    8 换档（1060 档、高档）    9 量一遍
 ##
-## 命令行（-- 后面）：--film-off=雾,反射,颗粒 进门就关掉这几样；--film-on=火光带出本色 进门就开；--film-tier=1 用高档。
+## 命令行（-- 后面）：--film-off=雾,反射,颗粒 进门就关掉这几样；--film-on=火光带出本色 进门就开；--film-tier=1 用高档；--film-fine=1 不放大了画。
 
 const FILM: Shader = preload("res://rooms/film/shade/film.gdshader")
 const Rain: GDScript = preload("res://rooms/film/rain.gd")
@@ -31,14 +31,16 @@ const STYLE: Array[Array] = [
 ]
 const POST: Dictionary[String, float] = {"grain": 0.015, "vignette": 0.32, "curve": 0.35}      ## 后三样开着时的数
 const AA: PackedStringArray = ["关", "FXAA", "SMAA", "MSAA 2 倍", "MSAA 4 倍", "TAA"]
-## 两档。1060 档是照 GTX 1060 6 GB、1080p、60 帧定的起手数，量完再调。
+## 两档。1060 档是照 GTX 1060 6 GB、1080p、60 帧定的。
+## lamp_fog：油灯照亮雾的劲头乘几。雾的格子越细，灯跟前那一圈算出来越亮，高档要压下来，两档的灯晕才一样大。
+## pixels：三维画面放大到几百万个像素再缩回窗口，细枝、瓦垄、雨丝的边才干净（3.7 = 2560×1440）；最多放大一倍半，窗口本来就大的不放大。0 = 不放大。
 const TIERS: Array[Dictionary] = [
 	{"name": "1060 档", "fog_size": 64, "fog_depth": 64, "ssr_half": true, "ssr_steps": 32, "atlas": 2048, "soft": RenderingServer.SHADOW_QUALITY_SOFT_LOW,
 		"sun_atlas": 2048, "sun_splits": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "sun_far": 46.0, "mirror": [0.5, 0, 4.0],
-		"dof": RenderingServer.DOF_BLUR_QUALITY_LOW, "aa": 1, "aniso": Viewport.ANISOTROPY_8X, "rain": 3600, "ssao": RenderingServer.ENV_SSAO_QUALITY_LOW},
+		"dof": RenderingServer.DOF_BLUR_QUALITY_LOW, "aa": 1, "aniso": Viewport.ANISOTROPY_8X, "rain": 3600, "ssao": RenderingServer.ENV_SSAO_QUALITY_LOW, "lamp_fog": 1.0, "pixels": 0.0},
 	{"name": "高档", "fog_size": 128, "fog_depth": 128, "ssr_half": false, "ssr_steps": 64, "atlas": 4096, "soft": RenderingServer.SHADOW_QUALITY_SOFT_HIGH,
 		"sun_atlas": 4096, "sun_splits": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, "sun_far": 80.0, "mirror": [1.0, 1024, 1.0],
-		"dof": RenderingServer.DOF_BLUR_QUALITY_HIGH, "aa": 2, "aniso": Viewport.ANISOTROPY_16X, "rain": 7000, "ssao": RenderingServer.ENV_SSAO_QUALITY_HIGH},
+		"dof": RenderingServer.DOF_BLUR_QUALITY_HIGH, "aa": 2, "aniso": Viewport.ANISOTROPY_16X, "rain": 7000, "ssao": RenderingServer.ENV_SSAO_QUALITY_HIGH, "lamp_fog": 0.45, "pixels": 3.7},
 ]
 const WARM: int = 40                 ## 换了开关以后头几帧不算
 const TAKE: int = 120                ## 每样量几帧
@@ -49,6 +51,7 @@ var forward: bool = false            ## 是不是用 Forward+ 开的；不是的
 var on: Dictionary[String, bool] = {}
 var tier: int = 0
 var aa: int = 1
+var fine: float = 1.0                ## 这会儿三维画面放大几倍画
 var style: Dictionary[String, bool] = {}         ## STYLE 里那几样这会儿开没开
 var rain: Rain
 var cost: Dictionary[String, float] = {}         ## 上回量出来的：每样花几毫秒
@@ -64,6 +67,7 @@ var _pick: int = 0
 var _gpu: Array[float] = []
 var _was: Dictionary = {}
 var _lamp_energy: Array[float] = []
+var _lamp_fog: Array[float] = []
 var _noise: FastNoiseLite = FastNoiseLite.new()
 var _t: float = 0.0
 
@@ -86,12 +90,14 @@ func start(m: Node3D, set_: Node3D) -> void:
 		if style.has(yes):
 			style[yes] = true
 	var vp: Viewport = main.get_viewport()
-	_was = {"msaa": vp.msaa_3d, "ssaa": vp.screen_space_aa, "taa": vp.use_taa, "deband": vp.use_debanding, "aniso": vp.anisotropic_filtering_level,
+	vp.size_changed.connect(_size)
+	_was = {"scale": vp.scaling_3d_scale, "msaa": vp.msaa_3d, "ssaa": vp.screen_space_aa, "taa": vp.use_taa, "deband": vp.use_debanding, "aniso": vp.anisotropic_filtering_level,
 		"atlas": vp.positional_shadow_atlas_size, "attr": main.cam.attributes}
 	_attr = CameraAttributesPractical.new()
 	main.cam.attributes = _attr
 	for l: OmniLight3D in stage.lamps:
 		_lamp_energy.append(l.light_energy)
+		_lamp_fog.append(l.light_volumetric_fog_energy)
 	_noise.frequency = 1.0
 	# 后期铺在三维画面上面、界面底下
 	_layer = CanvasLayer.new()
@@ -122,8 +128,9 @@ func apply() -> void:
 	var t: Dictionary = TIERS[tier]
 	var vp: Viewport = main.get_viewport()
 	var env: Environment = stage.env
-	for l: OmniLight3D in stage.lamps:
-		l.shadow_enabled = on["灯影"]
+	for i: int in stage.lamps.size():
+		stage.lamps[i].shadow_enabled = on["灯影"]
+		stage.lamps[i].light_volumetric_fog_energy = _lamp_fog[i] * t["lamp_fog"]
 	stage.sun.shadow_enabled = on["逆光影"]
 	stage.sun.directional_shadow_mode = t["sun_splits"]
 	stage.sun.directional_shadow_max_distance = t["sun_far"]
@@ -149,6 +156,7 @@ func apply() -> void:
 		vp.screen_space_aa = [Viewport.SCREEN_SPACE_AA_DISABLED, Viewport.SCREEN_SPACE_AA_FXAA, Viewport.SCREEN_SPACE_AA_SMAA, Viewport.SCREEN_SPACE_AA_DISABLED, Viewport.SCREEN_SPACE_AA_DISABLED, Viewport.SCREEN_SPACE_AA_DISABLED][mode]
 		vp.use_taa = mode == 5
 	vp.use_debanding = true
+	_size()
 	vp.anisotropic_filtering_level = t["aniso"]
 	vp.positional_shadow_atlas_size = t["atlas"]
 	RenderingServer.positional_soft_shadow_filter_set_quality(t["soft"])
@@ -169,8 +177,19 @@ func apply() -> void:
 	queue_redraw()
 
 
+## 窗口拖大拖小、按 F11，都重算一次放大几倍。
+func _size() -> void:
+	var vp: Viewport = main.get_viewport()
+	var n: Vector2 = Vector2(vp.get("size"))
+	fine = clampf(sqrt(TIERS[tier]["pixels"] * 1000000.0 / maxf(n.x * n.y, 1.0)), 1.0, float(main.args.get("film-fine", "1.5"))) if on["抗锯齿"] else 1.0
+	vp.scaling_3d_scale = fine
+	rain.set_fine(fine)
+
+
 func restore() -> void:
 	var vp: Viewport = main.get_viewport()
+	vp.size_changed.disconnect(_size)
+	vp.scaling_3d_scale = _was["scale"]
 	vp.msaa_3d = _was["msaa"]
 	vp.screen_space_aa = _was["ssaa"]
 	vp.use_taa = _was["taa"]
@@ -296,7 +315,7 @@ func rush(yes: bool) -> void:
 ## 报告头两行：什么显卡、哪一档、多大的画面。
 func heading() -> PackedStringArray:
 	return ["%s，%s，%s" % [RenderingServer.get_video_adapter_name(), "Forward+" if forward else "不是 Forward+，雾、反射、景深都没开", TIERS[tier]["name"]],
-		"画面 %d×%d，抗锯齿用 %s，%s" % [main.get_viewport().size.x, main.get_viewport().size.y, AA[aa], RenderingServer.get_current_rendering_driver_name()], ""]
+		"画面 %d×%d，三维放大 %.2f 倍画，抗锯齿用 %s，%s" % [main.get_viewport().size.x, main.get_viewport().size.y, fine, AA[aa], RenderingServer.get_current_rendering_driver_name()], ""]
 
 
 ## 量一遍：全关起，一样一样往上加，记每加一样多花多少；再从全开一样一样单独关，记省下多少。
@@ -359,7 +378,7 @@ func _draw() -> void:
 		var yes: bool = on[name_] if i < PARTS.size() else style[name_]
 		var say: String = "%s %s　%s" % ["▶" if i == _pick else "　", "开" if yes else "关", row[1]]
 		if name_ == "抗锯齿" and yes:
-			say += "：" + AA[aa]
+			say += "：" + AA[aa] + ("，放大 %.2f 倍画" % fine if fine > 1.0 else "")
 		if cost.has(name_):
 			say += "　%.2f 毫秒" % cost[name_]
 		lines.append([say, PAPER if yes else DIM])
