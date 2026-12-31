@@ -6,6 +6,7 @@ const Rival: GDScript = preload("res://test/t_sheath.gd").Rival
 const Lamps: GDScript = preload("res://world/lamps.gd")
 const STEPS: PackedStringArray = ["walk", "run", "land"]
 const LIMBS: PackedStringArray = ["skid", "slip", "slam", "ram", "fling", "whirl", "yank", "catch", "taut", "tug", "rise"]
+const DROPS: PackedStringArray = ["knock", "flat"]          ## 碎开时掉下来的刀，物理算出来的，不在哪段动作里
 
 var t: Node
 var m: Node3D
@@ -117,12 +118,12 @@ func _table() -> void:
 	t.ok(bad.is_empty(), "每一声都在那一段里头，脚步都在脚真踩下去的那一格", bad)
 	var lost: Array = []
 	var grounds: Array = s.table["places"].values().map(func(p: Dictionary) -> String: return p["step"])
-	for k: String in LIMBS:
+	for k: String in LIMBS + DROPS:
 		var by: Dictionary = s.table["limbs"]["by"][k]
 		for g: String in (["any"] if by.has("any") else grounds):
 			if not by.has(g) or not by[g].size() in [1, h.Nums.SHELL.size()] or not by[g].all(func(e: Array) -> bool: return s._snd.has("limb/" + str(e[0]))):
 				lost.append([k, g])
-	t.ok(lost.is_empty() and s.table["limbs"]["by"].size() == LIMBS.size(), "每一样都有声音，分地的，走得到的地都有，分壳的四段都有", lost)
+	t.ok(lost.is_empty() and s.table["limbs"]["by"].size() == LIMBS.size() + DROPS.size(), "每一样都有声音，分地的，走得到的地都有，分壳的四段都有", lost)
 
 
 ## 顿住了、来回放，响过的不再响；一下跳过去的，中间那些不补，落在哪一格就响哪一格的；下一段从头数。
