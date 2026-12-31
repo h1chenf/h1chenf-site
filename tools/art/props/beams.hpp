@@ -26,6 +26,11 @@ static std::vector<posed> POSED;
 extern const beam BEAM[]; extern const slot SLOT[]; extern const int NBM, NSL;
 static thread_local int BM = 0;                                            // 眼下这一点是哪一根的
 
+// 圆木不是一样粗的：写了 GIRTH(i, u, q) 的，第 i 根从头到尾第 u 成（0 到 1）那儿粗成几倍（q.a、q.b 是横着的两个方向）。不写就一样粗。GIRTH_MOST 是最粗的倍数
+#ifndef GIRTH
+#define GIRTH(i, u, q) 1.0f
+#define GIRTH_MOST 1.0f
+#endif
 static bool pose() {
 	if (!POSED.empty()) return true;
 	for (int i = 0; i < NBM; i++) {
@@ -35,16 +40,18 @@ static bool pose() {
 		g.A = sd * c + up * s; g.B = up * c - sd * s;
 		g.lo = V(9e9f, 9e9f, 9e9f); g.hi = V(-9e9f, -9e9f, -9e9f);
 		for (int k = 0; k < 8; k++) {
-			v3 w = (k & 1 ? m.b + g.T * (m.e1 == 4 ? m.x1 : m.e1 == 3 ? 2.4f * m.x1 : 0.0f) : m.a - g.T * (m.e0 == 4 ? m.x0 : m.e0 == 3 ? 2.4f * m.x0 : 0.0f)) + g.A * ((k & 2 ? 1 : -1) * m.ha) + g.B * ((k & 4 ? 1 : -1) * m.hb);
+			v3 w = (k & 1 ? m.b + g.T * (m.e1 == 4 ? m.x1 : m.e1 == 3 ? 2.4f * m.x1 : 0.0f) : m.a - g.T * (m.e0 == 4 ? m.x0 : m.e0 == 3 ? 2.4f * m.x0 : 0.0f)) + g.A * ((k & 2 ? 1 : -1) * m.ha * GIRTH_MOST) + g.B * ((k & 4 ? 1 : -1) * m.hb * GIRTH_MOST);
 			g.lo = V(std::fmin(g.lo.x, w.x), std::fmin(g.lo.y, w.y - m.bow), std::fmin(g.lo.z, w.z)); g.hi = V(std::fmax(g.hi.x, w.x), std::fmax(g.hi.y, w.y), std::fmax(g.hi.z, w.z));
 		}
 		POSED.push_back(g);
 	}
 	return true;
 }
+static thread_local float FAT = 1.0f;                                      // 刚量的那一点上，这根粗成几倍
 static inline tim in_beam(v3 p, int i) {
 	const posed& g = POSED[i]; const v3 e = p - BEAM[i].a; tim q{dot(e, g.T), dot(e, g.A), dot(e, g.B)};
-	const float u = sat(q.t / g.L); q.b += BEAM[i].bow * 4.0f * u * (1.0f - u); return q;
+	const float u = sat(q.t / g.L); q.b += BEAM[i].bow * 4.0f * u * (1.0f - u);
+	FAT = GIRTH(i, u, q); q.a /= FAT; q.b /= FAT; return q;
 }
 static const float PITH[2] = {0.0f, 0.0f};
 static tim frame(v3 p) { tim q = in_beam(p, BM); q.t += 10.0f * BM; return q; }
@@ -120,7 +127,7 @@ static float beams(v3 p, int* which) {
 		const posed& g = POSED[i];
 		const v3 o = V(std::fmax(std::fmax(g.lo.x - p.x, p.x - g.hi.x), 0.0f), std::fmax(std::fmax(g.lo.y - p.y, p.y - g.hi.y), 0.0f), std::fmax(std::fmax(g.lo.z - p.z, p.z - g.hi.z), 0.0f));
 		if (len(o) - 0.03f > d) continue;
-		const float v = beam_d(i, in_beam(p, i));
+		const tim q = in_beam(p, i); const float fat = FAT, v = beam_d(i, q) * std::fmin(fat, 1.0f);
 		if (v < d) { d = v; *which = i; }
 	}
 	return d;
