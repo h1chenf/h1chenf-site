@@ -24,8 +24,8 @@
 #ifndef DENT
 #define DENT 1.0f                    // 水窝（指头印那么大的浅凹）多深：整面朝着光的大坡写小些，不然像锤子敲过的
 #endif
-#ifndef TONE
-#define TONE(p, n) 1.0f                 // 一大片正对着光的面拍出来白过头（量出来过 8）：在这里写到 0.7 上下，只压那一片
+#ifndef SUNLIT
+#define SUNLIT(p, n) 1.0f                 // 一大片正对着光的面拍出来白过头（量出来过 8）：在这里写到 0.7 上下，只压那一片
 #endif
 #ifndef FINE
 #define FINE 1.0f                    // 坑、水窝、崩口、麻面整体细几倍：三十厘米以下的小石头写 1.8，不然小石头上长着大石头的坑，像海绵
@@ -35,6 +35,12 @@
 #endif
 #ifndef WETROUGH
 #define WETROUGH 0.40f               // 挂着水的地方多滑
+#endif
+#ifndef HANG
+#define HANG(p) gn(V((p).x * 21.0f, (p).y * 1.7f, (p).z * 21.0f), 221)                              // 水从沿上往下挂的一缕一缕。又大又平的一面上会挂得太匀，像搓衣板，自己另写
+#endif
+#ifndef FLOWN
+#define FLOWN(p, f) (f)                                               // 淋雨算出来的水，在哪儿照用、哪儿收掉几成
 #endif
 // 苔和泥长在哪儿：脚下、朝天又背风的台子上
 #ifndef MOSSY
@@ -117,6 +123,7 @@ static float rock_skin(v3 p) {
 
 static Paint rock_paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 	Paint c;
+	flow = FLOWN(p, flow);
 	float f = std::fmax(fresh(p), SCAR.at(p));
 	// 一层深一层浅，新断口亮
 	float lay = 0.13f * gn(V(1.7f, bed(p) * 9.0f, 0.3f), 191) + 0.16f * leaf_bed(p);
@@ -131,7 +138,7 @@ static Paint rock_paint(v3 p, v3 n, float flow, float ao, float cave, float edge
 	// 缝合线里是黑泥
 	a = mix(a, V(0.060f, 0.055f, 0.050f), 0.80f * bell(sut(p), 0.0026f) * step01(-0.05f, 0.15f, gn(p * 2.6f, 159)));
 	// 顶上常年淋雨，长满黑的；底边往下挂，一缕长一缕短
-	float hang = gn(V(p.x * 21.0f, p.y * 1.7f, p.z * 21.0f), 221), rag = fbm(p * V(30.0f, 12.0f, 30.0f), 3, 224, 0.6f);
+	float hang = HANG(p), rag = fbm(p * V(30.0f, 12.0f, 30.0f), 3, 224, 0.6f);
 	float cap = step01(0.22f, 0.62f, crown(p) + 0.22f * hang + 0.20f * rag + 0.10f * n.y) * (1 - 0.6f * f);
 	a = mix(a, V(0.140f, 0.143f, 0.132f) * (1.0f + 0.75f * edge + 0.35f * rag) * mix(1.0f, 0.45f, cave), 0.90f * cap);
 	// 墨一样的黑水痕：就那几道；别处水走过的只留一层淡灰
@@ -148,7 +155,7 @@ static Paint rock_paint(v3 p, v3 n, float flow, float ao, float cave, float edge
 	a = mix(a, V(0.17f, 0.145f, 0.11f) * (1.0f + 0.5f * edge) * mix(1.0f, 0.4f, cave), mud);
 	float m = moss_at(p, n);
 	a = mix(a, V(0.095f, 0.120f, 0.060f) * (1.0f + 0.8f * gn(p * 75.0f, 227) + 0.5f * edge) * mix(1.0f, 0.35f, cave), m);
-	a = a * TONE(p, n);
+	a = a * SUNLIT(p, n);
 	c.alb = V(clampf(a.x, 0.02f, 0.78f), clampf(a.y, 0.02f, 0.78f), clampf(a.z, 0.02f, 0.78f));
 	// 糙：干的 0.9；淋湿的地方挂着一层水，凹处汪着更滑，凸出来的粒子把水顶破了还是糙的——高光才碎成一粒一粒
 	float slick = wet * (1.0f - 0.45f * sat(edge * 1.6f)) * mix(0.72f, 1.0f, step01(-0.25f, 0.30f, gn(p * 31.0f, 233) + 0.6f * gn(p * 11.0f, 235)));

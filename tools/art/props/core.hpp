@@ -105,13 +105,13 @@ struct cell { float f1, f2; uint32_t id; v3 at; };
 #ifdef __AVX2__
 // 身边二十七个格子里的点：离这儿多远（平方）、在哪、几号。后头五个是凑数的，放得很远
 struct crowd { alignas(32) float d[32], x[32], y[32], z[32]; alignas(32) uint32_t id[32]; };
-alignas(32) static const int NI[32] = {-1, 0, 1, -1, 0, 1, -1, 0, 1, -1, 0, 1, -1, 0, 1, -1, 0, 1, -1, 0, 1, -1, 0, 1, -1, 0, 1, 99, 99, 99, 99, 99}, NJ[32] = {-1, -1, -1, 0, 0, 0, 1, 1, 1, -1, -1, -1, 0, 0, 0, 1, 1, 1, -1, -1, -1, 0, 0, 0, 1, 1, 1, 99, 99, 99, 99, 99}, NK[32] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 99, 99, 99, 99, 99};
+alignas(32) static const int NEAR_I[32] = {-1, 0, 1, -1, 0, 1, -1, 0, 1, -1, 0, 1, -1, 0, 1, -1, 0, 1, -1, 0, 1, -1, 0, 1, -1, 0, 1, 99, 99, 99, 99, 99}, NEAR_J[32] = {-1, -1, -1, 0, 0, 0, 1, 1, 1, -1, -1, -1, 0, 0, 0, 1, 1, 1, -1, -1, -1, 0, 0, 0, 1, 1, 1, 99, 99, 99, 99, 99}, NEAR_K[32] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 99, 99, 99, 99, 99};
 static inline void gather(v3 p, int s, float jit, crowd& c) {
 	const int ix = (int)std::floor(p.x), iy = (int)std::floor(p.y), iz = (int)std::floor(p.z);
 	const __m256i S = _mm256_set1_epi32((int)((uint32_t)s * 0x165667b1U)), A = _mm256_set1_epi32((int)0x8da6b343U), B = _mm256_set1_epi32((int)0xd8163841U), C = _mm256_set1_epi32((int)0xcb1ab31fU);
 	const __m256 J = _mm256_set1_ps(jit), H = _mm256_set1_ps(0.5f), one = _mm256_set1_ps(1.0f); (void)one;
 	for (int b = 0; b < 32; b += 8) {
-		const __m256i i = _mm256_add_epi32(_mm256_set1_epi32(ix), _mm256_load_si256((const __m256i*)(NI + b))), j = _mm256_add_epi32(_mm256_set1_epi32(iy), _mm256_load_si256((const __m256i*)(NJ + b))), k = _mm256_add_epi32(_mm256_set1_epi32(iz), _mm256_load_si256((const __m256i*)(NK + b)));
+		const __m256i i = _mm256_add_epi32(_mm256_set1_epi32(ix), _mm256_load_si256((const __m256i*)(NEAR_I + b))), j = _mm256_add_epi32(_mm256_set1_epi32(iy), _mm256_load_si256((const __m256i*)(NEAR_J + b))), k = _mm256_add_epi32(_mm256_set1_epi32(iz), _mm256_load_si256((const __m256i*)(NEAR_K + b)));
 		const __m256i h = mixh8(_mm256_xor_si256(_mm256_xor_si256(_mm256_mullo_epi32(i, A), _mm256_mullo_epi32(j, B)), _mm256_xor_si256(_mm256_mullo_epi32(k, C), S)));
 		const __m256 x = _mm256_add_ps(_mm256_add_ps(_mm256_cvtepi32_ps(i), H), _mm256_mul_ps(_mm256_sub_ps(rnd8(h), H), J));
 		const __m256 y = _mm256_add_ps(_mm256_add_ps(_mm256_cvtepi32_ps(j), H), _mm256_mul_ps(_mm256_sub_ps(rnd8(mixh8(_mm256_add_epi32(h, _mm256_set1_epi32(1)))), H), J));
@@ -180,6 +180,8 @@ static inline float seg(v3 p, v3 a, v3 b, float ra, float rb, float* t_out = nul
 
 struct box { v3 lo, hi; };
 struct Paint { v3 alb; float rough, damp; };                 // 本色（线性的）、多糙、多湿
+static v3 SUN = norm(V(0.45f, 0.55f, -0.70f));          // 塔外的光永远从右后上方来
+static thread_local float SHY = 0;                            // paint() 里填：这一点紧跟前就有石头把光挡掉了几成。烘的时候把它的朝向背开光，影子图漏了也照不亮
 
 // 雨水流过多少，记在格子里（kernels.hpp 的 rain 来填）
 struct flowgrid {
@@ -199,6 +201,16 @@ struct flowgrid {
 static flowgrid FLOW;
 // 烘的时候挨着的几个像素共用一次“淋不淋得着”（limestone.hpp 的 rained）：上回在哪儿问的、答多少；-1 = 还没问
 static thread_local float RAINED = -1;
+// 这一点的朝向往镜头这边歪几成，paint 里写。平视着看，毛糙的地露给镜头的是一坨坨朝前的小面，照不着逆光；光靠贴图里的凹凸做不出这个，整片会泛天光。
+// 镜头一直正侧着，歪一点就跟真的一样；要亮的地方（水、踩光的面）别写。0 就是不歪
+static thread_local float LEANING = 0;
+// 同一个办法，往右歪几成：光从右后上方来，磨得滑的面稍稍朝右就亮。只给要它亮成一条的地方（脚磨出来的槽）写
+static thread_local float ASLANT = 0;
+static inline v3 lean_lit(v3 n) { return LEANING > 0 || ASLANT > 0 ? norm(n + V(ASLANT, 0, LEANING)) : n; }
+// 水贴着岸的那一线，朝向是从平的一点点斜到岸上去的，水又滑，逆光里会亮成一圈白边，像拿笔描的。paint 里写这一点有几成是水边上的，烘的时候凡是没放平的就弄糙。0 就是不管
+static thread_local float WATERY = 0;
+// 这一点别照见天：0 照常，1 完全照不见（烘进遮蔽那张图里）。水边用：先不照天，再变糙、再歪过来，中间那一两个像素就亮不起来
+static thread_local float DIMMED = 0;
 static thread_local v3 RAINED_AT;
 static float body(v3 p);                                     // 大形，各个 .cpp 自己写
 // 雨淋不淋得着：迎着雨来的方向看出去有没有东西挡着。1 敞着，0 躲在檐底下
@@ -248,7 +260,7 @@ static inline float chips(v3 p, float big, int s) {
 	auto more = [](__m256i h, int k) { return rnd8(mixh8(_mm256_add_epi32(h, _mm256_set1_epi32(k)))); };
 	__m256 r = _mm256_set1_ps(9.0f);
 	for (int b = 0; b < 32; b += 8) {
-		const __m256i i = _mm256_add_epi32(_mm256_set1_epi32(ix), _mm256_load_si256((const __m256i*)(NI + b))), j = _mm256_add_epi32(_mm256_set1_epi32(iy), _mm256_load_si256((const __m256i*)(NJ + b))), k = _mm256_add_epi32(_mm256_set1_epi32(iz), _mm256_load_si256((const __m256i*)(NK + b)));
+		const __m256i i = _mm256_add_epi32(_mm256_set1_epi32(ix), _mm256_load_si256((const __m256i*)(NEAR_I + b))), j = _mm256_add_epi32(_mm256_set1_epi32(iy), _mm256_load_si256((const __m256i*)(NEAR_J + b))), k = _mm256_add_epi32(_mm256_set1_epi32(iz), _mm256_load_si256((const __m256i*)(NEAR_K + b)));
 		const __m256i h = mixh8(_mm256_xor_si256(_mm256_xor_si256(_mm256_mullo_epi32(i, A), _mm256_mullo_epi32(j, B)), _mm256_xor_si256(_mm256_mullo_epi32(k, C), S)));
 		const __m256 ex = _mm256_sub_ps(_mm256_set1_ps(q.x), _mm256_add_ps(_mm256_cvtepi32_ps(i), rnd8(h))), ey = _mm256_sub_ps(_mm256_set1_ps(q.y), _mm256_add_ps(_mm256_cvtepi32_ps(j), more(h, 1))), ez = _mm256_sub_ps(_mm256_set1_ps(q.z), _mm256_add_ps(_mm256_cvtepi32_ps(k), more(h, 2)));
 		const __m256 tx = _mm256_mul_ps(_mm256_sub_ps(more(h, 11), half), w), ty = _mm256_mul_ps(_mm256_sub_ps(more(h, 12), half), w), tz = _mm256_mul_ps(_mm256_sub_ps(more(h, 13), half), w);

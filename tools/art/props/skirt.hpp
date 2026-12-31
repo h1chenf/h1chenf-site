@@ -45,12 +45,12 @@ static void sprinkle(const lot* L, int m, int salt) {
 		PILE.push_back(b);
 	}
 }
-#ifdef LEANING
+#ifdef ON_WALL
 static float leaning(v3 q, float d);                                                          // 斜靠着的那块自己有形：大面要平，别一块块地拼（像龟壳）
 #endif
 static float stone_of(const loose& s, int i, v3 q, float d) {                                // 光光的多面体上加断口
 	if (d > 0.08f) return d;
-#ifdef LEANING
+#ifdef ON_WALL
 	if (s.kind == 2) return leaning(q, d);
 #endif
 	float k = s.r.x;

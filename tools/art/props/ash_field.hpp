@@ -96,6 +96,31 @@ extern "C" void prepare() {
 }
 static float body(v3 p) { return G.at(p); }
 #include "ash_rock.hpp"
+// ---- 泥地接灰地的那一头（JOIN_L 是 0）：路和桥的泥是一坨一坨黑的，夹着碎石子，朝向往镜头歪着不接光。
+// 灰浆先淤在坨子当中的低处，越往里淤得越满，坨子越露越少，过两米多才全是灰浆：两样地挨着才没有一条直缝。
+// 坨子的花纹、颜色照抄 verge_skin.hpp 两头的那一份（那儿 loose 是 0，只剩这几样），一个数都别改，改了接缝就错开
+struct clod { float sod, grit, mud, wet; };
+static clod clods(v3 p) {
+	const float x = p.x, z = p.z; const float n = 0.55f * gn(V(x * 1.1f, 0.5f, z * 0.8f), 2101) + 0.30f * gn(V(x * 3.7f, 0.5f, z * 3.0f), 2102) + 0.16f * gn(V(x * 12.0f, 0.5f, z * 12.0f), 2103), m = 0.6f * gn(V(x * 1.7f, 1.5f, z * 1.3f), 2104) + 0.30f * gn(V(x * 6.0f, 1.5f, z * 6.0f), 2105) + 0.14f * gn(V(x * 17.0f, 1.5f, z * 17.0f), 2106);
+	clod q; q.sod = step01(0.02f, 0.26f, n + 0.10f); q.grit = step01(0.10f, 0.38f, m - 0.10f) * (1.0f - q.sod); q.mud = 1.0f - q.sod - q.grit; q.wet = sat(0.30f + 0.22f * n) * mix(1.0f, 0.62f, q.sod) * 0.80f; return q;
+}
+static float clod_up(v3 p) {                                                                  // 比平地高多少
+	const clod q = clods(p); float d = 0;
+	if (q.sod > 0.0f) { const v3 r = V(p.x * 55.0f + 5.0f * gn(p * V(7.0f, 7.0f, 7.0f), 2121), p.y * 9.0f, p.z * 55.0f + 5.0f * gn(p * V(7.0f, 7.0f, 7.0f), 2122)); d += q.sod * (0.0110f * chips(p, 0.060f, 2123) + 0.0060f * gn(p * 30.0f, 2124) - 0.0040f * step01(0.095f, 0.015f, std::fabs(gn(r, 2125)))); }
+	if (q.grit > 0.0f) d -= q.grit * (0.0135f * std::fmax(chips(p * V(1.0f, 1.3f, 1.0f), 0.048f, 2126), -0.2f) + 0.0070f * std::fmax(chips(p, 0.021f, 2127), -0.2f) - 0.0030f);
+	if (q.mud > 0.0f) { const cell g = worley(p * V(17.0f, 19.0f, 17.0f), 2128); d += q.mud * (0.0065f * fbm(p * 9.0f, 4, 2129, 0.55f) + 0.0018f * gn(p * 60.0f, 2130) - 0.0110f * step01(0.36f, 0.20f, g.f1 + 0.16f * chips(p, 0.030f, 2131)) * (rnd(g.id) < 0.14f ? 1.0f : 0.0f)); }
+	return -d;
+}
+static Paint clod_paint(v3 p, float cave, float edge) {
+	const clod q = clods(p); const float g = 1.0f + 0.30f * fbm(p * V(4.0f, 9.0f, 4.0f), 3, 2141) + 0.22f * gn(p * 33.0f, 2142) + 0.7f * edge;
+	const float big = step01(-0.15f, 0.15f, chips(p * V(1.0f, 1.3f, 1.0f), 0.048f, 2126)), small = step01(-0.10f, 0.20f, chips(p, 0.021f, 2127)); const cell k = worley(p * V(17.0f, 19.0f, 17.0f), 2128);
+	const float pebble = q.mud * step01(0.37f, 0.27f, k.f1 + 0.10f * gn(p * 60.0f, 2143)) * (rnd(k.id) < 0.14f ? 1.0f : 0.0f);
+	const v3 sod = V(1.06f, 1.0f, 0.88f) * (0.042f * g), grit = mix(V(0.050f, 0.046f, 0.040f), V(0.185f, 0.183f, 0.175f) * (0.70f + 0.55f * gn(p * 11.0f, 2144)), std::fmax(big, 0.7f * small)), mud_ = mix(V(1.10f, 1.0f, 0.84f) * (0.070f * g), V(0.17f, 0.17f, 0.16f), 0.85f * pebble);
+	Paint c; c.alb = (sod * q.sod + grit * q.grit + mud_ * q.mud) * mix(1.0f, 0.42f, cave) * mix(1.08f, 0.62f, q.wet) * 0.52f; c.rough = std::fmax(q.sod * 0.96f + q.grit * mix(0.86f, 0.62f, q.wet) + q.mud * mix(0.86f, 0.50f, q.wet), 0.90f); c.damp = sat(0.20f + 0.75f * q.wet) * 0.45f;
+	LEANING = 0.32f + 0.36f * q.sod + 0.20f * q.grit; return c;
+}
+static inline float muddy(v3 p) { return JOIN_L ? 0.0f : step01(2.60f, 0.25f, p.x + 0.75f * gn(V(p.x * 0.7f, 0.5f, p.z * 0.75f), 86) + 0.22f * gn(V(p.x * 2.6f, 0.5f, p.z * 2.6f), 87)); }      // 泥地占几成：左头 1，往里两米多没了
+static inline float clod_top(v3 p, float k) { return clod_up(p) - 0.030f * (1.0f - k); }                                                                                         // 坨子顶跟灰浆面差多少，灰浆面在 -0.030 k²
 // 泥面矮的地方汪着一层水：水面顺着地势，平的。返回比水面高多少
 static inline float film(v3 p) {
 	const float x = p.x, z = p.z, w = step01(0.0f, 1.4f, x) * step01(LEN, LEN - 1.4f, x), d = std::fmax(stream_d(x, z), z - shore(x)); return p.y - (lie(z) - 0.004f + w * (-0.0150f - 0.012f * step01(-0.05f, 0.30f, d))) - 0.0005f * gn(V(x * 19.0f, 0.5f, z * 19.0f), 71);
@@ -105,19 +130,22 @@ static float skin(v3 p) {
 	const float d = body(p); if (d > 0.05f || d < -0.05f) return d;
 	const int k = what(p); if (k == 1) return ash_skin(p, d, body);
 	if (k == 0) return old_stone_skin(p);
-	const v3 q = V(p.x, 0.5f, p.z); float a, b; const float r = d + 0.0030f * fbm(q * 7.0f, 3, 72) + 0.0012f * fbm(q * 42.0f, 2, 73) + pock(p, 27.0f, 831, 0.10f, &a) + pock(p, 54.0f, 841, 0.25f, &b); return std::fmin(r, std::fmax(film(p), -0.012f));
+	const v3 q = V(p.x, 0.5f, p.z); float a, b; const float m = muddy(p); float r = d + 0.0030f * fbm(q * 7.0f, 3, 72) + 0.0012f * fbm(q * 42.0f, 2, 73) + pock(p, 27.0f, 831, 0.10f, &a) + pock(p, 54.0f, 841, 0.25f, &b);
+	if (m > 0) r = std::fmin(r + 0.030f * m * m, d - clod_top(p, m));
+	return std::fmin(r, std::fmax(film(p) + 0.045f * m, -0.012f));
 }
 static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 	const int k = what(p); if (k == 0) return old_stone_paint(p, n, flow, ao, cave, edge);
 	const v3 q = V(p.x, 0.5f, p.z); const float e = EDGE.at(p.x, p.z), near = step01(3.6f, 8.5f, p.z);                                                      // near：越往镜头这边越暗，画面底下是黑的
-	if (k == 1) { const float wet = 0.75f * step01(-0.20f, -0.015f, e + 0.05f * gn(q * 6.0f, 74)) + 0.30f * step01(0.05f, 0.40f, gn(q * 0.9f, 75)) + 0.45f * near; return ash_paint(p, n, cave, edge, 0.142f, wet); }
+	if (k == 1) { const float wet = 0.75f * step01(-0.20f, -0.015f, e + 0.05f * gn(q * 6.0f, 74)) + 0.30f * step01(0.05f, 0.40f, gn(q * 0.9f, 75)) + 0.45f * near; return ash_paint(p, n, cave, edge, 0.124f, wet); }
 	// 泥：黑的、湿的；挨着壳的地方化着一层灰，灰白灰白地往外淡下去
-	const float silt = step01(0.85f, 0.0f, e + 0.30f * gn(q * 1.7f, 76) + 0.12f * gn(q * 5.0f, 77)) * mix(1.0f, 0.5f, near), t = mix(0.030f, 0.085f, silt) * (1.0f + 0.35f * fbm(q * 2.4f, 3, 78) + 0.15f * gn(q * 60.0f, 79)) * mix(1.0f, 0.6f, cave) * mix(1.0f, 0.75f, near);
+	const float silt = step01(0.85f, 0.0f, e + 0.30f * gn(q * 1.7f, 76) + 0.12f * gn(q * 5.0f, 77)) * mix(1.0f, 0.5f, near), t = mix(0.028f, 0.072f, silt) * (1.0f + 0.35f * fbm(q * 2.4f, 3, 78) + 0.15f * gn(q * 60.0f, 79)) * mix(1.0f, 0.6f, cave) * mix(1.0f, 0.62f, near);
 	Paint c; c.alb = V(1.0f, 0.98f, 0.95f) * t; c.rough = 0.72f; c.damp = 0.45f;
-	const float h = film(p), water = step01(0.0015f, -0.0010f, h);                             // 水：矮的地方汪着，一摊一摊
+	const float m = muddy(p), h = film(p) + 0.045f * m, water = step01(0.0015f, -0.0010f, h);                             // 水：矮的地方汪着，一摊一摊
 	if (h < 0.02f) c.alb = c.alb * mix(1.0f, 0.65f, step01(0.012f, 0.0f, h));
 	c.alb = c.alb * (1.0f + 0.45f * step01(0.0012f, 0.0026f, h) * step01(0.0060f, 0.0036f, h) * step01(-0.10f, 0.25f, gn(q * 3.1f, 80)));                              // 水退下去留的一圈浅灰，断断续续
 	if (water > 0) { const Paint w = {V(0.98f, 0.99f, 1.0f) * mix(0.030f, 0.052f, step01(-0.35f, 0.35f, gn(q * 0.8f, 81))) * mix(1.0f, 0.6f, near), 0.30f, 0.40f}; c = {mix(c.alb, w.alb, water), mix(c.rough, w.rough, water), mix(c.damp, w.damp, water)}; }      // 水面是平的一整块黑，不画波纹
+	if (m > 0) { const float up = step01(-0.0015f, 0.0030f, clod_top(p, m) + 0.030f * m * m); if (up > 0) { const Paint t_ = clod_paint(p, cave, edge); LEANING *= up; c = {mix(c.alb, t_.alb, up), mix(c.rough, t_.rough, up), mix(c.damp, t_.damp, up)}; } }      // 露在灰浆外头的泥坨子
 	return c;
 }
 #include "kernels.hpp"

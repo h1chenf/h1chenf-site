@@ -2,7 +2,7 @@
 // 影子：左边一个歪的大角，往右一路矮下去，中间冒出一两块；别堆成匀匀一条，匀了像花坛的沿。
 #include "core.hpp"
 static const box BOX = {{-1.02f, -0.08f, -0.012f}, {1.04f, 0.56f, 0.66f}};
-#define LEANING
+#define ON_WALL
 #include "skirt.hpp"
 #include "settled/rock_skirt_wall.inc"
 static void toss() {

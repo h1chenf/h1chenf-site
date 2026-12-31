@@ -59,7 +59,9 @@ PAGES = [
         ('zc_gallery_dn1_a', '圆木编的帘子，往右下坡', {'up': 2.7, 'note': '降 1 米，后头得有崖'}), ('zc_gallery_dn2_a', '整根树干砍的踏步，往右下坡', {'up': 3.64, 'note': '降 2 米，后头得有崖'}), ('zc_gallery_rib_a', '翻过石棱的肩膀', {'up': 1.78, 'note': '后头得有崖'}),
         ('zc_gallery_tail_a', '栈道的尾巴，接石板路', {'up': 0.98, 'note': '后头得有崖'}), ('zc_shaft_deck_a', '井里的落脚台', {'up': 1.67, 'note': '两头插进井壁'}),
         ('zc_gallery_rest_a', '歇脚台', {'half': 1, 'up': 2.85, 'note': '枝头上挂灯，后头得有崖'}), ('zc_gallery_hang_a', '从头顶吊着的一段', {'half': 1, 'up': 1.23, 'note': '头顶得有石层'}), ('zc_shaft_ladder_a', '井里断成两截的梯子，爬 5.6 米', {'half': 1, 'up': 0.22, 'also': [('zc_shaft_ladder_b', [0, 0, 0])], 'note': '_a 和 _b 一起放'}), ('zc_shaft_tub_a', '卡在半空的提水大桶', {'half': 1, 'up': 1.6, 'note': '绳子往上 6 米'}),
-        ('zc_gallery_crush_a', '石头砸穿的一段', {'half': 1, 'up': 1.8, 'also': [('zc_crush_rock', [0, 0, 0])], 'note': '石头是另一份 zc_crush_rock'}), ('zc_fence_slump_a', '塌进水里的木头路沿', {'up': 0.45, 'note': '水面比路低 0.38 米'})]),
+        ('zc_gallery_crush_a', '石头砸穿的一段', {'half': 1, 'up': 1.8, 'also': [('zc_crush_rock', [0, 0, 0])], 'note': '石头是另一份 zc_crush_rock'}), ('zc_fence_slump_a', '塌进水里的木头路沿', {'up': 0.45, 'note': '水面比路低 0.38 米'}),
+        ('zc_ladder_well_a', '井底断成两截的长梯子', {'half': 1, 'up': 0.3, 'also': [('zc_ladder_well_b', [0, 0, 0]), ('zc_ladder_well_c', [-2.2, 0.15, 0]), ('zc_ladder_well_d', [4.7, 0, 0])], 'note': '只配井底；_a 吊着，_b 搭着，_c 沉在水里，_d 单靠着'}),
+        ('zc_shaft_pegs_a', '井壁上补打的木橛子', {'half': 1, 'note': '只配 19·1 那截井壁，放同一个原点'}), ('zc_shaft_rope', '井里打疙瘩的长绳', {'half': 1, 'up': 8.0, 'note': '挂在两截井壁接头那儿，会晃'})]),
     ('10_船和码头', '船和码头', [
         ('zc_boat_ferry', '篙钉住的渡船'), ('zc_hulk_stern', '竖起来的船尾'), ('zc_raft_logs', '散了架的木排'), ('zc_hulk_sunk', '半沉的船'), ('zc_boat_over', '翻过来修的船'), ('zc_hulk_lying', '翻倒在泥里的船'), ('zc_hulk_ribs', '只剩肋骨的船'),
         ('zc_dock_root', '码头的根', {'up': 0.6}), ('zc_dock_gap', '塌了一截的码头', {'up': 0.6}), ('zc_dock_end', '断头的码头', {'up': 0.6}), ('zc_dock_gang', '上船的跳板', {'up': 0.6}), ('zc_pile_brace', '散了架的栈桥腿'),
@@ -88,7 +90,8 @@ PAGES = [
         ('zc_cliff_c', '夹石缝', {'half': 1, 'note': '人身后'}),
         ('zc_cliff_p', '左崖头之二', {'half': 1, 'up': 8.5, 'note': '路底下，断口左边'}), ('zc_cliff_q', '右崖头之二', {'half': 1, 'up': 8.5, 'note': '路底下，断口右边'}), ('zc_cliff_k', '爬崖', {'half': 1, 'up': 2.6, 'also': [('zc_under_b', [0, 0, 0])], 'note': '栈道后头；底下那截是 zc_under_b'}),
         ('zc_slope_a', '露骨坡', {'quarter': 1, 'note': '人身后，左头要出画'}), ('zc_slope_b', '灰岗', {'quarter': 1, 'note': '人身后'}), ('zc_slope_c', '滑下来的坡', {'quarter': 1, 'note': '人身后，左头要出画'}),
-        ('zc_far_b', '远山：峰丛', {'quarter': 1, 'up': 5.0, 'note': '只在远处用，z -42'}), ('zc_far_c', '远山：枯岭', {'quarter': 1, 'up': 5.0, 'note': '只在远处用，z -40'})]),
+        ('zc_far_b', '远山：峰丛', {'quarter': 1, 'note': '只在远处用，z -42'}), ('zc_far_c', '远山：枯岭', {'quarter': 1, 'note': '只在远处用，z -40'}),
+        ('zc_cliff_l_a', '铁梯崖', {'half': 1, 'note': '配 8·7 铁梯，爬 4 米'}), ('zc_cliff_m_a', '绑档梯崖', {'half': 1, 'note': '配 8·6 绑档的木梯，爬 4 米'}), ('zc_cliff_n_a', '独木梯崖', {'half': 1, 'note': '配 8·8 独木梯，爬 3 米'})]),
     ('14_洞口洞壁洞顶', '洞口和地底的石头（一）：洞口、洞壁、洞顶', [
         ('zc_mouth_split', '大洞口', H), ('zc_mouth_side', '从侧面走出去的洞口', H), ('zc_mouth_brow', '矮洞口', H), ('zc_mouth_spring', '扁洞口，贴着水', {'half': 1, 'up': 0.6}),
         ('zc_cavewall_fall', '洞壁：塌过的', H), ('zc_cavewall_flow', '洞壁：流石盖住的', H), ('zc_cavewall_scoop', '洞壁：水磨的', H),

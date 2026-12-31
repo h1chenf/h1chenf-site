@@ -37,7 +37,7 @@ class Shape:
         L.look.argtypes = [i, i, f, f, f, f, f, f, i, i, F]
         src = big_shape(name + '.cpp', set())
         os.makedirs(os.path.join(OUT, 'keep'), exist_ok=True)
-        path = self.kept = os.path.join(OUT, 'keep', '%s%s-%s.bin' % (name, '@form' if os.environ.get('TAPER_FORM') else '@' + os.environ['TAPER_COARSE'] if os.environ.get('TAPER_COARSE') else '', hashlib.md5(src.encode()).hexdigest()[:10]))
+        path = self.kept = os.path.join(OUT, 'keep', '%s%s-%s.bin' % (name, '@form' + os.environ['TAPER_FORM'] if os.environ.get('TAPER_FORM') else '@' + os.environ['TAPER_COARSE'] if os.environ.get('TAPER_COARSE') else '', hashlib.md5(src.encode()).hexdigest()[:10]))
         if hasattr(L, 'ready'):                              # 每回载进来都要先摆好的（散石头各停在哪儿、弯木头怎么弯）；prepare 用上次存的就不跑了
             L.ready()
         if hasattr(L, 'prepare'):
@@ -48,6 +48,8 @@ class Shape:
                     if old.startswith(os.path.basename(path).rsplit('-', 1)[0] + '-'):
                         os.remove(os.path.join(os.path.dirname(path), old))
                 L.keep(path.encode())
+            elif hasattr(L, 'woke'):
+                L.woke()
         b = np.zeros(6, np.float32)
         L.bounds(b)
         self.lo, self.hi = b[:3], b[3:]
@@ -143,14 +145,19 @@ class Shape:
         if focus:
             x = np.interp(v2[:, 0] / see[0], X, xs); kv = np.interp(x, xs, k); v2 = np.stack([x * see[0], v2[:, 1] / kv, v2[:, 2] / kv], 1)
         v2, f2 = tidy(np.asarray(v2, np.float32) / see, np.asarray(f2, np.int32))
+        if front:                                              # 背面去掉以后剩下的一星半点，悬在半空，不要
+            lab, area = touching(f2, np.arange(len(f2))), np.linalg.norm(np.cross(v2[f2[:, 1]] - v2[f2[:, 0]], v2[f2[:, 2]] - v2[f2[:, 0]]), axis=1) / 2
+            v2, f2 = tidy(v2, f2[np.bincount(lab, area)[lab] > 8e-4])
         return v2, f2
 
 
     # ---------------- 粗芯子：正面的大件背后是空的，拿它挡光 ----------------
 
-    def heart(self, faces=2400, step=0.022, seal=0.035, inset=0.07):
+    def heart(self, faces=2400, step=0.022, seal=0.035, inset=0.07, lit=None):
         """里头一颗实心的，比外皮缩进去 inset 米，朝哪边都封着。只取正面的大件背后是空的：逆光从后头漏进来把缝照亮，去面留下的小窟窿里透出天。
-        有它在后头挡着，缝里就是黑的。返回点、三角；印出来的那个数该是 0，大了就是芯子快戳到外头来了"""
+        有它在后头挡着，缝里就是黑的。返回点、三角；印出来的那个数该是 0，大了就是芯子快戳到外头来了。
+        窄缝是先填上再缩进去的，所以缝里、凹进去的窝里看得见芯子：影子里正好是黑的；晒得着的坡上就是一块一块平平的灰补丁。
+        lit 填 (z, y)（米）：比 z 靠镜头的、比 y 高的地方不填缝，减完面再把戳出来的点往里推，芯子一定压在皮底下两公分"""
         import fast_simplification as fs
         from scipy.ndimage import distance_transform_edt, gaussian_filter, label, map_coordinates
         from skimage.measure import marching_cubes
@@ -164,6 +171,10 @@ class Shape:
         lab, _ = label(~full)                                  # 跟前头、上头的空气连着的才算空，藏在里头的空洞都算实的
         front = np.unique(np.concatenate([lab[-1].ravel(), lab[:, -1].ravel()]))
         full = ~np.isin(lab, front[front > 0])
+        if lit is not None:                                    # 晒得着的那半边照真的表皮来，不填缝
+            sunny = lambda p: (p[..., 2] > lit[0]) | (p[..., 1] > lit[1])
+            gz, gy = np.meshgrid(self.lo[2] + step * (np.arange(g.shape[0]) - 2), self.lo[1] + step * (np.arange(g.shape[1]) - 2), indexing='ij')
+            full = np.where(sunny(np.stack([gy, gy, gz], -1))[..., None], g < 0, full)
         full[:2], full[-2:], full[:, :2], full[:, -2:], full[:, :, :2], full[:, :, -2:] = (False,) * 6
         deep = distance_transform_edt(full).astype(np.float32) * step
         v, f, _, _ = marching_cubes(gaussian_filter(inset - deep, 1.2)[::2, ::2, ::2], 0.0)
@@ -174,6 +185,22 @@ class Shape:
         with ONE:
             v, f = fs.simplify(v, f, target_count=faces, agg=4)
         v, f = tidy(np.asarray(v, np.float32), np.asarray(f, np.int32))
+        if lit is not None:                                    # 减面拉直了的地方会从凹处穿出来：哪个三角浅了，就把它的三个点往里推
+            near, slope = gaussian_filter(g, 0.6), None
+            slope = np.stack(np.gradient(near)[::-1], -1); slope /= np.maximum(np.linalg.norm(slope, axis=-1, keepdims=True), 1e-6)
+            at = lambda a, p: map_coordinates(a, ((p - self.lo) / step + 2)[:, ::-1].T, order=1, mode='nearest')
+            w = np.random.default_rng(5).dirichlet((1, 1, 1), 24).astype(np.float32); w = np.concatenate([w, np.eye(3, dtype=np.float32)])
+            for turn in range(40):
+                p = np.einsum('ij,fjk->fik', w, v[f]).reshape(-1, 3); out_ = np.where(sunny(p), at(near, p) + 0.020, 0.0).reshape(len(f), -1)
+                bad = out_ > 0
+                if not bad.any():
+                    break
+                back = np.stack([at(slope[..., k], p) for k in range(3)], -1).reshape(len(f), -1, 3)
+                push, much = np.zeros_like(v), np.zeros(len(v), np.float32) + 1e-6
+                for k in range(3):
+                    m = np.where(bad, w[None, :, k], 0.0); np.add.at(push, f[:, k], -(back * (m * np.maximum(out_, 0.004))[..., None]).sum(1)); np.add.at(much, f[:, k], m.sum(1))
+                v = (v + 1.3 * push / much[:, None]).astype(np.float32)
+            print('    芯子晒得着的那半边推了 %d 回，还浅的 %.2f%%' % (turn, 100 * bad.mean()))
         q = np.random.default_rng(3).dirichlet((1, 1, 1), len(f) * 12).astype(np.float32)
         p = np.einsum('ij,ijk->ik', q, v[np.repeat(f, 12, 0)]).astype(np.float32)
         d = map_coordinates(deep, ((p - self.lo) / step + 2)[:, ::-1].T, order=1)
@@ -399,22 +426,75 @@ def used(attrs, f):
 
 # ---------------- 展开 ----------------
 
-def unwrap(meshes, size, padding=6, cost=5.0, density=None, strips=None):
+def glimpsed(v, f, fine=0.05):
+    """每个三角有几成镜头看得见（0 到 1）：先切成五厘米一小块，再从左右各偏 22 度、平视到低头 14 度的二十五个方向望过去"""
+    p = v[f].astype(np.float64)
+    long = np.max([np.linalg.norm(p[:, k] - p[:, k - 1], axis=1) for k in range(3)], axis=0)
+    n = np.clip(np.ceil(long / fine).astype(int), 1, 32)
+    P, own = [], []
+    for k in np.unique(n):                                     # 一条边切成 k 段，切出 k×k 小块
+        i, j = (x.ravel() for x in np.meshgrid(np.arange(k), np.arange(k)))
+        up, dn = i + j < k, i + j < k - 1
+        T = np.concatenate([np.stack([np.stack([i[up], j[up]], 1), np.stack([i[up] + 1, j[up]], 1), np.stack([i[up], j[up] + 1], 1)], 1),
+                            np.stack([np.stack([i[dn] + 1, j[dn]], 1), np.stack([i[dn] + 1, j[dn] + 1], 1), np.stack([i[dn], j[dn] + 1], 1)], 1)]) / k
+        w = np.concatenate([1 - T.sum(2, keepdims=True), T], 2)
+        t = np.flatnonzero(n == k)
+        P.append(np.einsum('tcx,nkc->tnkx', p[t], w).reshape(-1, 3, 3)); own.append(np.repeat(t, len(w)))
+    P, own = np.concatenate(P), np.concatenate(own)
+    dirs = []
+    for yaw in np.radians([-22, -11, 0, 11, 22]):
+        for pitch in np.radians([-2, 2, 6, 10, 14]):
+            dirs += [np.sin(yaw) * np.cos(pitch), np.sin(pitch), np.cos(yaw) * np.cos(pitch), np.cos(yaw), 0.0, -np.sin(yaw)]
+    L, best = tool('thin'), np.zeros(len(P), np.float32)
+    L.sight.argtypes = [C.c_int, F, C.c_int, I, C.c_int, F, C.c_float, C.c_float, C.c_float, C.c_float, F]
+    L.sight(len(P) * 3, np.ascontiguousarray(P.reshape(-1, 3), np.float32), len(P), np.arange(len(P) * 3, dtype=np.int32).reshape(-1, 3), len(dirs) // 6, np.float32(dirs), 0.012, 0.0, 0.0, 0.2, best)
+    area = np.linalg.norm(np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]), axis=1) + 1e-12
+    return np.bincount(own, area * (best > 0), len(f)) / np.bincount(own, area, len(f))
+
+
+def touching(f, a, link=None):
+    """a 里这些三角，挨着一条边的算一片；link(甲, 乙) 说两个能不能连。返回每个是第几片"""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    e = np.sort(np.concatenate([f[a][:, [0, 1]], f[a][:, [1, 2]], f[a][:, [2, 0]]]), 1).astype(np.int64)
+    k, t = e[:, 0] * (int(f.max()) + 1) + e[:, 1], np.tile(np.arange(len(a)), 3)
+    o = np.argsort(k, kind='stable'); same = np.flatnonzero(k[o][1:] == k[o][:-1]); i, j = t[o][same], t[o][same + 1]
+    if link is not None:
+        ok = link(i, j); i, j = i[ok], j[ok]
+    return connected_components(coo_matrix((np.ones(len(i)), (i, j)), shape=(len(a), len(a))), directed=False)[1]
+
+
+def unwrap(meshes, size, padding=6, cost=5.0, density=None, strips=None, hide=None):
     """几块一起摊到一张贴图上。meshes = [(点, 三角)…]，density = 每块要多细（1 是平均；给三个数就是左右、上下、前后各多细：镜头贴着地看，路面前后那一向不用细）。
     strips = 每块先从左到右裁成几截再摊：又宽又扁的一整片（泥滩）塞不进方图，裁开才用得满。
+    hide = 镜头看不见的面只给几成细（0.3），省下来的贴图全给看得见的；None 是不分。大件、山石叠得多的才用得着。
     返回每块 (点, 三角, uv, 原来是哪个点)"""
     import xatlas
-    cuts, put = [], []                                         # 每截：是第几块的、用了原来的哪些点
+    cuts, put = [], []                                         # 每截：是第几块的、用了原来的哪些点、缩小过的点在哪
     for i, (v, f) in enumerate(meshes):
         s = np.float32(1.0 if density is None else density[i])
         q, N = (v * s).astype(np.float32), smooth_normals(v * s, f).astype(np.float32)
         k = strips[i] if strips else 1
         x = v[f].mean(1)[:, 0]
         lane = np.clip(((x - x.min()) / max(float(np.ptp(x)), 1e-6) * k).astype(int), 0, k - 1)
+        dark = np.zeros(len(f), bool)
+        if hide and hide[i]:
+            dark = glimpsed(v, f) < 0.02
+            d = np.flatnonzero(dark)
+            if len(d):                                         # 零星几块看不见的不单分，省得缝多
+                lab, area = touching(f, d), np.linalg.norm(np.cross(v[f[d, 1]] - v[f[d, 0]], v[f[d, 2]] - v[f[d, 0]]), axis=1) / 2
+                dark[d[np.bincount(lab, area)[lab] < 0.03]] = False
+            full = np.linalg.norm(np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]), axis=1) / 2
+            print('    看不见的面 %.0f%%（%.0f 平米里头），只给 %.0f%% 细' % (100 * full[dark].sum() / full.sum(), full.sum(), 100 * hide[i]))
         for j in range(k):
-            u, g = np.unique(f[lane == j], return_inverse=True)
-            put.append((q[u], g.reshape(-1, 3).astype(np.uint32), N[u]))
-            cuts.append((i, u))
+            for h in (False, True):
+                t = (lane == j) & (dark == h)
+                if not t.any():
+                    continue
+                u, g = np.unique(f[t], return_inverse=True)
+                w = q[u] * np.float32(hide[i] if h else 1.0)
+                put.append((w, g.reshape(-1, 3).astype(np.uint32), N[u]))
+                cuts.append((i, u, w))
     total = sum(float(np.linalg.norm(np.cross(q[g[:, 1]] - q[g[:, 0]], q[g[:, 2]] - q[g[:, 0]]), axis=1).sum()) / 2 for q, g, _ in put)
 
     def lay(share):
@@ -447,26 +527,66 @@ def unwrap(meshes, size, padding=6, cost=5.0, density=None, strips=None):
         c = np.cumsum(area[o]) / area.sum()
         low, mid = (float(fine[o][min(np.searchsorted(c, x), len(o) - 1)]) for x in (0.10, 0.50))
         print('    展开：%d 片，用上 %.0f%%，图 %dx%d，%d 张；一米 %.0f 个像素，最糊的一成 %.0f' % (at.chart_count, 100 * float(np.max(at.utilization)), at.width, at.height, at.atlas_count, mid, low))
-        return at, low, mid
+        return at, low, mid, po
 
-    at, low, mid = lay(0)
+    at, low, mid, po = lay(0)
     if low < 0.6 * mid or np.max(at.utilization) < 0.35 or at.atlas_count > 1:      # 有一片大得塞不下，整片给缩小了，烘出来一大块是糊的：把大片裁开再摊
         for share in (0.16, 0.08, 0.04):
             t = lay(share)
             if t[0].atlas_count == 1 and (t[1] > low or at.atlas_count > 1):
-                at, low, mid = t
+                at, low, mid, po = t
             if low > 0.6 * mid and np.max(at.utilization) > 0.45:
                 break
     assert at.atlas_count == 1, '一张放不下'
-    got = [[] for _ in meshes]
-    for j, (i, u) in enumerate(cuts):
+    got, bent = [], 0
+    for j, (i, u, w) in enumerate(cuts):
         vm, idx, uv = at[j]
-        got[i].append((u[vm], idx.astype(np.int32) + sum(len(g[0]) for g in got[i]), uv.astype(np.float32) * [at.width / max(at.width, at.height), at.height / max(at.width, at.height)]))
+        got.append((i, *flatten(w[vm], idx.astype(np.int64), uv.astype(np.float64) * [at.width, at.height], u[vm], at.texels_per_unit)))
+        bent += got[-1][-1]
+    if bent:                                                   # 有摊歪了、拉成一条一条的：那几块各自摊平了，再码一遍
+        at = xatlas.Atlas()
+        for i, src, idx, uv, _ in got:
+            at.add_uv_mesh(uv.astype(np.float32), idx.astype(np.uint32))
+        at.generate(xatlas.ChartOptions(), po)
+        assert at.atlas_count == 1, '一张放不下'
+        got = [(i, src[at[j][0]], at[j][1].astype(np.int64), at[j][2].astype(np.float64) * [at.width, at.height], 0) for j, (i, src, idx, uv, _) in enumerate(got)]
+    print('    展开：%d 片，用上 %.0f%%，图 %dx%d，%d 张%s' % (at.chart_count, 100 * float(np.max(at.utilization)), at.width, at.height, at.atlas_count, '，拉歪的 %d 个三角另摊了' % bent if bent else ''))
     out = []
-    for (v, _), g in zip(meshes, got):
-        src, idx, uv = (np.concatenate(x) for x in zip(*g))
-        out.append((v[src], idx, uv, src))
+    for n, (v, _) in enumerate(meshes):
+        g = [x for x in got if x[0] == n]
+        base = np.cumsum([0] + [len(x[1]) for x in g])
+        src = np.concatenate([x[1] for x in g])
+        out.append((v[src], np.concatenate([x[2] + b for x, b in zip(g, base)]).astype(np.int32), (np.concatenate([x[3] for x in g]) / max(at.width, at.height)).astype(np.float32), src))
     return out
+
+
+def flatten(p, f, uv, src, dense):
+    """摊歪的三角（有一个方向上连该有的三成五细都不到，贴图拉成一条一条的）从那片里拿出来，照自己的朝向另摊一片。返回 (原来是哪个点, 三角, uv 像素, 拿出来几个)"""
+    e1, e2 = p[f[:, 1]] - p[f[:, 0]], p[f[:, 2]] - p[f[:, 0]]
+    n = np.cross(e1, e2).astype(np.float64); area = np.linalg.norm(n, axis=1); n /= np.maximum(area, 1e-14)[:, None]
+    x = e1 / np.maximum(np.linalg.norm(e1, axis=1), 1e-12)[:, None]; y = np.cross(n, x)
+    A = np.stack([np.stack([(e1 * x).sum(1), (e2 * x).sum(1)], -1), np.stack([(e1 * y).sum(1), (e2 * y).sum(1)], -1)], 1)
+    B = np.stack([uv[f[:, 1]] - uv[f[:, 0]], uv[f[:, 2]] - uv[f[:, 0]]], -1)
+    ok = area > 1e-7
+    A[~ok] = np.eye(2)
+    thin = np.linalg.svd(B @ np.linalg.inv(A), compute_uv=False)[:, 1]
+    bad = np.flatnonzero(ok & (thin < 0.35 * dense) & (area > 4e-5))
+    if not len(bad):
+        return src, f, uv, 0
+    lab = touching(src[f], bad, lambda i, j: (n[bad[i]] * n[bad[j]]).sum(1) > 0.80)
+    S, G, U, at = [src], [f[np.setdiff1d(np.arange(len(f)), bad)]], [uv], len(src)
+    far = uv.max(0)[0] + 50.0
+    for c in range(lab.max() + 1):
+        g = f[bad[lab == c]]
+        m = (n[bad[lab == c]] * area[bad[lab == c]][:, None]).sum(0); m /= np.linalg.norm(m)
+        a = np.cross(m, [0.0, 1.0, 0.0] if abs(m[1]) < 0.9 else [1.0, 0.0, 0.0]); a /= np.linalg.norm(a); b = np.cross(m, a)
+        u, inv = np.unique(g, return_inverse=True)
+        q = np.stack([p[u] @ a, p[u] @ b], 1) * dense; q -= q.min(0)
+        q[:, 0] += far; far = q[:, 0].max() + 20.0
+        S.append(src[u]); G.append(inv.reshape(-1, 3) + at); U.append(q); at += len(u)
+    src, f, uv = np.concatenate(S), np.concatenate(G), np.concatenate(U)
+    keep, inv = np.unique(f, return_inverse=True)
+    return src[keep], inv.reshape(-1, 3), uv[keep], len(bad)
 
 
 def smooth_normals(v, f):
@@ -588,7 +708,30 @@ def dull(rough, long):
     return np.sqrt(rough ** 2 + np.minimum(0.75 * (1 - r * r) / (3 * r - r ** 3), 0.16))
 
 
-def write_maps(name, folder, size, fine, parts):
+def calm(full, k=1.0):
+    """水面收拾干净：刚冒出水的泥尖儿归水，水边那一线拿里头的岸、外头的水各自填。
+    掺了一半水的像素糙度不高不低，逆光里是一圈小白边。只有写了 calm 的套才做；k 是贴图比 1536 大几倍"""
+    from scipy import ndimage as nd
+    H, W = full.shape[:2]
+    def fill(bad, good, far):
+        if not bad.any() or not good.any():
+            return
+        ix = nd.distance_transform_edt(~good, return_distances=False, return_indices=True)
+        bad = bad & (np.hypot(ix[0] - np.arange(H)[:, None], ix[1] - np.arange(W)[None]) <= far)
+        full[bad] = full[ix[0], ix[1]][bad]
+    def small(m, most):
+        lab, n = nd.label(m)
+        return (nd.sum(m, lab, np.arange(n + 1)) <= most)[lab] & m
+    water = full[:, :, 8] < 0.24
+    tips, drops = small(~water, 90 * k * k), small(water, 24 * k * k)
+    fill(tips, nd.binary_erosion(water, iterations=2), 99); water |= tips
+    fill(drops, nd.binary_erosion(~water, iterations=2), 99); water &= ~drops
+    land, inn = nd.distance_transform_edt(~water), nd.distance_transform_edt(water)
+    fill(~water & (land <= 2.2), ~water & (land > 2.2), 5)
+    fill(water & (inn <= 1.5), water & (inn > 1.5), 4)
+
+
+def write_maps(name, folder, size, fine, parts, calms=False):
     """parts = [(像素, 12 个数)…]；size 一个数是方的，(高, 宽) 是长条的；fine = 先按几倍大烘，再缩回来"""
     H, W = (size, size) if np.isscalar(size) else size
     H, W = H * fine, W * fine
@@ -598,6 +741,8 @@ def write_maps(name, folder, size, fine, parts):
         mask[at] = True
     full, mask = spread(full.reshape(H, W, 12), mask.reshape(H, W)), None
     full = shrink(full, fine)
+    if calms:
+        calm(full, max(H, W) / fine / 1536)
     nor = full[:, :, 1:4]
     long = np.linalg.norm(nor, axis=2, keepdims=True)
     full[:, :, 8] = dull(full[:, :, 8], long[:, :, 0])

@@ -95,6 +95,6 @@ static const float PITS = 0.45f;
 #define DENT 0.5f
 // 斜靠着的那片整面迎着光，压三成
 #define DRYCUT 1.0f
-#define TONE(p, n) (1.0f - 0.43f * step01(0.55f, 0.66f, (p).x) * step01(0.25f, 0.45f, dot(n, V(0.45f, 0.55f, -0.70f))))
+#define SUNLIT(p, n) (1.0f - 0.43f * step01(0.55f, 0.66f, (p).x) * step01(0.25f, 0.45f, dot(n, V(0.45f, 0.55f, -0.70f))))
 #include "limestone.hpp"
 #include "kernels.hpp"

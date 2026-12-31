@@ -48,7 +48,7 @@ if __name__ == '__main__':
             keep -= size // 64
         assert put, '细枝码不下'
         say('细枝 %d 根，%d 个三角；左上角留 %d 像素给粗的' % (len(every), sum(len(x[1]) for x in every), keep))
-    laid = unwrap(raw, keep, o.padding, density=[p['dense'] for p in S['pieces']], strips=[p.get('strips', 1) for p in S['pieces']])
+    laid = unwrap(raw, keep, o.padding, density=[p['dense'] for p in S['pieces']], strips=[p.get('strips', 1) for p in S['pieces']], hide=[p.get('hide') for p in S['pieces']])
     if any(twigs):
         c = 0
         for i, t in enumerate(twigs):
@@ -74,9 +74,17 @@ if __name__ == '__main__':
                 lo, hi = w['v'].min(0), w['v'].max(0)
                 w['v'] = w['v'] - [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2]
             w['v'] = w['v'] + np.float32(p.get('shift', [0, 0, 0]))
+            if p.get('core') and len(cut) == 2:                  # 背面去掉了的件，里头放个挡光的芯子（core.py）
+                from core import core, with_core
+                c = core(s, p)
+                if c:
+                    m = with_core(dict(w, f=g), c, p.get('shift', [0, 0, 0])); g = m.pop('f'); w = m
+            if p.get('straw') and len(cut) == 2:                 # 稻茬这类几毫米粗的，烘完了再一根一根长出来（straw.py）
+                from straw import add
+                m = add(s, dict(w, f=g), parts, size, o.fine, p.get('shift', [0, 0, 0])); g = m.pop('f'); w = m
             out.append(('%s_%s' % (o.set, 'abcdefghijklmnopqrstuvwxyz'[len(out)]), dict(w, f=g)))
         say('%s 烘好了，%d 个像素' % (p['src'], len(parts[-1][0])))
-    full = write_maps(o.set, os.path.join(o.out, 'tex'), size, o.fine, parts)
+    full = write_maps(o.set, os.path.join(o.out, 'tex'), size, o.fine, parts, S.get('calm', False))
     for s, p in zip(shapes, S['pieces']):
         if p.get('heart'):                                    # 只有正面的大件：里头垫一颗实心的挡光
             v, f = s.heart(**(p['heart'] if isinstance(p['heart'], dict) else {}))
@@ -85,6 +93,13 @@ if __name__ == '__main__':
             v = v + np.float32(p.get('shift', [0, 0, 0]))
             out.append((o.set + '_shell', dict(v=v, f=f, n=smooth_normals(v, f).astype(np.float32), t=np.tile(np.float32([1, 0, 0, 1]), (len(v), 1)), uv=np.tile(darkest(full), (len(v), 1)))))
     write_glb(os.path.join(o.out, 'models', o.set + '.glb'), o.set, out)
+    if S.get('calm'):
+        from hem import hem
+        hem(o.set, o.out, o.out)
+    if S.get('quiet'):                                                       # 朝天的亮面压到几格以下（quiet.py）
+        from quiet import quiet, keep
+        keep(o.set, o.out)
+        quiet(o.set, o.out, o.out, S['quiet'])
     for name, m in out:
         size_m = m['v'].max(0) - m['v'].min(0)
         print('    %s　%d 个三角　宽 %.2f 高 %.2f 厚 %.2f 米' % (name, len(m['f']), *size_m))
