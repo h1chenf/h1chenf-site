@@ -34,6 +34,8 @@ static const bed T[] = {
 };
 static const bite GONE[] = { {{-0.72f, -2.10f, -1.35f}, {0.42f, 0.20f, 0.70f}, -0.50f, 0.42f} };
 static const int SEED = 47;
+static float belly(v3 p) { return -2.80f + 0.45f * std::fmax(-1.45f - p.z, 0.0f) - p.y; }      // 肚子往后往上收：往后往下沉的话，前沿底下另露出一截尖尾巴，跟上头的口子凑成一张嘴
+#define LESS belly
 #include "crag.hpp"
 static const crag& MAIN() { static const crag c("coastal_cliff_02", -1.0f, V(12.5f, 5.4f, 0), V(33.0f, 5.0f, 0), V(24.0f, 5.0f, 0), 6.0f, 3.0f, 0.90f, 0.50f, 0.13f); return c; }
 static const coat& FINE() { static const coat c("rock_face_03", 0.20f, 1.0f, 155.0f, 0.1f, 1.4f, 0.8f, 0.3f); return c; }
