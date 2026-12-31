@@ -52,10 +52,15 @@ static float ashy(float x, float z) {                                // 灰：�
 	float r = sat(1.0f - std::sqrt(sqr((x - 0.52f) / (x > 0.52f ? 0.86f : 0.74f)) + sqr((z + 0.16f) / 0.60f))), l = sat(1.0f - std::sqrt(sqr((x + 0.52f) / 0.50f) + sqr((z - 0.16f) / 0.50f)));
 	return std::fmax(0.215f * r * r * (3 - 2 * r), 0.085f * l * l * (3 - 2 * l)) - 0.012f;
 }
-static float crust(v3 p) {                                           // 灰壳：一片片，缝陷下去，边上翘一点；风推出来的细纹
+struct flake_ { float open, lift, bit; };                            // 灰壳：大半是整的，只有几处干得厉害的裂开几道口子；上头散着没烧透的渣子
+static flake_ crusted(v3 p) {
+	v3 g = V(p.x * 7.5f + 0.55f * gn(V(p.x * 7.0f, 0, p.z * 7.0f), 971) + 0.20f * gn(V(p.x * 26.0f, 0, p.z * 26.0f), 997), 0.5f, p.z * 7.5f + 0.55f * gn(V(p.x * 7.0f, 0, p.z * 7.0f), 972) + 0.20f * gn(V(p.x * 26.0f, 0, p.z * 26.0f), 998)); cell w = worley(g, 973); float e = w.f2 - w.f1, dry = step01(0.08f, 0.42f, gn(V(p.x * 3.4f, 0.5f, p.z * 3.4f), 999) + 0.35f * gn(V(p.x * 11.0f, 0.5f, p.z * 11.0f), 1000)), thin = 0.022f + 0.022f * gn(V(p.x * 18.0f, 0, p.z * 18.0f), 1001);
+	cell b = worley(V(p.x * 34.0f, 0.5f, p.z * 34.0f), 1002); return {dry * step01(thin + 0.020f, thin, e), dry * step01(0.20f, 0.06f, e), rnd(b.id) < 0.13f ? step01(0.30f, 0.12f, b.f1 * (1.0f + rnd(b.id + 5))) : 0.0f};
+}
+static float crust(v3 p) {                                           // 裂口陷下去，边上翘一点；风推出来的细纹；渣子鼓出来
 	if (p.y > 0.30f) return 0.0f;
-	cell w = worley(V(p.x * 11.0f + 0.35f * gn(V(p.x * 9.0f, 0, p.z * 9.0f), 971), 0.5f, p.z * 11.0f + 0.35f * gn(V(p.x * 9.0f, 0, p.z * 9.0f), 972)), 973); float e = w.f2 - w.f1;
-	return 0.0035f * step01(0.16f, 0.05f, e) - 0.0085f * step01(0.045f, 0.010f, e) + 0.0016f * std::sin(p.x * 128.0f + 3.0f * gn(V(p.x * 3.0f, 0, p.z * 5.0f), 974)) * step01(-0.1f, 0.4f, gn(V(p.x * 4.0f, 0, p.z * 4.0f), 975));
+	flake_ f = crusted(p);
+	return 0.0030f * f.lift - 0.0065f * f.open + 0.0045f * f.bit + 0.0022f * std::sin(p.x * 118.0f + 5.0f * gn(V(p.x * 3.0f, 0, p.z * 6.0f), 974)) * step01(-0.15f, 0.35f, gn(V(p.x * 4.0f, 0, p.z * 4.0f), 975)) * (1.0f - f.lift);
 }
 static void build(v3 p, hit& h) {
 	v3 q = local(p); float th; hit k; k.mat = CLAY; k.id = 1; k.d = shell(q, &th); k.t = th; k.a = q.y; k.b = std::sqrt(q.x * q.x + q.z * q.z) - side(q.y);
@@ -72,8 +77,8 @@ static float own_in(v3 p, const hit& q) { return case_in(p, q); }
 static void own_tone(v3 p, v3 n, const hit& q, float wet, float flow, float cave, float edge, v3& a, float& rough, float& damp) { case_tone(p, n, q, wet, flow, cave, edge, a, rough, damp); }
 // 灰：淋湿了又干，结一层硬壳，裂成一片片，边上翘起来一点；风从右边来，壳面上推出一道道细纹。最亮五格，不能像雪
 static v3 ash_tone(v3 p, float cave, float edge) {
-	cell w = worley(V(p.x * 11.0f + 0.35f * gn(p * V(9, 0, 9), 971), 0.5f, p.z * 11.0f + 0.35f * gn(p * V(9, 0, 9), 972)), 973); float crack = step01(0.050f, 0.012f, w.f2 - w.f1), t = 0.165f * (1.0f + 0.22f * (rnd(w.id) - 0.5f) + 0.26f * fbm(p * 6.0f, 3, 974) + 0.12f * gn(p * 160.0f, 975) + 0.45f * edge);
-	return V(1.02f, 1.0f, 0.97f) * (t * mix(1.0f, 0.42f, crack) * mix(1.0f, 0.40f, cave));
+	flake_ f = crusted(p); float t = 0.165f * (1.0f + 0.30f * fbm(p * 5.0f, 3, 974) + 0.14f * gn(p * 160.0f, 975) + 0.45f * edge + 0.22f * f.lift);
+	return V(1.02f, 1.0f, 0.97f) * (t * mix(1.0f, 0.45f, f.open) * mix(1.0f, 0.38f, f.bit) * mix(1.0f, 0.40f, cave));
 }
 static void stain(v3 p, v3 n, const hit& q, Paint& c) {
 	const float bare = sat(1.0f - c.damp); (void)bare; float up = step01(0.2f, 0.8f, n.y); v3 ash = ash_tone(p, 0.0f, 0.0f);

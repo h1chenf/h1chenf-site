@@ -4,11 +4,12 @@
   {"live": "jar", "at": [0.0, 0, -1.2], "models": "@MODELS@", "tex": "@TEX@", "wet": 0.35}
  ],
  "shots": [
-  {"name": "jar_play", "at": [0.0, 0, 0], "hero": [-2.6, 0.1], "size": [1920, 1080], "foot": 0.3, "beat": 1, "lamp": [-0.305, 0.317, -1.115], "haze": [-0.9, 0.0, -3.6], "halo": 0.0, "wait": 30, "lamp_size": 0.02, "lamp_power": 6.0},
-  {"name": "jar_n", "view": 2.0, "at": [-0.15, 0, -1.2], "size": [1700, 1100], "foot": 0.2, "beat": 1, "lamp": [-0.305, 0.317, -1.115], "haze": [-0.9, 0.0, -3.6], "halo": 0.0, "wait": 24, "lamp_size": 0.02, "lamp_power": 6.0},
+  {"name": "jar_play", "at": [0.0, 0, 0], "hero": [-2.6, 0.1], "size": [1920, 1080], "foot": 0.3, "beat": 1, "lamp": [-0.305, 0.317, -1.115], "haze": [0, 0, 200], "halo": 0.0, "wait": 30, "lamp_size": 0.02, "lamp_power": 6.0, "lamp_fog": 0.0},
+  {"name": "jar_n", "view": 2.0, "at": [-0.15, 0, -1.2], "size": [1700, 1100], "foot": 0.2, "beat": 1, "lamp": [-0.305, 0.317, -1.115], "haze": [0, 0, 200], "halo": 0.0, "wait": 24, "lamp_size": 0.02, "lamp_power": 6.0, "lamp_fog": 0.0},
   {"name": "jar_off", "view": 2.0, "at": [-0.15, 0, -1.2], "size": [1700, 1100], "foot": 0.2, "beat": 0, "wait": 24},
   {"name": "jar_black", "at": [0.0, 0, 0], "hero": [-2.6, 0.1], "size": [1920, 1080], "foot": 0.3, "beat": 1, "black": true, "wait": 8},
-  {"name": "jar_q", "at": [-0.6, 0, 0], "hero": [-2.6, 0.1], "size": [960, 540], "foot": 0.28, "beat": 1, "lamp": [-0.305, 0.317, -1.115], "haze": [-0.9, 0.0, -3.6], "halo": 0.0, "wait": 24, "lamp_size": 0.02, "lamp_power": 6.0, "view": 6.0},
-  {"name": "jar_q2", "at": [-0.1, 0, -1.2], "size": [956, 600], "foot": 0.22, "beat": 1, "lamp": [-0.305, 0.317, -1.115], "haze": [-0.9, 0.0, -3.6], "halo": 0.0, "wait": 24, "lamp_size": 0.02, "lamp_power": 6.0, "view": 1.9}
+  {"name": "jar_q", "at": [-0.6, 0, 0], "hero": [-2.6, 0.1], "size": [960, 540], "foot": 0.28, "beat": 1, "lamp": [-0.305, 0.317, -1.115], "haze": [0, 0, 200], "halo": 0.0, "wait": 24, "lamp_size": 0.02, "lamp_power": 6.0, "view": 6.0, "lamp_fog": 0.0},
+  {"name": "jar_q2", "at": [-0.1, 0, -1.2], "size": [956, 600], "foot": 0.22, "beat": 1, "lamp": [-0.305, 0.317, -1.115], "haze": [0, 0, 200], "halo": 0.0, "wait": 24, "lamp_size": 0.02, "lamp_power": 6.0, "view": 1.9, "lamp_fog": 0.0},
+  {"name": "jar_ash", "at": [0.75, 0, -1.2], "size": [900, 600], "foot": 0.25, "beat": 1, "lamp": [-0.305, 0.317, -1.115], "haze": [0, 0, 200], "halo": 0.0, "wait": 12, "lamp_size": 0.02, "lamp_power": 6.0, "view": 0.8, "lamp_fog": 0.0}
  ]
 }
