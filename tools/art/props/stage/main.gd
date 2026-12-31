@@ -42,6 +42,7 @@ var post: ColorRect
 var rain: Node3D
 var water: Node3D
 var water_top: float = -1000.0          # 水面多高，没有水就是很深的底下
+var low_mist: Array = []               # 清单里换掉的贴地雾，空的就照亭子那一间
 var black: StandardMaterial3D           # 涂黑影子用的
 var floor_: MeshInstance3D              # 涂黑时的平地，和身后一样灰
 var skins: Dictionary[String, ShaderMaterial] = {}
@@ -61,7 +62,8 @@ func _ready() -> void:
 	_air()
 	_lights()
 	sun.shadow_opacity = float(spec.get("shade", 1.0))      # 清单里的 "shade"：影子压到几成实。雾里的影子不是死黑，桥板上那片影子要能看见木头就写 0.96
-	_mist(spec.get("mist", []))
+	low_mist = spec.get("mist", [])
+	_mist()
 	_film()
 	cam = Camera3D.new()
 	add_child(cam)
@@ -616,8 +618,8 @@ func _lights() -> void:
 	add_child(halo)
 
 
-## low：清单里的 "mist"，换掉贴着地的那一层雾（路底下是空的崖，雾得把整条沟灌满）。一块写成 [[正中], [长宽高], 多浓, 多白, 边上几米收干净, 团不团, 自己带的亮]，最后一个不写就是 0：背着光的山脚要人看得见，雾自己得亮一点
-func _mist(low: Array) -> void:
+## low_mist：清单里的 "mist"，换掉贴着地的那一层雾（路底下是空的崖，雾得把整条沟灌满）。一块写成 [[正中], [长宽高], 多浓, 多白, 边上几米收干净, 团不团, 自己带的亮]，最后一个不写就是 0：背着光的山脚要人看得见，雾自己得亮一点
+func _mist() -> void:
 	var n: FastNoiseLite = FastNoiseLite.new()
 	n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	n.frequency = 0.045
@@ -655,9 +657,9 @@ void fog() {
 """
 	# 正中、长宽高、多浓、多白、边上几米收干净、团不团。最后那块是灯跟前的潮气（亭子里那一块），点灯才有，跟着灯走
 	var all: Array = [[Vector3(0, 6.0, -52.0), Vector3(260, 40, 70), 0.0080, 0.66, 9.0, 0.35]]
-	if low.is_empty():
+	if low_mist.is_empty():
 		all.append([Vector3(0, 0.2, -12.0), Vector3(260, 3.0, 13.0), 0.075, 0.9, 1.4, 0.55])
-	for q: Array in low:
+	for q: Array in low_mist:
 		all.append([Vector3(q[0][0], q[0][1], q[0][2]), Vector3(q[1][0], q[1][1], q[1][2]), q[2], q[3], q[4], q[5], q[6] if q.size() > 6 else 0.0])
 	all.append([Vector3(0, 0, 0), Vector3(14, 5.0, 6.1), 0.047, 0.86, 1.5, 0.35])
 	for q: Array in all:

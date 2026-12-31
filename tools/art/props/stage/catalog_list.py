@@ -105,7 +105,7 @@ PAGES = [
         ('zc_ruin_heap_a', '塌下来的一摊乱石头'), ('zc_ruin_hatch_base_a', '盖着板的废梯井', {'also': [('zc_ruin_hatch_lid', [0, 0, 0])], 'note': '井台 _base，盖口的板 _lid'}), ('zc_ruin_breach_a', '塌出豁口的矮墙'), ('zc_ruin_slip_a', '让土顶歪了的墙'),
         ('zc_ruin_barred_base_a', '拦着的口子', {'also': [('zc_ruin_barred_bar', [0, 0, 0])], 'note': '墙 _base，叉着的木头 _bar'}), ('zc_ruin_stack_a', '没砌完的石料垛'), ('zc_ruin_quarry_a', '没凿下来的磨盘'), ('zc_ruin_drywell_base_a', '压着石磨的枯井', {'also': [('zc_ruin_drywell_lid', [0, 0, 0])], 'note': '井台 _base，石磨 _lid'}),
         ('zc_ruin_mill_a', '石碾子'), ('zc_ruin_well_a', '井圈'), ('zc_ruin_quern_a', '滑开的小磨'), ('zc_ruin_trough_a', '断了的石槽'), ('zc_ruin_sledge_a', '陷在半路的石头橇'), ('zc_ruin_winch_a', '拖石头的绞盘'), ('zc_ruin_split_a', '劈到一半的大石头'), ('zc_ruin_weir_a', '冲垮了一段的石堰'), ('zc_ruin_dugout_a', '没挖完的独木槽'),
-        ('zc_ruin_face_a', '采石场的石壁', H), ('zc_ruin_slide_a', '石头滑道', H), ('zc_ruin_cage_a', '拦土的石笼'), ('zc_ruin_hammer_a', '水推的大木锤', {'note': '接在水车轮前头'}), ('zc_ruin_barred_one_a', '一根粗梁拦着的口子', {'note': '左上那头要顶在石头上'}), ('zc_ruin_grown_a', '磨眼里长出来的枯树')]),
+        ('zc_ruin_face_a', '采石场的石壁', H), ('zc_ruin_slide_a', '石头滑道', H), ('zc_ruin_cage_a', '拦土的石笼'), ('zc_ruin_hammer_a', '水推的大木锤', {'note': '接在水车轮前头'}), ('zc_ruin_barred_one_a', '一根粗梁拦着的口子', {'note': '左上那头要顶在石头上'}), ('zc_ruin_grown_a', '磨眼里长出来的枯树'), ('zc_ruin_shaft_a', '光着身子的井筒')]),
     ('17_平路和泥路', '路和桥（二）：平路、泥路', [
         ('zc_pave_long_a', '平路：最安静的一截', {'up': 0.34}), ('zc_pave_hang_a', '平路：底下掏空了', {'up': 0.34}), ('zc_pave_rock_a', '平路：搁在石层上', {'up': 0.34}), ('zc_pave_wall_a', '平路：碎石干垒的路基', {'up': 0.34}), ('zc_pave_patch_a', '平路：立石头打的补丁', {'up': 0.34}),
         ('zc_pave_slant_a', '平路：斜插的薄石片', {'up': 0.34}), ('zc_pave_drum_a', '平路：垫着两截旧石柱', {'up': 0.34}), ('zc_pave_log_a', '平路：树干挡土', {'up': 0.34}), ('zc_pave_mill_a', '平路：废磨盘补的', {'up': 0.34}), ('zc_pave_hole_a', '平路：底下有小涵洞', {'up': 0.34}),
@@ -116,7 +116,11 @@ PAGES = [
         ('zc_step_silt_a', '从淤泥里爬上来的石阶', {'up': 0.34, 'note': '往右升 2 米，水面归房间放'}), ('zc_step_slime_a', '从水里爬上来的石阶', {'up': 0.34, 'note': '往右升 1 米，水面归房间放'}), ('zc_step_giant_a', '往下的大方石', {'up': 2.34, 'note': '往右降 2 米'}),
         ('zc_step_scree_a', '往下的碎石坡', {'up': 2.34, 'note': '往右降 2 米'}), ('zc_brink_slab_a', '路沿：滑进水里的石板', {'up': 0.34, 'note': '叠在石板路上'}), ('zc_brink_gap_a', '路沿：掉了一段石头', {'up': 0.34, 'note': '叠在石板路上'}),
         ('zc_brink_spit_a', '路沿：伸进水里的泥滩', {'up': 0.34, 'note': '叠在石板路上'}), ('zc_verge_field_a', '路前头的地：荒了的水田', {'half': 1, 'up': 1.32, 'note': '接在路沿往镜头这边'}), ('zc_verge_shelf_a', '路前头的地：露出来的石层', {'half': 1, 'up': 1.32, 'note': '接在路沿往镜头这边'})]),
-    ('19_井壁', '洞口和地底的石头（三）：井壁', [
+    ('19_井壁', '洞口和地底的石头（三）：井壁、井底', [
         ('zc_well_pick_a', '井壁：凿得最齐的', H), ('zc_well_shift_a', '井壁：挖歪了又正过来的', H), ('zc_well_seep_a', '井壁：渗水的', H),
-        ('zc_well_burst_a', '井壁：塌了半边的', H), ('zc_well_solid_a', '井两边没凿过的山（一）', H), ('zc_well_solid_rift_a', '井两边没凿过的山（二）', H)]),
+        ('zc_well_burst_a', '井壁：塌了半边的', H), ('zc_well_solid_a', '井两边没凿过的山（一）', H), ('zc_well_solid_rift_a', '井两边没凿过的山（二）', H),
+        ('zc_well_foot_a', '井底：头一种', {'half': 1, 'up': 0.3, 'also': [('zc_well_foot_belly_a', [0, 0, 0])], 'note': '右半是 zc_well_foot_belly_a，放同一个原点'}),
+        ('zc_well_slump_a', '井底：第二种，左肩塌了', {'half': 1, 'up': 0.3, 'also': [('zc_well_slump_belly_a', [0, 0, 0])], 'note': '左半是 zc_well_slump_belly_a，放同一个原点'}),
+        ('zc_well_door_a', '井壁：往旁边开口子的', {'half': 1, 'note': '右边接隔壁的洞'}),
+        ('zc_well_heap_a', '从井口掉下来的石头', {'up': 0.04, 'note': '摆在头一种井底里'}), ('zc_well_heap_slab_a', '塌下来的一整块', {'up': 0.04, 'note': '摆在第二种井底里'})]),
 ]
