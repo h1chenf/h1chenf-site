@@ -8,10 +8,13 @@ const TIP: float = 6.0 / 128.0       ## 针尖在图上哪儿，横竖一样
 const BIG: float = 40.0              ## 屏幕不缩放的时候多大，单位是屏幕上的点。屏幕缩放开到一倍半，跟着大一半
 const STIR: float = 12.0             ## 一口气挪了这么远才算他动了鼠标：敲键盘桌子一震，鼠标自己会抖一两个点
 const CALM: float = 40.0             ## 抖的那一点，一秒忘掉多少
+const HUSH: float = 0.6              ## 窗口刚开、刚换了大小或地方，这么几秒里不算他动了鼠标：鼠标没动，Windows 也说它挪了一大截
 
 var main: Node3D
 var out: bool = true                 ## 看得见
 var _moved: float = 0.0
+var _box: Rect2i                     # 窗口在哪、多大
+var _hush: float = HUSH
 
 
 func _ready() -> void:
@@ -29,6 +32,9 @@ func _useful() -> bool:
 
 
 func _process(delta: float) -> void:
+	var box: Rect2i = Rect2i(get_window().position, get_window().size)
+	_hush = HUSH if box != _box else maxf(0.0, _hush - delta)
+	_box = box
 	_moved = maxf(0.0, _moved - CALM * delta)
 	if out and not _useful():
 		_put(false)
@@ -40,7 +46,7 @@ func _input(e: InputEvent) -> void:
 			return
 		var move: InputEventMouseMotion = e as InputEventMouseMotion
 		if move != null:
-			_moved += move.relative.length()
+			_moved += move.relative.length() if _hush == 0.0 else 0.0
 			if _moved > STIR:
 				_show(e)
 		elif e.is_pressed():                 # 看不见的时候点的那一下不算，先让他看见指着哪儿
