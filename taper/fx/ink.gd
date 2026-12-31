@@ -139,15 +139,6 @@ func crumble(at: Vector2, size: Vector2, v: Vector2, n: int) -> void:
 			_rng.randf_range(0.03, 0.11), _rng.randf_range(30.0, 50.0), 20.0)
 
 
-## 主角碎开：身子那么大的一团影屑，先往外挣一下，再散着落。
-func shatter(foot: Vector3, face: int) -> void:
-	for i: int in 90:
-		var h: float = _rng.randf()
-		var at: Vector2 = Vector2(foot.x + _rng.randf_range(-0.2, 0.2) * (1.2 - h), foot.y + h * 1.7)
-		var out: Vector2 = Vector2(_rng.randf_range(-1.0, 1.0) - face * 0.5, _rng.randf_range(-0.2, 1.0))
-		_dot(at, out * _rng.randf_range(0.8, 3.4), _rng.randf_range(0.03, 0.13), _rng.randf_range(26.0, 60.0), 6.0)
-
-
 ## 地上留一块：左右 wide、前后 deep，留几格（0 = 一直在）。grow 从这么大慢慢洇开到全。
 func stain(x: float, y: float, wide: float, deep: float, ticks: float, grow: float = 1.0) -> void:
 	if _spot.size() >= SPOTS:
