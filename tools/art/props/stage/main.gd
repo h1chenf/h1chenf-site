@@ -555,10 +555,10 @@ void sky() {
 	add_child(we)
 	# 天幕：最后头立一大块暗的板，雾把它盖成跟天一样；湿地的屏幕反射只认实在的面
 	var q: QuadMesh = QuadMesh.new()
-	q.size = Vector2(1600.0, 520.0)
+	q.size = Vector2(1600.0, 860.0)          # 底边要沉到看不见的地方：只到 -60 米的话，路底下是空的那几张，雾里横着一条印子
 	var b: MeshInstance3D = MeshInstance3D.new()
 	b.mesh = q
-	b.position = Vector3(0.0, 200.0, -320.0)
+	b.position = Vector3(0.0, 30.0, -320.0)
 	var dark: StandardMaterial3D = StandardMaterial3D.new()
 	dark.albedo_color = Color(0.012, 0.012, 0.013)
 	dark.roughness = 1.0

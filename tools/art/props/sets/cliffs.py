@@ -91,6 +91,22 @@ SETS = {
     'zc_cliff_j': dict(size=2048, rays=6, pieces=[
         dict(src='cliff_j', reach=0.12, faces=16000, dense=NEAR, step=0.040, far=3.0, careful=True, see=SEE, rain=(200000, 0.036, 900, 0.998)),
     ]),
+    # 石阶底下的崖身：路和桥那几截陡石阶（两截一块，八米升四米、降四米）底下
+    'zc_rise_a': dict(size=2048, rays=6, dull=dict(glint=0.05, alb=(0.40, 0.50)), pieces=[      # 跟着路往上翘的石层
+        dict(src='rise_a', reach=0.09, faces=18000, dense=NEAR, step=0.030, far=2.6, careful=True, see=SEE, rain=(260000, 0.030, 900, 0.998)),
+    ]),
+    'zc_rise_b': dict(size=2048, rays=6, dull=dict(glint=0.05, alb=(0.40, 0.50)), pieces=[      # 三大块
+        dict(src='rise_b', reach=0.09, faces=18000, dense=NEAR, step=0.030, far=2.6, careful=True, see=SEE, rain=(260000, 0.030, 900, 0.998)),
+    ]),
+    'zc_rise_c': dict(size=2048, rays=6, dull=dict(glint=0.05, alb=(0.40, 0.50)), pieces=[      # 滚石塞住的陡沟
+        dict(src='rise_c', reach=0.09, faces=18000, dense=NEAR, step=0.030, far=2.6, careful=True, see=SEE, rain=(260000, 0.030, 900, 0.998)),
+    ]),
+    'zc_drop_a': dict(size=2048, rays=6, dull=dict(glint=0.05, alb=(0.40, 0.50)), pieces=[      # 往左栽的石层
+        dict(src='drop_a', reach=0.09, faces=18000, dense=NEAR, step=0.030, far=2.6, careful=True, see=SEE, rain=(260000, 0.030, 900, 0.998)),
+    ]),
+    'zc_drop_b': dict(size=2048, rays=6, dull=dict(glint=0.05, alb=(0.40, 0.50)), pieces=[      # 滑下去的半边山
+        dict(src='drop_b', reach=0.09, faces=18000, dense=NEAR, step=0.030, far=2.6, careful=True, see=SEE, rain=(260000, 0.030, 900, 0.998)),
+    ]),
     'zc_under_a': dict(size=2048, rays=6, pieces=[
         dict(src='under_a', reach=0.10, faces=9000, dense=NEAR, step=0.036, far=2.0, careful=True, see=SEE, rain=(200000, 0.034, 800, 0.998)),
     ]),

@@ -17,7 +17,7 @@ static const plane S1_[] = { thru(V(0.95f, 0.17f, 0.28f), V(4.80f, 3.0f, -0.5f))
 static const plane S2_[] = { thru(V(0.97f, 0.12f, 0.26f), V(5.35f, 1.0f, -0.9f)), thru(V(0.90f, 1.0f, 0.18f), V(5.05f, 2.75f, -1.0f)), thru(V(0.20f, 0.06f, 0.975f), V(4.4f, 1.0f, -0.66f)) };
 static const plane S3_[] = { thru(V(0.92f, 0.26f, 0.26f), V(6.45f, -0.6f, -0.7f)), thru(V(0.33f, 1.0f, 0.22f), V(5.8f, 0.72f, -0.9f)), thru(V(0.26f, 0.08f, 0.96f), V(4.6f, 0.0f, -0.05f)) };
 static float mass(v3 z) {
-	float a = smax(smax(out(z, FRONT_[0]), out(z, FRONT_[1]), 0.05f), smax(out(z, LEFT) + 0.34f * (notches(dot(LAY, z) + 9.0f, 1.9f, 241) - 0.45f), out(z, RIGHT) + 0.40f * (notches(dot(LAY, z) + 9.0f, 1.6f, 251) - 0.45f), 0.03f), 0.03f);
+	float a = smax(smax(out(z, FRONT_[0]), out(z, FRONT_[1]), 0.05f), smax(out(z, LEFT) + 0.34f * (notches(dot(LAY, z) + 9.0f, 1.9f, 241) - 0.45f), out(z, RIGHT) + 0.26f * (notches(dot(LAY, z) + 9.0f, 1.6f, 251) - 0.45f), 0.03f), 0.03f);
 	a = carve(a, std::fmax(std::fabs(z.x + 0.9f - 0.16f * (z.y - 4.0f) + 0.35f * gn(V(z.y * 0.35f, 5, 0), 263)) - 0.06f - 0.025f * std::fmax(z.y - 1.0f, 0.0f), -1.3f - z.z), 0.03f);      // 当中一道竖缝，往上越裂越开
 	const float l = 0.02f; float b = smax(inside(z, S1_, 3, 0.03f), 1.0f - z.x, l), c = smax(inside(z, S2_, 3, 0.03f), 2.0f - z.x, l), e = smax(inside(z, S3_, 3, 0.03f), 3.1f - z.x, l);
 	return std::fmin(std::fmin(a, b), std::fmin(c, e));
@@ -27,7 +27,7 @@ static float broken(v3 p) {
 	g = std::fmin(g, std::fmin(std::fabs(out(p, S1_[1])) + sat(2.0f - p.x), std::fmin(std::fabs(out(p, S2_[1])) + sat(3.2f - p.x), std::fabs(out(p, S3_[1])) + sat(4.4f - p.x))));
 	return sat(step01(0.75f, 0.08f, g) + 0.15f * step01(0.20f, 0.42f, gn(p * 0.45f + V(9, 0, 7), 95)));
 }
-static const shards S = shatter(V(0.4f, 3.8f, -1.2f), V(6.4f, 8.6f, 2.6f), LAY, 6, {V(4.4f, 3.6f, 1.6f), V(0.44f, 0.36f, 0.34f), 0.060f, 5.0f, 0.18f, 0.16f}, 151, broken);
+static const shards S = shatter(V(0.4f, 3.8f, -1.2f), V(6.4f, 8.6f, 2.6f), LAY, 6, {V(4.4f, 3.6f, 1.6f), V(0.44f, 0.36f, 0.34f), 0.060f, 5.0f, 0.18f, 0.16f}, 281, broken);
 static float whole(v3 w) { return cracked(w, S, mass); }
 static float base(v3 p) {
 	v3 w = warped(p, 2.4f, 0.13f, 9);
