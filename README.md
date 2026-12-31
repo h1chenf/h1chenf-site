@@ -9,6 +9,7 @@
 | `game/` | 旧试玩版的 Godot 工程。放下了，留着对照，不再往里加新内容 |
 | `tools/art/` | 做图用的脚本，说明在 `tools/art/README.md` |
 | `tools/billiards/` | 台球自检用的标准答案、球上的号码图、撞球吃库的声音是怎么出的；`pack/pack.sh` 把台球单独打成 Windows 压缩包发给别人玩 |
+| `tools/audio/` | 第一章的音效是怎么用 Python 算出来的，说明在 `tools/audio/README.md` |
 | `site/`、`public/` | 网站。`site/` 是源头：模板、样式、脚本、图和字体；`public/` 是生成好的网页，别手改 |
 | `制作总表.md` | 整个游戏要做的东西，一行一个，各做到哪一档 |
 | `CLAUDE.md`、`AGENTS.md` | 给 AI 协作者的规矩，两份内容一样，改的时候一起改 |
