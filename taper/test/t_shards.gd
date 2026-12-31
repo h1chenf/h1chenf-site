@@ -163,14 +163,18 @@ func _waits() -> void:
 # ---------------- 刀掉在地上 ----------------
 
 func _lies() -> void:
-	for spot: Array in [["grey", 0.0, "平地"], ["cliff", 113.0, "石阶上"]]:
-		for what: String in ["站着", "跳着", "砍到一半"]:
+	var told: Array[Array] = []          # 刀磕着地那几下：第几格、在哪儿、多重、是不是刀尖
+	var hear: Callable = func(x: float, hard: float, tip: bool) -> void: told.append([s.t, x, hard, tip])
+	s.knocked.connect(hear)
+	for spot: Array in [["grey", 0.0, "平地"], ["cliff", 113.0, "石阶上"], ["cliff", 115.6, "石阶脚下"], ["cliff", 110.9, "石阶顶上"]]:
+		for what: String in ["站着", "跳着", "砍到一半"] if spot[0] == "grey" else ["站着"]:          # 换了房间人就站好了，别的姿势只在平地上试
 			await _stage(what, 1)
 			if spot[0] != "grey":
 				m.enter_room(spot[0])
 			m.set_physics_process(false)
 			h.position = Vector3(spot[1], m.room.height(spot[1]) + h.position.y, 0.0)
 			s.shatter(h.figure, m.cam, -1.0, Vector2.ZERO)
+			told.clear()
 			var low: float = INF
 			var last: Transform3D = s.sword.global_transform
 			var still: float = 0.0
@@ -181,8 +185,12 @@ func _lies() -> void:
 				still = (s.sword.global_transform * Vector3.UP).distance_to(last * Vector3.UP)
 			t.ok(low > -0.002, "%s，%s：刀不钻进地里" % [spot[2], what], snappedf(low, 0.001))
 			t.ok(_above(true) < 0.06 and still < 0.01, "%s，%s：最后躺平了，不动了" % [spot[2], what], [snappedf(_above(true), 0.001), snappedf(still, 0.0001)])
+			var ends: Array = told.map(func(e: Array) -> bool: return e[3])
+			t.ok(ends.size() in [1, 2] and ends.count(true) <= 1 and ends.count(false) <= 1, "%s，%s：磕地报给声音，两头各最多一回" % [spot[2], what], told.size())
+			t.ok(told.all(func(e: Array) -> bool: return e[2] >= Shards.KNOCK and e[2] < 12.0 and absf(e[1] - s.sword.global_position.x) < 1.5), "%s，%s：报的是刀那一头、碰得有多重" % [spot[2], what], told.map(func(e: Array) -> Array: return [int(e[0]), snappedf(e[2], 0.1), "尖" if e[3] else "柄"]))
 			s.clear()
 			m.set_physics_process(true)
+	s.knocked.disconnect(hear)
 
 
 ## 刀两头离地多高，低的那头；high = 高的那头。
