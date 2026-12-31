@@ -60,7 +60,7 @@ func _ready() -> void:
 	_air()
 	_lights()
 	sun.shadow_opacity = float(spec.get("shade", 1.0))      # 清单里的 "shade"：影子压到几成实。雾里的影子不是死黑，桥板上那片影子要能看见木头就写 0.96
-	_mist(spec.get("mist", []))
+	_mist(spec.get("mist", []), float(spec.get("sky_clump", 0.35)))
 	_film()
 	cam = Camera3D.new()
 	add_child(cam)
@@ -610,7 +610,7 @@ func _lights() -> void:
 
 
 ## low：清单里的 "mist"，换掉贴着地的那一层雾（路底下是空的崖，雾得把整条沟灌满）。一块写成 [[正中], [长宽高], 多浓, 多白, 边上几米收干净, 团不团, 自己带的亮]，最后一个不写就是 0：背着光的山脚要人看得见，雾自己得亮一点
-func _mist(low: Array) -> void:
+func _mist(low: Array, sky_clump: float = 0.35) -> void:
 	var n: FastNoiseLite = FastNoiseLite.new()
 	n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	n.frequency = 0.045
@@ -647,7 +647,7 @@ void fog() {
 }
 """
 	# 正中、长宽高、多浓、多白、边上几米收干净、团不团。最后那块是灯跟前的潮气（亭子里那一块），点灯才有，跟着灯走
-	var all: Array = [[Vector3(0, 6.0, -52.0), Vector3(260, 40, 70), 0.0080, 0.66, 9.0, 0.35]]
+	var all: Array = [[Vector3(0, 6.0, -52.0), Vector3(260, 40, 70), 0.0080, 0.66, 9.0, sky_clump]]      # sky_clump：天边那团雾团不团。后头整片是空天、雾又亮的那种屏写 0.05，不然天上一排光斑
 	if low.is_empty():
 		all.append([Vector3(0, 0.2, -12.0), Vector3(260, 3.0, 13.0), 0.075, 0.9, 1.4, 0.55])
 	for q: Array in low:

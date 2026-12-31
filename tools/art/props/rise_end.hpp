@@ -17,6 +17,7 @@ static float body(v3 p) { return G.at(p); }
 static const float TONE = TONE_;
 static float lip(v3 p) { return std::fmax(under(p), 0.0f); }
 static float wetfoot(v3) { return 0.0f; }
+#include "patchy.hpp"
 #include "hide.hpp"
 #include "kernels.hpp"
 #include "peek.hpp"

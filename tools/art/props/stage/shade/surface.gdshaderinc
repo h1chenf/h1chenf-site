@@ -37,6 +37,7 @@ uniform float haze_gap_from = 0.0;                    // 从多高往下开始�
 uniform float haze_gap_soft = 1.2;                    // 后头没有东西挡着这道边的时候放宽，不然是一条平线
 uniform float haze_gap_to = -3.5;                     // 到多低又往雾里化
 uniform float haze_gap_fade = 4.0;                    // 再往下几米全化回去
+uniform float haze_tilt = 0.0;                        // 往右每一米，上面那个高度抬多少：石阶一路往上爬，雾跟着坡走，不是一条平线
 uniform float haze_sink = 0.0;                        // 从 haze_sink_from 往下，每低一米再多化几成，凹进去的沟里加倍：石层肚子后头的崖，挨着石层是黑的，越往下越淡
 uniform float haze_sink_from = -2.3;
 uniform float haze_low = 0.0;                         // 贴着 haze_gap_from（桥板）那一带的雾再亮几成，往上每 2.2 米淡掉六成：人正好衬在上头
@@ -210,7 +211,7 @@ void fragment() {
 	SPECULAR = mix(0.5, 0.36, water);                 // 水比石头反光弱一点点，贴着看才亮
 	if (haze + haze_foot + haze_deep + haze_rise + haze_sink > 0.0) {
 		float veil = clamp(haze + haze_foot * exp(-max(w_pos.y - haze_from, 0.0) / haze_high) + haze_deep * max(haze_front - w_pos.z, 0.0) + haze_rise * max(w_pos.y - haze_from, 0.0), 0.0, 1.0);
-		veil *= 1.0 - haze_gap * (1.0 - smoothstep(haze_gap_from - haze_gap_soft, haze_gap_from, w_pos.y)) * smoothstep(haze_gap_to - haze_gap_fade, haze_gap_to, w_pos.y);
+		veil *= 1.0 - haze_gap * (1.0 - smoothstep(haze_gap_from - haze_gap_soft, haze_gap_from, w_pos.y)) * smoothstep(haze_gap_to - haze_gap_fade, haze_gap_to, w_pos.y - haze_tilt * w_pos.x);
 		veil = min(veil + haze_sink * max(haze_sink_from - w_pos.y, 0.0) * (1.0 + 2.0 * max(haze_front - w_pos.z, 0.0)), 1.0);
 		ALBEDO *= 1.0 - veil;
 		SPECULAR *= sheen * sqrt(1.0 - veil);

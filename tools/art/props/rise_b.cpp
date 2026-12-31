@@ -42,7 +42,7 @@ static float rubble(v3 p, v3 w) { float d = lump_d(w, FALLEN, 0.02f) + 0.03f * c
 #define MORE rubble
 #define CHOP {V(4.6f, 3.2f, 1.5f), V(0.38f, 0.24f, 0.28f), 0.050f, 9.0f, 0.14f, 0.18f}        // 要么很大一块要么很碎，中不溜的一格一格最像砌的
 #include "rise_mid.hpp"
-static const crag& MAIN() { static const crag c("coastal_cliff_01", -1.4f, V(57.5f, 5.2f, 0), V(57.5f, 6.1f, 0), V(57.5f, 4.3f, 0), 9.0f, 90.0f, 1.15f, 0.95f, 0.24f); return c; }      // 没有层的一大片，横过来贴：三大块自己裂成什么样看大形，石面只要素
+static const crag& MAIN() { static const crag c("coastal_cliff_01", -1.4f, V(57.5f, 5.2f, 0), V(57.5f, 6.1f, 0), V(57.5f, 4.3f, 0), 9.0f, 90.0f, 1.15f, 0.68f, 0.24f); return c; }      // 没有层的一大片，横过来贴：三大块自己裂成什么样看大形，石面只要素
 static const coat& FINE() { static const coat c("rock_face_03", 0.25f, 1.0f, 35.0f, 0, 0, 0.8f, 0.3f); return c; }
 #define FRESH(p) (step01(0.16f, 0.02f, inside(p, HOLLOW, 4)) * step01(-0.55f, 0.05f, gn(p * 0.9f, 91)))
 #include "rise_end.hpp"
