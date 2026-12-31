@@ -62,14 +62,20 @@ static func join(room: Node3D, id: String) -> void:
 
 
 ## 一间房现读现搭要愣一秒上下，全黑着不动。所以一进头一间就在后台把五间的模型、贴图都读进来（四百九十兆），换房间只剩下搭，石头还没走开就换好了。
+## 不开画面跑自检的时候老老实实当场读：引擎那套假渲染记模型、材质的本子不许两条线程一起写，后台读偶尔会写乱，报一串 mem is null。真的渲染没这毛病。
 static func _ask() -> void:
+	var bare: bool = DisplayServer.get_name() == "headless"
 	for id: String in ROOMS:
 		for dir: String in ["", "models/", "tex/"]:
 			var at: String = "res://rooms/%s/assets/%s" % [id, dir]
 			if not DirAccess.dir_exists_absolute(at):
 				continue
 			for f: String in ResourceLoader.list_directory(at):
-				if not f.ends_with("/") and ResourceLoader.exists(at + f) and ResourceLoader.load_threaded_request(at + f) == OK:
+				if f.ends_with("/") or not ResourceLoader.exists(at + f):
+					continue
+				if bare:
+					_held.append(load(at + f))
+				elif ResourceLoader.load_threaded_request(at + f) == OK:
 					_asked.append(at + f)
 
 
