@@ -11,7 +11,7 @@ extends Node3D
 ##          plant（1 = 草木：跟着风动、淋雨、背光透亮，点色怎么用写在 surface_plant.gdshader 开头；不投影子）、sway（多爱动）、through（透几成）、
 ##          moss（1 = 青苔 zc_moss：点色的红 = 长满几成，边上照贴图里的高低去露，见 surface_moss.gdshader；不投影子）
 ##   shots：name、view（一屏竖着几米：平时 10.5，特写 7.875，近看 3.2）、at [x, 脚下的 y, z]（画面里那块地的中间）、foot（脚在画面从下往上几成，默认 0.30）、
-##          hero（[x, z]，不写就没有人）、lamp（[x,y,z] 点一盏灯）、rain（真假）、wind（草木吃多大的风，1 是平时，0 停）、black（涂黑看影子）、floor（涂黑时地底下那一截不画；桥、石阶这种要看底下的别写）、dof（假 = 别虚）、bare（真 = 没雾没胶片，配 sun_dir 斜着打光看凹凸）、tilt、turn（镜头绕着看的角度，只有近看用）、fov（镜头张角，默认 20；排成一排看影子用 3，两头的东西才不会被斜着看）、size [宽,高]
+##          hero（[x, z]，不写就没有人；路在那儿是往下沉的，再写第三个数：脚踩在多高）、lamp（[x,y,z] 点一盏灯）、rain（真假）、wind（草木吃多大的风，1 是平时，0 停）、black（涂黑看影子）、floor（涂黑时地底下那一截不画；桥、石阶这种要看底下的别写）、dof（假 = 别虚）、bare（真 = 没雾没胶片，配 sun_dir 斜着打光看凹凸）、tilt、turn（镜头绕着看的角度，只有近看用）、fov（镜头张角，默认 20；排成一排看影子用 3，两头的东西才不会被斜着看）、size [宽,高]
 ##   老写法，换地面用：ground 套名、ground_y、ground_z、pool（见 specs/road.json）
 
 const KEY_DIR: Vector3 = Vector3(-0.45, -0.55, 0.70)
@@ -131,7 +131,7 @@ func _aim(s: Dictionary) -> void:
 	if s.has("hero"):
 		if hero == null:
 			_hero()
-		hero.position = Vector3(s["hero"][0], 0.0, s["hero"][1])
+		hero.position = Vector3(s["hero"][0], s["hero"][2] if s["hero"].size() > 2 else 0.0, s["hero"][1])
 	for n: Node3D in [lamp, halo, damp]:
 		n.visible = s.has("lamp")
 	if s.has("lamp"):
