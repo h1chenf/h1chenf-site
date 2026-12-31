@@ -4,6 +4,7 @@
 这里照看样台那盏逆光、那套算法（surface.gdshaderinc 的 light()）把每个像素在平时镜头里有多亮算出来，过线的往回收：
 朝向往镜头这边歪一点（不接直射光、不照天）、糙一点、干一点、深一点，四样一起，收到刚好压住为止；没过线的不动。
 算的时候先把贴图糊两三个像素（平时镜头里一个像素盖住五个贴图像素），近看的细纹还在。
+--under -0.1 只压走的面往下 0.1 米再往下的（断口里的碎石、往下走的踏步），在现在的贴图上接着压。
 --cap 是最亮让到几格（平时镜头里；贴近看一粒一粒的反光让到再高一格半，不过 6.8）。只动贴图，不动模型。sets/ 里写 quiet=5.2，make.py 烘完自己就压；没压过的留在 raw/ 里，换个数重压加 --again。"""
 import sys, os, shutil, argparse, numpy as np
 from PIL import Image
@@ -37,7 +38,7 @@ def keep(name, out):
         shutil.copyfile('%s/tex/%s_%s' % (out, name, e), '%s/raw/%s_%s' % (out, name, e))
 
 
-def quiet(name, src, dst, cap=5.2, log=True, tex='tex'):
+def quiet(name, src, dst, cap=5.2, log=True, tex='tex', under=None):
     V, N, T, U, Fc = read_glb('%s/models/%s.glb' % (src, name))
     rd = lambda k: np.asarray(Image.open('%s/%s/%s_%s' % (src, tex, name, k)).convert('RGB')).astype(np.float32) / 255
     alb, arm, nor = rd('alb.jpg'), rd('arm.jpg'), rd('nor.png'); H, W = arm.shape[:2]
@@ -46,6 +47,7 @@ def quiet(name, src, dst, cap=5.2, log=True, tex='tex'):
     m = nor.reshape(-1, 3)[at] * 2 - 1; w = unit(t * m[:, :1] + s * m[:, 1:2] + n * m[:, 2:3]).astype(np.float32)
     c, r, d = np.where(alb <= 0.04045, alb / 12.92, ((alb + 0.055) / 1.055) ** 2.4).reshape(-1, 3)[at] @ np.array([0.2126, 0.7152, 0.0722], np.float32), arm.reshape(-1, 3)[at, 1], arm.reshape(-1, 3)[at, 2]
     water = (r < 0.24) & (d > 0.86); on = np.zeros(H * W, np.float32); on[at] = 1                       # 水不动：水亮不亮另有说法
+    gate = np.ones(len(at), np.float32) if under is None else np.clip((under + 0.015 - np.einsum('ij,ij->i', b, V[f][:, :, 1])) / 0.03, 0, 1).astype(np.float32)          # 只压低过这个高度的：断口里的碎石、往下走的踏步
     LEAN, DEEP, DRY, TO = 0.95, 0.34, 0.70, np.array([-0.12, 0.0, 1.0], np.float32); deep = np.ones(len(at), np.float32); told = []
     grade = lambda x: np.interp(x, CURVE[:, 0], CURVE[:, 1]); light = lambda x: float(np.interp(x, CURVE[:, 1], CURVE[:, 0]))
     def pressed(w, c, r, d, k):
@@ -62,7 +64,7 @@ def quiet(name, src, dst, cap=5.2, log=True, tex='tex'):
             if not len(left):
                 break
             z = shine(*pressed(*[x[left] for x in q], np.full(len(left), step, np.float32))); k[left] = step; left = left[z > want[left]]
-        k = np.where(water, 0, soft(k)); up = (q[0][:, 1] > 0.55) & ~water & (now > light(3.4)); then = shine(*pressed(*q, k))
+        k = np.where(water, 0, soft(k)) * gate; up = (q[0][:, 1] > 0.55) & ~water & (now > light(3.4)) & (gate > 0.5); then = shine(*pressed(*q, k))
         if up.any():
             told.append('中位 %.1f → %.1f，九成 %.1f → %.1f，最亮百分之一 %.1f → %.1f' % sum(((np.percentile(grade(now[up]), p), np.percentile(grade(then[up]), p)) for p in (50, 90, 99)), ()))
         w, c, r, d = pressed(w, c, r, d, k); deep *= 1 - DEEP * k
@@ -84,9 +86,9 @@ def quiet(name, src, dst, cap=5.2, log=True, tex='tex'):
 
 
 if __name__ == '__main__':
-    A = argparse.ArgumentParser(); A.add_argument('names', nargs='+'); A.add_argument('--from', dest='src', default='/tmp/taper-props/kit'); A.add_argument('--out', default=''); A.add_argument('--cap', type=float, default=5.2); A.add_argument('--again', action='store_true'); o = A.parse_args()
+    A = argparse.ArgumentParser(); A.add_argument('names', nargs='+'); A.add_argument('--from', dest='src', default='/tmp/taper-props/kit'); A.add_argument('--out', default=''); A.add_argument('--cap', type=float, default=5.2); A.add_argument('--again', action='store_true'); A.add_argument('--under', type=float); o = A.parse_args()
     os.chdir(os.path.dirname(os.path.abspath(__file__)))
     for name in o.names:
-        if not o.again and not o.out:
+        if not o.again and not o.out and not (o.under is not None and os.path.exists('%s/raw/%s_alb.jpg' % (o.src, name))):          # 只补压一小块的，raw/ 里那份最早的别盖掉
             keep(name, o.src)
-        quiet(name, o.src, o.out or o.src, o.cap, tex='raw' if o.again else 'tex')
+        quiet(name, o.src, o.out or o.src, o.cap, tex='raw' if o.again else 'tex', under=o.under)
