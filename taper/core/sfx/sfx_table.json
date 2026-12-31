@@ -157,6 +157,23 @@
     "hall": 0
    }
   },
+  "shore": {
+   "rain": "open",
+   "rain_db": -3.5,
+   "step": "wet",
+   "beds": {
+    "water": 0,
+    "wind": -5.5
+   }
+  },
+  "shore_eaves": {
+   "rain": "eaves",
+   "rain_db": -2,
+   "step": "dry",
+   "beds": {
+    "water": -3.2
+   }
+  },
   "crane_fight": {
    "rain": [
     "street",
@@ -351,6 +368,12 @@
    "settle",
    "rustle"
   ],
+  "fade_met": [
+   "whirl",
+   "over",
+   "spin",
+   "lift"
+  ],
   "far": {
    "from_m": 5.0,
    "db_per_m": -1.0,
@@ -424,12 +447,12 @@
     [106, "flick"]
    ],
    "hebu": [
-    [0, "red2"],
-    [6, "kick"],
+    [0, "red2", 3],
+    [6, "kick", -3],
     [23, "kick"],
     [44, "skid"],
-    [78, "red"],
-    [95, "dive"],
+    [78, "red", 3],
+    [95, "dive", -3],
     [108, "burst"]
    ],
    "xuanzhen_up": [
@@ -446,20 +469,20 @@
    ],
    "strike": [
     [30, "claw"],
-    [36, "red"],
-    [48, "drop"],
-    [53, "dive"],
-    [58, "claw"],
+    [36, "red", 3],
+    [48, "drop", -3],
+    [53, "dive", -3],
+    [58, "claw", -3],
     [66, "strike"],
     [88, "pop", -8],
     [103, "claw"]
    ],
    "stuck": [
     [30, "claw"],
-    [36, "red"],
-    [48, "drop"],
-    [53, "dive"],
-    [58, "claw"],
+    [36, "red", 3],
+    [48, "drop", -3],
+    [53, "dive", -3],
+    [58, "claw", -3],
     [66, "strike"],
     [75, "tug"]
    ],
@@ -494,8 +517,8 @@
     [196, "stamp"],
     [206, "heel"],
     [216, "heel"],
-    [218, "pull2"],
-    [226, "skim"],
+    [218, "pull2", 2],
+    [226, "skim", -3],
     [270, "lift"],
     [276, "heel", 3],
     [320, "mate"],
@@ -592,7 +615,10 @@
    "map_back": -12.1,
    "menu_kindle": -13.9,
    "menu_out": -17.9,
-   "menu_ember": -19.3
+   "menu_ember": -19.3,
+   "sew_0": -24.6,
+   "sew_1": -25.1,
+   "sew_2": -24.9
   },
   "n": {
    "draw": 4,
@@ -622,7 +648,10 @@
    "map_back": 3,
    "menu_kindle": 3,
    "menu_out": 3,
-   "menu_ember": 3
+   "menu_ember": 3,
+   "sew_0": 4,
+   "sew_1": 4,
+   "sew_2": 4
   },
   "lead": {
    "draw": 0.2,
@@ -631,7 +660,12 @@
    "raise": 0.03,
    "graze": 0.045
   },
-  "pitch": 0.03
+  "pitch": 0.03,
+  "tight": [
+   0.31,
+   0.429,
+   0.548
+  ]
  },
  "beds": {
   "wind": {
@@ -650,6 +684,9 @@
   },
   "hall": {
    "db": -7.0
+  },
+  "water": {
+   "db": -6.3
   }
  },
  "limbs": {

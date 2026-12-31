@@ -1,6 +1,6 @@
 extends RefCounted
 ## 声音：脚一沾地响一声，踩什么地、穿哪一段壳响哪一套；雨照地方换，屋里小，翻窗落地一下打开；
-## 碎了雨闷下去，黑屏正中剪线，亮起来雨回来；架崩多一声线绷断。怪照时间表响，没使完的招被架住就收掉。自检里不真放，看记下来的名字和雨的大小。
+## 碎了雨闷下去，黑屏正中剪线，换一段壳的那回先一块一块缝，亮起来雨回来；架崩多一声线绷断。怪照时间表响，没使完的招被架住就收掉。自检里不真放，看记下来的名字和雨的大小。
 ## 刀离开背、落回背的那一格响；跳、闪照壳放；崖边有风，廊桥底下有水，灯火走到跟前才有；菜单里他自己动了才响，停住那页开着，外头退到一层纸后头；选档站在窗外头听雨，挑中一个，全黑里只剩那点火。地图的在 t_map.gd，招里头的脚步、刀进地、线在 t_cues.gd。
 
 const Rival: GDScript = preload("res://test/t_sheath.gd").Rival
@@ -25,11 +25,14 @@ func run(test: Node) -> void:
 	await _shells()
 	await _rooms()
 	await _around()
+	await _shore()
 	await _lamps()
 	await _window()
 	await _death()
+	await _sewing()
 	await _broke()
 	await _swings()
+	await _bites()
 	await _shatters()
 	await _steel()
 	await _legs()
@@ -58,6 +61,9 @@ func _files() -> void:
 	t.ok(Array(s.GROUNDS).all(func(g: String) -> bool: return s.table["step"][g].size() == h.Nums.SHELL.size()), "壳有几段，脚步就有几套")
 	var trod: Array = m.sound.table["places"].values().map(func(p: Dictionary) -> String: return p["step"])
 	t.ok(trod.all(func(g: String) -> bool: return range(h.Nums.SHELL.size()).all(func(i: int) -> bool: return ["walk_l", "walk_r", "run_l", "run_r"].all(func(k: String) -> bool: return s._snd["%s/%d/%s" % [g, i, k]].size() >= 6))), "踩得到的地，走、跑一只脚各有六个声音")
+	var rate: int = ProjectSettings.get_setting("audio/driver/mix_rate")
+	var slow: Array = s._snd.keys().filter(func(k: String) -> bool: return s._snd[k].any(func(a: AudioStream) -> bool: return (a.mix_rate if a is AudioStreamWAV else a.packet_sequence.sampling_rate) != rate))
+	t.ok(slow.is_empty(), "引擎照文件本来的速率混，不来回换算，高的那一截不掉", [rate, slow])
 	var again: Array = []
 	for k: String in s._snd:
 		var n: int = s._snd[k].size()
@@ -217,6 +223,32 @@ func _around() -> void:
 	t.ok(not _steps().is_empty() and _steps().all(func(k: String) -> bool: return k.begins_with("wood/0/")), "廊桥上踩的是木板", _steps())
 
 
+## 挨着一大片水：雨有一半落在水面上，跟空地上的雨叠着换，合起来不会忽然小下去一截。钻进水边的亭子，头顶换成檐下的雨，水还在。
+func _shore() -> void:
+	var at: Dictionary = s.table["places"]
+	var loud: Callable = func() -> float: return AudioServer.get_bus_volume_db(s._bus)
+	t.ok(at.values().all(func(p: Dictionary) -> bool: return p.get("beds", {}).keys().all(func(k: String) -> bool: return s._bed.has(k) and s.DRIFT.has(k))), "每种地方四周响着的，都有声音、都知道几格起来")
+	t.ok(s._bed["water"].bus == s.RAIN_BUS, "水面上的雨也是雨，跟着闷、跟着调")
+	m.enter_room("grey")
+	(m.room.airs as Array).assign([[-99.0, "open"]])
+	await t.ticks(s.DRIFT["wind"] + 2)
+	t.ok(s._bed_amount["water"] == 0.0 and s._amount["open"] == 1.0 and loud.call() == 0.0, "空地上没有水面的声音", [s._bed_amount["water"], loud.call()])
+	(m.room.airs as Array).assign([[-99.0, "shore"]])
+	var least: float = 9.0
+	for i: int in s.DRIFT["wind"] + 2:
+		await t.ticks(1)
+		least = minf(least, db_to_linear(2.0 * loud.call()) * (pow(db_to_linear(s.table["rain"]["db"]), 2.0) + pow(db_to_linear(s.table["beds"]["water"]["db"]) * s._bed_amount["water"], 2.0)))
+	t.ok(linear_to_db(least) / 2.0 > s.table["rain"]["db"] - 1.0, "走到水边，雨和水面叠着换，中间小下去不到一分贝", linear_to_db(least) / 2.0 - s.table["rain"]["db"])
+	t.ok(s._amount["open"] == 1.0 and s._bed_amount["water"] == 1.0 and is_equal_approx(loud.call(), at["shore"]["rain_db"]), "水边：一半的雨落在水面上", [s._amount, s._bed_amount["water"], loud.call()])
+	t.near(s._bed_amount["wind"], db_to_linear(at["shore"]["beds"]["wind"]), 0.001, "水边的风比崖边小")
+	(m.room.airs as Array).assign([[-99.0, "shore_eaves"]])
+	await t.ticks(s.DRIFT["wind"] + 2)
+	t.ok(s._amount["eaves"] == 1.0 and is_equal_approx(s._bed_amount["water"], db_to_linear(at["shore_eaves"]["beds"]["water"])) and s._bed_amount["wind"] == 0.0, "水边的亭子底下：头顶是檐下的雨，水还听得见", [s._amount, s._bed_amount])
+	m.enter_room("grey")
+	await t.ticks(s.DRIFT["wind"] + 2)
+	t.ok(s._bed_amount["water"] == 0.0 and s._amount.values().max() == 0.0, "离开水边就没了", s._bed_amount)
+
+
 ## 崖边看见整座塔：镜头放开，跟前的雨退远，谷里的风雨涌上来；往前走，镜头收回来，雨也回来。没有风的地方镜头拉远，谷里那一层不出来。
 func _tower() -> void:
 	var off: Dictionary = s.table["away"]
@@ -347,6 +379,33 @@ func _death() -> void:
 	t.ok(s._bed_amount["flame"] == 1.0 and not s.heard.any(func(e: String) -> bool: return e in ["act/light", "act/sway"]), "在灯边醒来，听得见它烧，火晃那一下不另外响", [s._bed_amount["flame"], s.heard])
 
 
+## 换一段壳的那几回，黑屏里多缝几块响几声，什么料子响哪一套，跟着那一块盖上去起头。壳没换就不响。
+func _sewing() -> void:
+	var b: Control = m.hud.blood
+	var tight: Array = range(3).map(func(n: int) -> float: return (b.DROP + b.PULL * n + b.TIE) / b.SLOW / 60.0)
+	t.ok(range(3).all(func(n: int) -> bool: return absf(tight[n] - s.table["acts"]["tight"][n]) < 0.008), "血条上三针勒住，正是声音里勒住的那三下", [tight, s.table["acts"]["tight"]])
+	t.ok(range(int(h.Nums.SHELL[-1]["hp"]) - h.Nums.HP).all(func(i: int) -> bool: return i < b.STUFF.size() and s._snd.has("act/sew_%d" % b.STUFF[i])), "补上去的每一块都有料子，都有声音", b.STUFF)
+	for n: int in h.Nums.SHELL.size():
+		var had: int = h.Nums.SHELL[maxi(n - 1, 0)]["hp"]
+		var more: int = int(h.Nums.SHELL[n]["hp"]) - had
+		m.set_deaths(maxi(int(h.Nums.SHELL[n]["from"]) - 1, 0) if n > 0 else int(h.Nums.SHELL[1]["from"]))      # 头一趟换成壳不变的
+		await t.ticks(2)
+		s.heard.clear()
+		h.hp = 0
+		h._die()
+		var rung: Array = []
+		var at: Array = []
+		for i: int in m.falls():
+			await t.ticks(1)
+			var now: Array = s.heard.filter(func(k: String) -> bool: return k.begins_with("act/sew"))
+			if now.size() > rung.size():
+				at.append(b._cells[mini(had + rung.size(), b._cells.size() - 1)]["t"])
+				rung = now
+		t.ok(rung == range(more).map(func(i: int) -> String: return "act/sew_%d" % b.STUFF[had - h.Nums.HP + i]) and at.all(func(x: int) -> bool: return x == 0), "换上%s：多 %d 块，盖一块响一声" % [h.Nums.SHELL[n]["name"], more] if n > 0 else "壳没换，黑屏里没有缝的声音", [rung, at])
+		await t.ticks(4)
+	m.deaths = 0
+
+
 func _broke() -> void:
 	m.enter_room("grey")
 	m.set_deaths(0)
@@ -394,6 +453,27 @@ func _swings() -> void:
 			bad.append([id, at, want])
 	t.ok(bad.is_empty(), "每一段刀都有风声，提前的格数对", bad)
 	await t.put(0.0)
+
+
+## 刀碰上了，挥过来的风声几格里收掉，不盖着砍中声、打铁声。砍空了、接着出下一招，风声照样响完；抡着飞梭的那一圈也不收。
+func _bites() -> void:
+	var n: int = int(s.table["foes"]["fade_ticks"]) + 1
+	var going: Callable = func() -> Array: return s._ringing.filter(func(r: Dictionary) -> bool: return r["fade"] < 0).map(func(r: Dictionary) -> String: return r["k"])
+	var bad: Array = []
+	s.on = true
+	for k: String in ["cut", "heavy", "parry"]:
+		s.swing(k == "heavy")
+		s.drop()
+		s.cue("whirl", 2)
+		var before: Array = going.call()
+		s.play(k)
+		await t.ticks(n)
+		if before != ["swing", "whirl"] or going.call() != ["whirl"] or s._ringing.size() != 1:
+			bad.append([k, before, going.call()])
+		s.drop()
+		await t.ticks(n)
+	t.mute()
+	t.ok(bad.is_empty(), "刀碰上了，风声就收，没碰上的响完", bad)
 
 
 ## 碎掉和挨打都用碎之前身上那一段。
@@ -762,6 +842,17 @@ func _tailor() -> void:
 	t.ok(_when(got, "pawl") == range(-40, her.AGAIN + her.SINK + 1, 40).filter(func(b: int) -> bool: return b != her.OVER), "八音盒一拍走一齿，他的刀被夹住、拍子往前跳的那一下没有", _when(got, "pawl"))
 	var once: Array = ["whirl", "over", "spin", "stamp", "skim", "lift", "mate", "gape", "shut", "ebb", "home"].filter(func(k: String) -> bool: return _when(got, k).size() != 1)
 	t.ok(once.is_empty(), "从半当中接回那段舞，前头的不再响一遍", once)
+
+	var rung: Array = []                        # 架住的那一刻，她身上哪几样还响着，哪几样在收
+	var look: Callable = func(_at: Vector2) -> void: rung.append(s._ringing.filter(func(r: Dictionary) -> bool: return r["id"] != 0).map(func(r: Dictionary) -> Array: return [r["k"], r["fade"] >= 0]))
+	d._fresh()
+	s.on = true
+	h.parried.connect(look)
+	await d._dance("right", 1, 100)
+	h.parried.disconnect(look)
+	t.mute()
+	var met: Array = s.table["foes"]["fade_met"]
+	t.ok(rung.size() == 3 and range(3).all(func(i: int) -> bool: return [met[i], true] in rung[i] and rung[i].all(func(r: Array) -> bool: return r[1] == (r[0] in met))), "裁缝架住了还接着跳，碰上的那片刃的风声也收，鞋跟、灯芯照样响完", rung)
 
 	d._fresh(3.0, 0.6, 9)
 	got = await _dance(d, "stand")
