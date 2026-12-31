@@ -3,7 +3,7 @@ extends Node3D
 ## 光、天、雾、胶片后期照残石古亭试验房那一套（主美定的光、技术美术的着色器），去掉亭子，换成一块湿地。
 ##
 ## 用法：shot.sh <清单.json> <出图文件夹> [--only=名字,名字]。照 specs/template.json 改一份自己的清单
-## 清单：{"land": {…}, "mist": [贴着地的雾，不写就照亭子那一间，见 _mist], "items": [{…}], "shots": [{…}]}
+## 清单：{"land": {…}, "mist": [贴着地的雾，不写就照亭子那一间，见 _mist], "sky_clump": 天边那团雾团不团, "items": [{…}], "shots": [{…}]}
 ##   land：地和水，照残石古亭那一间：石板路（z -0.9 到 2）、路后头往下溜的荒地、路前头的泥坡、水。{"tex": 贴图文件夹, "path": 假, "bank": 假, "back": 假, "water": 水面多高，假 = 没有, "water_z": [从, 到]}
 ##   items：glb（路径，绝对的也行）、piece（哪一块，不写 = 全部）、at [x,y,z]、turn [左右转,前后倒,左右歪]（度）、scale、flip（左右翻过来）、
 ##          tex（贴图文件夹）、wet（淋湿几成）、damp（1 = 用湿痕图）、lift（明暗乘几）、bump、rough、leaf（草叶：两面都画，背光透一点亮）、
@@ -43,6 +43,7 @@ var rain: Node3D
 var water: Node3D
 var water_top: float = -1000.0          # 水面多高，没有水就是很深的底下
 var low_mist: Array = []               # 清单里换掉的贴地雾，空的就照亭子那一间
+var sky_clump: float = 0.35             # 天边那团雾团不团。后头整片是空天、雾又亮的那种屏写 0.05，不然天上一排光斑（崖壁和水岸试出来的）
 var black: StandardMaterial3D           # 涂黑影子用的
 var floor_: MeshInstance3D              # 涂黑时的平地，和身后一样灰
 var skins: Dictionary[String, ShaderMaterial] = {}
@@ -63,6 +64,7 @@ func _ready() -> void:
 	_lights()
 	sun.shadow_opacity = float(spec.get("shade", 1.0))      # 清单里的 "shade"：影子压到几成实。雾里的影子不是死黑，桥板上那片影子要能看见木头就写 0.96
 	low_mist = spec.get("mist", [])
+	sky_clump = float(spec.get("sky_clump", 0.35))
 	_mist()
 	_film()
 	cam = Camera3D.new()
@@ -564,10 +566,10 @@ void sky() {
 	add_child(we)
 	# 天幕：最后头立一大块暗的板，雾把它盖成跟天一样；湿地的屏幕反射只认实在的面
 	var q: QuadMesh = QuadMesh.new()
-	q.size = Vector2(1600.0, 520.0)
+	q.size = Vector2(1600.0, 860.0)          # 底边要沉到看不见的地方：只到 -60 米的话，路底下是空的那几张，雾里横着一条印子
 	var b: MeshInstance3D = MeshInstance3D.new()
 	b.mesh = q
-	b.position = Vector3(0.0, 200.0, -320.0)
+	b.position = Vector3(0.0, 30.0, -320.0)
 	var dark: StandardMaterial3D = StandardMaterial3D.new()
 	dark.albedo_color = Color(0.012, 0.012, 0.013)
 	dark.roughness = 1.0
@@ -656,7 +658,7 @@ void fog() {
 }
 """
 	# 正中、长宽高、多浓、多白、边上几米收干净、团不团。最后那块是灯跟前的潮气（亭子里那一块），点灯才有，跟着灯走
-	var all: Array = [[Vector3(0, 6.0, -52.0), Vector3(260, 40, 70), 0.0080, 0.66, 9.0, 0.35]]
+	var all: Array = [[Vector3(0, 6.0, -52.0), Vector3(260, 40, 70), 0.0080, 0.66, 9.0, sky_clump]]
 	if low_mist.is_empty():
 		all.append([Vector3(0, 0.2, -12.0), Vector3(260, 3.0, 13.0), 0.075, 0.9, 1.4, 0.55])
 	for q: Array in low_mist:

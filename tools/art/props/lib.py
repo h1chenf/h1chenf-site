@@ -2,6 +2,7 @@
 import ctypes as C, hashlib, json, os, re, struct, subprocess, sys, threading
 import numpy as np
 from PIL import Image
+import cpu          # 换了机器就把编好的扔掉重编
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.environ.get('TAPER_PROPS', '/tmp/taper-props')

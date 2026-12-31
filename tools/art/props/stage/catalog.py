@@ -12,7 +12,8 @@ from PIL import Image, ImageDraw, ImageFont
 from catalog_list import PAGES, LIST
 import alike
 
-here = os.path.dirname(os.path.abspath(__file__))
+here = os.path.dirname(os.path.abspath(__file__)); sys.path.append(os.path.dirname(here))
+import cpu
 stage = os.environ.get('STAGE', here)              # 看样台在哪儿：想拿别的分支上那份来拍就指过去
 a = argparse.ArgumentParser()
 a.add_argument('out'); a.add_argument('--only', default=''); a.add_argument('--lib', default='/mnt/project-files/art-tools/烛城资产库_12-30'); a.add_argument('--jobs', type=int, default=2)
@@ -28,9 +29,10 @@ big, mid, small, tiny = (ImageFont.truetype(FONT, n) for n in (36, 26, 22, 20))
 BACK, INK, DIM = (24, 24, 24), (222, 222, 222), (150, 150, 150)
 
 # 怎么穿：照技术美术的 taper/rooms/film/dress.gd 抄的，房间里、看样台里、这儿是同一身
-WET = {'zc_brow': 0.6, 'zc_cliff': 0.6, 'zc_fall_a': 0.6, 'zc_lean': 0.6, 'zc_shore': 0.6, 'zc_toe': 0.6, 'zc_mouth': 0.5, 'zc_far': 0.6, 'zc_mud': 0.6, 'zc_cavewall': 0.6, 'zc_drip': 0.6, 'zc_rim': 0.6,
-       'zc_road': 0.5, 'zc_dirt': 0.5, 'zc_step': 0.5, 'zc_slab': 0.5, 'zc_hop': 0.5, 'zc_log': 0.5, 'zc_beam': 0.5, 'zc_book': 0.0, 'zc_blade': 0.0}
-ROPE = ('zc_sling', 'zc_ladder', 'zc_gallery', 'zc_fence')
+WET = {'zc_brow': 0.6, 'zc_cliff': 0.6, 'zc_cliff_h': 0.5, 'zc_fall_a': 0.6, 'zc_fall_b': 0.6, 'zc_rise': 0.6, 'zc_drop': 0.6, 'zc_lean': 0.6, 'zc_shore': 0.6, 'zc_toe': 0.6, 'zc_mouth': 0.5, 'zc_far': 0.6, 'zc_back': 0.4, 'zc_under': 0.6, 'zc_mud': 0.6,
+       'zc_cavewall': 0.6, 'zc_column': 0.6, 'zc_drip': 0.6, 'zc_mite': 0.6, 'zc_rim': 0.6, 'zc_roof': 0.6, 'zc_skylight': 0.6, 'zc_well': 0.6,
+       'zc_road': 0.5, 'zc_dirt': 0.5, 'zc_step': 0.5, 'zc_stair': 0.5, 'zc_slab': 0.5, 'zc_hop': 0.5, 'zc_log': 0.5, 'zc_beam': 0.5, 'zc_verge': 0.5, 'zc_book': 0.0, 'zc_blade': 0.0}
+ROPE = ('zc_sling', 'zc_ladder', 'zc_gallery', 'zc_fence', 'zc_shaft')
 GREEN = {k: 1.0 for k in ('zc_calamus', 'zc_dock_a', 'zc_float', 'zc_litter', 'zc_reed', 'zc_rush', 'zc_sward', 'zc_teasel', 'zc_thistle', 'zc_umbel')} | {'zc_typha': 0.8, 'zc_fern': 0.6, 'zc_lotus': 0.35}
 
 
@@ -148,6 +150,7 @@ def shoot(todo):
     godot = os.environ.get('GODOT') or sorted(subprocess.run('ls ~/.cache/taper-tools/godot-*/Godot_v*_linux.x86_64', shell=True, capture_output=True, text=True).stdout.split())[-1]
     env = dict(os.environ, ALSA_CONFIG_PATH='/dev/null')
     if os.path.exists('/opt/lavapipe/lvp_icd.json'): env['VK_ICD_FILENAMES'] = '/opt/lavapipe/lvp_icd.json'
+    env['MESA_SHADER_CACHE_DIR'] = cpu.MESA                                    # 编好的着色器一种处理器一份：云端重启常换机器，拿上一台的来用当场崩
     hero = os.path.normpath(here + '/../../../../taper/hero/data/hero.glb')
     if not os.path.exists(hero): sys.exit('找不到主角：' + hero + '，从仓库里的 stage/ 跑')
 

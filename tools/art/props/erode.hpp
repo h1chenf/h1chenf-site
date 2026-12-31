@@ -172,7 +172,12 @@ template <class T> static int knock(field& f, int many, float lo, float hi, int 
 		for (int z = z0; z <= z1; z++) for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) {
 			v3 q = f.o + V((float)x, (float)y, (float)z) * h; const v3 own = q;
 			if (along) q = q - lay * (dot(q - p, lay) * (1.0f - 1.0f / STRETCH));
+#ifdef RAGGED                                                          // 崩口别太圆：平面上碰巧磕着一口，圆圆一圈坎，远看像嵌着一枚铜钱。写上这个，边是毛的、里头一片一片的（路和桥写的，12-31 以后新做的都写）
+			const float round = len(q - p) * (1.0f + 0.45f * gn(q * (0.8f / r), seed + 41) + 0.25f * gn(q * (2.1f / r), seed + 42));
+			float cut = R - len(q - ball) - std::fmax(round - wide, 0.0f) * 1.5f + deep * 0.45f * chips(q, r * 0.8f, seed + 43);
+#else
 			float cut = R - len(q - ball) - std::fmax(len(q - p) - wide, 0.0f) * 1.5f;
+#endif
 			float& a = f.a[z * Z + y * Y + x];
 			if (cut < a - deep) continue;
 			cut += deep * 0.22f * gn(q * (2.6f / r), seed + 40);
@@ -261,9 +266,11 @@ static int no_pans(field& f, float keep = 0.006f, float low = 0.20f, bool (*skip
 	return done;
 }
 
-// 冲断了悬在空中的渣子去掉：连成一块的留下，太小的扔掉（不到最大那块的几成、不到几格）。散着的一摊把 share 写 0，滚远的小石头才留得住
+// 冲断了悬在空中的渣子去掉：连成一块的留下，太小的扔掉（不到最大那块的几成、不到几格）。散着的一摊把 share 写 0，滚远的小石头才留得住。
+// 靠在路边、没跟大件挨着的石板也是这样：比整段路小得多，照几成算就连它一起扔了（石板路那片大薄石丢过半截），写 keep_big(G, 0, 0)。least 写 0 就按大小算，不到一拳头的才算渣子
 static void keep_big(field& f, float share = 0.03f, size_t least = 4000) {
 	const size_t Y = f.nx, Z = (size_t)f.nx * f.ny, N = f.a.size();
+	if (!least) least = (size_t)(0.0006f / (f.h * f.h * f.h));
 	std::vector<uint8_t> seen(N, 0);
 	std::vector<std::vector<uint32_t>> all;
 	std::vector<uint32_t> gone;
@@ -282,6 +289,10 @@ static void keep_big(field& f, float share = 0.03f, size_t least = 4000) {
 		else all.push_back(std::move(part));
 	}
 	for (auto& part : all) if (part.size() < most * share) gone.insert(gone.end(), part.begin(), part.end());
+	if (std::getenv("KEEP_REPORT")) for (auto& part : all) if (part.size() < most) {                     // 没跟大的连着、又够不上渣子的，报一声在哪、多大、留没留
+		double x = 0, y = 0, z = 0; for (uint32_t i : part) { x += i % Y; y += (i / Y) % f.ny; z += i / Z; } const double n = part.size();
+		std::fprintf(stderr, "    单独一块：(%.2f, %.2f, %.2f)　%.1f 升　是最大那块的 %.2f%%%s\n", f.o.x + x / n * f.h, f.o.y + y / n * f.h, f.o.z + z / n * f.h, n * f.h * f.h * f.h * 1000.0, 100.0 * n / most, n < most * share ? "　扔了" : "");
+	}
 	const float out = 4 * f.h;
 	for (uint32_t i : gone) f.a[i] = out;
 	// 扔掉的渣子四周还留着一圈“离表面很近”的数，细处的纹一加上去又冒出一团黑点。一起抹掉，挨着留下的石头的不动

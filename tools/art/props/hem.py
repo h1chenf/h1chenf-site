@@ -11,6 +11,7 @@ from PIL import Image
 from scipy import ndimage as nd
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
+import cpu
 
 LEAN = np.array([-0.22, 0.88, 0.42]); LEAN /= np.linalg.norm(LEAN)       # 朝镜头、背着光歪过来：不照天，也不接直射光
 
