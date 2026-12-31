@@ -2,6 +2,7 @@ extends "res://rooms/room.gd"
 ## 修锁铺屋里，他醒来的地方（docs/02 序章）。灯芯坐在台子边低头缝东西，猫蹲在灯跟前；左边的门闩着，唯一的出口是右边那扇撑开半扇的窄窗，跳过窗台就出去了。
 ## 屋子、人、影子是一整块网格，tools/taper/world/shop.py 出的，别手改；灯照得多亮在 lamp.gdshader 里算。
 ## 墙上只有她和猫两道影子。他自己就是影子，照不出影子来，别给他补。
+## 他碎过以后，屋里跟着变（docs/02「两只钟」），都在 wear() 里：她的影子少一条，台上多一张纸条；再往后她的影子越来越淡，猫的一直是满的。
 
 const HALF: float = 4.4              ## 半边多宽。这几个数和 shop.py 开头的一样
 const TALL: float = 2.9
@@ -9,6 +10,11 @@ const ROOF: float = 2.7              ## 头碰得到的顶，比画的低一截�
 const SILL: float = 0.70
 const STREET: float = -0.5
 const SCENE: PackedScene = preload("res://rooms/shop/shop.scn")
+const HER: PackedFloat32Array = [1.0, 1.0, 0.52, 0.13]                      ## 他穿到哪一段壳，她的影子还剩几成。选档那一页也照这张（ui/title.gd）
+
+var _all: Node3D                     # 屋子、人、影子那一整块
+var _her: ShaderMaterial             # 她的影子
+var _note: Node3D                    # 她写给自己的纸条
 
 
 func _init() -> void:
@@ -34,15 +40,19 @@ func build() -> void:
 	solid(Rect2(-14.0, ROOF, 30.0, 6.0))                                     # 顶
 	solid(Rect2(HALF + 0.5, -8.0, 12.0, 8.0 + STREET))                       # 外头的街
 	var all: Node3D = SCENE.instantiate()
+	_all = all
 	add_child(all)
 	var lamp: Vector3 = (all.get_node("lamp_0") as Marker3D).position
 	flames = [lamp.x]
 	var room_: ShaderMaterial = _paint(preload("res://rooms/shop/lamp.gdshader"), {"lamp": lamp, "pane": Vector3(HALF, 1.55, 0.0)})
 	var flat: ShaderMaterial = _paint(preload("res://rooms/shop/lamp.gdshader"), {"lit": 0.0})
 	var shade: Shader = preload("res://rooms/shop/shade.gdshader")
-	for m: Array in [["room", room_], ["flat", flat], ["her", flat], ["cat", flat], ["shade_floor", _paint(shade, {"ink": Color(0.075, 0.062, 0.050)})], ["shade_cat", _paint(shade, {})], ["light_floor", _paint(shade, {"ink": Color(0.46, 0.53, 0.60)})],
+	for m: Array in [["room", room_], ["flat", flat], ["note", flat], ["her", flat], ["cat", flat], ["shade_floor", _paint(shade, {"ink": Color(0.075, 0.062, 0.050)})], ["shade_cat", _paint(shade, {})], ["light_floor", _paint(shade, {"ink": Color(0.46, 0.53, 0.60)})],
 			["shade_her", _paint(shade, {"fade": Vector2(0.85, 1.55), "low": 0.0})]]:
 		(all.get_node(m[0] as String) as MeshInstance3D).material_override = m[1]
+	_her = (all.get_node("shade_her") as MeshInstance3D).material_override
+	_note = all.get_node("note")
+	wear(0)
 	var halo: MeshInstance3D = MeshInstance3D.new()
 	var q: QuadMesh = QuadMesh.new()
 	q.size = Vector2(3.6, 3.6)
@@ -50,6 +60,13 @@ func build() -> void:
 	halo.position = lamp + Vector3(0.0, 0.0, 0.12)
 	halo.material_override = _paint(preload("res://rooms/shop/halo.gdshader"), {})
 	all.add_child(halo)
+
+
+## 他碎过没有，屋里看得出来。step 是壳的第几段（hero/nums.gd 的 SHELL）：缝腕起，她的影子上少一条，锁底下压着一张她写给自己的纸条；裹躯起，影子整个比猫的淡。
+func wear(step: int) -> void:
+	_her.set_shader_parameter("less", float(step > 0))
+	_her.set_shader_parameter("strong", HER[step])
+	_note.visible = step > 0
 
 
 ## 墨落在哪儿：楼板、窗台、外头的街。

@@ -38,6 +38,7 @@ var _words: Control                  # 这一页的字
 var _t: float = 0.0                  # 打开以后过了几格
 var _laid: bool = false              # 打开的时候纸已经在了
 var _sure: Button                    # 问话里点了就真清掉的那一格
+var _forget: Callable                # 不问了，回到问之前选着的那个
 var _warmer: SubViewport             # 先编好着色器用的，编完就扔
 var _cut_for: Array = []             # 照多大的窗口搭的
 var _still: int = 0                  # 窗口有几格没再变了
@@ -116,12 +117,13 @@ func _fit() -> void:
 	_still += 1
 	if _still < 8:
 		return
+	if asking():
+		_forget.call()                   # 重搭出来的是没在问的样子
 	var at: int = _spots().find(get_viewport().gui_get_focus_owner())
 	_build()
 	_cut_for = now
 	var all: Array[Node] = _spots()
-	if at >= 0 and at < all.size():
-		_pick(all[at])
+	_pick(all[at] if at >= 0 and at < all.size() else _first)          # 一个都不选，键盘就挪不动了
 
 
 ## 这一页上选得着的，从头到尾。
@@ -219,9 +221,10 @@ func _ask(col: Container, yes: String) -> Callable:
 			b.disabled = not on
 			b.focus_mode = Control.FOCUS_ALL if on else Control.FOCUS_NONE
 	show_it.call(false)
-	no.pressed.connect(func() -> void:
+	_forget = func() -> void:
 		show_it.call(false)
-		_pick(from[0] if is_instance_valid(from[0]) else _first))
+		_pick(from[0] if is_instance_valid(from[0]) else _first)
+	no.pressed.connect(_forget)
 	return func(say: String, act: Callable) -> void:
 		words.text = say
 		todo[0] = act

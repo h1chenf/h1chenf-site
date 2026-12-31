@@ -41,6 +41,11 @@ func populate() -> void:
 	pass
 
 
+## 他身上的壳换到第 step 段了（0 是裸影，hero/nums.gd 的 SHELL），这间房跟着变什么。开房间、醒来、试玩里调碎过几次，都会叫一声。
+func wear(_step: int) -> void:
+	pass
+
+
 ## 敌人放在脚踩的这一点上。
 func put(foe: Node3D, at: Vector2) -> void:
 	foe.position = Vector3(at.x, at.y, 0.0)

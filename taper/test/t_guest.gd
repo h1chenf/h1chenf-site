@@ -98,20 +98,33 @@ func _begin() -> void:
 
 ## 标题上那句话：写明了要记，不出屏幕、不压着菜单、够大，每个字字体里都有。
 func _title() -> void:
+	await _tells(g.TELL, "标题上写着会记什么")
+	g.loose = true
+	await _tells(g.LOOSE, "没解压就打开的，标题上换成提醒他先解压")
+	g.loose = false
+	m.title.open()
+	await t.ticks(2)
+	t.ok(m.title._first.text == "开始", "空的档，写的是开始", m.title._first.text)
+	var his: String = "C:\\Users\\某人\\AppData\\Local\\Temp"
+	var zipped: Array = [[his + "\\Temp1_烛城_第一章试玩.zip\\烛城\\烛城.exe", his], ["C:/Users/某人/AppData/Local/Temp/Rar$EXa12.34/烛城/烛城.exe", "C:\\Users\\MOURE~1\\AppData\\Local\\Temp"], ["D:/临时/7zO4C2/烛城.exe", "D:\\临时\\"]]
+	var fine: Array = [["C:/Users/某人/Desktop/烛城/烛城.exe", his], ["D:/temp/烛城/烛城.exe", his], ["D:/临时的/烛城/烛城.exe", "D:\\临时"], ["E:/烛城/烛城.exe", ""]]
+	t.ok(zipped.all(func(a: Array) -> bool: return Guest.fleeting(a[0], a[1])) and not fine.any(func(a: Array) -> bool: return Guest.fleeting(a[0], a[1])), "在压缩包里直接双击的认得出来，解压好了的不误报")
+
+
+func _tells(words: String, what: String) -> void:
 	for w: Vector2i in [Vector2i(960, 540), Vector2i(900, 700), Vector2i(2560, 1080), Vector2i(1920, 1080)]:
 		m.get_window().size = w
 		await t.ticks(2)
 		m.title.open()
 		await t.get_tree().process_frame
 		await t.get_tree().process_frame
-		var all: Array[Node] = m.title.find_children("*", "Label", true, false).filter(func(l: Label) -> bool: return l.text == g.TELL)
+		var all: Array[Node] = m.title.find_children("*", "Label", true, false).filter(func(l: Label) -> bool: return l.text == words)
 		var r: Rect2 = all[0].get_global_rect() if all.size() == 1 else Rect2()
 		var hit: bool = m.title._spots().any(func(c: Control) -> bool: return c.get_global_rect().intersects(r))
 		var px: float = m.hud.least(20) * m.get_viewport().get_final_transform().get_scale().y
-		t.ok(all.size() == 1 and Rect2(Vector2.ZERO, m.hud.size).encloses(r) and not hit and px >= 14.9, "窗口 %d×%d，标题上写着会记什么" % [w.x, w.y], [r, hit, px])
-	var lack: Array = Array(g.TELL.split("")).filter(func(c: String) -> bool: return not Page.SONG.has_char(c.unicode_at(0)))
+		t.ok(all.size() == 1 and Rect2(Vector2.ZERO, m.hud.size).encloses(r) and not hit and px >= 14.9, "窗口 %d×%d，%s" % [w.x, w.y, what], [r, hit, px])
+	var lack: Array = Array(words.split("")).filter(func(c: String) -> bool: return not Page.SONG.has_char(c.unicode_at(0)))
 	t.ok(lack.is_empty(), "那句话每个字字体里都有", lack)
-	t.ok(m.title._first.text == "开始", "空的档，写的是开始", m.title._first.text)
 
 
 func _press(k: Key) -> void:

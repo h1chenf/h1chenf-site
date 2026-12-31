@@ -25,7 +25,8 @@ rm -rf "$p/.godot" "$p/给别人试" "$p"/*我挑的.txt            # 只删抄�
 cp "$here/export_presets.cfg" "$here/licenses.gd" "$p/"
 sed -i "s/\"烛城灰模房\"/\"$name\"/; s/^custom_features=\"\"/custom_features=\"$mark\"/" "$p/export_presets.cfg"
 sed -i "s/^config\/version=\"\(.*\)\"/config\/version=\"\1 $(git -C "$root" rev-parse --short HEAD)\"/" "$p/project.godot"         # 流水里写着是哪一版
-"$godot" --headless --path "$p" --import
+bring() { "$godot" --headless --path "$p" --import; }
+bring || bring        # 从头导入，引擎偶尔自己崩一下（二十几回里一回），再来一遍就补齐
 "$godot" --headless --path "$p" --export-release win "$box/$name.exe"
 if [ -n "${LINUX:-}" ]; then "$godot" --headless --path "$p" --export-release linux "$out/$name.x86_64"; fi
 "$godot" --headless --path "$p" -s res://licenses.gd -- "$box/许可证/Godot 和它用到的库.txt"

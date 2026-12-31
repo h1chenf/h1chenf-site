@@ -9,7 +9,7 @@ import numpy as np
 from shapely import constrained_delaunay_triangles
 from shapely import affinity as af
 from shapely.geometry import LineString, Point, Polygon, box as rect
-from shapely.ops import unary_union
+from shapely.ops import polygonize, unary_union
 import chapter1 as K
 from chapter1 import C, box, pole, put, quad, slab
 
@@ -36,16 +36,30 @@ def cells(g):
     return np.concatenate([[list(q.exterior.coords)[:3] for q in constrained_delaunay_triangles(p).geoms] for p in parts(g)])
 
 
+MELT = [(-.5, 1.0), (-.25, .84), (0, .5), (.25, .16), (.5, 0.0)]      # 影子的边怎么化开：离轮廓几成宽、有多浓，从里往外
+
+
 def feather(name, g, wide, at, strong=1.0):
     """一片边上化开的影子。颜色里存的不是颜色，是有多浓。at(x, y) → 三维里的点。"""
-    curve = [(-.5, 1.0), (-.25, .84), (0, .5), (.25, .16), (.5, 0.0)]; was = None
-    for off, a in curve:
+    was = None
+    for off, a in MELT:
         now = g.buffer(off * wide, quad_segs=3).segmentize(.10)
         if was is None: t = cells(now); fine(name, [[at(*v) for v in q] for q in t], np.full(t.shape[:2] + (3,), a * strong))
         else:
             old, b = was; edge = unary_union([p.boundary for p in parts(old)]); t = cells(now.difference(old)); v = [[strong * (b if edge.distance(Point(p)) < 1e-6 else a) for p in q] for q in t]
             fine(name, [[at(*p) for p in q] for q in t], np.repeat(np.array(v)[:, :, None], 3, 2))
         was = now, a
+
+
+def cast(name, layers, less, at):
+    """几片叠在一起的影子，合成一层：叠着的地方取浓的那片，整个变淡的时候才不会一圈深一圈浅。layers 是 [(轮廓, 边上化开多宽)]。
+    有多浓存在红里；less 是以后要从里头抽掉的一条，抽掉以后各处还剩几成存在绿里，抽不抽由 rooms/shop/shade.gdshader 管。"""
+    rings = lambda g, w: [g.buffer(o * w, quad_segs=3).segmentize(.10) for o, _ in MELT]
+    level = lambda g, w: lambda p: float(np.interp(g.boundary.distance(p) * (-1 if g.contains(p) else 1), [o * w for o, _ in MELT], [a for _, a in MELT]))
+    dark, gone = [level(*l) for l in layers], level(less, .018); lines = [r.boundary for l in layers + [(less, .018)] for r in rings(*l) if not r.is_empty]
+    for f in polygonize(unary_union(lines)):
+        if max(d(f.representative_point()) for d in dark) <= 0: continue
+        t = cells(f); v = [[(max(d(q) for d in dark), 1 - gone(q), 0) for q in map(Point, k)] for k in t]; fine(name, [[at(*p) for p in k] for k in t], v)
 
 
 # ───────── 她和猫 ─────────
@@ -85,6 +99,11 @@ def her_shade():
     d = her(); big = unary_union([d[k] for k in ("torso", "head", "hair", "knot", "upper")]).buffer(.016).buffer(-.016)                          # 嘴唇那样的小缺口填平，不然边一化开像一排牙
     return big, unary_union([d["wrap"], d["hand"]]), unary_union([d["pin"], d["needle"]])
 
+def her_strand():
+    """他头一次碎，她从自己影子上抽掉的那一条：从肩膀顶上直直地切到底，肩膀那道边也切断，露出后头的墙，别处照样黑（docs/02「两只钟」）。
+    样子是主美定的：弯的、两头尖的、肩膀没切断的，都会看成一根白辫子或者一条带子。上头停在髻和簪子底下，别碰着它们。选档那一页也用它，跟 her() 一个原点。"""
+    return rect(.151, .36, .185, 1.050)
+
 def cat():
     """猫「螺丝」朝着灯蹲着：背弓着，肚子一直到台子上，尾巴搭在身后，尖儿翘着。原点在肚子正下方，往下多做五厘米，藏在台子里。轮廓也是跟选档那一页共用的。"""
     return dict(body=curve((-.158, -.05), (-.166, .010), (-.150, .040), (-.140, .085), (-.128, .130), (-.075, .170), (-.030, .198), (.030, .222), (.088, .212), (.134, .172), (.160, .110), (.170, .045), (.166, -.05)),
@@ -108,8 +127,7 @@ def people():
     figure(her(), dict(legs=dark, torso=C(.098, .100, .118), skirt=C(.168, .148, .124), neck=C(.205, .168, .134), head=C(.265, .214, .166), knot=dark * .95, hair=dark * .95, pin=BRASS * .85, keys=BRASS * .62, upper=C(.112, .114, .132), needle=dark, wrap=C(.46, .42, .36), hand=dark * .8), *SEAT)
     K.GROUP[0] = "cat"; figure(cat(), dict(body=dark * 1.05, tail=dark * 1.5, head=dark * 1.15), *CAT)
     at = lambda g, x, y, s: af.translate(af.scale(g.simplify(.0015 if g.area > .05 else .0006), s, s, origin=(0, 0)), x, y); on = lambda x, y: (x, y, BACK + .012)
-    big, hand, fine_ = her_shade(); fine_ = fine_.difference(unary_union([big, hand]).buffer(-.006)); hand = hand.difference(big.buffer(-.012))                 # 叠着的地方只留一份，不然化开的、变淡的地方看得出来叠了两层
-    for g, wide in ((big, .050), (hand, .024), (fine_, .014)): feather("shade_her", at(g, *HER_SHADE), wide, on)                                    # 身子往下化进墙里，在 rooms/shop/shop_room.gd 的 fade
+    cast("shade_her", [(at(g, *HER_SHADE), wide) for g, wide in zip(her_shade(), (.050, .024, .014))], at(her_strand(), *HER_SHADE), on)              # 身子往下化进墙里，在 rooms/shop/shop_room.gd 的 fade；抽没抽掉那一条也在那儿管
     feather("shade_cat", at(cat_shade(), *CAT_SHADE), .055, on)
 
 
@@ -162,7 +180,12 @@ def things():
     slab(unary_union([up(-.99, .0, -.83, .10), LineString([(-.965, t + .10), (-.965, t + .155), (-.90, t + .175), (-.868, t + .15)]).buffer(.010)]).difference(up(-.955, .025, -.875, .078)), z, z - .05, BRASS * .80)       # 拆了一半的铜锁：锁梁拔出来，里头空着
     slab(up(-.80, 0, -.735, .012), z, z, BRASS * .7, side=False); slab(LineString([(-.72 + .008 * i, t + .010 + .018 * (i % 2)) for i in range(9)]).buffer(.004), z, z, BRASS * .8, side=False)          # 锁舌、小铜簧
     slab(LineString([(-.60, t + .012), (-.44, t + .020)]).buffer(.007), z, z, C(.30, .29, .27), side=False); slab(LineString([(-.655, t + .011), (-.60, t + .012)]).buffer(.014), z, z, WOOD * 1.3, side=False)                         # 锉刀
-    x, y = LAMP[0], t; q = z - .08                                                                                                           # 油灯：盏、柱、座
+    # 她写给自己的纸条：压在锁底下，半截搭在台沿外头，朝着镜头。头一次碎了以后才摆出来（shop_room.gd 的 wear）。比后头的墙亮一截，边才清楚
+    K.GROUP[0] = "note"; a, b = (-.974, -.846), (-.962, -.838); y1, z1 = t - .188, zf + .012; ink = C(.215, .172, .130); pale = lambda k: C(.835, .722, .552) * k
+    quad((a[0], t + .004, z), (a[1], t + .004, z), (a[1], t + .004, zf + .006), (a[0], t + .004, zf + .006), pale(1.0)); blend("note", (b[0], y1, z1), (b[1], y1 + .010, z1), (a[1], t + .004, zf + .006), (a[0], t + .004, zf + .006), pale(.94), pale(.94), pale(1.0), pale(1.0))
+    for i, (x, n) in enumerate(((-.874, 6), (-.904, 5))):                                                                                    # 竖着两行小字，远看是两道墨
+        for k in range(n): y = t - .028 - .0225 * k; slab(rect(x - .0072 + .0018 * (k % 2) + .008 * (t - y), y - .0165 + .0035 * ((k + i) % 3 == 0), x + .0066 + .008 * (t - y), y), z1 + .002, z1 + .002, ink, side=False)
+    K.GROUP[0] = "flat"; x, y = LAMP[0], t; q = z - .08                                                                                      # 油灯：盏、柱、座
     slab(unary_union([Polygon([(x - .085, y), (x + .085, y), (x + .06, y + .025), (x - .06, y + .025)]), rect(x - .013, y, x + .013, y + .17), ring(x, y + .085, .024), Polygon([(x - .030, y + .165), (x + .030, y + .165), (x + .082, y + .225), (x - .100, y + .225)]), LineString([(x + .072, y + .21), (x + .115, y + .17), (x + .085, y + .12), (x + .02, y + .13)]).buffer(.007)]), q, q - .03, BRASS * .62)
     slab(rect(x - .100, y + .219, x + .082, y + .227), q + .002, q, C(.98, .78, .46), side=False)
     fl = lambda k: Polygon([(x - .012 * k, y + .222), (x - .023 * k, y + .252), (x - .015 * k, y + .29), (x + .002, y + .29 + .052 * k), (x + .018 * k, y + .285), (x + .023 * k, y + .250), (x + .012 * k, y + .222)]); slab(fl(1.25), q + .004, q, C(1.0, .80, .42), side=False); slab(fl(.75), q + .006, q, C(1.0, .95, .80), side=False)
@@ -193,9 +216,9 @@ def outside():
 
 
 def section():
-    """剖开的那一刀：墙、楼板、楼上，全是黑的，把亮的那一格框起来。"""
+    """剖开的那一刀：墙、楼板、楼上，全是黑的，把亮的那一格框起来。一块块互相压着一点边，不然缝里会漏一两个亮点。"""
     K.GROUP[0] = "flat"; z = FRONT; far = 14.0
-    slab(rect(-far, -far, W + .10, STREET - .03), z, z, CUT, side=False); slab(rect(-far, STREET - .03, -W, far), z, z, CUT, side=False); slab(rect(-W, H, W + .10, far), z, z, CUT, side=False); slab(rect(W, H, W + .60, far), z, z, CUT, side=False)
+    slab(rect(-far, -far, W + .10, STREET - .03), z, z, CUT, side=False); slab(rect(-far, STREET - .08, -W, far), z, z, CUT, side=False); slab(rect(-W - .05, H, W + .10, far), z, z, CUT, side=False); slab(rect(W, H, W + .60, far), z, z, CUT, side=False)
     slab(rect(W + .10, -far, far, STREET - .03), z, z, CUT, side=False); slab(rect(W, -.13, W + .10, SILL - .07), z, z, CUT * 1.2, side=False); slab(rect(W, TOP, W + .10, H), z, z, CUT * 1.2, side=False)
     slab(Polygon([(W + .60, H + 2.25), (W + 1.62, H + 1.86), (W + 1.66, H + 2.02), (W + .60, H + 2.9)]), z, z, CUT, side=False)                                # 檐
     for x in np.linspace(-W + .16, W - .02, 6): slab(rect(x - .10, STREET + .12, x + .10, -.13), z, z, CUT, side=False); slab(rect(x - .19, STREET - .03, x + .19, STREET + .13), z, z, CUT, side=False)             # 吊脚柱和垫的石头

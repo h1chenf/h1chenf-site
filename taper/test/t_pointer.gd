@@ -20,6 +20,7 @@ func run(test: Node) -> void:
 	await _settings()
 	await _windows()
 	await _tries()
+	await _settling()
 	m.pause.spread = fold
 	m.hud.teach.with_pad = false                        # 上头推过摇杆，不还回去，后头的自检以为他拿着手柄
 	m.get_window().size = big
@@ -147,6 +148,21 @@ func _mid_of(c: Control) -> Vector2:
 
 
 ## 鼠标挪到这儿，这一下挪了多远。
+## 游戏一开就把窗口改成屏幕六成大、挪到正中：鼠标没动，Windows 也报一回“挪了一大截”，那一下不算。
+func _settling() -> void:
+	m.pause.open()
+	m.get_window().size = Vector2i(1600, 900)
+	await t.ticks(3)
+	_move(_mid_of(_button("退出")), 120.0)
+	t.ok(not m.pointer.out and _lit() == [_button("接着玩")], "窗口自己换了大小，跟着报的那一下不算他动了鼠标，指针不出来，也不选中压着的那一行", _lit())
+	await t.ticks(45)
+	_move(_mid_of(_button("退出")), 40.0)
+	t.ok(m.pointer.out and _lit() == [_button("退出")], "窗口定下来以后，动了鼠标照样出来", _lit())
+	m.pause.close()
+	m.get_window().size = Vector2i(1920, 1080)
+	await t.ticks(4)
+
+
 func _move(at: Vector2, far: float) -> void:
 	var e: InputEventMouseMotion = InputEventMouseMotion.new()
 	e.position = at
