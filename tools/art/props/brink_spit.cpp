@@ -4,12 +4,13 @@
 // 头一版是一条弯弯的长泥滩，头上一块石头，看着像趴着一条鳄鱼。长条的一头粗一头细、头上再搁个疙瘩，都会看成活物，别再那么摆。
 #define VERGE_TOP 0.06f
 #define VERGE_LEN 4.0f
-#define VERGE_BOX {{-0.05f, -0.74f, 0.88f}, {VERGE_LEN + 0.05f, VERGE_TOP, 3.25f}}
+#define VERGE_BOX {{-0.05f, -0.74f, 0.88f}, {VERGE_LEN + 0.05f, VERGE_TOP, 3.80f}}
 static const int VAR = 33;
 #include "core.hpp"
 #include "block.hpp"
 #include "strand.hpp"
 #include "brink.hpp"
+#include "brink_bits.hpp"
 // 一片滩：正中、半长半宽、往哪边斜、顶多高、边上那道小坎多高
 struct shoal { float x, z, a, b, turn, top, lip; };
 static const shoal BAR[] = {{0.98f, 1.28f, 0.98f, 0.46f, -0.16f, -0.200f, 0.036f}, {2.44f, 1.98f, 0.84f, 0.26f, 0.12f, -0.258f, 0.020f}, {3.28f, 2.72f, 0.42f, 0.16f, -0.10f, -0.286f, 0.0f}, {1.26f, 2.56f, 0.34f, 0.11f, 0.05f, -0.294f, 0.0f}};
@@ -17,8 +18,8 @@ static const int BARS = 4;
 static inline float reach(const shoal& q, float u, float v) { const float dx = u - q.x, dz = v - q.z, c = std::cos(q.turn), s = std::sin(q.turn); return std::hypot((c * dx + s * dz) / q.a, (-s * dx + c * dz) / q.b); }
 static float LAND(float x, float z, float y) {
 	const float u = x + 0.10f * gn(V(x * 1.7f, 0.5f, z * 1.7f), 3301) + 0.035f * gn(V(x * 6.0f, 0.5f, z * 6.0f), 3302), v = z + 0.07f * gn(V(x * 2.0f, 4.5f, z * 2.0f), 3303) + 0.025f * gn(V(x * 7.0f, 4.5f, z * 7.0f), 3304);
-	float h = y;
-	for (int i = 0; i < BARS; i++) { const float r = reach(BAR[i], u, v); h = std::fmax(h, BAR[i].top - 0.018f * r * r - BAR[i].lip * step01(0.78f, 0.90f, r) - 0.42f * sqr(sat((r - 0.94f) / 0.95f))); }
+	float h = std::fmax(y, apron(x, z, std::hypot((x - 2.10f) / 2.75f, (z - 0.92f) / 3.05f), 3350));
+	for (int i = 0; i < BARS; i++) { const float r = reach(BAR[i], u, v); float t = BAR[i].top - 0.018f * r * r - BAR[i].lip * step01(0.78f, 0.90f, r) - 0.42f * sqr(sat((r - 0.94f) / 0.95f)); if (t < -0.325f) t = -0.325f + (i < 2 ? 0.34f : 0.15f) * (t + 0.325f) + (0.034f * gn(V(x * 3.1f, i * 2.7f, z * 3.1f), 3351) + 0.014f * gn(V(x * 8.0f, i * 2.7f, z * 8.0f), 3352) - 0.012f) * step01(0.0f, 0.10f, -0.325f - t); h = std::fmax(h, t); }          // 水线以下的坡放缓到三成：水低一拃的地方，露出来的是滩，不是乌龟背
 	return h + 0.013f * gn(V(x * 3.0f, 0.5f, z * 3.0f), 3306) * step01(-0.5f, -0.3f, h) + 0.005f * gn(V(x * 8.0f, 0.5f, z * 8.0f), 3307);
 }
 static const float STONE_LIT = 0.72f;

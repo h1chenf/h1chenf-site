@@ -8,6 +8,12 @@ template <class F> static inline void crumbs(std::vector<block>& q, int n, int s
 		drop_stone(q, x, z, V(r * (1.0f + 0.5f * rnd1(i, s + 3)), r * (0.50f + 0.35f * rnd1(i, s + 4)), r), 6.28f * rnd1(i, s + 5), 0.4f * (rnd1(i, s + 6) - 0.5f), 0.4f * (rnd1(i, s + 7) - 0.5f), s * 3 + 100 + i, 0.30f + 0.22f * rnd1(i, s + 8), 0.60f + 0.32f * rnd1(i, s + 9), 1.0f, 2, i % 3 ? 0.0f : 0.012f);
 	}
 }
+// 水底下一片缓缓的泥底子，把几个滩头连起来：水再低一拃（村街那边在路面往下 0.46），露出来的是一片连着的滩，不是一个个圆鼓包。水在 0.31 的地方它全在水底下，看不见
+// q：离滩心多远，0.5 以内是平的，1.15 就没了
+static inline float apron(float x, float z, float q, int s) {
+	q += 0.20f * gn(V(x * 1.3f, 0.5f, z * 1.3f), s) + 0.07f * gn(V(x * 4.2f, 0.5f, z * 4.2f), s + 1);
+	return mix(-0.364f, -0.62f, step01(0.50f, 1.15f, q)) + 0.020f * gn(V(x * 2.6f, 0.5f, z * 2.6f), s + 2) + 0.009f * gn(V(x * 8.0f, 0.5f, z * 8.0f), s + 3);
+}
 #ifdef NO_EXTRA
 static float extra(v3, int* k) { *k = 10; return 9.0f; }
 static float extra_skin(v3, float d, int) { return d; }

@@ -22,7 +22,7 @@ static inline float mud_(float x, float z) {
 	return h;
 }
 static float LAND(float x, float z, float y) {
-	float h = mud_(x, z);
+	float h = std::fmax(mud_(x, z), apron(x, z, std::hypot(std::fmax(std::fabs(x - 4.0f) - 2.9f, 0.0f) / 1.15f, (z - 0.92f) / 1.60f), 13430));
 	const float g = h / 0.026f + 0.5f * gn(V(x * 0.9f, 0.5f, z * 0.9f), 13405), f = g - std::floor(g); h += 0.0085f * (step01(0.62f, 0.98f, f) - f) * step01(-0.44f, -0.36f, h);          // 水退一回留一道印
 	return std::fmax(y, h) + 0.014f * gn(V(x * 2.6f, 0.5f, z * 2.6f), 13406) + 0.005f * gn(V(x * 9.0f, 0.5f, z * 9.0f), 13407);
 }
