@@ -1,5 +1,5 @@
 {
- "land": {"water": -0.2, "water_z": [-5.2, 0.6], "mirror": 3.5},
+ "land": {"water": -0.2, "water_z": [-5.2, 0.6], "mirror": 7.0},
  "air": {"beams": [
    {"from": [0.7, 12.0, 0.1], "to": [-0.02, 0.0, -0.75], "power": 25.0, "wide": 8.6, "fall": 3.0, "shaft": 2000.0, "gloss": 0.0, "soft": 0.8, "dry": true},
    {"from": [0.1, 0.35, -0.6], "to": [3.9, 4.6, -1.4], "power": 0.78, "wide": 30, "soft": 1.0, "shaft": 0.0, "dry": true, "gloss": 0.1},
@@ -15,9 +15,9 @@
  ],
  "water": [],
  "items": [
-  {"glb": "@MODELS@/zc_shaft_deck.glb", "tex": "@TEX@", "at": [0, 7.0, 0], "damp": 1, "wet": 0.3, "grain": {"tex": "@TEX@/zc_grain_dark_rock_02.png", "tile": 2.0, "bump": 0.6, "tone": 0.5}, "lift": 0.35, "shadow": false},
-  {"glb": "@MODELS@/zc_ladder_well.glb", "tex": "@TEX@", "at": [0, 0, 0], "damp": 1, "wet": 0.3, "grain": {"tex": "@TEX@/zc_grain_dark_rock_02.png", "tile": 2.0, "bump": 0.6, "tone": 0.5}, "lift": 0.5, "piece": "zc_ladder_well_a"},
-  {"glb": "@MODELS@/zc_ladder_well.glb", "tex": "@TEX@", "at": [0, 0, 0], "damp": 1, "wet": 0.3, "grain": {"tex": "@TEX@/zc_grain_dark_rock_02.png", "tile": 2.0, "bump": 0.6, "tone": 0.5}, "lift": 0.5, "piece": "zc_ladder_well_b"},
+  {"glb": "@MODELS@/zc_shaft_deck.glb", "tex": "@TEX@", "at": [0, 7.0, 0], "damp": 1, "wet": 0.4, "grain": {"tex": "@TEX@/zc_grain_dark_rock_02.png", "tile": 2.0, "bump": 0.6, "tone": 0.5}, "lift": 0.8, "shadow": false},
+  {"glb": "@MODELS@/zc_ladder_well.glb", "tex": "@TEX@", "at": [0, 0, 0], "damp": 1, "wet": 0.4, "grain": {"tex": "@TEX@/zc_grain_dark_rock_02.png", "tile": 2.0, "bump": 0.6, "tone": 0.5}, "lift": 0.7, "piece": "zc_ladder_well_a"},
+  {"glb": "@MODELS@/zc_ladder_well.glb", "tex": "@TEX@", "at": [0, 0, 0], "damp": 1, "wet": 0.4, "grain": {"tex": "@TEX@/zc_grain_dark_rock_02.png", "tile": 2.0, "bump": 0.6, "tone": 0.5}, "lift": 0.7, "piece": "zc_ladder_well_b"},
   {"glb": "@MODELS@/zc_well_foot.glb", "tex": "@TEX@", "at": [0, 0, 0], "damp": 1, "wet": 0.6, "grain": {"tex": "@TEX@/zc_grain_dark_rock_02.png", "tile": 2.0, "bump": 0.6, "tone": 0.5}},
   {"glb": "@MODELS@/zc_well_foot_belly.glb", "tex": "@TEX@", "at": [0, 0, 0], "damp": 1, "wet": 0.6, "grain": {"tex": "@TEX@/zc_grain_dark_rock_02.png", "tile": 2.0, "bump": 0.6, "tone": 0.5}},
   {"glb": "@MODELS@/zc_well_heap.glb", "tex": "@TEX@", "at": [3.1, 0, 0], "damp": 1, "wet": 0.6, "grain": {"tex": "@TEX@/zc_grain_dark_rock_02.png", "tile": 2.0, "bump": 0.6, "tone": 0.5}},

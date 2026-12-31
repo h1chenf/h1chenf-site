@@ -14,7 +14,8 @@ static float slot(float s, float y);
 static float flow_(v3 p, on_mite* at = nullptr);
 #define GROWN(p) flow_(p)
 #define MORE(p, d) smin(d, flow_(p), 0.022f)
-#define SEEP(s, y) (0.55f * step01(2.75f, 2.55f, y) * step01(0.7f, 1.6f, y) * step01(-2.0f, -1.1f, s) * step01(1.7f, 0.8f, s) + 0.25f * step01(2.9f, 2.6f, y))
+static float runs_to(float s);
+#define SEEP(s, y) (0.55f * step01(2.75f, 2.55f, y) * step01(runs_to(s), runs_to(s) + 0.9f, y) * step01(-2.0f, -1.1f, s) * step01(1.7f, 0.8f, s) + 0.25f * step01(2.9f, 2.6f, y))
 #define CRACKS {norm(V(0.94f, 0.20f, 0.2f)), 0.62f, 0.06f, 0.8f, 146}
 #define OVER_SKIN(p, old) over_skin(p, old)
 #define OVER_PAINT(c, p, n, ao, edge) over_paint(c, p, n, ao, edge)
@@ -27,20 +28,23 @@ static float slot(float s, float y) {
 	return deep * (e > 0 ? step01(up, up * 0.45f, e) : std::sqrt(sat(1.0f + e / dn))) - 0.030f * bell(e + 0.07f, 0.030f) * step01(-0.1f, 0.2f, gn(V(u * 2.4f, y * 3.0f, 0.3f), 385));          // 槽里夹着一片硬的，没蚀掉
 }
 // 流石：从横槽里漫出来，翻过槽的下沿往下铺。左边一层短的压在一层长的上头，右边单独淌下来窄窄一绺；短的那层沿是断的，长短不齐，底下垂着尖；长的那两绺没有沿，越往下越薄，往两旁化进墙里
+static float runs_to(float s) { return 0.75f - 1.5f * step01(-0.02f, 0.30f, gn(V(s * 2.6f, 0.3f, 4.1f), 987)); }          // 水往下洇到多低：多数到膝盖高就干了，有几道一直淌到台子后头
 struct tier_ { float top, rim, r0, r1, s, wide, out; int flutes; float tilt; };      // 顶、沿多高，顶上和沿上多粗，正中在哪，左右、往外各撑几成
 static const tier_ T[] = {{2.74f, 1.92f, 0.14f, 0.50f, -0.70f, 1.10f, 1.00f, 11, 0.34f}, {2.30f, 1.12f, 0.18f, 0.76f, -0.26f, 1.20f, 0.72f, 14, -0.22f}, {2.70f, 1.46f, 0.08f, 0.27f, 0.98f, 1.00f, 0.95f, 8, 0.30f}};
 static float flow_(v3 p, on_mite* at) {
 	if (at) *at = {0, 0, 9, 1, 0, 0, 0};
-	if (p.y > 3.0f || p.y < 0.4f) return 0.5f;
+	if (p.y > 3.0f || p.y < -0.10f) return 0.5f;
 	const spot q = inner(p); float d = 0.5f;
 	for (int i = 0; i < 3; i++) {
 		const tier_& b = T[i];
 		// 底下没有一道沿：过了 rim 就一边往两旁铺开、一边薄下去，化进墙里。有一道齐齐的下边，远看就是墙上晾着一条毛巾（主美）
 		const bool melts = true; const float hem = b.rim + b.tilt * (q.s - b.s) + 0.20f * gn(V(q.s * 2.4f, i * 2.1f, 0.4f), 984) + 0.06f * gn(V(q.s * 8.0f, i * 2.1f, 0.4f), 985);
-		const float low = melts ? sat((hem + (i ? 0.62f : 0.40f) - p.y) / ((i ? 1.18f : 0.74f) + (i ? 0.30f : 0.16f) * gn(V(q.s * 3.1f, i * 1.7f, 1.4f), 986))) : 0.0f, thin_out = low * low * (3.0f - 2.0f * low);
-		const float wide = b.wide * (1.0f + 0.70f * low * low * (1.6f - 0.6f * low)), out = mix(b.out * (melts ? mix(1.0f, 0.72f, step01(b.top - 0.3f, hem + 0.5f, p.y)) : 1.0f), 0.085f / b.r1, thin_out);
+		const float run = (hem + (i ? 0.62f : 0.40f) - p.y) / ((i ? 1.18f : 0.74f) + (i ? 0.30f : 0.16f) * gn(V(q.s * 3.1f, i * 1.7f, 1.4f), 986)), low = melts ? sat(run) : 0.0f, thin_out = low * low * (3.0f - 2.0f * low);
+		// 薄到底以后再一点一点沉进墙里，有的绺早、有的绺晚：一刀切在一个高度上，墙上就多一道横线
+		const float gone = std::fmax(step01(0.90f, 1.35f, run + 0.42f * gn(V(q.s * 2.2f, i * 1.3f, 6.1f), 988) + 0.18f * gn(V(q.s * 7.5f, i * 1.3f, 6.1f), 989)), step01(0.24f, 0.03f, p.y));
+		const float wide = b.wide * (1.0f + 0.70f * low * low * (1.6f - 0.6f * low)), out = mix(b.out * (melts ? mix(1.0f, 0.72f, step01(b.top - 0.3f, hem + 0.5f, p.y)) : 1.0f), mix(0.085f, 0.036f, gone) / b.r1, thin_out);
 		const float es = (q.s - b.s) / wide, ez = (0.10f - q.d) / out, r = std::sqrt(es * es + ez * ez), k = std::fmin(wide, out) * 0.75f;
-		const float far = std::fmax(r - 1.35f * b.r1, b.rim - (melts ? 1.4f : 0.62f) - p.y); if (far > 0.10f) { d = std::fmin(d, far * 0.7f * std::fmin(1.0f, out + 0.3f)); continue; }
+		const float far = std::fmax(r - 1.35f * b.r1, b.rim - (melts ? 1.6f : 0.62f) - p.y); if (far > 0.10f) { d = std::fmin(d, far * 0.7f * std::fmin(1.0f, out + 0.3f)); continue; }
 		const float a = std::atan2(ez, es), ca = std::cos(a), sa = std::sin(a); const int M = b.flutes, s = 971 + i;
 		const float w = a * M / 6.2831853f + 1.20f * gn(V(ca * 2.4f, p.y * 0.8f + i * 3.0f, sa * 2.4f), 975) + 0.28f * gn(V(ca * 5.0f, p.y * 2.8f + i * 3.0f, sa * 5.0f), 976) + rnd1(i, 977);
 		float bowl; int j; const float groove = flute(w, M, s, &bowl, &j) * 0.92f * 6.2831853f * b.r1 / M * (1.0f - 0.85f * thin_out), luck = rnd1(j, s + 10);

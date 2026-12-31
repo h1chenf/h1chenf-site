@@ -5,7 +5,7 @@
    {"from": [1.0, 4.0, 8.5], "to": [2.8, 4.4, 1.0], "power": 0.4, "wide": 22, "soft": 1.0, "shaft": 0.0, "dry": true, "gloss": 0.2},
    {"from": [0.2, 4.4, 8.0], "to": [-2.6, 3.0, 1.0], "power": 0.6, "wide": 30, "soft": 1.0, "shaft": 0.0, "dry": true, "gloss": 0.2},
    {"from": [9.0, 13.0, -6.0], "to": [7.2, 0.0, -4.6], "power": 9.0, "wide": 18, "shaft": 5.0, "gloss": 0.05, "soft": 1.0},
-   {"from": [8.4, 3.5, 0.3], "to": [3.6, 0.5, -0.9], "power": 8.5, "wide": 24, "shaft": 1.6, "fall": 1.3, "gloss": 0.05, "soft": 1.0, "dry": true}
+   {"from": [8.4, 3.5, 0.3], "to": [3.6, 0.4, -0.9], "power": 9.0, "wide": 20, "shaft": 1.6, "fall": 1.3, "gloss": 0.05, "soft": 1.0, "dry": true}
   ], "beam": [0.0, -1.4], "haze": 0.045, "fog_z": [-6.0, 0.6], "low": 0.018, "spill": 0.3, "spill_fog": 0.3, "spill_far": 20.0, "spill_y": 5.0, "spill_gloss": 0.2},
  "rocks": [
   [-9.2, 2.8, -1.1, 10.6, 26, 3.8, 5, 0.3],
@@ -30,6 +30,7 @@
   {"glb": "@MODELS@/zc_well_solid_rift.glb", "tex": "@TEX@", "at": [6.06, 5.62, 0.22], "damp": 1, "wet": 0.6, "grain": {"tex": "@TEX@/zc_grain_dark_rock_02.png", "tile": 2.0, "bump": 0.6, "tone": 0.5}},
   {"glb": "@MODELS@/zc_roof_slope.glb", "tex": "@TEX@", "at": [10.0, -0.1, -0.3], "damp": 1, "wet": 0.2, "grain": {"tex": "@TEX@/zc_grain_dark_rock_02.png", "tile": 2.0, "bump": 0.6, "tone": 0.5}},
   {"glb": "@MODELS@/zc_rim_shelf.glb", "tex": "@TEX@", "at": [7.4, 0.06, 0.0], "damp": 1, "wet": 0.6, "grain": {"tex": "@TEX@/zc_grain_dark_rock_02.png", "tile": 2.0, "bump": 0.6, "tone": 0.5}},
+  {"glb": "@MODELS@/zc_rim_shelf_bay.glb", "tex": "@TEX@", "at": [11.3, 0.03, -0.2], "damp": 1, "wet": 0.6, "grain": {"tex": "@TEX@/zc_grain_dark_rock_02.png", "tile": 2.0, "bump": 0.6, "tone": 0.5}},
   {"glb": "@MODELS@/zc_rock_drop.glb", "tex": "@TEX@", "at": [9.5, 0.05, -1.3], "damp": 1, "wet": 0.6, "grain": {"tex": "@TEX@/zc_grain_dark_rock_02.png", "tile": 2.0, "bump": 0.6, "tone": 0.5}, "flip": true}
  ],
  "shots": [

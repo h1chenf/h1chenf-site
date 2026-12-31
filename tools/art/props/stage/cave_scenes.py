@@ -109,14 +109,14 @@ S['cave_well2'] = {**W2, "items": shaft(-5.62, ('pick', 1), ('seep', 0), ('shift
 W4 = json.loads(json.dumps(WELL)); W4["air"].update({"fog_z": [-6.0, 0.6], "haze": 0.045, "spill": 0.30})
 W4["air"]["beams"][0].update({"power": 6.4}); W4["air"]["beams"][1].update({"from": [1.0, 4.0, 8.5], "to": [2.8, 4.4, 1.0], "power": 0.40, "wide": 22})
 W4["air"]["beams"] += [{"from": [9.0, 13.0, -6.0], "to": [7.2, 0.0, -4.6], "power": 9.0, "wide": 18, "shaft": 5.0, "gloss": 0.05, "soft": 1.0},          # 隔壁那间洞：一片灰雾，衬出斜着压下来的洞顶
-    {"from": [8.4, 3.5, 0.3], "to": [3.6, 0.5, -0.9], "power": 8.5, "wide": 24, "shaft": 1.6, "fall": 1.3, "gloss": 0.05, "soft": 1.0, "dry": True}]          # 灰光从出口斜着伸进道里，道顶把它切成一条斜线
+    {"from": [8.4, 3.5, 0.3], "to": [3.6, 0.4, -0.9], "power": 9.0, "wide": 20, "shaft": 1.6, "fall": 1.3, "gloss": 0.05, "soft": 1.0, "dry": True}]          # 灰光从出口斜着伸进道里，道顶把它切成一条斜线
 W4["rocks"] = [[-9.2, 2.8, -1.1, 10.6, 26, 3.8, 5, 0.3], [9.8, -5.9, -1.6, 11.8, 11.4, 5.4, 9, 0.3], [13.4, 11.6, -1.6, 12.0, 11.6, 5.4, 12, 0.3], [15.6, 3.0, -2.0, 6.0, 12, 6.0, 21, 0.4], [9.0, 3.0, -7.4, 16, 14, 1.4, 15, 0.3]]
 S['cave_door'] = {**W4, "items": shaft(-5.62, ('pick', 1), ('door', 0), ('shift', 0)) + [it('zc_shaft_deck', 0, y, 0, wet=0.4, flip=True) for y in (0.0, 5.62)] + [it('zc_shaft_ladder', -1.12, y, 0, wet=0.4, flip=True) for y in (-5.62, 0.0)]
-    + solids(-5.62, 3, right=(1,)) + [it('zc_roof_slope', 10.0, -0.1, -0.3, wet=0.2), it('zc_rim_shelf', 7.4, 0.06, 0.0), it('zc_rock_drop', 9.5, 0.05, -1.3, flip=True)],
+    + solids(-5.62, 3, right=(1,)) + [it('zc_roof_slope', 10.0, -0.1, -0.3, wet=0.2), it('zc_rim_shelf', 7.4, 0.06, 0.0), it('zc_rim_shelf_bay', 11.3, 0.03, -0.2), it('zc_rock_drop', 9.5, 0.05, -1.3, flip=True)],
     "shots": [{"name": "door_play", "view": 10.5, "at": [3.1, 0, 0], "hero": [0.75, 0.0], "foot": 0.24}, {"name": "door_near", "view": 4.6, "at": [3.3, 0, 0], "hero": [0.75, 0.0], "foot": 0.16, "dof": False}]}
 # 井底：一根光从脖子里直直落下来。灯放低，脖子里窄而亮，往下散开就淡了，最亮的只留地上那一摊；肚子靠地上那一摊返上来的光，只露个边
 FOOT_TOP = 7.02
-FOOT = {"land": {"water": -0.20, "water_z": [-5.2, 0.60], "mirror": 3.5}, "air": air([
+FOOT = {"land": {"water": -0.20, "water_z": [-5.2, 0.60], "mirror": 7.0}, "air": air([
     {"from": [0.70, 12.0, 0.1], "to": [-0.02, 0.0, -0.75], "power": 25.0, "wide": 8.6, "fall": 3.0, "shaft": 2000.0, "gloss": 0.0, "soft": 0.8, "dry": True},          # 这一盏只管那根光柱，几乎不照东西；照亮地上那一摊的是最后一盏，跟天光一样不分远近，不然脖子里的木头全照白了
     {"from": [0.1, 0.35, -0.6], "to": [3.9, 4.6, -1.4], "power": 0.78, "wide": 30, "soft": 1.0, "shaft": 0.0, "dry": True, "gloss": 0.1},
     {"from": [-0.2, 0.35, -0.6], "to": [-3.0, 3.6, -1.6], "power": 0.50, "wide": 34, "soft": 1.0, "shaft": 0.0, "dry": True, "gloss": 0.1},
@@ -124,14 +124,14 @@ FOOT = {"land": {"water": -0.20, "water_z": [-5.2, 0.60], "mirror": 3.5}, "air":
     {"from": [-0.5, 3.0, 1.0], "to": [2.2, 0.8, -0.5], "power": 1.3, "wide": 17, "soft": 1.0, "shaft": 0.0, "dry": True, "gloss": 0.1},
     {"from": [0.70, 12.0, 0.1], "to": [-0.02, 0.0, -0.75], "power": 2.5, "wide": 8.6, "fall": 0.5, "shaft": 0.0, "gloss": 0.3, "soft": 0.8}], [-0.05, -0.75], fog_z=[-4.6, 0.3], haze=0.05, thick=[0.86, 1.15], spill=0.3, spill_fog=0.0, spill_gloss=0.25, spill_y=1.3),
     "rocks": [[-11.0, 3.0, -1.6, 10.4, 26, 4.4, 5, 0.3], [15.4, 3.0, -1.6, 10.4, 26, 4.4, 9, 0.3], [0.0, 11.0, -5.2, 26, 10, 3.0, 12, 0.3]], "water": []}
-def broken(p, x=0, y=0, z=0, **k): return it('zc_ladder_well', x, y, z, wet=0.3, lift=0.5, piece='zc_ladder_well_' + p, **k)          # 断梯子四截：a 吊在台子后头，b 掉下来搭在石肩上，c 半沉在水里，d 只剩一根杆
-S['cave_foot'] = {**FOOT, "items": [it('zc_shaft_deck', 0, 7.0, 0, wet=0.3, lift=0.35, shadow=False), broken('a'), broken('b'), it('zc_well_foot', 0, 0, 0), it('zc_well_foot_belly', 0, 0, 0), it('zc_well_heap', 3.1, 0, 0), it('zc_well_pick', 0, FOOT_TOP, 0)] + solids(FOOT_TOP, 1),
+def broken(p, x=0, y=0, z=0, **k): return it('zc_ladder_well', x, y, z, wet=0.4, lift=0.7, piece='zc_ladder_well_' + p, **k)          # 断梯子四截：a 吊在台子后头，b 掉下来搭在石肩上，c 半沉在水里，d 只剩一根杆
+S['cave_foot'] = {**FOOT, "items": [it('zc_shaft_deck', 0, 7.0, 0, wet=0.4, lift=0.8, shadow=False), broken('a'), broken('b'), it('zc_well_foot', 0, 0, 0), it('zc_well_foot_belly', 0, 0, 0), it('zc_well_heap', 3.1, 0, 0), it('zc_well_pick', 0, FOOT_TOP, 0)] + solids(FOOT_TOP, 1),
     "shots": [{"name": "foot_play", "view": 10.5, "at": [3.1, 0, 0], "hero": [-0.55, 0.0], "foot": 0.24}]}
 # 第二个样子：左肩塌过一大块。灯整套左右翻过来用，光柱还是从井口右后上方斜着下来
 B2 = json.loads(json.dumps(FOOT))
 B2["air"]["beams"][1].update({"from": [-0.3, 0.35, -0.6], "to": [-4.2, 4.0, -1.5], "power": 1.5}); B2["air"]["beams"][2].update({"from": [0.2, 0.35, -0.6], "to": [2.8, 3.4, -1.6], "power": 0.7}); B2["air"]["beams"][3].update({"from": [-1.0, 3.4, 9.5], "to": [-2.4, 1.4, 0.8]}); B2["air"]["beams"][4].update({"from": [0.6, 3.0, 1.0], "to": [-2.6, 0.8, -0.5]})
-B2["rocks"] = [[-15.6, 3.0, -1.6, 10.4, 26, 4.4, 5, 0.3], [10.7, 3.0, -1.6, 10.4, 26, 4.4, 9, 0.3], [0.0, 11.0, -5.2, 26, 10, 3.0, 12, 0.3]]
-S['cave_slump'] = {**B2, "items": [it('zc_shaft_deck', 0, 7.0, 0, wet=0.3, lift=0.35, shadow=False, flip=True), broken('a', flip=True), broken('c', -6.5, -0.20, -0.2), broken('d', -2.5, 0.0, 0.95, flip=True, turn=[-45, 0, 17.5]), it('zc_well_slump', 0, 0, 0), it('zc_well_slump_belly', 0, 0, 0), it('zc_well_heap_slab', -3.45, 0, 0), it('zc_well_shift', 0, FOOT_TOP, 0)] + solids(FOOT_TOP, 1),
+B2["land"]["mirror"] = 4.5; B2["rocks"] = [[-15.6, 3.0, -1.6, 10.4, 26, 4.4, 5, 0.3], [10.7, 3.0, -1.6, 10.4, 26, 4.4, 9, 0.3], [0.0, 11.0, -5.2, 26, 10, 3.0, 12, 0.3]]
+S['cave_slump'] = {**B2, "items": [it('zc_shaft_deck', 0, 7.0, 0, wet=0.4, lift=0.8, shadow=False, flip=True), broken('a', flip=True), broken('c', -6.5, -0.20, -0.2), broken('d', -2.5, 0.02, 1.0, flip=True, turn=[126.9, 14.8, -74.5]), it('zc_well_slump', 0, 0, 0), it('zc_well_slump_belly', 0, 0, 0), it('zc_well_heap_slab', -3.45, 0, 0), it('zc_well_shift', 0, FOOT_TOP, 0)] + solids(FOOT_TOP, 1),
     "shots": [{"name": "slump_play", "view": 10.5, "at": [-3.1, 0, 0], "hero": [0.62, 0.0], "left": True, "foot": 0.24}]}
 for k, d in S.items():
     t = text(d); assert json.loads(t) == json.loads(json.dumps(d)); open(OUT + k + '.json', 'w').write(t)
