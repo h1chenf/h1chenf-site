@@ -396,7 +396,7 @@ func jump() -> void:
 		_jump_buf = Nums.JUMP_BUFFER
 		_cut_after = false
 		if is_on_floor() and dodge_t < 0:
-			_jump_buf = Nums.BUFFER_JUMP
+			_jump_buf = maxi(Nums.BUFFER_JUMP, parry_pose + 1)
 			if not mv.is_empty() and _last_cut(mv) - mt < Nums.BUFFER_JUMP:
 				_jump_buf = maxi(_jump_buf, _free() - mt + 2)
 		return
@@ -771,7 +771,7 @@ func attack() -> void:
 		start("chuanlin", int(moves.get_move("chuanlin")["riposte"]), Nums.RIPOSTE_MULT)
 		return
 	if parry_pose > 0:
-		_atk_buf = Nums.BUFFER_HIT          # 架着刀就按了：架住了马上还手，没架着就等刀放下来再砍
+		_atk_buf = maxi(Nums.BUFFER_HIT, parry_pose + 1)          # 架着刀就按了：架住了马上还手，没架着就等刀放下来再砍
 		return
 	if _strike_t > 0 and _passed_foe():
 		start("huima")

@@ -107,6 +107,10 @@ func _all_through() -> void:
 
 ## 几样都按了：照后按的来。
 func _order() -> void:
+	for keys: Dictionary in [{0: "parry,attack"}, {0: "parry", 1: "attack"}, {0: "parry,jump"}, {0: "parry", 1: "jump"}] as Array[Dictionary]:
+		await _press(keys, 16)
+		var then: String = "attack" if "attack" in String(keys.values()[-1]) else "jump"
+		t.ok(_out(then, 0), "架空了，%s按%s：刀放下来就出" % ["同一格" if keys.size() == 1 else "晚一格", KEYS[then]], [swung, h._jumping])
 	await _press({0: "attack", 12: "jump", 16: "attack"}, 26)
 	t.ok(h._jumping and swung == PackedStringArray(["pi", "tayun"]), "砍着按了跳、又按攻击：收完跳起来，在半空砍", [h._jumping, swung])
 	await _press({0: "attack", 8: "attack", 14: "jump"}, 26)
