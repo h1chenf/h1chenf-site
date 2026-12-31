@@ -47,11 +47,11 @@ const TIERS: Array[Dictionary] = [
 ## 一秒最多画几张：跟游戏的格数一样。人、鹤、镜头一格才动一回，多画的那几张只有雨和水汽在变，看不出更顺；
 ## 显卡白白多跑一倍，笔记本几分钟就烫得处理器自己降速，那才是真的卡（12-30 在飞宇电脑上限 120 时量到的）。要改只能改成六十的整倍数，不然一格画一张、一格画两张，看着抖。
 const MOST: int = 60
-const SOFT: PackedStringArray = ["rendering/lights_and_shadows/positional_shadow/soft_shadow_filter_quality", "rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality"]        ## 灯的影子、逆光的影子边上糊几档，工程设置里叫什么
 const KEEP: float = 0.9              ## 雾每一帧留几成上一帧的，剩下的现算。引擎原来就是这个数，雾靠它才不闪
 const SAY: float = 10.0              ## 进门头几秒在左下角写一行有哪几个键，写完就收，画面上不留字
 const WARM: int = 40                 ## 换了开关以后头几帧不算
 const TAKE: int = 120                ## 每样量几帧
+const SOFT: PackedStringArray = ["rendering/lights_and_shadows/positional_shadow/soft_shadow_filter_quality", "rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality"]        ## 灯的影子、逆光的影子边上糊几档，工程设置里叫什么
 
 var main: Node3D
 var stage: Node3D                    ## 布景（set.gd）
