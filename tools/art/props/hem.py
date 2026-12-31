@@ -11,6 +11,7 @@ from PIL import Image
 from scipy import ndimage as nd
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
+import cpu
 
 LEAN = np.array([-0.22, 0.88, 0.42]); LEAN /= np.linalg.norm(LEAN)       # 朝镜头、背着光歪过来：不照天，也不接直射光
 
@@ -42,7 +43,7 @@ def raster(uv, f, W, H, grow=1.5):
     import glob, subprocess
     out = os.environ.get('TAPER_PROPS', '/tmp/taper-props'); so = sorted(glob.glob(out + '/*.so'), key=os.path.getmtime)
     if not so:
-        subprocess.run(['./build.sh', 'pave_rock'], check=True); so = [out + '/pave_rock.so']
+        subprocess.run([os.path.join(os.path.dirname(os.path.abspath(__file__)), 'build.sh'), 'stone_c'], check=True); so = [out + '/stone_c.so']
     fn = ctypes.CDLL(so[0]).raster; P, I = np.ctypeslib.ndpointer(np.float32, flags='C_CONTIGUOUS'), np.ctypeslib.ndpointer(np.int32, flags='C_CONTIGUOUS')
     fn.argtypes = [ctypes.c_int, P, ctypes.c_int, ctypes.c_int, ctypes.c_float, I, P]
     tri, ba = np.zeros(W * H, np.int32), np.zeros(W * H * 2, np.float32)

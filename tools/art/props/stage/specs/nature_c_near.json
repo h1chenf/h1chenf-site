@@ -85,6 +85,17 @@
    "piece": "_rock10"
   },
   {
+   "glb": "@MODELS@/zc_rock_drop.glb",
+   "at": [
+    -4.65,
+    -0.005,
+    -1.9
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
    "glb": "@STOCK@/models/rock_moss_set_02.glb",
    "tex": "@STOCK@/tex",
    "at": [
@@ -101,6 +112,17 @@
    "piece": "_rock11"
   },
   {
+   "glb": "@MODELS@/zc_timber_panel.glb",
+   "at": [
+    2.85,
+    -0.045,
+    -1.9
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
    "glb": "@STOCK@/models/root_cluster_01.glb",
    "tex": "@STOCK@/tex",
    "at": [
@@ -114,6 +136,17 @@
     0
    ],
    "wet": 0.6
+  },
+  {
+   "glb": "@MODELS@/zc_timber_core.glb",
+   "at": [
+    11.549999999999999,
+    -0.03,
+    -1.9
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45
   },
   {
    "glb": "@STOCK@/models/dead_tree_trunk_02.glb",

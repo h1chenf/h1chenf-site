@@ -1,0 +1,310 @@
+{
+ "land": {
+  "tex": "@STOCK@/tex"
+ },
+ "items": [
+  {
+   "glb": "@MODELS@/zc_rock_fold.glb",
+   "at": [
+    -27.25,
+    -0.04,
+    -1.9
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
+   "glb": "@STOCK@/models/rock_moss_set_01.glb",
+   "tex": "@STOCK@/tex",
+   "at": [
+    -24.28,
+    -0.08,
+    -2.0
+   ],
+   "turn": [
+    40,
+    0,
+    0
+   ],
+   "wet": 0.6,
+   "piece": "_rock03"
+  },
+  {
+   "glb": "@MODELS@/zc_rock_vein.glb",
+   "at": [
+    -11.850000000000001,
+    -0.04,
+    -1.9
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
+   "glb": "@STOCK@/models/rock_moss_set_01.glb",
+   "tex": "@STOCK@/tex",
+   "at": [
+    -9.18,
+    -0.08,
+    -2.0
+   ],
+   "turn": [
+    200,
+    0,
+    0
+   ],
+   "wet": 0.6,
+   "piece": "_rock04"
+  },
+  {
+   "glb": "@MODELS@/zc_timber_crush.glb",
+   "at": [
+    -4.05,
+    -0.02,
+    -1.9
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
+   "glb": "@STOCK@/models/dead_tree_trunk_02.glb",
+   "tex": "@STOCK@/tex",
+   "at": [
+    -0.25,
+    -0.08,
+    -2.0
+   ],
+   "turn": [
+    180,
+    0,
+    0
+   ],
+   "wet": 0.6
+  },
+  {
+   "glb": "@MODELS@/zc_rock_bits.glb",
+   "at": [
+    3.6500000000000004,
+    -0.015,
+    -1.35
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45,
+   "piece": "_e"
+  },
+  {
+   "glb": "@MODELS@/zc_rock_bits.glb",
+   "at": [
+    4.6000000000000005,
+    -0.015,
+    -1.15
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45,
+   "piece": "_d"
+  },
+  {
+   "glb": "@MODELS@/zc_rock_bits.glb",
+   "at": [
+    5.3500000000000005,
+    -0.015,
+    -1.3
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45,
+   "piece": "_b"
+  },
+  {
+   "glb": "@MODELS@/zc_rock_bits.glb",
+   "at": [
+    6.0200000000000005,
+    -0.015,
+    -1.1
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45,
+   "piece": "_c"
+  },
+  {
+   "glb": "@MODELS@/zc_rock_bits.glb",
+   "at": [
+    6.65,
+    -0.015,
+    -1.05
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45,
+   "piece": "_a"
+  },
+  {
+   "glb": "@MODELS@/zc_timber_bits.glb",
+   "at": [
+    11.450000000000001,
+    -0.005,
+    -1.1
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45,
+   "piece": "_h"
+  },
+  {
+   "glb": "@MODELS@/zc_timber_bits.glb",
+   "at": [
+    12.3,
+    -0.005,
+    -0.95
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45,
+   "piece": "_a"
+  },
+  {
+   "glb": "@MODELS@/zc_timber_bits.glb",
+   "at": [
+    13.02,
+    -0.005,
+    -1.1
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45,
+   "piece": "_d"
+  },
+  {
+   "glb": "@MODELS@/zc_timber_bits.glb",
+   "at": [
+    13.58,
+    -0.005,
+    -1.0
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45,
+   "piece": "_c"
+  },
+  {
+   "glb": "@MODELS@/zc_timber_bits.glb",
+   "at": [
+    14.02,
+    -0.005,
+    -0.95
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45,
+   "piece": "_e"
+  },
+  {
+   "glb": "@MODELS@/zc_timber_bits.glb",
+   "at": [
+    14.42,
+    -0.005,
+    -1.1
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45,
+   "piece": "_b"
+  },
+  {
+   "glb": "@MODELS@/zc_timber_bits.glb",
+   "at": [
+    14.82,
+    -0.005,
+    -1.0
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45,
+   "piece": "_f"
+  },
+  {
+   "glb": "@MODELS@/zc_timber_bits.glb",
+   "at": [
+    15.15,
+    -0.005,
+    -0.95
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45,
+   "piece": "_g"
+  }
+ ],
+ "shots": [
+  {
+   "name": "near_fold",
+   "view": 3.2,
+   "at": [
+    -26.0,
+    0,
+    -1.2
+   ],
+   "foot": 0.17,
+   "tilt": 0.055,
+   "dof": false,
+   "wait": 6
+  },
+  {
+   "name": "near_vein",
+   "view": 3.2,
+   "at": [
+    -10.8,
+    0,
+    -1.2
+   ],
+   "foot": 0.17,
+   "tilt": 0.055,
+   "dof": false,
+   "wait": 6
+  },
+  {
+   "name": "near_crush",
+   "view": 3.2,
+   "at": [
+    -3.0,
+    0,
+    -1.2
+   ],
+   "foot": 0.17,
+   "tilt": 0.055,
+   "dof": false,
+   "wait": 6
+  },
+  {
+   "name": "near_bits",
+   "view": 3.2,
+   "at": [
+    5.4,
+    0,
+    -1.2
+   ],
+   "foot": 0.17,
+   "tilt": 0.055,
+   "dof": false,
+   "wait": 6
+  },
+  {
+   "name": "near_chips",
+   "view": 3.2,
+   "at": [
+    13.4,
+    0,
+    -1.2
+   ],
+   "foot": 0.17,
+   "tilt": 0.055,
+   "dof": false,
+   "wait": 6
+  }
+ ]
+}

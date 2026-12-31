@@ -5,7 +5,9 @@
 #include "core.hpp"
 #include <cstdio>
 #include <cstdlib>
+#include <functional>
 #include <omp.h>
+#include <queue>
 
 struct field {
 	v3 o{}; float h = 1; int nx = 0, ny = 0, nz = 0;
@@ -18,6 +20,15 @@ struct field {
 		const float* q = &a[((size_t)k * ny + j) * nx + i];
 		const size_t Y = nx, Z = (size_t)nx * ny;
 		return mix(mix(mix(q[0], q[1], u), mix(q[Y], q[Y + 1], u), v), mix(mix(q[Z], q[Z + 1], u), mix(q[Z + Y], q[Z + Y + 1], u), v), w);
+	}
+	// 揉圆了再读（三次样条，六十四个格点）：直接线性读，两三厘米的起伏在斜光里会显出一格一格的布纹
+	inline float soft(v3 p) const {
+		float x = clampf((p.x - o.x) / h, 1.0f, nx - 2.001f), y = clampf((p.y - o.y) / h, 1.0f, ny - 2.001f), z = clampf((p.z - o.z) / h, 1.0f, nz - 2.001f);
+		const int i = (int)x, j = (int)y, k = (int)z; float U[3][4]; const float t[3] = {x - i, y - j, z - k};
+		for (int c = 0; c < 3; c++) { const float u = t[c], v = 1 - u; U[c][0] = v * v * v / 6; U[c][1] = (3 * u * u * u - 6 * u * u + 4) / 6; U[c][2] = (3 * v * v * v - 6 * v * v + 4) / 6; U[c][3] = u * u * u / 6; }
+		float r = 0;
+		for (int c = 0; c < 4; c++) for (int b = 0; b < 4; b++) { const float* q = &a[((size_t)(k + c - 1) * ny + (j + b - 1)) * nx + i - 1]; r += U[2][c] * U[1][b] * (U[0][0] * q[0] + U[0][1] * q[1] + U[0][2] * q[2] + U[0][3] * q[3]); }
+		return r;
 	}
 	inline v3 up(v3 p, float e) const { return norm(V(at(p + V(e, 0, 0)) - at(p - V(e, 0, 0)), at(p + V(0, e, 0)) - at(p - V(0, e, 0)), at(p + V(0, 0, e)) - at(p - V(0, 0, e)))); }
 	void size(v3 lo, v3 hi, float cell) {
@@ -70,9 +81,9 @@ template <class T> static void fill(field& f, v3 lo, v3 hi, float cell, T fn, fl
 }
 
 static inline bool form_only(float (*f)(v3)) {
-	if (!std::getenv("TAPER_FORM")) return false;
+	const char* e = std::getenv("TAPER_FORM"); if (!e) return false;
 	v3 d = BOX.hi - BOX.lo;
-	fill(G, BOX.lo, BOX.hi, std::max({d.x, d.y, d.z}) / std::max(330.0f, (float)std::atof(std::getenv("TAPER_FORM"))), f, 4.0f);          // 最长一边分几格，默认 330
+	const float n = (float)std::atof(e); fill(G, BOX.lo, BOX.hi, std::max({d.x, d.y, d.z}) / (n > 20.0f ? n : 330.0f * std::fmax(n, 0.3f)), f, 4.0f);      // 最长一边分几格；写的是二十以下的数，就当成“三百三十格的几倍”
 	return true;
 }
 
@@ -125,6 +136,9 @@ template <class T> static void erode(field& f, int drops, int steps, float bite,
 // many 敲几口；lo、hi 一口多大（米，小的多大的少）；where(p, n) 哪儿让敲（0 到 1）；mark = 记进 SCAR，算新茬；flat = 口子多平（1 普通，大了像刀削的）
 // along(p)：木头用的，给出那一点纹理朝哪边，掉的就是顺着纹的长片（长是宽的 STRETCH 倍）；石头不给
 static const float STRETCH = 5.0f;
+// 几块石头挨在一起的（墙、石堆、碎石），prepare() 里先写 WHICH_ROCK = 一个函数，答这一点归第几块（从 1 数，0 = 不归谁）：敲哪块只掉哪块的。
+// 不写的话，一口下去会把旁边那块一起削平，近看是一道横跨两块的平口（废墟残件那条串查出来的）
+static int (*WHICH_ROCK)(v3) = nullptr;
 template <class T> static int knock(field& f, int many, float lo, float hi, int seed, T where, bool mark = false, float flat = 1.0f, v3 (*along)(v3) = nullptr) {
 	const float h = f.h;
 	const size_t Y = f.nx, Z = (size_t)f.nx * f.ny;
@@ -148,6 +162,7 @@ template <class T> static int knock(field& f, int many, float lo, float hi, int 
 		float deep = r * mix(0.20f, 0.42f, rnd(mixh(s + 4))), R = r * mix(1.6f, 4.5f, rnd(mixh(s + 5))) * flat;
 		v3 d = norm(n + V(rnd(mixh(s + 6)) - 0.5f, rnd(mixh(s + 7)) - 0.5f, rnd(mixh(s + 8)) - 0.5f) * 1.1f), ball = p + d * (R - deep);
 		v3 lay = along ? along(p) : V(0, 0, 0);
+		const int me = WHICH_ROCK ? WHICH_ROCK(p) : 0;
 		if (along) { d = norm(d - lay * (dot(d, lay) * 0.9f)); ball = p + d * (R - deep); }
 		float wide = std::sqrt(2.0f * R * deep) * 1.25f + r * 0.35f, reach = (wide + deep * 1.5f) * (along ? STRETCH : 1.0f) + 2 * h;
 		int x0 = std::max(0, (int)((p.x - reach - f.o.x) / h)), x1 = std::min(f.nx - 1, (int)((p.x + reach - f.o.x) / h) + 1);
@@ -155,9 +170,9 @@ template <class T> static int knock(field& f, int many, float lo, float hi, int 
 		int z0 = std::max(0, (int)((p.z - reach - f.o.z) / h)), z1 = std::min(f.nz - 1, (int)((p.z + reach - f.o.z) / h) + 1);
 		#pragma omp parallel for schedule(static) if ((z1 - z0) > 24)
 		for (int z = z0; z <= z1; z++) for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) {
-			v3 q = f.o + V((float)x, (float)y, (float)z) * h;
+			v3 q = f.o + V((float)x, (float)y, (float)z) * h; const v3 own = q;
 			if (along) q = q - lay * (dot(q - p, lay) * (1.0f - 1.0f / STRETCH));
-#ifdef RAGGED                                                          // 崩口别太圆：平面上碰巧磕着一口，圆圆一圈坎，远看像嵌着一枚铜钱。写上这个，边是毛的、里头一片一片的（12-31 以后新做的都写）
+#ifdef RAGGED                                                          // 崩口别太圆：平面上碰巧磕着一口，圆圆一圈坎，远看像嵌着一枚铜钱。写上这个，边是毛的、里头一片一片的（路和桥写的，12-31 以后新做的都写）
 			const float round = len(q - p) * (1.0f + 0.45f * gn(q * (0.8f / r), seed + 41) + 0.25f * gn(q * (2.1f / r), seed + 42));
 			float cut = R - len(q - ball) - std::fmax(round - wide, 0.0f) * 1.5f + deep * 0.45f * chips(q, r * 0.8f, seed + 43);
 #else
@@ -167,6 +182,7 @@ template <class T> static int knock(field& f, int many, float lo, float hi, int 
 			if (cut < a - deep) continue;
 			cut += deep * 0.22f * gn(q * (2.6f / r), seed + 40);
 			if (cut <= a) continue;
+			if (me) { const int it = WHICH_ROCK(own); if (it && it != me) continue; }
 			a = cut;
 			if (mark && std::fabs(cut) < 2.5f * h) SCAR.a[z * Z + y * Y + x] = 255;
 		}
@@ -220,9 +236,39 @@ static void no_fins(field& f, float r) {
 	for (float& a : f.a) a -= r;
 }
 
-// 冲断了悬在空中的渣子去掉：连成一块的留下，太小的扔掉（不到最大那块的几成、不到几格）。
-// share 平时写 0：靠在路边没挨着的一大片石板，比整段路小得多，写成几成就连它一起扔了（石板路那片大薄石就这么丢过半截）。least 写 0 就按大小算：不到一拳头的才算渣子
-static void keep_big(field& f, float share = 0.0f, size_t least = 0) {
+// 冲沟的时候偶尔磨出一个四面封死的小窝，雨点在里头打转，越磨越深，黑黑的像一只眼睛。把朝天的死窝填到只剩 keep 深（米）：冲沟分几回冲，冲一回填一回，窝就长不起来。
+// low 以下的不管（泥里的坑、水洼留着），skip 答真的地方也不管（木头上的槽），比 most 还深的不是窝（多半是立面上的凹龛）。回答填了多少柱
+static int no_pans(field& f, float keep = 0.006f, float low = 0.20f, bool (*skip)(v3) = nullptr, float most = 0.09f) {
+	const int X = f.nx, Z = f.nz; const size_t Y = f.nx, L = (size_t)f.nx * f.ny;
+	std::vector<float> top((size_t)X * Z, -1e9f), full((size_t)X * Z, 1e9f);
+	#pragma omp parallel for schedule(static)
+	for (int k = 0; k < Z; k++) for (int i = 0; i < X; i++) for (int j = f.ny - 2; j >= 0; j--) {
+		const float a = f.a[k * L + j * Y + i];
+		if (a <= 0) { top[(size_t)k * X + i] = f.o.y + (j + a / std::fmin(a - f.a[k * L + (j + 1) * Y + i], -1e-6f)) * f.h; break; }
+	}
+	std::priority_queue<std::pair<float, int>, std::vector<std::pair<float, int>>, std::greater<std::pair<float, int>>> edge;      // 从外头往里漫水，漫到哪儿就是哪儿的水面
+	for (int k = 0; k < Z; k++) for (int i = 0; i < X; i++) if (!i || !k || i == X - 1 || k == Z - 1) { full[k * X + i] = top[k * X + i]; edge.push({top[k * X + i], k * X + i}); }
+	while (!edge.empty()) {
+		const auto [y, c] = edge.top(); edge.pop();
+		for (int b = -1; b <= 1; b++) for (int a = -1; a <= 1; a++) {
+			const int i = c % X + a, k = c / X + b, n = k * X + i;
+			if (i < 0 || k < 0 || i >= X || k >= Z || full[n] < 1e8f) continue;
+			full[n] = std::fmax(top[n], y); edge.push({full[n], n});
+		}
+	}
+	int done = 0;
+	for (int k = 0; k < Z; k++) for (int i = 0; i < X; i++) {
+		const float t = top[(size_t)k * X + i], to = full[(size_t)k * X + i] - keep;
+		if (t < low || to - t < 0.004f || to - t > most || (skip && skip(f.o + V((float)i, 0, (float)k) * f.h + V(0, t - f.o.y, 0)))) continue;
+		done++;
+		for (int j = std::max(0, (int)((t - f.o.y) / f.h) - 3); j <= std::min(f.ny - 1, (int)((to - f.o.y) / f.h) + 4); j++) { float& a = f.a[k * L + j * Y + i]; a = std::fmin(a, f.o.y + j * f.h - to); }
+	}
+	return done;
+}
+
+// 冲断了悬在空中的渣子去掉：连成一块的留下，太小的扔掉（不到最大那块的几成、不到几格）。散着的一摊把 share 写 0，滚远的小石头才留得住。
+// 靠在路边、没跟大件挨着的石板也是这样：比整段路小得多，照几成算就连它一起扔了（石板路那片大薄石丢过半截），写 keep_big(G, 0, 0)。least 写 0 就按大小算，不到一拳头的才算渣子
+static void keep_big(field& f, float share = 0.03f, size_t least = 4000) {
 	const size_t Y = f.nx, Z = (size_t)f.nx * f.ny, N = f.a.size();
 	if (!least) least = (size_t)(0.0006f / (f.h * f.h * f.h));
 	std::vector<uint8_t> seen(N, 0);
@@ -243,9 +289,9 @@ static void keep_big(field& f, float share = 0.0f, size_t least = 0) {
 		else all.push_back(std::move(part));
 	}
 	for (auto& part : all) if (part.size() < most * share) gone.insert(gone.end(), part.begin(), part.end());
-	if (getenv("KEEP_REPORT")) for (auto& part : all) if (part.size() < most) {                     // 没跟大的连着、又不算渣子的，报一声在哪、多大
+	if (std::getenv("KEEP_REPORT")) for (auto& part : all) if (part.size() < most) {                     // 没跟大的连着、又够不上渣子的，报一声在哪、多大、留没留
 		double x = 0, y = 0, z = 0; for (uint32_t i : part) { x += i % Y; y += (i / Y) % f.ny; z += i / Z; } const double n = part.size();
-		fprintf(stderr, "    单独一块：(%.2f, %.2f, %.2f)　%.1f 升　是最大那块的 %.2f%%%s\n", f.o.x + x / n * f.h, f.o.y + y / n * f.h, f.o.z + z / n * f.h, n * f.h * f.h * f.h * 1000.0, 100.0 * n / most, n < most * 0.03 ? "　（老规矩会扔）" : "");
+		std::fprintf(stderr, "    单独一块：(%.2f, %.2f, %.2f)　%.1f 升　是最大那块的 %.2f%%%s\n", f.o.x + x / n * f.h, f.o.y + y / n * f.h, f.o.z + z / n * f.h, n * f.h * f.h * f.h * 1000.0, 100.0 * n / most, n < most * share ? "　扔了" : "");
 	}
 	const float out = 4 * f.h;
 	for (uint32_t i : gone) f.a[i] = out;

@@ -4,6 +4,17 @@
  },
  "items": [
   {
+   "glb": "@MODELS@/zc_timber_core.glb",
+   "at": [
+    -7.05,
+    -0.03,
+    -1.5
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
    "glb": "@MODELS@/zc_rock_waist.glb",
    "at": [
     -4.7,
@@ -20,6 +31,28 @@
     -2.15,
     -0.05,
     -1.7
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
+   "glb": "@MODELS@/zc_timber_panel.glb",
+   "at": [
+    -0.35,
+    -0.045,
+    -3.3
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
+   "glb": "@MODELS@/zc_rock_drop.glb",
+   "at": [
+    3.55,
+    -0.005,
+    -2.2
    ],
    "tex": "@TEX@",
    "damp": 1,
@@ -87,9 +120,9 @@
    "glb": "@LIB@/模型/zc_typha_a.glb",
    "tex": "@LIB@/贴图",
    "at": [
-    6.55,
+    7.15,
     0.0,
-    -4.2
+    -4.3
    ],
    "turn": [
     0,

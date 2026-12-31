@@ -52,29 +52,29 @@ static inline float grad(uint32_t h, float x, float y, float z) {
 	float u = h < 8 ? x : y, v = h < 4 ? y : (h == 12 || h == 14 ? x : z);
 	return ((h & 1) ? -u : u) + ((h & 2) ? -v : v);
 }
-// 梯度噪声，-1 到 1 上下。烘图的时间一大半花在这儿：有 AVX2 就八个角一起算，一次十几纳秒，比一个角一个角算快十倍，数差不过千万分之三
+// 梯度噪声，-1 到 1 上下
 #ifdef __AVX2__
+// 八个角一起算（枯树和藤那路写的快算法）；数跟后头那份一个一个算的一样，差在小数点后第六位。没有 AVX2 的机器自动用后头那份
 static inline __m256i mixh8(__m256i h) {
-	h = _mm256_xor_si256(h, _mm256_srli_epi32(h, 16)); h = _mm256_mullo_epi32(h, _mm256_set1_epi32((int)0x7feb352dU));
+	h = _mm256_xor_si256(h, _mm256_srli_epi32(h, 16)); h = _mm256_mullo_epi32(h, _mm256_set1_epi32(0x7feb352d));
 	h = _mm256_xor_si256(h, _mm256_srli_epi32(h, 15)); h = _mm256_mullo_epi32(h, _mm256_set1_epi32((int)0x846ca68bU));
 	return _mm256_xor_si256(h, _mm256_srli_epi32(h, 16));
 }
+static inline __m256 rnd8(__m256i h) { return _mm256_mul_ps(_mm256_cvtepi32_ps(_mm256_and_si256(h, _mm256_set1_epi32(0xffffff))), _mm256_set1_ps(1.0f / 16777216.0f)); }
 static inline float gn(v3 p, int s) {
-	const float fx = std::floor(p.x), fy = std::floor(p.y), fz = std::floor(p.z);
-	const uint32_t A = 0x8da6b343U, B = 0xd8163841U, C = 0xcb1ab31fU, D = 0x165667b1U, ax = (uint32_t)(int)fx * A, by = (uint32_t)(int)fy * B, cz = (uint32_t)(int)fz * C;
-	const float x = p.x - fx, y = p.y - fy, z = p.z - fz;
-	const float u = x * x * x * (x * (x * 6 - 15) + 10), v = y * y * y * (y * (y * 6 - 15) + 10), w = z * z * z * (z * (z * 6 - 15) + 10);
-	const __m256i X = _mm256_setr_epi32((int)ax, (int)(ax + A), (int)ax, (int)(ax + A), (int)ax, (int)(ax + A), (int)ax, (int)(ax + A)), Y = _mm256_setr_epi32((int)by, (int)by, (int)(by + B), (int)(by + B), (int)by, (int)by, (int)(by + B), (int)(by + B)), Z = _mm256_setr_epi32((int)cz, (int)cz, (int)cz, (int)cz, (int)(cz + C), (int)(cz + C), (int)(cz + C), (int)(cz + C));
-	const __m256i h = _mm256_and_si256(mixh8(_mm256_xor_si256(_mm256_xor_si256(X, Y), _mm256_xor_si256(Z, _mm256_set1_epi32((int)((uint32_t)s * D))))), _mm256_set1_epi32(15));
-	const __m256 px = _mm256_add_ps(_mm256_set1_ps(x), _mm256_setr_ps(0, -1, 0, -1, 0, -1, 0, -1)), py = _mm256_add_ps(_mm256_set1_ps(y), _mm256_setr_ps(0, 0, -1, -1, 0, 0, -1, -1)), pz = _mm256_add_ps(_mm256_set1_ps(z), _mm256_setr_ps(0, 0, 0, 0, -1, -1, -1, -1));
-	const __m256 m8 = _mm256_castsi256_ps(_mm256_cmpgt_epi32(_mm256_set1_epi32(8), h)), m4 = _mm256_castsi256_ps(_mm256_cmpgt_epi32(_mm256_set1_epi32(4), h)), mc = _mm256_castsi256_ps(_mm256_cmpeq_epi32(_mm256_and_si256(h, _mm256_set1_epi32(13)), _mm256_set1_epi32(12)));
-	const __m256 a = _mm256_xor_ps(_mm256_blendv_ps(py, px, m8), _mm256_castsi256_ps(_mm256_slli_epi32(h, 31))), b = _mm256_xor_ps(_mm256_blendv_ps(_mm256_blendv_ps(pz, px, mc), py, m4), _mm256_castsi256_ps(_mm256_slli_epi32(_mm256_srli_epi32(h, 1), 31)));
-	const __m256 g = _mm256_add_ps(a, b);
-	const __m128 lo = _mm256_castps256_ps128(g), hi = _mm256_extractf128_ps(g, 1);                      // z 两层
-	const __m128 q = _mm_add_ps(lo, _mm_mul_ps(_mm_sub_ps(hi, lo), _mm_set1_ps(w)));                       // 先并 z：四个角 00 10 01 11
-	const __m128 r = _mm_add_ps(q, _mm_mul_ps(_mm_sub_ps(_mm_movehl_ps(q, q), q), _mm_set1_ps(v)));        // 再并 y
-	const float r0 = _mm_cvtss_f32(r), r1 = _mm_cvtss_f32(_mm_movehdup_ps(r));
-	return r0 + (r1 - r0) * u;
+	const float fx = std::floor(p.x), fy = std::floor(p.y), fz = std::floor(p.z), x = p.x - fx, y = p.y - fy, z = p.z - fz;
+	const uint32_t A = 0x8da6b343U, B = 0xd8163841U, C = 0xcb1ab31fU, S = (uint32_t)s * 0x165667b1U, a = (uint32_t)(int)fx * A, b = (uint32_t)(int)fy * B, c = ((uint32_t)(int)fz * C) ^ S, e = (((uint32_t)(int)fz + 1U) * C) ^ S;
+	const __m256i h = mixh8(_mm256_xor_si256(_mm256_xor_si256(_mm256_setr_epi32(a, a + A, a, a + A, a, a + A, a, a + A), _mm256_setr_epi32(b, b, b + B, b + B, b, b, b + B, b + B)), _mm256_setr_epi32(c, c, c, c, e, e, e, e)));
+	const __m256 X = _mm256_setr_ps(x, x - 1, x, x - 1, x, x - 1, x, x - 1), Y = _mm256_setr_ps(y, y, y - 1, y - 1, y, y, y - 1, y - 1), Z = _mm256_setr_ps(z, z, z, z, z - 1, z - 1, z - 1, z - 1);
+	const __m256i n = _mm256_and_si256(h, _mm256_set1_epi32(15));
+	const __m256 lt8 = _mm256_castsi256_ps(_mm256_cmpgt_epi32(_mm256_set1_epi32(8), n)), lt4 = _mm256_castsi256_ps(_mm256_cmpgt_epi32(_mm256_set1_epi32(4), n)), odd = _mm256_castsi256_ps(_mm256_cmpeq_epi32(_mm256_and_si256(n, _mm256_set1_epi32(13)), _mm256_set1_epi32(12)));
+	const __m256 u = _mm256_xor_ps(_mm256_blendv_ps(Y, X, lt8), _mm256_castsi256_ps(_mm256_slli_epi32(h, 31))), v = _mm256_xor_ps(_mm256_blendv_ps(_mm256_blendv_ps(Z, X, odd), Y, lt4), _mm256_castsi256_ps(_mm256_slli_epi32(_mm256_srli_epi32(h, 1), 31)));
+	const __m256 g = _mm256_add_ps(u, v);
+	const float U = x * x * x * (x * (x * 6 - 15) + 10), W = y * y * y * (y * (y * 6 - 15) + 10), Q = z * z * z * (z * (z * 6 - 15) + 10);
+	__m128 l = _mm256_castps256_ps128(g); l = _mm_add_ps(l, _mm_mul_ps(_mm_set1_ps(Q), _mm_sub_ps(_mm256_extractf128_ps(g, 1), l)));
+	l = _mm_add_ps(l, _mm_mul_ps(_mm_set1_ps(W), _mm_sub_ps(_mm_movehl_ps(l, l), l)));
+	const float p0 = _mm_cvtss_f32(l), p1 = _mm_cvtss_f32(_mm_shuffle_ps(l, l, 1));
+	return p0 + (p1 - p0) * U;
 }
 #else
 static inline float gn(v3 p, int s) {
@@ -103,26 +103,29 @@ static inline float ridge(v3 p, int oct, int s) {
 // 碎块：f1、f2 是到最近两个点的远近，id 是最近那一块的号，at 是它的正中
 struct cell { float f1, f2; uint32_t id; v3 at; };
 #ifdef __AVX2__
-// 二十七格分四趟，一趟八格
-static inline cell worley(v3 p, int s, float jitter = 1.0f) {
+// 身边二十七个格子里的点：离这儿多远（平方）、在哪、几号。后头五个是凑数的，放得很远
+struct crowd { alignas(32) float d[32], x[32], y[32], z[32]; alignas(32) uint32_t id[32]; };
+alignas(32) static const int NEAR_I[32] = {-1, 0, 1, -1, 0, 1, -1, 0, 1, -1, 0, 1, -1, 0, 1, -1, 0, 1, -1, 0, 1, -1, 0, 1, -1, 0, 1, 99, 99, 99, 99, 99}, NEAR_J[32] = {-1, -1, -1, 0, 0, 0, 1, 1, 1, -1, -1, -1, 0, 0, 0, 1, 1, 1, -1, -1, -1, 0, 0, 0, 1, 1, 1, 99, 99, 99, 99, 99}, NEAR_K[32] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 99, 99, 99, 99, 99};
+static inline void gather(v3 p, int s, float jit, crowd& c) {
 	const int ix = (int)std::floor(p.x), iy = (int)std::floor(p.y), iz = (int)std::floor(p.z);
-	const uint32_t A = 0x8da6b343U, B = 0xd8163841U, C = 0xcb1ab31fU, D = 0x165667b1U;
-	alignas(32) static const int OX[32] = {-1, 0, 1, -1, 0, 1, -1, 0, 1, -1, 0, 1, -1, 0, 1, -1, 0, 1, -1, 0, 1, -1, 0, 1, -1, 0, 1, 0, 0, 0, 0, 0}, OY[32] = {-1, -1, -1, 0, 0, 0, 1, 1, 1, -1, -1, -1, 0, 0, 0, 1, 1, 1, -1, -1, -1, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0}, OZ[32] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0};
-	alignas(32) float dd[32]; alignas(32) uint32_t hh[32];
-	const __m256i base = _mm256_set1_epi32((int)((uint32_t)s * D)), low = _mm256_set1_epi32(0xffffff); const __m256 half = _mm256_set1_ps(0.5f), jit = _mm256_set1_ps(jitter), un = _mm256_set1_ps(1.0f / 16777216.0f);
-	const __m256 rx = _mm256_set1_ps(ix + 0.5f - p.x), ry = _mm256_set1_ps(iy + 0.5f - p.y), rz = _mm256_set1_ps(iz + 0.5f - p.z);
-	for (int k = 0; k < 32; k += 8) {
-		const __m256i ox = _mm256_load_si256((const __m256i*)(OX + k)), oy = _mm256_load_si256((const __m256i*)(OY + k)), oz = _mm256_load_si256((const __m256i*)(OZ + k));
-		const __m256i X = _mm256_mullo_epi32(_mm256_add_epi32(ox, _mm256_set1_epi32(ix)), _mm256_set1_epi32((int)A)), Y = _mm256_mullo_epi32(_mm256_add_epi32(oy, _mm256_set1_epi32(iy)), _mm256_set1_epi32((int)B)), Z = _mm256_mullo_epi32(_mm256_add_epi32(oz, _mm256_set1_epi32(iz)), _mm256_set1_epi32((int)C));
-		const __m256i h = mixh8(_mm256_xor_si256(_mm256_xor_si256(X, Y), _mm256_xor_si256(Z, base))), h1 = mixh8(_mm256_add_epi32(h, _mm256_set1_epi32(1))), h2 = mixh8(_mm256_add_epi32(h, _mm256_set1_epi32(2)));
-		auto off = [&](__m256i q) { return _mm256_mul_ps(_mm256_sub_ps(_mm256_mul_ps(_mm256_cvtepi32_ps(_mm256_and_si256(q, low)), un), half), jit); };
-		const __m256 ex = _mm256_add_ps(_mm256_add_ps(_mm256_cvtepi32_ps(ox), rx), off(h)), ey = _mm256_add_ps(_mm256_add_ps(_mm256_cvtepi32_ps(oy), ry), off(h1)), ez = _mm256_add_ps(_mm256_add_ps(_mm256_cvtepi32_ps(oz), rz), off(h2));
-		_mm256_store_ps(dd + k, _mm256_fmadd_ps(ex, ex, _mm256_fmadd_ps(ey, ey, _mm256_mul_ps(ez, ez)))); _mm256_store_si256((__m256i*)(hh + k), h);
+	const __m256i S = _mm256_set1_epi32((int)((uint32_t)s * 0x165667b1U)), A = _mm256_set1_epi32((int)0x8da6b343U), B = _mm256_set1_epi32((int)0xd8163841U), C = _mm256_set1_epi32((int)0xcb1ab31fU);
+	const __m256 J = _mm256_set1_ps(jit), H = _mm256_set1_ps(0.5f), one = _mm256_set1_ps(1.0f); (void)one;
+	for (int b = 0; b < 32; b += 8) {
+		const __m256i i = _mm256_add_epi32(_mm256_set1_epi32(ix), _mm256_load_si256((const __m256i*)(NEAR_I + b))), j = _mm256_add_epi32(_mm256_set1_epi32(iy), _mm256_load_si256((const __m256i*)(NEAR_J + b))), k = _mm256_add_epi32(_mm256_set1_epi32(iz), _mm256_load_si256((const __m256i*)(NEAR_K + b)));
+		const __m256i h = mixh8(_mm256_xor_si256(_mm256_xor_si256(_mm256_mullo_epi32(i, A), _mm256_mullo_epi32(j, B)), _mm256_xor_si256(_mm256_mullo_epi32(k, C), S)));
+		const __m256 x = _mm256_add_ps(_mm256_add_ps(_mm256_cvtepi32_ps(i), H), _mm256_mul_ps(_mm256_sub_ps(rnd8(h), H), J));
+		const __m256 y = _mm256_add_ps(_mm256_add_ps(_mm256_cvtepi32_ps(j), H), _mm256_mul_ps(_mm256_sub_ps(rnd8(mixh8(_mm256_add_epi32(h, _mm256_set1_epi32(1)))), H), J));
+		const __m256 z = _mm256_add_ps(_mm256_add_ps(_mm256_cvtepi32_ps(k), H), _mm256_mul_ps(_mm256_sub_ps(rnd8(mixh8(_mm256_add_epi32(h, _mm256_set1_epi32(2)))), H), J));
+		const __m256 ex = _mm256_sub_ps(x, _mm256_set1_ps(p.x)), ey = _mm256_sub_ps(y, _mm256_set1_ps(p.y)), ez = _mm256_sub_ps(z, _mm256_set1_ps(p.z));
+		_mm256_store_ps(c.d + b, _mm256_add_ps(_mm256_add_ps(_mm256_mul_ps(ex, ex), _mm256_mul_ps(ey, ey)), _mm256_mul_ps(ez, ez)));
+		_mm256_store_ps(c.x + b, x); _mm256_store_ps(c.y + b, y); _mm256_store_ps(c.z + b, z); _mm256_store_si256((__m256i*)(c.id + b), h);
 	}
-	float f1 = 9.0f, f2 = 9.0f; int w = -1;
-	for (int i = 0; i < 27; i++) { const float d = dd[i]; if (d < f1) { f2 = f1; f1 = d; w = i; } else if (d < f2) f2 = d; }
-	cell c{std::sqrt(f1), std::sqrt(f2), 0, p};
-	if (w >= 0) { const uint32_t h = hh[w]; c.id = h; c.at = V(ix + OX[w] + 0.5f + (rnd(h) - 0.5f) * jitter, iy + OY[w] + 0.5f + (rnd(mixh(h + 1)) - 0.5f) * jitter, iz + OZ[w] + 0.5f + (rnd(mixh(h + 2)) - 0.5f) * jitter); }
+}
+static inline cell worley(v3 p, int s, float jitter = 1.0f) {
+	crowd q; gather(p, s, jitter, q);
+	cell c{81.0f, 81.0f, 0, p}; int b = 0; float f1 = 9.0f, f2 = 9.0f;
+	for (int i = 0; i < 27; i++) { const float d = q.d[i]; const bool a = d < f1; f2 = a ? f1 : std::min(f2, d); b = a ? i : b; f1 = a ? d : f1; }
+	c.f1 = std::sqrt(f1); c.f2 = std::sqrt(f2); c.id = q.id[b]; c.at = V(q.x[b], q.y[b], q.z[b]);
 	return c;
 }
 #else
@@ -177,6 +180,8 @@ static inline float seg(v3 p, v3 a, v3 b, float ra, float rb, float* t_out = nul
 
 struct box { v3 lo, hi; };
 struct Paint { v3 alb; float rough, damp; };                 // 本色（线性的）、多糙、多湿
+static v3 SUN = norm(V(0.45f, 0.55f, -0.70f));          // 塔外的光永远从右后上方来
+static thread_local float SHY = 0;                            // paint() 里填：这一点紧跟前就有石头把光挡掉了几成。烘的时候把它的朝向背开光，影子图漏了也照不亮
 
 // 雨水流过多少，记在格子里（kernels.hpp 的 rain 来填）
 struct flowgrid {
@@ -201,7 +206,7 @@ static thread_local float RAINED = -1;
 static thread_local float LEANING = 0;
 // 同一个办法，往右歪几成：光从右后上方来，磨得滑的面稍稍朝右就亮。只给要它亮成一条的地方（脚磨出来的槽）写
 static thread_local float ASLANT = 0;
-static inline v3 leant(v3 n) { return LEANING > 0 || ASLANT > 0 ? norm(n + V(ASLANT, 0, LEANING)) : n; }
+static inline v3 lean_lit(v3 n) { return LEANING > 0 || ASLANT > 0 ? norm(n + V(ASLANT, 0, LEANING)) : n; }
 // 水贴着岸的那一线，朝向是从平的一点点斜到岸上去的，水又滑，逆光里会亮成一圈白边，像拿笔描的。paint 里写这一点有几成是水边上的，烘的时候凡是没放平的就弄糙。0 就是不管
 static thread_local float WATERY = 0;
 // 这一点别照见天：0 照常，1 完全照不见（烘进遮蔽那张图里）。水边用：先不照天，再变糙、再歪过来，中间那一两个像素就亮不起来
@@ -248,26 +253,23 @@ static inline float facets(v3 p, float big, int s) {
 // 崩出来的棱面：和上面一样是一格一格的斜面，但面和面是接着的，交界是一道棱，不是一道坎（细的地方用这个，不然像龟裂的泥）
 #ifdef __AVX2__
 static inline float chips(v3 p, float big, int s) {
-	const v3 q = p * (1.0f / big); const float fx = std::floor(q.x), fy = std::floor(q.y), fz = std::floor(q.z);
-	const uint32_t A = 0x8da6b343U, B = 0xd8163841U, C = 0xcb1ab31fU, D = 0x165667b1U;
-	alignas(32) static const int OX[32] = {-1, 0, 1, -1, 0, 1, -1, 0, 1, -1, 0, 1, -1, 0, 1, -1, 0, 1, -1, 0, 1, -1, 0, 1, -1, 0, 1, 0, 0, 0, 0, 0}, OY[32] = {-1, -1, -1, 0, 0, 0, 1, 1, 1, -1, -1, -1, 0, 0, 0, 1, 1, 1, -1, -1, -1, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0}, OZ[32] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0};          // 多出来的五格重算一遍当中那格，取最小的，不碍事
-	const __m256i base = _mm256_set1_epi32((int)((uint32_t)(int)fx * A)), by = _mm256_set1_epi32((int)((uint32_t)(int)fy * B)), bz = _mm256_set1_epi32((int)((uint32_t)(int)fz * C)), bs = _mm256_set1_epi32((int)((uint32_t)s * D)), low = _mm256_set1_epi32(0xffffff);
-	const __m256 un = _mm256_set1_ps(1.0f / 16777216.0f), gx = _mm256_set1_ps(q.x - fx), gy = _mm256_set1_ps(q.y - fy), gz = _mm256_set1_ps(q.z - fz), wide = _mm256_set1_ps(1.6f), mid = _mm256_set1_ps(-0.8f);
-	auto to01 = [&](__m256i h) { return _mm256_mul_ps(_mm256_cvtepi32_ps(_mm256_and_si256(h, low)), un); };
-	auto next = [&](__m256i h, int k) { return to01(mixh8(_mm256_add_epi32(h, _mm256_set1_epi32(k)))); };
+	const v3 q = p * (1.0f / big);
+	const int ix = (int)std::floor(q.x), iy = (int)std::floor(q.y), iz = (int)std::floor(q.z);
+	const __m256i S = _mm256_set1_epi32((int)((uint32_t)s * 0x165667b1U)), A = _mm256_set1_epi32((int)0x8da6b343U), B = _mm256_set1_epi32((int)0xd8163841U), C = _mm256_set1_epi32((int)0xcb1ab31fU);
+	const __m256 half = _mm256_set1_ps(0.5f), w = _mm256_set1_ps(1.6f);
+	auto more = [](__m256i h, int k) { return rnd8(mixh8(_mm256_add_epi32(h, _mm256_set1_epi32(k)))); };
 	__m256 r = _mm256_set1_ps(9.0f);
-	for (int k = 0; k < 32; k += 8) {
-		const __m256i ox = _mm256_load_si256((const __m256i*)(OX + k)), oy = _mm256_load_si256((const __m256i*)(OY + k)), oz = _mm256_load_si256((const __m256i*)(OZ + k));
-		const __m256i X = _mm256_add_epi32(base, _mm256_mullo_epi32(ox, _mm256_set1_epi32((int)A))), Y = _mm256_add_epi32(by, _mm256_mullo_epi32(oy, _mm256_set1_epi32((int)B))), Z = _mm256_add_epi32(bz, _mm256_mullo_epi32(oz, _mm256_set1_epi32((int)C)));
-		const __m256i h = mixh8(_mm256_xor_si256(_mm256_xor_si256(X, Y), _mm256_xor_si256(Z, bs)));
-		const __m256 ex = _mm256_sub_ps(_mm256_sub_ps(gx, _mm256_cvtepi32_ps(ox)), to01(h)), ey = _mm256_sub_ps(_mm256_sub_ps(gy, _mm256_cvtepi32_ps(oy)), next(h, 1)), ez = _mm256_sub_ps(_mm256_sub_ps(gz, _mm256_cvtepi32_ps(oz)), next(h, 2));
-		const __m256 tx = _mm256_fmadd_ps(next(h, 11), wide, mid), ty = _mm256_fmadd_ps(next(h, 12), wide, mid), tz = _mm256_fmadd_ps(next(h, 13), wide, mid);
-		const __m256 k9 = _mm256_set1_ps(0.9f);                                                      // t·e + 0.9 e·e = e·(t + 0.9 e)
-		__m256 v = _mm256_mul_ps(ex, _mm256_fmadd_ps(k9, ex, tx)); v = _mm256_fmadd_ps(ey, _mm256_fmadd_ps(k9, ey, ty), v); v = _mm256_fmadd_ps(ez, _mm256_fmadd_ps(k9, ez, tz), v);
-		r = _mm256_min_ps(r, _mm256_fmadd_ps(next(h, 14), _mm256_set1_ps(0.35f), v));
+	for (int b = 0; b < 32; b += 8) {
+		const __m256i i = _mm256_add_epi32(_mm256_set1_epi32(ix), _mm256_load_si256((const __m256i*)(NEAR_I + b))), j = _mm256_add_epi32(_mm256_set1_epi32(iy), _mm256_load_si256((const __m256i*)(NEAR_J + b))), k = _mm256_add_epi32(_mm256_set1_epi32(iz), _mm256_load_si256((const __m256i*)(NEAR_K + b)));
+		const __m256i h = mixh8(_mm256_xor_si256(_mm256_xor_si256(_mm256_mullo_epi32(i, A), _mm256_mullo_epi32(j, B)), _mm256_xor_si256(_mm256_mullo_epi32(k, C), S)));
+		const __m256 ex = _mm256_sub_ps(_mm256_set1_ps(q.x), _mm256_add_ps(_mm256_cvtepi32_ps(i), rnd8(h))), ey = _mm256_sub_ps(_mm256_set1_ps(q.y), _mm256_add_ps(_mm256_cvtepi32_ps(j), more(h, 1))), ez = _mm256_sub_ps(_mm256_set1_ps(q.z), _mm256_add_ps(_mm256_cvtepi32_ps(k), more(h, 2)));
+		const __m256 tx = _mm256_mul_ps(_mm256_sub_ps(more(h, 11), half), w), ty = _mm256_mul_ps(_mm256_sub_ps(more(h, 12), half), w), tz = _mm256_mul_ps(_mm256_sub_ps(more(h, 13), half), w);
+		const __m256 te = _mm256_add_ps(_mm256_add_ps(_mm256_mul_ps(tx, ex), _mm256_mul_ps(ty, ey)), _mm256_mul_ps(tz, ez)), ee = _mm256_add_ps(_mm256_add_ps(_mm256_mul_ps(ex, ex), _mm256_mul_ps(ey, ey)), _mm256_mul_ps(ez, ez));
+		r = _mm256_min_ps(r, _mm256_add_ps(_mm256_add_ps(te, _mm256_mul_ps(_mm256_set1_ps(0.9f), ee)), _mm256_mul_ps(_mm256_set1_ps(0.35f), more(h, 14))));
 	}
-	const __m128 a = _mm_min_ps(_mm256_castps256_ps128(r), _mm256_extractf128_ps(r, 1)), b = _mm_min_ps(a, _mm_movehl_ps(a, a));
-	return _mm_cvtss_f32(_mm_min_ss(b, _mm_movehdup_ps(b))) * 1.6f - 0.6f;
+	alignas(32) float o[8]; _mm256_store_ps(o, r);
+	float m = o[0]; for (int n = 1; n < 8; n++) m = std::fmin(m, o[n]);
+	return m * 1.6f - 0.6f;
 }
 #else
 static inline float chips(v3 p, float big, int s) {

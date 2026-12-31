@@ -45,6 +45,7 @@ for path in ([os.path.join(KIT, 'models', n + '.glb') for n in sys.argv[1:]] or 
         root = islands(J, n); bits = [np.where(root == r)[0] for r in np.unique(root)]; whole = len(bits)
         crumb = [mid[s].mean(0) for s in bits if area[s].sum() < 4e-4 and mid[s][:, 1].max() > 0.012]
         e, k = np.unique(np.sort(np.concatenate([J[:, [0, 1]], J[:, [1, 2]], J[:, [2, 0]]]), axis=1), axis=0, return_counts=True)
+        k[e[:, 0] == e[:, 1]] = 2      # 两头是同一个点的边不算开口，那是缩成一点的废三角
         spot = np.zeros((n, 3)); spot[same] = P; edge = (spot[e[k == 1][:, 0]] + spot[e[k == 1][:, 1]]) / 2; edge = edge[edge[:, 1] > 0.012]
         water = np.zeros(0, int); arm = os.path.join(KIT, 'tex', set_ + '_arm.jpg')
         if os.path.exists(arm):

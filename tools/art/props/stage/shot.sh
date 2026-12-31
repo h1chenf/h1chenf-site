@@ -12,5 +12,7 @@ sed -e "s#@MODELS@#${MODELS:-$kit/models}#g" -e "s#@TEX@#${TEX:-$kit/tex}#g" -e 
 out="$(realpath -m "$2")"; shift 2
 export ALSA_CONFIG_PATH=/dev/null
 [ -f /opt/lavapipe/lvp_icd.json ] && export VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json       # 没有显卡的机器用处理器画
+export MESA_SHADER_CACHE_DIR="${TAPER_PROPS:-/tmp/taper-props}/mesa-$(printf %s "$(grep -m1 '^flags' /proc/cpuinfo)" | md5sum | cut -c1-8)"       # 编好的着色器一种处理器一份：云端重启常换机器，拿上一台的来用当场崩（Illegal instruction）
+mkdir -p "$MESA_SHADER_CACHE_DIR"
 timeout "${LIMIT:-280}" xvfb-run -a -s "-screen 0 1920x1080x24" "$godot" --path "$here" --audio-driver Dummy --rendering-method forward_plus --rendering-driver vulkan \
 	--resolution 1920x1080 --fixed-fps 60 -- --spec="$spec" --out="$out" --hero="$repo/taper/hero/data/hero.glb" "$@" 2>&1 | grep -v -E "^(Godot Engine|Vulkan|$)|cpu-note"

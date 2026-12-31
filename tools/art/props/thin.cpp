@@ -79,8 +79,8 @@ extern "C" int thin(int nv, float* V, int nf, int32_t* F, const float* W, int wa
 	for (size_t k = 0; k < P.size(); k++) V[k] = (float)P[k];
 	return n;
 }
-// 从 m 个方向望过去，每个三角看不看得见：dirs 每个方向六个数（指向镜头的、朝右的），px 画多细（米）。best 每个三角：0 = 哪儿都看不见，1 = 看得见，侧着露在边上的再大些（最大 1 + edgy）
-extern "C" void sight(int nv, const float* V, int nf, const int32_t* F, int m, const float* dirs, float px, float edgy, float* best) {
+// 从 m 个方向望过去，每个三角看不看得见：dirs 每个方向六个数（指向镜头的、朝右的），px 画多细（米）。best 每个三角：0 = 哪儿都看不见，1 = 看得见，侧着的再大些（最大 1 + edgy），露在轮廓边上的最大（1 + rim，旁边两格以内深出去 gap 米以上才算）
+extern "C" void sight(int nv, const float* V, int nf, const int32_t* F, int m, const float* dirs, float px, float edgy, float rim, float gap, float* best) {
 	std::fill(best, best + nf, 0.0f);
 	#pragma omp parallel for schedule(dynamic, 1)
 	for (int w = 0; w < m; w++) {
@@ -103,8 +103,45 @@ extern "C" void sight(int nv, const float* V, int nf, const int32_t* F, int m, c
 			if (c < -0.30f) continue;
 			float a = 0, b = 0, z = -1e9f; for (int k = 0; k < 3; k++) { int i = F[3 * t + k]; a += A[i] / 3; b += B[i] / 3; z = std::max(z, Z[i]); }
 			if (z >= top[(size_t)(int)(b - b0 + 0.5f) * W + (int)(a - a0 + 0.5f)] - 1.2f * px) mine[t] = 1 + edgy * std::max(0.0f, 1 - 1.4f * std::fabs(c));
+			// 真的露在边上的（两格以内就是天，或者后头差出一大截）：轮廓全靠这几面，看得最重。轮廓是一条线，多花不了几面
+			if (rim > 0 && mine[t] > 0) for (int k = 0; k < 3; k++) {
+				const int i = F[3 * t + k], x = (int)(A[i] - a0 + 0.5f), y = (int)(B[i] - b0 + 0.5f); float low = 1e9f;
+				for (int v = -2; v <= 2; v++) for (int u_ = -2; u_ <= 2; u_++) { const int X = x + u_, Y = y + v; low = std::min(low, X < 0 || Y < 0 || X >= W || Y >= H ? -1e9f : top[(size_t)Y * W + X]); }
+				if (Z[i] >= top[(size_t)std::min(y, H - 1) * W + std::min(x, W - 1)] - 2.5f * px && Z[i] - low > gap) { mine[t] = 1 + rim; break; }
+			}
 		}
 		#pragma omp critical
 		for (int t = 0; t < nf; t++) best[t] = std::max(best[t], mine[t]);
+	}
+}
+
+// 前头那张皮减过面，窄缝边上会缺一小块，从那儿望进去正对着粗壳的背面；背面不画，看见的就是一粒亮三角的天。
+// 前 split 个三角是皮，后头是粗壳。每个方向上找出皮里头的洞（跟外头的天不连着的），洞里先碰到粗壳的哪一片就记给哪一片，hits 是记了几个像素
+extern "C" void lining(int nv, const float* V, int nf, const int32_t* F, int split, int m, const float* dirs, float px, int32_t* hits, int32_t* past) {      // past：从轮廓外头露出来几回，里子不许露到外头去
+	std::fill(hits, hits + nf, 0); std::fill(past, past + nf, 0);
+	#pragma omp parallel for schedule(dynamic, 1)
+	for (int w = 0; w < m; w++) {
+		const float *d = dirs + 6 * w, *r = d + 3, u[3] = {d[1] * r[2] - d[2] * r[1], d[2] * r[0] - d[0] * r[2], d[0] * r[1] - d[1] * r[0]};
+		std::vector<float> A(nv), B(nv), Z(nv); float a0 = 1e9f, b0 = 1e9f, a1 = -1e9f, b1 = -1e9f;
+		for (int i = 0; i < nv; i++) { const float* p = V + 3 * (size_t)i; A[i] = (p[0] * r[0] + p[1] * r[1] + p[2] * r[2]) / px; B[i] = (p[0] * u[0] + p[1] * u[1] + p[2] * u[2]) / px; Z[i] = p[0] * d[0] + p[1] * d[1] + p[2] * d[2]; a0 = std::min(a0, A[i]); a1 = std::max(a1, A[i]); b0 = std::min(b0, B[i]); b1 = std::max(b1, B[i]); }
+		a0 -= 1; b0 -= 1; const int W = (int)(a1 - a0) + 4, H = (int)(b1 - b0) + 4;
+		std::vector<uint8_t> on((size_t)W * H, 0);                 // 0 空着，1 盖住了，2 外头的天
+		auto paint = [&](int t, auto f) {
+			const int i = F[3 * t], j = F[3 * t + 1], k = F[3 * t + 2]; const float ax = A[i] - a0, ay = B[i] - b0, bx = A[j] - a0, by = B[j] - b0, cx = A[k] - a0, cy = B[k] - b0, ar = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+			if (t < split ? ar < 1e-7f : std::fabs(ar) < 1e-7f) return;                       // 皮只算朝前的：朝后的不画
+			const int x0 = (int)std::ceil(std::min({ax, bx, cx})), x1 = (int)std::max({ax, bx, cx}), y0 = (int)std::ceil(std::min({ay, by, cy})), y1 = (int)std::max({ay, by, cy});
+			for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) {
+				const float p = ((bx - x) * (cy - y) - (by - y) * (cx - x)) / ar, q = ((cx - x) * (ay - y) - (cy - y) * (ax - x)) / ar, s = 1 - p - q; if (p < -1e-3f || q < -1e-3f || s < -1e-3f) continue;
+				f((size_t)y * W + x, p * Z[i] + q * Z[j] + s * Z[k]);
+			}
+		};
+		for (int t = 0; t < split; t++) paint(t, [&](size_t e, float) { on[e] = 1; });
+		std::vector<int> go; for (int x = 0; x < W; x++) go.push_back(x), go.push_back((H - 1) * W + x); for (int y = 0; y < H; y++) go.push_back(y * W), go.push_back(y * W + W - 1);
+		while (!go.empty()) { const int e = go.back(); go.pop_back(); if (on[e]) continue; on[e] = 2; const int x = e % W, y = e / W; if (x) go.push_back(e - 1); if (x < W - 1) go.push_back(e + 1); if (y) go.push_back(e - W); if (y < H - 1) go.push_back(e + W); }
+		size_t holes = 0; for (uint8_t v : on) holes += v == 0; if (!holes) continue;
+		std::vector<float> top((size_t)W * H, -1e9f); std::vector<int> who((size_t)W * H, -1);
+		for (int t = split; t < nf; t++) paint(t, [&](size_t e, float z) { if (on[e] != 1 && z > top[e]) top[e] = z, who[e] = t; });
+		#pragma omp critical
+		for (size_t e = 0; e < who.size(); e++) if (who[e] >= 0) (on[e] == 0 ? hits : past)[who[e]]++;
 	}
 }

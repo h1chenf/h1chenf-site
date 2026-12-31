@@ -97,6 +97,7 @@ static const float FILM = 0.5f;
 static const float PITS = 0.70f;
 #define DENT 0.25f
 #define MOSSY(p) (1.0f - 0.92f * torn(p))
+#define DRYCUT 1.0f
 #define OWN_SKIN
 #include "limestone.hpp"
 // 燧石：黑的、滑的，断开像玻璃，外头一圈白皮
@@ -121,7 +122,8 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 		v3 q = own(p, p.x < 0.04f);
 		float run = step01(0.10f, 0.42f, gn(V(q.z * 7.0f, q.y * 0.9f, 3.5f), 195) + 0.35f * gn(V(q.z * 24.0f, q.y * 2.0f, 1.5f), 196)) * step01(0.25f, 0.95f, q.y);
 		float silt = step01(0.26f, 0.05f, p.y + 0.06f * gn(p * 5.0f, 197));
-		c.alb = c.alb * mix(1.0f, 0.62f * (1.0f - 0.42f * run) * (1.0f - 0.35f * silt), t);
+		c.alb = c.alb * mix(1.0f, 0.38f * (1.0f - 0.42f * run) * (1.0f - 0.35f * silt), t);
+		c.alb = c.alb * mix(1.0f, 0.72f, step01(0.0f, -0.10f, p.x) * step01(0.34f, 0.50f, dot(n, V(0.45f, 0.55f, -0.70f))));          // 左半边那一整面正对着光，再压一档，不然平时镜头里就它一片白
 	}
 	float rim, f = flint(p, &rim);
 	c.alb = mix(c.alb, V(0.44f, 0.43f, 0.40f), 0.6f * rim);

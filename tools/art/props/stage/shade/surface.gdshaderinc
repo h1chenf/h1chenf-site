@@ -29,6 +29,19 @@ uniform float haze_foot : hint_range(0.0, 1.0) = 0.0; // 脚下再多化几成�
 uniform float haze_from = 0.0;                        // 脚在多高
 uniform float haze_high = 4.0;
 uniform float haze_light = 0.15;                      // 那层雾多亮：和后头的天一样
+uniform float haze_deep = 0.0;                        // 凹进去的地方雾厚：从 haze_front 往后每米再多化几成（大竖褶靠它分出一道一道）
+uniform float haze_front = 0.0;                       // 最靠前的面在哪儿（世界里的 z）
+uniform float haze_rise = 0.0;                        // 从 haze_from 往上，每高一米再多化几成（近处的崖柱：脚下实，越往上越淡）
+uniform float haze_gap : hint_range(0.0, 1.0) = 0.0;  // 从 haze_gap_from 往下这一段少化几成：栈道底下得看得见山，不能是空的
+uniform float haze_gap_from = 0.0;                    // 从多高往下开始少，haze_gap_soft 米之内少够
+uniform float haze_gap_soft = 1.2;                    // 后头没有东西挡着这道边的时候放宽，不然是一条平线
+uniform float haze_gap_to = -3.5;                     // 到多低又往雾里化
+uniform float haze_gap_fade = 4.0;                    // 再往下几米全化回去
+uniform float haze_tilt = 0.0;                        // 往右每一米，上面那个高度抬多少：石阶一路往上爬，雾跟着坡走，不是一条平线
+uniform float haze_flat : hint_range(0.0, 1.0) = 0.0; // 1：上面那个高度照眼睛看过去、落在 haze_front 那一面的地方算。不写的话凹进去的沟比外头亮，像里头点了灯
+uniform float haze_sink = 0.0;                        // 从 haze_sink_from 往下，每低一米再多化几成，凹进去的沟里加倍：石层肚子后头的崖，挨着石层是黑的，越往下越淡
+uniform float haze_sink_from = -2.3;
+uniform float haze_low = 0.0;                         // 贴着 haze_gap_from（桥板）那一带的雾再亮几成，往上每 2.2 米淡掉六成：人正好衬在上头
 // 贴近看的细粒：一张小图反复铺，补上两厘米以下的高低、深浅（grain.py 出的 zc_grain_…png）
 uniform sampler2D grain_tex : hint_default_white, filter_linear_mipmap, repeat_enable;
 uniform float grain_tile = 2.0;                       // 一张铺几米
@@ -89,16 +102,28 @@ vec2 rings(vec2 p, float t) {
 }
 #endif
 
+#ifdef SWAY
+uniform float wind : hint_range(0.0, 2.0) = 1.0;      // 绳头、断绳吃多大的风：1 = 残石古亭现在这么大，0 = 停
+#include "res://shade/rope_ends.gdshaderinc"
+#endif
+
 void vertex() {
+#ifdef SWAY
+	vec3 go = rope_ends((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, COLOR, TIME, wind);
+	VERTEX += inverse(mat3(MODEL_MATRIX)) * go;
+#endif
 	w_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	w_nor = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+#ifdef WADE
 	// 倒影是从水底下往上拍的：贴着水面剪一刀，水底下的岸、桩子一概不画，不然会黑压压地挡在倒影前头。
-	// 剪法是把近平面斜过来贴在水面上（深浅改成离水面多高），显卡自己就剪了，像素上不多花
+	// 剪法是把近平面斜过来贴在水面上（深浅改成离水面多高），显卡自己就剪了，像素上不多花。
+	// 只给插在水里的（main.gd 自己换上，房间里也是这样）：自己写了 POSITION，上头再盖一层的（灯照亮自己那层）深浅差一丝，会花出一片黑点
 	vec4 at = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(w_pos, 1.0));
 	if (CAMERA_POSITION_WORLD.y < water_top) {
 		at.z = at.w - 0.05 * (w_pos.y - water_top);          // 乘 0.05：贴着水面剪的位置不变，高崖顶上也不会超出远平面
 	}
 	POSITION = at;
+#endif
 }
 
 void fragment() {
@@ -196,11 +221,18 @@ void fragment() {
 	AO = mix(arm.r, 1.0, water * 0.6);
 	AO_LIGHT_AFFECT = 0.35;
 	SPECULAR = mix(0.5, 0.36, water);                 // 水比石头反光弱一点点，贴着看才亮
-	if (haze + haze_foot > 0.0) {
-		float veil = clamp(haze + haze_foot * exp(-max(w_pos.y - haze_from, 0.0) / haze_high), 0.0, 1.0);
+	if (haze + haze_foot + haze_deep + haze_rise + haze_sink > 0.0) {
+		float veil = clamp(haze + haze_foot * exp(-max(w_pos.y - haze_from, 0.0) / haze_high) + haze_deep * max(haze_front - w_pos.z, 0.0) + haze_rise * max(w_pos.y - haze_from, 0.0), 0.0, 1.0);
+		vec3 h_pos = w_pos;
+		if (haze_flat > 0.0) {
+			vec3 ray = w_pos - CAMERA_POSITION_WORLD;
+			h_pos = mix(w_pos, CAMERA_POSITION_WORLD + ray * (haze_front - CAMERA_POSITION_WORLD.z) / ray.z, haze_flat);
+		}
+		veil *= 1.0 - haze_gap * (1.0 - smoothstep(haze_gap_from - haze_gap_soft, haze_gap_from, w_pos.y)) * smoothstep(haze_gap_to - haze_gap_fade, haze_gap_to, h_pos.y - haze_tilt * h_pos.x);
+		veil = min(veil + haze_sink * max(haze_sink_from - w_pos.y, 0.0) * (1.0 + 2.0 * max(haze_front - w_pos.z, 0.0)), 1.0);
 		ALBEDO *= 1.0 - veil;
 		SPECULAR *= sheen * sqrt(1.0 - veil);
-		EMISSION = vec3(haze_light * veil);
+		EMISSION = vec3(haze_light * veil * (1.0 + haze_low * exp(-max(w_pos.y - haze_gap_from, 0.0) / 2.2)));
 	}
 	f0v = mix(vec3(0.16 * SPECULAR * SPECULAR), shown, METALLIC);
 }

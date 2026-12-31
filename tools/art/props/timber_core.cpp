@@ -87,20 +87,20 @@ static float stub(const tim& q) { return 0.075f - q.t + 0.03f * facets(V(q.t, q.
 struct peg { float t, ang, r, lean, left; int seed; float len; v3 p, d; };
 static peg PEG[] = {
 	{0.90f,  -22.0f, 0.0370f, 0.50f, 1.00f, 31, 0, {}, {}},
-	{0.94f,   74.0f, 0.0310f, 0.58f, 1.00f, 32, 0, {}, {}},
+	{0.94f,   74.0f, 0.0330f, 0.58f, 0.84f, 32, 0, {}, {}},
 	{0.89f, -112.0f, 0.0330f, 0.52f, 1.00f, 33, 0, {}, {}},
-	{0.92f,  166.0f, 0.0350f, 0.30f, 1.00f, 34, 0, {}, {}},
-	{1.24f,   40.0f, 0.0340f, 0.46f, 1.00f, 35, 0, {}, {}},
-	{1.28f,   -9.0f, 0.0220f, 0.86f, 1.00f, 36, 0, {}, {}},
+	{0.92f,  166.0f, 0.0350f, 0.30f, 0.95f, 34, 0, {}, {}},
+	{1.24f,   40.0f, 0.0370f, 0.46f, 0.78f, 35, 0, {}, {}},
+	{1.28f,   -9.0f, 0.0240f, 0.86f, 0.93f, 36, 0, {}, {}},
 	{1.27f,  124.0f, 0.0270f, 0.60f, 0.52f, 37, 0, {}, {}},
 	{1.23f, -168.0f, 0.0350f, 0.34f, 1.00f, 38, 0, {}, {}},
 	{1.26f,  -78.0f, 0.0280f, 0.62f, 0.60f, 48, 0, {}, {}},
 	{1.55f,   64.0f, 0.0160f, 0.70f, 0.50f, 41, 0, {}, {}},
-	{1.79f,  -30.0f, 0.0320f, 0.66f, 1.00f, 39, 0, {}, {}},
+	{1.79f,  -26.0f, 0.0350f, 0.60f, 1.00f, 39, 0, {}, {}},
 	{1.83f,   92.0f, 0.0270f, 0.60f, 0.45f, 40, 0, {}, {}},
 	{1.77f,  156.0f, 0.0290f, 0.26f, 1.00f, 43, 0, {}, {}},
 	{1.80f, -124.0f, 0.0260f, 0.55f, 0.95f, 45, 0, {}, {}},
-	{2.12f,   30.0f, 0.0230f, 0.90f, 1.00f, 46, 0, {}, {}},
+	{2.12f,   30.0f, 0.0250f, 0.90f, 0.72f, 46, 0, {}, {}},
 	{2.09f,  174.0f, 0.0250f, 0.40f, 1.00f, 47, 0, {}, {}},
 	{2.14f, -112.0f, 0.0200f, 0.60f, 0.70f, 49, 0, {}, {}},
 };
@@ -112,12 +112,12 @@ static float peg_d(v3 p, const tim& q, const peg& k, tim* at) {
 	float s = sat(u / k.len), sag = (0.020f + 0.050f * rnd(mixh(k.seed * 7 + 3))) * s * (1.0f - s);                              // 节疤不是直的，出来以后往上弯一点
 	float a = dot(e, x) + 0.010f * gn(V(u * 9.0f, 0.5f, (float)k.seed), 45), b = dot(e, y) + sag + 0.010f * gn(V(u * 9.0f, 3.5f, (float)k.seed), 45);
 	if (at) *at = {u + k.t * 3.0f + 5.0f, a, b};
-	// 从芯子出来细，越往外越粗，带几道顺着长的棱；根上连着一圈鼓起来的木头
-	float th = std::atan2(b, a), r = k.r * mix(0.66f, 1.06f, step01(0.10f, 0.95f, s)) * (1.0f + 0.16f * gn(V(std::cos(th) * 1.8f, u * 5.0f, std::sin(th) * 1.8f + k.seed), 46) + 0.10f * gn(V(u * 16.0f, a * 30.0f, b * 30.0f), k.seed)) + 0.022f * sqr(sat(1.0f - (u - 0.05f) / 0.060f));
+	// 从芯子出来细，往外粗起来，露在外头的那截又让雨啃细了，像个梭子；带几道顺着长的棱；根上连着一圈鼓起来的木头
+	float th = std::atan2(b, a), full = k.left < 0.98f ? 0.52f : 0.80f, r = k.r * mix(0.74f, 1.06f, step01(0.08f, 0.50f, s)) * mix(1.0f, full, step01(0.52f, 1.0f, s)) * (1.0f + 0.16f * gn(V(std::cos(th) * 1.8f, u * 5.0f, std::sin(th) * 1.8f + k.seed), 46) + 0.10f * gn(V(u * 16.0f, a * 30.0f, b * 30.0f), k.seed)) + 0.022f * sqr(sat(1.0f - (u - 0.05f) / 0.060f));
 	float d = std::sqrt(a * a + b * b) - r;
 	d += 0.0050f * step01(0.30f, 0.0f, std::fabs(gn(V(std::cos(th) * 2.6f, u * 3.0f, std::sin(th) * 2.6f + k.seed), 47))) * step01(0.05f, 0.25f, s);
 	d = std::fmax(d, -u - 0.01f);
-	if (k.left < 0.98f) return smax(d, (u - k.len + 0.010f - 0.5f * spikes(a, b, 0.013f, 0.06f, k.seed + 20)) * 0.5f, 0.003f);      // 半路断的，茬子朝外
+	if (k.left < 0.98f) return smax(d, (u - k.len + 0.045f - 0.9f * spikes(a, b, 0.011f, 0.075f, k.seed + 20) + 1.1f * (a * std::cos((float)k.seed) + b * std::sin((float)k.seed))) * 0.5f, 0.003f);      // 半路断的，茬子朝外
 	return smax(d, std::fmax(std::fabs(q.a) - HH, std::fabs(q.b) - HW) + 0.004f + 0.005f * gn(p * 38.0f, k.seed + 60), 0.004f);     // 头都齐着从前那根料的面锯断的
 }
 static float gone(const tim& q) {

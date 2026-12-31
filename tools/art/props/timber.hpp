@@ -16,6 +16,9 @@
 #ifndef WETWOOD
 #define WETWOOD 0.40f                // 挂着水的木头多滑
 #endif
+#ifndef RINGVARY
+#define RINGVARY 0.0f                // 年轮一圈宽一圈窄差多少（0 到 1）。大的平面上写 0.9，不然一道一道一样宽，像瓦楞铁皮
+#endif
 #ifndef CALM
 #define CALM(q) 0.0f                 // 光着、几乎没纹的地方：1 最光。枯树要留出三分之一
 #endif
@@ -33,7 +36,7 @@ static float ringr(const tim& q) {
 		r = mix(r, d * 0.85f + 0.004f, step01(k.size * 1.1f, k.size * 0.5f, d));                     // 节疤里头自己又是一圈一圈
 		r += k.size * 0.75f * bell(d - k.size * 0.9f, k.size * 1.1f) * step01(k.size * 0.5f, k.size * 1.1f, d);
 	}
-	return r;
+	return r + RINGVARY * RINGW * gn(V(r / (RINGW * 2.7f), 3.5f, 1.5f), 508);
 }
 static inline float knot_at(const tim& q, float* rim) {
 	float w = 0; *rim = 0;

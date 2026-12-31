@@ -3,7 +3,7 @@
 #include "core.hpp"
 static const box BOX = {{-1.18f, -0.10f, -0.90f}, {1.24f, 0.50f, 0.78f}};
 #include "erode.hpp"
-#include "pile.hpp"
+#include "loose.hpp"
 #include "settled/rock_spill.inc"
 
 #ifndef TOSS

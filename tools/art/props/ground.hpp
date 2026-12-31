@@ -6,11 +6,15 @@
 //   VAR         第几截（0 是头一截；别的只有两头和头一截一样，中间各是各的）
 //   S[]、N、FRONT   石板，前 FRONT 块是朝镜头那一排
 //   FALLEN[]    掉在坡上、坡脚的
+//   GROUND_UNDER    写了它：这一份只当底子（形、料子都给，不收尾），上头再盖别的，见 ash.hpp
 #pragma once
 #define FLOOR_Y -0.60f
 #include "core.hpp"
 static const float LEN = 4.0f;
-static const box BOX = {{-0.44f, -0.74f, -1.16f}, {4.04f, 0.10f, 1.60f}};
+#ifndef GROUND_BOX
+#define GROUND_BOX {{-0.44f, -0.74f, -1.16f}, {4.04f, 0.10f, 1.60f}}
+#endif
+static const box BOX = GROUND_BOX;
 #include "erode.hpp"
 
 // 靠右头的四十厘米，慢慢换成左头往外多做的那一段；左头的四十厘米，慢慢从大家一样的换成自己的
@@ -129,6 +133,7 @@ static float base(v3 p) {
 	return smin(std::fmin(d, stones(p)), b, 0.014f);
 }
 
+#ifndef GROUND_UNDER
 extern "C" void prepare() {
 	fill(G, BOX.lo, BOX.hi, 0.005f, [](v3 p) { return base(p); }, 3.0f);
 	auto where = [](v3 p, v3 n) { return step01(0.02f, -0.05f, p.y) * (n.y > -0.3f ? 1.0f : 0.0f) * step01(0.95f, 0.6f, n.y) * step01(0.5f, 0.7f, p.z); };
@@ -137,9 +142,13 @@ extern "C" void prepare() {
 	keep_big(G);
 	redistance(G, 5);
 }
+#endif
 // ==== 往下只管细处和颜色，改了不用重新淋雨 ====
+#ifndef GROUND_HAND
+#define GROUND_HAND(x) hand(x)                                            // 上头盖了别的、两头断面不一样的，右头就别借左头的了
+#endif
 static float body(v3 p) {
-	float w = hand(p.x);
+	float w = GROUND_HAND(p.x);
 	return w <= 0 ? G.at(p) : mix(G.at(p), G.at(p - V(LEN, 0, 0)), w);
 }
 
@@ -201,18 +210,19 @@ static float one_skin(v3 p, int off) {
 	d -= 0.0130f * step01(0.36f, 0.20f, b.f1 + 0.10f * gn(u * 60.0f, 318)) * (rnd(b.id) < 0.34f ? 1.0f : 0.0f);
 	return d - 0.0060f * fbm(u * 17.0f, 3, 315, 0.55f) - 0.0040f * step01(0.6f, 0.1f, c.f1) - 0.0030f * step01(0.45f, 0.1f, g.f1) * (rnd(g.id) < 0.5f ? 1.0f : 0.0f) * step01(0.0f, 0.3f, gn(u * 4.0f, 329));
 }
+#ifndef GROUND_UNDER
 static float skin(v3 p) {
 	float d = loop(p, one_skin);
 	if (d < 0.05f) d = std::fmin(d, std::fmax(pond(p), -0.004f));
 	return d;
 }
 static float filled(v3 p) { float d = body(p); return d < 0.05f ? std::fmin(d, std::fmax(pond(p), -0.004f)) : d; }          // 网格照这个建：水把缝填平了
+#endif
 static Paint blend(Paint a, Paint b, float t) { return {mix(a.alb, b.alb, t), mix(a.rough, b.rough, t), mix(a.damp, b.damp, t)}; }
 static inline Paint mix(Paint a, Paint b, float t) { return blend(a, b, t); }
 
-static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
-	(void)flow;
-	Paint c = loop(p, [&](v3 q, int off) {
+static Paint ground_paint(v3 p, v3 n, float ao, float cave, float edge) {                          // 石板、石头、土本来的颜色，没有水
+	return loop(p, [&](v3 q, int off) {
 		float fl = FLOW.at(q + n * (FLOW.h * 0.3f));
 		float o; int w = 0, k = what(q, &o, &w);
 		v3 u = q + V(0, 0, off * 0.017f);
@@ -238,6 +248,8 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 		c.rough = mix(c.rough, 0.96f, 0.85f * lip);
 		return c;
 	});
+}
+static Paint watered(Paint c, v3 p, v3 n) {                                                   // 汪着水的地方盖上水
 	float h = pond(p);
 	if (h < 0.05f && n.y > 0.8f) {
 		// 水边一圈湿的，发黑；水面映着天，贴着看是亮的：这道亮画在颜色图里，哪间房的光都认得出是水。雨点打皱的地方断开
@@ -249,8 +261,11 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 	}
 	return c;
 }
+#ifndef GROUND_UNDER
+static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) { (void)flow; return watered(ground_paint(p, n, ao, cave, edge), p, n); }
 #include "kernels.hpp"
 extern "C" void grid_limb(float ox, float oy, float oz, float h, int nx, int ny, int nz, float* out) {
 	#pragma omp parallel for schedule(dynamic, 2)
 	for (int k = 0; k < nz; k++) for (int j = 0; j < ny; j++) for (int i = 0; i < nx; i++) out[((size_t)k * ny + j) * nx + i] = filled(V(ox + i * h, oy + j * h, oz + k * h));
 }
+#endif
