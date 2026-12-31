@@ -64,6 +64,8 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 	Paint c = hide_paint(p, n, flow, ao, cave, edge);
 	const float up = p.y - WATER + 0.022f * gn(p * V(2.1f, 0.4f, 2.1f), 302), slime = step01(0.095f, 0.050f, up), splash = step01(0.28f, 0.08f, up);
 	c.alb = c.alb * mix(1.0f, 0.36f, slime) * mix(1.0f, 0.80f, splash); c.rough = clampf(mix(c.rough, 0.46f, 0.7f * slime), 0.40f, 1.0f); c.damp = sat(0.65f * c.damp + 0.40f * slime + 0.12f * splash);
+	const float top = step01(0.30f, 0.75f, n.y) * (1.0f - slime);                                                // 朝天的湿面接着逆光，跟天一样亮：压一压，主美要 5 格以内。前脸不动，本来就黑
+	c.alb = c.alb * mix(1.0f, 0.42f, top); c.rough = mix(c.rough, 0.95f, 0.9f * top); c.damp *= mix(1.0f, 0.2f, top);
 	return c;
 }
 #include "kernels.hpp"
