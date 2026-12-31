@@ -44,6 +44,7 @@ SETS = {
     # ---- 第八批 ----
     'zc_ruin_grown': dict(size=2048, rays=10, pieces=[dict(src='ruin_grown', faces=15000, wet=True, dense=1.0, step=0.0072, window={1: (-0.09, 3.71)}, far=0.35, least=0.0006)]),
     'zc_ruin_slide': dict(size=2048, rays=8, pieces=[dict(src='ruin_slide', faces=20000, wet=True, dense=1.0, step=0.0100, window={1: (-0.09, 3.09)}, far=0.40, least=0.0006)], after=[dict(rough=0.9, tone=0.84)]),
-    # ---- 第九批。影子照主美的话改了，过了再烘 ----
-    'zc_ruin_shaft': dict(size=2048, rays=8, pieces=[dict(src='ruin_shaft', faces=20000, wet=True, dense=1.0, step=0.0095, window={1: (-0.09, 3.00)}, far=0.40, least=0.0006)]),
+    # ---- 第九批。影子主美过了 ----
+    'zc_ruin_shaft': dict(size=2048, rays=8, pieces=[dict(src='ruin_shaft', faces=20000, wet=True, dense=1.0, step=0.0095, window={1: (-0.09, 3.00)}, far=0.40, least=0.0006,
+                               wood=dict(faces=2400, step=0.005, box=((-2.12, 0.30), (2.00, 2.60), (-0.10, 0.44))))], after=[dict(rough=0.62, tone=0.93)]),      # 磨出槽的那根木头要多分面，单独建：用 ruin_fine.py 烘
 }

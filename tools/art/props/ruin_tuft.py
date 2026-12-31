@@ -128,7 +128,7 @@ def grow(name):
     sod = 0
     if plan.get('sod'):
         big, small, low = plan['sod']
-        on = (n[:, 1] > 0.34) & (w[:, 2] < 0.05) & (w[:, 1] > 0.004) & (p[:, 1] > low)
+        on = (n[:, 1] > np.where(p[:, 1] > 2.1, 0.34, 0.62)) & (w[:, 2] < 0.05) & (w[:, 1] > 0.004) & (p[:, 1] > low)      # 半腰只长在平一点的地方：长在陡面上，黑乎乎一团像乱涂的
         q, edge = p[on], np.clip((0.90 - n[on][:, 1]) / 0.35, 0, 1)
         near = np.clip(q[:, 2] / s.hi[2], -0.6, 1)
         A2 = scatter(r, q, 0.55 * edge + 0.30 * near, big, 0.17)

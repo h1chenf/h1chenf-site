@@ -77,8 +77,9 @@ static void lay() {
 	// 土里夹的石头：上头一层拳头大的，底下几块大的
 	{ auto on = [](float x, float y) { float z = 1.25f; for (int k = 0; k < 90; k++) { const float d = soil(V(x, y, z)); if (d < 0.003f) break; z -= 0.8f * d; } return z; };      // 这一点的土面在哪个 z
 	  std::vector<v3> G;
-	  for (int i = 0; i < 90 && G.size() < 15; i++) {                                                   // 大的十来颗，谁也不压着谁；碎的在 own_soil 里
-		const float k = rnd1(i, 9771), x = mix(0.02f, 1.34f, k), r = 0.030f + 0.030f * sqr(rnd1(i, 9772)), y = 1.80f - 0.17f * k * k + 0.13f * (rnd1(i, 9779) - 0.5f);
+	  for (int i = 0; i < 160 && G.size() < 21; i++) {                                                  // 先大后小地撒，谁也不压着谁：大小差四五倍、上下错开、断一两截，不然像一溜扣子。更碎的在 own_soil 里
+		const int n = (int)G.size(); const float k = rnd1(i, 9771), x = mix(0.02f, 1.36f, k), r = (n < 3 ? 0.066f : (n < 8 ? 0.036f : 0.017f)) * (0.80f + 0.45f * rnd1(i, 9772)), y = 1.80f - 0.17f * k * k + (n < 3 ? 0.06f : 0.21f) * (rnd1(i, 9779) - 0.5f);
+		if (std::fabs(k - 0.50f) < 0.07f || std::fabs(k - 0.23f) < 0.04f) continue;
 		bool ok = true; for (const v3& g : G) if (sqr((g.x - x) / 1.25f) + sqr(g.y - y) < sqr(1.20f * (g.z + r))) { ok = false; break; }
 		if (!ok) continue;
 		G.push_back(V(x, y, r));
@@ -128,20 +129,26 @@ static const float SAG = 0.060f;                                                
 static const std::vector<pole>& poles() { static const std::vector<pole> P = {{BEAM[0], BEAM[1], 0.104f, 0.094f, 0.0f, 20.0f, 0, 9870, true, V(-0.95f, 0.26f, 0.18f), V(0, 0, 0), SAG}}; return P; }
 static float worn(v3 p, const tim& q) {                                                               // 绳子磨出来的槽：一道深的、两道浅的，隔得有宽有窄，不然像一串珠子；上头半圈深，两边浅
 	if (q.t < 20.0f) return 0.0f;
-	static const float AT[3][3] = {{0.68f, 0.120f, 0.098f}, {0.93f, 0.046f, 0.050f}, {1.33f, 0.072f, 0.066f}};
-	const float m = sat((q.t - 20.0f) / 2.49f), up = p.y - mix(BEAM[0].y, BEAM[1].y, m) + SAG * 4.0f * m * (1.0f - m); float c = 0.0f;
-	for (auto& g : AT) { const float e = std::fabs(q.t - 20.0f - g[0] - 0.10f * q.a) / g[2]; if (e < 1.0f) c = smax(c, g[1] * (0.5f + 0.5f * std::cos(3.1416f * e)), 0.010f); }
+	static const float AT[3][3] = {{0.68f, 0.108f, 0.096f}, {0.93f, 0.040f, 0.050f}, {1.41f, 0.064f, 0.066f}};
+	const float m = sat((q.t - 20.0f) / 2.49f), up = p.y - mix(BEAM[0].y, BEAM[1].y, m) + SAG * 4.0f * m * (1.0f - m);
+	auto dip = [](float e) { e = std::fabs(e); return e < 1.0f ? 0.5f + 0.5f * std::cos(3.1416f * e) : 0.0f; };
+	float c = 0.020f * dip((q.t - 21.02f) / 0.74f);                                                     // 当中一大段都让绳子来回蹭低了，槽在这一段里头
+	for (auto& g : AT) { const float d = q.t - 20.0f - g[0] - 0.10f * q.a, e = d / (d < 0 ? 0.84f * g[2] : 1.22f * g[2]); c = smax(c, 0.86f * g[1] * dip(e) + 0.020f * dip(e / 2.3f), 0.016f); }      // 槽口两边磨圆了，一边陡一边缓：绳子老往一头拽
 	return c * step01(-0.050f, 0.085f, up);
 }
 static float damp_at(v3 p, const tim&) { return clampf(0.45f + 0.10f * gn(p * 5.0f, 42), 0.22f, 0.60f); }
 #include "timber.hpp"
+#ifdef BARE                             // ruin_shaft_stones.cpp：只要石头和土，木头单独建网格
+static float woodwork(v3) { return 9.0f; }
+#else
 static float woodwork(v3 p) { tim q; float d; which(p, &q, &d); return d > 0.05f ? d : cracks(d + 0.0040f * gullies(q) + worn(p, q), q); }
+#endif
 // ==== 往下只管细处和颜色，改了不用重新淋雨 ====
 static const crack CRACK[] = {{norm(V(0.30f, 0.10f, 0.95f)), 0.30f, 0.030f, 0.9f, 441}};
 static const seam SEAM[] = {{0.05f, 0.012f, 0.014f, 471}, {0.55f, 0.010f, 0.012f, 477}};
 static const inkline INK[] = {{0, 0, 0, 0, 0, 0}};
 #define OWN_SOIL
-static float fibre(v3 p) { tim q; float d; which(p, &q, &d); return 0.52f + 0.14f * step01(0.012f, 0.050f, worn(p, q)); }      // 让绳子磨了多少年的槽里油亮，发白
+static float fibre(v3 p) { tim q; float d; which(p, &q, &d); return 0.52f + 0.14f * step01(0.026f, 0.062f, worn(p, q)); }      // 让绳子磨了多少年的槽里油亮，发白
 #define WOODTONE fibre(p)
 #include "masonry_skin.hpp"
 // 土的断面。离老地面多深定它是哪一层：上头一掌多是黑土，缠满草根；往下黄土，当中夹一层碎石子；一米往下是硬土，干湿来回，裂成一块一块。脚下还是平常的泥
@@ -173,9 +180,13 @@ static void own_soil_paint(v3 p, v3 n, float cave, float edge, Paint& c) {
 	uint32_t id, jd; const float k = cracked(p, h, &id), g = pebbly(p, h, &jd), black = step01(0.40f, 0.20f, h), hard = step01(0.85f, 1.25f, h), bed = strata(h + 0.14f * gn(V(p.x * 0.8f, 0.3f, p.z * 0.8f), 92), p, 0.17f, 91, 0.7f);
 	// 背光的一大片土，黑成一块就什么都没有了：黄土提到 1 格上下，草皮那层还是黑的
 	const float lum = c.alb.y / 0.040f, grain = 1.0f + 0.22f * (clampf(lum, 0.4f, 2.2f) - 1.0f);
-	v3 a = V(0.168f, 0.154f, 0.130f) * grain; a = a * (1.0f + 0.26f * bed); a = mix(a, a * (1.0f + 0.34f * (rnd(id) - 0.5f)), hard); a = mix(a, V(0.094f, 0.086f, 0.071f) * grain, black);
+	v3 a = V(0.268f, 0.246f, 0.208f) * grain; a = a * (1.0f + 0.26f * bed); a = mix(a, a * (1.0f + 0.34f * (rnd(id) - 0.5f)), hard); a = mix(a, V(0.150f, 0.137f, 0.113f) * grain, black);
 	a = a * mix(1.0f, 0.34f, k) * mix(1.0f, 0.55f, cave) * (1.0f + 0.35f * edge);
-	const float hair = roots(p, h) * (n.y < 0.75f ? 1.0f : 0.3f); a = mix(a, V(0.170f, 0.152f, 0.118f), 0.55f * hair);
-	a = mix(a, V(0.255f, 0.250f, 0.240f) * (0.70f + 0.60f * rnd(mixh(jd + 7))), step01(0.15f, 0.55f, g));
+	const float hair = roots(p, h) * (n.y < 0.75f ? 1.0f : 0.3f); a = mix(a, V(0.250f, 0.224f, 0.174f), 0.55f * hair);
+	a = mix(a, V(0.330f, 0.324f, 0.310f) * (0.70f + 0.60f * rnd(mixh(jd + 7))), step01(0.15f, 0.55f, g));
 	c.alb = mix(c.alb, a, on); c.rough = mix(c.rough, 0.95f, on); c.damp = mix(c.damp, 0.30f * c.damp, on);
+}
+extern "C" void grid_wood(float ox, float oy, float oz, float h, int nx, int ny, int nz, float* out) {   // 给 ruin_fine.py：单要那根木头，右头埋进土里就截断
+	#pragma omp parallel for schedule(dynamic, 2)
+	for (int k = 0; k < nz; k++) for (int j = 0; j < ny; j++) for (int i = 0; i < nx; i++) { const v3 p = V(ox + i * h, oy + j * h, oz + k * h); out[((size_t)k * ny + j) * nx + i] = std::fmax(woodwork(p), p.x - 0.22f); }
 }
