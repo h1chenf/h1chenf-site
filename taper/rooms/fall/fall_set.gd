@@ -36,8 +36,8 @@ func _models() -> void:
 		add_child(near)
 		for m: MeshInstance3D in near.find_children("*", "MeshInstance3D", true, false):
 			var n: String = str(m.name)
-			if (n.begins_with("slab") or n == "wet") and ResourceLoader.exists(Kit.DIR + "models/zc_fall_a.glb"):
-				m.queue_free()                   # 正式的塌石到了，占位的石板不要
+			if (n.begins_with("slab") or n == "wet") and _have("zc_fall_a") or n == "cliff_far" and _have("zc_fall_b") or n == "mud" and _have("zc_shore_g"):
+				m.queue_free()                   # 正式的到了，自己垒的不要。后头不放远山：天空着，两块石头当中的缺口才透得出光
 				continue
 			m.material_override = _mat(PARTS[n], false)
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if n.begins_with("slab") else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -45,14 +45,16 @@ func _models() -> void:
 				m.layers |= L_STEP
 			for k: String in PALE.get(n, {}):
 				(m.material_override as ShaderMaterial).set_shader_parameter(k, PALE[n][k])
-	if ResourceLoader.exists(Kit.DIR + "models/zc_fall_a.glb"):
-		# 它右头齐齐断在 x 11.5，镜头往右让的时候会露出一条直边：后头再叠一块一样的，高一点，把断口接过去
-		for at: Vector3 in [Vector3(0.1, 0.0, 0.0), Vector3(10.4, 4.6, -5.0)]:
-			var heap: Node3D = kit.whole("zc_fall_a")
-			heap.position = at
-			add_child(heap)
-			for m: MeshInstance3D in heap.find_children("*", "MeshInstance3D", true, false):
-				m.layers |= L_STEP
+	for one: String in ["zc_fall_a", "zc_fall_b"]:          # 掉下来的那一堆，和后头没掉完的那半面崖，接着长的
+		if not _have(one):
+			continue
+		var heap: Node3D = kit.whole(one)
+		heap.position = Vector3(0.1, 0.0, 0.0)
+		add_child(heap)
+		for m: MeshInstance3D in heap.find_children("*", "MeshInstance3D", true, false):
+			m.layers |= L_STEP
+	_toe("zc_toe_d", Vector3(8.2, 0.0, 3.7))          # 近处压住右下角的
+	_bank("zc_shore_g", Vector3.ZERO)
 	for q: Array in THINGS:
 		var m: MeshInstance3D = kit.scan(q[0], q[1], 0.5)
 		if m == null:
@@ -66,21 +68,7 @@ func _models() -> void:
 
 
 func _rocks() -> Array[Array]:
-	return [["zc_rock_ramp", "", Vector3(8.2, -0.66, 3.7), Vector3(180, 0, 0), 1.5]]
-
-
-## 右下角近处那块石头黑到底，不然顶上一片白。
-func _scans() -> void:
-	super()
-	for m: Node in get_children():
-		if m is MeshInstance3D and m.position.z > 3.3:
-			m.layers = L_TWIG
-			for i: int in (m as MeshInstance3D).mesh.get_surface_count():
-				var black: ShaderMaterial = (m as MeshInstance3D).get_surface_override_material(i).duplicate() as ShaderMaterial
-				black.set_shader_parameter("lift", 0.12)
-				black.set_shader_parameter("wet", 0.0)
-				black.set_shader_parameter("rough_mul", 2.0)
-				(m as MeshInstance3D).set_surface_override_material(i, black)
+	return []
 
 
 func _plants() -> void:

@@ -88,6 +88,53 @@ func build() -> void:
 	kit.settle(self, water.top if water != null else -1000.0)
 
 
+# ---------------- 几间房共用的摆法 ----------------
+
+const UVFAR: Shader = preload("res://rooms/film/shade/surface_uvfar.gdshader")
+
+func _have(name_: String) -> bool:
+	return ResourceLoader.exists("%smodels/%s.glb" % [Kit.DIR, name_])
+
+
+## 雾里的远山：不投影子，水里不映（映了整片水是黑的）。pale 是它自己带的那层雾。
+func _hill(name_: String, at: Vector3, pale: Dictionary) -> void:
+	if not _have(name_):
+		return
+	var big: Node3D = kit.whole(name_)
+	big.position = at
+	add_child(big)
+	for m: MeshInstance3D in big.find_children("*", "MeshInstance3D", true, false):
+		m.layers = L_FAR
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for i: int in m.mesh.get_surface_count():
+			var mist: ShaderMaterial = m.get_surface_override_material(i).duplicate() as ShaderMaterial
+			mist.shader = UVFAR
+			mist.set_shader_parameter("grain", 1.0)
+			for k: String in pale:
+				mist.set_shader_parameter(k, pale[k])
+			m.set_surface_override_material(i, mist)
+
+
+## 近处压住画面角的黑石头：逆光不照它，不然湿石头顶上一片白，抢人、抢灯。
+func _toe(name_: String, at: Vector3) -> void:
+	if not _have(name_):
+		return
+	var big: Node3D = kit.whole(name_, -1.0, {"lift": 0.5})
+	big.position = at
+	add_child(big)
+	for m: MeshInstance3D in big.find_children("*", "MeshInstance3D", true, false):
+		m.layers = L_TWIG
+
+
+## 水岸。别加 L_STEP（人身边补的那层光）：它整条横在画面底下，又给逆光照着，再补就比人还抢眼。
+func _bank(name_: String, at: Vector3) -> void:
+	if not _have(name_):
+		return
+	var big: Node3D = kit.whole(name_)
+	big.position = at
+	add_child(big)
+
+
 # ---------------- 天、空气 ----------------
 
 func _air() -> void:

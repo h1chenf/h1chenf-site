@@ -23,7 +23,6 @@ const THINGS: Array[Array] = [
 	["zc_ruin_barred_one_tuft", Vector3(7.6, -0.02, -3.85), Vector3(-20, 0, 0), 1.0, {}],
 	["zc_slab_end", Vector3(-0.8, 0.0, 0.42), Vector3.ZERO, 1.0, {"lift": 0.8}],
 	["zc_fence_slump", Vector3(2.05, 0.0, 0.0), Vector3.ZERO, 1.0, {}],         # 塌进水里的一段木头路沿，断开那条直黑边
-	["zc_stone:b", Vector3(5.8, -0.56, 2.5), Vector3(14, 0, 0), 1.0, {"lift": 0.4}],       # 路沿底下一块泡在水里的，免得路沿是一条直的黑边
 ]
 
 
@@ -36,6 +35,9 @@ func _models() -> void:
 		add_child(near)
 		for m: MeshInstance3D in near.find_children("*", "MeshInstance3D", true, false):
 			var n: String = str(m.name)
+			if _have({"cliff_left": "zc_far_e", "under": "zc_shore_f"}.get(n, "没有")):
+				m.queue_free()                   # 正式的到了，自己垒的不要
+				continue
 			m.material_override = _mat(PARTS[n], false)
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			if n == "under":
@@ -45,6 +47,8 @@ func _models() -> void:
 				m.layers = L_FAR                 # 水里不映：映了整片水是黑的
 				for k: String in PALE:
 					(m.material_override as ShaderMaterial).set_shader_parameter(k, PALE[k])
+	_hill("zc_far_e", Vector3(0.0, 0.0, -34.0), PALE.merged({"grain": 1.0}, true))          # 左上一面断崖，树以前就没进雾里，树后头是空的
+	_bank("zc_shore_f", Vector3.ZERO)
 	for q: Array in THINGS:
 		var one: PackedStringArray = (q[0] as String).split(":")          # “模型:哪一块”是一套里只拿一块；大石头各带一块挡光的粗壳，要整件拿
 		var m: Node3D = kit.scan(one[0], one[1], -1.0, q[4]) if one.size() > 1 else kit.whole(one[0], -1.0, q[4])

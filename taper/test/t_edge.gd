@@ -23,13 +23,14 @@ func run(t: Node) -> void:
 	var fog: String = ((room.stage.get_node("水上的雾") as FogVolume).material as ShaderMaterial).shader.code
 	t.ok(fog.contains("float up = OBJECT_POSITION.y") and not fog.contains("float up = 1000.0") and fog.contains("min(-SDF, up)"), "水上那层雾的顶一起一伏，不是一条直线")
 	for q: Array in Shore.THINGS:
-		if not q[0] in ["zc_slab_end", "zc_fence_slump", "zc_stone:b"]:
+		if not q[0] in ["zc_slab_end", "zc_fence_slump"]:
 			continue
 		var at: Vector3 = (q[1] as Vector3) + Vector3(13.0, -3.2, 0.0)
 		var here: bool = false
 		for e: Array in Edge.THINGS:
 			here = here or ((q[0] as String).split(":")[0] == e[0] and at.distance_to(e[2]) < 0.02)
 		t.ok(here, "台阶底下那段路，崖脚前一间摆了 %s，这边同一处也有" % q[0], at)
+	t.ok(room.stage.SHORE == Vector3(13.0, -3.2, 0.0), "台阶底下那条水岸，跟崖脚前一间是同一条，也在同一处", room.stage.SHORE)
 	await t.put(0.0)
 	cam.snap()
 	t.hold("right")
@@ -62,5 +63,20 @@ func run(t: Node) -> void:
 	t.ok(low < 0.01, "人上下台阶，镜头高低不动", low)
 	t.ok(edge > 0.03, "人没走到画外去", edge)
 	win.size = was
+	# 远山、崖、水岸、近处的黑石头，正式的件拿来了就要摆上，自己垒的顶着的那块要撤掉，不能叠在一起
+	var due: Dictionary[String, Array] = {"edge": [["zc_far_d", "cliff_left"], ["zc_shore_f", ""]], "shore": [["zc_far_e", "cliff_left"], ["zc_shore_f", "under"]],
+		"foot": [["zc_far_f", "cliff"], ["zc_shore_d", "bank"], ["zc_shore_e", "mud"], ["zc_toe_b", ""], ["zc_toe_c", ""]], "fall": [["zc_fall_b", "cliff_far"], ["zc_shore_g", "mud"], ["zc_toe_d", ""]]}
+	for id: String in due:
+		m.enter_room(id)
+		await t.ticks(2)
+		var wrong: PackedStringArray = []
+		for q: Array in due[id]:
+			if not m.room.stage._have(q[0]):
+				continue
+			if m.room.stage.get_node_or_null(q[0]) == null:
+				wrong.append("没摆 " + q[0])
+			if q[1] != "" and m.room.stage.find_child(q[1], true, false) != null:
+				wrong.append("没撤 " + q[1])
+		t.ok(wrong.is_empty(), "%s：远山、崖、水岸摆的是正式的件，顶着的撤了" % id, wrong)
 	m.enter_room("grey")
 	await t.put(0.0)

@@ -22,14 +22,11 @@ const PARTS: Dictionary[String, Array] = {
 const PALE: Dictionary[String, Variant] = {"key_gain": 0.35, "sheen": 0.3, "grain": 1.6, "haze": 0.52, "haze_foot": 0.4, "haze_high": 7.0, "haze_side": 0.5, "haze_light": 0.15, "haze_from": Vector2(-26.0, 2.0)}
 const GLIMMER: Dictionary[String, float] = {"墙脚的雾": 14.0, "高墙跟前的雾": 13.0, "人身后的亮": 3.5}          ## 哪几块雾自己亮，亮多少（墙把逆光挡住了）
 const STONES: Array[Array] = [
-	# 水边左右两头各一块黑石头，都朝画面里头矮下去，压住画面边，镜头横移的时候从跟前扫过去
-	["zc_rock_ramp", "", Vector3(-14.5, -0.66, 3.7), Vector3(0, 0, 0), 1.5], ["zc_rock_spill", "", Vector3(-11.7, -0.44, 3.6), Vector3(0, 0, 0), 1.0],
-	["zc_rock_ramp", "", Vector3(15.0, -0.66, 3.7), Vector3(180, 0, 0), 1.5], ["zc_rock_spill", "", Vector3(12.4, -0.44, 3.6), Vector3(180, 0, 0), 1.0],
 	# 两截墙中间、墙根，都在膝盖以下
 	["rock_moss_set_02", "_rock07", Vector3(-3.95, -0.1, -2.85), Vector3(75, 0, 0), 0.45], ["rock_moss_set_02", "_rock09", Vector3(-3.0, -0.1, -2.7), Vector3(40, 0, 0), 0.4],
 	["rock_moss_set_02", "_rock12", Vector3(3.3, -0.05, -2.9), Vector3(80, 0, 0), 0.4], ["rock_moss_set_02", "_rock11", Vector3(-8.6, -0.1, -3.0), Vector3(230, 0, 0), 0.5],
 	# 水里
-	["rock_moss_set_02", "_rock09", Vector3(-1.9, -0.5, 3.6), Vector3(320, 0, 0), 0.6], ["rock_moss_set_02", "_rock11", Vector3(10.6, -0.5, 3.4), Vector3(230, 0, 0), 0.6],
+	["rock_moss_set_02", "_rock09", Vector3(-1.9, -0.5, 3.6), Vector3(320, 0, 0), 0.6],
 	["fern_02", "_a", Vector3(-7.9, -0.02, -2.9), Vector3(0, 0, 0), 1.0], ["fern_02", "_c", Vector3(3.6, -0.02, -2.6), Vector3(200, 0, 0), 1.0], ["fern_02", "_d", Vector3(9.4, -0.02, -1.9), Vector3(130, 0, 0), 0.9],
 ]
 
@@ -43,11 +40,20 @@ func _models() -> void:
 	add_child(near)
 	for m: MeshInstance3D in near.find_children("*", "MeshInstance3D", true, false):
 		var n: String = str(m.name)
+		if _have({"cliff": "zc_far_f", "bank": "zc_shore_d", "mud": "zc_shore_d"}.get(n, "没有")):
+			m.queue_free()                   # 正式的到了，自己垒的不要
+			continue
 		m.material_override = _mat(PARTS.get(n, PARTS["bank"]), false)
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if n in ["wall_low", "wall_high", "beam"] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if n == "cliff":
 			for k: String in PALE:
 				(m.material_override as ShaderMaterial).set_shader_parameter(k, PALE[k])
+	_hill("zc_far_f", Vector3(0.0, 0.0, -34.0), PALE.merged({"grain": 1.0}, true))          # 左后头一座石头山，不挡塌窗那个洞
+	# 水边左右两头各一块黑石头，都朝画面里头矮下去，压住画面边，镜头横移的时候从跟前扫过去
+	_toe("zc_toe_b", Vector3(-14.0, 0.0, 3.7))
+	_toe("zc_toe_c", Vector3(14.0, 0.0, 3.7))
+	_bank("zc_shore_d", Vector3.ZERO)          # 一条石头坎，两件接着放
+	_bank("zc_shore_e", Vector3.ZERO)
 	# 正式垒的两面墙（废墟残件那条串做的）到了就用它，没到就用上头粗垒的
 	for q: Array in [["zc_ruin_window", "wall_low", 1.0, 0.28], ["zc_ruin_gable", "wall_high", 0.9, 0.17]]:          # [哪件, 顶替谁, 放大几倍, 明暗乘几]
 		var wall: MeshInstance3D = kit.scan(q[0], "", 0.5) if ResourceLoader.exists(Kit.DIR + "models/%s.glb" % q[0]) else null
