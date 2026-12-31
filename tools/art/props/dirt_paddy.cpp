@@ -35,7 +35,7 @@ static inline float lumps(v3 p) { return 0.034f * gn(p * V(3.5f, 7.0f, 4.5f), 15
 #define MUD_MORE(x, z, y) (mix((y), 0.30f * (y) - 0.012f, step01(0.18f, 0.46f, x) * step01(3.88f, 3.62f, x)) + terr((x) + 0.7f * lumps(p), z) - ramp(x) + 0.006f * loose(x) * gn(V((x) * 15.0f, 0.5f, (z) * 15.0f), 15726))
 #define MUD_BITE(p, y) (0.080f * bell((p).x - 1.10f, 0.22f) * step01(-0.02f, -0.30f, y) + 0.070f * bell((p).x - 2.40f, 0.26f) * bell((y) + 0.30f, 0.18f))
 #define MUD_LIP {{0.00f, 0.000f, 0.00f, 0.125f}, {0.52f, -0.010f, -0.02f, 0.130f}, {0.86f, 0.070f, 0.06f, 0.060f}, {1.16f, -0.014f, -0.03f, 0.150f}, {1.60f, 0.020f, 0.01f, 0.100f}, {2.00f, -0.016f, -0.02f, 0.160f}, {2.46f, 0.030f, 0.03f, 0.080f}, {2.80f, -0.012f, -0.02f, 0.140f}, {3.20f, 0.018f, 0.02f, 0.095f}, {3.60f, 0.000f, 0.00f, 0.125f}}
-#define SPARE(p) (step01(0.05f, 0.45f, (p).x) * step01(LEN - 0.05f, LEN - 0.45f, (p).x))
+#define SPARE(p) (step01(0.05f, 0.45f, (p).x) * step01(LEN - 0.05f, LEN - 0.45f, (p).x) * step01(-0.52f, -0.26f, (p).y - ramp((p).x)))      // 只冲上头那两拃：再往下冲出来一道一道竖槽，像梳子齿
 static const slab S[] = {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0}};
 static const int N = 0, FRONT = 0, TOPS = 6;
 static std::vector<block> make() {
@@ -81,5 +81,6 @@ static float cut(v3) { return 9.0f; }
 static float fallen_mud(v3 p);
 static float extra(v3 p, int* k) { *k = 2; return p.y - 0.606f * (p.x - 0.35f) < -0.32f && p.z > 0.8f ? fallen_mud(p) : 9.0f; }
 #define WORN(p) bell((p).z - 0.12f, 0.26f)
+#define LAST_COAT(p, n, c) c.alb = c.alb * mix(1.0f, 0.40f, step01(-0.36f, -0.78f, (p).y - ramp((p).x)))                                       // 越往下越黑，底边别露成一条亮带子
 #define BOTTOM(p) (-0.60f - 0.170f * ((p).z + 1.1f))
 #include "mudroad.hpp"

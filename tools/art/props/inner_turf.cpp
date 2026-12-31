@@ -12,7 +12,8 @@ static inline float into(float x, float z) {
 static inline float mat_(float x, float z) {                           // 草皮多厚：前沿一道陡坎，坎后头高高低低，踩出几个秃坑
 	const float d = into(x, z); if (d < -0.02f) return 0.0f;
 	const float thick = clampf(0.098f + 0.075f * gn(V(x * 0.62f, 0.5f, 0.5f), 16505), 0.045f, 0.165f), top = 0.036f * gn(V(x * 2.0f, 0.5f, z * 2.4f), 16506) + 0.020f * gn(V(x * 5.2f, 0.5f, z * 5.2f), 16507);
-	const float bald = 0.70f * pit(x, z, 1.45f, -2.92f, 0.34f, 0.20f, 0.35f, 16508) + 0.60f * pit(x, z, 5.62f, -2.80f, 0.26f, 0.17f, 0.35f, 16511);
+	const float wx = x + 0.13f * gn(V(x * 4.2f, 0.5f, z * 4.2f), 16517) + 0.05f * gn(V(x * 11.0f, 0.5f, z * 11.0f), 16519), wz = z + 0.10f * gn(V(x * 4.2f, 2.5f, z * 4.2f), 16517);
+	const float bald = 0.66f * pit(wx, wz, 1.45f, -2.90f, 0.40f, 0.19f, 0.60f, 16508) + 0.52f * pit(wx, wz, 5.62f, -2.78f, 0.28f, 0.17f, 0.60f, 16511);      // 踩秃了的两处，边子毛毛糙糙
 	return (thick * (1.0f - bald) + top * step01(0.02f, 0.18f, d)) * step01(-0.014f, 0.034f, d);
 }
 // 掉下来的草皮块：正中、朝向、半长、半宽、多厚、往两边歪多少。四角各削掉一刀，削多少不一样

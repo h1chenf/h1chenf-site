@@ -62,7 +62,7 @@ def bridge(run, n=3):                                                        # �
     return run
 
 
-def line(path, name):
+def line(path, name, mid=0.0):
     V, F = [], []
     for m in read_glb(path):
         F.append(np.asarray(m['f']).reshape(-1, 3) + sum(len(v) for v in V))
@@ -70,7 +70,7 @@ def line(path, name):
     V, F = np.vstack(V), np.vstack(F)
     xs = np.arange(np.ceil(V[:, 0].min() / STEP) * STEP, V[:, 0].max(), STEP)
     wide = NARROW.get(name, 0.20)
-    H = np.stack([height(V, F, xs, z) for z in np.linspace(-wide, wide, 9)])
+    H = np.stack([height(V, F, xs, z) for z in np.linspace(mid - wide, mid + wide, 9)])
     y = np.sort(H, 0)[-3]                                                   # 九条里第三高的：一粒石子、一根茬子顶起来的不算
     y = np.where(y < SUNK.get(name, -0.60), -np.inf, y)
     med = np.array([np.median(y[max(i - 2, 0):i + 3]) for i in range(len(y))])
@@ -87,7 +87,8 @@ def line(path, name):
 
 
 if __name__ == '__main__':
-    q = {n: line('%s/%s.glb' % (sys.argv[1], n), n) for n in sys.argv[3:]}
+    at = [float(a[5:]) for a in sys.argv[3:] if a.startswith('--at=')]        # 房间里的人不一定走在路正中：--at=-0.85 量往里 85 厘米那条
+    q = {n: line('%s/%s.glb' % (sys.argv[1], n), n, *at) for n in sys.argv[3:] if not n.startswith('--')}
     with open(sys.argv[2], 'w') as f:
         f.write('{\n' + ',\n'.join('  "%s": %s' % (k, json.dumps(v)) for k, v in q.items()) + '\n}\n')
     for k, v in q.items():
