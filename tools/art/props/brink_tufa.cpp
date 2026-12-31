@@ -34,9 +34,9 @@ static stood pans(float x, float z) {
 	const basin& a = PAN[me]; if (a.top < -0.5f && D[me] > 9.0f) return {-9, -9};
 	const float full = a.dry > 0.5f ? a.top - 0.050f : a.top - 0.002f; float h = a.top < -0.5f ? -9.0f : full - 0.022f - 0.050f * step01(0.0f, 0.22f, 0.30f - D[me]) + 0.012f * gn(V(x * 5.0f, me * 2.3f, z * 5.0f), 14506);
 	for (int k = 0; k < n; k++) {
-		if (k == me) continue; const basin& b = PAN[k]; const float e = (D[k] - D[me]) * 0.5f * (a.w + b.w) * 0.5f + 0.010f * gn(V(x * 13.0f, 0.5f, z * 13.0f), 14503); if (e > 0.40f) continue;          // 离这道边多远
+		if (k == me) continue; const basin& b = PAN[k]; const float e = (D[k] - D[me]) * 0.5f * (a.w + b.w) * 0.5f + 0.016f * gn(V(x * 5.5f, 0.5f, z * 5.5f), 14503) + 0.003f * gn(V(x * 17.0f, 0.5f, z * 17.0f), 14504); if (e > 0.40f) continue;          // 离这道边多远
 		if (b.top < a.top) h = std::fmax(h, a.top + 0.010f - 0.05f * sqr(std::fmax(e - 0.010f, 0.0f) / 0.05f) + 0.004f * gn(V(x * 21.0f, me * 1.7f, z * 21.0f), 14505));          // 自己长出来的边：顶上圆圆的，里头慢慢下去
-		else { const float drop = b.top + 0.006f - 0.55f * e - 0.9f * std::fmax(e - 0.020f, 0.0f) - 0.020f * step01(0.030f, 0.060f, e + 0.02f * gn(V(x * 6.0f, k * 2.9f, z * 6.0f), 14514)) + 0.012f * gn(V(x * 10.0f, k * 1.3f, z * 10.0f), 14507) * step01(0.0f, 0.05f, e); h = std::fmax(h, drop); }          // 上头那个池子的外墙：往外坐着，不是直的
+		else { const float drop = b.top + 0.006f - 0.55f * e - 0.9f * std::fmax(e - 0.020f, 0.0f) - 0.020f * step01(0.030f, 0.060f, e + 0.02f * gn(V(x * 6.0f, k * 2.9f, z * 6.0f), 14514)) + 0.014f * gn(V(x * 5.0f, k * 1.3f, z * 5.0f), 14507) * step01(0.0f, 0.05f, e); h = std::fmax(h, drop); }          // 上头那个池子的外墙：往外坐着，不是直的
 	}
 	if (a.top > -0.5f) h -= 0.040f * bitten(x, z) * step01(-0.20f, -0.14f, h);
 	return {h, a.top > -0.5f ? full : -9.0f};
