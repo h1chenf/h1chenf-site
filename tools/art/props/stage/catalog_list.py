@@ -74,11 +74,11 @@ PAGES = [
         ('zc_dry_post_snap_a', '晾布的桩，断头的'), ('zc_lamp_cage', '吊着的灯', {'up': 3.0, 'note': '没点；罩子是 _horn'}),
         ('zc_pile_tall', '三家行李：刚到的'), ('zc_pile_wait_a', '三家行李：等着走的'), ('zc_pile_lost_a', '三家行李：没人来收的'), ('zc_pile_tarp_a', '油布盖着的一堆行李'), ('zc_cart_stuck_a', '陷住的板车'), ('zc_net_rack_a', '搭着的渔网'),
         ('zc_sticks_a', '一捆拐杖'), ('zc_trunk_sunk_a', '陷到盖子的箱'), ('zc_seat_bench_a', '坐偏了的条凳'), ('zc_tool_grind_a', '磨刀凳'), ('zc_trunk_burst_a', '泡散的箱'), ('zc_trunk_pair_a', '捆在一起的两口箱'),
-        ('zc_drag_line', '拖架，拉杆落在地上'), ('zc_wheel_grind', '磨针的石轮', {'also': [('zc_wheel_grind_stone', [0, 0.770, 0]), ('zc_wheel_grind_tread', [-0.640, 0.085, 0.585]), ('zc_wheel_grind_pot', [-0.066, 1.640, -0.052])], 'note': '会转；这儿没装连杆'}),
+        ('zc_drag_line', '拖架，拉杆落在地上'), ('zc_wheel_grind', '磨针的石轮', {'also': [('zc_wheel_grind_stone', [0, 0.770, 0]), ('zc_wheel_grind_tread', [-0.640, 0.085, 0.585]), ('zc_wheel_grind_pot', [-0.066, 1.640, -0.052]), ('zc_wheel_grind_rod', [0.065, 0.852, 0.585])], 'note': '踩踏板会转'}),
         ('zc_trunk_hung', '崖外挂着的箱子', {'up': 3.1, 'also': [('zc_trunk_snag', [0, 0, 0])], 'note': '会晃；身后要亮雾'}),
         ('zc_leak_basin', '接漏的一溜', {'also': [('zc_leak_pot', [-1.77, 0, 0.06]), ('zc_leak_mortar', [-1.32, 0, 0.24]), ('zc_leak_drawer', [-0.72, 0, 0.02]), ('zc_leak_base', [0.58, 0, 0.22]), ('zc_leak_bowl', [1.12, 0, 0.12]), ('zc_leak_cord', [-1.77, 0, 0.06])], 'note': '锅、石臼、抽屉、木盆、缸底、碗，各是一份'}),
         ('zc_lamp_jar_a', '破缸灯', {'note': '没点；枯灰岗那盏'}), ('zc_lamp_basin_a', '铜盆灯', {'note': '没点；雾涧吊桥右头那盏'}), ('zc_call_iron_a', '叫船的旧犁铧', {'note': '沉坊渡口'}),
-        ('zc_bosun_board_a', '修栈道的吊板', {'up': 3.3, 'also': [('zc_bosun_pin', [0, 0, 0])], 'note': '会晃；往上接的绳是 zc_bosun_rope'})]),
+        ('zc_bosun_board_a', '修栈道的吊板', {'up': 3.3, 'also': [('zc_bosun_pin', [0, 0, 0])], 'note': '会晃；往上接的绳是 zc_bosun_rope'}), ('zc_pack_rest_a', '歇着的背架，蒙着旧毯子', {'also': [('zc_rest_cloth', [0, 0, 0])], 'note': '毯子会掀起来；这儿是没风的样子'})]),
     ('12_小件家什', '灯和家什（二）：小件', [
         ('zc_lamp_bask', '灯杆上的灯头', {'up': 2.0, 'note': '没点；罩子是 _horn'}), ('zc_lamp_lash_a', '枝子上绕的绳', {'up': 1.5, 'note': '只配崖脚那棵斜树'}), ('zc_cord_days_a', '数日子的绳', {'note': '挂墙上'}),
         ('zc_trunk_rope_a', '捆死的大箱'), ('zc_trunk_new_a', '刚搁下的扁木箱'), ('zc_trunk_seat_a', '当凳子坐的箱'), ('zc_trunk_small_a', '孩子的小箱'), ('zc_seat_stool_a', '三脚凳'),

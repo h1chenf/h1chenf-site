@@ -49,7 +49,7 @@ def suit(s):
     d = dict(damp=1, wet=w)
     if s.startswith(ROPE): d['grime'] = 1
     if s.startswith('zc_lamp_post'): d['lift'] = 0.6
-    if s == 'zc_dry': d['dry'] = True                                          # 布和灯照它们自己的 dry.gd、lamp.gd 装
+    if s in ('zc_dry', 'zc_rest_cloth'): d[{'zc_dry': 'dry'}.get(s, 'rest')] = True      # 布和灯照它们自己的 dry.gd、rest.gd、lamp.gd 装
     if s in ('zc_lamp_cage', 'zc_lamp_bask'): d['lamp'] = s[8:]
     return d
 

@@ -6,7 +6,8 @@ extends "res://main.gd"
 ##
 ## 清单：{"cells": [{"name": 名字, "items": [照 main.gd 的写法], "shots": [{"name":…, "eye": [x,y,z], "look": [x,y,z], "open": 离镜头一米的地方画面有多高,
 ##        "size": [宽, 高], "hero": [x, y, z]（不写就没有人）, "black": 涂黑, "floor": 涂黑时埋在地里的不算}]}]}
-## 布和灯有自己的着色器（dry.gd、lamp.gd，灯和家什写的）：件里写 "dry": true、"lamp": "cage"，照它们的 build() 装；那两个文件不在就当普通的件拍。
+## 布和灯有自己的着色器（dry.gd、rest.gd 连 drop.gd、lamp.gd，灯和家什写的）：件里写 "dry": true、"rest": true、"lamp": "cage"，照它们的 build() 装；文件不在就当普通的件拍。
+const STILL: Dictionary = {"dry": 0.0, "rest": 170.0}      ## 布停在哪一格：都是没风的时候
 
 var drops: Array[MeshInstance3D] = []
 
@@ -46,8 +47,10 @@ func _ready() -> void:
 			_put(it)
 			roots.append(get_child(get_child_count() - 1))
 		drops.clear()
-		for n: Node in find_children("*dry_drop*", "MeshInstance3D", true, false):
-			drops.append(n)
+		for r: Node in roots:                                                     # 布上滴水的那块、drop.gd 的一颗颗水珠
+			for n: Node in r.find_children("*", "MeshInstance3D", true, false):
+				if str(n.name).ends_with("_drop") or n.get_script() != null:
+					drops.append(n)
 		for s: Dictionary in c["shots"]:
 			await _snap(s, out)
 		print("拍好了 ", c["name"], "　", (Time.get_ticks_msec() - t0) / 1000.0, " 秒")
@@ -61,7 +64,10 @@ func _ready() -> void:
 
 
 func _put(it: Dictionary) -> void:
-	var kind: String = "dry" if it.has("dry") else ("lamp" if it.has("lamp") else "")
+	var kind: String = ""
+	for k: String in ["dry", "rest", "lamp"]:
+		if it.has(k):
+			kind = k
 	if kind == "" or not ResourceLoader.exists("res://%s.gd" % kind):
 		super._put(it)
 		return
@@ -70,9 +76,9 @@ func _put(it: Dictionary) -> void:
 	var script: GDScript = load("res://%s.gd" % kind)
 	var d: Node3D = script.new()
 	var open_: Callable = func(n: String) -> Node: return _glb(home.path_join(n + ".glb"))
-	if kind == "dry":
+	if STILL.has(kind):
 		d.call("build", open_, func(n: String, nor: bool) -> Texture2D: return _tex(tex.path_join(n + ".png"), nor), func(n: String) -> Texture2D: return ResourceLoader.load(home.path_join(n + ".res")))
-		d.call("hold", 0.0)
+		d.call("hold", STILL[kind])
 	else:
 		d.call("build", script.get_script_constant_map()["LAMPS"][it["lamp"]], open_,
 			func(n: String, nor: bool) -> Texture2D: return _tex(_find(tex, n.trim_suffix("_alb").trim_suffix("_nor").trim_suffix("_arm"), n.right(3)), nor),
