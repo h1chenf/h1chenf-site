@@ -1,8 +1,8 @@
 // 采石场留下的大台阶：路从一个老采石口上去。八米长、三米高。早年在这儿起石头，一层一层往里揭，揭出三级大台子，一级有一人来高的一半多；
 // 后来人要从这儿走，才在每级大台子的脸上再凿出五六级小的。所以上去是一段平、一段陡，一段平、一段陡，跟别的石阶都不一样。
 // 谁做的：给塔底下供石头的石匠。怎么停的：塔不要石头了，活儿撂在半道上：当中一块四面的槽都开好了，楔眼也打了一排，没起出来，还坐在原地；
-// 上头那面脸上，下一块的槽才开了一道。以后的几十年只有雨。
-// 影子：三级又宽又平的大台子，底下一整面直上直下的黑，两道槽是更黑的缝。
+// 石壁是一层一层往下揭的，一层比一层往里退一拃，留着一道一道的横坎；右头那一截没动过，还是毛山石，圆鼓鼓的，一层软一层硬。以后的几十年只有雨。
+// 影子：三级又宽又平的大台子，底下一层一层往外出的横坎，右头一截不成形的毛石头；没有一道从上到下的直缝，直的一多就像水泥浇的。
 #define HUSH
 #include "core.hpp"
 #include "block.hpp"
@@ -27,8 +27,8 @@ static const block BLOCK[] = {
 	{V(2.560f, 0.690f, 1.250f), V(0.170f, 0.085f, 0.120f), 0.300f, 0.080f, 0.060f, 4101, 0.60f, 2, 0, 0.72f, 0, 0, 0, 0},
 	{V(4.905f, 0.700f, 1.180f), V(0.120f, 0.090f, 0.110f), -0.500f, 0.050f, 0.260f, 4102, 0.62f, 2, 0, 0.66f, 0, 0, 0, 0},
 	{V(2.840f, 0.655f, 1.360f), V(0.060f, 0.040f, 0.050f), 0.900f, 0.100f, 0.100f, 4103, 0.80f, 1, 0, 0.74f, 0, 0, 0, 0},
-	{V(5.950f, 1.300f, 1.330f), V(0.200f, 0.110f, 0.105f), 0.140f, 0.060f, -0.050f, 4104, 0.50f, 2, 0, 0.70f, 0, 0, 0, 0},
-	{V(6.240f, 1.232f, 1.400f), V(0.070f, 0.045f, 0.060f), -0.700f, 0.120f, 0.200f, 4105, 0.80f, 1, 0, 0.64f, 0, 0, 0, 0},
+	{V(5.950f, 1.290f, 1.440f), V(0.200f, 0.110f, 0.105f), 0.140f, 0.060f, -0.050f, 4104, 0.50f, 2, 0, 0.70f, 0, 0, 0, 0},
+	{V(6.240f, 1.222f, 1.470f), V(0.070f, 0.045f, 0.060f), -0.700f, 0.120f, 0.200f, 4105, 0.80f, 1, 0, 0.64f, 0, 0, 0, 0},
 	// 脚底下滚着的
 	{V(1.500f, -0.500f, 1.300f), V(0.210f, 0.120f, 0.150f), 0.420f, 0.140f, 0.180f, 4106, 0.60f, 3, 0, 0.60f, 0, 0, 0, 0},
 	{V(1.120f, -0.580f, 1.420f), V(0.100f, 0.065f, 0.080f), -0.600f, 0.060f, 0.120f, 4107, 0.80f, 2, 0, 0.62f, 0, 0, 0, 0},
@@ -54,11 +54,36 @@ static float stairs(v3 p, int* on, float* over) {
 }
 static inline float slant(v3 p) { return p.y + 0.055f * p.x - 0.05f * p.z + 0.010f * gn(p * 1.3f, 4121); }                     // 岩层差不多是平的，稍稍往右下沉：石匠就是看中这个
 static inline float boxy(v3 p, v3 lo, v3 hi) { return std::fmax(std::fmax(std::fmax(lo.x - p.x, p.x - hi.x), std::fmax(lo.y - p.y, p.y - hi.y)), std::fmax(lo.z - p.z, p.z - hi.z)); }
-// 朝镜头的那面脸在哪儿：一块一块揭出来的，平的，每一面稍稍各朝一边
-static inline float face_z(float x, float y) {
-	if (x < 2.93f) return 1.000f + 0.018f * (x - 1.8f) - 0.030f * (y - 0.5f);
-	if (x < 5.06f) return 0.560f - 0.014f * (x - 4.0f) - 0.020f * (y - 1.4f);
-	return 1.045f + 0.022f * (x - 6.3f) - 0.034f * (y - 2.0f);
+// 一层一层起石头留下的横坎：y = 那一层的顶，z = 脸在哪儿。越往上越往里退；棱有直有弯，有几段整个崩掉了
+struct tier_ { float y, z; };
+static const tier_ TA[] = {{0.235f, 1.270f}, {0.660f, 1.120f}, {9.0f, 0.960f}}, TB[] = {{1.600f, 0.600f}, {9.0f, 0.450f}}, TC[] = {{1.690f, 1.330f}, {2.290f, 1.150f}, {9.0f, 0.975f}};
+static inline float tier_top(const tier_& t, float x, int k) { return t.y - 0.055f * (x - (k < 10 ? 1.7f : k < 20 ? 4.0f : 6.0f)) + 0.016f * gn(V(x * 1.1f, k * 2.3f, 0.5f), 4191) + 0.007f * gn(V(x * 5.3f, k * 2.3f, 0.5f), 4192); }
+static inline float tier_face(const tier_& t, v3 p, float wy, int k) {      // 这一层的脸在哪儿
+	const float broke = 0.120f * step01(0.20f, 0.30f, gn(V(p.x * 1.3f + 0.25f * p.y, k * 3.7f, 0.5f), 4193));
+	return t.z + 0.034f * gn(V(p.x * 0.85f, k * 2.9f, 0.5f), 4194) + 0.012f * gn(V(p.x * 3.9f, k * 2.9f, p.y * 1.7f), 4195) - broke - 0.040f * (wy - std::fmin(t.y, 3.0f));
+}
+static float tiers(v3 p, v3 w, const tier_* T, int n, int s) {
+	static const float LEFT[3] = {4.980f, 5.210f, 5.040f};                 // 右边这面脸，左头那道边一层一层错开，不许从上到下一条直线
+	float d = 9.0f;
+	for (int i = 0; i < n; i++) {
+		const int k = s * 10 + i; const float z = tier_face(T[i], p, w.y, k), back = z - 0.170f;
+		const float lip = (0.16f + 0.34f * step01(-0.25f, 0.25f, gn(V(p.x * 1.5f, k * 4.1f, 0.5f), 4207))) * std::fmax(w.z - back, 0.0f);          // 坎的面往外斜着低下去：几十年的雨和脚磨的，天光落在上头，远看是一道一道亮棱
+		float e = smax(w.z - z, w.y - tier_top(T[i], p.x, k) + lip, 0.012f + 0.016f * step01(-0.1f, 0.3f, gn(V(p.x * 2.1f, k * 1.7f, 0.5f), 4196)));
+		if (s == 2) e = smax(e, LEFT[i] - w.x, 0.02f);
+		d = std::fmin(d, e);
+	}
+	return d;
+}
+static inline float tier_lip(v3 p) {                                      // 离头顶那道横坎多远：水是从坎上往下挂的，到下一道坎就断
+	const int s = p.x < 2.93f ? 0 : p.x < 5.06f ? 1 : 2, n = s == 1 ? 2 : 3; const tier_* T = s == 0 ? TA : s == 1 ? TB : TC;
+	for (int i = 0; i < n - 1; i++) { const float t = tier_top(T[i], p.x, s * 10 + i) - p.y; if (t > -0.004f) return t; } return 9.0f;
+}
+// 右头没开过的毛山石：几大块顺着石层鼓出来又缩进去，棱早磨圆了
+static float raw_(v3 p) {
+	const float x0 = 6.620f + 0.190f * gn(V(p.y * 1.1f, 0.5f, 0.5f), 4197) + 0.090f * gn(V(p.y * 3.7f, 0.5f, p.z * 2.0f), 4198); if (p.x < x0 - 0.30f) return 0.25f;
+	const float by = p.y + 0.055f * p.x - 0.05f * p.z + 0.080f * gn(p * 1.2f, 4199), ply = strata(by, p, 0.420f, 4201, 0.9f, 0.24f);
+	const float z = 1.430f + 0.230f * gn(V(p.x * 1.3f, p.y * 1.0f, 0.5f), 4202) + 0.100f * gn(p * 2.7f, 4203) + 0.110f * sat((1.7f - p.y) / 1.7f) - 0.170f * ply - 0.14f * sat((p.y - 2.4f) / 0.6f) - 0.16f * step01(0.22f, 0.0f, p.x - x0);
+	return smax(p.z - z, x0 - p.x, 0.070f) + 0.085f * std::fmax(chips(p, 0.48f, 4204), 0.0f) + 0.034f * chips(p, 0.170f, 4205) + 0.014f * gn(p * 8.0f, 4206);
 }
 static inline float zig(float t, int s) { const int k = int(std::floor(t)); const float f = t - k, a = rnd1(k, s), b = rnd1(k + 1, s); return a + (b - a) * f - 0.5f; }          // 一折一折的直线段：石头裂开是顺着节理一段一段走的，不是一条弧
 // 两道裂缝：离缝多远。张着嘴的几段真挖开，合着的几段只在细处画一道
@@ -69,12 +94,12 @@ static float quarry(v3 p) {
 	const v3 w = p + V(gn(p * 1.7f, 4131), gn(p * 1.7f, 4132), gn(p * 1.7f, 4133)) * 0.016f + V(gn(p * 6.0f, 4134), gn(p * 6.0f, 4135), gn(p * 6.0f, 4136)) * 0.005f;
 	const float y = slant(p);
 	// 三面脸：左、当中（往里揭掉了一块）、右。都在走的面底下
-	const float grain = 0.010f * strata(y, p, 0.150f, 4137, 0.9f, 0.12f) + 0.022f * step01(0.10f, 0.45f, gn(V(p.x * 1.1f, y * 2.6f, 0.4f), 4138)) * std::fmax(facets(p, 0.20f, 4139), 0.0f);
-	float a = std::fmax(w.z - 1.000f - 0.018f * (w.x - 1.8f) + 0.030f * (w.y - 0.5f), w.x - 2.930f), b = std::fmax(w.z - 0.560f + 0.014f * (w.x - 4.0f) + 0.020f * (w.y - 1.4f), std::fmax(2.60f - w.x, w.x - 5.30f)), c = std::fmax(w.z - 1.045f - 0.022f * (w.x - 6.3f) + 0.034f * (w.y - 2.0f), 5.060f - w.x);
+	const float grain = 0.016f * strata(y, p, 0.150f, 4137, 0.9f, 0.12f) + 0.034f * step01(0.02f, 0.40f, gn(V(p.x * 1.1f, y * 2.6f, 0.4f), 4138)) * std::fmax(facets(p, 0.20f, 4139), 0.0f);
+	float a = std::fmax(tiers(p, w, TA, 3, 0), w.x - 2.930f), b = std::fmax(tiers(p, w, TB, 2, 1), std::fmax(2.60f - w.x, w.x - 5.30f)), c = std::fmin(tiers(p, w, TC, 3, 2), raw_(p));
 	float d = std::fmin(std::fmin(a, b), c) + grain;
 	// 低处两道台子：揭到这一层停的
 	const float s1 = smax(boxy(w, V(2.26f, -2.0f, -0.5f), V(5.40f, 0.605f - 0.010f * (w.x - 3.8f), 1.440f + 0.05f * gn(V(p.x * 0.9f, 0, 0), 4141))), 0.45f * (w.z - 1.30f) + 0.62f * (2.40f - w.x), 0.02f) + 0.8f * grain;
-	const float s2 = boxy(w, V(4.980f, -2.0f, -0.5f), V(7.05f - 0.10f * (1.2f - w.y), 1.185f + 0.012f * (w.x - 6.0f), 1.500f + 0.04f * gn(V(p.x * 0.9f, 3.0f, 0), 4142))) + 0.8f * grain;
+	const float s2 = boxy(w, V(4.980f + 0.46f * step01(0.70f, 0.52f, w.y + 0.03f * gn(V(p.x * 3.0f, 0.5f, 0.5f), 4208)), -2.0f, -0.5f), V(7.05f - 0.10f * (1.2f - w.y), 1.185f + 0.012f * (w.x - 6.0f), 1.500f + 0.04f * gn(V(p.x * 0.9f, 3.0f, 0), 4142))) + 0.8f * grain;
 	d = std::fmin(d, std::fmin(s1, s2));
 	// 没起出来的那块：后头、左边、右边的槽都开好了，一拃来宽，底下还连着
 	float half = boxy(w, V(3.060f + 0.05f * (w.y - 0.9f), 0.40f, 0.690f), V(4.945f - 0.07f * (w.y - 0.9f), 1.225f + 0.022f * (w.x - 3.9f), 1.290f + 0.02f * (w.x - 4.0f))) + 0.7f * grain;
@@ -92,15 +117,13 @@ static float quarry(v3 p) {
 	d = std::fmin(e, low);
 	// 棱上磕掉的
 	if (d > -0.06f && d < 0.05f) d += 0.022f * std::fmax(chips(p, 0.10f, 4149), 0.0f) * step01(-0.12f, -0.02f, std::fmin(std::fmin(std::fmax(a, top), std::fmax(b, top)), std::fmax(c, top)));
-	// 右面脸上才开了一道的槽，和左面脸上旧的一道
-	const float g1 = std::fmax(std::fabs(w.x - 6.420f - 0.02f * (w.y - 2.0f)) - 0.042f, std::fmax(0.830f - w.z, std::fmax(1.62f - w.y + 0.05f * gn(V(p.z * 5.0f, 1, 0), 4151), w.y - 9.0f)));
-	const float g2 = std::fmax(std::fabs(w.y - 1.905f - 0.012f * (w.x - 5.7f)) - 0.020f, std::fmax(0.985f - w.z, std::fmax(5.0f - w.x, w.x - 6.46f)));              // 齐着下一层弹的线，凿了浅浅一道
-	if (g1 < 0.05f) d = smax(d, -g1, 0.006f);
+	// 右面脸上齐着下一层弹的线，凿了浅浅一道
+	const float g2 = std::fmax(std::fabs(w.y - 1.905f - 0.012f * (w.x - 5.7f)) - 0.020f, std::fmax(1.06f - w.z, std::fmax(5.0f - w.x, w.x - 6.46f)));
 	if (g2 < 0.05f) d = smax(d, -g2, 0.004f);
 	// 楔眼：没起出来的那块脚下左边三个、右边两个，当中没打；右面脸上那道线上四个，深浅不一样
 	static const float WX[5] = {3.290f, 3.462f, 3.668f, 4.232f, 4.418f}, WW[5] = {0.038f, 0.030f, 0.036f, 0.034f, 0.041f}, WD[5] = {1.180f, 1.236f, 1.150f, 1.255f, 1.200f};        // 打了一半，当中没打
 	for (int i = 0; i < 5; i++) { const float h = std::fmax(std::fmax(std::fabs(w.x - WX[i]) - WW[i], std::fabs(w.y - 0.664f - 0.016f * (rnd1(i, 4153) - 0.5f)) - 0.018f - 0.010f * rnd1(i, 4152)), WD[i] - w.z); if (h < 0.04f) d = smax(d, -h, 0.004f); }
-	for (int i = 0; i < 4; i++) { const float x = 5.330f + 0.190f * i + (i > 1 ? 0.16f : 0.0f) + 0.040f * (rnd1(i, 4155) - 0.5f), h = std::fmax(std::fmax(std::fabs(w.x - x) - 0.040f, std::fabs(w.y - 1.900f) - 0.028f), 0.930f - w.z + 0.05f * rnd1(i, 4156)); if (h < 0.04f) d = smax(d, -h, 0.004f); }
+	for (int i = 0; i < 4; i++) { const float x = 5.330f + 0.190f * i + (i > 1 ? 0.16f : 0.0f) + 0.040f * (rnd1(i, 4155) - 0.5f), h = std::fmax(std::fmax(std::fabs(w.x - x) - 0.040f, std::fabs(w.y - 1.900f) - 0.028f), 1.020f - w.z + 0.05f * rnd1(i, 4156)); if (h < 0.04f) d = smax(d, -h, 0.004f); }
 	// 一道老裂缝，从右边台子斜着劈到底：石匠碰见它就换地方了
 	{ const float g = std::fmin(gape(p * V(0.6f, 1.9f, 0.6f), 4159, 0.017f) * step01(1.62f, 1.45f, p.y) - std::fabs(crack1(p)), p.z - (p.y < 1.19f ? 1.36f : 0.92f)); if (g > -0.04f) d = smax(d, g, 0.003f); }
 	// 那块为什么不要了：起到一半，石头自己从当中斜着裂了
@@ -118,7 +141,7 @@ static float extra(v3 p, int* k) { *k = 4; return quarry(p); }
 // 凿出来的面：去薄刺、磨钝、敲掉些棱，再让几十年的雨顺着上沿冲几遍，冲得不深
 extern "C" void prepare() {
 	if (form_only(base)) return;
-	auto mid = [](v3 p) { return step01(0.46f, 0.70f, p.x) * step01(7.60f, 7.40f, p.x) * (p.y > 1.50f && std::fabs(p.x - 6.42f) < 0.17f ? 0.0f : 1.0f); };          // 那道槽边上别敲：槽上碰巧崩一口，远看像一把钥匙
+	auto mid = [](v3 p) { return step01(0.46f, 0.70f, p.x) * step01(7.60f, 7.40f, p.x) ; };
 	auto below = [](v3 p) { return step01(-0.02f, 0.05f, line(p.x) - p.y); };
 	fill(G, BOX.lo, BOX.hi, CELL, [](v3 p) { return base(p); }, 3.0f);
 	std::vector<float> was = G.a;
@@ -144,16 +167,16 @@ static float foot_worn(v3 p) { return tread_wear(p.z); }
 static float FRESH(v3) { return 0.0f; }
 #define FOOT(p) ((p).y - ramp((p).x) + 0.66f + deep((p).x))
 static const float LOW = 0.05f;
-static const inkline INK[] = {{1, 1.58f, 0.060f, 0.96f, -0.20f, 1}, {1, 5.92f, 0.075f, 2.72f, 1.60f, 2}, {1, 2.70f, 0.040f, 1.04f, 0.66f, 3}};
+static const inkline INK[] = {{0, 0, 0, 0, 0, 0}};
 static float extra_skin(v3, float d, int) { return d; }
 static Paint extra_paint(v3, v3, float, float, float, int) { return {V(0.1f, 0.1f, 0.1f), 0.9f, 0.5f}; }
 #define ROCK_BED(p) slant(p)
-#define ROCK_LIP(p) (-walk(p))
+#define ROCK_LIP(p) (2.4f * std::fmin(tier_lip(p), std::fmax(-walk(p), -0.02f)))          // 只在坎底下挂一小截，别一挂到底
 // 开槽、修面留下的錾道：一片一片，一片里头都朝一个方向斜，两公分半一道；没修过的地方没有
 static inline float adze(v3 p, v3 n) {
-	if (n.z < 0.55f || p.z < 0.40f || p.x < 0.8f || p.x > 7.4f) return 0.0f;
+	if (n.z < 0.55f || p.z < 0.40f || p.x < 0.8f || raw_(p) < 0.03f) return 0.0f;
 	const float X = p.x, Y = p.y, pan = p.x < 2.93f ? 0.0f : p.x < 5.06f ? (p.z > 0.65f ? 1.0f : 2.0f) : 3.0f, dir = pan == 1.0f ? -0.80f : pan == 2.0f ? 0.95f : pan == 3.0f ? -1.02f : 0.86f;
-	const float band = std::floor((Y + 0.03f * gn(V(X * 1.2f, pan, 0), 4171)) / 0.36f), lean = dir + 0.16f * (rnd1((int)(band * 7 + pan * 31), 4172) - 0.5f), c = std::cos(lean), s = std::sin(lean);
+	const float band = std::floor((Y + 0.03f * gn(V(X * 1.2f, pan, 0), 4171)) / 0.36f), lean = dir * (rnd1((int)(band * 7 + pan * 31), 4179) < 0.36f ? -0.72f : 1.0f) + 0.22f * (rnd1((int)(band * 7 + pan * 31), 4172) - 0.5f), c = std::cos(lean), s = std::sin(lean);
 	const float across = -X * s + Y * c + 0.010f * gn(V(X * 2.2f, Y * 2.2f, pan), 4173) + 0.004f * gn(V(X * 9.0f, Y * 9.0f, pan), 4174), q = across / 0.026f; const int i = (int)std::floor(q);
 	const float along = X * c + Y * s, on = step01(-0.30f, 0.15f, gn(V(along * 5.0f + rnd1(i, 4175) * 30.0f, i * 0.7f, pan), 4176)), some = step01(-0.12f, 0.22f, gn(V(X * 1.3f, Y * 1.6f, pan * 3.0f), 4177));
 	return 0.0040f * std::pow(std::fmax(std::sin(3.14159265f * (q - i)), 0.0f), 1.4f) * on * some * (0.6f + 0.7f * rnd1(i, 4178));

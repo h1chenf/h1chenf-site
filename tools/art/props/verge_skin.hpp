@@ -53,7 +53,9 @@ static float FRESH(v3 p) { return 0.40f * SCAR.at(p); }
 static const float LOW = 0.045f;
 static const inkline INK[] = {{0, 0, 0, 0, 0, 0}};
 #define SOIL_STONES 0.0f
+#ifndef POND_MOST
 #define POND_MOST 0.30f
+#endif
 #define POND_THICK 0.40f
 #define POND_SHORE 0.0001f
 #define POND_SPILL 1000000
