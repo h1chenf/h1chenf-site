@@ -58,6 +58,7 @@ static const inkline INK[] = {{0, 0, 0, 0, 0, 0}};
 #define POND_SHORE 0.0001f
 #define POND_SPILL 1000000
 #define POND_OWN(x, z) WATER(x, z)
+#define POND_ENDS(x) ((x) < 0.03f || (x) > VERGE_LEN - 0.03f)
 #include "water.hpp"
 
 // 这一点的地皮是哪样，四个数加起来是 1

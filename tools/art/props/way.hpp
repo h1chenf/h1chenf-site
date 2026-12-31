@@ -28,6 +28,9 @@
 #ifndef PLUG
 #define PLUG 0.14f                                                   // 中间那截的土比石板面矮多少
 #endif
+#ifndef POND_ENDS
+#define POND_ENDS(x) ((x) < 0.03f || (x) > LEN - 0.03f)                // 水洼到两头的接缝就收住（water.hpp）
+#endif
 #include "core.hpp"
 #include "block.hpp"
 #include "erode.hpp"

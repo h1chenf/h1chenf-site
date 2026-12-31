@@ -10,8 +10,16 @@
 #define VERGE_TOP 0.40f
 #endif
 #define VERGE_LEN 8.0f
-#define VERGE_BOX {{-0.05f, -0.30f, -3.92f}, {VERGE_LEN + 0.05f, VERGE_TOP, -0.98f}}
-#define FLOOR_Y -0.30f
+// 后沿外头就是房间的水（路面往下 0.31 到 0.46）的那几件，先 #define INNER_SEA：底子放深，水底下不让雨冲，挨着水的一圈压黑
+#ifndef INNER_LOW
+#ifdef INNER_SEA
+#define INNER_LOW -0.60f
+#else
+#define INNER_LOW -0.30f
+#endif
+#endif
+#define VERGE_BOX {{-0.05f, INNER_LOW, -3.92f}, {VERGE_LEN + 0.05f, VERGE_TOP, -0.98f}}
+#define FLOOR_Y INNER_LOW
 #ifndef CELL
 #define CELL 0.0078f
 #endif
@@ -24,7 +32,20 @@ static float seat(float x, float z);
 #ifndef INNER_MUD
 #define INNER_MUD(x) 0.0f                                              // 接的是石板路（0）还是泥路（1）：石板路的后沿露着缝里的土，低三厘米；泥路的后沿高四厘米半
 #endif
+#ifdef INNER_SEA
+#include <cstdlib>
+static const float SEA = -0.31f;
+static float form_sea() { static const float s = std::getenv("FORM_SEA") ? (float)std::atof(std::getenv("FORM_SEA")) : SEA; return s; }
+#define FORM_SEA form_sea()
+#endif
 #include "verge.hpp"
+#ifdef INNER_SEA
+static inline void tide(v3 p, v3, Paint& c) {                          // 挨着水的一圈：刚让水打湿的是黑的，边上毛毛糙糙；湿归湿，不许亮成一条白边（同 brink.hpp）
+	const float up = p.y - SEA + 0.010f * gn(V(p.x * 5.0f, 0.5f, p.z * 5.0f), 2901) + 0.005f * gn(V(p.x * 19.0f, 0.5f, p.z * 19.0f), 2902), wet = step01(0.060f, 0.018f, up);
+	c.alb = c.alb * mix(1.0f, 0.42f, wet); c.rough = mix(c.rough, std::fmax(c.rough, 0.80f), wet); c.damp *= mix(1.0f, 0.25f, wet);
+}
+#define TIDE(p, n, c) tide(p, n, c)
+#endif
 static inline float knots(const float (*K)[2], int n, float z) { int i = 0; while (i < n - 2 && z > K[i + 1][0]) i++; return mix(K[i][1], K[i + 1][1], step01(K[i][0], K[i + 1][0], z)); }
 // 两头的断面：往里先平着走，到最里头鼓起一道矮矮的土棱，过了棱薄下去
 static float seat(float x, float z) {
