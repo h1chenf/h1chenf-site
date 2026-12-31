@@ -17,6 +17,11 @@ static float body(v3 p) { return G.at(p); }
 static const float TONE = TONE_;
 static float lip(v3 p) { return std::fmax(under(p), 0.0f); }
 static float wetfoot(v3) { return 0.0f; }
+#ifndef SHADE
+// 石阶前头那一溜朝天的面压深三成：太阳从石阶缝里漏下来，不压就是一片一片碎玻璃
+static float ledge(v3 p) { return mix(1.0f, 0.50f, step01(0.40f, 0.80f, G.up(p, 0.10f).y) * step01(1.7f, 1.0f, under(p))); }
+#define SHADE(p) ledge(p)
+#endif
 #include "patchy.hpp"
 #include "hide.hpp"
 #include "kernels.hpp"

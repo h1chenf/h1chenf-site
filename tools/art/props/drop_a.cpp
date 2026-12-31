@@ -33,16 +33,16 @@ static float broken(v3 p) {
 	const float s = lay(p); float g = std::fabs(ends(p, LEFT, RIGHT, 85)) + 0.15f;
 	for (const sheet& b : L_) if (b.end < 5 && s > b.s0 - 0.2f && s < b.s1 + 0.2f) g = std::fmin(g, std::fabs(p.x + b.lean * (p.y + 0.5f * p.x) + b.skew * (p.z - 1.3f) - b.end) + 0.05f);
 	g = std::fmin(g, std::fabs(inside(p, CAVE, 4)) + 0.10f);
-	return sat(step01(0.55f, 0.08f, g) + 0.20f * step01(0.22f, 0.42f, gn(p * V(0.5f, 0.7f, 0.5f) + V(4, 0, 9), 95)));
+	return sat(step01(0.55f, 0.08f, g) + 0.20f * step01(0.22f, 0.42f, gn(p * V(0.5f, 0.7f, 0.5f) + V(4, 0, 9), 95))) * step01(0.55f, 1.05f, std::hypot(p.x + 3.30f, (p.y + 2.95f) * 0.8f));      // 左头那一处不许碎：掉出来一小块，影子像个站着的人
 }
 static const lumpq FALLEN = knock({{2.10f, -3.98f, 1.62f}, {0.40f, 0.86f, 0.42f}, 0.35f, 0.10f, 0.30f, 67});
 static const lumpq SMALL[] = { knock({{2.72f, -4.42f, 1.90f}, {0.30f, 0.22f, 0.26f}, 0.6f, 0.1f, 0.3f, 71}), knock({{-0.35f, -1.72f, 1.62f}, {0.26f, 0.17f, 0.22f}, -0.5f, 0.2f, 0.2f, 73}) };
 static float rubble(v3 p, v3 w) { float d = lump_d(w, FALLEN, 0.02f) + 0.03f * chips(p, 0.45f, 41); for (const lumpq& q : SMALL) d = std::fmin(d, lump_d(p, q) + 0.02f * chips(p, 0.25f, 43)); return smax(d, (p.y - deck(p) - 0.02f) / 1.118f, 0.04f); }
 #define MORE rubble
 #define CHOP {V(6.4f, 4.6f, 1.7f), V(0.38f, 0.26f, 0.28f), 0.042f, 9.0f, 0.12f, 0.20f}
-static float calm(v3 p) { const float s = lay(p) + 0.5f * gn(V(p.x * 0.45f, p.y * 0.45f, 3.0f), 87); return mix(0.28f, 1.0f, std::fmax(step01(-5.7f, -4.9f, s), step01(2.3f, 3.3f, p.x + 0.4f * (p.y + 9.0f)) * 0.8f)); }      // 底下那一整块：薄层的横纹压到三成，不然一道一道匀着排，像搓衣板；右边留一点
-#define LULL(p) V(1, step01(-0.10f, -0.55f, (p).y - deck(p)), calm(p))
+static float calm(v3 p) { const float s = lay(p) + 0.5f * gn(V(p.x * 0.45f, p.y * 0.45f, 3.0f), 87); return (1.0f - 0.85f * step01(0.62f, 0.30f, std::hypot((p.x + 3.45f) * 1.3f, p.y + 2.55f))) * mix(0.50f, 1.0f, std::fmax(step01(-5.7f, -4.9f, s), step01(2.3f, 3.3f, p.x + 0.4f * (p.y + 9.0f)) * 0.8f)); }      // 底下那一整块：薄层的横纹压到三成，不然一道一道匀着排，像搓衣板；右边留一点。左上那个小坑竖着，像个窗洞，抹掉
+#define LULL(p) V(1, tops(p), calm(p))
 #include "rise_mid.hpp"
-static const crag& MAIN() { static const crag c("rock_face_01", -4.9f, V(2.6f, 1.8f, 0), V(2.6f, 2.5f, 0), V(2.6f, 1.1f, 0), 9.0f, -6.0f, 2.40f, 0.42f, 0.24f); return c; }      // 一片一片的薄层，跟这件的石层一个走向。真的只有五米宽三米半高，放大到 2.4 倍，看得见的九米里不重样
+static const crag& MAIN() { static const crag c("mountainside", -7.3f, V(4.6f, 4.7f, 0), V(4.6f, 5.8f, 0), V(4.6f, 3.6f, 0), 5.2f, 132.0f, 1.60f, 0.32f, 0.26f); return c; }      // 一片一片的薄层，倒过来贴，跟这件的石层一个走向。往上爬那件（rise_a）用的也是这张，那边正着、放得大些
 static const coat& FINE() { static const coat c("rock_face_03", 0.25f, 1.0f, 15.0f, 0, 0, 0.8f, 0.3f); return c; }
 #include "rise_end.hpp"
