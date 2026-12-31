@@ -50,7 +50,7 @@ def ground():
     # 台阶底下的路，一直通到右边（崖脚那间接着走）
     sheet(part("road_low"), np.linspace(FOOT - 0.15, X1, 100), np.linspace(BACK + 0.4, 1.75, 11),
           lambda x, z: (x, -DROP + 0.014 * nz(x, z, 0.8, 42.0) + 0.010 * nz(x, z, 2.7, 43.0) - 0.012, z - lip(x + 50) * smooth((z - 0.6) / 1.2)))
-    sheet(part("ground"), np.linspace(12.5, X1, 96), np.linspace(0, 0.75, 10),        # 从台阶脚往右让开三米：黑岸贴着台阶，人走到最后几级小腿就没了
+    sheet(part("ground"), np.linspace(16.2, X1, 80), np.linspace(0, 0.75, 10),        # 从枯树抱着的那块石头后头才起：左头露在水上，涂黑了像一条大鱼的尾巴
          
           lambda x, u: (x, -DROP - 0.04 + (0.34 * max(0.0, nz(x, 0, 0.35, 55.0)) - 0.04) * smooth(u / 0.3) + 0.06 * nz(x, u * 6, 1.7, 51.0) - 0.9 * smooth((u - 0.5) / 0.5) - 0.22 * smooth((13.4 - x) / 1.0), BACK + 0.55 - 2.6 * u + 0.25 * nz(x, 0, 0.7, 52.0)))
 
