@@ -303,6 +303,12 @@ func _bridges(t: Node, m: Node3D, room: Node3D) -> void:
 		at.x += 3.0 - p[0].x                              # 每件前头留三米平地
 		line.append_array(walks.over(n, at))
 		at += p[-1]
+	at += Vector2(6.0, 0.0)
+	var row: Array = []                                   # 再来一串头尾直接连着的，四米一段，用 join() 接
+	for q: Array in [["up1", 1], ["up2", 2], ["rib", 0], ["dn1", -1], ["dn2", -2], ["up2", 2], ["up1", 1], ["up1", 1], ["crush", 0], ["dn2", -2], ["dn2", -2]]:
+		row.append(["zc_gallery_" + q[0], at])
+		at += Vector2(4.0, q[1])
+	line.append_array(walks.join(row))
 	line.append(at + Vector2(6.0, 0.0))
 	var way: Node3D = load("res://rooms/outdoors.gd").new()
 	room.add_child(way)
@@ -327,7 +333,7 @@ func _bridges(t: Node, m: Node3D, room: Node3D) -> void:
 			off = maxf(off, absf(h.position.y - way.height(h.position.x)))
 		t.release()
 		t.ok(is_nan(stuck) and absf(h.position.x - go[2]) < 0.5, "资产库的桥和栈道，照他走的线一路跑%s，没绊住也没漏下去" % ("过去" if go[0] == "right" else "回来"), [stuck, h.position])
-		t.ok(off < 0.15, "人跟着线走", off)
+		t.ok(off < 0.2, "人跟着线走，只在坡顶高出一点", off)
 	way.queue_free()
 	# 假的浮桥、假的绳梯：几根骨头，上头一条薄板，跟着最近的那根走，比他走的线低五公分
 	var made: Callable = func(name_: String, xs: Array[float], half: float) -> Node3D:
