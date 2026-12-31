@@ -59,12 +59,18 @@ static float trod(float x, float z) {                                    // 脚�
 	const float a = nose(k, z), u = x - a, lean = x < 1.44f ? 0.10f : x < 2.42f ? -0.24f : x < 3.28f ? 0.30f : 0.0f, y = level(k) + (k < NT - 1 ? 0.22f * lean * (u - 0.2f) : 0.0f) - 0.018f * bell(z - 0.12f, 0.36f) + 0.010f * gn(V(x * 5.0f, 0.5f, z * 5.0f), 15626);
 	return mix(k ? level(k - 1) : 0.0f, y, step01(-0.004f, 0.050f + 0.030f * gn(V(z * 3.1f, k * 2.3f, 0.5f), 15627), u));
 }
+// 掉在坡上的小坨：掰开来的，几个平茬面，别圆
+struct face_ { v3 n; float r; };
+static face_ FACE_[ALL][6];
+static bool cleave() { for (int i = 0; i < ALL; i++) for (int k = 0; k < 6; k++) { const int h = i * 8 + k; const float a = 6.28318f * (k + 0.7f * rnd1(h, 15671)) / 6.0f, b = 1.5f * rnd1(h, 15672) - 0.75f, c = std::sqrt(1.0f - b * b); FACE_[i][k] = {V(c * std::cos(a), b, c * std::sin(a)), 0.44f + 0.26f * rnd1(h, 15673)}; } return true; }
+static const bool CLOVEN = cleave();
 static float lumps(v3 p, v3* e_, int* w) {
 	float d = 0.12f; *w = -1;
 	for (int i = 0; i < ALL; i++) {
 		const clod& c = CLOD[i]; const v3 g = p - c.at; const float R = len(c.half); if (len(g) - R > d) continue;
-		const v3 e = into(g, c.yaw, c.pitch, c.roll); const float f = i < BIG ? 0.040f : 0.22f * R, q = i < BIG ? 2.6f : 6.0f; const v3 u = e + V(gn(e * q + V(i * 3.1f, 0, 0), 15631), gn(e * q + V(i * 3.1f, 0, 0), 15632), gn(e * q + V(i * 3.1f, 0, 0), 15633)) * f;
-		float t = smax(smax(std::fabs(u.x) - c.half.x, std::fabs(u.z) - c.half.z, i < BIG ? 0.075f : 0.030f), std::fabs(u.y) - c.half.y, i < BIG ? 0.060f : 0.024f) + (i < BIG ? 0.040f * chips(e + V(i * 5.7f, 0, 0), 0.34f, 15634) + 0.018f * chips(e, 0.12f, 15635) + 0.014f * gn(e * V(5.0f, 3.0f, 5.0f), 15639) : 0.30f * R * chips(e + V(i * 5.7f, 0, 0), 0.95f * R, 15634) + 0.12f * R * chips(e + V(0, i * 5.7f, 0), 0.40f * R, 15640)) + (i < BIG ? 1.0f : 0.12f) * recess(e.x + i * 2.3f + 0.6f * e.z, e.y - 0.3f);
+		const v3 e = into(g, c.yaw, c.pitch, c.roll); const float f = i < BIG ? 0.040f : 0.07f * R, q = i < BIG ? 2.6f : 7.0f; const v3 u = e + V(gn(e * q + V(i * 3.1f, 0, 0), 15631), gn(e * q + V(i * 3.1f, 0, 0), 15632), gn(e * q + V(i * 3.1f, 0, 0), 15633)) * f;
+		float t = smax(smax(std::fabs(u.x) - c.half.x, std::fabs(u.z) - c.half.z, i < BIG ? 0.075f : 0.030f), std::fabs(u.y) - c.half.y, i < BIG ? 0.060f : 0.024f) + (i < BIG ? 0.040f * chips(e + V(i * 5.7f, 0, 0), 0.34f, 15634) + 0.018f * chips(e, 0.12f, 15635) + 0.014f * gn(e * V(5.0f, 3.0f, 5.0f), 15639) : 0.0f) + (i < BIG ? 1.0f : 0.12f) * recess(e.x + i * 2.3f + 0.6f * e.z, e.y - 0.3f);
+		if (i >= BIG) { for (int k = 0; k < 6; k++) t = smax(t, dot(u, FACE_[i][k].n) - R * FACE_[i][k].r, 0.014f); t += 0.0050f * gn(e * 26.0f, 15640); }
 		if (i < BIG) {                                                     // 四大坨：前头让脚踩下去一级一级的，靠里的角还立着
 			const float back = p.z + 0.420f + 0.11f * gn(V(p.x * 1.7f, p.y * 1.4f, 0.5f), 15636) + 0.040f * chips(p, 0.19f, 15637);
 			t = smax(t, smin(back, (p.y - trod(p.x + 0.012f * gn(p * 9.0f, 15638), p.z)) * 0.8f, 0.040f), 0.016f);
