@@ -1,0 +1,111 @@
+{
+ "land": {
+  "tex": "@STOCK@/tex",
+  "path": false,
+  "bank": false,
+  "back": false,
+  "water": -3.2,
+  "water_z": [
+   -60.0,
+   18.0
+  ]
+ },
+ "row": [
+  [
+   "zc_pave_rag",
+   -6.0,
+   0
+  ],
+  [
+   "zc_pave_crag",
+   -2.0,
+   0
+  ],
+  [
+   "zc_pave_sward",
+   2.0,
+   0
+  ],
+  [
+   "zc_pave_bite",
+   6.0,
+   0
+  ],
+  [
+   "zc_inner_still",
+   -4.0,
+   0
+  ],
+  [
+   "zc_inner_silt",
+   4.0,
+   0
+  ]
+ ],
+ "items": [
+  {
+   "glb": "@LIB@/模型/zc_brow_a.glb",
+   "tex": "@LIB@/贴图",
+   "at": [
+    -5,
+    0,
+    -0.95
+   ],
+   "damp": 1,
+   "wet": 0.5,
+   "name": "zc_brow_a"
+  },
+  {
+   "glb": "@LIB@/模型/zc_brow_b.glb",
+   "tex": "@LIB@/贴图",
+   "at": [
+    1,
+    0,
+    -0.95
+   ],
+   "damp": 1,
+   "wet": 0.5,
+   "name": "zc_brow_b"
+  }
+ ],
+ "shots": [
+  {
+   "name": "crest",
+   "view": 10.5,
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "hero": [
+    -3.4,
+    -0.4
+   ],
+   "wait": 6
+  }
+ ],
+ "near": [
+  {
+   "name": "pave_crag_near",
+   "view": 3.2,
+   "at": [
+    -2.0,
+    -0.15,
+    0.6
+   ],
+   "foot": 0.5,
+   "tilt": 0.055
+  },
+  {
+   "name": "pave_sward_near",
+   "view": 3.2,
+   "at": [
+    2.0,
+    -0.15,
+    0.6
+   ],
+   "foot": 0.5,
+   "tilt": 0.055
+  }
+ ]
+}
