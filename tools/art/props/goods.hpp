@@ -354,6 +354,13 @@ static float own_in(v3 p, const hit& q);
 static void own_tone(v3 p, v3 n, const hit& q, float wet, float flow, float cave, float edge, v3& a, float& rough, float& damp);
 #endif
 
+// 陶器一圈圈的盘痕、流釉都绕着它自己的轴走。横躺着的缸在包这一份之前 #define CLAY_AXIS，再写一个 clay_at：把世界里的点换成立着的时候在哪儿
+#ifdef CLAY_AXIS
+static v3 clay_at(v3 p, const hit& q);
+#else
+static inline v3 clay_at(v3 p, const hit& q) { (void)q; return p; }
+#endif
+
 static float skin(v3 p) {
 	float d = G.at(p);
 	if (!near_skin(d) && (d > 0.022f || d < -0.022f)) return d;
@@ -365,7 +372,7 @@ static float skin(v3 p) {
 	case BRASS: d += (0.0005f * chips(p, 0.020f, 755) + 0.0004f * step01(0.30f, 0.5f, gn(p * 80.0f, 756))) * (1.0f - q.worn); break;
 	case ROPE: d += 0.30f * q.W * (1.0f - lay_of(q.a, q.t, q.W)) - 0.08f * q.W + 0.0006f * gn(V(q.a * 9.0f + q.t * 480.0f, q.t * 60.0f, 0.5f), 51) + 0.0005f * gn(p * 420.0f, 52) - 0.0010f * step01(0.52f, 0.62f, gn(p * 160.0f, 53)); break;
 	case CLAY: {                                                    // 一圈一圈盘出来又抹平的：手指印，小气孔
-		float y = p.y + 0.004f * gn(p * 4.0f, 761);
+		v3 p_ = clay_at(p, q); v3 p = p_; float y = p.y + 0.004f * gn(p * 4.0f, 761);
 		d += 0.0011f * std::sin(y * 6.2831853f / 0.027f + 1.5f * gn(p * 3.0f, 762)) * (0.35f + 0.65f * step01(-0.2f, 0.4f, gn(p * 3.7f, 763)));
 		d += 0.0012f * gn(p * V(14, 40, 14), 764) + 0.0005f * gn(p * 120.0f, 765);
 		cell w = worley(p * 60.0f, 766); d += 0.0018f * step01(0.20f, 0.10f, w.f1) * (rnd(w.id) < 0.22f ? 1.0f : 0.0f);
@@ -434,7 +441,7 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 		rough = 0.92f; damp = 0.25f + 0.5f * w;
 		break; }
 	case CLAY: {
-		float t = 0.300f * q.tone * (1.0f + 0.22f * fbm(p * 5.0f, 3, 791) + 0.16f * gn(p * V(9, 60, 9), 792) + 0.10f * gn(p * 130.0f, 793));
+		v3 p_ = clay_at(p, q); v3 p = p_; float t = 0.300f * q.tone * (1.0f + 0.22f * fbm(p * 5.0f, 3, 791) + 0.16f * gn(p * V(9, 60, 9), 792) + 0.10f * gn(p * 130.0f, 793));
 		cell w = worley(p * 60.0f, 766); t *= 1.0f - 0.45f * step01(0.24f, 0.10f, w.f1) * (rnd(w.id) < 0.22f ? 1.0f : 0.0f);
 		float peel = step01(0.10f, 0.16f, gn(p * 9.0f, 767)) * step01(0.0f, 0.2f, gn(p * 40.0f, 768));
 		t *= 1.0f + 0.30f * peel;

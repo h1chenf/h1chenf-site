@@ -10,8 +10,8 @@ const S_GLOW: Shader = preload("shade/lamp_glow.gdshader")
 const S_FLAME: Shader = preload("shade/lamp_flame.gdshader")
 ## wick 灯芯的头，flame 火苗多大，soft 火当成多大一团（越大近处越不冒白），power 那层暖多亮，gleam 湿面、铜面上的反光
 const LAMPS: Dictionary = {
-	"jar": {"model": "zc_lamp_jar", "wick": Vector3(-0.305, 0.262, 0.085), "flame": Vector2(0.050, 0.108), "soft": 0.17, "power": 1.0, "gleam": 0.10, "haze": Vector3(-0.9, 0.1, 0.2)},
-	"basin": {"model": "zc_lamp_basin", "wick": Vector3(-0.340, 1.196, 0.108), "flame": Vector2(0.046, 0.100), "soft": 0.16, "power": 1.0, "gleam": 0.45, "haze": Vector3(-1.0, 0.0, 0.0)},
+	"jar": {"model": "zc_lamp_jar", "wick": Vector3(-0.305, 0.262, 0.085), "flame": Vector2(0.074, 0.150), "soft": 0.17, "power": 0.22, "gleam": 0.10, "haze": Vector3(-0.9, 0.1, -2.9)},
+	"basin": {"model": "zc_lamp_basin", "wick": Vector3(-0.340, 1.196, 0.108), "flame": Vector2(0.084, 0.170), "soft": 0.16, "power": 0.13, "gleam": 0.45, "haze": Vector3(-1.2, 0.0, -2.9)},
 }
 
 var fire: Vector3
@@ -48,7 +48,7 @@ func build(which: String, one: Callable, pic: Callable) -> void:
 	_flame.mesh = face
 	var burn: ShaderMaterial = ShaderMaterial.new()
 	burn.shader = S_FLAME
-	_flame.material_override = burn
+	_flame.set_surface_override_material(0, burn)
 	_flame.position = k["wick"]
 	_flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_flame)

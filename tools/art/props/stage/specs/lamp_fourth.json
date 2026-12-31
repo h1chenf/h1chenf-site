@@ -1,12 +1,14 @@
 {
- "ground": "brown_mud_03", "ground_tex": "@STOCK@/tex", "ground_tile": [4.0, 4.0], "ground_y": 0.0, "ground_z": -1.0, "ground_wet": 0.25, "ground_puddle": 0.0, "ground_bump": 0.5, "ground_lift": 1.5,
+ "ground": "brown_mud_03", "ground_tex": "@STOCK@/tex", "ground_tile": [2.4, 2.4], "ground_y": 0.0, "ground_z": 16.0, "ground_wet": 0.1, "ground_puddle": 0.0, "ground_bump": 0.9, "ground_lift": 1.25,
  "items": [
   {"live": "jar", "at": [0.0, 0, -1.2], "models": "@MODELS@", "tex": "@TEX@", "wet": 0.35}
  ],
  "shots": [
-  {"name": "jar_play", "at": [0.0, 0, 0], "hero": [-2.6, 0.1], "size": [1920, 1080], "foot": 0.30, "beat": 1, "lamp": [-0.305, 0.317, -1.115], "haze": [-0.9, 0.1, -0.9], "wait": 30},
-  {"name": "jar_n", "view": 2.0, "at": [-0.15, 0, -1.2], "size": [1700, 1100], "foot": 0.20, "beat": 1, "lamp": [-0.305, 0.317, -1.115], "haze": [-0.9, 0.1, -0.9], "wait": 24},
-  {"name": "jar_off", "view": 2.0, "at": [-0.15, 0, -1.2], "size": [1700, 1100], "foot": 0.20, "beat": 0, "wait": 24},
-  {"name": "jar_black", "at": [0.0, 0, 0], "hero": [-2.6, 0.1], "size": [1920, 1080], "foot": 0.30, "beat": 1, "black": true, "wait": 8}
+  {"name": "jar_play", "at": [0.0, 0, 0], "hero": [-2.6, 0.1], "size": [1920, 1080], "foot": 0.3, "beat": 1, "lamp": [-0.305, 0.317, -1.115], "haze": [-0.9, 0.1, -2.9], "halo": 0.0, "wait": 30, "halo_far": 3.0, "halo_at": [-0.35, 0.1, -0.9], "lamp_size": 0.02, "lamp_power": 6.0, "halo_fall": 1.0, "lamp_fog": 6.0},
+  {"name": "jar_n", "view": 2.0, "at": [-0.15, 0, -1.2], "size": [1700, 1100], "foot": 0.2, "beat": 1, "lamp": [-0.305, 0.317, -1.115], "haze": [-0.9, 0.1, -2.9], "halo": 0.0, "wait": 24, "halo_far": 3.0, "halo_at": [-0.35, 0.1, -0.9], "lamp_size": 0.02, "lamp_power": 6.0, "halo_fall": 1.0, "lamp_fog": 3.0},
+  {"name": "jar_off", "view": 2.0, "at": [-0.15, 0, -1.2], "size": [1700, 1100], "foot": 0.2, "beat": 0, "wait": 24},
+  {"name": "jar_black", "at": [0.0, 0, 0], "hero": [-2.6, 0.1], "size": [1920, 1080], "foot": 0.3, "beat": 1, "black": true, "wait": 8},
+  {"name": "jar_q", "at": [-0.6, 0, 0], "hero": [-2.6, 0.1], "size": [960, 540], "foot": 0.28, "beat": 1, "lamp": [-0.305, 0.317, -1.115], "haze": [-0.9, 0.1, -2.9], "halo": 0.0, "wait": 24, "halo_far": 3.0, "halo_at": [-0.35, 0.1, -0.9], "lamp_size": 0.02, "lamp_power": 6.0, "halo_fall": 1.0, "view": 6.0, "lamp_fog": 6.0},
+  {"name": "jar_q2", "at": [-0.15, 0, -1.2], "size": [900, 600], "foot": 0.2, "beat": 1, "lamp": [-0.305, 0.317, -1.115], "haze": [-0.9, 0.1, -2.9], "halo": 0.0, "wait": 24, "halo_far": 3.0, "halo_at": [-0.35, 0.1, -0.9], "lamp_size": 0.02, "lamp_power": 6.0, "halo_fall": 1.0, "view": 2.0, "lamp_fog": 3.0}
  ]
 }

@@ -5,13 +5,14 @@
 static const box BOX{V(-1.16f, -0.10f, -0.86f), V(1.36f, 0.92f, 0.82f)};
 static const float CELL = 0.0085f, LOW = 0.16f;
 #define OWNED
+#define CLAY_AXIS
 #include "case.hpp"
 #include "posts.hpp"
 
 static const float RAD = 3.14159265f / 180.0f, THICK = 0.0150f, LONG = 0.950f;                     // 壁厚的一半；缸底到口沿多长
 static const v3 AX = norm(V(-0.925f, 0.160f, 0.340f)), UP = norm(V(0, 1, 0) - AX * AX.y), SD = -cross(AX, UP), C0 = V(0.440f, 0.318f, -0.170f);        // 缸底朝缸口的方向；它的上头；朝着人的那一侧；缸底正中
 static inline v3 local(v3 p) { v3 q = p - C0; return V(dot(q, UP), dot(q, AX), dot(q, SD)); }       // x 往上，y 往缸口，z 朝人
-static v3 wor(v3 q) { return C0 + UP * q.x + AX * q.y + SD * q.z; }
+static v3 clay_at(v3 p, const hit& q) { return q.id == 1 ? local(p) : p; }              // 盘缸的时候留下的一圈圈，跟着缸躺倒
 static float side(float y) {                                         // 缸底窄，肚子鼓，脖子收一道，口沿往外翻
 	static const float Y[] = {0.00f, 0.10f, 0.24f, 0.41f, 0.54f, 0.645f, 0.735f, 0.840f, 0.95f}, R[] = {0.262f, 0.332f, 0.405f, 0.440f, 0.418f, 0.345f, 0.274f, 0.258f, 0.290f}; const int n = 9; y = std::fmin(std::fmax(y, 0.0f), LONG); int i = 0; while (i < n - 2 && y > Y[i + 1]) i++;
 	float h = Y[i + 1] - Y[i], t = (y - Y[i]) / h, m0 = i ? (R[i + 1] - R[i - 1]) / (Y[i + 1] - Y[i - 1]) : (R[1] - R[0]) / h, m1 = i < n - 2 ? (R[i + 2] - R[i]) / (Y[i + 2] - Y[i]) : (R[n - 1] - R[n - 2]) / h, a = t * t, b = a * t;
@@ -23,7 +24,7 @@ static outline broken(std::initializer_list<v3> c, int seed) {
 	for (int i = 0; i < n; i++) { v3 a = q[i], b = q[(i + 1) % n]; a.x *= W; b.x *= W; int m = std::max(2, (int)std::ceil(len(b - a) / 0.020f)); for (int j = 0; j < m; j++) o.q.push_back(mix(a, b, j / (float)m) + V(gn(V(i * 3.1f + j * 0.7f, 0.5f, seed), 951), gn(V(i * 3.1f + j * 0.7f, 4.5f, seed), 952), 0) * 0.007f); }
 	return o;
 }
-static const outline LIP_ = broken({V(36, 1.100f, 0), V(38, 0.950f, 0), V(50, 0.870f, 0), V(42, 0.790f, 0), V(58, 0.700f, 0), V(86, 0.655f, 0), V(110, 0.700f, 0), V(122, 0.775f, 0), V(114, 0.845f, 0), V(128, 0.910f, 0), V(127, 1.100f, 0)}, 1);
+static const outline LIP_ = broken({V(36, 1.100f, 0), V(38, 0.950f, 0), V(50, 0.870f, 0), V(42, 0.790f, 0), V(58, 0.700f, 0), V(86, 0.655f, 0), V(108, 0.690f, 0), V(117, 0.745f, 0), V(129, 0.795f, 0), V(127, 0.880f, 0), V(118, 0.925f, 0), V(125, 1.100f, 0)}, 1);
 static const outline TOP_ = broken({V(-46, 0.300f, 0), V(-20, 0.220f, 0), V(6, 0.262f, 0), V(30, 0.190f, 0), V(58, 0.270f, 0), V(68, 0.400f, 0), V(52, 0.510f, 0), V(27, 0.560f, 0), V(10, 0.525f, 0), V(-14, 0.600f, 0), V(-40, 0.515f, 0), V(-58, 0.415f, 0)}, 2);
 static float shell(v3 q, float* th_ = nullptr) {
 	float th = std::atan2(q.z, q.x), rho = std::sqrt(q.x * q.x + q.z * q.z), c = std::cos(th), s = std::sin(th), R = side(q.y) + 0.0080f * gn(V(c * 1.2f, q.y * 2.0f, s * 1.2f), 955) + 0.0034f * gn(V(c * 2.8f, q.y * 8.0f, s * 2.8f), 956); if (th_) *th_ = th;

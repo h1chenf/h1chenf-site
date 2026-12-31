@@ -8,20 +8,20 @@ static const float CELL = 0.0060f, LOW = 0.30f;
 #include "posts.hpp"
 
 // 桩子：往右歪，水边泡久了，脚上细一圈
-static const limb POST = grow({V(-0.430f, -0.30f, 0.0f), V(-0.345f, 0.02f, 0.0f), V(-0.215f, 0.46f, -0.004f), V(-0.030f, 0.96f, -0.006f), V(0.170f, 1.42f, -0.004f), V(0.322f, 1.72f, 0.0f), V(0.402f, 1.88f, 0.0f)}, {0.100f, 0.094f, 0.083f, 0.082f, 0.076f, 0.072f, 0.071f}, 5, 0.85f, 10);
+static const limb POST = grow({V(-0.430f, -0.30f, 0.0f), V(-0.345f, 0.02f, 0.0f), V(-0.215f, 0.46f, -0.004f), V(-0.030f, 0.96f, -0.006f), V(0.170f, 1.42f, -0.004f), V(0.342f, 1.72f, 0.0f), V(0.434f, 1.88f, 0.0f)}, {0.100f, 0.094f, 0.083f, 0.082f, 0.076f, 0.072f, 0.071f}, 5, 0.85f, 10);
 static const spine SP = {&POST};
-static const v3 HANG = V(0.332f, 1.735f, 0.0f);                       // 豁口的底
+static const v3 HANG = V(0.364f, 1.735f, 0.0f);                       // 豁口的底
 static hit post(v3 p) {
 	hit h = branch(p, POST, 1.2f); if (h.d > 0.05f) return h; h.deep = 1.1f; h.W = 0.080f; float t = h.t + h.L, L = 2.0f * h.L;
 	float f1 = gn(V(h.a * 40.0f, h.b * 40.0f, 0.5f), 861); h.d = smax(h.d, (t - (L - 0.095f + 0.20f * h.a + 0.010f * f1)) * 0.8f, 0.012f);             // 桩头锯过一刀，磨圆了
-	v3 q = p - HANG; float up = q.x * 0.426f + q.y * 0.905f, g = std::fabs(q.x * 0.905f - q.y * 0.426f) - 0.014f - 0.27f * std::fmax(up, 0.0f); h.d = smax(h.d, -std::fmax(g, -up - 0.006f) * 0.85f, 0.006f);            // 斧子砍出来的豁口，前后通着
+	v3 q = p - HANG; float up = q.x * 0.460f + q.y * 0.888f, g = std::fabs(q.x * 0.888f - q.y * 0.460f) - 0.014f - 0.27f * std::fmax(up, 0.0f); h.d = smax(h.d, -std::fmax(g, -up - 0.006f) * 0.85f, 0.006f);            // 斧子砍出来的豁口，前后通着
 	for (int i = 0; i < 3; i++) h.d += 0.0085f * bell(t - 0.80f - 0.052f * i - 0.02f * std::sin(std::atan2(h.b, h.a)), 0.017f);                                  // 拴船磨出来的三道槽
 	hewn(h, SP, 0.95f, 2.05f, 0.80f, 5); return h;
 }
-// 半片旧犁铧：舌头样的铁板，当中一道脊，上头是空的銎口；右边断掉一大块。x 横、y 竖，从穿绳的眼量起
-static const v3 EYE = V(0.356f, 1.450f, 0.118f);
-static const v3 PN = norm(V(-0.16f, 0.05f, 1.0f)), PU = norm(V(0.02f, 1, 0) - PN * dot(V(0.02f, 1, 0), PN)), PX = cross(PU, PN);
-static const outline SHARE = [] { outline o; o.q = {V(-0.154f, 0.082f, 0), V(-0.090f, 0.050f, 0), V(0.000f, 0.036f, 0), V(0.090f, 0.050f, 0), V(0.154f, 0.082f, 0), V(0.174f, 0.010f, 0), V(0.166f, -0.112f, 0), V(0.116f, -0.150f, 0), V(0.126f, -0.206f, 0), V(0.074f, -0.248f, 0), V(0.062f, -0.325f, 0), V(0.034f, -0.386f, 0), V(0.000f, -0.422f, 0), V(-0.036f, -0.396f, 0), V(-0.086f, -0.316f, 0), V(-0.132f, -0.215f, 0), V(-0.160f, -0.112f, 0), V(-0.174f, 0.010f, 0)}; return o; }();
+// 半片旧犁铧：舌头样的铁板，当中一道脊，上头是空的銎口；挨着桩的左半边断掉一大块，跟桩子之间透得出一道天光。x 横、y 竖，从穿绳的眼量起
+static const v3 EYE = V(0.392f, 1.372f, 0.108f);
+static const v3 PN = norm(V(-0.16f, 0.05f, 1.0f)), PU = norm(V(0.10f, 1, 0) - PN * dot(V(0.10f, 1, 0), PN)), PX = cross(PU, PN);
+static const outline SHARE = [] { outline o; o.q = {V(-0.090f, 0.058f, 0), V(-0.052f, 0.041f, 0), V(0.000f, 0.036f, 0), V(0.090f, 0.050f, 0), V(0.154f, 0.082f, 0), V(0.174f, 0.010f, 0), V(0.160f, -0.112f, 0), V(0.132f, -0.215f, 0), V(0.086f, -0.316f, 0), V(0.036f, -0.396f, 0), V(0.000f, -0.422f, 0), V(-0.034f, -0.386f, 0), V(-0.062f, -0.322f, 0), V(-0.050f, -0.262f, 0), V(-0.104f, -0.216f, 0), V(-0.086f, -0.150f, 0), V(-0.122f, -0.104f, 0), V(-0.104f, -0.020f, 0)}; return o; }();
 static hit share(v3 p) {
 	v3 e = p - EYE; float far = len(e + PU * 0.17f); if (far > 0.38f) return iron(far - 0.34f, p, 21); float x = dot(e, PX), y = dot(e, PU), z = dot(e, PN);
 	float ridge = 0.030f * bell(x + 0.004f, 0.056f) * step01(-0.42f, -0.06f, y), mid = -0.55f * x * x + ridge + 0.10f * sqr(std::fmin(y + 0.10f, 0.0f)), th = 0.0058f + 0.0030f * step01(-0.20f, 0.05f, y);                    // 两边往后弯，当中鼓一道脊
@@ -43,7 +43,7 @@ static const std::vector<strand> TIE = ropes();
 static const rock_ KNOCK = {STONE_, V(0.072f, 0.092f, 0.062f), 0.3f, 0.2f, 41};
 static const rock_ FOOT[] = {{V(-0.580f, 0.020f, 0.050f), V(0.110f, 0.080f, 0.100f), 0.4f, 0.10f, 11}, {V(-0.110f, 0.035f, 0.080f), V(0.150f, 0.095f, 0.110f), -0.3f, -0.12f, 12}, {V(-0.330f, 0.030f, -0.205f), V(0.150f, 0.090f, 0.100f), 0.9f, 0.05f, 14}};
 static void build(v3 p, hit& h) {
-	put(h, post(p)); if (p.y > 1.00f) put(h, share(p)); if (p.y > 0.46f) { put(h, stone(p, KNOCK)); for (const strand& k : TIE) put(h, rope(p, k)); }
+	put(h, post(p)); if (p.y > 0.90f) put(h, share(p)); if (p.y > 0.46f) { put(h, stone(p, KNOCK)); for (const strand& k : TIE) put(h, rope(p, k)); }
 	if (p.y < 0.30f) footing(p, h, FOOT, 0.022f, 0.060f, 95);
 }
 extern "C" void prepare() { cast(1.6f, true); }
