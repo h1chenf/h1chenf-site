@@ -14,8 +14,11 @@ static const int VAR = 134;
 struct tongue { float x, out, wide, top, skew; int seed; };
 static const tongue T[] = {{0.95f, 0.62f, 0.82f, -0.205f, 0.30f, 1}, {2.05f, 0.34f, 0.60f, -0.232f, -0.25f, 2}, {3.80f, 0.98f, 1.02f, -0.176f, 0.38f, 3}, {4.90f, 0.50f, 0.74f, -0.222f, 0.20f, 4}, {6.85f, 0.78f, 0.90f, -0.194f, -0.42f, 5}};
 static inline float mud_(float x, float z) {
-	const float u0 = x + 0.16f * gn(V(x * 1.3f, 0.5f, z * 1.5f), 13401) + 0.05f * gn(V(x * 4.1f, 0.5f, z * 4.1f), 13402), v = z - 0.98f + 0.10f * gn(V(x * 1.6f, 4.5f, z * 1.6f), 13403) + 0.035f * gn(V(x * 5.0f, 4.5f, z * 5.0f), 13404); float h = -0.66f;
-	for (const tongue& t : T) { const float u = u0 - t.x - t.skew * std::fmax(v, 0.0f), r = std::hypot(u / t.wide, std::fmax(v, 0.0f) / t.out); h = smax(h, t.top - 0.115f * std::pow(r, 1.7f) - 0.36f * step01(0.94f, 1.60f, r), 0.018f); }
+	const float ux = x + 0.16f * gn(V(x * 1.3f, 0.5f, z * 1.5f), 13401), vz = z - 0.98f + 0.10f * gn(V(x * 1.6f, 4.5f, z * 1.6f), 13403), u0 = ux + 0.05f * gn(V(x * 4.1f, 0.5f, z * 4.1f), 13402), v = vz + 0.035f * gn(V(x * 5.0f, 4.5f, z * 5.0f), 13404); float h = -0.66f;
+	for (const tongue& t : T) {
+		const float u = u0 - t.x - t.skew * std::fmax(v, 0.0f), r = std::hypot(u / t.wide, std::fmax(v, 0.0f) / t.out), rs = std::hypot((ux - t.x - t.skew * std::fmax(vz, 0.0f)) / t.wide, std::fmax(vz, 0.0f) / t.out);
+		h = smax(h, t.top - 0.115f * std::pow(std::fmin(r, 1.1f), 1.7f) - 0.30f * step01(0.94f, 1.75f, rs), 0.030f);          // 坡脚那一截照着顺的边走：照毛边走，陡坡上会起一道一道竖棱，水低的地方看着像爪子
+	}
 	return h;
 }
 static float LAND(float x, float z, float y) {

@@ -4,7 +4,8 @@
 // 用它的 .cpp 先写 VAR、VERGE_TOP、VERGE_LEN、VERGE_BOX，再包进来；别的照 verge.hpp 写。
 #pragma once
 static const float SEA = -0.31f;
-#define FORM_SEA SEA
+static float form_sea() { static const float s = std::getenv("FORM_SEA") ? (float)std::atof(std::getenv("FORM_SEA")) : SEA; return s; }          // 看形的时候可以把水放低：FORM_SEA=-0.46 是村街那边的水
+#define FORM_SEA form_sea()
 #define VERGE_ALONE -0.66f
 #define FLOOR_Y -0.72f
 #ifndef VERGE_DROPS

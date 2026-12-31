@@ -4,7 +4,7 @@
 #define NO_EXTRA
 #define VERGE_TOP 0.05f
 #define VERGE_LEN 5.0f
-#define VERGE_BOX {{-0.05f, -0.74f, 0.88f}, {VERGE_LEN + 0.05f, VERGE_TOP, 3.45f}}
+#define VERGE_BOX {{-0.05f, -0.74f, 0.88f}, {VERGE_LEN + 0.05f, VERGE_TOP, 3.75f}}
 #define OWN_WATER
 static const int VAR = 145;
 #include "core.hpp"
@@ -22,7 +22,7 @@ static bool lay_pans() {
 		{0.900f, 2.260f, 0.74f, -0.246f, 0}, {1.620f, 2.270f, 0.90f, -0.216f, 0}, {2.760f, 2.300f, 1.20f, -0.204f, 0}, {3.660f, 2.280f, 0.80f, -0.252f, 0}, {2.020f, 2.740f, 0.92f, -0.266f, 0}, {3.180f, 2.800f, 0.78f, -0.276f, 0}, {4.480f, 2.300f, 0.56f, -0.284f, 0},
 	};
 	for (const basin& b : P) PAN.push_back(b);
-	for (int k = 0; k < 15; k++) { const float u = sat((k + 0.9f * (rnd1(k, 14516) - 0.5f)) / 14.0f), a = 3.1416f * u, r = 0.34f * (rnd1(k, 14515) - 0.5f); PAN.push_back({2.40f - (2.66f + r) * std::cos(a), 0.98f + (2.38f + r) * std::pow(std::sin(a), 0.80f), 0.70f + 0.45f * rnd1(k, 14517), -0.70f, 0}); }
+	for (int k = 0; k < 15; k++) { const float u = sat((k + 0.9f * (rnd1(k, 14516) - 0.5f)) / 14.0f), a = 3.1416f * u, r = 0.34f * (rnd1(k, 14515) - 0.5f); PAN.push_back({2.40f - (2.66f + r) * std::cos(a), 0.98f + (2.38f + r) * std::pow(std::fmax(std::sin(a), 0.0f), 0.80f), 0.70f + 0.45f * rnd1(k, 14517), -0.70f, 0}); }
 	return true;
 }
 static float bitten(float x, float z) { return step01(0.22f, 0.07f, std::hypot(x - 2.560f, (z - 1.500f) / 0.8f)); }          // 踩塌的那一口
@@ -34,9 +34,11 @@ static stood pans(float x, float z) {
 	const basin& a = PAN[me]; if (a.top < -0.5f && D[me] > 9.0f) return {-9, -9};
 	const float full = a.dry > 0.5f ? a.top - 0.050f : a.top - 0.002f; float h = a.top < -0.5f ? -9.0f : full - 0.022f - 0.050f * step01(0.0f, 0.22f, 0.30f - D[me]) + 0.012f * gn(V(x * 5.0f, me * 2.3f, z * 5.0f), 14506);
 	for (int k = 0; k < n; k++) {
-		if (k == me) continue; const basin& b = PAN[k]; const float e = (D[k] - D[me]) * 0.5f * (a.w + b.w) * 0.5f + 0.016f * gn(V(x * 5.5f, 0.5f, z * 5.5f), 14503) + 0.003f * gn(V(x * 17.0f, 0.5f, z * 17.0f), 14504); if (e > 0.40f) continue;          // 离这道边多远
+		if (k == me) continue; const basin& b = PAN[k]; const float e = (D[k] - D[me]) * 0.5f * (a.w + b.w) * 0.5f + 0.016f * gn(V(x * 5.5f, 0.5f, z * 5.5f), 14503) + 0.003f * gn(V(x * 17.0f, 0.5f, z * 17.0f), 14504); if (e > (a.top < -0.5f ? 0.85f : 0.40f)) continue;          // 离这道边多远
 		if (b.top < a.top) h = std::fmax(h, a.top + 0.010f - 0.05f * sqr(std::fmax(e - 0.010f, 0.0f) / 0.05f) + 0.004f * gn(V(x * 21.0f, me * 1.7f, z * 21.0f), 14505));          // 自己长出来的边：顶上圆圆的，里头慢慢下去
-		else { const float drop = b.top + 0.006f - 0.55f * e - 0.9f * std::fmax(e - 0.020f, 0.0f) - 0.020f * step01(0.030f, 0.060f, e + 0.02f * gn(V(x * 6.0f, k * 2.9f, z * 6.0f), 14514)) + 0.014f * gn(V(x * 5.0f, k * 1.3f, z * 5.0f), 14507) * step01(0.0f, 0.05f, e); h = std::fmax(h, drop); }          // 上头那个池子的外墙：往外坐着，不是直的
+		else { float drop = b.top + 0.006f - 0.55f * e - 0.9f * std::fmax(e - 0.020f, 0.0f) - 0.020f * step01(0.030f, 0.060f, e + 0.02f * gn(V(x * 6.0f, k * 2.9f, z * 6.0f), 14514)) + 0.014f * gn(V(x * 5.0f, k * 1.3f, z * 5.0f), 14507) * step01(0.0f, 0.05f, e); 
+			if (a.top < -0.5f && drop < -0.300f) { const float s = (-0.300f - drop) / 1.45f, m = step01(0.0f, 0.07f, s); drop = -0.300f - 0.62f * s + (0.034f * gn(V(x * 3.6f, 0.5f, z * 3.6f), 14518) + 0.014f * gn(V(x * 10.0f, 0.5f, z * 10.0f), 14519)) * m; }          // 最外头那道边：水再低一拃，底下露出来的是掉下去的碎壳堆成的坡，不是一堵直墙
+			h = std::fmax(h, drop); }          // 上头那个池子的外墙：往外坐着，不是直的
 	}
 	if (a.top > -0.5f) h -= 0.040f * bitten(x, z) * step01(-0.20f, -0.14f, h);
 	return {h, a.top > -0.5f ? full : -9.0f};

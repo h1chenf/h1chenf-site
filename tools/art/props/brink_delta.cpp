@@ -27,8 +27,9 @@ static float lobe(float x, float z) {          // 滩：几瓣拼起来的，负
 }
 static float LAND(float x, float z, float y) {
 	float s; const float e = lobe(x, z), g = gully(x, z, &s), crown = mix(-0.205f, -0.268f, step01(1.0f, 2.9f, z)) + 0.018f * gn(V(x * 1.1f, 0.5f, z * 1.1f), 14805);
-	float h = crown - 0.030f * step01(-0.30f, -0.02f, e) - 0.30f * step01(-0.02f, 0.42f, e); h -= mix(0.085f, 0.060f, s) * step01(0.055f, -0.045f, g) - 0.012f * bell(g - 0.075f, 0.05f);
-	h += 0.0045f * std::sin((x * 0.35f + z + 0.12f * gn(V(x * 1.2f, 0.5f, z * 1.2f), 14806)) * 74.0f) * step01(-0.10f, 0.05f, e) * step01(0.0f, 0.1f, g);          // 水边上一道一道浪花纹
+	const float soft = e + 0.05f * gn(V(x * 2.1f, 1.5f, z * 2.1f), 14808), h0 = crown - 0.030f * step01(-0.30f, -0.02f, e) - 0.30f * step01(-0.02f, 0.62f, soft);
+	float h = h0; h -= mix(0.085f, 0.060f, s) * step01(0.055f, -0.045f, g) - 0.012f * bell(g - 0.075f, 0.05f);
+	h += 0.0045f * std::sin((x * 0.35f + z + 0.12f * gn(V(x * 1.2f, 0.5f, z * 1.2f), 14806)) * 74.0f) * step01(-0.16f, -0.08f, e) * step01(0.01f, -0.03f, e) * step01(0.0f, 0.1f, g);          // 水边上一道一道浪花纹
 	return std::fmax(y, h) + 0.006f * gn(V(x * 7.0f, 0.5f, z * 7.0f), 14807);
 }
 static const float STONE_LIT = 0.62f;

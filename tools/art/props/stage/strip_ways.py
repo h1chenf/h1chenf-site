@@ -6,7 +6,7 @@ python stage/strip_ways.py 出单子的夹子
 import json, os, random, sys
 OUT = sys.argv[1]; os.makedirs(OUT, exist_ok=True)
 STONE = 'long hang vein drum rag two root wall spill pair hole slant mass log silt cleft patch pier one boulder wedge cut mill split sag cob rope rock bite brace down shard fall jut board flake pull'.split()
-MUD = 'stone rut root cobble wash log rock turf split flood wall hump wattle tier trunk slump midden span gully back crust'.split()
+MUD = 'stone rut root cobble wash log rock turf split flood wall hump wattle tier trunk slump midden span gully crust back'.split()
 ROAD = ['zc_pave_' + n for n in STONE[:20]] + ['zc_slab_heave'] + ['zc_pave_' + n for n in STONE[20:]] + ['zc_dirt_' + n for n in MUD]
 WET = [('rocks', 4.4), ('silt', 8), ('wall', 4.2), ('weir', 5.6), ('gap', 3.8), ('tiles', 4.8), ('row', 4.2), ('grit', 8), ('pier', 5.6), ('spit', 4), ('clod', 5), ('lintel', 5.2), ('shard', 8), ('fan', 4.4), ('wash', 4), ('spur', 4.8),
        ('mire', 5.4), ('slab', 3.6), ('crib', 4.6), ('delta', 6), ('road', 5.2), ('sod', 8), ('cobble', 5.2), ('ledge', 4.4), ('wrack', 5.4), ('tufa', 5)]
