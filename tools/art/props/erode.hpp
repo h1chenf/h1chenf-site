@@ -72,9 +72,9 @@ template <class T> static void fill(field& f, v3 lo, v3 hi, float cell, T fn, fl
 }
 
 static inline bool form_only(float (*f)(v3)) {
-	if (!std::getenv("TAPER_FORM")) return false;
+	const char* e = std::getenv("TAPER_FORM"); if (!e) return false;
 	v3 d = BOX.hi - BOX.lo;
-	fill(G, BOX.lo, BOX.hi, std::max({d.x, d.y, d.z}) / 330.0f, f, 4.0f);
+	fill(G, BOX.lo, BOX.hi, std::max({d.x, d.y, d.z}) / (330.0f * std::fmax((float)std::atof(e), 0.3f)), f, 4.0f);
 	return true;
 }
 

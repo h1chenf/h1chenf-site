@@ -19,6 +19,10 @@
 """
 # 箱子山摆在哪儿是定死的：他从哪儿走过、镜头就在哪儿，照这个去掉看不见的面（heap_lay.py 的路，量到平时和看景两种远近）
 ROAD = [(1, 7.5), (4, 7.5), (6, 7.15), (8, 6.75), (10, 7.3), (12, 7.3), (14, 7.0), (16, 6.25), (18, 5.0), (20, 4.2), (22, 3.75), (24, 2.85), (27, 1.5)]
+def ASH(src, faces=14000):                                     # 灰地的路，四米一截：左右各留 1.2 厘米压着邻居
+    return dict(src=src, faces=faces, dense=[1.0, 1.0, 0.45], step=0.010, far=0.40, window={0: (-0.012, 4.012), 1: (-0.72, 0.14), 2: (-1.10, 3.48)}, shift=[-2.0, 0, 0], front=True, least=0.0006, heart=dict(faces=500, step=0.03, seal=0.045, inset=0.05))          # 朝后的面去掉了，垫个芯子，不然逆光从坎子后头漏进来，路沿底下一块一块花斑
+
+
 def EYES(x0, y0):
     return [(x - x0, y + 3.74 - y0, 29.8) for x, y in ROAD if abs(x - x0) < 11] + [(x - x0, y + 4.98 - y0, 39.7) for x, y in ROAD[::2] if abs(x - x0) < 14]
 
@@ -65,6 +69,16 @@ SETS = {
     'zc_timber_panel': dict(size=1024, rays=7, pieces=[dict(src='timber_panel', faces=7000, dense=1.0, step=0.0050, far=0.25, careful='round')]),
     # 箱子山：heap_lay.py 排箱子，heap.hpp 拼箱子。镜头贴着盖子看过去，朝天那一向贴图不用那么密
     'zc_heap_dn_a': dict(size=2048, rays=6, pieces=[dict(src='heap_dn_a', faces=20000, dense=(1, 1, 0.30), step=0.0115, far=0.40, careful=True, eye=EYES(14.0, 2.7), seal=0.02, crumb=0.003, thick=True, twig=0.6, heart=True, see=(1, 1, 0.7), least=0.0006, rain=(60000, 0.020, 220, 0.998))]),
+    'zc_ash_start': dict(size=2048, rays=6, pieces=[ASH('ash_start')]),
+    'zc_ash_plate': dict(size=2048, rays=6, pieces=[ASH('ash_plate')]),
+    'zc_ash_rill': dict(size=2048, rays=6, pieces=[ASH('ash_rill')]),
+    'zc_ash_bare': dict(size=2048, rays=6, pieces=[ASH('ash_bare')]),
+    'zc_ash_hang': dict(size=2048, rays=6, pieces=[ASH('ash_hang')]),
+    'zc_ash_slope': dict(size=2048, rays=6, pieces=[ASH('ash_slope')]),
+    'zc_ash_bank': dict(size=2048, rays=6, pieces=[dict(src='ash_bank', faces=14000, dense=[1.0, 1.0, 0.6], step=0.0085, far=0.35, front=True, least=0.0008)]),
+    'zc_ash_field': dict(size=2048, rays=5, pieces=[dict(src='ash_field', faces=20000, dense=[1.0, 1.0, 0.45], step=0.017, far=0.30, least=0.0004, see=(1, 1.6, 0.6), shift=[-4.0, 0, 0])]),
+    'zc_ash_flat': dict(size=2048, rays=5, pieces=[dict(src='ash_flat', faces=20000, dense=[1.0, 1.0, 0.45], step=0.017, far=0.30, least=0.0004, see=(1, 1.6, 0.6), shift=[-4.0, 0, 0])]),
+    'zc_ash_slick': dict(size=2048, rays=5, pieces=[dict(src='ash_slick', faces=20000, dense=[1.0, 1.0, 0.45], step=0.017, far=0.30, least=0.0004, see=(1, 1.6, 0.6), shift=[-4.0, 0, 0])]),
     'zc_tree': dict(size=2048, rays=6, pieces=[
         dict(src='tree_a', faces=5900, dense=1.0, step=0.009, far=0.45, thick=True, rain=(40000, 0.012, 260, 0.998)),
     ]),
