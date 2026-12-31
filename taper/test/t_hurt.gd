@@ -4,6 +4,7 @@ extends RefCounted
 
 const Post: GDScript = preload("res://foes/post.gd")
 const Nums: GDScript = preload("res://hero/nums.gd")
+const RING: float = 0.21             ## 柄尾那个环，从手握着的地方往后多远
 
 var t: Node
 var m: Node3D
@@ -151,6 +152,10 @@ func _broken() -> void:
 			_hit(face, true)
 			_tick(Nums.STOP_HURT)
 			var before: float = _tip() * face
+			if k == 9:
+				var ring: Vector3 = h.figure.blade() * (Vector3.DOWN * RING)
+				var clear: float = Vector2(ring.x - h.position.x, ring.y).distance_to(_at("head") + Vector2(0.0, 0.1))
+				t.ok(clear > 0.16, "脸朝%s，架着让重的砸开，顿住的那几格刀环不贴着脸" % ["右" if face > 0 else "左"], clear)
 			var up: float = 0.0
 			for i: int in 7:
 				_tick()
