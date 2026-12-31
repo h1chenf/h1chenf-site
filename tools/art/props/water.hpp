@@ -26,6 +26,10 @@ static std::once_flag WET_ONCE;
 #define POND_THICK 0.05f                // 水往下算多厚。路面上的小洼五厘米够了；路前头的水有深过五厘米的，得写到比最深还深，不然水面底下是空的，水面破出洞来，露着底下黑的泥
 #endif
 
+#ifndef POND_ENDS
+#define POND_ENDS(x) false              // 两头要接下一件的写上：接缝左右那几厘米当成漏的。水是一件一件各自灌的，不拦住，这件的水洼一直漫到接缝，隔壁却是干的，像一刀切断
+#endif
+
 static void flood() {
 	const float h = 0.008f;
 	const int nx = (int)((BOX.hi.x - BOX.lo.x) / h) + 1, nz = (int)((BOX.hi.z - BOX.lo.z) / h) + 1;
@@ -39,7 +43,7 @@ static void flood() {
 	std::vector<float> w(top.size(), 1e9f);
 	typedef std::pair<float, int> at;
 	std::priority_queue<at, std::vector<at>, std::greater<at>> q;
-	for (int k = 0; k < nz; k++) for (int i = 0; i < nx; i++) if (!i || !k || i == nx - 1 || k == nz - 1) { int c = k * nx + i; w[c] = top[c]; q.push({top[c], c}); }
+	for (int k = 0; k < nz; k++) for (int i = 0; i < nx; i++) if (!i || !k || i == nx - 1 || k == nz - 1 || POND_ENDS(BOX.lo.x + i * h)) { int c = k * nx + i; w[c] = top[c]; q.push({top[c], c}); }
 	const int go[4] = {-1, 1, -nx, nx};
 	while (!q.empty()) {
 		at t = q.top(); q.pop();

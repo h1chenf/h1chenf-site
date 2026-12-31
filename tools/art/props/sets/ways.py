@@ -228,6 +228,6 @@ SETS = {
     'zc_dirt_wattle': dict(size=2048, rays=6, calm=True, pieces=[dirt('dirt_wattle', 14000, front=1.88, low=-0.69, step=0.008, core=500)]),
     'zc_dirt_slump': dict(size=2048, rays=6, calm=True, pieces=[dirt('dirt_slump', 12000, front=2.00, low=-0.73)]),
     'zc_dirt_rise': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('dirt_rise', 14000, window={0: (-0.012, 4.012), 1: (-0.66, 1.14), 2: (-1.10, 1.66)}, core=500)]),
-    'zc_dirt_fall': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('dirt_fall', 14500, window={0: (-0.012, 4.012), 1: (-1.66, 0.13), 2: (-1.10, 1.68)})]),
+    'zc_dirt_fall': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('dirt_fall', 14500, window={0: (-0.012, 4.012), 1: (-1.66, 0.13), 2: (-1.10, 1.68)}, core=500)]),
     'zc_dirt_turf': dict(size=2048, rays=6, calm=True, pieces=[dirt('dirt_turf', 11000, front=1.58)]),
 }
