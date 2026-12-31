@@ -1,0 +1,163 @@
+[
+ {
+  "room": "edge",
+  "name": "zc_far_d",
+  "at": [
+   0,
+   0,
+   -30
+  ],
+  "pale": {
+   "key_gain": 0.35,
+   "sheen": 0.3,
+   "haze": 0.55,
+   "haze_foot": 0.45,
+   "haze_high": 6.0,
+   "haze_side": 0.45,
+   "haze_light": 0.19,
+   "haze_from": [
+    -16.0,
+    0.0
+   ],
+   "grain": 1.0
+  }
+ },
+ {
+  "room": "shore",
+  "name": "zc_far_e",
+  "at": [
+   0,
+   0,
+   -34
+  ],
+  "pale": {
+   "key_gain": 0.35,
+   "sheen": 0.3,
+   "haze": 0.5,
+   "haze_foot": 0.35,
+   "haze_high": 6.0,
+   "haze_side": 0.35,
+   "haze_light": 0.15,
+   "haze_from": [
+    -30.0,
+    2.0
+   ],
+   "grain": 1.0
+  }
+ },
+ {
+  "room": "foot",
+  "name": "zc_far_f",
+  "at": [
+   0,
+   0,
+   -34
+  ],
+  "pale": {
+   "key_gain": 0.35,
+   "sheen": 0.3,
+   "haze": 0.52,
+   "haze_foot": 0.4,
+   "haze_high": 7.0,
+   "haze_side": 0.5,
+   "haze_light": 0.15,
+   "haze_from": [
+    -26.0,
+    2.0
+   ],
+   "grain": 1.0
+  }
+ },
+ {
+  "room": "fall",
+  "name": "zc_fall_b",
+  "at": [
+   0.1,
+   0,
+   0
+  ]
+ },
+ {
+  "room": "foot",
+  "name": "zc_toe_b",
+  "at": [
+   -14.0,
+   0,
+   3.7
+  ],
+  "near": true,
+  "lift": 0.5
+ },
+ {
+  "room": "foot",
+  "name": "zc_toe_c",
+  "at": [
+   14.0,
+   0,
+   3.7
+  ],
+  "near": true,
+  "lift": 0.5
+ },
+ {
+  "room": "fall",
+  "name": "zc_toe_d",
+  "at": [
+   8.2,
+   0,
+   3.7
+  ],
+  "near": true,
+  "lift": 0.5
+ },
+ {
+  "room": "foot",
+  "name": "zc_shore_d",
+  "at": [
+   0,
+   0,
+   0
+  ],
+  "step": false
+ },
+ {
+  "room": "foot",
+  "name": "zc_shore_e",
+  "at": [
+   0,
+   0,
+   0
+  ],
+  "step": false
+ },
+ {
+  "room": "shore",
+  "name": "zc_shore_f",
+  "at": [
+   0,
+   0,
+   0
+  ],
+  "step": false
+ },
+ {
+  "room": "fall",
+  "name": "zc_shore_g",
+  "at": [
+   0,
+   0,
+   0
+  ],
+  "step": false
+ },
+ {
+  "room": "edge",
+  "name": "zc_shore_f",
+  "at": [
+   13,
+   -3.2,
+   0
+  ],
+  "step": false
+ }
+]
