@@ -12,7 +12,7 @@ static const int VAR = 139;
 #include "brink_bits.hpp"
 static const trail LINE({V(0.52f, 0, 1.12f), V(1.30f, 0, 1.62f), V(2.20f, 0, 1.98f), V(3.10f, 0, 2.44f), V(4.10f, 0, 3.08f), V(5.00f, 0, 3.42f)});
 static float LAND(float x, float z, float y) {
-	float s; const float a = std::fabs(LINE.at(x, z, &s)) + 0.07f * gn(V(x * 2.4f, 0.5f, z * 2.4f), 13901), h = mix(-0.415f, -0.64f, step01(0.05f, 0.55f, a)) - 0.12f * bell(s - 3.62f, 0.34f);
+	float s; const float a = std::fabs(LINE.at(x, z, &s)) + 0.07f * gn(V(x * 2.4f, 0.5f, z * 2.4f), 13901), h = mix(-0.392f, -0.64f, step01(0.10f, 0.62f, a)) - 0.12f * bell(s - 3.62f, 0.34f);
 	return std::fmax(y, h) + 0.020f * gn(V(x * 2.8f, 0.5f, z * 2.8f), 13902) + 0.008f * gn(V(x * 8.0f, 0.5f, z * 8.0f), 13903);
 }
 static const float STONE_LIT = 0.62f;
@@ -33,6 +33,7 @@ static void STONES(std::vector<block>& q) {
 	// 口子边上让水推倒的两块，滚在外头（往镜头这边）
 	q.push_back({V(3.420f, -0.402f, 3.220f), V(0.180f, 0.125f, 0.130f), -0.50f, 0.20f, -0.22f, 13930, 0.86f, 3, 0, 0.84f, 0, 0, 0.012f, 0.0f});
 	q.push_back({V(3.900f, -0.420f, 3.660f), V(0.120f, 0.115f, 0.105f), 0.62f, 0.10f, 0.14f, 13931, 0.88f, 2, 0, 0.76f, 0, 0, 0.0f, 0.0f});
+	crumbs(q, 44, 13980, 0.4f, 5.3f, 1.05f, 3.9f, 0.046f, 0.052f, [](float x, float z) { const float a = std::fabs(LINE.at(x, z)); return a > 0.40f ? 0.0f : mix(1.0f, 0.7f, step01(0.18f, 0.40f, a)); });          // 大石头底下垫的乱石：平时在水底下，水低一拃的地方露出来，不然石头一块一块像摆在桌上
 	crumbs(q, 46, 13940, 0.4f, 5.2f, 1.05f, 3.7f, 0.024f, 0.060f, [](float x, float z) { const float a = std::fabs(LINE.at(x, z)); return a > 0.42f ? 0.0f : 1.1f; });
 }
 #include "verge_skin.hpp"
