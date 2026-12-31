@@ -5,6 +5,7 @@ extends RefCounted
 
 const Rival: GDScript = preload("res://test/t_sheath.gd").Rival
 const Dance: GDScript = preload("res://test/t_tailor.gd")
+const Chain: GDScript = preload("res://rooms/film/chain.gd")
 
 var t: Node
 var m: Node3D
@@ -26,6 +27,7 @@ func run(test: Node) -> void:
 	await _rooms()
 	await _around()
 	await _shore()
+	await _five()
 	await _lamps()
 	await _window()
 	await _death()
@@ -247,6 +249,48 @@ func _shore() -> void:
 	m.enter_room("grey")
 	await t.ticks(s.DRIFT["wind"] + 2)
 	t.ok(s._bed_amount["water"] == 0.0 and s._amount.values().max() == 0.0, "离开水边就没了", s._bed_amount)
+
+
+## 画好的五间首尾连着走一趟：崖边有风，下了台阶一路挨着水，亭子里头顶换成檐下的雨；换房间那一下雨不断，也不忽然小下去；只有走到灯跟前才听得见火。
+func _five() -> void:
+	for r: Array in [["edge", -9.0, "ledge"], ["edge", 10.0, "shore"], ["shore", 0.0, "shore"], ["foot", 0.0, "shore"], ["film", -9.0, "shore"], ["film", 0.0, "shore_eaves"],
+			["film", 9.0, "shore"], ["fall", -4.0, "shore"], ["street", 10.0, "street"]]:
+		if m.room_id != r[0]:
+			m.enter_room(r[0])
+		t.ok(m.room.air(r[1]) == r[2] and s.table["places"].has(r[2]), "%s %.0f 是 %s" % r, m.room.air(r[1]))
+	for r: Array in [["edge", 1.0], ["foot", 7.5], ["film", -0.6]]:
+		m.enter_room(r[0])
+		h.reset(Vector2(r[1], m.room.height(r[1])))
+		await t.ticks(s.DRIFT["flame"] + 2)
+		t.ok(s._bed_amount["flame"] == 1.0, "%s 那盏灯，走到跟前听得见它烧" % r[0], s._bed_amount["flame"])
+	Chain.turn(true)
+	m.enter_room("edge")
+	h.reset(Vector2(-9.0, 0.0))
+	await t.ticks(s.DRIFT["wind"] + 2)
+	var least: float = 9.0
+	var been: PackedStringArray = [m.room_id]
+	var lit: PackedStringArray = []
+	s.heard.clear()
+	await t.tap("right")
+	await t.ticks(3)
+	t.hold("right")
+	for i: int in 1600:
+		await t.ticks(1)
+		if m.room_id != been[-1]:
+			been.append(m.room_id)
+		if s._bed_amount["flame"] > 0.9 and not lit.has(m.room_id):
+			lit.append(m.room_id)
+		var all: float = pow(db_to_linear(s.table["beds"]["water"]["db"]) * s._bed_amount["water"], 2.0)
+		for k: String in s.RAINS:
+			all += pow(db_to_linear(s.table["rain"]["db"]), 2.0) * s._amount[k]
+		least = minf(least, all * db_to_linear(2.0 * AudioServer.get_bus_volume_db(s._bus)))
+		if m.room_id == "fall" and h.position.x > m.room.ends.y - 1.0 and absf(h.velocity.x) < 0.05:
+			break
+	t.release()
+	Chain.turn(false)
+	t.ok(been == PackedStringArray(["edge", "shore", "foot", "film", "fall"]) and lit == PackedStringArray(["edge", "foot", "film"]), "从崖边跑到塌石，有灯的三间都听得见火，没灯的两间没有", [been, lit])
+	t.ok(linear_to_db(least) / 2.0 > s.table["rain"]["db"] - 1.5, "一路上雨没断过，换房间、进亭子也不忽然小下去", linear_to_db(least) / 2.0 - s.table["rain"]["db"])
+	t.ok(_steps().size() > 40 and _steps().all(func(k: String) -> bool: return k.begins_with("wet/0/")), "一路都是湿石板，踩着水", _steps().size())
 
 
 ## 崖边看见整座塔：镜头放开，跟前的雨退远，谷里的风雨涌上来；往前走，镜头收回来，雨也回来。没有风的地方镜头拉远，谷里那一层不出来。

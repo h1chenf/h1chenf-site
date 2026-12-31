@@ -9,7 +9,7 @@
 | `game/` | 旧试玩版的 Godot 工程。放下了，留着对照，不再往里加新内容 |
 | `tools/art/` | 做图用的脚本，说明在 `tools/art/README.md` |
 | `tools/billiards/` | 台球自检用的标准答案、球上的号码图、撞球吃库的声音是怎么出的；`pack/pack.sh` 把台球单独打成 Windows 压缩包发给别人玩 |
-| `build/`、`public/` | 把 `docs/` 变成网页的脚本，和生成好的网页 |
+| `site/`、`public/` | 网站。`site/` 是源头：模板、样式、脚本、图和字体；`public/` 是生成好的网页，别手改 |
 | `制作总表.md` | 整个游戏要做的东西，一行一个，各做到哪一档 |
 | `CLAUDE.md`、`AGENTS.md` | 给 AI 协作者的规矩，两份内容一样，改的时候一起改 |
 
@@ -107,7 +107,9 @@ godot --headless --path game --fixed-fps 60 res://oil/crane_bot.tscn      # 四�
 ## 改设定，更新网页
 
 1. 改 `docs/`。
-2. 推到 `main`。GitHub Actions 重新生成 `public/index.html`，Cloudflare 自动部署到 h1chenf.com。
+2. 推到 `main`。GitHub Actions 重新生成 `public/`，Cloudflare 自动部署到 h1chenf.com。
+
+合并请求动到 `docs/` 或 `site/` 时，GitHub 会先生成一遍。死链接、剧透词、找不到的小节都会在这里拦下来。
 
 哪些内容上网页，由行尾的标记决定。标记在 GitHub 上看不见：
 
@@ -122,8 +124,28 @@ godot --headless --path game --fixed-fps 60 res://oil/crane_bot.tscn      # 四�
 本地看效果：
 
 ```bash
-pip install markdown
-python3 build/build.py docs public/index.html build/template.html
+pip install -r site/requirements.txt
+python3 site/build.py --out /tmp/site
+python3 -m http.server -d /tmp/site 8000      # 打开 http://localhost:8000
 ```
 
-网页的视觉改编自 [Antoine Wodniack 的 AW-2025-Portfolio](https://github.com/AntoineW/AW-2025-Portfolio)（CC BY-NC 4.0，不能商用），卖游戏之前要换掉。
+## 改网站
+
+首页背后是一片当场算出来的雨夜，往下滚就从崖边一路爬到塔顶的火跟前。七章各一页。
+
+| 在 `site/` 里 | 管什么 |
+| --- | --- |
+| `site.toml` | 正文以外的字、首页用哪几张实机图、哪些表格换一种摆法。多数时候只用改这里 |
+| `templates/` | 网页的骨架。`blocks/` 是表格换的几种摆法，`parts/` 是署名和章节号 |
+| `css/`、`js/` | 样子和动作。`js/tower/` 是那片雨夜：塔的形状、贴图、光、镜头 |
+| `static/` | 图片、字体，还有要放在网站根上的几个文件 |
+| `build.py`、`content.py`、`check.py` | 生成网页、读 `docs/`、生成完自己检查一遍 |
+| `tools/` | 下面三样，偶尔才用 |
+
+```bash
+python3 site/tools/fonts.py        # 提醒“字体里缺字”时跑，重新挑字。要装 fonttools brotli skia-pathops
+node site/tools/stills.js          # 改了雨夜的画面以后跑，重拍七章的页头和分享封面。要装 playwright
+python3 site/tools/figures.py      # 主角换了模型以后跑，重出网页上的几张剪影。要装 numpy pillow
+```
+
+字体是朱雀仿宋和思源宋体，都是 SIL OFL 1.1，可以商用，许可证在 `site/static/fonts/OFL.txt`。

@@ -23,6 +23,7 @@ const Hero: GDScript = preload("res://hero/hero.gd")
 const FollowCam: GDScript = preload("res://camera/follow_cam.gd")
 const Ink: GDScript = preload("res://fx/ink.gd")
 const Thread_: GDScript = preload("res://fx/thread.gd")
+const Sweep: GDScript = preload("res://ui/sweep.gd")
 const Hud: GDScript = preload("res://ui/hud.gd")
 const Pause: GDScript = preload("res://ui/pause.gd")
 const Title: GDScript = preload("res://ui/title.gd")
@@ -42,6 +43,7 @@ const GAP: float = 0.6               ## 从石阶上来、下来，离石阶正�
 const BACK: int = 55                 ## 碎了醒来，雨用几格回到原来那么大，不到一秒
 const OUT: int = 6                   ## 翻窗落地，雨用几格全打开
 const LOST: float = 12.0             ## 掉到最低那块地底下这么多米，就是漏出去了，摆回进门的地方
+const LATE: float = 1.5              ## 直接切的口子，走过去这么多米还没踩下来一脚（影穿、挥着刀冲过去的），就不等了
 
 var room: Node3D
 var room_id: String = ""
@@ -79,6 +81,9 @@ var _lamp: Node3D                    # 他正伸手去点的那盏灯
 var _beaten: Dictionary[String, bool] = {}       # 哪几间的对手打赢过了，走回去它不再站起来；按 Z 能再打
 var _slow: int = 0                   # 慢镜还有几个物理帧
 var _slow_rate: float = 1.0
+var _sweep: Sweep                    # 口子上写了 "sweep" 的，不黑一下，是一块黑石头扫过去
+var _wait: int = 0                   # 换房间那一格机器要愣一下，等到第几帧再接着走
+var _sole: float = NAN               # 上一格他踩着地的那只脚在身前多远
 var _part: float = 0.0               # 慢镜里，这一格放到几成
 var _script: RefCounted              # 留着，不然跑到一半就没了
 var args: Dictionary[String, String] = {}
@@ -190,6 +195,11 @@ func _build_ui() -> void:
 	pointer = Pointer.new()
 	pointer.main = self
 	add_child(pointer)                      # 放在最后：按的键先到它这儿
+	var under: CanvasLayer = CanvasLayer.new()
+	under.layer = -2                        # 胶片那一层（rooms/film/look.gd 的 -1）底下：石头也是拍进去的，一样有颗粒、暗角
+	add_child(under)
+	_sweep = Sweep.new()
+	under.add_child(_sweep)
 
 
 func enter_room(id: String) -> void:
@@ -325,6 +335,7 @@ func _stand(at: Vector2) -> void:
 	if _door >= 0:                          # 正换着房间：不换了，不然等下还会把人挪走，掉到路底下去
 		_door = -1
 		_black.color.a = 0.0
+		_swept()
 		hero.pad.give_back()
 	_dropping = false
 	_people()
@@ -399,6 +410,8 @@ func _physics_process(_delta: float) -> void:
 	elif lab.on:
 		if lab.go():
 			tick()
+	elif _door < 0 and Engine.get_process_frames() < _wait:
+		pass                                # 直接切过来，机器愣着：新的画面画出来再走，不然一睁眼他已经往前跳了半步
 	elif _slow > 0:
 		_crawl()
 	else:
@@ -591,12 +604,19 @@ func _on_touched() -> void:
 
 func _look_for_way() -> void:
 	var x: float = hero.position.x
+	var trod: bool = _trod()
 	for w: Dictionary in room.ways:
 		var go: bool = false
 		if w.has("key"):
 			go = absf(x - w["x"]) < 1.1 and hero.is_on_floor() and hero.mv.is_empty() and hero.pad.hit(w["key"])
 		else:
 			go = (x - w["x"]) * w["dir"] > 0.0 and (hero.ends_at() - w["x"]) * w["dir"] > 0.0 and not hero.lighting()          # 跑着按了点灯，冲过口子才停得住：回头去点，不换房间
+			if go and w.has("cut"):
+				go = trod or (x - w["x"]) * w["dir"] > LATE
+				if go:
+					_way = w
+					_cut()
+					return
 		if go:
 			_way = w
 			_door = 0
@@ -611,6 +631,9 @@ func _look_for_way() -> void:
 
 ## 黑下去，换房间，亮起来。走过去的口子，人在黑场里自己接着走；上下石阶的，转过身走进去，再从那头的石阶上来、侧过身站住；窗底下按上的，转过身走过去，到了屋里正从窗台上跨下来。
 func _pass() -> void:
+	if _way.has("sweep"):
+		_sweep_by()
+		return
 	_door += 1
 	var lit: int = DOOR[0] + DOOR[1]
 	if _door == DOOR[0]:
@@ -620,6 +643,53 @@ func _pass() -> void:
 	_black.color.a = smoothstep(TURN if _way.has("key") else 0, DOOR[0], _door) if _door < lit else 1.0 - smoothstep(lit, lit + DOOR[2], _door)
 	if _door >= lit + DOOR[2]:
 		_door = -1
+
+
+## 口子上写了 "sweep" 的，不黑一下，是一块黑石头扫过去（ui/sweep.gd），一样长。
+func _sweep_by() -> void:
+	if Engine.get_process_frames() < _wait:
+		return                              # 换房间那一格机器要愣一下，愣完一口气补好几格。等画面又一帧一帧动起来再接着扫，不然一睁眼石头已经过去半截
+	var t: PackedInt32Array = Sweep.TICKS
+	var lit: int = t[0] + t[1]
+	_door += 1
+	if _door == t[0] + 1:                   # 石头全盖住的那一格先画出来，下一格才换
+		_through()
+		_wait = Engine.get_process_frames() + 2
+	if _door == lit:
+		hero.pad.give_back()
+	_sweep.to(float(_door) / t[0] if _door <= t[0] else 1.0 + maxf(0.001, float(_door - lit) / t[2]), _way["dir"], _way["sweep"])
+	cam.slide = _sweep.pull() * cam.view    # 换过去以后还全黑着的那几格，算石头后头那边，镜头从那边接着挪
+	if _door >= lit + t[2]:
+		_door = -1
+		_swept()
+
+
+## 他走着、跑着，这一格刚有一只脚踩下来：上一格两脚都不在地上，或者踩着的换了一只，一下到了身子前头。
+func _trod() -> bool:
+	var was: float = _sole
+	_sole = hero.loco.foot() if hero.loco.active and not hero.loco.aloft() else NAN
+	return not is_nan(_sole) and hero.loco.kind() != "idle" and (is_nan(was) or _sole - was > 0.2)
+
+
+## 口子上写了 "cut" 的，不黑也不扫，直接切：他过了口子，一脚踩下去的那一格就换。机器愣的那一下压在这一脚上，愣完接着的还是这一脚。
+## 他手上的键一直算数，过了口子没踩下来又回头，就不换。
+func _cut() -> void:
+	_door = 0
+	_through()
+	_door = -1
+	_wait = Engine.get_process_frames() + 2
+
+
+## 这会儿正换着房间。
+func crossing() -> bool:
+	return _door >= 0
+
+
+## 石头收起来，镜头也不多挪了。
+func _swept() -> void:
+	_sweep.to(-1.0)
+	cam.slide = 0.0
+	_wait = 0
 
 
 func _through() -> void:
@@ -644,7 +714,7 @@ func _through() -> void:
 		hero.climb(_way["at"])
 		_dropping = sound.air == "indoor"
 	else:
-		hero.carry(Vector3(by.x, by.y, 0.0))
+		hero.carry(Vector3(float(_way["in"]) - hero.position.x if _way.has("in") else by.x, by.y, 0.0))
 	_people()
 	_begin()
 
@@ -655,6 +725,7 @@ func _on_died() -> void:
 	sound.shatter(hero.shell_at())
 	_fall = 0
 	_door = -1
+	_swept()
 	hero.pad.give_back()
 	deaths += 1
 	_sew = hud.blood.takes(_next_full())

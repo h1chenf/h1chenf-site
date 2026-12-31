@@ -1,0 +1,10 @@
+{# 越死越重：五个阶段，名字一个比一个重 #}
+<ol class="stages">
+  {% for name, count, look, strong, guard in rows %}
+  <li style="--w:{{ [200, 300, 500, 700, 900][loop.index0] if loop.index0 < 5 else 900 }}">
+    <h3><small>{{ count|safe }}</small>{{ name.split('·')[-1].strip()|safe }}</h3>
+    <p class="look">{{ look|safe }}</p>
+    <dl><div><dt>{{ block.columns[3] }}</dt><dd>{{ strong|safe }}</dd></div><div><dt>{{ block.columns[4] }}</dt><dd>{{ guard|safe }}</dd></div></dl>
+  </li>
+  {% endfor %}
+</ol>

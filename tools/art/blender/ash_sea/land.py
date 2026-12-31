@@ -102,9 +102,9 @@ def needles():
 # ---------- 半座门、旧城 ----------
 def gate(): Y = 60.0; return {'孤门': crag.gate(p.at(1206, 553, Y), (Y + p.D) / p.F)}
 def zhuta(n=6000):
-    """他那座螺旋烛塔，就用网站上的 zhuta.glb，减到 n 个面。高 1，立着。"""
+    """他那座螺旋烛塔，就用 tools/art/tripo/zhuta.glb，减到 n 个面。高 1，立着。"""
     import fast_simplification as fs, trimesh
-    m = trimesh.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), *'../../../../public/models/zhuta.glb'.split('/')), force='mesh'); V, F = fs.simplify(np.asarray(m.vertices, np.float32), np.asarray(m.faces, np.int32), 1 - n / len(m.faces)); return V[:, [0, 2, 1]] * [1, -1, 1], F
+    m = trimesh.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), *'../../tripo/zhuta.glb'.split('/')), force='mesh'); V, F = fs.simplify(np.asarray(m.vertices, np.float32), np.asarray(m.faces, np.int32), 1 - n / len(m.faces)); return V[:, [0, 2, 1]] * [1, -1, 1], F
 def city():
     """蜃楼：最高的是他那座螺旋烛塔，四周是熄掉的蜡烛一样的塔和屋脊。图上 (190–335, 490–560)。"""
     g = M(); q = p.rng(17); Y = 250.0; u = (Y + p.D) / p.F; O = lambda x: np.array([(x - 672) * u, Y, 0.]); V, F = zhuta(); h = 84 * u; g.add(V * h + O(258) + [0, 0, 1.0], F)
