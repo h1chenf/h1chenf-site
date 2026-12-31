@@ -136,7 +136,7 @@ static float quarry(v3 p) {
 	d = smax(d, dot(w - V(0.24f, -0.28f, 1.0f), V(-0.936f, 0.330f, 0.120f)), 0.05f);
 	return smax(d, dot(w - V(7.62f, 2.90f, 0.96f), V(0.930f, -0.160f, 0.330f)) + 0.070f * facets(p, 0.34f, 4161) + 0.02f * strata(y, p, 0.15f, 4162, 0.8f, 0.12f), 0.02f);
 }
-static inline float deep(float x) { return 1.45f * step01(1.2f, 3.4f, x) * step01(7.85f, 6.9f, x); }                    // 当中这一段石壁往下多露一人高
+static inline float deep(float x) { return std::fmax(1.45f * step01(1.2f, 3.4f, x) * step01(7.85f, 6.9f, x), 0.46f * step01(0.24f, 0.75f, x) * step01(3.0f, 2.2f, x)); }                    // 当中这一段石壁往下多露一人高
 static float dig(v3) { return 0.62f; }
 static float cut(v3) { return 9.0f; }
 static float extra(v3 p, int* k) { *k = 4; return quarry(p); }
@@ -191,6 +191,20 @@ static inline float hairline(v3 p) {                                      // 裂
 }
 #define ROCK_MARK(p, n) (adze(p, n) + 0.0085f * hairline(p))
 #define LAST_COAT(p, n, c) if (AT.kind == 4) c.alb = c.alb * mix(1.0f, 0.22f, hairline(p))
+// 淋雨算出来的水，在又大又平的脸上是一条条笔直往下的，穿过一层一层的横坎还对得齐，像水泥墙。照样拿来用，只是歪着取：一层错开一截，往下走一步摇一摇，有的地方干脆没有
+static inline float flown(v3 p, float f) {
+	const float mine = step01(0.36f, 0.46f, p.z) * step01(0.50f, 0.95f, p.x) * step01(7.50f, 7.05f, p.x) * step01(0.00f, -0.05f, p.y - ramp(p.x));
+	if (mine <= 0) return f;
+	const int s = p.x < 2.93f ? 0 : p.x < 5.06f ? 1 : 2, n = s == 1 ? 2 : 3; const tier_* T = s == 0 ? TA : s == 1 ? TB : TC;
+	int k = 0; while (k < n - 1 && p.y > tier_top(T[k], p.x, s * 10 + k)) k++;
+	k += s * 10;
+	const float b = 0.36f * (rnd1(k, 4211) - 0.5f) + 0.056f * gn(V(p.x * 1.7f, p.y * 3.1f, k * 1.3f), 4212) + 0.024f * gn(V(p.x * 6.0f, p.y * 10.5f, k * 1.3f), 4213);
+	v3 q = V(p.x + b, p.y, p.z);
+	for (int i = 0; i < 2; i++) { const float d = G.at(q); if (std::fabs(d) > 0.08f) return mix(f, 0.25f * f, mine); q = q - G.up(q, 0.014f) * d; }
+	const float got = FLOW.at(q + G.up(q, 0.014f) * (FLOW.h * 0.3f));
+	return mix(f, got * step01(-0.22f, 0.20f, gn(V(p.x * 1.2f, p.y * 1.4f, k * 2.1f), 4214)), mine);
+}
+#define FLOWN(p, f) flown(p, f)
 #define STREAK_BEND(p) (0.060f * gn(V((p).x * 1.9f, (p).y * 3.4f, 0.7f), 7149) + 0.022f * gn(V((p).x * 6.5f, (p).y * 11.0f, 0.7f), 7151))
 // 水从沿上往下挂的一缕一缕：老的那条在又大又平的脸上挂得太匀，像一排直条纹。这里歪着走，东一片西一片，好些地方没有
 #define HANG(p) (gn(V(((p).x + 1.6f * STREAK_BEND(p)) * 13.0f, (p).y * 1.9f, ((p).z + 1.6f * STREAK_BEND(p)) * 13.0f), 221) * step01(-0.05f, 0.30f, gn(V((p).x * 1.1f, (p).y * 1.7f, (p).z * 1.1f), 7162)))
