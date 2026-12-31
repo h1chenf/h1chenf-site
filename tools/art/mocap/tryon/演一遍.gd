@@ -1,7 +1,7 @@
 extends RefCounted
 ## 真在游戏里演一遍，不出图，只把每一格每根骨头在哪、朝哪记下来，给 量一遍.py 量。跑法见 过一遍.sh。
 ##   --out=文件夹    记到哪：记账.bin（一格 31 根骨头 × 7 个数，再加 10 个，是哪 10 个写在 记账.json 的 more 里）、记账.json（骨头名、每一段从第几格到第几格）
-##   --set=屋        演哪一套：不写 = 站走跑和每一招（三十八段），屋 = 翻窗、上下石阶，灯 = 从各处点灯、醒来，回 = 一格就掉头的（转身就砍、招到一半往身后闪），乱 = 走跑跳闪随手乱按九十段
+##   --set=屋        演哪一套：不写 = 站走跑和每一招、挨打（四十二段），屋 = 翻窗、上下石阶，灯 = 从各处点灯、醒来，回 = 一格就掉头的（转身就砍、招到一半往身后闪），乱 = 走跑跳闪随手乱按九十段
 ##   --only=走,跑    只演名字里带这几个字的段
 ##   --look=1        工程里新老两副身子都在的（按 B 换），换成新的再演
 
@@ -37,6 +37,10 @@ const PLAY: Array[Array] = [
 	["三下平砍", "80:attack,100:attack,125:attack", 240, -9.0, "0~400"],
 	["架刀", "80:parry,83:light", 160, -9.0, "0~400"],
 	["挨打", "80:hurt", 160, -9.0, "0~400"],
+	["从背后挨打", "80:hurt_on", 160, -9.0, "0~400"],
+	["跳着挨打", "70:jump,84:hurt", 180, -9.0, "0~400"],
+	["跳着从背后挨打", "70:jump,84:hurt_on", 180, -9.0, "0~400"],
+	["架被砸开", "80:parry,84:heavy", 160, -9.0, "0~400"],
 	["缠丝", "80:chansi", 240, -9.0, "0~400"],
 	["翻鹞", "80:fanyao", 260, -9.0, "0~400"],
 	["穿针", "80:chuanzhen", 260, -9.0, "0~400"],
@@ -275,10 +279,10 @@ func _one(row: Array, bin: FileAccess, by: Array) -> void:
 		if is_instance_valid(foe):
 			foe.on = fight.size() == 2 and i >= int(fight[0]) and i < int(fight[1])
 		for e: Array in hit.get(i, []):
-			if e[0] == ":" and e[1] in ["hurt", "heavy"]:
+			if e[0] == ":" and e[1] in ["hurt", "hurt_on", "heavy"]:          # hurt_on = 从背后来的
 				h.hp = 9
 				h.safe_t = 0
-				h._take_hit(h.position.x + h.facing, 1, e[1] == "heavy", m.foes()[0])
+				h._take_hit(h.position.x + h.facing * (-1.0 if e[1] == "hurt_on" else 1.0), 1, e[1] == "heavy", m.foes()[0])
 			elif e[0] == ":" and e[1] == "light":               # 一刀轻的碰上来，正架着就架住
 				h.hp = 9
 				if h.guarding():
