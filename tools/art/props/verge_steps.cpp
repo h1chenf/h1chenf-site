@@ -45,7 +45,7 @@ static void STONES(std::vector<block>& q) {
 	static const one S[] = {{0.16f, -0.36f, 0.440f, 0.300f, 0.03f, 0.030f, 0.020f, 2}, {0.18f, 0.44f, 0.330f, 0.290f, -0.05f, 0.020f, -0.030f, 1}, {0.70f, 0.02f, 0.760f, 0.290f, -0.03f, 0.045f, 0.012f, 2}, {1.26f, -0.26f, 0.560f, 0.300f, 0.05f, 0.030f, -0.020f, 3}, {1.34f, 0.58f, 0.230f, 0.270f, -0.20f, 0.110f, 0.090f, 3}, {1.80f, 0.06f, 0.780f, 0.285f, 0.02f, 0.055f, 0.015f, 2}, {2.36f, -0.08f, 0.700f, 0.300f, -0.06f, 0.070f, -0.030f, 2}};
 	static const int LV[] = {0, 0, 1, 2, 2, 3, 4};
 	const float yaw = std::atan2(-CO, SI);
-	for (int i = 0; i < 7; i++) { const one& k = S[i]; const v3 c = at_way(k.t, k.o); q.push_back({V(c.x, DROP[LV[i]] - 0.075f - (i == 4 ? 0.022f : 0.0f), c.z), V(k.hl, 0.075f, k.hz), yaw + k.yaw, k.pitch, k.roll, id++, 0.52f, k.broken, 0, 0.90f, i == 4 ? 0.0f : 0.022f, 0, 0.010f, i == 5 ? 1 : 0}); }
+	for (int i = 0; i < 7; i++) { const one& k = S[i]; const v3 c = at_way(k.t, k.o); q.push_back({V(c.x, DROP[LV[i]] - 0.075f - (i == 4 ? 0.022f : 0.0f), c.z), V(k.hl, 0.075f, k.hz), yaw + k.yaw, k.pitch, k.roll, id++, 0.52f, k.broken, 0, 0.90f, i == 4 ? 0.0f : 0.022f, 0, 0.010f, i == 5 ? -0.24f : 0.0f}); }
 	q.push_back({V(5.180f, -0.975f, 4.420f), V(0.150f, 0.070f, 0.110f), 0.8f, 0.25f, 0.12f, id++, 0.74f, 3, 0, 0.84f, 0, 0, 0.014f, 0});          // 断下来的那一角
 	q.push_back({V(5.640f, -0.945f, 5.260f), V(0.340f, 0.048f, 0.220f), 0.62f, 0.05f, 0.190f, id++, 0.42f, 2, 0, 0.94f, 0.006f, 0, 0.0f, 0});          // 搓衣裳的石板，斜着伸进水里
 	q.push_back({V(5.880f, -0.930f, 5.420f), V(0.120f, 0.085f, 0.140f), 1.1f, 0.05f, 0.05f, id++, 0.80f, 2, 0, 0.72f, 0, 0, 0.014f, 0});

@@ -52,7 +52,7 @@ static void STONES(std::vector<block>& q) {
 			const float gone = gn(V(um * 0.62f, 0.5f, vm * 0.62f), 12423) + 0.35f * (rnd1(id, 12424) - 0.5f); if (gone > 0.21f) continue;                   // 撬走了的，一片一片地缺
 			const float sag = std::fmax(-gone - 0.15f, 0.0f), edge = step01(0.62f, 0.10f, k);          // 有的沉下去了；挨着断边的往下栽
 			const float th = 0.036f + 0.022f * rnd1(id, 12425), y = top_(c.z) - th + 0.010f * (rnd1(id, 12426) - 0.5f) - 0.06f * sag - 0.030f * edge;
-			q.push_back({V(c.x, y, c.z), V(0.5f * L - 0.010f - 0.014f * rnd1(id, 12427), th, 0.5f * (v1 - v0) - 0.010f - 0.014f * rnd1(id, 12428)), -YAW + 0.030f * (rnd1(id, 12429) - 0.5f), 0.028f + 0.060f * (rnd1(id, 12430) - 0.5f) + 0.05f * edge, 0.060f * (rnd1(id, 12431) - 0.5f) + 0.13f * edge * rnd1(id, 12432), 12500 + id, 0.34f + 0.2f * rnd1(id, 12433), rnd1(id, 12434) < 0.4f ? 2 : 1, 0, 0.74f + 0.24f * rnd1(id, 12435), 0.004f, rnd1(id, 12436) < 0.16f ? 1 : 0, 0.010f, rnd1(id, 12437) < 0.2f ? 1 : 0});
+			q.push_back({V(c.x, y, c.z), V(0.5f * L - 0.010f - 0.014f * rnd1(id, 12427), th, 0.5f * (v1 - v0) - 0.010f - 0.014f * rnd1(id, 12428)), -YAW + 0.030f * (rnd1(id, 12429) - 0.5f), 0.028f + 0.060f * (rnd1(id, 12430) - 0.5f) + 0.05f * edge, 0.060f * (rnd1(id, 12431) - 0.5f) + 0.13f * edge * rnd1(id, 12432), 12500 + id, 0.34f + 0.2f * rnd1(id, 12433), rnd1(id, 12434) < 0.4f ? 2 : 1, 0, 0.74f + 0.24f * rnd1(id, 12435), 0.004f, rnd1(id, 12436) < 0.16f ? 0.035f : 0.0f, 0.010f, rnd1(id, 12437) < 0.2f ? 0.9f * rnd1(id, 12438) - 0.44f : 0.0f});
 			(void)u0;
 		}
 	}
@@ -60,7 +60,7 @@ static void STONES(std::vector<block>& q) {
 	for (int i = 0; i < 17; i++) {
 		const float v = 0.3f + 5.6f * (i + 0.7f * rnd1(i, 12440)) / 17.0f; float u = 5.60f - 0.55f * v; for (int n = 0; n < 6; n++) u += kept(u, v); u += 0.30f + 0.75f * rnd1(i, 12441); const v3 c = out_yard(u, v); if (c.x < 0.4f || c.x > 7.6f || c.z < 1.9f || c.z > 10.0f) continue;
 		const float L = 0.18f + 0.26f * rnd1(i, 12442), W = 0.16f + 0.18f * rnd1(i, 12443), th = 0.034f + 0.022f * rnd1(i, 12444), lean = 0.50f * std::pow(rnd1(i, 12445), 2.6f); const int up = rnd1(i, 12446) < 0.35f;
-		q.push_back({V(c.x, floor_(c.z) + 0.030f + 0.07f * rnd1(i, 12447) + 0.55f * L * std::sin(lean) + 0.02f * up, c.z), V(L, th, W), 6.28f * rnd1(i, 12448), 0.30f * (rnd1(i, 12449) - 0.35f), (rnd1(i, 12450) < 0.5f ? -1 : 1) * (0.07f + lean), 12700 + i, 0.55f, rnd1(i, 12451) < 0.5f ? 3 : 2, 0, 0.80f + 0.2f * rnd1(i, 12452), 0.003f, rnd1(i, 12453) < 0.4f ? 1 : 0, 0.016f, rnd1(i, 12454) < 0.3f ? 1 : 0});
+		q.push_back({V(c.x, floor_(c.z) + 0.030f + 0.07f * rnd1(i, 12447) + 0.55f * L * std::sin(lean) + 0.02f * up, c.z), V(L, th, W), 6.28f * rnd1(i, 12448), 0.30f * (rnd1(i, 12449) - 0.35f), (rnd1(i, 12450) < 0.5f ? -1 : 1) * (0.07f + lean), 12700 + i, 0.55f, rnd1(i, 12451) < 0.5f ? 3 : 2, 0, 0.80f + 0.2f * rnd1(i, 12452), 0.003f, rnd1(i, 12453) < 0.4f ? 0.045f : 0.0f, 0.016f, rnd1(i, 12454) < 0.3f ? 0.9f * rnd1(i, 12455) - 0.44f : 0.0f});
 	}
 	for (int i = 0; i < 40; i++) {
 		const float x = 0.35f + 7.3f * rnd1(i, 12460), z = 1.75f + 8.1f * rnd1(i, 12461); const yard y = in_yard(x, z); const float k = kept(y.u, y.v); if (k > -0.12f && y.u > 0 && y.v > 0) continue; const float r = (0.026f + 0.080f * std::pow(rnd1(i, 12462), 2.2f)) * (k > -1.4f ? 1.2f : 0.9f);
