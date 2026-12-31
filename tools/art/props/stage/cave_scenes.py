@@ -133,6 +133,25 @@ B2["air"]["beams"][1].update({"from": [-0.3, 0.35, -0.6], "to": [-4.2, 4.0, -1.5
 B2["land"]["mirror"] = 4.5; B2["rocks"] = [[-15.6, 3.0, -1.6, 10.4, 26, 4.4, 5, 0.3], [10.7, 3.0, -1.6, 10.4, 26, 4.4, 9, 0.3], [0.0, 11.0, -5.2, 26, 10, 3.0, 12, 0.3]]
 S['cave_slump'] = {**B2, "items": [it('zc_shaft_deck', 0, 7.0, 0, wet=0.4, lift=0.8, shadow=False, flip=True), broken('a', flip=True), broken('c', -6.5, -0.20, -0.2), broken('d', -2.5, 0.02, 1.0, flip=True, turn=[126.9, 14.8, -74.5]), it('zc_well_slump', 0, 0, 0), it('zc_well_slump_belly', 0, 0, 0), it('zc_well_heap_slab', -3.45, 0, 0), it('zc_well_shift', 0, FOOT_TOP, 0)] + solids(FOOT_TOP, 1),
     "shots": [{"name": "slump_play", "view": 10.5, "at": [-3.1, 0, 0], "hero": [0.62, 0.0], "left": True, "foot": 0.24}]}
+# 干的洞：地上没有水，洞壁一面挨一面。光从右上头擦着壁面下来，竖沟、断口、掀起来的边才分得出来
+def ground(order): return [it('zc_cavefloor_' + n, x, y, 0, wet=0.25, **({"flip": True} if f else {})) for x, y, n, f in order]
+def side(order, z=-2.55): return [it('zc_cavewall_' + n, x, y, z, wet=0.35, **({"flip": True} if f else {})) for x, y, n, f in order]
+DRY_ = {"land": {"water": -40.0, "water_z": [-0.6, 0.0], "mirror": 0.0}, "water": []}
+S['cave_dry'] = {**DRY_, "air": air([
+    {"from": [6.4, 11.0, 1.6], "to": [-0.6, 1.4, -2.4], "power": 15, "wide": 17, "shaft": 1.2, "gloss": 0.2, "soft": 0.8},
+    {"from": [9.0, 7.0, 3.4], "to": [4.4, 1.6, -2.4], "power": 1.6, "wide": 24, "shaft": 0.2, "gloss": 0.15, "soft": 1.0, "dry": True},
+    {"from": [-1.0, 3.6, 9.0], "to": [-4.6, 2.0, -1.0], "power": 0.6, "wide": 26, "soft": 1.0, "shaft": 0.0, "dry": True, "gloss": 0.2}], [-0.6, -2.4], fog_z=[-6.0, 0.6], haze=0.04, spill=0.7, spill_fog=0.5, spill_gloss=0.2, spill_y=2.4),
+    "rocks": [[0, 2.8, -5.4, 30, 14, 2.6, 5, 0.3], [0, 9.2, -0.8, 30, 7.0, 6.0, 9, 0.3], [-13.4, 3.0, -2.6, 7, 14, 5, 4], [13.6, 3.0, -2.6, 7, 14, 5, 3]],
+    "items": ground([(-8, 0, 'spall', 1), (-4, 0, 'crust', 0), (0, 0, 'spall', 0), (4, 0, 'crust', 1), (8, 0, 'spall', 1)]) + side([(-7.6, 0, 'post', 0), (-3.6, 0, 'flake', 0), (0.2, 0, 'flute', 0), (4.0, 0, 'socket', 0), (7.8, 0, 'flake', 1)]) + [it('zc_roof_step', -2.4, 0.75, -0.6, wet=0.2), it('zc_roof_slope', 6.6, 0.9, -0.6, wet=0.2)],
+    "shots": [{"name": "dry_play", "view": 10.5, "at": [-0.6, 0, 0], "hero": [-3.0, 0.0], "foot": 0.24}, {"name": "dry_right", "view": 10.5, "at": [4.0, 0, 0], "hero": [2.0, 0.0], "foot": 0.24}]}
+# 上坡、下坡接着走：右头那边亮一格，是走得通的
+S['cave_climb'] = {**DRY_, "air": air([
+    {"from": [9.0, 12.0, -3.0], "to": [4.6, 1.2, -1.6], "power": 18, "wide": 20, "shaft": 1.6, "gloss": 0.2, "soft": 0.8},
+    {"from": [3.6, 5.4, 4.6], "to": [-0.6, 0.6, -0.4], "power": 1.8, "wide": 24, "shaft": 0.1, "gloss": 0.15, "soft": 1.0, "dry": True},
+    {"from": [-4.6, 4.0, 8.0], "to": [-4.0, 0.6, 0.0], "power": 0.6, "wide": 26, "soft": 1.0, "shaft": 0.0, "dry": True, "gloss": 0.2}], [4.6, -1.6], fog_z=[-8.0, 0.6], haze=0.045, spill=0.7, spill_fog=0.7, spill_gloss=0.2, spill_y=2.4),
+    "rocks": [[-6.0, 2.8, -5.4, 16, 14, 2.6, 5, 0.3], [0, 10.0, -0.8, 30, 7.0, 6.0, 9, 0.3], [-13.4, 3.0, -2.6, 7, 14, 5, 4], [14.2, 3.0, -2.6, 7, 14, 5, 3]],
+    "items": ground([(-10, -0.92, 'spall', 1), (-6, -0.92, 'crust', 0), (-2, -0.92, 'rise', 0), (2, 0.28, 'spall', 0), (6, 0.28, 'drop', 0), (10, -0.92, 'crust', 1)]) + side([(-6.6, -0.92, 'socket', 1), (-2.8, -0.92, 'flute', 1), (8.4, -0.92, 'post', 1)]) + [it('zc_roof_step', -5.6, 0.6, -0.6, wet=0.2), it('zc_roof_slope', 3.4, 1.2, -0.6, wet=0.2)],          # 站样那个人的脚在 y 0，整个地方往下挪 0.92，他正好站在半坡上
+    "shots": [{"name": "climb_play", "view": 10.5, "at": [0.6, 0, 0], "hero": [-1.2, 0.0], "foot": 0.30}]}
 for k, d in S.items():
     t = text(d); assert json.loads(t) == json.loads(json.dumps(d)); open(OUT + k + '.json', 'w').write(t)
 print('写好', list(S))
