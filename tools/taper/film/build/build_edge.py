@@ -48,7 +48,7 @@ def ground():
           lambda x, z: (x, 0.014 * nz(x, z, 0.8, 40.0) + 0.010 * nz(x, z, 2.7, 41.0) - 0.012 - 0.07 * smooth((z + 0.2) / 0.5), z - lip(x) * smooth((z - 0.6) / (FRONT - 0.6))))
 
     # 台阶底下的路，一直通到右边（崖脚那间接着走）
-    sheet(part("road"), np.linspace(FOOT - 0.15, X1, 100), np.linspace(BACK + 0.4, 1.75, 11),
+    sheet(part("road_low"), np.linspace(FOOT - 0.15, X1, 100), np.linspace(BACK + 0.4, 1.75, 11),
           lambda x, z: (x, -DROP + 0.014 * nz(x, z, 0.8, 42.0) + 0.010 * nz(x, z, 2.7, 43.0) - 0.012, z - lip(x + 50) * smooth((z - 0.6) / 1.2)))
     sheet(part("ground"), np.linspace(12.5, X1, 96), np.linspace(0, 0.75, 10),        # 从台阶脚往右让开三米：黑岸贴着台阶，人走到最后几级小腿就没了
          

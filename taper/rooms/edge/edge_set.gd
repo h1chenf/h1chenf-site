@@ -13,6 +13,7 @@ const POND: float = -3.58
 const SHORE: Vector3 = Vector3(13.0, -3.2, 0.0)          ## 崖脚前一间的原点在这间的哪儿
 const PARTS: Dictionary[String, Array] = {
 	"road": ["ground", "monastery_stone_floor", 2.4, 0.85, 1.0, 0.25, 0.45], "ground": ["ground", "brown_mud_03", 3.0, 0.8, 0.5, 0.21, 0.85],
+	"road_low": ["ground", "monastery_stone_floor", 2.4, 0.85, 1.0, 0.25, 0.45],
 	"steps": ["tri", "lichen_rock", 1.8, 0.7, 0.8, 0.25, 0.6], "under": ["tri", "lichen_rock", 2.6, 0.5, 0.22, 0.25, 0.7],
 	"inner": ["tri", "lichen_rock", 2.2, 0.6, 0.9, 0.25, 0.7],
 	"cliff_left": ["far", "mossy_rock", 7.0, 0.5, 0.8, 0.19, 0.9], "cliff_right": ["far", "mossy_rock", 7.0, 0.5, 0.8, 0.19, 0.9],
@@ -25,6 +26,7 @@ const PALE: Dictionary[String, Dictionary] = {
 	"zc_far_d": {"key_gain": 0.35, "sheen": 0.3, "haze": 0.55, "haze_foot": 0.45, "haze_high": 6.0, "haze_side": 0.45, "haze_light": 0.19, "haze_from": Vector2(-16.0, 0.0)},
 	"cliff_right": {"key_gain": 0.3, "sheen": 0.3, "grain": 1.6, "haze": 0.60, "haze_foot": 0.40, "haze_high": 3.2, "haze_side": 0.0, "haze_light": 0.17},
 }
+const SHORE_SET: GDScript = preload("res://rooms/shore/shore_set.gd")          ## 台阶底下那段路跟崖脚前一间是同一段，照那边的单子铺
 ## [哪件, 哪一块, 放哪, 左右转几度, 放大几倍, 明暗乘几, 往右歪几度（不写就不歪）]
 const THINGS: Array[Array] = [
 	["zc_snag_gate", "", Vector3(-11.4, 0.0, -3.4), 0.0, 1.0, 0.35],
@@ -47,6 +49,12 @@ var lantern: Node3D
 
 
 func _models() -> void:
+	var low: Array[Array] = []
+	for q: Array in SHORE_SET.WAYS:
+		var same: Array = q.duplicate()
+		same[1] += SHORE.x
+		low.append(same)
+	var paved: bool = _ways(low, SHORE.y, 0.75)
 	var near: Node3D = _load_glb(GLB)
 	if near == null:
 		_blocks([["路", Vector3(-17.7, -1.0, -0.6), Vector3(44.6, 2, 5)], ["底下", Vector3(10.0, -4.2, -0.6), Vector3(12, 2, 5)]])
@@ -57,6 +65,9 @@ func _models() -> void:
 			var n: String = str(m.name)
 			if ResourceLoader.exists("%smodels/%s.glb" % [Kit.DIR, DONE.get(n, "没有")]):
 				m.queue_free()                   # 正式的到了，自己垒的不要
+				continue
+			if n == "road_low" and paved:
+				m.queue_free()
 				continue
 			m.material_override = _mat(PARTS[n], false)
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -74,6 +85,8 @@ func _models() -> void:
 	_hill("zc_far_d", Vector3(0.0, 0.0, -30.0), PALE["zc_far_d"])          # 左边雾里的大山：坡一折一折下来，落进灯跟前的雾里
 	_bank("zc_shore_f", SHORE)
 	for q: Array in THINGS:
+		if paved and q[0] == "zc_slab_end" and (q[2] as Vector3).y < -3.0:       # 底下那段路沿自己就长短不齐了，不用再搁
+			continue
 		var m: MeshInstance3D = kit.scan(q[0], q[1], 0.5)
 		if m == null:
 			continue

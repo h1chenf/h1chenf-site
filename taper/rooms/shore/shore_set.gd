@@ -13,6 +13,11 @@ const PARTS: Dictionary[String, Array] = {
 	"under": ["tri", "lichen_rock", 2.6, 0.5, 0.22, 0.25, 0.7], "cliff_left": ["far", "mossy_rock", 7.0, 0.5, 0.8, 0.19, 0.9],
 }
 const PALE: Dictionary[String, Variant] = {"key_gain": 0.35, "sheen": 0.3, "grain": 1.6, "haze": 0.50, "haze_foot": 0.35, "haze_high": 6.0, "haze_side": 0.35, "haze_light": 0.15, "haze_from": Vector2(-30.0, 2.0)}
+## 路：一截一个样，左头从 x -3 接台阶脚。[哪件, 正中在 x 几]
+const WAYS: Array[Array] = [
+	["zc_pave_long", -1.0], ["zc_pave_rag", 3.0], ["zc_pave_wall", 7.0], ["zc_pave_hang", 11.0], ["zc_pave_patch", 15.0], ["zc_pave_bite", 19.0], ["zc_pave_rock", 23.0],
+	["zc_inner_heave", 1.0, 5.0], ["zc_inner_still", 9.0], ["zc_inner_pool", 17.0], ["zc_inner_still", 25.0],
+]
 ## [哪件, 放哪, 转多少度（左右转, 前后倒, 左右歪）, 放大几倍, 改哪几样]
 const THINGS: Array[Array] = [
 	["zc_step_ledge_up", Vector3(-9.0, 3.2, 0.0), Vector3.ZERO, 1.0, {"lift": 0.6}], ["zc_step_ledge_low", Vector3(-5.0, 3.2, 0.0), Vector3.ZERO, 1.0, {"lift": 0.6}],
@@ -27,6 +32,7 @@ const THINGS: Array[Array] = [
 
 
 func _models() -> void:
+	var paved: bool = _ways(WAYS, 0.0, 0.75)
 	var near: Node3D = _load_glb(GLB)
 	if near == null:
 		_blocks([["路", Vector3(10.0, -0.5, -0.4), Vector3(27, 1, 4.4)], ["大石头", Vector3(10.5, 3.0, -4.6), Vector3(9, 6, 2.6)]])
@@ -37,6 +43,9 @@ func _models() -> void:
 			var n: String = str(m.name)
 			if _have({"cliff_left": "zc_far_e", "under": "zc_shore_f"}.get(n, "没有")):
 				m.queue_free()                   # 正式的到了，自己垒的不要
+				continue
+			if n == "road" and paved:
+				m.queue_free()
 				continue
 			m.material_override = _mat(PARTS[n], false)
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -50,6 +59,8 @@ func _models() -> void:
 	_hill("zc_far_e", Vector3(0.0, 0.0, -34.0), PALE.merged({"grain": 1.0}, true))          # 左上一面断崖，树以前就没进雾里，树后头是空的
 	_bank("zc_shore_f", Vector3.ZERO)
 	for q: Array in THINGS:
+		if paved and q[0] == "zc_slab_end":       # 路沿自己就长短不齐了，不用再搁一块
+			continue
 		var one: PackedStringArray = (q[0] as String).split(":")          # “模型:哪一块”是一套里只拿一块；大石头各带一块挡光的粗壳，要整件拿
 		var m: Node3D = kit.scan(one[0], one[1], -1.0, q[4]) if one.size() > 1 else kit.whole(one[0], -1.0, q[4])
 		if m == null:

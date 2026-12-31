@@ -135,6 +135,23 @@ func _bank(name_: String, at: Vector3) -> void:
 	add_child(big)
 
 
+## 一截一个样的路，拼出来换掉那张一遍遍重复的路面。每样 [哪件, 正中在 x 几]：前头那半边（zc_pave_、zc_dirt_）一截 4 米，
+## 路里头那半边（zc_inner_）一件 8 米，盖两截；后头还能写第三个数：往里斜下去几度，人小腿后头是水和雾的那几米用，免得多一条黑。z 是整套往镜头推多少，路的前沿才对得上。缺一件就一件都不铺，回 false，照旧用老路面。
+func _ways(list: Array[Array], y: float, z: float) -> bool:
+	for q: Array in list:
+		if not _have(q[0]):
+			return false
+	for q: Array in list:
+		var one: Node3D = kit.whole(q[0], -1.0, {"wet": 0.5})
+		one.position = Vector3(q[1], y, z)
+		if q.size() > 2:                         # 绕着跟前头那半边接的那条缝斜，缝不动
+			var tip: Basis = Basis(Vector3.RIGHT, -deg_to_rad(q[2]))
+			var seam: Vector3 = Vector3(0.0, 0.0, -1.05)
+			one.transform = Transform3D(tip, one.position + seam - tip * seam)
+		add_child(one)
+	return true
+
+
 # ---------------- 天、空气 ----------------
 
 func _air() -> void:

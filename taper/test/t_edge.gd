@@ -30,6 +30,11 @@ func run(t: Node) -> void:
 		for e: Array in Edge.THINGS:
 			here = here or ((q[0] as String).split(":")[0] == e[0] and at.distance_to(e[2]) < 0.02)
 		t.ok(here, "台阶底下那段路，崖脚前一间摆了 %s，这边同一处也有" % q[0], at)
+	# 底下那段路照崖脚前一间的单子铺，件件错开 13 米、低 3.2 米；没拿齐就都用老路面，不许一半一半
+	var laid: Array = room.stage.get_children().filter(func(n: Node) -> bool: return n is Node3D and n.position.y < -3.0 and Shore.WAYS.any(func(w: Array) -> bool: return absf(n.position.x - w[1] - 13.0) < 0.001) and absf(n.position.z - 0.75) < 0.4)
+	var full: bool = Shore.WAYS.all(func(w: Array) -> bool: return room.stage._have(w[0]))
+	var old: bool = room.stage.find_children("road_low*", "MeshInstance3D", true, false).any(func(n: Node) -> bool: return not n.is_queued_for_deletion())
+	t.ok(laid.size() == (Shore.WAYS.size() if full else 0) and not (full and old), "底下那段路一截一个样，跟崖脚前一间铺的一样", [laid.size(), full, old])
 	t.ok(room.stage.SHORE == Vector3(13.0, -3.2, 0.0), "台阶底下那条水岸，跟崖脚前一间是同一条，也在同一处", room.stage.SHORE)
 	await t.put(0.0)
 	cam.snap()
