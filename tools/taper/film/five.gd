@@ -4,6 +4,8 @@ extends RefCounted
 ## --job=go       照玩的时候那样限帧，从头走到塌石再走回来，记每一次换房间那一下愣多久。加 --run 是跑。--once 只去不回
 ## --job=cut      照 main 换房间的那几步一步一步来，每步几毫秒，还现编了几份着色器；五间来回走三趟，看头一趟和后来差多少
 ## --job=stand    五间各站住量一遍，两个档都量；贴着石头脚的薄雾，五处取平均跟只量一处来回换着各量几遍；再把每一类东西单独藏起来，看各花多少
+## --job=break    在残石古亭里碎开几回：平时一张画多少，碎的那一格多拍的那张身影多少，片子飞着的时候多少；头一回那一格整帧停多久
+## --job=leave    刚换完房间马上关：关得掉没有（进程走没走，外头看）。--frames=N 换完再画几张才关
 ## 都写进 --out 底下的 .txt（给人看）和 .json（原始的数）。--quick 云端试跑用，数不作准。
 ## 什么都不往 user:// 里写，带 --script 本来就不存档。
 
@@ -41,6 +43,17 @@ func run(main: Node3D) -> void:
 			await _cuts()
 		"stand":
 			await _stand()
+		"break":
+			await _break()
+		"leave":
+			while not CHAIN._asked.is_empty():
+				await tree.process_frame
+			m.enter_room("shore")
+			for i: int in int(m.args.get("frames", "2")):
+				await tree.process_frame
+			print("要退了 %d" % Time.get_ticks_msec())
+			tree.quit()
+			return
 	var name_: String = m.args.get("name", m.args.get("job", "go"))
 	_store(name_ + ".txt", "\n".join(say) + "\n")
 	_store(name_ + ".json", JSON.stringify(raw))
@@ -235,6 +248,59 @@ func _cuts() -> void:
 			raw["cut"].append({"lap": lap, "from": from, "to": id, "steps": ms, "draws": draws, "all": all, "made": now.keys().map(func(k: String) -> Array: return [k, now[k] - had[k]]), "gpu": gpu})
 			say.append("第 %d 趟 %s 到 %s：一共 %.0f ＝ %s ｜ 画 %s ｜ 现编 %s ｜ 显卡 %.1f" % [lap + 1, NAMES[from], NAMES[id], all, "、".join(ms.map(func(v: float) -> String: return "%.1f" % v)),
 				"、".join(draws.map(func(v: float) -> String: return "%.1f" % v)), "没有" if made.is_empty() else "，".join(made), gpu])
+
+
+# ---------------- 碎开那一格 ----------------
+
+## 他碎开的那一格，要从镜头那儿多拍一张他的身影（768 见方）。量那张单独多少、整张画多少，新老身子、两个档都量。
+## 平时那张只拍一回，引擎报不出它的耗时；所以量的时候让它张张都拍，人先不收起来。
+func _break() -> void:
+	m.enter_room("film")
+	await _still()
+	raw["break"] = []
+	var look: Node = m.room.look
+	var eye: SubViewport = m.shards._eye
+	RenderingServer.viewport_set_measure_render_time(eye.get_viewport_rid(), true)
+	await _at([0, 1.5])
+	var quick: bool = m.args.has("quick")
+	for t: int in look.TIERS.size():
+		look.to_tier(t)
+		look.rush(true)
+		for body: int in 2:
+			var stop: Array[float] = []              # 真碎开那几格，整帧最长的一格
+			for i: int in 1 if quick else 8:
+				await tree.process_frame
+				var was: int = Time.get_ticks_usec()
+				m.shards.shatter(m.hero.figure, m.cam, 1.0, Vector2.ZERO)
+				var worst: float = 0.0
+				for k: int in 4:
+					await tree.process_frame
+					worst = maxf(worst, (Time.get_ticks_usec() - was) / 1000.0)
+					was = Time.get_ticks_usec()
+					m.shards.step(1.0)
+				stop.append(worst)
+				m.shards.clear()
+				m.hero.figure.visible = true
+			var calm: Vector3 = await look.sample()
+			m.shards.shatter(m.hero.figure, m.cam, 1.0, Vector2.ZERO)
+			eye.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+			await look.sample()
+			var one: Array[float] = []
+			for i: int in 3 if quick else 60:
+				await tree.process_frame
+				one.append(RenderingServer.viewport_get_measured_render_time_gpu(eye.get_viewport_rid()))
+			eye.render_target_update_mode = SubViewport.UPDATE_DISABLED
+			for k: int in 12:
+				m.shards.step(1.0)
+				await tree.process_frame
+			var fly: Vector3 = await look.sample()
+			m.shards.clear()
+			m.hero.figure.visible = true
+			raw["break"].append({"tier": t, "body": m.hero.look.NAMES[m.hero.look.want], "calm": calm.x, "shot": one, "fly": fly.x, "stop": stop})
+			say.append("%s，%s：平时显卡 %.2f 毫秒；碎的那一格多拍的身影 %.2f；片子飞着 %.2f；碎开那几格里整帧最长的一格，头一回 %.1f，后来居中 %.1f，最长 %.1f" % [look.TIERS[t]["name"], m.hero.look.NAMES[m.hero.look.want], calm.x, look.mid(one),
+				fly.x, stop[0], look.mid(stop.slice(1)), look.mid(stop.slice(1), 1.0)])
+			m.hero.flip()                            # 换另一副身子
+		look.rush(false)
 
 
 # ---------------- 站住量 ----------------
