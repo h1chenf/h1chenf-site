@@ -83,7 +83,7 @@ extern "C" void prepare() {
 	fill(G, BOX.lo, BOX.hi, 0.0066f, [](v3 p) { return base(p); }, 2.4f);
 	knock(G, 460, 0.010f, 0.045f, 1500, [](v3 p, v3) { int w; return p.y > -1.10f && beams(p, &w) < 0.01f && !crowded(p, w) ? 1.0f : 0.0f; }, false, 1.0f, [](v3 p) { int w; beams(p, &w); return w < 0 ? V(1, 0, 0) : POSED[w].T; });          // 棱上顺着纹崩掉的长木片
 	soften(G, 1, 0.35f, [](v3) { return 1.0f; });
-	keep_big(G, 0.002f, 3000);
+	keep_big(G);
 	redistance(G, 5);
 }
 // ==== 往下只管细处和颜色，改了不用重新淋雨 ====

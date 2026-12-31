@@ -220,9 +220,11 @@ static void no_fins(field& f, float r) {
 	for (float& a : f.a) a -= r;
 }
 
-// 冲断了悬在空中的渣子去掉：连成一块的留下，太小的扔掉（不到最大那块的几成、不到几格）。散着的一摊把 share 写 0，滚远的小石头才留得住
-static void keep_big(field& f, float share = 0.03f, size_t least = 4000) {
+// 冲断了悬在空中的渣子去掉：连成一块的留下，太小的扔掉（不到最大那块的几成、不到几格）。
+// share 平时写 0：靠在路边没挨着的一大片石板，比整段路小得多，写成几成就连它一起扔了（石板路那片大薄石就这么丢过半截）。least 写 0 就按大小算：不到一拳头的才算渣子
+static void keep_big(field& f, float share = 0.0f, size_t least = 0) {
 	const size_t Y = f.nx, Z = (size_t)f.nx * f.ny, N = f.a.size();
+	if (!least) least = (size_t)(0.0006f / (f.h * f.h * f.h));
 	std::vector<uint8_t> seen(N, 0);
 	std::vector<std::vector<uint32_t>> all;
 	std::vector<uint32_t> gone;
@@ -241,6 +243,10 @@ static void keep_big(field& f, float share = 0.03f, size_t least = 4000) {
 		else all.push_back(std::move(part));
 	}
 	for (auto& part : all) if (part.size() < most * share) gone.insert(gone.end(), part.begin(), part.end());
+	if (getenv("KEEP_REPORT")) for (auto& part : all) if (part.size() < most) {                     // 没跟大的连着、又不算渣子的，报一声在哪、多大
+		double x = 0, y = 0, z = 0; for (uint32_t i : part) { x += i % Y; y += (i / Y) % f.ny; z += i / Z; } const double n = part.size();
+		fprintf(stderr, "    单独一块：(%.2f, %.2f, %.2f)　%.1f 升　是最大那块的 %.2f%%%s\n", f.o.x + x / n * f.h, f.o.y + y / n * f.h, f.o.z + z / n * f.h, n * f.h * f.h * f.h * 1000.0, 100.0 * n / most, n < most * 0.03 ? "　（老规矩会扔）" : "");
+	}
 	const float out = 4 * f.h;
 	for (uint32_t i : gone) f.a[i] = out;
 	// 扔掉的渣子四周还留着一圈“离表面很近”的数，细处的纹一加上去又冒出一团黑点。一起抹掉，挨着留下的石头的不动
