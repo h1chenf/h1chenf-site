@@ -6,7 +6,7 @@ L=json.load(open(F+'levels.json')); BAD=[]; bad=lambda p,w:BAD.append((p,w)); N=
 def env(x,ms=2): k=smp(ms/1e3); return np.sqrt(np.convolve((x**2).mean(1),np.ones(k)/k,'same'))
 def key(p): return p['dir'].split('/',1)[1] if p['dir'].startswith('2_') else p['dir'].split('_',1)[1]
 if __name__=='__main__':
-    for k,v in POOL.items():
+    for k,v in POOL.items():                                       # sew_ 是血条上的，摆在左下角，左右本来就不一样大；料子落下来是慢慢起的
         P=sorted(glob.glob(f"{F}{v['dir']}/{v['nm']}_*.wav")); D=[]; N+=len(P)
         if len(P)!=v['n']: bad(k,f"个数 {len(P)} 该 {v['n']}")
         for p in P:
@@ -17,12 +17,12 @@ if __name__=='__main__':
             if np.abs(x[-1]).max()>m*.003: bad(n,f'结尾不是零 {np.abs(x[-1]).max()/m:.4f}')
             if abs(x.mean())>1e-4: bad(n,f'直流 {x.mean():.5f}')
             r=20*np.log10(rms(x[:,0])/rms(x[:,1]))
-            if abs(r)>4.: bad(n,f'左右差 {r:.1f}')
+            if abs(r)>(6.5 if k.startswith('sew') else 4.): bad(n,f'左右差 {r:.1f}')
             z=10*np.log10((x.mean(1)**2).mean()/((x**2).mean()+1e-20))
-            if z<-3.2: bad(n,f'并成单声道掉 {z:.1f}')
+            if z<(-4.5 if k.startswith('sew') else -3.2): bad(n,f'并成单声道掉 {z:.1f}')
             if x[:,0].std()+x[:,1].std()==0: bad(n,'空的')
             e=env(x); on=int(np.argmax(e>e.max()*.1))/48
-            if on>(100 if k=='draw' else 60 if k=='window' else 40): bad(n,f'头 {on:.0f} 毫秒没声')
+            if on>(100 if k=='draw' else 60 if k=='window' else 80 if k.startswith('sew') else 40): bad(n,f'头 {on:.0f} 毫秒没声')
         q=[part(x*10**(L[key(v)]/20),fl,cal).max() for x in D]
         if max(q)>min(q)*1.6+1: bad(k,'几遍轻重差太多 '+' '.join(f'{a:.0f}' for a in q))
         for i in range(len(P)):

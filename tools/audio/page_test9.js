@@ -1,4 +1,4 @@
-// 第九版：两段整的。翻到了自己下好、点了就放、有声音、放着的时候页上的雨停、两段不一起响、点别的它停、拖得动；窄屏不横着冒出去
+// 第九版：几段整的。翻到了自己下好、点了就放、有声音、放着的时候页上的雨停、几段不一起响、点别的它停、拖得动；窄屏不横着冒出去
 const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),path=require('path');
 (async()=>{const root='/home/user/sfx-page';const TY={'.mp3':'audio/mpeg','.mp4':'video/mp4','.jpg':'image/jpeg','.html':'text/html'};
 const srv=http.createServer((q,r)=>{const f=path.join(root,decodeURI(q.url.split('?')[0]==='/'?'/index.html':q.url));fs.readFile(f,(e,d)=>{if(e){r.writeHead(404);r.end();return}r.writeHead(200,{'content-type':TY[path.extname(f)]||'application/octet-stream'});r.end(d)})}).listen(0);await new Promise(r=>srv.on('listening',r));
@@ -7,9 +7,9 @@ for(const [w,h] of [[1360,900],[390,844]]){const p=await b.newPage({viewport:{wi
 await p.goto('http://localhost:'+srv.address().port);await p.waitForFunction(()=>/^点“/.test(document.getElementById('now').textContent),null,{timeout:20000});
 const F=()=>p.evaluate(()=>[...document.querySelectorAll('[data-long]')].map(v=>({k:v.dataset.long,src:v.src.slice(0,5),t:+v.currentTime.toFixed(2),d:+(v.duration||0).toFixed(1),on:!v.paused,w:v.videoWidth,h:v.videoHeight,a:v.webkitAudioDecodedByteCount||0})));
 await p.click('#walk');await p.waitForTimeout(900);await p.click('#see');await p.waitForTimeout(1500);await p.waitForFunction(()=>[...document.querySelectorAll('[data-long]')].every(v=>v.src.startsWith('blob:')),null,{timeout:20000}).catch(()=>{});
-let x=await F();ok(x.every(v=>v.src==='blob:'),w+' 宽：翻到了，两段都下好了',x.map(v=>v.src));const wide=await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth);ok(wide<=0,'不横着冒出去',wide);await p.screenshot({path:`/tmp/sfx/scratch/p9_${w}.png`});
-for(const i of [0,1]){await p.evaluate(i=>document.querySelectorAll('[data-long]')[i].scrollIntoView({block:'center'}),i);await p.waitForTimeout(500);const r=await p.locator('[data-long]').nth(i).boundingBox();await p.mouse.move(r.x+r.width/2,r.y+r.height/2);await p.keyboard.press('Tab');await p.locator('[data-long]').nth(i).focus();await p.keyboard.press('Space');await p.waitForTimeout(2200);x=await F();
- const quiet=await p.evaluate(()=>document.getElementById('walk').getAttribute('aria-pressed'));ok(x[i].on&&x[i].t>1&&x[i].a>20000&&x[i].w===960&&!x[1-i].on,x[i].k+' 放起来，有声音，另一段停着',x[i]);ok(quiet==='false','页上的脚步停了',quiet)}
+let x=await F();ok(x.every(v=>v.src==='blob:'),w+' 宽：翻到了，几段都下好了',x.map(v=>v.src));const wide=await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth);ok(wide<=0,'不横着冒出去',wide);await p.screenshot({path:`/tmp/sfx/scratch/p9_${w}.png`});
+for(const i of [0,1,2]){await p.evaluate(i=>document.querySelectorAll('[data-long]')[i].scrollIntoView({block:'center'}),i);await p.waitForTimeout(500);const r=await p.locator('[data-long]').nth(i).boundingBox();await p.mouse.move(r.x+r.width/2,r.y+r.height/2);await p.keyboard.press('Tab');await p.locator('[data-long]').nth(i).focus();await p.keyboard.press('Space');await p.waitForTimeout(2200);x=await F();
+ const quiet=await p.evaluate(()=>document.getElementById('walk').getAttribute('aria-pressed'));ok(x[i].on&&x[i].t>1&&x[i].a>20000&&x[i].w===960&&x.every((v,j)=>j===i||!v.on),x[i].k+' 放起来，有声音，别的几段停着',x[i]);ok(quiet==='false','页上的脚步停了',quiet)}
 await p.evaluate(()=>{document.querySelector('[data-long]').play();document.querySelector('[data-long]').currentTime=9});await p.waitForTimeout(900);x=await F();ok(x[0].t>8.9&&x[0].on&&!x[1].on,'拖到第九秒接着放',x.map(v=>[v.t,v.on]));
 await p.click('[data-f=wipe]');await p.waitForTimeout(500);x=await F();ok(x.every(v=>!v.on),'点页上别的，它停',x.map(v=>v.on));ok(!err.length,'没报错',err.slice(0,4));await p.close()}
 console.log(bad.length?'没过 '+bad.length:'全过');await b.close();srv.close()})();

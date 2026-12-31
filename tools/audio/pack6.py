@@ -7,7 +7,7 @@ def by():
     w=L['招里']; O={k:{g:w[f'{k}_{g}'] for g in ('wet','dry','wood')} for k in ('skid','slip','slam')}; O['ram']={'any':w['ram']}
     O.update({k:{'any':[[k,lv(k)]]} for k in ('fling','whirl','yank','tug','catch','taut')}); O['rise']={'any':[[f'rise_{i}',lv(f'rise_{i}')] for i in range(4)]}; return O
 def dump(T):
-    s=json.dumps(T,ensure_ascii=False,indent=1); s=re.sub(r'\[\s+(-?[\d.]+),\s+"(\w+)"(?:,\s+(-?[\d.]+))?\s+\]',lambda m:f'[{m[1]}, "{m[2]}"'+(f', {m[3]}]' if m[3] else ']'),s); s=re.sub(r'\[\s+(-?[\d.]+),\s+(-?[\d.]+)\s+\]',r'[\1, \2]',s); s=re.sub(r'\[\s+"(\w+)",\s+(-?[\d.]+)\s+\]',r'["\1", \2]',s); assert json.loads(s)==T; open(P+'sfx_table.json','w').write(s)
+    s=json.dumps(T,ensure_ascii=False,indent=1); s=re.sub(r'\[\s+(-?[\d.]+),\s+"(\w+)"(?:,\s+(-?[\d.]+))?\s+\]',lambda m:f'[{m[1]}, "{m[2]}"'+(f', {m[3]}]' if m[3] else ']'),s); s=re.sub(r'\[\s+(-?[\d.]+),\s+(-?[\d.]+)(?:,\s+"(\w+)")?\s+\]',lambda m:f'[{m[1]}, {m[2]}'+(f', "{m[3]}"]' if m[3] else ']'),s); s=re.sub(r'\[\s+"(\w+)",\s+(-?[\d.]+)\s+\]',r'["\1", \2]',s); assert json.loads(s)==T; open(P+'sfx_table.json','w').write(s)
 if __name__=='__main__':
     if 'table' not in sys.argv:
         shutil.rmtree(P+'limbs',ignore_errors=True); os.makedirs(P+'limbs'); J=[(p,f'{P}limbs/{k}_{i+1}.ogg') for k,v in LIMBS.items() for i,p in enumerate(sorted(glob.glob(f'{F}{v[1]}/{k}_[0-9]*.wav')))]; assert len(J)==sum(v[2] for v in LIMBS.values()),len(J)

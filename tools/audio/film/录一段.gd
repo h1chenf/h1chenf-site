@@ -1,6 +1,6 @@
 extends RefCounted
 ## 整段录下来，画面带声音，四路声音另存：主角、怪、四周、总的。画面和声音一格不差（--write-movie）。
-##   --script=/…/录一段.gd --who=tailor|tower --out=/…/目录   配 go2.sh 用
+##   --script=/…/录一段.gd --who=tailor|tower|dark --out=/…/目录   配 go2.sh 用；dark 再加 --deaths=0|8|16
 const Dance: GDScript = preload("res://test/t_tailor.gd")
 var m: Node3D
 var h: CharacterBody3D
@@ -86,6 +86,36 @@ func _tailor() -> void:
 		await wait(1)
 	h.pad.fake.clear()
 	await wait(60)
+
+
+## 换一段壳：崖上挨最后一刀，碎了，全黑里血条缝上多出来的几块，再亮起来。--deaths=0|8|16，下一回碎就换。
+func _dark() -> void:
+	m.hud.modulate.a = 1.0
+	if m.deaths > 0:
+		m.save.deaths = m.deaths                          # 往后的几回是在灯边醒，听得见剪子合上；头一回在铺子里，是线绷断
+		m.save.rest("yajiao")
+	m.enter_room("cliff")
+	var x: float = 131.0 - m.room.origin.x
+	h.reset(Vector2(x, m.room.height(x)), 1)
+	m.cam.snap()
+	await wait(150)
+	h.pad.fake["right"] = true
+	for i: int in 400:
+		await wait(1)
+		if m.fighting():
+			break
+	h.pad.fake.clear()
+	h.hp = 1
+	_go()
+	for i: int in 900:
+		await wait(1)
+		if h.dead:
+			break
+	log_.append([n, "# 碎", m.deaths, h.hp])
+	while h.dead:
+		await wait(1)
+	log_.append([n, "# 醒", m.deaths, h.hp])
+	await wait(150)
 
 
 ## 崖边：从巷子里跑出去，走到看得见整座塔的地方猛地站住，看一会儿，再往前走，镜头收回来。
