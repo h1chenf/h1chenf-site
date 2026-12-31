@@ -33,7 +33,8 @@ PLAN = {
     'barred_one': dict(seed=149, foot=(4, 11), joint=0, top=0, zones=[(2.35, 2.70), (1.62, 1.84), (1.18, 1.34)], keep_off=(-2.0, 1.12)),      # 梁底下人要钻，不长草
     'grown': dict(seed=151, foot=(4, 11), joint=0, top=0, zones=[(-1.60, -1.28), (0.95, 1.40), (-0.48, -0.16)]),      # 掉下来那块的沟槽前头不长草
     'slide': dict(seed=157, foot=(5, 13), joint=4, top=3, zones=[(-3.05, -2.35), (-1.75, -1.10), (1.25, 1.75), (2.35, 2.70)], keep_off=(-0.55, 1.15)),      # 掏空的那一截底下不长草，要透天
-    'shaft': dict(seed=163, foot=(4, 11), joint=2, top=0, zones=[(-2.45, -2.05), (-0.35, -0.02), (1.95, 2.45)], sod=(16, 26, 0.62)),      # 顶上那层草皮、滑下来的那块，都长着草
+    'shaft': dict(seed=163, foot=(4, 11), joint=2, top=0, zones=[(-2.45, -2.05), (-0.35, -0.02), (1.95, 2.45)], sod=(24, 30, 0.62),      # 顶上那层草皮、滑下来的那块，都长着草
+                  hang=(1.95, [(-0.19, 0.42, 0.62), (-0.17, 0.10, 0.36), (-0.15, -0.20, 0.20), (0.12, 0.66, 0.52), (0.36, 0.67, 0.18), (0.61, 0.66, 0.40), (0.88, 0.64, 0.24)])),      # 草皮底下吊着的须根：从多高往上找、每一处的 x、z、多长
     'gable': dict(seed=67, foot=(5, 16), joint=8, top=3, zones=[(-3.3, -2.7), (0.7, 1.3), (-1.3, -0.8), (2.5, 2.9)]),
     'window': dict(seed=71, foot=(4, 10), joint=3, top=3, zones=[(-8.3, -7.8), (-7.0, -6.6), (-9.0, -8.6)], keep_off=(-6.35, -4.35)),      # 影子怪贴墙那一段不长草
     'drywell_base': dict(seed=73, foot=(3, 10), joint=3, top=0, zones=[(-0.90, -0.50), (1.05, 1.40), (0.10, 0.40)]),
@@ -132,10 +133,17 @@ def grow(name):
         near = np.clip(q[:, 2] / s.hi[2], -0.6, 1)
         A2 = scatter(r, q, 0.55 * edge + 0.30 * near, big, 0.17)
         for a in A2:
-            tuft(c, a - [0, 0.014, 0], r.uniform(0.17, 0.30), int(r.integers(7, 11)), 0.42 * float(np.clip(a[2] / s.hi[2] + 0.35, 0, 1)))
+            tuft(c, a - [0, 0.014, 0], r.uniform(0.20, 0.38), int(r.integers(8, 12)), 0.38 * float(np.clip(a[2] / s.hi[2] + 0.25, 0, 1)))
         for a in scatter(r, q, 0.25 * near, small, 0.11):
-            tuft(c, a - [0, 0.010, 0], r.uniform(0.08, 0.16), 5)
+            tuft(c, a - [0, 0.010, 0], r.uniform(0.10, 0.19), 5)
         sod = big + small
+    if plan.get('hang'):
+        y, where = plan['hang']
+        for x, z, l in where:
+            q, _ = march(s, np.array([[x, y, z]], np.float32), np.array([0, 1, 0]))
+            for k in range((2 if l < 0.3 else 3) if len(q) else 0):      # 弯弯曲曲、有长有短，最长的那根只有一根
+                c.blade(q[0] + [r.normal(0, 0.014), 0.02, r.normal(0, 0.014)], l * (1.0 if k == 0 else r.uniform(0.35, 0.7)), r.uniform(0.0130, 0.0175), 180 + r.uniform(-15, 15), r.uniform(-60, 60), r.uniform(-24, 24), '暗叶', rings=6,
+                        twist=(r.uniform(30, 80), r.uniform(-60, 60)), power=1.3, kink=(r.uniform(0.3, 0.7), r.uniform(-36, 36)), soft=0.25)
     # 缝里：从镜头这边看过去，露着泥的
     if plan['joint']:
         q = box(7000); q[:, 2] = s.hi[2]
