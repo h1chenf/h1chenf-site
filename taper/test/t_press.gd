@@ -23,7 +23,9 @@ func run(test: Node) -> void:
 	h.swung.connect(_note)
 	h.pad.ghost = true
 	await _early()
+	await _all_through()
 	await _order()
+	await _landing()
 	await _riposte()
 	h.pad.ghost = false
 	h.swung.disconnect(_note)
@@ -93,18 +95,63 @@ func _early() -> void:
 		t.ok(lost.is_empty(), "%s，快腾出手来的时候按什么都不白按（第 %d 格腾得出来）" % [busy, free], lost)
 
 
+## 平砍一刀 22 格，中间哪一格按跳都算，收完就跳。
+func _all_through() -> void:
+	var lost: PackedInt32Array = []
+	for k: int in range(1, 22):
+		await _press({0: "attack", k: "jump"}, 26)
+		if not _out("jump", 0):
+			lost.append(k)
+	t.ok(lost.is_empty(), "砍一刀，中间哪一格按跳都不白按", lost)
+
+
 ## 几样都按了：照后按的来。
 func _order() -> void:
 	await _press({0: "attack", 12: "jump", 16: "attack"}, 26)
 	t.ok(h._jumping and swung == PackedStringArray(["pi", "tayun"]), "砍着按了跳、又按攻击：收完跳起来，在半空砍", [h._jumping, swung])
 	await _press({0: "attack", 8: "attack", 14: "jump"}, 26)
 	t.ok(h._jumping and swung.size() == 1, "先按的攻击、后按的跳：跳，排着的那一刀不出了", [h._jumping, swung])
-	await _press({0: "attack", 3: "attack", 5: "jump"}, 26)
-	t.ok(not h._jumping and swung.size() == 2, "跳按得太早、等不到收招：排着的那一刀照出，不两头落空", [h._jumping, swung])
+	await _press({0: "yishan", 3: "attack", 5: "jump"}, 56)
+	t.ok(not h._jumping and swung.size() == 2, "技能里跳按得太早、等不到收招：排着的那一刀照出，不两头落空", [h._jumping, swung])
+	await _press({0: "dodge", 8: "jump", 10: "attack"}, 18)
+	t.ok(h._jumping and swung == PackedStringArray(["tayun"]), "影穿里按了跳、又按攻击：闪完跳起来，在半空砍", [h._jumping, swung])
+	await _press({0: "dodge", 1: "attack", 3: "jump"}, 18)
+	t.ok(not h._jumping and swung == PackedStringArray(["pi"]), "影穿里先按攻击，跳按得太早：那一刀照出", [h._jumping, swung])
 	await _press({12: "attack", 14: "jump"}, 26, true)
 	t.ok(h._jumping and swung.is_empty(), "挨了打，先按攻击、后按跳：跳", [h._jumping, swung])
 	await _press({0: "jump,attack"}, 3)
 	t.ok(h.position.y > 0.2 and h.mv.get("id", "") == "tayun", "跳和攻击同一格按：是空中那一刀，不是摆着地上劈刀的样子飘上去", [h.position.y, h.mv.get("id", "")])
+
+
+## 落地前后按了两样：早一格晚一格，总有一样出得来，不两头落空；后按的算。
+func _landing() -> void:
+	await _press({0: "jump"}, 12)
+	var land: int = 12
+	while not h.is_on_floor() and land < 90:
+		await t.ticks(1)
+		land += 1
+	var lost: PackedStringArray = []
+	for key: String in ["jump", "parry"]:
+		for early: int in range(1, 10):
+			await _press({0: "jump", 5: "attack", land - 10: "attack", land - early: key}, land + 5)
+			if not _out(key, 0) and swung.size() < 2:
+				lost.append("落地前 %d 格按%s" % [early, KEYS[key]])
+	t.ok(lost.is_empty(), "落地前先按攻击、再按跳或者架刀，早一格晚一格，总有一样出来", lost)
+	for used: Dictionary in [{0: "jump"}, {0: "jump", 5: "attack"}] as Array[Dictionary]:
+		var keys: Dictionary = used.duplicate()
+		keys[land - 4] = "jump"
+		keys[land - 2] = "attack"
+		await _press(keys, land + 5)
+		t.ok(h._jumping and swung == PackedStringArray(["tayun", "tayun"]), "落地前先按跳、再按攻击：沾地跳起来，在半空砍", [h._jumping, swung])
+	var both: Dictionary = {0: "jump", 8: "attack", 16: "attack", land - 2: "jump"}          # 空中两刀砍完落地，还要收十来格
+	var then: Dictionary = both.duplicate()
+	then[land + 1] = "dodge"
+	await _press(then, land + 20)
+	t.ok(not h._jumping and h.dodge_t < 0, "落地收着刀，先按跳、后按影穿：闪，闪完不自己跳起来", h._jumping)
+	then = both.duplicate()
+	then[land + 3] = "chansi"
+	await _press(then, land + 20)
+	t.ok(not h._jumping and swung[-1] == "chansi", "落地收着刀，先按跳、后按技能：出技能", [h._jumping, swung])
 
 
 ## 人家的刀还没碰上，就先按了攻击：架住了，顿完那几格马上还手。

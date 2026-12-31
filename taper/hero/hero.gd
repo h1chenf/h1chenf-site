@@ -81,6 +81,7 @@ var _push: float = 0.0
 var _glide_v: float = 0.0            # 半空里闪完，剩下的惯性
 var _coyote: int = 0
 var _jump_buf: int = 0
+var _cut_after: bool = false          # 跳记着、还没跳起来，又按了攻击：跳起来就砍
 var _atk_buf: int = 0
 var _dodge_buf: int = 0
 var _parry_buf: int = 0
@@ -253,7 +254,8 @@ func step() -> void:
 		_cut()
 		_chain()
 	_foes_strike()
-	if mv.is_empty() and _atk_buf > 0 and stop <= 0 and not busy() and (is_on_floor() or not _air_used) and (parry_pose <= 0 or _riposte > 0):
+	var hop: bool = _jump_buf > 1 and is_on_floor()          # 也按了跳，下一格就跳得起来：让它先跳
+	if mv.is_empty() and _atk_buf > 0 and not hop and stop <= 0 and not busy() and (is_on_floor() or not _air_used) and (parry_pose <= 0 or _riposte > 0):
 		attack()
 	if _want != "":
 		_try_skill()
@@ -265,6 +267,7 @@ func _count_down() -> void:
 	for v: String in ["_dodge_cd", "_parry_cd", "_strike_t", "_riposte", "_atk_buf", "_jump_buf", "_dodge_buf", "_parry_buf",
 			"hurt_t", "safe_t", "_hang", "_keep"]:
 		set(v, maxi(int(get(v)) - 1, 0))
+	_cut_after = _cut_after and _jump_buf > 0
 	var had: bool = blade.held
 	var at: int = blade.k
 	blade.step(figure.away())
@@ -305,6 +308,7 @@ func _listen() -> void:
 		if pad.hit(id):
 			_want = id
 			_want_t = Nums.BUFFER_SKILL
+			_jump_buf = 0
 	if pad.hit("dodge"):
 		dodge()
 	if pad.hit("parry"):
@@ -312,6 +316,7 @@ func _listen() -> void:
 	if pad.hit("jump"):
 		jump()
 	if pad.hit("attack"):
+		_cut_after = _jump_buf > 0
 		attack()
 
 
@@ -379,30 +384,30 @@ func busy() -> bool:
 
 ## 腾得出脚来跳。
 func _can_jump() -> bool:
-	return not busy() and parry_pose <= 0 and (mv.is_empty() or _in_recovery())
+	return not busy() and parry_pose <= 0 and (mv.is_empty() or _in_recovery()) and (is_on_floor() or _coyote > 0)
 
 
+## 这会儿腾不出脚的，记着，一腾出来就跳：半空里、影穿里只记最后几格，别的时候记久一点；刀眼看就砍完了的，记到收完。
+## 先按的那一刀让给它。跳按得太早、等不到收招的，那一刀照出。
 func jump() -> void:
 	if vault_t >= 0:
 		return
-	if not _can_jump():                     # 腾不出脚：记几格，收完、落了地接着跳
-		if dodge_t >= 0 or not is_on_floor():
-			_jump_buf = Nums.JUMP_BUFFER
-		else:
-			_jump_buf = Nums.BUFFER_JUMP
-			_atk_buf = 0                    # 先按的那一刀让给跳。跳按得太早、等不到收招的，那一刀照出
-			_queued = _queued and _free() - mt >= Nums.BUFFER_JUMP
-		return
-	var cut: bool = _queued                 # 按了跳、还没跳起来又按了 J：跳起来就砍
-	_drop_move()
-	if not is_on_floor() and _coyote <= 0:
+	if not _can_jump():
 		_jump_buf = Nums.JUMP_BUFFER
+		_cut_after = false
+		if is_on_floor() and dodge_t < 0:
+			_jump_buf = Nums.BUFFER_JUMP
+			if not mv.is_empty() and _last_cut(mv) - mt < Nums.BUFFER_JUMP:
+				_jump_buf = maxi(_jump_buf, _free() - mt + 2)
 		return
+	var cut: bool = _cut_after
+	_drop_move()
 	if _at_sill():
 		return
 	_vy = Nums.JUMP
 	_coyote = 0
 	_jump_buf = 0
+	_atk_buf = 0
 	_jumping = true
 	sound.act("jump", shell_at())
 	var dir: int = pad.side()
@@ -652,6 +657,7 @@ func dodge() -> void:
 		return
 	_dodge_buf = 0
 	_parry_buf = 0
+	_jump_buf = 0
 	stop = 0
 	var drawn: int = _drawn_face()
 	_drop_move()
@@ -706,6 +712,7 @@ func parry() -> void:
 	_drop_move()
 	_dodge_buf = 0
 	_parry_buf = 0
+	_jump_buf = 0
 	stop = 0
 	parry_t = 0
 	_parry_cd = shell["cd"]
@@ -924,6 +931,7 @@ func _step_move() -> float:
 		var g: Array = mv["gate"]
 		if mt >= int(g[0]) and mt <= int(g[1]) and _queued:
 			_queued = false
+			_cut_after = false
 			mv = mv.duplicate()
 			mv.erase("gate")
 		elif mt > int(g[1]):
@@ -1249,8 +1257,8 @@ func _land(dir: int) -> void:
 			figure.blend(Nums.SEAM_TICKS)       # 转到一半就落了地：又按回原来那边的，刀还指着身后；画面正好翻过来、前头那一段又没揉完的，从这一格重新揉
 	if fell and _jump_buf > 0 and not mv.is_empty():
 		_jump_buf = maxi(_jump_buf, _free() - mt + 2)          # 快落地按了跳，落地还得收刀：记到收完
-	if fell and (_want != "" or _jump_buf > 0 or (_parry_buf > 0 and _can_parry()) or (_dodge_buf > 0 and _can_dodge())):
-		_atk_buf = 0                            # 落地前还按了跳、架刀这些，落了地就能出：让它，那一刀不补了
+	if fell and ((_want != "" and _want_t > 0) or (_parry_buf > 1 and _can_parry()) or (_dodge_buf > 1 and _can_dodge())):
+		_atk_buf = 0                            # 落地前还按了架刀、影穿、技能：让它，那一刀不补了。只剩一格的不算，等不到下一格出来
 
 
 ## 有敌人冲他来，刀就自己拔出来；都不打了、他也没动刀，过一会儿自己收回背上。出招、架刀的拔刀不在这儿，在 start() 和 parry() 里。
