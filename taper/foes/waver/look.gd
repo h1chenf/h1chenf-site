@@ -26,10 +26,13 @@ const TORSO: Array[Vector2] = [Vector2(-0.50, 0.0), Vector2(-0.41, 0.08), Vector
 	Vector2(-0.19, 1.40), Vector2(-0.06, 1.48), Vector2(0.10, 1.49), Vector2(0.21, 1.43), Vector2(0.24, 1.28), Vector2(0.21, 1.02), Vector2(0.20, 0.66),
 	Vector2(0.27, 0.32), Vector2(0.37, 0.08), Vector2(0.46, 0.0),
 	Vector2(0.30, -0.12), Vector2(0.18, 0.04), Vector2(0.02, -0.20), Vector2(-0.14, 0.03), Vector2(-0.30, -0.13)]       ## 最后几个是墨摆底下的破边，站着的时候埋在地里，飞起来才看得见
+const HEM: int = 16                  ## TORSO 里从第几个起是底下的破边
 const FAR: float = -3.15             ## 墨从墙根哪儿起往前滑（前后）
+const TURN: float = 8.0              ## 掉头用几格。只是画出来的，打到哪边照 waver.gd 的 facing，当场就算
 
-## 画的时候只看这一排数：在哪、离地多高、转多少，胳膊的五个角度，立起来几成、宽几成、碎掉几成，地上那摊多宽、鼓多高，里头那个人立起来几成、手挥到哪
-enum { X, Y, Z, LIFT, TILT, ARM, FORE, LONG, FLOW, LEAN, TALL, WIDE, GONE, POOL, HUMP, MAN, WAVE, MANY }
+## 画的时候只看这一排数：在哪、离地多高、转多少，胳膊的五个角度，被打得往右歪多少，立起来几成、宽几成、碎掉几成，地上那摊多宽、鼓多高，里头那个人立起来几成、手挥到哪，
+## 脸转到哪边（1 朝右，-1 朝左，中间就是正转着身）
+enum { X, Y, Z, LIFT, TILT, ARM, FORE, LONG, FLOW, LEAN, SWAY, TALL, WIDE, GONE, POOL, HUMP, MAN, WAVE, SIDE, MANY }
 
 var _wall: Node3D = Node3D.new()
 var _soft: ImmediateMesh = ImmediateMesh.new()
@@ -43,6 +46,7 @@ var _man_paint: ShaderMaterial
 var _now: PackedFloat32Array = []
 var _last: PackedFloat32Array = []
 var _side: float = 1.0
+var _yaw: float = 0.0                # 身子转到哪了：0 朝右，PI 朝左
 var _clock: float = 0.0
 var _flow: float = -90.0             # 袖子这会儿飘到哪了，比胳膊慢半拍
 var _tip: Vector2 = Vector2.ZERO     # 袖口在世界里哪儿
@@ -96,6 +100,7 @@ func cuff() -> Vector2:
 func show_state(state: String, t: float, at: Vector3, face: int, body: RefCounted) -> void:
 	_clock += 1.0
 	_side = float(face)
+	_yaw = move_toward(_yaw, 0.0 if face > 0 else PI, PI / TURN)
 	_last = _now.duplicate()
 	if state != _was:
 		_was = state
@@ -108,6 +113,7 @@ func show_state(state: String, t: float, at: Vector3, face: int, body: RefCounte
 	p[Y] = at.y
 	p[LIFT] = body.lift
 	p[TILT] = -body.tilt                # 身子那边往右倒算正，画的时候往左转算正
+	p[SIDE] = cos(_yaw)
 	p[TALL] = 1.0
 	p[WIDE] = 1.0
 	p[POOL] = 0.66
@@ -184,10 +190,10 @@ func show_state(state: String, t: float, at: Vector3, face: int, body: RefCounte
 			p[TALL] = 0.0
 			p[POOL] = 0.0
 	if state in ["idle", "near", "stun", "sweep", "push"]:
-		p[LEAN] += rad_to_deg(body.lean) * _side
+		p[SWAY] = rad_to_deg(body.lean)
 	_man_paint.set_shader_parameter("gone", clampf((t - 22.0) / 60.0, 0.0, 1.0) if state == "dead" else 0.0)
 	_mix = minf(_mix + 0.2, 1.0)
-	for i: int in range(ARM, LEAN + 1):
+	for i: int in range(ARM, SWAY + 1):
 		p[i] = lerpf(_from[i], p[i], _mix)
 	_flow = lerpf(_flow, p[FLOW], 0.45)
 	p[FLOW] = _flow
@@ -314,35 +320,47 @@ func _top(a: float, w: float, h: float, z: float) -> Vector3:
 	return Vector3(cos(a) * w * (1.0 + 0.06 * sin(_clock * 0.31 + a * 4.0)), sin(a) * h * (1.0 + 0.10 * sin(_clock * 0.23 + a * 7.0)), z)
 
 
+## 身子那一圈轮廓，f = 脸转到哪边。掉头的时候头和胳膊绕着身子转过去，身子有厚薄，不能跟着压成一条线：左边的轮廓慢慢换成翻了面以后左边的那条。
+## TORSO 是左右对着排的，反过来数就是翻了面的那一圈。
+static func outline(f: float) -> PackedVector2Array:
+	var out: PackedVector2Array = []
+	for i: int in TORSO.size():
+		var over: Vector2 = TORSO[(HEM - 1 - i) if i < HEM else (TORSO.size() - 1 + HEM - i)]
+		out.append(Vector2(-over.x, over.y).lerp(TORSO[i], (f + 1.0) * 0.5))
+	return out
+
+
 ## 墨兽：下身摊在地上，上身清瘦，一只手藏在墨里，另一只拖着大破袖。
 func _beast(p: PackedFloat32Array) -> void:
-	var f: float = _side
-	var lean: float = deg_to_rad(p[LEAN])
+	var f: float = p[SIDE]
+	var lean: float = deg_to_rad(p[LEAN] * f + p[SWAY])
 	var spin: Transform2D = Transform2D(p[TILT], Vector2.ZERO)
 	var piv: Vector2 = Vector2(0.0, 0.875)
 	var low: float = 0.875 - lerpf(0.875, 0.32, clampf(absf(p[TILT]) / 1.43, 0.0, 1.0))
 	var put: Callable = func(v: Vector2) -> Vector2:
-		var q: Vector2 = Vector2((v.x + lean * maxf(v.y - 0.25, 0.0)) * f * p[WIDE], v.y * p[TALL])
+		var q: Vector2 = Vector2((v.x + lean * maxf(v.y - 0.25, 0.0)) * p[WIDE], v.y * p[TALL])
 		if p[TILT] != 0.0:
 			q = spin * (q - piv) + piv - Vector2(0.0, low)
 		return q + Vector2(0.0, p[LIFT])
 	var body: PackedVector2Array = []
-	for v: Vector2 in TORSO:
+	for v: Vector2 in outline(f):
 		body.append(put.call(v))
-	_fan(_ink, put.call(Vector2(-0.04, 0.8)), body, true)
+	_fan(_ink, put.call(Vector2(-0.04 * f, 0.8)), body, true)
 	var head: PackedVector2Array = []
 	for i: int in 16:
-		head.append(put.call(Vector2(0.10, 1.71) + Vector2.from_angle(TAU * i / 16.0) * Vector2(0.122, 0.165)))
-	_fan(_ink, put.call(Vector2(0.10, 1.71)), head, true)
-	_fan(_ink, put.call(Vector2(0.08, 1.52)), PackedVector2Array([put.call(Vector2(-0.02, 1.42)), put.call(Vector2(0.18, 1.42)), put.call(Vector2(0.16, 1.62)), put.call(Vector2(0.04, 1.62))]), true)
+		head.append(put.call(Vector2(0.10 * f, 1.71) + Vector2.from_angle(TAU * i / 16.0) * Vector2(0.122, 0.165)))
+	_fan(_ink, put.call(Vector2(0.10 * f, 1.71)), head, true)
+	_fan(_ink, put.call(Vector2(0.08 * f, 1.52)), PackedVector2Array([put.call(Vector2(0.08 * f - 0.10, 1.42)), put.call(Vector2(0.08 * f + 0.10, 1.42)),
+		put.call(Vector2(0.10 * f + 0.06, 1.62)), put.call(Vector2(0.10 * f - 0.06, 1.62))]), true)
 	# 胳膊和袖子
+	var flat: Vector2 = Vector2(f, 1.0)
 	var sh: Vector2 = Vector2(0.17, 1.38)
 	var a1: float = deg_to_rad(p[ARM])
 	var a2: float = deg_to_rad(p[ARM] + p[FORE])
 	var el: Vector2 = sh + Vector2.from_angle(a1) * 0.43 * p[LONG]
 	var hd: Vector2 = el + Vector2.from_angle(a2) * 0.45 * p[LONG]
-	_limb(_ink, put.call(sh), put.call(el), 0.095, 0.075)
-	_limb(_ink, put.call(el), put.call(hd), 0.075, 0.045)
+	_limb(_ink, put.call(sh * flat), put.call(el * flat), 0.095, 0.075)
+	_limb(_ink, put.call(el * flat), put.call(hd * flat), 0.075, 0.045)
 	var n: int = TEETH.size() - 1
 	var up: PackedVector2Array = []
 	var down: PackedVector2Array = []
@@ -351,12 +369,12 @@ func _beast(p: PackedFloat32Array) -> void:
 		var on: Vector2 = sh.lerp(el, u * 2.0) if u < 0.5 else el.lerp(hd, u * 2.0 - 1.0)
 		var way: float = deg_to_rad(lerpf(-90.0, p[FLOW], smoothstep(0.05, 0.7, u)))
 		var drop: float = lerpf(0.20, 0.56, u) + TEETH[i] * (0.4 + u) + 0.02 * sin(_clock * 0.13 + i * 1.9)
-		up.append(put.call(on))
-		down.append(put.call(on + Vector2.from_angle(way) * drop))
+		up.append(put.call(on * flat))
+		down.append(put.call((on + Vector2.from_angle(way) * drop) * flat))
 	for i: int in n:
 		for v: Vector2 in [up[i], down[i], up[i + 1], up[i + 1], down[i], down[i + 1]]:
 			_ink.surface_add_vertex(Vector3(v.x, v.y, 0.0))
-	var tip: Vector2 = put.call(hd)
+	var tip: Vector2 = put.call(hd * flat)
 	_tip = Vector2(p[X], p[Y]) + tip
 
 

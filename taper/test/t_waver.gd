@@ -19,6 +19,7 @@ func run(test: Node) -> void:
 	await _wall()
 	await _meets()
 	await _same_half_second()
+	await _turns()
 	await _reach()
 	await _parry()
 	await _through()
@@ -104,6 +105,43 @@ func _same_half_second() -> void:
 		t.ok(m.ink._stars.size() == 1, "%s，亮了金芒" % w._move()["name"])
 		var n: int = 1 + await _until(func() -> bool: return h.hp < 3, 60)
 		t.near(n, 30.0, 2.0, "隔 %.1f 米，%s半秒打到" % [c[1], w._move()["name"]])
+
+
+## 他绕到它身后，它转过身来：看得见它转，袖子不一格从这边换到那边；身子转到一半也还是那么厚，不压成一条线。
+func _turns() -> void:
+	for how: String in ["push", "sweep", "near"]:
+		var far: float = {"push": 1.0, "sweep": 1.4, "near": 2.6}[how]
+		await _fresh(-far)
+		h.reset(Vector2(w.position.x + far * w.facing, m.room.height(w.position.x + far * w.facing)), -w.facing)
+		await t.ticks(20)
+		var was: int = w.facing
+		h.reset(Vector2(w.position.x - far * was, m.room.height(w.position.x - far * was)), was)
+		if how == "near":
+			w._go("near")
+		else:
+			w.passive = false
+			w._wait(1.0)
+		var jump: float = 0.0
+		var turned: int = -1
+		var done: int = -1
+		var at: Vector2 = w.look.cuff() - Vector2(w.position.x, 0.0)
+		for i: int in 24:
+			await t.ticks(1)
+			var now: Vector2 = w.look.cuff() - Vector2(w.position.x, 0.0)
+			jump = maxf(jump, now.distance_to(at))
+			at = now
+			if turned < 0 and w.facing != was:
+				turned = i
+			if turned >= 0 and done < 0 and w.look._now[w.look.SIDE] == float(w.facing):
+				done = i - turned
+		t.ok(w.state == how and turned >= 0 and done >= 5 and done <= 10 and jump < 0.6, "绕到它身后，它转过来（%s），袖子不一格换到那边" % how, [w.state, turned, done, snappedf(jump, 0.01)])
+	var look: GDScript = w.look.get_script()
+	var thin: float = 9.0
+	for k: int in 9:
+		var ring: PackedVector2Array = look.outline(cos(PI * k / 8.0))
+		for i: int in 8:
+			thin = minf(thin, ring[15 - i].x - ring[i].x if i < 7 else thin)
+	t.ok(look.outline(1.0) == PackedVector2Array(look.TORSO) and thin > 0.36, "转到一半，身子不压成一条线", thin)
 
 
 ## 站在够不着的地方就是打不着；一招只算一下。
