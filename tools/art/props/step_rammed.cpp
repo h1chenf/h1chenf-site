@@ -31,11 +31,12 @@ static const int NB = sizeof(BLOCK) / sizeof(BLOCK[0]);
 static float dig(v3) { return 0.0f; }
 static float cut(v3) { return 9.0f; }
 // 夯层：一层九厘米上下，厚薄不一；层面上夯得最实，层底下松，先掉
-static const float PLY = 0.092f;
-static inline float course(float x, float y, float* g) { const float t = -y / PLY + 0.16f * gn(V(x * 0.8f, y * 2.0f, 0.5f), 15611) + 0.05f * gn(V(x * 4.0f, y * 4.0f, 0.5f), 15612); const float i = std::floor(t); *g = t - i; return i; }
-static float recess(float x, float y) {                                    // 这一层往里缩多少、层缝掏进去多少
-	float g; const int i = (int)course(x, y, &g); auto own_ = [&](int k) { return 0.034f * sqr(rnd1(k + 40, 15613)) + 0.014f * gn(V(x * 1.7f, k * 3.7f, 0.5f), 15614); };
-	return mix(own_(i), own_(i + 1), step01(0.84f, 1.0f, g)) + 0.020f * step01(0.60f, 0.98f, g) * (0.55f + 0.9f * gn(V(x * 2.3f, i * 2.9f, 0.5f), 15615)) + 0.012f * bell(g - 0.99f, 0.05f);
+static const float PLY = 0.098f;
+static inline float course(float x, float y, float* g) { const float t = -y / PLY + 0.62f * gn(V(x * 0.7f, y * 4.5f, 0.5f), 15611) + 0.10f * gn(V(x * 3.6f, y * 4.0f, 0.5f), 15612); const float i = std::floor(t); *g = t - i; return i; }
+static float recess(float x, float y) {                                    // 这一层往里缩多少、层底掏进去多少：有的层缝看得清，有的早糊到一块了，不许像砖缝
+	float g; const int i = (int)course(x, y, &g); auto own_ = [&](int k) { return 0.040f * sqr(rnd1(k + 40, 15613)) + 0.022f * gn(V(x * 1.5f, k * 3.7f, 0.5f), 15614); };
+	const float r = rnd1(i + 40, 15616);                                   // 十层里头也就三四层的缝掏得深，别的看不大出来：缝一般深、一般宽就成了一摞木板
+	return mix(own_(i), own_(i + 1), step01(0.70f, 1.0f, g)) + (0.004f + 0.040f * r * r * r) * step01(0.40f, 0.95f, g) * step01(1.0f, 0.95f, g) * step01(-0.20f, 0.40f, gn(V(x * 1.5f, i * 2.9f, 0.5f), 15615));
 }
 struct clod { v3 at, half; float yaw, pitch, roll; };
 static const int BIG = 4, ALL = 16;
@@ -62,10 +63,10 @@ static float lumps(v3 p, v3* e_, int* w) {
 	float d = 0.12f; *w = -1;
 	for (int i = 0; i < ALL; i++) {
 		const clod& c = CLOD[i]; const v3 g = p - c.at; const float R = len(c.half); if (len(g) - R > d) continue;
-		const v3 e = into(g, c.yaw, c.pitch, c.roll); const float f = i < BIG ? 0.040f : 0.15f * R, q = i < BIG ? 2.6f : 7.0f; const v3 u = e + V(gn(e * q + V(i * 3.1f, 0, 0), 15631), gn(e * q + V(i * 3.1f, 0, 0), 15632), gn(e * q + V(i * 3.1f, 0, 0), 15633)) * f;
-		float t = smax(smax(std::fabs(u.x) - c.half.x, std::fabs(u.z) - c.half.z, 0.030f), std::fabs(u.y) - c.half.y, 0.022f) + (i < BIG ? 0.030f * facets(e + V(i * 5.7f, 0, 0), 0.26f, 15634) + 0.012f * facets(e, 0.09f, 15635) : 0.13f * R * facets(e + V(i * 5.7f, 0, 0), 0.8f * R, 15634)) + (i < BIG ? 1.0f : 0.6f) * recess(e.x + i * 2.3f + 0.6f * e.z, e.y - 0.3f);
+		const v3 e = into(g, c.yaw, c.pitch, c.roll); const float f = i < BIG ? 0.040f : 0.22f * R, q = i < BIG ? 2.6f : 6.0f; const v3 u = e + V(gn(e * q + V(i * 3.1f, 0, 0), 15631), gn(e * q + V(i * 3.1f, 0, 0), 15632), gn(e * q + V(i * 3.1f, 0, 0), 15633)) * f;
+		float t = smax(smax(std::fabs(u.x) - c.half.x, std::fabs(u.z) - c.half.z, i < BIG ? 0.075f : 0.030f), std::fabs(u.y) - c.half.y, i < BIG ? 0.060f : 0.024f) + (i < BIG ? 0.040f * chips(e + V(i * 5.7f, 0, 0), 0.34f, 15634) + 0.018f * chips(e, 0.12f, 15635) + 0.014f * gn(e * V(5.0f, 3.0f, 5.0f), 15639) : 0.30f * R * chips(e + V(i * 5.7f, 0, 0), 0.95f * R, 15634) + 0.12f * R * chips(e + V(0, i * 5.7f, 0), 0.40f * R, 15640)) + (i < BIG ? 1.0f : 0.12f) * recess(e.x + i * 2.3f + 0.6f * e.z, e.y - 0.3f);
 		if (i < BIG) {                                                     // 四大坨：前头让脚踩下去一级一级的，靠里的角还立着
-			const float back = p.z + 0.420f + 0.11f * gn(V(p.x * 1.7f, p.y * 1.4f, 0.5f), 15636) + 0.040f * facets(p, 0.17f, 15637);
+			const float back = p.z + 0.420f + 0.11f * gn(V(p.x * 1.7f, p.y * 1.4f, 0.5f), 15636) + 0.040f * chips(p, 0.19f, 15637);
 			t = smax(t, smin(back, (p.y - trod(p.x + 0.012f * gn(p * 9.0f, 15638), p.z)) * 0.8f, 0.040f), 0.016f);
 		}
 		if (t < d) { d = t; *w = i; *e_ = e; }

@@ -44,6 +44,8 @@ def core(s, p, inset=0.13, step=0.055):
         ask(*[float(x) for x in q[i]], 1e-3, 1, 1, 1, d[i:i + 1])
     edge = np.any((q <= lo + 1e-3) | (q >= hi - 1e-3), 1)
     print('    芯子：%d 个三角，最浅的地方离表皮 %.1f 厘米' % (len(f), -100 * d[~edge].max()))
+    for x0, x1, y, z0, z1 in p.get('shade', ()):                 # 两排石板当中那条缝是真通到底的，芯子够不着：贴着缝底横一片朝上的，光就下不去
+        v, f = np.concatenate([v, np.float32([[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]])]), np.concatenate([f, np.int32([[0, 2, 1], [0, 3, 2]]) + len(v)])
     return v, f
 
 
