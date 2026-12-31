@@ -357,7 +357,7 @@ func _broke() -> void:
 	var late: int = await _until(func() -> bool: return "burst" in s.heard, 20)
 	t.ok(late - 1 == s.BURST_LATE, "隔 %d 格绷断" % s.BURST_LATE, late - 1)            # 响了，要到下一格才看得见
 	await t.ticks(8)
-	t.ok(", ".join(s.heard) == "parry, burst, hurt/0", "紧跟着线绷断，挨打声最后", s.heard)
+	t.ok(", ".join(s.heard.filter(func(e: String) -> bool: return not e.begins_with("limb/"))) == "parry, burst, hurt/0", "紧跟着线绷断，挨打声最后", s.heard)
 	await t.put(0.0)
 	s.heard.clear()
 	h._take_hit(1.0, 1, false, m.foes()[0])
@@ -668,6 +668,7 @@ func _crane() -> void:
 	for id: String in f["crane"]:
 		if id == "melt":
 			continue
+		h.hp = h.full                           # 站得近，会挨上几下：倒下了要换房间，鹤就没了
 		c._play(id, "只放动作")
 		var got: Array = await _cues(c, int(c.cue()["n"]) - 2)
 		var want: Array = f["crane"][id].map(func(e: Array) -> Array: return [maxi(int(e[0]), 1), e[1]])      # 这里是在两格中间换的动作，头一眼看到的是第 1 格

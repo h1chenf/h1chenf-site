@@ -1226,6 +1226,15 @@ func jolt(a: int, b: int, turned: bool, up_at: Vector4) -> float:
 	return least
 
 
+## 从现在画着的样子换到第 f 格，挪得最远的那一处要挪几米（只看侧面）。手甩得快些不要紧，折六成算。to = 换过去脸朝哪边。
+func far(f: int, to: int) -> float:
+	var now: PackedVector3Array = _measure(_pos, _rot)
+	var out: float = 0.0
+	for i: int in now.size():
+		out = maxf(out, Vector2(now[i].x * _face * to, now[i].y + up).distance_to(_spot(f, i, 0.0)) * (1.0 if i < 6 else 0.6))
+	return out
+
+
 ## 第 f 格里第 i 个要紧的点，从侧面看在哪。
 func _spot(f: int, i: int, rise: float) -> Vector2:
 	var at: Vector3 = marks(f)[i]
