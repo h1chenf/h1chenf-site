@@ -151,7 +151,7 @@ SETS = {
     'zc_well_slump': dict(size=2048, rays=16, pieces=[dict(src='well_slump', faces=19000, dense=1.0, step=0.023, far=1.6, careful=True, least=0.001, see=SEE, rain=(150000, 0.018, 500, 0.998), **FOOT_B)]),
     'zc_well_slump_belly': dict(size=2048, rays=16, pieces=[dict(src='well_slump_belly', faces=16000, dense=1.0, step=0.023, far=1.6, careful=True, least=0.001, see=SEE, rain=(130000, 0.018, 500, 0.998), **FOOT_B)]),
     'zc_well_heap_slab': dict(size=2048, rays=16, pieces=[dict(src='well_heap_slab', faces=11000, dense=1.0, step=0.0125, far=0.6, careful=True, least=0.001, see=(1, 1.4, 0.7), near=front(9.0, -1.15, 1.0, 0.22, 0.85, -0.05), rain=(60000, 0.012, 300, 0.998))]),
-    'zc_well_heap': dict(size=2048, rays=16, pieces=[dict(src='well_heap', faces=10000, dense=1.0, step=0.0125, far=0.6, careful=True, least=0.001, see=(1, 1.4, 0.7), near=front(9.0, -1.15, 1.0, 0.22, 0.85, -0.05), rain=(60000, 0.012, 300, 0.998))]),
+    'zc_well_heap': dict(size=2048, after=[dict(rough=0.4, tone=0.95)], rays=16, pieces=[dict(src='well_heap', faces=10000, dense=1.0, step=0.0125, far=0.6, careful=True, least=0.001, see=(1, 1.4, 0.7), near=front(9.0, -1.15, 1.0, 0.22, 0.85, -0.05), rain=(60000, 0.012, 300, 0.998))]),
     'zc_well_door': dict(size=2048, rays=16, pieces=[dict(src='well_door', faces=19000, dense=1.0, step=0.019, far=1.1, careful=True, least=0.001, see=SEE, near=door, dull=door_butt, rain=(120000, 0.018, 500, 0.998))]),
     'zc_well_burst': dict(size=2048, rays=16, pieces=[dict(src='well_burst', faces=19000, dense=1.0, step=0.019, far=1.1, careful=True, least=0.001, see=SEE, near=shaft, dull=butt, rain=(120000, 0.018, 500, 0.998))]),
 }
