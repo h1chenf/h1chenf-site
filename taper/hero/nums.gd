@@ -9,6 +9,7 @@ const FALL_MAX: float = 15.1667      ## 掉得最快（旧 520）
 const JUMP: float = 9.9167           ## 起跳那一下往上多快（旧 340），能跳 1.80 米高
 const CLIMB: float = 3.0             ## 翻出窗，在那头窗口往上颠一下的初速度，看得清是从窗里跳下来的
 const SILL_NEAR: float = 0.95        ## 离窗台正中这么近按跳，当场就翻过去，不跳
+const SILL_PAST: float = 0.01        ## 人在窗台上，离正中不到这么远的，算已经过去了：往回按跳就是平常的跳
 const SILL_FAR: float = 2.0          ## 这么近、又按着窗那边，自己跑到跟前再翻；再远就是平常的跳
 const SILL_GRAB: Vector2 = Vector2(0.5, 1.2)     ## 跳在半空、按着窗那边：离窗台这么近、比屋里的地高出不到这么多，也扒得住
 const SILL_DROP: float = 0.07        ## 半空里扒住的，一格最多往下拉多少，拉到脚踩上窗台

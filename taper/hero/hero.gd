@@ -408,11 +408,11 @@ func jump() -> void:
 func _at_sill() -> bool:
 	var dir: int = pad.side() if pad.side() != 0 else facing
 	var far: float = (sill.x - position.x) * dir
-	if not is_on_floor() or far <= 0.0 or far > (Nums.SILL_FAR if pad.side() != 0 else Nums.SILL_NEAR):
+	if not is_on_floor() or far <= Nums.SILL_PAST or far > (Nums.SILL_FAR if pad.side() != 0 else Nums.SILL_NEAR):
 		return false
 	_jump_buf = 0
 	if far <= Nums.SILL_NEAR and _drawn_face() == dir:
-		_vault(dir, 0, int(_vault_clip()["sill"]["touch"]))
+		_over(dir)
 	else:
 		_run_up = dir
 	return true
@@ -423,7 +423,7 @@ func _grab_sill(dir: int) -> void:
 	var far: float = (sill.x - position.x) * dir
 	var s: Dictionary = _vault_clip()["sill"]
 	var high: float = position.y - (sill.y - float(s["high"]))
-	if far > 0.0 and far <= Nums.SILL_GRAB.x and high < Nums.SILL_GRAB.y:
+	if far > Nums.SILL_PAST and far <= Nums.SILL_GRAB.x and high < Nums.SILL_GRAB.y:
 		_vault(dir, int(s["catch"]), clampi(ceili(high / Nums.SILL_DROP), int(s["touch"]), int(s["fall"]) - int(s["catch"]) - 3))
 
 
@@ -435,7 +435,16 @@ func _rush(dir: int) -> void:
 		_run_up = 0
 		jump()
 	elif (sill.x - position.x) * dir <= Nums.SILL_NEAR and _drawn_face() == dir:
-		_vault(dir, 0, int(_vault_clip()["sill"]["touch"]))
+		_over(dir)
+
+
+## 在窗跟前起翻：从地上撑着翻过去；人已经站在窗台上了（往上挑、跳着落上去的），从踩着窗台那儿接着翻，不用先下地。
+func _over(dir: int) -> void:
+	var s: Dictionary = _vault_clip()["sill"]
+	if position.y > sill.y - 0.1:
+		_vault(dir, int(s["cross"]), 8)
+	else:
+		_vault(dir, 0, int(s["touch"]))
 
 
 ## 起翻，往 dir 那边，动作从第 from 格放起。人离动作里该在的地方差的那点，n 格里补上。

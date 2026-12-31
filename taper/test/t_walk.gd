@@ -268,6 +268,30 @@ func _on_sill() -> void:
 			most = maxf(most, was.distance_to(tip))
 		was = tip
 	t.ok(absf(h.position.y - m.room.SILL) < 0.02 and most > 0.1 and most < 0.6, "往上挑，落在窗台上，刀不一下跳到脚边", [h.position, most])
+	var bad: Array = []
+	for c: Array in [[4.38, 1, ["jump"]], [4.3, 1, ["right", "jump"]], [4.38, -1, ["right", "jump"]], [4.447, 1, ["left", "jump"]]]:
+		var out: bool = c[2] != ["left", "jump"]
+		var sunk: float = 0.0
+		var went: int = 999
+		await _enter("shop")
+		h.reset(Vector2(c[0], m.room.SILL), c[1])
+		await t.ticks(10)
+		for k: String in c[2]:
+			t.hold(k)
+		for i: int in 60:
+			await t.ticks(1)
+			if m.room_id != "shop":
+				went = i
+				break
+			var under: float = m.room.SILL if out and (h.vault_t < 0 or h.vault_t < 25) else 0.0          # 出窗以前，脚不离开窗台；往屋里跳的，落在楼板上
+			for s: int in 2:
+				var leg: PackedInt32Array = h.figure._leg[s]
+				var sole: float = h.figure._lowest(s, h.figure._sk.get_bone_global_pose(leg[2]), h.figure._sk.get_bone_global_pose(leg[3]))
+				sunk = maxf(sunk, under - sole - h.figure.position.y - h.position.y)
+		t.release()
+		if sunk > 0.03 or (went < 30) != out:
+			bad.append([c, "脚往下掉了 %.2f" % sunk, "第 %d 格出的窗" % went])
+	t.ok(bad.is_empty(), "站在窗台上按跳，从窗台上接着翻出去，不先掉回屋里", bad)
 
 
 ## 从按下跳量到落地：went 第几格换到另一间，down 第几格落地，high 在那一间最高到哪，slip 踩着窗台那只脚挪了多少，jerk 胯一格最多挪多少。
