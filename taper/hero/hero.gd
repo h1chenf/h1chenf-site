@@ -253,7 +253,7 @@ func step() -> void:
 		_cut()
 		_chain()
 	_foes_strike()
-	if mv.is_empty() and _atk_buf > 0 and not busy():
+	if mv.is_empty() and _atk_buf > 0 and not busy() and (is_on_floor() or not _air_used):
 		attack()
 	if _want != "":
 		_try_skill()
@@ -380,7 +380,7 @@ func busy() -> bool:
 func jump() -> void:
 	if _in_recovery():
 		_drop_move()
-	if dodge_t >= 0:                        # 影穿快收完就按了：记几格，收完接着跳
+	if dodge_t >= 0 or (not mv.is_empty() and not is_on_floor()):          # 影穿快收完、空中那一刀没放完就按了：记几格，收完、落了地接着跳
 		_jump_buf = Nums.JUMP_BUFFER
 	if busy() or not mv.is_empty() or parry_pose > 0:
 		return
@@ -732,6 +732,8 @@ func attack() -> void:
 		elif not _air_used:
 			_air_used = true
 			start("tayun")
+		else:
+			_atk_buf = Nums.BUFFER_HIT      # 半空那一下用过了：记着，快落地才按的，落了地接着砍
 		return
 	if _riposte > 0:
 		start("chuanlin", int(moves.get_move("chuanlin")["riposte"]), Nums.RIPOSTE_MULT)
@@ -1202,12 +1204,14 @@ func _land(dir: int) -> void:
 		if mv["id"] == "duanyue" and mt < int(mv["slam"]) and fell:
 			mt = int(mv["slam"])
 			_vy = 0.0
-		elif mv.has("land") and mt >= int(mv.get("rise", 0)) + 3:
+		elif mv.has("land") and mt >= (int(mv["rise"]) + 3 if mv.has("rise") else 0):          # 从地上跳起来的，头几格还没离地，不算落地
 			if mt > _last_cut(mv):              # 刀都出完了：接着放落地、收刀
 				if int(mv["land"]) - mt > 2:      # 落在窗台这样的高处，比编的早几格落地：没放的那几格揉过去，刀不从头顶一下到地上
 					figure.blend(mini(int(mv["land"]) - mt, 6))
 				mt = maxi(mt, int(mv["land"]))
 			elif mt < int(mv["land"]):
+				if _queued or mt <= int(mv["hits"][-2 if mv.has("gate") else -1]["t"]):
+					_atk_buf = 1                    # 按了，还没砍出来就落了地：这一下不白按，在地上接着砍
 				_drop_move()
 				loco.enter(facing, dir, running, facing, true, false, _best_door.bind(facing))          # 沾地的这一格就换成落地那一段：等到下一格，人掉下来了，姿势还停在半空那一格，脚就戳进地里
 				_take("loco", 6)
@@ -1217,6 +1221,8 @@ func _land(dir: int) -> void:
 		loco.touch(dir, _wants_run(dir), facing)
 		if back or (figure.mixing() > 1 and loco.face != figure.face()):
 			figure.blend(Nums.SEAM_TICKS)       # 转到一半就落了地：又按回原来那边的，刀还指着身后；画面正好翻过来、前头那一段又没揉完的，从这一格重新揉
+	if fell and (_want != "" or _jump_buf > 0 or (_parry_buf > 0 and _can_parry()) or (_dodge_buf > 0 and _can_dodge())):
+		_atk_buf = 0                            # 落地前还按了跳、架刀这些，落了地就能出：让它，那一刀不补了
 
 
 ## 有敌人冲他来，刀就自己拔出来；都不打了、他也没动刀，过一会儿自己收回背上。出招、架刀的拔刀不在这儿，在 start() 和 parry() 里。

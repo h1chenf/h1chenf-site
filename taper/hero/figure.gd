@@ -445,7 +445,7 @@ func show_frame(f: int, to: int, to_up: float = 0.0, over: Array[Array] = [], la
 	else:
 		_roll_back()
 	_bent = 0.0
-	if on_ground and _was_down and _mix_n > 1 and _roll_n == 0:
+	if on_ground and _mix_n > 1 and _roll_n == 0:
 		_stand_up()
 	if not _armed:                          # 刀还背着：手得赶在搭上刀柄那一格到位，盖上去的胳膊不等身子揉完
 		for o: Array in over:

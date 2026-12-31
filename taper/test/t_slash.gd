@@ -21,6 +21,7 @@ func run(test: Node) -> void:
 	await _one_by_one()
 	await _leave()
 	await _never_lost()
+	await _before_land()
 	await _keep_off()
 	await _ink()
 
@@ -143,6 +144,44 @@ func _never_lost() -> void:
 			lost.append(wait)
 	t.release()
 	t.ok(lost.is_empty(), "按着方向再按 J，一下都不丢", lost)
+
+
+## 快落地才按 J，空中那一刀来不及砍出来、或者已经用过了：不白按，脚一沾地就砍。按完又按了跳、架刀的，落了地照后按的来。
+func _before_land() -> void:
+	var air: int = await _drop({})
+	var wrong: Array = []
+	for used: bool in [false, true]:
+		for early: int in [2, 6, 11]:
+			for then: String in (["", "jump", "parry"] if early > 3 else [""]):
+				var keys: Dictionary = {air - early: "attack"}
+				if used:
+					keys[4] = "attack"
+				if then != "":
+					keys[air - 3] = then
+				await _drop(keys)
+				var did: String = "jump" if h._jumping else ("parry" if h.guarding() else ("" if h.mv.get("id", "") in ["pi", "liao", "ci"] and h.mt == 2 else "没出"))
+				if did != then:
+					wrong.append(["空中那一刀%s，落地前 %d 格按 J，又按了 %s" % ["用过了" if used else "没用", early, then], did, h.mv.get("id", ""), h.mt])
+	t.ok(wrong.is_empty(), "快落地就按 J，脚一沾地就砍；后来又按了跳、架刀，照后按的来", wrong)
+	await t.put(clear)
+
+
+## 跳一下，keys = 第几格按什么，放到落地以后第三格。返回第几格落的地。
+func _drop(keys: Dictionary) -> int:
+	await t.put(clear)
+	t.hold("jump")
+	var n: int = 0
+	var down: int = -1
+	while n < 90 and (down < 0 or n < down + 3):
+		await t.ticks(1)
+		n += 1
+		t.release()
+		if keys.has(n):
+			t.hold(keys[n])
+		if down < 0 and n > 5 and h.is_on_floor():
+			down = n
+	t.release()
+	return down
 
 
 ## 对着木桩一直砍：下下都砍中，人停在一刀外，不贴到它身上去。
