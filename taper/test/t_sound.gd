@@ -418,7 +418,7 @@ func _broke() -> void:
 	var late: int = await _until(func() -> bool: return "burst" in s.heard, 20)
 	t.ok(late - 1 == s.BURST_LATE, "隔 %d 格绷断" % s.BURST_LATE, late - 1)            # 响了，要到下一格才看得见
 	await t.ticks(8)
-	t.ok(", ".join(s.heard.filter(func(e: String) -> bool: return not e.begins_with("limb/"))) == "parry, burst, hurt/0", "紧跟着线绷断，挨打声最后", s.heard)
+	t.ok(", ".join(s.heard.slice(0, 3)) == "parry, burst, hurt/0" and s.heard.slice(3).all(func(e: String) -> bool: return e.begins_with("limb/slip") or "/run_" in e), "紧跟着线绷断，再是挨打声，脚底下的最后", s.heard)
 	await t.put(0.0)
 	s.heard.clear()
 	h._take_hit(1.0, 1, false, m.foes()[0])

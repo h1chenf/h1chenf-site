@@ -23,6 +23,8 @@ LOW = 0.016             # 脚底最低的那一点离地不到这么高，算贴
 GLIDE = 1.0             # 贴着地还走得比这个快，是在滑。一秒几米
 RUB = (5, 0.35)         # 滑了这么多格、这么远才响。再短的是脚离地、落地时蹭的那一下
 HARD = 8.0              # 滑得这么快，停住的那一声就算在滑步里，不另响一步
+BLOWS = ("hurt", "parry_break")         # 挨打、架崩那几段
+STAMP = 2.0             # 挨了打抢出去撑住的那只脚，脚底往下这么快碰着地，就是跺下去的。一秒几米
 SKID, SLIP = 16, 9      # 滑一长道、蹭一下那两种声音，从头到收住各是几格
 RISE = 12               # 站起来那一声，最响的一刻在第几格
 FLING = 7               # 刀脱手以前，胳膊往前送的那几格也算在那一声里
@@ -92,6 +94,18 @@ def steps(go, feet, up, n):
     return sorted(got)
 
 
+def stamps(feet, n):
+    """挨打、架崩：抬起来的那只脚抢一步撑住，落了地人还在往后滑，落脚表里要等它停住才算踩实，那时候早过了。这儿看脚底真碰着地的那一格。[第几格, 哪只脚]"""
+    got = []
+    for s, p in feet.items():
+        low = [min(q[1] for q in t) for t in p]
+        for t in range(2, n):
+            down = max(p[t - 1][k][1] - p[t][k][1] for k in range(3)) * 60
+            if low[t] < LOW <= low[t - 1] and max(low[max(t - 5, 0):t]) > 0.03 and down >= STAMP:
+                got.append((t, s))
+    return got
+
+
 def walk(name, c, go, feet):
     """这一段里脚上的动静。"""
     n = c["n"]
@@ -121,6 +135,8 @@ def walk(name, c, go, feet):
         elif any(0 <= h - t <= 2 for h in hits):
             db -= 3                                 # 跟砍中挨得太近，让一让
         heard.append([t, kind, db])
+    if name.startswith(BLOWS):
+        heard += [[t, "run", -3] for t, _ in stamps(feet, n)]          # 挨打声在前头半拍，它小一点
     loud = ["walk", "run", "land"]
     for e in sorted(heard):
         if not keep or e[0] - keep[-1][0] >= 4:

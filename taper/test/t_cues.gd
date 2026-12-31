@@ -6,6 +6,7 @@ const Rival: GDScript = preload("res://test/t_sheath.gd").Rival
 const Lamps: GDScript = preload("res://world/lamps.gd")
 const STEPS: PackedStringArray = ["walk", "run", "land"]
 const LIMBS: PackedStringArray = ["skid", "slip", "slam", "ram", "fling", "whirl", "yank", "catch", "taut", "tug", "rise"]
+const BLOWS: PackedStringArray = ["hurt", "hurt_on", "parry_break"]          ## 挨打、架崩：抢一步撑住的那只脚落了地人还在往后滑，落脚表里要等它停住才算踩实。真碰着地是哪一格，在 _stamps 里看
 const DROPS: PackedStringArray = ["knock", "flat"]          ## 碎开时掉下来的刀，物理算出来的，不在哪段动作里
 
 var t: Node
@@ -28,6 +29,7 @@ func run(test: Node) -> void:
 	_once()
 	await _walks()
 	await _shuffles()
+	await _stamps()
 	await _each()
 	await _guard()
 	await _chained()
@@ -111,7 +113,7 @@ func _table() -> void:
 		var was: int = 0
 		for e: Array in c["cues"]:
 			var f: int = (int(c["start"]) + int(e[0])) * 4
-			var lands: bool = range(2).any(func(k: int) -> bool: return plan[f + k * 2] <= 0.0 and plan[f + k * 2 - 4] > 0.0)
+			var lands: bool = id in BLOWS or range(2).any(func(k: int) -> bool: return plan[f + k * 2] <= 0.0 and plan[f + k * 2 - 4] > 0.0)
 			if int(e[0]) < was or int(e[0]) >= int(c["n"]) or not (lands if e[1] in STEPS else e[1] == "jump" or e[1] in LIMBS):
 				bad.append([id, e])
 			was = int(e[0])
@@ -142,8 +144,8 @@ func _once() -> void:
 
 # ---------------- 走、停、转身 ----------------
 
-## 一格一格做 play，看 n 格：[[第几格响了脚步…], [画出来的脚掌抬过 lift 米、又落回地上，在第几格…]]。
-func _feet(n: int, play: Callable, lift: float = 0.03) -> Array:
+## 一格一格做 play，看 n 格：[[第几格响了脚步…], [画出来的脚掌抬过 lift 米、又落回地上，在第几格…]]。only = 只听哪几样。
+func _feet(n: int, play: Callable, lift: float = 0.03, only: PackedStringArray = STEPS + LIMBS) -> Array:
 	var said: Array = []
 	var down: Array = []
 	var high: Array[float] = [0.0, 0.0]
@@ -151,7 +153,7 @@ func _feet(n: int, play: Callable, lift: float = 0.03) -> Array:
 	for i: int in n:
 		play.call(i)
 		await t.ticks(1)
-		if not _heard(i).is_empty():
+		if _heard(i).any(func(e: Array) -> bool: return e[1] in only):
 			said.append(i)
 		for k: int in 2:
 			var y: float = h.figure.toe(k) - h.figure.soles.SOLE
@@ -214,6 +216,21 @@ func _shuffles() -> void:
 	t.ok(got[0].size() == 2 and got[1].size() == 2 and absi(got[0][0] - got[1][0]) <= 4 and absi(got[0][1] - got[1][1]) <= 4, "灯底下往后退的那半步，两只脚各一声", got)
 	m.save.wipe()
 	m.enter_room("grey")
+
+
+## 踩着地挨打、架被打崩：退出去撑住的那只脚跺在地上，正好那一格响一声。
+func _stamps() -> void:
+	var foe: Node3D = Rival.new()
+	foe.position.x = 50.0
+	m.room.add_child(foe)
+	for e: Array in [["从前头挨", 1.0, false], ["从后头挨", -1.0, false], ["架被打崩", 1.0, true]]:
+		await t.put(0.0)
+		var got: Array = await _feet(18, func(i: int) -> void:
+			if i == 0:
+				h._take_hit(h.position.x + e[1], 0, e[2], foe), 0.04, STEPS)
+		t.ok(got[0].size() == 1 and got[1].size() == 1 and absi(got[0][0] - got[1][0]) <= 1, "%s，撑住的那只脚跺下去响一声" % e[0], got)
+		await t.ticks(40)
+	foe.free()
 
 
 # ---------------- 一招一招放 ----------------
