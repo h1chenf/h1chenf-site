@@ -41,6 +41,6 @@ static float rubble(v3 p, v3 w) { float d = lump_d(w, FALLEN, 0.02f) + 0.03f * c
 #define MORE rubble
 #define CHOP {V(4.0f, 2.2f, 1.6f), V(0.38f, 0.26f, 0.28f), 0.045f, 4.0f, 0.14f, 0.12f}
 #include "rise_mid.hpp"
-static const crag& MAIN() { static const crag c("rock_face_01", -4.9f, V(3.6f, 2.5f, 0), V(3.0f, 2.5f, 0), V(4.0f, 2.5f, 0), 6.0f, 8.0f, 0.62f, 0.45f, 0.24f); return c; }
+static const crag& MAIN() { static const crag c("rock_face_01", -4.9f, V(2.6f, 1.8f, 0), V(2.6f, 2.5f, 0), V(2.6f, 1.1f, 0), 9.0f, -6.0f, 2.40f, 0.42f, 0.24f); return c; }      // 一片一片的薄层，跟这件的石层一个走向。真的只有五米宽三米半高，放大到 2.4 倍，看得见的九米里不重样
 static const coat& FINE() { static const coat c("rock_face_03", 0.25f, 1.0f, 15.0f, 0, 0, 0.8f, 0.3f); return c; }
 #include "rise_end.hpp"

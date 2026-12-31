@@ -41,6 +41,6 @@ static float rubble(v3 p, v3 w) {
 }
 #define MORE rubble
 #include "rise_mid.hpp"
-static const crag& MAIN() { static const crag c("namaqualand_cliff_01", -1.4f, V(4.1f, 2.5f, 0), V(5.0f, 3.0f, 0), V(3.0f, 2.5f, 0), 6.0f, 8.0f, 0.55f, 0.30f, 0.24f); return c; }
+static const crag& MAIN() { static const crag c("coastal_cliff_04", -1.4f, V(12.5f, 5.2f, 0), V(12.5f, 6.1f, 0), V(12.5f, 4.3f, 0), 9.0f, 90.0f, 1.15f, 0.65f, 0.24f); return c; }      // 真崖横过来贴：层理是立着的，跟沟两边直上直下的崖一个走向；八米到二十米那段够长，十四米高的一件不用折回来
 static const coat& FINE() { static const coat c("rock_face_03", 0.25f, 1.0f, 60.0f, 0, 0, 0.8f, 0.3f); return c; }
 #include "rise_end.hpp"

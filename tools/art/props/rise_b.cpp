@@ -41,7 +41,7 @@ static const lumpq SMALL[] = { knock({{-2.62f, -4.40f, 2.36f}, {0.30f, 0.19f, 0.
 static float rubble(v3 p, v3 w) { float d = lump_d(w, FALLEN, 0.02f) + 0.03f * chips(p, 0.45f, 41); for (const lumpq& q : SMALL) d = smin(d, lump_d(p, q) + 0.012f * chips(p, 0.20f, 43), 0.010f); return d; }
 #define MORE rubble
 #include "rise_mid.hpp"
-static const crag& MAIN() { static const crag c("namaqualand_cliff_02", -1.4f, V(8.6f, 3.4f, 0), V(13.0f, 4.0f, 0), V(5.0f, 3.0f, 0), 6.5f, -7.0f, 1.30f, 0.75f, 0.24f); return c; }
+static const crag& MAIN() { static const crag c("namaqualand_cliff_02", -1.4f, V(10.5f, 3.4f, 0), V(10.5f, 4.2f, 0), V(10.5f, 2.6f, 0), 9.0f, -7.0f, 1.90f, 0.55f, 0.24f); return c; }      // 放大到 1.9 倍：这段真崖只有五米多高，照原大小贴，当中一条空白、底下是照镜子折回来的（window.py 量的）
 static const coat& FINE() { static const coat c("rock_face_03", 0.25f, 1.0f, 35.0f, 0, 0, 0.8f, 0.3f); return c; }
 #define FRESH(p) (step01(0.16f, 0.02f, inside(p, HOLLOW, 4)) * step01(-0.55f, 0.05f, gn(p * 0.9f, 91)))
 #include "rise_end.hpp"

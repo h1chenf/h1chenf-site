@@ -39,7 +39,7 @@ static float rubble(v3 p, v3 w) { return lump_d(w, FALLEN, 0.02f) + 0.03f * chip
 #define MORE rubble
 #define CHOP {V(4.4f, 1.8f, 1.6f), V(0.42f, 0.26f, 0.28f), 0.045f, 4.0f, 0.14f, 0.12f}
 #include "rise_mid.hpp"
-static const crag& MAIN() { static const crag c("mountainside", -1.4f, V(5.4f, 5.6f, 0), V(6.0f, 6.0f, 0), V(4.0f, 5.0f, 0), 6.0f, 62.0f, 0.85f, 0.42f, 0.24f); return c; }
+static const crag& MAIN() { static const crag c("mountainside", -3.5f, V(5.8f, 5.2f, 0), V(5.8f, 6.4f, 0), V(5.8f, 4.0f, 0), 4.05f, -63.0f, 1.75f, 0.30f, 0.26f); return c; }      // 只取 1.75 到 9.85 米那一段：再往左是扫描没扫到的空白
 static const coat& FINE() { static const coat c("rock_face_03", 0.25f, 1.0f, -25.0f, 0, 0, 0.8f, 0.3f); return c; }
 #define FRESH(p) (step01(0.16f, 0.02f, inside(p, LOST, 4)) * step01(-0.55f, 0.05f, gn(p * 0.9f, 91)))
 #include "rise_end.hpp"

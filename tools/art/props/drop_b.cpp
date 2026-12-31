@@ -36,7 +36,7 @@ static const lumpq SMALL[] = { knock({{-1.30f, -1.98f, 1.28f}, {0.24f, 0.20f, 0.
 static float rubble(v3 p, v3 w) { float d = 9; for (const lumpq& q : SMALL) d = std::fmin(d, lump_d(w, q) + 0.02f * chips(p, 0.30f, 43)); return smax(d, (p.y - deck(p) - 0.02f) / 1.118f, 0.04f); }
 #define MORE rubble
 #include "rise_mid.hpp"
-static const crag& MAIN() { static const crag c("namaqualand_cliff_02", -4.9f, V(15.2f, 4.6f, 0), V(13.0f, 4.0f, 0), V(17.0f, 5.0f, 0), 6.0f, -14.0f, 1.15f, 0.62f, 0.24f); return c; }
+static const crag& MAIN() { static const crag c("namaqualand_cliff_02", -4.9f, V(15.5f, 4.9f, 0), V(15.5f, 5.7f, 0), V(15.5f, 4.1f, 0), 9.0f, 20.0f, 1.90f, 0.62f, 0.24f); return c; }      // 跟 rise_b 是同一面真崖的另一头，斜过来二十度：层往右下走，像顺着路滑下去的
 static const coat& FINE() { static const coat c("rock_face_03", 0.25f, 1.0f, -50.0f, 0, 0, 0.8f, 0.3f); return c; }
 #define FRESH(p) (step01(0.20f, 0.03f, std::fabs(out(p, KEPT[1]))) * step01(-0.8f, 0.1f, gn(p * 0.9f, 91)))
 #include "rise_end.hpp"
