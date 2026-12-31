@@ -118,7 +118,7 @@ static float extra(v3 p, int* k) { *k = 4; return quarry(p); }
 // 凿出来的面：去薄刺、磨钝、敲掉些棱，再让几十年的雨顺着上沿冲几遍，冲得不深
 extern "C" void prepare() {
 	if (form_only(base)) return;
-	auto mid = [](v3 p) { return step01(0.46f, 0.70f, p.x) * step01(7.60f, 7.40f, p.x); };
+	auto mid = [](v3 p) { return step01(0.46f, 0.70f, p.x) * step01(7.60f, 7.40f, p.x) * (p.y > 1.50f && std::fabs(p.x - 6.42f) < 0.17f ? 0.0f : 1.0f); };          // 那道槽边上别敲：槽上碰巧崩一口，远看像一把钥匙
 	auto below = [](v3 p) { return step01(-0.02f, 0.05f, line(p.x) - p.y); };
 	fill(G, BOX.lo, BOX.hi, CELL, [](v3 p) { return base(p); }, 3.0f);
 	std::vector<float> was = G.a;
@@ -165,6 +165,7 @@ static inline float hairline(v3 p) {                                      // 裂
 #define ROCK_MARK(p, n) (adze(p, n) + 0.0085f * hairline(p))
 #define LAST_COAT(p, n, c) if (AT.kind == 4) c.alb = c.alb * mix(1.0f, 0.22f, hairline(p))
 #define TAME
+#define RAGGED
 #include "stonework.hpp"
 static float walk(v3 p) {
 	if (AT.kind == 3) return -0.5f;

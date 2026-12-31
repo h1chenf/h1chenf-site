@@ -157,7 +157,12 @@ template <class T> static int knock(field& f, int many, float lo, float hi, int 
 		for (int z = z0; z <= z1; z++) for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) {
 			v3 q = f.o + V((float)x, (float)y, (float)z) * h;
 			if (along) q = q - lay * (dot(q - p, lay) * (1.0f - 1.0f / STRETCH));
+#ifdef RAGGED                                                          // 崩口别太圆：平面上碰巧磕着一口，圆圆一圈坎，远看像嵌着一枚铜钱。写上这个，边是毛的、里头一片一片的（12-31 以后新做的都写）
+			const float round = len(q - p) * (1.0f + 0.45f * gn(q * (0.8f / r), seed + 41) + 0.25f * gn(q * (2.1f / r), seed + 42));
+			float cut = R - len(q - ball) - std::fmax(round - wide, 0.0f) * 1.5f + deep * 0.45f * chips(q, r * 0.8f, seed + 43);
+#else
 			float cut = R - len(q - ball) - std::fmax(len(q - p) - wide, 0.0f) * 1.5f;
+#endif
 			float& a = f.a[z * Z + y * Y + x];
 			if (cut < a - deep) continue;
 			cut += deep * 0.22f * gn(q * (2.6f / r), seed + 40);

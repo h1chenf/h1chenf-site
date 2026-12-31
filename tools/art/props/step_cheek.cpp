@@ -63,7 +63,21 @@ static float torn_end(v3 p, int i, float side) {
 static float cut(v3) { return 9.0f; }
 static float dig(v3 p) { const float y = p.y - (p.x - R0) / (R1 - R0) * RISE; return 0.20f * step01(0.60f, 0.90f, p.x) * step01(2.30f, 2.05f, p.x) * step01(-0.95f, -0.70f, y) + 0.24f * step01(1.95f, 2.25f, p.x) * step01(3.60f, 3.40f, p.x) * step01(-1.02f, -0.86f, y) * step01(-0.30f, -0.45f, y); }
 static float extra(v3, int* k) { *k = 10; return 9.0f; }
-#define CARVE(p, d) smax(d, std::fmax(torn_end(p, HIGH, -1.0f), torn_end(p, SLID, 1.0f)), 0.006f)
+// 只咬垂带自己，别咬到断口外头的踏步（以前这儿没拦住，踏步的头让断口的延长线整个切平了，正面上留下一圈一圈的方框）
+static float others(v3 p) {
+	const int x = std::max(0, std::min(BIN_N[0] - 1, (int)std::floor((p.x - BIN_O.x) / BIN_H))), y = std::max(0, std::min(BIN_N[1] - 1, (int)std::floor((p.y - BIN_O.y) / BIN_H))), z = std::max(0, std::min(BIN_N[2] - 1, (int)std::floor((p.z - BIN_O.z) / BIN_H)));
+	float d = NEAR;
+	for (uint16_t i : BIN[((size_t)z * BIN_N[1] + y) * BIN_N[0] + x]) if (i != HIGH && i != SLID) d = std::fmin(d, block_d(in_block(p, i), BLOCK[i], LAID[i]));
+	return d;
+}
+static float earth(v3 p);
+static float torn(v3 p, float d) {
+	const float a = torn_end(p, HIGH, -1.0f), b = torn_end(p, SLID, 1.0f), t = std::fmax(a, b); if (t < -0.02f) return d;
+	const int i = a > b ? HIGH : SLID; const float s = block_d(in_block(p, i), BLOCK[i], LAID[i]);
+	if (s > d + 0.0005f) return d;
+	return smin(std::fmin(others(p), smax(s, t, 0.006f)), earth(p), 0.016f);
+}
+#define CARVE(p, d) torn(p, d)
 #define PLUG 0.20f
 #define GULLY 0.6f
 #include "way.hpp"

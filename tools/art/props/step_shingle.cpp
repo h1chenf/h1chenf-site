@@ -2,6 +2,7 @@
 // 谁做的：山脚村子的人，拿崖上起下来的薄石板铺的，底下没垒石头，直接坐在泥上。怎么坏的：年年雨水泡，泥先走，石板跟着走；中间露出一道刚刮出来的泥疤，一条一条全是石板拖过去的印子。
 // 影子：左边两级平平的，当中空一截光溜溜的斜坡，右边五块板子歪着往右下排下去，一块搭一块，缝里是黑的；坡脚前头还有一块断了角的，自己滑得最远。
 #define TAME
+#define RAGGED
 #include "core.hpp"
 #include "block.hpp"
 #define ROUND
@@ -79,10 +80,16 @@ static float mud_y(float x, float z) {
 	const float shove = 0.130f * bell(x - 2.98f, 0.42f) * bell(z - 1.52f, 0.20f) * (1.0f + 0.5f * gn(V(x * 3.0f, 0.5f, z * 3.0f), 4251));          // 坡脚前头让石板推起来的一道泥棱
 	return under(x) + mix(lump, drag(x, z) + 0.30f * lump, bare) - 0.36f * t - 0.26f * t * t + shove - 0.05f * step01(-0.62f, -1.05f, z) * bare;
 }
-// 面是缓缓淌出来的；前头到了坎边，往下是一面陡陡的泥壁
+// 前头到了坎边，往下是一面塌断的土壁：不是淌下来的，是一块一块掰断的，断面一片一片，陡，背着光，几乎全黑。坡脚往右伸出一个小台子，滑得最远的两块石板搁在上头
+static inline float brow(float x, float y) {
+	const float out = std::fmax(step01(1.95f, 2.42f, x) * step01(3.95f, 3.50f, x), 0.46f * step01(0.92f, 0.47f, x));          // 左头跟路底下的土接平
+	return mix(0.985f, 1.60f, out) + 0.060f * gn(V(x * 2.2f, 0.5f, 6.5f), 4250) + 0.045f * gn(V(x * 6.0f, y * 2.0f, 6.5f), 4252);
+}
 static float mud(v3 p) {
-	const float top = (p.y - mud_y(p.x, p.z)) * 0.74f, brow = 1.60f + 0.20f * gn(V(p.x * 1.7f, 0.5f, 6.5f), 4250) + 0.07f * gn(V(p.x * 5.0f, p.y * 2.0f, 6.5f), 4252) + 0.10f * bell(p.x - 2.80f, 0.50f), drop = std::fmax(mud_y(p.x, brow) - p.y, -0.2f);
-	return smax(top, (p.z - brow - 0.26f * drop - 0.045f * gn(V(p.x * 2.6f, p.y * 2.6f, 0.5f), 4253) - 0.018f * gn(p * 8.0f, 4254)) * 0.92f, 0.09f);
+	const float b = brow(p.x, p.y), top = (p.y - mud_y(p.x, p.z)) * 0.78f, drop = std::fmax(mud_y(p.x, b) - p.y, -0.2f);
+	const float broken = 0.085f * facets(V(p.x, p.y * 0.8f, p.z), 0.230f, 4253) + 0.036f * facets(p, 0.090f, 4254) + 0.030f * gn(V(p.x * 2.6f, p.y * 2.6f, 0.5f), 4255);
+	const float clod = (0.030f * facets(V(p.x, p.y * 0.8f, p.z), 0.120f, 4256) + 0.012f * facets(p, 0.048f, 4257)) * (1.0f - 0.85f * scar(p.x, p.z) * step01(1.02f, 0.90f, p.z));          // 小台子上是一块一块的碎土，不是化开的稀泥
+	return smax(top + clod, (p.z - b - 0.16f * drop + broken * step01(0.47f, 0.80f, p.x)) * 0.90f, 0.022f);
 }
 // 第二级底下撕断的草根，耷拉在泥疤上
 static const v3 R1_[] = {V(1.12f, -0.560f, 0.86f), V(1.235f, -0.640f, 0.90f), V(1.300f, -0.745f, 0.93f), V(1.330f, -0.830f, 0.92f)}, R2_[] = {V(1.10f, -0.565f, 0.62f), V(1.250f, -0.655f, 0.66f), V(1.375f, -0.755f, 0.63f)}, R3_[] = {V(1.13f, -0.560f, 0.34f), V(1.245f, -0.645f, 0.30f), V(1.335f, -0.720f, 0.36f), V(1.420f, -0.785f, 0.33f)},
@@ -93,7 +100,7 @@ static float dig(v3) { return 0.30f; }
 static float cut(v3 p) { return p.x > 0.42f && p.x < 3.72f ? std::fmax(std::fmax(under(p.x) - 0.16f - p.y, 0.46f - p.x), p.x - 3.70f) : 9.0f; }
 static float extra(v3 p, int* k) {
 	const on_cord o = cords(p); float d = o.d; *k = 10;
-	const float m = std::fmax(mud(p), std::fmax(0.47f - p.x, p.x - 3.86f)); if (m < d) { d = m; *k = 40; } return d;
+	const float m = smax(mud(p), std::fmax(0.45f - p.x + 0.55f * (p.z - 0.95f) + 0.10f * facets(p, 0.170f, 4258), p.x - 3.86f), 0.03f); if (m < d) { d = m; *k = 40; } return d;
 }
 #include "way.hpp"
 static float soil_near(v3 p) { return std::fmin(earth(p), mud(p)); }
@@ -109,17 +116,22 @@ static const inkline INK[] = {{1, 0.56f, 0.020f, -0.17f, -0.42f, 1}, {1, 1.10f, 
 #define OTHER_SKIN
 static float extra_skin(v3 p, float d, int k) {
 	if (k == 10) { const on_cord o = cords(p); return o.which < 0 ? d : bark_skin(d, o); }
-	const float bare = scar(p.x, p.z);          // 刮过的地方是光的，一丝一丝顺着坡；没刮过的是一粒一粒的土
-	d += mix(0.0042f * gn(p * 38.0f, 4261) + 0.0018f * gn(p * 110.0f, 4262), 0.0020f * gn(V(p.x * 5.0f, p.y * 5.0f, p.z * 120.0f), 4263) + 0.0009f * gn(p * 90.0f, 4264), bare);
-	const cell c = worley(p * 21.0f, 4265); if (rnd(c.id) < 0.16f) d -= 0.0065f * step01(0.34f, 0.10f, c.f1) * (1.0f - 0.7f * bare);          // 泥里的小石子
+	// 碎土：一粒一粒，夹着小石子；刮过的地方平一些，只有几丝淡淡的拖痕
+	const float bare = scar(p.x, p.z) * step01(0.0f, 0.03f, mud_y(p.x, p.z) - p.y + 0.03f) * step01(0.05f, 0.0f, p.z - brow(p.x, p.y) + 0.05f);
+	d += mix(1.0f, 0.45f, bare) * (0.0062f * fbm(p * 15.0f, 4, 4261, 0.60f) + 0.0040f * std::fmax(-chips(p, 0.032f, 4262), 0.0f)) + 0.0012f * bare * gn(V(p.x * 5.0f, p.y * 5.0f, p.z * 70.0f), 4263);
+	const cell c = worley(p * 21.0f, 4265); if (rnd(c.id) < 0.20f) d -= 0.0080f * step01(0.36f, 0.12f, c.f1 + 0.10f * chips(p, 0.030f, 4266));          // 泥里的小石子
+	const cell b = worley(p * V(7.0f, 9.0f, 7.0f), 4267); if (rnd(b.id) < 0.26f) d -= 0.0260f * step01(0.34f, 0.20f, b.f1 + 0.16f * chips(p, 0.050f, 4268)) * step01(0.6f, 0.2f, bare);          // 拳头大的，露半个
 	return d;
 }
 static Paint extra_paint(v3 p, v3 n, float flow, float cave, float edge, int k) {
 	if (k == 10) { const on_cord o = cords(p); return o.which < 0 ? Paint{V(0.1f, 0.1f, 0.1f), 0.9f, 0.5f} : bark_paint(p, o, cave, edge); }
-	const float bare = scar(p.x, p.z), wet = mix(step01(-0.15f, 0.25f, gn(p * 3.6f, 4271)) * 0.7f, 0.95f, bare);
-	const float t = 0.062f * (1.0f + 0.32f * fbm(p * 5.0f, 3, 4272) + 0.18f * gn(p * 42.0f, 4273) + 0.3f * edge) * mix(1.0f, 0.5f, cave) * mix(1.55f, 1.05f, wet) * (1.0f + 0.35f * bare * gn(V(p.x * 2.0f, 0.5f, p.z * 60.0f), 4274));
-	LEANING = 0.08f * step01(0.75f, 0.95f, n.y);
-	return {V(1.08f, 1.0f, 0.88f) * t, mix(0.90f, 0.42f, wet * (0.6f + 0.4f * bare)), mix(0.30f, 0.90f, wet)};
+	const float bare = scar(p.x, p.z), up = step01(0.35f, 0.80f, n.y), wet = mix(step01(-0.15f, 0.25f, gn(p * 3.6f, 4271)) * 0.6f, 0.72f, bare * up);
+	float t = 0.066f * (1.0f + 0.32f * fbm(p * 5.0f, 3, 4272) + 0.20f * gn(p * 42.0f, 4273) + 0.5f * edge) * mix(1.0f, 0.42f, cave) * mix(1.25f, 0.95f, wet) * mix(0.62f, 1.0f, up);
+	const cell b = worley(p * V(7.0f, 9.0f, 7.0f), 4267), c = worley(p * 21.0f, 4265);
+	const float st = std::fmax(rnd(b.id) < 0.26f ? step01(0.35f, 0.24f, b.f1 + 0.10f * chips(p, 0.050f, 4268)) : 0.0f, rnd(c.id) < 0.20f ? step01(0.37f, 0.22f, c.f1) : 0.0f);
+	v3 a = mix(V(1.08f, 1.0f, 0.88f) * t, V(0.150f, 0.147f, 0.140f) * (0.65f + 0.6f * rnd(mixh(b.id + 3))) * mix(0.55f, 1.0f, up) * mix(1.0f, 0.5f, cave), st);
+	LEANING = 0.10f * step01(0.70f, 0.95f, n.y);
+	return {a, mix(0.94f, 0.62f, wet), mix(0.30f, 0.75f, wet)};
 }
 #include "stonework.hpp"
 static float walk(v3 p) { return AT.kind == 3 ? (AT.id < TREADS ? AT.e.y - BLOCK[AT.id].half.y : -0.5f) : p.y - (p.x < 0.5f ? 0.0f : RISE); }
