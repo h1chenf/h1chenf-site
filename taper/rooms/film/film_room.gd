@@ -55,6 +55,7 @@ func build() -> void:
 	stage.name = "布景"
 	add_child(stage)
 	stage.build()
+	stage.kit.ride(main.hero)            # 吊桥、浮桥要知道他踩在哪儿
 	for g: Node in stage.find_children("*", "GeometryInstance3D", true, false):
 		if g.layers == 1:
 			g.layers = 3                 # 布景再占第 2 层：雨量檐有多高只看这一层

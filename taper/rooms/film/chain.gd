@@ -66,6 +66,7 @@ static func join(room: Node3D, id: String) -> void:
 static func _ask() -> void:
 	var bare: bool = DisplayServer.get_name() == "headless"
 	for id: String in ROOMS:
+		_held.append(load("res://rooms/%s/%s_room.gd" % [id, id]))           # 脚本也先读好，头一回进那间不用现读
 		for dir: String in ["", "models/", "tex/"]:
 			var at: String = "res://rooms/%s/assets/%s" % [id, dir]
 			if not DirAccess.dir_exists_absolute(at):

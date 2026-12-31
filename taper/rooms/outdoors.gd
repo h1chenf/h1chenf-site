@@ -79,6 +79,8 @@ func along(x: float, by: float) -> float:
 
 ## 碰撞。引擎是一块一块算的：走到两块的接头上，脚容易绊在后一块的边上；块太长、一块上的角太多、或者太扁，又会偶尔漏算一格，人陷下去。
 ## 所以平地八米一块，叠着一米，两头斜着埋下去；坡上每个往上拱的角，用一块整个包住，尖就是那个角，两条边顺着两边的路，底下再垂一个深角。
+## 往下兜着弯的路（吊桥、水沟），当中那几截两头都不拱，没有哪个角包着它，就自己来一块，两头顺着坡埋进旁边那块底下。
+## 一截至少六十公分；坡要么正好平，要么跟旁边那截至少差一百比二，差得再少，引擎会把两个面当成一个，又漏。
 ## 两边的底角都压低一厘米，埋在旁边那块里，没有一条边露在外面。改了这儿，跑一遍 walk 那条自检，它在坡上一厘米一厘米地试。
 func ground(line: PackedVector2Array) -> void:
 	_line = line
@@ -100,13 +102,16 @@ func ground(line: PackedVector2Array) -> void:
 		if is_equal_approx(at[i].y, at[i - 1].y):
 			var a: float = at[i - 1].x + (0.5 if _bulge(at, i - 1) else 0.0)                    # 坡顶头上那一截归坡那一块，让开
 			var b: float = at[i].x - (0.5 if _bulge(at, i) else 0.0)
-			while true:
+			while a < b:                                         # 两个坡顶当中不到一米的平地，两边那两块已经包住了
 				var to: float = minf(a + 8.0, b)
 				var y: float = at[i].y
 				_block([Vector2(a - 0.4, y - 0.1), Vector2(a, y), Vector2(to, y), Vector2(to + 0.4, y - 0.1), Vector2(to + 0.4, y - 2.0), Vector2(a - 0.4, y - 2.0)])
 				if to >= b:
 					break
 				a = to - 1.0
+		elif not _bulge(at, i - 1) and not _bulge(at, i):
+			var way: Vector2 = (at[i] - at[i - 1]).normalized()
+			_block([at[i - 1] - way * _past(at, i - 1, -1), at[i] + way * _past(at, i, 1), at[i] + Vector2(0.4, -2.0), at[i - 1] + Vector2(-0.4, -2.0)])
 		if _bulge(at, i):
 			var l: Vector2 = _reach(at, i, -1)
 			var r: Vector2 = _reach(at, i, 1)
@@ -118,15 +123,22 @@ func _bulge(at: PackedVector2Array, i: int) -> bool:
 	return i > 0 and i < at.size() - 1 and _slant(at[i - 1], at[i]) > _slant(at[i], at[i + 1])
 
 
-## 包住第 i 个角的那一块，往 dir 那边伸到哪：平地上伸一米二；坡脚伸进平地底下；坡那头也是个拱的角，就伸过半道半米。
+## 包住第 i 个角的那一块，往 dir 那边伸到哪：平地上伸一米二；坡脚伸进平地底下；坡那头也是个拱的角，就伸过半道半米。那一截短，伸到头为止，不然从那头冒出来绊脚。
 func _reach(at: PackedVector2Array, i: int, dir: int) -> Vector2:
 	var to: Vector2 = at[i + dir]
 	var way: Vector2 = (to - at[i]).normalized()
+	var long: float = at[i].distance_to(to)
 	if is_equal_approx(to.y, at[i].y):
-		return at[i] + way * 1.2 - Vector2(0.0, 0.012)
+		return at[i] + way * minf(1.2, long) - Vector2(0.0, 0.012)
 	if _bulge(at, i + dir):
-		return at[i].lerp(to, 0.5) + way * 0.5 - Vector2(0.0, 0.012)
-	return to + way * 0.6
+		return at[i] + way * minf(long * 0.5 + 0.5, long) - Vector2(0.0, 0.012)
+	return to + way * _past(at, i + dir, dir)
+
+
+## 过了第 i 个角，往 dir 那边再埋多长：六十公分，旁边那截短就到它头为止。
+func _past(at: PackedVector2Array, i: int, dir: int) -> float:
+	var on: int = i + dir
+	return minf(0.6, at[i].distance_to(at[on])) if on >= 0 and on < at.size() else 0.6
 
 
 ## 身子是个方块，上坡先碰着坡的是前头那个角，人就比坡高出一截。把坡往前挪半个身子，两脚中间正好踩在画出来的路上。

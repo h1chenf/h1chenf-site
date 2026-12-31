@@ -17,16 +17,16 @@ const ROPE: Dictionary = {"as": "rope", "wet": 0.45}         # 吊桥、栈道�
 
 const KINDS: Dictionary[String, Dictionary] = {
 	# 崖壁和水岸
-	"zc_brow": ROCK, "zc_cliff": ROCK, "zc_fall": ROCK, "zc_lean": ROCK, "zc_shore": ROCK, "zc_toe": ROCK,
+	"zc_brow": ROCK, "zc_cliff": ROCK, "zc_fall_a": ROCK, "zc_lean": ROCK, "zc_shore": ROCK, "zc_toe": ROCK,          # zc_fallen_… 是倒树，不是石头
 	"zc_cliff_h": {"wet": 0.5, "grain_bump": 0.7, "grain_tone": 0.55}, "zc_mouth": {"wet": 0.5, "grain_bump": 0.7, "grain_tone": 0.55},
 	"zc_far": {"wet": 0.6, "grain_bump": 0.7, "grain_tone": 0.55, "shadow": false},
 	"zc_back": {"wet": 0.4, "shadow": false}, "zc_under": {"wet": 0.6, "shadow": false},
 	"zc_shore_b": {"wet": 0.6}, "zc_mud": {"wet": 0.6},
 	# 洞口和地底
-	"zc_cavewall": CAVE, "zc_drip": CAVE, "zc_rim": CAVE,
-	# 路和独木桥；吊桥、栈道、梯子、栏杆
-	"zc_road": WAY, "zc_dirt": WAY, "zc_step": WAY, "zc_slab": WAY, "zc_hop": WAY, "zc_log": WAY, "zc_beam": WAY,
-	"zc_sling": ROPE, "zc_sling8": {"as": "rope", "wet": 0.45, "much": 1.5}, "zc_ladder": ROPE, "zc_gallery": ROPE, "zc_fence": ROPE,
+	"zc_cavewall": CAVE, "zc_column": CAVE, "zc_drip": CAVE, "zc_mite": CAVE, "zc_rim": CAVE, "zc_roof": CAVE, "zc_skylight": CAVE, "zc_well": CAVE,
+	# 路和独木桥；吊桥、栈道、梯子、栏杆、废梯井
+	"zc_road": WAY, "zc_dirt": WAY, "zc_step": WAY, "zc_stair": WAY, "zc_slab": WAY, "zc_hop": WAY, "zc_log": WAY, "zc_beam": WAY, "zc_verge": WAY,
+	"zc_sling": ROPE, "zc_sling8": {"as": "rope", "wet": 0.45, "much": 1.5}, "zc_ladder": ROPE, "zc_gallery": ROPE, "zc_fence": ROPE, "zc_shaft": ROPE,
 	# 灯和家什
 	"zc_lamp_lash": {"wet": 0.45, "shadow": false}, "zc_lamp_post": {"wet": 0.45, "lift": 0.6}, "zc_book": {"wet": 0.0}, "zc_blade": {"wet": 0.0},
 	# 草木、青苔。zc_dock_a 是酸模，别的 zc_dock_… 是码头

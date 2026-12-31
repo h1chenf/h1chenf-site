@@ -212,9 +212,7 @@ func _mist() -> void:
 	((get_node("凹口里的水光") as FogVolume).material as ShaderMaterial).set_shader_parameter("own", 1.1)
 	# 水上那层雾顶上是平的，正好跟镜头一般高，横着看过去是一条尺子划的线，切在对岸的灰崖上。让它的顶一起一伏
 	var top: ShaderMaterial = (get_node("水上的雾") as FogVolume).material as ShaderMaterial
-	var wavy: Shader = Shader.new()
-	wavy.code = top.shader.code.replace("float up = 1000.0;", ROLL)
-	top.shader = wavy
+	top.shader = _shader(top.shader.code.replace("float up = 1000.0;", ROLL))
 
 
 ## 雾的顶压下去几米：大的一道道，里头套一层一层小的。只有大的那一层，远看是圆圆一个包

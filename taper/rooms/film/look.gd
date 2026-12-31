@@ -51,6 +51,7 @@ const KEEP: float = 0.97             ## 雾每一帧留几成上一帧的，剩�
 const SAY: float = 10.0              ## 进门头几秒在左下角写一行有哪几个键，写完就收，画面上不留字
 const WARM: int = 40                 ## 换了开关以后头几帧不算
 const TAKE: int = 120                ## 每样量几帧
+const SOFT: PackedStringArray = ["rendering/lights_and_shadows/positional_shadow/soft_shadow_filter_quality", "rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality"]        ## 灯的影子、逆光的影子边上糊几档，工程设置里叫什么
 
 var main: Node3D
 var stage: Node3D                    ## 布景（set.gd）
@@ -74,6 +75,9 @@ var _attr: CameraAttributesPractical
 var _pick: int = 0
 var _gpu: Array[float] = []
 var _was: Dictionary = {}
+static var _owed: Dictionary = {}                # 上一间退了场、还没还回去的那一份，见 restore()
+static var _worn: Dictionary[String, Array] = {} # 每间房的普通料子，攥着不放：一份都不剩，引擎就把配给它们的着色器也扔了，下回进来又得现编
+static var _soft: Vector2i = Vector2i(ProjectSettings.get_setting(SOFT[0]), ProjectSettings.get_setting(SOFT[1]))          # 影子边上现在糊几档，见 _soften()
 var _lamp_energy: Array[float] = []
 var _lamp_fog: Array[float] = []
 var _fog_new: bool = false                       # 雾的格子刚重开，下一帧要补，见 _fog()
@@ -105,8 +109,9 @@ func start(m: Node3D, set_: Node3D, said: bool = false) -> void:
 			style[yes] = true
 	var vp: Viewport = main.get_viewport()
 	vp.size_changed.connect(_size)
-	_was = {"scale": vp.scaling_3d_scale, "msaa": vp.msaa_3d, "ssaa": vp.screen_space_aa, "taa": vp.use_taa, "deband": vp.use_debanding, "aniso": vp.anisotropic_filtering_level,
+	_was = _owed if not _owed.is_empty() else {"scale": vp.scaling_3d_scale, "msaa": vp.msaa_3d, "ssaa": vp.screen_space_aa, "taa": vp.use_taa, "deband": vp.use_debanding, "aniso": vp.anisotropic_filtering_level,
 		"atlas": vp.positional_shadow_atlas_size, "attr": main.cam.attributes, "fps": Engine.max_fps}
+	_owed = {}
 	Engine.max_fps = MOST
 	_attr = CameraAttributesPractical.new()
 	main.cam.attributes = _attr
@@ -129,6 +134,8 @@ func start(m: Node3D, set_: Node3D, said: bool = false) -> void:
 	_new_rain()
 	RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), true)
 	apply()
+	if not _worn.has(main.room_id):
+		_worn[main.room_id] = _plain()
 
 
 ## 这一档平时开不开这一样。
@@ -195,8 +202,7 @@ func apply() -> void:
 	_size()
 	vp.anisotropic_filtering_level = t["aniso"]
 	vp.positional_shadow_atlas_size = t["atlas"]
-	RenderingServer.positional_soft_shadow_filter_set_quality(t["soft"])
-	RenderingServer.directional_soft_shadow_filter_set_quality(t["soft"])
+	_soften(Vector2i(t["soft"], t["soft"]))
 	RenderingServer.directional_shadow_atlas_set_size(t["sun_atlas"], true)
 	RenderingServer.environment_set_volumetric_fog_volume_size(t["fog_size"], t["fog_depth"])
 	RenderingServer.environment_set_volumetric_fog_filter_active(true)
@@ -242,25 +248,55 @@ func _fog() -> void:
 		_fog_n = -1
 
 
+## 出这间，镜头、窗口、引擎画质都还回去。等这一格的事做完再还：下一间要是也归这个文件管（连着走），它一进来就接过去，不还了。
+## 一还一设，引擎当是画质变了，编好的着色器全扔掉重编，换房间那一下就白白多愣一截。
 func restore() -> void:
 	var vp: Viewport = main.get_viewport()
 	vp.size_changed.disconnect(_size)
-	vp.scaling_3d_scale = _was["scale"]
-	vp.msaa_3d = _was["msaa"]
-	vp.screen_space_aa = _was["ssaa"]
-	vp.use_taa = _was["taa"]
-	vp.use_debanding = _was["deband"]
-	vp.anisotropic_filtering_level = _was["aniso"]
-	vp.positional_shadow_atlas_size = _was["atlas"]
-	main.cam.attributes = _was["attr"]
-	Engine.max_fps = _was["fps"]
+	RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), false)
+	_owed = _was
+	_give_back.bind(weakref(main)).call_deferred()
+
+
+static func _give_back(of: WeakRef) -> void:
+	var m: Node3D = of.get_ref()
+	if m == null or _owed.is_empty():
+		return
+	var vp: Viewport = m.get_viewport()
+	vp.scaling_3d_scale = _owed["scale"]
+	vp.msaa_3d = _owed["msaa"]
+	vp.screen_space_aa = _owed["ssaa"]
+	vp.use_taa = _owed["taa"]
+	vp.use_debanding = _owed["deband"]
+	vp.anisotropic_filtering_level = _owed["aniso"]
+	vp.positional_shadow_atlas_size = _owed["atlas"]
+	m.cam.attributes = _owed["attr"]
+	Engine.max_fps = _owed["fps"]
+	_owed = {}
 	var ps: Callable = func(k: String) -> Variant: return ProjectSettings.get_setting(k)
-	RenderingServer.positional_soft_shadow_filter_set_quality(ps.call("rendering/lights_and_shadows/positional_shadow/soft_shadow_filter_quality"))
-	RenderingServer.directional_soft_shadow_filter_set_quality(ps.call("rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality"))
+	_soften(Vector2i(ps.call(SOFT[0]), ps.call(SOFT[1])))
 	RenderingServer.directional_shadow_atlas_set_size(ps.call("rendering/lights_and_shadows/directional_shadow/size"), true)
 	RenderingServer.environment_set_volumetric_fog_volume_size(ps.call("rendering/environment/volumetric_fog/volume_size"), ps.call("rendering/environment/volumetric_fog/volume_depth"))
 	RenderingServer.environment_set_ssr_half_size(ps.call("rendering/environment/screen_space_reflection/half_size"))
-	RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), false)
+
+
+## 影子边上糊几档，x 灯、y 逆光。引擎这两个开关一拨，哪怕拨的还是原来那个数，编好的着色器也全扔掉重编，所以记着现在是几，一样就不碰。
+static func _soften(to: Vector2i) -> void:
+	if to.x != _soft.x:
+		RenderingServer.positional_soft_shadow_filter_set_quality(to.x)
+	if to.y != _soft.y:
+		RenderingServer.directional_soft_shadow_filter_set_quality(to.y)
+	_soft = to
+
+
+## 这间布景里的普通料子（StandardMaterial3D）。
+func _plain() -> Array:
+	var out: Array = []
+	for x: MeshInstance3D in stage.find_children("*", "MeshInstance3D", true, false):
+		var one: Material = x.get_active_material(0) if x.mesh != null and x.mesh.get_surface_count() > 0 else null
+		if one is StandardMaterial3D and not one in out:
+			out.append(one)
+	return out
 
 
 ## 每一帧：景深跟着镜头的远近走，灯芯轻轻晃，雨跟着镜头。

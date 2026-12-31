@@ -30,6 +30,7 @@ func run(test: Node) -> void:
 	await _stairs()
 	await _cut_short()
 	await _slopes()
+	await _sag()
 	await _dashes()
 	await _tower()
 	await _ends()
@@ -426,6 +427,39 @@ func _slopes() -> void:
 					bad.append("%s %.2f %+.1f" % [s[0], x, v])
 	m.set_physics_process(true)
 	t.ok(bad.is_empty(), "坡上每一厘米都踩得实、迈得动", bad.slice(0, 6))
+
+
+## 往下兜着弯的路（吊桥、水沟）、先缓后陡的坡、两个坡顶当中不到一米的平地：这几样第一章眼下没有，另铺一条试，跑过去跑回来，不漏、不绊。
+func _sag() -> void:
+	await _enter("village")
+	var way: Node3D = load("res://rooms/outdoors.gd").new()
+	m.room.add_child(way)
+	var y: float = 60.0
+	way.ground(PackedVector2Array([Vector2(0, y), Vector2(4, y), Vector2(6, y - 0.5), Vector2(8, y - 0.8), Vector2(10, y - 0.9), Vector2(12, y - 0.7), Vector2(14, y - 0.2), Vector2(15, y),
+			Vector2(19, y), Vector2(22, y + 0.3), Vector2(25, y + 1.2), Vector2(25.9, y + 1.2), Vector2(28, y + 0.6), Vector2(33, y + 0.6)]))
+	var had: float = h.grade
+	h.grade = maxf(had, way.grade)
+	await t.ticks(1)
+	for go: Array in [["right", 1.0, 31.0], ["left", 31.0, 1.0]]:
+		h.reset(Vector2(go[1], way.height(go[1])))
+		await t.ticks(4)
+		t.hold(go[0])
+		t.hold("run")
+		var off: float = 0.0
+		var stuck: float = NAN
+		var was: float = h.position.x
+		for i: int in 900:
+			await t.ticks(1)
+			if (h.position.x - go[2]) * (go[2] - go[1]) > 0.0:
+				break
+			if i > 20 and is_nan(stuck) and absf(h.position.x - was) < 0.3 * Nums.RUN / 60.0:
+				stuck = h.position.x
+			was = h.position.x
+			off = maxf(off, absf(h.position.y - way.height(h.position.x)))
+		t.release()
+		t.ok(is_nan(stuck) and absf(h.position.x - go[2]) < 0.5 and off < 0.06, "往下兜着弯的路，跑%s不漏也不绊" % ("过去" if go[0] == "right" else "回来"), [stuck, off, h.position])
+	h.grade = had
+	way.queue_free()
 
 
 ## 冲得快的招从坡顶坡脚过，脚还贴着坡，不飞出去。穿针冲过口子会自己回来，不算走过去；一闪冲过去才算。
