@@ -4,7 +4,7 @@
 这里照看样台那盏逆光、那套算法（surface.gdshaderinc 的 light()）把每个像素在平时镜头里有多亮算出来，过线的往回收：
 朝向往镜头这边歪一点（不接直射光、不照天）、糙一点、干一点、深一点，四样一起，收到刚好压住为止；没过线的不动。
 算的时候先把贴图糊两三个像素（平时镜头里一个像素盖住五个贴图像素），近看的细纹还在。
---under -0.1 只压走的面往下 0.1 米再往下的（断口里的碎石、往下走的踏步），在现在的贴图上接着压。
+--under -0.1 只压走的面往下 0.1 米再往下的（断口里的碎石、往下走的踏步），在现在的贴图上接着压。--spot 0.45,0.35,0.4 只压那一个圈里头的（x、z、半径），也是接着压。--pale 0.11 把泛白的石皮收深（底色本来就浅的，光歪朝向压不住）。
 --cap 是最亮让到几格（平时镜头里；贴近看一粒一粒的反光让到再高一格半，不过 6.8）。只动贴图，不动模型。sets/ 里写 quiet=5.2，make.py 烘完自己就压；没压过的留在 raw/ 里，换个数重压加 --again。"""
 import sys, os, shutil, argparse, numpy as np
 from PIL import Image
@@ -38,7 +38,7 @@ def keep(name, out):
         shutil.copyfile('%s/tex/%s_%s' % (out, name, e), '%s/raw/%s_%s' % (out, name, e))
 
 
-def quiet(name, src, dst, cap=5.2, log=True, tex='tex', under=None):
+def quiet(name, src, dst, cap=5.2, log=True, tex='tex', under=None, spot=None, pale=None):
     V, N, T, U, Fc = read_glb('%s/models/%s.glb' % (src, name))
     rd = lambda k: np.asarray(Image.open('%s/%s/%s_%s' % (src, tex, name, k)).convert('RGB')).astype(np.float32) / 255
     alb, arm, nor = rd('alb.jpg'), rd('arm.jpg'), rd('nor.png'); H, W = arm.shape[:2]
@@ -48,6 +48,10 @@ def quiet(name, src, dst, cap=5.2, log=True, tex='tex', under=None):
     c, r, d = np.where(alb <= 0.04045, alb / 12.92, ((alb + 0.055) / 1.055) ** 2.4).reshape(-1, 3)[at] @ np.array([0.2126, 0.7152, 0.0722], np.float32), arm.reshape(-1, 3)[at, 1], arm.reshape(-1, 3)[at, 2]
     water = (r < 0.24) & (d > 0.86); on = np.zeros(H * W, np.float32); on[at] = 1                       # 水不动：水亮不亮另有说法
     gate = np.ones(len(at), np.float32) if under is None else np.clip((under + 0.015 - np.einsum('ij,ij->i', b, V[f][:, :, 1])) / 0.03, 0, 1).astype(np.float32)          # 只压低过这个高度的：断口里的碎石、往下走的踏步
+    if spot is not None:                                                       # 只压这一个圈里头的：x, z, 半径
+        gate = gate * np.clip((spot[2] + 0.04 - np.hypot(np.einsum('ij,ij->i', b, V[f][:, :, 0]) - spot[0], np.einsum('ij,ij->i', b, V[f][:, :, 2]) - spot[1])) / 0.08, 0, 1).astype(np.float32)
+    if pale is not None:                                                       # 泛白的石皮（白碱、白脉）压不下去，是底色太浅：浅过 pale 的收到它跟前
+        dim = np.where(c > pale, (pale + (c - pale) * 0.10) / np.maximum(c, 1e-4), 1.0).astype(np.float32); dim = 1 - (1 - dim) * gate; alb.reshape(-1, 3)[at] *= (dim ** (1 / 2.2))[:, None]; c = c * dim
     LEAN, DEEP, DRY, TO = 0.95, 0.34, 0.70, np.array([-0.12, 0.0, 1.0], np.float32); deep = np.ones(len(at), np.float32); told = []
     grade = lambda x: np.interp(x, CURVE[:, 0], CURVE[:, 1]); light = lambda x: float(np.interp(x, CURVE[:, 1], CURVE[:, 0]))
     def pressed(w, c, r, d, k):
@@ -86,9 +90,9 @@ def quiet(name, src, dst, cap=5.2, log=True, tex='tex', under=None):
 
 
 if __name__ == '__main__':
-    A = argparse.ArgumentParser(); A.add_argument('names', nargs='+'); A.add_argument('--from', dest='src', default='/tmp/taper-props/kit'); A.add_argument('--out', default=''); A.add_argument('--cap', type=float, default=5.2); A.add_argument('--again', action='store_true'); A.add_argument('--under', type=float); o = A.parse_args()
+    A = argparse.ArgumentParser(); A.add_argument('names', nargs='+'); A.add_argument('--from', dest='src', default='/tmp/taper-props/kit'); A.add_argument('--out', default=''); A.add_argument('--cap', type=float, default=5.2); A.add_argument('--again', action='store_true'); A.add_argument('--under', type=float); A.add_argument('--spot', help='x,z,半径'); A.add_argument('--pale', type=float); o = A.parse_args(); spot = tuple(map(float, o.spot.split(','))) if o.spot else None
     os.chdir(os.path.dirname(os.path.abspath(__file__)))
     for name in o.names:
-        if not o.again and not o.out and not (o.under is not None and os.path.exists('%s/raw/%s_alb.jpg' % (o.src, name))):          # 只补压一小块的，raw/ 里那份最早的别盖掉
+        if not o.again and not o.out and not ((o.under is not None or spot) and os.path.exists('%s/raw/%s_alb.jpg' % (o.src, name))):          # 只补压一小块的，raw/ 里那份最早的别盖掉
             keep(name, o.src)
-        quiet(name, o.src, o.out or o.src, o.cap, tex='raw' if o.again else 'tex', under=o.under)
+        quiet(name, o.src, o.out or o.src, o.cap, tex='raw' if o.again else 'tex', under=o.under, spot=spot, pale=o.pale)

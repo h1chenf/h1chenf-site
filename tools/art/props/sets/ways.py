@@ -163,7 +163,7 @@ SETS = {
     'zc_verge_lane': dict(size=2048, rays=6, calm=True, quiet=5.4, pieces=[verge('verge_lane', 20000)]),
     'zc_verge_karst': dict(size=2048, rays=6, calm=True, quiet=5.4, pieces=[verge('verge_karst', 20000)]),
     'zc_pave_rock': dict(size=2048, rays=6, pieces=[pave('pave_rock', 10000, front=1.72)]),
-    'zc_pave_down': dict(size=2048, rays=6, pieces=[pave('pave_down', 11000, front=2.05, low=-0.72)]),          # 烘完再跑一遍 quiet.py zc_pave_down --under -0.10 --cap 4.2：路沿往下那几片别比路面亮
+    'zc_pave_down': dict(size=2048, rays=6, pieces=[pave('pave_down', 11000, front=2.05, low=-0.72)]),          # 烘完再跑一遍 quiet.py zc_pave_down --under -0.10 --cap 4.2：路沿往下那几片别比路面亮；再跑 quiet.py zc_pave_down --spot 0.55,0.22,0.62 --pale 0.105 --cap 5.0：右头那块泛白的石皮收深
     'zc_pave_fall': dict(size=2048, rays=6, pieces=[pave('pave_fall', 12000, front=2.05, low=-0.72)]),
     'zc_pave_hole': dict(size=2048, rays=6, pieces=[pave('pave_hole', 11000, front=2.05, low=-0.72)]),
     'zc_pave_hang': dict(size=2048, rays=6, pieces=[pave('pave_hang', 10000, front=1.72, low=-0.70, core=500)]),
