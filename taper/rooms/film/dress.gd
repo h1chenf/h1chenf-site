@@ -17,7 +17,7 @@ const ROPE: Dictionary = {"as": "rope", "wet": 0.45}         # 吊桥、栈道�
 
 const KINDS: Dictionary[String, Dictionary] = {
 	# 崖壁和水岸
-	"zc_brow": ROCK, "zc_cliff": ROCK, "zc_fall_a": ROCK, "zc_lean": ROCK, "zc_shore": ROCK, "zc_toe": ROCK,          # zc_fallen_… 是倒树，不是石头
+	"zc_brow": ROCK, "zc_cliff": ROCK, "zc_fall_a": ROCK, "zc_fall_b": ROCK, "zc_rise": ROCK, "zc_drop": ROCK, "zc_lean": ROCK, "zc_shore": ROCK, "zc_toe": ROCK,          # zc_fallen_… 是倒树，不是石头
 	"zc_cliff_h": {"wet": 0.5, "grain_bump": 0.7, "grain_tone": 0.55}, "zc_mouth": {"wet": 0.5, "grain_bump": 0.7, "grain_tone": 0.55},
 	"zc_far": {"wet": 0.6, "grain_bump": 0.7, "grain_tone": 0.55, "shadow": false},
 	"zc_back": {"wet": 0.4, "shadow": false}, "zc_under": {"wet": 0.6, "shadow": false},
