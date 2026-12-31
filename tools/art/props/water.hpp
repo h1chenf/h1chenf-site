@@ -89,11 +89,13 @@ static void flood() {
 		all += left * h * h; WET.most = std::fmax(WET.most, deep - leak);
 	}
 #ifdef POND_OWN                                                      // 自己定的水面（沟里、塘里的）：POND_OWN(x, z) 答这儿水有多高，没有就答 -9
+	// 泥滩上自己积的水洼跟大水面只差几毫米的，都算大水面的：两片水差一两毫米，当中就是一道直坎，烘出来是一圈小白边。
+	// 一洼一洼地定，不能一格一格地定：大水面顺着地势斜着淌，淌着淌着差过了十二毫米，同一洼水当中就断出一道笔直的坎
+	std::vector<float> own(top.size()); std::vector<int> close_(n + 1, 0), off_(n + 1, 0);
 	#pragma omp parallel for schedule(dynamic, 4)
-	for (int k = 0; k < nz; k++) for (int i = 0; i < nx; i++) {
-		const float x = BOX.lo.x + i * h, z = BOX.lo.z + k * h, w = POND_OWN(x, z); float& l = WET.lev[(size_t)k * nx + i];
-		if (w > -8.0f && l < w + 0.012f) l = w;                                  // 泥滩上自己积的小水洼跟大水面只差几毫米的，都算大水面的：两片水差一两毫米，当中就是一道直坎，烘出来是一圈小白边
-	}
+	for (int k = 0; k < nz; k++) for (int i = 0; i < nx; i++) own[(size_t)k * nx + i] = POND_OWN(BOX.lo.x + i * h, BOX.lo.z + k * h);
+	for (size_t c = 0; c < top.size(); c++) if (WET.lev[c] > -8.0f && own[c] > -8.0f) (WET.lev[c] < own[c] + 0.012f ? close_ : off_)[tag[c]]++;
+	for (size_t c = 0; c < top.size(); c++) if (own[c] > -8.0f && (WET.lev[c] < own[c] || close_[tag[c]] >= off_[tag[c]])) WET.lev[c] = own[c];
 #endif
 	// 水面往石头底下伸几格：岸上细小的坑洼也接得上水。翻过一道坎就停
 	for (int r = 0; r < 5; r++) {

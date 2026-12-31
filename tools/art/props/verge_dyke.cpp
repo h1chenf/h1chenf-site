@@ -15,11 +15,15 @@ static dyke at_dyke(float x, float z) {
 	float s; const float a = R.at(x, z, &s) + 0.12f * gn(V(x * 1.0f, 0.5f, z * 1.0f), 13701); const float g = step01(2.55f, 3.05f, s + 0.10f * gn(V(a * 3.0f, 0.5f, 0.5f), 13703)) * step01(4.20f, 3.70f, s + 0.10f * gn(V(a * 3.0f, 4.5f, 0.5f), 13703));
 	return {a, s, (0.86f + 0.24f * gn(V(s * 0.75f, 0.5f, 0.5f), 13704) + 0.10f * gn(V(s * 2.3f, 0.5f, 0.5f), 13705)) * step01(0.0f, 1.0f, s), g};
 }
-static float field_(float x, float z, const dyke& q) { return step01(-0.36f, -0.62f, q.a) * step01(6.9f, 6.0f, x) * step01(1.75f, 2.45f, z - 0.25f * gn(V(x * 1.1f, 0.5f, 0.5f), 13706)); }          // 埂后头的低田
+// 低田左边、前头再拦一道矮矮的旧埂，弯过来搭在土埂上：水不能铺到这件的左头，一铺到就让接缝一刀切断
+static const trail E = {{0.22f, 0, 2.40f}, {0.34f, 0, 4.00f}, {0.55f, 0, 5.40f}, {0.80f, 0, 6.50f}, {1.18f, 0, 7.45f}, {1.80f, 0, 8.45f}, {2.60f, 0, 9.40f}};
+static float edge_(float x, float z) { return E.at(x, z) + 0.13f * gn(V(x * 0.7f, 0.5f, z * 0.9f), 13721) + 0.045f * gn(V(x * 2.4f, 0.5f, z * 2.4f), 13722); }          // 大于 0 是有水那边
+static float field_(float x, float z, const dyke& q) { return step01(-0.36f, -0.62f, q.a) * step01(6.9f, 6.0f, x) * step01(1.75f, 2.45f, z - 0.25f * gn(V(x * 1.1f, 0.5f, 0.5f), 13706)) * step01(0.04f, 0.30f, edge_(x, z)); }          // 埂后头的低田
 static float LAND(float x, float z, float y) {
 	const float far = step01(1.35f, 2.2f, z); const dyke q = at_dyke(x, z); const float f = field_(x, z, q);
 	y += far * (swell(x, z, 13707) + 0.090f * tuft(x, z, 13710) * step01(0.40f, 0.80f, std::fabs(q.a))) * (1.0f - f);
 	y = mix(y, LEVEL - 0.030f + 0.050f * step01(0.10f, 0.42f, gn(V(x * 0.9f, 0.5f, z * 0.8f), 13708) + 0.25f * gn(V(x * 3.0f, 0.5f, z * 2.6f), 13709)) + 0.010f * gn(V(x * 6.0f, 0.5f, z * 6.0f), 13711), far * f);
+	{ const float e = edge_(x, z); y = std::fmax(y, mix(y, LEVEL + 0.050f + 0.038f * gn(V(x * 1.3f, 0.5f, z * 1.3f), 13723) + 0.030f * facets(V(x, 0.5f, z), 0.17f, 13724), far * step01(0.36f, 0.07f, std::fabs(e + 0.03f)) * step01(5.2f, 6.6f, z))); }          // 那道矮埂：高出水面一指到一拃
 	// 埂：靠人这边陡一点，草一丛一丛；踩豁的地方塌成两个斜坡
 	const float side = q.a > 0 ? 0.50f : 0.62f, body = step01(side, 0.10f, std::fabs(q.a) + 0.075f * chips(V(x, 0.5f, z), 0.62f, 13712) + 0.05f * gn(V(x * 2.1f, 0.5f, z * 2.1f), 13719)), h = 0.265f * q.top * (1.0f - 0.94f * q.gap) + (0.042f * facets(V(x, 0.5f, z), 0.24f, 13717) + 0.022f * chips(V(x, 0.5f, z), 0.12f, 13718)) * (1.0f - q.gap) + 0.050f * tuft(x * 1.6f, z * 1.6f, 13713) * (1.0f - q.gap);
 	y = std::fmax(y, mix(y, lie(z) + h, far * body));
