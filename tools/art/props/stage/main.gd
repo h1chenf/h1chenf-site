@@ -47,6 +47,7 @@ var sky_clump: float = 0.35             # 天边那团雾团不团。后头整�
 var black: StandardMaterial3D           # 涂黑影子用的
 var floor_: MeshInstance3D              # 涂黑时的平地，和身后一样灰
 var skins: Dictionary[String, ShaderMaterial] = {}
+var waded: Dictionary[Shader, Shader] = {}
 var _imgs: Dictionary[String, Texture2D] = {}
 
 
@@ -269,9 +270,10 @@ func _put(it: Dictionary) -> void:
 		if it.get("shadow", true) == false or it.get("plant", 0) or it.get("moss", 0):
 			c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(c)
+		var wade: bool = (root.transform * keep * c.mesh.get_aabb()).position.y < water_top
 		for i: int in c.mesh.get_surface_count():
 			var had: Material = c.mesh.surface_get_material(i)
-			c.set_surface_override_material(i, _skin(it, had.resource_name if had != null and had.resource_name != "" else n))
+			c.set_surface_override_material(i, _skin(it, had.resource_name if had != null and had.resource_name != "" else n, wade))
 	scene.free()
 
 
@@ -293,17 +295,28 @@ func _glb(path: String) -> Node:
 	return doc.generate_scene(st)
 
 
-func _skin(it: Dictionary, mat: String) -> ShaderMaterial:
+## 插在水里的才剪水底下那一截（照房间里 kit.settle() 的规矩）
+func _wade(s: Shader) -> Shader:
+	if not waded.has(s):
+		var w: Shader = Shader.new()
+		w.code = s.code.replace("shader_type spatial;", "shader_type spatial;\n#define WADE")
+		waded[s] = w
+	return waded[s]
+
+
+func _skin(it: Dictionary, mat: String, wade: bool = false) -> ShaderMaterial:
 	var dir: String = it.get("tex", str(it["glb"]).get_base_dir().path_join("../tex"))
 	var name_: String = it.get("mat", mat)
 	if not FileAccess.file_exists(dir.path_join(name_ + "_alb.jpg")) and not FileAccess.file_exists(dir.path_join(name_ + "_alb.png")):
 		name_ = str(it["glb"]).get_file().get_basename()      # 扫描件的网格名后头多一截，贴图照文件名找
-	var key: String = "%s/%s|%s" % [dir, name_, [it.get("wet", 0.35), it.get("damp", 0), it.get("lift", 1.0), it.get("bump", 1.0), it.get("rough", 1.0), it.get("leaf", false), it.get("grime", 0), it.get("rope", 0), it.get("far", {}), it.get("grain", {}), it.get("plant", 0), it.get("moss", 0), it.get("sway", 1.0), it.get("through", 0.9), it.get("clay", 0)]]
+	var key: String = "%s/%s|%s" % [dir, name_, [it.get("wet", 0.35), it.get("damp", 0), it.get("lift", 1.0), it.get("bump", 1.0), it.get("rough", 1.0), it.get("leaf", false), it.get("grime", 0), it.get("rope", 0), it.get("far", {}), it.get("grain", {}), it.get("plant", 0), it.get("moss", 0), it.get("sway", 1.0), it.get("through", 0.9), it.get("clay", 0), wade]]
 	if skins.has(key):
 		return skins[key]
 	var m: ShaderMaterial = ShaderMaterial.new()
 	var alb: String = _find(dir, name_, "alb")
 	m.shader = S_LEAF if alb.ends_with(".png") or it.get("leaf", false) else (S_ROPE if it.get("rope", 0) else (S_GRIME if it.get("grime", 0) else S_UV))
+	if wade:
+		m.shader = _wade(m.shader)
 	if it.get("plant", 0):
 		m.shader = S_PLANT
 		m.set_shader_parameter("sway", float(it.get("sway", 1.0)))
