@@ -21,9 +21,9 @@ static cutin in_cut(float x, float z) {
 }
 // 断面：沟底平一点，两边是塌下来的土坡，一疙瘩一疙瘩的；最上头一道直上直下的新断口。断口弯来弯去，不是一排齿
 static float wall_(const cutin& q, float x, float z) {
-	const float t = q.t + 0.10f * gn(V(x * 1.7f, 0.5f, z * 1.7f), 13313) + 0.045f * chips(V(x, 0.5f, z), 0.42f, 13314), cap = 0.50f + 0.14f * gn(V(q.s * 0.7f, q.side * 3.0f, 0.5f), 13305);          // 断口占几成高
-	const float u = sat((t - 0.24f) / 0.68f), talus = (1.0f - cap) * (0.62f * u + 0.38f * u * u), lump = 0.055f * facets(V(x, 0.5f, z), 0.23f, 13315) + 0.030f * chips(V(x, 0.5f, z), 0.11f, 13316);
-	return talus + lump * bell(t - 0.60f, 0.42f) + cap * step01(0.92f, 0.985f, t);
+	const float t = q.t + 0.13f * gn(V(x * 1.3f, 0.5f, z * 1.3f), 13313) + 0.075f * chips(V(x, 0.5f, z), 0.60f, 13314), cap = 0.42f + 0.22f * gn(V(q.s * 0.9f, q.side * 3.0f, 0.5f), 13305);          // 断口占几成高
+	const float u = sat((t - 0.24f) / 0.68f), talus = (1.0f - cap) * (0.62f * u + 0.38f * u * u), lump = 0.085f * facets(V(x, 0.5f, z), 0.26f, 13315) + 0.035f * chips(V(x, 0.5f, z), 0.13f, 13316);
+	return talus + lump * bell(t - 0.60f, 0.42f) + cap * step01(0.80f, 0.99f, t + 0.05f * gn(V(x * 4.1f, 0.5f, z * 4.1f), 13317));          // 太陡了格子会露出一排竖齿
 }
 static float LAND(float x, float z, float y) {
 	const float far = step01(1.35f, 2.1f, z); const cutin q = in_cut(x, z);
@@ -37,7 +37,7 @@ static float LAND(float x, float z, float y) {
 static float WATER(float x, float z) { const cutin q = in_cut(x, z); return q.s < 18.0f && q.s > 0.5f && q.t < 0.42f ? lie(z) - q.deep + 0.018f + 0.012f * gn(V(q.s * 1.1f, 0.5f, 0.5f), 13312) : -9.0f; }
 static const float STONE_LIT = 0.74f;
 static float BRIGHT(float x, float z) { const cutin q = in_cut(x, z); return q.s < 18.0f ? step01(0.62f, 0.34f, q.t) * step01(0.2f, 0.9f, q.s) : 0.35f * step01(0.5f, 0.3f, q.t); }
-static float SPARED(float x, float z) { const cutin q = in_cut(x, z); return mix(0.6f, 0.2f, tuft(x, z, 13310)) * step01(1.05f, 1.5f, q.t); }
+static float SPARED(float x, float z) { const cutin q = in_cut(x, z); return mix(0.6f, 0.2f, tuft(x, z, 13310)) * step01(1.45f, 2.1f, q.t); }          // 沟沿上一根雨水沟都不许有：一根根冲下去，沟帮就成了一排竖褶子，像帘子
 static mixes TILT(float x, float z) {
 	const cutin q = in_cut(x, z); const float in = step01(1.04f, 0.94f, q.t); mixes m{0.0f, 0.0f, 0.0f};
 	m.sod = 0.34f * (1.0f - in) - 0.9f * in - 0.20f * step01(2.0f, 1.5f, z); m.grit = 0.42f * step01(0.60f, 0.25f, q.t) - 0.10f; m.litter = 0.10f * in - 0.03f;

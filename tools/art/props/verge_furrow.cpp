@@ -25,8 +25,8 @@ static float LAND(float x, float z, float y) {
 	y += far * (0.050f * gn(V(x * 0.52f, 0.5f, z * 0.40f), 10404) + 0.020f * gn(V(x * 1.7f, 0.5f, z * 1.3f), 10405));
 	const float head = step01(2.15f, 2.75f, z + 0.18f * gn(V(x * 1.6f, 0.5f, 0.5f), 10406)), field = head * (1.0f - quit(x, z));          // 挨着路那一条、右前头那一块没犁
 	// 一垄：左边（背光）陡，右边缓，是犁铧翻过去的；高低一垄一个样，走着走着塌一截
-	const float t = f < 0.36f ? step01(0.0f, 0.36f, f) : step01(1.0f, 0.36f, f), high = (0.118f + 0.050f * (rnd1(i + 60, 10410) - 0.5f)) * (0.66f + 0.62f * gn(V(u * 0.85f, i * 3.1f, 0.5f), 10411) + 0.26f * gn(V(u * 2.6f, i * 3.1f, 0.5f), 10412));
-	float g = y + field * std::fmax(high, 0.022f) * (std::pow(t, 0.85f) * 2.0f - 0.9f);
+	const float t = f < 0.36f ? step01(0.0f, 0.36f, f) : step01(1.0f, 0.36f, f), high = (0.096f + 0.046f * (rnd1(i + 60, 10410) - 0.5f)) * (0.66f + 0.62f * gn(V(u * 0.85f, i * 3.1f, 0.5f), 10411) + 0.26f * gn(V(u * 2.6f, i * 3.1f, 0.5f), 10412));
+	float g = y + field * std::fmax(high, 0.022f) * ((0.35f * std::pow(t, 0.85f) + 0.65f * t * t * (3.0f - 2.0f * t)) * 2.0f - 0.9f);          // 垄背让雨淋圆了，不是一道尖
 	g += field * t * (0.028f * chips(V(x, 0.4f, z), 0.150f, 10413) + 0.016f * gn(V(x * 7.0f, 0.5f, z * 7.0f), 10414));          // 土坷垃
 	g -= field * (i == -2 ? 1.0f : i == 1 ? 0.35f : 0.0f) * 0.085f * bell(f < 0.5f ? f : f - 1.0f, 0.16f) * (0.8f + 0.5f * gn(V(u * 1.3f, 0.5f, 0.5f), 10415));      // 冲得最深的那条沟
 	g += far * 0.085f * tufts(x, z) * mix(1.0f, 0.35f + 0.65f * t, field);

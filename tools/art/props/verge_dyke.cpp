@@ -21,7 +21,7 @@ static float LAND(float x, float z, float y) {
 	y += far * (swell(x, z, 13707) + 0.090f * tuft(x, z, 13710) * step01(0.40f, 0.80f, std::fabs(q.a))) * (1.0f - f);
 	y = mix(y, LEVEL - 0.030f + 0.050f * step01(0.10f, 0.42f, gn(V(x * 0.9f, 0.5f, z * 0.8f), 13708) + 0.25f * gn(V(x * 3.0f, 0.5f, z * 2.6f), 13709)) + 0.010f * gn(V(x * 6.0f, 0.5f, z * 6.0f), 13711), far * f);
 	// 埂：靠人这边陡一点，草一丛一丛；踩豁的地方塌成两个斜坡
-	const float side = q.a > 0 ? 0.50f : 0.62f, body = step01(side, 0.10f, std::fabs(q.a) + 0.05f * chips(V(x, 0.5f, z), 0.42f, 13712)), h = 0.265f * q.top * (1.0f - 0.94f * q.gap) + (0.042f * facets(V(x, 0.5f, z), 0.24f, 13717) + 0.022f * chips(V(x, 0.5f, z), 0.12f, 13718)) * (1.0f - q.gap) + 0.050f * tuft(x * 1.6f, z * 1.6f, 13713) * (1.0f - q.gap);
+	const float side = q.a > 0 ? 0.50f : 0.62f, body = step01(side, 0.10f, std::fabs(q.a) + 0.075f * chips(V(x, 0.5f, z), 0.62f, 13712) + 0.05f * gn(V(x * 2.1f, 0.5f, z * 2.1f), 13719)), h = 0.265f * q.top * (1.0f - 0.94f * q.gap) + (0.042f * facets(V(x, 0.5f, z), 0.24f, 13717) + 0.022f * chips(V(x, 0.5f, z), 0.12f, 13718)) * (1.0f - q.gap) + 0.050f * tuft(x * 1.6f, z * 1.6f, 13713) * (1.0f - q.gap);
 	y = std::fmax(y, mix(y, lie(z) + h, far * body));
 	// 豁口：踩出来的泥窝
 	const float in = q.gap * step01(1.05f, 0.55f, std::fabs(q.a)); cell c = worley(V(x * 3.1f + 0.6f * gn(V(x * 1.7f, 0.5f, z * 1.7f), 13714), 0.5f, z * 2.8f), 13715);
@@ -32,7 +32,7 @@ static float LAND(float x, float z, float y) {
 static float WATER(float x, float z) { const dyke q = at_dyke(x, z); return z > 1.8f && (field_(x, z, q) > 0.2f || (q.gap > 0.3f && std::fabs(q.a) < 1.1f)) ? LEVEL : -9.0f; }
 static const float STONE_LIT = 0.70f;
 static float BRIGHT(float x, float z) { const dyke q = at_dyke(x, z); return std::fmax(field_(x, z, q), q.gap * step01(1.05f, 0.7f, std::fabs(q.a))); }
-static float SPARED(float x, float z) { const dyke q = at_dyke(x, z); return mix(0.5f, 0.15f, tuft(x, z, 13710)) * step01(0.75f, 1.6f, q.a); }
+static float SPARED(float x, float z) { const dyke q = at_dyke(x, z); return mix(0.5f, 0.15f, tuft(x, z, 13710)) * step01(1.1f, 2.0f, q.a); }          // 埂的两边雨不冲：冲了就是一排竖褶子
 static mixes TILT(float x, float z) {
 	const dyke q = at_dyke(x, z); const float f = std::fmax(field_(x, z, q), q.gap * step01(1.05f, 0.7f, std::fabs(q.a))); mixes m{0.0f, 0.0f, 0.0f};
 	m.sod = 0.40f * (1.0f - f) - 0.9f * f - 0.25f * step01(2.0f, 1.5f, z); m.grit = -0.16f; m.litter = 0.10f * f - 0.03f; m.bar = 0.5f * f;
