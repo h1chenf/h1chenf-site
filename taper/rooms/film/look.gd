@@ -52,6 +52,7 @@ const SAY: float = 10.0              ## 进门头几秒在左下角写一行有�
 const WARM: int = 40                 ## 换了开关以后头几帧不算
 const TAKE: int = 120                ## 每样量几帧
 const SOFT: PackedStringArray = ["rendering/lights_and_shadows/positional_shadow/soft_shadow_filter_quality", "rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality"]        ## 灯的影子、逆光的影子边上糊几档，工程设置里叫什么
+const SAID: String = "rendering/anti_aliasing/quality/msaa_3d"          ## 引擎照工程里写的这个倍数提前编着色器。跟这儿真用的对不上，编好的全白编，头一回走进一间要当场再编一批，所以照实告诉它
 
 var main: Node3D
 var stage: Node3D                    ## 布景（set.gd）
@@ -108,9 +109,12 @@ func start(m: Node3D, set_: Node3D, said: bool = false) -> void:
 		elif style.has(yes):
 			style[yes] = true
 	var vp: Viewport = main.get_viewport()
+	var top: Window = main.get_tree().root
+	if not top.tree_exiting.is_connected(_settle_up):
+		top.tree_exiting.connect(_settle_up)
 	vp.size_changed.connect(_size)
 	_was = _owed if not _owed.is_empty() else {"scale": vp.scaling_3d_scale, "msaa": vp.msaa_3d, "ssaa": vp.screen_space_aa, "taa": vp.use_taa, "deband": vp.use_debanding, "aniso": vp.anisotropic_filtering_level,
-		"atlas": vp.positional_shadow_atlas_size, "attr": main.cam.attributes, "fps": Engine.max_fps}
+		"atlas": vp.positional_shadow_atlas_size, "attr": main.cam.attributes, "fps": Engine.max_fps, "said": ProjectSettings.get_setting(SAID)}
 	_owed = {}
 	Engine.max_fps = MOST
 	_attr = CameraAttributesPractical.new()
@@ -195,6 +199,7 @@ func apply() -> void:
 	_post.visible = on["胶片"]
 	var mode: int = aa if on["抗锯齿"] else 0
 	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_DISABLED][mode]
+	ProjectSettings.set_setting(SAID, vp.msaa_3d)            # 只改内存里的，不写进工程文件
 	if forward:
 		vp.screen_space_aa = [Viewport.SCREEN_SPACE_AA_DISABLED, Viewport.SCREEN_SPACE_AA_FXAA, Viewport.SCREEN_SPACE_AA_SMAA, Viewport.SCREEN_SPACE_AA_DISABLED, Viewport.SCREEN_SPACE_AA_DISABLED, Viewport.SCREEN_SPACE_AA_DISABLED][mode]
 		vp.use_taa = mode == 5
@@ -272,12 +277,19 @@ static func _give_back(of: WeakRef) -> void:
 	vp.positional_shadow_atlas_size = _owed["atlas"]
 	m.cam.attributes = _owed["attr"]
 	Engine.max_fps = _owed["fps"]
+	ProjectSettings.set_setting(SAID, _owed["said"])
 	_owed = {}
 	var ps: Callable = func(k: String) -> Variant: return ProjectSettings.get_setting(k)
 	_soften(Vector2i(ps.call(SOFT[0]), ps.call(SOFT[1])))
 	RenderingServer.directional_shadow_atlas_set_size(ps.call("rendering/lights_and_shadows/directional_shadow/size"), true)
 	RenderingServer.environment_set_volumetric_fog_volume_size(ps.call("rendering/environment/volumetric_fog/volume_size"), ps.call("rendering/environment/volumetric_fog/volume_depth"))
 	RenderingServer.environment_set_ssr_half_size(ps.call("rendering/environment/screen_space_reflection/half_size"))
+
+
+## 关游戏的那一刻叫一次。引擎有个毛病：后台还排着没编完的着色器就关，它会一直等下去，窗口没了、人还在内存里（4.7.2 量过，刚换完房间就关，十回卡八九回）。
+## 所以先往那条队的最后头塞一件空活，等它轮到，前头的就都做完了。
+static func _settle_up() -> void:
+	WorkerThreadPool.wait_for_task_completion(WorkerThreadPool.add_task(func() -> void: pass, false))
 
 
 ## 影子边上糊几档，x 灯、y 逆光。引擎这两个开关一拨，哪怕拨的还是原来那个数，编好的着色器也全扔掉重编，所以记着现在是几，一样就不碰。

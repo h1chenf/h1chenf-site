@@ -2,7 +2,7 @@ extends RefCounted
 ## 连着走：五间试验房首尾接起来（rooms/film/chain.gd）。没开的时候哪一间都跟原来一样，两头走不出去；
 ## 开了以后从崖边路跑到塌石、再走回来，一间不落，换过去站得稳、在画里，镜头已经停在那一幅上。
 ## 换房间那一下是一块黑石头扫过去（ui/sweep.gd）：全盖严了才换，一个口子一块石头，一共多长跟黑一下一样，哪种屏幕都盖得严。
-## 往右下完台阶那一处不黑也不扫，他一脚踩下去的那一格直接切；往回上台阶照旧扫。
+## 往右下完台阶那一处不黑也不扫，他一脚踩下去的那一格直接切；往回上台阶照旧扫。哪一处切、哪一处扫照 chain.gd 那张表数，表里把 "cut" 换成 "sweep"，这里不用跟着改。
 
 const Chain: GDScript = preload("res://rooms/film/chain.gd")
 const Sweep: GDScript = preload("res://ui/sweep.gd")
@@ -69,6 +69,9 @@ func run(t: Node) -> void:
 		var cut: int = 0                         # 直接切了几回：没有石头、不黑，正好一脚踩下去
 		var sole: float = NAN                    # 上一格踩着地的那只脚在身前多远
 		var long: PackedInt32Array = []          # 每扫一回一共几格
+		var cuts: int = 0                        # 照表，这一路该直接切几回，别的都该扫
+		for i: int in q[2].size() - 1:
+			cuts += int(Chain.ROOMS[q[2][i]]["ways"].any(func(v: Dictionary) -> bool: return v["to"] == q[2][i + 1] and v.has("cut")))
 		var n: int = 0
 		if q[1]:                                 # 往右跑着去：点一下再按住
 			await t.tap(q[0])
@@ -121,12 +124,9 @@ func run(t: Node) -> void:
 		t.ok(edge > 0.015, way + "，人一直在画里", edge)
 		t.ok(slip < 0.02, way + "，换过去镜头已经停在那一幅上，只差石头带着挪的那一点", slip)
 		t.ok(bare == 0, way + "，石头把旧的画面全盖住了才换，没有黑一下", bare)
-		if q[1]:
-			t.ok(cut == 1, way + "，台阶脚下那一处没有石头也不黑，一脚踩下去的那一格直接切", cut)
-		else:
-			t.ok(cut == 0, way + "，上台阶那一处照旧扫", cut)
+		t.ok(cut == cuts, way + "，该直接切的口子没有石头也不黑，切在一脚踩下去的那一格（照表该切 %d 处）" % cuts, cut)
 		var twin: Array = used.filter(func(r: Array) -> bool: return used.count(r) > 1)
-		t.ok(used.size() == (3 if q[1] else 4) and twin.is_empty(), way + "，一个口子一块石头，没有重样的", [used.size(), twin.size()])
+		t.ok(used.size() == got.size() - 1 - cuts and twin.is_empty(), way + "，一个口子一块石头，没有重样的", [used.size(), twin.size()])
 		t.ok(long.size() == used.size() and Array(long).all(func(i: int) -> bool: return absi(i - DOOR) <= 1), way + "，石头扫一回跟黑一下一样长", long)
 		t.ok(not m._sweep.visible and m.cam.slide == 0.0, way + "，换完石头收走了，镜头不多挪", [m._sweep.gone, m.cam.slide])
 	t.ok(m.room_id == "edge" and h.position.x < -12.0, "走回到崖边路最左头", [m.room_id, h.position.x])
@@ -168,35 +168,8 @@ func run(t: Node) -> void:
 	t.release()
 	await t.ticks(60)
 
-	# 直接切的那一处：站着不动不换，一脚踩下去才换；机器愣着的时候他停在这一脚上，愣完不会往前跳一截
-	m.enter_room("edge")
-	await t.put(11.1, m.room.height(11.1))
-	await t.ticks(60)
-	var stood: String = m.room_id
-	t.hold("right")
-	for i: int in 60:
-		await t.ticks(1)
-		if m.room_id == "shore":
-			break
-	var foot: float = h.position.x
-	for i: int in 8:
-		m._physics_process(1.0 / 60.0)
-	t.ok(stood == "edge" and m.room_id == "shore", "站在台阶脚下不动不换，迈开一步踩下去才切", [stood, m.room_id])
-	t.ok(h.position.x == foot, "切过去机器愣着，一口气补八格，他还停在那一脚上", h.position.x - foot)
-	await t.ticks(20)
-	t.ok(h.position.x > foot + 0.2, "愣完接着往前走，手上按着的键没丢", h.position.x - foot)
-	t.release()
-	m.enter_room("edge")
-	await t.put(10.4, m.room.height(10.4))
-	t.hold("right")
-	for i: int in 60:
-		await t.ticks(1)
-		if h.position.x > 11.0:
-			break
-	t.release()
-	await t.tap("dodge")
-	await t.ticks(40)
-	t.ok(m.room_id == "shore" and m._door < 0, "影穿着冲过台阶脚下，也切得过去", [m.room_id, h.position.x])
+	if Chain.ROOMS["edge"]["ways"][0].has("cut"):
+		await _straight(t, m, h)
 
 	Chain.turn(true, true)
 	m.enter_room("edge")
@@ -242,3 +215,35 @@ func run(t: Node) -> void:
 	t.ok(off.is_empty(), "哪种屏幕都盖得严，来以前、走以后都干干净净在画外", [off.size(), off.slice(0, 3)])
 	m.enter_room("grey")
 	await t.put(0.0)
+
+
+## 直接切的那一处：站着不动不换，一脚踩下去才换；机器愣着的时候他停在这一脚上，愣完不会往前跳一截。
+func _straight(t: Node, m: Node3D, h: Node3D) -> void:
+	m.enter_room("edge")
+	await t.put(11.1, m.room.height(11.1))
+	await t.ticks(60)
+	var stood: String = m.room_id
+	t.hold("right")
+	for i: int in 60:
+		await t.ticks(1)
+		if m.room_id == "shore":
+			break
+	var foot: float = h.position.x
+	for i: int in 8:
+		m._physics_process(1.0 / 60.0)
+	t.ok(stood == "edge" and m.room_id == "shore", "站在台阶脚下不动不换，迈开一步踩下去才切", [stood, m.room_id])
+	t.ok(h.position.x == foot, "切过去机器愣着，一口气补八格，他还停在那一脚上", h.position.x - foot)
+	await t.ticks(20)
+	t.ok(h.position.x > foot + 0.2, "愣完接着往前走，手上按着的键没丢", h.position.x - foot)
+	t.release()
+	m.enter_room("edge")
+	await t.put(10.4, m.room.height(10.4))
+	t.hold("right")
+	for i: int in 60:
+		await t.ticks(1)
+		if h.position.x > 11.0:
+			break
+	t.release()
+	await t.tap("dodge")
+	await t.ticks(40)
+	t.ok(m.room_id == "shore" and m._door < 0, "影穿着冲过台阶脚下，也切得过去", [m.room_id, h.position.x])

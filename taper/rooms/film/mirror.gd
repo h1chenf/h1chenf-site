@@ -25,6 +25,7 @@ var view: SubViewport
 var eye: Camera3D
 var env: Environment                 ## 倒影那一遍用的空气，从布景的抄一份，贵的都关掉
 var _part: float = 0.0               # 这会儿那一条占画面高的几成
+static var _ripple: NoiseTexture2D   # 水上的细波，几间房共用一张：引擎是当场算的，算一张停十来毫秒
 
 
 func _init(top_: float = -0.55, from_: float = 2.7, to_: float = 16.0) -> void:
@@ -148,6 +149,8 @@ func _process(_delta: float) -> void:
 
 
 static func _waves() -> Texture2D:
+	if _ripple != null:
+		return _ripple
 	var n: FastNoiseLite = FastNoiseLite.new()
 	n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	n.frequency = 0.012
@@ -160,4 +163,5 @@ static func _waves() -> Texture2D:
 	nt.as_normal_map = true
 	nt.bump_strength = 6.0
 	nt.noise = n
+	_ripple = nt
 	return nt
