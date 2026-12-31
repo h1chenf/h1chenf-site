@@ -13,7 +13,8 @@ trap 'rm -f "$log"' EXIT
 # 引擎报了错，就算自检自己说通过了也不算过
 clean() { ! grep -E "SCRIPT ERROR|SHADER ERROR|Parse Error|^ERROR" "$log"; }
 
-"$godot" --headless --path "$here" --import >"$log" 2>&1 || { cat "$log"; echo "导入没成功"; exit 1; }
+bring() { "$godot" --headless --path "$here" --import >"$log" 2>&1; }
+bring || bring || { cat "$log"; echo "导入没成功"; exit 1; }        # 从头导入，引擎偶尔自己崩一下，再来一遍就补齐
 clean || { echo "导入时报了错"; exit 1; }
 
 only=""; [ $# -eq 0 ] || only="=$1"
