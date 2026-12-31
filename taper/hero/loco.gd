@@ -154,6 +154,11 @@ func turning() -> int:
 	return int(c[1]) + int(c[2]) - id if _half[_of[id]] == 1 else 99
 
 
+## 正在半空里掉头，还没转完。
+func twisting() -> bool:
+	return flying and _spin > 0.0
+
+
 ## 归哪一类：idle、walk、run、dash、land、air。
 func kind() -> String:
 	return clips[_of[id]][4]

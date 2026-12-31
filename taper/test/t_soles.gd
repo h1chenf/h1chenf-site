@@ -2,6 +2,7 @@ extends RefCounted
 ## 脚踩在石阶上：踩稳了的脚不滑、不陷进石头，抬着的脚不伸进石棱，膝盖不往后折；站着两只脚都放平。人走多快跟平地上一样，平地上腿一点不动。
 ## 顺带几条：招断开往前闪、往回闪，头朝下的也一样，人接着翻过去，不是一格翻正；掉过头来脚尖不朝后，腿不从头顶上甩过去；从台子边上出去，脚不一格换个地方；
 ## 跑着、闪着出招，带过去的那只脚不扎进地里；哪一段动作里脚尖都不折到脚后跟那头去；石阶上抬着刀转身，刀不一格翻到身后；
+## 半空里刚转身又按回来、出着招就落了地：刀不一格甩到对面，人站到地上了脚也踩实了，不悬着；
 ## 跑、跳、闪随手乱接，身子不一格跳开，脚不从地里带过去；急停、落地接着走跑，脚不贴着地往回退；停到一半、闪完、落了地接着走跑，跑着改走，迈步的脚都不拖着脚尖往前蹭。
 
 const Nums: GDScript = preload("res://hero/nums.gd")
@@ -35,6 +36,7 @@ func run(test: Node) -> void:
 	_about_face()
 	_kick()
 	_skim()
+	_touchdown()
 	await _ledge()
 	_mash()
 	_lag()
@@ -385,6 +387,47 @@ func _skim() -> void:
 			_most(swing, was.distance_to(_spots()[4]), what, i)
 			was = _spots()[4]
 	t.ok(swing[0] < 0.6, "快落地时影穿，掠完就掉头，刀不一格抡半圈", swing)
+
+
+## 半空里的样子还没揉完就落了地：离地近的那只脚先伸下去踩住，身子再慢慢蹲，人站到地上了脚不还悬着。
+## 刚转身又按回原来那边、转到一半落地的，刀还指着身后：从那儿转回来，不一格甩到身前。空中出着招落地的，腿正收着，头两格来得及伸。
+func _touchdown() -> void:
+	var swing: Array = [0.0]
+	var hang: Array = [0.0]
+	var late: Array = [0.0]
+	for lead: Dictionary in [{0: "jump"}, {0: "right+run", 20: "right+run+jump"}]:
+		var up: int = lead.keys().max()
+		for at: int in range(36, 44):
+			for gap: int in [5, 7, 8]:
+				var what: String = _cut_in(lead.merged({up + at - gap: "left"}), up + at, "right")
+				_landed(what, swing, hang, 2)
+	for c: Array in [[{0: "jump", 11: "attack"}, 25], [{0: "jump", 17: "attack"}, 25], [{0: "jump", 23: "attack"}, 37], [{0: "jump"}, 35]]:
+		_landed(_cut_in(c[0], c[1], "attack"), [9.0], late, 3)
+	t.ok(swing[0] < 1.0, "半空里刚转身又按回来，正好落地，刀不一格甩到对面", swing)
+	t.ok(hang[0] < 0.04, "半空里刚转身又按回来，正好落地，脚跟着踩到地上，不悬着", hang)
+	t.ok(late[0] < 0.08, "空中出着招就落了地，头两格腿伸下来，第三格脚踩到地上", late)
+
+
+## 落到地上：刀尖跟着胯走，一格最多挪多少，记进 swing；从落地第 from 格起，鞋底最多离地多高，记进 hang。
+func _landed(what: String, swing: Array, hang: Array, from: int) -> void:
+	var down: int = 0
+	var was: Vector2 = _reach()
+	for i: int in 40:
+		_tick()
+		down += int(h.is_on_floor() and h._vy <= 0.0)
+		if down > 0:
+			_most(swing, _reach().distance_to(was), what, down)
+		if down >= from:
+			_most(hang, -_deep(), what, down)
+		if down > 8:
+			break
+		was = _reach()
+
+
+## 刀尖在胯的哪一边、多远。
+func _reach() -> Vector2:
+	var hips: Vector3 = h.figure.bone_at("hips")
+	return _spots()[4] - Vector2(h.position.x + hips.x, h.position.y + h.figure.position.y + hips.y)
 
 
 ## 走着、跑着从台子边上出去，往下落的头几格，手和脚都不一格换个地方。

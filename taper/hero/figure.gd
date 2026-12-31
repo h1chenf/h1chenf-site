@@ -23,6 +23,7 @@ const HEEL_UP: float = 0.7           ## 揉的时候留在身后的那只脚，�
 const RISE: float = 0.015            ## 揉的时候胯坐下去了，一格最多起来这么多
 const TOE_DOWN: float = 3.0          ## 迈的时候脚尖往下垂：脚抬高一米，垂这么多弧度
 const SCUFF: float = 0.005           ## 揉到半道，抬着的脚鞋底最多比地低这么多，再低就把脚踝提上去
+const SKIM: float = 0.015            ## 刚落地先踩住的那只脚，贴着地挪过去：最多抬这么高
 const UNHURRIED: int = 12            ## 揉的格数到这么多，脚就一只一只好好迈：踩着的钉死，抬起来才挪、才转，落稳了才轮到另一只
 const BLADE: float = 1.068           ## 刀从握着的地方到刀尖多长
 const SWEEP: float = 0.6             ## 刀尖贴着地绕的时候，一格最多转多少（弧度）
@@ -156,6 +157,8 @@ var _under: Array[PackedVector3Array] = []       # 右脚、左脚的鞋底：�
 var _lands: Array[bool] = [false, false]         # 那时候抬着，新动作里踩着地
 var _span: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]       # 揉到几成起迈，到几成落下
 var _lift: Array[float] = [0.0, 0.0]             # 迈的时候抬多高
+var _high: Array[float] = [0.0, 0.0]             # 那时候鞋底比人站的那个点高多少
+var _first: int = -1                             # 从半空落下来的，先一把伸下去踩住的是哪只；-1 = 不是落下来的
 var _marks: Dictionary[int, PackedVector3Array] = {}
 
 
@@ -311,7 +314,9 @@ func blend(n: int, most: int = 8) -> void:
 		_set[s] = g[_leg[s][2]].basis.get_rotation_quaternion()
 		_tip[s] = _drawn_x + _face * g[_leg[s][3]].origin.x
 		_down[s] = g[_leg[s][3]].origin.y + _was_up < ON_GROUND
-		_sunk[s] = minf(0.0, _lowest(s, g[_leg[s][2]], g[_leg[s][3]]) + _was_up + _drawn_y - _floor)
+		_high[s] = _lowest(s, g[_leg[s][2]], g[_leg[s][3]]) + _was_up
+		_sunk[s] = minf(0.0, _high[s] + _drawn_y - _floor)
+	_first = -1
 	_was_face = _face
 	_sat = 0.0
 	_spun = false
@@ -932,7 +937,11 @@ func _tread(goal: Array[Transform3D], to_up: float) -> void:
 	var done: Array[float] = [1.0, 1.0]
 	for s: int in 2:
 		var u: float = clampf((t - _span[s].x) / (_span[s].y - _span[s].x), 0.0, 1.0)
-		if _down[s]:
+		if s == _first:
+			done[s] = smoothstep(0.0, 1.0, u)
+			spots[s] = _stood[s].lerp(to[s], done[s])
+			spots[s].y = lerpf(to[s].y, _stood[s].y, (1.0 - u) * (1.0 - u)) + minf(_lift[s], SKIM) * sin(PI * u)
+		elif _down[s]:
 			done[s] = smoothstep(0.1, 0.95, u) if neat else smoothstep(0.0, 1.0, u)
 			spots[s] = _stood[s].lerp(to[s], done[s])
 			spots[s].y += _lift[s] * sin(PI * u)
@@ -991,6 +1000,16 @@ func _plan_steps(goal: Array[Transform3D], to_up: float, far: Array[float], neat
 			var part: float = clampf(far[s] / (far[s] + far[1 - s]), 0.45, 0.72)
 			_span[s] = Vector2(0.0, part)
 			_span[1 - s] = Vector2(part - 0.1, 1.0)
+	_first = -1
+	if slow and not _was_down:              # 从半空落下来的：身子慢慢揉，离地近的那只脚先一把伸下去踩住，不然人都站到地上了，两只脚还悬着
+		for s: int in 2:
+			var heel: float = _lowest(s, goal[_leg[s][2]], goal[_leg[s][3]]) + to_up          # 跨着落下来是脚跟先碰地，脚尖还翘着：看鞋底，不看脚尖
+			if heel < SKIM and (_first < 0 or _high[s] < _high[_first]):
+				_first = s
+		if _first >= 0:
+			_span[_first] = Vector2(0.0, 0.6)
+			if _down[1 - _first]:
+				_span[1 - _first] = Vector2(0.4, 1.0)
 
 
 ## 脚掌跟着迈的那一步转，不跟着身子揉：踩着的时候一点不拧。by = 转了几成，tip = 脚尖再往上抬多少弧度（负的是往下垂）。

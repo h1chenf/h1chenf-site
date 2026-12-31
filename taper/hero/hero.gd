@@ -1214,9 +1214,10 @@ func _land(dir: int) -> void:
 				_landed = 12
 	elif loco.active and loco.flying:
 		_glide_v = 0.0
+		var back: bool = loco.twisting() and facing == loco.face
 		loco.touch(dir, _wants_run(dir), facing)
-		if figure.mixing() > 1 and loco.face != figure.face():
-			figure.blend(Nums.SEAM_TICKS)       # 半空里转到一半就落了地，前头那一段又还没揉完：从翻过来的这一格重新揉
+		if back or (figure.mixing() > 1 and loco.face != figure.face()):
+			figure.blend(Nums.SEAM_TICKS)       # 转到一半就落了地：又按回原来那边的，刀还指着身后；画面正好翻过来、前头那一段又没揉完的，从这一格重新揉
 
 
 ## 有敌人冲他来，刀就自己拔出来；都不打了、他也没动刀，过一会儿自己收回背上。出招、架刀的拔刀不在这儿，在 start() 和 parry() 里。
