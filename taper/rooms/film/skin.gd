@@ -16,6 +16,16 @@ const DEEP: float = 0.10             ## 他自己（身子、衣服、头发）�
 const STAR: Color = Color(2.6, 1.55, 0.55)       ## 金芒在这间换成檐下那盏灯的颜色，画面里才只有一种火；亮过 1 才起光晕
 const BURST: float = -0.04           ## 敌人挨刀，轮廓往外炸开四厘米（见 shade/body.gdshader）。负的：鹤那份网格的法线全是朝里的，量过
 const BACK: Array[float] = [0.7, 0.42, 0.2]      ## 挨完以后一格一格收回来，还剩几成
+## 主角碎开的片子（fx/shards.gdshader）：怎么裂、怎么飞照它原样，那边改了这边自己跟着，只换这几句。灰模那份写的是雾里的灰，在这儿片子会忽然发白；
+## 换成一块黑，跟他身上一样。还换成实心的：前后分得清，虚化不会把它也糊掉，地上的影子跟着一起碎。
+const CHIPS: Array[Array] = [
+	["#include \"res://look/fog.gdshaderinc\"", ""],
+	["render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never;", "render_mode unshaded, cull_disabled;"],
+	["ALBEDO = into_mist(tint, heart.z, SCREEN_UV);", "ALBEDO = vec3(0.0015);"],
+	["ALPHA = smoothstep(0.3, 0.7, texture(body, where).a);", "if (texture(body, where).a < 0.5) {\n\t\tdiscard;\n\t}"],
+]
+
+static var _chip: Shader             # 换好的那份，几间房共用，只编一回
 
 var main: Node3D
 var sheen: float = 0.42              ## 人身上反光多强，0 = 纯影子
@@ -24,6 +34,7 @@ var _gold: Color
 var _known: Dictionary[int, Array] = {}          # 敌人的编号 → 它身上的网格
 var _torn: Dictionary[int, int] = {}             # 正炸着毛边的材质（编号）→ 收到第几格了，0 = 还在挨
 var _worn: Array[MeshInstance3D] = []            # 主角身上照贴图画的那几块网格
+var _eyes: Array[Camera3D] = []                  # 拍他身影的那台，出门把空气还给它
 
 
 func _init(m: Node3D) -> void:
@@ -31,6 +42,7 @@ func _init(m: Node3D) -> void:
 	_gold = main.ink._gold.albedo_color
 	main.ink._gold.albedo_color = Color(STAR, _gold.a)
 	dress(main.hero.figure)
+	_break()
 	sweep()
 
 
@@ -81,6 +93,35 @@ func _coat(own: BaseMaterial3D, real: String) -> ShaderMaterial:
 		if q[1] != null:
 			m.set_shader_parameter(q[0], q[1])
 	return m
+
+
+## 主角碎开的片子换成这儿的黑。拍他身影的那台镜头只要一个轮廓，给它一份空的空气：不然它把雾、反光、暗缝全算一遍，倒下那一格白白慢一截。
+func _break() -> void:
+	var s: Node3D = main.get("shards")
+	if s == null:
+		return                               # 这份游戏里还没有碎开
+	for x: MeshInstance3D in s.find_children("*", "MeshInstance3D", true, false):
+		var m: ShaderMaterial = x.material_override as ShaderMaterial
+		if m == null or not m.shader.resource_path.ends_with("shards.gdshader"):
+			continue
+		if _chip == null:
+			_chip = Shader.new()
+			_chip.code = chips(m.shader.code)
+		_done.append([weakref(m), m.shader])
+		m.shader = _chip
+	for c: Camera3D in s.find_children("*", "Camera3D", true, false):
+		c.environment = Environment.new()
+		_eyes.append(c)
+
+
+## 灰模那份换掉几句。哪一句找不着了就原样还回去：那边改过，CHIPS 要跟着改，自检会报。
+static func chips(from: String) -> String:
+	var out: String = from
+	for q: Array in CHIPS:
+		if not q[0] in out:
+			return from
+		out = out.replace(q[0], q[1])
+	return out
 
 
 ## 扫一遍，把还是旧 shader 的换掉。每一格叫一次，很便宜：只看几个网格的材质。
@@ -165,5 +206,9 @@ func restore() -> void:
 			m.shader = q[1]
 	_done.clear()
 	_known.clear()
+	for c: Camera3D in _eyes:
+		if is_instance_valid(c):
+			c.environment = null
+	_eyes.clear()
 	if is_instance_valid(main) and is_instance_valid(main.ink):
 		main.ink._gold.albedo_color = _gold

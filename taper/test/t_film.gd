@@ -231,6 +231,12 @@ func run(t: Node) -> void:
 	m.again()
 	await t.ticks(6)
 	t.ok(m.foes().is_empty() and m.hero.figure.ink.shader != FLAT, "按 Z 重来，还是只有他一个人，料子还在")
+	# 主角碎开的片子。这份工程里还没有 fx/shards.gd 就先不查
+	var chips: Node3D = m.get("shards")
+	if chips != null:
+		var code: String = chips.sheet.material_override.shader.code
+		t.ok("discard" in code and not "into_mist" in code, "主角碎开的片子在这间是一块黑，不发灰（fx/shards.gdshader 改过的话，skin.gd 的 CHIPS 要跟着改）")
+		t.ok(chips.find_children("*", "Camera3D", true, false).all(func(c: Camera3D) -> bool: return c.environment != null), "拍他身影的那台不算这间的雾和反光")
 	# 主角的模型要是自己带着贴图，就一块网格一份料子：身子照他自己的黑，刀和线是真东西。拿三块箱子挂在他身上试
 	var bare: Array = m.hero.figure.find_children("*", "MeshInstance3D", true, false).filter(func(x: MeshInstance3D) -> bool:
 		var own: BaseMaterial3D = x.mesh.surface_get_material(0) as BaseMaterial3D
@@ -238,6 +244,8 @@ func run(t: Node) -> void:
 	t.ok(bare.is_empty(), "主角带法线图的网格都有切线，不然凹凸是反的", bare)
 	room.skin.restore()
 	var doll: Array[MeshInstance3D] = []
+	var one: Node3D = Node3D.new()           # 单独一副假的：他身上可能已经挂着新老两副真的
+	m.hero.figure.add_child(one)
 	for nm: String in ["body", "sword", "thread", "shell"]:
 		var x: MeshInstance3D = MeshInstance3D.new()
 		var own: StandardMaterial3D = StandardMaterial3D.new()
@@ -253,9 +261,9 @@ func run(t: Node) -> void:
 			x.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, BoxMesh.new().get_mesh_arrays())
 			x.mesh.surface_set_material(1, strap)
 		x.material_override = m.hero.figure.ink
-		m.hero.figure.add_child(x)
+		one.add_child(x)
 		doll.append(x)
-	room.skin.dress(m.hero.figure)
+	room.skin.dress(one)
 	room.skin.sweep()
 	var got: Array = doll.map(func(x: MeshInstance3D) -> Variant:
 		var c: ShaderMaterial = x.get_surface_override_material(0)
@@ -275,16 +283,19 @@ func run(t: Node) -> void:
 		x.set_meta("new", true)
 	room.skin.dress(m.hero.figure)
 	room.skin.sweep()
-	var shade: Array = m.hero.figure.find_children("*", "MeshInstance3D", true, false).filter(func(x: MeshInstance3D) -> bool: return not x in doll)
+	var parts: Array = m.hero.figure.find_children("*", "MeshInstance3D", true, false)
+	var shade: Array = parts.filter(func(x: MeshInstance3D) -> bool: return not x.has_meta("new"))
+	var fresh: Array = parts.filter(func(x: MeshInstance3D) -> bool: return x.has_meta("new"))
 	t.ok(not shade.is_empty() and shade.all(func(x: MeshInstance3D) -> bool: return x.material_override == m.hero.figure.ink), "新老两副身子都在的时候，老的还是一身黑影", shade.size())
-	t.ok(doll.all(func(x: MeshInstance3D) -> bool: return x.material_override == null and x.get_surface_override_material(0).shader == room.skin.COAT), "带记号的那几块照贴图画")
+	t.ok(fresh.size() >= doll.size() and fresh.all(func(x: MeshInstance3D) -> bool: return x.material_override == null and x.get_surface_override_material(0).shader == room.skin.COAT), "带记号的那几块照贴图画", fresh.size())
 	# 出了这间，全换回去
 	m.enter_room("grey")
 	await t.put(0.0)
-	t.ok(doll.all(func(x: MeshInstance3D) -> bool: return x.material_override == m.hero.figure.ink and x.get_surface_override_material(0) == null), "出了试验房，带贴图的也变回一身黑影")
-	for x: MeshInstance3D in doll:
-		x.free()
+	t.ok(fresh.all(func(x: MeshInstance3D) -> bool: return x.material_override == m.hero.figure.ink and x.get_surface_override_material(0) == null), "出了试验房，带贴图的也变回一身黑影")
+	one.free()
 	t.ok(m.hero.figure.ink.shader == FLAT, "出了试验房，主角的材质换回原样")
+	if chips != null:
+		t.ok(chips.sheet.material_override.shader == load("res://fx/shards.gdshader") and chips.find_children("*", "Camera3D", true, false).all(func(c: Camera3D) -> bool: return c.environment == null), "出了试验房，碎开的片子也换回去")
 	t.ok(m.hud.help == helped, "按键说明也还原了")
 	t.ok([vp.scaling_3d_scale, vp.msaa_3d, vp.screen_space_aa, vp.use_taa, vp.positional_shadow_atlas_size, m.cam.attributes, m.ink._gold.albedo_color, Engine.max_fps] == before, "渲染的开关也都还原了")
 	m.picks = real
