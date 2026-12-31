@@ -7,11 +7,12 @@
   {"live": "basin", "at": [3.05, 0, -0.75], "models": "@MODELS@", "tex": "@TEX@", "wet": 0.35}
  ],
  "shots": [
-  {"name": "basin_play", "at": [-2.2, 0, 0], "hero": [-1.3, 0.1], "hero_y": -0.18, "size": [1920, 1080], "foot": 0.42, "beat": 1, "lamp": [2.686, 1.262, -0.635], "haze": [-0.9, 0.0, -3.6], "halo": 0.0, "rain": true, "rain_back": true, "wait": 34, "lamp_size": 0.02, "lamp_power": 2.2},
-  {"name": "basin_n", "view": 2.6, "at": [2.7, 0, -0.75], "size": [1500, 1200], "foot": 0.14, "beat": 1, "lamp": [2.686, 1.262, -0.635], "haze": [-0.9, 0.0, -3.6], "halo": 0.0, "wait": 24, "lamp_size": 0.02, "lamp_power": 2.2},
+  {"name": "basin_play", "at": [-2.2, 0, 0], "hero": [-1.3, 0.1], "hero_y": -0.18, "size": [1920, 1080], "foot": 0.42, "beat": 1, "lamp": [2.686, 1.262, -0.635], "halo": 0.0, "rain": true, "rain_back": true, "wait": 34, "lamp_size": 0.02, "lamp_power": 2.2, "lamp_fog": 0.0, "haze": [0, 0, 200]},
+  {"name": "basin_n", "view": 2.6, "at": [2.7, 0, -0.75], "size": [1500, 1200], "foot": 0.14, "beat": 1, "lamp": [2.686, 1.262, -0.635], "halo": 0.0, "wait": 24, "lamp_size": 0.02, "lamp_power": 2.2, "lamp_fog": 0.0, "haze": [0, 0, 200]},
   {"name": "basin_off", "view": 2.6, "at": [2.7, 0, -0.75], "size": [1500, 1200], "foot": 0.14, "beat": 0, "wait": 24},
   {"name": "basin_black", "at": [-2.2, 0, 0], "hero": [-1.3, 0.1], "hero_y": -0.18, "size": [1920, 1080], "foot": 0.42, "beat": 1, "black": true, "wait": 8},
-  {"name": "basin_q", "at": [1.2, 0, 0], "hero": [-0.6, 0.1], "hero_y": -0.1, "size": [960, 540], "foot": 0.34, "beat": 1, "lamp": [2.686, 1.262, -0.635], "haze": [-0.9, 0.0, -3.6], "halo": 0.0, "rain": true, "rain_back": true, "wait": 24, "lamp_size": 0.02, "lamp_power": 2.2, "view": 6.0},
-  {"name": "basin_q2", "at": [2.45, 0, -0.75], "hero_y": -0.1, "size": [956, 600], "foot": 0.12, "beat": 1, "lamp": [2.686, 1.262, -0.635], "haze": [-0.9, 0.0, -3.6], "halo": 0.0, "rain": true, "rain_back": true, "wait": 24, "lamp_size": 0.02, "lamp_power": 2.2, "view": 2.5}
+  {"name": "basin_q2", "at": [2.45, 0, -0.75], "hero_y": -0.1, "size": [956, 600], "foot": 0.12, "beat": 1, "lamp": [2.686, 1.262, -0.635], "halo": 0.0, "rain": true, "rain_back": true, "wait": 24, "lamp_size": 0.02, "lamp_power": 2.2, "view": 2.5, "lamp_fog": 0.0, "haze": [0, 0, 200]},
+  {"name": "basin_q", "at": [-2.2, 0, 0], "hero": [-1.3, 0.1], "hero_y": -0.18, "size": [960, 540], "foot": 0.42, "beat": 1, "lamp": [2.686, 1.262, -0.635], "halo": 0.0, "rain": true, "rain_back": true, "wait": 16, "lamp_size": 0.02, "lamp_power": 2.2, "lamp_fog": 0.0, "haze": [0, 0, 200]},
+  {"name": "basin_q0", "at": [-2.2, 0, 0], "hero": [-1.3, 0.1], "hero_y": -0.18, "size": [960, 540], "foot": 0.42, "beat": 0, "rain": true, "rain_back": true, "wait": 16}
  ]
 }

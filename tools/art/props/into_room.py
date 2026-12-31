@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""把要用脚本装的家什（灯、晾着的布、歇着的背架、接漏的一溜、石轮、挂着的箱子）整套放进新工程的 taper/rooms/film/：模型、贴图、脚本、着色器一次放好。普通的件用房间那条串的 tools/taper/film/take.py 就行，不用这个。
+"""把要用脚本装的家什（灯、晾着的布、歇着的背架、接漏的一溜、石轮、挂着的箱子、吊板）整套放进新工程的 taper/rooms/film/：模型、贴图、脚本、着色器一次放好。普通的件用房间那条串的 tools/taper/film/take.py 就行，不用这个。
 
 用法：
     python3 tools/art/props/into_room.py dry lamp --to <仓库的那份拷贝>        dry = 晒坪的布连三根木桩，lamp = 吊着的、立着的两盏灯，
-                                                                            rest = 蒙着毯子的背架，leak = 接漏的一溜，wheel = 石轮，hung = 挂在崖外的箱子
+                                                                            rest = 蒙着毯子的背架，leak = 接漏的一溜，wheel = 石轮，hung = 挂在崖外的箱子，
+                                                                            jar = 枯灰岗的破缸灯，basin = 吊桥桥头的铜盆灯，sling = 修栈道的吊板
     …… --lib <文件夹>                                                      从哪儿拿，里头要有 模型/ 和 贴图/；不写就是云端的资产库
 放完让引擎导入一遍：godot --headless --path taper --import
 然后照 stage/ 里那一份脚本开头写的那几行摆。
@@ -22,6 +23,9 @@ KITS = {
     'leak': dict(models=['zc_leak_pot', 'zc_leak_mortar', 'zc_leak_drawer', 'zc_leak_basin', 'zc_leak_base', 'zc_leak_bowl', 'zc_leak_cord'], moves=[], fine=[], script=['leak.gd', 'drop.gd'], shade=['drop.gdshader', 'pool.gdshader', 'run.gdshader']),
     'wheel': dict(models=['zc_wheel_grind', 'zc_wheel_grind_stone', 'zc_wheel_grind_tread', 'zc_wheel_grind_rod', 'zc_wheel_grind_pot'], moves=[], fine=[], script=['wheel.gd', 'drop.gd'], shade=['drop.gdshader']),
     'hung': dict(models=['zc_trunk_hung', 'zc_trunk_snag'], moves=[], fine=[], script=['hung.gd', 'drop.gd'], shade=['drop.gdshader']),
+    'jar': dict(models=['zc_lamp_jar'], moves=[], fine=['zc_lamp_jar_glow.png'], script=['lamp_open.gd'], shade=['lamp_glow.gdshader', 'lamp_air.gdshader', 'lamp_flame.gdshader']),
+    'basin': dict(models=['zc_lamp_basin'], moves=[], fine=['zc_lamp_basin_glow.png'], script=['lamp_open.gd'], shade=['lamp_glow.gdshader', 'lamp_air.gdshader', 'lamp_flame.gdshader']),
+    'sling': dict(models=['zc_sling_board', 'zc_sling_pin', 'zc_sling_rope'], moves=[], fine=[], script=['sling.gd'], shade=[]),
 }
 
 

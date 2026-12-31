@@ -1,0 +1,17 @@
+{
+ "land": {"tex": "@STOCK@/tex", "path": false, "bank": false, "back": false, "water": -0.6, "water_z": [-40, 18]},
+ "items": [
+  {"glb": "@LIB@/模型/zc_dock_root.glb", "tex": "@LIB@/贴图", "at": [-6.6, 0, 0], "damp": 1, "wet": 0.45},
+  {"glb": "@LIB@/模型/zc_dock_end.glb", "tex": "@LIB@/贴图", "at": [-0.6, 0, 0], "damp": 1, "wet": 0.45},
+  {"glb": "@LIB@/模型/zc_boat_ferry.glb", "tex": "@LIB@/贴图", "at": [-0.4, -0.6, 2.2], "damp": 1, "wet": 0.45},
+  {"glb": "@LIB@/模型/zc_pile_row.glb", "tex": "@LIB@/贴图", "at": [6.4, -0.6, -0.3], "damp": 1, "wet": 0.45},
+  {"glb": "@MODELS@/zc_call_iron.glb", "tex": "@TEX@", "at": [-7.75, 0, -0.55], "damp": 1, "wet": 0.5}
+ ],
+ "shots": [
+  {"name": "iron_play", "hero": [-6.2, 0.1], "rain": true, "rain_back": true, "wait": 28, "at": [-3.6, 0, 0], "foot": 0.34, "size": [1920, 1080]},
+  {"name": "iron_n", "view": 2.7, "at": [-7.55, 0, -0.55], "foot": 0.12, "size": [1200, 1000], "wait": 22},
+  {"name": "iron_nn", "view": 0.95, "at": [-7.45, 0.98, -0.55], "foot": 0.0, "size": [1000, 900], "wait": 12},
+  {"name": "iron_black", "hero": [-6.2, 0.1], "black": true, "dof": false, "at": [-3.6, 0, 0], "foot": 0.34, "size": [1920, 1080], "wait": 8},
+  {"name": "iron_nq", "view": 2.7, "at": [-7.55, 0, -0.55], "foot": 0.12, "size": [780, 860], "wait": 12}
+ ]
+}
