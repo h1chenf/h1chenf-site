@@ -1377,13 +1377,23 @@ func _take_hit(from_x: float, dmg: int, broke: bool, f: Foe) -> void:
 		_die()
 
 
-## 血没了：人碎成影屑（main 那边撒），这里只管让他不见、不动。
+## 血没了：人碎开（main 交给 fx/shards.gd），这里只管不动了。碎之前的样子还要拍一张，所以不在这儿藏他。
 func _die() -> void:
 	dead = true
 	velocity = Vector3.ZERO
 	stop = 0
-	figure.visible = false
+	figure.position = Vector3(0.0, figure.up, 0.0)          # 半空断了招，身子抬上去了，画着的人还在原处
 	died.emit()
+
+
+## 画着的他正往哪边走多快（米每秒）：看上两格。
+func going() -> Vector2:
+	return Vector2(_now_at.x - _was_at.x, _now_at.y - _was_at.y) * TICK
+
+
+## 刚挨的那一下把他往哪边推：1 右、-1 左、0 没有。
+func blown() -> float:
+	return signf(_push)
 
 
 # ---------------- 画 ----------------

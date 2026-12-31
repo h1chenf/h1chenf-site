@@ -61,7 +61,7 @@ bash tools/taper/pack.sh /tmp/out 第一章    # 出 /tmp/out/烛城_第一章�
 | `hero/data/` | 模型、每格的骨架、招式表、第几格响什么。都是工具出的，别手改。每招用新版还是旧版写在 `tools/taper/pick_moves.py`，它从动作总包里挑，脚落在哪、第几格响什么跟着一起重算 |
 | `foes/` | 敌人都从 `foe.gd` 长出来。`body.gd`、`tiers.gd` 是挨打的身体和四级反应；`crane/` 是濡墨鹤，它的模型和动作由 `tools/art/blender/ruomohe/engine_pack.py` 导出；`tailor/` 是裁缝，怎么打在 `act1.gd`，动作由 `tools/art/blender/boss_tailor/bake_act1.py` 导出；`waver/` 是落壁影，打法在 `waver.gd`，黑剪影每一格现画，在 `look.gd` |
 | `mind/` | BOSS、精英共用的脑子，接法见 `说明.md` |
-| `fx/` | 溅开的墨、金芒、引线 |
+| `fx/` | 溅开的墨、金芒、引线；`shards.gd` 是主角碎开：碎的那一格把他的身影拍下来，印在裂好了的平面上散开，不认模型 |
 | `lab/` | 练功房 |
 | `ui/` | 打架时的血条（`blood.gd`）和 BOSS 的针脚（`stitches.gd`）；不会的键写在脚底下的教学提示（`teach.gd`）；按键说明；标题（`title.gd`）、停住（`pause.gd`）、设置（`options.gd`）三页，都从 `page.gd` 长出来；地图（`map.gd`）。`ui/data/` 里的料子是 `tools/taper/ui_cloth.py` 画的，`ui/map/` 里的是 `tools/taper/map/draw/` 画的，`ui/menu/` 里的字体、窗、笔画是 `tools/taper/menu/` 做的，都别手改；地图上加一间房、菜单上换字体改窗，照那两处的 `读我.md` |
 | `test/` | 自检，一条一个 `t_<名字>.gd`；`bot.gd` 是打鹤的假人，`bench.gd` 量帧（`-- --bench=30`，要能渲染） |

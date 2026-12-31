@@ -169,7 +169,7 @@
   "shore_eaves": {
    "rain": "eaves",
    "rain_db": -2,
-   "step": "dry",
+   "step": "wet",
    "beds": {
     "water": -3.2
    }

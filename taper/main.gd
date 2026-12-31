@@ -22,6 +22,7 @@ const Lamps: GDScript = preload("res://world/lamps.gd")
 const Hero: GDScript = preload("res://hero/hero.gd")
 const FollowCam: GDScript = preload("res://camera/follow_cam.gd")
 const Ink: GDScript = preload("res://fx/ink.gd")
+const Shards: GDScript = preload("res://fx/shards.gd")
 const Thread_: GDScript = preload("res://fx/thread.gd")
 const Sweep: GDScript = preload("res://ui/sweep.gd")
 const Hud: GDScript = preload("res://ui/hud.gd")
@@ -50,6 +51,7 @@ var room_id: String = ""
 var hero: CharacterBody3D
 var cam: Camera3D
 var ink: Ink
+var shards: Shards
 var thread: Thread_
 var hud: Hud
 var pause: Pause
@@ -104,12 +106,13 @@ func _ready() -> void:
 	hero = Hero.new()
 	cam = FollowCam.new()
 	ink = Ink.new()
+	shards = Shards.new()
 	thread = Thread_.new()
 	thread.hero = hero
 	sound = Sound.new()
 	sound.add_to_group("sound")
 	hero.sound = sound
-	for n: Node in [hero, cam, ink, thread, sound]:
+	for n: Node in [hero, cam, ink, shards, thread, sound]:
 		add_child(n)
 	cam.current = true
 	cam.add_to_group("cam")
@@ -222,6 +225,7 @@ func _open(id: String) -> void:
 	hero.figure.soles.ground = room
 	cam.room = room
 	ink.ground = room.height
+	shards.ground = room.height
 	for l: Node3D in lamps():
 		l.be(l.id in save.lit)
 
@@ -357,6 +361,7 @@ func _people() -> void:
 func _begin() -> void:
 	hud.reset(_fall >= 0)
 	ink.clear()
+	shards.clear()
 	cam.snap()
 	_slow = 0
 	won = -1
@@ -494,6 +499,7 @@ func _act() -> void:
 ## 人以外的：墨点跟着慢，镜头、血条和黑场照原速走。
 func _around(rate: float) -> void:
 	ink.step(rate)
+	shards.step(rate)
 	thread.step()
 	cam.step(1.0 / 60.0)
 	hud.step()
@@ -733,7 +739,7 @@ func _on_died() -> void:
 		save.die()
 	picks.add("倒下")
 	picks.save()
-	ink.shatter(hero.position, hero.facing)
+	shards.shatter(hero.figure, cam, hero.blown(), hero.going())
 
 
 ## 醒来以后血一共几格。
