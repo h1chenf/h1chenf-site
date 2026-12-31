@@ -87,6 +87,9 @@ SETS = {
     'zc_under_b': dict(size=2048, rays=6, pieces=[
         dict(src='under_b', reach=0.10, faces=8000, dense=NEAR, step=0.036, far=2.0, careful=True, see=SEE, rain=(200000, 0.034, 800, 0.998)),
     ]),
+    'zc_under_c': dict(size=2048, rays=6, pieces=[
+        dict(src='under_c', reach=0.10, faces=10000, dense=NEAR, step=0.036, far=2.0, careful=True, see=SEE, rain=(220000, 0.034, 800, 0.998)),
+    ]),
     'zc_back_a': dict(size=2048, rays=6, pieces=[
         dict(src='back_a', reach=0.25, faces=9000, dense=NEAR, step=0.075, far=4.0, careful=True, see=SEE, rain=(200000, 0.060, 700, 0.998)),
     ]),

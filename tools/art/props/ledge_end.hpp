@@ -56,10 +56,13 @@ static float base(v3 p) {
 	d += 0.030f * chips(p * V(0.8f, 1.5f, 0.9f), 0.90f, 21) + 0.026f * fbm(p * 0.8f, 2, 77);
 	return d;
 }
+#ifndef TOP_RAIN
+#define TOP_RAIN 1.0f
+#endif
 static float fresh(v3 p) { return step01(0.14f, 0.02f, gone(p)) * step01(-0.35f, 0.1f, gn(p * 0.9f, 91)); }
 extern "C" void prepare() {
 	EDGE = 0.75f; SHUT = 0.07f;
-	hew(BOX, {0.024f, 0.0095f, 1.7f, 500, 0.0008f, 0.070f, 1.0f}, base, [](v3 p, v3 n) { return step01(-0.05f, 0.40f, n.y) * (1 - 0.8f * fresh(p)); });      // 栈道和上头的崖挡着雨，立着的面淋不着：只刻朝天的面
+	hew(BOX, {0.024f, 0.0095f, 1.7f, 500, 0.0008f, 0.070f, 1.0f}, base, [](v3 p, v3 n) { return TOP_RAIN * step01(-0.05f, 0.40f, n.y) * (1 - 0.8f * fresh(p)); });      // 栈道和上头的崖挡着雨，立着的面淋不着：只刻朝天的面。斜着十来度、露在外头的石板面要把 TOP_RAIN 写小，不然满面一道道细沟，像木板
 }
 // ==== 往下只管细处和颜色，改了不用重新淋雨 ====
 static float body(v3 p) { return G.at(p); }
