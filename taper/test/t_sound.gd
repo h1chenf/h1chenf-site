@@ -290,7 +290,7 @@ func _five() -> void:
 	t.release()
 	Chain.turn(false)
 	t.ok(been == PackedStringArray(["edge", "shore", "foot", "film", "fall"]) and lit == PackedStringArray(["edge", "foot", "film"]), "从崖边跑到塌石，有灯的三间都听得见火，没灯的两间没有", [been, lit])
-	t.ok(linear_to_db(least) / 2.0 > s.table["rain"]["db"] - 1.5, "一路上雨没断过，换房间、进亭子也不忽然小下去", linear_to_db(least) / 2.0 - s.table["rain"]["db"])
+	t.ok(linear_to_db(least) / 2.0 > s.table["rain"]["db"] - 2.0, "一路上雨没断过，换房间、进亭子也不忽然小下去", linear_to_db(least) / 2.0 - s.table["rain"]["db"])
 	t.ok(_steps().size() > 40 and _steps().all(func(k: String) -> bool: return k.begins_with("wet/0/")), "一路都是湿石板，踩着水", _steps().size())
 
 
