@@ -101,8 +101,9 @@ static float quarry(v3 p) {
 	float a = oa > 0.30f ? oa : std::fmax(tiers(p, w, TA, 3, 0), oa), b = ob > 0.30f ? ob : std::fmax(tiers(p, w, TB, 2, 1), ob), c = oc > 0.34f ? oc - 0.02f : std::fmin(tiers(p, w, TC, 3, 2), raw_(p));
 	float d = std::fmin(std::fmin(a, b), c) + grain;
 	// 低处两道台子：揭到这一层停的
-	const float s1 = smax(boxy(w, V(2.26f, -2.0f, -0.5f), V(5.40f, 0.605f - 0.010f * (w.x - 3.8f), 1.440f + 0.05f * gn(V(p.x * 0.9f, 0, 0), 4141))), 0.45f * (w.z - 1.30f) + 0.62f * (2.40f - w.x), 0.02f) + 0.8f * grain;
-	const float s2 = boxy(w, V(4.980f + 0.46f * step01(0.70f, 0.52f, w.y + 0.03f * gn(V(p.x * 3.0f, 0.5f, 0.5f), 4208)), -2.0f, -0.5f), V(7.05f - 0.10f * (1.2f - w.y), 1.185f + 0.012f * (w.x - 6.0f), 1.500f + 0.04f * gn(V(p.x * 0.9f, 3.0f, 0), 4142))) + 0.8f * grain;
+	const float s1 = smax(boxy(w, V(2.26f, -2.0f, -0.5f), V(5.44f + 0.11f * gn(V(w.y * 2.3f, 0.5f, 0.5f), 4209) + 0.04f * gn(V(w.y * 8.0f, 0.5f, 0.5f), 4210), 0.605f - 0.010f * (w.x - 3.8f), 1.440f + 0.05f * gn(V(p.x * 0.9f, 0, 0), 4141))), 0.45f * (w.z - 1.30f) + 0.62f * (2.40f - w.x), 0.02f) + 0.8f * grain;
+	// 两道台子咬在一起，脸也接平了：当中原先露着一道从上到下的直缝
+	const float s2 = boxy(w, V(4.980f + 0.30f * step01(0.70f, 0.52f, w.y + 0.03f * gn(V(p.x * 3.0f, 0.5f, 0.5f), 4208)), -2.0f, -0.5f), V(7.05f - 0.10f * (1.2f - w.y), 1.185f + 0.012f * (w.x - 6.0f), 1.440f + 0.060f * step01(5.35f, 6.10f, w.x) + 0.04f * gn(V(p.x * 0.9f, 3.0f, 0), 4142))) + 0.8f * grain;
 	d = std::fmin(d, std::fmin(s1, s2));
 	// 没起出来的那块：后头、左边、右边的槽都开好了，一拃来宽，底下还连着
 	float half = boxy(w, V(3.060f + 0.05f * (w.y - 0.9f), 0.40f, 0.690f), V(4.945f - 0.07f * (w.y - 0.9f), 1.225f + 0.022f * (w.x - 3.9f), 1.290f + 0.02f * (w.x - 4.0f))) + 0.7f * grain;
