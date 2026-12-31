@@ -1,168 +1,43 @@
-diff --git a/taper/rooms/edge/edge_set.gd b/taper/rooms/edge/edge_set.gd
-index c14eac4b..059aba2c 100644
---- a/taper/rooms/edge/edge_set.gd
-+++ b/taper/rooms/edge/edge_set.gd
-@@ -70,7 +70,7 @@ func _models() -> void:
- 			for k: String in PALE.get(n, {}):
- 				(m.material_override as ShaderMaterial).set_shader_parameter(k, PALE[n][k])
- 	for q: Array in [["zc_brow_a", Vector3(-11.0, 0.0, 0.0)], ["zc_brow_b", Vector3(-5.0, 0.0, 0.0)], ["zc_far_a", Vector3(19.85, -3.2, -15.0)], ["zc_far_b", FAR_B]]:
--		if not ResourceLoader.exists("%smodels/%s.glb" % [Kit.DIR, q[0]]):
-+		if not ResourceLoader.exists("%smodels/%s.glb" % [Kit.DIR, q[0]]) or (q[0] == "zc_far_b" and OS.has_environment("NOFAR")):
- 			continue
- 		var big: Node3D = kit.whole(q[0], -1.0, {"lift": 0.7} if q[0] == "zc_brow_b" else {})          # 凹口里那两块大石面压暗，不然看得出是平板
- 		big.position = q[1]
-diff --git a/taper/rooms/fall/fall_set.gd b/taper/rooms/fall/fall_set.gd
-index ca94846c..7ba5f6bb 100644
---- a/taper/rooms/fall/fall_set.gd
-+++ b/taper/rooms/fall/fall_set.gd
-@@ -36,6 +36,12 @@ func _models() -> void:
- 		add_child(near)
- 		for m: MeshInstance3D in near.find_children("*", "MeshInstance3D", true, false):
- 			var n: String = str(m.name)
-+			if n == "mud" and OS.has_environment("NOFAR") and ResourceLoader.exists(Kit.DIR + "models/zc_shore_g.glb"):
-+				m.queue_free()
-+				continue
-+			if n == "cliff_far" and OS.has_environment("NOFAR"):
-+				m.queue_free()
-+				continue
- 			if (n.begins_with("slab") or n == "wet") and ResourceLoader.exists(Kit.DIR + "models/zc_fall_a.glb"):
- 				m.queue_free()                   # 正式的塌石到了，占位的石板不要
- 				continue
-@@ -47,7 +53,7 @@ func _models() -> void:
- 				(m.material_override as ShaderMaterial).set_shader_parameter(k, PALE[n][k])
- 	if ResourceLoader.exists(Kit.DIR + "models/zc_fall_a.glb"):
- 		# 它右头齐齐断在 x 11.5，镜头往右让的时候会露出一条直边：后头再叠一块一样的，高一点，把断口接过去
--		for at: Vector3 in [Vector3(0.1, 0.0, 0.0), Vector3(10.4, 4.6, -5.0)]:
-+		for at: Vector3 in ([Vector3(0.1, 0.0, 0.0)] if OS.has_environment("NOFAR") else [Vector3(0.1, 0.0, 0.0), Vector3(10.4, 4.6, -5.0)]):
- 			var heap: Node3D = kit.whole("zc_fall_a")
- 			heap.position = at
- 			add_child(heap)
-@@ -66,6 +72,8 @@ func _models() -> void:
- 
- 
- func _rocks() -> Array[Array]:
-+	if OS.has_environment("NOFAR"):
-+		return []
- 	return [["zc_rock_ramp", "", Vector3(8.2, -0.66, 3.7), Vector3(180, 0, 0), 1.5]]
- 
- 
-diff --git a/taper/rooms/film/dress.gd b/taper/rooms/film/dress.gd
-index 013bfc8e..0c6ec6b3 100644
---- a/taper/rooms/film/dress.gd
-+++ b/taper/rooms/film/dress.gd
-@@ -17,7 +17,7 @@ const ROPE: Dictionary = {"as": "rope", "wet": 0.45}         # 吊桥、栈道
- 
- const KINDS: Dictionary[String, Dictionary] = {
- 	# 崖壁和水岸
--	"zc_brow": ROCK, "zc_cliff": ROCK, "zc_fall_a": ROCK, "zc_lean": ROCK, "zc_shore": ROCK, "zc_toe": ROCK,          # zc_fallen_… 是倒树，不是石头
-+	"zc_brow": ROCK, "zc_cliff": ROCK, "zc_fall_a": ROCK, "zc_fall_b": ROCK, "zc_lean": ROCK, "zc_shore": ROCK, "zc_toe": ROCK,          # zc_fallen_… 是倒树，不是石头
- 	"zc_cliff_h": {"wet": 0.5, "grain_bump": 0.7, "grain_tone": 0.55}, "zc_mouth": {"wet": 0.5, "grain_bump": 0.7, "grain_tone": 0.55},
- 	"zc_far": {"wet": 0.6, "grain_bump": 0.7, "grain_tone": 0.55, "shadow": false},
- 	"zc_back": {"wet": 0.4, "shadow": false}, "zc_under": {"wet": 0.6, "shadow": false},
 diff --git a/taper/rooms/film/set.gd b/taper/rooms/film/set.gd
-index 320e0031..bb180cf7 100644
+index 97220f07..8821df2a 100644
 --- a/taper/rooms/film/set.gd
 +++ b/taper/rooms/film/set.gd
 @@ -78,6 +78,7 @@ func build() -> void:
  	kit = Kit.new()
  	_air()
  	_models()
-+	_newfar()
++	_try()
  	_scans()
  	_plants()
  	_water()
-@@ -817,3 +818,36 @@ func _shader(code: String) -> Shader:
+@@ -864,3 +865,30 @@ func _shader(code: String) -> Shader:
  		s.code = code
  		_made[code] = s
  	return _made[code]
 +
 +
-+## 只在自己抄出来的这份里：照 NEWFAR 指的那份清单，把新做的远山、石头放进来看
-+func _newfar() -> void:
++## 只在自己抄出来的这份里：先把 HIDE 里点了名的件拿掉（逗号隔开），再照 NEWFAR 指的那份清单把新件摆进来看
++func _try() -> void:
++	for n: String in OS.get_environment("HIDE").split(",", false):
++		for c: Node in get_children():
++			if c.name.begins_with(n):
++				c.queue_free()
 +	if not OS.has_environment("NEWFAR"):
 +		return
 +	var list: Array = JSON.parse_string(FileAccess.get_file_as_string(OS.get_environment("NEWFAR")))
 +	var who: String = str((get_script() as Script).resource_path.get_file().get_basename())
 +	for one: Variant in list:
 +		var q: Dictionary = one
-+		if str(q["room"]) + "_set" != who or not ResourceLoader.exists("%smodels/%s.glb" % [Kit.DIR, str(q["name"])]):
++		if str(q["room"]) + "_set" != who or not _have(str(q["name"])):
 +			continue
-+		var big: Node3D = kit.whole(str(q["name"]), float(q.get("wet", -1.0)), {"lift": float(q.get("lift", 1.0))})
-+		var at: Array = q["at"]
-+		big.position = Vector3(float(at[0]), float(at[1]), float(at[2]))
-+		add_child(big)
-+		var pale: Dictionary = q.get("pale", {})
-+		for m: MeshInstance3D in big.find_children("*", "MeshInstance3D", true, false):
-+			if pale.is_empty():
-+				if q.get("near", false):
-+					m.layers = L_TWIG
-+				elif q.get("step", true):
-+					m.layers |= L_STEP
-+				continue
-+			m.layers = L_FAR
-+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-+			for i: int in m.mesh.get_surface_count():
-+				var mist: ShaderMaterial = m.get_surface_override_material(i).duplicate() as ShaderMaterial
-+				mist.shader = load("res://rooms/film/shade/surface_uvfar.gdshader") as Shader
-+				for k: String in pale:
-+					var v: Variant = pale[k]
-+					mist.set_shader_parameter(k, Vector2(float((v as Array)[0]), float((v as Array)[1])) if v is Array else float(v))
-+				m.set_surface_override_material(i, mist)
-diff --git a/taper/rooms/foot/foot_set.gd b/taper/rooms/foot/foot_set.gd
-index 36d82942..32db1d33 100644
---- a/taper/rooms/foot/foot_set.gd
-+++ b/taper/rooms/foot/foot_set.gd
-@@ -43,6 +43,12 @@ func _models() -> void:
- 	add_child(near)
- 	for m: MeshInstance3D in near.find_children("*", "MeshInstance3D", true, false):
- 		var n: String = str(m.name)
-+		if n in ["bank", "mud"] and OS.has_environment("NOFAR") and ResourceLoader.exists(Kit.DIR + "models/zc_shore_d.glb"):
-+			m.queue_free()
-+			continue
-+		if n == "cliff" and OS.has_environment("NOFAR"):
-+			m.queue_free()
-+			continue
- 		m.material_override = _mat(PARTS.get(n, PARTS["bank"]), false)
- 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if n in ["wall_low", "wall_high", "beam"] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
- 		if n == "cliff":
-@@ -70,7 +76,13 @@ func _models() -> void:
- 
- 
- func _rocks() -> Array[Array]:
--	return STONES
-+	if not OS.has_environment("NOFAR"):
-+		return STONES
-+	var keep: Array[Array] = []
-+	for q: Array in STONES:
-+		if not str(q[0]).begins_with("zc_rock_") and not (q[1] == "_rock11" and (q[2] as Vector3).x > 10.0):
-+			keep.append(q)
-+	return keep
- 
- 
- ## 水边、水里那几块要黑到底：逆光不照它们，不然湿石头顶上一片白，抢灯。
-diff --git a/taper/rooms/shore/shore_set.gd b/taper/rooms/shore/shore_set.gd
-index 880046ba..96516915 100644
---- a/taper/rooms/shore/shore_set.gd
-+++ b/taper/rooms/shore/shore_set.gd
-@@ -36,6 +36,12 @@ func _models() -> void:
- 		add_child(near)
- 		for m: MeshInstance3D in near.find_children("*", "MeshInstance3D", true, false):
- 			var n: String = str(m.name)
-+			if n == "under" and OS.has_environment("NOFAR") and ResourceLoader.exists(Kit.DIR + "models/zc_shore_f.glb"):
-+				m.queue_free()
-+				continue
-+			if n == "cliff_left" and OS.has_environment("NOFAR"):
-+				m.queue_free()
-+				continue
- 			m.material_override = _mat(PARTS[n], false)
- 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
- 			if n == "under":
-@@ -46,6 +52,8 @@ func _models() -> void:
- 				for k: String in PALE:
- 					(m.material_override as ShaderMaterial).set_shader_parameter(k, PALE[k])
- 	for q: Array in THINGS:
-+		if str(q[0]) == "zc_stone:b" and OS.has_environment("NOFAR") and ResourceLoader.exists(Kit.DIR + "models/zc_shore_f.glb"):
-+			continue
- 		var one: PackedStringArray = (q[0] as String).split(":")          # “模型:哪一块”是一套里只拿一块；大石头各带一块挡光的粗壳，要整件拿
- 		var m: Node3D = kit.scan(one[0], one[1], -1.0, q[4]) if one.size() > 1 else kit.whole(one[0], -1.0, q[4])
- 		if m == null:
++		var v: Array = q["at"]
++		var at: Vector3 = Vector3(float(v[0]), float(v[1]), float(v[2]))
++		if q.has("pale"):
++			var pale: Dictionary = q["pale"]
++			for k: String in pale:
++				pale[k] = Vector2(float((pale[k] as Array)[0]), float((pale[k] as Array)[1])) if pale[k] is Array else float(pale[k])
++			_hill(str(q["name"]), at, pale)
++		elif q.get("near", false):
++			_toe(str(q["name"]), at)
++		else:
++			_bank(str(q["name"]), at)
