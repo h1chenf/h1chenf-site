@@ -4,6 +4,7 @@
 #include "core.hpp"
 #define FLOOR_Y -4.20f
 static const box BOX = {{-3.60f, -4.20f, -3.00f}, {5.55f, 11.80f, 0.98f}};
+#define SIDE_U 0.42f
 #include "cliff.hpp"
 #include "scan.hpp"
 
@@ -13,7 +14,7 @@ static float bed(v3 p) { return dot(LAY, p) + 0.07f * gn(p * 0.6f, 71) + 0.015f 
 static const plane A_[] = { thru(V(-0.962f, 0.262f, 0.06f), V(-0.80f, 0.0f, 0.0f)), thru(V(-0.26f, 0.0f, 0.965f), V(0.55f, 2.0f, 0.0f)), thru(V(0.42f, -0.02f, 0.905f), V(0.55f, 2.0f, 0.0f)) };
 static const plane TEETH = thru(V(0.965f, -0.205f, 0.17f), V(1.90f, 0.0f, 0.0f));
 // 左边那片：薄，往里退三十公分，顶上斜着断掉
-static const plane B_[] = { thru(V(-0.975f, 0.120f, 0.18f), V(-1.95f, 0.0f, -0.3f)), thru(V(0.985f, -0.045f, 0.03f), V(-0.84f, 0.0f, -0.4f)), thru(V(-0.16f, 0.02f, 0.985f), V(-1.3f, 2.0f, -0.36f)), thru(V(-0.52f, 0.85f, 0.10f), V(-0.90f, 5.25f, -0.8f)) };
+static const plane B_[] = { thru(V(-0.975f, 0.120f, 0.18f), V(-1.95f, 0.0f, -0.3f)), thru(V(0.985f, -0.045f, 0.03f), V(-0.84f, 0.0f, -0.4f)), thru(V(-0.16f, 0.02f, 0.985f), V(-1.3f, 2.0f, -0.36f)), thru(V(-0.26f, 0.96f, 0.10f), V(-0.90f, 4.70f, -0.8f)) };
 static const plane B2_[] = { thru(V(-0.975f, 0.090f, 0.18f), V(-2.62f, 0.0f, -0.7f)), thru(V(-0.20f, 0.05f, 0.975f), V(-2.2f, 1.0f, -0.62f)), thru(V(-0.60f, 0.78f, 0.18f), V(-2.30f, 1.95f, -0.9f)) };      // 再往左一小级，只到膝盖上头两米
 static const plane FOOT_[] = { thru(V(-0.955f, 0.24f, 0.16f), V(-2.75f, -0.6f, -0.4f)), thru(V(0.93f, 0.30f, 0.20f), V(2.35f, -0.6f, -0.4f)), thru(V(0.03f, 0.16f, 0.985f), V(0.0f, -1.0f, 0.02f)), thru(V(0.10f, 1.0f, 0.12f), V(0.0f, -0.35f, -0.4f)) };      // 脚：桥板底下并成一整块
 static float mass(v3 z) {
@@ -38,11 +39,12 @@ static float base(v3 p) {
 static float fresh(v3 p) { return 0.0f; }
 static float zone(v3 p) { return 0.08f + 0.92f * step01(0.04f, 0.28f, gn(V(p.x * 0.6f, p.y * 0.08f, p.z * 0.3f + 9.0f), 87)); }
 
+#define LULL(p) V(0.42f, 1, 1)                                // 朝左朝右的立面压平：起伏给足了一道道竖着流下来，像木头、像蜡
 #include "crag.hpp"
 static const crag& MAIN() { static const crag c("coastal_cliff_04", 3.8f, V(69.0f, 4.4f, 0), V(67.0f, 5.0f, 0), V(47.0f, 5.0f, 0), 4.6f, 5.0f, 2.00f, 0.60f, 0.32f); return c; }
 extern "C" void prepare() {
 	SHUT = 0.18f; EDGE = 0.8f; SLIM = 0.16f;
-	hew(BOX, {0.040f, 0.0165f, 1.8f, 260, 0.0012f, 0.140f, 2.0f}, base, [](v3 p, v3 n) { return (n.y > -0.25f ? 1.0f : 0.0f) * zone(p); });
+	hew(BOX, {0.040f, 0.0165f, 1.8f, 260, 0.0012f, 0.140f, 2.0f}, base, [](v3 p, v3 n) { return (n.y > -0.25f ? 1.0f : 0.0f) * (1 - 0.92f * step01(0.40f, 0.70f, n.y)) * zone(p); });
 }
 // ==== 往下只管细处和颜色，改了不用重新淋雨 ====
 static float body(v3 p) { return G.at(p); }

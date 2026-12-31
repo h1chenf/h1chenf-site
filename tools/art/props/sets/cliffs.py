@@ -25,25 +25,25 @@ SETS = {
     'zc_mud_a': dict(size=2048, rays=8, dull=dict(floor=0.50, glint=0.05), pieces=[
         dict(src='mud_a', reach=0.04, faces=12000, strips=3, dense=[1, 1, 0.45], step=0.018, far=0.8, careful=True, see=SEE, rain=(160000, 0.018, 700, 0.998), window={1: (-1.12, -0.70)}),
     ]),
-    'zc_cliff_e': dict(size=2048, rays=6, pieces=[
+    'zc_cliff_e': dict(size=2048, rays=6, dull=dict(glint=0.05, alb=(0.40, 0.50)), pieces=[
         dict(src='cliff_e', reach=0.06, faces=14000, dense=NEAR, step=0.022, far=1.6, careful=True, see=SEE, rain=(200000, 0.022, 900, 0.998)),
     ]),
-    'zc_cliff_f': dict(size=2048, rays=6, pieces=[
+    'zc_cliff_f': dict(size=2048, rays=6, dull=dict(glint=0.05, alb=(0.40, 0.50)), pieces=[
         dict(src='cliff_f', reach=0.06, faces=14000, dense=NEAR, step=0.022, far=1.6, careful=True, see=SEE, rain=(200000, 0.022, 900, 0.998)),
     ]),
     'zc_cliff_k': dict(size=2048, rays=6, pieces=[
         dict(src='cliff_k', reach=0.07, faces=17000, dense=NEAR, step=0.024, far=1.8, careful=True, see=SEE, rain=(200000, 0.024, 900, 0.998)),
     ]),
     # 往下走的石层：一层一层往左栽，断头朝右接光
-    'zc_cliff_s': dict(size=2048, rays=6, pieces=[
+    'zc_cliff_s': dict(size=2048, rays=6, dull=dict(glint=0.05, alb=(0.40, 0.50)), pieces=[
         dict(src='cliff_s', reach=0.07, faces=18000, dense=NEAR, step=0.024, far=1.8, careful=True, see=SEE, rain=(200000, 0.024, 900, 0.998)),
     ]),
     # 顶着路的石墩：栈道翻石棱那一段（zc_gallery_rib）底下
-    'zc_cliff_t': dict(size=2048, rays=6, pieces=[
+    'zc_cliff_t': dict(size=2048, rays=6, dull=dict(glint=0.05, alb=(0.40, 0.50)), pieces=[
         dict(src='cliff_t', reach=0.09, faces=16000, dense=NEAR, step=0.028, far=2.6, careful=True, see=SEE, rain=(200000, 0.028, 900, 0.998)),
     ]),
     # 压在头顶上的石层：从上头吊着的那段栈道（zc_gallery_hang）拴在这上头
-    'zc_cliff_r': dict(size=2048, rays=6, pieces=[
+    'zc_cliff_r': dict(size=2048, rays=6, dull=dict(glint=0.05, alb=(0.40, 0.50)), pieces=[
         dict(src='cliff_r', reach=0.10, faces=17000, dense=NEAR, step=0.034, far=2.8, careful=True, see=SEE, rain=(200000, 0.034, 900, 0.998)),
     ]),
     # 靠梯子的四面崖：铁梯、绑档梯、独木梯、绳梯

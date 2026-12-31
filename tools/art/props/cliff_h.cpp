@@ -5,6 +5,7 @@
 #include "core.hpp"
 #define FLOOR_Y -4.20f
 static const box BOX = {{-4.95f, -4.20f, -3.00f}, {5.45f, 11.80f, 0.62f}};
+#define SIDE_U 0.42f
 #include "cliff.hpp"
 #include "scan.hpp"
 
@@ -28,9 +29,11 @@ static float broken(v3 p) {                                  // 碎在影子的�
 	return sat(step01(0.80f, 0.08f, g) + 0.15f * step01(0.20f, 0.42f, gn(p * 0.45f + V(1, 0, 7), 95)));
 }
 static const shards S = shatter(V(0.8f, 3.8f, -1.2f), V(4.6f, 8.6f, 2.6f), LAY, 5, {V(4.4f, 3.6f, 1.6f), V(0.44f, 0.36f, 0.34f), 0.060f, 5.0f, 0.18f, 0.16f}, 117, broken);
+static const plane SPUR = thru(V(0.90f, 0.02f, 0.30f), V(3.86f, 1.4f, -0.8f));      // 两级肩膀当中那块不许比底下的再往右悬出去，悬出去在影子上是一根尖刺
 static float base(v3 p) {
 	v3 w = warped(p, 2.4f, 0.13f, 1);
 	float d = cracked(w, S, mass);
+	d = smax(d, out(p, SPUR) - 2.0f * step01(0.85f, 0.45f, p.y) - 2.0f * step01(2.6f, 3.0f, p.y), 0.04f);
 	static const fan F1 = {1.9f, 2.9f, 3, 1, 0.16f, 2.4f, 0.05f, 141}, F2 = {2.9f, 4.0f, 3, 0, 0.17f, 2.6f, 0.05f, 147};
 	if (d < 0.8f && d > -0.8f) d += fan_d(w.x, -out(w, B_[2]), F1) + fan_d(w.x, -out(w, D_[2]), F2);
 	d += 0.10f * chips(p * V(1.0f, 0.55f, 1.0f), 1.50f, 21) + 0.08f * fbm(p * 0.5f, 2, 77);
@@ -39,11 +42,12 @@ static float base(v3 p) {
 static float fresh(v3 p) { return 0.0f; }
 static float zone(v3 p) { return 0.08f + 0.92f * step01(0.04f, 0.28f, gn(V(p.x * 0.6f, p.y * 0.08f, p.z * 0.3f + 5.0f), 87)); }
 
+#define LULL(p) V(0.42f, 1, 1)                                // 朝左朝右的立面压平：起伏给足了一道道竖着流下来，像木头、像蜡
 #include "crag.hpp"
 static const crag& MAIN() { static const crag c("coastal_cliff_04", 3.8f, V(75.6f, 4.4f, 0), V(27.0f, 6.4f, 0), V(47.0f, 5.0f, 0), 5.5f, 5.0f, 2.10f, 0.60f, 0.34f); return c; }
 extern "C" void prepare() {
 	SHUT = 0.18f; EDGE = 0.8f; SLIM = 0.16f;
-	hew(BOX, {0.040f, 0.0165f, 1.8f, 260, 0.0012f, 0.140f, 2.0f}, base, [](v3 p, v3 n) { return (n.y > -0.25f ? 1.0f : 0.0f) * zone(p); });
+	hew(BOX, {0.040f, 0.0165f, 1.8f, 260, 0.0012f, 0.140f, 2.0f}, base, [](v3 p, v3 n) { return (n.y > -0.25f ? 1.0f : 0.0f) * (1 - 0.92f * step01(0.40f, 0.70f, n.y)) * zone(p); });
 }
 // ==== 往下只管细处和颜色，改了不用重新淋雨 ====
 static float body(v3 p) { return G.at(p); }

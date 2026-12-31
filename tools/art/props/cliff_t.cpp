@@ -30,9 +30,9 @@ static float main_(v3 p) {
 	const float zf = 0.98f + 0.045f * h + 0.05f * (p.x + 0.1f) + cliffy(s, -4.45f, 0.34f) + cliffy(s, -5.9f, 0.22f) - 0.025f * c;
 	const float xr = 1.10f + mid + 0.075f * h - cliffy(s, -2.35f, 0.34f) + cliffy(s, -4.45f, 0.46f) + cliffy(s, -6.3f, 0.30f) - 0.03f * c;
 	const float xl = -1.24f + mid - 0.050f * h - cliffy(s, -1.95f, 0.16f) - cliffy(s, -3.35f, 0.38f) - cliffy(s, -5.2f, 0.42f) + 0.03f * c;
-	const float r = (p.x - xr) * 0.90f + (p.z - zf) * 0.44f, l = (xl - p.x) * 0.84f + (p.z - zf) * 0.54f, side = std::fmax(p.x - xr - 0.42f, xl - 0.38f - p.x) * 0.95f;
-	const float x = p.x + 0.16f * (p.z - 0.8f) + 0.05f * gn(V(1, p.y * 1.7f, p.z * 0.9f), 547), t = -0.98f - 0.27f * step01(-0.66f, -0.58f, x) - 0.26f * step01(0.00f, 0.08f, x) + 0.42f * step01(0.62f, 0.70f, x) - 0.20f * step01(0.95f, 1.0f, x);
-	const float top = p.y - t - 0.10f * (p.z - 0.8f) + 0.16f * (p.x + 0.1f) * (x > 0.66f ? 0.0f : 1.0f) + 0.07f * (notches(p.x + 30.0f + 0.5f * p.z, 0.23f, 541) - 0.5f);
+	const float r = (p.x - xr) * 0.94f + (p.z - zf) * 0.34f, l = (xl - p.x) * 0.84f + (p.z - zf) * 0.54f, side = std::fmax(p.x - xr - 0.78f, xl - 0.04f - p.x) * 0.95f;      // 右边那片朝着光，要宽；左边不许比前脸的沿再出去，出去了从正面看是贴在边上的两粒黑渣
+	const float x = p.x + 0.16f * (p.z - 0.8f) + 0.05f * gn(V(1, p.y * 1.7f, p.z * 0.9f), 547), t = -0.92f - 0.14f * step01(-0.66f, -0.58f, x) - 0.08f * step01(0.00f, 0.08f, x) - 0.06f * step01(0.62f, 0.70f, x) - 0.12f * step01(0.94f, 1.0f, x);      // 顶是歪的：左边高，右边低大半米，一瓣一瓣矮下去
+	const float top = p.y - t - 0.10f * (p.z - 0.8f) + 0.12f * (p.x + 0.1f) + 0.07f * (notches(p.x + 30.0f + 0.5f * p.z, 0.23f, 541) - 0.5f);
 	return smax(smax(smax(smax(p.z - zf, r, 0.03f), l, 0.03f), side, 0.05f), top, 0.02f);
 }
 // 后头连着的石层：跟桥板一般高，前脸 z -1.32，两米来厚
@@ -57,6 +57,7 @@ static float base(v3 p) {
 }
 static float fresh(v3 p) { return 0.0f; }
 static float zone(v3 p) { return 0.08f + 0.60f * step01(0.04f, 0.28f, gn(V(p.x * 0.7f, p.y * 0.09f, p.z * 0.4f + 5.0f), 87)); }
+#define LULL(p) V(0.42f, 1, 1)                                // 朝右的亮面压平，起伏给足了像木头
 #include "crag.hpp"
 static const crag& MAIN() { static const crag c("coastal_cliff_01", -3.4f, V(8.4f, 5.0f, 0), V(18.5f, 5.0f, 0), V(10.0f, 5.0f, 0), 5.4f, -10.0f, 1.15f, 0.70f, 0.18f); return c; }
 extern "C" void prepare() {

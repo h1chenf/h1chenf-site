@@ -11,6 +11,7 @@ static const box BOX = {{-7.90f, -4.20f, -5.60f}, {7.90f, 11.60f, 0.75f}};
 
 #define DIP_ 0.105f
 #define BACKFALL_ -0.03f
+#define GRID_ 0.042f, 0.0170f, 1.8f, 300, 0.0011f, 0.110f, 1.6f
 #include "ledge.hpp"
 static const bed T[] = {
 	// 左断口，右断口，底、顶在第几层，前脸，两头歪，两头斜，圆，翘，右上角磕掉

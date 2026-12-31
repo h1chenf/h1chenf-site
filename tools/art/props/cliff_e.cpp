@@ -4,6 +4,7 @@
 #include "core.hpp"
 #define FLOOR_Y -3.0f
 static const box BOX = {{-4.15f, -3.05f, -4.40f}, {4.15f, 0.62f, -0.92f}};
+#define SIDE_U 0.40f
 #include "cliff.hpp"
 #include "scan.hpp"
 
@@ -37,5 +38,5 @@ static const int SEED = 29;
 #define SOLID
 #include "crag.hpp"
 static const crag& MAIN() { static const crag c("coastal_cliff_01", -1.0f, V(37.0f, 3.7f, 0), V(44.0f, 7.4f, 0), V(40.0f, 7.0f, 0), 6.0f, 2.0f, 0.90f, 0.50f, 0.13f); return c; }
-static const coat& FINE() { static const coat c("dry_riverbed_rock", 0.12f, 1.0f, -20.0f, 0.9f, 0.4f, 0.9f, 0.3f); return c; }
+static const coat& FINE() { static const coat c("rock_face_03", 0.20f, 1.0f, -20.0f, 0.9f, 0.4f, 0.8f, 0.3f); return c; }
 #include "ledge_end.hpp"

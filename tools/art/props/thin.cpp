@@ -117,8 +117,8 @@ extern "C" void sight(int nv, const float* V, int nf, const int32_t* F, int m, c
 
 // 前头那张皮减过面，窄缝边上会缺一小块，从那儿望进去正对着粗壳的背面；背面不画，看见的就是一粒亮三角的天。
 // 前 split 个三角是皮，后头是粗壳。每个方向上找出皮里头的洞（跟外头的天不连着的），洞里先碰到粗壳的哪一片就记给哪一片，hits 是记了几个像素
-extern "C" void lining(int nv, const float* V, int nf, const int32_t* F, int split, int m, const float* dirs, float px, int32_t* hits) {
-	std::fill(hits, hits + nf, 0);
+extern "C" void lining(int nv, const float* V, int nf, const int32_t* F, int split, int m, const float* dirs, float px, int32_t* hits, int32_t* past) {      // past：从轮廓外头露出来几回，里子不许露到外头去
+	std::fill(hits, hits + nf, 0); std::fill(past, past + nf, 0);
 	#pragma omp parallel for schedule(dynamic, 1)
 	for (int w = 0; w < m; w++) {
 		const float *d = dirs + 6 * w, *r = d + 3, u[3] = {d[1] * r[2] - d[2] * r[1], d[2] * r[0] - d[0] * r[2], d[0] * r[1] - d[1] * r[0]};
@@ -140,8 +140,8 @@ extern "C" void lining(int nv, const float* V, int nf, const int32_t* F, int spl
 		while (!go.empty()) { const int e = go.back(); go.pop_back(); if (on[e]) continue; on[e] = 2; const int x = e % W, y = e / W; if (x) go.push_back(e - 1); if (x < W - 1) go.push_back(e + 1); if (y) go.push_back(e - W); if (y < H - 1) go.push_back(e + W); }
 		size_t holes = 0; for (uint8_t v : on) holes += v == 0; if (!holes) continue;
 		std::vector<float> top((size_t)W * H, -1e9f); std::vector<int> who((size_t)W * H, -1);
-		for (int t = split; t < nf; t++) paint(t, [&](size_t e, float z) { if (on[e] == 0 && z > top[e]) top[e] = z, who[e] = t; });
+		for (int t = split; t < nf; t++) paint(t, [&](size_t e, float z) { if (on[e] != 1 && z > top[e]) top[e] = z, who[e] = t; });
 		#pragma omp critical
-		for (int t : who) if (t >= 0) hits[t]++;
+		for (size_t e = 0; e < who.size(); e++) if (who[e] >= 0) (on[e] == 0 ? hits : past)[who[e]]++;
 	}
 }

@@ -8,6 +8,12 @@
 #ifndef BACKFALL_
 #define BACKFALL_ 0.26f
 #endif
+#ifndef ENDS_
+#define ENDS_ 0.38f                                       // 两头断面上，真崖的起伏留几成：给足了，朝着光的那片断面上一道道竖着流下来，像木头、像蜡；压平了才像石头裂开的面
+#endif
+#ifndef LULL
+#define LULL(p) V(ENDS_, 1, 1)
+#endif
 static const float DIP = DIP_, BACKFALL = BACKFALL_;          // 每米往右低多少；顶面往后每米低多少（比镜头低头的角度陡，就看不见）
 static const v3 LAY = norm(V(DIP, 1.0f, -BACKFALL));
 static inline float level(v3 p) { return p.y + DIP * p.x - BACKFALL * (p.z + 1.30f); }      // 在第几层：顺着层走，这个数不变

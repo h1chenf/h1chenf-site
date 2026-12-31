@@ -3,6 +3,7 @@
 #include "core.hpp"
 #define FLOOR_Y -3.0f
 static const box BOX = {{-4.15f, -3.05f, -4.40f}, {4.15f, 0.62f, -0.92f}};
+#define SIDE_U 0.40f
 #include "cliff.hpp"
 #include "scan.hpp"
 #include "ledge.hpp"
@@ -35,5 +36,5 @@ static const bite GONE[] = { {{-0.72f, -2.10f, -1.35f}, {0.42f, 0.20f, 0.70f}, -
 static const int SEED = 47;
 #include "crag.hpp"
 static const crag& MAIN() { static const crag c("coastal_cliff_02", -1.0f, V(12.5f, 5.4f, 0), V(33.0f, 5.0f, 0), V(24.0f, 5.0f, 0), 6.0f, 3.0f, 0.90f, 0.50f, 0.13f); return c; }
-static const coat& FINE() { static const coat c("dry_riverbed_rock", 0.12f, 1.0f, 35.0f, 0.1f, 1.4f, 0.9f, 0.3f); return c; }
+static const coat& FINE() { static const coat c("rock_face_03", 0.20f, 1.0f, 155.0f, 0.1f, 1.4f, 0.8f, 0.3f); return c; }
 #include "ledge_end.hpp"

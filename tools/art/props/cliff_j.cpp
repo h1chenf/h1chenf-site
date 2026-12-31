@@ -1,9 +1,10 @@
-// 石棱之三（栈道后头，下宽上窄，比头一件粗）：脚下八米宽，上头只剩两米半，左边从半腰往上整个断没了，剩一根窄的一直伸出画外；
+// 石棱之三（栈道后头，下宽上窄，比头一件粗）：脚下八米宽，越往上越收，左边从半腰往上断掉一条，断面斜着收上去，一直伸出画外；
 // 断下来的那块掉在脚边，斜靠在崖脚上，中间一道三角的缝。右边是一级一级放下来的长坡。
 // 原点在正面、桥板那么高：y 从 -4.2 到 11.8；z = 0 是最靠前的棱，往后三米插进山里。摆的时候放在 z = -2.6，开影子。
 #include "core.hpp"
 #define FLOOR_Y -4.20f
 static const box BOX = {{-6.95f, -4.20f, -3.00f}, {6.90f, 11.80f, 1.10f}};
+#define SIDE_U 0.42f
 #include "cliff.hpp"
 #include "scan.hpp"
 
@@ -11,8 +12,8 @@ static const v3 LAY = norm(V(0.145f, 1.0f, -0.12f));
 static float bed(v3 p) { return dot(LAY, p) + 0.07f * gn(p * 0.6f, 71) + 0.015f * gn(p * 2.4f, 72); }
 static const plane LEFT = thru(V(-0.990f, 0.060f, 0.16f), V(-2.95f, 0.0f, 0.0f)), RIGHT = thru(V(0.955f, 0.235f, 0.20f), V(2.95f, 5.0f, -0.3f));
 static const plane FRONT_[] = { thru(V(-0.30f, 0.040f, 0.95f), V(-0.05f, 3.0f, 0.0f)), thru(V(0.36f, 0.050f, 0.93f), V(-0.05f, 3.0f, 0.0f)) };
-// 左上头整个断没了：里头剩一道竖缝的面，一直到顶；底下留着一个往外斜的平台。上头不许再探出来：一探出来，影子就成了一个人的头和肩膀
-static const plane GAP_[] = { thru(V(0.985f, -0.118f, -0.10f), V(-0.98f, 3.2f, 0.0f)), thru(V(0.24f, -0.96f, 0.10f), V(-1.6f, 2.95f, 0.0f)) };
+// 左上头断掉一条：断面斜着往右收，一直到顶；底下只留半米多宽一个往外斜的平台。平台宽了，影子就成了一个人的肩膀和脖子，或者一座带烟囱的房子
+static const plane GAP_[] = { thru(V(0.977f, -0.189f, -0.10f), V(-2.05f, 3.2f, 0.0f)), thru(V(0.24f, -0.96f, 0.10f), V(-2.3f, 2.75f, 0.0f)) };
 // 右边三级坎
 static const plane S1_[] = { thru(V(0.92f, 0.16f, 0.30f), V(4.05f, 2.6f, -0.5f)), thru(V(0.26f, 1.0f, 0.14f), V(3.3f, 4.05f, -0.8f)), thru(V(0.12f, 0.05f, 0.985f), V(2.4f, 2.6f, -0.40f)) };
 static const plane S2_[] = { thru(V(0.93f, 0.20f, 0.28f), V(5.05f, 1.0f, -0.6f)), thru(V(0.30f, 1.0f, 0.18f), V(4.4f, 2.35f, -0.9f)), thru(V(0.20f, 0.06f, 0.975f), V(3.6f, 1.0f, -0.18f)) };
@@ -52,12 +53,13 @@ static float base(v3 p) {
 static float fresh(v3 p) { return step01(0.14f, 0.02f, std::fabs(inside(p, GAP_, 2))) * step01(-0.5f, 0.1f, gn(p * 0.8f, 91)); }
 static float zone(v3 p) { return 0.08f + 0.92f * step01(0.04f, 0.28f, gn(V(p.x * 0.6f, p.y * 0.08f, p.z * 0.3f + 13.0f), 87)); }
 
+#define LULL(p) V(0.42f, 1, 1)                                // 朝左朝右的立面压平：起伏给足了一道道竖着流下来，像木头、像蜡
 #include "crag.hpp"
 static const crag& MAIN() { static const crag c("coastal_cliff_04", 3.8f, V(48.4f, 4.4f, 0), V(51.0f, 5.0f, 0), V(47.0f, 5.0f, 0), 5.2f, 5.0f, 2.30f, 0.55f, 0.34f); return c; }
 static const field& APART() { static const field f = whose([](v3 p) { const v3 w = warped(p, 2.4f, 0.13f, 9); return bit(w) - whole(w); }); return f; }
 extern "C" void prepare() {
 	SHUT = 0.18f; EDGE = 0.8f; SLIM = 0.16f;
-	hew(BOX, {0.040f, 0.0165f, 1.8f, 260, 0.0012f, 0.140f, 2.0f}, base, [](v3 p, v3 n) { return (n.y > -0.25f ? 1.0f : 0.0f) * zone(p); });
+	hew(BOX, {0.040f, 0.0165f, 1.8f, 260, 0.0012f, 0.140f, 2.0f}, base, [](v3 p, v3 n) { return (n.y > -0.25f ? 1.0f : 0.0f) * (1 - 0.92f * step01(0.40f, 0.70f, n.y)) * zone(p); });
 }
 // ==== 往下只管细处和颜色，改了不用重新淋雨 ====
 static float body(v3 p) { return G.at(p); }

@@ -1,9 +1,9 @@
-// 石层肚子后头的崖（栈道底下，十六米一段，一段管 e 加 f 两件）：石层就是从这面崖上挑出来的。它从石层肚子里接下来，一直到路面往下四米，比石层往里退半米到一米。
+// 石层肚子后头的崖（栈道底下，十六米一段，一段管 e 加 f 两件）：石层就是从这面崖上挑出来的。它从石层肚子里接下来，一直到路面往下六米六（看景那么远、镜头跟着往下走几级，都看不见脚），比石层往里退半米到一米。
 // 五根竖的石骨，中间四道沟，歪得各不一样；画面里只看得见底下那一米半：挨着石层的地方黑，越往下雾越厚，沟里的雾更厚，靠它分出一道一道。两件石层中间的豁口也由它堵上。
 // 原点在栈道正中、桥板面上，左右各伸出 8 米；e 的正中在 -4，f 的正中在 4。两头各压着半根石骨，接着再摆一段对得上。
 #include "core.hpp"
-#define FLOOR_Y -4.30f
-static const box BOX = {{-8.42f, -4.30f, -3.60f}, {8.42f, -0.16f, -1.05f}};
+#define FLOOR_Y -6.60f
+static const box BOX = {{-8.42f, -6.60f, -3.60f}, {8.42f, -0.16f, -0.85f}};
 #include "cliff.hpp"
 #include "scan.hpp"
 
@@ -21,7 +21,7 @@ static float mass(v3 z) {
 	for (const bone& b : B_) d = smin(d, one(z, b), 0.06f);
 	return d;
 }
-static const shards S = shatter(V(0, -2.2f, -2.4f), V(9.0f, 2.6f, 1.6f), LAY, 4, {V(3.6f, 2.6f, 1.3f), V(0.8f, 0.6f, 0.4f), 0.045f, 4.0f, 0.12f, 0.16f}, 73, [](v3 p) { return 0.4f * step01(0.20f, 0.42f, gn(p * 0.5f + V(3, 0, 7), 95)); });
+static const shards S = shatter(V(0, -3.4f, -2.4f), V(9.0f, 3.8f, 1.8f), LAY, 4, {V(3.6f, 2.6f, 1.3f), V(0.8f, 0.6f, 0.4f), 0.045f, 4.0f, 0.12f, 0.16f}, 73, [](v3 p) { return 0.4f * step01(0.20f, 0.42f, gn(p * 0.5f + V(3, 0, 7), 95)); });
 static float base(v3 p) {
 	v3 w = warped(p, 1.8f, 0.10f, 1);
 	const float d = cracked(w, S, mass) + 0.09f * chips(p * V(1.0f, 0.55f, 1.0f), 1.10f, 21) + 0.05f * fbm(p * 0.6f, 2, 77);

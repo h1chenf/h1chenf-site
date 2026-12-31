@@ -79,29 +79,38 @@ def darkest(front):
     return front['uv'][[np.argmin(im[at[:, 1], at[:, 0]])]]
 
 
-def lined(front, w, f):
-    """前头缺一小块的地方，正对着的那几片粗壳翻个面再补一层：从洞里望进去是黑的里子，不是一粒亮三角。故意透天的口子后头没有壳，照样透"""
+def lined(front, w, f, k=5):
+    """前头缺一小块的地方，正对着的那几片粗壳翻个面再补一层：从洞里望进去是黑的里子，不是一粒亮三角。故意透天的口子后头没有壳，照样透。
+    粗壳一片有半米，整片翻过来会从轮廓外头戳出一粒黑渣，所以切成小片，只留正对着洞的，露到外头的不要。返回里子的点和三角"""
     if not len(f):
-        return f
+        return np.zeros((0, 3), np.float32), f
     dirs = []
     for yaw in np.radians(np.arange(-24, 25, 4)):
         for pitch in np.radians([-5, -1, 3, 7, 11, 16]):
             dirs += [np.sin(yaw) * np.cos(pitch), np.sin(pitch), np.cos(yaw) * np.cos(pitch), np.cos(yaw), 0.0, -np.sin(yaw)]
-    v = np.ascontiguousarray(np.concatenate([front['v'], w['v']]), np.float32)
-    g = np.ascontiguousarray(np.concatenate([front['f'], f + len(front['v'])]), np.int32)
-    hits, L = np.zeros(len(g), np.int32), tool('thin')
-    L.lining.argtypes = [C.c_int, F, C.c_int, I, C.c_int, C.c_int, F, C.c_float, I]
-    L.lining(len(v), v, len(g), g, len(front['f']), len(dirs) // 6, np.float32(dirs), 0.014, hits)
-    return f[hits[len(front['f']):] > 1]
+    ij = [(i, j) for i in range(k + 1) for j in range(k + 1 - i)]; at = {c: n for n, c in enumerate(ij)}
+    B = np.array([(1 - (i + j) / k, i / k, j / k) for i, j in ij], np.float32)
+    bits = np.array([[at[i, j], at[i + 1, j], at[i, j + 1]] for i, j in ij if i + j < k] + [[at[i + 1, j], at[i + 1, j + 1], at[i, j + 1]] for i, j in ij if i + j < k - 1], np.int32)
+    fine = np.einsum('cb,fbx->fcx', B, w['v'][f]).reshape(-1, 3)
+    small = (np.arange(len(f))[:, None, None] * len(ij) + bits[None]).reshape(-1, 3)
+    v = np.ascontiguousarray(np.concatenate([front['v'], fine]), np.float32)
+    g = np.ascontiguousarray(np.concatenate([front['f'], small + len(front['v'])]), np.int32)
+    hits, past, L = np.zeros(len(g), np.int32), np.zeros(len(g), np.int32), tool('thin')
+    L.lining.argtypes = [C.c_int, F, C.c_int, I, C.c_int, C.c_int, F, C.c_float, I, I]
+    L.lining(len(v), v, len(g), g, len(front['f']), len(dirs) // 6, np.float32(dirs), 0.014, hits, past)
+    hits, past = hits[len(front['f']):], past[len(front['f']):]
+    near = np.zeros(len(fine), bool); near[small[hits > 1]] = True
+    keep = near[small].any(1) & (past <= hits // 4)                        # 洞边上多留一圈
+    return fine, small[keep]
 
 
 w['uv'] = np.tile(darkest(pieces[0][1]), (len(w['v']), 1)).astype(np.float32)
 w['t'] = np.tile(np.float32([1, 0, 0, 1]), (len(w['v']), 1))
-back = lined(pieces[0][1], w, f)
+fine, back = lined(pieces[0][1], w, f)
 if len(back):
-    u, k = np.unique(back, return_inverse=True)
+    u, k = np.unique(np.round(fine[back].reshape(-1, 3), 4), axis=0, return_inverse=True)
     f = np.concatenate([f, k.reshape(-1, 3)[:, ::-1] + len(w['v'])]).astype(np.int32)
-    w = dict(v=np.concatenate([w['v'], w['v'][u]]), n=np.concatenate([w['n'], -w['n'][u]]), uv=np.concatenate([w['uv'], w['uv'][u]]), t=np.concatenate([w['t'], w['t'][u]]))
+    w = dict(v=np.concatenate([w['v'], u.astype(np.float32)]), n=np.concatenate([w['n'], np.tile(np.float32([0, 0, 1]), (len(u), 1))]), uv=np.concatenate([w['uv'], np.tile(w['uv'][:1], (len(u), 1))]), t=np.concatenate([w['t'], np.tile(np.float32([1, 0, 0, 1]), (len(u), 1))]))
 pieces.append((o.set + '_shell', dict(w, f=f)))
 zoom = read_sets()[o.set].get('zoom', 1.0)              # 雾里的远山照真大小做，出来缩一半：看样台和房间里的雾只有八十来米厚，摆太远就全化没了
 if zoom != 1.0:
