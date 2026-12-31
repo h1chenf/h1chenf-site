@@ -14,7 +14,7 @@ PLAN = {
     'well': dict(seed=29, foot=(3, 10), joint=0, top=0, zones=[(-1.75, -1.35), (-0.45, -0.15), (0.95, 1.4)]),
     'corner': dict(seed=37, foot=(4, 11), joint=4, top=2, zones=[(-0.55, -0.1), (-1.9, -1.4), (0.9, 1.4)]),
     'prop': dict(seed=41, foot=(3, 11), joint=4, top=2, zones=[(0.75, 1.15), (-2.0, -1.5), (2.2, 2.6)]),
-    'stack': dict(seed=43, foot=(4, 10), joint=0, top=0, zones=[(-1.96, -1.52), (0.60, 0.92), (1.42, 1.72)], keep_off=(-1.30, 0.56)),
+    'stack': dict(seed=43, foot=(4, 10), joint=0, top=0, zones=[(-2.46, -2.24), (-1.64, -1.40), (0.68, 1.12)], keep_off=(-1.30, 0.56), shift=(0.44, 0, 0)),      # shift：和 sets/ruins.py 里那一套挪得一样多
     'trough': dict(seed=47, foot=(4, 10), joint=0, top=0, zones=[(-1.52, -1.02), (-0.40, -0.14), (0.86, 1.26)], keep_off=(-0.02, 0.80)),
     'quern': dict(seed=53, foot=(3, 8), joint=0, top=0, zones=[(0.0, 0.3), (-0.9, -0.6), (0.8, 1.05)]),
     'slip': dict(seed=59, foot=(4, 11), joint=4, top=3, zones=[(0.80, 1.20), (-2.1, -1.6), (1.7, 2.1)]),
@@ -131,6 +131,7 @@ def grow(name):
         for a in scatter(r, q[ok], 0.4 * zone(q[ok]), plan['joint'], 0.40):
             tuft(c, a - [0, 0, 0.010], r.uniform(0.13, 0.22), 6, 0.85)
     m = c.done()
+    m['v'] = m['v'] + np.float32(plan.get('shift', (0, 0, 0)))
     print('    %s：%d 撮，%d 个三角' % (name, len(A) + len(B) + plan['top'] + plan['joint'], len(m['f'])))
     return m
 

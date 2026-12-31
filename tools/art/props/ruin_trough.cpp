@@ -27,6 +27,7 @@ static float round_end(v3 q, float in) {                                        
 }
 static float inside(v3 q) { return smax(round_end(q, 0.130f - 0.014f * sat((q.y + HH) / (2 * HH))), -HH + 0.102f - q.y, 0.170f); }             // 掏空的那一块：底让水磨成圆的
 static float marks(const ash& s, v3 q, v3 u, float d) {
+	if (s.seed == 9601 || s.seed == 9602) return d + 0.016f * facets(u, 0.18f, 588) + 0.007f * chips(u, 0.065f, 589);      // 垫石：大断面，没修过
 	if (s.seed != TROUGH) return d;
 	const float up = sat((q.y + HH) / (2 * HH));
 	d = std::fmax(d, dee(q, 0.012f + 0.032f * (1.0f - up)) + 0.011f * gn(u * 3.6f, 561) + 0.0070f * chips(u, 0.060f, 564) * step01(HH - 0.02f, HH - 0.08f, q.y));      // 外头没磨平，留着一凿一凿的坑；底下收一点
@@ -57,7 +58,13 @@ static void lay() {
 	{ ash& s = part(-52.0f, 83.0f, 0.0f, 2.0f); swing(s, s.at, 0, 0, -9.0f, V(0, 0, 0)); pin(s, V(-0.17f, 0.080f, 0.205f), V(-0.190f, 0.056f, 0.500f)); }      // 当中崩下来的一块，里头那面朝上
 #endif
 	// 断开时崩下来的
-	auto drop = [](int n, float x0, float x1, float z0, float z1, float big, int seed) { for (int i = 0; i < n; i++) { const float r = big * (0.40f + 0.75f * sqr(rnd1(i, seed))); falling(V(mix(x0, x1, rnd1(i, seed + 1)), 0.24f + 0.05f * i, mix(z0, z1, rnd1(i, seed + 2))), V(r * (1.2f + 0.5f * rnd1(i, seed + 3)), r * (0.50f + 0.25f * rnd1(i, seed + 4)), r), seed + 10 + i, 360.0f * rnd1(i, seed + 5), 50.0f * (rnd1(i, seed + 6) - 0.5f), 0).wear = 0.006f; } };
+	auto drop = [](int n, float x0, float x1, float z0, float z1, float big, int seed) {                       // 扁的、带尖角的，别滚圆
+		for (int i = 0; i < n; i++) {
+			const int sd = seed + 10 + i; const float r = big * (0.40f + 0.75f * sqr(rnd1(i, seed))), a = 6.28f * rnd1(sd, 11); std::vector<plane> h = {{V(0.3f * (rnd1(sd, 12) - 0.5f), 1, 0.25f * (rnd1(sd, 13) - 0.5f)), r * 0.44f}, {V(0.2f, -1, 0.1f), r * 0.38f}};
+			for (int k = 0; k < 4; k++) h.push_back({V(std::cos(a + 1.57f * k + 0.7f * rnd1(k, sd)), 0.5f * (rnd1(k, sd + 1) - 0.4f), std::sin(a + 1.57f * k + 0.7f * rnd1(k, sd))), r * (0.60f + 0.45f * rnd1(k, sd + 2))});
+			freed(crag(V(mix(x0, x1, rnd1(i, seed + 1)), 0.24f + 0.05f * i, mix(z0, z1, rnd1(i, seed + 2))), V(r * 1.5f, r * 0.7f, r * 1.1f), h, sd, 360.0f * rnd1(i, seed + 5), 50.0f * (rnd1(i, seed + 6) - 0.5f), 0)).wear = 0.004f;
+		}
+	};
 	drop(9, -0.36f, 0.06f, 0.16f, 0.46f, 0.080f, 9700);
 	drop(4, 0.24f, 0.80f, 0.40f, 0.60f, 0.055f, 9740);
 	drop(3, -1.16f, -0.70f, 0.34f, 0.50f, 0.066f, 9780);
@@ -112,12 +119,12 @@ static void own_paint(const touch& t, v3 p, v3 n, float cave, float edge, Paint&
 	const float in = hollow(q) * step01(0.010f, 0.024f, TORN);
 	if (in > 0.01f) {
 		const float h = q.y + 0.007f * gn(p * 5.0f, 571) + 0.0025f * gn(p * 22.0f, 572); float line = 0.0f;
-		static const float WL[][3] = {{0.140f, 0.0060f, 0.45f}, {0.104f, 0.0045f, 0.60f}, {0.080f, 0.0080f, 0.80f}, {0.046f, 0.0110f, 1.00f}, {-0.012f, 0.0050f, 0.40f}};
+		static const float WL[][3] = {{0.142f, 0.0070f, 0.55f}, {0.108f, 0.0055f, 0.70f}, {0.080f, 0.0095f, 0.90f}, {0.042f, 0.0150f, 1.00f}, {-0.016f, 0.0065f, 0.50f}};
 		for (const float* k : WL) line = std::fmax(line, k[2] * step01(k[1] * 1.5f, k[1] * 0.5f, std::fabs(h - k[0])) * (0.55f + 0.45f * step01(-0.35f, 0.25f, gn(p * 11.0f + V(0, k[0] * 90.0f, 0), 570))));
 		const float slime = step01(0.052f, 0.030f, h) * (0.72f + 0.28f * step01(-0.3f, 0.3f, gn(p * 7.0f, 569)));
-		c.alb = c.alb * mix(1.0f, 0.40f, in * slime);
-		c.alb = mix(c.alb, V(0.60f, 0.60f, 0.56f) * (0.82f + 0.25f * gn(p * 45.0f, 568)), 0.62f * in * line);
-		c.rough = mix(c.rough, 0.90f, 0.6f * in * line);
+		c.alb = c.alb * mix(1.0f, 0.30f, in * slime);
+		c.alb = mix(c.alb, V(0.60f, 0.60f, 0.56f) * (0.82f + 0.25f * gn(p * 45.0f, 568)), 0.86f * in * line);
+		c.alb = c.alb * mix(1.0f, 1.18f, in * step01(0.060f, 0.100f, h)); c.rough = mix(c.rough, 0.90f, 0.6f * in * line); c.damp *= 1.0f - 0.6f * in * line;
 	}
 	// 豁口底下结的一层水垢：灰白，一层压一层
 	const float crust = drool(q, p) * step01(0.0f, 0.045f, notch(q)) * step01(-0.25f, 0.25f, gn(V(p.x * 22.0f, p.y * 7.0f, p.z * 22.0f), 576) + 0.2f);

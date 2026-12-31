@@ -131,4 +131,10 @@ static float woodwork(v3 p) {
 static const crack CRACK[] = {{norm(V(0.30f, 0.20f, 0.93f)), 0.22f, 0.030f, 0.9f, 341}};
 static const seam SEAM[] = {{0.05f, 0.012f, 0.014f, 371}, {0.55f, 0.010f, 0.012f, 377}};
 static const inkline INK[] = {{0, 0, 0, 0, 0, 0}};
+#define OWN_PAINT
 #include "masonry_skin.hpp"
+// 塌下去的那半扇正迎着光，不压就白得过了头
+static void own_paint(const touch& t, v3 p, v3 n, float cave, float edge, Paint& c) {
+	const ash& s = STONES[t.i]; if (s.seed != DISC || s.ax.y > -0.2f) return;
+	c.alb = c.alb * 0.60f; c.rough = mix(c.rough, 0.95f, 0.75f); c.damp *= 0.30f;
+}
