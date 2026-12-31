@@ -8,6 +8,7 @@ const Settings: GDScript = preload("res://core/settings.gd")
 const Keys: GDScript = preload("res://core/keys.gd")
 const Page: GDScript = preload("res://ui/page.gd")
 const DIR: String = "user://自检菜单"
+const LAPTOP: Vector2i = Vector2i(1152, 648)         ## 1080p 的笔记本，开出来的小窗口这么大
 
 var t: Node
 var m: Node3D
@@ -107,8 +108,16 @@ func _slots() -> void:
 	await t.ticks(40)
 	t.ok(m.title._on[2] < 0.01 and m.title._on[0] > 0.2 and m.title._on[0] < 0.4 and m.title._cold[2] > 0.05, "指着空的那扇：灯不亮，里头看得见空着；别的暗下去", [m.title._on, m.title._cold])
 	t.ok(wipes.size() == 3 and not wipes[1].disabled and wipes[2].disabled, "空档没有东西可清")
+	wipes[1].grab_focus()
 	wipes[1].pressed.emit()
 	t.ok(_disk(2).deaths == 1 and _button(m.title, "算了").has_focus(), "清档先问一句，选中的是算了")
+	m.get_window().size = Vector2i(1280, 720)
+	await t.ticks(20)
+	t.ok(not m.title.asking() and wipes[1].has_focus(), "正问着的时候拖了窗口：问话收了，还选着刚才那个清掉，键盘挪得动", m.get_viewport().gui_get_focus_owner())
+	m.get_window().size = Vector2i(1920, 1080)
+	await t.ticks(20)
+	wipes[1].grab_focus()
+	wipes[1].pressed.emit()
 	_button(m.title, "清掉，不要了").pressed.emit()
 	t.ok(_disk(2).fresh() and not _disk(1).fresh() and m.title.visible, "清的是那一个，别的不动")
 	t.ok(m.title.windows[1].has_focus() and m.title.windows[1].text == "空的", "清完还指着那扇窗，写着空的", m.title.windows[1].text)
@@ -215,8 +224,9 @@ func _fold() -> void:
 func _fits() -> void:
 	var w: Window = m.get_window()
 	var song: FontFile = Page.song()
-	for big: Vector2i in [Vector2i(1920, 1080), Vector2i(960, 540), Vector2i(900, 700), Vector2i(1200, 900), Vector2i(2560, 1080)]:
+	for big: Vector2i in [Vector2i(1920, 1080), Vector2i(960, 540), Vector2i(900, 700), Vector2i(1200, 900), Vector2i(2560, 1080), LAPTOP]:
 		w.size = big
+		m.hud.dense = 1.5 if big == LAPTOP else 1.0
 		await t.ticks(2)
 		m.to_title()
 		await _fit(m.title, "标题", big, song)
@@ -241,7 +251,12 @@ func _fits() -> void:
 		await _fit(m.pause, "收着开关的停住", big, song)
 		m.pause.close()
 		m.pause.spread = true
+	t.ok(m.hud.least(22) == 30, "屏幕缩放开到一倍半的笔记本，小字跟着大，大到排得下为止", m.hud.least(22))
 	w.size = Vector2i(1920, 1080)
+	m.hud.dense = 1.5
+	await t.ticks(2)
+	t.ok(m.hud.least(22) == 23 and m.hud.least(28) == 28, "全屏的时候本来就够大，不动", [m.hud.least(22), m.hud.least(28)])
+	m.hud.dense = 1.0
 	await t.ticks(2)
 
 

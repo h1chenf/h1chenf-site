@@ -10,6 +10,7 @@ const Stitches: GDScript = preload("res://ui/stitches.gd")
 const Teach: GDScript = preload("res://ui/teach.gd")
 const LEFT: float = 48.0
 const SMALL: float = 15.0            ## 窗口拖小了，字在屏幕上也不小于这么多像素
+const ROOM: int = 30                 ## 笔记本的屏幕点密，缩放多半开到 125%、150%，字跟着大些；大到这儿为止，再大菜单一页排不下
 const FLASH: int = 90                ## 闪一下的字亮几格
 
 var main: Node3D
@@ -17,6 +18,7 @@ var blood: Blood = Blood.new()
 var stitches: Stitches = Stitches.new()
 var teach: Teach = Teach.new()
 var help: bool = true                ## 按键说明亮着没有
+var dense: float = clampf(DisplayServer.screen_get_dpi() / 96.0, 1.0, 2.0)       ## 屏幕缩放开到几倍
 var _met: bool = false               # 打起来过没有
 var _flash: String = ""               # 正中间闪一下的字：按 B 换成了哪个主角。还亮几格
 var _flash_t: int = 0
@@ -68,7 +70,8 @@ func reword() -> void:
 
 ## 字在屏幕上不小于 SMALL 像素，要写多大。
 func least(px: int) -> int:
-	return maxi(px, ceili(SMALL / get_viewport().get_final_transform().get_scale().y))
+	var per: float = get_viewport().get_final_transform().get_scale().y
+	return maxi(maxi(px, ceili(SMALL / per)), mini(ceili(SMALL * dense / per), ROOM))
 
 
 func _draw() -> void:
