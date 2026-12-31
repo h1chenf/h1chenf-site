@@ -25,7 +25,7 @@ bash tools/art/setup.sh                                                         
 
 | 这一样 | 谁写 |
 | --- | --- |
-| `core.hpp` `kernels.hpp` `erode.hpp` `lib.py` `make.py` `look.py` `pile.py` `audit.py` `half.py` `build.sh` `stage/`，散石头的 `pile.hpp` `settle.py` `skirt.hpp`，石头的配方 `limestone.hpp`，老木头的配方 `timber.hpp`，泥的配方 `mud.hpp` | 只有石头和断木那条串（场景资产师）改。要加什么，发一句过去 |
+| `core.hpp` `kernels.hpp` `erode.hpp` `lib.py` `make.py` `look.py` `pile.py` `audit.py` `half.py` `build.sh` `stage/`，散石头的 `pile.hpp` `settle.py` `skirt.hpp`，石头的配方 `limestone.hpp`，老木头的配方 `timber.hpp`，泥的配方 `mud.hpp`，湿灰的 `ashen.hpp`，一堆箱子的 `heap.hpp` | 只有石头和断木那条串（场景资产师）改。要加什么，发一句过去 |
 | 自己的 `.cpp`、自己的配方 `.hpp`、自己的 `sets/某某.py`、`stage/specs/某某_*.json` | 各条串自己。别人的配方只包进来用，不改 |
 
 - 套名（也是材质名、贴图名）用 `zc_` 打头，后头跟自己占的词：`zc_ruin_wall`。`.cpp` 用套名去掉 `zc_`：`ruin_wall_a.cpp`。
@@ -45,6 +45,7 @@ bash tools/art/setup.sh                                                         
    ```
    ../.venv/bin/python sil.py 出.png rock_moat=掏了一圈的石头 timber_jam=卡住的一堆木头
    ```
+   薄壳、裂缝、小碎块在 `--form` 里糊成一片，是格子粗：再加 `--sharp 1.6`（格子细一点六倍，慢两三倍）。
    小图的光跟看样台一样。大形在 `--form` 里就要立得住：大面平、棱利、一眼认得出。淋雨只负责磨旧，救不了形。
    `sil.py` 画完会报每件跟库里哪几件最像（影子叠在一起比，翻面也算）。0.8 往上多半是撞了，拿眼睛瞧一下再往下做。平时想查就跑 `stage/alike.py`，不写名字是全库里最像的二十对，写名字是这一件最像谁。
 3. **在自己的 `sets/某某.py` 里加一行**，写多少面、贴图多大。
@@ -60,7 +61,7 @@ bash tools/art/setup.sh                                                         
    几件一起烘：每件前头加 `OMP_NUM_THREADS=1 OMP_WAIT_POLICY=passive`，不然抢核、互相干等。一件 2048 的约占 1.8 GB，拍一张照 2 到 2.5 GB，16 GB 的机器上开着四件就只拍一张（吊桥和栈道试的）。
 5. **照 `stage/specs/template.json` 改一份清单，拍照**，云端一张二十秒到一分半：
    ```
-   stage/shot.sh stage/specs/我的.json 出图文件夹 --only=play
+   stage/shot.sh stage/specs/我的.json 出图文件夹 --only=play                                                    # 给主美、飞宇看的再加 --hero=新身子.glb（在 塔外资产_共用/拍照用的主角/）
    ../.venv/bin/python stage/row.py /tmp/row.json zc_stone zc_wood && stage/shot.sh /tmp/row.json 出图文件夹    # 排一排，再拍一张涂黑的
    ../.venv/bin/python stage/crop.py 图.png 700,400,1100,760 2 放大.png                                         # 裁一块放大，顺便量有多亮（0 到 10）
    ../.venv/bin/python stage/show.py 给主美.jpg play.png near.png black.png                                     # 拼成给主美看的那一张
@@ -150,6 +151,10 @@ bash tools/art/setup.sh                                                         
 
 **泥**（`mud.hpp`）：砸进泥里、栽在泥里的东西，脚下那一圈用它：细的，裹着碎石子，凹处湿、滑。一件里头混两种料子（木头加石头、石头加泥），先 `#define OWN_SKIN` 再包配方，自己写 `skin()`、`paint()`，按哪儿是哪种料子分着叫，抄 `timber_fork.cpp`（木头加石头）、`rock_drop.cpp`（石头加泥）。
 
+**湿灰**（`ashen.hpp`，灰地用的）：灰淋过雨结成一层三四厘米厚的硬壳，壳底下是黑泥。`wash()` 让雨在坡面上一遍一遍冲出沟，沟的位置用 `inflow` 一条一条给，**一截只给两三条**，别的地方留平的壳：沟又细又匀，人站在跟前就像巨人走在小雪山边上。`flaked()` 揭掉两成的皮，`strew`、`sow`、`pedestals` 撒碎壳、石子、石子底下没冲走的小土台，都是给人看大小的尺子。颜色 `ash_paint`，`tone` 写 0.14 上下，拍出来四格出头。
+- 路（`ash.hpp`）四米一截，接头分三种：0 光路、1 整个埋上、2 只盖薄薄一层，同一种对同一种才接得上，翻个面也接得上。埋上的要连着来：一截一个坡，远看是一排墩子。
+- 壳里的泥只比两头低一两厘米，多了接缝那儿就是一道田埂；水洼涂成一摊平的黑，画成一道一道的就是水波纹。
+
 **老木头**（`timber.hpp`）：自己填 `frame`（这一点顺着木头走到哪儿、离芯子多远，弯和拧都写在这儿）、树芯偏在哪儿 `PITH`、节疤 `KNOT`、干裂的长缝 `SPLIT`、年轮多宽 `RINGW`、哪儿潮 `damp_at`。撕断的茬用 `spikes`。
 
 - `damp_at` 到 0.75 往上就是烂透了，自己裂成一小块一小块；脚下、断头写上去。
@@ -165,11 +170,23 @@ bash tools/art/setup.sh                                                         
 - 顶点色平时不写。红当“挨着的地方的暗”用时，清单里写 `"grime": 1`。草的红是离根多高、绿是每根一个随机数，给风用。
 - 小件和草不投影子。不带碰撞。
 
+## 别的条串做好的，要用直接拿
+
+都在各自的分支上，合进来以前先看那条串自己的说明。
+
+| 要做什么 | 用哪个 | 在哪条分支 |
+| --- | --- | --- |
+| 细树枝、荆条编的筐，近看不塌成三棱的刺 | `ruin_seen.py` | 废墟残件 `l8tv0m` |
+| 洞里那样背光的地方单独一个台子 | `cave_make.py`、`stage/cave.sh` | 洞口和地底 `nwtr8t` |
+| 会动的布、滴水、会转的轮子、吊着晃的东西 | `stage/dry.gd`、`drop.gd`、`wheel.gd`、`hung.gd`，装进房间用 `into_room.py` | 灯和家什 `ouvz0o` |
+| 木头绑的架子、绳、铁链、断了往下掉的梯子 | `joinery.hpp`、`joinery.py`、`sway/` | 吊桥和栈道 `dtxq16` |
+| 漂在水上、踩上去往下坐的 | `stage/afloat.gd` | 船和码头 `ha76am` |
+
 ## 踩过的坑
 
 - **看样台的 `surface.gdshaderinc`、`surface_plant`、`surface_moss` 改了，把提交号告诉技术美术**：房间里用的是同一份，两边不一起换，主美点过头的样子进了房间就不一样。新的一类东西要不一样的穿法（更湿、不要细粒），在 `taper/rooms/film/dress.gd` 那张表里添一行，或者把看样台的写法发给他们。
 - 暗面上一块块像霉斑的死黑，是缝里的暗算错了（12-30 修好的，石头、木头各修了一回），看见了就先合一次再重烘。
-- 只做朝镜头那一面的大件，后头是空的，逆光会从后头漏进来把缝照亮。烘完再跑一遍 `shell.py 套名`，给它后头封一层粗壳（崖壁和水岸写的）。
+- 只做朝镜头那一面的大件，后头是空的，逆光会从后头漏进来把缝照亮。烘完再跑一遍 `shell.py 套名`，给它后头封一层粗壳（崖壁和水岸写的）；或者在 `sets/` 那一行写 `heart`，里头塞一颗黑芯子。凡是写了 `front=True` 的都得二选一，不然沿口底下会有一块一块斜着的亮斑。
 - 一大堆东西叠着、满是缝的大件（箱子山）：贴图有一半会烘在缝底下没人看见的地方，前头反而糊。镜头站哪儿是定死的，就把镜头位置写进 `eye`，窄缝先 `seal` 上，看不见的碎片用 `crumb` 扔掉，再开 `heart` 塞一个黑芯子，天光、逆光都漏不过来。四米一件从一米 155 个像素提到 275 个，抄 `sets/nature.py` 里 `zc_heap_dn_a` 那一行。
 - 比网格还细的东西（绳、铁环、泡钉）别放进网格里减面，会断成一截截的刺。悬着的写成 `tubes` 另外扫成管子，贴着的只留在贴图里（看 `heap.hpp` 的 `solid`、`tubes`）。
 - 棱上一格一格地掉块，别让它掉在断口、薄片旁边，会剩下一根刺；顺着没裂透的缝敲，会敲出一个洞。

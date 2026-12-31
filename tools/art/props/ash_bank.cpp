@@ -8,11 +8,11 @@ static const box BOX = {{-2.06f, -0.14f, -1.00f}, {2.06f, 0.62f, 1.42f}};
 #include "ashen.hpp"
 struct flake { int n; float at[7][2]; float x, z, y, yaw, pitch, roll, thick; };                // 塌下来的整块：原来几个角（从后头左角起，往右、往跟前绕）、现在正中在哪、怎么歪、多厚
 static const flake PLATE[] = {
-	{4, {{0.44f, -0.20f}, {0.98f, -0.52f}, {1.32f, 0.06f}, {0.70f, 0.62f}}, 1.240f, 0.500f, 0.165f, -0.34f, 0.24f, 0.24f, 0.20f},
+	{4, {{0.44f, -0.20f}, {0.98f, -0.52f}, {1.32f, 0.06f}, {0.70f, 0.62f}}, 1.460f, 0.340f, 0.150f, 0.30f, 0.14f, 0.34f, 0.20f},
 	{4, {{-0.30f, 0.16f}, {0.26f, 0.00f}, {0.42f, 0.70f}, {-0.24f, 0.86f}}, 0.16f, 0.860f, 0.150f, -0.16f, 0.46f, 0.12f, 0.15f},
 };
 static const gully CUT[] = {{-0.92f, 0.44f, 0.036f, 0.24f}, {-1.36f, 0.18f, 0.018f, 0.10f}};
-static const spill SPILL[] = {{1.28f, 0.92f, 0.30f, 0.12f, 20, 0.016f, 0.085f}, {1.66f, 0.10f, 0.12f, 0.30f, 20, 0.016f, 0.080f}, {0.20f, 1.18f, 0.28f, 0.08f, 12, 0.016f, 0.060f}, {-0.90f, 1.02f, 0.30f, 0.08f, 6, 0.014f, 0.045f}};
+static const spill SPILL[] = {{1.30f, 0.86f, 0.30f, 0.12f, 20, 0.016f, 0.085f}, {1.36f, -0.10f, 0.10f, 0.30f, 20, 0.016f, 0.080f}, {0.20f, 1.18f, 0.28f, 0.08f, 12, 0.016f, 0.060f}, {-0.90f, 1.02f, 0.30f, 0.08f, 6, 0.014f, 0.045f}};
 struct cobble { v3 at, r; float yaw, pitch, roll; };
 static const cobble ROCKS[] = {{{-1.18f, 0.045f, 0.930f}, {0.190f, 0.080f, 0.140f}, 0.5f, 0.1f, 0.18f}, {{0.74f, 0.050f, 1.060f}, {0.120f, 0.070f, 0.100f}, -0.5f, 0.1f, -0.2f}, {{0.98f, 0.170f, -0.340f}, {0.120f, 0.070f, 0.110f}, 0.3f, 0.1f, 0.1f}};
 static sheet2 TOP, EDGE, MAIN, WX, WZ, SLOPE;
@@ -22,6 +22,7 @@ static inline float lip_z(float x) { return 0.560f + 0.10f * gn(V(x * 0.85f, 0.5
 static float top_of(float x, float z) {
 	const v3 q = V(x, 0.5f, z); const float back = step01(-0.30f, -0.98f, z + 0.10f * gn(q * 1.3f, 5)), rise = std::pow(sat((x + 2.00f + 0.12f * gn(q * 1.2f, 6)) / 2.45f), 0.80f), step_ = 0.050f * step01(-0.015f, 0.015f, x + 0.95f + 0.16f * gn(q * 1.4f, 23) + 0.05f * chips(q, 0.20f, 24));
 	float y = 0.440f * rise + 0.030f * gn(q * 0.9f, 3) + 0.012f * gn(q * 2.6f, 4) + 0.004f * gn(q * 7.0f, 7) + (step_ - 0.050f) * step01(0.12f, 0.35f, rise); y -= 0.012f * step01(0.050f, 0.072f, flaked(q, 8));
+	const float sag = x + 0.04f * chips(q, 0.16f, 28) + 0.05f * gn(q * 1.5f, 29); y -= 0.090f * step01(-0.215f, -0.185f, sag) * step01(0.375f, 0.345f, sag);          // 当中一段往下坐了一掌：顶上的线断一截，不然涂黑了像条鲸鱼
 	return mix(y, -0.05f, back * back);
 }
 static float gully_d(float x, float z, const gully& g, int s) {
@@ -30,7 +31,7 @@ static float gully_d(float x, float z, const gully& g, int s) {
 	return std::fmin(w - std::fabs(x - xc), (1.0f - t) * g.run);
 }
 static float edge_of(float x, float z) {
-	const v3 q = V(x, 0.5f, z); const float right = x - 1.440f - 0.08f * gn(V(0.5f, 0.5f, z * 1.8f), 13); float d = smax((z - lip_z(x)) / std::sqrt(1.0f + sqr(2.30f * std::fmax(x - 0.10f, 0.0f))), right, 0.08f) + 0.036f * chips(q, 0.230f, 14) + 0.016f * chips(q, 0.080f, 15) + 0.004f * gn(q * 32.0f, 16);
+	const v3 q = V(x, 0.5f, z); const float right = x - 1.180f - 0.06f * gn(V(0.5f, 0.5f, z * 1.8f), 13); float d = smax((z - lip_z(x)) / std::sqrt(1.0f + sqr(2.30f * std::fmax(x - 0.10f, 0.0f))), right, 0.03f) + 0.036f * chips(q, 0.230f, 14) + 0.016f * chips(q, 0.080f, 15) + 0.004f * gn(q * 32.0f, 16);
 	int s = 0; for (const gully& g : NICK) d = std::fmax(d, 0.9f * gully_d(x, z, g, ++s)); return clampf(d, -0.8f, 1.2f);
 }
 static float outline(const flake& k, float x, float z) { const float wx = x + WX.at(x, z), wz = z + WZ.at(x, z); float d = -9.0f; for (int i = 0; i < k.n; i++) { const float *a = k.at[i], *b = k.at[(i + 1) % k.n], ex = b[0] - a[0], ez = b[1] - a[1], l = std::sqrt(ex * ex + ez * ez); d = std::fmax(d, ((wx - a[0]) * ez - (wz - a[1]) * ex) / l); } return d; }
@@ -51,7 +52,7 @@ static float chunks_(v3 p) {
 	} return d;
 }
 static float apron_of(float x, float z) {                                                      // 坎脚冲下来的灰：顺着坎的边铺一圈
-	const float E = std::fmax(EDGE.at(x, z), 0.0f), hi = std::fmax(TOP.at(x, std::fmin(z, lip_z(x))), 0.0f) * (0.56f + 0.32f * gn(V(x * 1.7f, 0.5f, z * 0.8f), 19)), far = 0.62f + 0.14f * gn(V(x * 1.3f, 0.5f, z * 1.3f), 20), u = 1.0f - E / far;
+	const float E = std::fmax(EDGE.at(x, z), 0.0f), hi = 0.440f * std::pow(sat((x + 2.00f) / 2.45f), 0.80f) * (0.56f + 0.32f * gn(V(x * 1.7f, 0.5f, z * 0.8f), 19)), far = 0.62f + 0.14f * gn(V(x * 1.3f, 0.5f, z * 1.3f), 20), u = 1.0f - E / far;
 	return (hi + 0.020f) * (u > 0 ? std::pow(u, 1.15f) : 0.5f * u) - 0.020f + 0.012f * gn(V(x * 1.6f, 0.5f, z * 1.6f), 21) + 0.014f * gn(V(x * 4.2f, 0.5f, z * 4.2f), 22) + 0.010f * chips(V(x, 0.5f, z), 0.170f, 27);
 }
 static float rocks(v3 p) { float d = 9.0f; int i = 0; for (const cobble& c : ROCKS) { i++; const v3 q = p - c.at; if (len(q) > 0.45f) { d = std::fmin(d, len(q) - 0.30f); continue; } d = std::fmin(d, hewn(into(q, c.yaw, c.pitch, c.roll), c.r, hsh(i, 5, VAR, 77))); } if (d < 0.08f) d += 0.012f * facets(p * V(1, 1.2f, 1), 0.105f, 53) + 0.004f * facets(p, 0.040f, 54); return d; }
@@ -91,6 +92,6 @@ static float skin(v3 p) {
 static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 	if (!is_ash(p)) return old_stone_paint(p, n, flow, ao, cave, edge);
 	if (roots(p) < 0.004f) { Paint c; c.alb = V(0.050f, 0.046f, 0.040f) * (1.0f + 0.4f * gn(p * 60.0f, 950)); c.rough = 0.9f; c.damp = 0.3f; return c; }
-	const v3 q = V(p.x, 0.5f, p.z); const float low = step01(0.13f, 0.0f, p.y + 0.05f * gn(q * 3.0f, 948) + 0.025f * gn(q * 11.0f, 949)), wet = 0.55f * low + 0.25f * step01(0.10f, 0.45f, gn(q * 1.5f, 942)); return ash_paint(p, n, cave, edge, mix(0.150f, 0.195f, step01(0.95f, 0.80f, n.y)), wet);          // 坎脚吃饱了水，黑一圈，跟泥地接得上
+	const v3 q = V(p.x, 0.5f, p.z); const float low = step01(0.13f, 0.0f, p.y + 0.05f * gn(q * 3.0f, 948) + 0.025f * gn(q * 11.0f, 949)), wet = 0.55f * low + 0.25f * step01(0.10f, 0.45f, gn(q * 1.5f, 942)); return ash_paint(p, n, cave, edge, mix(0.142f, 0.190f, step01(0.95f, 0.80f, n.y)), wet);          // 坎脚吃饱了水，黑一圈，跟泥地接得上
 }
 #include "kernels.hpp"

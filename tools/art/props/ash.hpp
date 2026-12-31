@@ -202,8 +202,8 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 	if (is_ash(p)) {
 		const bool down = p.z > 0.86f && p.y < -0.075f; float wet, tone;
 		if (down) {                                                                          // 坡上：斜一点，吃光少，本色提一截；揭了皮的地方、沟里头是湿的；快到沿口影子里的也湿
-			const float low = SLOPE.at(p.x, p.z) - p.y; wet = 0.62f * step01(PEEL_AT - 0.03f, PEEL_AT + 0.03f, peeled(p.x, p.z)) * free_(p.x) * step01(0.98f, 1.06f, p.z) + 0.25f * step01(0.02f, 0.35f, gn(q * 1.7f, 941)) + step01(0.004f, 0.02f, low) * 0.2f; tone = 0.205f;
-		} else { const float e = EDGE.at(p.x, p.z); wet = 0.55f * step01(0.55f, 0.95f, trodden(p.x, p.z)) + 0.30f * step01(0.10f, 0.45f, gn(q * 1.5f, 942)) + 0.18f * step01(-0.10f, 0.0f, e); tone = 0.150f; }
+			const float low = SLOPE.at(p.x, p.z) - p.y; wet = 0.62f * step01(PEEL_AT - 0.03f, PEEL_AT + 0.03f, peeled(p.x, p.z)) * free_(p.x) * step01(0.98f, 1.06f, p.z) + 0.25f * step01(0.02f, 0.35f, gn(q * 1.7f, 941)) + step01(0.004f, 0.02f, low) * 0.2f; tone = mix(0.172f, 0.205f, step01(0.97f, 0.86f, n.y));      // 脚前头平的那一片压到四成灰以下，教学提示的字写在那儿
+		} else { const float e = EDGE.at(p.x, p.z); wet = 0.55f * step01(0.55f, 0.95f, trodden(p.x, p.z)) + 0.30f * step01(0.10f, 0.45f, gn(q * 1.5f, 942)) + 0.18f * step01(-0.10f, 0.0f, e); tone = 0.142f; }
 		return watered(ash_paint(p, n, cave, edge, tone, wet), p, n);
 	}
 	Paint c = ground_paint(p, n, ao, cave, edge); const bool top = p.y > -0.045f && n.y > 0.55f; c.alb = c.alb * mix(JOIN_L ? 0.55f : mix(1.0f, 0.55f, step01(0.2f, 2.2f, p.x)), 1.0f, top ? 0.4f : 0.0f);          // 旧路压暗：灰是灰的，石头是黑的，两样才分得开

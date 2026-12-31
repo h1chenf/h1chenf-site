@@ -26,27 +26,28 @@ static inline float flutes(v3 p) { return 0.0060f * gn(V(p.x * 40.0f, p.y * 5.0f
 // bite 一遍带走多少；least 水要汇到多少才冲得动：大一点，沟和沟当中就留着原来平的壳，边是利的，小了满坡都是圆棱，像蜡；
 // deep 最深冲到几米（小股的只有一厘米出头）；soft(x, z) 这儿冲得动几成（0 不动，接缝上写 0）；rough 原来坡面有几成不平
 template <class T> static void wash(sheet2& H, const sheet2& B, int rounds, float bite, float least, float deep, int seed, const std::vector<inflow>& in, T soft_, float full = 2600.0f) {
-	const float h = H.h; const int nx = H.nx, nz = H.nz; const size_t all = H.y.size(); std::vector<float> soft(all), flow(all), old(all), was, from(all, 0.0f), rain(all); std::vector<int> order(all), to(all);
+	const float h = H.h; const int nx = H.nx, nz = H.nz; const size_t all = H.y.size(); std::vector<float> soft(all), flow(all), old(all), was, from(all, 0.0f), rain(all), sway(all), way(all); std::vector<int> order(all), to(all);
 	#pragma omp parallel for
 	for (int j = 0; j < nz; j++) for (int i = 0; i < nx; i++) {
 		const float x = H.x0 + i * h, z = H.z0 + j * h, s = soft_(x, z); const v3 q = V(x, 0.5f, z); const size_t c = (size_t)j * nx + i; soft[c] = s * std::exp(1.1f * gn(q * 5.0f, 931) + 0.9f * gn(q * 19.0f, 932));
-		H.y[c] += std::fmin(1.0f, s) * (0.007f * gn(q * V(6.0f, 1, 3.6f), 933) + 0.006f * chips(q, 0.075f, 934) + 0.0016f * gn(q * 60.0f, 935)); rain[c] = 0.12f + 0.9f * step01(0.05f, 0.45f, gn(V(x * 1.3f, 0.5f, z * 0.8f), 938 + seed));      // 有的地方沟密，有的地方没有
+		H.y[c] += std::fmin(1.0f, s) * (0.007f * gn(q * V(6.0f, 1, 3.6f), 933) + 0.006f * chips(q, 0.075f, 934) + 0.0016f * gn(q * 60.0f, 935)); sway[c] = 0.020f * gn(q * 7.0f, 939) + 0.010f * gn(q * 19.0f, 940); rain[c] = 0.12f + 0.9f * step01(0.05f, 0.45f, gn(V(x * 1.3f, 0.5f, z * 0.8f), 938 + seed));      // 有的地方沟密，有的地方没有
 	}
 	for (const inflow& g : in) { const int i = (int)((g.x - H.x0) / h), j = (int)((g.z - H.z0) / h); if (i > 1 && i < nx - 2 && j > 1 && j < nz - 2) from[(size_t)j * nx + i] += g.much; }
 	for (size_t c = 0; c < all; c++) order[c] = (int)c;
 	was = H.y; auto floor_ = [&](size_t c, float f) { return std::fmax(B.y[c] - 0.004f, was[c] - 0.012f - deep * step01(0.058f * full, full, f)); };
 	static const int DX[8] = {1, 1, 0, -1, -1, -1, 0, 1}, DZ[8] = {0, 1, 1, 1, 0, -1, -1, -1};
 	for (int r = 0; r < rounds; r++) {
-		std::sort(order.begin(), order.end(), [&](int a, int b) { return H.y[a] > H.y[b]; });
+		for (size_t c = 0; c < all; c++) way[c] = H.y[c] + sway[c];                               // 走哪条路，照坡面加一点看不见的高低来定：不加，平坡上的水就顺着格子直直地走
+		std::sort(order.begin(), order.end(), [&](int a, int b) { return way[a] > way[b]; });
 		for (size_t c = 0; c < all; c++) flow[c] = rain[c] + from[c];
 		for (int c : order) {
 			const int i = c % nx, j = c / nx; to[c] = -1; if (i < 1 || j < 1 || i >= nx - 1 || j >= nz - 1) continue; float best = 0;
-			for (int k = 0; k < 8; k++) { const int m = c + DZ[k] * nx + DX[k]; const float s = (H.y[c] - H.y[m]) * (k & 1 ? 0.7071f : 1.0f) * (0.55f + 0.9f * rnd(hsh(c, k, r, 936))); if (s > best) { best = s; to[c] = m; } }
+			for (int k = 0; k < 8; k++) { const int m = c + DZ[k] * nx + DX[k]; const float s = (way[c] - way[m]) * (k & 1 ? 0.7071f : 1.0f) * (0.55f + 0.9f * rnd(hsh(c, k, r, 936))); if (s > best) { best = s; to[c] = m; } }
 			if (to[c] >= 0) flow[to[c]] += flow[c];
 		}
 		old = H.y;
 		#pragma omp parallel for
-		for (int c = 0; c < (int)all; c++) { if (to[c] < 0 || soft[c] <= 0) continue; const float drop = old[c] - old[to[c]]; H.y[c] -= std::fmin(std::fmin(bite * soft[c] * std::fmax(std::sqrt(std::fmin(flow[c], 2500.0f)) - least, 0.0f) * drop / h, 0.8f * drop), std::fmax(old[c] - floor_(c, flow[c]), 0.0f)); }
+		for (int c = 0; c < (int)all; c++) { if (to[c] < 0 || soft[c] <= 0) continue; const float drop = std::fmax(old[c] - old[to[c]], 0.0f); H.y[c] -= std::fmin(std::fmin(bite * soft[c] * std::fmax(std::sqrt(std::fmin(flow[c], 2500.0f)) - least, 0.0f) * drop / h, 0.8f * drop), std::fmax(old[c] - floor_(c, flow[c]), 0.0f)); }
 		for (int turn = 0; turn < 2; turn++) {                                                     // 沟边太陡就塌下去：最陡六十五度
 			old = H.y;
 			#pragma omp parallel for

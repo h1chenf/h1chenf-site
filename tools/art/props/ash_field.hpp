@@ -110,13 +110,14 @@ static float skin(v3 p) {
 static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 	const int k = what(p); if (k == 0) return old_stone_paint(p, n, flow, ao, cave, edge);
 	const v3 q = V(p.x, 0.5f, p.z); const float e = EDGE.at(p.x, p.z), near = step01(3.6f, 8.5f, p.z);                                                      // near：越往镜头这边越暗，画面底下是黑的
-	if (k == 1) { const float wet = 0.75f * step01(-0.20f, -0.015f, e + 0.05f * gn(q * 6.0f, 74)) + 0.30f * step01(0.05f, 0.40f, gn(q * 0.9f, 75)) + 0.45f * near; return ash_paint(p, n, cave, edge, 0.165f, wet); }
+	if (k == 1) { const float wet = 0.75f * step01(-0.20f, -0.015f, e + 0.05f * gn(q * 6.0f, 74)) + 0.30f * step01(0.05f, 0.40f, gn(q * 0.9f, 75)) + 0.45f * near; return ash_paint(p, n, cave, edge, 0.142f, wet); }
 	// 泥：黑的、湿的；挨着壳的地方化着一层灰，灰白灰白地往外淡下去
-	const float silt = step01(0.85f, 0.0f, e + 0.30f * gn(q * 1.7f, 76) + 0.12f * gn(q * V(3.0f, 1, 9.0f), 77)) * mix(1.0f, 0.5f, near), t = mix(0.030f, 0.085f, silt) * (1.0f + 0.35f * fbm(q * V(1.5f, 1, 4.0f), 3, 78) + 0.15f * gn(q * 60.0f, 79)) * mix(1.0f, 0.6f, cave) * mix(1.0f, 0.75f, near);
+	const float silt = step01(0.85f, 0.0f, e + 0.30f * gn(q * 1.7f, 76) + 0.12f * gn(q * 5.0f, 77)) * mix(1.0f, 0.5f, near), t = mix(0.030f, 0.085f, silt) * (1.0f + 0.35f * fbm(q * 2.4f, 3, 78) + 0.15f * gn(q * 60.0f, 79)) * mix(1.0f, 0.6f, cave) * mix(1.0f, 0.75f, near);
 	Paint c; c.alb = V(1.0f, 0.98f, 0.95f) * t; c.rough = 0.72f; c.damp = 0.45f;
-	const float h = film(p), water = step01(0.0015f, -0.0010f, h);                             // 水：薄薄一层，一道一道横着断开
+	const float h = film(p), water = step01(0.0015f, -0.0010f, h);                             // 水：矮的地方汪着，一摊一摊
 	if (h < 0.02f) c.alb = c.alb * mix(1.0f, 0.65f, step01(0.012f, 0.0f, h));
-	if (water > 0) { const float calm = step01(-0.30f, 0.30f, gn(V(p.x * 2.2f, 0.5f, p.z * 7.0f), 80) + 0.5f * gn(V(p.x * 7.0f, 0.5f, p.z * 26.0f), 81)); const Paint w = {V(0.98f, 0.99f, 1.0f) * mix(0.035f, 0.110f, calm) * mix(1.0f, 0.6f, near), 0.30f, 0.40f}; c = {mix(c.alb, w.alb, water), mix(c.rough, w.rough, water), mix(c.damp, w.damp, water)}; }
+	c.alb = c.alb * (1.0f + 0.45f * step01(0.0012f, 0.0026f, h) * step01(0.0060f, 0.0036f, h) * step01(-0.10f, 0.25f, gn(q * 3.1f, 80)));                              // 水退下去留的一圈浅灰，断断续续
+	if (water > 0) { const Paint w = {V(0.98f, 0.99f, 1.0f) * mix(0.030f, 0.052f, step01(-0.35f, 0.35f, gn(q * 0.8f, 81))) * mix(1.0f, 0.6f, near), 0.30f, 0.40f}; c = {mix(c.alb, w.alb, water), mix(c.rough, w.rough, water), mix(c.damp, w.damp, water)}; }      // 水面是平的一整块黑，不画波纹
 	return c;
 }
 #include "kernels.hpp"

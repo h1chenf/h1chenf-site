@@ -80,6 +80,9 @@ if __name__ == '__main__':
     for s, p in zip(shapes, S['pieces']):
         if p.get('heart'):                                    # 只有正面的大件：里头垫一颗实心的挡光
             v, f = s.heart(**(p['heart'] if isinstance(p['heart'], dict) else {}))
+            for k, (lo, hi) in p.get('window', {}).items():   # 跟外皮裁一样大、挪一样远，不然芯子戳到旁边那一截里去
+                v[:, k] = np.clip(v[:, k], lo, hi)
+            v = v + np.float32(p.get('shift', [0, 0, 0]))
             out.append((o.set + '_shell', dict(v=v, f=f, n=smooth_normals(v, f).astype(np.float32), t=np.tile(np.float32([1, 0, 0, 1]), (len(v), 1)), uv=np.tile(darkest(full), (len(v), 1)))))
     write_glb(os.path.join(o.out, 'models', o.set + '.glb'), o.set, out)
     for name, m in out:
