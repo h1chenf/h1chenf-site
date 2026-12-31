@@ -53,7 +53,7 @@ static const seam SEAM[] = {{0.270f, 0.014f, 0.015f, 171}};
 // 石头上沿常年滴水，长着一溜黑：长的长、短的短，一缕一缕往下挂
 static float crown(v3 p) {
 	if (AT.kind == 4) {
-		const float X = p.x + STREAK_BEND(p), run = 0.012f + 0.42f * std::pow(sat(0.5f + 0.95f * gn(V(X * 4.6f, 0.4f, p.z * 2.0f), 75) + 0.45f * gn(V(X * 19.0f, 0.4f, p.z * 9.0f), 76)), 3.4f), down = ROCK_LIP(p);
+		const float X = p.x + STREAK_BEND(p), Z = p.z + STREAK_BEND(V(p.z, p.y, p.x)), run = 0.012f + 0.42f * std::pow(sat(0.5f + 0.95f * gn(V(X * 4.6f, 0.4f, Z * 2.0f), 75) + 0.45f * gn(V(X * 19.0f, 0.4f, Z * 9.0f), 76)), 3.4f), down = ROCK_LIP(p);
 		return 0.62f * step01(run, run * 0.35f, down) * step01(-0.010f, 0.006f, down);
 	}
 	if (AT.kind != 3) return 0.0f;
