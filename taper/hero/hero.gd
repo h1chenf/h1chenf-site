@@ -253,7 +253,7 @@ func step() -> void:
 		_cut()
 		_chain()
 	_foes_strike()
-	if mv.is_empty() and _atk_buf > 0 and not busy() and (is_on_floor() or not _air_used):
+	if mv.is_empty() and _atk_buf > 0 and stop <= 0 and not busy() and (is_on_floor() or not _air_used) and (parry_pose <= 0 or _riposte > 0):
 		attack()
 	if _want != "":
 		_try_skill()
@@ -321,7 +321,7 @@ func _retry() -> void:
 		parry()
 	if _dodge_buf > 0 and _can_dodge():
 		dodge()
-	if _jump_buf > 0 and is_on_floor() and dodge_t < 0:
+	if _jump_buf > 0 and is_on_floor() and _can_jump():
 		jump()
 
 
@@ -377,13 +377,24 @@ func busy() -> bool:
 	return hurt_t > 0 or dodge_t >= 0 or vault_t >= 0
 
 
+## 腾得出脚来跳。
+func _can_jump() -> bool:
+	return not busy() and parry_pose <= 0 and (mv.is_empty() or _in_recovery())
+
+
 func jump() -> void:
-	if _in_recovery():
-		_drop_move()
-	if dodge_t >= 0 or (not mv.is_empty() and not is_on_floor()):          # 影穿快收完、空中那一刀没放完就按了：记几格，收完、落了地接着跳
-		_jump_buf = Nums.JUMP_BUFFER
-	if busy() or not mv.is_empty() or parry_pose > 0:
+	if vault_t >= 0:
 		return
+	if not _can_jump():                     # 腾不出脚：记几格，收完、落了地接着跳
+		if dodge_t >= 0 or not is_on_floor():
+			_jump_buf = Nums.JUMP_BUFFER
+		else:
+			_jump_buf = Nums.BUFFER_JUMP
+			_atk_buf = 0                    # 先按的那一刀让给跳。跳按得太早、等不到收招的，那一刀照出
+			_queued = _queued and _free() - mt >= Nums.BUFFER_JUMP
+		return
+	var cut: bool = _queued                 # 按了跳、还没跳起来又按了 J：跳起来就砍
+	_drop_move()
 	if not is_on_floor() and _coyote <= 0:
 		_jump_buf = Nums.JUMP_BUFFER
 		return
@@ -400,6 +411,8 @@ func jump() -> void:
 		facing = dir
 	loco.jump(dir != 0 and _wants_run(dir), facing, drawn)
 	_take("loco", 4)
+	if cut:
+		attack()
 
 
 # ---------------- 翻窗 ----------------
@@ -735,6 +748,9 @@ func attack() -> void:
 		_queued = true
 		return
 	_atk_buf = 0
+	if _jumping and is_on_floor():
+		_atk_buf = 2                        # 跳和 J 同一格按的，脚还没离地：等这一格走完，出的是空中那一刀
+		return
 	if not is_on_floor():
 		if pad.held("down"):
 			start("duanyue")
@@ -748,6 +764,7 @@ func attack() -> void:
 		start("chuanlin", int(moves.get_move("chuanlin")["riposte"]), Nums.RIPOSTE_MULT)
 		return
 	if parry_pose > 0:
+		_atk_buf = Nums.BUFFER_HIT          # 架着刀就按了：架住了马上还手，没架着就等刀放下来再砍
 		return
 	if _strike_t > 0 and _passed_foe():
 		start("huima")
@@ -1113,7 +1130,7 @@ func _heavy(h: Dictionary) -> bool:
 
 ## 收招时又按过 J：平砍接下一个平砍；按着上、下改接惊鸿、穿林；惊鸿离地后接踏云（按着下 = 断岳）。
 func _chain() -> void:
-	if mv.is_empty() or not _queued or mv.has("gate"):
+	if mv.is_empty() or not _queued or mv.has("gate") or (_jump_buf > 0 and is_on_floor()):
 		return
 	var id: String = mv["id"]
 	if id == "jinghong" and not is_on_floor():
@@ -1230,6 +1247,8 @@ func _land(dir: int) -> void:
 		loco.touch(dir, _wants_run(dir), facing)
 		if back or (figure.mixing() > 1 and loco.face != figure.face()):
 			figure.blend(Nums.SEAM_TICKS)       # 转到一半就落了地：又按回原来那边的，刀还指着身后；画面正好翻过来、前头那一段又没揉完的，从这一格重新揉
+	if fell and _jump_buf > 0 and not mv.is_empty():
+		_jump_buf = maxi(_jump_buf, _free() - mt + 2)          # 快落地按了跳，落地还得收刀：记到收完
 	if fell and (_want != "" or _jump_buf > 0 or (_parry_buf > 0 and _can_parry()) or (_dodge_buf > 0 and _can_dodge())):
 		_atk_buf = 0                            # 落地前还按了跳、架刀这些，落了地就能出：让它，那一刀不补了
 

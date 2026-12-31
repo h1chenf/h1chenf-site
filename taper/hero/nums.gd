@@ -72,7 +72,8 @@ const HANG: int = 7                  ## 踏云砍中在空中顿几格（旧 0.1
 
 const BUFFER_ACT: int = 9            ## 影穿、架刀提前按，记几格（旧 0.15 秒）
 const BUFFER_SKILL: int = 15         ## 技能提前按（旧 0.25 秒）
-const BUFFER_HIT: int = 12           ## 闪避、硬直里提前按 J（旧 0.2 秒）
+const BUFFER_HIT: int = 12           ## 闪避、硬直、架刀的时候提前按 J（旧 0.2 秒）
+const BUFFER_JUMP: int = 13          ## 踩着地出招、挨打、架刀的时候提前按跳。踏云落地收刀要 12 格，正好盖住
 const HURT_TICKS: int = 18           ## 挨打僵多久（旧 0.3 秒）
 const SAFE_AFTER_HURT: int = 48      ## 挨打后多久不再挨（旧 0.8 秒）
 const HURT_PUSH: float = 4.03        ## 挨打往后退的初速度，一共退 0.66 米（和旧版一样远）
