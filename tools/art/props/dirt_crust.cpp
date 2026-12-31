@@ -1,4 +1,4 @@
-// 泥路贰肆：路面掺了石灰和碎渣，拿大石头夯过，干了像一层硬壳，一拃来厚，车压不出辙。壳底下的土是软的，让雨掏走了，壳悬在外头，承不住，一大块一大块地折下去：左边一块断成两半，一半还搭着，一半滑下去了；右边一块整个掉在坎脚，摔成两半，一半仰着。
+// 泥路贰肆：路面掺了石灰和碎渣，拿大石头夯过，干了像一层硬壳，一拃来厚，车压不出辙。壳底下的土是软的，让雨掏走了，壳悬在外头，承不住，一大块一大块地折下去：左边一块断成两半，大的那半还搭着，小的掉下去了；右边一块整个掉在坎脚，摔成两半，一片压着一片。
 // 谁做的：有钱的时候修过一回，后来就没人管了。怎么坏的：壳不坏，是底下的土没了。
 // 影子：路沿是一条又硬又薄的边，断口有棱有角；当中缺一大块，缺口左边斜挂着一片；底下全黑。
 #define TAME
@@ -33,34 +33,34 @@ static float cut(v3) { return 9.0f; }
 static inline float edge_(float x) { return 1.015f + 0.030f * gn(V(x * 1.7f, 0.5f, 0.5f), 9821) - 0.045f * std::fmax(chips(V(x, 0.5f, 0.5f), 0.300f, 9822), 0.0f) - 0.018f * std::fmax(chips(V(x, 1.5f, 0.5f), 0.110f, 9823), 0.0f); }
 static float plate_(v3 q, float in_front) {                                    // q 在路面的坐标里；in_front = 前沿在哪
 	const float top = q.y + 0.034f * q.z + 0.020f - 0.012f * bell(q.z - 0.04f, 0.26f) - 0.008f * gn(V(q.x * 1.2f, 0.5f, q.z * 1.2f), 9824) - 0.0035f * gn(V(q.x * 6.0f, 0.5f, q.z * 6.0f), 9825);
-	const float low = -(top) - 0.118f - 0.026f * gn(V(q.x * 1.9f, 0.5f, q.z * 1.9f), 9826) - 0.016f * chips(V(q.x, 0.4f * q.y, q.z), 0.085f, 9827);
-	const float front = (q.z - in_front) + 0.020f * std::fmax(chips(V(q.x, 1.3f * q.y, 0.4f * q.z), 0.090f, 9828), 0.0f) - 0.028f * step01(-0.045f, -0.060f, top + 0.010f * gn(V(q.x * 3.0f, 0.5f, 0.5f), 9829)) * step01(-0.115f, -0.090f, top);          // 夯了两回：当中一层掺的碎石多，更硬，探出来
+	const float low = -(top) - 0.146f - 0.026f * gn(V(q.x * 1.9f, 0.5f, q.z * 1.9f), 9826) - 0.016f * chips(V(q.x, 0.4f * q.y, q.z), 0.085f, 9827);
+	const float front = (q.z - in_front) + 0.020f * std::fmax(chips(V(q.x, 1.3f * q.y, 0.4f * q.z), 0.090f, 9828), 0.0f) - 0.028f * step01(-0.052f, -0.066f, top + 0.010f * gn(V(q.x * 3.0f, 0.5f, 0.5f), 9829)) * step01(-0.140f, -0.112f, top);          // 夯了两回：当中一层掺的碎石多，更硬，探出来
 	return smax(smax(top, low, 0.010f), front, 0.010f);
 }
 // 三条断口：a 左边那片跟路断开，b 当中那片跟左边那片断开，c 当中那片跟右边断开
-static inline float ln_(float x, float z, float x0, float z0, float nx, float nz, int s) { const float n = 1.0f / std::hypot(nx, nz); return ((x - x0) * nx + (z - z0) * nz) * n + 0.030f * gn(V(x * 3.0f, 0.5f, z * 3.0f), s) + 0.040f * chips(V(x, 0.5f, z), 0.190f, s + 1); }
-static inline float seam_(float x, float z) { return ln_(x, z, 1.62f, 0.80f, 1.0f, 0.22f, 9835); }          // 两片中间那条，两边用同一条，不然中间剩一条立着的薄片
-static inline float left_(float x, float z) { return std::fmax(std::fmax(ln_(x, z, 1.18f, 0.62f, -0.28f, -1.0f, 9831), ln_(x, z, 0.92f, 0.85f, -1.0f, 0.18f, 9833)), seam_(x, z)); }          // 负的在里头
-static inline float mid_(float x, float z) { return std::fmax(std::fmax(ln_(x, z, 2.10f, 0.52f, 0.16f, -1.0f, 9837), -seam_(x, z)), ln_(x, z, 2.66f, 0.80f, 1.0f, -0.35f, 9839)); }
-static inline float crk1_(float x, float z) { return ln_(x, z, 1.30f, 0.84f, 1.0f, 0.46f, 9861); }           // 左边那片又断成两半
-static inline float crk2_(float x, float z) { return ln_(x, z, 2.22f, 0.80f, 1.0f, -0.50f, 9863); }          // 当中那片摔成两半
+static inline float ln_(float x, float y, float z, float x0, float z0, float nx, float nz, int s) { const float n = 1.0f / std::hypot(nx, nz); return ((x - x0) * nx + (z - z0) * nz) * n + 0.006f * gn(V(x * 3.0f, 0.5f, z * 3.0f), s) + 0.062f * chips(V(x, 0.45f * y, z), 0.270f, s + 1) + 0.024f * chips(V(x, 1.2f * y, z), 0.090f, s + 2) + 0.008f * chips(V(x, 1.2f * y, z), 0.036f, s + 3); }          // 硬东西断开是直的、带角的，不打弯
+static inline float seam_(float x, float y, float z) { return ln_(x, y, z, 1.62f, 0.80f, 1.0f, 0.22f, 9835); }          // 两片中间那条，两边用同一条，不然中间剩一条立着的薄片
+static inline float left_(float x, float y, float z) { return std::fmax(std::fmax(ln_(x, y, z, 1.18f, 0.62f, -0.28f, -1.0f, 9831), ln_(x, y, z, 0.92f, 0.85f, -1.0f, 0.18f, 9833)), seam_(x, y, z)); }          // 负的在里头
+static inline float mid_(float x, float y, float z) { return std::fmax(std::fmax(ln_(x, y, z, 2.10f, 0.52f, 0.16f, -1.0f, 9837), -seam_(x, y, z)), ln_(x, y, z, 2.66f, 0.80f, 1.0f, -0.35f, 9839)); }
+static inline float crk1_(float x, float y, float z) { return ln_(x, y, z, 1.40f, 0.84f, 1.0f, 0.30f, 9861); }           // 左边那片又断成两半
+static inline float crk2_(float x, float y, float z) { return ln_(x, y, z, 2.22f, 0.80f, 1.0f, -0.50f, 9863); }          // 当中那片摔成两半
 struct gone { v3 c, to; float yaw, pitch, roll; int half; };
 static const gone GONE[] = {
-	{V(1.100f, -0.070f, 0.640f), V(1.098f, -0.104f, 0.652f),  0.03f, 0.47f, -0.07f, 0},          // 里沿还搭在断口上，外沿耷拉下去
-	{V(1.460f, -0.070f, 0.640f), V(1.480f, -0.198f, 0.700f), -0.05f, 0.86f, -0.19f, 1},          // 这半滑得更低，更陡
-	{V(1.920f, -0.070f, 0.780f), V(1.985f, -0.618f, 1.380f),  0.30f, 0.34f,  0.25f, 2},          // 掉到坎脚的两半，一半仰着
-	{V(2.420f, -0.070f, 0.800f), V(2.690f, -0.668f, 1.500f), -0.38f, 0.17f, -0.11f, 3},          // 一半趴在泥里
+	{V(1.160f, -0.070f, 0.640f), V(1.158f, -0.108f, 0.652f),  0.03f, 0.44f, -0.08f, 0},          // 里沿还搭在断口上，外沿耷拉下去
+	{V(1.500f, -0.070f, 0.780f), V(1.455f, -0.585f, 1.330f),  0.52f, 0.08f, -0.24f, 1},          // 掉下去的一小块，压在底下
+	{V(1.920f, -0.070f, 0.780f), V(2.030f, -0.565f, 1.360f),  0.24f, 0.20f,  0.33f, 2},          // 掉到坎脚摔成两半，一半仰着，搭在别人身上
+	{V(2.420f, -0.070f, 0.800f), V(2.660f, -0.590f, 1.470f), -0.40f, 0.10f, -0.19f, 3},          // 一半趴在泥里
 };
 static float slabs_(v3 p) {
 	float d = 9.0f;
 	if (p.y > -0.24f && p.z < 1.12f && p.z > -1.16f) {                         // 还在路上的
-		const float keep = -std::fmin(left_(p.x, p.z), mid_(p.x, p.z)), side = 0.30f * (0.5f - hard_(p.x, p.z));
+		const float keep = -std::fmin(left_(p.x, p.y, p.z), mid_(p.x, p.y, p.z)), side = 0.30f * (0.5f - hard_(p.x, p.z));
 		d = smax(smax(smax(plate_(p, edge_(p.x)), keep + 0.006f, 0.010f), side, 0.02f), -0.98f - p.z, 0.02f);
 	}
 	for (int i = 0; i < 4; i++) {
 		const gone& g = GONE[i]; const v3 w = p - g.to; if (len(w) > 0.62f) { d = std::fmin(d, len(w) - 0.56f); continue; }
 		const v3 q = into(w, g.yaw, g.pitch, g.roll) + g.c;
-		const float in = i == 0 ? std::fmax(left_(q.x, q.z), crk1_(q.x, q.z)) : i == 1 ? std::fmax(left_(q.x, q.z), -crk1_(q.x, q.z)) : i == 2 ? std::fmax(mid_(q.x, q.z), crk2_(q.x, q.z)) : std::fmax(mid_(q.x, q.z), -crk2_(q.x, q.z));
+		const float in = i == 0 ? std::fmax(left_(q.x, q.y, q.z), crk1_(q.x, q.y, q.z)) : i == 1 ? std::fmax(left_(q.x, q.y, q.z), -crk1_(q.x, q.y, q.z)) : i == 2 ? std::fmax(mid_(q.x, q.y, q.z), crk2_(q.x, q.y, q.z)) : std::fmax(mid_(q.x, q.y, q.z), -crk2_(q.x, q.y, q.z));
 		d = std::fmin(d, smax(plate_(q, edge_(q.x)), in + 0.006f, 0.010f));
 	}
 	return d;

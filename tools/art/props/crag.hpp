@@ -15,7 +15,7 @@ static float crag_d(v3 p, const crag& c) {
 		const float e = dot(w, n) - c.f[i].off + c.step * in * step01(0.15f, 0.60f, lie); d = i ? smax(d, e, 0.009f) : e;
 	}
 	if (d > 0.10f || d < -0.16f) return d;
-	d += c.big * std::fmax(chips(g + o, 0.300f, 4406) - 0.08f, 0.0f) + c.small * std::fmax(chips(g + o, 0.120f, 4407), 0.0f) + 0.012f * chips(g + o, 0.050f, 4408);
+	d += c.big * std::fmax(chips(g + o, 0.300f, 4406) - 0.08f, 0.0f) + c.small * std::fmax(chips(g + o, 0.120f, 4407), 0.0f) + 0.012f * step01(-0.05f, 0.40f, gn(g * 3.1f + o, 4410)) * chips(g + o, 0.050f, 4408);          // 小崩口一片有一片没有，铺满了像鳞
 	return d + 0.010f * gn(V(5.0f * g.x + 1.7f * g.y, 5.0f * g.y - 1.4f * g.x, 5.0f * g.z) + o, 4409);
 }
 static float crags(v3 p, const crag* c, int n, int* which = nullptr) { float d = 9.0f; for (int i = 0; i < n; i++) { const float t = crag_d(p, c[i]); if (t < d) { d = t; if (which) *which = i; } } return d; }

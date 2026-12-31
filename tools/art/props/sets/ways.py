@@ -59,7 +59,7 @@ SETS = {
     'zc_step_lean': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_lean', 16500, front=False, careful='round', window={0: (-0.012, 4.012), 1: (-2.66, 0.12), 2: (-1.10, 1.74)})]),
     'zc_step_saw': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_saw', 15000, window={0: (-0.012, 4.012), 1: (-1.66, 0.12), 2: (-1.10, 1.68)})]),
     'zc_step_basin': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_basin', 13000, window={0: (-0.012, 4.012), 1: (-1.66, 0.12), 2: (-1.10, 1.70)})]),
-    'zc_step_hinge': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_hinge', 15000, front=False, window={0: (-0.012, 4.012), 1: (-1.66, 0.12), 2: (-1.10, 1.70)})]),
+    'zc_step_hinge': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_hinge', 15000, front=False, careful='round', window={0: (-0.012, 4.012), 1: (-1.66, 0.12), 2: (-1.10, 1.70)})]),
     'zc_step_leaf': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_leaf', 18000, top=1.0, window={0: (-0.012, 4.012), 1: (-0.66, 1.10), 2: (-1.10, 1.70)})]),
     'zc_step_cobble': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_cobble', 17500, top=2.2, window={0: (-0.012, 4.012), 1: (-0.66, 2.30), 2: (-1.10, 1.74)})]),
     'zc_step_plank': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_plank', 18000, top=2.2, front=False, careful='round', window={0: (-0.012, 4.012), 1: (-0.66, 2.30), 2: (-1.10, 1.74)})]),
@@ -94,6 +94,12 @@ SETS = {
     'zc_verge_shelf': dict(size=2048, rays=6, calm=True, quiet=4.4, pieces=[verge('verge_shelf', 20000)]),
     'zc_verge_slip': dict(size=2048, rays=6, calm=True, quiet=5.4, pieces=[verge('verge_slip', 20000)]),
     'zc_verge_rill': dict(size=2048, rays=6, calm=True, quiet=5.4, pieces=[verge('verge_rill', 20000)]),
+    'zc_verge_path': dict(size=2048, rays=6, calm=True, quiet=5.4, pieces=[verge('verge_path', 20000)]),
+    'zc_verge_furrow': dict(size=2048, rays=6, calm=True, quiet=5.4, pieces=[verge('verge_furrow', 20000)]),
+    'zc_verge_edge': dict(size=2048, rays=6, calm=True, quiet=5.4, pieces=[verge('verge_edge', 20000)]),
+    'zc_verge_fan': dict(size=2048, rays=6, calm=True, quiet=5.4, pieces=[verge('verge_fan', 20000)]),
+    'zc_verge_drift': dict(size=2048, rays=6, calm=True, quiet=5.4, pieces=[verge('verge_drift', 20000)]),
+    'zc_verge_karst': dict(size=2048, rays=6, calm=True, quiet=5.4, pieces=[verge('verge_karst', 20000)]),
     'zc_pave_rock': dict(size=2048, rays=6, pieces=[pave('pave_rock', 10000, front=1.72)]),
     'zc_pave_down': dict(size=2048, rays=6, pieces=[pave('pave_down', 11000, front=2.05, low=-0.72)]),
     'zc_pave_fall': dict(size=2048, rays=6, pieces=[pave('pave_fall', 12000, front=2.05, low=-0.72)]),
@@ -119,6 +125,8 @@ SETS = {
     'zc_pave_cleft': dict(size=2048, rays=6, pieces=[pave('pave_cleft', 12500, front=1.70, low=-0.78)]),
     'zc_pave_flake': dict(size=2048, rays=6, pieces=[pave('pave_flake', 13000, front=1.94, low=-0.80)]),
     'zc_pave_sag': dict(size=2048, rays=6, pieces=[pave('pave_sag', 13500, front=1.94, low=-0.84)]),
+    'zc_pave_rope': dict(size=2048, rays=6, pieces=[pave('pave_rope', 13000, front=1.72, low=-0.80)]),
+    'zc_pave_jut': dict(size=2048, rays=6, pieces=[pave('pave_jut', 13500, front=1.94, low=-0.82)]),
     'zc_pave_cob': dict(size=2048, rays=6, pieces=[pave('pave_cob', 14000, front=1.84, low=-0.76)]),
     'zc_pave_root': dict(size=2048, rays=6, pieces=[pave('pave_root', 14000, front=1.74, low=-0.74)]),
     'zc_dirt_root': dict(size=2048, rays=6, calm=True, pieces=[dirt('dirt_root', 14000, front=1.66, low=-0.68)]),
@@ -148,6 +156,10 @@ SETS = {
     'zc_brink_spit': dict(size=1024, rays=8, pieces=[brink('brink_spit', 6000, 4.0, 3.20)]),
     'zc_brink_ledge': dict(size=1024, rays=8, quiet=4.8, pieces=[brink('brink_ledge', 8000, 4.4, 3.70)]),   # 三层石层从路沿底下一级一级伸进水里，往左沉
     'zc_brink_road': dict(size=1024, rays=8, quiet=4.8, pieces=[brink('brink_road', 9000, 5.2, 4.40)]),     # 沉在水里的一段老路：大石板缝还对得齐，整片往右前头歪下去
+    'zc_brink_rocks': dict(size=1024, rays=8, quiet=4.8, pieces=[brink('brink_rocks', 9000, 4.4, 3.40)]),   # 从坡上滚下来的四块大石头，左大右小，一块比一块沉得深
+    'zc_brink_wall': dict(size=1024, rays=8, quiet=4.8, pieces=[brink('brink_wall', 9000, 4.2, 2.90)]),     # 路脚的石墙整片滑下去，斜着靠在路根上，右边裂开一截
+    'zc_brink_turf': dict(size=1024, rays=8, quiet=4.8, pieces=[brink('brink_turf', 9000, 4.6, 2.80)]),     # 草皮连着根从路沿上垂下来，底下掏空了
+    'zc_brink_fan': dict(size=1024, rays=8, quiet=4.8, pieces=[brink('brink_fan', 8000, 4.4, 3.40)]),       # 路基漏出来的石子，一扇铺进水里
     'zc_dirt_log': dict(size=2048, rays=6, calm=True, pieces=[dirt('dirt_log', 13000, front=1.66)]),
     'zc_dirt_flood': dict(size=2048, rays=6, calm=True, pieces=[dirt('dirt_flood', 12000, front=1.80)]),
     'zc_dirt_cobble': dict(size=2048, rays=6, calm=True, pieces=[dirt('dirt_cobble', 14000, front=1.80)]),
