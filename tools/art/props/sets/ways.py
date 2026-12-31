@@ -43,6 +43,11 @@ SETS = {
     'zc_inner_stones': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[inner('inner_stones', 14000, window={0: (-0.002, 8.002), 1: (-0.29, 0.55), 2: (-3.80, -1.06)})]),
     'zc_inner_fade': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[inner('inner_fade')]),
     'zc_inner_join': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[inner('inner_join')]),
+    'zc_inner_lap': dict(size=2048, rays=6, calm=True, pieces=[inner('inner_lap', 13000, window={0: (-0.002, 8.002), 1: (-0.55, 0.43), 2: (-3.80, -1.06)})]),                    # 后沿外头是水（房间自己的，路面往下 0.31 到 0.46）
+    'zc_inner_shelf': dict(size=2048, rays=6, calm=True, pieces=[inner('inner_shelf', 13000, window={0: (-0.002, 8.002), 1: (-0.55, 0.43), 2: (-3.80, -1.06)})]),                    # 后沿外头是水（房间自己的，路面往下 0.31 到 0.46）
+    'zc_inner_kerb': dict(size=2048, rays=6, calm=True, pieces=[inner('inner_kerb', 14000, window={0: (-0.002, 8.002), 1: (-0.55, 0.43), 2: (-3.80, -1.06)})]),                    # 后沿外头是水（房间自己的，路面往下 0.31 到 0.46）
+    'zc_pave_crag': dict(size=2048, rays=6, calm=True, pieces=[pave('pave_crag', 13000, front=1.72, low=-0.74)]),
+    'zc_pave_sward': dict(size=2048, rays=6, calm=True, pieces=[pave('pave_sward', 13000, straw=True, window={0: (-0.012, 4.012), 1: (-0.66, 0.17), 2: (-1.10, 1.62)})]),
     'zc_step_slab': dict(size=2048, rays=6, pieces=[way('step_slab', 9000, top=1.0)]),
     'zc_step_rock': dict(size=2048, rays=6, pieces=[way('step_rock', 12000, top=2.2, window={0: (-0.012, 4.012), 1: (-0.66, 2.30), 2: (-1.10, 1.70)})]),
     'zc_step_mono': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_mono', 14000, top=2.2, window={0: (-0.012, 4.012), 1: (-0.66, 2.30), 2: (-1.10, 1.70)})]),

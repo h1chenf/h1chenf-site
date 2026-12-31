@@ -117,7 +117,7 @@ static void grow() {
 		const float x = M.x0 + i * M.h, z = M.z0 + j * M.h, a = LIE(x, z), w = loose(x);
 		y[(size_t)j * nx + i] = w > 0 ? mix(a, LAND(x, z, a), w) : a;
 		keep[(size_t)j * nx + i] = w * SPARED(x, z);
-#ifdef VERGE_ALONE                                                     // 水边上的小件：水面底下雨冲不着，不许有沟。不然水低的房间里坡脚一道一道竖棱，看着像爪子
+#if defined(VERGE_ALONE) || defined(INNER_SEA)                         // 水边上的小件：水面底下雨冲不着，不许有沟。不然水低的房间里坡脚一道一道竖棱，看着像爪子
 		keep[(size_t)j * nx + i] *= step01(SEA - 0.045f, SEA + 0.035f, y[(size_t)j * nx + i]);
 #endif
 	}

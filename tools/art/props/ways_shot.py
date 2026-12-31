@@ -24,11 +24,11 @@ def main(src, out, near=''):
         low = [pair(s) for s in b.get('low', [])]
         glb = out.replace('.json', '_bed.glb')
         x0, x1 = b.get('x', [-16.0, 16.0])
-        write_glb(glb, 'brown_mud_03', [('bed', bed(line, gaps, water, x0=x0, x1=x1, low=low, bare=b.get('bare', False), hill=b.get('hill'), hollow=[pair(v) for v in b.get('hollow', [])], inner=b.get('inner')))])
+        write_glb(glb, 'brown_mud_03', [('bed', bed(line, gaps, water, x0=x0, x1=x1, low=low, bare=b.get('bare', False), hill=b.get('hill'), hollow=[pair(v) for v in b.get('hollow', [])], inner=b.get('inner'), sea=b.get('sea')))])
         items.append(dict(glb=glb, tex='@STOCK@/tex', at=[0, 0, 0], wet=b.get('wet', 0.1), lift=b.get('lift', 0.48), bump=b.get('bump', 0.6), rough=b.get('rough', 1.45), name='bed'))      # 垫的地压哑压暗，别一地白点抢了件
         d, grown = q.pop('dress', None), q.pop('grown', [])
         if d or grown:
-            X, Z, Y = ground(line, gaps, water, x0=x0, x1=x1, low=low, bare=b.get('bare', False), hill=b.get('hill'), hollow=[pair(v) for v in b.get('hollow', [])], inner=b.get('inner'))
+            X, Z, Y = ground(line, gaps, water, x0=x0, x1=x1, low=low, bare=b.get('bare', False), hill=b.get('hill'), hollow=[pair(v) for v in b.get('hollow', [])], inner=b.get('inner'), sea=b.get('sea'))
             high = lambda x, z: float(Y[np.abs(Z - z).argmin(), np.abs(X - x).argmin()])
         for n, x, z, turn, size, *up in grown:                                  # 一棵一棵点着摆的草、枯树、石头，都是资产库里的：[名字, 左右, 前后, 转几度, 多大, 往上提多少]
             green = n.split('_')[1] in ('sward', 'umbel', 'dock', 'thistle', 'teasel', 'fern', 'reed', 'rush', 'typha', 'calamus')
