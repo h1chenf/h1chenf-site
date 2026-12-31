@@ -55,7 +55,9 @@ elif job=='acts':          # 第五批：拔刀收刀、闪、跳、灯、翻窗
     for k,g,n,at in T: M['act'][k]=dict(db=g,at=pos[i:i+n],**({'lead':at} if at else {})); i+=n
 elif job=='beds':          # 风、桥底下的水、灯火，跟雨一样首尾各多带一截
     from pack5 import BEDS,CN; M['bed']={}
-    for k,v in BEDS.items(): y=rd(f'{F}18_四周/{k}_{CN[k]}.wav'); q=smp(.25); mp3(np.r_[y[-q:],y,y[:q]],'bed_'+k,'192k'); M['bed'][k]=dict(len=round(len(y)/FS,5),db=v['db'])
+    for k,v in BEDS.items():
+        if k in ('valley','hall'): continue          # 这两段页上只在片子里，不单放
+        y=rd(f'{F}18_四周/{k}_{CN[k]}.wav'); q=smp(.25); mp3(np.r_[y[-q:],y,y[:q]],'bed_'+k,'192k'); M['bed'][k]=dict(len=round(len(y)/FS,5),db=v['db'])
 else:
     ld=dict(a='甲_踏水',b='乙_踩实',c='丙_壳响',d='丁_踏木')[job]; I=[]; T=[]
     for t,nm in enumerate(('0裸影','1缝腕','2裹躯','3披衣' if job=='d' else '4完人壳')):          # 主角四段：披衣用完人壳那套；踩木板的单做了四段

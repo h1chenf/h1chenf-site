@@ -141,6 +141,7 @@ const PL=[
  {id:'boards',nm:'晒坪',tx:'露天的木板，雨最大，板子底下有水淌走。',rain:'b',step:'d',bed:{wind:-6,stream:-9}},
  {id:'deck',nm:'廊桥',tx:'头上有顶，雨在一步外头；桥板底下，水一直淌。',rain:'c',step:'d',bed:{stream:0,wind:-9}},
  {id:'open',nm:'崖边、山坡',tx:'没遮没挡，雨最大，风一阵一阵压过来；脚踩着水。',rain:'b',step:'a',bed:{wind:0}},
+ {id:'shore',nm:'水边',tx:'挨着一大片水，雨有一半落在水面上，石头底下的水隔几秒轻轻涌一下；脚踩着水。给画过的那几间房备着。',rain:'b',step:'a',g:-3.5,bed:{water:0,wind:-5.5}},
  {id:'eaves',nm:'亭子、门洞',tx:'头上有顶，雨在一步外头；脚跟踩实在石板上。',rain:'c',step:'b'},
  {id:'crane',nm:'打濡墨鹤',tx:'一开打雨就近了，它的血越少雨越大。点了放一整场：拔刀，架住点墨，跳过拖笔，斩颈，收刀。',rain:'a',step:'b'}];
 const CUTS=[['first','c','第一次碎，被线拽回铺子','绷着的线：先绷响几下才断，断开以后线头软下去。'],['wake','a','以后每次碎了，在灯边醒来','剪子合上：两片刃擦过去，线断，刃尖轻轻一碰。'],['burst','b','架刀被打崩','线断：没有铁，只有棉线绷断那一小下，垫在打铁声后头。']];
@@ -193,7 +194,7 @@ function dark(t,cutBy='a',tier=S.tier){const c=t+.53,A=air();body('hurt',t,tier,
 function steps(t,n,tier,gait='walk',how=S.step){for(let i=0;i<n;i++){step(t,tier,gait,i%2?'r':'l',how);t+=GAP[gait]}return t}
 async function sequence(f,more){boot();halt();endSeq();const me=tok;pend=1;say();await Promise.all([rain(),load('steps_'+S.step),load('hits'),...(more||[]).map(load)]);if(me!==tok)return false;pend=0;clear();const t=ctx.currentTime+.25,e=f(t);seq=setTimeout(()=>{seq=0;marks();say()},(e-ctx.currentTime)*1000);marks();return true}
 const later=(t,f)=>fx.push({t,k:'call',f});
-const ALL=['rain_d','steps_d','acts','bed_flame','rain_a','steps_a','rain_b','bed_wind','bed_stream','rain_c','steps_b','body','foes'];
+const ALL=['rain_d','steps_d','acts','bed_flame','rain_a','steps_a','rain_b','bed_wind','bed_stream','bed_water','rain_c','steps_b','body','foes'];
 const bout=(t,k)=>{one('parry',t);t+=.42;one('cut',t);t+=.3;one('cut',t);t+=.38;one('heavy',t);return t+1.1};
 const flurry=t=>{one('parry',t);t+=.36;one('parry',t);t+=.36;one('parry',t);t+=.42;one('heavy',t);return t+1.1};
 const three=(k,gap)=>()=>sequence(t=>{for(const o of'abc'){one(k,t,o);t+=gap}return t+.6});
@@ -226,7 +227,7 @@ async function go(id){boot();endSeq();stand(id);if(id==='crane'){ACT.crane();ret
 
 /* 两只怪：第几格放哪一声，跟给游戏的是同一张表（M.cue）。试听里每响一声，底下那几个字就亮到哪一个 */
 const Q=M.cue,TK=1/60,NAME={gold:'灯芯爆',red:'水往回吸',red2:'水往回吸',drip:'淌下来',slide:'拖过来',rise:'立起来',wring:'抬袖子',sweep:'横挥',push:'推袖',flop:'摔在地上',die:'散开',sink:'塌回去',step:'踏水',turn:'回身',coil:'收紧脖子',stab:'平刺',stuck:'喙卡住',pop:'拔出来',dip:'蘸水',drag:'拖着扫',flick:'甩墨',kick:'踢',skid:'后滑',dive:'啄下来',burst:'炸开',leap:'蹬地',grab:'扣住梁',claw:'爪子挪',drop:'落点先滴一滴',strike:'扎地',tug:'拔不动',struggle:'挣扎',land:'摔回地上',kneel:'跪折',getup:'站起来',neck:'颈子砸地',melt:'化成墨',bead:'滴墨',parry:'架住',cut:'砍中',heavy:'重刀',hurt:'挨打',land0:'你落地',
- draw:'慢慢拔',sheathe:'收回背上',quick:'一把抽出来',raise:'举起来',graze:'擦过去',dash:'影穿',jump:'你起跳',light:'点着',flame:'灯火',sway:'晃一下',gasp:'点不着',away:'走开',window:'翻窗',out:'落到街上',plain:'只有雨',wind:'风来了',stream:'水淌着',menu_open:'摊开',menu_move:'挪一格',menu_press:'定了',menu_back:'合上',sill:'脚踩窗台',map_open:'缩进纸里',map_wide:'整张铺开',map_turn:'凑近一处',map_back:'收起来',veil:'雨退到纸后头',clear:'雨回来',menu_kindle:'灯点上',menu_out:'灯灭了',menu_ember:'火挪过来',hush:'雨闷下去',home:'到了铺子里'};
+ draw:'慢慢拔',sheathe:'收回背上',quick:'一把抽出来',raise:'举起来',graze:'擦过去',dash:'影穿',jump:'你起跳',light:'点着',flame:'灯火',sway:'晃一下',gasp:'点不着',away:'走开',window:'翻窗',out:'落到街上',plain:'只有雨',wind:'风来了',stream:'水淌着',water:'走到水边',menu_open:'摊开',menu_move:'挪一格',menu_press:'定了',menu_back:'合上',sill:'脚踩窗台',map_open:'缩进纸里',map_wide:'整张铺开',map_turn:'凑近一处',map_back:'收起来',veil:'雨退到纸后头',clear:'雨回来',menu_kindle:'灯点上',menu_out:'灯灭了',menu_ember:'火挪过来',hush:'雨闷下去',home:'到了铺子里'};
 const SHOW={gold:'gold',red:'red',red2:'red',stuck:'cut',burst:'heavy',strike:'heavy',flop:'cut',die:'heavy',land:'cut',kneel:'cut',melt:'heavy'};
 let dry=null,nowEl=null,nowNames=[];
 function ev(t,k,f){const n=NAME[k];if(dry){if(n)dry.push([t,n]);return}f();const el=nowEl,i=nowNames.indexOf(n);if(i>=0)later(t,()=>glow(el,i))}
@@ -262,6 +263,7 @@ const SC={
  window:t=>{t=trot(t+.3,4,'walk')+.1;my('window',t);ev(t+5*TK,'sill',()=>step(t+5*TK,S.tier,'walk','r','d'));air2('out',t+.85,null,'street');if(!dry){body('land',t+.87,S.tier,'a');steps(t+1.3,3,S.tier,'walk','a')}return t+3.1},
  wind:t=>{air2('plain',t,{});air2('wind',t+2.6,{wind:0});return t+8.6},
  stream:t=>{air2('plain',t,{});air2('stream',t+2.6,{stream:0});return t+7.6},
+ water:t=>{air2('plain',t,{});air2('water',t+3,null,'shore');return t+13},
  menu:t=>{my('menu_open',t+.9);paper(t+.9,1);for(const d of[1.7,2,2.3])my('menu_move',t+d);my('menu_press',t+2.9);my('menu_back',t+3.9);paper(t+3.9);return t+5.2},
  map:t=>{my('map_open',t+.9);paper(t+.9,1);my('map_wide',t+2.4);my('menu_move',t+3.9);my('menu_move',t+4.2);my('map_turn',t+4.9);my('map_back',t+6.2);paper(t+6.2);return t+7.6},
  slots:t=>{my('menu_move',t+.9);my('menu_move',t+1.25);t+=2.1;my('menu_kindle',t);dim(t+26*TK,1);my('menu_ember',t+41*TK);air2('home',t+65*TK,null,'shop');dim(t+66*TK,0);return t+3.6},
@@ -294,7 +296,8 @@ const LAST=[['刀','没事背在背上，打起来才拔。背后只有一片薄
   ['window','翻窗出去','手在窗台上一撑，脚踩上去，跨到外头。脚一沾地，雨一下子全打开。','shop']]],
  ['一直响着的','碎掉的时候跟着雨一起闷下去。先放一段只有雨的，再把它添上，好比着听。',[
   ['wind','崖边的风','一阵一阵的，压在雨底下。','open'],
-  ['stream','桥板底下的水','雨水从桥底下淌走，细细地咕嘟着。','deck']]],
+  ['stream','桥板底下的水','雨水从桥底下淌走，细细地咕嘟着。','deck'],
+  ['water','雨落在一大片水面上','先是空地上的雨，再走到水边：雨声变圆、变软，石头底下的水隔几秒轻轻涌一下。','open']]],
  ['菜单、选档、地图','纸和木头，没有“叮”，也没有“滴”。开着的时候，外头的雨不停，退到一层纸后头。选档是站在窗外头看，雨照样大。',[
   ['menu','翻一遍菜单','摊开一张纸，指甲在木格上挪三下，木栓落位，纸合上。','street'],
   ['map','看一回地图','眼前这一幕缩进一张大蜡纸，再整张铺开；换两个地区，凑近一处看，最后收起来。','street'],
@@ -306,7 +309,7 @@ Object.assign(ACT,{dash4:each((t,i)=>(act('dash_'+i,t+.1),t+.9),[]),jump4:each((
 const CUE={gold:['能架：灯芯爆一声','干干脆脆的一下，跟金芒同一刻。先听记号，再听整招：点墨刺过来，架住。'],red:['架不住：水往回吸','没有爆声，水贴着地往回收，越收越低，收到底就打过来。先听记号，再听整招：拖笔，跳过去。']};
 const NM={};for(const k in SC){dry=[];SC[k](0);NM[k]=[...new Set(dry.sort((a,b)=>a[0]-b[0]).map(x=>x[1]))];dry=null}
 const strip=k=>`<span class="four cue" aria-hidden="true">${NM[k].map(n=>`<s>${n}</s>`).join('')}</span>`;
-const cast=(ids,place)=>{const p=PL.find(x=>x.id===place),mine=ids.every(k=>LAST.some(f=>f[2].some(c=>c[0]===k)));return sequence(t=>{const was=S.place;under=p.step;now(t,/^(wind|stream)$/.test(ids[0])?{}:null,place);t+=.35;for(const k of ids){const el=document.querySelector(`[data-f="${k}"]`);nowEl=el;nowNames=NM[k];t=SC[k](t)+.45}nowEl=null;later(t,()=>{glow();extra=null;stand(was)});return t+.3},['body','acts','steps_'+p.step,'rain_'+p.rain,...Object.keys(p.bed||{}).map(k=>'bed_'+k),...(mine&&ids[0]!=='graze'?[]:['foes']),...(ids[0]==='window'?['steps_a','rain_a']:ids[0]==='slots'?['rain_d','bed_flame']:[])])};
+const cast=(ids,place)=>{const p=PL.find(x=>x.id===place),mine=ids.every(k=>LAST.some(f=>f[2].some(c=>c[0]===k)));return sequence(t=>{const was=S.place;under=p.step;now(t,/^(wind|stream|water)$/.test(ids[0])?{}:null,place);t+=.35;for(const k of ids){const el=document.querySelector(`[data-f="${k}"]`);nowEl=el;nowNames=NM[k];t=SC[k](t)+.45}nowEl=null;later(t,()=>{glow();extra=null;stand(was)});return t+.3},['body','acts','steps_'+p.step,'rain_'+p.rain,...Object.keys(p.bed||{}).map(k=>'bed_'+k),...(mine&&ids[0]!=='graze'?[]:['foes']),...(ids[0]==='window'?['steps_a','rain_a']:ids[0]==='water'?['bed_water']:ids[0]==='slots'?['rain_d','bed_flame']:[])])};
 
 /* ---- 每一招，看着动作听：四段壳各有一套小片子，画面和声音都是从游戏里直接录的，雨另外叠 ---- */
 const FILM=[
