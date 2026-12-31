@@ -1,6 +1,6 @@
-// 路里头那半边，捌（泥路用）：草皮从后头往路上爬。人走的那一溜踩得光秃秃，往里两步就是草皮，前沿撕得烂糟糟，一道高高低低的矮坎。
+// 路里头那半边，捌（泥路用）：草皮从后头往路上爬。人走的那一溜踩得光秃秃，往里两步就是草皮，薄薄一层，前沿撕得烂糟糟，断成四截；截跟截当中让牛羊踩成了缓坡，没有坎。
 // 谁做的：没人做。怎么坏的：走的人少了，草从后头一年往前挪一拃；牛羊挑着豁口踩进去，把坎边踩塌了几块，草皮连着土掉在路上。
-// 影子：贴着路一条平平的泥，往里一道不齐的矮坎，凹进去两大口，伸出来一大舌，坎上一把一把的枯草茬；坎底下歪着三块掉下来的草皮。
+// 影子：贴着路一条平平的泥，往里四小截不到一拃高的薄坎，前后错开，当中三个软口子；坎上一把一把的枯草茬，坎底下歪着三块掉下来的草皮。坎高了、连成一条，就是一道黑横在他小腿后头。
 static const int VAR = 165;
 #define INNER_MUD(x) 1.0f
 #include "inner.hpp"
@@ -9,16 +9,20 @@ static inline float into(float x, float z) {
 	const float e = -2.42f + 0.40f * gn(V(x * 0.50f, 0.5f, 0.5f), 16501) + 0.20f * gn(V(x * 1.45f, 0.5f, 0.5f), 16502) - 0.42f * bell(x - 3.30f, 0.38f) - 0.30f * bell(x - 6.72f, 0.26f) + 0.24f * bell(x - 4.72f, 0.46f);
 	return e - z + 0.075f * gn(V(x * 3.6f, 0.5f, z * 3.6f), 16503) + 0.036f * gn(V(x * 9.5f, 0.5f, z * 9.5f), 16504);
 }
+static inline float torn(float x) {                                     // 前沿断开的地方：1 = 踩成缓坡了，没有坎
+	const float w = x + 0.10f * gn(V(x * 1.7f, 0.5f, 0.5f), 16520), g[4][2] = {{-0.30f, 0.34f}, {1.62f, 0.52f}, {4.02f, 0.44f}, {6.02f, 0.50f}}; float a = 0.0f;
+	for (const auto& k : g) a = std::fmax(a, step01(1.0f, 0.55f, std::fabs(w - k[0]) / k[1])); return a;
+}
 static inline float mat_(float x, float z) {                           // 草皮多厚：前沿一道陡坎，坎后头高高低低，踩出几个秃坑
 	const float d = into(x, z); if (d < -0.02f) return 0.0f;
-	const float thick = clampf(0.098f + 0.075f * gn(V(x * 0.62f, 0.5f, 0.5f), 16505), 0.045f, 0.165f), top = 0.036f * gn(V(x * 2.0f, 0.5f, z * 2.4f), 16506) + 0.020f * gn(V(x * 5.2f, 0.5f, z * 5.2f), 16507);
+	const float thick = clampf(0.050f + 0.040f * gn(V(x * 0.62f, 0.5f, 0.5f), 16505), 0.026f, 0.082f) * mix(1.0f, step01(-0.05f, 0.80f, d), torn(x)) + 0.045f * step01(0.35f, 1.0f, d), top = 0.036f * gn(V(x * 2.0f, 0.5f, z * 2.4f), 16506) + 0.020f * gn(V(x * 5.2f, 0.5f, z * 5.2f), 16507);
 	const float wx = x + 0.13f * gn(V(x * 4.2f, 0.5f, z * 4.2f), 16517) + 0.05f * gn(V(x * 11.0f, 0.5f, z * 11.0f), 16519), wz = z + 0.10f * gn(V(x * 4.2f, 2.5f, z * 4.2f), 16517);
 	const float bald = 0.66f * pit(wx, wz, 1.45f, -2.90f, 0.40f, 0.19f, 0.60f, 16508) + 0.52f * pit(wx, wz, 5.62f, -2.78f, 0.28f, 0.17f, 0.60f, 16511);      // 踩秃了的两处，边子毛毛糙糙
 	return (thick * (1.0f - bald) + top * step01(0.02f, 0.18f, d)) * step01(-0.014f, 0.034f, d);
 }
 // 掉下来的草皮块：正中、朝向、半长、半宽、多厚、往两边歪多少。四角各削掉一刀，削多少不一样
 struct clod { float x, z, yaw, hx, hz, h, tu, tw; int seed; };
-static const clod CLOD[] = {{1.18f, -1.99f, 0.38f, 0.27f, 0.145f, 0.072f, 0.13f, -0.10f, 1}, {4.05f, -2.13f, -0.46f, 0.19f, 0.125f, 0.056f, -0.16f, 0.12f, 2}, {6.62f, -2.02f, 0.95f, 0.33f, 0.170f, 0.092f, 0.10f, 0.16f, 3}};
+static const clod CLOD[] = {{1.18f, -1.99f, 0.38f, 0.21f, 0.125f, 0.052f, 0.10f, -0.10f, 1}, {4.05f, -2.13f, -0.46f, 0.19f, 0.125f, 0.042f, -0.12f, 0.12f, 2}, {6.62f, -2.06f, 0.95f, 0.20f, 0.135f, 0.060f, 0.08f, 0.14f, 3}};
 static inline float clods(float x, float z) {
 	float a = 0; for (const clod& c : CLOD) {
 		const float dx = x - c.x, dz = z - c.z; if (dx * dx + dz * dz > 0.36f) continue;
@@ -48,8 +52,8 @@ static void STONES(std::vector<block>& q) {
 }
 static void GRASS(std::vector<tuft>& q) {                              // 枯草茬全长在草皮上：前沿一把一把往外耷拉，后头稀几把高的；掉下来的三块上也带着
 	for (int i = 0, k = 0; i < 90 && k < 30; i++) {
-		const float x = 0.45f + 7.1f * rnd1(i, 16581), z = -2.05f - 1.35f * rnd1(i, 16582), d = into(x, z); if (d < 0.03f || mat_(x, z) < 0.045f) continue; const bool lip = d < 0.22f; if (!lip && rnd1(i, 16586) < 0.45f) continue; k++;
-		tuft_at(q, x, z, 0.024f + 0.022f * rnd1(i, 16583), lip ? 0.080f + 0.070f * rnd1(i, 16584) : 0.110f + 0.110f * rnd1(i, 16584), lip ? 0.55f + 0.45f * rnd1(i, 16585) : 0.20f + 0.40f * rnd1(i, 16585), lip ? 1.57f + 1.6f * (rnd1(i, 16587) - 0.5f) : 6.28f * rnd1(i, 16587), 16600 + i);
+		const float x = 0.45f + 7.1f * rnd1(i, 16581), z = -2.05f - 1.35f * rnd1(i, 16582), d = into(x, z); if (d < 0.03f || mat_(x, z) < 0.020f) continue; const bool lip = d < 0.22f; if (!lip && rnd1(i, 16586) < 0.45f) continue; k++;
+		tuft_at(q, x, z, 0.024f + 0.022f * rnd1(i, 16583), lip ? 0.060f + 0.050f * rnd1(i, 16584) : 0.110f + 0.110f * rnd1(i, 16584), lip ? 0.55f + 0.45f * rnd1(i, 16585) : 0.20f + 0.40f * rnd1(i, 16585), lip ? 1.57f + 1.6f * (rnd1(i, 16587) - 0.5f) : 6.28f * rnd1(i, 16587), 16600 + i);
 	}
 	for (const clod& c : CLOD) for (int k = 0; k < 2; k++) tuft_at(q, c.x + c.hx * 0.7f * (rnd1(c.seed * 7 + k, 16588) - 0.5f), c.z + c.hz * 0.6f * (rnd1(c.seed * 7 + k, 16589) - 0.5f), 0.020f + 0.010f * k, 0.070f + 0.050f * rnd1(c.seed * 7 + k, 16590), 0.8f, 1.57f + c.yaw + 1.2f * (rnd1(c.seed * 7 + k, 16591) - 0.5f), 16700 + c.seed * 7 + k);
 }

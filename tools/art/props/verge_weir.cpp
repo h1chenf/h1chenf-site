@@ -28,7 +28,10 @@ static float LAND(float x, float z, float y) {
 static float WATER(float x, float z) {
 	const dam q = at_dam(x, z); if (z < 1.7f) return -9.0f;
 	if (q.f < -0.02f) return std::fabs(q.a) < half_(q.s) + 0.4f ? POOL + 0.004f : -9.0f;
-	if (q.f < 0.62f && std::fabs(q.e - CUT) < 0.30f) return mix(POOL, low_(z), step01(-0.02f, 0.46f, q.f)) - 0.010f * std::fabs(q.e - CUT) / 0.3f;          // 从豁口里挤下去的
+	if (q.f < 0.62f && std::fabs(q.e - CUT) < 0.30f) {          // 从豁口里挤下去的：顺着流一绺一绺，落到底下翻起来一点
+		const float fall = step01(-0.02f, 0.46f, q.f), b = q.e - CUT + 0.05f * gn(V(q.f * 3.0f, 1.5f, 0.5f), 13012);
+		return mix(POOL, low_(z), fall) - 0.022f * sqr(b / 0.3f) + step01(0.0f, 0.12f, q.f) * step01(0.62f, 0.44f, q.f) * (0.011f * gn(V(b * 13.0f, 0.5f, q.f * 1.6f), 13013) + 0.005f * gn(V(b * 34.0f, 0.5f, q.f * 3.0f), 13014)) + 0.012f * bell(q.f - 0.47f, 0.10f) * (0.4f + gn(V(b * 9.0f, 3.5f, q.f * 9.0f), 13015));
+	}
 	return q.f > 0.16f && std::fabs(q.a) < 2.1f ? low_(z) + 0.004f : -9.0f;
 }
 static const float STONE_LIT = 0.78f;

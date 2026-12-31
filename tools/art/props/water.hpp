@@ -111,8 +111,14 @@ static void flood() {
 }
 static inline float water_at(float x, float z) {
 	std::call_once(WET_ONCE, flood);
-	int i = (int)std::floor((x - WET.x0) / WET.h + 0.5f), k = (int)std::floor((z - WET.z0) / WET.h + 0.5f);
-	return i < 0 || k < 0 || i >= WET.nx || k >= WET.nz ? -9.0f : WET.lev[(size_t)k * WET.nx + i];
+	const float u = (x - WET.x0) / WET.h, v = (z - WET.z0) / WET.h; const int i = (int)std::floor(u + 0.5f), k = (int)std::floor(v + 0.5f);
+	if (i < 0 || k < 0 || i >= WET.nx || k >= WET.nz) return -9.0f;
+	const float near = WET.lev[(size_t)k * WET.nx + i]; if (near < -8.0f) return near;
+	// 斜着淌的水（沟里的、从豁口挤下去的）：一格一格量的水面是一级一级小台阶，烘出来是一排排细条纹。四个角都有水、又差得不多，就在当中抹平
+	const int a = (int)std::floor(u), b = (int)std::floor(v); if (a < 0 || b < 0 || a + 1 >= WET.nx || b + 1 >= WET.nz) return near;
+	const float* l = &WET.lev[(size_t)b * WET.nx + a]; const float p = l[0], q = l[1], r = l[WET.nx], s = l[WET.nx + 1];
+	if (std::fabs(p - near) > 0.012f || std::fabs(q - near) > 0.012f || std::fabs(r - near) > 0.012f || std::fabs(s - near) > 0.012f) return near;
+	const float f = u - a, g = v - b; return (p + (q - p) * f) * (1.0f - g) + (r + (s - r) * f) * g;
 }
 // 比水面高多少；水面叫雨点打出一点点皱
 static inline float pond(v3 p) {

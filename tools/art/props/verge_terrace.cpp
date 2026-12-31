@@ -24,10 +24,13 @@ static inline float tufts(float x, float z) {
 	return step01(0.04f, 0.24f, n) * (0.45f + 0.9f * sat(n));
 }
 static inline float shoal(float x, float z) { return 0.050f * step01(0.02f, 0.42f, gn(V(x * 0.95f, 0.5f, z * 0.80f), 11407) + 0.35f * gn(V(x * 3.0f, 0.5f, z * 2.6f), 11410)); }          // 田里淤起来的泥
+// 存水那层靠右头收住的一道横埂：水到它跟前为止。没有这道埂，水面会在两件接头的地方一刀切断，像搁着一块玻璃板
+static inline float cross_(float x, float z) { return x - 6.62f - 0.14f * (z - 5.2f) - 0.13f * gn(V(0.5f, 2.5f, z * 0.85f), 11424) - 0.045f * gn(V(x * 2.0f, 2.5f, z * 2.6f), 11425); }          // 大于 0 是埂的右边
 static float LAND(float x, float z, float y) {
 	const float far = step01(1.35f, 2.55f, z), r = ring(x, z); const int i = layer(r); const float in = i ? r - E[i - 1] : 9.0f, out = E[i] - r;
 	const float flat = i == 2 ? 0.35f : 1.0f;
 	float g = L[i] + flat * (0.007f * gn(V(x * 1.1f, 0.5f, z * 0.9f), 11404) + 0.003f * gn(V(x * 3.6f, 0.5f, z * 3.0f), 11405)) + (i == 2 ? shoal(x, z) : i == 4 ? -0.030f * in : -0.036f * in);          // 没水的几层往外斜一点，存不住水
+	if (i == 2) { const float c = cross_(x, z), k = 0.090f * (0.86f + 0.7f * gn(V(z * 1.3f, 4.5f, 0.5f), 11426)); g += k * bell(c, 0.105f) + 0.018f * bell(c + 0.26f, 0.16f); g -= 0.085f * step01(0.08f, 0.62f, c); }          // 横埂：右边那块早干了，低一拃
 	g += 0.034f * step01(0.42f, 0.10f, in);                                              // 坎脚下掉的土
 	g += (i == 2 ? 0.080f : i == 1 ? 0.055f : 0.022f) * (0.80f + 0.8f * gn(V(x * 1.2f, 0.5f, z * 1.2f), 11406)) * bell(out - 0.125f, 0.080f) * step01(0.0f, 0.03f, out);          // 田埂：存水的那层还高，别的都踏平了
 	if (i) { const float lip = L[i - 1] + (i == 3 ? 0.040f : i == 2 ? 0.010f : -0.020f) + 0.022f * gn(V(x * 2.3f, 0.5f, z * 2.3f), 11411); g = mix(g, lip, step01(0.135f, 0.010f, in)); }
@@ -40,19 +43,19 @@ static float LAND(float x, float z, float y) {
 	g -= 0.060f * step01(0.85f, 0.35f, std::hypot((x - SLUMP.x) / 0.62f, (z - SLUMP.z + 0.06f) / 0.26f));
 	// 前头左边起一个长草的土包，右边低
 	g += 0.110f * bell(std::hypot((x - 1.45f) / 1.45f, (z - 9.35f) / 0.90f) + 0.22f * gn(V(x * 1.2f, 0.5f, z * 1.2f), 11415), 0.80f);
-	g += tufts(x, z) * (0.030f * (i == 2 ? 0.0f : 1.0f) + 0.075f * bell(out - 0.06f, 0.10f));          // 草都长在坎沿上
+	g += tufts(x, z) * (0.030f * (i == 2 ? step01(-0.12f, 0.0f, cross_(x, z)) : 1.0f) + 0.075f * bell(out - 0.06f, 0.10f));          // 草都长在坎沿上
 	return mix(y, g, far);
 }
-static float WATER(float x, float z) { const float r = ring(x, z); return layer(r) == 2 && r - E[1] > 0.10f && E[2] - r > 0.04f && z > 1.9f ? L[2] + 0.022f : -9.0f; }
+static float WATER(float x, float z) { const float r = ring(x, z); return layer(r) == 2 && r - E[1] > 0.10f && E[2] - r > 0.04f && z > 1.9f && cross_(x, z) < 0.0f ? L[2] + 0.022f : -9.0f; }
 static const float STONE_LIT = 0.72f;
 static float BRIGHT(float x, float z) {
 	const float r = ring(x, z) + 0.03f * gn(V(x * 7.0f, 0.5f, z * 7.0f), 11430); float s; const float k = LEAK.at(x, z, &s);
-	return std::fmax(step01(E[1] + 0.06f, E[1] + 0.20f, r) * step01(E[2] - 0.02f, E[2] - 0.12f, r) * step01(2.0f, 2.8f, z), 0.7f * step01(0.17f, 0.08f, std::fabs(k)) * step01(3.4f, 2.4f, s));
+	return std::fmax(step01(E[1] + 0.06f, E[1] + 0.20f, r) * step01(E[2] - 0.02f, E[2] - 0.12f, r) * step01(2.0f, 2.8f, z) * step01(0.0f, -0.14f, cross_(x, z)), 0.7f * step01(0.17f, 0.08f, std::fabs(k)) * step01(3.4f, 2.4f, s));
 }
 static float SPARED(float x, float z) { const float r = ring(x, z); return 0.45f * mix(1.0f, 0.3f, tufts(x, z)) * (layer(r) == 2 ? 0.3f : 1.0f); }
 static mixes TILT(float x, float z) {
 	const float r = ring(x, z); const int i = layer(r); const float out = E[i] - r, in = i ? r - E[i - 1] : 9.0f; mixes m{0.0f, 0.0f, 0.0f};
-	m.sod = i == 2 ? -0.7f + 0.9f * step01(0.26f, 0.14f, out) : 0.20f + 0.18f * step01(0.30f, 0.10f, out); m.sod += 0.10f * step01(0.16f, 0.05f, in);
+	m.sod = i == 2 ? -0.7f + 0.9f * std::fmax(step01(0.26f, 0.14f, out), step01(-0.16f, -0.04f, cross_(x, z))) : 0.20f + 0.18f * step01(0.30f, 0.10f, out); m.sod += 0.10f * step01(0.16f, 0.05f, in);
 	m.grit = -0.18f; m.litter = i == 2 ? 0.16f * bell(in - 0.18f, 0.08f) : 0.02f;
 	return m;
 }

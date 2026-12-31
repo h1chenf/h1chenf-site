@@ -71,7 +71,7 @@ def wisp(rows, box):
     base = 0
     x0, y0, x1, y1 = box
     for r in rows:
-        g = rnd(-r[7]); at, fat, tall = np.array(r[:3], float), float(r[3]), float(r[4]); way = np.array([np.cos(r[6]), 0, np.sin(r[6])]) * float(r[5])
+        g = rnd(-r[7]); at, fat, tall = np.array(r[:3], float), float(r[3]), float(r[4]); way = np.array([np.cos(r[6]), 0, np.sin(r[6])]) * float(r[5]); over = r[5] > 0.92          # 往外歪到这么狠的，是搭在沿口外头的一把：先拱一点，再挂下去
         for k in range(int(8 + 7 * g.random() + 150 * max(fat - 0.024, 0))):
             a, q = 6.283 * g.random(), np.sqrt(g.random()); round_ = np.array([np.cos(a), 0, np.sin(a)])
             out = round_ * (0.16 + 0.50 * q) + 1.1 * way + 0.12 * g.normal(size=3) * [1, 0, 1]; foot = at + fat * 0.85 * q * round_
@@ -79,7 +79,7 @@ def wisp(rows, box):
             pts = [foot - [0, 0.03, 0]]
             for u in (0.40, 0.76, 1.0):
                 y = u - 0.55 * droop * u ** 3 - (1.15 * max(u - 0.42, 0) if torn else 0.0)
-                pts.append(foot + out * long * (0.55 * u + 0.75 * droop * u * u) + np.array([0, long * max(y, 0.02), 0]))
+                pts.append(foot + out * long * (0.62 * u - 0.16 * u * u if over else 0.55 * u + 0.75 * droop * u * u) + np.array([0, long * (0.55 * u - (0.95 + 0.45 * droop) * u * u if over else max(y, 0.02)), 0]))
             w0 = 0.0024 + 0.0021 * g.random(); lane = g.integers(0, 4); turn = 0.9 * (g.random() - 0.5); total = sum(np.linalg.norm(pts[i + 1] - pts[i]) for i in range(3)); run = 0.0; ring = []
             for i, p in enumerate(pts):
                 d = pts[min(i + 1, 3)] - pts[max(i - 1, 0)]; d = d / np.linalg.norm(d); e = np.cross([np.sin(turn), 0.0, np.cos(turn)], d); e /= np.linalg.norm(e) + 1e-9; b = np.cross(e, d); b *= 1.0 if b[2] + 0.4 * b[1] >= 0 else -1.0
