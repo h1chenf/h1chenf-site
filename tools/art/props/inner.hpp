@@ -7,7 +7,7 @@
 //   #include "inner_skin.hpp"
 #pragma once
 #ifndef VERGE_TOP
-#define VERGE_TOP 0.20f
+#define VERGE_TOP 0.40f
 #endif
 #define VERGE_LEN 8.0f
 #define VERGE_BOX {{-0.05f, -0.30f, -3.92f}, {VERGE_LEN + 0.05f, VERGE_TOP, -0.98f}}

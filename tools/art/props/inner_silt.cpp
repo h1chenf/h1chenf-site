@@ -3,7 +3,7 @@
 // 影子：路面当中一片平平的、软软的坡，从后头斜着淌到人脚边，边子圆，比石板高出一指；石板的角东露一个西露一个。
 static const int VAR = 161;
 #include "inner.hpp"
-static const trail BIG{V(4.55f, 0, -4.10f), V(4.35f, 0, -3.45f), V(3.85f, 0, -2.85f), V(3.25f, 0, -2.30f), V(2.85f, 0, -1.75f), V(2.70f, 0, -1.30f)};       // 大的那瓣，走到哪儿
+static const trail BIG{V(4.55f, 0, -4.10f), V(4.35f, 0, -3.45f), V(3.85f, 0, -2.85f), V(3.25f, 0, -2.30f), V(2.90f, 0, -1.78f), V(2.72f, 0, -1.38f)};       // 大的那瓣，走到哪儿
 static const trail SMALL{V(4.80f, 0, -4.10f), V(5.10f, 0, -3.40f), V(5.55f, 0, -2.80f), V(5.95f, 0, -2.25f)};
 static const trail RILL{V(4.60f, 0, -4.10f), V(4.42f, 0, -3.50f), V(4.05f, 0, -3.10f), V(3.92f, 0, -2.72f), V(3.42f, 0, -2.42f), V(3.22f, 0, -2.05f), V(2.80f, 0, -1.72f), V(2.58f, 0, -1.42f)};
 // 一瓣泥：离芯子多远、走了多远；边上一道圆圆的坎，芯子厚
@@ -12,7 +12,7 @@ static inline float lobe(const trail& T, float x, float z, float w0, float w1, f
 	const float past = std::fmax(s - T.end() + 0.02f, 0.0f); (void)past; return 1.0f - d / w;                                        // 1 芯子上，0 边上，负的外头
 }
 static inline float mudflow(float x, float z, float* in) {
-	const float a = lobe(BIG, x, z, 0.42f, 1.02f, 0.8f, 16101), b = lobe(SMALL, x, z, 0.34f, 0.62f, 0.8f, 16103), m = std::fmax(a, b); if (in) *in = m;
+	const float a = lobe(BIG, x, z, 0.42f, 1.02f, 0.8f, 16101), b = lobe(SMALL, x, z, 0.34f, 0.62f, 0.8f, 16103), m = std::fmin(std::fmax(a, b), (-1.215f - z + 0.055f * gn(V(x * 2.2f, 0.5f, 0.5f), 16105) + 0.020f * gn(V(x * 8.0f, 0.5f, 0.5f), 16106)) / 0.40f); if (in) *in = m;      // 泥的头停在头一排石板上，别漫过前沿
 	if (m <= 0.0f) return 0.0f;
 	const float back = step01(-1.4f, -3.3f, z); return (0.020f + 0.014f * back) * step01(0.0f, 0.055f, m) + (0.020f + 0.055f * back) * step01(0.0f, 0.9f, m);
 }
@@ -20,7 +20,8 @@ static float LAND(float x, float z, float y) {
 	const float in = step01(-2.30f, -3.00f, z), n = gn(V(x * 0.8f, 0.5f, z * 1.5f), 16111), m = gn(V(x * 2.3f, 0.5f, z * 3.0f), 16112);
 	y += in * (0.030f * n + 0.022f * m) + hump(x, z, 1.70f, -3.06f, 0.95f, 0.38f, 0.075f) + hump(x, z, 3.10f, -3.12f, 0.55f, 0.32f, 0.060f) + hump(x, z, 6.85f, -3.06f, 0.85f, 0.40f, 0.085f) + hump(x, z, 5.85f, -3.20f, 0.45f, 0.28f, 0.050f);
 	float k; const float f = mudflow(x, z, &k); if (k > 0.0f) y = std::fmax(y, mix(y, -0.006f, step01(0.0f, 0.06f, k)) + f);          // 泥盖在石板上头：从石板面算起
-	float s; const float r = std::fabs(RILL.at(x, z, &s)); y -= (0.030f + 0.018f * step01(-2.2f, -3.2f, z)) * step01(0.115f, 0.030f, r + 0.02f * gn(V(x * 6.0f, 0.5f, z * 6.0f), 16113)) * step01(0.05f, 0.20f, k);      // 后来的水冲出来的小沟
+	float s; const float r = std::fabs(RILL.at(x, z, &s)), wide = 0.13f + 0.06f * gn(V(s * 1.9f, 0.5f, 0.5f), 16114);      // 后来的水冲出来的小沟：后头深、窄，越往外越浅越散，断成几汪
+	y -= (0.012f + 0.034f * step01(-1.9f, -3.2f, z)) * step01(wide, 0.0f, r + 0.045f * gn(V(x * 5.0f, 0.5f, z * 6.0f), 16113)) * step01(0.05f, 0.24f, k) * mix(1.0f, step01(-0.30f, 0.30f, gn(V(s * 2.3f, 0.5f, 0.5f), 16115)), step01(-2.6f, -2.0f, z));
 	return y;
 }
 static float SPARED(float x, float z) { float k; mudflow(x, z, &k); return 0.5f * step01(-2.0f, -2.6f, z) + 0.35f * step01(0.0f, 0.2f, k); }

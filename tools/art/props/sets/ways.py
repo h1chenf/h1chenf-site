@@ -15,7 +15,7 @@ def brink(src, faces, wide, deep, **k):                            # 路沿底�
 
 
 def inner(src, faces=12000, **k):                                  # 路里头那半边：左右 8 米，从路的后沿（z -1.06）往里到 -3.80，薄薄地埋进后头的地里（inner.hpp）
-    return dict(dict(src=src, faces=faces, dense=[1.0, 1.3, 0.45], strips=2, step=0.0095, see=(1.0, 1.5, 0.6), far=0.50, window={0: (-0.002, 8.002), 1: (-0.29, 0.24), 2: (-3.80, -1.06)}, shift=[-4.0, 0, 0], front=True, wet=True, least=0.0012, straw=True), **k)
+    return dict(dict(src=src, faces=faces, dense=[1.0, 1.3, 0.45], strips=2, step=0.0095, see=(1.0, 1.5, 0.6), far=0.50, window={0: (-0.002, 8.002), 1: (-0.29, 0.43), 2: (-3.80, -1.06)}, shift=[-4.0, 0, 0], front=True, wet=True, least=0.0012, straw=True), **k)
 
 
 def stair(src, faces, z0, z1, y0, y1, **k):                       # 往后山上去的长石阶：背朝镜头往上爬，原点在脚下，上下两截都不挪，放在同一个地方就接上
@@ -38,6 +38,11 @@ SETS = {
     'zc_inner_heave': dict(size=2048, rays=6, calm=True, pieces=[inner('inner_heave')]),
     'zc_inner_cobble': dict(size=2048, rays=6, calm=True, pieces=[inner('inner_cobble', 15000)]),
     'zc_inner_drain': dict(size=2048, rays=6, calm=True, pieces=[inner('inner_drain')]),
+    'zc_inner_turf': dict(size=2048, rays=6, calm=True, pieces=[inner('inner_turf')]),
+    'zc_inner_rut': dict(size=2048, rays=6, calm=True, pieces=[inner('inner_rut')]),
+    'zc_inner_stones': dict(size=2048, rays=6, calm=True, pieces=[inner('inner_stones', 14000, window={0: (-0.002, 8.002), 1: (-0.29, 0.55), 2: (-3.80, -1.06)})]),
+    'zc_inner_fade': dict(size=2048, rays=6, calm=True, pieces=[inner('inner_fade')]),
+    'zc_inner_join': dict(size=2048, rays=6, calm=True, pieces=[inner('inner_join')]),
     'zc_step_slab': dict(size=2048, rays=6, pieces=[way('step_slab', 9000, top=1.0)]),
     'zc_step_rock': dict(size=2048, rays=6, pieces=[way('step_rock', 12000, top=2.2, window={0: (-0.012, 4.012), 1: (-0.66, 2.30), 2: (-1.10, 1.70)})]),
     'zc_step_mono': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_mono', 14000, top=2.2, window={0: (-0.012, 4.012), 1: (-0.66, 2.30), 2: (-1.10, 1.70)})]),
@@ -51,7 +56,7 @@ SETS = {
     'zc_step_tide': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_tide', 17000, top=2.2, window={0: (-0.012, 4.012), 1: (-0.66, 2.30), 2: (-1.10, 1.70)})]),
     'zc_step_heap': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_heap', 18000, core=600, top=2.2, window={0: (-0.012, 4.012), 1: (-0.66, 2.34), 2: (-1.10, 1.74)})]),
     'zc_step_float': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_float', 17000, core=600, top=1.0, window={0: (-0.012, 4.012), 1: (-0.66, 1.34), 2: (-1.10, 1.76)})]),
-    'zc_step_notch': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_notch', 17000, top=2.2, window={0: (-0.012, 4.012), 1: (-0.66, 2.30), 2: (-1.10, 1.74)})]),
+    'zc_step_notch': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_notch', 17000, top=2.2, window={0: (-0.012, 4.012), 1: (-0.66, 2.30), 2: (-1.10, 1.74)}, core=500)]),
     'zc_step_slide': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_slide', 19000, top=2.2, window={0: (-0.012, 4.012), 1: (-0.66, 2.60), 2: (-1.10, 1.80)})]),
     'zc_dirt_bank': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('dirt_bank', 16500, core=600, window={0: (-0.012, 4.012), 1: (-0.66, 2.15), 2: (-1.10, 1.76)})]),
     'zc_step_rammed': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_rammed', 18000, core=600, window={0: (-0.012, 4.012), 1: (-0.66, 2.34), 2: (-1.10, 1.80)})]),
@@ -75,7 +80,7 @@ SETS = {
     'zc_step_half': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_half', 17000, window={0: (-0.012, 4.012), 1: (-2.66, 0.12), 2: (-1.10, 1.76)})]),
     'zc_step_band': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_band', 17000, window={0: (-0.012, 4.012), 1: (-2.66, 0.12), 2: (-1.10, 1.74)})]),
     'zc_step_lean': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_lean', 16500, front=False, careful='round', window={0: (-0.012, 4.012), 1: (-2.66, 0.12), 2: (-1.10, 1.74)})]),
-    'zc_step_saw': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_saw', 15000, window={0: (-0.012, 4.012), 1: (-1.66, 0.12), 2: (-1.10, 1.68)})]),
+    'zc_step_saw': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_saw', 15000, window={0: (-0.012, 4.012), 1: (-1.66, 0.12), 2: (-1.10, 1.68)}, core=500)]),
     'zc_step_basin': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_basin', 13000, window={0: (-0.012, 4.012), 1: (-1.66, 0.12), 2: (-1.10, 1.70)})]),
     'zc_step_hinge': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_hinge', 15000, front=False, careful='round', window={0: (-0.012, 4.012), 1: (-1.66, 0.12), 2: (-1.10, 1.70)})]),
     'zc_step_leaf': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_leaf', 18000, top=1.0, window={0: (-0.012, 4.012), 1: (-0.66, 1.10), 2: (-1.10, 1.70)})]),
@@ -144,7 +149,7 @@ SETS = {
     'zc_pave_down': dict(size=2048, rays=6, pieces=[pave('pave_down', 11000, front=2.05, low=-0.72)]),
     'zc_pave_fall': dict(size=2048, rays=6, pieces=[pave('pave_fall', 12000, front=2.05, low=-0.72)]),
     'zc_pave_hole': dict(size=2048, rays=6, pieces=[pave('pave_hole', 11000, front=2.05, low=-0.72)]),
-    'zc_pave_hang': dict(size=2048, rays=6, pieces=[pave('pave_hang', 10000, front=1.72, low=-0.70)]),
+    'zc_pave_hang': dict(size=2048, rays=6, pieces=[pave('pave_hang', 10000, front=1.72, low=-0.70, core=500)]),
     'zc_pave_wall': dict(size=2048, rays=6, pieces=[pave('pave_wall', 13000, front=1.76, low=-0.70)]),
     'zc_pave_drum': dict(size=2048, rays=6, pieces=[pave('pave_drum', 11000, front=1.72, low=-0.70)]),
     'zc_pave_patch': dict(size=2048, rays=6, pieces=[pave('pave_patch', 13000, front=1.62, low=-0.68)]),
@@ -152,12 +157,12 @@ SETS = {
     'zc_pave_vein': dict(size=2048, rays=6, pieces=[pave('pave_vein', 10500, front=1.66, low=-0.7)]),
     'zc_pave_pier': dict(size=2048, rays=6, pieces=[pave('pave_pier', 11500, front=1.72, low=-0.76)]),
     'zc_pave_split': dict(size=2048, rays=6, pieces=[pave('pave_split', 10500, front=1.6, low=-0.7)]),
-    'zc_pave_brace': dict(size=2048, rays=6, pieces=[pave('pave_brace', 12500, front=1.84, low=-0.76)]),
+    'zc_pave_brace': dict(size=2048, rays=6, pieces=[pave('pave_brace', 12500, front=1.84, low=-0.76, core=500)]),
     'zc_pave_wedge': dict(size=2048, rays=6, pieces=[pave('pave_wedge', 12500, front=1.7, low=-0.74)]),
     'zc_pave_shard': dict(size=2048, rays=6, pieces=[pave('pave_shard', 15500, front=1.72, low=-0.74)]),
     'zc_pave_mass': dict(size=2048, rays=6, pieces=[pave('pave_mass', 10000, front=1.7, low=-0.74)]),
-    'zc_pave_one': dict(size=2048, rays=6, pieces=[pave('pave_one', 10500, front=1.7, low=-0.76)]),
-    'zc_pave_pair': dict(size=2048, rays=6, pieces=[pave('pave_pair', 12500, front=1.84, low=-0.78)]),
+    'zc_pave_one': dict(size=2048, rays=6, pieces=[pave('pave_one', 10500, front=1.7, low=-0.76, core=500)]),
+    'zc_pave_pair': dict(size=2048, rays=6, pieces=[pave('pave_pair', 12500, front=1.84, low=-0.78, core=500)]),
     'zc_pave_cut': dict(size=2048, rays=6, pieces=[pave('pave_cut', 14500, front=1.8, low=-0.76)]),
     'zc_pave_spill': dict(size=2048, rays=6, pieces=[pave('pave_spill', 16000, front=2.0, low=-0.80)]),
     'zc_pave_board': dict(size=2048, rays=6, pieces=[pave('pave_board', 13500, front=1.72, low=-0.76, core=500, shade=[(1.28, 2.62, -0.108, -0.16, 0.10)])]),
@@ -220,7 +225,7 @@ SETS = {
     'zc_dirt_log': dict(size=2048, rays=6, calm=True, pieces=[dirt('dirt_log', 13000, front=1.66)]),
     'zc_dirt_flood': dict(size=2048, rays=6, calm=True, pieces=[dirt('dirt_flood', 12000, front=1.80)]),
     'zc_dirt_cobble': dict(size=2048, rays=6, calm=True, pieces=[dirt('dirt_cobble', 14000, front=1.80)]),
-    'zc_dirt_wattle': dict(size=2048, rays=6, calm=True, pieces=[dirt('dirt_wattle', 14000, front=1.88, low=-0.69, step=0.008)]),
+    'zc_dirt_wattle': dict(size=2048, rays=6, calm=True, pieces=[dirt('dirt_wattle', 14000, front=1.88, low=-0.69, step=0.008, core=500)]),
     'zc_dirt_slump': dict(size=2048, rays=6, calm=True, pieces=[dirt('dirt_slump', 12000, front=2.00, low=-0.73)]),
     'zc_dirt_rise': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('dirt_rise', 14000, window={0: (-0.012, 4.012), 1: (-0.66, 1.14), 2: (-1.10, 1.66)})]),
     'zc_dirt_fall': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('dirt_fall', 14500, window={0: (-0.012, 4.012), 1: (-1.66, 0.13), 2: (-1.10, 1.68)})]),

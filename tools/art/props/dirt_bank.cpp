@@ -35,7 +35,7 @@ static inline float lumps(v3 p) { return 0.036f * gn(p * V(3.5f, 8.0f, 4.5f), 15
 #define MUD_MORE(x, z, y) (mix((y), 0.30f * (y) - 0.020f, step01(0.18f, 0.46f, x) * step01(3.88f, 3.62f, x)) + treads((x) + lumps(p), z) - ramp(x) + 0.012f * loose(x) * gn(V((x) * 6.0f, 0.5f, (z) * 6.0f), 15425) + 0.006f * loose(x) * gn(V((x) * 17.0f, 0.5f, (z) * 17.0f), 15426))
 #define MUD_BITE(p, y) (0.090f * bell((p).x - 1.30f, 0.20f) * step01(-0.10f, -0.30f, y) + 0.070f * bell((p).x - 2.62f, 0.30f) * bell((y) + 0.30f, 0.16f))
 #define MUD_LIP {{0.00f, 0.000f, 0.00f, 0.125f}, {0.42f, -0.018f, -0.03f, 0.160f}, {0.78f, 0.026f, 0.02f, 0.090f}, {1.14f, 0.052f, 0.05f, 0.060f}, {1.52f, -0.022f, -0.03f, 0.170f}, {1.86f, 0.012f, 0.01f, 0.110f}, {2.24f, -0.014f, -0.02f, 0.150f}, {2.60f, 0.044f, 0.04f, 0.070f}, {2.98f, -0.020f, -0.03f, 0.160f}, {3.34f, 0.018f, 0.02f, 0.090f}, {3.64f, 0.000f, 0.00f, 0.125f}}
-#define SPARE(p) (step01(0.05f, 0.45f, (p).x) * step01(LEN - 0.05f, LEN - 0.45f, (p).x))
+#define SPARE(p) (step01(0.05f, 0.45f, (p).x) * step01(LEN - 0.05f, LEN - 0.45f, (p).x) * step01(-0.52f, -0.26f, (p).y - ramp((p).x)))      // 只冲上头那两拃：再往下冲出来一道一道竖槽，像梳子齿
 static const slab S[] = {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0}};
 static const int N = 0, FRONT = 0;
 static const block BLOCK[] = {
@@ -79,6 +79,7 @@ static float extra(v3 p, int* k) {
 static float extra_skin(v3 p, float d, int);
 static Paint extra_paint(v3 p, v3 n, float flow, float cave, float edge, int);
 #define WORN(p) bell((p).z + 0.02f, 0.36f)
+#define LAST_COAT(p, n, c) c.alb = c.alb * mix(1.0f, 0.40f, step01(-0.32f, -0.74f, (p).y - ramp((p).x)))                                       // 越往下越黑，底边别露成一条亮带子
 #define BOTTOM(p) (-0.50f - 0.170f * ((p).z + 1.1f))
 #include "mudroad.hpp"
 static float extra_skin(v3 p, float d, int) { const on_cord o = cords(p); return o.which < 0 ? d : bark_skin(d, o); }
