@@ -29,6 +29,8 @@ TAU = 2 * math.pi
 HUMAN = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "loco_human.json"), encoding="utf-8"))      # 真人走、跑叠成的一圈（human_gait.py 出的）
 EMPTY = os.environ.get("LOCO_HANDS") == "empty"                 # 刀背在背上、两手空着的那一套：身子一格不差，只有胳膊不同
 TOE_BEND = 58.0                                                 # 脚趾最多往上折多少度
+LIMP = 8.0                                                      # 迈着步的脚，脚趾是松的、跟脚掌一条线：量它离地多高的时候只许折这么多度
+TIP = 0.02                                                      # 迈着步的脚，脚尖一路上至少离地这么多米（真人走路最低的那一格将近三厘米），见 Steps._tip
 PALM_TURN = 35.0                                                # 胳膊垂着时手心往后偏多少度（真人垂着手，侧面看见的是手背）；屈起肘来就转正
 KNEE_MIN = 7.0                                                  # 走跑时腿在半空最直留几度弯
 ROLL_K = 4.0                                                    # 从“绕脚掌根”过到“绕脚尖”有多缓（度）
@@ -254,13 +256,13 @@ class Man:
         h = 1 - smooth((math.degrees(math.asin(float(np.clip(u[2], -1, 1)))) + 50.0) / 60.0)
         return -unit(v) * (0.018 + 0.062 * smooth((np.linalg.norm(v) / (L1 + L2) - 0.66) / 0.42)) * np.array([1.0, 0.75, 1.0]) * h
 
-    def sole(self, sd, ank, foot):
-        """鞋底最低的地方离 0 多高：脚跟、脚掌根，脚尖能往上折 TOE_BEND 度。"""
+    def sole(self, sd, ank, foot, bend=TOE_BEND):
+        """鞋底最低的地方离 0 多高：脚跟、脚掌根，脚尖能往上折 bend 度。"""
         ge = self.k.geom[sd]
         ball = ank - foot @ ge["ank"]
         J = ball + foot @ (Z * TOE_Z)
         down = math.degrees(math.asin(float(np.clip(-(foot @ X)[2], -1, 1))))
-        tip = J[2] - math.sin(math.radians(max(0.0, down - TOE_BEND))) * 0.08 - TOE_Z if down > 0 else (ball + foot @ ge["toe"])[2]
+        tip = J[2] - math.sin(math.radians(max(0.0, down - bend))) * 0.08 - TOE_Z if down > 0 else (ball + foot @ ge["toe"])[2]
         return min(float((ball + foot @ ge["heel"])[2]), float(ball[2]), float(tip))
 
     def solve(self, c):
@@ -623,7 +625,9 @@ class Seq:
     inert    另一种接法：一上来就按 b 走，把 a 和 b 的差（连同速度）在几个 tick 里化掉：{通道名: 几个 tick, "*": …}
     accent   加在上面的动作：[(通道名, 第几个数, [(tick, 值), ...])]，两头写 0
     keys     动作大的（影穿、刹车）直接写姿势：{通道名: [(tick, (数, ...)), ...]}，开头结尾自动接 a 和 b 的位置和速度
-    脚       foot["R"].on(...).off(...).on(...)：见 Steps"""
+    脚       foot["R"].on(...).off(...).on(...)：见 Steps
+    tip      迈着步的脚，脚尖一路上至少离地多少米，见 Steps._tip；半空里不管、闪是贴着地掠的，写 0"""
+    tip = TIP
 
     def __init__(self, man: Man, name, n, a, phi_a, b, phi_b, vel, blend=None, accent=(), turn_bl=0.0, yaw=None, dist=None, keys=None, inert=None, near=(0.40, 0.82)):
         self.m, self.name, self.n = man, name, int(n)
@@ -843,15 +847,23 @@ class Steps:
         self.t = float(t1)
         return self
 
-    def off(self, t1, keys=(), out=2.0, yaw=None, clear=None):
-        """clear = 人可能还蹲着：头一个、第二个……关节角那一格，鞋底至少离地多高（米，最后一个数管到底），见 _tuck。"""
-        self.segs.append(dict(on=False, t0=self.t, t1=float(t1), keys=list(keys), out=out, yaw=yaw, clear=clear))
+    def off(self, t1, keys=(), out=2.0, yaw=None, clear=None, tip=None):
+        """clear = 人可能还蹲着：头一个、第二个……关节角那一格，鞋底至少离地多高（米，最后一个数管到底），见 _tuck。
+        tip = 一路上脚尖至少离地多少米，见 _tip：不写照这一段的（Seq.tip）；0 = 就是要拖着地的。"""
+        self.segs.append(dict(on=False, t0=self.t, t1=float(t1), keys=list(keys), out=out, yaw=yaw, clear=clear, tip=tip))
         self.t = float(t1)
         return self
 
-    def arc(self, t1, keys=(), yaw=None):
-        self.segs.append(dict(on=False, arc=True, t0=self.t, t1=float(t1), keys=list(keys), yaw=yaw))
+    def arc(self, t1, keys=(), yaw=None, tip=None):
+        self.segs.append(dict(on=False, arc=True, t0=self.t, t1=float(t1), keys=list(keys), yaw=yaw, tip=tip))
         self.t = float(t1)
+        return self
+
+    def home(self, up=6.0, tip=None):
+        """离地，照 b 那个循环里这只脚自己的路子迈（真人的），到最后正好接上。从圈里脚也在身后这么远的那一格接起，快慢匀着放；
+        跟它差多远，往前那份一路化到底，高低和脚底俯仰 up 个 tick 就化掉。人还蹲着、脚还拖在身后的时候用：脚先提起来再往前带，不贴着地刮。"""
+        self.segs.append(dict(on=False, arc=True, home=float(up), tip=tip, t0=self.t, t1=float(self.q.n), keys=[], yaw=None))
+        self.t = float(self.q.n)
         return self
 
     def _toe(self):
@@ -982,6 +994,26 @@ class Steps:
         def stance(p, t):
             a, over, A, ball = self._stance(p, t)
             return np.append(A, a[3])
+        if "home" in sg:
+            L, t0, t1 = q.b, sg["t0"], sg["t1"]
+            n = t1 - t0
+            of = (lambda t: stance(self.segs[j - 1], t)) if j else (lambda t: side(q.a, q.phi_a, t))
+
+            def path(s):                                        # 圈里第 s 格（几分之几圈）：脚踝在根前面哪儿、离地多高，脚底俯仰
+                g = L.leg(self.sd, s if self.sd == "R" else s + 0.5)
+                return np.append(g["ank"], g["ang"][3])
+            end = L.g._phi(self.sd, q.pb) or 1.0                # 放完的时候走到圈里哪一格（1 = 正好落地）
+            ss = np.linspace(L.g.duty, end, 80)
+            s0 = float(ss[np.argmin([abs(path(s)[0] - of(t0)[0] + q.root(t0)) for s in ss])])         # 从圈里脚也在身后这么远的那一格接起
+            rate, mean = q.speed(q.n) / L.C, (end - s0) / n
+            s = Curve([(t0 - 9.0, s0 - 9.0 * mean, mean), (t0, s0, mean), (t1, end, rate), (t1 + 9.0, end + 9.0 * rate, rate)])
+            to = lambda t: path(s(t)) + np.array([q.root(t), 0.0, 0.0, 0.0])
+            gap = lambda t: of(t) - to(t)
+            x0, v0 = gap(t0), (gap(t0 + d) - gap(t0 - d)) / (2 * d)
+            left = [fade(x, u, sg["home"]) for x, u in zip(x0, v0)]
+            left[0] = lambda t: x0[0] * (1 - smooth(t / n)) + v0[0] * 0.75 * n * (lambda u: u - 6 * u ** 3 + 8 * u ** 4 - 3 * u ** 5)(min(max(t, 0.0) / (0.75 * n), 1.0)) + v0[0] * min(t, 0.0)
+            sg["f"] = lambda t: to(t) + np.array([f(t - t0) for f in left])
+            return
         T, V = [], []
         for e in (3, 2, 1, 0):
             t = sg["t0"] - e * d
@@ -1006,6 +1038,14 @@ class Steps:
         e = 0.012 * edge
         return 0.5 * (math.sqrt(z * z + e * e) - z) if z < 0.05 else 0.0
 
+    def _tip(self, sg, t, A, foot):
+        """迈步的路上脚尖太低，脚再提多少（米）：松着的脚尖至少离地 sg["tip"]。刚离地、快落地的三格里慢慢来；本来就高出一厘米以上的不动。"""
+        w, h = smooth((t - sg["t0"]) / 3.0) * smooth((sg["t1"] - t) / 3.0), self.q.tip if sg["tip"] is None else sg["tip"]
+        if h <= 0.0 or w <= 0.0:
+            return 0.0
+        z, e = self.q.m.sole(self.sd, A, foot, LIMP) - self.q.ground(t) - h, 0.01
+        return w * (0.0 if z >= e else -z if z <= -e else (e - z) ** 2 / (4 * e))
+
     def at(self, t):
         q, k = self.q, self.q.m.k
         for sg in self.segs:
@@ -1022,6 +1062,7 @@ class Steps:
             v = sg["f"](t)
             foot = k.foot_rot(I3, yw, v[3])
             A = v[:3] + Z * self._floor(v[:3], foot, edge, q.ground(t))
+            A = A + Z * self._tip(sg, t, A, foot)
             fl, ab, kn, over = k.leg_angles(self.sd, H, A, F)
             _, pole = k.leg_pos(self.sd, H, F, fl, ab, kn)
             return dict(ank=A, foot=foot, pole=knee(pole), on=False, ball=A[:2].copy(), ang=np.array([fl, ab, kn, v[3]]), over=over, yaw=yw)
@@ -1029,6 +1070,7 @@ class Steps:
         A, pole = k.leg_pos(self.sd, H, F, *a[:3])
         foot = k.foot_rot(I3, yw, a[3])
         up = self._floor(A, foot, edge, q.ground(t))
+        up += self._tip(sg, t, A + Z * up, foot)
         if up > 1e-4:                                           # 快蹭到地了：脚抬一点，膝盖跟着弯
             A = A + Z * up
             fl, ab, kn, _ = k.leg_angles(self.sd, H, A, F)
@@ -1207,7 +1249,7 @@ class Set:
             armL=[(2.3, (40, 18, 80, 40)), (5, (78, 13, 82, 36)), (8, (90, 11, 64, 28)), (12, (80, 13, 66, 32)), (16, (40, 20, 62, 42)), (21, (4, 18, 50, 44))],
             bl=[(2.3, (-58, 10)), (5, (-104, 20)), (8, (-160, 12)), (11, (-172, 6)), (14, (-166, 8)), (17.5, (-112, 20)), (21, (-52, 10)), (24, (-38, 4))],
             wl=[(5, (0, 0)), (25, (0, 0))], fist=[(5, (1, 1)), (25, (1, 1))]))
-        s.cloth_kw = self.DASH
+        s.cloth_kw, s.tip = self.DASH, 0.0
         R, L, E = IDLE_FEET["R"], IDLE_FEET["L"], X[:2] * s.X
         s.foot["L"].on(5.6, L["ball"], [(0, 0, 0), (1.5, -8), (3, -26), (5.6, -62, -14)]).off(14, [(8, -38, 42, 25), (11, -30, 56, 28)])
         s.foot["L"].on(n, E + L["ball"], [(14, -72, 0), (19, -40), (23, 0, 0)], slide=[(14, (-0.66, 0)), (17, (-0.40, 0)), (22, (0.0, 0))])
@@ -1263,11 +1305,11 @@ class Set:
         s.foot[P].on_a(to, [(to, -57, -8)]) if L.leg(P, q)["on"] else None
         if P == "L":
             tp = t(12.0)
-            s.foot[P].arc(tp, [(tl - 1, -0.50, 0.110, -62), (t(3.5), -0.47, 0.012, -56), (t(6.5), -0.36, 0.010, -48), (t(9.5), -0.17, 0.030, -24)])
+            s.foot[P].arc(tp, [(tl - 1, -0.50, 0.110, -62), (t(3.5), -0.47, 0.012, -56), (t(6.5), -0.36, 0.010, -48), (t(9.5), -0.17, 0.030, -24)], tip=0.0)
             s.foot[P].on(n, E + F[P]["ball"], [(tp, -8, 3), (tp + 3, 0, 0)])
         else:
             tp = t(12.0)
-            s.foot[P].arc(tp, [(tl - 1, -0.50, 0.110, -62), (t(3.5), -0.47, 0.012, -56), (t(6.0), -0.34, 0.020, -46), (t(9.0), -0.03, 0.060, -12)])
+            s.foot[P].arc(tp, [(tl - 1, -0.50, 0.110, -62), (t(3.5), -0.47, 0.012, -56), (t(6.0), -0.34, 0.020, -46), (t(9.0), -0.03, 0.060, -12)], tip=0.0)
             s.foot[P].on(n, E + F[P]["ball"], [(tp, 7, -3), (tp + 3, 0, 0)])
         s.land = tl
         s.build()
@@ -1787,7 +1829,7 @@ class Set:
             armL=[(2, (44, 16, 90, 40)), (4, (78, 13, 82, 36)), (6.5, (90, 11, 64, 28)), (9.5, (78, 14, 66, 32)), (13.5, (34, 22, 72, 30))],
             bl=[(3, (206, 16)), (6, (200, 12)), (9, (189, 8)), (12, (196, 9)), (14.5, (212, 12))],
             wl=[(6, (0, 0)), (13, (-6, 0))], fist=[(6, (1, 1)), (13, (1, 0.7))]))
-        s.cloth_kw = self.DASH
+        s.cloth_kw, s.tip = self.DASH, 0.0
         g = L.leg("R", q)
         to = float(s.when(g["ball"][0] + 0.60))
         s.foot["R"].on_a(to, [(1.2, -12), (to, -62, -14)]).off(n, [(to + 2.6, -34, 40, 26), (to + 6.0, -28, 58, 24)])
@@ -1832,7 +1874,7 @@ class Set:
         s = Seq(self.m, ("跑" if kind == "run" else "走") + "接影穿%.2f" % q, n, L, q, T, te, vel, inert={"*": n},
                 turn_bl=(360.0 if lead == "R" else 0.0) if kind == "run" else (0.0 if lead == "R" else -360.0),
                 accent=[("pel", 2, [(0, 0), (n * 0.45, -0.035), (n, 0)])] if n > 3 else [])
-        s.cloth_kw = T.cloth_kw
+        s.cloth_kw, s.tip = T.cloth_kw, 0.0
         if g["on"]:
             to = float(np.clip(s.when(g["ball"][0] + 0.55), 1.2, n - 1.7 if n > 3 else 1.5))
             s.foot[P].on_a(to, [(to, -58, -12)]).off(n, [])
@@ -1859,7 +1901,7 @@ class Set:
         b0, b1 = A.pose(t0)["bl"][0], T.pose(te)["bl"][0]
         s = Seq(self.m, name, n, A, t0, T, te, [(0, v0), (1, v0 + 0.9), (n * 0.62, v0 + (v1 - v0) * 0.82), (n, v1)], inert={"*": n},
                 turn_bl=self._down(b1) - self._down(b0) + b0 - b1, accent=[("pel", 2, [(0, 0), (n * 0.45, -0.035), (n, 0)])])
-        s.cloth_kw = T.cloth_kw
+        s.cloth_kw, s.tip = T.cloth_kw, 0.0
         to = float(np.clip(s.when(g["ball"][0] + 0.57), 1.5, n - 1.4))
         s.foot[P].on_a(to, [(to, -58, -12)]).off(n, [])
         o = A.leg(lead, t0)
@@ -1903,7 +1945,7 @@ class Set:
         keys = [(6.3 * k, 8, 84, 10), (10.2 * k, 42, 101, -1), (14.2 * k, 59, 89, -9), (18.2 * k, 56, 66, -12)]
         if o["on"]:
             s.foot[O].on_a(1.2, [(1.2, min(o["ang"][3], -14) - 10, -9)])
-        s.foot[O].off(n, keys, clear=(0.03, 0.08))
+        s.foot[O].off(n, keys, clear=(0.03, 0.08), tip=0.03)
         s.cloth_kw = self.FLOW
         s.build()
         return s
@@ -1919,10 +1961,9 @@ class Set:
         s = Seq(self.m, name, n, A, t0, W, pb, [(0, v0), (3, v0 + (v - v0) * 0.55), (8, v), (n, v)], turn_bl=tb, dist=dist, inert={"*": min(16, n - 1), "look": 8, "bl": min(16, n - 1)},
                 accent=[("rot", 1, [(0, 0), (6, 3.0), (n - 3, 0), (n, 0)])])
         s.foot[P].on_b([(0, g["ang"][3], 0), (3, 0, 0), (min(9, n * 0.5), 0, 0)], y0=g["ball"][1])
-        k = n / 22.0
         if o["on"]:
             s.foot[O].on_a(1.8, [(1.8, min(o["ang"][3], -20) - 12, -8)])
-        s.foot[O].off(n, [(8 * k, 4, 64, 2), (12.8 * k, 28, 63, -11), (17.6 * k, 34, 22, -7)], clear=(0.015,))
+        s.foot[O].home()
         s.cloth_kw = dict(stiff=0.030, drag=0.045)
         s.build()
         return s
@@ -1987,7 +2028,7 @@ class Set:
                 accent=[("pel", 2, [(0, 0), (3.5, -0.035), (11, 0)]), ("rot", 1, [(0, 0), (4, -8.0), (11, 0), (n, 0)]), ("bl", 1, [(0, 0), (5, 16.0), (11, 14.0), (n, 0)])])
         s.foot[lead].on(n, R0, [(0, 14, -8), (2.5, 0, 0)] + [(t, W.leg(lead, s.phi_b(t))["ang"][3]) for t in (9.0, 12.0, 15.0)] + [(n, W.leg(lead, pb)["ang"][3], self._slope(W, lead, pb))],
                         slide=[(0, (0, 0)), (n, (0.0, W.leg(lead, pb)["ball"][1] - R0[1]))])
-        s.foot[O].off(n, [(4.5, -20, 60, 18), (9.0, 12, 70, 0), (13.5, 33, 34, -9)], clear=(0.01, 0.02))
+        s.foot[O].home()
         s.build()
         return s
 
@@ -2011,7 +2052,7 @@ class Set:
             bl=[(1.6, (-54, 24))], look=[(1.2, (40, 5))]))
         s.foot["R"].on_a(n, [(1.5, -8), (n, -26, -14)], yaw=[(1.4, 12), (n, 60, 24)], slide=[(0, (0.0, 0.0), (0.0, 0.0)), (n, (-0.03, 0.017))])      # 前脚站得靠前，蹬的时候被带着蹭 3 厘米
         s.foot["L"].on_a(0.7, [(0.7, -14, -16)]).arc(n, [])
-        s.cloth_kw = self.DASH
+        s.cloth_kw, s.tip = self.DASH, 0.0
         s.build()
         self._b["db"] = s
         return s
@@ -2026,7 +2067,7 @@ class Set:
         to = float(np.clip(s.when(g["ball"][0] + 0.60), 0.8, 2.4))
         s.foot["L"].on_a(to, [(to, -62, -14)], yaw=[(to, 30, -26)]).off(n, [])
         s.foot["R"].arc(n, [])
-        s.cloth_kw = self.DASH
+        s.cloth_kw, s.tip = self.DASH, 0.0
         s.build()
         return s
 
@@ -2053,7 +2094,7 @@ class Set:
         if L.leg(B, q)["on"]:
             o.on_a(0.7, [(0.7, min(L.leg(B, q)["ang"][3], -10) - 8, -10)])
         o.arc(n, [])
-        s.cloth_kw = self.DASH
+        s.cloth_kw, s.tip = self.DASH, 0.0
         s.build()
         return s
 
@@ -2065,7 +2106,7 @@ class Set:
         s = Seq(self.m, name, n, M, float(A.n), T, te, [(0, M.speed(A.n) / PX), (1.0, 1.3), (2.3, 4.4), (3.7, 6.8), (n, T.speed(te) / PX)],
                 yaw=[(0, M.yaw(A.n), -self.SPIN * sg * 1.3), (2.6, 24 * sg), (n, 0, 0)], inert={"*": n}, turn_bl=(0.0 if lead == "R" else -360.0) + (360.0 if M.pose(A.n)["bl"][0] > 180 else 0.0),
                 accent=[("pel", 2, [(0, 0), (n * 0.45, -0.035), (n, 0)])])
-        s.cloth_kw = self.DASH
+        s.cloth_kw, s.tip = self.DASH, 0.0
         g, r = M.leg(P, A.n), M.leg(lead, A.n)
         to = float(np.clip(s.when(g["ball"][0] + 0.60), 1.5, n - 1.3))
         s.foot[P].on_a(to, [(to, -60, -14)], yaw=[(to, 26 * sg, -18 * sg)]).off(n, [])
@@ -2092,7 +2133,7 @@ class Set:
         if A.leg(B, t0)["on"]:
             o.on_a(0.7, [(0.7, min(A.leg(B, t0)["ang"][3], -10) - 8, -10)])
         o.arc(n, [])
-        s.cloth_kw = self.DASH
+        s.cloth_kw, s.tip = self.DASH, 0.0
         s.build()
         return s
 
@@ -2104,7 +2145,7 @@ class Set:
         t0, n, v1 = float(A.land + at), 5, T.speed(te) / PX
         s = Seq(self.m, "刹%s闪%d" % (N, at), n, A, t0, T, te, [(0, A.speed(t0) / PX), (1.5, 2.6), (3.2, 5.8), (n, v1)], inert={"*": n},
                 turn_bl=360.0 if N == "R" else 0.0, accent=[("pel", 2, [(0, 0), (2, -0.035), (n, 0)])])
-        s.cloth_kw = T.cloth_kw
+        s.cloth_kw, s.tip = T.cloth_kw, 0.0
         s.foot[N].on_a(0.9, [(0.9, -18, -16)]).off(n, []) if A.leg(N, t0)["on"] else s.foot[N].off(n, [])
         s.foot[P].on_a(1.6, [(1.6, -58, -12)]).arc(n, []) if A.leg(P, t0)["on"] else s.foot[P].arc(n, [])
         s.lead, s.into = N, te

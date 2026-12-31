@@ -99,6 +99,8 @@ var _dodge_from: int = 1             # 按影穿的时候画着朝哪边：往�
 var _seen: Dictionary[String, int] = {}          # 影穿起步时，敌人的哪一块在前面（1）还是后面（-1）
 var _graze_done: bool = false        # 这一次影穿已经擦过一刀了
 var _broken: bool = false            # 硬架重招，架崩了
+var _blow: String = "hurt"           # 挨的这一下放哪一段
+var _blow_at: int = 0                # 从第几格放起
 var _still: String = ""              # 站在原地放的是哪一段。架刀：刀在手里的 guard、背着的 guard_back、架住了的 guard_took（往后滑）、guard_stay（脚下不动）；点灯 lamp、醒来 wake、上下石阶 up_out 这几段
 var _still_t: int = 0                # 放到第几格
 var _lamp: Vector2 = Vector2.INF     # 正去点的灯在哪儿；INF = 没有
@@ -1347,6 +1349,7 @@ func _parry_ok(f: Foe, r: Rect2) -> void:
 
 ## broke = 硬架一下重的：照样挨满，换成架崩的动作。
 func _take_hit(from_x: float, dmg: int, broke: bool, f: Foe) -> void:
+	var y: float = position.y
 	_drop_move()
 	_drop_vault()
 	loco.ask = 0
@@ -1360,7 +1363,12 @@ func _take_hit(from_x: float, dmg: int, broke: bool, f: Foe) -> void:
 	parry_pose = 0
 	parry_t = -1
 	_push = Nums.HURT_PUSH if position.x >= from_x else -Nums.HURT_PUSH
-	_vy = Nums.HURT_HOP
+	_blow = "parry_break" if broke else ("hurt" if _push * facing < 0.0 else "hurt_on")
+	_blow_at = 2 if broke and figure.cocked(facing) else 0      # 刀还没递到身前就被砸开：不先往前递，直接从身后甩出去
+	if _aloft() or not is_on_floor() or position.y > y:         # 踩着地的，脚不离地，往后滑；半空里的往上颠一下再落
+		_vy = Nums.HURT_HOP
+		if not broke:
+			_blow += "_air"
 	_queued = false
 	_keep = Nums.SHEATHE
 	if blade.part.begins_with("draw") and not blade.held:
@@ -1368,13 +1376,25 @@ func _take_hit(from_x: float, dmg: int, broke: bool, f: Foe) -> void:
 	blade.clear()
 	if broke:
 		blade.hold(true)
-	_take("hurt", 3, 5)
+	_take("hurt", clampi(ceili(figure.far(int(moves.get_move(_blow)["start"]) + _blow_at, facing) / Nums.HURT_STEP), 3, Nums.STOP_HURT + 1), Nums.STOP_HURT + 1)
 	if broke:
 		get_tree().call_group("sound", "burst")
 	get_tree().call_group("sound", "hurt", shell_at(), broke, hp <= 0)
 	was_hit.emit()
 	if hp <= 0:
 		_die()
+
+
+## 正僵着，脚沾了地，或者被打出了台子边：腿换一份。踩着地的往后滑，半空里的荡着。
+func _off_feet() -> void:
+	var air: bool = _blow.ends_with("_air")
+	if air and is_on_floor() and _vy <= 0.0:
+		_blow = _blow.trim_suffix("_air")
+	elif not air and _aloft() and not _broken:
+		_blow += "_air"
+	else:
+		return
+	figure.blend(5)
 
 
 ## 血没了：人碎开（main 交给 fx/shards.gd），这里只管不动了。碎之前的样子还要拍一张，所以不在这儿藏他。
@@ -1440,9 +1460,11 @@ func _draw() -> void:
 			_lift = l
 		_pose(mv, mt, mface, -l if mv["air"] else 0.0, over)     # 半空的招人自己在往上走，画里抬起来的那一截要减掉
 	elif hurt_t > 0:
-		var h: Dictionary = moves.get_move("parry_break" if _broken else "hurt")
-		var k: int = (Nums.HURT_TICKS - hurt_t) * (2 if _broken else 1)          # 架崩那段长，放快一倍，僵的时间一样
-		_pose(h, mini(k, int(h["n"]) - 1), facing)
+		_off_feet()
+		var hit: Dictionary = moves.get_move(_blow)
+		var k: int = Nums.HURT_TICKS - hurt_t
+		_ring_cues(hit["cues"], k)
+		_pose(hit, maxi(k, _blow_at), facing, 0.0, [], maxi(k + maxi(Nums.STOP_HURT - stop, 0), _blow_at))          # 顿着的那几格不往下放
 	elif vault_t >= 0:
 		var v: Dictionary = _vault_clip()
 		_pose(v, vault_t, facing, -v["lift"][vault_t])
@@ -1519,13 +1541,13 @@ func _ring_cues(cues: Array, t: int) -> void:
 		sound.cue(k, shell_at(), float(e[2]))
 
 
-## 摆成这一段第 t 格的样子。
-func _pose(clip: Dictionary, t: int, to: int, to_up: float = 0.0, over: Array[Array] = []) -> void:
+## 摆成这一段第 t 格的样子。until = 揉的时候，刀最多往前看到第几格（不写 = 看到这一段放完）。
+func _pose(clip: Dictionary, t: int, to: int, to_up: float = 0.0, over: Array[Array] = [], until: int = 9999) -> void:
 	var start: int = clip["start"]
 	figure.soles.plain = false
 	figure.soles.rest = Vector2.INF
 	figure.soles.gone = 0.0
-	figure.show_frame(start + t, to, to_up, over, start + int(clip["n"]) - 1)
+	figure.show_frame(start + t, to, to_up, over, start + mini(until, int(clip["n"]) - 1))
 
 
 ## 慢镜：两格之间的样子。k = 从上一格走到这一格的几成。

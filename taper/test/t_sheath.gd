@@ -278,6 +278,7 @@ func _about_turn() -> void:
 	h.pad.ghost = true
 	var tip: Array = [0.0]
 	var off: Array = [0.0]
+	var blink: Array = [0.0]                                 # 右手一格蹦出去、下一格又回来，来回最多多远
 	var bad: Array = []
 	for c: Array in [["draw", [], ["left"]], ["draw", ["right"], ["left"]], ["draw_run", ["right", "run"], ["left", "run"]],
 			["sheathe", [], ["left"]], ["sheathe", ["right"], ["left"]], ["sheathe_run", ["right", "run"], ["left", "run"]]]:
@@ -301,10 +302,13 @@ func _about_turn() -> void:
 			_keys(c[2])
 			var seen: Callable = func() -> Vector2: return Vector2(h.position.x + _tip().x, _tip().y)          # 画面里的刀尖
 			var was: Vector2 = seen.call()
+			var hands: Array[Vector2] = []
 			var n: int = 0
 			while (h.blade.part != "" or n < 40) and n < 160:
 				_run(1)
 				n += 1
+				var hand: Vector3 = h.figure.bone_at("hand_R")
+				hands.append(Vector2(h.position.x + hand.x, hand.y))
 				var now: Vector2 = seen.call()
 				if was.distance_to(now) > tip[0]:
 					tip = [was.distance_to(now), what, n]
@@ -312,6 +316,12 @@ func _about_turn() -> void:
 				var apart: float = h.figure.bone_at("hand_R").distance_to(h.figure.bone_at("sword"))
 				if h.blade.held and apart > off[0]:
 					off = [apart, what, n]
+			for i: int in range(2, hands.size()):
+				var out: Vector2 = hands[i - 1] - hands[i - 2]
+				var back: Vector2 = hands[i] - hands[i - 1]
+				var far: float = minf(out.length(), back.length())
+				if far > blink[0] and out.normalized().dot(back.normalized()) < -0.5:
+					blink = [far, what, i]
 			if n == 160 or h.blade.held != draw or h.facing != -1:
 				bad.append([what, n, h.blade.held, h.facing])
 	_keys([])
@@ -319,6 +329,7 @@ func _about_turn() -> void:
 	m.set_physics_process(true)
 	t.ok(tip[0] < 0.7, "拔到一半、收到一半掉头，刀尖不从头顶甩过去", tip)
 	t.ok(off[0] < 0.1, "刀没离开手", off)
+	t.ok(blink[0] < 0.1, "松手那一格，右胳膊不甩到身前闪一下", blink)
 	t.ok(bad.is_empty(), "转过去了，接着拔完、收完", bad)
 
 

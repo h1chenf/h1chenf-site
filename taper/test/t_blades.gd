@@ -33,7 +33,7 @@ func run(test: Node) -> void:
 func _table() -> void:
 	var want: Array[String] = ["pijie", "liaojie", "cijie", "pi_back", "jingyun",
 		"guard", "guard_back", "guard_took", "guard_stay", "draw", "sheathe", "vault", "vault_back", "lamp", "wake",
-		"up_out", "up_in", "down_out", "down_in", "parry_break", "hurt", "loco", "loco_back"]
+		"up_out", "up_in", "down_out", "down_in", "parry_break", "hurt", "hurt_on", "hurt_air", "hurt_on_air", "loco", "loco_back"]
 	want.append_array(h.moves.HOW.keys())
 	want.append_array(Array(h.moves.SKILLS))
 	want.sort()

@@ -429,7 +429,7 @@ func _ram() -> void:
 	foe.free()
 
 
-## 抡到一半挨了一下：抡着的风声几格收掉，后头的拽、接、脚步都不响了。响完了、播放器换了别的放，不再去收它。
+## 抡到一半挨了一下：抡着的风声几格收掉，后头的拽、接、脚步都不响了，只有人往后滑、脚底下蹭的那一声。响完了、播放器换了别的放，不再去收它。
 func _cut_short() -> void:
 	await t.put(-12.0)
 	h.blade.hold(true)
@@ -442,9 +442,9 @@ func _cut_short() -> void:
 	h._take_hit(h.position.x + 1.0, 1, false, _rival(40.0))
 	_hush()
 	await t.ticks(int(s.table["foes"]["fade_ticks"]) + 1 + h.Nums.STOP_HURT)
-	t.ok(mine.call().is_empty(), "挨了一下，风声收掉", mine.call())
+	t.ok(not "whirl" in mine.call(), "挨了一下，风声收掉", mine.call())
 	await t.ticks(90)
-	t.ok(not s.heard.any(func(k: String) -> bool: return k.begins_with("limb/")), "后头的拽、接都不响了", s.heard)
+	t.ok(s.heard.filter(func(k: String) -> bool: return k.begins_with("limb/")) == ["limb/slip_dry"], "后头的拽、接都不响了，只有往后滑、脚底下蹭一声", s.heard)
 	m.room.get_child(-1).free()
 	s.cue("whirl", 0)
 	for i: int in s._players.size():

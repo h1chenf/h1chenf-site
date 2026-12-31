@@ -12,13 +12,16 @@ const RINGS: PackedFloat32Array = [0.06, 0.14, 0.24, 0.36, 0.49, 0.64, 0.81, 1.0
 const RAYS: int = 15                 ## 从心口往外走几道
 const BLOW: float = 2.4              ## 挨的那一下把片子推多快
 const KEEP: float = 0.5              ## 人原来的去势，片子留几成
-const FALL: float = 20.0             ## 刀往下掉多快
 const HEAVY: float = 0.36            ## 刀的分量在哪：从手握着的地方往刀尖多远
 const BUTT: float = -0.21            ## 柄尾那个环，从手握着的地方往后多远
 const BOUNCE: float = 0.22           ## 刀磕在地上弹起来几成
 const LIES: float = 0.012            ## 刀躺在地上，中线离地多高
+const KNOCK: float = 0.6             ## 刀的一头碰地碰得比这还轻，就不响
 const Warm: GDScript = preload("res://look/warm.gd")
 const Figure: GDScript = preload("res://hero/figure.gd")
+const Nums: GDScript = preload("res://hero/nums.gd")
+
+signal knocked(x: float, hard: float, tip: bool)          ## 刀磕着地了，给声音用：在哪儿（左右）、往下多快（米每秒）、是不是刀尖那头。两头各最多报一回
 
 var t: float = -1.0                  ## 碎了几格，-1 = 没碎
 var ground: Callable = func(_x: float) -> float: return 0.0          ## 这儿的地有多高，main 换房间的时候给
@@ -36,6 +39,7 @@ var _steel: MeshInstance3D           # 掉下来的那把看得见的
 var _own: MeshInstance3D             # 他手里那把，掉下来的照它的样子
 var _v: Vector2 = Vector2.ZERO       # 刀往哪边走、转多快
 var _w: float = 0.0
+var _said: Array[bool] = [false, false]          # 刀尖、柄尾磕地报过没有
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
@@ -167,6 +171,7 @@ func _let_go(figure: Node3D, going: Vector2) -> void:
 	_v = (going * 0.3).limit_length(1.2)
 	var side: float = sword.global_basis.y.x
 	_w = -signf(side if absf(side) > 0.02 else 1.0) * 1.4                # 刀尖那头先沉下去；正竖着的也给一点，不然戳在地上立着
+	_said = [false, false]
 	_own.visible = false
 	sword.visible = true
 
@@ -187,16 +192,20 @@ func step(rate: float = 1.0) -> void:
 
 ## 刀往下掉。两头哪头先碰着地，就从哪头磕一下，另一头跟着拍下去。
 func _drop(dt: float) -> void:
-	_v.y -= FALL * dt
+	_v.y -= Nums.GRAVITY * dt          # 跟人往下掉一样快
 	sword.global_position += Vector3(_v.x, _v.y, 0.0) * dt
 	sword.global_basis = Basis(Vector3.BACK, _w * dt) * sword.global_basis
 	var on: PackedFloat32Array = []         # 碰着地的那几头，离它的分量左右多远
-	for end: float in [Figure.BLADE, BUTT]:
-		var arm: Vector3 = sword.global_basis.y * (end - HEAVY)
+	for tip: bool in [true, false]:
+		var arm: Vector3 = sword.global_basis.y * ((Figure.BLADE if tip else BUTT) - HEAVY)
 		var under: float = ground.call(sword.global_position.x + arm.x) + LIES - (sword.global_position.y + arm.y)
 		if under > 0.0:
 			sword.global_position.y += under
 			on.append(arm.x)
+			var hard: float = -(_v.y + _w * arm.x)
+			if hard >= KNOCK and not _said[0 if tip else 1]:
+				_said[0 if tip else 1] = true
+				knocked.emit(sword.global_position.x + arm.x, hard, tip)
 	if on.is_empty():
 		return
 	_v.x *= 0.7
