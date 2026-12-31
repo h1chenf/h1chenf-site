@@ -3,7 +3,8 @@ extends RefCounted
 ##   godot --path taper --rendering-method forward_plus --audio-driver Dummy --resolution 1920x1080 -- --room=edge --chain --film-tier=1 --script=<这个文件> --out=<文件夹> --job=…
 ## --job=go       照玩的时候那样限帧，从头走到塌石再走回来，记每一次换房间那一下愣多久。加 --run 是跑。--once 只去不回，--to=shore 走到那间就停
 ## --job=cut      照 main 换房间的那几步一步一步来，每步几毫秒，还现编了几份着色器；五间来回走三趟，看头一趟和后来差多少
-## --job=stand    五间各站住量一遍，两个档都量；贴着石头脚的薄雾，五处取平均跟只量一处来回换着各量几遍；再把每一类东西单独藏起来，看各花多少
+## --job=stand    五间各站住量一遍，两个档都量；贴着石头脚的薄雾，五处取平均跟只量一处来回换着各量几遍；再把每一类东西单独藏起来，看各花多少。
+##                --look=zc_far,zc_shore 名字这么开头的一件一件藏，看新摆的贵不贵；薄雾量过了，带着它就不再比
 ## --job=break    在残石古亭里碎开几回：平时一张画多少，碎的那一格多拍的那张身影多少，片子飞着的时候多少；头一回那一格整帧停多久
 ## --job=leave    刚换完房间马上关：关得掉没有（进程走没走，外头看）。--frames=N 换完再画几张才关
 ## 都写进 --out 底下的 .txt（给人看）和 .json（原始的数）。--quick 云端试跑用，数不作准。
@@ -326,7 +327,10 @@ func _stand() -> void:
 				raw["stand"].append({"room": id, "tier": t, "x": q[1], "gpu": v.x, "worst": v.y, "whole": v.z, "tris": _info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), "calls": _info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)})
 				say.append("  站在 x %.1f：显卡 %.2f 毫秒，最慢 %.2f，整帧 %.2f，%d 万面，画了 %d 次" % [q[1], v.x, v.y, v.z, _info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 10000,
 					_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
-			await _fog(id, t, again)
+				if m.args.has("look"):
+					await _pieces(id, t, q[1], v.x, m.args["look"].split(","))
+			if not m.args.has("look"):
+				await _fog(id, t, again)
 			await _groups(id, t)
 			look.rush(false)
 		say.append("  显存 %d MB" % (_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576))
@@ -375,6 +379,32 @@ func _fog(id: String, t: int, again: int) -> void:
 	var mean: Array = got.map(func(l: Array) -> float: return l.reduce(func(a: float, b: float) -> float: return a + b, 0.0) / l.size())
 	raw["stand"].append({"room": id, "tier": t, "fog5": got[1], "fog1": got[0]})
 	say.append("  薄雾（%d 块自己亮的）：量五处 %.2f 毫秒，只量一处 %.2f，多 %.2f" % [own.size(), mean[1], mean[0], mean[1] - mean[0]])
+
+
+## 一件一件藏起来，省下几毫秒、少画几面（倒影、影子里的也算）。站在这儿看不见的跳过。
+func _pieces(id: String, t: int, x: float, base: float, names: PackedStringArray) -> void:
+	var look: Node = m.room.look
+	var out: Array[Array] = []
+	for n: Node in m.room.stage.get_children():
+		if not n is Node3D or not n.visible or not Array(names).any(func(k: String) -> bool: return str(n.name).begins_with(k)):
+			continue
+		var tris: int = _info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
+		n.visible = false
+		for i: int in 3:
+			await tree.process_frame
+		var less: int = tris - _info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
+		if less < 1000:
+			n.visible = true
+			for i: int in 3:
+				await tree.process_frame
+			continue
+		var v: float = (await look.sample()).x
+		n.visible = true
+		var back: float = (await look.sample()).x
+		out.append([str(n.name), (base + back) * 0.5 - v, less])
+		base = back
+	raw["stand"].append({"room": id, "tier": t, "x": x, "pieces": out})
+	say.append("    一件一件藏：" + "，".join(out.map(func(q: Array) -> String: return "%s %.2f 毫秒 %.1f 万面" % [q[0], q[1], q[2] / 10000.0])))
 
 
 ## 布景里每一类料子整个藏起来，省下几毫秒。一类 = 用同一个着色器的那些件。
