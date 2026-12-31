@@ -23,6 +23,7 @@ const HEEL_UP: float = 0.7           ## 揉的时候留在身后的那只脚，�
 const RISE: float = 0.015            ## 揉的时候胯坐下去了，一格最多起来这么多
 const TOE_DOWN: float = 3.0          ## 迈的时候脚尖往下垂：脚抬高一米，垂这么多弧度
 const SCUFF: float = 0.005           ## 揉到半道，抬着的脚鞋底最多比地低这么多，再低就把脚踝提上去
+const DIP: float = 0.02              ## 半空里，动作自己把鞋底放得比起跳的地低这么一点，不管
 const SKIM: float = 0.015            ## 刚落地先踩住的那只脚，贴着地挪过去：最多抬这么高
 const UNHURRIED: int = 12            ## 揉的格数到这么多，脚就一只一只好好迈：踩着的钉死，抬起来才挪、才转，落稳了才轮到另一只
 const BLADE: float = 1.068           ## 刀从握着的地方到刀尖多长
@@ -160,6 +161,7 @@ var _lift: Array[float] = [0.0, 0.0]             # 迈的时候抬多高
 var _high: Array[float] = [0.0, 0.0]             # 那时候鞋底比人站的那个点高多少
 var _first: int = -1                             # 从半空落下来的，先一把伸下去踩住的是哪只；-1 = 不是落下来的
 var _marks: Dictionary[int, PackedVector3Array] = {}
+var _bottom: Dictionary[int, float] = {}         # 第几格里鞋底最低的那一点多高
 
 
 func _init() -> void:
@@ -1225,6 +1227,23 @@ func marks(f: int) -> PackedVector3Array:
 		read(f, p, r)
 		_marks[f] = _measure(p, r)
 	return _marks[f]
+
+
+## 半空里要放第 f 格、抬高 rise：头碰着了顶，或者掉头掉到一半又拧回来，人已经不高了，姿势却还是刚蹬起来那样腿往下伸着。
+## 脚要是伸到起跳那块地底下去了，就再抬高些，正好踩着。人掉到那块地下头去了的（从台子边上出去的），不管。
+func clear_of_floor(f: int, rise: float) -> float:
+	var over: float = global_position.y - position.y - _floor
+	if over < -0.01:
+		return rise
+	if not _bottom.has(f):
+		var p: Array[Vector3] = []
+		var r: Array[Quaternion] = []
+		p.resize(_n)
+		r.resize(_n)
+		read(f, p, r)
+		var g: Array[Transform3D] = _globals(p, r)
+		_bottom[f] = minf(_lowest(0, g[_leg[0][2]], g[_leg[0][3]]), _lowest(1, g[_leg[1][2]], g[_leg[1][3]]))
+	return maxf(rise, -over - _bottom[f] - DIP)
 
 
 ## 从第 a 格一下换到第 b 格，身子在画面上跳了多远：头、胸口、两条腿，平均几米。a 是怎么动过来的，b 又要怎么动下去，照哪一样走、或者在两样中间，都不算跳。

@@ -3,6 +3,7 @@ extends RefCounted
 ## 顺带几条：招断开往前闪、往回闪，头朝下的也一样，人接着翻过去，不是一格翻正；掉过头来脚尖不朝后，腿不从头顶上甩过去；从台子边上出去，脚不一格换个地方；
 ## 跑着、闪着出招，带过去的那只脚不扎进地里；哪一段动作里脚尖都不折到脚后跟那头去；石阶上抬着刀转身，刀不一格翻到身后；
 ## 半空里刚转身又按回来、出着招就落了地：刀不一格甩到对面，人站到地上了脚也踩实了，不悬着；
+## 顶低的地方起跳，头碰着顶，人不一格掉下去，腿不扎进地里；
 ## 跑、跳、闪随手乱接，身子不一格跳开，脚不从地里带过去；急停、落地接着走跑，脚不贴着地往回退；停到一半、闪完、落了地接着走跑，跑着改走，迈步的脚都不拖着脚尖往前蹭。
 
 const Nums: GDScript = preload("res://hero/nums.gd")
@@ -38,6 +39,7 @@ func run(test: Node) -> void:
 	_skim()
 	_touchdown()
 	await _ledge()
+	await _low_roof()
 	_mash()
 	_lag()
 	_scrape()
@@ -433,14 +435,8 @@ func _reach() -> Vector2:
 ## 走着、跑着从台子边上出去，往下落的头几格，手和脚都不一格换个地方。
 func _ledge() -> void:
 	_put("grey", -6.0, 1)
-	var ledge: StaticBody3D = StaticBody3D.new()
-	var c: CollisionShape3D = CollisionShape3D.new()
-	var box: BoxShape3D = BoxShape3D.new()
-	box.size = Vector3(8.0, 0.5, 4.0)
-	c.shape = box
-	ledge.add_child(c)
+	var ledge: StaticBody3D = _slab(8.0)
 	ledge.position = Vector3(-10.0, 2.75, 0.0)
-	m.room.add_child(ledge)
 	await t.ticks(2)
 	var leap: Array = [0.0]
 	for how: String in ["right", "right+run"]:
@@ -460,6 +456,48 @@ func _ledge() -> void:
 				was = now
 	ledge.free()
 	t.ok(leap[1] is String and leap[0] < 0.45, "走着、跑着从台子边上出去，手和脚都不一格换个地方", leap)
+
+
+## 一块半米厚的板，摆在哪儿自己定。
+func _slab(wide: float) -> StaticBody3D:
+	var b: StaticBody3D = StaticBody3D.new()
+	var c: CollisionShape3D = CollisionShape3D.new()
+	var box: BoxShape3D = BoxShape3D.new()
+	box.size = Vector3(wide, 0.5, 4.0)
+	c.shape = box
+	b.add_child(c)
+	m.room.add_child(b)
+	return b
+
+
+## 顶离头顶不到一米，跳起来头就碰着了：画着的他接着从最高点往下落，胯不一格掉下去一大截，两只脚也不扎进起跳的地里。半空里掉头又反悔的、出了招的都一样。
+func _low_roof() -> void:
+	_put("grey", -6.0, 1)
+	var roof: StaticBody3D = _slab(30.0)
+	var drop: Array = [0.0]
+	var deep: Array = [0.0]
+	var tops: Array[float] = []
+	for high: float in [0.1, 0.42, 0.7]:
+		roof.position = Vector3(-4.0, Nums.BODY.y + high + 0.25, 0.0)
+		await t.ticks(2)
+		var top: float = 0.0
+		for lead: Dictionary in [{0: "jump"}, {0: "right+run", 20: "right+run+jump"}, {0: "jump", 2: "left"}, {0: "jump", 2: "left", 7: "right"}, {0: "jump", 3: "attack"}, {0: "up+attack"}]:
+			var what: String = "顶离头 %.2f 米，%s" % [high, _cut_in(lead, lead.keys().max(), lead[lead.keys().max()])]
+			var was: float = _hips()
+			for i: int in 50:
+				_tick()
+				top = maxf(top, h.position.y)
+				_most(drop, was - _hips(), what, i)
+				_most(deep, _deep() - h.position.y, what, i)
+				was = _hips()
+		tops.append(snappedf(top - high, 0.01))
+	roof.free()
+	t.ok(tops.all(func(d: float) -> bool: return absf(d) < 0.02) and drop[0] < 0.16 and deep[0] < 0.03, "顶低的地方起跳，头碰着顶，人不一格掉下去，腿不扎进地里", [tops, drop, deep])
+
+
+## 胯在房间里多高。
+func _hips() -> float:
+	return h.position.y + h.figure.position.y + h.figure.bone_at("hips").y
 
 
 ## 跑、跳、闪随手乱接，表里没有正好接得上的那一格的地方：刚起跳就闪，快落地才闪、才回头，落地就跳、跳起来又闪，闪着起跳。

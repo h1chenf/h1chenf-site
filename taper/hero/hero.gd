@@ -1481,7 +1481,7 @@ func _draw() -> void:
 		var l: float = mv["lift"][mt]
 		if not mv["air"]:
 			_lift = l
-		_pose(mv, mt, mface, -l if mv["air"] else 0.0, over)     # 半空的招人自己在往上走，画里抬起来的那一截要减掉
+		_pose(mv, mt, mface, figure.clear_of_floor(int(mv["start"]) + mt, -l) if mv["air"] else 0.0, over)          # 半空的招人自己在往上走，画里抬起来的那一截要减掉
 	elif hurt_t > 0:
 		_off_feet()
 		var hit: Dictionary = moves.get_move(_blow)
@@ -1522,7 +1522,7 @@ func _draw() -> void:
 		figure.soles.rest = loco.rest()
 		figure.soles.then = 1.0 / loco.pace
 		figure.soles.gone = loco.part * loco.stride()
-		var rise: float = loco.lift - moves.loco_lift(loco.id) if loco.aloft() or loco.kind() == "air" else 0.0          # 半空的格自己带着高低，要减掉
+		var rise: float = figure.clear_of_floor(now, loco.lift - moves.loco_lift(loco.id)) if loco.aloft() or loco.kind() == "air" else 0.0          # 半空的格自己带着高低，要减掉
 		_mend(rise)
 		figure.show_frame(now, loco.face, rise, over, last)
 	figure.position = Vector3(0.0, figure.up, 0.0)

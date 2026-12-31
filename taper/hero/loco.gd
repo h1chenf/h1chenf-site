@@ -15,6 +15,7 @@ const M: float = 1.75 / 60.0
 const GLIDE: Array[float] = [6.6 * M, 5.9 * M, 5.2 * M, 4.5 * M, 3.7 * M, 3.0 * M, 2.2 * M, 1.5 * M, 1.0 * M, 0.6 * M]
 const TOP: float = 21.8              ## 起跳那条带子的第几格是最高点
 const REACH: float = 42.0            ## 第几格腿就伸好了：平地上起跳，正好放到这一格落地
+const BUMP: float = 4.0              ## 起跳那几格里，照往上的快慢该放的比正放着的一下多出这么多格：头碰着顶了
 const SPARSE: int = 30               ## 站着轻轻晃的那一圈有几百格，前后差得很少，找姿势最像的时候隔这么多格看一格
 enum { IDLE, WALK, RUN, BACKWALK, BACKRUN, DODGE, BACKDODGE }
 const GOALS: PackedStringArray = ["idle", "walk", "run", "backwalk", "backrun", "dodge", "backdodge"]
@@ -302,6 +303,11 @@ func fly(vy: float, soon: float, f: int) -> void:
 		_twist(soon)
 	else:
 		var e: float = k - _s - 1.0
+		if _rose and e > BUMP:                      # 刚蹬起来头就碰着顶：接下来是往下掉，直接换到最高点那一格
+			_rose = false
+			lift = 0.0
+			_s = k - 1.0
+			e = 0.0
 		var r: float = clampf(1.0 + e * (0.25 if e > 0.0 else 0.1), 0.8, 2.5) if e > 0.0 or k > 6.0 else 1.0
 		if soon >= 0.0:
 			r = maxf(r, minf((REACH - _s) / maxf(soon, 1.0), 3.0))
