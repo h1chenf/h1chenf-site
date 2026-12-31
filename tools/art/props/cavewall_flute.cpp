@@ -16,7 +16,7 @@ static const span EDGE[] = {{-0.30f, -2.36f, 2.52f}, {0.45f, -2.30f, 2.44f}, {1.
 // 四道沟，没有两道一样宽、一样长：最宽的一路到底；它右边一道窄的从顶上斜着下来，半当中汇进去；左边一道从半腰才起，没到地就浅没了；右头一道中等的，也到底
 struct bend { float y, x, w, deep; };                                              // 多高的地方，沟心在哪、半宽、多深。从下往上排
 static const bend G0[] = {{0.80f, -1.78f, 0.10f, 0.02f}, {1.30f, -1.72f, 0.22f, 0.22f}, {2.10f, -1.58f, 0.30f, 0.36f}, {2.90f, -1.66f, 0.27f, 0.32f}, {3.50f, -1.60f, 0.16f, 0.12f}, {3.80f, -1.56f, 0.08f, 0.00f}};
-static const bend G1[] = {{0.00f, -0.86f, 1.02f, 0.10f}, {0.55f, -0.80f, 0.92f, 0.42f}, {1.30f, -0.66f, 0.76f, 0.84f}, {1.95f, -0.62f, 0.78f, 0.98f}, {2.58f, -0.50f, 0.43f, 0.84f}, {3.20f, -0.52f, 0.74f, 0.96f}, {4.00f, -0.60f, 0.74f, 1.02f}, {5.60f, -0.44f, 0.58f, 0.96f}};
+static const bend G1[] = {{0.00f, -0.86f, 1.02f, 0.10f}, {0.55f, -0.80f, 0.92f, 0.42f}, {1.30f, -0.60f, 0.70f, 0.84f}, {1.95f, -0.45f, 0.58f, 0.96f}, {2.58f, -0.50f, 0.43f, 0.84f}, {3.20f, -0.52f, 0.74f, 0.96f}, {4.00f, -0.60f, 0.74f, 1.02f}, {5.60f, -0.44f, 0.58f, 0.96f}};
 static const bend G2[] = {{2.30f, -0.30f, 0.12f, 0.30f}, {2.70f, 0.00f, 0.20f, 0.46f}, {3.40f, 0.42f, 0.26f, 0.44f}, {4.30f, 0.60f, 0.20f, 0.36f}, {5.60f, 0.78f, 0.17f, 0.30f}};
 static const bend G3[] = {{0.00f, 1.42f, 0.70f, 0.06f}, {0.60f, 1.40f, 0.56f, 0.30f}, {1.60f, 1.24f, 0.40f, 0.58f}, {2.60f, 1.34f, 0.46f, 0.64f}, {3.60f, 1.52f, 0.38f, 0.52f}, {4.60f, 1.46f, 0.32f, 0.40f}, {5.60f, 1.50f, 0.28f, 0.34f}};
 static const float LIPS_[] = {-0.4f, 0.98f, 1.86f, 2.56f, 3.52f, 4.30f, 5.9f};           // 沟里的坎：水一级一级往下跳，坎底下掏进去一窝
@@ -33,7 +33,7 @@ template <int N> static inline float gully(const bend (&B)[N], v3 p, int s) {   
 	const float t = sat((LIPS_[k + 1] + 0.05f * s - yy) / (LIPS_[k + 1] - LIPS_[k])), under = step01(0.0f, 0.16f, t) * (1.0f - step01(0.24f, 0.92f, t));
 	const float slope = (g2.x - g.x) * 10.0f, x0 = g.x + 0.05f * gn(V(yy * 1.5f, s * 3.1f, 0.4f), 22), ww = g.w * (1.0f + 0.16f * gn(V(yy * 1.7f, s * 3.1f, 2.4f), 24) + 0.10f * under);
 	const float dp = g.deep * (0.86f + 0.34f * under) + 0.02f, axis = 0.42f, u = (p.x - x0) / std::sqrt(1.0f + slope * slope) / ww, ez = (p.z - axis) / dp;
-	const float bowl = 0.05f * scoop(yy, p.x + 0.5f * p.z, 0.34f, 27 + s);                       // 沟里头水磨的窝
+	const float bowl = 0.042f * scoop(yy + 0.10f * gn(p * 3.1f, 28), p.x + 0.5f * p.z + 0.12f * gn(p * 2.7f + V(5, 1, 0), 29), 0.40f, 27 + s);          // 沟里头水磨的窝，别一个个滚圆的
 	return p.z > axis ? (std::fabs(u) - 1.0f) * ww : (std::sqrt(u * u + ez * ez) - 1.0f) * std::fmin(ww, dp) + bowl - 0.03f;
 }
 static inline float top_y(float x) {                                                // 顶上：左高右低，最宽那道沟的顶上是个豁口，水从那儿来
@@ -59,12 +59,14 @@ static float wedge(v3 p) {
 	static const struct { v3 n; float far; } W[] = {
 		{norm(V(0.10f, 1.0f, 0.14f)), 0.37f}, {norm(V(-0.52f, 0.84f, 0.10f)), 0.56f}, {norm(V(0.02f, -1.0f, 0.12f)), 0.50f}, {norm(V(-0.82f, -0.50f, 0.10f)), 0.56f}, {norm(V(0.70f, -0.70f, 0.08f)), 0.50f},
 		{norm(V(-0.96f, 0.20f, 0.05f)), 0.74f}, {norm(V(0.98f, -0.10f, 0.14f)), 0.66f}, {norm(V(0.10f, 0.14f, 1.0f)), 0.40f}, {norm(V(-0.24f, -0.66f, 0.72f)), 0.45f}, {norm(V(0.70f, 0.02f, 0.72f)), 0.60f}, {norm(V(-0.62f, 0.30f, 0.74f)), 0.58f}, {V(0, 0, -1), 0.56f}};
-	const v3 w = q + V(gn(q * 1.6f, 81), gn(q * 1.6f + V(0, 9, 0), 82), gn(q * 1.6f + V(0, 0, 9), 83)) * 0.05f;
-	float d = -9.0f; for (const auto& k : W) d = d < -8.0f ? dot(w, k.n) - k.far : smax(d, dot(w, k.n) - k.far, 0.045f);
-	d += 0.011f * facets(q * V(1, 1, 0.8f), 0.34f, 84) + 0.006f * facets(q, 0.10f, 85);
+	const v3 w = q + V(gn(q * 1.6f, 81), gn(q * 1.6f + V(0, 9, 0), 82), gn(q * 1.6f + V(0, 0, 9), 83)) * 0.018f;
+	float d = -9.0f; for (const auto& k : W) d = d < -8.0f ? dot(w, k.n) - k.far : smax(d, dot(w, k.n) - k.far, 0.014f);
+	d += 0.020f * facets(q * V(1, 1, 0.8f), 0.40f, 84) + 0.006f * facets(q, 0.13f, 85);          // 断开的面，别揉圆：圆了缩小看像兽头
 	return smax(d, 0.015f - std::fabs(split), 0.008f);
 }
-static const fallen JAM[] = {{{-0.06f, 3.47f, 0.06f}, {0.24f, 0.15f, 0.20f}, 0.60f, 0.20f, 0.20f, 32, 0.022f}, {{-0.62f, 3.54f, -0.04f}, {0.17f, 0.12f, 0.15f}, -0.40f, 0.10f, -0.34f, 33, 0.020f}, {{-0.34f, 3.47f, 0.16f}, {0.10f, 0.075f, 0.09f}, 0.40f, 0.0f, 0.24f, 34, 0.016f}, {{-0.86f, 3.44f, 0.14f}, {0.08f, 0.06f, 0.07f}, 0.90f, 0.0f, 0.14f, 35, 0.014f}};
+static const fallen JAM[] = {{{-0.34f, 3.52f, -0.16f}, {0.26f, 0.15f, 0.20f}, 0.60f, 0.16f, 0.10f, 32, 0.014f}, {{-0.70f, 3.52f, 0.02f}, {0.17f, 0.12f, 0.15f}, -0.40f, 0.10f, -0.34f, 33, 0.014f}, {{-0.44f, 3.44f, 0.18f}, {0.10f, 0.075f, 0.09f}, 0.40f, 0.0f, 0.24f, 34, 0.012f}, {{-0.86f, 3.44f, 0.14f}, {0.08f, 0.06f, 0.07f}, 0.90f, 0.0f, 0.14f, 35, 0.014f},
+	// 大石头底下那一窝不能空成一整片光的：上头圆石头、底下溜肩膀，缩小了像半身人。崩下来的一长条斜靠在左边沟壁上，脚底下卡着一块小的
+	{{-0.90f, 1.34f, 0.20f}, {0.30f, 0.54f, 0.17f}, 0.30f, -0.16f, 0.52f, 43, 0.014f}, {{-0.46f, 1.04f, 0.26f}, {0.15f, 0.10f, 0.13f}, -0.50f, 0.42f, 0.26f, 37, 0.012f}};
 static float wall(v3 p) {
 	const v3 w = p + V(gn(p * 0.9f, 1), 0.3f * gn(p * 0.9f + V(31, 0, 0), 2), 0) * 0.07f;
 	const float b = bed(w), foot = step01(0.10f, 1.25f, p.y);
@@ -121,15 +123,15 @@ static v3 turned(v3 p, v3& n) {
 static const coat& MAIN() { static const coat c("marble_cliff_05", 0.90f, 0.62f, 3.0f, 12.6f, 1.4f); return c; }          // 跟洞口、崖壁同一张，取另一处
 static const coat& FINE() { static const coat c("rock_face_03", 0.28f, 0.95f, 13.0f, 4.2f, 2.9f, 0.9f, 0.45f); return c; }
 // 沟里头水磨过：离原来那个正面越深越光
-static float worn(v3 p) { return step01(0.26f, 0.02f, p.z) * step01(-0.9f, -0.5f, p.z) * step01(0.15f, 0.6f, p.y); }
+static float worn(v3 p) { return p.z > 0.26f || blocks_d(p) < 0.03f ? 0.0f : step01(0.26f, 0.02f, p.z) * step01(-0.9f, -0.5f, p.z) * step01(0.15f, 0.6f, p.y); }          // 掉进沟里的石头是新断的，不磨
 static float grit(v3 p) { return mix(1.0f, 0.42f, worn(p)); }
 extern "C" void prepare() {
 	const float c = DRY ? 0.022f : QUICK ? 0.018f : 0.012f;
 	fill(G, BOX.lo, BOX.hi, c, [](v3 p) { return shape(p) + 0.003f * gn(p * 11.0f, 81); }, 2.6f);
 	redistance(G, 6);
 	if (DRY) { keep_big(G); return; }
-	knock(G, QUICK ? 420 : 700, 0.030f, 0.13f, 5, [](v3 p, v3 n) { return step01(0.05f, 0.25f, p.y) * step01(0.05f, 0.30f, p.z); });
-	knock(G, QUICK ? 420 : 900, 0.018f, 0.08f, 7, [](v3 p, v3 n) { return 0.6f * step01(0.05f, 0.25f, p.y) * step01(-0.10f, 0.20f, p.z); }, true);
+	knock(G, QUICK ? 420 : 700, 0.030f, 0.13f, 5, [](v3 p, v3 n) { return wedge(p) < 0.10f ? 0.0f : step01(0.05f, 0.25f, p.y) * step01(0.05f, 0.30f, p.z); });          // 卡着的大石头上不磕坑，磕一个像只眼睛
+	knock(G, QUICK ? 420 : 900, 0.018f, 0.08f, 7, [](v3 p, v3 n) { return wedge(p) < 0.10f ? 0.0f : 0.6f * step01(0.05f, 0.25f, p.y) * step01(-0.10f, 0.20f, p.z); }, true);
 	redistance(G, 6);
 	field big = G;
 	const float f = QUICK ? 0.0135f : 0.0085f;
