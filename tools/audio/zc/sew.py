@@ -32,4 +32,4 @@ def s_sew(rng, k=0, parts=None):
         c = lambda u, b=b: np.exp(-.5 * ((u * D - b + .004) / .020) ** 2); add(f'tight{i}', unit(rub(rng, D, K['body'][0], K['body'][1], c, 70, .8), 12) if k != 1 else z(unit(lp(hide(rng, .07, 2, 160, 900), 2200, 1), 8), b - .035), g - (9, 7, 7)[k], az, -14, .5)
     return _fin(rng, n, L, START[2] + LONG, 0., .02, 1.2, -30, .16, 2200, -54, parts)
 CN_ = ('粗布', '皮子', '大衣')
-SEW = {f'sew_{k}': ((lambda r, k=k, parts=None: s_sew(r, k, parts)), f'24_黑屏里缝一块/{k}{CN_[k]}', 4, 2.2, START[2] + LONG, 'sew') for k in range(3)}
+SEW = {f'sew_{k}': ((lambda r, k=k, parts=None: s_sew(r, k, parts)), f'25_黑屏里缝一块/{k}{CN_[k]}', 4, 2.2, START[2] + LONG, 'sew') for k in range(3)}
