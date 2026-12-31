@@ -104,6 +104,8 @@ func _shop() -> void:
 	await _vault()
 	t.ok(m.cam.shot == m.cam.PLAY, "出了门，镜头回到平时", m.cam.shot)
 	await _back_in()
+	_turn_inside()
+	await _on_sill()
 	var bad: Array = []
 	for c: Array in [["chuanzhen", 3.6, 1], ["yishan", 3.9, 1], ["yishan", -3.8, -1], ["liebei", 3.9, 1], ["feisuo", 0.0, -1], ["fanyao", 4.1, 1], ["jinghong", 0.0, 1], ["fanyao", -4.0, -1]]:
 		for up: int in [0, 8]:
@@ -208,6 +210,64 @@ func _back_in() -> void:
 		await t.ticks(50)
 		t.ok(m.room_id == "shop" and h.is_on_floor() and h.position.x > 3.0 and h.position.x < 4.2 and absf(h.position.y) < 0.02 and h.facing == -1 and h.hp == 2 and h.vault_t < 0 and h.collision_mask == 1,
 			c[0] + "，落到屋里，站在窗跟前，血没变", [m.room_id, h.position, h.facing, h.hp, h.vault_t, h.collision_mask])
+
+
+## 往屋里跨，脚一落地就按着往回走（往回架刀）：先脸朝前落稳，再转身。那一格就左右一翻的话，还拖在后头的那条腿一下成了平抬在身前。
+func _turn_inside() -> void:
+	m.set_physics_process(false)
+	h.pad.ghost = true
+	var lands: int = 0
+	var bad: Array = []
+	for keys: Array in [[], ["right"], ["right", "run"], ["right", "parry"]]:          # 头一回什么也不按，数一数第几格落地
+		for early: int in [0, 1, 3]:
+			h.pad.fake.clear()
+			m.enter_room("village")
+			h.reset(Vector2(10.1, m.room.height(10.1)))
+			_tick(6)
+			h.pad.press("up")
+			if keys.is_empty():
+				lands = 0
+				while (m.room_id != "shop" or h.vault_t >= 0) and lands < 120:
+					_tick()
+					lands += 1
+				continue
+			_tick(lands - 1 - early)
+			for k: String in keys:
+				h.pad.fake[k] = true
+				h.pad.press(k)
+			_tick(early)
+			for i: int in 5:
+				_tick()
+				if m.room_id != "shop" or h.vault_t >= 0 or h.figure.face() != -1:
+					bad.append(["+".join(PackedStringArray(keys)), early, i, m.room_id, h.vault_t, h.figure.face()])
+	h.pad.fake.clear()
+	h.pad.ghost = false
+	m.set_physics_process(true)
+	t.ok(lands > 20 and lands < 60 and bad.is_empty(), "翻进屋刚落地就往回走，先落稳再转身", [lands, bad])
+
+
+func _tick(n: int = 1) -> void:
+	for i: int in n:
+		h.pad.poll()
+		m.tick()
+
+
+## 屋里对着窗往上挑，落在窗台上：比编的早几格踩着，刀从头顶挥下来，不一下跳到脚边。
+func _on_sill() -> void:
+	await _enter("shop")
+	h.reset(Vector2(3.7, 0.0), 1)
+	await t.ticks(4)
+	h.start("jinghong")
+	var was: Vector3 = Vector3.INF
+	var most: float = 0.0
+	for i: int in 70:
+		await t.ticks(1)
+		var tip: Vector3 = h.figure._global(h.figure._hilt) * (Vector3.UP * h.figure.BLADE)
+		tip = Vector3(h.position.x + tip.x * h.figure.face(), h.position.y + h.figure.position.y + tip.y, 0.0)
+		if h.mt >= 40:
+			most = maxf(most, was.distance_to(tip))
+		was = tip
+	t.ok(absf(h.position.y - m.room.SILL) < 0.02 and most > 0.1 and most < 0.6, "往上挑，落在窗台上，刀不一下跳到脚边", [h.position, most])
 
 
 ## 从按下跳量到落地：went 第几格换到另一间，down 第几格落地，high 在那一间最高到哪，slip 踩着窗台那只脚挪了多少，jerk 胯一格最多挪多少。

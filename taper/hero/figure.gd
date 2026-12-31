@@ -574,7 +574,8 @@ func _about(a: float) -> Quaternion:
 func _plan(f: int, last: int, again: bool, laid: bool) -> void:
 	var goal: Array[Quaternion] = _rot.duplicate()
 	var place: Array[Vector3] = _pos.duplicate()
-	var to: Vector3 = _global(_hilt).basis.y.normalized()
+	var there: Transform3D = _global(_hilt)
+	var to: Vector3 = there.basis.y.normalized()
 	var most: int = maxi(_most, 8) if again else _most
 	_blade = _was_blade
 	_grip = Vector3(_was_hilt.x, _was_hilt.y + _was_up - up, _was_hilt.z)
@@ -599,7 +600,7 @@ func _plan(f: int, last: int, again: bool, laid: bool) -> void:
 	var from: Vector3 = (_blade * Vector3.UP).normalized()
 	var wide: float = from.angle_to(to)
 	_arm = 0
-	_arm_n = most if _loose or _spun else clampi(maxi(ceili(wide / SWING), 5 if again else 0), 0 if again else _mix_n, most)
+	_arm_n = most if _loose or _spun or _hauled else clampi(maxi(ceili(wide / SWING), 5 if again else 0), 0 if again else _mix_n, most)
 	_ahead = false
 	var end: int = mini(f + most - 1, last)
 	if wide > SAVES and end > f:                # 本来就差不多接得上的，老老实实照编好的走
@@ -613,13 +614,14 @@ func _plan(f: int, last: int, again: bool, laid: bool) -> void:
 			_ahead = true
 			_arm_n = most
 			_end = _blade_at(end)
+			there = _end
 			to = was
 			wide = from.angle_to(to)
 			for k: int in _right.size():
 				_end_pos[k] = _place_of(end, _arms[0][k])
 				_end_rot[k] = _turn_of(end, _arms[0][k])
 	var hung: bool = from.y < -0.3 and from.x < 0.25 and to.y < 0.0 and to.x > 0.0         # 尖朝下、垂在背后的刀递到身前：柄在右肩、尖在左胯，直着递要从腰里穿，整个从人右边让过去
-	_round = smoothstep(0.4, 1.0, wide) if hung else smoothstep(1.7, 2.6, wide) * smoothstep(-0.7, -0.2, (from + to).normalized().z)        # 差得不远的不用让。别的，本来就从人左边绕过去的，别再往右边让
+	_round = smoothstep(0.4, 1.0, wide + _grip.distance_to(there.origin) * 2.0) if hung else smoothstep(1.7, 2.6, wide) * smoothstep(-0.7, -0.2, (from + to).normalized().z)        # 本来就在那儿的不用让。别的，本来就从人左边绕过去的，别再往右边让
 
 
 ## 几格里赶完一大段路，中间那格最急。慢起慢停只留一半，匀一点，刀一格挪得就少。
