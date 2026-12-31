@@ -48,19 +48,20 @@ static std::vector<root> ROOT;
 static bool strew() {
 	const auto lay_ = [](float s, float o, float L, float turn, float r0, float r1, int big, int seed, float bend, float lift) {
 		const v3 c = TIDE_LINE.pos(s); const float w = TIDE_LINE.yaw(s), cx = c.x - o * std::sin(w), cz = c.z + o * std::cos(w), a = w + turn; std::vector<v3> q; const int n = L > 0.6f ? 5 : 4;
-		for (int i = 0; i < n; i++) { const float u = (float)i / (n - 1) - 0.5f, b = bend * L * (1.0f - 4.0f * u * u) * (seed & 1 ? 1.0f : -1.0f), x = cx + L * u * std::cos(a) - b * std::sin(a) + 0.05f * L * (rnd1(seed * 11 + i, 10741) - 0.5f), z = cz + L * u * std::sin(a) + b * std::cos(a) + 0.05f * L * (rnd1(seed * 11 + i, 10742) - 0.5f), r = mix(r0, r1, u + 0.5f); q.push_back({x, set_on(x, z) + r * 0.55f + lift * (u + 0.5f) + 0.012f * rnd1(seed * 11 + i, 10743), z}); }
+		const float elbow = 0.55f * (rnd1(seed, 10759) - 0.5f);                    // 弯在一个地方折一下，不是匀着弯：匀着弯的近看像牛角、像虫
+		for (int i = 0; i < n; i++) { const float u = (float)i / (n - 1) - 0.5f, b = bend * L * (u < elbow ? (u + 0.5f) / (elbow + 0.5f) : (0.5f - u) / (0.5f - elbow)) * (seed & 1 ? 1.0f : -1.0f), x = cx + L * u * std::cos(a) - b * std::sin(a) + 0.05f * L * (rnd1(seed * 11 + i, 10741) - 0.5f), z = cz + L * u * std::sin(a) + b * std::cos(a) + 0.05f * L * (rnd1(seed * 11 + i, 10742) - 0.5f), r = mix(r0, r1, u + 0.5f); q.push_back({x, set_on(x, z) + r * 0.55f + lift * (u + 0.5f) + 0.012f * rnd1(seed * 11 + i, 10743), z}); }
 		TWIG.push_back(q); ROOT.push_back({nullptr, n, r0, r1, big, seed});
 	};
 	TWIG.reserve(80);
 	lay_(4.55f, 0.12f, 2.05f, 0.10f, 0.118f, 0.070f, 2, 10745, 0.10f, 0.05f);          // 断了的树干：一头撕开，一头还带着根疙瘩
-	lay_(4.05f, 0.02f, 0.95f, 0.85f, 0.046f, 0.016f, 1, 10746, 0.16f, 0.30f);          // 架在树干上翘起来的几根
+	lay_(4.05f, 0.02f, 0.95f, 0.85f, 0.044f, 0.014f, 1, 10746, 0.10f, 0.30f);          // 架在树干上翘起来的几根
 	lay_(4.75f, -0.04f, 0.80f, -0.70f, 0.036f, 0.012f, 1, 10747, 0.12f, 0.22f);
 	lay_(5.15f, 0.06f, 1.10f, 0.42f, 0.040f, 0.014f, 1, 10738, 0.14f, 0.26f);
-	lay_(4.40f, 0.20f, 0.70f, -1.25f, 0.030f, 0.012f, 1, 10739, 0.18f, 0.16f);
+	lay_(4.40f, 0.20f, 0.78f, -0.62f, 0.028f, 0.010f, 1, 10739, 0.07f, 0.16f);
 	lay_(2.30f, 0.05f, 1.25f, -0.16f, 0.048f, 0.020f, 2, 10748, 0.12f, 0.12f);
 	lay_(7.10f, -0.04f, 1.45f, 0.20f, 0.056f, 0.022f, 2, 10749, 0.10f, 0.14f);
 	lay_(7.45f, 0.05f, 0.75f, -0.80f, 0.028f, 0.011f, 1, 10737, 0.14f, 0.18f);
-	lay_(8.35f, 0.08f, 0.80f, -0.30f, 0.030f, 0.014f, 1, 10750, 0.16f, 0.04f);
+	lay_(8.35f, 0.08f, 0.92f, 0.62f, 0.028f, 0.010f, 1, 10750, 0.05f, 0.06f);
 	for (int i = 0; i < 44; i++) {
 		const float heap = i % 3 ? 0.0f : 1.0f, s = heap > 0 ? 4.55f + 1.4f * (rnd1(i, 10751) - 0.5f) : 0.7f + (TIDE_LINE.end() - 1.6f) * rnd1(i, 10751), L = 0.18f + 0.52f * std::pow(rnd1(i, 10752), 1.6f), r = 0.0075f + 0.0105f * rnd1(i, 10753); const v3 c = TIDE_LINE.pos(s); if (c.x < 0.9f || c.x > 7.1f || c.z > 9.9f) continue;
 		lay_(s, 0.17f * (rnd1(i, 10754) + rnd1(i, 10755) - 1.0f), L, (i % 4 == 0 ? 1.9f : 0.75f) * (rnd1(i, 10756) - 0.5f), r, r * 0.55f, 0, 10760 + i, 0.08f + 0.12f * rnd1(i, 10757), (heap > 0 ? 0.20f : 0.09f) * rnd1(i, 10758));
