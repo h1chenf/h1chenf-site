@@ -37,7 +37,8 @@ func run(t: Node) -> void:
 	t.ok(how.call("zc_cliff_e")["grain_bump"] == 0.7 and how.call("zc_cliff_h")["wet"] == 0.5 and how.call("zc_cliff_e")["wet"] == 0.6, "穿法照最长的那个开头找")
 	t.ok(how.call("zc_dock_a")["as"] == "plant" and not how.call("zc_dock_end").has("as") and how.call("zc_ruin_gable_tuft")["as"] == "leaf", "酸模是草，码头不是；墙上长的草照草叶穿")
 	t.ok(how.call("zc_reed_a_far")["near"] == 0.0 and not how.call("zc_reed_a").has("near") and not how.call("zc_reed_a")["shadow"], "远处的芦苇不画水往下淌，草木都不投影子")
-	t.ok(how.call("zc_sling8")["much"] == 1.5 and how.call("zc_sling16")["as"] == "rope" and how.call("zc_fence_edge")["as"] == "rope", "吊桥、栏杆的绳头跟着风飘，藤网桥更爱动")
+	t.ok(how.call("zc_sling8")["much"] == 1.5 and how.call("zc_sling16")["as"] == "rope" and how.call("zc_fence_edge")["as"] == "rope" and how.call("zc_shaft_ladder")["as"] == "rope", "吊桥、栏杆、废梯井的绳头跟着风飘，藤网桥更爱动")
+	t.ok(how.call("zc_fall_a").has("grain_bump") and not how.call("zc_fallen_snag").has("grain_bump") and how.call("zc_well_wall_a")["grain_bump"] == 0.6 and how.call("zc_stair_worn_low")["wet"] == 0.5, "塌石、井壁有石头的细粒，倒树没有；长石阶照路穿")
 	var tub: Array[MeshInstance3D] = []
 	for q: Array in [[kit.S_UV, 1.0, -1.0], [kit.S_UV, 1.0, 3.0], [kit.S_UV, 0.0, -1.0], [kit.S_PLANT, 0.0, 3.0], [kit.S_ROPE, 1.0, -1.0]]:          # [着色器, 是不是自家的, 比水面高多少]
 		var box: MeshInstance3D = MeshInstance3D.new()
@@ -94,6 +95,8 @@ func run(t: Node) -> void:
 	t.ok(m.cam.shot == m.cam.WIDE, "进门头一眼是看景的镜头，整座亭子都在里头")
 	await t.put(5.0)
 	t.ok(m.cam.shot == m.cam.PLAY, "走过了灯，镜头推回平时")
+	await _bridges(t, m, room)
+	await _ladder(t, kit)
 	await t.put(-7.9)
 	# 敌人的料子还留着，这间不用。自检自己放一只进来看它还管不管用，看完就请走
 	var crane: Node3D = load("res://foes/crane/crane.gd").new()
@@ -285,3 +288,142 @@ func run(t: Node) -> void:
 	t.ok(m.hud.help == helped, "按键说明也还原了")
 	t.ok([vp.scaling_3d_scale, vp.msaa_3d, vp.screen_space_aa, vp.use_taa, vp.positional_shadow_atlas_size, m.cam.attributes, m.ink._gold.albedo_color, Engine.max_fps] == before, "渲染的开关也都还原了")
 	m.picks = real
+
+
+## 桥。先是他走的那几条线：资产库的件一件接一件排成一长条，跑过去、跑回来，没绊住，没漏下去，没离过地。
+## 再是浮桥：站上去脚下那一只沉一点，他的样子跟着板挪，他这个人不动；跳下来砸得深些；走开、桥拆了，样子都回到原处。
+func _bridges(t: Node, m: Node3D, room: Node3D) -> void:
+	var h: CharacterBody3D = m.hero
+	var walks: GDScript = load("res://rooms/film/walks.gd")
+	var had: float = h.grade
+	var at: Vector2 = Vector2(0.0, 40.0)
+	var line: PackedVector2Array = [at]
+	for n: String in walks.LINES:
+		var p: PackedVector2Array = walks.over(n, Vector2.ZERO)
+		at.x += 3.0 - p[0].x                              # 每件前头留三米平地
+		line.append_array(walks.over(n, at))
+		at += p[-1]
+	line.append(at + Vector2(6.0, 0.0))
+	var way: Node3D = load("res://rooms/outdoors.gd").new()
+	room.add_child(way)
+	way.ground(line)
+	h.grade = way.grade
+	await t.ticks(1)
+	for go: Array in [["right", 1.0, line[-1].x - 1.0], ["left", line[-1].x - 1.0, 1.0]]:
+		h.reset(Vector2(go[1], way.height(go[1])))
+		await t.ticks(5)
+		var off: float = 0.0
+		var stuck: float = NAN
+		var was: float = h.position.x
+		t.hold(go[0])
+		t.hold("run")
+		for i: int in 60 * 40:
+			await t.ticks(1)
+			if (h.position.x - go[2]) * (go[2] - go[1]) > 0.0:
+				break
+			if i > 20 and is_nan(stuck) and (absf(h.position.x - was) < 0.03 or not h.is_on_floor()):
+				stuck = h.position.x
+			was = h.position.x
+			off = maxf(off, absf(h.position.y - way.height(h.position.x)))
+		t.release()
+		t.ok(is_nan(stuck) and absf(h.position.x - go[2]) < 0.5, "资产库的桥和栈道，照他走的线一路跑%s，没绊住也没漏下去" % ("过去" if go[0] == "right" else "回来"), [stuck, h.position])
+		t.ok(off < 0.15, "人跟着线走", off)
+	way.queue_free()
+	# 假的浮桥、假的绳梯：几根骨头，上头一条薄板，跟着最近的那根走，比他走的线低五公分
+	var made: Callable = func(name_: String, xs: Array[float], half: float) -> Node3D:
+		var sk: Skeleton3D = Skeleton3D.new()
+		sk.set_bone_rest(sk.add_bone("root_b"), Transform3D.IDENTITY)
+		for i: int in xs.size():
+			sk.set_bone_rest(sk.add_bone("%s_%02d" % [name_, i + 1]), Transform3D(Basis.IDENTITY, Vector3(xs[i], 0.0, 0.0)))
+		sk.reset_bone_poses()
+		var st: SurfaceTool = SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i: int in roundi(half * 20.0):
+			for q: Vector2 in [Vector2(0, -0.2), Vector2(1, -0.2), Vector2(1, 0.2), Vector2(0, -0.2), Vector2(1, 0.2), Vector2(0, 0.2)]:
+				var x: float = -half + 0.1 * (i + q.x)
+				st.set_normal(Vector3.UP)
+				st.set_bones([clampi(floori((x + half) / (2.0 * half) * xs.size()), 0, xs.size() - 1) + 1, 0, 0, 0])
+				st.set_weights([1.0, 0.0, 0.0, 0.0])
+				st.add_vertex(Vector3(x, -0.05, q.y))
+		var deck: MeshInstance3D = MeshInstance3D.new()
+		deck.mesh = st.commit()
+		sk.add_child(deck)
+		deck.skin = sk.create_skin_from_rest_transforms()
+		deck.skeleton = NodePath("..")
+		var out: Node3D = Node3D.new()
+		out.add_child(sk)
+		room.stage.kit.hang(out)
+		out.get_node("sway").always = true
+		out.position = Vector3(2.0, 0.0, 0.0)
+		room.stage.add_child(out)
+		return out
+	var rope: Node3D = made.call("hang", [0.0] as Array[float], 0.3)
+	var holder: Node3D = made.call("raft", [-3.0, -1.0, 1.0, 3.0] as Array[float], 4.0)
+	var sway: Node = holder.get_node("sway")
+	room.stage.kit.settle(room.stage, room.stage.water.top)
+	room.stage.kit.weather(0.0, 1.0)
+	t.ok(rope.get_node("sway").top(2.0) == -INF, "绳梯不是路，他从梯子头上走过去，样子不跟着挪")
+	rope.free()
+	t.ok(sway.rider == h, "桥知道谁会走上来")
+	t.ok(absf(sway.top(1.0) + 0.05) < 0.002 and sway.top(9.0) == -INF, "板面量对了，桥外头不算", sway.top(1.0))
+	await t.put(1.0)                                      # 第二只正上头
+	await t.ticks(240)
+	var skin: Node3D = h.figure.get_child(0)
+	t.ok(absf(h.position.y) < 0.01 and sway.dip(1.0) < -0.02 and sway.dip(1.0) > -0.05, "站上浮桥，脚下那一只沉三公分上下，他这个人不动", [h.position.y, sway.dip(1.0)])
+	t.near(skin.position.y, -0.05 + sway.dip(1.0) - h.position.y, 0.002, "他的样子贴在板上")
+	t.ok(sway.dip(5.0) > -0.005, "隔着一只的不沉", sway.dip(5.0))
+	var stood: float = sway.dip(1.0)
+	var low: float = 0.0
+	h.reset(Vector2(1.0, 1.5))
+	for i: int in 60:
+		await t.ticks(1)
+		low = minf(low, sway.dip(1.0))
+	t.ok(low < stood - 0.006, "跳下来砸得比站着深", [stood, low])
+	h.reset(Vector2(9.0, 0.0))
+	await t.ticks(240)
+	t.ok(absf(sway.dip(1.0)) < 0.005 and absf(skin.position.y) < 0.00001, "走开了，浮的起来，他的样子回到原处", [sway.dip(1.0), skin.position.y])
+	await t.put(1.0)
+	var on: float = skin.position.y
+	holder.free()
+	t.ok(on < -0.04 and absf(skin.position.y) < 0.00001, "桥拆了，他的样子也回到原处", [on, skin.position.y])
+	room.stage.kit.settle(room.stage, room.stage.water.top)
+	room.stage.kit.weather(1.0, 1.0)
+	h.grade = had
+
+
+## 踢下来的梯子：收着的时候松绳藏着；踢一脚，到落地那一格响一声，绷着的绳换成松的；踢两脚也只响一声；存过档的直接摆成放下的，不响。
+func _ladder(t: Node, kit: RefCounted) -> void:
+	var how: Dictionary = {"hit": 6, "at": [], "turn": []}
+	for i: int in 10:
+		how["at"].append([0.1 * i, -0.2 * i, 0.0])
+		how["turn"].append([0.0, 0.0, 0.0, 1.0])
+	var rung: Array[int] = [0]
+	var made: Callable = func() -> Node3D:
+		var out: Node3D = Node3D.new()
+		for k: String in ["a", "b", "c", "d"]:
+			var x: MeshInstance3D = MeshInstance3D.new()
+			x.name = "zc_假梯子_" + k
+			out.add_child(x)
+		var d: Node = kit.Drop.new(how)
+		d.name = "drop"
+		out.add_child(d)
+		d.landed.connect(func() -> void: rung[0] += 1)
+		t.main.room.stage.add_child(out)
+		return out
+	var see: Callable = func(l: Node3D) -> Array: return [l.get_child(2).visible, l.get_child(3).visible]
+	var one: Node3D = made.call()
+	await t.ticks(3)
+	t.ok(see.call(one) == [true, false] and not one.get_node("drop").is_down() and one.get_child(1).position == Vector3.ZERO, "没踢，梯子收着，松绳藏着")
+	one.get_node("drop").kick()
+	await t.ticks(4)
+	one.get_node("drop").kick()
+	var early: int = rung[0]
+	await t.ticks(20)
+	t.ok(early == 0 and rung[0] == 1 and one.get_node("drop").is_down() and see.call(one) == [false, true], "踢一脚掉下去，落地响一声，绷着的绳换成松的", rung)
+	t.ok(one.get_child(1).position.is_equal_approx(Vector3(0.9, -1.8, 0.0)) and one.get_child(0).position == Vector3.ZERO, "梯子走到头，桩不动", one.get_child(1).position)
+	var two: Node3D = made.call()
+	two.get_node("drop").settle()
+	await t.ticks(3)
+	t.ok(rung[0] == 1 and two.get_node("drop").is_down() and two.get_child(1).position.is_equal_approx(Vector3(0.9, -1.8, 0.0)), "以前踢下来过的，直接摆成放下的，不响", rung)
+	one.free()
+	two.free()

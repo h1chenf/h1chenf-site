@@ -3,7 +3,7 @@
 
 用法（在仓库根目录）:
     python3 tools/taper/film/take.py zc_rock_ramp zc_reed_a zc_cliff_e      拿这几件
-    …… --lib <文件夹>       先去这儿找，能写好几个；里头分 模型/、贴图/ 的，或者全堆在一起的都行。没有再找云端的资产库、别的串还在改先借用的
+    …… --lib <文件夹>       先去这儿找，能写好几个；里头分 模型/、贴图/、清单/ 的，或者全堆在一起的都行。没有再找云端的资产库、别的串还在改先借用的
 拿完让引擎导入一遍：godot --headless --path taper --import
 
 别手抄：手抄的贴图引擎不给做一级一级缩小的小图，远处会一闪一闪，还整张不压缩地占着显存。
@@ -50,6 +50,9 @@ def main():
             lost.append(name + '.glb')
             continue
         shutil.copyfile(src, os.path.join(models, name + '.glb'))
+        fall = find(libs, '清单', name + '_怎么掉.json')         # 会掉的（踢下来的梯子）：怎么掉算好了一份，跟模型放一起，kit.whole() 自己认
+        if fall is not None:
+            shutil.copyfile(fall, os.path.join(models, os.path.basename(fall)))
         sets.update(mats(src))
     for s in sorted(sets):
         nor = ''

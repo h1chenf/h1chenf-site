@@ -14,6 +14,7 @@ const S_PLANT: Shader = preload("res://rooms/film/shade/surface_plant.gdshader")
 const S_MOSS: Shader = preload("res://rooms/film/shade/surface_moss.gdshader")
 const S_ROPE: Shader = preload("res://rooms/film/shade/surface_rope.gdshader")
 const Sway: GDScript = preload("res://rooms/film/sway.gd")
+const Drop: GDScript = preload("res://rooms/film/drop.gd")
 const Dress: GDScript = preload("res://rooms/film/dress.gd")
 const S_GLASS: Shader = preload("res://rooms/film/shade/glass.gdshader")
 const Mirror: GDScript = preload("res://rooms/film/mirror.gd")
@@ -28,7 +29,8 @@ const STAND_IN: Dictionary[String, Array] = {
 var surfaces: Array[ShaderMaterial] = []     ## 所有石头木头地面的材质，一起调“火光带出本色”“淋湿几成”
 var missing: PackedStringArray = []          ## 哪几套贴图没取到
 var greens: Array[ShaderMaterial] = []       ## 屋里跟着风动的材质：草木、青苔、绳头，一起调风和雨；settle() 收进来的
-var sways: Array[Node] = []                  ## 带骨架、跟着风晃的：吊桥、绳梯。也是 settle() 收进来的
+var sways: Array[Node] = []                  ## 带骨架、跟着风晃的：吊桥、浮桥、绳梯。也是 settle() 收进来的
+var rider: Node3D                            ## 谁会走上桥来（主角）。要改叫 ride()
 var wind: float = 1.0                        ## 草木、绳子吃多大的风，草木淋多大的雨：1 = 残石古亭现在这么大，0 = 停，最大 2。要改叫 weather()
 var rain: float = 1.0
 var falling: bool = true                     ## 雨丝这会儿开没开；关了，草叶上也不该再有雨点砸。look.gd 的开关管它
@@ -152,7 +154,8 @@ func _wear(x: MeshInstance3D, name_: String, how: Dictionary) -> void:
 
 
 ## 一件东西分成几块网格的（船身和篙、码头的面和桩），整个拿来，几块照原来的样子对着。石头那种一套里几块各是一件的，还是用 scan 一块一块拿。
-## 带骨架的（吊桥、绳梯、断桥）连骨架一起拿，跟着风晃，只动样子：走路的碰撞另摆，照没晃的时候摆。
+## 带骨架的（吊桥、浮桥、绳梯、断桥）连骨架一起拿，跟着风晃，只动样子：走路的碰撞另摆，照没晃的时候摆。
+## 踢下来的梯子收着拿出来，底下带一个 drop：get_node("drop").kick() 就掉，见 drop.gd。
 func whole(name_: String, wet: float = -1.0, more: Dictionary = {}) -> Node3D:
 	var all: PackedStringArray = pieces(name_)
 	if all.is_empty():
@@ -167,6 +170,11 @@ func whole(name_: String, wet: float = -1.0, more: Dictionary = {}) -> Node3D:
 		out = Node3D.new()
 		for p: String in all:
 			out.add_child(scan(name_, p, wet, more))
+	var fall: String = "%smodels/%s_怎么掉.json" % [DIR, name_]
+	if ResourceLoader.exists(fall):
+		var d: Node = Drop.new((load(fall) as JSON).data)
+		d.name = "drop"
+		out.add_child(d)
 	out.name = name_
 	return out
 
@@ -178,7 +186,7 @@ func hang(n: Node, much: float = 1.0) -> void:
 		s.name = "sway"
 		s.much = much
 		s.wind = wind
-		n.add_child(s)                       # 挂在整件底下，别挂在骨架底下：它一进场就要往骨架上添东西，那会儿骨架自己还没进完
+		n.add_child(s, true)                 # 挂在整件底下，别挂在骨架底下：它一进场就要往骨架上添东西，那会儿骨架自己还没进完
 		s.take(sk)
 
 
@@ -203,6 +211,14 @@ func settle(root: Node3D, top: float = -1000.0) -> void:
 			if m.shader == S_WADE:
 				m.set_shader_parameter("water_top", top)
 	weather(wind, rain)
+	ride(rider)
+
+
+## 谁会走上桥来，film_room.gd 进门时说一次。他踩在浮桥上，脚下那一只往下沉，他的样子跟着板高低挪；碰撞不动。
+func ride(who: Node3D) -> void:
+	rider = who
+	for s: Node in sways:
+		s.meet(who)
 
 
 ## 草木、绳子吃多大的风，草木淋多大的雨。
