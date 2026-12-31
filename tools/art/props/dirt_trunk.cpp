@@ -38,7 +38,22 @@ static const bool GROWN = grow(ROOT, NRT);
 static float butt(v3 p) {
 	const v3 c = V(0.800f, -0.420f, 1.310f), n = norm(V(-0.700f, 0.080f, 0.710f)), g = p - c; const float s = dot(g, n); if (s < -0.25f) return s;
 	const float h = g.y + 0.10f + 0.22f * (g.x + g.z) + 0.026f * gn(p * 5.0f, 9051);                                                    // 先从底下砍进去三成，再从对面锯过来，末了撕开一道
-	return s + 0.040f * step01(0.010f, -0.010f, h) - 0.040f * bell(h - 0.006f, 0.012f) * (0.2f + 1.1f * std::fabs(gn(p * V(16.0f, 5.0f, 16.0f), 9052))) + 0.05f * h + 0.012f * gn(p * V(4.0f, 7.0f, 4.0f), 9055) + 0.010f * std::fmax(chips(p, 0.070f, 9053), 0.0f) + 0.003f * gn(p * 34.0f, 9054);
+	return s + 0.040f * step01(0.010f, -0.010f, h) - 0.040f * bell(h - 0.006f, 0.012f) * (0.2f + 1.1f * std::fabs(gn(p * V(16.0f, 5.0f, 16.0f), 9052))) + 0.05f * h + 0.012f * gn(p * V(4.0f, 7.0f, 4.0f), 9055) + 0.007f * std::fabs(gn(p * V(9.0f, 4.0f, 9.0f), 9053));
+}
+// 断面上的木纹：一圈一圈的年轮，几道从当中往外裂的口子（越到边越宽），当中朽了一窝
+struct sawface { float on, r, ring, check, rot; };
+static sawface end_grain(v3 p) {
+	sawface q{0, 0, 0, 0, 0}; const float b = butt(p); q.on = step01(-0.016f, -0.006f, b); if (q.on <= 0 || p.x > 1.5f) { q.on = 0; return q; }
+	const v3 ax = norm(V(0.872f, 0.074f, -0.483f)), g = p - V(0.800f, -0.445f, 1.310f), e = g - ax * dot(g, ax), u = norm(cross(ax, V(0, 1, 0))), v = cross(u, ax); const float a = std::atan2(dot(e, v), dot(e, u)); q.r = len(e);
+	const float bent = q.r * (1.0f + 0.16f * gn(V(std::cos(a) * 1.1f, std::sin(a) * 1.1f, 0.5f), 9061)) + 0.0045f * gn(p * 17.0f, 9062), f = bent / 0.0118f + 1.1f * gn(V(bent * 34.0f, 0.5f, 0.5f), 9063);
+	const int near = (int)std::floor(f + 0.5f); const float w = 1.0f - 2.0f * std::fabs(f - near);                                       // 有的年轮深，有的几乎看不见，一圈里头也断断续续
+	q.ring = step01(0.30f + 0.45f * rnd1(near, 9074), 0.95f, w) * (0.10f + 0.90f * std::pow(rnd1(near, 9075), 1.6f)) * step01(-0.42f, 0.22f, gn(V(std::cos(a) * 1.9f, std::sin(a) * 1.9f, near * 0.37f), 9076));
+	q.rot = step01(0.070f, 0.020f, q.r + 0.020f * gn(p * 21.0f, 9064));
+	for (int k = 0; k < 6; k++) {
+		const float t = 0.55f + 1.047f * k + 0.7f * (rnd1(k, 9065) - 0.5f) + 0.12f * gn(V(q.r * 14.0f, k * 1.7f, 0.5f), 9066), side = std::cos(a - t); if (side <= 0) continue; const float reach = 0.10f + 0.17f * rnd1(k, 9067), wide = 0.0016f + 0.0105f * std::pow(sat(q.r / 0.24f), 1.4f) * (0.4f + 0.6f * rnd1(k, 9068));
+		q.check = std::fmax(q.check, step01(wide, 0.35f * wide, q.r * std::fabs(std::sin(a - t))) * step01(0.012f, 0.030f, q.r) * (rnd1(k, 9069) < 0.45f ? step01(reach, reach - 0.03f, 0.26f - q.r) : step01(reach, reach - 0.03f, q.r)));
+	}
+	return q;
 }
 static float dig(v3) { return 0.0f; }
 static float cut(v3) { return 9.0f; }
@@ -58,9 +73,13 @@ static float peeled(v3 p, const on_root& o) {
 }
 #define OTHER_SKIN
 static float extra_skin(v3 p, float d, int) {
-	on_root o; roots(p, &o); if (o.which < 0) return d; RT = o; const float big = step01(0.05f, 0.14f, o.r), f = furrow(o);
+	on_root o; roots(p, &o); if (o.which < 0) return d; RT = o;
+	if (o.which == 0 && p.x < 1.5f) { const sawface q = end_grain(p); if (q.on > 0.5f) return d + 0.0014f * q.ring + 0.026f * q.check + 0.010f * q.rot * (0.6f + 0.8f * std::fabs(gn(p * 60.0f, 9071))) + 0.0007f * gn(p * 90.0f, 9072); }
+	const float big = step01(0.05f, 0.14f, o.r), f = furrow(o);
 	return root_skin(p, d) + big * (0.011f * (1.0f - f) * (1.0f - peeled(p, o)) - 0.012f * (1.0f - peeled(p, o)));                           // 老树皮：沟更深，整片比木头高一指
 }
-static Paint extra_paint(v3 p, v3 n, float flow, float cave, float edge, int) { on_root o; roots(p, &o); if (o.which < 0) return {V(0.1f, 0.1f, 0.1f), 0.9f, 0.5f}; RT = o; LEANING = 0.35f * step01(0.60f, 0.95f, n.y); return root_paint(p, n, flow, cave, edge); }
+static Paint extra_paint(v3 p, v3 n, float flow, float cave, float edge, int) { on_root o; roots(p, &o); if (o.which < 0) return {V(0.1f, 0.1f, 0.1f), 0.9f, 0.5f}; RT = o; LEANING = 0.35f * step01(0.60f, 0.95f, n.y); Paint c = root_paint(p, n, flow, cave, edge);
+	if (o.which == 0 && p.x < 1.5f) { const sawface q = end_grain(p); if (q.on > 0) { const float t = 0.098f * (1.0f + 0.30f * fbm(p * 5.0f, 3, 9073) + 0.35f * edge) * (1.0f - 0.34f * q.ring) * (1.0f - 0.55f * q.rot) * (1.0f - 0.80f * q.check) * mix(1.0f, 0.40f, cave) * mix(0.55f, 1.0f, step01(-0.62f, -0.40f, p.y)); Paint e{V(1.05f, 1.0f, 0.92f) * t, 0.84f, 0.35f}; c.alb = mix(c.alb, e.alb, q.on); c.rough = mix(c.rough, e.rough, q.on); c.damp = mix(c.damp, e.damp, q.on); } }
+	return c; }
 #include "mudroad.hpp"
 static float soil_near(v3 p) { return earth(p); }
