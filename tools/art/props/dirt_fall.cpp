@@ -1,6 +1,6 @@
-// 泥路拾壹：往下的泥坡，让水冲出一条沟。车辙里的水往一边找，把靠外那道辙越掏越深，掏成一条弯弯的深沟；沟外头剩一溜薄薄的土埂子，断了两处，看得见沟里湿漉漉的底。人只好贴着里头走。四米下去一米。
-// 谁做的：没人管过的路，雨水自己改的道。怎么坏的：还在坏，土埂子又歪出来一坨，快掉了。
-// 影子：一条斜斜的软线；沿口一段有一段没有，缺口里一条弯弯的亮线往右下淌，到坡脚摊成一片。
+// 泥路拾壹：往下的泥坡，让水冲出一条沟。车辙里的水往一边找，把靠外那道辙越掏越深，掏成一条弯弯的深沟；到了坡的下半截，沟一拐，从路边豁出去，把前头的土坎冲出一道槽，坎脚摊了一滩淤泥。人只好贴着里头走。四米下去一米。
+// 谁做的：没人管过的路，雨水自己改的道。怎么坏的：还在坏，沟沿还在一坨一坨往里掉；豁口上只剩一条老根横着。
+// 影子：一条斜斜的软线，下半截让水啃出一个斜口子，口子里横着一条根；口子底下一道暗槽通到坎脚。
 #define TAME
 #include "core.hpp"
 #include "block.hpp"
@@ -16,42 +16,60 @@ static const float LEN = 4.0f, RISE = -1.0f, R0 = 0.30f, R1 = 3.70f;
 static const box BOX = {{-0.44f, -1.80f, -1.16f}, {4.04f, 0.14f, 1.72f}};
 static const int VAR = 61;
 static const float CELL = 0.0062f;
-static inline float path_z(float x) { return 0.560f + 0.075f * std::sin(2.6f * x - 1.2f) * step01(0.4f, 1.0f, x) * step01(3.7f, 3.1f, x) + 0.030f * gn(V(x * 3.0f, 0.5f, 0.5f), 6701); }          // 沟在哪儿
-static inline float deep_(float x) { return 0.30f * step01(0.55f, 1.75f, x) * step01(3.70f, 2.95f, x) * (1.0f + 0.10f * gn(V(x * 2.6f, 0.5f, 0.5f), 6702)); }
+// 沟从哪儿走：左右、前后、半宽、多深。末了两个点已经出了路沿
+struct bendy { float x, z, w, deep; };
+static const bendy WAY[] = {{0.50f, 0.400f, 0.050f, 0.000f}, {0.92f, 0.470f, 0.085f, 0.090f}, {1.36f, 0.590f, 0.110f, 0.185f}, {1.78f, 0.490f, 0.120f, 0.240f}, {2.20f, 0.545f, 0.125f, 0.285f}, {2.56f, 0.740f, 0.135f, 0.320f}, {2.80f, 1.000f, 0.200f, 0.430f}, {2.95f, 1.340f, 0.290f, 0.600f}, {3.05f, 1.720f, 0.350f, 0.780f}};
 static inline float gully(float x, float z) {
-	const float w = 0.115f + 0.085f * step01(0.8f, 2.4f, x), t = (z - path_z(x)) / w + 0.10f * gn(V(x * 5.0f, 0.5f, z * 5.0f), 6703);
-	const float steps = 0.040f * (std::floor(x * 2.7f + 0.3f) - x * 2.7f + 0.2f) * step01(1.2f, 1.7f, x);               // 沟底一跌一跌的
-	return (deep_(x) - steps * step01(0.9f, 0.4f, std::fabs(t))) * step01(1.40f, 0.55f, std::fabs(t)) + 0.05f * deep_(x) * step01(0.5f, 0.0f, std::fabs(t));
+	const float qx = x + 0.030f * gn(V(x * 5.0f, 0.5f, z * 5.0f), 6701), qz = z + 0.030f * gn(V(x * 5.0f, 1.5f, z * 5.0f), 6702);
+	float best = 9.0f, w = 0.1f, deep = 0.0f, along = 0.0f;
+	for (int i = 0; i + 1 < (int)(sizeof(WAY) / sizeof(WAY[0])); i++) {
+		const bendy& a = WAY[i]; const bendy& b = WAY[i + 1]; const float ux = b.x - a.x, uz = b.z - a.z, t = sat(((qx - a.x) * ux + (qz - a.z) * uz) / (ux * ux + uz * uz));
+		const float r = std::sqrt(sqr(qx - a.x - t * ux) + sqr(qz - a.z - t * uz)), ww = mix(a.w, b.w, t);
+		if (r / ww < best) { best = r / ww; w = ww; deep = mix(a.deep, b.deep, t); along = i + t; }
+	}
+	(void)w;
+	const float steps = 0.034f * (std::floor(along * 1.6f + 0.3f) - along * 1.6f + 0.2f) * step01(1.6f, 2.2f, along) * step01(6.6f, 5.8f, along);      // 沟底一跌一跌的
+	const float wall = step01(1.36f, 0.66f, best);                                                                                                     // 沿口陡，底下平
+	return (deep - steps * step01(0.9f, 0.4f, best)) * mix(wall, sat(1.36f - best) / 1.36f, step01(5.6f, 6.8f, along) * 0.55f) + 0.10f * deep * step01(0.55f, 0.0f, best);
 }
-static inline float gap_(float x) { return std::fmax(step01(1.52f, 1.66f, x) * step01(2.16f, 2.02f, x), step01(2.74f, 2.88f, x) * step01(3.42f, 3.26f, x)); }          // 土埂子断了的两处
+static inline float chute(float y) { return 2.96f + 0.16f * step01(-0.35f, -1.0f, y); }                    // 前头土坎上那道槽在哪儿，越往下越往右
 #define MUD_DEEP(x, k) 0.0f
 #define MUD_RUT(x) (1.0f - step01(0.7f, 1.2f, x) * step01(3.5f, 3.1f, x) * 0.85f)
 #define MUD_MORE(x, z, y) ((y) - gully(x, z) + 0.012f * loose(x) * gn(V((x) * 3.4f, 0.5f, (z) * 3.0f), 6704) - 0.05f * loose(x) * step01(0.05f, -0.75f, z) * -1.0f)
-#define MUD_BITE(p, y) (gap_((p).x + 0.05f * gn(V((y) * 6.0f, 0.5f, (p).z * 4.0f), 6705)) * (0.36f + 0.06f * gn(V((p).x * 3.0f, (y) * 3.0f, 0.5f), 6706)) * step01(-0.360f, -0.270f, y) + 0.06f * bell((p).x - 2.45f, 0.30f) * bell((y) + 0.36f, 0.15f) - 0.05f * bell((p).x - 2.46f, 0.20f) * step01(-0.26f, -0.10f, y))
-#define MUD_LIP {{0.00f, 0.000f, 0.00f, 0.125f}, {0.30f, 0.018f, 0.01f, 0.095f}, {0.62f, -0.020f, -0.02f, 0.155f}, {1.04f, 0.030f, 0.02f, 0.080f}, {1.40f, -0.010f, -0.02f, 0.140f}, {1.62f, 0.000f, 0.00f, 0.060f}, {2.10f, 0.022f, -0.03f, 0.120f}, {2.50f, 0.052f, -0.05f, 0.150f}, {2.80f, 0.000f, 0.00f, 0.060f}, {3.38f, 0.014f, 0.00f, 0.110f}, {3.66f, 0.000f, 0.00f, 0.125f}}
+#define MUD_BITE(p, y) (0.150f * bell((p).x - chute(y) + 0.05f * gn(V((y) * 5.0f, 0.5f, 0.5f), 6705), 0.170f) * step01(-0.18f, -0.42f, y) + 0.07f * bell((p).x - 1.52f, 0.26f) * bell((y) + 0.30f, 0.14f))
+#define MUD_LIP {{0.00f, 0.000f, 0.00f, 0.125f}, {0.30f, 0.018f, 0.01f, 0.095f}, {0.58f, -0.022f, -0.02f, 0.155f}, {1.10f, 0.024f, 0.02f, 0.085f}, {1.34f, 0.050f, 0.05f, 0.060f}, {1.70f, -0.012f, -0.02f, 0.150f}, {2.16f, 0.016f, 0.00f, 0.100f}, {2.46f, -0.016f, -0.03f, 0.130f}, {2.70f, 0.000f, 0.00f, 0.050f}, {3.24f, 0.020f, 0.00f, 0.120f}, {3.62f, 0.000f, 0.00f, 0.125f}}
 #define SPARE(p) (step01(0.05f, 0.45f, (p).x) * step01(LEN - 0.05f, LEN - 0.45f, (p).x))
 static const slab S[] = {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0}};
 static const int N = 0, FRONT = 0;
 static const block BLOCK[] = {
-	{V(1.300f, -0.560f, 0.600f), V(0.120f, 0.070f, 0.080f),  0.500f,  0.060f, -0.280f, 6701, 0.84f, 3, 0, 0.60f, 0, 0, 0.014f, 0},          // 卡在沟里的
-	{V(2.300f, -0.900f, 0.640f), V(0.090f, 0.055f, 0.070f), -0.300f,  0.100f, -0.200f, 6702, 0.86f, 2, 0, 0.62f, 0, 0, 0.012f, 0},
-	{V(1.860f, -1.010f, 1.250f), V(0.115f, 0.064f, 0.085f),  0.200f,  0.120f, -0.300f, 6703, 0.88f, 2, 0, 0.62f, 0, 0, 0, 0},
-	{V(3.080f, -1.420f, 1.300f), V(0.100f, 0.058f, 0.076f), -0.400f,  0.100f, -0.220f, 6704, 0.88f, 2, 0, 0.60f, 0, 0, 0, 0},
-	{V(2.120f, -1.130f, 1.380f), V(0.060f, 0.038f, 0.050f),  0.700f,  0.050f, -0.250f, 6705, 0.90f, 1, 0, 0.60f, 0, 0, 0, 0},
+	{V(1.420f, -0.525f, 0.600f), V(0.110f, 0.064f, 0.076f),  0.500f,  0.060f, -0.280f, 6701, 0.84f, 3, 0, 0.60f, 0, 0, 0.014f, 0},          // 卡在沟里的
+	{V(2.760f, -1.165f, 0.990f), V(0.092f, 0.056f, 0.070f), -0.300f,  0.300f, -0.200f, 6702, 0.86f, 2, 0, 0.62f, 0, 0, 0.012f, 0},          // 正好卡在豁口上
+	{V(3.040f, -1.520f, 1.420f), V(0.125f, 0.066f, 0.090f),  0.300f,  0.120f, -0.100f, 6703, 0.88f, 2, 0, 0.62f, 0, 0, 0, 0},
+	{V(3.360f, -1.560f, 1.480f), V(0.080f, 0.046f, 0.062f), -0.400f,  0.100f, -0.120f, 6704, 0.88f, 2, 0, 0.60f, 0, 0, 0, 0},
+	{V(2.820f, -1.570f, 1.560f), V(0.058f, 0.036f, 0.046f),  0.700f,  0.050f, 0.050f,  6705, 0.90f, 1, 0, 0.60f, 0, 0, 0, 0},
 	{V(0.900f, -0.520f, 0.920f), V(0.080f, 0.050f, 0.064f),  0.100f,  0.050f, 0.060f,  6706, 0.90f, 2, 0, 0.56f, 0, 0, 0, 0},
-	{V(2.960f, -0.840f, -0.420f), V(0.120f, 0.060f, 0.100f), 0.300f,  0.000f, -0.080f, 6707, 0.80f, 3, 0, 0.60f, 0, 0, 0, 0},
+	{V(1.960f, -0.545f, -0.420f), V(0.120f, 0.060f, 0.100f), 0.300f,  0.000f, -0.080f, 6707, 0.80f, 3, 0, 0.60f, 0, 0, 0, 0},
+	{V(1.700f, -1.080f, 1.020f), V(0.095f, 0.060f, 0.070f), -0.200f,  0.050f, 0.100f,  6708, 0.90f, 2, 0, 0.56f, 0, 0, 0, 0},
 };
 static const int NB = sizeof(BLOCK) / sizeof(BLOCK[0]);
-static const v3 A1[] = {V(1.400f, -0.420f, 0.860f), V(1.600f, -0.500f, 0.980f), V(1.780f, -0.620f, 1.000f), V(1.900f, -0.760f, 1.040f)};
-static const v3 A2[] = {V(2.560f, -0.780f, 0.880f), V(2.720f, -0.820f, 0.980f), V(2.900f, -0.940f, 1.000f), V(2.940f, -1.080f, 1.050f), V(3.040f, -1.200f, 1.040f)};
-static const strand STRAND[] = {{A1, 4, 0.016f, 0.008f, 10, 6711}, {A2, 5, 0.020f, 0.008f, 10, 6712}};
-static const bool STRUNG = (string_up(STRAND, 2, 0.40f), true);
+// 横在豁口上的那条老根，中间断过一回又长上了；左边沿口上还耷拉着一根细的
+static const v3 A1[] = {V(2.380f, -0.760f, 0.900f), V(2.540f, -0.830f, 1.050f), V(2.740f, -0.935f, 1.120f), V(2.950f, -1.010f, 1.110f), V(3.160f, -1.010f, 1.080f), V(3.360f, -1.060f, 0.920f)};
+static const v3 A2[] = {V(2.760f, -0.945f, 1.115f), V(2.780f, -1.050f, 1.180f), V(2.830f, -1.150f, 1.180f), V(2.820f, -1.260f, 1.210f)};
+static const v3 A3[] = {V(1.500f, -0.460f, 0.900f), V(1.580f, -0.520f, 1.030f), V(1.660f, -0.640f, 1.060f), V(1.680f, -0.780f, 1.080f), V(1.750f, -0.880f, 1.060f)};
+static const strand STRAND[] = {{A1, 6, 0.026f, 0.014f, 10, 6711}, {A2, 4, 0.010f, 0.005f, 10, 6712}, {A3, 5, 0.013f, 0.006f, 10, 6713}};
+static const bool STRUNG = (string_up(STRAND, 3, 0.40f), true);
+// 坎脚摊开的淤泥：薄薄一滩，往右下淌，边上一圈一圈干的
+static float silt_fan(v3 p) {
+	const v3 e = p - V(3.120f, -1.60f, 1.140f); const float r = std::sqrt(sqr(e.x / (e.x > 0 ? 0.62f : 0.40f)) + sqr(e.z / 0.40f)) + 0.13f * gn(V(e.x * 4.0f, 0.5f, e.z * 4.0f), 6721) + 0.05f * gn(V(e.x * 12.0f, 0.5f, e.z * 12.0f), 6722);
+	if (r > 1.5f) return 0.2f;
+	return (e.y - 0.135f * (1.0f - r) - 0.012f * std::sin(26.0f * r) * step01(0.35f, 0.7f, r)) * 0.8f;
+}
 static float dig(v3) { return 0.0f; }
 static float cut(v3) { return 9.0f; }
 static float fallen_mud(v3 p);
 static float extra(v3 p, int* k) {
 	const on_cord o = cords(p); *k = 10; float d = o.d;
-	if (p.y + 0.294f * (p.x - 0.30f) < -0.32f && p.z > 0.8f) { const float t = fallen_mud(p); if (t < d) { d = t; *k = 2; } }
+	if (p.y + 0.294f * (p.x - 0.30f) < -0.32f && p.z > 0.8f) { float t = fallen_mud(p); if (p.y < -1.30f) t = std::fmin(t, silt_fan(p)); if (t < d) { d = t; *k = 2; } }
 	return d;
 }
 #include "way.hpp"

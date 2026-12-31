@@ -17,7 +17,7 @@ static const int VAR = 60;
 static const float CELL = 0.0062f;
 static inline float root_x(float z) { return 2.300f + 0.16f * step01(0.0f, -1.0f, z) + 0.05f * gn(V(0.5f, 0.5f, z * 1.6f), 6601); }          // 那条根在路面上从哪儿过
 static inline float kick(float x, float z) {                                     // 根上头的土垫高了，底下的掏低了
-	const float d = x - root_x(z); return d > 0.0f ? 0.060f * step01(1.05f, 0.10f, d) : -0.085f * step01(-1.15f, -0.06f, d) * step01(0.55f, 1.1f, x);
+	const float d = x - root_x(z); return d > 0.0f ? 0.072f * step01(1.05f, 0.10f, d) : -0.108f * step01(-1.15f, -0.06f, d) * step01(0.55f, 1.1f, x);
 }
 #define MUD_DEEP(x, k) ((k ? 0.055f : 0.040f) * step01(2.2f, 1.7f, x) + 0.016f * step01(2.4f, 2.7f, x))
 #define MUD_RUT(x) (1.0f - 0.80f * bell((x) - 2.36f, 0.16f))
@@ -39,8 +39,8 @@ static const int NB = sizeof(BLOCK) / sizeof(BLOCK[0]);
 // 根：一条粗的横着过路，从沿口翻下去，悬了一段又扎回土里；分出两条细的顺着坡往下爬
 static const v3 A0[] = {V(2.560f, 0.560f, -1.180f), V(2.440f, 0.640f, -0.820f), V(2.330f, 0.625f, -0.420f), V(2.285f, 0.610f, 0.020f), V(2.330f, 0.600f, 0.420f), V(2.300f, 0.585f, 0.780f), V(2.250f, 0.520f, 1.060f), V(2.160f, 0.330f, 1.170f), V(2.060f, 0.110f, 1.130f), V(1.990f, -0.080f, 0.980f)};
 static const v3 A1[] = {V(2.300f, 0.600f, 0.300f), V(2.120f, 0.500f, 0.360f), V(1.900f, 0.430f, 0.300f), V(1.660f, 0.345f, 0.360f), V(1.440f, 0.240f, 0.320f)};
-static const v3 A2[] = {V(2.180f, 0.370f, 1.150f), V(2.260f, 0.200f, 1.200f), V(2.330f, 0.060f, 1.180f), V(2.300f, -0.080f, 1.220f), V(2.360f, -0.220f, 1.230f)};
-static const v3 A3[] = {V(2.090f, 0.200f, 1.150f), V(1.940f, 0.110f, 1.190f), V(1.860f, -0.020f, 1.170f), V(1.880f, -0.150f, 1.200f)};
+static const v3 A2[] = {V(2.720f, 0.560f, 0.860f), V(2.860f, 0.500f, 1.030f), V(3.040f, 0.420f, 1.080f), V(3.200f, 0.300f, 1.070f), V(3.300f, 0.140f, 1.100f)};          // 离它一截，另一根细的，贴着土皮往右爬
+static const v3 A3[] = {V(2.110f, 0.220f, 1.130f), V(1.920f, 0.130f, 1.180f), V(1.700f, 0.080f, 1.150f), V(1.520f, -0.020f, 1.120f), V(1.440f, -0.160f, 1.140f)};
 static const strand STRAND[] = {{A0, 10, 0.066f, 0.034f, 10, 6611}, {A1, 5, 0.026f, 0.010f, 10, 6612}, {A2, 5, 0.018f, 0.008f, 10, 6613}, {A3, 4, 0.014f, 0.008f, 10, 6614}};
 static const bool STRUNG = (string_up(STRAND, 4, 0.45f), true);
 static float dig(v3) { return 0.0f; }

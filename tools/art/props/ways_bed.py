@@ -82,7 +82,7 @@ def ground(line, gaps, water, front=1.55, x0=-16.0, x1=16.0, low=(), bare=False,
         y = np.where(z < -2.45, up - 0.50, y) * (1 - w) + (y + body * t) * w
         y = y + np.where(z < -2.45, 4 * w * (1 - w), 0) * (0.16 * clods(x, z, 47, 0.62) + 0.07 * clods(x, z, 49, 0.28) - 0.09)      # 槽沿上也是塌下来的土块，不是一道圆滚滚的边
     if bare:                                                               # 路前头不垫：那儿摆的是 zc_verge
-        y = np.where(z > 0.90, walk[None] - 3.4, y)
+        y = np.where(z > 0.90, walk[None] - 3.4, np.where(z > 0.30, np.maximum(y, walk[None] - 0.60), y))      # 路底下垫实，别从缝里透亮
     return X, Z, np.maximum(y, water - 1.2) if not bare else y
 
 
