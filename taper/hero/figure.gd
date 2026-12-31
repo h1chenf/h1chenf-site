@@ -42,6 +42,7 @@ const STONE: float = 0.03            ## 石阶上，手里的刀离石棱至少�
 const RAISE: float = 0.08            ## 让石阶把刀抬起来、放下去，一格最多转多少（弧度）
 const ELBOW: float = 0.8             ## 抬指着身前的刀，小臂跟着抬几成，剩下的归手腕；拖在身后的只转手腕
 const ELBOW_IN: float = 0.1          ## 刀从身前到了身后，或者反过来，小臂跟着抬的那几成一格最多添减多少
+const HEART: float = 0.1              ## 心口比胸口那块骨头的根高多少米
 const PERK: float = 1.3              ## 指着身前的，刀尖多抬几成：正好让开的话刀是平着的，像从胯上戳出来一根棍子
 
 var ink: ShaderMaterial
@@ -1170,6 +1171,24 @@ func steps() -> bool:
 func bone_at(bone_name: String) -> Vector3:
 	var o: Vector3 = _sk.get_bone_global_pose(_sk.find_bone(bone_name)).origin
 	return Vector3(o.x * _face, o.y, o.z)
+
+
+## 画着的他，心口在世界里的哪儿：胸口那块骨头往上一点。桥晃的时候模型会上下挪，所以照骨架自己的位置算。
+func heart() -> Vector3:
+	return _sk.global_transform * (_sk.get_bone_global_pose(_chest) * Vector3(0.0, HEART, 0.0))
+
+
+## 刀这会儿在世界里的哪儿、朝哪：原点在手握着的地方，y 朝刀尖。
+func blade() -> Transform3D:
+	return _sk.global_transform * _sk.get_bone_global_pose(_hilt)
+
+
+## 刀的网格要不带骨架单独画，照刀那根骨头看该怎么摆。
+func bound(blade_mesh: MeshInstance3D) -> Transform3D:
+	for i: int in blade_mesh.skin.get_bind_count():
+		if blade_mesh.skin.get_bind_name(i) == &"sword":
+			return blade_mesh.skin.get_bind_pose(i)
+	return Transform3D.IDENTITY
 
 
 ## 一格里几个要紧的点在哪：比姿势像不像用。
