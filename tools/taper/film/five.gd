@@ -1,7 +1,7 @@
 extends RefCounted
 ## 五间连着走的试验房装到飞宇电脑上以后量的（技术美术）。从 --room=edge --chain 进：
 ##   godot --path taper --rendering-method forward_plus --audio-driver Dummy --resolution 1920x1080 -- --room=edge --chain --film-tier=1 --script=<这个文件> --out=<文件夹> --job=…
-## --job=go       照玩的时候那样限帧，从头走到塌石再走回来，记每一次换房间那一下愣多久。加 --run 是跑。--once 只去不回
+## --job=go       照玩的时候那样限帧，从头走到塌石再走回来，记每一次换房间那一下愣多久。加 --run 是跑。--once 只去不回，--to=shore 走到那间就停
 ## --job=cut      照 main 换房间的那几步一步一步来，每步几毫秒，还现编了几份着色器；五间来回走三趟，看头一趟和后来差多少
 ## --job=stand    五间各站住量一遍，两个档都量；贴着石头脚的薄雾，五处取平均跟只量一处来回换着各量几遍；再把每一类东西单独藏起来，看各花多少
 ## --job=break    在残石古亭里碎开几回：平时一张画多少，碎的那一格多拍的那张身影多少，片子飞着的时候多少；头一回那一格整帧停多久
@@ -19,7 +19,7 @@ var tree: SceneTree
 var dir: String
 var say: PackedStringArray = []
 var raw: Dictionary = {}
-# 一帧一行：[第几帧, 物理开始, 逻辑开始, 画完, 哪间, 他在哪, 显卡, 走了几格, 还有几样没读完, 排画面]
+# 一帧一行：[第几帧, 物理开始, 逻辑开始, 画完, 哪间, 他在哪, 显卡, 走了几格, 还有几样没读完, 排画面, 到这会儿一共现编过几份着色器]
 var log: Array[Array] = []
 var _tick: int = 0
 var _phys: int = 0
@@ -82,11 +82,13 @@ func _process() -> void:
 func _drawn() -> void:
 	var now: int = Time.get_ticks_usec()
 	var n: int = Engine.get_process_frames()
+	var made: int = RenderingServer.get_rendering_info(COUNT["当场"])
 	if not log.is_empty() and log[-1][0] == n:
 		log[-1][3] = now                     # 同一帧又画了一次，前一次是没给人看的
+		log[-1][10] = made
 		return
 	var ticks: int = Engine.get_physics_frames()
-	log.append([n, _phys if _phys > 0 else _proc, _proc, now, m.room_id, m.hero.position.x, m.room.look.gpu_frame(), ticks - _tick, CHAIN._asked.size(), m.room.look.cpu_frame().x])
+	log.append([n, _phys if _phys > 0 else _proc, _proc, now, m.room_id, m.hero.position.x, m.room.look.gpu_frame(), ticks - _tick, CHAIN._asked.size(), m.room.look.cpu_frame().x, made])
 	_tick = ticks
 	_phys = 0
 
@@ -101,8 +103,8 @@ func _go() -> void:
 	tree.process_frame.connect(_process)
 	RenderingServer.frame_post_draw.connect(_drawn)
 	await _wait(1.0)
-	await _walk("right", fast, "fall", 600.0 if quick else 90.0)
-	if not m.args.has("once"):
+	await _walk("right", fast, m.args.get("to", "fall"), 600.0 if quick else 90.0)
+	if not m.args.has("once") and not m.args.has("to"):
 		await _wait(1.0)
 		await _walk("left", fast, "edge", 600.0 if quick else 90.0)
 	tree.physics_frame.disconnect(_physics)
@@ -156,8 +158,8 @@ func _tell(fast: bool) -> void:
 				late = maxf(late, log[k][6])
 				if k > i:
 					after.append("%.0f" % ((log[k][3] - log[k - 1][3]) / 1000.0))
-			say.append("%s 到 %s（%s）：旧画面最后一张到新画面头一张 %.0f 毫秒。里头搭房间 %.0f，头一张画出来 %.0f。后头几帧 %s 毫秒，显卡最慢 %.1f，接着一口气补了 %d 格%s" % [NAMES[log[i - 1][4]], NAMES[q[4]],
-				"直接切，看得见" if cut else "石头盖着", gap, (q[2] - q[1]) / 1000.0, (q[3] - q[2]) / 1000.0, "、".join(after), late, log[mini(i + 1, log.size() - 1)][7], "" if q[8] == 0 else "，后台还剩 %d 样没读完" % q[8]])
+			say.append("%s 到 %s（%s）：旧画面最后一张到新画面头一张 %.0f 毫秒。里头搭房间 %.0f，头一张画出来 %.0f，当场现编 %d 份着色器。后头几帧 %s 毫秒，显卡最慢 %.1f，接着一口气补了 %d 格%s" % [NAMES[log[i - 1][4]], NAMES[q[4]],
+				"直接切，看得见" if cut else "石头盖着", gap, (q[2] - q[1]) / 1000.0, (q[3] - q[2]) / 1000.0, q[10] - log[i - 1][10], "、".join(after), late, log[mini(i + 1, log.size() - 1)][7], "" if q[8] == 0 else "，后台还剩 %d 样没读完" % q[8]])
 		elif gap > LATE:
 			over.append("  %s x %.1f：%.0f 毫秒（搭和走格 %.0f，画 %.0f，显卡 %.1f，后台还剩 %d 样）" % [NAMES[q[4]], q[5], gap, (q[2] - q[1]) / 1000.0, (q[3] - q[2]) / 1000.0, q[6], q[8]])
 	if read < 0.0:
