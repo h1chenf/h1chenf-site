@@ -84,7 +84,7 @@ SETS = {
     'zc_step_cheek': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_cheek', 16000, top=2.2, window={0: (-0.012, 4.012), 1: (-0.66, 2.30), 2: (-1.10, 1.76)})]),
     'zc_step_boulder': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_boulder', 15000, window={0: (-0.012, 4.012), 1: (-0.66, 2.30), 2: (-1.10, 1.78)})]),
     'zc_step_creek': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_creek', 22000, step=0.0125, window={0: (-0.012, 8.012), 1: (-0.76, 2.30), 2: (-1.10, 1.62)}, shift=[-4.0, 0, 0], dense=[1.0, 1.0, 0.5])]),      # 八米长、两米高，天生的
-    'zc_step_quarry': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_quarry', 24000, step=0.0125, window={0: (-0.012, 8.012), 1: (-0.70, 3.30), 2: (-1.10, 1.84)}, shift=[-4.0, 0, 0], dense=[1.0, 1.0, 0.5])]),      # 八米长、三米高
+    'zc_step_quarry': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_quarry', 24000, core=900, step=0.0125, window={0: (-0.012, 8.012), 1: (-0.70, 3.30), 2: (-1.10, 1.84)}, shift=[-4.0, 0, 0], dense=[1.0, 1.0, 0.5])]),      # 八米长、三米高
     'zc_step_ramp': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_ramp', 16000, top=1.0, window={0: (-0.012, 4.012), 1: (-0.66, 1.10), 2: (-1.10, 1.74)})]),
     'zc_step_silt': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_silt', 16000, top=2.2, core=500, window={0: (-0.012, 4.012), 1: (-0.66, 2.30), 2: (-1.10, 2.36)})]),
     'zc_step_slime': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_slime', 16000, top=1.0, straw=True, window={0: (-0.012, 4.012), 1: (-0.66, 1.10), 2: (-1.10, 1.80)})]),
@@ -103,7 +103,7 @@ SETS = {
     'zc_step_leaf': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_leaf', 18000, top=1.0, window={0: (-0.012, 4.012), 1: (-0.66, 1.10), 2: (-1.10, 1.70)})]),
     'zc_step_cobble': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_cobble', 17500, top=2.2, window={0: (-0.012, 4.012), 1: (-0.66, 2.30), 2: (-1.10, 1.74)})]),
     'zc_step_plank': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_plank', 18000, top=2.2, front=False, careful='round', window={0: (-0.012, 4.012), 1: (-0.66, 2.30), 2: (-1.10, 1.74)})]),
-    'zc_step_trio': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_trio', 17000, top=2.2, window={0: (-0.012, 4.012), 1: (-0.66, 2.30), 2: (-1.10, 1.74)})]),
+    'zc_step_trio': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_trio', 17000, core=500, top=2.2, window={0: (-0.012, 4.012), 1: (-0.66, 2.30), 2: (-1.10, 1.74)})]),
     'zc_step_wall': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_wall', 18000, window={0: (-0.012, 4.012), 1: (-2.66, 0.12), 2: (-1.10, 1.74)})]),
     'zc_step_mule': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_mule', 16000, window={0: (-0.012, 4.012), 1: (-2.66, 0.13), 2: (-1.10, 1.74)}, core=500)]),
     'zc_step_chain': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_chain', 25000, careful='round', window={0: (-0.012, 4.012), 1: (-0.66, 2.92), 2: (-1.10, 1.74)})]),

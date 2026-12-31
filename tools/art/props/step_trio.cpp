@@ -126,6 +126,8 @@ static inline float below_edge(v3 p) { const int k = which_stone(p); const monol
 static inline float lip_(v3 p) { const int k = which_stone(p); return in_stone(p, k).z < H[k].z1 - 0.13f ? 9.0f : below_edge(p); }
 #define ROCK_LIP(p) lip_(p)
 #define STREAK_BEND(p) (0.055f * gn(V((p).x * 2.2f, (p).y * 4.0f, 0.7f), 7149) + 0.020f * gn(V((p).x * 7.0f, (p).y * 12.0f, 0.7f), 7151))
+// 水从沿上往下挂的一缕一缕：老的那条在又大又平的脸上挂得太匀，像一排直条纹。这里歪着走，东一片西一片，好些地方没有
+#define HANG(p) (gn(V(((p).x + 1.6f * STREAK_BEND(p)) * 13.0f, (p).y * 1.9f, ((p).z + 1.6f * STREAK_BEND(p)) * 13.0f), 221) * step01(-0.05f, 0.30f, gn(V((p).x * 1.1f, (p).y * 1.7f, (p).z * 1.1f), 7162)))
 // 踏步的立面、踏面上一下一下的錾道，朝镜头那面没有
 static inline float pecked(v3 p, v3 n) {
 	const float on = step01(0.45f, 0.20f, std::fabs(n.z)); if (on <= 0) return 0.0f;

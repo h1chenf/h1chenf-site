@@ -4,6 +4,8 @@
 // 石壁是一层一层往下揭的，一层比一层往里退一拃，留着一道一道的横坎；右头那一截没动过，还是毛山石，圆鼓鼓的，一层软一层硬。以后的几十年只有雨。
 // 影子：三级又宽又平的大台子，底下一层一层往外出的横坎，右头一截不成形的毛石头；没有一道从上到下的直缝，直的一多就像水泥浇的。
 #define HUSH
+#define TAME
+#define RAGGED                                                         // 要写在最前头：磕碰的口子才是毛的，不然平脸上一圈一圈像嵌着铜钱
 #include "core.hpp"
 #include "block.hpp"
 #include "strand.hpp"
@@ -95,7 +97,8 @@ static float quarry(v3 p) {
 	const float y = slant(p);
 	// 三面脸：左、当中（往里揭掉了一块）、右。都在走的面底下
 	const float grain = 0.016f * strata(y, p, 0.150f, 4137, 0.9f, 0.12f) + 0.034f * step01(0.02f, 0.40f, gn(V(p.x * 1.1f, y * 2.6f, 0.4f), 4138)) * std::fmax(facets(p, 0.20f, 4139), 0.0f);
-	float a = std::fmax(tiers(p, w, TA, 3, 0), w.x - 2.930f), b = std::fmax(tiers(p, w, TB, 2, 1), std::fmax(2.60f - w.x, w.x - 5.30f)), c = std::fmin(tiers(p, w, TC, 3, 2), raw_(p));
+	const float oa = w.x - 2.930f, ob = std::fmax(2.60f - w.x, w.x - 5.30f), oc = 4.980f - w.x;          // 离哪面脸远着的就不细算，省一多半工夫
+	float a = oa > 0.30f ? oa : std::fmax(tiers(p, w, TA, 3, 0), oa), b = ob > 0.30f ? ob : std::fmax(tiers(p, w, TB, 2, 1), ob), c = oc > 0.34f ? oc - 0.02f : std::fmin(tiers(p, w, TC, 3, 2), raw_(p));
 	float d = std::fmin(std::fmin(a, b), c) + grain;
 	// 低处两道台子：揭到这一层停的
 	const float s1 = smax(boxy(w, V(2.26f, -2.0f, -0.5f), V(5.40f, 0.605f - 0.010f * (w.x - 3.8f), 1.440f + 0.05f * gn(V(p.x * 0.9f, 0, 0), 4141))), 0.45f * (w.z - 1.30f) + 0.62f * (2.40f - w.x), 0.02f) + 0.8f * grain;
@@ -187,8 +190,9 @@ static inline float hairline(v3 p) {                                      // 裂
 }
 #define ROCK_MARK(p, n) (adze(p, n) + 0.0085f * hairline(p))
 #define LAST_COAT(p, n, c) if (AT.kind == 4) c.alb = c.alb * mix(1.0f, 0.22f, hairline(p))
-#define TAME
-#define RAGGED
+#define STREAK_BEND(p) (0.060f * gn(V((p).x * 1.9f, (p).y * 3.4f, 0.7f), 7149) + 0.022f * gn(V((p).x * 6.5f, (p).y * 11.0f, 0.7f), 7151))
+// 水从沿上往下挂的一缕一缕：老的那条在又大又平的脸上挂得太匀，像一排直条纹。这里歪着走，东一片西一片，好些地方没有
+#define HANG(p) (gn(V(((p).x + 1.6f * STREAK_BEND(p)) * 13.0f, (p).y * 1.9f, ((p).z + 1.6f * STREAK_BEND(p)) * 13.0f), 221) * step01(-0.05f, 0.30f, gn(V((p).x * 1.1f, (p).y * 1.7f, (p).z * 1.1f), 7162)))
 #include "stonework.hpp"
 static float walk(v3 p) {
 	if (AT.kind == 3) return -0.5f;
