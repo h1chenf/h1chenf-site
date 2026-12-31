@@ -796,6 +796,28 @@
      ["rise_2", -18.2],
      ["rise_3", -14.2]
     ]
+   },
+   "knock": {
+    "wet": [
+     ["knock_wet", -4.2]
+    ],
+    "dry": [
+     ["knock_dry", -3.3]
+    ],
+    "wood": [
+     ["knock_wood", -4.6]
+    ]
+   },
+   "flat": {
+    "wet": [
+     ["flat_wet", -7.8]
+    ],
+    "dry": [
+     ["flat_dry", -6.2]
+    ],
+    "wood": [
+     ["flat_wood", -5.1]
+    ]
    }
   },
   "n": {
@@ -824,7 +846,13 @@
    "rise_0": 3,
    "rise_1": 3,
    "rise_2": 3,
-   "rise_3": 3
+   "rise_3": 3,
+   "knock_wet": 3,
+   "knock_dry": 3,
+   "knock_wood": 3,
+   "flat_wet": 3,
+   "flat_dry": 3,
+   "flat_wood": 3
   },
   "pitch": 0.03,
   "fade": [
@@ -834,7 +862,12 @@
    "whirl",
    "taut",
    "rise"
-  ]
+  ],
+  "fell": {
+   "at_mps": 8.0,
+   "db_per_10x": 24.0,
+   "most_db": 3.0
+  }
  },
  "away": {
   "rain_db": -3.5,

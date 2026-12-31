@@ -41,6 +41,7 @@ const DOOR: PackedInt32Array = [15, 3, 18]
 const TURN: int = 4                  ## 石阶、窗底下，头几格先不黑：看得见他转过身去。一共多久不变
 const GAP: float = 0.6               ## 从石阶上来、下来，离石阶正中最多这么远。再偏就是从栏杆柱子里走出来的；正黑着，挪半米看不出来
 const BACK: int = 55                 ## 碎了醒来，雨用几格回到原来那么大，不到一秒
+const LYING: float = 0.3             ## 掉下来的刀竖着的那一份比这还少，就算躺平了
 const OUT: int = 6                   ## 翻窗落地，雨用几格全打开
 const LOST: float = 12.0             ## 掉到最低那块地底下这么多米，就是漏出去了，摆回进门的地方
 
@@ -120,6 +121,7 @@ func _ready() -> void:
 	hero.grazed.connect(_on_grazed)
 	hero.died.connect(_on_died)
 	hero.touched.connect(_on_touched)
+	shards.knocked.connect(_on_knocked)
 	set_loud()
 	_build_ui()
 	picks.keep = not alone
@@ -669,6 +671,11 @@ func _on_died() -> void:
 	picks.add("倒下")
 	picks.save()
 	shards.shatter(hero.figure, cam, hero.blown(), hero.going())
+
+
+## 掉下来的刀磕着地了。那一刻刀已经躺平的，是整条拍下去。
+func _on_knocked(_x: float, hard: float, _tip: bool) -> void:
+	sound.fell(hard, absf(shards.sword.global_basis.y.y) < LYING)
 
 
 ## 醒来以后血一共几格。

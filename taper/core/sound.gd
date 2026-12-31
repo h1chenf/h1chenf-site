@@ -19,6 +19,7 @@ const GROUNDS: PackedStringArray = ["wet", "dry", "shell", "wood"]
 const PACE: PackedStringArray = ["walk_l", "walk_r", "run_l", "run_r", "land"]
 const SNIPS: Dictionary[String, int] = {"first": 4, "wake": 4, "burst": 4}
 const RAIN_BUS: StringName = &"雨"
+const UNDER_BUS: StringName = &"黑下去"
 const CLEAR: float = 20500.0         ## 低通开到这儿就等于没有
 const HUSH: Vector2 = Vector2(400.0, -11.0)      ## 碎了、黑下去、只剩一点火：雨闷到多少赫兹以下、再小几分贝。别收到没有，雨声骤停留给假开场和真结局
 const PAPER: Vector3 = Vector3(2400.0, -5.0, 0.4)          ## 停住那页、地图开着，外头退到一层纸后头：闷到多少赫兹以下、再小几分贝、灯火剩几成
@@ -58,9 +59,15 @@ var _near: float = 0.0               # 离得最近的那团灯火，该有几�
 var _steel: AudioStreamPlayer = AudioStreamPlayer.new()        # 拔刀收刀的
 var _paper: AudioStreamPlayer = AudioStreamPlayer.new()        # 菜单的
 var _chart: AudioStreamPlayer = AudioStreamPlayer.new()        # 地图的
+var _fallen: AudioStreamPlayer = AudioStreamPlayer.new()       # 碎开时掉在地上那把刀的
+var _thread: AudioStreamPlayer = AudioStreamPlayer.new()       # 剪线的
 var _cross: float = 1.0 / CROSS
 var _bus: int = -1
 var _pass: AudioEffectLowPassFilter = AudioEffectLowPassFilter.new()
+var _dull: AudioEffectLowPassFilter = AudioEffectLowPassFilter.new()
+var _open: StringName = &"Master"    # 身上手边的平时走哪条总线。分路录音的脚本会换掉它
+var _under: float = 0.0              # 碎了、黑下去走到几成
+var _under_by: float = 1.0
 var _away: float = 0.0               # 退到哪儿了
 var _veil: Vector2 = Vector2(log(CLEAR), 0.0)    # 闷到哪儿了：低通开到多少（取对数，听着才匀）、小了几分贝
 var _veil_to: Vector2 = _veil
@@ -108,6 +115,12 @@ func _ready() -> void:
 	AudioServer.set_bus_name(_bus, RAIN_BUS)
 	_pass.cutoff_hz = CLEAR
 	AudioServer.add_bus_effect(_bus, _pass)
+	AudioServer.add_bus(_bus + 1)
+	AudioServer.set_bus_name(_bus + 1, UNDER_BUS)
+	AudioServer.add_bus_effect(_bus + 1, _dull)
+	_fallen.bus = UNDER_BUS
+	add_child(_fallen)
+	add_child(_thread)
 	for k: String in RAINS:
 		_rain[k] = _round("rain/" + k, RAIN_BUS)
 		_amount[k] = 0.0
@@ -152,6 +165,14 @@ func step() -> void:
 	_pass.cutoff_hz = exp(hz)
 	AudioServer.set_bus_effect_enabled(_bus, 0, hz < log(CLEAR) - 0.001)
 	AudioServer.set_bus_volume_db(_bus, _veil.y + rain_db + off["rain_db"] * _away)
+	_under = move_toward(_under, float(hush), _under_by)
+	_dull.cutoff_hz = exp(lerpf(log(CLEAR), log(HUSH.x), _under))
+	AudioServer.set_bus_volume_db(_bus + 1, HUSH.y * _under)
+	if _under >= 1.0:                       # 全黑了就断：再过两格是剪断的那一下，极轻，前头不留东西
+		_fallen.stop()
+		for p: AudioStreamPlayer in _players:
+			if p.bus == UNDER_BUS:
+				p.stop()
 	var want: String = _place().get("rain", "")
 	for k: String in RAINS:
 		_amount[k] = move_toward(_amount[k], float(k == want), _cross)
@@ -197,9 +218,13 @@ func warm(away: float) -> void:
 	_near = pow(clampf(inverse_lerp(f["far_m"], f["near_m"], away), 0.0, 1.0), 2.0)
 
 
-## 碎了：雨闷下去；放开：慢慢回来。
+## 碎了：雨闷下去；放开：慢慢回来。还没响完的也跟着闷：披着大衣散开的尾巴、最后一脚溅起来的水，都长到盖得住剪线。
 func veil(down: bool, frames: int) -> void:
 	hush = down
+	_under_by = 1.0 / maxf(frames, 1.0)
+	if down:
+		for p: AudioStreamPlayer in _players:
+			p.bus = UNDER_BUS
 	_aim(frames)
 
 
@@ -268,6 +293,15 @@ func shatter(shell: int) -> void:
 	_put(k, _fresh(k), table["shatter"]["db"], _pitch("shatter"))
 
 
+## 碎开时掉下来的刀磕着地了。hard = 碰着地的那一头往下多快（米每秒），越快越响；flat = 刀已经躺平，是整条拍下去，不是一头磕上去。
+## 刀就一把，拍下去那声顶掉前头磕的那声：一挨平，铁就哑了。也跟着闷下去；全黑以后才碰着地的不响。
+func fell(hard: float, flat: bool) -> void:
+	if _under >= 1.0:
+		return
+	var f: Dictionary = table["limbs"]["fell"]
+	cue("flat" if flat else "knock", 0, minf(f["db_per_10x"] * log(hard / f["at_mps"]) / log(10.0), f["most_db"]), _fallen)
+
+
 ## 身上、手边别的动静：raise 刀举起来架着、dash 影穿、graze 擦着刀躲开、jump 起跳、window 翻窗、light 灯点着、sway 灯火晃一下、gasp 点不着、
 ## sew 黑屏里血条上缝一块，盖上去、三针收紧。dash 和 jump 分壳，shell = 第几段；sew 分料子，0 粗布、1 皮子、2 大衣；别的不分。
 func act(k: String, shell: int = -1, more: float = 0.0) -> void:
@@ -279,7 +313,8 @@ func act(k: String, shell: int = -1, more: float = 0.0) -> void:
 ##   skid、slip  脚贴着地滑一长道、蹭一下                 slam  断岳那一刀砍进地里：都分脚底下是什么地，壳越厚越响
 ##   ram  回针拿肩膀撞上去                               rise  碎了再醒，从地上站起来，分壳
 ##   fling、whirl、yank、catch  飞梭：脱手、抡一圈、拽回来、接住       taut、tug  穿针：线绷紧、猛地一拽
-func cue(k: String, shell: int, more: float = 0.0) -> void:
+##   knock、flat  碎开时掉下来的刀：一头磕上去、整条拍下去，由 fell() 来叫，带着它自己那个放声音的
+func cue(k: String, shell: int, more: float = 0.0, own: AudioStreamPlayer = null) -> void:
 	if k in ["walk", "run", "land"]:
 		tread(shell, k == "run", k == "land", more)
 		return
@@ -291,7 +326,7 @@ func cue(k: String, shell: int, more: float = 0.0) -> void:
 	var row: Array = by.get(_place().get("step", "dry"), by.values()[0])
 	var e: Array = row[mini(shell, row.size() - 1)]
 	var db: float = float(e[1]) + more
-	var p: AudioStreamPlayer = _put("limb/" + str(e[0]), _fresh("limb/" + str(e[0])), db, _pitch("limbs"))
+	var p: AudioStreamPlayer = _put("limb/" + str(e[0]), _fresh("limb/" + str(e[0])), db, _pitch("limbs"), 0.0, own)
 	if p != null and k in l["fade"]:
 		_ringing.append({"on": p, "id": 0, "turn": 0, "k": k, "db": db, "fade": -1})
 
@@ -348,7 +383,7 @@ func tread(shell: int, run: bool, land: bool, more: float = 0.0) -> void:
 
 ## 剪线：first 头一次碎、wake 以后每次碎、burst 架刀被打崩。wait = 过几格再放。
 func snip(k: String, wait: int = 0) -> void:
-	_after(wait, func() -> void: _put(k, _fresh(k), table["snip"][k]["db"], 1.0))
+	_after(wait, func() -> void: _put(k, _fresh(k), table["snip"][k]["db"], 1.0, 0.0, _thread))
 
 
 func _after(wait: int, go: Callable) -> void:
@@ -388,6 +423,7 @@ func _put(k: String, s: AudioStream, db: float, pitch: float, from: float = 0.0,
 	if p == null:
 		_i = (_i + 1) % _players.size()
 		p = _players[_i]
+		p.bus = _open
 	_ringing = _ringing.filter(func(r: Dictionary) -> bool: return r["on"] != p)          # 这个播放器换了东西放，原来那声不用再管
 	p.stream = s
 	p.volume_db = db
