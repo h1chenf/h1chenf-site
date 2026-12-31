@@ -28,6 +28,9 @@ static float form(v3 z) {
 #ifdef MORE                                                  // 石层以外另外添的（压顶那件右边的腿）
 	d = std::fmin(d, MORE(z));
 #endif
+#ifdef LESS                                                  // 从石头上另外切掉的（整块大石那件缺的角）
+	d = smax(d, LESS(z), 0.04f);
+#endif
 	return carve(d, gone(z), 0.02f);
 }
 static float torn(v3 p) {                                    // 哪儿碎：两头、下沿的断口碎成小块，厚层中间整的

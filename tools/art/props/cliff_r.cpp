@@ -4,7 +4,7 @@
 // 原点在栈道正中、桥板的面上。最低的石头离桥板三米三，人跳起来碰不着；前脸最靠前到 z 0.2，都在三米半以上。顶做到 11.6 米，看景的镜头也看不到顶。
 #include "core.hpp"
 #define FLOOR_Y -4.2f
-static const box BOX = {{-7.90f, -4.20f, -5.60f}, {7.90f, 11.60f, 0.75f}};
+static const box BOX = {{-7.90f, -4.20f, -5.00f}, {11.20f, 11.60f, 0.75f}};
 #define SIDE_U 0.42f
 #include "cliff.hpp"
 #include "scan.hpp"
@@ -12,6 +12,8 @@ static const box BOX = {{-7.90f, -4.20f, -5.60f}, {7.90f, 11.60f, 0.75f}};
 #define DIP_ 0.105f
 #define BACKFALL_ -0.03f
 #define GRID_ 0.042f, 0.0170f, 1.8f, 300, 0.0011f, 0.110f, 1.6f
+#define TOP_RAIN 0.06f                                        // 石腿右边那道斜面朝天又朝光，雨沟、朝天那张的起伏给足了，一缕一缕像淌水、像毛
+#define LULL(p) V(ENDS_, mix(1.0f, 0.12f, step01(5.4f, 4.6f, (p).y) * step01(4.6f, 5.4f, (p).x)), 1)
 #include "ledge.hpp"
 static const bed T[] = {
 	// 左断口，右断口，底、顶在第几层，前脸，两头歪，两头斜，圆，翘，右上角磕掉
@@ -31,11 +33,11 @@ static const bite GONE[] = { {{4.30f, 4.70f, -0.9f}, {0.50f, 0.22f, 0.60f}, -0.6
 static const int SEED = 97;
 #define SOLID
 #define BREAK_AT V(0.0f, 5.6f, -2.4f), V(7.6f, 3.0f, 3.0f)
-// 右后头那条石腿：在雾里，从崖底撑到石层肚子底下，往左上斜
+// 右后头那条石腿：就是崖身自己，从石层肚子底下往下越来越宽，右边一级一级摊出去。上下一样宽就不成：连着上头探出去的那截，涂黑是一把手枪
 static float leg(v3 p) {
 	const float s = p.y + 0.105f * p.x + 20.0f, a = notches(s, 2.6f, 901) - 0.45f, b = notches(s + 0.6f, 2.1f, 903) - 0.45f, h = 6.0f - p.y;
-	const float zf = -2.70f + 0.035f * h - 0.24f * (notches(s + 0.3f, 1.7f, 905) - 0.4f) + 0.10f * (p.x - 5.0f), xl = 3.30f - 0.10f * h + 0.024f * (h - 4.0f) * (h - 4.0f) + 0.50f * a, xr = 6.45f + 0.10f * h - 0.44f * b;
-	const float l = std::fmax((xl - p.x) * 0.86f + (p.z - zf) * 0.51f, xl - 0.45f - p.x), r = std::fmax((p.x - xr) * 0.92f + (p.z - zf) * 0.39f, p.x - xr - 0.35f);
+	const float zf = -2.70f + 0.035f * h - 0.24f * (notches(s + 0.3f, 1.7f, 905) - 0.4f) + 0.10f * (p.x - 5.0f), xl = 3.30f - 0.10f * h + 0.024f * (h - 4.0f) * (h - 4.0f) + 0.50f * a, xr = 6.30f + 0.06f * h + 0.052f * sqr(std::fmax(h - 0.8f, 0.0f)) - 0.80f * b;
+	const float l = std::fmax((xl - p.x) * 0.86f + (p.z - zf) * 0.51f, xl - 0.45f - p.x), r = std::fmax((p.x - xr) * 0.84f + (p.z - zf) * 0.36f + 0.0f, (p.x - xr - 0.35f) * 0.92f);
 	const float split = std::fabs(p.x - 5.05f + 0.16f * (p.y - 2.0f) + 0.10f * gn(V(p.y * 0.8f, 3, 0), 907)) - 0.05f - 0.02f * h;        // 当中一道竖沟，斜的，往下越来越宽
 	return carve(smax(smax(smax(p.z - zf, l, 0.05f), r, 0.05f), p.y - 7.5f, 0.05f), std::fmax(split, -3.35f - p.z), 0.06f);
 }

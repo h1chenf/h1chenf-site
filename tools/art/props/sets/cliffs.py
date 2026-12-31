@@ -31,6 +31,16 @@ SETS = {
     'zc_cliff_f': dict(size=2048, rays=6, dull=dict(glint=0.05, alb=(0.40, 0.50)), pieces=[
         dict(src='cliff_f', reach=0.06, faces=14000, dense=NEAR, step=0.022, far=1.6, careful=True, see=SEE, rain=(200000, 0.022, 900, 0.998)),
     ]),
+    # 平着走的石层再补三段：竖着裂的、整整一块的、厚板压着薄片的。栈道一百多米，两段来回用看得出来
+    'zc_cliff_u': dict(size=2048, rays=6, dull=dict(glint=0.05, alb=(0.40, 0.50)), pieces=[
+        dict(src='cliff_u', reach=0.06, faces=14000, dense=NEAR, step=0.022, far=1.6, careful=True, see=SEE, rain=(200000, 0.022, 900, 0.998)),
+    ]),
+    'zc_cliff_v': dict(size=2048, rays=6, dull=dict(glint=0.05, alb=(0.40, 0.50)), pieces=[
+        dict(src='cliff_v', reach=0.06, faces=14000, dense=NEAR, step=0.022, far=1.6, careful=True, see=SEE, rain=(200000, 0.022, 900, 0.998)),
+    ]),
+    'zc_cliff_w': dict(size=2048, rays=6, dull=dict(glint=0.05, alb=(0.40, 0.50)), pieces=[
+        dict(src='cliff_w', reach=0.06, faces=14000, dense=NEAR, step=0.022, far=1.6, careful=True, see=SEE, rain=(200000, 0.022, 900, 0.998)),
+    ]),
     'zc_cliff_k': dict(size=2048, rays=6, pieces=[
         dict(src='cliff_k', reach=0.07, faces=17000, dense=NEAR, step=0.024, far=1.8, careful=True, see=SEE, rain=(200000, 0.024, 900, 0.998)),
     ]),

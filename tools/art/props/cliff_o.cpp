@@ -49,8 +49,9 @@ static float base(v3 p) {
 static inline v3 turned(v3 p, v3& n) { if (split_x(p) < 0) { n = lie(n, L_); return lie(p - L_.at, L_) + L_.at; } n = lie(n, B_); return lie(p - B_.at, B_) + B_.at; }
 static float fresh(v3 p) { return 0; }
 static float zone(v3 p) { return 0.10f + 0.90f * step01(0.02f, 0.26f, gn(V(p.x * 0.65f, p.y * 0.09f, p.z * 0.4f + 5.0f), 87)); }
+static float bits(v3 p) { float d = 9; for (const lumpq& b : BITS) d = std::fmin(d, lump_d(p, b)); return d; }
 #define LULL_ALL
-#define LULL(p) (V(mix(0.45f, mix(0.26f, 1.0f, step01(HIGH - 1.6f, HIGH - 1.3f, (p).y)), step01(-0.7f, -1.1f, (p).x)), step01(HIGH - 0.64f, HIGH - 1.1f, (p).y), 1) * step01(0.05f, 0.35f, foot(p, 2.15f)))      // 绳子搭着的沿、台面、泥上不许起伏
+#define LULL(p) (V(mix(0.45f, mix(0.26f, 1.0f, step01(HIGH - 1.6f, HIGH - 1.3f, (p).y)), step01(-0.7f, -1.1f, (p).x)), step01(HIGH - 0.64f, HIGH - 1.1f, (p).y), 1) * step01(0.05f, 0.35f, foot(p, 2.15f)) * mix(0.18f, 1.0f, step01(0.03f, 0.14f, bits(p))))      // 绳子搭着的沿、台面、泥上不许起伏；塌下来的碎石头也压平，不然小小一块上全是褶，像一团布
 #include "crag.hpp"
 static const crag& MAIN() { static const crag c("coastal_cliff_01", 3.0f, V(70.0f, 6.3f, 0), V(66.5f, 7.0f, 0), V(72.0f, 6.5f, 0), 6.5f, 0.0f, 1.25f, 0.85f, 0.24f); return c; }
 extern "C" void prepare() {
