@@ -24,11 +24,11 @@ def main(src, out, near=''):
         low = [pair(s) for s in b.get('low', [])]
         glb = out.replace('.json', '_bed.glb')
         x0, x1 = b.get('x', [-16.0, 16.0])
-        write_glb(glb, 'brown_mud_03', [('bed', bed(line, gaps, water, x0=x0, x1=x1, low=low, bare=b.get('bare', False), hill=b.get('hill'), hollow=[pair(v) for v in b.get('hollow', [])]))])
+        write_glb(glb, 'brown_mud_03', [('bed', bed(line, gaps, water, x0=x0, x1=x1, low=low, bare=b.get('bare', False), hill=b.get('hill'), hollow=[pair(v) for v in b.get('hollow', [])], inner=b.get('inner')))])
         items.append(dict(glb=glb, tex='@STOCK@/tex', at=[0, 0, 0], wet=b.get('wet', 0.1), lift=b.get('lift', 0.48), bump=b.get('bump', 0.6), rough=b.get('rough', 1.45), name='bed'))      # 垫的地压哑压暗，别一地白点抢了件
         d, grown = q.pop('dress', None), q.pop('grown', [])
         if d or grown:
-            X, Z, Y = ground(line, gaps, water, x0=x0, x1=x1, low=low, bare=b.get('bare', False), hill=b.get('hill'), hollow=[pair(v) for v in b.get('hollow', [])])
+            X, Z, Y = ground(line, gaps, water, x0=x0, x1=x1, low=low, bare=b.get('bare', False), hill=b.get('hill'), hollow=[pair(v) for v in b.get('hollow', [])], inner=b.get('inner'))
             high = lambda x, z: float(Y[np.abs(Z - z).argmin(), np.abs(X - x).argmin()])
         for n, x, z, turn, size, *up in grown:                                  # 一棵一棵点着摆的草、枯树、石头，都是资产库里的：[名字, 左右, 前后, 转几度, 多大, 往上提多少]
             green = n.split('_')[1] in ('sward', 'umbel', 'dock', 'thistle', 'teasel', 'fern', 'reed', 'rush', 'typha', 'calamus')
@@ -49,7 +49,7 @@ def main(src, out, near=''):
                     items.append(dict(glb='@LIB@/模型/%s.glb' % p[0], piece=p[1], tex='@LIB@/贴图', at=[round(x, 3), round(y - sink, 3), round(z, 3)], turn=[int(r.uniform(0, 360)) if p[0] == 'zc_grass' else int(r.uniform(-30, 30)), 0, 0], damp=1, wet=0.5, scale=round(r.uniform(*size), 2),
                                       name='%s%d' % (p[0], len(items)), **(dict(leaf=True, shadow=False) if p[0] == 'zc_grass' else {})))
             grass = [('zc_grass', '_a'), ('zc_grass', '_b')]
-            scatter(d.get('back', 0), d.get('deep', -4.5), -1.35, grass, (0.55, 0.95), 0.04)
+            scatter(d.get('back', 0), d.get('deep', -4.5), d.get('near', -1.35), grass, (0.55, 0.95), 0.04)
             scatter(d.get('front', 0), 1.55, 2.5, grass, (0.40, 0.75), 0.05)
             scatter(d.get('stones', 0), 1.5, 2.3, [('zc_stone', '_c'), ('zc_stone', '_d')], (0.22, 0.5), 0.10)
     for i, (n, x, y, *z) in enumerate(q.pop('row', [])):                       # 第四个数是前后，不写就在路上

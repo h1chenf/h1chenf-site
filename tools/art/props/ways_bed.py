@@ -35,7 +35,7 @@ def clods(x, z, seed, size):                                                # �
     return out
 
 
-def ground(line, gaps, water, front=1.55, x0=-16.0, x1=16.0, low=(), bare=False, hill=None, hollow=()):
+def ground(line, gaps, water, front=1.55, x0=-16.0, x1=16.0, low=(), bare=False, hill=None, hollow=(), inner=None):
     """这块地每一处多高：回来的是横的一排 x、竖的一排 z、高低一张表。摆草、摆石头也照它落脚"""
     X = np.arange(x0, x1 + 1e-6, 0.07)
     Z = np.concatenate([np.arange(-34, -22, 1.0), np.arange(-22, -2.4, 0.12), np.arange(-2.4, 4.2, 0.07)]) if hill else np.concatenate([np.arange(-34, -8, 1.0), np.arange(-8, -2.4, 0.30), np.arange(-2.4, 4.2, 0.07)])
@@ -60,6 +60,9 @@ def ground(line, gaps, water, front=1.55, x0=-16.0, x1=16.0, low=(), bare=False,
     y = np.where(z < 0, y, fz)
     y = y + (0.050 * clods(x, z, 11, 0.47) + 0.022 * clods(x, z, 13, 0.19)) * np.clip((-z - 1.0) / 1.0, 0, 1) + (0.055 * clods(x, z, 17, 0.36) + 0.026 * clods(x, z, 19, 0.17)) * smooth(0.9, 1.4, z)
     y = np.where((z > -0.98) & (z < 0.95), np.minimum(y, walk[None] - 0.62), y)      # 路自己占着的地方，地让开
+    if inner:                                                              # 路里头那半边（zc_inner_）铺到哪儿：那一截地也让开，最里头半米地又盖上来
+        s = smooth(inner - 0.45, inner + 0.15, z)
+        y = np.where(z < -0.9, y * (1 - s) + np.minimum(y, walk[None] - 0.30) * s, y)
     for a, b, h in low:                                                    # 路后头这一段塌下去了，不挡后头的亮：从哪到哪，还剩多高
         t = smooth(a - 0.25, a, x) * (1 - smooth(b, b + 0.55, x + 0.25 * noise(z * 0.9, x, 9))) * smooth(1.2, 0.8, z)
         y = y * (1 - t) + np.minimum(y, h + 0.030 * noise(x * 1.7, z * 1.7, 5) + 0.030 * clods(x, z, 17, 0.36) - 0.030 * np.maximum(back - 1.0, 0)) * t
@@ -92,8 +95,8 @@ def ground(line, gaps, water, front=1.55, x0=-16.0, x1=16.0, low=(), bare=False,
     return X, Z, np.maximum(y, water - 1.2) if not bare else y
 
 
-def bed(line, gaps, water, front=1.55, x0=-16.0, x1=16.0, low=(), bare=False, hill=None, hollow=()):
-    X, Z, y = ground(line, gaps, water, front, x0, x1, low, bare, hill, hollow)
+def bed(line, gaps, water, front=1.55, x0=-16.0, x1=16.0, low=(), bare=False, hill=None, hollow=(), inner=None):
+    X, Z, y = ground(line, gaps, water, front, x0, x1, low, bare, hill, hollow, inner)
     x, z = np.meshgrid(X, Z)
     gx, gz = np.gradient(y, X, axis=1), np.gradient(y, Z, axis=0)
     n = np.stack([-gx, np.ones_like(y), -gz], -1)

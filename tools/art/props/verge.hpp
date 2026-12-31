@@ -90,6 +90,9 @@ struct plain {
 		return mix(mix(q[0], q[1], a), mix(q[nx], q[nx + 1], a), b);
 	}
 };
+#ifndef LIE
+#define LIE(x, z) lie(z)                                              // 两头收在哪个断面上；路里头那半边自己写（inner.hpp）
+#endif
 static plain MAP;
 static std::once_flag MAP_ONCE;
 static void blur(std::vector<float>& f, int nx, int nz, int r) {                          // 揉平：左右、前后各抹一遍，抹两回
@@ -111,7 +114,7 @@ static void grow() {
 	std::vector<float> y(n), keep(n);
 	#pragma omp parallel for schedule(dynamic, 8)
 	for (int j = 0; j < nz; j++) for (int i = 0; i < nx; i++) {
-		const float x = M.x0 + i * M.h, z = M.z0 + j * M.h, a = lie(z), w = loose(x);
+		const float x = M.x0 + i * M.h, z = M.z0 + j * M.h, a = LIE(x, z), w = loose(x);
 		y[(size_t)j * nx + i] = w > 0 ? mix(a, LAND(x, z, a), w) : a;
 		keep[(size_t)j * nx + i] = w * SPARED(x, z);
 #ifdef VERGE_ALONE                                                     // 水边上的小件：水面底下雨冲不着，不许有沟。不然水低的房间里坡脚一道一道竖棱，看着像爪子
@@ -167,9 +170,12 @@ static float land(v3 p) {
 static inline void drop_stone(std::vector<block>& q, float x, float z, v3 half, float yaw, float pitch, float roll, int seed, float deep, float tone = 0.8f, float rough = 1.0f, int broken = 2, float ply = 0.012f, float split = 0.0f, float dish = 0.0f) {
 	q.push_back({V(x, set_on(x, z) + half.y * (1.0f - 2.0f * deep), z), half, yaw, pitch, roll, seed, rough, broken, 0.0f, tone, dish, 0.0f, ply, split});
 }
+#ifndef PLAN_Z
+#define PLAN_Z(k) (1.0f + (k) * 9.3f)                                // 小图从上到下是前后哪一段
+#endif
 // 从正上头看的一张小图，先看走向：高低、水走的道、淤泥
 extern "C" void plan(int nx, int nz, float* out) {
 	const plain& M = map_();
 	#pragma omp parallel for
-	for (int j = 0; j < nz; j++) for (int i = 0; i < nx; i++) { const float x = (i + 0.5f) / nx * LEN, z = 1.0f + (j + 0.5f) / nz * 9.3f; float* o = out + 4 * ((size_t)j * nx + i); o[0] = M.at(M.y, x, z); o[1] = M.at(M.run, x, z); o[2] = M.at(M.silt, x, z); const float w = WATER(x, z); o[3] = w > o[0] ? w : -9.0f; }
+	for (int j = 0; j < nz; j++) for (int i = 0; i < nx; i++) { const float x = (i + 0.5f) / nx * LEN, z = PLAN_Z((j + 0.5f) / nz); float* o = out + 4 * ((size_t)j * nx + i); o[0] = M.at(M.y, x, z); o[1] = M.at(M.run, x, z); o[2] = M.at(M.silt, x, z); const float w = WATER(x, z); o[3] = w > o[0] ? w : -9.0f; }
 }

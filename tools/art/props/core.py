@@ -38,12 +38,27 @@ def core(s, p, inset=0.13, step=0.055):
         f = f[:, ::-1].copy()
     v, f = fs.simplify(v, f, target_count=int(p['core']), agg=5)
     v, f = np.asarray(v, np.float32), np.asarray(f, np.int32)
-    q = np.concatenate([v, v[f].mean(1)]).astype(np.float32)     # 减面以后可别戳到外头来
-    d = np.zeros(len(q), np.float32)
-    for i in range(len(q)):
-        ask(*[float(x) for x in q[i]], 1e-3, 1, 1, 1, d[i:i + 1])
+    def deep(q):                                                 # 这几个点离表皮多深（负的在里头）
+        d = np.zeros(len(q), np.float32); q = q.astype(np.float32)
+        for i in range(len(q)):
+            ask(*[float(x) for x in q[i]], 1e-3, 1, 1, 1, d[i:i + 1])
+        return d
+    for _ in range(6):                                           # 减面以后有几处会戳到外头来：点和面当中都量一遍，浅的顺着往里推
+        q = np.concatenate([v, v[f].mean(1)]); d = deep(q); bad = np.where(d > -0.02)[0]
+        if not len(bad):
+            break
+        g = np.stack([deep(q[bad] + np.float32(e)) - deep(q[bad] - np.float32(e)) for e in np.eye(3) * 0.006], 1)
+        g /= np.linalg.norm(g, axis=1)[:, None] + 1e-9
+        push = np.zeros_like(v); hit = np.zeros(len(v), np.float32)
+        for b, n_ in zip(bad, g):
+            for k in ([b] if b < len(v) else f[b - len(v)]):
+                push[k] -= n_ * (d[b] + 0.03); hit[k] += 1
+        v = np.clip(v + push / np.maximum(hit, 1)[:, None], lo, hi).astype(np.float32)
+    q = np.concatenate([v, v[f].mean(1)]).astype(np.float32); d = deep(q)
     edge = np.any((q <= lo + 1e-3) | (q >= hi - 1e-3), 1)
     print('    芯子：%d 个三角，最浅的地方离表皮 %.1f 厘米' % (len(f), -100 * d[~edge].max()))
+    for x0, x1, y, z0, z1 in p.get('shade', ()):                 # 两排石板当中那条缝是真通到底的，芯子够不着：贴着缝底横一片朝上的，光就下不去
+        v, f = np.concatenate([v, np.float32([[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]])]), np.concatenate([f, np.int32([[0, 2, 1], [0, 3, 2]]) + len(v)])
     return v, f
 
 

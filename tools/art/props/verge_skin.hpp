@@ -44,7 +44,10 @@ static float body(v3 p) { return G.at(p); }
 static inline float earth(v3 p) { return land(p); }
 static inline float pebbles(v3) { return 9.0f; }
 static float walk(v3 p);
-static float foot_worn(v3) { return 0.5f; }
+#ifndef FEET
+#define FEET(p) 0.5f                                                  // 旧石板的面让脚磨得多厉害
+#endif
+static float foot_worn(v3 p) { (void)p; return FEET(p); }
 static float FRESH(v3 p) { return 0.40f * SCAR.at(p); }
 #define FOOT(p) ((p).y - set_on((p).x, (p).z))                         // 离地皮多高
 static const float LOW = 0.045f;
@@ -177,7 +180,11 @@ static void hush(v3 p, v3 n, Paint& c);
 #ifndef HUSH_ROCK
 #define HUSH_ROCK 0                                                   // 地里露出来的整块山石（kind 4）要不要也照上头那三个数压
 #endif
+#ifndef HUSH_FIRST
+#define HUSH_FIRST(p, n, c) false                                     // 有的石头自己有一套压法（路面石板，inner.hpp），压过了就答 true
+#endif
 static void hush(v3 p, v3 n, Paint& c) {
+	if (HUSH_FIRST(p, n, c)) { TIDE(p, n, c); tame(n, c); return; }
 	if (AT.kind != 3 && !(HUSH_ROCK && AT.kind == 4)) { TIDE(p, n, c); tame(n, c); return; }
 	const float k = 1.0f - BRIGHT(p.x, p.z), up = step01(0.25f, 0.75f, n.y);
 	c.alb = c.alb * mix(STONE_LIT, STONE_DIM, k); c.rough = mix(c.rough, std::fmax(c.rough, 0.86f), k * up); c.damp *= mix(1.0f, 0.5f, k * up); LEANING = mix(STONE_LEAN, std::fmax(STONE_LEAN, 0.40f), k) * up; TIDE(p, n, c); tame(n, c);
