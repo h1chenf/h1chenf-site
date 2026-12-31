@@ -137,15 +137,15 @@ static float base(v3 p) {
 	return smax(smax(d, std::fabs(p.x) - 8.38f, 0.05f), -9.40f - p.z, 0.05f);
 }
 static float fresh(v3 p) { return 0.0f; }
-static const earth& MAIN() { static const earth c{coat("excavated_soil_wall", 0.42f, 1.0f, 15.0f, 0.2f, 0.5f, 1.0f, 0.5f), coat("dry_riverbed_rock", 0.40f, 1.0f, 55.0f, 0.3f, 0.1f, 0.9f, 0.5f), 0.55f, 0.88f}; return c; }
+static const earth& MAIN() { static const earth c{coat("excavated_soil_wall", 0.42f, 1.0f, 15.0f, 0.2f, 0.5f, 1.0f, 0.5f), coat("brown_mud_03", 0.26f, 1.0f, 55.0f, 0.3f, 0.1f, 0.85f, 0.5f), 0.34f, 0.62f}; return c; }
 #include "dress.hpp"
 extern "C" void prepare() {
 	EDGE = 0.10f; SHUT = 0.06f; SLIM = 0.12f;
-	quarry(BOX, {0.045f, 0.0175f, 2.4f, 420, 0.0020f, 0.080f, 2.2f}, base, [](v3 p, v3 n) { float in; cutdown(p.x, -p.z, 9, &in); return (n.y > -0.25f ? 1.0f : 0.0f) * step01(0.10f, 0.70f, p.y) * mix(mix(0.02f, 0.004f, step01(-1.4f, -0.4f, p.x)) + mix(0.07f, 0.012f, step01(-1.4f, -0.4f, p.x)) * step01(0.05f, 0.35f, gn(V(p.x * 0.45f, 0, p.z * 0.35f), 73)), 0.14f, in); });      // 坡面上不让雨啃：满坡细沟远看像毛
+	quarry(BOX, {0.045f, 0.0175f, 2.4f, 420, 0.0020f, 0.080f, 2.2f}, base, [](v3 p, v3 n) { float in; cutdown(p.x, -p.z, 9, &in); return (n.y > -0.25f ? 1.0f : 0.0f) * step01(0.10f, 0.70f, p.y) * mix(mix(0.02f, 0.0f, step01(-1.4f, -0.4f, p.x)) + mix(0.07f, 0.004f, step01(-1.4f, -0.4f, p.x)) * step01(0.05f, 0.35f, gn(V(p.x * 0.45f, 0, p.z * 0.35f), 73)), 0.14f, in); });      // 坡面上不让雨啃：满坡细沟远看像毛
 }
 // ==== 往下只管细处和颜色，改了不用重新淋雨 ====
 static float body(v3 p) { return G.at(p); }
-static const coat& FINE() { static const coat c("dry_riverbed_rock", 0.10f, 0.7f, 70.0f, 0.4f, 0.9f, 0.6f, 0.4f); return c; }
+static const coat& FINE() { static const coat c("brown_mud_03", 0.08f, 0.7f, 70.0f, 0.4f, 0.9f, 0.6f, 0.4f); return c; }
 static const float TONE = 1.6f;
 static float lip(v3 p) { return 99.0f; }
 static float wetfoot(v3 p) { return 0.0f; }

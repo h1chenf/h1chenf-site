@@ -34,6 +34,18 @@ SETS = {
     'zc_cliff_k': dict(size=2048, rays=6, pieces=[
         dict(src='cliff_k', reach=0.07, faces=17000, dense=NEAR, step=0.024, far=1.8, careful=True, see=SEE, rain=(200000, 0.024, 900, 0.998)),
     ]),
+    # 往下走的石层：一层一层往左栽，断头朝右接光
+    'zc_cliff_s': dict(size=2048, rays=6, pieces=[
+        dict(src='cliff_s', reach=0.07, faces=18000, dense=NEAR, step=0.024, far=1.8, careful=True, see=SEE, rain=(200000, 0.024, 900, 0.998)),
+    ]),
+    # 顶着路的石墩：栈道翻石棱那一段（zc_gallery_rib）底下
+    'zc_cliff_t': dict(size=2048, rays=6, pieces=[
+        dict(src='cliff_t', reach=0.09, faces=16000, dense=NEAR, step=0.028, far=2.6, careful=True, see=SEE, rain=(200000, 0.028, 900, 0.998)),
+    ]),
+    # 压在头顶上的石层：从上头吊着的那段栈道（zc_gallery_hang）拴在这上头
+    'zc_cliff_r': dict(size=2048, rays=6, pieces=[
+        dict(src='cliff_r', reach=0.10, faces=17000, dense=NEAR, step=0.034, far=2.8, careful=True, see=SEE, rain=(200000, 0.034, 900, 0.998)),
+    ]),
     # 靠梯子的四面崖：铁梯、绑档梯、独木梯、绳梯
     'zc_cliff_l': dict(size=2048, rays=6, dull=dict(glint=0.05, alb=(0.40, 0.50)), pieces=[
         dict(src='cliff_l', reach=0.08, faces=16000, dense=NEAR, step=0.026, far=2.6, careful=True, see=SEE, rain=FALL),

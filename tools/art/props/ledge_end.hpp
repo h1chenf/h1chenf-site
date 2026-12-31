@@ -25,6 +25,9 @@ static float gone(v3 p) {
 static float form(v3 z) {
 	float d = 9;
 	for (int i = 0; i < N_T; i++) { const bed& b = T[i]; if (std::fabs(z.x - 0.5f * (b.x0 + b.x1)) - 0.5f * (b.x1 - b.x0) > std::fmin(d, 1.0f) + 0.6f) continue; d = std::fmin(d, bed_d(z, b, i)); }
+#ifdef MORE                                                  // 石层以外另外添的（压顶那件右边的腿）
+	d = std::fmin(d, MORE(z));
+#endif
 	return carve(d, gone(z), 0.02f);
 }
 static float torn(v3 p) {                                    // 哪儿碎：两头、下沿的断口碎成小块，厚层中间整的
@@ -39,7 +42,10 @@ static float torn(v3 p) {                                    // 哪儿碎：两�
 	}
 	return step01(0.42f, 0.06f, r);
 }
-static const shards S = shatter(V(0, -1.2f, -2.6f), V(4.6f, 2.2f, 2.2f), LAY, -6, {V(4.2f, 1.5f, 1.7f), V(0.34f, 0.17f, 0.30f), 0.035f, 2.5f, 0.16f, 0.06f}, SEED, torn);
+#ifndef BREAK_AT
+#define BREAK_AT V(0, -1.2f, -2.6f), V(4.6f, 2.2f, 2.2f)      // 断口碎成小块的那一片：正中、半个多大
+#endif
+static const shards S = shatter(BREAK_AT, LAY, -6, {V(4.2f, 1.5f, 1.7f), V(0.34f, 0.17f, 0.30f), 0.035f, 2.5f, 0.16f, 0.06f}, SEED, torn);
 static float base(v3 p) {
 	v3 w = warped(p, 1.6f, 0.050f, 1);
 #ifdef SOLID
