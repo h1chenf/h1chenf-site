@@ -298,7 +298,32 @@ func run(t: Node) -> void:
 		t.ok(chips.sheet.material_override.shader == load("res://fx/shards.gdshader") and chips.find_children("*", "Camera3D", true, false).all(func(c: Camera3D) -> bool: return c.environment == null), "出了试验房，碎开的片子也换回去")
 	t.ok(m.hud.help == helped, "按键说明也还原了")
 	t.ok([vp.scaling_3d_scale, vp.msaa_3d, vp.screen_space_aa, vp.use_taa, vp.positional_shadow_atlas_size, m.cam.attributes, m.ink._gold.albedo_color, Engine.max_fps] == before, "渲染的开关也都还原了")
+	# 这种房间一间接一间走：画质不还了又设，着色器几间共一份，换过去就不用重编。编了几份这里数不了（不开画面），只查这两样
+	m.enter_room("film")
+	var had: Array = _paints(m.room)
+	m.enter_room("film")
+	await t.put(0.0)
+	t.ok(vp.scaling_3d_scale == m.room.look.fine and Engine.max_fps == m.room.look.MOST and m.room.look._soft == Vector2i.ONE * int(m.room.look.TIERS[m.room.look.tier]["soft"]), "换到下一间，画质还是这种房间的，没有还回去")
+	var other: Array = _paints(m.room).filter(func(x: Shader) -> bool: return not x in had)
+	t.ok(had.size() > 3 and other.is_empty(), "两间共用同一份着色器", other.map(func(x: Shader) -> String: return x.resource_path + x.code.left(60)))
+	m.enter_room("grey")
+	await t.put(0.0)
+	t.ok([vp.scaling_3d_scale, vp.msaa_3d, vp.screen_space_aa, vp.use_taa, vp.positional_shadow_atlas_size, m.cam.attributes, m.ink._gold.albedo_color, Engine.max_fps] == before, "走过两间再出来，还的还是头一间以前的样子")
 	m.picks = real
+
+
+## 这间布景用的着色器，一份一个。
+func _paints(room: Node3D) -> Array:
+	var out: Array = []
+	for g: Node in room.stage.find_children("*", "", true, false):
+		var all: Array = [g.get("material_override"), g.get("material"), g.get("process_material")]
+		if g is MeshInstance3D and g.mesh != null:
+			for i: int in g.mesh.get_surface_count():
+				all.append(g.get_active_material(i))
+		for x: Variant in all:
+			if x is ShaderMaterial and x.shader != null and not x.shader in out:
+				out.append(x.shader)
+	return out
 
 
 ## 桥。先是他走的那几条线：资产库的件一件接一件排成一长条，跑过去、跑回来，没绊住，没漏下去，没离过地。

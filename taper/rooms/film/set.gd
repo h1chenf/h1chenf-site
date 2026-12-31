@@ -826,7 +826,12 @@ func _hang(g: Node3D, at: Vector3, slow: float, big: float, seed_: float) -> voi
 	_hung.append({"node": g, "at": at, "slow": slow, "big": big, "seed": seed_})
 
 
+## 同一段写法只做一份，几间房共着用。换一间就做一份新的，显卡那头得从头再编一遍。
+static var _made: Dictionary[String, Shader] = {}
+
 func _shader(code: String) -> Shader:
-	var s: Shader = Shader.new()
-	s.code = code
-	return s
+	if not _made.has(code):
+		var s: Shader = Shader.new()
+		s.code = code
+		_made[code] = s
+	return _made[code]
