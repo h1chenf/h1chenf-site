@@ -36,9 +36,15 @@ static inline float chute(float y) { return 2.96f + 0.16f * step01(-0.35f, -1.0f
 #define MUD_DEEP(x, k) 0.0f
 #define MUD_RUT(x) (1.0f - step01(0.7f, 1.2f, x) * step01(3.5f, 3.1f, x) * 0.85f)
 #define MUD_MORE(x, z, y) ((y) - gully(x, z) + 0.012f * loose(x) * gn(V((x) * 3.4f, 0.5f, (z) * 3.0f), 6704) - 0.05f * loose(x) * step01(0.05f, -0.75f, z) * -1.0f)
-#define MUD_BITE(p, y) (0.150f * bell((p).x - chute(y) + 0.05f * gn(V((y) * 5.0f, 0.5f, 0.5f), 6705), 0.170f) * step01(-0.18f, -0.42f, y) + 0.07f * bell((p).x - 1.52f, 0.26f) * bell((y) + 0.30f, 0.14f))
+// 前头那面土坎：斜坡越往右越低，光从后头翻过来正好照在坎脚往外撇的那一溜上，亮成一条带子。中间这一段不让它往外撇，陡着一直下到坎脚，只鼓几个包
+static inline float steep(float x) { return step01(0.25f, 0.85f, x) * step01(3.85f, 3.45f, x); }
+static inline float bank(v3 p, float y) {
+	const float low = step01(-0.55f, -1.55f, y);
+	return steep(p.x) * (0.32f * sqr(step01(-0.34f, -0.74f, y)) - low * (0.13f + 0.10f * gn(V(p.x * 1.3f, y * 1.1f, 0.5f), 6731)) - 0.045f * step01(-0.40f, -0.65f, y) * gn(V(p.x * 3.1f, y * 2.6f, 0.5f), 6732));
+}
+#define MUD_BITE(p, y) (bank(p, y) + 0.150f * bell((p).x - chute(y) + 0.05f * gn(V((y) * 5.0f, 0.5f, 0.5f), 6705), 0.170f) * step01(-0.18f, -0.42f, y) + 0.07f * bell((p).x - 1.52f, 0.26f) * bell((y) + 0.30f, 0.14f))
 #define MUD_LIP {{0.00f, 0.000f, 0.00f, 0.125f}, {0.30f, 0.018f, 0.01f, 0.095f}, {0.58f, -0.022f, -0.02f, 0.155f}, {1.10f, 0.024f, 0.02f, 0.085f}, {1.34f, 0.050f, 0.05f, 0.060f}, {1.70f, -0.012f, -0.02f, 0.150f}, {2.16f, 0.016f, 0.00f, 0.100f}, {2.46f, -0.016f, -0.03f, 0.130f}, {2.70f, 0.000f, 0.00f, 0.050f}, {3.24f, 0.020f, 0.00f, 0.120f}, {3.62f, 0.000f, 0.00f, 0.125f}}
-#define SPARE(p) (step01(0.05f, 0.45f, (p).x) * step01(LEN - 0.05f, LEN - 0.45f, (p).x))
+#define SPARE(p) (step01(0.05f, 0.45f, (p).x) * step01(LEN - 0.05f, LEN - 0.45f, (p).x) * std::fmax(step01(-0.62f, -0.30f, (p).y - ramp((p).x)), 0.8f * bell((p).x - 3.05f, 0.20f)))      // 土坎下半截少冲：直上直下的泥面冲多了是一道道竖沟，像淌蜡
 static const slab S[] = {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0}};
 static const int N = 0, FRONT = 0;
 static const block BLOCK[] = {
@@ -91,6 +97,6 @@ extern "C" void grid_limb(float ox, float oy, float oz, float h, int nx, int ny,
 	#pragma omp parallel for schedule(dynamic, 2)
 	for (int k = 0; k < nz; k++) for (int j = 0; j < ny; j++) for (int i = 0; i < nx; i++) {
 		v3 p = V(ox + i * h, oy + j * h, oz + k * h);
-		out[((size_t)k * ny + j) * nx + i] = std::fmax(filled(p), ramp(p.x) - 0.42f - 0.170f * (p.z + 1.1f) - p.y);
+		out[((size_t)k * ny + j) * nx + i] = std::fmax(filled(p), mix(ramp(p.x), RISE, step01(0.05f, 0.80f, p.x)) - 0.42f - 0.170f * (p.z + 1.1f) - p.y);      // 前头那面一直下到右头那么低
 	}
 }
