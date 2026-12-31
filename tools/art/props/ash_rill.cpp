@@ -11,7 +11,7 @@ static const chunk FALLEN[] = {{2.10f, -0.560f, 1.38f, 0.120f, 0.075f, 0.100f, -
 #define PLATES {{4, {{1.40f, 0.72f}, {1.72f, 0.66f}, {1.76f, 1.12f}, {1.36f, 1.12f}}, 1.62f, 1.360f, -0.02f, 0.30f, 0.36f, 0.34f}}
 #define GULLIES {{0.70f, 0.18f, 0.020f, 0.30f}, {2.86f, 0.34f, 0.030f, 0.22f}}
 #define SPLITS {{1.40f, 0.72f, 1.22f, 0.46f, 0.0060f}, {2.42f, 0.88f, 2.58f, 0.60f, 0.0050f}}
-#define SPILLS {{1.98f, 1.95f, 0.22f, 0.30f, 18, 0.016f, 0.080f}, {0.86f, 1.75f, 0.26f, 0.24f, 14, 0.018f, 0.160f}, {3.25f, 2.05f, 0.40f, 0.30f, 7, 0.030f, 0.190f}}
+#define SPILLS {{1.98f, 1.95f, 0.18f, 0.20f, 10, 0.016f, 0.080f}, {1.56f, 1.62f, 0.13f, 0.07f, 6, 0.018f, 0.110f}, {2.88f, 1.50f, 0.07f, 0.09f, 4, 0.020f, 0.070f}}
 #define JOIN_R 1
 #include "ash.hpp"
 static inline float bed_x(float z) { return 2.06f - 0.17f * std::sin(2.3f * z + 0.4f) - 0.05f * z; }                                        // 水沟走到哪儿

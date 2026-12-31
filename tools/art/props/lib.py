@@ -757,9 +757,11 @@ def write_maps(name, folder, size, fine, parts, calms=False):
 
 
 def darkest(full):
-    """贴图里最黑的那一小块在哪儿：粗芯子没有自己的图，整个都指着这一点"""
+    """贴图里最黑的那一小块在哪儿：粗芯子没有自己的图，整个都指着这一点。
+    光黑不够，还得是干的、糙的、平的：指到一块湿的上头，芯子露在暗处也会反出两道亮条"""
     from scipy.ndimage import maximum_filter
-    y, x = np.unravel_index(np.argmin(maximum_filter((full[:, :, 5:8].mean(2) * (0.2 + full[:, :, 4])).astype(np.float32), 9)), full.shape[:2])
+    bad = full[:, :, 5:8].mean(2) * (0.2 + full[:, :, 4]) + 0.15 * full[:, :, 9] + 0.08 * (1 - full[:, :, 8]) + 0.08 * (1 - full[:, :, 3])
+    y, x = np.unravel_index(np.argmin(maximum_filter(bad.astype(np.float32), 9)), full.shape[:2])
     return np.float32([(x + 0.5) / full.shape[1], (y + 0.5) / full.shape[0]])
 
 
