@@ -1,7 +1,7 @@
 shader_type canvas_item;
 render_mode unshaded;
 // 选档那一页：夜里，雨里，一面黑墙，三扇窗。窗里是她铺子那面土墙，灯照着，墙上是她和猫的影子；空的那个档没点灯。
-// 窗里的画和影子是先画好的（tools/taper/menu/windows.py），这儿管哪扇亮、她的影子还剩几成、外头的墙和雨。灯上的火是 title.gd 贴的。
+// 窗里的画和影子是先画好的（tools/taper/menu/windows.py），这儿管哪扇亮、她的影子少没少一条、还剩几成、外头的墙和雨。灯上的火是 title.gd 贴的。
 #include "res://ui/map/sheet.gdshaderinc"
 #include "res://ui/map/rain.gdshaderinc"
 
@@ -12,6 +12,7 @@ uniform vec3 mid = vec3(400.0, 960.0, 1520.0);     // 三扇窗正中在哪儿
 uniform float top = 132.0;
 uniform vec3 on = vec3(0.0);         // 灯多亮
 uniform vec3 her = vec3(1.0);        // 她的影子还剩几成
+uniform vec3 less = vec3(0.0);       // 从她的影子里抽没抽掉那一条
 uniform vec3 cold = vec3(0.0);       // 没点灯的那扇，雨夜里那点冷光，看得见空着
 uniform float night = 1.0;           // 看得见几成：0 只剩一片黑，火还在
 uniform float cover = 1.0;           // 盖住底下那一幕几成
@@ -38,7 +39,7 @@ void fragment() {
 			vec2 uv = vec2(q.x / HALF.x * 0.5 + 0.5, q.y / HALF.y);
 			vec3 lit = lin(textureLod(room, uv, log2(max(one * 2.0, 1.0))).rgb);
 			vec3 s = textureLod(shade, uv, 0.0).rgb;
-			float dark = max(s.r * her[i], s.g);
+			float dark = max(s.r * her[i] * (1.0 - s.b * less[i]), s.g);
 			float y = dot(lit, vec3(0.2126, 0.7152, 0.0722));
 			vec3 see = lit * on[i] * (1.0 - 0.945 * dark) + 0.88 * (0.10 + 0.9 * smoothstep(1.2, 0.0, q.y / HALF.y)) * pow(y, 0.62) * cold[i];
 			c = mix(c, see, in_);

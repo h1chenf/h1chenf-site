@@ -207,6 +207,7 @@ func _open(id: String) -> void:
 	room = (load("res://rooms/%s/%s_room.gd" % [id, id]) as GDScript).new()
 	add_child(room)
 	room.build()
+	room.wear(hero.shell_at())
 	hero.grade = room.grade
 	hero.sill = room.sill
 	hero.figure.soles.ground = room
@@ -329,6 +330,7 @@ func _stand(at: Vector2) -> void:
 	_dropping = false
 	_people()
 	hero.wear(deaths)
+	room.wear(hero.shell_at())
 	hero.reset(at)
 	_begin()
 
@@ -356,6 +358,7 @@ func _begin() -> void:
 func set_deaths(n: int) -> void:
 	deaths = n
 	hero.wear(n)
+	room.wear(hero.shell_at())
 	hero.hp = hero.full
 	hud.blood.out()
 

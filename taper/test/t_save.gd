@@ -21,6 +21,7 @@ func run(test: Node) -> void:
 	await _not_now()
 	await _run_past()
 	await _wake()
+	await _indoors()
 	await _rise()
 	await _apart()
 	await _disk()
@@ -332,6 +333,49 @@ func _wake() -> void:
 	m.again()
 	await t.ticks(2)
 	t.ok(m.save.beaten.is_empty() and m.foes().size() == 1, "按 Z 再打一场，存档里也不算赢了", m.save.beaten)
+
+
+## 他碎过，修锁铺屋里看得出来（docs/02「两只钟」）：头一次，她的影子照样黑，只少一条，台上多一张纸条；换到裹躯起，影子比猫的淡。
+func _indoors() -> void:
+	_new()
+	m.enter_room("shop")
+	await t.ticks(2)
+	t.ok(_shade() == [0.0, 1.0, false], "没碎过：她的影子是整的，跟猫的一样黑，台上没有纸条", _shade())
+	await _by("yakou", 3.0)
+	await _die()
+	t.ok(m.room_id == "shop" and _shade() == [1.0, 1.0, true], "头一次碎：影子照样黑，少了一条，台上多一张纸条", [m.room_id, _shade()])
+	m.enter_room("village")
+	await t.ticks(2)
+	m._way = {"to": "shop"}
+	m._through()
+	await t.ticks(2)
+	t.ok(m.room_id == "shop" and _shade() == [1.0, 1.0, true], "出去再翻回来，还是那样", [m.room_id, _shade()])
+	var was: float = 1.0
+	for i: int in range(2, h.Nums.SHELL.size()):
+		m.set_deaths(int(h.Nums.SHELL[i]["from"]))
+		t.ok(_shade()[0] == 1.0 and _shade()[1] < was - 0.2 and (m.room._all.get_node("shade_cat") as MeshInstance3D).material_override.get_shader_parameter("strong") == null, "%s：她的影子又淡一截，猫的不变" % h.Nums.SHELL[i]["name"], _shade())
+		was = _shade()[1]
+	var a: Array = (m.room._all.get_node("shade_her") as MeshInstance3D).mesh.surface_get_arrays(0)
+	var inside: Vector2 = Vector2(9.0, -9.0)             # 切掉的地方里，影子最黑的那一截从多低到多高
+	var all_: Vector2 = Vector2(9.0, -9.0)               # 切掉的地方整个从多低到多高
+	for i: int in a[Mesh.ARRAY_VERTEX].size():
+		var c: Color = a[Mesh.ARRAY_COLOR][i]
+		if c.g < 0.3:
+			var y: float = a[Mesh.ARRAY_VERTEX][i].y
+			all_ = Vector2(minf(all_.x, y), maxf(all_.y, y))
+			if c.r > 0.95:
+				inside = Vector2(minf(inside.x, y), maxf(inside.y, y))
+	t.ok(inside.y - inside.x > 0.8 and all_.y > inside.y + 0.03 and all_.x < inside.x - 0.03, "抽掉的那一条从肩膀顶上切到底，两头都切断了", [inside, all_])
+	_new()
+	m.enter_room("shop")
+	await t.ticks(2)
+	t.ok(_shade() == [0.0, 1.0, false], "从头走：影子又是整的，纸条没了", _shade())
+
+
+## 屋里这会儿：她的影子抽没抽掉一条、还剩几成，台上有没有纸条。
+func _shade() -> Array:
+	var s: ShaderMaterial = m.room._her
+	return [s.get_shader_parameter("less"), s.get_shader_parameter("strong"), m.room._note.visible]
 
 
 ## 单独试打的房间不沾存档：碎了回门口。木桩那间同一个键还是让木桩抡一下。

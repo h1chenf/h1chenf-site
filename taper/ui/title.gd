@@ -2,7 +2,7 @@ extends "res://ui/page.gd"
 ## 标题：接着走、换一个档、设置、退出。底下是他醒来的那个地方，停着，雨照样下。画面留满，只在脚底下那条黑里写一行字；
 ## 镜头停在哪儿写在 camera/follow_cam.gd 的 TITLE。按了接着走，字淡掉，镜头自己推回平时，中间不切。
 ##
-## 换一个档：夜里，雨里，一面黑墙，三扇窗。点着灯的是有人在走的档，墙上是她和猫的影子；他碎得越多，她的影子越淡，猫的一直是满的（docs/04）。空的档没点灯。
+## 换一个档：夜里，雨里，一面黑墙，三扇窗。点着灯的是有人在走的档，墙上是她和猫的影子；他碎过，她的影子上就少一条，再往后越来越淡，猫的一直是满的（docs/02「两只钟」）。空的档没点灯。
 ## 碎过几次不写给他看：越死越重要他自己发现。挑中一个，别的都暗下去，只剩那一点火，挪到他醒来的那盏灯上，那一幕再亮起来。
 ## 每个档走到哪、碎过几次、什么时候存的，问 main.slot(第几个)。
 
@@ -19,8 +19,7 @@ const FIRE_BOX: Vector2 = Vector2(72.0, 144.0)       ## 火苗那张图多大
 const FIRE_AT: Vector2 = Vector2(36.0, 106.0)        ## 火苗正中在那张图的哪儿
 const HUSH: float = 0.30             ## 没指着的那几扇亮几成
 const COLD: float = 0.085            ## 指着一扇没点灯的，窗里那点冷光多亮，看得见里头空着
-## 她的影子还剩几成，照壳的四段（hero/nums.gd 的 SHELL）：裸影是满的，缝腕、裹躯一段比一段淡，披衣几乎没了。看着一段一段差不多远。
-const HER: PackedFloat32Array = [1.0, 0.82, 0.52, 0.13]
+const HER: PackedFloat32Array = preload("res://rooms/shop/shop_room.gd").HER         ## 她的影子还剩几成，照壳的四段，跟修锁铺屋里墙上那道一样
 ## 挑中以后各用几格：空的档先把灯点上，别的暗下去，火挪过去，那一幕亮起来（这时候他已经能动了）。
 const KINDLE: int = 26
 const DARKEN: int = 14
@@ -38,6 +37,7 @@ var _now: int = 0                    # 指着第几扇
 var _on: Vector3 = Vector3.ZERO      # 三盏灯这会儿多亮
 var _cold: Vector3 = Vector3.ZERO    # 没点灯的窗里那点冷光
 var _her: Vector3 = Vector3.ONE      # 她的影子还剩几成
+var _less: Vector3 = Vector3.ZERO    # 少没少那一条，缝腕起就少了
 var _used: Array[bool] = [false, false, false]       # 哪几个档有人在走
 var _days: Array[Label] = []
 var _wall: ColorRect
@@ -176,7 +176,9 @@ func _slots() -> void:
 		var s: RefCounted = main.slot(i + 1)
 		_used[i] = not s.fresh()
 		if _used[i]:                     # 刚清掉的先不动，等灯灭了再说，不然她的影子会忽然跳一下
-			_her[i] = HER[main.hero.Nums.SHELL.find(main.hero.Nums.shell(s.deaths))]
+			var step: int = main.hero.Nums.SHELL.find(main.hero.Nums.shell(s.deaths))
+			_her[i] = HER[step]
+			_less[i] = float(step > 0)
 		_window(words, i, s, px, ask)
 	for i: int in 3:
 		var b: Button = windows[i]
@@ -284,6 +286,7 @@ func _glow() -> void:
 	m.set_shader_parameter("on", _on)
 	m.set_shader_parameter("cold", _cold)
 	m.set_shader_parameter("her", _her)
+	m.set_shader_parameter("less", _less)
 	m.set_shader_parameter("cover", smoothstep(0.0, 8.0, _t))
 	m.set_shader_parameter("night", minf(smoothstep(4.0, 20.0, _t), 1.0 - _gone()))
 	_fires.queue_redraw()
@@ -323,6 +326,7 @@ func _choose(i: int) -> void:
 		_go = -KINDLE
 		main.sound.menu("kindle")
 		_her[i] = 1.0
+		_less[i] = 0.0
 	for b: Node in _words.find_children("*", "Button", true, false):
 		(b as Button).focus_mode = Control.FOCUS_NONE
 		(b as Button).mouse_filter = Control.MOUSE_FILTER_IGNORE
