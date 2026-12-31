@@ -25,7 +25,7 @@ bash tools/art/setup.sh                                                         
 
 | 这一样 | 谁写 |
 | --- | --- |
-| `core.hpp` `kernels.hpp` `erode.hpp` `lib.py` `make.py` `look.py` `pile.py` `audit.py` `half.py` `build.sh` `stage/`，散石头的 `pile.hpp` `settle.py` `skirt.hpp`，石头的配方 `limestone.hpp`，老木头的配方 `timber.hpp`，泥的配方 `mud.hpp`，湿灰的 `ashen.hpp`，一堆箱子的 `heap.hpp` | 只有石头和断木那条串（场景资产师）改。要加什么，发一句过去 |
+| `core.hpp` `kernels.hpp` `erode.hpp` `lib.py` `make.py` `look.py` `pile.py` `audit.py` `half.py` `build.sh` `stage/`，散石头的 `loose.hpp` `settle.py` `skirt.hpp`，石头的配方 `limestone.hpp`，老木头的配方 `timber.hpp`，泥的配方 `mud.hpp`，湿灰的 `ashen.hpp`，一堆箱子的 `heap.hpp` | 只有石头和断木那条串（场景资产师）改。要加什么，发一句过去 |
 | 自己的 `.cpp`、自己的配方 `.hpp`、自己的 `sets/某某.py`、`stage/specs/某某_*.json` | 各条串自己。别人的配方只包进来用，不改 |
 
 - 套名（也是材质名、贴图名）用 `zc_` 打头，后头跟自己占的词：`zc_ruin_wall`。`.cpp` 用套名去掉 `zc_`：`ruin_wall_a.cpp`。
@@ -121,7 +121,7 @@ bash tools/art/setup.sh                                                         
 - `strata(y, p, 多厚, 种子, 走多远变一回)`：一层一层的岩层，各自伸出来多少不一样，每一级的沿口在逆光里亮一道。大的二十来厘米一层、进出四五厘米，小的六七厘米一层、进出一厘米多，两档叠着。
 - `blocks(p, 多大, 种子)`：节理切出来的块，返回这一块的随机数。只让两三成的块、只在棱边上往里缩；到处缩就成砖墙了。
 - `weather(base, lie, torn, gutter, 数)`：从大形到成品的一整套（去薄刺、老磕碰、磨钝、冲沟、薄层、细雨、新磕碰），一句话。`gutter` 是哪儿让雨冲出沟，**一块石头给一两处就够**，到处都冲就化成蜡。
-- `knock(...)`：专挑凸的棱一口口敲，`weather` 里已经有了，别的料子（砖、陶、夯土）可以单独用。最后头再给一个 `along(p)`（纹理朝哪边），敲下来的就是顺着纹的长片，木头用。几块石头挨在一起的（墙、石堆），`prepare()` 里先写一句 `PART = 一个函数`，答这一点归第几块：敲哪块只掉哪块的，不然一口下去把旁边那块一起削平，近看一道平口横跨两块（废墟残件查出来的）。
+- `knock(...)`：专挑凸的棱一口口敲，`weather` 里已经有了，别的料子（砖、陶、夯土）可以单独用。最后头再给一个 `along(p)`（纹理朝哪边），敲下来的就是顺着纹的长片，木头用。几块石头挨在一起的（墙、石堆），`prepare()` 里先写一句 `WHICH_ROCK = 一个函数`，答这一点归第几块：敲哪块只掉哪块的，不然一口下去把旁边那块一起削平，近看一道平口横跨两块（废墟残件查出来的）。
 - `no_pans(G, …)`：把冲沟磨出来的死窝填平（四面都比它高、存得住水的那种）。平面上一个圆的黑窝像一只眼睛，`knock`、`erode` 以后叫它一声。
 - `torn(p)`：哪些面是刚砸开的。写了的面不磨、不淋，留得住平面和利棱；全不写，一堆碎石就磨成一堆泥团。
 - `w.share`、`w.least`：不连着的渣子多小就扔。滚了一地的碎石写 `w.share = 0; w.least = 160;`，不然滚远的小石头会被当渣子扔掉。
@@ -186,9 +186,9 @@ bash tools/art/setup.sh                                                         
 
 ## 十路的分支并到一起的时候
 
-- `core`、`kernels`、`erode`、`limestone`、`timber` 五个 `.hpp`，`lib`、`make`、`look`、`build.sh`，还有我那些 `rock_`、`timber_` 打头的件，撞了都留 PR #39 这一份：别的路往里头添的（路和桥、灯和家什、崖壁和水岸）已经收进来了，用法没变。
-- 有几处撞名，并完照着改：
-  - `quick.hpp`（枯树和藤）留 PR #39 这一份，它现在只指到 `core.hpp`。
+- `core`、`kernels`、`erode`、`limestone`、`timber`、`quick` 这几个 `.hpp`，`lib`、`make`、`look`、`shell`、`hem`、`audit` 这几个 `.py`，`thin.cpp`、`build.sh`、`stage/`，撞了都留 PR #39 这一份：别的路往里头添的已经收进来了，用法没变。
+- `pile.hpp` 听崖壁和水岸的，那是他们叠石板用的（PR #39 里先抄了一份，免得并的时候丢了）；散石头滚一遍的那个改名叫 `loose.hpp` 了。
+- 还有两处撞名，并完照着改：
   - `cave_look.hpp`（洞口和地底）第 5 行 `static v3 SUN = …` 删掉，`core.hpp` 里已经有同一个。
   - `jar_brim.cpp`、`jar_half.cpp`、`wheel_frame.cpp`（灯和家什）里自己写的 `WATERY` 换个名字，`core.hpp` 里那个是别的意思。
 - 并完跑一遍 `./check.sh`：不烘，只看每件还编不编得过，两三分钟。改了公用的头文件也跑它。

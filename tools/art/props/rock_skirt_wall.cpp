@@ -32,7 +32,7 @@ static float silt(v3 p) {
 extern "C" void ready() { PILE.clear(); toss(); settled_at(SETTLED, SETTLED_N); keep_in(1.00f, 0.60f, 0.22f); }
 extern "C" void prepare() {
 	if (form_only(base)) return;
-	PART = part_of;
+	WHICH_ROCK = part_of;
 	wear w;
 	w.seed = 21; w.cell = 0.0042f; w.fine = 0.0034f; w.fin = 0.0040f; w.soft = 1;
 	w.old = 90; w.old_lo = 0.005f; w.old_hi = 0.014f; w.leaf = 0.0012f; w.leaf_thick = 0.024f; w.crumb = 0.0008f; w.drizzle = 0.00001f;      // 小石头经不起狠淋，淋狠了全成圆疙瘩

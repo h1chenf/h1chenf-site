@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """让一堆散的真的落一遍、滚一遍：settle.py rock_spill [--frames 300] [--sink 0.02] [--floor 0] [--wall 0] [--ground 1.2]
-.cpp 里 toss() 把每块放在半空（pile.hpp 的 PILE），这里拿 Blender 的刚体算它们怎么停，写进 settled/<名字>.inc。
+.cpp 里 toss() 把每块放在半空（loose.hpp 的 PILE），这里拿 Blender 的刚体算它们怎么停，写进 settled/<名字>.inc。
 改了石头的大小、多少、从哪儿掉，就重跑一遍。kind = 2 的那块不动（斜靠着墙的大石头，自己先摆好），别的往它身上滚。sink = 停稳以后各往下陷自己多高的几成（陷在泥里，不是摆在地上；七厘米以下的陷两倍，不然像撒的弹珠）。"""
 import argparse, time
 import numpy as np

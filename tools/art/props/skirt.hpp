@@ -2,13 +2,13 @@
 // 石头是真的靠着墙滚出来的（settle.py 名字 --wall 0），底下垫着一层泥和碎渣，把墙跟地那条直缝盖住。
 // 用它的 .cpp 先写好：
 //   BOX、LONG    盒子；从正中往两边多远收没（米）
-//   toss()       每块多大、从哪儿掉（pile.hpp）
+//   toss()       每块多大、从哪儿掉（loose.hpp）
 //   silt(p)      泥面有多高（米），两头和外沿自己要落到地底下去
 //   #define CLODS 再写 clods(p)：泥不光是一溜坡，还有一块一块拱起来的大泥块
-//   #include "settled/<名字>.inc" 写在 pile.hpp 后头
+//   #include "settled/<名字>.inc" 写在 loose.hpp 后头
 #pragma once
 #include "erode.hpp"
-#include "pile.hpp"
+#include "loose.hpp"
 static float silt(v3 p);
 // 从大到小一拨一拨往下撒：几块、半长从多小到多大、从哪一段掉、离墙多远、往右推多快。chunky 越大越方，越小越扁
 // 一块大的斜靠着墙：面朝哪儿（n）、长的那头往哪边（u），脚陷进地里几厘米，后沿刚好挨着墙。它不参加滚，别的往它身上落

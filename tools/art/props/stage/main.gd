@@ -3,7 +3,7 @@ extends Node3D
 ## 光、天、雾、胶片后期照残石古亭试验房那一套（主美定的光、技术美术的着色器），去掉亭子，换成一块湿地。
 ##
 ## 用法：shot.sh <清单.json> <出图文件夹> [--only=名字,名字]。照 specs/template.json 改一份自己的清单
-## 清单：{"land": {…}, "items": [{…}], "shots": [{…}]}
+## 清单：{"land": {…}, "mist": [贴着地的雾，不写就照亭子那一间，见 _mist], "items": [{…}], "shots": [{…}]}
 ##   land：地和水，照残石古亭那一间：石板路（z -0.9 到 2）、路后头往下溜的荒地、路前头的泥坡、水。{"tex": 贴图文件夹, "path": 假, "bank": 假, "back": 假, "water": 水面多高，假 = 没有, "water_z": [从, 到]}
 ##   items：glb（路径，绝对的也行）、piece（哪一块，不写 = 全部）、at [x,y,z]、turn [左右转,前后倒,左右歪]（度）、scale、flip（左右翻过来）、
 ##          tex（贴图文件夹）、wet（淋湿几成）、damp（1 = 用湿痕图）、lift（明暗乘几）、bump、rough、leaf（草叶：两面都画，背光透一点亮）、
@@ -60,7 +60,8 @@ func _ready() -> void:
 	var spec: Dictionary = got
 	_air()
 	_lights()
-	_mist()
+	sun.shadow_opacity = float(spec.get("shade", 1.0))      # 清单里的 "shade"：影子压到几成实。雾里的影子不是死黑，桥板上那片影子要能看见木头就写 0.96
+	_mist(spec.get("mist", []))
 	_film()
 	cam = Camera3D.new()
 	add_child(cam)
@@ -229,6 +230,17 @@ func _black_moss(n: MeshInstance3D) -> ShaderMaterial:
 # ---------------- 摆东西 ----------------
 
 func _put(it: Dictionary) -> void:
+	if it.has("block"):                                     # 只挡光、不露脸的一块板："block": [宽, 高, 厚]，at 是正中，turn 照常
+		var wall: MeshInstance3D = MeshInstance3D.new()
+		var box: BoxMesh = BoxMesh.new()
+		box.size = Vector3(it["block"][0], it["block"][1], it["block"][2])
+		wall.mesh = box
+		wall.position = Vector3(it["at"][0], it["at"][1], it["at"][2])
+		var way: Array = it.get("turn", [0, 0, 0])
+		wall.rotation_degrees = Vector3(way[1], way[0], way[2])
+		wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		add_child(wall)
+		return
 	var root: Node3D = Node3D.new()
 	root.name = it.get("name", str(it["glb"]).get_file().get_basename())
 	add_child(root)
@@ -282,7 +294,7 @@ func _skin(it: Dictionary, mat: String) -> ShaderMaterial:
 	var name_: String = it.get("mat", mat)
 	if not FileAccess.file_exists(dir.path_join(name_ + "_alb.jpg")) and not FileAccess.file_exists(dir.path_join(name_ + "_alb.png")):
 		name_ = str(it["glb"]).get_file().get_basename()      # 扫描件的网格名后头多一截，贴图照文件名找
-	var key: String = "%s/%s|%s" % [dir, name_, [it.get("wet", 0.35), it.get("damp", 0), it.get("lift", 1.0), it.get("bump", 1.0), it.get("rough", 1.0), it.get("leaf", false), it.get("grime", 0), it.get("rope", 0), it.get("far", {}), it.get("grain", {}), it.get("plant", 0), it.get("moss", 0), it.get("sway", 1.0), it.get("through", 0.9)]]
+	var key: String = "%s/%s|%s" % [dir, name_, [it.get("wet", 0.35), it.get("damp", 0), it.get("lift", 1.0), it.get("bump", 1.0), it.get("rough", 1.0), it.get("leaf", false), it.get("grime", 0), it.get("rope", 0), it.get("far", {}), it.get("grain", {}), it.get("plant", 0), it.get("moss", 0), it.get("sway", 1.0), it.get("through", 0.9), it.get("clay", 0)]]
 	if skins.has(key):
 		return skins[key]
 	var m: ShaderMaterial = ShaderMaterial.new()
@@ -305,6 +317,12 @@ func _skin(it: Dictionary, mat: String) -> ShaderMaterial:
 	m.set_shader_parameter("lift", float(it.get("lift", 1.0)))
 	m.set_shader_parameter("bump", float(it.get("bump", 1.0)))
 	m.set_shader_parameter("rough_mul", float(it.get("rough", 1.0)))
+	if it.get("clay", 0):                                   # 没贴料子的灰模："clay": 0.2 = 一样深的灰，只看形和光
+		var plain: Image = Image.create(4, 4, false, Image.FORMAT_RGB8)
+		plain.fill(Color(float(it["clay"]), float(it["clay"]), float(it["clay"])).linear_to_srgb())
+		m.set_shader_parameter("albedo_tex", ImageTexture.create_from_image(plain))
+		m.set_shader_parameter("wet", 0.0)
+		m.set_shader_parameter("damp_map", 1.0)
 	var far: Dictionary = it.get("far", {})                 # 远处的自己带一层雾："far": {"haze": 0.12, "haze_foot": 0.28, "haze_from": -0.6, …}，名字照 surface.gdshaderinc
 	for k: String in far:
 		m.set_shader_parameter(k, float(far[k]))
@@ -598,7 +616,8 @@ func _lights() -> void:
 	add_child(halo)
 
 
-func _mist() -> void:
+## low：清单里的 "mist"，换掉贴着地的那一层雾（路底下是空的崖，雾得把整条沟灌满）。一块写成 [[正中], [长宽高], 多浓, 多白, 边上几米收干净, 团不团, 自己带的亮]，最后一个不写就是 0：背着光的山脚要人看得见，雾自己得亮一点
+func _mist(low: Array) -> void:
 	var n: FastNoiseLite = FastNoiseLite.new()
 	n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	n.frequency = 0.045
@@ -616,6 +635,7 @@ uniform float density = 0.02;
 uniform float bright = 1.0;
 uniform float soft = 6.0;
 uniform float clump = 0.6;
+uniform float own = 0.0;
 uniform vec3 grain = vec3(22.0, 9.0, 16.0);
 uniform sampler3D noise : repeat_enable, filter_linear, hint_default_white;
 vec4 dice(vec3 p) {
@@ -630,13 +650,17 @@ void fog() {
 	vec4 r = dice(WORLD_POSITION * 13.7 + fract(TIME * 7.13) * 91.0);
 	DENSITY = d + r.x / 1024.0;
 	ALBEDO = (vec3(d * bright) + r.yzw / vec3(2047.0, 2047.0, 1023.0)) / max(DENSITY, 0.0001) * step(0.0004, d);
+	EMISSION = vec3(own * d);
 }
 """
 	# 正中、长宽高、多浓、多白、边上几米收干净、团不团。最后那块是灯跟前的潮气（亭子里那一块），点灯才有，跟着灯走
-	for q: Array in [
-			[Vector3(0, 6.0, -52.0), Vector3(260, 40, 70), 0.0080, 0.66, 9.0, 0.35],
-			[Vector3(0, 0.2, -12.0), Vector3(260, 3.0, 13.0), 0.075, 0.9, 1.4, 0.55],
-			[Vector3(0, 0, 0), Vector3(14, 5.0, 6.1), 0.047, 0.86, 1.5, 0.35]]:
+	var all: Array = [[Vector3(0, 6.0, -52.0), Vector3(260, 40, 70), 0.0080, 0.66, 9.0, 0.35]]
+	if low.is_empty():
+		all.append([Vector3(0, 0.2, -12.0), Vector3(260, 3.0, 13.0), 0.075, 0.9, 1.4, 0.55])
+	for q: Array in low:
+		all.append([Vector3(q[0][0], q[0][1], q[0][2]), Vector3(q[1][0], q[1][1], q[1][2]), q[2], q[3], q[4], q[5], q[6] if q.size() > 6 else 0.0])
+	all.append([Vector3(0, 0, 0), Vector3(14, 5.0, 6.1), 0.047, 0.86, 1.5, 0.35])
+	for q: Array in all:
 		var v: FogVolume = FogVolume.new()
 		v.shape = RenderingServer.FOG_VOLUME_SHAPE_BOX
 		v.position = q[0]
@@ -645,6 +669,7 @@ void fog() {
 		fm.shader = sh
 		for i: int in 4:
 			fm.set_shader_parameter(["density", "bright", "soft", "clump"][i], q[2 + i])
+		fm.set_shader_parameter("own", q[6] if q.size() > 6 else 0.0)
 		fm.set_shader_parameter("noise", n3)
 		v.material = fm
 		add_child(v)

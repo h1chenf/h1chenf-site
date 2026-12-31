@@ -80,7 +80,7 @@ extern "C" float bump(float x, float z) { float y = 0.30f; for (; y > 0; y -= 0.
 extern "C" void ready() { PILE.clear(); toss(); settled_at(SETTLED, SETTLED_N); keep_in(1.08f, 0.62f); }
 extern "C" void prepare() {
 	if (form_only(base)) return;
-	PART = part_of;
+	WHICH_ROCK = part_of;
 	wear w;
 	w.seed = 23; w.cell = 0.0042f; w.fine = 0.0032f; w.fin = 0.0040f; w.soft = 1;
 	w.old = 60; w.old_lo = 0.005f; w.old_hi = 0.012f; w.leaf = 0.0010f; w.leaf_thick = 0.020f; w.crumb = 0.0010f; w.drizzle = 0.00001f;
