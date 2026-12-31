@@ -193,7 +193,7 @@ SETS = {
     'zc_brink_crib': dict(size=1024, rays=8, quiet=4.8, pieces=[brink('brink_crib', 9000, 4.6, 3.20)]),   # 装石头的木笼，散了，石头淌进水里
     'zc_brink_cobble': dict(size=1024, rays=8, quiet=4.8, pieces=[brink('brink_cobble', 11000, 5.2, 3.60)]),   # 一滩大圆石头，左后头高
     'zc_brink_clod': dict(size=1024, rays=8, quiet=4.8, pieces=[brink('brink_clod', 9000, 5, 3.30)]),   # 路根的土坎一块一块往外掰，缝里灌着水
-    'zc_brink_sod': dict(size=2048, rays=8, quiet=4.8, pieces=[brink('brink_sod', 11000, 8, 2.40)]),   # 一长条草皮从路根上探出来，当中一片耷拉进水里
+    'zc_brink_halves': dict(size=1024, rays=8, quiet=4.8, pieces=[brink('brink_halves', 10000, 4.8, 3.20)]),   # 一整块大石头裂成三瓣，缝两边的茬口还对得上
     'zc_brink_tufa': dict(size=1024, rays=8, quiet=4.8, pieces=[brink('brink_tufa', 9000, 5, 3.70)]),   # 石灰华：一个比一个低的浅池子
     'zc_brink_mire': dict(size=1024, rays=8, quiet=4.8, pieces=[brink('brink_mire', 9000, 5.4, 3.60)]),   # 牛下水踩出来的烂泥坡
     'zc_brink_tiles': dict(size=1024, rays=8, quiet=4.8, pieces=[brink('brink_tiles', 11000, 4.8, 3.10)]),   # 翻修屋顶倒下来的碎瓦
