@@ -38,7 +38,7 @@ template <int N> static inline float gully(const bend (&B)[N], v3 p, int s) {   
 }
 static inline float top_y(float x) {                                                // 顶上：左高右低，最宽那道沟的顶上是个豁口，水从那儿来
 	const float u = x + 0.10f * gn(V(x * 2.0f, 0.4f, 0.9f), 75);
-	return 5.16f - 0.12f * u + 0.18f * step01(-1.30f, -1.10f, u) - 0.46f * step01(0.56f, 0.26f, std::fabs(u + 0.44f)) - 0.34f * step01(1.05f, 1.20f, u);
+	return 5.20f - 0.10f * u - 0.50f * step01(0.66f, 0.24f, std::fabs(u + 0.42f)) - 0.34f * step01(1.05f, 1.20f, u);          // 左肩是一整块，别在豁口边上剩一小条，像根手指
 }
 static const layer LAY[] = {{0.92f, false}, {1.86f, false}, {1.92f, true}, {3.02f, false}, {3.98f, false}, {4.05f, true}, {40.0f, false}};
 static const float OUT[] = {0.40f, 0.34f, 0.24f, 0.46f, 0.30f, 0.18f, 0.44f};
@@ -51,14 +51,18 @@ static float face(v3 p, float b, int i) {
 // 卡在宽沟里的石头：从上头滚下来，上宽下窄，像个楔子，正好卡在沟收细的那道脖子上，两边的肩膀架在棱上；棱角磨钝了，面还是断开的面。上头又兜住几块小的
 static const v3 WEDGE = V(-0.50f, 3.02f, 0.16f);
 static float wedge(v3 p) {
-	const v3 q = into(p - WEDGE, 0.16f, 0.10f, -0.17f);
+	v3 q = into(p - WEDGE, 0.16f, 0.10f, -0.17f);
 	if (len(q) > 1.7f) return len(q) - 1.3f;
+	// 卡住的时候压裂了：一道缝从右上斜着劈到左下，右半边往下、往后沉了几公分。缝别横着，横着像张开的嘴
+	const float split = dot(q - V(0.13f, 0, 0), norm(V(0.88f, -0.46f, 0.10f))) + 0.045f * facets(V(q.x, q.y, 0.3f * q.z), 0.26f, 88);
+	if (split > 0) q = q + V(-0.010f, 0.062f, 0.050f);
 	static const struct { v3 n; float far; } W[] = {
-		{norm(V(0.10f, 1.0f, 0.14f)), 0.37f}, {norm(V(-0.52f, 0.84f, 0.10f)), 0.56f}, {norm(V(0.02f, -1.0f, 0.12f)), 0.50f}, {norm(V(-0.82f, -0.50f, 0.10f)), 0.56f}, {norm(V(0.76f, -0.62f, 0.08f)), 0.54f},
-		{norm(V(-0.96f, 0.20f, 0.05f)), 0.74f}, {norm(V(0.90f, 0.36f, 0.10f)), 0.76f}, {norm(V(0.10f, 0.14f, 1.0f)), 0.40f}, {norm(V(-0.24f, -0.66f, 0.72f)), 0.45f}, {norm(V(0.70f, 0.02f, 0.72f)), 0.60f}, {norm(V(-0.62f, 0.30f, 0.74f)), 0.58f}, {V(0, 0, -1), 0.56f}};
+		{norm(V(0.10f, 1.0f, 0.14f)), 0.37f}, {norm(V(-0.52f, 0.84f, 0.10f)), 0.56f}, {norm(V(0.02f, -1.0f, 0.12f)), 0.50f}, {norm(V(-0.82f, -0.50f, 0.10f)), 0.56f}, {norm(V(0.70f, -0.70f, 0.08f)), 0.50f},
+		{norm(V(-0.96f, 0.20f, 0.05f)), 0.74f}, {norm(V(0.98f, -0.10f, 0.14f)), 0.66f}, {norm(V(0.10f, 0.14f, 1.0f)), 0.40f}, {norm(V(-0.24f, -0.66f, 0.72f)), 0.45f}, {norm(V(0.70f, 0.02f, 0.72f)), 0.60f}, {norm(V(-0.62f, 0.30f, 0.74f)), 0.58f}, {V(0, 0, -1), 0.56f}};
 	const v3 w = q + V(gn(q * 1.6f, 81), gn(q * 1.6f + V(0, 9, 0), 82), gn(q * 1.6f + V(0, 0, 9), 83)) * 0.05f;
 	float d = -9.0f; for (const auto& k : W) d = d < -8.0f ? dot(w, k.n) - k.far : smax(d, dot(w, k.n) - k.far, 0.045f);
-	return d + 0.020f * facets(q * V(1, 1, 0.8f), 0.30f, 84) + 0.008f * facets(q, 0.10f, 85);
+	d += 0.011f * facets(q * V(1, 1, 0.8f), 0.34f, 84) + 0.006f * facets(q, 0.10f, 85);
+	return smax(d, 0.015f - std::fabs(split), 0.008f);
 }
 static const fallen JAM[] = {{{-0.06f, 3.47f, 0.06f}, {0.24f, 0.15f, 0.20f}, 0.60f, 0.20f, 0.20f, 32, 0.022f}, {{-0.62f, 3.54f, -0.04f}, {0.17f, 0.12f, 0.15f}, -0.40f, 0.10f, -0.34f, 33, 0.020f}, {{-0.34f, 3.47f, 0.16f}, {0.10f, 0.075f, 0.09f}, 0.40f, 0.0f, 0.24f, 34, 0.016f}, {{-0.86f, 3.44f, 0.14f}, {0.08f, 0.06f, 0.07f}, 0.90f, 0.0f, 0.14f, 35, 0.014f}};
 static float wall(v3 p) {
@@ -100,7 +104,7 @@ static float shape(v3 p) {
 	const float in = from_side(p, EDGE, b, 0.110f, 61);
 	d = trim(d, p, in, 0.70f, 1.75f);
 	d = std::fmax(d, -1.30f - p.z);
-	d = smax(d, (p.y - top_y(p.x) + 0.14f * facets(p * V(1, 0.4f, 1), 0.7f, 72)) * 0.9f, 0.04f);
+	d = smax(d, (p.y - top_y(p.x) + 0.14f * std::fmax(-0.10f, facets(p * V(1, 0.4f, 1), 0.7f, 72))) * 0.9f, 0.04f);          // 只往下崩，不往上长：往上长的会剩一根细尖
 	d = std::fmin(d, blocks_d(p));
 	const float ends = std::fmax(-2.34f - p.x, p.x - 2.48f + 0.12f * gn(V(p.z * 2.0f, 0.3f, 0.2f), 66));
 	d = smin(d, std::fmax((p.y - heap(p.x, p.z) - 0.02f * gn(p * 5.1f, 64)) * 0.9f, ends), 0.05f);

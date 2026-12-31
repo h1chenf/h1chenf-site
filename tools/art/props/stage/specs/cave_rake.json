@@ -1,0 +1,28 @@
+{
+ "land": {"water": -40.0, "water_z": [-0.6, 0.0], "mirror": 0.0},
+ "water": [],
+ "air": {"beams": [
+   {"from": [5.6, 10.6, 0.5], "to": [-0.5, 1.5, -2.2], "power": 6.6, "wide": 14.5, "shaft": 1.2, "gloss": 0.2, "soft": 0.7},
+   {"from": [-6.4, 3.4, 7.0], "to": [-4.4, 1.6, -1.6], "power": 0.5, "wide": 26, "soft": 1.0, "shaft": 0.0, "dry": true, "gloss": 0.2}
+  ], "beam": [2.4, -2.0], "haze": 0.04, "fog_z": [-6.0, 0.6], "low": 0.018, "spill": 0.7, "spill_fog": 0.5, "spill_far": 20.0, "spill_y": 2.4, "spill_gloss": 0.2},
+ "rocks": [
+  [0, 2.8, -5.4, 30, 14, 2.6, 5, 0.3],
+  [-13.4, 3.0, -2.6, 7, 14, 5, 4],
+  [0, -3.35, 0.0, 34, 5.4, 2.6, 7, 0.2],
+  [-0.5, 7.9, 1.5, 17, 6.6, 1.0, 11, 0.35]
+ ],
+ "items": [
+  {"glb": "@MODELS@/zc_cavefloor_crust.glb", "tex": "@TEX@", "at": [-8, 0, 0], "damp": 1, "wet": 0.25, "grain": {"tex": "@TEX@/zc_grain_dark_rock_02.png", "tile": 2.0, "bump": 0.6, "tone": 0.5}, "flip": true},
+  {"glb": "@MODELS@/zc_cavefloor_spall.glb", "tex": "@TEX@", "at": [-4, 0, 0], "damp": 1, "wet": 0.25, "grain": {"tex": "@TEX@/zc_grain_dark_rock_02.png", "tile": 2.0, "bump": 0.6, "tone": 0.5}, "flip": true},
+  {"glb": "@MODELS@/zc_cavefloor_crust.glb", "tex": "@TEX@", "at": [0, 0, 0], "damp": 1, "wet": 0.25, "grain": {"tex": "@TEX@/zc_grain_dark_rock_02.png", "tile": 2.0, "bump": 0.6, "tone": 0.5}},
+  {"glb": "@MODELS@/zc_cavefloor_spall.glb", "tex": "@TEX@", "at": [4, 0, 0], "damp": 1, "wet": 0.25, "grain": {"tex": "@TEX@/zc_grain_dark_rock_02.png", "tile": 2.0, "bump": 0.6, "tone": 0.5}},
+  {"glb": "@MODELS@/zc_cavefloor_crust.glb", "tex": "@TEX@", "at": [8, 0, 0], "damp": 1, "wet": 0.25, "grain": {"tex": "@TEX@/zc_grain_dark_rock_02.png", "tile": 2.0, "bump": 0.6, "tone": 0.5}, "flip": true},
+  {"glb": "@MODELS@/zc_cavewall_post.glb", "tex": "@TEX@", "at": [-6.9, 0, -2.55], "damp": 1, "wet": 0.35, "grain": {"tex": "@TEX@/zc_grain_dark_rock_02.png", "tile": 2.0, "bump": 0.6, "tone": 0.5}, "flip": true},
+  {"glb": "@MODELS@/zc_cavewall_flute.glb", "tex": "@TEX@", "at": [-3.2, 0, -2.55], "damp": 1, "wet": 0.35, "grain": {"tex": "@TEX@/zc_grain_dark_rock_02.png", "tile": 2.0, "bump": 0.6, "tone": 0.5}},
+  {"glb": "@MODELS@/zc_cavewall_socket.glb", "tex": "@TEX@", "at": [0.6, 0, -2.55], "damp": 1, "wet": 0.35, "grain": {"tex": "@TEX@/zc_grain_dark_rock_02.png", "tile": 2.0, "bump": 0.6, "tone": 0.5}},
+  {"glb": "@MODELS@/zc_cavewall_fall.glb", "tex": "@TEX@", "at": [4.4, 0, -2.55], "damp": 1, "wet": 0.35, "grain": {"tex": "@TEX@/zc_grain_dark_rock_02.png", "tile": 2.0, "bump": 0.6, "tone": 0.5}, "flip": true}
+ ],
+ "shots": [
+  {"name": "rake_near", "view": 6.0, "at": [-1.0, 0, 0], "hero": [-0.3, 0.0], "foot": 0.17}
+ ]
+}

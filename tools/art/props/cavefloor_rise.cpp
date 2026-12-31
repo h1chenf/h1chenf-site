@@ -17,7 +17,7 @@ static inline float slope_(float x) { return x > -1.5f && x < 1.5f ? 1.077f : 1.
 static inline float path_z(float x) { return -0.10f + 0.27f * std::sin(1.9f * x + 0.5f) * step01(2.0f, 1.3f, std::fabs(x)) + 0.05f * gn(V(x * 1.4f, 0.3f, 0.7f), 45); }          // 槽心：弯着走
 // ---------------- 一级一级的岩层 ----------------
 struct step_ { float x, y, skew, f; };                                               // 这一级从哪儿开始、面有多高、沿儿斜多少、前头断在哪
-static const step_ ST[] = {{-9.0f, 0.005f, 0.0f, 1.50f}, {-1.56f, 0.175f, 0.22f, 1.45f}, {-1.14f, 0.290f, -0.30f, 1.42f}, {-0.84f, 0.520f, 0.16f, 1.34f}, {-0.28f, 0.625f, -0.24f, 1.30f}, {0.00f, 0.860f, 0.34f, 1.20f}, {0.56f, 1.030f, -0.20f, 1.14f}, {0.98f, 1.205f, 0.14f, 1.06f}};
+static const step_ ST[] = {{-9.0f, 0.005f, 0.0f, 0.86f}, {-1.56f, 0.175f, 0.22f, 1.45f}, {-1.14f, 0.290f, -0.30f, 1.42f}, {-0.84f, 0.520f, 0.16f, 1.34f}, {-0.28f, 0.625f, -0.24f, 1.30f}, {0.00f, 0.860f, 0.34f, 1.20f}, {0.56f, 1.030f, -0.20f, 1.14f}, {0.98f, 1.205f, 0.14f, 1.06f}};
 static const int STEPS = 8;
 // 后头的石头比路高一两级（同一层早一截就出来了），前头的低一截，不挡脚；左右两头收回来，好接别的
 static inline float riser_x(float z, int i) {
@@ -36,12 +36,13 @@ static float ledges(v3 p) {
 		const float top = (p.y - s.y - 0.012f * gn(V(p.x * 2.2f, i * 1.3f, p.z * 1.6f), 51) + 0.020f * step01(0.10f, 0.125f, gn(V(p.x * 1.2f + i, 0.4f, p.z * 1.4f), 53) + 0.3f * gn(V(p.x * 4.6f, 0.4f, p.z * 4.6f), 54)) - 0.03f * (p.x - s.x) * (i ? 0.4f : 0.0f) * step01(0.0f, 0.4f, std::fabs(p.x - 2.0f))) * 0.95f;
 		d = std::fmin(d, smax(smax(side, front, 0.016f), top, 0.010f));
 	}
-	return d;
+	// 左头的前沿矮下去一级，跟平地那两样的前沿差不多高，接起来不露切面
+	return std::fmin(d, smax((p.z - 1.44f - 0.10f * gn(V(p.x * 1.4f, 0.7f, 2.6f), 48) - 0.05f * facets(p * V(1, 0.8f, 1), 0.34f, 74) - 0.045f * st) * 0.85f, (p.y + 0.20f + 0.05f * step01(1.08f, 1.16f, p.z + 0.10f * gn(V(p.x * 2.1f, 0.2f, 1.4f), 50)) - 0.012f * gn(V(p.x * 2.2f, 4.3f, p.z * 1.6f), 51)) * 0.95f, 0.012f));
 }
 static inline float gutter(float x, float z) { const float a = std::fabs(z - path_z(x)) / 0.47f; return walk(x) - 0.014f + 0.060f * a * a + 0.42f * std::pow(std::fmax(a - 0.62f, 0.0f), 1.6f) + 0.008f * gn(V(x * 2.4f, 0.3f, z * 2.4f), 57); }          // 踩出来的槽：底是平的，两边圆着上来
 static float rear(v3 p) {                                                          // 最后头：没踩过的老石头，几块高的，不排成一条
 	if (p.z > -0.35f) return 9.0f;
-	static const fallen H[] = {{{-1.52f, 0.22f, -1.14f}, {0.46f, 0.30f, 0.32f}, 0.16f, 0.10f, 0.12f, 81, 0.020f}, {{-0.16f, 0.86f, -1.18f}, {0.40f, 0.34f, 0.30f}, -0.42f, 0.10f, 0.20f, 82, 0.022f}, {{0.86f, 1.24f, -1.20f}, {0.30f, 0.18f, 0.24f}, 0.30f, 0.08f, -0.16f, 84, 0.016f}, {{1.60f, 1.36f, -1.14f}, {0.50f, 0.24f, 0.30f}, 0.24f, 0.12f, 0.10f, 86, 0.022f}};
+	static const fallen H[] = {{{-1.46f, 0.22f, -1.14f}, {0.46f, 0.30f, 0.32f}, 0.16f, 0.10f, 0.12f, 81, 0.020f}, {{-0.16f, 0.86f, -1.18f}, {0.40f, 0.34f, 0.30f}, -0.42f, 0.10f, 0.20f, 82, 0.022f}, {{0.66f, 1.22f, -1.20f}, {0.30f, 0.18f, 0.24f}, 0.30f, 0.08f, -0.16f, 84, 0.016f}, {{1.36f, 1.36f, -1.14f}, {0.48f, 0.24f, 0.30f}, 0.24f, 0.12f, 0.10f, 86, 0.022f}};
 	float d = 9.0f; for (const fallen& f : H) d = std::fmin(d, crag(p, f));
 	return d;
 }
@@ -51,10 +52,10 @@ static float land(v3 p) {
 	if (off < 0.2f && p.y < walk(p.x) + 0.55f) d = smax(d, std::fmin(g, -off), 0.030f);                       // 磨掉
 	const float a = std::fabs(p.z - path_z(p.x)) / 0.47f;
 	d = smin(d, std::fmax((p.y - walk(p.x) + 0.020f + 0.045f * a * a - 0.006f * gn(V(p.x * 5.0f, 0.3f, p.z * 5.0f), 67)) / slope_(p.x), std::fabs(p.z - path_z(p.x)) - 0.62f), 0.020f);          // 台阶根上踩实的土
-	if (p.y < walk(p.x) + 0.3f) d = std::fmin(d, scree(p, 0.026f, 313, [](float x, float z) { return std::fabs(x) > 1.92f ? 0.0f : 0.55f * step01(0.36f, 0.50f, std::fabs(z - path_z(x))) * step01(1.05f, 0.85f, z); }, [](float x, float z) { float y = 0.005f; for (int i = 1; i < STEPS && x > riser_x(z, i); i++) y = ST[i].y; return std::fmin(y, std::fmax(gutter(x, z), walk(x) - 0.02f)); }));
+	if (p.y < walk(p.x) + 0.3f) d = std::fmin(d, scree(p, 0.026f, 313, [](float x, float z) { return std::fabs(x) > 1.92f ? 0.0f : 0.55f * step01(0.36f, 0.50f, std::fabs(z - path_z(x))) * step01(1.05f, 0.85f, z); }, [](float x, float z) { float y = z > 0.70f ? -0.20f : 0.005f; for (int i = 1; i < STEPS && x > riser_x(z, i); i++) y = ST[i].y; return std::fmin(y, std::fmax(gutter(x, z), walk(x) - 0.02f)); }));
 	return smax(d, (p.z - 1.74f + 0.30f * std::fmax(walk(p.x) - 0.60f - p.y, 0.0f)) * 0.9f, 0.012f);
 }
-#define FALLS {{-1.02f, 0.36f, -0.62f}, {0.15f, 0.09f, 0.11f}, 0.4f, 0.16f, 0.20f, 41, 0.012f}, {{0.24f, 0.60f, 0.84f}, {0.15f, 0.09f, 0.11f}, -0.5f, 0.10f, -0.12f, 42, 0.012f}, {{-1.62f, 0.05f, 0.92f}, {0.17f, 0.10f, 0.13f}, 0.8f, 0.14f, 0.12f, 43, 0.012f}, {{-0.66f, 0.27f, 1.12f}, {0.11f, 0.06f, 0.08f}, 0.3f, 0.10f, 0.16f, 44, 0.010f}
+#define FALLS {{-1.02f, 0.36f, -0.62f}, {0.15f, 0.09f, 0.11f}, 0.4f, 0.16f, 0.20f, 41, 0.012f}, {{0.24f, 0.60f, 0.84f}, {0.15f, 0.09f, 0.11f}, -0.5f, 0.10f, -0.12f, 42, 0.012f}, {{-1.60f, -0.14f, 1.02f}, {0.17f, 0.10f, 0.13f}, 0.8f, 0.14f, 0.12f, 43, 0.012f}, {{-0.66f, 0.27f, 1.12f}, {0.11f, 0.06f, 0.08f}, 0.3f, 0.10f, 0.16f, 44, 0.010f}
 static inline float worn_(v3 p) { return step01(0.50f, 0.26f, std::fabs(p.z - path_z(p.x))) * step01(0.12f, 0.03f, std::fabs(p.y - walk(p.x))); }
 #define EDGY(p) (1.0f - 0.85f * worn_(p))
 #define WORN(p) worn_(p)

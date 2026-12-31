@@ -49,7 +49,7 @@ static float flow_(v3 p, on_mite* at) {
 		const float w = a * M / 6.2831853f + 1.20f * gn(V(ca * 2.4f, p.y * 0.8f + i * 3.0f, sa * 2.4f), 975) + 0.28f * gn(V(ca * 5.0f, p.y * 2.8f + i * 3.0f, sa * 5.0f), 976) + rnd1(i, 977);
 		float bowl; int j; const float groove = flute(w, M, s, &bowl, &j) * 0.92f * 6.2831853f * b.r1 / M * (1.0f - 0.85f * thin_out), luck = rnd1(j, s + 10);
 		// 垂下来的尖：多数只冒个头，几根长的；有的断了，露个平茬
-		const bool snapped_ = i == 1 && rnd1(j, s + 11) < 0.30f; const float thin_ = std::pow(1.0f - bowl, i == 1 ? 3.0f : 2.2f);
+		const bool snapped_ = i == 1 && rnd1(j, s + 11) < 0.30f; const float thin_ = std::pow(std::fmax(1.0f - bowl, 0.0f), i == 1 ? 3.0f : 2.2f);
 		const float tooth = i != 1 ? 0.16f * luck : snapped_ ? 0.14f : luck < 0.40f ? 0.04f : luck < 0.65f ? 0.18f : luck < 0.85f ? 0.36f : 0.56f, rib = snapped_ ? std::fmin(1.0f, 2.6f * thin_) : thin_;
 		const float end = b.rim + b.tilt * es + 0.24f * gn(V(ca * 2.2f, i * 2.1f, sa * 2.2f), 978) + 0.10f * gn(V(ca * 6.0f, i * 2.1f, sa * 6.0f), 982) - tooth * rib, up = melts ? 0.6f * (1.0f - low) + 0.2f : p.y - end, v = sat((b.top - p.y) / (b.top - b.rim));
 		const float bank = 0.026f * strata(p.y + 0.08f * gn(V(ca * 2.0f, 0.2f, sa * 2.0f + i), 980), V(ca * 2.0f, 0, sa * 2.0f), 0.21f, 981 + i, 0.8f);

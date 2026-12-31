@@ -1,8 +1,9 @@
-// 洞壁·揭起来的石皮：一整面平整的石头，外头那一层从底下掀开了，一拃多厚、三米多宽，还挂在人头顶上。掀开的边从左下往右上斜着上去，
-// 二十多度，一截一截都是断茬；边离墙半米，底下一道黑的空。当中缺了一块，摔在脚前头，碎成几片，还挨着。
+// 洞壁·揭起来的石皮：一整面平整的石头，外头那一层从底下掀开了，一拃多厚、三米多宽，还挂在人头顶上。掀开的边从左上往右下斜着下来，
+// 二十多度，一截一截都是断茬；边离墙半米，底下一道黑的空。光从右后上方来，边往右下走，底下那道空才背着光、才是黑的。
+// 当中缺了一块，摔在脚前头，碎成几片，还挨着。下头这些数是照镜子里的样子写的（左右反着），最后一步 mir() 翻过来。
 // 早晚要整张掉下来，人从底下走要快一点。五米宽、五米半高。
 #include "core.hpp"
-static const box BOX = {{-2.90f, -0.34f, -1.50f}, {2.80f, 5.62f, 1.60f}};
+static const box BOX = {{-2.80f, -0.34f, -1.50f}, {2.90f, 5.62f, 1.60f}};
 #include "erode.hpp"
 #include "cave.hpp"
 #include "cave_wall.hpp"
@@ -11,7 +12,8 @@ static const box BOX = {{-2.90f, -0.34f, -1.50f}, {2.80f, 5.62f, 1.60f}};
 #include "cave_scan.hpp"
 
 static const float DIP = -0.150f;                                                  // 岩层左低右高八九度
-static float bed(v3 p) { return p.y + DIP * p.x - 0.04f * p.z + 0.07f * gn(p * 0.5f, 71) + 0.018f * gn(p * 1.9f, 72); }
+static inline v3 mir(v3 p) { p.x = -p.x; return p; }
+static float bed0(v3 p) { return p.y + DIP * p.x - 0.04f * p.z + 0.07f * gn(p * 0.5f, 71) + 0.018f * gn(p * 1.9f, 72); }
 static const span EDGE[] = {{-0.30f, -2.30f, 2.50f}, {0.50f, -2.38f, 2.40f}, {1.20f, -2.20f, 2.12f}, {1.90f, -2.30f, 2.20f}, {2.60f, -1.98f, 1.94f}, {3.40f, -2.06f, 2.14f}, {4.10f, -1.72f, 2.22f}, {4.80f, -1.84f, 1.98f}, {5.60f, -1.60f, 2.04f}};
 static inline float top_y(float x) {
 	const float u = x + 0.10f * gn(V(x * 2.0f, 0.4f, 0.9f), 75);
@@ -37,11 +39,19 @@ static inline float lift(float in, float x) {                                   
 	const float g = 0.40f + 0.60f * step01(2.3f, -1.4f, x), u = std::fmax(in, 0.0f) / 1.25f;
 	return 0.50f * g / (1.0f + u * u * (1.0f + 2.2f * u));
 }
+// 裂开时一停一停的印子：从石皮撕开的那一头（左边，翘得最高）往外散。离那头近的密，越远越稀，一道比一道浅；两道断过，当中有一大截干脆没有
+static float arrest(v3 p) {
+	const float cx = p.x + 2.30f, cy = p.y - 1.62f, r = std::hypot(cx, 0.86f * cy) + 0.11f * gn(p * V(0.9f, 0.9f, 0.2f), 31) + 0.030f * gn(p * V(2.6f, 2.6f, 0.4f), 32), turn = std::atan2(cy, cx) + 0.10f * gn(p * 1.3f, 35);
+	static const float R[] = {0.0f, 0.40f, 0.52f, 0.82f, 1.14f, 1.62f, 2.80f, 3.90f, 9.0f}, HIGH[] = {0.80f, 0.40f, 1.15f, 0.70f, 0.95f, 0.65f, 0.50f, 0.0f};
+	int k = 0; while (k < 6 && r > R[k + 1]) k++;
+	const float gone = k == 3 ? step01(0.10f, 0.20f, std::fabs(turn + 0.98f)) : k == 5 ? step01(0.15f, 0.27f, std::fabs(turn + 0.66f)) : k == 6 ? step01(-0.60f, -0.42f, turn) : 1.0f;          // 断两处；最外头那道只剩上半截
+	const float in = R[k + 1] - r, long_ = std::fmin(R[k + 1] - R[k], 0.55f);
+	return k < 6 || in < long_ ? HIGH[k] * gone * (in < 0.050f ? in / 0.050f : std::fmax(0.0f, 1.0f - (in - 0.050f) / long_)) : 0.0f;          // 往外慢慢鼓起来，到头一道坎落下去
+}
 static float wall(v3 p) {
 	const v3 w = p + V(gn(p * 0.9f, 1), 0.3f * gn(p * 0.9f + V(31, 0, 0), 2), 0) * 0.07f;
-	const float b = bed(w), r0 = std::hypot(p.x + 2.9f, p.y - 0.2f) + 0.10f * gn(p * 1.1f, 31);               // 裂开时一停一停的印子：从左下角一圈圈推过去
-	const float q = r0 / 0.46f, k = std::floor(q), u = q - k, ring = (0.45f + 0.75f * rnd1((int)k, 33)) * (u < 0.86f ? u / 0.86f : (1.0f - u) / 0.14f);
-	const shard s = shards(w.x, b, -3.2f, -0.6f, 3.2f, 6.2f, 3, 59, 0.30f, -DIP, [](float, float, float a, float h) { return step01(3.0f, 1.5f, std::fmin(a, h)) * 0.90f + 0.10f; });
+	const float b = bed0(w), ring = arrest(p);
+	const shard s = shards(w.x, b, -3.2f, -0.6f, 3.2f, 6.2f, 2, 59, 0.30f, -DIP, [](float, float, float a, float h) { return step01(3.0f, 1.5f, std::fmin(a, h)) * 0.90f + 0.10f; });
 	const float r = shard_out(s, w.x, b, 0.08f, 0.16f, 0.12f, 0.005f);
 	return (p.z - under_z(p) - r - 0.022f * ring * step01(0.2f, 0.8f, p.y) + 0.030f * std::fmax(0.0f, facets(V(p.x * 0.8f, p.y, 0.3f), 1.30f, 34))) * 0.92f;
 }
@@ -84,8 +94,10 @@ static const fallen B[] = {
 };
 static float blocks_d(v3 p) { float d = 9.0f; for (const fallen& k : B) d = std::fmin(d, fallen_d(p, k)); return d; }
 static inline float heap(float x, float z) { return 0.05f + 0.20f * step01(0.70f, 0.10f, z) * (0.6f + 0.6f * gn(V(x * 0.8f, 0.3f, 0.4f), 62)) - 0.42f * step01(0.95f, 1.45f, z + 0.16f * gn(V(x * 1.1f, 0.3f, 0.6f), 65)) + 0.04f * gn(V(x * 1.7f, 0.2f, z * 1.7f), 63); }
+static float bed(v3 p) { return bed0(mir(p)); }
 static float shape(v3 p) {
-	const float b = bed(p);
+	p = mir(p);
+	const float b = bed0(p);
 	float d = std::fmin(wall(p), std::fmin(flake(p), over(p)));
 	const float in = from_side(p, EDGE, b, 0.110f, 61);
 	d = trim(d, p, in, 0.55f, 1.65f);
@@ -98,7 +110,7 @@ static float shape(v3 p) {
 	if (p.y < 0.5f) d = std::fmin(d, scree(p, 0.036f, 323, [](float x, float z) { return 0.6f * step01(-2.2f, -2.0f, x) * step01(2.4f, 2.1f, x) * (0.35f + 0.65f * bell(x + 0.5f, 1.2f)) * step01(1.42f, 1.1f, z); }, heap));
 	return d;
 }
-static v3 turned(v3 p, v3& n) { return blocks_d(p) < 0.03f ? follow(B, p, n) : facing(p, n); }
+static v3 turned(v3 p, v3& n) { p = mir(p); n = mir(n); return blocks_d(p) < 0.03f ? follow(B, p, n) : facing(p, n); }
 static const coat& MAIN() { static const coat c("marble_cliff_05", 0.90f, 0.62f, -11.0f, 4.4f, 5.1f); return c; }          // 跟洞口、崖壁同一张，取另一处
 static const coat& FINE() { static const coat c("rock_face_03", 0.28f, 0.95f, 5.0f, 9.2f, 4.9f, 0.9f, 0.45f); return c; }
 static float grit(v3 p) { return mix(0.60f, 1.0f, step01(-0.12f, 0.22f, gn(p * 0.6f, 93))); }
@@ -120,11 +132,11 @@ extern "C" void prepare() {
 // ==== 往下只管细处和颜色，改了不用重新淋雨 ====
 static float body(v3 p) { return G.at(p); }
 // 新崩开的断面：石皮的边，和它后头那片刚露出来的墙
-static float fresh(v3 p) { const float in = above(RIM, p.x, p.y); return 0.65f * step01(-0.45f, -0.10f, in) * step01(0.45f, 0.20f, in) * step01(-0.15f, 0.20f, gn(p * 0.9f + V(0, 9, 4), 91)); }
-static const crack CRACK[] = {{norm(V(0.80f, 0.55f, 0.1f)), 1.30f, 0.05f, 0.9f, 141}, {norm(V(0.90f, -0.20f, 0.3f)), -0.60f, 0.06f, 0.6f, 145}};
+static float fresh(v3 p) { const float in = above(RIM, -p.x, p.y); return 0.65f * step01(-0.45f, -0.10f, in) * step01(0.45f, 0.20f, in) * step01(-0.15f, 0.20f, gn(p * 0.9f + V(0, 9, 4), 91)); }
+static const crack CRACK[] = {{norm(V(-0.80f, 0.55f, 0.1f)), 1.30f, 0.05f, 0.9f, 141}, {norm(V(-0.90f, -0.20f, 0.3f)), -0.60f, 0.06f, 0.6f, 145}};
 static const seam SEAM[] = {{0.92f, 0.018f, 0.016f, 171}};
 static const float LOW = 0.25f;
-static const inkline INK[] = {{1, 1.10f, 0.10f, 4.60f, 1.6f, 1}, {1, 0.80f, 0.04f, 4.50f, 2.2f, 2}, {1, -1.30f, 0.06f, 4.30f, 2.0f, 3}};
+static const inkline INK[] = {{1, -1.10f, 0.10f, 4.60f, 1.6f, 1}, {1, -0.80f, 0.04f, 4.50f, 2.2f, 2}, {1, 1.30f, 0.06f, 4.30f, 2.0f, 3}};
 static float crown(v3 p) { return 0.0f; }
 static float sore(v3 p) { return 0.0f; }
 static float seep(v3 p, v3 n, float flow) {

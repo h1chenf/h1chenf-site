@@ -47,7 +47,7 @@ static float bells(v3 p, on_mite* at = nullptr) {
 		const float luck = rnd1(near_, s + 10);
 		// 垂下来的尖：多数只冒个头，几根长的，长短差得多；有的断了，露个平茬
 		const bool last = i == BELLS - 1, snapped_ = last && rnd1(near_, s + 11) < 0.34f;
-		const float tooth = !last ? 0.20f * sqr(luck) : snapped_ ? 0.16f : luck < 0.50f ? 0.03f : luck < 0.72f ? 0.13f : luck < 0.88f ? 0.34f : 0.66f, thin_ = std::pow(1.0f - bowl, !last ? 2.1f : 4.6f), rib = snapped_ ? std::fmin(1.0f, 2.6f * thin_) : thin_;
+		const float tooth = !last ? 0.20f * sqr(luck) : snapped_ ? 0.16f : luck < 0.50f ? 0.03f : luck < 0.72f ? 0.13f : luck < 0.88f ? 0.34f : 0.66f, thin_ = std::pow(std::fmax(1.0f - bowl, 0.0f), !last ? 2.1f : 4.6f), rib = snapped_ ? std::fmin(1.0f, 2.6f * thin_) : thin_;
 		const float end = b.rim + (last ? lip3(ex) : b.tilt * ex) + 0.24f * gn(V(ca * 2.2f, i * 2.1f, sa * 2.2f), 953) + 0.13f * gn(V(ca * 6.0f, i * 2.1f, sa * 6.0f), 954) - tooth * rib + 0.018f * bowl;
 		const float up = p.y - end, v = sat((b.top - p.y) / (b.top - b.rim));
 		// 肩膀：水先摊平了再往下掉，一层一个肩；身上还有淌出来的一道道横的小坎

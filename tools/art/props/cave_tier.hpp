@@ -26,7 +26,7 @@ template <int N> static float tier_d(v3 q, const tier (&T)[N], float top, float 
 		const int M = t.flutes, s = seed + 20 + i;
 		const float w = a * M / 6.2831853f + 0.85f * gn(V(ca * 1.1f, q.y * 0.7f + i * 3.0f, sa * 1.1f + seed), 851) + 0.20f * gn(V(ca * 2.0f, q.y * 3.4f + i * 3.0f, sa * 2.0f + seed), 852) + rnd1(i, seed);
 		float bowl; int near_; const float groove = flute(w, M, s, &bowl, &near_);
-		const float end = t.y + ragged * (0.34f * gn(V(ca * 1.1f, i * 2.1f, sa * 1.1f + seed), 853) + 0.16f * gn(V(ca * 2.8f, i * 2.1f, sa * 2.8f + seed), 854) - 0.30f * sqr(rnd1(near_, s + 10)) * std::pow(1.0f - bowl, 1.6f) + 0.07f * bowl);
+		const float end = t.y + ragged * (0.34f * gn(V(ca * 1.1f, i * 2.1f, sa * 1.1f + seed), 853) + 0.16f * gn(V(ca * 2.8f, i * 2.1f, sa * 2.8f + seed), 854) - 0.30f * sqr(rnd1(near_, s + 10)) * std::pow(std::fmax(1.0f - bowl, 0.0f), 1.6f) + 0.07f * bowl);
 		const float up = q.y - end;
 		float R = t.r * (1.0f + fan * sqr(sat((q.y - top + 1.0f) / 1.0f)) + 0.10f * gn(V(ca * 1.2f, q.y * 1.9f, sa * 1.2f + i + seed), 855) + 0.045f * gn(V(ca * 2.4f, q.y * 5.5f, sa * 2.4f + i + seed), 856));
 		R *= (1.0f - groove) * mix(i ? 0.80f : 1.0f, 1.0f, step01(-0.05f, 0.42f * ragged, up));

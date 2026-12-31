@@ -10,6 +10,12 @@ static const box BOX = {{-2.86f, -0.34f, -1.50f}, {2.80f, 5.62f, 1.62f}};
 #define SQUASH 0.25f
 #include "cave_scan.hpp"
 
+#ifndef SEED_S
+#define SEED_S 127                                                                 // 裂缝怎么分、大面怎么折：换个数就换一副
+#endif
+#ifndef SEED_P
+#define SEED_P 107
+#endif
 static const float DIP = 0.135f;                                                   // 岩层右低左高七八度，不是一条条平行的直线
 static float bed(v3 p) { return p.y + DIP * p.x - 0.04f * p.z + 0.17f * gn(p * V(0.42f, 0.30f, 0.4f), 71) + 0.022f * gn(p * 1.9f, 72); }
 static const span EDGE[] = {{-0.30f, -2.50f, 2.30f}, {0.45f, -2.42f, 2.36f}, {1.10f, -2.20f, 2.20f}, {1.90f, -2.32f, 2.42f}, {2.60f, -2.02f, 2.22f}, {3.30f, -2.12f, 2.34f}, {4.00f, -1.76f, 2.02f}, {4.70f, -1.88f, 2.14f}, {5.60f, -1.66f, 1.90f}};
@@ -17,16 +23,18 @@ static inline float top_y(float x) { const float u = x + 0.10f * gn(V(x * 2.0f, 
 static const layer LAY[] = {{0.74f, false}, {1.36f, false}, {3.52f, false}, {3.62f, true}, {40.0f, false}};
 static const float OUT[] = {-0.04f, -0.16f, 0.10f, -0.16f, 0.36f};
 // 一整面石头不是平的：一大片一大片各朝各的，片和片之间一道折
-static inline float planes(v3 p) { return 0.18f * facets(V(p.x, 0.9f * p.y, 0.25f * p.z), 1.70f, 91) + 0.012f * facets(V(p.x, p.y, 0.25f * p.z), 0.62f, 92); }
+static inline float planes(v3 p, float near_) { return 0.18f * facets(V(p.x, 0.9f * p.y, 0.25f * p.z), 1.70f, SEED_P) + (near_ > 0.0f ? 0.026f * near_ * facets(V(p.x, p.y, 0.25f * p.z), 0.50f, 92) : 0.0f); }
+// 细缝都往掉了块的那个窝边上归：窝边上碎，一米往外是整块的光面；掉下来那块的当中也是整的
+static inline float torn_(float x, float y) { return step01(0.85f, 0.15f, std::fabs(std::hypot(x - 0.62f, 1.05f * (y - 2.72f)) - 0.98f)); }
 static float wall0(v3 p) {                                                         // 石壁，那块还没掉的时候
 	const v3 w = p + V(gn(p * 0.9f, 1), 0.3f * gn(p * 0.9f + V(31, 0, 0), 2), 0) * 0.07f;
 	const float b = bed(w);
-	const shard s = shards(w.x, b, -3.3f, -0.7f, 3.3f, 6.3f, 4, 101, 0.30f, -DIP, [](float, float, float a, float h) { return step01(2.8f, 1.4f, std::fmin(a, h)) * 0.92f + 0.08f; });
-	const float r = shard_out(s, w.x, b, 0.16f, 0.24f, 0.16f, 0.010f);
+	const shard s = shards(w.x, b, -3.3f, -0.7f, 3.3f, 6.3f, 5, SEED_S, 0.30f, -DIP, [](float x, float y, float a, float h) { return std::fmin(a, h) > 2.7f ? 0.04f : mix(0.98f, 0.35f, torn_(x, y)); });
+	const float near_ = torn_(w.x, w.y), r = shard_out(s, w.x, b, 0.16f, 0.24f, 0.16f, (0.003f + 0.030f * near_) * mix(0.15f, 1.5f, step01(-0.30f, 0.35f, gn(V(w.x * 1.4f, b * 1.4f, 0.7f), 93))));          // 缝有宽有窄，走着走着就没了
 	return pile(b, LAY, [&](int i) {
 		const float wide = 2.2f + 1.4f * rnd1(i, 281), u = (w.x + (rnd1(i, 286) < 0.5f ? 0.55f : -0.65f) * (b - 2.5f) + 0.10f * gn(V(w.x * 2.0f, b * 2.0f, 0.4f), 82)) / wide + 3.3f * i;
 		const int k = (int)std::floor(u);
-		return (p.z - OUT[i] - (LAY[i].soft ? 0.3f : 1.0f) * (0.20f * (rnd1(k, 284 + i * 7) - 0.5f) + 0.22f * (rnd1(k, 285 + i * 7) - 0.5f) * (u - k - 0.5f)) - 0.7f * r - planes(w)) * 0.88f;
+		return (p.z - OUT[i] - (LAY[i].soft ? 0.3f : 1.0f) * (0.20f * (rnd1(k, 284 + i * 7) - 0.5f) + 0.22f * (rnd1(k, 285 + i * 7) - 0.5f) * (u - k - 0.5f)) - 0.7f * r - planes(w, near_)) * 0.88f;
 	});
 }
 // ---------------- 掉下来的那块：左右两道裂缝往里往下收，顶上是层面，后头断在一个斜面上 ----------------

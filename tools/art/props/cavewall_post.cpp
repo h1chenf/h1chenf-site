@@ -12,16 +12,24 @@ static const box BOX = {{-2.80f, -0.34f, -1.40f}, {2.86f, 5.60f, 1.50f}};
 #define SQUASH 0.25f
 #include "cave_scan.hpp"
 
+#ifndef SEED_S
+#define SEED_S 137                                                                 // 裂缝怎么分、大面怎么折：换个数就换一副
+#endif
+#ifndef SEED_P
+#define SEED_P 197
+#endif
 static const float DIP = -0.105f;                                                  // 岩层左低右高六度，跟那道断口交着
 static float bed0(v3 p) { return p.y + DIP * p.x - 0.04f * p.z + 0.16f * gn(p * V(0.42f, 0.30f, 0.4f), 71) + 0.022f * gn(p * 1.9f, 72); }
 // 一整面石头不是平的：一大片一大片各朝各的，片和片之间一道折
-static inline float planes(v3 p) { return 0.17f * facets(V(p.x, 0.9f * p.y, 0.25f * p.z), 1.65f, 191) + 0.030f * facets(V(p.x, p.y, 0.25f * p.z), 0.60f, 192); }
+static inline float planes(v3 p, float near_) { return 0.17f * facets(V(p.x, 0.9f * p.y, 0.25f * p.z), 1.65f, SEED_P) + (near_ > 0.0f ? 0.034f * near_ * facets(V(p.x, p.y, 0.25f * p.z), 0.52f, 192) : 0.0f); }
 // ---------------- 那道斜着的断 ----------------
-static const v3 CUT_N = norm(V(0.60f, 0.74f, 0.55f)), CUT_AT = V(0.24f, 2.30f, 0.34f), SLIP = V(0.380f, -0.340f, 0.043f);         // 上半边顺着断面滑到这儿。断面朝前头仰着，底下那截的断口从前头看得见
+static const v3 CUT_N = norm(V(0.60f, 0.74f, 0.55f)), CUT_AT = V(0.24f, 2.30f, 0.34f), SLIP = V(0.380f, -0.340f, 0.043f) + CUT_N * 0.045f;         // 上半边顺着断面滑到这儿。断面朝前头仰着，底下那截的断口从前头看得见
 static float cut(v3 q) {                                                           // 断口高一块低一块，不是一刀切的
 	const v3 w = V(q.x, q.y, 0.6f * q.z);
 	return dot(q - CUT_AT, CUT_N) + 0.085f * facets(w, 0.42f, 51) + 0.030f * facets(w, 0.15f, 52) + 0.10f * gn(w * 1.3f, 53);
 }
+// 细缝都往断口上归：离断口半米以内碎，一米往外是整块的光面。q 是没错动时候的位置
+static inline float torn_(float x, float y) { return step01(1.15f, 0.35f, std::fabs(0.63f * (x - 0.24f) + 0.777f * (y - 2.30f) - 0.13f)); }
 static inline bool upper(v3 p) { return cut(p - SLIP) > cut(p) * -1.0f; }                    // 离哪半边近
 static inline v3 home(v3 p) { return upper(p) ? p - SLIP : p; }                              // 没错动的时候在哪
 static float bed(v3 p) { return bed0(home(p)); }
@@ -32,12 +40,12 @@ static const float OUT[] = {0.16f, -0.02f, -0.18f, 0.08f, -0.06f};
 static float rock(v3 q) {                                                          // 石壁，没错动的时候
 	const v3 w = q + V(gn(q * 0.9f, 1), 0.3f * gn(q * 0.9f + V(31, 0, 0), 2), 0) * 0.07f;
 	const float b = bed0(w);
-	const shard s = shards(w.x, b, -3.4f, -0.8f, 3.4f, 6.4f, 5, 71, 0.22f, -DIP, [](float, float, float a, float h) { return step01(2.4f, 1.1f, std::fmin(a, h)) * 0.92f + 0.08f; });
-	const float r = shard_out(s, w.x, b, 0.18f, 0.24f, 0.16f, 0.018f);
+	const shard s = shards(w.x, b, -3.4f, -0.8f, 3.4f, 6.4f, 5, SEED_S, 0.22f, -DIP, [](float x, float y, float a, float h) { return std::fmin(a, h) > 2.7f ? 0.04f : mix(0.98f, 0.30f, torn_(x, y)); });
+	const float near_ = torn_(w.x, w.y), r = shard_out(s, w.x, b, 0.18f, 0.24f, 0.16f, (0.004f + 0.034f * near_) * mix(0.15f, 1.5f, step01(-0.30f, 0.35f, gn(V(w.x * 1.4f, b * 1.4f, 0.7f), 193))));          // 缝有宽有窄，走着走着就没了
 	return pile(b, LAY, [&](int i) {
 		const float wide = 1.7f + 1.3f * rnd1(i, 181), u = (w.x + (rnd1(i, 186) < 0.5f ? 0.55f : -0.65f) * (b - 2.5f) + 0.10f * gn(V(w.x * 2.0f, b * 2.0f, 0.4f), 82)) / wide + 3.3f * i;
 		const int k = (int)std::floor(u);
-		return (q.z - OUT[i] - (LAY[i].soft ? 0.3f : 1.0f) * (0.22f * (rnd1(k, 184 + i * 7) - 0.5f) + 0.22f * (rnd1(k, 185 + i * 7) - 0.5f) * (u - k - 0.5f)) - 0.7f * r - planes(w)) * 0.88f;
+		return (q.z - OUT[i] - (LAY[i].soft ? 0.3f : 1.0f) * (0.22f * (rnd1(k, 184 + i * 7) - 0.5f) + 0.22f * (rnd1(k, 185 + i * 7) - 0.5f) * (u - k - 0.5f)) - 0.7f * r - planes(w, near_)) * 0.88f;
 	});
 }
 // ---------------- 柱子：几根并成的，一层石幔套一层，外头的短、里头的长；轴心就在石壁的正面上 ----------------

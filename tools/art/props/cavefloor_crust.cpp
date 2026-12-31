@@ -55,21 +55,28 @@ static float ledge(v3 p) {
 	return smax(d, (p.z - 1.60f - 0.16f * ring_(p.x, 1.1f, 0.2f, 48) - 0.05f * facets(p * V(1, 0.8f, 1), 0.24f, 49) - 0.03f * strata(p.y, p, 0.09f, 50, 0.7f) + 0.55f * std::fmax(-0.55f - p.y, 0.0f)) * 0.8f, 0.012f);
 }
 static inline float worn_(v3 p) { return step01(0.52f, 0.20f, std::fabs(p.z + 0.06f * ring_(p.x, 0.8f, 0.4f, 45))); }
-// 后沿：两三级高的老石头，顶上斜的，长长短短
+// 后沿：没塌完的几层老石头，断成一段一段，一段高一段矮，段和段之间是断茬；当中矮下去一截，水就是从那儿漫过来的。两头都落到一拃高，旁边接哪一块都不露切面
+struct rest_ { float x0, x1, h, z, tilt; };                                          // 从哪儿到哪儿、多高、前脸在哪、顶上斜多少
+static const rest_ REST[] = {{-9.0f, 9.0f, 0.17f, -1.06f, 0.0f}, {-1.66f, -1.02f, 0.34f, -0.99f, 0.10f}, {-1.14f, -0.32f, 0.55f, -1.03f, -0.05f}, {-0.42f, 0.06f, 0.36f, -1.07f, -0.14f}, {0.72f, 1.26f, 0.34f, -1.01f, 0.09f}, {1.16f, 1.64f, 0.25f, -1.07f, -0.06f},
+	{-9.0f, 9.0f, 0.11f, -0.94f, 0.0f}, {-1.38f, -0.46f, 0.25f, -0.82f, -0.05f}, {0.56f, 1.08f, 0.20f, -0.86f, 0.05f}};
 static float rear(v3 p) {
 	if (p.z > -0.35f) return 9.0f;
-	const float st = strata(p.y + 0.05f * p.x, p, 0.075f, 74, 0.7f), fc = facets(p * V(1, 0.8f, 1), 0.28f, 75);
-	const float z0 = -0.98f + 0.26f * ring_(p.x, 0.8f, 0.6f, 58) + 0.05f * fc + 0.03f * st, z1 = -1.12f + 0.20f * ring_(p.x, 1.1f, 1.6f, 59) + 0.05f * fc + 0.03f * st;
-	const float lull = bell(wrap(p.x - 0.10f), 0.55f);                                   // 当中矮下去一截，水就是从那儿漫过来的
-	const float h0 = 0.34f + 0.16f * ring_(p.x, 0.9f, 0.9f, 60) + 0.02f * fc - 0.16f * lull, h1 = 0.52f + 0.24f * ring_(p.x, 0.8f, 2.9f, 61) + 0.03f * fc - 0.30f * lull;
-	return std::fmin(smax((p.z - z0) * 0.85f, (p.y - h0) * 0.9f, 0.012f), smax((p.z - z1) * 0.85f, (p.y - h1) * 0.9f, 0.012f));
+	const float st = strata(p.y + 0.05f * p.x, p, 0.075f, 74, 0.7f), fc = facets(p * V(1, 0.8f, 1), 0.28f, 75), sm = facets(p * V(1, 0.7f, 1), 0.11f, 76), wave = 0.10f * ring_(p.x, 0.8f, 0.6f, 58);
+	float d = 9.0f;
+	for (const rest_& r : REST) {
+		if (p.y > r.h + 0.4f) continue;
+		const float side = r.x1 > 5.0f ? -9.0f : std::fmax(r.x0 - p.x + 0.16f * (p.z + 1.1f), p.x - r.x1 + 0.12f * (p.z + 1.1f)) + 0.055f * fc + 0.022f * sm + 0.03f * st;          // 断头斜着，不是一刀切的
+		const float top = p.y - r.h - (r.x1 > 5.0f ? 0.0f : r.tilt * (p.x - 0.5f * (r.x0 + r.x1))) + 0.03f * fc * (r.x1 > 5.0f ? 0.5f : 1.0f) - 0.012f * gn(V(p.x * 2.4f, r.h * 9.0f, p.z * 2.0f), 77);
+		d = std::fmin(d, smax(smax(side * 0.85f, (p.z - r.z - 0.7f * wave + 0.035f * fc + 0.02f * sm + 0.025f * st) * 0.85f, 0.012f), top * 0.9f, 0.010f));
+	}
+	return d;
 }
 static float land(v3 p) {
 	float d = std::fmin(ledge(p), rear(p));
 	if (p.y < 0.45f) d = std::fmin(d, scree(p, 0.030f, 313, [](float x, float z) { return std::fabs(x) > 1.92f ? 0.0f : 0.40f * step01(-0.55f, -0.75f, z) + 0.22f * step01(0.50f, 0.70f, z) * step01(1.55f, 1.35f, z); }, [](float x, float z) { float y = base_y(x, z); for (int k = 0; k < POOLS; k++) if (inside(x, z, k) < -0.02f) y = std::fmax(y, POOL[k].y); return y; }));
 	return d;
 }
-#define FALLS {{-1.10f, 0.33f, -1.02f}, {0.24f, 0.13f, 0.18f}, 0.4f, 0.16f, 0.20f, 41, 0.014f}, {{0.94f, 0.30f, -0.94f}, {0.17f, 0.10f, 0.13f}, -0.5f, 0.10f, -0.18f, 42, 0.012f}, {{0.42f, -0.10f, 0.98f}, {0.12f, 0.07f, 0.09f}, 0.8f, 0.14f, 0.12f, 43, 0.010f}, {{-1.62f, -0.24f, 1.12f}, {0.13f, 0.08f, 0.10f}, 0.2f, -0.10f, 0.22f, 44, 0.012f}
+#define FALLS {{-1.00f, 0.34f, -0.90f}, {0.20f, 0.12f, 0.15f}, 0.4f, 0.16f, 0.20f, 41, 0.014f}, {{0.94f, 0.30f, -0.94f}, {0.17f, 0.10f, 0.13f}, -0.5f, 0.10f, -0.18f, 42, 0.012f}, {{0.42f, -0.10f, 0.98f}, {0.12f, 0.07f, 0.09f}, 0.8f, 0.14f, 0.12f, 43, 0.010f}, {{-1.62f, -0.24f, 1.12f}, {0.13f, 0.08f, 0.10f}, 0.2f, -0.10f, 0.22f, 44, 0.012f}
 #define EDGY(p) (step01(0.03f, 0.10f, std::fabs(p.y)) + 0.25f)
 static const coat& MAIN() { static const coat c("marble_cliff_05", 0.55f, 0.70f, 6.0f, 2.1f, 4.4f, 1.0f, 0.5f); return c; }
 static const coat& FINE() { static const coat c("rock_2", 0.18f, 0.85f, 5.0f, 2.1f, 0.3f, 0.8f, 0.5f); return c; }
