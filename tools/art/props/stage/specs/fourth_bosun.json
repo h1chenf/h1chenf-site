@@ -19,15 +19,15 @@
   {"glb": "/mnt/project-files/art-tools/烛城资产库_12-30/模型/zc_gallery_chain.glb", "tex": "/mnt/project-files/art-tools/烛城资产库_12-30/贴图", "at": [2, 0, 0], "damp": 1, "wet": 0.45, "grime": 1},
   {"glb": "/mnt/project-files/art-tools/烛城资产库_12-30/模型/zc_gallery_up1.glb", "tex": "/mnt/project-files/art-tools/烛城资产库_12-30/贴图", "at": [6, 0, 0], "damp": 1, "wet": 0.45, "grime": 1},
   {"glb": "/mnt/project-files/art-tools/烛城资产库_12-30/模型/zc_gallery_up2.glb", "tex": "/mnt/project-files/art-tools/烛城资产库_12-30/贴图", "at": [10, 1, 0], "damp": 1, "wet": 0.45, "grime": 1},
-  {"live": "sling", "at": [-1.75, 3.85, 0.55], "models": "@MODELS@", "tex": "@TEX@", "wet": 0.5, "up": 4.0}
+  {"live": "bosun", "at": [-1.75, 3.85, 0.55], "models": "@MODELS@", "tex": "@TEX@", "wet": 0.5, "up": 4.0}
  ],
  "shots": [
-  {"name": "sling_play", "at": [-0.4, 0, 0], "foot": 0.32, "hero": [-4.3, 0.0], "beat": {"sling": 2.0}, "wait": 24, "size": [1920, 1080]},
-  {"name": "sling_n", "view": 2.7, "at": [-1.62, 0.72, 0.55], "foot": 0.0, "beat": {"sling": 2.0}, "wait": 20, "size": [1100, 1200]},
-  {"name": "sling_nn", "view": 1.05, "at": [-1.6, 0.7, 0.55], "foot": 0.0, "beat": {"sling": 2.0}, "wait": 12, "size": [1000, 900]},
-  {"name": "sling_turn", "at": [-0.4, 0, 0], "foot": 0.32, "hero": [-4.3, 0.0], "beat": {"sling": 14.0}, "wait": 24, "size": [1920, 1080]},
-  {"name": "sling_black", "at": [-0.4, 0, 0], "foot": 0.32, "hero": [-4.3, 0.0], "beat": {"sling": 2.0}, "black": true, "dof": false, "wait": 8, "size": [1920, 1080]},
-  {"name": "sling_q", "at": [-0.4, 0, 0], "foot": 0.32, "hero": [-4.3, 0.0], "beat": {"sling": 2.0}, "wait": 16, "size": [1100, 620]},
-  {"name": "sling_nq", "view": 2.7, "at": [-1.62, 0.72, 0.55], "foot": 0.0, "beat": {"sling": 2.0}, "wait": 12, "size": [780, 860]}
+  {"name": "bosun_play", "at": [-0.4, 0, 0], "foot": 0.32, "hero": [-4.3, 0.0], "beat": {"bosun": 2.0}, "wait": 24, "size": [1920, 1080]},
+  {"name": "bosun_n", "view": 2.7, "at": [-1.62, 0.72, 0.55], "foot": 0.0, "beat": {"bosun": 2.0}, "wait": 20, "size": [1100, 1200]},
+  {"name": "bosun_nn", "view": 1.05, "at": [-1.6, 0.7, 0.55], "foot": 0.0, "beat": {"bosun": 2.0}, "wait": 12, "size": [1000, 900]},
+  {"name": "bosun_turn", "at": [-0.4, 0, 0], "foot": 0.32, "hero": [-4.3, 0.0], "beat": {"bosun": 14.0}, "wait": 24, "size": [1920, 1080]},
+  {"name": "bosun_black", "at": [-0.4, 0, 0], "foot": 0.32, "hero": [-4.3, 0.0], "beat": {"bosun": 2.0}, "black": true, "dof": false, "wait": 8, "size": [1920, 1080]},
+  {"name": "bosun_q", "at": [-0.4, 0, 0], "foot": 0.32, "hero": [-4.3, 0.0], "beat": {"bosun": 2.0}, "wait": 16, "size": [1100, 620]},
+  {"name": "bosun_nq", "view": 2.7, "at": [-1.62, 0.72, 0.55], "foot": 0.0, "beat": {"bosun": 2.0}, "wait": 12, "size": [780, 860]}
  ]
 }

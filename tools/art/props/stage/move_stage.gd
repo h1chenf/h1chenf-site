@@ -1,12 +1,12 @@
 extends "res://dry_stage.gd"
 ## 看会动的家什用的看样台：别的跟 dry_stage.gd 一样，多认几种件，都是拿它们自己的脚本装的，跟进游戏一个样。
-##   items：{"live": "rest"（蒙着毯子的背架）、"leak"（接漏的一溜）、"wheel"（石轮）、"hung"（挂在崖外的箱子）、"jar"（枯灰岗的破缸灯）、"basin"（吊桥桥头的铜盆灯；两盏灯的 beat 是亮几成）、"sling"（修栈道的吊板，"up"：头顶上再接几米绳）, "at": 原点, "models": 文件夹, "tex": 文件夹, "lib_tex": 资产库的贴图, "wet": 淋湿几成}
+##   items：{"live": "rest"（蒙着毯子的背架）、"leak"（接漏的一溜）、"wheel"（石轮）、"hung"（挂在崖外的箱子）、"jar"（枯灰岗的破缸灯）、"basin"（吊桥桥头的铜盆灯；两盏灯的 beat 是亮几成）、"bosun"（修栈道的吊板，"up"：头顶上再接几米绳）, "at": 原点, "models": 文件夹, "tex": 文件夹, "lib_tex": 资产库的贴图, "wet": 淋湿几成}
 ##          {"mist": [正中], "size": [长, 高, 宽], "density", "bright", "soft", "clump"}：再添一团雾，拍挂在崖外头的东西用
 ##   shots："beat" 停在哪一刻：毯子是一圈里的第几格，水滴是松手以后第几秒，石轮是曲柄转到几弧度，箱子是第几秒。几样一屏的写成 {"rest": 52, "leak": 0.4}；不写就是各自歇着的样子
 ##          "roof"：水从多高掉下来；"haze"：灯跟前那团潮气离灯多远，"halo"、"halo_far"、"halo_fall"、"halo_at"：灯晕多亮（不写 8.6）、照多远、往外淡得多快、当中离灯多远，"lamp_fog"：灯自己照雾照多亮（它有影子，铜盆后头那半边就是黑的），"lamp_size"：灯多大一团（不写 0.05，贴着东西的灯写小一点，影子边上才不起麻点）；"rain_back"：雨只下在后头，近处的雨丝不挡着东西（摆出来给人看的照片用）；"hero_y"：主角脚下多高（站在坠下去的桥上）
 
-const LIVE: Dictionary = {"rest": preload("res://rest.gd"), "leak": preload("res://leak.gd"), "wheel": preload("res://wheel.gd"), "hung": preload("res://hung.gd"), "jar": preload("res://lamp_open.gd"), "basin": preload("res://lamp_open.gd"), "sling": preload("res://sling.gd")}
-const CALM: Dictionary = {"rest": 0.0, "leak": 0.62, "wheel": 0.90, "hung": 3.0, "jar": 0.0, "basin": 0.0, "sling": 3.0}
+const LIVE: Dictionary = {"rest": preload("res://rest.gd"), "leak": preload("res://leak.gd"), "wheel": preload("res://wheel.gd"), "hung": preload("res://hung.gd"), "jar": preload("res://lamp_open.gd"), "basin": preload("res://lamp_open.gd"), "bosun": preload("res://bosun.gd")}
+const CALM: Dictionary = {"rest": 0.0, "leak": 0.62, "wheel": 0.90, "hung": 3.0, "jar": 0.0, "basin": 0.0, "bosun": 3.0}
 var live: Dictionary[Node3D, String] = {}
 
 
@@ -30,7 +30,7 @@ func _put(it: Dictionary) -> void:
 	elif kind in ["jar", "basin"]:
 		d.build(kind, one, func(n: String) -> Texture2D: return _tex(tex.path_join(n + ".png"), false))
 	else:
-		if kind == "sling":
+		if kind == "bosun":
 			d.up = float(it.get("up", 0.0))
 		d.build(one)
 	if it.has("roof"):

@@ -4,7 +4,7 @@
 用法：
     python3 tools/art/props/into_room.py dry lamp --to <仓库的那份拷贝>        dry = 晒坪的布连三根木桩，lamp = 吊着的、立着的两盏灯，
                                                                             rest = 蒙着毯子的背架，leak = 接漏的一溜，wheel = 石轮，hung = 挂在崖外的箱子，
-                                                                            jar = 枯灰岗的破缸灯，basin = 吊桥桥头的铜盆灯，sling = 修栈道的吊板
+                                                                            jar = 枯灰岗的破缸灯，basin = 吊桥桥头的铜盆灯，bosun = 修栈道的吊板
     …… --lib <文件夹>                                                      从哪儿拿，里头要有 模型/ 和 贴图/；不写就是云端的资产库
 放完让引擎导入一遍：godot --headless --path taper --import
 然后照 stage/ 里那一份脚本开头写的那几行摆。
@@ -25,7 +25,7 @@ KITS = {
     'hung': dict(models=['zc_trunk_hung', 'zc_trunk_snag'], moves=[], fine=[], script=['hung.gd', 'drop.gd'], shade=['drop.gdshader']),
     'jar': dict(models=['zc_lamp_jar'], moves=[], fine=['zc_lamp_jar_glow.png'], script=['lamp_open.gd'], shade=['lamp_glow.gdshader', 'lamp_air.gdshader', 'lamp_flame.gdshader']),
     'basin': dict(models=['zc_lamp_basin'], moves=[], fine=['zc_lamp_basin_glow.png'], script=['lamp_open.gd'], shade=['lamp_glow.gdshader', 'lamp_air.gdshader', 'lamp_flame.gdshader']),
-    'sling': dict(models=['zc_sling_board', 'zc_sling_pin', 'zc_sling_rope'], moves=[], fine=[], script=['sling.gd'], shade=[]),
+    'bosun': dict(models=['zc_bosun_board', 'zc_bosun_pin', 'zc_bosun_rope'], moves=[], fine=[], script=['bosun.gd'], shade=[]),
 }
 
 

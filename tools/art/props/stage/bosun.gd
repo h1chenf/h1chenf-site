@@ -1,12 +1,12 @@
 extends Node3D
 ## 修栈道的人坐的吊板：一根绳从上头垂下来，到头顶上分成两股，兜着一块坐歪了的板，家伙袋坠在低的那头。人不在，风里慢慢转。
 ## 原点在头顶那个绳头上，板子在底下两米四。绳子有两种接法：
-##   up = 0：绳子就咬在原点那根铁钉上（zc_sling_pin），钉子往后扎进崖里，后头得有石头
-##   up = 4、8、12…：绳子一直往上，从画面顶上垂下来，看不见挂在哪儿；多接几截 zc_sling_rope，四米一截，要接到出画为止
+##   up = 0：绳子就咬在原点那根铁钉上（zc_bosun_pin），钉子往后扎进崖里，后头得有石头
+##   up = 4、8、12…：绳子一直往上，从画面顶上垂下来，看不见挂在哪儿；多接几截 zc_bosun_rope，四米一截，要接到出画为止
 ## 摆的规矩：挂在断开的那一段栈道外头，身后得是亮雾，别贴着黑崖脸挂；一章只挂一只。
 ##
-## 新工程残石古亭那套房间里：python3 tools/art/props/into_room.py sling --to <仓库>，引擎导入一遍，然后
-##   var s: Node3D = Sling.put(kit, 0.6, 4.0)
+## 新工程残石古亭那套房间里：python3 tools/art/props/into_room.py bosun --to <仓库>，引擎导入一遍，然后
+##   var s: Node3D = Bosun.put(kit, 0.6, 4.0)
 ##   s.position = Vector3(14.0, 3.4, 0.6)         # 头顶那个绳头在哪儿，板子就在它底下两米四
 ##   add_child(s)
 ## s.push(1.0) = 有人从旁边跑过去，晃大一点，慢慢又静下来。
@@ -15,6 +15,7 @@ extends Node3D
 signal groaned(loud: float)
 
 const REST: float = 0.8                        ## 没人碰的时候风吹着晃几度
+const DULL: Dictionary = {"key_gain": 0.22, "sheen": 0.25}          ## 板子和家伙袋接几成逆光、反几成天光
 
 var up: float = 0.0                            ## 原点往上还有几米绳
 var long: float = 3.1                          ## 晃一个来回几秒，绳子越长越慢，build 里算
@@ -26,19 +27,19 @@ var _held: bool = false
 
 func build(scan: Callable) -> void:
 	_body = Node3D.new()
-	var board: Node3D = scan.call("zc_sling_board")
+	var board: Node3D = scan.call("zc_bosun_board")
 	board.position.y -= up
 	_body.add_child(board)
 	var y: float = 0.0
 	while y < up - 0.01:
-		var line: Node3D = scan.call("zc_sling_rope")
+		var line: Node3D = scan.call("zc_bosun_rope")
 		line.position.y += y - up
 		_body.add_child(line)
 		y += 4.0
 	_body.position.y = up
 	add_child(_body)
 	if up <= 0.0:
-		add_child(scan.call("zc_sling_pin"))
+		add_child(scan.call("zc_bosun_pin"))
 	long = TAU * sqrt((2.4 + up) / 9.8)
 	_t = randf() * 60.0
 
@@ -85,5 +86,6 @@ static func put(kit: Object, wet: float = 0.6, more_rope: float = 0.0) -> Node3D
 	var s: Node3D = new()
 	s.up = more_rope
 	s.name = "修栈道的吊板"
-	s.build(func(n: String) -> Node3D: return kit.scan(n, "", wet))
+	# 板面朝人歪下来，淋湿了正好把身后的天光照进镜头里，板子会跟天一样亮、看着像没了：它自己少接一点光
+	s.build(func(n: String) -> Node3D: return kit.scan(n, "", wet, DULL if n == "zc_bosun_board" else {}))
 	return s
