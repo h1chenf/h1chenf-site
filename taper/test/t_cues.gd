@@ -218,17 +218,21 @@ func _shuffles() -> void:
 	m.enter_room("grey")
 
 
-## 踩着地挨打、架被打崩：退出去撑住的那只脚跺在地上，正好那一格响一声。
+## 踩着地挨打、架被打崩：退出去撑住的那只脚跺在地上，正好那一格响一声；往后退的，前头那只脚跟着收回来，也是踩下去那一格响。
 func _stamps() -> void:
 	var foe: Node3D = Rival.new()
 	foe.position.x = 50.0
 	m.room.add_child(foe)
 	for e: Array in [["从前头挨", 1.0, false], ["从后头挨", -1.0, false], ["架被打崩", 1.0, true]]:
 		await t.put(0.0)
-		var got: Array = await _feet(18, func(i: int) -> void:
+		if e[2]:
+			await t.tap("parry")
+			await t.ticks(10)
+		var got: Array = await _feet(h.Nums.STOP_HURT + h.Nums.HURT_TICKS, func(i: int) -> void:
 			if i == 0:
 				h._take_hit(h.position.x + e[1], 0, e[2], foe), 0.04, STEPS)
-		t.ok(got[0].size() == 1 and got[1].size() == 1 and absi(got[0][0] - got[1][0]) <= 1, "%s，撑住的那只脚跺下去响一声" % e[0], got)
+		var same: bool = got[0].size() == got[1].size() and range(got[0].size()).all(func(k: int) -> bool: return absi(got[0][k] - got[1][k]) <= 1)
+		t.ok(same and got[0].size() == (1 if e[1] < 0.0 else 2) and got[0][0] < 11, "%s，撑住的那只脚跺下去响一声；前头那只收回来，踩下去也响" % e[0], got)
 		await t.ticks(40)
 	foe.free()
 

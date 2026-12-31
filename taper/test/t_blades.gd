@@ -174,7 +174,12 @@ func _guard() -> void:
 	await _stand(0.95)
 	await t.tap("huizhen")
 	post.poke(h.position.x)
-	await t.ticks(16)
+	var near: float = INF
+	for i: int in 34:
+		await t.ticks(1)
+		if h.mv.get("id", "") == "huizhen" and h.mt >= 8 and h.mt <= 31:
+			near = minf(near, _off_face())
+	t.ok(near > 0.17 and near < 1.0, "回针举着刀等的那半秒，刀斜在身前，不挨着脸", near)
 	await _wait_idle()
 	await t.ticks(70)
 	t.ok(_hits("huizhen").is_empty(), "回针没等到就不还手", _hits("huizhen"))
@@ -196,6 +201,16 @@ func _guard() -> void:
 	await _wait_idle()
 	t.ok(_hits("chuanlin").size() == 1, "架住以后 J 是反击", h.hits_log)
 	await t.ticks(60)
+
+
+## 从侧面看，刀离头的正中间几米。
+func _off_face() -> float:
+	var blade: Transform3D = h.figure.blade()
+	var from: Vector3 = blade.origin
+	var to: Vector3 = blade * (Vector3.UP * h.figure.BLADE)
+	var head: Vector3 = h.figure.bone_at("head")
+	var c: Vector2 = Vector2(h.position.x + head.x, h.position.y + h.figure.position.y + head.y + 0.1)
+	return c.distance_to(Geometry2D.get_closest_point_to_segment(c, Vector2(from.x, from.y), Vector2(to.x, to.y)))
 
 
 ## 翻鹞翻到半空按影穿：从那么高的地方闪出去，不是一格掉到地上；半空里挨打的框跟着抬高。

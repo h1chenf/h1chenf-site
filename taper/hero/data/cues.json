@@ -1,5 +1,5 @@
 {
-"of": "788bd94d07c058dccabf105cea006f64",
+"of": "fa18367e4d02f7eccaf4fed70ad59fb8",
 "no_swing": ["feisuo"],
 "clips": {
  "duanyue": [[19, "slam", 0], [25, "walk", -2]],
@@ -24,9 +24,9 @@
  "ci": [[7, "run", -4], [71, "walk", -2]],
  "cijie": [[7, "run", -4], [16, "walk", -2], [71, "walk", -2]],
  "pi_back": [[7, "run", -4], [20, "walk", -2], [71, "walk", -2]],
- "parry_break": [[4, "slip", -7], [5, "run", -3]],
- "hurt": [[4, "slip", -8], [5, "run", -3]],
- "hurt_on": [[3, "slip", -9], [5, "run", -3]],
+ "parry_break": [[4, "slip", -9], [5, "run", -3], [17, "walk", -4]],
+ "hurt": [[4, "slip", -9], [5, "run", -3], [17, "walk", -4]],
+ "hurt_on": [[3, "slip", -8], [5, "run", -3]],
  "guard": [[6, "walk", -4], [21, "walk", -4]],
  "guard_back": [[6, "walk", -4], [23, "walk", -4]],
  "guard_took": [[6, "slip", -10], [8, "walk", -4], [26, "walk", -4]],

@@ -22,6 +22,7 @@ import soles
 LOW = 0.016             # 脚底最低的那一点离地不到这么高，算贴着地
 GLIDE = 1.0             # 贴着地还走得比这个快，是在滑。一秒几米
 RUB = (5, 0.35)         # 滑了这么多格、这么远才响。再短的是脚离地、落地时蹭的那一下
+BOTH = (4, 0.12)        # 两只脚前后接着滑：一只不够长，合起来够 RUB 那么长也响。每只至少滑这么多格、这么远
 HARD = 8.0              # 滑得这么快，停住的那一声就算在滑步里，不另响一步
 BLOWS = ("hurt", "parry_break")         # 挨打、架崩那几段
 STAMP = 2.0             # 挨了打抢出去撑住的那只脚，脚底往下这么快碰着地，就是跺下去的。一秒几米
@@ -59,8 +60,8 @@ def pose(d, floats, bones, parents, sole, c):
 
 
 def slides(feet, n):
-    """[从, 到, 哪只脚, 滑了几米, 最快一秒几米]：脚底贴着地、又没有哪一点踩实了。"""
-    got = []
+    """[从, 到, 哪只脚, 滑了几米, 最快一秒几米]：脚底贴着地、又没有哪一点踩实了。两只脚合起来才够长的，记在滑得远的那只头上。"""
+    runs = []
     for s, p in feet.items():
         fast = [0.0] * n
         for t in range(1, n):
@@ -73,10 +74,17 @@ def slides(feet, n):
                 e = t
                 while e + 1 < n and (fast[e + 1] or e + 2 < n and fast[e + 2]):
                     e += 1
-                if e - t + 1 >= RUB[0] and sum(fast[t:e + 1]) / 60 >= RUB[1]:
-                    got.append((t, e, s, sum(fast[t:e + 1]) / 60, max(fast[t:e + 1])))
+                if e - t + 1 >= BOTH[0] and sum(fast[t:e + 1]) / 60 >= BOTH[1]:
+                    runs.append((t, e, s, sum(fast[t:e + 1]) / 60, max(fast[t:e + 1])))
                 t = e
             t += 1
+    enough = lambda a, e, far: e - a + 1 >= RUB[0] and far >= RUB[1]
+    got = [r for r in runs if enough(r[0], r[1], r[3])]
+    for r in runs:
+        for q in runs:
+            a, e = min(r[0], q[0]), max(r[1], q[1])
+            if r[2] == "R" and q[2] == "L" and max(r[0], q[0]) <= min(r[1], q[1]) and enough(a, e, r[3] + q[3]) and not any(g[0] <= e and a <= g[1] for g in got):
+                got.append((a, e, max(r, q, key=lambda g: g[3])[2], max(r[3], q[3]), max(r[4], q[4])))
     return sorted(got)
 
 
@@ -130,8 +138,8 @@ def walk(name, c, go, feet):
             continue
         kind = "walk" if name in STROLL else "land" if high > 0.2 or fast > 9 and down > 2.5 else "run" if fast > 3 else "walk"
         db = {"land": 0, "run": -1, "walk": -2}[kind]
-        if name.startswith("guard"):
-            kind, db = "walk", -4                   # 架刀的时候小一点，别抢打铁声
+        if name.startswith(("guard",) + BLOWS):
+            kind, db = "walk", -4                   # 架刀的时候小一点，别抢打铁声。挨了打，重的是撑住的那一脚（stamps），前头那只只是收回来
         elif any(0 <= h - t <= 2 for h in hits):
             db -= 3                                 # 跟砍中挨得太近，让一让
         heard.append([t, kind, db])

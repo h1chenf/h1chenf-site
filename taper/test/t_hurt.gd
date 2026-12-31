@@ -86,15 +86,27 @@ func _ground() -> void:
 				var hop: float = 0.0
 				var up: float = 0.0
 				var sunk: float = 0.0
+				var knee: float = 0.0
 				var x0: float = h.position.x
 				for i: int in Nums.STOP_HURT + Nums.HURT_TICKS + 8:
 					_tick()
+					var k: int = Nums.HURT_TICKS - h.hurt_t
+					if h.hurt_t > 0 and k >= 5 and k <= 9:
+						knee = maxf(knee, _knee("R"))
 					hop = maxf(hop, h.position.y)
 					up = maxf(up, _sole())
 					sunk = minf(sunk, _sole())
 				t.ok(h._blow == ("hurt" if side == face else "hurt_on"), what + "：放的是这一份", h._blow)
 				t.ok(hop < 0.005 and up < 0.03 and sunk > -0.03, what + "：脚踩在地上，不离地、不陷下去", [hop, up, sunk])
 				t.near((h.position.x - x0) * -side, 0.63, 0.06, what + "：滑出去多远")
+				if side == face:
+					t.ok(knee > 1.0 and knee < 42.0, what + "：重量倒到后脚上，留在前头那条腿拽直了，不是蹲着滑", knee)
+
+
+## 从侧面看这条腿弯了几度，拽直了是 0。
+func _knee(s: String) -> float:
+	var k: Vector2 = _at("shin_" + s)
+	return rad_to_deg(absf((k - _at("thigh_" + s)).angle_to(_at("foot_" + s) - k)))
 
 
 ## 半空里挨的：腿荡着，不踩在空气上；落了地还僵着的，换成撑在地上的那一份，脚不陷进去。
