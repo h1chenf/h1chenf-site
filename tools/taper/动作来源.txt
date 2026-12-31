@@ -1,0 +1,4 @@
+站、走、跑、掉头、醒来、点灯，拿卡内基梅隆大学的动作捕捉数据打的底。可以放进要卖的游戏，原数据不许转卖。
+
+The data used in this project was obtained from mocap.cs.cmu.edu.
+The database was created with funding from NSF EIA-0196217.

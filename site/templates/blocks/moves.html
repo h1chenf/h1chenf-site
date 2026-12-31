@@ -1,0 +1,6 @@
+{# 刀谱九招：按键画成键帽 #}
+<ul class="moves">
+  {% for name, keys, look in rows %}
+  <li><h3>{{ name|safe }}</h3><p class="keys">{{ keys|safe|keycaps }}</p><p>{{ look|safe }}</p></li>
+  {% endfor %}
+</ul>

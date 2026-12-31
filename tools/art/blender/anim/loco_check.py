@@ -25,7 +25,7 @@ def points(man, st):
              tip=st["G"] + st["d"] * man.r.blade_tip)
     for s in "RL":
         ge, A, Rf = man.k.geom[s], H[i["foot_" + s]], R[i["foot_" + s]]
-        q["foot" + s], q["toe" + s], q["heel" + s] = A, A + Rf @ (ge["toe"] - ge["ank"]), A + Rf @ (ge["heel"] - ge["ank"])
+        q["foot" + s], q["toe" + s], q["heel" + s] = A, H[i["toe_" + s]] + R[i["toe_" + s]] @ (ge["toe"] - LO.Z * LO.TOE_Z), A + Rf @ (ge["heel"] - ge["ank"])      # 脚尖：脚趾那节折起来以后在哪
     return q
 
 

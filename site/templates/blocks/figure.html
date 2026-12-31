@@ -1,0 +1,2 @@
+{% set p = picture(f.image) %}
+<figure class="fig {{ f.shape }}"><a href="{{ p.src }}" data-zoom><img src="{{ p.src }}" width="{{ p.w }}" height="{{ p.h }}" alt="{{ f.alt }}" loading="lazy" decoding="async"></a><figcaption>{{ f.title }}<small>{{ f.note }}</small></figcaption></figure>

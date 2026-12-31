@@ -21,11 +21,13 @@ func run(test: Node) -> void:
 	m.enter_room("crane")
 	t.get_tree().physics_frame.connect(_watch)
 	await _bones()
+	_touches()
 	await _door()
 	await _gold()
 	await _red()
 	await _legs()
 	await _kneel()
+	await _feet()
 	await _eave()
 	await _neck()
 	await _again()
@@ -94,6 +96,27 @@ func _bones() -> void:
 						off = d
 						worst = "%s %d %s" % [id, k, bone]
 	t.ok(off < 0.02, "21 段动作，画出来的骨头和算判定的点对得上", [snappedf(off, 0.001), worst])
+
+
+## 溅墨、溅水跟真碰到的那一格对得上：喙扎下去、拔出来，脚往后滑。差一格可以，不能等动作做完了墨才来。
+func _touches() -> void:
+	var bad: Array = []
+	for q: Array in [["strike", "strike", true], ["stuck", "strike", true], ["dianmo_stuck", "stuck", true], ["hebu", "burst", true], ["dianmo_stuck", "pop", false], ["free", "pop", false]]:
+		var clip: Dictionary = Clips.clip(q[0])
+		var said: int = -99
+		for e: Array in clip["events"]:
+			if e[1] == q[1]:
+				said = int(e[0])
+		var low: Callable = func(i: int) -> bool: return Clips.point(Clips.row(q[0], i), "tip").y < 0.06
+		var real: int = range(1, int(clip["n"])).filter(func(i: int) -> bool: return low.call(i) == q[2] and low.call(i - 1) != q[2])[0 if q[2] else -1]
+		if absi(real - said) > 1:
+			bad.append([q[0], q[1], said, real])
+	t.ok(bad.is_empty(), "喙碰地、拔出来的那一格，墨就溅起来", bad)
+	var on: Array = Clips.clip("hebu")["events"].filter(func(e: Array) -> bool: return e[1].begins_with("slide"))
+	var far: Array = []
+	for i: int in 3:                         # 蹭地以前、蹭着、蹭完以后，后脚各挪了多远
+		far.append(absf(Clips.point(Clips.row("hebu", [int(on[0][0]), int(on[1][0]), 100][i]), "toeB").x - Clips.point(Clips.row("hebu", [30, int(on[0][0]), int(on[1][0])][i]), "toeB").x))
+	t.ok(far[0] < 0.05 and far[1] > 0.6 and far[2] < 0.05, "往后滑的水，脚蹭着地的时候溅", far)
 
 
 ## 进门：站着不动，镜头拉远；走近了才醒。
@@ -189,6 +212,41 @@ func _kneel() -> void:
 	t.ok(c.stagger == 0.0, "刚站起来，不攒失衡", c.stagger)
 
 
+## 脚不贴着地滑：起跳上檐，脚留在原地蹬；走到半步腿一软跪下去，岔着的两只脚是慢慢收过去的。
+func _feet() -> void:
+	var slid: Array = [0.0]
+	for wait: int in [10, 35, 65]:
+		await _fresh()
+		await t.ticks(wait)
+		c.phase = 2
+		c._xz_ready = true
+		var was: Array[Vector2] = [c.figure.bone_at("foot_F"), c.figure.bone_at("foot_B")]
+		c._own_move()
+		for i: int in 8:
+			await t.ticks(1)
+			for k: int in 2:
+				var off: float = absf(c.figure.bone_at(["foot_F", "foot_B"][k]).x - was[k].x)
+				if off > slid[0]:
+					slid = [snappedf(off, 0.001), wait, i]
+	t.ok(c.state == "up" and slid[0] < 0.05, "上檐之前，脚留在原地", slid)
+	var quick: Array = [0.0]
+	for step: int in [12, 30, 50, 75]:
+		await _fresh()
+		c._steps = 2
+		c._play("walk", "walk")
+		await t.ticks(step)
+		c._pend_kneel = true
+		var was: Array[Vector2] = [c.figure.bone_at("foot_F"), c.figure.bone_at("foot_B")]
+		for i: int in 20:
+			await t.ticks(1)
+			for k: int in 2:
+				var now: Vector2 = c.figure.bone_at(["foot_F", "foot_B"][k])
+				if absf(now.x - was[k].x) > quick[0]:
+					quick = [snappedf(absf(now.x - was[k].x), 0.001), step, i]
+				was[k] = now
+	t.ok(c.state == "kneel" and quick[0] < 0.08, "走到半步跪下去，脚不一下滑过去", quick)
+
+
 ## 半血上檐：倒挂着砍不到，镜头拉远；滴墨落在哪，喙就啄在哪；架不住、伤两滴；第三下扎住，砍得到；拔出来落地。
 func _eave() -> void:
 	await _fresh(2.0)
@@ -279,7 +337,7 @@ func _again() -> void:
 	t.ok(h.dead and not h.figure.visible, "血没了，人碎开")
 	await t.ticks(m.DIE[0] + m.DIE[1] - 6)
 	t.ok(m._black.color.a > 0.9 or m._fall < 0, "黑下去", m._black.color.a)
-	await t.ticks(40)
+	await t.ticks(m._sew + 40)
 	var new: Node3D = m.foes()[0]
 	t.ok(m.foes().size() == 1 and new != c and new.hp == new.full and new.mind.mem.seen.is_empty(), "换了一只新的鹤，满血，什么都不记得")
 	t.ok(not h.dead and h.hp == 4 and absf(h.position.x - m.room.spawn.x) < 0.5 and m._black.color.a == 0.0, "人回到门口，亮了，满血还多一格", h.hp)

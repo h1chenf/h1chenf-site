@@ -25,15 +25,18 @@ func run(test: Node) -> void:
 	await _ink()
 
 
-## 三个，连同接在前一个后面的那三版，除了名字和动作，数都一样。
+## 三个，连同接在前一个后面的那三版、刀还背着就劈的那一版，除了名字和动作，数都一样。
 func _same() -> void:
 	var one: Dictionary = h.moves.get_move("pi")
-	for id: String in ["liao", "ci", "pijie", "liaojie", "cijie"]:
+	for id: String in ["liao", "ci", "pijie", "liaojie", "cijie", "pi_back"]:
 		var m: Dictionary = h.moves.get_move(id)
 		var differ: PackedStringArray = []
-		for x: String in ["n", "free", "chain", "until", "blend", "adv"]:
+		for x: String in ["n", "free", "chain", "until", "blend"]:
 			if m[x] != one[x]:
 				differ.append(x)
+		for k: int in one["adv"].size():
+			if absf(m["adv"][k] - one["adv"][k]) > 0.005 or k <= int(one["until"]) - 4 and m["adv"][k] != one["adv"][k]:
+				differ.append("adv%d" % k)      # 收完站回去那几格，脚落在哪各自量的，差几毫米不算
 		for x: String in ["t", "n", "rect", "dmg", "stop", "feel"]:
 			if m["hits"][0][x] != one["hits"][0][x]:
 				differ.append(x)
@@ -43,7 +46,8 @@ func _same() -> void:
 ## 某一段第 k 格的刀：朝哪边（0 正前，90 正上）、柄在哪、刀尖多高。
 func _sword(id: String, k: int) -> Dictionary:
 	var f: Node3D = h.figure
-	f.blend(0)
+	f.held = true
+	f.blend(0, 0)
 	f.show_frame(int(h.moves.get_move(id)["start"]) + k, 1)
 	var b: Transform3D = f._sk.get_bone_global_pose(f._sk.find_bone("sword"))
 	var way: Vector3 = b.basis.y.normalized()
@@ -96,7 +100,7 @@ func _mash() -> void:
 	t.ok(even, "每 22 格打到一下，每下往前 0.32 米", [at, x])
 
 
-## 按一下、停一会儿再按：照样换下一个。站着、架势里、快站直了，按下去都是一样久打到。
+## 按一下、停一会儿再按：照样换下一个。刀背着、站着、架势里、快站直了，按下去都是一样久打到。
 func _one_by_one() -> void:
 	await t.put(clear)
 	h.move_log.clear()
@@ -112,7 +116,7 @@ func _one_by_one() -> void:
 			n += 1
 			if n == 2:
 				t.release()
-				for k: String in ["pi", "liao", "ci", "pijie", "liaojie", "cijie"]:
+				for k: String in ["pi", "liao", "ci", "pijie", "liaojie", "cijie", "pi_back"]:
 					if h.mv.get("start", -1) == h.moves.get_move(k)["start"]:
 						id = k
 			if n > 2 and h.mt == 8:
@@ -120,7 +124,7 @@ func _one_by_one() -> void:
 		took.append(n)
 		from.append(id)
 	t.ok(h.move_log == PackedStringArray(["pi", "liao", "ci", "pi", "liao", "ci"]), "歇一会儿再按，也是换下一个", h.move_log)
-	t.ok(from == PackedStringArray(["pi", "liaojie", "cijie", "pijie", "liao", "ci"]), "架势还在就从刀停住的地方接，在站直了就从站着起手", from)
+	t.ok(from == PackedStringArray(["pi_back", "liaojie", "cijie", "pijie", "liao", "ci"]), "头一刀从背上拔；架势还在就从刀停住的地方接，在站直了就从站着起手", from)
 	t.ok(took.count(took[0]) == took.size(), "从哪儿按，按下去到打到都一样久", took)
 
 

@@ -25,7 +25,7 @@ import math
 import numpy as np
 
 import body3 as B
-from body3 import X, Z, rz, slerp_m, smooth, unit
+from body3 import X, Z, ry, rz, slerp_m, smooth, unit
 from score import HeroStage, forced
 
 TOE_Z = 0.016                                                    # 脚趾根这个关节离鞋底多高
@@ -34,6 +34,8 @@ BLEND = 0.022                                                    # 关节前后�
 LIFT_OFF = 4.0                                                   # 迈步：离地以后几格里，脚踝从“绕脚掌根”过到“绕脚尖”
 TOUCH = 3.0                                                      # 脚尖先着地的迈步：落地前几格过回“绕脚掌根”
 FLOOR = 0.02                                                     # 腾空的脚：脚掌根、脚跟离地至少这么高（米；离地、落地那三格慢慢接上）
+CHIP = 12                                                        # 不到这么多面、又不跟别处连着的，算小碎片
+NECK_BACK, FACE_DOWN = 22.0, 16.0                                # 只归现在这个模型：它的脖子和头长得往前探，骨架本身是直的。换了新模型，这两个数归零
 
 
 class ToeRig(B.Rig3):
@@ -41,6 +43,7 @@ class ToeRig(B.Rig3):
 
     def __init__(self):
         super().__init__()
+        self.mend()
         self.geom = {s: B.foot_geom(self, s) for s in "RL"}
         add = []
         for s in "RL":
@@ -61,6 +64,40 @@ class ToeRig(B.Rig3):
             self.rt = np.vstack([self.rt, t])
             self.rr = np.concatenate([self.rr, self.rr[k][None]])
             self.len = np.append(self.len, np.linalg.norm(t - h))
+        self.straighten()
+
+    def mend(self):
+        """左手虎口那一小片（八个面）在模型里错跟了下摆：一转身、一跃起，它就飘在外头，手上还缺一块（12-30）。
+        不跟别处连着的小碎片，贴着哪只手就归哪只手。"""
+        near = list(range(len(self.V)))                         # 顺着面把连着的点认成一家
+
+        def home(v):
+            while near[v] != v:
+                near[v] = near[near[v]]
+                v = near[v]
+            return v
+        for a, b, c in self.T:
+            near[home(b)] = near[home(c)] = home(a)
+        piece = np.array([home(v) for v in range(len(self.V))])
+        faces = np.bincount(piece[self.T[:, 0]], minlength=len(piece))
+        for q in np.where((faces > 0) & (faces < CHIP))[0]:
+            on = np.where(piece == q)[0]
+            for h in ("hand_R", "hand_L"):
+                hand = self.W[:, self.i[h]] > 0.35
+                if (np.linalg.norm(self.V[on][:, None] - self.V[hand], axis=2).min(1) < 1e-4).sum() * 2 > len(on):
+                    self.I[piece[self.T[:, 0]] == q] = np.bincount(self.I[hand[self.T].all(1)]).argmax()          # 颜色也跟手
+                    self.W[on] = np.eye(len(self.names))[self.i[h]]
+        self.dVfist = self._fists()
+
+    def straighten(self, back=NECK_BACK, down=FACE_DOWN):
+        """不许罗锅（12-30）：站姿里把脖子往后收 back 度、脸再低回来 down 度，头就落在肩膀正上方。
+        只挪网格上的点，骨头不动，所以动作数据里没有这一条，换了模型照样用。"""
+        i, V = self.i, self.V
+        T, F = ry(-back), ry(down)
+        neck, head = self.rh[i["neck"]], self.rh[i["head"]]
+        to = neck + T @ (head - neck)
+        self.V = V + self.W[:, i["neck"]:i["neck"] + 1] * ((V - neck) @ T.T - (V - neck)) \
+            + self.W[:, i["head"]:i["head"] + 1] * (to + (V - head) @ (F @ T).T - V)
 
 
 class ToeBody(B.Body):

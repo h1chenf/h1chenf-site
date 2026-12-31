@@ -142,6 +142,7 @@ func wounded(hit: Dictionary) -> void:
 		_count("磕开")
 		if state == "open":                  # 挂住了：借他这一刀的劲转回去
 			_count("挂住")
+			_ring("caught")
 			beat = OVER
 			state = "home"
 			_change("lai", _frame(OVER), 5.0)
@@ -149,6 +150,7 @@ func wounded(hit: Dictionary) -> void:
 			_begin(SINK + 12)
 		return
 	_flash = 1.0
+	_ring("cut")
 	_from_back = int(hit["dir"]) == facing
 	body.struck(hit)
 	hp = maxf(hp - float(hit["dmg"]), 1.0)
@@ -169,6 +171,18 @@ func on_dodged() -> void:
 
 func between(k: float) -> void:
 	figure.between(k)
+
+
+## 声音照着动作响。抱着空位置等的时候动作来回晃，单算一段，叫 bao：隔一阵绸子蹭一下。
+func cue() -> Dictionary:
+	if state == "wait":
+		return {"who": "tailor", "clip": "bao", "t": 0.0, "n": 0.0}
+	return {"who": "tailor", "clip": clip["name"], "t": tf, "n": float(int(clip["n"]))}
+
+
+## 不跟着动作、跟着拍子和他的刀的，到那一刻自己叫一声。有哪几样见 core/sfx/sfx_table.json 的 foes.tailor。
+func _ring(what: String) -> void:
+	get_tree().call_group("sound", "mark", self, what)
 
 
 ## 练功房那一条：整个来回，从沉下去到又抱好。
@@ -286,8 +300,13 @@ func _on_beat() -> void:
 			_last = b["say"]
 		if b.has("gold") and state == "dance" and beat == int(b["beat"]) - int(b["gold"]):
 			get_tree().call_group("ink", "glint", _tip.bind(int(b["by"])))
+			_ring("glint")
+	if beat % 40 == 0:                       # 顶上的八音盒一拍走一齿，数得着拍子
+		_ring("bar" if beat % 160 == 0 else "beat")
 	match state:
 		"dance":
+			if beat == LIT:
+				_ring("lit")
 			if beat >= TURN or (beat >= SHUT and _slip == 1 and _gap() < -0.2):
 				_judge()
 			elif _gap() < -0.05 and _since > 16.0 and _may_turn():

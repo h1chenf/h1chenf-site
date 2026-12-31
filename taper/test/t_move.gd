@@ -7,6 +7,7 @@ const Nums: GDScript = preload("res://hero/nums.gd")
 func run(t: Node) -> void:
 	var h: CharacterBody3D = t.main.hero
 	await t.put(0.0)
+	t.ok(Engine.max_fps > 0 and Engine.max_fps % Engine.physics_ticks_per_second == 0, "一秒画几张是格数的整倍数", Engine.max_fps)
 	t.ok(h.is_on_floor(), "站在地上")
 	t.near(h.position.y, 0.0, 0.01, "脚在地面高度")
 	t.near(h.position.x, 0.0, 0.002, "放下来就站在那儿，不自己迈半步")
@@ -47,3 +48,17 @@ func run(t: Node) -> void:
 	await t.ticks(120)
 	t.ok(h.position.x > t.main.room.left, "左头出不去", h.position.x)
 	t.near(h.position.z, 0.0, 0.001, "人没有离开打斗的面")
+
+	# 影穿快收完就按跳：收完接着跳；刚闪出去就按的，早过头了，不算
+	for c: Array in [[1, false], [9, true], [12, true]]:
+		await t.put(0.0)
+		await t.ticks(30)
+		h.dodge()
+		while h.dodge_t < int(c[0]):
+			await t.ticks(1)
+		await t.tap("jump")
+		var up: float = 0.0
+		for i: int in 40:
+			up = maxf(up, h.position.y)
+			await t.ticks(1)
+		t.ok((up > 1.0) == c[1], "影穿第 %d 格按跳，%s" % [c[0], "收完就跳" if c[1] else "不跳"], up)

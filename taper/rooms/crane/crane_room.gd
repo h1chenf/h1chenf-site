@@ -7,6 +7,7 @@ func _init() -> void:
 	left = -9.4
 	right = 9.4
 	spawn = Vector2(-7.9, 0.0)
+	airs = [[-99.0, "open"], [-4.6, "eaves"], [4.9, "open"]]
 
 
 func build() -> void:

@@ -8,6 +8,7 @@ extends Node3D
 ##   moment()     这会儿镜头该不该推近、拉远（名字见 camera/follow_cam.gd 的 MOMENTS），平时是空的
 ##   turns()      血剩几成的时候换打法，屏幕底下那排针脚在这儿打叉（ui/stitches.gd）。从头到尾一个打法的不用写
 ##   bar()        练功房里排成一条的那段动作，见 lab/lab.gd
+##   cue()        这会儿在哪段动作的第几格，声音照着表响，见 core/sound.gd 的 follow
 ## 刀砍在它架起来的刃上：wounded 里把 hit["dmg"] 清零、写上 hit["warded"] = true，主角和画面就当磕了一下，不溅墨。
 
 const Body: GDScript = preload("res://foes/body.gd")
@@ -68,6 +69,11 @@ func between(_k: float) -> void:
 
 
 func bar() -> Dictionary:
+	return {}
+
+
+## who 表里哪一张、clip 哪一段、t 第几格、n 一共几格，没放完就换了算被打断（0 = 长短没个准，换了不算）。空的 = 没有声音。
+func cue() -> Dictionary:
 	return {}
 
 

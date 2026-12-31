@@ -69,6 +69,7 @@ var water: Node3D                    ## 水田。开关表靠这个名字找它
 var _mats: Dictionary[String, ShaderMaterial] = {}
 var _toned: Dictionary[String, ShaderMaterial] = {}      ## 扫描件换了深浅的材质，一样的只做一份
 var _noise3: NoiseTexture3D
+var _puffs: Array[ShaderMaterial] = []     ## 一块一块雾的材质
 var _hung: Array[Dictionary] = []     ## 挂着会晃的：{node, at 绳头在哪, slow 晃得多慢, big 晃多大, seed}
 var _t: float = 0.0
 
@@ -85,6 +86,70 @@ func build() -> void:
 	_mist()
 	_drips()
 	kit.settle(self, water.top if water != null else -1000.0)
+
+
+# ---------------- 几间房共用的摆法 ----------------
+
+const UVFAR: Shader = preload("res://rooms/film/shade/surface_uvfar.gdshader")
+
+func _have(name_: String) -> bool:
+	return ResourceLoader.exists("%smodels/%s.glb" % [Kit.DIR, name_])
+
+
+## 雾里的远山：不投影子，水里不映（映了整片水是黑的）。pale 是它自己带的那层雾。
+func _hill(name_: String, at: Vector3, pale: Dictionary) -> void:
+	if not _have(name_):
+		return
+	var big: Node3D = kit.whole(name_)
+	big.position = at
+	add_child(big)
+	for m: MeshInstance3D in big.find_children("*", "MeshInstance3D", true, false):
+		m.layers = L_FAR
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for i: int in m.mesh.get_surface_count():
+			var mist: ShaderMaterial = m.get_surface_override_material(i).duplicate() as ShaderMaterial
+			mist.shader = UVFAR
+			mist.set_shader_parameter("grain", 1.0)
+			for k: String in pale:
+				mist.set_shader_parameter(k, pale[k])
+			m.set_surface_override_material(i, mist)
+
+
+## 近处压住画面角的黑石头：逆光不照它，不然湿石头顶上一片白，抢人、抢灯。
+func _toe(name_: String, at: Vector3) -> void:
+	if not _have(name_):
+		return
+	var big: Node3D = kit.whole(name_, -1.0, {"lift": 0.5})
+	big.position = at
+	add_child(big)
+	for m: MeshInstance3D in big.find_children("*", "MeshInstance3D", true, false):
+		m.layers = L_TWIG
+
+
+## 水岸。别加 L_STEP（人身边补的那层光）：它整条横在画面底下，又给逆光照着，再补就比人还抢眼。
+func _bank(name_: String, at: Vector3) -> void:
+	if not _have(name_):
+		return
+	var big: Node3D = kit.whole(name_)
+	big.position = at
+	add_child(big)
+
+
+## 一截一个样的路，拼出来换掉那张一遍遍重复的路面。每样 [哪件, 正中在 x 几]：前头那半边（zc_pave_、zc_dirt_）一截 4 米，
+## 路里头那半边（zc_inner_）一件 8 米，盖两截；后头还能写第三个数：往里斜下去几度，人小腿后头是水和雾的那几米用，免得多一条黑。z 是整套往镜头推多少，路的前沿才对得上。缺一件就一件都不铺，回 false，照旧用老路面。
+func _ways(list: Array[Array], y: float, z: float) -> bool:
+	for q: Array in list:
+		if not _have(q[0]):
+			return false
+	for q: Array in list:
+		var one: Node3D = kit.whole(q[0], -1.0, {"wet": 0.5})
+		one.position = Vector3(q[1], y, z)
+		if q.size() > 2:                         # 绕着跟前头那半边接的那条缝斜，缝不动
+			var tip: Basis = Basis(Vector3.RIGHT, -deg_to_rad(q[2]))
+			var seam: Vector3 = Vector3(0.0, 0.0, -1.05)
+			one.transform = Transform3D(tip, one.position + seam - tip * seam)
+		add_child(one)
+	return true
 
 
 # ---------------- 天、空气 ----------------
@@ -173,21 +238,52 @@ uniform float bright = 1.0;          // 雾自己多白：照到光以后多亮
 uniform float soft = 6.0;            // 边上几米之内收干净
 uniform float clump = 0.6;           // 团不团：0 = 铺匀
 uniform float thin = 1000.0;         // 从地面往上每高几米稀掉六成
+uniform float own = 0.0;             // 雾自己亮多少：给逆光让墙挡住的那块雾用，别处是 0
 uniform vec3 grain = vec3(22.0, 9.0, 16.0);
 uniform vec3 wind = vec3(0.0);
 uniform sampler3D noise : repeat_enable, filter_linear, hint_default_white;
+uniform vec3 eye = vec3(0.0);        // 镜头在哪、远近上分几格，seen_from() 一格一格报进来；0 = 没报，就只量这一处
+uniform float cells = 0.0;
+const float REACH = 110.0;           // 雾管多远、格子越远越厚的那个数，跟环境里的 length、detail_spread 是同一对
+const float SPREAD = 0.9;
 vec4 dice(vec3 p) {
 	vec4 q = fract(vec4(p.xyzx) * vec4(0.1031, 0.1030, 0.0973, 0.1099));
 	q += dot(q, q.wzxy + 33.33);
 	return fract((q.xxyz + q.yzzw) * q.zywx);
 }
+float thick(vec3 p) {                // 这一处多浓，边上收干净的还没算
+	float n = texture(noise, (p - wind * TIME) / grain).r;
+	return density * exp(-max(p.y - 0.8, 0.0) / thin) * mix(1.0, smoothstep(0.25, 0.8, n) * 1.8, clump);
+}
+float rim(float deep) {              // 离边还有 deep 米，收掉几成
+	return smoothstep(0.0, 1.0, clamp(deep / soft, 0.0, 1.0));
+}
 void fog() {
-	float edge = smoothstep(0.0, 1.0, clamp(-SDF / soft, 0.0, 1.0));
-	float n = texture(noise, (WORLD_POSITION - wind * TIME) / grain).r;
-	float d = density * edge * exp(-max(WORLD_POSITION.y - 0.8, 0.0) / thin) * mix(1.0, smoothstep(0.25, 0.8, n) * 1.8, clump);
+	float up = 1000.0;                   // 离雾顶还有几米。要让顶一起一伏的房间换掉这一句（rooms/edge/）
+	float d = thick(WORLD_POSITION) * rim(min(-SDF, up));
+	float twice = d * d;
+	// 引擎把远近切成一格一格，1060 档一格快两米厚，每一帧只在格子里挑一个深浅去量，下一帧换一个，靠一帧一帧攒匀。
+	// 薄的雾五帧里只量得着两三回，站着不动也一秒十二下地忽明忽暗；刚换进一间，头几帧正好量不着，石头脚下就先黑一下。
+	// 所以自己亮的那几块（都是贴着石头脚的薄雾）把这一格从前到后量五处取平均，哪一帧来量都是同一个数。
+	// 别的雾照旧：它们靠灯照亮，灯也是挑一处照的，浓淡和灯各算各的反而更晃
+	if (own > 0.0 && cells > 0.5) {
+		float far_ = eye.z - WORLD_POSITION.z;
+		float k = floor(pow(far_ / REACH, 1.0 / SPREAD) * cells);
+		d = 0.0;
+		twice = 0.0;
+		for (int i = 0; i < 5; i++) {
+			float at = pow((k + 0.08 + float(i) * 0.19) / cells, SPREAD) * REACH;          // 引擎挑的那十六处，大致就是这五堆
+			vec3 p = eye + (WORLD_POSITION - eye) * (at / far_);
+			vec3 q = SIZE * 0.5 - abs(p - OBJECT_POSITION);
+			float one = thick(p) * rim(min(min(q.x, up), min(q.y, q.z)));
+			d += one * 0.2;
+			twice += one * one * 0.2;
+		}
+	}
 	// 引擎把雾按整数存（浓淡一格 1/1024，红绿 1/2047，蓝只有 1/1023），淡雾存下来会分层、还偏黄。先掺上乱数，几帧一叠就匀了，也不带颜色
 	vec4 r = dice(WORLD_POSITION * 13.7 + fract(TIME * 7.13) * 91.0);
 	DENSITY = d + r.x / 1024.0;
+	EMISSION = vec3(own * (twice + d * r.x / 1024.0) / max(DENSITY, 0.0001));          // 引擎还要拿它再乘一遍 DENSITY，自己亮的雾是照浓淡的平方亮的，所以平方也照五处平均
 	ALBEDO = (vec3(d * bright) + r.yzw / vec3(2047.0, 2047.0, 1023.0)) / max(DENSITY, 0.0001) * step(0.0004, d);
 }
 """)
@@ -208,6 +304,14 @@ void fog() {
 		fm.set_shader_parameter("noise", _noise3)
 		v.material = fm
 		add_child(v)
+		_puffs.append(fm)
+
+
+## 镜头在哪、雾在远近上分几格（换一档就变），每画一张之前报一声，见 _mist() 里那段。
+func seen_from(eye: Vector3, cells: int) -> void:
+	for m: ShaderMaterial in _puffs:
+		m.set_shader_parameter("eye", eye)
+		m.set_shader_parameter("cells", float(cells))
 
 
 # ---------------- 模型和料子 ----------------

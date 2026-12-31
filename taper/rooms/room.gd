@@ -16,11 +16,30 @@ var solids: Array[Rect2] = []        ## 能站的方块：position 是左下角�
 var hint: PackedStringArray = []     ## 这间怎么玩，写在按键说明最上面，一格一句。键名写 {parry} 这样，照按键表填
 var sights: Array[Rect2] = []        ## 要看景的地方，写法同上：脚在里面，镜头就拉远
 var vista: Rect2 = Rect2()           ## 见塔的那一处，写法同上：画面慢慢放到最大，整座塔露出来。全章只有崖边路有
+var kept: bool = false               ## 第一章路上的房间：倒下回最后用过的灯边，打赢了记进存档。单独试打的房间不用，倒下回门口
+var near: bool = false               ## 小屋子：镜头平时就用近的那一档。飞宇还没点头，只有修锁铺屋里用，别处先别填
+## 画框：这间房停得住的几个画面，从左到右挨着排，{"from" 人走到哪儿算进来, "to" 走到哪儿算出去, "x" 镜头正中对着哪, "view" 一屏竖着几米}。
+## 有台阶的画框再写个 "y"，镜头就照那个高低钉住，人往下走画面不跟着沉。
+## 填了它，人在一个画框里走，镜头就不动；走出去了，镜头横着移到下一个画框，停住。空着就照旧跟着人。怎么移见 camera/follow_cam.gd。
+var frames: Array[Dictionary] = []
+## 静下来往里切的地方：{"from", "to" 站在这两头中间, "x" 切进去以后正中对着哪, "views" 一下一下切到几米高}。
+## 人在这儿站住不动，镜头顺着一根轴一下一下切近，不推；一动就慢慢退回画框。只给没有怪、要人停下来看的地方。空着就没有。
+var hush: Dictionary = {}
 var origin: Vector3 = Vector3.ZERO   ## 这间房的原点在第一章那张地图上哪儿（怎么量见 world/world.gd）。单独的一间不用填
 ## 通到别处的口子，走过去或者按一下就换房间，人在地图上还是原来那个左右：
-##   {"to": 哪间, "x": 走过这儿, "dir": 1 往右出去、-1 往左}
+##   {"to": 哪间, "x": 走过这儿, "dir": 1 往右出去、-1 往左}；再写个 "in"，换过去就站在那间的那儿，黑场里跳过一截路
+##     再写个 "sweep": 哪块石头，换的时候不黑一下，是那块黑石头横着扫过去（名字见 ui/sweep.gd），只给没有怪的地方
+##     或者写个 "cut": true，不黑也不扫，等他一脚踩下去直接切，只给两边是同一处景、镜头只近一档或远一档的地方
 ##   {"to": 哪间, "x": 正中, "key": "up" 往里上石阶、"down" 往外下石阶}
+## 窗这种两边对不上左右的：翻出去的再写 "at": 外头那扇窗在那间的哪儿；从外头按上翻进来的再写 "face": 朝哪边翻，从那间的 sill 上跨下来
 var ways: Array[Dictionary] = []
+var sill: Vector2 = Vector2.INF      ## 翻得过去的窗台：正中在左右哪儿、台面多高。走到跟前按跳，手撑着翻过去（hero.gd 的 _over_sill）；外头是另一间的，再在 ways 里写一条带 "at" 的
+## 从左到右 [从哪儿起, 是哪种地方]，雨、脚步、风和水声照它换，不填就没有雨：
+##   street 巷子街上，open 没遮挡，ledge 崖边、没遮挡、风大，eaves 有顶没墙，indoor 屋里
+##   boards 露天的木板，deck 有顶的木桥，底下有雨水淌走，stage 裁缝的戏台：大理石地，雨在墙外头听不见，只有屋子自己的动静
+##   shore 挨着一大片水的石板路，雨有一半落在水面上，shore_eaves 水边的亭子跟前：头顶滴着檐水，脚下还是湿石板
+var airs: Array[Array] = []
+var flames: PackedFloat32Array = []  ## 一直烧着、走到跟前听得见的灯火，在房间里的左右。能点的灯不用写在这儿
 var places: Array[Array] = []        ## 从左到右 [从哪儿起, 叫什么]，写在按键说明里，说起来知道是哪儿
 
 
@@ -46,8 +65,17 @@ func moment() -> String:
 
 ## 人在 x 这儿，这地方叫什么。
 func place(x: float) -> String:
+	return _along(places, x)
+
+
+## 人在 x 这儿，是哪种地方。
+func air(x: float) -> String:
+	return _along(airs, x)
+
+
+func _along(list: Array[Array], x: float) -> String:
 	var out: String = ""
-	for p: Array in places:
+	for p: Array in list:
 		if x >= float(p[0]):
 			out = p[1]
 	return out
@@ -56,6 +84,21 @@ func place(x: float) -> String:
 ## 这儿的地有多高。上下石阶换房间用。
 func height(_x: float) -> float:
 	return 0.0
+
+
+## 从 from 到 to 这一段有没有石阶。没有的话脚下当是平的（hero/soles.gd）。
+func stairs(_from: float, _to: float) -> bool:
+	return false
+
+
+## x 这儿踩的是哪一级：左边到哪、右边到哪、石面多高。
+func tread(x: float) -> Vector3:
+	return Vector3(-INF, INF, height(x))
+
+
+## 顺着路面从 x 走 by 米（往右是正的），走到哪。
+func along(x: float, by: float) -> float:
+	return x + by
 
 
 ## 脚在这儿，要不要看景。slack = 往外放宽多少米。

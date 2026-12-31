@@ -1,6 +1,6 @@
 extends RefCounted
 ## 用户试的时候定了什么：镜头的开关、每招顺不顺手。每改一次就写进工程文件夹里的 TXT，给人看；另存一份，下次打开接着用。
-## 底下自动记几个数：每招出了几次、砍中几次，打赢几次、倒下几次；打裁缝那间，她每一下他是架住、躲开还是挨了。不用他填。
+## 底下自动记几个数：每招出了几次、砍中几次，打赢几次、倒下几次；裁缝和落壁影，每一下他是架住、躲开还是挨了。不用他填。
 
 const TXT: String = "打鹤那间_我挑的.txt"
 const KEEP: String = "user://打鹤那间.json"
@@ -39,12 +39,14 @@ func text() -> String:
 	for id: String in main.hero.moves.known():
 		o.append("　%s：%s（出了 %d 次，砍中 %d 下）" % [main.hero.moves.get_move(id)["title"], moves.get(id, "还没点"), count.get("出招" + id, 0), count.get("砍中" + id, 0)])
 	o.append_array(["", "打赢 %d 次，倒下 %d 次" % [count.get("打赢", 0), count.get("倒下", 0)]])
-	var her: Array = count.keys().filter(func(k: String) -> bool: return k.begins_with("裁缝 "))
-	if not her.is_empty():
-		her.sort()
-		o.append_array(["", "打裁缝，那一个来回"])
-		for k: String in her:
-			o.append("　%s：%d 次" % [k.trim_prefix("裁缝 "), count[k]])
+	for who: Array in [["裁缝 ", "打裁缝，那一个来回"], ["落壁影 ", "崖脚的落壁影"]]:
+		var his: Array = count.keys().filter(func(k: String) -> bool: return k.begins_with(who[0]))
+		if his.is_empty():
+			continue
+		his.sort()
+		o.append_array(["", who[1]])
+		for k: String in his:
+			o.append("　%s：%d 次" % [k.trim_prefix(who[0]), count[k]])
 	return "\r\n".join(o)
 
 

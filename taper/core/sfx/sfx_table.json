@@ -1,0 +1,843 @@
+{
+ "step": {
+  "wet": [
+   -18.8,
+   -11.2,
+   -8.7,
+   -2.1
+  ],
+  "dry": [
+   -18.8,
+   -22.4,
+   -15.3,
+   -3.1
+  ],
+  "shell": [
+   -18.8,
+   -18.4,
+   -16.8,
+   -4.3
+  ],
+  "contact_at": 0.012,
+  "jitter": {
+   "db": 0.8,
+   "pitch": 0.03
+  },
+  "walk_gap": 0.4417,
+  "run_gap": 0.3,
+  "land": {
+   "wet": [
+    -23.9,
+    -16.0,
+    -12.0,
+    -3.8
+   ],
+   "dry": [
+    -23.9,
+    -22.5,
+    -14.4,
+    -5.6
+   ],
+   "shell": [
+    -23.9,
+    -19.0,
+    -16.3,
+    -5.7
+   ],
+   "wood": [
+    -38.3,
+    -23.7,
+    -12.4,
+    -3.9
+   ]
+  },
+  "wood": [
+   -38.9,
+   -25.9,
+   -14.5,
+   -3.5
+  ],
+  "n": {
+   "wet": {
+    "walk": 6,
+    "run": 6,
+    "land": 4
+   },
+   "dry": {
+    "walk": 6,
+    "run": 6,
+    "land": 4
+   },
+   "shell": {
+    "walk": 4,
+    "run": 3,
+    "land": 4
+   },
+   "wood": {
+    "walk": 6,
+    "run": 6,
+    "land": 4
+   }
+  }
+ },
+ "snip": {
+  "first": {
+   "db": -8.7,
+   "cut_at": 0.34
+  },
+  "wake": {
+   "db": -12.0,
+   "cut_at": 0.2
+  },
+  "burst": {
+   "db": -8.1,
+   "cut_at": 0.02
+  }
+ },
+ "rain": {
+  "db": -7.0,
+  "loop": true,
+  "near": {
+   "indoor": "indoor",
+   "street": "street",
+   "open": "open",
+   "eaves": "eaves"
+  }
+ },
+ "places": {
+  "indoor": {
+   "rain": "indoor",
+   "rain_db": -10,
+   "step": "wood",
+   "beds": {
+    "flame": -12
+   }
+  },
+  "street": {
+   "rain": "street",
+   "step": "wet"
+  },
+  "open": {
+   "rain": "open",
+   "step": "wet",
+   "beds": {
+    "wind": -6
+   }
+  },
+  "ledge": {
+   "rain": "open",
+   "step": "wet",
+   "beds": {
+    "wind": 0
+   }
+  },
+  "eaves": {
+   "rain": "eaves",
+   "step": "dry"
+  },
+  "boards": {
+   "rain": "open",
+   "step": "wood",
+   "beds": {
+    "wind": -6,
+    "stream": -9
+   }
+  },
+  "deck": {
+   "rain": "eaves",
+   "step": "wood",
+   "beds": {
+    "stream": 0,
+    "wind": -9
+   }
+  },
+  "stage": {
+   "step": "dry",
+   "beds": {
+    "hall": 0
+   }
+  },
+  "shore": {
+   "rain": "open",
+   "rain_db": -3.5,
+   "step": "wet",
+   "beds": {
+    "water": 0,
+    "wind": -5.5
+   }
+  },
+  "shore_eaves": {
+   "rain": "eaves",
+   "rain_db": -2,
+   "step": "wet",
+   "beds": {
+    "water": -3.2
+   }
+  },
+  "crane_fight": {
+   "rain": [
+    "street",
+    "open"
+   ],
+   "by": "鹤剩多少血，越少越往 open 靠",
+   "step": "dry"
+  }
+ },
+ "hit": {
+  "parry": 2.0,
+  "cut": 2.0,
+  "heavy": 2.0,
+  "pitch": 0.05
+ },
+ "master": {
+  "db": -3.0,
+  "limiter_ceiling_db": -0.5
+ },
+ "swing": {
+  "db": -11.0,
+  "peak_at": {
+   "light": 0.09,
+   "heavy": 0.14
+  },
+  "n": {
+   "light": 5,
+   "heavy": 3
+  },
+  "pitch": 0.05
+ },
+ "hurt": {
+  "db": -3.0,
+  "hit_at": 0.004,
+  "n": 4,
+  "pitch": 0.04,
+  "fatal_db": -3.0,
+  "guard_break": {
+   "late": 0.067,
+   "db": -4.0
+  }
+ },
+ "shatter": {
+  "db": -2.0,
+  "start_at": 0.004,
+  "n": 3,
+  "pitch": 0.03
+ },
+ "burn": {
+  "db": -4.0,
+  "start_at": 0.004,
+  "n": 4,
+  "pitch": 0.04
+ },
+ "foes": {
+  "db": {
+   "gold": -5.8,
+   "red": -14.3,
+   "red2": -13.5,
+   "drip": -16.0,
+   "slide": -14.7,
+   "rise": -13.8,
+   "wring": -15.9,
+   "sweep": -13.6,
+   "push": -12.6,
+   "flop": -10.2,
+   "die": -10.8,
+   "sink": -14.9,
+   "step": -14.7,
+   "turn": -18.0,
+   "coil": -15.4,
+   "stab": -11.3,
+   "stuck": -4.6,
+   "pop": -7.4,
+   "dip": -11.0,
+   "drag": -10.3,
+   "flick": -8.1,
+   "kick": -10.7,
+   "skid": -14.2,
+   "dive": -11.1,
+   "burst": -6.3,
+   "leap": -7.5,
+   "grab": -9.0,
+   "claw": -11.0,
+   "drop": -8.0,
+   "strike": -2.4,
+   "tug": -5.9,
+   "bead": -11.9,
+   "struggle": -5.8,
+   "land": -5.8,
+   "kneel": -6.3,
+   "getup": -12.9,
+   "neck": -11.4,
+   "melt": -11.1,
+   "pull": -12.5,
+   "pull2": -13.3,
+   "whirl": -13.1,
+   "over": -9.5,
+   "spin": -11.4,
+   "skim": -12.9,
+   "lift": -10.8,
+   "mate": -12.9,
+   "gape": -17.5,
+   "shut": -1.7,
+   "ebb": -18.6,
+   "home": -12.6,
+   "twirl": -13.7,
+   "settle": -22.4,
+   "reel": -16.8,
+   "heel": -10.3,
+   "stamp": -6.7,
+   "seam": -9.2,
+   "hook": -10.2,
+   "rustle": -23.5,
+   "pawl": -17.3
+  },
+  "n": {
+   "gold": 4,
+   "red": 3,
+   "red2": 3,
+   "drip": 2,
+   "slide": 3,
+   "rise": 2,
+   "wring": 4,
+   "sweep": 4,
+   "push": 3,
+   "flop": 3,
+   "die": 3,
+   "sink": 2,
+   "step": 6,
+   "turn": 3,
+   "coil": 3,
+   "stab": 3,
+   "stuck": 3,
+   "pop": 3,
+   "dip": 2,
+   "drag": 3,
+   "flick": 2,
+   "kick": 4,
+   "skid": 2,
+   "dive": 3,
+   "burst": 3,
+   "leap": 2,
+   "grab": 2,
+   "claw": 4,
+   "drop": 3,
+   "strike": 3,
+   "tug": 2,
+   "bead": 5,
+   "struggle": 2,
+   "land": 2,
+   "kneel": 2,
+   "getup": 2,
+   "neck": 2,
+   "melt": 2,
+   "pull": 3,
+   "pull2": 3,
+   "whirl": 3,
+   "over": 3,
+   "spin": 3,
+   "skim": 3,
+   "lift": 3,
+   "mate": 3,
+   "gape": 2,
+   "shut": 3,
+   "ebb": 2,
+   "home": 3,
+   "twirl": 3,
+   "settle": 3,
+   "reel": 4,
+   "heel": 6,
+   "stamp": 3,
+   "seam": 5,
+   "hook": 3,
+   "rustle": 5,
+   "pawl": 5
+  },
+  "pitch": 0.03,
+  "fade_ticks": 3,
+  "fade_always": [
+   "slide"
+  ],
+  "fade_never": [
+   "bead",
+   "step",
+   "heel",
+   "stamp",
+   "shut",
+   "seam",
+   "hook",
+   "pawl",
+   "settle",
+   "rustle"
+  ],
+  "fade_met": [
+   "whirl",
+   "over",
+   "spin",
+   "lift"
+  ],
+  "far": {
+   "from_m": 5.0,
+   "db_per_m": -1.0,
+   "most_db": -12.0
+  },
+  "waver": {
+   "drip": [
+    [0, "drip"]
+   ],
+   "slide": [
+    [0, "slide"]
+   ],
+   "back": [
+    [0, "slide"],
+    [75, "slide"]
+   ],
+   "near": [
+    [0, "slide", -6],
+    [75, "slide", -6]
+   ],
+   "rise": [
+    [0, "rise"]
+   ],
+   "sweep": [
+    [0, "gold"],
+    [0, "wring"],
+    [20, "sweep"]
+   ],
+   "push": [
+    [0, "gold"],
+    [0, "wring"],
+    [23, "push"]
+   ],
+   "landed": [
+    [0, "flop"]
+   ],
+   "landed_dead": [
+    [0, "flop", -6]
+   ],
+   "dead": [
+    [3, "die"]
+   ],
+   "sink": [
+    [0, "sink"]
+   ],
+   "climb": [
+    [0, "drip", -6]
+   ]
+  },
+  "crane": {
+   "walk": [
+    [41, "step"],
+    [86, "step"]
+   ],
+   "turn": [
+    [0, "turn"]
+   ],
+   "dianmo": [
+    [0, "coil"],
+    [45, "gold"],
+    [61, "stab"]
+   ],
+   "dianmo_stuck": [
+    [9, "stuck"],
+    [80, "pop"]
+   ],
+   "tuobi": [
+    [31, "dip"],
+    [35, "red"],
+    [60, "drag"],
+    [106, "flick"]
+   ],
+   "hebu": [
+    [0, "red2", 3],
+    [6, "kick", -3],
+    [23, "kick"],
+    [44, "skid"],
+    [78, "red", 3],
+    [95, "dive", -3],
+    [108, "burst"]
+   ],
+   "xuanzhen_up": [
+    [42, "leap"],
+    [79, "grab"]
+   ],
+   "hang_fwd": [
+    [21, "claw"],
+    [40, "claw"]
+   ],
+   "hang_back": [
+    [21, "claw"],
+    [40, "claw"]
+   ],
+   "strike": [
+    [30, "claw"],
+    [36, "red", 3],
+    [48, "drop", -3],
+    [53, "dive", -3],
+    [58, "claw", -3],
+    [66, "strike"],
+    [88, "pop", -8],
+    [103, "claw"]
+   ],
+   "stuck": [
+    [30, "claw"],
+    [36, "red", 3],
+    [48, "drop", -3],
+    [53, "dive", -3],
+    [58, "claw", -3],
+    [66, "strike"],
+    [75, "tug"]
+   ],
+   "struggle": [
+    [0, "struggle"]
+   ],
+   "free": [
+    [10, "pop"],
+    [59, "land"]
+   ],
+   "kneel": [
+    [25, "kneel"]
+   ],
+   "getup": [
+    [0, "getup"]
+   ],
+   "death": [
+    [37, "neck"]
+   ],
+   "melt": [
+    [0, "melt"]
+   ]
+  },
+  "tailor": {
+   "lai": [
+    [58, "whirl"],
+    [79, "heel"],
+    [93, "heel"],
+    [129, "heel", 6],
+    [130, "over"],
+    [153, "spin"],
+    [196, "stamp"],
+    [206, "heel"],
+    [216, "heel"],
+    [218, "pull2", 2],
+    [226, "skim", -3],
+    [270, "lift"],
+    [276, "heel", 3],
+    [320, "mate"],
+    [324, "heel", -3],
+    [332, "heel", -3],
+    [335, "gape"],
+    [404, "shut"],
+    [417, "ebb"],
+    [468, "heel", -3],
+    [487, "heel", -3],
+    [505, "heel"],
+    [509, "home"],
+    [554, "heel", 4],
+    [564, "settle"]
+   ],
+   "hui": [
+    [14, "twirl"],
+    [77, "heel", 5],
+    [98, "settle"]
+   ],
+   "zhuan": [
+    [14, "twirl", -2],
+    [77, "heel", 5],
+    [98, "settle"]
+   ],
+   "ai1": [
+    [0, "reel"],
+    [8, "heel"],
+    [19, "heel"]
+   ],
+   "ai2": [
+    [0, "reel"],
+    [6, "heel"],
+    [20, "heel"]
+   ],
+   "ai3": [
+    [0, "reel"],
+    [16, "heel", 3]
+   ],
+   "glint": [
+    [0, "gold"]
+   ],
+   "lit": [
+    [0, "pull"]
+   ],
+   "cut": [
+    [2, "seam"]
+   ],
+   "caught": [
+    [4, "hook"]
+   ],
+   "beat": [
+    [0, "pawl"]
+   ],
+   "bar": [
+    [0, "pawl", 3]
+   ]
+  },
+  "bead": {
+   "idle": [70, 130],
+   "walk": [70, 130],
+   "hang": [70, 130],
+   "kneel_hold": [45, 90],
+   "idle_shaky": [20, 42],
+   "bao": [70, 170, "rustle"]
+  }
+ },
+ "acts": {
+  "db": {
+   "draw": -15.5,
+   "quick": -8.9,
+   "sheathe": -15.0,
+   "raise": -23.9,
+   "dash_0": -21.4,
+   "dash_1": -20.5,
+   "dash_2": -17.4,
+   "dash_3": -13.9,
+   "graze": -8.7,
+   "jump_0": -27.9,
+   "jump_1": -22.3,
+   "jump_2": -18.9,
+   "jump_3": -13.5,
+   "light": -13.1,
+   "sway": -21.3,
+   "gasp": -18.2,
+   "window": -11.2,
+   "menu_open": -11.4,
+   "menu_move": -16.3,
+   "menu_press": -16.2,
+   "menu_back": -16.5,
+   "map_open": -8.1,
+   "map_wide": -8.6,
+   "map_turn": -13.7,
+   "map_back": -12.1,
+   "menu_kindle": -13.9,
+   "menu_out": -17.9,
+   "menu_ember": -19.3,
+   "sew_0": -24.6,
+   "sew_1": -25.1,
+   "sew_2": -24.9
+  },
+  "n": {
+   "draw": 4,
+   "quick": 5,
+   "sheathe": 4,
+   "raise": 4,
+   "dash_0": 4,
+   "dash_1": 4,
+   "dash_2": 4,
+   "dash_3": 4,
+   "graze": 4,
+   "jump_0": 4,
+   "jump_1": 4,
+   "jump_2": 4,
+   "jump_3": 4,
+   "light": 3,
+   "sway": 3,
+   "gasp": 3,
+   "window": 4,
+   "menu_open": 3,
+   "menu_move": 6,
+   "menu_press": 4,
+   "menu_back": 3,
+   "map_open": 3,
+   "map_wide": 3,
+   "map_turn": 4,
+   "map_back": 3,
+   "menu_kindle": 3,
+   "menu_out": 3,
+   "menu_ember": 3,
+   "sew_0": 4,
+   "sew_1": 4,
+   "sew_2": 4
+  },
+  "lead": {
+   "draw": 0.2,
+   "quick": 0.016,
+   "sheathe": 0.012,
+   "raise": 0.03,
+   "graze": 0.045
+  },
+  "pitch": 0.03,
+  "tight": [
+   0.31,
+   0.429,
+   0.548
+  ]
+ },
+ "beds": {
+  "wind": {
+   "db": -11.0
+  },
+  "stream": {
+   "db": -8.0
+  },
+  "flame": {
+   "db": -7.0,
+   "near_m": 1.0,
+   "far_m": 5.0
+  },
+  "valley": {
+   "db": -7.5
+  },
+  "hall": {
+   "db": -7.0
+  },
+  "water": {
+   "db": -6.3
+  }
+ },
+ "limbs": {
+  "by": {
+   "skid": {
+    "wet": [
+     ["skid_wet", -30.8],
+     ["skid_wet", -24.4],
+     ["skid_wet_big", -18.0],
+     ["skid_wet_big", -11.2]
+    ],
+    "dry": [
+     ["skid_dry", -29.4],
+     ["skid_dry", -23.1],
+     ["skid_dry_big", -18.8],
+     ["skid_dry_big", -12.1]
+    ],
+    "wood": [
+     ["skid_wood", -36.8],
+     ["skid_wood", -28.7],
+     ["skid_wood_big", -22.2],
+     ["skid_wood_big", -14.9]
+    ]
+   },
+   "slip": {
+    "wet": [
+     ["slip_wet", -32.6],
+     ["slip_wet", -26.3],
+     ["slip_wet_big", -21.7],
+     ["slip_wet_big", -15.6]
+    ],
+    "dry": [
+     ["slip_dry", -32.0],
+     ["slip_dry", -25.7],
+     ["slip_dry_big", -20.5],
+     ["slip_dry_big", -14.3]
+    ],
+    "wood": [
+     ["slip_wood", -39.0],
+     ["slip_wood", -30.8],
+     ["slip_wood_big", -24.5],
+     ["slip_wood_big", -17.4]
+    ]
+   },
+   "slam": {
+    "wet": [
+     ["slam_wet", -8.2],
+     ["slam_wet", -7.2],
+     ["slam_wet", -6.1],
+     ["slam_wet", -4.8]
+    ],
+    "dry": [
+     ["slam_dry", -5.8],
+     ["slam_dry", -4.8],
+     ["slam_dry", -3.6],
+     ["slam_dry", -2.3]
+    ],
+    "wood": [
+     ["slam_wood", -5.7],
+     ["slam_wood", -4.7],
+     ["slam_wood", -3.5],
+     ["slam_wood", -2.2]
+    ]
+   },
+   "ram": {
+    "any": [
+     ["ram", -10.3],
+     ["ram", -9.0],
+     ["ram", -7.7],
+     ["ram", -6.2]
+    ]
+   },
+   "fling": {
+    "any": [
+     ["fling", -13.7]
+    ]
+   },
+   "whirl": {
+    "any": [
+     ["whirl", -11.7]
+    ]
+   },
+   "yank": {
+    "any": [
+     ["yank", -10.2]
+    ]
+   },
+   "tug": {
+    "any": [
+     ["tug", -9.0]
+    ]
+   },
+   "catch": {
+    "any": [
+     ["catch", -13.5]
+    ]
+   },
+   "taut": {
+    "any": [
+     ["taut", -14.8]
+    ]
+   },
+   "rise": {
+    "any": [
+     ["rise_0", -24.3],
+     ["rise_1", -22.0],
+     ["rise_2", -18.2],
+     ["rise_3", -14.2]
+    ]
+   }
+  },
+  "n": {
+   "skid_wet": 3,
+   "skid_wet_big": 3,
+   "skid_dry": 3,
+   "skid_dry_big": 3,
+   "skid_wood": 3,
+   "skid_wood_big": 3,
+   "slip_wet": 3,
+   "slip_wet_big": 3,
+   "slip_dry": 3,
+   "slip_dry_big": 3,
+   "slip_wood": 3,
+   "slip_wood_big": 3,
+   "slam_wet": 3,
+   "slam_dry": 3,
+   "slam_wood": 3,
+   "ram": 4,
+   "fling": 3,
+   "whirl": 3,
+   "yank": 4,
+   "tug": 4,
+   "catch": 4,
+   "taut": 3,
+   "rise_0": 3,
+   "rise_1": 3,
+   "rise_2": 3,
+   "rise_3": 3
+  },
+  "pitch": 0.03,
+  "fade": [
+   "skid",
+   "slip",
+   "fling",
+   "whirl",
+   "taut",
+   "rise"
+  ]
+ },
+ "away": {
+  "rain_db": -3.5,
+  "lowpass_hz": 6000
+ }
+}

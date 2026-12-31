@@ -4,6 +4,8 @@ extends Control
 const PAPER: Color = Color(0.86, 0.87, 0.86)
 const DIM: Color = Color(0.60, 0.63, 0.65)
 const PLATE: Color = Color(0.05, 0.055, 0.065, 0.80)
+## 写在黑里的字底下垫的一圈黑，从外往里 [几成字号宽, 多实]。脚底下那条黑要是水、是湿石头，映着天的地方会亮，字也看得清；真在黑里看不出来。
+const RIM: Array[Vector2] = [Vector2(0.44, 0.16), Vector2(0.28, 0.28), Vector2(0.16, 0.40)]
 
 static var _font: Font
 

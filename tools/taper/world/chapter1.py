@@ -98,7 +98,7 @@ def bay(kind, a, b, y, h, z):
     if kind == "n": quad((a, y, z), (b, y, z), (b, t, z), (a, t, z), WALL)
     if kind == "b": planks(a, b, y, t, z, WALL)
     if kind in "wsl":
-        s, e = (y + .75, t - .08) if kind == "l" else (y + .95, min(y + 2.07, t - .12)); planks(a, b, y, s, z, WALL * .97); planks(a, b, e, t, z, WALL * .97, .9); box(a, b, s - .08, s, z - .02, z + .09, WOOD * 1.25)
+        s, e = (y + .70, t - .08) if kind == "l" else (y + .95, min(y + 2.07, t - .12)); planks(a, b, y, s, z, WALL * .97); planks(a, b, e, t, z, WALL * .97, .9); box(a, b, s - .08, s, z - .02, z + .09, WOOD * 1.25)
         if kind == "w": lattice(a + .12, b - .12, s, e, z + .01, PAPER)
         if kind == "s":
             k = np.array([(a + .1, s, z + .24), (b - .1, s, z + .24), (b - .1, e, z + .04), (a + .1, e, z + .04)]); quad(*k, WALL * 1.05)
@@ -399,7 +399,9 @@ def stairs():
     GROUP[0] = "stair"
     for x, y0, y1, zt in ((36.9, 0.0, 6.0, -20.6), (75.9, 1.34, 7.2, -21.4)):
         z0, w, n = -4.6, 1.15, 34; run = (z0 - zt) / n; rise = (y1 - y0) / n; box(x - w - .1, x + w + .1, y0 - .4, y0 + .012, z0, -2.5, STONE * .94)
-        for i in range(n): a = z0 - run * i; t = y0 + rise * (i + 1); k = rng.uniform(.95, 1.05); quad((x - w, t - rise, a), (x + w, t - rise, a), (x + w, t, a), (x - w, t, a), STONE * .78 * k); quad((x - w, t, a), (x + w, t, a), (x + w, t, a - run), (x - w, t, a - run), STONE * 1.24 * k)
+        for i in range(n):                                                                                                                                                     # 紧挨着台沿的三级背着光，最暗，再往下一级一级亮回去，到第九级是原样：“下石阶”那句写在这一截上（ui/teach.gd），底下得是黑的
+            a = z0 - run * i; t = y0 + rise * (i + 1); k = rng.uniform(.95, 1.05); u = float(np.interp(n - 1 - i, (2, 8), (0, 1)))
+            quad((x - w, t - rise, a), (x + w, t - rise, a), (x + w, t, a), (x - w, t, a), STONE * (.44 + (.78 - .44) * u) * k); quad((x - w, t, a), (x + w, t, a), (x + w, t, a - run), (x - w, t, a - run), STONE * (.54 + (1.24 - .54) * u) * k)
         for s in (-1, 1):                                                                                                                                                      # 两边的垂带
             p, q = x + s * w, x + s * (w + .26); lo, hi = min(p, q), max(p, q); A, B = (y0 + .16, z0 + .1), (y1 + .12, zt); quad((lo, A[0], A[1]), (hi, A[0], A[1]), (hi, B[0], B[1]), (lo, B[0], B[1]), STONE * 1.12)
             for e, k in ((lo, .80), (hi, .88)): quad((e, A[0] - 1.4, A[1]), (e, A[0], A[1]), (e, B[0], B[1]), (e, B[0] - 1.4, B[1]), STONE * k)

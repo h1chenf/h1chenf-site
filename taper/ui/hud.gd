@@ -1,25 +1,31 @@
 extends "res://ui/pen.gd"
 ## 打架的时候屏幕上只有两样：左下角他的血（blood.gd），正中间底下一排针脚，是 BOSS 的命（stitches.gd）。不打就全收掉。
-## 按键说明是给试玩看的，不算游戏里的：进门的时候在最上面，头一次打起来就收掉，F2 叫回来、再按收掉。
+## 不打的时候，还不会的那几样写在脚底下那条黑里（teach.gd）。
+## 按键说明是给试玩看的，不算游戏里的：进门的时候在最上面，头一次打起来就收掉，F2 叫回来、再按收掉。从标题进来的一开始就收着。
 ## 键名从按键表里来，招名从招式表里来，这里不另外抄。
 
 const Keys: GDScript = preload("res://core/keys.gd")
 const Blood: GDScript = preload("res://ui/blood.gd")
 const Stitches: GDScript = preload("res://ui/stitches.gd")
+const Teach: GDScript = preload("res://ui/teach.gd")
 const LEFT: float = 48.0
 const SMALL: float = 15.0            ## 窗口拖小了，字在屏幕上也不小于这么多像素
+const FLASH: int = 90                ## 闪一下的字亮几格
 
 var main: Node3D
 var blood: Blood = Blood.new()
 var stitches: Stitches = Stitches.new()
+var teach: Teach = Teach.new()
 var help: bool = true                ## 按键说明亮着没有
 var _met: bool = false               # 打起来过没有
+var _flash: String = ""               # 正中间闪一下的字：按 B 换成了哪个主角。还亮几格
+var _flash_t: int = 0
 var _lines: PackedStringArray = []
 var _cut_for: Array = []             # 上回折行的时候：窗口多宽、字多大、在哪间、走到哪儿了
 
 
 func _ready() -> void:
-	for c: Control in [stitches, blood]:
+	for c: Control in [teach, stitches, blood]:
 		c.main = main
 		add_child(c)
 
@@ -28,6 +34,13 @@ func _ready() -> void:
 func reset(mend: bool) -> void:
 	stitches.reset()
 	blood.reset(mend)
+	teach.reset()
+
+
+## 碎了换一段壳：全黑，只剩血条，先照醒来以后的样子缝。full = 一共几格。
+func sew(full: int) -> void:
+	stitches.reset()
+	blood.sew(full)
 
 
 ## 每个物理帧走一格，慢镜里照原速走。
@@ -38,6 +51,19 @@ func step() -> void:
 		help = false
 	blood.step(busy)
 	stitches.step()
+	teach.step(busy)
+	_flash_t = maxi(_flash_t - 1, 0)
+
+
+## 闪一行字，一秒半就没。
+func flash(s: String) -> void:
+	_flash = s
+	_flash_t = FLASH
+
+
+## 键改了，按键说明重写一遍。
+func reword() -> void:
+	_cut_for = []
 
 
 ## 字在屏幕上不小于 SMALL 像素，要写多大。
@@ -63,8 +89,15 @@ func _draw() -> void:
 		for i: int in lines.size():
 			write(Vector2(LEFT, y + 10.0 + i * px * 1.5), lines[i], px, PAPER if i == 0 else DIM)
 		y += lines.size() * px * 1.5 + 44.0
-	if main.won > 40:
+	if main.won > 40 and trying():
 		_won(px + 9, maxf(size.y * 0.16, y))
+	if _flash_t > 0:
+		write(Vector2((size.x - wide(_flash, px + 9)) * 0.5, maxf(size.y * 0.08, y)), _flash, px + 9)
+
+
+## 试玩用的字还写不写。从标题进来的是给玩家的样子，不写，按 F2 才写。
+func trying() -> bool:
+	return help or not main.args.has("title")
 
 
 func _won(px: int, y: float) -> void:
@@ -89,14 +122,16 @@ func _say() -> Array[PackedStringArray]:
 		skills.append("%s %s" % [k[id], main.hero.moves.get_move(id)["title"]])
 	var walk: PackedStringArray = ["{left} {right} 走，连按两下跑".format(k), "{jump} 跳".format(k), "{dodge} 闪".format(k), "{parry} 架".format(k)]
 	if main.room_id == "grey":
-		walk.append("E 让木桩抡一下")
+		walk.append("{use} 让木桩抡一下".format(k))
+	if main.room.kept:
+		walk.append("{map} 看地图".format(k))
 	var here: PackedStringArray = []
 	var at: String = main.room.place(main.hero.position.x)
 	if at != "":
 		here.append("这儿是" + at)
 	for s: String in main.room.hint:
 		here.append(s.format(k))
-	var out: Array[PackedStringArray] = [walk, moves, skills, ["Tab 练功房（慢放、一格一格走、看判定框）", "Z 重来", "F11 全屏", "F2 收掉、叫回这几行", "Esc 停住：镜头开关、血条、每招顺不顺手、换一间"]]
+	var out: Array[PackedStringArray] = [walk, moves, skills, ["Tab 练功房（慢放、一格一格走、看判定框）", "Z 重来", "B 换着看新老主角", "F11 全屏", "F2 收掉、叫回这几行", "Esc 停住：镜头开关、血条、每招顺不顺手、换一间"]]
 	if not here.is_empty():
 		out.push_front(here)
 	return out

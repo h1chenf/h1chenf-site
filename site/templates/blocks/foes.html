@@ -1,0 +1,12 @@
+{# 六只洇影：一张实机图切成六格，和表格的六行一一对上 #}
+{% set p = picture(block.image) %}
+<ul class="foes">
+  {% for name, kind, look, how in rows %}
+  <li>
+    <div class="pic"><img src="{{ p.src }}" width="{{ p.w }}" height="{{ p.h }}" alt="{{ name|striptags }}，{{ block.note }}" loading="lazy" decoding="async" style="--c:{{ loop.index0 % 3 }};--r:{{ loop.index0 // 3 }}"></div>
+    <h3>{{ name|safe }}<small>{{ kind|safe }}</small></h3>
+    <p class="look">{{ look|safe }}</p>
+    <p>{{ how|safe }}</p>
+  </li>
+  {% endfor %}
+</ul>

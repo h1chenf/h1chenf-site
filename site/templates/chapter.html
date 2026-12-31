@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}{{ chapter.title }} · {{ site.name }}设定集{% endblock %}
+{% block description %}《{{ site.name }}》设定集，{{ chapter.title }}：{{ chapter.sections|map(attribute='title')|join('、') }}。{% endblock %}
+{% block class %}chapter{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ asset('css/chapter.css') }}">
+<style>
+{% for w in [200, 300, 500, 700, 900] %}
+@font-face { font-family: "Zhucheng Stage"; font-weight: {{ w }}; src: url("{{ asset('fonts/stage-' ~ w ~ '.woff2') }}") format("woff2"); font-display: swap; }
+{% endfor %}
+</style>
+<script>
+/* 上次点着灯看的，这次一打开就是亮的，不闪一下 */
+try { if (localStorage.lamp === 'on') document.documentElement.classList.add('lamp'); } catch (e) {}
+</script>
+{% endblock %}
+{% block tools %}<button type="button" data-lamp aria-pressed="false">点灯</button>{% endblock %}
+{% block main %}
+{% set band = picture('stop-' ~ chapter.id ~ '.webp') %}
+{% set k = chapter.no|int %}
+<header class="band">
+  <img src="{{ band.src }}" width="{{ band.w }}" height="{{ band.h }}" alt="" fetchpriority="high">
+  <div>{{ ('no' ~ k)|svg }}<h1>{{ chapter.title }}</h1></div>
+</header>
+
+<div class="page">
+  <nav class="toc" aria-label="这一章">
+    <ol>
+      {% for s in chapter.sections %}
+      <li{% if s.idea %} class="idea"{% endif %}><a href="#{{ s.id }}">{{ s.title }}</a></li>
+      {% endfor %}
+    </ol>
+  </nav>
+
+  <main id="main">
+    {% for group, name in [(chapter.settled, ''), (chapter.ideas, '构思中')] %}
+    {% if group and name %}<p class="part">{{ name }}</p>{% endif %}
+    {% for s in group %}
+    <section id="{{ s.id }}" class="{{ 'draft' if s.draft or s.idea else 'settled' }}">
+      <h2><a href="#{{ s.id }}">{{ s.title }}</a>{% if s.draft %}<small>暂定</small>{% endif %}</h2>
+      {{ s.html|safe }}
+    </section>
+    {% endfor %}
+    {% endfor %}
+  </main>
+</div>
+
+<nav class="turn" aria-label="前后两章">
+  {% if before %}<a rel="prev" href="{{ url(before.id) }}"><small>上一章</small><b>{{ before.title }}</b></a>{% else %}<a href="{{ url('') }}"><small>回到</small><b>首页</b></a>{% endif %}
+  {% if after %}<a rel="next" href="{{ url(after.id) }}"><small>下一章</small><b>{{ after.title }}</b></a>{% else %}<a href="{{ url('', 'flame') }}"><small>到顶了</small><b>塔顶的火</b></a>{% endif %}
+</nav>
+
+<nav class="needle" aria-label="全部七章" data-from="{{ chapter.rise }}" data-to="{{ after.rise if after else 0.92 }}">
+  <ol>{% for c in chapters %}<li style="--rise:{{ c.rise }}"><a href="{{ url(c.id) }}"{% if c.id == chapter.id %} aria-current="page"{% endif %}><span>{{ c.title }}</span></a></li>{% endfor %}</ol>
+  <i class="me" aria-hidden="true"></i>
+</nav>
+
+<footer class="end"><p>© 2026 {{ site.maker }}</p><p>{{ site.notice }}</p></footer>
+{% endblock %}
+{% block scripts %}<script type="module" src="{{ asset('js/chapter.js') }}"></script>{% endblock %}

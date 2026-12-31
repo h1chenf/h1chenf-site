@@ -40,6 +40,7 @@ const WAKE: float = 6.2              ## 主角走到这么近就醒
 const STEP: float = 1.072            ## 走一步多远
 const DROP: float = 43.0             ## 檐口甩下来的那滴墨，几格落地。针比它晚 23 格
 const MELT: float = 96.0             ## 化成墨用几格
+const GIVE: int = 16                 ## 走到半步腿一软跪下去：两只脚还岔着，用这么多格收到跪的地方
 
 var left: float = -2.8               ## 鹤脚能到的左右两头，放它的房间给
 var right: float = 2.3
@@ -82,6 +83,7 @@ var _aim_dx: float = 0.0
 var _flash: float = 0.0
 var _melt: float = 0.0
 var _trail: float = NAN              # 拖笔的墨痕画到哪了
+var _skid: float = NAN               # 后滑的脚蹭到哪了，上回在那儿溅的水
 
 
 func _init() -> void:
@@ -198,6 +200,12 @@ func bar() -> Dictionary:
 		"note": "血 %s / %d　失衡 %d%%　%s%s" % [str(snappedf(hp, 0.1)), int(full), roundi(stagger * 100.0), "前半场" if phase == 1 else "后半场", "　能斩颈了" if executable else ""]}
 
 
+func cue() -> Dictionary:
+	if state == "melt" or state == "gone":
+		return {"who": "crane", "clip": "melt", "t": _melt * MELT, "n": 0.0}
+	return {"who": "crane", "clip": clip, "t": t, "n": float(Clips.clip(clip)["n"])}
+
+
 func between(k: float) -> void:
 	figure.between(k)
 
@@ -280,7 +288,8 @@ func _commit(k: float) -> void:
 	position.x -= float(Clips.clip(clip)["move"]) * k * facing
 
 
-func _play(c: String, s: String) -> void:
+## slow = 从旧样子揉过去用几格，0 = 照平常那么快。
+func _play(c: String, s: String, slow: int = 0) -> void:
 	clip = c
 	state = s
 	t = 0.0
@@ -288,7 +297,13 @@ func _play(c: String, s: String) -> void:
 	_serial += 1
 	_state_t = 0.0
 	_trail = NAN
-	figure.blend()
+	_skid = NAN
+	figure.blend(slow)
+
+
+## 下一段起头的时候脚不在现在这儿：鹤整个挪多少米，脚才留在原地，不贴着地滑过去。
+func _planted(next: String) -> float:
+	return (Clips.point(_row(), "ankF").x - Clips.point(Clips.row(next, 0), "ankF").x) * -facing
 
 
 func _show() -> void:
@@ -362,7 +377,7 @@ func _pending() -> bool:
 		_pend_kneel = false
 		_pend_hebu = false
 		stats["kneel"] += 1
-		_play("kneel", "kneel")
+		_play("kneel", "kneel", GIVE if clip == "walk" else 0)
 		return true
 	if _pend_hebu:
 		if _front() < -0.3:
@@ -386,6 +401,7 @@ func _own_move() -> bool:
 		_xz_ready = false
 		_strikes = 0
 		stats["xuanzhen"] += 1
+		position.x += _planted("xuanzhen_up")
 		_play("xuanzhen_up", "up")
 		return true
 	if _close > 36.0:                        # 他钻到喙底下、两腿之间：跨过去两步再回身；到头了跨不过去就踢
@@ -652,6 +668,10 @@ func _effects(c: Dictionary) -> void:
 	if not is_nan(_trail) and absf(at("tip").x - _trail) > 0.12:       # 拖笔：喙尖划过的地方留一道墨
 		_trail = at("tip").x
 		_say("stain", [_trail, ground_y, 0.30, 0.3, 156.0])
+	if not is_nan(_skid) and absf(at("toeB").x - _skid) > 0.10:        # 后滑：两只脚一路蹭，一路溅水
+		_skid = at("toeB").x
+		for foot: String in ["toeF", "toeB"]:
+			_say("splash", [Vector2(at(foot).x, ground_y + 0.02), 3, 1.8, -float(facing), 0.5, 0.032])
 
 
 func _effect(what: String) -> void:
@@ -676,7 +696,9 @@ func _effect(what: String) -> void:
 		"kick":
 			_say("splash", [at("toeF"), 6, 1.6, float(facing), 0.5, 0.028])
 		"slide":
-			_say("splash", [feet, 12, 1.8, -float(facing), 0.5, 0.028])
+			_skid = INF
+		"slide_off":
+			_skid = NAN
 		"land":
 			_say("splash", [feet, 14, 2.0, 0.0, 0.7, 0.03])
 			_thud(2.5)

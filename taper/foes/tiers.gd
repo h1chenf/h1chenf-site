@@ -39,6 +39,5 @@ const GAIN: Dictionary[String, float] = {"light": 1.0, "heavy": 3.0, "parried": 
 const GAIN_QUIET: int = 180
 const GAIN_FADE: float = 0.05
 
-const PARRIED_BARE: float = 0.4      ## 主角是裸影的时候，架住人家只僵这几成。壳越厚越长，壳搬过来再接
 const STOP_FLY: float = 2.0          ## 挨砍的顿几格：飞出去的
 const STOP_STAY: float = 4.0         ## 没飞的

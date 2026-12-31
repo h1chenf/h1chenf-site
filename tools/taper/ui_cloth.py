@@ -1,4 +1,4 @@
-"""画血条和 BOSS 针脚用的料子：墨、雾、麻布、蜡革、旧衣、白蜡、线，切成一块块拼在一张图上。
+"""画血条和 BOSS 针脚用的料子：墨、雾、麻布、蜡革、旧衣、线，切成一块块拼在一张图上。
 
 写进 taper/ui/data/ 三个文件：
     cloth.png   所有的块拼成的一张图
@@ -30,7 +30,6 @@ HEMP = (0.700, 0.675, 0.615)
 LEATHER = (0.295, 0.270, 0.245)
 ROBE = (0.236, 0.240, 0.244)
 MEND = (0.440, 0.435, 0.420)                        # 旧衣上又补的那一小块
-WAX = (0.785, 0.765, 0.715)
 BLACK_THREAD = (0.075, 0.080, 0.095)                # 影线平时是黑的
 PALE_THREAD = (0.700, 0.720, 0.735)                 # BOSS 的线绷着，所以亮
 SADDLE = (0.660, 0.630, 0.560)                      # 皮子自己的缝线
@@ -160,8 +159,15 @@ def twisted(d, along, side, width, twist, color, shine, thin=1.0):
     return light(c, height, shine, 14, 0.45, 0.80, 1.0), 1 - ease(half - 0.9 / S, half + 0.9 / S, d)
 
 
-def thread(on, points, width, color, shine=0.30, twist=3.0, ends=(0, 0), shadow=0.5, eyes=False, a=1.0):
-    """一根线。ends 是两头各有多长收细；eyes 是两头扎进针眼里。"""
+def bed(solid, much, wide):
+    """线底下垫的一圈黑：后头是映着天、映着灯的水，也看得清。真在黑里看不出来。"""
+    r = max(1, round(wide * 0.5 * S))
+    fat = cv2.dilate(solid.astype(np.float32), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1)))
+    return soften(fat, wide * 0.32) * much
+
+
+def thread(on, points, width, color, shine=0.30, twist=3.0, ends=(0, 0), shadow=0.5, eyes=False, a=1.0, dark=0.0):
+    """一根线。ends 是两头各有多长收细；eyes 是两头扎进针眼里；dark 是底下垫的黑有多实。"""
     path = curve(points, 60) if len(points) > 2 else np.array(points, float)
     lo, hi = path.min(0) - width - 5, path.max(0) + width + 5
     at, xx, yy = on.window(*(lo + hi) / 2, *(hi - lo))
@@ -184,6 +190,8 @@ def thread(on, points, width, color, shine=0.30, twist=3.0, ends=(0, 0), shadow=
     if ends[1]:
         thin *= 0.12 + 0.88 * ease(0, ends[1], start[-1] - along)
     c, solid = twisted(d, along, side, width, twist, color, shine, thin)
+    if dark:
+        on.put(at, np.zeros(3, np.float32), bed(solid, dark, BED))
     on.shadow(at, solid, 0.6, 1.0, 1.0, shadow)
     on.put(at, c, solid * a)
 
@@ -374,30 +382,6 @@ def robe(on, y, angle, seed, keep=None, mended=False):
         round_the_edge(on, x1, y1, angle + 0.12, a1 - 1.6, b1 - 1.6, 6.2, 4.4, 1.35, (0.10, 0.105, 0.12), seed + 55)
 
 
-def wax(on, y, angle, seed, keep=None, drips=(), cracks=()):
-    """白封蜡：边圆，底下往下坠了几滴。"""
-    a, b = HALF
-    at, xx, yy = on.window(0, y, 2 * a + 28, 2 * b + 28)
-    sh = xx.shape
-    u, v = turned(xx, yy, 0, y, angle)
-    d = slab(u, v, a, b, seed, 1.6, 8.0, 0.55, 12)
-    for x, long, wide in drips:
-        t = np.clip(v - b + 6, 0, long + 6)
-        one = wide * (0.72 + 0.42 * ease(0, long + 6, t)) - np.hypot(u - x, v - b + 6 - t)
-        h = np.clip(0.5 + (one - d) / 6, 0, 1)
-        d = d * (1 - h) + one * h + 3 * h * (1 - h)
-    if keep is not None:
-        d = np.minimum(d, tear(u, v, a, keep, seed) * 0.9)
-    height = 6.2 * bevel(d, 9.5) + (noise(sh, 17, 17, seed + 1, 2) - 0.5) * 5.5
-    c = paint(sh, WAX) * ((0.93 + 0.12 * noise(sh, 22, 22, seed + 2, 2)) * (1 - 0.30 * ease(7, 0, d)))[..., None]     # 边薄，透出底下的暗
-    solid = ease(-0.35, 0.45, d)
-    on.shadow(at, solid, 1.5, 2.6, 3.0, 0.60)
-    on.put(at, grain(daub(light(c, soften(height, 0.75), 0.05, 16, 0.70, 0.40, 0.50, (0.985, 0.99, 1.0)), 7), seed + 80, 0.05), solid)
-    if keep is None:
-        for points, wide in cracks:
-            thread(on, [(px, py + y) for px, py in points], wide, (0.26, 0.25, 0.24), 0, 4, (6, 10), 0, a=0.85)
-
-
 def ghost(on, y, angle, seed):
     """撕掉以后，原来缝着的那一圈针眼还看得出来，数得清少了几格。"""
     r = np.random.default_rng(seed)
@@ -417,20 +401,21 @@ def loose_ends(on, y, seed):
         thread(on, [(-11, y0), (-11 + long / 2, y0 + r.uniform(-3, 3)), (-11 + long, y0 + r.uniform(3, 10))], 1.25, (0.52, 0.51, 0.48), 0.15, 3, (0, 7), 0, a=0.8)
 
 
-# 她按这个顺序缝：缝腕一块麻布，裹躯一块蜡革，披衣两块旧衣，完人壳两块白蜡。
+# 她按这个顺序缝：缝腕一块麻布，裹躯两块蜡革，披衣三块旧衣。
 # 每行：怎么画、上下挪多少、歪多少、种子、别的
 PATCHES = [
     (hemp, 0.0, -0.035, 11, {}),
     (leather, 1.0, 0.030, 23, {}),
+    (leather, -0.5, -0.028, 29, {}),
     (robe, -0.5, -0.025, 37, {"mended": True}),
     (robe, 1.0, 0.030, 43, {}),
-    (wax, -0.5, -0.020, 51, {"drips": ((-9, 3, 4.2), (6, 8, 3.2))}),
-    (wax, 0.5, 0.025, 58, {"drips": ((-2, 11, 3.3), (10, 2, 3.8)), "cracks": (([(-2, -26), (1, -15), (-4, -6), (2, 4)], 1.1), ([(-4, -6), (-10, -1), (-12, 6)], 0.9))}),
+    (robe, -0.5, -0.020, 51, {}),
 ]
 DROPS = [(52, 0.20, 15.2, 101, 0.5), (55, 0.12, 16.2, 108, -1.0), (51, 0.24, 14.8, 115, 0.8)]     # 高、歪、肚子多宽、种子、上下挪多少
 KEEP = 0.27                                         # 撕掉以后剩几成
 DROP_STEP, PATCH_FROM, PATCH_STEP = 40.0, 122.0, 41.0
 STITCH, CROSS = 20.5, 7.5                           # 一针多长；打叉的那一针半边多大
+DARK, BED = 0.78, 3.2                               # BOSS 的线底下垫的黑多实、往外多宽
 
 
 # ---------------- 拼成一张图 ----------------
@@ -472,11 +457,11 @@ def pieces():
     for n in range(4):
         way, half, bright = r.uniform(-0.055, 0.055), STITCH / 2 * r.uniform(0.95, 1.05), r.uniform(0.92, 1.04)
         d = np.array([np.cos(way), np.sin(way)]) * half
-        one(f"stitch{n}", 40, 20, lambda on: thread(on, [-d, d], 3.7, np.array(PALE_THREAD) * bright, 0.03, 1.9, (2.6, 2.6)))
+        one(f"stitch{n}", 40, 20, lambda on: thread(on, [-d, d], 3.7, np.array(PALE_THREAD) * bright, 0.03, 1.9, (2.6, 2.6), dark=DARK))
 
     def cross(on):
         for y in (-CROSS, CROSS):
-            thread(on, [(-CROSS, y), (CROSS, -y)], 3.7, PALE_THREAD, 0.03, 1.9, (2.4, 2.4), 0.6)
+            thread(on, [(-CROSS, y), (CROSS, -y)], 3.7, PALE_THREAD, 0.03, 1.9, (2.4, 2.4), 0.6, dark=DARK)
     one("cross", 40, 40, cross)
 
     def eye(on):
@@ -511,19 +496,20 @@ def pack(all_, wide=1024, gap=8):
 
 
 def rope():
-    """拧着的线，一个来回长。上下各空出半根线，边才不发锯齿。"""
-    h, turns = 16, 3
+    """拧着的线，一个来回长。上下各空出一根线，垫一圈黑（bed），边也才不发锯齿。"""
+    h, turns = 24, 3
     width, twist = 3.0, 2.125
-    room = width * 2.0
+    room = width * 3.0
     scale = 12 * h / room
     yy, xx = np.mgrid[0:12 * h, 0:round(turns * width * twist * scale)].astype(np.float32)
     v = (yy + 0.5) / scale - room / 2
     global S
     keep, S = S, scale
     c, a = twisted(np.abs(v), (xx + 0.5) / scale, np.sign(v), width, twist, PALE_THREAD, 0.03)
+    under = bed(a, DARK, BED * 0.8)
     S = keep
     one = xx.shape[1] // turns
-    im = np.dstack([c * a[..., None], a])[:, one:2 * one]
+    im = np.dstack([c * a[..., None], a + under * (1 - a)])[:, one:2 * one]
     im = cv2.resize(im, (round(width * twist / room * h), h), interpolation=cv2.INTER_AREA)
     c = im[..., :3] / np.maximum(im[..., 3:], 1e-4)
     return np.dstack([np.clip(np.where(c > 0.68, 0.68 + (c - 0.68) * 0.5, c), 0, TOP), im[..., 3]]), room

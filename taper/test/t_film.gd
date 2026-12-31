@@ -179,9 +179,10 @@ func run(t: Node) -> void:
 	var asked: bool = look._fog_new
 	look._fog()
 	t.ok(asked and not look._fog_new and is_equal_approx(air.volumetric_fog_temporal_reprojection_amount, 0.5), "拖窗口的那一帧，雾先足量算一遍，再掺半遍进来", air.volumetric_fog_temporal_reprojection_amount)
-	for k: int in 8:
+	var some: int = ceili(look.KEEP / (1.0 - look.KEEP) - 0.001)
+	for k: int in some - 1:
 		look._fog()
-	t.ok(look._fog_n == -1 and is_equal_approx(air.volumetric_fog_temporal_reprojection_amount, look.KEEP), "攒够九帧，回到平时的数", air.volumetric_fog_temporal_reprojection_amount)
+	t.ok(some > 9 and look._fog_n == -1 and is_equal_approx(air.volumetric_fog_temporal_reprojection_amount, look.KEEP), "攒够 %d 帧，回到平时的数" % some, air.volumetric_fog_temporal_reprojection_amount)
 	look.forward = false
 	for p: Array in look.STYLE:
 		look.style[p[0]] = not p[2]

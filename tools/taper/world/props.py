@@ -198,13 +198,13 @@ def village():
     f.tree(8.6, 4.0, 12, 5, lean=-.12)
     for d in np.arange(6.2, 24.5, 2.6): f.box(d, 4.9, f.r.y(d) - .4, (.26, 1.35, .26), "rock", roll=rng.uniform(-6, 6))
     for d in np.arange(6.2, 22, 2.6): f.cyl((d, 4.9, f.r.y(d) + .62), (d + 2.6, 4.9, f.r.y(d) + .62), .05, .05, "wood", 4)
-    f.lamp(20.5, 2.9)
+    f.lamp(20.1, 2.9)                                                                              # 再往右，崖脚那间的左边沿会露出一丝灯笼
 
 
 def east():
     """崖脚、残亭、空寨、雾涧吊桥。"""
     cur["place"] = "K1"; f = F("K1")                                                                # 残墙、拦路的横木在 chapter1.py
-    f.rock(33, 4.4, 1.4, 62); f.lamp(30.6, 2.6); f.tree(4.5, 5.0, 7, 31)
+    f.rock(33, 4.4, 1.4, 62); f.lamp(34.4, 2.6); f.tree(4.5, 5.0, 7, 31)
     cur["place"] = "K2"; f = F("K2")                                                                # 亭子在游戏里（taper/rooms/crane/ruin.gd），鹤要上它的檐
     for k in range(5): f.rock(rng.uniform(2, 34), rng.uniform(5.5, 8), rng.uniform(.5, 1.2), 80 + k)
     f.tree(31, 6.4, 8, 33, lean=.1)
@@ -368,9 +368,9 @@ def north():
         quad(f.p(d, 1.6, a), f.p(d2, 1.6, b), f.p(d2, 1.2, b + 14), f.p(d, 1.2, a + 14), "frame"); quad(f.p(d, 1.6, a), f.p(d2, 1.6, b), f.p(d2, -2.2, b + .8), f.p(d, -2.2, a + .8), "frame")
         if o.random() < .16: L = o.uniform(.6, 1.9); cyl(f.p(d, 1.5, a + .3), f.p(d + .2, 1.5, a - L), .32, .03, "frame", 5)
     f.lamp(5, 1.0, 2.3)
+    f.lamp(124, 1.0, 2.3)                                                                      # 只在崖边路见塔那一下看得到。再往枯灰岗那头挪，就露进崖脚、残亭的画面里，跟金芒混
     cur["place"] = "Z1"; r = R["Z1"]
     for d, s, h, sd in ((14, 4, 8, 11), (30, -4, 10, 12), (47, 5, 7, 13), (52, -7, 9, 14), (22, -9, 7, 15), (64, 3.5, 6, 18)): x, n, y = r.at(d, s); tree(x, n, h, sd)
-    x, n, y = r.at(39, 1.8); lamp(x, n, y)
     # 千箱旧道：没拆封的箱笼堆成山，路从顶上翻过去
     cur["place"] = "Z2"; r = R["Z2"]
     fl = lambda d: r.y(d)

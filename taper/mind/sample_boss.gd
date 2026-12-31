@@ -94,7 +94,7 @@ func on_parried() -> void:
 	stats["parried"] += 1
 	_done = true
 	mind.saw("parry", str(_serial))              # 向脑子报：他架住了这一刀
-	if body.parried(1 if position.x >= player.position.x else -1) == Body.BREAK:
+	if body.parried(1 if position.x >= player.position.x else -1, player.shell["daze"]) == Body.BREAK:
 		_open(body.t)
 		return
 	var m: String = mind.foil("N")               # 问脑子：磕一下接着打、露空子，还是借力换一招

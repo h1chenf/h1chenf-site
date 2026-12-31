@@ -13,13 +13,16 @@ const STONE: Color = Color(0.095, 0.105, 0.120)
 
 var world: World
 var _line: PackedVector2Array = []
+var _treads: Array[Vector3] = []     # 从左到右一级一级的石面：[左边, 右边, 多高]
+var _ends: PackedFloat64Array = []   # 各级的右边
 
 
 func lay_world() -> void:
+	kept = true
 	far = World.FAR
 	world = World.new()
 	add_child(world)
-	world.lay(origin)
+	world.lay(origin, Vector2(left, right) + Vector2(origin.x, origin.x))
 
 
 ## 一条路：从左到右一串点。
@@ -44,6 +47,36 @@ func height(x: float) -> float:
 	return _line[-1].y
 
 
+func stairs(from: float, to: float) -> bool:
+	for i: int in range(1, _line.size()):
+		if _line[i - 1].x < to and _line[i].x > from and absf(_slant(_line[i - 1], _line[i])) > STEEP:
+			return true
+	return false
+
+
+func tread(x: float) -> Vector3:
+	var t: Vector3 = _treads[mini(_ends.bsearch(x), _treads.size() - 1)]
+	return t if not is_nan(t.z) else Vector3(t.x, t.y, height(x))          # 缓坡不分级，踩哪儿是哪儿
+
+
+func along(x: float, by: float) -> float:
+	var left_: float = by
+	var i: int = 1
+	while i < _line.size() - 1 and _line[i].x <= x:
+		i += 1
+	while true:
+		var a: Vector2 = _line[i - 1]
+		var b: Vector2 = _line[i]
+		var long: float = a.distance_to(b) / (b.x - a.x)              # 往右一米，路面走了几米
+		var end: float = ((b.x if by > 0.0 else a.x) - x) * long
+		if absf(left_) <= absf(end) or (i == _line.size() - 1 if by > 0.0 else i == 1):
+			return x + left_ / long
+		left_ -= end
+		x = b.x if by > 0.0 else a.x
+		i += 1 if by > 0.0 else -1
+	return x
+
+
 ## 碰撞。引擎是一块一块算的：走到两块的接头上，脚容易绊在后一块的边上；块太长、一块上的角太多、或者太扁，又会偶尔漏算一格，人陷下去。
 ## 所以平地八米一块，叠着一米，两头斜着埋下去；坡上每个往上拱的角，用一块整个包住，尖就是那个角，两条边顺着两边的路，底下再垂一个深角。
 ## 往下兜着弯的路（吊桥、水沟），当中那几截两头都不拱，没有哪个角包着它，就自己来一块，两头顺着坡埋进旁边那块底下。
@@ -51,6 +84,17 @@ func height(x: float) -> float:
 ## 两边的底角都压低一厘米，埋在旁边那块里，没有一条边露在外面。改了这儿，跑一遍 walk 那条自检，它在坡上一厘米一厘米地试。
 func ground(line: PackedVector2Array) -> void:
 	_line = line
+	_treads.clear()
+	var steps: PackedVector2Array = _stepped(line)
+	for i: int in range(1, steps.size()):
+		if steps[i].x - steps[i - 1].x < 0.001:
+			continue
+		var y: float = steps[i].y if is_equal_approx(steps[i].y, steps[i - 1].y) else NAN
+		if not _treads.is_empty() and is_equal_approx(_treads[-1].z, y):
+			_treads[-1].y = steps[i].x
+		else:
+			_treads.append(Vector3(steps[i - 1].x, steps[i].x, y))
+	_ends = _treads.map(func(t: Vector3) -> float: return t.y)
 	for i: int in range(1, line.size()):
 		grade = maxf(grade, absf(_slant(line[i - 1], line[i])))
 	var at: PackedVector2Array = _under_feet(line)
