@@ -21,6 +21,8 @@ const BACKSTEP_OFF: float = 0.8      ## 再往后，膝盖就得弯着，最多�
 const TIPTOE: float = 0.1            ## 踮脚踮到顶：脚尖比小腿那条线还往前这么多弧度
 const HEEL_UP: float = 0.7           ## 揉的时候留在身后的那只脚，脚跟最多踮起来这么多弧度，再不够胯才往下坐
 const RISE: float = 0.015            ## 揉的时候胯坐下去了，一格最多起来这么多
+const STAND: float = 0.045           ## 蹲着就换动作，身子一格最多撑起来这么多：再快就是弹起来的，不是腿撑的
+const STAND_TICKS: int = 10          ## 最多几格撑完
 const TOE_DOWN: float = 3.0          ## 迈的时候脚尖往下垂：脚抬高一米，垂这么多弧度
 const SCUFF: float = 0.005           ## 揉到半道，抬着的脚鞋底最多比地低这么多，再低就把脚踝提上去
 const LEVEL: float = 0.01            ## 人在半空，比起跳的地低不到这么多，还算在那块地上头：落地前一格常常差着一丝
@@ -155,6 +157,9 @@ var _tip: Array[float] = [0.0, 0.0]
 var _down: Array[bool] = [false, false]          # 那时候踩没踩着地
 var _sunk: Array[float] = [0.0, 0.0]             # 那时候鞋底已经比地低多少（负的），没低 = 0
 var _sat: float = 0.0                            # 揉的时候胯正坐下去多少
+var _low: float = 0.0                            # 那时候胯离地多高
+var _stand_n: int = 0                            # 从蹲着撑起来，要用几格
+var _bent: float = 0.0                           # 这一格还差多少没撑起来
 var _under: Array[PackedVector3Array] = []       # 右脚、左脚的鞋底：脚跟（记在脚上）、脚掌和脚尖（记在脚尖那根上）
 var _lands: Array[bool] = [false, false]         # 那时候抬着，新动作里踩着地
 var _span: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]       # 揉到几成起迈，到几成落下
@@ -322,6 +327,8 @@ func blend(n: int, most: int = 8) -> void:
 	_first = -1
 	_was_face = _face
 	_sat = 0.0
+	_low = g[_hips].origin.y + _was_up
+	_stand_n = 0
 	_spun = false
 	_ways.clear()
 	_mix = 0
@@ -437,6 +444,9 @@ func show_frame(f: int, to: int, to_up: float = 0.0, over: Array[Array] = [], la
 			_shallow(_globals(_pos, _rot), goal, to_up, [Vector3.INF, Vector3.INF], _floor - _drawn_y)
 	else:
 		_roll_back()
+	_bent = 0.0
+	if on_ground and _was_down and _mix_n > 1 and _roll_n == 0:
+		_stand_up()
 	if not _armed:                          # 刀还背着：手得赶在搭上刀柄那一格到位，盖上去的胳膊不等身子揉完
 		for o: Array in over:
 			_lay(o[0], o[1], o[2])
@@ -473,8 +483,8 @@ func _step_on(f: int, last: int) -> bool:
 		return true
 	var lift: Vector3 = Vector3(0.0, up, 0.0)
 	var feet: Array[PackedVector3Array] = []
-	for l: PackedInt32Array in _leg:
-		feet.append(PackedVector3Array([g[l[0]].origin + lift, g[l[2]].origin + lift, g[l[3]].origin + lift]))
+	for l: PackedInt32Array in _leg:         # 脚踩哪一级，照身子撑起来以后的样子挑：半道上挑的，过几格又得换一级
+		feet.append(PackedVector3Array([g[l[0]].origin + lift + Vector3(0.0, _bent, 0.0), g[l[2]].origin + lift, g[l[3]].origin + lift]))
 	soles.fit(f, part, last, root, _face, on_ground, feet, _leg_long)
 	var pos: Array[Vector3] = _pos.duplicate()
 	var rot: Array[Quaternion] = _rot.duplicate()
@@ -1070,6 +1080,39 @@ func _crouch(g: Array[Transform3D], spots: Array[Vector3]) -> void:
 	_pos[_hips] += g[_sk.get_bone_parent(_hips)].basis.inverse() * Vector3(0.0, -low, 0.0)
 	for b: int in _n:
 		g[b].origin.y -= low
+
+
+## 蹲着（跳下来还没站直）就出招、架刀：胳膊和刀照旧几格就到，身子是腿撑起来的，得多用几格，不然整个人往上一弹。脚留在原处，膝盖弯着。
+func _stand_up() -> void:
+	if _mix > 1 and _mix >= _stand_n:
+		return
+	var g: Array[Transform3D] = _globals(_pos, _rot)
+	var at: float = g[_hips].origin.y + up
+	if _mix == 1:
+		var goal: float = _low + (at - _low) / smoothstep(0.0, 1.0, 1.0 / float(_mix_n))
+		_stand_n = mini(ceili(1.5 * (goal - _low) / STAND), STAND_TICKS)
+		if _stand_n <= _mix_n:
+			_stand_n = 0
+	if _mix >= _stand_n:
+		return
+	var down: float = at - lerpf(_low, at, smoothstep(0.0, 1.0, float(_mix) / float(_stand_n)))
+	if down <= 0.0:
+		return
+	_bent = down
+	var feet: PackedVector3Array = [g[_leg[0][2]].origin, g[_leg[1][2]].origin]
+	_pos[_hips] += g[_sk.get_bone_parent(_hips)].basis.inverse() * Vector3(0.0, -down, 0.0)
+	for b: int in _n:
+		g[b].origin.y -= down
+	for s: int in 2:
+		_reach(g, _leg[s], feet[s])
+	_hem(g)
+	var tip: float = g[_hilt].origin.y + g[_hilt].basis.y.normalized().y * BLADE + up + down
+	var keep: Vector3 = Vector3(0.0, clampf(minf(tip, 0.05) - tip + down, 0.0, down), 0.0)
+	if held and keep.y > 0.0:               # 刀尖正贴着地带过去：手留高一点，刀尖不跟着身子扎进地里
+		var both: bool = g[_hand].origin.distance_to(g[_left[2]].origin) < LOOSE * 2.0
+		_reach(g, _right.slice(1), g[_hand].origin + keep)
+		if both:
+			_reach(g, _left, g[_left[2]].origin + keep)
 
 
 ## 腿照落脚的地方重摆过了，四片下摆跟着大腿撩一撩，不然膝盖从衣服前头顶出来。

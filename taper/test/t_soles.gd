@@ -38,6 +38,7 @@ func run(test: Node) -> void:
 	_kick()
 	_skim()
 	_touchdown()
+	_spring()
 	await _ledge()
 	await _low_roof()
 	_mash()
@@ -424,6 +425,26 @@ func _landed(what: String, swing: Array, hang: Array, from: int) -> void:
 		if down > 8:
 			break
 		was = _reach()
+
+
+## 跳下来还蹲着就出招、架刀：身子是两条腿撑起来的，不一格弹起来；脚还踩在原处，不扎进地里，也不悬着。
+func _spring() -> void:
+	var up: Array = [0.0]
+	var off: Array = [0.0]
+	for lead: Dictionary in [{0: "jump"}, {0: "right", 20: "right+jump"}]:
+		for at: int in range(lead.keys().max() + 42, lead.keys().max() + 56):
+			for then: String in ["attack", "up+attack", "parry"]:
+				var what: String = _cut_in(lead, at, then)
+				var was: float = _hips()
+				for i: int in 12:
+					_tick()
+					if not h.is_on_floor():
+						break
+					_most(up, _hips() - was, what, i)
+					_most(off, absf(_deep()), what, i)
+					was = _hips()
+	t.ok(up[1] is String and up[0] < 0.07, "跳下来还蹲着就出招、架刀，身子是腿撑起来的，不一格弹起来", up)
+	t.ok(off[1] is String and off[0] < 0.05, "跳下来还蹲着就出招、架刀，脚还踩在地上", off)
 
 
 ## 刀尖在胯的哪一边、多远。
