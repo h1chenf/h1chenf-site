@@ -3,8 +3,8 @@
 // 层往右下斜六度；底沿断得长短不齐，掉过一大块，留着一道斜茬。
 // 原点在栈道正中、桥板的面上。最低的石头离桥板三米三，人跳起来碰不着；前脸最靠前到 z 0.2，都在三米半以上。顶做到 11.6 米，看景的镜头也看不到顶。
 #include "core.hpp"
-#define FLOOR_Y -4.2f
-static const box BOX = {{-7.90f, -4.20f, -5.00f}, {11.20f, 11.60f, 0.75f}};
+#define FLOOR_Y -6.6f
+static const box BOX = {{-7.90f, -6.60f, -5.00f}, {11.60f, 11.60f, 0.75f}};      // 腿一直做到路面往下六米六：看景的镜头底边在五米上下，短了会露出一道平的断口
 #define SIDE_U 0.42f
 #include "cliff.hpp"
 #include "scan.hpp"
@@ -36,9 +36,9 @@ static const int SEED = 97;
 // 右后头那条石腿：就是崖身自己，从石层肚子底下往下越来越宽，右边一级一级摊出去。上下一样宽就不成：连着上头探出去的那截，涂黑是一把手枪
 static float leg(v3 p) {
 	const float s = p.y + 0.105f * p.x + 20.0f, a = notches(s, 2.6f, 901) - 0.45f, b = notches(s + 0.6f, 2.1f, 903) - 0.45f, h = 6.0f - p.y;
-	const float zf = -2.70f + 0.035f * h - 0.24f * (notches(s + 0.3f, 1.7f, 905) - 0.4f) + 0.10f * (p.x - 5.0f), xl = 3.30f - 0.10f * h + 0.024f * (h - 4.0f) * (h - 4.0f) + 0.50f * a, xr = 6.30f + 0.06f * h + 0.052f * sqr(std::fmax(h - 0.8f, 0.0f)) - 0.80f * b;
+	const float zf = -2.70f + 0.035f * h - 0.24f * (notches(s + 0.3f, 1.7f, 905) - 0.4f) + 0.10f * (p.x - 5.0f), xl = 3.30f - 0.10f * h + 0.024f * sqr(std::fmin(h - 4.0f, 3.0f)) + 0.50f * a, xr = 6.30f + 0.06f * h + 0.052f * sqr(std::fmin(std::fmax(h - 0.8f, 0.0f), 8.0f)) - 0.80f * b;
 	const float l = std::fmax((xl - p.x) * 0.86f + (p.z - zf) * 0.51f, xl - 0.45f - p.x), r = std::fmax((p.x - xr) * 0.84f + (p.z - zf) * 0.36f + 0.0f, (p.x - xr - 0.35f) * 0.92f);
-	const float split = std::fabs(p.x - 5.05f + 0.16f * (p.y - 2.0f) + 0.10f * gn(V(p.y * 0.8f, 3, 0), 907)) - 0.05f - 0.02f * h;        // 当中一道竖沟，斜的，往下越来越宽
+	const float split = std::fabs(p.x - 5.05f + 0.16f * (p.y - 2.0f) + 0.10f * gn(V(p.y * 0.8f, 3, 0), 907)) - 0.05f - 0.02f * std::fmin(h, 9.0f);        // 当中一道竖沟，斜的，往下越来越宽
 	return carve(smax(smax(smax(p.z - zf, l, 0.05f), r, 0.05f), p.y - 7.5f, 0.05f), std::fmax(split, -3.35f - p.z), 0.06f);
 }
 #define MORE leg

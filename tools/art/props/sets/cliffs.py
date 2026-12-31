@@ -103,6 +103,15 @@ SETS = {
     'zc_back_a': dict(size=2048, rays=6, pieces=[
         dict(src='back_a', reach=0.25, faces=9000, dense=NEAR, step=0.075, far=4.0, careful=True, see=SEE, rain=(200000, 0.060, 700, 0.998)),
     ]),
+    'zc_back_b': dict(size=2048, rays=6, pieces=[
+        dict(src='back_b', reach=0.25, faces=10000, dense=NEAR, step=0.075, far=4.0, careful=True, see=SEE, rain=(200000, 0.060, 700, 0.998)),
+    ]),
+    'zc_back_c': dict(size=2048, rays=6, pieces=[
+        dict(src='back_c', reach=0.25, faces=10000, dense=NEAR, step=0.075, far=4.0, careful=True, see=SEE, rain=(200000, 0.060, 700, 0.998)),
+    ]),
+    'zc_back_d': dict(size=2048, rays=6, pieces=[
+        dict(src='back_d', reach=0.25, faces=9000, dense=NEAR, step=0.075, far=4.0, careful=True, see=SEE, rain=(200000, 0.060, 700, 0.998)),
+    ]),
     # 第一章真要用的几块大的（崖边路到塌石），位置都写在各自 .cpp 的开头
     'zc_brow_a': dict(size=2048, rays=6, pieces=[
         dict(src='brow_a', reach=0.09, faces=9000, dense=NEAR, step=0.026, far=2.6, careful=True, see=SEE, rain=(160000, 0.028, 900, 0.998)),

@@ -27,7 +27,7 @@ static float boulder(v3 p) {
 	const float l = (-3.62f - q.x - 0.16f * (q.y + 1.2f) - 0.35f * (q.z + 1.3f)) / 1.08f, r = (q.x + 0.12f * (q.y + 1.2f) + 0.32f * (q.z + 1.3f) - 3.72f) / 1.06f;
 	const float top = q.y - 0.02f + 0.045f * q.x - 0.26f * (q.z + 1.30f) + 0.05f * (notches(q.x + 20.0f, 1.9f, 327) - 0.5f), low = -3.10f + 0.12f * (q.x + 3.6f) + 0.10f * (notches(q.x + 0.4f * q.z + 30.0f, 1.3f, 329) - 0.5f) + 0.30f * std::fmax(-1.3f - q.z, 0.0f) - q.y;
 	float d = smax(smax(smax(l, r, 0.06f), f, 0.10f), smax(top, low, 0.06f), 0.07f);
-	return smax(d, 0.045f - std::fabs(c), 0.015f);
+	return smax(d, 0.045f + 0.40f * std::fmax(-2.28f - p.y, 0.0f) - std::fabs(c), 0.015f);      // 缝到底下张开一点：一样窄到底，尖上会挂着一小截
 }
 #define MORE boulder
 static float corner(v3 p) {                                   // 右下角斜着崩掉一大块：断面朝右朝下，上头错着一小级
@@ -36,6 +36,6 @@ static float corner(v3 p) {                                   // 右下角斜着
 }
 #define LESS corner
 #include "crag.hpp"
-static const crag& MAIN() { static const crag c("coastal_cliff_02", -1.2f, V(28.0f, 5.0f, 0), V(36.0f, 5.0f, 0), V(20.0f, 5.0f, 0), 6.0f, 9.0f, 1.05f, 0.55f, 0.15f); return c; }
+static const crag& MAIN() { static const crag c("coastal_cliff_01", -1.2f, V(60.0f, 5.2f, 0), V(27.0f, 5.0f, 0), V(34.0f, 5.0f, 0), 6.0f, 8.0f, 1.05f, 0.70f, 0.15f); return c; }
 static const coat& FINE() { static const coat c("rock_face_03", 0.20f, 1.0f, 20.0f, 0.7f, 0.2f, 0.8f, 0.3f); return c; }
 #include "ledge_end.hpp"
