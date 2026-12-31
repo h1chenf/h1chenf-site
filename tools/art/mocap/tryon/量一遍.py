@@ -4,7 +4,7 @@
 
 量什么（每样都说最糟的是哪一段、第几格；括号里是现在这副身子的数）：
   背着的时候  柄和环离头发、脖子的影子多远；刀陷进身子多深；刀和后背之间透出多宽一条光；刀从身前穿出来没有
-  拿着的时候  刀陷进身子多深；手心离刀柄多远
+  拿着的时候  刀陷进身子多深；手心离刀柄多远；举着、架着不怎么动的那几格，刀离头、脸的影子多远（挨上了，侧面看像从脸上长出来的）
   一直都量    刀尖扎进地里多深；小臂和手陷进衣服多深；腿从衣服里戳出来多少；鞋底陷地、悬空；踩住的脚滑不滑；手和刀尖一格最多挪多少
   站、走、跑  头往前探几度、背弓起来几厘米
 看不见的不算毛病：他在游戏里是黑影子，陷在身子里头、不露出影子的那些只提一句。"""
@@ -185,7 +185,8 @@ def light(img):
     return np.array(out).reshape(-1, 2)
 
 
-KEYS = ["柄离头", "刀陷身子", "透光", "刀尖扎地", "手离柄", "胳膊陷进衣服", "腿戳出来", "鞋底最低", "头探", "背弓", "刀从身前冒"]
+KEYS = ["柄离头", "刀陷身子", "透光", "刀尖扎地", "手离柄", "胳膊陷进衣服", "腿戳出来", "鞋底最低", "头探", "背弓", "刀从身前冒", "拿刀离头"]
+HOLD, HELD = 0.02, 6                                              # 刀尖比着头一格挪不到两厘米、连着六格，算停在那儿
 
 
 def one(B, L, more, calm):
@@ -193,7 +194,7 @@ def one(B, L, more, calm):
     fist, up, held, ground = more[:2], more[2], more[4] > 0.5, more[5] > 0.5; v, M = B.pose(L, fist, more[4]); at = B.at; hip = M[at["hips"], 0, 3]; w = v + np.array([0, up, 0]); img = B.shade(w, hip); r = dict.fromkeys(KEYS, np.nan)
     Q, _ = B.pts(w, B.wf, B.wb); P, N = B.pts(w, B.sf, B.sb); soft = tree(P[B.soft])
     if held:
-        r["刀陷身子"] = _near(Q, tree(P[B.hard]), N[B.hard], w, B.fhard); h = M[at["sword"]]; f = v[B.fing].mean(0) - h[:, 3]; ax = h[:, 1]; r["手离柄"] = float(np.linalg.norm(f - ax * (f @ ax)))
+        r["刀陷身子"] = _near(Q, tree(P[B.hard]), N[B.hard], w, B.fhard); h = M[at["sword"]]; f = v[B.fing].mean(0) - h[:, 3]; ax = h[:, 1]; r["手离柄"] = float(np.linalg.norm(f - ax * (f @ ax))); r["拿刀离头"] = _gap(img, BIT["柄"] | BIT["刀身"], BIT["头"]) * PX
     else:
         r["柄离头"] = _gap(img, BIT["柄"], BIT["头"]) * PX; r["刀陷身子"] = _near(Q, soft, N[B.soft], w, B.fsoft); g = light(img)
         if len(g): r["透光"] = g[(g[:, 0] > 0.35), 1].max() if (g[:, 0] > 0.35).any() else 0.0
@@ -218,8 +219,10 @@ def chunk(a):
 def moves(B, D, names, seg):
     """一段里手、刀尖一格挪多少；踩住的脚滑多少。在房间里算，不在他自己身上算。"""
     order = [names.index(b) for b in B.m["joints"]]; a, n = seg["from"], seg["n"]; q = D[a:a + n]; more = q[:, len(names) * 7:]; L = q[:, :len(names) * 7].reshape(n, -1, 7)[:, order].astype(float); fx = more[:, 3:4]; pos = lambda p: np.stack([more[:, 6] + fx[:, 0] * p[:, 0], more[:, 7] + more[:, 2] + p[:, 1], p[:, 2]], 1); out = {}
-    M = np.stack([mats(l) for l in L]); s = B.at["sword"]; tip = pos(M[:, s, :, 3] + M[:, s, :, 1] * 1.068); hand = pos(M[:, B.at["hand_R"], :, 3]); same = np.r_[False, more[1:, 3] == more[:-1, 3]]
+    M = np.stack([mats(l) for l in L]); s = B.at["sword"]; tip = pos(M[:, s, :, 3] + M[:, s, :, 1] * 1.068); hand = pos(M[:, B.at["hand_R"], :, 3]); head = pos(M[:, B.at["head"], :, 3]); same = np.r_[False, more[1:, 3] == more[:-1, 3]]
     for k, p in (("刀尖一格挪", tip), ("右手一格挪", hand)): d = np.r_[0, np.linalg.norm(np.diff(p, axis=0)[:, :2], axis=1)]; out[k] = np.where(same, d, 0.0)
+    d = np.r_[9.0, np.linalg.norm(np.diff(tip - head, axis=0)[:, :2], axis=1)]; ok = np.where(same, d, 9.0) < HOLD; edge = np.flatnonzero(np.diff(np.r_[0, ok.astype(int), 0])); out["停刀"] = np.zeros(n)
+    for lo, hi in zip(edge[::2], edge[1::2]): out["停刀"][lo:hi] = hi - lo >= HELD
     slip = np.zeros(n); prev = {}
     for i in range(n):
         v, _ = B.pose(L[i], more[i, :2], more[i, 4]); got = []
@@ -244,6 +247,7 @@ RULES = [("柄离头", -1, 100, "厘米", 6.0, 1.0, "背着的刀，柄和环离
          ("刀从身前冒", 1, 100, "厘米", 0.5, 0.5, "背着的刀从身前冒出来"),
          ("刀陷身子", -1, 100, "厘米", -1.0, -2.5, "刀离身子（负的是陷进去）"),
          ("手离柄", 1, 100, "厘米", 3.5, 3.5, "右手拳心离刀柄正中"),
+         ("拿刀离头", -1, 100, "厘米", 3.0, 1.0, "拿着的刀停住的时候，离头、脸的影子"),
          ("刀尖扎地", -1, 100, "厘米", 0.5, -1.0, "刀尖离地"),
          ("胳膊陷进衣服", -1, 100, "厘米", -1.0, -3.0, "小臂、手离衣服（负的是陷进去）"),
          ("腿戳出来", 1, 1, "平方厘米", 15.0, 60.0, "腿从下摆里戳出来，露在影子外头"),
@@ -264,6 +268,7 @@ def run(path, rec, step=1):
         mv = list(ex.map(_moves, [(path, D, J["bones"], s) for s in J["segs"]]))
     out = {k: R[:, i] for i, k in enumerate(KEYS)}
     for k in mv[0]: out[k] = np.concatenate([q[k] for q in mv])
+    out["拿刀离头"] = np.where(out.pop("停刀") > 0, out["拿刀离头"], np.nan)          # 挥过去的那几格贴着头不算，停住的才算
     return J, D, out
 
 
