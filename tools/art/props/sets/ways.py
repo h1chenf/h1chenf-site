@@ -11,7 +11,7 @@ def verge(src, faces, **k):                                         # 路前头�
 
 
 def brink(src, faces, wide, deep, **k):                            # 路沿底下水边上的小件：有水的房间用，水面在路面往下 0.31，只做到水底下二十厘米（brink.hpp）
-    return dict(dict(src=src, faces=faces, dense=[1.0, 1.0, 0.7], step=0.0090, see=(1.0, 1.4, 0.7), far=0.40, window={0: (0.0, wide), 1: (-0.51, 0.09), 2: (0.96, deep)}, shift=[-0.5 * wide, 0, 0], front=True, wet=True, least=0.0010), **k)
+    return dict(dict(src=src, faces=faces, dense=[1.0, 1.0, 0.7], strips=3 if wide > 7 else 2, step=0.0090, see=(1.0, 1.4, 0.7), far=0.40, window={0: (0.0, wide), 1: (-0.51, 0.09), 2: (0.96, deep)}, shift=[-0.5 * wide, 0, 0], front=True, wet=True, least=0.0010), **k)
 
 
 def stair(src, faces, z0, z1, y0, y1, **k):                       # 往后山上去的长石阶：背朝镜头往上爬，原点在脚下，上下两截都不挪，放在同一个地方就接上
