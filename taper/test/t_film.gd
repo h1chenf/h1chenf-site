@@ -240,6 +240,8 @@ func run(t: Node) -> void:
 		var code: String = chips.sheet.material_override.shader.code
 		t.ok("discard" in code and not "into_mist" in code, "主角碎开的片子在这间是一块黑，不发灰（fx/shards.gdshader 改过的话，skin.gd 的 CHIPS 要跟着改）")
 		t.ok(chips.find_children("*", "Camera3D", true, false).all(func(c: Camera3D) -> bool: return c.environment != null), "拍他身影的那台不算这间的雾和反光")
+		var his: Array = m.hero.figure.find_children("*", "MeshInstance3D", true, false).filter(func(x: MeshInstance3D) -> bool: return not "sword" in x.name)
+		t.ok(room.skin._posed and not his.is_empty() and his.all(func(x: MeshInstance3D) -> bool: return x.layers & chips.LAYER != 0), "开门的时候照着他空拍过一张身影，头一回碎开不用现编", his.size())
 	# 主角的模型要是自己带着贴图，就一块网格一份料子：身子照他自己的黑，刀和线是真东西。拿三块箱子挂在他身上试
 	var bare: Array = m.hero.figure.find_children("*", "MeshInstance3D", true, false).filter(func(x: MeshInstance3D) -> bool:
 		var own: BaseMaterial3D = x.mesh.surface_get_material(0) as BaseMaterial3D
