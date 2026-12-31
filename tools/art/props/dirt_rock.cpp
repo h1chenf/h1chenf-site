@@ -54,7 +54,8 @@ static float ledge(v3 p) {
 		z += 0.030f * std::fmax(chips(V(0.55f * p.x + 0.5f * p.y, 1.5f * p.y - 0.25f * p.x, p.z), 0.260f, 8631 + i), 0.0f) + 0.014f * gn(V(2.1f * p.x + 1.7f * p.y, 4.6f * p.y - 1.3f * p.x, 2.3f * p.z + 0.9f * p.x), 8635);
 		// 石层里头再分两三个厚薄不一的小层：一层探出来一点，一层缩进去一点。细缝不在形里挖（跟格子斜着碰，会断成一排点），交给贴图去画
 		const float l = (b + 0.022f * gn(V(p.x * 0.8f, i * 1.3f, 0.5f), 8640)) * 7.5f + 0.40f * gn(V(p.x * 0.6f, i * 2.1f, 0.5f), 8645); const int m = (int)std::floor(l); const float g = l - m;
-		z += 0.034f * mix(rnd1(m, 8641 + i), rnd1(m + 1, 8641 + i), step01(0.78f, 1.0f, g)) * step01(-0.35f, 0.25f, gn(V(p.x * 0.7f + 3.1f * m, m * 1.7f, 0.5f), 8642));
+		const auto out_ = [&](int n) { return rnd1(n, 8641 + i) * step01(-0.35f, 0.25f, gn(V(p.x * 0.7f + 3.1f * n, n * 1.7f, 0.5f), 8642)); };          // 上下两层各算各的再过渡，不然交界的地方会跳一下
+		z += 0.070f * mix(out_(m), out_(m + 1), step01(0.66f, 1.0f, g));
 		z += (0.02f + 3.0f * gap) * bell(near, 0.6f * gap + 0.004f) * step01(0.70f, 0.90f, p.z);                                  // 竖缝：有的张着嘴，有的只是一道线
 		float d = smax(z * 0.92f, b - TOP[i] - 0.006f * gn(p * V(6.0f, 1.0f, 6.0f), 8637), 0.016f); d = smax(d, bot - b, 0.010f);
 		best = std::fmin(best, d);

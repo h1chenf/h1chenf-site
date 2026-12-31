@@ -61,7 +61,7 @@ static float dig(v3 p) {                                               // 掏空
 }
 static float cut(v3) { return 9.0f; }
 static float extra(v3 p, int* k) { int w; const float d = beams(p, &w); *k = 20 + std::max(w, 0); return d; }
-#define BOTTOM(p) ((p).x < 0.50f || (p).x > 3.55f ? -0.25f - 0.154f * ((p).z + 1.1f) : -0.36f - 0.130f * ((p).z + 1.1f))
+#define BOTTOM(p) ((p).x < 0.50f || (p).x > 3.55f ? -0.25f - 0.154f * ((p).z + 1.1f) : -0.62f - 0.060f * ((p).z + 1.1f))          // 掏空的那一段底要够深，不然从洞里漏出底下的水光
 #define GULLY 0.7f
 #define PLUG 0.06f
 static const inkline INK[] = {{1, 1.52f, 0.024f, 0.00f, -0.16f, 1}, {1, 2.62f, 0.030f, 0.00f, -0.16f, 2}};
