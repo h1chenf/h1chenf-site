@@ -22,7 +22,7 @@ static float form(v3 z) {
 	float b = smax(r.z - belly, out(z, thru(V(-0.9136f, -0.4066f, 0.0f), V(-1.23f, -1.9f, 1.3f))) - bend + 0.10f * (notches(z.y + 9.0f, 1.7f, 251) - 0.5f), k);
 	b = carve(b, smax(slit(z, V(1.05f, -4.0f, 1.5f), V(0.97f, 0.16f, 0.06f), 0.014f, 0.30f, 257), -5.7f - z.y, 0.02f), 0.02f);                      // 细的一道，断在半腰
 	b = carve(b, slit(z, V(2.70f, -3.8f, 1.5f), V(0.95f, -0.20f, 0.08f), 0.060f * (z.y + 6.4f), 0.24f, 259), 0.02f);                              // 顶上张着口、越往下越合拢的一道
-	b = carve(b, smax(slit(z, V(1.9f, -6.5f, 1.5f), V(-0.24f, 1.0f, 0.1f), 0.022f, 0.24f, 261), 0.95f - z.x, 0.02f), 0.02f);
+	b = carve(b, smax(slit(z, V(1.9f, -6.5f, 1.5f), V(-0.24f, 1.0f, 0.1f), 0.022f, 0.24f, 261), std::fmax(0.95f - z.x, z.x - 3.10f), 0.02f), 0.02f);      // 断在右头跟前，别通到边上：跟边上的缺口凑到一块像只眼睛
 	const float seat = smax(out(z, SEAT[0]) + 0.16f * (notches(z.x + 21.0f, 2.1f, 263) - 0.5f), out(z, SEAT[1]) + 0.18f * (notches(z.x + 11.0f, 2.6f, 269) - 0.5f), k);
 	float d = std::fmin(std::fmin(a, b), std::fmin(z.z - 0.10f, seat));
 	return smax(d, ends(z, LEFT, RIGHT, 105), 0.03f);
@@ -30,7 +30,8 @@ static float form(v3 z) {
 static float broken(v3 p) {
 	float g = std::fmin(std::fabs(ends(p, LEFT, RIGHT, 105)) + 0.15f, std::fabs(out(p, KEPT[1])) + 0.10f + 0.5f * sat(-2.5f - p.y));
 	g = std::fmin(g, std::fabs(p.y - deck(p)) + 0.25f);
-	return sat(step01(0.60f, 0.08f, g) + 0.30f * step01(0.20f, 0.42f, gn(p * V(0.5f, 0.7f, 0.5f) + V(4, 0, 9), 95)));
+	const float quiet = step01(0.45f, 0.95f, std::sqrt((p.x - 4.05f) * (p.x - 4.05f) + (p.y + 6.05f) * (p.y + 6.05f)));
+	return quiet * sat(step01(0.60f, 0.08f, g) + 0.30f * step01(0.20f, 0.42f, gn(p * V(0.5f, 0.7f, 0.5f) + V(4, 0, 9), 95)));
 }
 static const lumpq SMALL[] = { knock({{-1.30f, -1.98f, 1.28f}, {0.24f, 0.20f, 0.30f}, 0.5f, 0.1f, 0.3f, 77}), knock({{-0.98f, -2.92f, 1.36f}, {0.34f, 0.44f, 0.34f}, 0.9f, 0.2f, 0.4f, 79}), knock({{-0.42f, -3.92f, 1.40f}, {0.20f, 0.26f, 0.24f}, 0.3f, 0.1f, 0.2f, 83}), knock({{-1.9f, -9.72f, 2.42f}, {0.52f, 0.34f, 0.40f}, 0.2f, 0.1f, 0.3f, 89}), knock({{2.55f, -10.62f, 2.52f}, {0.36f, 0.24f, 0.32f}, -0.6f, 0.2f, 0.2f, 97}) };       // 卡在滑面和滑下去那块当中的
 static float rubble(v3 p, v3 w) { float d = 9; for (const lumpq& q : SMALL) d = std::fmin(d, lump_d(w, q) + 0.02f * chips(p, 0.30f, 43)); return smax(d, (p.y - deck(p) - 0.02f) / 1.118f, 0.04f); }

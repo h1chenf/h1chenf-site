@@ -6,7 +6,7 @@
 static const box BOX = {{-3.75f, -0.56f, -1.95f}, {3.60f, 1.80f, 2.10f}};
 #include "cliff.hpp"
 #include "scan.hpp"
-static const v3 LAY = norm(V(-0.34f, 1.0f, 0.16f)), LAY2 = norm(V(0.16f, 1.0f, 0.22f));
+static const v3 LAY = norm(V(-0.34f, 1.0f, 0.16f)), LAY2 = norm(V(-0.20f, 1.0f, 0.24f));
 static const int SEED = 23;
 static float slab(v3 p, v3 up, float mid, float half, int s) {
 	const float t = dot(up, p) - mid + 0.03f * gn(p * 0.7f, s); float d = std::fabs(t) - half;
@@ -15,11 +15,16 @@ static float slab(v3 p, v3 up, float mid, float half, int s) {
 	const float side_ = std::fabs(p.z + 0.10f + 0.16f * p.x) - 1.55f + 0.16f * (notches(p.x + 20.0f, 2.4f, s + 3) - 0.5f);
 	return smax(d, side_ + a, 0.03f);
 }
-static const plane CUT_ = thru(V(-0.93f, 0.10f, 0.30f), V(-0.10f, 0.4f, 0.2f)), CUT2 = thru(V(0.95f, 0.05f, -0.28f), V(-0.52f, 0.0f, 0.2f)), END_ = thru(V(-0.90f, 0.20f, -0.25f), V(-3.15f, -0.2f, 0.0f));
+static const plane CUT_ = thru(V(-0.93f, 0.10f, 0.30f), V(-0.10f, 0.4f, 0.2f)), CUT2 = thru(V(0.95f, 0.05f, -0.28f), V(-0.52f, 0.0f, 0.2f)), END_ = thru(V(-0.80f, 0.45f, -0.30f), V(-2.95f, -0.3f, 0.0f));
 static float jag(v3 p, int s) { return 0.24f * (notches(p.z + 20.0f + 0.3f * p.y, 0.55f, s) - 0.5f) + 0.09f * (notches(p.y + 9.0f, 0.16f, s + 1) - 0.5f); }
+// 断口别裂成一排一样粗的柱子（像一排手指）：一道大错台斜着劈下来，靠前那半截往里缩四十公分，剩下的只碎一点
+static float snap(v3 p) {
+	const float k = p.z + 0.55f * p.y - 0.42f + 0.10f * gn(p * V(0.5f, 1.2f, 0.5f), 79), k2 = p.z - 0.35f * p.y + 0.95f;
+	return 0.42f * step01(-0.07f, 0.07f, k) - 0.16f * step01(-0.02f, 0.02f, -k2) + 0.09f * (notches(p.y + 9.0f, 0.42f, 74) - 0.5f) * step01(0.05f, 0.22f, std::fabs(k)) + 0.06f * gn(p * 1.1f, 81);
+}
 static float form(v3 p) {
-	const float a = smax(slab(p, LAY, -0.42f, 1.02f, 61), out(p, CUT_) + jag(p, 71), 0.03f);
-	const float b = smax(smax(slab(p, LAY2, -0.52f, 0.46f, 65), out(p, CUT2) + jag(p, 73), 0.03f), out(p, END_) + jag(p, 75), 0.03f);
+	const float a = smax(slab(p, LAY, -0.42f, 1.02f, 61), out(p, CUT_) + snap(p), 0.03f);
+	const float b = smax(smax(slab(p, LAY2, -0.36f, 0.46f, 65), out(p, CUT2) + jag(p, 73), 0.03f), out(p, END_) + jag(p, 75), 0.03f);
 	return std::fmin(a, b);
 }
 static float broken(v3 p) { return 0.7f * step01(0.30f, 0.05f, std::fmin(std::fabs(out(p, CUT_)), std::fabs(out(p, CUT2)))) + 0.15f * step01(0.20f, 0.42f, gn(p * V(0.6f, 0.8f, 0.6f), 95)); }

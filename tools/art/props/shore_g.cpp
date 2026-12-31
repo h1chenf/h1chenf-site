@@ -49,7 +49,7 @@ static float wetsoil(v3 p) { return soil(p) + 0.20f * step01(0.2f, 2.2f, p.x); }
 static const crag& MAIN() { static const crag c("coastal_cliff_01", -0.2f, V(46.0f, 5.4f, 0), V(41.0f, 5.0f, 0), V(52.0f, 5.0f, 0), 11.0f, -6.0f, 0.95f, 0.50f, 0.080f); return c; }
 extern "C" void prepare() {
 	EDGE = 0.55f; SHUT = 0.05f;
-	hew(BOX, {0.026f, 0.0105f, 1.5f, 600, 0.0010f, 0.050f, 1.0f}, base, [](v3 p, v3 n) { return (n.y > -0.25f ? 1.0f : 0.0f) * step01(WATER, WATER + 0.08f, p.y); });
+	hew(BOX, {0.026f, 0.0105f, 1.5f, 600, 0.0010f, 0.050f, 1.0f}, base, [](v3 p, v3 n) { return (n.y > -0.25f ? 1.0f : 0.0f) * step01(WATER, WATER + 0.08f, p.y) * mix(0.18f, 1.0f, step01(0.02f, 0.10f, stones(p))); });      // 斜着的石片上雨水少冲点，不然一道一道像褶子
 }
 // ==== 往下只管细处和颜色，改了不用重新淋雨 ====
 static float body(v3 p) { return G.at(p); }
