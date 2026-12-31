@@ -1,4 +1,4 @@
-// 往下走的石阶底下的崖身之二：半边山滑下去了。左边一截没动，右边露着一道斜的滑面；滑下去的那一大块往后仰着，自己裂成三截，越往下裂得越开，脚鼓出来。
+// 往下走的石阶底下的崖身之二：半边山滑下去了。左边一截没动，右边露着一道斜的滑面；滑下去的那一大块往后仰着，右头顶上又张开一道口子，脚鼓出来。当中那一大片留素：原来还有一道细缝，两边各一条黑线，像刻了个箭头。
 #include "core.hpp"
 #define RISE -0.5f
 #define FLOOR_Y -14.60f
@@ -20,7 +20,6 @@ static float form(v3 z) {
 	const float c = std::cos(0.20f), s = std::sin(0.20f); const v3 o = V(1.2f, -4.6f, 0.6f), q = z - o; const v3 r = V(q.x * c + q.y * s, -q.x * s + q.y * c, q.z);
 	const float belly = 1.05f + 0.50f * step01(1.0f, -3.6f, r.y) - 0.35f * step01(-3.2f, -5.0f, r.y) + 0.10f * gn(V(r.x * 0.4f, r.y * 0.35f, 0), 253) + 0.14f * (notches(r.x + 20.0f, 2.3f, 255) - 0.5f);
 	float b = smax(r.z - belly, out(z, thru(V(-0.9136f, -0.4066f, 0.0f), V(-1.23f, -1.9f, 1.3f))) - bend + 0.10f * (notches(z.y + 9.0f, 1.7f, 251) - 0.5f), k);
-	b = carve(b, smax(slit(z, V(1.05f, -4.0f, 1.5f), V(0.97f, 0.16f, 0.06f), 0.014f, 0.30f, 257), -5.7f - z.y, 0.02f), 0.02f);                      // 细的一道，断在半腰
 	b = carve(b, slit(z, V(2.70f, -3.8f, 1.5f), V(0.95f, -0.20f, 0.08f), 0.060f * (z.y + 6.4f), 0.24f, 259), 0.02f);                              // 顶上张着口、越往下越合拢的一道
 	b = carve(b, smax(slit(z, V(1.9f, -6.5f, 1.5f), V(-0.24f, 1.0f, 0.1f), 0.022f, 0.24f, 261), std::fmax(0.95f - z.x, z.x - 3.10f), 0.02f), 0.02f);      // 断在右头跟前，别通到边上：跟边上的缺口凑到一块像只眼睛
 	const float seat = smax(out(z, SEAT[0]) + 0.16f * (notches(z.x + 21.0f, 2.1f, 263) - 0.5f), out(z, SEAT[1]) + 0.18f * (notches(z.x + 11.0f, 2.6f, 269) - 0.5f), k);
