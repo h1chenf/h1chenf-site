@@ -865,6 +865,8 @@ func _tumble(to: int) -> void:
 	_was_pos[_hips] = root.inverse() * (root * _was_pos[_hips] * ACROSS)
 	var g: Array[Transform3D] = _globals(_was_pos, _was_rot)
 	_reach(g, _left, was[_left[2]].origin * ACROSS, _was_rot)
+	if not held and was[_right[2]].origin.y < was[_right[0]].origin.y:          # 空着的右手也一样。正举过肩膀去够背后刀柄的不管：留在原处就到了脸前头，还得再绕一大圈
+		_reach(g, _right, was[_right[2]].origin * ACROSS, _was_rot)
 	var swung: PackedFloat32Array = _swung(was)
 	for s: int in 2:
 		var l: PackedInt32Array = _leg[s]

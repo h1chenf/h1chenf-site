@@ -29,6 +29,7 @@ const TROD_UP: float = 0.03          ## 脚掌抬过这么高再踩下去才算�
 const SETTLE: float = -5.0           ## 站住之前收拢的那一步，分量没压上去，比走路轻几分贝
 const BRAKE: PackedStringArray = ["刹R", "刹L"]                   ## 跑着一松手，头一只撑住的脚：身子往前冲的劲全压在它上头，照跑的分量响
 const SNAP: float = 0.17             ## 脚离地这么近就算踩着
+const WALL: float = 0.3              ## 面朝上不到这么多的，是墙，不是地
 
 var pad: Pad = Pad.new()
 var sound: Node                      ## 挥刀声要问它提前几格。main 给
@@ -1179,7 +1180,7 @@ func _move_body(dir: int, push_x: float) -> void:
 		_air_n += 1
 	if mv.is_empty() and hurt_t <= 0 and parry_pose <= 0 and dodge_t < 0 and _aloft():
 		if not loco.active or _by != "loco":
-			loco.fall(facing)
+			loco.fall(figure.face())            # 招收完了、僵完了正按着反方向：还朝着原来那边往下落，照半空掉头那一段转过去，不一格翻面
 			_take("loco", 6)
 		elif not loco.flying and not loco.hovering():
 			figure.blend(6)                     # 走着跑着从边上出去了，或者贴着地闪完、脚底下却没有地：往下落的那一段不是从这个姿势起的
@@ -1214,6 +1215,8 @@ func _land(dir: int) -> void:
 	elif loco.active and loco.flying:
 		_glide_v = 0.0
 		loco.touch(dir, _wants_run(dir), facing)
+		if figure.mixing() > 1 and loco.face != figure.face():
+			figure.blend(Nums.SEAM_TICKS)       # 半空里转到一半就落了地，前头那一段又还没揉完：从翻过来的这一格重新揉
 
 
 ## 有敌人冲他来，刀就自己拔出来；都不打了、他也没动刀，过一会儿自己收回背上。出招、架刀的拔刀不在这儿，在 start() 和 parry() 里。
@@ -1274,21 +1277,34 @@ func _best_door(list: PackedInt32Array, drawn: int) -> int:
 	return figure.nearest(list, moves.loco_start if blade.held else moves.loco_back, drawn != figure._face)
 
 
-## 照现在这样掉下去，再过几格脚沾地。最多往前看 14 格，看不到 = -1。
-func _ground_in() -> float:
+## 照现在这样掉下去，再过几格脚沾地。最多往前看 14 格，看不到 = -1。碰上的是墙、台子的侧面，不算地，贴着它往下掉。
+## toe = 往哪边多看几米：身子有粗细，落在台子边上的，中间还悬在外头，前头先踩着了。
+func _ground_in(toe: float = 0.0) -> float:
 	if _vy > 4.0:
 		return -1.0
-	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
 	var q: Vector3 = position
 	var v: Vector3 = Vector3(velocity.x, _vy, 0.0)
 	for i: int in 14:
 		v.y = maxf(v.y - Nums.GRAVITY / TICK, -Nums.FALL_MAX)
 		var to: Vector3 = q + v / TICK
-		var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(q + Vector3(0, 0.23, 0), to, 1, [get_rid()]))
+		var hit: Dictionary = _below(q, to)
+		if toe != 0.0 and (hit.is_empty() or hit["normal"].y < WALL):
+			var ahead: Dictionary = _below(q + Vector3(toe, 0.0, 0.0), to + Vector3(toe, 0.0, 0.0))
+			if not ahead.is_empty() and ahead["normal"].y >= WALL:
+				hit = ahead
+		if not hit.is_empty() and hit["normal"].y < WALL:
+			v.x = 0.0
+			to.x = q.x
+			hit = _below(q, to)
 		if not hit.is_empty():
 			return float(i) + clampf((q.y - hit["position"].y) / maxf(q.y - to.y, 0.003), 0.0, 1.0)
 		q = to
 	return -1.0
+
+
+## 从 from 掉到 to，碰上了什么。
+func _below(from: Vector3, to: Vector3) -> Dictionary:
+	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from + Vector3(0.0, 0.23, 0.0), to, 1, [get_rid()]))
 
 
 # ---------------- 挨打、架刀 ----------------
@@ -1389,16 +1405,18 @@ func _take_hit(from_x: float, dmg: int, broke: bool, f: Foe) -> void:
 		_die()
 
 
-## 正僵着，脚沾了地，或者被打出了台子边：腿换一份。踩着地的往后滑，半空里的荡着。
+## 正僵着，快落地了，或者被打出了台子边：腿换一份。踩着地的往后滑，半空里的荡着。
+## 离落地还有几格就换成踩着地的，腿一路往下伸，人到地上脚也到地上。沾了地再换，缩着的脚还悬着好几格。
 func _off_feet() -> void:
 	var air: bool = _blow.ends_with("_air")
-	if air and is_on_floor() and _vy <= 0.0:
+	var soon: float = 0.0 if is_on_floor() and _vy <= 0.0 else _ground_in(signf(_push) * 0.1)
+	var down: bool = soon >= 0.0 and soon <= Nums.HURT_REACH
+	if air and down:
 		_blow = _blow.trim_suffix("_air")
-	elif not air and _aloft() and not _broken:
+		figure.blend(maxi(ceili(soon), 4))
+	elif not air and not down and _aloft() and not _broken:
 		_blow += "_air"
-	else:
-		return
-	figure.blend(5)
+		figure.blend(5)
 
 
 ## 血没了：人碎开（main 交给 fx/shards.gd），这里只管不动了。碎之前的样子还要拍一张，所以不在这儿藏他。

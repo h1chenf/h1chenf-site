@@ -1,5 +1,5 @@
 extends RefCounted
-## 挨打、架被打崩：踩着地挨的，人往后滑，脚不离地；从后头挨的往前栽；半空里挨的，腿荡着，沾了地再撑住；被打出台子边的，腿跟着荡起来。
+## 挨打、架被打崩：踩着地挨的，人往后滑，脚不离地；从后头挨的往前栽；半空里挨的，腿荡着，快落地了往下伸，人到地上脚也到地上；被打出台子边的，腿跟着荡起来。
 ## 正出着招、正跑着挨了一下，换成挨打的样子那几格，身子不一格跳过去。架被打崩，刀甩到身后去。
 
 const Post: GDScript = preload("res://foes/post.gd")
@@ -24,6 +24,8 @@ func run(test: Node) -> void:
 	m.room.add_child(foe)
 	_ground()
 	_air()
+	_landing()
+	_turning()
 	await _ledge()
 	_broken()
 	_late()
@@ -135,6 +137,59 @@ func _air() -> void:
 		t.ok(down > 0 and not h._blow.ends_with("_air") and sunk > -0.05, "还没僵完就落了地：腿换成撑着地的，脚不陷下去", [down, h._blow, sunk])
 
 
+## 起跳以后不管第几格挨的：人沾了地，脚也得在地上，不许还缩着悬在那儿。
+func _landing() -> void:
+	for side: int in [1, -1]:
+		var worst: Array = [0.0, ""]
+		for k: int in [1, 3, 20, 34, 38, 40, 41, 42]:
+			_put(-6.0, 0.0, 1, true)
+			h.pad.press("jump")
+			_tick(k)
+			_hit(side)
+			var down: int = 0
+			for i: int in 60:
+				_tick()
+				if h.is_on_floor() and h._vy <= 0.0:
+					down += 1
+					if _sole() > worst[0]:
+						worst = [snappedf(_sole(), 0.001), "起跳第 %d 格挨的，落了地第 %d 格" % [k, down]]
+				if down > 8:
+					break
+			t.ok(down > 8, "起跳第 %d 格从%s挨打，落得了地" % [k, "前头" if side > 0 else "后头"], [h.position, down])
+		t.ok(worst[0] < 0.035, "半空里从%s挨打，人落了地，脚也到了地上" % ["前头" if side > 0 else "后头"], worst)
+
+
+## 半空里挨打，僵完正按着反方向：人还朝着原来那边往下落，转过身去，不一格翻面；膝盖不一格甩到另一边。
+func _turning() -> void:
+	for held: bool in [true, false]:
+		for side: int in [1, -1]:
+			var knee: Array = [0.0, ""]
+			var quick: int = 99
+			for k: int in [4, 8, 14, 20]:
+				_put(-6.0, 0.0, 1, held)
+				h.pad.press("jump")
+				_tick(k)
+				_hit(side)
+				_hold("left")
+				var was: Array[Vector2] = []
+				var free: int = 0
+				var turned: int = 0
+				for i: int in Nums.STOP_HURT + Nums.HURT_TICKS + 24:
+					_tick()
+					free += int(h.hurt_t <= 0)
+					if turned == 0 and h.figure.face() < 0:
+						turned = free
+					var now: Array[Vector2] = [_at("shin_R") - _at("hips"), _at("shin_L") - _at("hips")]
+					for q: int in was.size():
+						if now[q].distance_to(was[q]) > knee[0]:
+							knee = [snappedf(now[q].distance_to(was[q]), 0.001), "起跳第 %d 格挨的，僵完第 %d 格" % [k, free]]
+					was = now
+				quick = mini(quick, turned)
+			var what: String = "刀%s，半空里从%s挨打，一直按着往回走" % ["在手里" if held else "背着", "前头" if side > 0 else "后头"]
+			t.ok(quick > 2 and quick < 20, what + "：转过去要几格，不是一格翻面", quick)
+			t.ok(knee[0] < 0.4, what + "：膝盖不一格甩到另一边", knee)
+
+
 ## 站在台子边上挨打，被打了出去。
 func _ledge() -> void:
 	var ledge: StaticBody3D = StaticBody3D.new()
@@ -151,6 +206,23 @@ func _ledge() -> void:
 		_hit(side)
 		_tick(Nums.STOP_HURT + 14)
 		t.ok(h._blow == ("hurt_air" if side > 0 else "hurt_on_air") and h.position.y < 3.0, "从%s挨打，被打出台子边：腿荡起来" % ["前头" if side > 0 else "后头"], [h._blow, h.position])
+	# 刚走出台子边就挨打，往回推：够得着台面的踩上去，够不着的顺着台子的侧面往下掉，侧面不许当成地
+	for a: Array in [["right", 33], ["right", 34], ["right", 35], ["right", 39], ["right", 41], ["right+run", 20]]:
+		_put(-6.6, 3.0, 1, true)
+		for key: String in a[0].split("+"):
+			h.pad.fake[key] = true
+		_tick(a[1])
+		_hit(1)
+		var was: String = h._blow
+		var swaps: int = 0
+		var up: float = 0.0
+		for i: int in Nums.STOP_HURT + Nums.HURT_TICKS - 1:
+			_tick()
+			swaps += int(h._blow != was)
+			was = h._blow
+			if h.is_on_floor() and h._vy <= 0.0:
+				up = maxf(up, _sole())
+		t.ok(swaps <= 1 and up < 0.05, "%s出台子边，第 %d 格挨打，往回推：腿不来回换，踩上台面的脚不悬着" % ["跑" if "run" in a[0] else "走", a[1]], [swaps, up, h.position])
 	ledge.free()
 
 

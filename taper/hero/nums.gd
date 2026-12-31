@@ -76,6 +76,7 @@ const HURT_TICKS: int = 18           ## 挨打僵多久（旧 0.3 秒）
 const SAFE_AFTER_HURT: int = 48      ## 挨打后多久不再挨（旧 0.8 秒）
 const HURT_PUSH: float = 4.03        ## 挨打往后退的初速度，一共退 0.66 米（和旧版一样远）
 const HURT_HOP: float = 3.5          ## 人在半空挨打，往上颠一下的初速度（旧 120）。踩着地的不颠，脚在地上滑
+const HURT_REACH: float = 5.0        ## 半空里挨打，离落地还有几格腿就往下伸
 const HURT_STEP: float = 0.1         ## 换成挨打的样子，身子要挪的路每这么多米给一格（最少三格，最多赶在顿住的那几格里换完）
 
 const STOP_CREEP: float = 0.35       ## 砍中顿住的那几格里，招式还走几成
