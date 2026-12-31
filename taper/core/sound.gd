@@ -1,7 +1,8 @@
 extends Node
 ## 游戏里的声音。都是音频总监给的，脚本算出来的，没有录音。
 ## 每样放多大、剪断在第几秒、什么样的地方用哪种雨和脚步，都在 sfx/sfx_table.json，那是一整套对好的，别单独改哪一个。
-## 地方只认样子，不认房间名：房间在 airs 里填 street、open、ledge、eaves、indoor、boards、deck、stage，见 rooms/room.gd。没填就没有雨。
+## 地方只认样子，不认房间名：房间在 airs 里填 street、open、ledge、eaves、indoor、boards、deck、stage、shore、shore_eaves，见 rooms/room.gd。没填就没有雨。
+## 挨着一大片水的填 shore，水边的亭子底下填 shore_eaves：雨有一半落在水面上，石头底下的水隔几秒轻轻涌一下。合起来跟空地上一样响。
 ## 风、廊桥底下淌走的雨水也照地方换，跟雨走一条总线：碎了一起闷下去，他把雨调小，它们也小。灯火只有走到跟前才听得见。
 ## 镜头放开、整座塔露出来的时候，跟前的雨和风退远，谷里的风雨涌上来，镜头收回来它们也回来：退多少写在表里的 away，放开了几成问镜头。
 ## 架住、砍中、挥刀、挨打、碎掉、落地先放的是推荐的那种；挑了别的，同名盖过去就行，个数要一样。hit、swing、hurt、shatter 这几个文件夹导入时设成不压缩（compress/mode=0）。
@@ -23,7 +24,7 @@ const HUSH: Vector2 = Vector2(400.0, -11.0)      ## 碎了、黑下去、只剩�
 const PAPER: Vector3 = Vector3(2400.0, -5.0, 0.4)          ## 停住那页、地图开着，外头退到一层纸后头：闷到多少赫兹以下、再小几分贝、灯火剩几成
 const SHEET: int = 18                ## 退过去、回来，各用几格
 const CROSS: int = 30                ## 换一种雨，两段叠几格
-const DRIFT: Dictionary[String, int] = {"wind": 90, "stream": 90, "flame": 20, "valley": 150, "hall": 90}          ## 四周的声音从没有到最大，用几格。谷里的比镜头慢一点，画面先开，风后到
+const DRIFT: Dictionary[String, int] = {"wind": 90, "stream": 90, "flame": 20, "valley": 150, "hall": 90, "water": CROSS}          ## 四周的声音从没有到最大，用几格。谷里的比镜头慢一点，画面先开，风后到
 const FLICKER: Vector3 = Vector3(4.0, 9.0, 0.8)          ## 灯火一段才十六秒，噼啪又脆：一处放几秒到几秒就换，叠几秒。别的照 loop.gd 里写的
 const OFF: int = 40                  ## 镜头一下子跳到放开的样子（醒在灯边、选好档那一幕亮起来），雨最快用这么多格退过去；镜头自己推拉都比这慢
 const BURST_LATE: int = 3            ## 架崩：打铁声以后几格线才绷断

@@ -157,6 +157,23 @@
     "hall": 0
    }
   },
+  "shore": {
+   "rain": "open",
+   "rain_db": -3.5,
+   "step": "wet",
+   "beds": {
+    "water": 0,
+    "wind": -5.5
+   }
+  },
+  "shore_eaves": {
+   "rain": "eaves",
+   "rain_db": -2,
+   "step": "dry",
+   "beds": {
+    "water": -3.2
+   }
+  },
   "crane_fight": {
    "rain": [
     "street",
@@ -667,6 +684,9 @@
   },
   "hall": {
    "db": -7.0
+  },
+  "water": {
+   "db": -6.3
   }
  },
  "limbs": {

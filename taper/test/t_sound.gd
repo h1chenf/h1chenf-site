@@ -25,6 +25,7 @@ func run(test: Node) -> void:
 	await _shells()
 	await _rooms()
 	await _around()
+	await _shore()
 	await _lamps()
 	await _window()
 	await _death()
@@ -220,6 +221,32 @@ func _around() -> void:
 	await t.ticks(60)
 	t.release()
 	t.ok(not _steps().is_empty() and _steps().all(func(k: String) -> bool: return k.begins_with("wood/0/")), "廊桥上踩的是木板", _steps())
+
+
+## 挨着一大片水：雨有一半落在水面上，跟空地上的雨叠着换，合起来不会忽然小下去一截。钻进水边的亭子，头顶换成檐下的雨，水还在。
+func _shore() -> void:
+	var at: Dictionary = s.table["places"]
+	var loud: Callable = func() -> float: return AudioServer.get_bus_volume_db(s._bus)
+	t.ok(at.values().all(func(p: Dictionary) -> bool: return p.get("beds", {}).keys().all(func(k: String) -> bool: return s._bed.has(k) and s.DRIFT.has(k))), "每种地方四周响着的，都有声音、都知道几格起来")
+	t.ok(s._bed["water"].bus == s.RAIN_BUS, "水面上的雨也是雨，跟着闷、跟着调")
+	m.enter_room("grey")
+	(m.room.airs as Array).assign([[-99.0, "open"]])
+	await t.ticks(s.DRIFT["wind"] + 2)
+	t.ok(s._bed_amount["water"] == 0.0 and s._amount["open"] == 1.0 and loud.call() == 0.0, "空地上没有水面的声音", [s._bed_amount["water"], loud.call()])
+	(m.room.airs as Array).assign([[-99.0, "shore"]])
+	var least: float = 9.0
+	for i: int in s.DRIFT["wind"] + 2:
+		await t.ticks(1)
+		least = minf(least, db_to_linear(2.0 * loud.call()) * (pow(db_to_linear(s.table["rain"]["db"]), 2.0) + pow(db_to_linear(s.table["beds"]["water"]["db"]) * s._bed_amount["water"], 2.0)))
+	t.ok(linear_to_db(least) / 2.0 > s.table["rain"]["db"] - 1.0, "走到水边，雨和水面叠着换，中间小下去不到一分贝", linear_to_db(least) / 2.0 - s.table["rain"]["db"])
+	t.ok(s._amount["open"] == 1.0 and s._bed_amount["water"] == 1.0 and is_equal_approx(loud.call(), at["shore"]["rain_db"]), "水边：一半的雨落在水面上", [s._amount, s._bed_amount["water"], loud.call()])
+	t.near(s._bed_amount["wind"], db_to_linear(at["shore"]["beds"]["wind"]), 0.001, "水边的风比崖边小")
+	(m.room.airs as Array).assign([[-99.0, "shore_eaves"]])
+	await t.ticks(s.DRIFT["wind"] + 2)
+	t.ok(s._amount["eaves"] == 1.0 and is_equal_approx(s._bed_amount["water"], db_to_linear(at["shore_eaves"]["beds"]["water"])) and s._bed_amount["wind"] == 0.0, "水边的亭子底下：头顶是檐下的雨，水还听得见", [s._amount, s._bed_amount])
+	m.enter_room("grey")
+	await t.ticks(s.DRIFT["wind"] + 2)
+	t.ok(s._bed_amount["water"] == 0.0 and s._amount.values().max() == 0.0, "离开水边就没了", s._bed_amount)
 
 
 ## 崖边看见整座塔：镜头放开，跟前的雨退远，谷里的风雨涌上来；往前走，镜头收回来，雨也回来。没有风的地方镜头拉远，谷里那一层不出来。
