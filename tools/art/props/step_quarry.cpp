@@ -61,6 +61,10 @@ static inline float face_z(float x, float y) {
 	return 1.045f + 0.022f * (x - 6.3f) - 0.034f * (y - 2.0f);
 }
 static inline float zig(float t, int s) { const int k = int(std::floor(t)); const float f = t - k, a = rnd1(k, s), b = rnd1(k + 1, s); return a + (b - a) * f - 0.5f; }          // 一折一折的直线段：石头裂开是顺着节理一段一段走的，不是一条弧
+// 两道裂缝：离缝多远。张着嘴的几段真挖开，合着的几段只在细处画一道
+static inline float crack1(v3 p) { return dot(p - V(5.30f, 1.10f, 1.2f), V(0.90f, 0.42f, 0.12f)) + 0.030f * gn(p * 2.2f, 4157) + 0.105f * zig(p.y * 4.3f, 4158) + 0.030f * zig(p.y * 15.0f + 2.0f * p.z, 4160); }
+static inline float crack2(v3 p) { return dot(p - V(3.960f, 0.90f, 1.2f), V(0.86f, -0.48f, 0.16f)) + 0.020f * gn(p * 2.6f, 4164) + 0.110f * zig(p.y * 6.1f, 4165) + 0.030f * zig(p.y * 19.0f + 2.0f * p.z, 4167); }
+static inline float gape(v3 q, int s, float most) { return mix(-0.02f, most, step01(-0.02f, 0.24f, gn(q, s))); }
 static float quarry(v3 p) {
 	const v3 w = p + V(gn(p * 1.7f, 4131), gn(p * 1.7f, 4132), gn(p * 1.7f, 4133)) * 0.016f + V(gn(p * 6.0f, 4134), gn(p * 6.0f, 4135), gn(p * 6.0f, 4136)) * 0.005f;
 	const float y = slant(p);
@@ -98,9 +102,9 @@ static float quarry(v3 p) {
 	for (int i = 0; i < 5; i++) { const float h = std::fmax(std::fmax(std::fabs(w.x - WX[i]) - WW[i], std::fabs(w.y - 0.664f - 0.016f * (rnd1(i, 4153) - 0.5f)) - 0.018f - 0.010f * rnd1(i, 4152)), WD[i] - w.z); if (h < 0.04f) d = smax(d, -h, 0.004f); }
 	for (int i = 0; i < 4; i++) { const float x = 5.330f + 0.190f * i + (i > 1 ? 0.16f : 0.0f) + 0.040f * (rnd1(i, 4155) - 0.5f), h = std::fmax(std::fmax(std::fabs(w.x - x) - 0.040f, std::fabs(w.y - 1.900f) - 0.028f), 0.930f - w.z + 0.05f * rnd1(i, 4156)); if (h < 0.04f) d = smax(d, -h, 0.004f); }
 	// 一道老裂缝，从右边台子斜着劈到底：石匠碰见它就换地方了
-	{ const float k = dot(p - V(5.30f, 1.10f, 1.2f), V(0.90f, 0.42f, 0.12f)) + 0.030f * gn(p * 2.2f, 4157) + 0.105f * zig(p.y * 4.3f, 4158) + 0.030f * zig(p.y * 15.0f + 2.0f * p.z, 4160), g = (0.0085f + 0.009f * gn(p * V(1.0f, 7.0f, 1.0f), 4159)) * step01(1.65f, 1.30f, p.y) - std::fabs(k); if (g > -0.04f) d = smax(d, std::fmax(g, 0.0f) > 0.0f ? g : g, 0.004f); }
+	{ const float g = std::fmin(gape(p * V(0.6f, 1.9f, 0.6f), 4159, 0.017f) * step01(1.62f, 1.45f, p.y) - std::fabs(crack1(p)), p.z - (p.y < 1.19f ? 1.36f : 0.92f)); if (g > -0.04f) d = smax(d, g, 0.003f); }
 	// 那块为什么不要了：起到一半，石头自己从当中斜着裂了
-	{ const float k = dot(p - V(3.960f, 0.90f, 1.2f), V(0.86f, -0.48f, 0.16f)) + 0.020f * gn(p * 2.6f, 4164) + 0.110f * zig(p.y * 6.1f, 4165) + 0.030f * zig(p.y * 19.0f + 2.0f * p.z, 4167), g = std::fmin((0.0080f + 0.0070f * gn(p * V(1.0f, 8.0f, 1.0f), 4166)) - std::fabs(k), std::fmin(p.z - 0.72f, std::fmin(p.y - 0.64f, 1.30f - p.y))); if (g > -0.04f) d = smax(d, g, 0.003f); }
+	{ const float g = std::fmin(std::fmin(gape(p * V(0.7f, 2.6f, 0.7f), 4166, 0.013f) - std::fabs(crack2(p)), p.z - 1.15f), std::fmin(p.y - 0.64f, 1.30f - p.y)); if (g > -0.04f) d = smax(d, g, 0.003f); }
 	// 左右两头斜着收进土里
 	d = smax(d, dot(w - V(0.24f, -0.28f, 1.0f), V(-0.936f, 0.330f, 0.120f)), 0.05f);
 	return smax(d, dot(w - V(7.62f, 2.90f, 0.96f), V(0.930f, -0.160f, 0.330f)) + 0.070f * facets(p, 0.34f, 4161) + 0.02f * strata(y, p, 0.15f, 4162, 0.8f, 0.12f), 0.02f);
@@ -154,7 +158,12 @@ static inline float adze(v3 p, v3 n) {
 	const float along = X * c + Y * s, on = step01(-0.30f, 0.15f, gn(V(along * 5.0f + rnd1(i, 4175) * 30.0f, i * 0.7f, pan), 4176)), some = step01(-0.12f, 0.22f, gn(V(X * 1.3f, Y * 1.6f, pan * 3.0f), 4177));
 	return 0.0040f * std::pow(std::fmax(std::sin(3.14159265f * (q - i)), 0.0f), 1.4f) * on * some * (0.6f + 0.7f * rnd1(i, 4178));
 }
-#define ROCK_MARK(p, n) adze(p, n)
+static inline float hairline(v3 p) {                                      // 裂缝合着的那几段：一道三四毫米宽的黑缝，深深浅浅
+	const float a = p.x > 4.9f && p.y < 1.66f && p.z > 0.80f ? std::fabs(crack1(p)) / step01(1.72f, 1.40f, p.y) : 9.0f, b = p.x > 3.10f && p.x < 4.92f && p.z > 1.14f && p.y > 0.60f ? std::fabs(crack2(p)) : 9.0f, wide = 0.0030f + 0.0022f * gn(p * 9.0f, 4181);
+	return step01(wide + 0.0022f, wide * 0.5f, std::fmin(a, b));
+}
+#define ROCK_MARK(p, n) (adze(p, n) + 0.0085f * hairline(p))
+#define LAST_COAT(p, n, c) if (AT.kind == 4) c.alb = c.alb * mix(1.0f, 0.22f, hairline(p))
 #define TAME
 #include "stonework.hpp"
 static float walk(v3 p) {

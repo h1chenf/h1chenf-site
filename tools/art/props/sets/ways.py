@@ -34,6 +34,7 @@ SETS = {
     'zc_step_hung': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_hung', 18000, top=2.2, front=False, careful='round', window={0: (-0.012, 4.012), 1: (-0.66, 2.30), 2: (-1.10, 1.76)})]),
     'zc_step_spoil': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_spoil', 18000, top=2.2, careful='round', window={0: (-0.012, 4.012), 1: (-0.66, 2.30), 2: (-1.10, 1.70)})]),
     'zc_step_cheek': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_cheek', 16000, top=2.2, window={0: (-0.012, 4.012), 1: (-0.66, 2.30), 2: (-1.10, 1.76)})]),
+    'zc_step_boulder': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_boulder', 15000, window={0: (-0.012, 4.012), 1: (-0.66, 2.30), 2: (-1.10, 1.78)})]),
     'zc_step_quarry': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_quarry', 24000, step=0.0125, window={0: (-0.012, 8.012), 1: (-0.70, 3.30), 2: (-1.10, 1.66)}, shift=[-4.0, 0, 0], dense=[1.0, 1.0, 0.5])]),      # 八米长、三米高
     'zc_step_ramp': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_ramp', 16000, top=1.0, window={0: (-0.012, 4.012), 1: (-0.66, 1.10), 2: (-1.10, 1.74)})]),
     'zc_step_silt': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_silt', 16000, top=2.2, core=500, window={0: (-0.012, 4.012), 1: (-0.66, 2.30), 2: (-1.10, 2.36)})]),
@@ -43,6 +44,7 @@ SETS = {
     # 下崖的石阶，左右两截，原点都在左头那个高度：上半截 x 从 -2 到 2，下半截挪 4 米接着放
     'zc_step_giant': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_giant', 13000, window={0: (-0.012, 4.012), 1: (-2.66, 0.12), 2: (-1.10, 1.70)})]),
     'zc_step_upright': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_upright', 14000, window={0: (-0.012, 4.012), 1: (-1.66, 0.44), 2: (-1.10, 1.78)})]),
+    'zc_step_shingle': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_shingle', 15000, window={0: (-0.012, 4.012), 1: (-2.66, 0.12), 2: (-1.10, 1.98)})]),
     'zc_step_scree': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_scree', 18000, top=0.35, window={0: (-0.012, 4.012), 1: (-2.66, 0.40), 2: (-1.10, 1.98)})]),
     'zc_step_ledge_up': dict(size=2048, rays=6, pieces=[way('step_ledge_a', 17000, core=500, dense=[1.0, 1.0, 0.70], far=0.6, step=0.0125, window={0: (-0.012, 4.012), 1: (-3.76, 0.14), 2: (-2.75, 1.86)})]),
     'zc_step_ledge_low': dict(size=2048, rays=6, pieces=[way('step_ledge_b', 17000, core=500, dense=[1.0, 1.0, 0.70], far=0.6, step=0.0125, window={0: (3.988, 8.012), 1: (-3.76, -0.50), 2: (-2.75, 1.96)}, shift=[-6.0, 0, 0])]),
