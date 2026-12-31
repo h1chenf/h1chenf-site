@@ -24,6 +24,8 @@ def core(s, p, inset=0.13, step=0.055):
     ask = s.L.grid_limb if p.get('thick') or p.get('wet') else s.L.grid
     ask.argtypes = s.L.grid.argtypes
     ask(*[float(x) for x in o], h, int(n[0]), int(n[1]), int(n[2]), g)
+    if g.min() > -inset:                                        # 路和石阶的格子里头，深过八厘米就不往下记了：那就放在八成深的地方
+        inset = -0.80 * float(g.min())
     g = np.pad(g.reshape(n[2], n[1], n[0]) + inset, 1, constant_values=1e-3)      # 外头补一圈，框切开的地方封上口
     if g.min() >= 0:
         return None

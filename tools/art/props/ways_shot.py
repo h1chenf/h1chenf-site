@@ -25,7 +25,7 @@ def main(src, out, near=''):
         glb = out.replace('.json', '_bed.glb')
         x0, x1 = b.get('x', [-16.0, 16.0])
         write_glb(glb, 'brown_mud_03', [('bed', bed(line, gaps, water, x0=x0, x1=x1, low=low, bare=b.get('bare', False), hill=b.get('hill')))])
-        items.append(dict(glb=glb, tex='@STOCK@/tex', at=[0, 0, 0], wet=b.get('wet', 0.6), lift=b.get('lift', 0.8), bump=b.get('bump', 0.8), rough=b.get('rough', 1.0), name='bed'))
+        items.append(dict(glb=glb, tex='@STOCK@/tex', at=[0, 0, 0], wet=b.get('wet', 0.1), lift=b.get('lift', 0.48), bump=b.get('bump', 0.6), rough=b.get('rough', 1.45), name='bed'))      # 垫的地压哑压暗，别一地白点抢了件
         d, grown = q.pop('dress', None), q.pop('grown', [])
         if d or grown:
             X, Z, Y = ground(line, gaps, water, x0=x0, x1=x1, low=low, bare=b.get('bare', False), hill=b.get('hill'))

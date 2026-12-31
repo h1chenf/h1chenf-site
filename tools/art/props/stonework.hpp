@@ -23,6 +23,9 @@
 #ifndef SOIL_STONES
 #define SOIL_STONES 1.0f                                              // 土里要不要圆鼓鼓的小石子（土面大的地方别要，看着像水泡）
 #endif
+#ifndef ROCK_MARK
+#define ROCK_MARK(p, n) 0.0f                                          // 整块山石上人凿出来的印子（采石场的斜錾道），往里凹多少米
+#endif
 #ifndef LODE
 #define LODE(p) 0.0f                                                  // 石头里的白筋：1 就在筋上
 #endif
@@ -89,6 +92,7 @@ static float dry_skin(v3 p) {
 			r += chisel(AT.e, b, local_dir(n), std::fmax(worn, 0.35f * step01(0.3f, 0.0f, n.z)));
 			if (b.split) { const v3 o = V(b.seed * 3.17f, b.seed * 1.31f, b.seed * 5.71f); r += 0.020f * bell(split_at(AT.e, b, LAID[AT.id], o), 0.0036f); }
 		}
+		if (AT.kind == 4) r += ROCK_MARK(p, n);
 		if (top > 0.0f) {
 			float t = d + 0.0024f * pecks(p) * (1.0f - 0.80f * worn) * step01(-0.45f, 0.05f, gn(p * 2.6f, 373)) + 0.0018f * fbm(p * 24.0f, 3, 301) + 0.0008f * fbm(p * 95.0f, 2, 303);
 			r = mix(r, t, top * 0.92f);
@@ -152,6 +156,7 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 			c.alb = c.alb * mix(1.0f, 0.66f, sat(groove) * (1.0f - top));
 			if (BLOCK[AT.id].ply) c.alb = c.alb * mix(1.10f, 0.70f, layers(AT.e, BLOCK[AT.id], V(BLOCK[AT.id].seed * 3.17f, BLOCK[AT.id].seed * 1.31f, BLOCK[AT.id].seed * 5.71f)) * (1.0f - top));
 		}
+		if (AT.kind == 4) c.alb = c.alb * mix(1.0f, 0.62f, sat(ROCK_MARK(p, m) * (1.0f / 0.0040f)) * (1.0f - top));
 		// 走的那一面让脚和雨磨得发黑，麻点里更黑；断口、朝镜头的面还是石头本来的颜色，越往下越暗
 		cell k; float peck = pecks(p, &k);
 		float grey = 0.135f * (1.0f + 0.8f * fbm(V(p.x * 2.3f, 0, p.z * 2.9f), 3, 351) + 0.35f * fbm(p * 21.0f, 3, 353) + 0.35f * edge) * (1.0f - 0.45f * peck * (1.0f - 0.7f * worn)) * mix(1.0f, 0.5f, cave);
