@@ -98,11 +98,13 @@ PAGES = [
     ('14_洞口洞壁洞顶', '洞口和地底的石头（一）：洞口、洞壁、洞顶', [
         ('zc_mouth_split', '大洞口', H), ('zc_mouth_side', '从侧面走出去的洞口', H), ('zc_mouth_brow', '矮洞口', H), ('zc_mouth_spring', '扁洞口，贴着水', {'half': 1, 'up': 0.6}),
         ('zc_cavewall_fall', '洞壁：塌过的', H), ('zc_cavewall_flow', '洞壁：流石盖住的', H), ('zc_cavewall_scoop', '洞壁：水磨的', H),
-        ('zc_roof_slope_a', '洞顶：越压越低的斜顶', {'half': 1, 'under': 1}), ('zc_roof_step_a', '洞顶：一级级断上去的平顶', {'half': 1, 'under': 1}), ('zc_roof_pots_a', '洞顶：水冲出锅的', {'half': 1, 'under': 1}), ('zc_skylight_a', '天窗', {'half': 1, 'up': 2.9, 'under': 1})]),
-    ('15_石笋石柱水边', '洞口和地底的石头（二）：挂着的、长着的、水边的', [
+        ('zc_roof_slope_a', '洞顶：越压越低的斜顶', {'half': 1, 'under': 1}), ('zc_roof_step_a', '洞顶：一级级断上去的平顶', {'half': 1, 'under': 1}), ('zc_roof_pots_a', '洞顶：水冲出锅的', {'half': 1, 'under': 1}), ('zc_skylight_a', '天窗', {'half': 1, 'up': 2.9, 'under': 1}),
+        ('zc_cavewall_flute', '洞壁：竖槽', {'half': 1, 'note': '别左右翻'}), ('zc_cavewall_flake', '洞壁：挂着的石皮', {'half': 1, 'note': '别左右翻'}), ('zc_cavewall_post', '洞壁：半根断柱', H), ('zc_cavewall_socket', '洞壁：掉下一整块', {'half': 1, 'note': '摆的时候翻过来，那个窝才黑'})]),
+    ('15_石笋石柱水边', '洞口和地底的石头（二）：挂着的、长着的、水边的、脚底下的', [
         ('zc_drip_seam_a', '顺着斜缝长的钟乳石', {'half': 1, 'up': 3.9, 'under': 1}), ('zc_drip_sheet_a', '折了几折的薄石幕', {'half': 1, 'up': 2.9, 'under': 1}), ('zc_drip_spear_a', '单独一根大钟乳石', {'half': 1, 'up': 2.5, 'under': 1}), ('zc_column_slip_a', '断开错了位的石柱', H),
         ('zc_mite_lean_a', '歪着长的石笋'), ('zc_mite_kin_a', '一高一矮两根石笋'), ('zc_mite_snap_a', '断了的石笋'), ('zc_rim_dam_a', '边石坝', {'up': 0.6, 'note': '水是另一份 zc_rim_dam_water'}), ('zc_rim_shelf_a', '薄石檐', {'up': 0.6}), ('zc_rim_mud_a', '泥滩', {'up': 0.6}),
-        ('zc_rim_dam_bowl_a', '边石坝：当中一只大石盆', {'up': 0.6, 'note': '水是另一份 zc_rim_dam_bowl_water'}), ('zc_rim_dam_fan_a', '边石坝：一扇一扇铺开的', {'up': 0.6, 'note': '水是另一份 zc_rim_dam_fan_water'}), ('zc_rim_shelf_bay_a', '薄石檐：往里缺一口', {'up': 0.6}), ('zc_rim_shelf_nose_a', '薄石檐：往外伸一截', {'up': 0.6}), ('zc_rim_mud_cut_a', '泥滩：冲开一道沟的', {'up': 0.6}), ('zc_rim_mud_spit_a', '泥滩：伸出去一条的', {'up': 0.6})]),
+        ('zc_rim_dam_bowl_a', '边石坝：当中一只大石盆', {'up': 0.6, 'note': '水是另一份 zc_rim_dam_bowl_water'}), ('zc_rim_dam_fan_a', '边石坝：一扇一扇铺开的', {'up': 0.6, 'note': '水是另一份 zc_rim_dam_fan_water'}), ('zc_rim_shelf_bay_a', '薄石檐：往里缺一口', {'up': 0.6}), ('zc_rim_shelf_nose_a', '薄石檐：往外伸一截', {'up': 0.6}), ('zc_rim_mud_cut_a', '泥滩：冲开一道沟的', {'up': 0.6}), ('zc_rim_mud_spit_a', '泥滩：伸出去一条的', {'up': 0.6}),
+        ('zc_cavefloor_crust_a', '洞里的地：水退干的', {'up': 0.6}), ('zc_cavefloor_spall_a', '洞里的地：塌石板铺的', {'up': 0.6}), ('zc_cavefloor_rise_a', '洞里的地：往上一段', {'up': 0.6, 'note': '四米升 1.2 米'}), ('zc_cavefloor_drop_a', '洞里的地：往下一段', {'up': 1.8, 'note': '四米降 1.2 米'})]),
     ('16_废墟残件', '废墟残件', [
         ('zc_ruin_gable_a', '塌剩大半边的山墙', H), ('zc_ruin_sweep_a', '汲水的吊杆', H), ('zc_ruin_window_a', '带窗洞的矮断墙', H), ('zc_ruin_prop_a', '撑着的墙'), ('zc_ruin_corner_a', '塌了的墙角'), ('zc_ruin_wheel_a', '陷在泥里的水车轮'), ('zc_ruin_flume_a', '断了的引水槽'),
         ('zc_ruin_heap_a', '塌下来的一摊乱石头'), ('zc_ruin_hatch_base_a', '盖着板的废梯井', {'also': [('zc_ruin_hatch_lid', [0, 0, 0])], 'note': '井台 _base，盖口的板 _lid'}), ('zc_ruin_breach_a', '塌出豁口的矮墙'), ('zc_ruin_slip_a', '让土顶歪了的墙'),
@@ -113,7 +115,8 @@ PAGES = [
         ('zc_pave_long_a', '平路：最安静的一截', {'up': 0.34}), ('zc_pave_hang_a', '平路：底下掏空了', {'up': 0.34}), ('zc_pave_rock_a', '平路：搁在石层上', {'up': 0.34}), ('zc_pave_wall_a', '平路：碎石干垒的路基', {'up': 0.34}), ('zc_pave_patch_a', '平路：立石头打的补丁', {'up': 0.34}),
         ('zc_pave_slant_a', '平路：斜插的薄石片', {'up': 0.34}), ('zc_pave_drum_a', '平路：垫着两截旧石柱', {'up': 0.34}), ('zc_pave_log_a', '平路：树干挡土', {'up': 0.34}), ('zc_pave_mill_a', '平路：废磨盘补的', {'up': 0.34}), ('zc_pave_hole_a', '平路：底下有小涵洞', {'up': 0.34}),
         ('zc_pave_boulder_a', '平路：搬不走的大石头', {'up': 0.34}), ('zc_pave_silt_a', '平路：泥漫过路面', {'up': 0.34}), ('zc_pave_down_a', '平路：往镜头下去三级', {'up': 0.34}), ('zc_pave_fall_a', '平路：路肩塌了一截', {'up': 0.34}), ('zc_dirt_log_a', '泥路：垫过圆木头', {'up': 0.34}),
-        ('zc_dirt_flood_a', '泥路：淹了的一截', {'up': 0.34}), ('zc_dirt_cobble_a', '泥路：老河床', {'up': 0.34}), ('zc_dirt_wattle_a', '泥路：编枝条的拦泥', {'up': 0.34}), ('zc_dirt_slump_a', '泥路：塌了个口子', {'up': 0.34}), ('zc_dirt_turf_a', '泥路：草皮耷拉下来', {'up': 0.34})]),
+        ('zc_dirt_flood_a', '泥路：淹了的一截', {'up': 0.34}), ('zc_dirt_cobble_a', '泥路：老河床', {'up': 0.34}), ('zc_dirt_wattle_a', '泥路：编枝条的拦泥', {'up': 0.34}), ('zc_dirt_slump_a', '泥路：塌了个口子', {'up': 0.34}), ('zc_dirt_turf_a', '泥路：草皮耷拉下来', {'up': 0.34}),
+        ('zc_pave_rag_a', '平路：沿石长长短短', {'up': 0.34, 'note': '崖顶用'}), ('zc_pave_bite_a', '平路：沿石往外探，缺一块', {'up': 0.34, 'note': '崖顶用'})]),
     ('18_石阶和路沿', '路和桥（三）：上坡下坡、水边的路沿、路前头的地', [
         ('zc_step_mono_a', '一整条长石板的陡石阶', {'up': 0.34, 'note': '往右升 2 米'}), ('zc_step_fault_a', '裂开错位的老石阶', {'up': 0.34, 'note': '往右升 2 米'}), ('zc_step_ramp_a', '驮马走的斜坡', {'up': 0.34, 'note': '往右升 1 米'}),
         ('zc_step_silt_a', '从淤泥里爬上来的石阶', {'up': 0.34, 'note': '往右升 2 米，水面归房间放'}), ('zc_step_slime_a', '从水里爬上来的石阶', {'up': 0.34, 'note': '往右升 1 米，水面归房间放'}), ('zc_step_giant_a', '往下的大方石', {'up': 2.34, 'note': '往右降 2 米'}),
