@@ -76,7 +76,7 @@ extern "C" void prepare() {
 	soften(G, 1, 0.40f, [](v3) { return 1.0f; });
 	erode(G, 90000, 200, 0.00010f, 0.0150f, 0.25f, 0.45f, VAR * 100 + 3, [](v3 p, v3 n) { return woody(p) ? 0.0f : step01(WATER - 0.30f, WATER - 0.02f, p.y) * step01(-0.3f, 0.0f, n.y) * step01(0.97f, 0.75f, n.y) * RAIN_ON(p); });
 	knock(G, 320, 0.010f, 0.034f, VAR * 100 + 4, dry, true);
-	keep_big(G);
+	keep_big(G, 0, 0);
 	redistance(G, 5);
 }
 // ==== 往下只管细处和颜色，改了不用重新淋雨 ====

@@ -212,7 +212,7 @@ extern "C" void prepare() {
 	soften(G, MELT, 0.35f, [](v3) { return 1.0f; });
 	redistance(G, 4);
 	knock(G, NICKS, 0.010f, 0.050f, 500 + VAR, [](v3 p, v3) { return inner(p) * step01(-0.45f, -0.25f, p.y - ramp(p.x)); }, true);          // 棱上磕出来的新茬，浅的
-	keep_big(G);
+	keep_big(G, 0, 0);
 	redistance(G, 5);
 }
 #endif

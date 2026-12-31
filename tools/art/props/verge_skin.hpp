@@ -36,7 +36,7 @@ extern "C" void prepare() {
 	knock(G, KNOCKS, 0.012f, 0.060f, 2020 + VAR, stony);
 	soften(G, 1, 0.35f, [](v3) { return 1.0f; });
 	knock(G, KNOCKS * 5 / 7, 0.010f, 0.040f, 2040 + VAR, [&](v3 p, v3 n) { return 0.6f * stony(p, n); }, true);
-	keep_big(G);
+	keep_big(G, 0, 0);
 	redistance(G, 5);
 }
 // ==== 往下只管细处和颜色 ====
