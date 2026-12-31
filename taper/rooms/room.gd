@@ -28,7 +28,7 @@ var sill: Vector2 = Vector2.INF      ## 翻得过去的窗台：正中在左右�
 ## 从左到右 [从哪儿起, 是哪种地方]，雨、脚步、风和水声照它换，不填就没有雨：
 ##   street 巷子街上，open 没遮挡，ledge 崖边、没遮挡、风大，eaves 有顶没墙，indoor 屋里
 ##   boards 露天的木板，deck 有顶的木桥，底下有雨水淌走，stage 裁缝的戏台：大理石地，雨在墙外头听不见，只有屋子自己的动静
-##   shore 挨着一大片水的石板路，雨有一半落在水面上，shore_eaves 水边的亭子底下
+##   shore 挨着一大片水的石板路，雨有一半落在水面上，shore_eaves 水边的亭子跟前：头顶滴着檐水，脚下还是湿石板
 var airs: Array[Array] = []
 var flames: PackedFloat32Array = []  ## 一直烧着、走到跟前听得见的灯火，在房间里的左右。能点的灯不用写在这儿
 var places: Array[Array] = []        ## 从左到右 [从哪儿起, 叫什么]，写在按键说明里，说起来知道是哪儿
