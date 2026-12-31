@@ -3,9 +3,9 @@ extends "res://main.gd"
 ## 人就站在那片亮前头；水面映着它。别处黑到底。只是看地底那些件用的，不是游戏里的房间。
 ## 用法跟 shot.sh 一样，前头加 SCENE=cave：SCENE=cave stage/shot.sh 清单 出图文件夹
 ## 清单里另外认得几样：
-##   air：{"beams": [{"from": [光从哪儿来 x, y, z], "to": [照到哪 x, y, z], "power": 多亮, "wide": 光柱多宽（度）, "shaft": 潮气里显多少}, …], "haze": 潮气多浓, "fog_z": [潮气从 z 几, 到 z 几], "low": 四下里多暗,
+##   air：{"beams": [{"from": [光从哪儿来 x, y, z], "to": [照到哪 x, y, z], "power": 多亮, "wide": 光柱多宽（度）, "shaft": 潮气里显多少}, …], "haze": 潮气多浓, "thick": [贴着地的浓几倍, 五米高往上浓几倍]（不写 1.7、0.75）, "fog_z": [潮气从 z 几, 到 z 几], "low": 四下里多暗,
 ##        "beam": [光柱落在哪 x, z] 只有一柱的简单写法；"spill" 开头的几样是光落地以后散开的那点亮}
-##        一盏灯里写 "dry": true 就不照水面；写 "ripple": 几成（0 到 1）就带着水纹：从水沿前头往上照洞顶，像水面反上来的光；"gloss" 湿石头上的亮点留几成，"blur" 影子边多软（1.4 是一盏灯，水面那么大一片光写 5）
+##        一盏灯里写 "dry": true 就不照水面；写 "ripple": 几成（0 到 1）就带着水纹：从水沿前头往上照洞顶，像水面反上来的光；"fall" 离灯越远暗得越快（不写 0.6，真的灯是 2：窄处亮、底下淡）；"gloss" 湿石头上的亮点留几成，"blur" 影子边多软（1.4 是一盏灯，水面那么大一片光写 5）
 ##   rocks：[[x, y, z, 宽, 高, 厚, 随机数, 两头参差几成], …] 垫在后头、头顶上的黑石头，只挡光、只当影子，不是资产。后两样可以不写
 ##   water：[[x0, x1, z0, z1, y], …] 平着的水面
 ##   land 里多一样 "mirror"：水面映得多亮（不写 0.85）。映着亮的地方要在 3 到 4 格，跟岸上的地（1 到 2 格）分得开
@@ -24,6 +24,13 @@ func _ready() -> void:
 	super._ready()
 
 var cave: Dictionary = {}
+
+
+## 镜头里写 "left": true，人就朝左站
+func _aim(s: Dictionary) -> void:
+	super._aim(s)
+	if hero != null:
+		hero.rotation.y = PI if s.get("left", false) else 0.0
 
 
 func _air() -> void:
@@ -51,7 +58,7 @@ func _lights() -> void:
 		beam.light_energy = float(b.get("power", 60.0))
 		beam.light_volumetric_fog_energy = float(b.get("shaft", 1.6))
 		beam.spot_range = 34.0
-		beam.spot_attenuation = 0.6
+		beam.spot_attenuation = float(b.get("fall", 0.6))
 		beam.spot_angle = float(b.get("wide", 14.0))
 		beam.spot_angle_attenuation = float(b.get("soft", 0.55))
 		beam.light_size = float(b.get("size", 0.12))
@@ -112,9 +119,10 @@ func _mist() -> void:
 	sh.code = """
 shader_type fog;
 uniform float density = 0.03;
+uniform vec2 thick = vec2(1.7, 0.75);
 void fog() {
 	float edge = smoothstep(0.0, 1.0, clamp(-SDF / 3.0, 0.0, 1.0));
-	float low = mix(1.7, 0.75, smoothstep(0.0, 5.0, WORLD_POSITION.y));
+	float low = mix(thick.x, thick.y, smoothstep(0.0, 5.0, WORLD_POSITION.y));
 	DENSITY = density * edge * low;
 	ALBEDO = vec3(0.9);
 }
@@ -127,6 +135,8 @@ void fog() {
 	var fm: ShaderMaterial = ShaderMaterial.new()
 	fm.shader = sh
 	fm.set_shader_parameter("density", haze)
+	var thick: Array = cave.get("air", {}).get("thick", [1.7, 0.75])
+	fm.set_shader_parameter("thick", Vector2(thick[0], thick[1]))
 	v.material = fm
 	add_child(v)
 	air_box = v

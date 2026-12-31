@@ -6,6 +6,7 @@
 //   BEDS    前头断面上一层一层的石头，从下往上：{顶有多高, 软不软, 左边的断面往外探多少, 左边的沿离井口崩掉多少（负的是往井里探）, 左边的沿往上歪多少, 右边三个一样}。头尾那两层是接头，四截一样，这儿不写；最末一层写到 9
 // 想改别处先 #define（都不管接头那四十公分）：
 //   SHIFT(y) 井身整个往右挪多少；WIDE(y, side) 这一边再往外让多少（side -1 左 1 右）；DEEP(y) 后墙再往后多少；
+//   TOP_AT 整件多高（默认一截 5.62）；OWN_INNER、OWN_SECTION、OWN_SHAPE 写了就不用这儿的 inner()、section()、shape()，自己在后头写（井底和旁边开口子的用，见 well_foot.hpp、well_door.cpp）；ENDS(p) 左右两头在哪儿切掉；
 //   HOLES(s, y) 脚窝之类往石头里挖多深；BARE(s, y) 石头自己崩掉、没有凿子印的地方（0 到 1）；KEEP(p, b, i) 第 i 层再切掉哪些（大于 0 的切掉）；MORE(p, d) 最后再改一遍大形；GROWN(p) 离后来长出来的流石多远（那上头没有凿子印）；OFF 花样挪到别处取
 #pragma once
 #include "core.hpp"
@@ -45,13 +46,19 @@
 #ifndef BOTTOM
 #define BOTTOM 0.0f                                                                 // 整件最底下在哪。井底那截底下不接别的，往下多带一段山
 #endif
+#ifndef TOP_AT
+#define TOP_AT 5.62f
+#endif
+#ifndef ENDS                                                                         // 左右两头在哪儿切掉：正的不要
+#define ENDS(p) std::fabs(p.x) - OUTER + 0.05f * gn(V(p.y * 1.3f, 0.2f, p.z), 361)
+#endif
 #include "erode.hpp"
 #include "cave.hpp"
 #define OWN_TURN
 #define SQUASH 0.25f
 #include "cave_scan.hpp"
 
-static const float TALL = 5.62f, HALF = 2.0f, BACK = 2.35f, FACE = 1.16f, LIP = 0.62f, OUTER = 4.06f;            // 一截多高、井半宽、后墙多靠后、前头的断面在哪、沿从哪儿开始往外撇、整件半宽
+static const float TALL = TOP_AT, HALF = 2.0f, BACK = 2.35f, FACE = 1.16f, LIP = 0.62f, OUTER = 4.06f;            // 一截多高、井半宽、后墙多靠后、前头的断面在哪、沿从哪儿开始往外撇、整件半宽
 static const float JOIN = 0.40f;                                                                                // 上下接头各四十公分，四截全一样，左右也一样
 static inline float seam_near(float y) { return step01(JOIN + 0.10f, 0.14f, BOTTOM < 0.0f ? TALL - y : std::fmin(y, TALL - y)); }
 static inline float own(float y) { return 1.0f - seam_near(y); }
@@ -80,7 +87,7 @@ static float footholds(float s, float y, float at, float sway, float from, float
 
 // ---------------- 井里那一面 ----------------
 struct spot { float d, s, y; };                                                    // 离井里那面多远（正的在石头里）、绕着井壁走到哪（正中后墙是 0，左负右正）、多高
-static spot inner(v3 p) {
+static inline spot shaft_in(v3 p) {                                                    // 直上直下的井身
 #ifdef SOLID
 	return {9.0f, p.x * 0.9f, p.y};                                                 // 没凿过的山，没有井
 #endif
@@ -90,6 +97,11 @@ static spot inner(v3 p) {
 	const float u = x / a, v = -z / b, n = 2.8f, k = std::pow(std::pow(u, n) + std::pow(v, n), 1.0f / n) + 1e-5f, r = std::hypot(x, z);
 	return {r * (1.0f - 1.0f / k) * 0.93f, side * std::atan2(u, v) * 2.133f, p.y};
 }
+#ifdef OWN_INNER
+static spot inner(v3 p);
+#else
+static inline spot inner(v3 p) { return shaft_in(p); }
+#endif
 static const float LIFT[] = {LIFTS, TALL};
 static const int LIFT_N = sizeof(LIFT) / sizeof(LIFT[0]) - 1;
 // 站一处凿一片：一层里头第几片。片和片的边是歪的
@@ -154,6 +166,9 @@ template <class S> static inline float stack(float b, S side) {
 	}
 	return s;
 }
+#ifdef OWN_SECTION
+static float section(v3 p, float* lip_);
+#else
 static float section(v3 p, float* lip_) {
 	const float b = bed(p), a = std::fabs(p.x); const bool left = p.x - own(p.y) * SHIFT(p.y) < 0;
 	const float ox = p.x + OFF * 5.0f, sx = (left ? -6.0f : SOLID_X > 0 ? 3.0f : -0.4f) + OFF * 5.0f;
@@ -179,13 +194,16 @@ static float section(v3 p, float* lip_) {
 		return std::fmax(std::fmax(front, lip), KEEP(p, b, i));
 	});
 }
+#endif
 static float solid(v3 p) {
 	const spot q = inner(p);
 	if (q.d < -0.9f) return std::fmin(-q.d - 0.25f, 3.0f);
 	const float d = -q.d - (std::fabs(q.d) < 0.5f ? relief_in(q, p) : 0.0f);
 	return smax(d, section(p, nullptr), 0.02f);
 }
-#ifdef SOLID
+#ifdef OWN_SHAPE
+static float shape(v3 p);
+#elif defined(SOLID)
 static float shape(v3 p) { return SOLID(p); }
 #else
 static float shape(v3 p) {
@@ -194,7 +212,7 @@ static float shape(v3 p) {
 	const float v = wave(p.x, p.z), y0 = p.y - v - BOTTOM, y1 = p.y - TALL - v;
 	d += 0.050f * std::fmax(BOTTOM < 0.0f ? 0.0f : bell(y0, 0.028f), y1 > 0 ? 1.0f : bell(y1, 0.028f)) * step01(0.2f, 0.5f, p.z);                 // 前头断面上，接头是一道缩进去的软层
 	d = std::fmax(d, std::fmax(y1 - 0.055f, -y0));                                                                     // 顶上多出五公分，插进上头那截里藏着：两截的边都磨圆了一点，正对着放会露出一条亮线
-	d = std::fmax(d, std::fabs(p.x) - OUTER + 0.05f * gn(V(p.y * 1.3f, 0.2f, p.z), 361));
+	d = std::fmax(d, ENDS(p));
 	return std::fmax(d, -BACK - 0.86f - p.z);
 }
 #endif

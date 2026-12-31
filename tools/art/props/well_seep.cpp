@@ -26,7 +26,7 @@ static float slot(float s, float y) {
 	const float deep = 0.34f * mix(0.25f, 1.0f, step01(-3.2f, -0.4f, s)) * (0.75f + 0.55f * gn(V(u * 1.9f, 0.4f, 3.3f), 384));
 	return deep * (e > 0 ? step01(up, up * 0.45f, e) : std::sqrt(sat(1.0f + e / dn))) - 0.030f * bell(e + 0.07f, 0.030f) * step01(-0.1f, 0.2f, gn(V(u * 2.4f, y * 3.0f, 0.3f), 385));          // 槽里夹着一片硬的，没蚀掉
 }
-// 流石：从横槽里漫出来，翻过槽的下沿往下铺。左边一层短的压在一层长的上头，右边单独淌下来窄窄一绺；沿是断的，长短不齐，底下垂着尖
+// 流石：从横槽里漫出来，翻过槽的下沿往下铺。左边一层短的压在一层长的上头，右边单独淌下来窄窄一绺；短的那层沿是断的，长短不齐，底下垂着尖；长的那两绺没有沿，越往下越薄，往两旁化进墙里
 struct tier_ { float top, rim, r0, r1, s, wide, out; int flutes; float tilt; };      // 顶、沿多高，顶上和沿上多粗，正中在哪，左右、往外各撑几成
 static const tier_ T[] = {{2.74f, 1.92f, 0.14f, 0.50f, -0.70f, 1.10f, 1.00f, 11, 0.34f}, {2.30f, 1.12f, 0.18f, 0.76f, -0.26f, 1.20f, 0.72f, 14, -0.22f}, {2.70f, 1.46f, 0.08f, 0.27f, 0.98f, 1.00f, 0.95f, 8, 0.30f}};
 static float flow_(v3 p, on_mite* at) {
@@ -35,20 +35,24 @@ static float flow_(v3 p, on_mite* at) {
 	const spot q = inner(p); float d = 0.5f;
 	for (int i = 0; i < 3; i++) {
 		const tier_& b = T[i];
-		const float es = (q.s - b.s) / b.wide, ez = (0.10f - q.d) / b.out, r = std::sqrt(es * es + ez * ez), k = std::fmin(b.wide, b.out) * 0.75f;
-		const float far = std::fmax(r - 1.35f * b.r1, b.rim - 0.62f - p.y); if (far > 0.10f) { d = std::fmin(d, far * 0.7f); continue; }
+		// 底下没有一道沿：过了 rim 就一边往两旁铺开、一边薄下去，化进墙里。有一道齐齐的下边，远看就是墙上晾着一条毛巾（主美）
+		const bool melts = true; const float hem = b.rim + b.tilt * (q.s - b.s) + 0.20f * gn(V(q.s * 2.4f, i * 2.1f, 0.4f), 984) + 0.06f * gn(V(q.s * 8.0f, i * 2.1f, 0.4f), 985);
+		const float low = melts ? sat((hem + (i ? 0.62f : 0.40f) - p.y) / ((i ? 1.18f : 0.74f) + (i ? 0.30f : 0.16f) * gn(V(q.s * 3.1f, i * 1.7f, 1.4f), 986))) : 0.0f, thin_out = low * low * (3.0f - 2.0f * low);
+		const float wide = b.wide * (1.0f + 0.70f * low * low * (1.6f - 0.6f * low)), out = mix(b.out * (melts ? mix(1.0f, 0.72f, step01(b.top - 0.3f, hem + 0.5f, p.y)) : 1.0f), 0.085f / b.r1, thin_out);
+		const float es = (q.s - b.s) / wide, ez = (0.10f - q.d) / out, r = std::sqrt(es * es + ez * ez), k = std::fmin(wide, out) * 0.75f;
+		const float far = std::fmax(r - 1.35f * b.r1, b.rim - (melts ? 1.4f : 0.62f) - p.y); if (far > 0.10f) { d = std::fmin(d, far * 0.7f * std::fmin(1.0f, out + 0.3f)); continue; }
 		const float a = std::atan2(ez, es), ca = std::cos(a), sa = std::sin(a); const int M = b.flutes, s = 971 + i;
 		const float w = a * M / 6.2831853f + 1.20f * gn(V(ca * 2.4f, p.y * 0.8f + i * 3.0f, sa * 2.4f), 975) + 0.28f * gn(V(ca * 5.0f, p.y * 2.8f + i * 3.0f, sa * 5.0f), 976) + rnd1(i, 977);
-		float bowl; int j; const float groove = flute(w, M, s, &bowl, &j) * 0.92f * 6.2831853f * b.r1 / M, luck = rnd1(j, s + 10);
+		float bowl; int j; const float groove = flute(w, M, s, &bowl, &j) * 0.92f * 6.2831853f * b.r1 / M * (1.0f - 0.85f * thin_out), luck = rnd1(j, s + 10);
 		// 垂下来的尖：多数只冒个头，几根长的；有的断了，露个平茬
 		const bool snapped_ = i == 1 && rnd1(j, s + 11) < 0.30f; const float thin_ = std::pow(1.0f - bowl, i == 1 ? 3.0f : 2.2f);
 		const float tooth = i != 1 ? 0.16f * luck : snapped_ ? 0.14f : luck < 0.40f ? 0.04f : luck < 0.65f ? 0.18f : luck < 0.85f ? 0.36f : 0.56f, rib = snapped_ ? std::fmin(1.0f, 2.6f * thin_) : thin_;
-		const float end = b.rim + b.tilt * es + 0.24f * gn(V(ca * 2.2f, i * 2.1f, sa * 2.2f), 978) + 0.10f * gn(V(ca * 6.0f, i * 2.1f, sa * 6.0f), 982) - tooth * rib, up = p.y - end, v = sat((b.top - p.y) / (b.top - b.rim));
+		const float end = b.rim + b.tilt * es + 0.24f * gn(V(ca * 2.2f, i * 2.1f, sa * 2.2f), 978) + 0.10f * gn(V(ca * 6.0f, i * 2.1f, sa * 6.0f), 982) - tooth * rib, up = melts ? 0.6f * (1.0f - low) + 0.2f : p.y - end, v = sat((b.top - p.y) / (b.top - b.rim));
 		const float bank = 0.026f * strata(p.y + 0.08f * gn(V(ca * 2.0f, 0.2f, sa * 2.0f + i), 980), V(ca * 2.0f, 0, sa * 2.0f), 0.21f, 981 + i, 0.8f);
-		const float R = mix(b.r0, b.r1, std::pow(v, 0.62f)) * (1.0f + 0.075f * gn(V(ca * 2.0f, p.y * 1.5f, sa * 2.0f + i), 979)) + bank - groove - 0.07f * step01(0.34f, -0.02f, up);
-		float e = smax((r - R) * k, -up * 0.72f, 0.014f);
+		const float R = mix(b.r0, b.r1, std::pow(v, 0.62f)) * (1.0f + 0.075f * gn(V(ca * 2.0f, p.y * 1.5f, sa * 2.0f + i), 979)) + bank - groove - (melts ? 0.0f : 0.07f * step01(0.34f, -0.02f, up));
+		float e = melts ? (r - R) * k : smax((r - R) * k, -up * 0.72f, 0.014f);
 		for (int c = 0; c < 3; c++) {                                                // 沿上崩过几个口
-			if (rnd1(c, s + 20) < 0.35f) continue;
+			if (melts || rnd1(c, s + 20) < 0.35f) continue;
 			const float h = 0.35f + 2.4f * rnd1(c, s + 21), ny = -mix(0.6f, 1.3f, rnd1(c, s + 23)), l = 1.0f / std::sqrt(1.0f + ny * ny);
 			e = smax(e, (es * std::cos(h) + ez * std::sin(h) + ny * (p.y - b.rim - b.tilt * es - 0.24f) - b.r1 * mix(0.86f, 1.02f, rnd1(c, s + 22)) + 0.05f * facets(p, 0.26f, 983)) * l * k, 0.006f);
 		}

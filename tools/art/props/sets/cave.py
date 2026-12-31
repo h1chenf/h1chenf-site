@@ -83,6 +83,36 @@ def outward(c, n):
     return np.where(butt_solid(c, n), 0.05, np.clip(1.0 - (c[:, 0] + 0.6) / 1.6, 0.22, 1.0))
 
 
+def door_butt(c, n):
+    """旁边开了口子的那截：右头不挨着实心断面，看得见，只有左边、后头、上下是切口"""
+    return (n[:, 2] < -0.40) | (c[:, 0] < -3.97) | (c[:, 2] < -3.10) | ((n[:, 1] < -0.75) & (c[:, 1] < 0.13)) | ((np.abs(n[:, 1]) > 0.75) & ((c[:, 1] > 5.54) | ((c[:, 1] < 0.13) & (c[:, 0] < 1.8))))
+
+
+def door(c, n):
+    """道里头的墙和脚下给足，人就在里头走"""
+    k = np.where((c[:, 2] > 0.55) | (np.abs(c[:, 0]) > 2.35), 0.60, 1.0)
+    lane = (c[:, 0] > 1.8) & (c[:, 1] < 2.9) & (c[:, 2] < 1.05)
+    k = np.where(np.abs(n[:, 1]) > 0.75, 0.34, k)
+    k = np.where(lane, 1.0, k)
+    return np.where(door_butt(c, n), 0.05, k)
+
+
+def foot(ys, left, right, seam, west=-5.90, east=10.40):
+    """井底那几件：(朝镜头给多少像素, 哪些是谁也看不见的切口)。ys、left、right 是肚子的左右两条边，断面离边越远越黑，给得越少；seam 是两件在哪儿接"""
+    def hid(c, n):
+        return (n[:, 2] < -0.40) | (c[:, 2] < -5.35) | (c[:, 1] < -2.45) | ((np.abs(n[:, 1]) > 0.75) & (c[:, 1] > 6.94)) | ((np.abs(n[:, 0]) > 0.88) & (np.abs(c[:, 0] - seam) < 0.55) & (c[:, 1] < 6.0)) | (c[:, 0] < west) | (c[:, 0] > east)
+    def look(c, n):
+        out = np.maximum(np.maximum(c[:, 0] - np.interp(c[:, 1], ys, right), np.interp(c[:, 1], ys, left) - c[:, 0]), 0)
+        face = 0.80 * np.clip(1.0 - np.maximum(out / 1.7, -c[:, 1] / 1.5), 0.10, 1.0)          # 朝镜头的断面
+        wall = np.where(c[:, 1] < 2.6, 0.75, 0.50)                                              # 肚子里头的壁，人身后的多给点
+        floor = np.where((n[:, 1] > 0.55) & (np.abs(c[:, 0]) < 4.4) & (c[:, 2] > -3.2), 1.0, 0.55)      # 光落的那块地，人就站在上头
+        k = np.where(np.abs(n[:, 1]) > 0.70, np.where(n[:, 1] > 0, floor, 0.40), np.where(c[:, 2] > 0.55, face, wall))
+        return np.where(hid(c, n), 0.05, k)
+    return dict(near=look, dull=hid)
+
+
+FOOT_A = foot([-3, 0.0, 1.0, 2.2, 2.6, 3.7, 3.9, 4.4, 4.7, 5.3, 5.9, 6.2, 7.1], [-3.4, -3.4, -3.7, -3.7, -3.7, -3.6, -3.55, -3.45, -2.8, -2.5, -2.3, -2.1, -2.0], [8.2, 8.2, 8.2, 8.0, 7.2, 6.8, 4.7, 3.8, 4.0, 4.0, 2.9, 2.1, 2.0], 3.20)
+FOOT_B = foot([-3, 0.0, 0.9, 1.8, 2.0, 3.2, 3.5, 3.6, 5.1, 5.2, 6.0, 6.4, 7.1], [-8.2, -8.2, -8.3, -7.4, -7.0, -5.4, -5.2, -4.7, -4.4, -3.0, -2.3, -2.1, -2.0], [3.2, 3.2, 3.5, 3.45, 3.4, 3.3, 2.6, 2.55, 2.5, 2.4, 2.3, 2.1, 2.0], -2.90, -10.55, 5.50)
 SETS = {
     'zc_mouth_split': dict(size=2048, rays=16, pieces=[dict(src='mouth_split', faces=20000, dense=1.0, step=0.028, far=1.6, careful=True, see=SEE, near=front(3.3, -1.25), crowd=(3.0, 4.2, 1.5, -1.3, 0.35), rain=(160000, 0.020, 500, 0.998))]),
     'zc_mouth_brow': dict(size=2048, rays=16, pieces=[dict(src='mouth_brow', faces=20000, dense=1.0, step=0.026, far=1.6, careful=True, see=SEE, near=front(3.3, -1.25), crowd=(3.2, 2.8, 1.5, -1.3, 0.35), rain=(160000, 0.020, 500, 0.998))]),
@@ -116,5 +146,12 @@ SETS = {
     'zc_well_seep': dict(size=2048, rays=16, pieces=[dict(src='well_seep', faces=19000, dense=1.0, step=0.019, far=1.1, careful=True, least=0.001, see=SEE, near=shaft, dull=butt, rain=(120000, 0.018, 500, 0.998))]),
     'zc_well_solid': dict(size=1024, rays=16, pieces=[dict(src='well_solid', faces=7000, dense=1.0, step=0.022, far=1.1, careful=True, least=0.001, see=SEE, near=outward, dull=butt_solid, rain=(50000, 0.018, 500, 0.998))]),
     'zc_well_solid_rift': dict(size=1024, rays=16, pieces=[dict(src='well_solid_rift', faces=7000, dense=1.0, step=0.022, far=1.1, careful=True, least=0.001, see=SEE, near=outward, dull=butt_solid, rain=(50000, 0.018, 500, 0.998))]),
+    'zc_well_foot': dict(size=2048, rays=16, pieces=[dict(src='well_foot', faces=19000, dense=1.0, step=0.023, far=1.6, careful=True, least=0.001, see=SEE, rain=(160000, 0.018, 500, 0.998), **FOOT_A)]),
+    'zc_well_foot_belly': dict(size=2048, rays=16, pieces=[dict(src='well_foot_belly', faces=16000, dense=1.0, step=0.023, far=1.6, careful=True, least=0.001, see=SEE, rain=(130000, 0.018, 500, 0.998), **FOOT_A)]),
+    'zc_well_slump': dict(size=2048, rays=16, pieces=[dict(src='well_slump', faces=19000, dense=1.0, step=0.023, far=1.6, careful=True, least=0.001, see=SEE, rain=(150000, 0.018, 500, 0.998), **FOOT_B)]),
+    'zc_well_slump_belly': dict(size=2048, rays=16, pieces=[dict(src='well_slump_belly', faces=16000, dense=1.0, step=0.023, far=1.6, careful=True, least=0.001, see=SEE, rain=(130000, 0.018, 500, 0.998), **FOOT_B)]),
+    'zc_well_heap_slab': dict(size=2048, rays=16, pieces=[dict(src='well_heap_slab', faces=11000, dense=1.0, step=0.0125, far=0.6, careful=True, least=0.001, see=(1, 1.4, 0.7), near=front(9.0, -1.15, 1.0, 0.22, 0.85, -0.05), rain=(60000, 0.012, 300, 0.998))]),
+    'zc_well_heap': dict(size=2048, rays=16, pieces=[dict(src='well_heap', faces=10000, dense=1.0, step=0.0125, far=0.6, careful=True, least=0.001, see=(1, 1.4, 0.7), near=front(9.0, -1.15, 1.0, 0.22, 0.85, -0.05), rain=(60000, 0.012, 300, 0.998))]),
+    'zc_well_door': dict(size=2048, rays=16, pieces=[dict(src='well_door', faces=19000, dense=1.0, step=0.019, far=1.1, careful=True, least=0.001, see=SEE, near=door, dull=door_butt, rain=(120000, 0.018, 500, 0.998))]),
     'zc_well_burst': dict(size=2048, rays=16, pieces=[dict(src='well_burst', faces=19000, dense=1.0, step=0.019, far=1.1, careful=True, least=0.001, see=SEE, near=shaft, dull=butt, rain=(120000, 0.018, 500, 0.998))]),
 }
