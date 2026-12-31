@@ -30,6 +30,9 @@ func run(main: Node3D) -> void:
 		AudioServer.add_bus_effect(i, recs[k])
 	for p: AudioStreamPlayer in m.sound._players + [m.sound._steel]:
 		p.bus = &"me"
+	if "_open" in m.sound:              # 新一点的 sound.gd 每放一声都把总线接回 _open，光改播放器的没用
+		m.sound._open = &"me"
+		m.sound._thread.bus = &"me"
 	m.sound._bed["flame"].bus = &"flame"
 	m.sound._paper.bus = &"menu"
 	m.set_deaths(int(a.get("deaths", "9")))
