@@ -31,7 +31,6 @@ static float extra_skin(v3, float d, int) { return d; }
 static Paint extra_paint(v3, v3, float, float, float, int) { return {V(0.1f, 0.1f, 0.1f), 0.9f, 0.5f}; }
 #endif
 #include "dirtskin.hpp"
-#define POND_ENDS(x) ((x) < 0.03f || (x) > LEN - 0.03f)
 #include "stonework.hpp"
 static float walk(v3 p) { return AT.kind == 3 ? (AT.id < TOPS ? AT.e.y - BLOCK[AT.id].half.y : -0.5f) : AT.kind >= 4 ? OTHER_WALK(p) : p.y - ramp(p.x) - mud_top(p); }
 extern "C" void grid_limb(float ox, float oy, float oz, float h, int nx, int ny, int nz, float* out) {

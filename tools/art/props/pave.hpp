@@ -41,7 +41,6 @@ static void calm(v3 p, v3 n, Paint& c) {                              // 斜着�
 	trodden(p, n, c);
 }
 #endif
-#define POND_ENDS(x) ((x) < 0.03f || (x) > LEN - 0.03f)
 #include "stonework.hpp"
 static float walk(v3 p) { return AT.kind == 3 ? (AT.id < PAVE ? AT.e.y - BLOCK[AT.id].half.y : -0.5f) : AT.kind == 4 ? (p.y > -0.035f ? p.y : -0.5f) : p.y; }
 // 走的那一面压到跟资产库的 zc_road 一样亮，人走过去才不会一截亮一截暗：旧路七成的面上糊着一层干泥，又黑又糙，只有脚常踩到的地方露着磨滑的石头。
