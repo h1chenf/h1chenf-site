@@ -77,14 +77,14 @@ static Paint extra_paint(v3 p, v3 n, float, float cave, float edge, int) {
 }
 static const inkline INK[] = {{1, 1.20f, 0.024f, 0.00f, -0.15f, 1}, {1, 2.89f, 0.024f, 0.00f, -0.15f, 2}};
 #include "pave.hpp"
-// 泥上长的一把枯草，沿口上往下搭的几缕（straw.py：高写成负的是往下搭的，种子写成负的是长弯的细叶）
+// 泥上长的一把枯草，沿口上往下搭的几缕（表里高写成负的是往下搭的：歪到 1.0，straw.py 就让它挂下去）
 extern "C" int stubs(float* out, int cap) {
 	static const float T[][4] = {{1.86f, 0.62f, 0.030f, 0.150f}, {2.02f, 0.72f, 0.038f, 0.230f}, {2.16f, 0.58f, 0.032f, 0.170f}, {2.10f, 0.84f, 0.030f, 0.120f}, {1.94f, 0.80f, 0.026f, 0.100f}, {2.26f, 0.76f, 0.024f, 0.090f}, {1.78f, 0.78f, 0.022f, 0.070f},
 		{1.90f, 0.90f, 0.030f, -0.20f}, {2.10f, 0.92f, 0.034f, -0.26f}, {2.24f, 0.89f, 0.026f, -0.15f}};
 	const int n = sizeof(T) / sizeof(T[0]); int c = 0;
 	for (int i = 0; i < n; i++) {                                          // cap 写 0 是先来问一共几丛
 		const float x = T[i][0], z = T[i][1]; float y = 0.09f; while (y > -0.30f && stuffed(V(x, y, z)) > 0.0f) y -= 0.004f; if (y <= -0.30f) continue;
-		const float r[8] = {x, y - 0.012f, z, T[i][2], T[i][3], 0.20f + 0.25f * rnd1(i, 9991), T[i][3] < 0 ? 1.57f + 0.7f * (rnd1(i, 9992) - 0.5f) : 6.28f * rnd1(i, 9992), T[i][3] < 0 ? 9993.0f + i : -(9993.0f + i)}; if (c < cap) for (int k = 0; k < 8; k++) out[8 * c + k] = r[k]; c++;
+		const float r[8] = {x, y - 0.012f, z, T[i][2], std::fabs(T[i][3]), T[i][3] < 0 ? 1.0f : 0.20f + 0.25f * rnd1(i, 9991), T[i][3] < 0 ? 1.57f + 0.7f * (rnd1(i, 9992) - 0.5f) : 6.28f * rnd1(i, 9992), -(9993.0f + i)}; if (c < cap) for (int k = 0; k < 8; k++) out[8 * c + k] = r[k]; c++;
 	}
 	return c;
 }

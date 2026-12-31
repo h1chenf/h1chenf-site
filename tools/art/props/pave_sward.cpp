@@ -104,14 +104,14 @@ static Paint sod_coat(v3 p, float cave, float edge, Paint c) {
 #define SOIL_COAT(p, n, c) c = sod_coat(p, cave, edge, c)
 static const inkline INK[] = {{0, 0, 0, 0, 0, 0}};
 #include "pave.hpp"
-// 沿上立着的矮草，搭在沿口外头的几缕（straw.py：高写成负的是往下搭的，种子写成负的是长弯的细叶）
+// 沿上立着的矮草，搭在沿口外头的几缕（表里高写成负的是往下搭的：歪到 1.0，straw.py 就让它挂下去）
 extern "C" int stubs(float* out, int cap) {
 	static const float T[][4] = {{0.30f, 0.74f, 0.026f, 0.090f}, {0.62f, 0.86f, 0.034f, 0.140f}, {0.80f, 0.66f, 0.022f, 0.070f}, {1.62f, 0.72f, 0.030f, 0.110f}, {1.86f, 0.92f, 0.036f, 0.160f}, {2.24f, 0.78f, 0.028f, 0.100f}, {2.46f, 0.94f, 0.030f, 0.120f}, {2.92f, 0.70f, 0.024f, 0.080f}, {3.40f, 0.84f, 0.034f, 0.150f}, {3.66f, 0.72f, 0.026f, 0.090f},
 		{0.48f, 1.02f, 0.030f, -0.16f}, {1.72f, 1.05f, 0.034f, -0.20f}, {2.10f, 1.04f, 0.030f, -0.15f}, {2.94f, 1.06f, 0.028f, -0.14f}, {3.54f, 1.01f, 0.030f, -0.17f}};
 	const int n = sizeof(T) / sizeof(T[0]); int c = 0;
 	for (int i = 0; i < n; i++) {                                          // cap 写 0 是先来问一共几丛
 		const float x = T[i][0], z = T[i][1]; float y = 0.12f; while (y > -0.40f && flap(V(x, y, z)) > 0.0f) y -= 0.004f; if (y <= -0.40f) continue;
-		const float r[8] = {x, y - 0.012f, z, T[i][2], T[i][3], 0.20f + 0.25f * rnd1(i, 17441), T[i][3] < 0 ? 1.57f + 0.7f * (rnd1(i, 17442) - 0.5f) : 6.28f * rnd1(i, 17442), T[i][3] < 0 ? 17450.0f + i : -(17450.0f + i)}; if (c < cap) for (int k = 0; k < 8; k++) out[8 * c + k] = r[k]; c++;
+		const float r[8] = {x, y - 0.012f, z, T[i][2], std::fabs(T[i][3]), T[i][3] < 0 ? 1.0f : 0.20f + 0.25f * rnd1(i, 17441), T[i][3] < 0 ? 1.57f + 0.7f * (rnd1(i, 17442) - 0.5f) : 6.28f * rnd1(i, 17442), -(17450.0f + i)}; if (c < cap) for (int k = 0; k < 8; k++) out[8 * c + k] = r[k]; c++;
 	}
 	return c;
 }
