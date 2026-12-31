@@ -14,7 +14,9 @@ const EYES: int = 22                 ## 黑着缝的时候：前头的先长满�
 const NEXT: int = 12                 ## 多好几块的，一块比一块晚几格
 const SLOW: float = 0.7              ## 多的那几块盖得慢一点，放到几成快
 const REST: int = 10                 ## 最后一针收紧了，再看这么多格才亮起来
+const TIE: float = 4.0               ## 一针抽多少格勒住
 const SINK: PackedFloat32Array = [0.10, 0.17, 0.17, 0.11, 0.11, 0.11]      ## 往下坠多快：布慢，皮子快
+const STUFF: PackedInt32Array = [0, 1, 1, 2, 2, 2]           ## 每一块是什么料子，缝的时候响哪一套：粗布、皮子、大衣
 
 var _cells: Array[Dictionary] = []   # 一格一个：on 还在、t 上回变了以后过了几格、rate 这一回放到几成快、scrap 底下有撕剩的
 var _to: int = -1                    # 正黑着缝：缝到一共几格，-1 = 没在缝
@@ -37,7 +39,7 @@ func reset(mend: bool) -> void:
 ## 醒来一共 full 格，比现在多的那几块，黑着缝上去要几格。没多就是 0，不用等。
 func takes(full: int) -> int:
 	var more: int = full - _cells.size()
-	return 0 if more <= 0 else EYES + NEXT * (more - 1) + ceili((DROP + PULL * 2 + 4.0) / SLOW) + REST
+	return 0 if more <= 0 else EYES + NEXT * (more - 1) + ceili((DROP + PULL * 2 + TIE) / SLOW) + REST
 
 
 ## 全黑了，他还没醒：先照醒来以后的样子缝。
@@ -56,6 +58,8 @@ func step(busy: bool) -> void:
 	for i: int in full:
 		var c: Dictionary = _cells[i]
 		c["t"] += 1
+		if _to >= 0 and c["t"] == 0 and c["rate"] == SLOW:          # 盖上去、三针收紧是一整道声音，跟着这一块起头
+			main.sound.act("sew", STUFF[i - main.hero.Nums.HP])
 		if c["on"] == (i < hp):
 			continue
 		c["on"] = not c["on"]
@@ -123,7 +127,7 @@ func _patch(k: int, c: Dictionary, at: Vector2) -> void:
 ## 跨过缝的三针黑线，盖好以后一针一针收紧。
 func _seam(k: int, c: Dictionary, at: Vector2) -> void:
 	for n: int in 3:
-		var tight: float = 1.0 if c["scrap"] else clampf((c["t"] * c["rate"] - DROP - PULL * n) / 4.0, 0.0, 1.0)
+		var tight: float = 1.0 if c["scrap"] else clampf((c["t"] * c["rate"] - DROP - PULL * n) / TIE, 0.0, 1.0)
 		if tight > 0.0:
 			put("seam%d%d" % [k, n], at + Vector2(5.0 * (1.0 - tight), 0.0), tight)
 
