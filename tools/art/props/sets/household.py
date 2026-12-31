@@ -78,5 +78,6 @@ SETS = {
     'zc_lamp_basin': one('lamp_basin', 9000, 0.0055, 2.02, 0.28, least=0.004),
     'zc_call_iron': one('call_iron', 8000, 0.0055, 1.95, 0.28, least=0.004),
     'zc_sling_board': dict(size=1024, rays=8, pieces=[dict(src='sling_board', faces=10000, step=0.0050, far=0.25, dense=1.0, careful='round', least=0.004)]),
+    'zc_sling_pin': dict(size=512, rays=8, pieces=[dict(src='sling_pin', faces=3000, step=0.0042, far=0.12, dense=1.0, careful='round', least=0.003)]),
     'zc_trunk_snag': one('hung_snag', 4600, 0.0046, 0.80, 0.24, low=-0.24, least=0.004),                  # 崖外箱子的绳子卡住的那一截，原点跟箱子对着
 }

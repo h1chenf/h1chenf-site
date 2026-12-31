@@ -3,19 +3,20 @@ extends Node3D
 ##   build(which, one, pic)：one = 摆一件、穿好料子交出来的函数（件名 -> Node3D）；pic = 打开贴图的函数（路径里的名字 -> 贴图），只要 <件名>_glow 那一张
 ##   lit：0 灭着，1 点着，窜一下、暗一下也是改它
 ##   fire：火苗当中，在自己的坐标里。照亮四周的那盏 OmniLight 归房间管，摆到 to_global(fire) 上，要开影子：缸口、豁口漏光，铜盆挡住右边那一半，都是影子做出来的。
-##   haze：灯跟前那团潮气该挪到哪边（离火苗多远）。光是一团，往外淡下去，别拿一盏直射的灯去打，那样像探照灯（主美定的）。
+##   灯跟前那一团亮（潮气让火照着，往一边淡下去）脚本自己带着，房间不用再给它添雾、添直射的灯：打成一道光柱就像探照灯了（主美定的）。
 ##   缸和盆自己不吃房间里那盏灯（离得太近会白成一片），上头那层暖是另外盖上去的：照得到、照不到、弹回来的都先烘好了（glow.py，火苗挪了要重烘）。
 
 const S_GLOW: Shader = preload("shade/lamp_glow.gdshader")
 const S_FLAME: Shader = preload("shade/lamp_flame.gdshader")
+const S_AIR: Shader = preload("shade/lamp_air.gdshader")
 ## wick 灯芯的头，flame 火苗多大，soft 火当成多大一团（越大近处越不冒白），power 那层暖多亮，gleam 湿面、铜面上的反光
+## air 那一团亮：多亮；reach 一共多宽多高；toward 往哪边去；back 背着的那边剩几成
 const LAMPS: Dictionary = {
-	"jar": {"model": "zc_lamp_jar", "wick": Vector3(-0.305, 0.262, 0.085), "flame": Vector2(0.074, 0.150), "soft": 0.17, "power": 0.22, "gleam": 0.10, "haze": Vector3(-0.9, 0.1, -2.9)},
-	"basin": {"model": "zc_lamp_basin", "wick": Vector3(-0.340, 1.196, 0.108), "flame": Vector2(0.084, 0.170), "soft": 0.16, "power": 0.13, "gleam": 0.45, "haze": Vector3(-1.2, 0.0, -2.9)},
+	"jar": {"model": "zc_lamp_jar", "wick": Vector3(-0.305, 0.262, 0.085), "flame": Vector2(0.074, 0.150), "soft": 0.17, "power": 0.22, "gleam": 0.10, "air": 0.50, "reach": Vector2(6.0, 4.0), "toward": Vector2(-1.0, 0.25), "back": 0.25},
+	"basin": {"model": "zc_lamp_basin", "wick": Vector3(-0.364, 1.191, 0.115), "flame": Vector2(0.084, 0.170), "soft": 0.16, "power": 0.13, "gleam": 0.45, "air": 0.85, "reach": Vector2(9.0, 5.0), "toward": Vector2(-1.0, 0.0), "back": 0.08},
 }
 
 var fire: Vector3
-var haze: Vector3
 var lit: float = 0.0: set = _light
 var _glow: Array[ShaderMaterial] = []
 var _flame: MeshInstance3D
@@ -24,7 +25,6 @@ var _flame: MeshInstance3D
 func build(which: String, one: Callable, pic: Callable) -> void:
 	var k: Dictionary = LAMPS[which]
 	fire = k["wick"] + Vector3(0, k["flame"].y * 0.42, 0)
-	haze = k["haze"]
 	var body: Node3D = one.call(k["model"])
 	add_child(body)
 	for m: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
@@ -53,6 +53,21 @@ func build(which: String, one: Callable, pic: Callable) -> void:
 	_flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_flame)
 	_glow.append(burn)
+	var air: MeshInstance3D = MeshInstance3D.new()
+	var pane: QuadMesh = QuadMesh.new()
+	pane.size = k["reach"]
+	air.mesh = pane
+	var mist: ShaderMaterial = ShaderMaterial.new()
+	mist.shader = S_AIR
+	mist.set_shader_parameter("size", k["reach"])
+	mist.set_shader_parameter("toward", k["toward"])
+	mist.set_shader_parameter("back", k["back"])
+	mist.set_shader_parameter("power", k["air"])
+	air.set_surface_override_material(0, mist)
+	air.position = fire + Vector3(0, 0, -0.35)
+	air.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(air)
+	_glow.append(mist)
 	_light(lit)
 
 

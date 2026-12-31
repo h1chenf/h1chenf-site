@@ -72,7 +72,7 @@ func _aim(s: Dictionary) -> void:
 	for d: Node3D in live:                             # 水滴、水圈是着色器撑开的，涂黑的时候会变成一个大球，收起来
 		for m: MeshInstance3D in d.find_children("*", "MeshInstance3D", true, false):
 			var skin: ShaderMaterial = m.get_active_material(0) as ShaderMaterial
-			if skin != null and str(skin.shader.resource_path).get_file() in ["drop.gdshader", "pool.gdshader", "run.gdshader", "dry_drop.gdshader"]:
+			if skin != null and str(skin.shader.resource_path).get_file() in ["drop.gdshader", "pool.gdshader", "run.gdshader", "dry_drop.gdshader", "lamp_air.gdshader"]:
 				m.visible = not s.get("black", false)
 	super._aim(s)
 	if hero != null:
