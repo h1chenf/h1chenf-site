@@ -173,9 +173,9 @@ SETS = {
     'zc_pave_mill': dict(size=2048, rays=6, pieces=[pave('pave_mill', 11000, front=1.78, low=-0.70)]),
     'zc_pave_silt': dict(size=2048, rays=6, pieces=[pave('pave_silt', 10000, front=1.98, low=-0.72)]),
     # 有水的房间，路沿底下水边上的三件
-    'zc_brink_slab': dict(size=1024, rays=8, pieces=[brink('brink_slab', 7000, 3.6, 3.00)]),
-    'zc_brink_gap': dict(size=1024, rays=8, pieces=[brink('brink_gap', 8000, 3.8, 3.00)]),
-    'zc_brink_spit': dict(size=1024, rays=8, pieces=[brink('brink_spit', 7000, 4.0, 3.70)]),
+    'zc_brink_slab': dict(size=1024, rays=8, quiet=4.8, pieces=[brink('brink_slab', 7000, 3.6, 3.00)]),
+    'zc_brink_gap': dict(size=1024, rays=8, quiet=4.8, pieces=[brink('brink_gap', 8000, 3.8, 3.00)]),
+    'zc_brink_spit': dict(size=1024, rays=8, quiet=4.8, pieces=[brink('brink_spit', 7000, 4.0, 3.70)]),
     'zc_brink_ledge': dict(size=1024, rays=8, quiet=4.8, pieces=[brink('brink_ledge', 8000, 4.4, 3.70)]),   # 三层石层从路沿底下一级一级伸进水里，往左沉
     'zc_brink_road': dict(size=1024, rays=8, quiet=4.8, pieces=[brink('brink_road', 9000, 5.2, 4.40)]),     # 沉在水里的一段老路：大石板缝还对得齐，整片往右前头歪下去
     'zc_brink_rocks': dict(size=1024, rays=8, quiet=4.8, pieces=[brink('brink_rocks', 9000, 4.4, 3.40)]),   # 从坡上滚下来的四块大石头，左大右小，一块比一块沉得深
