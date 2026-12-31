@@ -2,7 +2,7 @@ extends RefCounted
 ## 脚踩在石阶上：踩稳了的脚不滑、不陷进石头，抬着的脚不伸进石棱，膝盖不往后折；站着两只脚都放平。人走多快跟平地上一样，平地上腿一点不动。
 ## 顺带几条：招断开往前闪、往回闪，头朝下的也一样，人接着翻过去，不是一格翻正；掉过头来脚尖不朝后，腿不从头顶上甩过去；从台子边上出去，脚不一格换个地方；
 ## 跑着、闪着出招，带过去的那只脚不扎进地里；哪一段动作里脚尖都不折到脚后跟那头去；石阶上抬着刀转身，刀不一格翻到身后；
-## 跑、跳、闪随手乱接，身子不一格跳开，脚不从地里带过去；急停、落地接着走跑，脚不贴着地往回退、不拖着脚尖往前蹭。
+## 跑、跳、闪随手乱接，身子不一格跳开，脚不从地里带过去；急停、落地接着走跑，脚不贴着地往回退；停到一半、闪完、落了地接着走跑，跑着改走，迈步的脚都不拖着脚尖往前蹭。
 
 const Nums: GDScript = preload("res://hero/nums.gd")
 const STEPS: Array[Array] = [["village", 50.6, 52.9], ["village", 76.9, 78.3], ["cliff", 113.4, 115.4], ["upper", 27.6, 29.5]]          ## 四处石阶：[哪间, 从, 到]。崖脚那处上半截在隔壁那间
@@ -38,6 +38,7 @@ func run(test: Node) -> void:
 	await _ledge()
 	_mash()
 	_lag()
+	_scrape()
 	_scuff()
 	_toes()
 	h.pad.ghost = false
@@ -480,7 +481,37 @@ func _lag() -> void:
 	t.ok(drag[0] < 0.3, "落地接着走跑，后面那只脚抬起来往前迈，不拖着脚尖", drag)
 
 
-## 往下放 n 格。back = 鞋底离地不到五厘米的时候，脚腕往回退了多少米，只看比人站的点往前 lead 米以上的脚；drag = 脚尖贴着地（不到一厘米）往前蹭了多少米。
+## 急停停到哪一格都行，又走、又跑；闪出去还没站稳就走、就跑；跑着松了“跑”改走：迈步的那只脚先提起来再往前带，脚尖不贴着地蹭过去。
+func _scrape() -> void:
+	var drag: Array = [0.0]
+	for go: String in ["right", "right+run"]:
+		for n: int in range(1, 31):
+			_put("grey", -12.0, 1)
+			_hold(["right", "run"])
+			_tick(40 + n * 7 % 36)
+			h.pad.fake.clear()
+			_tick(n)
+			_hold(go.split("+"))
+			_retreat([0.0], drag, 26, "急停到第 %d 格又按 %s" % [n, go], -9.0)
+		for n: int in range(8, 30):
+			_put("grey", -12.0, 1)
+			_hold(["right", "dodge"] if n % 2 == 0 else ["right", "run", "dodge"])
+			_tick(1)
+			h.pad.fake.clear()
+			_tick(n)
+			_hold(go.split("+"))
+			_retreat([0.0], drag, 26, "闪了 %d 格按 %s" % [n, go], -9.0)
+	for n: int in range(40, 76):
+		_put("grey", -12.0, 1)
+		_hold(["right", "run"])
+		_tick(n)
+		h.pad.fake.erase("run")
+		_retreat([0.0], drag, 26, "跑了 %d 格改走" % n, -9.0)
+	t.ok(drag[0] < 0.15, "停到一半、闪完、跑着改走，迈步的那只脚不拖着脚尖蹭", drag)
+
+
+## 往下放 n 格。back = 鞋底离地不到五厘米的时候，脚腕往回退了多少米，只看比人站的点往前 lead 米以上的脚；
+## drag = 脚尖那一点贴着地（不到一厘米）一连往前蹭了多少米。刹住和闪出去的时候身后那只脚本来就拖着，那几格不算。
 func _retreat(back: Array, drag: Array, n: int, what: String, lead: float) -> void:
 	var f: Node3D = h.figure
 	var far: Array[float] = [-INF, -INF]
@@ -495,14 +526,14 @@ func _retreat(back: Array, drag: Array, n: int, what: String, lead: float) -> vo
 			far[s] = maxf(far[s], h.position.x + foot) if low < 0.05 and foot > lead else -INF
 			if far[s] > -INF:
 				_most(back, far[s] - h.position.x - foot, who, i)
-			var toe: Vector3 = f.bone_at("toe_" + "RL"[s])
-			if toe.y + f.position.y > SOLE + 0.01:
+			var tip: Vector3 = f._global(f._leg[s][3]) * f._under[s][2]
+			if tip.y + f.position.y > 0.01 or h.loco.clip()[0] in ["刹R", "刹L", "影穿", "影穿左"]:
 				was[s] = NAN
 				sum[s] = 0.0
 				continue
-			sum[s] += maxf(h.position.x + toe.x - was[s], 0.0) if not is_nan(was[s]) else 0.0
-			was[s] = h.position.x + toe.x
-			_most(drag, sum[s], who, i)
+			sum[s] += maxf(h.position.x + tip.x * f.face() - was[s], 0.0) if not is_nan(was[s]) else 0.0
+			was[s] = h.position.x + tip.x * f.face()
+			_most(drag, sum[s], "%s（%s）" % [who, h.loco.clip()[0]], i)
 
 
 ## 两条腿、胸口、头在画面上哪儿，照人站的那个点算；末了一个是人离地多高。

@@ -47,10 +47,10 @@ func _ends() -> void:
 
 ## 挨打、架崩每一格都在动，不是一张图停好几格。
 func _moving() -> void:
-	for id: String in ["hurt", "parry_break"]:
+	for id: String in ["hurt", "hurt_on", "hurt_air", "hurt_on_air", "parry_break"]:
 		var m: Dictionary = h.moves.get_move(id)
 		var still: PackedInt32Array = []
-		for k: int in range(1, int(m["n"]) - 3):
+		for k: int in range(1, h.Nums.HURT_TICKS):          # 后头几格放不到，僵完就接着站、接着走了
 			if _made(int(m["start"]) + k).distance_to(_made(int(m["start"]) + k - 1)) < 0.001:
 				still.append(k)
 		t.ok(still.is_empty(), "%s，每一格都在动" % m["title"], still)

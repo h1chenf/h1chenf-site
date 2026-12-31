@@ -673,6 +673,9 @@ func _bring(w: float) -> void:
 ## 刀在手里，手跟着刀柄走；刀背着，手自己走。
 func _haul(part: float) -> void:
 	var g: Array[Transform3D] = _globals(_pos, _rot)
+	if not held and not _loose:             # 正挪着，刀放回背上了：手不再跟刀柄，从这会儿的地方自己走
+		_loose = true
+		_palm = _globals(_last_pos, _last_rot)[_hand].origin + Vector3(0.0, _last_up - up, 0.0)
 	if _loose:
 		_palm = _palm.lerp(g[_hand].origin, part)
 		_reach(g, _right.slice(1), _palm)
@@ -1221,6 +1224,15 @@ func jolt(a: int, b: int, turned: bool, up_at: Vector4) -> float:
 			sum += far.distance_to(Geometry2D.get_closest_point_to_segment(far, came, goes))
 		least = minf(least, sum / 6.0)
 	return least
+
+
+## 从现在画着的样子换到第 f 格，挪得最远的那一处要挪几米（只看侧面）。手甩得快些不要紧，折六成算。to = 换过去脸朝哪边。
+func far(f: int, to: int) -> float:
+	var now: PackedVector3Array = _measure(_pos, _rot)
+	var out: float = 0.0
+	for i: int in now.size():
+		out = maxf(out, Vector2(now[i].x * _face * to, now[i].y + up).distance_to(_spot(f, i, 0.0)) * (1.0 if i < 6 else 0.6))
+	return out
 
 
 ## 第 f 格里第 i 个要紧的点，从侧面看在哪。

@@ -96,6 +96,7 @@ def lowest(man, sd, ank, foot):
 class Air(Seq):
     """根会离地的一段。zw = 胯在世界里的高度（米）随 tick 怎么变；写世界里的，脚踩着地时身子才不会跟着根飘起来。"""
     zw = None
+    tip = 0.0                                                   # 半空里脚离地远着：不管脚尖擦不擦地（落地那几段照管）
     air = 0.88                                                  # 身边的空气上下跟着人走几成：全不跟的话，掉下来时下摆会翻到头上
 
     def drift(self, t):
@@ -278,6 +279,7 @@ def takeoff(S, name, a, pa, strip, lead=None, n=8, vx=0.0, both=False, stomp=Non
 # ================================================================ 落地
 class Land(Air):
     """带子的第 pa 格之后落地：第 1 个 tick 根到地，脚尖沾地；胯带着往下掉的速度继续沉。zs = [(tick, 胯多高[, 速度]), ...]，结尾自动接 b。"""
+    tip = LO.TIP
 
     def __init__(self, man, name, n, a, pa, b, pb, vel, zs, gap=None, **kw):
         self.gap = (node(pa) - node(FLAT + 1) * 0) * PX if gap is None else gap
@@ -487,8 +489,7 @@ class Jumps:
                  accent=[("rot", 1, [(0, 0), (4.5, 11.0), (n - 3, 0), (n, 0)]), ("bl", 0, [(0, 0), (5, -14.0), (n - 3, 0), (n, 0)])])
         s.cloth_kw = self.SOFT
         s.foot["R"].arc(1.0).on_b([(1.0, p + 5, 7), (3.2, 0, 0), (n * 0.5, 0, 0)], y0=b[1])
-        u = n / 17.0                                            # 人还蹲着：左脚跟着人往前带，一路离地两三厘米，不按站直的关节角走（那样脚尖一直拖在地上）
-        s.foot["L"].arc(n, [(3.5 * u, -0.32, 0.045, -42), (7.0 * u, -0.16, 0.030, -34), (10.5 * u, 0.08, 0.025, -16), (14.0 * u, 0.36, 0.025, 6)])
+        s.foot["L"].home()
         s.build(settle=10)
         return s
 
@@ -537,8 +538,7 @@ class Jumps:
                                                                  ("bl", 1, [(0, 0), (6, 12.0), (n - 3, 0), (n, 0)])])
         s.cloth_kw = self.SOFT
         s.foot["R"].arc(1.0).on_b([(1.0, p, -4), (2.8, 0, 0), (n * 0.5, 0, 0)], y0=b[1])
-        u = n / 21.0
-        s.foot["L"].off(n, [(6.0 * u, 2, 86, 22), (10.5 * u, 18, 72, -4), (14.5 * u, 33, 48, -11), (18.0 * u, 35, 18, -6)], clear=(0.01, 0.02))
+        s.foot["L"].home()
         s.build(settle=10)
         return s
 
