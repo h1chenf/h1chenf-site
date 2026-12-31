@@ -673,6 +673,9 @@ func _bring(w: float) -> void:
 ## 刀在手里，手跟着刀柄走；刀背着，手自己走。
 func _haul(part: float) -> void:
 	var g: Array[Transform3D] = _globals(_pos, _rot)
+	if not held and not _loose:             # 正挪着，刀放回背上了：手不再跟刀柄，从这会儿的地方自己走
+		_loose = true
+		_palm = _globals(_last_pos, _last_rot)[_hand].origin + Vector3(0.0, _last_up - up, 0.0)
 	if _loose:
 		_palm = _palm.lerp(g[_hand].origin, part)
 		_reach(g, _right.slice(1), _palm)
