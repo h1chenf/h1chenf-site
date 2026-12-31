@@ -150,8 +150,8 @@ func _top() -> void:
 	_button(row, "换一个档", _turn.bind(true))
 	_button(row, "设置", func() -> void: main.options.open_from(self))
 	_button(row, "退出", get_tree().quit)
-	if main.guest != null:               # 记不记、记在哪，先说清楚
-		var tell: Label = _label(row.get_parent(), main.guest.TELL, GONE.lerp(DUSK, 0.6))
+	if main.guest != null:               # 记不记、记在哪，先说清楚；没解压就打开的，提醒他
+		var tell: Label = _label(row.get_parent(), main.guest.LOOSE if main.guest.loose else main.guest.TELL, Color(0.80, 0.81, 0.80) if main.guest.loose else GONE.lerp(DUSK, 0.6))
 		tell.add_theme_font_size_override("font_size", main.hud.least(20))
 		tell.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 		tell.grow_horizontal = Control.GROW_DIRECTION_BEGIN

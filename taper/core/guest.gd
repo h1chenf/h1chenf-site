@@ -4,7 +4,7 @@ extends Node
 ## 两种开法：
 ##   在这台电脑上轮流试（命令行 --guest，双击 taper/给别人试.bat）：每开一回算一个人，空的档。存档、设置、一份流水放在他自己的文件夹里：工程旁边的 给别人试/几月几日_几点几分/。
 ##   打成包发给别人（tools/taper/pack.sh 的“第一章”，包里带着 guest 这个记号）：一台电脑就是一个人，关了再开接着玩。存档、设置放在 exe 旁边的 试玩记录/，每开一回添一份流水，玩完把这个文件夹发回来。
-## 旁边写不进去，就放进用户目录。
+## 旁边写不进去，就放进用户目录。没解压、在压缩包里直接双击的也放进用户目录（它待的地方关掉就清走），标题那页提醒他先解压。
 ##
 ## 流水记的是：几分几秒头一回走到哪、在哪儿站住了、跟谁打了多久、碎在哪、哪句提示说了几回才会、按了哪些没用的键、在哪儿按了没反应。看的是哪一步卡住人。
 ## 只写在这台电脑上，不联网，标题那页写着。别的文件不用替它报信：它自己每一格看一眼，不改游戏里的任何东西。
@@ -16,6 +16,7 @@ const PACKED: String = "guest"       ## 打包时给包带上的记号，写在 
 const ROOT: String = "给别人试"
 const KEEP: String = "试玩记录"
 const TELL: String = "试玩：走到哪、倒在哪会记在这台电脑上，不联网"
+const LOOSE: String = "还没解压，记录留不住。先退出，解压了再玩"
 const WHO: Dictionary[String, String] = {"crane": "濡墨鹤", "waver": "落壁影"}      ## foes/ 底下的文件夹 → 怎么叫
 const PAGES: Dictionary[String, String] = {"title": "看标题", "options": "看设置", "pause": "停住", "map": "看地图", "gone": "切到别的窗口"}
 const STILL: float = 2.5             ## 在这么几米里打转，算没动地方
@@ -28,6 +29,7 @@ var main: Node3D
 var home: String = ""                ## 这个人的文件夹
 var txt: String = "流水.txt"         ## 这一回的流水叫什么
 var stays: bool = false              ## 打成包的：下回再开还是这个人
+var loose: bool = false              ## 没解压，在压缩包里直接双击的
 var on: bool = true                  ## 自检、拍图的时候不写盘
 var told: Array[Array] = []          ## 从头到尾，一行一件事：[第几格, 第几件, 什么事]
 var over: bool = false               ## 走到头了
@@ -59,6 +61,7 @@ func begin(m: Node3D, writes: bool = true, root: String = "", packed: bool = OS.
 	main = m
 	on = writes
 	stays = packed
+	loose = packed and OS.has_feature("windows") and fleeting(OS.get_executable_path(), OS.get_temp_dir())
 	main.args["title"] = ""              # 一定从标题进来
 	_when = Time.get_datetime_dict_from_system()
 	home = _own(root) if on else "user://" + ROOT
@@ -71,7 +74,8 @@ func _own(root: String) -> String:
 	var beside: String = ProjectSettings.globalize_path("res://") if OS.has_feature("editor") else OS.get_executable_path().get_base_dir()
 	var now: String = "%d月%d日_%02d点%02d分" % [_when["month"], _when["day"], _when["hour"], _when["minute"]]
 	var under: String = KEEP if stays else ROOT
-	for r: String in [root] if root != "" else [beside.path_join(under), "user://" + under]:
+	var places: Array = [root] if root != "" else [beside.path_join(under), "user://" + under]
+	for r: String in places.slice(1) if loose else places:
 		var at: String = r if stays else _unused(r.path_join(now))
 		if DirAccess.make_dir_recursive_absolute(at) != OK:
 			continue
@@ -82,6 +86,12 @@ func _own(root: String) -> String:
 			f.close()
 			return at
 	return "user://" + ROOT
+
+
+## 在压缩包里直接双击的，解压软件把它放进系统临时的文件夹，关掉就清走。
+static func fleeting(exe: String, temp: String) -> bool:
+	var at: String = exe.replace("\\", "/").to_lower()
+	return at.contains("/appdata/local/temp/") or (temp != "" and at.begins_with(temp.replace("\\", "/").to_lower().trim_suffix("/") + "/"))
 
 
 ## 还没人用的名字：一分钟里开两回的，后头那个添上第几回。
