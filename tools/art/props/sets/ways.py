@@ -14,6 +14,10 @@ def brink(src, faces, wide, deep, **k):                            # 路沿底�
     return dict(dict(src=src, faces=faces, dense=[1.0, 1.0, 0.7], strips=3 if wide > 7 else 2, step=0.0090, see=(1.0, 1.4, 0.7), far=0.40, window={0: (0.0, wide), 1: (-0.51, 0.09), 2: (0.96, deep)}, shift=[-0.5 * wide, 0, 0], front=True, wet=True, least=0.0010), **k)
 
 
+def inner(src, faces=12000, **k):                                  # 路里头那半边：左右 8 米，从路的后沿（z -1.06）往里到 -3.80，薄薄地埋进后头的地里（inner.hpp）
+    return dict(dict(src=src, faces=faces, dense=[1.0, 1.3, 0.45], strips=2, step=0.0095, see=(1.0, 1.5, 0.6), far=0.50, window={0: (-0.002, 8.002), 1: (-0.29, 0.24), 2: (-3.80, -1.06)}, shift=[-4.0, 0, 0], front=True, wet=True, least=0.0012, straw=True), **k)
+
+
 def stair(src, faces, z0, z1, y0, y1, **k):                       # 往后山上去的长石阶：背朝镜头往上爬，原点在脚下，上下两截都不挪，放在同一个地方就接上
     return dict(dict(src=src, faces=faces, dense=[1.0, 1.0, 0.55], step=0.0125, see=(1.0, 1.4, 0.6), far=0.50, window={0: (-2.70, 2.22), 1: (y0, y1), 2: (z0, z1)}, front=True, wet=True, least=0.0015, core=600), **k)
 
@@ -27,6 +31,13 @@ def pave(src, faces=10000, front=1.62, low=-0.66, **k):            # 平路，�
 
 
 SETS = {
+    'zc_inner_still': dict(size=2048, rays=6, calm=True, pieces=[inner('inner_still')]),
+    'zc_inner_pool': dict(size=2048, rays=6, calm=True, pieces=[inner('inner_pool')]),
+    'zc_inner_ledge': dict(size=2048, rays=6, calm=True, pieces=[inner('inner_ledge')]),
+    'zc_inner_silt': dict(size=2048, rays=6, calm=True, pieces=[inner('inner_silt')]),
+    'zc_inner_heave': dict(size=2048, rays=6, calm=True, pieces=[inner('inner_heave')]),
+    'zc_inner_cobble': dict(size=2048, rays=6, calm=True, pieces=[inner('inner_cobble', 15000)]),
+    'zc_inner_drain': dict(size=2048, rays=6, calm=True, pieces=[inner('inner_drain')]),
     'zc_step_slab': dict(size=2048, rays=6, pieces=[way('step_slab', 9000, top=1.0)]),
     'zc_step_rock': dict(size=2048, rays=6, pieces=[way('step_rock', 12000, top=2.2, window={0: (-0.012, 4.012), 1: (-0.66, 2.30), 2: (-1.10, 1.70)})]),
     'zc_step_mono': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_mono', 14000, top=2.2, window={0: (-0.012, 4.012), 1: (-0.66, 2.30), 2: (-1.10, 1.70)})]),
