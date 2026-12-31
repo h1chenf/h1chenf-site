@@ -28,7 +28,7 @@ if __name__=='__main__':
     for k,v in D.items():
         seg=v if isinstance(v[0][0],list) else [v]
         pts=[q for s in seg for q in s]
-        if k.startswith(('zc_step_','zc_dirt_','zc_slab_heave','zc_pave_','zc_slab_twin','zc_slab_one')) and '_low' not in k and '_up' not in k.replace('upright','') : jobs.append((k,pts))
+        if k.startswith(('zc_step_','zc_dirt_','zc_slab_heave','zc_pave_','zc_slab_twin','zc_slab_one','zc_slab_vee','zc_log_jam','zc_beam_bare')) and '_low' not in k and '_up' not in k.replace('upright','') : jobs.append((k,pts))
     with Pool(2) as pool: R=list(pool.imap(one,jobs))
     json.dump({n:{'line':l,'rise':r,'off':round(o,3)} for n,o,l,r in R},open('/tmp/fit_ways.json','w'),ensure_ascii=False,indent=0)
     for n,o,l,r in R: print(n,'升%.0f'%r if r else '平','差 %.0f 厘米'%(o*100),l)

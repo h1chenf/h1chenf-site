@@ -75,7 +75,14 @@ static const v3 T1[] = {V(4.300f, -0.900f, 6.350f), V(4.260f, -0.640f, 6.330f), 
 static const v3 T2[] = {V(4.270f, -0.560f, 6.380f), V(4.360f, -0.640f, 6.480f), V(4.560f, -0.760f, 6.500f), V(4.850f, -0.818f, 6.420f), V(5.200f, -0.828f, 6.520f)};
 static const strand STRAND[] = {{T1, 3, 0.044f, 0.038f, 11, 12871}, {T2, 5, 0.010f, 0.009f, 11, 12872}};
 static const bool STRUNG = (string_up(STRAND, 2, 0.20f), true);
-static float extra(v3 p, int* k) { const on_cord o = cords(p); const float d = crags(p, ROCK, ROCKS); *k = o.d < d ? 11 : 4; return std::fmin(d, o.d); }
+// 桩头是断的：斜着劈掉一块，茬子一丝一丝的。圆头的看着像根手指头
+static float stake(v3 p, const on_cord& o) {
+	if (o.which != 0 || p.y < -0.62f) return o.d;
+	const float split = p.y + 0.475f + 0.95f * (p.x - 4.215f) - 0.40f * (p.z - 6.300f) + 0.050f * gn(V(p.x * 52.0f, p.y * 2.5f, p.z * 52.0f), 12881) + 0.018f * gn(V(p.x * 120.0f, p.y * 4.0f, p.z * 120.0f), 12882);
+	const float crack = 0.0045f - std::fabs(p.x - 4.222f + 0.010f * gn(V(0.5f, p.y * 14.0f, 0.5f), 12883)) * step01(-0.60f, -0.50f, p.y);          // 顺着木头裂开的一道
+	return std::fmax(smax(o.d, split, 0.003f), p.z > 6.29f && p.y > -0.60f ? crack : -1.0f);
+}
+static float extra(v3 p, int* k) { const float w = stake(p, cords(p)), d = crags(p, ROCK, ROCKS); *k = w < d ? 11 : 4; return std::fmin(d, w); }
 static inline float bed_(v3 p) { int w = 0; crags(p, ROCK, ROCKS, &w); const crag& c = ROCK[w]; return dot(p - c.at, norm(c.bed)) + 0.012f * gn(p * 1.7f, 12880); }
 #define ROCK_BED(p) bed_(p)
 #define ROCK_LIP(p) (-0.42f - (p).y)

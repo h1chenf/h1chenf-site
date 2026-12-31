@@ -22,7 +22,7 @@ static float LAND(float x, float z, float y) {
 	const float dent = gn(V(x * 0.75f, 0.5f, z * 0.70f), 13105) + 0.40f * gn(V(x * 2.1f, 0.5f, z * 1.9f), 13106);
 	y = mix(y, floor_(z) - 0.060f * step01(-0.10f, 0.28f, dent) + 0.012f * gn(V(x * 5.0f, 0.5f, z * 5.0f), 13107), far * in);
 	y += far * 0.050f * (bell(q.a + 0.20f, 0.20f) * step01(-0.2f, 0.4f, q.la) + bell(q.b + 0.20f, 0.20f) * step01(-0.2f, 0.4f, q.lb));          // 墙根外头淤起来的土
-	y += far * (0.120f * mound(x, z, 6.55f, 8.10f, 1.0f, 1.25f, 13120) + 0.060f * mound(x, z, 0.85f, 5.4f, 0.55f, 1.2f, 13121));
+	y += far * (mound(x, z, 6.75f, 7.70f, 0.95f, 0.70f, 13120) * (0.018f + 0.120f * tuft(x, z, 13122)) + mound(x, z, 5.70f, 8.75f, 1.35f, 0.55f, 13123) * (0.012f + 0.105f * tuft(x, z, 13122)) + 0.060f * mound(x, z, 0.85f, 5.4f, 0.55f, 1.2f, 13121));          // 塌进屋里的一摊土，长了草，一墩一墩的；别堆成一个圆包，跟前又是空墙圈，像坟
 	return y;
 }
 static float WATER(float x, float z) { const room q = in_room(x, z); return inside(q) > 0.6f && z > 2.6f ? floor_(z) - 0.032f : -9.0f; }
@@ -47,7 +47,7 @@ static void STONES(std::vector<block>& q) {
 	wall(P1, YA, -0.36f, 0.01f, 0.300f, 0.080f, 0.145f, 0.245f, 0.10f); wall(P1, YB, 0.30f, -0.01f, 0.230f, 0.074f, 0.140f, 0.232f, -0.2f); wall(P1, YA, -0.92f, 0.03f, 0.210f, 0.066f, 0.130f, 0.216f, -0.3f);
 	// 门里头剩的几块铺地板
 	static const float F[][6] = {{5.10f, 3.22f, 0.30f, 0.22f, -0.28f, 0.0f}, {4.52f, 3.52f, 0.25f, 0.24f, -0.34f, 0.02f}, {5.06f, 3.78f, 0.33f, 0.23f, -0.22f, -0.02f}, {4.30f, 4.18f, 0.27f, 0.20f, 0.10f, 0.05f}, {5.62f, 4.42f, 0.24f, 0.26f, 0.60f, -0.04f}};
-	for (const auto& f : F) q.push_back({V(f[0], floor_(f[1]) - 0.022f, f[1]), V(f[2], 0.040f, f[3]), f[4], 0.030f + f[5], 0.5f * f[5], id++, 0.44f, 2, 0, 0.86f, 0.004f, rnd1(id, 13160) < 0.4f ? 1 : 0, 0.010f, 0});
+	for (const auto& f : F) q.push_back({V(f[0], floor_(f[1]) - 0.022f, f[1]), V(f[2], 0.040f, f[3]), f[4], 0.030f + f[5], 0.5f * f[5], id++, 0.44f, 2, 0, 0.86f, 0.004f, rnd1(id, 13160) < 0.4f ? 0.030f : 0.0f, 0.010f, 0});
 	// 塌下来的，墙里墙外都有
 	for (int i = 0; i < 16; i++) { const bool k = i % 2; const v3 a = k ? P0 : P1; const float yw = k ? YA : YB, c = std::cos(yw), s = std::sin(yw), u = (k ? 0.7f + 3.8f * rnd1(i, 13170) : 0.4f + 4.8f * rnd1(i, 13170)), o = (rnd1(i, 13171) < 0.6f ? -1 : 1) * (0.30f + 0.5f * rnd1(i, 13172)), r = 0.07f + 0.07f * rnd1(i, 13173), x = a.x + u * c + o * s, z = a.z + u * s - o * c; if (x < 0.5f || x > 7.4f || z < 1.8f) continue; drop_stone(q, x, z, V(r * (1.2f + 0.6f * rnd1(i, 13174)), r * 0.70f, r), 6.28f * rnd1(i, 13175), 0.4f * (rnd1(i, 13176) - 0.5f), 0.5f * (rnd1(i, 13177) - 0.5f), 13180 + i, 0.32f, 0.72f + 0.2f * rnd1(i, 13178), 0.8f, 2, 0.014f); }
 	scatter(q, 36, 13200, [](float x, float z) { const room d = in_room(x, z); return inside(d) > 0.5f ? 0.75f : 1.0f; });
