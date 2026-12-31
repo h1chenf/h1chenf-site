@@ -143,6 +143,11 @@ static float grit(v3 p, float k) {                      // 泥和土的面：捏
 // 一件自己的细处，不写就没有。包这份之前先声明，再写在后头也行（改了不用重新淋雨）：
 //   #define OWN_RELIEF   float own_relief(const touch& t, v3 p, v3 n, float d, float r)　石头的凹凸最后再改一手：d 是大形，r 是凹凸做好以后的，改完还回来
 //   #define OWN_PAINT    void own_paint(const touch& t, v3 p, v3 n, float cave, float edge, Paint& c)　石头的颜色最后再改一手（泥糊上去之前）
+//   #define OWN_SOIL     float own_soil(v3 p, float d, float r)、void own_soil_paint(v3 p, v3 n, float cave, float edge, Paint& c)　大片露着的土：一层一层的、裂开的、长着根的
+#ifdef OWN_SOIL
+static float own_soil(v3 p, float d, float r);
+static void own_soil_paint(v3 p, v3 n, float cave, float edge, Paint& c);
+#endif
 #ifdef OWN_RELIEF
 static float own_relief(const touch& t, v3 p, v3 n, float d, float r);
 #endif
@@ -159,6 +164,9 @@ static float skin(v3 p) {
 	int k = stuff(p, t);
 #ifdef WOODY
 	if (k == 3) return wood_skin(p, d);
+#endif
+#ifdef OWN_SOIL
+	if (k == 2) return own_soil(p, d, d + grit(p, 1.0f));
 #endif
 	if (k) return d + grit(p, k == 2 ? 1.0f : 0.5f);
 	float r = rock_skin(p), w, cut = step01(0.006f, 0.020f, t.cut), h = chisel(STONES[t.i], t.q, &w);
@@ -214,6 +222,9 @@ static Paint paint(v3 p, v3 n, float flow, float ao, float cave, float edge) {
 		c.alb = mix(c.alb, V(0.15f, 0.148f, 0.141f) * (0.65f + 0.7f * rnd(mixh(id + 3))) * mix(1.0f, 0.5f, cave), 0.8f * stone);
 		float m = step01(0.02f, 0.30f, gn(p * 3.3f, 173) + 0.3f * gn(p * 13.0f, 547)) * step01(0.0f, 0.5f, n.y);
 		c.alb = mix(c.alb, V(0.080f, 0.102f, 0.050f) * (1.0f + 0.8f * gn(p * 75.0f, 335) + 0.5f * edge) * mix(1.0f, 0.35f, cave), 0.85f * m);
+#ifdef OWN_SOIL
+		if (k == 2) own_soil_paint(p, n, cave, edge, c);
+#endif
 	}
 	// 建网格时填平的深空当（见 grid_limb）：烘的时候往里找不着面，停在半空，朝向是乱的。那儿本来就是黑窟窿，涂黑
 	const float hollow = step01(0.008f, 0.016f, body(p));

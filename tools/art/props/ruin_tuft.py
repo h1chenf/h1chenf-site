@@ -33,6 +33,7 @@ PLAN = {
     'barred_one': dict(seed=149, foot=(4, 11), joint=0, top=0, zones=[(2.35, 2.70), (1.62, 1.84), (1.18, 1.34)], keep_off=(-2.0, 1.12)),      # 梁底下人要钻，不长草
     'grown': dict(seed=151, foot=(4, 11), joint=0, top=0, zones=[(-1.60, -1.28), (0.95, 1.40), (-0.48, -0.16)]),      # 掉下来那块的沟槽前头不长草
     'slide': dict(seed=157, foot=(5, 13), joint=4, top=3, zones=[(-3.05, -2.35), (-1.75, -1.10), (1.25, 1.75), (2.35, 2.70)], keep_off=(-0.55, 1.15)),      # 掏空的那一截底下不长草，要透天
+    'shaft': dict(seed=163, foot=(4, 11), joint=2, top=0, zones=[(-2.45, -2.05), (-0.35, -0.02), (1.95, 2.45)], sod=(16, 26, 0.62)),      # 顶上那层草皮、滑下来的那块，都长着草
     'gable': dict(seed=67, foot=(5, 16), joint=8, top=3, zones=[(-3.3, -2.7), (0.7, 1.3), (-1.3, -0.8), (2.5, 2.9)]),
     'window': dict(seed=71, foot=(4, 10), joint=3, top=3, zones=[(-8.3, -7.8), (-7.0, -6.6), (-9.0, -8.6)], keep_off=(-6.35, -4.35)),      # 影子怪贴墙那一段不长草
     'drywell_base': dict(seed=73, foot=(3, 10), joint=3, top=0, zones=[(-0.90, -0.50), (1.05, 1.40), (0.10, 0.40)]),
@@ -122,6 +123,19 @@ def grow(name):
     hi = p[ok & (p[:, 1] > 0.62)]
     for a in scatter(r, hi, zone(hi), plan['top'], 0.45) if len(hi) and plan['top'] else []:
         tuft(c, a - [0, 0.010, 0], r.uniform(0.15, 0.24), 6)
+    # 草皮：剩下的老地面、连草滑下来的土块，一丛挨一丛；长在边上的往外耷拉
+    sod = 0
+    if plan.get('sod'):
+        big, small, low = plan['sod']
+        on = (n[:, 1] > 0.34) & (w[:, 2] < 0.05) & (w[:, 1] > 0.004) & (p[:, 1] > low)
+        q, edge = p[on], np.clip((0.90 - n[on][:, 1]) / 0.35, 0, 1)
+        near = np.clip(q[:, 2] / s.hi[2], -0.6, 1)
+        A2 = scatter(r, q, 0.55 * edge + 0.30 * near, big, 0.17)
+        for a in A2:
+            tuft(c, a - [0, 0.014, 0], r.uniform(0.17, 0.30), int(r.integers(7, 11)), 0.42 * float(np.clip(a[2] / s.hi[2] + 0.35, 0, 1)))
+        for a in scatter(r, q, 0.25 * near, small, 0.11):
+            tuft(c, a - [0, 0.010, 0], r.uniform(0.08, 0.16), 5)
+        sod = big + small
     # 缝里：从镜头这边看过去，露着泥的
     if plan['joint']:
         q = box(7000); q[:, 2] = s.hi[2]
@@ -132,7 +146,7 @@ def grow(name):
             tuft(c, a - [0, 0, 0.010], r.uniform(0.13, 0.22), 6, 0.85)
     m = c.done()
     m['v'] = m['v'] + np.float32(plan.get('shift', (0, 0, 0)))
-    print('    %s：%d 撮，%d 个三角' % (name, len(A) + len(B) + plan['top'] + plan['joint'], len(m['f'])))
+    print('    %s：%d 撮，%d 个三角' % (name, len(A) + len(B) + plan['top'] + plan['joint'] + sod, len(m['f'])))
     return m
 
 
