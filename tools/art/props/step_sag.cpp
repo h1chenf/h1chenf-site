@@ -28,6 +28,17 @@ static std::vector<block> make() {
 		q.push_back({V(cx, y - h, 0.5f * (cutz + z1)), V(0.5f * w, h, 0.5f * (z1 - cutz) - 0.003f), 0.020f * (rnd1(i, 5107) - 0.5f), 0.014f + 0.05f * push(cx), roll, id++, 0.32f + 0.14f * rnd1(i, 5108), 1 + (i * 2) % 3, 0, 0.94f + 0.14f * rnd1(i, 5109), 0.024f, 0, 0.012f, i == 5 ? 0.36f : 0.0f});
 		q.push_back({V(cx + 0.010f * (rnd1(i, 5110) - 0.5f), y - h - 0.006f, 0.5f * (cutz - 1.03f)), V(0.5f * w, h, 0.5f * (cutz + 1.03f) - 0.003f), 0.020f * (rnd1(i, 5111) - 0.5f), 0.006f, roll * 0.8f, id++, 0.42f, 1, 0, 0.88f + 0.12f * rnd1(i, 5112), 0.018f, 0, 0.012f, 0});
 	}
+	// 右半边往上挑，踏步跟踏步之间张开了缝，后来的人顺着缝塞了一溜扁石头：从前到后都塞满，不透天
+	for (int i = 1; i < NS; i++) {
+		const block &a = q[2 * i], &b = q[2 * i - 2]; const float X = a.at.x - a.half.x + 0.075f;
+		const float bot = a.at.y - a.half.y + (X - a.at.x) * std::tan(a.roll), top = b.at.y + b.half.y + (X - b.at.x) * std::tan(b.roll), gap = bot - top;
+		if (gap < -0.012f) continue;
+		const float t = 0.5f * gap + 0.016f; float z = -1.01f - 0.10f * rnd1(i, 5141);
+		for (int k = 0; k < 10 && z < 0.72f; k++) {
+			const int h = i * 16 + k; const float l = std::fmin(0.15f + 0.30f * rnd1(h, 5142), 0.90f - z), cz = z + 0.5f * l; z += l + 0.005f;
+			q.push_back({V(X + 0.010f + 0.050f * rnd1(h, 5143), 0.5f * (bot + top) + 0.004f * (rnd1(h, 5144) - 0.5f), cz), V(0.085f, t, 0.5f * l), 0.10f * (rnd1(h, 5145) - 0.5f), 0.03f * (rnd1(h, 5146) - 0.5f), 0.5f * (a.roll + b.roll) + 0.03f * (rnd1(h, 5147) - 0.5f), id++, 0.60f + 0.24f * rnd1(h, 5148), 1, 0, 0.66f + 0.24f * rnd1(h, 5149), 0, 0, 0.008f, 0});
+		}
+	}
 	// 底下的墙：一层一层通长的，厚薄差不多，跟着上头一起弯；顶上那层照着踏步的底裁
 	for (int row = 0; row < 13; row++) {
 		const float hr = 0.078f + 0.010f * rnd1(row, 5121), y0 = 1.760f - 0.166f * row; float x = 0.22f + 0.34f * rnd1(row, 5122);

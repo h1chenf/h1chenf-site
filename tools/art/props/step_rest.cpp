@@ -61,8 +61,14 @@ static const std::vector<block> LIST = make();
 static const block* const BLOCK = LIST.data();
 static const int NB = (int)LIST.size();
 static float dig(v3 p) { const float y = p.y - foot_(p.x); return 0.05f + 0.14f * step01(-0.16f, 0.02f, y) + 0.12f * bell(p.x - 2.26f, 0.26f) * bell(p.y - 0.30f, 0.20f); }
-static float cut(v3 p) { return p.x > 1.55f && p.x < 2.72f ? smax(std::fmax(1.60f - p.x, p.x - 2.66f), 0.62f - p.z, 0.03f) : 9.0f; }          // 墙是立着的：墙前头没有土
-static float extra(v3 p, int* k) { *k = 40; const float lo = foot_(p.x) + 0.10f; return p.x > 1.40f && p.x < 2.90f ? smax(p.y - lo + 0.46f * (p.z - 0.92f) + 0.05f * gn(p * 2.6f, 5051) + 0.02f * gn(p * 8.0f, 5052), std::fmax(1.42f - p.x, p.x - 2.88f), 0.06f) : 9.0f; }          // 墙脚堆的土
+// 墙是立着的，墙前头没有土，一直清到墙脚；墙脚底下还是原来的坡，出来一道窄窄的土台。右边那道坡的土顺着墙往下淌，越往下淌得越靠左，别留一道竖着的坎
+static float cut(v3 p) {
+	if (p.x < 1.30f || p.x > 3.00f) return 9.0f;
+	const float right = 2.780f - 0.640f * clampf(1.120f - p.y, 0.0f, 1.3f) + 0.050f * gn(p * 3.2f, 5053) + 0.020f * gn(p * 9.0f, 5054);
+	const float lo = 0.390f - 0.45f * std::fmax(p.z - 0.92f, 0.0f) + 0.05f * gn(p * 2.6f, 5051) + 0.02f * gn(p * 8.0f, 5052) + 0.10f * step01(1.9f, 1.5f, p.x);
+	return smax(smax(std::fmax(1.500f + 0.10f * clampf(0.9f - p.y, 0.0f, 1.0f) - p.x, p.x - right), 0.640f - p.z, 0.05f), (lo - p.y) * 0.9f, 0.06f);
+}
+static float extra(v3, int* k) { *k = 10; return 9.0f; }
 #define PLUG 0.20f
 #define GULLY 0.5f
 #define NICKS 130
