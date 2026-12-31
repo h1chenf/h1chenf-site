@@ -493,12 +493,12 @@ class Kit:
         self.cords[key] = dict(R=R, P=P, lays=lays, yarns=max(9, round(2 * np.pi * R / max(yarn, R * .13))), seed=seed or 10 * (len(self.cords) + 1), old=old, dirt=dirt, tone=tone, kind=kind,
                                high=high or int(np.clip(2 * np.pi * R * 430, 40, 150)))
 
-    def rope(self, p, cord, piece='a', sides=None, tol=None, far=.40, taper=(1, 1), scale=1.0, cap=(True, True), bone=None, free=None, swing=(), bend=None):
-        """照 p 这一串点走的绳子。sides = 截面几个边，bend = 绕桩打结的地方几个边（不写就按粗细来）。taper = 两头缩到几成（散开的绳股用），tol = 弯的地方许差几米（不写就按粗细来）。
+    def rope(self, p, cord, piece='a', sides=None, tol=None, far=.40, taper=(1, 1), scale=1.0, cap=(True, True), bone=None, free=None, swing=(), bend=None, turn=None):
+        """照 p 这一串点走的绳子。sides = 截面几个边，bend = 绕桩打结的地方几个边（不写就按粗细来），turn = 两圈之间最多拐几度（粗绳在人跟前翻过什么东西，给 22，不然看得出是折的）。taper = 两头缩到几成（散开的绳股用），tol = 弯的地方许差几米（不写就按粗细来）。
         没拴着的那一截让着色器晃，离拴着的地方多远写进顶点色的绿：p 的末尾是 dangle 出来的，自己就算好了；swing = 两头拴着、当中荡着的那几段 [(这头, 那头, 正中当成离头多远)…]；free = 整根都当成离头多远（链子的一环）"""
         R = self.cords[cord]['R'] * scale
         tol = tol or R * (.050 if R > .025 else .13 if R > .018 else .27)
-        self.ropes.append(dict(p=np.asarray(p, float), cord=cord, piece=piece, sides=sides, tol=tol, far=far, taper=taper, scale=scale, cap=cap, bone=bone, bend=bend, s0=float(self.r.uniform(0, 9)), a0=float(self.r.uniform(0, 1)), long=getattr(p, 'long', 0.0), base=0.0, free=free, swing=swing, luck=len(self.ropes)))
+        self.ropes.append(dict(p=np.asarray(p, float), cord=cord, piece=piece, sides=sides, tol=tol, far=far, taper=taper, scale=scale, cap=cap, bone=bone, bend=bend, turn=turn, s0=float(self.r.uniform(0, 9)), a0=float(self.r.uniform(0, 1)), long=getattr(p, 'long', 0.0), base=0.0, free=free, swing=swing, luck=len(self.ropes)))
         return self.ropes[-1]
 
     def rig(self, piece, bones, skin):
@@ -507,19 +507,22 @@ class Kit:
         assert len(bones) < 32, '骨头多了'
         self.rigs[piece] = (bones, skin)
 
-    def fray(self, p, d, cord, piece='a', n=3, long=.20, spread=.20, scale=.9, seed=1, floor=None, **kw):
-        """绳头散成几股：先贴在一块儿，走一截才各自张开，有长有短；floor = 地在多高（拖在地上的）"""
+    def fray(self, p, d, cord, piece='a', n=3, long=.20, spread=.20, scale=.9, seed=1, floor=None, limp=None, **kw):
+        """绳头散成几股：先贴在一块儿，走一截才各自张开，有长有短；floor = 地在多高（拖在地上的）。
+        limp = 每股几米：不张开，软软地挨着往下垂（长绳的绳尾，张开了像鸡爪子）"""
         r = np.random.default_rng(seed)
         p, d = np.asarray(p, float), unit(np.asarray(d, float))
         x = unit(np.cross(d, [0.3, 0.2, 1.0]))
         y = np.cross(d, x)
         R = self.cords[cord]['R'] * scale
         head = next((q for q in reversed(self.ropes) if q['piece'] == piece and np.linalg.norm(q['p'][-1] - p) < 1e-6), None)      # 是哪根绳子的头：跟着它一起晃
-        for i in range(n):
-            a = 2 * np.pi * (i + r.uniform(-.3, .3)) / n
+        for i in range(len(limp) if limp else n):
+            a = 2 * np.pi * (i + r.uniform(-.3, .3)) / (len(limp) if limp else n)
             o = x * np.cos(a) + y * np.sin(a)
-            l, m = long * (1.0, .50, .74, .33, .88)[i % 5] * r.uniform(.85, 1.15), 7
+            l, m = (limp[i], 0) if limp else (long * (1.0, .50, .74, .33, .88)[i % 5] * r.uniform(.85, 1.15), 7)
             q, e = [p - d * .025 + o * R * .55], unit(d + o * spread * r.uniform(.2, .7))
+            if limp:                                                 # 自己的捻劲让它弯一点，沉甸甸地垂直了
+                q = dangle(q[0], unit(d + o * .22), l, n=max(int(l / .035), 4), stiff=.16, swing=o * r.uniform(-1.6, .9), seed=seed + i, wob=.085)
             for j in range(m):
                 c = q[-1] + e * l / m
                 if floor is not None and c[1] < floor + R:
@@ -566,7 +569,7 @@ class Kit:
         s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]
         tan = unit(np.gradient(p, axis=0))
         if R > .022 or c['kind'] == IRON:
-            k = round_off(tan, k, 45 if c['kind'] == IRON else 40)
+            k = round_off(tan, k, r['turn'] or (45 if c['kind'] == IRON else 40))
         q, T, S = p[k], tan[k], s[k]
         side = np.full(len(q), r['sides'] or (8 if R > .035 else 6 if R > .018 else 5))
         if R > .018:                                                # 绕桩、绕梁的那几道，两头看得见绳子的截面：边少了是六角的，多给几个；直的地方照旧

@@ -399,16 +399,23 @@ def shaft_rope(k):
     k.rope(join(e[::-1], q, sag(q[-1], J + [-.035, .025, 0], .11, 44)[1:]), '粗', N, sides=7, tol=.0050); k.fray(e[-1], e[-1] - e[-2], '扎', N, n=4, long=.18, scale=.95, seed=62)
 
     N, y0 = 'b', J[1]
-    line = lambda y, P: np.array([X0 + np.interp(-y, [-(y0 + p[0]) for p in P], [p[1] for p in P]), y, np.interp(-y, [-(y0 + p[0]) for p in P], [p[2] for p in P])])
+    from scipy.interpolate import PchipInterpolator as Pchip                         # 一路弯过去，不在哪一点上折一下
+    way = lambda y, P, i: float(Pchip([-(y0 + p[0]) for p in P], [p[i] for p in P])(np.clip(-y, -(y0 + P[0][0]), -(y0 + P[-1][0]))))
+    line = lambda y, P: np.array([X0 + way(y, P, 1), y, way(y, P, 2)])
 
     def run(P, ks, R, first, stop):
         """P = 一路上拐在哪；ks = 疙瘩 (在哪, 哪一种, 转多少, 反不反)。疙瘩是 knots.py 里真拽出来的"""
-        out, at = [], first
+        out, at, off = [], first, np.zeros(3)                                          # off：绳子从疙瘩里出来，偏在正中的哪一边。两个疙瘩当中慢慢斜过去，别在疙瘩头顶上一拐
+
+        def free(a, b, o0, o1):
+            ys = np.arange(a, b, -.03); t = np.clip((a - ys) / max(a - b, 1e-6), 0, 1); t = (t * t * (3 - 2 * t))[:, None]
+            return np.array([line(v, P) for v in ys]).reshape(-1, 3) + o0 * (1 - t) + o1 * t
+        side = lambda p: (p - line(p[1], P)) * [1, 0, 1]
         for y, kind, spin, flip in ks:
-            q = lump(kind, R, spin, flip); c = line(y0 + y, P); q = q + [line(y0 + y + h, P) for h in q[:, 1]] - [0, 1, 0] * q
-            out += [np.array([line(v, P) for v in np.arange(at, y0 + y + (q[0, 1] - c[1]) + .02, -.03)]).reshape(-1, 3), q]
-            at = q[-1, 1] - .02
-        out.append(np.array([line(v, P) for v in np.arange(at, stop, -.03)]).reshape(-1, 3))
+            q = lump(kind, R, spin, flip)[12:-8]; q = q + [line(y0 + y + h, P) for h in q[:, 1]] - [0, 1, 0] * q
+            out += [free(at, q[0, 1] + .02, off, side(q[0])), q]
+            at, off = q[-1, 1] - .02, side(q[-1])
+        out.append(free(at, stop, off, np.zeros(3)))
         return np.concatenate([v for v in out if len(v)])
     X = [(.03, -.035, 0), (-.05, .0, 0), (-.44, -.010, .012), (-.80, .010, .004), (-1.42, -.014, .014), (-1.78, .006, .002), (-2.36, -.016, .010), (-2.92, .0, .008)]
     up = run(X, ((-.46, '双', .2, False), (-.86, '单', 1.9, True), (-1.44, '三', 3.5, False), (-1.84, '单', .7, False), (-2.36, '双', 2.6, True)), R, y0 + .02, y0 - 2.76)
@@ -422,7 +429,7 @@ def shaft_rope(k):
     t2 = dangle(big2[0], [-.60, .42, .22], .20, n=6, stiff=.45, seed=65, wob=.05)
     k.rope(join(t2[::-1], big2[:-4], low), '接', N, sides=6, tol=.0036)
     k.fray(t2[-1], t2[-1] - t2[-2], '扎', N, n=3, long=.11, scale=.85, seed=66)
-    k.fray(low[-1], [.03, -1, .02], '扎', N, n=6, long=.26, spread=.75, scale=1.0, seed=71)
+    k.fray(low[-1], [.03, -1, .02], '扎', N, limp=(.37, .30, .13), scale=1.0, seed=71)      # 散成三股，两长一短，软塌塌地挨着垂
     # 歇脚的树枝：从疙瘩当中横着穿过去，拿细绳扎住
     c = line(y0 - 4.44, X2)
     s = k.wood(c + [-.23, .125, .050], c + [.53, -.085, .040], (0, 1, 0), .072, None, N, 300, (1, 1, 1), kind=ROUND, wane=.13, facet=.0026, sa=.74, bowb=-.045, bowa=.02, wavb=.012, e0=AXED, x0=.03, e1=SNAPPED, x1=.06, seed=1511, tone=1.05)
@@ -573,11 +580,14 @@ def ladder_well(k, hue=.36):
     k.stale = True
     g1 = beam_lash(bcs[0], X, (bh, bd), L.at(ts + .02), T, .044, R, (3.2, 2.6))
     nn = unit(np.cross(X, [0, 1.0, 0]))
+    still = lambda v: blend((np.zeros((len(v), 2), int), np.tile([1.0, 0.0], (len(v), 1)), np.ones(len(v))))
     g2 = girdle([(bcs[1] + np.array([0, 1.0, 0]) * sy * (bh - .014) + nn * sz * (bd - .014), .014) for sy in (-1, 1) for sz in (-1, 1)] + [(c, .024)], X, R, 3.05, R * 2.3, start=(0, 0, 1), n=24)
     if g2[-1][1] > g2[-2][1]: g2 = g2[::-1]                                         # 绳头朝下
     for j, (g, long) in enumerate(((g1, .22), (g2, .52))):
         e = dangle(g[-1], g[-1] - g[-2], long, n=9, stiff=.13, seed=51 + j, wob=.06)
-        k.rope(join(g, e), '捆', N, sides=6, tol=.0050); k.fray(e[-1], e[-1] - e[-2], '扎', N, n=3, long=.13, scale=.85, seed=53 + j)
+        k.rope(join(g, e), '捆', N, sides=6, tol=.0050, bone=still); k.fray(e[-1], e[-1] - e[-2], '扎', N, n=3, long=.13, scale=.85, seed=53 + j)
+    # 整架硬邦邦地绕着横木头晃，一根骨头就够；人要拽着它爬，只跟三成，风大的时候底下那档也只挪三四公分。第二根骨头只用来告诉引擎它垂到多低
+    k.rig(N, [('hang_0', P(ts)), ('hang_1', P(.25))], lambda v: blend((np.tile([1, 0], (len(v), 1)), np.tile([.3, .7], (len(v), 1)), np.ones(len(v)))))
 
     # ---------------- 掉下去的下半截 ----------------
     def lower(N, P, T, A, B, long, short, TT, miss, rack, sd, tone=1.0, soak=.55, w0=.094, low=0.0):
@@ -622,6 +632,9 @@ def ladder_well(k, hue=.36):
     for i, (t, l, e) in enumerate(((.42, .13, .050), (.76, .52, .058), (1.42, .19, .042), (1.75, .36, .062))):      # 当中一档整根还在，光伸着；别的断得有长有短
         k.wood(P(t, -e - .046), P(t + (.02, -.075, -.02, .09)[i], .044 + l, (.0, .03, .0, .05)[i]), B, (.045, .048, .044, .046)[i], None, 'd', 90, (1, 1, 1), kind=ROUND, wane=.07, facet=.0024, bowb=-.006, e0=AXED, x0=.012, e1=(SNAPPED, AXED, SNAPPED, SNAPPED)[i], x1=(.05, .012, .06, .10)[i], seed=1690 + i, tone=hue * r.uniform(.94, 1.14))
     a.hole(1.09, 0, .022, True).hole(2.08, 0, .021, True)
+    # 那根整档的外头，还套着断帮子的一小截，两头都是茬：有它才认得出是梯子，不然一溜断档朝着一边像鱼骨头
+    c = P(.76 - .075, .044 + .52 - .058)
+    k.wood(c - T * .16, c + T * .25, B, .088, None, 'd', 230, (.8, 1, 1), kind=ROUND, wane=.10, facet=.0026, sa=.86, e0=SNAPPED, x0=.06, e1=SNAPPED, x1=.18, bowa=.006, seed=1696, tone=hue * .92).split(80, .02, .30, .011, .05, 5)
 
 
 SETS.update(zc_shaft_rope=shaft_rope, zc_shaft_pegs=shaft_pegs, zc_ladder_well=ladder_well)

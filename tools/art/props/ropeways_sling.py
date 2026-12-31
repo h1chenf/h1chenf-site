@@ -128,7 +128,7 @@ def sling8(k):
     pairs = [twine(strand(-.155, 1.3, sd=1), 2, .038, 1.9, 5, .35), twine(strand(.165, 1.2, sd=2), 2, .040, 1.65, 6, .35, 1.0)]
     lines = [(pairs[0][0], .92), (pairs[0][1], .85), (strand(.0, .2, .012, .04, 3), 1.05), (pairs[1][0], 1.0), (pairs[1][1], .90)]
     for i, (p, sc) in enumerate(lines):
-        k.rope(tie_down(p, '粗', sc, i + 1), '粗', 'b', sides=6, tol=.008, far=.45, scale=sc, taper=(.45, .45))
+        k.rope(tie_down(p, '粗', sc, i + 1), '粗', 'b', sides=6, tol=.005, far=.45, scale=sc, taper=(.45, .45), turn=26)
     mat = lambda z, dy=0.0: (lambda x: np.array([x, np.interp(x, xs, lines[0][0][:, 1] if z < 0 else lines[3][0][:, 1]) * .5 + (top(x) - .042) * .5 + dy, z * (1 + 1.25 * min(abs(x) / S, 1) ** 3)]))
 
     # ---- 横着别在底下的树枝，长短不齐，头上露出来
@@ -166,11 +166,11 @@ def sling8(k):
         l = lb.loop(t0, .030, turns=2.2 + .5 * i, start=pi * .35 + i, pitch=-.062, n=30, tip=.022 - .040 * i)
         c = grab[i]
         p = join(dangle(l[-1], l[-1] - l[-2], .55 + .4 * i, n=9, stiff=.25, seed=20 + i, wob=.08)[::-1], l[::-1], smooth(np.array([l[0], (l[0] + p[6]) / 2 + [0, .01, 0], p[6]]), .05)[1:], p[7:-7], smooth(np.array([p[-7], (p[-7] + c[0]) / 2 + [0, -.01, 0], c[0]]), .05), c, dangle(c[-1], c[-1] - c[-2], .35 + .3 * i, n=8, stiff=.25, seed=24 + i, wob=.08))
-        k.rope(p, '中', 'b', sides=6, tol=.008, scale=1.0 - .1 * i, taper=(.4, .4))
+        k.rope(p, '中', 'b', sides=6, tol=.0028, scale=1.0 - .1 * i, taper=(.4, .4), turn=26)
     l = lf.loop((.40 - lf.Oy) / lf.Ty, .038, turns=2.4, start=pi * .5, pitch=-.074, n=30, tip=.030)
     c = rf.loop((.55 - rf.Oy) / rf.Ty, .038, turns=2.6, start=pi * .5, pitch=.070, n=30, tip=-.026)
     p = join(dangle(l[-1], l[-1] - l[-2], .5, n=8, stiff=.25, seed=31, wob=.08)[::-1], l[::-1], smooth(np.array([l[0], front[5]]), .05)[1:], front[6:-6], smooth(np.array([front[-6], c[0]]), .05), c, dangle(c[-1], c[-1] - c[-2], .62, n=9, stiff=.25, seed=32, wob=.08))
-    k.rope(p, '粗', 'b', sides=6, tol=.008, scale=.92, taper=(.45, .40))
+    k.rope(p, '粗', 'b', sides=6, tol=.004, scale=.92, taper=(.45, .40), turn=26)
     # ---- 细藤来回穿成网：后头一片，正中偏右破了；前头一片低的，左边破了
     lo_b, lo_f = mat(-.20, -.005), mat(.205, -.005)
     q = k.cords['细']['R']
@@ -484,7 +484,7 @@ def slingcut(k):
     F = [(-6.40, .080, .80), (-6.08, .092, .600), (-5.900, .02, .575)] + [tuple(front_(y)) for y in (-.35, -.8, -1.25, -1.7, -2.05)]
     F += [tuple(np.array(F[-1]) + [.02, -.30, .02])]
     pb, pf_ = over(lb, .10, -1.28, B, .55, 1), over(lf, .13, 1.30, F, .35, 2)
-    k.rope(pb, '底', 'b', sides=6, tol=.008, far=.55); k.rope(pf_, '底', 'b', sides=6, tol=.008, far=.55)
+    k.rope(pb, '底', 'b', sides=6, tol=.004, far=.55, turn=15); k.rope(pf_, '底', 'b', sides=6, tol=.004, far=.55, turn=15)
     k.fray(pf_[-1], pf_[-1] - pf_[-2], '吊', 'b', n=5, long=.42, spread=.30, scale=1.0, seed=5)
     k.fray(pb[-1], pb[-1] - pb[-2], '吊', 'b', n=4, long=.34, scale=.95, seed=6)
     lb_ = lambda y: np.array([np.interp(-y, [-q[1] for q in B[2:]], [q[i] for q in B[2:]]) for i in range(3)])
@@ -563,7 +563,7 @@ def slingcut(k):
     Bb = [(6.46, .045, -.66), (6.06, .030, -.62), (5.90, -.05, -.60), (5.78, -.40, -.58), (5.42, -1.30, -.52)] + [tuple(e0 + v) for v in ([.10, .52, -.16], [-.02, .12, -.27], [-.10, -.22, -.14], [-.06, -.30, .08], [.03, -.14, .25], [.03, -.40, .33], [.07, -.80, .34], [.19, -1.12, .37])]
     Fb = [(6.42, .040, .84), (6.05, .030, .62), (5.89, -.05, .59), (5.82, -.40, .58), (5.80, -.95, .56)] + [tuple(e1 + v) for v in ([.05, .34, .30], [.07, .02, .27], [.04, -.26, .10], [-.04, -.30, -.12], [-.06, -.10, -.27], [-.05, -.36, -.34], [-.13, -1.15, -.33], [-.13, -1.95, -.30], [.00, -2.70, -.29])]
     qb, qf = over(rb, .06, -1.28, Bb, .4, 11, 'c'), over(rf, .06, 1.30, Fb, .5, 12, 'c')
-    k.rope(qb, '底', 'd', sides=6, tol=.008, far=.5); k.rope(qf, '底', 'd', sides=6, tol=.008, far=.5)
+    k.rope(qb, '底', 'd', sides=6, tol=.004, far=.5, turn=15); k.rope(qf, '底', 'd', sides=6, tol=.004, far=.5, turn=15)
     k.fray(qb[-1], qb[-1] - qb[-2], '吊', 'd', n=4, long=.36, scale=.95, seed=13)
     k.fray(qf[-1], qf[-1] - qf[-2], '吊', 'd', n=4, long=.58, spread=.26, scale=1.0, seed=14)
     # 滑下去的板子：挤成一摞，横七竖八，兜在绳弯里，左头往下栽

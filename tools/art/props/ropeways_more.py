@@ -688,10 +688,11 @@ def shaft_deck(k):
         y = -.060 + h / 2
         kw = dict(e0=SAWN, e1=end, x1=ex, la1=r.normal(0, .08), lb1=r.normal(0, .10), twist=r.normal(0, .035), bowb=r.normal(-.006, .006), bowa=r.normal(0, .010), tone=r.uniform(.72, 1.06), warm=r.uniform(0, .4), soak1=r.uniform(.5, .9), soak1l=r.uniform(.1, .3), soak0=.8, soak0l=.3, rot=r.choice([.1, .3, .45]),
                   seed=1110 + i, pitha=r.uniform(-.07, .07), pithb=r.uniform(-.13, .03))
-        if ev == 'drop':                                                   # 折下去的：后头还钉着，前头搭过前梁断了，耷拉在空口边上
-            kw.update(e1=SNAPPED, x1=.16)
-            p = k.wood((c, -.030, -.98), (c + .06, -.80, .30), (0, .8, .6), wd, h, N, 420, (.6, 1, 1), cup=.006, wane=.018, edge=.012, **kw)
-            p.split(84, .5, p.L + .4, .014, .06, 7).split(108, -.2, .6, .008, .05, 3).knot(.8, 80, .022).nail(90, .28, .02, .012, .010)
+        if ev == 'drop':                                                   # 在后头那根木头跟前折断了：后半截还钉着，前半截叫木筋吊着，直直地耷拉在空口边上。板面别朝着天：井里的光从头顶落，斜着接住了就是一条最白的
+            k.wood((c, -.030, -1.02), (c + .008, -.036, -.49), (0, 1, 0), wd, h, N, 150, (.4, 1, 1), cup=.004, wane=.018, edge=.012, **dict(kw, e1=SNAPPED, x1=.10, seed=1129))
+            kw.update(e0=SNAPPED, x0=.09, e1=SNAPPED, x1=.17, tone=.24, soak1=.9, soak1l=.7)
+            p = k.wood((c + .012, -.052, -.545), (c + .085, -1.02, -.235), (.10, .30, .95), wd * .97, h, N, 420, (.7, 1, 1), cup=.006, wane=.018, edge=.012, **kw)
+            p.split(84, .3, p.L + .4, .014, .06, 7).split(108, -.2, .5, .008, .05, 3).knot(.62, 80, .022).nail(90, .16, .02, .012, .010)
             continue
         yaw, roll = r.normal(0, .022), r.normal(0, .018)
         if ev == 'rot': kw.update(e1=ROTTEN, x1=.10); z1 = .74
