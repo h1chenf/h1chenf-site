@@ -14,12 +14,26 @@ WET = [('rocks', 4.4), ('silt', 8), ('wall', 4.2), ('weir', 5.6), ('gap', 3.8), 
        ('mire', 5.4), ('slab', 3.6), ('crib', 4.6), ('delta', 6), ('road', 5.2), ('halves', 4.8), ('cobble', 5.2), ('ledge', 4.4), ('wrack', 5.4), ('tufa', 5)]
 DRY = 'path rut terrace calm karst field sink bend drain drift weir furrow block pool lane hewn edge gully shelf wallow footing rill fan skid slip planks ditch yard steps dyke'.split()
 LONG = 4 * len(ROAD); R = random.Random(20); STEP = 17.0; N = int(LONG / STEP + 0.99)
-spare = LONG - 4 - sum(w for _, w in WET); share = [R.uniform(0.35, 1.0) for _ in WET]; k = spare / sum(share)
-while True:
-    x = 2.0; brink = []
-    for (n, w), q in zip(WET, share): x += q * k * 0.5; brink.append(['zc_brink_' + n, x + w / 2, w]); x += w + q * k * 0.5
-    if all(abs(bx - 4 * ROAD.index(b) - 2) > 16 for a, b in APART for n, bx, _ in brink if n == a): break
-    R.shuffle(WET); share = [R.uniform(0.35, 1.0) for _ in WET]; k = spare / sum(share)
+SHOW = [4 * i for i, n in enumerate(STONE) if n.isupper()] + [4 * ROAD.index('zc_dirt_' + n) for n in ('gully', 'split', 'span')]      # 断口在这几截的边上，水边的件别往它跟前摆，一摆就把断口挡住了
+spare = LONG - 4 - sum(w for _, w in WET); best = None
+def lay():
+    share = [R.uniform(0.15, 1.0) for _ in WET]; k = spare / sum(share); x = 2.0; b = []
+    for (n, w), q in zip(WET, share): x += q * k * 0.5; b.append(['zc_brink_' + n, x + w / 2, w]); x += w + q * k * 0.5
+    return b
+def bad(b):
+    hide = sum(max(0.0, min(x + w / 2, s + 3.7) - max(x - w / 2, s + 0.3)) for _, x, w in b for s in SHOW)
+    return hide + sum(99 for p, q in APART for n, x, _ in b if n == p and abs(x - 4 * ROAD.index(q) - 2) < 16)
+for _ in range(30000):
+    R.shuffle(WET); b = lay(); c = bad(b)
+    if best is None or c < best[0]: best = (c, b)
+brink = best[1]
+for _ in range(60000):                                                  # 挑出来的那一摆再一件一件挪：挪一步好了才留
+    b = [list(q) for q in brink]; i = R.randrange(len(b)); b[i][1] += R.gauss(0, 1.2)
+    if R.random() < 0.3: j = R.randrange(len(b)); b[i][0], b[j][0], b[i][2], b[j][2] = b[j][0], b[i][0], b[j][2], b[i][2]
+    b.sort(key=lambda q: q[1])
+    if b[0][1] - b[0][2] / 2 < 1 or b[-1][1] + b[-1][2] / 2 > LONG - 1 or any(p[1] + p[2] / 2 + 0.5 > q[1] - q[2] / 2 for p, q in zip(b, b[1:])): continue
+    if bad(b) <= bad(brink): brink = b
+print('水边的件挡住断口', round(bad(brink), 1), '米（一共', 4 * len(SHOW), '米）')
 def road(i): return ROAD[i % len(ROAD)]
 for kind in ('wet', 'dry'):
     turn = 0 if kind == 'wet' else 23                                   # 旱地那一套，路错开二十三截，换一批件挨着
