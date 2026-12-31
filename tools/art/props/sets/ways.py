@@ -180,7 +180,7 @@ SETS = {
     'zc_brink_road': dict(size=1024, rays=8, quiet=4.8, pieces=[brink('brink_road', 9000, 5.2, 4.40)]),     # 沉在水里的一段老路：大石板缝还对得齐，整片往右前头歪下去
     'zc_brink_rocks': dict(size=1024, rays=8, quiet=4.8, pieces=[brink('brink_rocks', 9000, 4.4, 3.40)]),   # 从坡上滚下来的四块大石头，左大右小，一块比一块沉得深
     'zc_brink_wall': dict(size=1024, rays=8, quiet=4.8, pieces=[brink('brink_wall', 9000, 4.2, 2.90)]),     # 路脚的石墙整片滑下去，斜着靠在路根上，右边裂开一截
-    'zc_brink_turf': dict(size=1024, rays=8, quiet=4.8, pieces=[brink('brink_turf', 9000, 4.6, 2.80)]),     # 草皮连着根从路沿上垂下来，底下掏空了
+    'zc_brink_wrack': dict(size=1024, rays=8, quiet=4.8, pieces=[brink('brink_wrack', 11000, 5.4, 2.60)]),    # 发大水冲下来的烂枝碎草，搅成一长溜，一根大树杈斜着拦在当中
     'zc_brink_fan': dict(size=1024, rays=8, quiet=4.8, pieces=[brink('brink_fan', 8000, 4.4, 3.40)]),       # 路基漏出来的石子，一扇铺进水里
     'zc_brink_silt': dict(size=2048, rays=8, quiet=4.8, pieces=[brink('brink_silt', 9000, 8, 2.40)]),   # 一溜淤泥，八米，贴着路根
     'zc_brink_grit': dict(size=2048, rays=8, quiet=4.8, pieces=[brink('brink_grit', 11000, 8, 2.50)]),   # 一溜碎石，八米
