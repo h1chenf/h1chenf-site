@@ -3,6 +3,7 @@ extends RefCounted
 ## 自己搭的形状都从大形起就是游戏里跑的面数，不先做高模。
 
 const DIR: String = "res://rooms/film/assets/"
+const SHADE: String = "res://rooms/film/shade/"
 const S_UV: Shader = preload("res://rooms/film/shade/surface_uv.gdshader")
 const S_TRI: Shader = preload("res://rooms/film/shade/surface_tri.gdshader")
 const S_FAR: Shader = preload("res://rooms/film/shade/surface_far.gdshader")
@@ -26,6 +27,9 @@ const STAND_IN: Dictionary[String, Array] = {
 	"worn_mossy_plasterwall": [0.45, 0.85],
 }
 
+static var _brewed: Array[Shader] = []       # shade/ 里的着色器，全编好了攥着，见 _init()
+static var _smooth: Dictionary[String, ArrayMesh] = {}        # 抹平过的模型，见 soften()
+
 var surfaces: Array[ShaderMaterial] = []     ## 所有石头木头地面的材质，一起调“火光带出本色”“淋湿几成”
 var missing: PackedStringArray = []          ## 哪几套贴图没取到
 var greens: Array[ShaderMaterial] = []       ## 屋里跟着风动的材质：草木、青苔、绳头，一起调风和雨；settle() 收进来的
@@ -34,6 +38,17 @@ var rider: Node3D                            ## 谁会走上桥来（主角）�
 var wind: float = 1.0                        ## 草木、绳子吃多大的风，草木淋多大的雨：1 = 残石古亭现在这么大，0 = 停，最大 2。要改叫 weather()
 var rain: float = 1.0
 var falling: bool = true                     ## 雨丝这会儿开没开；关了，草叶上也不该再有雨点砸。look.gd 的开关管它
+
+
+## 着色器头一回有人用，引擎才编，编的时候整个画面停着。头一间房开门以前画面还黑着，就在那会儿一口气全编好，后头换房间不用再停。
+func _init() -> void:
+	if not _brewed.is_empty():
+		return
+	for f: String in ResourceLoader.list_directory(SHADE):
+		if f.ends_with(".gdshader"):
+			var s: Shader = load(SHADE + f)
+			s.get_rid()                      # 一问它的编号，引擎就编
+			_brewed.append(s)
 
 
 ## 取一张贴图：assets/tex/<套>_<哪张>.(png|jpg|webp)。没有就是 null，着色器里有默认的顶着。
@@ -85,7 +100,11 @@ func stone(set_: String, tile: float = 1.6, wet: float = 0.6) -> ShaderMaterial:
 
 
 ## 模型一面一个法线，远看一块一块切开。同一个位置上、朝向差不到 deg 度的几个法线并成一个：硬边没了，真的大棱还在。
+## 抹一回十几毫秒，所以一个模型只抹一回，下回进来拿现成的。
 static func soften(src: Mesh, deg: float) -> ArrayMesh:
+	var key: String = "%s %s" % [src.resource_path, deg]
+	if src.resource_path != "" and _smooth.has(key):
+		return _smooth[key]
 	var a: Array = src.surface_get_arrays(0)
 	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
@@ -108,6 +127,8 @@ static func soften(src: Mesh, deg: float) -> ArrayMesh:
 	a[Mesh.ARRAY_TANGENT] = null
 	var mesh: ArrayMesh = ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	if src.resource_path != "":
+		_smooth[key] = mesh
 	return mesh
 
 

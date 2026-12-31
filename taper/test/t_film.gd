@@ -4,6 +4,8 @@ extends RefCounted
 
 const FLAT: Shader = preload("res://look/silhouette.gdshader")
 const MELT: Shader = preload("res://look/melting.gdshader")
+const Kit: GDScript = preload("res://rooms/film/kit.gd")
+const Look: GDScript = preload("res://rooms/film/look.gd")
 
 
 ## 替飞宇那份记录挨着的：只数写了几次，不真写。那份存在 user:// 里，几份工程共用，自检碰了就把他的次数清空了。
@@ -298,17 +300,28 @@ func run(t: Node) -> void:
 		t.ok(chips.sheet.material_override.shader == load("res://fx/shards.gdshader") and chips.find_children("*", "Camera3D", true, false).all(func(c: Camera3D) -> bool: return c.environment == null), "出了试验房，碎开的片子也换回去")
 	t.ok(m.hud.help == helped, "按键说明也还原了")
 	t.ok([vp.scaling_3d_scale, vp.msaa_3d, vp.screen_space_aa, vp.use_taa, vp.positional_shadow_atlas_size, m.cam.attributes, m.ink._gold.albedo_color, Engine.max_fps] == before, "渲染的开关也都还原了")
-	# 这种房间一间接一间走：画质不还了又设，着色器几间共一份，换过去就不用重编。编了几份这里数不了（不开画面），只查这两样
+	# 这种房间一间接一间走，换过去不许停：画质不还了又设，着色器几间共一份，头一间就全编好，要现算的图只算一回。停了几毫秒这里量不了（不开画面），只查这几样
+	var said: int = ProjectSettings.get_setting(Look.SAID)
 	m.enter_room("film")
 	var had: Array = _paints(m.room)
+	var drawn: Array = _drawn(m.room)
 	m.enter_room("film")
 	await t.put(0.0)
 	t.ok(vp.scaling_3d_scale == m.room.look.fine and Engine.max_fps == m.room.look.MOST and m.room.look._soft == Vector2i.ONE * int(m.room.look.TIERS[m.room.look.tier]["soft"]), "换到下一间，画质还是这种房间的，没有还回去")
 	var other: Array = _paints(m.room).filter(func(x: Shader) -> bool: return not x in had)
 	t.ok(had.size() > 3 and other.is_empty(), "两间共用同一份着色器", other.map(func(x: Shader) -> String: return x.resource_path + x.code.left(60)))
+	t.ok(drawn.size() >= 2 and _drawn(m.room) == drawn, "水波、雾的疏密是引擎当场算的图，两间共用，不每回现算", drawn.size())
+	var files: Array = Array(ResourceLoader.list_directory(Kit.SHADE)).filter(func(f: String) -> bool: return f.ends_with(".gdshader"))
+	t.ok(files.size() > 10 and Kit._brewed.size() == files.size(), "shade/ 里的着色器，头一间开门以前就全编好了", [Kit._brewed.size(), files.size()])
+	t.ok(m.get_tree().root.tree_exiting.is_connected(Look._settle_up), "关游戏以前先等后台编完，不然引擎会卡着退不掉")
+	t.ok(ProjectSettings.get_setting(Look.SAID) == vp.msaa_3d, "这间用几倍抗锯齿，照实告诉引擎，它才编得对", [ProjectSettings.get_setting(Look.SAID), vp.msaa_3d])
+	var lump: ArrayMesh = ArrayMesh.new()
+	lump.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, BoxMesh.new().get_mesh_arrays())
+	lump.resource_path = "res://test/抹平过没有"
+	t.ok(Kit.soften(lump, 30.0) == Kit.soften(lump, 30.0) and Kit.soften(lump, 30.0) != Kit.soften(lump, 50.0), "同一个模型只抹平一回")
 	m.enter_room("grey")
 	await t.put(0.0)
-	t.ok([vp.scaling_3d_scale, vp.msaa_3d, vp.screen_space_aa, vp.use_taa, vp.positional_shadow_atlas_size, m.cam.attributes, m.ink._gold.albedo_color, Engine.max_fps] == before, "走过两间再出来，还的还是头一间以前的样子")
+	t.ok([vp.scaling_3d_scale, vp.msaa_3d, vp.screen_space_aa, vp.use_taa, vp.positional_shadow_atlas_size, m.cam.attributes, m.ink._gold.albedo_color, Engine.max_fps] == before and ProjectSettings.get_setting(Look.SAID) == said, "走过两间再出来，还的还是头一间以前的样子")
 	m.picks = real
 
 
@@ -323,6 +336,20 @@ func _paints(room: Node3D) -> Array:
 		for x: Variant in all:
 			if x is ShaderMaterial and x.shader != null and not x.shader in out:
 				out.append(x.shader)
+	return out
+
+
+## 这间布景里，引擎当场算出来的图（噪声），一张一个。
+func _drawn(room: Node3D) -> Array:
+	var out: Array = []
+	for g: Node in room.stage.find_children("*", "", true, false):
+		for x: Variant in [g.get("material_override"), g.get("material"), g.get("process_material")]:
+			if not x is ShaderMaterial or x.shader == null:
+				continue
+			for u: Dictionary in x.shader.get_shader_uniform_list():
+				var v: Variant = x.get_shader_parameter(u["name"])
+				if (v is NoiseTexture2D or v is NoiseTexture3D) and not v in out:
+					out.append(v)
 	return out
 
 
