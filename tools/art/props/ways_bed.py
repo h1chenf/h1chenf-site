@@ -53,6 +53,8 @@ def ground(line, gaps, water, front=1.55, x0=-16.0, x1=16.0, low=(), bare=False,
     back = np.maximum(-1.0 - z, 0)
     y = base - 0.05 + 0.02 * np.minimum(back, 5) - 0.022 * np.maximum(back - 5, 0) ** 1.6 + (0.045 + 0.045 * smooth(1, 6, back)) * noise(x, z * 1.3, 3)
     fz = walk[None] - 0.61 + 0.045 * noise(x * 1.7, z * 1.7, 5) - 0.04 * smooth(1.0, 1.5, z)
+    tilt = smooth(0.12, 0.40, np.abs(np.gradient(np.convolve(np.pad(walk, 6, 'edge'), np.ones(13) / 13, 'valid'), X)))
+    fz = fz + (0.085 * noise(x * 1.9 + 3, z * 1.6, 29) + 0.05 * noise(x * 4.3, z * 3.7, 31) - 0.05) * tilt[None]              # 坡上的土坎别是一条直线
     lip = front + 0.16 * noise(x * 0.9, 0 * z, 7)
     fz = fz - 1.05 * np.maximum(z - lip, 0) ** 1.25 - 0.10 * smooth(-0.1, 0.4, z - lip)
     y = np.where(z < 0, y, fz)
@@ -80,7 +82,7 @@ def ground(line, gaps, water, front=1.55, x0=-16.0, x1=16.0, low=(), bare=False,
         y = np.where(z < -2.45, up - 0.50, y) * (1 - w) + (y + body * t) * w
         y = y + np.where(z < -2.45, 4 * w * (1 - w), 0) * (0.16 * clods(x, z, 47, 0.62) + 0.07 * clods(x, z, 49, 0.28) - 0.09)      # 槽沿上也是塌下来的土块，不是一道圆滚滚的边
     if bare:                                                               # 路前头不垫：那儿摆的是 zc_verge
-        y = np.where(z > 0.90, walk[None] - 2.5, y)
+        y = np.where(z > 0.90, walk[None] - 3.4, y)
     return X, Z, np.maximum(y, water - 1.2) if not bare else y
 
 

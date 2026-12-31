@@ -1,6 +1,6 @@
 // 泥路的细处和颜色，挂在 stonework.hpp 的两个口子上（SOIL_SKIN、SOIL_COAT）。包在 stonework.hpp 前头。
 #pragma once
-static inline float on_road(v3 p) { return step01(-0.060f, -0.020f, p.y - mud_top(p)) * DIRT(p.x); }                // 是不是路面上
+static inline float on_road(v3 p) { return step01(-0.060f, -0.020f, p.y - ramp(p.x) - mud_top(p)) * DIRT(p.x); }                // 是不是路面上
 static inline float black_of(v3 p) { return std::fmax(MUD_BLACK(p), step01(0.170f, 0.110f, ply_of(p) + 0.030f * gn(p * V(6.0f, 4.0f, 6.0f), 780) + 0.016f * gn(p * 17.0f, 779))); }        // 上头那一拃黑土
 // 踩实、碾实的地方是滑的：把一团一团的土粒压平；车辙里顺着走有轮子拖出来的细道
 static float mud_skin(v3 p, float d) {

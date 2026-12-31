@@ -107,19 +107,19 @@ static float mud_lean(v3 p, float y) {
 	return out + 0.32f * sqr(step01(-0.34f, -0.74f, y)) - MUD_BITE(p, y);
 }
 static float crumbs(v3 p) {                                                              // 沿口上再崩掉的碎口：里头是负的
-	if (p.z < 0.74f || p.y < -0.30f || p.y > 0.08f) return 9.0f;
+	const float up = p.y - ramp(p.x); if (p.z < 0.74f || up < -0.30f || up > 0.08f) return 9.0f;
 	float k = loose_lip(p.x); if (k < 0.2f) return 9.0f;
 	cell c = worley(V(p.x + 0.02f * gn(p * 11.0f, 746), p.y * 1.25f, p.z) * 9.5f, 747 + VAR);
 	return rnd(c.id) < 0.24f * k ? (c.f1 - 0.36f) * 0.075f + 0.010f * gn(p * 24.0f, 748) : 9.0f;
 }
 // 掉下来的摔在坎脚：沿上哪块没了，底下就有它的两三坨
 static float fallen_mud(v3 p) {
-	if (p.y > -0.36f) return p.y + 0.41f;
+	if (p.y - ramp(p.x) > -0.36f) return p.y - ramp(p.x) + 0.41f;
 	float d = 0.3f;
 	for (int i = 0; i + 1 < NLIP; i++) for (int k = 0; k < 3; k++) {
 		const sod& m = LIP[i]; const int h = i * 7 + k; const float w = LIP[i + 1].x - m.x;
 		if (m.drop < 0.055f + 0.025f * k || w > 0.6f) continue;
-		float r = (0.034f + 0.32f * m.drop) * (k ? 0.70f : 1.0f) * (0.75f + 0.5f * rnd1(h, 751 + VAR)); v3 c = V(m.x + 0.5f * w + (k - 0.8f) * 0.15f + 0.12f * (rnd1(h, 752 + VAR) - 0.5f), -0.655f + 0.45f * r, 1.24f + 0.10f * k + 0.12f * (rnd1(h, 753 + VAR) - 0.5f)), e = p - c;
+		float r = (0.034f + 0.32f * m.drop) * (k ? 0.70f : 1.0f) * (0.75f + 0.5f * rnd1(h, 751 + VAR)); v3 c = V(m.x + 0.5f * w + (k - 0.8f) * 0.15f + 0.12f * (rnd1(h, 752 + VAR) - 0.5f), ramp(m.x + 0.5f * w) - 0.655f + 0.45f * r, 1.24f + 0.10f * k + 0.12f * (rnd1(h, 753 + VAR) - 0.5f)), e = p - c;
 		float l = len(e * V(1.0f, 1.30f, 1.0f)) - r;
 		if (l > 0.08f) { d = std::fmin(d, l - 0.02f); continue; }
 		d = std::fmin(d, l + 0.30f * r * facets(e + c * 3.0f, r * 0.9f, 754) + 0.12f * r * gn(p * 16.0f, 755));

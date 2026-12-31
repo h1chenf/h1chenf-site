@@ -126,12 +126,12 @@ static float extra_skin(v3 p, float d, int k) {
 static Paint extra_paint(v3 p, v3 n, float flow, float cave, float edge, int k) {
 	if (k == 10) { const on_cord o = cords(p); return o.which < 0 ? Paint{V(0.1f, 0.1f, 0.1f), 0.9f, 0.5f} : bark_paint(p, o, cave, edge); }
 	const float bare = scar(p.x, p.z), up = step01(0.35f, 0.80f, n.y), wet = mix(step01(-0.15f, 0.25f, gn(p * 3.6f, 4271)) * 0.6f, 0.72f, bare * up);
-	float t = 0.066f * (1.0f + 0.32f * fbm(p * 5.0f, 3, 4272) + 0.20f * gn(p * 42.0f, 4273) + 0.5f * edge) * mix(1.0f, 0.42f, cave) * mix(1.25f, 0.95f, wet) * mix(0.62f, 1.0f, up);
+	float t = 0.044f * (1.0f + 0.32f * fbm(p * 5.0f, 3, 4272) + 0.20f * gn(p * 42.0f, 4273) + 0.5f * edge) * mix(1.0f, 0.42f, cave) * mix(1.25f, 0.95f, wet) * mix(0.62f, 1.0f, up);
 	const cell b = worley(p * V(7.0f, 9.0f, 7.0f), 4267), c = worley(p * 21.0f, 4265);
 	const float st = std::fmax(rnd(b.id) < 0.26f ? step01(0.35f, 0.24f, b.f1 + 0.10f * chips(p, 0.050f, 4268)) : 0.0f, rnd(c.id) < 0.20f ? step01(0.37f, 0.22f, c.f1) : 0.0f);
-	v3 a = mix(V(1.08f, 1.0f, 0.88f) * t, V(0.150f, 0.147f, 0.140f) * (0.65f + 0.6f * rnd(mixh(b.id + 3))) * mix(0.55f, 1.0f, up) * mix(1.0f, 0.5f, cave), st);
-	LEANING = 0.10f * step01(0.70f, 0.95f, n.y);
-	return {a, mix(0.94f, 0.62f, wet), mix(0.30f, 0.75f, wet)};
+	v3 a = mix(V(1.08f, 1.0f, 0.88f) * t, V(0.105f, 0.103f, 0.098f) * (0.65f + 0.6f * rnd(mixh(b.id + 3))) * mix(0.55f, 1.0f, up) * mix(1.0f, 0.5f, cave), st);
+	LEANING = 0.10f * step01(0.70f, 0.95f, n.y) + 0.42f * step01(0.05f, 0.65f, dot(n, norm(V(0.45f, 0.55f, -0.70f))));          // 土壁朝着逆光那几面别抢石板
+	return {a, mix(0.96f, 0.80f, wet), mix(0.16f, 0.42f, wet)};
 }
 #include "stonework.hpp"
 static float walk(v3 p) { return AT.kind == 3 ? (AT.id < TREADS ? AT.e.y - BLOCK[AT.id].half.y : -0.5f) : p.y - (p.x < 0.5f ? 0.0f : RISE); }
