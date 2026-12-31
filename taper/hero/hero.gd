@@ -91,7 +91,6 @@ var _riposte: int = 0
 var _air_used: bool = false
 var _air_n: int = 0
 var _jumping: bool = false
-var _landed: int = 0
 var _due: Array[float] = [NAN, NAN]  # 上一格，右脚、左脚还有几格踩下去；NAN = 身子不归走跑跳那一套管
 var _high: Array[float] = [0.0, 0.0]          # 抬着的脚，脚掌最高到过多高
 var _trod: int = 99                  # 上一次脚沾地过了几格
@@ -157,7 +156,7 @@ func reset(at: Vector2, face: int = 1) -> void:
 	loco.enter(face, 0, false, face, false, false, func(_l: PackedInt32Array) -> int: return 0)
 	loco.id = loco.at("idle", 0)
 	for v: String in ["_coyote", "_jump_buf", "_atk_buf", "_dodge_buf", "_parry_buf", "_dodge_cd", "_parry_cd", "_strike_t",
-			"_riposte", "hurt_t", "safe_t", "stop", "parry_pose", "_landed", "_hang", "_air_n", "_keep"]:
+			"_riposte", "hurt_t", "safe_t", "stop", "parry_pose", "_hang", "_air_n", "_keep"]:
 		set(v, 0)
 	blade.reset()
 	marked = {}
@@ -264,7 +263,7 @@ func step() -> void:
 
 func _count_down() -> void:
 	for v: String in ["_dodge_cd", "_parry_cd", "_strike_t", "_riposte", "_atk_buf", "_jump_buf", "_dodge_buf", "_parry_buf",
-			"hurt_t", "safe_t", "_hang", "_landed", "_keep"]:
+			"hurt_t", "safe_t", "_hang", "_keep"]:
 		set(v, maxi(int(get(v)) - 1, 0))
 	var had: bool = blade.held
 	var at: int = blade.k
@@ -826,7 +825,6 @@ func start(id: String, from: int = 0, mult: float = 1.0) -> void:
 	_riposte = 0
 	parry_pose = 0
 	parry_t = -1
-	_landed = 0
 	move_log.append(m["id"])
 	if move_log.size() > 32:
 		move_log.remove_at(0)
@@ -1211,7 +1209,8 @@ func _land(dir: int) -> void:
 				mt = maxi(mt, int(mv["land"]))
 			elif mt < int(mv["land"]):
 				_drop_move()
-				_landed = 12
+				loco.enter(facing, dir, running, facing, true, false, _best_door.bind(facing))          # 沾地的这一格就换成落地那一段：等到下一格，人掉下来了，姿势还停在半空那一格，脚就戳进地里
+				_take("loco", 6)
 	elif loco.active and loco.flying:
 		_glide_v = 0.0
 		var back: bool = loco.twisting() and facing == loco.face
@@ -1260,8 +1259,7 @@ func _walk(dir: int) -> float:
 	if not loco.active or _by != "loco":
 		var drawn: int = _dodge_from if dodge_t >= 0 else _drawn_face()
 		loco.look = drawn
-		loco.enter(drawn, dir, running, facing, _landed > 0, air, _best_door.bind(drawn))
-		_landed = 0
+		loco.enter(drawn, dir, running, facing, false, air, _best_door.bind(drawn))
 		_take("loco", 10 if _by == "rest" else 6)          # 跪着、举着手就走开的，差得远，多给几格
 	if dir == 0 and loco.ask == 0:
 		loco.look = facing

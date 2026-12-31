@@ -454,8 +454,21 @@ func _ledge() -> void:
 				if out > 0:
 					_most(leap, _far(was, now), "%s，第 %d 个起点" % [how, k], out)
 				was = now
+	var dug: Array = [0.0]
+	for at: int in range(1, 40):                     # 掉下去的半道上出一招，落到地上：起跳那块地早在头顶上了，脚照样不扎进眼前的地里
+		h.pad.fake.clear()
+		h.reset(Vector2(-6.4, 3.0), 1)
+		_tick(5)
+		_hold(["right"])
+		for i: int in 90:
+			if h._air_n == at:
+				h.pad.press("attack")
+			_tick()
+			if h.position.y < 0.01:
+				_most(dug, _deep(), "掉下去第 %d 格出招" % at, i)
 	ledge.free()
 	t.ok(leap[1] is String and leap[0] < 0.45, "走着、跑着从台子边上出去，手和脚都不一格换个地方", leap)
+	t.ok(dug[1] is String and dug[0] < 0.03, "从高处掉下来，半道上出招，落地脚不扎进地里", dug)
 
 
 ## 一块半米厚的板，摆在哪儿自己定。

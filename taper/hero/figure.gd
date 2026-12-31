@@ -23,6 +23,7 @@ const HEEL_UP: float = 0.7           ## 揉的时候留在身后的那只脚，�
 const RISE: float = 0.015            ## 揉的时候胯坐下去了，一格最多起来这么多
 const TOE_DOWN: float = 3.0          ## 迈的时候脚尖往下垂：脚抬高一米，垂这么多弧度
 const SCUFF: float = 0.005           ## 揉到半道，抬着的脚鞋底最多比地低这么多，再低就把脚踝提上去
+const LEVEL: float = 0.01            ## 人在半空，比起跳的地低不到这么多，还算在那块地上头：落地前一格常常差着一丝
 const DIP: float = 0.02              ## 半空里，动作自己把鞋底放得比起跳的地低这么一点，不管
 const SKIM: float = 0.015            ## 刚落地先踩住的那只脚，贴着地挪过去：最多抬这么高
 const UNHURRIED: int = 12            ## 揉的格数到这么多，脚就一只一只好好迈：踩着的钉死，抬起来才挪、才转，落稳了才轮到另一只
@@ -317,7 +318,7 @@ func blend(n: int, most: int = 8) -> void:
 		_tip[s] = _drawn_x + _face * g[_leg[s][3]].origin.x
 		_down[s] = g[_leg[s][3]].origin.y + _was_up < ON_GROUND
 		_high[s] = _lowest(s, g[_leg[s][2]], g[_leg[s][3]]) + _was_up
-		_sunk[s] = minf(0.0, _high[s] + _drawn_y - _floor)
+		_sunk[s] = minf(0.0, _high[s] + _drawn_y - _floor) if _drawn_y >= _floor - LEVEL else 0.0          # 从高处掉下来的，起跳那块地在头顶上，不算陷着
 	_first = -1
 	_was_face = _face
 	_sat = 0.0
@@ -432,7 +433,7 @@ func show_frame(f: int, to: int, to_up: float = 0.0, over: Array[Array] = [], la
 		_roll_back()
 		if on_ground:                       # 身子先摆好，再从这儿把脚放到地上去：倒过来，腿就跟着身子一起甩到头顶上了
 			_tread(goal, to_up)
-		elif _drawn_y >= _floor:            # 蹬起来了，地在人底下：脚照样不许从地里带过去
+		elif _drawn_y >= _floor - LEVEL:    # 蹬起来了，地在人底下：脚照样不许从地里带过去
 			_shallow(_globals(_pos, _rot), goal, to_up, [Vector3.INF, Vector3.INF], _floor - _drawn_y)
 	else:
 		_roll_back()
@@ -1232,8 +1233,8 @@ func marks(f: int) -> PackedVector3Array:
 ## 半空里要放第 f 格、抬高 rise：头碰着了顶，或者掉头掉到一半又拧回来，人已经不高了，姿势却还是刚蹬起来那样腿往下伸着。
 ## 脚要是伸到起跳那块地底下去了，就再抬高些，正好踩着。人掉到那块地下头去了的（从台子边上出去的），不管。
 func clear_of_floor(f: int, rise: float) -> float:
-	var over: float = global_position.y - position.y - _floor
-	if over < -0.01:
+	var over: float = 0.0 if on_ground else global_position.y - position.y - _floor
+	if over < -LEVEL:
 		return rise
 	if not _bottom.has(f):
 		var p: Array[Vector3] = []
