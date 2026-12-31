@@ -34,7 +34,10 @@
 
 static const bool AWAKE = (lay(BLOCK, NB, BOX), true);              // 一装进来就把石料摆好：淋过雨的形状存着，下回不走 prepare
 
-static inline float ramp(float x) { float t = (x - R0) / (R1 - R0); return RISE == 0.0f ? 0.0f : RISE * clampf(smax(smin(t, 1.0f, 0.08f), 0.0f, 0.08f), 0.0f, 1.0f); }
+#ifndef HUMP
+#define HUMP(x) 0.0f                                              // 路在这儿翻过一个小坡，高出多少（两头是 0）
+#endif
+static inline float ramp(float x) { float t = (x - R0) / (R1 - R0); return HUMP(x) + (RISE == 0.0f ? 0.0f : RISE * clampf(smax(smin(t, 1.0f, 0.08f), 0.0f, 0.08f), 0.0f, 1.0f)); }
 #ifdef FREE_RIGHT                                                     // 右头是断的，不接下一截（断头路）
 static inline float hand(float) { return 0.0f; }
 static const bool OPEN = true;
@@ -85,7 +88,7 @@ static float slabs(v3 p, int* which, float* over) {
 	for (int i = 0; i < N; i++) for (int r = -1; r <= 1; r++) {
 		const slab& s = S[i];
 		if ((OPEN || DIRT(LEN) > 0.5f) && (s.x1 > LEN ? r != -1 : r != 0)) continue;      // 断头、右头是泥路：跨过接缝的那块只在左头出现
-		if (OPEN_L && r == -1) continue;
+		if ((OPEN_L || DIRT(0.0f) > 0.5f) && r == -1) continue;                          // 左头断开、左头是泥路：上一截的石板不会伸过来
 		float x = p.x - (s.x0 + s.x1) * 0.5f - r * LEN, z = p.z - (s.z0 + s.z1) * 0.5f, y = p.y - s.up - r * RISE;
 		float hx = (s.x1 - s.x0) * 0.5f, hz = (s.z1 - s.z0) * 0.5f, out = std::fmax(std::fmax(std::fabs(x) - hx, std::fabs(z) - hz), std::fmax(y - 0.03f, -y - s.thick * 1.4f - 0.03f));
 		if (out > 0.24f) { if (out - 0.18f < d) { d = out - 0.18f; w = -1; } continue; }

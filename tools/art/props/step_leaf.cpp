@@ -52,7 +52,8 @@ static float leaves(v3 p, float* up) {
 	// 里头是实的，只留层缝在边上
 	const float x = slope_x(y) + 0.16f, core = std::fmax(std::fmax(x - p.x, p.z - 0.72f + 0.215f * step01(2.45f, 2.60f, p.x) * step01(3.40f, 3.20f, p.x)), y - std::fmin((p.x - 0.52f) / 3.32f, 1.0f) + 0.055f);
 	d = std::fmin(d, core);
-	d = smax(d, 0.40f + 0.05f * gn(p * 3.0f, 6823) - p.x, 0.02f);
+	const float low = step01(0.01f, -0.07f, p.y);                                                                        // 左头：底下的层长一层短一层，往里收着，别齐刷刷切一刀
+	d = smax(d, 0.40f + 0.05f * gn(p * 3.0f, 6823) + low * (0.17f * rnd1(c, 6825) - 0.02f + 0.10f * step01(-0.20f, -0.55f, p.y) + 0.05f * gn(V(c * 0.23f, p.z * 2.0f, 0.5f), 6826)) - p.x, 0.012f);
 	return smax(d, p.x - 3.76f - 0.04f * gn(p * 3.0f, 6824), 0.02f);
 }
 static std::vector<block> make() {

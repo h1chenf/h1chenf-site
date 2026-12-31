@@ -1,0 +1,63 @@
+// 泥路拾捌：路翻过一道低低的坎。左边陡，两三步就上去了，右边长长地缓着下。坎里头是一块搬不走的大石头，朝镜头这面整个露出来了，一道斜缝裂到底。
+// 谁做的：没人挖得动它，路就从上头过去了，走的人多，顶上踩低了一尺。怎么坏的：雨顺着左边那个陡坡往下冲，冲出两道沟；大石头裂成两半，右边那半往外滑了一掌，底下空了。
+// 影子：平平的路沿像浪头一样拱起来，左陡右缓，浪肚子里一大块有棱有角的黑石头，一道斜缝。
+#define TAME
+#define HUMP(x) (0.372f * smooth_(sat(((x) - 0.34f) / 0.98f)) * smooth_(sat((3.90f - (x)) / 2.90f)))
+static inline float smooth_(float t) { return t * t * (3.0f - 2.0f * t); }
+#include "core.hpp"
+#include "block.hpp"
+#define DIRT(x) 1.0f
+#define PLUG 0.0f
+#define GULLY 1.2f
+#define NICKS 0
+#define SOIL_STONES 0.0f
+#define MELT 1
+static const float LEN = 4.0f, RISE = 0.0f, R0 = 0.0f, R1 = 1.0f, CELL = 0.0060f;
+static const box BOX = {{-0.44f, -0.76f, -1.16f}, {4.04f, 0.50f, 1.76f}};
+static const int VAR = 85;
+#define MUD_LOW(x) (0.010f * bell((x) - 1.90f, 0.50f))
+#define MUD_DEEP(x, k) ((k) ? 0.030f * bell((x) - 0.86f, 0.24f) : 0.018f * bell((x) - 0.92f, 0.22f))
+#define MUD_BITE(p, y) (0.120f * bell((p).x - 1.75f, 0.62f) * bell((p).y + 0.10f, 0.26f) + 0.150f * bell((p).x - 2.16f, 0.42f) * bell((p).y + 0.58f, 0.12f))
+#define MUD_LIP {{0.00f, 0.000f, 0.00f, 0.125f}, {0.24f, -0.020f, -0.02f, 0.150f}, {0.56f, 0.070f, 0.03f, 0.060f}, {0.84f, 0.020f, 0.01f, 0.090f}, {1.16f, -0.022f, -0.03f, 0.160f}, {1.74f, 0.026f, 0.02f, 0.080f}, {2.10f, -0.018f, -0.02f, 0.150f}, {2.66f, 0.034f, 0.03f, 0.070f}, {2.98f, -0.024f, -0.02f, 0.150f}, {3.44f, 0.022f, 0.02f, 0.085f}, {3.78f, 0.000f, 0.00f, 0.125f}}
+#define SPARE(p) (step01(0.05f, 0.45f, (p).x) * step01(LEN - 0.05f, LEN - 0.45f, (p).x))
+static const slab S[] = {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0}};
+static const int N = 0, FRONT = 0;
+static const block BLOCK[] = {
+	{V(2.860f, -0.420f, 1.050f), V(0.180f, 0.120f, 0.150f), -0.300f, 0.120f,  0.180f, 9212, 0.70f, 2, 0, 0.66f, 0, 0, 0.018f, 0},              // 挨着大石头的
+	{V(0.900f, -0.480f, 1.100f), V(0.150f, 0.100f, 0.130f),  0.500f, 0.080f,  0.120f, 9213, 0.74f, 3, 0, 0.62f, 0, 0, 0.018f, 0},
+	{V(3.180f, -0.210f, 0.930f), V(0.080f, 0.054f, 0.068f), -0.600f, 0.060f, -0.150f, 9215, 0.84f, 2, 0, 0.64f, 0, 0, 0.010f, 0},
+	{V(2.400f, -0.670f, 1.480f), V(0.160f, 0.080f, 0.110f),  0.300f, 0.160f, -0.160f, 9217, 0.72f, 3, 0, 0.74f, 0, 0, 0.012f, 0},              // 从大石头上崩下来的
+	{V(1.340f, -0.690f, 1.480f), V(0.080f, 0.044f, 0.060f), -0.400f, 0.100f,  0.080f, 9218, 0.86f, 2, 0, 0.64f, 0, 0, 0, 0},
+	{V(1.120f,  0.270f, 0.260f), V(0.080f, 0.044f, 0.070f),  0.300f, 0.000f,  0.200f, 9219, 0.80f, 2, 0, 0.84f, 0, 0, 0, 0},                   // 陡坡上露头的，踩着它上去
+	{V(0.800f,  0.115f, -0.120f), V(0.090f, 0.046f, 0.080f), -0.500f, 0.000f, 0.260f, 9220, 0.80f, 1, 0, 0.80f, 0, 0, 0, 0},
+};
+static const int NB = sizeof(BLOCK) / sizeof(BLOCK[0]);
+static float dig(v3) { return 0.0f; }
+// 搬不走的那块：几个大面切出来的，石层往左下斜；一道斜缝把它分成两半，右边那半往外滑了、低了一掌
+static inline float bed_(v3 p) { return p.y - 0.26f * (p.x - 1.7f) + 0.10f * (p.z - 1.0f) + 0.016f * gn(p * V(2.0f, 1.0f, 2.0f), 9231); }
+static float half_rock(v3 p, int s) {
+	static const float F[2][7][4] = {
+		{{0.05f, 1.0f, 0.12f, 0.330f}, {-0.16f, -0.10f, 1.0f, 0.455f}, {-1.0f, 0.42f, 0.10f, 0.520f}, {-0.72f, 0.10f, 0.68f, 0.560f}, {-0.30f, 0.62f, 0.72f, 0.480f}, {-0.20f, -0.80f, 0.55f, 0.520f}, {0.30f, 0.50f, 0.80f, 0.540f}},
+		{{0.24f, 1.0f, 0.10f, 0.290f}, {0.20f, -0.06f, 1.0f, 0.560f}, {1.0f, 0.30f, 0.12f, 0.800f}, {0.80f, 0.30f, 0.52f, 0.800f}, {0.10f, 0.70f, 0.70f, 0.560f}, {0.25f, -0.70f, 0.66f, 0.560f}, {0.62f, -0.10f, 0.78f, 0.760f}}};
+	const v3 q = p - V(1.700f, -0.100f, 0.640f); float d = -9.0f;
+	for (int i = 0; i < 7; i++) { const v3 n = norm(V(F[s][i][0], F[s][i][1], F[s][i][2])); d = smax(d, dot(q, n) - F[s][i][3], 0.018f); }
+	return d;
+}
+static float boulder_(v3 p) {
+	if (p.x < 0.7f || p.x > 3.1f || p.z < 0.1f) return 0.3f;
+	const v3 w = p + V(gn(p * 2.1f, 9232), gn(p * 2.1f, 9233), gn(p * 2.1f, 9234)) * 0.045f;
+	const float c = w.x - 1.700f - 0.62f * (w.y + 0.10f) - 0.05f * (p.z - 1.0f) + 0.030f * gn(V(p.y * 5.0f, p.z * 3.0f, 0.5f), 9235), gap = 0.013f + 0.030f * step01(-0.50f, 0.20f, p.y);          // 斜缝
+	float a = std::fmax(half_rock(w, 0), c + gap), b = std::fmax(half_rock(w + V(0.0f, 0.045f, -0.050f), 1), -c), d = std::fmin(a, b);
+	if (d > 0.12f) return d - 0.03f;
+	const float l = bed_(p) * 9.0f, f = l - std::floor(l);                                                                         // 石层：硬的探着，软的缩进去
+	d += 0.020f * step01(0.30f, 0.0f, std::fmin(f, 1.0f - f)) * (0.4f + rnd1((int)std::floor(l + 0.5f), 9236)) + 0.034f * std::fmax(chips(p, 0.21f, 9237), 0.0f) + 0.012f * chips(p, 0.065f, 9238) + 0.012f * gn(p * 8.0f, 9239);
+	return d;
+}
+static float cut(v3) { return 9.0f; }
+static float fallen_mud(v3 p);
+static float extra(v3 p, int* k) { *k = 4; float d = boulder_(p); if (p.y < -0.32f && p.z > 0.8f && (p.x < 0.9f || p.x > 3.2f)) { const float t = fallen_mud(p); if (t < d) { d = t; *k = 2; } } return d; }
+#define ROCK_BED(p) bed_(p)
+#define ROCK_LIP(p) (0.22f - (p).y)
+#define ROUGH_PITS 0.35f
+#define BOTTOM(p) (-0.27f - 0.154f * ((p).z + 1.1f) - HUMP((p).x))
+#include "mudroad.hpp"

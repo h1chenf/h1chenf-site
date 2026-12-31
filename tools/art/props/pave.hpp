@@ -29,11 +29,15 @@ static float extra_skin(v3, float d, int) { return d; }
 static Paint extra_paint(v3, v3, float, float, float, int) { return {V(0.1f, 0.1f, 0.1f), 0.9f, 0.5f}; }
 #endif
 static void trodden(v3 p, v3 n, Paint& c);
+#ifndef TINT
+#define TINT(p, n, c)                                                 // 石头本身有别的颜色（一道白石脉……），在这儿上
+#endif
 #ifndef LAST_COAT
 #define LAST_COAT(p, n, c) calm(p, n, c)
 static void calm(v3 p, v3 n, Paint& c) {                              // 斜着冲右上的面正好把逆光照进镜头，湿着就晃成一块白：糙一点、干一点、深一点
 	const float glare = step01(0.76f, 0.95f, dot(n, V(0.56f, 0.75f, 0.37f))) * step01(-0.03f, -0.08f, p.y);
 	c.alb = c.alb * mix(1.0f, 0.74f, glare); c.rough = mix(c.rough, std::fmax(c.rough, 0.86f), glare); c.damp *= mix(1.0f, 0.25f, glare);
+	TINT(p, n, c);
 	trodden(p, n, c);
 }
 #endif

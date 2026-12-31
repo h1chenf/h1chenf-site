@@ -85,7 +85,10 @@ def ground(line, gaps, water, front=1.55, x0=-16.0, x1=16.0, low=(), bare=False,
         solid = z > 0.30                                                        # 路底下垫实，别从缝里透亮；底下掏空的、外头塌了的那几件（low、hollow 写的那一段）不垫
         for a, b, *_ in list(low) + list(hollow):
             solid = solid & ((x < a - 0.25) | (x > b + 0.25))
-        y = np.where(z > np.where(solid, 1.08, 0.90), walk[None] - 3.4, np.where(solid, np.maximum(y, walk[None] - 0.592), y))
+        edge_ = np.where(solid, 0.86, 0.90)
+        for a, b, *_ in hollow:                                                 # 外头那半边塌了的：看样台的地也退到里头去，不然塌开的地方露出一条亮坡
+            edge_ = np.where((x > a - 0.25) & (x < b + 0.25), 0.05, edge_)
+        y = np.where(z > edge_, walk[None] - 3.4, np.where(solid, np.maximum(y, walk[None] - 0.53), y))          # 最浅的那几截路底边在 -0.55 上下，垫得比它高，才不漏出一条亮线
     return X, Z, np.maximum(y, water - 1.2) if not bare else y
 
 
