@@ -4,7 +4,10 @@
 #include "core.hpp"
 struct egg { v3 at, r; float yaw, pitch, roll, tone, flat, top; int seed; float R; };       // top：脚和蹄子把顶磨平到多高（世界里的高低，9 = 没磨）
 static std::vector<egg> EGGS;
-static const int EGG_NX = 64, EGG_NZ = 24; static const float EGG_X = -0.44f, EGG_Z = -1.16f, EGG_CELL = 0.125f, EGG_STEP = 0.07f;
+#ifndef EGG_GRID                                                       // 摆在哪一片地上：不写就是一截路；别处用的自己写
+#define EGG_GRID static const int EGG_NX = 64, EGG_NZ = 24; static const float EGG_X = -0.44f, EGG_Z = -1.16f, EGG_CELL = 0.125f, EGG_STEP = 0.07f;
+#endif
+EGG_GRID
 static std::vector<uint16_t> EGG_BIN[EGG_NX * EGG_NZ];
 static bool egg_put(v3 at, float r, int s, float tight, float roll = 0.0f, float squat = 1.0f, float top = 9.0f) {
 	const float a = 0.72f + 0.55f * rnd1(s, 4211), b = (0.52f + 0.30f * rnd1(s, 4212)) * squat, c = 0.75f + 0.45f * rnd1(s, 4213);

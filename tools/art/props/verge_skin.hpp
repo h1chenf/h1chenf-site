@@ -24,8 +24,13 @@ static float base(v3 p) {
 	float d = smin(g, blocks(BLOCK, p, nullptr, nullptr), 0.026f);                    // 石头脚下淤起来一点土
 	int k; return std::fmin(d, extra(p, &k));
 }
+#ifdef FORM_SEA                                                        // 只看大形的时候把房间的水面也画上（brink.hpp），看得出哪截露在外头
+static float flooded(v3 p) { return std::fmin(base(p), p.y - FORM_SEA); }
+#else
+#define flooded base
+#endif
 extern "C" void prepare() {
-	if (form_only(base)) return;
+	if (form_only(flooded)) return;
 	fill(G, BOX.lo, BOX.hi, CELL, [](v3 p) { return base(p); }, 2.2f);
 	auto stony = [](v3 p, v3 n) { int w; const float b = blocks(BLOCK, p, &w, nullptr); return w >= 0 && b < 0.012f && n.y > -0.3f ? loose(p.x) : 0.0f; };
 	knock(G, KNOCKS, 0.012f, 0.060f, 2020 + VAR, stony);

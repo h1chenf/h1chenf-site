@@ -4,6 +4,7 @@
 // 用它的 .cpp 先写 VAR、VERGE_TOP、VERGE_LEN、VERGE_BOX，再包进来；别的照 verge.hpp 写。
 #pragma once
 static const float SEA = -0.31f;
+#define FORM_SEA SEA
 #define VERGE_ALONE -0.66f
 #define FLOOR_Y -0.72f
 #ifndef VERGE_DROPS
@@ -11,7 +12,9 @@ static const float SEA = -0.31f;
 #endif
 #define CELL 0.0070f
 #include "verge.hpp"
+#ifndef OWN_WATER                                                     // 自己有几汪高过房间水面的水（一级一级的石灰华池子），自己写
 static float WATER(float, float) { return -9.0f; }
+#endif
 // 挨着水的一圈：刚让水打湿的是黑的，边上毛毛糙糙；湿归湿，不许亮成一条白边
 static inline void tide(v3 p, v3 n, Paint& c) {
 	const float up = p.y - SEA + 0.010f * gn(V(p.x * 5.0f, 0.5f, p.z * 5.0f), 2901) + 0.005f * gn(V(p.x * 19.0f, 0.5f, p.z * 19.0f), 2902), wet = step01(0.052f, 0.018f, up);
