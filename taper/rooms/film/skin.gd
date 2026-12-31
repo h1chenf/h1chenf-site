@@ -26,6 +26,7 @@ const CHIPS: Array[Array] = [
 ]
 
 static var _chip: Shader             # 换好的那份，几间房共用，只编一回
+static var _posed: bool = false      # 照着他空拍过没有，开一次游戏拍一回就够
 
 var main: Node3D
 var sheen: float = 0.42              ## 人身上反光多强，0 = 纯影子
@@ -112,6 +113,20 @@ func _break() -> void:
 	for c: Camera3D in s.find_children("*", "Camera3D", true, false):
 		c.environment = Environment.new()
 		_eyes.append(c)
+		if not _posed:
+			_pose(s, c)
+	_posed = true
+
+
+## 拍他身影用的着色器，头一回拍才现编：在飞宇电脑上，开游戏头一回碎开，那一格停 57 毫秒。开门的时候先照着他空拍一张，不给人看，编的那一下就落在开门里头了。
+## fx/shards.gd 自己开头也空拍过一张，那会儿他还不在它认的那一层里，拍了个空，编不着。真碎开的时候它会把镜头重新摆过，这里摆在哪儿不碍事。
+func _pose(s: Node3D, c: Camera3D) -> void:
+	for x: MeshInstance3D in main.hero.figure.find_children("*", "MeshInstance3D", true, false):
+		if not "sword" in x.name:
+			x.layers |= s.LAYER
+	c.size = 4.0
+	c.global_transform = Transform3D(Basis.IDENTITY, main.hero.global_position + Vector3(0.0, 1.0, 40.0))
+	(c.get_viewport() as SubViewport).render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
 ## 灰模那份换掉几句。哪一句找不着了就原样还回去：那边改过，CHIPS 要跟着改，自检会报。
