@@ -139,6 +139,10 @@ func _init() -> void:
 	figure = Figure.new()
 	add_child(figure)
 	look = Look.new(figure, moves)
+	for goal: int in [Loco.IDLE, Loco.WALK, Loco.RUN]:          # 站住、走起来、跑起来，要从几百格里挑一格最像的接。先都量好，别在玩着的时候头一回现量，那一格会卡一下
+		for f: int in loco.doors(goal):
+			figure.marks(moves.loco_start + f)
+			figure.marks(moves.loco_back + f)
 
 
 ## 回到某处站好，手上的事全放下。

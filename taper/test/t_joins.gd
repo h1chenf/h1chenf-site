@@ -12,6 +12,7 @@ var made: Dictionary[int, Vector2] = {}
 func run(test: Node) -> void:
 	t = test
 	h = t.main.hero
+	_measured()
 	_ends()
 	_moving()
 	await _cuts()
@@ -27,6 +28,15 @@ func _pose(f: int) -> Array[Transform3D]:
 	r.resize(h.figure._n)
 	h.figure.read(f, p, r)
 	return h.figure._globals(p, r)
+
+
+## 从招里出来，要从几百格里挑一格最像的接着站、走、跑。这些格一进游戏就量好了，不是头一回用到才量：那样会卡一下。
+func _measured() -> void:
+	var late: int = 0
+	for goal: int in [h.Loco.IDLE, h.Loco.WALK, h.Loco.RUN]:
+		for f: int in h.loco.doors(goal):
+			late += int(not h.figure._marks.has(h.moves.loco_start + f)) + int(not h.figure._marks.has(h.moves.loco_back + f))
+	t.ok(late == 0, "接着站、走、跑能从哪些格接起，一进游戏就都量好了", late)
 
 
 ## 二十来招收完的那一格 = 站着的第一格。招里转过身的，是背对着画的，左右翻过来比。
