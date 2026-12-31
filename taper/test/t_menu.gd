@@ -162,8 +162,9 @@ func _title() -> void:
 		m.save.deaths = n
 		m.title.open()
 		m.title._turn(true)
-		said.append(m.title._her[m.settings.slot - 1])
-	t.ok(said[0] == 1.0 and said[3] < 0.2 and range(1, 4).all(func(i: int) -> bool: return said[i] < said[i - 1] - 0.15), "碎得越多，窗里她的影子越淡，最重的那一段几乎看不见", said)
+		said.append([m.title._her[m.settings.slot - 1], m.title._less[m.settings.slot - 1]])
+	t.ok(said[0] == [1.0, 0.0] and said[1] == [1.0, 1.0], "头一次碎了以后，窗里她的影子照样黑，只少一条", said)
+	t.ok(said[2][0] < 0.7 and said[3][0] < 0.2 and said[2][1] == 1.0 and said[3][1] == 1.0, "再往后越来越淡，最重的那一段几乎看不见", said)
 	_pane()
 	m.title.close()
 	await t.ticks(20)
@@ -183,6 +184,15 @@ func _pane() -> void:
 				odd.append([x, y, c])
 	var warm: float = one.get_pixelv(Vector2i(fire) + Vector2i(roundi(-30.0 * z), 0)).s
 	t.ok(odd.is_empty() and warm > 0.15, "窗里只有火苗边上有颜色", [odd.slice(0, 3), warm])
+	var shade: Image = m.title.SHADE.get_image()
+	var cut: Rect2i = Rect2i()
+	for y: int in shade.get_height():
+		for x: int in shade.get_width():
+			if shade.get_pixel(x, y).b > 0.5:
+				cut = Rect2i(x, y, 1, 1) if cut.size == Vector2i.ZERO else cut.expand(Vector2i(x, y))
+	var mid: int = cut.get_center().x
+	var top: float = shade.get_pixel(mid, cut.position.y).r
+	t.ok(cut.size.x in range(6, 16) and top < 0.3 and shade.get_pixel(mid, cut.position.y + 20).r > 0.9 and shade.get_pixel(mid, cut.end.y - 3).r > 0.3, "少掉的那一条从肩膀顶上切到台子，两头都切断了", [cut, top])
 	var two: Image = m.title.SHADE.get_image()
 	var foot: float = 0.0
 	for x: int in two.get_width():

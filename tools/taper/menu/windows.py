@@ -1,8 +1,8 @@
 """选档那一页窗里的那一块，写进 taper/ui/menu/：
   window.webp  点着灯的样子：土墙、台子的边、灯座，没有影子。只有火苗周围一圈是黄的，再远就是灰的
-  shade.webp   影子：红的是她，绿的是猫
+  shade.webp   影子：红的是她，绿的是猫，蓝的是她那道影子里以后要抽掉的一条
   flame.webp   灯上那点火：红的是外焰，绿的是里头亮的芯
-哪扇亮、她的影子剩几成、外头的墙和雨，都在 windows.gdshader 里算。她和猫的轮廓跟修锁铺墙上那两道影子是同一份，写在 tools/taper/world/shop.py。跑法见 menu.sh。"""
+哪扇亮、她的影子少没少那一条、还剩几成、外头的墙和雨，都在 windows.gdshader 里算。她和猫的轮廓跟修锁铺墙上那两道影子是同一份，写在 tools/taper/world/shop.py。跑法见 menu.sh。"""
 import sys
 from pathlib import Path
 
@@ -98,8 +98,9 @@ low = 1 - .45 * np.clip((yy - 400) / 140, 0, 1) ** 2                 # 往下淡
 her_ = np.zeros((H, W), F)
 for g, px in zip(shop.her_shade(), (2.6, 1.4, 1.0)):
     her_ = np.maximum(her_, soft(raster(put(g, -196, TALL + 118, 1.875)), px))
+less = soft(raster(put(shop.her_strand(), -196, TALL + 118, 1.875)), .8)
 cat_ = soft(raster(put(shop.cat_shade(), 106, LAMP[1], 1.545)), 1.8)
-mask = np.stack([her_ * low * only, cat_ * only, np.zeros_like(only)], -1)
+mask = np.stack([her_ * low * only, cat_ * only, less * only], -1)
 Image.fromarray((np.clip(mask, 0, 1) * 255 + .5).astype(np.uint8)).resize((W // 2, H // 2), Image.BOX).save(OUT / "shade.webp", lossless=True, exact=True)
 
 # ───────── 火苗：框 72 × 144，火苗根在正中往下 40 ─────────
