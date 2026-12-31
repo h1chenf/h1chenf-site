@@ -65,6 +65,40 @@ def grow(rows, box):
     return dict(v=V, n=np.array(N, np.float32), t=np.array(T, np.float32), uv=np.array(U, np.float32), f=F)
 
 
+def wisp(rows, box):
+    """枯草：一把十来片细叶子，各弯各的，梢子往外耷拉，有几片折断了搭在地上。一片是一条两面坡的扁带子，收成一个尖。一行跟 grow 一样，种子写成负的"""
+    V, N, T, U, F = [], [], [], [], []
+    base = 0
+    x0, y0, x1, y1 = box
+    for r in rows:
+        g = rnd(-r[7]); at, fat, tall = np.array(r[:3], float), float(r[3]), float(r[4]); way = np.array([np.cos(r[6]), 0, np.sin(r[6])]) * float(r[5])
+        for k in range(int(8 + 7 * g.random() + 150 * max(fat - 0.024, 0))):
+            a, q = 6.283 * g.random(), np.sqrt(g.random()); round_ = np.array([np.cos(a), 0, np.sin(a)])
+            out = round_ * (0.16 + 0.50 * q) + 1.1 * way + 0.12 * g.normal(size=3) * [1, 0, 1]; foot = at + fat * 0.85 * q * round_
+            long = tall * (0.50 + 0.80 * g.random()) * (0.45 if g.random() < 0.28 else 1.0); droop = 0.15 + 1.0 * g.random() ** 1.6; torn = g.random() < 0.14
+            pts = [foot - [0, 0.03, 0]]
+            for u in (0.40, 0.76, 1.0):
+                y = u - 0.55 * droop * u ** 3 - (1.15 * max(u - 0.42, 0) if torn else 0.0)
+                pts.append(foot + out * long * (0.55 * u + 0.75 * droop * u * u) + np.array([0, long * max(y, 0.02), 0]))
+            w0 = 0.0024 + 0.0021 * g.random(); lane = g.integers(0, 4); turn = 0.9 * (g.random() - 0.5); total = sum(np.linalg.norm(pts[i + 1] - pts[i]) for i in range(3)); run = 0.0; ring = []
+            for i, p in enumerate(pts):
+                d = pts[min(i + 1, 3)] - pts[max(i - 1, 0)]; d = d / np.linalg.norm(d); e = np.cross([np.sin(turn), 0.0, np.cos(turn)], d); e /= np.linalg.norm(e) + 1e-9; b = np.cross(e, d); b *= 1.0 if b[2] + 0.4 * b[1] >= 0 else -1.0
+                run += np.linalg.norm(p - pts[i - 1]) if i else 0.0
+                w = w0 * (1.0 - 0.45 * run / total); last = i == 3
+                for j, (c, h) in enumerate(((0.0, 0.0),) if last else ((-1.0, 0.0), (0.0, 0.6), (1.0, 0.0))):
+                    V.append(p + e * c * w + b * h * w); m = 0.7 * c * e + b + np.array([0, 0.55, 0]); N.append(m / np.linalg.norm(m)); T.append(np.r_[e, 1.0])
+                    U.append([x0 + (x1 - x0) * (lane + (0.5 if last else 0.12 + 0.38 * j)) / 4.0, y1 + (y0 - y1) * (0.03 + 0.94 * run / total)])
+                ring.append(base); base += 1 if last else 3
+            for i in range(2):
+                for j in range(2):
+                    a0, b0 = ring[i] + j, ring[i + 1] + j; F += [[a0, b0, a0 + 1], [a0 + 1, b0, b0 + 1]]
+            F += [[ring[2], ring[3], ring[2] + 1], [ring[2] + 1, ring[3], ring[2] + 2]]
+    V, F = np.array(V, np.float32), np.array(F, np.int32)
+    q = V[F]; nn = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]); mean = np.array(N)[F].mean(1)
+    turn = np.einsum('ij,ij->i', nn, mean) < 0; F[turn] = F[turn][:, ::-1]
+    return dict(v=V, n=np.array(N, np.float32), t=np.array(T, np.float32), uv=np.array(U, np.float32), f=F)
+
+
 def hang(rows, box):
     """搭在石头沿上往下垂的水草：一绺十来根，湿的，垂下去慢慢并到一处。一行：x、沿口多高、沿口多靠外、多宽、垂多长（负的）、往哪边飘、没用、种子"""
     V, N, T, U, F = [], [], [], [], []
@@ -125,6 +159,6 @@ def add(shape, m, parts, size, fine, shift):
     y, x, h, w = room(small, 120, 44); pad = 3
     weed = rows[0, 4] < 0; o = skin(h, w, fine, weed); yy, xx = np.mgrid[y * fine:(y + h) * fine, x * fine:(x + w) * fine]
     parts.append(((yy * S + xx).ravel(), o.reshape(-1, 12)))
-    g = (hang if weed else grow)(rows, ((x + pad) / size, (y + pad) / size, (x + w - pad) / size, (y + h - pad) / size)); k = len(m['v'])
-    print('    ' + ('水草' if weed else '秸秆') + '：%d 丛，%d 个三角，皮画在 %d×%d 像素上' % (n, len(g['f']), h, w))
+    g = (hang if weed else wisp if rows[0, 7] < 0 else grow)(rows, ((x + pad) / size, (y + pad) / size, (x + w - pad) / size, (y + h - pad) / size)); k = len(m['v'])
+    print('    ' + ('水草' if weed else '枯草' if rows[0, 7] < 0 else '秸秆') + '：%d 丛，%d 个三角，皮画在 %d×%d 像素上' % (n, len(g['f']), h, w))
     return dict(m, v=np.concatenate([m['v'], g['v'] + np.float32(shift)]).astype(np.float32), n=np.concatenate([m['n'], g['n']]), t=np.concatenate([m['t'], g['t']]), uv=np.concatenate([m['uv'], g['uv']]), f=np.concatenate([m['f'], g['f'] + k]).astype(np.int32))

@@ -37,7 +37,7 @@ static bool tread(v3 p, v3 n, Paint& c) {
 }
 static std::vector<tuft> make_grass() { std::vector<tuft> q; GRASS(q); return q; }
 static const std::vector<tuft> TUFT = make_grass();
-extern "C" int stubs(float* out, int cap) {
-	for (int i = 0; i < (int)TUFT.size() && i < cap; i++) { const tuft& b = TUFT[i]; const float r[8] = {b.at.x, b.at.y, b.at.z, b.r, b.tall, b.lean * 0.5f, b.dir, (float)b.seed}; for (int k = 0; k < 8; k++) out[8 * i + k] = r[k]; }
+extern "C" int stubs(float* out, int cap) {                             // 种子写成负的：长弯的细草叶，不长稻茬那样的直杆子（straw.py）
+	for (int i = 0; i < (int)TUFT.size() && i < cap; i++) { const tuft& b = TUFT[i]; const float r[8] = {b.at.x, b.at.y, b.at.z, b.r, b.tall, b.lean * 0.5f, b.dir, -(float)b.seed}; for (int k = 0; k < 8; k++) out[8 * i + k] = r[k]; }
 	return (int)TUFT.size();
 }
