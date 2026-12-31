@@ -51,9 +51,10 @@ static float ledge(v3 p) {
 		for (int j = 0; j < 4 && JT[i][j].x < 8.0f; j++) { const float x = JT[i][j].x + JT[i][j].lean * (b - TOP[i] + 0.08f) + 0.018f * gn(V(p.y * 14.0f, i * 3.0f + j, p.z * 3.0f), 8628), e = w.x - x; if (e > 0.0f) { k = j + 1; from = x; } else to = std::fmin(to, x); if (std::fabs(e) < near) { near = std::fabs(e); gap = JT[i][j].gap; } }
 		const float mid = 0.5f * (from + to);
 		float z = w.z - (OUT[i] + BACK[i][k] + TURN[i][k] * (w.x - mid) + 0.050f * gn(V(p.x * 1.3f, i * 2.7f, 0.5f), 8629)) + (0.16f + 0.10f * rnd1(k + 9 * i, 8630)) * std::fmax(TOP[i] - b, 0.0f);
-		z += 0.022f * std::fmax(chips(p * V(0.6f, 1.9f, 1.0f), 0.230f, 8631 + i), 0.0f) + 0.006f * chips(p * V(0.7f, 1.6f, 1.0f), 0.060f, 8635) + 0.014f * gn(p * V(3.0f, 9.0f, 3.0f), 8636);
-		const float l = (b + 0.012f * gn(V(p.x * 2.0f, i * 1.3f, 0.5f), 8640)) * 21.0f; const int m = (int)std::floor(l); const float g = l - m;                                          // 石层里头还有薄层，一层探出来一点，一层缩进去一点
-		z += 0.024f * mix(rnd1(m, 8641 + i), rnd1(m + 1, 8641 + i), step01(0.72f, 1.0f, g)) * (0.5f + 0.8f * gn(V(p.x * 1.6f, m * 0.7f, 0.5f), 8642)) + 0.008f * step01(0.10f, 0.0f, std::fmin(g, 1.0f - g));
+		z += 0.030f * std::fmax(chips(V(0.55f * p.x + 0.5f * p.y, 1.5f * p.y - 0.25f * p.x, p.z), 0.260f, 8631 + i), 0.0f) + 0.014f * gn(V(2.1f * p.x + 1.7f * p.y, 4.6f * p.y - 1.3f * p.x, 2.3f * p.z + 0.9f * p.x), 8635);
+		// 石层里头再分两三个厚薄不一的小层：一层探出来一点，一层缩进去一点。细缝不在形里挖（跟格子斜着碰，会断成一排点），交给贴图去画
+		const float l = (b + 0.022f * gn(V(p.x * 0.8f, i * 1.3f, 0.5f), 8640)) * 7.5f + 0.40f * gn(V(p.x * 0.6f, i * 2.1f, 0.5f), 8645); const int m = (int)std::floor(l); const float g = l - m;
+		z += 0.034f * mix(rnd1(m, 8641 + i), rnd1(m + 1, 8641 + i), step01(0.78f, 1.0f, g)) * step01(-0.35f, 0.25f, gn(V(p.x * 0.7f + 3.1f * m, m * 1.7f, 0.5f), 8642));
 		z += (0.02f + 3.0f * gap) * bell(near, 0.6f * gap + 0.004f) * step01(0.70f, 0.90f, p.z);                                  // 竖缝：有的张着嘴，有的只是一道线
 		float d = smax(z * 0.92f, b - TOP[i] - 0.006f * gn(p * V(6.0f, 1.0f, 6.0f), 8637), 0.016f); d = smax(d, bot - b, 0.010f);
 		best = std::fmin(best, d);

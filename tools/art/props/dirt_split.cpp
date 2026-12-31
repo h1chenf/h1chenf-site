@@ -17,12 +17,13 @@ static inline float crack_z(float x) { const float u = std::fmin((x - 2.300f) / 
 static inline float torn_x(float z, float y) { return 2.960f + 0.060f * gn(V(z * 2.6f, y * 3.0f, 0.5f), 9108) + 0.022f * gn(V(z * 9.0f, y * 9.0f, 0.5f), 9109) + 0.10f * (z - 0.8f); }          // 右头断开的地方
 static inline float slid(float x) { return step01(0.66f, 1.10f, x) * step01(3.02f, 2.92f, x); }
 static inline float drop_(float x) { const float t = sat((x - 0.70f) / 2.30f); return 0.012f + 0.262f * t * t * (1.6f - 0.6f * t); }
-#define MUD_RUT(x) (1.0f - 0.25f * slid(x))
+#define MUD_RUT(x) (1.0f - 0.90f * step01(0.86f, 1.30f, x) * step01(3.24f, 2.98f, x))
 // 缝外头的往下坐，越往右越低，还往镜头这边歪。台阶那一下藏在缝里，缝是 cut 真挖出来的
 static inline float broken(float x, float z, float y) {
 	const float o = z - crack_z(x), t = x - torn_x(z, y); if (x < 0.66f || o < -0.02f || t > 0.02f) return y;
 	const float out = step01(-0.012f, 0.012f, o) * step01(0.012f, -0.012f, t);
 	y -= out * (drop_(x) * (0.86f + 0.24f * sat(o / 0.5f)) + 0.016f * gn(V(x * 1.4f, 0.5f, z * 1.4f), 9105) * step01(0.8f, 1.3f, x));
+	y += out * step01(0.9f, 1.4f, x) * (0.022f * facets(V(x, 0.5f, z), 0.105f, 9133) + 0.012f * gn(V(x * 9.0f, 0.5f, z * 9.0f), 9134));                                             // 坐下来的那条颠松了，一坨一坨的
 	const float o2 = o - 0.270f - 0.05f * gn(V(x * 2.6f, 4.5f, 0.5f), 9106), s2 = step01(1.40f, 1.70f, x) * step01(2.70f, 2.45f, x); return y - out * s2 * (0.030f * step01(-0.012f, 0.012f, o2) + 0.050f * bell(o2, 0.014f));          // 外头又裂了一道短的
 }
 #define MUD_MORE(x, z, y) broken(x, z, y)

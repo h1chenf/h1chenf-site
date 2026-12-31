@@ -30,7 +30,7 @@ static inline float slip_at(v3 p) { return p.x - 2.120f + 0.42f * (p.y + 0.42f) 
 static inline float vein_y(float x) { return -0.585f + 0.118f * (x - 0.60f) + 0.040f * gn(V(x * 1.25f, 0.5f, 0.5f), 7612) + 0.014f * gn(V(x * 4.3f, 0.5f, 0.5f), 7613); }
 static float vein(v3 p) {                                              // 里头是负的
 	const v3 q = p + V(0.0f, 0.010f * gn(p * 9.0f, 7614) + 0.004f * gn(p * 26.0f, 7615), 0.0f); const float up = slip_at(p) > 0.0f ? 0.092f : 0.0f, dip = 0.30f * (p.z - 1.0f);
-	float d = std::fabs(q.y - vein_y(q.x) - up - dip) - (0.030f + 0.017f * gn(V(p.x * 2.3f, 0.5f, 0.5f), 7616) + 0.007f * gn(V(p.x * 8.0f, 0.5f, 0.5f), 7617));
+	float d = std::fabs(q.y - vein_y(q.x) - up - dip) - (0.036f + 0.020f * gn(V(p.x * 2.3f, 0.5f, 0.5f), 7616) + 0.007f * gn(V(p.x * 8.0f, 0.5f, 0.5f), 7617));
 	const float a = q.x - 1.30f, b = 3.05f - q.x;                                                                                                            // 岔出去的两根，越走越细
 	if (a > 0.0f) d = std::fmin(d, std::fabs(q.y - vein_y(1.30f) + 0.34f * a + 0.05f * std::sin(5.0f * a) - dip) - 0.0105f * step01(0.85f, 0.0f, a));
 	if (b > 0.0f) d = std::fmin(d, std::fabs(q.y - vein_y(3.05f) - 0.092f + 0.20f * b - 0.12f * b * b - dip) - 0.0090f * step01(0.75f, 0.0f, b));
@@ -68,7 +68,8 @@ static void quartz(v3 p, Paint& c);
 #include "pave.hpp"
 // 白石脉：石英，半透的白，里头一道一道细裂，沾着锈
 static void quartz(v3 p, Paint& c) {
-	if (AT.kind != 4) return; const float in = step01(0.004f, -0.003f, vein(p)); if (in <= 0.0f) return;
+	if (AT.kind != 4) return; const float in = step01(0.004f, -0.003f, vein(p));
+	c.alb = c.alb * mix(0.40f + 0.10f * gn(p * V(2.0f, 5.0f, 2.0f), 7645), 1.0f, in); if (in <= 0.0f) return;                                       // 石头本身是黑的，脉才看得见
 	const float g = 1.0f + 0.25f * gn(p * 21.0f, 7641) + 0.20f * chips(p, 0.030f, 7642), rust = step01(0.10f, 0.45f, gn(p * V(6.0f, 9.0f, 6.0f), 7643) + 0.3f * gn(p * 30.0f, 7644));
-	c.alb = mix(c.alb, V(1.0f, 0.99f, 0.95f) * (0.40f * g * mix(1.0f, 0.55f, rust)), in); c.rough = mix(c.rough, 0.46f + 0.15f * rust, in);
+	c.alb = mix(c.alb, V(1.0f, 0.99f, 0.95f) * (0.60f * g * mix(1.0f, 0.55f, rust)), in); c.rough = mix(c.rough, 0.46f + 0.15f * rust, in);
 }
