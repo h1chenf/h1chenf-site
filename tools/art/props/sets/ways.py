@@ -63,6 +63,7 @@ SETS = {
     'zc_step_leaf': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_leaf', 18000, top=1.0, window={0: (-0.012, 4.012), 1: (-0.66, 1.10), 2: (-1.10, 1.70)})]),
     'zc_step_cobble': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_cobble', 17500, top=2.2, window={0: (-0.012, 4.012), 1: (-0.66, 2.30), 2: (-1.10, 1.74)})]),
     'zc_step_plank': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_plank', 18000, top=2.2, front=False, careful='round', window={0: (-0.012, 4.012), 1: (-0.66, 2.30), 2: (-1.10, 1.74)})]),
+    'zc_step_trio': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_trio', 17000, top=2.2, window={0: (-0.012, 4.012), 1: (-0.66, 2.30), 2: (-1.10, 1.74)})]),
     'zc_step_shingle': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_shingle', 15000, window={0: (-0.012, 4.012), 1: (-2.66, 0.12), 2: (-1.10, 1.98)})]),
     'zc_step_scree': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('step_scree', 18000, top=0.35, window={0: (-0.012, 4.012), 1: (-2.66, 0.40), 2: (-1.10, 1.98)})]),
     'zc_step_ledge_up': dict(size=2048, rays=6, pieces=[way('step_ledge_a', 17000, core=500, dense=[1.0, 1.0, 0.70], far=0.6, step=0.0125, window={0: (-0.012, 4.012), 1: (-3.76, 0.14), 2: (-2.75, 1.86)})]),

@@ -35,7 +35,7 @@ def clods(x, z, seed, size):                                                # �
     return out
 
 
-def ground(line, gaps, water, front=1.55, x0=-16.0, x1=16.0, low=(), bare=False, hill=None):
+def ground(line, gaps, water, front=1.55, x0=-16.0, x1=16.0, low=(), bare=False, hill=None, hollow=()):
     """这块地每一处多高：回来的是横的一排 x、竖的一排 z、高低一张表。摆草、摆石头也照它落脚"""
     X = np.arange(x0, x1 + 1e-6, 0.07)
     Z = np.concatenate([np.arange(-34, -22, 1.0), np.arange(-22, -2.4, 0.12), np.arange(-2.4, 4.2, 0.07)]) if hill else np.concatenate([np.arange(-34, -8, 1.0), np.arange(-8, -2.4, 0.30), np.arange(-2.4, 4.2, 0.07)])
@@ -82,12 +82,15 @@ def ground(line, gaps, water, front=1.55, x0=-16.0, x1=16.0, low=(), bare=False,
         y = np.where(z < -2.45, up - 0.50, y) * (1 - w) + (y + body * t) * w
         y = y + np.where(z < -2.45, 4 * w * (1 - w), 0) * (0.16 * clods(x, z, 47, 0.62) + 0.07 * clods(x, z, 49, 0.28) - 0.09)      # 槽沿上也是塌下来的土块，不是一道圆滚滚的边
     if bare:                                                               # 路前头不垫：那儿摆的是 zc_verge
-        y = np.where(z > 0.90, walk[None] - 3.4, np.where(z > 0.30, np.maximum(y, walk[None] - 0.60), y))      # 路底下垫实，别从缝里透亮
+        solid = z > 0.30                                                        # 路底下垫实，别从缝里透亮；底下掏空的、外头塌了的那几件（low、hollow 写的那一段）不垫
+        for a, b, *_ in list(low) + list(hollow):
+            solid = solid & ((x < a - 0.25) | (x > b + 0.25))
+        y = np.where(z > np.where(solid, 1.08, 0.90), walk[None] - 3.4, np.where(solid, np.maximum(y, walk[None] - 0.592), y))
     return X, Z, np.maximum(y, water - 1.2) if not bare else y
 
 
-def bed(line, gaps, water, front=1.55, x0=-16.0, x1=16.0, low=(), bare=False, hill=None):
-    X, Z, y = ground(line, gaps, water, front, x0, x1, low, bare, hill)
+def bed(line, gaps, water, front=1.55, x0=-16.0, x1=16.0, low=(), bare=False, hill=None, hollow=()):
+    X, Z, y = ground(line, gaps, water, front, x0, x1, low, bare, hill, hollow)
     x, z = np.meshgrid(X, Z)
     gx, gz = np.gradient(y, X, axis=1), np.gradient(y, Z, axis=0)
     n = np.stack([-gx, np.ones_like(y), -gz], -1)

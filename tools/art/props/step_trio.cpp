@@ -1,0 +1,118 @@
+// 三块整石凿的石阶：一块石头上就凿好了三四级，三块接起来正好两米高。后来底下的土走了，三块各歪各的：头一块往后仰，当中那块往前栽，顶上那块没动；块跟块当中张开一掌宽的缝，拿石片塞着。每一块里头的小踏步还是齐的，一出这块就错开。
+// 谁做的：采石头的人在山上就把踏步凿好，整块放下来，省得一级一级垒。怎么坏的：石头太沉，土托不住。当中那块让自己压裂了，右下角崩下来一大块，躺在坡脚。
+// 影子：三段小锯齿，一段仰、一段俯、一段平，当中两道黑缝。
+#define TAME
+#define RAGGED
+#include "core.hpp"
+#include "block.hpp"
+#define PLUG 0.30f
+#define GULLY 0.6f
+#define NICKS 60
+#define HUSH_ROCK 1
+static const float LEN = 4.0f, RISE = 2.0f, R0 = 0.35f, R1 = 3.65f;
+static const box BOX = {{-0.44f, -0.74f, -1.16f}, {4.04f, 2.34f, 1.78f}};
+static const int VAR = 64;
+static const float CELL = 0.0064f;
+static const slab S[] = {
+	{0.02f, 0.39f, -0.13f, 0.98f, 0.150f,  0.003f, 0.010f, -0.008f,  0.00f, 0.03f},
+	{3.72f, 3.99f, -0.12f, 1.02f, 0.160f, RISE + 0.002f, 0.012f, 0.008f, 0.02f, 0.00f},
+	{0.34f, 0.40f, -1.02f, -0.17f, 0.150f, -0.004f, -0.008f, 0.004f, 0.03f, 0.00f},
+	{3.72f, 4.32f, -1.00f, -0.16f, 0.150f, RISE - 0.006f, 0.006f, -0.004f, 0.00f, 0.03f},
+};
+static const int N = 4, FRONT = 2;
+// 三块石头：头一级的脚在哪儿、歪多少、几级、一级多长多高、前后到哪儿、往下多深
+struct monolith { float x, y, tilt; int n; float run, rise, z0, z1, deep; int seed; };
+static const monolith H[3] = {
+	{0.392f, -0.016f,  0.072f, 3, 0.298f, 0.176f, -1.040f, 1.020f, 0.470f, 71},
+	{1.336f,  0.572f, -0.058f, 4, 0.297f, 0.184f, -1.000f, 1.115f, 0.500f, 72},
+	{2.574f,  1.258f,  0.010f, 4, 0.284f, 0.183f, -1.050f, 0.995f, 0.520f, 73},
+};
+static inline v3 in_stone(v3 p, int k) { const monolith& m = H[k]; const float c = std::cos(m.tilt), s = std::sin(m.tilt), x = p.x - m.x, y = p.y - m.y; return V(c * x + s * y, -s * x + c * y, p.z); }
+static inline int which_stone(v3 p) { return p.x - 0.05f * (p.y - 0.5f) < 1.300f ? 0 : p.x + 0.055f * (p.y - 1.2f) < 2.555f ? 1 : 2; }
+static inline float line_(const monolith& m, float x) { return m.rise * (clampf(std::floor(x / m.run), 0.0f, m.n - 1.0f) + 1.0f); }          // 石头自己的坐标里，踏面多高
+static inline float tread_wear(float z) { return bell(z - 0.03f, 0.44f); }
+static inline float bend(float t, int s) { const int k = int(std::floor(t)); const float f = t - k; return mix(rnd1(k, s), rnd1(k + 1, s), f) - 0.5f; }
+static inline float split_(v3 q) { return q.x - 0.735f + 0.16f * (q.y - 0.2f) - 0.10f * (q.z - 1.0f) + 0.085f * bend(q.y * 4.7f, 7101) + 0.026f * bend(q.y * 17.0f + 2.0f * q.z, 7102); }          // 当中那块自己压出来的裂
+static float one(v3 p, int k) {
+	const monolith& m = H[k]; const v3 q = in_stone(p, k); const float wide = m.n * m.run, tall = m.n * m.rise;
+	const float rude = std::fmax(std::fmax(-q.x, q.x - wide), std::fmax(std::fmax(-m.deep - q.y, q.y - tall), std::fmax(m.z0 - q.z, q.z - m.z1)));
+	if (rude > 0.20f) return rude - 0.13f;
+	const v3 o = V(k * 7.3f, k * 3.1f, k * 5.7f), w = q + V(gn(q * 1.7f + o, 7111), gn(q * 1.7f + o, 7112), gn(q * 1.7f + o, 7113)) * 0.030f + V(gn(q * 6.0f + o, 7114), gn(q * 6.0f + o, 7115), gn(q * 6.0f + o, 7116)) * 0.007f;
+	const float wear = tread_wear(q.z); float top = 9.0f;
+	for (int i = 0; i < m.n; i++) {                                        // 踏步：先凿直的，再让脚磨秃
+		const float X = m.run * i + 0.013f * gn(V(q.z * 1.6f, i * 3.1f + k, 0.5f), 7117) + 0.005f * gn(V(q.z * 7.0f, i * 3.1f + k, q.y * 6.0f), 7118) - (m.rise * (i + 1) - q.y) * 0.06f;
+		const float Y = m.rise * (i + 1) + 0.006f * gn(V(q.x * 1.8f, i * 1.7f + k, q.z * 2.0f), 7119) - 0.024f * wear * bell(q.x - X - 0.13f, 0.13f) - 0.016f * q.z;
+		top = std::fmin(top, smax(X - q.x, q.y - Y, 0.010f + 0.030f * wear + 0.014f * step01(0.0f, 0.4f, gn(V(q.z * 3.0f, i * 1.3f, k * 2.7f), 7120))));
+	}
+	const float by = w.y + 0.05f * w.x + 0.030f * gn(q * 1.4f + o, 7121);                                                          // 石头自己的层，跟着石头一起歪
+	const float ply = 0.019f * strata(by, q + o, 0.135f, 7122 + k, 0.9f, 0.12f) * step01(-0.35f, 0.15f, gn(q * 1.3f + o, 7136));
+	// 朝镜头那面没修过：劈下来是什么样就什么样，一大片一大片的
+	const float front = m.z1 + 0.050f * gn(V(q.x * 1.7f, q.y * 2.1f, k * 3.1f + 0.4f), 7123) + 0.026f * gn(V(q.x * 4.4f, q.y * 5.2f, k * 3.1f + 0.4f), 7134) - 0.085f * std::fmax(chips(V(q.x, q.y * 1.2f, 0.4f) + o, 0.50f, 7124) - 0.05f, 0.0f) - 0.045f * std::fmax(chips(V(q.x, q.y * 1.1f, 0.6f) + o, 0.21f, 7135), 0.0f) - 0.016f * std::fmax(chips(V(q.x, q.y, 0.8f) + o, 0.075f, 7125), 0.0f) + 0.10f * step01(-0.10f, -0.45f, q.y);
+	float d = std::fmax(w.z - front + ply, m.z0 - w.z);
+	d = smax(d, std::fmax(-w.x + 0.05f * (q.y - 0.1f) * (k == 1 ? 1.0f : -0.4f), w.x - wide - 0.02f * (q.y - 0.3f)) + 0.7f * ply + 0.018f * std::fmax(chips(V(0.3f, q.y, q.z) + o, 0.22f, 7126), 0.0f), 0.028f);
+	d = smax(d, -m.deep + 0.10f * gn(V(q.x * 1.5f, k * 2.0f, q.z * 1.5f), 7127) + 0.05f * chips(V(q.x, 0.4f, q.z) + o, 0.30f, 7128) - w.y, 0.05f);
+	d = smax(d, top, 0.012f);
+	d += 0.020f * std::fmax(chips(q + o, 0.090f, 7129), 0.0f) * step01(-0.10f, -0.02f, top) * step01(-0.12f, -0.02f, q.z - front);                 // 沿口磕掉的
+	if (k == 1) {
+		d = smax(d, 0.0080f + 0.012f * step01(0.35f, -0.35f, q.y) - std::fabs(split_(q)), 0.004f);                                             // 压裂的那道
+		d = smax(d, dot(w - V(0.960f, -0.020f, 1.040f), V(0.66f, -0.40f, 0.635f)) + 0.045f * facets(q, 0.17f, 7130) + 0.020f * gn(q * 9.0f, 7131), 0.012f);          // 右下角崩掉的
+	}
+	if (k == 0) d = smax(d, dot(w - V(0.050f, 0.060f, 0.900f), V(-0.62f, 0.45f, 0.64f)) - 0.05f + 0.030f * facets(q, 0.14f, 7132), 0.012f);                         // 左上角磕掉的
+	if (k == 2) d = smax(d, dot(w - V(0.100f, -0.330f, 0.960f), V(-0.60f, -0.62f, 0.50f)) + 0.035f * facets(q, 0.16f, 7133), 0.012f);
+	return d;
+}
+static float trio(v3 p) { float d = 9.0f; for (int k = 0; k < 3; k++) d = std::fmin(d, one(p, k)); return d; }
+static std::vector<block> make() {
+	static const float B[][11] = {
+		// 缝里塞的石片、底下垫的石头
+		{1.292f, 0.330f, 0.960f, 0.028f, 0.090f, 0.075f, 0.10f, 0.05f, 0.05f, 0.74f, 2}, {1.306f, 0.055f, 0.930f, 0.040f, 0.070f, 0.090f, -0.15f, 0.10f, -0.20f, 0.68f, 2}, {1.286f, 0.500f, 0.300f, 0.026f, 0.050f, 0.110f, 0.05f, 0.0f, 0.12f, 0.80f, 2},
+		{1.420f, 0.000f, 0.900f, 0.130f, 0.075f, 0.150f, 0.20f, 0.06f, -0.08f, 0.66f, 2}, {1.250f, -0.160f, 0.980f, 0.105f, 0.066f, 0.120f, -0.30f, 0.08f, 0.14f, 0.62f, 2},
+		{2.552f, 1.000f, 0.940f, 0.030f, 0.105f, 0.080f, 0.08f, 0.05f, -0.04f, 0.72f, 2}, {2.560f, 0.700f, 0.920f, 0.044f, 0.080f, 0.090f, -0.20f, 0.10f, 0.22f, 0.66f, 2}, {2.548f, 1.190f, -0.200f, 0.026f, 0.050f, 0.130f, 0.0f, 0.0f, -0.10f, 0.80f, 2},
+		{2.690f, 0.650f, 0.900f, 0.120f, 0.070f, 0.140f, -0.12f, 0.05f, 0.10f, 0.62f, 2}, {2.420f, 0.560f, 0.960f, 0.115f, 0.075f, 0.120f, 0.35f, 0.08f, -0.12f, 0.60f, 2},
+		{0.560f, -0.545f, 0.960f, 0.140f, 0.070f, 0.130f, 0.15f, 0.06f, 0.06f, 0.62f, 2}, {0.900f, -0.430f, 0.980f, 0.115f, 0.075f, 0.120f, -0.25f, 0.08f, 0.10f, 0.64f, 2},
+		// 崩下来的那一角，跟它的碎渣
+		{1.560f, -0.300f, 1.360f, 0.255f, 0.150f, 0.185f, 0.62f, 0.26f, 0.34f, 0.78f, 3}, {1.140f, -0.545f, 1.460f, 0.110f, 0.066f, 0.090f, -0.50f, 0.12f, 0.16f, 0.70f, 2}, {1.930f, -0.080f, 1.280f, 0.085f, 0.055f, 0.070f, 0.40f, 0.16f, 0.30f, 0.66f, 2},
+		{0.820f, -0.600f, 1.560f, 0.062f, 0.040f, 0.052f, 0.80f, 0.10f, 0.05f, 0.72f, 1}, {1.360f, -0.480f, 1.620f, 0.050f, 0.032f, 0.044f, -0.20f, 0.08f, 0.20f, 0.68f, 1},
+	};
+	std::vector<block> q; int id = 7150;
+	for (const auto& b : B) { const int h = id - 7150; q.push_back({V(b[0], b[1], b[2]), V(b[3], b[4], b[5]), b[6], b[7], b[8], id++, 0.66f + 0.22f * rnd1(h, 7141), (int)b[10], 0, b[9], 0, h == 12 ? 0.06f : 0.0f, h % 3 == 0 ? 0.012f : 0.0f, 0}); }
+	return q;
+}
+static const std::vector<block> LIST = make();
+static const block* const BLOCK = LIST.data();
+static const int NB = (int)LIST.size();
+static float dig(v3 p) { const float y = p.y - (p.x - R0) / (R1 - R0) * RISE; return 0.14f * step01(-0.85f, -0.60f, y) + 0.10f * gn(V(p.x * 1.7f, p.y * 1.7f, 0.5f), 7142) + 0.04f * gn(V(p.x * 5.0f, p.y * 5.0f, 0.5f), 7143); }
+static float cut(v3) { return 9.0f; }
+static float extra(v3 p, int* k) { *k = 4; return trio(p); }
+#include "way.hpp"
+// ==== 往下只管细处和颜色，改了不用重新淋雨 ====
+static float body(v3 p) { float w = hand(p.x); return w <= 0 ? G.at(p) : mix(G.at(p), G.at(p - V(LEN, RISE, 0)), w); }
+static float walk(v3 p);
+static float foot_worn(v3 p) { return tread_wear(p.z); }
+static float FRESH(v3 p) { const v3 q = in_stone(p, 1); const float c = dot(q - V(0.960f, -0.020f, 1.040f), V(0.66f, -0.40f, 0.635f)); return which_stone(p) == 1 ? 0.75f * step01(-0.075f, -0.045f, c) * step01(0.40f, 0.20f, q.y) * step01(0.45f, 0.60f, q.x) : 0.0f; }          // 新崩的茬浅一点
+#define FOOT(p) ((p).y - ramp((p).x) + 0.66f)
+static const float LOW = 0.05f;
+static const inkline INK[] = {{0, 0, 0, 0, 0, 0}};
+static inline float bedding(v3 p) { const int k = which_stone(p); const v3 q = in_stone(p, k); return q.y + 0.05f * q.x + 0.030f * gn(q * 1.4f + V(k * 7.3f, k * 3.1f, k * 5.7f), 7121) + 3.0f * k; }
+#define ROCK_BED(p) bedding(p)
+// 离上沿多远：顺着一级一级的边量，级跟级之间不跳，不然水渍会在踏步底下断成一道直缝
+static inline float below_edge(v3 p) { const int k = which_stone(p); const monolith& m = H[k]; const v3 q = in_stone(p, k); float d = -9.0f; for (int i = 0; i < m.n; i++) d = std::fmax(d, std::fmin(q.x - m.run * i + 0.02f, m.rise * (i + 1) - q.y)); return d; }
+#define ROCK_LIP(p) below_edge(p)
+// 踏步的立面、踏面上一下一下的錾道，朝镜头那面没有
+static inline float pecked(v3 p, v3 n) {
+	const float on = step01(0.45f, 0.20f, std::fabs(n.z)); if (on <= 0) return 0.0f;
+	const int k = which_stone(p); const v3 q = in_stone(p, k); const float t = (q.x * 0.8f + q.y + 0.42f * q.z + 0.03f * gn(q * 2.3f, 7144)) / 0.026f + 1.3f * gn(q * 1.1f, 7145), f = t - std::floor(t);
+	return on * 0.0036f * bell(f - 0.5f, 0.22f) * step01(-0.25f, 0.15f, gn(q * V(5.0f, 5.0f, 2.2f), 7146)) * (1.0f - 0.85f * tread_wear(q.z) * step01(0.5f, 0.8f, n.y));
+}
+#define ROCK_MARK(p, n) pecked(p, n)
+static float extra_skin(v3, float d, int) { return d; }
+static Paint extra_paint(v3, v3, float, float, float, int) { return {V(0.1f, 0.1f, 0.1f), 0.9f, 0.5f}; }
+#include "stonework.hpp"
+static float walk(v3 p) { if (AT.kind == 3) return -0.5f; if (AT.kind == 4) { const int k = which_stone(p); const v3 q = in_stone(p, k); return q.y - line_(H[k], q.x + 0.015f); } return p.y - ramp(p.x); }
+extern "C" void grid_limb(float ox, float oy, float oz, float h, int nx, int ny, int nz, float* out) {
+	#pragma omp parallel for schedule(dynamic, 2)
+	for (int k = 0; k < nz; k++) for (int j = 0; j < ny; j++) for (int i = 0; i < nx; i++) {
+		v3 p = V(ox + i * h, oy + j * h, oz + k * h);
+		out[((size_t)k * ny + j) * nx + i] = std::fmax(filled(p), ramp(p.x) - 0.32f - 0.170f * (p.z + 1.1f) - p.y);
+	}
+}
