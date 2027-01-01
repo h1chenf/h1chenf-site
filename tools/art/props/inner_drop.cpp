@@ -1,13 +1,18 @@
 // 路里头那半边，贰拾伍（石板路用）：后坡上滚下来一块大石头，砸进石板里，再没人挪得动。石板叫它砸碎了，挨着的几块往坑里栽，外头一圈反倒翘了起来。
 // 谁做的：没人做，山自己掉的。怎么坏的：一下子。那以后走路的人贴着外沿绕，绕了几十年，石头跟前那两块还是新茬。
-// 影子：右边一块有棱有角的黑石头，一头高一头低，不过小腿；四周的石板高高低低，全朝着它歪；左边是平的，一直平到后头。
+// 影子：右边一块斜着扎下去的大石头，左头翘着、断得齐，右头埋进地里，不过小腿；左跟前还有它崩下来的一小块；四周的石板高高低低，全朝着它歪；左边是平的，一直平到后头。
 static const int VAR = 186;
 #define OWN_EXTRA
-#define VERGE_TOP 0.46f
+#define VERGE_TOP 0.52f
 #include "inner.hpp"
 #include "crag.hpp"
-static const crag ROCK_[] = {{V(4.980f, 0.060f, -2.560f), 0.74f, V(0.34f, 0.92f, 0.10f), 0.120f, 0.030f, 18601,
-	{{0.30f, 0.92f, 0.16f, 0.185f}, {-0.62f, 0.70f, 0.22f, 0.300f}, {-0.94f, 0.16f, 0.30f, 0.545f}, {0.86f, 0.22f, 0.40f, 0.500f}, {0.10f, 0.12f, 0.98f, 0.300f}, {-0.42f, 0.10f, 0.90f, 0.360f}, {0.62f, 0.66f, -0.30f, 0.330f}, {0.05f, 0.10f, -1.0f, 0.300f}}, 8, 0.060f, 0.030f}};
+static const crag ROCK_[] = {                                                    // 两层石头叠着，一起往右头扎进地里；上头那层短一截，断出一个台阶。不能是个尖土堆，也不能是个带盖的箱子
+	{V(5.060f, 0.030f, -2.560f), 0.76f, V(0.36f, 0.92f, 0.12f), 0.090f, 0.026f, 18601,
+	{{0.36f, 0.92f, 0.12f, 0.130f}, {-0.94f, 0.10f, 0.20f, 0.400f}, {0.90f, 0.10f, 0.30f, 0.640f}, {0.14f, 0.12f, 0.98f, 0.310f}, {-0.46f, 0.10f, 0.88f, 0.350f}, {0.62f, 0.10f, 0.78f, 0.440f}, {0.05f, 0.10f, -1.0f, 0.300f}}, 7, 0.060f, 0.030f},
+	{V(5.060f, 0.030f, -2.590f), 0.70f, V(0.36f, 0.92f, 0.12f), 0.090f, 0.030f, 18608,
+	{{0.36f, 0.92f, 0.12f, 0.200f}, {-0.98f, -0.10f, 0.12f, 0.450f}, {-0.52f, 0.85f, 0.14f, 0.490f}, {0.86f, 0.36f, 0.36f, 0.115f}, {-0.06f, 0.10f, 0.99f, 0.250f}, {-0.56f, 0.04f, 0.83f, 0.390f}, {0.05f, 0.10f, -1.0f, 0.270f}}, 7, 0.070f, 0.030f},
+	{V(4.340f, -0.030f, -2.460f), 0.36f, V(-0.42f, 0.90f, 0.10f), 0.080f, 0.020f, 18607,                                  // 砸下来时崩掉的一块，倒向另一边，当中隔一道黑缝
+	{{-0.16f, 0.98f, 0.10f, 0.078f}, {-0.86f, 0.30f, 0.30f, 0.200f}, {0.97f, 0.12f, 0.10f, 0.130f}, {0.10f, 0.15f, 1.0f, 0.150f}, {0.0f, 0.10f, -1.0f, 0.170f}, {0.60f, 0.60f, 0.40f, 0.150f}}, 6, 0.040f, 0.022f}};
 static inline float dent(float x, float z) { return std::hypot((x - 4.94f) / 1.12f, (z + 2.46f) / 0.66f) + 0.12f * gn(V(x * 2.1f, 0.5f, z * 2.7f), 18602) + 0.05f * gn(V(x * 6.3f, 0.5f, z * 7.1f), 18603); }          // 坑：正中 0，沿口 1
 static float LAND(float x, float z, float y) {
 	const float in = step01(-2.35f, -3.00f, z), n = gn(V(x * 0.8f, 0.5f, z * 1.5f), 18604), m = gn(V(x * 2.4f, 0.5f, z * 3.1f), 18605), e = dent(x, z);
@@ -17,7 +22,7 @@ static float LAND(float x, float z, float y) {
 static float SPARED(float x, float z) { return 0.40f * step01(-2.1f, -2.7f, z) * step01(0.9f, 1.2f, dent(x, z)); }
 static mixes TILT(float x, float z) { mixes m{0, 0, 0}; const float in = step01(-2.2f, -2.9f, z), e = dent(x, z); m.sod = -0.12f + 0.34f * in - 0.30f * step01(1.2f, 0.9f, e); m.grit = 0.04f + 0.36f * step01(1.15f, 0.8f, e); m.litter = -0.04f + 0.16f * in; return m; }
 static float BRIGHT(float x, float z) { return dent(x, z) < 1.0f ? 0.40f : 0.18f; }
-static float extra(v3 p, int* k) { *k = 4; return crags(p, ROCK_, 1); }
+static float extra(v3 p, int* k) { *k = 4; return crags(p, ROCK_, 3); }
 static float extra_skin(v3, float d, int) { return d; }
 static Paint extra_paint(v3, v3, float, float, float, int) { return {V(0.1f, 0.1f, 0.1f), 0.9f, 0.5f}; }
 static void STONES(std::vector<block>& q) {

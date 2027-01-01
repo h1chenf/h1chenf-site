@@ -157,7 +157,7 @@ SETS = {
     'zc_verge_footing': dict(size=2048, rays=6, calm=True, quiet=5.4, pieces=[verge('verge_footing', 20000)]),
     'zc_verge_gully': dict(size=2048, rays=6, calm=True, quiet=5.4, pieces=[verge('verge_gully', 20000)]),
     'zc_verge_steps': dict(size=2048, rays=6, calm=True, quiet=5.4, pieces=[verge('verge_steps', 20000)]),
-    'zc_verge_planks': dict(size=2048, rays=6, calm=True, quiet=5.4, pieces=[verge('verge_planks', 20000)]),
+    'zc_verge_planks': dict(size=2048, rays=6, calm=True, quiet=4.6, pieces=[verge('verge_planks', 20000)]),
     'zc_verge_calm': dict(size=2048, rays=6, calm=True, quiet=5.4, pieces=[verge('verge_calm', 20000)]),
     'zc_verge_dyke': dict(size=2048, rays=6, calm=True, quiet=5.4, pieces=[verge('verge_dyke', 20000)]),
     'zc_verge_lane': dict(size=2048, rays=6, calm=True, quiet=5.4, pieces=[verge('verge_lane', 20000)]),
