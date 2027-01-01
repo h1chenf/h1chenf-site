@@ -29,6 +29,7 @@ func run(test: Node) -> void:
 	t.ok(h.figure.soles._d.size() == h.figure.frames() * 4, "脚下一步落在哪，那张表跟动作一格对一格（tools/taper/soles.py）", [h.figure.soles._d.size() / 4, h.figure.frames()])
 	_flat()
 	_walk()
+	_ruin()
 	_brake()
 	_stand()
 	_moves()
@@ -142,6 +143,61 @@ func _walk() -> void:
 	t.ok(_cut[0] < 0.01, "抬着的脚不伸进石棱", _cut)
 	t.ok(_knee[0] < 3.0, "上下石阶，膝盖不往后折", _knee)
 	t.ok(slow[0] < 0.08, "石阶上步子收小了，人走得一样快", slow)
+
+
+## 塌了的石阶：第一章那四处，石头有的冒出路面那条线、有的塌下去，人走的线不变。资产库里残了的石阶、泥坡都是这样的（rooms/film/）。
+class Ruin extends Node3D:
+	const OFF: PackedFloat32Array = [0.0, 0.20, -0.16, 0.05, -0.24, 0.12, -0.08]
+	var room: Node3D
+
+	func height(x: float) -> float:
+		return room.height(x)
+
+	func stairs(from: float, to: float) -> bool:
+		return room.stairs(from, to)
+
+	func along(x: float, by: float) -> float:
+		return room.along(x, by)
+
+	func tread(x: float) -> Vector3:
+		var on: Vector3 = room.tread(x)
+		return on + Vector3(0.0, 0.0, OFF[posmod(roundi(on.x * 10.0), OFF.size())]) if on.y - on.x < 0.6 else on
+
+
+func _ruin() -> void:
+	var ruin: Ruin = Ruin.new()
+	var hop: Array = [0.0]               # 抬着的脚，快慢一格最多变多少米
+	var deep: Array = [0.0]              # 抬着的脚掌最多扎进石头多少
+	var bad: int = 0                     # 变了一成五以上的有几回。好石阶上跑，最多变 0.13
+	for s: Array in STEPS:
+		for way: int in [1, -1]:
+			for run_: bool in [false, true]:
+				for k: int in 4:
+					_put(s[0], (s[1] if way > 0 else s[2]) - way * (1.0 + k * 0.2), way)
+					ruin.room = m.room
+					h.figure.soles.ground = ruin
+					_hold(PackedStringArray(["right" if way > 0 else "left"] + (["run"] if run_ else [])))
+					var what: String = "%s %.0f %s%s 起点 %d" % [s[0], s[1], "跑" if run_ else "走", "右" if way > 0 else "左", k]
+					var was: PackedVector2Array = []
+					var i: int = 0
+					while (h.position.x - (s[2] if way > 0 else s[1])) * way < 0.6 and i < 400 and m.room_id == s[0]:
+						_tick()
+						var now: PackedVector2Array = []
+						for side: int in 2:
+							var b: Vector3 = h.figure.bone_at(["toe_R", "toe_L"][side])
+							now.append(Vector2(h.position.x + b.x, h.position.y + h.figure.position.y + b.y))
+							if was.size() == 4 and i > 20:
+								var d: float = (now[side] - 2.0 * was[2 + side] + was[side]).length()
+								bad += int(d > 0.15)
+								_most(hop, d, what, i)
+							if not h.figure.soles._down[side] and i > 20:
+								_most(deep, ruin.tread(now[side].x).z + SOLE - now[side].y, what, i)
+						was = (was.slice(2) if was.size() == 4 else was) + now
+						i += 1
+	h.figure.soles.ground = m.room
+	ruin.free()
+	t.ok(hop[0] < 0.22 and bad < 12, "塌了的石阶，抬着的脚早一点顺着抬过冒出来的石头，不是碰到边才一格蹦起来", [hop, bad])
+	t.ok(deep[0] < 0.08, "塌了的石阶，抬着的脚不扎进石头", deep)
 
 
 ## 走着跑着下石阶，走到哪儿都能松手停住：后脚拖在身后，别翻到胯那么高。

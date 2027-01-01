@@ -14,6 +14,8 @@ const SOLE: float = 0.016            ## 脚放平，脚掌那根骨头离地多�
 const ARM: Vector2 = Vector2(-0.110, 0.113)                        ## 脚放平，踝骨在脚掌的后面多远、上面多高
 const INSIDE: float = 0.01           ## 脚离上一级的立面至少留多少
 const EDGE: float = 0.05             ## 脚掌离石棱至少留多少，不踩在棱上
+const SUNK: float = 0.14             ## 踩的那一处比路面那条线低了不止这么多，就是塌了的一级。第一章的石阶最多低这么多
+const EASE: float = 4.0              ## 塌了的石阶，脚抬起来、落下去前后各匀几格
 const STICK: float = 0.03            ## 换一级踩要能近出这么多才换，不然在两级中间来回变卦
 const SLIDE: float = 0.05            ## 已经踩着、却不在该踩的地方，一格最多挪多少
 const LET_GO: float = 0.35           ## 钉着的脚离它该在的地方这么远，就不钉了
@@ -51,6 +53,9 @@ var _spot: Array[Vector2] = [Vector2.INF, Vector2.INF]             # 踩着（�
 var _want: Array[float] = [INF, INF]           # 挑这一处的时候，照平地该踩在哪
 var _from: Array[Vector2] = [Vector2.INF, Vector2.INF]             # 上一步踩在哪
 var _down: Array[bool] = [false, false]
+var _step: Array[Vector4] = [Vector4.INF, Vector4.INF]             # 抬着的脚这一步从哪到哪；INF = 说不准
+var _humps: Array[PackedVector2Array] = [[], []]                   # 这一步半路上，哪些石头的角冒出了路面那条线
+var _broken: Array[bool] = [false, false]      # 这一步踩的、迈过的是不是塌了的石阶
 var _since: Array[int] = [99, 99]    # 抬起来几格了
 var _raise: Array[float] = [0.0, 0.0]          # 腿不够长，脚跟踮起来多少
 var _point: Array[float] = [0.0, 0.0]          # 脚尖跟着勾几成：抬着的整只脚一起勾，踩着的脚尖留在地上
@@ -110,7 +115,7 @@ func due(f: int, s: int) -> float:
 func near(root: Vector2) -> bool:
 	if ground != null and ground.stairs(root.x - NEAR, root.x + NEAR):
 		return true
-	if _low == 0.0 and _off[0].length() < 0.002 and _off[1].length() < 0.002:
+	if _low == 0.0 and maxf(_off[0].length(), _off[1].length()) < 0.002 and maxf(_calm[0], _calm[1]) == 0.0 and maxf(_raise[0], _raise[1]) < 0.01:
 		_was = Vector2.INF
 		return false
 	return ground != null
@@ -151,6 +156,7 @@ func fit(f: int, part: float, last: int, root: Vector2, face: int, on: bool, fee
 				a.reverse()
 	var moves: float = clampf(absf(way) / 0.02, 0.0, 1.0)
 	var behind: float = _over(root, -face * BEHIND).y - root.y          # 身后的路比脚底下高多少
+	var rough: bool = ground.stairs(root.x - NEAR, root.x + NEAR)
 	var roof: float = 0.0                # 两条腿要胯低到多少
 	if on and way != 0.0:
 		for k: int in range(0, AHEAD + 1, 2):
@@ -178,7 +184,7 @@ func fit(f: int, part: float, last: int, root: Vector2, face: int, on: bool, fee
 			if ground.height(x) < root.y - 0.06:
 				x -= signf(x - root.x) * NEARER * moves
 			var aim: Vector2 = _choose(x, face, _spot[s] if not _down[s] or stands else Vector2.INF, _over(root, _ahead(f, s, int(next), last, face, way * left)), leg, moves)
-			if _spot[s].distance_to(aim) >= LET_GO if stands and _down[s] else left >= 6.0 or absf(x - _want[s]) > SURE:          # 快落地了就认准那一处，不再改主意
+			if absf(_spot[s].x - aim.x) >= LET_GO if stands and _down[s] else left >= 6.0 or absf(x - _want[s]) > SURE:          # 快落地了就认准那一处，不再改主意
 				_spot[s] = aim
 				_want[s] = x
 		if not stands:                   # 从另一级迈过来的，脚放平了落，不是脚跟先着
@@ -189,7 +195,7 @@ func fit(f: int, part: float, last: int, root: Vector2, face: int, on: bool, fee
 		flats[s] = maxf(-bent, 0.0) * flat
 		var press: float = flat * smoothstep(0.0, 0.12, -bent)
 		var high: float = lerpf(ball.y, minf(ball.y, SOLE), press)
-		var down: bool = plain and not stands and when < 90.0 and (behind > 0.05 or _from[s] != Vector2.INF and _spot[s].y < _from[s].y - 0.02)
+		var down: bool = rough and plain and not stands and when < 90.0 and (behind > 0.05 or _from[s] != Vector2.INF and _spot[s].y < _from[s].y - 0.02)
 		_calm[s] = move_toward(_calm[s], CALM if down else 0.0, 0.09)                         # 走着跑着下石阶，后脚不往后甩那么高
 		high -= maxf(high - SOLE, 0.0) * _calm[s]
 		var trail: float = -ball.x * keep - TRAIL.x
@@ -217,8 +223,9 @@ func fit(f: int, part: float, last: int, root: Vector2, face: int, on: bool, fee
 		if not stands:
 			var went: float = maxf(_since[s] / 5.0, absf(balls[s].x - _from[s].x) / 0.12 if _from[s] != Vector2.INF else 1.0)
 			var to_go: float = maxf(left / 4.0, absf(balls[s].x - _spot[s].x) / 0.12) if when < 90.0 else 1.0
-			frees[s] = smoothstep(0.0, 1.0, minf(went, to_go))
-			balls[s].y += _clear(balls[s], arms[s], face) * frees[s]
+			_survey(s, when < 90.0)
+			frees[s] = smoothstep(0.0, 1.0, minf(_since[s], left) / EASE if _broken[s] else minf(went, to_go))
+			balls[s].y += _clear(s, balls[s], arms[s], face) * frees[s]
 			var under: float = ground.tread(balls[s].x).z
 			if when < 90.0 and under < _spot[s].y + 0.001:
 				balls[s].y = maxf(balls[s].y, under + SOLE)
@@ -256,7 +263,7 @@ func fit(f: int, part: float, last: int, root: Vector2, face: int, on: bool, fee
 			var far: float = ankles[s].distance_to(hip)
 			if far < least + 0.08:
 				var out: Vector2 = (ankles[s] - hip).normalized() * (least + 0.08 * exp((far - least - 0.08) / 0.08) - far) * _calm[s] / CALM
-				ankles[s] += out + Vector2(0.0, _clear(balls[s] + out, arms[s], face) * frees[s])          # 推开也别推进石头里
+				ankles[s] += out + Vector2(0.0, _clear(s, balls[s] + out, arms[s], face) * frees[s])          # 推开也别推进石头里
 	hips += root.y - body
 
 
@@ -324,9 +331,10 @@ func _choose(x: float, face: int, was: Vector2, there: Vector2, leg: Vector3, mo
 	var least: float = INF
 	var mid: Vector3 = ground.tread(x)
 	for t: Vector3 in [mid, ground.tread(mid.x - 0.01), ground.tread(mid.y + 0.01)]:
-		var from: float = t.x + _keep_off(t.z, ground.tread(t.x - 0.01).z, HEEL if face > 0 else TOE)
-		var to: float = t.y - _keep_off(t.z, ground.tread(t.y + 0.01).z, TOE if face > 0 else HEEL)
-		var p: Vector2 = Vector2(clampf(x, from, to) if from < to else (from + to) * 0.5, t.z)
+		var from: float = t.x + _keep_off(ground.tread(t.x + 0.01).z, ground.tread(t.x - 0.01).z, HEEL if face > 0 else TOE)
+		var to: float = t.y - _keep_off(ground.tread(t.y - 0.01).z, ground.tread(t.y + 0.01).z, TOE if face > 0 else HEEL)
+		var p: Vector2 = Vector2(clampf(x, from, to) if from < to else clampf((from + to) * 0.5, t.x + 0.01, t.y - 0.01), t.z)
+		p.y = ground.tread(p.x).z                                      # 石面自己是斜的，挪到哪儿就是哪儿的高低
 		var far: float = absf(p.x - x) - (STICK if absf(p.y - was.y) < 0.001 else 0.0)
 		far += STRETCH * (2.0 - moves) * maxf(-_room(p, there, leg, face, REACH * moves) - DEEP, 0.0)
 		if far < least:
@@ -343,10 +351,50 @@ func _keep_off(z: float, other: float, part_: float) -> float:
 
 
 ## 抬着的脚要再抬高多少，才不磕着石棱。
-func _clear(ball: Vector2, arm: Vector2, face: int) -> float:
+func _clear(s: int, ball: Vector2, arm: Vector2, face: int) -> float:
 	var turn: float = -arm.angle_to(ARM)
 	var out: float = 0.0
 	for p: Vector2 in [Vector2(0.0, -SOLE), Vector2(-HEEL, -SOLE), Vector2(TOE, -SOLE)]:
 		var q: Vector2 = p.rotated(turn)
-		out = maxf(out, ground.height(ball.x + face * q.x) - ball.y - q.y)
+		var x: float = ball.x + face * q.x
+		out = maxf(out, maxf(ground.height(x), _hump(s, x, face * q.x)) - ball.y - q.y)
 	return out
+
+
+## 这一步从哪迈到哪变了，就把半路上冒出路面那条线的石头角重找一遍。第一章的石阶都合着线，一个也没有。
+func _survey(s: int, known: bool) -> void:
+	var step: Vector4 = Vector4(_from[s].x, _from[s].y, _spot[s].x, _spot[s].y) if known and _from[s] != Vector2.INF else Vector4.INF
+	if step == _step[s]:
+		return
+	_step[s] = step
+	_humps[s] = PackedVector2Array()
+	_broken[s] = false
+	if step == Vector4.INF:
+		return
+	var x: float = minf(step.x, step.z) - HEEL
+	var end: float = maxf(step.x, step.z) + HEEL
+	while x < end:
+		var t: Vector3 = ground.tread(x)
+		if t.y <= x:                         # 两块石头当中空着，问到的是左边那一块
+			x += 0.05
+			continue
+		for e: float in [maxf(t.x + 0.001, x), minf(t.y - 0.001, end)]:
+			var z: float = ground.tread(e).z
+			if z > ground.height(e) + 0.01:
+				_humps[s].append(Vector2(e, z))
+		x = t.y + 0.01
+	_broken[s] = not _humps[s].is_empty() or ground.height(step.x) - step.y > SUNK or ground.height(step.z) - step.w > SUNK
+
+
+## 抬着的脚上，离脚掌 by 米的那一点到了 x，要越过冒出来的石头最低得多高：从抬脚的地方一条直线拉到石头角上，再一条直线拉到落脚的地方。
+func _hump(s: int, x: float, by: float) -> float:
+	if _step[s] == Vector4.INF:
+		return ground.tread(x).z
+	var out: float = -INF
+	var a: Vector2 = Vector2(_step[s].x + by, _step[s].y)
+	var b: Vector2 = Vector2(_step[s].z + by, _step[s].w)
+	for c: Vector2 in _humps[s]:
+		if (c.x - a.x) * (b.x - c.x) > 0.0:
+			var from: Vector2 = a if (x - c.x) * (b.x - a.x) < 0.0 else b
+			out = maxf(out, lerpf(from.y, c.y, clampf((x - from.x) / (c.x - from.x), 0.0, 1.0)))
+	return maxf(out, ground.tread(clampf(x, minf(a.x, b.x), maxf(a.x, b.x))).z) if out > -INF else out
