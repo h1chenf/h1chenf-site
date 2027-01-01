@@ -5,6 +5,7 @@ extends RefCounted
 ## --job=cut      照 main 换房间的那几步一步一步来，每步几毫秒，还现编了几份着色器；五间来回走三趟，看头一趟和后来差多少
 ## --job=stand    五间各站住量一遍，两个档都量；贴着石头脚的薄雾，五处取平均跟只量一处来回换着各量几遍；再把每一类东西单独藏起来，看各花多少。
 ##                --look=zc_far,zc_shore 名字这么开头的一件一件藏，看新摆的贵不贵；薄雾量过了，带着它就不再比
+##                --plain 只站住量，不拆开看哪样贵：五间两个档一分钟。--rooms=edge,shore 只量这几间
 ## --job=break    在残石古亭里碎开几回：平时一张画多少，碎的那一格多拍的那张身影多少，片子飞着的时候多少；头一回那一格整帧停多久
 ## --job=leave    刚换完房间马上关：关得掉没有（进程走没走，外头看）。--frames=N 换完再画几张才关
 ## 都写进 --out 底下的 .txt（给人看）和 .json（原始的数）。--quick 云端试跑用，数不作准。
@@ -329,9 +330,10 @@ func _stand() -> void:
 					_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
 				if m.args.has("look"):
 					await _pieces(id, t, q[1], v.x, m.args["look"].split(","))
-			if not m.args.has("look"):
-				await _fog(id, t, again)
-			await _groups(id, t)
+			if not m.args.has("plain"):
+				if not m.args.has("look"):
+					await _fog(id, t, again)
+				await _groups(id, t)
 			look.rush(false)
 		say.append("  显存 %d MB" % (_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576))
 
