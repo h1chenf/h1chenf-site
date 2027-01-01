@@ -79,6 +79,11 @@ if __name__ == '__main__':
                 c = core(s, p)
                 if c:
                     m = with_core(dict(w, f=g), c, p.get('shift', [0, 0, 0])); g = m.pop('f'); w = m
+            if p.get('veil') and len(cut) == 2:                  # 石板缝通到底的路，底下竖几排挡光的薄片（core.py 的 veil）
+                from core import veil, with_core
+                c = veil(dict(w, f=g), 13 if p['veil'] is True else p['veil'])
+                if len(c[1]):
+                    m = with_core(dict(w, f=g), c, [0, 0, 0], (0, 0, -1)); g = m.pop('f'); w = m
             if p.get('straw') and len(cut) == 2:                 # 稻茬这类几毫米粗的，烘完了再一根一根长出来（straw.py）
                 from straw import add
                 m = add(s, dict(w, f=g), parts, size, o.fine, p.get('shift', [0, 0, 0])); g = m.pop('f'); w = m
@@ -100,6 +105,9 @@ if __name__ == '__main__':
         from quiet import quiet, keep
         keep(o.set, o.out)
         quiet(o.set, o.out, o.out, S['quiet'])
+    for q in S.get('press', ()):                                              # 看过照片又补压的几处，重烘照着再压一道（路和桥的 sets/ways.py 末尾有例子）
+        from quiet import quiet
+        quiet(o.set, o.out, o.out, **q)
     for name, m in out:
         size_m = m['v'].max(0) - m['v'].min(0)
         print('    %s　%d 个三角　宽 %.2f 高 %.2f 厚 %.2f 米' % (name, len(m['f']), *size_m))

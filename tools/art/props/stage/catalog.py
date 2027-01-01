@@ -9,7 +9,7 @@ import argparse, json, os, struct, subprocess, sys, hashlib, math
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
-from catalog_list import PAGES, LIST
+from catalog_list import PAGES, LIST, SHORT
 import alike
 
 here = os.path.dirname(os.path.abspath(__file__)); sys.path.append(os.path.dirname(here))
@@ -30,8 +30,8 @@ BACK, INK, DIM = (24, 24, 24), (222, 222, 222), (150, 150, 150)
 
 # 怎么穿：照技术美术的 taper/rooms/film/dress.gd 抄的，房间里、看样台里、这儿是同一身
 WET = {'zc_brow': 0.6, 'zc_cliff': 0.6, 'zc_cliff_h': 0.5, 'zc_fall_a': 0.6, 'zc_fall_b': 0.6, 'zc_rise': 0.6, 'zc_drop': 0.6, 'zc_lean': 0.6, 'zc_shore': 0.6, 'zc_toe': 0.6, 'zc_mouth': 0.5, 'zc_far': 0.6, 'zc_back': 0.4, 'zc_under': 0.6, 'zc_mud': 0.6,
-       'zc_cavewall': 0.6, 'zc_column': 0.6, 'zc_drip': 0.6, 'zc_mite': 0.6, 'zc_rim': 0.6, 'zc_roof': 0.6, 'zc_skylight': 0.6, 'zc_well': 0.6,
-       'zc_road': 0.5, 'zc_dirt': 0.5, 'zc_step': 0.5, 'zc_stair': 0.5, 'zc_slab': 0.5, 'zc_hop': 0.5, 'zc_log': 0.5, 'zc_beam': 0.5, 'zc_verge': 0.5, 'zc_book': 0.0, 'zc_blade': 0.0}
+       'zc_cavewall': 0.6, 'zc_cavewall_flake': 0.35, 'zc_cavewall_flute': 0.35, 'zc_cavewall_post': 0.35, 'zc_cavewall_socket': 0.35, 'zc_cavefloor': 0.25, 'zc_column': 0.6, 'zc_drip': 0.6, 'zc_mite': 0.6, 'zc_rim': 0.6, 'zc_roof': 0.6, 'zc_skylight': 0.6, 'zc_well': 0.6,
+       'zc_road': 0.5, 'zc_dirt': 0.5, 'zc_step': 0.5, 'zc_stair': 0.5, 'zc_slab': 0.5, 'zc_hop': 0.5, 'zc_log': 0.5, 'zc_beam': 0.5, 'zc_verge': 0.5, 'zc_pave': 0.5, 'zc_brink': 0.5, 'zc_pier': 0.5, 'zc_inner': 0.5, 'zc_foot': 0.5, 'zc_book': 0.0, 'zc_blade': 0.0}
 ROPE = ('zc_sling', 'zc_ladder', 'zc_gallery', 'zc_fence', 'zc_shaft')
 GREEN = {k: 1.0 for k in ('zc_calamus', 'zc_dock_a', 'zc_float', 'zc_litter', 'zc_reed', 'zc_rush', 'zc_sward', 'zc_teasel', 'zc_thistle', 'zc_umbel')} | {'zc_typha': 0.8, 'zc_fern': 0.6, 'zc_lotus': 0.35}
 
@@ -86,7 +86,9 @@ class Cell:
             for mn, v in glb(s).items():
                 if mn.endswith(('_shell', '_drop')) or (p and not mn.endswith(p)): continue
                 pts.append(v + np.array(at))
+            if len(self.parts) == 1: alone = len(pts)
         v = np.concatenate(pts) + np.array([0, up, 0]); v = v[v[:, 1] > -0.015]; self.up = up
+        u = v if not h.get('base') else np.concatenate(pts[:alone]) + np.array([0, up, 0]); u = u[u[:, 1] > -0.015]; lo, hi = u.min(0), u.max(0)      # also 里的只是垫在底下的：多大、凑近那条照哪儿，都只看这一件自己
         self.lo, self.hi = v.min(0), v.max(0); self.w = self.hi[0] - self.lo[0]; self.h = self.hi[1] - max(self.lo[1], 0) if self.lo[1] > 0.05 else self.hi[1]
         z = v[:, 2] - 0.5 * (self.lo[2] + self.hi[2]); far = EYE[2] * (2.0 if h.get('quarter') else 1.0); y = EYE[1] + (v[:, 1] - EYE[1]) * far / (far - z); self.top, self.dip = float(y.max()), max(0.0, float(-y.min()))      # 近的那头显得大一圈，照镜头投一遍再量
         self.near = max(self.w, self.h) < 1.05; self.under = bool(h.get('under')); self.spot = h.get('spot'); self.inset = 0
@@ -94,15 +96,23 @@ class Cell:
         if os.path.exists(lib + '_far.glb'): note.append('远处用 _far')
         if os.path.exists(lib + '_tuft.glb'): note.append('草另有 _tuft')
         self.note = '，'.join(note); size = lambda q: ('%.2f' if q < 1 else '%.1f') % q
-        self.lines = [('%d　%s' % (n, title), mid, INK), (name, small, (188, 188, 188)), ('宽 %s 高 %s 米' % (size(self.w), size(self.h)) + ('　' + self.note if self.note else ''), tiny, DIM)]
+        self.lines = [('%d　%s' % (n, title), mid, INK), (name, small, (188, 188, 188)), ('宽 %s 高 %s 米' % (size(hi[0] - lo[0]), size(hi[1] - lo[1] if h.get('base') else self.h)) + ('　' + self.note if self.note else ''), tiny, DIM)]
         self.need = self.w + (0.5 if self.under else 1.32)                       # 照米算，这一格最少多宽
         self.text = max(f.getlength(t) for t, f, _ in self.lines) + 8
+        self.tip = math.radians(h.get('tip', 0))                                  # 平躺在地上的件：底下另加一条，凑近、俯着几度看
+        if self.tip:
+            self.far = max(2.2 * (hi[0] - lo[0]), 3.2 * (hi[2] - lo[2])); self.mid = 0.5 * (lo + hi); self.axes = np.array([[1, 0, 0], [0, math.cos(self.tip), -math.sin(self.tip)], [0, math.sin(self.tip), math.cos(self.tip)]])
+            q = (u - self.mid) @ self.axes.T; q = q[:, :2] * (self.far / (self.far - q[:, 2]))[:, None]; m = 0.35 if h.get('base') else 0.0; self.a, self.b = q.min(0) - m, q.max(0) + m          # 投到镜头里，左右上下各到哪儿（米）
 
     def least(self, tall):
         w = self.need * self.px
         if self.near: self.zoom = min(10.0, 0.74 * tall / (max(self.h, 0.02) * PX), 300 / (self.w * PX)); self.inset = int(max(150, self.w * PX * self.zoom + 44)); w += self.inset
         elif self.spot: self.zoom, self.inset = 3.3, 300; w += self.inset
-        return max(w, self.text)
+        return max(w, self.text, 750 if self.tip else 0)                          # 带那一条的，一行最多三件，不然细处看不见
+
+    def lower(self, w):
+        """底下那一条：一米多少像素、多高"""
+        px = min(2.2 * PX, (w - 28) / (self.b[0] - self.a[0])); return px, math.ceil((self.b[1] - self.a[1]) * px) + 26
 
 
 def rows(cells):
@@ -110,7 +120,7 @@ def rows(cells):
     height = lambda r: sum(tall(r))
     out, left = [], list(cells)
     while left:
-        n = next((i for i, c in enumerate(left) if (c.px > 60) != (left[0].px > 60)), len(left)); t, left = left[:n], left[n:]; best = [(0, 0.0, 0)] + [None] * n
+        kind = lambda c: (c.px > 60, bool(c.tip)); n = next((i for i, c in enumerate(left) if kind(c) != kind(left[0])), len(left)); t, left = left[:n], left[n:]; best = [(0, 0.0, 0)] + [None] * n
         for j in range(1, n + 1):
             for i in range(j - 1, -1, -1):
                 r = t[i:j]; over = sum(c.least(height(r)) for c in r) + GAP * (len(r) - 1) - (W - 2 * EDGE)
@@ -128,7 +138,7 @@ def tall(r):
     return max(max(1.95 * c.px, c.top * c.px + (0.16 * c.px if c.px > 40 else 16)) for c in r), max(max(0.30 if c.px > 60 else 0.42, c.dip + 0.06) * c.px for c in r)
 
 
-def shots(c, w, h, down):
+def shots(c, w, h, down, under=0):
     """一格拍哪几张。人和件并排，件的前后正中放在 z = 0，那儿的一米正好是尺上的一米"""
     px = c.px; high = h / px; low = down / px; wide = (w - c.inset) / px; back = 2.0 if c.how.get('quarter') else 1.0
     zc = 0.5 * (c.lo[2] + c.hi[2]); room = max(0.0, wide - c.need)
@@ -142,6 +152,9 @@ def shots(c, w, h, down):
         z = c.zoom * PX; mid_ = np.array([x + c.spot[0], c.up + c.spot[1], 0.0]) if c.spot else np.array([x + 0.5 * (c.lo[0] + c.hi[0]), 0.5 * (max(c.lo[1], 0) + c.hi[1]), 0.0]); tilt = math.atan2(EYE[1] - 0.3, EYE[2]); e = mid_ + 9.07 * np.array([0, math.sin(tilt), math.cos(tilt)]); t = h / z; mid_[1] += 0 if c.spot else 0.025 * t      # 上头让出写“放大几倍”的地方
         near = dict(eye=[float(q) for q in e], look=[float(q) for q in mid_], open=t / 9.07, size=[c.inset - 4, h])
         out += [dict(near, name=c.name + '.near')] + ([] if c.spot else [dict(near, name=c.name + '.nearblack', black=True, floor=True)])
+    if c.tip:
+        k, _ = c.lower(w); o2 = 0.5 * (c.a + c.b); m = c.mid + [x, 0, -zc] + o2 @ c.axes[:2]; e = m + c.far * c.axes[2]                            # 上头 items 的 at 已经带了 up，c.mid 里也带了
+        out.append(dict(name=c.name + '.low', eye=[float(q) for q in e], look=[float(q) for q in m], open=under / k / c.far, size=[int(round(wide * px)) + c.inset, under]))
     c.base = h - low * px                                                      # 涂黑那张里地面在第几行
     return dict(name=c.name, items=items, shots=out)
 
@@ -217,10 +230,11 @@ def whole(book):
     P = Image.new('RGB', (W, HEAD + lines * bh + EDGE), BACK); d = ImageDraw.Draw(P); f = ImageFont.truetype(FONT, 17); g = ImageFont.truetype(FONT, 15)
     d.text((EDGE, 17), '全部影子：想要什么形状，先在这儿找', font=big, fill=INK); t = '放到一样大了，真大小看各页。左上角是第几页、第几号；名字前头都省了 zc_'; d.text((W - EDGE - small.getlength(t), 32), t, font=small, fill=DIM)
     for i, (file, title, c, k) in enumerate(every):
-        x, y = EDGE + i % n * bw, HEAD + i // n * bh; m, _, _ = black(c); s = min((bw - 18) / m.shape[1], (bh - 50) / m.shape[0]); q = Image.fromarray((255 * m).astype(np.uint8)).resize((max(1, round(m.shape[1] * s)), max(1, round(m.shape[0] * s))), Image.LANCZOS)
-        tone = (166, 166, 166) if k % 2 else (142, 142, 142); d.rectangle([x, y, x + bw - 1, y + bh - 3], fill=tone); P.paste((6, 6, 6), (round(x + (bw - q.width) / 2), round(y + bh - 26 - q.height)), q)
+        x, y = EDGE + i % n * bw, HEAD + i // n * bh; tone = (166, 166, 166) if k % 2 else (142, 142, 142); d.rectangle([x, y, x + bw - 1, y + bh - 3], fill=tone)
+        if c.tip: q = Image.open('%s/%s.low.png' % (stash, c.name)).convert('RGB'); s = min((bw - 8) / q.width, (bh - 52) / q.height); q = q.resize((round(q.width * s), round(q.height * s)), Image.LANCZOS); P.paste(q, (round(x + (bw - q.width) / 2), round(y + bh - 26 - q.height)))          # 平躺的件涂黑了都是一条，放凑近看的那张
+        else: m, _, _ = black(c); s = min((bw - 18) / m.shape[1], (bh - 50) / m.shape[0]); q = Image.fromarray((255 * m).astype(np.uint8)).resize((max(1, round(m.shape[1] * s)), max(1, round(m.shape[0] * s))), Image.LANCZOS); P.paste((6, 6, 6), (round(x + (bw - q.width) / 2), round(y + bh - 26 - q.height)), q)
         d.text((x + 6, y + 3), '%s·%d' % (file[:2], c.n), font=f, fill=(40, 40, 40)); t = c.name[3:]; e = g if g.getlength(t) < bw - 8 else ImageFont.truetype(FONT, 12); d.text((x + (bw - e.getlength(t)) / 2, y + bh - 23), t, font=e, fill=(20, 20, 20))
-        if c.n == 1: t = file.split('_', 1)[1]; d.text((x + bw - 6 - f.getlength(t), y + 3), t, font=f, fill=(20, 20, 20))
+        if c.n == 1: t = SHORT.get(file[:2], file.split('_', 1)[1]); d.text((x + bw - 6 - f.getlength(t), y + 3), t, font=f, fill=(20, 20, 20))
     P.save(o.out + '/00_全部影子.jpg', quality=92); print('00_全部影子', P.size)
     alike.save(o.out + '/影子.npz', [(c.name, c.title, '%s·%d' % (file[:2], c.n), c.w, c.h, black(c)[0] > 0.5) for file, _, c, _ in every])       # 给 alike.py 比撞没撞用
 
@@ -248,35 +262,37 @@ def main():
         if want and file not in want: continue
         cells = [Cell(i + 1, *t) for i, t in enumerate(items)]; page = []
         for r, h in rows(cells):
-            need = [c.least(h) for c in r]; spare = W - 2 * EDGE - GAP * (len(r) - 1) - sum(need); each = max(0, min(spare / len(r), 230)); line = []
+            need = [c.least(h) for c in r]; spare = W - 2 * EDGE - GAP * (len(r) - 1) - sum(need); each = max(0, min(spare / len(r), 430 if r[0].tip else 230)); line = []; under = max([c.lower(int(w + each))[1] for c, w in zip(r, need) if c.tip], default=0)
             for c, w in zip(r, need):
-                w = int(w + each); q = shots(c, w, h, tall(r)[1]); k = key(q); f = '%s/%s.key' % (stash, c.name)
+                w = int(w + each); q = shots(c, w, h, tall(r)[1], under); k = key(q); f = '%s/%s.key' % (stash, c.name)
                 if o.one and c.name not in o.one.split(','): pass
                 elif o.again or not os.path.exists(f) or open(f).read() != k: todo.append((q, k))
                 line.append((c, w))
-            page.append((line, h))
+            page.append((line, h, under + 6 if under else 0))
         book.append((file, title, cells, page))
     if o.plan:
-        for file, title, cells, page in book: print(file, '%d 格　图高 %d' % (len(cells), HEAD + sum(h + LAB for _, h in page)), ' / '.join('%d高：' % h + ' '.join('%s%d' % (c.name[3:], w) for c, w in line) for line, h in page))
+        for file, title, cells, page in book: print(file, '%d 格　图高 %d' % (len(cells), HEAD + sum(h + u + LAB for _, h, u in page)), ' / '.join('%d%s高：' % (h, '+%d' % u if u else '') + ' '.join('%s%d' % (c.name[3:], w) for c, w in line) for line, h, u in page))
         return
     if todo and not o.no_shoot: print('要拍 %d 格' % len(todo), flush=True); shoot(todo)
     log = {}
     for file, title, cells, page in book:
         if o.one: continue
-        S_, s = strip(cells); H_ = HEAD + sum(h + LAB for _, h in page) + 46 + S_.height + EDGE; P = Image.new('RGB', (W, H_), BACK); d = ImageDraw.Draw(P); y = HEAD
+        up = [c for c in cells if not c.tip]; S_, s = strip(up) if up else (None, 0); H_ = HEAD + sum(h + u + LAB for _, h, u in page) + (46 + S_.height if up else 0) + EDGE; P = Image.new('RGB', (W, H_), BACK); d = ImageDraw.Draw(P); y = HEAD
         d.text((EDGE, 17), title, font=big, fill=INK); half = any(c.px < 60 for c in cells); full = any(c.px > 60 for c in cells)
         for t, yy in [('格子里的人 1.75 米。' + ('一米 103 个像素，就是平时镜头里那么大' if full else '') + ('；' if half and full else '') + ('写着“缩了一半”的一米 51 个像素' if half else ''), 14), ('每件多少面、放哪儿、怎么摆，看 清单/%s.md' % LIST[file[:2]], 41)]: d.text((W - EDGE - tiny.getlength(t), yy), t, font=tiny, fill=DIM)
-        for line, h in page:
+        for line, h, u in page:
             x = EDGE
             for c, w in line:
                 f = '%s/%s' % (stash, c.name); im = Image.open(f + '.png').convert('RGB'); P.paste(im, (x, y))
                 if c.inset: q = Image.open(f + '.near.png').convert('RGB'); P.paste(q, (x + w - q.width, y)); d.text((x + w - q.width + 8, y + 6), '放大 %s 倍' % ('%.1f' % c.zoom).rstrip('0').rstrip('.'), font=tiny, fill=(235, 235, 235), stroke_width=3, stroke_fill=(20, 20, 20))
                 if c.px < 60: d.text((x + 8, y + 6), '缩了一半' if c.px > 40 else '缩到四分之一', font=tiny, fill=(235, 235, 235), stroke_width=3, stroke_fill=(20, 20, 20))
-                yy = y + h + 5
+                if c.tip: P.paste(Image.open(f + '.low.png').convert('RGB'), (x, y + h + 6)); d.text((x + 8, y + h + 12), '凑近，俯着 %d 度看' % round(math.degrees(c.tip)), font=tiny, fill=(235, 235, 235), stroke_width=3, stroke_fill=(20, 20, 20))
+                yy = y + h + u + 5
                 for t, ft, col in c.lines: d.text((x + 2, yy), t, font=ft, fill=col); yy += ft.size + 5
                 x += w + GAP; log[c.name] = dict(页=file, 号=c.n, 叫=c.title, **bright(c))
-            y += h + LAB
-        d.text((EDGE, y + 10), '涂黑排在一起：同一把尺，一米 %d 个像素，号码跟上头对着' % round(s), font=small, fill=INK); P.paste(S_, (EDGE, y + 46)); P.save('%s/%s.jpg' % (o.out, file), quality=92); print(file, P.size)
+            y += h + u + LAB
+        if up: d.text((EDGE, y + 10), '涂黑排在一起：同一把尺，一米 %d 个像素，号码跟上头对着' % round(s), font=small, fill=INK); P.paste(S_, (EDGE, y + 46))
+        P.save('%s/%s.jpg' % (o.out, file), quality=92); print(file, P.size)
     if log and not want: whole(book)
     if left(): print('库里有、总图里还没排：' + ' '.join(left()) + '，在 catalog_list.py 那一页的末尾添一行（别插在中间，号码会全变）')
     if log:
