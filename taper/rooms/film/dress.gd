@@ -10,6 +10,7 @@ extends RefCounted
 const PLAIN: Dictionary = {"wet": 0.45}
 const ROCK: Dictionary = {"wet": 0.6, "grain_bump": 0.7, "grain_tone": 0.55}          # 崖身、水岸：大片的石头，近看靠细粒
 const CAVE: Dictionary = {"wet": 0.6, "grain_bump": 0.6, "grain_tone": 0.5}
+const DRY: Dictionary = {"wet": 0.35, "grain_bump": 0.6, "grain_tone": 0.5}
 const WAY: Dictionary = {"wet": 0.5}
 const GREEN: Dictionary = {"as": "plant", "wet": 0.35, "sway": 1.0, "shadow": false}
 const TUFT: Dictionary = {"as": "leaf", "wet": 0.5, "shadow": false}
@@ -24,9 +25,11 @@ const KINDS: Dictionary[String, Dictionary] = {
 	"zc_shore_b": {"wet": 0.6}, "zc_mud": {"wet": 0.6},
 	# 洞口和地底
 	"zc_cavewall": CAVE, "zc_column": CAVE, "zc_drip": CAVE, "zc_mite": CAVE, "zc_rim": CAVE, "zc_roof": CAVE, "zc_skylight": CAVE, "zc_well": CAVE,
+	# 洞里水退干的那几屏：地和这四面壁只在那儿摆过，都比别处干
+	"zc_cavefloor": {"wet": 0.25, "grain_bump": 0.6, "grain_tone": 0.5}, "zc_cavewall_flake": DRY, "zc_cavewall_flute": DRY, "zc_cavewall_post": DRY, "zc_cavewall_socket": DRY,
 	# 路和独木桥；吊桥、栈道、梯子、栏杆、废梯井
 	"zc_road": WAY, "zc_dirt": WAY, "zc_step": WAY, "zc_stair": WAY, "zc_slab": WAY, "zc_hop": WAY, "zc_log": WAY, "zc_beam": WAY, "zc_verge": WAY,
-	"zc_pave": WAY, "zc_brink": WAY, "zc_pier": WAY, "zc_inner": WAY,
+	"zc_pave": WAY, "zc_brink": WAY, "zc_pier": WAY, "zc_inner": WAY, "zc_foot": WAY,
 	"zc_sling": ROPE, "zc_sling8": {"as": "rope", "wet": 0.45, "much": 1.5}, "zc_ladder": ROPE, "zc_gallery": ROPE, "zc_fence": ROPE, "zc_shaft": ROPE,
 	# 灯和家什
 	"zc_lamp_lash": {"wet": 0.45, "shadow": false}, "zc_lamp_post": {"wet": 0.45, "lift": 0.6}, "zc_book": {"wet": 0.0}, "zc_blade": {"wet": 0.0},

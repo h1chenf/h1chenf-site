@@ -41,7 +41,8 @@ func run(t: Node) -> void:
 	t.ok(how.call("zc_reed_a_far")["near"] == 0.0 and not how.call("zc_reed_a").has("near") and not how.call("zc_reed_a")["shadow"], "远处的芦苇不画水往下淌，草木都不投影子")
 	t.ok(how.call("zc_sling8")["much"] == 1.5 and how.call("zc_sling16")["as"] == "rope" and how.call("zc_fence_edge")["as"] == "rope" and how.call("zc_shaft_ladder")["as"] == "rope", "吊桥、栏杆、废梯井的绳头跟着风飘，藤网桥更爱动")
 	t.ok(how.call("zc_fall_a").has("grain_bump") and not how.call("zc_fallen_snag").has("grain_bump") and how.call("zc_well_wall_a")["grain_bump"] == 0.6 and how.call("zc_stair_worn_low")["wet"] == 0.5, "塌石、井壁有石头的细粒，倒树没有；长石阶照路穿")
-	t.ok(["zc_pave_cleft", "zc_brink_row", "zc_pier_stub", "zc_inner_turf"].all(func(n: String) -> bool: return how.call(n) == how.call("zc_road_a")), "石板路、崖边、石墩、路里头那半边，都照路穿")
+	t.ok(["zc_pave_cleft", "zc_brink_row", "zc_pier_stub", "zc_inner_turf", "zc_foot_mud"].all(func(n: String) -> bool: return how.call(n) == how.call("zc_road_a")), "石板路、崖边、石墩、路里头那半边、路脚坡，都照路穿")
+	t.ok(how.call("zc_cavefloor_rise")["wet"] == 0.25 and how.call("zc_cavewall_post")["wet"] == 0.35 and how.call("zc_cavewall_scoop")["wet"] == 0.6, "洞里水退干的地和壁，比别的洞壁干")
 	var tub: Array[MeshInstance3D] = []
 	for q: Array in [[kit.S_UV, 1.0, -1.0], [kit.S_UV, 1.0, 3.0], [kit.S_UV, 0.0, -1.0], [kit.S_PLANT, 0.0, 3.0], [kit.S_ROPE, 1.0, -1.0]]:          # [着色器, 是不是自家的, 比水面高多少]
 		var box: MeshInstance3D = MeshInstance3D.new()
