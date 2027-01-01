@@ -14,6 +14,8 @@ WET = [('slab', 3.6, 2.8), ('shard', 8, 11.93), ('tufa', 5, 23.21), ('weir', 5.6
        ('halves', 4.8, 107.4), ('delta', 6, 120.22), ('crib', 4.6, 130.0), ('rocks', 4.4, 137.98), ('ledge', 4.4, 146.05), ('lintel', 5.2, 156.07), ('mire', 5.4, 162.69), ('grit', 8, 174.3), ('road', 5.2, 181.65), ('clod', 5, 191.02),
        ('spur', 4.8, 197.0), ('pier', 5.6, 205.59), ('silt', 8, 215.59), ('wash', 4, 228.3), ('wall', 4.2, 232.9)]
 DRY = 'path rut terrace calm karst field sink bend drain drift weir furrow block pool lane hewn planks gully shelf wallow footing rill fan skid slip edge ditch yard steps dyke'.split()
+# 路脚坡：从旱地爬上来接住路沿的三件，叠在旱地上头，一屏一处，隔的远近不一样，要有来由（主美 01-01 定的）：乱石在石板叫人撬走的底下，草皮在长草的泥路边，泥坡在水沟口边上
+FEET = [('rubble', 4.8, 58.0), ('sod', 4.7, 90.3), ('mud', 4.6, 176.2)]
 LONG = 4 * len(ROAD); R = random.Random(20); STEP = 17.0; N = int(LONG / STEP + 0.99)
 SHOW = [4 * i for i, n in enumerate(STONE) if n.isupper()] + [4 * ROAD.index('zc_dirt_' + n) for n in ('gully', 'split', 'span')]
 hide = sum(max(0.0, min(x + w / 2, s + 3.7) - max(x - w / 2, s + 0.3)) for _, w, x in WET for s in SHOW)
@@ -26,7 +28,7 @@ for kind in ('wet', 'dry'):
         c = 9.4 + STEP * j; row = []
         for i in range(int((c - 14) // 4), int((c + 14) // 4) + 1): row.append([road(i + turn), round(4 * i + 2 - c, 3), 0])
         if kind == 'wet': row += [['zc_brink_' + n, round(bx - c, 3), 0] for n, w, bx in WET if abs(bx - c) < 9.6 + w / 2]
-        else: row += [['zc_verge_' + DRY[i % len(DRY)], round(8 * i + 4 - c, 3), 0] for i in range(int((c - 14) // 8), int((c + 14) // 8) + 1)]
+        else: row += [['zc_verge_' + DRY[i % len(DRY)], round(8 * i + 4 - c, 3), 0] for i in range(int((c - 14) // 8), int((c + 14) // 8) + 1)] + [['zc_foot_' + n, round(x - c, 3), 0] for n, w, x in FEET if abs(x - c) < 9.6 + w / 2]
         name = 'strip_%s_%02d' % (kind, j + 1)
         land = {'tex': '@STOCK@/tex', 'path': False, 'bank': False, 'back': False}; land.update({'water': -0.31, 'water_z': [1.02, 18.0]} if kind == 'wet' else {'water': -0.95, 'water_z': [-60, -3]})
         json.dump({'land': land, 'bed': {'line': '-20,0 20,0', 'gaps': [], 'water': -0.95, 'x': [-20, 20], 'bare': True}, 'dress': {'back': 38, 'front': 0, 'stones': 0, 'seed': 300 + j, 'span': [-20, 20]}, 'row': row,

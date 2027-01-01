@@ -35,9 +35,9 @@ def pave(src, faces=10000, front=1.62, low=-0.66, **k):            # 平路，�
 
 
 SETS = {
-    'zc_foot_mud': dict(size=2048, rays=8, calm=True, quiet=4.6, pieces=[foot('foot_mud', 12000, 4.8, 4.00, straw=True)]),          # 路脚坡三样：泥坡、乱石、草皮
-    'zc_foot_rubble': dict(size=2048, rays=8, calm=True, quiet=4.6, pieces=[foot('foot_rubble', 15000, 4.6, 3.90)]),
-    'zc_foot_sod': dict(size=2048, rays=8, calm=True, quiet=4.6, pieces=[foot('foot_sod', 11000, 4.8, 3.80, straw=True, window={0: (0.0, 4.8), 1: (-1.00, 0.155), 2: (0.62, 3.80)})]),
+    'zc_foot_mud': dict(size=2048, rays=8, calm=True, quiet=4.0, pieces=[foot('foot_mud', 12000, 4.8, 4.00, straw=True)]),          # 路脚坡三样：泥坡、乱石、草皮
+    'zc_foot_rubble': dict(size=2048, rays=8, calm=True, quiet=4.3, pieces=[foot('foot_rubble', 15000, 4.6, 3.90)]),
+    'zc_foot_sod': dict(size=2048, rays=8, calm=True, quiet=4.0, pieces=[foot('foot_sod', 11000, 4.8, 3.80, straw=True, window={0: (0.0, 4.8), 1: (-1.00, 0.155), 2: (0.62, 3.80)})]),
     'zc_inner_still': dict(size=2048, rays=6, calm=True, pieces=[inner('inner_still')]),
     'zc_inner_pool': dict(size=2048, rays=6, calm=True, pieces=[inner('inner_pool')]),
     'zc_inner_ledge': dict(size=2048, rays=6, calm=True, pieces=[inner('inner_ledge')]),
@@ -260,7 +260,8 @@ SETS = {
 # under 是走的面往下几米起才压，spot 是 x、z、半径，都是件自己的坐标。
 LIP = [(round(-1.92 + 0.32 * i, 2), 0.86, 0.22) for i in range(13)]            # 泥路的路沿，从左到右一溜
 PRESS = {
-    'zc_pave_cut': [dict(under=-0.10, cap=4.2)], 'zc_pave_crag': [dict(under=-0.03, cap=4.2)],
+    'zc_pave_cut': [dict(under=-0.10, cap=4.2)], 'zc_pave_crag': [dict(under=-0.03, cap=4.2),          # 腰上横着的一条像枯枝、右边垂下来的一条像挂了根线，压没了
+                     dict(under=-0.235, cap=0.6, spot=[(-0.95, 1.30, 0.22), (-0.65, 1.25, 0.26), (-0.40, 1.42, 0.16)]), dict(under=-0.15, cap=0.6, spot=[(1.38, 1.06, 0.13), (1.46, 1.26, 0.15)])],
     'zc_pave_down': [dict(under=-0.10, cap=4.2), dict(spot=[(0.55, 0.22, 0.62)], pale=0.105, cap=5.0)],
     'zc_pave_two': [dict(under=-0.03, cap=4.4), dict(spot=[(0.18, 0.98, 0.20), (-0.22, 0.98, 0.14), (0.46, 0.98, 0.14), (-0.44, 0.98, 0.14), (0.88, 0.98, 0.14)], cap=3.6)],
     **{'zc_pave_' + n: [dict(under=-0.03, cap=4.4)] for n in 'bite brace cob drum fall flake hang hole jut log long mill pair pier pull rag rock sag shard slant spill split vein'.split()},
