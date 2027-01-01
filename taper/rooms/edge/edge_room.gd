@@ -11,7 +11,7 @@ func _init() -> void:
 	title = "崖边路（试验）"
 	left = -13.2
 	right = 18.0
-	line = [Vector2(-28.0, 0.0), Vector2(4.6, 0.0), Vector2(9.4, -3.2), Vector2(30.0, -3.2)]
+	lay([["zc_step_ledge", Vector2(4.0, 0.0)]])         # 石阶摆在哪，走的线和脚踩的石头跟着铺好
 	ends = Vector2(left + 0.4, 11.2)         # 底下就到水边，再往右是崖脚那间
 	floor_min = -3.2
 	spawn = Vector2(-9.0, 0.0)
