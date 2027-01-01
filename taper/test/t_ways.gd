@@ -1,6 +1,6 @@
 extends RefCounted
 ## 照资产库的件铺路（rooms/film/ 的 walks.json、walks.gd、film_room.gd 的 lay()）：随便哪两件头尾接着，接出来的线都合引擎的规矩；
-## 所有的件一件挨一件铺成一长条，走过去、跑回来，不绊、不漏；踩着的脚落在真的那一级石头上，抬着的脚不扎进石头，膝盖不往后折。
+## 所有的件一件挨一件铺成一长条，走过去、跑回来，不绊、不漏；踩着的脚落在真的那一级石头上，抬着的脚不扎进石头、也不一格蹦起来，膝盖不往后折。
 
 const Film: GDScript = preload("res://rooms/film/film_room.gd")
 const Walks: GDScript = preload("res://rooms/film/walks.gd")
@@ -99,6 +99,8 @@ func _walk(names: Array) -> void:
 		var steps: int = 0
 		var miss: PackedStringArray = []         # 整整一步，脚掌都没挨着石头的
 		var deep: PackedStringArray = []         # 抬着的脚扎进石头里的
+		var hop: PackedStringArray = []          # 脚的快慢一格变了一成五以上的，看着是蹦了一下
+		var past: Array[PackedVector2Array] = [PackedVector2Array(), PackedVector2Array()]       # 脚掌前三格在哪
 		var near: Array[float] = [INF, INF]      # 这一步里脚掌离石面最近多少
 		var on: Array[int] = [0, 0]              # 踩住几格了
 		for i: int in 60 * 400:
@@ -118,6 +120,12 @@ func _walk(names: Array) -> void:
 			for s: int in 2:
 				var b: Vector3 = h.figure.bone_at(["toe_R", "toe_L"][s])
 				var ball: Vector2 = Vector2(x + b.x, h.position.y + h.figure.position.y + b.y - SOLE)
+				past[s].append(ball)
+				if past[s].size() > 3:
+					past[s].remove_at(0)
+					var d: float = (past[s][2] - 2.0 * past[s][1] + past[s][0]).length()
+					if i > 20 and d > 0.15:
+						hop.append("%s %.0f 公分" % [who, d * 100.0])
 				var up: float = ball.y - way.tread(ball.x).z
 				for dx: float in [-0.012, 0.012]:         # 踩在两级的边上，挨着哪一级都算
 					if absf(ball.y - way.tread(ball.x + dx).z) < absf(up):
@@ -140,6 +148,7 @@ func _walk(names: Array) -> void:
 		t.ok(far[0] < 0.2, what + "，人跟着线走，只在坡顶高出一点", far)
 		t.ok(steps > 200 and miss.is_empty(), what + "，每一步脚都踩在真的石头上，不悬不陷", [steps, miss])
 		t.ok(deep.size() < 4, what + "，抬着的脚不扎进石头，只有塌得最厉害的那段蹭得着一两格", [deep.size(), deep.slice(0, 6)])
+		t.ok(hop.size() < 4, what + "，石头冒出来的地方脚早一点顺着抬过去，不是碰到边才一格蹦起来", [hop.size(), hop.slice(0, 6)])
 		t.ok(knee[0] < 3.0, what + "，膝盖不往后折", knee)
 	h.pad.fake.clear()
 	h.pad.ghost = false
