@@ -2,7 +2,10 @@
 """往做好的件里塞一个挡光的芯子：core.py zc_step_ledge_up [--out 文件夹]（不写就是 kit）
 只从前头看的件，背面为了省面数去掉了。逆光从后头钻进空壳，前脸上那些窄窄的沿就漏出一丝亮；壳子自己离沿太近，落在影子的偏差里，挡不住。
 所以在离表皮十来厘米深的地方放一个粗粗的、封了口的芯子（几百个三角，外头永远看不见），光就进不来。
-sets/ 里给那一件写 core=几百，make.py 出的时候就带上；已经出好的 glb 用这个脚本补，贴图不用重烘。"""
+sets/ 里给那一件写 core=几百，make.py 出的时候就带上；已经出好的 glb 用这个脚本补，贴图不用重烘。
+--veil：石板路另有一种漏法。石板一排一排，当中那条缝通到底，太阳从缝里钻下去，路沿底下那条黑里就亮一块，比天还亮。
+路面底下每隔十厘米竖一片背朝镜头的薄片（镜头看不见，太阳那边看得见，所以照样投影子），光进了缝走不出十厘米。只竖在上头有石板盖着的地方，缺了石板的口子照旧亮着。
+sets/ 里写 veil=True；出好的 glb 跑 core.py 名字… --veil，再跑一回是换掉上一回的，不会越加越多。"""
 import json, os, struct, sys
 import numpy as np
 from lib import Shape, write_glb, OUT
@@ -62,12 +65,45 @@ def core(s, p, inset=0.13, step=0.055):
     return v, f
 
 
-def with_core(m, got, shift):
+DEEP, STEP = -0.80, 0.10                                         # 薄片往下到哪儿；前后隔多远一片
+
+
+def veil(m, gap=13):
+    """m 是挪好了的一件（左右 -2 到 2，路面 y 0）。回来 (点, 三角)：上头有石板盖着的地方，底下竖一排一排背朝镜头的薄片。
+    gap 厘米：窄过它的缝当是盖着的；宽的是缺了石板的口子，敞着，亮该亮的"""
+    from scipy import ndimage as nd
+    G = 0.01; x0, z0, nx, nz = -2.0, -0.32, 400, 138
+    T = m['v'][m['f']].astype(np.float64); nn = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); ar = np.linalg.norm(nn, axis=1) / 2
+    R = np.random.default_rng(7); k = int(min(1_500_000, ar.sum() * 1e4 * 5)); i = R.choice(len(T), k, p=ar / ar.sum()); a, b = R.random(k), R.random(k); q = a + b > 1; a[q], b[q] = 1 - a[q], 1 - b[q]
+    P = T[i, 0] + a[:, None] * (T[i, 1] - T[i, 0]) + b[:, None] * (T[i, 2] - T[i, 0])
+    u, w = np.floor((P[:, 0] - x0) / G).astype(int), np.floor((P[:, 2] - z0) / G).astype(int); ok = (u >= 0) & (u < nx) & (w >= 0) & (w < nz)
+    top = np.full((nx, nz), -9.0); np.maximum.at(top, (u[ok], w[ok]), P[ok, 1])
+    gap = int(gap) | 1; lid = nd.binary_closing(np.pad(top > -0.085, gap, mode='edge'), np.ones((gap, gap)))[gap:-gap, gap:-gap]
+    V, F = [], []
+    for z in np.arange(-0.12, 0.985, STEP):
+        edge = np.flatnonzero(np.diff(np.pad(lid[:, int((z - z0) / G)], 1).astype(int)))
+        for s, e in zip(edge[::2], edge[1::2]):
+            if e - s >= 4:
+                a, b, h = x0 + s * G, x0 + e * G, -0.10; n = len(V)
+                V += [[a, DEEP, z], [b, DEEP, z], [b, h, z], [a, h, z]]; F += [[n, n + 2, n + 1], [n, n + 3, n + 2]]
+    return np.float32(V).reshape(-1, 3), np.int32(F).reshape(-1, 3)
+
+
+def bare(m):
+    """把以前竖的薄片去掉：四个点一组，都在 DEEP 那么深、朝向写的是 0,0,-1"""
+    k = int((np.abs(m['n'] - np.float32([0, 0, -1])).max(1) < 1e-4)[::-1].argmin())                  # 薄片总在最后头，朝向正好是 0,0,-1
+    if not k:
+        return m
+    n = len(m['v']) - k
+    return dict(m, **{i: m[i][:n] for i in ('v', 'n', 'uv', 't') if i in m}, f=m['f'][(m['f'] < n).all(1)])
+
+
+def with_core(m, got, shift, face=(0, 1, 0)):
     """m = make.py 里那一件的 dict(v, n, t, uv, f)"""
     v, f = got
     k = len(m['v'])
     v = v + np.float32(shift)
-    n = np.tile(np.float32([0, 1, 0]), (len(v), 1))
+    n = np.tile(np.float32(face), (len(v), 1))
     out = dict(m, v=np.concatenate([m['v'], v]).astype(np.float32), n=np.concatenate([m['n'], n]).astype(np.float32), f=np.concatenate([m['f'], f + k]).astype(np.int32),
                uv=np.concatenate([m['uv'], np.tile(m['uv'][:1], (len(v), 1))]).astype(np.float32))
     if 't' in m:
@@ -103,6 +139,13 @@ if __name__ == '__main__':
     for name in names:
         path = os.path.join(root, 'models', name + '.glb')
         mat, got = read(path)
+        if '--veil' in sys.argv:
+            new, k = [], 0; gap = S[name]['pieces'][0].get('veil') or 13; gap = 13 if gap is True else gap
+            for n, m in got:
+                c = veil(bare(m), gap); k += len(c[1]); new.append((n, with_core(bare(m), c, [0, 0, 0], (0, 0, -1)) if len(c[1]) else bare(m)))
+            write_glb(path, mat, new)
+            print(name, '底下竖了挡光的薄片', k, '个三角，一共', sum(len(m['f']) for _, m in new), '个')
+            continue
         ps = S[name]['pieces']
         assert len(ps) == len(got), '这一套几块对不上，重出一回'
         new = []

@@ -1,34 +1,36 @@
 // 路前头的地，第六件：滑坡。路肩底下整片地往外滑了一截，后头裂开一道弯口，像咬掉一口；滑下去的草皮断成几大块，一块压一块往后仰着，泥从底下挤出来，往右下淌成一条舌头。
 // 谁做的：没人做，连着下了半个月的雨。
-// 怎么坏的：口子还在往后退，沿上的草皮已经悬空了，几条草根扯着没断；弯口底下汪着一洼黑水。
+// 怎么坏的：口子还在往后退，左头最深，沿上的草皮已经悬空了，几条草根扯着没断；往右越来越浅，到头只剩一道裂缝。
 #include "core.hpp"
 #include "block.hpp"
 #include "strand.hpp"
 static const int VAR = 26;
 #define VERGE_TOP -0.22f
 #include "verge.hpp"
-// 弯口：两口咬出来的，左边一大口、右边一小口，当中剩一个没掉的草皮尖。一整道圆弧平着看过去像桥洞
-static const trail LIP = {{0.85f, 0, 5.05f}, {1.20f, 0, 3.85f}, {2.05f, 0, 2.75f}, {3.15f, 0, 2.42f}, {4.05f, 0, 3.02f}, {4.72f, 0, 2.52f}, {5.75f, 0, 2.22f}, {6.60f, 0, 2.80f}, {7.05f, 0, 3.90f}};
-static const trail TONGUE = {{3.90f, 0, 4.10f}, {4.35f, 0, 5.40f}, {5.10f, 0, 6.90f}, {5.95f, 0, 8.60f}, {6.75f, 0, 10.70f}};
+// 弯口：一个大弯。左头又陡又深，往右越来越浅，到右头只剩一道裂缝：两口一般大的弯，远看是一副眼罩；两头对称的弯，平着看过去像桥洞
+static const trail LIP = {{0.62f, 0, 6.10f}, {0.86f, 0, 4.70f}, {1.30f, 0, 3.42f}, {2.10f, 0, 2.52f}, {3.20f, 0, 2.16f}, {4.45f, 0, 2.34f}, {5.55f, 0, 2.98f}, {6.55f, 0, 3.80f}, {7.35f, 0, 5.10f}};
+static inline float drop_at(float x) { return mix(1.18f, 0.34f, step01(2.6f, 6.2f, x)); }          // 掉下去多深：左边深，右边浅
+static const trail TONGUE = {{3.72f, 0, 4.05f}, {4.25f, 0, 5.35f}, {5.05f, 0, 6.90f}, {5.95f, 0, 8.60f}, {6.75f, 0, 10.70f}};
 static inline float tufts(float x, float z) {
 	const float u = x + 0.25f * gn(V(x * 1.3f, 3.5f, z * 1.3f), 3208), v = z + 0.25f * gn(V(x * 1.3f, 6.5f, z * 1.3f), 3208);
 	const float n = gn(V(u * 1.10f, 0.5f, v * 0.95f), 3209) + 0.45f * gn(V(u * 2.8f, 0.5f, v * 2.5f), 3218) + 0.18f * gn(V(u * 8.0f, 0.5f, v * 7.0f), 3219);
 	return step01(0.02f, 0.22f, n) * (0.50f + 0.9f * sat(n));
 }
 static inline float edge_at(float x, float z, float* s) { return -LIP.at(x, z, s) + 0.10f * gn(V(x * 1.4f, 0.5f, z * 1.4f), 3210) + 0.045f * gn(V(x * 4.2f, 0.5f, z * 4.2f), 3211) + 0.018f * gn(V(x * 11.0f, 0.5f, z * 11.0f), 3212); }        // 正的是滑下去的那一边
-// 滑下去的几大块草皮：正中、半宽半厚、朝哪边、往后仰多少
+// 滑下去的几大块草皮：正中、半宽半厚、朝哪边、往后仰多少。朝镜头那半边让泥糊成缓坡：直着切下去就是一坨黑
 struct raft { float x, z, up, hx, hz, yaw, back, side; int seed; };
 static const raft RAFT[] = {
-	{5.42f, 3.36f, -0.655f, 0.80f, 0.40f, 0.12f, 0.36f, 0.05f, 1}, {3.05f, 3.62f, -0.700f, 0.72f, 0.42f, -0.36f, 0.30f, -0.06f, 2}, {5.95f, 4.35f, -0.735f, 0.50f, 0.36f, 0.62f, 0.26f, 0.12f, 3}, {2.15f, 4.95f, -0.770f, 0.58f, 0.38f, -0.80f, 0.34f, -0.04f, 4}, {3.95f, 4.75f, -0.800f, 0.62f, 0.34f, 0.05f, 0.42f, 0.10f, 5}};
+	{2.20f, 3.38f, -0.680f, 0.96f, 0.56f, -0.26f, 0.24f, -0.05f, 1}, {3.86f, 3.00f, -0.690f, 0.42f, 0.34f, 0.26f, 0.22f, 0.08f, 2}, {5.14f, 3.98f, -0.760f, 0.40f, 0.30f, 0.55f, 0.14f, 0.10f, 3}, {1.46f, 4.92f, -0.795f, 0.46f, 0.36f, -0.95f, 0.22f, -0.04f, 4}, {3.10f, 4.52f, -0.800f, 0.68f, 0.46f, 0.14f, 0.26f, 0.09f, 5}};
 static float rafts(float x, float z, float* top) {                          // 这儿有没有草皮块（1 有），顶上多高
 	float on = 0.0f; *top = -9.0f;
 	for (const raft& r : RAFT) {
 		const float c = std::cos(r.yaw), s = std::sin(r.yaw), ex = x - r.x, ez = z - r.z, u = c * ex + s * ez, v = -s * ex + c * ez, wob = 0.10f * gn(V(x * 1.9f, r.seed * 1.7f, z * 1.9f), 3220) + 0.035f * gn(V(x * 6.0f, r.seed * 1.7f, z * 6.0f), 3221);
 		const float e = std::fmax((std::fabs(u) + wob) / r.hx, (std::fabs(v) + wob) / r.hz), k = std::pow(std::pow((std::fabs(u) + wob) / r.hx > 0 ? (std::fabs(u) + wob) / r.hx : 0.0f, 3.0f) + std::pow((std::fabs(v) + wob) / r.hz > 0 ? (std::fabs(v) + wob) / r.hz : 0.0f, 3.0f), 0.333f);
 		(void)e; if (k > 1.12f) continue;
-		const float y = r.up + 0.115f + r.back * v + r.side * u + 0.030f * gn(V(x * 2.4f, r.seed * 2.3f, z * 2.4f), 3222) + 0.012f * gn(V(x * 7.0f, r.seed * 2.3f, z * 7.0f), 3223) - 0.030f * sqr(sat((k - 0.7f) / 0.3f));
+		const float bow = v - 0.15f * r.hz, y = r.up + 0.115f + r.back * std::fmin(v, 0.15f * r.hz) - 0.48f * std::fmax(bow, 0.0f) + r.side * u + 0.030f * gn(V(x * 2.4f, r.seed * 2.3f, z * 2.4f), 3222) + 0.012f * gn(V(x * 7.0f, r.seed * 2.3f, z * 7.0f), 3223) - 0.030f * sqr(sat((k - 0.7f) / 0.3f));
 		const float in = step01(1.035f, 0.985f, k); if (in <= 0.0f) continue;
-		if (y > *top) *top = y; on = std::fmax(on, in);
+		if (y > *top) *top = y;
+		on = std::fmax(on, in);
 	}
 	return on;
 }
@@ -36,9 +38,9 @@ static float LAND(float x, float z, float y) {
 	const float far = step01(1.4f, 2.8f, z); float s; const float t = edge_at(x, z, &s), in = step01(0.0f, 0.045f, t);
 	y += far * (0.050f * gn(V(x * 0.58f, 0.5f, z * 0.45f), 3203) + 0.028f * gn(V(x * 1.6f, 0.5f, z * 1.2f), 3204) + 0.012f * gn(V(x * 4.0f, 0.5f, z * 3.4f), 3205));
 	// 没滑的那边：草皮厚厚一层，沿口上略略翘着
-	const float whole = y + 0.100f * step01(1.45f, 2.2f, z) + 0.022f * bell(t + 0.10f, 0.12f);
+	const float whole = y + 0.100f * mix(0.55f, 1.0f, drop_at(x)) * step01(1.45f, 2.2f, z) + 0.022f * bell(t + 0.10f, 0.12f);
 	// 滑下去的那边：贴着弯口最深，往外慢慢拱起来
-	const float deep = y - 0.235f * std::exp(-std::fmax(t, 0.0f) / 0.85f) * step01(8.6f, 6.6f, z) - 0.02f, rough = 0.030f * gn(V(x * 2.2f, 0.5f, z * 2.2f), 3224) + 0.020f * gn(V(x * 5.5f, 0.5f, z * 5.5f), 3225);
+	const float deep = y - 0.235f * drop_at(x) * std::exp(-std::fmax(t, 0.0f) / 0.85f) * step01(8.6f, 6.6f, z) - 0.02f * drop_at(x), rough = 0.030f * gn(V(x * 2.2f, 0.5f, z * 2.2f), 3224) + 0.020f * gn(V(x * 5.5f, 0.5f, z * 5.5f), 3225);
 	float l; const float w = TONGUE.at(x, z, &l), tw = 0.52f + 0.26f * step01(1.0f, 5.0f, l) + 0.10f * gn(V(l * 1.1f, w > 0 ? 0.5f : 3.5f, 0.5f), 3226);                                             // 挤出来的泥舌头：一道一道横着的褶子，弯着往下
 	const float body_ = step01(1.06f, 0.80f, std::fabs(w) / tw) * step01(0.2f, 0.9f, l), fold = (l + 0.42f * sqr(w / tw)) / 0.44f + 0.85f * gn(V(l * 0.8f, 0.5f, w * 0.9f), 3227) + 0.22f * gn(V(l * 2.6f, 0.5f, w * 3.0f), 3228), ff = fold - std::floor(fold), big = 0.35f + 1.10f * rnd1((int)std::floor(fold) + 40, 3229) * step01(-0.35f, 0.15f, gn(V(l * 1.3f, 2.5f, w * 2.0f), 3237));
 	float slid = deep + rough + body_ * (0.092f + 0.055f * big * (ff < 0.72f ? ff / 0.72f : (1.0f - ff) / 0.28f));
@@ -51,7 +53,7 @@ static float LAND(float x, float z, float y) {
 static float WATER(float, float) { return -9.0f; }
 static const float STONE_LIT = 0.74f;
 static float BRIGHT(float x, float z) {                                     // 亮的：弯口沿上那一溜草皮，和泥舌头的脊
-	float s, l; const float t = edge_at(x, z, &s), w = TONGUE.at(x, z, &l); const float a = step01(-0.34f, -0.20f, t) * step01(0.03f, -0.01f, t) * step01(0.4f, 1.2f, s) * step01(LIP.end() - 0.2f, LIP.end() - 1.0f, s), b = 0.85f * step01(0.52f, 0.30f, std::fabs(w + 0.05f)) * step01(0.8f, 1.6f, l);
+	float s, l; const float t = edge_at(x, z, &s), w = TONGUE.at(x, z, &l); const float a = step01(-0.34f, -0.20f, t) * step01(0.03f, -0.01f, t) * step01(0.4f, 1.2f, s) * step01(5.9f, 4.3f, x), b = 0.85f * step01(0.52f, 0.30f, std::fabs(w + 0.05f)) * step01(0.8f, 1.6f, l);
 	return std::fmax(a, b);
 }
 static float SPARED(float x, float z) { float s; const float t = edge_at(x, z, &s); return mix(1.0f, 0.3f, tufts(x, z)) * (std::fabs(t) < 0.12f ? 0.4f : 1.0f); }

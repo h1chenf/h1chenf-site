@@ -10,6 +10,10 @@ def verge(src, faces, **k):                                         # 路前头�
     return dict(dict(src=src, faces=faces, dense=[1.0, 1.0, 0.5], strips=2, step=0.0125, see=(1.0, 1.5, 0.6), far=0.50, window={0: (-0.002, 8.002), 1: (-1.32, 0.09), 2: (0.95, 10.28)}, shift=[-4.0, 0, 0], front=True, wet=True, least=0.0015), **k)
 
 
+def foot(src, faces, wide, deep, **k):                             # 路脚坡：旱地那头，叠在 zc_verge_ 上头，让地爬上来接住路沿（foot.hpp）
+    return dict(dict(src=src, faces=faces, dense=[1.0, 1.0, 0.7], strips=3 if wide > 7 else 2, step=0.0090, see=(1.0, 1.4, 0.7), far=0.45, window={0: (0.0, wide), 1: (-1.00, 0.11), 2: (0.74, deep)}, shift=[-0.5 * wide, 0, 0], front=True, wet=True, least=0.0), **k)
+
+
 def brink(src, faces, wide, deep, **k):                            # 路沿底下水边上的小件：有水的房间用，水面在路面往下 0.31，只做到水底下二十厘米（brink.hpp）
     return dict(dict(src=src, faces=faces, dense=[1.0, 1.0, 0.7], strips=3 if wide > 7 else 2, step=0.0090, see=(1.0, 1.4, 0.7), far=0.40, window={0: (0.0, wide), 1: (-0.51, 0.09), 2: (0.96, deep)}, shift=[-0.5 * wide, 0, 0], front=True, wet=True, least=0.0010), **k)
 
@@ -26,11 +30,14 @@ def dirt(src, faces=12000, front=1.66, low=-0.66, **k):            # 泥路，�
     return way(src, faces, **dict(dict(window={0: (-0.012, 4.012), 1: (low, 0.13), 2: (-1.10, front)}), **k))
 
 
-def pave(src, faces=10000, front=1.62, low=-0.66, **k):            # 平路，安静的那种：四米一截，样子变在朝镜头那面的路基上（pave.hpp）
-    return way(src, faces, **dict(dict(window={0: (-0.012, 4.012), 1: (low, 0.12), 2: (-1.10, front)}), **k))
+def pave(src, faces=10000, front=1.62, low=-0.66, **k):            # 平路，安静的那种：四米一截，样子变在朝镜头那面的路基上（pave.hpp）；石板缝里漏太阳，底下竖挡光的薄片（veil，数是多宽的口子也算缝，厘米）
+    return way(src, faces, **dict(dict(veil=13, window={0: (-0.012, 4.012), 1: (low, 0.12), 2: (-1.10, front)}), **k))
 
 
 SETS = {
+    'zc_foot_mud': dict(size=2048, rays=8, calm=True, quiet=4.6, pieces=[foot('foot_mud', 12000, 4.8, 4.00, straw=True)]),          # 路脚坡三样：泥坡、乱石、草皮
+    'zc_foot_rubble': dict(size=2048, rays=8, calm=True, quiet=4.6, pieces=[foot('foot_rubble', 15000, 4.6, 3.90)]),
+    'zc_foot_sod': dict(size=2048, rays=8, calm=True, quiet=4.6, pieces=[foot('foot_sod', 11000, 4.8, 3.80, straw=True, window={0: (0.0, 4.8), 1: (-1.00, 0.155), 2: (0.62, 3.80)})]),
     'zc_inner_still': dict(size=2048, rays=6, calm=True, pieces=[inner('inner_still')]),
     'zc_inner_pool': dict(size=2048, rays=6, calm=True, pieces=[inner('inner_pool')]),
     'zc_inner_ledge': dict(size=2048, rays=6, calm=True, pieces=[inner('inner_ledge')]),
@@ -58,7 +65,7 @@ SETS = {
     'zc_inner_drop': dict(size=2048, rays=6, calm=True, pieces=[inner('inner_drop', 14000, window={0: (-0.002, 8.002), 1: (-0.29, 0.55), 2: (-3.80, -1.06)})]),
     'zc_inner_push': dict(size=2048, rays=6, calm=True, pieces=[inner('inner_push', 14000)]),
     'zc_inner_void': dict(size=2048, rays=6, calm=True, pieces=[inner('inner_void', 14000, window={0: (-0.002, 8.002), 1: (-0.50, 0.43), 2: (-3.80, -1.06)})]),
-    'zc_pave_crag': dict(size=2048, rays=6, calm=True, pieces=[pave('pave_crag', 13000, front=1.72, low=-0.74)]),          # 烘完再跑一遍 quiet.py zc_pave_crag --under -0.03 --cap 4.2：路沿往下那几片别比路面亮
+    'zc_pave_crag': dict(size=2048, rays=6, calm=True, pieces=[pave('pave_crag', 13000, front=1.72, low=-0.74)]),          # 压暗的见末尾那张 PRESS
     'zc_pave_sward': dict(size=2048, rays=6, calm=True, pieces=[pave('pave_sward', 13000, straw=True, window={0: (-0.012, 4.012), 1: (-0.66, 0.17), 2: (-1.10, 1.62)})]),
     'zc_step_slab': dict(size=2048, rays=6, pieces=[way('step_slab', 9000, top=1.0)]),
     'zc_step_rock': dict(size=2048, rays=6, pieces=[way('step_rock', 12000, top=2.2, window={0: (-0.012, 4.012), 1: (-0.66, 2.30), 2: (-1.10, 1.70)})]),
@@ -162,30 +169,30 @@ SETS = {
     'zc_verge_dyke': dict(size=2048, rays=6, calm=True, quiet=5.4, pieces=[verge('verge_dyke', 20000)]),
     'zc_verge_lane': dict(size=2048, rays=6, calm=True, quiet=5.4, pieces=[verge('verge_lane', 20000)]),
     'zc_verge_karst': dict(size=2048, rays=6, calm=True, quiet=5.4, pieces=[verge('verge_karst', 20000)]),
-    'zc_pave_rock': dict(size=2048, rays=6, pieces=[pave('pave_rock', 10000, front=1.72)]),
-    'zc_pave_down': dict(size=2048, rays=6, pieces=[pave('pave_down', 11000, front=2.05, low=-0.72)]),          # 烘完再跑一遍 quiet.py zc_pave_down --under -0.10 --cap 4.2：路沿往下那几片别比路面亮；再跑 quiet.py zc_pave_down --spot 0.55,0.22,0.62 --pale 0.105 --cap 5.0：右头那块泛白的石皮收深
+    'zc_pave_rock': dict(size=2048, rays=6, pieces=[pave('pave_rock', 10000, front=1.72, veil=45)]),
+    'zc_pave_down': dict(size=2048, rays=6, pieces=[pave('pave_down', 11000, front=2.05, low=-0.72)]),          # 压暗的见末尾那张 PRESS
     'zc_pave_fall': dict(size=2048, rays=6, pieces=[pave('pave_fall', 12000, front=2.05, low=-0.72)]),
     'zc_pave_hole': dict(size=2048, rays=6, pieces=[pave('pave_hole', 11000, front=2.05, low=-0.72)]),
     'zc_pave_hang': dict(size=2048, rays=6, pieces=[pave('pave_hang', 10000, front=1.72, low=-0.70, core=500)]),
     'zc_pave_wall': dict(size=2048, rays=6, pieces=[pave('pave_wall', 13000, front=1.76, low=-0.70)]),
     'zc_pave_drum': dict(size=2048, rays=6, pieces=[pave('pave_drum', 11000, front=1.72, low=-0.70)]),
     'zc_pave_patch': dict(size=2048, rays=6, pieces=[pave('pave_patch', 13000, front=1.62, low=-0.68)]),
-    'zc_pave_two': dict(size=2048, rays=6, pieces=[pave('pave_two', 10500, front=1.7, low=-0.68)]),
-    'zc_pave_vein': dict(size=2048, rays=6, pieces=[pave('pave_vein', 10500, front=1.66, low=-0.7)]),
-    'zc_pave_pier': dict(size=2048, rays=6, pieces=[pave('pave_pier', 11500, front=1.72, low=-0.76)]),
+    'zc_pave_two': dict(size=2048, rays=6, pieces=[pave('pave_two', 10500, front=1.7, low=-0.68, veil=81)]),
+    'zc_pave_vein': dict(size=2048, rays=6, pieces=[pave('pave_vein', 10500, front=1.66, low=-0.7, veil=45)]),
+    'zc_pave_pier': dict(size=2048, rays=6, pieces=[pave('pave_pier', 11500, front=1.72, low=-0.76, veil=81)]),
     'zc_pave_split': dict(size=2048, rays=6, pieces=[pave('pave_split', 10500, front=1.6, low=-0.7)]),
     'zc_pave_brace': dict(size=2048, rays=6, pieces=[pave('pave_brace', 12500, front=1.84, low=-0.76, core=500)]),
-    'zc_pave_wedge': dict(size=2048, rays=6, pieces=[pave('pave_wedge', 12500, front=1.7, low=-0.74)]),
+    'zc_pave_wedge': dict(size=2048, rays=6, pieces=[pave('pave_wedge', 12500, front=1.7, low=-0.74, veil=81)]),
     'zc_pave_shard': dict(size=2048, rays=6, pieces=[pave('pave_shard', 15500, front=1.72, low=-0.74)]),
-    'zc_pave_mass': dict(size=2048, rays=6, pieces=[pave('pave_mass', 10000, front=1.7, low=-0.74)]),
+    'zc_pave_mass': dict(size=2048, rays=6, pieces=[pave('pave_mass', 10000, front=1.7, low=-0.74, veil=81)]),
     'zc_pave_one': dict(size=2048, rays=6, pieces=[pave('pave_one', 10500, front=1.7, low=-0.76, core=500, shade=[(1.30, 2.85, -0.108, -0.16, 0.10)])]),
-    'zc_pave_pair': dict(size=2048, rays=6, pieces=[pave('pave_pair', 12500, front=1.84, low=-0.78, core=500)]),
-    'zc_pave_cut': dict(size=2048, rays=6, pieces=[pave('pave_cut', 14500, front=1.8, low=-0.76)]),          # 烘完再跑一遍 quiet.py zc_pave_cut --under -0.10 --cap 4.2：路沿往下那几片别比路面亮
+    'zc_pave_pair': dict(size=2048, rays=6, pieces=[pave('pave_pair', 12500, front=1.84, low=-0.78, core=500, veil=81)]),
+    'zc_pave_cut': dict(size=2048, rays=6, pieces=[pave('pave_cut', 14500, front=1.8, low=-0.76)]),          # 压暗的见末尾那张 PRESS
     'zc_pave_spill': dict(size=2048, rays=6, pieces=[pave('pave_spill', 16000, front=2.0, low=-0.80)]),
     'zc_pave_board': dict(size=2048, rays=6, pieces=[pave('pave_board', 13500, front=1.72, low=-0.76, core=500, shade=[(1.28, 2.62, -0.108, -0.16, 0.10)])]),
-    'zc_pave_pull': dict(size=2048, rays=6, pieces=[pave('pave_pull', 11500, front=1.72, low=-0.76)]),
+    'zc_pave_pull': dict(size=2048, rays=6, pieces=[pave('pave_pull', 11500, front=1.72, low=-0.76, veil=31)]),
     'zc_pave_cleft': dict(size=2048, rays=6, pieces=[pave('pave_cleft', 13500, straw=True, window={0: (-0.012, 4.012), 1: (-0.78, 0.17), 2: (-1.10, 1.70)})]),
-    'zc_pave_flake': dict(size=2048, rays=6, pieces=[pave('pave_flake', 13000, front=1.94, low=-0.80)]),
+    'zc_pave_flake': dict(size=2048, rays=6, pieces=[pave('pave_flake', 13000, front=1.94, low=-0.80, veil=81)]),
     'zc_pave_sag': dict(size=2048, rays=6, pieces=[pave('pave_sag', 13500, core=500, front=1.94, low=-0.84)]),
     'zc_pave_rope': dict(size=2048, rays=6, pieces=[pave('pave_rope', 13000, front=1.72, low=-0.80)]),
     'zc_pave_jut': dict(size=2048, rays=6, pieces=[pave('pave_jut', 13500, core=500, front=1.94, low=-0.82)]),
@@ -204,10 +211,10 @@ SETS = {
     'zc_dirt_crust': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[dirt('dirt_crust', 14500, front=1.82, low=-0.74)]),
     'zc_dirt_back': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[dirt('dirt_back', 13500, front=1.70, low=-0.72)]),
     'zc_dirt_hump': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('dirt_hump', 13500, window={0: (-0.012, 4.012), 1: (-0.70, 0.48), 2: (-1.10, 1.72)})]),
-    'zc_pave_rag': dict(size=2048, rays=6, pieces=[pave('pave_rag', 9500, front=1.62)]),
+    'zc_pave_rag': dict(size=2048, rays=6, pieces=[pave('pave_rag', 9500, front=1.62, veil=81)]),
     'zc_pave_bite': dict(size=2048, rays=6, pieces=[pave('pave_bite', 9500, front=1.62)]),
     'zc_pave_long': dict(size=2048, rays=6, pieces=[pave('pave_long', 8500, front=1.58)]),
-    'zc_pave_log': dict(size=2048, rays=6, pieces=[pave('pave_log', 12000, front=1.82, low=-0.72)]),
+    'zc_pave_log': dict(size=2048, rays=6, pieces=[pave('pave_log', 12000, front=1.82, low=-0.72, veil=81)]),
     'zc_pave_slant': dict(size=2048, rays=6, pieces=[pave('pave_slant', 12000, front=1.66, low=-0.70)]),
     'zc_pave_boulder': dict(size=2048, rays=6, pieces=[pave('pave_boulder', 11000, front=1.96, low=-0.76)]),
     'zc_pave_mill': dict(size=2048, rays=6, pieces=[pave('pave_mill', 11000, front=1.78, low=-0.70)]),
@@ -248,3 +255,39 @@ SETS = {
     'zc_dirt_fall': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[way('dirt_fall', 14500, window={0: (-0.012, 4.012), 1: (-1.66, 0.13), 2: (-1.10, 1.68)}, core=500)]),
     'zc_dirt_turf': dict(size=2048, rays=6, calm=True, quiet=5.2, pieces=[dirt('dirt_turf', 11000, front=1.58)]),
 }
+
+# 连成长条拍过照，路沿底下那条黑里还有几处比天亮，又压了一道：烘完、quiet 过了，make.py 照这张表接着压（quiet.py 的 under、spot、pale、cap）。
+# under 是走的面往下几米起才压，spot 是 x、z、半径，都是件自己的坐标。
+LIP = [(round(-1.92 + 0.32 * i, 2), 0.86, 0.22) for i in range(13)]            # 泥路的路沿，从左到右一溜
+PRESS = {
+    'zc_pave_cut': [dict(under=-0.10, cap=4.2)], 'zc_pave_crag': [dict(under=-0.03, cap=4.2)],
+    'zc_pave_down': [dict(under=-0.10, cap=4.2), dict(spot=[(0.55, 0.22, 0.62)], pale=0.105, cap=5.0)],
+    'zc_pave_two': [dict(under=-0.03, cap=4.4), dict(spot=[(0.18, 0.98, 0.20), (-0.22, 0.98, 0.14), (0.46, 0.98, 0.14), (-0.44, 0.98, 0.14), (0.88, 0.98, 0.14)], cap=3.6)],
+    **{'zc_pave_' + n: [dict(under=-0.03, cap=4.4)] for n in 'bite brace cob drum fall flake hang hole jut log long mill pair pier pull rag rock sag shard slant spill split vein'.split()},
+    **{'zc_pave_' + n: [dict(under=-0.03, cap=4.3)] for n in 'mass cleft board'.split()},
+    'zc_dirt_rock': [dict(spot=LIP + [(-1.93, 0.87, 0.17), (-0.2, 0.95, 0.24), (0.45, 0.7, 0.24)], cap=4.3), dict(spot=[(-0.4, 0.97, 0.22), (-0.16, 1, 0.18)], cap=3.7)],
+    'zc_dirt_wall': [dict(spot=LIP + [(0.35, 0.84, 0.18), (-0.02, 0.81, 0.18)], cap=4.3)],
+    'zc_dirt_gully': [dict(spot=LIP + [(1.59, 0.94, 0.18)], cap=4.3)],
+    'zc_dirt_root': [dict(spot=LIP + [(-1.93, 0.87, 0.17)], cap=4.3)],
+    'zc_dirt_slump': [dict(spot=LIP + [(-1.93, 0.87, 0.17)], cap=4.3)],
+    'zc_dirt_trunk': [dict(spot=LIP + [(1.8, 0.87, 0.2)], cap=4.3)],
+    'zc_dirt_crust': [dict(spot=LIP + [(-1.93, 0.87, 0.17)], cap=4.3)],
+    'zc_dirt_wattle': [dict(spot=LIP, cap=4.3)],
+    'zc_dirt_back': [dict(spot=LIP, cap=4.3)],
+    'zc_dirt_flood': [dict(spot=LIP + [(-1.93, 0.87, 0.17)], cap=4.3)],
+    'zc_dirt_split': [dict(spot=LIP + [(1.84, 0.84, 0.22)], cap=4.3)],
+    'zc_dirt_stone': [dict(spot=LIP + [(-0.12, 0.68, 0.18), (0.12, 0.51, 0.18)], cap=4.3)],
+    'zc_dirt_tier': [dict(spot=LIP + [(-1.93, 0.87, 0.17)], cap=4.3)],
+    'zc_dirt_span': [dict(spot=LIP + [(-1.93, 0.87, 0.17), (-0.36, 0.75, 0.18)], cap=4.3)],
+    'zc_dirt_midden': [dict(spot=LIP + [(1.8, 0.84, 0.18)], cap=4.3)],
+    'zc_verge_rut': [dict(spot=[(2.77, 1.57, 0.3), (2.48, 2.47, 0.22), (2.52, 1.37, 0.22), (1.52, 1.5, 0.22), (1.6, 1.2, 0.3), (2, 1.2, 0.3), (2.4, 1.3, 0.3), (2.8, 1.5, 0.35), (3.1, 1.2, 0.3), (2.8, 1.95, 0.28)], cap=4.3)],
+    'zc_verge_field': [dict(spot=[(2.99, 1.61, 0.28)], cap=4.3)],
+    'zc_pave_silt': [dict(spot=[(-0.54, 1.16, 0.25)], cap=4.3)],
+    'zc_brink_delta': [dict(spot=[(-1.55, 1.35, 0.32), (-1.84, 1.53, 0.32)], cap=4.3)],
+    'zc_brink_rocks': [dict(spot=[(-0.98, 1.44, 0.22), (-1.25, 1.3, 0.28)], cap=4.3)],
+    'zc_verge_drain': [dict(spot=[(-1.98, 1.41, 0.34), (-2.48, 1.54, 0.22), (-1.7, 1.33, 0.22)], cap=4.4)],
+    'zc_verge_karst': [dict(spot=[(-1.8, 2.61, 0.24), (-2.3, 2.22, 0.22)], cap=4.4)],
+    'zc_brink_lintel': [dict(spot=[(-1.77, 1.35, 0.25)], cap=4.4)],
+}
+for _n, _q in PRESS.items():
+    SETS[_n]['press'] = _q

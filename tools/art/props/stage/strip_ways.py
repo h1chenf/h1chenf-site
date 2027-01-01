@@ -13,7 +13,7 @@ ROAD = [{'heave': 'zc_slab_heave'}.get(n.lower(), 'zc_pave_' + n.lower()) for n 
 WET = [('slab', 3.6, 2.8), ('shard', 8, 11.93), ('tufa', 5, 23.21), ('weir', 5.6, 37.48), ('cobble', 5.2, 47.61), ('tiles', 4.8, 59.5), ('spit', 4, 69.4), ('fan', 4.4, 74.1), ('wrack', 5.4, 84.41), ('row', 4.2, 93.82), ('gap', 3.8, 98.35),
        ('halves', 4.8, 107.4), ('delta', 6, 120.22), ('crib', 4.6, 130.0), ('rocks', 4.4, 137.98), ('ledge', 4.4, 146.05), ('lintel', 5.2, 156.07), ('mire', 5.4, 162.69), ('grit', 8, 174.3), ('road', 5.2, 181.65), ('clod', 5, 191.02),
        ('spur', 4.8, 197.0), ('pier', 5.6, 205.59), ('silt', 8, 215.59), ('wash', 4, 228.3), ('wall', 4.2, 232.9)]
-DRY = 'path rut terrace calm karst field sink bend drain drift weir furrow block pool lane hewn edge gully shelf wallow footing rill fan skid slip planks ditch yard steps dyke'.split()
+DRY = 'path rut terrace calm karst field sink bend drain drift weir furrow block pool lane hewn planks gully shelf wallow footing rill fan skid slip edge ditch yard steps dyke'.split()
 LONG = 4 * len(ROAD); R = random.Random(20); STEP = 17.0; N = int(LONG / STEP + 0.99)
 SHOW = [4 * i for i, n in enumerate(STONE) if n.isupper()] + [4 * ROAD.index('zc_dirt_' + n) for n in ('gully', 'split', 'span')]
 hide = sum(max(0.0, min(x + w / 2, s + 3.7) - max(x - w / 2, s + 0.3)) for _, w, x in WET for s in SHOW)
