@@ -161,7 +161,7 @@ extern "C" void prepare() {
 		float& a = G.a[((size_t)k * G.ny + j) * G.nx + i];
 		if (w < 1.0f) a = mix(was[((size_t)k * G.ny + j) * G.nx + i], a, w);
 	}
-	keep_big(G);
+	keep_big(G, 0, 0);
 	redistance(G, 5);
 }
 // ==== 往下只管细处和颜色，改了不用重新淋雨 ====

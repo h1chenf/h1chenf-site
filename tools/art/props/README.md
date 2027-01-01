@@ -64,6 +64,7 @@ bash tools/art/setup.sh                                                         
    stage/shot.sh stage/specs/我的.json 出图文件夹 --only=play                                                    # 给主美、飞宇看的再加 --hero=新身子.glb（在 塔外资产_共用/拍照用的主角/）
    ../.venv/bin/python stage/row.py /tmp/row.json zc_stone zc_wood && stage/shot.sh /tmp/row.json 出图文件夹    # 排一排，再拍一张涂黑的
    ../.venv/bin/python stage/crop.py 图.png 700,400,1100,760 2 放大.png                                         # 裁一块放大，顺便量有多亮（0 到 10）
+   ../.venv/bin/python ways_look.py 黑 图.png                                                                    # 主美的两把尺：“黑”量人小腿后头横没横着一道黑，“亮”量最亮一成从几格起（路和桥写的）
    ../.venv/bin/python stage/show.py 给主美.jpg play.png near.png black.png                                     # 拼成给主美看的那一张
    ```
 6. **放进资产库** `art-tools/烛城资产库_12-30/`：模型进 `模型/`，贴图进 `贴图/`（都平铺，引擎照材质名找贴图），图进 `图/自己那一路/`，每件多大、多少面、怎么放写进 `清单/自己那一路.md`。库里的 `说明.md` 只有场景资产师改。
