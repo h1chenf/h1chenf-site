@@ -13,7 +13,7 @@ static inline float inside_(int k, float x, float z) { const tongue& t = TON[k];
 // 一舌的面：边上陡陡地起来，往里慢慢高；面上几道横着的褶，是停下来的时候后头的还在推，断断续续
 static inline float rise_(int k, float x, float z) {
 	const float e = inside_(k, x, z); if (e >= 1.0f) return 0.0f;
-	const float s = 1.0f - e, up = 0.62f * step01(0.0f, 0.115f, s) + 0.38f * sat(s / 0.8f), a = x * 1.7f + k * 5.3f;
+	const float s = 1.0f - e, up = 0.30f * step01(0.0f, 0.10f, s) + 0.70f * step01(0.02f, 0.86f, s), a = x * 1.7f + k * 5.3f;
 	const float fold = 0.022f * bell(s - 0.21f - 0.05f * gn(V(a, 0.5f, 0.5f), 18105), 0.055f) * step01(-0.15f, 0.20f, gn(V(a * 1.3f, 1.5f, 0.5f), 18106)) + 0.018f * bell(s - 0.40f - 0.06f * gn(V(a, 2.5f, 0.5f), 18107), 0.070f) * step01(-0.05f, 0.25f, gn(V(a * 1.2f, 3.5f, 0.5f), 18108)) - 0.016f * bell(s - 0.31f, 0.045f) * step01(0.0f, 0.3f, gn(V(a * 1.4f, 4.5f, 0.5f), 18109));
 	return TON[k].h * up + fold;
 }
@@ -22,8 +22,8 @@ static inline float mud_(float x, float z, float* edge = nullptr) {
 	if (edge) *edge = e;
 	return y;
 }
-// 漂下来的草皮：在哪儿、多大、转多少、多厚、往镜头歪多少、往右歪多少
-static const float SOD[6][8] = {{2.42f, -2.66f, 0.64f, 0.31f, 0.28f, 0.062f, 0.15f, -0.06f}, {3.46f, -2.30f, 0.25f, 0.18f, -0.60f, 0.050f, 0.26f, 0.13f}, {4.44f, -2.80f, 0.37f, 0.27f, 0.50f, 0.054f, 0.10f, 0.15f}, {5.88f, -2.98f, 0.52f, 0.19f, -0.32f, 0.050f, 0.15f, -0.10f}, {3.28f, -3.18f, 0.29f, 0.16f, 0.15f, 0.046f, 0.08f, 0.06f}, {1.30f, -2.12f, 0.15f, 0.11f, 0.90f, 0.050f, 0.10f, 0.14f}};
+// 漂下来的草皮：在哪儿、大半宽、小半宽、转多少、多厚、往镜头歪多少、往右歪多少。草皮是黑的，一块别长过八十厘米，左右隔开半米往上；挨着摆，平时的镜头里就连成一道黑，横在人小腿后头
+static const float SOD[6][8] = {{2.20f, -2.62f, 0.41f, 0.25f, 0.28f, 0.050f, 0.20f, -0.05f}, {3.46f, -2.22f, 0.21f, 0.15f, -0.60f, 0.042f, 0.26f, 0.13f}, {4.56f, -2.74f, 0.33f, 0.24f, 0.50f, 0.046f, 0.18f, 0.12f}, {6.06f, -2.96f, 0.33f, 0.17f, -0.32f, 0.044f, 0.18f, -0.08f}, {2.44f, -3.18f, 0.22f, 0.14f, 0.15f, 0.040f, 0.12f, 0.06f}, {1.12f, -2.12f, 0.13f, 0.10f, 0.90f, 0.044f, 0.10f, 0.14f}};
 static inline float raft_(int k, float x, float z, float* lift) {      // 1 是草皮的边，往里小
 	const float* s = SOD[k]; const float c = std::cos(s[4]), n = std::sin(s[4]), dx = x - s[0], dz = z - s[1], u = c * dx + n * dz, v = -n * dx + c * dz;
 	float r = 0.0f; for (int i = 0; i < 6; i++) { const float a = (i + 0.8f * rnd1(i + 10 * k, 18151)) * 1.047f; r = std::fmax(r, (u / s[2] * std::cos(a) + v / s[3] * std::sin(a)) / (0.70f + 0.46f * rnd1(i + 10 * k, 18152))); }          // 撕下来的一块，有棱有角，不是圆饼
