@@ -324,9 +324,10 @@ func _choose(x: float, face: int, was: Vector2, there: Vector2, leg: Vector3, mo
 	var least: float = INF
 	var mid: Vector3 = ground.tread(x)
 	for t: Vector3 in [mid, ground.tread(mid.x - 0.01), ground.tread(mid.y + 0.01)]:
-		var from: float = t.x + _keep_off(t.z, ground.tread(t.x - 0.01).z, HEEL if face > 0 else TOE)
-		var to: float = t.y - _keep_off(t.z, ground.tread(t.y + 0.01).z, TOE if face > 0 else HEEL)
-		var p: Vector2 = Vector2(clampf(x, from, to) if from < to else (from + to) * 0.5, t.z)
+		var from: float = t.x + _keep_off(ground.tread(t.x + 0.01).z, ground.tread(t.x - 0.01).z, HEEL if face > 0 else TOE)
+		var to: float = t.y - _keep_off(ground.tread(t.y - 0.01).z, ground.tread(t.y + 0.01).z, TOE if face > 0 else HEEL)
+		var p: Vector2 = Vector2(clampf(x, from, to) if from < to else clampf((from + to) * 0.5, t.x + 0.01, t.y - 0.01), t.z)
+		p.y = ground.tread(p.x).z                                      # 石面自己是斜的，挪到哪儿就是哪儿的高低
 		var far: float = absf(p.x - x) - (STICK if absf(p.y - was.y) < 0.001 else 0.0)
 		far += STRETCH * (2.0 - moves) * maxf(-_room(p, there, leg, face, REACH * moves) - DEEP, 0.0)
 		if far < least:
@@ -348,5 +349,6 @@ func _clear(ball: Vector2, arm: Vector2, face: int) -> float:
 	var out: float = 0.0
 	for p: Vector2 in [Vector2(0.0, -SOLE), Vector2(-HEEL, -SOLE), Vector2(TOE, -SOLE)]:
 		var q: Vector2 = p.rotated(turn)
-		out = maxf(out, ground.height(ball.x + face * q.x) - ball.y - q.y)
+		var x: float = ball.x + face * q.x
+		out = maxf(out, maxf(ground.height(x), ground.tread(x).z) - ball.y - q.y)
 	return out

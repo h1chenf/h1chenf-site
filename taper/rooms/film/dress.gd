@@ -26,6 +26,7 @@ const KINDS: Dictionary[String, Dictionary] = {
 	"zc_cavewall": CAVE, "zc_column": CAVE, "zc_drip": CAVE, "zc_mite": CAVE, "zc_rim": CAVE, "zc_roof": CAVE, "zc_skylight": CAVE, "zc_well": CAVE,
 	# 路和独木桥；吊桥、栈道、梯子、栏杆、废梯井
 	"zc_road": WAY, "zc_dirt": WAY, "zc_step": WAY, "zc_stair": WAY, "zc_slab": WAY, "zc_hop": WAY, "zc_log": WAY, "zc_beam": WAY, "zc_verge": WAY,
+	"zc_pave": WAY, "zc_brink": WAY, "zc_pier": WAY, "zc_inner": WAY,
 	"zc_sling": ROPE, "zc_sling8": {"as": "rope", "wet": 0.45, "much": 1.5}, "zc_ladder": ROPE, "zc_gallery": ROPE, "zc_fence": ROPE, "zc_shaft": ROPE,
 	# 灯和家什
 	"zc_lamp_lash": {"wet": 0.45, "shadow": false}, "zc_lamp_post": {"wet": 0.45, "lift": 0.6}, "zc_book": {"wet": 0.0}, "zc_blade": {"wet": 0.0},

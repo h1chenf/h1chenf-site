@@ -13,9 +13,13 @@ const Look: GDScript = preload("res://rooms/film/look.gd")
 const Coat: GDScript = preload("res://rooms/film/skin.gd")
 const Chain: GDScript = preload("res://rooms/film/chain.gd")
 const Slope: GDScript = preload("res://rooms/outdoors.gd")
+const Walks: GDScript = preload("res://rooms/film/walks.gd")
 const SPARK: Array = [Color(1.0, 0.72, 0.36), 9.0, 5.5, 12]     ## 架住那一下的火星：颜色、多亮、照多远（米）、亮几格
 ## 看景的地方：从左头到灯底下。进门头一眼就是整张画，石崖、树、亭子、灯都在里头；走过了灯，镜头再推回平时。
 const SIGHTS: Array[Rect2] = [Rect2(-16.0, -1.0, 17.5, 6.0)]
+const ROUGH: float = 0.04            ## 石头比他走的线高出、低下这么多米，脚就得照真的石头摆
+const SLANT: float = 0.1             ## 路斜过这么多（往前一米高低差几米），也是
+const GAP: float = 0.6               ## 两块石头当中空着不到这么宽，脚落在近的那一块上；再宽的就是没报上来的平地
 
 var main: Node3D
 var stage: Stage
@@ -23,10 +27,13 @@ var look: Look
 var skin: Coat
 var sparks: bool = true              ## 架住的火星照不照亮四周
 var stops: Array[Array] = [[0, -0.95], [1, 0.4], [2, -0.95], [0, -9.0], [0, 9.0]]        ## 量帧、拍图挨个站的地方：[哪种镜头, 站哪]，见 shoot.gd
-var line: PackedVector2Array = []    ## 路不平的房间从左到右写一串点；空着就是一整块平地
+var line: PackedVector2Array = []    ## 他走的路，从左到右一串点；空着就是一整块平地。用资产库的件搭的，别自己写，用 lay()
+var tops: Array[Vector4] = []        ## 脚底下真的石头，从左到右一截一截：[左边, 右边, 左头多高, 右头多高]。也是 lay() 填的
 var way: Slope                       ## 不平的路，碰撞是它算的（引擎在坡上会漏算，见 rooms/outdoors.gd）
 var ends: Vector2 = Vector2.ZERO     ## 两头那堵看不见的墙，脸在哪儿；不写就在房间两边往里四十厘米
 var _flashes: Array[Array] = []      # [灯, 走了几格]
+var _ends: PackedFloat64Array = []   # 各截石头的右边
+var _rough: Array[Vector2] = []      # 从哪到哪，脚得照真的石头摆
 var _help: bool = true               # 进来以前按键说明亮着没有
 
 
@@ -70,6 +77,16 @@ func build() -> void:
 	main.hero.parried.connect(_on_parried)
 
 
+## 路上从左到右摆了资产库里哪几件、原点在哪：[["zc_step_rock", Vector2(-2.0, 0.0)], …]。在 _init() 里报，排在 left、right 后头。
+## 他走的线、脚踩的每一级石头都照这个铺，跟看得见的对得上。平的件不用报；当中断开要跳的不能报（walks.json 里写着 jump）。
+func lay(row: Array) -> void:
+	var at: PackedVector2Array = Walks.join(row)
+	line = [Vector2(minf(left, row[0][1].x) - 14.0, row[0][1].y)]
+	line.append_array(at)
+	line.append(Vector2(maxf(right, row[-1][1].x) + 14.0, line[-1].y))
+	tops = Walks.tops(row)
+
+
 ## 能站的：路，两头各一堵看不见的墙。
 func _floor() -> void:
 	if line.is_empty():
@@ -80,12 +97,42 @@ func _floor() -> void:
 		add_child(way)
 		way.ground(line)
 		grade = way.grade
+		_ends = tops.map(func(t: Vector4) -> float: return t.y)
+		for i: int in range(1, line.size()):
+			if absf(line[i].y - line[i - 1].y) > SLANT * (line[i].x - line[i - 1].x):
+				_rough.append(Vector2(line[i - 1].x, line[i].x))
+		for t: Vector4 in tops:
+			if absf(t.w - t.z) > SLANT * (t.y - t.x) or absf(t.z - height(t.x)) > ROUGH or absf(t.w - height(t.y)) > ROUGH:
+				_rough.append(Vector2(t.x, t.y))
 	solid(Rect2(ends.x - 14.0, floor_min - 1.0, 14.0, 25.0))
 	solid(Rect2(ends.y, floor_min - 1.0, 14.0, 25.0))
 
 
 func height(x: float) -> float:
 	return way.height(x) if way != null else 0.0
+
+
+## 脚底下的石头在哪，三样都是 hero/soles.gd 问的。没报石头的地方，缓的照斜面踩，陡的当一级一级一样高的石阶。
+func stairs(from: float, to: float) -> bool:
+	return _rough.any(func(r: Vector2) -> bool: return r.x < to and r.y > from)
+
+
+func tread(x: float) -> Vector3:
+	if way == null:
+		return super(x)
+	var i: int = _ends.bsearch(x)
+	var l: float = tops[i - 1].y if i > 0 else -INF                     # 左边那一截到哪为止、右边那一截从哪开始
+	var r: float = tops[i].x if i < tops.size() else INF
+	if r <= x:
+		return Vector3(r, tops[i].y, remap(x, r, tops[i].y, tops[i].z, tops[i].w))
+	if r - l < GAP:
+		return Vector3(tops[i - 1].x, l, tops[i - 1].w) if x - l < r - x else Vector3(r, tops[i].y, tops[i].z)
+	var t: Vector3 = way.tread(x)
+	return Vector3(maxf(t.x, l), minf(t.y, r), t.z)
+
+
+func along(x: float, by: float) -> float:
+	return way.along(x, by) if way != null else super(x, by)
 
 
 ## 看得见的那一半用哪一套。照着这间再做一间的，改这一处（rooms/street/）。

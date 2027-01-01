@@ -1,47 +1,32 @@
 extends RefCounted
-## 吊桥、栈道上他走哪条线。照自家资产库的件一件一行，几个点，离那件的原点左右、高低多少米；房间的 line 走到这儿，把这几点接进去：
-##     line = PackedVector2Array([Vector2(-20, 0)]) + Walks.over("zc_sling12", Vector2(6, 0)) + PackedVector2Array([Vector2(30, 0)])
-## 别抄资产库 清单/ 里那份 line。那是从模型上量的，半米一个弯，铺成碰撞他会绊住，会从桥当中漏下去。
-## 这儿的拐弯少，跟真的板面差几公分：会晃的（zc_sling_…、zc_gallery_hang）sway.gd 把他的样子贴到板上，看不出来；别的没人补，差 2 到 4 公分，up2、dn2 是一级一级的，差半级。
-## 没写的是平的，走原点那么高：zc_gallery_strut、chain、gap、head、rest、hang、tail。
-## 数是 tools/taper/film/walks.py 配的，模型改了、添了件再跑一遍，别手改。
-## 两段坡头尾直接连着（up1 接 up2），两条线会叠上一截，别自己一段段加，用 join() 从左到右一口气接：
-##     line = PackedVector2Array([Vector2(-20, 0)]) + Walks.join([["zc_gallery_up1", Vector2(-2, 0)], ["zc_gallery_up2", Vector2(2, 1)]]) + PackedVector2Array([Vector2(30, 3)])
+## 资产库里的路、石阶、过沟的、吊桥、栈道：一件一件，他走哪条线、脚底下真的石头在哪。房间不直接用它，在 _init() 里从左到右报一遍摆了哪几件、原点在哪就行：
+##     lay([["zc_step_rock", Vector2(-2, 0)], ["zc_sling12", Vector2(6, 2)]])           # 见 film_room.gd
+## 平的件不用报，报了也不碍事；头尾直接连着的坡，一段一段都报上，接得上。
+## 别抄资产库 清单/ 里的线。那是从模型上量的，几公分一个弯，铺成碰撞他会绊住，会从桥当中漏下去。
+## 数在 walks.json，tools/taper/film/walks.py 配的，怎么配的写在它开头；模型改了、添了件再跑一遍，别手改。
 
-const LINES: Dictionary[String, Array] = {
-	"zc_sling8": [Vector2(-4.08, 0.00), Vector2(-1.77, -0.32), Vector2(1.76, -0.32), Vector2(3.97, 0.00)],
-	"zc_sling12": [Vector2(-6.20, 0.00), Vector2(-2.25, -0.58), Vector2(2.25, -0.58), Vector2(6.16, 0.00)],
-	"zc_sling16": [Vector2(-8.02, 0.00), Vector2(-3.09, -0.85), Vector2(2.92, -0.85), Vector2(8.23, 0.00)],
-	"zc_sling_float": [Vector2(-2.67, 0.00), Vector2(-1.00, -0.39), Vector2(0.06, -0.39), Vector2(3.90, 0.00)],
-	"zc_gallery_up1": [Vector2(-2.06, 0.00), Vector2(2.21, 1.00)],
-	"zc_gallery_up2": [Vector2(-2.24, 0.00), Vector2(1.98, 2.00)],
-	"zc_gallery_dn1": [Vector2(-2.30, 0.00), Vector2(1.79, -1.00)],
-	"zc_gallery_dn2": [Vector2(-2.36, 0.00), Vector2(2.12, -2.00)],
-	"zc_gallery_rib": [Vector2(-2.31, 0.00), Vector2(-0.79, -0.08), Vector2(1.73, 0.11), Vector2(2.73, 0.00)],
-	"zc_gallery_crush": [Vector2(-1.96, 0.00), Vector2(0.19, 0.66), Vector2(2.06, 0.00)],
-}
+const SHORT: float = 0.6             ## 一截短过这么多米，引擎会绊（见 rooms/outdoors.gd 的 ground()）
+const BEND: float = 0.02             ## 拐弯小过这么多（坡差几成），引擎会把两个面当成一个，漏下去
+const SHARP: float = 0.8             ## 坡顶两边的坡差过这么多，算尖
+
+static var table: Dictionary = preload("res://rooms/film/walks.json").data
 
 
-## name_ 这一件的原点摆在 at，他走的线在房间里是哪几点。
-static func over(name_: String, at: Vector2) -> PackedVector2Array:
-	var out: PackedVector2Array = []
-	for p: Vector2 in LINES[name_]:
-		out.append(at + p)
-	return out
-
-
-const SHORT: float = 0.7             ## 一截短过这么多米，引擎会绊
-const BEND: float = 0.03             ## 拐弯小过这么多（坡差几成），引擎会把两个面当成一个，漏下去
-
-
-## 从左到右几件接成一条线，每件写 [名字, 原点]，头尾直接连着的坡也接得上。平的件不用写进来，写了也不碍事。
-## 头尾叠着的，前一件的末一点和后一件的头一点并成一个，落在叠着的那截当中、两条线的半高；接完太短的、几乎不拐的再并一回。
+## 这几件接成一条线，row 从左到右，每件写 [名字, 原点]。
+## 头尾叠着的，前一件的末一点和后一件的头一点并成一个，落在叠着的那截当中、两条线的半高；接完太短的、几乎不拐的再收拾一回。
 static func join(row: Array) -> PackedVector2Array:
 	var out: PackedVector2Array = []
 	for q: Array in row:
-		if not LINES.has(q[0]):
+		if not table.has(q[0]):
+			push_warning("walks.json 里没有 %s，当它是平的" % q[0])
+		var had: Dictionary = table.get(q[0], {})
+		if had.has("jump"):
+			push_error("%s 当中断开，得跳过去，不能报给 lay()，两边的地另外搭" % q[0])
+		var next: PackedVector2Array = []
+		for p: Array in had.get("line", []):
+			next.append(q[1] + Vector2(p[0], p[1]))
+		if next.is_empty():
 			continue
-		var next: PackedVector2Array = over(q[0], q[1])
 		if not out.is_empty() and next[0].x < out[-1].x:
 			var x: float = (next[0].x + out[-1].x) * 0.5
 			var y: float = (_at(out[-2], out[-1], x) + _at(next[0], next[1], x)) * 0.5
@@ -49,16 +34,31 @@ static func join(row: Array) -> PackedVector2Array:
 			next.remove_at(0)
 		out.append_array(next)
 	var i: int = 1
-	while i < out.size() - 1:
-		if out[i + 1].x - out[i].x < SHORT and i + 1 < out.size() - 1:
+	while i < out.size() - 2:
+		var less: float = SHORT - (out[i + 1].x - out[i].x)              # 两件当中那块平地短了多少：短得厉害就并成一个角，差一点的往两头撑开。爬到头接着就往下的不并，坡顶太尖，人会高出一截
+		if less > SHORT * 0.5 and _slope(out[i - 1], out[i]) - _slope(out[i + 1], out[i + 2]) < SHARP:
 			out[i] = (out[i] + out[i + 1]) * 0.5
 			out.remove_at(i + 1)
-			i = maxi(i - 1, 1)
-		elif minf(out[i].x - out[i - 1].x, out[i + 1].x - out[i].x) < SHORT or absf(_slope(out[i - 1], out[i]) - _slope(out[i], out[i + 1])) < BEND:
-			out.remove_at(i)
-			i = maxi(i - 1, 1)
-		else:
-			i += 1
+		elif less > 0.0:
+			out[i].x -= less * 0.5
+			out[i + 1].x += less * 0.5
+		i += 1
+	for k: int in range(out.size() - 2, 0, -1):
+		if absf(_slope(out[k - 1], out[k]) - _slope(out[k], out[k + 1])) < BEND:
+			out.remove_at(k)
+	return out
+
+
+## 这几件脚底下真的石头，从左到右一截一截：[左边, 右边, 左头多高, 右头多高]。没写的地方就是平的，或者照他走的线。两件叠着的那一点，归左边那件。
+static func tops(row: Array) -> Array[Vector4]:
+	var out: Array[Vector4] = []
+	for q: Array in row:
+		for t: Array in (table.get(q[0], {}) as Dictionary).get("tops", []):
+			var l: float = t[0] + q[1].x
+			var r: float = t[1] + q[1].x
+			var from: float = maxf(l, out[-1].y) if not out.is_empty() else l
+			if from < r - 0.01:
+				out.append(Vector4(from, r, lerpf(t[2], t[3], (from - l) / (r - l)) + q[1].y, t[3] + q[1].y))
 	return out
 
 
