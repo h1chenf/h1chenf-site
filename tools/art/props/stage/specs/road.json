@@ -1,0 +1,26 @@
+{
+  "ground": "brown_mud_03",
+  "ground_tex": "@STOCK@/tex",
+  "ground_tile": [5.0, 5.0],
+  "ground_y": -0.05,
+  "ground_z": -1.0,
+  "ground_wet": 0.0,
+  "ground_puddle": 0.0,
+  "ground_bump": 0.12,
+  "ground_lift": 0.5,
+  "pool": -0.565,
+  "items": [
+    {"glb": "@MODELS@/zc_road.glb", "piece": "_a", "tex": "@TEX@", "at": [-8, 0, 0], "turn": [0, 0, 0], "damp": 1, "wet": 0.5, "flip": false, "name": "r0"},
+    {"glb": "@MODELS@/zc_road.glb", "piece": "_b", "tex": "@TEX@", "at": [-4, 0, 0], "turn": [0, 0, 0], "damp": 1, "wet": 0.5, "flip": false, "name": "r1"},
+    {"glb": "@MODELS@/zc_road.glb", "piece": "_a", "tex": "@TEX@", "at": [0, 0, 0], "turn": [0, 0, 0], "damp": 1, "wet": 0.5, "flip": false, "name": "r2"},
+    {"glb": "@MODELS@/zc_road.glb", "piece": "_b", "tex": "@TEX@", "at": [4, 0, 0], "turn": [0, 0, 0], "damp": 1, "wet": 0.5, "flip": false, "name": "r3"},
+    {"glb": "@MODELS@/zc_road.glb", "piece": "_a", "tex": "@TEX@", "at": [8, 0, 0], "turn": [0, 0, 0], "damp": 1, "wet": 0.5, "flip": true, "name": "r4"},
+    {"glb": "@MODELS@/zc_stone.glb", "piece": "_b", "tex": "@TEX@", "at": [4.4, -0.05, -1.75], "turn": [0, 0, 0], "damp": 1, "wet": 0.45},
+    {"glb": "@MODELS@/zc_stone.glb", "piece": "_c", "tex": "@TEX@", "at": [-3.0, -0.05, -1.5], "turn": [15, 0, 0], "damp": 1, "wet": 0.45}
+  ],
+  "shots": [
+    {"name": "r_play", "view": 10.5, "at": [1.5, 0, 0], "hero": [0.6, 0.2]},
+    {"name": "r_near", "view": 2.4, "at": [0.6, -0.2, 1], "foot": 0.38, "tilt": 0.1, "dof": false},
+    {"name": "r_b", "view": 2.4, "at": [3.9, -0.2, 1], "foot": 0.38, "tilt": 0.1, "dof": false}
+  ]
+}

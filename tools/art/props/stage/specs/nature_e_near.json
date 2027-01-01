@@ -1,0 +1,207 @@
+{
+ "land": {
+  "tex": "@STOCK@/tex"
+ },
+ "items": [
+  {
+   "glb": "@MODELS@/zc_timber_jam.glb",
+   "at": [
+    -26.95,
+    -0.02,
+    -1.9
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
+   "glb": "@STOCK@/models/dead_tree_trunk_02.glb",
+   "tex": "@STOCK@/tex",
+   "at": [
+    -23.05,
+    -0.08,
+    -2.0
+   ],
+   "turn": [
+    180,
+    0,
+    0
+   ],
+   "wet": 0.6
+  },
+  {
+   "glb": "@MODELS@/zc_rock_moat.glb",
+   "at": [
+    -19.45,
+    -0.02,
+    -1.9
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
+   "glb": "@STOCK@/models/rock_moss_set_01.glb",
+   "tex": "@STOCK@/tex",
+   "at": [
+    -16.45,
+    -0.08,
+    -2.0
+   ],
+   "turn": [
+    40,
+    0,
+    0
+   ],
+   "wet": 0.6,
+   "piece": "_rock03"
+  },
+  {
+   "glb": "@MODELS@/zc_timber_sag.glb",
+   "at": [
+    -3.85,
+    -0.02,
+    -1.9
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
+   "glb": "@STOCK@/models/dead_tree_trunk_02.glb",
+   "tex": "@STOCK@/tex",
+   "at": [
+    0.04999999999999982,
+    -0.08,
+    -2.0
+   ],
+   "turn": [
+    180,
+    0,
+    0
+   ],
+   "wet": 0.6
+  },
+  {
+   "glb": "@MODELS@/zc_rock_scour.glb",
+   "at": [
+    4.45,
+    -0.04,
+    -1.9
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
+   "glb": "@STOCK@/models/rock_moss_set_01.glb",
+   "tex": "@STOCK@/tex",
+   "at": [
+    7.4,
+    -0.08,
+    -2.0
+   ],
+   "turn": [
+    200,
+    0,
+    0
+   ],
+   "wet": 0.6,
+   "piece": "_rock04"
+  },
+  {
+   "glb": "@MODELS@/zc_rock_ash.glb",
+   "at": [
+    12.4,
+    -0.02,
+    -1.9
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
+   "glb": "@STOCK@/models/rock_moss_set_01.glb",
+   "tex": "@STOCK@/tex",
+   "at": [
+    15.35,
+    -0.08,
+    -2.0
+   ],
+   "turn": [
+    40,
+    0,
+    0
+   ],
+   "wet": 0.6,
+   "piece": "_rock03"
+  }
+ ],
+ "shots": [
+  {
+   "name": "near_jam",
+   "view": 3.2,
+   "at": [
+    -26.0,
+    0,
+    -1.2
+   ],
+   "foot": 0.17,
+   "tilt": 0.055,
+   "dof": false,
+   "wait": 6
+  },
+  {
+   "name": "near_moat",
+   "view": 3.2,
+   "at": [
+    -18.4,
+    0,
+    -1.2
+   ],
+   "foot": 0.17,
+   "tilt": 0.055,
+   "dof": false,
+   "wait": 6
+  },
+  {
+   "name": "near_sag",
+   "view": 3.2,
+   "at": [
+    -3.0,
+    0,
+    -1.2
+   ],
+   "foot": 0.17,
+   "tilt": 0.055,
+   "dof": false,
+   "wait": 6
+  },
+  {
+   "name": "near_scour",
+   "view": 3.2,
+   "at": [
+    5.4,
+    0,
+    -1.2
+   ],
+   "foot": 0.17,
+   "tilt": 0.055,
+   "dof": false,
+   "wait": 6
+  },
+  {
+   "name": "near_ash",
+   "view": 3.2,
+   "at": [
+    13.4,
+    0,
+    -1.2
+   ],
+   "foot": 0.17,
+   "tilt": 0.055,
+   "dof": false,
+   "wait": 6
+  }
+ ]
+}

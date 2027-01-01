@@ -1,0 +1,13 @@
+{
+  "land": {"tex": "@STOCK@/tex"},
+  "items": [
+    {"glb": "@MODELS@/zc_stone.glb", "piece": "_a", "tex": "@TEX@", "at": [-3.6, -0.06, -1.9], "damp": 1, "wet": 0.45},
+    {"glb": "@LIB@/模型/zc_wood.glb", "piece": "_a", "tex": "@LIB@/贴图", "at": [2.6, -0.03, -1.7], "damp": 1, "wet": 0.45},
+    {"glb": "@STOCK@/models/boulder_01.glb", "tex": "@STOCK@/tex", "at": [-6.0, -0.05, -1.9], "wet": 0.6}
+  ],
+  "shots": [
+    {"name": "play", "view": 10.5, "at": [0, 0, 0], "hero": [0.4, 0.2], "rain": true, "wait": 30},
+    {"name": "near", "view": 3.2, "at": [-4.6, 0, -1.6], "foot": 0.16, "dof": false},
+    {"name": "lamp", "view": 7.875, "at": [1.0, 0, 0], "hero": [0.4, 0.2], "lamp": [1.6, 2.4, -1.8]}
+  ]
+}

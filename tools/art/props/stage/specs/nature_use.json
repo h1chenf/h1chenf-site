@@ -1,0 +1,386 @@
+{
+ "land": {
+  "tex": "@STOCK@/tex"
+ },
+ "items": [
+  {
+   "glb": "@LIB@/../每间房像一幅画_12-30/借来的件/废墟/模型/zc_ruin_window.glb",
+   "tex": "@LIB@/../每间房像一幅画_12-30/借来的件/废墟/贴图",
+   "at": [
+    -4.4,
+    -0.02,
+    -2.3
+   ],
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
+   "glb": "@MODELS@/zc_rock_skirt_wall.glb",
+   "at": [
+    -10.15,
+    -0.01,
+    -2.065
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
+   "glb": "@MODELS@/zc_rock_bits.glb",
+   "at": [
+    -8.75,
+    -0.03,
+    -1.6999999999999997
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45,
+   "piece": "_e",
+   "turn": [
+    -14,
+    0,
+    0
+   ]
+  },
+  {
+   "glb": "@MODELS@/zc_rock_bits.glb",
+   "at": [
+    -11.45,
+    -0.03,
+    -1.3499999999999999
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45,
+   "piece": "_d",
+   "turn": [
+    12,
+    0,
+    0
+   ]
+  },
+  {
+   "glb": "@MODELS@/zc_timber_bits.glb",
+   "at": [
+    -9.850000000000001,
+    -0.005,
+    -1.44
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45,
+   "piece": "_h",
+   "turn": [
+    -9,
+    0,
+    0
+   ]
+  },
+  {
+   "glb": "@MODELS@/zc_timber_bits.glb",
+   "at": [
+    -10.75,
+    -0.005,
+    -1.2499999999999998
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45,
+   "piece": "_a",
+   "turn": [
+    16,
+    0,
+    0
+   ]
+  },
+  {
+   "glb": "@MODELS@/zc_timber_bits.glb",
+   "at": [
+    -9.350000000000001,
+    -0.02,
+    -1.2799999999999998
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45,
+   "piece": "_b",
+   "turn": [
+    35,
+    0,
+    0
+   ]
+  },
+  {
+   "glb": "@MODELS@/zc_rock_vein.glb",
+   "at": [
+    0.0,
+    -0.06,
+    -1.75
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
+   "glb": "@MODELS@/zc_rock_skirt_stone.glb",
+   "at": [
+    0.02,
+    -0.005,
+    -1.33
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
+   "glb": "@MODELS@/zc_rock_bits.glb",
+   "at": [
+    -1.25,
+    -0.04,
+    -1.5
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45,
+   "piece": "_b",
+   "turn": [
+    -25,
+    0,
+    0
+   ]
+  },
+  {
+   "glb": "@MODELS@/zc_rock_bits.glb",
+   "at": [
+    1.42,
+    -0.03,
+    -1.65
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45,
+   "piece": "_c",
+   "turn": [
+    30,
+    0,
+    0
+   ]
+  },
+  {
+   "glb": "@MODELS@/zc_rock_bits.glb",
+   "at": [
+    -0.55,
+    -0.02,
+    -0.7
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45,
+   "piece": "_a",
+   "turn": [
+    10,
+    0,
+    0
+   ]
+  },
+  {
+   "glb": "@MODELS@/zc_timber_bits.glb",
+   "at": [
+    1.05,
+    -0.005,
+    -0.8
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45,
+   "piece": "_d",
+   "turn": [
+    24,
+    0,
+    0
+   ]
+  },
+  {
+   "glb": "@MODELS@/zc_timber_bits.glb",
+   "at": [
+    -1.0,
+    -0.005,
+    -0.95
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45,
+   "piece": "_c",
+   "turn": [
+    -35,
+    0,
+    0
+   ]
+  },
+  {
+   "glb": "@MODELS@/zc_timber_bits.glb",
+   "at": [
+    0.45,
+    -0.01,
+    -0.6000000000000001
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45,
+   "piece": "_f"
+  },
+  {
+   "glb": "@LIB@/模型/zc_step_slab.glb",
+   "tex": "@LIB@/贴图",
+   "at": [
+    10.0,
+    0,
+    -2.0
+   ],
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
+   "glb": "@MODELS@/zc_rock_skirt_wall.glb",
+   "at": [
+    11.35,
+    -0.05,
+    -0.98
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45,
+   "turn": [
+    4,
+    0,
+    0
+   ]
+  },
+  {
+   "glb": "@MODELS@/zc_rock_bits.glb",
+   "at": [
+    9.05,
+    -0.05,
+    -0.8799999999999999
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45,
+   "piece": "_b",
+   "turn": [
+    -160,
+    0,
+    0
+   ]
+  },
+  {
+   "glb": "@MODELS@/zc_rock_bits.glb",
+   "at": [
+    9.7,
+    -0.02,
+    -0.78
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45,
+   "piece": "_a",
+   "turn": [
+    30,
+    0,
+    0
+   ]
+  },
+  {
+   "glb": "@MODELS@/zc_timber_bits.glb",
+   "at": [
+    9.65,
+    0.268,
+    -1.28
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45,
+   "piece": "_e",
+   "turn": [
+    22,
+    0,
+    0
+   ]
+  },
+  {
+   "glb": "@MODELS@/zc_timber_bits.glb",
+   "at": [
+    8.55,
+    -0.005,
+    -0.8799999999999999
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45,
+   "piece": "_c",
+   "turn": [
+    14,
+    0,
+    0
+   ]
+  },
+  {
+   "glb": "@MODELS@/zc_timber_bits.glb",
+   "at": [
+    10.15,
+    -0.01,
+    -0.7
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45,
+   "piece": "_d",
+   "turn": [
+    -12,
+    0,
+    0
+   ]
+  }
+ ],
+ "shots": [
+  {
+   "name": "use_wall",
+   "view": 3.2,
+   "at": [
+    -10.05,
+    0,
+    -1.2
+   ],
+   "foot": 0.17,
+   "tilt": 0.055,
+   "dof": false,
+   "wait": 6
+  },
+  {
+   "name": "use_stone",
+   "view": 3.2,
+   "at": [
+    0.1,
+    0,
+    -1.2
+   ],
+   "foot": 0.17,
+   "tilt": 0.055,
+   "dof": false,
+   "wait": 6
+  },
+  {
+   "name": "use_step",
+   "view": 3.2,
+   "at": [
+    9.9,
+    0,
+    -1.2
+   ],
+   "foot": 0.17,
+   "tilt": 0.055,
+   "dof": false,
+   "wait": 6
+  }
+ ]
+}

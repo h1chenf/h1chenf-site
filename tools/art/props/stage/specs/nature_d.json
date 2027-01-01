@@ -1,0 +1,355 @@
+{
+ "land": {
+  "tex": "@STOCK@/tex"
+ },
+ "items": [
+  {
+   "glb": "@MODELS@/zc_rock_fold.glb",
+   "at": [
+    -6.2,
+    -0.04,
+    -2.9
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
+   "glb": "@MODELS@/zc_rock_vein.glb",
+   "at": [
+    -2.35,
+    -0.04,
+    -1.5
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
+   "glb": "@MODELS@/zc_timber_crush.glb",
+   "at": [
+    3.75,
+    -0.02,
+    -2.5
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
+   "glb": "@MODELS@/zc_rock_skirt_stone.glb",
+   "at": [
+    -2.31,
+    -0.005,
+    -1.08
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45
+  },
+  {
+   "glb": "@MODELS@/zc_rock_bits.glb",
+   "at": [
+    -4.25,
+    -0.02,
+    -1.2
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45,
+   "piece": "_a",
+   "turn": [
+    20,
+    0,
+    0
+   ]
+  },
+  {
+   "glb": "@MODELS@/zc_rock_bits.glb",
+   "at": [
+    -3.75,
+    -0.04,
+    -2.5
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45,
+   "piece": "_b",
+   "turn": [
+    -10,
+    0,
+    0
+   ]
+  },
+  {
+   "glb": "@MODELS@/zc_rock_bits.glb",
+   "at": [
+    -0.75,
+    -0.03,
+    -1.9
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45,
+   "piece": "_c",
+   "turn": [
+    15,
+    0,
+    0
+   ]
+  },
+  {
+   "glb": "@MODELS@/zc_rock_bits.glb",
+   "at": [
+    6.35,
+    -0.02,
+    -1.4
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45,
+   "piece": "_d"
+  },
+  {
+   "glb": "@MODELS@/zc_rock_bits.glb",
+   "at": [
+    8.35,
+    -0.02,
+    -2.0
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45,
+   "piece": "_e",
+   "turn": [
+    -12,
+    0,
+    0
+   ]
+  },
+  {
+   "glb": "@MODELS@/zc_timber_bits.glb",
+   "at": [
+    2.05,
+    -0.005,
+    -1.2
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45,
+   "piece": "_a",
+   "turn": [
+    12,
+    0,
+    0
+   ]
+  },
+  {
+   "glb": "@MODELS@/zc_timber_bits.glb",
+   "at": [
+    5.55,
+    -0.01,
+    -1.3
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45,
+   "piece": "_b",
+   "turn": [
+    -20,
+    0,
+    0
+   ]
+  },
+  {
+   "glb": "@MODELS@/zc_timber_bits.glb",
+   "at": [
+    2.75,
+    -0.005,
+    -1.45
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45,
+   "piece": "_c",
+   "turn": [
+    -25,
+    0,
+    0
+   ]
+  },
+  {
+   "glb": "@MODELS@/zc_timber_bits.glb",
+   "at": [
+    4.55,
+    -0.005,
+    -1.15
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45,
+   "piece": "_d",
+   "turn": [
+    18,
+    0,
+    0
+   ]
+  },
+  {
+   "glb": "@MODELS@/zc_timber_bits.glb",
+   "at": [
+    5.05,
+    -0.005,
+    -1.75
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45,
+   "piece": "_e",
+   "turn": [
+    30,
+    0,
+    0
+   ]
+  },
+  {
+   "glb": "@MODELS@/zc_timber_bits.glb",
+   "at": [
+    1.55,
+    -0.01,
+    -1.6
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45,
+   "piece": "_f"
+  },
+  {
+   "glb": "@MODELS@/zc_timber_bits.glb",
+   "at": [
+    3.35,
+    -0.005,
+    -1.1
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45,
+   "piece": "_g"
+  },
+  {
+   "glb": "@MODELS@/zc_timber_bits.glb",
+   "at": [
+    6.95,
+    -0.005,
+    -1.9
+   ],
+   "tex": "@TEX@",
+   "damp": 1,
+   "wet": 0.45,
+   "piece": "_h",
+   "turn": [
+    -8,
+    0,
+    0
+   ]
+  },
+  {
+   "glb": "@LIB@/模型/zc_sward_a.glb",
+   "tex": "@LIB@/贴图",
+   "at": [
+    -4.35,
+    0.0,
+    -4.3
+   ],
+   "turn": [
+    160,
+    0,
+    0
+   ],
+   "damp": 1,
+   "wet": 0.5,
+   "plant": 1,
+   "shadow": false
+  },
+  {
+   "glb": "@LIB@/模型/zc_typha_a.glb",
+   "tex": "@LIB@/贴图",
+   "at": [
+    6.35,
+    0.0,
+    -4.4
+   ],
+   "turn": [
+    0,
+    0,
+    0
+   ],
+   "damp": 1,
+   "wet": 0.5,
+   "plant": 1,
+   "shadow": false
+  },
+  {
+   "glb": "@LIB@/模型/zc_sward_a.glb",
+   "tex": "@LIB@/贴图",
+   "at": [
+    0.35,
+    0.0,
+    -4.6
+   ],
+   "turn": [
+    0,
+    0,
+    0
+   ],
+   "damp": 1,
+   "wet": 0.5,
+   "plant": 1,
+   "shadow": false
+  }
+ ],
+ "shots": [
+  {
+   "name": "play",
+   "view": 10.5,
+   "at": [
+    0.6,
+    0,
+    0
+   ],
+   "hero": [
+    0.35,
+    0.2
+   ],
+   "rain": true
+  },
+  {
+   "name": "left",
+   "view": 7.875,
+   "at": [
+    -3.4,
+    0,
+    0
+   ],
+   "hero": [
+    0.35,
+    0.2
+   ],
+   "rain": true
+  },
+  {
+   "name": "right",
+   "view": 7.875,
+   "at": [
+    4.4,
+    0,
+    0
+   ],
+   "hero": [
+    0.35,
+    0.2
+   ],
+   "rain": true
+  }
+ ]
+}
