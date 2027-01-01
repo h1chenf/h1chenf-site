@@ -9,7 +9,7 @@ static const int VAR = 178;
 #include "roots.hpp"
 // 还立着的三截：从哪到哪、多高；别处塌成缓坡，前沿往里缩
 struct stub { float a, b, ha, hb, la, lb; };                          // 左头、右头，两头各多高，两头各用多长塌下去：塌得快的那头是新断的
-static const stub STUB[] = {{0.80f, 1.62f, 0.175f, 0.115f, 0.30f, 0.60f}, {3.10f, 4.22f, 0.120f, 0.225f, 0.62f, 0.20f}, {6.64f, 7.20f, 0.095f, 0.155f, 0.55f, 0.26f}};
+static const stub STUB[] = {{0.62f, 1.20f, 0.165f, 0.105f, 0.28f, 0.34f}, {3.36f, 4.22f, 0.110f, 0.215f, 0.42f, 0.20f}, {6.70f, 7.20f, 0.085f, 0.150f, 0.40f, 0.26f}};
 static inline float stand(float x) { float w = 0; const float u = x + 0.06f * gn(V(x * 2.7f, 0.5f, 0.5f), 17816); for (const stub& t : STUB) w = std::fmax(w, step01(t.a - t.la, t.a + 0.08f, u) * step01(t.b + t.lb, t.b - 0.08f, u)); return w; }
 static inline float slump(float x) { return 1.0f - stand(x); }
 static inline float brow(float x) { return -2.46f + 0.10f * gn(V(x * 0.70f, 0.5f, 0.5f), 17801) + 0.11f * gn(V(x * 2.1f, 0.5f, 0.5f), 17802) - 0.30f * slump(x); }
@@ -36,7 +36,7 @@ static mixes TILT(float x, float z) {
 }
 static float BRIGHT(float x, float z) { return mix(0.75f, mix(0.20f, 0.42f, slump(x)), step01(-1.5f, -2.3f, z)) + 0.10f * step01(0.02f, 0.08f, heap(x, z)); }
 // 断根：从坎脸上钻出来，搭在土上，梢子撕断了
-static const v3 R1[] = {V(1.02f, 0.098f, -2.980f), V(1.10f, 0.106f, -2.720f), V(1.20f, 0.078f, -2.520f), V(1.34f, 0.040f, -2.380f), V(1.52f, 0.026f, -2.260f)};
+static const v3 R1[] = {V(0.84f, 0.098f, -2.980f), V(0.92f, 0.106f, -2.720f), V(1.02f, 0.078f, -2.520f), V(1.16f, 0.040f, -2.380f), V(1.34f, 0.026f, -2.260f)};
 static const v3 R2[] = {V(3.92f, 0.180f, -2.960f), V(3.86f, 0.186f, -2.640f), V(3.76f, 0.124f, -2.420f), V(3.70f, 0.058f, -2.300f)};
 static const v3 R4[] = {V(6.80f, 0.082f, -2.960f), V(6.88f, 0.086f, -2.660f), V(6.98f, 0.054f, -2.470f), V(7.14f, 0.030f, -2.340f)};
 static const v3 R5[] = {V(3.90f, 0.150f, -2.560f), V(4.02f, 0.110f, -2.440f), V(4.06f, 0.056f, -2.350f)};
@@ -47,10 +47,10 @@ static float extra(v3 p, int* k) { on_root o; *k = 20; return p.z > -1.9f || p.y
 static void STONES(std::vector<block>& q) {
 	PAVED = 0;
 	// 坎脸上半露着的：长边顺着坎，埋进去大半
-	static const float F[6][6] = {{0.98f, 0.055f, 0.130f, 0.070f, 0.10f, 0.05f}, {1.52f, 0.070f, 0.150f, 0.075f, -0.08f, 0.10f}, {3.40f, 0.070f, 0.120f, 0.070f, 0.12f, -0.06f}, {4.08f, 0.105f, 0.190f, 0.095f, 0.05f, 0.04f}, {3.74f, 0.165f, 0.090f, 0.050f, -0.15f, 0.12f}, {7.00f, 0.060f, 0.150f, 0.080f, 0.08f, -0.08f}};
+	static const float F[6][6] = {{0.78f, 0.055f, 0.120f, 0.065f, 0.10f, 0.05f}, {1.20f, 0.056f, 0.110f, 0.060f, -0.08f, 0.10f}, {3.50f, 0.065f, 0.110f, 0.065f, 0.12f, -0.06f}, {4.08f, 0.105f, 0.190f, 0.095f, 0.05f, 0.04f}, {3.74f, 0.165f, 0.090f, 0.050f, -0.15f, 0.12f}, {7.00f, 0.060f, 0.150f, 0.080f, 0.08f, -0.08f}};
 	for (int i = 0; i < 6; i++) q.push_back({V(F[i][0], F[i][1], brow(F[i][0]) - 0.055f), V(F[i][2], F[i][3], 0.105f), F[i][4], 0.08f, F[i][5], 17820 + i, 0.95f, 3, 0.0f, 0.74f + 0.14f * rnd1(i, 17819), 0.0f, 0.0f, 0.010f, 0.0f});
 	// 跟着塌土滚下来的
-	drop_stone(q, 2.920f, -2.020f, V(0.165f, 0.095f, 0.125f), 0.7f, 0.08f, 0.10f, 17831, 0.30f, 0.80f, 1.0f, 3, 0.012f);
+	drop_stone(q, 2.620f, -2.040f, V(0.125f, 0.070f, 0.100f), 0.7f, 0.08f, 0.10f, 17831, 0.30f, 0.80f, 1.0f, 3, 0.012f);
 	drop_stone(q, 2.260f, -2.280f, V(0.100f, 0.060f, 0.080f), 1.7f, -0.10f, 0.12f, 17832, 0.28f, 0.76f, 1.0f, 2, 0.010f);
 	drop_stone(q, 5.480f, -2.080f, V(0.120f, 0.075f, 0.090f), 0.3f, 0.10f, -0.10f, 17833, 0.30f, 0.80f, 1.0f, 3, 0.010f);
 	drop_stone(q, 6.260f, -1.940f, V(0.075f, 0.045f, 0.060f), 2.2f, 0.08f, 0.10f, 17834, 0.30f, 0.76f, 1.0f, 2, 0.008f);
