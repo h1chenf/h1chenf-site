@@ -13,9 +13,9 @@ const PARTS: Dictionary[String, Array] = {
 	"under": ["tri", "lichen_rock", 2.6, 0.5, 0.22, 0.25, 0.7], "cliff_left": ["far", "mossy_rock", 7.0, 0.5, 0.8, 0.19, 0.9],
 }
 const PALE: Dictionary[String, Variant] = {"key_gain": 0.35, "sheen": 0.3, "grain": 1.6, "haze": 0.50, "haze_foot": 0.35, "haze_high": 6.0, "haze_side": 0.35, "haze_light": 0.15, "haze_from": Vector2(-30.0, 2.0)}
-## 路：一截一个样，左头从 x -3 接台阶脚。[哪件, 正中在 x 几]
+## 路：一截一个样，左头从 x -3 接台阶脚。一屏里至少一截沿口断开的（bite、patch），沿口平的别连着过三截，主美定的。[哪件, 正中在 x 几]
 const WAYS: Array[Array] = [
-	["zc_pave_long", -1.0], ["zc_pave_rag", 3.0], ["zc_pave_wall", 7.0], ["zc_pave_hang", 11.0], ["zc_pave_patch", 15.0], ["zc_pave_bite", 19.0], ["zc_pave_rock", 23.0],
+	["zc_pave_long", -1.0], ["zc_pave_bite", 3.0], ["zc_pave_wall", 7.0], ["zc_pave_hang", 11.0], ["zc_pave_patch", 15.0], ["zc_pave_rag", 19.0], ["zc_pave_rock", 23.0],
 	["zc_inner_heave", 1.0, 5.0], ["zc_inner_still", 9.0], ["zc_inner_pool", 17.0], ["zc_inner_still", 25.0],
 ]
 ## [哪件, 放哪, 转多少度（左右转, 前后倒, 左右歪）, 放大几倍, 改哪几样]
