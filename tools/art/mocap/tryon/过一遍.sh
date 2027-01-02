@@ -17,6 +17,8 @@ if [ $# -ge 3 ]; then
   new="$(cd "$(dirname "$3")" && pwd)/$(basename "$3")"; rm -rf "$out/工程"; cp -r "$game" "$out/工程"; game="$out/工程"; cp "$new" "$game/hero/data/hero.glb"; glb="$new"
   "$godot" --headless --path "$game" --import > "$out/导入.log" 2>&1 || { tail -5 "$out/导入.log"; echo "新模型导不进引擎"; exit 1; }
 fi
+# 刚签出来、引擎还没导入过的工程，不先导入就演，读不到模型，会一直停在那儿
+[ -d "$game/.godot/imported" ] || "$godot" --headless --path "$game" --import > "$out/导入.log" 2>&1 || { tail -5 "$out/导入.log"; echo "工程导不进引擎"; exit 1; }
 "$godot" --headless --path "$game" --fixed-fps 60 -- --script="$here/演一遍.gd" --out="$out" ${ONLY:+--only=$ONLY} ${SET:+--set=$SET} ${LOOK:+--look=1} > "$out/演.log" 2>&1 || true
 grep -E "SCRIPT ERROR|Parse Error" "$out/演.log" | sort | uniq -c | head -5 || true
 grep "演完" "$out/演.log" || { tail -5 "$out/演.log"; echo "没演完"; exit 1; }
